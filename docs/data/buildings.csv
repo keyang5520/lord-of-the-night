@@ -1,0 +1,17 @@
+id,name,size,cost_gold,cost_wood,cost_stone,build_days,talent_slot,fit_job,effect,needs_mana,proto,note
+house,주거지,2x2,0,10,0,1,false,,주민 수용 +10,false,true,
+canteen,식당,3x3,10,20,10,1,true,cook,식량을 주민에게 배분. 반경 8칸 주거지 행복 +5,false,true,
+tax_office,징세소,2x2,0,15,10,1,true,tax_officer,주민 1명당 하루 금화 1,false,true,
+smithy,대장간,3x3,20,20,30,2,true,blacksmith,장비 제작·강화,false,true,인재 레벨에 따라 장비 등급 상승
+blood_vault,혈창고,2x2,10,10,20,1,true,alchemist,피 최대 저장 +100. 주민 20명당 하루 피 1,false,true,뱀파이어 고유
+barracks_rest,숙소,2x2,0,15,5,1,false,,인재 피로 하루 -30,false,true,
+farm,농장,3x3,0,20,0,1,true,farmer,하루 식량 +15,false,false,
+lumber,벌목장,2x2,0,0,10,1,true,hunter,하루 나무 +10,false,false,
+quarry,채석장,2x2,0,15,0,1,true,blacksmith,하루 돌 +8,false,false,
+mana_plant,마력 발전소,3x3,30,20,30,2,true,mage,마력 +20,false,false,2단계 이후
+hospital,병원,3x3,20,20,20,2,true,doctor,부상 회복 2배,false,false,
+school,학교,3x3,30,30,20,2,true,scholar,주민을 인재 후보로 육성,true,false,
+military,군사시설,3x3,30,20,40,2,true,guard_captain,보복 공격 방어력 +30,false,false,
+lab,지하 연구실,3x3,40,10,30,2,true,alchemist,강화 아이템·스킬 연구,true,false,
+summon_circle,소환진,2x2,30,0,20,1,true,mage,박쥐 탑 간 순간 이동 비용 -50%,true,false,
+graveyard,묘지,3x3,10,10,20,1,true,necromancer,죽은 주민을 언데드 일꾼으로. 행복 -5,false,false,

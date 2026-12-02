@@ -1,0 +1,14 @@
+id,name,kind,rarity,tags,effect,proto,note
+diligent_serf,근면한 농노,territory,common,trade,주거지 생산·수용 +10%,true,
+tithe_box,헌금함,territory,common,blood,혈창고 헌혈량 +20%,true,
+night_market,밤의 시장,territory,uncommon,trade|night,밤 동안에도 징세소가 금화를 걷음,true,희귀
+iron_curfew,철의 통금,territory,uncommon,fear,공포 +10. 주민 이탈 -50%,true,희귀
+spire_of_dread,공포의 첨탑,territory,rare,fear,공포 1당 보복 피해 -0.5%,true,레어
+blood_tax,피의 세금,territory,unique,blood|fear,주민 10명마다 하루 피 1. 공포 +5,true,유니크
+sharp_fangs,날카로운 송곳니,user,common,blood,영주 흡혈량 +10%,true,
+moonlit_steps,달빛 걸음,user,common,night,필드 이동 속도 +10%,true,
+bat_swarm,박쥐 떼,user,uncommon,night,랜덤 구역 조우 확률 -30%,true,희귀
+dread_aura,공포의 기운,user,uncommon,fear,전투 시작 시 적 전원 약화 1턴,true,희귀
+lord_of_thirst,갈증의 군주,user,rare,blood,가진 피 100마다 영주 공격력 +5%,true,레어
+undying_coffin,불사의 관,user,unique,blood,영주가 쓰러질 때 1번 HP 1로 버팀. 발동 후 카드 파괴,true,유니크
+blood_oath,혈족의 서약,user,unique,blood|kin,피의 계약 동료도 공격 시 피 획득,false,유니크

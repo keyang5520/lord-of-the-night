@@ -1,0 +1,13 @@
+id,name,owner,use_row,target,range,ap_cost,cost_type,cost,power,element,effect,effect_turns,note
+drain_slash,흡혈 베기,lord,front,enemy_single,melee,2,none,0,1.4,physical,drain_30,0,준 피해 30%만큼 피 획득
+bat_form,박쥐로 변신,lord,any,self,self,1,blood,10,0,none,evade_all,1,다음 내 턴까지 모든 공격 회피
+charm_eye,매혹의 눈,lord,back,enemy_single,ranged,2,blood,20,0,dark,charm,1,보스에게는 실패
+blood_storm,피의 폭풍,lord,any,enemy_all,ranged,3,blood,50,0.9,dark,kill_blood_10,0,쓰러뜨린 적마다 피 +10
+hammer_stun,망치 내려치기,blacksmith,front,enemy_single,melee,2,mp,15,1.2,physical,stun,1,기절 확률 50%
+guard_ally,수호,blacksmith,front,ally_single,self,1,mp,10,0,none,cover,1,다음 내 턴까지 지정한 아군 대신 피해를 받음
+aimed_shot,조준 사격,hunter,back,enemy_single,ranged,2,mp,10,1.8,physical,,0,
+bleed_arrow,피의 화살,hunter,back,enemy_single,ranged,1,mp,15,0.8,physical,bleed,3,출혈
+wolf_bite,물어뜯기,enemy,front,enemy_single,melee,1,none,0,1.0,physical,bleed,2,확률 30%
+bandit_slash,도적의 칼질,enemy,front,enemy_single,melee,1,none,0,1.1,physical,,0,
+holy_light,성스러운 빛,enemy,back,enemy_single,ranged,2,none,0,1.5,holy,,0,영주에게 약점
+priest_heal,치유 기도,enemy,back,ally_single,ranged,2,none,0,0,none,heal_30,0,가장 HP 낮은 아군 HP 30 회복

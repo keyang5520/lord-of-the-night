@@ -1,0 +1,4 @@
+id,name,type,row,hp,atk,def,spd,ap,element_weak,skills,note
+lord,뱀파이어 영주,lord,front,120,20,10,12,3,silver|holy|fire,drain_slash|bat_form|charm_eye|blood_storm,피 자원 사용
+blacksmith,대장장이,companion,front,140,14,18,6,3,,hammer_stun|guard_ally,앞줄 탱커
+hunter,사냥꾼,companion,back,80,16,6,14,3,,aimed_shot|bleed_arrow,뒷줄 원거리
