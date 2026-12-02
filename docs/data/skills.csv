@@ -2,7 +2,7 @@ id,name,owner,use_row,target,range,ap_cost,cost_type,cost,power,element,effect,e
 drain_slash,흡혈 베기,lord,front,enemy_single,melee,2,none,0,1.4,physical,drain_30,0,준 피해 30%만큼 HP 회복
 blood_armor,피의 갑옷,lord,any,self,self,1,hp_pct,5,0,none,damage_cut_40,1,다음 내 턴까지 받는 피해 -40%
 charm_eye,매혹의 눈,lord,any,enemy_single,ranged,2,hp_pct,10,0,dark,charm,1,보스에게는 실패
-blood_storm,피의 폭풍,lord,any,enemy_all,ranged,3,hp_pct,20,0.9,dark,kill_heal_5pct,0,쓰러뜨린 적마다 최대 HP 5% 회복
+blood_storm,피의 폭풍,lord,any,enemy_all,ranged,3,hp_pct,20,0.9,dark,kill_heal_5pct,0,쓰러뜨린 적마다 최대 HP 5% 추가 회복 (기본 처치 회복과 별도)
 hammer_stun,망치 내려치기,blacksmith,front,enemy_single,melee,2,mp,15,1.2,physical,stun,1,기절 확률 50%
 guard_ally,수호,blacksmith,front,ally_single,self,1,mp,10,0,none,cover,1,다음 내 턴까지 지정한 아군 대신 피해를 받음
 aimed_shot,조준 사격,hunter,back,enemy_single,ranged,2,mp,10,1.8,physical,,0,
