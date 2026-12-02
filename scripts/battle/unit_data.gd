@@ -1,7 +1,9 @@
 class_name UnitData
 extends Resource
-## 유닛(영주·동료·적)의 기본 수치. data/ 아래 .tres 파일로 만들어서 쓴다.
+## 유닛(영주·동료·적)의 기본 수치.
+## data/units, data/enemies의 .tres는 tools/csv_to_tres.gd가 docs/data/*.csv에서 만든다.
 
+@export var id: String = ""
 @export var display_name: String = ""
 @export var color: Color = Color.GRAY
 @export var max_hp: int = 10
@@ -9,9 +11,19 @@ extends Resource
 @export var attack: int = 1
 @export var defense: int = 0
 @export var speed: int = 1
+## 한 턴에 쓸 수 있는 행동력
+@export var max_ap: int = 2
 ## 영주: 스킬에 피를 쓰고, 쓰러지면 게임 오버
 @export var is_lord: bool = false
-@export var can_be_charmed: bool = true
+## 보스: 매혹이 안 통하고 도망칠 수 없다
+@export var is_boss: bool = false
+## 인간형: HP가 낮으면 제압할 수 있다
+@export var humanoid: bool = false
 @export var basic_attack: SkillData
 @export var skills: Array[SkillData] = []
 @export var weaknesses: Array[BattleTypes.Element] = []
+
+@export_group("적 전용")
+@export var ai: BattleTypes.Ai = BattleTypes.Ai.ATTACK_RANDOM
+@export var reward_blood: int = 0
+@export var reward_items: PackedStringArray = []

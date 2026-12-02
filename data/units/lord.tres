@@ -1,24 +1,25 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_s"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_s"]
-[ext_resource type="Resource" path="res://data/skills/lord_basic.tres" id="3_b"]
-[ext_resource type="Resource" path="res://data/skills/vampire_slash.tres" id="k1"]
-[ext_resource type="Resource" path="res://data/skills/bat_form.tres" id="k2"]
-[ext_resource type="Resource" path="res://data/skills/charming_gaze.tres" id="k3"]
-[ext_resource type="Resource" path="res://data/skills/blood_storm.tres" id="k4"]
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_036yx"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_jwjk2"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_bh70b"]
+[ext_resource type="Resource" path="res://data/skills/drain_slash.tres" id="4_tg031"]
+[ext_resource type="Resource" path="res://data/skills/bat_form.tres" id="5_qq28c"]
+[ext_resource type="Resource" path="res://data/skills/charm_eye.tres" id="6_ubwcf"]
+[ext_resource type="Resource" path="res://data/skills/blood_storm.tres" id="7_4eri7"]
 
 [resource]
-script = ExtResource("1_s")
+script = ExtResource("2_jwjk2")
+id = "lord"
 display_name = "뱀파이어 영주"
 color = Color(0.6, 0.1, 0.25, 1)
-max_hp = 45
-max_mp = 0
-attack = 12
-defense = 3
-speed = 7
+max_hp = 120
+attack = 20
+defense = 10
+speed = 12
+max_ap = 3
 is_lord = true
-can_be_charmed = false
-basic_attack = ExtResource("3_b")
-skills = Array[ExtResource("2_s")]([ExtResource("k1"), ExtResource("k2"), ExtResource("k3"), ExtResource("k4")])
-weaknesses = Array[int]([])
+basic_attack = ExtResource("1_036yx")
+skills = Array[ExtResource("3_bh70b")]([ExtResource("4_tg031"), ExtResource("5_qq28c"), ExtResource("6_ubwcf"), ExtResource("7_4eri7")])
+weaknesses = Array[int]([4, 5, 2])
+reward_items = PackedStringArray()

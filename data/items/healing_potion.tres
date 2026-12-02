@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1_s")
-display_name = "회복 물약"
-description = "아군 1명 HP 20 회복"
-heal = 20
+display_name = "포션"
+description = "아군 1명 HP 40 회복"
+heal = 40

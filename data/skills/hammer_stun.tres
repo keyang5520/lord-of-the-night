@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_ehea5"]
+
+[resource]
+script = ExtResource("1_ehea5")
+id = "hammer_stun"
+display_name = "망치 내려치기"
+description = "적 1명 물리 근접 공격 (배율 1.2) → 기절 1턴 (확률 50%)"
+ap_cost = 2
+cost_type = 1
+cost = 15
+usable_row = 1
+power = 1.2
+effect = 5
+effect_turns = 1
+effect_chance = 0.5

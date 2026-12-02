@@ -1,29 +1,33 @@
 extends SceneTree
-## 화면 없이 전투 로직만 확인하는 테스트.
+## 화면 없이 전투 로직만 확인하는 테스트 (battle.md v0.2 기준).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd
 
 const P := BattleUnit.Team.PLAYER
 const E := BattleUnit.Team.ENEMY
 
 var _failures: int = 0
-var _current_test: String = ""
 
 
 func _init() -> void:
 	_run("속도 순서", _test_speed_order)
-	_run("근접은 앞줄만, 원거리는 뒷줄도", _test_melee_and_ranged_targets)
-	_run("근접 공격은 앞줄에서만", _test_melee_needs_front_row)
-	_run("앞줄 전멸 → 뒷줄 끌려 나옴", _test_pull_forward)
-	_run("흡혈: 공격하면 피", _test_blood_gain)
-	_run("약점 → 1.5배 + 비틀거림", _test_weakness_stagger)
-	_run("방어 → 피해 절반", _test_defend)
-	_run("영주 사망 = 패배, 동료는 부상", _test_lord_death_and_injury)
-	_run("매혹의 눈", _test_charm)
-	_run("박쥐로 변신", _test_bat_form)
-	_run("수호", _test_protect)
-	_run("자리 바꾸기", _test_swap)
-	_run("피 비용과 피의 폭풍", _test_blood_cost_and_storm)
-	_run("아이템", _test_items)
+	_run("행동력과 이월", _test_ap_and_carry)
+	_run("방어", _test_defend)
+	_run("피해 공식", _test_damage_formula)
+	_run("근접은 앞줄만", _test_melee_targets)
+	_run("라운드 끝에 앞으로 나옴", _test_pull_forward_at_round_end)
+	_run("비틀거림 → 라운드 맨 뒤로", _test_stagger)
+	_run("피 자원", _test_blood)
+	_run("MP 회복", _test_mp_regen)
+	_run("출혈·화상", _test_bleed_and_burn)
+	_run("기절", _test_stun)
+	_run("약화", _test_weaken)
+	_run("매혹", _test_charm)
+	_run("회피·수호", _test_evade_and_cover)
+	_run("자리 바꾸기 (인접)", _test_swap)
+	_run("제압", _test_subdue)
+	_run("도망", _test_flee)
+	_run("영주 사망 = 패배, 동료는 부상", _test_lord_death)
+	_run("적 AI", _test_ai)
 	_run("조사", _test_josa)
 	_run("실제 데이터로 자동 전투", _test_auto_battle_with_real_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -33,7 +37,6 @@ func _init() -> void:
 # ── 도우미 ────────────────────────────────────────────
 
 func _run(test_name: String, test: Callable) -> void:
-	_current_test = test_name
 	print("[%s]" % test_name)
 	test.call()
 
@@ -46,13 +49,26 @@ func _check(cond: bool, label: String) -> void:
 		print("  FAIL ", label)
 
 
+## 랜덤·치명타를 끈 규칙 (피해를 정확히 계산할 수 있게)
+func _rules() -> BattleRules:
+	var r := BattleRules.new()
+	r.damage_variance = 0.0
+	r.crit_chance = 0.0
+	return r
+
+
 func _skill(props: Dictionary = {}) -> SkillData:
 	var s := SkillData.new()
-	s.display_name = "공격"
-	s.usable_row = BattleTypes.Row.FRONT
+	s.display_name = "기술"
+	s.usable_row = BattleTypes.Row.ANY
 	for key: String in props:
 		s.set(key, props[key])
 	return s
+
+
+## 기본 공격: 근접, 앞줄에서만, 행동계수 1, 배율 1.0
+func _basic() -> SkillData:
+	return _skill({"display_name": "공격", "usable_row": BattleTypes.Row.FRONT, "is_basic_attack": true})
 
 
 func _data(unit_name: String, hp: int, atk: int, def: int, spd: int, props: Dictionary = {}) -> UnitData:
@@ -62,7 +78,8 @@ func _data(unit_name: String, hp: int, atk: int, def: int, spd: int, props: Dict
 	d.attack = atk
 	d.defense = def
 	d.speed = spd
-	d.basic_attack = _skill()
+	d.max_ap = 3
+	d.basic_attack = _basic()
 	for key: String in props:
 		d.set(key, props[key])
 	return d
@@ -73,7 +90,7 @@ func _unit(team: BattleUnit.Team, slot: int, d: UnitData) -> BattleUnit:
 
 
 func _logic(list: Array[BattleUnit]) -> BattleLogic:
-	var logic := BattleLogic.new(list)
+	var logic := BattleLogic.new(list, _rules())
 	logic.rng.seed = 1
 	return logic
 
@@ -83,217 +100,362 @@ func _logic(list: Array[BattleUnit]) -> BattleLogic:
 func _test_speed_order() -> void:
 	var slow := _unit(P, 0, _data("느림", 10, 3, 0, 1))
 	var fast := _unit(E, 0, _data("빠름", 10, 3, 0, 9))
-	var logic := _logic([slow, fast])
+	var tie_enemy := _unit(E, 1, _data("같은속도적", 10, 3, 0, 1))
+	var logic := _logic([tie_enemy, slow, fast])
 	_check(logic.next_turn() == fast, "빠른 유닛 먼저")
-	_check(logic.next_turn() == slow, "그다음 느린 유닛")
-	_check(logic.next_turn() == fast and logic.round_number == 2, "2라운드로 넘어감")
+	_check(logic.next_turn() == slow, "속도가 같으면 아군 먼저")
+	_check(logic.next_turn() == tie_enemy, "그다음 같은 속도 적")
+	_check(logic.next_turn() == fast and logic.round_number == 2, "2라운드")
 
 
-func _test_melee_and_ranged_targets() -> void:
+func _test_ap_and_carry() -> void:
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 9))
+	var foe := _unit(E, 0, _data("적", 500, 1, 0, 1))
+	var logic := _logic([me, foe])
+	logic.next_turn()
+	_check(me.ap == 3, "턴 시작 행동력 3")
+	logic.use_skill(me, me.data.basic_attack, foe)
+	_check(me.ap == 2, "공격 → 행동력 2")
+	_check(logic.skill_block_reason(me, _skill({"ap_cost": 3})) == "행동력 부족", "행동계수 3짜리는 못 씀")
+	logic.next_turn()  # 2 남기고 턴 종료 → 1만 이월
+	_check(me.ap_carry == 1, "남은 2 중 1만 이월")
+	logic.next_turn()
+	_check(me.ap == 4, "다음 턴 행동력 4")
+
+
+func _test_defend() -> void:
+	var me := _unit(P, 0, _data("나", 100, 1, 0, 9))
+	var foe := _unit(E, 0, _data("적", 100, 20, 0, 1))
+	var logic := _logic([me, foe])
+	logic.next_turn()
+	logic.defend(me)
+	_check(logic.defend_block_reason(me) == "이번 턴에 이미 함", "방어는 한 턴 1번")
+	logic.next_turn()
+	logic.use_skill(foe, foe.data.basic_attack, me)
+	_check(me.hp == 90, "20 → 10 피해 (실제 %d)" % (100 - me.hp))
+	logic.next_turn()
+	_check(not me.defending, "내 턴이 오면 방어 풀림")
+
+
+func _test_damage_formula() -> void:
+	var me := _unit(P, 0, _data("나", 100, 20, 0, 9))
+	var tank := _unit(E, 0, _data("방어100", 500, 1, 100, 1))
+	var logic := _logic([me, tank])
+	logic.use_skill(me, me.data.basic_attack, tank)
+	_check(tank.hp == 490, "20 × 100/(100+100) = 10 (실제 %d)" % (500 - tank.hp))
+	logic.rules.crit_chance = 1.0
+	logic.use_skill(me, me.data.basic_attack, tank)
+	_check(tank.hp == 475, "치명타 × 1.5 = 15 (실제 %d)" % (490 - tank.hp))
+	logic.rules.crit_chance = 0.0
+	var weak_list: Array[BattleTypes.Element] = [BattleTypes.Element.FIRE]
+	tank.data.weaknesses = weak_list
+	logic.use_skill(me, _skill({"element": BattleTypes.Element.FIRE}), tank)
+	_check(tank.hp == 460, "약점 × 1.5 = 15 (실제 %d)" % (475 - tank.hp))
+	var flea := _unit(P, 1, _data("벼룩", 100, 1, 0, 1))
+	logic.units.append(flea)
+	tank.data.defense = 1000
+	logic.use_skill(flea, flea.data.basic_attack, tank)
+	_check(tank.hp == 459, "최소 1")
+
+
+func _test_melee_targets() -> void:
 	var me := _unit(P, 0, _data("나", 10, 5, 0, 5))
 	var front := _unit(E, 1, _data("앞", 10, 1, 0, 1))
 	var back := _unit(E, 3, _data("뒤", 10, 1, 0, 1))
 	var logic := _logic([me, front, back])
-	var melee := _skill()
-	var ranged := _skill({"reach": BattleTypes.Reach.RANGED, "usable_row": BattleTypes.Row.ANY})
-	_check(logic.get_skill_targets(me, melee) == [front], "근접: 앞줄만")
+	_check(logic.get_skill_targets(me, me.data.basic_attack) == [front], "근접: 앞줄만")
+	var ranged := _skill({"reach": BattleTypes.Reach.RANGED})
 	_check(logic.get_skill_targets(me, ranged).size() == 2, "원거리: 앞·뒷줄 모두")
+	front.subdued = true
+	_check(logic.get_skill_targets(me, me.data.basic_attack) == [back], "앞줄이 비면 근접도 뒷줄")
+	var back_me := _unit(P, 3, _data("뒷줄 나", 10, 5, 0, 5))
+	back_me.ap = 3
+	logic.units.append(back_me)
+	_check(logic.skill_block_reason(back_me, back_me.data.basic_attack) == "앞줄에서만", "뒷줄에선 근접 불가")
 
 
-func _test_melee_needs_front_row() -> void:
-	var me := _unit(P, 3, _data("뒷줄", 10, 5, 0, 5))
-	var buddy := _unit(P, 0, _data("앞줄", 10, 5, 0, 5))
-	var foe := _unit(E, 0, _data("적", 10, 1, 0, 1))
-	var logic := _logic([me, buddy, foe])
-	_check(logic.skill_block_reason(me, me.data.basic_attack) == "앞줄에서만", "뒷줄에선 근접 불가")
-
-
-func _test_pull_forward() -> void:
-	var me := _unit(P, 0, _data("나", 10, 50, 0, 5))
+func _test_pull_forward_at_round_end() -> void:
+	var me := _unit(P, 0, _data("나", 100, 500, 0, 9))
 	var front := _unit(E, 0, _data("앞", 5, 1, 0, 1))
-	var back := _unit(E, 4, _data("뒤", 10, 1, 0, 1))
+	var back := _unit(E, 4, _data("뒤", 500, 1, 0, 1))
 	var logic := _logic([me, front, back])
+	logic.next_turn()
 	logic.use_skill(me, me.data.basic_attack, front)
-	_check(not front.is_alive(), "앞줄 적 쓰러짐")
-	_check(back.is_front(), "뒷줄 적이 앞줄로 (칸 %d)" % back.slot)
+	_check(not back.is_front(), "쓰러뜨린 직후엔 그대로 뒷줄")
+	logic.next_turn()  # 뒤의 차례
+	logic.next_turn()  # 라운드 끝 → 2라운드 내 차례
+	_check(back.is_front(), "라운드가 끝나면 앞으로 나옴 (칸 %d)" % back.slot)
 
 
-func _test_blood_gain() -> void:
-	var lord_data := _data("영주", 30, 10, 0, 5, {"is_lord": true})
-	lord_data.basic_attack = _skill({"blood_gain_flat": 2})
-	var lord := _unit(P, 0, lord_data)
-	var foe := _unit(E, 0, _data("적", 100, 1, 0, 1))
-	var logic := _logic([lord, foe])
+func _test_stagger() -> void:
+	var weak_mid: Array[BattleTypes.Element] = [BattleTypes.Element.FIRE]
+	var weak_slow: Array[BattleTypes.Element] = [BattleTypes.Element.FIRE]
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 9))
+	var mid := _unit(E, 0, _data("중간", 500, 1, 0, 5, {"weaknesses": weak_mid}))
+	var slow := _unit(E, 1, _data("느림", 500, 1, 0, 1, {"weaknesses": weak_slow}))
+	var logic := _logic([me, mid, slow])
+	var fire := _skill({"element": BattleTypes.Element.FIRE})
+	logic.next_turn()
+	logic.use_skill(me, fire, mid)
+	_check(logic.next_turn() == slow, "아직 행동 전에 비틀 → 느린 적보다 뒤로")
+	_check(logic.next_turn() == mid, "라운드 맨 끝에 행동")
+	logic.use_skill(me, fire, mid)  # 이번 라운드에 이미 차례가 온 중간을 다시 비틀게
+	_check(logic.get_turn_preview(3) == [me, slow, mid], "이미 차례가 왔으면 다음 라운드 맨 뒤로")
+
+
+func _test_blood() -> void:
+	var lord := _unit(P, 0, _data("영주", 100, 20, 0, 9, {"is_lord": true}))
+	var foe := _unit(E, 0, _data("적", 500, 1, 0, 1))
+	var weakling := _unit(E, 1, _data("약골", 5, 1, 0, 1))
+	var logic := _logic([lord, foe, weakling])
 	logic.use_skill(lord, lord.data.basic_attack, foe)
-	_check(logic.blood == 2, "기본 공격 피 +2 (실제 %d)" % logic.blood)
-	var slash := _skill({"power": 1.2, "blood_gain_ratio": 0.3})
-	logic.use_skill(lord, slash, foe)
-	_check(logic.blood == 2 + 3, "흡혈 베기: 12 피해의 30%% = 3 (실제 %d)" % (logic.blood - 2))
-	_check(logic.blood_gained == 5, "전투 중 모은 피 기록")
+	_check(logic.blood == 5, "기본 공격 피 +5")
+	logic.use_skill(lord, _skill({"power": 1.5, "effect": BattleTypes.Effect.DRAIN, "effect_value": 30}), foe)
+	_check(logic.blood == 5 + 9, "흡혈: 30 피해의 30%% = 9 (실제 %d)" % (logic.blood - 5))
+	logic.blood = 0
+	logic.use_skill(lord, _skill({"reach": BattleTypes.Reach.RANGED}), weakling)
+	_check(logic.blood == 10, "적 처치 피 +10")
+	logic.blood = 95
+	logic.use_skill(lord, lord.data.basic_attack, foe)
+	_check(logic.blood == 100, "최대 100")
+	logic.blood = 41
+	_check(logic.get_blood_to_storage() == 20, "혈창고: 남은 피 41의 50% = 20")
 
 
-func _test_weakness_stagger() -> void:
-	var me := _unit(P, 0, _data("나", 10, 10, 0, 9))
-	var weak_typed: Array[BattleTypes.Element] = [BattleTypes.Element.FIRE]
-	var foe := _unit(E, 0, _data("구울", 50, 1, 0, 5, {"weaknesses": weak_typed}))
+func _test_mp_regen() -> void:
+	var buddy := _unit(P, 0, _data("동료", 100, 5, 0, 9, {"max_mp": 30}))
+	var foe := _unit(E, 0, _data("적", 100, 1, 0, 1))
+	var logic := _logic([buddy, foe])
+	buddy.mp = 10
+	logic.next_turn()
+	_check(buddy.mp == 15, "턴 시작 MP +5")
+	buddy.mp = 28
+	logic.next_turn()
+	logic.next_turn()
+	_check(buddy.mp == 30, "최대 30")
+
+
+func _test_bleed_and_burn() -> void:
+	var foe := _unit(E, 0, _data("적", 100, 1, 0, 9))
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 1))
+	var logic := _logic([foe, me])
+	var bleed := _skill({"effect": BattleTypes.Effect.BLEED, "effect_turns": 3})
+	logic.use_skill(me, bleed, foe)
+	var after_hit: int = foe.hp
+	logic.next_turn()
+	_check(foe.hp == after_hit - 5, "출혈: 턴 시작에 최대 HP의 5%")
+	_check(foe.statuses[BattleTypes.Status.BLEED] == 2, "남은 턴 2")
+	logic.use_skill(me, bleed, foe)
+	_check(foe.statuses[BattleTypes.Status.BLEED] == 3, "다시 걸리면 지속만 새로 (중첩 없음)")
+	me.add_status(BattleTypes.Status.BURN, 3)
+	me.take_damage(50)
+	var potion := ItemData.new()
+	potion.display_name = "포션"
+	potion.heal = 40
+	logic.add_item(potion, 1)
+	me.ap = 1
+	logic.use_item(me, potion, me)
+	_check(me.hp == 70, "화상: 회복 40 → 20 (실제 %d)" % (me.hp - 50))
+	_check(item_left(logic, potion) == 0 and me.ap == 0, "포션 1개, 행동력 1 소모")
+
+
+func item_left(logic: BattleLogic, item: ItemData) -> int:
+	return logic.item_counts.get(item, 0)
+
+
+func _test_stun() -> void:
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 9))
+	var foe := _unit(E, 0, _data("적", 500, 1, 0, 5))
 	var logic := _logic([me, foe])
-	_check(logic.next_turn() == me, "내 차례")
-	logic.use_skill(me, _skill({"element": BattleTypes.Element.FIRE}), foe)
-	_check(foe.hp == 50 - 15, "10 × 1.5 = 15 피해 (실제 %d)" % (50 - foe.hp))
-	_check(logic.next_turn() == me, "적은 비틀거려 차례를 놓치고 다시 내 차례")
+	logic.next_turn()
+	logic.use_skill(me, _skill({"effect": BattleTypes.Effect.STUN, "effect_turns": 1}), foe)
+	_check(logic.next_turn() == me, "기절한 적은 차례를 건너뜀")
+	_check(logic.next_turn() == foe, "기절은 1턴만")
 
 
-func _test_defend() -> void:
-	var me := _unit(P, 0, _data("나", 30, 1, 0, 5))
-	var foe := _unit(E, 0, _data("적", 30, 10, 0, 1))
-	var logic := _logic([me, foe])
-	logic.defend(me)
+func _test_weaken() -> void:
+	var foe := _unit(E, 0, _data("적", 100, 20, 0, 1))
+	var me := _unit(P, 0, _data("나", 500, 1, 0, 9))
+	var logic := _logic([foe, me])
+	foe.add_status(BattleTypes.Status.WEAKEN, 2)
 	logic.use_skill(foe, foe.data.basic_attack, me)
-	_check(me.hp == 25, "10 → 5 피해 (실제 %d)" % (30 - me.hp))
-	me.begin_turn()
-	_check(not me.defending, "내 차례가 오면 방어 풀림")
+	_check(me.hp == 485, "약화: 공격력 -25%% → 15 (실제 %d)" % (500 - me.hp))
 
 
-func _test_lord_death_and_injury() -> void:
+func _test_charm() -> void:
+	var lord := _unit(P, 3, _data("영주", 100, 5, 0, 9, {"is_lord": true}))
+	var buddy := _unit(P, 0, _data("동료", 100, 5, 0, 5))
+	var foe_a := _unit(E, 0, _data("적A", 100, 10, 0, 4))
+	var foe_b := _unit(E, 1, _data("적B", 100, 10, 0, 3))
+	var boss := _unit(E, 2, _data("보스", 100, 10, 0, 3, {"is_boss": true}))
+	var logic := _logic([lord, buddy, foe_a, foe_b, boss])
+	logic.blood = 20
+	var eye := _skill({"usable_row": BattleTypes.Row.BACK, "reach": BattleTypes.Reach.RANGED, "power": 0.0, "ap_cost": 2,
+		"effect": BattleTypes.Effect.CHARM, "effect_turns": 1, "cost_type": BattleTypes.Cost.BLOOD, "cost": 20})
+	logic.next_turn()
+	_check(not logic.get_skill_targets(lord, eye).has(boss), "보스는 매혹 불가")
+	logic.use_skill(lord, eye, foe_a)
+	_check(foe_a.has_status(BattleTypes.Status.CHARM) and logic.blood == 0 and lord.ap == 1, "매혹: 피 20, 행동력 2")
+	logic.next_turn()  # 동료
+	logic.next_turn()  # 적A
+	while logic.ai_step(foe_a):
+		pass
+	_check(buddy.hp == 100 and lord.hp == 100, "아군은 안 맞음")
+	_check(foe_b.hp < 100 or boss.hp < 100, "제 편을 공격")
+	logic.next_turn()
+	_check(not foe_a.has_status(BattleTypes.Status.CHARM), "매혹은 그 턴이 끝나면 풀림")
+
+
+func _test_evade_and_cover() -> void:
+	var lord := _unit(P, 0, _data("영주", 100, 5, 0, 9, {"is_lord": true}))
+	var smith := _unit(P, 1, _data("대장장이", 100, 5, 100, 5))
+	var foe := _unit(E, 0, _data("적", 100, 20, 0, 1))
+	var logic := _logic([lord, smith, foe])
+	logic.use_skill(lord, _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.EVADE_ALL}))
+	logic.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.hp == 100, "회피")
+	lord.evading = false
+	var cover := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "effect": BattleTypes.Effect.COVER})
+	_check(not logic.get_skill_targets(smith, cover).has(smith), "자기 자신은 수호 불가")
+	logic.use_skill(smith, cover, lord)
+	logic.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.hp == 100 and smith.hp == 90, "대장장이가 대신 맞음 (20 × 100/200 = 10)")
+
+
+func _test_swap() -> void:
+	var a := _unit(P, 0, _data("A", 10, 1, 0, 9))
+	var b := _unit(P, 3, _data("B", 10, 1, 0, 1))
+	var foe := _unit(E, 0, _data("적", 10, 1, 0, 1))
+	var logic := _logic([a, b, foe])
+	logic.next_turn()
+	_check(logic.get_swap_slots(a) == [1, 3], "0번 칸의 인접 칸: 1, 3")
+	logic.swap(a, 3)
+	_check(a.slot == 3 and b.slot == 0 and a.ap == 2, "B와 맞바꿈, 행동력 1")
+	logic.swap(a, 4)
+	_check(a.slot == 4, "빈 칸으로 이동도 됨")
+
+
+func _test_subdue() -> void:
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 9))
+	var bandit := _unit(E, 0, _data("도적", 100, 1, 0, 1, {"humanoid": true, "reward_blood": 15}))
+	var wolf := _unit(E, 1, _data("늑대", 100, 1, 0, 1))
+	var logic := _logic([me, bandit, wolf])
+	logic.next_turn()
+	bandit.hp = 21
+	wolf.hp = 5
+	_check(logic.get_subdue_targets(me).is_empty(), "HP 21%는 아직 / 늑대는 인간형 아님")
+	bandit.hp = 20
+	_check(logic.get_subdue_targets(me) == [bandit], "HP 20% 이하 인간형")
+	logic.subdue(me, bandit)
+	_check(not bandit.is_active() and logic.get_subdued_enemies() == [bandit], "제압됨")
+	wolf.hp = 0
+	_check(logic.get_result() == BattleLogic.Result.VICTORY, "제압도 승리 조건에 포함")
+	_check(logic.get_reward_blood() == 15, "제압한 적도 보상")
+
+
+func _test_flee() -> void:
+	var me := _unit(P, 0, _data("나", 100, 10, 0, 20))
+	var foe := _unit(E, 0, _data("적", 100, 1, 0, 10))
+	var logic := _logic([me, foe])
+	_check(is_equal_approx(logic.flee_chance(), 0.7), "50% + (20-10)×2% = 70%")
+	logic.next_turn()
+	logic.rules.flee_base_chance = 1.0
+	_check(logic.flee(me) and me.ap == 0, "도망: 행동력 전부 사용")
+	_check(logic.get_result() == BattleLogic.Result.FLED, "결과: 도망")
+	var boss := _unit(E, 1, _data("보스", 100, 1, 0, 1, {"is_boss": true}))
+	logic.units.append(boss)
+	_check(not logic.can_flee(), "보스전은 도망 불가")
+
+
+func _test_lord_death() -> void:
 	var lord := _unit(P, 0, _data("영주", 5, 1, 0, 5, {"is_lord": true}))
 	var buddy := _unit(P, 1, _data("동료", 5, 1, 0, 5))
-	var foe := _unit(E, 0, _data("적", 50, 10, 0, 1))
+	var foe := _unit(E, 0, _data("적", 50, 50, 0, 1))
 	var logic := _logic([lord, buddy, foe])
 	logic.use_skill(foe, foe.data.basic_attack, buddy)
-	_check(logic.get_result() == BattleLogic.Result.ONGOING, "동료가 쓰러져도 전투 계속")
-	_check(logic.get_injured_companions() == [buddy], "동료는 부상 목록에")
+	_check(logic.get_result() == BattleLogic.Result.ONGOING, "동료가 쓰러져도 계속")
+	_check(logic.get_injured_companions() == [buddy], "동료는 부상")
 	logic.use_skill(foe, foe.data.basic_attack, lord)
 	_check(logic.get_result() == BattleLogic.Result.DEFEAT, "영주가 쓰러지면 패배")
 
 
-func _test_charm() -> void:
-	var lord := _unit(P, 3, _data("영주", 30, 5, 0, 9, {"is_lord": true}))
-	var buddy := _unit(P, 0, _data("동료", 30, 5, 0, 5))
-	var foe_a := _unit(E, 0, _data("적A", 30, 10, 0, 4))
-	var foe_b := _unit(E, 1, _data("적B", 30, 10, 0, 3))
-	var logic := _logic([lord, buddy, foe_a, foe_b])
-	logic.blood = 20
-	var gaze := _skill({"usable_row": BattleTypes.Row.BACK, "reach": BattleTypes.Reach.RANGED, "power": 0.0,
-		"effect": BattleTypes.Effect.CHARM, "cost_type": BattleTypes.Cost.BLOOD, "cost": 20})
-	_check(logic.can_use_skill(lord, gaze), "뒷줄 + 피 20 → 사용 가능")
-	logic.use_skill(lord, gaze, foe_a)
-	_check(foe_a.charmed and logic.blood == 0, "적A 매혹, 피 20 소모")
-	logic.run_ai_turn(foe_a)
-	_check(foe_b.hp == 20 and buddy.hp == 30 and lord.hp == 30, "적A가 적B를 공격")
-	_check(not foe_a.charmed, "매혹은 1턴")
-
-
-func _test_bat_form() -> void:
-	var lord := _unit(P, 0, _data("영주", 30, 5, 0, 9, {"is_lord": true}))
-	var buddy := _unit(P, 1, _data("동료", 30, 5, 0, 5))
-	var foe := _unit(E, 0, _data("적", 30, 10, 0, 1))
-	var logic := _logic([lord, buddy, foe])
-	logic.blood = 10
-	var bat := _skill({"usable_row": BattleTypes.Row.ANY, "target": BattleTypes.Target.SELF, "power": 0.0,
-		"effect": BattleTypes.Effect.BAT_FORM, "cost_type": BattleTypes.Cost.BLOOD, "cost": 10})
+func _test_ai() -> void:
+	var lord := _unit(P, 1, _data("영주", 100, 5, 0, 1, {"is_lord": true}))
+	var hurt := _unit(P, 0, _data("다친 동료", 100, 5, 0, 1))
+	hurt.hp = 30
+	var wolf := _unit(E, 0, _data("늑대", 100, 10, 0, 9, {"max_ap": 1, "ai": BattleTypes.Ai.ATTACK_LOWEST_HP}))
+	var logic := _logic([lord, hurt, wolf])
 	logic.next_turn()
-	logic.use_skill(lord, bat)
-	logic.use_skill(foe, foe.data.basic_attack, lord)
-	_check(lord.hp == 30, "다음 차례까지 회피")
-	lord.begin_turn()
-	_check(not lord.evading and lord.free_swap, "차례가 오면 회피 끝, 자리 바꾸기 공짜")
-	_check(logic.swap(lord, 3) == false, "공짜 자리 바꾸기는 행동을 안 씀")
-	_check(logic.swap(lord, 0) == true, "두 번째부터는 행동을 씀")
+	logic.ai_step(wolf)
+	_check(hurt.hp == 20 and lord.hp == 100, "늑대: HP 낮은 쪽을 노림")
+	_check(not logic.ai_step(wolf), "행동력 다 쓰면 턴 끝")
 
-
-func _test_protect() -> void:
-	var guard := _unit(P, 0, _data("경비", 40, 5, 5, 5))
-	var weak := _unit(P, 1, _data("약골", 10, 5, 0, 5))
-	var foe := _unit(E, 0, _data("적", 30, 10, 0, 1))
-	var logic := _logic([guard, weak, foe])
-	var protect := _skill({"usable_row": BattleTypes.Row.ANY, "target": BattleTypes.Target.ALLY_ONE,
-		"power": 0.0, "effect": BattleTypes.Effect.PROTECT})
-	_check(not logic.get_skill_targets(guard, protect).has(guard), "자기 자신은 수호 불가")
-	logic.use_skill(guard, protect, weak)
-	logic.use_skill(foe, foe.data.basic_attack, weak)
-	_check(weak.hp == 10 and guard.hp == 35, "경비가 대신 맞음 (10-5=5)")
-
-
-func _test_swap() -> void:
-	var a := _unit(P, 0, _data("A", 10, 1, 0, 1))
-	var b := _unit(P, 3, _data("B", 10, 1, 0, 1))
-	var foe := _unit(E, 0, _data("적", 10, 1, 0, 1))
-	var logic := _logic([a, b, foe])
-	_check(not logic.get_swap_slots(a).has(4), "혼자 앞줄인데 빈 뒷줄로는 못 감")
-	_check(logic.get_swap_slots(a).has(3), "뒷줄 B와는 바꿀 수 있음")
-	logic.swap(a, 3)
-	_check(a.slot == 3 and b.slot == 0, "자리 교환됨")
-
-
-func _test_blood_cost_and_storm() -> void:
-	var lord := _unit(P, 0, _data("영주", 30, 10, 0, 9, {"is_lord": true}))
-	var f1 := _unit(E, 0, _data("적1", 5, 1, 0, 1))
-	var f2 := _unit(E, 3, _data("적2", 30, 1, 0, 1))
-	var logic := _logic([lord, f1, f2])
-	var storm := _skill({"usable_row": BattleTypes.Row.ANY, "target": BattleTypes.Target.ENEMY_ALL,
-		"cost_type": BattleTypes.Cost.BLOOD, "cost": 50, "blood_per_kill": 10})
-	logic.blood = 49
-	_check(logic.skill_block_reason(lord, storm) == "피 부족", "피 49로는 못 씀")
-	logic.blood = 50
-	logic.use_skill(lord, storm)
-	_check(not f1.is_alive() and f2.hp == 20, "적 전체 공격 (뒷줄 포함)")
-	_check(logic.blood == 10, "1명 쓰러뜨려 피 +10 (실제 %d)" % logic.blood)
-
-
-func _test_items() -> void:
-	var me := _unit(P, 0, _data("나", 30, 1, 0, 1))
-	var foe := _unit(E, 0, _data("적", 10, 1, 0, 1))
-	var logic := _logic([me, foe])
-	var potion := ItemData.new()
-	potion.display_name = "물약"
-	potion.heal = 20
-	logic.add_item(potion, 1)
-	me.take_damage(25)
-	logic.use_item(me, potion, me)
-	_check(me.hp == 25, "HP 20 회복")
-	_check(not logic.has_item(potion), "개수 소모")
-
-
-## 실제 data/ 조우로 양쪽 다 AI가 싸워서 끝나는지만 본다 (밸런스 감 잡기용)
-func _test_auto_battle_with_real_data() -> void:
-	var encounter: EncounterData = load("res://data/encounters/forest_ambush.tres")
-	_check(encounter != null and encounter.party.size() == 3 and encounter.enemies.size() == 3, "조우 데이터 로드")
-	var wins: int = 0
-	var total_turns: int = 0
-	var all_ended: bool = true
-	for seed_value in 20:
-		var logic := BattleLogic.from_encounter(encounter)
-		logic.rng.seed = seed_value
-		var turns: int = 0
-		while turns < 200:
-			var actor: BattleUnit = logic.next_turn()
-			if actor == null:
-				break
-			turns += 1
-			if actor.team == P:
-				_auto_player_turn(logic, actor)
-			else:
-				logic.run_ai_turn(actor)
-		all_ended = all_ended and logic.is_over()
-		total_turns += turns
-		if logic.get_result() == BattleLogic.Result.VICTORY:
-			wins += 1
-	_check(all_ended, "20판 모두 끝남")
-	print("       (참고) 단순 AI 아군 승률 %d/20, 평균 %d턴" % [wins, total_turns / 20])
-
-
-## 테스트용 단순 아군: 쓸 수 있는 첫 공격 스킬, 없으면 기본 공격, 그것도 안 되면 방어
-func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
-	var choices: Array[SkillData] = actor.data.skills.duplicate()
-	choices.append(actor.data.basic_attack)
-	for skill in choices:
-		if skill.power > 0.0 and skill.target == BattleTypes.Target.ENEMY_ONE and logic.can_use_skill(actor, skill):
-			logic.use_skill(actor, skill, logic.get_skill_targets(actor, skill)[0])
-			return
-	logic.defend(actor)
+	var heal := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "ap_cost": 2,
+		"effect": BattleTypes.Effect.HEAL, "effect_value": 30})
+	var light := _skill({"reach": BattleTypes.Reach.RANGED, "power": 1.5, "ap_cost": 2})
+	var priest_skills: Array[SkillData] = [light, heal]
+	var priest := _unit(E, 3, _data("사제", 100, 10, 0, 1, {"max_ap": 2, "ai": BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50, "skills": priest_skills}))
+	var bandit := _unit(E, 0, _data("도적", 100, 10, 0, 1))
+	var logic2 := _logic([lord, hurt, priest, bandit])
+	priest.ap = 2
+	logic2.ai_step(priest)
+	_check(lord.hp == 85, "사제: 영주를 우선 노림 (10 × 1.5)")
+	bandit.hp = 40
+	priest.ap = 2
+	logic2.ai_step(priest)
+	_check(bandit.hp == 70, "사제: HP 50% 아래 아군을 치료")
 
 
 func _test_josa() -> void:
 	_check(BattleTypes.josa("영주", "이", "가") == "영주가", "받침 없음 → 가")
-	_check(BattleTypes.josa("경비대장", "이", "가") == "경비대장이", "받침 있음 → 이")
-	_check(BattleTypes.josa("회복 물약", "을", "를") == "회복 물약을", "물약 → 을")
+	_check(BattleTypes.josa("대장장이", "이", "가") == "대장장이가", "대장장이가")
+	_check(BattleTypes.josa("사냥꾼", "을", "를") == "사냥꾼을", "받침 있음 → 을")
+	_check(BattleTypes.josa("출혈", "으로", "로") == "출혈로" and BattleTypes.josa("화상", "으로", "로") == "화상으로", "ㄹ 받침 → 로")
+
+
+## 실제 data/ 조우로 양쪽 다 AI가 싸워서 끝나는지 본다 (밸런스 감 잡기용)
+func _test_auto_battle_with_real_data() -> void:
+	var encounter: EncounterData = load("res://data/encounters/forest_ambush.tres")
+	_check(encounter != null and encounter.party.size() == 3 and encounter.enemies.size() == 3, "조우 데이터 로드")
+	_check(encounter.party[1].is_lord and encounter.party[1].max_ap == 3, "영주 행동력 3")
+	var wins: int = 0
+	var all_ended: bool = true
+	var total_rounds: int = 0
+	for seed_value in 30:
+		var logic := BattleLogic.from_encounter(encounter)
+		logic.rng.seed = seed_value
+		var guard: int = 0
+		while guard < 500:
+			guard += 1
+			var actor: BattleUnit = logic.next_turn()
+			if actor == null:
+				break
+			if actor.team == P:
+				_auto_player_turn(logic, actor)
+			else:
+				while logic.ai_step(actor):
+					pass
+		all_ended = all_ended and logic.is_over()
+		total_rounds += logic.round_number
+		if logic.get_result() == BattleLogic.Result.VICTORY:
+			wins += 1
+	_check(all_ended, "30판 모두 끝남")
+	print("       (참고) 단순 AI 아군 승률 %d/30, 평균 %.1f라운드" % [wins, total_rounds / 30.0])
+
+
+## 테스트용 단순 아군: 행동력이 남는 동안 쓸 수 있는 가장 센 공격, 없으면 턴 종료
+func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
+	while actor.ap > 0 and not logic.is_over():
+		var best: SkillData = null
+		var choices: Array[SkillData] = actor.data.skills.duplicate()
+		choices.append(actor.data.basic_attack)
+		for skill in choices:
+			if skill.deals_damage() and skill.target != BattleTypes.Target.ALLY_ONE and logic.can_use_skill(actor, skill):
+				if best == null or skill.power > best.power:
+					best = skill
+		if best == null:
+			return
+		var target: BattleUnit = null
+		if best.target == BattleTypes.Target.ENEMY_ONE:
+			target = logic.get_skill_targets(actor, best)[0]
+		logic.use_skill(actor, best, target)

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_lp15g"]
+
+[resource]
+script = ExtResource("1_lp15g")
+id = "bleed_arrow"
+display_name = "피의 화살"
+description = "적 1명 물리 원거리 공격 (배율 0.8) → 출혈 3턴"
+cost_type = 1
+cost = 15
+usable_row = 2
+reach = 1
+power = 0.8
+effect = 7
+effect_turns = 3

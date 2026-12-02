@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_ropjj"]
+
+[resource]
+script = ExtResource("1_ropjj")
+id = "drain_slash"
+display_name = "흡혈 베기"
+description = "적 1명 물리 근접 공격 (배율 1.4) → 준 피해의 30%만큼 피 획득"
+ap_cost = 2
+usable_row = 1
+power = 1.4
+effect = 1
+effect_value = 30

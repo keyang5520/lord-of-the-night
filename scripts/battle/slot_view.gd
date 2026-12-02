@@ -22,7 +22,7 @@ var targetable: bool = false:
 func _init(p_team: BattleUnit.Team, p_slot: int) -> void:
 	team = p_team
 	slot = p_slot
-	custom_minimum_size = Vector2(200, 80)
+	custom_minimum_size = Vector2(220, 92)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
@@ -52,11 +52,12 @@ func _draw() -> void:
 		_text(Vector2(PAD, size.y / 2 + 5), "빈 칸", 13, Color(1, 1, 1, 0.25))
 		return
 
-	var font_color := Color.WHITE
 	var shape_center := Vector2(PAD + SHAPE_SIZE / 2, size.y / 2)
 	var body_color: Color = unit.data.color
-	if unit.charmed:
+	if unit.has_status(BattleTypes.Status.CHARM):
 		body_color = body_color.lerp(Color.HOT_PINK, 0.5)
+	if unit.has_status(BattleTypes.Status.STUN):
+		body_color = body_color.darkened(0.5)
 	if team == BattleUnit.Team.PLAYER:
 		var shape_rect := Rect2(shape_center - Vector2.ONE * SHAPE_SIZE / 2, Vector2.ONE * SHAPE_SIZE)
 		draw_rect(shape_rect, body_color)
@@ -69,14 +70,27 @@ func _draw() -> void:
 
 	var x: float = PAD * 2 + SHAPE_SIZE
 	var width: float = size.x - x - PAD
-	_text(Vector2(x, 18), unit.get_display_name(), 15, font_color)
-	_bar(Rect2(x, 24, width, 8), float(unit.hp) / unit.data.max_hp, Color(0.8, 0.2, 0.2))
+	_text(Vector2(x, 18), unit.get_display_name(), 15, Color.WHITE)
+	if is_current:
+		_draw_ap_pips(Vector2(size.x - PAD, 12))
+	_bar(Rect2(x, 24, width, 8), unit.hp_ratio(), Color(0.8, 0.2, 0.2))
 	var stat_line: String = "HP %d/%d" % [unit.hp, unit.data.max_hp]
 	if unit.data.max_mp > 0:
 		_bar(Rect2(x, 34, width, 5), float(unit.mp) / unit.data.max_mp, Color(0.3, 0.5, 0.9))
 		stat_line += "   MP %d/%d" % [unit.mp, unit.data.max_mp]
 	_text(Vector2(x, 54), stat_line, 12, Color(1, 1, 1, 0.8))
-	_text(Vector2(x, 72), _status_line(), 12, Color(1.0, 0.85, 0.45))
+	_text(Vector2(x, 70), _status_line(), 12, Color(1.0, 0.85, 0.45))
+	if team == BattleUnit.Team.ENEMY:
+		_text(Vector2(x, 86), _enemy_info_line(), 11, Color(1, 1, 1, 0.45))
+
+
+## 현재 차례 유닛의 남은 행동력 (오른쪽 위 점)
+func _draw_ap_pips(top_right: Vector2) -> void:
+	var total: int = maxi(unit.ap, unit.data.max_ap)
+	for i in total:
+		var center := top_right - Vector2(i * 12 + 5, -2)
+		var filled: bool = (total - 1 - i) < unit.ap
+		draw_circle(center, 4.5, Color(1.0, 0.85, 0.3) if filled else Color(1, 1, 1, 0.2))
 
 
 func _status_line() -> String:
@@ -87,16 +101,25 @@ func _status_line() -> String:
 		tags.append("회피")
 	if unit.staggered:
 		tags.append("비틀")
-	if unit.charmed:
-		tags.append("매혹")
-	if unit.protecting != null:
-		tags.append("수호→%s" % unit.protecting.get_display_name())
-	if team == BattleUnit.Team.ENEMY and not unit.data.weaknesses.is_empty():
+	for status: BattleTypes.Status in unit.statuses:
+		tags.append("%s%d" % [BattleTypes.STATUS_NAMES[status], unit.statuses[status]])
+	if unit.covering != null:
+		tags.append("수호→%s" % unit.covering.get_display_name())
+	if unit.ap_carry > 0 and not is_current:
+		tags.append("이월+%d" % unit.ap_carry)
+	return " ".join(tags)
+
+
+func _enemy_info_line() -> String:
+	var parts: PackedStringArray = []
+	if not unit.data.weaknesses.is_empty():
 		var names: PackedStringArray = []
 		for element in unit.data.weaknesses:
 			names.append(BattleTypes.element_name(element))
-		tags.append("약점:%s" % ",".join(names))
-	return "  ".join(tags)
+		parts.append("약점 " + ",".join(names))
+	if unit.data.humanoid:
+		parts.append("인간형")
+	return "  ".join(parts)
 
 
 func _bar(rect: Rect2, ratio: float, color: Color) -> void:

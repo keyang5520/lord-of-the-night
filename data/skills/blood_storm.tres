@@ -1,14 +1,18 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_45vk4"]
 
 [resource]
-script = ExtResource("1_s")
+script = ExtResource("1_45vk4")
+id = "blood_storm"
 display_name = "피의 폭풍"
-description = "적 전체 어둠 공격. 쓰러뜨린 적마다 피 +10"
+description = "적 전체 어둠 원거리 공격 (배율 0.9) → 쓰러뜨린 적마다 피 +10"
+ap_cost = 3
 cost_type = 2
 cost = 50
 target = 1
 reach = 1
-element = 4
-blood_per_kill = 10
+element = 6
+power = 0.9
+effect = 4
+effect_value = 10

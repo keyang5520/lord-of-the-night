@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_habuu"]
+
+[resource]
+script = ExtResource("1_habuu")
+id = "basic_ranged"
+display_name = "공격"
+description = "적 1명 원거리 공격 (배율 1.0)"
+reach = 1
+is_basic_attack = true

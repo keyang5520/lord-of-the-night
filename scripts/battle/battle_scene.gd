@@ -3,10 +3,11 @@ extends Control
 ## UI 노드는 전부 코드로 만든다 (도형 프로토타입 단계).
 ##
 ## 입력 흐름: 행동 메뉴 → (스킬/아이템 목록) → 대상 칸 클릭 → 실행
+## 행동력이 남아 있으면 다시 행동 메뉴, 다 쓰거나 "턴 종료"면 다음 차례
 
-enum Pending { NONE, SKILL, ITEM, SWAP }
+enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE }
 
-const ENEMY_TURN_DELAY: float = 0.8
+const ENEMY_ACTION_DELAY: float = 0.6
 const TURN_PREVIEW_COUNT: int = 8
 
 @export var encounter: EncounterData = preload("res://data/encounters/forest_ambush.tres")
@@ -38,7 +39,7 @@ func _ready() -> void:
 
 # ── 턴 흐름 ───────────────────────────────────────────
 
-## 다음 차례로 넘긴다. 적 차례면 잠깐 기다렸다가 AI가 행동한다.
+## 지금 차례를 끝내고 다음 차례로. 적 차례면 행동 사이사이 잠깐 기다리며 AI가 움직인다.
 func _advance() -> void:
 	_actor = _logic.next_turn()
 	if _actor == null:
@@ -47,17 +48,21 @@ func _advance() -> void:
 	_turn_label.text = "%d라운드 — %s의 차례" % [_logic.round_number, _actor.get_display_name()]
 	if _actor.team == BattleUnit.Team.PLAYER:
 		_show_main_menu()
-	else:
-		_clear_menu("%s 움직인다…" % BattleTypes.josa(_actor.get_display_name(), "이", "가"))
-		await get_tree().create_timer(ENEMY_TURN_DELAY).timeout
-		_logic.run_ai_turn(_actor)
-		_advance()
+		return
+
+	_clear_menu("%s 움직인다…" % BattleTypes.josa(_actor.get_display_name(), "이", "가"))
+	while true:
+		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+		if not _logic.ai_step(_actor):
+			break
+	_advance()
 
 
-func _finish_player_action(turn_used: bool = true) -> void:
+## 아군 행동 하나가 끝난 뒤: 행동력이 남으면 메뉴로, 없으면 자동으로 턴 종료
+func _after_player_action() -> void:
 	_set_targeting([])
 	_pending = Pending.NONE
-	if turn_used or _logic.is_over():
+	if _logic.is_over() or _actor.ap <= 0:
 		_advance()
 	else:
 		_show_main_menu()
@@ -67,42 +72,50 @@ func _finish_player_action(turn_used: bool = true) -> void:
 
 func _show_main_menu() -> void:
 	_set_targeting([])
-	var free_note: String = "  (박쥐: 자리 바꾸기 공짜)" if _actor.free_swap else ""
-	_clear_menu("무엇을 할까?" + free_note)
+	var rules: BattleRules = _logic.rules
+	_clear_menu("%s — %s" % [_actor.get_display_name(), _resource_text(_actor)])
+
 	var basic: SkillData = _actor.data.basic_attack
-	var attack_reason: String = _logic.skill_block_reason(_actor, basic)
-	_add_button("공격" + _reason_suffix(attack_reason), attack_reason != "", basic.description,
-		func() -> void: _choose_skill(basic))
-	_add_button("스킬 ▸", _actor.data.skills.is_empty(), "", _show_skill_menu)
-	_add_button("방어", false, "다음 차례까지 받는 피해 절반", _choose_defend)
-	_add_button("아이템 ▸", false, "", _show_item_menu)
-	var swap_slots: Array[int] = _logic.get_swap_slots(_actor)
-	_add_button("자리 바꾸기", swap_slots.is_empty(), "같은 편 칸을 골라 자리를 바꾼다 (빈 칸으로 이동도 가능)",
-		_choose_swap)
+	_add_button("공격 ·%d" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
+		_choose_skill.bind(basic))
+	_add_button("스킬 ▸", "" if not _actor.data.skills.is_empty() else "없음", "", _show_skill_menu)
+	_add_button("방어 ·%d" % rules.ap_defend, _logic.defend_block_reason(_actor),
+		"다음 내 턴 시작까지 받는 피해 50% 감소. 한 턴에 1번", _choose_defend)
+	_add_button("아이템 ▸", "" if _actor.ap >= rules.ap_item else "행동력 부족", "", _show_item_menu)
+	_add_button("자리 바꾸기 ·%d" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else "행동력 부족",
+		"인접한 칸으로 이동 (아군이 있으면 맞바꿈)", _choose_swap)
+	if not _logic.get_subdue_targets(_actor).is_empty():
+		_add_button("제압 ·%d" % rules.ap_subdue, "", "HP 20% 이하 인간형 적을 제압. 전투 후 설득 가능", _choose_subdue)
+	if _logic.can_flee():
+		_add_button("도망 (%d%%)" % roundi(_logic.flee_chance() * 100), "",
+			"남은 행동력을 모두 쓴다. 실패하면 턴이 끝난다", _choose_flee)
+	var carry: int = mini(_actor.ap, rules.ap_carry_max)
+	var end_label: String = "턴 종료" + (" (+%d 이월)" % carry if carry > 0 else "")
+	_add_button(end_label, "", "남은 행동력은 %d까지 다음 턴으로 넘어간다" % rules.ap_carry_max, _advance)
 
 
 func _show_skill_menu() -> void:
 	_clear_menu("스킬 — %s" % _resource_text(_actor))
 	for skill in _actor.data.skills:
-		var reason: String = _logic.skill_block_reason(_actor, skill)
-		var label: String = "%s [%s]%s" % [skill.display_name, _cost_text(skill), _reason_suffix(reason)]
+		var label: String = "%s [%s]" % [skill.display_name, _cost_text(skill)]
 		var tooltip: String = "%s\n사용 줄: %s" % [skill.description, BattleTypes.ROW_NAMES[skill.usable_row]]
-		_add_button(label, reason != "", tooltip, _choose_skill.bind(skill))
-	_add_button("◂ 뒤로", false, "", _show_main_menu)
+		_add_button(label, _logic.skill_block_reason(_actor, skill), tooltip, _choose_skill.bind(skill))
+	_add_button("◂ 뒤로", "", "", _show_main_menu)
 
 
 func _show_item_menu() -> void:
-	_clear_menu("아이템 — 파티 공용")
+	_clear_menu("아이템 — 파티 공용 · 행동력 %d" % _logic.rules.ap_item)
 	for item in _logic.items:
 		var count: int = _logic.item_counts[item]
-		_add_button("%s ×%d" % [item.display_name, count], count <= 0, item.description, _choose_item.bind(item))
-	_add_button("◂ 뒤로", false, "", _show_main_menu)
+		_add_button("%s ×%d" % [item.display_name, count], _logic.item_block_reason(_actor, item), item.description,
+			_choose_item.bind(item))
+	_add_button("◂ 뒤로", "", "", _show_main_menu)
 
 
 func _choose_skill(skill: SkillData) -> void:
 	if skill.target == BattleTypes.Target.ENEMY_ALL or skill.target == BattleTypes.Target.SELF:
 		_logic.use_skill(_actor, skill)
-		_finish_player_action()
+		_after_player_action()
 		return
 	_pending = Pending.SKILL
 	_pending_skill = skill
@@ -111,7 +124,7 @@ func _choose_skill(skill: SkillData) -> void:
 
 func _choose_defend() -> void:
 	_logic.defend(_actor)
-	_finish_player_action()
+	_after_player_action()
 
 
 func _choose_item(item: ItemData) -> void:
@@ -122,17 +135,27 @@ func _choose_item(item: ItemData) -> void:
 
 func _choose_swap() -> void:
 	_pending = Pending.SWAP
-	_clear_menu("어느 칸으로 옮길까?")
-	_add_button("취소", false, "", _show_main_menu)
+	_clear_menu("어느 칸으로 옮길까? (인접한 칸만)")
+	_add_button("취소", "", "", _show_main_menu)
 	var views: Array[SlotView] = []
 	for slot in _logic.get_swap_slots(_actor):
 		views.append(_view_for(_actor.team, slot))
 	_set_targeting(views)
 
 
+func _choose_subdue() -> void:
+	_pending = Pending.SUBDUE
+	_ask_target("누구를 제압할까?", _logic.get_subdue_targets(_actor))
+
+
+func _choose_flee() -> void:
+	_logic.flee(_actor)
+	_after_player_action()
+
+
 func _ask_target(prompt: String, targets: Array[BattleUnit]) -> void:
 	_clear_menu(prompt)
-	_add_button("취소", false, "", _show_main_menu)
+	_add_button("취소", "", "", _show_main_menu)
 	var views: Array[SlotView] = []
 	for unit in targets:
 		views.append(_view_for(unit.team, unit.slot))
@@ -143,30 +166,40 @@ func _on_slot_pressed(view: SlotView) -> void:
 	match _pending:
 		Pending.SKILL:
 			_logic.use_skill(_actor, _pending_skill, view.unit)
-			_finish_player_action()
 		Pending.ITEM:
 			_logic.use_item(_actor, _pending_item, view.unit)
-			_finish_player_action()
 		Pending.SWAP:
-			_finish_player_action(_logic.swap(_actor, view.slot))
+			_logic.swap(_actor, view.slot)
+		Pending.SUBDUE:
+			_logic.subdue(_actor, view.unit)
+	_after_player_action()
 
 
 func _show_result() -> void:
 	_set_targeting([])
 	var lines: PackedStringArray = []
-	if _logic.get_result() == BattleLogic.Result.VICTORY:
-		_turn_label.text = "승리!"
-		lines.append("모은 피 +%d (영지로 가져감)" % _logic.blood_gained)
-		var injured: PackedStringArray = []
-		for unit in _logic.get_injured_companions():
-			injured.append(unit.get_display_name())
-		if not injured.is_empty():
-			lines.append("부상: %s (영지 병원으로)" % ", ".join(injured))
-	else:
-		_turn_label.text = "패배 — 게임 오버"
-		lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
-	_clear_menu("  /  ".join(lines))
-	_add_button("다시 하기", false, "", func() -> void: get_tree().reload_current_scene())
+	match _logic.get_result():
+		BattleLogic.Result.VICTORY:
+			_turn_label.text = "승리!"
+			lines.append("혈창고 +%d (남은 피 절반 %d + 처치 보상 %d)" % [_logic.get_blood_to_storage(),
+				floori(_logic.blood * _logic.rules.blood_carry_ratio), _logic.get_reward_blood()])
+			var loot: PackedStringArray = _logic.get_reward_items()
+			if not loot.is_empty():
+				lines.append("획득: %s" % ", ".join(loot))
+			var subdued: PackedStringArray = _names(_logic.get_subdued_enemies())
+			if not subdued.is_empty():
+				lines.append("제압: %s (설득은 2단계 이후)" % ", ".join(subdued))
+		BattleLogic.Result.FLED:
+			_turn_label.text = "도망쳤다"
+			lines.append("혈창고 +%d (남은 피 절반)" % _logic.get_blood_to_storage())
+		_:
+			_turn_label.text = "패배 — 게임 오버"
+			lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
+	var injured: PackedStringArray = _names(_logic.get_injured_companions())
+	if not injured.is_empty() and _logic.get_result() != BattleLogic.Result.DEFEAT:
+		lines.append("부상: %s (영지 병원으로)" % ", ".join(injured))
+	_clear_menu("\n".join(lines))
+	_add_button("다시 하기", "", "", func() -> void: get_tree().reload_current_scene())
 
 
 # ── 화면 갱신 ─────────────────────────────────────────
@@ -177,6 +210,8 @@ func _refresh() -> void:
 		view.show_unit(unit, unit != null and unit == _logic.current)
 	_blood_label.text = "피 %d / %d" % [_logic.blood, _logic.max_blood]
 	_refresh_turn_order()
+	if _actor != null and _actor == _logic.current and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:
+		_prompt_label.text = "%s — %s" % [_actor.get_display_name(), _resource_text(_actor)]
 
 
 func _refresh_turn_order() -> void:
@@ -223,33 +258,41 @@ func _clear_menu(prompt: String) -> void:
 		child.queue_free()
 
 
-func _add_button(text: String, disabled: bool, tooltip: String, on_press: Callable) -> void:
+## block_reason이 비어 있지 않으면 버튼을 끄고 이유를 붙인다
+func _add_button(text: String, block_reason: String, tooltip: String, on_press: Callable) -> void:
 	var button := Button.new()
-	button.text = text
-	button.disabled = disabled
+	button.text = text if block_reason == "" else "%s (%s)" % [text, block_reason]
+	button.disabled = block_reason != ""
 	button.tooltip_text = tooltip
-	button.custom_minimum_size = Vector2(110, 40)
+	button.custom_minimum_size = Vector2(100, 38)
 	button.pressed.connect(on_press)
 	_menu.add_child(button)
 
 
-func _reason_suffix(reason: String) -> String:
-	return "" if reason == "" else " (%s)" % reason
-
-
 func _cost_text(skill: SkillData) -> String:
+	var parts: PackedStringArray = ["행동 %d" % skill.ap_cost]
 	match skill.cost_type:
 		BattleTypes.Cost.MP:
-			return "MP %d" % skill.cost
+			parts.append("MP %d" % skill.cost)
 		BattleTypes.Cost.BLOOD:
-			return "피 %d" % skill.cost
-	return "무료"
+			parts.append("피 %d" % skill.cost)
+	return " · ".join(parts)
 
 
 func _resource_text(unit: BattleUnit) -> String:
+	var text: String = "행동력 %d" % unit.ap
 	if unit.data.is_lord:
-		return "피 %d" % _logic.blood
-	return "MP %d/%d" % [unit.mp, unit.data.max_mp]
+		text += " · 피 %d" % _logic.blood
+	elif unit.data.max_mp > 0:
+		text += " · MP %d/%d" % [unit.mp, unit.data.max_mp]
+	return text
+
+
+func _names(list: Array[BattleUnit]) -> PackedStringArray:
+	var names: PackedStringArray = []
+	for unit in list:
+		names.append(unit.get_display_name())
+	return names
 
 
 # ── UI 만들기 ─────────────────────────────────────────
@@ -263,11 +306,11 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
+		margin.add_theme_constant_override("margin_" + side, 14)
 	add_child(margin)
 
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 10)
+	root.add_theme_constant_override("separation", 8)
 	margin.add_child(root)
 
 	var top := HBoxContainer.new()
@@ -288,20 +331,20 @@ func _build_ui() -> void:
 	var field := HBoxContainer.new()
 	field.alignment = BoxContainer.ALIGNMENT_CENTER
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_constant_override("separation", 12)
+	field.add_theme_constant_override("separation", 10)
 	root.add_child(field)
 	# 아군: [뒷줄][앞줄]  vs  적: [앞줄][뒷줄]  — 앞줄끼리 마주 본다
 	field.add_child(_make_column(BattleUnit.Team.PLAYER, [3, 4], "뒷줄"))
 	field.add_child(_make_column(BattleUnit.Team.PLAYER, [0, 1, 2], "앞줄"))
 	var versus := Label.new()
-	versus.text = "  VS  "
+	versus.text = " VS "
 	versus.add_theme_color_override("font_color", Color(1, 1, 1, 0.3))
 	field.add_child(versus)
 	field.add_child(_make_column(BattleUnit.Team.ENEMY, [0, 1, 2], "앞줄"))
 	field.add_child(_make_column(BattleUnit.Team.ENEMY, [3, 4], "뒷줄"))
 
 	var bottom := HBoxContainer.new()
-	bottom.custom_minimum_size = Vector2(0, 170)
+	bottom.custom_minimum_size = Vector2(0, 150)
 	bottom.add_theme_constant_override("separation", 16)
 	root.add_child(bottom)
 
@@ -312,12 +355,12 @@ func _build_ui() -> void:
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_box.add_child(_prompt_label)
 	_menu = HFlowContainer.new()
-	_menu.add_theme_constant_override("h_separation", 8)
-	_menu.add_theme_constant_override("v_separation", 8)
+	_menu.add_theme_constant_override("h_separation", 6)
+	_menu.add_theme_constant_override("v_separation", 6)
 	action_box.add_child(_menu)
 
 	_log = RichTextLabel.new()
-	_log.custom_minimum_size = Vector2(420, 0)
+	_log.custom_minimum_size = Vector2(400, 0)
 	_log.scroll_following = true
 	_log.add_theme_font_size_override("normal_font_size", 13)
 	bottom.add_child(_log)
@@ -326,7 +369,7 @@ func _build_ui() -> void:
 func _make_column(team: BattleUnit.Team, slots: Array, title: String) -> VBoxContainer:
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 5)
 	var header := Label.new()
 	header.text = title
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

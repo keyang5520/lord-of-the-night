@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_rorb1"]
+
+[resource]
+script = ExtResource("1_rorb1")
+id = "guard_ally"
+display_name = "수호"
+description = "아군 1명 → 다음 내 턴까지 대신 피해를 받음"
+cost_type = 1
+cost = 10
+usable_row = 1
+target = 2
+reach = 2
+element = 0
+power = 0.0
+effect = 6
+effect_turns = 1

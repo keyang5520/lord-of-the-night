@@ -1,31 +1,31 @@
 class_name BattleLogic
 extends RefCounted
-## 전열·후열 턴제 전투 규칙. 화면을 전혀 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
+## 전열·후열 턴제 전투 규칙 (docs/systems/battle.md v0.2).
+## 화면을 전혀 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
 ##
 ## 사용 흐름 (화면 쪽):
-##   var actor := logic.next_turn()          # 다음 차례. 끝났으면 null
-##   아군이면 → use_skill / defend / use_item / swap 중 하나 호출
-##   적이면   → run_ai_turn(actor)
-##   다시 next_turn() ...
+##   var actor := logic.next_turn()       # 다음 차례. 끝났으면 null
+##   아군이면 → 행동력(actor.ap)이 남은 동안 use_skill / defend / use_item / swap / subdue 호출
+##              다 쓰거나 "턴 종료"면 다시 next_turn() (남은 행동력은 1까지 이월)
+##   적이면   → ai_step(actor)를 false가 나올 때까지 반복
+##   flee()는 남은 행동력을 전부 쓴다
 
 signal message(text: String)
 ## 상태가 바뀌었으니 화면을 다시 그리라는 신호
 signal changed
 
-enum Result { ONGOING, VICTORY, DEFEAT }
+enum Result { ONGOING, VICTORY, DEFEAT, FLED }
 
-const WEAKNESS_MULTIPLIER: float = 1.5
-## 적 AI가 기본 공격 대신 스킬을 쓸 확률
-const AI_SKILL_CHANCE: float = 0.4
-
+var rules: BattleRules
 var units: Array[BattleUnit] = []
 var round_number: int = 0
 var current: BattleUnit = null
 
 var blood: int = 0
 var max_blood: int = 100
-## 이번 전투에서 모은 피 (전투 후 영지로 가져갈 몫)
+## 이번 전투에서 모은 피
 var blood_gained: int = 0
+var fled: bool = false
 
 ## 순서 유지용 목록 + 남은 개수
 var items: Array[ItemData] = []
@@ -34,6 +34,7 @@ var item_counts: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _queue: Array[BattleUnit] = []
+var _stagger_next_round: Array[BattleUnit] = []
 
 
 static func from_encounter(encounter: EncounterData) -> BattleLogic:
@@ -42,7 +43,7 @@ static func from_encounter(encounter: EncounterData) -> BattleLogic:
 		list.append(BattleUnit.new(encounter.party[i], BattleUnit.Team.PLAYER, encounter.party_slots[i]))
 	for i in encounter.enemies.size():
 		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
-	var logic := BattleLogic.new(list)
+	var logic := BattleLogic.new(list, encounter.rules)
 	logic.blood = encounter.start_blood
 	logic.max_blood = encounter.max_blood
 	for i in encounter.items.size():
@@ -50,8 +51,9 @@ static func from_encounter(encounter: EncounterData) -> BattleLogic:
 	return logic
 
 
-func _init(p_units: Array[BattleUnit]) -> void:
+func _init(p_units: Array[BattleUnit], p_rules: BattleRules = null) -> void:
 	units = p_units
+	rules = p_rules if p_rules != null else BattleRules.new()
 
 
 func add_item(item: ItemData, count: int) -> void:
@@ -63,22 +65,21 @@ func add_item(item: ItemData, count: int) -> void:
 
 # ── 턴 진행 ───────────────────────────────────────────
 
-## 다음에 행동할 유닛을 돌려준다. 전투가 끝났으면 null.
-## 비틀거리는 유닛은 여기서 차례를 건너뛴다.
+## 지금 차례를 끝내고(남은 행동력 이월) 다음에 행동할 유닛을 돌려준다.
+## 기절했거나 지속 피해로 쓰러진 유닛은 여기서 건너뛴다. 전투가 끝났으면 null.
 func next_turn() -> BattleUnit:
 	if current != null:
-		current.end_turn()
+		_end_turn(current)
 	current = null
 	while not is_over():
 		if _queue.is_empty():
+			if round_number > 0:
+				_end_round()
 			_start_round()
 		var candidate: BattleUnit = _queue.pop_front()
-		if not candidate.is_alive():
+		if not candidate.is_active():
 			continue
-		candidate.begin_turn()
-		if candidate.staggered:
-			candidate.staggered = false
-			message.emit("%s: 비틀거려서 차례를 놓쳤다" % candidate.get_display_name())
+		if not _begin_turn(candidate):
 			continue
 		current = candidate
 		changed.emit()
@@ -87,13 +88,10 @@ func next_turn() -> BattleUnit:
 	return null
 
 
-## 앞으로 행동할 순서 미리보기 (이번 라운드 남은 순서 + 다음 라운드)
+## 이번 라운드에 남은 순서 + 다음 라운드 순서 (현재 차례 제외)
 func get_turn_preview(count: int) -> Array[BattleUnit]:
-	var preview: Array[BattleUnit] = []
-	for unit in _queue:
-		if unit.is_alive():
-			preview.append(unit)
-	var next_round: Array[BattleUnit] = _alive_sorted_by_speed()
+	var preview: Array[BattleUnit] = _filter(_queue, func(u: BattleUnit) -> bool: return u.is_active())
+	var next_round: Array[BattleUnit] = _round_order()
 	while preview.size() < count and not next_round.is_empty():
 		preview.append_array(next_round)
 	return preview.slice(0, count)
@@ -101,11 +99,13 @@ func get_turn_preview(count: int) -> Array[BattleUnit]:
 
 func get_result() -> Result:
 	var lord: BattleUnit = get_lord()
-	if lord != null and not lord.is_alive():
+	if lord != null and not lord.is_active():
 		return Result.DEFEAT
-	if not _team_alive(BattleUnit.Team.PLAYER):
+	if not _team_active(BattleUnit.Team.PLAYER):
 		return Result.DEFEAT
-	if not _team_alive(BattleUnit.Team.ENEMY):
+	if fled:
+		return Result.FLED
+	if not _team_active(BattleUnit.Team.ENEMY):
 		return Result.VICTORY
 	return Result.ONGOING
 
@@ -121,37 +121,67 @@ func get_lord() -> BattleUnit:
 	return null
 
 
+# ── 전투 후 정산 ──────────────────────────────────────
+
 ## 부상으로 쓰러진 동료 (전투 후 영지 병원으로)
 func get_injured_companions() -> Array[BattleUnit]:
-	var injured: Array[BattleUnit] = []
-	for unit in units:
-		if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord and not unit.is_alive():
-			injured.append(unit)
-	return injured
+	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0)
+
+
+func get_subdued_enemies() -> Array[BattleUnit]:
+	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.subdued)
+
+
+func get_defeated_enemies() -> Array[BattleUnit]:
+	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active())
+
+
+func get_reward_blood() -> int:
+	var total: int = 0
+	for unit in get_defeated_enemies():
+		total += unit.data.reward_blood
+	return total
+
+
+func get_reward_items() -> PackedStringArray:
+	var list: PackedStringArray = []
+	for unit in get_defeated_enemies():
+		list.append_array(unit.data.reward_items)
+	return list
+
+
+## 전투 후 혈창고로 가져가는 피: 남은 피의 50% (+ 승리 시 처치 보상)
+func get_blood_to_storage() -> int:
+	var carried: int = floori(blood * rules.blood_carry_ratio)
+	if get_result() == Result.VICTORY:
+		carried += get_reward_blood()
+	return carried
 
 
 # ── 조회 ──────────────────────────────────────────────
 
 func unit_at(team: BattleUnit.Team, slot: int) -> BattleUnit:
 	for unit in units:
-		if unit.team == team and unit.slot == slot and unit.is_alive():
+		if unit.team == team and unit.slot == slot and unit.is_active():
 			return unit
 	return null
 
 
 func allies_of(unit: BattleUnit) -> Array[BattleUnit]:
-	return _alive_where(func(u: BattleUnit) -> bool: return u.team == unit.team)
+	return _active_where(func(u: BattleUnit) -> bool: return u.team == unit.team)
 
 
 ## 공격할 수 있는 상대. 매혹된 유닛은 자기 편(자신 제외)을 노린다.
 func foes_of(unit: BattleUnit) -> Array[BattleUnit]:
-	if unit.charmed:
-		return _alive_where(func(u: BattleUnit) -> bool: return u.team == unit.team and u != unit)
-	return _alive_where(func(u: BattleUnit) -> bool: return u.team != unit.team)
+	if unit.has_status(BattleTypes.Status.CHARM):
+		return _active_where(func(u: BattleUnit) -> bool: return u.team == unit.team and u != unit)
+	return _active_where(func(u: BattleUnit) -> bool: return u.team != unit.team)
 
 
 ## 이 스킬을 지금 못 쓰는 이유. 쓸 수 있으면 빈 문자열.
 func skill_block_reason(actor: BattleUnit, skill: SkillData) -> String:
+	if actor.ap < skill.ap_cost:
+		return "행동력 부족"
 	if skill.usable_row == BattleTypes.Row.FRONT and not actor.is_front():
 		return "앞줄에서만"
 	if skill.usable_row == BattleTypes.Row.BACK and actor.is_front():
@@ -176,8 +206,8 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 	match skill.target:
 		BattleTypes.Target.ENEMY_ONE, BattleTypes.Target.ENEMY_ALL:
 			var foes: Array[BattleUnit] = foes_of(actor)
-			if skill.target == BattleTypes.Target.ENEMY_ONE and skill.effect == BattleTypes.Effect.CHARM:
-				foes = _filter(foes, func(u: BattleUnit) -> bool: return u.data.can_be_charmed)
+			if skill.effect == BattleTypes.Effect.CHARM:
+				foes = _filter(foes, func(u: BattleUnit) -> bool: return not u.data.is_boss)
 			if skill.target == BattleTypes.Target.ENEMY_ONE and skill.reach == BattleTypes.Reach.MELEE:
 				var front: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.is_front())
 				if not front.is_empty():
@@ -185,7 +215,7 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 			return foes
 		BattleTypes.Target.ALLY_ONE:
 			var allies: Array[BattleUnit] = allies_of(actor)
-			if skill.effect == BattleTypes.Effect.PROTECT:
+			if skill.effect == BattleTypes.Effect.COVER:
 				allies.erase(actor)
 			return allies
 		_:
@@ -193,72 +223,104 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 			return self_only
 
 
+func defend_block_reason(actor: BattleUnit) -> String:
+	if actor.ap < rules.ap_defend:
+		return "행동력 부족"
+	if actor.defended_this_turn:
+		return "이번 턴에 이미 함"
+	return ""
+
+
+func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
+	if actor.ap < rules.ap_item:
+		return "행동력 부족"
+	if item_counts.get(item, 0) <= 0:
+		return "없음"
+	return ""
+
+
 func get_item_targets(actor: BattleUnit) -> Array[BattleUnit]:
 	return allies_of(actor)
 
 
-func has_item(item: ItemData) -> bool:
-	return item_counts.get(item, 0) > 0
-
-
-## 옮겨갈 수 있는 칸. 앞줄이 비게 되는 이동은 안 된다.
+## 자리 바꾸기로 갈 수 있는 칸: 인접한 칸 (아군이 있으면 맞바꾸고, 비어 있으면 이동)
 func get_swap_slots(actor: BattleUnit) -> Array[int]:
 	var slots: Array[int] = []
-	for slot in BattleTypes.SLOT_COUNT:
-		if slot == actor.slot:
-			continue
-		if _front_alive_after_swap(actor, slot):
-			slots.append(slot)
+	if actor.ap < rules.ap_swap:
+		return slots
+	for slot: int in BattleTypes.ADJACENT_SLOTS.get(actor.slot, []):
+		slots.append(slot)
 	return slots
+
+
+## 제압할 수 있는 적: 인간형이고 HP가 20% 이하
+func get_subdue_targets(actor: BattleUnit) -> Array[BattleUnit]:
+	if actor.ap < rules.ap_subdue:
+		return []
+	return _filter(foes_of(actor), _is_subduable)
+
+
+func _is_subduable(u: BattleUnit) -> bool:
+	return u.team == BattleUnit.Team.ENEMY and u.data.humanoid and u.hp_ratio() <= rules.subdue_hp_ratio
+
+
+func can_flee() -> bool:
+	return not units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_active() and u.data.is_boss)
+
+
+## 도망 성공 확률 = 50% + (아군 평균 속도 − 적 평균 속도) × 2%
+func flee_chance() -> float:
+	var ally_speed: float = _average_speed(BattleUnit.Team.PLAYER)
+	var enemy_speed: float = _average_speed(BattleUnit.Team.ENEMY)
+	return clampf(rules.flee_base_chance + (ally_speed - enemy_speed) * rules.flee_chance_per_speed, 0.0, 1.0)
 
 
 # ── 행동 ──────────────────────────────────────────────
 
 func use_skill(actor: BattleUnit, skill: SkillData, target: BattleUnit = null) -> void:
+	actor.ap -= skill.ap_cost
 	_pay_cost(actor, skill)
-	if skill != actor.data.basic_attack:
+	if not skill.is_basic_attack:
 		message.emit("%s의 「%s」!" % [actor.get_display_name(), skill.display_name])
 
-	var foes_before: int = foes_of(actor).size()
 	match skill.target:
 		BattleTypes.Target.ENEMY_ONE:
-			if skill.power > 0.0:
+			if skill.deals_damage():
 				_hit(actor, skill, target)
-			_apply_effect(actor, skill, target)
+			else:
+				_apply_effect(actor, skill, target)
 		BattleTypes.Target.ENEMY_ALL:
 			for foe in foes_of(actor):
 				_hit(actor, skill, foe)
 		BattleTypes.Target.ALLY_ONE:
-			_support(actor, skill, target)
+			_apply_effect(actor, skill, target)
 		BattleTypes.Target.SELF:
-			_support(actor, skill, actor)
-
-	if skill.blood_per_kill > 0:
-		var kills: int = foes_before - foes_of(actor).size()
-		if kills > 0:
-			_gain_blood(skill.blood_per_kill * kills)
-	_settle()
+			_apply_effect(actor, skill, actor)
+	changed.emit()
 
 
 func defend(actor: BattleUnit) -> void:
+	actor.ap -= rules.ap_defend
 	actor.defending = true
+	actor.defended_this_turn = true
 	message.emit("%s: 방어 태세" % actor.get_display_name())
-	_settle()
+	changed.emit()
 
 
 func use_item(actor: BattleUnit, item: ItemData, target: BattleUnit) -> void:
+	actor.ap -= rules.ap_item
 	item_counts[item] -= 1
 	var parts: PackedStringArray = []
 	if item.heal > 0:
-		parts.append("HP +%d" % target.heal(item.heal))
+		parts.append("HP +%d" % _heal(target, item.heal))
 	if item.mp_restore > 0:
 		parts.append("MP +%d" % target.restore_mp(item.mp_restore))
 	message.emit("%s: %s 사용 → %s %s" % [actor.get_display_name(), item.display_name, target.get_display_name(), ", ".join(parts)])
-	_settle()
+	changed.emit()
 
 
-## 자리 바꾸기. 행동을 소모했으면 true (박쥐 변신 다음 턴은 공짜라 false)
-func swap(actor: BattleUnit, slot: int) -> bool:
+func swap(actor: BattleUnit, slot: int) -> void:
+	actor.ap -= rules.ap_swap
 	var other: BattleUnit = unit_at(actor.team, slot)
 	var from_slot: int = actor.slot
 	actor.slot = slot
@@ -267,86 +329,214 @@ func swap(actor: BattleUnit, slot: int) -> bool:
 		message.emit("%s ↔ %s 자리 바꿈" % [actor.get_display_name(), other.get_display_name()])
 	else:
 		message.emit("%s: %s로 이동" % [actor.get_display_name(), _row_name(slot)])
-	var turn_used: bool = not actor.free_swap
-	if actor.free_swap:
-		actor.free_swap = false
-		message.emit("(박쥐의 날개 — 행동을 쓰지 않았다)")
-	_settle()
-	return turn_used
+	changed.emit()
 
 
-## 적 차례: 매혹됐으면 자기 편을 치고, 아니면 가끔 스킬, 보통은 기본 공격.
-func run_ai_turn(actor: BattleUnit) -> void:
-	if actor.charmed:
-		message.emit("%s: 매혹되어 제 편을 노린다!" % actor.get_display_name())
-		var targets: Array[BattleUnit] = get_skill_targets(actor, actor.data.basic_attack)
-		if targets.is_empty() or not can_use_skill(actor, actor.data.basic_attack):
-			message.emit("%s: 멍하니 서 있다" % actor.get_display_name())
-		else:
-			use_skill(actor, actor.data.basic_attack, _pick(targets))
-		actor.charmed = false
-		changed.emit()
-		return
+func subdue(actor: BattleUnit, target: BattleUnit) -> void:
+	actor.ap -= rules.ap_subdue
+	target.subdued = true
+	target.leave_field()
+	message.emit("%s 제압! (전투 후 설득할 수 있다)" % BattleTypes.josa(target.get_display_name(), "을", "를"))
+	changed.emit()
 
-	var usable: Array[SkillData] = []
-	for skill in actor.data.skills:
-		if can_use_skill(actor, skill) and _ai_worth_using(actor, skill):
-			usable.append(skill)
-	var chosen: SkillData = null
-	if not usable.is_empty() and rng.randf() < AI_SKILL_CHANCE:
-		chosen = usable[rng.randi_range(0, usable.size() - 1)]
-	elif can_use_skill(actor, actor.data.basic_attack):
-		chosen = actor.data.basic_attack
-	elif not usable.is_empty():
-		chosen = usable[0]
 
-	if chosen == null:
-		defend(actor)
-		return
+## 남은 행동력을 모두 쓰고 도망을 시도한다. 성공하면 true
+func flee(actor: BattleUnit) -> bool:
+	actor.ap = 0
+	var chance: float = flee_chance()
+	if rng.randf() < chance:
+		fled = true
+		message.emit("도망쳤다! (확률 %d%%)" % roundi(chance * 100))
+	else:
+		message.emit("도망 실패… (확률 %d%%)" % roundi(chance * 100))
+	changed.emit()
+	return fled
+
+
+# ── 적 AI ─────────────────────────────────────────────
+
+## 적의 행동 한 번. 행동했으면 true, 더 할 게 없으면 false (턴 끝)
+func ai_step(actor: BattleUnit) -> bool:
+	if actor.ap <= 0 or is_over():
+		return false
+	if actor.has_status(BattleTypes.Status.CHARM):
+		return _ai_attack(actor, BattleTypes.Ai.ATTACK_RANDOM, "매혹되어 제 편을 노린다!")
+
+	match actor.data.ai:
+		BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50:
+			for skill in actor.data.skills:
+				if skill.effect == BattleTypes.Effect.HEAL and can_use_skill(actor, skill):
+					var hurt: BattleUnit = _most_hurt(get_skill_targets(actor, skill))
+					if hurt != null and hurt.hp_ratio() < 0.5:
+						use_skill(actor, skill, hurt)
+						return true
+		BattleTypes.Ai.ATTACK_FRONT:
+			if actor.hp_ratio() < 0.3 and defend_block_reason(actor) == "":
+				defend(actor)
+				return true
+	return _ai_attack(actor, actor.data.ai, "")
+
+
+func _ai_attack(actor: BattleUnit, ai: BattleTypes.Ai, note: String) -> bool:
+	var best: SkillData = null
+	var candidates: Array[SkillData] = actor.data.skills.duplicate()
+	candidates.append(actor.data.basic_attack)
+	for skill in candidates:
+		if skill.deals_damage() and skill.target != BattleTypes.Target.ALLY_ONE and can_use_skill(actor, skill):
+			if best == null or skill.power > best.power:
+				best = skill
+	if best == null:
+		if defend_block_reason(actor) == "":
+			defend(actor)
+			return true
+		return false
+	if note != "":
+		message.emit("%s: %s" % [actor.get_display_name(), note])
 	var target: BattleUnit = null
-	if chosen.heal > 0:
-		target = _most_hurt(get_skill_targets(actor, chosen))
-	elif chosen.target in [BattleTypes.Target.ENEMY_ONE, BattleTypes.Target.ALLY_ONE]:
-		target = _pick(get_skill_targets(actor, chosen))
-	use_skill(actor, chosen, target)
+	if best.target == BattleTypes.Target.ENEMY_ONE:
+		target = _ai_pick_target(ai, get_skill_targets(actor, best))
+	use_skill(actor, best, target)
+	return true
 
 
-## 회복 스킬은 HP가 70% 아래인 아군이 있을 때만 쓴다
-func _ai_worth_using(actor: BattleUnit, skill: SkillData) -> bool:
-	if skill.heal <= 0:
-		return true
-	var hurt: BattleUnit = _most_hurt(get_skill_targets(actor, skill))
-	return hurt != null and float(hurt.hp) / hurt.data.max_hp < 0.7
+func _ai_pick_target(ai: BattleTypes.Ai, targets: Array[BattleUnit]) -> BattleUnit:
+	match ai:
+		BattleTypes.Ai.ATTACK_LOWEST_HP:
+			var lowest: BattleUnit = null
+			for unit in targets:
+				if lowest == null or unit.hp < lowest.hp:
+					lowest = unit
+			return lowest
+		BattleTypes.Ai.ATTACK_FRONT:
+			var front: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return u.is_front())
+			if not front.is_empty():
+				return _pick(front)
+		BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50:
+			# 마을 사제는 영주를 우선 노린다
+			for unit in targets:
+				if unit.data.is_lord:
+					return unit
+	return _pick(targets)
 
 
-func _most_hurt(list: Array[BattleUnit]) -> BattleUnit:
-	var best: BattleUnit = null
-	for unit in list:
-		if best == null or float(unit.hp) / unit.data.max_hp < float(best.hp) / best.data.max_hp:
-			best = unit
-	return best
+# ── 턴 내부 ───────────────────────────────────────────
+
+## 턴 시작: 방어·회피·수호 해제, 지속 피해, 기절 확인, 행동력·MP 채우기.
+## 이번 턴을 못 쓰면 false
+func _begin_turn(unit: BattleUnit) -> bool:
+	unit.defending = false
+	unit.defended_this_turn = false
+	unit.evading = false
+	unit.covering = null
+	unit.staggered = false
+
+	for status: BattleTypes.Status in [BattleTypes.Status.BLEED, BattleTypes.Status.BURN]:
+		if unit.has_status(status):
+			var ratio: float = rules.bleed_hp_ratio if status == BattleTypes.Status.BLEED else rules.burn_hp_ratio
+			var damage: int = maxi(roundi(unit.data.max_hp * ratio), 1)
+			unit.take_damage(damage)
+			unit.tick_status(status)
+			message.emit("%s: %s %d 피해" % [unit.get_display_name(), BattleTypes.josa(BattleTypes.STATUS_NAMES[status], "으로", "로"), damage])
+			if not unit.is_active():
+				_knock_out(unit)
+				return false
+
+	if unit.has_status(BattleTypes.Status.STUN):
+		unit.tick_status(BattleTypes.Status.STUN)
+		unit.ap_carry = 0
+		_tick_turn_end_statuses(unit)
+		message.emit("%s: 기절해서 움직이지 못한다" % unit.get_display_name())
+		return false
+
+	unit.ap = unit.data.max_ap + unit.ap_carry
+	unit.ap_carry = 0
+	if unit.data.max_mp > 0:
+		unit.restore_mp(rules.mp_regen_per_turn)
+	return true
 
 
-# ── 내부 ──────────────────────────────────────────────
+## 턴 끝: 남은 행동력은 상한까지 다음 턴으로 넘긴다
+func _end_turn(unit: BattleUnit) -> void:
+	if unit.is_active():
+		unit.ap_carry = mini(unit.ap, rules.ap_carry_max)
+		_tick_turn_end_statuses(unit)
+	unit.ap = 0
+
+
+func _tick_turn_end_statuses(unit: BattleUnit) -> void:
+	unit.tick_status(BattleTypes.Status.CHARM)
+	unit.tick_status(BattleTypes.Status.WEAKEN)
+
+
+func _start_round() -> void:
+	round_number += 1
+	_queue = _round_order()
+	_stagger_next_round.clear()
+	message.emit("── %d라운드 ──" % round_number)
+
+
+## 라운드 끝: 앞줄이 빈 진영은 뒷줄이 앞으로 나온다
+func _end_round() -> void:
+	for team: BattleUnit.Team in [BattleUnit.Team.PLAYER, BattleUnit.Team.ENEMY]:
+		_pull_forward(team)
+
+
+## 속도 순 (같으면 아군 먼저). 비틀거림으로 밀린 유닛은 맨 뒤
+func _round_order() -> Array[BattleUnit]:
+	var list: Array[BattleUnit] = _active_where(func(_u: BattleUnit) -> bool: return true)
+	list.sort_custom(_acts_before)
+	for unit in _stagger_next_round:
+		if list.has(unit):
+			list.erase(unit)
+			list.append(unit)
+	return list
+
+
+func _acts_before(a: BattleUnit, b: BattleUnit) -> bool:
+	if a.data.speed != b.data.speed:
+		return a.data.speed > b.data.speed
+	if a.team != b.team:
+		return a.team == BattleUnit.Team.PLAYER
+	return units.find(a) < units.find(b)
+
+
+func _pull_forward(team: BattleUnit.Team) -> void:
+	var active: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == team)
+	if active.is_empty() or active.any(func(u: BattleUnit) -> bool: return u.is_front()):
+		return
+	active.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.slot < b.slot)
+	for i in active.size():
+		active[i].slot = i
+		message.emit("%s 앞줄로 나왔다" % BattleTypes.josa(active[i].get_display_name(), "이", "가"))
+
+
+# ── 피해·효과 ─────────────────────────────────────────
 
 func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
-	var victim: BattleUnit = _protector_for(target)
+	var victim: BattleUnit = _cover_for(target)
 	if victim != target:
 		message.emit("%s %s 대신 막아섰다!" % [BattleTypes.josa(victim.get_display_name(), "이", "가"), target.get_display_name()])
 	if victim.evading:
 		message.emit("%s → %s: 회피!" % [attacker.get_display_name(), victim.get_display_name()])
 		return
 
-	var damage: int = maxi(roundi(attacker.data.attack * skill.power) - victim.data.defense, 1)
 	var notes: PackedStringArray = []
+	var attack: float = attacker.data.attack
+	if attacker.has_status(BattleTypes.Status.WEAKEN):
+		attack *= rules.weaken_attack_multiplier
+	var raw: float = attack * skill.power * rules.def_constant / (rules.def_constant + victim.data.defense)
+	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
 	var weak: bool = skill.element != BattleTypes.Element.NONE and victim.data.weaknesses.has(skill.element)
 	if weak:
-		damage = roundi(damage * WEAKNESS_MULTIPLIER)
-		victim.staggered = true
-		notes.append("약점(%s)! 비틀거린다" % BattleTypes.element_name(skill.element))
+		raw *= rules.weakness_multiplier
+		notes.append("약점 %s" % BattleTypes.element_name(skill.element))
+	if rng.randf() < rules.crit_chance:
+		raw *= rules.crit_multiplier
+		notes.append("치명타")
 	if victim.defending:
-		damage = maxi(floori(damage / 2.0), 1)
+		raw *= rules.defend_multiplier
 		notes.append("방어")
+	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
 
 	var line: String = "%s → %s %d 피해" % [attacker.get_display_name(), victim.get_display_name(), damage]
@@ -354,39 +544,82 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 		line += " (%s)" % ", ".join(notes)
 	message.emit(line)
 
-	var gain: int = skill.blood_gain_flat + floori(damage * skill.blood_gain_ratio)
-	if gain > 0 and attacker.data.is_lord:
-		_gain_blood(gain)
-	if not victim.is_alive():
+	if attacker.data.is_lord:
+		if skill.is_basic_attack:
+			_gain_blood(rules.blood_on_basic_attack)
+		if skill.effect == BattleTypes.Effect.DRAIN:
+			_gain_blood(floori(damage * skill.effect_value / 100.0))
+
+	if not victim.is_active():
 		_knock_out(victim)
+		if attacker.data.is_lord and victim.team != attacker.team:
+			var per_kill: int = skill.effect_value if skill.effect == BattleTypes.Effect.KILL_BLOOD else rules.blood_per_kill
+			_gain_blood(per_kill)
+		return
+
+	if weak:
+		_stagger(victim)
+	_apply_on_hit_status(skill, victim)
 
 
-func _support(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
-	if skill.heal > 0:
-		var healed: int = target.heal(skill.heal)
-		message.emit("%s HP +%d" % [target.get_display_name(), healed])
-	_apply_effect(actor, skill, target)
+func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:
+	var status: int = -1
+	match skill.effect:
+		BattleTypes.Effect.BLEED:
+			status = BattleTypes.Status.BLEED
+		BattleTypes.Effect.BURN:
+			status = BattleTypes.Status.BURN
+		BattleTypes.Effect.STUN:
+			status = BattleTypes.Status.STUN
+		BattleTypes.Effect.WEAKEN:
+			status = BattleTypes.Status.WEAKEN
+	if status == -1 or rng.randf() >= skill.effect_chance:
+		return
+	victim.add_status(status as BattleTypes.Status, skill.effect_turns)
+	message.emit("%s: %s (%d턴)" % [victim.get_display_name(), BattleTypes.STATUS_NAMES[status], skill.effect_turns])
 
 
+## 피해 없는 스킬의 효과 (회복·수호·회피·매혹)
 func _apply_effect(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	match skill.effect:
-		BattleTypes.Effect.BAT_FORM:
+		BattleTypes.Effect.HEAL:
+			message.emit("%s HP +%d" % [target.get_display_name(), _heal(target, skill.effect_value)])
+		BattleTypes.Effect.COVER:
+			actor.covering = target
+			message.emit("%s: 다음 차례까지 %s 지킨다" % [actor.get_display_name(), BattleTypes.josa(target.get_display_name(), "을", "를")])
+		BattleTypes.Effect.EVADE_ALL:
 			actor.evading = true
-			actor.grant_free_swap_next_turn()
 			message.emit("%s: 박쥐 떼로 흩어졌다 (다음 차례까지 회피)" % actor.get_display_name())
 		BattleTypes.Effect.CHARM:
-			if target != null and target.is_alive():
-				target.charmed = true
+			if target != null and target.is_active():
+				target.add_status(BattleTypes.Status.CHARM, maxi(skill.effect_turns, 1))
 				message.emit("%s: 매혹되었다! 다음 차례에 제 편을 공격한다" % target.get_display_name())
-		BattleTypes.Effect.PROTECT:
-			actor.protecting = target
-			message.emit("%s: %s 지킨다" % [actor.get_display_name(), BattleTypes.josa(target.get_display_name(), "을", "를")])
 
 
-## target을 지키고 있는 살아 있는 아군이 있으면 그 아군이 대신 맞는다
-func _protector_for(target: BattleUnit) -> BattleUnit:
+## 비틀거림: 이번 라운드에 아직 행동 전이면 맨 뒤로, 이미 했으면 다음 라운드 맨 뒤로
+func _stagger(unit: BattleUnit) -> void:
+	unit.staggered = true
+	if _queue.has(unit):
+		_queue.erase(unit)
+		_queue.append(unit)
+		message.emit("%s 비틀거린다! (이번 라운드 맨 뒤로)" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+	else:
+		if not _stagger_next_round.has(unit):
+			_stagger_next_round.append(unit)
+		message.emit("%s 비틀거린다! (다음 라운드 맨 뒤로)" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+
+
+## 화상이면 회복량 절반
+func _heal(target: BattleUnit, amount: int) -> int:
+	if target.has_status(BattleTypes.Status.BURN):
+		amount = roundi(amount * rules.burn_heal_multiplier)
+	return target.heal(amount)
+
+
+## target을 지키고 있는 아군이 있으면 그 아군이 대신 맞는다
+func _cover_for(target: BattleUnit) -> BattleUnit:
 	for unit in units:
-		if unit.protecting == target and unit.is_alive() and unit.team == target.team:
+		if unit.covering == target and unit.is_active() and unit.team == target.team:
 			return unit
 	return target
 
@@ -409,7 +642,8 @@ func _gain_blood(amount: int) -> void:
 
 
 func _knock_out(unit: BattleUnit) -> void:
-	unit.knock_out()
+	unit.leave_field()
+	_queue.erase(unit)
 	if unit.team == BattleUnit.Team.ENEMY:
 		message.emit("%s 쓰러짐" % unit.get_display_name())
 	elif unit.data.is_lord:
@@ -418,76 +652,28 @@ func _knock_out(unit: BattleUnit) -> void:
 		message.emit("%s 부상으로 쓰러짐" % unit.get_display_name())
 
 
-## 행동 뒤 정리: 앞줄이 전멸한 진영은 뒷줄을 끌어낸다
-func _settle() -> void:
-	for team: BattleUnit.Team in [BattleUnit.Team.PLAYER, BattleUnit.Team.ENEMY]:
-		_pull_forward(team)
-	changed.emit()
+# ── 도우미 ────────────────────────────────────────────
+
+func _team_active(team: BattleUnit.Team) -> bool:
+	return units.any(func(u: BattleUnit) -> bool: return u.team == team and u.is_active())
 
 
-func _pull_forward(team: BattleUnit.Team) -> void:
-	var alive: Array[BattleUnit] = _alive_where(func(u: BattleUnit) -> bool: return u.team == team)
-	if alive.is_empty() or alive.any(func(u: BattleUnit) -> bool: return u.is_front()):
-		return
-	alive.sort_custom(func(a: BattleUnit, b: BattleUnit) -> bool: return a.slot < b.slot)
-	for i in alive.size():
-		alive[i].slot = i
-		message.emit("%s 앞줄로 끌려 나왔다" % BattleTypes.josa(alive[i].get_display_name(), "이", "가"))
-
-
-func _front_alive_after_swap(actor: BattleUnit, slot: int) -> bool:
-	var other: BattleUnit = unit_at(actor.team, slot)
-	for unit in allies_of(actor):
-		var new_slot: int = unit.slot
-		if unit == actor:
-			new_slot = slot
-		elif unit == other:
-			new_slot = actor.slot
-		if BattleTypes.is_front_slot(new_slot):
-			return true
-	return false
-
-
-func _start_round() -> void:
-	round_number += 1
-	_queue = _alive_sorted_by_speed()
-	message.emit("── %d라운드 ──" % round_number)
-
-
-func _alive_sorted_by_speed() -> Array[BattleUnit]:
-	var list: Array[BattleUnit] = _alive_where(func(_u: BattleUnit) -> bool: return true)
-	list.sort_custom(_acts_before)
-	return list
-
-
-## 속도가 빠른 쪽이 먼저. 같으면 아군 먼저, 그다음은 목록 순서.
-func _acts_before(a: BattleUnit, b: BattleUnit) -> bool:
-	if a.data.speed != b.data.speed:
-		return a.data.speed > b.data.speed
-	if a.team != b.team:
-		return a.team == BattleUnit.Team.PLAYER
-	return units.find(a) < units.find(b)
-
-
-func _alive_where(condition: Callable) -> Array[BattleUnit]:
-	var alive: Array[BattleUnit] = _filter(units, func(u: BattleUnit) -> bool: return u.is_alive())
-	return _filter(alive, condition)
-
-
-## Array.filter()는 타입 없는 배열을 돌려줘서, typed 배열로 받으려면 이걸 쓴다
-static func _filter(list: Array[BattleUnit], condition: Callable) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
+func _average_speed(team: BattleUnit.Team) -> float:
+	var list: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == team)
+	if list.is_empty():
+		return 0.0
+	var total: float = 0.0
 	for unit in list:
-		if condition.call(unit):
-			result.append(unit)
-	return result
+		total += unit.data.speed
+	return total / list.size()
 
 
-func _team_alive(team: BattleUnit.Team) -> bool:
-	for unit in units:
-		if unit.team == team and unit.is_alive():
-			return true
-	return false
+func _most_hurt(list: Array[BattleUnit]) -> BattleUnit:
+	var best: BattleUnit = null
+	for unit in list:
+		if best == null or unit.hp_ratio() < best.hp_ratio():
+			best = unit
+	return best
 
 
 func _pick(list: Array[BattleUnit]) -> BattleUnit:
@@ -498,3 +684,17 @@ func _pick(list: Array[BattleUnit]) -> BattleUnit:
 
 func _row_name(slot: int) -> String:
 	return "앞줄" if BattleTypes.is_front_slot(slot) else "뒷줄"
+
+
+func _active_where(condition: Callable) -> Array[BattleUnit]:
+	var active: Array[BattleUnit] = _filter(units, func(u: BattleUnit) -> bool: return u.is_active())
+	return _filter(active, condition)
+
+
+## Array.filter()는 타입 없는 배열을 돌려줘서, typed 배열로 받으려면 이걸 쓴다
+static func _filter(list: Array[BattleUnit], condition: Callable) -> Array[BattleUnit]:
+	var result: Array[BattleUnit] = []
+	for unit in list:
+		if condition.call(unit):
+			result.append(unit)
+	return result

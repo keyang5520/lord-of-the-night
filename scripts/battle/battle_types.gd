@@ -1,31 +1,56 @@
 class_name BattleTypes
 extends RefCounted
 ## 전투에서 공통으로 쓰는 열거형과 상수 모음. (TS의 enum 파일 같은 것)
+## 규칙 수치(치명타 확률 등)는 여기가 아니라 BattleRules(data/battle/rules.tres)에 있다.
 
-enum Element { NONE, FIRE, ICE, SILVER, DARK, HOLY }
-enum Reach { MELEE, RANGED }
+enum Element { NONE, PHYSICAL, FIRE, ICE, SILVER, HOLY, DARK }
+enum Reach { MELEE, RANGED, SELF }
 enum Row { ANY, FRONT, BACK }
 enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF }
 enum Cost { NONE, MP, BLOOD }
-enum Effect { NONE, BAT_FORM, CHARM, PROTECT }
+## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
+enum Effect { NONE, DRAIN, EVADE_ALL, CHARM, KILL_BLOOD, STUN, COVER, BLEED, BURN, WEAKEN, HEAL }
+## 지속형 상태이상 (battle.md 8장)
+enum Status { BLEED, BURN, STUN, CHARM, WEAKEN }
+## 적 행동 방식 (enemies.csv의 ai)
+enum Ai { ATTACK_RANDOM, ATTACK_LOWEST_HP, ATTACK_FRONT, HEAL_IF_ALLY_BELOW_50 }
 
 ## 한 진영의 칸: 0~2 앞줄, 3~4 뒷줄
+##   앞줄  0  1  2
+##   뒷줄   3  4
 const FRONT_SLOTS: int = 3
 const SLOT_COUNT: int = 5
+## 자리 바꾸기로 갈 수 있는 인접 칸
+const ADJACENT_SLOTS: Dictionary = {
+	0: [1, 3],
+	1: [0, 2, 3, 4],
+	2: [1, 4],
+	3: [0, 1, 4],
+	4: [1, 2, 3],
+}
 
 const ELEMENT_NAMES: Dictionary = {
-	Element.NONE: "무속성",
+	Element.NONE: "없음",
+	Element.PHYSICAL: "물리",
 	Element.FIRE: "화염",
 	Element.ICE: "냉기",
 	Element.SILVER: "은",
-	Element.DARK: "어둠",
 	Element.HOLY: "신성",
+	Element.DARK: "어둠",
 }
 
 const ROW_NAMES: Dictionary = {
 	Row.ANY: "아무 줄",
 	Row.FRONT: "앞줄",
 	Row.BACK: "뒷줄",
+}
+
+const STATUS_NAMES: Dictionary = {
+	Status.BLEED: "출혈",
+	Status.BURN: "화상",
+	Status.STUN: "기절",
+	Status.CHARM: "매혹",
+	Status.WEAKEN: "약화",
 }
 
 
@@ -43,5 +68,8 @@ static func josa(word: String, with_batchim: String, without_batchim: String) ->
 		return word
 	var code: int = word.unicode_at(word.length() - 1)
 	var is_hangul: bool = code >= 0xAC00 and code <= 0xD7A3
-	var has_batchim: bool = is_hangul and (code - 0xAC00) % 28 != 0
-	return word + (with_batchim if has_batchim else without_batchim)
+	var final_consonant: int = (code - 0xAC00) % 28 if is_hangul else 0
+	# "으로/로"는 ㄹ 받침(8)일 때도 "로": 출혈로, 화상으로
+	if with_batchim == "으로" and final_consonant == 8:
+		return word + without_batchim
+	return word + (with_batchim if final_consonant != 0 else without_batchim)

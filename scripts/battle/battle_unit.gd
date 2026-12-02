@@ -8,23 +8,27 @@ var data: UnitData
 var team: Team
 var hp: int
 var mp: int
-## 0~2 앞줄, 3~4 뒷줄. 쓰러지면 -1
+## 0~2 앞줄, 3~4 뒷줄. 쓰러지거나 제압되면 -1
 var slot: int
 
-## 다음 자기 차례까지 받는 피해 절반
-var defending: bool = false
-## 다음 자기 차례까지 모든 공격 회피 (박쥐로 변신)
-var evading: bool = false
-## 약점을 맞아 다음 차례를 놓친다
-var staggered: bool = false
-## 다음 차례에 자기 편을 공격한다 (매혹의 눈)
-var charmed: bool = false
-## 이 유닛이 대신 맞아주는 아군 (경비대장 수호)
-var protecting: BattleUnit = null
-## 이번 차례에 자리 바꾸기가 행동을 소모하지 않는다
-var free_swap: bool = false
+## 이번 턴에 남은 행동력
+var ap: int = 0
+## 지난 턴에서 넘어온 행동력
+var ap_carry: int = 0
 
-var _pending_free_swap: bool = false
+## 제압됨 (HP는 남아 있지만 전장에서 빠짐)
+var subdued: bool = false
+## 다음 내 턴 시작까지 받는 피해 감소
+var defending: bool = false
+var defended_this_turn: bool = false
+## 다음 내 턴 시작까지 모든 공격 회피 (박쥐로 변신)
+var evading: bool = false
+## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
+var covering: BattleUnit = null
+## 비틀거림: 다음 행동이 라운드 맨 뒤로 밀린다 (1회)
+var staggered: bool = false
+## 지속형 상태이상: Status → 남은 턴 수
+var statuses: Dictionary = {}
 
 
 func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
@@ -39,12 +43,35 @@ func get_display_name() -> String:
 	return data.display_name
 
 
-func is_alive() -> bool:
-	return hp > 0
+## 전장에 서 있는가 (쓰러지지도 제압되지도 않음)
+func is_active() -> bool:
+	return hp > 0 and not subdued
 
 
 func is_front() -> bool:
 	return BattleTypes.is_front_slot(slot)
+
+
+func has_status(status: BattleTypes.Status) -> bool:
+	return statuses.get(status, 0) > 0
+
+
+## 같은 상태가 다시 걸리면 지속 턴만 새로 고친다 (중첩 없음)
+func add_status(status: BattleTypes.Status, turns: int) -> void:
+	statuses[status] = maxi(turns, 1)
+
+
+func remove_status(status: BattleTypes.Status) -> void:
+	statuses.erase(status)
+
+
+## 남은 턴을 1 줄이고, 0이 되면 지운다
+func tick_status(status: BattleTypes.Status) -> void:
+	if not statuses.has(status):
+		return
+	statuses[status] -= 1
+	if statuses[status] <= 0:
+		statuses.erase(status)
 
 
 func take_damage(amount: int) -> void:
@@ -64,26 +91,16 @@ func restore_mp(amount: int) -> int:
 	return mp - before
 
 
-## 자기 차례가 시작될 때: 지난 턴에 건 방어·회피·수호가 풀린다
-func begin_turn() -> void:
-	defending = false
-	evading = false
-	protecting = null
-	free_swap = _pending_free_swap
-	_pending_free_swap = false
+func hp_ratio() -> float:
+	return float(hp) / data.max_hp
 
 
-func end_turn() -> void:
-	free_swap = false
-
-
-func grant_free_swap_next_turn() -> void:
-	_pending_free_swap = true
-
-
-func knock_out() -> void:
+## 쓰러지거나 제압되어 전장에서 빠질 때
+func leave_field() -> void:
 	slot = -1
+	ap = 0
 	defending = false
 	evading = false
-	charmed = false
-	protecting = null
+	covering = null
+	staggered = false
+	statuses.clear()

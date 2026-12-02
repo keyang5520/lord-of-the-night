@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_tlaq2"]
+
+[resource]
+script = ExtResource("1_tlaq2")
+id = "wolf_bite"
+display_name = "물어뜯기"
+description = "적 1명 물리 근접 공격 (배율 1.0) → 출혈 2턴 (확률 30%)"
+usable_row = 1
+effect = 7
+effect_turns = 2
+effect_chance = 0.3

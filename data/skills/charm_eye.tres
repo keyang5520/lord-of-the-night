@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_crgke"]
+
+[resource]
+script = ExtResource("1_crgke")
+id = "charm_eye"
+display_name = "매혹의 눈"
+description = "적 1명 → 1턴 매혹 (제 편을 공격, 보스에게는 실패)"
+ap_cost = 2
+cost_type = 2
+cost = 20
+usable_row = 2
+reach = 1
+element = 6
+power = 0.0
+effect = 3
+effect_turns = 1

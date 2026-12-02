@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_f4o0l"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_wg0rw"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_gbnuf"]
+[ext_resource type="Resource" path="res://data/skills/aimed_shot.tres" id="4_3ry08"]
+[ext_resource type="Resource" path="res://data/skills/bleed_arrow.tres" id="5_gju3y"]
+
+[resource]
+script = ExtResource("2_wg0rw")
+id = "hunter"
+display_name = "사냥꾼"
+color = Color(0.3, 0.5, 0.3, 1)
+max_hp = 80
+max_mp = 30
+attack = 16
+defense = 6
+speed = 14
+max_ap = 3
+basic_attack = ExtResource("1_f4o0l")
+skills = Array[ExtResource("3_gbnuf")]([ExtResource("4_3ry08"), ExtResource("5_gju3y")])
+reward_items = PackedStringArray()

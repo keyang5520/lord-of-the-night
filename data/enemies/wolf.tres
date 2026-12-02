@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_hbrlh"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_iaieg"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_eksmc"]
+[ext_resource type="Resource" path="res://data/skills/wolf_bite.tres" id="4_kdfox"]
+
+[resource]
+script = ExtResource("2_iaieg")
+id = "wolf"
+display_name = "굶주린 늑대"
+color = Color(0.45, 0.45, 0.5, 1)
+max_hp = 75
+attack = 12
+defense = 4
+speed = 16
+basic_attack = ExtResource("1_hbrlh")
+skills = Array[ExtResource("3_eksmc")]([ExtResource("4_kdfox")])
+weaknesses = Array[int]([2])
+ai = 1
+reward_blood = 10
+reward_items = PackedStringArray("가죽 1", "고기 1")

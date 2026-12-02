@@ -9,5 +9,6 @@ extends Resource
 @export var enemy_slots: PackedInt32Array = []
 @export var items: Array[ItemData] = []
 @export var item_counts: PackedInt32Array = []
-@export var start_blood: int = 0
+@export var start_blood: int = 20
 @export var max_blood: int = 100
+@export var rules: BattleRules
