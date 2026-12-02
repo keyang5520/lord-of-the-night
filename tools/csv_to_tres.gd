@@ -1,5 +1,5 @@
 extends SceneTree
-## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기.
+## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기. (skills, units, enemies, items)
 ## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies가 다시 만들어진다.
 ## (웹으로 치면 스키마/시드 생성 스크립트)
 ##
@@ -62,7 +62,7 @@ var _skills: Dictionary = {}
 
 
 func _init() -> void:
-	for dir in ["res://data/skills", "res://data/units", "res://data/enemies"]:
+	for dir in ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items"]:
 		DirAccess.make_dir_recursive_absolute(dir)
 	_make_basic_attacks()
 	for row in _read_csv("skills.csv"):
@@ -71,7 +71,9 @@ func _init() -> void:
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
 		_make_unit(row, true)
-	print("완료: 스킬 %d개 (오류 %d)" % [_skills.size(), _errors])
+	for row in _read_csv("items.csv"):
+		_make_item(row)
+	print("완료: 스킬 %d개, 아이템 생성 (오류 %d)" % [_skills.size(), _errors])
 	quit(1 if _errors > 0 else 0)
 
 
@@ -117,6 +119,33 @@ func _make_skill(row: Dictionary) -> void:
 	skill.description = _describe(skill, row.note)
 	_save(skill, "res://data/skills/%s.tres" % skill.id)
 	_skills[skill.id] = skill
+
+
+## 전투용 소모품 중 프로토타입 대상(proto=true)만 만든다
+func _make_item(row: Dictionary) -> void:
+	if row.kind != "consumable" or row.proto != "true" or not "battle" in _split(row.use_in):
+		return
+	var item := ItemData.new()
+	item.id = row.id
+	item.display_name = row.name
+	item.self_only = row.target == "self"
+	match row.effect:
+		"heal_hp":
+			item.heal = int(row.value)
+			item.description = "아군 1명 HP %d 회복" % item.heal
+		"restore_mp":
+			item.mp_restore = int(row.value)
+			item.description = "아군 1명 MP %d 회복" % item.mp_restore
+		"restore_blood":
+			item.blood_restore = int(row.value)
+			item.lord_only = true
+			item.description = "영주 전용. 피 %d 회복" % item.blood_restore
+		_:
+			_error("아이템 %s: 전투에서 아직 지원하지 않는 effect '%s'" % [row.id, row.effect])
+			return
+	if int(row.ap_cost) != 1:
+		_error("아이템 %s: 행동계수는 지금 1만 지원" % row.id)
+	_save(item, "res://data/items/%s.tres" % item.id)
 
 
 func _parse_effect(skill: SkillData, text: String) -> void:

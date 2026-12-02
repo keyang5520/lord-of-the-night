@@ -10,7 +10,10 @@ enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE }
 const ENEMY_ACTION_DELAY: float = 0.6
 const TURN_PREVIEW_COUNT: int = 8
 
-@export var encounter: EncounterData = preload("res://data/encounters/forest_ambush.tres")
+const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
+
+## 전투 선택 메뉴를 거치지 않고 이 씬을 바로 실행(F6)할 때 쓰는 기본 전투
+@export var encounter: EncounterData = preload("res://data/encounters/stage1_01.tres")
 
 var _logic: BattleLogic
 var _actor: BattleUnit = null
@@ -29,6 +32,8 @@ var _log: RichTextLabel
 
 
 func _ready() -> void:
+	if GameState.selected_encounter != null:
+		encounter = GameState.selected_encounter
 	_logic = BattleLogic.from_encounter(encounter)
 	_logic.rng.randomize()
 	_logic.message.connect(_add_log)
@@ -45,7 +50,7 @@ func _advance() -> void:
 	if _actor == null:
 		_show_result()
 		return
-	_turn_label.text = "%d라운드 — %s의 차례" % [_logic.round_number, _actor.get_display_name()]
+	_turn_label.text = "%s · %d라운드 — %s의 차례" % [encounter.title, _logic.round_number, _actor.get_display_name()]
 	if _actor.team == BattleUnit.Team.PLAYER:
 		_show_main_menu()
 		return
@@ -128,9 +133,13 @@ func _choose_defend() -> void:
 
 
 func _choose_item(item: ItemData) -> void:
+	if item.self_only:
+		_logic.use_item(_actor, item, _actor)
+		_after_player_action()
+		return
 	_pending = Pending.ITEM
 	_pending_item = item
-	_ask_target("%s 누구에게?" % BattleTypes.josa(item.display_name, "을", "를"), _logic.get_item_targets(_actor))
+	_ask_target("%s 누구에게?" % BattleTypes.josa(item.display_name, "을", "를"), _logic.get_item_targets(_actor, item))
 
 
 func _choose_swap() -> void:
@@ -199,7 +208,20 @@ func _show_result() -> void:
 	if not injured.is_empty() and _logic.get_result() != BattleLogic.Result.DEFEAT:
 		lines.append("부상: %s (영지 병원으로)" % ", ".join(injured))
 	_clear_menu("\n".join(lines))
-	_add_button("다시 하기", "", "", func() -> void: get_tree().reload_current_scene())
+	var next: EncounterData = GameState.next_encounter(encounter)
+	if _logic.get_result() == BattleLogic.Result.VICTORY and next != null:
+		_add_button("다음 전투 ▶", "", next.title, _start_encounter.bind(next))
+	_add_button("다시 하기", "", "", _start_encounter.bind(encounter))
+	_add_button("전투 선택으로", "", "", _go_to_select)
+
+
+func _start_encounter(next: EncounterData) -> void:
+	GameState.selected_encounter = next
+	get_tree().reload_current_scene()
+
+
+func _go_to_select() -> void:
+	get_tree().change_scene_to_file(SELECT_SCENE)
 
 
 # ── 화면 갱신 ─────────────────────────────────────────

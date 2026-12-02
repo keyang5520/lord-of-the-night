@@ -39,8 +39,12 @@ func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
 	mp = p_data.max_mp
 
 
+## 같은 적이 여럿이면 " A", " B"
+var name_suffix: String = ""
+
+
 func get_display_name() -> String:
-	return data.display_name
+	return data.display_name + name_suffix
 
 
 ## 전장에 서 있는가 (쓰러지지도 제압되지도 않음)

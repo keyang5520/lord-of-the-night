@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_mib2g"]
+
+[resource]
+script = ExtResource("1_mib2g")
+id = "blood_pouch"
+display_name = "피 주머니"
+description = "영주 전용. 피 20 회복"
+blood_restore = 20
+self_only = true
+lord_only = true

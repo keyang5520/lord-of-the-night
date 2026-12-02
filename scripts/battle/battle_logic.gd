@@ -43,12 +43,26 @@ static func from_encounter(encounter: EncounterData) -> BattleLogic:
 		list.append(BattleUnit.new(encounter.party[i], BattleUnit.Team.PLAYER, encounter.party_slots[i]))
 	for i in encounter.enemies.size():
 		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
+	_name_duplicates(list)
 	var logic := BattleLogic.new(list, encounter.rules)
 	logic.blood = encounter.start_blood
 	logic.max_blood = encounter.max_blood
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
 	return logic
+
+
+## 같은 데이터의 유닛이 둘 이상이면 이름 뒤에 A, B, C…
+static func _name_duplicates(list: Array[BattleUnit]) -> void:
+	var counts: Dictionary = {}
+	for unit in list:
+		counts[unit.data] = counts.get(unit.data, 0) + 1
+	var seen: Dictionary = {}
+	for unit in list:
+		if counts[unit.data] > 1:
+			var index: int = seen.get(unit.data, 0)
+			unit.name_suffix = " " + char(65 + index)
+			seen[unit.data] = index + 1
 
 
 func _init(p_units: Array[BattleUnit], p_rules: BattleRules = null) -> void:
@@ -143,10 +157,18 @@ func get_reward_blood() -> int:
 	return total
 
 
+## 쓰러뜨리거나 제압한 적의 보상을 합친다. "가죽 1" + "가죽 1" → "가죽 2"
 func get_reward_items() -> PackedStringArray:
-	var list: PackedStringArray = []
+	var totals: Dictionary = {}
 	for unit in get_defeated_enemies():
-		list.append_array(unit.data.reward_items)
+		for entry in unit.data.reward_items:
+			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
+			var item_name: String = parts[0]
+			var count: int = int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1
+			totals[item_name] = totals.get(item_name, 0) + count
+	var list: PackedStringArray = []
+	for item_name: String in totals:
+		list.append("%s %d" % [item_name, totals[item_name]])
 	return list
 
 
@@ -232,6 +254,8 @@ func defend_block_reason(actor: BattleUnit) -> String:
 
 
 func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
+	if item.lord_only and not actor.data.is_lord:
+		return "영주 전용"
 	if actor.ap < rules.ap_item:
 		return "행동력 부족"
 	if item_counts.get(item, 0) <= 0:
@@ -239,7 +263,10 @@ func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
 	return ""
 
 
-func get_item_targets(actor: BattleUnit) -> Array[BattleUnit]:
+func get_item_targets(actor: BattleUnit, item: ItemData) -> Array[BattleUnit]:
+	if item.self_only:
+		var self_only: Array[BattleUnit] = [actor]
+		return self_only
 	return allies_of(actor)
 
 
@@ -315,6 +342,10 @@ func use_item(actor: BattleUnit, item: ItemData, target: BattleUnit) -> void:
 		parts.append("HP +%d" % _heal(target, item.heal))
 	if item.mp_restore > 0:
 		parts.append("MP +%d" % target.restore_mp(item.mp_restore))
+	if item.blood_restore > 0:
+		var before: int = blood
+		blood = mini(blood + item.blood_restore, max_blood)
+		parts.append("피 +%d" % (blood - before))
 	message.emit("%s: %s 사용 → %s %s" % [actor.get_display_name(), item.display_name, target.get_display_name(), ", ".join(parts)])
 	changed.emit()
 

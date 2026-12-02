@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_jblov"]
+
+[resource]
+script = ExtResource("1_jblov")
+id = "potion_small"
+display_name = "하급 회복약"
+description = "아군 1명 HP 40 회복"
+heal = 40

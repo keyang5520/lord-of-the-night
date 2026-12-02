@@ -5,21 +5,22 @@
 [ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
 [ext_resource type="Resource" path="res://data/units/blacksmith.tres" id="p1"]
 [ext_resource type="Resource" path="res://data/units/lord.tres" id="p2"]
-[ext_resource type="Resource" path="res://data/units/hunter.tres" id="p3"]
 [ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e1"]
-[ext_resource type="Resource" path="res://data/enemies/bandit.tres" id="e2"]
-[ext_resource type="Resource" path="res://data/enemies/priest.tres" id="e3"]
-[ext_resource type="Resource" path="res://data/items/healing_potion.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e2"]
+[ext_resource type="Resource" path="res://data/items/potion_small.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i2"]
 [ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
 
 [resource]
 script = ExtResource("1_s")
-party = Array[ExtResource("2_u")]([ExtResource("p1"), ExtResource("p2"), ExtResource("p3")])
-party_slots = PackedInt32Array(0, 1, 3)
-enemies = Array[ExtResource("2_u")]([ExtResource("e1"), ExtResource("e2"), ExtResource("e3")])
-enemy_slots = PackedInt32Array(0, 1, 3)
-items = Array[ExtResource("3_i")]([ExtResource("i1")])
-item_counts = PackedInt32Array(2)
+title = "2. 늑대 두 마리"
+lesson = "여러 적 중 대상 고르기, 대장장이의 수호"
+party = Array[ExtResource("2_u")]([ExtResource("p1"), ExtResource("p2")])
+party_slots = PackedInt32Array(0, 1)
+enemies = Array[ExtResource("2_u")]([ExtResource("e1"), ExtResource("e2")])
+enemy_slots = PackedInt32Array(0, 2)
+items = Array[ExtResource("3_i")]([ExtResource("i1"), ExtResource("i2")])
+item_counts = PackedInt32Array(3, 1)
 start_blood = 20
 max_blood = 100
 rules = ExtResource("r1")

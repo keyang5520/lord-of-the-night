@@ -1,9 +1,0 @@
-[gd_resource type="Resource" script_class="ItemData" format=3]
-
-[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_s"]
-
-[resource]
-script = ExtResource("1_s")
-display_name = "포션"
-description = "아군 1명 HP 40 회복"
-heal = 40

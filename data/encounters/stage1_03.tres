@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+[ext_resource type="Resource" path="res://data/units/blacksmith.tres" id="p1"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p2"]
+[ext_resource type="Resource" path="res://data/enemies/bandit.tres" id="e1"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e2"]
+[ext_resource type="Resource" path="res://data/items/potion_small.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i2"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+
+[resource]
+script = ExtResource("1_s")
+title = "3. 도적과 늑대"
+lesson = "피 스킬(흡혈 베기), 약점"
+party = Array[ExtResource("2_u")]([ExtResource("p1"), ExtResource("p2")])
+party_slots = PackedInt32Array(0, 1)
+enemies = Array[ExtResource("2_u")]([ExtResource("e1"), ExtResource("e2")])
+enemy_slots = PackedInt32Array(0, 1)
+items = Array[ExtResource("3_i")]([ExtResource("i1"), ExtResource("i2")])
+item_counts = PackedInt32Array(3, 1)
+start_blood = 20
+max_blood = 100
+rules = ExtResource("r1")

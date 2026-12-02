@@ -29,7 +29,8 @@ func _init() -> void:
 	_run("영주 사망 = 패배, 동료는 부상", _test_lord_death)
 	_run("적 AI", _test_ai)
 	_run("조사", _test_josa)
-	_run("실제 데이터로 자동 전투", _test_auto_battle_with_real_data)
+	_run("아이템·같은 적 이름", _test_items_and_names)
+	_run("실제 데이터로 자동 전투 (전투 6개)", _test_auto_battle_with_real_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -413,34 +414,60 @@ func _test_josa() -> void:
 	_check(BattleTypes.josa("출혈", "으로", "로") == "출혈로" and BattleTypes.josa("화상", "으로", "로") == "화상으로", "ㄹ 받침 → 로")
 
 
-## 실제 data/ 조우로 양쪽 다 AI가 싸워서 끝나는지 본다 (밸런스 감 잡기용)
+## 실제 data/ 전투 6개(battle.md 12장)를 양쪽 다 AI로 싸워서 끝나는지 본다 (밸런스 감 잡기용)
 func _test_auto_battle_with_real_data() -> void:
-	var encounter: EncounterData = load("res://data/encounters/forest_ambush.tres")
-	_check(encounter != null and encounter.party.size() == 3 and encounter.enemies.size() == 3, "조우 데이터 로드")
-	_check(encounter.party[1].is_lord and encounter.party[1].max_ap == 3, "영주 행동력 3")
-	var wins: int = 0
-	var all_ended: bool = true
-	var total_rounds: int = 0
-	for seed_value in 30:
-		var logic := BattleLogic.from_encounter(encounter)
-		logic.rng.seed = seed_value
-		var guard: int = 0
-		while guard < 500:
-			guard += 1
-			var actor: BattleUnit = logic.next_turn()
-			if actor == null:
-				break
-			if actor.team == P:
-				_auto_player_turn(logic, actor)
-			else:
-				while logic.ai_step(actor):
-					pass
-		all_ended = all_ended and logic.is_over()
-		total_rounds += logic.round_number
-		if logic.get_result() == BattleLogic.Result.VICTORY:
-			wins += 1
-	_check(all_ended, "30판 모두 끝남")
-	print("       (참고) 단순 AI 아군 승률 %d/30, 평균 %.1f라운드" % [wins, total_rounds / 30.0])
+	var expected: Array = [[2, 1], [2, 2], [2, 2], [3, 2], [3, 2], [3, 4]]
+	for i in expected.size():
+		var encounter: EncounterData = load("res://data/encounters/stage1_%02d.tres" % (i + 1))
+		var sizes_ok: bool = encounter != null and encounter.party.size() == expected[i][0] and encounter.enemies.size() == expected[i][1]
+		_check(sizes_ok, "%s: 아군 %d vs 적 %d" % [encounter.title if encounter else "?", expected[i][0], expected[i][1]])
+		if not sizes_ok:
+			continue
+		var wins: int = 0
+		var all_ended: bool = true
+		var total_rounds: int = 0
+		for seed_value in 30:
+			var logic := BattleLogic.from_encounter(encounter)
+			logic.rng.seed = seed_value
+			var guard: int = 0
+			while guard < 500:
+				guard += 1
+				var actor: BattleUnit = logic.next_turn()
+				if actor == null:
+					break
+				if actor.team == P:
+					_auto_player_turn(logic, actor)
+				else:
+					while logic.ai_step(actor):
+						pass
+			all_ended = all_ended and logic.is_over()
+			total_rounds += logic.round_number
+			if logic.get_result() == BattleLogic.Result.VICTORY:
+				wins += 1
+		_check(all_ended, "  30판 모두 끝남 (참고: 단순 AI 승률 %d/30, 평균 %.1f라운드)" % [wins, total_rounds / 30.0])
+
+
+func _test_items_and_names() -> void:
+	var encounter: EncounterData = load("res://data/encounters/stage1_02.tres")
+	var logic := BattleLogic.from_encounter(encounter)
+	var wolves: Array[String] = []
+	for unit in logic.units:
+		if unit.team == E:
+			wolves.append(unit.get_display_name())
+	_check(wolves == ["굶주린 늑대 A", "굶주린 늑대 B"], "같은 적은 A, B로 구분 (%s)" % ", ".join(wolves))
+	_check(logic.items.size() == 2 and logic.item_counts[logic.items[0]] == 3 and logic.item_counts[logic.items[1]] == 1,
+		"하급 회복약 3개, 피 주머니 1개")
+
+	var pouch: ItemData = logic.items[1]
+	var lord: BattleUnit = logic.get_lord()
+	var smith: BattleUnit = logic.units[0]
+	smith.ap = 3
+	lord.ap = 3
+	_check(logic.item_block_reason(smith, pouch) == "영주 전용", "피 주머니는 영주 전용")
+	_check(logic.get_item_targets(lord, pouch) == [lord], "피 주머니는 자신에게만")
+	logic.blood = 20
+	logic.use_item(lord, pouch, lord)
+	_check(logic.blood == 40 and lord.ap == 2, "피 +20, 행동력 1")
 
 
 ## 테스트용 단순 아군: 행동력이 남는 동안 쓸 수 있는 가장 센 공격, 없으면 턴 종료
