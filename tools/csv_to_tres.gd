@@ -1,9 +1,13 @@
 extends SceneTree
 ## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기. (skills, units, enemies, items)
-## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies가 다시 만들어진다.
+## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies, data/items가 다시 만들어진다.
 ## (웹으로 치면 스키마/시드 생성 스크립트)
 ##
-## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd
+## 실행:        Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd
+## 미리보기만:  ... --script res://tools/csv_to_tres.gd -- --check   (파일은 안 쓰고 바뀔 내용만 출력)
+##
+## 안전장치: 모든 행을 먼저 검사하고, 오류가 하나라도 있으면 아무 파일도 쓰지 않는다.
+## 성공하면 CSV에서 사라진 .tres(예: 옛 bat_form.tres)는 지운다.
 
 const DOCS: String = "res://docs/data/"
 
@@ -28,7 +32,12 @@ const TARGETS: Dictionary = {
 	"self": BattleTypes.Target.SELF,
 }
 const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleTypes.Reach.RANGED, "self": BattleTypes.Reach.SELF}
-const COSTS: Dictionary = {"none": BattleTypes.Cost.NONE, "mp": BattleTypes.Cost.MP, "blood": BattleTypes.Cost.BLOOD}
+const COSTS: Dictionary = {
+	"none": BattleTypes.Cost.NONE,
+	"mp": BattleTypes.Cost.MP,
+	"blood": BattleTypes.Cost.BLOOD,
+	"hp_pct": BattleTypes.Cost.HP_PCT,
+}
 const ELEMENTS: Dictionary = {
 	"none": BattleTypes.Element.NONE,
 	"physical": BattleTypes.Element.PHYSICAL,
@@ -38,7 +47,7 @@ const ELEMENTS: Dictionary = {
 	"holy": BattleTypes.Element.HOLY,
 	"dark": BattleTypes.Element.DARK,
 }
-## effect 문자열의 접두어 → 효과. "drain_30"처럼 뒤 숫자는 effect_value
+## effect 문자열의 접두어 → 효과. "drain_30"처럼 뒤 숫자는 effect_value ("kill_heal_5pct"처럼 pct가 붙어도 된다)
 const EFFECTS: Dictionary = {
 	"drain": BattleTypes.Effect.DRAIN,
 	"evade_all": BattleTypes.Effect.EVADE_ALL,
@@ -50,6 +59,8 @@ const EFFECTS: Dictionary = {
 	"burn": BattleTypes.Effect.BURN,
 	"weaken": BattleTypes.Effect.WEAKEN,
 	"heal": BattleTypes.Effect.HEAL,
+	"damage_cut": BattleTypes.Effect.DAMAGE_CUT,
+	"kill_heal": BattleTypes.Effect.KILL_HEAL,
 }
 const AIS: Dictionary = {
 	"attack_lowest_hp": BattleTypes.Ai.ATTACK_LOWEST_HP,
@@ -57,13 +68,32 @@ const AIS: Dictionary = {
 	"heal_if_ally_below_50": BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50,
 }
 
+## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
+const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items"]
+
 var _errors: int = 0
 var _skills: Dictionary = {}
+## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
+var _pending: Array[Dictionary] = []
 
 
 func _init() -> void:
-	for dir in ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items"]:
-		DirAccess.make_dir_recursive_absolute(dir)
+	var check_only: bool = "--check" in OS.get_cmdline_user_args()
+	_build_all()
+	if _errors > 0:
+		printerr("오류 %d개: 아무 파일도 쓰지 않았습니다. CSV나 변환기를 고친 뒤 다시 돌리세요." % _errors)
+		quit(1)
+		return
+	var stale: Array[String] = _find_stale_files()
+	if check_only:
+		_print_preview(stale)
+		quit(0)
+		return
+	_write_all(stale)
+	quit(1 if _errors > 0 else 0)
+
+
+func _build_all() -> void:
 	_make_basic_attacks()
 	for row in _read_csv("skills.csv"):
 		_make_skill(row)
@@ -73,8 +103,84 @@ func _init() -> void:
 		_make_unit(row, true)
 	for row in _read_csv("items.csv"):
 		_make_item(row)
-	print("완료: 스킬 %d개, 아이템 생성 (오류 %d)" % [_skills.size(), _errors])
-	quit(1 if _errors > 0 else 0)
+
+
+func _write_all(stale: Array[String]) -> void:
+	for dir in OUTPUT_DIRS:
+		DirAccess.make_dir_recursive_absolute(dir)
+	for entry in _pending:
+		var err: Error = ResourceSaver.save(entry.resource, entry.path)
+		if err != OK:
+			_error("저장 실패 %s (%d)" % [entry.path, err])
+	for path in stale:
+		var err: Error = DirAccess.remove_absolute(path)
+		if err == OK:
+			print("  삭제: ", path)
+		else:
+			_error("삭제 실패 %s (%d)" % [path, err])
+	print("완료: 파일 %d개 저장, %d개 삭제 (오류 %d)" % [_pending.size(), stale.size(), _errors])
+
+
+## 관리 폴더의 .tres 중 이번에 만들지 않는 파일
+func _find_stale_files() -> Array[String]:
+	var made: Dictionary = {}
+	for entry in _pending:
+		made[entry.path] = true
+	var stale: Array[String] = []
+	for dir in OUTPUT_DIRS:
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		for file_name in DirAccess.get_files_at(dir):
+			var path: String = dir.path_join(file_name)
+			if file_name.get_extension() == "tres" and not made.has(path):
+				stale.append(path)
+	return stale
+
+
+## --check: 파일을 쓰지 않고 새로 생길/바뀔/지울 파일과 값 차이를 출력
+func _print_preview(stale: Array[String]) -> void:
+	var changed: int = 0
+	for entry in _pending:
+		var path: String = entry.path
+		if not FileAccess.file_exists(path):
+			print("  새 파일: ", path)
+			changed += 1
+			continue
+		var old: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		var diffs: PackedStringArray = _diff(old, entry.resource)
+		if not diffs.is_empty():
+			print("  변경: %s" % path)
+			for line in diffs:
+				print("      ", line)
+			changed += 1
+	for path in stale:
+		print("  삭제 예정: ", path)
+	print("미리보기: 오류 0, 새로 만들거나 바뀌는 파일 %d개, 지울 파일 %d개 (아무것도 쓰지 않음)" % [changed, stale.size()])
+
+
+func _diff(old: Resource, new: Resource) -> PackedStringArray:
+	var diffs: PackedStringArray = []
+	for prop in new.get_property_list():
+		if not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var prop_name: String = prop.name
+		var before: String = _show(old.get(prop_name)) if old != null else "?"
+		var after: String = _show(new.get(prop_name))
+		if before != after:
+			diffs.append("%s: %s → %s" % [prop_name, before, after])
+	return diffs
+
+
+## 비교용 문자열. 다른 리소스는 파일 이름(id)으로 비교한다
+func _show(value: Variant) -> String:
+	if value is Resource:
+		return (value as Resource).resource_path.get_file().get_basename()
+	if value is Array:
+		var parts: PackedStringArray = []
+		for item in value:
+			parts.append(_show(item))
+		return "[" + ", ".join(parts) + "]"
+	return str(value)
 
 
 ## 기본 공격은 CSV에 없고 battle.md 4장 표 기준: 행동계수 1, 배율 1.0
@@ -136,6 +242,13 @@ func _make_item(row: Dictionary) -> void:
 		"restore_mp":
 			item.mp_restore = int(row.value)
 			item.description = "아군 1명 MP %d 회복" % item.mp_restore
+		"heal_hp_pct":
+			item.heal_hp_pct = int(row.value)
+			item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
+			# 영주 전용 여부는 items.csv에 열이 없어 note로 판단한다
+			if row.note.begins_with("영주 전용"):
+				item.lord_only = true
+				item.description = "영주 전용. " + item.description
 		"restore_blood":
 			item.blood_restore = int(row.value)
 			item.lord_only = true
@@ -151,7 +264,7 @@ func _make_item(row: Dictionary) -> void:
 func _parse_effect(skill: SkillData, text: String) -> void:
 	if text == "":
 		return
-	var match_result := RegEx.create_from_string("^([a-z_]+?)(?:_(\\d+))?$").search(text)
+	var match_result := RegEx.create_from_string("^([a-z_]+?)(?:_(\\d+)(?:pct)?)?$").search(text)
 	if match_result == null or not EFFECTS.has(match_result.get_string(1)):
 		_error("스킬 %s: 모르는 effect '%s'" % [skill.id, text])
 		return
@@ -249,6 +362,10 @@ func _describe_effect(skill: SkillData) -> String:
 			return "약화 %d턴" % turns
 		BattleTypes.Effect.HEAL:
 			return "HP %d 회복" % value
+		BattleTypes.Effect.DAMAGE_CUT:
+			return "다음 내 턴까지 받는 피해 -%d%%" % value
+		BattleTypes.Effect.KILL_HEAL:
+			return "쓰러뜨린 적마다 최대 HP %d%% 회복" % value
 	return ""
 
 
@@ -284,11 +401,10 @@ func _lookup(table: Dictionary, key: String, column: String, owner_id: String) -
 	return table[key]
 
 
+## 바로 쓰지 않고 대기열에 넣는다. 경로는 지금 정해 둬야 유닛이 스킬을 외부 파일로 참조한다
 func _save(resource: Resource, path: String) -> void:
-	var err: Error = ResourceSaver.save(resource, path)
-	if err != OK:
-		_error("저장 실패 %s (%d)" % [path, err])
 	resource.take_over_path(path)
+	_pending.append({"resource": resource, "path": path})
 
 
 func _error(text: String) -> void:

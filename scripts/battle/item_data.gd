@@ -6,6 +6,8 @@ extends Resource
 @export var display_name: String = ""
 @export_multiline var description: String = ""
 @export var heal: int = 0
+## 최대 HP의 N% 회복 (피 주머니)
+@export var heal_hp_pct: int = 0
 @export var mp_restore: int = 0
 @export var blood_restore: int = 0
 ## 쓰는 사람 자신에게만 (피 주머니 등)
