@@ -12,7 +12,8 @@
 | `docs/systems/day-cycle.md` | 하루 순환, 저장, 낮 사건, 달 주기 |
 | `docs/systems/territory.md` | 영지, 자원, 건설, 인재 배치, 주민 |
 | `docs/systems/cards.md` | 특성화 카드 장착·획득·태그 보너스 |
-| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards) |
+| `docs/systems/companions.md` | 동료 적성(전투/영지), 피로도와 영지 효율 |
+| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions) |
 
 - **작업할 시스템의 `docs/systems/` 문서와 관련 `docs/data/` CSV만 읽을 것.** 다른 문서는 필요할 때만
 - `docs/data/*.csv`는 **기획 기준값**, `data/*.tres`는 **게임이 실제로 쓰는 데이터**. 수치를 바꿀 때는 둘을 맞출 것
@@ -37,8 +38,9 @@
 
 ## 로드맵 (현재: 1단계 진행 중)
 
-> 1단계 전투는 커밋 `bc3b674`까지 구현됨. **다음 할 일: `battle.md` v0.2의 행동력·행동계수 반영.**
-> 구현된 유닛·적(연금술사, 경비대장, 숲 늑대, 도적 주술사, 구울)과 기획 CSV(대장장이, 사냥꾼, 굶주린 늑대, 도적, 마을 사제)가 다르니, 어느 쪽으로 맞출지 먼저 물어볼 것.
+> 1단계 전투 진행 중. 행동력·행동계수 반영 작업 중.
+> 다음 할 일: **장기전 압박**(battle.md 11장) 추가 → 적 행동력 AI → 전투 결과 화면.
+> 프로토타입 동료는 CSV 기준 대장장이·사냥꾼으로 확정. `companions.csv`의 적성은 3단계(영지)에서 사용.
 
 | 단계 | 만들 것 | 확인할 것 |
 | --- | --- | --- |
@@ -55,6 +57,9 @@
 - 행동력: 아군 3, 일반 적 2, 보스 3~4. 남은 행동력은 1까지 다음 턴 이월
 - 행동계수: 공격·방어·아이템·자리 바꾸기·제압 1, 스킬 1~3 (`skills.csv`의 `ap_cost`), 도망은 남은 행동력 전부
 - 방어: 한 턴 1번, 다음 내 턴 시작까지 받는 피해 -50%
+- 장기전: 8라운드부터 라운드마다 필드 시간 +10분, 12라운드부터 적 공격력 라운드마다 +15% 누적 (광폭화)
+- 동료: 누구나 전투·배치 겸용. 전투 적성/영지 적성(S~C)이 따로 있음 (`companions.csv`)
+- 피로도: 출정 +20, 전투 +10. 영지 효율 0~29 100% / 30~59 70% / 60~79 40% / 80+ 배치 불가
 - 피해 = 공격력 × 배율 × 100/(100+방어력) × 0.9~1.1, 약점·치명타 ×1.5
 - 영주 스킬은 피, 동료 스킬은 MP를 씀. 영주가 공격하면 피를 모음
 - 영주 사망 = 게임 오버 → 마지막 저장으로. 동료는 사망 대신 부상
@@ -75,8 +80,13 @@ scenes/      씬 (.tscn): battle/, field/, territory/, ui/
 scripts/     스크립트 (.gd), scenes와 같은 하위 구조
 data/        카드·건물·적·스킬 데이터
 autoload/    전역 상태 (GameState 등)
-docs/        기획 문서
+docs/        기획 문서 (.gdignore로 Godot이 무시)
+tools/       개발용 스크립트 (csv_to_tres.gd: docs/data/*.csv → data/*.tres)
+tests/       화면 없이 돌리는 로직 테스트
 ```
+
+- `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd`
 
 ## 작업 방식
 

@@ -1,0 +1,5 @@
+id,name,battle_aptitude,territory_aptitude,fit_buildings,trait,note
+blacksmith,대장장이,B,S,smithy|quarry,,영지형. 전투 능력치는 units.csv
+hunter,사냥꾼,A,B,lumber,,전투형
+alchemist,연금술사,B,S,lab|blood_vault,,2단계 이후 추가 후보
+guard_captain,경비대장,A,A,military,,2단계 이후 추가 후보. 균형형
