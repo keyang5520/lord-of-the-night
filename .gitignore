@@ -1,0 +1,23 @@
+# Godot 4 캐시·임포트 결과 (에디터가 자동 생성)
+.godot/
+/android/
+
+# 내보내기(빌드) 결과
+/build/
+/export/
+*.pck
+export_credentials.cfg
+
+# 크래시 로그 등 임시 파일
+*.tmp
+mono_crash.*.json
+
+# OS·에디터
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code 개인 설정
+.claude/settings.local.json
