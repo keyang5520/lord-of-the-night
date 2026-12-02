@@ -100,6 +100,19 @@ tests/       화면 없이 돌리는 로직 테스트
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
 - 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd`
 
+## 에이전트 (`.claude/agents/`)
+
+| 에이전트 | 역할 | 코드 수정 |
+| --- | --- | --- |
+| `planner` | 기획자. 추천안·대안 작성, docs/ 관리, 문서 불일치 찾기 | X (docs만) |
+| `developer` | Godot 개발자. 기획대로 구현, 버그 수정, 변환기 | O |
+| `reviewer` | 리뷰어·QA. git diff를 기획·규칙과 비교, 테스트 실행 | X (읽기 전용) |
+| `playtester` | 플레이어·밸런스. 피해·라운드 수 계산, 재미 평가, 수치 조정 제안 | X |
+| `writer` | 스토리 작가. 대사·사건·설명문, 고딕 + 블랙유머 톤 | X (docs/story만) |
+
+- 추천 흐름: `planner`로 정하기 → `developer`로 구현 → `reviewer`로 확인 → `playtester`로 밸런스 → 커밋
+- reviewer·playtester·writer는 사용량을 아끼려고 가벼운 모델(sonnet)로 설정돼 있음
+
 ## 작업 방식
 
 - 한 번에 작게. 매 단계가 끝나면 에디터에서 F5로 실행되는 상태를 유지
