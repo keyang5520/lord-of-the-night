@@ -1,0 +1,18 @@
+id,name,kind,use_in,ap_cost,target,effect,value,price,proto,note
+potion_small,하급 회복약,consumable,battle|field,1,ally_single,heal_hp,40,15,true,
+mana_tonic,마나 물약,consumable,battle|field,1,ally_single,restore_mp,15,20,false,동료 전용
+blood_pouch,피 주머니,consumable,battle,1,self,heal_hp_pct,30,30,true,영주 전용. 최대 HP 30% 회복
+antidote_herb,해독초,consumable,battle|field,1,ally_single,cleanse,0,10,false,출혈·화상·약화 해제
+fire_flask,화염병,consumable,battle,1,enemy_all,damage_fire,25,25,false,늑대에게 약점
+smoke_bomb,연막탄,consumable,battle,1,self,escape_100,0,40,false,보스전 불가
+bat_whistle,박쥐 피리,consumable,field,0,self,return_home,0,80,false,즉시 성으로 귀환 (시간 +30분)
+stimulant,각성제,consumable,field,0,ally_single,fatigue_minus,20,35,false,피로 -20. 다음 날 피로 +10
+wood,나무,material,territory,0,,,,2,true,
+stone,돌,material,territory,0,,,,3,true,
+hide,가죽,material,territory,0,,,,4,true,장비 제작
+meat,고기,material,territory,0,,,,2,true,식량으로 변환
+iron_ore,철광석,material,territory,0,,,,6,false,장비 제작
+silver_shard,은 조각,material,territory,0,,,,12,false,영주가 맨손으로 들면 HP -1 (블랙유머)
+temper_stone,강화석,upgrade,smithy,0,,equip_upgrade,1,50,false,장비 +1
+ember_core,잔불의 핵,upgrade,smithy,0,,add_element_fire,0,120,false,장비에 화염 속성
+gold_ring,녹슨 금반지,valuable,shop,0,,,,40,false,팔아서 금화
