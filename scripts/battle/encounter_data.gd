@@ -1,0 +1,13 @@
+class_name EncounterData
+extends Resource
+## 전투 한 판의 구성: 아군·적 배치, 가져간 아이템, 시작 피.
+## *_slots는 같은 순서의 유닛이 설 칸 (0~2 앞줄, 3~4 뒷줄).
+
+@export var party: Array[UnitData] = []
+@export var party_slots: PackedInt32Array = []
+@export var enemies: Array[UnitData] = []
+@export var enemy_slots: PackedInt32Array = []
+@export var items: Array[ItemData] = []
+@export var item_counts: PackedInt32Array = []
+@export var start_blood: int = 0
+@export var max_blood: int = 100

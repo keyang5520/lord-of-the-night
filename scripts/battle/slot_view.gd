@@ -1,0 +1,109 @@
+class_name SlotView
+extends Control
+## 전열·후열의 칸 하나. 칸에 선 유닛을 도형(아군 네모, 적 동그라미)과 바로 그린다.
+## 대상 고르기 중이면 노란 테두리가 생기고 클릭할 수 있다.
+
+signal pressed(view: SlotView)
+
+const SHAPE_SIZE: float = 46.0
+const PAD: float = 8.0
+
+var team: BattleUnit.Team
+var slot: int
+var unit: BattleUnit = null
+var is_current: bool = false
+var targetable: bool = false:
+	set(value):
+		targetable = value
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if value else Control.CURSOR_ARROW
+		queue_redraw()
+
+
+func _init(p_team: BattleUnit.Team, p_slot: int) -> void:
+	team = p_team
+	slot = p_slot
+	custom_minimum_size = Vector2(200, 80)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func show_unit(p_unit: BattleUnit, p_is_current: bool) -> void:
+	unit = p_unit
+	is_current = p_is_current
+	queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and targetable:
+		pressed.emit(self)
+		accept_event()
+
+
+func _draw() -> void:
+	var rect := Rect2(Vector2.ZERO, size)
+	draw_rect(rect, Color(1, 1, 1, 0.05))
+	if targetable:
+		draw_rect(rect, Color(1.0, 0.85, 0.2, 0.18))
+		draw_rect(rect.grow(-1), Color(1.0, 0.85, 0.2), false, 2.0)
+	elif is_current:
+		draw_rect(rect.grow(-1), Color.WHITE, false, 2.0)
+
+	if unit == null:
+		_text(Vector2(PAD, size.y / 2 + 5), "빈 칸", 13, Color(1, 1, 1, 0.25))
+		return
+
+	var font_color := Color.WHITE
+	var shape_center := Vector2(PAD + SHAPE_SIZE / 2, size.y / 2)
+	var body_color: Color = unit.data.color
+	if unit.charmed:
+		body_color = body_color.lerp(Color.HOT_PINK, 0.5)
+	if team == BattleUnit.Team.PLAYER:
+		var shape_rect := Rect2(shape_center - Vector2.ONE * SHAPE_SIZE / 2, Vector2.ONE * SHAPE_SIZE)
+		draw_rect(shape_rect, body_color)
+		if unit.data.is_lord:
+			draw_rect(shape_rect.grow(-6), Color(0, 0, 0, 0.35), false, 2.0)
+	else:
+		draw_circle(shape_center, SHAPE_SIZE / 2, body_color)
+	if unit.evading:
+		draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.7, 0.7, 1.0, 0.6), false, 2.0)
+
+	var x: float = PAD * 2 + SHAPE_SIZE
+	var width: float = size.x - x - PAD
+	_text(Vector2(x, 18), unit.get_display_name(), 15, font_color)
+	_bar(Rect2(x, 24, width, 8), float(unit.hp) / unit.data.max_hp, Color(0.8, 0.2, 0.2))
+	var stat_line: String = "HP %d/%d" % [unit.hp, unit.data.max_hp]
+	if unit.data.max_mp > 0:
+		_bar(Rect2(x, 34, width, 5), float(unit.mp) / unit.data.max_mp, Color(0.3, 0.5, 0.9))
+		stat_line += "   MP %d/%d" % [unit.mp, unit.data.max_mp]
+	_text(Vector2(x, 54), stat_line, 12, Color(1, 1, 1, 0.8))
+	_text(Vector2(x, 72), _status_line(), 12, Color(1.0, 0.85, 0.45))
+
+
+func _status_line() -> String:
+	var tags: PackedStringArray = []
+	if unit.defending:
+		tags.append("방어")
+	if unit.evading:
+		tags.append("회피")
+	if unit.staggered:
+		tags.append("비틀")
+	if unit.charmed:
+		tags.append("매혹")
+	if unit.protecting != null:
+		tags.append("수호→%s" % unit.protecting.get_display_name())
+	if team == BattleUnit.Team.ENEMY and not unit.data.weaknesses.is_empty():
+		var names: PackedStringArray = []
+		for element in unit.data.weaknesses:
+			names.append(BattleTypes.element_name(element))
+		tags.append("약점:%s" % ",".join(names))
+	return "  ".join(tags)
+
+
+func _bar(rect: Rect2, ratio: float, color: Color) -> void:
+	draw_rect(rect, Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), color)
+
+
+func _text(pos: Vector2, text: String, font_size: int, color: Color) -> void:
+	var font: Font = get_theme_default_font()
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, size.x - pos.x - 4, font_size, color)

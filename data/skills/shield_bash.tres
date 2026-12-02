@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "방패 강타"
+description = "앞줄 적 1명 근접 공격(1.5배)"
+cost_type = 1
+cost = 5
+usable_row = 1
+power = 1.5

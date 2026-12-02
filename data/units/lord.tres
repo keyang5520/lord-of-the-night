@@ -1,11 +1,24 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_s"]
+[ext_resource type="Resource" path="res://data/skills/lord_basic.tres" id="3_b"]
+[ext_resource type="Resource" path="res://data/skills/vampire_slash.tres" id="k1"]
+[ext_resource type="Resource" path="res://data/skills/bat_form.tres" id="k2"]
+[ext_resource type="Resource" path="res://data/skills/charming_gaze.tres" id="k3"]
+[ext_resource type="Resource" path="res://data/skills/blood_storm.tres" id="k4"]
 
 [resource]
-script = ExtResource("1_unit")
+script = ExtResource("1_s")
 display_name = "뱀파이어 영주"
-max_hp = 30
-attack = 8
-defense = 2
-speed = 6
+color = Color(0.6, 0.1, 0.25, 1)
+max_hp = 45
+max_mp = 0
+attack = 12
+defense = 3
+speed = 7
+is_lord = true
+can_be_charmed = false
+basic_attack = ExtResource("3_b")
+skills = Array[ExtResource("2_s")]([ExtResource("k1"), ExtResource("k2"), ExtResource("k3"), ExtResource("k4")])
+weaknesses = Array[int]([])

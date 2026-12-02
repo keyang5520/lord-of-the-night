@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "화염병"
+description = "적 1명 화염 원거리 공격(1.3배)"
+cost_type = 1
+cost = 6
+reach = 1
+element = 1
+power = 1.3

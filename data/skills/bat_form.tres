@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "박쥐로 변신"
+description = "다음 차례까지 모든 공격 회피. 다음 차례에 자리 바꾸기가 공짜"
+cost_type = 2
+cost = 10
+target = 3
+power = 0.0
+effect = 1

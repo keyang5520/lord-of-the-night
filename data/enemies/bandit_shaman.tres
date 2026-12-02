@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_s"]
+[ext_resource type="Resource" path="res://data/skills/dark_bolt.tres" id="3_b"]
+[ext_resource type="Resource" path="res://data/skills/dark_mending.tres" id="k1"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "들적 주술사"
+color = Color(0.5, 0.25, 0.55, 1)
+max_hp = 24
+max_mp = 18
+attack = 16
+defense = 0
+speed = 5
+basic_attack = ExtResource("3_b")
+skills = Array[ExtResource("2_s")]([ExtResource("k1")])
+weaknesses = Array[int]([4])

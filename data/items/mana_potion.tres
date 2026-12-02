@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "기력 물약"
+description = "아군 1명 MP 10 회복"
+mp_restore = 10

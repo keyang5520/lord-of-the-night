@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+display_name = "수호"
+description = "다음 차례까지 아군 1명 대신 공격을 맞는다"
+cost_type = 1
+cost = 4
+target = 2
+power = 0.0
+effect = 3
