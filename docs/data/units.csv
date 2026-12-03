@@ -1,4 +1,4 @@
 id,name,type,row,hp,atk,def,ap,element_weak,skills,note
-lord,뱀파이어 영주,lord,front,150,20,10,3,silver|holy|fire,drain_slash|blood_armor|charm_eye|blood_storm,"혈통: 피의 권능. 스킬은 HP 소모. 갈증(HP 50%↓ 공격+20%, 30%↓ +40%)"
-blacksmith,대장장이,companion,front,140,14,18,3,,hammer_stun|guard_ally,앞줄 탱커
-hunter,사냥꾼,companion,back,80,16,6,3,,aimed_shot|bleed_arrow,뒷줄 원거리
+lord,뱀파이어 영주,lord,front,150,20,3,3,silver|holy|fire,drain_slash|blood_armor|charm_eye|blood_storm,"혈통: 피의 권능. 스킬은 HP 소모. 갈증(HP 50%↓ 공격+20%, 30%↓ +40%)"
+blacksmith,대장장이,companion,front,140,14,6,3,,hammer_stun|guard_ally,앞줄 탱커
+hunter,사냥꾼,companion,back,80,16,1,3,,aimed_shot|bleed_arrow,뒷줄 원거리

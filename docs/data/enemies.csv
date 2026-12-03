@@ -1,4 +1,4 @@
 id,name,row,hp,atk,def,ap,element_weak,skills,ai,humanoid,reward_blood,reward_items,note
-wolf,굶주린 늑대,front,75,12,4,2,fire,wolf_bite,attack_lowest_hp,false,10,가죽 1|고기 1,빠르고 약함. 무리로 등장
-bandit,도적,front,105,15,8,2,dark,bandit_slash,attack_front,true,15,금화 10,제압 시 영입 가능 (2단계 이후). 체력 낮으면 방어
-priest,마을 사제,back,90,10,6,2,dark,holy_light|priest_heal,heal_if_ally_below_50,true,15,금화 5|포션 1,영주를 우선 노림
+wolf,굶주린 늑대,front,75,12,1,2,fire,wolf_bite,attack_lowest_hp,false,10,가죽 1|고기 1,빠르고 약함. 무리로 등장
+bandit,도적,front,105,15,2,2,dark,bandit_slash,attack_front,true,15,금화 10,제압 시 영입 가능 (2단계 이후). 체력 낮으면 방어
+priest,마을 사제,back,90,10,1,2,dark,holy_light|priest_heal,heal_if_ally_below_50,true,15,금화 5|포션 1,영주를 우선 노림

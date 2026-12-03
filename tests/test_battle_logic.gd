@@ -156,23 +156,30 @@ func _test_defend() -> void:
 
 func _test_damage_formula() -> void:
 	var me := _unit(P, 0, _data("나", 100, 20, 0))
-	var tank := _unit(E, 0, _data("방어100", 500, 1, 100))
+	var tank := _unit(E, 0, _data("방어10", 500, 1, 10))
 	var logic := _logic([me, tank])
 	logic.use_skill(me, me.data.basic_attack, tank)
-	_check(tank.hp == 490, "20 × 100/(100+100) = 10 (실제 %d)" % (500 - tank.hp))
+	_check(tank.hp == 490, "뺄셈: 20 − 방어 10 = 10 (실제 %d)" % (500 - tank.hp))
+	tank.defending = true
+	logic.use_skill(me, me.data.basic_attack, tank)
+	_check(tank.hp == 485, "방어 행동은 뺄셈 다음에 곱: 10 × 0.5 = 5 (실제 %d)" % (490 - tank.hp))
+	tank.defending = false
 	logic.rules.crit_chance = 1.0
 	logic.use_skill(me, me.data.basic_attack, tank)
-	_check(tank.hp == 475, "치명타 × 1.5 = 15 (실제 %d)" % (490 - tank.hp))
+	_check(tank.hp == 465, "치명타는 빼기 전에: 30 − 10 = 20 (실제 %d)" % (485 - tank.hp))
 	logic.rules.crit_chance = 0.0
 	var weak_list: Array[BattleTypes.Element] = [BattleTypes.Element.FIRE]
 	tank.data.weaknesses = weak_list
 	logic.use_skill(me, _skill({"element": BattleTypes.Element.FIRE}), tank)
-	_check(tank.hp == 460, "약점 × 1.5 = 15 (실제 %d)" % (475 - tank.hp))
+	_check(tank.hp == 445, "약점도 빼기 전에: 30 − 10 = 20 (실제 %d)" % (465 - tank.hp))
+	tank.data.weaknesses = []
+	tank.data.defense = 1000
+	logic.use_skill(me, me.data.basic_attack, tank)
+	_check(tank.hp == 441, "방어력이 아무리 높아도 20%%: 20 × 0.2 = 4 (실제 %d)" % (445 - tank.hp))
 	var flea := _unit(P, 1, _data("벼룩", 100, 1, 0))
 	logic.units.append(flea)
-	tank.data.defense = 1000
 	logic.use_skill(flea, flea.data.basic_attack, tank)
-	_check(tank.hp == 459, "최소 1")
+	_check(tank.hp == 440, "최소 1")
 
 
 func _test_melee_targets() -> void:
@@ -366,7 +373,7 @@ func _test_charm() -> void:
 
 func _test_evade_and_cover() -> void:
 	var lord := _unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true}))
-	var smith := _unit(P, 1, _data("대장장이", 100, 5, 100))
+	var smith := _unit(P, 1, _data("대장장이", 100, 5, 6))
 	var foe := _unit(E, 0, _data("적", 100, 20, 0))
 	var logic := _logic([lord, smith, foe])
 	logic.use_skill(lord, _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.EVADE_ALL}))
@@ -377,7 +384,7 @@ func _test_evade_and_cover() -> void:
 	_check(not logic.get_skill_targets(smith, cover).has(smith), "자기 자신은 수호 불가")
 	logic.use_skill(smith, cover, lord)
 	logic.use_skill(foe, foe.data.basic_attack, lord)
-	_check(lord.hp == 100 and smith.hp == 90, "대장장이가 대신 맞음 (20 × 100/200 = 10)")
+	_check(lord.hp == 100 and smith.hp == 86, "대장장이가 대신 맞음 (20 − 방어 6 = 14)")
 
 
 func _test_swap() -> void:

@@ -556,7 +556,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if thirst > 0.0:
 		attack *= 1.0 + thirst
 		notes.append("갈증 +%d%%" % roundi(thirst * 100))
-	var raw: float = attack * skill.power * rules.def_constant / (rules.def_constant + victim.data.defense)
+	# ① 기본 피해 (battle.md 2장)
+	var raw: float = attack * skill.power
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
 	var weak: bool = skill.element != BattleTypes.Element.NONE and victim.data.weaknesses.has(skill.element)
 	if weak:
@@ -565,6 +566,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if rng.randf() < rules.crit_chance:
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
+	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
+	raw = maxf(raw - victim.data.defense, raw * rules.min_damage_ratio)
+	# ④ 피해 감소는 뺄셈 다음에 곱으로
 	if victim.defending:
 		raw *= rules.defend_multiplier
 		notes.append("방어")

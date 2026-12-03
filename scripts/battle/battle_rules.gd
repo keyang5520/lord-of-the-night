@@ -12,8 +12,9 @@ extends Resource
 @export var ap_subdue: int = 1
 
 @export_group("피해")
-## 피해 = 공격력 × 배율 × (def_constant / (def_constant + 방어력)) × 랜덤(1 ± variance)
-@export var def_constant: float = 100.0
+## 피해 = max(공격력 × 배율 × 랜덤(1 ± variance) × 약점·치명타 − 방어력, 그 값 × min_damage_ratio) × 방어·피해 감소
+## (battle.md 2장, 2026-12-03 뺄셈 방식). 최종 최소 1
+@export var min_damage_ratio: float = 0.2
 @export var damage_variance: float = 0.1
 @export var crit_chance: float = 0.05
 @export var crit_multiplier: float = 1.5
