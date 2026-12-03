@@ -22,8 +22,14 @@ var mp: Dictionary = {}
 var injured: Array[String] = []
 ## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2)
 var picks_left: int = 0
-## 모은 피 (영지 혈창고로 갈 것, 지금은 기록만)
+## 모은 피·금화 (영지로 갈 것, 지금은 기록만)
 var blood: int = 0
+var gold: int = 0
+## 유닛 id → 경험치 (이번 레벨 안에서 쌓인 양) / 레벨
+var exp: Dictionary = {}
+var levels: Dictionary = {}
+## 마지막 전투에서 오른 레벨 (화면용): 유닛 id → 새 레벨
+var last_level_ups: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -77,6 +83,8 @@ func record_battle(logic: BattleLogic) -> void:
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
 			injured.append(unit.data.id)
 	blood += logic.get_blood_to_storage()
+	gold += logic.get_reward_gold()
+	_gain_exp(logic)
 	battle_index += 1
 	if is_night_over():
 		picks_left = 2 if is_boss_night() else 1
@@ -104,7 +112,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	var base: UnitData = encounter.party[i]
 	if injured.has(base.id):
 		return null
-	var level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
+	var level: int = level_for(encounter, i)
 	var data: UnitData = base.at_level(level)
 	var list: Array[SkillData] = data.skills.duplicate()
 	for card_id: String in cards.get(base.id, []):
@@ -113,6 +121,53 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 			list.append(card.upgraded_for(level))
 	data.skills = list
 	return data
+
+
+## 런에서의 레벨: 경험치로 오른 레벨. 프로토타입 런은 한 밤 전투가 1~2번뿐이라 (정식 5~7번)
+## 밤별 추정 레벨(encounter.party_levels)을 최소 레벨로 쓴다
+func level_for(encounter: EncounterData, i: int) -> int:
+	var floor_level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
+	return maxi(levels.get(encounter.party[i].id, 1), floor_level)
+
+
+func exp_to_next(level: int) -> int:
+	return level * _rules().exp_per_level
+
+
+## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP·MP 가득 (progression.md)
+func _gain_exp(logic: BattleLogic) -> void:
+	last_level_ups.clear()
+	if logic.get_reward_exp() <= 0:
+		return
+	var encounter: EncounterData = current_encounter()
+	for unit in logic.units:
+		if unit.team != BattleUnit.Team.PLAYER:
+			continue
+		var id: String = unit.data.id
+		var index: int = -1
+		for i in encounter.party.size():
+			if encounter.party[i].id == id:
+				index = i
+		var level: int = level_for(encounter, index) if index >= 0 else levels.get(id, 1)
+		var total: int = exp.get(id, 0) + logic.exp_for(unit)
+		while level < _rules().max_level and total >= exp_to_next(level):
+			total -= exp_to_next(level)
+			level += 1
+			last_level_ups[id] = level
+		exp[id] = total
+		levels[id] = level
+		if last_level_ups.has(id):
+			# 레벨업: HP·MP 전부 회복 (다음 전투부터 새 최대치로)
+			hp.erase(id)
+			mp.erase(id)
+			injured.erase(id)
+
+
+func _rules() -> BattleRules:
+	var encounter: EncounterData = current_encounter() if not is_finished() and not is_night_over() else null
+	if encounter != null and encounter.rules != null:
+		return encounter.rules
+	return load("res://data/battle/rules.tres")
 
 
 ## 이 밤에 이어지는 HP·MP (처음 나오면 가득). 최대치는 그 밤 레벨의 값
@@ -266,6 +321,9 @@ func to_dict() -> Dictionary:
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
 		"blood": blood,
+		"gold": gold,
+		"exp": exp.duplicate(),
+		"levels": levels.duplicate(),
 	}
 
 
@@ -275,6 +333,11 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.battle_index = int(d.get("battle_index", 0))
 	run.picks_left = int(d.get("picks_left", 0))
 	run.blood = int(d.get("blood", 0))
+	run.gold = int(d.get("gold", 0))
+	for key: String in d.get("exp", {}):
+		run.exp[key] = int(d.exp[key])
+	for key: String in d.get("levels", {}):
+		run.levels[key] = int(d.levels[key])
 	var saved_cards: Dictionary = d.get("cards", {})
 	for unit_id: String in saved_cards:
 		var list: Array = []

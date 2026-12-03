@@ -797,7 +797,7 @@ func _test_runaway() -> void:
 	_check(accountant.escaped and not accountant.is_active(), "적 턴 시작에 도망")
 	bandit.hp = 0
 	_check(logic.get_result() == BattleLogic.Result.VICTORY, "도망친 적은 남은 적으로 안 셈")
-	_check(logic.get_reward_blood() == 15 and logic.get_escaped_enemies() == [accountant], "도망친 적은 전리품 없음 (도적 15만)")
+	_check(logic.get_reward_blood() == bandit.data.reward_blood and logic.get_escaped_enemies() == [accountant], "도망친 적은 전리품 없음 (도적 것만)")
 
 
 func _test_silver_axe() -> void:

@@ -46,6 +46,10 @@ extends Resource
 @export var phase_passives: Array[SkillData] = []
 ## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 혈창고로)
 @export var reward_blood: int = 0
+## 금화 (인간형만, enemies.md 2-3)
+@export var reward_gold: int = 0
+## 경험치 (progression.md 1장)
+@export var reward_exp: int = 0
 @export var reward_items: PackedStringArray = []
 
 

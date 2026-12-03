@@ -19,5 +19,6 @@ passives = Array[ExtResource("2_iaieg")]([ExtResource("3_eksmc")])
 ai = 1
 faction = "beast"
 region = "black_forest"
-reward_blood = 10
+reward_blood = 3
+reward_exp = 8
 reward_items = PackedStringArray("가죽 1", "고기 1")

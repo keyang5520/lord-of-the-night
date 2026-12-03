@@ -30,5 +30,6 @@ faction = "beast"
 region = "black_forest"
 phase_hp_pct = 50
 phase_passives = Array[ExtResource("2_pghme")]([ExtResource("5_2eu0o")])
-reward_blood = 60
+reward_blood = 50
+reward_exp = 100
 reward_items = PackedStringArray("잿빛 털 3")

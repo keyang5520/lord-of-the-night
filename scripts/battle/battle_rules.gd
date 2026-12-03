@@ -54,6 +54,15 @@ extends Resource
 @export var enrage_round: int = 12
 @export var enrage_atk_per_round: float = 0.15
 
+@export_group("경험치 (progression.md 1장)")
+## 다음 레벨까지 필요 경험치 = 현재 레벨 × N
+@export var exp_per_level: int = 150
+@export var max_level: int = 15
+## 쓰러진 동료가 받는 경험치 비율
+@export var exp_downed_ratio: float = 0.5
+## 광폭화 라운드 이후에 이기면 경험치 감소
+@export var exp_long_fight_ratio: float = 0.8
+
 @export_group("적 레벨")
 ## 적 레벨 1 위로 1마다 HP·공격력 +N (비율). 방어력은 그대로
 @export var enemy_hp_per_level: float = 0.15

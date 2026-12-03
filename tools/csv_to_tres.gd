@@ -487,6 +487,8 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		unit.region = row.region
 		unit.humanoid = row.humanoid == "true"
 		unit.reward_blood = int(row.reward_blood)
+		unit.reward_gold = int(row.reward_gold)
+		unit.reward_exp = int(row.reward_exp)
 		unit.reward_items = PackedStringArray(_split(row.reward_items))
 		_parse_phase(unit, row.phase)
 		_enemies[unit.id] = unit

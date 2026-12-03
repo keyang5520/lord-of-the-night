@@ -241,6 +241,34 @@ func get_reward_items() -> PackedStringArray:
 	return list
 
 
+## 쓰러뜨리거나 제압한 적의 금화 (승리했을 때만)
+func get_reward_gold() -> int:
+	if get_result() != Result.VICTORY:
+		return 0
+	var total: int = 0
+	for unit in get_defeated_enemies():
+		total += unit.data.reward_gold
+	return total
+
+
+## 참가자 한 명이 받는 경험치 (승리했을 때만). 광폭화 라운드 이후 승리면 -20%. 쓰러진 동료는 exp_for()에서 절반
+func get_reward_exp() -> int:
+	if get_result() != Result.VICTORY:
+		return 0
+	var total: int = 0
+	for unit in get_defeated_enemies():
+		total += unit.data.reward_exp
+	if round_number >= rules.enrage_round:
+		total = floori(total * rules.exp_long_fight_ratio)
+	return total
+
+
+## 이 아군이 받는 경험치
+func exp_for(unit: BattleUnit) -> int:
+	var amount: int = get_reward_exp()
+	return floori(amount * rules.exp_downed_ratio) if unit.hp <= 0 else amount
+
+
 ## 영지 혈창고로 가는 피 (전리품). 승리했을 때만. 도망치면 아무것도 없다 (battle.md 4장)
 func get_blood_to_storage() -> int:
 	return get_reward_blood() if get_result() == Result.VICTORY else 0

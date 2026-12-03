@@ -35,7 +35,7 @@ func _ready() -> void:
 		_prompt.text = "진행 중인 게임이 없다."
 		_add_choice("메뉴로", "", _go_menu)
 		return
-	_title.text = "%d일 밤 귀환%s — 모은 피 %d" % [_run.current_day(), " (보스 처치: 한 번 더 고르기)" if _run.is_boss_night() else "", _run.blood]
+	_title.text = "%d일 밤 귀환%s — 모은 피 %d · 금화 %d" % [_run.current_day(), " (보스 처치: 한 번 더 고르기)" if _run.is_boss_night() else "", _run.blood, _run.gold]
 	_refresh_party()
 	_new_offer()
 
@@ -144,7 +144,8 @@ func _refresh_party() -> void:
 		for card_id: String in _run.cards_of(unit_id):
 			learned.append(RunState.load_card(card_id).display_name)
 		var line := Label.new()
-		line.text = "%s  고유: %s\n    카드 %d/%d: %s" % [data.display_name, ", ".join(uniques), learned.size(), _run.plan.card_slots,
+		var lv: int = _run.levels.get(unit_id, 1)
+		line.text = "%s Lv%d (경험치 %d/%d)  고유: %s\n    카드 %d/%d: %s" % [data.display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(uniques), learned.size(), _run.plan.card_slots,
 			", ".join(learned) if not learned.is_empty() else "—"]
 		line.add_theme_font_size_override("font_size", 14)
 		_party_box.add_child(line)

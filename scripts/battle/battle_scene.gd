@@ -266,7 +266,7 @@ func _show_result() -> void:
 	match _logic.get_result():
 		BattleLogic.Result.VICTORY:
 			_turn_label.text = "승리!"
-			lines.append("전리품: 피 %d (혈창고로)" % _logic.get_blood_to_storage())
+			lines.append("전리품: 피 %d, 금화 %d · 경험치 %d (참가자 전원)" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), _logic.get_reward_exp()])
 			var loot: PackedStringArray = _logic.get_reward_items()
 			if not loot.is_empty():
 				lines.append("획득: %s" % ", ".join(loot))
@@ -305,6 +305,8 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		_add_button("메뉴로", "", "", _go_to_select)
 		return
 	run.record_battle(_logic)
+	for unit_id: String in run.last_level_ups:
+		lines.append("레벨 업! %s Lv%d (HP·MP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
 	if run.is_night_over():
 		lines.append("이번 밤 전투 끝 — 성으로 귀환한다. (모은 피 %d)" % run.blood)
 		_clear_menu("\n".join(lines))

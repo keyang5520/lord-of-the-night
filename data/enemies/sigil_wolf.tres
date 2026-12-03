@@ -21,5 +21,6 @@ ai = 1
 tier = 1
 faction = "beast"
 region = "black_forest"
-reward_blood = 20
+reward_blood = 15
+reward_exp = 20
 reward_items = PackedStringArray("가죽 2", "고기 2")
