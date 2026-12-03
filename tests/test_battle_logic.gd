@@ -22,6 +22,7 @@ func _init() -> void:
 	_run("출혈·화상", _test_bleed_and_burn)
 	_run("기절", _test_stun)
 	_run("약화", _test_weaken)
+	_run("효과 2개", _test_two_effects)
 	_run("매혹", _test_charm)
 	_run("회피·수호", _test_evade_and_cover)
 	_run("자리 바꾸기 (인접)", _test_swap)
@@ -59,12 +60,19 @@ func _rules() -> BattleRules:
 	return r
 
 
+## effect / effect_value / effect_turns / effect_chance를 주면 효과 부품 1개로 만든다
 func _skill(props: Dictionary = {}) -> SkillData:
 	var s := SkillData.new()
 	s.display_name = "기술"
 	s.usable_row = BattleTypes.Row.ANY
+	var effect_keys: Array[String] = ["effect", "effect_value", "effect_turns", "effect_chance"]
 	for key: String in props:
-		s.set(key, props[key])
+		if not key in effect_keys:
+			s.set(key, props[key])
+	if props.has("effect"):
+		var list: Array[SkillEffect] = [SkillEffect.make(props.effect, props.get("effect_value", 0),
+			props.get("effect_turns", 0), props.get("effect_chance", 1.0))]
+		s.effects = list
 	return s
 
 
@@ -385,6 +393,21 @@ func _test_weaken() -> void:
 	foe.add_status(BattleTypes.Status.WEAKEN, 2)
 	logic.use_skill(foe, foe.data.basic_attack, me)
 	_check(me.hp == 485, "약화: 공격력 -25%% → 15 (실제 %d)" % (500 - me.hp))
+
+
+func _test_two_effects() -> void:
+	var me := _unit(P, 0, _data("나", 100, 10, 0))
+	var foe := _unit(E, 0, _data("적", 500, 1, 0))
+	var logic := _logic([me, foe])
+	var skill := _skill({})
+	var list: Array[SkillEffect] = [SkillEffect.make(BattleTypes.Effect.BLEED, 0, 3),
+		SkillEffect.make(BattleTypes.Effect.WEAKEN, 0, 2)]
+	skill.effects = list
+	logic.use_skill(me, skill, foe)
+	_check(foe.statuses.get(BattleTypes.Status.BLEED) == 3 and foe.statuses.get(BattleTypes.Status.WEAKEN) == 2, "출혈 3턴 + 약화 2턴 둘 다 걸림")
+	var never := _skill({"effect": BattleTypes.Effect.STUN, "effect_turns": 1, "effect_chance": 0.0})
+	logic.use_skill(me, never, foe)
+	_check(not foe.has_status(BattleTypes.Status.STUN), "확률 0%면 안 걸림")
 
 
 func _test_charm() -> void:

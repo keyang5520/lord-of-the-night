@@ -1,5 +1,6 @@
 extends SceneTree
 ## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기. (skills, units, enemies, items)
+## skills.csv 형식은 effects.md 6장 (효과 2묶음, 발동 조건, owner=직업)
 ## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies, data/items가 다시 만들어진다.
 ## (웹으로 치면 스키마/시드 생성 스크립트)
 ##
@@ -25,11 +26,47 @@ const COLORS: Dictionary = {
 const COMPANION_MAX_MP: int = 50
 
 const ROWS: Dictionary = {"any": BattleTypes.Row.ANY, "front": BattleTypes.Row.FRONT, "back": BattleTypes.Row.BACK}
+## 대상 (effects.md 2장). enemy_front 등 나머지 대상은 6단계(효과 부품)에서 추가
 const TARGETS: Dictionary = {
-	"enemy_single": BattleTypes.Target.ENEMY_ONE,
+	"enemy_one": BattleTypes.Target.ENEMY_ONE,
 	"enemy_all": BattleTypes.Target.ENEMY_ALL,
-	"ally_single": BattleTypes.Target.ALLY_ONE,
+	"ally_one": BattleTypes.Target.ALLY_ONE,
 	"self": BattleTypes.Target.SELF,
+}
+const GRADES: Dictionary = {
+	"": BattleTypes.Grade.NONE,
+	"common": BattleTypes.Grade.COMMON,
+	"uncommon": BattleTypes.Grade.UNCOMMON,
+	"rare": BattleTypes.Grade.RARE,
+	"unique": BattleTypes.Grade.UNIQUE,
+}
+const KINDS: Dictionary = {
+	"active": BattleTypes.SkillKind.ACTIVE,
+	"passive": BattleTypes.SkillKind.PASSIVE,
+	"unique_skill": BattleTypes.SkillKind.UNIQUE_SKILL,
+}
+## 발동 조건 (effects.md 4장)
+const TRIGGERS: Dictionary = {
+	"": BattleTypes.Trigger.NONE,
+	"always": BattleTypes.Trigger.ALWAYS,
+	"battle_start": BattleTypes.Trigger.BATTLE_START,
+	"turn_start": BattleTypes.Trigger.TURN_START,
+	"on_attack": BattleTypes.Trigger.ON_ATTACK,
+	"on_basic_attack": BattleTypes.Trigger.ON_BASIC_ATTACK,
+	"on_kill": BattleTypes.Trigger.ON_KILL,
+	"on_counter": BattleTypes.Trigger.ON_COUNTER,
+	"on_hit": BattleTypes.Trigger.ON_HIT,
+	"on_ally_down": BattleTypes.Trigger.ON_ALLY_DOWN,
+	"hp_below": BattleTypes.Trigger.HP_BELOW,
+	"target_has": BattleTypes.Trigger.TARGET_HAS,
+	"in_row": BattleTypes.Trigger.IN_ROW,
+	"party_has": BattleTypes.Trigger.PARTY_HAS,
+	"round_from": BattleTypes.Trigger.ROUND_FROM,
+}
+const LIMITS: Dictionary = {
+	"": BattleTypes.Limit.NONE,
+	"per_turn": BattleTypes.Limit.PER_TURN,
+	"per_battle": BattleTypes.Limit.PER_BATTLE,
 }
 const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleTypes.Reach.RANGED, "self": BattleTypes.Reach.SELF}
 const COSTS: Dictionary = {
@@ -46,10 +83,10 @@ const ELEMENTS: Dictionary = {
 	"holy": BattleTypes.Element.HOLY,
 	"dark": BattleTypes.Element.DARK,
 }
-## effect 문자열의 접두어 → 효과. "drain_30"처럼 뒤 숫자는 effect_value ("kill_heal_5pct"처럼 pct가 붙어도 된다)
+## 효과 부품 id (effects.md 3장) → 코드에 구현된 효과
 const EFFECTS: Dictionary = {
 	"drain": BattleTypes.Effect.DRAIN,
-	"evade_all": BattleTypes.Effect.EVADE_ALL,
+	"evade": BattleTypes.Effect.EVADE_ALL,
 	"charm": BattleTypes.Effect.CHARM,
 	"stun": BattleTypes.Effect.STUN,
 	"cover": BattleTypes.Effect.COVER,
@@ -60,6 +97,13 @@ const EFFECTS: Dictionary = {
 	"damage_cut": BattleTypes.Effect.DAMAGE_CUT,
 	"kill_heal": BattleTypes.Effect.KILL_HEAL,
 }
+## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
+const PLANNED_EFFECTS: Array[String] = [
+	"damage", "multi_hit", "pierce", "execute", "revive", "poison", "vulnerable", "armor_break", "ap_down",
+	"atk_up", "def_up", "ap_up", "taunt", "counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
+]
+## 효과 칸이 몇 묶음인가 (effect1~, effect2~)
+const EFFECT_SLOTS: int = 2
 const AIS: Dictionary = {
 	"attack_lowest_hp": BattleTypes.Ai.ATTACK_LOWEST_HP,
 	"attack_front": BattleTypes.Ai.ATTACK_FRONT,
@@ -175,6 +219,9 @@ func _diff(old: Resource, new: Resource) -> PackedStringArray:
 
 ## 비교용 문자열. 다른 리소스는 파일 이름(id)으로 비교한다
 func _show(value: Variant) -> String:
+	if value is SkillEffect:
+		var e: SkillEffect = value
+		return "%s(%d, %d턴, %d%%)" % [BattleTypes.Effect.keys()[e.effect], e.value, e.turns, roundi(e.chance * 100)]
 	if value is Resource:
 		return (value as Resource).resource_path.get_file().get_basename()
 	if value is Array:
@@ -210,6 +257,14 @@ func _make_skill(row: Dictionary) -> void:
 	var skill := SkillData.new()
 	skill.id = row.id
 	skill.display_name = row.name
+	skill.owner = row.owner
+	skill.grade = _lookup(GRADES, row.grade, "grade", row.id)
+	skill.kind = _lookup(KINDS, row.kind, "kind", row.id)
+	skill.trigger = _lookup(TRIGGERS, row.trigger, "trigger", row.id)
+	skill.trigger_value = int(row.trigger_value)
+	skill.limit = _lookup(LIMITS, row.limit, "limit", row.id)
+	if skill.kind == BattleTypes.SkillKind.PASSIVE:
+		_error("스킬 %s: 패시브는 아직 전투에서 지원하지 않음 (6단계)" % row.id)
 	skill.usable_row = _lookup(ROWS, row.use_row, "use_row", row.id)
 	skill.target = _lookup(TARGETS, row.target, "target", row.id)
 	skill.reach = _lookup(REACHES, row.range, "range", row.id)
@@ -218,12 +273,12 @@ func _make_skill(row: Dictionary) -> void:
 	skill.cost = int(row.cost)
 	skill.power = float(row.power)
 	skill.element = _lookup(ELEMENTS, row.element if row.element != "" else "none", "element", row.id)
-	skill.effect_turns = int(row.effect_turns)
-	_parse_effect(skill, row.effect)
-	# 확률은 note의 "확률 30%"에서 읽는다
-	var chance := RegEx.create_from_string("확률\\s*(\\d+)\\s*%").search(row.note)
-	if chance != null:
-		skill.effect_chance = int(chance.get_string(1)) / 100.0
+	var effects: Array[SkillEffect] = []
+	for i in range(1, EFFECT_SLOTS + 1):
+		var e: SkillEffect = _parse_effect(row, i)
+		if e != null:
+			effects.append(e)
+	skill.effects = effects
 	skill.description = _describe(skill, row.note)
 	_save(skill, "res://data/skills/%s.tres" % skill.id)
 	_skills[skill.id] = skill
@@ -259,16 +314,20 @@ func _make_item(row: Dictionary) -> void:
 	_save(item, "res://data/items/%s.tres" % item.id)
 
 
-func _parse_effect(skill: SkillData, text: String) -> void:
-	if text == "":
-		return
-	var match_result := RegEx.create_from_string("^([a-z_]+?)(?:_(\\d+)(?:pct)?)?$").search(text)
-	if match_result == null or not EFFECTS.has(match_result.get_string(1)):
-		_error("스킬 %s: 모르는 effect '%s'" % [skill.id, text])
-		return
-	skill.effect = EFFECTS[match_result.get_string(1)]
-	if match_result.get_string(2) != "":
-		skill.effect_value = int(match_result.get_string(2))
+## effectN / valueN / chanceN(%, 비우면 100) / turnsN 한 묶음 → SkillEffect. effectN이 비었으면 null
+func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
+	var id: String = row["effect%d" % n]
+	if id == "":
+		return null
+	if not EFFECTS.has(id):
+		if id in PLANNED_EFFECTS:
+			_error("스킬 %s: 효과 '%s'는 아직 구현되지 않은 부품 (6단계)" % [row.id, id])
+		else:
+			_error("스킬 %s: effects.md에 없는 효과 '%s'" % [row.id, id])
+		return null
+	var chance_text: String = row["chance%d" % n]
+	return SkillEffect.make(EFFECTS[id], int(row["value%d" % n]), int(row["turns%d" % n]),
+		1.0 if chance_text == "" else int(chance_text) / 100.0)
 
 
 func _make_unit(row: Dictionary, is_enemy: bool) -> void:
@@ -328,22 +387,22 @@ func _describe(skill: SkillData, note: String) -> String:
 	if skill.deals_damage():
 		var reach: String = "근접" if skill.reach == BattleTypes.Reach.MELEE else "원거리"
 		parts.append("%s %s 공격 (배율 %s)" % [BattleTypes.element_name(skill.element), reach, skill.power])
-	var effect_text: String = _describe_effect(skill)
-	if effect_text != "":
-		if skill.effect_chance < 1.0:
-			effect_text += " (확률 %d%%)" % roundi(skill.effect_chance * 100)
+	for e in skill.effects:
+		var effect_text: String = _describe_effect(e)
+		if e.chance < 1.0:
+			effect_text += " (확률 %d%%)" % roundi(e.chance * 100)
 		parts.append("→ " + effect_text)
 	var text: String = " ".join(parts)
 	# 효과가 있으면 note는 대개 같은 설명이라 생략
-	if note != "" and skill.effect == BattleTypes.Effect.NONE:
+	if note != "" and skill.effects.is_empty():
 		text += ". " + note
 	return text
 
 
-func _describe_effect(skill: SkillData) -> String:
-	var value: int = skill.effect_value
-	var turns: int = skill.effect_turns
-	match skill.effect:
+func _describe_effect(e: SkillEffect) -> String:
+	var value: int = e.value
+	var turns: int = e.turns
+	match e.effect:
 		BattleTypes.Effect.DRAIN:
 			return "준 피해의 %d%%만큼 HP 회복" % value
 		BattleTypes.Effect.EVADE_ALL:
@@ -361,7 +420,7 @@ func _describe_effect(skill: SkillData) -> String:
 		BattleTypes.Effect.WEAKEN:
 			return "약화 %d턴" % turns
 		BattleTypes.Effect.HEAL:
-			return "HP %d 회복" % value
+			return "최대 HP %d%% 회복" % value
 		BattleTypes.Effect.DAMAGE_CUT:
 			return "다음 내 턴까지 받는 피해 -%d%%" % value
 		BattleTypes.Effect.KILL_HEAL:

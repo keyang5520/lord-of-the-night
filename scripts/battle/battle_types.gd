@@ -12,6 +12,15 @@ enum Cost { NONE, MP, HP_PCT }
 ## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
 ## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
 enum Effect { NONE, DRAIN, EVADE_ALL, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL }
+## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
+enum Grade { NONE, COMMON, UNCOMMON, RARE, UNIQUE }
+## active: 눌러서 쓰는 스킬, passive: 조건에 자동 발동, unique_skill: 캐릭터 고유 스킬 (풀 밖)
+enum SkillKind { ACTIVE, PASSIVE, UNIQUE_SKILL }
+## 패시브 발동 조건 (effects.md 4장). 액티브는 NONE
+enum Trigger { NONE, ALWAYS, BATTLE_START, TURN_START, ON_ATTACK, ON_BASIC_ATTACK, ON_KILL, ON_COUNTER, ON_HIT,
+	ON_ALLY_DOWN, HP_BELOW, TARGET_HAS, IN_ROW, PARTY_HAS, ROUND_FROM }
+## 패시브 횟수 제한
+enum Limit { NONE, PER_TURN, PER_BATTLE }
 ## 지속형 상태이상 (battle.md 8장)
 enum Status { BLEED, BURN, STUN, CHARM, WEAKEN }
 ## 적 행동 방식 (enemies.csv의 ai)

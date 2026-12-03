@@ -1,17 +1,24 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_crgke"]
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_v2gw7"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_1koba"]
+
+[sub_resource type="Resource" id="Resource_nqejo"]
+script = ExtResource("1_v2gw7")
+effect = 3
+turns = 1
 
 [resource]
-script = ExtResource("1_crgke")
+script = ExtResource("2_1koba")
 id = "charm_eye"
 display_name = "매혹의 눈"
 description = "적 1명 → 1턴 매혹 (제 편을 공격, 보스에게는 실패)"
+owner = "lord"
+grade = 1
 ap_cost = 2
 cost_type = 2
 cost = 10
 reach = 1
 element = 6
 power = 0.0
-effect = 3
-effect_turns = 1
+effects = Array[ExtResource("1_v2gw7")]([SubResource("Resource_nqejo")])

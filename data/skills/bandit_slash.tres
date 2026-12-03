@@ -1,11 +1,13 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_si73l"]
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_hl616"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_n8si7"]
 
 [resource]
-script = ExtResource("1_si73l")
+script = ExtResource("2_n8si7")
 id = "bandit_slash"
 display_name = "도적의 칼질"
 description = "적 1명 물리 근접 공격 (배율 1.1)"
+owner = "enemy"
 usable_row = 1
 power = 1.1

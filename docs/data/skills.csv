@@ -1,13 +1,13 @@
-id,name,owner,use_row,target,range,ap_cost,cost_type,cost,power,element,effect,effect_turns,note
-drain_slash,흡혈 베기,lord,front,enemy_single,melee,2,none,0,1.4,physical,drain_30,0,준 피해 30%만큼 HP 회복
-blood_armor,피의 갑옷,lord,any,self,self,1,hp_pct,5,0,none,damage_cut_40,1,다음 내 턴까지 받는 피해 -40%
-charm_eye,매혹의 눈,lord,any,enemy_single,ranged,2,hp_pct,10,0,dark,charm,1,보스에게는 실패
-blood_storm,피의 폭풍,lord,any,enemy_all,ranged,3,hp_pct,20,0.9,dark,kill_heal_5pct,0,쓰러뜨린 적마다 최대 HP 5% 추가 회복 (기본 처치 회복과 별도)
-hammer_stun,망치 내려치기,blacksmith,front,enemy_single,melee,2,mp,15,1.2,physical,stun,1,기절 확률 50%
-guard_ally,수호,blacksmith,front,ally_single,self,1,mp,10,0,none,cover,1,다음 내 턴까지 지정한 아군 대신 피해를 받음
-aimed_shot,조준 사격,hunter,back,enemy_single,ranged,2,mp,10,1.8,physical,,0,
-bleed_arrow,피의 화살,hunter,back,enemy_single,ranged,1,mp,15,0.8,physical,bleed,3,출혈
-wolf_bite,물어뜯기,enemy,front,enemy_single,melee,1,none,0,1.0,physical,bleed,2,확률 30%
-bandit_slash,도적의 칼질,enemy,front,enemy_single,melee,1,none,0,1.1,physical,,0,
-holy_light,성스러운 빛,enemy,back,enemy_single,ranged,2,none,0,1.5,holy,,0,영주에게 약점
-priest_heal,치유 기도,enemy,back,ally_single,ranged,2,none,0,0,none,heal_30,0,가장 HP 낮은 아군 HP 30 회복
+id,name,owner,grade,kind,trigger,trigger_value,limit,target,use_row,range,ap_cost,cost_type,cost,power,element,effect1,value1,chance1,turns1,effect2,value2,chance2,turns2,note
+drain_slash,흡혈 베기,lord,,unique_skill,,,,enemy_one,front,melee,2,none,0,1.4,physical,drain,30,,,,,,,영주 시작 스킬. 준 피해 30%만큼 HP 회복
+blood_armor,피의 갑옷,lord,,unique_skill,,,,self,any,self,1,hp_pct,5,0,none,damage_cut,40,,1,,,,,영주 시작 스킬. 다음 내 턴까지 받는 피해 -40%
+charm_eye,매혹의 눈,lord,common,active,,,,enemy_one,any,ranged,2,hp_pct,10,0,dark,charm,,,1,,,,,보스에게는 실패
+blood_storm,피의 폭풍,lord,uncommon,active,,,,enemy_all,any,ranged,3,hp_pct,20,0.9,dark,kill_heal,5,,,,,,,쓰러뜨린 적마다 최대 HP 5% 추가 회복 (기본 처치 회복과 별도)
+hammer_stun,망치 내려치기,warrior,common,active,,,,enemy_one,front,melee,2,mp,15,1.2,physical,stun,,50,1,,,,,
+guard_ally,수호,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,mp,10,0,none,cover,,,1,,,,,볼크 고유. 다음 내 턴까지 지정한 아군 대신 피해를 받음
+aimed_shot,조준 사격,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,mp,10,1.8,physical,,,,,,,,,리라 고유
+bleed_arrow,피의 화살,archer,common,active,,,,enemy_one,back,ranged,1,mp,15,0.8,physical,bleed,,,3,,,,,
+wolf_bite,물어뜯기,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.0,physical,bleed,,30,2,,,,,
+bandit_slash,도적의 칼질,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.1,physical,,,,,,,,,
+holy_light,성스러운 빛,enemy,,active,,,,enemy_one,back,ranged,2,none,0,1.5,holy,,,,,,,,,영주에게 약점
+priest_heal,치유 기도,enemy,,active,,,,ally_one,back,ranged,2,none,0,0,none,heal,30,,,,,,,가장 HP 낮은 아군 최대 HP 30% 회복

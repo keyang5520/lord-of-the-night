@@ -1,11 +1,25 @@
 class_name SkillData
 extends Resource
-## 스킬 하나. 기본 공격도 비용 없는 스킬로 표현한다.
+## 스킬 하나 = 틀(대상·행동계수·비용·배율·속성·줄) + 효과 최대 2개 (effects.md 1장).
+## 기본 공격도 비용 없는 스킬로 표현한다.
 ## data/skills/*.tres는 tools/csv_to_tres.gd가 docs/data/skills.csv에서 만든다.
 
 @export var id: String = ""
 @export var display_name: String = ""
 @export_multiline var description: String = ""
+
+@export_group("카드 정보")
+## 누구의 스킬인가: 직업 id(warrior, archer …) / lord / enemy
+@export var owner: String = ""
+@export var grade: BattleTypes.Grade = BattleTypes.Grade.NONE
+@export var kind: BattleTypes.SkillKind = BattleTypes.SkillKind.ACTIVE
+## 패시브 발동 조건 (effects.md 4장). 액티브는 NONE
+@export var trigger: BattleTypes.Trigger = BattleTypes.Trigger.NONE
+## hp_below 50 → 50, round_from 8 → 8
+@export var trigger_value: int = 0
+@export var limit: BattleTypes.Limit = BattleTypes.Limit.NONE
+
+@export_group("틀")
 ## 행동계수: 쓰는 데 드는 행동력
 @export var ap_cost: int = 1
 @export var cost_type: BattleTypes.Cost = BattleTypes.Cost.NONE
@@ -18,15 +32,25 @@ extends Resource
 @export var element: BattleTypes.Element = BattleTypes.Element.PHYSICAL
 ## 공격력 배율. 0이면 피해 없음
 @export var power: float = 1.0
-@export var effect: BattleTypes.Effect = BattleTypes.Effect.NONE
-## drain_30 → 30 (%), damage_cut_40 → 40, heal_30 → 30
-@export var effect_value: int = 0
-@export var effect_turns: int = 0
-## 효과가 걸릴 확률 (0~1)
-@export var effect_chance: float = 1.0
 ## 기본 공격 (메뉴의 "공격" 버튼)
 @export var is_basic_attack: bool = false
+
+@export_group("효과")
+## 효과 부품 (최대 2개)
+@export var effects: Array[SkillEffect] = []
 
 
 func deals_damage() -> bool:
 	return power > 0.0
+
+
+## 이 종류의 효과 부품. 없으면 null
+func get_effect(kind_of: BattleTypes.Effect) -> SkillEffect:
+	for e in effects:
+		if e.effect == kind_of:
+			return e
+	return null
+
+
+func has_effect(kind_of: BattleTypes.Effect) -> bool:
+	return get_effect(kind_of) != null

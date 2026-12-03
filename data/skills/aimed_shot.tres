@@ -1,12 +1,16 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_mi0kl"]
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_ry6ji"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_lhrlh"]
 
 [resource]
-script = ExtResource("1_mi0kl")
+script = ExtResource("2_lhrlh")
 id = "aimed_shot"
 display_name = "조준 사격"
-description = "적 1명 물리 원거리 공격 (배율 1.8)"
+description = "적 1명 물리 원거리 공격 (배율 1.8). 리라 고유"
+owner = "archer"
+grade = 3
+kind = 2
 ap_cost = 2
 cost_type = 1
 cost = 10

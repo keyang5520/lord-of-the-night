@@ -1,17 +1,24 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_ehea5"]
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_2gw86"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_dfuby"]
+
+[sub_resource type="Resource" id="Resource_uju1e"]
+script = ExtResource("1_2gw86")
+effect = 4
+chance = 0.5
+turns = 1
 
 [resource]
-script = ExtResource("1_ehea5")
+script = ExtResource("2_dfuby")
 id = "hammer_stun"
 display_name = "망치 내려치기"
 description = "적 1명 물리 근접 공격 (배율 1.2) → 기절 1턴 (확률 50%)"
+owner = "warrior"
+grade = 1
 ap_cost = 2
 cost_type = 1
 cost = 15
 usable_row = 1
 power = 1.2
-effect = 4
-effect_turns = 1
-effect_chance = 0.5
+effects = Array[ExtResource("1_2gw86")]([SubResource("Resource_uju1e")])

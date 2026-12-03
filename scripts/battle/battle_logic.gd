@@ -257,7 +257,7 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 	match skill.target:
 		BattleTypes.Target.ENEMY_ONE, BattleTypes.Target.ENEMY_ALL:
 			var foes: Array[BattleUnit] = foes_of(actor)
-			if skill.effect == BattleTypes.Effect.CHARM:
+			if skill.has_effect(BattleTypes.Effect.CHARM):
 				foes = _filter(foes, func(u: BattleUnit) -> bool: return not u.data.is_boss)
 			if skill.target == BattleTypes.Target.ENEMY_ONE and skill.reach == BattleTypes.Reach.MELEE:
 				var front: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.is_front())
@@ -266,7 +266,7 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 			return foes
 		BattleTypes.Target.ALLY_ONE:
 			var allies: Array[BattleUnit] = allies_of(actor)
-			if skill.effect == BattleTypes.Effect.COVER:
+			if skill.has_effect(BattleTypes.Effect.COVER):
 				allies.erase(actor)
 			return allies
 		_:
@@ -365,16 +365,16 @@ func use_skill(actor: BattleUnit, skill: SkillData, target: BattleUnit = null) -
 			if skill.deals_damage():
 				_hit(actor, skill, target)
 			else:
-				_apply_effect(actor, skill, target)
+				_apply_effects(actor, skill, target)
 		BattleTypes.Target.ENEMY_ALL:
 			for foe in foes_of(actor):
 				if not actor.is_active():
 					break  # 반격에 쓰러졌다
 				_hit(actor, skill, foe)
 		BattleTypes.Target.ALLY_ONE:
-			_apply_effect(actor, skill, target)
+			_apply_effects(actor, skill, target)
 		BattleTypes.Target.SELF:
-			_apply_effect(actor, skill, actor)
+			_apply_effects(actor, skill, actor)
 	changed.emit()
 
 
@@ -457,7 +457,7 @@ func ai_step(actor: BattleUnit) -> bool:
 	match actor.data.ai:
 		BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50:
 			for skill in actor.data.skills:
-				if skill.effect == BattleTypes.Effect.HEAL and can_use_skill(actor, skill):
+				if skill.has_effect(BattleTypes.Effect.HEAL) and can_use_skill(actor, skill):
 					var hurt: BattleUnit = _most_hurt(get_skill_targets(actor, skill))
 					if hurt != null and hurt.hp_ratio() < 0.5:
 						use_skill(actor, skill, hurt)
@@ -632,8 +632,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		line += " (%s)" % ", ".join(notes)
 	message.emit(line)
 
-	if skill.effect == BattleTypes.Effect.DRAIN:
-		_heal_note(attacker, floori(damage * skill.effect_value / 100.0), "흡혈")
+	var drain: SkillEffect = skill.get_effect(BattleTypes.Effect.DRAIN)
+	if drain != null:
+		_heal_note(attacker, floori(damage * drain.value / 100.0), "흡혈")
 
 	if not victim.is_active():
 		_knock_out(victim)
@@ -651,40 +652,51 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		_hit(victim, victim.data.basic_attack, attacker, true)
 
 
+## 맞힌 적에게 거는 상태이상 효과들 (효과마다 확률을 따로 굴린다)
+const HIT_STATUSES: Dictionary = {
+	BattleTypes.Effect.BLEED: BattleTypes.Status.BLEED,
+	BattleTypes.Effect.BURN: BattleTypes.Status.BURN,
+	BattleTypes.Effect.STUN: BattleTypes.Status.STUN,
+	BattleTypes.Effect.WEAKEN: BattleTypes.Status.WEAKEN,
+}
+
+
 func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:
-	var status: int = -1
-	match skill.effect:
-		BattleTypes.Effect.BLEED:
-			status = BattleTypes.Status.BLEED
-		BattleTypes.Effect.BURN:
-			status = BattleTypes.Status.BURN
-		BattleTypes.Effect.STUN:
-			status = BattleTypes.Status.STUN
-		BattleTypes.Effect.WEAKEN:
-			status = BattleTypes.Status.WEAKEN
-	if status == -1 or rng.randf() >= skill.effect_chance:
-		return
-	victim.add_status(status as BattleTypes.Status, skill.effect_turns)
-	message.emit("%s: %s (%d턴)" % [victim.get_display_name(), BattleTypes.STATUS_NAMES[status], skill.effect_turns])
+	for e in skill.effects:
+		if not HIT_STATUSES.has(e.effect) or rng.randf() >= e.chance:
+			continue
+		var status: BattleTypes.Status = HIT_STATUSES[e.effect]
+		victim.add_status(status, e.turns)
+		message.emit("%s: %s (%d턴)" % [victim.get_display_name(), BattleTypes.STATUS_NAMES[status], e.turns])
 
 
-## 피해 없는 스킬의 효과 (회복·수호·회피·매혹)
-func _apply_effect(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
-	match skill.effect:
+## 피해 없는 스킬의 효과들 (회복·수호·피의 갑옷·회피·매혹)
+func _apply_effects(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
+	for e in skill.effects:
+		if rng.randf() >= e.chance:
+			message.emit("%s: 「%s」 효과가 듣지 않았다" % [actor.get_display_name(), skill.display_name])
+			continue
+		_apply_effect(actor, e, target)
+
+
+func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> void:
+	match e.effect:
 		BattleTypes.Effect.HEAL:
-			message.emit("%s HP +%d" % [target.get_display_name(), _heal(target, skill.effect_value)])
+			# 최대 HP의 N% (effects.md 3-2)
+			var amount: int = floori(target.data.max_hp * e.value / 100.0)
+			message.emit("%s HP +%d" % [target.get_display_name(), _heal(target, amount)])
 		BattleTypes.Effect.COVER:
 			actor.covering = target
 			message.emit("%s: 다음 차례까지 %s 지킨다" % [actor.get_display_name(), BattleTypes.josa(target.get_display_name(), "을", "를")])
 		BattleTypes.Effect.DAMAGE_CUT:
-			target.damage_cut = skill.effect_value
-			message.emit("%s: 다음 차례까지 받는 피해 -%d%%" % [target.get_display_name(), skill.effect_value])
+			target.damage_cut = e.value
+			message.emit("%s: 다음 차례까지 받는 피해 -%d%%" % [target.get_display_name(), e.value])
 		BattleTypes.Effect.EVADE_ALL:
 			actor.evading = true
-			message.emit("%s: 박쥐 떼로 흩어졌다 (다음 차례까지 회피)" % actor.get_display_name())
+			message.emit("%s: 다음 차례까지 회피" % actor.get_display_name())
 		BattleTypes.Effect.CHARM:
 			if target != null and target.is_active():
-				target.add_status(BattleTypes.Status.CHARM, maxi(skill.effect_turns, 1))
+				target.add_status(BattleTypes.Status.CHARM, maxi(e.turns, 1))
 				message.emit("%s: 매혹되었다! 다음 차례에 제 편을 공격한다" % target.get_display_name())
 
 
@@ -735,8 +747,9 @@ func _on_kill(attacker: BattleUnit, skill: SkillData) -> void:
 		return
 	if attacker.data.is_lord:
 		_heal_note(attacker, floori(attacker.data.max_hp * rules.lord_kill_heal_pct / 100.0), "처치 회복")
-	if skill.effect == BattleTypes.Effect.KILL_HEAL:
-		_heal_note(attacker, floori(attacker.data.max_hp * skill.effect_value / 100.0), "막타 보너스")
+	var bonus: SkillEffect = skill.get_effect(BattleTypes.Effect.KILL_HEAL)
+	if bonus != null:
+		_heal_note(attacker, floori(attacker.data.max_hp * bonus.value / 100.0), "막타 보너스")
 
 
 func _heal_note(unit: BattleUnit, amount: int, reason: String) -> void:
