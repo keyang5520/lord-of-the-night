@@ -17,6 +17,9 @@ signal changed
 
 enum Result { ONGOING, VICTORY, DEFEAT, FLED }
 
+## 반격 자세를 잡은 캐릭터는 그 턴에 다른 행동을 못 한다
+const COUNTER_BLOCK: String = "반격 자세 중"
+
 var rules: BattleRules
 var units: Array[BattleUnit] = []
 var round_number: int = 0
@@ -209,6 +212,8 @@ func foes_of(unit: BattleUnit) -> Array[BattleUnit]:
 
 ## 이 스킬을 지금 못 쓰는 이유. 쓸 수 있으면 빈 문자열.
 func skill_block_reason(actor: BattleUnit, skill: SkillData) -> String:
+	if actor.countering:
+		return COUNTER_BLOCK
 	if actor.ap < skill.ap_cost:
 		return "행동력 부족"
 	if skill.usable_row == BattleTypes.Row.FRONT and not actor.is_front():
@@ -270,6 +275,8 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 
 
 func defend_block_reason(actor: BattleUnit) -> String:
+	if actor.countering:
+		return COUNTER_BLOCK
 	if actor.ap < rules.ap_defend:
 		return "행동력 부족"
 	if actor.defended_this_turn:
@@ -285,6 +292,8 @@ func can_counter_job(actor: BattleUnit) -> bool:
 func counter_block_reason(actor: BattleUnit) -> String:
 	if not can_counter_job(actor):
 		return "반격할 수 없는 직업"
+	if actor.countering:
+		return COUNTER_BLOCK
 	if not actor.is_front():
 		return "앞줄에서만"
 	if actor.ap < rules.ap_counter:
@@ -295,6 +304,8 @@ func counter_block_reason(actor: BattleUnit) -> String:
 
 
 func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
+	if actor.countering:
+		return COUNTER_BLOCK
 	if item.lord_only and not actor.data.is_lord:
 		return "영주 전용"
 	if actor.ap < rules.ap_item:
@@ -314,7 +325,7 @@ func get_item_targets(actor: BattleUnit, item: ItemData) -> Array[BattleUnit]:
 ## 자리 바꾸기로 갈 수 있는 칸: 인접한 칸 (아군이 있으면 맞바꾸고, 비어 있으면 이동)
 func get_swap_slots(actor: BattleUnit) -> Array[int]:
 	var slots: Array[int] = []
-	if actor.ap < rules.ap_swap:
+	if actor.countering or actor.ap < rules.ap_swap:
 		return slots
 	for slot: int in BattleTypes.ADJACENT_SLOTS.get(actor.slot, []):
 		slots.append(slot)
@@ -323,7 +334,7 @@ func get_swap_slots(actor: BattleUnit) -> Array[int]:
 
 ## 제압할 수 있는 적: 인간형이고 HP가 20% 이하
 func get_subdue_targets(actor: BattleUnit) -> Array[BattleUnit]:
-	if actor.ap < rules.ap_subdue:
+	if actor.countering or actor.ap < rules.ap_subdue:
 		return []
 	return _filter(foes_of(actor), _is_subduable)
 
@@ -375,12 +386,11 @@ func defend(actor: BattleUnit) -> void:
 	changed.emit()
 
 
-## 반격 자세를 잡으면 이 캐릭터는 이번 턴 행동 끝. 남은 행동력은 턴 종료처럼 1까지 이월
+## 반격 자세를 잡으면 이 캐릭터는 이번 턴 다른 행동을 못 한다. 남은 행동력은 버리고 이월도 없다
 func counter_stance(actor: BattleUnit) -> void:
-	actor.ap -= rules.ap_counter
 	actor.countering = true
-	actor.ap_carry = mini(actor.ap, rules.ap_carry_max)
 	actor.ap = 0
+	actor.ap_carry = 0
 	message.emit("%s: 반격 자세 (처음 때린 적에게 되받아친다)" % actor.get_display_name())
 	changed.emit()
 
@@ -550,12 +560,11 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 
 
 ## 진영 턴 끝: 캐릭터마다 남은 행동력을 상한까지 다음 턴으로 넘기고, 턴 끝 상태이상을 줄인다
-## (반격 자세처럼 턴 중에 이미 이월을 정한 경우 그 값에 더한다)
 func _end_side(team: BattleUnit.Team) -> void:
 	for unit in units:
 		if unit.team != team or not unit.is_active():
 			continue
-		unit.ap_carry = mini(unit.ap_carry + unit.ap, rules.ap_carry_max)
+		unit.ap_carry = 0 if unit.countering else mini(unit.ap, rules.ap_carry_max)
 		unit.ap = 0
 		unit.tick_status(BattleTypes.Status.CHARM)
 		unit.tick_status(BattleTypes.Status.WEAKEN)

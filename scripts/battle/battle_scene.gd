@@ -121,9 +121,12 @@ func _show_main_menu() -> void:
 	var rules: BattleRules = _logic.rules
 	_clear_menu("%s — %s" % [_actor.get_display_name(), _resource_text(_actor)])
 
-	for ally in _logic.get_ready_allies():
-		if ally != _actor:
-			_add_button("▸ %s (행동력 %d)" % [ally.get_display_name(), ally.ap], "", "이 캐릭터로 바꿔서 행동", _select_actor.bind(ally))
+	# 행동력이 남은 아군 + 반격 자세인 아군(골라도 행동은 막혀 있음)으로 바꿀 수 있다
+	for ally in _logic.allies_of(_actor):
+		if ally == _actor or not (ally.ap > 0 or ally.countering):
+			continue
+		var state: String = "반격 자세" if ally.countering else "행동력 %d" % ally.ap
+		_add_button("▸ %s (%s)" % [ally.get_display_name(), state], "", "이 캐릭터로 바꾸기", _select_actor.bind(ally))
 
 	var basic: SkillData = _actor.data.basic_attack
 	_add_button("공격 ·%d" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
@@ -133,9 +136,11 @@ func _show_main_menu() -> void:
 		"다음 내 턴 시작까지 받는 피해 50% 감소. 한 턴에 1번", _choose_defend)
 	if _logic.can_counter_job(_actor):
 		_add_button("반격 ·%d" % rules.ap_counter, _logic.counter_block_reason(_actor),
-			"반격 자세: 이 캐릭터는 이번 턴 행동 끝. 적 턴에 처음 때린 적에게 기본 공격 1번 (원거리여도). 방어와 같은 턴 불가", _choose_counter)
-	_add_button("아이템 ▸", "" if _actor.ap >= rules.ap_item else "행동력 부족", "", _show_item_menu)
-	_add_button("자리 바꾸기 ·%d" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else "행동력 부족",
+			"반격 자세: 적 턴에 처음 때린 적에게 기본 공격 1번 (원거리여도). 잡은 뒤에는 이번 턴 다른 행동 불가, 남은 행동력은 사라짐. 방어와 같은 턴 불가", _confirm_counter)
+	var item_block: String = BattleLogic.COUNTER_BLOCK if _actor.countering else ("" if _actor.ap >= rules.ap_item else "행동력 부족")
+	_add_button("아이템 ▸", item_block, "", _show_item_menu)
+	var swap_block: String = BattleLogic.COUNTER_BLOCK if _actor.countering else "행동력 부족"
+	_add_button("자리 바꾸기 ·%d" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else swap_block,
 		"인접한 칸으로 이동 (아군이 있으면 맞바꿈)", _choose_swap)
 	if not _logic.get_subdue_targets(_actor).is_empty():
 		_add_button("제압 ·%d" % rules.ap_subdue, "", "HP 20% 이하 인간형 적을 제압. 전투 후 설득 가능", _choose_subdue)
@@ -176,6 +181,15 @@ func _choose_skill(skill: SkillData) -> void:
 func _choose_defend() -> void:
 	_logic.defend(_actor)
 	_after_player_action()
+
+
+## 반격은 이번 턴의 남은 행동을 모두 포기하므로 한 번 더 묻는다
+func _confirm_counter() -> void:
+	var lost: String = " (남은 행동력 %d은 사라지고 이월되지 않습니다)" % _actor.ap
+	_clear_menu("%s 반격 자세를 잡으면 이번 턴에는 더 행동할 수 없습니다%s. 하시겠습니까?" % [
+		BattleTypes.josa(_actor.get_display_name(), "이", "가"), lost])
+	_add_button("반격 자세 잡기", "", "", _choose_counter)
+	_add_button("취소", "", "", _show_main_menu)
 
 
 func _choose_counter() -> void:
