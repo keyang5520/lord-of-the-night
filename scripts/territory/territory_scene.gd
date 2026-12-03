@@ -1,0 +1,322 @@
+extends Control
+## 영지 설계 화면 (screens.md ⑧, territory.md). 새벽: 개간·건설·동료 배치 → 낮 시작 → 집사 보고 → 해 질 녘 출발.
+## 규칙은 TerritoryLogic(런이 들고 있음)에 맡기고, 여기서는 그리기·입력만. 마우스 중심 (controls.md 3장).
+## 지도는 위에서 본 칸 (쿼터뷰는 그래픽 단계에서) — 칸 클릭 = 건물 선택 / 짓기 / 개간.
+
+const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const CELL: float = 30.0
+
+const GROUND_COLORS: Dictionary = {
+	".": Color(0.25, 0.27, 0.2),
+	"F": Color(0.08, 0.2, 0.1),
+	"R": Color(0.35, 0.34, 0.36),
+	"C": Color(0.35, 0.18, 0.4),
+}
+
+enum Mode { SELECT, BUILD, CLEAR }
+
+var _run: RunState
+var _t: TerritoryLogic
+var _mode: Mode = Mode.SELECT
+var _build_id: String = ""
+var _selected_uid: int = 0
+var _hover: Vector2i = Vector2i(-1, -1)
+
+var _top: Label
+var _grid: GridView
+var _side: VBoxContainer
+var _bar: HFlowContainer
+var _prompt: Label
+var _report_box: VBoxContainer
+var _day_done: bool = false
+
+
+func _ready() -> void:
+	_run = GameState.run
+	if _run == null or _run.territory == null:
+		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+		return
+	_t = _run.territory
+	_t.day = _run.current_day()
+	_run.sync_companions_to_territory()
+	_build_ui()
+	_refresh()
+
+
+# ── 입력 (지도 칸) ────────────────────────────────────
+
+func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+	if _day_done:
+		return
+	if button == MOUSE_BUTTON_RIGHT:
+		_set_mode(Mode.SELECT)
+		return
+	match _mode:
+		Mode.BUILD:
+			var reason: String = _t.place_block_reason(_build_id, cell)
+			if reason != "":
+				_prompt.text = "못 지음: %s" % reason
+				return
+			_t.place(_build_id, cell)
+			_prompt.text = "%s 건설 주문 — 낮 동안 지어집니다. (오른쪽 클릭: 그만 짓기)" % TerritoryLogic.building_data(_build_id).display_name
+		Mode.CLEAR:
+			var reason: String = _t.clear(cell)
+			_prompt.text = "개간했다." if reason == "" else "못 함: %s" % reason
+		Mode.SELECT:
+			var b: Dictionary = _t.building_at(cell)
+			_selected_uid = b.uid if not b.is_empty() else 0
+	_refresh()
+
+
+func _set_mode(mode: Mode, build_id: String = "") -> void:
+	_mode = mode
+	_build_id = build_id
+	match mode:
+		Mode.BUILD:
+			var data: BuildingData = TerritoryLogic.building_data(build_id)
+			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
+		Mode.CLEAR:
+			_prompt.text = "개간: 숲(금화 %d) · 바위(금화 %d)를 클릭. 오른쪽 클릭 = 취소" % [_t.rules.clear_forest_gold, _t.rules.clear_rock_gold]
+		Mode.SELECT:
+			_prompt.text = "건물을 클릭하면 정보·동료 배치. 아래에서 지을 건물을 고르세요."
+	_refresh()
+
+
+# ── 낮 진행 ───────────────────────────────────────────
+
+func _start_day() -> void:
+	_day_done = true
+	_set_mode(Mode.SELECT)
+	var report: Array[String] = _run.run_day()
+	for child in _report_box.get_children():
+		child.queue_free()
+	var head := Label.new()
+	head.text = "집사 세바스의 %d일 보고" % _run.current_day()
+	head.add_theme_font_size_override("font_size", 20)
+	_report_box.add_child(head)
+	for line in report:
+		var label := Label.new()
+		label.text = "· " + line
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_report_box.add_child(label)
+	var go := Button.new()
+	go.text = "해 질 녘: %d일 밤 출발 ▶ (자동 저장)" % (_run.current_day() + 1)
+	go.pressed.connect(_depart)
+	_report_box.add_child(go)
+	_report_box.visible = true
+	_refresh()
+
+
+func _depart() -> void:
+	_run.finish_return()
+	if _run.is_finished():
+		get_tree().change_scene_to_file(MENU_SCENE)
+		return
+	GameState.save_run()
+	get_tree().change_scene_to_file(GameState.FIELD_SCENE)
+
+
+# ── 표시 ──────────────────────────────────────────────
+
+func _refresh() -> void:
+	if _t == null:
+		return
+	var under: int = _t.under_construction()
+	_top.text = "%d일 새벽 · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓는 중 %d)" % [
+		_run.current_day(), _t.blood, _t.blood_cap(), _t.gold, _t.material, _t.food, _t.food_need(),
+		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under]
+	_grid.queue_redraw()
+	_refresh_bar()
+	_refresh_side()
+
+
+func _refresh_bar() -> void:
+	for child in _bar.get_children():
+		child.queue_free()
+	for data in TerritoryLogic.buildable_list(3):
+		var button := Button.new()
+		var cost: PackedStringArray = []
+		if data.cost_gold > 0:
+			cost.append("금%d" % data.cost_gold)
+		if data.cost_material > 0:
+			cost.append("자%d" % data.cost_material)
+		if data.cost_blood > 0:
+			cost.append("피%d" % data.cost_blood)
+		button.text = "%s\n%s" % [data.display_name, " ".join(cost)]
+		button.tooltip_text = "%d×%d · %d일 · %s" % [data.size.x, data.size.y, data.build_days, data.effect_text]
+		button.disabled = data.unlock_stage > _t.stage or _day_done
+		if data.unlock_stage > _t.stage:
+			button.text = "%s\n(영지 %d단계)" % [data.display_name, data.unlock_stage]
+		button.custom_minimum_size = Vector2(92, 46)
+		button.pressed.connect(_set_mode.bind(Mode.BUILD, data.id))
+		_bar.add_child(button)
+	var clear := Button.new()
+	clear.text = "개간\n숲·바위"
+	clear.custom_minimum_size = Vector2(80, 46)
+	clear.disabled = _day_done
+	clear.pressed.connect(_set_mode.bind(Mode.CLEAR))
+	_bar.add_child(clear)
+	var day := Button.new()
+	day.text = "낮 시작 ▶"
+	day.custom_minimum_size = Vector2(110, 46)
+	day.disabled = _day_done
+	day.pressed.connect(_start_day)
+	_bar.add_child(day)
+
+
+## 오른쪽: 고른 건물 패널 (효율·대성공·배치) 또는 동료 목록
+func _refresh_side() -> void:
+	for child in _side.get_children():
+		child.queue_free()
+	var b: Dictionary = _t.by_uid(_selected_uid)
+	if not b.is_empty():
+		var data: BuildingData = TerritoryLogic.building_data(b.id)
+		_side_label(data.display_name, 20)
+		if b.days_left > 0:
+			_side_label("짓는 중: %d일 남음" % b.days_left, 14)
+		_side_label(data.effect_text, 13)
+		if b.days_left == 0:
+			var eff: float = _t.efficiency(b)
+			_side_label("효율 %d%% · 대성공 %.1f%%" % [roundi(eff * 100), eff * _t.rules.critical_per_efficiency * 100], 14)
+		if data.talent_slot:
+			var who: String = _run.roster()[b.assigned].display_name if b.assigned != "" else "없음"
+			_side_label("배치: %s%s" % [who, "  (맞는 동료: %s)" % data.fit_companion if data.fit_companion != "" else ""], 14)
+			for unit_id: String in _t.companions:
+				var reason: String = _t.assign_block_reason(unit_id, b.uid)
+				var button := Button.new()
+				var who_name: String = _run.roster()[unit_id].display_name
+				button.text = "%s 배치%s" % [who_name, " (%s)" % reason if reason != "" else ""]
+				button.disabled = reason != "" or _day_done or b.assigned == unit_id
+				button.pressed.connect(func() -> void:
+					_t.assign(unit_id, b.uid)
+					_refresh())
+				_side.add_child(button)
+			if b.assigned != "":
+				var out := Button.new()
+				out.text = "배치 해제"
+				out.disabled = _day_done
+				out.pressed.connect(func() -> void:
+					_t.unassign(b.assigned)
+					_refresh())
+				_side.add_child(out)
+		var remove := Button.new()
+		remove.text = "철거 (비용 50% 환불)"
+		remove.disabled = _day_done
+		remove.pressed.connect(func() -> void:
+			_t.demolish(b.uid)
+			_selected_uid = 0
+			_refresh())
+		_side.add_child(remove)
+		return
+	_side_label("동료", 20)
+	for unit_id: String in _t.companions:
+		var info: Dictionary = _t.companions[unit_id]
+		var unit: UnitData = _run.roster()[unit_id]
+		var place: Dictionary = _t.assigned_building(unit_id)
+		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
+		_side_label("%s Lv%d · 영지 %s · 피로 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, where], 13)
+	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [k, _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
+
+
+func _side_label(text: String, font_size: int) -> void:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(300, 0)
+	label.add_theme_font_size_override("font_size", font_size)
+	_side.add_child(label)
+
+
+func _build_ui() -> void:
+	var background := ColorRect.new()
+	background.color = Color(0.07, 0.06, 0.1)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	add_child(margin)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 8)
+	margin.add_child(root)
+	_top = Label.new()
+	_top.add_theme_font_size_override("font_size", 15)
+	root.add_child(_top)
+	_prompt = Label.new()
+	_prompt.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	root.add_child(_prompt)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
+	root.add_child(body)
+	_grid = GridView.new()
+	_grid.scene = self
+	_grid.custom_minimum_size = Vector2(_t.map.size()) * CELL
+	body.add_child(_grid)
+	var side_scroll := ScrollContainer.new()
+	side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(side_scroll)
+	_side = VBoxContainer.new()
+	_side.add_theme_constant_override("separation", 6)
+	side_scroll.add_child(_side)
+	_bar = HFlowContainer.new()
+	_bar.add_theme_constant_override("h_separation", 6)
+	root.add_child(_bar)
+	_report_box = VBoxContainer.new()
+	_report_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_report_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_report_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_report_box.custom_minimum_size = Vector2(520, 0)
+	_report_box.visible = false
+	add_child(_report_box)
+	_set_mode(Mode.SELECT)
+
+
+## 분지 지도: 칸·건물·짓는 중·배치된 동료·지을 자리 미리 보기
+class GridView extends Control:
+	var scene: Node
+
+	func _gui_input(event: InputEvent) -> void:
+		var motion := event as InputEventMouseMotion
+		if motion != null:
+			scene._hover = Vector2i(motion.position / CELL)
+			queue_redraw()
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed:
+			scene._on_cell_clicked(Vector2i(click.position / CELL), click.button_index)
+			accept_event()
+
+	func _draw() -> void:
+		var t: TerritoryLogic = scene._t
+		var map_size: Vector2i = t.map.size()
+		for y in map_size.y:
+			for x in map_size.x:
+				var cell := Vector2i(x, y)
+				var ch: String = t.ground(cell)
+				var color: Color = GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK)
+				draw_rect(Rect2(Vector2(cell) * CELL, Vector2(CELL, CELL)).grow(-1), color)
+				if ch == "F":
+					draw_colored_polygon(PackedVector2Array([Vector2(cell) * CELL + Vector2(CELL / 2, 5), Vector2(cell) * CELL + Vector2(CELL - 6, CELL - 6), Vector2(cell) * CELL + Vector2(6, CELL - 6)]), Color(0.15, 0.35, 0.18))
+				elif ch == "R":
+					draw_circle(Vector2(cell) * CELL + Vector2(CELL, CELL) / 2.0, CELL * 0.3, Color(0.5, 0.5, 0.52))
+		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * CELL, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		for b in t.buildings:
+			var data: BuildingData = TerritoryLogic.building_data(b.id)
+			var rect := Rect2(Vector2(b.pos) * CELL, Vector2(data.size) * CELL).grow(-2)
+			var building_color := Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)
+			draw_rect(rect, building_color)
+			if b.uid == scene._selected_uid:
+				draw_rect(rect, Color(1.0, 0.85, 0.3), false, 3.0)
+			var label: String = data.display_name + (" (%d일)" % b.days_left if b.days_left > 0 else "")
+			draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 16), label, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 13, Color.WHITE)
+			if b.assigned != "":
+				draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 32), "★" + scene._run.roster()[b.assigned].display_name, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 12, Color(1.0, 0.9, 0.5))
+		# 지을 자리 미리 보기
+		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
+			var data: BuildingData = TerritoryLogic.building_data(scene._build_id)
+			var ok: bool = t.place_block_reason(scene._build_id, scene._hover) == ""
+			draw_rect(Rect2(Vector2(scene._hover) * CELL, Vector2(data.size) * CELL), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
+			if data.id == "canteen" or data.id == "gallows":
+				var radius: float = (8.0 if data.id == "canteen" else 6.0) * CELL
+				draw_circle((Vector2(scene._hover) + Vector2(data.size) / 2.0) * CELL, radius, Color(1, 1, 1, 0.25), false, 1.5)

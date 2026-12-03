@@ -313,6 +313,7 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		# 필드로 돌아간다: 이긴 무리는 사라지고 시간이 흐른다
 		if encounter.ambush:
 			lines.append("등 뒤에서 덮쳤다. 비겁하지만 효과적이었다.")
+		GameState.field.add_battle_loot(_logic)
 		GameState.field.resolve_battle(_logic.get_result())
 		GameState.field_encounter = null
 		_clear_menu("

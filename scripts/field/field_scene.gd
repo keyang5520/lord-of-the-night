@@ -59,6 +59,8 @@ func _ready() -> void:
 		_field.collected_once = _run.collected_once.duplicate()
 		GameState.field = _field
 	_field.party_level = _run.party_level()
+	_field.sight_penalty = _run.enemy_sight_penalty()
+	_run.depart()
 	_field.party_ids = _run.tonight_party_ids()
 	if _field.minutes == 0 and _field.flags.is_empty():
 		_field.flags = _run.field_flags.duplicate()
@@ -528,7 +530,8 @@ func _refresh_hud() -> void:
 	for unit in _run.tonight_party():
 		var data: UnitData = unit.at_level(_run.levels.get(unit.id, 1))
 		var status: String = "부상" if _run.injured.has(unit.id) else "HP %d/%d" % [_run.carried_hp(data), data.max_hp]
-		lines.append("%s Lv%d  %s" % [data.display_name, data.level, status])
+		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
+		lines.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
 	_party_label.text = "\n".join(lines)
 	var dark: String = "어둠 걸음"
 	if _field.dark_walk_timer > 0.0:

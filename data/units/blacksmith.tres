@@ -15,6 +15,7 @@ max_mp = 50
 attack = 14
 defense = 6
 job = "warrior"
+territory_aptitude = "S"
 hp_per_level = 7
 atk_per_level = 1
 def_per_level = 1.0

@@ -12,6 +12,8 @@ extends Resource
 @export var defense: int = 0
 ## 직업 id (companions.csv의 job: warrior, archer …). 영주·적은 빈 값
 @export var job: String = ""
+## 영지 적성 S~C (companions.csv, 맞는 건물에 배치할 때 효율 보너스). 영주·적은 빈 값
+@export var territory_aptitude: String = ""
 ## 레벨 (at_level()로 만든 사본만 2 이상)
 @export var level: int = 1
 ## 레벨당 성장 (progression.md 3장, 방어력은 battle.md 2장). 방어력은 소수 누적 후 버림 (1/3 → 3레벨마다 +1)

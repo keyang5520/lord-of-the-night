@@ -289,7 +289,7 @@ func _test_field_run() -> void:
 	field.minutes = field.rules.night_length + 5
 	var gained: Dictionary = run.end_field_night(field)
 	_check(gained.blood == 7 and gained.gold == 14 and gained.material == 6, "06:00 이후 귀환: 자원 30% 손실 (피 10→7, 금화 20→14)")
-	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.stock.material == 6, "주민은 그대로, 포션은 소지품, 자재는 영지로")
+	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.territory.material == run.territory.rules.start_material + 6, "주민은 그대로, 포션은 소지품, 자재는 영지로")
 	_check(run.collected_once.has("drop_0") and run.is_night_over() and run.picks_left == 1, "주운 물건 기록, 밤 끝 → 보상 1번")
 
 	var sun := RunState.new(load("res://data/run/stage1_field.tres"))

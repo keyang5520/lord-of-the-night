@@ -15,6 +15,7 @@ func _init() -> void:
 	_run("교수대·식당 범위", _test_ranges)
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
+	_run("런 연결: 밤 전리품 → 영지, 피로, 리라·핀치", _test_run_link)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -210,3 +211,41 @@ func _test_save() -> void:
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.buildings.size() == 1 and copy.buildings[0].pos == Vector2i(0, 0) and copy.cleared.has("3,3") and copy.items.hide == 2,
 		"저장 → 불러오기 (JSON)")
+
+
+func _test_run_link() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var t: TerritoryLogic = run.territory
+	_check(t != null and t.residents == 14, "필드 런은 영지와 함께 시작")
+	run.depart()
+	run.depart()
+	_check(run.fatigue.get("blacksmith") == 20 and not run.fatigue.has("lord"), "출정: 동료 피로 +20 (한 밤에 한 번, 영주는 없음)")
+	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 1)
+	field.loot = {"blood": 100, "gold": 30, "material": 8, "meat": 2, "hide": 1, "residents": 3, "potion_small": 1}
+	run.end_field_night(field)
+	_check(t.blood == 50 and t.gold == 90 and t.material == 48 and t.food == 36, "피(상한 50까지)·금화·자재·고기→식량 3 (피 %d 금화 %d 자재 %d 식량 %d)" % [t.blood, t.gold, t.material, t.food])
+	_check(t.residents == 17 and t.items.get("hide") == 1 and run.inventory.potion_small == 4, "길 잃은 사람 → 주민, 가죽 → 영지 재료, 포션 → 소지품")
+
+	run.night_index = 3
+	run.sync_companions_to_territory()
+	t.gold += 999
+	t.material += 999
+	t.residents = 40
+	t.buildings.clear()
+	_check(t.place("tax_office", Vector2i(12, 7)) and t.place("hunting_lodge", Vector2i(12, 10)), "성 옆 빈 땅에 징세소·사냥막")
+	for b in t.buildings:
+		b.days_left = 0
+	t.assign("tax_officer", t.buildings[0].uid)
+	t.assign("hunter", t.buildings[1].uid)
+	_check(run.enemy_sight_penalty() == 1, "리라가 사냥막에: 다음 밤 적 시야 -1칸")
+	var gold: int = t.gold
+	var night := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 4)
+	night.loot = {"gold": 100}
+	run.end_field_night(night)
+	_check(t.gold == gold + 110, "핀치가 징세소에: 밤에 얻은 금화 +10%")
+	run.fatigue["tax_officer"] = 50
+	run.run_day()
+	_check(run.fatigue.tax_officer == 40, "낮에 일하면 피로 -10이 런에 반영")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.territory.buildings.size() == 2 and copy.territory.buildings[0].assigned == "tax_officer" and copy.fatigue.tax_officer == 40, "저장 → 불러오기: 영지·배치·피로")

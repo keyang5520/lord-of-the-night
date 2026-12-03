@@ -42,6 +42,14 @@ var field_flags: Dictionary = {}
 var night_done: bool = false
 ## 이번 밤에 보스를 쓰러뜨렸나 (보상 2번)
 var boss_killed: bool = false
+## 영지 (필드 모드). 피·금화·자재·식량·주민은 여기에 쌓인다
+var territory: TerritoryLogic = null
+## 동료 피로 (companions.md 2장): 유닛 id → 0~100
+var fatigue: Dictionary = {}
+## 이번 밤에 출정 피로를 이미 더했나
+var departed: bool = false
+## 마지막 낮의 집사 보고
+var last_report: Array[String] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -56,6 +64,9 @@ func start() -> void:
 	inventory.clear()
 	for entry in plan.start_items.split("|", false):
 		inventory[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))
+	if plan.territory_map != "":
+		territory = TerritoryLogic.new(load(plan.territory_map), load("res://data/territory/rules.tres"))
+		territory.rng.randomize()
 	_begin_night()
 
 
@@ -107,14 +118,19 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		mp[unit.data.id] = unit.mp
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
 			injured.append(unit.data.id)
-	blood += logic.get_blood_to_storage()
-	gold += logic.get_reward_gold()
+	if not is_field():
+		# 필드 모드는 전투 전리품을 그 밤의 필드 전리품에 넣는다 (새벽 손실 뒤 영지로)
+		blood += logic.get_blood_to_storage()
+		gold += logic.get_reward_gold()
 	for item in logic.items:
 		inventory[item.id] = logic.item_counts[item]
 	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
 		boss_killed = true
 	_gain_exp(logic, encounter)
 	if is_field():
+		for unit in logic.units:
+			if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
+				fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + _territory_rules().fatigue_battle, 100)
 		return
 	battle_index += 1
 	if is_night_over():
@@ -133,6 +149,7 @@ func finish_return() -> void:
 func _begin_night() -> void:
 	battle_index = 0
 	night_done = false
+	departed = false
 	injured.clear()
 	hp.clear()
 	mp.clear()
@@ -353,6 +370,79 @@ func regions() -> Array[Dictionary]:
 	return list
 
 
+## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·자재·고기→식량 3·주민·재료.
+## 영지가 처리했으면 true (소모품은 false → 소지품으로)
+func _deposit(key: String, amount: int) -> bool:
+	match key:
+		"blood":
+			territory.blood = mini(territory.blood + amount, territory.blood_cap())
+		"gold":
+			territory.gold += roundi(amount * (1.1 if _assigned_to("tax_office", "tax_officer") else 1.0))
+		"material":
+			territory.material += amount
+		"meat":
+			territory.food += amount * territory.rules.food_per_meat
+		"residents":
+			territory.residents = mini(territory.residents + amount, territory.housing())
+		"exp":
+			return false
+		_:
+			var path: String = "res://data/items/%s.tres" % key
+			if ResourceLoader.exists(path) and (load(path) as ItemData).kind == ItemData.Kind.CONSUMABLE:
+				return false
+			territory.items[key] = territory.items.get(key, 0) + amount
+	return true
+
+
+func _assigned_to(building_id: String, unit_id: String) -> bool:
+	if territory == null:
+		return false
+	var b: Dictionary = territory.assigned_building(unit_id)
+	return not b.is_empty() and b.id == building_id and b.days_left == 0
+
+
+## 해 질 녘 출발: 파티 출정 피로 +20 (한 밤에 한 번)
+func depart() -> void:
+	if departed:
+		return
+	departed = true
+	for unit in tonight_party():
+		if not unit.is_lord:
+			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + _territory_rules().fatigue_departure, 100)
+
+
+## 영지에 넘길 동료 상태: 동료 id → {aptitude, level, fatigue, injured}
+func sync_companions_to_territory() -> void:
+	if territory == null:
+		return
+	var info: Dictionary = {}
+	for unit_id: String in roster():
+		var unit: UnitData = roster()[unit_id]
+		if unit.is_lord:
+			continue
+		info[unit_id] = {"aptitude": unit.territory_aptitude, "level": levels.get(unit_id, 1),
+			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id)}
+	territory.companions = info
+
+
+## 낮 진행 (새벽 설계 다음): 영지 하루 → 집사 보고. 피로는 영지가 바꾼 값을 다시 가져온다
+func run_day() -> Array[String]:
+	sync_companions_to_territory()
+	last_report = territory.advance_day()
+	for unit_id: String in territory.companions:
+		fatigue[unit_id] = territory.companions[unit_id].fatigue
+	return last_report
+
+
+## 리라가 사냥막에 있으면 다음 밤 적 시야 -20% (buildings.md 7-2)
+func enemy_sight_penalty() -> int:
+	return 1 if _assigned_to("hunting_lodge", "hunter") else 0
+
+
+func _territory_rules() -> TerritoryRules:
+	return territory.rules if territory != null else load("res://data/territory/rules.tres")
+
+
 ## 햇빛 피해 (field.md 2장): 영주 최대 HP의 N%씩. 영주가 쓰러지면 false
 func apply_sun_damage(hits: int, pct: int) -> bool:
 	var lord: UnitData = null
@@ -374,6 +464,8 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 		if key != "exp" and key != "residents":
 			amount -= floori(amount * lost_ratio)
 		gained[key] = amount
+		if territory != null and _deposit(key, amount):
+			continue
 		match key:
 			"blood":
 				blood += amount
@@ -531,6 +623,8 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
+		"fatigue": fatigue.duplicate(),
+		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
 	}
@@ -551,6 +645,14 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.collected_once[key] = true
 	for key: String in d.get("field_flags", {}):
 		run.field_flags[key] = true
+	for key: String in d.get("fatigue", {}):
+		run.fatigue[key] = int(d.fatigue[key])
+	if p_plan.territory_map != "":
+		var saved: Dictionary = d.get("territory", {})
+		var map: TerritoryMapData = load(p_plan.territory_map)
+		var rules: TerritoryRules = load("res://data/territory/rules.tres")
+		run.territory = TerritoryLogic.from_dict(map, rules, saved) if not saved.is_empty() else TerritoryLogic.new(map, rules)
+		run.territory.rng.randomize()
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])
 	for key: String in d.get("levels", {}):

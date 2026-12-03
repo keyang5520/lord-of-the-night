@@ -50,6 +50,8 @@ var collected_once: Dictionary = {}
 var loot: Dictionary = {}
 ## 파티 평균 레벨 (약한 적 즉시 처치 판정)
 var party_level: float = 1.0
+## 적 시야를 줄임 (칸): 리라가 사냥막에 있으면 1 (buildings.md 7-2)
+var sight_penalty: int = 0
 ## 오늘 밤 파티의 유닛 id (동료 능력 지점)
 var party_ids: Array[String] = []
 ## 1막 동안 남는 필드 상태 (런이 넘겨줌): "tower:<id>" 박쥐 탑 활성화, "open:<id>" 동료 능력으로 연 길
@@ -162,7 +164,7 @@ func sees_player(enemy: FieldEnemy) -> bool:
 	if not enemy.alive or in_brush(player) or in_brush(enemy.pos) or dark_walk_timer > 0.0:
 		return false
 	var to_player: Vector2 = Vector2(player - enemy.pos)
-	if to_player.length() > enemy.sight + 0.5 or to_player == Vector2.ZERO:
+	if to_player.length() > enemy.sight - sight_penalty + 0.5 or to_player == Vector2.ZERO:
 		return false
 	var angle: float = rad_to_deg(Vector2(enemy.facing).angle_to(to_player))
 	if absf(angle) > rules.sight_angle_deg / 2.0 + 0.1:
@@ -551,6 +553,34 @@ func _instant_kill(enemy: FieldEnemy) -> bool:
 	message.emit("한 방에 쓰러뜨렸다! (경험치 절반)")
 	changed.emit()
 	return true
+
+
+## 전투 전리품을 이 밤의 전리품에 (이겼을 때). reward_items는 "가죽 1" 같은 이름 문자열
+func add_battle_loot(logic: BattleLogic) -> void:
+	if logic.get_result() != BattleLogic.Result.VICTORY:
+		return
+	_add_loot("blood", logic.get_blood_to_storage())
+	_add_loot("gold", logic.get_reward_gold())
+	for entry in logic.get_reward_items():
+		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
+		var item_id: String = _item_id_by_name(parts[0])
+		if item_id != "":
+			_add_loot(item_id, int(parts[1]) if parts.size() == 2 else 1)
+
+
+static var _name_to_id: Dictionary = {}
+
+
+## 아이템 이름 → id (enemies.csv의 reward_items가 이름으로 적혀 있어서). "포션"은 하급 회복약
+static func _item_id_by_name(item_name: String) -> String:
+	if _name_to_id.is_empty():
+		_name_to_id["포션"] = "potion_small"
+		for file_name in DirAccess.get_files_at("res://data/items/"):
+			var path: String = "res://data/items/" + file_name.trim_suffix(".remap")
+			if path.ends_with(".tres"):
+				var item: ItemData = load(path)
+				_name_to_id[item.display_name] = item.id
+	return _name_to_id.get(item_name, "")
 
 
 func _check_brush() -> void:

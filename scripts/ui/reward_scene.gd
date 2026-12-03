@@ -35,7 +35,9 @@ func _ready() -> void:
 		_prompt.text = "진행 중인 게임이 없다."
 		_add_choice("메뉴로", "", _go_menu)
 		return
-	_title.text = "%d일 밤 귀환%s — 모은 피 %d · 금화 %d" % [_run.current_day(), " (보스 처치: 한 번 더 고르기)" if _run.is_boss_night() else "", _run.blood, _run.gold]
+	var blood: int = _run.territory.blood if _run.territory != null else _run.blood
+	var gold: int = _run.territory.gold if _run.territory != null else _run.gold
+	_title.text = "%d일 밤 귀환%s — 피 %d · 금화 %d" % [_run.current_day(), " (보스 처치: 한 번 더 고르기)" if _run.boss_killed or (not _run.is_field() and _run.is_boss_night()) else "", blood, gold]
 	_refresh_party()
 	_new_offer()
 
@@ -100,6 +102,13 @@ func _after_pick(text: String) -> void:
 		_new_offer()
 		_prompt.text = text + " 한 번 더 고를 수 있다!"
 		return
+	if _run.territory != null and _run.night_index + 1 < _run.plan.night_count():
+		# 필드 모드: 새벽 영지 설계 → 낮 → 해 질 녘 출발은 영지 화면에서
+		_clear(text + "
+
+성으로 돌아왔다. 새벽이 밝아 온다.")
+		_add_choice("새벽: 영지로 ▶", "건설·동료 배치 → 낮 시작", _go_territory)
+		return
 	_run.finish_return()
 	if _run.is_finished():
 		_clear(text + "\n\n%s 끝! 여기까지가 1단계예요. 모은 피 %d" % [_run.plan.title, _run.blood])
@@ -111,6 +120,10 @@ func _after_pick(text: String) -> void:
 	var where: String = "검은 숲" if _run.is_field() else _run.current_encounter().title
 	_add_choice("%d일 밤 출발 ▶" % _run.current_day(), where, _go_battle)
 	_add_choice("메뉴로", "", _go_menu)
+
+
+func _go_territory() -> void:
+	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
 func _go_battle() -> void:

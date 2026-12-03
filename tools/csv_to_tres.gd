@@ -204,6 +204,8 @@ var _jobs: Dictionary = {}
 var _enemies: Dictionary = {}
 ## companions.csv의 id → 전투 적성 (S~C)
 var _aptitudes: Dictionary = {}
+## companions.csv의 id → 영지 적성 (S~C)
+var _territory_aptitudes: Dictionary = {}
 ## items.csv의 id → ItemData (장비 재료 검사용)
 var _items: Dictionary = {}
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
@@ -234,6 +236,7 @@ func _build_all() -> void:
 	for row in _read_csv("companions.csv"):
 		_jobs[row.id] = row.job
 		_aptitudes[row.id] = row.battle_aptitude
+		_territory_aptitudes[row.id] = row.territory_aptitude
 	for row in _read_csv("units.csv"):
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
@@ -632,6 +635,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 				unit.atk_per_level = growth[1]
 				unit.def_per_level = DEF_GROWTH_BY_JOB.get(unit.job, DEFAULT_DEF_GROWTH)
 				unit.mp_per_level = COMPANION_MP_PER_LEVEL
+				unit.territory_aptitude = _territory_aptitudes.get(row.id, "")
 			else:
 				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)

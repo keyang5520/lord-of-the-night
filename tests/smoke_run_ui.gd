@@ -45,6 +45,24 @@ func _run() -> void:
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
 
+	# 카드는 건너뛰고 새벽 영지로 → 주거지 짓기 → 낮 시작 → 출발
+	game_state.run.skip_pick()
+	change_scene_to_file(game_state.TERRITORY_SCENE)
+	await _frames(10)
+	var t: TerritoryLogic = game_state.run.territory
+	print("영지 화면: ", current_scene.name, " 주민 ", t.residents, " 금화 ", t.gold, " 자재 ", t.material)
+	var built: bool = false
+	for y in 20:
+		for x in 20:
+			if not built and t.place("house", Vector2i(x, y)):
+				built = true
+	current_scene._start_day()
+	await _frames(5)
+	print("낮 보고: ", " / ".join(game_state.run.last_report))
+	current_scene._depart()
+	await _frames(10)
+	print("다음 밤: ", current_scene.name, " ", game_state.run.progress_text(), " 파티 ", game_state.run.tonight_party().size(), "명")
+
 	game_state.start_new_run(game_state.RUN_PLAN)
 	change_scene_to_file(game_state.run_scene())
 	await _frames(10)
