@@ -18,6 +18,8 @@ extends Resource
 @export var zones: Array[Dictionary] = []
 ## [{id, kind, pos: Vector2i, item, amount, minutes, once}]
 ## kind: gather(채집, 매 밤) / drop(떨어진 물건, 1막에 한 번) / lost(길 잃은 사람) / exit(성 입구)
+##       hidden(숨은 물건: 피 냄새·멀리 보기로 보여야 주움) / bat(박쥐 변신 지점, to = 날아갈 칸)
+##       tower(박쥐 탑) / ability(동료 능력: companion, label, effect = open·loot·scout·none, tiles, bonus, text)
 @export var points: Array[Dictionary] = []
 ## [{id, group: "wolf|wolf", path: [Vector2i…], zone, sight, days?, level?}]  path는 꺾이는 점들 (직선으로 이어 걸음)
 ## days: 이 날들에만 나옴 (보름달 보스), level: 구역 대신 이 적 레벨

@@ -36,6 +36,8 @@ var inventory: Dictionary = {}
 var stock: Dictionary = {}
 ## 1막 동안 한 번만 주울 수 있는 필드 지점 중 주운 것
 var collected_once: Dictionary = {}
+## 1막 동안 남는 필드 상태 (박쥐 탑 활성화, 동료 능력으로 연 길)
+var field_flags: Dictionary = {}
 ## 필드 모드: 성으로 돌아와 이 밤이 끝났는가
 var night_done: bool = false
 ## 이번 밤에 보스를 쓰러뜨렸나 (보상 2번)
@@ -324,6 +326,33 @@ func _group_name(enemy_ids: Array) -> String:
 	return ", ".join(parts)
 
 
+## 영주 능력 비용 (어둠 걸음 최대 HP 3%): 스킬처럼 HP 1 아래로는 안 내려감 (bloodlines.md)
+func spend_lord_hp_pct(pct: int) -> void:
+	for unit in tonight_party():
+		if unit.is_lord:
+			var lord: UnitData = unit.at_level(levels.get(unit.id, 1))
+			hp[lord.id] = maxi(carried_hp(lord) - floori(lord.max_hp * pct / 100.0), 1)
+
+
+## 오늘 밤 파티의 유닛 id
+func tonight_party_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for unit in tonight_party():
+		ids.append(unit.id)
+	return ids
+
+
+## 해 질 녘에 고를 수 있는 지역: [{id, name, unlock_day, open}]
+func regions() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for entry in plan.regions.split("|", false):
+		var parts: PackedStringArray = entry.split(":")
+		var unlock: int = int(parts[2])
+		var has_map: bool = ResourceLoader.exists("res://data/field/%s.tres" % parts[0])
+		list.append({"id": parts[0], "name": parts[1], "unlock_day": unlock, "open": current_day() >= unlock and has_map})
+	return list
+
+
 ## 햇빛 피해 (field.md 2장): 영주 최대 HP의 N%씩. 영주가 쓰러지면 false
 func apply_sun_damage(hits: int, pct: int) -> bool:
 	var lord: UnitData = null
@@ -361,6 +390,8 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 					stock[key] = stock.get(key, 0) + amount
 	for point_id: String in field.collected_once:
 		collected_once[point_id] = true
+	for flag: String in field.flags:
+		field_flags[flag] = true
 	night_done = true
 	picks_left = 2 if boss_killed else 1
 	return gained
@@ -499,6 +530,7 @@ func to_dict() -> Dictionary:
 		"inventory": inventory.duplicate(),
 		"stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(),
+		"field_flags": field_flags.duplicate(),
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
 	}
@@ -517,6 +549,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.stock[key] = int(d.stock[key])
 	for key: String in d.get("collected_once", {}):
 		run.collected_once[key] = true
+	for key: String in d.get("field_flags", {}):
+		run.field_flags[key] = true
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])
 	for key: String in d.get("levels", {}):

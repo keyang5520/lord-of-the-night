@@ -37,6 +37,20 @@ extends Resource
 ## 약한 적 즉시 처치: 적 레벨이 파티 평균보다 N 이상 낮으면
 @export var instant_kill_level_gap: int = 5
 
+@export_group("영주 능력 (field-play.md 5장)")
+## 어둠 걸음: N초 동안 적 시야에 안 걸림, 재사용 대기, 최대 HP N%
+@export var dark_walk_seconds: float = 5.0
+@export var dark_walk_cooldown: float = 30.0
+@export var dark_walk_hp_pct: int = 3
+## 박쥐 변신: 밤 시간 +N분
+@export var bat_minutes: int = 10
+## 피 냄새: 반경 N칸의 숨은 물건·길 잃은 사람을 N초 동안 표시, 밤 시간 +N분
+@export var scent_radius: int = 15
+@export var scent_seconds: float = 60.0
+@export var scent_minutes: int = 5
+## 박쥐 탑 순간 이동 (field.md 2장)
+@export var tower_minutes: int = 30
+
 @export_group("이동")
 ## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용
 @export var player_step_seconds: float = 0.18

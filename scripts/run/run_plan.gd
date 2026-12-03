@@ -8,6 +8,8 @@ extends Resource
 @export var field_map: String = ""
 ## 필드 모드: 밤마다 파티 (영주 포함, 자리 순서대로) — companion-roster.md 합류 흐름
 @export var party_by_night: PackedStringArray = []
+## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
+@export var regions: String = ""
 ## 런 시작 소지품 "potion_small:3|blood_pouch:1"
 @export var start_items: String = ""
 @export var night_days: PackedInt32Array = []

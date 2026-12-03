@@ -3,7 +3,7 @@ extends Node2D
 ## 2.5D 쿼터뷰를 도형으로: 칸 = 마름모, 나무·벽은 위로 솟은 모양. 영주 = 빨간 네모, 적 = 동그라미 + 시야 부채꼴.
 ##
 ## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사, F 필드 공격,
-## 마우스 클릭 = 그곳까지 걸어감 (적을 누르면 다가가서 공격, 지점을 누르면 다가가서 조사)
+## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·공격·조사, 오른쪽 아래 능력 버튼
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
@@ -40,6 +40,11 @@ var _auto_path: Array[Vector2i] = []
 var _auto_action: String = ""
 var _sun_hits_applied: int = 0
 var _leaving: bool = false
+## 선택지·지역 고르기 같은 창이 떠 있으면 필드를 멈춘다
+var _paused: bool = false
+var _choice_box: VBoxContainer
+var _ability_buttons: Array[Button] = []
+var _map_view: MapOverlay
 
 
 func _ready() -> void:
@@ -54,6 +59,9 @@ func _ready() -> void:
 		_field.collected_once = _run.collected_once.duplicate()
 		GameState.field = _field
 	_field.party_level = _run.party_level()
+	_field.party_ids = _run.tonight_party_ids()
+	if _field.minutes == 0 and _field.flags.is_empty():
+		_field.flags = _run.field_flags.duplicate()
 	_sun_hits_applied = _field.sun_hits
 	_field.message.connect(_add_log)
 	_field.battle_requested.connect(_on_battle_requested)
@@ -63,12 +71,20 @@ func _ready() -> void:
 	_camera.make_current()
 	_add_log("%d일 밤. %s" % [_run.current_day(), "성 입구(보라색 문)에서 E를 누르면 귀환" if _field.minutes == 0 else "필드로 돌아왔다."])
 	_refresh_hud()
+	if _field.minutes == 0 and not GameState.field_region_chosen:
+		_show_region_choice()
 
 
 func _process(delta: float) -> void:
 	if _field == null or _leaving:
 		return
+	if _paused:
+		queue_redraw()
+		return
 	_field.tick(delta)
+	if _field.lord_hp_cost_pct > 0:
+		_run.spend_lord_hp_pct(_field.lord_hp_cost_pct)
+		_field.lord_hp_cost_pct = 0
 	_step_timer -= delta
 	if _step_timer <= 0.0 and not _field.is_waiting_battle():
 		var dir := Vector2i(
@@ -93,11 +109,20 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _field == null or _leaving:
 		return
+	if event.is_action_pressed("open_map"):
+		_map_view.visible = not _map_view.visible
+		return
+	if _paused:
+		return
 	if event.is_action_pressed("interact"):
 		_auto_path.clear()
-		var text: String = _field.interact()
-		if text == "":
-			_add_log("여기엔 조사할 게 없다.")
+		_do_interact()
+	elif event.is_action_pressed("ability_1"):
+		_use_ability(1)
+	elif event.is_action_pressed("ability_2"):
+		_use_ability(2)
+	elif event.is_action_pressed("ability_3"):
+		_use_ability(3)
 	elif event.is_action_pressed("field_attack"):
 		_auto_path.clear()
 		if not _field.field_attack():
@@ -105,7 +130,67 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_click"):
 		_click(_to_map(get_global_mouse_position()))
 	elif event.is_action_pressed("open_menu"):
-		_add_log("메뉴는 연결 단계에서. (지금은 성 입구로 돌아가 귀환)")
+		if _map_view.visible:
+			_map_view.visible = false
+		else:
+			_add_log("메뉴는 연결 단계에서. (지금은 성 입구로 돌아가 귀환)")
+
+
+# ── 조사 선택지·능력·지역 ───────────────────────────────
+
+## 선택지가 하나면 바로, 여럿이거나 막혀 있으면 고르는 창
+func _do_interact() -> void:
+	var options: Array[Dictionary] = _field.interact_options()
+	if options.is_empty():
+		_add_log("여기엔 조사할 게 없다.")
+		return
+	if options.size() == 1 and options[0].enabled:
+		_field.interact(options[0].id)
+		return
+	_show_choices("무엇을 할까?", options, func(id: String) -> void: _field.interact(id))
+
+
+func _show_choices(title: String, options: Array[Dictionary], on_pick: Callable) -> void:
+	_paused = true
+	for child in _choice_box.get_children():
+		child.queue_free()
+	var head := Label.new()
+	head.text = title
+	_choice_box.add_child(head)
+	for option in options:
+		var button := Button.new()
+		button.text = option.label if option.enabled else "%s (%s)" % [option.label, option.reason]
+		button.disabled = not option.enabled
+		button.pressed.connect(func() -> void:
+			_close_choices()
+			on_pick.call(option.id))
+		_choice_box.add_child(button)
+	var cancel := Button.new()
+	cancel.text = "닫기"
+	cancel.pressed.connect(_close_choices)
+	_choice_box.add_child(cancel)
+	_choice_box.visible = true
+
+
+func _close_choices() -> void:
+	_choice_box.visible = false
+	_paused = false
+
+
+func _use_ability(index: int) -> void:
+	_auto_path.clear()
+	_field.use_ability(index)  # 결과는 message 신호로 로그에 찍힘
+
+
+## 해 질 녘: 오늘 밤 갈 지역 (field-play.md 7장). 지도가 있는 지역만 열림
+func _show_region_choice() -> void:
+	var options: Array[Dictionary] = []
+	for region in _run.regions():
+		var reason: String = "%d일부터" % region.unlock_day if _run.current_day() < region.unlock_day else "아직 지도 없음"
+		options.append({"id": region.id, "label": region.name, "enabled": region.open, "reason": reason})
+	_show_choices("해 질 녘 — 오늘 밤 갈 곳", options, func(_id: String) -> void:
+		GameState.field_region_chosen = true
+		_add_log("검은 숲으로 나섰다."))
 
 
 # ── 이동·마우스 ───────────────────────────────────────
@@ -186,6 +271,7 @@ func _check_sun() -> void:
 
 func _end_night() -> void:
 	_leaving = true
+	GameState.field_region_chosen = false
 	var gained: Dictionary = _run.end_field_night(_field)
 	GameState.field = null
 	var parts: PackedStringArray = []
@@ -279,6 +365,21 @@ func _draw_point(point: Dictionary, center: Vector2) -> void:
 			draw_circle(center + Vector2(0, -3), 3.5, Color(0.95, 0.95, 1.0))
 		"lost":
 			draw_circle(center + Vector2(0, -6), 6.0, Color(1.0, 0.5, 0.15))
+			if _field.scent_active():
+				draw_circle(center + Vector2(0, -6), 11.0, Color(0.9, 0.1, 0.2), false, 2.0)
+		"hidden":
+			draw_colored_polygon(PackedVector2Array([center + Vector2(0, -14), center + Vector2(6, -7), center + Vector2(0, 0), center + Vector2(-6, -7)]), Color(0.85, 0.3, 0.95))
+		"bat":
+			# 작은 박쥐 무늬 (V 두 개)
+			draw_polyline(PackedVector2Array([center + Vector2(-10, -8), center + Vector2(-4, -3), center + Vector2(0, -7), center + Vector2(4, -3), center + Vector2(10, -8)]), Color(0.75, 0.6, 0.95), 2.0)
+		"tower":
+			var active: bool = _field.flags.has("tower:" + point.id)
+			draw_circle(center + Vector2(0, -8), 7.0, Color(0.75, 0.6, 0.95) if active else Color(0.4, 0.35, 0.5))
+		"ability":
+			var who: String = _field._companion_name(point.companion)
+			var ready: bool = _field.party_ids.has(point.companion)
+			draw_circle(center + Vector2(0, -10), 9.0, Color(0.3, 0.55, 0.9) if ready else Color(0.3, 0.3, 0.35))
+			_text(center + Vector2(-6, -5), who.left(1), 13, Color.WHITE)
 
 
 func _draw_sight_cones() -> void:
@@ -319,7 +420,10 @@ func _draw_enemy(enemy: FieldEnemy) -> void:
 
 func _draw_player() -> void:
 	var center: Vector2 = _to_screen(_field.player) - Vector2(0, 10)
-	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), Color(0.75, 0.12, 0.25))
+	var body := Color(0.75, 0.12, 0.25, 0.35 if _field.dark_walk_timer > 0.0 else 1.0)
+	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), body)
+	if _field.scent_active():
+		draw_circle(center, 16.0, Color(0.9, 0.1, 0.2, 0.5), false, 1.5)
 	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), Color(0, 0, 0, 0.5), false, 2.0)
 	draw_line(center, center + _to_screen_f(Vector2(_field.facing)).normalized() * 14.0, Color(1.0, 0.9, 0.6), 2.0)
 
@@ -343,8 +447,39 @@ func _build_hud() -> void:
 	_hint = _hud_label(hud, Control.PRESET_BOTTOM_RIGHT, 13)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hint.text = "WASD 이동 · 클릭: 걸어가기/공격/조사\nE 조사 · F 필드 공격 (등 뒤면 기습)\n보라색 문 = 성 입구 (귀환)"
+	_hint.text = "WASD 이동 · 클릭: 걸어가기/공격/조사\nE 조사 · F 필드 공격 (등 뒤면 기습) · M 지도\n보라색 문 = 성 입구 (귀환)"
 	_hint.modulate = Color(1, 1, 1, 0.6)
+	_hint.position.y -= 44
+
+	var abilities := HBoxContainer.new()
+	abilities.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	abilities.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	abilities.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud.add_child(abilities)
+	for i in 3:
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(110, 36)
+		button.pressed.connect(_use_ability.bind(i + 1))
+		abilities.add_child(button)
+		_ability_buttons.append(button)
+
+	_choice_box = VBoxContainer.new()
+	_choice_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_choice_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_choice_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_choice_box.custom_minimum_size = Vector2(320, 0)
+	_choice_box.visible = false
+	hud.add_child(_choice_box)
+
+	_map_view = MapOverlay.new()
+	_map_view.field = _field
+	_map_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_map_view.custom_minimum_size = Vector2(MapOverlay.CELL * 60, MapOverlay.CELL * 60)
+	_map_view.position = -_map_view.custom_minimum_size / 2.0
+	_map_view.visible = false
+	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_map_view)
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
@@ -390,11 +525,63 @@ func _refresh_hud() -> void:
 		var status: String = "부상" if _run.injured.has(unit.id) else "HP %d/%d" % [_run.carried_hp(data), data.max_hp]
 		lines.append("%s Lv%d  %s" % [data.display_name, data.level, status])
 	_party_label.text = "\n".join(lines)
+	var dark: String = "어둠 걸음"
+	if _field.dark_walk_timer > 0.0:
+		dark += " (%d초)" % ceili(_field.dark_walk_timer)
+	elif _field.dark_walk_cooldown > 0.0:
+		dark += " (대기 %d)" % ceili(_field.dark_walk_cooldown)
+	var labels: Array[String] = ["1 " + dark, "2 박쥐 변신", "3 피 냄새" + (" (%d초)" % ceili(_field.scent_timer) if _field.scent_active() else "")]
+	for i in _ability_buttons.size():
+		_ability_buttons[i].text = labels[i]
+	_ability_buttons[0].disabled = _field.dark_walk_cooldown > 0.0
+	if _map_view.visible:
+		_map_view.queue_redraw()
 
 
 func _add_log(text: String) -> void:
 	if _log != null and text != "":
 		_log.append_text(text + "\n")
+
+
+## M 지도: 지역 전체를 위에서 본 작은 그림 (screens.md ②). 리라의 멀리 보기를 했으면 모든 적이 보임
+class MapOverlay extends Control:
+	const CELL: float = 7.0
+	var field: FieldLogic
+
+	func _draw() -> void:
+		if field == null:
+			return
+		draw_rect(Rect2(Vector2(-6, -24), size + Vector2(12, 30)), Color(0, 0, 0, 0.85))
+		draw_string(ThemeDB.fallback_font, Vector2(0, -8), "%s — M으로 닫기" % field.map.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		var map_size: Vector2i = field.map.size()
+		for y in map_size.y:
+			for x in map_size.x:
+				var pos := Vector2i(x, y)
+				var ch: String = field._tile(pos)
+				var color: Color = {".": Color(0.35, 0.32, 0.27), "\"": Color(0.15, 0.35, 0.18), "T": Color(0.05, 0.1, 0.06),
+					"#": Color(0.4, 0.38, 0.42), "~": Color(0.15, 0.25, 0.45), "=": Color(0.45, 0.32, 0.2)}.get(ch, Color.BLACK)
+				if not field.can_walk(pos) and FieldLogic.WALKABLE.contains(ch):
+					color = color.darkened(0.6)
+				draw_rect(Rect2(Vector2(x, y) * CELL, Vector2(CELL, CELL)), color)
+		for point in field.map.points:
+			var at: Vector2 = Vector2(point.pos) * CELL + Vector2(CELL, CELL) / 2.0
+			match point.kind:
+				"exit":
+					draw_circle(at, CELL * 0.8, Color(0.6, 0.35, 0.85))
+				"tower":
+					draw_circle(at, CELL * 0.8, Color(0.75, 0.6, 0.95) if field.flags.has("tower:" + point.id) else Color(0.4, 0.35, 0.5))
+				"hidden":
+					if field.is_revealed(point.id) and not field.collected_once.has(point.id):
+						draw_circle(at, CELL * 0.5, Color(0.85, 0.3, 0.95))
+				"ability":
+					draw_circle(at, CELL * 0.5, Color(0.3, 0.55, 0.9))
+		for enemy in field.enemies:
+			if not enemy.alive:
+				continue
+			var near: bool = FieldLogic._chebyshev(enemy.pos, field.player) <= 17
+			if near or field.scouted:
+				draw_circle(Vector2(enemy.pos) * CELL + Vector2(CELL, CELL) / 2.0, CELL * 0.6, Color(0.9, 0.25, 0.25))
+		draw_rect(Rect2(Vector2(field.player) * CELL - Vector2(1, 1), Vector2(CELL + 2, CELL + 2)), Color(1.0, 0.85, 0.3))
 
 
 func _loot_name(key: String) -> String:

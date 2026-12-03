@@ -54,12 +54,12 @@ for x in range(5, 16, 3):          # 무덤
 # 북서쪽: 무너진 예배당 (무너진 다리 = 강 + 박쥐 변신 지점)
 path([(30, 28), (30, 26), (18, 26), (18, 22)], width=3)
 fill(0, 21, 59, 21, '~')            # 숲을 가로지르는 개울
-fill(17, 21, 19, 21, '=')           # 다리
 fill(29, 21, 31, 21, '=')
 fill(5, 12, 17, 20, '.')
 fill(8, 13, 14, 17, '#')            # 예배당 건물
 fill(10, 18, 12, 18, '.')           # 예배당 입구
 path([(18, 22), (18, 20), (16, 20)], width=1)
+fill(17, 21, 19, 21, '~')           # 무너진 다리 (박쥐 변신으로 건넘, field-map-01.md 6장 3일)
 # 북쪽: 늑대 굴 (수풀). 금 간 바위 지름길은 볼크 능력 (지금은 막힘)
 path([(30, 20), (30, 15)], width=3)
 fill(21, 2, 41, 14, '"')
@@ -100,6 +100,32 @@ for i, (pos, item, amount) in enumerate(drops):
     points.append(dict(id='drop_%d' % i, kind='drop', pos=pos, item=item, amount=amount, minutes=0, once=True))
 for i, pos in enumerate([(30, 31), (46, 37), (16, 35), (11, 19), (30, 15)]):
     points.append(dict(id='lost_%d' % i, kind='lost', pos=pos, item='residents', amount=2, minutes=10, once=False))
+# 숨은 물건 5 (피 냄새·리라 종탑으로 보임, 1막에 한 번)
+hidden = [((6, 14), 'gold_ring', 1), ((48, 25), 'temper_stone', 1), ((25, 4), 'wolf_tooth', 1),
+          ((13, 40), 'silver_shard', 2), ((16, 14), 'old_rosary', 1)]
+for i, (pos, item, amount) in enumerate(hidden):
+    points.append(dict(id='hidden_%d' % i, kind='hidden', pos=pos, item=item, amount=amount, minutes=0, once=True))
+# 박쥐 변신 지점: 무너진 다리 양쪽 (to = 날아가는 곳)
+points.append(dict(id='bat_bridge_s', kind='bat', pos=(18, 23), item='', amount=0, minutes=10, once=False, to=(18, 20)))
+points.append(dict(id='bat_bridge_n', kind='bat', pos=(18, 20), item='', amount=0, minutes=10, once=False, to=(18, 23)))
+# 박쥐 탑: 처음 조사하면 활성화, 그다음부터 성 ↔ 탑 순간 이동 (+30분)
+points.append(dict(id='bat_tower', kind='tower', pos=(6, 4), item='', amount=0, minutes=30, once=False))
+# 동료 능력 지점 (field-map-01.md 4장): companion = 동료 id, effect = open(길 열기)/loot/scout/none
+points += [
+    dict(id='rock_shortcut', kind='ability', pos=(30, 16), item='', amount=0, minutes=10, once=True,
+         companion='blacksmith', label='바위 부수기', effect='open', tiles=[(29, 16), (30, 16), (31, 16)],
+         text='볼크가 망치로 바위를 부쉈다. 늑대 굴 지름길이 열렸다!'),
+    dict(id='camp_safe', kind='ability', pos=(44, 30), item='gold', amount=50, minutes=10, once=True,
+         companion='cook', label='자물쇠 따기', effect='loot', bonus='temper_stone',
+         text='마르타가 식칼 끝으로 금고를 열었다. "주방 찬장이 더 어렵습니다."'),
+    dict(id='bell_tower', kind='ability', pos=(11, 12), item='', amount=0, minutes=10, once=False,
+         companion='hunter', label='멀리 보기', effect='scout',
+         text='리라가 종탑에 올라 숲을 내려다본다. 숨은 것들의 위치가 보인다.'),
+    dict(id='den_tracks', kind='ability', pos=(26, 10), item='', amount=0, minutes=10, once=True,
+         companion='wolf_child', label='냄새 추적', effect='none', text='작은 맨발 자국이 늑대 발자국과 섞여 있다…'),
+    dict(id='seal_door', kind='ability', pos=(11, 18), item='', amount=0, minutes=0, once=False,
+         companion='mage', label='마법 장벽 해제', effect='none', text='빛나는 문양이 지하로 가는 길을 막고 있다. (3단계 이후)'),
+]
 
 # ── 순찰 (field-map-01.md 3장) ─────────────────────────
 patrols = [
@@ -128,7 +154,8 @@ def val(v):
     if isinstance(v, int):
         return str(v)
     if isinstance(v, str):
-        return '"%s"' % v
+        # .tres 문자열 안의 \ 와 " 는 이스케이프 (대사에 따옴표가 들어감)
+        return '"%s"' % v.replace('\\', '\\\\').replace('"', '\\"')
     if isinstance(v, tuple) and len(v) == 2:
         return v2(v)
     if isinstance(v, tuple) and len(v) == 4:

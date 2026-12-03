@@ -21,6 +21,8 @@ var run: RunState = null
 var field: FieldLogic = null
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
+## 이 밤의 해 질 녘 지역 고르기를 했나
+var field_region_chosen: bool = false
 
 
 # ── 런 ────────────────────────────────────────────────

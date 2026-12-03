@@ -17,6 +17,8 @@ func _init() -> void:
 	_run("수풀 조우", _test_brush)
 	_run("새벽·햇빛", _test_dawn)
 	_run("필드 런: 전투 구성·기습·정산", _test_field_run)
+	_run("영주 능력", _test_lord_abilities)
+	_run("동료 능력·숨은 물건·박쥐 탑", _test_points)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -63,11 +65,17 @@ func _test_map() -> void:
 	_check(m.tile(m.start) == ".", "시작 칸은 길")
 	_check(m.zone_at(Vector2i(30, 40)).get("id") == "forest_road", "성 앞은 숲길 구역")
 	var logic := _logic(m, 8)
-	var den: Array[Vector2i] = logic.find_path(Vector2i(31, 6))
-	_check(not den.is_empty(), "8일 밤: 성에서 늑대 굴 안쪽까지 걸어갈 수 있음 (%d칸)" % den.size())
-	_check(den.size() * 3 >= 150, "늑대 굴까지 2시간 30분 이상 (지름길 바위가 막혀 있음, %d분)" % (den.size() * 3))
+	_check(logic.find_path(Vector2i(11, 18)).is_empty(), "무너진 다리: 걸어서는 예배당에 못 감")
+	var to_bat: Array[Vector2i] = logic.find_path(Vector2i(18, 23))
+	logic.player = Vector2i(18, 23)
+	logic.use_ability(2)
+	_check(not to_bat.is_empty() and logic.player == Vector2i(18, 20), "박쥐 변신으로 개울을 건넘")
 	var chapel: Array[Vector2i] = logic.find_path(Vector2i(11, 18))
-	_check(chapel.size() * 3 >= 100 and chapel.size() * 3 <= 200, "예배당까지 약 2시간 안팎 (%d분)" % (chapel.size() * 3))
+	var den: Array[Vector2i] = logic.find_path(Vector2i(31, 6))
+	var to_chapel: int = (to_bat.size() + chapel.size()) * 3 + 10
+	_check(to_chapel >= 100 and to_chapel <= 180, "예배당까지 약 2시간 안팎 (%d분)" % to_chapel)
+	var to_den: int = (to_bat.size() + den.size()) * 3 + 10
+	_check(not den.is_empty() and to_den >= 150, "늑대 굴: 예배당·박쥐 탑을 돌아서 2시간 30분 이상 (%d분)" % to_den)
 
 
 func _test_move_and_time() -> void:
@@ -284,3 +292,81 @@ func _test_field_run() -> void:
 	sun.start()
 	_check(sun.apply_sun_damage(2, 10) and sun.hp.lord == 150 - 30, "햇빛 2번: 영주 HP -20% (150 → 120)")
 	_check(not sun.apply_sun_damage(10, 10), "계속 맞으면 영주가 쓰러짐")
+
+
+func _test_lord_abilities() -> void:
+	var logic := _one_wolf([Vector2i(5, 2)], Vector2i(0, 1))
+	var wolf: FieldEnemy = logic.enemies[0]
+	logic.player = Vector2i(5, 5)
+	_check(logic.sees_player(wolf), "정면: 보임")
+	logic.use_ability(1)
+	_check(not logic.sees_player(wolf) and logic.lord_hp_cost_pct == 3, "어둠 걸음: 안 보임, 최대 HP 3%")
+	_check(logic.use_ability(1).contains("초 뒤"), "재사용 대기 중엔 못 씀")
+	logic.tick(5.1)
+	_check(logic.sees_player(wolf) or wolf.state == FieldEnemy.State.CHASE, "5초 뒤 다시 보임")
+	if logic.is_waiting_battle():
+		logic.resolve_battle(BattleLogic.Result.FLED)  # 부딪혀 온 전투는 도망친 것으로
+	logic.player = Vector2i(5, 0)  # 등 뒤로 비켜서
+	logic.tick(25.0)
+	_check(logic.dark_walk_cooldown == 0.0, "30초 뒤 다시 쓸 수 있음")
+
+	var m := _forest()
+	var scent := _logic(m, 4)
+	scent.player = Vector2i(10, 19)
+	_check(scent.point_at(Vector2i(6, 14)).is_empty(), "숨은 물건(녹슨 금반지)은 그냥은 안 보임")
+	var before: int = scent.minutes
+	scent.use_ability(3)
+	_check(not scent.point_at(Vector2i(6, 14)).is_empty() and scent.minutes == before + 5 and scent.scent_active(), "피 냄새: 반경 안 숨은 물건이 보임, +5분")
+	scent.player = Vector2i(6, 15)
+	scent.facing = Vector2i(0, -1)
+	scent.interact()
+	_check(scent.loot.get("gold_ring") == 1 and scent.collected_once.has("hidden_0"), "숨은 물건 줍기 (1막에 한 번)")
+	_check(scent.use_ability(2).begins_with("박쥐 변신: 표시된"), "박쥐 변신은 표시된 지점에서만")
+
+
+func _test_points() -> void:
+	var m := _forest()
+	var logic := _logic(m, 4)
+	logic.party_ids = ["lord", "blacksmith"]
+	logic.player = Vector2i(30, 17)
+	logic.facing = Vector2i(0, -1)
+	_check(not logic.can_walk(Vector2i(30, 16)), "금 간 바위: 막힘")
+	var options: Array[Dictionary] = logic.interact_options()
+	_check(options.size() == 1 and options[0].enabled and options[0].label.begins_with("대장장이"), "볼크가 파티에 있으면 '바위 부수기' (%s)" % options[0].label)
+	logic.interact("ability")
+	_check(logic.can_walk(Vector2i(30, 16)) and logic.flags.has("tile:30,16"), "바위가 부서져 지름길이 열림 (1막 동안)")
+	var den: Array[Vector2i] = logic.find_path(Vector2i(31, 6))
+	_check(not den.is_empty() and den.size() * 3 < 150, "지름길로 늑대 굴까지 2시간 안쪽 (%d분 + 지금까지)" % (den.size() * 3))
+
+	var no_marta := _logic(m, 4)
+	no_marta.party_ids = ["lord", "blacksmith"]
+	no_marta.player = Vector2i(44, 31)
+	no_marta.facing = Vector2i(0, -1)
+	var safe: Array[Dictionary] = no_marta.interact_options()
+	_check(safe.size() == 1 and not safe[0].enabled, "마르타가 없으면 금고는 못 엶 (%s)" % safe[0].reason)
+	no_marta.party_ids = ["lord", "cook"]
+	no_marta.interact("ability")
+	_check(no_marta.loot.get("gold") == 50 and no_marta.loot.get("temper_stone") == 1, "마르타: 금화 50 + 강화석")
+
+	var scout := _logic(m, 4)
+	scout.party_ids = ["lord", "hunter"]
+	scout.player = Vector2i(11, 13)
+	scout.facing = Vector2i(0, -1)
+	scout.interact("ability")
+	_check(scout.scouted and scout.is_revealed("hidden_2"), "리라 멀리 보기: 숨은 물건이 모두 보이고 지도에 적 표시")
+
+	var tower := _logic(m, 4)
+	tower.player = Vector2i(6, 5)
+	tower.facing = Vector2i(0, -1)
+	_check(tower.interact_options()[0].id == "activate", "박쥐 탑: 처음엔 활성화")
+	tower.interact("activate")
+	_check(tower.flags.has("tower:bat_tower") and tower.interact_options()[0].id == "tower_home", "활성화하면 성으로 순간 이동 가능")
+	var home := _logic(m, 5)
+	home.flags = tower.flags.duplicate()
+	home.player = Vector2i(30, 51)
+	var exit_options: Array = home.interact_options().map(func(o: Dictionary) -> String: return o.id)
+	_check(exit_options == ["home", "to_tower"], "다음 밤: 성 입구에서 박쥐 탑으로 날아가기 (%s)" % ", ".join(exit_options))
+	home.interact("to_tower")
+	_check(home.player == Vector2i(6, 5) and home.minutes == 30, "탑으로 순간 이동 (+30분)")
+	tower.interact("tower_home")
+	_check(tower.returned and tower.minutes == 30, "탑에서 성으로 귀환 (+30분)")
