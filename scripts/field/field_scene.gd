@@ -60,6 +60,7 @@ func _ready() -> void:
 		GameState.field = _field
 	_field.party_level = _run.party_level()
 	_field.sight_penalty = _run.enemy_sight_penalty()
+	_field.sight_scale = _run.enemy_sight_scale()
 	_run.depart()
 	_field.party_ids = _run.tonight_party_ids()
 	if _field.minutes == 0 and _field.flags.is_empty():

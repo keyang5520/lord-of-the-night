@@ -9,12 +9,14 @@ const MAX_CELL: float = 30.0
 
 const GROUND_COLORS: Dictionary = {
 	".": Color(0.25, 0.27, 0.2),
+	"H": Color(0.2, 0.35, 0.15),
+	"M": Color(0.18, 0.14, 0.2),
 	"F": Color(0.08, 0.2, 0.1),
 	"R": Color(0.35, 0.34, 0.36),
 	"C": Color(0.35, 0.18, 0.4),
 }
 
-enum Mode { SELECT, BUILD, CLEAR }
+enum Mode { SELECT, BUILD, CLEAR, GATHER }
 
 var _run: RunState
 var _t: TerritoryLogic
@@ -70,6 +72,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		Mode.CLEAR:
 			var reason: String = _t.clear(cell)
 			_prompt.text = "개간했다." if reason == "" else "못 함: %s" % reason
+		Mode.GATHER:
+			var reason: String = _t.toggle_gather_zone(cell)
+			_prompt.text = "채집 구역 %d곳 (오늘 채집 일꾼 %d명)" % [_t.gather_zones.size(), _t.gather_workers()] if reason == "" else "못 함: %s" % reason
 		Mode.SELECT:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
@@ -77,7 +82,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
 					"F", "R":
-						_prompt.text = "숲·바위는 아래 「개간」을 누른 뒤 클릭하면 치울 수 있어요."
+						_prompt.text = "숲·바위는 「개간」으로 치우거나 「채집 구역」으로 매일 자재를 얻을 수 있어요."
+					"H", "M":
+						_prompt.text = "약초밭·버섯 동굴은 「채집 구역」으로 정하면 일꾼이 매일 캐 와요."
 					_:
 						_prompt.text = "빈 땅이에요. 아래 건물 바에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
@@ -92,6 +99,8 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
 		Mode.CLEAR:
 			_prompt.text = "개간: 숲(금화 %d) · 바위(금화 %d)를 클릭. 오른쪽 클릭 = 취소" % [_t.rules.clear_forest_gold, _t.rules.clear_rock_gold]
+		Mode.GATHER:
+			_prompt.text = "채집 구역: 숲(자재 2)·바위(자재 1, 철광석 가끔)·약초밭(약초)·버섯 동굴(버섯)을 클릭해 정하기/풀기. 공사에 안 쓴 일꾼이 번호 순서대로 가요."
 		Mode.SELECT:
 			_prompt.text = "아래 건물 바에서 지을 건물을 고르고 빈 땅(갈색)을 클릭하세요. 지은 건물·성을 클릭하면 정보가 나와요."
 	_refresh()
@@ -114,6 +123,13 @@ func _start_day() -> void:
 		label.text = "· " + line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
+	var bonuses: Array[String] = _t.night_bonuses()
+	if not bonuses.is_empty():
+		var summary := Label.new()
+		summary.text = "오늘 밤 성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id)))
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+		_report_box.add_child(summary)
 	var go := Button.new()
 	go.text = "해 질 녘: %d일 밤 출발 ▶ (자동 저장)" % _run.next_night_day()
 	go.pressed.connect(_depart)
@@ -157,9 +173,9 @@ func _refresh() -> void:
 	if _t == null:
 		return
 	var under: int = _t.under_construction()
-	_top.text = ("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓는 중 %d)" % [
+	_top.text = ("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓기 %d · 채집 %d)" % [
 		_t.blood, _t.blood_cap(), _t.gold, _t.material, _t.food, _t.food_need(),
-		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under]
+		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under, _t.gather_workers()]
 	_grid.queue_redraw()
 	_refresh_bar()
 	_refresh_side()
@@ -191,6 +207,12 @@ func _refresh_bar() -> void:
 	clear.disabled = _day_done
 	clear.pressed.connect(_set_mode.bind(Mode.CLEAR))
 	_bar.add_child(clear)
+	var gather := Button.new()
+	gather.text = "채집 구역\n%d곳" % _t.gather_zones.size()
+	gather.custom_minimum_size = Vector2(80, 46)
+	gather.disabled = _day_done
+	gather.pressed.connect(_set_mode.bind(Mode.GATHER))
+	_bar.add_child(gather)
 	var day := Button.new()
 	day.text = "낮 시작 ▶"
 	day.custom_minimum_size = Vector2(110, 46)
@@ -225,6 +247,28 @@ func _refresh_side() -> void:
 		if b.days_left == 0:
 			var eff: float = _t.efficiency(b)
 			_side_label("효율 %d%% · 대성공 %.1f%%" % [roundi(eff * 100), eff * _t.rules.critical_per_efficiency * 100], 14)
+		if data.max_level > 1:
+			var level: int = b.get("level", 1)
+			var lines: PackedStringArray = ["레벨 %d / %d%s" % [level, data.max_level, " (오늘 낮에 오름)" if b.get("upgrading", false) else ""]]
+			for lv in range(2, data.max_level + 1):
+				lines.append("%s %d레벨 밤 보너스: %s" % ["✓" if level >= lv else "·", lv, TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[lv - 2], "")])
+			_side_label("\n".join(lines), 13)
+			var cost: Dictionary = _t.upgrade_cost(b)
+			if not cost.is_empty():
+				var parts: PackedStringArray = []
+				for key in ["gold", "material", "blood"]:
+					if cost[key] > 0:
+						parts.append("%s %d" % [{"gold": "금화", "material": "자재", "blood": "피"}[key], cost[key]])
+				for item: String in cost["items"]:
+					parts.append("%s %d (가진 것 %d)" % [_item_name(item), cost["items"][item], _t.items.get(item, 0)])
+				var reason: String = _t.upgrade_block_reason(b.uid)
+				var up := Button.new()
+				up.text = "업그레이드 → %d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
+				up.disabled = reason != "" or _day_done
+				up.pressed.connect(func() -> void:
+					_t.upgrade(b.uid)
+					_refresh())
+				_side.add_child(up)
 		if data.talent_slot:
 			var who: String = _run.roster()[b.assigned].display_name if b.assigned != "" else "없음"
 			_side_label("배치: %s%s" % [who, "  (맞는 동료: %s)" % data.fit_companion if data.fit_companion != "" else ""], 14)
@@ -262,7 +306,14 @@ func _refresh_side() -> void:
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
 		_side_label("%s Lv%d · 영지 %s · 피로 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, where], 13)
-	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [k, _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
+	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
+	var bonuses: Array[String] = _t.night_bonuses()
+	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
+
+
+func _item_name(item_id: String) -> String:
+	var path: String = "res://data/items/%s.tres" % item_id
+	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id
 
 
 func _side_label(text: String, font_size: int) -> void:
@@ -357,6 +408,17 @@ class GridView extends Control:
 					draw_colored_polygon(PackedVector2Array([Vector2(cell) * cs + Vector2(cs / 2, 5), Vector2(cell) * cs + Vector2(cs - 6, cs - 6), Vector2(cell) * cs + Vector2(6, cs - 6)]), Color(0.15, 0.35, 0.18))
 				elif ch == "R":
 					draw_circle(Vector2(cell) * cs + Vector2(cs, cs) / 2.0, cs * 0.3, Color(0.5, 0.5, 0.52))
+				elif ch == "H":
+					for k in 3:
+						draw_line(Vector2(cell) * cs + Vector2(cs * (0.25 + 0.25 * k), cs * 0.8), Vector2(cell) * cs + Vector2(cs * (0.25 + 0.25 * k), cs * 0.35), Color(0.45, 0.8, 0.35), 2.0)
+				elif ch == "M":
+					draw_circle(Vector2(cell) * cs + Vector2(cs, cs) / 2.0, cs * 0.25, Color(0.75, 0.45, 0.55))
+		for i in t.gather_zones.size():
+			var key: String = t.gather_zones[i]
+			var zone := Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
+			var working: bool = i < t.gather_workers()
+			draw_rect(Rect2(zone * cs, Vector2(cs, cs)).grow(-2), Color(0.3, 0.85, 1.0) if working else Color(0.3, 0.85, 1.0, 0.35), false, 2.0)
+			draw_string(ThemeDB.fallback_font, zone * cs + Vector2(3, 12), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 0.95, 1.0))
 		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * cs, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		if scene._castle_selected:
 			draw_rect(Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs), Color(1.0, 0.85, 0.3), false, 3.0)
@@ -367,7 +429,7 @@ class GridView extends Control:
 			draw_rect(rect, building_color)
 			if b.uid == scene._selected_uid:
 				draw_rect(rect, Color(1.0, 0.85, 0.3), false, 3.0)
-			var label: String = data.display_name + (" (%d일)" % b.days_left if b.days_left > 0 else "")
+			var label: String = data.display_name + (" (%d일)" % b.days_left if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 else ""))
 			draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 16), label, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 13, Color.WHITE)
 			if b.assigned != "":
 				draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 32), "★" + scene._run.roster()[b.assigned].display_name, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 12, Color(1.0, 0.9, 0.5))

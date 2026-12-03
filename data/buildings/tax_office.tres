@@ -13,3 +13,4 @@ fit_job = "tax_officer"
 fit_companion = "핀치"
 effect_text = "주민 1명당 하루 금화 1"
 proto = true
+night_bonuses = PackedStringArray()

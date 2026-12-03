@@ -8,6 +8,8 @@ extends Resource
 @export var lesson: String = ""
 ## 적 레벨: 파티 레벨에 맞춰 적이 세진다 (enemies.md 2장). 레벨당 성장은 BattleRules
 @export var enemy_level: int = 1
+## 영지 건물의 밤 보너스 id (day-play.md 3장): drain_plus_10, first_turn_ap_1, weaken_one …
+@export var bonuses: PackedStringArray = []
 ## true면 기습 성공: 적은 첫 턴에 행동하지 못함 (field-play.md 3-2)
 @export var ambush: bool = false
 ## true면 기습당해 적 턴부터 시작 (battle.md 3장 선제)

@@ -10,3 +10,4 @@ size = Vector2i(2, 2)
 cost_material = 10
 effect_text = "주민 수용 +10"
 proto = true
+night_bonuses = PackedStringArray()

@@ -16,6 +16,9 @@ func _init() -> void:
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
 	_run("런 연결: 밤 전리품 → 영지, 피로, 리라·핀치", _test_run_link)
+	_run("업그레이드·생산 증가", _test_upgrade)
+	_run("채집 구역·일꾼 나눔", _test_gather)
+	_run("밤 보너스 → 전투·런", _test_night_bonuses)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -252,3 +255,94 @@ func _test_run_link() -> void:
 	_check(run.fatigue.tax_officer == 40, "낮에 일하면 피로 -10이 런에 반영")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.territory.buildings.size() == 2 and copy.territory.buildings[0].assigned == "tax_officer" and copy.fatigue.tax_officer == 40, "저장 → 불러오기: 영지·배치·피로")
+
+
+func _test_upgrade() -> void:
+	var t := _flat()
+	t.rules.critical_per_efficiency = 0.0
+	var lodge := _built(t, "hunting_lodge", Vector2i(0, 0))
+	t.gold = 100
+	t.material = 100
+	_check(t.upgrade_block_reason(lodge.uid).begins_with("재료 부족"), "2레벨: 밤 재료(가죽 3) 없으면 못 올림 (%s)" % t.upgrade_block_reason(lodge.uid))
+	t.items["hide"] = 3
+	var cost: Dictionary = t.upgrade_cost(lodge)
+	_check(cost.material == 23 and cost["items"] == {"hide": 3}, "비용: 자재 15 × 1.5 = 23 + 가죽 3")
+	_check(t.upgrade(lodge.uid) and t.items.hide == 0 and t.under_construction() == 1, "업그레이드 주문: 재료를 쓰고 일꾼 1명")
+	t.residents = 10
+	t.food = 100
+	var before: int = t.food
+	var need: int = t.food_need()
+	t.advance_day()
+	_check(lodge.level == 2 and t.food == before + 10 - need, "오늘 낮엔 원래 레벨로 일하고 (식량 +10) 레벨이 오름")
+	before = t.food
+	need = t.food_need()
+	t.advance_day()
+	_check(t.food == before + 15 - need, "2레벨 사냥막: 산출 +50%% → 식량 +15 (%d)" % (t.food - before + need))
+	_check(t.night_bonuses() == ["sight_minus_10"], "밤 보너스: 적 시야 -10%")
+	t.items["hide"] = 9
+	t.items["ash_fur"] = 1
+	t.gold = 999
+	t.material = 999
+	_check(t.upgrade_block_reason(lodge.uid) == "3레벨은 영지 2단계부터", "3레벨은 영지 2단계부터")
+	t.stage = 2
+	_check(t.upgrade(lodge.uid), "영지 2단계: 3레벨 (가죽 5 + 잿빛 털 1)")
+	t.advance_day()
+	_check(t.night_bonuses() == ["sight_minus_10", "first_turn_ap_1"] and t.upgrade_block_reason(lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
+	var tax := _built(t, "tax_office", Vector2i(4, 0))
+	_check(t.upgrade_block_reason(tax.uid) == "업그레이드 없음", "징세소는 업그레이드 없음 (주요 건물 12개만)")
+
+
+func _test_gather() -> void:
+	var m := TerritoryMapData.new()
+	m.rows = PackedStringArray(["FRHM.", ".....", ".....", ".....", "....."])
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	t.rng.seed = 3
+	t.food = 999
+	_check(t.toggle_gather_zone(Vector2i(4, 0)) != "", "빈 땅은 채집 구역이 아님")
+	for x in 4:
+		t.toggle_gather_zone(Vector2i(x, 0))
+	_check(t.gather_zones.size() == 4 and t.gather_workers() == 2, "채집 구역 4곳, 일꾼 2명 (공사 없음)")
+	var material: int = t.material
+	t.advance_day()
+	_check(t.material >= material + 3, "숲 자재 +2, 바위 자재 +1 (앞의 두 곳에 일꾼)")
+	t.residents = 40
+	t.gold = 999
+	t.material = 999
+	t.place("house", Vector2i(0, 2))
+	_check(t.gather_workers() == 3, "일꾼 4명 - 공사 1 = 채집 3명")
+	t.advance_day()
+	_check(t.items.get("herb", 0) == 1, "약초밭: 약초 +1")
+	t.fear = 70
+	t.gather_zones.clear()
+	t.gather_zones.append("3,0")
+	var blood: int = t.blood
+	t.advance_day()
+	_check(t.items.get("mushroom") == 1 and t.blood == blood + 2, "버섯 동굴: 버섯 +1, 공포 60↑ 피버섯 피 +2")
+	t.toggle_gather_zone(Vector2i(3, 0))
+	_check(t.gather_zones.is_empty(), "다시 누르면 채집 구역 해제")
+
+
+func _test_night_bonuses() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	var t: TerritoryLogic = run.territory
+	t.stage = 2
+	for id in ["smithy", "blood_vault", "canteen", "hunting_lodge", "barracks_rest", "gallows"]:
+		t.buildings.append({"uid": t.next_uid, "id": id, "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 3, "upgrading": false})
+		t.next_uid += 1
+	t.residents = 14
+	var list: Array[String] = run.night_bonuses()
+	_check(list.size() == 12, "1단계 건물 6개 × 3레벨 = 밤 보너스 12개 (%d)" % list.size())
+	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var lord_base: UnitData = load("res://data/units/lord.tres")
+	var logic := BattleLogic.from_encounter(encounter, run)
+	var lord: BattleUnit = logic.get_lord()
+	_check(lord.data.attack == lord_base.attack + 1 and lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "대장간 공격력 +1, 식당 최대 HP +10%")
+	_check(logic.hp_cost(lord, load("res://data/skills/blood_armor.tres")) == floori(lord.data.max_hp * 4 / 100.0), "혈창고 3레벨: 피의 갑옷 HP 5% → 4%")
+	logic.next_side()
+	_check(lord.ap == 4, "사냥막 3레벨: 선제 첫 턴 행동력 +1")
+	_check(logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.has_status(BattleTypes.Status.WEAKEN)), "교수대 3레벨: 적 전원 약화")
+	run.depart()
+	_check(run.fatigue.blacksmith == 15, "숙소 2레벨: 출정 피로 15")
+	_check(is_equal_approx(run.enemy_sight_scale(), 0.9), "사냥막 2레벨: 적 시야 ×0.9")

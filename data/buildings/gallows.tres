@@ -9,3 +9,11 @@ display_name = "교수대"
 cost_gold = 5
 cost_material = 10
 effect_text = "공포 +10 (한 번만). 반경 6칸 주거지 행복 -5"
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 3
+}, {
+"bone": 5,
+"silver_shard": 1
+}])
+night_bonuses = PackedStringArray("weaken_one", "weaken_all")

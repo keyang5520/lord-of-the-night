@@ -15,3 +15,12 @@ talent_slot = true
 fit_job = "priest"
 fit_companion = "아벨"
 effect_text = "부상 회복 2배. 주민 행복 +3"
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"herb": 3,
+"hide": 2
+}, {
+"herb": 5,
+"silver_shard": 2
+}])
+night_bonuses = PackedStringArray("companion_heal_5", "companion_heal_10")

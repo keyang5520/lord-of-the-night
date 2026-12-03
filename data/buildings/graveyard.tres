@@ -14,3 +14,4 @@ unlock_stage = 3
 talent_slot = true
 fit_job = "necromancer"
 effect_text = "떠난·죽은 주민을 언데드 일꾼으로 (식량 없음 · 건설 일꾼 +1). 행복 -5"
+night_bonuses = PackedStringArray()

@@ -14,3 +14,12 @@ fit_job = "alchemist"
 fit_companion = "오스릭"
 effect_text = "피 상한 +100. 주민 10명당 하루 피 2. 피 주머니 제작. 오스릭 배치 시 물약 제작"
 proto = true
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 2,
+"herb": 2
+}, {
+"ash_fur": 1,
+"silver_shard": 1
+}])
+night_bonuses = PackedStringArray("drain_plus_10", "hp_cost_minus_1")

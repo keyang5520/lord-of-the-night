@@ -45,6 +45,8 @@ var extra_minutes: int = 0
 
 ## 기습 성공: 적은 첫 적 턴에 행동하지 못한다
 var ambush: bool = false
+## 영지 건물의 밤 보너스 (day-play.md 3장 기둥 ①)
+var bonuses: PackedStringArray = []
 
 ## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
 var enemy_level: int = 1
@@ -77,6 +79,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	var logic := BattleLogic.new(list, encounter.rules)
 	logic.enemy_first = encounter.enemy_first
 	logic.ambush = encounter.ambush
+	logic.bonuses = encounter.bonuses
 	logic.enemy_level = encounter.enemy_level
 	logic._scaled_enemies = scaled
 	for i in encounter.items.size():
@@ -161,6 +164,10 @@ func next_side() -> bool:
 	_side_active = true
 	message.emit("[%s 턴]" % ("아군" if side == BattleUnit.Team.PLAYER else "적"))
 	_begin_side(side)
+	if side == BattleUnit.Team.PLAYER and round_number == 1 and not enemy_first and bonuses.has("first_turn_ap_1"):
+		for unit in _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER):
+			unit.ap += 1
+		message.emit("사냥막의 덫 덕분에 먼저 움직인다! (첫 턴 행동력 +1)")
 	if side == BattleUnit.Team.PLAYER:
 		plan_intents()
 	changed.emit()
@@ -324,7 +331,10 @@ func skill_block_reason(actor: BattleUnit, skill: SkillData) -> String:
 
 ## 피의 권능: 최대 HP의 N% (소수점 버림)
 func hp_cost(actor: BattleUnit, skill: SkillData) -> int:
-	return floori(actor.data.max_hp * skill.cost / 100.0)
+	var pct: int = skill.cost
+	if actor.data.is_lord and bonuses.has("hp_cost_minus_1"):
+		pct = maxi(pct - 1, 0)  # 혈창고 3레벨
+	return floori(actor.data.max_hp * pct / 100.0)
 
 
 ## 갈증 (bloodlines.md 2장): 영주 HP 50% 이하 +20%, 30% 이하 +40%. 피해를 계산할 때마다 판정
@@ -837,6 +847,16 @@ func _start_battle() -> void:
 		for p in unit.get_passives():
 			if p.trigger == BattleTypes.Trigger.BATTLE_START:
 				_fire_passive(unit, p)
+	# 교수대 2·3레벨: 전투 시작 시 적 1명 / 전원 약화 1턴
+	var foes: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
+	if bonuses.has("weaken_all"):
+		for foe in foes:
+			foe.add_status(BattleTypes.Status.WEAKEN, 1)
+		message.emit("교수대의 그림자가 적 모두를 움츠러들게 한다 (약화 1턴)")
+	elif bonuses.has("weaken_one") and not foes.is_empty():
+		var target: BattleUnit = _pick(foes)
+		target.add_status(BattleTypes.Status.WEAKEN, 1)
+		message.emit("%s 교수대를 떠올리고 움츠러든다 (약화 1턴)" % BattleTypes.josa(target.get_display_name(), "이", "가"))
 
 
 ## 진영 턴 시작: "다음 내 턴까지" 효과 해제, 지속 피해, 기절, 행동력·MP 채우기
@@ -911,7 +931,8 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 		unit.remove_status(BattleTypes.Status.AP_DOWN)
 		message.emit("%s: 행동력 -%d" % [unit.get_display_name(), down])
 	if unit.data.max_mp > 0:
-		unit.restore_mp(floori(unit.data.max_mp * rules.mp_turn_regen_ratio))
+		var regen: float = 0.12 if bonuses.has("mp_regen_12") else rules.mp_turn_regen_ratio
+		unit.restore_mp(floori(unit.data.max_mp * regen))
 
 
 ## 진영 턴 끝: 캐릭터마다 남은 행동력을 상한까지 다음 턴으로 넘기고, 턴 끝 상태이상을 줄인다
@@ -1032,6 +1053,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 
 	var drain: SkillEffect = skill.get_effect(BattleTypes.Effect.DRAIN)
 	var drain_pct: int = passive_drain + (drain.value if drain != null else 0)
+	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_10"):
+		drain_pct += 10  # 혈창고 2레벨
 	if drain_pct > 0:
 		_heal_note(attacker, floori(damage * drain_pct / 100.0), "흡혈")
 	_check_phase(victim)

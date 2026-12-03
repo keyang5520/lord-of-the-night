@@ -44,6 +44,21 @@ extends Resource
 ## 고기 1 → 식량 3 (귀환 시)
 @export var food_per_meat: int = 3
 
+@export_group("업그레이드·채집 (day-play.md 3장)")
+## 업그레이드 비용 배율 (건설비 ×): 2레벨 1.5, 3레벨 2.5. 3레벨은 영지 2단계부터
+@export var upgrade_cost_mult: Array[float] = [1.5, 2.5]
+@export var level3_stage: int = 2
+## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
+@export var production_per_level: float = 0.5
+## 채집 구역: 일꾼 1명이 하루에 얻는 것 (숲 자재 2, 바위 자재 1 + 철광석 10%, 약초밭 약초 1, 버섯 동굴 버섯 1)
+@export var gather_forest_material: int = 2
+@export var gather_rock_material: int = 1
+@export var gather_rock_ore_chance: float = 0.1
+@export var gather_herb: int = 1
+@export var gather_mushroom: int = 1
+## 공포 N↑이면 버섯 동굴에서 피버섯 (피 +2)
+@export var blood_mushroom_fear: int = 60
+
 @export_group("배치 효율 (territory.md 4장)")
 @export var eff_any_talent: float = 0.2
 @export var eff_fit_job: float = 0.5

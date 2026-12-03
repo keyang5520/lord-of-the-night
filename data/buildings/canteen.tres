@@ -14,3 +14,12 @@ fit_job = "cook"
 fit_companion = "마르타"
 effect_text = "식량을 주민에게 배분. 반경 8칸 주거지 행복 +5"
 proto = true
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"herb": 2,
+"hide": 2
+}, {
+"ash_fur": 1,
+"herb": 4
+}])
+night_bonuses = PackedStringArray("max_hp_10", "post_heal_5")

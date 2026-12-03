@@ -13,3 +13,11 @@ fit_job = "hunter"
 fit_companion = "리라"
 effect_text = "하루 식량 +10. 가죽 +1"
 proto = true
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"hide": 3
+}, {
+"ash_fur": 1,
+"hide": 5
+}])
+night_bonuses = PackedStringArray("sight_minus_10", "first_turn_ap_1")

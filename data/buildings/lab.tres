@@ -17,3 +17,12 @@ fit_job = "alchemist"
 fit_companion = "오스릭"
 effect_text = "되살림 향·서리병·성수 제작. 연구: 금화 100 + 피 30 · 3일 → 고른 직업 스킬 카드"
 needs_mana = 10
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 3,
+"mushroom": 2
+}, {
+"mushroom": 4,
+"silver_shard": 2
+}])
+night_bonuses = PackedStringArray("research_2days", "research_gold_20")

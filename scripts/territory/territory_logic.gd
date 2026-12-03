@@ -7,6 +7,34 @@ extends RefCounted
 ## 저장: to_dict() / from_dict()
 
 const BUILDING_DIR: String = "res://data/buildings/"
+## 밤 보너스 설명 (화면용, day-play.md 3장 기둥 ①). (구현 전)은 아직 효과 없음
+const BONUS_TEXT: Dictionary = {
+	"weapon_atk_1": "파티 공격력 +1",
+	"element_dmg_15": "무기 속성 피해 +15% (구현 전)",
+	"drain_plus_10": "영주 흡혈 +10%",
+	"hp_cost_minus_1": "영주 스킬 HP 소모 -1%p",
+	"max_hp_10": "출정 시 파티 최대 HP +10%",
+	"post_heal_5": "전투 후 HP 5% 회복",
+	"companion_heal_5": "전투 후 동료 HP 5% 회복",
+	"companion_heal_10": "전투 후 동료 HP 10% 회복",
+	"sight_minus_10": "적 시야 -10% (선제 쉬움)",
+	"first_turn_ap_1": "선제 전투 첫 턴 행동력 +1",
+	"depart_fatigue_15": "출정 피로 +20 → +15",
+	"battle_fatigue_5": "전투 피로 +10 → +5",
+	"weaken_one": "전투 시작 시 적 1명 약화",
+	"weaken_all": "전투 시작 시 적 전원 약화",
+	"loyalty_1": "동료 충성 매일 +1 (구현 전)",
+	"pair_bonus_15": "좋은 궁합 보너스 +15% (구현 전)",
+	"max_mp_10": "동료 최대 MP +10%",
+	"mp_regen_12": "매 턴 MP 회복 12%",
+	"def_plus_1": "파티 방어력 +1",
+	"counter_dmg_20": "반격 피해 +20% (구현 전)",
+	"exp_10": "경험치 +10%",
+	"exp_20": "경험치 +20%",
+	"research_2days": "연구 2일 (구현 전)",
+	"research_gold_20": "연구 금색 확률 +20% (구현 전)",
+}
+
 ## 성이 처음부터 품는 주민 수 (주거지가 없을 때도 시작 주민이 살 곳, 임시값)
 const CASTLE_CAPACITY: int = 20
 
@@ -25,10 +53,13 @@ var happiness: int = 50
 var fear: int = 0
 ## 재료 아이템 (가죽·약초·뼈 …): id → 수 (resources.md 3장)
 var items: Dictionary = {}
-## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id}] (days_left > 0이면 짓는 중)
+## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id, level, upgrading}]
+## days_left > 0이면 짓는 중, upgrading이면 오늘 낮에 레벨이 오름 (그동안도 원래 레벨로 일함)
 var buildings: Array[Dictionary] = []
 ## 개간한 칸 "x,y"
 var cleared: Dictionary = {}
+## 채집 구역으로 정한 칸 "x,y" (정한 순서대로 일꾼이 감)
+var gather_zones: Array[String] = []
 ## 공포를 이미 올린 교수대 uid (한 번만)
 var fear_applied: Dictionary = {}
 var hunger_days: int = 0
@@ -69,7 +100,7 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	return list
 
 
-## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물
+## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물, "H" 약초밭, "M" 버섯 동굴
 func ground(pos: Vector2i) -> String:
 	if building_at(pos) != {}:
 		return "B"
@@ -97,8 +128,14 @@ func workers() -> int:
 	return maxi(residents / rules.residents_per_worker, rules.min_workers)
 
 
+## 오늘 일꾼을 쓰는 공사 수 (새로 짓기 + 업그레이드)
 func under_construction() -> int:
-	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0).size()
+	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size()
+
+
+## 오늘 채집에 갈 일꾼 수 (공사에 쓰고 남은 일꾼)
+func gather_workers() -> int:
+	return clampi(workers() - under_construction(), 0, gather_zones.size())
 
 
 func count_built(id: String) -> int:
@@ -162,7 +199,7 @@ func place(id: String, pos: Vector2i) -> bool:
 	gold -= data.cost_gold
 	material -= data.cost_material
 	blood -= data.cost_blood
-	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": data.build_days, "assigned": ""})
+	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": data.build_days, "assigned": "", "level": 1, "upgrading": false})
 	next_uid += 1
 	return true
 
@@ -180,6 +217,81 @@ func demolish(uid: int) -> bool:
 		fear = maxi(fear - 10, 0)  # 철거하면 -10 (buildings.md)
 	buildings.erase(b)
 	return true
+
+
+## 업그레이드 비용: {gold, material, blood, items: {id: 수}}. 더 못 올리면 {}
+func upgrade_cost(b: Dictionary) -> Dictionary:
+	var data: BuildingData = building_data(b.id)
+	var level: int = b.get("level", 1)
+	if level >= data.max_level:
+		return {}
+	var mult: float = rules.upgrade_cost_mult[level - 1]
+	return {"gold": ceili(data.cost_gold * mult), "material": ceili(data.cost_material * mult),
+		"blood": ceili(data.cost_blood * mult), "items": data.upgrade_items[level - 1]}
+
+
+func upgrade_block_reason(uid: int) -> String:
+	var b: Dictionary = by_uid(uid)
+	if b.is_empty():
+		return "건물이 없음"
+	if b.days_left > 0:
+		return "짓는 중"
+	if b.get("upgrading", false):
+		return "오늘 올리는 중"
+	var cost: Dictionary = upgrade_cost(b)
+	if cost.is_empty():
+		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
+	if b.get("level", 1) + 1 >= 3 and stage < rules.level3_stage:
+		return "3레벨은 영지 %d단계부터" % rules.level3_stage
+	if gold < cost.gold or material < cost.material or blood < cost.blood:
+		return "비용 부족"
+	for item: String in cost["items"]:
+		if items.get(item, 0) < cost["items"][item]:
+			return "재료 부족 (%s %d개)" % [item, cost["items"][item]]
+	if under_construction() >= workers():
+		return "일꾼 부족 (%d명)" % workers()
+	return ""
+
+
+## 업그레이드 주문: 비용·재료를 내고 오늘 낮에 레벨이 오름 (일꾼 1명)
+func upgrade(uid: int) -> bool:
+	if upgrade_block_reason(uid) != "":
+		return false
+	var b: Dictionary = by_uid(uid)
+	var cost: Dictionary = upgrade_cost(b)
+	gold -= cost.gold
+	material -= cost.material
+	blood -= cost.blood
+	for item: String in cost["items"]:
+		items[item] -= cost["items"][item]
+	b.upgrading = true
+	return true
+
+
+## 지금 건물 레벨로 켜진 밤 보너스 id 목록 (day-play.md 3장 기둥 ①)
+func night_bonuses() -> Array[String]:
+	var list: Array[String] = []
+	for b in buildings:
+		var data: BuildingData = building_data(b.id)
+		if b.days_left > 0 or data.night_bonuses.is_empty():
+			continue
+		for lv in range(2, b.get("level", 1) + 1):
+			var id: String = data.night_bonuses[lv - 2]
+			if id != "" and not list.has(id):
+				list.append(id)
+	return list
+
+
+## 채집 구역으로 정하기/풀기. 숲·바위·약초밭·버섯 동굴만. 바꿨으면 ""
+func toggle_gather_zone(pos: Vector2i) -> String:
+	var key: String = _key(pos)
+	if gather_zones.has(key):
+		gather_zones.erase(key)
+		return ""
+	if not ground(pos) in ["F", "R", "H", "M"]:
+		return "숲·바위·약초밭·버섯 동굴만 채집 구역이 됨"
+	gather_zones.append(key)
+	return ""
 
 
 ## 동료 배치 못 하는 이유 ("" = 가능)
@@ -247,7 +359,9 @@ func efficiency(b: Dictionary) -> float:
 ## 하루를 돌리고 집사 보고 문장을 돌려준다
 func advance_day() -> Array[String]:
 	var report: Array[String] = []
-	# 1. 건설
+	# 오늘 채집에 갈 일꾼은 공사가 끝나기 전에 정함 (공사하던 일꾼이 채집까지 하지 않게)
+	var gatherers: int = gather_workers()
+	# 1. 건설 (업그레이드는 낮이 끝날 때: 오늘은 원래 레벨로 일함)
 	for b in buildings:
 		if b.days_left > 0:
 			b.days_left -= 1
@@ -265,6 +379,7 @@ func advance_day() -> Array[String]:
 		if eff <= 0.0:
 			continue
 		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency
+		eff *= 1.0 + rules.production_per_level * (b.get("level", 1) - 1)
 		match b.id:
 			"tax_office":
 				var tax: int = roundi(residents * 1 * eff * fear_mult * happy)
@@ -290,6 +405,29 @@ func advance_day() -> Array[String]:
 				if crit:
 					blood = mini(blood + 20, blood_cap())
 					report.append("대성공! 희귀 혈액형 (피 +20)")
+	# 2-1. 채집 구역: 공사에 쓰고 남은 일꾼이 정한 순서대로
+	for i in gatherers:
+		var key: String = gather_zones[i]
+		var pos := Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
+		match ground(pos):
+			"F":
+				material += rules.gather_forest_material
+				report.append("채집(숲): 자재 +%d" % rules.gather_forest_material)
+			"R":
+				material += rules.gather_rock_material
+				var ore: bool = rng.randf() < rules.gather_rock_ore_chance
+				if ore:
+					items["iron_ore"] = items.get("iron_ore", 0) + 1
+				report.append("채집(바위): 자재 +%d%s" % [rules.gather_rock_material, ", 철광석 +1" if ore else ""])
+			"H":
+				items["herb"] = items.get("herb", 0) + rules.gather_herb
+				report.append("채집(약초밭): 약초 +%d" % rules.gather_herb)
+			"M":
+				items["mushroom"] = items.get("mushroom", 0) + rules.gather_mushroom
+				var blood_mushroom: bool = fear >= rules.blood_mushroom_fear
+				if blood_mushroom:
+					blood = mini(blood + 2, blood_cap())
+				report.append("채집(버섯 동굴): 버섯 +%d%s" % [rules.gather_mushroom, ", 피버섯 (피 +2)" if blood_mushroom else ""])
 	# 3. 식량
 	var need: int = food_need()
 	if food >= need:
@@ -325,6 +463,13 @@ func advance_day() -> Array[String]:
 			change = rules.fatigue_lodging
 			lodging_left -= 1
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
+	# 7. 업그레이드 완료
+	for b in buildings:
+		if b.get("upgrading", false):
+			b.upgrading = false
+			b.level = b.get("level", 1) + 1
+			var data: BuildingData = building_data(b.id)
+			report.append("%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "")])
 	day += 1
 	return report
 
@@ -369,12 +514,13 @@ static func _key(pos: Vector2i) -> String:
 func to_dict() -> Dictionary:
 	var list: Array = []
 	for b in buildings:
-		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned})
+		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned,
+			"level": b.get("level", 1), "upgrading": b.get("upgrading", false)})
 	return {
 		"day": day, "stage": stage, "gold": gold, "material": material, "food": food, "blood": blood,
 		"residents": residents, "happiness": happiness, "fear": fear, "items": items.duplicate(),
 		"buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(),
-		"hunger_days": hunger_days, "next_uid": next_uid,
+		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 	}
 
 
@@ -385,9 +531,12 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 	for key: String in d.get("items", {}):
 		t.items[key] = int(d.items[key])
 	for b: Dictionary in d.get("buildings", []):
-		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned})
+		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned,
+			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false))})
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
+	for key in d.get("gather_zones", []):
+		t.gather_zones.append(String(key))
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
 	return t

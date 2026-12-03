@@ -62,6 +62,43 @@ func _run() -> void:
 	await _click(grid.global_position + Vector2(12.5, 7.5) * cs)
 	_check(scene._selected_uid == scene._t.buildings[0].uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
 
+	# 채집 구역: 버튼 → 숲 칸 클릭
+	var gather_button: Button = null
+	for child in bar.get_children():
+		if child is Button and child.text.begins_with("채집 구역"):
+			gather_button = child
+	await _click(gather_button.global_position + gather_button.size / 2.0)
+	var forest := Vector2i(-1, -1)
+	for y in 20:
+		for x in 20:
+			if forest.x < 0 and scene._t.ground(Vector2i(x, y)) == "F":
+				forest = Vector2i(x, y)
+	await _click(grid.global_position + (Vector2(forest) + Vector2(0.5, 0.5)) * cs)
+	_check(scene._t.gather_zones.size() == 1, "「채집 구역」 → 숲 클릭 → 채집 구역 1곳")
+	await _click(grid.global_position + Vector2(9.5, 9.5) * cs, MOUSE_BUTTON_RIGHT)
+
+	# 업그레이드 버튼: 사냥막을 지어 완공시킨 뒤 선택
+	scene._t.gold += 100
+	scene._t.material += 100
+	scene._t.place("hunting_lodge", Vector2i(12, 10))
+	scene._t.buildings[-1].days_left = 0
+	scene._refresh()
+	await _click(grid.global_position + Vector2(12.5, 10.5) * cs)
+	await process_frame
+	var up: Button = null
+	for child in scene._side.get_children():
+		if child is Button and child.text.begins_with("업그레이드"):
+			up = child
+	_check(up != null and up.disabled and up.text.contains("재료 부족"), "사냥막 선택 → 업그레이드 버튼 (가죽이 없어 잠김)")
+	scene._t.items["hide"] = 3
+	scene._refresh()
+	await process_frame
+	for child in scene._side.get_children():
+		if child is Button and child.text.begins_with("업그레이드"):
+			up = child
+	await _click(up.global_position + up.size / 2.0)
+	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 클릭 → 오늘 낮에 2레벨로")
+
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

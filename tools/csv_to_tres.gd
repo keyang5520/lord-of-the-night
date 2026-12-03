@@ -448,6 +448,22 @@ func _make_building(row: Dictionary) -> void:
 	building.effect_text = row.effect
 	building.needs_mana = int(row.needs_mana)
 	building.proto = row.proto == "true"
+	building.max_level = int(row.max_level)
+	if building.max_level > 1:
+		var levels: Array[Dictionary] = []
+		for column in ["upgrade_items_2", "upgrade_items_3"]:
+			var items: Dictionary = {}
+			for entry in _split(row[column]):
+				var parts: PackedStringArray = entry.split(":")
+				if parts.size() != 2 or not parts[1].is_valid_int():
+					_error("건물 %s: %s는 'id:개수' 형식 ('%s')" % [row.id, column, entry])
+					continue
+				if not _items.has(parts[0]):
+					_error("건물 %s: %s의 재료 '%s'가 items.csv에 없음" % [row.id, column, parts[0]])
+				items[parts[0]] = int(parts[1])
+			levels.append(items)
+		building.upgrade_items = levels
+		building.night_bonuses = PackedStringArray([row.night_bonus_2, row.night_bonus_3])
 	_save(building, "res://data/buildings/%s.tres" % building.id)
 
 

@@ -15,3 +15,12 @@ talent_slot = true
 fit_job = "scholar"
 effect_text = "영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막"
 needs_mana = 8
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 2,
+"herb": 3
+}, {
+"herb": 5,
+"silver_shard": 2
+}])
+night_bonuses = PackedStringArray("exp_10", "exp_20")

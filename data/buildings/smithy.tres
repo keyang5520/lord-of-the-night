@@ -15,3 +15,12 @@ fit_job = "blacksmith"
 fit_companion = "볼크"
 effect_text = "장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p"
 proto = true
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 2,
+"hide": 3
+}, {
+"ash_fur": 1,
+"silver_shard": 2
+}])
+night_bonuses = PackedStringArray("weapon_atk_1", "element_dmg_15")

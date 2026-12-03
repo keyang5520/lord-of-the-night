@@ -52,6 +52,8 @@ var loot: Dictionary = {}
 var party_level: float = 1.0
 ## 적 시야를 줄임 (칸): 리라가 사냥막에 있으면 1 (buildings.md 7-2)
 var sight_penalty: int = 0
+## 적 시야 배율: 사냥막 2레벨 0.9 (day-play.md 3장)
+var sight_scale: float = 1.0
 ## 오늘 밤 파티의 유닛 id (동료 능력 지점)
 var party_ids: Array[String] = []
 ## 1막 동안 남는 필드 상태 (런이 넘겨줌): "tower:<id>" 박쥐 탑 활성화, "open:<id>" 동료 능력으로 연 길
@@ -164,7 +166,7 @@ func sees_player(enemy: FieldEnemy) -> bool:
 	if not enemy.alive or in_brush(player) or in_brush(enemy.pos) or dark_walk_timer > 0.0:
 		return false
 	var to_player: Vector2 = Vector2(player - enemy.pos)
-	if to_player.length() > enemy.sight - sight_penalty + 0.5 or to_player == Vector2.ZERO:
+	if to_player.length() > enemy.sight * sight_scale - sight_penalty + 0.5 or to_player == Vector2.ZERO:
 		return false
 	var angle: float = rad_to_deg(Vector2(enemy.facing).angle_to(to_player))
 	if absf(angle) > rules.sight_angle_deg / 2.0 + 0.1:

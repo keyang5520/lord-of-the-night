@@ -10,3 +10,11 @@ size = Vector2i(2, 2)
 cost_material = 20
 effect_text = "동료 피로 하루 -30 (6명까지)"
 proto = true
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"hide": 2
+}, {
+"hide": 4,
+"silver_shard": 1
+}])
+night_bonuses = PackedStringArray("depart_fatigue_15", "battle_fatigue_5")

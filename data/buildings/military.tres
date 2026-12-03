@@ -15,3 +15,12 @@ talent_slot = true
 fit_job = "guard_captain"
 fit_companion = "가렛"
 effect_text = "보복 공격 방어 +30"
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"hide": 2,
+"iron_ore": 3
+}, {
+"iron_ore": 5,
+"powder": 2
+}])
+night_bonuses = PackedStringArray("def_plus_1", "counter_dmg_20")

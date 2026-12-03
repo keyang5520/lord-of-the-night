@@ -150,9 +150,12 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		boss_killed = true
 	_gain_exp(logic, encounter)
 	if is_field():
+		var list: Array[String] = night_bonuses()
+		var battle_fatigue: int = 5 if list.has("battle_fatigue_5") else _territory_rules().fatigue_battle
 		for unit in logic.units:
 			if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
-				fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + _territory_rules().fatigue_battle, 100)
+				fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + battle_fatigue, 100)
+		_post_battle_heal(logic, list)
 		return
 	battle_index += 1
 	if is_night_over():
@@ -186,6 +189,8 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 		return null
 	var level: int = level_for(encounter, i)
 	var data: UnitData = base.at_level(level)
+	if is_field():
+		_apply_stat_bonuses(data)
 	var list: Array[SkillData] = data.skills.duplicate()
 	for card_id: String in cards.get(base.id, []):
 		var card: SkillData = load_card(card_id)
@@ -193,6 +198,19 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 			list.append(card.upgraded_for(level))
 	data.skills = list
 	return data
+
+
+## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%, 발전소 최대 MP +10%
+func _apply_stat_bonuses(data: UnitData) -> void:
+	var list: Array[String] = night_bonuses()
+	if list.has("weapon_atk_1"):
+		data.attack += 1
+	if list.has("def_plus_1"):
+		data.defense += 1
+	if list.has("max_hp_10"):
+		data.max_hp = roundi(data.max_hp * 1.1)
+	if list.has("max_mp_10") and data.max_mp > 0:
+		data.max_mp = roundi(data.max_mp * 1.1)
 
 
 ## 런에서의 레벨: 경험치로 오른 레벨. 프로토타입 런은 한 밤 전투가 1~2번뿐이라 (정식 5~7번)
@@ -204,6 +222,20 @@ func level_for(encounter: EncounterData, i: int) -> int:
 
 func exp_to_next(level: int) -> int:
 	return level * _rules().exp_per_level
+
+
+## 전투 후 회복 (식당 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
+func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
+	if logic.get_result() != BattleLogic.Result.VICTORY:
+		return
+	for unit in logic.units:
+		if unit.team != BattleUnit.Team.PLAYER or unit.hp <= 0:
+			continue
+		var pct: int = 5 if list.has("post_heal_5") else 0
+		if not unit.data.is_lord:
+			pct += 10 if list.has("companion_heal_10") else (5 if list.has("companion_heal_5") else 0)
+		if pct > 0:
+			hp[unit.data.id] = mini(hp[unit.data.id] + floori(unit.data.max_hp * pct / 100.0), unit.data.max_hp)
 
 
 ## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP·MP 가득 (progression.md)
@@ -220,7 +252,11 @@ func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 			if encounter.party[i].id == id:
 				index = i
 		var level: int = level_for(encounter, index) if index >= 0 else levels.get(id, 1)
-		var total: int = exp.get(id, 0) + logic.exp_for(unit)
+		var gained: int = logic.exp_for(unit)
+		if is_field():
+			var list: Array[String] = night_bonuses()
+			gained = roundi(gained * (1.2 if list.has("exp_20") else (1.1 if list.has("exp_10") else 1.0)))
+		var total: int = exp.get(id, 0) + gained
 		while level < _rules().max_level and total >= exp_to_next(level):
 			total -= exp_to_next(level)
 			level += 1
@@ -339,6 +375,7 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int) -
 	encounter.enemy_slots = enemy_slots
 	encounter.enemy_level = enemy_level
 	encounter.enemy_first = initiative == FieldLogic.Initiative.ENEMY_FIRST
+	encounter.bonuses = PackedStringArray(night_bonuses())
 	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
 	var items: Array[ItemData] = []
 	var counts: PackedInt32Array = []
@@ -428,9 +465,10 @@ func depart() -> void:
 	if departed:
 		return
 	departed = true
+	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
 	for unit in tonight_party():
 		if not unit.is_lord:
-			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + _territory_rules().fatigue_departure, 100)
+			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + amount, 100)
 
 
 ## 영지에 넘길 동료 상태: 동료 id → {aptitude, level, fatigue, injured}
@@ -454,6 +492,16 @@ func run_day() -> Array[String]:
 	for unit_id: String in territory.companions:
 		fatigue[unit_id] = territory.companions[unit_id].fatigue
 	return last_report
+
+
+## 영지 건물 레벨로 켜진 밤 보너스 (day-play.md 3장 기둥 ①)
+func night_bonuses() -> Array[String]:
+	return territory.night_bonuses() if territory != null else []
+
+
+## 적 시야 배율: 사냥막 2레벨 -10%
+func enemy_sight_scale() -> float:
+	return 0.9 if night_bonuses().has("sight_minus_10") else 1.0
 
 
 ## 리라가 사냥막에 있으면 다음 밤 적 시야 -20% (buildings.md 7-2)

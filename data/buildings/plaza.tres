@@ -11,3 +11,12 @@ cost_gold = 20
 cost_material = 30
 unlock_stage = 2
 effect_text = "행복 +10 (한 번만). 반경 8칸 주거지 행복 +5. 공포 -5"
+max_level = 3
+upgrade_items = Array[Dictionary]([{
+"bone": 2,
+"herb": 2
+}, {
+"herb": 3,
+"silver_shard": 2
+}])
+night_bonuses = PackedStringArray("loyalty_1", "pair_bonus_15")
