@@ -22,3 +22,11 @@ ash_fur,잿빛 털,enemy,,passive,always,,,self,any,self,0,none,0,0,none,immune:
 hunger,굶주림,enemy,,passive,target_has,bleed,,self,any,self,0,none,0,0,none,drain,30,,,,,,,잿빛 송곳니 HP 50% 이하. 출혈 걸린 대상을 때리면 준 피해의 30% 흡혈
 ash_enrage,광폭화: 무리 부르기,enemy,,passive,round_from,15,,self,any,self,0,none,0,0,none,summon:wolf,4,,,,,,,15라운드부터 매 라운드 늑대 1마리 (자리가 있으면)
 ap_loan,행동력 대출,buffer,common,unique_skill,,,,ally_one,any,self,1,mp,10,0,none,ap_up:no_cap,2,,,ap_down:self,1,,,"핀치 고유. 다른 아군 행동력 +2 (턴당 +1 제한 예외), 핀치는 다음 턴 행동력 -1 (이자)"
+encourage,격려,buffer,common,active,,,,ally_one,any,self,1,mp,5,0,none,atk_up,15,,2,,,,,아군 1명 공격력 +15% (2턴)
+provoke,이리 와,warrior,common,active,,,,self,any,self,1,mp,5,0,none,taunt,,,1,def_up,2,,1,"도발 1턴, 방어력 +2"
+cleaver_frenzy,식칼 난도질,assassin,uncommon,unique_skill,,,,enemy_one,front,ranged,2,mp,10,0.5,physical,multi_hit,3,,,,,,,마르타 고유. 근접이지만 뒷줄도 노림 (range=ranged로 표현)
+drain_slash_lv4,흡혈 베기+,lord,,unique_skill,,,,enemy_one,front,melee,2,none,0,1.4,physical,drain,40,,,,,,,4레벨 강화: 흡혈 40%
+guard_ally_lv4,수호+,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,mp,10,0,none,cover,,,1,def_up:self,3,,1,4레벨 강화: 수호하는 동안 방어력 +3 (문서: 대신 맞을 때 방어력 +3)
+aimed_shot_lv4,조준 사격+,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,mp,10,1.8,physical,pierce,30,,,,,,,4레벨 강화: 방어 30% 무시
+ap_loan_lv4,행동력 대출+,buffer,common,unique_skill,,,,ally_one,any,self,1,mp,5,0,none,ap_up:no_cap,2,,,ap_down:self,1,,,4레벨 강화: MP 5
+cleaver_frenzy_lv4,식칼 난도질+,assassin,uncommon,unique_skill,,,,enemy_one,front,ranged,2,mp,10,0.5,physical,multi_hit,3,,,bleed,,30,,4레벨 강화: 출혈 30%

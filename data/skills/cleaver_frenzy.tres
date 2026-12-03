@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_oqqqt"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_mkl0y"]
+[ext_resource type="Resource" path="res://data/skills/cleaver_frenzy_lv4.tres" id="3_nr33a"]
+
+[sub_resource type="Resource" id="Resource_xwf1a"]
+script = ExtResource("1_oqqqt")
+effect = 24
+value = 3
+
+[resource]
+script = ExtResource("2_mkl0y")
+id = "cleaver_frenzy"
+display_name = "식칼 난도질"
+description = "적 1명 물리 원거리 공격 (배율 0.5) → 3번 연타"
+owner = "assassin"
+grade = 2
+kind = 2
+upgraded = ExtResource("3_nr33a")
+upgrade_level = 4
+ap_cost = 2
+cost_type = 1
+cost = 10
+usable_row = 1
+reach = 1
+power = 0.5
+effects = Array[ExtResource("1_oqqqt")]([SubResource("Resource_xwf1a")])

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_3svxh"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_xxcg0"]
+
+[sub_resource type="Resource" id="Resource_5b8jj"]
+script = ExtResource("1_3svxh")
+effect = 1
+value = 40
+
+[resource]
+script = ExtResource("2_xxcg0")
+id = "drain_slash_lv4"
+display_name = "흡혈 베기+"
+description = "적 1명 물리 근접 공격 (배율 1.4) → 준 피해의 40%만큼 HP 회복"
+owner = "lord"
+kind = 2
+ap_cost = 2
+usable_row = 1
+power = 1.4
+effects = Array[ExtResource("1_3svxh")]([SubResource("Resource_5b8jj")])

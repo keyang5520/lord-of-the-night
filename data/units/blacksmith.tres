@@ -1,13 +1,12 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
-[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_ig0gb"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_rpbt5"]
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_bixgt"]
-[ext_resource type="Resource" path="res://data/skills/hammer_stun.tres" id="4_gdlvi"]
-[ext_resource type="Resource" path="res://data/skills/guard_ally.tres" id="5_0i5o0"]
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_6vwuw"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ig0gb"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_rpbt5"]
+[ext_resource type="Resource" path="res://data/skills/guard_ally.tres" id="4_bixgt"]
 
 [resource]
-script = ExtResource("3_bixgt")
+script = ExtResource("3_rpbt5")
 id = "blacksmith"
 display_name = "대장장이"
 color = Color(0.45, 0.4, 0.35, 1)
@@ -16,7 +15,11 @@ max_mp = 50
 attack = 14
 defense = 6
 job = "warrior"
+hp_per_level = 7
+atk_per_level = 1
+def_per_level = 1.0
+mp_per_level = 3
 max_ap = 3
-basic_attack = ExtResource("1_ig0gb")
-skills = Array[ExtResource("2_rpbt5")]([ExtResource("4_gdlvi"), ExtResource("5_0i5o0")])
+basic_attack = ExtResource("1_6vwuw")
+skills = Array[ExtResource("2_ig0gb")]([ExtResource("4_bixgt")])
 reward_items = PackedStringArray()

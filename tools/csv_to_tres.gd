@@ -18,6 +18,7 @@ const COLORS: Dictionary = {
 	"blacksmith": Color(0.45, 0.4, 0.35),
 	"hunter": Color(0.3, 0.5, 0.3),
 	"tax_officer": Color(0.75, 0.65, 0.3),
+	"cook": Color(0.7, 0.35, 0.3),
 	"wolf": Color(0.45, 0.45, 0.5),
 	"bandit": Color(0.55, 0.4, 0.2),
 	"priest": Color(0.85, 0.8, 0.55),
@@ -28,8 +29,18 @@ const COLORS: Dictionary = {
 	"ash_fang": Color(0.35, 0.33, 0.35),
 }
 
-## 동료 MP 최대치 (battle.md 1장: 50 + 레벨당 3. 레벨은 아직 없음)
+## 동료 MP 최대치 (battle.md 1장: 50 + 레벨당 3)
 const COMPANION_MAX_MP: int = 50
+const COMPANION_MP_PER_LEVEL: int = 3
+## 레벨당 HP·공격력 성장: 전투 적성별 (progression.md 3장). 영주(피의 권능)는 HP +12
+const GROWTH_BY_APTITUDE: Dictionary = {"S": [10, 2], "A": [8, 2], "B": [7, 1], "C": [5, 1]}
+const LORD_GROWTH: Array = [12, 2]
+## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
+const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.0, "berserker": 0.5}
+const LORD_DEF_GROWTH: float = 0.5
+const DEFAULT_DEF_GROWTH: float = 1.0 / 3.0
+## 고유 스킬 강화판 id 접미사와 그 레벨 (progression.md 4장 고비 레벨)
+const UPGRADE_SUFFIXES: Dictionary = {"_lv4": 4, "_lv8": 8, "_lv12": 12}
 
 const ROWS: Dictionary = {"any": BattleTypes.Row.ANY, "front": BattleTypes.Row.FRONT, "back": BattleTypes.Row.BACK}
 ## 대상 (effects.md 2장). enemy_front 등 나머지 대상은 6단계(효과 부품)에서 추가
@@ -117,6 +128,7 @@ const EFFECTS: Dictionary = {
 	"flee_self": BattleTypes.Effect.FLEE_SELF,
 	"immune": BattleTypes.Effect.IMMUNE,
 	"element": BattleTypes.Effect.ELEMENT,
+	"pierce": BattleTypes.Effect.PIERCE,
 }
 ## "부품:대상" 형식으로 param이 꼭 있어야 하는 부품 (summon:wolf, immune:bleed, element:silver)
 const PARAM_REQUIRED: Array[String] = ["summon", "immune", "element"]
@@ -129,11 +141,11 @@ const DEFAULT_TURNS: Dictionary = {
 ## valueN이 꼭 있어야 하는 부품 (크기가 효과의 전부라서)
 const VALUE_REQUIRED: Array[String] = [
 	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "ap_down", "ap_up", "atk_up", "def_up", "regen",
-	"multi_hit", "summon", "cooldown",
+	"multi_hit", "summon", "cooldown", "pierce",
 ]
 ## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
 const PLANNED_EFFECTS: Array[String] = [
-	"damage", "pierce", "execute", "revive", "poison", "surrender", "phase_hp",
+	"damage", "execute", "revive", "poison", "surrender", "phase_hp",
 	"counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
 ]
 ## 효과 칸이 몇 묶음인가 (effect1~, effect2~)
@@ -160,6 +172,8 @@ var _skills: Dictionary = {}
 var _jobs: Dictionary = {}
 ## 적 id → UnitData (summon 부품이 찾는다)
 var _enemies: Dictionary = {}
+## companions.csv의 id → 전투 적성 (S~C)
+var _aptitudes: Dictionary = {}
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -184,8 +198,10 @@ func _build_all() -> void:
 	_make_basic_attacks()
 	for row in _read_csv("skills.csv"):
 		_make_skill(row)
+	_link_upgrades()
 	for row in _read_csv("companions.csv"):
 		_jobs[row.id] = row.job
+		_aptitudes[row.id] = row.battle_aptitude
 	for row in _read_csv("units.csv"):
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
@@ -415,6 +431,24 @@ func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 	return e
 
 
+## "<id>_lv4" 같은 강화판을 원래 스킬에 연결한다 (lv4 → lv8 → lv12 순서로 이어짐)
+func _link_upgrades() -> void:
+	for skill_id: String in _skills:
+		for suffix: String in UPGRADE_SUFFIXES:
+			if not skill_id.ends_with(suffix):
+				continue
+			var base_id: String = skill_id.trim_suffix(suffix)
+			# _lv8의 원래 스킬은 _lv4판 (있으면)
+			for lower: String in UPGRADE_SUFFIXES:
+				if UPGRADE_SUFFIXES[lower] < UPGRADE_SUFFIXES[suffix] and _skills.has(base_id + lower):
+					base_id += lower
+			if not _skills.has(base_id):
+				_error("스킬 %s: 강화할 원래 스킬 '%s'가 없음" % [skill_id, base_id])
+				continue
+			_skills[base_id].upgraded = _skills[skill_id]
+			_skills[base_id].upgrade_level = UPGRADE_SUFFIXES[suffix]
+
+
 ## summon:적id → 실제 적 데이터 연결 (적을 다 만든 뒤에)
 func _link_summons() -> void:
 	for skill: SkillData in _skills.values():
@@ -460,9 +494,18 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	else:
 		unit.is_lord = row.type == "lord"
 		unit.max_mp = COMPANION_MAX_MP if row.type == "companion" else 0
+		if unit.is_lord:
+			unit.hp_per_level = LORD_GROWTH[0]
+			unit.atk_per_level = LORD_GROWTH[1]
+			unit.def_per_level = LORD_DEF_GROWTH
 		if row.type == "companion":
 			if _jobs.has(row.id):
 				unit.job = _jobs[row.id]
+				var growth: Array = GROWTH_BY_APTITUDE.get(_aptitudes[row.id], [0, 0])
+				unit.hp_per_level = growth[0]
+				unit.atk_per_level = growth[1]
+				unit.def_per_level = DEF_GROWTH_BY_JOB.get(unit.job, DEFAULT_DEF_GROWTH)
+				unit.mp_per_level = COMPANION_MP_PER_LEVEL
 			else:
 				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)
@@ -570,6 +613,8 @@ func _describe_effect(e: SkillEffect) -> String:
 			return "%s 면역" % e.param
 		BattleTypes.Effect.ELEMENT:
 			return "%s 속성으로 공격" % e.param
+		BattleTypes.Effect.PIERCE:
+			return "방어력 %d%% 무시" % value
 		BattleTypes.Effect.CHARM:
 			return "%d턴 매혹 (제 편을 공격, 보스에게는 실패)" % turns
 		BattleTypes.Effect.STUN:

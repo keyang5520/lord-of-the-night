@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_q0lmo"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_rph1t"]
+
+[sub_resource type="Resource" id="Resource_g24lg"]
+script = ExtResource("1_q0lmo")
+effect = 18
+turns = 1
+
+[sub_resource type="Resource" id="Resource_0d20c"]
+script = ExtResource("1_q0lmo")
+effect = 17
+value = 2
+turns = 1
+
+[resource]
+script = ExtResource("2_rph1t")
+id = "provoke"
+display_name = "이리 와"
+description = "자신 → 도발 1턴 (적이 이 캐릭터만 노림) → 방어력 +2 1턴"
+owner = "warrior"
+grade = 1
+cost_type = 1
+cost = 5
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_q0lmo")]([SubResource("Resource_g24lg"), SubResource("Resource_0d20c")])

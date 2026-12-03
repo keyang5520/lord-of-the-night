@@ -18,6 +18,9 @@ extends Resource
 ## 조건 값: hp_below "50", round_from "15", target_has "bleed", party_has "beast"(세력), on_attack "lord"
 @export var trigger_value: String = ""
 @export var limit: BattleTypes.Limit = BattleTypes.Limit.NONE
+## 고유 스킬 강화판 (skills.csv의 "<id>_lv4" 행). upgrade_level 이상이면 이걸로 바뀐다
+@export var upgraded: SkillData
+@export var upgrade_level: int = 0
 
 @export_group("틀")
 ## 행동계수: 쓰는 데 드는 행동력
@@ -38,6 +41,13 @@ extends Resource
 @export_group("효과")
 ## 효과 부품 (최대 2개)
 @export var effects: Array[SkillEffect] = []
+
+
+## 이 레벨에서 실제로 쓰는 판 (강화가 여러 단계면 이어서 따라간다)
+func upgraded_for(lv: int) -> SkillData:
+	if upgraded != null and lv >= upgrade_level:
+		return upgraded.upgraded_for(lv)
+	return self
 
 
 func deals_damage() -> bool:

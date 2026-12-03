@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_yv6v2"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_pfq88"]
+
+[sub_resource type="Resource" id="Resource_a4ast"]
+script = ExtResource("1_yv6v2")
+effect = 26
+value = 30
+
+[resource]
+script = ExtResource("2_pfq88")
+id = "aimed_shot_lv4"
+display_name = "조준 사격+"
+description = "적 1명 물리 원거리 공격 (배율 1.8) → 방어력 30% 무시"
+owner = "archer"
+grade = 3
+kind = 2
+ap_cost = 2
+cost_type = 1
+cost = 10
+usable_row = 2
+reach = 1
+power = 1.8
+effects = Array[ExtResource("1_yv6v2")]([SubResource("Resource_a4ast")])

@@ -1,13 +1,12 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
-[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_f4o0l"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_wg0rw"]
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_gbnuf"]
-[ext_resource type="Resource" path="res://data/skills/aimed_shot.tres" id="4_3ry08"]
-[ext_resource type="Resource" path="res://data/skills/bleed_arrow.tres" id="5_gju3y"]
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_ihliy"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_f4o0l"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_wg0rw"]
+[ext_resource type="Resource" path="res://data/skills/aimed_shot.tres" id="4_gbnuf"]
 
 [resource]
-script = ExtResource("3_gbnuf")
+script = ExtResource("3_wg0rw")
 id = "hunter"
 display_name = "사냥꾼"
 color = Color(0.3, 0.5, 0.3, 1)
@@ -16,7 +15,11 @@ max_mp = 50
 attack = 16
 defense = 1
 job = "archer"
+hp_per_level = 8
+atk_per_level = 2
+def_per_level = 0.3333333333333333
+mp_per_level = 3
 max_ap = 3
-basic_attack = ExtResource("1_f4o0l")
-skills = Array[ExtResource("2_wg0rw")]([ExtResource("4_3ry08"), ExtResource("5_gju3y")])
+basic_attack = ExtResource("1_ihliy")
+skills = Array[ExtResource("2_f4o0l")]([ExtResource("4_gbnuf")])
 reward_items = PackedStringArray()

@@ -80,7 +80,8 @@ func _draw() -> void:
 
 	var x: float = PAD * 2 + SHAPE_SIZE
 	var width: float = size.x - x - PAD
-	_text(Vector2(x, 18), unit.get_display_name(), 15, Color.WHITE)
+	var title: String = unit.get_display_name() + (" Lv%d" % unit.data.level if unit.data.level > 1 else "")
+	_text(Vector2(x, 18), title, 15, Color.WHITE)
 	if is_current or unit.ap > 0:
 		_draw_ap_pips(Vector2(size.x - PAD, 12))
 	_bar(Rect2(x, 24, width, 8), unit.hp_ratio(), Color(0.8, 0.2, 0.2))

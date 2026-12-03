@@ -15,10 +15,10 @@ enum Cost { NONE, MP, HP_PCT }
 ## EVADE: 다음 공격 1번 무효, AP_UP: 이번 턴 행동력 +N (턴당 +1까지), REGEN: 턴마다 최대 HP N% 회복
 ## 적 전용 (effects.md 6-1): SUMMON 부르기(param=적 id, value=최대 수), COOLDOWN 재사용 대기 N턴,
 ## FLEE_SELF 전투에서 빠짐, IMMUNE 상태 면역(param=상태 id), MULTI_HIT 같은 대상 N번,
-## ELEMENT 공격 속성 바꾸기(param=속성 id)
+## ELEMENT 공격 속성 바꾸기(param=속성 id), PIERCE 방어력 N% 무시 (effects.md 3-1)
 enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
 	VULNERABLE, ARMOR_BREAK, AP_DOWN, AP_UP, ATK_UP, DEF_UP, TAUNT, REGEN,
-	SUMMON, COOLDOWN, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT }
+	SUMMON, COOLDOWN, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT, PIERCE }
 ## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
 enum Grade { NONE, COMMON, UNCOMMON, RARE, UNIQUE }
 ## active: 눌러서 쓰는 스킬, passive: 조건에 자동 발동, unique_skill: 캐릭터 고유 스킬 (풀 밖)

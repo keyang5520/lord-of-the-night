@@ -10,6 +10,10 @@ extends Resource
 @export var enemy_first: bool = false
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
+## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨
+@export var party_levels: PackedInt32Array = []
+## 파티원이 그 밤까지 얻어 장착한 스킬 카드 id ("hammer_stun|provoke"), 같은 순서. 고유 스킬은 UnitData에 이미 있음
+@export var party_cards: PackedStringArray = []
 @export var enemies: Array[UnitData] = []
 @export var enemy_slots: PackedInt32Array = []
 @export var items: Array[ItemData] = []

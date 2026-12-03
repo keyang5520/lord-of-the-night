@@ -1,16 +1,19 @@
 [gd_resource type="Resource" script_class="SkillData" format=3]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_ry6ji"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_lhrlh"]
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_lhrlh"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_rtyj2"]
+[ext_resource type="Resource" path="res://data/skills/aimed_shot_lv4.tres" id="3_hv722"]
 
 [resource]
-script = ExtResource("2_lhrlh")
+script = ExtResource("2_rtyj2")
 id = "aimed_shot"
 display_name = "조준 사격"
 description = "적 1명 물리 원거리 공격 (배율 1.8). 리라 고유"
 owner = "archer"
 grade = 3
 kind = 2
+upgraded = ExtResource("3_hv722")
+upgrade_level = 4
 ap_cost = 2
 cost_type = 1
 cost = 10

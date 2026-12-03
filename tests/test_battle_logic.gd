@@ -28,6 +28,8 @@ func _init() -> void:
 	_run("부품: 행동력 ±", _test_ap_up_down)
 	_run("부품: 도발", _test_taunt)
 	_run("핀치: 행동력 대출", _test_ap_loan)
+	_run("밤별 파티: 레벨·카드·고유 강화", _test_night_party)
+	_run("부품: 관통", _test_pierce)
 	_run("부품: 재생", _test_regen)
 	_run("매혹", _test_charm)
 	_run("회피·수호", _test_evade_and_cover)
@@ -44,7 +46,7 @@ func _init() -> void:
 	_run("적 의도 (예고)", _test_intent)
 	_run("조사", _test_josa)
 	_run("아이템·같은 적 이름", _test_items_and_names)
-	_run("실제 데이터로 자동 전투 (전투 8개)", _test_auto_battle_with_real_data)
+	_run("실제 데이터로 자동 전투 (밤별 전투 10개)", _test_auto_battle_with_real_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -514,6 +516,49 @@ func _test_ap_loan() -> void:
 	_check(pinch.ap == 2 and not pinch.has_status(BattleTypes.Status.AP_DOWN), "다음 아군 턴 핀치 행동력 3 − 1 = 2 (%d)" % pinch.ap)
 
 
+func _member(encounter: EncounterData, id: String) -> UnitData:
+	for i in encounter.party.size():
+		if encounter.party[i].id == id:
+			return BattleLogic.party_member(encounter, i)
+	return null
+
+
+func _skill_ids(data: UnitData) -> Array[String]:
+	var ids: Array[String] = []
+	for skill in data.skills:
+		ids.append(skill.id)
+	return ids
+
+
+func _test_night_party() -> void:
+	var night1: EncounterData = load("res://data/encounters/stage1_01.tres")
+	var lord1: UnitData = _member(night1, "lord")
+	_check(lord1.level == 1 and _skill_ids(lord1) == ["drain_slash", "blood_armor"], "1일 밤 영주: 1레벨, 고유 스킬 2개만 (%s)" % ", ".join(_skill_ids(lord1)))
+
+	var boss: EncounterData = load("res://data/encounters/stage1_10.tres")
+	var lord: UnitData = _member(boss, "lord")
+	_check(lord.level == 4 and lord.max_hp == 150 + 12 * 3 and lord.attack == 20 + 2 * 3 and lord.defense == 3 + 1,
+		"8일 보름 영주 4레벨: HP 186, 공격 26, 방어 4 (실제 %d/%d/%d)" % [lord.max_hp, lord.attack, lord.defense])
+	_check(_skill_ids(lord) == ["drain_slash_lv4", "blood_armor", "charm_eye"], "고유 흡혈 베기 4레벨 강화 + 카드 매혹의 눈 (%s)" % ", ".join(_skill_ids(lord)))
+	var volk: UnitData = _member(boss, "blacksmith")
+	_check(volk.max_hp == 140 + 7 * 3 and volk.attack == 14 + 3 and volk.defense == 6 + 3 and volk.max_mp == 50 + 9,
+		"볼크(B·전사) 4레벨: HP 161, 공격 17, 방어 9, MP 59 (실제 %d/%d/%d/%d)" % [volk.max_hp, volk.attack, volk.defense, volk.max_mp])
+	_check(_skill_ids(volk) == ["guard_ally_lv4", "hammer_stun", "provoke"], "볼크: 수호+ + 카드 2장 (%s)" % ", ".join(_skill_ids(volk)))
+	var pinch: UnitData = _member(boss, "tax_officer")
+	_check(pinch.defense == 1 + 1 and pinch.max_hp == 75 + 15, "핀치(C) 4레벨: 방어 +1/3레벨 → 2, HP 90 (실제 %d/%d)" % [pinch.defense, pinch.max_hp])
+	var marta: UnitData = _member(boss, "cook")
+	_check(marta != null and _skill_ids(marta) == ["cleaver_frenzy_lv4"], "마르타: 식칼 난도질+ (카드 없음)")
+	_check(load("res://data/units/lord.tres").level == 1, "원본 데이터는 그대로 1레벨")
+
+
+func _test_pierce() -> void:
+	var me := _unit(P, 0, _data("나", 100, 20, 0))
+	var foe := _unit(E, 0, _data("방어10", 500, 1, 10))
+	var logic := _logic([me, foe])
+	logic.use_skill(me, _skill({"effect": BattleTypes.Effect.PIERCE, "effect_value": 30}), foe)
+	_check(foe.hp == 500 - 13, "방어 30%% 무시: 20 − 7 = 13 (실제 %d)" % (500 - foe.hp))
+
+
 func _test_taunt() -> void:
 	var volk := _unit(P, 1, _data("볼크", 200, 5, 0))
 	var lord := _unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true}))
@@ -863,7 +908,7 @@ func _test_josa() -> void:
 
 ## 실제 data/ 전투 6개(battle.md 12장)를 양쪽 다 AI로 싸워서 끝나는지 본다 (밸런스 감 잡기용)
 func _test_auto_battle_with_real_data() -> void:
-	var expected: Array = [[2, 1], [2, 2], [2, 2], [3, 2], [3, 3], [4, 4], [3, 5], [3, 3]]
+	var expected: Array = [[2, 1], [2, 2], [2, 2], [3, 2], [3, 3], [4, 4], [5, 4], [5, 4], [5, 4], [5, 3]]
 	for i in expected.size():
 		var encounter: EncounterData = load("res://data/encounters/stage1_%02d.tres" % (i + 1))
 		var sizes_ok: bool = encounter != null and encounter.party.size() == expected[i][0] and encounter.enemies.size() == expected[i][1]

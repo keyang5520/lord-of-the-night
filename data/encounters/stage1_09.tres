@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+[ext_resource type="Resource" path="res://data/units/blacksmith.tres" id="p_blacksmith"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/units/cook.tres" id="p_cook"]
+[ext_resource type="Resource" path="res://data/units/hunter.tres" id="p_hunter"]
+[ext_resource type="Resource" path="res://data/units/tax_officer.tres" id="p_tax_officer"]
+[ext_resource type="Resource" path="res://data/enemies/bandit.tres" id="e_bandit"]
+[ext_resource type="Resource" path="res://data/enemies/bandit_archer.tres" id="e_bandit_archer"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e_wolf"]
+[ext_resource type="Resource" path="res://data/items/potion_small.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i2"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+
+[resource]
+script = ExtResource("1_s")
+title = "9. [7일 밤] 도적 야영지"
+lesson = "적 4명 혼합, 도발로 지키기 · 3레벨, 카드 4장"
+enemy_first = true
+party = Array[ExtResource("2_u")]([ExtResource("p_blacksmith"), ExtResource("p_lord"), ExtResource("p_cook"), ExtResource("p_hunter"), ExtResource("p_tax_officer")])
+party_slots = PackedInt32Array(0, 1, 2, 3, 4)
+party_levels = PackedInt32Array(3, 3, 3, 3, 3)
+party_cards = PackedStringArray("hammer_stun", "charm_eye", "", "bleed_arrow", "encourage")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_bandit"), ExtResource("e_bandit"), ExtResource("e_wolf"), ExtResource("e_bandit_archer")])
+enemy_slots = PackedInt32Array(0, 1, 2, 3)
+items = Array[ExtResource("3_i")]([ExtResource("i1"), ExtResource("i2")])
+item_counts = PackedInt32Array(4, 1)
+rules = ExtResource("r1")

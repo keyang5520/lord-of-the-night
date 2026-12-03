@@ -47,7 +47,7 @@ var _side_active: bool = false
 static func from_encounter(encounter: EncounterData) -> BattleLogic:
 	var list: Array[BattleUnit] = []
 	for i in encounter.party.size():
-		list.append(BattleUnit.new(encounter.party[i], BattleUnit.Team.PLAYER, encounter.party_slots[i]))
+		list.append(BattleUnit.new(party_member(encounter, i), BattleUnit.Team.PLAYER, encounter.party_slots[i]))
 	for i in encounter.enemies.size():
 		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)
@@ -56,6 +56,22 @@ static func from_encounter(encounter: EncounterData) -> BattleLogic:
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
 	return logic
+
+
+## 전투에 나가는 파티원 i: 그 밤의 레벨 + 장착한 스킬 카드
+static func party_member(encounter: EncounterData, i: int) -> UnitData:
+	var level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
+	var data: UnitData = encounter.party[i].at_level(level)
+	if i < encounter.party_cards.size():
+		var list: Array[SkillData] = data.skills.duplicate()
+		for card_id in encounter.party_cards[i].split("|", false):
+			var card: SkillData = load("res://data/skills/%s.tres" % card_id.strip_edges())
+			if card == null:
+				push_error("%s: 없는 스킬 카드 '%s'" % [encounter.title, card_id])
+				continue
+			list.append(card.upgraded_for(level))
+		data.skills = list
+	return data
 
 
 ## 같은 데이터의 유닛이 둘 이상이면 이름 뒤에 A, B, C…
@@ -882,7 +898,12 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
 	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
-	raw = maxf(raw - defense_of(victim), raw * rules.min_damage_ratio)
+	var defense: float = defense_of(victim)
+	var pierce: SkillEffect = skill.get_effect(BattleTypes.Effect.PIERCE)
+	if pierce != null and defense > 0:
+		defense *= 1.0 - pierce.value / 100.0
+		notes.append("방어 %d%% 무시" % pierce.value)
+	raw = maxf(raw - defense, raw * rules.min_damage_ratio)
 	# ④ 피해 감소는 뺄셈 다음에 곱으로
 	if victim.defending:
 		raw *= rules.defend_multiplier

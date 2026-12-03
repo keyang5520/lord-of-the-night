@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_a0bbv"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_uafs3"]
+
+[sub_resource type="Resource" id="Resource_qp3u7"]
+script = ExtResource("1_a0bbv")
+effect = 24
+value = 3
+
+[sub_resource type="Resource" id="Resource_ls0vd"]
+script = ExtResource("1_a0bbv")
+effect = 6
+chance = 0.3
+turns = 3
+
+[resource]
+script = ExtResource("2_uafs3")
+id = "cleaver_frenzy_lv4"
+display_name = "식칼 난도질+"
+description = "적 1명 물리 원거리 공격 (배율 0.5) → 3번 연타 → 출혈 3턴 (확률 30%)"
+owner = "assassin"
+grade = 2
+kind = 2
+ap_cost = 2
+cost_type = 1
+cost = 10
+usable_row = 1
+reach = 1
+power = 0.5
+effects = Array[ExtResource("1_a0bbv")]([SubResource("Resource_qp3u7"), SubResource("Resource_ls0vd")])

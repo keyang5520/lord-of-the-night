@@ -12,6 +12,13 @@ extends Resource
 @export var defense: int = 0
 ## 직업 id (companions.csv의 job: warrior, archer …). 영주·적은 빈 값
 @export var job: String = ""
+## 레벨 (at_level()로 만든 사본만 2 이상)
+@export var level: int = 1
+## 레벨당 성장 (progression.md 3장, 방어력은 battle.md 2장). 방어력은 소수 누적 후 버림 (1/3 → 3레벨마다 +1)
+@export var hp_per_level: int = 0
+@export var atk_per_level: int = 0
+@export var def_per_level: float = 0.0
+@export var mp_per_level: int = 0
 ## 한 턴에 쓸 수 있는 행동력
 @export var max_ap: int = 2
 ## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버
@@ -40,3 +47,20 @@ extends Resource
 ## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 혈창고로)
 @export var reward_blood: int = 0
 @export var reward_items: PackedStringArray = []
+
+
+## 이 레벨의 사본: 능력치 성장 + 고비 레벨에 도달한 고유 스킬은 강화판으로 (progression.md 4장)
+func at_level(new_level: int) -> UnitData:
+	var copy: UnitData = duplicate()
+	var gained: int = maxi(new_level, 1) - 1
+	copy.level = maxi(new_level, 1)
+	copy.max_hp = max_hp + hp_per_level * gained
+	copy.attack = attack + atk_per_level * gained
+	copy.defense = defense + floori(def_per_level * gained + 0.0001)
+	if max_mp > 0:
+		copy.max_mp = max_mp + mp_per_level * gained
+	var list: Array[SkillData] = []
+	for skill in skills:
+		list.append(skill.upgraded_for(copy.level))
+	copy.skills = list
+	return copy

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_j5tbo"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_1d6jm"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_cvy7h"]
+[ext_resource type="Resource" path="res://data/skills/cleaver_frenzy.tres" id="4_fv5r6"]
+
+[resource]
+script = ExtResource("3_cvy7h")
+id = "cook"
+display_name = "마르타"
+color = Color(0.7, 0.35, 0.3, 1)
+max_hp = 95
+max_mp = 50
+attack = 17
+defense = 2
+job = "assassin"
+hp_per_level = 7
+atk_per_level = 1
+def_per_level = 0.3333333333333333
+mp_per_level = 3
+max_ap = 3
+basic_attack = ExtResource("1_j5tbo")
+skills = Array[ExtResource("2_1d6jm")]([ExtResource("4_fv5r6")])
+reward_items = PackedStringArray()
