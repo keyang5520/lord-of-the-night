@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_1yna8"]
+
+[resource]
+script = ExtResource("1_1yna8")
+id = "gossip_maid"
+display_name = "수다쟁이 하녀"
+tags = PackedStringArray("trade")
+role = "동료"
+effect_text = "소문 수집 파견 대성공 확률 2배. 다음 낮 사건 1개 미리 보기"

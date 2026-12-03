@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_miijx"]
+
+[resource]
+script = ExtResource("1_miijx")
+id = "lord_of_thirst"
+display_name = "갈증의 군주"
+kind = 1
+grade = 3
+tags = PackedStringArray("blood")
+role = "영주"
+effect_text = "영지 혈창고의 피 100마다 영주 공격력 +3%"
+proto = true

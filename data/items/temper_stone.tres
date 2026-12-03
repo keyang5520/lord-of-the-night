@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_5jloj"]
+
+[resource]
+script = ExtResource("1_5jloj")
+id = "temper_stone"
+display_name = "강화석"
+description = "장비 +1"
+kind = 2
+use_in = PackedStringArray("smithy")
+effect = "equip_upgrade"
+value = 1
+price = 50

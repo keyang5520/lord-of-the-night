@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_fe10u"]
+
+[resource]
+script = ExtResource("1_fe10u")
+id = "poison_flask"
+display_name = "독병"
+description = "지하 연구실 (버섯 2)"
+use_in = PackedStringArray("battle")
+effect = "poison"
+value = 4

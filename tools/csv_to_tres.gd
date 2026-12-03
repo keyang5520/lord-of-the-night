@@ -1,5 +1,6 @@
 extends SceneTree
-## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기. (skills, units, enemies, items)
+## 기획 수치표(docs/data/*.csv) → 게임 데이터(data/*.tres) 변환기.
+## (skills, units, enemies, items, buildings, cards, equipment)
 ## skills.csv 형식은 effects.md 6장 (효과 2묶음, 발동 조건, owner=직업)
 ## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies, data/items가 다시 만들어진다.
 ## (웹으로 치면 스키마/시드 생성 스크립트)
@@ -164,7 +165,36 @@ const AIS: Dictionary = {
 const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTypes.Tier.ELITE, "boss": BattleTypes.Tier.BOSS}
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
-const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items"]
+const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
+	"res://data/buildings", "res://data/cards", "res://data/equipment"]
+## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
+const RARITIES: Dictionary = {
+	"common": BattleTypes.Grade.COMMON,
+	"uncommon": BattleTypes.Grade.UNCOMMON,
+	"rare": BattleTypes.Grade.RARE,
+	"unique": BattleTypes.Grade.UNIQUE,
+}
+const ITEM_KINDS: Dictionary = {
+	"consumable": ItemData.Kind.CONSUMABLE,
+	"material": ItemData.Kind.MATERIAL,
+	"upgrade": ItemData.Kind.UPGRADE,
+	"valuable": ItemData.Kind.VALUABLE,
+}
+const ITEM_PLACES: Array[String] = ["battle", "field", "territory", "smithy", "shop"]
+const CARD_KINDS: Dictionary = {"day": CardData.Kind.DAY, "night": CardData.Kind.NIGHT}
+## 특성화 카드 태그 (cards.md)
+const CARD_TAGS: Array[String] = ["blood", "fear", "trade", "defense", "night", "kin"]
+const EQUIP_SLOTS: Dictionary = {
+	"weapon": EquipmentData.Slot.WEAPON,
+	"armor": EquipmentData.Slot.ARMOR,
+	"accessory": EquipmentData.Slot.ACCESSORY,
+}
+const EQUIP_GROUPS: Dictionary = {
+	"weapon": ["melee", "ranged", "magic"],
+	"armor": ["light", "heavy"],
+	"accessory": [""],
+}
+const EQUIP_SOURCES: Array[String] = ["smithy", "chest", "boss"]
 
 var _errors: int = 0
 var _skills: Dictionary = {}
@@ -174,6 +204,8 @@ var _jobs: Dictionary = {}
 var _enemies: Dictionary = {}
 ## companions.csv의 id → 전투 적성 (S~C)
 var _aptitudes: Dictionary = {}
+## items.csv의 id → ItemData (장비 재료 검사용)
+var _items: Dictionary = {}
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -209,6 +241,12 @@ func _build_all() -> void:
 	_link_summons()
 	for row in _read_csv("items.csv"):
 		_make_item(row)
+	for row in _read_csv("buildings.csv"):
+		_make_building(row)
+	for row in _read_csv("cards.csv"):
+		_make_card(row)
+	for row in _read_csv("equipment.csv"):
+		_make_equipment(row)
 
 
 func _write_all(stale: Array[String]) -> void:
@@ -343,34 +381,120 @@ func _make_skill(row: Dictionary) -> void:
 	_skills[skill.id] = skill
 
 
-## 전투용 소모품 중 프로토타입 대상(proto=true)만 만든다
+## 아이템 전부. 전투 효과는 지금 처리할 수 있는 것(heal_hp, heal_hp_pct, restore_mp)만 battle_ready
 func _make_item(row: Dictionary) -> void:
-	if row.kind != "consumable" or row.proto != "true" or not "battle" in _split(row.use_in):
-		return
 	var item := ItemData.new()
 	item.id = row.id
 	item.display_name = row.name
+	item.kind = _lookup(ITEM_KINDS, row.kind, "kind", row.id)
+	var places := PackedStringArray(_split(row.use_in))
+	for place in places:
+		if not place in ITEM_PLACES:
+			_error("아이템 %s: use_in 값 '%s'을 모름" % [row.id, place])
+	item.use_in = places
+	item.effect = row.effect
+	item.value = int(row.value)
+	item.price = int(row.price)
+	item.proto = row.proto == "true"
 	item.self_only = row.target == "self"
-	match row.effect:
-		"heal_hp":
-			item.heal = int(row.value)
-			item.description = "아군 1명 HP %d 회복" % item.heal
-		"restore_mp":
-			item.mp_restore = int(row.value)
-			item.description = "아군 1명 MP %d 회복" % item.mp_restore
-		"heal_hp_pct":
-			item.heal_hp_pct = int(row.value)
-			item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
-			# 영주 전용 여부는 items.csv에 열이 없어 note로 판단한다
-			if row.note.begins_with("영주 전용"):
-				item.lord_only = true
-				item.description = "영주 전용. " + item.description
-		_:
-			_error("아이템 %s: 전투에서 아직 지원하지 않는 effect '%s'" % [row.id, row.effect])
-			return
-	if int(row.ap_cost) != 1:
-		_error("아이템 %s: 행동계수는 지금 1만 지원" % row.id)
+	# 영주 전용 여부는 items.csv에 열이 없어 note로 판단한다
+	item.lord_only = row.note.begins_with("영주 전용")
+	item.description = row.note
+	if item.kind == ItemData.Kind.CONSUMABLE and "battle" in places:
+		item.battle_ready = int(row.ap_cost) == 1
+		match row.effect:
+			"heal_hp":
+				item.heal = item.value
+				item.description = "아군 1명 HP %d 회복" % item.heal
+			"restore_mp":
+				item.mp_restore = item.value
+				item.description = "아군 1명 MP %d 회복" % item.mp_restore
+			"heal_hp_pct":
+				item.heal_hp_pct = item.value
+				item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
+			_:
+				item.battle_ready = false
+		if item.lord_only and item.battle_ready:
+			item.description = "영주 전용. " + item.description
+	_items[item.id] = item
 	_save(item, "res://data/items/%s.tres" % item.id)
+
+
+func _make_building(row: Dictionary) -> void:
+	var building := BuildingData.new()
+	building.id = row.id
+	building.display_name = row.name
+	var size: PackedStringArray = row.size.split("x")
+	if size.size() != 2 or not size[0].is_valid_int() or not size[1].is_valid_int():
+		_error("건물 %s: size는 '2x2' 형식 ('%s')" % [row.id, row.size])
+	else:
+		building.size = Vector2i(int(size[0]), int(size[1]))
+	building.cost_gold = int(row.cost_gold)
+	building.cost_material = int(row.cost_material)
+	building.cost_blood = int(row.cost_blood)
+	building.build_days = int(row.build_days)
+	building.unlock_stage = int(row.unlock_stage)
+	if building.unlock_stage < 1 or building.unlock_stage > 3:
+		_error("건물 %s: unlock_stage는 1~3" % row.id)
+	building.talent_slot = row.talent_slot == "true"
+	building.fit_job = row.fit_job
+	building.fit_companion = row.fit_companion
+	# fit_job에는 맞는 동료 id(cook = 마르타)가 들어간다. 동료 명단에 없으면 2막 인재 직업(농부·학자 …)으로 보고 알림만
+	if row.fit_job != "" and not _jobs.has(row.fit_job):
+		print("  (참고) 건물 %s: fit_job '%s'는 아직 없는 인재 (2막)" % [row.id, row.fit_job])
+	building.effect_text = row.effect
+	building.needs_mana = int(row.needs_mana)
+	building.proto = row.proto == "true"
+	_save(building, "res://data/buildings/%s.tres" % building.id)
+
+
+func _make_card(row: Dictionary) -> void:
+	var card := CardData.new()
+	card.id = row.id
+	card.display_name = row.name
+	card.kind = _lookup(CARD_KINDS, row.kind, "kind", row.id)
+	card.grade = _lookup(RARITIES, row.rarity, "rarity", row.id)
+	var tags := PackedStringArray(_split(row.tags))
+	for tag in tags:
+		if not tag in CARD_TAGS:
+			_error("카드 %s: 모르는 태그 '%s'" % [row.id, tag])
+	card.tags = tags
+	card.role = row.role
+	card.effect_text = row.effect
+	card.proto = row.proto == "true"
+	_save(card, "res://data/cards/%s.tres" % card.id)
+
+
+func _make_equipment(row: Dictionary) -> void:
+	var equip := EquipmentData.new()
+	equip.id = row.id
+	equip.display_name = row.name
+	equip.slot = _lookup(EQUIP_SLOTS, row.slot, "slot", row.id)
+	if not row.group in EQUIP_GROUPS.get(row.slot, []):
+		_error("장비 %s: %s의 group은 %s 중 하나 ('%s')" % [row.id, row.slot, EQUIP_GROUPS.get(row.slot, []), row.group])
+	equip.group = row.group
+	equip.tier = int(row.tier)
+	equip.grade = _lookup(RARITIES, row.grade, "grade", row.id)
+	equip.attack = int(row.atk)
+	equip.hp = int(row.hp)
+	equip.defense = int(row.def)
+	equip.mp = int(row.mp)
+	equip.option = row.option
+	if not row.source in EQUIP_SOURCES:
+		_error("장비 %s: source 값 '%s'을 모름" % [row.id, row.source])
+	equip.source = row.source
+	equip.cost_gold = int(row.cost_gold)
+	var materials: Dictionary = {}
+	for entry in _split(row.cost_materials):
+		var parts: PackedStringArray = entry.split(":")
+		if parts.size() != 2 or not parts[1].is_valid_int():
+			_error("장비 %s: 재료는 'id:개수' 형식 ('%s')" % [row.id, entry])
+			continue
+		if not _items.has(parts[0]):
+			_error("장비 %s: 재료 '%s'가 items.csv에 없음" % [row.id, parts[0]])
+		materials[parts[0]] = int(parts[1])
+	equip.cost_materials = materials
+	_save(equip, "res://data/equipment/%s.tres" % equip.id)
 
 
 ## 패시브는 발동 조건이 있어야 하고, 액티브는 없어야 한다. 조건 값도 검사

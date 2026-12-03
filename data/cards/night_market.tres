@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_2r1ce"]
+
+[resource]
+script = ExtResource("1_2r1ce")
+id = "night_market"
+display_name = "밤의 시장"
+grade = 2
+tags = PackedStringArray("trade", "night")
+role = "세금"
+effect_text = "밤 동안에도 징세소가 금화를 걷음 (하루 세금 +50%)"
+proto = true

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_sktji"]
+
+[resource]
+script = ExtResource("1_sktji")
+id = "spire_of_dread"
+display_name = "공포의 첨탑"
+grade = 3
+tags = PackedStringArray("fear", "defense")
+role = "방어"
+effect_text = "공포 1당 보복 피해 -0.5%"
+proto = true

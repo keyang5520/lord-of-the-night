@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_5cf80"]
+
+[resource]
+script = ExtResource("1_5cf80")
+id = "tax_office"
+display_name = "징세소"
+size = Vector2i(2, 2)
+cost_material = 25
+talent_slot = true
+fit_job = "tax_officer"
+fit_companion = "핀치"
+effect_text = "주민 1명당 하루 금화 1"
+proto = true

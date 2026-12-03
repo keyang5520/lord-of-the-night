@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_dlmn6"]
+
+[resource]
+script = ExtResource("1_dlmn6")
+id = "night_noble"
+display_name = "밤의 귀족"
+kind = 1
+grade = 3
+tags = PackedStringArray("night")
+role = "영주"
+effect_text = "보름달 전투에서 영주 공격력 +10%. 행동력 이월 상한 +1"

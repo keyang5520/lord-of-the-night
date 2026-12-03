@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_cb3da"]
+
+[resource]
+script = ExtResource("1_cb3da")
+id = "hospital"
+display_name = "병원"
+size = Vector2i(3, 3)
+cost_gold = 20
+cost_material = 40
+build_days = 2
+unlock_stage = 2
+talent_slot = true
+fit_job = "priest"
+fit_companion = "아벨"
+effect_text = "부상 회복 2배. 주민 행복 +3"

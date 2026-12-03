@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_tvnws"]
+
+[resource]
+script = ExtResource("1_tvnws")
+id = "wolf_tooth"
+display_name = "늑대 이빨 목걸이"
+slot = 2
+option = "bleed_target_damage_10"
+source = "chest"

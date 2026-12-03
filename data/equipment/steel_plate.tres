@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_6srkh"]
+
+[resource]
+script = ExtResource("1_6srkh")
+id = "steel_plate"
+display_name = "강철 판갑"
+slot = 1
+group = "heavy"
+tier = 2
+hp = 20
+defense = 4
+source = "smithy"
+cost_gold = 70
+cost_materials = {
+"iron_ore": 5
+}

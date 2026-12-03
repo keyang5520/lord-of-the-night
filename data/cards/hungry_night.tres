@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_2te7x"]
+
+[resource]
+script = ExtResource("1_2te7x")
+id = "hungry_night"
+display_name = "굶주린 밤"
+kind = 1
+tags = PackedStringArray("blood")
+role = "영주"
+effect_text = "그날 밤 첫 전투 영주 공격력 +15%"

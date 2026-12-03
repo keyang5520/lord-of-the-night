@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_mwnf1"]
+
+[resource]
+script = ExtResource("1_mwnf1")
+id = "night_march"
+display_name = "밤의 행군"
+kind = 1
+grade = 2
+tags = PackedStringArray("night")
+role = "파티"
+effect_text = "선제·기습 전투 첫 턴 파티 전원 행동력 +1"

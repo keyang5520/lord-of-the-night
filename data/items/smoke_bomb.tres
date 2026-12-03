@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_f4g3k"]
+
+[resource]
+script = ExtResource("1_f4g3k")
+id = "smoke_bomb"
+display_name = "연막탄"
+description = "보스전 불가"
+use_in = PackedStringArray("battle")
+effect = "escape_100"
+price = 40
+self_only = true

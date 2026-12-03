@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_2knvx"]
+
+[resource]
+script = ExtResource("1_2knvx")
+id = "antidote_herb"
+display_name = "정화약"
+description = "출혈·화상·독·약화·취약 해제 (2026-12-03 해독초에서 이름 변경)"
+use_in = PackedStringArray("battle", "field")
+effect = "cleanse"
+price = 15

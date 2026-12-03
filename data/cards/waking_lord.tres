@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_6r4je"]
+
+[resource]
+script = ExtResource("1_6r4je")
+id = "waking_lord"
+display_name = "깨어 있는 영주"
+grade = 4
+tags = PackedStringArray("night")
+role = "건설"
+effect_text = "매일 건설 1개 즉시 완료. 동료 파견 칸 +1"

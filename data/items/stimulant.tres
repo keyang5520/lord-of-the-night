@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_qlgyx"]
+
+[resource]
+script = ExtResource("1_qlgyx")
+id = "stimulant"
+display_name = "각성제"
+description = "피로 -20. 다음 날 피로 +10"
+use_in = PackedStringArray("field")
+effect = "fatigue_minus"
+value = 20
+price = 35

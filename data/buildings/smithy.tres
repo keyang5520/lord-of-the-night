@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_vkak3"]
+
+[resource]
+script = ExtResource("1_vkak3")
+id = "smithy"
+display_name = "대장간"
+size = Vector2i(3, 3)
+cost_gold = 20
+cost_material = 50
+build_days = 2
+talent_slot = true
+fit_job = "blacksmith"
+fit_companion = "볼크"
+effect_text = "장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p"
+proto = true

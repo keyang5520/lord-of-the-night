@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_2flf8"]
+
+[resource]
+script = ExtResource("1_2flf8")
+id = "steel_bow"
+display_name = "강철 활"
+group = "ranged"
+tier = 2
+attack = 6
+source = "smithy"
+cost_gold = 90
+cost_materials = {
+"hide": 2,
+"iron_ore": 3
+}

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_irsuw"]
+
+[resource]
+script = ExtResource("1_irsuw")
+id = "gold_tooth_shard"
+display_name = "금니 조각"
+description = "바르그 보스 재료. 3레벨 업그레이드"
+kind = 1
+use_in = PackedStringArray("territory")

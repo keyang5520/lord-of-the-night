@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_fj52w"]
+
+[resource]
+script = ExtResource("1_fj52w")
+id = "barracks_rest"
+display_name = "숙소"
+size = Vector2i(2, 2)
+cost_material = 20
+effect_text = "동료 피로 하루 -30 (6명까지)"
+proto = true

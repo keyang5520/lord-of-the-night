@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_qtcrj"]
+
+[resource]
+script = ExtResource("1_qtcrj")
+id = "blood_ring"
+display_name = "피 맺힌 반지"
+slot = 2
+grade = 3
+option = "drain_plus_15"
+source = "chest"

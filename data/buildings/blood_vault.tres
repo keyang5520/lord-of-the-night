@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_3yvkv"]
+
+[resource]
+script = ExtResource("1_3yvkv")
+id = "blood_vault"
+display_name = "혈창고"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_material = 30
+talent_slot = true
+fit_job = "alchemist"
+fit_companion = "오스릭"
+effect_text = "피 상한 +100. 주민 10명당 하루 피 2. 피 주머니 제작. 오스릭 배치 시 물약 제작"
+proto = true

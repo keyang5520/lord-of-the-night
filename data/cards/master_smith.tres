@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_r0y5n"]
+
+[resource]
+script = ExtResource("1_r0y5n")
+id = "master_smith"
+display_name = "숙련 대장장이"
+tags = PackedStringArray("defense")
+role = "제작"
+effect_text = "대장간 강화 확률 +5%p"

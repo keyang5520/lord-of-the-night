@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_daegk"]
+
+[resource]
+script = ExtResource("1_daegk")
+id = "potion_medium"
+display_name = "중급 회복약"
+description = "아군 1명 HP 90 회복"
+use_in = PackedStringArray("battle", "field")
+effect = "heal_hp"
+value = 90
+price = 40
+battle_ready = true
+heal = 90

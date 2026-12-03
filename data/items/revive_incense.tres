@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_kyuhr"]
+
+[resource]
+script = ExtResource("1_kyuhr")
+id = "revive_incense"
+display_name = "되살림 향"
+description = "쓰러진 동료를 HP 30%로. 전투당 1번"
+use_in = PackedStringArray("battle")
+effect = "revive"
+value = 30
+price = 90

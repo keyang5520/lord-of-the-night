@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_dd0ku"]
+
+[resource]
+script = ExtResource("1_dd0ku")
+id = "blood_cycle"
+display_name = "피의 순환"
+kind = 1
+grade = 2
+tags = PackedStringArray("blood")
+role = "영주"
+effect_text = "영주가 HP를 소모하면 다음 공격 피해 + (소모한 HP의 50%)"

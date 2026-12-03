@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_v2ef3"]
+
+[resource]
+script = ExtResource("1_v2ef3")
+id = "tithe_box"
+display_name = "헌금함"
+tags = PackedStringArray("blood")
+role = "주민"
+effect_text = "혈창고 헌혈량 +20%"
+proto = true

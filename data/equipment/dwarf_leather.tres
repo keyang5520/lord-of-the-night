@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_wmi8x"]
+
+[resource]
+script = ExtResource("1_wmi8x")
+id = "dwarf_leather"
+display_name = "드워프 사슬 조끼"
+slot = 1
+group = "light"
+tier = 3
+hp = 50
+defense = 3
+source = "smithy"
+cost_gold = 130
+cost_materials = {
+"iron_ore": 5
+}

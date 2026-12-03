@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_m5rr6"]
+
+[resource]
+script = ExtResource("1_m5rr6")
+id = "bone"
+display_name = "뼈"
+description = "해골·묘지. 지하 연구실 재료"
+kind = 1
+use_in = PackedStringArray("territory")
+price = 3

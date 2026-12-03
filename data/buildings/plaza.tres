@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_2hpxt"]
+
+[resource]
+script = ExtResource("1_2hpxt")
+id = "plaza"
+display_name = "광장"
+size = Vector2i(3, 3)
+cost_gold = 20
+cost_material = 30
+unlock_stage = 2
+effect_text = "행복 +10 (한 번만). 반경 8칸 주거지 행복 +5. 공포 -5"

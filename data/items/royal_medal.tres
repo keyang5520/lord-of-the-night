@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_28dxa"]
+
+[resource]
+script = ExtResource("1_28dxa")
+id = "royal_medal"
+display_name = "옛 왕국 훈장"
+description = "마을 유적. 팔아서 금화"
+kind = 3
+use_in = PackedStringArray("shop")
+price = 80

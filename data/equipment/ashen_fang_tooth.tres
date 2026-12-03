@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_1k87f"]
+
+[resource]
+script = ExtResource("1_1k87f")
+id = "ashen_fang_tooth"
+display_name = "잿빛 송곳니의 이빨"
+slot = 2
+grade = 4
+option = "basic_attack_bleed_50"
+source = "boss"

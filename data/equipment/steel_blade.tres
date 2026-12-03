@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_uq26f"]
+
+[resource]
+script = ExtResource("1_uq26f")
+id = "steel_blade"
+display_name = "강철 칼"
+group = "melee"
+tier = 2
+attack = 6
+source = "smithy"
+cost_gold = 90
+cost_materials = {
+"iron_ore": 4
+}

@@ -1,0 +1,25 @@
+class_name BuildingData
+extends Resource
+## 영지 건물 하나 (buildings.md). data/buildings/*.tres는 tools/csv_to_tres.gd가 docs/data/buildings.csv에서 만든다.
+## 효과(effect_text)는 아직 문장 그대로 — 영지 구현(통합 체크리스트 2) 때 부품으로 나눈다.
+
+@export var id: String = ""
+@export var display_name: String = ""
+## 차지하는 칸 (2x2 → (2, 2))
+@export var size: Vector2i = Vector2i.ONE
+@export var cost_gold: int = 0
+@export var cost_material: int = 0
+@export var cost_blood: int = 0
+@export var build_days: int = 1
+## 영지 단계 몇부터 지을 수 있나 (1~3)
+@export var unlock_stage: int = 1
+## 동료(인재) 배치 칸이 있나 (건물당 1명)
+@export var talent_slot: bool = false
+## 잘 맞는 동료 id(companions.csv, cook = 마르타) 또는 2막 인재 직업(farmer …) / 동료 이름 (배치 효율 +50%·대성공)
+@export var fit_job: String = ""
+@export var fit_companion: String = ""
+@export_multiline var effect_text: String = ""
+## 쓰는 마력 용량 (resources.md)
+@export var needs_mana: int = 0
+## 3단계(영지) 프로토타입에 들어가는가
+@export var proto: bool = false

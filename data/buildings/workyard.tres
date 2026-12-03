@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_tb3wf"]
+
+[resource]
+script = ExtResource("1_tb3wf")
+id = "workyard"
+display_name = "작업장"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_material = 10
+unlock_stage = 2
+talent_slot = true
+fit_job = "woodcutter"
+effect_text = "하루 자재 +10 (바위 분지 +30%)"

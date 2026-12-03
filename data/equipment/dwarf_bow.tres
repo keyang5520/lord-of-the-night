@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_ppxqn"]
+
+[resource]
+script = ExtResource("1_ppxqn")
+id = "dwarf_bow"
+display_name = "드워프강 활"
+group = "ranged"
+tier = 3
+attack = 10
+source = "smithy"
+cost_gold = 160
+cost_materials = {
+"iron_ore": 5,
+"powder": 2
+}

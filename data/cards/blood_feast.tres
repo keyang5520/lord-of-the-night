@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_5whdl"]
+
+[resource]
+script = ExtResource("1_5whdl")
+id = "blood_feast"
+display_name = "피의 연회"
+grade = 2
+tags = PackedStringArray("blood", "kin")
+role = "제작"
+effect_text = "식당 대성공 확률 2배. 특별 만찬 때 피 +10"

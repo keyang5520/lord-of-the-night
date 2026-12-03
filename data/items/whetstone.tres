@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_11iid"]
+
+[resource]
+script = ExtResource("1_11iid")
+id = "whetstone"
+display_name = "숫돌"
+description = "다음 공격에 출혈 확정"
+use_in = PackedStringArray("battle")
+effect = "next_attack_bleed"
+value = 100
+price = 20

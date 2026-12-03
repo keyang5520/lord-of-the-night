@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_58771"]
+
+[resource]
+script = ExtResource("1_58771")
+id = "artisan_pride"
+display_name = "장인의 긍지"
+grade = 2
+tags = PackedStringArray("kin")
+role = "동료"
+effect_text = "맞는 동료가 배치된 건물 효율 +10%"

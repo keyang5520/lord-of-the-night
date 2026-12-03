@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_gat57"]
+
+[resource]
+script = ExtResource("1_gat57")
+id = "wall_repair"
+display_name = "성벽 보수"
+tags = PackedStringArray("defense")
+role = "방어"
+effect_text = "건물 수리 비용 -50%. 보복 자동 판정 방어 +10"

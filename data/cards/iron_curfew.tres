@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_xu62n"]
+
+[resource]
+script = ExtResource("1_xu62n")
+id = "iron_curfew"
+display_name = "철의 통금"
+grade = 2
+tags = PackedStringArray("fear")
+role = "주민"
+effect_text = "공포 +10. 주민 이탈 -50%"
+proto = true

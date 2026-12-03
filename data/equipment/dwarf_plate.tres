@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_8rx8j"]
+
+[resource]
+script = ExtResource("1_8rx8j")
+id = "dwarf_plate"
+display_name = "드워프강 판갑"
+slot = 1
+group = "heavy"
+tier = 3
+hp = 35
+defense = 6
+source = "smithy"
+cost_gold = 130
+cost_materials = {
+"iron_ore": 6,
+"powder": 1
+}

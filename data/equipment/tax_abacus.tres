@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_i58te"]
+
+[resource]
+script = ExtResource("1_i58te")
+id = "tax_abacus"
+display_name = "세무관의 주판"
+slot = 2
+grade = 2
+option = "ap_give_cost_minus_1"
+source = "chest"

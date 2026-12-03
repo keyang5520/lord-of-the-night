@@ -47,6 +47,7 @@ func _init() -> void:
 	_run("적 의도 (예고)", _test_intent)
 	_run("런: 밤 진행·카드 습득·저장", _test_run_state)
 	_run("런: 1~8일 밤 자동 진행", _test_full_run)
+	_run("데이터: 건물·카드·장비·아이템", _test_other_data)
 	_run("조사", _test_josa)
 	_run("아이템·같은 적 이름", _test_items_and_names)
 	_run("실제 데이터로 자동 전투 (밤별 전투 10개)", _test_auto_battle_with_real_data)
@@ -1034,6 +1035,21 @@ func _test_full_run() -> void:
 		full = full and run.cards[unit_id].size() <= run.plan.card_slots
 	_check(run.is_finished() and nights == 7, "7밤 모두 진행 (패배 후 재시도 %d번, 피 %d)" % [lost, run.blood])
 	_check(picks == 8 and full, "보상 8번 (보스 밤 2번) 모두 배움, 칸 3개를 넘지 않음 (실제 %d번)" % picks)
+
+
+func _test_other_data() -> void:
+	var canteen: BuildingData = load("res://data/buildings/canteen.tres")
+	_check(canteen != null and canteen.size == Vector2i(3, 3) and canteen.talent_slot and canteen.fit_job == "cook", "식당: 3×3, 배치 칸, 마르타")
+	var tithe: CardData = load("res://data/cards/tithe_box.tres")
+	_check(tithe != null and tithe.kind == CardData.Kind.DAY and tithe.tags.has("blood"), "헌금함: 낮 카드, blood 태그")
+	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")
+	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("iron_ore") == 2, "철 칼: 무기, 공격 +3, 철광석 2")
+	var potion: ItemData = load("res://data/items/potion_small.tres")
+	var flask: ItemData = load("res://data/items/fire_flask.tres")
+	var hide: ItemData = load("res://data/items/hide.tres")
+	_check(potion.battle_ready and potion.heal == 40, "하급 회복약: 전투에서 HP 40")
+	_check(flask != null and not flask.battle_ready and flask.effect == "damage_fire", "화염병: 데이터는 있지만 전투 효과는 아직")
+	_check(hide != null and hide.kind == ItemData.Kind.MATERIAL, "가죽: 재료")
 
 
 func _test_josa() -> void:

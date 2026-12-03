@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_cpsem"]
+
+[resource]
+script = ExtResource("1_cpsem")
+id = "ember_core"
+display_name = "잔불의 핵"
+description = "장비에 화염 속성"
+kind = 2
+use_in = PackedStringArray("smithy")
+effect = "add_element_fire"
+price = 120

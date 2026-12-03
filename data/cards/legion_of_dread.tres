@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_4q8x7"]
+
+[resource]
+script = ExtResource("1_4q8x7")
+id = "legion_of_dread"
+display_name = "공포의 군단"
+kind = 1
+grade = 3
+tags = PackedStringArray("fear")
+role = "파티"
+effect_text = "영지 공포 60↑이면 파티 전원 공격력 +10%"

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_la8io"]
+
+[resource]
+script = ExtResource("1_la8io")
+id = "school"
+display_name = "학교"
+size = Vector2i(3, 3)
+cost_gold = 30
+cost_material = 50
+build_days = 2
+unlock_stage = 2
+talent_slot = true
+fit_job = "scholar"
+effect_text = "영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막"
+needs_mana = 8

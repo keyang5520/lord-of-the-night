@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_gmffx"]
+
+[resource]
+script = ExtResource("1_gmffx")
+id = "blood_oath"
+display_name = "혈족의 서약"
+kind = 1
+grade = 4
+tags = PackedStringArray("blood", "kin")
+role = "파티"
+effect_text = "동료도 공격 시 준 피해의 10% HP 회복"

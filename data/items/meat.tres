@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_y7268"]
+
+[resource]
+script = ExtResource("1_y7268")
+id = "meat"
+display_name = "고기"
+description = "귀환 시 식량 3으로 자동 변환. 자원 바에 안 나옴"
+kind = 1
+use_in = PackedStringArray("territory")
+price = 2
+proto = true

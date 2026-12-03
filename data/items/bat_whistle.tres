@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_80osi"]
+
+[resource]
+script = ExtResource("1_80osi")
+id = "bat_whistle"
+display_name = "박쥐 피리"
+description = "즉시 성으로 귀환 (시간 +30분)"
+use_in = PackedStringArray("field")
+effect = "return_home"
+price = 80
+self_only = true

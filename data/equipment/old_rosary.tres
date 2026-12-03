@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_8qai0"]
+
+[resource]
+script = ExtResource("1_8qai0")
+id = "old_rosary"
+display_name = "낡은 묵주"
+slot = 2
+option = "holy_damage_cut_20"
+source = "chest"

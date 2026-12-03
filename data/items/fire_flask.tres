@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_7u5ax"]
+
+[resource]
+script = ExtResource("1_7u5ax")
+id = "fire_flask"
+display_name = "화약 화염병"
+description = "늑대·해골에게 약점. 대장간 (화약 1 + 자재 1)"
+use_in = PackedStringArray("battle")
+effect = "damage_fire"
+value = 35
+price = 25

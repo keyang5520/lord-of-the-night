@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_xslq8"]
+
+[resource]
+script = ExtResource("1_xslq8")
+id = "empty_vial"
+display_name = "사제의 성수병 (빈 병)"
+slot = 2
+grade = 2
+option = "dot_duration_minus_1"
+source = "chest"

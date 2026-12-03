@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_vt4i1"]
+
+[resource]
+script = ExtResource("1_vt4i1")
+id = "mana_tonic"
+display_name = "마나 물약"
+description = "아군 1명 MP 25 회복"
+use_in = PackedStringArray("battle", "field")
+effect = "restore_mp"
+value = 25
+price = 20
+battle_ready = true
+mp_restore = 25

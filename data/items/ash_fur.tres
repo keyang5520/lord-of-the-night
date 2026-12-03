@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_bietq"]
+
+[resource]
+script = ExtResource("1_bietq")
+id = "ash_fur"
+display_name = "잿빛 털"
+description = "잿빛 송곳니 보스 재료. 3레벨 업그레이드"
+kind = 1
+use_in = PackedStringArray("territory")

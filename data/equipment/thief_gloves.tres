@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_l6ani"]
+
+[resource]
+script = ExtResource("1_l6ani")
+id = "thief_gloves"
+display_name = "도적의 장갑"
+slot = 2
+option = "loot_gold_10"
+source = "chest"

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_fghwd"]
+
+[resource]
+script = ExtResource("1_fghwd")
+id = "leather_armor"
+display_name = "가죽 갑옷"
+slot = 1
+group = "light"
+tier = 1
+hp = 15
+defense = 1
+source = "smithy"
+cost_gold = 30
+cost_materials = {
+"hide": 3
+}

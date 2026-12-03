@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_fpus1"]
+
+[resource]
+script = ExtResource("1_fpus1")
+id = "summon_circle"
+display_name = "소환진"
+size = Vector2i(2, 2)
+cost_gold = 30
+cost_material = 20
+cost_blood = 20
+unlock_stage = 3
+talent_slot = true
+fit_job = "mage"
+fit_companion = "니엘"
+effect_text = "박쥐 탑 순간 이동 시간 -50%"
+needs_mana = 5
