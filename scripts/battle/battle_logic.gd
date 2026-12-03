@@ -93,6 +93,7 @@ func next_side() -> bool:
 		return false
 	var first: BattleUnit.Team = BattleUnit.Team.ENEMY if enemy_first else BattleUnit.Team.PLAYER
 	if not _side_active:
+		_start_battle()
 		side = first
 	else:
 		side = _other(side)
@@ -502,6 +503,13 @@ func _ai_pick_target(ai: BattleTypes.Ai, targets: Array[BattleUnit]) -> BattleUn
 
 # ── 턴 내부 ───────────────────────────────────────────
 
+## 전투 시작: MP는 전투 사이에 이어지지만, 시작할 때 최대 MP의 50%를 채운다
+func _start_battle() -> void:
+	for unit in units:
+		if unit.data.max_mp > 0:
+			unit.restore_mp(floori(unit.data.max_mp * rules.mp_battle_start_ratio))
+
+
 ## 진영 턴 시작: "다음 내 턴까지" 효과 해제, 지속 피해, 기절, 행동력·MP 채우기
 func _begin_side(team: BattleUnit.Team) -> void:
 	for unit in _by_slot(_active_where(func(u: BattleUnit) -> bool: return u.team == team)):
@@ -538,7 +546,7 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 	unit.ap = unit.data.max_ap + unit.ap_carry
 	unit.ap_carry = 0
 	if unit.data.max_mp > 0:
-		unit.restore_mp(rules.mp_regen_per_turn)
+		unit.restore_mp(floori(unit.data.max_mp * rules.mp_turn_regen_ratio))
 
 
 ## 진영 턴 끝: 캐릭터마다 남은 행동력을 상한까지 다음 턴으로 넘기고, 턴 끝 상태이상을 줄인다

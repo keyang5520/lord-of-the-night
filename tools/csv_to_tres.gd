@@ -21,8 +21,8 @@ const COLORS: Dictionary = {
 	"priest": Color(0.85, 0.8, 0.55),
 }
 
-## 동료 MP 최대치 (battle.md 1장)
-const COMPANION_MAX_MP: int = 30
+## 동료 MP 최대치 (battle.md 1장: 50 + 레벨당 3. 레벨은 아직 없음)
+const COMPANION_MAX_MP: int = 50
 
 const ROWS: Dictionary = {"any": BattleTypes.Row.ANY, "front": BattleTypes.Row.FRONT, "back": BattleTypes.Row.BACK}
 const TARGETS: Dictionary = {

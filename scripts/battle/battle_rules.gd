@@ -25,7 +25,9 @@ extends Resource
 @export var defend_multiplier: float = 0.5
 
 @export_group("자원")
-@export var mp_regen_per_turn: int = 5
+## 동료 MP (battle.md 1장): 전투 시작 시 최대 MP의 50%, 자기 진영 턴마다 10% 회복 (소수점 버림, 최대치까지)
+@export var mp_battle_start_ratio: float = 0.5
+@export var mp_turn_regen_ratio: float = 0.1
 
 @export_group("혈통: 피의 권능")
 ## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선

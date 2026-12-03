@@ -315,17 +315,24 @@ func _test_bloodline() -> void:
 
 
 func _test_mp_regen() -> void:
-	var buddy := _unit(P, 0, _data("동료", 100, 5, 0, {"max_mp": 30}))
+	var buddy := _unit(P, 0, _data("동료", 100, 5, 0, {"max_mp": 50}))
 	var foe := _unit(E, 0, _data("적", 100, 1, 0))
 	var logic := _logic([buddy, foe])
-	buddy.mp = 10
+	buddy.mp = 3  # 지난 전투에서 거의 다 쓰고 들어옴
 	logic.next_side()
-	_check(buddy.mp == 15, "아군 턴 시작 MP +5")
-	buddy.mp = 28
+	_check(buddy.mp == 3 + 25 + 5, "전투 시작 +50%% (25) + 첫 턴 +10%% (5) (실제 %d)" % buddy.mp)
+	buddy.mp = 20
 	logic.next_side()
-	_check(buddy.mp == 28, "적 턴에는 회복 안 함")
+	_check(buddy.mp == 20, "적 턴에는 회복 안 함")
 	logic.next_side()
-	_check(buddy.mp == 30, "최대 30")
+	_check(buddy.mp == 25, "다음 내 턴 +10% (5)")
+	buddy.mp = 48
+	logic.next_side()
+	logic.next_side()
+	_check(buddy.mp == 50, "최대 50을 넘지 않음")
+	var full := _logic([_unit(P, 0, _data("가득", 100, 5, 0, {"max_mp": 50})), _unit(E, 0, _data("적", 100, 1, 0))])
+	full.next_side()
+	_check(full.units[0].mp == 50, "가득 찬 채로 시작하면 그대로 50")
 
 
 func _test_bleed_and_burn() -> void:
