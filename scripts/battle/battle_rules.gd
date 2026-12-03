@@ -1,6 +1,6 @@
 class_name BattleRules
 extends Resource
-## 전투 규칙 수치 (docs/systems/battle.md v0.2). data/battle/rules.tres에서 조정한다.
+## 전투 규칙 수치 (docs/systems/battle.md v0.4). data/battle/rules.tres에서 조정한다.
 
 @export_group("행동력")
 ## 턴 종료 시 다음 턴으로 넘길 수 있는 행동력 상한
@@ -40,5 +40,6 @@ extends Resource
 
 @export_group("제압·도망")
 @export var subdue_hp_ratio: float = 0.2
+## 도망: 첫 시도 50%, 실패할 때마다 +25%
 @export var flee_base_chance: float = 0.5
-@export var flee_chance_per_speed: float = 0.02
+@export var flee_chance_per_failure: float = 0.25

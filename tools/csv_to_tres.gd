@@ -275,7 +275,6 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.max_hp = int(row.hp)
 	unit.attack = int(row.atk)
 	unit.defense = int(row.def)
-	unit.speed = int(row.spd)
 	unit.max_ap = int(row.ap)
 	unit.basic_attack = _skills["basic_melee"] if row.row == "front" else _skills["basic_ranged"]
 

@@ -16,7 +16,6 @@ color = Color(0.6, 0.1, 0.25, 1)
 max_hp = 150
 attack = 20
 defense = 10
-speed = 12
 max_ap = 3
 is_lord = true
 basic_attack = ExtResource("1_036yx")

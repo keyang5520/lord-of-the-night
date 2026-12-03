@@ -2,13 +2,13 @@ extends Control
 ## 전투 화면. 규칙은 BattleLogic에 맡기고, 여기서는 보여주기와 입력만 한다.
 ## UI 노드는 전부 코드로 만든다 (도형 프로토타입 단계).
 ##
-## 입력 흐름: 행동 메뉴 → (스킬/아이템 목록) → 대상 칸 클릭 → 실행
-## 행동력이 남아 있으면 다시 행동 메뉴, 다 쓰거나 "턴 종료"면 다음 차례
+## 진영 턴 (battle.md 3장): 아군 턴에는 행동력이 남은 아군을 골라 번갈아 움직이고,
+## 모두 쓰거나 "턴 종료"면 적 턴. 적은 자리 순서대로 한 명씩 움직인다.
+## 입력 흐름: (캐릭터 고르기) → 행동 메뉴 → (스킬/아이템 목록) → 대상 칸 클릭 → 실행
 
 enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE }
 
 const ENEMY_ACTION_DELAY: float = 0.6
-const TURN_PREVIEW_COUNT: int = 8
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
@@ -38,38 +38,80 @@ func _ready() -> void:
 	_logic.message.connect(_add_log)
 	_logic.changed.connect(_refresh)
 	_build_ui()
-	_advance()
+	_next_side()
 
 
 # ── 턴 흐름 ───────────────────────────────────────────
 
-## 지금 차례를 끝내고 다음 차례로. 적 차례면 행동 사이사이 잠깐 기다리며 AI가 움직인다.
-func _advance() -> void:
-	_actor = _logic.next_turn()
-	if _actor == null:
+## 지금 진영 턴을 끝내고 다음 진영 턴으로. 적 턴이면 행동 사이사이 잠깐 기다리며 AI가 움직인다.
+func _next_side() -> void:
+	_actor = null
+	_set_targeting([])
+	_pending = Pending.NONE
+	if not _logic.next_side():
 		_show_result()
 		return
-	_turn_label.text = "%s · %d라운드 — %s의 차례" % [encounter.title, _logic.round_number, _actor.get_display_name()]
-	if _actor.team == BattleUnit.Team.PLAYER:
-		_show_main_menu()
+	if _logic.side == BattleUnit.Team.PLAYER:
+		_select_next_ready_ally()
 		return
+	await _run_enemy_turn()
+	_next_side()
 
-	_clear_menu("%s 움직인다…" % BattleTypes.josa(_actor.get_display_name(), "이", "가"))
-	while true:
-		await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
-		if not _logic.ai_step(_actor):
+
+func _run_enemy_turn() -> void:
+	_update_turn_label()
+	_clear_menu("적 턴…")
+	for enemy in _logic.get_enemy_turn_order():
+		if _logic.is_over():
 			break
-	_advance()
+		if not enemy.is_active() or enemy.ap <= 0:
+			continue
+		_logic.current = enemy
+		_update_turn_label()
+		_refresh()
+		while true:
+			await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+			if not _logic.ai_step(enemy):
+				break
+	_logic.current = null
+	await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
 
 
-## 아군 행동 하나가 끝난 뒤: 행동력이 남으면 메뉴로, 없으면 자동으로 턴 종료
+## 행동력이 남은 아군 중 첫 번째를 고른다. 아무도 없으면 적 턴으로
+func _select_next_ready_ally() -> void:
+	var ready: Array[BattleUnit] = _logic.get_ready_allies()
+	if ready.is_empty():
+		_next_side()
+		return
+	_select_actor(ready[0])
+
+
+func _select_actor(unit: BattleUnit) -> void:
+	_actor = unit
+	_logic.current = unit
+	_update_turn_label()
+	_refresh()
+	_show_main_menu()
+
+
+func _update_turn_label() -> void:
+	var who: String = "아군 턴" if _logic.side == BattleUnit.Team.PLAYER else "적 턴"
+	var text: String = "%s · %d라운드 — %s" % [encounter.title, _logic.round_number, who]
+	if _logic.current != null:
+		text += " (%s)" % _logic.current.get_display_name()
+	_turn_label.text = text
+
+
+## 아군 행동 하나가 끝난 뒤: 이 캐릭터의 행동력이 남으면 메뉴로, 없으면 다음 아군, 모두 없으면 적 턴
 func _after_player_action() -> void:
 	_set_targeting([])
 	_pending = Pending.NONE
-	if _logic.is_over() or _actor.ap <= 0:
-		_advance()
-	else:
+	if _logic.is_over():
+		_next_side()
+	elif _actor.is_active() and _actor.ap > 0:
 		_show_main_menu()
+	else:
+		_select_next_ready_ally()
 
 
 # ── 메뉴 ──────────────────────────────────────────────
@@ -78,6 +120,10 @@ func _show_main_menu() -> void:
 	_set_targeting([])
 	var rules: BattleRules = _logic.rules
 	_clear_menu("%s — %s" % [_actor.get_display_name(), _resource_text(_actor)])
+
+	for ally in _logic.get_ready_allies():
+		if ally != _actor:
+			_add_button("▸ %s (행동력 %d)" % [ally.get_display_name(), ally.ap], "", "이 캐릭터로 바꿔서 행동", _select_actor.bind(ally))
 
 	var basic: SkillData = _actor.data.basic_attack
 	_add_button("공격 ·%d" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
@@ -92,10 +138,8 @@ func _show_main_menu() -> void:
 		_add_button("제압 ·%d" % rules.ap_subdue, "", "HP 20% 이하 인간형 적을 제압. 전투 후 설득 가능", _choose_subdue)
 	if _logic.can_flee():
 		_add_button("도망 (%d%%)" % roundi(_logic.flee_chance() * 100), "",
-			"남은 행동력을 모두 쓴다. 실패하면 턴이 끝난다", _choose_flee)
-	var carry: int = mini(_actor.ap, rules.ap_carry_max)
-	var end_label: String = "턴 종료" + (" (+%d 이월)" % carry if carry > 0 else "")
-	_add_button(end_label, "", "남은 행동력은 %d까지 다음 턴으로 넘어간다" % rules.ap_carry_max, _advance)
+			"아군 모두의 남은 행동력을 쓰고 아군 턴이 끝난다. 실패할 때마다 확률 +25%", _choose_flee)
+	_add_button("턴 종료", "", "적 턴으로. 캐릭터마다 남은 행동력은 %d까지 다음 턴으로 넘어간다" % rules.ap_carry_max, _next_side)
 
 
 func _show_skill_menu() -> void:
@@ -228,29 +272,26 @@ func _refresh() -> void:
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.show_unit(unit, unit != null and unit == _logic.current)
-	_refresh_turn_order()
+	_refresh_enemy_order()
 	if _actor != null and _actor == _logic.current and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:
 		_prompt_label.text = "%s — %s" % [_actor.get_display_name(), _resource_text(_actor)]
 
 
-func _refresh_turn_order() -> void:
+## 적 턴에 움직일 순서 (자리 순)
+func _refresh_enemy_order() -> void:
 	for child in _order_box.get_children():
 		child.queue_free()
 	var head := Label.new()
-	head.text = "순서:"
+	head.text = "적 행동 순서:"
 	_order_box.add_child(head)
-	var list: Array[BattleUnit] = []
-	if _logic.current != null:
-		list.append(_logic.current)
-	list.append_array(_logic.get_turn_preview(TURN_PREVIEW_COUNT - list.size()))
-	for i in list.size():
+	for enemy in _logic.get_enemy_turn_order():
 		var label := Label.new()
-		label.text = list[i].get_display_name()
-		var color: Color = Color(0.75, 0.85, 1.0) if list[i].team == BattleUnit.Team.PLAYER else Color(1.0, 0.7, 0.7)
-		if i == 0 and list[i] == _logic.current:
+		label.text = enemy.get_display_name()
+		var color := Color(1.0, 0.7, 0.7)
+		if enemy == _logic.current:
 			label.text = "▶ " + label.text
-		else:
-			color.a = 0.6
+		elif _logic.side == BattleUnit.Team.ENEMY and enemy.ap <= 0:
+			color.a = 0.4
 		label.add_theme_color_override("font_color", color)
 		_order_box.add_child(label)
 

@@ -10,7 +10,6 @@ extends Resource
 @export var max_mp: int = 0
 @export var attack: int = 1
 @export var defense: int = 0
-@export var speed: int = 1
 ## 한 턴에 쓸 수 있는 행동력
 @export var max_ap: int = 2
 ## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버

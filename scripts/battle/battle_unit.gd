@@ -11,7 +11,7 @@ var mp: int
 ## 0~2 앞줄, 3~4 뒷줄. 쓰러지거나 제압되면 -1
 var slot: int
 
-## 이번 턴에 남은 행동력
+## 이번 진영 턴에 남은 행동력
 var ap: int = 0
 ## 지난 턴에서 넘어온 행동력
 var ap_carry: int = 0
@@ -27,7 +27,7 @@ var damage_cut: int = 0
 var evading: bool = false
 ## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
 var covering: BattleUnit = null
-## 비틀거림: 다음 행동이 라운드 맨 뒤로 밀린다 (1회)
+## 비틀거림: 약점에 맞아 방어·피의 갑옷이 풀렸다 (표시용, 다음 내 턴 시작에 지움)
 var staggered: bool = false
 ## 지속형 상태이상: Status → 남은 턴 수
 var statuses: Dictionary = {}
