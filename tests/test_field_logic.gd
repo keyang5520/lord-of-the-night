@@ -1,0 +1,242 @@
+extends SceneTree
+## 화면 없이 필드 로직만 확인하는 테스트 (field.md, field-play.md).
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_field_logic.gd
+
+var _failures: int = 0
+
+
+func _init() -> void:
+	_run("검은 숲 지도", _test_map)
+	_run("이동·시간", _test_move_and_time)
+	_run("길 찾기", _test_path)
+	_run("조사: 채집·줍기·길 잃은 사람·귀환", _test_interact)
+	_run("열리지 않은 구역", _test_locked_zone)
+	_run("시야·추격·부딪힘", _test_sight_and_chase)
+	_run("필드 공격·기습", _test_field_attack)
+	_run("약한 적 즉시 처치", _test_instant_kill)
+	_run("수풀 조우", _test_brush)
+	_run("새벽·햇빛", _test_dawn)
+	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _run(test_name: String, test: Callable) -> void:
+	print("[%s]" % test_name)
+	test.call()
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  ok   ", label)
+	else:
+		_failures += 1
+		print("  FAIL ", label)
+
+
+func _forest() -> FieldMapData:
+	return load("res://data/field/black_forest.tres")
+
+
+## 적 없는 빈 지도: 너비 w, 높이 h, 전부 길
+func _empty_map(w: int, h: int) -> FieldMapData:
+	var m := FieldMapData.new()
+	var rows: PackedStringArray = []
+	for y in h:
+		rows.append(".".repeat(w))
+	m.rows = rows
+	m.start = Vector2i(w / 2, h - 1)
+	return m
+
+
+func _logic(m: FieldMapData, day: int = 1) -> FieldLogic:
+	var logic := FieldLogic.new(m, load("res://data/field/rules.tres"), day)
+	logic.rng.seed = 1
+	return logic
+
+
+# ── 테스트 ────────────────────────────────────────────
+
+func _test_map() -> void:
+	var m := _forest()
+	_check(m != null and m.size() == Vector2i(60, 60), "60 × 60칸")
+	_check(m.tile(m.start) == ".", "시작 칸은 길")
+	_check(m.zone_at(Vector2i(30, 40)).get("id") == "forest_road", "성 앞은 숲길 구역")
+	var logic := _logic(m, 8)
+	var den: Array[Vector2i] = logic.find_path(Vector2i(31, 6))
+	_check(not den.is_empty(), "8일 밤: 성에서 늑대 굴 안쪽까지 걸어갈 수 있음 (%d칸)" % den.size())
+	_check(den.size() * 3 >= 150, "늑대 굴까지 2시간 30분 이상 (지름길 바위가 막혀 있음, %d분)" % (den.size() * 3))
+	var chapel: Array[Vector2i] = logic.find_path(Vector2i(11, 18))
+	_check(chapel.size() * 3 >= 100 and chapel.size() * 3 <= 200, "예배당까지 약 2시간 안팎 (%d분)" % (chapel.size() * 3))
+
+
+func _test_move_and_time() -> void:
+	var logic := _logic(_empty_map(5, 5))
+	_check(logic.clock_text() == "18:00", "밤 시작 18:00")
+	_check(logic.try_move(Vector2i(0, -1)) and logic.player == Vector2i(2, 3), "위로 한 칸")
+	_check(logic.minutes == 3 and logic.clock_text() == "18:03", "한 칸에 3분")
+	_check(logic.try_move(Vector2i(1, -1)) and logic.player == Vector2i(3, 2), "대각선 이동")
+	logic.player = Vector2i(4, 0)
+	_check(not logic.try_move(Vector2i(1, 0)), "지도 밖으로는 못 감")
+	_check(logic.facing == Vector2i(1, 0), "못 가도 그쪽을 바라봄")
+	var m := _empty_map(3, 3)
+	m.rows[1] = "T.T"
+	m.rows[0] = ".T."
+	var corner := _logic(m)
+	corner.player = Vector2i(1, 1)
+	_check(not corner.try_move(Vector2i(1, -1)), "양옆이 나무면 대각선으로 못 빠져나감")
+
+
+func _test_path() -> void:
+	var m := _empty_map(7, 5)
+	m.rows[2] = "TTTTTT."
+	var logic := _logic(m)
+	logic.player = Vector2i(0, 4)
+	var path: Array[Vector2i] = logic.find_path(Vector2i(0, 0))
+	_check(not path.is_empty() and path[-1] == Vector2i(0, 0), "벽을 돌아가는 길")
+	_check(path.has(Vector2i(6, 2)), "오른쪽 끝 틈으로 지나감")
+	_check(logic.find_path(Vector2i(3, 2)).size() > 0, "막힌 칸을 고르면 그 옆까지")
+
+
+func _test_interact() -> void:
+	var m := _empty_map(5, 5)
+	var points: Array[Dictionary] = [
+		{"id": "wood", "kind": "gather", "pos": Vector2i(2, 3), "item": "material", "amount": 4, "minutes": 10, "once": false},
+		{"id": "drop", "kind": "drop", "pos": Vector2i(1, 4), "item": "potion_small", "amount": 1, "minutes": 0, "once": true},
+		{"id": "lost", "kind": "lost", "pos": Vector2i(3, 4), "item": "residents", "amount": 2, "minutes": 10, "once": false},
+		{"id": "exit", "kind": "exit", "pos": Vector2i(2, 4), "item": "", "amount": 0, "minutes": 0, "once": false},
+	]
+	m.points = points
+	var logic := _logic(m)
+	logic.player = Vector2i(2, 4)
+	logic.facing = Vector2i(0, -1)
+	_check(logic.interact().begins_with("채집") and logic.loot.material == 4 and logic.minutes == 10, "앞 칸 채집: 자재 +4, 10분")
+	_check(logic.interact() == "성으로 돌아왔다." or logic.loot.material == 4, "같은 채집 지점은 이 밤에 다시 못 씀")
+	logic.returned = false
+	logic.facing = Vector2i(-1, 0)
+	logic.interact()
+	_check(logic.loot.get("potion_small") == 1 and logic.collected_once.has("drop"), "떨어진 물건 줍기 (1막에 한 번)")
+	logic.facing = Vector2i(1, 0)
+	logic.interact()
+	_check(logic.loot.get("residents") == 2, "길 잃은 사람 → 내일 주민 +2")
+	logic.facing = Vector2i(0, 1)
+	logic.interact()
+	_check(logic.returned, "성 입구에 서서 조사하면 귀환")
+	var next_night := _logic(m)
+	next_night.collected_once = {"drop": true}
+	_check(next_night.point_at(Vector2i(1, 4)).is_empty() and not next_night.point_at(Vector2i(2, 3)).is_empty(),
+		"다음 밤: 채집은 다시 생기고 주운 물건은 없음")
+
+
+func _test_locked_zone() -> void:
+	var day1 := _logic(_forest(), 1)
+	_check(not day1.can_walk(Vector2i(44, 32)), "1일 밤: 도적 야영지는 아직 막힘")
+	_check(day1.find_path(Vector2i(44, 32)).is_empty() or not day1.can_walk(Vector2i(44, 32)), "야영지로 가는 길 없음")
+	_check(day1.enemies.all(func(e: FieldEnemy) -> bool: return e.zone_id == "forest_road"), "1일 밤 순찰은 숲길 늑대만 (%d무리)" % day1.enemies.size())
+	var day4 := _logic(_forest(), 4)
+	_check(day4.can_walk(Vector2i(44, 32)) and day4.can_walk(Vector2i(10, 33)), "4일 밤: 야영지·묘지 열림")
+	_check(not day4.can_walk(Vector2i(55, 31)), "들판 가는 길은 9일부터")
+
+
+func _one_wolf(path: Array, start_facing: Vector2i) -> FieldLogic:
+	var m := _empty_map(11, 11)
+	var patrols: Array[Dictionary] = [{"id": "w", "group": "wolf", "path": path, "zone": "", "sight": 4}]
+	m.patrols = patrols
+	var logic := _logic(m)
+	logic.enemies[0].facing = start_facing
+	return logic
+
+
+func _test_sight_and_chase() -> void:
+	var logic := _one_wolf([Vector2i(5, 2)], Vector2i(0, 1))
+	var wolf: FieldEnemy = logic.enemies[0]
+	logic.player = Vector2i(5, 6)
+	_check(logic.sees_player(wolf), "정면 4칸: 보임")
+	logic.player = Vector2i(5, 7)
+	_check(not logic.sees_player(wolf), "5칸: 안 보임")
+	logic.player = Vector2i(5, 0)
+	_check(not logic.sees_player(wolf), "등 뒤: 안 보임")
+	logic.player = Vector2i(8, 4)
+	_check(not logic.sees_player(wolf), "옆으로 비켜 있으면 (90° 밖) 안 보임")
+	logic.map.rows[4] = "TTTTTTTTTTT"
+	logic.player = Vector2i(5, 5)
+	_check(not logic.sees_player(wolf), "나무에 가리면 안 보임")
+	logic.map.rows[4] = "..........."
+	logic.map.rows[5] = "....\"\"\"...."
+	logic.player = Vector2i(5, 5)
+	_check(not logic.sees_player(wolf), "수풀 안에 있으면 안 보임")
+	logic.map.rows[5] = "..........."
+
+	var requests: Array = []
+	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+	logic.player = Vector2i(5, 6)
+	for i in 30:
+		logic.tick(0.1)
+	_check(wolf.state == FieldEnemy.State.CHASE or not requests.is_empty(), "들키면 쫓아옴")
+	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST, "부딪혀 오면 기습당함 (적 턴부터)")
+	_check(logic.is_waiting_battle() and not logic.try_move(Vector2i(0, 1)), "전투로 넘어가는 동안 필드는 멈춤")
+	logic.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(not wolf.alive and logic.minutes == 30, "이기면 그 무리는 사라지고 30분")
+
+
+func _test_field_attack() -> void:
+	var logic := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
+	var requests: Array = []
+	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+	logic.player = Vector2i(5, 4)  # 늑대 등 뒤 (늑대는 아래를 봄)
+	logic.facing = Vector2i(0, 1)
+	_check(logic.is_behind(logic.enemies[0]), "늑대 등 뒤")
+	logic.field_attack()
+	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.AMBUSH, "등 뒤 필드 공격 = 기습 성공")
+	_check(requests[0].enemies == ["wolf"] and requests[0].enemy_level == 1, "전투 구성: 늑대 1, 적 레벨 1")
+
+	var front := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
+	var front_requests: Array = []
+	front.battle_requested.connect(func(r: Dictionary) -> void: front_requests.append(r))
+	front.player = Vector2i(5, 6)
+	front.facing = Vector2i(0, -1)
+	front.field_attack()
+	_check(front_requests.size() == 1 and front_requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "앞에서 공격 = 선제")
+	front.resolve_battle(BattleLogic.Result.FLED)
+	_check(front.enemies[0].alive and front.minutes == 10 and front.enemies[0].calm_timer > 0.0, "도망: 적은 남고 10분, 잠깐 안 덤빔")
+
+
+func _test_instant_kill() -> void:
+	var logic := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
+	logic.party_level = 6.0
+	var requests: Array = []
+	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+	logic.player = Vector2i(5, 6)
+	logic.facing = Vector2i(0, -1)
+	logic.field_attack()
+	_check(requests.is_empty() and not logic.enemies[0].alive, "파티 평균 6, 늑대 레벨 1 → 한 방에 처치 (전투 없음)")
+	_check(logic.minutes == 5 and logic.loot.get("exp") == 4 and logic.loot.get("blood") == 3, "5분, 경험치 절반(4), 피 그대로(3)")
+
+
+func _test_brush() -> void:
+	var m := _empty_map(3, 40)
+	for y in 40:
+		m.rows[y] = "\"\"\""
+	var zones: Array[Dictionary] = [{"id": "den", "name": "굴", "rect": Rect2i(0, 0, 3, 40), "enemy_level": 6, "unlock_day": 1,
+		"encounters": "wolf|wolf"}]
+	m.zones = zones
+	var logic := _logic(m)
+	var requests: Array = []
+	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+	var steps: int = 0
+	while requests.is_empty() and steps < 39:
+		logic.try_move(Vector2i(0, -1))
+		steps += 1
+	_check(not requests.is_empty() and steps % 4 == 0, "수풀: 4칸마다 확률로 조우 (%d칸째)" % steps)
+	_check(requests[0].enemies == ["wolf", "wolf"] and requests[0].enemy_level == 6, "구역의 조우 목록과 적 레벨")
+
+
+func _test_dawn() -> void:
+	var logic := _logic(_empty_map(3, 3))
+	var texts: Array[String] = []
+	logic.message.connect(func(t: String) -> void: texts.append(t))
+	logic._spend(10 * 60)
+	_check(texts.any(func(t: String) -> bool: return t.contains("04:00")) and logic.clock_text() == "04:00", "04:00 경고")
+	logic._spend(2 * 60)
+	_check(logic.is_dawn() and logic.sun_hits == 1, "06:00: 햇빛 피해 1번")
+	logic._spend(25)
+	_check(logic.sun_hits == 3, "06:25: 10분마다 → 3번")
