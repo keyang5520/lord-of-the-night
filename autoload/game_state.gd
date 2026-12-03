@@ -40,6 +40,8 @@ func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 
 ## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
 func run_scene() -> String:
+	if run != null and run.prologue:
+		return TERRITORY_SCENE  # 0일 낮부터
 	return FIELD_SCENE if run != null and run.is_field() else BATTLE_SCENE
 
 

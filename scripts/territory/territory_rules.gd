@@ -21,8 +21,9 @@ extends Resource
 @export var demolish_refund: float = 0.5
 
 @export_group("주민·식량")
-## 일꾼: 주민 N명마다 1명 (day-play.md), 최소 1
+## 일꾼: 주민 N명마다 1명 (day-play.md), 최소 min_workers (0일에 주거지·혈창고 둘을 짓게 2, 2026-12-03)
 @export var residents_per_worker: int = 10
+@export var min_workers: int = 2
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
 @export var food_per_companion: float = 1.0

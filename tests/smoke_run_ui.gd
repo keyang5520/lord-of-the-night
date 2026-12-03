@@ -18,6 +18,11 @@ func _run() -> void:
 	game_state.start_new_run()
 	change_scene_to_file(game_state.run_scene())
 	await _frames(10)
+	print("새 게임 → ", current_scene.name, " (0일 낮, 오프닝 ", current_scene._report_box.visible, ")")
+	current_scene._start_day()
+	await _frames(5)
+	current_scene._depart()
+	await _frames(10)
 	var field: FieldLogic = game_state.field
 	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 순찰 ", field.enemies.size(), "무리")
 

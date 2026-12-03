@@ -50,6 +50,8 @@ var fatigue: Dictionary = {}
 var departed: bool = false
 ## 마지막 낮의 집사 보고
 var last_report: Array[String] = []
+## 0일 낮 (게임은 낮부터 시작, 2026-12-03): 첫 영지 설계·낮을 지나 1일 밤으로
+var prologue: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -67,6 +69,8 @@ func start() -> void:
 	if plan.territory_map != "":
 		territory = TerritoryLogic.new(load(plan.territory_map), load("res://data/territory/rules.tres"))
 		territory.rng.randomize()
+		territory.day = 0
+		prologue = true
 	_begin_night()
 
 
@@ -76,6 +80,24 @@ func is_field() -> bool:
 
 func current_day() -> int:
 	return plan.night_days[night_index]
+
+
+## 영지 화면의 날: 0일 낮이면 0, 아니면 방금 돌아온 밤의 날
+func territory_day() -> int:
+	return 0 if prologue else current_day()
+
+
+## 영지에서 출발하면 가는 밤의 날
+func next_night_day() -> int:
+	return current_day() if prologue else plan.night_days[mini(night_index + 1, plan.night_count() - 1)]
+
+
+## 영지에서 해 질 녘 출발: 0일이면 1일 밤으로, 아니면 다음 밤으로
+func leave_territory() -> void:
+	if prologue:
+		prologue = false
+	else:
+		finish_return()
 
 
 func is_finished() -> bool:
@@ -624,6 +646,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(),
+		"prologue": prologue,
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
@@ -647,6 +670,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.field_flags[key] = true
 	for key: String in d.get("fatigue", {}):
 		run.fatigue[key] = int(d.fatigue[key])
+	run.prologue = bool(d.get("prologue", false))
 	if p_plan.territory_map != "":
 		var saved: Dictionary = d.get("territory", {})
 		var map: TerritoryMapData = load(p_plan.territory_map)

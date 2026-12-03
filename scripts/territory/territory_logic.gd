@@ -94,7 +94,7 @@ func by_uid(uid: int) -> Dictionary:
 
 
 func workers() -> int:
-	return maxi(residents / rules.residents_per_worker, 1)
+	return maxi(residents / rules.residents_per_worker, rules.min_workers)
 
 
 func under_construction() -> int:

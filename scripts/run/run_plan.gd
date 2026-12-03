@@ -10,6 +10,8 @@ extends Resource
 @export var party_by_night: PackedStringArray = []
 ## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
 @export var regions: String = ""
+## 0일 낮 오프닝 대사 (act1-tutorial.md 0일차, 대사는 미확정 — writer 몫)
+@export var opening_lines: PackedStringArray = []
 ## 필드 모드: 영지 분지 지도 (비우면 영지 없음)
 @export var territory_map: String = ""
 ## 런 시작 소지품 "potion_small:3|blood_pouch:1"

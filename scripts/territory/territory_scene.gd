@@ -37,10 +37,12 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	_t = _run.territory
-	_t.day = _run.current_day()
+	_t.day = _run.territory_day()
 	_run.sync_companions_to_territory()
 	_build_ui()
 	_refresh()
+	if _run.prologue and _t.buildings.is_empty():
+		_show_opening()
 
 
 # ── 입력 (지도 칸) ────────────────────────────────────
@@ -91,7 +93,7 @@ func _start_day() -> void:
 	for child in _report_box.get_children():
 		child.queue_free()
 	var head := Label.new()
-	head.text = "집사 세바스의 %d일 보고" % _run.current_day()
+	head.text = "집사 세바스의 %d일 보고" % _run.territory_day()
 	head.add_theme_font_size_override("font_size", 20)
 	_report_box.add_child(head)
 	for line in report:
@@ -100,15 +102,35 @@ func _start_day() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
 	var go := Button.new()
-	go.text = "해 질 녘: %d일 밤 출발 ▶ (자동 저장)" % (_run.current_day() + 1)
+	go.text = "해 질 녘: %d일 밤 출발 ▶ (자동 저장)" % _run.next_night_day()
 	go.pressed.connect(_depart)
 	_report_box.add_child(go)
 	_report_box.visible = true
 	_refresh()
 
 
+## 0일 오프닝 (act1-tutorial.md 0일차). 대사는 미확정 — 데이터(stage1_field.tres)에 있음
+func _show_opening() -> void:
+	for child in _report_box.get_children():
+		child.queue_free()
+	var head := Label.new()
+	head.text = "0일 · 깨어남"
+	head.add_theme_font_size_override("font_size", 22)
+	_report_box.add_child(head)
+	for line in _run.plan.opening_lines:
+		var label := Label.new()
+		label.text = line
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_report_box.add_child(label)
+	var ok := Button.new()
+	ok.text = "영지를 둘러본다 ▶"
+	ok.pressed.connect(func() -> void: _report_box.visible = false)
+	_report_box.add_child(ok)
+	_report_box.visible = true
+
+
 func _depart() -> void:
-	_run.finish_return()
+	_run.leave_territory()
 	if _run.is_finished():
 		get_tree().change_scene_to_file(MENU_SCENE)
 		return
@@ -122,8 +144,8 @@ func _refresh() -> void:
 	if _t == null:
 		return
 	var under: int = _t.under_construction()
-	_top.text = "%d일 새벽 · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓는 중 %d)" % [
-		_run.current_day(), _t.blood, _t.blood_cap(), _t.gold, _t.material, _t.food, _t.food_need(),
+	_top.text = ("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓는 중 %d)" % [
+		_t.blood, _t.blood_cap(), _t.gold, _t.material, _t.food, _t.food_need(),
 		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under]
 	_grid.queue_redraw()
 	_refresh_bar()

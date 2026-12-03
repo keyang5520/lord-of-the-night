@@ -52,7 +52,7 @@ func _test_start() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	_check(m != null and m.size() == Vector2i(20, 20), "본 분지 20 × 20")
 	var t := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
-	_check(t.residents == 14 and t.housing() == 20 and t.workers() == 1, "시작: 주민 14, 수용 20(성), 일꾼 1")
+	_check(t.residents == 14 and t.housing() == 20 and t.workers() == 2, "시작: 주민 14, 수용 20(성), 일꾼 2 (최소)")
 	_check(t.blood_cap() == 50, "피 상한 50 (혈창고 없음)")
 	_check(TerritoryLogic.buildable_list(1).size() == 8, "1단계에 지을 수 있는 건물 8종")
 
@@ -70,17 +70,18 @@ func _test_build() -> void:
 	var t := _flat()
 	_check(t.place_block_reason("house", Vector2i(9, 9)) == "빈 땅이 아님", "성 위에는 못 지음")
 	_check(t.place("house", Vector2i(0, 0)) and t.material == 30, "주거지 주문: 자재 10")
-	_check(t.place_block_reason("hunting_lodge", Vector2i(3, 0)) == "일꾼 부족 (1명)", "일꾼 1명: 하루에 하나만 지음")
+	_check(t.place("hunting_lodge", Vector2i(3, 0)) and t.place_block_reason("house", Vector2i(6, 0)) == "일꾼 부족 (2명)", "일꾼 2명: 하루에 둘까지")
 	_check(t.place_block_reason("house", Vector2i(1, 1)) == "빈 땅이 아님", "다른 건물과 겹치면 안 됨")
 	var report: Array[String] = t.advance_day()
 	_check(report.has("완공: 주거지") and t.housing() == 30, "다음 낮에 완공, 수용 +10")
 	t.gold = 999
 	t.material = 999
 	t.place("smithy", Vector2i(0, 4))
+	var smithy_uid: int = t.buildings[-1].uid
 	t.advance_day()
-	_check(t.by_uid(2).days_left == 1, "대장간은 2일 걸림")
-	t.demolish(2)
-	_check(t.by_uid(2).is_empty(), "철거")
+	_check(t.by_uid(smithy_uid).days_left == 1, "대장간은 2일 걸림")
+	t.demolish(smithy_uid)
+	_check(t.by_uid(smithy_uid).is_empty(), "철거")
 	t.residents = 30
 	_check(t.workers() == 3, "주민 30 → 일꾼 3")
 
@@ -217,7 +218,9 @@ func _test_run_link() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var t: TerritoryLogic = run.territory
-	_check(t != null and t.residents == 14, "필드 런은 영지와 함께 시작")
+	_check(t != null and t.residents == 14 and run.prologue and run.territory_day() == 0 and run.next_night_day() == 1, "필드 런은 0일 낮(영지)부터 시작 → 1일 밤")
+	run.leave_territory()
+	_check(not run.prologue and run.current_day() == 1, "0일 출발 → 1일 밤")
 	run.depart()
 	run.depart()
 	_check(run.fatigue.get("blacksmith") == 20 and not run.fatigue.has("lord"), "출정: 동료 피로 +20 (한 밤에 한 번, 영주는 없음)")
