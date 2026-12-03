@@ -46,6 +46,19 @@ extends Resource
 ## 행동력 + 효과는 한 캐릭터당 한 턴에 이만큼까지 (skill-cards.md 3장)
 @export var ap_up_per_turn_max: int = 1
 
+@export_group("장기전 압박 (battle.md 11장)")
+## 이 라운드부터 라운드가 끝날 때마다 필드 시간 추가 소모 (동이 터온다)
+@export var dawn_round: int = 8
+@export var dawn_minutes_per_round: int = 10
+## 이 라운드부터 적 공격력이 라운드마다 누적으로 오른다 (광폭화). 고유 광폭화가 있는 전투(보스)는 대신 그걸 쓴다
+@export var enrage_round: int = 12
+@export var enrage_atk_per_round: float = 0.15
+
+@export_group("적 레벨")
+## 적 레벨 1 위로 1마다 HP·공격력 +N (비율). 방어력은 그대로
+@export var enemy_hp_per_level: float = 0.15
+@export var enemy_atk_per_level: float = 0.10
+
 @export_group("적 AI")
 ## 인간형 적은 HP가 이 비율 이하면 남은 행동력으로 방어
 @export var ai_defend_hp_ratio: float = 0.3

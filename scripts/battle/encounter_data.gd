@@ -6,6 +6,8 @@ extends Resource
 @export var title: String = ""
 ## 이 전투에서 새로 배우는 것 (battle.md 12장)
 @export var lesson: String = ""
+## 적 레벨: 파티 레벨에 맞춰 적이 세진다 (enemies.md 2장). 레벨당 성장은 BattleRules
+@export var enemy_level: int = 1
 ## true면 기습당해 적 턴부터 시작 (battle.md 3장 선제)
 @export var enemy_first: bool = false
 @export var party: Array[UnitData] = []

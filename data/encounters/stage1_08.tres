@@ -20,6 +20,7 @@
 script = ExtResource("1_s")
 title = "8. [5~6일 밤] 예배당 2층"
 lesson = "은도끼 수도사(영주 약점), 궁수, 사제 · 3레벨, 카드 4장"
+enemy_level = 5
 party = Array[ExtResource("2_u")]([ExtResource("p_blacksmith"), ExtResource("p_lord"), ExtResource("p_cook"), ExtResource("p_hunter"), ExtResource("p_tax_officer")])
 party_slots = PackedInt32Array(0, 1, 2, 3, 4)
 party_levels = PackedInt32Array(3, 3, 3, 3, 3)

@@ -104,6 +104,10 @@ func _update_turn_label() -> void:
 	if GameState.run != null:
 		title = "%s · %s" % [GameState.run.progress_text(), encounter.title]
 	var text: String = "%s · %d라운드 — %s" % [title, _logic.round_number, who]
+	if _logic.enrage_bonus() > 0.0:
+		text += " · 광폭화 +%d%%" % roundi(_logic.enrage_bonus() * 100)
+	elif _logic.round_number >= _logic.rules.dawn_round:
+		text += " · 동이 터온다"
 	if _logic.current != null:
 		text += " (%s)" % _logic.current.get_display_name()
 	_turn_label.text = text

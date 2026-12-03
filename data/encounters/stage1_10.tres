@@ -18,6 +18,7 @@
 script = ExtResource("1_s")
 title = "10. [8일 보름] 잿빛 송곳니"
 lesson = "보스: 사냥감 표시, 연타, 하울링, HP 50% 굶주림 · 4레벨(고유 강화), 카드 5장"
+enemy_level = 4
 party = Array[ExtResource("2_u")]([ExtResource("p_blacksmith"), ExtResource("p_lord"), ExtResource("p_cook"), ExtResource("p_hunter"), ExtResource("p_tax_officer")])
 party_slots = PackedInt32Array(0, 1, 2, 3, 4)
 party_levels = PackedInt32Array(4, 4, 4, 4, 4)

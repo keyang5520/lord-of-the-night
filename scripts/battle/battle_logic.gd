@@ -40,6 +40,13 @@ var item_counts: Dictionary = {}
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+## 장기전으로 더 쓴 필드 시간 (분). 필드 단계에서 밤 시간에서 뺀다
+var extra_minutes: int = 0
+
+## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
+var enemy_level: int = 1
+var _scaled_enemies: Dictionary = {}
+
 ## 진영 턴이 진행 중인가 (처음 next_side() 전에는 false)
 var _side_active: bool = false
 
@@ -56,14 +63,32 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 			unit.hp = run.carried_hp(data)
 			unit.mp = run.carried_mp(data)
 		list.append(unit)
+	var rules: BattleRules = encounter.rules if encounter.rules != null else BattleRules.new()
+	var scaled: Dictionary = {}
 	for i in encounter.enemies.size():
-		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
+		var base: UnitData = encounter.enemies[i]
+		if not scaled.has(base):
+			scaled[base] = scale_enemy(base, encounter.enemy_level, rules)
+		list.append(BattleUnit.new(scaled[base], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)
 	var logic := BattleLogic.new(list, encounter.rules)
 	logic.enemy_first = encounter.enemy_first
+	logic.enemy_level = encounter.enemy_level
+	logic._scaled_enemies = scaled
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
 	return logic
+
+
+## 적 레벨 사본 (1이면 원본 그대로). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
+static func scale_enemy(base: UnitData, level: int, rules: BattleRules) -> UnitData:
+	if level <= 1:
+		return base
+	var copy: UnitData = base.duplicate()
+	copy.level = level
+	copy.max_hp = roundi(base.max_hp * (1.0 + rules.enemy_hp_per_level * (level - 1)))
+	copy.attack = roundi(base.attack * (1.0 + rules.enemy_atk_per_level * (level - 1)))
+	return copy
 
 
 ## 전투에 나가는 파티원 i: 그 밤의 레벨 + 장착한 스킬 카드
@@ -585,6 +610,9 @@ func plan_intents() -> void:
 				var cooldown: SkillEffect = action.skill.get_effect(BattleTypes.Effect.COOLDOWN)
 				if cooldown != null:
 					enemy.cooldowns[action.skill] = cooldown.value
+				elif not action.skill.deals_damage() and _is_debuff(action.skill):
+					# 디버프는 한 턴에 한 번만 계획 (계획 중엔 효과가 실제로 걸리지 않으니까)
+					enemy.cooldowns[action.skill] = 1
 		enemy.ap = saved_ap
 		enemy.defended_this_turn = saved_defended
 		enemy.cooldowns = saved_cooldowns
@@ -603,6 +631,9 @@ func _next_intent(actor: BattleUnit) -> Dictionary:
 			continue
 		if action.target == null:
 			action.target = actor
+		# 이미 같은 디버프가 걸린 대상이면 그 예고는 버린다 (다른 행동을 고름)
+		if not skill.deals_damage() and _is_debuff(skill) and action.target != actor and _has_all_statuses(action.target, skill):
+			continue
 		if skill.target == BattleTypes.Target.ENEMY_ONE or skill.target == BattleTypes.Target.ALLY_ONE:
 			var targets: Array[BattleUnit] = get_skill_targets(actor, skill)
 			if not targets.has(action.target):
@@ -695,10 +726,16 @@ func _ai_skill_target(actor: BattleUnit, skill: SkillData) -> BattleUnit:
 	if skill.target == BattleTypes.Target.SELF or skill.target == BattleTypes.Target.ALLY_ALL or skill.target == BattleTypes.Target.ENEMY_ALL:
 		return actor
 	if not skill.deals_damage():
-		# 디버프는 아직 안 걸린 대상에게만
+		# 디버프는 한 명씩: 이미 걸린 대상이 있으면 안 쓰고 그 대상을 친다 (사냥감 표시 → 집중 공격, enemies.md 3-1)
+		if targets.any(func(u: BattleUnit) -> bool: return _has_all_statuses(u, skill)):
+			return null
 		var fresh: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return not _has_all_statuses(u, skill))
 		return _ai_pick_target(actor, actor.data.ai, fresh, skill)
 	return _ai_pick_target(actor, actor.data.ai, targets, skill)
+
+
+func _is_debuff(skill: SkillData) -> bool:
+	return skill.effects.any(func(e: SkillEffect) -> bool: return HIT_STATUSES.has(e.effect))
 
 
 func _has_all_statuses(unit: BattleUnit, skill: SkillData) -> bool:
@@ -725,7 +762,9 @@ func _ai_pick_target(actor: BattleUnit, ai: BattleTypes.Ai, targets: Array[Battl
 		var safe: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return not u.countering)
 		if not safe.is_empty():
 			targets = safe
-	if skill.deals_damage():
+	# 취약을 거는 스킬이 있는 적(사냥감 표시)만, 표시한 대상을 집중 공격한다
+	var marks: bool = actor.get_skills().any(func(s: SkillData) -> bool: return s.has_effect(BattleTypes.Effect.VULNERABLE))
+	if skill.deals_damage() and marks:
 		var marked: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.VULNERABLE))
 		if not marked.is_empty():
 			targets = marked
@@ -852,6 +891,23 @@ func _end_side(team: BattleUnit.Team) -> void:
 func _end_round() -> void:
 	for team: BattleUnit.Team in [BattleUnit.Team.PLAYER, BattleUnit.Team.ENEMY]:
 		_pull_forward(team)
+	# 장기전 압박 (battle.md 11장)
+	if round_number >= rules.dawn_round:
+		extra_minutes += rules.dawn_minutes_per_round
+		message.emit("동이 터온다… 필드 시간 +%d분 (이 전투에서 +%d분)" % [rules.dawn_minutes_per_round, extra_minutes])
+	if enrage_bonus(round_number + 1) > 0.0:
+		message.emit("광폭화! 적 공격력 +%d%%" % roundi(enrage_bonus(round_number + 1) * 100))
+
+
+## 이 라운드의 기본 광폭화 보너스 (12라운드 +15%, 13라운드 +30% …). 고유 광폭화(N라운드부터 패시브)가 있는 적이 있으면 0
+func enrage_bonus(round_index: int = -1) -> float:
+	var r: int = round_number if round_index < 0 else round_index
+	if r < rules.enrage_round:
+		return 0.0
+	for unit in units:
+		if unit.team == BattleUnit.Team.ENEMY and unit.data.passives.any(func(p: SkillData) -> bool: return p.trigger == BattleTypes.Trigger.ROUND_FROM):
+			return 0.0
+	return rules.enrage_atk_per_round * (r - rules.enrage_round + 1)
 
 
 func _pull_forward(team: BattleUnit.Team) -> void:
@@ -887,6 +943,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var attack: float = attacker.data.attack
 	for e in _passive_effects(attacker, BattleTypes.Effect.ATK_UP, victim):
 		attack *= 1.0 + e.value / 100.0
+	if attacker.team == BattleUnit.Team.ENEMY and enrage_bonus() > 0.0:
+		attack *= 1.0 + enrage_bonus()
+		notes.append("광폭화 +%d%%" % roundi(enrage_bonus() * 100))
 	if attacker.has_status(BattleTypes.Status.WEAKEN):
 		attack *= rules.weaken_attack_multiplier
 	if attacker.has_status(BattleTypes.Status.ATK_UP):
@@ -1132,7 +1191,7 @@ func _check_phase(unit: BattleUnit) -> void:
 func _can_summon(actor: BattleUnit, e: SkillEffect) -> bool:
 	if e == null or e.summon_unit == null:
 		return false
-	var same: int = _active_where(func(u: BattleUnit) -> bool: return u.team == actor.team and u.data == e.summon_unit).size()
+	var same: int = _active_where(func(u: BattleUnit) -> bool: return u.team == actor.team and u.data.id == e.summon_unit.id).size()
 	return same < e.value and _free_slot(actor.team) != -1
 
 
@@ -1140,7 +1199,9 @@ func _summon(actor: BattleUnit, e: SkillEffect) -> void:
 	if not _can_summon(actor, e):
 		message.emit("%s: 부를 수 없다 (자리 또는 수 제한)" % actor.get_display_name())
 		return
-	var unit := BattleUnit.new(e.summon_unit, actor.team, _free_slot(actor.team))
+	if not _scaled_enemies.has(e.summon_unit):
+		_scaled_enemies[e.summon_unit] = scale_enemy(e.summon_unit, enemy_level, rules)
+	var unit := BattleUnit.new(_scaled_enemies[e.summon_unit], actor.team, _free_slot(actor.team))
 	units.append(unit)
 	_name_duplicates(units)
 	message.emit("%s 나타났다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))

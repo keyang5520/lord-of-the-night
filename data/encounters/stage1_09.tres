@@ -19,6 +19,7 @@
 script = ExtResource("1_s")
 title = "9. [7일 밤] 도적 야영지"
 lesson = "적 4명 혼합, 도발로 지키기 · 3레벨, 카드 4장"
+enemy_level = 7
 enemy_first = true
 party = Array[ExtResource("2_u")]([ExtResource("p_blacksmith"), ExtResource("p_lord"), ExtResource("p_cook"), ExtResource("p_hunter"), ExtResource("p_tax_officer")])
 party_slots = PackedInt32Array(0, 1, 2, 3, 4)

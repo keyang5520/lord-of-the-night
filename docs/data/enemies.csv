@@ -1,9 +1,9 @@
 id,name,tier,faction,region,row,hp,atk,def,ap,element_weak,skills,passive,phase,ai,humanoid,reward_blood,reward_items,note
-wolf,굶주린 늑대,normal,beast,black_forest,front,75,12,1,2,fire,,pack_hunt,,weakest,false,10,가죽 1|고기 1,무리로 등장
-bandit,도적,normal,bandit,black_forest,front,105,15,2,2,dark,bandit_slash,,,front,true,15,금화 10,제압 시 영입 가능 (2단계 이후)
-bandit_archer,도적 궁수,normal,bandit,black_forest,back,80,14,0,2,dark,bandit_aimed_shot,,,back,true,12,금화 8,(전리품 수치 임시)
-bandit_accountant,도적 회계,normal,bandit,black_forest,back,70,8,1,2,dark,,runaway,,flee,true,10,금화 20,핀치. 도망치기 전에 제압하면 영입 (전리품 수치 임시)
-priest,마을 사제,normal,church,black_forest,back,90,10,1,2,dark,holy_light|priest_heal,,,lord_first,true,15,금화 5|포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저
-silver_monk,은도끼 수도사,normal,church,black_forest,front,120,16,3,2,dark,,silver_axe,,lord_first,true,15,금화 5|은 조각 1,(전리품 수치 임시)
-sigil_wolf,인장 늑대,elite,beast,black_forest,front,130,16,2,2,fire,,pack_hunt|sigil_command,,weakest,false,20,가죽 2|고기 2,정예 (전리품 수치 임시)
-ash_fang,잿빛 송곳니,boss,beast,black_forest,front,800,20,4,3,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,60,잿빛 털 3,보스. 8일 보름 늑대 굴 (피 전리품 수치 임시)
+wolf,굶주린 늑대,normal,beast,black_forest,front,90,14,1,2,fire,,pack_hunt,,weakest,false,10,가죽 1|고기 1,무리로 등장
+bandit,도적,normal,bandit,black_forest,front,140,16,2,2,dark,bandit_slash,,,front,true,15,금화 10,제압 시 영입 가능 (2단계 이후)
+bandit_archer,도적 궁수,normal,bandit,black_forest,back,110,17,0,2,dark,bandit_aimed_shot,,,back,true,12,금화 8,(전리품 수치 임시)
+bandit_accountant,도적 회계,normal,bandit,black_forest,back,95,10,1,2,dark,,runaway,,flee,true,10,금화 20,핀치. 도망치기 전에 제압하면 영입 (전리품 수치 임시)
+priest,마을 사제,normal,church,black_forest,back,120,9,1,2,dark,holy_light|priest_heal,,,lord_first,true,15,금화 5|포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저
+silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,2,dark,,silver_axe,,lord_first,true,15,금화 5|은 조각 1,(전리품 수치 임시)
+sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,2,fire,,pack_hunt|sigil_command,,weakest,false,20,가죽 2|고기 2,정예 (전리품 수치 임시)
+ash_fang,잿빛 송곳니,boss,beast,black_forest,front,1050,24,4,3,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,60,잿빛 털 3,보스. 8일 보름 늑대 굴 (피 전리품 수치 임시)

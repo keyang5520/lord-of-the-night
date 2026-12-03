@@ -30,6 +30,7 @@ func _init() -> void:
 	_run("핀치: 행동력 대출", _test_ap_loan)
 	_run("밤별 파티: 레벨·카드·고유 강화", _test_night_party)
 	_run("부품: 관통", _test_pierce)
+	_run("장기전 압박", _test_long_fight)
 	_run("부품: 재생", _test_regen)
 	_run("매혹", _test_charm)
 	_run("회피·수호", _test_evade_and_cover)
@@ -553,6 +554,26 @@ func _test_night_party() -> void:
 	_check(load("res://data/units/lord.tres").level == 1, "원본 데이터는 그대로 1레벨")
 
 
+func _test_long_fight() -> void:
+	var me := _unit(P, 0, _data("나", 9999, 1, 0))
+	var foe := _unit(E, 0, _data("적", 9999, 20, 0))
+	var logic := _logic([me, foe])
+	while logic.round_number < 9:
+		logic.next_side()
+	_check(logic.extra_minutes == 10, "8라운드가 끝나면 필드 시간 +10분 (실제 %d)" % logic.extra_minutes)
+	while logic.round_number < 12:
+		logic.next_side()
+	_check(is_equal_approx(logic.enrage_bonus(), 0.15), "12라운드 광폭화 +15%")
+	logic.use_skill(foe, foe.data.basic_attack, me)
+	_check(me.hp == 9999 - 23, "적 공격 20 × 1.15 = 23 (실제 %d)" % (9999 - me.hp))
+	logic.next_side()
+	logic.next_side()
+	_check(is_equal_approx(logic.enrage_bonus(), 0.30), "13라운드 +30% 누적")
+	var boss_logic := _logic([_unit(P, 0, _data("나", 9999, 1, 0)), _unit(E, 0, _enemy("ash_fang"))])
+	boss_logic.round_number = 13
+	_check(boss_logic.enrage_bonus() == 0.0, "고유 광폭화가 있는 보스전은 기본 광폭화 없음")
+
+
 func _test_pierce() -> void:
 	var me := _unit(P, 0, _data("나", 100, 20, 0))
 	var foe := _unit(E, 0, _data("방어10", 500, 1, 10))
@@ -738,12 +759,14 @@ func _test_pack_and_sigil() -> void:
 	var me := _unit(P, 0, _data("나", 500, 1, 0))
 	var wolf_a := _unit(E, 0, _enemy("wolf"))
 	var logic := _logic([me, wolf_a])
+	var atk: int = wolf_a.data.attack
 	logic.use_skill(wolf_a, wolf_a.data.basic_attack, me)
-	_check(me.hp == 500 - 12, "늑대 혼자: 12 (실제 %d)" % (500 - me.hp))
+	_check(me.hp == 500 - atk, "늑대 혼자: 공격력 %d 그대로 (실제 %d)" % [atk, 500 - me.hp])
 	var wolf_b := _unit(E, 1, _enemy("wolf"))
 	logic.units.append(wolf_b)
+	var before: int = me.hp
 	logic.use_skill(wolf_a, wolf_a.data.basic_attack, me)
-	_check(me.hp == 488 - 13, "다른 늑대가 있으면 무리 사냥 +10%%: 13.2 → 13 (실제 %d)" % (488 - me.hp))
+	_check(before - me.hp == roundi(atk * 1.1), "다른 늑대가 있으면 무리 사냥 +10%% → %d (실제 %d)" % [roundi(atk * 1.1), before - me.hp])
 
 	var me2 := _unit(P, 0, _data("나", 500, 1, 0))
 	var sigil := _unit(E, 0, _enemy("sigil_wolf"))
@@ -752,7 +775,8 @@ func _test_pack_and_sigil() -> void:
 	logic2.next_side()
 	_check(wolf.status_value(BattleTypes.Status.ATK_UP) == 15 and sigil.has_status(BattleTypes.Status.ATK_UP), "인장의 명령: 전투 시작 시 모든 늑대 공격력 +15%")
 	logic2.use_skill(wolf, wolf.data.basic_attack, me2)
-	_check(me2.hp == 500 - 15, "늑대: 12 × 1.15 × 1.1 = 15.2 → 15 (실제 %d)" % (500 - me2.hp))
+	var expect: int = roundi(wolf.data.attack * 1.15 * 1.1)
+	_check(me2.hp == 500 - expect, "늑대: 공격력 × 1.15 × 1.1 = %d (실제 %d)" % [expect, 500 - me2.hp])
 	for i in 10:
 		logic2.next_side()
 	_check(wolf.has_status(BattleTypes.Status.ATK_UP), "전투 내내 유지")
@@ -782,10 +806,11 @@ func _test_silver_axe() -> void:
 	var buddy := _unit(P, 1, _data("동료", 500, 1, 0, {"weaknesses": weak}))
 	var monk := _unit(E, 0, _enemy("silver_monk"))
 	var logic := _logic([lord, buddy, monk])
+	var atk: int = monk.data.attack
 	logic.use_skill(monk, monk.data.basic_attack, lord)
-	_check(lord.hp == 500 - 24, "영주를 때리면 은 속성 → 약점 16 × 1.5 = 24 (실제 %d)" % (500 - lord.hp))
+	_check(lord.hp == 500 - roundi(atk * 1.5), "영주를 때리면 은 속성 → 약점 × 1.5 = %d (실제 %d)" % [roundi(atk * 1.5), 500 - lord.hp])
 	logic.use_skill(monk, monk.data.basic_attack, buddy)
-	_check(buddy.hp == 500 - 16, "다른 아군에겐 그냥 물리 16 (실제 %d)" % (500 - buddy.hp))
+	_check(buddy.hp == 500 - atk, "다른 아군에겐 그냥 물리 %d (실제 %d)" % [atk, 500 - buddy.hp])
 
 
 func _test_ai_targeting() -> void:
@@ -807,7 +832,9 @@ func _test_ai_targeting() -> void:
 	volk.countering = false
 	_check(logic._ai_pick_target(archer, BattleTypes.Ai.BACK, [volk, lord, lira], archer.data.basic_attack) == lira, "back AI: 뒷줄 리라")
 	lord.add_status(BattleTypes.Status.VULNERABLE, 2, 25)
-	_check(logic._ai_pick_target(archer, BattleTypes.Ai.BACK, [volk, lord, lira], archer.data.basic_attack) == lord, "취약(사냥감 표시) 대상을 먼저 노림")
+	_check(logic._ai_pick_target(archer, BattleTypes.Ai.BACK, [volk, lord, lira], archer.data.basic_attack) == lira, "사냥감 표시가 없는 적은 취약 대상에 안 몰림")
+	var fang := _unit(E, 1, _enemy("ash_fang"))
+	_check(logic._ai_pick_target(fang, BattleTypes.Ai.WEAKEST, [volk, lord], fang.data.basic_attack) == lord, "사냥감 표시를 쓰는 적은 취약 대상을 집중 공격")
 	lord.remove_status(BattleTypes.Status.VULNERABLE)
 	logic.ai_step(archer)
 	_check(archer.ap == 0 and lira.hp < 80, "도적 궁수: 조준 사격(행동계수 2)으로 뒷줄을 쏨")
@@ -855,13 +882,16 @@ func _test_ash_fang() -> void:
 	volk.add_status(BattleTypes.Status.BLEED, 3)
 	volk.remove_status(BattleTypes.Status.VULNERABLE)
 	fang.hp = 300
+	var volk_before: int = volk.hp
 	logic.use_skill(fang, fang.data.basic_attack, volk)
-	_check(fang.hp == 306, "굶주림: 출혈 걸린 대상 20 피해의 30%% = 6 흡혈 (실제 %d)" % (fang.hp - 300))
+	var dealt: int = volk_before - volk.hp
+	_check(fang.hp == 300 + floori(dealt * 0.3), "굶주림: 출혈 걸린 대상 %d 피해의 30%% 흡혈 (실제 %d)" % [dealt, fang.hp - 300])
 
 	var multi := _logic([_unit(P, 0, _data("방어3", 500, 1, 3)), _unit(E, 0, fang_data)])
 	var target: BattleUnit = multi.units[0]
 	multi.use_skill(multi.units[1], fang_data.skills[1], target)
-	_check(target.hp == 500 - 27, "물어뜯기 연타: (12 − 3) × 3번 = 27 (실제 %d)" % (500 - target.hp))
+	var per_hit: int = roundi(fang_data.attack * 0.6 - 3)
+	_check(target.hp == 500 - per_hit * 3, "물어뜯기 연타: (공격 × 0.6 − 방어 3) × 3번 = %d (실제 %d)" % [per_hit * 3, 500 - target.hp])
 
 	var enrage := _logic([_unit(P, 0, _data("나", 9999, 1, 0)), _unit(E, 0, fang_data)])
 	enrage.round_number = 14
@@ -958,6 +988,7 @@ func _test_run_state() -> void:
 func _test_full_run() -> void:
 	var run := _new_run()
 	var nights: int = 0
+	var picks: int = 0
 	var lost: int = 0
 	var guard: int = 0
 	while not run.is_finished() and guard < 200:
@@ -995,13 +1026,14 @@ func _test_full_run() -> void:
 				var bundle: Dictionary = offer[0]
 				var card: SkillData = bundle.cards[0]
 				var forget: String = run.cards_of(bundle.unit_id)[0] if run.slots_full(bundle.unit_id) else ""
-				run.learn(bundle.unit_id, card.id, forget)
+				if run.learn(bundle.unit_id, card.id, forget):
+					picks += 1
 			run.finish_return()
-	var learned: int = 0
+	var full: bool = true
 	for unit_id: String in run.cards:
-		learned += run.cards[unit_id].size()
+		full = full and run.cards[unit_id].size() <= run.plan.card_slots
 	_check(run.is_finished() and nights == 7, "7밤 모두 진행 (패배 후 재시도 %d번, 피 %d)" % [lost, run.blood])
-	_check(learned == 8, "보상 8번 (보스 밤 2번) → 카드 8장 배움 (실제 %d)" % learned)
+	_check(picks == 8 and full, "보상 8번 (보스 밤 2번) 모두 배움, 칸 3개를 넘지 않음 (실제 %d번)" % picks)
 
 
 func _test_josa() -> void:
@@ -1066,9 +1098,11 @@ func _test_items_and_names() -> void:
 	_check(lord.hp == 10 + floori(lord.data.max_hp * 0.3) and lord.ap == 2, "피 주머니: 최대 HP 30%% 회복, 행동력 1")
 
 
-## 테스트용 단순 아군: 행동력이 남는 동안 쓸 수 있는 가장 센 공격, 없으면 턴 종료
+## 테스트용 단순 아군 (balance_report.gd와 같음): 가장 센 공격을 HP 낮은 적에게,
+## 예고에서 노림받고 HP 50% 미만이면 행동력 1로 방어
 func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
-	while actor.ap > 0 and not logic.is_over():
+	var guard: bool = logic.get_threat_count(actor) > 0 and actor.hp_ratio() < 0.5
+	while actor.ap > (1 if guard else 0) and not logic.is_over():
 		var best: SkillData = null
 		var choices: Array[SkillData] = actor.get_skills()
 		choices.append(actor.data.basic_attack)
@@ -1080,5 +1114,9 @@ func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
 			return
 		var target: BattleUnit = null
 		if best.target == BattleTypes.Target.ENEMY_ONE:
-			target = logic.get_skill_targets(actor, best)[0]
+			for unit in logic.get_skill_targets(actor, best):
+				if target == null or unit.hp < target.hp:
+					target = unit
 		logic.use_skill(actor, best, target)
+	if guard and logic.defend_block_reason(actor) == "":
+		logic.defend(actor)
