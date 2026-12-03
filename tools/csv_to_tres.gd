@@ -86,7 +86,7 @@ const ELEMENTS: Dictionary = {
 ## 효과 부품 id (effects.md 3장) → 코드에 구현된 효과
 const EFFECTS: Dictionary = {
 	"drain": BattleTypes.Effect.DRAIN,
-	"evade": BattleTypes.Effect.EVADE_ALL,
+	"evade": BattleTypes.Effect.EVADE,
 	"charm": BattleTypes.Effect.CHARM,
 	"stun": BattleTypes.Effect.STUN,
 	"cover": BattleTypes.Effect.COVER,
@@ -96,11 +96,29 @@ const EFFECTS: Dictionary = {
 	"heal": BattleTypes.Effect.HEAL,
 	"damage_cut": BattleTypes.Effect.DAMAGE_CUT,
 	"kill_heal": BattleTypes.Effect.KILL_HEAL,
+	"vulnerable": BattleTypes.Effect.VULNERABLE,
+	"armor_break": BattleTypes.Effect.ARMOR_BREAK,
+	"ap_down": BattleTypes.Effect.AP_DOWN,
+	"ap_up": BattleTypes.Effect.AP_UP,
+	"atk_up": BattleTypes.Effect.ATK_UP,
+	"def_up": BattleTypes.Effect.DEF_UP,
+	"taunt": BattleTypes.Effect.TAUNT,
+	"regen": BattleTypes.Effect.REGEN,
 }
+## turnsN을 비우면 쓰는 기본 지속 (effects.md 3-3·3-4)
+const DEFAULT_TURNS: Dictionary = {
+	"bleed": 3, "burn": 3, "stun": 1, "charm": 1, "weaken": 2,
+	"vulnerable": 2, "armor_break": 2, "ap_down": 1, "atk_up": 2, "def_up": 2, "taunt": 1, "regen": 3,
+	"damage_cut": 1, "cover": 1,
+}
+## valueN이 꼭 있어야 하는 부품 (크기가 효과의 전부라서)
+const VALUE_REQUIRED: Array[String] = [
+	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "ap_down", "ap_up", "atk_up", "def_up", "regen",
+]
 ## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
 const PLANNED_EFFECTS: Array[String] = [
-	"damage", "multi_hit", "pierce", "execute", "revive", "poison", "vulnerable", "armor_break", "ap_down",
-	"atk_up", "def_up", "ap_up", "taunt", "counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
+	"damage", "multi_hit", "pierce", "execute", "revive", "poison",
+	"counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
 ]
 ## 효과 칸이 몇 묶음인가 (effect1~, effect2~)
 const EFFECT_SLOTS: int = 2
@@ -325,9 +343,13 @@ func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 		else:
 			_error("스킬 %s: effects.md에 없는 효과 '%s'" % [row.id, id])
 		return null
+	var value_text: String = row["value%d" % n]
+	if id in VALUE_REQUIRED and value_text == "":
+		_error("스킬 %s: 효과 '%s'에는 value%d가 필요함" % [row.id, id, n])
+	var turns_text: String = row["turns%d" % n]
+	var turns: int = DEFAULT_TURNS.get(id, 0) if turns_text == "" else int(turns_text)
 	var chance_text: String = row["chance%d" % n]
-	return SkillEffect.make(EFFECTS[id], int(row["value%d" % n]), int(row["turns%d" % n]),
-		1.0 if chance_text == "" else int(chance_text) / 100.0)
+	return SkillEffect.make(EFFECTS[id], int(value_text), turns, 1.0 if chance_text == "" else int(chance_text) / 100.0)
 
 
 func _make_unit(row: Dictionary, is_enemy: bool) -> void:
@@ -405,8 +427,24 @@ func _describe_effect(e: SkillEffect) -> String:
 	match e.effect:
 		BattleTypes.Effect.DRAIN:
 			return "준 피해의 %d%%만큼 HP 회복" % value
-		BattleTypes.Effect.EVADE_ALL:
-			return "다음 내 턴까지 모든 공격 회피"
+		BattleTypes.Effect.EVADE:
+			return "다음 공격 1번 회피"
+		BattleTypes.Effect.VULNERABLE:
+			return "취약 %d턴 (받는 피해 +%d%%)" % [turns, value]
+		BattleTypes.Effect.ARMOR_BREAK:
+			return "방어 깨기 %d턴 (방어력 -%d)" % [turns, value]
+		BattleTypes.Effect.AP_DOWN:
+			return "다음 턴 행동력 -%d" % value
+		BattleTypes.Effect.AP_UP:
+			return "이번 턴 행동력 +%d (턴당 +1까지)" % value
+		BattleTypes.Effect.ATK_UP:
+			return "공격력 +%d%% %d턴" % [value, turns]
+		BattleTypes.Effect.DEF_UP:
+			return "방어력 +%d %d턴" % [value, turns]
+		BattleTypes.Effect.TAUNT:
+			return "도발 %d턴 (적이 이 캐릭터만 노림)" % turns
+		BattleTypes.Effect.REGEN:
+			return "재생 %d턴 (턴마다 최대 HP %d%%)" % [turns, value]
 		BattleTypes.Effect.CHARM:
 			return "%d턴 매혹 (제 편을 공격, 보스에게는 실패)" % turns
 		BattleTypes.Effect.STUN:

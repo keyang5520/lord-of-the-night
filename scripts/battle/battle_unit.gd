@@ -25,14 +25,18 @@ var defended_this_turn: bool = false
 var damage_cut: int = 0
 ## 반격 자세: 다음 내 턴 시작까지, 처음 때린 적에게 기본 공격 1번
 var countering: bool = false
-## 다음 내 턴 시작까지 모든 공격 회피 (박쥐로 변신)
-var evading: bool = false
+## 남은 회피 횟수: 다음 공격 1번 무효 (effects.md evade, 쓸 때까지 남음, 겹치지 않음)
+var evade_charges: int = 0
+## 이번 턴에 행동력 +를 받은 양 (한 캐릭터당 턴당 +1까지)
+var ap_up_this_turn: int = 0
 ## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
 var covering: BattleUnit = null
 ## 비틀거림: 약점에 맞아 방어·피의 갑옷이 풀렸다 (표시용, 다음 내 턴 시작에 지움)
 var staggered: bool = false
-## 지속형 상태이상: Status → 남은 턴 수
+## 지속형 상태: Status → 남은 턴 수
 var statuses: Dictionary = {}
+## 크기가 있는 상태의 값: Status → N (취약 25 → +25%, 방어 깨기 3 → 방어력 -3)
+var status_values: Dictionary = {}
 
 
 func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
@@ -64,13 +68,21 @@ func has_status(status: BattleTypes.Status) -> bool:
 	return statuses.get(status, 0) > 0
 
 
-## 같은 상태가 다시 걸리면 지속 턴만 새로 고친다 (중첩 없음)
-func add_status(status: BattleTypes.Status, turns: int) -> void:
+## 같은 상태가 다시 걸리면 지속 턴만 새로 고친다 (중첩 없음). 값은 더 큰 쪽을 남긴다
+func add_status(status: BattleTypes.Status, turns: int, value: int = 0) -> void:
 	statuses[status] = maxi(turns, 1)
+	if value != 0:
+		status_values[status] = maxi(status_values.get(status, 0), value)
 
 
 func remove_status(status: BattleTypes.Status) -> void:
 	statuses.erase(status)
+	status_values.erase(status)
+
+
+## 걸려 있지 않으면 0
+func status_value(status: BattleTypes.Status) -> int:
+	return status_values.get(status, 0) if has_status(status) else 0
 
 
 ## 남은 턴을 1 줄이고, 0이 되면 지운다
@@ -79,7 +91,7 @@ func tick_status(status: BattleTypes.Status) -> void:
 		return
 	statuses[status] -= 1
 	if statuses[status] <= 0:
-		statuses.erase(status)
+		remove_status(status)
 
 
 func take_damage(amount: int) -> void:
@@ -110,7 +122,8 @@ func leave_field() -> void:
 	defending = false
 	damage_cut = 0
 	countering = false
-	evading = false
+	evade_charges = 0
 	covering = null
 	staggered = false
 	statuses.clear()
+	status_values.clear()

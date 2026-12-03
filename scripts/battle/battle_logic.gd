@@ -262,7 +262,12 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 			if skill.target == BattleTypes.Target.ENEMY_ONE and skill.reach == BattleTypes.Reach.MELEE:
 				var front: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.is_front())
 				if not front.is_empty():
-					return front
+					foes = front
+			if skill.target == BattleTypes.Target.ENEMY_ONE:
+				# 도발: 노릴 수 있는 적 중에 도발한 캐릭터가 있으면 그 캐릭터만
+				var taunting: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.TAUNT))
+				if not taunting.is_empty():
+					return taunting
 			return foes
 		BattleTypes.Target.ALLY_ONE:
 			var allies: Array[BattleUnit] = allies_of(actor)
@@ -375,6 +380,11 @@ func use_skill(actor: BattleUnit, skill: SkillData, target: BattleUnit = null) -
 			_apply_effects(actor, skill, target)
 		BattleTypes.Target.SELF:
 			_apply_effects(actor, skill, actor)
+	# 공격 스킬에 붙은 버프(도발·공격↑ 등)는 쓴 사람에게
+	if skill.deals_damage() and actor.is_active():
+		for e in skill.effects:
+			if SELF_EFFECTS.has(e.effect) and rng.randf() < e.chance:
+				_apply_effect(actor, e, actor)
 	changed.emit()
 
 
@@ -531,9 +541,16 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 	unit.defended_this_turn = false
 	unit.damage_cut = 0
 	unit.countering = false
-	unit.evading = false
 	unit.covering = null
 	unit.staggered = false
+	unit.ap_up_this_turn = 0
+	for status in BattleTypes.STATUS_TICK_AT_START:
+		unit.tick_status(status)
+
+	if unit.has_status(BattleTypes.Status.REGEN):
+		var regen: int = floori(unit.data.max_hp * unit.status_value(BattleTypes.Status.REGEN) / 100.0)
+		unit.tick_status(BattleTypes.Status.REGEN)
+		_heal_note(unit, regen, "재생")
 
 	for status: BattleTypes.Status in [BattleTypes.Status.BLEED, BattleTypes.Status.BURN]:
 		if unit.has_status(status):
@@ -555,6 +572,11 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 
 	unit.ap = unit.data.max_ap + unit.ap_carry
 	unit.ap_carry = 0
+	if unit.has_status(BattleTypes.Status.AP_DOWN):
+		var down: int = maxi(unit.status_value(BattleTypes.Status.AP_DOWN), 1)
+		unit.ap = maxi(unit.ap - down, 0)
+		unit.remove_status(BattleTypes.Status.AP_DOWN)
+		message.emit("%s: 행동력 -%d" % [unit.get_display_name(), down])
 	if unit.data.max_mp > 0:
 		unit.restore_mp(floori(unit.data.max_mp * rules.mp_turn_regen_ratio))
 
@@ -566,8 +588,9 @@ func _end_side(team: BattleUnit.Team) -> void:
 			continue
 		unit.ap_carry = 0 if unit.countering else mini(unit.ap, rules.ap_carry_max)
 		unit.ap = 0
-		unit.tick_status(BattleTypes.Status.CHARM)
-		unit.tick_status(BattleTypes.Status.WEAKEN)
+		for status: BattleTypes.Status in [BattleTypes.Status.CHARM, BattleTypes.Status.WEAKEN, BattleTypes.Status.VULNERABLE,
+				BattleTypes.Status.ARMOR_BREAK, BattleTypes.Status.ATK_UP]:
+			unit.tick_status(status)
 
 
 ## 라운드 끝: 앞줄이 빈 진영은 뒷줄이 앞으로 나온다
@@ -593,7 +616,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var victim: BattleUnit = target if is_counter else _cover_for(target)
 	if victim != target:
 		message.emit("%s %s 대신 막아섰다!" % [BattleTypes.josa(victim.get_display_name(), "이", "가"), target.get_display_name()])
-	if victim.evading:
+	if victim.evade_charges > 0:
+		victim.evade_charges -= 1
 		message.emit("%s → %s: 회피!" % [attacker.get_display_name(), victim.get_display_name()])
 		return
 
@@ -601,6 +625,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var attack: float = attacker.data.attack
 	if attacker.has_status(BattleTypes.Status.WEAKEN):
 		attack *= rules.weaken_attack_multiplier
+	if attacker.has_status(BattleTypes.Status.ATK_UP):
+		attack *= 1.0 + attacker.status_value(BattleTypes.Status.ATK_UP) / 100.0
 	var thirst: float = thirst_bonus(attacker)
 	if thirst > 0.0:
 		attack *= 1.0 + thirst
@@ -616,7 +642,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
 	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
-	raw = maxf(raw - victim.data.defense, raw * rules.min_damage_ratio)
+	raw = maxf(raw - defense_of(victim), raw * rules.min_damage_ratio)
 	# ④ 피해 감소는 뺄셈 다음에 곱으로
 	if victim.defending:
 		raw *= rules.defend_multiplier
@@ -624,6 +650,10 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if victim.damage_cut > 0:
 		raw *= 1.0 - victim.damage_cut / 100.0
 		notes.append("피해 -%d%%" % victim.damage_cut)
+	if victim.has_status(BattleTypes.Status.VULNERABLE):
+		var vulnerable: int = victim.status_value(BattleTypes.Status.VULNERABLE)
+		raw *= 1.0 + vulnerable / 100.0
+		notes.append("취약 +%d%%" % vulnerable)
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
 
@@ -652,25 +682,53 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		_hit(victim, victim.data.basic_attack, attacker, true)
 
 
-## 맞힌 적에게 거는 상태이상 효과들 (효과마다 확률을 따로 굴린다)
+## 맞힌 적에게 거는 상태 효과 (효과마다 확률을 따로 굴린다)
 const HIT_STATUSES: Dictionary = {
 	BattleTypes.Effect.BLEED: BattleTypes.Status.BLEED,
 	BattleTypes.Effect.BURN: BattleTypes.Status.BURN,
 	BattleTypes.Effect.STUN: BattleTypes.Status.STUN,
 	BattleTypes.Effect.WEAKEN: BattleTypes.Status.WEAKEN,
+	BattleTypes.Effect.VULNERABLE: BattleTypes.Status.VULNERABLE,
+	BattleTypes.Effect.ARMOR_BREAK: BattleTypes.Status.ARMOR_BREAK,
+	BattleTypes.Effect.AP_DOWN: BattleTypes.Status.AP_DOWN,
 }
+## 아군·자신에게 거는 상태 효과
+const BUFF_STATUSES: Dictionary = {
+	BattleTypes.Effect.ATK_UP: BattleTypes.Status.ATK_UP,
+	BattleTypes.Effect.DEF_UP: BattleTypes.Status.DEF_UP,
+	BattleTypes.Effect.TAUNT: BattleTypes.Status.TAUNT,
+	BattleTypes.Effect.REGEN: BattleTypes.Status.REGEN,
+}
+## 공격 스킬에 붙으면 쓴 사람에게 거는 효과
+const SELF_EFFECTS: Array[BattleTypes.Effect] = [
+	BattleTypes.Effect.ATK_UP, BattleTypes.Effect.DEF_UP, BattleTypes.Effect.TAUNT, BattleTypes.Effect.REGEN,
+	BattleTypes.Effect.EVADE, BattleTypes.Effect.DAMAGE_CUT, BattleTypes.Effect.AP_UP,
+]
+
+
+## 방어력 = 기본 + 방어↑ − 방어 깨기 (0 아래로는 안 내려감)
+func defense_of(unit: BattleUnit) -> int:
+	return maxi(unit.data.defense + unit.status_value(BattleTypes.Status.DEF_UP) - unit.status_value(BattleTypes.Status.ARMOR_BREAK), 0)
 
 
 func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:
 	for e in skill.effects:
-		if not HIT_STATUSES.has(e.effect) or rng.randf() >= e.chance:
-			continue
-		var status: BattleTypes.Status = HIT_STATUSES[e.effect]
-		victim.add_status(status, e.turns)
-		message.emit("%s: %s (%d턴)" % [victim.get_display_name(), BattleTypes.STATUS_NAMES[status], e.turns])
+		if HIT_STATUSES.has(e.effect) and rng.randf() < e.chance:
+			_add_status(victim, HIT_STATUSES[e.effect], e)
 
 
-## 피해 없는 스킬의 효과들 (회복·수호·피의 갑옷·회피·매혹)
+func _add_status(unit: BattleUnit, status: BattleTypes.Status, e: SkillEffect) -> void:
+	unit.add_status(status, e.turns, e.value)
+	var size: String = ""
+	match status:
+		BattleTypes.Status.VULNERABLE, BattleTypes.Status.ATK_UP, BattleTypes.Status.REGEN:
+			size = " %d%%" % e.value
+		BattleTypes.Status.ARMOR_BREAK, BattleTypes.Status.DEF_UP:
+			size = " %d" % e.value
+	message.emit("%s: %s%s (%d턴)" % [unit.get_display_name(), BattleTypes.STATUS_NAMES[status], size, unit.statuses[status]])
+
+
+## 피해 없는 스킬의 효과들 (회복·수호·피의 갑옷·회피·매혹·버프·디버프)
 func _apply_effects(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	for e in skill.effects:
 		if rng.randf() >= e.chance:
@@ -691,13 +749,26 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 		BattleTypes.Effect.DAMAGE_CUT:
 			target.damage_cut = e.value
 			message.emit("%s: 다음 차례까지 받는 피해 -%d%%" % [target.get_display_name(), e.value])
-		BattleTypes.Effect.EVADE_ALL:
-			actor.evading = true
-			message.emit("%s: 다음 차례까지 회피" % actor.get_display_name())
+		BattleTypes.Effect.EVADE:
+			target.evade_charges = 1
+			message.emit("%s: 다음 공격 1번 회피" % target.get_display_name())
+		BattleTypes.Effect.AP_UP:
+			var gain: int = mini(e.value, rules.ap_up_per_turn_max - target.ap_up_this_turn)
+			if gain <= 0:
+				message.emit("%s: 이번 턴엔 행동력을 더 받을 수 없다" % target.get_display_name())
+			else:
+				target.ap += gain
+				target.ap_up_this_turn += gain
+				message.emit("%s: 행동력 +%d" % [target.get_display_name(), gain])
 		BattleTypes.Effect.CHARM:
 			if target != null and target.is_active():
 				target.add_status(BattleTypes.Status.CHARM, maxi(e.turns, 1))
 				message.emit("%s: 매혹되었다! 다음 차례에 제 편을 공격한다" % target.get_display_name())
+		_:
+			if HIT_STATUSES.has(e.effect):
+				_add_status(target, HIT_STATUSES[e.effect], e)
+			elif BUFF_STATUSES.has(e.effect):
+				_add_status(target, BUFF_STATUSES[e.effect], e)
 
 
 ## 비틀거림 (battle.md 8장): 약점으로 맞으면 방어·피의 갑옷이 풀린다.

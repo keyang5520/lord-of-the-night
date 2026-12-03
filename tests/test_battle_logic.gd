@@ -23,6 +23,11 @@ func _init() -> void:
 	_run("기절", _test_stun)
 	_run("약화", _test_weaken)
 	_run("효과 2개", _test_two_effects)
+	_run("부품: 취약·방어 깨기", _test_vulnerable_and_armor_break)
+	_run("부품: 공격↑·방어↑", _test_atk_def_up)
+	_run("부품: 행동력 ±", _test_ap_up_down)
+	_run("부품: 도발", _test_taunt)
+	_run("부품: 재생", _test_regen)
 	_run("매혹", _test_charm)
 	_run("회피·수호", _test_evade_and_cover)
 	_run("자리 바꾸기 (인접)", _test_swap)
@@ -410,6 +415,111 @@ func _test_two_effects() -> void:
 	_check(not foe.has_status(BattleTypes.Status.STUN), "확률 0%면 안 걸림")
 
 
+func _test_vulnerable_and_armor_break() -> void:
+	var me := _unit(P, 0, _data("나", 100, 20, 0))
+	var foe := _unit(E, 0, _data("적", 500, 1, 5))
+	var logic := _logic([me, foe])
+	logic.next_side()
+	var vuln := _skill({"power": 0.0, "effect": BattleTypes.Effect.VULNERABLE, "effect_value": 25, "effect_turns": 2})
+	logic.use_skill(me, vuln, foe)
+	_check(foe.status_value(BattleTypes.Status.VULNERABLE) == 25, "피해 없는 스킬로도 취약을 건다")
+	logic.use_skill(me, me.data.basic_attack, foe)
+	_check(foe.hp == 500 - 19, "취약: (20 − 5) × 1.25 = 18.75 → 19 (실제 %d)" % (500 - foe.hp))
+	foe.remove_status(BattleTypes.Status.VULNERABLE)
+	var sunder := _skill({"effect": BattleTypes.Effect.ARMOR_BREAK, "effect_value": 4, "effect_turns": 2})
+	logic.use_skill(me, sunder, foe)  # 이 공격은 깨기 전 방어력: 20 − 5 = 15
+	_check(logic.defense_of(foe) == 1, "방어 깨기 -4: 방어력 5 → 1")
+	var before: int = foe.hp
+	logic.use_skill(me, me.data.basic_attack, foe)
+	_check(before - foe.hp == 19, "그다음 공격: 20 − 1 = 19 (실제 %d)" % (before - foe.hp))
+	foe.add_status(BattleTypes.Status.ARMOR_BREAK, 2, 10)
+	_check(logic.defense_of(foe) == 0, "방어력은 0 아래로 안 내려감")
+	logic.next_side()  # 적 턴 → 끝에 1 줄어듦
+	logic.next_side()
+	_check(foe.statuses.get(BattleTypes.Status.ARMOR_BREAK) == 1, "적에게 건 디버프는 적 턴이 끝날 때 줄어듦 (2 → 1)")
+	logic.next_side()
+	logic.next_side()
+	_check(not foe.has_status(BattleTypes.Status.ARMOR_BREAK) and foe.status_value(BattleTypes.Status.ARMOR_BREAK) == 0, "2턴 뒤 풀림 (값도 지움)")
+
+
+func _test_atk_def_up() -> void:
+	var me := _unit(P, 0, _data("나", 100, 20, 0))
+	var buddy := _unit(P, 1, _data("동료", 100, 10, 2))
+	var foe := _unit(E, 0, _data("적", 500, 20, 0))
+	var logic := _logic([me, buddy, foe])
+	logic.next_side()
+	var rally := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "effect": BattleTypes.Effect.ATK_UP, "effect_value": 15, "effect_turns": 2})
+	logic.use_skill(buddy, rally, me)
+	logic.use_skill(me, me.data.basic_attack, foe)
+	_check(foe.hp == 477, "공격력 +15%%: 23 (실제 %d)" % (500 - foe.hp))
+	var wall := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "effect": BattleTypes.Effect.DEF_UP, "effect_value": 3, "effect_turns": 2})
+	logic.use_skill(me, wall, buddy)
+	_check(logic.defense_of(buddy) == 5, "방어력 +3: 2 → 5")
+	logic.next_side()  # 적 턴 1
+	logic.use_skill(foe, foe.data.basic_attack, buddy)
+	_check(buddy.hp == 85, "적 턴 1: 20 − 5 = 15 (실제 %d)" % (100 - buddy.hp))
+	logic.next_side()  # 아군 턴 2 시작: 방어↑ 2 → 1
+	_check(me.has_status(BattleTypes.Status.ATK_UP), "공격↑는 아군 턴 2에도 남음")
+	logic.next_side()  # 적 턴 2
+	_check(logic.defense_of(buddy) == 5, "방어↑ 2턴 = 상대 턴 2번 동안")
+	logic.next_side()  # 아군 턴 3 시작: 1 → 0
+	_check(logic.defense_of(buddy) == 2 and not me.has_status(BattleTypes.Status.ATK_UP), "3번째 아군 턴엔 둘 다 풀림")
+
+
+func _test_ap_up_down() -> void:
+	var pinch := _unit(P, 3, _data("핀치", 100, 5, 0))
+	var me := _unit(P, 0, _data("나", 100, 5, 0))
+	var foe := _unit(E, 0, _data("적", 500, 5, 0))
+	var logic := _logic([pinch, me, foe])
+	logic.next_side()
+	var loan := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "effect": BattleTypes.Effect.AP_UP, "effect_value": 2})
+	logic.use_skill(pinch, loan, me)
+	_check(me.ap == 4, "행동력 +2라도 턴당 +1까지 → 4")
+	logic.use_skill(pinch, loan, me)
+	_check(me.ap == 4, "같은 턴에 또 받아도 그대로")
+	var slow := _skill({"effect": BattleTypes.Effect.AP_DOWN, "effect_value": 1, "effect_turns": 1})
+	logic.use_skill(me, slow, foe)
+	logic.next_side()
+	_check(foe.ap == 2 and not foe.has_status(BattleTypes.Status.AP_DOWN), "행동력 -1: 적 다음 턴 3 → 2, 한 번 쓰고 사라짐")
+
+
+func _test_taunt() -> void:
+	var volk := _unit(P, 1, _data("볼크", 200, 5, 0))
+	var lord := _unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true}))
+	var lira := _unit(P, 3, _data("리라", 80, 5, 0))
+	var foe := _unit(E, 0, _data("적", 500, 10, 0))
+	var archer := _unit(E, 3, _data("적 궁수", 500, 10, 0))
+	var logic := _logic([volk, lord, lira, foe, archer])
+	logic.next_side()
+	var provoke := _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.TAUNT, "effect_turns": 1})
+	logic.use_skill(volk, provoke)
+	logic.next_side()  # 적 턴: 도발 유지
+	var ranged := _skill({"reach": BattleTypes.Reach.RANGED})
+	_check(logic.get_skill_targets(foe, foe.data.basic_attack) == [volk], "근접 적: 볼크만 노림")
+	_check(logic.get_skill_targets(archer, ranged) == [volk], "원거리 적도 볼크만")
+	logic.next_side()  # 아군 턴 시작 → 도발 풀림
+	_check(not volk.has_status(BattleTypes.Status.TAUNT), "다음 내 턴 시작에 풀림")
+	var strike := _skill({"effect": BattleTypes.Effect.TAUNT})
+	logic.use_skill(volk, strike, foe)
+	_check(volk.has_status(BattleTypes.Status.TAUNT), "공격 스킬에 붙은 도발은 쓴 사람에게")
+
+
+func _test_regen() -> void:
+	var me := _unit(P, 0, _data("나", 100, 5, 0))
+	var foe := _unit(E, 0, _data("적", 500, 5, 0))
+	var logic := _logic([me, foe])
+	me.hp = 50
+	var salve := _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.REGEN, "effect_value": 10, "effect_turns": 2})
+	logic.next_side()
+	logic.use_skill(me, salve)
+	logic.next_side()
+	logic.next_side()
+	_check(me.hp == 60, "재생: 내 턴 시작에 최대 HP 10%")
+	logic.next_side()
+	logic.next_side()
+	_check(me.hp == 70 and not me.has_status(BattleTypes.Status.REGEN), "2턴 뒤 끝")
+
+
 func _test_charm() -> void:
 	var lord := _unit(P, 3, _data("영주", 100, 5, 0, {"is_lord": true}))
 	var buddy := _unit(P, 0, _data("동료", 100, 5, 0))
@@ -437,10 +547,12 @@ func _test_evade_and_cover() -> void:
 	var smith := _unit(P, 1, _data("대장장이", 100, 5, 6))
 	var foe := _unit(E, 0, _data("적", 100, 20, 0))
 	var logic := _logic([lord, smith, foe])
-	logic.use_skill(lord, _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.EVADE_ALL}))
+	logic.use_skill(lord, _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "effect": BattleTypes.Effect.EVADE}))
 	logic.use_skill(foe, foe.data.basic_attack, lord)
-	_check(lord.hp == 100, "회피")
-	lord.evading = false
+	_check(lord.hp == 100, "회피: 다음 공격 1번 무효")
+	logic.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.hp == 80, "두 번째 공격은 맞음")
+	lord.hp = 100
 	var cover := _skill({"target": BattleTypes.Target.ALLY_ONE, "power": 0.0, "effect": BattleTypes.Effect.COVER})
 	_check(not logic.get_skill_targets(smith, cover).has(smith), "자기 자신은 수호 불가")
 	logic.use_skill(smith, cover, lord)

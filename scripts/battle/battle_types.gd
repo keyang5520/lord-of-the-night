@@ -10,8 +10,11 @@ enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF }
 ## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다
 enum Cost { NONE, MP, HP_PCT }
 ## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
+## 효과 부품 (effects.md 3장). 값은 SkillEffect.value / turns / chance
 ## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
-enum Effect { NONE, DRAIN, EVADE_ALL, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL }
+## EVADE: 다음 공격 1번 무효, AP_UP: 이번 턴 행동력 +N (턴당 +1까지), REGEN: 턴마다 최대 HP N% 회복
+enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
+	VULNERABLE, ARMOR_BREAK, AP_DOWN, AP_UP, ATK_UP, DEF_UP, TAUNT, REGEN }
 ## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
 enum Grade { NONE, COMMON, UNCOMMON, RARE, UNIQUE }
 ## active: 눌러서 쓰는 스킬, passive: 조건에 자동 발동, unique_skill: 캐릭터 고유 스킬 (풀 밖)
@@ -21,8 +24,14 @@ enum Trigger { NONE, ALWAYS, BATTLE_START, TURN_START, ON_ATTACK, ON_BASIC_ATTAC
 	ON_ALLY_DOWN, HP_BELOW, TARGET_HAS, IN_ROW, PARTY_HAS, ROUND_FROM }
 ## 패시브 횟수 제한
 enum Limit { NONE, PER_TURN, PER_BATTLE }
-## 지속형 상태이상 (battle.md 8장)
-enum Status { BLEED, BURN, STUN, CHARM, WEAKEN }
+## 지속형 상태 (battle.md 8장, effects.md 3-3·3-4). 크기가 있는 상태는 BattleUnit.status_values에
+enum Status { BLEED, BURN, STUN, CHARM, WEAKEN, VULNERABLE, ARMOR_BREAK, AP_DOWN, ATK_UP, DEF_UP, TAUNT, REGEN }
+## 상대 진영 턴에 작용하는 상태(받는 쪽이 이득·손해를 보는 시점이 상대 턴)는 자기 진영 턴 "시작"에 1 줄고,
+## 나머지는 자기 진영 턴 "끝"에 1 줄어든다. 그래야 "N턴"이 상대 턴 N번 동안 효과를 낸다
+const STATUS_TICK_AT_START: Array[Status] = [Status.DEF_UP, Status.TAUNT]
+## 나쁜 상태 (정화로 지우는 것)
+const DEBUFFS: Array[Status] = [Status.BLEED, Status.BURN, Status.STUN, Status.CHARM, Status.WEAKEN,
+	Status.VULNERABLE, Status.ARMOR_BREAK, Status.AP_DOWN]
 ## 적 행동 방식 (enemies.csv의 ai)
 enum Ai { ATTACK_RANDOM, ATTACK_LOWEST_HP, ATTACK_FRONT, HEAL_IF_ALLY_BELOW_50 }
 
@@ -62,6 +71,13 @@ const STATUS_NAMES: Dictionary = {
 	Status.STUN: "기절",
 	Status.CHARM: "매혹",
 	Status.WEAKEN: "약화",
+	Status.VULNERABLE: "취약",
+	Status.ARMOR_BREAK: "방어깨기",
+	Status.AP_DOWN: "행동력-",
+	Status.ATK_UP: "공격↑",
+	Status.DEF_UP: "방어↑",
+	Status.TAUNT: "도발",
+	Status.REGEN: "재생",
 }
 
 

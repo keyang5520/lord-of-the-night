@@ -43,6 +43,8 @@ extends Resource
 @export var burn_hp_ratio: float = 0.04
 @export var burn_heal_multiplier: float = 0.5
 @export var weaken_attack_multiplier: float = 0.75
+## 행동력 + 효과는 한 캐릭터당 한 턴에 이만큼까지 (skill-cards.md 3장)
+@export var ap_up_per_turn_max: int = 1
 
 @export_group("제압·도망")
 @export var subdue_hp_ratio: float = 0.2

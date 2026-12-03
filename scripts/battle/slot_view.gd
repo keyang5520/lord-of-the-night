@@ -65,7 +65,7 @@ func _draw() -> void:
 			draw_rect(shape_rect.grow(-6), Color(0, 0, 0, 0.35), false, 2.0)
 	else:
 		draw_circle(shape_center, SHAPE_SIZE / 2, body_color)
-	if unit.evading:
+	if unit.evade_charges > 0:
 		draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.7, 0.7, 1.0, 0.6), false, 2.0)
 
 	var x: float = PAD * 2 + SHAPE_SIZE
@@ -101,7 +101,7 @@ func _status_line() -> String:
 		tags.append("피의갑옷")
 	if unit.countering:
 		tags.append("반격")
-	if unit.evading:
+	if unit.evade_charges > 0:
 		tags.append("회피")
 	if unit.staggered:
 		tags.append("비틀")
