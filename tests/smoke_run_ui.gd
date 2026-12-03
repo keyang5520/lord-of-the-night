@@ -1,6 +1,7 @@
 extends SceneTree
 ## 화면이 런 모드에서 오류 없이 열리는지만 보는 연기 테스트 (클릭은 못 함).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_run_ui.gd
+## 흐름: 메뉴 → 필드(1일 밤) → 늑대에게 필드 공격 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
 
@@ -10,19 +11,44 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var game_state: Node = root.get_node("GameState")
-	game_state.start_new_run()
 	change_scene_to_file("res://scenes/battle/battle_select.tscn")
 	await _frames(5)
 	print("메뉴 열림")
-	change_scene_to_file("res://scenes/battle/battle.tscn")
+
+	game_state.start_new_run()
+	change_scene_to_file(game_state.run_scene())
 	await _frames(10)
-	print("전투 화면 열림: ", game_state.run.progress_text())
-	# 밤 전투를 다 끝낸 것으로 치고 귀환 보상 화면
-	game_state.run.battle_index = game_state.run.night_encounter_ids().size()
-	game_state.run.picks_left = 1
-	change_scene_to_file("res://scenes/ui/reward.tscn")
+	var field: FieldLogic = game_state.field
+	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 순찰 ", field.enemies.size(), "무리")
+
+	# 첫 늑대 무리 등 뒤에 서서 필드 공격 → 전투 화면으로
+	var wolf: FieldEnemy = field.enemies[0]
+	field.player = wolf.pos - wolf.facing
+	field.facing = wolf.facing
+	field.field_attack()
+	await create_timer(1.0).timeout
 	await _frames(10)
-	print("보상 화면 열림")
+	print("전투 화면: ", current_scene.name, " 기습=", game_state.field_encounter.ambush if game_state.field_encounter else "?")
+
+	# 전투를 이긴 것으로 치고 필드로
+	game_state.run.record_battle(BattleLogic.from_encounter(game_state.field_encounter, game_state.run), game_state.field_encounter)
+	field.resolve_battle(BattleLogic.Result.VICTORY)
+	game_state.field_encounter = null
+	change_scene_to_file(game_state.FIELD_SCENE)
+	await _frames(10)
+	print("필드로 돌아옴: ", field.clock_text(), " 늑대 무리 살아 있음=", wolf.alive)
+
+	# 성 입구에서 귀환 → 보상 화면
+	field.player = Vector2i(30, 51)
+	field.interact()
+	await create_timer(1.5).timeout
+	await _frames(10)
+	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
+
+	game_state.start_new_run(game_state.RUN_PLAN)
+	change_scene_to_file(game_state.run_scene())
+	await _frames(10)
+	print("전투만 런 열림: ", game_state.run.progress_text())
 	game_state.delete_save()
 	quit(0)
 

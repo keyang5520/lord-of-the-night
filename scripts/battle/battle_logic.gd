@@ -43,6 +43,9 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## 장기전으로 더 쓴 필드 시간 (분). 필드 단계에서 밤 시간에서 뺀다
 var extra_minutes: int = 0
 
+## 기습 성공: 적은 첫 적 턴에 행동하지 못한다
+var ambush: bool = false
+
 ## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
 var enemy_level: int = 1
 var _scaled_enemies: Dictionary = {}
@@ -73,6 +76,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	_name_duplicates(list)
 	var logic := BattleLogic.new(list, encounter.rules)
 	logic.enemy_first = encounter.enemy_first
+	logic.ambush = encounter.ambush
 	logic.enemy_level = encounter.enemy_level
 	logic._scaled_enemies = scaled
 	for i in encounter.items.size():
@@ -608,6 +612,8 @@ func _ai_choose(actor: BattleUnit) -> Dictionary:
 func plan_intents() -> void:
 	for enemy in _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY):
 		enemy.intent.clear()
+		if ambush and round_number == 1:
+			continue  # 기습당한 첫 턴은 아무것도 못 함
 		if enemy.has_status(BattleTypes.Status.STUN) or enemy.has_status(BattleTypes.Status.CHARM):
 			continue
 		var saved_ap: int = enemy.ap
@@ -678,6 +684,8 @@ func get_intent_text(enemy: BattleUnit) -> String:
 		return "기절 (행동 못 함)"
 	if will_flee(enemy):
 		return "도망칠 셈이다!"
+	if ambush and round_number == 1:
+		return "기습당해 행동 못 함"
 	if enemy.has_status(BattleTypes.Status.CHARM):
 		return "매혹 — 제 편을 노림"
 	var parts: PackedStringArray = []
@@ -835,6 +843,10 @@ func _start_battle() -> void:
 func _begin_side(team: BattleUnit.Team) -> void:
 	for unit in _by_slot(_active_where(func(u: BattleUnit) -> bool: return u.team == team)):
 		_begin_unit_turn(unit)
+	if ambush and team == BattleUnit.Team.ENEMY and round_number == 1:
+		for unit in _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY):
+			unit.ap = 0
+		message.emit("적은 등 뒤를 찔려 아직 정신을 못 차린다! (첫 턴 행동 불가)")
 
 
 func _begin_unit_turn(unit: BattleUnit) -> void:

@@ -4,6 +4,12 @@ extends Resource
 ## night_days[i]일 밤에 night_encounters[i]의 전투를 차례로 한다 ("1|2" → stage1_01, stage1_02).
 
 @export var title: String = ""
+## 필드 모드: 이 지도를 밤마다 돌아다닌다 (비우면 night_encounters의 고정 전투 런)
+@export var field_map: String = ""
+## 필드 모드: 밤마다 파티 (영주 포함, 자리 순서대로) — companion-roster.md 합류 흐름
+@export var party_by_night: PackedStringArray = []
+## 런 시작 소지품 "potion_small:3|blood_pouch:1"
+@export var start_items: String = ""
 @export var night_days: PackedInt32Array = []
 @export var night_encounters: PackedStringArray = []
 ## 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)

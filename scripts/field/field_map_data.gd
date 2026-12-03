@@ -19,7 +19,8 @@ extends Resource
 ## [{id, kind, pos: Vector2i, item, amount, minutes, once}]
 ## kind: gather(채집, 매 밤) / drop(떨어진 물건, 1막에 한 번) / lost(길 잃은 사람) / exit(성 입구)
 @export var points: Array[Dictionary] = []
-## [{id, group: "wolf|wolf", path: [Vector2i…], zone, sight}]  path는 꺾이는 점들 (직선으로 이어 걸음)
+## [{id, group: "wolf|wolf", path: [Vector2i…], zone, sight, days?, level?}]  path는 꺾이는 점들 (직선으로 이어 걸음)
+## days: 이 날들에만 나옴 (보름달 보스), level: 구역 대신 이 적 레벨
 @export var patrols: Array[Dictionary] = []
 
 

@@ -30,6 +30,16 @@ var exp: Dictionary = {}
 var levels: Dictionary = {}
 ## 마지막 전투에서 오른 레벨 (화면용): 유닛 id → 새 레벨
 var last_level_ups: Dictionary = {}
+## 소지품: 아이템 id → 개수 (파티 공용, 전투에서 쓴 만큼 줄어듦)
+var inventory: Dictionary = {}
+## 영지로 갈 자재·재료·주민 (지금은 기록만): id → 수
+var stock: Dictionary = {}
+## 1막 동안 한 번만 주울 수 있는 필드 지점 중 주운 것
+var collected_once: Dictionary = {}
+## 필드 모드: 성으로 돌아와 이 밤이 끝났는가
+var night_done: bool = false
+## 이번 밤에 보스를 쓰러뜨렸나 (보상 2번)
+var boss_killed: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -41,7 +51,14 @@ func _init(p_plan: RunPlan) -> void:
 
 func start() -> void:
 	night_index = 0
+	inventory.clear()
+	for entry in plan.start_items.split("|", false):
+		inventory[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))
 	_begin_night()
+
+
+func is_field() -> bool:
+	return plan.field_map != ""
 
 
 func current_day() -> int:
@@ -61,6 +78,8 @@ func current_encounter() -> EncounterData:
 
 
 func is_night_over() -> bool:
+	if is_field():
+		return night_done
 	return battle_index >= night_encounter_ids().size()
 
 
@@ -70,11 +89,15 @@ func is_boss_night() -> bool:
 
 ## 화면 위에 쓸 진행 표시: "3일 밤 · 전투 2/2"
 func progress_text() -> String:
+	if is_field():
+		return "%d일 밤" % current_day()
 	return "%d일 밤 · 전투 %d/%d" % [current_day(), mini(battle_index + 1, night_encounter_ids().size()), night_encounter_ids().size()]
 
 
 ## 전투가 끝난 뒤: 이 밤 안에서 HP·MP를 이어 가고, 쓰러진 동료는 이 밤 동안 빠진다. 이기면 피 전리품
-func record_battle(logic: BattleLogic) -> void:
+func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
+	if encounter == null:
+		encounter = current_encounter()
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
@@ -84,7 +107,13 @@ func record_battle(logic: BattleLogic) -> void:
 			injured.append(unit.data.id)
 	blood += logic.get_blood_to_storage()
 	gold += logic.get_reward_gold()
-	_gain_exp(logic)
+	for item in logic.items:
+		inventory[item.id] = logic.item_counts[item]
+	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
+		boss_killed = true
+	_gain_exp(logic, encounter)
+	if is_field():
+		return
 	battle_index += 1
 	if is_night_over():
 		picks_left = 2 if is_boss_night() else 1
@@ -93,6 +122,7 @@ func record_battle(logic: BattleLogic) -> void:
 ## 귀환 보상을 다 고른 뒤: 다음 밤으로 (끝났으면 is_finished())
 func finish_return() -> void:
 	picks_left = 0
+	boss_killed = false
 	night_index += 1
 	if not is_finished():
 		_begin_night()
@@ -100,6 +130,7 @@ func finish_return() -> void:
 
 func _begin_night() -> void:
 	battle_index = 0
+	night_done = false
 	injured.clear()
 	hp.clear()
 	mp.clear()
@@ -135,11 +166,10 @@ func exp_to_next(level: int) -> int:
 
 
 ## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP·MP 가득 (progression.md)
-func _gain_exp(logic: BattleLogic) -> void:
+func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 	last_level_ups.clear()
 	if logic.get_reward_exp() <= 0:
 		return
-	var encounter: EncounterData = current_encounter()
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
@@ -164,7 +194,7 @@ func _gain_exp(logic: BattleLogic) -> void:
 
 
 func _rules() -> BattleRules:
-	var encounter: EncounterData = current_encounter() if not is_finished() and not is_night_over() else null
+	var encounter: EncounterData = current_encounter() if not is_field() and not is_finished() and not is_night_over() else null
 	if encounter != null and encounter.rules != null:
 		return encounter.rules
 	return load("res://data/battle/rules.tres")
@@ -182,6 +212,11 @@ func carried_mp(data: UnitData) -> int:
 ## 지금까지 합류한 동료 (이번 밤 전투에 나온 적이 있는 캐릭터 전부, 영주 포함). 유닛 id → UnitData
 func roster() -> Dictionary:
 	var list: Dictionary = {}
+	if is_field():
+		for i in mini(night_index + 1, plan.party_by_night.size()):
+			for unit_id in plan.party_by_night[i].split("|", false):
+				list[unit_id] = load("res://data/units/%s.tres" % unit_id)
+		return list
 	for i in night_index + 1:
 		if i >= plan.night_count():
 			break
@@ -190,6 +225,145 @@ func roster() -> Dictionary:
 			for unit in encounter.party:
 				list[unit.id] = unit
 	return list
+
+
+# ── 필드 모드 ─────────────────────────────────────────
+
+## 오늘 밤 파티 (영주 포함, 자리 순서대로)
+func tonight_party() -> Array[UnitData]:
+	var list: Array[UnitData] = []
+	var index: int = mini(night_index, plan.party_by_night.size() - 1)
+	for unit_id in plan.party_by_night[index].split("|", false):
+		list.append(load("res://data/units/%s.tres" % unit_id))
+	return list
+
+
+## 파티 평균 레벨 (필드의 약한 적 즉시 처치 판정)
+func party_level() -> float:
+	var party: Array[UnitData] = tonight_party()
+	var total: int = 0
+	for unit in party:
+		total += levels.get(unit.id, 1)
+	return float(total) / maxi(party.size(), 1)
+
+
+## 필드 조우 → 전투 구성. 파티는 자리 순서(앞줄 가운데부터), 적은 근접은 앞줄·원거리는 뒷줄
+func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int) -> EncounterData:
+	var encounter := EncounterData.new()
+	encounter.title = "%d일 밤 · %s" % [current_day(), _group_name(enemy_ids)]
+	encounter.rules = load("res://data/battle/rules.tres")
+	var party: Array[UnitData] = []
+	var front_order: Array[int] = [1, 0, 2]
+	var back_order: Array[int] = [3, 4]
+	var slots: PackedInt32Array = []
+	var levels_list: PackedInt32Array = []
+	for unit in tonight_party():
+		var melee: bool = unit.basic_attack != null and unit.basic_attack.reach == BattleTypes.Reach.MELEE
+		var slot: int = -1
+		if melee and not front_order.is_empty():
+			slot = front_order.pop_front()
+		elif not back_order.is_empty():
+			slot = back_order.pop_front()
+		elif not front_order.is_empty():
+			slot = front_order.pop_front()
+		if slot == -1:
+			continue
+		party.append(unit)
+		slots.append(slot)
+		levels_list.append(levels.get(unit.id, 1))
+	encounter.party = party
+	encounter.party_slots = slots
+	encounter.party_levels = levels_list
+	var enemies: Array[UnitData] = []
+	var enemy_slots: PackedInt32Array = []
+	var free_front: Array[int] = [1, 0, 2]
+	var free_back: Array[int] = [3, 4]
+	for enemy_id in enemy_ids:
+		var data: UnitData = load("res://data/enemies/%s.tres" % enemy_id)
+		var melee: bool = data.basic_attack == null or data.basic_attack.reach == BattleTypes.Reach.MELEE
+		var slot: int = -1
+		if melee and not free_front.is_empty():
+			slot = free_front.pop_front()
+		elif not melee and not free_back.is_empty():
+			slot = free_back.pop_front()
+		elif not free_front.is_empty():
+			slot = free_front.pop_front()
+		elif not free_back.is_empty():
+			slot = free_back.pop_front()
+		if slot == -1:
+			continue
+		enemies.append(data)
+		enemy_slots.append(slot)
+	encounter.enemies = enemies
+	encounter.enemy_slots = enemy_slots
+	encounter.enemy_level = enemy_level
+	encounter.enemy_first = initiative == FieldLogic.Initiative.ENEMY_FIRST
+	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
+	var items: Array[ItemData] = []
+	var counts: PackedInt32Array = []
+	for item_id: String in inventory:
+		var path: String = "res://data/items/%s.tres" % item_id
+		if inventory[item_id] > 0 and ResourceLoader.exists(path):
+			var item: ItemData = load(path)
+			if item.battle_ready:
+				items.append(item)
+				counts.append(inventory[item_id])
+	encounter.items = items
+	encounter.item_counts = counts
+	return encounter
+
+
+func _group_name(enemy_ids: Array) -> String:
+	var counts: Dictionary = {}
+	for enemy_id in enemy_ids:
+		counts[enemy_id] = counts.get(enemy_id, 0) + 1
+	var parts: PackedStringArray = []
+	for enemy_id: String in counts:
+		var data: UnitData = load("res://data/enemies/%s.tres" % enemy_id)
+		parts.append(data.display_name + (" %d" % counts[enemy_id] if counts[enemy_id] > 1 else ""))
+	return ", ".join(parts)
+
+
+## 햇빛 피해 (field.md 2장): 영주 최대 HP의 N%씩. 영주가 쓰러지면 false
+func apply_sun_damage(hits: int, pct: int) -> bool:
+	var lord: UnitData = null
+	for unit in tonight_party():
+		if unit.is_lord:
+			lord = unit.at_level(levels.get(unit.id, 1))
+	if lord == null or hits <= 0:
+		return true
+	hp[lord.id] = carried_hp(lord) - floori(lord.max_hp * pct / 100.0) * hits
+	return hp[lord.id] > 0
+
+
+## 성으로 돌아와 밤 끝: 필드에서 얻은 것을 정산 (06:00 이후면 자원·재료 30% 손실, field.md 2장)
+func end_field_night(field: FieldLogic) -> Dictionary:
+	var lost_ratio: float = field.rules.dawn_loss_ratio if field.is_dawn() else 0.0
+	var gained: Dictionary = {}
+	for key: String in field.loot:
+		var amount: int = field.loot[key]
+		if key != "exp" and key != "residents":
+			amount -= floori(amount * lost_ratio)
+		gained[key] = amount
+		match key:
+			"blood":
+				blood += amount
+			"gold":
+				gold += amount
+			"exp":
+				for unit in tonight_party():
+					exp[unit.id] = exp.get(unit.id, 0) + amount
+			_:
+				var path: String = "res://data/items/%s.tres" % key
+				if ResourceLoader.exists(path) and (load(path) as ItemData).kind == ItemData.Kind.CONSUMABLE:
+					inventory[key] = inventory.get(key, 0) + amount
+				else:
+					stock[key] = stock.get(key, 0) + amount
+	for point_id: String in field.collected_once:
+		collected_once[point_id] = true
+	night_done = true
+	picks_left = 2 if boss_killed else 1
+	return gained
 
 
 # ── 귀환 보상 (rewards.md) ─────────────────────────────
@@ -322,6 +496,9 @@ func to_dict() -> Dictionary:
 		"picks_left": picks_left,
 		"blood": blood,
 		"gold": gold,
+		"inventory": inventory.duplicate(),
+		"stock": stock.duplicate(),
+		"collected_once": collected_once.duplicate(),
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
 	}
@@ -334,6 +511,12 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.picks_left = int(d.get("picks_left", 0))
 	run.blood = int(d.get("blood", 0))
 	run.gold = int(d.get("gold", 0))
+	for key: String in d.get("inventory", {}):
+		run.inventory[key] = int(d.inventory[key])
+	for key: String in d.get("stock", {}):
+		run.stock[key] = int(d.stock[key])
+	for key: String in d.get("collected_once", {}):
+		run.collected_once[key] = true
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])
 	for key: String in d.get("levels", {}):

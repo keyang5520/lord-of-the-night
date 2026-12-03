@@ -112,6 +112,8 @@ patrols = [
     dict(id='monks_a', group='silver_monk|priest', path=[(5, 31), (15, 31)], zone='graveyard', sight=4),
     dict(id='monks_b', group='silver_monk', path=[(15, 39), (5, 39)], zone='graveyard', sight=4),
     dict(id='tower_wolves', group='wolf|wolf', path=[(4, 6), (8, 6)], zone='bat_tower', sight=4),
+    # 보름달 밤에만: 늑대 굴 가장 안쪽 (enemies.md, 적 레벨은 밸런스 1차의 4)
+    dict(id='ash_fang', group='wolf|ash_fang|wolf', path=[(31, 6)], zone='wolf_den', sight=3, days=[8], level=4),
 ]
 
 

@@ -16,6 +16,8 @@ var pos: Vector2i = Vector2i.ZERO
 var facing: Vector2i = Vector2i.DOWN
 var state: State = State.PATROL
 var sight: int = 4
+## 0이면 구역의 적 레벨, 아니면 이 무리만의 적 레벨 (보스)
+var level: int = 0
 var alive: bool = true
 ## 움직임 타이머 (초)
 var step_timer: float = 0.0

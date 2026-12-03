@@ -30,11 +30,17 @@ func _ready() -> void:
 	run_row.add_theme_constant_override("separation", 12)
 	root.add_child(run_row)
 	var new_game := Button.new()
-	new_game.text = "새 게임 ▶ 1~8일 밤"
-	new_game.tooltip_text = "밤마다 전투하고, 귀환할 때 스킬 카드를 1장 골라 배운다 (보스 밤은 2장)"
+	new_game.text = "새 게임 ▶ 1~8일 밤 (검은 숲)"
+	new_game.tooltip_text = "밤마다 검은 숲을 돌아다니며 싸우고, 성으로 귀환하면 스킬 카드를 1장 골라 배운다 (보스 밤은 2장)"
 	new_game.custom_minimum_size = Vector2(220, 56)
 	new_game.pressed.connect(_new_game)
 	run_row.add_child(new_game)
+	var quick := Button.new()
+	quick.text = "전투만 런 (고정 전투 10개)"
+	quick.tooltip_text = "필드 없이 밤별 전투만 차례로 (빠른 확인용)"
+	quick.custom_minimum_size = Vector2(220, 56)
+	quick.pressed.connect(_battle_only_run)
+	run_row.add_child(quick)
 	if GameState.has_save():
 		var resume := Button.new()
 		resume.text = "이어하기 (밤 출발 저장)"
@@ -83,12 +89,17 @@ func _make_entry(parent: Container, encounter: EncounterData) -> Button:
 
 func _new_game() -> void:
 	GameState.start_new_run()
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	get_tree().change_scene_to_file(GameState.run_scene())
+
+
+func _battle_only_run() -> void:
+	GameState.start_new_run(GameState.RUN_PLAN)
+	get_tree().change_scene_to_file(GameState.run_scene())
 
 
 func _continue() -> void:
 	if GameState.load_run():
-		get_tree().change_scene_to_file(BATTLE_SCENE)
+		get_tree().change_scene_to_file(GameState.run_scene())
 
 
 func _start(encounter: EncounterData) -> void:

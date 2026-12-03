@@ -33,7 +33,9 @@ var _log: RichTextLabel
 
 func _ready() -> void:
 	var run: RunState = GameState.run
-	if run != null:
+	if run != null and GameState.field_encounter != null:
+		encounter = GameState.field_encounter  # 필드에서 만난 전투
+	elif run != null:
 		encounter = run.current_encounter()
 	elif GameState.selected_encounter != null:
 		encounter = GameState.selected_encounter
@@ -304,9 +306,19 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
 		_add_button("메뉴로", "", "", _go_to_select)
 		return
-	run.record_battle(_logic)
+	run.record_battle(_logic, encounter)
 	for unit_id: String in run.last_level_ups:
 		lines.append("레벨 업! %s Lv%d (HP·MP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
+	if GameState.field_encounter != null:
+		# 필드로 돌아간다: 이긴 무리는 사라지고 시간이 흐른다
+		if encounter.ambush:
+			lines.append("등 뒤에서 덮쳤다. 비겁하지만 효과적이었다.")
+		GameState.field.resolve_battle(_logic.get_result())
+		GameState.field_encounter = null
+		_clear_menu("
+".join(lines))
+		_add_button("필드로 ▶", "", "", _back_to_field)
+		return
 	if run.is_night_over():
 		lines.append("이번 밤 전투 끝 — 성으로 귀환한다. (모은 피 %d)" % run.blood)
 		_clear_menu("\n".join(lines))
@@ -316,6 +328,10 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		_clear_menu("\n".join(lines))
 		_add_button("다음 전투 ▶", "", run.current_encounter().title, _reload)
 	_add_button("메뉴로", "", "진행은 밤 출발 때 자동 저장된다", _go_to_select)
+
+
+func _back_to_field() -> void:
+	get_tree().change_scene_to_file(GameState.FIELD_SCENE)
 
 
 func _reload() -> void:

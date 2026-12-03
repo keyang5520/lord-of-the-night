@@ -6,23 +6,38 @@ extends Node
 ## Windows에서는 %APPDATA%/Godot/app_userdata/<프로젝트 이름>/ 아래에 생긴다.
 
 const ENCOUNTER_DIR: String = "res://data/encounters/"
+## 새 게임 = 필드 런. 전투만 런(고정 전투 10개)은 빠른 확인용
+const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
 const RUN_PLAN: String = "res://data/run/stage1_run.tres"
+const FIELD_SCENE: String = "res://scenes/field/field.tscn"
+const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const SAVE_PATH: String = "user://save.json"
 
 ## 테스트 전투 메뉴에서 고른 전투 (런이 아닐 때). 전투 씬이 시작할 때 읽는다.
 var selected_encounter: EncounterData = null
 ## 지금 하는 런. null이면 테스트 전투
 var run: RunState = null
+## 필드 모드: 지금 밤의 필드 (전투에 갔다 와도 그대로 이어짐)
+var field: FieldLogic = null
+## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
+var field_encounter: EncounterData = null
 
 
 # ── 런 ────────────────────────────────────────────────
 
-func start_new_run() -> void:
-	run = RunState.new(load(RUN_PLAN))
+func start_new_run(plan_path: String = FIELD_PLAN) -> void:
+	run = RunState.new(load(plan_path))
 	run.rng.randomize()
 	run.start()
 	selected_encounter = null
+	field = null
+	field_encounter = null
 	save_run()
+
+
+## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
+func run_scene() -> String:
+	return FIELD_SCENE if run != null and run.is_field() else BATTLE_SCENE
 
 
 ## 저장 파일에서 이어하기. 파일이 없거나 깨졌으면 false
@@ -32,9 +47,14 @@ func load_run() -> bool:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if not parsed is Dictionary or int(parsed.get("version", 0)) != RunState.SAVE_VERSION:
 		return false
-	run = RunState.from_dict(load(RUN_PLAN), parsed)
+	var plan_path: String = parsed.get("plan", RUN_PLAN)
+	if not ResourceLoader.exists(plan_path):
+		return false
+	run = RunState.from_dict(load(plan_path), parsed)
 	run.rng.randomize()
 	selected_encounter = null
+	field = null
+	field_encounter = null
 	return true
 
 
@@ -46,7 +66,9 @@ func save_run() -> void:
 	if file == null:
 		push_error("저장 실패: %s" % FileAccess.get_open_error())
 		return
-	file.store_string(JSON.stringify(run.to_dict(), "\t"))
+	var data: Dictionary = run.to_dict()
+	data["plan"] = run.plan.resource_path
+	file.store_string(JSON.stringify(data, "\t"))
 
 
 func has_save() -> bool:
@@ -60,6 +82,8 @@ func delete_save() -> void:
 
 func end_run() -> void:
 	run = null
+	field = null
+	field_encounter = null
 
 
 # ── 테스트 전투 ───────────────────────────────────────

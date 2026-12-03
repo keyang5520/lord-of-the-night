@@ -108,12 +108,13 @@ func _after_pick(text: String) -> void:
 		return
 	GameState.save_run()
 	_clear(text + "\n\n낮이 지나고 다시 해가 진다. (자동 저장됨)")
-	_add_choice("%d일 밤 출발 ▶" % _run.current_day(), _run.current_encounter().title, _go_battle)
+	var where: String = "검은 숲" if _run.is_field() else _run.current_encounter().title
+	_add_choice("%d일 밤 출발 ▶" % _run.current_day(), where, _go_battle)
 	_add_choice("메뉴로", "", _go_menu)
 
 
 func _go_battle() -> void:
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	get_tree().change_scene_to_file(GameState.run_scene())
 
 
 func _go_menu() -> void:

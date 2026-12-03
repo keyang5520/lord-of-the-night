@@ -67,6 +67,9 @@ func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> v
 	for patrol in map.patrols:
 		if not _zone_open(_zone_by_id(patrol.zone)):
 			continue
+		# days: 이 날들에만 나오는 무리 (보름달 보스)
+		if patrol.has("days") and not (patrol.days as Array).has(day):
+			continue
 		var enemy := FieldEnemy.new()
 		enemy.id = patrol.id
 		var ids: Array[String] = []
@@ -77,6 +80,7 @@ func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> v
 		enemy.path = FieldEnemy.expand_path(patrol.path)
 		enemy.pos = enemy.path[0]
 		enemy.sight = patrol.get("sight", rules.sight_length)
+		enemy.level = patrol.get("level", 0)
 		if enemy.path.size() > 1:
 			enemy.facing = _dir_to(enemy.path[0], enemy.path[1])
 		enemies.append(enemy)
@@ -233,7 +237,7 @@ func field_attack() -> bool:
 	var behind: bool = enemy.state != FieldEnemy.State.CHASE and is_behind(enemy)
 	if _instant_kill(enemy):
 		return true
-	_request_battle(enemy.group, _zone_level(enemy.zone_id), Initiative.AMBUSH if behind else Initiative.PLAYER_FIRST, enemy)
+	_request_battle(enemy.group, _enemy_level(enemy), Initiative.AMBUSH if behind else Initiative.PLAYER_FIRST, enemy)
 	return true
 
 
@@ -286,7 +290,7 @@ func _enemy_step(enemy: FieldEnemy) -> void:
 			if _chebyshev(enemy.pos, player) <= 1:
 				enemy.facing = _dir_to(enemy.pos, player)
 				# 부딪혀 옴 → 기습당함 (적 턴부터)
-				_request_battle(enemy.group, _zone_level(enemy.zone_id), Initiative.ENEMY_FIRST, enemy)
+				_request_battle(enemy.group, _enemy_level(enemy), Initiative.ENEMY_FIRST, enemy)
 				return
 			_enemy_move_toward(enemy, player)
 		FieldEnemy.State.RETURN:
@@ -344,7 +348,7 @@ func _request_battle(group: Array[String], level: int, initiative: Initiative, e
 
 ## 약한 적 즉시 처치 (field-play.md 3-3): 적 레벨이 파티 평균보다 5 이상 낮고 정예·보스·영입 대상이 아니면
 func _instant_kill(enemy: FieldEnemy) -> bool:
-	var level: int = _zone_level(enemy.zone_id)
+	var level: int = _enemy_level(enemy)
 	if party_level - level < rules.instant_kill_level_gap:
 		return false
 	for enemy_id in enemy.group:
@@ -429,6 +433,11 @@ func _zone_by_id(zone_id: String) -> Dictionary:
 
 func _zone_open(zone: Dictionary) -> bool:
 	return zone.is_empty() or int(zone.unlock_day) <= day
+
+
+## 무리에 적 레벨이 따로 있으면 그것 (보스), 아니면 구역의 적 레벨
+func _enemy_level(enemy: FieldEnemy) -> int:
+	return enemy.level if enemy.level > 0 else _zone_level(enemy.zone_id)
 
 
 func _zone_level(zone_id: String) -> int:

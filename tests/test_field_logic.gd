@@ -16,6 +16,7 @@ func _init() -> void:
 	_run("약한 적 즉시 처치", _test_instant_kill)
 	_run("수풀 조우", _test_brush)
 	_run("새벽·햇빛", _test_dawn)
+	_run("필드 런: 전투 구성·기습·정산", _test_field_run)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -240,3 +241,46 @@ func _test_dawn() -> void:
 	_check(logic.is_dawn() and logic.sun_hits == 1, "06:00: 햇빛 피해 1번")
 	logic._spend(25)
 	_check(logic.sun_hits == 3, "06:25: 10분마다 → 3번")
+
+
+func _test_field_run() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	_check(run.is_field() and run.tonight_party().size() == 2 and run.inventory.get("potion_small") == 3, "1일 밤: 영주 + 볼크, 포션 3")
+	run.night_index = 3
+	var party: Array[UnitData] = run.tonight_party()
+	_check(party.size() == 5, "4일 밤: 5인 파티")
+	var encounter: EncounterData = run.make_field_encounter(["wolf", "bandit_archer", "wolf"], 6, FieldLogic.Initiative.AMBUSH)
+	var slots: Dictionary = {}
+	for i in encounter.party.size():
+		slots[encounter.party[i].id] = encounter.party_slots[i]
+	_check(slots.lord == 1 and slots.blacksmith == 0 and slots.cook == 2 and slots.hunter == 3 and slots.tax_officer == 4, "파티 자리: 앞줄 볼크·영주·마르타, 뒷줄 리라·핀치")
+	var enemy_slots: Array = Array(encounter.enemy_slots)
+	_check(enemy_slots == [1, 3, 0] and encounter.enemy_level == 6 and encounter.ambush, "적: 늑대 앞줄, 궁수 뒷줄, 적 레벨 6, 기습")
+	_check(encounter.items.size() == 2, "소지품이 전투 아이템으로")
+
+	var logic := BattleLogic.from_encounter(encounter, run)
+	logic.next_side()  # 아군 턴
+	logic.next_side()  # 적 턴: 기습당해 행동 못 함
+	var enemy_ap: int = 0
+	for unit in logic.units:
+		if unit.team == BattleUnit.Team.ENEMY:
+			enemy_ap += unit.ap
+	_check(enemy_ap == 0, "기습 성공: 적 첫 턴 행동력 0")
+	logic.next_side()
+	logic.next_side()
+	_check(logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.ap > 0), "두 번째 적 턴부터는 행동")
+
+	var field := _logic(_forest(), 4)
+	field.loot = {"blood": 10, "gold": 20, "material": 8, "potion_small": 1, "residents": 2}
+	field.collected_once = {"drop_0": true}
+	field.minutes = field.rules.night_length + 5
+	var gained: Dictionary = run.end_field_night(field)
+	_check(gained.blood == 7 and gained.gold == 14 and gained.material == 6, "06:00 이후 귀환: 자원 30% 손실 (피 10→7, 금화 20→14)")
+	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.stock.material == 6, "주민은 그대로, 포션은 소지품, 자재는 영지로")
+	_check(run.collected_once.has("drop_0") and run.is_night_over() and run.picks_left == 1, "주운 물건 기록, 밤 끝 → 보상 1번")
+
+	var sun := RunState.new(load("res://data/run/stage1_field.tres"))
+	sun.start()
+	_check(sun.apply_sun_damage(2, 10) and sun.hp.lord == 150 - 30, "햇빛 2번: 영주 HP -20% (150 → 120)")
+	_check(not sun.apply_sun_damage(10, 10), "계속 맞으면 영주가 쓰러짐")

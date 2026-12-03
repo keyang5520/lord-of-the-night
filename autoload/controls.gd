@@ -1,0 +1,36 @@
+extends Node
+## 기본 키 배치 (controls.md). 게임이 켜질 때 InputMap에 액션이 없으면 등록한다.
+## 코드에서는 키가 아니라 액션 이름(move_up, interact …)만 쓴다. 나중에 키 설정 화면이 생기면 여기 값을 덮어쓰면 된다.
+
+## 액션 이름 → 기본 키 목록 (Key 상수) / 마우스 버튼은 "mouse:1"
+const DEFAULTS: Dictionary = {
+	# 필드 (controls.md 1장)
+	"move_up": [KEY_W, KEY_UP],
+	"move_down": [KEY_S, KEY_DOWN],
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"move_click": ["mouse:1"],
+	"interact": [KEY_E],
+	"field_attack": [KEY_F],
+	"ability_1": [KEY_1],
+	"ability_2": [KEY_2],
+	"ability_3": [KEY_3],
+	"open_map": [KEY_M],
+	"open_menu": [KEY_ESCAPE, KEY_TAB],
+}
+
+
+func _ready() -> void:
+	for action: String in DEFAULTS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key in DEFAULTS[action]:
+			if key is String and key.begins_with("mouse:"):
+				var click := InputEventMouseButton.new()
+				click.button_index = int(key.get_slice(":", 1)) as MouseButton
+				InputMap.action_add_event(action, click)
+			else:
+				var event := InputEventKey.new()
+				event.physical_keycode = key
+				InputMap.action_add_event(action, event)

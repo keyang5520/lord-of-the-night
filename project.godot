@@ -17,6 +17,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+Controls="*res://autoload/controls.gd"
 GameState="*res://autoload/game_state.gd"
 
 [display]
