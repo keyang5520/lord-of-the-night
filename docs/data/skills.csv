@@ -3,10 +3,10 @@ drain_slash,흡혈 베기,lord,,unique_skill,,,,enemy_one,front,melee,2,none,0,1
 blood_armor,피의 갑옷,lord,,unique_skill,,,,self,any,self,1,hp_pct,5,0,none,damage_cut,40,,1,,,,,영주 시작 스킬. 다음 내 턴까지 받는 피해 -40%
 charm_eye,매혹의 눈,lord,common,active,,,,enemy_one,any,ranged,2,hp_pct,10,0,dark,charm,,,1,,,,,보스에게는 실패
 blood_storm,피의 폭풍,lord,uncommon,active,,,,enemy_all,any,ranged,3,hp_pct,20,0.9,dark,kill_heal,5,,,,,,,쓰러뜨린 적마다 최대 HP 5% 추가 회복 (기본 처치 회복과 별도)
-hammer_stun,망치 내려치기,warrior,common,active,,,,enemy_one,front,melee,2,mp,15,1.2,physical,stun,,50,1,,,,,
+hammer_stun,망치 내려치기,warrior,common,active,,,,enemy_one,front,melee,2,mp,10,1.2,physical,stun,,30,1,,,,,
 guard_ally,수호,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,mp,10,0,none,cover,,,1,,,,,볼크 고유. 다음 내 턴까지 지정한 아군 대신 피해를 받음
 aimed_shot,조준 사격,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,mp,10,1.8,physical,,,,,,,,,리라 고유
-bleed_arrow,피의 화살,archer,common,active,,,,enemy_one,back,ranged,1,mp,15,0.8,physical,bleed,,,3,,,,,
+bleed_arrow,피의 화살,archer,common,active,,,,enemy_one,back,ranged,1,mp,10,0.8,physical,bleed,,50,3,,,,,
 wolf_bite,물어뜯기,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.0,physical,bleed,,30,2,,,,,
 bandit_slash,도적의 칼질,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.1,physical,,,,,,,,,
 holy_light,성스러운 빛,enemy,,active,,,,enemy_one,back,ranged,2,none,0,1.5,holy,,,,,,,,,영주에게 약점

@@ -6,19 +6,19 @@
 [sub_resource type="Resource" id="Resource_uju1e"]
 script = ExtResource("1_2gw86")
 effect = 4
-chance = 0.5
+chance = 0.3
 turns = 1
 
 [resource]
 script = ExtResource("2_dfuby")
 id = "hammer_stun"
 display_name = "망치 내려치기"
-description = "적 1명 물리 근접 공격 (배율 1.2) → 기절 1턴 (확률 50%)"
+description = "적 1명 물리 근접 공격 (배율 1.2) → 기절 1턴 (확률 30%)"
 owner = "warrior"
 grade = 1
 ap_cost = 2
 cost_type = 1
-cost = 15
+cost = 10
 usable_row = 1
 power = 1.2
 effects = Array[ExtResource("1_2gw86")]([SubResource("Resource_uju1e")])
