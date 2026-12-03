@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_r60d1"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_gkmqq"]
+
+[resource]
+script = ExtResource("2_gkmqq")
+id = "flank"
+display_name = "뒤로 돌아가기"
+description = "적 1명 물리 원거리 공격 (배율 0.9). 적 1명(뒷줄 가능) 배율 0.9"
+owner = "assassin"
+grade = 1
+cost_type = 1
+cost = 5
+usable_row = 1
+reach = 1
+power = 0.9

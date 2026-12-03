@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_qdm13"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_cvoso"]
+
+[sub_resource type="Resource" id="Resource_srett"]
+script = ExtResource("1_qdm13")
+effect = 12
+value = 25
+turns = 2
+
+[resource]
+script = ExtResource("2_cvoso")
+id = "mark_prey"
+display_name = "사냥감 표시"
+description = "적 1명 → 취약 2턴 (받는 피해 +25%)"
+owner = "archer"
+grade = 1
+cost_type = 1
+cost = 10
+reach = 1
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_qdm13")]([SubResource("Resource_srett")])

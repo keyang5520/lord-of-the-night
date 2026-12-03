@@ -11,6 +11,7 @@ enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE }
 const ENEMY_ACTION_DELAY: float = 0.6
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 
 ## 전투 선택 메뉴를 거치지 않고 이 씬을 바로 실행(F6)할 때 쓰는 기본 전투
 @export var encounter: EncounterData = preload("res://data/encounters/stage1_01.tres")
@@ -31,9 +32,12 @@ var _log: RichTextLabel
 
 
 func _ready() -> void:
-	if GameState.selected_encounter != null:
+	var run: RunState = GameState.run
+	if run != null:
+		encounter = run.current_encounter()
+	elif GameState.selected_encounter != null:
 		encounter = GameState.selected_encounter
-	_logic = BattleLogic.from_encounter(encounter)
+	_logic = BattleLogic.from_encounter(encounter, run)
 	_logic.rng.randomize()
 	_logic.message.connect(_add_log)
 	_logic.changed.connect(_refresh)
@@ -96,7 +100,10 @@ func _select_actor(unit: BattleUnit) -> void:
 
 func _update_turn_label() -> void:
 	var who: String = "아군 턴" if _logic.side == BattleUnit.Team.PLAYER else "적 턴"
-	var text: String = "%s · %d라운드 — %s" % [encounter.title, _logic.round_number, who]
+	var title: String = encounter.title
+	if GameState.run != null:
+		title = "%s · %s" % [GameState.run.progress_text(), encounter.title]
+	var text: String = "%s · %d라운드 — %s" % [title, _logic.round_number, who]
 	if _logic.current != null:
 		text += " (%s)" % _logic.current.get_display_name()
 	_turn_label.text = text
@@ -274,12 +281,50 @@ func _show_result() -> void:
 	var injured: PackedStringArray = _names(_logic.get_injured_companions())
 	if not injured.is_empty() and _logic.get_result() != BattleLogic.Result.DEFEAT:
 		lines.append("부상: %s (영지 병원으로)" % ", ".join(injured))
+	if GameState.run != null:
+		_show_run_result(lines)
+		return
 	_clear_menu("\n".join(lines))
 	var next: EncounterData = GameState.next_encounter(encounter)
 	if _logic.get_result() == BattleLogic.Result.VICTORY and next != null:
 		_add_button("다음 전투 ▶", "", next.title, _start_encounter.bind(next))
 	_add_button("다시 하기", "", "", _start_encounter.bind(encounter))
 	_add_button("전투 선택으로", "", "", _go_to_select)
+
+
+## 런: 이기거나 도망치면 다음 전투(또는 귀환 보상), 지면 이 밤 처음(자동 저장)으로
+func _show_run_result(lines: PackedStringArray) -> void:
+	var run: RunState = GameState.run
+	if _logic.get_result() == BattleLogic.Result.DEFEAT:
+		_clear_menu("\n".join(lines))
+		_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
+		_add_button("메뉴로", "", "", _go_to_select)
+		return
+	run.record_battle(_logic)
+	if run.is_night_over():
+		lines.append("이번 밤 전투 끝 — 성으로 귀환한다. (모은 피 %d)" % run.blood)
+		_clear_menu("\n".join(lines))
+		_add_button("귀환 ▶ 보상 고르기", "", "", _go_to_reward)
+	else:
+		lines.append("HP·MP는 다음 전투로 이어진다.")
+		_clear_menu("\n".join(lines))
+		_add_button("다음 전투 ▶", "", run.current_encounter().title, _reload)
+	_add_button("메뉴로", "", "진행은 밤 출발 때 자동 저장된다", _go_to_select)
+
+
+func _reload() -> void:
+	get_tree().reload_current_scene()
+
+
+func _retry_night() -> void:
+	if GameState.load_run():
+		get_tree().reload_current_scene()
+	else:
+		_go_to_select()
+
+
+func _go_to_reward() -> void:
+	get_tree().change_scene_to_file(REWARD_SCENE)
 
 
 func _start_encounter(next: EncounterData) -> void:

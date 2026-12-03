@@ -1,0 +1,291 @@
+class_name RunState
+extends RefCounted
+## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬 카드, 밤 안에서 이어지는 HP·MP.
+## 화면을 모르기 때문에 테스트에서 그대로 돌릴 수 있다. 저장은 to_dict()/from_dict() (파일 쓰기는 GameState).
+##
+## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
+##        → is_night_over()면 귀환 보상: make_offer() → learn() → finish_return() → 다음 밤 … → is_finished()
+
+const SAVE_VERSION: int = 1
+const SKILL_DIR: String = "res://data/skills/"
+
+var plan: RunPlan
+var night_index: int = 0
+## 이번 밤에 몇 번째 전투인지
+var battle_index: int = 0
+## 유닛 id → 배운 스킬 카드 id 목록 (고유 스킬은 UnitData에 있어서 여기 없음)
+var cards: Dictionary = {}
+## 이번 밤 동안 이어지는 HP·MP (유닛 id → 값). 새 밤이 시작되면 가득
+var hp: Dictionary = {}
+var mp: Dictionary = {}
+## 이번 밤에 부상으로 빠진 동료 id (다음 밤에 돌아온다)
+var injured: Array[String] = []
+## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2)
+var picks_left: int = 0
+## 모은 피 (영지 혈창고로 갈 것, 지금은 기록만)
+var blood: int = 0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _init(p_plan: RunPlan) -> void:
+	plan = p_plan
+
+
+# ── 진행 ──────────────────────────────────────────────
+
+func start() -> void:
+	night_index = 0
+	_begin_night()
+
+
+func current_day() -> int:
+	return plan.night_days[night_index]
+
+
+func is_finished() -> bool:
+	return night_index >= plan.night_count()
+
+
+func night_encounter_ids() -> PackedStringArray:
+	return plan.night_encounters[night_index].split("|", false)
+
+
+func current_encounter() -> EncounterData:
+	return load(plan.encounter_path(night_encounter_ids()[battle_index]))
+
+
+func is_night_over() -> bool:
+	return battle_index >= night_encounter_ids().size()
+
+
+func is_boss_night() -> bool:
+	return plan.boss_nights.has(current_day())
+
+
+## 화면 위에 쓸 진행 표시: "3일 밤 · 전투 2/2"
+func progress_text() -> String:
+	return "%d일 밤 · 전투 %d/%d" % [current_day(), mini(battle_index + 1, night_encounter_ids().size()), night_encounter_ids().size()]
+
+
+## 전투가 끝난 뒤: 이 밤 안에서 HP·MP를 이어 가고, 쓰러진 동료는 이 밤 동안 빠진다. 이기면 피 전리품
+func record_battle(logic: BattleLogic) -> void:
+	for unit in logic.units:
+		if unit.team != BattleUnit.Team.PLAYER:
+			continue
+		hp[unit.data.id] = unit.hp
+		mp[unit.data.id] = unit.mp
+		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
+			injured.append(unit.data.id)
+	blood += logic.get_blood_to_storage()
+	battle_index += 1
+	if is_night_over():
+		picks_left = 2 if is_boss_night() else 1
+
+
+## 귀환 보상을 다 고른 뒤: 다음 밤으로 (끝났으면 is_finished())
+func finish_return() -> void:
+	picks_left = 0
+	night_index += 1
+	if not is_finished():
+		_begin_night()
+
+
+func _begin_night() -> void:
+	battle_index = 0
+	injured.clear()
+	hp.clear()
+	mp.clear()
+
+
+# ── 전투에 나가는 파티 ─────────────────────────────────
+
+## 이 전투의 파티원 i: 그 밤의 레벨 + 이 런에서 배운 카드. 부상이면 null (이번 밤엔 못 나감)
+func party_member(encounter: EncounterData, i: int) -> UnitData:
+	var base: UnitData = encounter.party[i]
+	if injured.has(base.id):
+		return null
+	var level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
+	var data: UnitData = base.at_level(level)
+	var list: Array[SkillData] = data.skills.duplicate()
+	for card_id: String in cards.get(base.id, []):
+		var card: SkillData = load_card(card_id)
+		if card != null:
+			list.append(card.upgraded_for(level))
+	data.skills = list
+	return data
+
+
+## 이 밤에 이어지는 HP·MP (처음 나오면 가득). 최대치는 그 밤 레벨의 값
+func carried_hp(data: UnitData) -> int:
+	return mini(hp.get(data.id, data.max_hp), data.max_hp)
+
+
+func carried_mp(data: UnitData) -> int:
+	return mini(mp.get(data.id, data.max_mp), data.max_mp)
+
+
+## 지금까지 합류한 동료 (이번 밤 전투에 나온 적이 있는 캐릭터 전부, 영주 포함). 유닛 id → UnitData
+func roster() -> Dictionary:
+	var list: Dictionary = {}
+	for i in night_index + 1:
+		if i >= plan.night_count():
+			break
+		for id in plan.night_encounters[i].split("|", false):
+			var encounter: EncounterData = load(plan.encounter_path(id))
+			for unit in encounter.party:
+				list[unit.id] = unit
+	return list
+
+
+# ── 귀환 보상 (rewards.md) ─────────────────────────────
+
+## 묶음 3개: 영주·동료 직업 중에서 고르고, 묶음마다 아직 안 배운 카드 3장.
+## [{owner, unit_id, label, cards: Array[SkillData], gold}]
+func make_offer() -> Array[Dictionary]:
+	var owners: Array[Dictionary] = []
+	var team: Dictionary = roster()
+	for unit_id: String in team:
+		var data: UnitData = team[unit_id]
+		var owner: String = "lord" if data.is_lord else data.job
+		if not _pool(owner, unit_id).is_empty():
+			owners.append({"owner": owner, "unit_id": unit_id, "label": "%s 묶음" % data.display_name})
+	_shuffle(owners)
+	var offer: Array[Dictionary] = []
+	for entry in owners.slice(0, plan.bundles_per_offer):
+		var picked: Array[SkillData] = _draw_cards(_pool(entry.owner, entry.unit_id), plan.cards_per_bundle)
+		entry["cards"] = picked
+		entry["gold"] = picked.any(func(c: SkillData) -> bool: return c.grade >= BattleTypes.Grade.RARE)
+		offer.append(entry)
+	return offer
+
+
+## 카드를 배운다. 칸이 차 있으면 forget_id를 지워야 한다. 성공하면 true
+func learn(unit_id: String, card_id: String, forget_id: String = "") -> bool:
+	var list: Array = cards.get(unit_id, [])
+	if list.has(card_id):
+		return false
+	if forget_id != "":
+		if not list.has(forget_id):
+			return false
+		list.erase(forget_id)
+	if list.size() >= plan.card_slots:
+		return false
+	list.append(card_id)
+	cards[unit_id] = list
+	picks_left = maxi(picks_left - 1, 0)
+	return true
+
+
+## 고르지 않고 넘기기 (rewards.md: 건너뛰기)
+func skip_pick() -> void:
+	picks_left = maxi(picks_left - 1, 0)
+
+
+func cards_of(unit_id: String) -> Array:
+	return cards.get(unit_id, [])
+
+
+func slots_full(unit_id: String) -> bool:
+	return cards_of(unit_id).size() >= plan.card_slots
+
+
+## 이 주인(lord 또는 직업)의 카드 중 이 캐릭터가 아직 안 배운 것
+func _pool(owner: String, unit_id: String) -> Array[SkillData]:
+	var list: Array[SkillData] = []
+	for card in all_cards():
+		if card.owner == owner and not cards_of(unit_id).has(card.id):
+			list.append(card)
+	return list
+
+
+## 등급 가중치로 겹치지 않게 count장
+func _draw_cards(pool: Array[SkillData], count: int) -> Array[SkillData]:
+	var remaining: Array[SkillData] = pool.duplicate()
+	var picked: Array[SkillData] = []
+	while picked.size() < count and not remaining.is_empty():
+		var total: int = 0
+		for card in remaining:
+			total += _grade_weight(card)
+		var roll: int = rng.randi_range(1, maxi(total, 1))
+		for card in remaining:
+			roll -= _grade_weight(card)
+			if roll <= 0:
+				picked.append(card)
+				remaining.erase(card)
+				break
+	return picked
+
+
+func _grade_weight(card: SkillData) -> int:
+	var index: int = clampi(card.grade - BattleTypes.Grade.COMMON, 0, plan.grade_weights.size() - 1)
+	return maxi(plan.grade_weights[index], 1)
+
+
+func _shuffle(list: Array) -> void:
+	for i in range(list.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Variant = list[i]
+		list[i] = list[j]
+		list[j] = tmp
+
+
+# ── 카드 목록 ─────────────────────────────────────────
+
+static var _card_cache: Array[SkillData] = []
+
+
+## 보상으로 나올 수 있는 스킬 카드: 등급이 있는 액티브 (고유 스킬·강화판·적 스킬 제외)
+static func all_cards() -> Array[SkillData]:
+	if not _card_cache.is_empty():
+		return _card_cache
+	for file_name in DirAccess.get_files_at(SKILL_DIR):
+		var path: String = SKILL_DIR + file_name.trim_suffix(".remap")
+		if not path.ends_with(".tres"):
+			continue
+		var skill: SkillData = load(path)
+		if skill != null and skill.kind == BattleTypes.SkillKind.ACTIVE and skill.grade != BattleTypes.Grade.NONE and skill.owner != "enemy":
+			_card_cache.append(skill)
+	_card_cache.sort_custom(func(a: SkillData, b: SkillData) -> bool: return a.id < b.id)
+	return _card_cache
+
+
+static func load_card(card_id: String) -> SkillData:
+	return load(SKILL_DIR + card_id + ".tres")
+
+
+# ── 저장 (JSON으로 바꿀 수 있는 사전) ──────────────────
+
+func to_dict() -> Dictionary:
+	return {
+		"version": SAVE_VERSION,
+		"night_index": night_index,
+		"battle_index": battle_index,
+		"cards": cards.duplicate(true),
+		"hp": hp.duplicate(),
+		"mp": mp.duplicate(),
+		"injured": injured.duplicate(),
+		"picks_left": picks_left,
+		"blood": blood,
+	}
+
+
+static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
+	var run := RunState.new(p_plan)
+	run.night_index = int(d.get("night_index", 0))
+	run.battle_index = int(d.get("battle_index", 0))
+	run.picks_left = int(d.get("picks_left", 0))
+	run.blood = int(d.get("blood", 0))
+	var saved_cards: Dictionary = d.get("cards", {})
+	for unit_id: String in saved_cards:
+		var list: Array = []
+		for card_id in saved_cards[unit_id]:
+			list.append(String(card_id))
+		run.cards[unit_id] = list
+	# JSON은 숫자를 float로 돌려주므로 int로
+	for key: String in d.get("hp", {}):
+		run.hp[key] = int(d.hp[key])
+	for key: String in d.get("mp", {}):
+		run.mp[key] = int(d.mp[key])
+	for id in d.get("injured", []):
+		run.injured.append(String(id))
+	return run

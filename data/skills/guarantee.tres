@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_c7wic"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_vhkw7"]
+
+[sub_resource type="Resource" id="Resource_qm25b"]
+script = ExtResource("1_c7wic")
+effect = 17
+value = 3
+turns = 2
+
+[resource]
+script = ExtResource("2_vhkw7")
+id = "guarantee"
+display_name = "보증 서기"
+description = "아군 1명 → 방어력 +3 2턴"
+owner = "buffer"
+grade = 1
+cost_type = 1
+cost = 5
+target = 2
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_c7wic")]([SubResource("Resource_qm25b")])

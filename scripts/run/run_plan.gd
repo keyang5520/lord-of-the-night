@@ -1,0 +1,25 @@
+class_name RunPlan
+extends Resource
+## 한 판(런)의 밤 구성. data/run/stage1_run.tres에서 조정한다.
+## night_days[i]일 밤에 night_encounters[i]의 전투를 차례로 한다 ("1|2" → stage1_01, stage1_02).
+
+@export var title: String = ""
+@export var night_days: PackedInt32Array = []
+@export var night_encounters: PackedStringArray = []
+## 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
+@export var boss_nights: PackedInt32Array = []
+## 캐릭터마다 스킬 카드 습득 칸 (skill-cards.md 7장: 3칸 시작)
+@export var card_slots: int = 3
+## 귀환 보상: 묶음 수, 묶음 안 카드 수 (rewards.md 3장)
+@export var bundles_per_offer: int = 3
+@export var cards_per_bundle: int = 3
+## 등급 뽑기 가중치: 일반·고급·희귀·유니크
+@export var grade_weights: PackedInt32Array = [60, 30, 9, 1]
+
+
+func night_count() -> int:
+	return night_days.size()
+
+
+func encounter_path(id: String) -> String:
+	return "res://data/encounters/stage1_%02d.tres" % int(id)

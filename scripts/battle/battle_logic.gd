@@ -44,10 +44,18 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _side_active: bool = false
 
 
-static func from_encounter(encounter: EncounterData) -> BattleLogic:
+## run이 있으면 그 런에서 배운 카드·이어지는 HP·MP·부상을 쓴다 (없으면 테스트 전투: party_cards 고정)
+static func from_encounter(encounter: EncounterData, run: RunState = null) -> BattleLogic:
 	var list: Array[BattleUnit] = []
 	for i in encounter.party.size():
-		list.append(BattleUnit.new(party_member(encounter, i), BattleUnit.Team.PLAYER, encounter.party_slots[i]))
+		var data: UnitData = run.party_member(encounter, i) if run != null else party_member(encounter, i)
+		if data == null:
+			continue  # 부상으로 이번 밤엔 못 나감
+		var unit := BattleUnit.new(data, BattleUnit.Team.PLAYER, encounter.party_slots[i])
+		if run != null:
+			unit.hp = run.carried_hp(data)
+			unit.mp = run.carried_mp(data)
+		list.append(unit)
 	for i in encounter.enemies.size():
 		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)

@@ -30,3 +30,21 @@ guard_ally_lv4,수호+,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,mp
 aimed_shot_lv4,조준 사격+,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,mp,10,1.8,physical,pierce,30,,,,,,,4레벨 강화: 방어 30% 무시
 ap_loan_lv4,행동력 대출+,buffer,common,unique_skill,,,,ally_one,any,self,1,mp,5,0,none,ap_up:no_cap,2,,,ap_down:self,1,,,4레벨 강화: MP 5
 cleaver_frenzy_lv4,식칼 난도질+,assassin,uncommon,unique_skill,,,,enemy_one,front,ranged,2,mp,10,0.5,physical,multi_hit,3,,,bleed,,30,,4레벨 강화: 출혈 30%
+blood_stab,핏빛 찌르기,lord,common,active,,,,enemy_one,front,melee,1,hp_pct,3,1.0,physical,bleed,,30,,,,,,"적 1명 배율 1.0, 출혈 30%"
+fang_bite,송곳니,lord,common,active,,,,enemy_one,front,melee,1,none,0,0.8,physical,drain,50,,,,,,,"적 1명 배율 0.8, 흡혈 50%"
+blood_surge,혈액 역류,lord,uncommon,active,,,,self,any,self,1,hp_pct,10,0,none,atk_up,30,,1,,,,,이번 턴 공격력 +30%
+blood_chain,피의 사슬,lord,uncommon,active,,,,enemy_one,any,ranged,2,hp_pct,6,1.1,dark,ap_down,1,,,,,,,"적 1명 배율 1.1, 행동력 -1"
+shield_bash,방패 치기,warrior,common,active,,,,enemy_one,front,melee,1,mp,5,0.8,physical,stun,,20,,,,,,"적 1명 배율 0.8, 기절 20%"
+brace,버티기,warrior,common,active,,,,self,any,self,1,none,0,0,none,def_up,3,,2,,,,,자신 방어력 +3 (2턴)
+smith_strike,대장장이의 일격,warrior,uncommon,active,,,,enemy_one,front,melee,2,mp,10,1.4,physical,armor_break,4,,2,,,,,"적 1명 배율 1.4, 방어 깨기 4 (2턴)"
+iron_wall,철벽,warrior,uncommon,active,,,,ally_all,any,self,2,mp,15,0,none,def_up,3,,2,,,,,아군 전체 방어력 +3 (2턴)
+quick_shot,속사,archer,common,active,,,,enemy_one,back,ranged,1,mp,5,0.6,physical,multi_hit,2,,,,,,,적 1명 배율 0.6 × 2
+mark_prey,사냥감 표시,archer,common,active,,,,enemy_one,any,ranged,1,mp,10,0,none,vulnerable,25,,2,,,,,적 1명 취약 2턴
+leg_shot,다리 쏘기,archer,uncommon,active,,,,enemy_one,back,ranged,1,mp,10,0.8,physical,ap_down,1,,,,,,,"적 1명 배율 0.8, 행동력 -1"
+piercing_arrow,관통 화살,archer,uncommon,active,,,,enemy_one,back,ranged,2,mp,10,1.4,physical,pierce,50,,,,,,,"적 1명 배율 1.4, 방어 50% 무시"
+arrow_rain,화살비,archer,uncommon,active,,,,enemy_all,back,ranged,2,mp,15,0.7,physical,,,,,,,,,적 전체 배율 0.7
+guarantee,보증 서기,buffer,common,active,,,,ally_one,any,self,1,mp,5,0,none,def_up,3,,2,,,,,아군 1명 방어력 +3 (2턴)
+command,작전 지시,buffer,common,active,,,,ally_one,any,self,2,mp,10,0,none,ap_up,1,,,,,,,아군 1명 행동력 +1
+rally_all,전원 격려,buffer,uncommon,active,,,,ally_all,any,self,2,mp,15,0,none,atk_up,10,,2,,,,,아군 전체 공격력 +10% (2턴)
+flank,뒤로 돌아가기,assassin,common,active,,,,enemy_one,front,ranged,1,mp,5,0.9,physical,,,,,,,,,적 1명(뒷줄 가능) 배율 0.9
+mince,다지기,assassin,common,active,,,,enemy_one,front,melee,2,mp,10,0.5,physical,multi_hit,3,,,,,,,적 1명 배율 0.5 × 3

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_kk86h"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ykjhw"]
+
+[sub_resource type="Resource" id="Resource_o5noj"]
+script = ExtResource("1_kk86h")
+effect = 16
+value = 10
+turns = 2
+
+[resource]
+script = ExtResource("2_ykjhw")
+id = "rally_all"
+display_name = "전원 격려"
+description = "→ 공격력 +10% 2턴"
+owner = "buffer"
+grade = 2
+ap_cost = 2
+cost_type = 1
+cost = 15
+target = 4
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_kk86h")]([SubResource("Resource_o5noj")])

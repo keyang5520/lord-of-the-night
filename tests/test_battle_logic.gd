@@ -44,6 +44,8 @@ func _init() -> void:
 	_run("적: AI 대상 고르기", _test_ai_targeting)
 	_run("보스: 잿빛 송곳니", _test_ash_fang)
 	_run("적 의도 (예고)", _test_intent)
+	_run("런: 밤 진행·카드 습득·저장", _test_run_state)
+	_run("런: 1~8일 밤 자동 진행", _test_full_run)
 	_run("조사", _test_josa)
 	_run("아이템·같은 적 이름", _test_items_and_names)
 	_run("실제 데이터로 자동 전투 (밤별 전투 10개)", _test_auto_battle_with_real_data)
@@ -897,6 +899,109 @@ func _test_intent() -> void:
 	stun_logic.units[1].add_status(BattleTypes.Status.STUN, 1)
 	stun_logic.next_side()
 	_check(stun_logic.get_intent_text(stun_logic.units[1]) == "기절 (행동 못 함)", "기절한 적은 '기절'로 예고")
+
+
+func _new_run() -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_run.tres"))
+	run.rng.seed = 7
+	run.start()
+	return run
+
+
+func _test_run_state() -> void:
+	var run := _new_run()
+	_check(run.current_day() == 1 and run.current_encounter().title.begins_with("1."), "새 게임: 1일 밤 첫 전투")
+	var logic := BattleLogic.from_encounter(run.current_encounter(), run)
+	var lord: BattleUnit = logic.get_lord()
+	_check(logic.units.size() == 3 and lord.get_skills().size() == 2, "영주 + 볼크 vs 늑대, 영주는 고유 스킬 2개만")
+
+	# 보상 묶음: 1일 밤엔 영주·볼크 묶음만
+	var offer: Array[Dictionary] = run.make_offer()
+	var owners: Array = offer.map(func(b: Dictionary) -> String: return b.owner)
+	_check(offer.size() == 2 and owners.has("lord") and owners.has("warrior"), "1일 밤 보상: 영주·전사 묶음 (%s)" % ", ".join(owners))
+	_check(offer.all(func(b: Dictionary) -> bool: return b.cards.size() == 3), "묶음마다 카드 3장")
+
+	# 배우기·칸
+	_check(run.learn("blacksmith", "hammer_stun") and run.learn("blacksmith", "provoke") and run.learn("blacksmith", "brace"), "볼크 카드 3장 배움")
+	_check(not run.learn("blacksmith", "shield_bash"), "칸 3개가 차면 그냥은 못 배움")
+	_check(run.learn("blacksmith", "shield_bash", "brace") and run.cards_of("blacksmith") == ["hammer_stun", "provoke", "shield_bash"], "하나 잊고 배우기")
+	_check(not run.make_offer().any(func(b: Dictionary) -> bool: return b.cards.any(func(c: SkillData) -> bool: return run.cards_of("blacksmith").has(c.id) and b.unit_id == "blacksmith")), "이미 배운 카드는 안 나옴")
+	var logic2 := BattleLogic.from_encounter(run.current_encounter(), run)
+	var volk: BattleUnit = null
+	for unit in logic2.units:
+		if unit.data.id == "blacksmith":
+			volk = unit
+	_check(volk.get_skills().size() == 4, "전투에 배운 카드가 붙음 (수호 + 3장)")
+
+	# HP 이어짐·부상
+	logic2.get_lord().hp = 50
+	volk.hp = 0
+	run.record_battle(logic2)
+	_check(run.battle_index == 1 and not run.is_night_over(), "다음 전투로")
+	var logic3 := BattleLogic.from_encounter(run.current_encounter(), run)
+	_check(logic3.get_lord().hp == 50 and logic3.units.size() == 3, "영주 HP 50 이어짐, 부상한 볼크는 이번 밤 빠짐 (영주 + 늑대 2)")
+	run.record_battle(logic3)
+	_check(run.is_night_over() and run.picks_left == 1, "밤 전투 끝 → 귀환 보상 1번")
+	run.skip_pick()
+	run.finish_return()
+	var logic4 := BattleLogic.from_encounter(run.current_encounter(), run)
+	_check(run.current_day() == 2 and logic4.get_lord().hp == logic4.get_lord().data.max_hp and logic4.units.size() == 4, "2일 밤: HP 가득, 볼크 복귀")
+
+	# 저장 왕복 (JSON)
+	run.blood = 37
+	var text: String = JSON.stringify(run.to_dict())
+	var loaded := RunState.from_dict(run.plan, JSON.parse_string(text))
+	_check(loaded.current_day() == 2 and loaded.cards_of("blacksmith") == run.cards_of("blacksmith") and loaded.blood == 37, "저장 → 불러오기 (JSON)")
+
+
+## 1~8일 밤을 자동 전투 + 첫 카드 고르기로 끝까지 진행 (런이 막히지 않는지)
+func _test_full_run() -> void:
+	var run := _new_run()
+	var nights: int = 0
+	var lost: int = 0
+	var guard: int = 0
+	while not run.is_finished() and guard < 200:
+		guard += 1
+		var logic := BattleLogic.from_encounter(run.current_encounter(), run)
+		logic.rng.seed = guard
+		var turns: int = 0
+		while turns < 400 and logic.next_side():
+			turns += 1
+			if logic.side == P:
+				for actor in logic.get_ready_allies():
+					_auto_player_turn(logic, actor)
+			else:
+				for enemy in logic.get_enemy_turn_order():
+					while logic.ai_step(enemy):
+						pass
+		if logic.get_result() == BattleLogic.Result.DEFEAT:
+			lost += 1
+			var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+			run = RunState.from_dict(run.plan, saved)  # 이 밤 처음부터 (여기선 단순히 같은 상태로 재시도)
+			run.rng.seed = guard
+			run.battle_index = 0
+			run.hp.clear()
+			run.mp.clear()
+			run.injured.clear()
+			continue
+		run.record_battle(logic)
+		if run.is_night_over():
+			nights += 1
+			while run.picks_left > 0:
+				var offer: Array[Dictionary] = run.make_offer()
+				if offer.is_empty():
+					run.skip_pick()
+					continue
+				var bundle: Dictionary = offer[0]
+				var card: SkillData = bundle.cards[0]
+				var forget: String = run.cards_of(bundle.unit_id)[0] if run.slots_full(bundle.unit_id) else ""
+				run.learn(bundle.unit_id, card.id, forget)
+			run.finish_return()
+	var learned: int = 0
+	for unit_id: String in run.cards:
+		learned += run.cards[unit_id].size()
+	_check(run.is_finished() and nights == 7, "7밤 모두 진행 (패배 후 재시도 %d번, 피 %d)" % [lost, run.blood])
+	_check(learned == 8, "보상 8번 (보스 밤 2번) → 카드 8장 배움 (실제 %d)" % learned)
 
 
 func _test_josa() -> void:

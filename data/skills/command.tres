@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_ivtqn"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_7medg"]
+
+[sub_resource type="Resource" id="Resource_kuvyb"]
+script = ExtResource("1_ivtqn")
+effect = 15
+value = 1
+
+[resource]
+script = ExtResource("2_7medg")
+id = "command"
+display_name = "작전 지시"
+description = "아군 1명 → 이번 턴 행동력 +1 (턴당 +1까지)"
+owner = "buffer"
+grade = 1
+ap_cost = 2
+cost_type = 1
+cost = 10
+target = 2
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_ivtqn")]([SubResource("Resource_kuvyb")])

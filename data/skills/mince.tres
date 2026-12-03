@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_egpx7"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_61a0i"]
+
+[sub_resource type="Resource" id="Resource_jllrw"]
+script = ExtResource("1_egpx7")
+effect = 24
+value = 3
+
+[resource]
+script = ExtResource("2_61a0i")
+id = "mince"
+display_name = "다지기"
+description = "적 1명 물리 근접 공격 (배율 0.5) → 3번 연타"
+owner = "assassin"
+grade = 1
+ap_cost = 2
+cost_type = 1
+cost = 10
+usable_row = 1
+power = 0.5
+effects = Array[ExtResource("1_egpx7")]([SubResource("Resource_jllrw")])

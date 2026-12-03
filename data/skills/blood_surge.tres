@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_a2a7c"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_37pgi"]
+
+[sub_resource type="Resource" id="Resource_u20t0"]
+script = ExtResource("1_a2a7c")
+effect = 16
+value = 30
+turns = 1
+
+[resource]
+script = ExtResource("2_37pgi")
+id = "blood_surge"
+display_name = "혈액 역류"
+description = "자신 → 공격력 +30% 1턴"
+owner = "lord"
+grade = 2
+cost_type = 2
+cost = 10
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_a2a7c")]([SubResource("Resource_u20t0")])

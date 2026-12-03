@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_ct060"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_tif73"]
+
+[sub_resource type="Resource" id="Resource_o2gvl"]
+script = ExtResource("1_ct060")
+effect = 4
+chance = 0.2
+turns = 1
+
+[resource]
+script = ExtResource("2_tif73")
+id = "shield_bash"
+display_name = "방패 치기"
+description = "적 1명 물리 근접 공격 (배율 0.8) → 기절 1턴 (확률 20%)"
+owner = "warrior"
+grade = 1
+cost_type = 1
+cost = 5
+usable_row = 1
+power = 0.8
+effects = Array[ExtResource("1_ct060")]([SubResource("Resource_o2gvl")])

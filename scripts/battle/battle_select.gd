@@ -1,5 +1,6 @@
 extends Control
-## 전투 선택 메뉴 (battle.md 12장: 1단계 테스트용). 고르면 GameState에 담고 전투 씬으로 넘어간다.
+## 시작 메뉴: 새 게임(1단계 런: 밤마다 전투 → 귀환 카드 보상) / 이어하기 / 테스트 전투 선택.
+## 테스트 전투는 battle.md 12장 + 밤별 고정 구성 (party_cards로 카드 고정).
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 
@@ -21,22 +22,43 @@ func _ready() -> void:
 	margin.add_child(root)
 
 	var title := Label.new()
-	title.text = "전투 선택 — 1단계 테스트"
+	title.text = "Lord of the Night — 1단계 프로토타입"
 	title.add_theme_font_size_override("font_size", 26)
 	root.add_child(title)
 
+	var run_row := HBoxContainer.new()
+	run_row.add_theme_constant_override("separation", 12)
+	root.add_child(run_row)
+	var new_game := Button.new()
+	new_game.text = "새 게임 ▶ 1~8일 밤"
+	new_game.tooltip_text = "밤마다 전투하고, 귀환할 때 스킬 카드를 1장 골라 배운다 (보스 밤은 2장)"
+	new_game.custom_minimum_size = Vector2(220, 56)
+	new_game.pressed.connect(_new_game)
+	run_row.add_child(new_game)
+	if GameState.has_save():
+		var resume := Button.new()
+		resume.text = "이어하기 (밤 출발 저장)"
+		resume.custom_minimum_size = Vector2(220, 56)
+		resume.pressed.connect(_continue)
+		run_row.add_child(resume)
+	new_game.grab_focus()
+
 	var hint := Label.new()
-	hint.text = "아군과 적이 조금씩 늘어나요. 위에서부터 차례로 해보세요."
+	hint.text = "테스트 전투 — 밤별 고정 파티·카드로 바로 시작 (저장·보상 없음)"
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 	root.add_child(hint)
 
-	var first: Button = null
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	root = list
+
 	for encounter in GameState.list_encounters():
-		var button := _make_entry(root, encounter)
-		if first == null:
-			first = button
-	if first != null:
-		first.grab_focus()
+		_make_entry(root, encounter)
 
 
 func _make_entry(parent: Container, encounter: EncounterData) -> Button:
@@ -59,7 +81,18 @@ func _make_entry(parent: Container, encounter: EncounterData) -> Button:
 	return button
 
 
+func _new_game() -> void:
+	GameState.start_new_run()
+	get_tree().change_scene_to_file(BATTLE_SCENE)
+
+
+func _continue() -> void:
+	if GameState.load_run():
+		get_tree().change_scene_to_file(BATTLE_SCENE)
+
+
 func _start(encounter: EncounterData) -> void:
+	GameState.end_run()
 	GameState.selected_encounter = encounter
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 
