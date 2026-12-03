@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="TerritoryMapData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/territory_map_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "home_basin"
+display_name = "본 분지"
+rows = PackedStringArray("F.FFFFF.F...RRFF.F.F", "FFF.F..FR.RF.FF...F.", ".R...R...F.FFRF..FR.", ".F...FF..F........R.", "....FF...F.FR.....R.", "FF.R.R...F.........F", ".........F........FF", "F.....F.............", "FR.R....CCCC....FF.F", "RF......CCCC........", "FF......CCCC.......F", "..F.FF..CCCC........", "FFF.F.F......R.....F", "...F..R..RR.....FFFF", "RFFFR....R..........", ".FFR..R...........F.", "FF..FFFF.F........R.", "R....F........FFR...", ".F..F.RFRR.FF...FRFF", "F..FFRR.F..FRFF.RR.R")

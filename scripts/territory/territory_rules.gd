@@ -1,0 +1,64 @@
+class_name TerritoryRules
+extends Resource
+## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
+
+@export_group("시작 (임시값, economy.md 1일 주민 14 기준)")
+@export var start_residents: int = 14
+@export var start_gold: int = 60
+@export var start_material: int = 40
+@export var start_food: int = 30
+@export var start_blood: int = 20
+@export var start_happiness: int = 50
+@export var start_fear: int = 0
+
+@export_group("땅")
+## 개간 비용 (금화)과 얻는 자재 (economy.md: 숲 +3, 바위 +5)
+@export var clear_forest_gold: int = 5
+@export var clear_rock_gold: int = 10
+@export var clear_forest_material: int = 3
+@export var clear_rock_material: int = 5
+## 철거하면 돌려받는 비율
+@export var demolish_refund: float = 0.5
+
+@export_group("주민·식량")
+## 일꾼: 주민 N명마다 1명 (day-play.md), 최소 1
+@export var residents_per_worker: int = 10
+## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
+@export var food_per_resident: float = 0.5
+@export var food_per_companion: float = 1.0
+## 행복 50 이상이면 매일 +2명 (주거지 수용량까지), 30 이하면 매일 -2명
+@export var migrate_happiness: int = 50
+@export var migrate_per_day: int = 2
+@export var leave_happiness: int = 30
+@export var leave_per_day: int = 2
+## 식량 부족: 행복 -10/일, 3일 연속이면 주민 이탈
+@export var hunger_happiness: int = 10
+@export var hunger_leave_days: int = 3
+## 행복 70 이상이면 생산 +10%
+@export var happy_bonus_threshold: int = 70
+@export var happy_production_bonus: float = 0.1
+## 피 상한: 기본 50 + 혈창고당 100
+@export var blood_cap_base: int = 50
+@export var blood_cap_per_bank: int = 100
+## 고기 1 → 식량 3 (귀환 시)
+@export var food_per_meat: int = 3
+
+@export_group("배치 효율 (territory.md 4장)")
+@export var eff_any_talent: float = 0.2
+@export var eff_fit_job: float = 0.5
+@export var eff_per_level: float = 0.02
+## 영지 적성 (맞는 건물에 배치할 때): S, A, B, C
+@export var eff_aptitude: Dictionary = {"S": 0.6, "A": 0.4, "B": 0.2, "C": 0.1}
+## 대성공 확률 = 효율 × N (효율 100% → 5%)
+@export var critical_per_efficiency: float = 0.05
+
+@export_group("피로 (companions.md 2장)")
+@export var fatigue_departure: int = 20
+@export var fatigue_battle: int = 10
+@export var fatigue_work: int = -10
+@export var fatigue_lodging: int = -30
+@export var lodging_capacity: int = 6
+## 피로 → 영지 효율: 0~29 100%, 30~59 70%, 60~79 40%, 80↑ 배치 불가
+@export var fatigue_tired: int = 30
+@export var fatigue_exhausted: int = 60
+@export var fatigue_no_work: int = 80

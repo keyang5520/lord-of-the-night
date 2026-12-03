@@ -1,0 +1,18 @@
+class_name TerritoryMapData
+extends Resource
+## 영지 분지 지도 (territory.md 1장). data/territory/<분지>.tres. 글자 한 칸 = 한 칸.
+## . 빈 땅   F 숲 (개간: 금화 5)   R 바위 (개간: 금화 10)   C 성 (처음부터, 4×4)
+
+@export var id: String = ""
+@export var display_name: String = ""
+@export var rows: PackedStringArray = []
+
+
+func size() -> Vector2i:
+	return Vector2i(rows[0].length() if not rows.is_empty() else 0, rows.size())
+
+
+func tile(pos: Vector2i) -> String:
+	if pos.y < 0 or pos.y >= rows.size() or pos.x < 0 or pos.x >= rows[pos.y].length():
+		return "#"
+	return rows[pos.y][pos.x]
