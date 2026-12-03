@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_gkqj2"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_mnvf0"]
+
+[sub_resource type="Resource" id="Resource_v68sb"]
+script = ExtResource("1_gkqj2")
+effect = 22
+
+[resource]
+script = ExtResource("2_mnvf0")
+id = "runaway"
+display_name = "줄행랑"
+description = "(패시브) HP 50% 이하면 다음 턴 도망 (그 전에 제압해야 영입)"
+owner = "enemy"
+kind = 1
+trigger = 10
+trigger_value = "50"
+ap_cost = 0
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_gkqj2")]([SubResource("Resource_v68sb")])

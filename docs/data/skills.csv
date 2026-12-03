@@ -7,7 +7,17 @@ hammer_stun,망치 내려치기,warrior,common,active,,,,enemy_one,front,melee,2
 guard_ally,수호,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,mp,10,0,none,cover,,,1,,,,,볼크 고유. 다음 내 턴까지 지정한 아군 대신 피해를 받음
 aimed_shot,조준 사격,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,mp,10,1.8,physical,,,,,,,,,리라 고유
 bleed_arrow,피의 화살,archer,common,active,,,,enemy_one,back,ranged,1,mp,10,0.8,physical,bleed,,50,3,,,,,
-wolf_bite,물어뜯기,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.0,physical,bleed,,30,2,,,,,
-bandit_slash,도적의 칼질,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.1,physical,,,,,,,,,
+bandit_slash,더러운 칼질,enemy,,active,,,,enemy_one,front,melee,1,none,0,1.1,physical,bleed,,30,,,,,,
 holy_light,성스러운 빛,enemy,,active,,,,enemy_one,back,ranged,2,none,0,1.5,holy,,,,,,,,,영주에게 약점
 priest_heal,치유 기도,enemy,,active,,,,ally_one,back,ranged,2,none,0,0,none,heal,30,,,,,,,가장 HP 낮은 아군 최대 HP 30% 회복
+bandit_aimed_shot,조준 사격,enemy,,active,,,,enemy_one,back,ranged,2,none,0,1.6,physical,,,,,,,,,도적 궁수. 예고
+prey_mark,사냥감 표시,enemy,,active,,,,enemy_one,any,ranged,1,none,0,0,none,vulnerable,25,,2,,,,,잿빛 송곳니. 이후 그 대상을 집중 공격 (AI가 취약 대상 우선)
+frenzy_bite,물어뜯기 연타,enemy,,active,,,,enemy_one,front,melee,2,none,0,0.6,physical,multi_hit,3,,,bleed,,50,,잿빛 송곳니. 예고
+howling,하울링,enemy,,active,,,,self,any,self,2,none,0,0,none,summon:wolf,3,,,cooldown,3,,,잿빛 송곳니. 3턴마다 늑대 1마리 (최대 3)
+pack_hunt,무리 사냥,enemy,,passive,party_has,beast,,self,any,self,0,none,0,0,none,atk_up,10,,,,,,,다른 늑대가 있으면 공격력 +10%
+sigil_command,인장의 명령,enemy,,passive,battle_start,,,ally_all,any,self,0,none,0,0,none,atk_up,15,,99,,,,,전투 시작 시 모든 늑대 공격력 +15% (전투 내내)
+runaway,줄행랑,enemy,,passive,hp_below,50,,self,any,self,0,none,0,0,none,flee_self,,,,,,,,HP 50% 이하면 다음 턴 도망 (그 전에 제압해야 영입)
+silver_axe,은 도끼,enemy,,passive,on_attack,lord,,self,any,self,0,none,0,0,none,element:silver,,,,,,,,영주를 때리면 은 속성 (영주 약점)
+ash_fur,잿빛 털,enemy,,passive,always,,,self,any,self,0,none,0,0,none,immune:bleed,,,,,,,,출혈에 걸리지 않음
+hunger,굶주림,enemy,,passive,target_has,bleed,,self,any,self,0,none,0,0,none,drain,30,,,,,,,잿빛 송곳니 HP 50% 이하. 출혈 걸린 대상을 때리면 준 피해의 30% 흡혈
+ash_enrage,광폭화: 무리 부르기,enemy,,passive,round_from,15,,self,any,self,0,none,0,0,none,summon:wolf,4,,,,,,,15라운드부터 매 라운드 늑대 1마리 (자리가 있으면)

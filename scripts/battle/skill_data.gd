@@ -15,8 +15,8 @@ extends Resource
 @export var kind: BattleTypes.SkillKind = BattleTypes.SkillKind.ACTIVE
 ## 패시브 발동 조건 (effects.md 4장). 액티브는 NONE
 @export var trigger: BattleTypes.Trigger = BattleTypes.Trigger.NONE
-## hp_below 50 → 50, round_from 8 → 8
-@export var trigger_value: int = 0
+## 조건 값: hp_below "50", round_from "15", target_has "bleed", party_has "beast"(세력), on_attack "lord"
+@export var trigger_value: String = ""
 @export var limit: BattleTypes.Limit = BattleTypes.Limit.NONE
 
 @export_group("틀")

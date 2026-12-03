@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_hd2s2"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_hp453"]
+
+[sub_resource type="Resource" id="Resource_3u7xn"]
+script = ExtResource("1_hd2s2")
+effect = 16
+value = 15
+turns = 99
+
+[resource]
+script = ExtResource("2_hp453")
+id = "sigil_command"
+display_name = "인장의 명령"
+description = "(패시브) 전투 시작 시 모든 늑대 공격력 +15% (전투 내내)"
+owner = "enemy"
+kind = 1
+trigger = 2
+ap_cost = 0
+target = 4
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_hd2s2")]([SubResource("Resource_3u7xn")])

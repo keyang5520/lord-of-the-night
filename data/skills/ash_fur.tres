@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_maaia"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_j6cqm"]
+
+[sub_resource type="Resource" id="Resource_j88jn"]
+script = ExtResource("1_maaia")
+effect = 23
+param = "bleed"
+
+[resource]
+script = ExtResource("2_j6cqm")
+id = "ash_fur"
+display_name = "잿빛 털"
+description = "(패시브) 출혈에 걸리지 않음"
+owner = "enemy"
+kind = 1
+trigger = 1
+ap_cost = 0
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_maaia")]([SubResource("Resource_j88jn")])

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_abo6u"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_rexu0"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_xphgn"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_jphfh"]
+
+[resource]
+script = ExtResource("4_jphfh")
+id = "silver_monk"
+display_name = "은도끼 수도사"
+color = Color(0.75, 0.78, 0.85, 1)
+max_hp = 120
+attack = 16
+defense = 3
+humanoid = true
+basic_attack = ExtResource("1_abo6u")
+weaknesses = Array[int]([6])
+passives = Array[ExtResource("2_rexu0")]([ExtResource("3_xphgn")])
+ai = 4
+faction = "church"
+region = "black_forest"
+reward_blood = 15
+reward_items = PackedStringArray("금화 5", "은 조각 1")

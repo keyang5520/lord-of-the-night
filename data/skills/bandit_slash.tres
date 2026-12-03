@@ -3,11 +3,18 @@
 [ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_hl616"]
 [ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_n8si7"]
 
+[sub_resource type="Resource" id="Resource_400c8"]
+script = ExtResource("1_hl616")
+effect = 6
+chance = 0.3
+turns = 3
+
 [resource]
 script = ExtResource("2_n8si7")
 id = "bandit_slash"
-display_name = "도적의 칼질"
-description = "적 1명 물리 근접 공격 (배율 1.1)"
+display_name = "더러운 칼질"
+description = "적 1명 물리 근접 공격 (배율 1.1) → 출혈 3턴 (확률 30%)"
 owner = "enemy"
 usable_row = 1
 power = 1.1
+effects = Array[ExtResource("1_hl616")]([SubResource("Resource_400c8")])

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_yj2sm"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_2xw3u"]
+
+[sub_resource type="Resource" id="Resource_gsyug"]
+script = ExtResource("1_yj2sm")
+effect = 12
+value = 25
+turns = 2
+
+[resource]
+script = ExtResource("2_2xw3u")
+id = "prey_mark"
+display_name = "사냥감 표시"
+description = "적 1명 → 취약 2턴 (받는 피해 +25%)"
+owner = "enemy"
+reach = 1
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_yj2sm")]([SubResource("Resource_gsyug")])

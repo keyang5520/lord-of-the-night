@@ -16,7 +16,7 @@ extends Resource
 @export var max_ap: int = 2
 ## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버
 @export var is_lord: bool = false
-## 보스: 매혹이 안 통하고 도망칠 수 없다
+## 보스: 매혹이 안 통하고 도망칠 수 없다. 기절 대신 행동력 -1
 @export var is_boss: bool = false
 ## 인간형: HP가 낮으면 제압할 수 있다
 @export var humanoid: bool = false
@@ -24,8 +24,19 @@ extends Resource
 @export var skills: Array[SkillData] = []
 @export var weaknesses: Array[BattleTypes.Element] = []
 
+## 패시브 스킬 (kind=passive, 발동 조건이 맞으면 자동)
+@export var passives: Array[SkillData] = []
+
 @export_group("적 전용")
-@export var ai: BattleTypes.Ai = BattleTypes.Ai.ATTACK_RANDOM
+@export var ai: BattleTypes.Ai = BattleTypes.Ai.RANDOM
+@export var tier: BattleTypes.Tier = BattleTypes.Tier.NORMAL
+## 세력 id (beast, bandit, church …). 패시브 party_has가 쓴다
+@export var faction: String = ""
+@export var region: String = ""
+## HP가 이 % 이하가 되면 phase_skills·phase_passives가 더해진다 (0이면 페이즈 없음)
+@export var phase_hp_pct: int = 0
+@export var phase_skills: Array[SkillData] = []
+@export var phase_passives: Array[SkillData] = []
 ## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 혈창고로)
 @export var reward_blood: int = 0
 @export var reward_items: PackedStringArray = []

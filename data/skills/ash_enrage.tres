@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_1jfuc"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="2_1jt47"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_kkyfs"]
+
+[sub_resource type="Resource" id="Resource_8lrgf"]
+script = ExtResource("1_1jfuc")
+effect = 20
+value = 4
+param = "wolf"
+summon_unit = ExtResource("2_1jt47")
+
+[resource]
+script = ExtResource("3_kkyfs")
+id = "ash_enrage"
+display_name = "광폭화: 무리 부르기"
+description = "(패시브) 15라운드부터 매 라운드 늑대 1마리 (자리가 있으면)"
+owner = "enemy"
+kind = 1
+trigger = 14
+trigger_value = "15"
+ap_cost = 0
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_1jfuc")]([SubResource("Resource_8lrgf")])

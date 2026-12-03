@@ -10,6 +10,10 @@ extends Resource
 @export var chance: float = 1.0
 ## 지속 턴 (상태이상·버프)
 @export var turns: int = 0
+## 부품의 대상 id: immune:bleed → "bleed", element:silver → "silver", summon:wolf → "wolf"
+@export var param: String = ""
+## summon이 부르는 적 (변환기가 param으로 찾아 넣는다)
+@export var summon_unit: UnitData
 
 
 static func make(p_effect: BattleTypes.Effect, p_value: int = 0, p_turns: int = 0, p_chance: float = 1.0) -> SkillEffect:

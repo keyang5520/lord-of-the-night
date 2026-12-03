@@ -1,12 +1,12 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
 [ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_yxsit"]
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_ib6x7"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_lehtf"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ib6x7"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_lehtf"]
 [ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="4_ydf6u"]
 
 [resource]
-script = ExtResource("2_ib6x7")
+script = ExtResource("3_lehtf")
 id = "bandit"
 display_name = "도적"
 color = Color(0.55, 0.4, 0.2, 1)
@@ -15,8 +15,10 @@ attack = 15
 defense = 2
 humanoid = true
 basic_attack = ExtResource("1_yxsit")
-skills = Array[ExtResource("3_lehtf")]([ExtResource("4_ydf6u")])
+skills = Array[ExtResource("2_ib6x7")]([ExtResource("4_ydf6u")])
 weaknesses = Array[int]([6])
 ai = 2
+faction = "bandit"
+region = "black_forest"
 reward_blood = 15
 reward_items = PackedStringArray("금화 10")

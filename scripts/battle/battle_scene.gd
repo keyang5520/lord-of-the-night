@@ -131,7 +131,7 @@ func _show_main_menu() -> void:
 	var basic: SkillData = _actor.data.basic_attack
 	_add_button("공격 ·%d" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
 		_choose_skill.bind(basic))
-	_add_button("스킬 ▸", "" if not _actor.data.skills.is_empty() else "없음", "", _show_skill_menu)
+	_add_button("스킬 ▸", "" if not _actor.get_skills().is_empty() else "없음", "", _show_skill_menu)
 	_add_button("방어 ·%d" % rules.ap_defend, _logic.defend_block_reason(_actor),
 		"다음 내 턴 시작까지 받는 피해 50% 감소. 한 턴에 1번", _choose_defend)
 	if _logic.can_counter_job(_actor):
@@ -152,7 +152,7 @@ func _show_main_menu() -> void:
 
 func _show_skill_menu() -> void:
 	_clear_menu("스킬 — %s" % _resource_text(_actor))
-	for skill in _actor.data.skills:
+	for skill in _actor.get_skills():
 		var label: String = "%s [%s]" % [skill.display_name, _cost_text(skill)]
 		var tooltip: String = "%s\n사용 줄: %s" % [skill.description, BattleTypes.ROW_NAMES[skill.usable_row]]
 		_add_button(label, _logic.skill_block_reason(_actor, skill), tooltip, _choose_skill.bind(skill))
@@ -262,6 +262,9 @@ func _show_result() -> void:
 			var subdued: PackedStringArray = _names(_logic.get_subdued_enemies())
 			if not subdued.is_empty():
 				lines.append("제압: %s (설득은 2단계 이후)" % ", ".join(subdued))
+			var escaped: PackedStringArray = _names(_logic.get_escaped_enemies())
+			if not escaped.is_empty():
+				lines.append("도망친 적: %s (전리품 없음)" % ", ".join(escaped))
 		BattleLogic.Result.FLED:
 			_turn_label.text = "도망쳤다"
 			lines.append("도망쳐서 얻은 것이 없다.")

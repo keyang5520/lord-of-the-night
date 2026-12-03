@@ -6,15 +6,19 @@ extends RefCounted
 enum Element { NONE, PHYSICAL, FIRE, ICE, SILVER, HOLY, DARK }
 enum Reach { MELEE, RANGED, SELF }
 enum Row { ANY, FRONT, BACK }
-enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF }
+enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF, ALLY_ALL }
 ## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다
 enum Cost { NONE, MP, HP_PCT }
 ## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
 ## 효과 부품 (effects.md 3장). 값은 SkillEffect.value / turns / chance
 ## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
 ## EVADE: 다음 공격 1번 무효, AP_UP: 이번 턴 행동력 +N (턴당 +1까지), REGEN: 턴마다 최대 HP N% 회복
+## 적 전용 (effects.md 6-1): SUMMON 부르기(param=적 id, value=최대 수), COOLDOWN 재사용 대기 N턴,
+## FLEE_SELF 전투에서 빠짐, IMMUNE 상태 면역(param=상태 id), MULTI_HIT 같은 대상 N번,
+## ELEMENT 공격 속성 바꾸기(param=속성 id)
 enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
-	VULNERABLE, ARMOR_BREAK, AP_DOWN, AP_UP, ATK_UP, DEF_UP, TAUNT, REGEN }
+	VULNERABLE, ARMOR_BREAK, AP_DOWN, AP_UP, ATK_UP, DEF_UP, TAUNT, REGEN,
+	SUMMON, COOLDOWN, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT }
 ## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
 enum Grade { NONE, COMMON, UNCOMMON, RARE, UNIQUE }
 ## active: 눌러서 쓰는 스킬, passive: 조건에 자동 발동, unique_skill: 캐릭터 고유 스킬 (풀 밖)
@@ -32,8 +36,10 @@ const STATUS_TICK_AT_START: Array[Status] = [Status.DEF_UP, Status.TAUNT]
 ## 나쁜 상태 (정화로 지우는 것)
 const DEBUFFS: Array[Status] = [Status.BLEED, Status.BURN, Status.STUN, Status.CHARM, Status.WEAKEN,
 	Status.VULNERABLE, Status.ARMOR_BREAK, Status.AP_DOWN]
-## 적 행동 방식 (enemies.csv의 ai)
-enum Ai { ATTACK_RANDOM, ATTACK_LOWEST_HP, ATTACK_FRONT, HEAL_IF_ALLY_BELOW_50 }
+## 적 AI: 누구를 노리는가 (enemies.md 4장)
+enum Ai { RANDOM, WEAKEST, FRONT, BACK, LORD_FIRST, COUNTER_HUNTER, FLEE, SUPPORT }
+## 적 등급 (enemies.md 1장)
+enum Tier { NORMAL, ELITE, BOSS }
 
 ## 한 진영의 칸: 0~2 앞줄, 3~4 뒷줄
 ##   앞줄  0  1  2
@@ -48,6 +54,20 @@ const ADJACENT_SLOTS: Dictionary = {
 	3: [0, 1, 4],
 	4: [1, 2, 3],
 }
+
+## CSV에 쓰는 id → 값 (부품 param, 패시브 조건 값)
+const STATUS_IDS: Dictionary = {
+	"bleed": Status.BLEED, "burn": Status.BURN, "stun": Status.STUN, "charm": Status.CHARM, "weaken": Status.WEAKEN,
+	"vulnerable": Status.VULNERABLE, "armor_break": Status.ARMOR_BREAK, "ap_down": Status.AP_DOWN,
+	"atk_up": Status.ATK_UP, "def_up": Status.DEF_UP, "taunt": Status.TAUNT, "regen": Status.REGEN,
+}
+const ELEMENT_IDS: Dictionary = {
+	"none": Element.NONE, "physical": Element.PHYSICAL, "fire": Element.FIRE, "ice": Element.ICE,
+	"silver": Element.SILVER, "holy": Element.HOLY, "dark": Element.DARK,
+}
+## 조건만 맞으면 계속 효과를 내는 패시브 발동 조건 (전투 시작·턴 시작·라운드처럼 "그때 한 번"인 것은 제외)
+const CONTINUOUS_TRIGGERS: Array[Trigger] = [Trigger.ALWAYS, Trigger.PARTY_HAS, Trigger.HP_BELOW, Trigger.IN_ROW,
+	Trigger.TARGET_HAS, Trigger.ON_ATTACK]
 
 const ELEMENT_NAMES: Dictionary = {
 	Element.NONE: "없음",

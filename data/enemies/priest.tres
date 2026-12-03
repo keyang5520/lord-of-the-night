@@ -1,13 +1,13 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
 [ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_gthxx"]
-[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_gffx5"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_k8k3b"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_gffx5"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_k8k3b"]
 [ext_resource type="Resource" path="res://data/skills/holy_light.tres" id="4_gkofy"]
 [ext_resource type="Resource" path="res://data/skills/priest_heal.tres" id="5_u4e1c"]
 
 [resource]
-script = ExtResource("2_gffx5")
+script = ExtResource("3_k8k3b")
 id = "priest"
 display_name = "마을 사제"
 color = Color(0.85, 0.8, 0.55, 1)
@@ -16,8 +16,10 @@ attack = 10
 defense = 1
 humanoid = true
 basic_attack = ExtResource("1_gthxx")
-skills = Array[ExtResource("3_k8k3b")]([ExtResource("4_gkofy"), ExtResource("5_u4e1c")])
+skills = Array[ExtResource("2_gffx5")]([ExtResource("4_gkofy"), ExtResource("5_u4e1c")])
 weaknesses = Array[int]([6])
-ai = 3
+ai = 4
+faction = "church"
+region = "black_forest"
 reward_blood = 15
 reward_items = PackedStringArray("금화 5", "포션 1")

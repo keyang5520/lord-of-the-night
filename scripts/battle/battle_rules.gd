@@ -46,6 +46,12 @@ extends Resource
 ## 행동력 + 효과는 한 캐릭터당 한 턴에 이만큼까지 (skill-cards.md 3장)
 @export var ap_up_per_turn_max: int = 1
 
+@export_group("적 AI")
+## 인간형 적은 HP가 이 비율 이하면 남은 행동력으로 방어
+@export var ai_defend_hp_ratio: float = 0.3
+## 회복 스킬은 HP가 이 비율 미만인 아군이 있을 때만
+@export var ai_heal_hp_ratio: float = 0.5
+
 @export_group("제압·도망")
 @export var subdue_hp_ratio: float = 0.2
 ## 도망: 첫 시도 50%, 실패할 때마다 +25%

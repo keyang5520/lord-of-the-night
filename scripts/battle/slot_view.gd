@@ -65,6 +65,13 @@ func _draw() -> void:
 			draw_rect(shape_rect.grow(-6), Color(0, 0, 0, 0.35), false, 2.0)
 	else:
 		draw_circle(shape_center, SHAPE_SIZE / 2, body_color)
+		# 정예는 금색 테두리, 보스는 붉은 이중 테두리 (enemies.md 1장)
+		match unit.data.tier:
+			BattleTypes.Tier.ELITE:
+				draw_circle(shape_center, SHAPE_SIZE / 2, Color(1.0, 0.8, 0.25), false, 3.0)
+			BattleTypes.Tier.BOSS:
+				draw_circle(shape_center, SHAPE_SIZE / 2, Color(0.9, 0.15, 0.15), false, 3.0)
+				draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.9, 0.15, 0.15, 0.6), false, 2.0)
 	if unit.evade_charges > 0:
 		draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.7, 0.7, 1.0, 0.6), false, 2.0)
 
@@ -101,6 +108,10 @@ func _status_line() -> String:
 		tags.append("피의갑옷")
 	if unit.countering:
 		tags.append("반격")
+	if unit.phase_active:
+		tags.append("광분")
+	if _flee_ready():
+		tags.append("도망 준비!")
 	if unit.evade_charges > 0:
 		tags.append("회피")
 	if unit.staggered:
@@ -123,7 +134,25 @@ func _enemy_info_line() -> String:
 		parts.append("약점 " + ",".join(names))
 	if unit.data.humanoid:
 		parts.append("인간형")
+	if unit.data.tier == BattleTypes.Tier.ELITE:
+		parts.append("정예")
+	elif unit.data.tier == BattleTypes.Tier.BOSS:
+		parts.append("보스")
+	var passive_names: PackedStringArray = []
+	for p in unit.get_passives():
+		passive_names.append(p.display_name)
+	if not passive_names.is_empty():
+		parts.append("[%s]" % ",".join(passive_names))
 	return "  ".join(parts)
+
+
+## 줄행랑 같은 "HP N% 이하면 도망" 패시브의 조건이 맞았나 (다음 적 턴에 빠짐)
+func _flee_ready() -> bool:
+	for p in unit.get_passives():
+		if p.trigger == BattleTypes.Trigger.HP_BELOW and p.has_effect(BattleTypes.Effect.FLEE_SELF):
+			if unit.hp_ratio() * 100.0 <= float(p.trigger_value):
+				return true
+	return false
 
 
 func _bar(rect: Rect2, ratio: float, color: Color) -> void:

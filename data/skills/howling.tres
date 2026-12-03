@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_lrod7"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="2_6aeub"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_ixifg"]
+
+[sub_resource type="Resource" id="Resource_t0dvh"]
+script = ExtResource("1_lrod7")
+effect = 20
+value = 3
+param = "wolf"
+summon_unit = ExtResource("2_6aeub")
+
+[sub_resource type="Resource" id="Resource_j3aek"]
+script = ExtResource("1_lrod7")
+effect = 21
+value = 3
+
+[resource]
+script = ExtResource("3_ixifg")
+id = "howling"
+display_name = "하울링"
+description = "자신 → wolf 부르기 (최대 3) → 3턴마다"
+owner = "enemy"
+ap_cost = 2
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_lrod7")]([SubResource("Resource_t0dvh"), SubResource("Resource_j3aek")])

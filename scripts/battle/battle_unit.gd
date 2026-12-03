@@ -18,6 +18,12 @@ var ap_carry: int = 0
 
 ## 제압됨 (HP는 남아 있지만 전장에서 빠짐)
 var subdued: bool = false
+## 스스로 도망쳐 전장에서 빠짐 (전리품 없음)
+var escaped: bool = false
+## HP 조건을 넘어 페이즈 2 스킬·패시브가 붙었는가
+var phase_active: bool = false
+## 스킬 → 남은 재사용 대기 턴
+var cooldowns: Dictionary = {}
 ## 다음 내 턴 시작까지 받는 피해 감소
 var defending: bool = false
 var defended_this_turn: bool = false
@@ -57,11 +63,26 @@ func get_display_name() -> String:
 
 ## 전장에 서 있는가 (쓰러지지도 제압되지도 않음)
 func is_active() -> bool:
-	return hp > 0 and not subdued
+	return hp > 0 and not subdued and not escaped
 
 
 func is_front() -> bool:
 	return BattleTypes.is_front_slot(slot)
+
+
+## 지금 쓸 수 있는 스킬 목록 (페이즈 2면 추가 스킬 포함)
+func get_skills() -> Array[SkillData]:
+	var list: Array[SkillData] = data.skills.duplicate()
+	if phase_active:
+		list.append_array(data.phase_skills)
+	return list
+
+
+func get_passives() -> Array[SkillData]:
+	var list: Array[SkillData] = data.passives.duplicate()
+	if phase_active:
+		list.append_array(data.phase_passives)
+	return list
 
 
 func has_status(status: BattleTypes.Status) -> bool:

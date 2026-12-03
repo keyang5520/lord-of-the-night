@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_treun"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ll727"]
+[ext_resource type="Resource" path="res://data/skills/pack_hunt.tres" id="3_jey5t"]
+[ext_resource type="Resource" path="res://data/skills/sigil_command.tres" id="4_0ba7i"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="5_lyrmr"]
+
+[resource]
+script = ExtResource("5_lyrmr")
+id = "sigil_wolf"
+display_name = "인장 늑대"
+color = Color(0.55, 0.5, 0.65, 1)
+max_hp = 130
+attack = 16
+defense = 2
+basic_attack = ExtResource("1_treun")
+weaknesses = Array[int]([2])
+passives = Array[ExtResource("2_ll727")]([ExtResource("3_jey5t"), ExtResource("4_0ba7i")])
+ai = 1
+tier = 1
+faction = "beast"
+region = "black_forest"
+reward_blood = 20
+reward_items = PackedStringArray("가죽 2", "고기 2")

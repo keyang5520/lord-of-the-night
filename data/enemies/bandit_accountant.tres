@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_aa325"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_eg65j"]
+[ext_resource type="Resource" path="res://data/skills/runaway.tres" id="3_snt5u"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_s830v"]
+
+[resource]
+script = ExtResource("4_s830v")
+id = "bandit_accountant"
+display_name = "도적 회계"
+color = Color(0.6, 0.55, 0.4, 1)
+max_hp = 70
+attack = 8
+defense = 1
+humanoid = true
+basic_attack = ExtResource("1_aa325")
+weaknesses = Array[int]([6])
+passives = Array[ExtResource("2_eg65j")]([ExtResource("3_snt5u")])
+ai = 6
+faction = "bandit"
+region = "black_forest"
+reward_blood = 10
+reward_items = PackedStringArray("금화 20")

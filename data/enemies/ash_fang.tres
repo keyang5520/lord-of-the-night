@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_6cl0c"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_pghme"]
+[ext_resource type="Resource" path="res://data/skills/ash_fur.tres" id="3_o5ech"]
+[ext_resource type="Resource" path="res://data/skills/ash_enrage.tres" id="4_71nhy"]
+[ext_resource type="Resource" path="res://data/skills/hunger.tres" id="5_2eu0o"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="6_ico8d"]
+[ext_resource type="Resource" path="res://data/skills/prey_mark.tres" id="7_gumac"]
+[ext_resource type="Resource" path="res://data/skills/frenzy_bite.tres" id="8_1telx"]
+[ext_resource type="Resource" path="res://data/skills/howling.tres" id="9_11rdf"]
+
+[resource]
+script = ExtResource("6_ico8d")
+id = "ash_fang"
+display_name = "잿빛 송곳니"
+color = Color(0.35, 0.33, 0.35, 1)
+max_hp = 800
+attack = 20
+defense = 4
+max_ap = 3
+is_boss = true
+basic_attack = ExtResource("1_6cl0c")
+skills = Array[ExtResource("2_pghme")]([ExtResource("7_gumac"), ExtResource("8_1telx"), ExtResource("9_11rdf")])
+weaknesses = Array[int]([2])
+passives = Array[ExtResource("2_pghme")]([ExtResource("3_o5ech"), ExtResource("4_71nhy")])
+ai = 1
+tier = 2
+faction = "beast"
+region = "black_forest"
+phase_hp_pct = 50
+phase_passives = Array[ExtResource("2_pghme")]([ExtResource("5_2eu0o")])
+reward_blood = 60
+reward_items = PackedStringArray("잿빛 털 3")

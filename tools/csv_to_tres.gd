@@ -20,6 +20,11 @@ const COLORS: Dictionary = {
 	"wolf": Color(0.45, 0.45, 0.5),
 	"bandit": Color(0.55, 0.4, 0.2),
 	"priest": Color(0.85, 0.8, 0.55),
+	"bandit_archer": Color(0.5, 0.45, 0.25),
+	"bandit_accountant": Color(0.6, 0.55, 0.4),
+	"silver_monk": Color(0.75, 0.78, 0.85),
+	"sigil_wolf": Color(0.55, 0.5, 0.65),
+	"ash_fang": Color(0.35, 0.33, 0.35),
 }
 
 ## 동료 MP 최대치 (battle.md 1장: 50 + 레벨당 3. 레벨은 아직 없음)
@@ -32,6 +37,7 @@ const TARGETS: Dictionary = {
 	"enemy_all": BattleTypes.Target.ENEMY_ALL,
 	"ally_one": BattleTypes.Target.ALLY_ONE,
 	"self": BattleTypes.Target.SELF,
+	"ally_all": BattleTypes.Target.ALLY_ALL,
 }
 const GRADES: Dictionary = {
 	"": BattleTypes.Grade.NONE,
@@ -104,7 +110,15 @@ const EFFECTS: Dictionary = {
 	"def_up": BattleTypes.Effect.DEF_UP,
 	"taunt": BattleTypes.Effect.TAUNT,
 	"regen": BattleTypes.Effect.REGEN,
+	"multi_hit": BattleTypes.Effect.MULTI_HIT,
+	"summon": BattleTypes.Effect.SUMMON,
+	"cooldown": BattleTypes.Effect.COOLDOWN,
+	"flee_self": BattleTypes.Effect.FLEE_SELF,
+	"immune": BattleTypes.Effect.IMMUNE,
+	"element": BattleTypes.Effect.ELEMENT,
 }
+## "부품:대상" 형식으로 param이 꼭 있어야 하는 부품 (summon:wolf, immune:bleed, element:silver)
+const PARAM_REQUIRED: Array[String] = ["summon", "immune", "element"]
 ## turnsN을 비우면 쓰는 기본 지속 (effects.md 3-3·3-4)
 const DEFAULT_TURNS: Dictionary = {
 	"bleed": 3, "burn": 3, "stun": 1, "charm": 1, "weaken": 2,
@@ -114,19 +128,27 @@ const DEFAULT_TURNS: Dictionary = {
 ## valueN이 꼭 있어야 하는 부품 (크기가 효과의 전부라서)
 const VALUE_REQUIRED: Array[String] = [
 	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "ap_down", "ap_up", "atk_up", "def_up", "regen",
+	"multi_hit", "summon", "cooldown",
 ]
 ## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
 const PLANNED_EFFECTS: Array[String] = [
-	"damage", "multi_hit", "pierce", "execute", "revive", "poison",
+	"damage", "pierce", "execute", "revive", "poison", "surrender", "phase_hp",
 	"counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
 ]
 ## 효과 칸이 몇 묶음인가 (effect1~, effect2~)
 const EFFECT_SLOTS: int = 2
+## 적 AI (enemies.md 4장)
 const AIS: Dictionary = {
-	"attack_lowest_hp": BattleTypes.Ai.ATTACK_LOWEST_HP,
-	"attack_front": BattleTypes.Ai.ATTACK_FRONT,
-	"heal_if_ally_below_50": BattleTypes.Ai.HEAL_IF_ALLY_BELOW_50,
+	"random": BattleTypes.Ai.RANDOM,
+	"weakest": BattleTypes.Ai.WEAKEST,
+	"front": BattleTypes.Ai.FRONT,
+	"back": BattleTypes.Ai.BACK,
+	"lord_first": BattleTypes.Ai.LORD_FIRST,
+	"counter_hunter": BattleTypes.Ai.COUNTER_HUNTER,
+	"flee": BattleTypes.Ai.FLEE,
+	"support": BattleTypes.Ai.SUPPORT,
 }
+const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTypes.Tier.ELITE, "boss": BattleTypes.Tier.BOSS}
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items"]
@@ -135,6 +157,8 @@ var _errors: int = 0
 var _skills: Dictionary = {}
 ## companions.csv의 id → job (units.csv의 동료에 붙인다)
 var _jobs: Dictionary = {}
+## 적 id → UnitData (summon 부품이 찾는다)
+var _enemies: Dictionary = {}
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -165,6 +189,7 @@ func _build_all() -> void:
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
 		_make_unit(row, true)
+	_link_summons()
 	for row in _read_csv("items.csv"):
 		_make_item(row)
 
@@ -279,10 +304,9 @@ func _make_skill(row: Dictionary) -> void:
 	skill.grade = _lookup(GRADES, row.grade, "grade", row.id)
 	skill.kind = _lookup(KINDS, row.kind, "kind", row.id)
 	skill.trigger = _lookup(TRIGGERS, row.trigger, "trigger", row.id)
-	skill.trigger_value = int(row.trigger_value)
+	skill.trigger_value = row.trigger_value
 	skill.limit = _lookup(LIMITS, row.limit, "limit", row.id)
-	if skill.kind == BattleTypes.SkillKind.PASSIVE:
-		_error("스킬 %s: 패시브는 아직 전투에서 지원하지 않음 (6단계)" % row.id)
+	_check_trigger(skill)
 	skill.usable_row = _lookup(ROWS, row.use_row, "use_row", row.id)
 	skill.target = _lookup(TARGETS, row.target, "target", row.id)
 	skill.reach = _lookup(REACHES, row.range, "range", row.id)
@@ -332,11 +356,37 @@ func _make_item(row: Dictionary) -> void:
 	_save(item, "res://data/items/%s.tres" % item.id)
 
 
+## 패시브는 발동 조건이 있어야 하고, 액티브는 없어야 한다. 조건 값도 검사
+func _check_trigger(skill: SkillData) -> void:
+	var is_passive: bool = skill.kind == BattleTypes.SkillKind.PASSIVE
+	if is_passive and skill.trigger == BattleTypes.Trigger.NONE:
+		_error("스킬 %s: 패시브에는 trigger가 필요함" % skill.id)
+	if not is_passive and skill.trigger != BattleTypes.Trigger.NONE:
+		_error("스킬 %s: 액티브인데 trigger가 있음" % skill.id)
+	var value: String = skill.trigger_value
+	match skill.trigger:
+		BattleTypes.Trigger.HP_BELOW, BattleTypes.Trigger.ROUND_FROM:
+			if not value.is_valid_int():
+				_error("스킬 %s: trigger_value는 숫자여야 함 ('%s')" % [skill.id, value])
+		BattleTypes.Trigger.TARGET_HAS:
+			if not BattleTypes.STATUS_IDS.has(value):
+				_error("스킬 %s: 모르는 상태 '%s'" % [skill.id, value])
+		BattleTypes.Trigger.IN_ROW:
+			if value != "front" and value != "back":
+				_error("스킬 %s: in_row는 front/back" % skill.id)
+		BattleTypes.Trigger.ON_ATTACK:
+			if value != "" and value != "lord":
+				_error("스킬 %s: on_attack 값은 비우거나 lord" % skill.id)
+
+
 ## effectN / valueN / chanceN(%, 비우면 100) / turnsN 한 묶음 → SkillEffect. effectN이 비었으면 null
+## "summon:wolf"처럼 콜론 뒤는 param
 func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
-	var id: String = row["effect%d" % n]
-	if id == "":
+	var text: String = row["effect%d" % n]
+	if text == "":
 		return null
+	var id: String = text.get_slice(":", 0)
+	var param: String = text.get_slice(":", 1) if text.contains(":") else ""
 	if not EFFECTS.has(id):
 		if id in PLANNED_EFFECTS:
 			_error("스킬 %s: 효과 '%s'는 아직 구현되지 않은 부품 (6단계)" % [row.id, id])
@@ -349,7 +399,26 @@ func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 	var turns_text: String = row["turns%d" % n]
 	var turns: int = DEFAULT_TURNS.get(id, 0) if turns_text == "" else int(turns_text)
 	var chance_text: String = row["chance%d" % n]
-	return SkillEffect.make(EFFECTS[id], int(value_text), turns, 1.0 if chance_text == "" else int(chance_text) / 100.0)
+	var e := SkillEffect.make(EFFECTS[id], int(value_text), turns, 1.0 if chance_text == "" else int(chance_text) / 100.0)
+	e.param = param
+	if id in PARAM_REQUIRED and param == "":
+		_error("스킬 %s: 효과 '%s'는 '%s:대상' 형식이어야 함" % [row.id, id, id])
+	if id == "immune" and not BattleTypes.STATUS_IDS.has(param):
+		_error("스킬 %s: immune — 모르는 상태 '%s'" % [row.id, param])
+	if id == "element" and not ELEMENTS.has(param):
+		_error("스킬 %s: element — 모르는 속성 '%s'" % [row.id, param])
+	return e
+
+
+## summon:적id → 실제 적 데이터 연결 (적을 다 만든 뒤에)
+func _link_summons() -> void:
+	for skill: SkillData in _skills.values():
+		for e in skill.effects:
+			if e.effect == BattleTypes.Effect.SUMMON:
+				if _enemies.has(e.param):
+					e.summon_unit = _enemies[e.param]
+				else:
+					_error("스킬 %s: summon — enemies.csv에 없는 적 '%s'" % [skill.id, e.param])
 
 
 func _make_unit(row: Dictionary, is_enemy: bool) -> void:
@@ -363,13 +432,8 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.max_ap = int(row.ap)
 	unit.basic_attack = _skills["basic_melee"] if row.row == "front" else _skills["basic_ranged"]
 
-	var skills: Array[SkillData] = []
-	for skill_id in _split(row.skills):
-		if _skills.has(skill_id):
-			skills.append(_skills[skill_id])
-		else:
-			_error("%s: 없는 스킬 '%s'" % [row.id, skill_id])
-	unit.skills = skills
+	unit.skills = _skill_list(row.id, _split(row.skills), false)
+	unit.passives = _skill_list(row.id, _split(row.get("passive", "")), true)
 
 	var weaknesses: Array[BattleTypes.Element] = []
 	for element in _split(row.element_weak):
@@ -377,11 +441,16 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.weaknesses = weaknesses
 
 	if is_enemy:
-		unit.ai = AIS.get(row.ai, BattleTypes.Ai.ATTACK_RANDOM)
+		unit.ai = _lookup(AIS, row.ai, "ai", row.id)
+		unit.tier = _lookup(TIERS, row.tier, "tier", row.id)
+		unit.is_boss = unit.tier == BattleTypes.Tier.BOSS
+		unit.faction = row.faction
+		unit.region = row.region
 		unit.humanoid = row.humanoid == "true"
-		unit.is_boss = row.get("boss", "") == "true"
 		unit.reward_blood = int(row.reward_blood)
 		unit.reward_items = PackedStringArray(_split(row.reward_items))
+		_parse_phase(unit, row.phase)
+		_enemies[unit.id] = unit
 		_save(unit, "res://data/enemies/%s.tres" % unit.id)
 	else:
 		unit.is_lord = row.type == "lord"
@@ -392,6 +461,43 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 			else:
 				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)
+
+
+## 스킬 id 목록 → 리소스. want_passive면 패시브만, 아니면 액티브만 받는다
+func _skill_list(owner_id: String, ids: Array[String], want_passive: bool) -> Array[SkillData]:
+	var list: Array[SkillData] = []
+	for skill_id in ids:
+		if not _skills.has(skill_id):
+			_error("%s: 없는 스킬 '%s'" % [owner_id, skill_id])
+			continue
+		var skill: SkillData = _skills[skill_id]
+		if (skill.kind == BattleTypes.SkillKind.PASSIVE) != want_passive:
+			_error("%s: '%s'는 %s 칸에 넣을 수 없음" % [owner_id, skill_id, "passive" if not want_passive else "skills"])
+			continue
+		list.append(skill)
+	return list
+
+
+## phase 열: "50:hunger|..." → HP 50% 이하에서 붙는 스킬·패시브
+func _parse_phase(unit: UnitData, text: String) -> void:
+	if text == "":
+		return
+	var pct: String = text.get_slice(":", 0)
+	if not text.contains(":") or not pct.is_valid_int():
+		_error("%s: phase는 'HP%%:스킬|스킬' 형식 ('%s')" % [unit.id, text])
+		return
+	unit.phase_hp_pct = int(pct)
+	var skills: Array[SkillData] = []
+	var passives: Array[SkillData] = []
+	for skill_id in _split(text.get_slice(":", 1)):
+		if not _skills.has(skill_id):
+			_error("%s: phase에 없는 스킬 '%s'" % [unit.id, skill_id])
+		elif _skills[skill_id].kind == BattleTypes.SkillKind.PASSIVE:
+			passives.append(_skills[skill_id])
+		else:
+			skills.append(_skills[skill_id])
+	unit.phase_skills = skills
+	unit.phase_passives = passives
 
 
 ## 버튼 툴팁용 설명: 대상·배율·효과를 자동으로 적고 note를 붙인다
@@ -415,7 +521,9 @@ func _describe(skill: SkillData, note: String) -> String:
 			effect_text += " (확률 %d%%)" % roundi(e.chance * 100)
 		parts.append("→ " + effect_text)
 	var text: String = " ".join(parts)
-	# 효과가 있으면 note는 대개 같은 설명이라 생략
+	# 효과가 있으면 note는 대개 같은 설명이라 생략. 패시브는 note가 조건까지 담고 있어 note를 쓴다
+	if skill.kind == BattleTypes.SkillKind.PASSIVE and note != "":
+		return "(패시브) " + note
 	if note != "" and skill.effects.is_empty():
 		text += ". " + note
 	return text
@@ -445,6 +553,18 @@ func _describe_effect(e: SkillEffect) -> String:
 			return "도발 %d턴 (적이 이 캐릭터만 노림)" % turns
 		BattleTypes.Effect.REGEN:
 			return "재생 %d턴 (턴마다 최대 HP %d%%)" % [turns, value]
+		BattleTypes.Effect.MULTI_HIT:
+			return "%d번 연타" % value
+		BattleTypes.Effect.SUMMON:
+			return "%s 부르기 (최대 %d)" % [e.param, value]
+		BattleTypes.Effect.COOLDOWN:
+			return "%d턴마다" % value
+		BattleTypes.Effect.FLEE_SELF:
+			return "전투에서 도망"
+		BattleTypes.Effect.IMMUNE:
+			return "%s 면역" % e.param
+		BattleTypes.Effect.ELEMENT:
+			return "%s 속성으로 공격" % e.param
 		BattleTypes.Effect.CHARM:
 			return "%d턴 매혹 (제 편을 공격, 보스에게는 실패)" % turns
 		BattleTypes.Effect.STUN:

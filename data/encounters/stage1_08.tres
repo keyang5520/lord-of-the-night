@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+[ext_resource type="Resource" path="res://data/units/blacksmith.tres" id="p1"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p2"]
+[ext_resource type="Resource" path="res://data/units/hunter.tres" id="p3"]
+[ext_resource type="Resource" path="res://data/enemies/ash_fang.tres" id="e_ash_fang"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e_wolf"]
+[ext_resource type="Resource" path="res://data/items/potion_small.tres" id="i1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i2"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+
+[resource]
+script = ExtResource("1_s")
+title = "8. 보스: 잿빛 송곳니 (테스트)"
+lesson = "사냥감 표시·물어뜯기 연타·하울링, HP 50% 굶주림, 15라운드 광폭화"
+party = Array[ExtResource("2_u")]([ExtResource("p1"), ExtResource("p2"), ExtResource("p3")])
+party_slots = PackedInt32Array(0, 1, 3)
+enemies = Array[ExtResource("2_u")]([ExtResource("e_wolf"), ExtResource("e_ash_fang"), ExtResource("e_wolf")])
+enemy_slots = PackedInt32Array(0, 1, 2)
+items = Array[ExtResource("3_i")]([ExtResource("i1"), ExtResource("i2")])
+item_counts = PackedInt32Array(8, 3)
+rules = ExtResource("r1")

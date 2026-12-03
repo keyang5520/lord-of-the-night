@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_5wa1c"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_4gk3b"]
+
+[sub_resource type="Resource" id="Resource_s8npu"]
+script = ExtResource("1_5wa1c")
+effect = 25
+param = "silver"
+
+[resource]
+script = ExtResource("2_4gk3b")
+id = "silver_axe"
+display_name = "은 도끼"
+description = "(패시브) 영주를 때리면 은 속성 (영주 약점)"
+owner = "enemy"
+kind = 1
+trigger = 4
+trigger_value = "lord"
+ap_cost = 0
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_5wa1c")]([SubResource("Resource_s8npu")])
