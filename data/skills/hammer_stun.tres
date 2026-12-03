@@ -12,6 +12,6 @@ cost_type = 1
 cost = 15
 usable_row = 1
 power = 1.2
-effect = 5
+effect = 4
 effect_turns = 1
 effect_chance = 0.5

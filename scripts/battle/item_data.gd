@@ -9,7 +9,6 @@ extends Resource
 ## 최대 HP의 N% 회복 (피 주머니)
 @export var heal_hp_pct: int = 0
 @export var mp_restore: int = 0
-@export var blood_restore: int = 0
 ## 쓰는 사람 자신에게만 (피 주머니 등)
 @export var self_only: bool = false
 ## 영주만 쓸 수 있음

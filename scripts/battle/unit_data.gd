@@ -13,7 +13,7 @@ extends Resource
 @export var speed: int = 1
 ## 한 턴에 쓸 수 있는 행동력
 @export var max_ap: int = 2
-## 영주: 스킬에 피를 쓰고, 쓰러지면 게임 오버
+## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버
 @export var is_lord: bool = false
 ## 보스: 매혹이 안 통하고 도망칠 수 없다
 @export var is_boss: bool = false
@@ -25,5 +25,6 @@ extends Resource
 
 @export_group("적 전용")
 @export var ai: BattleTypes.Ai = BattleTypes.Ai.ATTACK_RANDOM
+## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 혈창고로)
 @export var reward_blood: int = 0
 @export var reward_items: PackedStringArray = []

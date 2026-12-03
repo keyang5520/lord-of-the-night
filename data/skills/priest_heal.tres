@@ -13,5 +13,5 @@ target = 2
 reach = 1
 element = 0
 power = 0.0
-effect = 10
+effect = 9
 effect_value = 30

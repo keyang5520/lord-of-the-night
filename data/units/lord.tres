@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_jwjk2"]
 [ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="3_bh70b"]
 [ext_resource type="Resource" path="res://data/skills/drain_slash.tres" id="4_tg031"]
-[ext_resource type="Resource" path="res://data/skills/bat_form.tres" id="5_qq28c"]
+[ext_resource type="Resource" path="res://data/skills/blood_armor.tres" id="5_qq28c"]
 [ext_resource type="Resource" path="res://data/skills/charm_eye.tres" id="6_ubwcf"]
 [ext_resource type="Resource" path="res://data/skills/blood_storm.tres" id="7_4eri7"]
 
@@ -13,7 +13,7 @@ script = ExtResource("2_jwjk2")
 id = "lord"
 display_name = "뱀파이어 영주"
 color = Color(0.6, 0.1, 0.25, 1)
-max_hp = 120
+max_hp = 150
 attack = 20
 defense = 10
 speed = 12

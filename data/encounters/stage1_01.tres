@@ -20,6 +20,4 @@ enemies = Array[ExtResource("2_u")]([ExtResource("e1")])
 enemy_slots = PackedInt32Array(1)
 items = Array[ExtResource("3_i")]([ExtResource("i1"), ExtResource("i2")])
 item_counts = PackedInt32Array(3, 1)
-start_blood = 20
-max_blood = 100
 rules = ExtResource("r1")

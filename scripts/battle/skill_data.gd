@@ -19,12 +19,12 @@ extends Resource
 ## 공격력 배율. 0이면 피해 없음
 @export var power: float = 1.0
 @export var effect: BattleTypes.Effect = BattleTypes.Effect.NONE
-## drain_30 → 30 (%), kill_blood_10 → 10, heal_30 → 30
+## drain_30 → 30 (%), damage_cut_40 → 40, heal_30 → 30
 @export var effect_value: int = 0
 @export var effect_turns: int = 0
 ## 효과가 걸릴 확률 (0~1)
 @export var effect_chance: float = 1.0
-## 영주 기본 공격처럼 맞힐 때 피를 얻는 공격
+## 기본 공격 (메뉴의 "공격" 버튼)
 @export var is_basic_attack: bool = false
 
 

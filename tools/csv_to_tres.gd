@@ -35,7 +35,6 @@ const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleT
 const COSTS: Dictionary = {
 	"none": BattleTypes.Cost.NONE,
 	"mp": BattleTypes.Cost.MP,
-	"blood": BattleTypes.Cost.BLOOD,
 	"hp_pct": BattleTypes.Cost.HP_PCT,
 }
 const ELEMENTS: Dictionary = {
@@ -52,7 +51,6 @@ const EFFECTS: Dictionary = {
 	"drain": BattleTypes.Effect.DRAIN,
 	"evade_all": BattleTypes.Effect.EVADE_ALL,
 	"charm": BattleTypes.Effect.CHARM,
-	"kill_blood": BattleTypes.Effect.KILL_BLOOD,
 	"stun": BattleTypes.Effect.STUN,
 	"cover": BattleTypes.Effect.COVER,
 	"bleed": BattleTypes.Effect.BLEED,
@@ -188,7 +186,7 @@ func _make_basic_attacks() -> void:
 	var melee := SkillData.new()
 	melee.id = "basic_melee"
 	melee.display_name = "공격"
-	melee.description = "앞줄 적 1명 근접 공격 (배율 1.0). 영주는 피 +5"
+	melee.description = "앞줄 적 1명 근접 공격 (배율 1.0)"
 	melee.usable_row = BattleTypes.Row.FRONT
 	melee.is_basic_attack = true
 	_save(melee, "res://data/skills/basic_melee.tres")
@@ -249,10 +247,6 @@ func _make_item(row: Dictionary) -> void:
 			if row.note.begins_with("영주 전용"):
 				item.lord_only = true
 				item.description = "영주 전용. " + item.description
-		"restore_blood":
-			item.blood_restore = int(row.value)
-			item.lord_only = true
-			item.description = "영주 전용. 피 %d 회복" % item.blood_restore
 		_:
 			_error("아이템 %s: 전투에서 아직 지원하지 않는 effect '%s'" % [row.id, row.effect])
 			return
@@ -343,13 +337,11 @@ func _describe_effect(skill: SkillData) -> String:
 	var turns: int = skill.effect_turns
 	match skill.effect:
 		BattleTypes.Effect.DRAIN:
-			return "준 피해의 %d%%만큼 피 획득" % value
+			return "준 피해의 %d%%만큼 HP 회복" % value
 		BattleTypes.Effect.EVADE_ALL:
 			return "다음 내 턴까지 모든 공격 회피"
 		BattleTypes.Effect.CHARM:
 			return "%d턴 매혹 (제 편을 공격, 보스에게는 실패)" % turns
-		BattleTypes.Effect.KILL_BLOOD:
-			return "쓰러뜨린 적마다 피 +%d" % value
 		BattleTypes.Effect.STUN:
 			return "기절 %d턴" % turns
 		BattleTypes.Effect.COVER:
@@ -365,7 +357,7 @@ func _describe_effect(skill: SkillData) -> String:
 		BattleTypes.Effect.DAMAGE_CUT:
 			return "다음 내 턴까지 받는 피해 -%d%%" % value
 		BattleTypes.Effect.KILL_HEAL:
-			return "쓰러뜨린 적마다 최대 HP %d%% 회복" % value
+			return "쓰러뜨린 적마다 최대 HP %d%% 추가 회복" % value
 	return ""
 
 

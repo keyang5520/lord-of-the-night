@@ -6,6 +6,6 @@
 script = ExtResource("1_2b1bd")
 id = "basic_melee"
 display_name = "공격"
-description = "앞줄 적 1명 근접 공격 (배율 1.0). 영주는 피 +5"
+description = "앞줄 적 1명 근접 공격 (배율 1.0)"
 usable_row = 1
 is_basic_attack = true

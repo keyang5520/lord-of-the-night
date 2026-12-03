@@ -16,7 +16,7 @@ func _init() -> void:
 	_run("근접은 앞줄만", _test_melee_targets)
 	_run("라운드 끝에 앞으로 나옴", _test_pull_forward_at_round_end)
 	_run("비틀거림 → 라운드 맨 뒤로", _test_stagger)
-	_run("피 자원", _test_blood)
+	_run("혈통: 피의 권능", _test_bloodline)
 	_run("MP 회복", _test_mp_regen)
 	_run("출혈·화상", _test_bleed_and_burn)
 	_run("기절", _test_stun)
@@ -204,23 +204,61 @@ func _test_stagger() -> void:
 	_check(logic.get_turn_preview(3) == [me, slow, mid], "이미 차례가 왔으면 다음 라운드 맨 뒤로")
 
 
-func _test_blood() -> void:
-	var lord := _unit(P, 0, _data("영주", 100, 20, 0, 9, {"is_lord": true}))
-	var foe := _unit(E, 0, _data("적", 500, 1, 0, 1))
-	var weakling := _unit(E, 1, _data("약골", 5, 1, 0, 1))
+func _test_bloodline() -> void:
+	var lord := _unit(P, 0, _data("영주", 150, 20, 0, 9, {"is_lord": true}))
+	var foe := _unit(E, 0, _data("적", 500, 1, 0, 1, {"reward_blood": 15}))
+	var weakling := _unit(E, 1, _data("약골", 5, 1, 0, 1, {"reward_blood": 10}))
 	var logic := _logic([lord, foe, weakling])
+	lord.ap = 9
+
+	# HP 소모: 최대 150의 5% = 7.5 → 7 (버림)
+	var armor := _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "cost_type": BattleTypes.Cost.HP_PCT, "cost": 5,
+		"effect": BattleTypes.Effect.DAMAGE_CUT, "effect_value": 40})
+	_check(logic.hp_cost(lord, armor) == 7, "HP 소모 소수점 버림 (150의 5% = 7)")
+	logic.use_skill(lord, armor)
+	_check(lord.hp == 143 and lord.damage_cut == 40, "피의 갑옷: HP -7, 받는 피해 -40%")
+	lord.defending = true
+	logic.use_skill(foe, _skill({"power": 100.0}), lord)
+	_check(lord.hp == 143 - 30, "방어와 곱으로: 100 × 0.5 × 0.6 = 30 (실제 %d)" % (143 - lord.hp))
+	lord.defending = false
+	lord.damage_cut = 0
+
+	# 남은 HP가 소모량보다 적으면 못 씀, 같으면 쓰고 HP 1
+	lord.hp = 6
+	_check(logic.skill_block_reason(lord, armor) == "HP 부족", "HP 6 < 소모 7 → 못 씀")
+	lord.hp = 7
+	_check(logic.skill_block_reason(lord, armor) == "", "HP 7 = 소모 7 → 쓸 수 있음")
+	logic.use_skill(lord, armor)
+	_check(lord.hp == 1, "스킬로는 HP 1 아래로 안 내려감")
+
+	# 갈증: 50% 이하 +20%, 30% 이하 +40%
+	lord.hp = 76
+	_check(is_zero_approx(logic.thirst_bonus(lord)), "HP 50.7%: 갈증 없음")
+	var before: int = foe.hp
+	lord.hp = 75
 	logic.use_skill(lord, lord.data.basic_attack, foe)
-	_check(logic.blood == 5, "기본 공격 피 +5")
+	_check(before - foe.hp == 24, "HP 50%%: 공격력 +20%% → 24 (실제 %d)" % (before - foe.hp))
+	before = foe.hp
+	lord.hp = 45
+	lord.add_status(BattleTypes.Status.WEAKEN, 2)
+	logic.use_skill(lord, lord.data.basic_attack, foe)
+	_check(before - foe.hp == 21, "HP 30%% + 약화: 20 × 1.4 × 0.75 = 21 (실제 %d)" % (before - foe.hp))
+	lord.remove_status(BattleTypes.Status.WEAKEN)
+
+	# 흡혈: 준 피해의 30%
+	lord.hp = 100
 	logic.use_skill(lord, _skill({"power": 1.5, "effect": BattleTypes.Effect.DRAIN, "effect_value": 30}), foe)
-	_check(logic.blood == 5 + 9, "흡혈: 30 피해의 30%% = 9 (실제 %d)" % (logic.blood - 5))
-	logic.blood = 0
-	logic.use_skill(lord, _skill({"reach": BattleTypes.Reach.RANGED}), weakling)
-	_check(logic.blood == 10, "적 처치 피 +10")
-	logic.blood = 95
-	logic.use_skill(lord, lord.data.basic_attack, foe)
-	_check(logic.blood == 100, "최대 100")
-	logic.blood = 41
-	_check(logic.get_blood_to_storage() == 20, "혈창고: 남은 피 41의 50% = 20")
+	_check(lord.hp == 109, "흡혈: 30 피해의 30%% = 9 회복 (실제 %d)" % (lord.hp - 100))
+
+	# 처치 회복 5% + 막타 보너스 5%
+	lord.hp = 100
+	logic.use_skill(lord, _skill({"reach": BattleTypes.Reach.RANGED, "effect": BattleTypes.Effect.KILL_HEAL, "effect_value": 5}), weakling)
+	_check(lord.hp == 114, "처치 회복 7 + 막타 보너스 7 (각각 버림) (실제 %d)" % (lord.hp - 100))
+
+	# 피는 전리품: 승리했을 때만
+	_check(logic.get_blood_to_storage() == 0, "아직 전투 중이면 0")
+	foe.hp = 0
+	_check(logic.get_blood_to_storage() == 25, "승리: 처치한 적의 reward_blood 합 15 + 10")
 
 
 func _test_mp_regen() -> void:
@@ -290,18 +328,17 @@ func _test_charm() -> void:
 	var foe_b := _unit(E, 1, _data("적B", 100, 10, 0, 3))
 	var boss := _unit(E, 2, _data("보스", 100, 10, 0, 3, {"is_boss": true}))
 	var logic := _logic([lord, buddy, foe_a, foe_b, boss])
-	logic.blood = 20
 	var eye := _skill({"usable_row": BattleTypes.Row.BACK, "reach": BattleTypes.Reach.RANGED, "power": 0.0, "ap_cost": 2,
-		"effect": BattleTypes.Effect.CHARM, "effect_turns": 1, "cost_type": BattleTypes.Cost.BLOOD, "cost": 20})
+		"effect": BattleTypes.Effect.CHARM, "effect_turns": 1, "cost_type": BattleTypes.Cost.HP_PCT, "cost": 10})
 	logic.next_turn()
 	_check(not logic.get_skill_targets(lord, eye).has(boss), "보스는 매혹 불가")
 	logic.use_skill(lord, eye, foe_a)
-	_check(foe_a.has_status(BattleTypes.Status.CHARM) and logic.blood == 0 and lord.ap == 1, "매혹: 피 20, 행동력 2")
+	_check(foe_a.has_status(BattleTypes.Status.CHARM) and lord.hp == 90 and lord.ap == 1, "매혹: HP 10%, 행동력 2")
 	logic.next_turn()  # 동료
 	logic.next_turn()  # 적A
 	while logic.ai_step(foe_a):
 		pass
-	_check(buddy.hp == 100 and lord.hp == 100, "아군은 안 맞음")
+	_check(buddy.hp == 100 and lord.hp == 90, "아군은 안 맞음 (영주는 매혹 비용 HP 10만)")
 	_check(foe_b.hp < 100 or boss.hp < 100, "제 편을 공격")
 	logic.next_turn()
 	_check(not foe_a.has_status(BattleTypes.Status.CHARM), "매혹은 그 턴이 끝나면 풀림")
@@ -465,9 +502,9 @@ func _test_items_and_names() -> void:
 	lord.ap = 3
 	_check(logic.item_block_reason(smith, pouch) == "영주 전용", "피 주머니는 영주 전용")
 	_check(logic.get_item_targets(lord, pouch) == [lord], "피 주머니는 자신에게만")
-	logic.blood = 20
+	lord.hp = 10
 	logic.use_item(lord, pouch, lord)
-	_check(logic.blood == 40 and lord.ap == 2, "피 +20, 행동력 1")
+	_check(lord.hp == 10 + floori(lord.data.max_hp * 0.3) and lord.ap == 2, "피 주머니: 최대 HP 30%% 회복, 행동력 1")
 
 
 ## 테스트용 단순 아군: 행동력이 남는 동안 쓸 수 있는 가장 센 공격, 없으면 턴 종료

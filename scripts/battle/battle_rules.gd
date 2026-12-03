@@ -22,11 +22,15 @@ extends Resource
 
 @export_group("자원")
 @export var mp_regen_per_turn: int = 5
-@export var blood_on_basic_attack: int = 5
-## 영주가 적을 쓰러뜨리면 얻는 피
-@export var blood_per_kill: int = 10
-## 전투 후 남은 피 중 혈창고로 가져가는 비율
-@export var blood_carry_ratio: float = 0.5
+
+@export_group("혈통: 피의 권능")
+## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선
+@export var thirst_ratio_1: float = 0.5
+@export var thirst_bonus_1: float = 0.2
+@export var thirst_ratio_2: float = 0.3
+@export var thirst_bonus_2: float = 0.4
+## 영주가 어떤 공격으로든 적을 쓰러뜨리면 최대 HP의 N% 회복 (소수점 버림)
+@export var lord_kill_heal_pct: int = 5
 
 @export_group("상태이상")
 @export var bleed_hp_ratio: float = 0.05

@@ -7,11 +7,11 @@ enum Element { NONE, PHYSICAL, FIRE, ICE, SILVER, HOLY, DARK }
 enum Reach { MELEE, RANGED, SELF }
 enum Row { ANY, FRONT, BACK }
 enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF }
-## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 기존 .tres의 숫자가 바뀌지 않게 새 값은 끝에 붙인다
-enum Cost { NONE, MP, BLOOD, HP_PCT }
+## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다
+enum Cost { NONE, MP, HP_PCT }
 ## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
-## DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 회복 (새 값은 끝에)
-enum Effect { NONE, DRAIN, EVADE_ALL, CHARM, KILL_BLOOD, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL }
+## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
+enum Effect { NONE, DRAIN, EVADE_ALL, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL }
 ## 지속형 상태이상 (battle.md 8장)
 enum Status { BLEED, BURN, STUN, CHARM, WEAKEN }
 ## 적 행동 방식 (enemies.csv의 ai)

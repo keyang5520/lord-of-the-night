@@ -21,10 +21,6 @@ var units: Array[BattleUnit] = []
 var round_number: int = 0
 var current: BattleUnit = null
 
-var blood: int = 0
-var max_blood: int = 100
-## 이번 전투에서 모은 피
-var blood_gained: int = 0
 var fled: bool = false
 
 ## 순서 유지용 목록 + 남은 개수
@@ -45,8 +41,6 @@ static func from_encounter(encounter: EncounterData) -> BattleLogic:
 		list.append(BattleUnit.new(encounter.enemies[i], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)
 	var logic := BattleLogic.new(list, encounter.rules)
-	logic.blood = encounter.start_blood
-	logic.max_blood = encounter.max_blood
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
 	return logic
@@ -172,12 +166,9 @@ func get_reward_items() -> PackedStringArray:
 	return list
 
 
-## 전투 후 혈창고로 가져가는 피: 남은 피의 50% (+ 승리 시 처치 보상)
+## 영지 혈창고로 가는 피 (전리품). 승리했을 때만. 도망치면 아무것도 없다 (battle.md 4장)
 func get_blood_to_storage() -> int:
-	var carried: int = floori(blood * rules.blood_carry_ratio)
-	if get_result() == Result.VICTORY:
-		carried += get_reward_blood()
-	return carried
+	return get_reward_blood() if get_result() == Result.VICTORY else 0
 
 
 # ── 조회 ──────────────────────────────────────────────
@@ -212,12 +203,29 @@ func skill_block_reason(actor: BattleUnit, skill: SkillData) -> String:
 		BattleTypes.Cost.MP:
 			if actor.mp < skill.cost:
 				return "MP 부족"
-		BattleTypes.Cost.BLOOD:
-			if not actor.data.is_lord or blood < skill.cost:
-				return "피 부족"
+		BattleTypes.Cost.HP_PCT:
+			if actor.hp < hp_cost(actor, skill):
+				return "HP 부족"
 	if get_skill_targets(actor, skill).is_empty():
 		return "대상 없음"
 	return ""
+
+
+## 피의 권능: 최대 HP의 N% (소수점 버림)
+func hp_cost(actor: BattleUnit, skill: SkillData) -> int:
+	return floori(actor.data.max_hp * skill.cost / 100.0)
+
+
+## 갈증 (bloodlines.md 2장): 영주 HP 50% 이하 +20%, 30% 이하 +40%. 피해를 계산할 때마다 판정
+func thirst_bonus(unit: BattleUnit) -> float:
+	if not unit.data.is_lord:
+		return 0.0
+	var ratio: float = unit.hp_ratio()
+	if ratio <= rules.thirst_ratio_2:
+		return rules.thirst_bonus_2
+	if ratio <= rules.thirst_ratio_1:
+		return rules.thirst_bonus_1
+	return 0.0
 
 
 func can_use_skill(actor: BattleUnit, skill: SkillData) -> bool:
@@ -340,12 +348,10 @@ func use_item(actor: BattleUnit, item: ItemData, target: BattleUnit) -> void:
 	var parts: PackedStringArray = []
 	if item.heal > 0:
 		parts.append("HP +%d" % _heal(target, item.heal))
+	if item.heal_hp_pct > 0:
+		parts.append("HP +%d" % _heal(target, floori(target.data.max_hp * item.heal_hp_pct / 100.0)))
 	if item.mp_restore > 0:
 		parts.append("MP +%d" % target.restore_mp(item.mp_restore))
-	if item.blood_restore > 0:
-		var before: int = blood
-		blood = mini(blood + item.blood_restore, max_blood)
-		parts.append("피 +%d" % (blood - before))
 	message.emit("%s: %s 사용 → %s %s" % [actor.get_display_name(), item.display_name, target.get_display_name(), ", ".join(parts)])
 	changed.emit()
 
@@ -457,6 +463,7 @@ func _ai_pick_target(ai: BattleTypes.Ai, targets: Array[BattleUnit]) -> BattleUn
 func _begin_turn(unit: BattleUnit) -> bool:
 	unit.defending = false
 	unit.defended_this_turn = false
+	unit.damage_cut = 0
 	unit.evading = false
 	unit.covering = null
 	unit.staggered = false
@@ -555,6 +562,10 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	var attack: float = attacker.data.attack
 	if attacker.has_status(BattleTypes.Status.WEAKEN):
 		attack *= rules.weaken_attack_multiplier
+	var thirst: float = thirst_bonus(attacker)
+	if thirst > 0.0:
+		attack *= 1.0 + thirst
+		notes.append("갈증 +%d%%" % roundi(thirst * 100))
 	var raw: float = attack * skill.power * rules.def_constant / (rules.def_constant + victim.data.defense)
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
 	var weak: bool = skill.element != BattleTypes.Element.NONE and victim.data.weaknesses.has(skill.element)
@@ -567,6 +578,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if victim.defending:
 		raw *= rules.defend_multiplier
 		notes.append("방어")
+	if victim.damage_cut > 0:
+		raw *= 1.0 - victim.damage_cut / 100.0
+		notes.append("피해 -%d%%" % victim.damage_cut)
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
 
@@ -575,17 +589,13 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 		line += " (%s)" % ", ".join(notes)
 	message.emit(line)
 
-	if attacker.data.is_lord:
-		if skill.is_basic_attack:
-			_gain_blood(rules.blood_on_basic_attack)
-		if skill.effect == BattleTypes.Effect.DRAIN:
-			_gain_blood(floori(damage * skill.effect_value / 100.0))
+	if skill.effect == BattleTypes.Effect.DRAIN:
+		_heal_note(attacker, floori(damage * skill.effect_value / 100.0), "흡혈")
 
 	if not victim.is_active():
 		_knock_out(victim)
-		if attacker.data.is_lord and victim.team != attacker.team:
-			var per_kill: int = skill.effect_value if skill.effect == BattleTypes.Effect.KILL_BLOOD else rules.blood_per_kill
-			_gain_blood(per_kill)
+		if victim.team != attacker.team:
+			_on_kill(attacker, skill)
 		return
 
 	if weak:
@@ -618,6 +628,9 @@ func _apply_effect(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> v
 		BattleTypes.Effect.COVER:
 			actor.covering = target
 			message.emit("%s: 다음 차례까지 %s 지킨다" % [actor.get_display_name(), BattleTypes.josa(target.get_display_name(), "을", "를")])
+		BattleTypes.Effect.DAMAGE_CUT:
+			target.damage_cut = skill.effect_value
+			message.emit("%s: 다음 차례까지 받는 피해 -%d%%" % [target.get_display_name(), skill.effect_value])
 		BattleTypes.Effect.EVADE_ALL:
 			actor.evading = true
 			message.emit("%s: 박쥐 떼로 흩어졌다 (다음 차례까지 회피)" % actor.get_display_name())
@@ -659,17 +672,25 @@ func _pay_cost(actor: BattleUnit, skill: SkillData) -> void:
 	match skill.cost_type:
 		BattleTypes.Cost.MP:
 			actor.mp -= skill.cost
-		BattleTypes.Cost.BLOOD:
-			blood -= skill.cost
+		BattleTypes.Cost.HP_PCT:
+			# 스킬 비용으로는 HP가 1 아래로 내려가지 않는다
+			actor.hp = maxi(actor.hp - hp_cost(actor, skill), 1)
 
 
-func _gain_blood(amount: int) -> void:
-	var actual: int = mini(amount, max_blood - blood)
-	if actual <= 0:
+## 적을 쓰러뜨렸을 때: 영주는 최대 HP 5% 회복 + 스킬의 막타 보너스 (따로 더함)
+func _on_kill(attacker: BattleUnit, skill: SkillData) -> void:
+	if not attacker.is_active():
 		return
-	blood += actual
-	blood_gained += actual
-	message.emit("피 +%d" % actual)
+	if attacker.data.is_lord:
+		_heal_note(attacker, floori(attacker.data.max_hp * rules.lord_kill_heal_pct / 100.0), "처치 회복")
+	if skill.effect == BattleTypes.Effect.KILL_HEAL:
+		_heal_note(attacker, floori(attacker.data.max_hp * skill.effect_value / 100.0), "막타 보너스")
+
+
+func _heal_note(unit: BattleUnit, amount: int, reason: String) -> void:
+	var healed: int = _heal(unit, amount)
+	if healed > 0:
+		message.emit("%s: %s HP +%d" % [unit.get_display_name(), reason, healed])
 
 
 func _knock_out(unit: BattleUnit) -> void:

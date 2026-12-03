@@ -24,7 +24,6 @@ var _pending_item: ItemData = null
 
 var _slot_views: Array[SlotView] = []
 var _turn_label: Label
-var _blood_label: Label
 var _order_box: HBoxContainer
 var _prompt_label: Label
 var _menu: HFlowContainer
@@ -190,8 +189,7 @@ func _show_result() -> void:
 	match _logic.get_result():
 		BattleLogic.Result.VICTORY:
 			_turn_label.text = "승리!"
-			lines.append("혈창고 +%d (남은 피 절반 %d + 처치 보상 %d)" % [_logic.get_blood_to_storage(),
-				floori(_logic.blood * _logic.rules.blood_carry_ratio), _logic.get_reward_blood()])
+			lines.append("전리품: 피 %d (혈창고로)" % _logic.get_blood_to_storage())
 			var loot: PackedStringArray = _logic.get_reward_items()
 			if not loot.is_empty():
 				lines.append("획득: %s" % ", ".join(loot))
@@ -200,7 +198,7 @@ func _show_result() -> void:
 				lines.append("제압: %s (설득은 2단계 이후)" % ", ".join(subdued))
 		BattleLogic.Result.FLED:
 			_turn_label.text = "도망쳤다"
-			lines.append("혈창고 +%d (남은 피 절반)" % _logic.get_blood_to_storage())
+			lines.append("도망쳐서 얻은 것이 없다.")
 		_:
 			_turn_label.text = "패배 — 게임 오버"
 			lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
@@ -230,7 +228,6 @@ func _refresh() -> void:
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.show_unit(unit, unit != null and unit == _logic.current)
-	_blood_label.text = "피 %d / %d" % [_logic.blood, _logic.max_blood]
 	_refresh_turn_order()
 	if _actor != null and _actor == _logic.current and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:
 		_prompt_label.text = "%s — %s" % [_actor.get_display_name(), _resource_text(_actor)]
@@ -296,15 +293,18 @@ func _cost_text(skill: SkillData) -> String:
 	match skill.cost_type:
 		BattleTypes.Cost.MP:
 			parts.append("MP %d" % skill.cost)
-		BattleTypes.Cost.BLOOD:
-			parts.append("피 %d" % skill.cost)
+		BattleTypes.Cost.HP_PCT:
+			parts.append("HP %d (최대 %d%%)" % [_logic.hp_cost(_actor, skill), skill.cost])
 	return " · ".join(parts)
 
 
 func _resource_text(unit: BattleUnit) -> String:
 	var text: String = "행동력 %d" % unit.ap
 	if unit.data.is_lord:
-		text += " · 피 %d" % _logic.blood
+		text += " · HP %d/%d" % [unit.hp, unit.data.max_hp]
+		var thirst: float = _logic.thirst_bonus(unit)
+		if thirst > 0.0:
+			text += " · 갈증 공격력 +%d%%" % roundi(thirst * 100)
 	elif unit.data.max_mp > 0:
 		text += " · MP %d/%d" % [unit.mp, unit.data.max_mp]
 	return text
@@ -341,10 +341,6 @@ func _build_ui() -> void:
 	_turn_label.add_theme_font_size_override("font_size", 22)
 	_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_turn_label)
-	_blood_label = Label.new()
-	_blood_label.add_theme_font_size_override("font_size", 22)
-	_blood_label.add_theme_color_override("font_color", Color(0.9, 0.2, 0.3))
-	top.add_child(_blood_label)
 
 	_order_box = HBoxContainer.new()
 	_order_box.add_theme_constant_override("separation", 12)

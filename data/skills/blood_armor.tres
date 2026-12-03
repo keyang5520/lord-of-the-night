@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="1_5ghnt"]
+
+[resource]
+script = ExtResource("1_5ghnt")
+id = "blood_armor"
+display_name = "피의 갑옷"
+description = "자신 → 다음 내 턴까지 받는 피해 -40%"
+cost_type = 2
+cost = 5
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effect = 10
+effect_value = 40
+effect_turns = 1

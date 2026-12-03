@@ -97,6 +97,8 @@ func _status_line() -> String:
 	var tags: PackedStringArray = []
 	if unit.defending:
 		tags.append("방어")
+	if unit.damage_cut > 0:
+		tags.append("피의갑옷")
 	if unit.evading:
 		tags.append("회피")
 	if unit.staggered:

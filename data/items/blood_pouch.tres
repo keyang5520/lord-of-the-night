@@ -6,7 +6,7 @@
 script = ExtResource("1_mib2g")
 id = "blood_pouch"
 display_name = "피 주머니"
-description = "영주 전용. 피 20 회복"
-blood_restore = 20
+description = "영주 전용. 최대 HP 30% 회복"
+heal_hp_pct = 30
 self_only = true
 lord_only = true

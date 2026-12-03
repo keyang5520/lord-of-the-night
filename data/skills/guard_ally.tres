@@ -14,5 +14,5 @@ target = 2
 reach = 2
 element = 0
 power = 0.0
-effect = 6
+effect = 5
 effect_turns = 1
