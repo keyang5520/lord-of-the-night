@@ -1,17 +1,19 @@
-id,name,size,cost_gold,cost_material,cost_blood,build_days,talent_slot,fit_job,effect,needs_mana,proto,note
-house,주거지,2x2,0,10,0,1,false,,주민 수용 +10,false,true,
-canteen,식당,3x3,10,30,0,1,true,cook,식량을 주민에게 배분. 반경 8칸 주거지 행복 +5,false,true,
-tax_office,징세소,2x2,0,25,0,1,true,tax_officer,주민 1명당 하루 금화 1,false,true,
-smithy,대장간,3x3,20,50,0,2,true,blacksmith,장비 제작·강화,false,true,인재 레벨에 따라 장비 등급 상승
-blood_vault,혈창고,2x2,10,30,0,1,true,alchemist,피 최대 저장 +100. 주민 10명당 하루 피 2. 피 주머니 제작,false,true,뱀파이어 고유. 피 기본 상한 50(성 지하)
-barracks_rest,숙소,2x2,0,20,0,1,false,,인재 피로 하루 -30,false,true,
-hunting_lodge,사냥막,2x2,0,15,0,1,true,hunter,하루 식량 +10. 가죽 +1,false,true,2026-12-02 추가. 농장 전 식량원
-farm,농장,3x3,0,20,0,1,true,farmer,하루 식량 +15,false,false,
-workyard,작업장,2x2,10,10,0,1,true,woodcutter,하루 자재 +10,false,false,벌목장·채석장 통합 (자원 A안)
-mana_plant,마력 발전소,3x3,30,50,0,2,true,mage,마력 용량 +20,false,false,2단계 이후
-hospital,병원,3x3,20,40,0,2,true,doctor,부상 회복 2배,false,false,
-school,학교,3x3,30,50,0,2,true,scholar,주민을 인재 후보로 육성. 마력 8,true,false,
-military,군사시설,3x3,30,60,0,2,true,guard_captain,보복 공격 방어력 +30,false,false,
-lab,지하 연구실,3x3,40,40,30,2,true,alchemist,강화 아이템·스킬 연구. 마력 10,true,false,
-summon_circle,소환진,2x2,30,20,20,1,true,mage,박쥐 탑 간 순간 이동 비용 -50%. 마력 5,true,false,
-graveyard,묘지,3x3,10,30,10,1,true,necromancer,죽은 주민을 언데드 일꾼으로. 행복 -5,false,false,
+id,name,size,cost_gold,cost_material,cost_blood,build_days,unlock_stage,talent_slot,fit_job,fit_companion,effect,needs_mana,proto,note
+house,주거지,2x2,0,10,0,1,1,false,,,주민 수용 +10,0,true,
+canteen,식당,3x3,10,30,0,1,1,true,cook,마르타,식량을 주민에게 배분. 반경 8칸 주거지 행복 +5,0,true,
+tax_office,징세소,2x2,0,25,0,1,1,true,tax_officer,핀치,주민 1명당 하루 금화 1,0,true,
+smithy,대장간,3x3,20,50,0,2,1,true,blacksmith,볼크,장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p,0,true,볼크 배치·레벨로 제작 등급 (equipment.md)
+blood_vault,혈창고,2x2,10,30,0,1,1,true,alchemist,오스릭,피 상한 +100. 주민 10명당 하루 피 2. 피 주머니 제작. 오스릭 배치 시 물약 제작,0,true,뱀파이어 고유. 피 기본 상한 50(성 지하)
+barracks_rest,숙소,2x2,0,20,0,1,1,false,,,동료 피로 하루 -30 (6명까지),0,true,
+hunting_lodge,사냥막,2x2,0,15,0,1,1,true,hunter,리라,하루 식량 +10. 가죽 +1,0,true,
+gallows,교수대,1x1,5,10,0,1,1,false,,,공포 +10 (한 번만). 반경 6칸 주거지 행복 -5,0,false,2026-12-03 추가
+farm,농장,3x3,0,20,0,1,2,true,farmer,,하루 식량 +15 (강가 분지 +20%),0,false,
+workyard,작업장,2x2,10,10,0,1,2,true,woodcutter,,하루 자재 +10 (바위 분지 +30%),0,false,
+hospital,병원,3x3,20,40,0,2,2,true,priest,아벨,부상 회복 2배. 주민 행복 +3,0,false,
+mana_plant,마력 발전소,3x3,30,50,0,2,2,true,mage,니엘,마력 용량 +20,0,false,
+school,학교,3x3,30,50,0,2,2,true,scholar,,영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막,8,false,
+plaza,광장,3x3,20,30,0,1,2,false,,,행복 +10 (한 번만). 반경 8칸 주거지 행복 +5. 공포 -5,0,false,2026-12-03 추가
+military,군사시설,3x3,30,60,0,2,3,true,guard_captain,가렛,보복 공격 방어 +30,0,false,
+lab,지하 연구실,3x3,40,40,30,2,3,true,alchemist,오스릭,되살림 향·서리병·성수 제작. 연구: 금화 100 + 피 30 · 3일 → 고른 직업 스킬 카드,10,false,
+summon_circle,소환진,2x2,30,20,20,1,3,true,mage,니엘,박쥐 탑 순간 이동 시간 -50%,5,false,
+graveyard,묘지,3x3,10,30,10,1,3,true,necromancer,,떠난·죽은 주민을 언데드 일꾼으로 (식량 없음 · 건설 일꾼 +1). 행복 -5,0,false,

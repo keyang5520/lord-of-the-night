@@ -139,7 +139,7 @@
 
 ## 6. 데이터 형식 (Claude Code 참고)
 
-`skills.csv`에 열을 늘려요 (지금은 효과 1개):
+✅ 2026-12-03 반영. `skills.csv` 열:
 
 ```
 id, name, owner(직업|lord|enemy), grade, kind(active|passive|unique_skill),
@@ -152,6 +152,32 @@ effect2, value2, chance2, turns2, note
 - 코드의 `BattleTypes.Effect` 12개 중 11개는 이 사전에 그대로 있어요 (KILL_BLOOD는 효과가 아니라 전리품 규칙이라 빠짐).
 - 새로 구현할 부품: poison, vulnerable, armor_break, ap_down, ap_up, atk_up, def_up, taunt, counter, cleanse, mp_up, revive, multi_hit, pierce, execute, swap_ally, pull + 대상 5개 + 발동 조건 13개.
 
+**구현 현황 (2026-12-03)**
+
+| 구분 | 구현됨 | 아직 |
+| --- | --- | --- |
+| 피해 | damage(배율), multi_hit, pierce | execute |
+| 회복 | heal, drain, kill_heal | revive |
+| 적에게 | bleed, burn, stun, charm, weaken, vulnerable, armor_break, ap_down | poison |
+| 아군에게 | atk_up, def_up, ap_up, damage_cut, cover, taunt, evade, regen | counter, counter_plus, cleanse, mp_up |
+| 위치 | — | swap_ally, pull |
+| 적 전용 (6-1) | summon, cooldown, flee_self, immune, element, phase(`enemies.csv` 열) | surrender |
+| 대상 (2장) | enemy_one, enemy_all, ally_one, ally_all, self | enemy_front, enemy_back, enemy_random_n, ally_lowest |
+| 발동 조건 (4장) | 전부 읽음. 전투에서 동작: always, party_has, hp_below, in_row, target_has, on_attack, battle_start, turn_start, round_from (적 패시브) | 아군 패시브 카드 연결, on_kill·on_hit 등 이벤트형 |
+
+**CSV 쓰는 법 (구현하며 정한 것)**
+- 칸을 비우면: `chanceN` 100%, `turnsN`은 3장 표의 **기본 지속** (취약 2턴, 도발 1턴 …).
+- 크기가 효과의 전부인 부품(drain·heal·취약·방어 깨기·공격↑·방어↑·행동력 ±·재생·연타·부르기·재사용 대기·관통)은 `valueN` 필수. 빠지면 변환기가 오류.
+- **`부품:대상` 형식**: `summon:wolf`(부를 적 id), `immune:bleed`(상태 id), `element:silver`(속성 id).
+  - 모든 부품에 `:self`를 붙이면 그 효과만 **쓴 사람에게** (예: 행동력 대출의 이자 `ap_down:self`).
+  - `ap_up:no_cap`: "한 캐릭터당 턴당 +1" 제한 예외 (행동력 대출, 3-4 표의 "카드에 명시").
+- 공격 스킬에 버프 부품(공격↑·방어↑·도발·회피·재생·피해 감소·행동력 +)이 붙으면 쓴 사람에게 걸려요.
+- 행동력 +·수호 스킬은 자기 자신을 대상으로 못 골라요.
+- **고유 스킬 강화판**: `<id>_lv4` / `_lv8` / `_lv12` 행을 두면 그 레벨부터 원래 스킬 대신 써요 (`progression.md` 4장). 지금은 영주 흡혈 베기·볼크 수호·리라 조준 사격·핀치 행동력 대출·마르타 식칼 난도질의 4레벨판만.
+- `heal`은 **최대 HP의 %** (치유 기도 HP 30 → 최대 HP 30%로 바뀜).
+- 「식칼 난도질」 등 "근접이지만 뒷줄도"는 `reach_back` 부품 전까지 `range=ranged`로 표현.
+- 「수호+」(4레벨)의 "대신 맞을 때 방어력 +3"은 지금 "수호하는 동안 방어력 +3"(`def_up:self`)으로 단순화.
+
 ## 6-1. 적 전용 부품 (B3에서 추가)
 
 | id | 효과 |
@@ -162,6 +188,7 @@ effect2, value2, chance2, turns2, note
 | immune | 특정 상태 면역 (패시브) |
 | surrender | HP N% 이하면 항복 (제압 확정) |
 | phase_hp | HP N% 이하에서 스킬·패시브 바꾸기 (보스) |
+| element | 공격 속성 바꾸기 (`element:silver`). 은도끼 수도사·드워프 화약병의 "영주를 때리면 은 속성" (`on_attack` + `lord` 조건과 함께) — 2026-12-03 추가 |
 
 ## 6-2. 스킬 풀에서 추가한 부품 (2026-12-03, `skill-pools.md` 12장)
 

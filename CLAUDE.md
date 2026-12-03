@@ -6,13 +6,14 @@
 
 | 문서 | 내용 |
 | --- | --- |
-| `docs/game-plan.md` | **기획안 정리본.** 지금까지 정한 것 요약 + 진행 상태. 먼저 읽을 것 |
+| `docs/game-plan.md` | **통합 기획안 (A~I 전부).** 정한 것 요약 + 진행 상태. 먼저 읽을 것 |
+| `docs/planning-guide.md` | 기획 체크리스트 + **통합 구현 체크리스트** (맨 아래) |
 | `docs/design.md` | 전체 개요(초기 구상). 큰 방향이 필요할 때만 읽을 것 |
 | `docs/systems/battle.md` | 전투 규칙 (행동력·행동계수 포함) |
 | `docs/systems/field.md` | 필드 탐색, 시간, 조우, 피로도 |
 | `docs/systems/day-cycle.md` | 하루 순환, 저장, 낮 사건, 달 주기 |
 | `docs/systems/territory.md` | 영지, 자원, 건설, 인재 배치, 주민 |
-| `docs/systems/rewards.md` | 귀환 보상 화면 (스킬·특성화 카드 묶음, 금색, 하룻밤 1장) |
+| `docs/systems/rewards.md` | 귀환 보상 화면 (스킬·특성화 카드 묶음, 금색, 하룻밤 1장) + 6장 프로토타입 구현 |
 | `docs/systems/skill-cards.md` | 직업 9개, 스킬 카드 풀·등급·습득 칸 |
 | `docs/systems/companion-roster.md` | 1막 동료 9명, 직업, 영입 흐름 |
 | `docs/systems/skill-pools.md` | 캐릭터 10명 × 스킬 20장 + 고유 스킬 12개 |
@@ -23,15 +24,23 @@
 | `docs/systems/cards.md` | 특성화 카드 장착·획득·태그 보너스 |
 | `docs/systems/bloodlines.md` | 혈통 선택, 피의 권능(확정), 밤의 마도(보류) |
 | `docs/systems/companions.md` | 동료 적성(전투/영지), 피로도와 영지 효율 |
-| `docs/systems/progression.md` | 경험치, 레벨업, 스킬 습득 *(추천안·미확정)* |
+| `docs/systems/progression.md` | 경험치(레벨 × 150), 레벨업 보상 |
 | `docs/systems/items.md` | 아이템 종류, 소지 규칙, 얻는 곳 |
 | `docs/systems/equipment.md` | 장비 칸·무기군·재질·등급·강화 확률·속성 |
-| `docs/systems/controls.md` | 키보드·마우스·패드 조작, InputMap 액션 이름 *(추천안·미확정)* |
-| `docs/systems/field-map-01.md` | 첫 필드 "검은 숲" 구성 *(추천안·미확정)* |
+| `docs/systems/controls.md` | 조작 v0.2: 마우스만으로도 전부, 키보드 단축키, 패드, InputMap 액션 이름 |
+| `docs/systems/field-play.md` | 필드 플레이: 직접 이동·필드 공격·기습·영주/동료 필드 능력·지역 고르기 |
+| `docs/systems/field-map-01.md` · `02` · `03` | 지역 3곳: 검은 숲 / 들판·마을 유적 / 광산·요새 |
+| `docs/systems/buildings.md` | 1막 건물 18종, 건물별 기능·대성공, 분지, 업그레이드 |
+| `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판 |
+| `docs/systems/day-events.md` | 낮 사건 20 + 중대 사건 4, 집사 지침 |
+| `docs/systems/rivals.md` | 라이벌 영지: 긴장도, 사신, 보복 공격, 방어 전투 |
+| `docs/systems/card-list.md` | 특성화 카드 40장, 시너지 고리 5개 |
+| `docs/systems/economy.md` | 밸런스: 32일 수입·지출·레벨·난이도 곡선 (`docs/sim/`) |
+| `docs/systems/screens.md` | 화면 17개와 화면별 정보, 구현 순서 |
 | `docs/story/act1-tutorial.md` | 1막 첫 3일 튜토리얼 흐름과 대사 *(추천안·미확정)* |
-| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items) |
+| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items, equipment) |
 
-- 제목에 **미확정**이 붙은 문서는 아직 내가 검토 중. 구현하기 전에 확정됐는지 물어볼 것
+- 제목에 **미확정**이 붙은 문서는 아직 내가 검토 중. 구현하기 전에 확정됐는지 물어볼 것 (2026-12-03 기준 스토리 대사만 미확정)
 
 - **작업할 시스템의 `docs/systems/` 문서와 관련 `docs/data/` CSV만 읽을 것.** 다른 문서는 필요할 때만
 - `docs/data/*.csv`는 **기획 기준값**, `data/*.tres`는 **게임이 실제로 쓰는 데이터**. 수치를 바꿀 때는 둘을 맞출 것
@@ -56,15 +65,15 @@
 
 ## 로드맵 (현재: 1단계 진행 중)
 
-> ✅ **2026-12-03 기획 A~C(뼈대·전투·동료) 완료 — 전투 구현 재개 가능.** 할 일 순서는 `docs/planning-guide.md`의 **구현 재개 체크리스트**. D~I 기획은 Claude 앱에서 계속 진행 중.
-> 먼저 `docs/game-plan.md`(기획 정리본)를 읽을 것.
-> (진행 중이던 혈통 반영 작업은 마무리해도 됨)
+> ✅ **2026-12-03 기획 A~I 완료 (스토리 대사·엘프만 맨 마지막).** `docs/next/`는 `docs/`로 다시 합쳤음 → **`docs/next/` 폴더는 지울 것.**
+> 이제 **필드 · 영지 · 연결을 통틀어 구현**. 순서는 `docs/planning-guide.md` 맨 아래 **통합 구현 체크리스트**. 먼저 `docs/game-plan.md`(통합 기획안)를 읽을 것.
 
-> 1단계 전투 진행 중. 완료: 행동력·행동계수(`2522faf`), 전투 규모 성장·전투 6개 선택 메뉴(`5849535`).
-> ✅ 혈통 변경 반영 완료 (2026-12-03): 피 게이지 제거, `hp_pct` 비용, 피의 갑옷, 갈증, 처치 회복, `reward_blood` 전리품.
-> ✅ 진영 턴 완료 (2026-12-03): 속도 삭제, 아군 턴 ↔ 적 턴, 아군 번갈아 행동, 적 자리 순, 기습(전투 6 적 선제), 새 비틀거림·도망 규칙.
-> 그다음: **장기전 압박**(battle.md 11장) → 적 행동력 AI → 전투 결과 화면(피 전리품 표시) → 1단계 플레이테스트.
-> 프로토타입 동료는 CSV 기준 대장장이(첫 전투부터)·사냥꾼(4번 전투부터)으로 확정. `companions.csv`의 적성은 3단계(영지)에서 사용.
+> ✅ **2026-12-03 1단계 전투 구현 완료** (커밋 `784ddea` ~ `cd84e0e`): 구현 재개 체크리스트 1~9 + 장기전 압박 + 밸런스 1차.
+> 혈통(피의 권능)·진영 턴·뺄셈 피해·반격·MP·효과 부품·적 7종+보스·패시브·적 의도 표시·밤별 파티(1일 2인 → 4일 5인)·추정 레벨·고유 강화.
+> 새 게임 = 1~8일 밤 런 + 귀환 스킬 카드 보상(프로토타입, `rewards.md` 6장) + 자동 저장(`user://save.json`). 테스트 전투 메뉴도 있음.
+> 밸런스 리포트: `tests/balance_report.gd` (목표는 `enemies.md` 2-2). 화면 연기 테스트: `tests/smoke_run_ui.gd`.
+> 다음: 사람 플레이테스트(1단계 5번) + **통합 구현 체크리스트** 0 → 1(필드) → 2(영지) → 3(연결). 보상·메뉴 화면은 연결 때 `screens.md` 기준으로 다시 만듦.
+> 동료 데이터: `units.csv`(전투 수치) + `companions.csv`(직업·적성 → 직업은 반격·카드 풀, 적성은 레벨 성장에 사용).
 
 | 단계 | 만들 것 | 확인할 것 |
 | --- | --- | --- |
@@ -115,7 +124,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd`
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` (밸런스 숫자: `res://tests/balance_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## 에이전트 (`.claude/agents/`)
 
