@@ -182,8 +182,13 @@ func _use_ability(index: int) -> void:
 	_field.use_ability(index)  # 결과는 message 신호로 로그에 찍힘
 
 
-## 해 질 녘: 오늘 밤 갈 지역 (field-play.md 7장). 지도가 있는 지역만 열림
+## 해 질 녘: 오늘 밤 갈 지역 (field-play.md 7장). 지도가 있는 지역만 열림.
+## 열린 지역이 하나뿐이면 (1단계) 창 없이 그곳으로 (2026-12-03 추천안: 최초 지역 고정)
 func _show_region_choice() -> void:
+	var open_count: int = _run.regions().filter(func(r: Dictionary) -> bool: return r.open).size()
+	if open_count <= 1:
+		GameState.field_region_chosen = true
+		return
 	var options: Array[Dictionary] = []
 	for region in _run.regions():
 		var reason: String = "%d일부터" % region.unlock_day if _run.current_day() < region.unlock_day else "아직 지도 없음"

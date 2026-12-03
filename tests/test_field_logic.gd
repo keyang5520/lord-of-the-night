@@ -64,8 +64,11 @@ func _test_map() -> void:
 	_check(m != null and m.size() == Vector2i(60, 60), "60 × 60칸")
 	_check(m.tile(m.start) == ".", "시작 칸은 길")
 	_check(m.zone_at(Vector2i(30, 40)).get("id") == "forest_road", "성 앞은 숲길 구역")
+	var day3 := _logic(m, 3)
+	_check(day3.find_path(Vector2i(11, 18)).is_empty(), "3일 밤: 묘지(4일)가 닫혀 있어 걸어서는 예배당에 못 감 → 박쥐 변신")
 	var logic := _logic(m, 8)
-	_check(logic.find_path(Vector2i(11, 18)).is_empty(), "무너진 다리: 걸어서는 예배당에 못 감")
+	var walk: Array[Vector2i] = logic.find_path(Vector2i(11, 18))
+	_check(not walk.is_empty(), "4일 밤부터: 묘지를 지나 옛 다리로 걸어서도 감 (%d분)" % (walk.size() * 3))
 	var to_bat: Array[Vector2i] = logic.find_path(Vector2i(18, 23))
 	logic.player = Vector2i(18, 23)
 	logic.use_ability(2)
@@ -74,6 +77,7 @@ func _test_map() -> void:
 	var den: Array[Vector2i] = logic.find_path(Vector2i(31, 6))
 	var to_chapel: int = (to_bat.size() + chapel.size()) * 3 + 10
 	_check(to_chapel >= 100 and to_chapel <= 180, "예배당까지 약 2시간 안팎 (%d분)" % to_chapel)
+	_check(walk.size() * 3 > to_chapel, "박쥐 변신이 걸어가는 것보다 빠름 (%d분 < %d분)" % [to_chapel, walk.size() * 3])
 	var to_den: int = (to_bat.size() + den.size()) * 3 + 10
 	_check(not den.is_empty() and to_den >= 150, "늑대 굴: 예배당·박쥐 탑을 돌아서 2시간 30분 이상 (%d분)" % to_den)
 
