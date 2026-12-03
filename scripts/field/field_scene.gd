@@ -130,7 +130,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not _field.field_attack():
 			_add_log("앞에 적이 없다.")
 	elif event.is_action_pressed("move_click"):
-		_click(_to_map(get_global_mouse_position()))
+		# 이벤트에 담긴 화면 좌표 → 지도 좌표 (카메라 반영)
+		_click(_to_map((make_input_local(event) as InputEventMouse).position))
 	elif event.is_action_pressed("open_menu"):
 		if _map_view.visible:
 			_map_view.visible = false
@@ -508,7 +509,17 @@ func _hud_label(parent: Node, preset: Control.LayoutPreset, font_size: int) -> L
 	label.add_theme_font_size_override("font_size", font_size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER_TOP else label.grow_horizontal
+	# 오른쪽·아래에 붙인 글씨는 안쪽(왼쪽·위)으로 커져야 화면 밖으로 안 나감
+	match preset:
+		Control.PRESET_CENTER_TOP:
+			label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		Control.PRESET_TOP_RIGHT:
+			label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		Control.PRESET_BOTTOM_LEFT:
+			label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		Control.PRESET_BOTTOM_RIGHT:
+			label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+			label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	return label
 
 

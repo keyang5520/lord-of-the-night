@@ -124,7 +124,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 필드: `res://tests/test_field_logic.gd` · 영지: `res://tests/test_territory_logic.gd` (밸런스 숫자: `res://tests/balance_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 필드: `res://tests/test_field_logic.gd` · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_field_click.gd` (밸런스 숫자: `res://tests/balance_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## 에이전트 (`.claude/agents/`)
 

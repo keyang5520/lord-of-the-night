@@ -4,7 +4,8 @@ extends Control
 ## 지도는 위에서 본 칸 (쿼터뷰는 그래픽 단계에서) — 칸 클릭 = 건물 선택 / 짓기 / 개간.
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
-const CELL: float = 30.0
+## 지도 칸 최대 크기 (창이 작으면 줄어듦)
+const MAX_CELL: float = 30.0
 
 const GROUND_COLORS: Dictionary = {
 	".": Color(0.25, 0.27, 0.2),
@@ -29,6 +30,8 @@ var _bar: HFlowContainer
 var _prompt: Label
 var _report_box: VBoxContainer
 var _day_done: bool = false
+## 성을 골랐나 (성 패널)
+var _castle_selected: bool = false
 
 
 func _ready() -> void:
@@ -50,6 +53,9 @@ func _ready() -> void:
 func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if _day_done:
 		return
+	var map_size: Vector2i = _t.map.size()
+	if cell.x < 0 or cell.y < 0 or cell.x >= map_size.x or cell.y >= map_size.y:
+		return  # 지도 바깥
 	if button == MOUSE_BUTTON_RIGHT:
 		_set_mode(Mode.SELECT)
 		return
@@ -67,6 +73,13 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		Mode.SELECT:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
+			_castle_selected = b.is_empty() and _t.ground(cell) == "C"
+			if b.is_empty() and not _castle_selected:
+				match _t.ground(cell):
+					"F", "R":
+						_prompt.text = "숲·바위는 아래 「개간」을 누른 뒤 클릭하면 치울 수 있어요."
+					_:
+						_prompt.text = "빈 땅이에요. 아래 건물 바에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
 
 
@@ -80,7 +93,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 		Mode.CLEAR:
 			_prompt.text = "개간: 숲(금화 %d) · 바위(금화 %d)를 클릭. 오른쪽 클릭 = 취소" % [_t.rules.clear_forest_gold, _t.rules.clear_rock_gold]
 		Mode.SELECT:
-			_prompt.text = "건물을 클릭하면 정보·동료 배치. 아래에서 지을 건물을 고르세요."
+			_prompt.text = "아래 건물 바에서 지을 건물을 고르고 빈 땅(갈색)을 클릭하세요. 지은 건물·성을 클릭하면 정보가 나와요."
 	_refresh()
 
 
@@ -190,6 +203,18 @@ func _refresh_bar() -> void:
 func _refresh_side() -> void:
 	for child in _side.get_children():
 		child.queue_free()
+	if _castle_selected:
+		_side_label("성", 20)
+		_side_label("처음부터 있는 영주의 성 (4×4). 주민 %d명을 품어요." % TerritoryLogic.CASTLE_CAPACITY, 13)
+		_side_label("지금 되는 것
+· 낮 시작 (아래 버튼)
+· 저장: 해 질 녘 출발할 때 자동", 13)
+		_side_label("아직 없는 것 (연결 단계)
+· 세바스의 찬장 (하급 회복약 하루 2개)
+· 의뢰 게시판
+· 카드 장착 · 수동 저장
+· 승급 의식 (주민 30 + 피 100 + 보스)", 13)
+		return
 	var b: Dictionary = _t.by_uid(_selected_uid)
 	if not b.is_empty():
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
@@ -274,7 +299,10 @@ func _build_ui() -> void:
 	root.add_child(body)
 	_grid = GridView.new()
 	_grid.scene = self
-	_grid.custom_minimum_size = Vector2(_t.map.size()) * CELL
+	_grid.custom_minimum_size = Vector2(_t.map.size()) * 14.0
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.size_flags_stretch_ratio = 1.4
+	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_grid)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -299,17 +327,24 @@ func _build_ui() -> void:
 class GridView extends Control:
 	var scene: Node
 
+	## 칸 크기: 창 크기에 맞춤 (지도가 화면을 넘지 않게, 최대 30픽셀)
+	func cell_size() -> float:
+		var map_size: Vector2 = Vector2(scene._t.map.size())
+		return floorf(minf(minf(size.x / map_size.x, size.y / map_size.y), MAX_CELL))
+
 	func _gui_input(event: InputEvent) -> void:
+		var cs: float = cell_size()
 		var motion := event as InputEventMouseMotion
 		if motion != null:
-			scene._hover = Vector2i(motion.position / CELL)
+			scene._hover = Vector2i(motion.position / cs)
 			queue_redraw()
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed:
-			scene._on_cell_clicked(Vector2i(click.position / CELL), click.button_index)
+			scene._on_cell_clicked(Vector2i(click.position / cs), click.button_index)
 			accept_event()
 
 	func _draw() -> void:
+		var cs: float = cell_size()
 		var t: TerritoryLogic = scene._t
 		var map_size: Vector2i = t.map.size()
 		for y in map_size.y:
@@ -317,15 +352,17 @@ class GridView extends Control:
 				var cell := Vector2i(x, y)
 				var ch: String = t.ground(cell)
 				var color: Color = GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK)
-				draw_rect(Rect2(Vector2(cell) * CELL, Vector2(CELL, CELL)).grow(-1), color)
+				draw_rect(Rect2(Vector2(cell) * cs, Vector2(cs, cs)).grow(-1), color)
 				if ch == "F":
-					draw_colored_polygon(PackedVector2Array([Vector2(cell) * CELL + Vector2(CELL / 2, 5), Vector2(cell) * CELL + Vector2(CELL - 6, CELL - 6), Vector2(cell) * CELL + Vector2(6, CELL - 6)]), Color(0.15, 0.35, 0.18))
+					draw_colored_polygon(PackedVector2Array([Vector2(cell) * cs + Vector2(cs / 2, 5), Vector2(cell) * cs + Vector2(cs - 6, cs - 6), Vector2(cell) * cs + Vector2(6, cs - 6)]), Color(0.15, 0.35, 0.18))
 				elif ch == "R":
-					draw_circle(Vector2(cell) * CELL + Vector2(CELL, CELL) / 2.0, CELL * 0.3, Color(0.5, 0.5, 0.52))
-		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * CELL, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+					draw_circle(Vector2(cell) * cs + Vector2(cs, cs) / 2.0, cs * 0.3, Color(0.5, 0.5, 0.52))
+		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * cs, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		if scene._castle_selected:
+			draw_rect(Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs), Color(1.0, 0.85, 0.3), false, 3.0)
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
-			var rect := Rect2(Vector2(b.pos) * CELL, Vector2(data.size) * CELL).grow(-2)
+			var rect := Rect2(Vector2(b.pos) * cs, Vector2(data.size) * cs).grow(-2)
 			var building_color := Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)
 			draw_rect(rect, building_color)
 			if b.uid == scene._selected_uid:
@@ -338,7 +375,7 @@ class GridView extends Control:
 		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
 			var data: BuildingData = TerritoryLogic.building_data(scene._build_id)
 			var ok: bool = t.place_block_reason(scene._build_id, scene._hover) == ""
-			draw_rect(Rect2(Vector2(scene._hover) * CELL, Vector2(data.size) * CELL), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
+			draw_rect(Rect2(Vector2(scene._hover) * cs, Vector2(data.size) * cs), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
 			if data.id == "canteen" or data.id == "gallows":
-				var radius: float = (8.0 if data.id == "canteen" else 6.0) * CELL
-				draw_circle((Vector2(scene._hover) + Vector2(data.size) / 2.0) * CELL, radius, Color(1, 1, 1, 0.25), false, 1.5)
+				var radius: float = (8.0 if data.id == "canteen" else 6.0) * cs
+				draw_circle((Vector2(scene._hover) + Vector2(data.size) / 2.0) * cs, radius, Color(1, 1, 1, 0.25), false, 1.5)
