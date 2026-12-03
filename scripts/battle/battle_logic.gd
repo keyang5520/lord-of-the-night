@@ -108,6 +108,8 @@ func next_side() -> bool:
 	_side_active = true
 	message.emit("[%s 턴]" % ("아군" if side == BattleUnit.Team.PLAYER else "적"))
 	_begin_side(side)
+	if side == BattleUnit.Team.PLAYER:
+		plan_intents()
 	changed.emit()
 	return not is_over()
 
@@ -482,36 +484,161 @@ func ai_step(actor: BattleUnit) -> bool:
 	if actor.ap <= 0 or is_over():
 		return false
 	if actor.has_status(BattleTypes.Status.CHARM):
+		actor.intent.clear()
 		message.emit("%s: 매혹되어 제 편을 노린다!" % actor.get_display_name())
 		return _ai_basic_attack(actor, BattleTypes.Ai.RANDOM)
+	# 예고한 행동이 아직 할 수 있으면 그대로, 아니면 지금 다시 고른다
+	var action: Dictionary = _next_intent(actor)
+	if action.is_empty():
+		action = _ai_choose(actor)
+	if action.is_empty():
+		return false
+	if action.skill == null:
+		defend(actor)
+	else:
+		use_skill(actor, action.skill, action.target)
+	return true
 
+
+## 적이 지금 할 행동 하나를 고른다 (실행은 하지 않음). {skill, target} — skill이 null이면 방어. 할 게 없으면 {}
+func _ai_choose(actor: BattleUnit) -> Dictionary:
+	var defend_ok: bool = defend_block_reason(actor) == ""
 	# 도망 AI (도적 회계): 싸우지 않고 웅크린다. 실제로 빠지는 건 패시브 줄행랑
 	if actor.data.ai == BattleTypes.Ai.FLEE:
-		if defend_block_reason(actor) == "":
-			defend(actor)
-			return true
-		return false
-
+		return {"skill": null, "target": actor} if defend_ok else {}
 	# 인간형은 HP 30% 이하면 한 번 움직인 뒤 남은 행동력으로 방어 (enemies.md 4장 3번)
 	var acted: bool = actor.ap < actor.data.max_ap
-	if actor.data.humanoid and acted and actor.hp_ratio() <= rules.ai_defend_hp_ratio and defend_block_reason(actor) == "":
-		defend(actor)
-		return true
-
+	if actor.data.humanoid and acted and actor.hp_ratio() <= rules.ai_defend_hp_ratio and defend_ok:
+		return {"skill": null, "target": actor}
 	# 1. 쓸 수 있는 스킬 먼저
 	for skill in _ai_skill_order(actor):
 		var target: BattleUnit = _ai_skill_target(actor, skill)
 		if target != null:
-			use_skill(actor, skill, target)
-			return true
+			return {"skill": skill, "target": target}
 	# 2. 남은 행동력으로 기본 공격
-	if _ai_basic_attack(actor, actor.data.ai):
-		return true
+	var basic: SkillData = actor.data.basic_attack
+	if can_use_skill(actor, basic):
+		return {"skill": basic, "target": _ai_pick_target(actor, actor.data.ai, get_skill_targets(actor, basic), basic)}
 	# 3. 할 게 없으면 방어
-	if defend_block_reason(actor) == "":
-		defend(actor)
-		return true
+	return {"skill": null, "target": actor} if defend_ok else {}
+
+
+# ── 적 의도 (enemies.md 1장) ──────────────────────────
+
+## 아군 턴이 시작될 때 적마다 다음 적 턴의 행동을 미리 정한다 (화면에 예고).
+## 상태를 잠깐 바꿔 가며 고르고 원래대로 돌려 놓는다
+func plan_intents() -> void:
+	for enemy in _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY):
+		enemy.intent.clear()
+		if enemy.has_status(BattleTypes.Status.STUN) or enemy.has_status(BattleTypes.Status.CHARM):
+			continue
+		var saved_ap: int = enemy.ap
+		var saved_defended: bool = enemy.defended_this_turn
+		var saved_cooldowns: Dictionary = enemy.cooldowns.duplicate()
+		# 다음 적 턴 시작에 생길 행동력과 재사용 대기 (기절은 위에서 거름)
+		enemy.ap = enemy.data.max_ap + enemy.ap_carry - enemy.status_value(BattleTypes.Status.AP_DOWN)
+		enemy.defended_this_turn = false
+		for skill: SkillData in enemy.cooldowns.keys():
+			enemy.cooldowns[skill] -= 1
+			if enemy.cooldowns[skill] <= 0:
+				enemy.cooldowns.erase(skill)
+		var guard: int = 0
+		while enemy.ap > 0 and guard < 10:
+			guard += 1
+			var action: Dictionary = _ai_choose(enemy)
+			if action.is_empty():
+				break
+			# 자기 자신을 가리키면 참조가 돌아서 메모리가 안 풀린다 → null (실행할 때 다시 채움)
+			if action.target == enemy:
+				action.target = null
+			enemy.intent.append(action)
+			if action.skill == null:
+				enemy.ap -= rules.ap_defend
+				enemy.defended_this_turn = true
+			else:
+				enemy.ap -= action.skill.ap_cost
+				var cooldown: SkillEffect = action.skill.get_effect(BattleTypes.Effect.COOLDOWN)
+				if cooldown != null:
+					enemy.cooldowns[action.skill] = cooldown.value
+		enemy.ap = saved_ap
+		enemy.defended_this_turn = saved_defended
+		enemy.cooldowns = saved_cooldowns
+
+
+## 예고한 다음 행동. 스킬을 못 쓰게 됐으면 버리고, 대상이 사라졌거나 도발 등으로 못 노리면 대상만 다시 고른다
+func _next_intent(actor: BattleUnit) -> Dictionary:
+	while not actor.intent.is_empty():
+		var action: Dictionary = actor.intent.pop_front()
+		if action.skill == null:
+			if defend_block_reason(actor) == "":
+				return action
+			continue
+		var skill: SkillData = action.skill
+		if not can_use_skill(actor, skill):
+			continue
+		if action.target == null:
+			action.target = actor
+		if skill.target == BattleTypes.Target.ENEMY_ONE or skill.target == BattleTypes.Target.ALLY_ONE:
+			var targets: Array[BattleUnit] = get_skill_targets(actor, skill)
+			if not targets.has(action.target):
+				action.target = _ai_skill_target(actor, skill)
+				if action.target == null:
+					continue
+		return action
+	return {}
+
+
+## 화면용 의도 한 줄: 큰 스킬(행동계수 2 이상)은 이름과 대상, 기본 공격·작은 스킬은 대상만. 같은 행동은 ×N
+func get_intent_text(enemy: BattleUnit) -> String:
+	if side == BattleUnit.Team.PLAYER and enemy.has_status(BattleTypes.Status.STUN):
+		return "기절 (행동 못 함)"
+	if will_flee(enemy):
+		return "도망칠 셈이다!"
+	if enemy.has_status(BattleTypes.Status.CHARM):
+		return "매혹 — 제 편을 노림"
+	var parts: PackedStringArray = []
+	var last: String = ""
+	var repeat: int = 0
+	for action: Dictionary in enemy.intent:
+		var text: String = _intent_part(enemy, action)
+		if text == last:
+			repeat += 1
+			parts[parts.size() - 1] = "%s ×%d" % [text, repeat]
+		else:
+			last = text
+			repeat = 1
+			parts.append(text)
+	return " · ".join(parts)
+
+
+func _intent_part(enemy: BattleUnit, action: Dictionary) -> String:
+	var skill: SkillData = action.skill
+	if skill == null:
+		return "방어"
+	var target: BattleUnit = action.target
+	var who: String = target.get_display_name() if target != null and target != enemy else ""
+	if skill.target == BattleTypes.Target.ENEMY_ALL:
+		who = "아군 전체"
+	var label: String = "「%s」" % skill.display_name if skill.ap_cost >= 2 or not skill.deals_damage() else "공격"
+	return label if who == "" else "%s → %s" % [label, who]
+
+
+## 줄행랑처럼 "HP N% 이하면 도망" 패시브의 조건이 맞았나 (다음 자기 턴 시작에 빠짐)
+func will_flee(unit: BattleUnit) -> bool:
+	for p in unit.get_passives():
+		if p.trigger == BattleTypes.Trigger.HP_BELOW and p.has_effect(BattleTypes.Effect.FLEE_SELF) and _passive_active(unit, p):
+			return true
 	return false
+
+
+## 이 아군을 노리는 적 예고 (화면용): 피해를 주는 행동 수
+func get_threat_count(ally: BattleUnit) -> int:
+	var count: int = 0
+	for enemy in _active_where(func(u: BattleUnit) -> bool: return u.team != ally.team):
+		for action: Dictionary in enemy.intent:
+			if action.skill != null and action.skill.deals_damage() and (action.target == ally or action.skill.target == BattleTypes.Target.ENEMY_ALL):
+				count += 1
+	return count
 
 
 ## 스킬을 고르는 순서: 부르기 → 피해 없는 스킬(회복·디버프) → 센 공격
@@ -690,6 +817,7 @@ func _end_side(team: BattleUnit.Team) -> void:
 			continue
 		unit.ap_carry = 0 if unit.countering else mini(unit.ap, rules.ap_carry_max)
 		unit.ap = 0
+		unit.intent.clear()
 		for status: BattleTypes.Status in [BattleTypes.Status.CHARM, BattleTypes.Status.WEAKEN, BattleTypes.Status.VULNERABLE,
 				BattleTypes.Status.ARMOR_BREAK, BattleTypes.Status.ATK_UP]:
 			unit.tick_status(status)

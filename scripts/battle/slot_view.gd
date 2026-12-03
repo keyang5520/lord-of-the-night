@@ -12,6 +12,9 @@ var team: BattleUnit.Team
 var slot: int
 var unit: BattleUnit = null
 var is_current: bool = false
+## 적: 다음 적 턴에 할 행동 예고 / 아군: 노리는 적 행동 수 (화면이 _refresh에서 채운다)
+var intent_text: String = ""
+var threat_count: int = 0
 var targetable: bool = false:
 	set(value):
 		targetable = value
@@ -22,7 +25,7 @@ var targetable: bool = false:
 func _init(p_team: BattleUnit.Team, p_slot: int) -> void:
 	team = p_team
 	slot = p_slot
-	custom_minimum_size = Vector2(220, 92)
+	custom_minimum_size = Vector2(240, 108)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
@@ -89,6 +92,10 @@ func _draw() -> void:
 	_text(Vector2(x, 70), _status_line(), 12, Color(1.0, 0.85, 0.45))
 	if team == BattleUnit.Team.ENEMY:
 		_text(Vector2(x, 86), _enemy_info_line(), 11, Color(1, 1, 1, 0.45))
+		if intent_text != "":
+			_text(Vector2(PAD, 103), "예고: " + intent_text, 12, Color(1.0, 0.55, 0.35))
+	elif threat_count > 0:
+		_text(Vector2(PAD, 103), "노리는 공격 %d" % threat_count, 12, Color(1.0, 0.55, 0.35))
 
 
 ## 남은 행동력 (오른쪽 위 점)

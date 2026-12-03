@@ -296,6 +296,13 @@ func _go_to_select() -> void:
 func _refresh() -> void:
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
+		view.intent_text = ""
+		view.threat_count = 0
+		if unit != null:
+			if unit.team == BattleUnit.Team.ENEMY:
+				view.intent_text = _logic.get_intent_text(unit)
+			else:
+				view.threat_count = _logic.get_threat_count(unit)
 		view.show_unit(unit, unit != null and unit == _logic.current)
 	_refresh_enemy_order()
 	if _actor != null and _actor == _logic.current and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:

@@ -24,6 +24,8 @@ var escaped: bool = false
 var phase_active: bool = false
 ## 스킬 → 남은 재사용 대기 턴
 var cooldowns: Dictionary = {}
+## 적 의도: 다음 적 턴에 할 행동들 [{skill, target}] (skill이 null이면 방어). 아군 턴 시작에 정해진다
+var intent: Array[Dictionary] = []
 ## 다음 내 턴 시작까지 받는 피해 감소
 var defending: bool = false
 var defended_this_turn: bool = false
@@ -147,4 +149,5 @@ func leave_field() -> void:
 	covering = null
 	staggered = false
 	statuses.clear()
+	intent.clear()
 	status_values.clear()

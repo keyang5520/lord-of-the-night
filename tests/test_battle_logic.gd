@@ -40,6 +40,7 @@ func _init() -> void:
 	_run("적: 은 도끼", _test_silver_axe)
 	_run("적: AI 대상 고르기", _test_ai_targeting)
 	_run("보스: 잿빛 송곳니", _test_ash_fang)
+	_run("적 의도 (예고)", _test_intent)
 	_run("조사", _test_josa)
 	_run("아이템·같은 적 이름", _test_items_and_names)
 	_run("실제 데이터로 자동 전투 (전투 8개)", _test_auto_battle_with_real_data)
@@ -738,10 +739,14 @@ func _test_ai_targeting() -> void:
 	lord.remove_status(BattleTypes.Status.VULNERABLE)
 	logic.ai_step(archer)
 	_check(archer.ap == 0 and lira.hp < 80, "도적 궁수: 조준 사격(행동계수 2)으로 뒷줄을 쏨")
-	bandit.hp = 30  # 30% 이하
+	bandit.hp = 30  # 30% 이하 — 예고를 세울 때 판단한다
+	bandit.ap = 0
+	logic.plan_intents()
+	_check(logic.get_intent_text(bandit).ends_with("방어"), "인간형 HP 30%% 이하: 한 번 움직인 뒤 방어를 예고 (%s)" % logic.get_intent_text(bandit))
+	bandit.ap = 2
 	logic.ai_step(bandit)
 	logic.ai_step(bandit)
-	_check(bandit.defending, "인간형 HP 30%% 이하: 한 번 움직인 뒤 남은 행동력으로 방어")
+	_check(bandit.defending, "예고대로 공격 후 방어")
 
 
 func _test_ash_fang() -> void:
@@ -791,6 +796,37 @@ func _test_ash_fang() -> void:
 	enrage.next_side()  # 15라운드? next_side는 라운드를 1 올린다
 	enrage.next_side()
 	_check(enrage.get_enemy_turn_order().size() == 2, "15라운드부터 매 라운드 늑대 1마리 (광폭화)")
+
+
+func _test_intent() -> void:
+	var volk := _unit(P, 0, _data("볼크", 300, 5, 0))
+	var lira := _unit(P, 3, _data("리라", 80, 5, 0))
+	var wolf := _unit(E, 0, _enemy("wolf"))
+	var archer := _unit(E, 3, _enemy("bandit_archer"))
+	var logic := _logic([volk, lira, wolf, archer])
+	logic.next_side()
+	_check(logic.get_intent_text(archer) == "「조준 사격」 → 리라", "큰 스킬: 이름과 대상 (%s)" % logic.get_intent_text(archer))
+	_check(logic.get_intent_text(wolf).begins_with("공격 → ") and logic.get_intent_text(wolf).ends_with("×2"), "기본 공격은 대상만, 같은 행동은 ×2 (%s)" % logic.get_intent_text(wolf))
+	_check(logic.get_threat_count(lira) >= 1, "리라를 노리는 공격 수 표시")
+	var planned: BattleUnit = wolf.intent[0].target
+	logic.next_side()
+	while logic.ai_step(wolf):
+		pass
+	_check(planned.hp < planned.data.max_hp, "예고한 대상을 그대로 공격")
+
+	logic.next_side()  # 아군 턴: 새 예고
+	var target: BattleUnit = archer.intent[0].target
+	target.hp = 0
+	target.leave_field()
+	logic.next_side()
+	logic.ai_step(archer)
+	var other: BattleUnit = volk if target == lira else lira
+	_check(other.hp < other.data.max_hp, "예고한 대상이 쓰러지면 다른 대상을 고름")
+
+	var stun_logic := _logic([_unit(P, 0, _data("나", 100, 5, 0)), _unit(E, 0, _enemy("wolf"))])
+	stun_logic.units[1].add_status(BattleTypes.Status.STUN, 1)
+	stun_logic.next_side()
+	_check(stun_logic.get_intent_text(stun_logic.units[1]) == "기절 (행동 못 함)", "기절한 적은 '기절'로 예고")
 
 
 func _test_josa() -> void:
