@@ -99,6 +99,44 @@ func _run() -> void:
 	await _click(up.global_position + up.size / 2.0)
 	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 클릭 → 오늘 낮에 2레벨로")
 
+	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
+	scene._t.gold += 200
+	scene._t.material += 100
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": Vector2i(13, 13), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.next_uid += 1
+	scene._refresh()
+	await _click(grid.global_position + Vector2(13.5, 13.5) * cs)
+	await process_frame
+	var craft: Button = _find_button(scene._side, "철 칼")
+	_check(craft != null and not craft.disabled, "대장간 클릭 → 「철 칼」 제작 버튼")
+	await _click(craft.global_position + craft.size / 2.0)
+	_check(scene._t.orders.size() == 1, "철 칼 주문")
+	scene._start_day()
+	await process_frame
+	_check(gs.run.gear.size() == 1, "낮이 지나면 철 칼 완성 (보고: %s)" % " / ".join(gs.run.last_report.filter(func(l: String) -> bool: return l.contains("대장간"))))
+	scene._report_box.visible = false
+	scene._day_done = false
+	scene._selected_uid = 0
+	scene._refresh()
+	await process_frame
+	var lord_gear: Button = _find_button(scene._side, "뱀파이어 영주 장비")
+	await _click(lord_gear.global_position + lord_gear.size / 2.0)
+	await process_frame
+	var wear: Button = _find_button(scene._side, "  ▸ 철 칼 끼기")
+	await _click(wear.global_position + wear.size / 2.0)
+	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "「영주 장비」 → 「철 칼 끼기」 클릭 → 장착")
+
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 창 안(하위 노드 포함)에서 글자가 이것으로 시작하는 버튼
+func _find_button(parent: Node, prefix: String) -> Button:
+	for child in parent.get_children():
+		if child is Button and (child as Button).text.begins_with(prefix):
+			return child
+		var found: Button = _find_button(child, prefix)
+		if found != null:
+			return found
+	return null

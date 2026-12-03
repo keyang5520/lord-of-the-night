@@ -34,6 +34,9 @@ var _report_box: VBoxContainer
 var _day_done: bool = false
 ## 성을 골랐나 (성 패널)
 var _castle_selected: bool = false
+## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성
+var _side_view: String = ""
+var _last_result: String = ""
 
 
 func _ready() -> void:
@@ -79,6 +82,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
 			_castle_selected = b.is_empty() and _t.ground(cell) == "C"
+			_side_view = ""
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
 					"F", "R":
@@ -225,6 +229,12 @@ func _refresh_bar() -> void:
 func _refresh_side() -> void:
 	for child in _side.get_children():
 		child.queue_free()
+	if _side_view.begins_with("gear:"):
+		_gear_view(_side_view.get_slice(":", 1))
+		return
+	if _side_view == "workshop":
+		_workshop_view()
+		return
 	if _castle_selected:
 		_side_label("성", 20)
 		_side_label("처음부터 있는 영주의 성 (4×4). 주민 %d명을 품어요." % TerritoryLogic.CASTLE_CAPACITY, 13)
@@ -290,6 +300,8 @@ func _refresh_side() -> void:
 					_t.unassign(b.assigned)
 					_refresh())
 				_side.add_child(out)
+		if b.id == "smithy" and b.days_left == 0:
+			_smithy_section()
 		var remove := Button.new()
 		remove.text = "철거 (비용 50% 환불)"
 		remove.disabled = _day_done
@@ -299,6 +311,16 @@ func _refresh_side() -> void:
 			_refresh())
 		_side.add_child(remove)
 		return
+	_side_label("장비", 20)
+	var gear_row := HFlowContainer.new()
+	for unit_id: String in _run.roster():
+		var button := Button.new()
+		button.text = "%s 장비" % _run.roster()[unit_id].display_name
+		button.pressed.connect(func() -> void:
+			_side_view = "gear:" + unit_id
+			_refresh())
+		gear_row.add_child(button)
+	_side.add_child(gear_row)
 	_side_label("동료", 20)
 	for unit_id: String in _t.companions:
 		var info: Dictionary = _t.companions[unit_id]
@@ -309,6 +331,112 @@ func _refresh_side() -> void:
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
+
+
+## 대장간 패널: 제작 주문 (equipment.md 6장)
+func _smithy_section() -> void:
+	var grade: int = _t.craft_grade()
+	_side_label("제작 — 오늘 주문 %d/%d · 만들어질 등급: %s%s" % [_t.orders.size(), _t.max_orders(),
+		["", "일반", "고급", "희귀", "유니크"][grade], "" if grade > BattleTypes.Grade.COMMON else " (볼크를 배치하면 고급)"], 14)
+	for order in _t.orders:
+		_side_label("  · 주문: %s (낮이 끝나면 완성)" % (load("res://data/equipment/%s.tres" % order.id) as EquipmentData).display_name, 12)
+	for data in _t.craft_recipes():
+		var cost: Dictionary = _t.craft_cost(data)
+		var parts: PackedStringArray = ["금화 %d" % cost.gold]
+		for item: String in cost["items"]:
+			parts.append("%s %d" % [_item_name(item), cost["items"][item]])
+		var stat: String = "공격 +%d" % data.attack if data.slot == EquipmentData.Slot.WEAPON else "HP +%d · 방어 +%d" % [data.hp, data.defense]
+		var reason: String = _t.craft_block_reason(data)
+		var button := Button.new()
+		button.text = "%s (%s) — %s%s" % [data.display_name, stat, ", ".join(parts), " (%s)" % reason if reason != "" else ""]
+		button.disabled = reason != "" or _day_done
+		button.pressed.connect(func() -> void:
+			_t.order_craft(data)
+			_refresh())
+		_side.add_child(button)
+	var workshop := Button.new()
+	workshop.text = "장비 강화 · 속성 부여 ▸"
+	workshop.pressed.connect(func() -> void:
+		_side_view = "workshop"
+		_refresh())
+	_side.add_child(workshop)
+
+
+## 한 캐릭터의 장비: 칸마다 낀 것 + 낄 수 있는 것
+func _gear_view(unit_id: String) -> void:
+	var unit: UnitData = _run.roster()[unit_id]
+	_side_label("%s의 장비" % unit.display_name, 20)
+	for key in RunState.SLOT_KEYS:
+		var current: Dictionary = _run.equipped_gear(unit_id, key)
+		_side_label("%s: %s" % [{"weapon": "무기", "armor": "갑옷", "accessory": "장신구"}[key], _run.gear_name(current) if not current.is_empty() else "없음"], 14)
+		if not current.is_empty():
+			var off := Button.new()
+			off.text = "  벗기"
+			off.pressed.connect(func() -> void:
+				_run.unequip(unit_id, key)
+				_refresh())
+			_side.add_child(off)
+		for g in _run.gear:
+			if RunState.slot_key(RunState.gear_data(g)) != key or g == current:
+				continue
+			var reason: String = _run.equip_block_reason(unit_id, g)
+			if reason == "무기군이 다름":
+				continue
+			var button := Button.new()
+			button.text = "  ▸ %s 끼기%s" % [_run.gear_name(g), " (%s)" % reason if reason != "" else ""]
+			button.disabled = reason != ""
+			button.pressed.connect(func() -> void:
+				_run.equip(unit_id, g.uid)
+				_refresh())
+			_side.add_child(button)
+	if _run.gear.is_empty():
+		_side_label("가진 장비가 없어요. 대장간을 지어 만들어 보세요.", 12)
+	_back_button()
+
+
+## 강화·속성 (equipment.md 5장)
+func _workshop_view() -> void:
+	_side_label("장비 강화 · 속성", 20)
+	_side_label("강화석 %d · 금화 %d · 피 %d" % [_t.items.get("temper_stone", 0), _t.gold, _t.blood], 13)
+	if _last_result != "":
+		_side_label(_last_result, 13)
+	for g in _run.gear:
+		var data: EquipmentData = RunState.gear_data(g)
+		if data.slot == EquipmentData.Slot.ACCESSORY:
+			continue
+		_side_label(_run.gear_name(g), 14)
+		var reason: String = _run.enhance_block_reason(g)
+		var up := Button.new()
+		up.text = "  강화 +%d → +%d (확률 %d%%, 강화석 1 · 금화 %d)%s" % [g.plus, g.plus + 1, roundi(_run.enhance_chance(g) * 100),
+			g.plus * _t.rules.enhance_gold_per_plus, " (%s)" % reason if reason != "" else ""]
+		up.disabled = reason != ""
+		up.pressed.connect(func() -> void:
+			_last_result = _run.enhance(g.uid)
+			_refresh())
+		_side.add_child(up)
+		if data.slot == EquipmentData.Slot.WEAPON:
+			var row := HFlowContainer.new()
+			for element in ["fire", "ice", "silver", "dark"]:
+				var why: String = _run.element_block_reason(g, element)
+				var button := Button.new()
+				button.text = "%s%s" % [BattleTypes.element_name(BattleTypes.ELEMENT_IDS[element]), "" if why == "" else " (%s)" % why]
+				button.disabled = why != ""
+				button.pressed.connect(func() -> void:
+					_run.add_element(g.uid, element)
+					_last_result = "%s에 %s 속성" % [_run.gear_name(g), BattleTypes.element_name(BattleTypes.ELEMENT_IDS[element])]
+					_refresh())
+				row.add_child(button)
+			_side.add_child(row)
+	_back_button()
+
+
+func _back_button() -> void:
+	var back := Button.new()
+	back.text = "◂ 돌아가기"
+	back.pressed.connect(func() -> void:
+		_side_view = ""
+		_refresh())
+	_side.add_child(back)
 
 
 func _item_name(item_id: String) -> String:

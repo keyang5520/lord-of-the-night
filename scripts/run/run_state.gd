@@ -50,6 +50,11 @@ var fatigue: Dictionary = {}
 var departed: bool = false
 ## 마지막 낮의 집사 보고
 var last_report: Array[String] = []
+## 가진 장비: [{uid, id, grade, plus, element, fails, label}] (equipment.md)
+var gear: Array[Dictionary] = []
+## 장착: 유닛 id → {weapon: uid, armor: uid, accessory: uid}
+var equipped: Dictionary = {}
+var next_gear_uid: int = 1
 ## 0일 낮 (게임은 낮부터 시작, 2026-12-03): 첫 영지 설계·낮을 지나 1일 밤으로
 var prologue: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -191,6 +196,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	var data: UnitData = base.at_level(level)
 	if is_field():
 		_apply_stat_bonuses(data)
+		_apply_gear(data)
 	var list: Array[SkillData] = data.skills.duplicate()
 	for card_id: String in cards.get(base.id, []):
 		var card: SkillData = load_card(card_id)
@@ -485,10 +491,209 @@ func sync_companions_to_territory() -> void:
 	territory.companions = info
 
 
+# ── 장비 (equipment.md) ───────────────────────────────
+
+const SLOT_KEYS: Array[String] = ["weapon", "armor", "accessory"]
+## 무기군 (equipment.md 2장): 직업 → 무기군. 영주는 근접
+const WEAPON_GROUPS: Dictionary = {"warrior": "melee", "berserker": "melee", "assassin": "melee", "beast": "melee",
+	"archer": "ranged", "mage": "magic", "healer": "magic", "debuffer": "magic", "buffer": "magic"}
+const HEAVY_ARMOR_JOBS: Array[String] = ["warrior", "berserker"]
+## 고급·희귀 제작 장비의 옵션 (equipment.md 4장 "정해진 값", 임시값): 무기 출혈 10%, 갑옷 HP +5%
+const GRADE_OPTIONS: Dictionary = {"weapon": "bleed_10", "armor": "hp_pct_5"}
+
+
+func add_gear(id: String, grade: int = BattleTypes.Grade.COMMON, label: String = "") -> Dictionary:
+	var g: Dictionary = {"uid": next_gear_uid, "id": id, "grade": grade, "plus": 0, "element": "", "fails": 0, "label": label}
+	next_gear_uid += 1
+	gear.append(g)
+	return g
+
+
+func gear_by_uid(uid: int) -> Dictionary:
+	for g in gear:
+		if g.uid == uid:
+			return g
+	return {}
+
+
+static func gear_data(g: Dictionary) -> EquipmentData:
+	return load("res://data/equipment/%s.tres" % g.id)
+
+
+static func slot_key(data: EquipmentData) -> String:
+	return SLOT_KEYS[data.slot]
+
+
+## 화면용 이름: "명품 철 칼 +3 (화염)"
+func gear_name(g: Dictionary) -> String:
+	var data: EquipmentData = gear_data(g)
+	var text: String = ("%s " % g.label if g.label != "" else "") + data.display_name
+	if g.plus > 0:
+		text += " +%d" % g.plus
+	if g.element != "":
+		text += " (%s)" % BattleTypes.element_name(BattleTypes.ELEMENT_IDS[g.element])
+	return text
+
+
+## 이 캐릭터가 이 장비를 못 끼는 이유 ("" = 가능)
+func equip_block_reason(unit_id: String, g: Dictionary) -> String:
+	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)
+	var data: EquipmentData = gear_data(g)
+	var job: String = "lord" if unit.is_lord else unit.job
+	match data.slot:
+		EquipmentData.Slot.WEAPON:
+			var group: String = "melee" if unit.is_lord else WEAPON_GROUPS.get(job, "melee")
+			if data.group != group:
+				return "무기군이 다름"
+		EquipmentData.Slot.ARMOR:
+			if data.group == "heavy" and not (unit.is_lord or HEAVY_ARMOR_JOBS.has(job)):
+				return "무거운 갑옷은 영주·전사·버서커만"
+		EquipmentData.Slot.ACCESSORY:
+			if data.id == "tax_abacus" and job != "buffer":
+				return "버퍼 전용"
+	return ""
+
+
+func equip(unit_id: String, uid: int) -> bool:
+	var g: Dictionary = gear_by_uid(uid)
+	if g.is_empty() or equip_block_reason(unit_id, g) != "":
+		return false
+	for other: String in equipped:  # 다른 사람이 끼고 있었으면 벗김
+		for key: String in equipped[other].keys():
+			if equipped[other][key] == uid:
+				equipped[other].erase(key)
+	var slots: Dictionary = equipped.get(unit_id, {})
+	slots[slot_key(gear_data(g))] = uid
+	equipped[unit_id] = slots
+	return true
+
+
+func unequip(unit_id: String, key: String) -> void:
+	if equipped.has(unit_id):
+		equipped[unit_id].erase(key)
+
+
+func equipped_gear(unit_id: String, key: String) -> Dictionary:
+	return gear_by_uid(equipped.get(unit_id, {}).get(key, 0))
+
+
+## 장비 능력치를 전투 데이터에 (equipment.md 3·5장)
+func _apply_gear(data: UnitData) -> void:
+	var weapon: Dictionary = equipped_gear(data.id, "weapon")
+	if not weapon.is_empty():
+		var w: EquipmentData = gear_data(weapon)
+		data.attack += w.attack + weapon.plus
+		if data.max_mp > 0:
+			data.max_mp += w.mp
+		var basic: SkillData = data.basic_attack.duplicate()
+		if weapon.element != "":
+			# 기본 공격·반격은 무기 속성을 따름
+			basic.element = BattleTypes.ELEMENT_IDS[weapon.element]
+			if weapon.element == "silver" and data.is_lord:
+				data.self_damage_pct = 2  # 은 무기를 쥔 영주: 매 턴 최대 HP 2%
+		if weapon.grade >= BattleTypes.Grade.UNCOMMON:
+			var effects: Array[SkillEffect] = basic.effects.duplicate()
+			effects.append(SkillEffect.make(BattleTypes.Effect.BLEED, 0, 3, 0.1))
+			basic.effects = effects
+		data.basic_attack = basic
+	var armor: Dictionary = equipped_gear(data.id, "armor")
+	if not armor.is_empty():
+		var a: EquipmentData = gear_data(armor)
+		data.max_hp += a.hp + 5 * armor.plus
+		data.defense += a.defense + (1 if armor.plus >= 2 else 0) + (1 if armor.plus >= 4 else 0)
+		if armor.grade >= BattleTypes.Grade.UNCOMMON:
+			data.max_hp = roundi(data.max_hp * 1.05)
+	var accessory: Dictionary = equipped_gear(data.id, "accessory")
+	if not accessory.is_empty():
+		data.gear_options = PackedStringArray([gear_data(accessory).option])
+
+
+## 강화 성공 확률: 표 + 실패 보정 + 대장간 효율 보너스
+func enhance_chance(g: Dictionary) -> float:
+	var rules: TerritoryRules = _territory_rules()
+	if g.plus >= rules.enhance_max:
+		return 0.0
+	var chance: float = rules.enhance_chance[g.plus] + g.fails * rules.enhance_fail_bonus
+	var eff: float = territory.smithy_efficiency() if territory != null else 0.0
+	if eff >= rules.smithy_bonus_eff[1]:
+		chance += rules.smithy_bonus_chance[1]
+	elif eff >= rules.smithy_bonus_eff[0]:
+		chance += rules.smithy_bonus_chance[0]
+	return minf(chance, 1.0)
+
+
+func enhance_block_reason(g: Dictionary) -> String:
+	var rules: TerritoryRules = _territory_rules()
+	if territory == null or territory.smithy().is_empty():
+		return "대장간이 필요"
+	if gear_data(g).slot == EquipmentData.Slot.ACCESSORY:
+		return "장신구는 강화 없음"
+	if g.plus >= rules.enhance_max:
+		return "최대 +%d" % rules.enhance_max
+	if territory.items.get("temper_stone", 0) < 1:
+		return "강화석 부족"
+	if territory.gold < g.plus * rules.enhance_gold_per_plus:
+		return "금화 부족"
+	return ""
+
+
+## 강화 한 번 (강화석 1 + 금화 현재 강화 × 20). 실패해도 단계는 그대로. 결과 문장
+func enhance(uid: int) -> String:
+	var g: Dictionary = gear_by_uid(uid)
+	var reason: String = enhance_block_reason(g)
+	if reason != "":
+		return reason
+	var chance: float = enhance_chance(g)
+	territory.items["temper_stone"] -= 1
+	territory.gold -= g.plus * _territory_rules().enhance_gold_per_plus
+	if rng.randf() < chance:
+		g.plus += 1
+		g.fails = 0
+		return "강화 성공! %s (확률 %d%%)" % [gear_name(g), roundi(chance * 100)]
+	g.fails += 1
+	return "강화 실패… (확률 %d%%, 다음엔 +%d%%p)" % [roundi(chance * 100), roundi(g.fails * _territory_rules().enhance_fail_bonus * 100)]
+
+
+func element_block_reason(g: Dictionary, element: String) -> String:
+	var rules: TerritoryRules = _territory_rules()
+	if territory == null or territory.smithy().is_empty():
+		return "대장간이 필요"
+	if gear_data(g).slot != EquipmentData.Slot.WEAPON:
+		return "무기만"
+	if g.plus < rules.element_min_plus:
+		return "+%d부터" % rules.element_min_plus
+	var cost: String = rules.element_costs[element]
+	var item: String = cost.get_slice(":", 0)
+	var amount: int = int(cost.get_slice(":", 1))
+	var have: int = territory.blood if item == "blood" else territory.items.get(item, 0)
+	if have < amount:
+		return "%s %d 필요" % ["피" if item == "blood" else item, amount]
+	return ""
+
+
+## 속성 부여 (+3부터, 바꾸면 덮어씀)
+func add_element(uid: int, element: String) -> bool:
+	var g: Dictionary = gear_by_uid(uid)
+	if element_block_reason(g, element) != "":
+		return false
+	var cost: String = _territory_rules().element_costs[element]
+	var item: String = cost.get_slice(":", 0)
+	var amount: int = int(cost.get_slice(":", 1))
+	if item == "blood":
+		territory.blood -= amount
+	else:
+		territory.items[item] -= amount
+	g.element = element
+	return true
+
+
 ## 낮 진행 (새벽 설계 다음): 영지 하루 → 집사 보고. 피로는 영지가 바꾼 값을 다시 가져온다
 func run_day() -> Array[String]:
 	sync_companions_to_territory()
 	last_report = territory.advance_day()
+	for made: Dictionary in territory.finished_gear:
+		add_gear(made.id, made.grade, made.label)
+	territory.finished_gear.clear()
 	for unit_id: String in territory.companions:
 		fatigue[unit_id] = territory.companions[unit_id].fatigue
 	return last_report
@@ -695,6 +900,9 @@ func to_dict() -> Dictionary:
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(),
 		"prologue": prologue,
+		"gear": gear.duplicate(true),
+		"equipped": equipped.duplicate(true),
+		"next_gear_uid": next_gear_uid,
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
@@ -719,6 +927,15 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for key: String in d.get("fatigue", {}):
 		run.fatigue[key] = int(d.fatigue[key])
 	run.prologue = bool(d.get("prologue", false))
+	for g: Dictionary in d.get("gear", []):
+		run.gear.append({"uid": int(g.uid), "id": g.id, "grade": int(g.grade), "plus": int(g.plus), "element": g.element,
+			"fails": int(g.fails), "label": g.get("label", "")})
+	for unit_id: String in d.get("equipped", {}):
+		var slots: Dictionary = {}
+		for key: String in d.equipped[unit_id]:
+			slots[key] = int(d.equipped[unit_id][key])
+		run.equipped[unit_id] = slots
+	run.next_gear_uid = int(d.get("next_gear_uid", 1))
 	if p_plan.territory_map != "":
 		var saved: Dictionary = d.get("territory", {})
 		var map: TerritoryMapData = load(p_plan.territory_map)

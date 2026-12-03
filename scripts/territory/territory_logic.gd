@@ -60,6 +60,10 @@ var buildings: Array[Dictionary] = []
 var cleared: Dictionary = {}
 ## 채집 구역으로 정한 칸 "x,y" (정한 순서대로 일꾼이 감)
 var gather_zones: Array[String] = []
+## 오늘 대장간 주문: [{id, grade}] → 낮이 끝나면 finished_gear로
+var orders: Array[Dictionary] = []
+## 완성된 장비 (런이 가져감): [{id, grade, label}]
+var finished_gear: Array[Dictionary] = []
 ## 공포를 이미 올린 교수대 uid (한 번만)
 var fear_applied: Dictionary = {}
 var hunger_days: int = 0
@@ -79,6 +83,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	residents = rules.start_residents
 	happiness = rules.start_happiness
 	fear = rules.start_fear
+	items = rules.start_items.duplicate()
 
 
 # ── 조회 ──────────────────────────────────────────────
@@ -282,6 +287,80 @@ func night_bonuses() -> Array[String]:
 	return list
 
 
+# ── 대장간 (equipment.md 6장, buildings.md 7-2) ───────
+
+## 완공된 대장간 (없으면 {})
+func smithy() -> Dictionary:
+	for b in buildings:
+		if b.id == "smithy" and b.days_left == 0:
+			return b
+	return {}
+
+
+func smithy_efficiency() -> float:
+	var b: Dictionary = smithy()
+	return efficiency(b) if not b.is_empty() else 0.0
+
+
+## 지금 만들 수 있는 장비 (대장간 제작, 재질 단계 ≤ 영지 단계)
+func craft_recipes() -> Array[EquipmentData]:
+	var list: Array[EquipmentData] = []
+	for file_name in DirAccess.get_files_at("res://data/equipment/"):
+		var path: String = "res://data/equipment/" + file_name.trim_suffix(".remap")
+		if path.ends_with(".tres"):
+			var data: EquipmentData = load(path)
+			if data.source == "smithy" and data.tier <= stage:
+				list.append(data)
+	list.sort_custom(func(a: EquipmentData, b: EquipmentData) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.id < b.id))
+	return list
+
+
+## 제작 등급: 볼크(대장장이)가 대장간에 있으면 고급, 8레벨↑이면 희귀 (equipment.md 4장)
+func craft_grade() -> BattleTypes.Grade:
+	var b: Dictionary = smithy()
+	if b.is_empty() or b.assigned != "blacksmith":
+		return BattleTypes.Grade.COMMON
+	return BattleTypes.Grade.RARE if companions.get("blacksmith", {}).get("level", 1) >= rules.smithy_rare_level else BattleTypes.Grade.UNCOMMON
+
+
+func craft_cost(data: EquipmentData) -> Dictionary:
+	var discount: float = 0.9 if smithy_efficiency() >= rules.smithy_bonus_eff[1] else 1.0
+	var materials: Dictionary = {}
+	for item: String in data.cost_materials:
+		materials[item] = ceili(data.cost_materials[item] * discount)
+	return {"gold": data.cost_gold, "items": materials}
+
+
+func max_orders() -> int:
+	return 2 if smithy_efficiency() >= rules.smithy_bonus_eff[1] else 1
+
+
+func craft_block_reason(data: EquipmentData) -> String:
+	if smithy().is_empty():
+		return "대장간이 필요"
+	if orders.size() >= max_orders():
+		return "오늘 주문은 %d개까지" % max_orders()
+	var cost: Dictionary = craft_cost(data)
+	if gold < cost.gold:
+		return "금화 부족"
+	for item: String in cost["items"]:
+		if items.get(item, 0) < cost["items"][item]:
+			return "재료 부족 (%s)" % item
+	return ""
+
+
+## 제작 주문: 비용을 내고 오늘 낮이 끝나면 완성
+func order_craft(data: EquipmentData) -> bool:
+	if craft_block_reason(data) != "":
+		return false
+	var cost: Dictionary = craft_cost(data)
+	gold -= cost.gold
+	for item: String in cost["items"]:
+		items[item] -= cost["items"][item]
+	orders.append({"id": data.id, "grade": craft_grade()})
+	return true
+
+
 ## 채집 구역으로 정하기/풀기. 숲·바위·약초밭·버섯 동굴만. 바꿨으면 ""
 func toggle_gather_zone(pos: Vector2i) -> String:
 	var key: String = _key(pos)
@@ -463,6 +542,19 @@ func advance_day() -> Array[String]:
 			change = rules.fatigue_lodging
 			lodging_left -= 1
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
+	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
+	var smithy_eff: float = smithy_efficiency()
+	for order in orders:
+		var grade: int = order.grade
+		var label: String = ""
+		if rng.randf() < smithy_eff * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
+			grade += 1
+			label = "명품"
+			report.append("대성공! 볼크가 오늘은 망치를 사랑스럽게 내려쳤습니다. (명품)")
+		finished_gear.append({"id": order.id, "grade": grade, "label": label})
+		var data: EquipmentData = load("res://data/equipment/%s.tres" % order.id)
+		report.append("대장간: %s%s 완성" % ["명품 " if label != "" else "", data.display_name])
+	orders.clear()
 	# 7. 업그레이드 완료
 	for b in buildings:
 		if b.get("upgrading", false):
@@ -521,6 +613,7 @@ func to_dict() -> Dictionary:
 		"residents": residents, "happiness": happiness, "fear": fear, "items": items.duplicate(),
 		"buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
+		"orders": orders.duplicate(true),
 	}
 
 
@@ -535,6 +628,11 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false))})
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
+	t.items.clear()
+	for key: String in d.get("items", {}):
+		t.items[key] = int(d.items[key])
+	for order: Dictionary in d.get("orders", []):
+		t.orders.append({"id": order.id, "grade": int(order.grade)})
 	for key in d.get("gather_zones", []):
 		t.gather_zones.append(String(key))
 	for key in d.get("fear_applied", []):

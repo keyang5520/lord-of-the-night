@@ -11,6 +11,9 @@ extends Resource
 @export var start_happiness: int = 50
 @export var start_fear: int = 0
 
+## 시작 재료 (임시값): 볼크가 가진 고철 = 철광석 4 (equipment.md 6장 "1단계는 볼크의 고철로 대체")
+@export var start_items: Dictionary = {"iron_ore": 4}
+
 @export_group("땅")
 ## 개간 비용 (금화)과 얻는 자재 (economy.md: 숲 +3, 바위 +5)
 @export var clear_forest_gold: int = 5
@@ -58,6 +61,23 @@ extends Resource
 @export var gather_mushroom: int = 1
 ## 공포 N↑이면 버섯 동굴에서 피버섯 (피 +2)
 @export var blood_mushroom_fear: int = 60
+
+@export_group("대장간 (equipment.md, buildings.md 7-2)")
+## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p
+@export var enhance_chance: Array[float] = [0.95, 0.85, 0.75, 0.65, 0.55]
+@export var enhance_fail_bonus: float = 0.1
+@export var enhance_max: int = 5
+## 강화 금화 = 현재 강화 × N, 강화석 1
+@export var enhance_gold_per_plus: int = 20
+## 대장간 효율 120%↑ +5%p, 150%↑ +10%p / 150%↑ 하루 주문 2개·재료 -10%
+@export var smithy_bonus_eff: Array[float] = [1.2, 1.5]
+@export var smithy_bonus_chance: Array[float] = [0.05, 0.1]
+## 속성 부여는 +N부터
+@export var element_min_plus: int = 3
+## 속성 재료 (equipment.md 5장): 화염 잔불의 핵, 냉기 서리 수정, 은 은 조각, 어둠 피 30
+@export var element_costs: Dictionary = {"fire": "ember_core:1", "ice": "frost_crystal:1", "silver": "silver_shard:1", "dark": "blood:30"}
+## 볼크 N레벨 이상이 대장간에 있으면 희귀 제작
+@export var smithy_rare_level: int = 8
 
 @export_group("배치 효율 (territory.md 4장)")
 @export var eff_any_talent: float = 0.2

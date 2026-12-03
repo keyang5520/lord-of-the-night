@@ -12,6 +12,10 @@ extends Resource
 @export var defense: int = 0
 ## 직업 id (companions.csv의 job: warrior, archer …). 영주·적은 빈 값
 @export var job: String = ""
+## 매 턴 시작에 잃는 최대 HP % (은 무기를 쥔 영주, equipment.md 5장)
+@export var self_damage_pct: int = 0
+## 장신구 효과 id (equipment.csv의 option): holy_damage_cut_20 …
+@export var gear_options: PackedStringArray = []
 ## 영지 적성 S~C (companions.csv, 맞는 건물에 배치할 때 효율 보너스). 영주·적은 빈 값
 @export var territory_aptitude: String = ""
 ## 레벨 (at_level()로 만든 사본만 2 이상)

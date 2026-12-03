@@ -19,6 +19,8 @@ func _init() -> void:
 	_run("업그레이드·생산 증가", _test_upgrade)
 	_run("채집 구역·일꾼 나눔", _test_gather)
 	_run("밤 보너스 → 전투·런", _test_night_bonuses)
+	_run("장비: 장착·능력치", _test_gear_equip)
+	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -346,3 +348,86 @@ func _test_night_bonuses() -> void:
 	run.depart()
 	_check(run.fatigue.blacksmith == 15, "숙소 2레벨: 출정 피로 15")
 	_check(is_equal_approx(run.enemy_sight_scale(), 0.9), "사냥막 2레벨: 적 시야 ×0.9")
+
+
+func _field_run() -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	run.territory.rng.seed = 5
+	run.rng.seed = 5
+	return run
+
+
+func _test_gear_equip() -> void:
+	var run := _field_run()
+	var blade := run.add_gear("iron_blade")
+	var bow := run.add_gear("iron_bow")
+	var plate := run.add_gear("iron_plate")
+	var leather := run.add_gear("leather_armor")
+	_check(run.equip_block_reason("lord", blade) == "" and run.equip_block_reason("hunter", blade) == "무기군이 다름", "철 칼: 영주는 됨, 리라(궁수)는 무기군이 다름")
+	_check(run.equip_block_reason("hunter", bow) == "" and run.equip_block_reason("hunter", plate) != "", "리라: 활은 됨, 무거운 갑옷은 안 됨")
+	_check(run.equip("lord", blade.uid) and run.equip("lord", plate.uid) and run.equip("blacksmith", leather.uid), "영주 칼·판갑, 볼크 가죽 갑옷")
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var lord: UnitData = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
+	var base: UnitData = load("res://data/units/lord.tres")
+	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp + 10 and lord.defense == base.defense + 2, "영주: 공격 +3, HP +10, 방어 +2")
+	run.equip("blacksmith", plate.uid)
+	_check(run.equipped_gear("lord", "armor").is_empty() and run.equipped_gear("blacksmith", "armor").uid == plate.uid, "다른 사람이 끼면 원래 주인에게서 벗겨짐")
+	blade.plus = 3
+	blade.element = "silver"
+	lord = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
+	_check(lord.attack == base.attack + 6 and lord.basic_attack.element == BattleTypes.Element.SILVER and lord.self_damage_pct == 2, "+3 은 칼: 공격 +6, 기본 공격 은 속성, 영주는 매 턴 HP 2%")
+	var logic := BattleLogic.from_encounter(encounter, run)
+	var lord_unit: BattleUnit = logic.get_lord()
+	logic.next_side()
+	_check(lord_unit.hp == lord_unit.data.max_hp - floori(lord_unit.data.max_hp * 0.02), "전투: 영주 턴 시작마다 은이 손을 태움")
+
+
+func _test_gear_smithy() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")
+	_check(t.craft_block_reason(blade) == "대장간이 필요", "대장간이 없으면 제작 불가")
+	t.gold += 200
+	t.material += 100
+	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(12, 7), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	_check(t.items.get("iron_ore") == 4 and t.craft_recipes().size() == 5, "볼크의 고철 = 철광석 4, 1단계 제작 목록 5종 (철 무기 3·갑옷 2)")
+	_check(t.order_craft(blade) and t.items.iron_ore == 2 and t.gold == 260 - 40, "철 칼 주문: 금화 40 + 철광석 2")
+	_check(t.craft_block_reason(load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
+	t.rules = t.rules.duplicate()
+	t.rules.critical_per_efficiency = 0.0
+	run.run_day()
+	_check(run.gear.size() == 1 and run.gear[0].id == "iron_blade" and run.gear[0].grade == BattleTypes.Grade.COMMON, "낮이 지나면 일반 철 칼 완성")
+	run.sync_companions_to_territory()
+	t.assign("blacksmith", t.smithy().uid)
+	_check(t.craft_grade() == BattleTypes.Grade.UNCOMMON, "볼크 배치: 고급 제작")
+	t.companions.blacksmith.level = 8
+	_check(t.craft_grade() == BattleTypes.Grade.RARE, "볼크 8레벨: 희귀 제작")
+
+	var g: Dictionary = run.gear[0]
+	_check(run.enhance_block_reason(g) == "강화석 부족", "강화석이 있어야 강화")
+	t.items["temper_stone"] = 10
+	t.companions.blacksmith.fatigue = 0
+	var eff: float = t.smithy_efficiency()
+	_check(eff >= 1.5 and is_equal_approx(run.enhance_chance(g), 1.0), "볼크(영지 S) 배치 효율 %d%% → 강화 확률 95%% + 10%%p" % roundi(eff * 100))
+	run.unequip("x", "")
+	t.unassign("blacksmith")
+	run.enhance(g.uid)
+	_check(g.plus == 1 and t.items.temper_stone == 9, "+0 → +1 (강화석 1, 금화 0)")
+	g.plus = 4
+	var fails: int = 0
+	for i in 8:
+		var result: String = run.enhance(g.uid)
+		if result.begins_with("강화 실패"):
+			fails += 1
+		if g.plus == 5:
+			break
+	_check(g.plus == 5, "+4 → +5 (55%%, 실패 보정으로 결국 성공, 실패 %d번)" % fails)
+	_check(run.enhance_block_reason(g) == "최대 +5", "최대 +5")
+	_check(run.element_block_reason(g, "dark") == "피 30 필요", "어둠 속성: 피 30 필요 (피 %d)" % t.blood)
+	t.blood = 50
+	_check(run.element_block_reason(g, "dark") == "" and run.add_element(g.uid, "dark") and g.element == "dark", "+3 이상: 어둠 속성 (피 30)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.gear[0].plus == 5 and copy.gear[0].element == "dark", "저장 → 불러오기: 장비")

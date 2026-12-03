@@ -923,6 +923,10 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 		message.emit("%s: 기절해서 움직이지 못한다" % unit.get_display_name())
 		return
 
+	if unit.data.self_damage_pct > 0:
+		var burn: int = maxi(floori(unit.data.max_hp * unit.data.self_damage_pct / 100.0), 1)
+		unit.hp = maxi(unit.hp - burn, 1)
+		message.emit("%s: 은이 손을 태운다 (HP -%d)" % [unit.get_display_name(), burn])
 	unit.ap = unit.data.max_ap + unit.ap_carry
 	unit.ap_carry = 0
 	if unit.has_status(BattleTypes.Status.AP_DOWN):
