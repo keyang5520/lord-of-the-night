@@ -131,6 +131,9 @@ func _show_main_menu() -> void:
 	_add_button("스킬 ▸", "" if not _actor.data.skills.is_empty() else "없음", "", _show_skill_menu)
 	_add_button("방어 ·%d" % rules.ap_defend, _logic.defend_block_reason(_actor),
 		"다음 내 턴 시작까지 받는 피해 50% 감소. 한 턴에 1번", _choose_defend)
+	if _logic.can_counter_job(_actor):
+		_add_button("반격 ·%d" % rules.ap_counter, _logic.counter_block_reason(_actor),
+			"반격 자세: 이 캐릭터는 이번 턴 행동 끝. 적 턴에 처음 때린 적에게 기본 공격 1번 (원거리여도). 방어와 같은 턴 불가", _choose_counter)
 	_add_button("아이템 ▸", "" if _actor.ap >= rules.ap_item else "행동력 부족", "", _show_item_menu)
 	_add_button("자리 바꾸기 ·%d" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else "행동력 부족",
 		"인접한 칸으로 이동 (아군이 있으면 맞바꿈)", _choose_swap)
@@ -172,6 +175,11 @@ func _choose_skill(skill: SkillData) -> void:
 
 func _choose_defend() -> void:
 	_logic.defend(_actor)
+	_after_player_action()
+
+
+func _choose_counter() -> void:
+	_logic.counter_stance(_actor)
 	_after_player_action()
 
 

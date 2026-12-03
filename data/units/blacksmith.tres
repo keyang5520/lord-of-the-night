@@ -15,6 +15,7 @@ max_hp = 140
 max_mp = 30
 attack = 14
 defense = 6
+job = "warrior"
 max_ap = 3
 basic_attack = ExtResource("1_ig0gb")
 skills = Array[ExtResource("3_bixgt")]([ExtResource("4_gdlvi"), ExtResource("5_0i5o0")])

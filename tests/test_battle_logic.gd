@@ -13,6 +13,7 @@ func _init() -> void:
 	_run("행동력과 이월", _test_ap_and_carry)
 	_run("방어", _test_defend)
 	_run("피해 공식", _test_damage_formula)
+	_run("반격", _test_counter)
 	_run("근접은 앞줄만", _test_melee_targets)
 	_run("라운드 끝에 앞으로 나옴", _test_pull_forward_at_round_end)
 	_run("비틀거림 → 방어·피의 갑옷 풀림", _test_stagger)
@@ -180,6 +181,35 @@ func _test_damage_formula() -> void:
 	logic.units.append(flea)
 	logic.use_skill(flea, flea.data.basic_attack, tank)
 	_check(tank.hp == 440, "최소 1")
+
+
+func _test_counter() -> void:
+	var volk := _unit(P, 0, _data("볼크", 200, 20, 0, {"job": "warrior"}))
+	var lira := _unit(P, 3, _data("리라", 100, 10, 0, {"job": "archer"}))
+	var lord := _unit(P, 1, _data("영주", 100, 10, 0, {"is_lord": true}))
+	var foe := _unit(E, 0, _data("적", 500, 10, 0))
+	var archer := _unit(E, 3, _data("적 궁수", 500, 10, 0))
+	var logic := _logic([volk, lira, lord, foe, archer])
+	logic.next_side()
+	_check(logic.counter_block_reason(lira) == "반격할 수 없는 직업", "궁수는 반격 불가")
+	_check(logic.counter_block_reason(lord) == "반격할 수 없는 직업", "영주도 반격 직업 아님")
+	logic.counter_stance(volk)
+	_check(volk.countering and volk.ap == 0 and not logic.get_ready_allies().has(volk), "반격 자세 → 이번 턴 행동 끝")
+	_check(volk.ap_carry == 1, "남은 행동력 2 중 1 이월 (턴 종료처럼)")
+	logic.next_side()  # 적 턴
+	_check(volk.ap == 0 and volk.ap_carry == 1, "적 턴에도 이월 1 유지")
+	var ranged := _skill({"reach": BattleTypes.Reach.RANGED})
+	logic.use_skill(archer, ranged, volk)
+	_check(volk.hp == 190 and archer.hp == 480, "원거리로 때린 뒷줄 적에게도 반격 (기본 공격 20)")
+	logic.use_skill(foe, foe.data.basic_attack, volk)
+	_check(volk.hp == 180 and foe.hp == 500 and not volk.countering, "반격은 처음 때린 적에게 1번만")
+	logic.next_side()
+	_check(volk.ap == 4 and not volk.countering, "다음 내 턴: 반격 풀림, 행동력 3 + 이월 1")
+
+	logic.defend(volk)
+	_check(logic.counter_block_reason(volk) == "방어한 턴엔 불가", "방어와 같은 턴 불가")
+	volk.slot = 4
+	_check(logic.counter_block_reason(volk) == "앞줄에서만", "뒷줄에선 불가")
 
 
 func _test_melee_targets() -> void:

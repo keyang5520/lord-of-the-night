@@ -71,6 +71,8 @@ const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "re
 
 var _errors: int = 0
 var _skills: Dictionary = {}
+## companions.csv의 id → job (units.csv의 동료에 붙인다)
+var _jobs: Dictionary = {}
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -95,6 +97,8 @@ func _build_all() -> void:
 	_make_basic_attacks()
 	for row in _read_csv("skills.csv"):
 		_make_skill(row)
+	for row in _read_csv("companions.csv"):
+		_jobs[row.id] = row.job
 	for row in _read_csv("units.csv"):
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
@@ -301,6 +305,11 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	else:
 		unit.is_lord = row.type == "lord"
 		unit.max_mp = COMPANION_MAX_MP if row.type == "companion" else 0
+		if row.type == "companion":
+			if _jobs.has(row.id):
+				unit.job = _jobs[row.id]
+			else:
+				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)
 
 

@@ -23,6 +23,8 @@ var defending: bool = false
 var defended_this_turn: bool = false
 ## 다음 내 턴 시작까지 받는 피해 -N% (피의 갑옷). 방어와 곱으로 겹친다
 var damage_cut: int = 0
+## 반격 자세: 다음 내 턴 시작까지, 처음 때린 적에게 기본 공격 1번
+var countering: bool = false
 ## 다음 내 턴 시작까지 모든 공격 회피 (박쥐로 변신)
 var evading: bool = false
 ## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
@@ -107,6 +109,7 @@ func leave_field() -> void:
 	ap = 0
 	defending = false
 	damage_cut = 0
+	countering = false
 	evading = false
 	covering = null
 	staggered = false

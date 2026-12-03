@@ -276,6 +276,23 @@ func defend_block_reason(actor: BattleUnit) -> String:
 	return ""
 
 
+## 반격 자세 (battle.md 4장): 전사·버서커·수인, 앞줄, 방어와 같은 턴 불가
+func can_counter_job(actor: BattleUnit) -> bool:
+	return rules.counter_jobs.has(actor.data.job)
+
+
+func counter_block_reason(actor: BattleUnit) -> String:
+	if not can_counter_job(actor):
+		return "반격할 수 없는 직업"
+	if not actor.is_front():
+		return "앞줄에서만"
+	if actor.ap < rules.ap_counter:
+		return "행동력 부족"
+	if actor.defended_this_turn:
+		return "방어한 턴엔 불가"
+	return ""
+
+
 func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
 	if item.lord_only and not actor.data.is_lord:
 		return "영주 전용"
@@ -339,6 +356,8 @@ func use_skill(actor: BattleUnit, skill: SkillData, target: BattleUnit = null) -
 				_apply_effect(actor, skill, target)
 		BattleTypes.Target.ENEMY_ALL:
 			for foe in foes_of(actor):
+				if not actor.is_active():
+					break  # 반격에 쓰러졌다
 				_hit(actor, skill, foe)
 		BattleTypes.Target.ALLY_ONE:
 			_apply_effect(actor, skill, target)
@@ -352,6 +371,16 @@ func defend(actor: BattleUnit) -> void:
 	actor.defending = true
 	actor.defended_this_turn = true
 	message.emit("%s: 방어 태세" % actor.get_display_name())
+	changed.emit()
+
+
+## 반격 자세를 잡으면 이 캐릭터는 이번 턴 행동 끝. 남은 행동력은 턴 종료처럼 1까지 이월
+func counter_stance(actor: BattleUnit) -> void:
+	actor.ap -= rules.ap_counter
+	actor.countering = true
+	actor.ap_carry = mini(actor.ap, rules.ap_carry_max)
+	actor.ap = 0
+	message.emit("%s: 반격 자세 (처음 때린 적에게 되받아친다)" % actor.get_display_name())
 	changed.emit()
 
 
@@ -483,6 +512,7 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 	unit.defending = false
 	unit.defended_this_turn = false
 	unit.damage_cut = 0
+	unit.countering = false
 	unit.evading = false
 	unit.covering = null
 	unit.staggered = false
@@ -512,11 +542,12 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 
 
 ## 진영 턴 끝: 캐릭터마다 남은 행동력을 상한까지 다음 턴으로 넘기고, 턴 끝 상태이상을 줄인다
+## (반격 자세처럼 턴 중에 이미 이월을 정한 경우 그 값에 더한다)
 func _end_side(team: BattleUnit.Team) -> void:
 	for unit in units:
 		if unit.team != team or not unit.is_active():
 			continue
-		unit.ap_carry = mini(unit.ap, rules.ap_carry_max)
+		unit.ap_carry = mini(unit.ap_carry + unit.ap, rules.ap_carry_max)
 		unit.ap = 0
 		unit.tick_status(BattleTypes.Status.CHARM)
 		unit.tick_status(BattleTypes.Status.WEAKEN)
@@ -540,8 +571,9 @@ func _pull_forward(team: BattleUnit.Team) -> void:
 
 # ── 피해·효과 ─────────────────────────────────────────
 
-func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
-	var victim: BattleUnit = _cover_for(target)
+## is_counter: 반격으로 때리는 중 (수호에 막히지 않고, 반격을 다시 부르지 않는다)
+func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter: bool = false) -> void:
+	var victim: BattleUnit = target if is_counter else _cover_for(target)
 	if victim != target:
 		message.emit("%s %s 대신 막아섰다!" % [BattleTypes.josa(victim.get_display_name(), "이", "가"), target.get_display_name()])
 	if victim.evading:
@@ -578,7 +610,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
 
-	var line: String = "%s → %s %d 피해" % [attacker.get_display_name(), victim.get_display_name(), damage]
+	var line: String = "%s%s → %s %d 피해" % ["반격! " if is_counter else "", attacker.get_display_name(), victim.get_display_name(), damage]
 	if not notes.is_empty():
 		line += " (%s)" % ", ".join(notes)
 	message.emit(line)
@@ -595,6 +627,11 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit) -> void:
 	if weak:
 		_stagger(victim)
 	_apply_on_hit_status(skill, victim)
+
+	# 반격: 이 캐릭터를 처음 때린 적에게 1번 (원거리여도). 피해 = 기본 공격
+	if not is_counter and victim.countering and victim.team != attacker.team and attacker.is_active():
+		victim.countering = false
+		_hit(victim, victim.data.basic_attack, attacker, true)
 
 
 func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:

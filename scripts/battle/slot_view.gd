@@ -99,6 +99,8 @@ func _status_line() -> String:
 		tags.append("방어")
 	if unit.damage_cut > 0:
 		tags.append("피의갑옷")
+	if unit.countering:
+		tags.append("반격")
 	if unit.evading:
 		tags.append("회피")
 	if unit.staggered:

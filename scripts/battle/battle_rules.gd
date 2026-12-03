@@ -10,6 +10,9 @@ extends Resource
 @export var ap_item: int = 1
 @export var ap_swap: int = 1
 @export var ap_subdue: int = 1
+@export var ap_counter: int = 1
+## 반격 자세를 잡을 수 있는 직업 (battle.md 4장: 전사·버서커·수인)
+@export var counter_jobs: PackedStringArray = ["warrior", "berserker", "beast"]
 
 @export_group("피해")
 ## 피해 = max(공격력 × 배율 × 랜덤(1 ± variance) × 약점·치명타 − 방어력, 그 값 × min_damage_ratio) × 방어·피해 감소
