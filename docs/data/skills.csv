@@ -21,3 +21,4 @@ silver_axe,은 도끼,enemy,,passive,on_attack,lord,,self,any,self,0,none,0,0,no
 ash_fur,잿빛 털,enemy,,passive,always,,,self,any,self,0,none,0,0,none,immune:bleed,,,,,,,,출혈에 걸리지 않음
 hunger,굶주림,enemy,,passive,target_has,bleed,,self,any,self,0,none,0,0,none,drain,30,,,,,,,잿빛 송곳니 HP 50% 이하. 출혈 걸린 대상을 때리면 준 피해의 30% 흡혈
 ash_enrage,광폭화: 무리 부르기,enemy,,passive,round_from,15,,self,any,self,0,none,0,0,none,summon:wolf,4,,,,,,,15라운드부터 매 라운드 늑대 1마리 (자리가 있으면)
+ap_loan,행동력 대출,buffer,common,unique_skill,,,,ally_one,any,self,1,mp,10,0,none,ap_up:no_cap,2,,,ap_down:self,1,,,"핀치 고유. 다른 아군 행동력 +2 (턴당 +1 제한 예외), 핀치는 다음 턴 행동력 -1 (이자)"

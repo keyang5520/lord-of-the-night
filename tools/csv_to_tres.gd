@@ -17,6 +17,7 @@ const COLORS: Dictionary = {
 	"lord": Color(0.6, 0.1, 0.25),
 	"blacksmith": Color(0.45, 0.4, 0.35),
 	"hunter": Color(0.3, 0.5, 0.3),
+	"tax_officer": Color(0.75, 0.65, 0.3),
 	"wolf": Color(0.45, 0.45, 0.5),
 	"bandit": Color(0.55, 0.4, 0.2),
 	"priest": Color(0.85, 0.8, 0.55),
@@ -403,6 +404,10 @@ func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 	e.param = param
 	if id in PARAM_REQUIRED and param == "":
 		_error("스킬 %s: 효과 '%s'는 '%s:대상' 형식이어야 함" % [row.id, id, id])
+	if not id in PARAM_REQUIRED and not param in ["", "self", "no_cap"]:
+		_error("스킬 %s: 효과 '%s'의 param은 self(쓴 사람에게) 또는 no_cap(행동력 +의 턴당 제한 무시)만" % [row.id, id])
+	if param == "no_cap" and id != "ap_up":
+		_error("스킬 %s: no_cap은 ap_up에만" % row.id)
 	if id == "immune" and not BattleTypes.STATUS_IDS.has(param):
 		_error("스킬 %s: immune — 모르는 상태 '%s'" % [row.id, param])
 	if id == "element" and not ELEMENTS.has(param):
@@ -542,9 +547,9 @@ func _describe_effect(e: SkillEffect) -> String:
 		BattleTypes.Effect.ARMOR_BREAK:
 			return "방어 깨기 %d턴 (방어력 -%d)" % [turns, value]
 		BattleTypes.Effect.AP_DOWN:
-			return "다음 턴 행동력 -%d" % value
+			return ("자신 " if e.param == "self" else "") + "다음 턴 행동력 -%d" % value
 		BattleTypes.Effect.AP_UP:
-			return "이번 턴 행동력 +%d (턴당 +1까지)" % value
+			return "이번 턴 행동력 +%d%s" % [value, " (턴당 제한 없음)" if e.param == "no_cap" else " (턴당 +1까지)"]
 		BattleTypes.Effect.ATK_UP:
 			return "공격력 +%d%% %d턴" % [value, turns]
 		BattleTypes.Effect.DEF_UP:

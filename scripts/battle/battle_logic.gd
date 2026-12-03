@@ -280,7 +280,8 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 			return foes
 		BattleTypes.Target.ALLY_ONE:
 			var allies: Array[BattleUnit] = allies_of(actor)
-			if skill.has_effect(BattleTypes.Effect.COVER):
+			# 수호·행동력 주기는 다른 아군에게만
+			if skill.has_effect(BattleTypes.Effect.COVER) or skill.has_effect(BattleTypes.Effect.AP_UP):
 				allies.erase(actor)
 			return allies
 		BattleTypes.Target.ALLY_ALL:
@@ -986,7 +987,8 @@ func _apply_effects(actor: BattleUnit, skill: SkillData, target: BattleUnit) -> 
 		if rng.randf() >= e.chance:
 			message.emit("%s: 「%s」 효과가 듣지 않았다" % [actor.get_display_name(), skill.display_name])
 			continue
-		_apply_effect(actor, e, target)
+		# param "self": 이 효과만 쓴 사람에게 (행동력 대출의 이자 등)
+		_apply_effect(actor, e, actor if e.param == "self" else target)
 
 
 func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> void:
@@ -1005,7 +1007,9 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 			target.evade_charges = 1
 			message.emit("%s: 다음 공격 1번 회피" % target.get_display_name())
 		BattleTypes.Effect.AP_UP:
-			var gain: int = mini(e.value, rules.ap_up_per_turn_max - target.ap_up_this_turn)
+			# 한 캐릭터당 턴당 +1까지. no_cap이면 예외 (행동력 대출, skill-cards.md 3장)
+			var room: int = 99 if e.param == "no_cap" else rules.ap_up_per_turn_max - target.ap_up_this_turn
+			var gain: int = mini(e.value, room)
 			if gain <= 0:
 				message.emit("%s: 이번 턴엔 행동력을 더 받을 수 없다" % target.get_display_name())
 			else:

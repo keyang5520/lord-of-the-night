@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_rtio4"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_bao8q"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_jjlo2"]
+[ext_resource type="Resource" path="res://data/skills/ap_loan.tres" id="4_tcb4a"]
+
+[resource]
+script = ExtResource("3_jjlo2")
+id = "tax_officer"
+display_name = "핀치"
+color = Color(0.75, 0.65, 0.3, 1)
+max_hp = 75
+max_mp = 50
+attack = 10
+defense = 1
+job = "buffer"
+max_ap = 3
+basic_attack = ExtResource("1_rtio4")
+skills = Array[ExtResource("2_bao8q")]([ExtResource("4_tcb4a")])
+reward_items = PackedStringArray()

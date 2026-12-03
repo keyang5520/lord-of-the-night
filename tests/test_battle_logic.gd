@@ -27,6 +27,7 @@ func _init() -> void:
 	_run("부품: 공격↑·방어↑", _test_atk_def_up)
 	_run("부품: 행동력 ±", _test_ap_up_down)
 	_run("부품: 도발", _test_taunt)
+	_run("핀치: 행동력 대출", _test_ap_loan)
 	_run("부품: 재생", _test_regen)
 	_run("매혹", _test_charm)
 	_run("회피·수호", _test_evade_and_cover)
@@ -489,6 +490,30 @@ func _test_ap_up_down() -> void:
 	_check(foe.ap == 2 and not foe.has_status(BattleTypes.Status.AP_DOWN), "행동력 -1: 적 다음 턴 3 → 2, 한 번 쓰고 사라짐")
 
 
+func _test_ap_loan() -> void:
+	var encounter: EncounterData = load("res://data/encounters/stage1_06.tres")
+	var logic := BattleLogic.from_encounter(encounter)
+	logic.rng.seed = 1
+	var pinch: BattleUnit = null
+	for unit in logic.units:
+		if unit.data.id == "tax_officer":
+			pinch = unit
+	_check(pinch != null and pinch.slot == 4 and pinch.data.job == "buffer", "전투 6: 핀치가 뒷줄에 합류 (4인 파티)")
+	logic.next_side()  # 기습: 적 턴부터
+	logic.next_side()  # 아군 턴
+	var lord: BattleUnit = logic.get_lord()
+	var loan: SkillData = pinch.data.skills[0]
+	_check(not logic.get_skill_targets(pinch, loan).has(pinch), "자기 자신에겐 못 빌려줌")
+	var before: int = lord.ap
+	logic.use_skill(pinch, loan, lord)
+	_check(lord.ap == before + 2, "행동력 대출: +2 (턴당 +1 제한 예외)")
+	_check(pinch.has_status(BattleTypes.Status.AP_DOWN), "이자: 핀치에게 행동력 -1")
+	pinch.ap = 0  # 남은 행동력 이월 없이 비교
+	logic.next_side()
+	logic.next_side()
+	_check(pinch.ap == 2 and not pinch.has_status(BattleTypes.Status.AP_DOWN), "다음 아군 턴 핀치 행동력 3 − 1 = 2 (%d)" % pinch.ap)
+
+
 func _test_taunt() -> void:
 	var volk := _unit(P, 1, _data("볼크", 200, 5, 0))
 	var lord := _unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true}))
@@ -838,7 +863,7 @@ func _test_josa() -> void:
 
 ## 실제 data/ 전투 6개(battle.md 12장)를 양쪽 다 AI로 싸워서 끝나는지 본다 (밸런스 감 잡기용)
 func _test_auto_battle_with_real_data() -> void:
-	var expected: Array = [[2, 1], [2, 2], [2, 2], [3, 2], [3, 2], [3, 4], [3, 5], [3, 3]]
+	var expected: Array = [[2, 1], [2, 2], [2, 2], [3, 2], [3, 3], [4, 4], [3, 5], [3, 3]]
 	for i in expected.size():
 		var encounter: EncounterData = load("res://data/encounters/stage1_%02d.tres" % (i + 1))
 		var sizes_ok: bool = encounter != null and encounter.party.size() == expected[i][0] and encounter.enemies.size() == expected[i][1]
