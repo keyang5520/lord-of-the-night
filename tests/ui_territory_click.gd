@@ -103,6 +103,12 @@ func _run() -> void:
 	var grid: Control = scene._grid
 	var bar: Control = scene._bar
 	var hud: TerritoryHud = scene._hud
+	# 접힘 기억(user://territory_ui.cfg)이 지난 실행에 따라 다르지 않게: 할 일·기록 펼침, 일자리 목록 접힘
+	scene._set_pref("todo_open", true)
+	scene._set_pref("log_open", true)
+	scene._set_pref("jobs_open", false)
+	scene._refresh()
+	await process_frame
 	var cs: float = grid.cell_size()
 	print("[영지 화면 클릭]  칸 %d픽셀, 도구 바 x %d~%d y %d~%d" % [cs, bar.global_position.x, bar.global_position.x + bar.size.x, bar.global_position.y, bar.global_position.y + bar.size.y])
 	_check(scene._report_box.visible, "0일 오프닝 창이 뜸")
@@ -123,7 +129,9 @@ func _run() -> void:
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var corners: Array = [Vector2.ZERO, Vector2(20, 0), Vector2(20, 20), Vector2(0, 20)].map(func(c: Vector2) -> Vector2: return _cell(grid, c))
 	_check(corners.all(func(c: Vector2) -> bool: return Rect2(Vector2.ZERO, Vector2(1152, 648)).has_point(c)), "처음엔 분지 전체가 보임 (마름모 네 꼭짓점 %s)" % [corners])
-	_check(is_equal_approx(grid.cell_to_screen(Vector2(1, 0)).y - grid.cell_to_screen(Vector2.ZERO).y, grid.cell_size() / 2.0), "쿼터뷰 2:1 (C-007): 칸 한 줄 = 반 너비 × ½ 아래로")
+	var step_x: Vector2 = grid.cell_to_screen(Vector2(1, 0)) - grid.cell_to_screen(Vector2.ZERO)
+	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
+	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
 	_check(_rect(hud._log_button.get_parent().get_parent()).end.x <= _rect(bar).position.x, "④ 사건 기록과 ⑥ 도구 바가 안 겹침")
 	_check(_rect(people).position.x < _rect(hud._cells.blood.panel).position.x and _rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "① 하인 | ② 자원 | ③ 시간 순서")
 	_check(_find_button(bar, "낮 시작") == null, "「낮 시작」 버튼 없음")
@@ -228,6 +236,30 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
 	_check(scene._selected_uid == scene._t.buildings[0].uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
+	# 가려진 뒤쪽 고르기 (C-008 2장): 앞(아래 줄) 주거지 그림이 뒤 주거지의 아래 줄을 덮음
+	print("[가려진 뒤쪽 고르기]")
+	var back: Dictionary = scene._t.buildings[0]  # (12, 7) 2×2
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "house", "pos": back.pos + Vector2i(0, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.next_uid += 1
+	var front: Dictionary = scene._t.buildings[-1]
+	scene._selected_uid = 0
+	scene._refresh()
+	await process_frame
+	var under: Vector2 = _cell(grid, Vector2(back.pos) + Vector2(1.0, 1.85))  # 뒤 주거지 바닥 맨 아래 줄
+	var covering: Array = grid.sprites.filter(func(s: Dictionary) -> bool: return s.cell == front.pos and (s.rect as Rect2).has_point(under - grid.global_position))
+	_check(not covering.is_empty(), "앞 주거지 그림이 뒤 주거지 아래 줄을 덮음")
+	await _click(under)
+	_check(scene._selected_uid == back.uid, "덮인 자리를 눌러도 커서 아래 바닥 칸의 건물(뒤 주거지)이 골라짐")
+	await process_frame
+	await _click(_cell(grid, Vector2(back.pos) + Vector2(1.0, 0.5)))
+	_check(scene._selected_uid == back.uid, "뒤 주거지 윗부분 클릭 → 뒤 주거지")
+	var above_castle: Vector2 = _cell(grid, Vector2(10.0, 7.6))  # 성 바로 위 빈 땅 (성 그림이 위로 솟아 덮음)
+	_check(scene._t.building_at(Vector2i(10, 7)).is_empty() and scene._t.ground(Vector2i(10, 7)) != "C", "성 위 칸은 빈 땅")
+	await _click(above_castle)
+	_check(scene._castle_selected, "빈 땅 위로 솟은 성 그림(지붕)을 누르면 성")
+	await _key(KEY_ESCAPE)
+	scene._t.buildings.erase(front)  # 아래 사냥막 자리 (12, 10)를 비움
+	scene._refresh()
 	# 잠긴 묶음: 특수(2단계)는 흐림
 	_check(hud._group_buttons.special.modulate.a < 1.0, "잠긴 묶음 「특수」는 흐림")
 

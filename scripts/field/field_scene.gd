@@ -1,6 +1,6 @@
 extends Node2D
 ## 필드 화면 (field-play.md, screens.md ②). 규칙은 FieldLogic에 맡기고, 여기서는 그리기·입력·화면 전환만 한다.
-## 2.5D 쿼터뷰 (C-007): 칸 = 마름모 도트 타일 32×16을 2배로, 나무·벽은 위로 솟는 그림 (그림이 없으면 도형). 좌표는 IsoGrid (영지와 같은 공식).
+## 네모 칸 3/4 시점 (C-008): 칸 = 16×16 도트 타일을 2배로, 나무·벽은 앞면이 위로 솟는 그림 (그림이 없으면 도형). 좌표는 MapGrid (영지와 같은 공식).
 ## 일반 적은 안 보이고 수풀(풀 무늬 칸)을 걸으면 튀어나온다 (2026-12-04).
 ##
 ## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사(보스 앞이면 전투),
@@ -12,16 +12,16 @@ const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
 ## 마름모 반 너비·반 높이 (화면 픽셀): 도트 타일 32×16 (반 너비 16)의 2배
 const ART_SCALE: float = 2.0
-const HW: float = IsoGrid.ART_HW * ART_SCALE
-const HH: float = HW / 2.0
+## 칸 한 변 (화면 픽셀): 16×16 타일의 2배
+const CELL: float = MapGrid.ART_CELL * ART_SCALE
 ## 그리는 범위 (영주 주변 칸 수)
 const VIEW_RADIUS: int = 17
 const BLOCK_HEIGHT: float = 22.0
 ## 밤 색 (도트 타일은 낮 색이라 어둡고 푸르게)
 const NIGHT_TINT: Color = Color(0.55, 0.58, 0.78)
 ## 칸 기호 → 마름모 땅 타일 · 위로 솟는 그림 (C-007)
-const ISO_GROUND: Dictionary = {".": "dirt", "\"": "brush", "T": "forest", "#": "dirt", "~": "water", "=": "bridge"}
-const ISO_OBJECT: Dictionary = {"T": "field_tree", "#": "wall"}
+const GROUND_TILES: Dictionary = {".": "dirt", "\"": "brush", "T": "forest_floor", "#": "dirt", "~": "water", "=": "bridge"}
+const OBJECTS: Dictionary = {"T": "tree", "#": "wall"}
 
 const COLORS: Dictionary = {
 	".": Color(0.22, 0.2, 0.17),
@@ -109,7 +109,6 @@ func _process(delta: float) -> void:
 			int(Input.is_action_pressed("move_down")) - int(Input.is_action_pressed("move_up")))
 		if dir != Vector2i.ZERO:
 			_auto_path.clear()
-			# 화면이 쿼터뷰라서 키보드 방향을 지도 방향으로 돌린다 (위 = 화면 위쪽 = 지도 왼쪽 위)
 			_field.try_move(_screen_dir_to_map(dir))
 			_step_timer = _field.rules.player_step_seconds
 		elif not _auto_path.is_empty():
@@ -214,10 +213,9 @@ func _show_region_choice() -> void:
 
 # ── 이동·마우스 ───────────────────────────────────────
 
-## 키보드 4방향(+대각) → 지도 방향. 쿼터뷰에서 화면 위 = 지도 (-1, -1) 쪽
+## 키보드 4방향(+대각) → 지도 방향. 네모 칸 시점이라 그대로 (화면 위 = 지도 위, C-008)
 func _screen_dir_to_map(dir: Vector2i) -> Vector2i:
-	var map_dir := Vector2i(dir.x + dir.y, dir.y - dir.x)
-	return Vector2i(signi(map_dir.x), signi(map_dir.y))
+	return dir
 
 
 ## 땅 클릭 → 걸어가기. 지점이나 보스를 클릭하면 걸어가서 조사 (보스면 전투)
@@ -304,17 +302,18 @@ func _show_game_over() -> void:
 
 # ── 그리기 ────────────────────────────────────────────
 
-## 칸 가운데 → 화면 (IsoGrid, 필드는 정수 칸 = 마름모 가운데)
+## 칸 가운데 → 화면 (MapGrid, 필드는 정수 칸 = 칸 가운데)
 func _to_screen(tile: Vector2i) -> Vector2:
-	return IsoGrid.to_screen(Vector2(tile), HW, HH)
+	return MapGrid.to_screen(Vector2(tile), CELL)
 
 
 func _to_map(screen: Vector2) -> Vector2i:
-	return IsoGrid.to_cell_round(screen, HW, HH)
+	return MapGrid.to_cell_round(screen, CELL)
 
 
-func _diamond(center: Vector2) -> PackedVector2Array:
-	return IsoGrid.diamond(center, HW, HH)
+## 가운데가 center인 칸 하나의 사각형
+func _cell_rect(center: Vector2) -> Rect2:
+	return Rect2(center - Vector2(CELL, CELL) / 2.0, Vector2(CELL, CELL))
 
 
 func _draw() -> void:
@@ -322,43 +321,46 @@ func _draw() -> void:
 		return
 	var p: Vector2i = _field.player
 	var size: Vector2i = _field.map.size()
-	# 뒤(위)쪽 칸부터 그려야 솟은 것이 앞을 가린다: x+y가 작은 순서
-	for sum in range(p.x + p.y - VIEW_RADIUS * 2, p.x + p.y + VIEW_RADIUS * 2 + 1):
-		for x in range(p.x - VIEW_RADIUS, p.x + VIEW_RADIUS + 1):
-			var y: int = sum - x
-			if absi(y - p.y) > VIEW_RADIUS or x < 0 or y < 0 or x >= size.x or y >= size.y:
-				continue
-			_draw_tile(Vector2i(x, y))
+	# 위 줄부터 그려야 솟은 것(나무·벽)이 뒤를 가린다: 땅은 먼저 전부, 솟는 것은 줄 순서로
+	for pass_objects in [false, true]:
+		for y in range(maxi(p.y - VIEW_RADIUS, 0), mini(p.y + VIEW_RADIUS + 1, size.y)):
+			for x in range(maxi(p.x - VIEW_RADIUS, 0), mini(p.x + VIEW_RADIUS + 1, size.x)):
+				_draw_tile(Vector2i(x, y), pass_objects)
 	for enemy in _field.enemies:
 		if enemy.alive and FieldLogic._chebyshev(enemy.pos, p) <= VIEW_RADIUS:
 			_draw_enemy(enemy)
 	_draw_player()
 
 
-func _draw_tile(tile: Vector2i) -> void:
+## 칸 하나: objects = false면 땅·지점, true면 위로 솟는 나무·벽만
+func _draw_tile(tile: Vector2i, objects: bool) -> void:
 	var ch: String = _field.map.tile(tile)
 	var center: Vector2 = _to_screen(tile)
 	var color: Color = COLORS.get(ch, Color.MAGENTA)
 	var locked: bool = not _field.can_walk(tile) and FieldLogic.WALKABLE.contains(ch)
 	if locked:
 		color = color.darkened(0.6)  # 아직 열리지 않은 구역
-	var ground: Texture2D = PixelArt.iso_tile(ISO_GROUND.get(ch, "dirt"))
-	if ground != null:  # 도트 (C-007): 마름모 땅 + 솟는 나무·벽
-		var tint: Color = NIGHT_TINT.darkened(0.6) if locked else NIGHT_TINT
-		draw_texture_rect(ground, Rect2(center - Vector2(HW, HH), Vector2(HW, HH) * 2.0), false, tint)
-		var object: Texture2D = PixelArt.iso_object(ISO_OBJECT.get(ch, "")) if ISO_OBJECT.has(ch) else null
+	var tint: Color = NIGHT_TINT.darkened(0.6) if locked else NIGHT_TINT
+	var tile_name: String = GROUND_TILES.get(ch, "dirt")
+	var ground: Texture2D = PixelArt.td("tiles", tile_name) if tile_name == "forest_floor" else PixelArt.tile(tile_name)
+	if objects:  # 위로 솟는 것 (C-008): 나무는 칸 가운데 아래, 벽은 그림 아래 끝 = 칸 아래 끝
+		if not OBJECTS.has(ch):
+			return
+		var object: Texture2D = PixelArt.td_object(OBJECTS[ch])
 		if object != null:
 			var size: Vector2 = Vector2(object.get_size()) * ART_SCALE
-			var foot: float = HH * (1.0 if ch == "#" else 0.55)  # 벽은 그림 아래 꼭짓점 = 칸 아래 꼭짓점, 나무는 칸 가운데 조금 아래
+			var foot: float = CELL * (0.5 if ch == "#" else 0.4)
 			draw_texture_rect(object, Rect2(Vector2(center.x - size.x / 2.0, center.y + foot - size.y), size), false, tint)
-	elif ch == "T" or ch == "#":
-		var top: Vector2 = center - Vector2(0, BLOCK_HEIGHT)
-		draw_colored_polygon(PackedVector2Array([center + Vector2(-HW, 0), top + Vector2(-HW, 0), top + Vector2(0, HH), center + Vector2(0, HH)]), color.darkened(0.3))
-		draw_colored_polygon(PackedVector2Array([center + Vector2(HW, 0), top + Vector2(HW, 0), top + Vector2(0, HH), center + Vector2(0, HH)]), color.darkened(0.5))
-		draw_colored_polygon(_diamond(top), color.lightened(0.1))
+		else:
+			var rect: Rect2 = _cell_rect(center)
+			draw_rect(Rect2(rect.position - Vector2(0, BLOCK_HEIGHT), rect.size), color.lightened(0.1))
+			draw_rect(Rect2(rect.position + Vector2(0, CELL - BLOCK_HEIGHT), Vector2(CELL, BLOCK_HEIGHT)), color.darkened(0.4))
+		return
+	if ground != null:  # 도트: 16×16 땅 타일 2배
+		draw_texture_rect(ground, _cell_rect(center), false, tint)
 	else:
-		draw_colored_polygon(_diamond(center), color)
-		draw_polyline(_diamond(center) + PackedVector2Array([center + Vector2(0, -HH)]), Color(0, 0, 0, 0.25), 1.0)
+		draw_rect(_cell_rect(center), color)
+		draw_rect(_cell_rect(center), Color(0, 0, 0, 0.25), false, 1.0)
 		if ch == "\"":
 			for offset: Vector2 in [Vector2(-8, -2), Vector2(6, 3), Vector2(-1, 5)]:
 				draw_line(center + offset, center + offset + Vector2(0, -6), Color(0.3, 0.55, 0.3), 1.5)
@@ -395,7 +397,7 @@ func _draw_point(point: Dictionary, center: Vector2) -> void:
 
 
 func _to_screen_f(tile: Vector2) -> Vector2:
-	return Vector2((tile.x - tile.y) * HW, (tile.x + tile.y) * HH)
+	return MapGrid.to_screen(tile, CELL)
 
 
 func _draw_enemy(enemy: FieldEnemy) -> void:

@@ -2,7 +2,7 @@ extends Control
 ## 영지 설계 화면 (screens.md ⑧, territory.md). 새벽: 개간·건설·동료 배치 → 낮 시작 → 집사 보고 → 해 질 녘 출발.
 ## 규칙은 TerritoryLogic(런이 들고 있음)에 맡기고, 여기서는 그리기·입력만. 마우스 중심 (controls.md 3장).
 ## 지도가 창 전체 (카메라: 휠 확대 · 오른쪽/휠 드래그·WASD 이동 · Home 전체), 나머지 UI는 지도 위에 떠 있는 창 (C-006).
-## 지도는 마름모 쿼터뷰 (C-007): 필드와 같은 2:1, 건물·나무는 위로 솟고 아래쪽일수록 앞.
+## 지도는 네모 칸 3/4 시점 (C-008): 바닥은 정사각형, 건물·나무는 앞면이 위로 솟고 아래 줄일수록 앞.
 ## 칸 클릭 = 건물 선택 / 짓기 / 개간.
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
@@ -747,7 +747,9 @@ func _refresh_todos() -> void:
 	if not todos.is_empty() and not _day_done:  # 낮이 지나면 날이 바뀌므로 숨김
 		var head := Label.new()
 		head.text = "세바스의 할 일 (%d일) — 안 하셔도 괜찮습니다, 주인님." % _t.day
-		head.add_theme_font_size_override("font_size", 15)
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		head.custom_minimum_size = Vector2(300, 0)
+		head.add_theme_font_size_override("font_size", 14)
 		head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_todo_box.add_child(head)
 		for todo in todos:
@@ -755,12 +757,17 @@ func _refresh_todos() -> void:
 			var row := HBoxContainer.new()
 			var label := Label.new()
 			label.text = "%s %s%s" % ["✓" if done else "□", todo.text, "" if done else "  → " + _reward_text(todo.reward)]
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 할 일 창 폭(약 300)을 지키게 (C-006: 지도를 덮지 않게)
+			label.custom_minimum_size = Vector2(200, 0)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.add_theme_font_size_override("font_size", 13)
 			label.add_theme_color_override("font_color", Color(1, 1, 1, 0.45) if done else Color.WHITE)
 			row.add_child(label)
 			if not done and String(todo.get("choice", "")) != "":
 				var choice := Button.new()
 				choice.text = todo.choice
+				choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				choice.custom_minimum_size = Vector2(90, 0)
 				choice.add_theme_font_size_override("font_size", 12)
 				choice.disabled = _day_done
 				choice.pressed.connect(func() -> void:
@@ -771,6 +778,8 @@ func _refresh_todos() -> void:
 	# 집사 지침은 아래 도구 바 「지침」으로 (screens.md ⑧-1 ⑥)
 	var title := Label.new()
 	title.text = "집사 지침: %s (아래 「지침」)" % TerritoryLogic.DIRECTIVES.get(_t.directive, "안 고름")
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(300, 0)
 	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	_todo_box.add_child(title)
@@ -1920,16 +1929,19 @@ func _set_pref(key: String, value: bool) -> void:
 	_prefs.save(PREFS_PATH)
 
 
-## 분지 지도 (창 전체 C-006, 마름모 쿼터뷰 C-007): 땅 → 바닥 표시 → 솟는 것(나무·바위·건물·성)을 아래쪽일수록 나중에.
-## 카메라 = 확대(zoom_px: 마름모 반 너비) + 이동(origin: 분지 위 꼭짓점 = 칸 (0, 0) 모서리의 화면 자리).
-## 칸 ↔ 화면은 cell_to_screen / screen_to_cell 두 함수만 (IsoGrid 공식)
+## 분지 지도 (창 전체 C-006, 네모 칸 3/4 시점 C-008): 땅 → 바닥 표시 → 솟는 것(나무·바위·건물·성)을 아래 줄일수록 나중에.
+## 카메라 = 확대(zoom_px: 칸 한 변) + 이동(origin: 칸 (0, 0) 왼쪽 위의 화면 자리).
+## 칸 ↔ 화면은 cell_to_screen / screen_to_cell 두 함수만 (MapGrid 공식).
+## 가려진 뒤쪽: 커서 아래 바닥 칸이 먼저 골라지고, 그 칸을 덮은 앞 그림은 반투명 (C-008 2장)
 class GridView extends Control:
-	## 확대 단계: 마름모 타일 32×16의 1·2·3배 (반 너비 16 · 32 · 48) + 처음 맞춤
+	## 확대 단계: 16×16 타일의 1·2·3배 + 처음 맞춤
 	const ZOOMS: Array[float] = [16.0, 32.0, 48.0]
 	## 키보드·가장자리 이동 속도 (픽셀/초)
 	const PAN_SPEED: float = 700.0
 	## 분지 밖에 깔 어두운 숲 칸 수 (가장자리 너머)
-	const OUTSIDE: int = 14
+	const OUTSIDE: int = 24
+	## 가려진 칸을 가리킬 때 앞 그림의 투명도
+	const SEE_THROUGH: float = 0.35
 	var scene: Node
 	var zoom_px: float = 32.0
 	var origin: Vector2 = Vector2.ZERO
@@ -1938,51 +1950,43 @@ class GridView extends Control:
 	## 오른쪽·휠 클릭 드래그 (이동). 5픽셀 안 움직이고 떼면 오른쪽 클릭
 	var _drag_button: int = 0
 	var _drag_moved: float = 0.0
-	## 이번에 그린 솟는 그림: [{rect, key, foot(바닥 칸 Rect2), cell(눌렀을 때 고를 칸, 없으면 (-1,-1))}] — 하인 가림·키 큰 그림 클릭에 씀
+	## 이번에 그린 솟는 그림: [{rect, key, foot(바닥 칸 Rect2), cell(눌렀을 때 고를 칸, 없으면 (-1,-1)), tex}] — 하인 가림·솟은 그림 클릭에 씀
 	var sprites: Array[Dictionary] = []
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED and not _fitted and size.x > 0:
 			fit_view()
 
-	func hw() -> float:
-		return zoom_px
-
-	func hh() -> float:
-		return zoom_px / 2.0
-
 	## 칸 좌표(소수 가능, 모서리 기준) → 지도 Control 안 화면 자리
 	func cell_to_screen(cell: Vector2) -> Vector2:
-		return origin + IsoGrid.to_screen(cell, zoom_px, zoom_px / 2.0)
+		return origin + MapGrid.to_screen(cell, zoom_px)
 
 	## 화면 자리 → 칸
 	func screen_to_cell(pos: Vector2) -> Vector2i:
-		return IsoGrid.to_cell(pos - origin, zoom_px, zoom_px / 2.0)
+		return MapGrid.to_cell(pos - origin, zoom_px)
 
-	## 사람 그림·반경 배율 (마름모 반 너비 = 16px 그림의 화면 크기)
+	## 칸 한 변 (사람 그림·반경 배율)
 	func cell_size() -> float:
 		return zoom_px
 
-	## 도트 그림 배율 (그림 16px 반 너비 → 화면 반 너비)
+	## 도트 그림 배율 (그림 16px → 화면 칸)
 	func art_scale() -> float:
-		return zoom_px / IsoGrid.ART_HW
+		return zoom_px / MapGrid.ART_CELL
 
-	## 칸 하나 가운데
 	func cell_center(cell: Vector2) -> Vector2:
 		return cell_to_screen(cell + Vector2(0.5, 0.5))
 
-	## 바닥 마름모 (칸 pos부터 size칸): 위 · 오른쪽 · 아래 · 왼쪽 꼭짓점
-	func footprint(pos: Vector2, cells: Vector2 = Vector2.ONE) -> PackedVector2Array:
-		return PackedVector2Array([cell_to_screen(pos), cell_to_screen(pos + Vector2(cells.x, 0)),
-			cell_to_screen(pos + cells), cell_to_screen(pos + Vector2(0, cells.y))])
+	## 바닥 사각형 (칸 pos부터 cells칸)
+	func cell_rect(pos: Vector2, cells: Vector2 = Vector2.ONE) -> Rect2:
+		return Rect2(cell_to_screen(pos), cells * zoom_px)
 
 	## 분지 전체가 보이게 (처음 · Home). 위 HUD·아래 도구 바 몫을 조금 빼고 맞춤
 	func fit_view() -> void:
 		var m: Vector2 = Vector2(scene._t.map.size())
 		var avail: Vector2 = size - Vector2(80, 190)
-		_fit_px = clampf(floorf(minf(avail.x / (m.x + m.y), 2.0 * avail.y / (m.x + m.y))), 6.0, 48.0)
+		_fit_px = clampf(floorf(minf(avail.x / m.x, avail.y / m.y)), 8.0, 48.0)
 		zoom_px = _fit_px
-		origin = Vector2(size.x / 2.0 - (m.x - m.y) / 2.0 * hw(), size.y / 2.0 - (m.x + m.y) * hh() / 2.0 + 14.0)
+		origin = (size - m * zoom_px) / 2.0 + Vector2(0, 14)
 		_fitted = true
 		queue_redraw()
 
@@ -1999,9 +2003,9 @@ class GridView extends Control:
 		set_zoom(levels[clampi(i + dir, 0, levels.size() - 1)], at)
 
 	func set_zoom(px: float, at: Vector2) -> void:
-		var cell: Vector2 = IsoGrid.to_cell_f(at - origin, hw(), hh())
+		var cell: Vector2 = MapGrid.to_cell_f(at - origin, zoom_px)
 		zoom_px = px
-		origin = at - IsoGrid.to_screen(cell, hw(), hh())
+		origin = at - MapGrid.to_screen(cell, zoom_px)
 		_clamp()
 
 	func pan(delta: Vector2) -> void:
@@ -2010,16 +2014,15 @@ class GridView extends Control:
 
 	## 이 칸이 화면 가운데에 오게
 	func focus_cell(cell: Vector2) -> void:
-		origin = size / 2.0 - IsoGrid.to_screen(cell, hw(), hh())
+		origin = size / 2.0 - MapGrid.to_screen(cell, zoom_px)
 		_clamp()
 
 	## 지도가 화면 밖으로 다 나가지 않게 (가장자리 120픽셀은 남김)
 	func _clamp() -> void:
-		var m: Vector2 = Vector2(scene._t.map.size())
-		var box := Rect2(origin.x - m.y * hw(), origin.y, (m.x + m.y) * hw(), (m.x + m.y) * hh())
+		var m: Vector2 = Vector2(scene._t.map.size()) * zoom_px
 		var keep: float = 120.0
-		origin.x += clampf(box.position.x, keep - box.size.x, size.x - keep) - box.position.x
-		origin.y += clampf(box.position.y, keep - box.size.y, size.y - keep) - box.position.y
+		origin.x = clampf(origin.x, keep - m.x, size.x - keep)
+		origin.y = clampf(origin.y, keep - m.y, size.y - keep)
 		queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
@@ -2054,217 +2057,221 @@ class GridView extends Control:
 			return
 		if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 			var cell: Vector2i = screen_to_cell(click.position)
-			var t: TerritoryLogic = scene._t
-			var bare: bool = t.ground(cell) != "C" and t.building_at(cell).is_empty() and t.ruin_at(cell).is_empty() and not t.map.portal_rect().has_point(cell)
-			if scene._mode == Mode.SELECT:
-				# 하인·구울 그림을 누르면 상태창 (성·건물·폐허·포탈 칸 위는 그쪽이 먼저)
-				if bare and not scene._day_done:
+			# 커서 아래 바닥 칸이 먼저: 건물·폐허·성·포탈 칸이면 앞 그림이 덮고 있어도 그 칸 (C-008 2장)
+			if scene._mode == Mode.SELECT and is_bare(cell):
+				# 하인·구울 그림을 누르면 상태창
+				if not scene._day_done:
 					var who: String = scene._people.hit(click.position, zoom_px)
 					if who != "":
 						scene._select_person(who)
 						accept_event()
 						return
-				# 키 큰 건물: 바닥이 아니라 위로 솟은 그림을 눌러도 그 건물 (빈 땅 칸 위일 때만)
-				if bare:
-					var hit: Vector2i = sprite_cell(click.position)
-					if hit.x >= 0:
-						cell = hit
+				# 빈 땅 위의 솟은 그림(지붕·벽, 투명한 곳 빼고)을 누르면 그 건물
+				var hit: Vector2i = sprite_cell(click.position)
+				if hit.x >= 0:
+					cell = hit
 			scene._on_cell_clicked(cell, MOUSE_BUTTON_LEFT)
 			accept_event()
 
-	## 이 화면 자리를 덮은 솟는 그림(건물·성·포탈·폐허)의 칸 (맨 앞 것), 없으면 (-1, -1)
+	## 고를 것이 없는 땅 칸인가 (건물·폐허·성·포탈이 아님)
+	func is_bare(cell: Vector2i) -> bool:
+		var t: TerritoryLogic = scene._t
+		return t.ground(cell) != "C" and t.building_at(cell).is_empty() and t.ruin_at(cell).is_empty() and not t.map.portal_rect().has_point(cell)
+
+	## 이 화면 자리를 덮은 솟는 그림(건물·성·포탈·폐허)의 칸 — 맨 앞 그림, 그림의 투명한 곳은 통과. 없으면 (-1, -1)
 	func sprite_cell(pos: Vector2) -> Vector2i:
 		var best: Dictionary = {}
 		for s in sprites:
-			if s.cell.x >= 0 and (s.rect as Rect2).has_point(pos) and (best.is_empty() or s.key > best.key):
+			if s.cell.x < 0 or not (s.rect as Rect2).has_point(pos):
+				continue
+			var rect: Rect2 = s.rect
+			if s.tex != null and not PixelArt.opaque_at(s.tex, (pos - rect.position) / art_scale()):
+				continue
+			if best.is_empty() or s.key > best.key:
 				best = s
 		return best.cell if not best.is_empty() else Vector2i(-1, -1)
 
-	## 이 그림을 바닥 마름모(칸 pos, cells칸)의 아래 꼭짓점에 맞춘 화면 사각형 (그림 아래 꼭짓점 = 바닥 아래 꼭짓점)
+	## 그림을 바닥(칸 pos, cells칸)의 왼쪽 아래에 맞춘 화면 사각형 (그림 아래 끝 = 바닥 아래 끝, 위로 솟음)
 	func sprite_rect(tex: Texture2D, pos: Vector2, cells: Vector2) -> Rect2:
-		var s: float = art_scale()
-		var bottom: Vector2 = cell_to_screen(pos + cells)
-		var size_px: Vector2 = Vector2(tex.get_size()) * s
-		return Rect2(Vector2(bottom.x - cells.x * hw(), bottom.y - size_px.y), size_px)
+		var bottom_left: Vector2 = cell_to_screen(Vector2(pos.x, pos.y + cells.y))
+		var size_px: Vector2 = Vector2(tex.get_size()) * art_scale()
+		return Rect2(Vector2(bottom_left.x + (cells.x * zoom_px - size_px.x) / 2.0, bottom_left.y - size_px.y), size_px)
 
-	## 보이는 칸 범위 (지도 밖 포함): 화면 네 귀퉁이의 칸
+	## 앞 그림이 이 칸들(바닥 Rect2)을 가리나: 그림이 칸 위를 덮고, 칸이 그 그림 바닥보다 위 줄(뒤)에 있음
+	static func covers(sprite: Dictionary, area: Rect2, area_screen: Rect2) -> bool:
+		var foot: Rect2 = sprite.foot
+		return area.end.y <= foot.end.y and not foot.encloses(area) and (sprite.rect as Rect2).intersects(area_screen)
+
+	## 이 칸 자리(at, 발)가 이 그림 뒤에 있나 (하인 가림): 발이 그 바닥 아래 끝보다 위 줄
+	static func is_behind(at: Vector2, sprite: Dictionary) -> bool:
+		return at.y < (sprite.foot as Rect2).end.y
+
+	## 보이는 칸 범위 (지도 밖 포함)
 	func _visible_cells() -> Rect2i:
-		var corners: Array[Vector2] = [Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for c in corners:
-			var f: Vector2 = IsoGrid.to_cell_f(c - origin, hw(), hh())
-			lo = lo.min(f)
-			hi = hi.max(f)
-		var a := Vector2i(floori(lo.x) - 1, floori(lo.y) - 1)
-		return Rect2i(a, Vector2i(ceili(hi.x) + 2, ceili(hi.y) + 2) - a)
+		var a: Vector2i = screen_to_cell(Vector2.ZERO)
+		var b: Vector2i = screen_to_cell(size)
+		return Rect2i(a - Vector2i.ONE, b - a + Vector2i(3, 4))  # 아래 줄 그림이 위로 솟으니 한두 줄 더
 
 	func _draw() -> void:
 		var t: TerritoryLogic = scene._t
 		var map_size: Vector2i = t.map.size()
 		var view: Rect2i = _visible_cells()
 		var s: float = art_scale()
-		var tile_size := Vector2(2.0 * hw(), 2.0 * hh())
 		sprites.clear()
-		# 1. 땅: 분지 밖은 어두운 숲 바닥, 안은 마름모 타일 (그림이 없으면 색 마름모)
-		var dark: Texture2D = PixelArt.iso_tile("forest")
+		# 1. 땅: 분지 밖은 어두운 숲 바닥, 안은 16×16 타일 (그림이 없으면 색 네모)
+		var dark: Texture2D = PixelArt.td("tiles", "forest_floor")
 		for y in range(maxi(view.position.y, -OUTSIDE), mini(view.end.y, map_size.y + OUTSIDE)):
 			for x in range(maxi(view.position.x, -OUTSIDE), mini(view.end.x, map_size.x + OUTSIDE)):
 				var cell := Vector2i(x, y)
-				var top: Vector2 = cell_to_screen(Vector2(cell))
-				var rect := Rect2(top - Vector2(hw(), 0), tile_size)
+				var rect := cell_rect(Vector2(cell))
 				if x < 0 or y < 0 or x >= map_size.x or y >= map_size.y:
 					if dark != null:
-						draw_texture_rect(dark, rect, false, Color(0.35, 0.35, 0.45))
+						draw_texture_rect(dark, rect, false, Color(0.4, 0.4, 0.5))
+					else:
+						draw_rect(rect, Color(0.04, 0.08, 0.05))
 					continue
 				var ch: String = t.ground(cell)
-				var tex: Texture2D = PixelArt.iso_ground(ch, cell)
+				var tex: Texture2D = PixelArt.td_ground(ch, cell)
 				if tex != null:
 					draw_texture_rect(tex, rect, false)
 				else:
-					draw_colored_polygon(footprint(Vector2(cell)), GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK))
-		# 2. 바닥 표시: 채집 구역 (번호) · 기분 지도
+					draw_rect(rect, GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK))
+		# 2. 바닥 표시: 채집 구역 · 기분 지도
 		var gatherers: int = t.gather_workers()
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]
 			var zone := Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
-			var working: bool = i < gatherers
-			_outline(footprint(zone), Color(0.3, 0.85, 1.0) if working else Color(0.3, 0.85, 1.0, 0.35), 2.0)
+			draw_rect(cell_rect(zone).grow(-2), Color(0.3, 0.85, 1.0) if i < gatherers else Color(0.3, 0.85, 1.0, 0.35), false, 2.0)
 		_draw_floor_overlays(t)
-		# 3. 솟는 것: 아래쪽(바닥 아래 꼭짓점의 x + y가 큰 것)일수록 나중에
+		# 3. 솟는 것 목록 (아래 줄일수록 나중에)
 		var items: Array[Dictionary] = []
 		for y in range(maxi(view.position.y, 0), mini(view.end.y, map_size.y)):
 			for x in range(maxi(view.position.x, 0), mini(view.end.x, map_size.x)):
 				var ch: String = t.ground(Vector2i(x, y))
 				if ch == "F" or ch == "R":
-					items.append({"key": IsoGrid.sort_key(Vector2(x + 1, y + 1)), "kind": "object", "cell": Vector2i(x, y),
-						"tex": PixelArt.iso_object("rock" if ch == "R" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree"))})
-		items.append({"key": IsoGrid.sort_key(Vector2(12, 12)), "kind": "castle"})
+					items.append({"key": MapGrid.sort_key(y + 1, x), "kind": "object", "pos": Vector2(x, y), "size": Vector2.ONE, "cell": Vector2i(-1, -1),
+						"tex": PixelArt.td_object("rock" if ch == "R" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree"))})
+		items.append({"key": MapGrid.sort_key(12, 8), "kind": "castle", "pos": Vector2(8, 8), "size": Vector2(4, 4), "cell": Vector2i(9, 9),
+			"tex": PixelArt.td_building("castle"), "fallback": Color(0.35, 0.18, 0.4)})
 		var portal: Rect2i = t.map.portal_rect()
 		if portal.size != Vector2i.ZERO:
-			items.append({"key": IsoGrid.sort_key(Vector2(portal.end)), "kind": "portal", "rect": portal})
+			items.append({"key": MapGrid.sort_key(portal.end.y, portal.position.x), "kind": "portal", "pos": Vector2(portal.position), "size": Vector2(portal.size),
+				"cell": portal.position, "tex": PixelArt.td_building("portal_lit" if scene._day_done else "portal"),
+				"fallback": Color(0.55, 0.3, 0.85) if scene._day_done else Color(0.35, 0.3, 0.4)})
 		for r: Dictionary in t.map.ruins:
 			if r.building == "" or t.repaired_ruins.has(r.id):
 				continue
 			var rsize: Vector2i = TerritoryLogic.building_data(r.building).size
-			items.append({"key": IsoGrid.sort_key(Vector2(r.x + rsize.x, r.y + rsize.y)), "kind": "ruin", "ruin": r, "size": rsize})
+			items.append({"key": MapGrid.sort_key(r.y + rsize.y, r.x), "kind": "ruin", "ruin": r, "pos": Vector2(r.x, r.y), "size": Vector2(rsize),
+				"cell": Vector2i(r.x, r.y), "tex": PixelArt.td_building("ruin"), "fallback": Color(0.3, 0.27, 0.24)})
 		for b in t.buildings:
 			var bsize: Vector2i = TerritoryLogic.building_data(b.id).size
-			items.append({"key": IsoGrid.sort_key(Vector2(b.pos + bsize)), "kind": "building", "b": b, "size": bsize})
+			items.append({"key": MapGrid.sort_key(b.pos.y + bsize.y, b.pos.x), "kind": "building", "b": b, "pos": Vector2(b.pos), "size": Vector2(bsize),
+				"cell": b.pos, "tex": PixelArt.td_building(b.id), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
 		items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.key < c.key)
+		# 그림 자리를 먼저 정해 두고 (가림 판정), 커서가 가리키는 칸(또는 지을 자리)을 덮는 앞 그림은 반투명
+		for it in items:
+			it.rect = _item_rect(it)
+		var focus := Rect2()
+		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
+			focus = Rect2(Vector2(scene._hover), Vector2(TerritoryLogic.building_data(scene._build_id).size))
+		elif scene._hover.x >= 0 and scene._hover.y >= 0:
+			focus = Rect2(Vector2(scene._hover), Vector2.ONE)
+		var focus_screen := cell_rect(focus.position, focus.size)
 		var tags: Array[Array] = []
 		for it in items:
+			var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex}
+			var alpha: float = 1.0
+			if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
+				alpha = SEE_THROUGH
 			match String(it.kind):
 				"object":
-					var tex: Texture2D = it.tex
-					if tex != null:
-						var center: Vector2 = cell_center(Vector2(it.cell))
-						var size_px: Vector2 = Vector2(tex.get_size()) * s
-						var rect := Rect2(Vector2(center.x - size_px.x / 2.0, center.y + hh() * 0.55 - size_px.y), size_px)
-						draw_texture_rect(tex, rect, false)
-						sprites.append({"rect": rect, "key": it.key, "foot": Rect2(Vector2(it.cell), Vector2.ONE), "cell": Vector2i(-1, -1)})
-				"castle":
-					_draw_sprite(PixelArt.iso_building("castle"), Vector2(8, 8), Vector2(4, 4), it.key, Vector2i(9, 9), Color.WHITE, Color(0.35, 0.18, 0.4))
-				"portal":
-					var p: Rect2i = it.rect
-					_draw_sprite(PixelArt.iso_building("portal_lit" if scene._day_done else "portal"), Vector2(p.position), Vector2(p.size), it.key, p.position, Color.WHITE,
-						Color(0.55, 0.3, 0.85) if scene._day_done else Color(0.35, 0.3, 0.4))
-					if p.has_point(scene._hover):
-						tags.append([cell_to_screen(Vector2(p.position)) + Vector2(-20, -hh() * 6), "포탈 → 사냥 맵", Color(0.85, 0.75, 1.0)])
-				"ruin":
-					var r: Dictionary = it.ruin
-					var rpos := Vector2i(r.x, r.y)
-					_draw_sprite(PixelArt.iso_building("ruin"), Vector2(rpos), Vector2(it.size), it.key, rpos, Color.WHITE, Color(0.3, 0.27, 0.24))
-					var selected: bool = scene._selected_ruin == r.id
-					var mark: String = " (뒤지는 중)" if t.search_orders.has(r.id) else ("" if t.searches_left(r.id) > 0 else " (빈)")
-					if selected or mark != "" or Rect2i(rpos, it.size).has_point(scene._hover):
-						tags.append([cell_to_screen(Vector2(rpos)) + Vector2(-hw(), 2), "폐허" + mark, Color(0.9, 0.85, 0.75)])
+					if it.tex != null:
+						draw_texture_rect(it.tex, it.rect, false, Color(1, 1, 1, alpha))
 				"building":
 					var b: Dictionary = it.b
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
-					var tex: Texture2D = PixelArt.iso_building(b.id)
-					var tint := Color(1, 1, 1, 1.0 if b.days_left == 0 else 0.45)
-					var rect: Rect2 = _draw_sprite(tex, Vector2(b.pos), Vector2(it.size), it.key, b.pos, tint, Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7))
+					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else 0.5) * alpha))
+					var rect: Rect2 = it.rect
 					if b.days_left > 0:  # 짓는 중: 비계 줄
 						for k in 3:
-							var x: float = rect.position.x + rect.size.x * (0.25 + 0.25 * k)
-							draw_line(Vector2(x, rect.position.y + rect.size.y * 0.3), Vector2(x, rect.end.y - hh()), Color(0.8, 0.6, 0.3, 0.85), maxf(1.0, s))
+							var x: float = rect.position.x + rect.size.x * (0.2 + 0.3 * k)
+							draw_line(Vector2(x, rect.position.y + 2), Vector2(x, rect.end.y - 2), Color(0.8, 0.6, 0.3, 0.85 * alpha), maxf(1.0, s))
 					var selected: bool = b.uid == scene._selected_uid
 					var hovered: bool = Rect2i(b.pos, data.size).has_point(scene._hover)
-					var label: String = data.display_name if selected or hovered or tex == null else ""
+					var label: String = data.display_name if selected or hovered or it.tex == null else ""
 					var badge: String = " (%d시간)" % t.build_hours_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
 					if label + badge != "":
-						tags.append([Vector2(rect.get_center().x - 20, rect.position.y - 2), (label + badge).strip_edges(), Color.WHITE])
+						tags.append([rect.position + Vector2(1, 1), (label + badge).strip_edges(), Color.WHITE])
 					if b.assigned != "":
 						var face: Texture2D = PixelArt.unit(b.assigned)
-						var bottom: Vector2 = cell_to_screen(Vector2(b.pos + data.size))
 						if face != null:
 							var fs: Vector2 = Vector2(face.get_size()) * s
-							draw_texture_rect(face, Rect2(bottom - Vector2(fs.x / 2.0, fs.y), fs), false)
+							draw_texture_rect(face, Rect2(Vector2(rect.end.x - fs.x, rect.end.y - fs.y), fs), false, Color(1, 1, 1, alpha))
 						else:
-							tags.append([bottom, "★" + scene._run.roster()[b.assigned].display_name, Color(1.0, 0.9, 0.5)])
-		# 4. 고른 것 테두리 (그림 위에, 바닥 마름모로)
+							tags.append([rect.position + Vector2(1, 16), "★" + scene._run.roster()[b.assigned].display_name, Color(1.0, 0.9, 0.5)])
+				"ruin":
+					var r: Dictionary = it.ruin
+					_draw_item(it, Color(1, 1, 1, alpha))
+					var mark: String = " (뒤지는 중)" if t.search_orders.has(r.id) else ("" if t.searches_left(r.id) > 0 else " (빈)")
+					if scene._selected_ruin == r.id or mark != "" or Rect2i(Vector2i(r.x, r.y), Vector2i(it.size)).has_point(scene._hover):
+						tags.append([(it.rect as Rect2).position + Vector2(1, 1), "폐허" + mark, Color(0.9, 0.85, 0.75)])
+				"portal":
+					_draw_item(it, Color(1, 1, 1, alpha))
+					if Rect2(it.pos, it.size).has_point(Vector2(scene._hover)):
+						tags.append([(it.rect as Rect2).position + Vector2(1, 1), "포탈 → 사냥 맵", Color(0.85, 0.75, 1.0)])
+				"castle":
+					_draw_item(it, Color(1, 1, 1, alpha))
+			sprites.append(entry)
+		# 4. 고른 것 테두리 (바닥 사각형, 그림 위에)
 		var gold := Color(1.0, 0.85, 0.3)
 		if scene._castle_selected:
-			_outline(footprint(Vector2(8, 8), Vector2(4, 4)), gold, 3.0)
+			draw_rect(cell_rect(Vector2(8, 8), Vector2(4, 4)), gold, false, 3.0)
 		var sel: Dictionary = t.by_uid(scene._selected_uid)
 		if not sel.is_empty():
-			_outline(footprint(Vector2(sel.pos), Vector2(TerritoryLogic.building_data(sel.id).size)), gold, 3.0)
+			draw_rect(cell_rect(Vector2(sel.pos), Vector2(TerritoryLogic.building_data(sel.id).size)), gold, false, 3.0)
 		if scene._selected_ruin != "":
 			var r: Dictionary = t.map.ruin(scene._selected_ruin)
 			if not r.is_empty():
-				_outline(footprint(Vector2(r.x, r.y), Vector2(TerritoryLogic.building_data(r.building).size)), gold, 3.0)
+				draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(TerritoryLogic.building_data(r.building).size)), gold, false, 3.0)
 		_draw_range_overlays(t)
-		# 5. 지을 자리 미리 보기: 바닥 마름모 (초록·빨강) + 반투명 건물
+		# 5. 지을 자리 미리 보기: 바닥 (초록·빨강) + 반투명 건물
 		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
 			var data: BuildingData = TerritoryLogic.building_data(scene._build_id)
 			var ok: bool = t.place_block_reason(scene._build_id, scene._hover) == ""
-			draw_colored_polygon(footprint(Vector2(scene._hover), Vector2(data.size)), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.45))
-			var tex: Texture2D = PixelArt.iso_building(data.id)
+			draw_rect(cell_rect(Vector2(scene._hover), Vector2(data.size)), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.45))
+			var tex: Texture2D = PixelArt.td_building(data.id)
 			if tex != null:
 				draw_texture_rect(tex, sprite_rect(tex, Vector2(scene._hover), Vector2(data.size)), false, Color(1, 1, 1, 0.55))
 			if data.id == "canteen" or data.id == "gallows":
-				_ellipse(Vector2(scene._hover) + Vector2(data.size) / 2.0, 8.0 if data.id == "canteen" else 6.0, Color(1, 1, 1, 0.4), false)
+				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), (8.0 if data.id == "canteen" else 6.0) * zoom_px, Color(1, 1, 1, 0.4), false, 1.5)
 		# 6. 글자 (맨 위)
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]
-			_tag(cell_center(Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))) - Vector2(4, 7), str(i + 1), Color(0.6, 0.95, 1.0))
+			_tag(cell_to_screen(Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))) + Vector2(2, 2), str(i + 1), Color(0.6, 0.95, 1.0))
 		if t.search_orders.has("cellar"):
-			_tag(cell_to_screen(Vector2(8, 12)), "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
+			_tag(cell_to_screen(Vector2(8.1, 11.4)), "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
 		for tag in tags:
 			_tag(tag[0], tag[1], tag[2])
 
-	## 바닥 w×h칸에 서는 그림 하나 (없으면 색 상자). 고를 칸(cell)과 함께 sprites에 남김. 그린 사각형
-	func _draw_sprite(tex: Texture2D, pos: Vector2, cells: Vector2, key: float, cell: Vector2i, tint: Color, fallback: Color) -> Rect2:
+	## 솟는 것 하나의 화면 사각형: 건물류는 바닥 왼쪽 아래 기준, 나무·바위는 칸 가운데 아래
+	func _item_rect(it: Dictionary) -> Rect2:
+		var tex: Texture2D = it.tex
 		if tex == null:
-			var poly: PackedVector2Array = footprint(pos, cells)
-			draw_colored_polygon(poly, fallback)
-			var top: float = poly[0].y - hh() * 2.0
-			var rect := Rect2(Vector2(poly[3].x, top), Vector2(poly[1].x - poly[3].x, poly[2].y - top))
-			sprites.append({"rect": rect, "key": key, "foot": Rect2(pos, cells), "cell": cell})
-			return rect
-		var rect: Rect2 = sprite_rect(tex, pos, cells)
-		draw_texture_rect(tex, rect, false, tint)
-		sprites.append({"rect": rect, "key": key, "foot": Rect2(pos, cells), "cell": cell})
-		return rect
+			var foot: Rect2 = cell_rect(it.pos, it.size)
+			return Rect2(foot.position - Vector2(0, zoom_px * 0.5), foot.size + Vector2(0, zoom_px * 0.5))
+		if String(it.kind) == "object":
+			var size_px: Vector2 = Vector2(tex.get_size()) * art_scale()
+			var center: Vector2 = cell_center(it.pos)
+			return Rect2(Vector2(center.x - size_px.x / 2.0, center.y + zoom_px * 0.4 - size_px.y), size_px)
+		return sprite_rect(tex, it.pos, it.size)
 
-	## 이 칸 자리(at)가 이 그림 뒤에 있나: 바닥의 오른쪽 끝·아래쪽 끝 둘 다보다 안쪽이면 그림이 앞에서 가림
-	static func is_behind(at: Vector2, sprite: Dictionary) -> bool:
-		var foot: Rect2 = sprite.foot
-		return at.x < foot.end.x and at.y < foot.end.y and not foot.has_point(at)
-
-	func _outline(poly: PackedVector2Array, color: Color, width: float) -> void:
-		draw_polyline(poly + PackedVector2Array([poly[0]]), color, width)
-
-	## 칸 반경 r의 원 → 마름모 바닥 위 타원 (가로 √2·hw·r, 세로 √2·hh·r)
-	func _ellipse(center_cell: Vector2, r: float, color: Color, filled: bool) -> void:
-		var center: Vector2 = cell_to_screen(center_cell)
-		draw_set_transform(center, 0.0, Vector2(1.0, 0.5))
-		if filled:
-			draw_circle(Vector2.ZERO, r * hw() * sqrt(2.0), color)
+	## 바닥 w×h칸에 서는 그림 하나 (없으면 색 상자)
+	func _draw_item(it: Dictionary, tint: Color) -> void:
+		if it.tex == null:
+			draw_rect(it.rect, Color(it.fallback, it.fallback.a * tint.a))
 		else:
-			draw_arc(Vector2.ZERO, r * hw() * sqrt(2.0), 0, TAU, 64, color, 1.5 * 2.0)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_texture_rect(it.tex, it.rect, false, tint)
 
 	## 그림 위에 읽히게: 검은 바탕 + 작은 글자
 	func _tag(pos: Vector2, text: String, color: Color) -> void:
@@ -2273,7 +2280,7 @@ class GridView extends Control:
 		draw_rect(Rect2(pos, Vector2(w + 4, 14)), Color(0, 0, 0, 0.6))
 		draw_string(font, pos + Vector2(2, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
-	## 바닥에 깔리는 오버레이: 기분 지도 (집마다 마름모 색)
+	## 바닥에 깔리는 오버레이: 기분 지도 (집마다 색)
 	func _draw_floor_overlays(t: TerritoryLogic) -> void:
 		if not scene._overlays.get("mood", false):
 			return
@@ -2287,33 +2294,35 @@ class GridView extends Control:
 			var moods: Array = homes[uid]
 			var avg: float = moods.reduce(func(a: int, m: int) -> int: return a + m, 0) / float(moods.size())
 			var color: Color = Color(1.0, 0.3, 0.3).lerp(Color(0.3, 1.0, 0.4), clampf((avg - 30.0) / 50.0, 0.0, 1.0))
-			var poly: PackedVector2Array
+			var rect: Rect2
 			if uid == 0:
-				poly = footprint(Vector2(8, 8), Vector2(4, 4))
+				rect = cell_rect(Vector2(8, 8), Vector2(4, 4))
 			else:
 				var b: Dictionary = t.by_uid(uid)
-				poly = footprint(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
-			draw_colored_polygon(poly, Color(color, 0.4))
-			draw_string(ThemeDB.fallback_font, poly[3] + Vector2(4, 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+				rect = cell_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
+			draw_rect(rect, Color(color, 0.4))
+			draw_string(ThemeDB.fallback_font, rect.position + Vector2(3, rect.size.y - 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
-	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경 · 숙소 거리 → 바닥 위 타원
+	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
 	func _draw_range_overlays(t: TerritoryLogic) -> void:
 		var overlays: Dictionary = scene._overlays
+		var cs: float = zoom_px
 		if overlays.get("range", false):
 			var r: TerritoryRules = t.rules
 			var radius: Dictionary = {"canteen": [r.canteen_radius, Color(0.4, 1.0, 0.5)], "plaza": [r.plaza_radius, Color(0.4, 1.0, 0.5)],
 				"gallows": [r.gallows_radius, Color(1.0, 0.35, 0.35)], "well": [6.0, Color(0.5, 0.8, 1.0)]}
 			for b in t.buildings:
 				if radius.has(b.id) and b.days_left == 0:
-					_ellipse(t.center_of(b), float(radius[b.id][0]), Color(radius[b.id][1], 0.1), true)
-					_ellipse(t.center_of(b), float(radius[b.id][0]), radius[b.id][1], false)
-			_ellipse(t.castle_center(), r.castle_radius, Color(0.8, 0.4, 1.0, 0.7), false)
+					var center: Vector2 = cell_to_screen(t.center_of(b))
+					draw_circle(center, float(radius[b.id][0]) * cs, Color(radius[b.id][1], 0.08))
+					draw_arc(center, float(radius[b.id][0]) * cs, 0, TAU, 48, radius[b.id][1], 1.5)
+			draw_arc(cell_to_screen(t.castle_center()), r.castle_radius * cs, 0, TAU, 48, Color(0.8, 0.4, 1.0, 0.7), 1.0)
 		if overlays.get("lodging", false):
 			var any: bool = false
 			for b in t.buildings:
 				if b.id == "barracks_rest" and b.days_left == 0:
 					any = true
-					_ellipse(t.center_of(b), 10.0, Color(1.0, 0.85, 0.4), false)
+					draw_arc(cell_to_screen(t.center_of(b)), 10.0 * cs, 0, TAU, 48, Color(1.0, 0.85, 0.4), 1.5)
 			if not any:
 				draw_string(ThemeDB.fallback_font, Vector2(size.x / 2.0 - 90, size.y / 2.0), "숙소가 없어요 (숙소 거리 10칸)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
 
@@ -2410,7 +2419,7 @@ class PeopleLayer extends Control:
 			draw_string(ThemeDB.fallback_font, tent + Vector2(-cs * 0.45, cs * 0.75), "장터", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.6))
 
 	## 서 있는 사람 그림 하나 (발 = pos, 16×24 그림을 지도 배율대로). 그림이 없으면 동그라미.
-	## 앞쪽(아래쪽) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-007: 카메라 회전이 없어서)
+	## 앞(아래 줄) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-008 2장)
 	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2) -> void:
 		var size := Vector2(cs, cs * 1.5)
 		var rect := Rect2(pos - Vector2(size.x / 2.0, size.y), size)

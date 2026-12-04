@@ -45,37 +45,52 @@ static func icon(file: String) -> Texture2D:
 	return texture("icons", file)
 
 
-## ── 쿼터뷰 (C-007, assets/pixel/iso/): 마름모 타일 32×16 · 솟는 것 · 비스듬한 건물. 없으면 null → 화면은 도형으로 ──
-const ISO_DIR: String = "res://assets/pixel/iso/%s/%s.png"
-## 영지 땅 기호 → 마름모 타일 ("." 빈 땅은 grass / grass2 섞음, 숲·바위는 바닥 + 위로 솟는 나무·바위 그림)
-const ISO_GROUND: Dictionary = {"H": "herb", "M": "mushroom", "F": "forest", "R": "rock", "C": "castle_ground", "X": "grass", "P": "path"}
+## ── 네모 칸 3/4 시점 (C-008, assets/pixel/td/): 솟는 건물·나무·바위·벽 + 숲/바위 바닥. 땅은 원래 tiles/ 16×16. 없으면 null → 도형 ──
+const TD_DIR: String = "res://assets/pixel/td/%s/%s.png"
+## 영지 땅 기호 → 땅 타일 (숲·바위는 바닥만, 나무·바위는 위로 솟는 그림으로 따로)
+const TD_GROUND: Dictionary = {"H": ["tiles", "herb"], "M": ["tiles", "mushroom"], "C": ["tiles", "castle_ground"], "P": ["tiles", "path"],
+	"F": ["td", "forest_floor"], "R": ["td", "rock_floor"]}
 
 
-static func iso(folder: String, file: String) -> Texture2D:
-	var path: String = ISO_DIR % [folder, file]
+static func td(folder: String, file: String) -> Texture2D:
+	var path: String = TD_DIR % [folder, file]
 	if not _cache.has(path):
 		_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	return _cache[path]
 
 
-static func iso_tile(file: String) -> Texture2D:
-	return iso("tiles", file)
+## 영지 칸 하나의 땅 ("B" 건물 자리 · "X" 폐허 자리는 풀)
+static func td_ground(ch: String, cell: Vector2i) -> Texture2D:
+	if TD_GROUND.has(ch):
+		var entry: Array = TD_GROUND[ch]
+		return td("tiles", entry[1]) if entry[0] == "td" else tile(entry[1])
+	return tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
 
 
-## 영지 칸 하나의 마름모 땅 ("B" 건물 자리는 풀)
-static func iso_ground(ch: String, cell: Vector2i) -> Texture2D:
-	if ISO_GROUND.has(ch):
-		return iso_tile(ISO_GROUND[ch])
-	return iso_tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
+static func td_building(id: String) -> Texture2D:
+	return td("buildings", id)
 
 
-static func iso_building(id: String) -> Texture2D:
-	return iso("buildings", id)
+## 솟는 것: tree · tree2 · rock · wall
+static func td_object(file: String) -> Texture2D:
+	return td("objects", file)
 
 
-## 솟는 것: tree · tree2 · rock · wall · field_tree
-static func iso_object(file: String) -> Texture2D:
-	return iso("objects", file)
+## 그림의 이 자리(그림 안 좌표, 픽셀)가 투명하지 않나 — 솟은 그림 클릭 판정 (C-008). Image는 한 번만 꺼내 둠
+static var _images: Dictionary = {}
+
+
+static func opaque_at(tex: Texture2D, pixel: Vector2) -> bool:
+	if tex == null:
+		return true
+	if not _images.has(tex):
+		_images[tex] = tex.get_image()
+	var img: Image = _images[tex]
+	if img == null:
+		return true
+	var x: int = clampi(int(pixel.x), 0, img.get_width() - 1)
+	var y: int = clampi(int(pixel.y), 0, img.get_height() - 1)
+	return img.get_pixel(x, y).a > 0.1
 
 
 ## 하인: 두 가지 그림을 id로 고정해서 섞음

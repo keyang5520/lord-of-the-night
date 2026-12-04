@@ -1,5 +1,5 @@
 extends SceneTree
-## 영지 지도 그리기 시간: ① 로직만 (칸 400개 ground + 짓기 미리 보기) ② 실제 화면 한 장 (쿼터뷰, 처음 맞춤 · 3배 확대)
+## 영지 지도 그리기 시간: ① 로직만 (칸 400개 ground + 짓기 미리 보기) ② 실제 화면 한 장 (네모 칸 3/4 시점, 처음 맞춤 · 3배 확대)
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/bench_territory_draw.gd
 ## (headless는 그리기 명령만 돌고 GPU는 안 씀 → ②는 _draw 계산 시간에 가까움)
 
@@ -44,5 +44,5 @@ func _run() -> void:
 		for i in 20:
 			grid.queue_redraw()
 			await process_frame
-		print("영지 화면 한 장 (반 너비 %d픽셀): %.1f ms (프레임 전체)" % [zoom, (Time.get_ticks_usec() - start) / 20.0 / 1000.0])
+		print("영지 화면 한 장 (칸 %d픽셀): %.1f ms (프레임 전체)" % [zoom, (Time.get_ticks_usec() - start) / 20.0 / 1000.0])
 	quit()
