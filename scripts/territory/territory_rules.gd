@@ -5,9 +5,9 @@ extends Resource
 @export_group("시작 (하인 2명: residents.md 1장, 나머지 임시값)")
 @export var start_residents: int = 2
 @export var start_gold: int = 60
-## 건설 재료 (resources.md 7장, 2026-12-04 임시: 자재 40 → 나무 30 · 돌 15 · 철 0)
-@export var start_wood: int = 30
-@export var start_stone: int = 15
+## 건설 재료 (resources.md 7장, C-005 임시: 나무 40 · 돌 40 · 철 0 — 1일 혈창고 돌 25를 바로 짓게)
+@export var start_wood: int = 40
+@export var start_stone: int = 40
 @export var start_iron: int = 0
 @export var start_food: int = 30
 @export var start_blood: int = 20
@@ -33,8 +33,8 @@ extends Resource
 @export var demolish_refund: float = 0.5
 
 @export_group("주민·식량")
-## 일꾼: 주민 N명마다 1명 (day-play.md), 최소 min_workers (0일에 주거지·혈창고 둘을 짓게 2, 2026-12-03)
-@export var residents_per_worker: int = 5
+## 자동 일꾼 목표: 하인 3명당 1, 최소 2 (C-005). 일꾼은 실제로 「일꾼」을 맡은 하인이라, 일할 수 있는 사람이 모자라면 그만큼만
+@export var residents_per_worker: int = 3
 @export var min_workers: int = 2
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5

@@ -54,7 +54,7 @@ func _key(code: Key) -> void:
 
 func _portal_point(scene: Control) -> Vector2:
 	var r: Rect2i = scene._t.map.portal_rect()
-	return scene._grid.global_position + (Vector2(r.position) + Vector2(r.size) / 2.0) * scene._grid.cell_size()
+	return scene._grid.global_position + scene._grid.cell_to_screen(Vector2(r.position) + Vector2(r.size) / 2.0)
 
 
 func _find_button(parent: Node, prefix: String) -> Button:

@@ -81,12 +81,16 @@
 | 동료 배치 | 초상화를 건물로 끌기 | 건물 선택 → A → 동료 | assign_companion |
 | **채집 구역 지정** | Z 누른 채 드래그 | 메뉴 → 영역 선택 | gather_zone |
 | 개간 | X 누른 채 드래그 | 메뉴 → 영역 선택 | clear_zone |
-| 카메라 이동 | WASD / 화면 가장자리 / 휠 클릭 드래그 | 오른쪽 스틱 | camera_move |
-| 확대·축소 | 휠 | ZL·ZR | camera_zoom |
+| 카메라 이동 | WASD·화살표 / 화면 가장자리 / 휠 클릭 드래그 / **오른쪽 드래그** (5픽셀 안 움직이고 떼면 오른쪽 클릭) | 오른쪽 스틱 | camera_up · camera_down · camera_left · camera_right |
+| 확대·축소 | 휠 / = · − | ZL·ZR | camera_zoom_in · camera_zoom_out |
+| 분지 전체 보기 | **Home** | | camera_home |
+| 창 닫기 | **Esc** (작은 창 → 도구 → 선택 창 순) | B | ui_cancel |
 | 동료 · 파견 · 카드 · 라이벌 화면 | C · P · K · V | 메뉴 탭 | open_companions, open_dispatch, open_cards, open_rivals |
 | ~~낮 시작~~ | ~~Enter~~ | | ~~start_day~~ (2026-12-04 낮은 항상 흐름) |
 | **포탈** (사냥 맵으로) | 포탈 클릭 → 확인 창 | 커서 + A | ui_accept |
 | 확인 창 예 / 아니오 | **Enter / Esc** (버튼 클릭도) | A / B | ui_accept / ui_cancel |
+
+- **확대 단계**: 마름모 타일 32×16의 **정수 배율**(1·2·3배)만 + 처음 맞춤 → 도트 굵기가 고르게. 처음 들어오면 분지 전체가 보이게 맞춤. 카메라 회전은 없음.
 
 ## 4. 프로토타입
 

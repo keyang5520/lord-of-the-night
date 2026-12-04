@@ -19,6 +19,14 @@ const DEFAULTS: Dictionary = {
 	# 영지 낮 시간 (controls.md 1-1). Tab은 메뉴라 배속은 F
 	"time_pause": [KEY_SPACE],
 	"time_speed": [KEY_F],
+	# 영지 카메라 (controls.md 3장, C-006): WASD·화살표 이동, = · − 확대, Home 분지 전체. 휠·오른쪽/휠 드래그는 지도가 직접 받음
+	"camera_up": [KEY_W, KEY_UP],
+	"camera_down": [KEY_S, KEY_DOWN],
+	"camera_left": [KEY_A, KEY_LEFT],
+	"camera_right": [KEY_D, KEY_RIGHT],
+	"camera_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
+	"camera_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
+	"camera_home": [KEY_HOME],
 }
 
 

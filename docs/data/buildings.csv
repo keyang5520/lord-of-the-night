@@ -1,14 +1,14 @@
 id,name,size,cost_gold,cost_wood,cost_stone,cost_iron,cost_blood,build_days,unlock_stage,talent_slot,fit_job,fit_companion,effect,needs_mana,proto,max_level,upgrade_items_2,upgrade_items_3,night_bonus_2,night_bonus_3,note,ruin_only,category
-house,주거지,2x2,0,8,2,0,0,1,1,false,,,하인 수용 +10,0,true,1,,,,,,,housing
-canteen,식당,3x3,10,20,10,0,0,1,1,true,cook,마르타,식량을 하인에게 배분. 반경 8칸 집 기분 +5,0,true,3,hide:2|herb:2,herb:4|ash_fur:1,max_hp_10,post_heal_5,,,food
-tax_office,징세소,2x2,0,10,15,0,0,1,1,true,tax_officer,핀치,하인 1명당 하루 금화 1 (그 하인 공포 1당 +1%),0,true,1,,,,,,,gold
+house,주거지,2x2,0,8,2,0,0,0,1,false,,,하인 수용 +10,0,true,1,,,,,,,housing
+canteen,식당,3x3,10,20,10,0,0,0,1,true,cook,마르타,식량을 하인에게 배분. 반경 8칸 집 기분 +5,0,true,3,hide:2|herb:2,herb:4|ash_fur:1,max_hp_10,post_heal_5,,,food
+tax_office,징세소,2x2,0,10,15,0,0,0,1,true,tax_officer,핀치,하인 1명당 하루 금화 1 (그 하인 공포 1당 +1%),0,true,1,,,,,,,gold
 smithy,대장간,3x3,20,20,30,0,0,2,1,true,blacksmith,볼크,장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p,0,true,3,hide:3|bone:2,silver_shard:2|ash_fur:1,weapon_atk_1,element_dmg_15,볼크 배치·레벨로 제작 등급 (equipment.md),,craft
 blood_vault,혈창고,2x2,10,5,25,0,0,1,1,true,alchemist,오스릭,피 상한 +100. 하루 헌혈 자리 5명 (하인 한 명씩). 피 주머니 제작. 오스릭 배치 시 물약 제작,0,true,3,bone:2|herb:2,silver_shard:1|ash_fur:1,drain_plus_10,hp_cost_minus_1,뱀파이어 고유. 피 기본 상한 50(성 지하),,blood
 barracks_rest,숙소,2x2,0,15,5,0,0,1,1,false,,,동료 피로 하루 -30 (6명까지),0,true,3,hide:2,hide:4|silver_shard:1,depart_fatigue_15,battle_fatigue_5,,,housing
-hunting_lodge,사냥막,2x2,0,15,0,0,0,1,1,true,hunter,리라,하루 식량 +10. 가죽 +1,0,true,3,hide:3,hide:5|ash_fur:1,sight_minus_10,first_turn_ap_1,,,food
-gallows,교수대,1x1,5,10,0,0,0,1,1,false,,,공포 +10 (한 번만). 반경 6칸 집 기분 -5,0,false,3,bone:3,bone:5|silver_shard:1,weaken_one,weaken_all,2026-12-03 추가,,fear
+hunting_lodge,사냥막,2x2,0,15,0,0,0,0,1,true,hunter,리라,하루 식량 +10. 가죽 +1,0,true,3,hide:3,hide:5|ash_fur:1,sight_minus_10,first_turn_ap_1,,,food
+gallows,교수대,1x1,5,10,0,0,0,0,1,false,,,공포 +10 (한 번만). 반경 6칸 집 기분 -5,0,false,3,bone:3,bone:5|silver_shard:1,weaken_one,weaken_all,2026-12-03 추가,,fear
 farm,농장,3x3,0,15,5,0,0,1,2,true,farmer,,하루 식량 +15 (강가 분지 +20%),0,false,1,,,,,,,food
-lumber_yard,벌목장,2x2,10,5,5,0,0,1,1,true,woodcutter,,하루 나무 +10 (숲 옆에 지으면 +20%),0,false,1,,,,,2026-12-04 작업장 → 벌목장·채석장,,material
+lumber_yard,벌목장,2x2,10,5,5,0,0,0,1,true,woodcutter,,하루 나무 +10 (숲 옆에 지으면 +20%),0,false,1,,,,,2026-12-04 작업장 → 벌목장·채석장,,material
 quarry,채석장,2x2,10,10,0,0,0,1,2,true,stonemason,,하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5,0,false,1,,,,,2026-12-04 새로,,material
 hospital,병원,3x3,20,20,20,0,0,2,2,true,priest,아벨,부상 회복 2배. 하인 기분 +3,0,false,3,herb:3|hide:2,herb:5|silver_shard:2,companion_heal_5,companion_heal_10,,,support
 mana_plant,마력 발전소,3x3,30,10,25,15,0,2,2,true,mage,니엘,마력 용량 +20,0,false,3,iron:3,frost_crystal:2|iron:3,max_mp_10,mp_regen_12,,,special
@@ -18,4 +18,4 @@ military,군사시설,3x3,30,15,30,15,0,2,3,true,guard_captain,가렛,보복 공
 lab,지하 연구실,3x3,40,5,25,10,30,2,3,true,alchemist,오스릭,되살림 향·서리병·성수 제작. 연구: 금화 100 + 피 30 · 3일 → 고른 직업 스킬 카드,10,false,3,bone:3|mushroom:2,mushroom:4|silver_shard:2,research_2days,research_gold_20,,,craft
 summon_circle,소환진,2x2,30,0,15,5,20,1,3,true,mage,니엘,박쥐 탑 순간 이동 시간 -50%,5,false,1,,,,,,,special
 graveyard,묘지,3x3,10,10,15,5,10,1,3,true,necromancer,,떠난·죽은 하인을 언데드 일꾼으로 (식량 없음 · 건설 일꾼 +1). 기분 -5,0,false,1,,,,,,,fear
-well,우물,1x1,0,0,10,0,0,1,1,false,,,행복 +5. 반경 6칸 식당 효율 +10%,0,true,1,,,,,폐허 수리로만 (day-play.md 9-1),true,support
+well,우물,1x1,0,0,10,0,0,0,1,false,,,행복 +5. 반경 6칸 식당 효율 +10%,0,true,1,,,,,폐허 수리로만 (day-play.md 9-1),true,support

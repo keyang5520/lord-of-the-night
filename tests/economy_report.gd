@@ -100,6 +100,7 @@ func _run(seed_value: int) -> Dictionary:
 			else:
 				ups.append("%d일 못 함 (하인 %d/%d, 피 %d/%d, 금화 %d/%d)" % [night, t.residents, int(cost.residents), t.blood, int(cost.blood),
 					t.gold, int(cost.get("gold", 0))])
+		t.book.assign_jobs()  # 밤에 온 하인까지 일을 정한 뒤의 낮 일꾼 (C-005: 일꾼 = 실제 사람)
 		rows[night] = {"stage": t.stage, "residents": t.residents, "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
 			"workers": t.workers(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
 			"food": t.food, "hungry": hungry}

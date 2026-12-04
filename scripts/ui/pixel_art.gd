@@ -45,6 +45,39 @@ static func icon(file: String) -> Texture2D:
 	return texture("icons", file)
 
 
+## ── 쿼터뷰 (C-007, assets/pixel/iso/): 마름모 타일 32×16 · 솟는 것 · 비스듬한 건물. 없으면 null → 화면은 도형으로 ──
+const ISO_DIR: String = "res://assets/pixel/iso/%s/%s.png"
+## 영지 땅 기호 → 마름모 타일 ("." 빈 땅은 grass / grass2 섞음, 숲·바위는 바닥 + 위로 솟는 나무·바위 그림)
+const ISO_GROUND: Dictionary = {"H": "herb", "M": "mushroom", "F": "forest", "R": "rock", "C": "castle_ground", "X": "grass", "P": "path"}
+
+
+static func iso(folder: String, file: String) -> Texture2D:
+	var path: String = ISO_DIR % [folder, file]
+	if not _cache.has(path):
+		_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _cache[path]
+
+
+static func iso_tile(file: String) -> Texture2D:
+	return iso("tiles", file)
+
+
+## 영지 칸 하나의 마름모 땅 ("B" 건물 자리는 풀)
+static func iso_ground(ch: String, cell: Vector2i) -> Texture2D:
+	if ISO_GROUND.has(ch):
+		return iso_tile(ISO_GROUND[ch])
+	return iso_tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
+
+
+static func iso_building(id: String) -> Texture2D:
+	return iso("buildings", id)
+
+
+## 솟는 것: tree · tree2 · rock · wall · field_tree
+static func iso_object(file: String) -> Texture2D:
+	return iso("objects", file)
+
+
 ## 하인: 두 가지 그림을 id로 고정해서 섞음
 static func servant(id: int) -> Texture2D:
 	return character("servant2" if id % 2 == 1 else "servant")
