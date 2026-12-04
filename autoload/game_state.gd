@@ -67,6 +67,13 @@ func load_run() -> bool:
 	return true
 
 
+## 해 질 녘 출발: 지역을 정하고 자동 저장 → 필드 (해 질 녘 준비 「출발」 · 영지 포탈 「예」 공통, screens.md ①⑱)
+func depart_to_field(region_id: String) -> void:
+	run.region = region_id
+	field_region_chosen = true
+	save_run()
+	get_tree().change_scene_to_file(FIELD_SCENE)
+
 ## 밤 출발 시 자동 저장. 이 밤에 지면 여기로 돌아온다 (영주 사망 = 마지막 저장으로)
 func save_run() -> void:
 	if run == null:

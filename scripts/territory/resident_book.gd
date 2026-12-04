@@ -205,6 +205,12 @@ func assign_homes() -> void:
 				break
 
 
+## 집 없는 하인: 성(20자리)을 넘쳐서 성에 얹혀 사는 하인 (screens.md ⑧-1 ①)
+func homeless() -> Array[Dictionary]:
+	var in_castle: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.home == 0)
+	return in_castle.slice(TerritoryLogic.CASTLE_CAPACITY)
+
+
 ## 다른 주거지로 옮기기 (상태창 버튼). 빈자리가 있는 다음 집, 없으면 성. 옮긴 곳 uid
 func move_home(p: Dictionary) -> int:
 	var t: TerritoryLogic = _terr()
@@ -547,7 +553,7 @@ func daily_needs(fed: bool) -> void:
 	for p in people:
 		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
 		p.satiety = (90 if near_canteen else 75) if fed else 0
-		_sleep_cycle(p, "day")
+		# 수면은 낮 시간마다 sleep_hour에서 (R-09)
 		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
 		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
@@ -718,22 +724,36 @@ func load_dict(d: Dictionary) -> void:
 const SHIFT_TEXT: Dictionary = {"day": "낮 근무", "night": "밤 근무", "both": "연속 근무", "rest": "쉬기"}
 
 
-## 낮·밤 한 번: 그때 일했으면 수면 −40, 아니면 잠 (+50 집 · +35 움막, 게으름 +10). 일했는지는 시작할 때 수면으로
-func _sleep_cycle(p: Dictionary, phase: String) -> void:
-	var r: TerritoryRules = _rules()
-	if works_in(p, phase):
-		p.sleep = maxi(p.sleep - r.sleep_work, 0)
-		if p.sleep == 0:
-			_write_log(p, "collapsed")
-	else:
-		var gain: int = (r.sleep_home if p.home != 0 else r.sleep_hut) + (r.sleep_lazy if has_trait(p, "lazy") else 0)
-		p.sleep = mini(p.sleep + gain, 100)
-
-
-## 밤이 지남 (영주가 사냥하는 동안): 밤 근무 하인은 수면 −40, 나머지는 잠
-func night_sleep() -> void:
+## 근무 시작 (낮 06:00 · 밤 18:00): 이번에 일하는지 정해 둠. 일하다 수면이 0이 되면 그 자리에서 쓰러져 남은 시간도 못 잠 (residents.md 7-1)
+func start_shift(phase: String) -> void:
 	for p in people:
-		_sleep_cycle(p, "night")
+		p.on_shift = works_in(p, phase)
+
+
+## 한 시간 (h번째, 0~11): 근무 중이면 수면 −40의 1/12, 아니면 잠 +50(집)·+35(움막)의 1/12, 게으름 +10. 12시간 합이 정확히 맞게 나눔
+func sleep_hour(phase: String, h: int) -> void:
+	var r: TerritoryRules = _rules()
+	for p in people:
+		if p.get("on_shift", works_in(p, phase)):
+			if p.sleep > 0:
+				p.sleep = maxi(p.sleep - _hour_part(r.sleep_work, h), 0)
+				if p.sleep == 0:
+					_write_log(p, "collapsed")
+		else:
+			var gain: int = (r.sleep_home if p.home != 0 else r.sleep_hut) + (r.sleep_lazy if has_trait(p, "lazy") else 0)
+			p.sleep = mini(p.sleep + _hour_part(gain, h), 100)
+
+
+## 12시간 합 total을 h번째 시간 몫으로 (정수, 합이 정확히 total)
+static func _hour_part(total: int, h: int) -> int:
+	return total * (h + 1) / TerritoryLogic.HOURS - total * h / TerritoryLogic.HOURS
+
+
+## 밤이 지남 (영주가 사냥하는 동안, 귀환·쉬기 때 한꺼번에 빨리 감기): 밤 근무 하인은 수면 −40, 나머지는 잠
+func night_sleep() -> void:
+	start_shift("night")
+	for h in TerritoryLogic.HOURS:
+		sleep_hour("night", h)
 
 
 ## 밤에 일하는 일꾼 수 (밤·연속 근무 일꾼 + 배부른 구울)

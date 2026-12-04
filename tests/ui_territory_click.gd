@@ -7,6 +7,12 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	# 마우스를 가만히 두면 툴팁 창이 떠서 다음 클릭을 가로챌 수 있음 → 테스트에선 툴팁 끔
+	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
+	# 멈추면(버튼을 못 찾는 등) 기다리지 말고 실패로 끝냄
+	create_timer(120.0).timeout.connect(func() -> void:
+		print("FAIL 시간 초과 (120초)")
+		quit(2))
 	_run.call_deferred()
 
 
@@ -17,6 +23,11 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _click(pos: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
+	var move := InputEventMouseMotion.new()  # 진짜 마우스처럼 먼저 올려 둠 (hover 상태)
+	move.position = pos
+	move.global_position = pos
+	root.push_input(move)
+	await process_frame
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = button
@@ -25,6 +36,20 @@ func _click(pos: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
 		e.global_position = pos
 		root.push_input(e)
 		await process_frame
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.pressed = pressed
+		root.push_input(e)
+		await process_frame
+
+
+func _rect(c: Control) -> Rect2:
+	return Rect2(c.global_position, c.size)
 
 
 func _run() -> void:
@@ -37,36 +62,96 @@ func _run() -> void:
 	var scene: Control = current_scene
 	var grid: Control = scene._grid
 	var bar: Control = scene._bar
+	var hud: TerritoryHud = scene._hud
 	var cs: float = grid.cell_size()
-	print("[영지 화면 클릭]  칸 %d픽셀, 건물 바 y %d~%d" % [cs, bar.global_position.y, bar.global_position.y + bar.size.y])
+	print("[영지 화면 클릭]  칸 %d픽셀, 도구 바 x %d~%d y %d~%d" % [cs, bar.global_position.x, bar.global_position.x + bar.size.x, bar.global_position.y, bar.global_position.y + bar.size.y])
 	_check(scene._report_box.visible, "0일 오프닝 창이 뜸")
+	var minute: float = scene._minute
+	await process_frame
+	await process_frame
+	_check(scene._minute == minute, "오프닝 창이 떠 있는 동안 시계 멈춤")
 	scene._report_box.visible = false
-	_check(bar.global_position.y + bar.size.y <= 648, "건물 바가 화면 안에 보임")
-	_check(grid.global_position.y + 20 * cs <= bar.global_position.y + 1, "지도가 건물 바를 덮지 않음")
+
+	# 배치 (screens.md ⑧-1): 네 구석이 화면 안, 서로 안 겹침
+	print("[HUD 배치 1152×648]")
+	var people: Control = hud._people_rows[0].get_parent()
+	var crest: Control = hud._clock.get_parent().get_parent().get_parent().get_parent().get_child(-1)
+	var top_row: Control = people.get_parent().get_parent()
+	_check(_rect(bar).end.y <= 648 and _rect(bar).end.x <= 1152, "도구 바가 화면 안 (%s)" % _rect(bar))
+	_check(_rect(top_row).end.x <= 1152 and _rect(crest).end.x <= 1152, "위 줄(하인·자원·시간·성 문장)이 화면 안 (끝 x %d)" % _rect(crest).end.x)
+	_check(_rect(top_row).end.y <= grid.global_position.y, "위 줄이 지도를 덮지 않음")
+	_check(grid.global_position.y + 20 * cs <= bar.global_position.y + 1, "지도가 도구 바를 덮지 않음")
+	_check(_rect(hud._log_button).end.x <= bar.global_position.x, "④ 사건 기록과 ⑥ 도구 바가 안 겹침")
+	_check(_rect(people).position.x < _rect(hud._cells.blood.panel).position.x and _rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "① 하인 | ② 자원 | ③ 시간 순서")
+	_check(_find_button(bar, "낮 시작") == null, "「낮 시작」 버튼 없음")
+	var tool_count: int = 0
+	for b in [hud._tool_buttons.select, hud._tool_buttons.demolish, hud._group_buttons.housing, hud._group_buttons.repair, hud._tool_buttons.directive]:
+		if (b as Button).icon != null:
+			tool_count += 1
+	_check(tool_count == 5, "도구 바 버튼에 아이콘")
+
+	# 낮 시계: 1배로 흐름 → Space 일시정지 → F 2배
+	print("[낮 시계]")
+	minute = scene._minute
+	for i in 5:
+		await process_frame
+	_check(scene._minute > minute, "시계가 흐름 (%.2f → %.2f)" % [minute, scene._minute])
+	await _key(KEY_SPACE)
+	_check(scene._speed == 0, "Space → 일시정지")
+	minute = scene._minute
+	await process_frame
+	await process_frame
+	_check(scene._minute == minute, "일시정지 중 시계 멈춤")
+	await _key(KEY_F)
+	_check(scene._speed == 2, "F → 2배")
+	await _click(_rect(hud._speed_buttons[0]).get_center())
+	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
+
+	# ① 하인 패널 클릭 → 하인 목록, 둘째 줄 → 집 없는 하인
+	print("[하인 패널 · 자원 칸]")
+	await _click(_rect(hud._people_rows[0]).get_center())
+	_check(scene._side_view == "residents" and scene._resident_filter == "", "하인 패널 1줄 클릭 → 하인 목록")
+	await _click(_rect(hud._people_rows[1]).get_center())
+	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "하인 패널 2줄 클릭 → 집 없는 하인 목록")
+	# ② 자원 칸 ▴ 펼치기
+	var more: Button = hud._cells.food.panel.get_child(0).get_child(0).get_child(-1)
+	await _click(_rect(more).get_center())
+	await process_frame
+	_check(hud.popup.visible and hud.popup_key == "res:food" and _rect(hud.popup).end.y <= 648, "식량 ▴ → 펼침 (%s)" % _rect(hud.popup))
+	await _click(_rect(more).get_center())
+	_check(not hud.popup.visible, "식량 ▴ 다시 → 닫힘")
+	# ⑤ 성 문장 → 성 메뉴 → 지하 감옥
+	await _click(_rect(crest).get_center())
+	await process_frame
+	_check(hud.popup.visible and hud.popup_key == "castle", "성 문장 → 성 메뉴")
+	await _click(_rect(_find_button(hud.popup, "지하 감옥")).get_center())
+	_check(scene._side_view == "prison" and not hud.popup.visible, "성 메뉴 「지하 감옥」")
+	scene._side_view = ""
 
 	await _click(grid.global_position + Vector2(9.5, 9.5) * cs)
 	_check(scene._castle_selected and scene._side.get_child_count() > 0, "성 클릭 → 성 정보 창")
 	await _click(grid.global_position + Vector2(12.5, 7.5) * cs)
 	_check(scene._prompt.text.begins_with("빈 땅"), "빈 땅 클릭 → 안내 문구 (%s)" % scene._prompt.text)
 
-	# 건물 바의 첫 버튼(주거지)을 진짜로 클릭
-	var house_button: Button = null
-	for child in bar.get_children():
-		if child is Button and child.text.begins_with("주거지"):
-			house_button = child
-	await _click(house_button.global_position + house_button.size / 2.0)
-	_check(scene._mode == 1 and scene._build_id == "house", "건물 바 「주거지」 클릭 → 짓기 모드")
+	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「주거지」
+	print("[도구 바]")
+	await _click(_rect(hud._group_buttons.housing).get_center())
+	await process_frame
+	_check(hud.popup.visible and _rect(hud.popup).end.y <= hud._group_buttons.housing.global_position.y, "「주거」 → 도구 바 위로 목록이 펼쳐짐 (%s)" % _rect(hud.popup))
+	var house_button: Button = _find_button(hud.popup, "주거지")
+	await _click(_rect(house_button).get_center())
+	_check(scene._mode == 1 and scene._build_id == "house" and not hud.popup.visible, "목록 「주거지」 클릭 → 짓기 모드")
 	await _click(grid.global_position + Vector2(12.5, 7.5) * cs)
 	_check(scene._t.buildings.size() == 1, "빈 땅 클릭 → 주거지 건설 주문")
+	_check(scene._events.any(func(l: String) -> bool: return l.contains("주거지 건설 주문")), "사건 기록에 「주거지 건설 주문」")
 	await _click(grid.global_position + Vector2(9.5, 9.5) * cs, MOUSE_BUTTON_RIGHT)
 	await _click(grid.global_position + Vector2(12.5, 7.5) * cs)
 	_check(scene._selected_uid == scene._t.buildings[0].uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
+	# 잠긴 묶음: 특수(2단계)는 흐림
+	_check(hud._group_buttons.special.modulate.a < 1.0, "잠긴 묶음 「특수」는 흐림")
 
-	# 채집 구역: 버튼 → 숲 칸 클릭
-	var gather_button: Button = null
-	for child in bar.get_children():
-		if child is Button and child.text.begins_with("채집 구역"):
-			gather_button = child
+	# 채집 구역: 도구 「채집」 → 숲 칸 클릭
+	var gather_button: Button = hud._tool_buttons.gather
 	await _click(gather_button.global_position + gather_button.size / 2.0)
 	var forest := Vector2i(-1, -1)
 	for y in 20:

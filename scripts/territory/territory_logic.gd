@@ -118,6 +118,18 @@ var next_uid: int = 1
 var companions: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _castle_center: Vector2 = Vector2(-1, -1)
+## 자원 바 증감 (screens.md ⑧-1 ②): 마지막 낮이 시작될 때 가진 양 · 그 낮 동안 바뀐 양 (자원 6종 + 재료 아이템)
+var prev_amounts: Dictionary = {}
+var day_delta: Dictionary = {}
+## 자원 바 고정 칸 2개: 재료 아이템 id ("" = 없음)
+var pinned: Array[String] = ["", ""]
+## 오늘 낮이 몇 시간 지났나 (0 ~ HOURS, 06:00부터). 낮 시계가 한 시간마다 work_hour를 부름 (R-09)
+var hour: int = 0
+## 오늘 낮 동안 모인 보고 문장 · 오늘 채집 일꾼 수 · 하루치를 나눠 쌓는 소수 (열쇠 → 남은 소수) · 오늘 받은 양 (열쇠 → 정수)
+var _day_report: Array[String] = []
+var _gatherers: int = 0
+var _acc: Dictionary = {}
+var _got: Dictionary = {}
 
 
 func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
@@ -166,7 +178,7 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	return list
 
 
-## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물, "H" 약초밭, "M" 버섯 동굴, "X" 폐허
+## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물, "H" 약초밭, "M" 버섯 동굴, "X" 폐허 , "P" 포탈
 func ground(pos: Vector2i) -> String:
 	if building_at(pos) != {}:
 		return "B"
@@ -426,11 +438,26 @@ func set_directive(id: String) -> void:
 		directive_day = day
 
 
-## 오늘의 할 일 (0~4일만, 5일부터는 의뢰 게시판)
+## 오늘의 할 일 (0~4일만, 5일부터는 의뢰 게시판). 1일에는 0일에 못 한 할 일이 앞에 붙음 (포탈로 일찍 나가도 사라지지 않게, R-13)
 func todos_today() -> Array[Dictionary]:
 	if _todo_list == null:
 		_todo_list = load(TODO_PATH)
-	return _todo_list.for_day(day)
+	var list: Array[Dictionary] = []
+	if day == 1:
+		list.assign(_todo_list.for_day(0).filter(func(todo: Dictionary) -> bool: return not todos_done.has(todo.id)))
+	list.append_array(_todo_list.for_day(day))
+	return list
+
+
+
+## 짓는 건물의 남은 일 시간 (작은 건물 12시간 = build_days 1, R-09)
+func build_hours_left(b: Dictionary) -> int:
+	return maxi(int(b.days_left) * HOURS - int(b.get("work_hours", 0)), 0)
+
+
+## 오늘 아직 안 끝낸 할 일 수
+func todos_left() -> int:
+	return todos_today().filter(func(todo: Dictionary) -> bool: return not todos_done.has(todo.id)).size()
 
 
 func todo_met(todo: Dictionary) -> bool:
@@ -795,57 +822,17 @@ func _well_bonus(b: Dictionary) -> float:
 
 # ── 낮 진행 ───────────────────────────────────────────
 
-## 하루를 돌리고 집사 보고 문장을 돌려준다
+## 낮 근무 시간 수 (06:00 ~ 18:00, day-cycle.md 0장). 하루 산출을 1시간마다 1/12씩
+const HOURS: int = 12
+
+## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간(work_hour)은 건너뛰고 남은 시간만 빨리 감음
 func advance_day() -> Array[String]:
-	var report: Array[String] = []
-	# 지난밤 근무·수면이 아직이면 먼저 (런이 새벽에 이미 했으면 건너뜀)
-	if day > 0:
-		report.append_array(night_work())
-	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
-	report.append_array(castle.take_lines())
-	# 오늘 채집에 갈 일꾼은 공사가 끝나기 전에 정함 (공사하던 일꾼이 채집까지 하지 않게)
-	var gatherers: int = gather_workers()
-	book.assign_homes()
-	book.assign_jobs()
-	# 1. 건설 (업그레이드는 낮이 끝날 때: 오늘은 원래 레벨로 일함)
-	for b in buildings:
-		if b.days_left > 0:
-			b.days_left -= 1
-			if b.days_left == 0:
-				_on_completed(b, "완공", report)
-	# 오늘 완공된 건물에 보낸 일손이 바로 일하게 (act1-tutorial.md 0일: 벌목장 짓고 한스를 보내면 그날 나무 +10)
-	book.assign_jobs()
-	# 2. 생산: 건물 효율 × 일손 하인 효율 (residents.md 7장)
-	for b in buildings:
-		var eff: float = efficiency(b)
-		if eff <= 0.0:
-			continue
-		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency
-		_produce(b, eff, "day", crit, report)
-	# 2-1. 채집 구역: 공사에 쓰고 남은 일꾼이 정한 순서대로
-	for i in gatherers:
-		var key: String = gather_zones[i]
-		var pos := Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
-		match ground(pos):
-			"F":
-				wood += rules.gather_forest_wood
-				report.append("채집(숲): 나무 +%d" % rules.gather_forest_wood)
-			"R":
-				stone += rules.gather_rock_stone
-				var ore: bool = rng.randf() < rules.gather_rock_iron_chance
-				if ore:
-					iron += 1
-				report.append("채집(바위): 돌 +%d%s" % [rules.gather_rock_stone, ", 철 +1" if ore else ""])
-			"H":
-				items["herb"] = items.get("herb", 0) + rules.gather_herb
-				report.append("채집(약초밭): 약초 +%d" % rules.gather_herb)
-			"M":
-				items["mushroom"] = items.get("mushroom", 0) + rules.gather_mushroom
-				var blood_mushroom: bool = fear >= rules.blood_mushroom_fear
-				if blood_mushroom:
-					blood = mini(blood + 2, blood_cap())
-				report.append("채집(버섯 동굴): 버섯 +%d%s" % [rules.gather_mushroom, ", 피버섯 (피 +2)" if blood_mushroom else ""])
-	# 2-2. 잔해 뒤지기 (day-play.md 9-1)
+	while hour < HOURS:
+		work_hour()
+	var report: Array[String] = _day_report.duplicate()
+	report.append_array(castle.take_lines())  # 낮 도중 새벽 창(알현·감옥·장터)에서 생긴 문장
+	_day_report.clear()
+	# 2-2. 잔해 뒤지기 (day-play.md 9-1): 일꾼 1명이 하루 종일 → 낮이 끝날 때 찾은 것
 	for ruin_id in search_orders:
 		var r: Dictionary = map.ruin(ruin_id)
 		var n: int = ruin_searches.get(ruin_id, 0)
@@ -914,10 +901,167 @@ func advance_day() -> Array[String]:
 			var data: BuildingData = building_data(b.id)
 			report.append("%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "")])
 	day += 1
+	hour = 0
 	clears_today = 0
+	day_delta.clear()
+	var after: Dictionary = amounts()
+	for key: String in after:
+		if int(after[key]) != int(prev_amounts.get(key, 0)):
+			day_delta[key] = int(after[key]) - int(prev_amounts.get(key, 0))
 	return report
 
 
+## 지금 가진 자원 6종 + 재료 아이템 (자원 바 증감용)
+func amounts() -> Dictionary:
+	var d: Dictionary = {"blood": blood, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food}
+	for key: String in items:
+		d[key] = int(items[key])
+	return d
+
+
+## 어제 이맘때보다 얼마나 늘었나 (자원 바 ▲▼). 아직 하루도 안 지났으면 0
+func change_since_yesterday(key: String) -> int:
+	if prev_amounts.is_empty():
+		return 0
+	return amount_of(key) - int(prev_amounts.get(key, 0))
+
+
+## 하인 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 수면 부족 하인 수
+func resident_warnings() -> Dictionary:
+	var d: Dictionary = {"hungry": 0, "anemia": 0, "tired": 0}
+	for p in book.people:
+		if p.satiety <= 0:
+			d.hungry += 1
+		if p.blood_vol <= rules.anemia_threshold:
+			d.anemia += 1
+		if p.sleep <= rules.tired_threshold:
+			d.tired += 1
+	return d
+
+
+## 다음 큰 일까지 남은 날 (screens.md ⑧-1 ③): [{text, days}] 가까운 순. 보름(피의 서약) · 장날
+func upcoming_events() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var every: int = rules.full_moon_every
+	var moon: int = 0 if is_full_moon() else every - day % every
+	list.append({"text": "보름 (피의 서약)", "days": moon})
+	for d in rules.market_days:
+		if d >= day:
+			list.append({"text": "장날", "days": d - day})
+			break
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.days < b.days)
+	return list
+
+
+
+
+## 낮 한 시간 (06:00부터 hour번째, R-09): 공사 1시간 · 생산 1/12 · 채집 1/12 · 하인 수면 1/12.
+## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리), 마지막 시간에 하루 한 번 일 (대성공·헌혈·철 줍기 …) + 보고 줄.
+## 이 시간에 생긴 일 (완공 등) 문장을 돌려줌 — 낮 시계가 사건 기록에 씀. 하루 보고는 advance_day가 모아서
+func work_hour() -> Array[String]:
+	if hour >= HOURS:
+		return []
+	var lines: Array[String] = []
+	if hour == 0:
+		_begin_day(lines)
+	var last: bool = hour == HOURS - 1
+	# 1. 건설: 짓는 건물마다 일꾼이 1시간 (작은 건물 12시간 = build_days 1, 큰 건물 24시간). 업그레이드는 낮이 끝날 때
+	var done: bool = false
+	for b in buildings:
+		if b.days_left > 0:
+			b.work_hours = int(b.get("work_hours", 0)) + 1
+			if b.work_hours >= HOURS:
+				b.work_hours = 0
+				b.days_left -= 1
+				if b.days_left == 0:
+					_on_completed(b, "완공", lines)
+					done = true
+	if done:  # 다 지은 건물에 보내 둔 일손이 다음 시간부터 일함
+		book.assign_jobs()
+	# 2. 생산: 건물 효율 × 일손 하인 효율 (residents.md 7장), 1/12씩. 대성공은 마지막 시간에 하루 한 번
+	for b in buildings:
+		var eff: float = efficiency(b)
+		if eff <= 0.0:
+			continue
+		var crit: bool = last and rng.randf() < eff * rules.critical_per_efficiency
+		_produce(b, eff, "day", crit, lines, 1.0 / HOURS, last)
+	# 2-1. 채집 구역: 아침에 정한 일꾼이 정한 순서대로
+	for i in mini(_gatherers, gather_zones.size()):
+		_gather_hour(gather_zones[i], lines, last)
+	# 3. 하인 수면 (근무 중 −40/12, 쉬면 +50/12)
+	book.sleep_hour("day", hour)
+	hour += 1
+	_day_report.append_array(lines)
+	return lines
+
+
+## 낮 시작 (06:00): 지난밤 근무·새벽 사건 문장, 오늘 채집 일꾼 수, 집·일자리, 근무 시작
+func _begin_day(lines: Array[String]) -> void:
+	prev_amounts = amounts()
+	_acc.clear()
+	_got.clear()
+	# 지난밤 근무·수면이 아직이면 먼저 (런이 새벽에 이미 했으면 건너뜀)
+	if day > 0:
+		lines.append_array(night_work())
+	_acc.clear()
+	_got.clear()
+	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
+	lines.append_array(castle.take_lines())
+	# 오늘 채집에 갈 일꾼은 아침에 정함 (공사하던 일꾼이 채집까지 하지 않게)
+	_gatherers = gather_workers()
+	book.assign_homes()
+	book.assign_jobs()
+	book.start_shift("day")
+
+
+## 채집 구역 한 곳의 한 시간 (하루치 / 12). 철·피버섯은 마지막 시간에 하루 한 번
+func _gather_hour(key: String, lines: Array[String], last: bool) -> void:
+	var pos := Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
+	var per_day: Dictionary = {}
+	var label: String = ""
+	match ground(pos):
+		"F":
+			per_day = {"wood": rules.gather_forest_wood}
+			label = "숲"
+		"R":
+			per_day = {"stone": rules.gather_rock_stone}
+			label = "바위"
+		"H":
+			per_day = {"herb": rules.gather_herb}
+			label = "약초밭"
+		"M":
+			per_day = {"mushroom": rules.gather_mushroom}
+			label = "버섯 동굴"
+	for res: String in per_day:
+		_accrue("zone:%s:%s" % [key, res], res, per_day[res] / float(HOURS))
+	if not last or label == "":
+		return
+	var got: Dictionary = {}
+	for res: String in per_day:
+		got[res] = int(_got.get("zone:%s:%s" % [key, res], 0))
+	var extra: String = ""
+	match label:
+		"바위":
+			if rng.randf() < rules.gather_rock_iron_chance:
+				iron += 1
+				extra = ", 철 +1"
+		"버섯 동굴":
+			if fear >= rules.blood_mushroom_fear:
+				blood = mini(blood + 2, blood_cap())
+				extra = ", 피버섯 (피 +2)"
+	var res0: String = per_day.keys()[0]
+	lines.append("채집(%s): %s +%d%s" % [label, resource_name(res0), got[res0], extra])
+
+
+## 하루치를 나눠 쌓다가 정수가 되면 받음. 0.5에서 시작해 하루 합이 반올림과 같음 (key: 어느 건물·구역의 무엇)
+func _accrue(key: String, res: String, amount: float) -> int:
+	var acc: float = float(_acc.get(key, 0.5)) + amount
+	var n: int = floori(acc)
+	_acc[key] = acc - n
+	if n > 0:
+		gain(res, n)
+		_got[key] = int(_got.get(key, 0)) + n
+	return n
 ## 식당이 줄이는 식량 비율: 효율 10%마다 2% (최대 20%)
 func _canteen_saving() -> float:
 	var best: float = 0.0
@@ -937,7 +1081,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for b in buildings:
 		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned,
-			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "night_half": b.get("night_half", 0)})
+			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "night_half": b.get("night_half", 0), "work_hours": b.get("work_hours", 0)})
 	return {
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
@@ -946,12 +1090,13 @@ func to_dict() -> Dictionary:
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
 		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
+		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 	}
 
 
 static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary) -> TerritoryLogic:
 	var t := TerritoryLogic.new(p_map, p_rules)
-	for key in ["day", "stage", "gold", "wood", "stone", "iron", "food", "blood", "hunger_days", "next_uid"]:
+	for key in ["day", "stage", "gold", "wood", "stone", "iron", "food", "blood", "hunger_days", "next_uid", "hour"]:
 		t.set(key, int(d.get(key, t.get(key))))
 	if d.has("book"):
 		t.book.load_dict(d.book)
@@ -961,7 +1106,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 	t.castle.load_dict(d.get("castle", {}))
 	for b: Dictionary in d.get("buildings", []):
 		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned,
-			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")), "night_half": int(b.get("night_half", 0))})
+			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")), "night_half": int(b.get("night_half", 0)), "work_hours": int(b.get("work_hours", 0))})
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
 	t.items.clear()
@@ -991,6 +1136,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 		t.ruin_searches[key] = int(d.ruin_searches[key])
 	for key in d.get("search_orders", []):
 		t.search_orders.append(String(key))
+	for key: String in d.get("prev_amounts", {}):
+		t.prev_amounts[key] = int(d.prev_amounts[key])
+	for key: String in d.get("day_delta", {}):
+		t.day_delta[key] = int(d.day_delta[key])
+	var pins: Array = d.get("pinned", [])
+	for i in mini(pins.size(), t.pinned.size()):
+		t.pinned[i] = String(pins[i])
 	return t
 
 
@@ -1025,34 +1177,36 @@ func next_to_ground(b: Dictionary, kind: String) -> bool:
 
 
 ## 건물 하나의 산출 (낮 생산·밤 근무가 같이 씀). phase "day" · "night" (밤은 일손 하인만, residents.md 7-1)
-func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Array[String]) -> void:
+## share: 하루치 중 이번에 받는 몫 (낮 한 시간 = 1/12, 밤 근무 = 1). final: 그날 마지막 몫 → 하루 한 번 일 (대성공·헌혈·철·가죽) + 보고 줄
+func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Array[String], share: float = 1.0, final: bool = true) -> void:
 	eff *= 1.0 + rules.production_per_level * (b.get("level", 1) - 1)
 	var labor: float = book.labor_mult(b.uid, phase)
 	var tag: String = "밤 근무 " if phase == "night" else ""
+	var key: String = "b:%d:%s:" % [b.uid, phase]
 	match b.id:
 		"tax_office":
 			# 하인 1명당 1 × (1 + 그 하인 공포%) (residents.md 5장)
 			var total: float = 0.0
 			for p in book.people:
 				total += 1.0 + book.fear_of(p) / 100.0
-			var tax: int = roundi(total * eff * labor)
-			gold += tax
-			report.append("%s징세소: 금화 +%d" % [tag, tax])
-			if crit:
-				gold += 50
-				report.append("대성공! 숨은 세금 발견 (금화 +50)")
+			_accrue(key + "gold", "gold", total * eff * labor * share)
+			if final:
+				report.append("%s징세소: 금화 +%d" % [tag, int(_got.get(key + "gold", 0))])
+				if crit:
+					gold += 50
+					report.append("대성공! 숨은 세금 발견 (금화 +50)")
 		"hunting_lodge":
-			var meat: int = roundi(10 * eff * labor)
-			food += meat
-			items["hide"] = items.get("hide", 0) + 1
-			report.append("%s사냥막: 식량 +%d, 가죽 +1" % [tag, meat])
-			if crit:
-				food += 15
-				items["hide"] = items.get("hide", 0) + 3
-				report.append("대성공! 큰 사냥감 (식량 +15, 가죽 +3)")
+			_accrue(key + "food", "food", 10 * eff * labor * share)
+			if final:
+				items["hide"] = items.get("hide", 0) + 1
+				report.append("%s사냥막: 식량 +%d, 가죽 +1" % [tag, int(_got.get(key + "food", 0))])
+				if crit:
+					food += 15
+					items["hide"] = items.get("hide", 0) + 3
+					report.append("대성공! 큰 사냥감 (식량 +15, 가죽 +3)")
 		"blood_vault":
-			if phase == "night":
-				return  # 헌혈은 하루 한 번 (낮)
+			if phase == "night" or not final:
+				return  # 헌혈은 하루 한 번 (낮이 끝날 때)
 			# 헌혈 자리 5명 × 효율, 하인 한 명씩 (residents.md 5장)
 			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff))
 			var before: int = blood
@@ -1064,20 +1218,20 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 		"lumber_yard":
 			# 하인 1명 이상이 일해야 돌아감 (buildings.md 2장, 2026-12-04)
 			if book.hands_of(b.uid, phase).is_empty():
-				if phase == "day" and book.hands_of(b.uid, "night").is_empty():
+				if final and phase == "day" and book.hands_of(b.uid, "night").is_empty() and int(_got.get(key + "wood", 0)) == 0:
 					report.append("벌목장: 일하는 하인이 없어 멈춰 있습니다. (벌목장을 눌러 하인을 보내세요)")
 			else:
 				var forest: float = 1.0 + (rules.lumber_forest_bonus if next_to_ground(b, "F") else 0.0)
-				var cut: int = roundi(rules.lumber_yard_wood * forest * eff * labor)
-				wood += cut
-				report.append("%s벌목장: 나무 +%d%s" % [tag, cut, " (숲 옆 +20%)" if forest > 1.0 else ""])
+				_accrue(key + "wood", "wood", rules.lumber_yard_wood * forest * eff * labor * share)
+				if final:
+					report.append("%s벌목장: 나무 +%d%s" % [tag, int(_got.get(key + "wood", 0)), " (숲 옆 +20%)" if forest > 1.0 else ""])
 		"quarry":
-			var cut: int = roundi(rules.quarry_stone * eff * labor)
-			stone += cut
-			var ore: bool = rng.randf() < rules.quarry_iron_chance
-			if ore:
-				iron += 1
-			report.append("%s채석장: 돌 +%d%s" % [tag, cut, ", 철 +1" if ore else ""])
+			_accrue(key + "stone", "stone", rules.quarry_stone * eff * labor * share)
+			if final:
+				var ore: bool = rng.randf() < rules.quarry_iron_chance
+				if ore:
+					iron += 1
+				report.append("%s채석장: 돌 +%d%s" % [tag, int(_got.get(key + "stone", 0)), ", 철 +1" if ore else ""])
 
 
 ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 공포

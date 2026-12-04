@@ -17,4 +17,5 @@ fit_job = "mage"
 fit_companion = "니엘"
 effect_text = "박쥐 탑 순간 이동 시간 -50%"
 needs_mana = 5
+category = "special"
 night_bonuses = PackedStringArray()

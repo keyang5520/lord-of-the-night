@@ -1,7 +1,7 @@
 """본 분지 지도 만들기 (territory.md 1장, day-play.md 3장 기둥 ②) → data/territory/home_basin.tres
 
 실행: python tools/make_home_basin.py   (프로젝트 폴더에서)
-칸 글자: . 빈 땅  F 숲  R 바위  C 성(4×4)  H 약초밭  M 버섯 동굴
+칸 글자: . 빈 땅  F 숲  R 바위  C 성(4×4)  H 약초밭  M 버섯 동굴 P 포탈(2×2)
 폐허 (day-play.md 9-1): 칸 글자 대신 ruins 목록. 폐허 자리는 빈 땅으로 비워 둠 (수리하면 그 건물이 섬)
 """
 import os
@@ -25,6 +25,9 @@ for y in range(7, 13):      # 성 둘레 1칸은 비워 둠
     for x in range(7, 13):
         if g[y][x] != 'C':
             g[y][x] = '.'
+# 포탈 2×2 (성 서쪽 옆, screens.md ⑱ 2026-12-04)
+for x, y in [(6, 9), (7, 9), (6, 10), (7, 10)]:
+    g[y][x] = 'P'
 # 약초밭 4칸 (동쪽 숲 가장자리), 버섯 동굴 1칸 (북서쪽 바위 틈)
 for x, y in [(15, 3), (16, 3), (15, 4), (16, 4)]:
     g[y][x] = 'H'

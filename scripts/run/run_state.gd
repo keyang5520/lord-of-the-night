@@ -356,8 +356,17 @@ func roster() -> Dictionary:
 
 ## 오늘 밤 파티 (영주 포함, 자리 순서대로)
 func tonight_party() -> Array[UnitData]:
+	return _party_at(night_index)
+
+
+## 영지에서 출발하면 갈 밤의 파티 (포탈 확인 창 미리 보기: 0일이면 1일 밤, 아니면 다음 밤)
+func next_party() -> Array[UnitData]:
+	return _party_at(night_index if prologue else night_index + 1)
+
+
+func _party_at(night: int) -> Array[UnitData]:
 	var list: Array[UnitData] = []
-	var index: int = mini(night_index, plan.party_by_night.size() - 1)
+	var index: int = clampi(night, 0, plan.party_by_night.size() - 1)
 	for unit_id in plan.party_by_night[index].split("|", false):
 		if not has_joined(unit_id):
 			continue
@@ -469,13 +478,15 @@ func tonight_party_ids() -> Array[String]:
 
 
 ## 해 질 녘에 고를 수 있는 지역: [{id, name, unlock_day, open}]
-func regions() -> Array[Dictionary]:
+func regions(day: int = -1) -> Array[Dictionary]:
+	if day < 0:
+		day = current_day()
 	var list: Array[Dictionary] = []
 	for entry in plan.regions.split("|", false):
 		var parts: PackedStringArray = entry.split(":")
 		var unlock: int = int(parts[2])
 		var has_map: bool = ResourceLoader.exists("res://data/field/%s.tres" % parts[0])
-		list.append({"id": parts[0], "name": parts[1], "unlock_day": unlock, "open": current_day() >= unlock and has_map})
+		list.append({"id": parts[0], "name": parts[1], "unlock_day": unlock, "open": day >= unlock and has_map})
 	return list
 
 
@@ -1250,3 +1261,15 @@ func _late_recruits() -> Array[String]:
 ## 영주가 밖에 있던 밤 동안 하인 밤 근무 (residents.md 7-1). 새벽 보고 문장
 func _night_work() -> Array[String]:
 	return territory.night_work() if territory != null else ([] as Array[String])
+
+
+## 이 밤에 바로 출발할 지역 (screens.md ⑱ 포탈): 해 질 녘 준비에서 마지막으로 고른 곳, 그 밤에 못 가면 열린 첫 지역. 없으면 {}
+func departure_region(day: int) -> Dictionary:
+	var list: Array[Dictionary] = regions(day)
+	for r in list:
+		if r.id == region and r.open:
+			return r
+	for r in list:
+		if r.open:
+			return r
+	return {}

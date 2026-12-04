@@ -15,6 +15,7 @@ fit_job = "cook"
 fit_companion = "마르타"
 effect_text = "식량을 하인에게 배분. 반경 8칸 집 기분 +5"
 proto = true
+category = "food"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 2,

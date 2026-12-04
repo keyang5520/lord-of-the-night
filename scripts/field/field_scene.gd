@@ -387,22 +387,32 @@ func _draw_enemy(enemy: FieldEnemy) -> void:
 	var center: Vector2 = _to_screen(enemy.pos) - Vector2(0, 10)
 	var data: UnitData = load("res://data/enemies/%s.tres" % enemy.leader_id())
 	var color: Color = data.color if data != null else Color.GRAY
-	draw_circle(center, 10.0, color)
+	var tex: Texture2D = PixelArt.unit(enemy.leader_id())
+	if tex != null:  # 도트 그림 2배 (R-11), 발은 칸 가운데
+		draw_texture_rect(tex, PixelArt.fit_bottom(tex, Rect2(center + Vector2(-24, -34), Vector2(48, 48))), false)
+	else:
+		draw_circle(center, 10.0, color)
 	if data != null and data.tier == BattleTypes.Tier.BOSS:
-		draw_circle(center, 13.0, Color(0.9, 0.15, 0.15), false, 2.5)
+		draw_arc(center + Vector2(0, 12), 16.0, 0, TAU, 24, Color(0.9, 0.15, 0.15), 2.5)
 	elif data != null and data.tier == BattleTypes.Tier.ELITE:
-		draw_circle(center, 12.0, Color(1.0, 0.8, 0.25), false, 2.0)
+		draw_arc(center + Vector2(0, 12), 14.0, 0, TAU, 24, Color(1.0, 0.8, 0.25), 2.0)
 	if enemy.group.size() > 1:
-		_text(center + Vector2(9, -6), "×%d" % enemy.group.size(), 11, Color.WHITE)
+		_text(center + Vector2(14, -18), "×%d" % enemy.group.size(), 11, Color.WHITE)
 
 
 func _draw_player() -> void:
 	var center: Vector2 = _to_screen(_field.player) - Vector2(0, 10)
 	# 어둠 걸음 중에는 반투명 (수풀 조우 없음)
-	var body := Color(0.75, 0.12, 0.25, 0.35 if _field.dark_walk_timer > 0.0 else 1.0)
-	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), body)
+	var alpha: float = 0.35 if _field.dark_walk_timer > 0.0 else 1.0
 	if _field.scent_active():
 		draw_circle(center, 16.0, Color(0.9, 0.1, 0.2, 0.5), false, 1.5)
+	var tex: Texture2D = PixelArt.character("lord")
+	if tex != null:  # 도트 영주 2배 (R-11)
+		draw_texture_rect(tex, Rect2(center + Vector2(-16, -34), Vector2(32, 48)), false, Color(1, 1, 1, alpha))
+		draw_line(center + Vector2(0, 14), center + Vector2(0, 14) + _to_screen_f(Vector2(_field.facing)).normalized() * 12.0, Color(1.0, 0.9, 0.6, 0.8), 2.0)
+		return
+	var body := Color(0.75, 0.12, 0.25, alpha)
+	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), body)
 	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), Color(0, 0, 0, 0.5), false, 2.0)
 	draw_line(center, center + _to_screen_f(Vector2(_field.facing)).normalized() * 14.0, Color(1.0, 0.9, 0.6), 2.0)
 

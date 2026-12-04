@@ -33,6 +33,7 @@ func _init() -> void:
 	_run("장날: 사기·팔기·노예", _test_market)
 	_run("피의 서약: 구울·혈족", _test_oath)
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
+	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -546,7 +547,13 @@ func _test_todos() -> void:
 	t.day = 0
 	for d in 5:
 		t.day = d
-		_check(t.todos_today().size() == 3, "%d일 할 일 3개" % d)
+		# 1일에는 0일에 못 한 할 일이 앞에 붙음 (R-13): 아무것도 안 했으면 3 + 3
+		_check(t.todos_today().size() == (6 if d == 1 else 3), "%d일 할 일 %d개" % [d, 6 if d == 1 else 3])
+	for todo in t._todo_list.for_day(0):
+		t.todos_done[todo.id] = true
+	t.day = 1
+	_check(t.todos_today().size() == 3 and t.todos_left() == 3, "0일 할 일을 다 했으면 1일은 3개만")
+	t.todos_done.clear()
 	t.day = 5
 	_check(t.todos_today().is_empty(), "5일부터는 할 일 없음 (의뢰 게시판)")
 	t.day = 0
@@ -570,7 +577,7 @@ func _test_todos() -> void:
 	_check(t.wood == wood + 5 and t.todos_done.size() == 3, "벌목장 짓고 하인 보냄 → 완료, 나무 +5 (짓는 중이어도)")
 	_check(t.tutorial_hint().contains("밤 근무"), "안내 3: (주거지 수리는 했으니) 밤 근무")
 	t.book.people[1].shift = "night"
-	_check(t.tutorial_hint().contains("낮 시작"), "안내 끝: 낮 시작 (지침은 이미 고름)")
+	_check(t.tutorial_hint().contains("18:00"), "안내 끝: 18:00까지 일을 돌림 (지침은 이미 고름)")
 	t.day = 1
 	_check(t.tutorial_hint() == "", "1일부터는 안내 없음")
 	t.stone += 25
@@ -998,3 +1005,43 @@ func _test_shifts() -> void:
 	_check(house.get("night_half", 0) == 1 and house.days_left == left and lines.any(func(l: String) -> bool: return l.contains("반나절")), "밤 근무 일꾼: 공사 반나절 (밤 두 번 = 하루)")
 	var copy := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.book.by_id(hans.id).shift == "night" and copy.slept_day == t.slept_day, "저장: 근무·밤 처리한 날")
+
+
+func _test_hours() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	t.rules.critical_per_efficiency = 0.0
+	t.rules.migrate_per_day = 0
+	t.food = 99
+	t.day = 0
+	t.buildings.append({"uid": t.next_uid, "id": "lumber_yard", "pos": Vector2i(15, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	var yard: Dictionary = t.buildings[-1]
+	var hans: Dictionary = t.book.people[0]
+	hans.job_pref = "hand"
+	hans.work_pref = yard.uid
+	hans.sleep = 100
+	var wood: int = t.wood
+	for i in 6:
+		t.work_hour()
+	var half: int = t.wood - wood
+	_check(t.hour == 6 and half >= 3 and half <= 7, "6시간 (12:00): 벌목장 나무가 하루치의 절반쯤 (+%d)" % half)
+	_check(hans.sleep == 80, "일하는 한스 수면 6시간 −20 (100 → %d)" % hans.sleep)
+	var report: Array[String] = t.advance_day()
+	var line: String = ""
+	for l in report:
+		if l.begins_with("벌목장: 나무 +"):
+			line = l
+	_check(t.hour == 0 and t.day == 1, "18:00 보고: 남은 6시간을 빨리 감고 다음 날로")
+	_check(line == "벌목장: 나무 +%d (숲 옆 +20%%)" % (t.wood - wood), "보고 줄은 하루 합 (%s, 나무 +%d)" % [line, t.wood - wood])
+	_check(hans.sleep == 60, "12시간 근무: 수면 −40 (실제 %d)" % hans.sleep)
+	# 공사: 작은 건물 12시간
+	_rich(t)
+	t.place("house", Vector2i(12, 7))
+	var house: Dictionary = t.buildings[-1]
+	var hours: int = t.build_hours_left(house)
+	for i in 5:
+		t.work_hour()
+	_check(t.build_hours_left(house) == hours - 5, "공사: 5시간 일하면 남은 시간 %d → %d" % [hours, t.build_hours_left(house)])
+	var copy := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.hour == 5 and copy.build_hours_left(copy.buildings[-1]) == hours - 5, "저장: 낮 시각 · 공사한 시간")

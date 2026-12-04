@@ -16,6 +16,9 @@ const DEFAULTS: Dictionary = {
 	"ability_3": [KEY_3],
 	"open_map": [KEY_M],
 	"open_menu": [KEY_ESCAPE, KEY_TAB],
+	# 영지 낮 시간 (controls.md 1-1). Tab은 메뉴라 배속은 F
+	"time_pause": [KEY_SPACE],
+	"time_speed": [KEY_F],
 }
 
 

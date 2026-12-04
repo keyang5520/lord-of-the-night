@@ -13,4 +13,5 @@ unlock_stage = 2
 talent_slot = true
 fit_job = "farmer"
 effect_text = "하루 식량 +15 (강가 분지 +20%)"
+category = "food"
 night_bonuses = PackedStringArray()

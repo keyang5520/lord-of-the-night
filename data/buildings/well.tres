@@ -10,4 +10,5 @@ cost_stone = 10
 effect_text = "행복 +5. 반경 6칸 식당 효율 +10%"
 proto = true
 ruin_only = true
+category = "support"
 night_bonuses = PackedStringArray()

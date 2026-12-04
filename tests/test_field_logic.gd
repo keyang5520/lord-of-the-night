@@ -89,7 +89,11 @@ func _test_move_and_time() -> void:
 	var logic := _logic(_empty_map(5, 5))
 	_check(logic.clock_text() == "18:00", "밤 시작 18:00")
 	_check(logic.try_move(Vector2i(0, -1)) and logic.player == Vector2i(2, 3), "위로 한 칸")
-	_check(logic.minutes == 3 and logic.clock_text() == "18:03", "한 칸에 3분")
+	_check(logic.minutes == 0, "걷기만으로는 시간이 안 감 (걸음 수 시계 없앰, R-09)")
+	logic.tick(2.5)
+	_check(logic.minutes == 2 and logic.clock_text() == "18:02", "실시간: 2.5초 → 2분 (남은 0.5초는 다음에)")
+	logic.tick(0.5)
+	_check(logic.minutes == 3, "서 있어도 흐름: 0.5초 더 → 3분")
 	_check(logic.try_move(Vector2i(1, -1)) and logic.player == Vector2i(3, 2), "대각선 이동")
 	logic.player = Vector2i(4, 0)
 	_check(not logic.try_move(Vector2i(1, 0)), "지도 밖으로는 못 감")
@@ -203,7 +207,8 @@ func _test_boss() -> void:
 	var boss: FieldEnemy = logic.enemies[0]
 	_check(boss.leader_id() == "ash_fang", "화면에는 잿빛 송곳니 모양")
 	logic.tick(30.0)
-	_check(boss.pos == Vector2i(31, 6), "시간이 흘러도 움직이지 않음")
+	_check(boss.pos == Vector2i(31, 6) and logic.minutes == 30, "시간이 흘러도 움직이지 않음 (30초 = 30분)")
+	logic.minutes = 0
 	logic.player = Vector2i(31, 7)
 	_check(not logic.try_move(Vector2i(0, -1)) and logic.player == Vector2i(31, 7), "보스 칸으로는 못 들어감")
 	var requests: Array = []
@@ -231,7 +236,7 @@ func _test_instant_kill() -> void:
 	var steps: int = _walk_until_battle(logic, requests, 39)
 	_check(requests.is_empty() and logic.loot.get("exp", 0) > 0, "파티 평균 6, 수풀 늑대 레벨 1 → 전투 없이 한 방에 처치")
 	var kills: int = logic.loot.get("exp", 0) / 4
-	_check(kills > 0 and logic.minutes == steps * 3 + kills * 5 and logic.loot.get("blood") == kills * 3,
+	_check(kills > 0 and logic.minutes == kills * 5 and logic.loot.get("blood") == kills * 3,
 		"한 번에 5분, 경험치 절반(4), 피 그대로(3) × %d번" % kills)
 
 	var elite := _logic(_brush_map("wolf|sigil_wolf", 1))

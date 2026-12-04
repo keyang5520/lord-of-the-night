@@ -458,6 +458,7 @@ func _make_building(row: Dictionary) -> void:
 	building.needs_mana = int(row.needs_mana)
 	building.proto = row.proto == "true"
 	building.ruin_only = row.get("ruin_only", "") == "true"
+	building.category = row.get("category", "")
 	building.max_level = int(row.max_level)
 	if building.max_level > 1:
 		var levels: Array[Dictionary] = []

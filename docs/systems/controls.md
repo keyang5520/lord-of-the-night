@@ -46,7 +46,7 @@
 | 행동 | 키보드·마우스 | 패드 | InputMap 액션 |
 | --- | --- | --- | --- |
 | 일시정지 / 다시 | Space / 시계 옆 버튼 | 메뉴(+) 길게 | time_pause |
-| 배속 1배 ↔ 2배 | Tab… *(키는 Claude Code가 겹치지 않게)* / 시계 옆 버튼 | RB | time_speed |
+| 배속 1배 ↔ 2배 | **F** (Tab은 메뉴라서, 2026-12-04 R-10) / 시계 옆 버튼 | RB | time_speed |
 
 - 밤에는 배속·일시정지 없음 (메뉴·지도·선택지 창만 멈춤).
 
@@ -84,7 +84,9 @@
 | 카메라 이동 | WASD / 화면 가장자리 / 휠 클릭 드래그 | 오른쪽 스틱 | camera_move |
 | 확대·축소 | 휠 | ZL·ZR | camera_zoom |
 | 동료 · 파견 · 카드 · 라이벌 화면 | C · P · K · V | 메뉴 탭 | open_companions, open_dispatch, open_cards, open_rivals |
-| 낮 시작 | Enter | + | start_day |
+| ~~낮 시작~~ | ~~Enter~~ | | ~~start_day~~ (2026-12-04 낮은 항상 흐름) |
+| **포탈** (사냥 맵으로) | 포탈 클릭 → 확인 창 | 커서 + A | ui_accept |
+| 확인 창 예 / 아니오 | **Enter / Esc** (버튼 클릭도) | A / B | ui_accept / ui_cancel |
 
 ## 4. 프로토타입
 

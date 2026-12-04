@@ -16,6 +16,7 @@ talent_slot = true
 fit_job = "priest"
 fit_companion = "아벨"
 effect_text = "부상 회복 2배. 하인 기분 +3"
+category = "support"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 3,

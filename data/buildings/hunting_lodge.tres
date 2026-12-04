@@ -13,6 +13,7 @@ fit_job = "hunter"
 fit_companion = "리라"
 effect_text = "하루 식량 +10. 가죽 +1"
 proto = true
+category = "food"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3

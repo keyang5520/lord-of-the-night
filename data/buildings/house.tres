@@ -11,4 +11,5 @@ cost_wood = 8
 cost_stone = 2
 effect_text = "하인 수용 +10"
 proto = true
+category = "housing"
 night_bonuses = PackedStringArray()

@@ -17,7 +17,7 @@ const GROUND_COLORS: Dictionary = {
 	"X": Color(0.22, 0.2, 0.18),
 }
 
-enum Mode { SELECT, BUILD, CLEAR, GATHER }
+enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH }
 
 var _run: RunState
 var _t: TerritoryLogic
@@ -26,10 +26,24 @@ var _build_id: String = ""
 var _selected_uid: int = 0
 var _hover: Vector2i = Vector2i(-1, -1)
 
-var _top: Label
+## 팀버본식 HUD (screens.md ⑧-1): 네 구석 + 자원 바 + 도구 바
+var _hud: TerritoryHud
 var _grid: GridView
 var _side: VBoxContainer
-var _bar: HFlowContainer
+## 아래 도구 바 (도구 · 건물 묶음 · 관리)
+var _bar: HBoxContainer
+## 낮 시계 (분, 06:00 = 360 → 18:00 = 1080). 1초 = 1분 (day-cycle.md 0장). 18:00이면 집사 보고
+## 한 시간마다 _t.work_hour() (생산·공사·수면 1/12씩, R-09). 영지에 다시 들어오면 이미 지난 시간부터
+var _minute: float = TerritoryHud.DAY_START
+## 0 일시정지 · 1 1배 · 2 2배
+var _speed: int = 1
+## ④ 사건 기록 (오늘): "09:40 …"
+var _events: Array[String] = []
+## 지도 오버레이: range · mood · lodging · mana → 켜짐
+var _overlays: Dictionary = {}
+## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (보고 다음 바로 사냥 맵)
+var _portal_box: PanelContainer
+var _portal_after_report: bool = false
 var _prompt: Label
 var _report_box: VBoxContainer
 ## 오른쪽 위: 세바스의 할 일 (0~4일) + 집사 지침 (day-play.md 9-2, day-events.md 1장)
@@ -58,6 +72,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	_t = _run.territory
+	_minute = TerritoryHud.DAY_START + _t.hour * 60
 	_t.day = _run.territory_day()
 	_run.sync_companions_to_territory()
 	if not _run.prologue:
@@ -65,6 +80,7 @@ func _ready() -> void:
 	_t.book.assign_homes()
 	_t.book.assign_jobs()
 	_build_ui()
+	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
 	_refresh()
 	if _run.prologue and _t.buildings.is_empty():
 		_show_opening()
@@ -72,9 +88,117 @@ func _ready() -> void:
 		_show_dawn_report()
 
 
+# ── 낮 시계 (screens.md ⑧-1 ③, controls.md 1-1) ─────
+
+func _process(delta: float) -> void:
+	if _hud == null:
+		return
+	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
+	if not _day_done and not _report_box.visible and not _portal_box.visible and _speed > 0:
+		_minute += delta * _speed
+		_run_hours()
+		if _minute >= TerritoryHud.DAY_END:
+			_minute = TerritoryHud.DAY_END
+			_start_day()
+	_hud.tick(delta)
+
+
+## 지난 시간만큼 낮 한 시간씩 돌림 (R-09: 생산·채집·공사·수면을 1시간마다). 마지막 시간(17:00~18:00)은 18:00 집사 보고가 돌림
+func _run_hours() -> void:
+	var elapsed: int = mini(int(_minute - TerritoryHud.DAY_START) / 60, TerritoryLogic.HOURS - 1)
+	var changed: bool = false
+	while _t.hour < elapsed:
+		for line in _t.work_hour():
+			_log(line)
+		changed = true
+	if changed:
+		_refresh()
+
+
+func _input(event: InputEvent) -> void:
+	if _hud == null or event.is_echo():
+		return
+	if _portal_box.visible:  # 포탈 창: Enter = 예, Esc = 아니오 (Space는 일시정지 키라 안 받음)
+		if event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
+			get_viewport().set_input_as_handled()  # 먼저: 「예」면 화면이 바뀌어 뷰포트가 없어짐
+			_portal_yes()
+		elif event.is_action_pressed("ui_cancel"):
+			_portal_box.visible = false
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("time_pause"):
+		_set_speed(0 if _speed > 0 else 1)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("time_speed"):
+		_set_speed(2 if _speed != 2 else 1)
+		get_viewport().set_input_as_handled()
+
+
+func _set_speed(speed: int) -> void:
+	_speed = speed
+	_refresh()
+
+
+## 사건 기록 한 줄 (지금 시각을 앞에)
+func _log(text: String) -> void:
+	var m: int = int(_minute)
+	_events.append("%02d:%02d %s" % [m / 60, m % 60, text])
+
+
+# ── HUD가 부르는 것 ───────────────────────────────────
+
+## 도구 바 「도구」: select · demolish · clear · gather
+func _pick_tool(tool: String) -> void:
+	_hud.close_popup()
+	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "clear": Mode.CLEAR, "gather": Mode.GATHER}[tool])
+
+
+func _start_build(id: String) -> void:
+	_set_mode(Mode.BUILD, id)
+
+
+## 오른쪽 창 열기 ("" 동료 · prison · oath · market …)
+func _open_view(view: String) -> void:
+	_hud.close_popup()
+	_selected_uid = 0
+	_castle_selected = view in ["prison", "oath", "market"]
+	_selected_ruin = ""
+	_side_view = view
+	_last_result = ""
+	_refresh()
+
+
+## 하인 목록: filter "" 전부 · "homeless" 집 없음 · "job" 일자리 순 (하인 패널 3줄)
+func _open_residents(filter: String) -> void:
+	_resident_filter = "homeless" if filter == "homeless" else ""
+	_resident_sort = "job" if filter == "job" else "mood"
+	_open_view("residents")
+
+
+func _select_ruin(ruin_id: String) -> void:
+	_open_view("")
+	_set_mode(Mode.SELECT)
+	_selected_ruin = ruin_id
+	_refresh()
+
+
+func _select_castle() -> void:
+	_open_view("")
+	_castle_selected = true
+	_refresh()
+
+
+func _quit_to_menu() -> void:
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
 # ── 입력 (지도 칸) ────────────────────────────────────
 
 func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+	_hud.close_popup()
+	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.map.portal_rect().has_point(cell):
+		_show_portal()  # 해 질 녘에도 눌림 (screens.md ⑱)
+		return
 	if _day_done:
 		return
 	var map_size: Vector2i = _t.map.size()
@@ -91,12 +215,26 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				return
 			_t.place(_build_id, cell)
 			_prompt.text = "%s 건설 주문 — 낮 동안 지어집니다. (오른쪽 클릭: 그만 짓기)" % TerritoryLogic.building_data(_build_id).display_name
+			_log("%s 건설 주문" % TerritoryLogic.building_data(_build_id).display_name)
 		Mode.CLEAR:
 			var reason: String = _t.clear(cell)
 			_prompt.text = "개간했다." if reason == "" else "못 함: %s" % reason
+			if reason == "":
+				_log("개간 (%d, %d)" % [cell.x, cell.y])
 		Mode.GATHER:
 			var reason: String = _t.toggle_gather_zone(cell)
 			_prompt.text = "채집 구역 %d곳 (오늘 채집 일꾼 %d명)" % [_t.gather_zones.size(), _t.gather_workers()] if reason == "" else "못 함: %s" % reason
+		Mode.DEMOLISH:
+			var b: Dictionary = _t.building_at(cell)
+			if b.is_empty():
+				_prompt.text = "철거할 건물을 클릭하세요. (오른쪽 클릭: 그만)"
+			else:
+				var b_name: String = TerritoryLogic.building_data(b.id).display_name
+				_t.demolish(b.uid)
+				if _selected_uid == b.uid:
+					_selected_uid = 0
+				_prompt.text = "%s 철거 — 비용 50%%를 돌려받았다." % b_name
+				_log("%s 철거" % b_name)
 		Mode.SELECT:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
@@ -113,7 +251,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 					"H", "M":
 						_prompt.text = "약초밭·버섯 동굴은 「채집 구역」으로 정하면 일꾼이 매일 캐 와요."
 					_:
-						_prompt.text = "빈 땅이에요. 아래 건물 바에서 지을 건물을 고른 뒤 여기를 클릭하세요."
+						_prompt.text = "빈 땅이에요. 아래 도구 바의 건물 묶음에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
 
 
@@ -128,16 +266,22 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			_prompt.text = "개간: 숲(금화 %d) · 바위(금화 %d)를 클릭. 오른쪽 클릭 = 취소" % [_t.rules.clear_forest_gold, _t.rules.clear_rock_gold]
 		Mode.GATHER:
 			_prompt.text = "채집 구역: 숲(나무 2)·바위(돌 1, 철 가끔)·약초밭(약초)·버섯 동굴(버섯)을 클릭해 정하기/풀기. 공사에 안 쓴 일꾼이 번호 순서대로 가요."
+		Mode.DEMOLISH:
+			_prompt.text = "철거: 건물을 클릭하면 바로 헐고 비용 50%를 돌려받아요. 오른쪽 클릭 = 취소"
 		Mode.SELECT:
-			_prompt.text = "아래 건물 바에서 지을 건물을 고르고 빈 땅(갈색)을 클릭하세요. 지은 건물·성을 클릭하면 정보가 나와요."
+			_prompt.text = "아래 도구 바의 건물 묶음(주거·식량·재료 …)에서 지을 건물을 고르고 빈 땅(풀밭)을 클릭하세요. 지은 건물·성을 클릭하면 정보가 나와요."
 	_refresh()
 
 
 # ── 낮 진행 ───────────────────────────────────────────
 
+## 18:00 → 마지막 한 시간 + 하루 한 번 일 + 집사 보고. 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
 func _start_day() -> void:
 	_day_done = true
+	_minute = TerritoryHud.DAY_END
+	_hud.close_popup()
 	_set_mode(Mode.SELECT)
+	_log("해가 진다. 세바스의 하루 보고")
 	var report: Array[String] = _run.run_day()
 	for child in _report_box.get_children():
 		child.queue_free()
@@ -157,9 +301,19 @@ func _start_day() -> void:
 		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_report_box.add_child(summary)
+	if _run.prologue:  # 0일 보고 다음: 포탈로 첫 사냥 안내 (act1-tutorial.md 0일 7번)
+		var guide := Label.new()
+		guide.text = "세바스: 해가 졌습니다, 주인님. 저 문을 지나면 사냥터입니다. 배를 채우고 오시죠. (성 옆 포탈을 누르세요)"
+		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+		_report_box.add_child(guide)
 	var go := Button.new()
-	go.text = "해 질 녘 준비 ▶ (%d일 밤)" % _run.next_night_day()
-	go.pressed.connect(_depart)
+	if _portal_after_report:  # 포탈 「예」로 빨리 감았으면 보고 다음 바로 사냥 맵 (screens.md ⑱)
+		go.text = "사냥 맵으로 ▶ (%s · %d일 밤)" % [String(_run.departure_region(_run.next_night_day()).get("name", "?")), _run.next_night_day()]
+		go.pressed.connect(_portal_go)
+	else:
+		go.text = "해 질 녘 준비 ▶ (%d일 밤)" % _run.next_night_day()
+		go.pressed.connect(_depart)
 	_report_box.add_child(go)
 	_report_box.visible = true
 	_refresh()
@@ -183,6 +337,103 @@ func _show_opening() -> void:
 	ok.pressed.connect(func() -> void: _report_box.visible = false)
 	_report_box.add_child(ok)
 	_report_box.visible = true
+
+
+# ── 포탈 → 사냥 맵 (screens.md ⑱, day-cycle.md 0·1장) ──
+
+## 포탈 확인 창: 해 질 녘 "이동하시겠습니까?" / 낮 "아직 해가 떠 있습니다 …" / 0일은 잠김 (세바스 한 줄)
+func _show_portal() -> void:
+	_hud.close_popup()
+	for child in _portal_box.get_children():
+		_portal_box.remove_child(child)
+		child.queue_free()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_portal_box.add_child(box)
+	var title := Label.new()
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 18)
+	box.add_child(title)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 24)
+	title.text = "사냥 맵으로 이동하시겠습니까?" if _day_done else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
+	# 0일 튜토리얼 낮: 할 일이 남았으면 세바스 한 줄 (screens.md ⑱ 0일 줄, R-13). 남은 할 일은 1일로 넘어감
+	if _run.prologue and not _day_done and _t.todos_left() > 0:
+		var sebas := Label.new()
+		sebas.text = "세바스: 할 일이 남았지만, 사냥이 먼저라면 말리지 않겠습니다."
+		sebas.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sebas.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+		box.add_child(sebas)
+	var region: Dictionary = _run.departure_region(_run.next_night_day())
+	var names: PackedStringArray = []
+	for unit in _run.next_party():
+		names.append(unit.display_name)
+	var m: int = int(_minute)
+	var info := Label.new()
+	info.text = "%s · %s · %02d:%02d" % [region.get("name", "갈 수 있는 곳 없음"), " + ".join(names), m / 60, m % 60]
+	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	box.add_child(info)
+	box.add_child(buttons)
+	var yes: Button = _portal_button("예", _portal_yes)
+	yes.disabled = region.is_empty()
+	buttons.add_child(yes)
+	buttons.add_child(_portal_button("아니오", func() -> void: _portal_box.visible = false))
+	var link := Button.new()
+	link.text = "파티·지역 바꾸기 ›"
+	link.flat = true
+	link.focus_mode = Control.FOCUS_NONE
+	link.size_flags_horizontal = Control.SIZE_SHRINK_END
+	link.add_theme_font_size_override("font_size", 12)
+	link.add_theme_color_override("font_color", Color(0.75, 0.65, 1.0))
+	link.tooltip_text = "해 질 녘 준비 화면으로 (낮이면 남은 낮을 먼저 빨리 감음)"
+	link.pressed.connect(_portal_change)
+	box.add_child(link)
+	_portal_box.visible = true
+
+
+func _portal_button(text: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(110, 36)
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(on_press)
+	return button
+
+
+## 「예」: 해 질 녘이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 집사 보고 (보고 버튼이 사냥 맵으로)
+func _portal_yes() -> void:
+	_portal_box.visible = false
+	if not _day_done:
+		_portal_after_report = true
+		_log("포탈: 남은 낮을 빨리 감는다")
+		_start_day()
+		return
+	_portal_go()
+
+
+## 「파티·지역 바꾸기 ›」: ① 해 질 녘 준비로 (낮이면 먼저 빨리 감기 → 보고 → 해 질 녘 준비 버튼)
+func _portal_change() -> void:
+	_portal_box.visible = false
+	if not _day_done:
+		_portal_after_report = false
+		_start_day()
+		return
+	_depart()
+
+
+## 해 질 녘 → 자동 저장 → 필드 (지역·파티는 해 질 녘 준비에서 마지막으로 정한 그대로)
+func _portal_go() -> void:
+	_run.leave_territory()
+	if _run.is_finished():
+		get_tree().change_scene_to_file(MENU_SCENE)
+		return
+	var region: Dictionary = _run.departure_region(_run.current_day())
+	if region.is_empty():  # 갈 곳이 없으면 해 질 녘 준비에서 고르게
+		get_tree().change_scene_to_file(GameState.DUSK_SCENE)
+		return
+	GameState.depart_to_field(region.id)
 
 
 ## 집사 보고 다음: 해 질 녘 준비 화면으로 (출발·쉬기·자동 저장은 거기서)
@@ -261,12 +512,10 @@ func _refresh() -> void:
 		finished = _t.check_todos()
 	if not finished.is_empty():
 		_prompt.text = " / ".join(finished)
-	var under: int = _t.under_construction()
-	_top.text =("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 나무 %d · 돌 %d · 철 %d · 식량 %d (하루 -%d) · 하인 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (공사·뒤지기 %d · 채집 %d)" % [
-		_t.blood, _t.blood_cap(), _t.gold, _t.wood, _t.stone, _t.iron, _t.food, _t.food_need(),
-		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under, _t.gather_workers()]
+		for line in finished:
+			_log(line)
 	_grid.queue_redraw()
-	_refresh_bar()
+	_hud.refresh()
 	_refresh_todos()
 	_refresh_side()
 
@@ -309,24 +558,12 @@ func _refresh_todos() -> void:
 					_refresh())
 				row.add_child(choice)
 			_todo_box.add_child(row)
-	var directive_row := HFlowContainer.new()
+	# 집사 지침은 아래 도구 바 「지침」으로 (screens.md ⑧-1 ⑥)
 	var title := Label.new()
-	title.text = "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)")
-	title.add_theme_font_size_override("font_size", 13)
-	directive_row.add_child(title)
-	for id: String in TerritoryLogic.DIRECTIVES:
-		var button := Button.new()
-		button.text = TerritoryLogic.DIRECTIVES[id]
-		button.toggle_mode = true
-		button.button_pressed = _t.directive == id
-		button.add_theme_font_size_override("font_size", 12)
-		button.disabled = _day_done
-		button.tooltip_text = "낮 사건을 세바스가 이 경향대로 처리해요 (day-events.md)"
-		button.pressed.connect(func() -> void:
-			_t.set_directive(id)
-			_refresh())
-		directive_row.add_child(button)
-	_todo_box.add_child(directive_row)
+	title.text = "집사 지침: %s (아래 「지침」)" % TerritoryLogic.DIRECTIVES.get(_t.directive, "안 고름")
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	_todo_box.add_child(title)
 
 
 func _reward_text(reward: Dictionary) -> String:
@@ -343,44 +580,6 @@ func _reward_text(reward: Dictionary) -> String:
 		else:
 			parts.append("%s +%d" % [label, reward[key]])
 	return ", ".join(parts)
-
-
-func _refresh_bar() -> void:
-	for child in _bar.get_children():
-		child.queue_free()
-	for data in TerritoryLogic.buildable_list(3):
-		var button := Button.new()
-		var cost: PackedStringArray = []
-		var full: Dictionary = data.cost()
-		for key: String in full:  # 버튼에는 한 글자 (금·나·돌·철·피)
-			if full[key] > 0:
-				cost.append("%s%d" % [TerritoryLogic.RESOURCE_NAMES[key].left(1), full[key]])
-		button.text = "%s\n%s" % [data.display_name, " ".join(cost)]
-		button.tooltip_text = "%d×%d · %d일 · %s\n비용: %s" % [data.size.x, data.size.y, data.build_days, data.effect_text, TerritoryLogic.cost_text(full)]
-		button.disabled = data.unlock_stage > _t.stage or _day_done
-		if data.unlock_stage > _t.stage:
-			button.text = "%s\n(영지 %d단계)" % [data.display_name, data.unlock_stage]
-		button.custom_minimum_size = Vector2(92, 46)
-		button.pressed.connect(_set_mode.bind(Mode.BUILD, data.id))
-		_bar.add_child(button)
-	var clear := Button.new()
-	clear.text = "개간\n숲·바위"
-	clear.custom_minimum_size = Vector2(80, 46)
-	clear.disabled = _day_done
-	clear.pressed.connect(_set_mode.bind(Mode.CLEAR))
-	_bar.add_child(clear)
-	var gather := Button.new()
-	gather.text = "채집 구역\n%d곳" % _t.gather_zones.size()
-	gather.custom_minimum_size = Vector2(80, 46)
-	gather.disabled = _day_done
-	gather.pressed.connect(_set_mode.bind(Mode.GATHER))
-	_bar.add_child(gather)
-	var day := Button.new()
-	day.text = "낮 시작 ▶"
-	day.custom_minimum_size = Vector2(110, 46)
-	day.disabled = _day_done
-	day.pressed.connect(_start_day)
-	_bar.add_child(day)
 
 
 ## 오른쪽: 고른 건물 패널 (효율·대성공·배치) 또는 동료 목록
@@ -422,7 +621,7 @@ func _refresh_side() -> void:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		_side_label(data.display_name, 20)
 		if b.days_left > 0:
-			_side_label("짓는 중: %d일 남음" % b.days_left, 14)
+			_side_label("짓는 중: %d시간 남음 (일꾼이 일하는 낮 시간)" % _t.build_hours_left(b), 14)
 		_side_label(data.effect_text, 13)
 		if b.days_left == 0:
 			var eff: float = _t.efficiency(b)
@@ -502,7 +701,7 @@ func _refresh_side() -> void:
 		var unit: UnitData = _run.roster()[unit_id]
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
-		_side_label("%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where], 13)
+		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where])
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
@@ -715,6 +914,8 @@ func _view_button(text: String, view: String) -> void:
 	var button := Button.new()
 	button.text = text
 	button.pressed.connect(func() -> void:
+		if view == "residents":  # 성 → 하인 목록은 늘 전부
+			_resident_filter = ""
 		_side_view = view
 		_last_result = ""
 		_refresh())
@@ -735,9 +936,9 @@ func _residents_view() -> void:
 	var book: ResidentBook = _t.book
 	_side_label("하인 %d명 · 행복 %d · 공포 %d" % [_t.residents, _t.happiness, _t.fear], 20)
 	var sort_row := HFlowContainer.new()
-	for key: String in ["mood", "blood", "fear"]:
+	for key: String in ["mood", "blood", "fear", "job"]:
 		var button := Button.new()
-		button.text = {"mood": "기분 나쁜 순", "blood": "혈액량 낮은 순", "fear": "공포 높은 순"}[key]
+		button.text = {"mood": "기분 나쁜 순", "blood": "혈액량 낮은 순", "fear": "공포 높은 순", "job": "일자리 순"}[key]
 		button.disabled = _resident_sort == key
 		button.pressed.connect(func() -> void:
 			_resident_sort = key
@@ -745,16 +946,19 @@ func _residents_view() -> void:
 		sort_row.add_child(button)
 	_side.add_child(sort_row)
 	var filter_row := HFlowContainer.new()
-	for key: String in ["", "worker", "hand", "idle", "human", "dwarf", "werewolf"]:
+	for key: String in ["", "worker", "hand", "idle", "human", "dwarf", "werewolf", "homeless"]:
 		var button := Button.new()
-		button.text = {"": "전부", "worker": "일꾼", "hand": "일손", "idle": "쉬는 중", "human": "인간", "dwarf": "드워프", "werewolf": "늑대인간"}[key]
+		button.text = {"": "전부", "worker": "일꾼", "hand": "일손", "idle": "쉬는 중", "human": "인간", "dwarf": "드워프", "werewolf": "늑대인간", "homeless": "집 없음"}[key]
 		button.disabled = _resident_filter == key
 		button.pressed.connect(func() -> void:
 			_resident_filter = key
 			_refresh())
 		filter_row.add_child(button)
 	_side.add_child(filter_row)
+	var homeless: Array[Dictionary] = book.homeless()
 	var list: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool:
+		if _resident_filter == "homeless":
+			return homeless.has(p)
 		return _resident_filter == "" or p.job == _resident_filter or p.race == _resident_filter)
 	var moods: Dictionary = {}
 	var fears: Dictionary = {}
@@ -771,6 +975,9 @@ func _residents_view() -> void:
 			"fear":
 				ka = -fears[a.id]
 				kb = -fears[b.id]
+			"job":
+				ka = {"worker": 0, "hand": 1000}.get(a.job, 100000) + int(a.work)
+				kb = {"worker": 0, "hand": 1000}.get(b.job, 100000) + int(b.work)
 		return ka < kb if ka != kb else a.id < b.id)
 	for p in list:
 		var button := Button.new()
@@ -779,6 +986,7 @@ func _residents_view() -> void:
 			moods[p.id], p.blood_vol, fears[p.id], book.job_text(p) + ("" if p.get("shift", "day") == "day" else " (" + ResidentBook.SHIFT_TEXT.get(p.shift, "") + ")")]
 		var id: int = p.id
 		button.pressed.connect(func() -> void: _select_person("p:%d" % id))
+		button.icon = PixelArt.servant(p.id)
 		_side.add_child(button)
 	if not book.ghouls.is_empty():
 		_side_label("구울 %d명 (일꾼, 하인 수에는 안 셈)" % book.ghouls.size(), 14)
@@ -788,6 +996,7 @@ func _residents_view() -> void:
 			button.text = "· %s%s" % [g.name, "" if g.fed else " (굶음 %d일)" % g.hungry_days]
 			var id: int = g.id
 			button.pressed.connect(func() -> void: _select_person("g:%d" % id))
+			button.icon = PixelArt.character("ghoul")
 			_side.add_child(button)
 	_back_to_castle()
 
@@ -1148,6 +1357,24 @@ func _item_name(item_id: String) -> String:
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id
 
 
+## 그림(도트 초상, 32×48로 키움) + 글자 한 줄 (동료 창, R-11)
+func _portrait_row(tex: Texture2D, text: String) -> void:
+	var row := HBoxContainer.new()
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(32, 48)
+		row.add_child(pic)
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(260, 0)
+	label.add_theme_font_size_override("font_size", 13)
+	row.add_child(label)
+	_side.add_child(row)
+
 func _side_label(text: String, font_size: int) -> void:
 	var label := Label.new()
 	label.text = text
@@ -1165,20 +1392,22 @@ func _build_ui() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
+		margin.add_theme_constant_override("margin_" + side, 8)
 	add_child(margin)
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 4)
 	margin.add_child(root)
-	_top = Label.new()
-	_top.add_theme_font_size_override("font_size", 15)
-	root.add_child(_top)
+	# 위: ① 하인 패널 · ② 자원 바 · ③ 날짜·시간 · ⑤ 성 문장 (screens.md ⑧-1)
+	_hud = TerritoryHud.new(self)
+	_hud.build_top(root)
 	_prompt = Label.new()
+	_prompt.add_theme_font_size_override("font_size", 12)
 	_prompt.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	_prompt.clip_text = true
 	root.add_child(_prompt)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 16)
+	body.add_theme_constant_override("separation", 12)
 	root.add_child(body)
 	_grid = GridView.new()
 	_grid.scene = self
@@ -1205,9 +1434,8 @@ func _build_ui() -> void:
 	_side = VBoxContainer.new()
 	_side.add_theme_constant_override("separation", 6)
 	side_scroll.add_child(_side)
-	_bar = HFlowContainer.new()
-	_bar.add_theme_constant_override("h_separation", 6)
-	root.add_child(_bar)
+	# 아래: ④ 사건 기록 · ⑥ 도구 바 (「낮 시작」 버튼은 없앰 — 18:00이면 저절로 보고)
+	_bar = _hud.build_bottom(root)
 	_report_box = VBoxContainer.new()
 	_report_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_report_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1215,6 +1443,21 @@ func _build_ui() -> void:
 	_report_box.custom_minimum_size = Vector2(520, 0)
 	_report_box.visible = false
 	add_child(_report_box)
+	_portal_box = PanelContainer.new()
+	var portal_style := StyleBoxFlat.new()
+	portal_style.bg_color = Color(0.1, 0.07, 0.14, 0.97)
+	portal_style.border_color = Color(0.65, 0.4, 0.95)
+	portal_style.set_border_width_all(2)
+	portal_style.set_corner_radius_all(6)
+	portal_style.set_content_margin_all(16)
+	_portal_box.add_theme_stylebox_override("panel", portal_style)
+	_portal_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_portal_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_portal_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_portal_box.custom_minimum_size = Vector2(400, 0)
+	_portal_box.z_index = 20
+	_portal_box.visible = false
+	add_child(_portal_box)
 	_set_mode(Mode.SELECT)
 
 
@@ -1239,7 +1482,7 @@ class GridView extends Control:
 		if click != null and click.pressed:
 			# 하인·구울 동그라미를 누르면 상태창 (성 칸 위는 성이 먼저)
 			var cell := Vector2i(click.position / cs)
-			if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.SELECT and not scene._day_done and scene._t.ground(cell) != "C" and scene._t.building_at(cell).is_empty() and scene._t.ruin_at(cell).is_empty():
+			if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.SELECT and not scene._day_done and scene._t.ground(cell) != "C" and scene._t.building_at(cell).is_empty() and scene._t.ruin_at(cell).is_empty() and not scene._t.map.portal_rect().has_point(cell):
 				var who: String = scene._people.hit(click.position, cs)
 				if who != "":
 					scene._select_person(who)
@@ -1252,62 +1495,153 @@ class GridView extends Control:
 		var cs: float = cell_size()
 		var t: TerritoryLogic = scene._t
 		var map_size: Vector2i = t.map.size()
+		# 땅: 도트 타일 (R-11). 그림이 없으면 예전 색 네모
 		for y in map_size.y:
 			for x in map_size.x:
 				var cell := Vector2i(x, y)
 				var ch: String = t.ground(cell)
-				var color: Color = GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK)
-				draw_rect(Rect2(Vector2(cell) * cs, Vector2(cs, cs)).grow(-1), color)
-				if ch == "F":
-					draw_colored_polygon(PackedVector2Array([Vector2(cell) * cs + Vector2(cs / 2, 5), Vector2(cell) * cs + Vector2(cs - 6, cs - 6), Vector2(cell) * cs + Vector2(6, cs - 6)]), Color(0.15, 0.35, 0.18))
-				elif ch == "R":
-					draw_circle(Vector2(cell) * cs + Vector2(cs, cs) / 2.0, cs * 0.3, Color(0.5, 0.5, 0.52))
-				elif ch == "H":
-					for k in 3:
-						draw_line(Vector2(cell) * cs + Vector2(cs * (0.25 + 0.25 * k), cs * 0.8), Vector2(cell) * cs + Vector2(cs * (0.25 + 0.25 * k), cs * 0.35), Color(0.45, 0.8, 0.35), 2.0)
-				elif ch == "M":
-					draw_circle(Vector2(cell) * cs + Vector2(cs, cs) / 2.0, cs * 0.25, Color(0.75, 0.45, 0.55))
+				var rect := Rect2(Vector2(cell) * cs, Vector2(cs, cs))
+				var tex: Texture2D = PixelArt.ground_tile(ch, cell)
+				if tex != null:
+					draw_texture_rect(tex, rect, false)
+				else:
+					draw_rect(rect.grow(-1), GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK))
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]
 			var zone := Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
 			var working: bool = i < t.gather_workers()
 			draw_rect(Rect2(zone * cs, Vector2(cs, cs)).grow(-2), Color(0.3, 0.85, 1.0) if working else Color(0.3, 0.85, 1.0, 0.35), false, 2.0)
-			draw_string(ThemeDB.fallback_font, zone * cs + Vector2(3, 12), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 0.95, 1.0))
-		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * cs, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+			_tag(zone * cs + Vector2(2, 2), str(i + 1), Color(0.6, 0.95, 1.0))
+		# 성 (4×4)
+		var castle_rect := Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs)
+		var castle_tex: Texture2D = PixelArt.building("castle")
+		if castle_tex != null:
+			draw_texture_rect(castle_tex, castle_rect, false)
+		else:
+			draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * cs, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		# 포탈 (2×2): 낮엔 꺼진 돌문, 해 질 녘(집사 보고 다음)엔 보라 소용돌이 (screens.md ⑱)
+		var portal: Rect2i = t.map.portal_rect()
+		if portal.size != Vector2i.ZERO:
+			var prect := Rect2(Vector2(portal.position) * cs, Vector2(portal.size) * cs)
+			var ptex: Texture2D = PixelArt.building("portal_lit" if scene._day_done else "portal")
+			if ptex != null:
+				draw_texture_rect(ptex, prect, false)
+			else:
+				draw_rect(prect.grow(-2), Color(0.55, 0.3, 0.85) if scene._day_done else Color(0.35, 0.3, 0.4))
+			if prect.has_point(Vector2(scene._hover) * cs + Vector2(1, 1)):
+				_tag(prect.position + Vector2(1, 1), "포탈 → 사냥 맵", Color(0.85, 0.75, 1.0))
 		if t.search_orders.has("cellar"):
-			draw_string(ThemeDB.fallback_font, Vector2(8.2, 11.6) * cs, "지하 뒤지는 중", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.8, 0.4))
-		# 폐허: 점선 같은 테두리 + 이름 (고르면 금색)
+			_tag(Vector2(8.1, 11.4) * cs, "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
+		# 폐허: 무너진 그림 + 고르면 금색 테두리
+		var ruin_tex: Texture2D = PixelArt.building("ruin")
 		for r: Dictionary in t.map.ruins:
 			if r.building == "" or t.repaired_ruins.has(r.id):
 				continue
 			var rsize: Vector2 = Vector2(TerritoryLogic.building_data(r.building).size)
-			var rrect := Rect2(Vector2(r.x, r.y) * cs, rsize * cs).grow(-2)
+			var rrect := Rect2(Vector2(r.x, r.y) * cs, rsize * cs)
 			var selected: bool = scene._selected_ruin == r.id
-			draw_rect(rrect, Color(1.0, 0.85, 0.3) if selected else Color(0.6, 0.55, 0.45, 0.8), false, 3.0 if selected else 1.5)
-			draw_line(rrect.position, rrect.end, Color(0.45, 0.4, 0.35), 1.0)
+			if ruin_tex != null:
+				draw_texture_rect(ruin_tex, rrect, false)
+			else:
+				draw_line(rrect.position, rrect.end, Color(0.45, 0.4, 0.35), 1.0)
+			draw_rect(rrect.grow(-1), Color(1.0, 0.85, 0.3) if selected else Color(0.6, 0.55, 0.45, 0.5), false, 3.0 if selected else 1.0)
 			var mark: String = " (뒤지는 중)" if t.search_orders.has(r.id) else ("" if t.searches_left(r.id) > 0 else " (빈)")
-			draw_string(ThemeDB.fallback_font, rrect.position + Vector2(2, 12), "폐허" + mark, HORIZONTAL_ALIGNMENT_LEFT, maxf(rrect.size.x - 2, cs * 2), 11, Color(0.85, 0.8, 0.7))
+			if selected or mark != "" or rrect.has_point(Vector2(scene._hover) * cs + Vector2(1, 1)):
+				_tag(rrect.position + Vector2(1, 1), "폐허" + mark, Color(0.9, 0.85, 0.75))
 		if scene._castle_selected:
-			draw_rect(Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs), Color(1.0, 0.85, 0.3), false, 3.0)
+			draw_rect(castle_rect, Color(1.0, 0.85, 0.3), false, 3.0)
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
-			var rect := Rect2(Vector2(b.pos) * cs, Vector2(data.size) * cs).grow(-2)
-			var building_color := Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)
-			draw_rect(rect, building_color)
-			if b.uid == scene._selected_uid:
-				draw_rect(rect, Color(1.0, 0.85, 0.3), false, 3.0)
-			var label: String = data.display_name + (" (%d일)" % b.days_left if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 else ""))
-			draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 16), label, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 13, Color.WHITE)
+			var rect := Rect2(Vector2(b.pos) * cs, Vector2(data.size) * cs)
+			var tex: Texture2D = PixelArt.building(b.id)
+			if tex != null:
+				# 짓는 중이면 반투명 + 비계 줄
+				draw_texture_rect(tex, rect, false, Color(1, 1, 1, 1.0 if b.days_left == 0 else 0.45))
+				if b.days_left > 0:
+					for k in 3:
+						var x: float = rect.position.x + rect.size.x * (0.2 + 0.3 * k)
+						draw_line(Vector2(x, rect.position.y + 2), Vector2(x, rect.end.y - 2), Color(0.8, 0.6, 0.3, 0.8), 1.5)
+			else:
+				draw_rect(rect.grow(-2), Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7))
+			var selected: bool = b.uid == scene._selected_uid
+			if selected:
+				draw_rect(rect.grow(-1), Color(1.0, 0.85, 0.3), false, 3.0)
+			# 이름은 고르거나 마우스를 올렸을 때만, 짓는 날·레벨은 늘
+			var hovered: bool = rect.has_point(Vector2(scene._hover) * cs + Vector2(1, 1))
+			var label: String = data.display_name if selected or hovered or tex == null else ""
+			var badge: String = " (%d시간)" % scene._t.build_hours_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
+			if label + badge != "":
+				_tag(rect.position + Vector2(1, 1), (label + badge).strip_edges(), Color.WHITE)
 			if b.assigned != "":
-				draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 32), "★" + scene._run.roster()[b.assigned].display_name, HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 6, 12, Color(1.0, 0.9, 0.5))
-		# 지을 자리 미리 보기
+				var face: Texture2D = PixelArt.unit(b.assigned)
+				var corner := Rect2(rect.end - Vector2(cs * 0.7, cs * 1.05), Vector2(cs * 0.7, cs * 1.05))
+				if face != null:
+					draw_texture_rect(face, PixelArt.fit_bottom(face, corner), false)
+				else:
+					_tag(rect.position + Vector2(1, 16), "★" + scene._run.roster()[b.assigned].display_name, Color(1.0, 0.9, 0.5))
+		_draw_overlays(cs, t)
+		# 지을 자리 미리 보기 (그 건물 그림을 반투명으로)
 		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
 			var data: BuildingData = TerritoryLogic.building_data(scene._build_id)
 			var ok: bool = t.place_block_reason(scene._build_id, scene._hover) == ""
-			draw_rect(Rect2(Vector2(scene._hover) * cs, Vector2(data.size) * cs), Color(0.3, 1.0, 0.4, 0.35) if ok else Color(1.0, 0.3, 0.3, 0.35))
+			var rect := Rect2(Vector2(scene._hover) * cs, Vector2(data.size) * cs)
+			var tex: Texture2D = PixelArt.building(data.id)
+			if tex != null:
+				draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.55))
+			draw_rect(rect, Color(0.3, 1.0, 0.4, 0.3) if ok else Color(1.0, 0.3, 0.3, 0.4))
 			if data.id == "canteen" or data.id == "gallows":
 				var radius: float = (8.0 if data.id == "canteen" else 6.0) * cs
 				draw_circle((Vector2(scene._hover) + Vector2(data.size) / 2.0) * cs, radius, Color(1, 1, 1, 0.25), false, 1.5)
+
+	## 그림 위에 읽히게: 검은 바탕 + 작은 글자
+	func _tag(pos: Vector2, text: String, color: Color) -> void:
+		var font: Font = ThemeDB.fallback_font
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_rect(Rect2(pos, Vector2(w + 4, 14)), Color(0, 0, 0, 0.6))
+		draw_string(font, pos + Vector2(2, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+
+	## 오버레이 (screens.md ⑧-1 ③): 범위 · 기분 지도 · 숙소 거리 (마력선은 2단계, 아직 그릴 것 없음)
+	func _draw_overlays(cs: float, t: TerritoryLogic) -> void:
+		var overlays: Dictionary = scene._overlays
+		if overlays.get("range", false):
+			var r: TerritoryRules = t.rules
+			var radius: Dictionary = {"canteen": [r.canteen_radius, Color(0.4, 1.0, 0.5)], "plaza": [r.plaza_radius, Color(0.4, 1.0, 0.5)],
+				"gallows": [r.gallows_radius, Color(1.0, 0.35, 0.35)], "well": [6.0, Color(0.5, 0.8, 1.0)]}
+			for b in t.buildings:
+				if radius.has(b.id) and b.days_left == 0:
+					var center: Vector2 = t.center_of(b) * cs
+					draw_circle(center, float(radius[b.id][0]) * cs, Color(radius[b.id][1], 0.08))
+					draw_arc(center, float(radius[b.id][0]) * cs, 0, TAU, 48, radius[b.id][1], 1.5)
+			# 성 반경 (뱀파이어 이웃: 기분 −, 공포 +)
+			draw_arc(t.castle_center() * cs, r.castle_radius * cs, 0, TAU, 48, Color(0.8, 0.4, 1.0, 0.7), 1.0)
+		if overlays.get("mood", false):
+			var book: ResidentBook = t.book
+			var homes: Dictionary = {}
+			for p in book.people:
+				var list: Array = homes.get(p.home, [])
+				list.append(book.mood(p))
+				homes[p.home] = list
+			for uid: int in homes:
+				var moods: Array = homes[uid]
+				var avg: float = moods.reduce(func(a: int, m: int) -> int: return a + m, 0) / float(moods.size())
+				var color: Color = Color(1.0, 0.3, 0.3).lerp(Color(0.3, 1.0, 0.4), clampf((avg - 30.0) / 50.0, 0.0, 1.0))
+				var rect: Rect2
+				if uid == 0:
+					rect = Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs)
+				else:
+					var b: Dictionary = t.by_uid(uid)
+					rect = Rect2(Vector2(b.pos) * cs, Vector2(TerritoryLogic.building_data(b.id).size) * cs)
+				draw_rect(rect, Color(color, 0.35))
+				draw_string(ThemeDB.fallback_font, rect.position + Vector2(3, rect.size.y - 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+		if overlays.get("lodging", false):
+			var any: bool = false
+			for b in t.buildings:
+				if b.id == "barracks_rest" and b.days_left == 0:
+					any = true
+					draw_arc(t.center_of(b) * cs, 10.0 * cs, 0, TAU, 48, Color(1.0, 0.85, 0.4), 1.5)
+			if not any:
+				draw_string(ThemeDB.fallback_font, Vector2(6, 16), "숙소가 없어요 (숙소 거리 10칸)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
 
 
 ## 지도 위 하인·구울 (residents.md 8장): 작은 동그라미가 집 → 일터 → 식당 → 집을 걸어 다님.
@@ -1366,24 +1700,40 @@ class PeopleLayer extends Control:
 			# 집 앞에서 조금씩 흩어지게
 			var jitter := Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.6
 			var pos: Vector2 = (_route_point(route, _time / LOOP_SECONDS + p.id * 0.137) + jitter) * cs
-			var color: Color = RACE_COLORS.get(p.race, Color.WHITE)
+			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
 			if p.satiety <= 0:
 				color = Color(0.5, 0.5, 0.5)
-			draw_circle(pos, cs * 0.18, color)
+			_person(PixelArt.servant(p.id), pos, cs, color)
 			if str(p.id) == selected:
-				draw_arc(pos, cs * 0.3, 0, TAU, 16, Color(1.0, 0.85, 0.3), 2.0)
+				draw_arc(pos + Vector2(0, cs * 0.45), cs * 0.35, 0, TAU, 16, Color(1.0, 0.85, 0.3), 2.0)
 			if p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
-				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 0.25), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
+				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 0.6), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
 			_spots["p:%d" % p.id] = pos
 		# 구울: 잿빛, 일터와 성 사이만 오감
 		var sites: Array[Vector2] = t.work_sites()
 		for g in book.ghouls:
 			var work: Vector2 = sites[g.id % sites.size()] if not sites.is_empty() else gate + Vector2(1.5, 0)
 			var pos: Vector2 = _route_point([gate, work], _time / LOOP_SECONDS * 0.8 + g.id * 0.21) * cs
-			draw_circle(pos, cs * 0.18, Color(0.45, 0.47, 0.45) if g.fed else Color(0.3, 0.3, 0.3))
+			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6))
 			_spots["g:%d" % g.id] = pos
+		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
+		var portal: Rect2i = t.map.portal_rect()
+		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
+			var tip: Vector2 = (Vector2(portal.position) + Vector2(portal.size.x / 2.0, -0.15)) * cs
+			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-cs * 0.3, -cs * 0.4), tip + Vector2(cs * 0.3, -cs * 0.4)]), Color(0.8, 0.6, 1.0))
+		# 성문 앞: 영주와 집사 세바스 (서 있기만)
+		_person(PixelArt.character("lord"), (gate + Vector2(-0.6, 0.3)) * cs, cs, Color.WHITE)
+		_person(PixelArt.character("sebas"), (gate + Vector2(0.6, 0.3)) * cs, cs, Color.WHITE)
 		# 장날: 성문 앞 천막
 		if t.castle.is_market_day():
 			var tent: Vector2 = (t.castle_center() + Vector2(2.6, 2.4)) * cs
 			draw_colored_polygon(PackedVector2Array([tent + Vector2(0, -cs * 0.5), tent + Vector2(cs * 0.45, cs * 0.3), tent + Vector2(-cs * 0.45, cs * 0.3)]), Color(0.8, 0.3, 0.25))
 			draw_string(ThemeDB.fallback_font, tent + Vector2(-cs * 0.45, cs * 0.75), "장터", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.6))
+
+	## 서 있는 사람 그림 하나 (몸 가운데 = pos). 그림이 없으면 동그라미
+	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color) -> void:
+		if tex == null:
+			draw_circle(pos, cs * 0.18, tint)
+			return
+		var size := Vector2(cs * 0.75, cs * 1.125)
+		draw_texture_rect(tex, Rect2(pos - size / 2.0, size), false, tint)

@@ -14,4 +14,5 @@ fit_job = "tax_officer"
 fit_companion = "핀치"
 effect_text = "하인 1명당 하루 금화 1 (그 하인 공포 1당 +1%)"
 proto = true
+category = "gold"
 night_bonuses = PackedStringArray()

@@ -15,6 +15,7 @@ fit_job = "alchemist"
 fit_companion = "오스릭"
 effect_text = "피 상한 +100. 하루 헌혈 자리 5명 (하인 한 명씩). 피 주머니 제작. 오스릭 배치 시 물약 제작"
 proto = true
+category = "blood"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 2,

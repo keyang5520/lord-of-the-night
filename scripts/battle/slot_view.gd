@@ -61,7 +61,28 @@ func _draw() -> void:
 		body_color = body_color.lerp(Color.HOT_PINK, 0.5)
 	if unit.has_status(BattleTypes.Status.STUN):
 		body_color = body_color.darkened(0.5)
-	if team == BattleUnit.Team.PLAYER:
+	# 도트 그림이 있으면 그림 (R-11, 16×24 → 2배 32×48). 매혹 분홍 · 기절 어둡게 · 정예/보스 테두리는 그대로
+	var tex: Texture2D = PixelArt.unit(unit.data.id, unit.data.is_lord)
+	if tex != null:
+		var tint := Color.WHITE
+		if unit.has_status(BattleTypes.Status.CHARM):
+			tint = tint.lerp(Color.HOT_PINK, 0.5)
+		if unit.has_status(BattleTypes.Status.STUN):
+			tint = tint.darkened(0.5)
+		var box := Rect2(shape_center - Vector2.ONE * 24.0, Vector2.ONE * 48.0)
+		draw_rect(Rect2(box.position.x + 4, box.end.y - 5, 40, 6), Color(0, 0, 0, 0.35))  # 발밑 그림자
+		var at: Rect2 = PixelArt.fit_bottom(tex, box)
+		if team == BattleUnit.Team.ENEMY:  # 적은 왼쪽(아군)을 보게 좌우 뒤집기
+			at = Rect2(at.position.x + at.size.x, at.position.y, -at.size.x, at.size.y)
+		draw_texture_rect(tex, at, false, tint)
+		if team == BattleUnit.Team.ENEMY:
+			match unit.data.tier:
+				BattleTypes.Tier.ELITE:
+					draw_rect(box.grow(2), Color(1.0, 0.8, 0.25), false, 2.0)
+				BattleTypes.Tier.BOSS:
+					draw_rect(box.grow(2), Color(0.9, 0.15, 0.15), false, 2.0)
+					draw_rect(box.grow(5), Color(0.9, 0.15, 0.15, 0.6), false, 1.5)
+	elif team == BattleUnit.Team.PLAYER:
 		var shape_rect := Rect2(shape_center - Vector2.ONE * SHAPE_SIZE / 2, Vector2.ONE * SHAPE_SIZE)
 		draw_rect(shape_rect, body_color)
 		if unit.data.is_lord:

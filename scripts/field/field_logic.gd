@@ -58,6 +58,8 @@ var dark_walk_timer: float = 0.0
 var dark_walk_cooldown: float = 0.0
 ## 피 냄새 남은 시간 (초)
 var scent_timer: float = 0.0
+## 실시간 시계에서 아직 1분이 안 된 몫 (초 × minutes_per_second)
+var _clock_carry: float = 0.0
 ## 이 밤에 보인 숨은 물건 (피 냄새·멀리 보기)
 var revealed: Dictionary = {}
 ## 리라의 멀리 보기를 했나 (지도에 보스 표시)
@@ -419,7 +421,7 @@ func resolve_battle(result: BattleLogic.Result) -> void:
 	changed.emit()
 
 
-# ── 실시간: 능력 타이머 ──────────────────────────────
+# ── 실시간: 밤 시계 · 능력 타이머 ──────────────────────────────
 
 func tick(delta: float) -> void:
 	if returned or is_waiting_battle():
@@ -427,6 +429,12 @@ func tick(delta: float) -> void:
 	dark_walk_timer = maxf(dark_walk_timer - delta, 0.0)
 	dark_walk_cooldown = maxf(dark_walk_cooldown - delta, 0.0)
 	scent_timer = maxf(scent_timer - delta, 0.0)
+	# 밤 시계: 실제 1초 = 게임 1분, 서 있어도 흐름 (R-09). 전투·조사 창·메뉴 동안은 화면이 tick을 안 부름
+	_clock_carry += delta * rules.minutes_per_second
+	var whole: int = floori(_clock_carry)
+	if whole > 0:
+		_clock_carry -= whole
+		_spend(whole)
 
 
 # ── 내부 ──────────────────────────────────────────────

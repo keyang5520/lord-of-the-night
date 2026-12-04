@@ -6,8 +6,10 @@ extends Resource
 ## 밤 시작·끝 (분, 0시 기준): 18:00 ~ 다음 날 06:00
 @export var night_start: int = 18 * 60
 @export var night_length: int = 12 * 60
-## 한 칸 걸을 때마다 흐르는 시간 (분). 지도 거리 ↔ field-map의 "걸어서 N시간"이 맞게 3분
-@export var minutes_per_tile: int = 3
+## 실시간 시계: 실제 1초에 흐르는 게임 분 (day-cycle.md 0장, R-09: 1초 = 1분, 서 있어도 흐름)
+@export var minutes_per_second: float = 1.0
+## 한 칸 걸을 때마다 더 드는 시간 (분). 2026-12-04 걸음 수 시계는 없앰 → 0 (실시간 시계로)
+@export var minutes_per_tile: int = 0
 @export var minutes_battle: int = 30
 @export var minutes_fled: int = 10
 @export var minutes_instant_kill: int = 5

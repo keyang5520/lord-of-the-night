@@ -17,6 +17,7 @@ talent_slot = true
 fit_job = "mage"
 fit_companion = "니엘"
 effect_text = "마력 용량 +20"
+category = "special"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "iron": 3

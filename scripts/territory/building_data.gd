@@ -28,6 +28,8 @@ extends Resource
 @export var proto: bool = false
 ## 폐허 수리로만 생기는 건물 (우물, day-play.md 9-1): 건설 목록에 안 나옴
 @export var ruin_only: bool = false
+## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
+@export var category: String = ""
 
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3

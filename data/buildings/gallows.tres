@@ -9,6 +9,7 @@ display_name = "교수대"
 cost_gold = 5
 cost_wood = 10
 effect_text = "공포 +10 (한 번만). 반경 6칸 집 기분 -5"
+category = "fear"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 3

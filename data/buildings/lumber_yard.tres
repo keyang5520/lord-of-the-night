@@ -13,4 +13,5 @@ cost_stone = 5
 talent_slot = true
 fit_job = "woodcutter"
 effect_text = "하루 나무 +10 (숲 옆에 지으면 +20%)"
+category = "material"
 night_bonuses = PackedStringArray()

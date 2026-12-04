@@ -1,0 +1,67 @@
+class_name PixelArt
+extends RefCounted
+## 도트 그림 1차 (R-11, assets/pixel/). 그림 경로를 한 곳에서 정하고 불러 둔다 (없으면 null → 화면은 예전 도형으로).
+## 타일 16×16, 건물 = 칸 수 × 16, 사람 16×24, 늑대 24×16. 그리는 쪽은 칸 크기에 맞춰 늘려 그림 (텍스처 필터 Nearest).
+
+const DIR: String = "res://assets/pixel/%s/%s.png"
+## 동료 id → 그림 파일 이름 (companions.csv의 id와 이름이 달라서)
+const COMPANION_FILES: Dictionary = {
+	"blacksmith": "volk", "hunter": "lira", "tax_officer": "finch", "cook": "martha", "wolf_child": "lu",
+	"alchemist": "osric", "priest": "abel", "guard_captain": "garet", "mage": "niel",
+}
+## 영지 지도 땅 기호 → 타일 ("." 빈 땅은 grass / grass2를 칸마다 섞음)
+const GROUND_TILES: Dictionary = {"H": "herb", "M": "mushroom", "F": "forest", "R": "rock", "C": "castle_ground", "X": "ruin"}
+
+static var _cache: Dictionary = {}
+
+
+static func texture(folder: String, file: String) -> Texture2D:
+	var path: String = DIR % [folder, file]
+	if not _cache.has(path):
+		_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _cache[path]
+
+
+static func tile(file: String) -> Texture2D:
+	return texture("tiles", file)
+
+
+## 영지 칸 하나의 땅 타일 ("B" 건물 자리는 풀)
+static func ground_tile(ch: String, cell: Vector2i) -> Texture2D:
+	if GROUND_TILES.has(ch):
+		return tile(GROUND_TILES[ch])
+	return tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
+
+
+static func building(id: String) -> Texture2D:
+	return texture("buildings", id)
+
+
+static func character(file: String) -> Texture2D:
+	return texture("characters", file)
+
+
+static func icon(file: String) -> Texture2D:
+	return texture("icons", file)
+
+
+## 하인: 두 가지 그림을 id로 고정해서 섞음
+static func servant(id: int) -> Texture2D:
+	return character("servant2" if id % 2 == 1 else "servant")
+
+
+## 전투·필드 유닛 그림: 영주 · 동료 · 적 (없으면 null)
+static func unit(id: String, is_lord: bool = false) -> Texture2D:
+	if is_lord or id == "lord":
+		return character("lord")
+	if COMPANION_FILES.has(id):
+		return texture("companions", COMPANION_FILES[id])
+	return texture("enemies", id)
+
+
+## 그림을 상자 안에 비율 유지로 넣고 바닥에 붙인 자리 (서 있는 사람·짐승)
+static func fit_bottom(tex: Texture2D, box: Rect2) -> Rect2:
+	var s: Vector2 = Vector2(tex.get_size())
+	var k: float = minf(box.size.x / s.x, box.size.y / s.y)
+	var size: Vector2 = s * k
+	return Rect2(Vector2(box.position.x + (box.size.x - size.x) / 2.0, box.end.y - size.y), size)

@@ -15,19 +15,14 @@ func _ready() -> void:
 	if _run == null or not _run.is_field() or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
-	for r in _run.regions():
-		if r.open and _region == "":
-			_region = r.id
+	_region = String(_run.departure_region(_run.current_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
 
 
 ## 출발: 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)
 func _depart() -> void:
-	_run.region = _region
-	GameState.field_region_chosen = true
-	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.FIELD_SCENE)
+	GameState.depart_to_field(_region)
 
 
 ## 쉬기: 밤을 건너뛰고 새벽 영지로 (하루는 지나감)

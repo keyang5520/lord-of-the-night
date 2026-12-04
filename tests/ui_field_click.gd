@@ -46,7 +46,7 @@ func _run() -> void:
 	root.push_input(e)
 	await create_timer(1.5).timeout
 	_check(gs.field.player == target, "땅 클릭 → 그 칸까지 걸어감 (%s → %s)" % [before, gs.field.player])
-	_check(gs.field.minutes == 9, "세 칸 = 9분")
+	_check(gs.field.minutes >= 1 and gs.field.minutes <= 3, "실시간 시계: 1.5초 동안 1~2분 (%d분)" % gs.field.minutes)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

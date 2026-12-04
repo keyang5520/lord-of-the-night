@@ -13,4 +13,5 @@ unlock_stage = 2
 talent_slot = true
 fit_job = "stonemason"
 effect_text = "하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5"
+category = "material"
 night_bonuses = PackedStringArray()
