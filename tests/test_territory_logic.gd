@@ -1045,3 +1045,35 @@ func _test_hours() -> void:
 	_check(t.build_hours_left(house) == hours - 5, "공사: 5시간 일하면 남은 시간 %d → %d" % [hours, t.build_hours_left(house)])
 	var copy := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.hour == 5 and copy.build_hours_left(copy.buildings[-1]) == hours - 5, "저장: 낮 시각 · 공사한 시간")
+	# 06:00 정리는 하루 한 번 (화면이 들어오자마자 부름)
+	var g := TerritoryLogic.new(m, t.rules)
+	g.day = 0
+	var forest := Vector2i(-1, -1)
+	for y in m.rows.size():
+		var x: int = m.rows[y].find("F")
+		if x >= 0:
+			forest = Vector2i(x, y)
+			break
+	g.toggle_gather_zone(forest)
+	g.start_day()
+	_check(g.day_started and g.start_day().is_empty(), "06:00 정리는 한 번만 (두 번째는 빈 배열)")
+	_check(g.change_since_yesterday("wood") == 0, "0일: 어제 기록이 없으면 ▲▼ 0")
+	# 낮 도중 저장 → 불러와도 채집·보고가 이어짐
+	var wood0: int = g.wood
+	for i in 6:
+		g.work_hour()
+	var g2 := TerritoryLogic.from_dict(m, g.rules, JSON.parse_string(JSON.stringify(g.to_dict())))
+	var gather_line: String = ""
+	for l in g2.advance_day():
+		if l.begins_with("채집(숲)"):
+			gather_line = l
+	var got: int = g2.wood - wood0
+	_check(got == g.rules.gather_forest_wood and gather_line == "채집(숲): 나무 +%d" % got,
+		"낮 도중 저장 → 불러오기: 남은 시간도 채집, 보고는 하루 합 (나무 +%d, %s)" % [got, gather_line])
+	# 어제 이맘때와 비교: 다음 날 06:00은 어제 06:00, 3시간 뒤는 어제 09:00과
+	g2.start_day()
+	_check(g2.change_since_yesterday("wood") == g2.wood - wood0, "다음 날 06:00: 어제 06:00보다 %+d" % g2.change_since_yesterday("wood"))
+	for i in 3:
+		g2.work_hour()
+	var yesterday_9: int = int(g2.yesterday_snaps[3].wood)
+	_check(g2.change_since_yesterday("wood") == g2.wood - yesterday_9, "09:00: 어제 09:00 나무(%d)와 비교" % yesterday_9)

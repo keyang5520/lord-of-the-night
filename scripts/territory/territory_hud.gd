@@ -333,7 +333,7 @@ func _refresh_resources() -> void:
 func _trend(label: Label, change: int) -> void:
 	label.text = "▲" if change > 0 else ("▼" if change < 0 else "")
 	label.add_theme_color_override("font_color", UP_COLOR if change > 0 else DOWN_COLOR)
-	label.tooltip_text = "어제보다 %+d" % change
+	label.tooltip_text = "어제 이맘때보다 %+d" % change
 
 
 func _delta_text(key: String) -> String:

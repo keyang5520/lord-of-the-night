@@ -81,6 +81,8 @@ func _ready() -> void:
 	_t.book.assign_jobs()
 	_build_ui()
 	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
+	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
+		_log(line)
 	_refresh()
 	if _run.prologue and _t.buildings.is_empty():
 		_show_opening()

@@ -125,9 +125,13 @@ var day_delta: Dictionary = {}
 var pinned: Array[String] = ["", ""]
 ## 오늘 낮이 몇 시간 지났나 (0 ~ HOURS, 06:00부터). 낮 시계가 한 시간마다 work_hour를 부름 (R-09)
 var hour: int = 0
-## 오늘 낮 동안 모인 보고 문장 · 오늘 채집 일꾼 수 · 하루치를 나눠 쌓는 소수 (열쇠 → 남은 소수) · 오늘 받은 양 (열쇠 → 정수)
+## 오늘 06:00 정리(start_day)를 했나
+var day_started: bool = false
+## 시각별 자원 (i번째 = 06:00 + i시간, amounts()). 어제 것과 비교해 자원 바 ▲▼ (어제 이맘때보다)
+var today_snaps: Array = []
+var yesterday_snaps: Array = []
+## 오늘 낮 동안 모인 보고 문장 · 하루치를 나눠 쌓는 소수 (열쇠 → 남은 소수) · 오늘 받은 양 (열쇠 → 정수). 낮 도중 저장에도 들어감
 var _day_report: Array[String] = []
-var _gatherers: int = 0
 var _acc: Dictionary = {}
 var _got: Dictionary = {}
 
@@ -902,6 +906,9 @@ func advance_day() -> Array[String]:
 			report.append("%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "")])
 	day += 1
 	hour = 0
+	day_started = false
+	yesterday_snaps = today_snaps
+	today_snaps = []
 	clears_today = 0
 	day_delta.clear()
 	var after: Dictionary = amounts()
@@ -919,11 +926,13 @@ func amounts() -> Dictionary:
 	return d
 
 
-## 어제 이맘때보다 얼마나 늘었나 (자원 바 ▲▼). 아직 하루도 안 지났으면 0
+## 어제 이맘때보다 얼마나 늘었나 (자원 바 ▲▼, screens.md ⑧-1 ②). 어제 같은 시각(06:00 + hour)의 자원과 비교.
+## 어제 기록이 없으면 (0일 · 옛 저장) 0
 func change_since_yesterday(key: String) -> int:
-	if prev_amounts.is_empty():
+	if yesterday_snaps.is_empty():
 		return 0
-	return amount_of(key) - int(prev_amounts.get(key, 0))
+	var snap: Dictionary = yesterday_snaps[clampi(hour, 0, yesterday_snaps.size() - 1)]
+	return amount_of(key) - int(snap.get(key, 0))
 
 
 ## 하인 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 수면 부족 하인 수
@@ -961,9 +970,8 @@ func upcoming_events() -> Array[Dictionary]:
 func work_hour() -> Array[String]:
 	if hour >= HOURS:
 		return []
+	var morning: Array[String] = start_day()  # 화면이 06:00에 이미 불렀으면 빈 배열 (하루 보고에는 start_day가 넣음)
 	var lines: Array[String] = []
-	if hour == 0:
-		_begin_day(lines)
 	var last: bool = hour == HOURS - 1
 	# 1. 건설: 짓는 건물마다 일꾼이 1시간 (작은 건물 12시간 = build_days 1, 큰 건물 24시간). 업그레이드는 낮이 끝날 때
 	var done: bool = false
@@ -985,19 +993,25 @@ func work_hour() -> Array[String]:
 			continue
 		var crit: bool = last and rng.randf() < eff * rules.critical_per_efficiency
 		_produce(b, eff, "day", crit, lines, 1.0 / HOURS, last)
-	# 2-1. 채집 구역: 아침에 정한 일꾼이 정한 순서대로
-	for i in mini(_gatherers, gather_zones.size()):
+	# 2-1. 채집 구역: 이 시간에 공사·뒤지기에 안 쓰는 일꾼이 정한 순서대로 (낮 도중 정한 구역도 다음 시간부터)
+	for i in gather_workers():
 		_gather_hour(gather_zones[i], lines, last)
 	# 3. 하인 수면 (근무 중 −40/12, 쉬면 +50/12)
 	book.sleep_hour("day", hour)
 	hour += 1
+	today_snaps.append(amounts())  # hour시 (06:00 + hour) 자원 → 내일 같은 시각과 비교
 	_day_report.append_array(lines)
-	return lines
+	morning.append_array(lines)
+	return morning
 
 
-## 낮 시작 (06:00): 지난밤 근무·새벽 사건 문장, 오늘 채집 일꾼 수, 집·일자리, 근무 시작
-func _begin_day(lines: Array[String]) -> void:
-	prev_amounts = amounts()
+## 낮 시작 (06:00, 하루 한 번): 지난밤 근무·새벽 사건 문장, 집·일자리, 근무 시작, 아침 자원 기록.
+## 영지 화면이 들어오자마자 부름 (06:00). 안 불렀으면 첫 work_hour가 부름. 이미 했으면 빈 배열
+func start_day() -> Array[String]:
+	var lines: Array[String] = []
+	if day_started or hour > 0:
+		return lines
+	day_started = true
 	_acc.clear()
 	_got.clear()
 	# 지난밤 근무·수면이 아직이면 먼저 (런이 새벽에 이미 했으면 건너뜀)
@@ -1007,11 +1021,14 @@ func _begin_day(lines: Array[String]) -> void:
 	_got.clear()
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
-	# 오늘 채집에 갈 일꾼은 아침에 정함 (공사하던 일꾼이 채집까지 하지 않게)
-	_gatherers = gather_workers()
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")
+	# 아침 자원 (어제 낮 증감 day_delta의 기준) · 06:00 칸 (어제 이맘때 비교)
+	prev_amounts = amounts()
+	today_snaps = [prev_amounts.duplicate()]
+	_day_report.append_array(lines)
+	return lines
 
 
 ## 채집 구역 한 곳의 한 시간 (하루치 / 12). 철·피버섯은 마지막 시간에 하루 한 번
@@ -1091,6 +1108,8 @@ func to_dict() -> Dictionary:
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
 		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
+		"day_started": day_started, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
+		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(),
 	}
 
 
@@ -1143,6 +1162,21 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 	var pins: Array = d.get("pinned", [])
 	for i in mini(pins.size(), t.pinned.size()):
 		t.pinned[i] = String(pins[i])
+	# 낮 도중 상태 (낮 도중 저장해도 남은 시간 채집·생산·보고가 이어지게)
+	t.day_started = bool(d.get("day_started", t.hour > 0))
+	for key: String in ["today_snaps", "yesterday_snaps"]:
+		var list: Array = t.get(key)
+		for snap: Dictionary in d.get(key, []):
+			var clean: Dictionary = {}
+			for res: String in snap:
+				clean[res] = int(snap[res])
+			list.append(clean)
+	for line in d.get("day_report", []):
+		t._day_report.append(String(line))
+	for key: String in d.get("acc", {}):
+		t._acc[key] = float(d.acc[key])
+	for key: String in d.get("got", {}):
+		t._got[key] = int(d.got[key])
 	return t
 
 
