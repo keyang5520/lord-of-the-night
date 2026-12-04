@@ -13,6 +13,7 @@ color = Color(0.75, 0.78, 0.85, 1)
 max_hp = 160
 attack = 19
 defense = 3
+gear_options = PackedStringArray()
 humanoid = true
 basic_attack = ExtResource("1_abo6u")
 weaknesses = Array[int]([6])

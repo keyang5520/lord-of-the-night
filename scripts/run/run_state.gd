@@ -46,6 +46,8 @@ var boss_killed: bool = false
 var territory: TerritoryLogic = null
 ## 동료 피로 (companions.md 2장): 유닛 id → 0~100
 var fatigue: Dictionary = {}
+## 동료 충성도 (companion-roster.md 5-1): 유닛 id → 0~100. 없으면 UnitData.start_loyalty
+var loyalty: Dictionary = {}
 ## 이번 밤에 출정 피로를 이미 더했나
 var departed: bool = false
 ## 마지막 낮의 집사 보고
@@ -487,8 +489,18 @@ func sync_companions_to_territory() -> void:
 		if unit.is_lord:
 			continue
 		info[unit_id] = {"aptitude": unit.territory_aptitude, "level": levels.get(unit_id, 1),
-			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id)}
+			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": loyalty.get(unit_id, unit.start_loyalty)}
 	territory.companions = info
+
+
+## 영지가 바꾼 동료 상태(피로·충성)를 런으로 다시 가져온다 (낮 진행 뒤, 영지를 떠날 때)
+func pull_companions_from_territory() -> void:
+	if territory == null:
+		return
+	for unit_id: String in territory.companions:
+		var info: Dictionary = territory.companions[unit_id]
+		fatigue[unit_id] = info.get("fatigue", 0)
+		loyalty[unit_id] = info.get("loyalty", 50)
 
 
 # ── 장비 (equipment.md) ───────────────────────────────
@@ -689,14 +701,26 @@ func add_element(uid: int, element: String) -> bool:
 
 ## 낮 진행 (새벽 설계 다음): 영지 하루 → 집사 보고. 피로는 영지가 바꾼 값을 다시 가져온다
 func run_day() -> Array[String]:
+	# 새벽에 할 일 보상으로 바뀐 충성만 먼저 받아 둔다 (피로는 런 쪽 값이 최신)
+	for unit_id: String in territory.companions:
+		loyalty[unit_id] = territory.companions[unit_id].get("loyalty", loyalty.get(unit_id, 50))
 	sync_companions_to_territory()
 	last_report = territory.advance_day()
 	for made: Dictionary in territory.finished_gear:
 		add_gear(made.id, made.grade, made.label)
 	territory.finished_gear.clear()
-	for unit_id: String in territory.companions:
-		fatigue[unit_id] = territory.companions[unit_id].fatigue
+	_take_consumables()
+	pull_companions_from_territory()
 	return last_report
+
+
+## 영지가 얻은 소모품(잔해 뒤지기의 회복약·피 주머니 …)은 소지품으로 (resources.md: 소모품은 영지 재료가 아님)
+func _take_consumables() -> void:
+	for key: String in territory.items.keys():
+		var path: String = "res://data/items/%s.tres" % key
+		if territory.items[key] > 0 and ResourceLoader.exists(path) and (load(path) as ItemData).kind == ItemData.Kind.CONSUMABLE:
+			inventory[key] = inventory.get(key, 0) + territory.items[key]
+			territory.items.erase(key)
 
 
 ## 영지 건물 레벨로 켜진 밤 보너스 (day-play.md 3장 기둥 ①)
@@ -898,7 +922,7 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
-		"fatigue": fatigue.duplicate(),
+		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(),
 		"prologue": prologue,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -926,6 +950,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.field_flags[key] = true
 	for key: String in d.get("fatigue", {}):
 		run.fatigue[key] = int(d.fatigue[key])
+	for key: String in d.get("loyalty", {}):
+		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))
 	for g: Dictionary in d.get("gear", []):
 		run.gear.append({"uid": int(g.uid), "id": g.id, "grade": int(g.grade), "plus": int(g.plus), "element": g.element,

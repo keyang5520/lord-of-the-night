@@ -7,10 +7,20 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = ""
 @export var rows: PackedStringArray = []
+## 처음부터 있는 폐허 (day-play.md 9-1): [{id, name, building, x, y, repair_gold, repair_material, loot: [{보상 id: 수} …]}]
+## building ""이면 수리 없이 뒤지기만 (성 지하 창고, x = -1). loot는 뒤질 때마다 하나씩 (gold·blood·material·food·meat·아이템 id)
+@export var ruins: Array[Dictionary] = []
 
 
 func size() -> Vector2i:
 	return Vector2i(rows[0].length() if not rows.is_empty() else 0, rows.size())
+
+
+func ruin(ruin_id: String) -> Dictionary:
+	for r in ruins:
+		if r.id == ruin_id:
+			return r
+	return {}
 
 
 func tile(pos: Vector2i) -> String:

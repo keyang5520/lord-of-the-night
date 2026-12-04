@@ -14,6 +14,7 @@ color = Color(0.6, 0.1, 0.25, 1)
 max_hp = 150
 attack = 20
 defense = 3
+gear_options = PackedStringArray()
 hp_per_level = 12
 atk_per_level = 2
 def_per_level = 0.5

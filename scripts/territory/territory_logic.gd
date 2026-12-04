@@ -2,7 +2,8 @@ class_name TerritoryLogic
 extends RefCounted
 ## 영지 규칙 (territory.md, buildings.md 7장, resources.md). 화면을 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
 ##
-## 새벽(설계): clear(pos) 개간, place(id, pos) 건설 주문, demolish(uid), assign(unit_id, uid) 동료 배치
+## 새벽(설계): clear(pos) 개간, place(id, pos) 건설 주문, demolish(uid), assign(unit_id, uid) 동료 배치,
+##   repair(ruin_id) 폐허 수리, order_search(ruin_id) 잔해 뒤지기 (day-play.md 9-1)
 ## 낮 진행: advance_day() → 완공·생산·식량·주민·행복·피로·대성공 → 집사 보고(문장 목록)
 ## 저장: to_dict() / from_dict()
 
@@ -35,6 +36,10 @@ const BONUS_TEXT: Dictionary = {
 	"research_gold_20": "연구 금색 확률 +20% (구현 전)",
 }
 
+## 집사 지침 (day-events.md 1장): id → 이름. 낮 사건을 집사가 이 경향대로 판단
+const DIRECTIVES: Dictionary = {"mercy": "자비롭게", "strict": "엄격하게", "practical": "실리 우선", "defense": "방어 우선"}
+const TODO_PATH: String = "res://data/territory/todos.tres"
+
 ## 성이 처음부터 품는 주민 수 (주거지가 없을 때도 시작 주민이 살 곳, 임시값)
 const CASTLE_CAPACITY: int = 20
 
@@ -60,6 +65,22 @@ var buildings: Array[Dictionary] = []
 var cleared: Dictionary = {}
 ## 채집 구역으로 정한 칸 "x,y" (정한 순서대로 일꾼이 감)
 var gather_zones: Array[String] = []
+## 고친 폐허 id (day-play.md 9-1)
+var repaired_ruins: Dictionary = {}
+## 폐허마다 뒤진 횟수: ruin id → 수
+var ruin_searches: Dictionary = {}
+## 오늘 낮에 뒤질 폐허 id (일꾼 1명씩)
+var search_orders: Array[String] = []
+## 집사 지침 id ("" = 아직 안 고름)와 고른 날
+var directive: String = ""
+var directive_day: int = -1
+## 오늘 개간한 칸 수 (할 일 "개간 3칸")
+var clears_today: int = 0
+## 끝낸 할 일 id (day-play.md 9-2)
+var todos_done: Dictionary = {}
+var _todo_list: TodoList = null
+## 칸 → 폐허 (ruin_at 캐시)
+var _ruin_cells: Dictionary = {}
 ## 오늘 대장간 주문: [{id, grade}] → 낮이 끝나면 finished_gear로
 var orders: Array[Dictionary] = []
 ## 완성된 장비 (런이 가져감): [{id, grade, label}]
@@ -88,27 +109,41 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 
 # ── 조회 ──────────────────────────────────────────────
 
+## 건물 데이터 캐시: id → BuildingData. 지도를 그릴 때 칸마다 불리므로 load()는 처음 한 번만
+## (load()도 캐시를 쓰지만 경로 확인 비용이 커서, 칸 400개 × 건물 수만큼 부르면 한 번 그리기에 0.4초 걸렸음)
+static var _data_cache: Dictionary = {}
+static var _all_cache: Array[BuildingData] = []
+
+
 static func building_data(id: String) -> BuildingData:
-	return load(BUILDING_DIR + id + ".tres")
+	var data: BuildingData = _data_cache.get(id)
+	if data == null:
+		data = load(BUILDING_DIR + id + ".tres")
+		_data_cache[id] = data
+	return data
 
 
 ## 지금 단계에서 지을 수 있는 건물 (1단계 8종)
 static func buildable_list(p_stage: int) -> Array[BuildingData]:
+	if _all_cache.is_empty():
+		for file_name in DirAccess.get_files_at(BUILDING_DIR):
+			var path: String = BUILDING_DIR + file_name.trim_suffix(".remap")
+			if path.ends_with(".tres"):
+				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
-	for file_name in DirAccess.get_files_at(BUILDING_DIR):
-		var path: String = BUILDING_DIR + file_name.trim_suffix(".remap")
-		if path.ends_with(".tres"):
-			var data: BuildingData = load(path)
-			if data.unlock_stage <= p_stage:
-				list.append(data)
+	for data in _all_cache:
+		if data.unlock_stage <= p_stage and not data.ruin_only:
+			list.append(data)
 	list.sort_custom(func(a: BuildingData, b: BuildingData) -> bool: return a.unlock_stage < b.unlock_stage or (a.unlock_stage == b.unlock_stage and a.id < b.id))
 	return list
 
 
-## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물, "H" 약초밭, "M" 버섯 동굴
+## 칸의 땅: "." 빈 땅, "F" 숲, "R" 바위, "C" 성, "B" 건물, "H" 약초밭, "M" 버섯 동굴, "X" 폐허
 func ground(pos: Vector2i) -> String:
 	if building_at(pos) != {}:
 		return "B"
+	if not ruin_at(pos).is_empty():
+		return "X"
 	var ch: String = map.tile(pos)
 	if (ch == "F" or ch == "R") and cleared.has(_key(pos)):
 		return "."
@@ -133,12 +168,12 @@ func workers() -> int:
 	return maxi(residents / rules.residents_per_worker, rules.min_workers)
 
 
-## 오늘 일꾼을 쓰는 공사 수 (새로 짓기 + 업그레이드)
+## 오늘 일꾼을 쓰는 일 수 (새로 짓기 + 수리 + 업그레이드 + 잔해 뒤지기)
 func under_construction() -> int:
-	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size()
+	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size() + search_orders.size()
 
 
-## 오늘 채집에 갈 일꾼 수 (공사에 쓰고 남은 일꾼)
+## 오늘 채집에 갈 일꾼 수 (공사·뒤지기에 쓰고 남은 일꾼)
 func gather_workers() -> int:
 	return clampi(workers() - under_construction(), 0, gather_zones.size())
 
@@ -162,6 +197,193 @@ func food_need() -> int:
 	return ceili(need * (1.0 - _canteen_saving()))
 
 
+# ── 폐허 (day-play.md 9-1) ────────────────────────────
+
+## 이 칸의 아직 안 고친 폐허 (없으면 {}). 지도를 그릴 때 칸마다 불리므로 칸 → 폐허를 한 번만 계산해 둔다
+func ruin_at(pos: Vector2i) -> Dictionary:
+	if _ruin_cells.is_empty() and not map.ruins.is_empty():
+		for r: Dictionary in map.ruins:
+			if r.building == "":
+				continue
+			var size: Vector2i = building_data(r.building).size
+			for y in size.y:
+				for x in size.x:
+					_ruin_cells[Vector2i(r.x + x, r.y + y)] = r
+	var r: Dictionary = _ruin_cells.get(pos, {})
+	return {} if r.is_empty() or repaired_ruins.has(r.id) else r
+
+
+## 남은 뒤지기 횟수
+func searches_left(ruin_id: String) -> int:
+	var r: Dictionary = map.ruin(ruin_id)
+	if r.is_empty() or repaired_ruins.has(ruin_id):
+		return 0
+	return r.loot.size() - ruin_searches.get(ruin_id, 0)
+
+
+func repair_block_reason(ruin_id: String) -> String:
+	var r: Dictionary = map.ruin(ruin_id)
+	if r.is_empty() or r.building == "":
+		return "고칠 수 없음"
+	if repaired_ruins.has(ruin_id):
+		return "이미 고침"
+	if search_orders.has(ruin_id):
+		return "오늘 뒤지는 중"
+	if gold < r.repair_gold or material < r.repair_material:
+		return "비용 부족 (금화 %d / 자재 %d)" % [r.repair_gold, r.repair_material]
+	if under_construction() >= workers():
+		return "일꾼 부족 (%d명)" % workers()
+	return ""
+
+
+## 수리: 새로 짓는 값의 약 40%, 일꾼 1명, 오늘 낮에 끝남 (큰 건물도 1일). 그 자리에 건물이 섬
+func repair(ruin_id: String) -> bool:
+	if repair_block_reason(ruin_id) != "":
+		return false
+	var r: Dictionary = map.ruin(ruin_id)
+	gold -= r.repair_gold
+	material -= r.repair_material
+	repaired_ruins[ruin_id] = true
+	buildings.append({"uid": next_uid, "id": r.building, "pos": Vector2i(r.x, r.y), "days_left": 1, "assigned": "", "level": 1,
+		"upgrading": false, "ruin": ruin_id})
+	next_uid += 1
+	return true
+
+
+func search_block_reason(ruin_id: String) -> String:
+	if search_orders.has(ruin_id):
+		return "오늘 뒤지는 중"
+	if searches_left(ruin_id) <= 0:
+		return "더 나올 게 없음"
+	if under_construction() >= workers():
+		return "일꾼 부족 (%d명)" % workers()
+	return ""
+
+
+## 잔해 뒤지기 주문: 일꾼 1명이 오늘 낮에 뒤짐 (보상은 집사 보고에)
+func order_search(ruin_id: String) -> bool:
+	if search_block_reason(ruin_id) != "":
+		return false
+	search_orders.append(ruin_id)
+	return true
+
+
+func cancel_search(ruin_id: String) -> void:
+	search_orders.erase(ruin_id)
+
+
+## 보상 하나 받기: gold·blood·material·food·meat(식량으로) 또는 재료·소모품 아이템 (소모품은 런이 소지품으로 옮김)
+func gain(key: String, amount: int) -> void:
+	match key:
+		"gold":
+			gold += amount
+		"blood":
+			blood = mini(blood + amount, blood_cap())
+		"material":
+			material += amount
+		"food":
+			food += amount
+		"meat":
+			food += amount * rules.food_per_meat
+		_:
+			items[key] = items.get(key, 0) + amount
+
+
+## 보상 묶음 → 보고용 문장 ("금화 +30, 피 주머니 +1")
+func loot_text(loot: Dictionary) -> String:
+	var parts: Array[String] = []
+	for key: String in loot:
+		var label: String = {"gold": "금화", "blood": "피", "material": "자재", "food": "식량", "meat": "고기"}.get(key, "")
+		if label == "":
+			var path: String = "res://data/items/%s.tres" % key
+			label = (load(path) as ItemData).display_name if ResourceLoader.exists(path) else key
+		parts.append("%s +%d" % [label, loot[key]])
+	return ", ".join(parts)
+
+
+# ── 집사 지침 · 세바스의 할 일 (day-events.md 1장, day-play.md 9-2) ──
+
+func set_directive(id: String) -> void:
+	if DIRECTIVES.has(id):
+		directive = id
+		directive_day = day
+
+
+## 오늘의 할 일 (0~4일만, 5일부터는 의뢰 게시판)
+func todos_today() -> Array[Dictionary]:
+	if _todo_list == null:
+		_todo_list = load(TODO_PATH)
+	return _todo_list.for_day(day)
+
+
+func todo_met(todo: Dictionary) -> bool:
+	var arg: String = String(todo.get("arg", ""))
+	match String(todo.check):
+		"repair":
+			for r: Dictionary in map.ruins:
+				if repaired_ruins.has(r.id) and (r.id == arg or r.building == arg):
+					return true
+			return false
+		"build":
+			return buildings.any(func(b: Dictionary) -> bool: return b.id == arg)
+		"directive":
+			return directive_day == day
+		"gather":
+			return not gather_zones.is_empty()
+		"search":
+			return ruin_searches.get(arg, 0) > 0 or search_orders.has(arg)
+		"assign":
+			var b: Dictionary = assigned_building(arg.get_slice(":", 0))
+			var allowed: PackedStringArray = arg.get_slice(":", 1).split("|", false)
+			return not b.is_empty() and (allowed.is_empty() or allowed.has(b.id))
+		"upgrade":
+			return buildings.any(func(b: Dictionary) -> bool: return b.get("level", 1) >= 2 or b.get("upgrading", false))
+		"clear":
+			return clears_today >= int(arg)
+		"blood":
+			return blood >= int(arg)
+	return false
+
+
+## 조건을 채운 할 일을 끝내고 보상. 새로 끝낸 것의 문장 목록 (설계 중 행동할 때마다 부름)
+func check_todos() -> Array[String]:
+	var done: Array[String] = []
+	for todo in todos_today():
+		if not todos_done.has(todo.id) and todo_met(todo):
+			done.append(_finish_todo(todo, todo.reward))
+	return done
+
+
+## 조건 대신 고르는 버튼 ("교수대를 짓지 않는다")
+func choose_todo(todo_id: String) -> String:
+	for todo in todos_today():
+		if todo.id == todo_id and not todos_done.has(todo_id) and String(todo.get("choice", "")) != "":
+			return _finish_todo(todo, todo.choice_reward)
+	return ""
+
+
+func _finish_todo(todo: Dictionary, reward: Dictionary) -> String:
+	todos_done[todo.id] = true
+	var parts: Array[String] = []
+	for key: String in reward:
+		var amount: int = int(reward[key])
+		if key.begins_with("loyalty:"):
+			var unit_id: String = key.get_slice(":", 1)
+			if companions.has(unit_id):
+				companions[unit_id]["loyalty"] = clampi(companions[unit_id].get("loyalty", 50) + amount, 0, 100)
+			parts.append("충성 +%d" % amount)
+		elif key == "happiness":
+			happiness = clampi(happiness + amount, 0, 100)
+			parts.append("행복 +%d" % amount)
+		elif key == "fear":
+			fear = clampi(fear + amount, 0, 100)
+			parts.append("공포 +%d" % amount)
+		else:
+			gain(key, amount)
+			parts.append(loot_text({key: amount}))
+	return "할 일 완료: %s%s" % [todo.text, " (%s)" % ", ".join(parts) if not parts.is_empty() else ""]
+
+
 # ── 새벽: 설계 ────────────────────────────────────────
 
 ## 개간: 숲 금화 5 (자재 +3), 바위 금화 10 (자재 +5). 못 하면 이유
@@ -174,7 +396,10 @@ func clear(pos: Vector2i) -> String:
 		return "금화 부족 (%d)" % cost
 	gold -= cost
 	material += rules.clear_forest_material if ch == "F" else rules.clear_rock_material
+	if ch == "R" and rng.randf() < rules.clear_rock_ore_chance:
+		items["iron_ore"] = items.get("iron_ore", 0) + 1
 	cleared[_key(pos)] = true
+	clears_today += 1
 	return ""
 
 
@@ -183,6 +408,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 	var data: BuildingData = building_data(id)
 	if data == null:
 		return "없는 건물"
+	if data.ruin_only:
+		return "폐허 수리로만"
 	if data.unlock_stage > stage:
 		return "영지 %d단계부터" % data.unlock_stage
 	if gold < data.cost_gold or material < data.cost_material or blood < data.cost_blood:
@@ -215,9 +442,14 @@ func demolish(uid: int) -> bool:
 	if b.is_empty():
 		return false
 	var data: BuildingData = building_data(b.id)
-	gold += floori(data.cost_gold * rules.demolish_refund)
-	material += floori(data.cost_material * rules.demolish_refund)
-	blood += floori(data.cost_blood * rules.demolish_refund)
+	var ruin: Dictionary = map.ruin(b.get("ruin", ""))
+	if not ruin.is_empty():  # 고친 폐허는 수리비의 50%
+		gold += floori(ruin.repair_gold * rules.demolish_refund)
+		material += floori(ruin.repair_material * rules.demolish_refund)
+	else:
+		gold += floori(data.cost_gold * rules.demolish_refund)
+		material += floori(data.cost_material * rules.demolish_refund)
+		blood += floori(data.cost_blood * rules.demolish_refund)
 	if b.id == "gallows" and fear_applied.has(uid):
 		fear = maxi(fear - 10, 0)  # 철거하면 -10 (buildings.md)
 	buildings.erase(b)
@@ -416,10 +648,11 @@ func assigned_building(unit_id: String) -> Dictionary:
 func efficiency(b: Dictionary) -> float:
 	if b.days_left > 0:
 		return 0.0
+	var base: float = 1.0 + _well_bonus(b)
 	var eff: float = 1.0
 	var unit_id: String = b.assigned
 	if unit_id == "":
-		return eff
+		return base
 	var data: BuildingData = building_data(b.id)
 	var info: Dictionary = companions.get(unit_id, {})
 	var fit: bool = data.fit_job == unit_id
@@ -430,7 +663,17 @@ func efficiency(b: Dictionary) -> float:
 	var fatigue: int = info.get("fatigue", 0)
 	var tired_mult: float = 1.0 if fatigue < rules.fatigue_tired else (0.7 if fatigue < rules.fatigue_exhausted else 0.4)
 	# 피로는 동료가 더해 준 몫에만 (주민만으로도 100%는 돌아감)
-	return 1.0 + (eff - 1.0) * tired_mult
+	return base + (eff - 1.0) * tired_mult
+
+
+## 우물 반경 안의 식당 효율 +10% (buildings.md 2-2)
+func _well_bonus(b: Dictionary) -> float:
+	if b.id != "canteen":
+		return 0.0
+	for other in buildings:
+		if other.id == "well" and other.days_left == 0 and _center(other).distance_to(_center(b)) <= rules.well_radius:
+			return rules.well_canteen_bonus
+	return 0.0
 
 
 # ── 낮 진행 ───────────────────────────────────────────
@@ -507,6 +750,18 @@ func advance_day() -> Array[String]:
 				if blood_mushroom:
 					blood = mini(blood + 2, blood_cap())
 				report.append("채집(버섯 동굴): 버섯 +%d%s" % [rules.gather_mushroom, ", 피버섯 (피 +2)" if blood_mushroom else ""])
+	# 2-2. 잔해 뒤지기 (day-play.md 9-1)
+	for ruin_id in search_orders:
+		var r: Dictionary = map.ruin(ruin_id)
+		var n: int = ruin_searches.get(ruin_id, 0)
+		if r.is_empty() or n >= r.loot.size():
+			continue
+		var loot: Dictionary = r.loot[n]
+		for key: String in loot:
+			gain(key, int(loot[key]))
+		ruin_searches[ruin_id] = n + 1
+		report.append("잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)])
+	search_orders.clear()
 	# 3. 식량
 	var need: int = food_need()
 	if food >= need:
@@ -563,6 +818,7 @@ func advance_day() -> Array[String]:
 			var data: BuildingData = building_data(b.id)
 			report.append("%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "")])
 	day += 1
+	clears_today = 0
 	return report
 
 
@@ -575,12 +831,12 @@ func _canteen_saving() -> float:
 	return best
 
 
-## 식당 반경 8칸 안의 주거지 비율 × 5 (효율 150%↑ 8), 교수대 반경 6칸 주거지 비율 × -5
+## 식당 반경 8칸 안의 주거지 비율 × 5 (효율 150%↑ 8), 교수대 반경 6칸 주거지 비율 × -5, 우물 +5
 func _happiness_bonus() -> int:
+	var bonus: float = rules.well_happiness * count_built("well")
 	var houses: Array = buildings.filter(func(b: Dictionary) -> bool: return b.id == "house" and b.days_left == 0)
 	if houses.is_empty():
-		return 0
-	var bonus: float = 0.0
+		return roundi(bonus)
 	for other in buildings:
 		if other.days_left > 0:
 			continue
@@ -607,13 +863,15 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for b in buildings:
 		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned,
-			"level": b.get("level", 1), "upgrading": b.get("upgrading", false)})
+			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", "")})
 	return {
 		"day": day, "stage": stage, "gold": gold, "material": material, "food": food, "blood": blood,
 		"residents": residents, "happiness": happiness, "fear": fear, "items": items.duplicate(),
 		"buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
+		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
+		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
 	}
 
 
@@ -625,7 +883,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 		t.items[key] = int(d.items[key])
 	for b: Dictionary in d.get("buildings", []):
 		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned,
-			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false))})
+			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", ""))})
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
 	t.items.clear()
@@ -637,4 +895,15 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 		t.gather_zones.append(String(key))
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
+	t.directive = String(d.get("directive", ""))
+	t.directive_day = int(d.get("directive_day", -1))
+	t.clears_today = int(d.get("clears_today", 0))
+	for key in d.get("todos_done", []):
+		t.todos_done[String(key)] = true
+	for key in d.get("repaired_ruins", []):
+		t.repaired_ruins[String(key)] = true
+	for key: String in d.get("ruin_searches", {}):
+		t.ruin_searches[key] = int(d.ruin_searches[key])
+	for key in d.get("search_orders", []):
+		t.search_orders.append(String(key))
 	return t

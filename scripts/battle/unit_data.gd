@@ -18,6 +18,8 @@ extends Resource
 @export var gear_options: PackedStringArray = []
 ## 영지 적성 S~C (companions.csv, 맞는 건물에 배치할 때 효율 보너스). 영주·적은 빈 값
 @export var territory_aptitude: String = ""
+## 시작 충성도 0~100 (companions.csv, companion-roster.md 5-1: 시작 50 · 구출 60 · 설득 40 · 방문 50)
+@export var start_loyalty: int = 50
 ## 레벨 (at_level()로 만든 사본만 2 이상)
 @export var level: int = 1
 ## 레벨당 성장 (progression.md 3장, 방어력은 battle.md 2장). 방어력은 소수 누적 후 버림 (1/3 → 3레벨마다 +1)

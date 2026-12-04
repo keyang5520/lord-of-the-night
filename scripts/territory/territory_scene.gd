@@ -14,6 +14,7 @@ const GROUND_COLORS: Dictionary = {
 	"F": Color(0.08, 0.2, 0.1),
 	"R": Color(0.35, 0.34, 0.36),
 	"C": Color(0.35, 0.18, 0.4),
+	"X": Color(0.22, 0.2, 0.18),
 }
 
 enum Mode { SELECT, BUILD, CLEAR, GATHER }
@@ -31,9 +32,13 @@ var _side: VBoxContainer
 var _bar: HFlowContainer
 var _prompt: Label
 var _report_box: VBoxContainer
+## 오른쪽 위: 세바스의 할 일 (0~4일) + 집사 지침 (day-play.md 9-2, day-events.md 1장)
+var _todo_box: VBoxContainer
 var _day_done: bool = false
 ## 성을 골랐나 (성 패널)
 var _castle_selected: bool = false
+## 고른 폐허 id (폐허 패널, day-play.md 9-1)
+var _selected_ruin: String = ""
 ## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성
 var _side_view: String = ""
 var _last_result: String = ""
@@ -82,9 +87,13 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
 			_castle_selected = b.is_empty() and _t.ground(cell) == "C"
+			var ruin: Dictionary = _t.ruin_at(cell)
+			_selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
 			_side_view = ""
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
+					"X":
+						_prompt.text = "312년 된 폐허예요. 싸게 수리하거나, 일꾼을 보내 잔해를 뒤질 수 있어요."
 					"F", "R":
 						_prompt.text = "숲·바위는 「개간」으로 치우거나 「채집 구역」으로 매일 자재를 얻을 수 있어요."
 					"H", "M":
@@ -176,13 +185,84 @@ func _depart() -> void:
 func _refresh() -> void:
 	if _t == null:
 		return
+	var finished: Array[String] = []
+	if not _day_done:  # 낮이 지나면 날이 바뀌므로 다음 날 할 일을 미리 끝내지 않게
+		finished = _t.check_todos()
+	if not finished.is_empty():
+		_prompt.text = " / ".join(finished)
 	var under: int = _t.under_construction()
-	_top.text = ("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (짓기 %d · 채집 %d)" % [
+	_top.text =("0일 낮" if _run.prologue else "%d일 새벽" % _run.territory_day()) + " · 피 %d/%d · 금화 %d · 자재 %d · 식량 %d (하루 -%d) · 주민 %d/%d · 행복 %d · 공포 %d · 일꾼 %d (공사·뒤지기 %d · 채집 %d)" % [
 		_t.blood, _t.blood_cap(), _t.gold, _t.material, _t.food, _t.food_need(),
 		_t.residents, _t.housing(), _t.happiness, _t.fear, _t.workers(), under, _t.gather_workers()]
 	_grid.queue_redraw()
 	_refresh_bar()
+	_refresh_todos()
 	_refresh_side()
+
+
+## 세바스의 할 일 3개 (0~4일) + 집사 지침 버튼
+func _refresh_todos() -> void:
+	for child in _todo_box.get_children():
+		child.queue_free()
+	var todos: Array[Dictionary] = _t.todos_today()
+	if not todos.is_empty() and not _day_done:  # 낮이 지나면 날이 바뀌므로 숨김
+		var head := Label.new()
+		head.text = "세바스의 할 일 (%d일) — 안 하셔도 괜찮습니다, 주인님." % _t.day
+		head.add_theme_font_size_override("font_size", 15)
+		head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+		_todo_box.add_child(head)
+		for todo in todos:
+			var done: bool = _t.todos_done.has(todo.id)
+			var row := HBoxContainer.new()
+			var label := Label.new()
+			label.text = "%s %s%s" % ["✓" if done else "□", todo.text, "" if done else "  → " + _reward_text(todo.reward)]
+			label.add_theme_font_size_override("font_size", 13)
+			label.add_theme_color_override("font_color", Color(1, 1, 1, 0.45) if done else Color.WHITE)
+			row.add_child(label)
+			if not done and String(todo.get("choice", "")) != "":
+				var choice := Button.new()
+				choice.text = todo.choice
+				choice.add_theme_font_size_override("font_size", 12)
+				choice.disabled = _day_done
+				choice.pressed.connect(func() -> void:
+					_prompt.text = _t.choose_todo(todo.id)
+					_refresh())
+				row.add_child(choice)
+			_todo_box.add_child(row)
+	var directive_row := HFlowContainer.new()
+	var title := Label.new()
+	title.text = "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)")
+	title.add_theme_font_size_override("font_size", 13)
+	directive_row.add_child(title)
+	for id: String in TerritoryLogic.DIRECTIVES:
+		var button := Button.new()
+		button.text = TerritoryLogic.DIRECTIVES[id]
+		button.toggle_mode = true
+		button.button_pressed = _t.directive == id
+		button.add_theme_font_size_override("font_size", 12)
+		button.disabled = _day_done
+		button.tooltip_text = "낮 사건을 세바스가 이 경향대로 처리해요 (day-events.md)"
+		button.pressed.connect(func() -> void:
+			_t.set_directive(id)
+			_refresh())
+		directive_row.add_child(button)
+	_todo_box.add_child(directive_row)
+
+
+func _reward_text(reward: Dictionary) -> String:
+	if reward.is_empty():
+		return "찾은 것"
+	var parts: PackedStringArray = []
+	for key: String in reward:
+		var label: String = {"happiness": "행복", "fear": "공포"}.get(key, "")
+		if key.begins_with("loyalty:"):
+			var unit_id: String = key.get_slice(":", 1)
+			label = "%s 충성" % _run.roster()[unit_id].display_name if _run.roster().has(unit_id) else "충성"
+		if label == "":
+			parts.append(_t.loot_text({key: reward[key]}))
+		else:
+			parts.append("%s +%d" % [label, reward[key]])
+	return ", ".join(parts)
 
 
 func _refresh_bar() -> void:
@@ -235,9 +315,13 @@ func _refresh_side() -> void:
 	if _side_view == "workshop":
 		_workshop_view()
 		return
+	if _selected_ruin != "":
+		_ruin_view(_selected_ruin)
+		return
 	if _castle_selected:
 		_side_label("성", 20)
 		_side_label("처음부터 있는 영주의 성 (4×4). 주민 %d명을 품어요." % TerritoryLogic.CASTLE_CAPACITY, 13)
+		_search_button("cellar")
 		_side_label("지금 되는 것
 · 낮 시작 (아래 버튼)
 · 저장: 해 질 녘 출발할 때 자동", 13)
@@ -327,10 +411,58 @@ func _refresh_side() -> void:
 		var unit: UnitData = _run.roster()[unit_id]
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
-		_side_label("%s Lv%d · 영지 %s · 피로 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, where], 13)
+		_side_label("%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where], 13)
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
+
+
+## 폐허 패널: 수리 · 잔해 뒤지기 (day-play.md 9-1)
+func _ruin_view(ruin_id: String) -> void:
+	var r: Dictionary = _t.map.ruin(ruin_id)
+	var data: BuildingData = TerritoryLogic.building_data(r.building)
+	_side_label(r.name, 20)
+	_side_label("수리하면 %s (%d×%d): %s" % [data.display_name, data.size.x, data.size.y, data.effect_text], 13)
+	var reason: String = _t.repair_block_reason(ruin_id)
+	var repair := Button.new()
+	repair.text = "수리 — 금화 %d · 자재 %d · 일꾼 1, 오늘 낮에 끝남%s" % [r.repair_gold, r.repair_material, "
+(%s)" % reason if reason != "" else ""]
+	repair.disabled = reason != "" or _day_done
+	repair.pressed.connect(func() -> void:
+		_t.repair(ruin_id)
+		_selected_ruin = ""
+		_selected_uid = _t.buildings[-1].uid
+		_prompt.text = "%s 수리 주문 — 낮 동안 고쳐집니다." % r.name
+		_refresh())
+	_side.add_child(repair)
+	_search_button(ruin_id)
+
+
+## 잔해 뒤지기 버튼 (뒤질 게 남았을 때만)
+func _search_button(ruin_id: String) -> void:
+	var left: int = _t.searches_left(ruin_id)
+	if _t.search_orders.has(ruin_id):
+		var cancel := Button.new()
+		cancel.text = "잔해 뒤지기 취소 (오늘 낮에 뒤질 예정)"
+		cancel.disabled = _day_done
+		cancel.pressed.connect(func() -> void:
+			_t.cancel_search(ruin_id)
+			_refresh())
+		_side.add_child(cancel)
+		return
+	if left <= 0:
+		_side_label("잔해: 더 나올 게 없어요.", 12)
+		return
+	var reason: String = _t.search_block_reason(ruin_id)
+	var search := Button.new()
+	search.text = "잔해 뒤지기 — 일꾼 1 (남은 횟수 %d)%s" % [left, "
+(%s)" % reason if reason != "" else ""]
+	search.disabled = reason != "" or _day_done
+	search.pressed.connect(func() -> void:
+		_t.order_search(ruin_id)
+		_prompt.text = "일꾼 1명이 오늘 낮에 잔해를 뒤집니다. 찾은 건 집사 보고에서."
+		_refresh())
+	_side.add_child(search)
 
 
 ## 대장간 패널: 제작 주문 (equipment.md 6장)
@@ -483,9 +615,16 @@ func _build_ui() -> void:
 	_grid.size_flags_stretch_ratio = 1.4
 	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(_grid)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(right)
+	_todo_box = VBoxContainer.new()
+	_todo_box.add_theme_constant_override("separation", 2)
+	right.add_child(_todo_box)
 	var side_scroll := ScrollContainer.new()
 	side_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(side_scroll)
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(side_scroll)
 	_side = VBoxContainer.new()
 	_side.add_theme_constant_override("separation", 6)
 	side_scroll.add_child(_side)
@@ -515,8 +654,10 @@ class GridView extends Control:
 		var cs: float = cell_size()
 		var motion := event as InputEventMouseMotion
 		if motion != null:
-			scene._hover = Vector2i(motion.position / cs)
-			queue_redraw()
+			var cell := Vector2i(motion.position / cs)
+			if cell != scene._hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음
+				scene._hover = cell
+				queue_redraw()
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed:
 			scene._on_cell_clicked(Vector2i(click.position / cs), click.button_index)
@@ -548,6 +689,19 @@ class GridView extends Control:
 			draw_rect(Rect2(zone * cs, Vector2(cs, cs)).grow(-2), Color(0.3, 0.85, 1.0) if working else Color(0.3, 0.85, 1.0, 0.35), false, 2.0)
 			draw_string(ThemeDB.fallback_font, zone * cs + Vector2(3, 12), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 0.95, 1.0))
 		draw_string(ThemeDB.fallback_font, Vector2(8.5, 10.2) * cs, "성", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		if t.search_orders.has("cellar"):
+			draw_string(ThemeDB.fallback_font, Vector2(8.2, 11.6) * cs, "지하 뒤지는 중", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.8, 0.4))
+		# 폐허: 점선 같은 테두리 + 이름 (고르면 금색)
+		for r: Dictionary in t.map.ruins:
+			if r.building == "" or t.repaired_ruins.has(r.id):
+				continue
+			var rsize: Vector2 = Vector2(TerritoryLogic.building_data(r.building).size)
+			var rrect := Rect2(Vector2(r.x, r.y) * cs, rsize * cs).grow(-2)
+			var selected: bool = scene._selected_ruin == r.id
+			draw_rect(rrect, Color(1.0, 0.85, 0.3) if selected else Color(0.6, 0.55, 0.45, 0.8), false, 3.0 if selected else 1.5)
+			draw_line(rrect.position, rrect.end, Color(0.45, 0.4, 0.35), 1.0)
+			var mark: String = " (뒤지는 중)" if t.search_orders.has(r.id) else ("" if t.searches_left(r.id) > 0 else " (빈)")
+			draw_string(ThemeDB.fallback_font, rrect.position + Vector2(2, 12), "폐허" + mark, HORIZONTAL_ALIGNMENT_LEFT, maxf(rrect.size.x - 2, cs * 2), 11, Color(0.85, 0.8, 0.7))
 		if scene._castle_selected:
 			draw_rect(Rect2(Vector2(8, 8) * cs, Vector2(4, 4) * cs), Color(1.0, 0.85, 0.3), false, 3.0)
 		for b in t.buildings:

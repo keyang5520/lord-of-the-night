@@ -20,12 +20,18 @@ extends Resource
 @export var clear_rock_gold: int = 10
 @export var clear_forest_material: int = 3
 @export var clear_rock_material: int = 5
+## 바위 개간 때 철광석 1개 확률 (day-play.md 9-3)
+@export var clear_rock_ore_chance: float = 0.2
+## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
+@export var well_happiness: int = 5
+@export var well_radius: float = 6.0
+@export var well_canteen_bonus: float = 0.1
 ## 철거하면 돌려받는 비율
 @export var demolish_refund: float = 0.5
 
 @export_group("주민·식량")
 ## 일꾼: 주민 N명마다 1명 (day-play.md), 최소 min_workers (0일에 주거지·혈창고 둘을 짓게 2, 2026-12-03)
-@export var residents_per_worker: int = 10
+@export var residents_per_worker: int = 5
 @export var min_workers: int = 2
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5

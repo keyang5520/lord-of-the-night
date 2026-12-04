@@ -21,6 +21,8 @@ func _init() -> void:
 	_run("밤 보너스 → 전투·런", _test_night_bonuses)
 	_run("장비: 장착·능력치", _test_gear_equip)
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
+	_run("폐허: 수리·잔해 뒤지기·우물", _test_ruins)
+	_run("세바스의 할 일·지침·충성", _test_todos)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -88,7 +90,7 @@ func _test_build() -> void:
 	t.demolish(smithy_uid)
 	_check(t.by_uid(smithy_uid).is_empty(), "철거")
 	t.residents = 30
-	_check(t.workers() == 3, "주민 30 → 일꾼 3")
+	_check(t.workers() == 6, "주민 30 → 일꾼 6 (5명당 1, day-play.md 9-3)")
 
 
 func _built(t: TerritoryLogic, id: String, pos: Vector2i) -> Dictionary:
@@ -307,7 +309,7 @@ func _test_gather() -> void:
 	var material: int = t.material
 	t.advance_day()
 	_check(t.material >= material + 3, "숲 자재 +2, 바위 자재 +1 (앞의 두 곳에 일꾼)")
-	t.residents = 40
+	t.residents = 20
 	t.gold = 999
 	t.material = 999
 	t.place("house", Vector2i(0, 2))
@@ -431,3 +433,108 @@ func _test_gear_smithy() -> void:
 	_check(run.element_block_reason(g, "dark") == "" and run.add_element(g.uid, "dark") and g.element == "dark", "+3 이상: 어둠 속성 (피 30)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.gear[0].plus == 5 and copy.gear[0].element == "dark", "저장 → 불러오기: 장비")
+
+
+func _test_ruins() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	t.rng.seed = 5
+	_check(m.ruins.size() == 6 and not m.ruin("cellar").is_empty(), "본 분지 폐허 5곳 + 성 지하 창고")
+	_check(t.ground(Vector2i(4, 9)) == "X" and t.ruin_at(Vector2i(5, 10)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
+	_check(not TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well"), "우물은 건설 목록에 없음")
+	_check(t.place_block_reason("house", Vector2i(4, 9)) == "빈 땅이 아님", "폐허 위에는 새로 못 지음")
+	var material: int = t.material
+	_check(t.repair("ruin_house_a") and t.material == material - 4 and t.ground(Vector2i(4, 9)) == "B", "주거지 수리: 자재 4, 그 자리에 주거지")
+	_check(t.order_search("cellar") and t.under_construction() == 2, "성 지하 창고 뒤지기도 일꾼 1명")
+	_check(t.search_block_reason("ruin_house_b") == "일꾼 부족 (2명)" and t.repair_block_reason("ruin_well").begins_with("일꾼 부족"), "일꾼 2명이면 두 가지까지")
+	_check(t.search_block_reason("ruin_house_a") == "더 나올 게 없음", "고친 폐허는 못 뒤짐")
+	var gold: int = t.gold
+	var report: Array[String] = t.advance_day()
+	_check(t.count_built("house") == 1 and t.housing() == 30, "수리는 그날 낮에 끝남")
+	_check(t.items.get("blood_pouch", 0) == 1 and t.gold >= gold + 30 and report.any(func(l: String) -> bool: return l.begins_with("잔해 뒤지기(성 지하 창고)")), "창고 1번째: 피 주머니 + 금화 30")
+	_check(t.search_orders.is_empty() and t.searches_left("cellar") == 1, "창고는 한 번 더 뒤질 수 있음")
+	t.order_search("cellar")
+	t.order_search("ruin_lodge")
+	var food: int = t.food
+	t.advance_day()
+	_check(t.items.get("old_map_piece", 0) == 1 and t.search_block_reason("cellar") == "더 나올 게 없음", "창고 2번째: 옛 왕국 지도 조각, 끝")
+	_check(t.items.get("hide", 0) == 2 and t.food > food - t.food_need() , "오두막 뒤지기: 가죽 2 + 고기 2 (식량으로)")
+	# 대장간 폐허: 3×3, 큰 건물인데도 1일
+	t.gold = 999
+	t.material = 999
+	t.repair("ruin_smithy")
+	t.repair("ruin_well")
+	t.advance_day()
+	_check(t.count_built("smithy") == 1 and t.count_built("well") == 1, "대장간·우물 수리도 하루")
+	var smithy: Dictionary = t.smithy()
+	material = t.material
+	t.demolish(smithy.uid)
+	_check(t.material == material + 10, "고친 폐허 철거는 수리비의 50%")
+	# 우물: 행복 +5, 반경 6칸 식당 +10%
+	_check(t._happiness_bonus() >= 5, "우물: 행복 목표 +5")
+	_check(t.place("canteen", Vector2i(11, 15)), "식당 주문 (우물 옆)")
+	t.advance_day()
+	var canteen: Dictionary = t.buildings[-1]
+	_check(is_equal_approx(t.efficiency(canteen), 1.1), "우물 근처 식당 효율 110%")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
+	_check(t2.repaired_ruins.has("ruin_well") and t2.ruin_searches.get("cellar") == 2 and t2.ground(Vector2i(4, 9)) == "B", "저장: 고친 폐허·뒤진 횟수")
+	# 런: 소모품은 소지품으로
+	var run := _field_run()
+	run.territory = TerritoryLogic.new(m, t.rules)
+	run.territory.order_search("ruin_house_b")
+	run.run_day()
+	_check(run.inventory.get("potion_small", 0) >= 1 and not run.territory.items.has("potion_small"), "뒤져서 나온 회복약은 소지품으로")
+
+
+func _test_todos() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	t.day = 0
+	for d in 5:
+		t.day = d
+		_check(t.todos_today().size() == 3, "%d일 할 일 3개" % d)
+	t.day = 5
+	_check(t.todos_today().is_empty(), "5일부터는 할 일 없음 (의뢰 게시판)")
+	t.day = 0
+	_check(t.check_todos().is_empty(), "아무것도 안 하면 완료 없음")
+	var material: int = t.material
+	t.repair("ruin_house_a")
+	var done: Array[String] = t.check_todos()
+	_check(done.size() == 1 and t.material == material - 4 + 5, "주거지 수리 → 완료, 자재 +5")
+	_check(t.check_todos().is_empty(), "한 번만 보상")
+	var gold: int = t.gold
+	t.set_directive("strict")
+	t.check_todos()
+	_check(t.directive == "strict" and t.gold == gold + 10, "지침 고르기 → 금화 +10")
+	t.place("blood_vault", Vector2i(13, 7))
+	var blood: int = t.blood
+	t.check_todos()
+	_check(t.blood == blood + 10 and t.todos_done.size() == 3, "혈창고 주문만 해도 완료, 피 +10")
+	# 3일: 교수대 고르기 (짓지 않는다 → 행복 +3)
+	t.day = 3
+	var happy: int = t.happiness
+	_check(t.choose_todo("d3_gallows") != "" and t.happiness == happy + 3, "「교수대를 짓지 않는다」 → 행복 +3")
+	_check(t.choose_todo("d3_well") == "", "선택 버튼이 없는 할 일은 고를 수 없음")
+	# 1일: 볼크 충성 (런 동료)
+	var run := _field_run()
+	run.prologue = false
+	run.sync_companions_to_territory()
+	run.territory.day = 1
+	run.territory.choose_todo("d1_volk")
+	run.run_day()
+	_check(run.loyalty.get("blacksmith", 0) == 53, "볼크 쉬게 하기 → 충성 50 → 53 (런에 남음)")
+	# 4일: 개간 3칸
+	t.day = 4
+	t.gold = 999
+	var cleared: int = 0
+	for y in 20:
+		for x in 20:
+			if cleared < 3 and t.ground(Vector2i(x, y)) == "F":
+				t.clear(Vector2i(x, y))
+				cleared += 1
+	t.check_todos()
+	_check(t.todos_done.has("d4_clear"), "4일 오늘 개간 3칸 → 완료")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
+	_check(t2.directive == "strict" and t2.todos_done.has("d0_house"), "저장: 지침·끝낸 할 일")

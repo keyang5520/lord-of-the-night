@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_n7e0r"]
+
+[resource]
+script = ExtResource("1_n7e0r")
+id = "well"
+display_name = "우물"
+cost_material = 10
+effect_text = "행복 +5. 반경 6칸 식당 효율 +10%"
+proto = true
+ruin_only = true
+night_bonuses = PackedStringArray()

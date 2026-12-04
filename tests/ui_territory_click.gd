@@ -96,20 +96,20 @@ func _run() -> void:
 	for child in scene._side.get_children():
 		if child is Button and child.text.begins_with("업그레이드"):
 			up = child
-	await _click(up.global_position + up.size / 2.0)
+	await _press(up)
 	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 클릭 → 오늘 낮에 2레벨로")
 
 	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
 	scene._t.gold += 200
 	scene._t.material += 100
-	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": Vector2i(13, 13), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
 	scene._refresh()
-	await _click(grid.global_position + Vector2(13.5, 13.5) * cs)
+	await _click(grid.global_position + Vector2(15.5, 15.5) * cs)
 	await process_frame
 	var craft: Button = _find_button(scene._side, "철 칼")
 	_check(craft != null and not craft.disabled, "대장간 클릭 → 「철 칼」 제작 버튼")
-	await _click(craft.global_position + craft.size / 2.0)
+	await _press(craft)
 	_check(scene._t.orders.size() == 1, "철 칼 주문")
 	scene._start_day()
 	await process_frame
@@ -120,15 +120,41 @@ func _run() -> void:
 	scene._refresh()
 	await process_frame
 	var lord_gear: Button = _find_button(scene._side, "뱀파이어 영주 장비")
-	await _click(lord_gear.global_position + lord_gear.size / 2.0)
+	await _press(lord_gear)
 	await process_frame
 	var wear: Button = _find_button(scene._side, "  ▸ 철 칼 끼기")
-	await _click(wear.global_position + wear.size / 2.0)
+	await _press(wear)
 	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "「영주 장비」 → 「철 칼 끼기」 클릭 → 장착")
+
+	# 폐허 (day-play.md 9-1): 무너진 주거지 클릭 → 수리 버튼, 성 클릭 → 지하 창고 뒤지기
+	scene._side_view = ""
+	await _click(grid.global_position + Vector2(4.5, 9.5) * cs)
+	await process_frame
+	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
+	var repair: Button = _find_button(scene._side, "수리")
+	await _press(repair)
+	_check(scene._t.repaired_ruins.has("ruin_house_a") and scene._t.building_at(Vector2i(4, 9)).get("id", "") == "house", "「수리」 클릭 → 주거지 수리 주문")
+	await _click(grid.global_position + Vector2(9.5, 9.5) * cs)
+	await process_frame
+	var search: Button = _find_button(scene._side, "잔해 뒤지기")
+	await _press(search)
+	_check(scene._t.search_orders.has("cellar"), "성 → 「잔해 뒤지기」 클릭 → 지하 창고 뒤지기 주문")
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 버튼을 실제로 클릭 (스크롤 안에 있으면 먼저 보이게 굴림)
+func _press(button: Button) -> void:
+	var node: Node = button.get_parent()
+	while node != null and not node is ScrollContainer:
+		node = node.get_parent()
+	if node != null:
+		(node as ScrollContainer).ensure_control_visible(button)
+		await process_frame
+		await process_frame
+	await _click(button.global_position + button.size / 2.0)
 
 
 ## 창 안(하위 노드 포함)에서 글자가 이것으로 시작하는 버튼

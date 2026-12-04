@@ -14,6 +14,7 @@ color = Color(0.55, 0.5, 0.65, 1)
 max_hp = 180
 attack = 19
 defense = 2
+gear_options = PackedStringArray()
 basic_attack = ExtResource("1_treun")
 weaknesses = Array[int]([2])
 passives = Array[ExtResource("2_ll727")]([ExtResource("3_jey5t"), ExtResource("4_0ba7i")])
