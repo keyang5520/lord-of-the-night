@@ -23,6 +23,7 @@ func _init() -> void:
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
 	_run("폐허: 수리·잔해 뒤지기·우물", _test_ruins)
 	_run("세바스의 할 일·지침·충성", _test_todos)
+	_run("하루 흐름: 새벽 보고·쉬기", _test_day_flow)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -538,3 +539,21 @@ func _test_todos() -> void:
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
 	_check(t2.directive == "strict" and t2.todos_done.has("d0_house"), "저장: 지침·끝낸 할 일")
+
+
+func _test_day_flow() -> void:
+	var run := _field_run()
+	run.fatigue["blacksmith"] = 45
+	run.rest_night()
+	_check(run.night_done and run.fatigue["blacksmith"] == 0 and run.picks_left == 0, "쉬기: 밤 끝, 피로 0, 귀환 보상 없음")
+	_check(run.dawn_pending and run.last_night.rested, "쉬기 뒤 새벽 보고 대기")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	var loaded := RunState.from_dict(run.plan, d)
+	_check(loaded.dawn_pending and loaded.night_done and loaded.last_night.get("rested", false), "저장: 새벽 보고·쉬기 상태")
+	var day: int = run.current_day()
+	run.leave_territory()
+	_check(run.current_day() == day + 1 and not run.night_done, "쉬어도 하루가 지나 다음 밤으로")
+	var field := FieldLogic.new(load(run.plan.field_map), load("res://data/field/rules.tres"), run.current_day())
+	field.loot = {"gold": 10}
+	run.end_field_night(field)
+	_check(run.last_night.gained.get("gold", 0) == 10 and not run.last_night.rested and run.dawn_pending, "귀환: 어젯밤 얻은 것 기록")

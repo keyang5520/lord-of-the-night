@@ -56,6 +56,8 @@ func _ready() -> void:
 	_refresh()
 	if _run.prologue and _t.buildings.is_empty():
 		_show_opening()
+	elif _run.dawn_pending:
+		_show_dawn_report()
 
 
 # ── 입력 (지도 칸) ────────────────────────────────────
@@ -144,7 +146,7 @@ func _start_day() -> void:
 		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_report_box.add_child(summary)
 	var go := Button.new()
-	go.text = "해 질 녘: %d일 밤 출발 ▶ (자동 저장)" % _run.next_night_day()
+	go.text = "해 질 녘 준비 ▶ (%d일 밤)" % _run.next_night_day()
 	go.pressed.connect(_depart)
 	_report_box.add_child(go)
 	_report_box.visible = true
@@ -171,13 +173,57 @@ func _show_opening() -> void:
 	_report_box.visible = true
 
 
+## 집사 보고 다음: 해 질 녘 준비 화면으로 (출발·쉬기·자동 저장은 거기서)
 func _depart() -> void:
 	_run.leave_territory()
 	if _run.is_finished():
 		get_tree().change_scene_to_file(MENU_SCENE)
 		return
-	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.FIELD_SCENE)
+	get_tree().change_scene_to_file(GameState.DUSK_SCENE)
+
+
+## 새벽 보고 (screens.md ⑦): 어젯밤 결과 + 오늘 할 일. 귀환·쉬기 뒤 영지에 처음 들어올 때 한 번
+func _show_dawn_report() -> void:
+	for child in _report_box.get_children():
+		child.queue_free()
+	var head := Label.new()
+	head.text = "%d일 새벽 · 세바스의 보고" % _run.territory_day()
+	head.add_theme_font_size_override("font_size", 22)
+	_report_box.add_child(head)
+	var night: Dictionary = _run.last_night
+	var lines: PackedStringArray = []
+	if night.get("rested", false):
+		lines.append("어젯밤은 관 속에서 푹 쉬셨습니다. 동료들의 피로가 모두 풀렸습니다.")
+	else:
+		var gained: Dictionary = night.get("gained", {})
+		var parts: PackedStringArray = []
+		for key: String in gained:
+			if int(gained[key]) > 0:
+				parts.append(_loot_label(key, int(gained[key])))
+		lines.append("어젯밤 얻은 것: " + (", ".join(parts) if not parts.is_empty() else "없음"))
+		if night.get("dawn_loss", false):
+			lines.append("해가 뜬 뒤에 돌아오셔서 짐의 30%를 잃었습니다. 햇빛은 언제나 세금이 비쌉니다.")
+	lines.append("영지: 피 %d · 금화 %d · 자재 %d · 식량 %d · 주민 %d · 일꾼 %d명" % [_t.blood, _t.gold, _t.material, _t.food, _t.residents, _t.workers()])
+	var todos: Array[Dictionary] = _t.todos_today()
+	if not todos.is_empty():
+		lines.append("오늘의 할 일: " + " / ".join(todos.map(func(todo: Dictionary) -> String: return ("✓ " if _t.todos_done.has(todo.id) else "") + String(todo.text))))
+	for line in lines:
+		var label := Label.new()
+		label.text = "· " + line
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_report_box.add_child(label)
+	var ok := Button.new()
+	ok.text = "영지 설계 ▶"
+	ok.pressed.connect(func() -> void:
+		_run.dawn_pending = false
+		_report_box.visible = false)
+	_report_box.add_child(ok)
+	_report_box.visible = true
+
+
+func _loot_label(key: String, amount: int) -> String:
+	var label: String = {"blood": "피", "gold": "금화", "material": "자재", "meat": "고기", "residents": "주민", "exp": "경험치"}.get(key, "")
+	return "%s %d" % [label if label != "" else _item_name(key), amount]
 
 
 # ── 표시 ──────────────────────────────────────────────

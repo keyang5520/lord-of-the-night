@@ -12,6 +12,8 @@ const RUN_PLAN: String = "res://data/run/stage1_run.tres"
 const FIELD_SCENE: String = "res://scenes/field/field.tscn"
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const TERRITORY_SCENE: String = "res://scenes/territory/territory.tscn"
+## 해 질 녘 준비 (screens.md ①): 지역·파티 확인 → 출발(자동 저장) 또는 쉬기
+const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
 const SAVE_PATH: String = "user://save.json"
 
 ## 테스트 전투 메뉴에서 고른 전투 (런이 아닐 때). 전투 씬이 시작할 때 읽는다.
@@ -42,6 +44,8 @@ func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 func run_scene() -> String:
 	if run != null and run.prologue:
 		return TERRITORY_SCENE  # 0일 낮부터
+	if run != null and run.is_field() and run.night_done and run.picks_left == 0:
+		return TERRITORY_SCENE  # 쉬기 뒤 저장 → 새벽 영지에서 이어하기
 	return FIELD_SCENE if run != null and run.is_field() else BATTLE_SCENE
 
 

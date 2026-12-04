@@ -57,6 +57,12 @@ var gear: Array[Dictionary] = []
 ## 장착: 유닛 id → {weapon: uid, armor: uid, accessory: uid}
 var equipped: Dictionary = {}
 var next_gear_uid: int = 1
+## 어젯밤 결과 (새벽 보고용, screens.md ⑦): {rested: bool, gained: {id: 수}, dawn_loss: bool}
+var last_night: Dictionary = {}
+## 새벽 보고를 아직 안 봤나 (귀환·쉬기 뒤 영지에 처음 들어갈 때 한 번)
+var dawn_pending: bool = false
+## 해 질 녘에 고른 지역 id (field-play.md 7장)
+var region: String = ""
 ## 0일 낮 (게임은 낮부터 시작, 2026-12-03): 첫 영지 설계·낮을 지나 1일 밤으로
 var prologue: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -785,7 +791,23 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 		field_flags[flag] = true
 	night_done = true
 	picks_left = 2 if boss_killed else 1
+	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0}
+	dawn_pending = true
 	return gained
+
+
+## 해 질 녘 「쉬기」 (day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP·MP는 다음 밤 출발 때 가득).
+## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
+func rest_night() -> void:
+	for unit_id: String in roster():
+		if not roster()[unit_id].is_lord:
+			fatigue[unit_id] = 0
+	injured.clear()
+	night_done = true
+	departed = true
+	picks_left = 0
+	last_night = {"rested": true, "gained": {}, "dawn_loss": false}
+	dawn_pending = true
 
 
 # ── 귀환 보상 (rewards.md) ─────────────────────────────
@@ -924,6 +946,8 @@ func to_dict() -> Dictionary:
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(),
 		"prologue": prologue,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region,
+		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
 		"next_gear_uid": next_gear_uid,
@@ -953,6 +977,11 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for key: String in d.get("loyalty", {}):
 		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))
+	run.last_night = d.get("last_night", {})
+	run.dawn_pending = bool(d.get("dawn_pending", false))
+	run.region = String(d.get("region", ""))
+	run.night_done = bool(d.get("night_done", false))
+	run.departed = bool(d.get("departed", false))
 	for g: Dictionary in d.get("gear", []):
 		run.gear.append({"uid": int(g.uid), "id": g.id, "grade": int(g.grade), "plus": int(g.plus), "element": g.element,
 			"fails": int(g.fails), "label": g.get("label", "")})

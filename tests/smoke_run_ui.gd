@@ -23,6 +23,9 @@ func _run() -> void:
 	await _frames(5)
 	current_scene._depart()
 	await _frames(10)
+	print("해 질 녘 화면: ", current_scene.name, " ", game_state.run.current_day(), "일, 지역 ", current_scene._region)
+	current_scene._depart()
+	await _frames(10)
 	var field: FieldLogic = game_state.field
 	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 순찰 ", field.enemies.size(), "무리")
 
@@ -50,11 +53,12 @@ func _run() -> void:
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
 
-	# 카드는 건너뛰고 새벽 영지로 → 주거지 짓기 → 낮 시작 → 출발
+	# 카드는 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 해 질 녘 → 쉬기
 	game_state.run.skip_pick()
 	change_scene_to_file(game_state.TERRITORY_SCENE)
 	await _frames(10)
 	var t: TerritoryLogic = game_state.run.territory
+	print("새벽 보고: ", current_scene._report_box.visible)
 	print("영지 화면: ", current_scene.name, " 주민 ", t.residents, " 금화 ", t.gold, " 자재 ", t.material)
 	var built: bool = false
 	for y in 20:
@@ -64,9 +68,13 @@ func _run() -> void:
 	current_scene._start_day()
 	await _frames(5)
 	print("낮 보고: ", " / ".join(game_state.run.last_report))
+	print("집사 보고 창: ", current_scene._report_box.visible)
 	current_scene._depart()
 	await _frames(10)
-	print("다음 밤: ", current_scene.name, " ", game_state.run.progress_text(), " 파티 ", game_state.run.tonight_party().size(), "명")
+	print("다음 해 질 녘: ", current_scene.name, " ", game_state.run.progress_text(), " 파티 ", game_state.run.tonight_party().size(), "명")
+	current_scene._rest()
+	await _frames(10)
+	print("쉬기 → ", current_scene.name, " 새벽 보고 ", current_scene._report_box.visible, " (", game_state.run.territory_day(), "일), 이어하기 화면 ", game_state.run_scene().get_file())
 
 	game_state.start_new_run(game_state.RUN_PLAN)
 	change_scene_to_file(game_state.run_scene())
