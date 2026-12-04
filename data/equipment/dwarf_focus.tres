@@ -14,5 +14,5 @@ source = "smithy"
 cost_gold = 160
 cost_materials = {
 "frost_crystal": 1,
-"iron_ore": 5
+"iron": 5
 }

@@ -8,7 +8,10 @@ extends Resource
 ## 차지하는 칸 (2x2 → (2, 2))
 @export var size: Vector2i = Vector2i.ONE
 @export var cost_gold: int = 0
-@export var cost_material: int = 0
+## 건설 재료 (2026-12-04 자재 → 나무·돌·철, buildings.md 2-3)
+@export var cost_wood: int = 0
+@export var cost_stone: int = 0
+@export var cost_iron: int = 0
 @export var cost_blood: int = 0
 @export var build_days: int = 1
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
@@ -29,7 +32,12 @@ extends Resource
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3
 @export var max_level: int = 1
-## 레벨별 밤 재료: [2레벨 {item: 수}, 3레벨 {…}]. 금화·자재·피는 건설비 × 1.5 / × 2.5
+## 레벨별 밤 재료: [2레벨 {item: 수}, 3레벨 {…}]. 금화·나무·돌·철·피는 건설비 × 1.5 / × 2.5
 @export var upgrade_items: Array[Dictionary] = []
 ## 레벨별 밤 보너스 id: [2레벨, 3레벨] (weapon_atk_1, drain_plus_10 …)
 @export var night_bonuses: PackedStringArray = []
+
+
+## 건설비: {gold, wood, stone, iron, blood} (0인 것도 포함)
+func cost() -> Dictionary:
+	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood}

@@ -72,6 +72,12 @@ func _refresh() -> void:
 				text += "  (많이 지침 — 쉬기를 고려)"
 		_label("· " + text, 14, Color(1, 1, 1, 0.9))
 	_label("HP·MP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
+	if _run.territory != null:
+		var cost: int = _run.meal_cost()
+		var hungry: bool = _run.territory.blood < _run._territory_rules().meal_lord
+		_label("해 질 녘 식사: 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
+			" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
+			" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
 
 	var items: PackedStringArray = []
 	for item_id: String in _run.inventory:

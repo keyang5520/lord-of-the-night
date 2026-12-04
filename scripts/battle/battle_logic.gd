@@ -225,6 +225,11 @@ func get_defeated_enemies() -> Array[BattleUnit]:
 	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active() and not u.escaped)
 
 
+## 전리품을 주는 적: 쓰러뜨린 적 (제압한 적은 포로가 되므로 피·금화·재료 없음, dungeon.md 1장)
+func get_looted_enemies() -> Array[BattleUnit]:
+	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active() and not u.escaped and not u.subdued)
+
+
 ## 스스로 도망친 적 (전리품 없음)
 func get_escaped_enemies() -> Array[BattleUnit]:
 	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.escaped)
@@ -232,15 +237,15 @@ func get_escaped_enemies() -> Array[BattleUnit]:
 
 func get_reward_blood() -> int:
 	var total: int = 0
-	for unit in get_defeated_enemies():
+	for unit in get_looted_enemies():
 		total += unit.data.reward_blood
 	return total
 
 
-## 쓰러뜨리거나 제압한 적의 보상을 합친다. "가죽 1" + "가죽 1" → "가죽 2"
+## 쓰러뜨린 적의 보상을 합친다 (제압한 적은 포로라 없음). "가죽 1" + "가죽 1" → "가죽 2"
 func get_reward_items() -> PackedStringArray:
 	var totals: Dictionary = {}
-	for unit in get_defeated_enemies():
+	for unit in get_looted_enemies():
 		for entry in unit.data.reward_items:
 			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
 			var item_name: String = parts[0]
@@ -252,12 +257,12 @@ func get_reward_items() -> PackedStringArray:
 	return list
 
 
-## 쓰러뜨리거나 제압한 적의 금화 (승리했을 때만)
+## 쓰러뜨린 적의 금화 (승리했을 때만, 제압한 적 제외)
 func get_reward_gold() -> int:
 	if get_result() != Result.VICTORY:
 		return 0
 	var total: int = 0
-	for unit in get_defeated_enemies():
+	for unit in get_looted_enemies():
 		total += unit.data.reward_gold
 	return total
 

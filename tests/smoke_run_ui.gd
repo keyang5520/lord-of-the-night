@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면이 런 모드에서 오류 없이 열리는지만 보는 연기 테스트 (클릭은 못 함).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_run_ui.gd
-## 흐름: 메뉴 → 필드(1일 밤) → 늑대에게 필드 공격 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
+## 흐름: 메뉴 → 필드(1일 밤) → 숲길 수풀에서 조우 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
 
@@ -27,16 +27,17 @@ func _run() -> void:
 	current_scene._depart()
 	await _frames(10)
 	var field: FieldLogic = game_state.field
-	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 순찰 ", field.enemies.size(), "무리")
+	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 보이는 적 ", field.enemies.size(), "무리")
 
-	# 첫 늑대 무리 등 뒤에 서서 필드 공격 → 전투 화면으로
-	var wolf: FieldEnemy = field.enemies[0]
-	field.player = wolf.pos - wolf.facing
-	field.facing = wolf.facing
-	field.field_attack()
+	# 숲길 북쪽 수풀(30, 35~36)을 오가며 조우 → 전투 화면으로
+	field.player = Vector2i(30, 36)
+	var steps: int = 0
+	while not field.is_waiting_battle() and steps < 200:
+		field.try_move(Vector2i(0, -1) if field.player.y == 36 else Vector2i(0, 1))
+		steps += 1
 	await create_timer(1.0).timeout
 	await _frames(10)
-	print("전투 화면: ", current_scene.name, " 기습=", game_state.field_encounter.ambush if game_state.field_encounter else "?")
+	print("전투 화면: ", current_scene.name, " (수풀 %d칸째) 적 " % steps, game_state.field_encounter.enemies if game_state.field_encounter else "?")
 
 	# 전투를 이긴 것으로 치고 필드로
 	game_state.run.record_battle(BattleLogic.from_encounter(game_state.field_encounter, game_state.run), game_state.field_encounter)
@@ -44,7 +45,7 @@ func _run() -> void:
 	game_state.field_encounter = null
 	change_scene_to_file(game_state.FIELD_SCENE)
 	await _frames(10)
-	print("필드로 돌아옴: ", field.clock_text(), " 늑대 무리 살아 있음=", wolf.alive)
+	print("필드로 돌아옴: ", field.clock_text())
 
 	# 성 입구에서 귀환 → 보상 화면
 	field.player = Vector2i(30, 51)
@@ -59,7 +60,7 @@ func _run() -> void:
 	await _frames(10)
 	var t: TerritoryLogic = game_state.run.territory
 	print("새벽 보고: ", current_scene._report_box.visible)
-	print("영지 화면: ", current_scene.name, " 주민 ", t.residents, " 금화 ", t.gold, " 자재 ", t.material)
+	print("영지 화면: ", current_scene.name, " 주민 ", t.residents, " 금화 ", t.gold, " 나무 ", t.wood, " 돌 ", t.stone)
 	var built: bool = false
 	for y in 20:
 		for x in 20:

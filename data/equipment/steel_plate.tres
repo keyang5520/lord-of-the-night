@@ -14,5 +14,5 @@ defense = 4
 source = "smithy"
 cost_gold = 70
 cost_materials = {
-"iron_ore": 5
+"iron": 5
 }

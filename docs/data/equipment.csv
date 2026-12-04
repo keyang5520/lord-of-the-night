@@ -1,19 +1,19 @@
 id,name,slot,group,tier,grade,atk,hp,def,mp,option,source,cost_gold,cost_materials,note
-iron_blade,철 칼,weapon,melee,1,common,3,0,0,0,,smithy,40,iron_ore:2,1단계는 볼크의 고철로 대체 가능
-iron_bow,철 활,weapon,ranged,1,common,3,0,0,0,,smithy,40,iron_ore:1|hide:1,
-iron_focus,철 마법 도구,weapon,magic,1,common,3,0,0,10,,smithy,40,iron_ore:2,버퍼는 장부 모양
-steel_blade,강철 칼,weapon,melee,2,common,6,0,0,0,,smithy,90,iron_ore:4,
-steel_bow,강철 활,weapon,ranged,2,common,6,0,0,0,,smithy,90,iron_ore:3|hide:2,
-steel_focus,강철 마법 도구,weapon,magic,2,common,6,0,0,20,,smithy,90,iron_ore:3,
-dwarf_blade,드워프강 칼,weapon,melee,3,common,10,0,0,0,,smithy,160,iron_ore:6|powder:2,
-dwarf_bow,드워프강 활,weapon,ranged,3,common,10,0,0,0,,smithy,160,iron_ore:5|powder:2,
-dwarf_focus,드워프강 마법 도구,weapon,magic,3,common,10,0,0,30,,smithy,160,iron_ore:5|frost_crystal:1,
+iron_blade,철 칼,weapon,melee,1,common,3,0,0,0,,smithy,40,iron:2,1단계는 볼크의 고철로 대체 가능
+iron_bow,철 활,weapon,ranged,1,common,3,0,0,0,,smithy,40,iron:1|hide:1,
+iron_focus,철 마법 도구,weapon,magic,1,common,3,0,0,10,,smithy,40,iron:2,버퍼는 장부 모양
+steel_blade,강철 칼,weapon,melee,2,common,6,0,0,0,,smithy,90,iron:4,
+steel_bow,강철 활,weapon,ranged,2,common,6,0,0,0,,smithy,90,iron:3|hide:2,
+steel_focus,강철 마법 도구,weapon,magic,2,common,6,0,0,20,,smithy,90,iron:3,
+dwarf_blade,드워프강 칼,weapon,melee,3,common,10,0,0,0,,smithy,160,iron:6|powder:2,
+dwarf_bow,드워프강 활,weapon,ranged,3,common,10,0,0,0,,smithy,160,iron:5|powder:2,
+dwarf_focus,드워프강 마법 도구,weapon,magic,3,common,10,0,0,30,,smithy,160,iron:5|frost_crystal:1,
 leather_armor,가죽 갑옷,armor,light,1,common,0,15,1,0,,smithy,30,hide:3,
-steel_leather,강철 덧댄 가죽 갑옷,armor,light,2,common,0,30,2,0,,smithy,70,hide:4|iron_ore:2,
-dwarf_leather,드워프 사슬 조끼,armor,light,3,common,0,50,3,0,,smithy,130,iron_ore:5,
-iron_plate,철 판갑,armor,heavy,1,common,0,10,2,0,,smithy,30,iron_ore:2,영주·전사·버서커
-steel_plate,강철 판갑,armor,heavy,2,common,0,20,4,0,,smithy,70,iron_ore:5,영주·전사·버서커
-dwarf_plate,드워프강 판갑,armor,heavy,3,common,0,35,6,0,,smithy,130,iron_ore:6|powder:1,영주·전사·버서커
+steel_leather,강철 덧댄 가죽 갑옷,armor,light,2,common,0,30,2,0,,smithy,70,hide:4|iron:2,
+dwarf_leather,드워프 사슬 조끼,armor,light,3,common,0,50,3,0,,smithy,130,iron:5,
+iron_plate,철 판갑,armor,heavy,1,common,0,10,2,0,,smithy,30,iron:2,영주·전사·버서커
+steel_plate,강철 판갑,armor,heavy,2,common,0,20,4,0,,smithy,70,iron:5,영주·전사·버서커
+dwarf_plate,드워프강 판갑,armor,heavy,3,common,0,35,6,0,,smithy,130,iron:6|powder:1,영주·전사·버서커
 old_rosary,낡은 묵주,accessory,,0,common,0,0,0,0,holy_damage_cut_20,chest,,,영주가 쥐면 따끔함
 wolf_tooth,늑대 이빨 목걸이,accessory,,0,common,0,0,0,0,bleed_target_damage_10,chest,,,
 thief_gloves,도적의 장갑,accessory,,0,common,0,0,0,0,loot_gold_10,chest,,,

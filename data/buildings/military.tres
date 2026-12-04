@@ -8,7 +8,9 @@ id = "military"
 display_name = "군사시설"
 size = Vector2i(3, 3)
 cost_gold = 30
-cost_material = 60
+cost_wood = 15
+cost_stone = 30
+cost_iron = 15
 build_days = 2
 unlock_stage = 3
 talent_slot = true
@@ -18,9 +20,9 @@ effect_text = "보복 공격 방어 +30"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 2,
-"iron_ore": 3
+"iron": 3
 }, {
-"iron_ore": 5,
+"iron": 5,
 "powder": 2
 }])
 night_bonuses = PackedStringArray("def_plus_1", "counter_dmg_20")

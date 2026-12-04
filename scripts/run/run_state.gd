@@ -63,6 +63,18 @@ var last_night: Dictionary = {}
 var dawn_pending: bool = false
 ## 해 질 녘에 고른 지역 id (field-play.md 7장)
 var region: String = ""
+## 혈족이 된 동료 id (thralls.md 5장): 전투 HP +20%·공격 +15%·흡혈 10%, 출정 피로 없음, 피 5/일
+var kin: Array[String] = []
+## 필드에서 찾아 합류한 동료 (RunPlan.recruits, act1-tutorial.md 1일 밤 볼크)
+var recruited: Array[String] = []
+## 이번 밤에 제압해서 잡은 포로 (적 id) → 귀환하면 지하 감옥으로 (dungeon.md 1장)
+var captives: Array[String] = []
+## 이번 밤 영주 최대 HP 감소 % (굶주림 15, 혈족 의식 10)
+var lord_hp_penalty: int = 0
+## 다음 출발 때 더할 감소 % (혈족 의식)
+var pending_hp_penalty: int = 0
+## 마지막 해 질 녘 식사 결과 (화면용, resources.md 2-3)
+var last_meal: Dictionary = {}
 ## 0일 낮 (게임은 낮부터 시작, 2026-12-03): 첫 영지 설계·낮을 지나 1일 밤으로
 var prologue: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -161,6 +173,10 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		inventory[item.id] = logic.item_counts[item]
 	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
 		boss_killed = true
+	if is_field() and territory != null and logic.get_result() == BattleLogic.Result.VICTORY:
+		for unit in logic.get_subdued_enemies():
+			if CastleLogic.capturable(unit.data, territory.rules):
+				captives.append(unit.data.id)
 	_gain_exp(logic, encounter)
 	if is_field():
 		var list: Array[String] = night_bonuses()
@@ -186,6 +202,8 @@ func finish_return() -> void:
 
 func _begin_night() -> void:
 	battle_index = 0
+	lord_hp_penalty = 0
+	captives.clear()
 	night_done = false
 	departed = false
 	injured.clear()
@@ -225,6 +243,20 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.max_hp = roundi(data.max_hp * 1.1)
 	if list.has("max_mp_10") and data.max_mp > 0:
 		data.max_mp = roundi(data.max_mp * 1.1)
+	var rules: TerritoryRules = _territory_rules()
+	# 영주: 굶주림 −15% · 혈족 의식 −10% (이번 밤, resources.md 2-3 · thralls.md 3장)
+	if data.is_lord and lord_hp_penalty > 0:
+		data.max_hp = maxi(roundi(data.max_hp * (1.0 - lord_hp_penalty / 100.0)), 1)
+	# 혈족 (thralls.md 5장): 최대 HP +20%, 공격력 +15%, 기본 공격 흡혈 10%
+	if kin.has(data.id):
+		data.max_hp = roundi(data.max_hp * (1.0 + rules.kin_hp_bonus))
+		data.attack = roundi(data.attack * (1.0 + rules.kin_atk_bonus))
+		if data.basic_attack != null:
+			var basic: SkillData = data.basic_attack.duplicate()
+			var effects: Array[SkillEffect] = basic.effects.duplicate()
+			effects.append(SkillEffect.make(BattleTypes.Effect.DRAIN, rules.kin_drain))
+			basic.effects = effects
+			data.basic_attack = basic
 
 
 ## 런에서의 레벨: 경험치로 오른 레벨. 프로토타입 런은 한 밤 전투가 1~2번뿐이라 (정식 5~7번)
@@ -306,6 +338,8 @@ func roster() -> Dictionary:
 	if is_field():
 		for i in mini(night_index + 1, plan.party_by_night.size()):
 			for unit_id in plan.party_by_night[i].split("|", false):
+				if not has_joined(unit_id):
+					continue
 				list[unit_id] = load("res://data/units/%s.tres" % unit_id)
 		return list
 	for i in night_index + 1:
@@ -325,6 +359,8 @@ func tonight_party() -> Array[UnitData]:
 	var list: Array[UnitData] = []
 	var index: int = mini(night_index, plan.party_by_night.size() - 1)
 	for unit_id in plan.party_by_night[index].split("|", false):
+		if not has_joined(unit_id):
+			continue
 		list.append(load("res://data/units/%s.tres" % unit_id))
 	return list
 
@@ -443,7 +479,7 @@ func regions() -> Array[Dictionary]:
 	return list
 
 
-## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·자재·고기→식량 3·주민·재료.
+## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→식량 3·하인·재료.
 ## 영지가 처리했으면 true (소모품은 false → 소지품으로)
 func _deposit(key: String, amount: int) -> bool:
 	match key:
@@ -451,12 +487,13 @@ func _deposit(key: String, amount: int) -> bool:
 			territory.blood = mini(territory.blood + amount, territory.blood_cap())
 		"gold":
 			territory.gold += roundi(amount * (1.1 if _assigned_to("tax_office", "tax_officer") else 1.0))
-		"material":
-			territory.material += amount
+		"wood", "stone", "iron", "food":
+			territory.gain(key, amount)
 		"meat":
 			territory.food += amount * territory.rules.food_per_meat
 		"residents":
-			territory.residents = mini(territory.residents + amount, territory.housing())
+			var room: int = maxi(territory.housing() - territory.residents, 0)
+			territory.book.add_new(mini(amount, room), "rescued")
 		"exp":
 			return false
 		_:
@@ -474,15 +511,31 @@ func _assigned_to(building_id: String, unit_id: String) -> bool:
 	return not b.is_empty() and b.id == building_id and b.days_left == 0
 
 
-## 해 질 녘 출발: 파티 출정 피로 +20 (한 밤에 한 번)
+## 해 질 녘 출발: 뱀파이어 식사 + 파티 출정 피로 +20 (한 밤에 한 번, 혈족은 밤 체질이라 없음)
 func depart() -> void:
 	if departed:
 		return
 	departed = true
+	eat_meal()
 	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
 	for unit in tonight_party():
-		if not unit.is_lord:
+		if not unit.is_lord and not kin.has(unit.id):
 			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + amount, 100)
+
+
+## 뱀파이어 식사 (resources.md 2-3): 영주 3 · 혈족 5 · 구울 1. 영주가 굶으면 이 밤 최대 HP −15%.
+## 혈족 의식의 영주 HP −10%도 이 밤에 붙는다 (thralls.md 3장)
+func eat_meal() -> void:
+	if territory == null:
+		return
+	last_meal = territory.castle.vampire_meal(kin.size())
+	lord_hp_penalty = pending_hp_penalty + (0 if last_meal.lord_fed else territory.rules.lord_hunger_hp_pct)
+	pending_hp_penalty = 0
+
+
+## 오늘 해 질 녘에 먹을 피 (화면용)
+func meal_cost() -> int:
+	return territory.castle.meal_cost(kin.size()) if territory != null else 0
 
 
 ## 영지에 넘길 동료 상태: 동료 id → {aptitude, level, fatigue, injured}
@@ -494,8 +547,13 @@ func sync_companions_to_territory() -> void:
 		var unit: UnitData = roster()[unit_id]
 		if unit.is_lord:
 			continue
-		info[unit_id] = {"aptitude": unit.territory_aptitude, "level": levels.get(unit_id, 1),
-			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": loyalty.get(unit_id, unit.start_loyalty)}
+		var is_kin: bool = kin.has(unit_id)
+		# 혈족: 영지 적성 한 단계 ↓, 충성 100 고정, 식량 안 먹음 (thralls.md 5장)
+		var aptitude: String = unit.territory_aptitude
+		if is_kin:
+			aptitude = {"S": "A", "A": "B", "B": "C", "C": "C"}.get(aptitude, "C")
+		info[unit_id] = {"aptitude": aptitude, "level": levels.get(unit_id, 1), "kin": is_kin,
+			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": 100 if is_kin else loyalty.get(unit_id, unit.start_loyalty)}
 	territory.companions = info
 
 
@@ -715,6 +773,8 @@ func run_day() -> Array[String]:
 	for made: Dictionary in territory.finished_gear:
 		add_gear(made.id, made.grade, made.label)
 	territory.finished_gear.clear()
+	collect_bought_gear()
+	_apply_faith_change()
 	_take_consumables()
 	pull_companions_from_territory()
 	return last_report
@@ -735,6 +795,7 @@ func night_bonuses() -> Array[String]:
 
 
 ## 적 시야 배율: 사냥막 2레벨 -10%
+## 2026-12-04 필드에서 순찰 적 시야를 없애 지금은 아무도 안 씀. 사냥막 보너스를 무엇으로 바꿀지 정해지면 고칠 것
 func enemy_sight_scale() -> float:
 	return 0.9 if night_bonuses().has("sight_minus_10") else 1.0
 
@@ -791,7 +852,7 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 		field_flags[flag] = true
 	night_done = true
 	picks_left = 2 if boss_killed else 1
-	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0}
+	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "joined": _late_recruits(), "night_work": _night_work()}
 	dawn_pending = true
 	return gained
 
@@ -799,6 +860,7 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 ## 해 질 녘 「쉬기」 (day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP·MP는 다음 밤 출발 때 가득).
 ## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
 func rest_night() -> void:
+	eat_meal()
 	for unit_id: String in roster():
 		if not roster()[unit_id].is_lord:
 			fatigue[unit_id] = 0
@@ -806,8 +868,105 @@ func rest_night() -> void:
 	night_done = true
 	departed = true
 	picks_left = 0
-	last_night = {"rested": true, "gained": {}, "dawn_loss": false}
+	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": _late_recruits(), "night_work": _night_work()}
 	dawn_pending = true
+
+
+
+
+# ── 성의 일 (dungeon.md · thralls.md) ─────────────────
+
+## 이번 밤에 잡은 포로를 지하 감옥으로 (꽉 차면 그 자리에서 피를 마심). 보고 문장
+func _jail_captives() -> Array[String]:
+	var lines: Array[String] = []
+	if territory == null:
+		return lines
+	for enemy_id in captives:
+		lines.append(territory.castle.add_prisoner(enemy_id))
+	captives.clear()
+	return lines
+
+
+## 처형 등으로 바뀐 신앙형 동료 충성 (dungeon.md 3장)
+func _apply_faith_change() -> void:
+	var change: int = territory.castle.faith_loyalty_change
+	territory.castle.faith_loyalty_change = 0
+	if change == 0:
+		return
+	for unit_id: String in roster():
+		var unit: UnitData = roster()[unit_id]
+		if unit.loyalty_type == "faith" and not kin.has(unit_id):
+			loyalty[unit_id] = clampi(loyalty.get(unit_id, unit.start_loyalty) + change, 0, 100)
+
+
+## 장터에서 산 장비를 바로 가방으로
+func collect_bought_gear() -> void:
+	if territory == null:
+		return
+	for bought: Dictionary in territory.castle.bought_gear:
+		add_gear(bought.id, bought.grade)
+	territory.castle.bought_gear.clear()
+
+
+## 혈족으로 만들 수 없는 이유 ("" = 가능). forced = 충성 70 미만을 억지로 (피 150, 신앙형은 불가)
+func kin_block_reason(unit_id: String, forced: bool = false) -> String:
+	if territory == null:
+		return "영지가 없음"
+	var rules: TerritoryRules = territory.rules
+	var castle: CastleLogic = territory.castle
+	var unit: UnitData = roster().get(unit_id)
+	if unit == null or unit.is_lord:
+		return "동료가 아님"
+	if not castle.is_oath_day():
+		return "보름 새벽에만"
+	if castle.oath_day == territory.day and castle.oath_kind != "":
+		return "이번 보름 의식은 이미 함"
+	if kin.has(unit_id):
+		return "이미 혈족"
+	if kin.size() >= territory.stage:
+		return "혈족은 영지 단계만큼 (%d명)" % territory.stage
+	var loyal: bool = loyalty.get(unit_id, unit.start_loyalty) >= rules.kin_loyalty
+	if not loyal and not forced:
+		return "충성 %d 필요 (억지로 하면 피 %d)" % [rules.kin_loyalty, rules.kin_forced_cost]
+	if not loyal and unit.loyalty_type == "faith":
+		return "신앙형은 억지로 못 함"
+	var cost: int = rules.kin_cost if loyal else rules.kin_forced_cost
+	if territory.blood < cost:
+		return "피 %d 필요" % cost
+	return ""
+
+
+## 피의 서약: 동료를 혈족으로 (thralls.md 2·3장). 결과 문장
+func make_kin(unit_id: String, forced: bool = false) -> String:
+	var reason: String = kin_block_reason(unit_id, forced)
+	if reason != "":
+		return reason
+	var rules: TerritoryRules = territory.rules
+	var unit: UnitData = roster()[unit_id]
+	var loyal: bool = loyalty.get(unit_id, unit.start_loyalty) >= rules.kin_loyalty
+	territory.blood -= rules.kin_cost if loyal else rules.kin_forced_cost
+	kin.append(unit_id)
+	loyalty[unit_id] = 100
+	pending_hp_penalty += rules.kin_hp_pct
+	territory.castle.record_kin()
+	if not loyal:
+		territory.book.add_fear_all(10)
+	# 다른 동료 반응: 인간 동료 −5, 신앙형 −15, 두려움형 +5
+	for other_id: String in roster():
+		var other: UnitData = roster()[other_id]
+		if other.is_lord or other_id == unit_id or kin.has(other_id):
+			continue
+		var change: int = -5
+		match other.loyalty_type:
+			"faith":
+				change = -15
+			"fear":
+				change = 5
+		loyalty[other_id] = clampi(loyalty.get(other_id, other.start_loyalty) + change, 0, 100)
+	sync_companions_to_territory()
+	var text: String = "%s가 영주님의 피를 나눠 받아 혈족이 되었습니다.%s (영주 최대 HP −%d%%, 다음 밤)" % [unit.display_name, " 억지로." if not loyal else "", rules.kin_hp_pct]
+	territory.castle.lines.append("피의 서약: " + text)
+	return text
 
 
 # ── 귀환 보상 (rewards.md) ─────────────────────────────
@@ -951,6 +1110,8 @@ func to_dict() -> Dictionary:
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
 		"next_gear_uid": next_gear_uid,
+		"kin": kin.duplicate(), "recruited": recruited.duplicate(), "captives": captives.duplicate(), "lord_hp_penalty": lord_hp_penalty,
+		"pending_hp_penalty": pending_hp_penalty, "last_meal": last_meal.duplicate(),
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
@@ -991,6 +1152,19 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 			slots[key] = int(d.equipped[unit_id][key])
 		run.equipped[unit_id] = slots
 	run.next_gear_uid = int(d.get("next_gear_uid", 1))
+	if d.has("recruited"):
+		for id in d.recruited:
+			run.recruited.append(String(id))
+	elif p_plan.recruits != "":
+		for entry in p_plan.recruits.split("|", false):  # 예전 저장: 동료가 처음부터 있었음
+			run.recruited.append(entry.get_slice(":", 0))
+	for id in d.get("kin", []):
+		run.kin.append(String(id))
+	for id in d.get("captives", []):
+		run.captives.append(String(id))
+	run.lord_hp_penalty = int(d.get("lord_hp_penalty", 0))
+	run.pending_hp_penalty = int(d.get("pending_hp_penalty", 0))
+	run.last_meal = d.get("last_meal", {})
 	if p_plan.territory_map != "":
 		var saved: Dictionary = d.get("territory", {})
 		var map: TerritoryMapData = load(p_plan.territory_map)
@@ -1015,3 +1189,64 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for id in d.get("injured", []):
 		run.injured.append(String(id))
 	return run
+
+
+## 심문으로 얻은 정보 (dungeon.md 2장): 정보 1개당 숨은 곳 1곳을 이 밤 필드에 미리 드러냄
+func reveal_intel(field: FieldLogic) -> int:
+	if territory == null or territory.castle.intel <= 0:
+		return 0
+	var shown: int = 0
+	for point in field.map.points:
+		if shown >= territory.castle.intel:
+			break
+		if point.kind == "hidden" and not field.revealed.has(point.id) and not (point.once and field.collected_once.has(point.id)):
+			field.revealed[point.id] = true
+			shown += 1
+	territory.castle.intel = 0
+	return shown
+
+
+# ── 필드에서 찾아 합류하는 동료 (RunPlan.recruits) ──────
+
+## 찾아야 합류하는 동료면, 찾았거나 그 밤이 지났을 때만 true (못 찾아도 새벽에 제 발로 옴)
+func has_joined(unit_id: String) -> bool:
+	if plan == null or plan.recruits == "" or recruited.has(unit_id):
+		return true
+	for entry in plan.recruits.split("|", false):
+		if entry.get_slice(":", 0) == unit_id:
+			return current_day() > int(entry.get_slice(":", 1))
+	return true
+
+
+## 이 밤 필드에서 동료가 숨어 있는 지점 (지점 id → 유닛 id)
+func recruit_points() -> Dictionary:
+	var points: Dictionary = {}
+	var on: Dictionary = plan.recruits_on(current_day()) if plan != null else {}
+	for unit_id: String in on:
+		if not recruited.has(unit_id):
+			points[on[unit_id]] = unit_id
+	return points
+
+
+## 필드에서 찾음: 바로 이번 밤 파티에
+func recruit(unit_id: String) -> void:
+	if recruited.has(unit_id):
+		return
+	recruited.append(unit_id)  # HP·MP는 기록이 없으면 가득 (carried_hp)
+	sync_companions_to_territory()
+
+
+## 이 밤에 못 찾은 동료는 새벽에 제 발로 성에 찾아옴. 보고 문장
+func _late_recruits() -> Array[String]:
+	var lines: Array[String] = []
+	for unit_id: String in plan.recruits_on(current_day()):
+		if not recruited.has(unit_id):
+			recruited.append(unit_id)
+			var data: UnitData = load("res://data/units/%s.tres" % unit_id)
+			lines.append("새벽에 %s 성문을 두드렸습니다. 숲에서 밤새 떨었다는군요. (동료 합류)" % BattleTypes.josa(data.display_name, "이", "가"))
+	return lines
+
+
+## 영주가 밖에 있던 밤 동안 하인 밤 근무 (residents.md 7-1). 새벽 보고 문장
+func _night_work() -> Array[String]:
+	return territory.night_work() if territory != null else ([] as Array[String])

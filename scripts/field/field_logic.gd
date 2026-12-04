@@ -4,32 +4,25 @@ extends RefCounted
 ##
 ## 사용 흐름 (화면 쪽):
 ##   try_move(dir) / walk_path(target) — 한 칸 걸을 때마다 시간 +3분, 수풀 조우
-##   interact() — 앞 칸이나 선 칸의 지점 조사 (채집·줍기·길 잃은 사람·성 입구)
-##   field_attack() — 앞 칸의 적을 때려 전투 (등 뒤면 기습)
+##   interact() — 앞 칸이나 선 칸의 지점 조사 (채집·줍기·길 잃은 사람·성 입구), 앞에 보스가 있으면 전투
 ##   use_ability(1~3) — 어둠 걸음 · 박쥐 변신 · 피 냄새 (field-play.md 5장)
 ##   interact_options() → 선택지가 여럿이면 화면이 고르게 하고 interact(id)
-##   tick(delta) — 실시간: 순찰·시야·추격 (부딪히면 기습당함)
+##   tick(delta) — 실시간: 능력 타이머 (어둠 걸음·피 냄새)
 ##   battle_requested 신호 → 전투 화면 → resolve_battle(결과)
+##
+## 2026-12-04: 순찰 적·시야·추격·등 뒤 기습·필드 공격을 없앴다. 일반 적은 수풀 조우로만, 보스는 한 자리에 서 있다.
 
 signal message(text: String)
 signal changed
 ## {enemies: Array[String], enemy_level: int, initiative: Initiative, field_enemy: FieldEnemy or null}
 signal battle_requested(request: Dictionary)
+## 조사해서 동료가 합류함 (act1-tutorial.md 1일 밤 볼크). RunState가 받아 파티에 넣는다
+signal recruited(unit_id: String)
 
-## 전투 시작 방식 (field-play.md 3-2)
+## 전투 시작 방식 (field-play.md 3-2). AMBUSH(기습 성공)는 필드에서 더 안 생기지만 전투 쪽 기능이라 남겨 둠
 enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 
-## 적이 영주를 봤을 때 한 줄 대사 (field-play.md 3-1). 대사 다듬기는 writer 몫
-const ALERT_LINES: Dictionary = {
-	"bandit": "야, 거기 창백한 놈! 지갑 내놔!",
-	"priest": "악마여! …성수, 성수가 어디…",
-	"silver_monk": "흡혈귀다! 은도끼를 가져와라!",
-	"wolf": "(으르렁)",
-	"sigil_wolf": "(낮게 으르렁… 목의 인장이 빛난다)",
-}
-
 const WALKABLE: String = ".\"="
-const BLOCKS_SIGHT: String = "T#"
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 
@@ -44,30 +37,30 @@ var minutes: int = 0
 var enemies: Array[FieldEnemy] = []
 ## 이 밤에 쓴 지점 id (채집·길 잃은 사람은 밤마다 다시 생김)
 var used_points: Dictionary = {}
+## 튜토리얼 밤 수풀 안내를 했는가
+var _brush_hinted: bool = false
+## 이 밤 동료가 숨어 있는 지점: 지점 id → 유닛 id (RunPlan.recruits). 길 잃은 사람 자리에 하인 대신 동료가 있음
+var recruit_points: Dictionary = {}
 ## 1막 동안 한 번만 주울 수 있는 지점 중 이미 주운 것 (런이 넘겨줌, 줍으면 여기에 더함)
 var collected_once: Dictionary = {}
-## 이 밤에 얻은 것: 아이템 id(또는 material·gold·residents) → 수
+## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·residents) → 수
 var loot: Dictionary = {}
 ## 파티 평균 레벨 (약한 적 즉시 처치 판정)
 var party_level: float = 1.0
-## 적 시야를 줄임 (칸): 리라가 사냥막에 있으면 1 (buildings.md 7-2)
-var sight_penalty: int = 0
-## 적 시야 배율: 사냥막 2레벨 0.9 (day-play.md 3장)
-var sight_scale: float = 1.0
 ## 오늘 밤 파티의 유닛 id (동료 능력 지점)
 var party_ids: Array[String] = []
 ## 1막 동안 남는 필드 상태 (런이 넘겨줌): "tower:<id>" 박쥐 탑 활성화, "open:<id>" 동료 능력으로 연 길
 var flags: Dictionary = {}
 ## 영주 HP를 써야 할 양 (최대 HP %의 합, 런이 적용하고 0으로)
 var lord_hp_cost_pct: int = 0
-## 어둠 걸음 남은 시간·재사용 대기 (초)
+## 어둠 걸음 남은 시간(이 동안 수풀 조우 없음)·재사용 대기 (초)
 var dark_walk_timer: float = 0.0
 var dark_walk_cooldown: float = 0.0
 ## 피 냄새 남은 시간 (초)
 var scent_timer: float = 0.0
 ## 이 밤에 보인 숨은 물건 (피 냄새·멀리 보기)
 var revealed: Dictionary = {}
-## 리라의 멀리 보기를 했나 (지도에 정예·숨은 적 표시)
+## 리라의 멀리 보기를 했나 (지도에 보스 표시)
 var scouted: bool = false
 ## 성으로 돌아왔는가 (밤 끝)
 var returned: bool = false
@@ -85,25 +78,21 @@ func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> v
 	rules = p_rules if p_rules != null else FieldRules.new()
 	day = p_day
 	player = map.start
-	for patrol in map.patrols:
-		if not _zone_open(_zone_by_id(patrol.zone)):
+	for boss in map.bosses:
+		if not _zone_open(_zone_by_id(boss.zone)):
 			continue
 		# days: 이 날들에만 나오는 무리 (보름달 보스)
-		if patrol.has("days") and not (patrol.days as Array).has(day):
+		if boss.has("days") and not (boss.days as Array).has(day):
 			continue
 		var enemy := FieldEnemy.new()
-		enemy.id = patrol.id
+		enemy.id = boss.id
 		var ids: Array[String] = []
-		for enemy_id in String(patrol.group).split("|", false):
+		for enemy_id in String(boss.group).split("|", false):
 			ids.append(enemy_id)
 		enemy.group = ids
-		enemy.zone_id = patrol.zone
-		enemy.path = FieldEnemy.expand_path(patrol.path)
-		enemy.pos = enemy.path[0]
-		enemy.sight = patrol.get("sight", rules.sight_length)
-		enemy.level = patrol.get("level", 0)
-		if enemy.path.size() > 1:
-			enemy.facing = _dir_to(enemy.path[0], enemy.path[1])
+		enemy.zone_id = boss.zone
+		enemy.pos = boss.pos
+		enemy.level = boss.get("level", 0)
 		enemies.append(enemy)
 
 
@@ -161,28 +150,6 @@ func in_brush(pos: Vector2i) -> bool:
 	return _tile(pos) == "\""
 
 
-## 이 적이 지금 영주를 보는가: 시야 부채꼴 안 + 가리는 것 없음 + 둘 다 수풀 밖
-func sees_player(enemy: FieldEnemy) -> bool:
-	if not enemy.alive or in_brush(player) or in_brush(enemy.pos) or dark_walk_timer > 0.0:
-		return false
-	var to_player: Vector2 = Vector2(player - enemy.pos)
-	if to_player.length() > enemy.sight * sight_scale - sight_penalty + 0.5 or to_player == Vector2.ZERO:
-		return false
-	var angle: float = rad_to_deg(Vector2(enemy.facing).angle_to(to_player))
-	if absf(angle) > rules.sight_angle_deg / 2.0 + 0.1:
-		return false
-	return _clear_line(enemy.pos, player)
-
-
-## 영주가 이 적의 등 뒤(시야 반대쪽 90°)에 있는가 (field-play.md 3-2 기습)
-func is_behind(enemy: FieldEnemy) -> bool:
-	var from_enemy: Vector2 = Vector2(player - enemy.pos)
-	if from_enemy == Vector2.ZERO:
-		return false
-	var angle: float = rad_to_deg(Vector2(-enemy.facing).angle_to(from_enemy))
-	return absf(angle) <= 45.1
-
-
 # ── 영주 행동 ─────────────────────────────────────────
 
 ## 한 칸 걷기 (8방향). 대각선은 양옆이 막혀 있으면 못 감. 걸으면 true
@@ -230,6 +197,11 @@ func find_path(target: Vector2i) -> Array[Vector2i]:
 	return result
 
 
+## 앞 칸에 서 있는 보스 (없으면 null)
+func facing_enemy() -> FieldEnemy:
+	return enemy_at(player + facing)
+
+
 ## 조사할 지점 (앞 칸, 없으면 선 칸)
 func focus_point() -> Dictionary:
 	var point: Dictionary = point_at(player + facing)
@@ -239,6 +211,10 @@ func focus_point() -> Dictionary:
 ## 지금 조사하면 고를 수 있는 것: [{id, label, enabled, reason}]. 하나뿐이면 화면은 바로 interact()
 func interact_options() -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
+	var enemy: FieldEnemy = facing_enemy()
+	if enemy != null:
+		options.append({"id": "fight", "label": "%s 싸운다" % BattleTypes.josa(_enemy_name(enemy.leader_id()), "과", "와"), "enabled": true, "reason": ""})
+		return options
 	var point: Dictionary = focus_point()
 	match point.get("kind", ""):
 		"":
@@ -266,6 +242,11 @@ func interact_options() -> Array[Dictionary]:
 func interact(option: String = "") -> String:
 	if returned or is_waiting_battle():
 		return ""
+	var enemy: FieldEnemy = facing_enemy()
+	if enemy != null:
+		_request_battle(enemy.group, _enemy_level(enemy), Initiative.PLAYER_FIRST, enemy)
+		changed.emit()
+		return "전투!"
 	var point: Dictionary = focus_point()
 	if point.is_empty():
 		return ""
@@ -314,10 +295,18 @@ func interact(option: String = "") -> String:
 			collected_once[point.id] = true
 			text = "주웠다: %s +%d" % [_item_name(point.item), point.amount]
 		"lost":
-			_add_loot("residents", point.amount)
 			used_points[point.id] = true
 			_spend(point.minutes)
-			text = "길 잃은 사람을 성으로 보냈다 (내일 주민 +%d)" % point.amount
+			if recruit_points.has(point.id):
+				var unit_id: String = recruit_points[point.id]
+				recruit_points.erase(point.id)
+				if not party_ids.has(unit_id):
+					party_ids.append(unit_id)
+				recruited.emit(unit_id)
+				text = "모닥불 곁에 숨어 있던 %s 합류했다" % BattleTypes.josa((load("res://data/units/%s.tres" % unit_id) as UnitData).display_name, "이", "가")
+			else:
+				_add_loot("residents", point.amount)
+				text = "길 잃은 사람을 성으로 보냈다 (내일 하인 +%d)" % point.amount
 	message.emit(text)
 	changed.emit()
 	return text
@@ -358,7 +347,7 @@ func use_ability(index: int) -> String:
 			dark_walk_timer = rules.dark_walk_seconds
 			dark_walk_cooldown = rules.dark_walk_cooldown
 			lord_hp_cost_pct += rules.dark_walk_hp_pct
-			text = "어둠 걸음: %d초 동안 적 눈에 띄지 않는다 (최대 HP %d%%)" % [rules.dark_walk_seconds, rules.dark_walk_hp_pct]
+			text = "어둠 걸음: %d초 동안 수풀에서 아무것도 덤비지 않는다 (최대 HP %d%%)" % [rules.dark_walk_seconds, rules.dark_walk_hp_pct]
 		2:
 			var bat: Dictionary = {}
 			for pos: Vector2i in [player, player + facing]:
@@ -416,21 +405,7 @@ func _companion_name(unit_id: String) -> String:
 	return {"wolf_child": "루", "mage": "니엘", "priest": "아벨", "alchemist": "오스릭", "guard_captain": "가렛"}.get(unit_id, unit_id)
 
 
-## 앞 칸의 적을 필드 공격. 등 뒤면 기습, 약하면 즉시 처치. 공격했으면 true
-func field_attack() -> bool:
-	if returned or is_waiting_battle():
-		return false
-	var enemy: FieldEnemy = enemy_at(player + facing)
-	if enemy == null:
-		return false
-	var behind: bool = enemy.state != FieldEnemy.State.CHASE and is_behind(enemy)
-	if _instant_kill(enemy):
-		return true
-	_request_battle(enemy.group, _enemy_level(enemy), Initiative.AMBUSH if behind else Initiative.PLAYER_FIRST, enemy)
-	return true
-
-
-## 전투가 끝난 뒤: 이기면 그 무리는 이 밤 동안 사라지고, 시간이 흐른다
+## 전투가 끝난 뒤: 이기면 그 보스는 이 밤 동안 사라지고, 시간이 흐른다. 도망치면 보스는 그 자리에 남음
 func resolve_battle(result: BattleLogic.Result) -> void:
 	var enemy: FieldEnemy = _waiting_battle.get("field_enemy")
 	_waiting_battle = {}
@@ -440,14 +415,11 @@ func resolve_battle(result: BattleLogic.Result) -> void:
 				enemy.alive = false
 			_spend(rules.minutes_battle)
 		BattleLogic.Result.FLED:
-			if enemy != null:
-				_reset_enemy(enemy)
-				enemy.calm_timer = rules.lose_sight_seconds
 			_spend(rules.minutes_fled)
 	changed.emit()
 
 
-# ── 실시간: 적 ────────────────────────────────────────
+# ── 실시간: 능력 타이머 ──────────────────────────────
 
 func tick(delta: float) -> void:
 	if returned or is_waiting_battle():
@@ -455,77 +427,6 @@ func tick(delta: float) -> void:
 	dark_walk_timer = maxf(dark_walk_timer - delta, 0.0)
 	dark_walk_cooldown = maxf(dark_walk_cooldown - delta, 0.0)
 	scent_timer = maxf(scent_timer - delta, 0.0)
-	for enemy in enemies:
-		if not enemy.alive:
-			continue
-		enemy.calm_timer = maxf(enemy.calm_timer - delta, 0.0)
-		if enemy.calm_timer <= 0.0 and sees_player(enemy):
-			if enemy.state != FieldEnemy.State.CHASE:
-				message.emit("! %s" % ALERT_LINES.get(enemy.leader_id(), "!"))
-			enemy.state = FieldEnemy.State.CHASE
-			enemy.lost_timer = 0.0
-		elif enemy.state == FieldEnemy.State.CHASE:
-			enemy.lost_timer += delta
-			if enemy.lost_timer >= rules.lose_sight_seconds:
-				enemy.state = FieldEnemy.State.RETURN
-		enemy.step_timer += delta
-		var step_time: float = rules.chase_step_seconds if enemy.state == FieldEnemy.State.CHASE else rules.patrol_step_seconds
-		while enemy.step_timer >= step_time and not is_waiting_battle():
-			enemy.step_timer -= step_time
-			_enemy_step(enemy)
-	changed.emit()
-
-
-func _enemy_step(enemy: FieldEnemy) -> void:
-	match enemy.state:
-		FieldEnemy.State.CHASE:
-			if _chebyshev(enemy.pos, player) <= 1:
-				enemy.facing = _dir_to(enemy.pos, player)
-				# 부딪혀 옴 → 기습당함 (적 턴부터)
-				_request_battle(enemy.group, _enemy_level(enemy), Initiative.ENEMY_FIRST, enemy)
-				return
-			_enemy_move_toward(enemy, player)
-		FieldEnemy.State.RETURN:
-			var home: Vector2i = enemy.path[enemy.path_index]
-			if enemy.pos == home:
-				enemy.state = FieldEnemy.State.PATROL
-			else:
-				_enemy_move_toward(enemy, home)
-		FieldEnemy.State.PATROL:
-			if enemy.path.size() < 2:
-				return
-			var next_index: int = enemy.path_index + enemy.path_dir
-			if next_index < 0 or next_index >= enemy.path.size():
-				enemy.path_dir = -enemy.path_dir
-				next_index = enemy.path_index + enemy.path_dir
-			var next: Vector2i = enemy.path[next_index]
-			if next == player or enemy_at(next) != null:
-				enemy.facing = _dir_to(enemy.pos, next)
-				return
-			enemy.facing = _dir_to(enemy.pos, next)
-			enemy.pos = next
-			enemy.path_index = next_index
-
-
-func _enemy_move_toward(enemy: FieldEnemy, target: Vector2i) -> void:
-	var best: Vector2i = enemy.pos
-	var best_dist: int = _chebyshev(enemy.pos, target) * 10 + (enemy.pos - target).length_squared()
-	for dir in DIRS:
-		var next: Vector2i = enemy.pos + dir
-		if not can_walk(next) or next == player or enemy_at(next) != null:
-			continue
-		var dist: int = _chebyshev(next, target) * 10 + (next - target).length_squared()
-		if dist < best_dist:
-			best = next
-			best_dist = dist
-	if best != enemy.pos:
-		enemy.facing = _dir_to(enemy.pos, best)
-		enemy.pos = best
-
-
-func _reset_enemy(enemy: FieldEnemy) -> void:
-	enemy.state = FieldEnemy.State.RETURN
-	enemy.lost_timer = 0.0
 
 
 # ── 내부 ──────────────────────────────────────────────
@@ -538,23 +439,30 @@ func _request_battle(group: Array[String], level: int, initiative: Initiative, e
 	battle_requested.emit(_waiting_battle)
 
 
-## 약한 적 즉시 처치 (field-play.md 3-3): 적 레벨이 파티 평균보다 5 이상 낮고 정예·보스·영입 대상이 아니면
-func _instant_kill(enemy: FieldEnemy) -> bool:
-	var level: int = _enemy_level(enemy)
+## 약한 적 즉시 처치 (field-play.md 3-3): 수풀에서 나온 무리가 파티 평균보다 5레벨 이상 낮고
+## 정예·보스·영입 대상이 아니면 전투 화면 없이 한 방에 (2026-12-04: 필드 공격 대신 수풀 조우에서 자동으로)
+func _instant_kill(group: Array[String], level: int) -> bool:
 	if party_level - level < rules.instant_kill_level_gap:
 		return false
-	for enemy_id in enemy.group:
+	var datas: Array[UnitData] = []
+	for enemy_id in group:
 		var data: UnitData = load("res://data/enemies/%s.tres" % enemy_id)
 		if data == null or data.tier != BattleTypes.Tier.NORMAL or enemy_id == "bandit_accountant":
 			return false
+		datas.append(data)
+	for data in datas:
 		_add_loot("blood", data.reward_blood)
 		_add_loot("gold", data.reward_gold)
 		_add_loot("exp", floori(data.reward_exp * 0.5))
-	enemy.alive = false
 	_spend(rules.minutes_instant_kill)
-	message.emit("한 방에 쓰러뜨렸다! (경험치 절반)")
+	message.emit("수풀에서 튀어나온 %s, 한 방에 쓰러뜨렸다! (경험치 절반)" % _enemy_name(group[0]))
 	changed.emit()
 	return true
+
+
+func _enemy_name(enemy_id: String) -> String:
+	var path: String = "res://data/enemies/%s.tres" % enemy_id
+	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else enemy_id
 
 
 ## 전투 전리품을 이 밤의 전리품에 (이겼을 때). reward_items는 "가죽 1" 같은 이름 문자열
@@ -592,6 +500,13 @@ func _check_brush() -> void:
 	var table: String = zone.get("encounters", "")
 	if table == "":
 		return
+	# 튜토리얼 밤: 처음 수풀에 들어서면 세바스 안내 한 번
+	if day == rules.tutorial_night and not _brush_hinted:
+		_brush_hinted = true
+		message.emit("세바스(환청): 풀이 무성한 곳엔 뭔가 숨어 있습니다. 배가 고프시면 들어가시고, 급하시면 돌아가시죠.")
+	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음)
+	if dark_walk_timer > 0.0:
+		return
 	_brush_steps += 1
 	if _brush_steps % rules.brush_steps != 0 or rng.randf() >= rules.brush_chance:
 		return
@@ -599,12 +514,17 @@ func _check_brush() -> void:
 	var ids: Array[String] = []
 	for enemy_id in options[rng.randi_range(0, options.size() - 1)].split("|", false):
 		ids.append(enemy_id)
+	if day == rules.tutorial_night:
+		ids.resize(mini(ids.size(), maxi(party_ids.size(), 1)))  # 첫 밤은 파티 수까지만
 	# 수풀 조우: 보통은 아군부터, 정예가 섞이면 적부터 (field-play.md 3-2)
 	var elite: bool = ids.any(func(i: String) -> bool:
 		var data: UnitData = load("res://data/enemies/%s.tres" % i)
 		return data != null and data.tier != BattleTypes.Tier.NORMAL)
+	var level: int = zone.get("enemy_level", 1)
+	if not elite and _instant_kill(ids, level):
+		return
 	message.emit("수풀에서 무언가 튀어나왔다!")
-	_request_battle(ids, zone.get("enemy_level", 1), Initiative.ENEMY_FIRST if elite else Initiative.PLAYER_FIRST, null)
+	_request_battle(ids, level, Initiative.ENEMY_FIRST if elite else Initiative.PLAYER_FIRST, null)
 
 
 func _spend(amount: int) -> void:
@@ -634,12 +554,12 @@ func _add_loot(item: String, amount: int) -> void:
 
 func _item_name(item: String) -> String:
 	match item:
-		"material":
-			return "자재"
+		"wood", "stone", "iron":
+			return TerritoryLogic.RESOURCE_NAMES[item]
 		"gold":
 			return "금화"
 		"residents":
-			return "주민"
+			return "하인"
 	var data: ItemData = load("res://data/items/%s.tres" % item) if ResourceLoader.exists("res://data/items/%s.tres" % item) else null
 	return data.display_name if data != null else item
 
@@ -664,18 +584,6 @@ func _zone_level(zone_id: String) -> int:
 	return int(_zone_by_id(zone_id).get("enemy_level", 1))
 
 
-func _clear_line(from: Vector2i, to: Vector2i) -> bool:
-	var steps: int = _chebyshev(from, to)
-	for i in range(1, steps):
-		var p: Vector2 = Vector2(from).lerp(Vector2(to), float(i) / steps)
-		if BLOCKS_SIGHT.contains(_tile(Vector2i(roundi(p.x), roundi(p.y)))):
-			return false
-	return true
-
-
 static func _chebyshev(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
-
-static func _dir_to(from: Vector2i, to: Vector2i) -> Vector2i:
-	return Vector2i(signi(to.x - from.x), signi(to.y - from.y))

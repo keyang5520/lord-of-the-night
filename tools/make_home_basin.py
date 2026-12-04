@@ -29,14 +29,14 @@ for y in range(7, 13):      # 성 둘레 1칸은 비워 둠
 for x, y in [(15, 3), (16, 3), (15, 4), (16, 4)]:
     g[y][x] = 'H'
 g[2][1] = 'M'
-# 폐허: id, 이름, 수리하면 될 건물(크기), x, y, 수리 금화, 수리 자재, 뒤지기 보상(뒤질 때마다 하나씩)
+# 폐허: id, 이름, 수리하면 될 건물(크기), x, y, 수리 비용(buildings.md 2-3, 2026-12-04 나무·돌·철), 뒤지기 보상(뒤질 때마다 하나씩)
 RUINS = [
-    ('ruin_house_a', '무너진 주거지', 'house', (2, 2), 4, 9, 0, 4, [{'gold': 10}]),
-    ('ruin_house_b', '무너진 주거지', 'house', (2, 2), 13, 13, 0, 4, [{'potion_small': 1}]),
-    ('ruin_smithy', '옛 대장간', 'smithy', (3, 3), 11, 3, 10, 20, [{'iron_ore': 2, 'whetstone': 1}]),
-    ('ruin_lodge', '무너진 사냥꾼 오두막', 'hunting_lodge', (2, 2), 3, 14, 0, 6, [{'hide': 2, 'meat': 2}]),
-    ('ruin_well', '말라붙은 우물', 'well', (1, 1), 10, 14, 0, 10, [{'gold_ring': 1}]),
-    ('cellar', '성 지하 창고', '', (0, 0), -1, -1, 0, 0, [{'blood_pouch': 1, 'gold': 30}, {'old_map_piece': 1}]),
+    ('ruin_house_a', '무너진 주거지', 'house', (2, 2), 4, 9, {'wood': 4}, [{'gold': 10}]),
+    ('ruin_house_b', '무너진 주거지', 'house', (2, 2), 13, 13, {'wood': 4}, [{'potion_small': 1}]),
+    ('ruin_smithy', '옛 대장간', 'smithy', (3, 3), 11, 3, {'gold': 10, 'stone': 15, 'wood': 5}, [{'iron': 2, 'whetstone': 1}]),
+    ('ruin_lodge', '무너진 사냥꾼 오두막', 'hunting_lodge', (2, 2), 3, 14, {'wood': 6}, [{'hide': 2, 'meat': 2}]),
+    ('ruin_well', '말라붙은 우물', 'well', (1, 1), 10, 14, {'stone': 10}, [{'gold_ring': 1}]),
+    ('cellar', '성 지하 창고', '', (0, 0), -1, -1, {}, [{'blood_pouch': 1, 'gold': 30}, {'old_map_piece': 1}]),
 ]
 for _id, _name, _b, (w, h), x0, y0, *_ in RUINS:
     for y in range(y0, y0 + h):
@@ -50,9 +50,9 @@ def gd_dict(d):
 
 
 ruin_text = ', '.join(
-    '{"id": "%s", "name": "%s", "building": "%s", "x": %d, "y": %d, "repair_gold": %d, "repair_material": %d, "loot": [%s]}'
-    % (rid, name, b, x, y, rg, rm, ', '.join(gd_dict(l) for l in loot))
-    for rid, name, b, _size, x, y, rg, rm, loot in RUINS)
+    '{"id": "%s", "name": "%s", "building": "%s", "x": %d, "y": %d, "repair_cost": %s, "loot": [%s]}'
+    % (rid, name, b, x, y, gd_dict(cost), ', '.join(gd_dict(l) for l in loot))
+    for rid, name, b, _size, x, y, cost, loot in RUINS)
 lines = ['[gd_resource type="Resource" script_class="TerritoryMapData" format=3]', '',
          '[ext_resource type="Script" path="res://scripts/territory/territory_map_data.gd" id="1_s"]', '',
          '[resource]', 'script = ExtResource("1_s")', 'id = "home_basin"', 'display_name = "본 분지"',

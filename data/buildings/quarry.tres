@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_4tlcg"]
+
+[resource]
+script = ExtResource("1_4tlcg")
+id = "quarry"
+display_name = "채석장"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_wood = 10
+unlock_stage = 2
+talent_slot = true
+fit_job = "stonemason"
+effect_text = "하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5"
+night_bonuses = PackedStringArray()

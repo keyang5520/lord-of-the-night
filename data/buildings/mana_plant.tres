@@ -8,7 +8,9 @@ id = "mana_plant"
 display_name = "마력 발전소"
 size = Vector2i(3, 3)
 cost_gold = 30
-cost_material = 50
+cost_wood = 10
+cost_stone = 25
+cost_iron = 15
 build_days = 2
 unlock_stage = 2
 talent_slot = true
@@ -17,9 +19,9 @@ fit_companion = "니엘"
 effect_text = "마력 용량 +20"
 max_level = 3
 upgrade_items = Array[Dictionary]([{
-"iron_ore": 3
+"iron": 3
 }, {
 "frost_crystal": 2,
-"iron_ore": 3
+"iron": 3
 }])
 night_bonuses = PackedStringArray("max_mp_10", "mp_regen_12")

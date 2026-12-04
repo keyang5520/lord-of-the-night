@@ -207,8 +207,12 @@ var _aptitudes: Dictionary = {}
 ## companions.csv의 id → 영지 적성 (S~C)
 var _territory_aptitudes: Dictionary = {}
 var _start_loyalty: Dictionary = {}
+## companions.csv의 id → 충성 성향 (fear·loyal·ambition·faith·contract)
+var _loyalty_types: Dictionary = {}
 ## items.csv의 id → ItemData (장비 재료 검사용)
 var _items: Dictionary = {}
+## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md: 철은 2026-12-04 아이템 → 자원)
+const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food"]
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -239,6 +243,7 @@ func _build_all() -> void:
 		_aptitudes[row.id] = row.battle_aptitude
 		_territory_aptitudes[row.id] = row.territory_aptitude
 		_start_loyalty[row.id] = int(row.start_loyalty)
+		_loyalty_types[row.id] = row.loyalty_type
 	for row in _read_csv("units.csv"):
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
@@ -435,7 +440,9 @@ func _make_building(row: Dictionary) -> void:
 	else:
 		building.size = Vector2i(int(size[0]), int(size[1]))
 	building.cost_gold = int(row.cost_gold)
-	building.cost_material = int(row.cost_material)
+	building.cost_wood = int(row.cost_wood)
+	building.cost_stone = int(row.cost_stone)
+	building.cost_iron = int(row.cost_iron)
 	building.cost_blood = int(row.cost_blood)
 	building.build_days = int(row.build_days)
 	building.unlock_stage = int(row.unlock_stage)
@@ -461,7 +468,7 @@ func _make_building(row: Dictionary) -> void:
 				if parts.size() != 2 or not parts[1].is_valid_int():
 					_error("건물 %s: %s는 'id:개수' 형식 ('%s')" % [row.id, column, entry])
 					continue
-				if not _items.has(parts[0]):
+				if not _items.has(parts[0]) and not RESOURCE_KEYS.has(parts[0]):
 					_error("건물 %s: %s의 재료 '%s'가 items.csv에 없음" % [row.id, column, parts[0]])
 				items[parts[0]] = int(parts[1])
 			levels.append(items)
@@ -512,7 +519,7 @@ func _make_equipment(row: Dictionary) -> void:
 		if parts.size() != 2 or not parts[1].is_valid_int():
 			_error("장비 %s: 재료는 'id:개수' 형식 ('%s')" % [row.id, entry])
 			continue
-		if not _items.has(parts[0]):
+		if not _items.has(parts[0]) and not RESOURCE_KEYS.has(parts[0]):
 			_error("장비 %s: 재료 '%s'가 items.csv에 없음" % [row.id, parts[0]])
 		materials[parts[0]] = int(parts[1])
 	equip.cost_materials = materials
@@ -656,6 +663,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 				unit.mp_per_level = COMPANION_MP_PER_LEVEL
 				unit.territory_aptitude = _territory_aptitudes.get(row.id, "")
 				unit.start_loyalty = _start_loyalty.get(row.id, 50)
+				unit.loyalty_type = _loyalty_types.get(row.id, "")
 			else:
 				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)

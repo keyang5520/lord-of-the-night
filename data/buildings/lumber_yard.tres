@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_wwc00"]
+
+[resource]
+script = ExtResource("1_wwc00")
+id = "lumber_yard"
+display_name = "벌목장"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_wood = 5
+cost_stone = 5
+talent_slot = true
+fit_job = "woodcutter"
+effect_text = "하루 나무 +10 (숲 옆에 지으면 +20%)"
+night_bonuses = PackedStringArray()

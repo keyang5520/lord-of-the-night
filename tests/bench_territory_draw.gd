@@ -6,7 +6,7 @@ func _init() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var t := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
 	t.gold = 999
-	t.material = 999
+	t.wood = 999
 	t.workers()
 	t.place("house", Vector2i(12, 7))
 	t.place("tax_office", Vector2i(13, 10))

@@ -4,3 +4,4 @@
 
 [resource]
 script = ExtResource("1_s")
+brush_chance = 0.3

@@ -23,22 +23,16 @@ extends Resource
 @export var dawn_loss_ratio: float = 0.3
 
 @export_group("적")
-## 시야 부채꼴: 길이(칸)와 각도 (field-play.md 3-1)
-@export var sight_length: int = 4
-@export var sight_angle_deg: float = 90.0
-## 적이 한 칸 움직이는 데 걸리는 실제 시간 (초). 추격은 영주와 같은 속도
-@export var patrol_step_seconds: float = 0.6
-@export var chase_step_seconds: float = 0.2
-## 놓치면 이 시간 뒤 순찰로 돌아감
-@export var lose_sight_seconds: float = 3.0
-## 수풀: N칸 걸을 때마다 조우 확률
+## 수풀: N칸 걸을 때마다 조우 확률 (2026-12-04 순찰 적을 없애며 15% → 30%, 평균 약 13칸에 한 번)
 @export var brush_steps: int = 4
-@export var brush_chance: float = 0.15
+@export var brush_chance: float = 0.3
+## 튜토리얼 밤 (act1-tutorial.md 1일 밤): 이 밤엔 수풀 무리가 파티 수보다 크지 않음 (혼자면 늑대 1, 볼크와 2). 0이면 끔
+@export var tutorial_night: int = 1
 ## 약한 적 즉시 처치: 적 레벨이 파티 평균보다 N 이상 낮으면
 @export var instant_kill_level_gap: int = 5
 
 @export_group("영주 능력 (field-play.md 5장)")
-## 어둠 걸음: N초 동안 적 시야에 안 걸림, 재사용 대기, 최대 HP N%
+## 어둠 걸음: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%
 @export var dark_walk_seconds: float = 5.0
 @export var dark_walk_cooldown: float = 30.0
 @export var dark_walk_hp_pct: int = 3

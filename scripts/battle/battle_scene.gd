@@ -274,7 +274,7 @@ func _show_result() -> void:
 				lines.append("획득: %s" % ", ".join(loot))
 			var subdued: PackedStringArray = _names(_logic.get_subdued_enemies())
 			if not subdued.is_empty():
-				lines.append("제압: %s (설득은 2단계 이후)" % ", ".join(subdued))
+				lines.append("제압: %s (인간형은 포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(subdued))
 			var escaped: PackedStringArray = _names(_logic.get_escaped_enemies())
 			if not escaped.is_empty():
 				lines.append("도망친 적: %s (전리품 없음)" % ", ".join(escaped))

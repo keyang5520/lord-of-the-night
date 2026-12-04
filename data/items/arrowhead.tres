@@ -6,7 +6,7 @@
 script = ExtResource("1_th1a1")
 id = "arrowhead"
 display_name = "화살촉"
-description = "대장간 (철광석 1 + 가죽 1). 리라 전용"
+description = "대장간 (철 1 + 가죽 1). 리라 전용"
 use_in = PackedStringArray("battle")
 effect = "next_attack_up"
 value = 30

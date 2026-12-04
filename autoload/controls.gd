@@ -11,7 +11,6 @@ const DEFAULTS: Dictionary = {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"move_click": ["mouse:1"],
 	"interact": [KEY_E],
-	"field_attack": [KEY_F],
 	"ability_1": [KEY_1],
 	"ability_2": [KEY_2],
 	"ability_3": [KEY_3],

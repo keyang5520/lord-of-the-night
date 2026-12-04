@@ -1,0 +1,201 @@
+extends SceneTree
+## 경제 리포트 (테스트가 아니라 숫자 보기용, economy.md 7·8장 다시 계산). 실행:
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
+##
+## 영지는 **실제 게임 로직** (TerritoryLogic: 하인 한 명씩·식사·헌혈·낮밤 근무·벌목장 일손·장날)으로 0~32일을 돌린다.
+## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
+## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 혈창고 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
+## 사람은 이보다 잘하므로 "이 규칙으로도 되는가"를 보는 숫자.
+
+const SEEDS: int = 5
+const SHOW_DAYS: Array[int] = [1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32]
+
+# ── 밤 수입 가정 (docs/sim/econ.py) ──
+const BLOOD_PER: Dictionary = {1: 12, 2: 22, 3: 35}
+const GOLD_PER: Dictionary = {1: 5, 2: 10, 3: 15}
+const LOST_PEOPLE: Dictionary = {1: 2, 2: 4, 3: 1.5}
+
+var _m: TerritoryMapData
+var _rules: TerritoryRules
+
+
+func _init() -> void:
+	_m = load("res://data/territory/home_basin.tres")
+	_rules = load("res://data/territory/rules.tres")
+	_stage_costs()
+	var rows: Dictionary = {}  # 날 → 여러 판의 행
+	var ups: Array = []
+	for s in SEEDS:
+		var result: Dictionary = _run(s)
+		for d: int in result.rows:
+			if not rows.has(d):
+				rows[d] = []
+			rows[d].append(result.rows[d])
+		ups.append(result.ups)
+	print("")
+	print("영지 32일 (실제 로직, %d판 평균. 피는 상한까지, 식량은 남은 양)" % SEEDS)
+	print("  날 단계 하인/집  행복 공포 일꾼  금화  나무  돌  철   피/상한  식량  식사 못 함(누적)")
+	for d: int in SHOW_DAYS:
+		if not rows.has(d):
+			continue
+		var list: Array = rows[d]
+		print("  %2d  %d  %5s  %4d %4d  %3d  %4d  %4d %4d %3d  %4d/%-4d %4d  %d" % [d, roundi(_avg(list, "stage")),
+			"%d/%d" % [roundi(_avg(list, "residents")), roundi(_avg(list, "housing"))], roundi(_avg(list, "happiness")), roundi(_avg(list, "fear")),
+			roundi(_avg(list, "workers")), roundi(_avg(list, "gold")), roundi(_avg(list, "wood")), roundi(_avg(list, "stone")), roundi(_avg(list, "iron")),
+			roundi(_avg(list, "blood")), roundi(_avg(list, "cap")), roundi(_avg(list, "food")), roundi(_avg(list, "hungry"))])
+	print("")
+	for s in SEEDS:
+		print("  판 %d 승급: %s" % [s, ", ".join(ups[s]) if not ups[s].is_empty() else "못 함"])
+	quit(0)
+
+
+## 1단계 건물 9종 한 채씩 드는 나무·돌 (buildings.md 2-3 "나무 108 · 돌 92")
+func _stage_costs() -> void:
+	var wood: int = 0
+	var stone: int = 0
+	var names: PackedStringArray = []
+	for data in TerritoryLogic.buildable_list(1):
+		wood += data.cost_wood
+		stone += data.cost_stone
+		names.append(data.display_name)
+	print("1단계 건물 %d종 한 채씩: 나무 %d · 돌 %d (%s)" % [names.size(), wood, stone, ", ".join(names)])
+	print("시작: 하인 %d · 금화 %d · 나무 %d · 돌 %d · 철 %d · 식량 %d · 피 %d" % [_rules.start_residents, _rules.start_gold, _rules.start_wood,
+		_rules.start_stone, _rules.start_iron, _rules.start_food, _rules.start_blood])
+
+
+func _avg(list: Array, key: String) -> float:
+	var total: float = 0.0
+	for row: Dictionary in list:
+		total += float(row[key])
+	return total / list.size()
+
+
+func _run(seed_value: int) -> Dictionary:
+	var t := TerritoryLogic.new(_m, _rules.duplicate())
+	t.rng.seed = seed_value
+	t.day = 0
+	var rows: Dictionary = {}
+	var ups: Array[String] = []
+	var hungry: int = 0
+	for d in range(0, 33):
+		t.day = d
+		_design(t)
+		t.advance_day()  # 낮 → 날짜 +1
+		var night: int = d + 1
+		if night > 32:
+			break
+		# 해 질 녘 식사 (영주 피 3)
+		if not t.castle.vampire_meal(0).lord_fed:
+			hungry += 1
+		_night_income(t, night)
+		t.night_work()  # 새벽: 하인 밤 근무
+		# 보스 밤(8·16일) 새벽에 승급 의식
+		if night == 8 or night == 16:
+			var cost: Dictionary = t.stage_up_cost()
+			if not cost.is_empty() and t.residents >= int(cost.residents) and t.blood >= int(cost.blood) and t.gold >= int(cost.get("gold", 0)):
+				t.blood -= int(cost.blood)
+				t.gold -= int(cost.get("gold", 0))
+				t.stage += 1
+				ups.append("%d일 → %d단계" % [night, t.stage])
+			else:
+				ups.append("%d일 못 함 (하인 %d/%d, 피 %d/%d, 금화 %d/%d)" % [night, t.residents, int(cost.residents), t.blood, int(cost.blood),
+					t.gold, int(cost.get("gold", 0))])
+		rows[night] = {"stage": t.stage, "residents": t.residents, "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
+			"workers": t.workers(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
+			"food": t.food, "hungry": hungry}
+	return {"rows": rows, "ups": ups}
+
+
+## econ.py의 하룻밤: 전투 수 × 적 수, 적 1마리당 피·금화·고기, 밤 채집 나무, 길 잃은 사람
+func _night_income(t: TerritoryLogic, d: int) -> void:
+	var r: int = 1 if d <= 8 else (2 if d <= 16 else 3)
+	var battles: int = 2 if d <= 3 else 6
+	var per: float = 1.5 if d <= 3 else {1: 3.0, 2: 3.5, 3: 4.0}[r]
+	var enemies: float = battles * per
+	t.blood = mini(t.blood + roundi(enemies * BLOOD_PER[r]), t.blood_cap())
+	t.gold += roundi(enemies * GOLD_PER[r]) + (30 if d > 3 else 10)
+	t.food += roundi(enemies * (0.5 if r == 1 else 0.25)) * 3
+	t.wood += 9 + (3 if r > 1 else 0)
+	var people: int = roundi(LOST_PEOPLE[r]) if d % 2 == 0 or r != 3 else 1
+	var room: int = maxi(t.housing() - t.residents, 0)
+	t.book.add_new(mini(people, room), "rescued")
+
+
+# ── 설계 규칙 ──────────────────────────────────────────
+
+func _design(t: TerritoryLogic) -> void:
+	var book: ResidentBook = t.book
+	if t.day == 0:
+		# 튜토리얼대로: 벌목장 + 한스 일손, 주거지 수리, 그레타 밤 근무
+		_build(t, "lumber_yard")
+		var yard: Dictionary = _first(t, "lumber_yard")
+		if not yard.is_empty():
+			book.people[0].job_pref = "hand"
+			book.people[0].work_pref = yard.uid
+		t.repair("ruin_house_a")
+		book.people[1].shift = "night"
+		t.set_directive("strict")
+	# 장날: 노예 (금화가 넉넉하고 살 곳이 있으면)
+	if t.castle.is_market_day():
+		var market: Array[Dictionary] = t.castle.open_market()
+		for i in market.size():
+			if market[i].kind == "slave" and not market[i].sold and t.residents < t.housing() and t.gold >= t.castle.price_of(market[i]) + 40:
+				t.castle.buy(i)
+	# 돌이 모자라면 바위 개간 (금화 10 → 돌 5), 하루 2칸까지
+	var cleared: int = 0
+	while t.stone < 25 and t.gold >= 60 and cleared < 2:
+		var rock: Vector2i = _find_ground(t, "R")
+		if rock.x < 0 or t.clear(rock) != "":
+			break
+		cleared += 1
+	# 짓는 순서
+	var want: Array = [["blood_vault", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1]]
+	if t.stage >= 2:
+		want.append_array([["quarry", 1], ["farm", 1], ["blood_vault", 2], ["lumber_yard", 2], ["farm", 2]])
+	if t.stage >= 3:
+		want.append_array([["blood_vault", 3], ["farm", 3]])
+	if t.housing() - t.residents <= 4:
+		want.push_front(["house", _count(t, "house") + 1])
+	if t.food < t.food_need() * 3:
+		want.push_front(["hunting_lodge", _count(t, "hunting_lodge") + 1])
+	for pair: Array in want:
+		if _count(t, pair[0]) < pair[1]:
+			_build(t, pair[0])
+	# 새 일손 건물에 일손이 없으면 하인 아무나 (assign_jobs가 남는 하인을 채움)
+	book.assign_jobs()
+
+
+func _count(t: TerritoryLogic, id: String) -> int:
+	return t.buildings.filter(func(b: Dictionary) -> bool: return b.id == id).size()
+
+
+func _first(t: TerritoryLogic, id: String) -> Dictionary:
+	for b in t.buildings:
+		if b.id == id:
+			return b
+	return {}
+
+
+func _build(t: TerritoryLogic, id: String) -> bool:
+	var best := Vector2i(-1, -1)
+	for y in 20:
+		for x in 20:
+			var pos := Vector2i(x, y)
+			if t.place_block_reason(id, pos) != "":
+				continue
+			if best.x < 0:
+				best = pos
+			if id == "lumber_yard" and t.next_to_ground({"id": id, "pos": pos}, "F"):
+				best = pos
+				break
+		if id == "lumber_yard" and best.x >= 0 and t.next_to_ground({"id": id, "pos": best}, "F"):
+			break
+	return best.x >= 0 and t.place(id, best)
+
+
+func _find_ground(t: TerritoryLogic, kind: String) -> Vector2i:
+	for y in 20:
+		for x in 20:
+			if t.ground(Vector2i(x, y)) == kind:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)

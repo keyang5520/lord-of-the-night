@@ -79,7 +79,8 @@ func _run() -> void:
 
 	# 업그레이드 버튼: 사냥막을 지어 완공시킨 뒤 선택
 	scene._t.gold += 100
-	scene._t.material += 100
+	scene._t.wood += 100
+	scene._t.stone += 100
 	scene._t.place("hunting_lodge", Vector2i(12, 10))
 	scene._t.buildings[-1].days_left = 0
 	scene._refresh()
@@ -89,7 +90,7 @@ func _run() -> void:
 	for child in scene._side.get_children():
 		if child is Button and child.text.begins_with("업그레이드"):
 			up = child
-	_check(up != null and up.disabled and up.text.contains("재료 부족"), "사냥막 선택 → 업그레이드 버튼 (가죽이 없어 잠김)")
+	_check(up != null and up.disabled and up.text.contains("부족"), "사냥막 선택 → 업그레이드 버튼 (가죽이 없어 잠김: %s)" % (up.text if up != null else "없음"))
 	scene._t.items["hide"] = 3
 	scene._refresh()
 	await process_frame
@@ -101,7 +102,9 @@ func _run() -> void:
 
 	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
 	scene._t.gold += 200
-	scene._t.material += 100
+	scene._t.iron += 20
+	scene._t.wood += 100
+	scene._t.stone += 100
 	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
 	scene._refresh()
@@ -139,6 +142,40 @@ func _run() -> void:
 	var search: Button = _find_button(scene._side, "잔해 뒤지기")
 	await _press(search)
 	_check(scene._t.search_orders.has("cellar"), "성 → 「잔해 뒤지기」 클릭 → 지하 창고 뒤지기 주문")
+
+	# 하인 (residents.md): 성 → 하인 목록 → 한 명 → 상태창 → 헌혈 빼기
+	await _press(_find_button(scene._side, "하인 목록"))
+	await process_frame
+	_check(scene._side_view == "residents", "성 → 「하인 목록」")
+	var first: Dictionary = scene._t.book.people[0]
+	var person: Button = null
+	for child in scene._side.get_children():
+		if child is Button and (child as Button).text.contains(first.name + " ·"):
+			person = child
+	await _press(person)
+	await process_frame
+	_check(scene._side_view == "resident:%d" % first.id, "하인 클릭 → 상태창 (%s)" % first.name)
+	await _press(_find_button(scene._side, "헌혈 빼기"))
+	_check(first.donate == "exclude", "상태창 「헌혈 빼기」")
+	# 지하 감옥: 포로 → 심문
+	scene._t.castle.add_prisoner("bandit")
+	scene._side_view = "prison"
+	scene._refresh()
+	await process_frame
+	await _press(_find_button(scene._side, "심문"))
+	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
+	# 장날: 나무 묶음 사기
+	scene._t.day = 4
+	scene._t.castle.open_market()
+	scene._t.gold = 500
+	scene._side_view = "market"
+	scene._refresh()
+	await process_frame
+	var wood: int = scene._t.wood
+	await _press(_find_button(scene._side, "나무 20"))
+	_check(scene._t.wood == wood + 20, "장터 「나무 20」 사기")
+	# 지도 위 하인 동그라미가 그려짐
+	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

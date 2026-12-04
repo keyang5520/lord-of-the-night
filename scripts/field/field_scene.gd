@@ -1,9 +1,10 @@
 extends Node2D
 ## 필드 화면 (field-play.md, screens.md ②). 규칙은 FieldLogic에 맡기고, 여기서는 그리기·입력·화면 전환만 한다.
-## 2.5D 쿼터뷰를 도형으로: 칸 = 마름모, 나무·벽은 위로 솟은 모양. 영주 = 빨간 네모, 적 = 동그라미 + 시야 부채꼴.
+## 2.5D 쿼터뷰를 도형으로: 칸 = 마름모, 나무·벽은 위로 솟은 모양. 영주 = 빨간 네모, 보스 = 동그라미.
+## 일반 적은 안 보이고 수풀(풀 무늬 칸)을 걸으면 튀어나온다 (2026-12-04).
 ##
-## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사, F 필드 공격,
-## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·공격·조사, 오른쪽 아래 능력 버튼
+## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사(보스 앞이면 전투),
+## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·조사, 오른쪽 아래 능력 버튼
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
@@ -35,9 +36,10 @@ var _party_label: Label
 var _log: RichTextLabel
 var _hint: Label
 var _step_timer: float = 0.0
-## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("attack" / "interact" / "")
+## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("interact" / "")
 var _auto_path: Array[Vector2i] = []
 var _auto_action: String = ""
+var _auto_target: Vector2i = Vector2i.ZERO
 var _sun_hits_applied: int = 0
 var _leaving: bool = false
 ## 선택지·지역 고르기 같은 창이 떠 있으면 필드를 멈춘다
@@ -57,10 +59,10 @@ func _ready() -> void:
 		_field = FieldLogic.new(load(_run.plan.field_map), load("res://data/field/rules.tres"), _run.current_day())
 		_field.rng.randomize()
 		_field.collected_once = _run.collected_once.duplicate()
+		_run.reveal_intel(_field)
+		_field.recruit_points = _run.recruit_points()
 		GameState.field = _field
 	_field.party_level = _run.party_level()
-	_field.sight_penalty = _run.enemy_sight_penalty()
-	_field.sight_scale = _run.enemy_sight_scale()
 	_run.depart()
 	_field.party_ids = _run.tonight_party_ids()
 	if _field.minutes == 0 and _field.flags.is_empty():
@@ -68,11 +70,17 @@ func _ready() -> void:
 	_sun_hits_applied = _field.sun_hits
 	_field.message.connect(_add_log)
 	_field.battle_requested.connect(_on_battle_requested)
+	_field.recruited.connect(func(unit_id: String) -> void:
+		_run.recruit(unit_id)
+		_field.party_level = _run.party_level()
+		_refresh_hud())
 	_build_hud()
 	_camera = Camera2D.new()
 	add_child(_camera)
 	_camera.make_current()
 	_add_log("%d일 밤. %s" % [_run.current_day(), "성 입구(보라색 문)에서 E를 누르면 귀환" if _field.minutes == 0 else "필드로 돌아왔다."])
+	if _field.minutes == 0 and not _field.recruit_points.is_empty():
+		_add_log("숲길 끝 모닥불(주황 점) 쪽에서 누가 덜덜 떠는 소리가 난다. 가서 조사해 보자.")
 	_refresh_hud()
 	if _field.minutes == 0 and not GameState.field_region_chosen:
 		_show_region_choice()
@@ -126,10 +134,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_ability(2)
 	elif event.is_action_pressed("ability_3"):
 		_use_ability(3)
-	elif event.is_action_pressed("field_attack"):
-		_auto_path.clear()
-		if not _field.field_attack():
-			_add_log("앞에 적이 없다.")
 	elif event.is_action_pressed("move_click"):
 		# 이벤트에 담긴 화면 좌표 → 지도 좌표 (카메라 반영)
 		_click(_to_map((make_input_local(event) as InputEventMouse).position))
@@ -210,50 +214,35 @@ func _screen_dir_to_map(dir: Vector2i) -> Vector2i:
 	return Vector2i(signi(map_dir.x), signi(map_dir.y))
 
 
+## 땅 클릭 → 걸어가기. 지점이나 보스를 클릭하면 걸어가서 조사 (보스면 전투)
 func _click(tile: Vector2i) -> void:
-	var enemy: FieldEnemy = _field.enemy_at(tile)
-	var target: Vector2i = tile
 	_auto_action = ""
-	if enemy != null:
-		# 등 뒤 칸을 노리면 기습: 적이 보는 반대쪽 칸으로 돌아감
-		var behind: Vector2i = enemy.pos - enemy.facing
-		target = behind if _field.can_walk(behind) and _field.enemy_at(behind) == null else tile
-		_auto_action = "attack"
-	elif not _field.point_at(tile).is_empty():
+	_auto_target = tile
+	if _field.enemy_at(tile) != null or not _field.point_at(tile).is_empty():
 		_auto_action = "interact"
-	_auto_path = _field.find_path(target)
-	if enemy != null and target == tile:
-		_auto_path = _field.find_path(tile)
+	_auto_path = _field.find_path(tile)
+	# 보스 칸은 못 들어가서 길이 그 옆에서 끝난다
+	if not _auto_path.is_empty() and _auto_path[-1] == tile and _field.enemy_at(tile) != null:
+		_auto_path.pop_back()
 	if _auto_path.is_empty() and _auto_action != "":
 		_face_and_act(tile)
 
 
 func _follow_auto_path() -> void:
 	var next: Vector2i = _auto_path[0]
-	if _auto_path.size() == 1 and (_auto_action == "attack" and _field.enemy_at(next) != null):
-		_auto_path.clear()
-		_face_and_act(next)
-		return
 	if not _field.try_move(next - _field.player):
 		_auto_path.clear()
 		return
 	_auto_path.pop_front()
-	if _auto_path.is_empty() and _auto_action != "":
-		var target: Vector2i = _field.player
-		if _auto_action == "attack":
-			for enemy in _field.enemies:
-				if enemy.alive and FieldLogic._chebyshev(enemy.pos, _field.player) == 1:
-					target = enemy.pos
-		_face_and_act(target)
+	if _auto_path.is_empty() and _auto_action != "" and not _field.is_waiting_battle():
+		_face_and_act(_auto_target)
 
 
 func _face_and_act(target: Vector2i) -> void:
 	if target != _field.player:
 		_field.facing = Vector2i(signi(target.x - _field.player.x), signi(target.y - _field.player.y))
-	if _auto_action == "attack":
-		_field.field_attack()
-	elif _auto_action == "interact":
-		_field.interact()
+	if _auto_action == "interact":
+		_do_interact()
 	_auto_action = ""
 
 
@@ -335,7 +324,6 @@ func _draw() -> void:
 			if absi(y - p.y) > VIEW_RADIUS or x < 0 or y < 0 or x >= size.x or y >= size.y:
 				continue
 			_draw_tile(Vector2i(x, y))
-	_draw_sight_cones()
 	for enemy in _field.enemies:
 		if enemy.alive and FieldLogic._chebyshev(enemy.pos, p) <= VIEW_RADIUS:
 			_draw_enemy(enemy)
@@ -391,21 +379,6 @@ func _draw_point(point: Dictionary, center: Vector2) -> void:
 			_text(center + Vector2(-6, -5), who.left(1), 13, Color.WHITE)
 
 
-func _draw_sight_cones() -> void:
-	for enemy in _field.enemies:
-		if not enemy.alive or FieldLogic._chebyshev(enemy.pos, _field.player) > VIEW_RADIUS or _field.in_brush(enemy.pos):
-			continue
-		var origin: Vector2 = _to_screen(enemy.pos)
-		var forward: float = Vector2(enemy.facing).angle()
-		var half: float = deg_to_rad(_field.rules.sight_angle_deg / 2.0)
-		var points: PackedVector2Array = [origin]
-		for i in 9:
-			var angle: float = forward - half + half * 2.0 * i / 8.0
-			points.append(_to_screen_f(Vector2(enemy.pos) + Vector2.from_angle(angle) * (enemy.sight + 0.5)))
-		var color := Color(1.0, 0.2, 0.2, 0.22 if enemy.state == FieldEnemy.State.CHASE else 0.1)
-		draw_colored_polygon(points, color)
-
-
 func _to_screen_f(tile: Vector2) -> Vector2:
 	return Vector2((tile.x - tile.y) * HW, (tile.x + tile.y) * HH)
 
@@ -419,16 +392,13 @@ func _draw_enemy(enemy: FieldEnemy) -> void:
 		draw_circle(center, 13.0, Color(0.9, 0.15, 0.15), false, 2.5)
 	elif data != null and data.tier == BattleTypes.Tier.ELITE:
 		draw_circle(center, 12.0, Color(1.0, 0.8, 0.25), false, 2.0)
-	# 바라보는 방향
-	draw_line(center, center + (_to_screen_f(Vector2(enemy.facing)).normalized() * 12.0), Color.WHITE, 2.0)
 	if enemy.group.size() > 1:
 		_text(center + Vector2(9, -6), "×%d" % enemy.group.size(), 11, Color.WHITE)
-	if enemy.state == FieldEnemy.State.CHASE:
-		_text(center + Vector2(-4, -16), "!", 20, Color(1.0, 0.3, 0.3))
 
 
 func _draw_player() -> void:
 	var center: Vector2 = _to_screen(_field.player) - Vector2(0, 10)
+	# 어둠 걸음 중에는 반투명 (수풀 조우 없음)
 	var body := Color(0.75, 0.12, 0.25, 0.35 if _field.dark_walk_timer > 0.0 else 1.0)
 	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), body)
 	if _field.scent_active():
@@ -456,7 +426,7 @@ func _build_hud() -> void:
 	_hint = _hud_label(hud, Control.PRESET_BOTTOM_RIGHT, 13)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hint.text = "WASD 이동 · 클릭: 걸어가기/공격/조사\nE 조사 · F 필드 공격 (등 뒤면 기습) · M 지도\n보라색 문 = 성 입구 (귀환)"
+	_hint.text = "WASD 이동 · 클릭: 걸어가기/조사\nE 조사 (보스 앞이면 전투) · M 지도\n풀 무늬 칸 = 수풀 (적이 튀어나옴) · 보라색 문 = 성 입구"
 	_hint.modulate = Color(1, 1, 1, 0.6)
 	_hint.position.y -= 44
 
@@ -531,7 +501,9 @@ func _refresh_hud() -> void:
 	var warn: bool = _field.minutes >= _field.rules.warn_minutes
 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if warn else Color.WHITE)
 	var zone: Dictionary = _field.map.zone_at(_field.player)
-	var presence: String = "  ⚠ 기척 (수풀 조우)" if _field.in_brush(_field.player) and zone.get("encounters", "") != "" else ""
+	var presence: String = ""
+	if _field.in_brush(_field.player) and zone.get("encounters", "") != "":
+		presence = "  (어둠 걸음: 조용함)" if _field.dark_walk_timer > 0.0 else "  ⚠ 기척 (수풀 조우)"
 	_zone_label.text = "%s · %s%s" % [_run.progress_text(), zone.get("name", "숲"), presence]
 	var parts: PackedStringArray = []
 	for key: String in _field.loot:
@@ -563,7 +535,7 @@ func _add_log(text: String) -> void:
 		_log.append_text(text + "\n")
 
 
-## M 지도: 지역 전체를 위에서 본 작은 그림 (screens.md ②). 리라의 멀리 보기를 했으면 모든 적이 보임
+## M 지도: 지역 전체를 위에서 본 작은 그림 (screens.md ②). 리라의 멀리 보기를 했으면 멀리 있는 보스도 보임
 class MapOverlay extends Control:
 	const CELL: float = 7.0
 	var field: FieldLogic
@@ -610,10 +582,10 @@ func _loot_name(key: String) -> String:
 			return "피"
 		"gold":
 			return "금화"
-		"material":
-			return "자재"
+		"wood", "stone", "iron":
+			return TerritoryLogic.RESOURCE_NAMES[key]
 		"residents":
-			return "주민"
+			return "하인"
 		"exp":
 			return "경험치"
 	var path: String = "res://data/items/%s.tres" % key

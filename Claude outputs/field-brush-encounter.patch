@@ -1,0 +1,1103 @@
+--- a/autoload/controls.gd
++++ b/autoload/controls.gd
+@@ -11,7 +11,6 @@
+ 	"move_right": [KEY_D, KEY_RIGHT],
+ 	"move_click": ["mouse:1"],
+ 	"interact": [KEY_E],
+-	"field_attack": [KEY_F],
+ 	"ability_1": [KEY_1],
+ 	"ability_2": [KEY_2],
+ 	"ability_3": [KEY_3],
+--- a/data/field/black_forest.tres
++++ b/data/field/black_forest.tres
+@@ -6,8 +6,8 @@
+ script = ExtResource("1_s")
+ id = "black_forest"
+ display_name = "검은 숲"
+-rows = PackedStringArray("TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT..###..TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT..###..TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTT\"\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTT\"\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTT...............\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTT...............\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTT..............\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTTTT...TTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTTTT...TTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT.............TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT###TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT.............TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT..............TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT...............TTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "~~~===~~~~~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTT.............TTTTTTTTT", "TTT...TTTTTTTTTTT..............TTTTTTT.............TTTTTTTTT", "TTT...TTTTTTTTTTT...............TTTTTT.............TTTTTTTTT", "TTT...TTTTTTTTTTTT..............TTTTTT...#######...TTTTTTTTT", "TTT...TTTTTTTTTTTTTTTTTTT...........TT...#######...TTTTTTTTT", "TTT...TTTTTTTTTTTTTTTTTTT...........TT...#######...TTTTTTTTT", "TTT.........................................................", "TTTT........................................................", "TTTT.#..#..#..#.............................................", "TTTT...............TTTTTT...........TT..........##.TTTTTTTTT", "TTTT...............TTTTTTTTTT...TTTTTT..........##.TTTTTTTTT", "TTTT.#..#..#..#..TTTTTTTTTTTT...TTTTTT.............TTTTTTTTT", "TTTT.............TTTTTTTTTTTT...TTTTTT.............TTTTTTTTT", "TTTT.............TTTTTTTTTTTT...TTTTTT.............TTTTTTTTT", "TTTT.#..#..#..#..TTTTTTTTTTTT...TTTTTT.............TTTTTTTTT", "TTTT.............TTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT.............TTTTTTT.............TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT.............TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT.............TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT.............TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT.............TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT")
++rows = PackedStringArray("TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT..###..TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT..###..TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT.......TTTTTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT\"\"\"\"\"\"\"TTTTTTTTTTT\"\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTT\"\"\"\"\"\"\"TTTTTTTTTTT\"\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTT.....\"\"\"\"\"\"....\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTT.....\"\"\"\"\"\"....\"\"\"\"\"\"\".....\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTT....\"\"\"\"\"\"....\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTTTT...TTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTTTTTTT...TTTTTTTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT.............TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTT\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT###TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT...#######...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTT.............TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT.\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT.\"\"\"\"\"\"\"\"\"\"\"\"\".TTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "~~~===~~~~~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTT...TTTTTTTTTTT...TTTTTTTTTTTTTTTTTT.\"\"..........TTTTTTTTT", "TTT...TTTTTTTTTTT..............TTTTTTT.\"\"..........TTTTTTTTT", "TTT...TTTTTTTTTTT...............TTTTTT.\"\"..........TTTTTTTTT", "TTT...TTTTTTTTTTTT..............TTTTTT.\"\"#######...TTTTTTTTT", "TTT...TTTTTTTTTTTTTTTTTTT\"\"\"\".......TT.\"\"#######...TTTTTTTTT", "TTT...TTTTTTTTTTTTTTTTTTT\"\"\"\".......TT.\"\"#######...TTTTTTTTT", "TTT.\"\"\"\"\"\"\"\"\"\"\"\"\"........\"\"\"\"..........\"\"...................", "TTTT\"\"\"\"\"\"\"\"\"\"\"\"\"........\"\"\"\"..........\"\"...................", "TTTT.#..#..#..#..........\"\"\"\"...\"\"\"\"...\"\"...................", "TTTT...............TTTTTT\"\"\"\"...\"\"\"\"TT.\"\".......##.TTTTTTTTT", "TTTT...............TTTTTTTTTT\"\"\"TTTTTT.\"\".......##.TTTTTTTTT", "TTTT.#..#..#..#..TTTTTTTTTTTT\"\"\"TTTTTT.\"\"..........TTTTTTTTT", "TTTT.............TTTTTTTTTTTT\"\"\"TTTTTT.\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTT", "TTTT.............TTTTTTTTTTTT\"\"\"TTTTTT.\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTT", "TTTT.#..#..#..#..TTTTTTTTTTTT\"\"\"TTTTTT.\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTT", "TTTT\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTT\"\"\"\"\"\"\"\"\"\"\"\"\"TTTTTTT\"\"\"\"\"...\"\"\"\"\"TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT\"\"\"\"\"...\"\"\"\"\"TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT\"\"\"\"\"...\"\"\"\"\"TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT\"\"\"\"\"...\"\"\"\"\"TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTT\"\"\"\"\"...\"\"\"\"\"TTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTTTT...TTTTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTTT.......TTTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT", "TTTTTTTTTTTTTTTTTTTTTTTTTT#########TTTTTTTTTTTTTTTTTTTTTTTTT")
+ start = Vector2i(30, 50)
+-zones = Array[Dictionary]([{"id": "forest_road", "name": "숲길", "rect": Rect2i(22, 22, 17, 33), "enemy_level": 1, "unlock_day": 1, "encounters": ""}, {"id": "bandit_camp", "name": "도적 야영지", "rect": Rect2i(36, 23, 16, 17), "enemy_level": 1, "unlock_day": 2, "encounters": ""}, {"id": "chapel", "name": "무너진 예배당", "rect": Rect2i(3, 11, 20, 13), "enemy_level": 3, "unlock_day": 3, "encounters": ""}, {"id": "graveyard", "name": "묘지 야영지", "rect": Rect2i(3, 28, 20, 14), "enemy_level": 5, "unlock_day": 4, "encounters": ""}, {"id": "wolf_den", "name": "늑대 굴", "rect": Rect2i(20, 1, 23, 20), "enemy_level": 6, "unlock_day": 4, "encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf"}, {"id": "bat_tower", "name": "박쥐 탑", "rect": Rect2i(2, 0, 18, 10), "enemy_level": 5, "unlock_day": 4, "encounters": ""}, {"id": "field_road", "name": "들판 가는 길", "rect": Rect2i(52, 28, 8, 7), "enemy_level": 1, "unlock_day": 9, "encounters": ""}])
++zones = Array[Dictionary]([{"id": "forest_road", "name": "숲길", "rect": Rect2i(22, 22, 17, 33), "enemy_level": 1, "unlock_day": 1, "encounters": "wolf;wolf|wolf;wolf|wolf"}, {"id": "bandit_camp", "name": "도적 야영지", "rect": Rect2i(36, 23, 16, 17), "enemy_level": 1, "unlock_day": 2, "encounters": "bandit|bandit_archer;bandit|bandit"}, {"id": "chapel", "name": "무너진 예배당", "rect": Rect2i(3, 11, 20, 13), "enemy_level": 3, "unlock_day": 3, "encounters": "bandit|priest"}, {"id": "graveyard", "name": "묘지 야영지", "rect": Rect2i(3, 28, 20, 14), "enemy_level": 5, "unlock_day": 4, "encounters": "silver_monk|priest;silver_monk"}, {"id": "wolf_den", "name": "늑대 굴", "rect": Rect2i(20, 1, 23, 20), "enemy_level": 6, "unlock_day": 4, "encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf"}, {"id": "bat_tower", "name": "박쥐 탑", "rect": Rect2i(2, 0, 18, 10), "enemy_level": 5, "unlock_day": 4, "encounters": "wolf|wolf"}, {"id": "field_road", "name": "들판 가는 길", "rect": Rect2i(52, 28, 8, 7), "enemy_level": 1, "unlock_day": 9, "encounters": ""}])
+ points = Array[Dictionary]([{"id": "exit", "kind": "exit", "pos": Vector2i(30, 51), "item": "", "amount": 0, "minutes": 0, "once": false}, {"id": "wood_0", "kind": "gather", "pos": Vector2i(28, 46), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "wood_1", "kind": "gather", "pos": Vector2i(32, 47), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "wood_2", "kind": "gather", "pos": Vector2i(26, 42), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "wood_3", "kind": "gather", "pos": Vector2i(34, 42), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "wood_4", "kind": "gather", "pos": Vector2i(28, 36), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "wood_5", "kind": "gather", "pos": Vector2i(32, 35), "item": "material", "amount": 4, "minutes": 10, "once": false}, {"id": "herb_0", "kind": "gather", "pos": Vector2i(29, 38), "item": "herb", "amount": 1, "minutes": 10, "once": false}, {"id": "herb_1", "kind": "gather", "pos": Vector2i(31, 44), "item": "herb", "amount": 1, "minutes": 10, "once": false}, {"id": "herb_2", "kind": "gather", "pos": Vector2i(6, 31), "item": "herb", "amount": 1, "minutes": 10, "once": false}, {"id": "herb_3", "kind": "gather", "pos": Vector2i(14, 39), "item": "herb", "amount": 1, "minutes": 10, "once": false}, {"id": "bone_0", "kind": "gather", "pos": Vector2i(8, 34), "item": "bone", "amount": 1, "minutes": 10, "once": false}, {"id": "bone_1", "kind": "gather", "pos": Vector2i(11, 37), "item": "bone", "amount": 1, "minutes": 10, "once": false}, {"id": "drop_0", "kind": "drop", "pos": Vector2i(33, 49), "item": "potion_small", "amount": 1, "minutes": 0, "once": true}, {"id": "drop_1", "kind": "drop", "pos": Vector2i(25, 30), "item": "gold", "amount": 20, "minutes": 0, "once": true}, {"id": "drop_2", "kind": "drop", "pos": Vector2i(44, 36), "item": "hide", "amount": 2, "minutes": 0, "once": true}, {"id": "drop_3", "kind": "drop", "pos": Vector2i(15, 19), "item": "whetstone", "amount": 1, "minutes": 0, "once": true}, {"id": "drop_4", "kind": "drop", "pos": Vector2i(6, 19), "item": "potion_small", "amount": 1, "minutes": 0, "once": true}, {"id": "drop_5", "kind": "drop", "pos": Vector2i(10, 39), "item": "gold", "amount": 20, "minutes": 0, "once": true}, {"id": "drop_6", "kind": "drop", "pos": Vector2i(24, 12), "item": "hide", "amount": 2, "minutes": 0, "once": true}, {"id": "drop_7", "kind": "drop", "pos": Vector2i(4, 4), "item": "potion_small", "amount": 1, "minutes": 0, "once": true}, {"id": "lost_0", "kind": "lost", "pos": Vector2i(30, 31), "item": "residents", "amount": 2, "minutes": 10, "once": false}, {"id": "lost_1", "kind": "lost", "pos": Vector2i(46, 37), "item": "residents", "amount": 2, "minutes": 10, "once": false}, {"id": "lost_2", "kind": "lost", "pos": Vector2i(16, 35), "item": "residents", "amount": 2, "minutes": 10, "once": false}, {"id": "lost_3", "kind": "lost", "pos": Vector2i(11, 19), "item": "residents", "amount": 2, "minutes": 10, "once": false}, {"id": "lost_4", "kind": "lost", "pos": Vector2i(30, 15), "item": "residents", "amount": 2, "minutes": 10, "once": false}, {"id": "hidden_0", "kind": "hidden", "pos": Vector2i(6, 14), "item": "gold_ring", "amount": 1, "minutes": 0, "once": true}, {"id": "hidden_1", "kind": "hidden", "pos": Vector2i(48, 25), "item": "temper_stone", "amount": 1, "minutes": 0, "once": true}, {"id": "hidden_2", "kind": "hidden", "pos": Vector2i(25, 4), "item": "wolf_tooth", "amount": 1, "minutes": 0, "once": true}, {"id": "hidden_3", "kind": "hidden", "pos": Vector2i(13, 40), "item": "silver_shard", "amount": 2, "minutes": 0, "once": true}, {"id": "hidden_4", "kind": "hidden", "pos": Vector2i(16, 14), "item": "old_rosary", "amount": 1, "minutes": 0, "once": true}, {"id": "bat_bridge_s", "kind": "bat", "pos": Vector2i(18, 23), "item": "", "amount": 0, "minutes": 10, "once": false, "to": Vector2i(18, 20)}, {"id": "bat_bridge_n", "kind": "bat", "pos": Vector2i(18, 20), "item": "", "amount": 0, "minutes": 10, "once": false, "to": Vector2i(18, 23)}, {"id": "bat_tower", "kind": "tower", "pos": Vector2i(6, 4), "item": "", "amount": 0, "minutes": 30, "once": false}, {"id": "rock_shortcut", "kind": "ability", "pos": Vector2i(30, 16), "item": "", "amount": 0, "minutes": 10, "once": true, "companion": "blacksmith", "label": "바위 부수기", "effect": "open", "tiles": [Vector2i(29, 16), Vector2i(30, 16), Vector2i(31, 16)], "text": "볼크가 망치로 바위를 부쉈다. 늑대 굴 지름길이 열렸다!"}, {"id": "camp_safe", "kind": "ability", "pos": Vector2i(44, 30), "item": "gold", "amount": 50, "minutes": 10, "once": true, "companion": "cook", "label": "자물쇠 따기", "effect": "loot", "bonus": "temper_stone", "text": "마르타가 식칼 끝으로 금고를 열었다. \"주방 찬장이 더 어렵습니다.\""}, {"id": "bell_tower", "kind": "ability", "pos": Vector2i(11, 12), "item": "", "amount": 0, "minutes": 10, "once": false, "companion": "hunter", "label": "멀리 보기", "effect": "scout", "text": "리라가 종탑에 올라 숲을 내려다본다. 숨은 것들의 위치가 보인다."}, {"id": "den_tracks", "kind": "ability", "pos": Vector2i(26, 10), "item": "", "amount": 0, "minutes": 10, "once": true, "companion": "wolf_child", "label": "냄새 추적", "effect": "none", "text": "작은 맨발 자국이 늑대 발자국과 섞여 있다…"}, {"id": "seal_door", "kind": "ability", "pos": Vector2i(11, 18), "item": "", "amount": 0, "minutes": 0, "once": false, "companion": "mage", "label": "마법 장벽 해제", "effect": "none", "text": "빛나는 문양이 지하로 가는 길을 막고 있다. (3단계 이후)"}])
+-patrols = Array[Dictionary]([{"id": "wolves_a", "group": "wolf", "path": [Vector2i(25, 41), Vector2i(35, 41)], "zone": "forest_road", "sight": 4}, {"id": "wolves_b", "group": "wolf|wolf", "path": [Vector2i(29, 34), Vector2i(29, 46)], "zone": "forest_road", "sight": 4}, {"id": "wolves_c", "group": "wolf|wolf", "path": [Vector2i(26, 30), Vector2i(34, 30)], "zone": "forest_road", "sight": 4}, {"id": "camp_bandits", "group": "bandit|bandit_archer", "path": [Vector2i(39, 26), Vector2i(39, 37), Vector2i(49, 37)], "zone": "bandit_camp", "sight": 4}, {"id": "camp_inside", "group": "bandit|bandit", "path": [Vector2i(44, 31), Vector2i(44, 35)], "zone": "bandit_camp", "sight": 4}, {"id": "chapel_guard", "group": "bandit|priest", "path": [Vector2i(6, 19), Vector2i(16, 19)], "zone": "chapel", "sight": 4}, {"id": "monks_a", "group": "silver_monk|priest", "path": [Vector2i(5, 31), Vector2i(15, 31)], "zone": "graveyard", "sight": 4}, {"id": "monks_b", "group": "silver_monk", "path": [Vector2i(15, 39), Vector2i(5, 39)], "zone": "graveyard", "sight": 4}, {"id": "tower_wolves", "group": "wolf|wolf", "path": [Vector2i(4, 6), Vector2i(8, 6)], "zone": "bat_tower", "sight": 4}, {"id": "ash_fang", "group": "wolf|ash_fang|wolf", "path": [Vector2i(31, 6)], "zone": "wolf_den", "sight": 3, "days": [8], "level": 4}])
++bosses = Array[Dictionary]([{"id": "ash_fang", "group": "wolf|ash_fang|wolf", "pos": Vector2i(31, 6), "zone": "wolf_den", "days": [8], "level": 4}])
+--- a/data/field/rules.tres
++++ b/data/field/rules.tres
+@@ -4,3 +4,4 @@
+ 
+ [resource]
+ script = ExtResource("1_s")
++brush_chance = 0.3
+--- a/scripts/field/field_enemy.gd
++++ b/scripts/field/field_enemy.gd
+@@ -1,46 +1,22 @@
+ class_name FieldEnemy
+ extends RefCounted
+-## 필드에 보이는 적 무리 하나 (field-play.md 3-1). 화면에는 첫 번째 적 모양으로 보인다.
+-
+-enum State { PATROL, CHASE, RETURN }
++## 필드에 서 있는 보스 무리 하나 (field-play.md 3-1). 화면에는 무리에서 가장 센 적 모양으로 보인다.
++## 2026-12-04: 순찰·시야·추격을 없앴다. 움직이지 않고, 앞에서 조사하면 전투.
+ 
+ var id: String = ""
+-## 전투에 나오는 적 id 목록 ("wolf|wolf" → ["wolf", "wolf"])
++## 전투에 나오는 적 id 목록 ("wolf|ash_fang|wolf" → ["wolf", "ash_fang", "wolf"])
+ var group: Array[String] = []
+ var zone_id: String = ""
+-## 순찰 경로를 칸 단위로 펼친 것 (왕복)
+-var path: Array[Vector2i] = []
+-var path_index: int = 0
+-var path_dir: int = 1
+ var pos: Vector2i = Vector2i.ZERO
+-var facing: Vector2i = Vector2i.DOWN
+-var state: State = State.PATROL
+-var sight: int = 4
+ ## 0이면 구역의 적 레벨, 아니면 이 무리만의 적 레벨 (보스)
+ var level: int = 0
+ var alive: bool = true
+-## 움직임 타이머 (초)
+-var step_timer: float = 0.0
+-## 놓친 뒤 흐른 시간 (초)
+-var lost_timer: float = 0.0
+-## 도망친 직후 잠깐 다시 덤비지 않는 시간 (초)
+-var calm_timer: float = 0.0
+-
+-
+-## 꺾이는 점들 → 칸 단위 경로
+-static func expand_path(points: Array) -> Array[Vector2i]:
+-	var tiles: Array[Vector2i] = []
+-	for i in points.size():
+-		var p: Vector2i = points[i]
+-		if tiles.is_empty():
+-			tiles.append(p)
+-			continue
+-		var cur: Vector2i = tiles[-1]
+-		while cur != p:
+-			cur += Vector2i(signi(p.x - cur.x), signi(p.y - cur.y))
+-			tiles.append(cur)
+-	return tiles
+ 
+ 
++## 화면에 그릴 적: 보스가 있으면 보스, 없으면 첫 번째
+ func leader_id() -> String:
++	for enemy_id in group:
++		var path: String = "res://data/enemies/%s.tres" % enemy_id
++		if ResourceLoader.exists(path) and (load(path) as UnitData).tier == BattleTypes.Tier.BOSS:
++			return enemy_id
+ 	return group[0] if not group.is_empty() else ""
+--- a/scripts/field/field_logic.gd
++++ b/scripts/field/field_logic.gd
+@@ -4,32 +4,23 @@
+ ##
+ ## 사용 흐름 (화면 쪽):
+ ##   try_move(dir) / walk_path(target) — 한 칸 걸을 때마다 시간 +3분, 수풀 조우
+-##   interact() — 앞 칸이나 선 칸의 지점 조사 (채집·줍기·길 잃은 사람·성 입구)
+-##   field_attack() — 앞 칸의 적을 때려 전투 (등 뒤면 기습)
++##   interact() — 앞 칸이나 선 칸의 지점 조사 (채집·줍기·길 잃은 사람·성 입구), 앞에 보스가 있으면 전투
+ ##   use_ability(1~3) — 어둠 걸음 · 박쥐 변신 · 피 냄새 (field-play.md 5장)
+ ##   interact_options() → 선택지가 여럿이면 화면이 고르게 하고 interact(id)
+-##   tick(delta) — 실시간: 순찰·시야·추격 (부딪히면 기습당함)
++##   tick(delta) — 실시간: 능력 타이머 (어둠 걸음·피 냄새)
+ ##   battle_requested 신호 → 전투 화면 → resolve_battle(결과)
++##
++## 2026-12-04: 순찰 적·시야·추격·등 뒤 기습·필드 공격을 없앴다. 일반 적은 수풀 조우로만, 보스는 한 자리에 서 있다.
+ 
+ signal message(text: String)
+ signal changed
+ ## {enemies: Array[String], enemy_level: int, initiative: Initiative, field_enemy: FieldEnemy or null}
+ signal battle_requested(request: Dictionary)
+ 
+-## 전투 시작 방식 (field-play.md 3-2)
++## 전투 시작 방식 (field-play.md 3-2). AMBUSH(기습 성공)는 필드에서 더 안 생기지만 전투 쪽 기능이라 남겨 둠
+ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
+ 
+-## 적이 영주를 봤을 때 한 줄 대사 (field-play.md 3-1). 대사 다듬기는 writer 몫
+-const ALERT_LINES: Dictionary = {
+-	"bandit": "야, 거기 창백한 놈! 지갑 내놔!",
+-	"priest": "악마여! …성수, 성수가 어디…",
+-	"silver_monk": "흡혈귀다! 은도끼를 가져와라!",
+-	"wolf": "(으르렁)",
+-	"sigil_wolf": "(낮게 으르렁… 목의 인장이 빛난다)",
+-}
+-
+ const WALKABLE: String = ".\"="
+-const BLOCKS_SIGHT: String = "T#"
+ const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+ 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+ 
+@@ -50,24 +41,20 @@
+ var loot: Dictionary = {}
+ ## 파티 평균 레벨 (약한 적 즉시 처치 판정)
+ var party_level: float = 1.0
+-## 적 시야를 줄임 (칸): 리라가 사냥막에 있으면 1 (buildings.md 7-2)
+-var sight_penalty: int = 0
+-## 적 시야 배율: 사냥막 2레벨 0.9 (day-play.md 3장)
+-var sight_scale: float = 1.0
+ ## 오늘 밤 파티의 유닛 id (동료 능력 지점)
+ var party_ids: Array[String] = []
+ ## 1막 동안 남는 필드 상태 (런이 넘겨줌): "tower:<id>" 박쥐 탑 활성화, "open:<id>" 동료 능력으로 연 길
+ var flags: Dictionary = {}
+ ## 영주 HP를 써야 할 양 (최대 HP %의 합, 런이 적용하고 0으로)
+ var lord_hp_cost_pct: int = 0
+-## 어둠 걸음 남은 시간·재사용 대기 (초)
++## 어둠 걸음 남은 시간(이 동안 수풀 조우 없음)·재사용 대기 (초)
+ var dark_walk_timer: float = 0.0
+ var dark_walk_cooldown: float = 0.0
+ ## 피 냄새 남은 시간 (초)
+ var scent_timer: float = 0.0
+ ## 이 밤에 보인 숨은 물건 (피 냄새·멀리 보기)
+ var revealed: Dictionary = {}
+-## 리라의 멀리 보기를 했나 (지도에 정예·숨은 적 표시)
++## 리라의 멀리 보기를 했나 (지도에 보스 표시)
+ var scouted: bool = false
+ ## 성으로 돌아왔는가 (밤 끝)
+ var returned: bool = false
+@@ -85,25 +72,21 @@
+ 	rules = p_rules if p_rules != null else FieldRules.new()
+ 	day = p_day
+ 	player = map.start
+-	for patrol in map.patrols:
+-		if not _zone_open(_zone_by_id(patrol.zone)):
++	for boss in map.bosses:
++		if not _zone_open(_zone_by_id(boss.zone)):
+ 			continue
+ 		# days: 이 날들에만 나오는 무리 (보름달 보스)
+-		if patrol.has("days") and not (patrol.days as Array).has(day):
++		if boss.has("days") and not (boss.days as Array).has(day):
+ 			continue
+ 		var enemy := FieldEnemy.new()
+-		enemy.id = patrol.id
++		enemy.id = boss.id
+ 		var ids: Array[String] = []
+-		for enemy_id in String(patrol.group).split("|", false):
++		for enemy_id in String(boss.group).split("|", false):
+ 			ids.append(enemy_id)
+ 		enemy.group = ids
+-		enemy.zone_id = patrol.zone
+-		enemy.path = FieldEnemy.expand_path(patrol.path)
+-		enemy.pos = enemy.path[0]
+-		enemy.sight = patrol.get("sight", rules.sight_length)
+-		enemy.level = patrol.get("level", 0)
+-		if enemy.path.size() > 1:
+-			enemy.facing = _dir_to(enemy.path[0], enemy.path[1])
++		enemy.zone_id = boss.zone
++		enemy.pos = boss.pos
++		enemy.level = boss.get("level", 0)
+ 		enemies.append(enemy)
+ 
+ 
+@@ -161,28 +144,6 @@
+ 	return _tile(pos) == "\""
+ 
+ 
+-## 이 적이 지금 영주를 보는가: 시야 부채꼴 안 + 가리는 것 없음 + 둘 다 수풀 밖
+-func sees_player(enemy: FieldEnemy) -> bool:
+-	if not enemy.alive or in_brush(player) or in_brush(enemy.pos) or dark_walk_timer > 0.0:
+-		return false
+-	var to_player: Vector2 = Vector2(player - enemy.pos)
+-	if to_player.length() > enemy.sight * sight_scale - sight_penalty + 0.5 or to_player == Vector2.ZERO:
+-		return false
+-	var angle: float = rad_to_deg(Vector2(enemy.facing).angle_to(to_player))
+-	if absf(angle) > rules.sight_angle_deg / 2.0 + 0.1:
+-		return false
+-	return _clear_line(enemy.pos, player)
+-
+-
+-## 영주가 이 적의 등 뒤(시야 반대쪽 90°)에 있는가 (field-play.md 3-2 기습)
+-func is_behind(enemy: FieldEnemy) -> bool:
+-	var from_enemy: Vector2 = Vector2(player - enemy.pos)
+-	if from_enemy == Vector2.ZERO:
+-		return false
+-	var angle: float = rad_to_deg(Vector2(-enemy.facing).angle_to(from_enemy))
+-	return absf(angle) <= 45.1
+-
+-
+ # ── 영주 행동 ─────────────────────────────────────────
+ 
+ ## 한 칸 걷기 (8방향). 대각선은 양옆이 막혀 있으면 못 감. 걸으면 true
+@@ -230,6 +191,11 @@
+ 	return result
+ 
+ 
++## 앞 칸에 서 있는 보스 (없으면 null)
++func facing_enemy() -> FieldEnemy:
++	return enemy_at(player + facing)
++
++
+ ## 조사할 지점 (앞 칸, 없으면 선 칸)
+ func focus_point() -> Dictionary:
+ 	var point: Dictionary = point_at(player + facing)
+@@ -239,6 +205,10 @@
+ ## 지금 조사하면 고를 수 있는 것: [{id, label, enabled, reason}]. 하나뿐이면 화면은 바로 interact()
+ func interact_options() -> Array[Dictionary]:
+ 	var options: Array[Dictionary] = []
++	var enemy: FieldEnemy = facing_enemy()
++	if enemy != null:
++		options.append({"id": "fight", "label": "%s 싸운다" % BattleTypes.josa(_enemy_name(enemy.leader_id()), "과", "와"), "enabled": true, "reason": ""})
++		return options
+ 	var point: Dictionary = focus_point()
+ 	match point.get("kind", ""):
+ 		"":
+@@ -266,6 +236,11 @@
+ func interact(option: String = "") -> String:
+ 	if returned or is_waiting_battle():
+ 		return ""
++	var enemy: FieldEnemy = facing_enemy()
++	if enemy != null:
++		_request_battle(enemy.group, _enemy_level(enemy), Initiative.PLAYER_FIRST, enemy)
++		changed.emit()
++		return "전투!"
+ 	var point: Dictionary = focus_point()
+ 	if point.is_empty():
+ 		return ""
+@@ -358,7 +333,7 @@
+ 			dark_walk_timer = rules.dark_walk_seconds
+ 			dark_walk_cooldown = rules.dark_walk_cooldown
+ 			lord_hp_cost_pct += rules.dark_walk_hp_pct
+-			text = "어둠 걸음: %d초 동안 적 눈에 띄지 않는다 (최대 HP %d%%)" % [rules.dark_walk_seconds, rules.dark_walk_hp_pct]
++			text = "어둠 걸음: %d초 동안 수풀에서 아무것도 덤비지 않는다 (최대 HP %d%%)" % [rules.dark_walk_seconds, rules.dark_walk_hp_pct]
+ 		2:
+ 			var bat: Dictionary = {}
+ 			for pos: Vector2i in [player, player + facing]:
+@@ -416,21 +391,7 @@
+ 	return {"wolf_child": "루", "mage": "니엘", "priest": "아벨", "alchemist": "오스릭", "guard_captain": "가렛"}.get(unit_id, unit_id)
+ 
+ 
+-## 앞 칸의 적을 필드 공격. 등 뒤면 기습, 약하면 즉시 처치. 공격했으면 true
+-func field_attack() -> bool:
+-	if returned or is_waiting_battle():
+-		return false
+-	var enemy: FieldEnemy = enemy_at(player + facing)
+-	if enemy == null:
+-		return false
+-	var behind: bool = enemy.state != FieldEnemy.State.CHASE and is_behind(enemy)
+-	if _instant_kill(enemy):
+-		return true
+-	_request_battle(enemy.group, _enemy_level(enemy), Initiative.AMBUSH if behind else Initiative.PLAYER_FIRST, enemy)
+-	return true
+-
+-
+-## 전투가 끝난 뒤: 이기면 그 무리는 이 밤 동안 사라지고, 시간이 흐른다
++## 전투가 끝난 뒤: 이기면 그 보스는 이 밤 동안 사라지고, 시간이 흐른다. 도망치면 보스는 그 자리에 남음
+ func resolve_battle(result: BattleLogic.Result) -> void:
+ 	var enemy: FieldEnemy = _waiting_battle.get("field_enemy")
+ 	_waiting_battle = {}
+@@ -440,14 +401,11 @@
+ 				enemy.alive = false
+ 			_spend(rules.minutes_battle)
+ 		BattleLogic.Result.FLED:
+-			if enemy != null:
+-				_reset_enemy(enemy)
+-				enemy.calm_timer = rules.lose_sight_seconds
+ 			_spend(rules.minutes_fled)
+ 	changed.emit()
+ 
+ 
+-# ── 실시간: 적 ────────────────────────────────────────
++# ── 실시간: 능력 타이머 ──────────────────────────────
+ 
+ func tick(delta: float) -> void:
+ 	if returned or is_waiting_battle():
+@@ -455,77 +413,6 @@
+ 	dark_walk_timer = maxf(dark_walk_timer - delta, 0.0)
+ 	dark_walk_cooldown = maxf(dark_walk_cooldown - delta, 0.0)
+ 	scent_timer = maxf(scent_timer - delta, 0.0)
+-	for enemy in enemies:
+-		if not enemy.alive:
+-			continue
+-		enemy.calm_timer = maxf(enemy.calm_timer - delta, 0.0)
+-		if enemy.calm_timer <= 0.0 and sees_player(enemy):
+-			if enemy.state != FieldEnemy.State.CHASE:
+-				message.emit("! %s" % ALERT_LINES.get(enemy.leader_id(), "!"))
+-			enemy.state = FieldEnemy.State.CHASE
+-			enemy.lost_timer = 0.0
+-		elif enemy.state == FieldEnemy.State.CHASE:
+-			enemy.lost_timer += delta
+-			if enemy.lost_timer >= rules.lose_sight_seconds:
+-				enemy.state = FieldEnemy.State.RETURN
+-		enemy.step_timer += delta
+-		var step_time: float = rules.chase_step_seconds if enemy.state == FieldEnemy.State.CHASE else rules.patrol_step_seconds
+-		while enemy.step_timer >= step_time and not is_waiting_battle():
+-			enemy.step_timer -= step_time
+-			_enemy_step(enemy)
+-	changed.emit()
+-
+-
+-func _enemy_step(enemy: FieldEnemy) -> void:
+-	match enemy.state:
+-		FieldEnemy.State.CHASE:
+-			if _chebyshev(enemy.pos, player) <= 1:
+-				enemy.facing = _dir_to(enemy.pos, player)
+-				# 부딪혀 옴 → 기습당함 (적 턴부터)
+-				_request_battle(enemy.group, _enemy_level(enemy), Initiative.ENEMY_FIRST, enemy)
+-				return
+-			_enemy_move_toward(enemy, player)
+-		FieldEnemy.State.RETURN:
+-			var home: Vector2i = enemy.path[enemy.path_index]
+-			if enemy.pos == home:
+-				enemy.state = FieldEnemy.State.PATROL
+-			else:
+-				_enemy_move_toward(enemy, home)
+-		FieldEnemy.State.PATROL:
+-			if enemy.path.size() < 2:
+-				return
+-			var next_index: int = enemy.path_index + enemy.path_dir
+-			if next_index < 0 or next_index >= enemy.path.size():
+-				enemy.path_dir = -enemy.path_dir
+-				next_index = enemy.path_index + enemy.path_dir
+-			var next: Vector2i = enemy.path[next_index]
+-			if next == player or enemy_at(next) != null:
+-				enemy.facing = _dir_to(enemy.pos, next)
+-				return
+-			enemy.facing = _dir_to(enemy.pos, next)
+-			enemy.pos = next
+-			enemy.path_index = next_index
+-
+-
+-func _enemy_move_toward(enemy: FieldEnemy, target: Vector2i) -> void:
+-	var best: Vector2i = enemy.pos
+-	var best_dist: int = _chebyshev(enemy.pos, target) * 10 + (enemy.pos - target).length_squared()
+-	for dir in DIRS:
+-		var next: Vector2i = enemy.pos + dir
+-		if not can_walk(next) or next == player or enemy_at(next) != null:
+-			continue
+-		var dist: int = _chebyshev(next, target) * 10 + (next - target).length_squared()
+-		if dist < best_dist:
+-			best = next
+-			best_dist = dist
+-	if best != enemy.pos:
+-		enemy.facing = _dir_to(enemy.pos, best)
+-		enemy.pos = best
+-
+-
+-func _reset_enemy(enemy: FieldEnemy) -> void:
+-	enemy.state = FieldEnemy.State.RETURN
+-	enemy.lost_timer = 0.0
+ 
+ 
+ # ── 내부 ──────────────────────────────────────────────
+@@ -538,25 +425,32 @@
+ 	battle_requested.emit(_waiting_battle)
+ 
+ 
+-## 약한 적 즉시 처치 (field-play.md 3-3): 적 레벨이 파티 평균보다 5 이상 낮고 정예·보스·영입 대상이 아니면
+-func _instant_kill(enemy: FieldEnemy) -> bool:
+-	var level: int = _enemy_level(enemy)
++## 약한 적 즉시 처치 (field-play.md 3-3): 수풀에서 나온 무리가 파티 평균보다 5레벨 이상 낮고
++## 정예·보스·영입 대상이 아니면 전투 화면 없이 한 방에 (2026-12-04: 필드 공격 대신 수풀 조우에서 자동으로)
++func _instant_kill(group: Array[String], level: int) -> bool:
+ 	if party_level - level < rules.instant_kill_level_gap:
+ 		return false
+-	for enemy_id in enemy.group:
++	var datas: Array[UnitData] = []
++	for enemy_id in group:
+ 		var data: UnitData = load("res://data/enemies/%s.tres" % enemy_id)
+ 		if data == null or data.tier != BattleTypes.Tier.NORMAL or enemy_id == "bandit_accountant":
+ 			return false
++		datas.append(data)
++	for data in datas:
+ 		_add_loot("blood", data.reward_blood)
+ 		_add_loot("gold", data.reward_gold)
+ 		_add_loot("exp", floori(data.reward_exp * 0.5))
+-	enemy.alive = false
+ 	_spend(rules.minutes_instant_kill)
+-	message.emit("한 방에 쓰러뜨렸다! (경험치 절반)")
++	message.emit("수풀에서 튀어나온 %s, 한 방에 쓰러뜨렸다! (경험치 절반)" % _enemy_name(group[0]))
+ 	changed.emit()
+ 	return true
+ 
+ 
++func _enemy_name(enemy_id: String) -> String:
++	var path: String = "res://data/enemies/%s.tres" % enemy_id
++	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else enemy_id
++
++
+ ## 전투 전리품을 이 밤의 전리품에 (이겼을 때). reward_items는 "가죽 1" 같은 이름 문자열
+ func add_battle_loot(logic: BattleLogic) -> void:
+ 	if logic.get_result() != BattleLogic.Result.VICTORY:
+@@ -592,6 +486,9 @@
+ 	var table: String = zone.get("encounters", "")
+ 	if table == "":
+ 		return
++	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음)
++	if dark_walk_timer > 0.0:
++		return
+ 	_brush_steps += 1
+ 	if _brush_steps % rules.brush_steps != 0 or rng.randf() >= rules.brush_chance:
+ 		return
+@@ -603,8 +500,11 @@
+ 	var elite: bool = ids.any(func(i: String) -> bool:
+ 		var data: UnitData = load("res://data/enemies/%s.tres" % i)
+ 		return data != null and data.tier != BattleTypes.Tier.NORMAL)
++	var level: int = zone.get("enemy_level", 1)
++	if not elite and _instant_kill(ids, level):
++		return
+ 	message.emit("수풀에서 무언가 튀어나왔다!")
+-	_request_battle(ids, zone.get("enemy_level", 1), Initiative.ENEMY_FIRST if elite else Initiative.PLAYER_FIRST, null)
++	_request_battle(ids, level, Initiative.ENEMY_FIRST if elite else Initiative.PLAYER_FIRST, null)
+ 
+ 
+ func _spend(amount: int) -> void:
+@@ -664,18 +564,6 @@
+ 	return int(_zone_by_id(zone_id).get("enemy_level", 1))
+ 
+ 
+-func _clear_line(from: Vector2i, to: Vector2i) -> bool:
+-	var steps: int = _chebyshev(from, to)
+-	for i in range(1, steps):
+-		var p: Vector2 = Vector2(from).lerp(Vector2(to), float(i) / steps)
+-		if BLOCKS_SIGHT.contains(_tile(Vector2i(roundi(p.x), roundi(p.y)))):
+-			return false
+-	return true
+-
+-
+ static func _chebyshev(a: Vector2i, b: Vector2i) -> int:
+ 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+ 
+-
+-static func _dir_to(from: Vector2i, to: Vector2i) -> Vector2i:
+-	return Vector2i(signi(to.x - from.x), signi(to.y - from.y))
+--- a/scripts/field/field_map_data.gd
++++ b/scripts/field/field_map_data.gd
+@@ -3,10 +3,10 @@
+ ## 지역 지도 하나 (field-map-01~03.md). data/field/<지역>.tres. 글자 한 칸 = 지도 한 칸.
+ ## 지금은 tools/make_black_forest.py로 만들고, 손으로 고쳐도 된다.
+ ##
+-## 칸 글자: . 길·땅   " 수풀(랜덤 구역, 시야 가림)   T 나무   # 벽·건물   ~ 물   = 다리
++## 칸 글자: . 길·땅   " 수풀(랜덤 구역: 걸으면 조우)   T 나무   # 벽·건물   ~ 물   = 다리
+ ## 구역(zones): 사각형마다 이름·적 레벨·열리는 날·수풀 조우 목록
+ ## 지점(points): 채집·떨어진 물건·길 잃은 사람·성 입구 …
+-## 순찰(patrols): 보이는 적 무리와 순찰 경로
++## 보스(bosses): 정해진 자리에 서 있는 적 무리 (2026-12-04 순찰 적은 없앰, 일반 적은 수풀 조우로만)
+ 
+ @export var id: String = ""
+ @export var display_name: String = ""
+@@ -21,9 +21,9 @@
+ ##       hidden(숨은 물건: 피 냄새·멀리 보기로 보여야 주움) / bat(박쥐 변신 지점, to = 날아갈 칸)
+ ##       tower(박쥐 탑) / ability(동료 능력: companion, label, effect = open·loot·scout·none, tiles, bonus, text)
+ @export var points: Array[Dictionary] = []
+-## [{id, group: "wolf|wolf", path: [Vector2i…], zone, sight, days?, level?}]  path는 꺾이는 점들 (직선으로 이어 걸음)
++## [{id, group: "wolf|ash_fang|wolf", pos: Vector2i, zone, days?, level?}]  앞에서 조사하면 전투
+ ## days: 이 날들에만 나옴 (보름달 보스), level: 구역 대신 이 적 레벨
+-@export var patrols: Array[Dictionary] = []
++@export var bosses: Array[Dictionary] = []
+ 
+ 
+ func size() -> Vector2i:
+--- a/scripts/field/field_rules.gd
++++ b/scripts/field/field_rules.gd
+@@ -23,22 +23,14 @@
+ @export var dawn_loss_ratio: float = 0.3
+ 
+ @export_group("적")
+-## 시야 부채꼴: 길이(칸)와 각도 (field-play.md 3-1)
+-@export var sight_length: int = 4
+-@export var sight_angle_deg: float = 90.0
+-## 적이 한 칸 움직이는 데 걸리는 실제 시간 (초). 추격은 영주와 같은 속도
+-@export var patrol_step_seconds: float = 0.6
+-@export var chase_step_seconds: float = 0.2
+-## 놓치면 이 시간 뒤 순찰로 돌아감
+-@export var lose_sight_seconds: float = 3.0
+-## 수풀: N칸 걸을 때마다 조우 확률
++## 수풀: N칸 걸을 때마다 조우 확률 (2026-12-04 순찰 적을 없애며 15% → 30%, 평균 약 13칸에 한 번)
+ @export var brush_steps: int = 4
+-@export var brush_chance: float = 0.15
++@export var brush_chance: float = 0.3
+ ## 약한 적 즉시 처치: 적 레벨이 파티 평균보다 N 이상 낮으면
+ @export var instant_kill_level_gap: int = 5
+ 
+ @export_group("영주 능력 (field-play.md 5장)")
+-## 어둠 걸음: N초 동안 적 시야에 안 걸림, 재사용 대기, 최대 HP N%
++## 어둠 걸음: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%
+ @export var dark_walk_seconds: float = 5.0
+ @export var dark_walk_cooldown: float = 30.0
+ @export var dark_walk_hp_pct: int = 3
+--- a/scripts/field/field_scene.gd
++++ b/scripts/field/field_scene.gd
+@@ -1,9 +1,10 @@
+ extends Node2D
+ ## 필드 화면 (field-play.md, screens.md ②). 규칙은 FieldLogic에 맡기고, 여기서는 그리기·입력·화면 전환만 한다.
+-## 2.5D 쿼터뷰를 도형으로: 칸 = 마름모, 나무·벽은 위로 솟은 모양. 영주 = 빨간 네모, 적 = 동그라미 + 시야 부채꼴.
++## 2.5D 쿼터뷰를 도형으로: 칸 = 마름모, 나무·벽은 위로 솟은 모양. 영주 = 빨간 네모, 보스 = 동그라미.
++## 일반 적은 안 보이고 수풀(풀 무늬 칸)을 걸으면 튀어나온다 (2026-12-04).
+ ##
+-## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사, F 필드 공격,
+-## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·공격·조사, 오른쪽 아래 능력 버튼
++## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사(보스 앞이면 전투),
++## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·조사, 오른쪽 아래 능력 버튼
+ 
+ const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
+ const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
+@@ -35,9 +36,10 @@
+ var _log: RichTextLabel
+ var _hint: Label
+ var _step_timer: float = 0.0
+-## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("attack" / "interact" / "")
++## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("interact" / "")
+ var _auto_path: Array[Vector2i] = []
+ var _auto_action: String = ""
++var _auto_target: Vector2i = Vector2i.ZERO
+ var _sun_hits_applied: int = 0
+ var _leaving: bool = false
+ ## 선택지·지역 고르기 같은 창이 떠 있으면 필드를 멈춘다
+@@ -59,8 +61,6 @@
+ 		_field.collected_once = _run.collected_once.duplicate()
+ 		GameState.field = _field
+ 	_field.party_level = _run.party_level()
+-	_field.sight_penalty = _run.enemy_sight_penalty()
+-	_field.sight_scale = _run.enemy_sight_scale()
+ 	_run.depart()
+ 	_field.party_ids = _run.tonight_party_ids()
+ 	if _field.minutes == 0 and _field.flags.is_empty():
+@@ -126,10 +126,6 @@
+ 		_use_ability(2)
+ 	elif event.is_action_pressed("ability_3"):
+ 		_use_ability(3)
+-	elif event.is_action_pressed("field_attack"):
+-		_auto_path.clear()
+-		if not _field.field_attack():
+-			_add_log("앞에 적이 없다.")
+ 	elif event.is_action_pressed("move_click"):
+ 		# 이벤트에 담긴 화면 좌표 → 지도 좌표 (카메라 반영)
+ 		_click(_to_map((make_input_local(event) as InputEventMouse).position))
+@@ -210,50 +206,35 @@
+ 	return Vector2i(signi(map_dir.x), signi(map_dir.y))
+ 
+ 
++## 땅 클릭 → 걸어가기. 지점이나 보스를 클릭하면 걸어가서 조사 (보스면 전투)
+ func _click(tile: Vector2i) -> void:
+-	var enemy: FieldEnemy = _field.enemy_at(tile)
+-	var target: Vector2i = tile
+ 	_auto_action = ""
+-	if enemy != null:
+-		# 등 뒤 칸을 노리면 기습: 적이 보는 반대쪽 칸으로 돌아감
+-		var behind: Vector2i = enemy.pos - enemy.facing
+-		target = behind if _field.can_walk(behind) and _field.enemy_at(behind) == null else tile
+-		_auto_action = "attack"
+-	elif not _field.point_at(tile).is_empty():
++	_auto_target = tile
++	if _field.enemy_at(tile) != null or not _field.point_at(tile).is_empty():
+ 		_auto_action = "interact"
+-	_auto_path = _field.find_path(target)
+-	if enemy != null and target == tile:
+-		_auto_path = _field.find_path(tile)
++	_auto_path = _field.find_path(tile)
++	# 보스 칸은 못 들어가서 길이 그 옆에서 끝난다
++	if not _auto_path.is_empty() and _auto_path[-1] == tile and _field.enemy_at(tile) != null:
++		_auto_path.pop_back()
+ 	if _auto_path.is_empty() and _auto_action != "":
+ 		_face_and_act(tile)
+ 
+ 
+ func _follow_auto_path() -> void:
+ 	var next: Vector2i = _auto_path[0]
+-	if _auto_path.size() == 1 and (_auto_action == "attack" and _field.enemy_at(next) != null):
+-		_auto_path.clear()
+-		_face_and_act(next)
+-		return
+ 	if not _field.try_move(next - _field.player):
+ 		_auto_path.clear()
+ 		return
+ 	_auto_path.pop_front()
+-	if _auto_path.is_empty() and _auto_action != "":
+-		var target: Vector2i = _field.player
+-		if _auto_action == "attack":
+-			for enemy in _field.enemies:
+-				if enemy.alive and FieldLogic._chebyshev(enemy.pos, _field.player) == 1:
+-					target = enemy.pos
+-		_face_and_act(target)
++	if _auto_path.is_empty() and _auto_action != "" and not _field.is_waiting_battle():
++		_face_and_act(_auto_target)
+ 
+ 
+ func _face_and_act(target: Vector2i) -> void:
+ 	if target != _field.player:
+ 		_field.facing = Vector2i(signi(target.x - _field.player.x), signi(target.y - _field.player.y))
+-	if _auto_action == "attack":
+-		_field.field_attack()
+-	elif _auto_action == "interact":
+-		_field.interact()
++	if _auto_action == "interact":
++		_do_interact()
+ 	_auto_action = ""
+ 
+ 
+@@ -335,7 +316,6 @@
+ 			if absi(y - p.y) > VIEW_RADIUS or x < 0 or y < 0 or x >= size.x or y >= size.y:
+ 				continue
+ 			_draw_tile(Vector2i(x, y))
+-	_draw_sight_cones()
+ 	for enemy in _field.enemies:
+ 		if enemy.alive and FieldLogic._chebyshev(enemy.pos, p) <= VIEW_RADIUS:
+ 			_draw_enemy(enemy)
+@@ -391,21 +371,6 @@
+ 			_text(center + Vector2(-6, -5), who.left(1), 13, Color.WHITE)
+ 
+ 
+-func _draw_sight_cones() -> void:
+-	for enemy in _field.enemies:
+-		if not enemy.alive or FieldLogic._chebyshev(enemy.pos, _field.player) > VIEW_RADIUS or _field.in_brush(enemy.pos):
+-			continue
+-		var origin: Vector2 = _to_screen(enemy.pos)
+-		var forward: float = Vector2(enemy.facing).angle()
+-		var half: float = deg_to_rad(_field.rules.sight_angle_deg / 2.0)
+-		var points: PackedVector2Array = [origin]
+-		for i in 9:
+-			var angle: float = forward - half + half * 2.0 * i / 8.0
+-			points.append(_to_screen_f(Vector2(enemy.pos) + Vector2.from_angle(angle) * (enemy.sight + 0.5)))
+-		var color := Color(1.0, 0.2, 0.2, 0.22 if enemy.state == FieldEnemy.State.CHASE else 0.1)
+-		draw_colored_polygon(points, color)
+-
+-
+ func _to_screen_f(tile: Vector2) -> Vector2:
+ 	return Vector2((tile.x - tile.y) * HW, (tile.x + tile.y) * HH)
+ 
+@@ -419,16 +384,13 @@
+ 		draw_circle(center, 13.0, Color(0.9, 0.15, 0.15), false, 2.5)
+ 	elif data != null and data.tier == BattleTypes.Tier.ELITE:
+ 		draw_circle(center, 12.0, Color(1.0, 0.8, 0.25), false, 2.0)
+-	# 바라보는 방향
+-	draw_line(center, center + (_to_screen_f(Vector2(enemy.facing)).normalized() * 12.0), Color.WHITE, 2.0)
+ 	if enemy.group.size() > 1:
+ 		_text(center + Vector2(9, -6), "×%d" % enemy.group.size(), 11, Color.WHITE)
+-	if enemy.state == FieldEnemy.State.CHASE:
+-		_text(center + Vector2(-4, -16), "!", 20, Color(1.0, 0.3, 0.3))
+ 
+ 
+ func _draw_player() -> void:
+ 	var center: Vector2 = _to_screen(_field.player) - Vector2(0, 10)
++	# 어둠 걸음 중에는 반투명 (수풀 조우 없음)
+ 	var body := Color(0.75, 0.12, 0.25, 0.35 if _field.dark_walk_timer > 0.0 else 1.0)
+ 	draw_rect(Rect2(center - Vector2(9, 9), Vector2(18, 18)), body)
+ 	if _field.scent_active():
+@@ -456,7 +418,7 @@
+ 	_hint = _hud_label(hud, Control.PRESET_BOTTOM_RIGHT, 13)
+ 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+ 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+-	_hint.text = "WASD 이동 · 클릭: 걸어가기/공격/조사\nE 조사 · F 필드 공격 (등 뒤면 기습) · M 지도\n보라색 문 = 성 입구 (귀환)"
++	_hint.text = "WASD 이동 · 클릭: 걸어가기/조사\nE 조사 (보스 앞이면 전투) · M 지도\n풀 무늬 칸 = 수풀 (적이 튀어나옴) · 보라색 문 = 성 입구"
+ 	_hint.modulate = Color(1, 1, 1, 0.6)
+ 	_hint.position.y -= 44
+ 
+@@ -531,7 +493,9 @@
+ 	var warn: bool = _field.minutes >= _field.rules.warn_minutes
+ 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if warn else Color.WHITE)
+ 	var zone: Dictionary = _field.map.zone_at(_field.player)
+-	var presence: String = "  ⚠ 기척 (수풀 조우)" if _field.in_brush(_field.player) and zone.get("encounters", "") != "" else ""
++	var presence: String = ""
++	if _field.in_brush(_field.player) and zone.get("encounters", "") != "":
++		presence = "  (어둠 걸음: 조용함)" if _field.dark_walk_timer > 0.0 else "  ⚠ 기척 (수풀 조우)"
+ 	_zone_label.text = "%s · %s%s" % [_run.progress_text(), zone.get("name", "숲"), presence]
+ 	var parts: PackedStringArray = []
+ 	for key: String in _field.loot:
+@@ -563,7 +527,7 @@
+ 		_log.append_text(text + "\n")
+ 
+ 
+-## M 지도: 지역 전체를 위에서 본 작은 그림 (screens.md ②). 리라의 멀리 보기를 했으면 모든 적이 보임
++## M 지도: 지역 전체를 위에서 본 작은 그림 (screens.md ②). 리라의 멀리 보기를 했으면 멀리 있는 보스도 보임
+ class MapOverlay extends Control:
+ 	const CELL: float = 7.0
+ 	var field: FieldLogic
+--- a/scripts/run/run_state.gd
++++ b/scripts/run/run_state.gd
+@@ -735,6 +735,7 @@
+ 
+ 
+ ## 적 시야 배율: 사냥막 2레벨 -10%
++## 2026-12-04 필드에서 순찰 적 시야를 없애 지금은 아무도 안 씀. 사냥막 보너스를 무엇으로 바꿀지 정해지면 고칠 것
+ func enemy_sight_scale() -> float:
+ 	return 0.9 if night_bonuses().has("sight_minus_10") else 1.0
+ 
+--- a/tests/smoke_run_ui.gd
++++ b/tests/smoke_run_ui.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ ## 화면이 런 모드에서 오류 없이 열리는지만 보는 연기 테스트 (클릭은 못 함).
+ ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_run_ui.gd
+-## 흐름: 메뉴 → 필드(1일 밤) → 늑대에게 필드 공격 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
++## 흐름: 메뉴 → 필드(1일 밤) → 숲길 수풀에서 조우 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
+ ## 주의: user://save.json을 새로 만들었다가 지운다.
+ 
+ 
+@@ -27,16 +27,17 @@
+ 	current_scene._depart()
+ 	await _frames(10)
+ 	var field: FieldLogic = game_state.field
+-	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 순찰 ", field.enemies.size(), "무리")
++	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 보이는 적 ", field.enemies.size(), "무리")
+ 
+-	# 첫 늑대 무리 등 뒤에 서서 필드 공격 → 전투 화면으로
+-	var wolf: FieldEnemy = field.enemies[0]
+-	field.player = wolf.pos - wolf.facing
+-	field.facing = wolf.facing
+-	field.field_attack()
++	# 숲길 북쪽 수풀(30, 35~36)을 오가며 조우 → 전투 화면으로
++	field.player = Vector2i(30, 36)
++	var steps: int = 0
++	while not field.is_waiting_battle() and steps < 200:
++		field.try_move(Vector2i(0, -1) if field.player.y == 36 else Vector2i(0, 1))
++		steps += 1
+ 	await create_timer(1.0).timeout
+ 	await _frames(10)
+-	print("전투 화면: ", current_scene.name, " 기습=", game_state.field_encounter.ambush if game_state.field_encounter else "?")
++	print("전투 화면: ", current_scene.name, " (수풀 %d칸째) 적 " % steps, game_state.field_encounter.enemies if game_state.field_encounter else "?")
+ 
+ 	# 전투를 이긴 것으로 치고 필드로
+ 	game_state.run.record_battle(BattleLogic.from_encounter(game_state.field_encounter, game_state.run), game_state.field_encounter)
+@@ -44,7 +45,7 @@
+ 	game_state.field_encounter = null
+ 	change_scene_to_file(game_state.FIELD_SCENE)
+ 	await _frames(10)
+-	print("필드로 돌아옴: ", field.clock_text(), " 늑대 무리 살아 있음=", wolf.alive)
++	print("필드로 돌아옴: ", field.clock_text())
+ 
+ 	# 성 입구에서 귀환 → 보상 화면
+ 	field.player = Vector2i(30, 51)
+--- a/tests/test_field_logic.gd
++++ b/tests/test_field_logic.gd
+@@ -11,8 +11,8 @@
+ 	_run("길 찾기", _test_path)
+ 	_run("조사: 채집·줍기·길 잃은 사람·귀환", _test_interact)
+ 	_run("열리지 않은 구역", _test_locked_zone)
+-	_run("시야·추격·부딪힘", _test_sight_and_chase)
+-	_run("필드 공격·기습", _test_field_attack)
++	_run("검은 숲 수풀 조우 구역", _test_forest_brush)
++	_run("보스: 한 자리에 서 있음", _test_boss)
+ 	_run("약한 적 즉시 처치", _test_instant_kill)
+ 	_run("수풀 조우", _test_brush)
+ 	_run("새벽·햇빛", _test_dawn)
+@@ -144,103 +144,121 @@
+ 	var day1 := _logic(_forest(), 1)
+ 	_check(not day1.can_walk(Vector2i(44, 32)), "1일 밤: 도적 야영지는 아직 막힘")
+ 	_check(day1.find_path(Vector2i(44, 32)).is_empty() or not day1.can_walk(Vector2i(44, 32)), "야영지로 가는 길 없음")
+-	_check(day1.enemies.all(func(e: FieldEnemy) -> bool: return e.zone_id == "forest_road"), "1일 밤 순찰은 숲길 늑대만 (%d무리)" % day1.enemies.size())
++	_check(day1.enemies.is_empty(), "1일 밤: 보이는 적 없음 (순찰 없앰, 수풀 조우로만)")
+ 	var day4 := _logic(_forest(), 4)
+ 	_check(day4.can_walk(Vector2i(44, 32)) and day4.can_walk(Vector2i(10, 33)), "4일 밤: 야영지·묘지 열림")
+ 	_check(not day4.can_walk(Vector2i(55, 31)), "들판 가는 길은 9일부터")
+ 
+ 
+-func _one_wolf(path: Array, start_facing: Vector2i) -> FieldLogic:
+-	var m := _empty_map(11, 11)
+-	var patrols: Array[Dictionary] = [{"id": "w", "group": "wolf", "path": path, "zone": "", "sight": 4}]
+-	m.patrols = patrols
+-	var logic := _logic(m)
+-	logic.enemies[0].facing = start_facing
+-	return logic
++## 수풀만 있는 세로 지도 (구역 하나, 조우 목록 encounters)
++func _brush_map(encounters: String, level: int = 6, height: int = 40) -> FieldMapData:
++	var m := _empty_map(3, height)
++	for y in height:
++		m.rows[y] = "\"\"\""
++	var zones: Array[Dictionary] = [{"id": "den", "name": "굴", "rect": Rect2i(0, 0, 3, height), "enemy_level": level, "unlock_day": 1,
++		"encounters": encounters}]
++	m.zones = zones
++	return m
+ 
+ 
+-func _test_sight_and_chase() -> void:
+-	var logic := _one_wolf([Vector2i(5, 2)], Vector2i(0, 1))
+-	var wolf: FieldEnemy = logic.enemies[0]
+-	logic.player = Vector2i(5, 6)
+-	_check(logic.sees_player(wolf), "정면 4칸: 보임")
+-	logic.player = Vector2i(5, 7)
+-	_check(not logic.sees_player(wolf), "5칸: 안 보임")
+-	logic.player = Vector2i(5, 0)
+-	_check(not logic.sees_player(wolf), "등 뒤: 안 보임")
+-	logic.player = Vector2i(8, 4)
+-	_check(not logic.sees_player(wolf), "옆으로 비켜 있으면 (90° 밖) 안 보임")
+-	logic.map.rows[4] = "TTTTTTTTTTT"
+-	logic.player = Vector2i(5, 5)
+-	_check(not logic.sees_player(wolf), "나무에 가리면 안 보임")
+-	logic.map.rows[4] = "..........."
+-	logic.map.rows[5] = "....\"\"\"...."
+-	logic.player = Vector2i(5, 5)
+-	_check(not logic.sees_player(wolf), "수풀 안에 있으면 안 보임")
+-	logic.map.rows[5] = "..........."
++## 위로 걸으면서 첫 조우까지 (최대 n칸). 걸은 칸 수
++func _walk_until_battle(logic: FieldLogic, requests: Array, n: int) -> int:
++	var steps: int = 0
++	while requests.is_empty() and steps < n and logic.try_move(Vector2i(0, -1)):
++		steps += 1
++	return steps
+ 
+-	var requests: Array = []
+-	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+-	logic.player = Vector2i(5, 6)
+-	for i in 30:
+-		logic.tick(0.1)
+-	_check(wolf.state == FieldEnemy.State.CHASE or not requests.is_empty(), "들키면 쫓아옴")
+-	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST, "부딪혀 오면 기습당함 (적 턴부터)")
+-	_check(logic.is_waiting_battle() and not logic.try_move(Vector2i(0, 1)), "전투로 넘어가는 동안 필드는 멈춤")
+-	logic.resolve_battle(BattleLogic.Result.VICTORY)
+-	_check(not wolf.alive and logic.minutes == 30, "이기면 그 무리는 사라지고 30분")
++
++func _test_forest_brush() -> void:
++	var m := _forest()
++	# 예전 순찰 무리가 있던 구역마다 수풀이 있고 조우 목록이 있음 (2026-12-04)
++	var brush_count: Dictionary = {}
++	for y in m.rows.size():
++		for x in m.rows[y].length():
++			if m.rows[y][x] == "\"":
++				var zone_id: String = m.zone_at(Vector2i(x, y)).get("id", "")
++				brush_count[zone_id] = brush_count.get(zone_id, 0) + 1
++	for zone in m.zones:
++		if zone.id == "field_road":
++			continue
++		_check(brush_count.get(zone.id, 0) > 0 and zone.encounters != "", "%s: 수풀 %d칸, 조우 %s" % [zone.name, brush_count.get(zone.id, 0), zone.encounters])
++	_check(m.bosses.size() == 1 and m.bosses[0].id == "ash_fang", "보이는 적은 보스(잿빛 송곳니)만")
++	var rules: FieldRules = load("res://data/field/rules.tres")
++	_check(rules.brush_steps == 4 and is_equal_approx(rules.brush_chance, 0.3), "수풀: 4칸마다 30% (2026-12-04, 15%의 2배)")
++	# 성에서 갈림길까지 걸으면 숲길 수풀을 지나감 (1일 밤에도 전투가 있게)
++	var day1 := _logic(m, 1)
++	var road: Array[Vector2i] = day1.find_path(Vector2i(30, 30))
++	var in_brush: int = road.filter(func(p: Vector2i) -> bool: return day1.in_brush(p)).size()
++	_check(in_brush >= 4, "성 → 갈림길 %d칸 중 수풀 %d칸" % [road.size(), in_brush])
+ 
+ 
+-func _test_field_attack() -> void:
+-	var logic := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
++func _test_boss() -> void:
++	var m := _forest()
++	_check(_logic(m, 7).enemies.is_empty(), "7일 밤: 보스 없음")
++	var logic := _logic(m, 8)
++	_check(logic.enemies.size() == 1 and logic.enemies[0].pos == Vector2i(31, 6), "8일 밤(보름달): 늑대 굴 안쪽 (31, 6)에 보스")
++	var boss: FieldEnemy = logic.enemies[0]
++	_check(boss.leader_id() == "ash_fang", "화면에는 잿빛 송곳니 모양")
++	logic.tick(30.0)
++	_check(boss.pos == Vector2i(31, 6), "시간이 흘러도 움직이지 않음")
++	logic.player = Vector2i(31, 8)
++	_check(not logic.try_move(Vector2i(0, -1)) and logic.player == Vector2i(31, 8), "보스 칸으로는 못 들어감")
+ 	var requests: Array = []
+ 	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+-	logic.player = Vector2i(5, 4)  # 늑대 등 뒤 (늑대는 아래를 봄)
+-	logic.facing = Vector2i(0, 1)
+-	_check(logic.is_behind(logic.enemies[0]), "늑대 등 뒤")
+-	logic.field_attack()
+-	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.AMBUSH, "등 뒤 필드 공격 = 기습 성공")
+-	_check(requests[0].enemies == ["wolf"] and requests[0].enemy_level == 1, "전투 구성: 늑대 1, 적 레벨 1")
+-
+-	var front := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
+-	var front_requests: Array = []
+-	front.battle_requested.connect(func(r: Dictionary) -> void: front_requests.append(r))
+-	front.player = Vector2i(5, 6)
+-	front.facing = Vector2i(0, -1)
+-	front.field_attack()
+-	_check(front_requests.size() == 1 and front_requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "앞에서 공격 = 선제")
+-	front.resolve_battle(BattleLogic.Result.FLED)
+-	_check(front.enemies[0].alive and front.minutes == 10 and front.enemies[0].calm_timer > 0.0, "도망: 적은 남고 10분, 잠깐 안 덤빔")
++	logic.player = Vector2i(31, 7)
++	logic.facing = Vector2i(0, -1)
++	var options: Array[Dictionary] = logic.interact_options()
++	_check(options.size() == 1 and options[0].id == "fight", "보스 앞에서 조사: '%s'" % options[0].label)
++	logic.interact()
++	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "조사하면 전투, 아군 턴부터")
++	_check(requests[0].enemies == ["wolf", "ash_fang", "wolf"] and requests[0].enemy_level == 4, "전투 구성: 늑대·잿빛 송곳니·늑대, 적 레벨 4")
++	_check(logic.is_waiting_battle() and not logic.try_move(Vector2i(0, 1)), "전투로 넘어가는 동안 필드는 멈춤")
++	logic.resolve_battle(BattleLogic.Result.FLED)
++	_check(boss.alive and logic.minutes == 10, "도망: 보스는 그 자리에 남고 10분")
++	logic.interact()
++	logic.resolve_battle(BattleLogic.Result.VICTORY)
++	_check(not boss.alive and logic.minutes == 40, "이기면 보스는 사라지고 30분")
+ 
+ 
+ func _test_instant_kill() -> void:
+-	var logic := _one_wolf([Vector2i(5, 5)], Vector2i(0, 1))
++	var logic := _logic(_brush_map("wolf", 1))
+ 	logic.party_level = 6.0
+ 	var requests: Array = []
+ 	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+-	logic.player = Vector2i(5, 6)
+-	logic.facing = Vector2i(0, -1)
+-	logic.field_attack()
+-	_check(requests.is_empty() and not logic.enemies[0].alive, "파티 평균 6, 늑대 레벨 1 → 한 방에 처치 (전투 없음)")
+-	_check(logic.minutes == 5 and logic.loot.get("exp") == 4 and logic.loot.get("blood") == 3, "5분, 경험치 절반(4), 피 그대로(3)")
++	var steps: int = _walk_until_battle(logic, requests, 39)
++	_check(requests.is_empty() and logic.loot.get("exp", 0) > 0, "파티 평균 6, 수풀 늑대 레벨 1 → 전투 없이 한 방에 처치")
++	var kills: int = logic.loot.get("exp", 0) / 4
++	_check(kills > 0 and logic.minutes == steps * 3 + kills * 5 and logic.loot.get("blood") == kills * 3,
++		"한 번에 5분, 경험치 절반(4), 피 그대로(3) × %d번" % kills)
++
++	var elite := _logic(_brush_map("wolf|sigil_wolf", 1))
++	elite.party_level = 6.0
++	var elite_requests: Array = []
++	elite.battle_requested.connect(func(r: Dictionary) -> void: elite_requests.append(r))
++	_walk_until_battle(elite, elite_requests, 39)
++	_check(elite_requests.size() == 1 and elite_requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST, "정예가 섞이면 즉시 처치 없음, 적 턴부터")
+ 
+ 
+ func _test_brush() -> void:
+-	var m := _empty_map(3, 40)
+-	for y in 40:
+-		m.rows[y] = "\"\"\""
+-	var zones: Array[Dictionary] = [{"id": "den", "name": "굴", "rect": Rect2i(0, 0, 3, 40), "enemy_level": 6, "unlock_day": 1,
+-		"encounters": "wolf|wolf"}]
+-	m.zones = zones
+-	var logic := _logic(m)
++	var logic := _logic(_brush_map("wolf|wolf"))
+ 	var requests: Array = []
+ 	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+-	var steps: int = 0
+-	while requests.is_empty() and steps < 39:
+-		logic.try_move(Vector2i(0, -1))
+-		steps += 1
++	var steps: int = _walk_until_battle(logic, requests, 39)
+ 	_check(not requests.is_empty() and steps % 4 == 0, "수풀: 4칸마다 확률로 조우 (%d칸째)" % steps)
+ 	_check(requests[0].enemies == ["wolf", "wolf"] and requests[0].enemy_level == 6, "구역의 조우 목록과 적 레벨")
++	_check(requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "보통 무리는 아군 턴부터")
++
++	# 평균: 수풀 몇 칸에 한 번 만나나 (30%면 4 / 0.3 ≈ 13칸)
++	var battles: Array = []
++	var avg := _logic(_brush_map("wolf", 6, 2001))
++	avg.rng.seed = 7
++	avg.battle_requested.connect(func(r: Dictionary) -> void: battles.append(r))
++	for i in 2000:
++		avg.try_move(Vector2i(0, -1))
++		if avg.is_waiting_battle():
++			avg.resolve_battle(BattleLogic.Result.VICTORY)
++	var per: float = 2000.0 / maxi(battles.size(), 1)
++	_check(per > 10.0 and per < 17.0, "평균 %.1f칸에 한 번 조우 (2000칸에 %d번)" % [per, battles.size()])
+ 
+ 
+ func _test_dawn() -> void:
+@@ -299,18 +317,19 @@
+ 
+ 
+ func _test_lord_abilities() -> void:
+-	var logic := _one_wolf([Vector2i(5, 2)], Vector2i(0, 1))
+-	var wolf: FieldEnemy = logic.enemies[0]
+-	logic.player = Vector2i(5, 5)
+-	_check(logic.sees_player(wolf), "정면: 보임")
++	var logic := _logic(_brush_map("wolf|wolf", 6, 120))
++	var requests: Array = []
++	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+ 	logic.use_ability(1)
+-	_check(not logic.sees_player(wolf) and logic.lord_hp_cost_pct == 3, "어둠 걸음: 안 보임, 최대 HP 3%")
++	_check(logic.lord_hp_cost_pct == 3 and logic.dark_walk_timer > 0.0, "어둠 걸음: 최대 HP 3%")
++	var quiet: int = _walk_until_battle(logic, requests, 40)
++	_check(requests.is_empty() and quiet == 40, "어둠 걸음 동안 수풀 40칸을 걸어도 조우 없음")
+ 	_check(logic.use_ability(1).contains("초 뒤"), "재사용 대기 중엔 못 씀")
+ 	logic.tick(5.1)
+-	_check(logic.sees_player(wolf) or wolf.state == FieldEnemy.State.CHASE, "5초 뒤 다시 보임")
+-	if logic.is_waiting_battle():
+-		logic.resolve_battle(BattleLogic.Result.FLED)  # 부딪혀 온 전투는 도망친 것으로
+-	logic.player = Vector2i(5, 0)  # 등 뒤로 비켜서
++	_check(logic.dark_walk_timer == 0.0, "5초 뒤 끝남")
++	_walk_until_battle(logic, requests, 79)
++	_check(not requests.is_empty(), "끝나면 다시 수풀 조우")
++	logic.resolve_battle(BattleLogic.Result.VICTORY)
+ 	logic.tick(25.0)
+ 	_check(logic.dark_walk_cooldown == 0.0, "30초 뒤 다시 쓸 수 있음")
+ 
+@@ -357,7 +376,7 @@
+ 	scout.player = Vector2i(11, 13)
+ 	scout.facing = Vector2i(0, -1)
+ 	scout.interact("ability")
+-	_check(scout.scouted and scout.is_revealed("hidden_2"), "리라 멀리 보기: 숨은 물건이 모두 보이고 지도에 적 표시")
++	_check(scout.scouted and scout.is_revealed("hidden_2"), "리라 멀리 보기: 숨은 물건이 모두 보이고 지도에 보스 표시")
+ 
+ 	var tower := _logic(m, 4)
+ 	tower.player = Vector2i(6, 5)
+--- a/tools/make_black_forest.py
++++ b/tools/make_black_forest.py
+@@ -1,7 +1,7 @@
+ """검은 숲 지도 만들기 (field-map-01.md) → data/field/black_forest.tres
+ 
+ 실행: python tools/make_black_forest.py   (프로젝트 폴더에서)
+-글자 지도를 사각형·길로 깔고, 구역·지점·순찰을 붙여 FieldMapData 리소스로 쓴다.
++글자 지도를 사각형·길로 깔고, 구역·지점·보스를 붙여 FieldMapData 리소스로 쓴다.
+ 만든 뒤 data/field/black_forest.tres를 손으로 고쳐도 된다 (다시 돌리면 덮어씀).
+ 
+ 칸 글자: . 길·땅  " 수풀  T 나무  # 벽·건물  ~ 물  = 다리
+@@ -77,18 +77,51 @@
+ fill(3, 1, 9, 6, '.')
+ fill(5, 2, 7, 3, '#')               # 탑
+ 
++# ── 풀숲 (2026-12-04: 순찰 적을 없애고 구역마다 풀숲 조우로) ─────────
++# 지점(채집·줍기)이 풀숲 안에 있으면 그걸 줍기 위해 풀숲을 지나가야 한다. 동료 능력 지점·박쥐 지점은 피함
++def brush(x0, y0, x1, y1):
++    for y in range(y0, y1 + 1):
++        for x in range(x0, x1 + 1):
++            if grid[y][x] == '.':
++                grid[y][x] = '"'
++
++
++# 숲길: 공터 양옆 (가운데 길은 그대로), 북쪽으로 가는 길 한 토막, 갈림길 서·동쪽
++brush(24, 40, 28, 44)
++brush(32, 40, 36, 44)
++brush(29, 34, 31, 38)
++brush(25, 28, 28, 33)
++brush(32, 32, 35, 33)
++# 도적 야영지: 서쪽 울타리 길과 남쪽 (안쪽 천막 앞마당은 그대로)
++brush(39, 24, 40, 38)
++brush(41, 36, 50, 38)
++# 무너진 예배당: 건물 앞 마당 두 줄
++brush(5, 19, 17, 20)
++# 묘지 야영지: 북쪽·남쪽 무덤 줄
++brush(4, 30, 16, 31)
++brush(4, 39, 16, 40)
++# 박쥐 탑: 탑 앞과 탑으로 가는 길 한 토막
++brush(3, 5, 9, 6)
++brush(12, 7, 17, 9)
++
+ rows = [''.join(r) for r in grid]
+ 
+ # ── 구역 (field-map-01.md 2장) ─────────────────────────
+ # rect = (x, y, w, h). enemy_level은 enemies.md 2-1 (밸런스 1차 결과를 출발점으로)
++# encounters: 풀숲 조우 후보 (";"로 후보, "|"로 한 무리). 2026-12-04 옛 순찰 무리를 그대로 옮김 (같은 무리가 여럿이면 후보도 여러 번 = 더 자주)
+ zones = [
+-    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=1, encounters=''),
+-    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=2, encounters=''),
+-    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=3, encounters=''),
+-    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=4, encounters=''),
++    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=1,
++         encounters='wolf;wolf|wolf;wolf|wolf'),
++    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=2,
++         encounters='bandit|bandit_archer;bandit|bandit'),
++    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=3,
++         encounters='bandit|priest'),
++    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=4,
++         encounters='silver_monk|priest;silver_monk'),
+     dict(id='wolf_den', name='늑대 굴', rect=(20, 1, 23, 20), enemy_level=6, unlock_day=4,
+          encounters='wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf'),
+-    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4, encounters=''),
++    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4,
++         encounters='wolf|wolf'),
+     dict(id='field_road', name='들판 가는 길', rect=(52, 28, 8, 7), enemy_level=1, unlock_day=9, encounters=''),
+ ]
+ 
+@@ -133,19 +166,11 @@
+          companion='mage', label='마법 장벽 해제', effect='none', text='빛나는 문양이 지하로 가는 길을 막고 있다. (3단계 이후)'),
+ ]
+ 
+-# ── 순찰 (field-map-01.md 3장) ─────────────────────────
+-patrols = [
+-    dict(id='wolves_a', group='wolf', path=[(25, 41), (35, 41)], zone='forest_road', sight=4),
+-    dict(id='wolves_b', group='wolf|wolf', path=[(29, 34), (29, 46)], zone='forest_road', sight=4),
+-    dict(id='wolves_c', group='wolf|wolf', path=[(26, 30), (34, 30)], zone='forest_road', sight=4),
+-    dict(id='camp_bandits', group='bandit|bandit_archer', path=[(39, 26), (39, 37), (49, 37)], zone='bandit_camp', sight=4),
+-    dict(id='camp_inside', group='bandit|bandit', path=[(44, 31), (44, 35)], zone='bandit_camp', sight=4),
+-    dict(id='chapel_guard', group='bandit|priest', path=[(6, 19), (16, 19)], zone='chapel', sight=4),
+-    dict(id='monks_a', group='silver_monk|priest', path=[(5, 31), (15, 31)], zone='graveyard', sight=4),
+-    dict(id='monks_b', group='silver_monk', path=[(15, 39), (5, 39)], zone='graveyard', sight=4),
+-    dict(id='tower_wolves', group='wolf|wolf', path=[(4, 6), (8, 6)], zone='bat_tower', sight=4),
++# ── 보스 (field-map-01.md 3장) ─────────────────────────
++# 순찰 적은 2026-12-04에 없앰. 보스만 정해진 자리에 서 있고, 앞에서 조사하면 전투
++bosses = [
+     # 보름달 밤에만: 늑대 굴 가장 안쪽 (enemies.md, 적 레벨은 밸런스 1차의 4)
+-    dict(id='ash_fang', group='wolf|ash_fang|wolf', path=[(31, 6)], zone='wolf_den', sight=3, days=[8], level=4),
++    dict(id='ash_fang', group='wolf|ash_fang|wolf', pos=(31, 6), zone='wolf_den', days=[8], level=4),
+ ]
+ 
+ 
+@@ -187,7 +212,7 @@
+     'start = %s' % v2((30, 50)),
+     'zones = ' + dict_list(zones),
+     'points = ' + dict_list(points),
+-    'patrols = ' + dict_list(patrols),
++    'bosses = ' + dict_list(bosses),
+ ]
+ out = os.path.join(ROOT, 'data', 'field', 'black_forest.tres')
+ os.makedirs(os.path.dirname(out), exist_ok=True)

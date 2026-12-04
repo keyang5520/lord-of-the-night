@@ -2,26 +2,29 @@ class_name TerritoryRules
 extends Resource
 ## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
 
-@export_group("시작 (임시값, economy.md 1일 주민 14 기준)")
-@export var start_residents: int = 14
+@export_group("시작 (하인 2명: residents.md 1장, 나머지 임시값)")
+@export var start_residents: int = 2
 @export var start_gold: int = 60
-@export var start_material: int = 40
+## 건설 재료 (resources.md 7장, 2026-12-04 임시: 자재 40 → 나무 30 · 돌 15 · 철 0)
+@export var start_wood: int = 30
+@export var start_stone: int = 15
+@export var start_iron: int = 0
 @export var start_food: int = 30
 @export var start_blood: int = 20
 @export var start_happiness: int = 50
 @export var start_fear: int = 0
 
-## 시작 재료 (임시값): 볼크가 가진 고철 = 철광석 4 (equipment.md 6장 "1단계는 볼크의 고철로 대체")
-@export var start_items: Dictionary = {"iron_ore": 4}
+## 시작 재료 아이템 (철광석은 2026-12-04 자원 "철"로 올라감 → start_iron)
+@export var start_items: Dictionary = {}
 
 @export_group("땅")
-## 개간 비용 (금화)과 얻는 자재 (economy.md: 숲 +3, 바위 +5)
+## 개간 비용 (금화)과 돌아오는 재료 (day-play.md 9-3: 숲 나무 +3, 바위 돌 +5)
 @export var clear_forest_gold: int = 5
 @export var clear_rock_gold: int = 10
-@export var clear_forest_material: int = 3
-@export var clear_rock_material: int = 5
-## 바위 개간 때 철광석 1개 확률 (day-play.md 9-3)
-@export var clear_rock_ore_chance: float = 0.2
+@export var clear_forest_wood: int = 3
+@export var clear_rock_stone: int = 5
+## 바위 개간 때 철 +1 확률 (day-play.md 9-3)
+@export var clear_rock_iron_chance: float = 0.2
 ## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
@@ -36,17 +39,161 @@ extends Resource
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
 @export var food_per_companion: float = 1.0
-## 행복 50 이상이면 매일 +2명 (주거지 수용량까지), 30 이하면 매일 -2명
+## 포로 1명당 하루 식량 (dungeon.md 2장)
+@export var food_per_prisoner: float = 0.5
+## 행복(하인 기분 평균) 50 이상이면 매일 이주민 +2명 (주거지 수용량까지)
 @export var migrate_happiness: int = 50
 @export var migrate_per_day: int = 2
-@export var leave_happiness: int = 30
-@export var leave_per_day: int = 2
-## 식량 부족: 행복 -10/일, 3일 연속이면 주민 이탈
-@export var hunger_happiness: int = 10
+## 식량 부족 3일 연속이면 기분 나쁜 하인 2명이 떠남 (territory.md 6장)
 @export var hunger_leave_days: int = 3
-## 행복 70 이상이면 생산 +10%
-@export var happy_bonus_threshold: int = 70
-@export var happy_production_bonus: float = 0.1
+@export var leave_per_day: int = 2
+
+@export_group("하인 (residents.md, 2026-12-04)")
+## 기분 = 기본 50 + 이유들. 15↓가 3일 연속이면 그 하인이 떠남 (공포 60↑이면 못 떠남)
+@export var mood_base: int = 50
+@export var leave_mood: int = 15
+@export var leave_days: int = 3
+@export var leave_blocked_fear: int = 60
+## 기분 이유 값 (residents.md 4장 표)
+@export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
+	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
+	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
+	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3}
+## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
+@export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
+	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3}
+## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+@export var castle_radius: float = 6.0
+@export var castle_fear: int = 5
+@export var canteen_radius: float = 8.0
+@export var gallows_radius: float = 6.0
+@export var plaza_radius: float = 8.0
+## 기분·공포·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 공포 80↑ −10%, 부지런함 ±10%
+@export var mood_high: int = 80
+@export var mood_low: int = 30
+@export var eff_mood_high: float = 0.1
+@export var eff_mood_low: float = -0.2
+@export var eff_anemia: float = -0.2
+@export var fear_freeze: int = 80
+@export var eff_fear_freeze: float = -0.1
+@export var eff_diligent: float = 0.1
+## 필요 막대: 배부름 70↑ / 수면 부족 20↓ / 빈혈 50↓ / 심한 빈혈 25↓ (일 못 함)
+@export var fed_threshold: int = 70
+@export var tired_threshold: int = 20
+## 낮·밤 근무와 수면 (residents.md 7-1): 근무 −40, 자면 +50 (집) · +35 (성 아랫마을 움막), 게으름 +10.
+## 수면 20↓ 효율 −30%·기분 −8, 0이면 다음 근무 못 함. 밤 근무 산출 = 낮의 절반, 효율 −10%
+@export var sleep_work: int = 40
+@export var sleep_home: int = 50
+@export var sleep_hut: int = 35
+@export var sleep_lazy: int = 10
+@export var eff_tired: float = -0.3
+@export var night_output: float = 0.5
+@export var night_eff: float = -0.1
+@export var anemia_threshold: int = 50
+@export var severe_anemia_threshold: int = 25
+## 건물 일손: 생산 건물 하나에 하인 몇 명까지 (residents.md 7장, 임시값)
+@export var hands_per_building: int = 3
+## 기분 30↓인 앙숙끼리 다툼 확률 (하루, 임시값)
+@export var fight_chance: float = 0.2
+
+@export_group("헌혈 (residents.md 5장)")
+## 혈창고 1개 = 하루 헌혈 자리 5명 (효율로 늘어남)
+@export var donation_slots: int = 5
+## 헌혈 1번: 피 1 × 피 맛 × (1 + 그 하인 공포%), 혈액량 −30
+@export var donation_blood: float = 1.0
+@export var donation_cost: int = 30
+## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
+@export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
+@export var squeeze_fear: int = 2
+## 혈액량 회복 하루 +10 (식당에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
+@export var blood_regen: int = 10
+@export var blood_regen_canteen: int = 15
+@export var blood_regen_trait: int = 5
+## 피 맛 배율과 나올 확률 (%) — 귀한 피 약 5%
+@export var taste_mult: Dictionary = {"thin": 0.7, "normal": 1.0, "rich": 1.3, "rare": 1.5}
+@export var taste_weights: Dictionary = {"thin": 20, "normal": 55, "rich": 20, "rare": 5}
+
+@export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
+## 하루 피: 영주 3 · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음
+@export var meal_lord: int = 3
+@export var meal_kin: int = 5
+@export var meal_ghoul: int = 1
+## 영주가 굶으면 그날 밤 최대 HP −15%
+@export var lord_hunger_hp_pct: int = 15
+## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 하인 건강 −10 → 쓰러짐
+@export var ghoul_cost: int = 20
+@export var ghouls_per_stage: int = 5
+@export var ghoul_rampage_days: int = 3
+@export var ghoul_rampage_damage: int = 10
+## 혈족: 피 100 (강제 150, 충성 70 미만), 영지 단계만큼. 영주 최대 HP −10% (다음 밤)
+@export var kin_cost: int = 100
+@export var kin_forced_cost: int = 150
+@export var kin_loyalty: int = 70
+@export var kin_hp_pct: int = 10
+## 혈족 전투: 최대 HP +20%, 공격력 +15%, 흡혈 10%
+@export var kin_hp_bonus: float = 0.2
+@export var kin_atk_bonus: float = 0.15
+@export var kin_drain: int = 10
+## 의식 한 번에 구울 최대 3명, 후보 3명 (충성 60↑ 또는 공포 70↑ 하인 · 포로 · 노예 출신)
+@export var oath_ghoul_max: int = 3
+@export var oath_candidates: int = 3
+@export var ghoul_loyalty: int = 60
+@export var ghoul_fear: int = 70
+## 보름 (8일 주기, day-cycle.md 4장)
+@export var full_moon_every: int = 8
+
+@export_group("지하 감옥 (dungeon.md)")
+## 칸 3 (승급마다 +2), 탈옥 5% (군사시설·가렛 1%)
+@export var prison_cells: int = 3
+@export var prison_cells_per_stage: int = 2
+@export var escape_chance: float = 0.05
+@export var escape_chance_guarded: float = 0.01
+## 포로가 되지 않는 적 (영입 대상)
+@export var prisoner_excluded: PackedStringArray = ["bandit_accountant"]
+## 몸값 (금화): 적 id → 값
+@export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80}
+## 헌혈 피 2 / 건강 −20, 처형 피 +10 (하인 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
+@export var prisoner_donate_blood: int = 2
+@export var prisoner_donate_health: int = 20
+@export var execute_blood: int = 10
+@export var execute_fear: int = 3
+@export var full_prison_blood: int = 5
+@export var interrogations: int = 3
+## 설득 성공 = 40% + 영지 공포 × 0.3%. 실패하면 그날 탈옥 확률 ×2
+@export var persuade_base: float = 0.4
+@export var persuade_per_fear: float = 0.003
+## 설득·몸값 외 신앙형 동료 충성 −3 (처형)
+@export var faith_execute_loyalty: int = -3
+
+@export_group("알현 (audience.md)")
+## 새벽에 1~2명, 같은 하인은 5일에 한 번
+@export var petitions_max: int = 2
+@export var petition_cooldown: int = 5
+
+@export_group("승급 의식 (buildings.md 3장)")
+## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 하인 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 하인 30 → 20, 100 → 70
+@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "gold": 0, "boss": true}, {"residents": 70, "blood": 200, "gold": 300, "boss": true}]
+
+@export_group("장날 (merchant.md)")
+@export var market_days: PackedInt32Array = [4, 12, 20, 28]
+## 건설 재료 묶음: 나무 20 (30) · 돌 20 (40) · 철 5 (50)
+@export var market_bundles: Array[Dictionary] = [{"key": "wood", "amount": 20, "price": 30}, {"key": "stone", "amount": 20, "price": 40}, {"key": "iron", "amount": 5, "price": 50}]
+## 밤 재료 1종 2개 (40~60)
+@export var market_night_items: PackedStringArray = ["silver_shard", "frost_crystal", "powder"]
+## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3)
+@export var slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
+@export var slave_stage: Dictionary = {"human": 1, "dwarf": 2, "werewolf": 3}
+## 포로를 팔면 (금화)
+@export var prisoner_sale: Dictionary = {"bandit": 25, "bandit_archer": 25, "priest": 45, "silver_monk": 55, "dwarf": 100}
+## 장비 2개 (그 단계 + 1등급) 값 80~200
+@export var market_gear_price: Vector2i = Vector2i(80, 200)
+## 귀중품은 정가 +20%, 남는 밤 재료는 정가 50%
+@export var valuable_sell_mult: float = 1.2
+@export var material_sell_mult: float = 0.5
+## 흥정: 핀치가 영지에 있으면 −15%, 영지 공포 60↑ −20%
+@export var haggle_finch: float = 0.15
+@export var haggle_fear: float = 0.2
+@export var haggle_fear_threshold: int = 60
 ## 피 상한: 기본 50 + 혈창고당 100
 @export var blood_cap_base: int = 50
 @export var blood_cap_per_bank: int = 100
@@ -59,14 +206,20 @@ extends Resource
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.5
-## 채집 구역: 일꾼 1명이 하루에 얻는 것 (숲 자재 2, 바위 자재 1 + 철광석 10%, 약초밭 약초 1, 버섯 동굴 버섯 1)
-@export var gather_forest_material: int = 2
-@export var gather_rock_material: int = 1
-@export var gather_rock_ore_chance: float = 0.1
+## 채집 구역: 일꾼 1명이 하루에 얻는 것 (숲 나무 2, 바위 돌 1 + 철 10%, 약초밭 약초 1, 버섯 동굴 버섯 1)
+@export var gather_forest_wood: int = 2
+@export var gather_rock_stone: int = 1
+@export var gather_rock_iron_chance: float = 0.1
 @export var gather_herb: int = 1
 @export var gather_mushroom: int = 1
 ## 공포 N↑이면 버섯 동굴에서 피버섯 (피 +2)
 @export var blood_mushroom_fear: int = 60
+## 벌목장 하루 나무, 채석장 하루 돌 + 철 확률 (buildings.md 2단계, 2026-12-04)
+@export var lumber_yard_wood: int = 10
+## 벌목장이 숲 칸에 붙어 있으면 +20% (buildings.md 2장)
+@export var lumber_forest_bonus: float = 0.2
+@export var quarry_stone: int = 8
+@export var quarry_iron_chance: float = 0.1
 
 @export_group("대장간 (equipment.md, buildings.md 7-2)")
 ## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p

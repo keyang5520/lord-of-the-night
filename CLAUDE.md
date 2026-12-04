@@ -6,6 +6,7 @@
 
 | 문서 | 내용 |
 | --- | --- |
+| `docs/change-requests.md` | **구현 요청 목록** (기획 대화에서 바뀐 것 → 코드에 반영할 일). 구현을 시작할 때 먼저 볼 것 |
 | `docs/game-plan.md` | **통합 기획안 (A~I 전부).** 정한 것 요약 + 진행 상태. 먼저 읽을 것 |
 | `docs/planning-guide.md` | 기획 체크리스트 + **통합 구현 체크리스트** (맨 아래) |
 | `docs/design.md` | 전체 개요(초기 구상). 큰 방향이 필요할 때만 읽을 것 |
@@ -20,7 +21,7 @@
 | `docs/systems/enemies.md` | 1막 적 24종, 보스 스킬, 적 AI, 적 의도 표시 |
 | `docs/systems/effects.md` | 효과 사전: 카드·적 스킬을 만드는 부품, 발동 조건 |
 | `docs/story/act1.md` | 1막 줄거리, 라이벌 영주 |
-| `docs/systems/resources.md` | 자원 4종(피·금화·자재·식량) + 마력 용량, 얻는 곳·쓰는 곳, 피 상한 |
+| `docs/systems/resources.md` | 자원 6종(피·금화·나무·돌·철·식량) + 마력 용량, 얻는 곳·쓰는 곳, 피 상한, 뱀파이어 식사 (2026-12-04) |
 | `docs/systems/cards.md` | 특성화 카드 장착·획득·태그 보너스 |
 | `docs/systems/bloodlines.md` | 혈통 선택, 피의 권능(확정), 밤의 마도(보류) |
 | `docs/systems/companions.md` | 동료 적성(전투/영지), 피로도와 영지 효율 |
@@ -28,11 +29,14 @@
 | `docs/systems/items.md` | 아이템 종류, 소지 규칙, 얻는 곳 |
 | `docs/systems/equipment.md` | 장비 칸·무기군·재질·등급·강화 확률·속성 |
 | `docs/systems/controls.md` | 조작 v0.2: 마우스만으로도 전부, 키보드 단축키, 패드, InputMap 액션 이름 |
-| `docs/systems/field-play.md` | 필드 플레이: 직접 이동·필드 공격·기습·영주/동료 필드 능력·지역 고르기 |
+| `docs/systems/field-play.md` | 필드 플레이: 직접 이동·풀숲 조우·고정 보스·영주/동료 필드 능력·지역 고르기 (2026-12-04 순찰·필드 공격·기습 없앰) |
 | `docs/systems/field-map-01.md` · `02` · `03` | 지역 3곳: 검은 숲 / 들판·마을 유적 / 광산·요새 |
 | `docs/systems/buildings.md` | 1막 건물 18종, 건물별 기능·대성공, 분지, 업그레이드 |
 | `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판 |
 | `docs/systems/day-events.md` | 낮 사건 20 + 중대 사건 4, 집사 지침 |
+| `docs/systems/residents.md` | 하인(영지 주민) 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도 (2026-12-04) |
+| `docs/systems/thralls.md` | 권속: 보름 피의 서약, 구울(일꾼)·혈족(동료) (2026-12-04) |
+| `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지: 긴장도, 사신, 보복 공격, 방어 전투 |
 | `docs/systems/card-list.md` | 특성화 카드 40장, 시너지 고리 5개 |
 | `docs/systems/economy.md` | 밸런스: 32일 수입·지출·레벨·난이도 곡선 (`docs/sim/`) |
@@ -78,7 +82,7 @@
 | 단계 | 만들 것 | 확인할 것 |
 | --- | --- | --- |
 | 1. 전투 | 전열 3칸 + 후열 2칸 턴제, 영주 + 동료 2명 vs 적 3종, 피의 권능 혈통 | 전투 자체가 재밌는가 |
-| 2. 필드 | 쿼터뷰 맵 1개, 이동, 보이는 적 + 랜덤 구역 조우 → 전투 전환, 밤 시간 제한과 귀환 | 탐색 → 전투 흐름이 자연스러운가 |
+| 2. 필드 | 쿼터뷰 맵 1개, 이동, 풀숲(랜덤 구역) 조우 + 고정 보스 → 전투 전환, 밤 시간 제한과 귀환 | 탐색 → 전투 흐름이 자연스러운가 |
 | 3. 영지 | 분지 1개, 건물 5종, 자원 3종, 건물당 인재 1명 배치 | 짓고 배치하는 게 재밌는가 |
 | 4. 연결 | 밤 → 낮 하루 순환, 특성화 카드 10장, 저장(영지 수동 + 출발 시 자동) | "한 판 더"가 되는가 |
 | 5. 테스트 | 친구 플레이테스트 | 어디서 지루하고 어디서 웃는가 |
@@ -124,7 +128,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 필드: `res://tests/test_field_logic.gd` · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_field_click.gd` (밸런스 숫자: `res://tests/balance_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 필드: `res://tests/test_field_logic.gd` · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_field_click.gd` (밸런스 숫자: `res://tests/balance_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## 에이전트 (`.claude/agents/`)
 
@@ -140,6 +144,8 @@ tests/       화면 없이 돌리는 로직 테스트
 - reviewer·playtester·writer는 사용량을 아끼려고 가벼운 모델(sonnet)로 설정돼 있음
 
 ## 작업 방식
+
+- **기획은 채팅(docs/ md만), 구현은 Claude Code.** 기획에서 바뀐 것은 `docs/change-requests.md`에 요청으로 쌓이고, 구현하면 그 파일의 상태를 ✅로 바꾸고 구현 메모를 남길 것
 
 - 한 번에 작게. 매 단계가 끝나면 에디터에서 F5로 실행되는 상태를 유지
 - 작업이 끝나면 무엇을 확인하면 되는지(어떤 씬을 실행하고 뭘 눌러보면 되는지) 알려줄 것

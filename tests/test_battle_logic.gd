@@ -688,7 +688,7 @@ func _test_subdue() -> void:
 	_check(not bandit.is_active() and logic.get_subdued_enemies() == [bandit], "제압됨")
 	wolf.hp = 0
 	_check(logic.get_result() == BattleLogic.Result.VICTORY, "제압도 승리 조건에 포함")
-	_check(logic.get_reward_blood() == 15, "제압한 적도 보상")
+	_check(logic.get_reward_blood() == 0 and logic.get_reward_exp() >= 0, "제압한 적은 포로라 전리품 없음 (dungeon.md 1장)")
 
 
 func _test_flee() -> void:
@@ -1043,7 +1043,7 @@ func _test_other_data() -> void:
 	var tithe: CardData = load("res://data/cards/tithe_box.tres")
 	_check(tithe != null and tithe.kind == CardData.Kind.DAY and tithe.tags.has("blood"), "헌금함: 낮 카드, blood 태그")
 	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")
-	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("iron_ore") == 2, "철 칼: 무기, 공격 +3, 철광석 2")
+	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("iron") == 2, "철 칼: 무기, 공격 +3, 철 2")
 	var potion: ItemData = load("res://data/items/potion_small.tres")
 	var flask: ItemData = load("res://data/items/fire_flask.tres")
 	var hide: ItemData = load("res://data/items/hide.tres")

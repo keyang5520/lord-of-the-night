@@ -18,6 +18,7 @@ job = "buffer"
 gear_options = PackedStringArray()
 territory_aptitude = "S"
 start_loyalty = 40
+loyalty_type = "ambition"
 hp_per_level = 5
 atk_per_level = 1
 def_per_level = 0.3333333333333333

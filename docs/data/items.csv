@@ -9,7 +9,6 @@ bat_whistle,박쥐 피리,consumable,field,0,self,return_home,0,80,false,즉시 
 stimulant,각성제,consumable,field,0,ally_single,fatigue_minus,20,35,false,피로 -20. 다음 날 피로 +10
 hide,가죽,material,territory,0,,,,4,true,장비 제작
 meat,고기,material,territory,0,,,,2,true,귀환 시 식량 3으로 자동 변환. 자원 바에 안 나옴
-iron_ore,철광석,material,territory,0,,,,6,false,장비 제작
 silver_shard,은 조각,material,territory,0,,,,12,false,영주가 맨손으로 들면 HP -1 (블랙유머)
 temper_stone,강화석,upgrade,smithy,0,,equip_upgrade,1,50,false,장비 +1
 ember_core,잔불의 핵,upgrade,smithy,0,,add_element_fire,0,120,false,장비에 화염 속성
@@ -27,7 +26,7 @@ dwarf_ingot,드워프 금괴,valuable,shop,0,,,,150,false,요새. 팔아서 금�
 lunchbox,도시락,consumable,battle|field,1,ally_single,heal_hp_pct,15,0,false,식당 (고기 2 + 식량 5). 누구나
 marta_flask,마르타 특제 화염병,consumable,battle,1,enemy_all,damage_fire,25,0,false,식당 + 마르타 (고기 1 + 자재 1)
 poison_flask,독병,consumable,battle,1,enemy_single,poison,4,0,false,지하 연구실 (버섯 2)
-arrowhead,화살촉,consumable,battle,1,ally_single,next_attack_up,30,0,false,대장간 (철광석 1 + 가죽 1). 리라 전용
+arrowhead,화살촉,consumable,battle,1,ally_single,next_attack_up,30,0,false,대장간 (철 1 + 가죽 1). 리라 전용
 herb,약초,material,territory,0,,,,3,false,숲 채집 · 영지 약초밭
 mushroom,버섯,material,territory,0,,,,3,false,영지 버섯 동굴. 공포 60↑ 피버섯
 ash_fur,잿빛 털,material,territory,0,,,,0,false,잿빛 송곳니 보스 재료. 3레벨 업그레이드

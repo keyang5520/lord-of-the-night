@@ -20,6 +20,8 @@ extends Resource
 @export var territory_aptitude: String = ""
 ## 시작 충성도 0~100 (companions.csv, companion-roster.md 5-1: 시작 50 · 구출 60 · 설득 40 · 방문 50)
 @export var start_loyalty: int = 50
+## 충성 성향 (companion-roster.md 5장): fear 두려움 · loyal 의리 · ambition 야심 · faith 신앙 · contract 계약. 혈족 반응에 씀
+@export var loyalty_type: String = ""
 ## 레벨 (at_level()로 만든 사본만 2 이상)
 @export var level: int = 1
 ## 레벨당 성장 (progression.md 3장, 방어력은 battle.md 2장). 방어력은 소수 누적 후 버림 (1/3 → 3레벨마다 +1)

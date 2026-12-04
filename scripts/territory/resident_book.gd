@@ -1,0 +1,742 @@
+class_name ResidentBook
+extends RefCounted
+## 하인 한 명씩 (residents.md) + 구울 (thralls.md 4장). TerritoryLogic이 들고 있고, 화면을 모른다.
+##
+## 하인 = 사전 하나: {id, name, race, age, origin, home(건물 uid, 0 = 성), job("worker"·"hand"·"idle"), work(일손 건물 uid),
+##   job_pref("" 자동·"worker"·"hand"·"rest"), satiety, sleep, blood_vol, health, fear, loyalty, memories: [{key, text, value, days}],
+##   traits: [2], skills: {솜씨 id: 별}, family/friends/rivals: [id], taste, donate(""·"exclude"·"priority"), donations,
+##   donated_today, low_days, log: [문장], petition_day, rest_until, ghoul_candidate}
+## 영지 행복 = 하인 기분 평균, 영지 공포 = 하인 공포 평균 (구울·포로 제외, residents.md 2장).
+
+const TABLE_PATH: String = "res://data/territory/residents.tres"
+const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "hunt", "farm"]
+## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
+const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
+## 하인이 일손으로 들어가는 생산 건물
+const WORK_BUILDINGS: Array[String] = ["tax_office", "hunting_lodge", "blood_vault", "canteen", "smithy", "lumber_yard", "quarry", "farm"]
+## 기분 이유 이름 (기억 key → 상태창 글)
+const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "family_donated": "가족이 헌혈을 너무 자주 함",
+	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
+	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
+	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
+	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄"}
+
+var people: Array[Dictionary] = []
+## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
+var ghouls: Array[Dictionary] = []
+var next_id: int = 1
+## 헌혈 정책 (혈창고 패널): light · normal · squeeze
+var policy: String = "normal"
+var table: ResidentTable
+var _t: WeakRef
+
+
+func _init(territory: TerritoryLogic) -> void:
+	_t = weakref(territory)
+	table = load(TABLE_PATH)
+
+
+func _terr() -> TerritoryLogic:
+	return _t.get_ref()
+
+
+func _rules() -> TerritoryRules:
+	return _terr().rules
+
+
+func _rng() -> RandomNumberGenerator:
+	return _terr().rng
+
+
+# ── 만들기 ────────────────────────────────────────────
+
+## 하인 한 명 (아직 명단에 안 넣음). special = 손으로 쓴 하인 {name, traits, skills}
+func make(origin: String, race: String = "human", special: Dictionary = {}) -> Dictionary:
+	var rng: RandomNumberGenerator = _rng()
+	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": ["young", "middle", "old"][rng.randi_range(0, 2)], "origin": origin,
+		"home": 0, "job": "idle", "work": 0, "job_pref": "", "work_pref": 0, "shift": "day", "satiety": 70, "sleep": 70, "blood_vol": 100, "health": 100,
+		"fear": 0, "loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [],
+		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
+		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
+	next_id += 1
+	p.name = String(special.get("name", table.names[rng.randi_range(0, table.names.size() - 1)] if not table.names.is_empty() else "하인 %d" % p.id))
+	if special.has("traits"):
+		p.traits = Array(special.traits).duplicate()
+	else:
+		var ids: Array = table.traits.keys()
+		while p.traits.size() < 2 and ids.size() >= 2:
+			var pick: String = ids[rng.randi_range(0, ids.size() - 1)]
+			if not p.traits.has(pick) and not (p.traits.size() == 1 and table.conflicts(p.traits[0], pick)):
+				p.traits.append(pick)
+	if special.has("skills"):
+		for key: String in special.skills:
+			p.skills[key] = int(special.skills[key])
+	else:
+		var pool: Array = RACE_SKILLS.get(race, SKILL_IDS)
+		var count: int = 1 if rng.randf() < 0.6 else 2
+		while p.skills.size() < count:
+			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if p.skills.is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
+			p.skills[skill] = 2 if race != "human" and p.skills.is_empty() else (1 if rng.randf() < 0.75 else 2)
+		if p.traits.has("handy"):
+			var first: String = p.skills.keys()[0]
+			p.skills[first] = mini(p.skills[first] + 1, 3)
+	match origin:
+		"prisoner":
+			p.fear = 50
+			p.loyalty = 10
+		"slave":
+			p.fear = 60
+			p.memories.append(_memory("slave_start", "노예로 팔려 옴", 30 - _rules().mood_base, 5))
+	return p
+
+
+## 명단에 넣고 집을 정한다. 일지 첫 줄
+func add(p: Dictionary) -> Dictionary:
+	people.append(p)
+	_write_log(p, "arrived")
+	if p.origin == "prisoner" and p.race != "human":
+		add_memory(p, "prisoner_start")
+	assign_homes()
+	return p
+
+
+func add_new(count: int, origin: String, race: String = "human") -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for i in count:
+		list.append(add(make(origin, race)))
+	return list
+
+
+## 시작 하인 (residents.md 1장): 손으로 쓴 2명 (한스·그레타, 사로잡은 짐꾼) + 그 위로는 무작위. 가족·친구·앙숙을 몇 쌍
+func start_population(count: int) -> void:
+	for i in count:
+		var special: Dictionary = table.special[i] if i < table.special.size() else {}
+		people.append(make(String(special.get("origin", "native")), "human", special))
+	_make_relations(people)
+	assign_homes()
+
+
+func _make_relations(list: Array[Dictionary]) -> void:
+	var rng: RandomNumberGenerator = _rng()
+	var shuffled: Array[Dictionary] = list.duplicate()
+	for i in range(shuffled.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var tmp: Dictionary = shuffled[i]
+		shuffled[i] = shuffled[j]
+		shuffled[j] = tmp
+	# 가족: 앞에서부터 2~3명씩 몇 집
+	var index: int = 0
+	while index + 1 < shuffled.size() and index < shuffled.size() / 2:
+		var size: int = mini(rng.randi_range(2, 3), shuffled.size() - index)
+		var members: Array[Dictionary] = shuffled.slice(index, index + size)
+		for a in members:
+			for b in members:
+				if a != b and not a.family.has(b.id):
+					a.family.append(b.id)
+		index += size
+	# 친구 2쌍, 앙숙 1쌍 (수다쟁이는 친구 하나 더)
+	for k in 3 + list.filter(func(p: Dictionary) -> bool: return p.traits.has("chatty")).size():
+		_relate(shuffled, "friends" if k != 0 else "rivals")
+
+
+func _relate(list: Array[Dictionary], kind: String) -> void:
+	if list.size() < 2:
+		return
+	var a: Dictionary = list[_rng().randi_range(0, list.size() - 1)]
+	var b: Dictionary = list[_rng().randi_range(0, list.size() - 1)]
+	if a == b or a.family.has(b.id) or a.friends.has(b.id) or a.rivals.has(b.id):
+		return
+	a[kind].append(b.id)
+	b[kind].append(a.id)
+
+
+func by_id(id: int) -> Dictionary:
+	for p in people:
+		if p.id == id:
+			return p
+	return {}
+
+
+## 명단에서 뺌 (떠남·죽음·구울·처형). 관계도 지움
+func remove(p: Dictionary) -> void:
+	people.erase(p)
+	for other in people:
+		for kind in ["family", "friends", "rivals"]:
+			other[kind].erase(p.id)
+
+
+func has_trait(p: Dictionary, id: String) -> bool:
+	return p.traits.has(id)
+
+
+func _pick_weighted(weights: Dictionary) -> String:
+	var total: int = 0
+	for key: String in weights:
+		total += int(weights[key])
+	var roll: int = _rng().randi_range(1, maxi(total, 1))
+	for key: String in weights:
+		roll -= int(weights[key])
+		if roll <= 0:
+			return key
+	return weights.keys()[0]
+
+
+# ── 집·일자리 (residents.md 7장) ──────────────────────
+
+## 성 / 주거지 빈자리: 집이 없거나 무너진 하인, 성에 사는 하인을 주거지 빈자리로 (성 가까이는 기분 −3)
+func assign_homes() -> void:
+	var t: TerritoryLogic = _terr()
+	var free: Dictionary = {}
+	for b in t.buildings:
+		if b.id == "house" and b.days_left == 0:
+			free[b.uid] = t.HOUSE_CAPACITY
+	for p in people:
+		if free.has(p.home):
+			free[p.home] -= 1
+		elif p.home != 0:
+			p.home = 0
+	for p in people:
+		if p.home != 0:
+			continue
+		for uid: int in free:
+			if free[uid] > 0:
+				p.home = uid
+				free[uid] -= 1
+				break
+
+
+## 다른 주거지로 옮기기 (상태창 버튼). 빈자리가 있는 다음 집, 없으면 성. 옮긴 곳 uid
+func move_home(p: Dictionary) -> int:
+	var t: TerritoryLogic = _terr()
+	var houses: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "house" and b.days_left == 0)
+	var options: Array[int] = [0]
+	for b in houses:
+		if people.filter(func(o: Dictionary) -> bool: return o.home == b.uid).size() < t.HOUSE_CAPACITY or p.home == b.uid:
+			options.append(b.uid)
+	var next: int = options[(options.find(p.home) + 1) % options.size()]
+	if next != p.home:
+		p.home = next
+		_write_log(p, "moved")
+	return next
+
+
+## 일꾼: 하인 5명당 1 (최소 2)을 솜씨(나무·돌) 순으로, 나머지는 생산 건물 일손 (건물당 3명), 심한 빈혈은 쉼
+func assign_jobs() -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var able: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.blood_vol > r.severe_anemia_threshold and p.job_pref != "rest" and p.get("shift", "day") != "rest")
+	able.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = (10 if a.job_pref == "worker" else 0) - (10 if a.job_pref == "hand" else 0) + a.skills.get("wood", 0) + a.skills.get("stone", 0)
+		var pb: int = (10 if b.job_pref == "worker" else 0) - (10 if b.job_pref == "hand" else 0) + b.skills.get("wood", 0) + b.skills.get("stone", 0)
+		return pa > pb if pa != pb else a.id < b.id)
+	var worker_count: int = t.human_workers()
+	var slots: Array[int] = []
+	for b in t.buildings:
+		if b.days_left == 0 and WORK_BUILDINGS.has(b.id):
+			for k in r.hands_per_building:
+				slots.append(b.uid)
+	slots.sort()
+	for p in people:
+		p.job = "idle"
+		p.work = 0
+	# 영주가 직접 보낸 일손이 먼저 (벌목장에 한스, act1-tutorial.md 0일). 일꾼 수(동시 공사 수)는 줄이지 않음
+	for p in able:
+		var pinned: int = int(p.get("work_pref", 0))
+		if p.job_pref == "hand" and pinned != 0 and slots.has(pinned):
+			p.job = "hand"
+			p.work = pinned
+			slots.erase(pinned)
+	able = able.filter(func(p: Dictionary) -> bool: return p.job == "idle")
+	for p in able:
+		if worker_count > 0 and p.job_pref != "hand":
+			p.job = "worker"
+			worker_count -= 1
+		elif not slots.is_empty():
+			p.job = "hand"
+			p.work = slots.pop_front()
+	# 솜씨가 맞는 건물로 다시 짝짓기 (요리 → 식당, 사냥 → 사냥막, 대장일 → 대장간)
+	var prefer: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "lumber_yard": "wood", "farm": "farm"}
+	var hands: Array[Dictionary] = able.filter(func(p: Dictionary) -> bool: return p.job == "hand")
+	for i in hands.size():
+		for j in range(i + 1, hands.size()):
+			var a: Dictionary = hands[i]
+			var b: Dictionary = hands[j]
+			var a_id: String = t.by_uid(a.work).get("id", "")
+			var b_id: String = t.by_uid(b.work).get("id", "")
+			var now: int = a.skills.get(prefer.get(a_id, ""), 0) + b.skills.get(prefer.get(b_id, ""), 0)
+			var swapped: int = a.skills.get(prefer.get(b_id, ""), 0) + b.skills.get(prefer.get(a_id, ""), 0)
+			if swapped > now:
+				var tmp: int = a.work
+				a.work = b.work
+				b.work = tmp
+
+
+## 이 건물의 일손. phase "" 전부 · "day" 낮에 일하는 · "night" 밤에 일하는 (residents.md 7-1)
+func hands_of(uid: int, phase: String = "") -> Array[Dictionary]:
+	return people.filter(func(p: Dictionary) -> bool: return p.job == "hand" and p.work == uid and (phase == "" or works_in(p, phase)))
+
+
+## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 수면 0이면 쓰러져서 못 함
+func works_in(p: Dictionary, phase: String) -> bool:
+	var shift: String = p.get("shift", "day")
+	return (shift == phase or shift == "both") and p.sleep > 0
+
+
+## 건물 산출에 곱하는 일손 효율 (일손이 없으면 1.0)
+func labor_mult(uid: int, phase: String = "day") -> float:
+	var hands: Array[Dictionary] = hands_of(uid, phase)
+	if hands.is_empty():
+		return 1.0
+	var total: float = 0.0
+	for p in hands:
+		total += efficiency(p)
+	return total / hands.size()
+
+
+# ── 기분·공포 (residents.md 4·5장) ────────────────────
+
+func _memory(key: String, text: String, value: int, days: int) -> Dictionary:
+	return {"key": key, "text": text, "value": value, "days": days}
+
+
+## 며칠짜리 기억 하나 (값·날은 rules.mood_values / mood_days, value로 덮어쓸 수 있음)
+func add_memory(p: Dictionary, key: String, value: Variant = null, days: int = -1) -> void:
+	var r: TerritoryRules = _rules()
+	var v: int = int(value) if value != null else int(r.mood_values.get(key, 0))
+	var d: int = days if days >= 0 else int(r.mood_days.get(key, 2))
+	for m: Dictionary in p.memories:
+		if m.key == key:  # 같은 기억은 새로 고침
+			m.value = v
+			m.days = d
+			return
+	p.memories.append(_memory(key, MEMORY_TEXT.get(key, key), v, d))
+
+
+func add_memory_all(key: String, value: Variant = null, days: int = -1) -> void:
+	for p in people:
+		add_memory(p, key, value, days)
+
+
+## 공포 올리기 (겁쟁이 ×1.5, 뱀파이어 숭배자는 공포 대신 충성)
+func add_fear(p: Dictionary, amount: int) -> void:
+	if amount > 0 and has_trait(p, "worshipper"):
+		p.loyalty = clampi(p.loyalty + amount, 0, 100)
+		return
+	var scaled: int = roundi(amount * (1.5 if amount > 0 and has_trait(p, "coward") else 1.0))
+	p.fear = clampi(p.fear + scaled, 0, 100)
+
+
+func add_fear_all(amount: int) -> void:
+	for p in people:
+		add_fear(p, amount)
+
+
+## 이 하인의 기분 이유 목록 [{text, value}] (상태창의 중심)
+func mood_reasons(p: Dictionary) -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var v: Dictionary = r.mood_values
+	var list: Array[Dictionary] = []
+	if p.satiety <= 0:
+		list.append({"text": "굶주림", "value": v.starving})
+	elif p.satiety >= r.fed_threshold:
+		list.append({"text": "배부름" + (" (대식가)" if has_trait(p, "glutton") else ""), "value": v.fed + (v.glutton_fed if has_trait(p, "glutton") else 0)})
+	if p.sleep <= r.tired_threshold:
+		list.append({"text": "수면 부족", "value": v.tired})
+	elif p.sleep >= 60:
+		list.append({"text": "잘 잠", "value": v.slept})
+	if p.blood_vol <= r.severe_anemia_threshold:
+		list.append({"text": "심한 빈혈", "value": v.severe_anemia})
+	elif p.blood_vol <= r.anemia_threshold:
+		list.append({"text": "빈혈", "value": v.anemia})
+	var home: Vector2 = home_center(p)
+	var canteen: Dictionary = t.nearest_built("canteen", home, r.canteen_radius)
+	if not canteen.is_empty():
+		list.append({"text": "식당이 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
+	if not t.nearest_built("well", home, t.rules.well_radius).is_empty():
+		list.append({"text": "우물이 가까움", "value": v.well})
+	if not t.nearest_built("plaza", home, r.plaza_radius).is_empty():
+		list.append({"text": "광장이 가까움", "value": v.plaza})
+	if not t.nearest_built("gallows", home, r.gallows_radius).is_empty():
+		list.append({"text": "교수대가 보임", "value": v.gallows})
+	if near_castle(p):
+		list.append({"text": "뱀파이어 이웃 (성 가까이)", "value": v.castle})
+		if has_trait(p, "pious"):
+			list.append({"text": "성 가까이 사는 신자", "value": v.pious_castle})
+	if p.race == "dwarf":
+		if t.count_built("canteen") > 0 and not t.castle.dwarf_table and people.any(func(o: Dictionary) -> bool: return o.race != "dwarf"):
+			list.append({"text": "다른 종족과 같은 식당", "value": v.dwarf_table})
+		if p.job == "hand" and ["smithy", "quarry"].has(t.by_uid(p.work).get("id", "")):
+			list.append({"text": "대장간·채석장 일", "value": v.dwarf_work})
+	if p.race == "werewolf":
+		if t.is_full_moon():
+			list.append({"text": "보름", "value": v.full_moon_wolf})
+		if not t.nearest_built("hunting_lodge", home, 6.0).is_empty():
+			list.append({"text": "사냥막 근처 집", "value": v.lodge_wolf})
+	for m: Dictionary in p.memories:
+		list.append({"text": "%s (%d일)" % [m.text, m.days], "value": m.value})
+	return list
+
+
+func mood(p: Dictionary) -> int:
+	var total: int = _rules().mood_base
+	for reason in mood_reasons(p):
+		total += int(reason.value)
+	return clampi(total, 0, 100)
+
+
+## 공포 = 개인 공포 + 지금 상태 (성 가까이 +5)
+func fear_of(p: Dictionary) -> int:
+	var extra: int = 0
+	if near_castle(p) and not has_trait(p, "worshipper"):
+		extra += roundi(_rules().castle_fear * (1.5 if has_trait(p, "coward") else 1.0))
+	return clampi(p.fear + extra, 0, 100)
+
+
+## 개인 효율 (residents.md 4·5장): 기분·빈혈·공포·특성. 심한 빈혈이면 0
+func efficiency(p: Dictionary) -> float:
+	var r: TerritoryRules = _rules()
+	if p.blood_vol <= r.severe_anemia_threshold:
+		return 0.0
+	var eff: float = 1.0
+	var m: int = mood(p)
+	if m >= r.mood_high:
+		eff += r.eff_mood_high
+	elif m <= r.mood_low:
+		eff += r.eff_mood_low
+	if p.blood_vol <= r.anemia_threshold:
+		eff += r.eff_anemia
+	if fear_of(p) >= r.fear_freeze:
+		eff += r.eff_fear_freeze
+	if p.sleep <= 0:
+		return 0.0
+	if p.sleep <= r.tired_threshold:
+		eff += r.eff_tired
+	if has_trait(p, "diligent"):
+		eff += r.eff_diligent
+	if has_trait(p, "lazy"):
+		eff -= r.eff_diligent
+	return maxf(eff, 0.0)
+
+
+func average_mood() -> int:
+	if people.is_empty():
+		return _rules().mood_base
+	var total: int = 0
+	for p in people:
+		total += mood(p)
+	return roundi(float(total) / people.size())
+
+
+func average_fear() -> int:
+	if people.is_empty():
+		return 0
+	var total: int = 0
+	for p in people:
+		total += fear_of(p)
+	return roundi(float(total) / people.size())
+
+
+# ── 위치 (지도·반경) ──────────────────────────────────
+
+func home_center(p: Dictionary) -> Vector2:
+	var t: TerritoryLogic = _terr()
+	var b: Dictionary = t.by_uid(p.home) if p.home != 0 else {}
+	return t.center_of(b) if not b.is_empty() else t.castle_center()
+
+
+## 성 반경 6칸 안에 사는가 (성 안에 살면 당연히)
+func near_castle(p: Dictionary) -> bool:
+	return p.home == 0 or home_center(p).distance_to(_terr().castle_center()) <= _rules().castle_radius
+
+
+## 일터 (일손 건물, 일꾼은 공사·채집 자리, 없으면 집)
+func work_center(p: Dictionary) -> Vector2:
+	var t: TerritoryLogic = _terr()
+	if p.job == "hand":
+		var b: Dictionary = t.by_uid(p.work)
+		if not b.is_empty():
+			return t.center_of(b)
+	if p.job == "worker":
+		var sites: Array[Vector2] = t.work_sites()
+		if not sites.is_empty():
+			return sites[p.id % sites.size()]
+	return home_center(p)
+
+
+## 지금 하는 일 (상태창·지도)
+func activity(p: Dictionary) -> String:
+	if p.sleep <= 0:
+		return "쓰러져 자는 중 (다음 근무 못 함)"
+	match String(p.get("shift", "day")):
+		"night":
+			return "자는 중 (밤 근무)"
+		"rest":
+			return "쉬는 중"
+	if p.donated_today:
+		return "헌혈 휴식"
+	if p.satiety <= 0:
+		return "굶는 중"
+	match p.job:
+		"worker":
+			return "일하는 중 (일꾼: 건설·채집)"
+		"hand":
+			return "일하는 중 (%s 일손)" % TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name if p.work != 0 else "일하는 중"
+	return "쉬는 중" if p.blood_vol > _rules().severe_anemia_threshold else "쉬는 중 (심한 빈혈)"
+
+
+func job_text(p: Dictionary) -> String:
+	match p.job:
+		"worker":
+			return "일꾼"
+		"hand":
+			return "%s 일손" % TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name if p.work != 0 else "일손"
+	return "쉬는 중"
+
+
+# ── 하루 ──────────────────────────────────────────────
+
+## 하루 식량 (대식가 ×1.5)
+func food_need() -> float:
+	var need: float = 0.0
+	for p in people:
+		need += _rules().food_per_resident * (1.5 if has_trait(p, "glutton") else 1.0)
+	return need
+
+
+## 헌혈 (혈창고): 자리 수만큼 정책 기준 이상인 하인 → 피. {blood: int, count: int}
+func donate(slots: int) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var threshold: int = int(r.donation_policies.get(policy, 60))
+	var candidates: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
+		return p.donate != "exclude" and t.day > p.rest_until and (p.blood_vol >= threshold or p.donate == "priority") and p.blood_vol > r.severe_anemia_threshold)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = (1000 if a.donate == "priority" else 0) + a.blood_vol
+		var pb: int = (1000 if b.donate == "priority" else 0) + b.blood_vol
+		return pa > pb if pa != pb else a.id < b.id)
+	var total: float = 0.0
+	var count: int = 0
+	for p in candidates.slice(0, slots):
+		total += r.donation_blood * float(r.taste_mult.get(p.taste, 1.0)) * (1.0 + fear_of(p) / 100.0)
+		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
+		p.donations += 1
+		p.donated_today = true
+		count += 1
+		if has_trait(p, "worshipper"):
+			add_memory(p, "worship_donated")
+			p.loyalty = clampi(p.loyalty + 2, 0, 100)
+			_write_log(p, "worshipper_donated")
+		else:
+			add_memory(p, "donated")
+			_write_log(p, "donated")
+		if policy == "squeeze":
+			add_fear(p, r.squeeze_fear)
+		if p.donations % 3 == 0:  # 가족이 3번째 헌혈마다 기분 −
+			for id: int in p.family:
+				var other: Dictionary = by_id(id)
+				if not other.is_empty():
+					add_memory(other, "family_donated")
+	return {"blood": roundi(total), "count": count}
+
+
+## 식사·잠·혈액량·건강 (낮이 끝날 때). fed = 식량이 모자라지 않았나
+func daily_needs(fed: bool) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	for p in people:
+		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
+		p.satiety = (90 if near_canteen else 75) if fed else 0
+		_sleep_cycle(p, "day")
+		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
+		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
+		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
+		var health: int = 3 + (3 if t.count_built("hospital") > 0 else 0)
+		if not fed:
+			health = -5
+			_write_log(p, "starving")
+		if p.blood_vol <= r.severe_anemia_threshold:
+			health -= 5
+		p.health = clampi(p.health + health, 0, 100)
+
+
+## 하루 끝: 기억 줄이기, 다툼, 떠남, 쓰러짐. 보고 문장
+func end_of_day(report: Array[String]) -> void:
+	var r: TerritoryRules = _rules()
+	var rng: RandomNumberGenerator = _rng()
+	# 다툼: 기분 30↓ 앙숙끼리
+	var fought: Dictionary = {}
+	for p in people:
+		for id: int in p.rivals:
+			var other: Dictionary = by_id(id)
+			if other.is_empty() or fought.has(p.id) or fought.has(id):
+				continue
+			if mood(p) <= r.mood_low and mood(other) <= r.mood_low and rng.randf() < r.fight_chance:
+				fought[p.id] = true
+				fought[id] = true
+				for who in [p, other]:
+					who.health = maxi(who.health - 5, 0)
+					add_memory(who, "fight")
+				_write_log(p, "fight", other.name)
+				_write_log(other, "fight", p.name)
+				report.append("%s와(과) %s가 다퉜습니다. 둘 다 코피. 아까운 피입니다." % [p.name, other.name])
+	for p in people.duplicate():
+		for m: Dictionary in p.memories.duplicate():
+			m.days -= 1
+			if m.days <= 0:
+				p.memories.erase(m)
+		p.donated_today = false
+		if p.health <= 0:
+			report.append("%s가 쓰러져 일어나지 못했습니다. 세바스가 조용히 삽을 챙겼습니다." % p.name)
+			_grieve(p, "family_died")
+			remove(p)
+			continue
+		if mood(p) <= r.leave_mood:
+			p.low_days += 1
+		else:
+			p.low_days = 0
+		if p.low_days >= r.leave_days:
+			if fear_of(p) >= r.leave_blocked_fear:
+				if p.low_days == r.leave_days:
+					report.append("%s는 떠나고 싶어 하지만 무서워서 못 떠납니다. 밤마다 짐을 쌌다 풉니다." % p.name)
+			else:
+				report.append("%s가 영지를 떠났습니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])
+				remove(p)
+
+
+## 가족에게 슬픈 기억
+func _grieve(p: Dictionary, key: String) -> void:
+	for id: int in p.family:
+		var other: Dictionary = by_id(id)
+		if not other.is_empty():
+			add_memory(other, key)
+
+
+## 기분 나쁜 순으로 n명 떠남 (3일 굶주림)
+func leave_unhappiest(n: int) -> Array[String]:
+	var sorted: Array[Dictionary] = people.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return mood(a) < mood(b))
+	var names: Array[String] = []
+	for p in sorted.slice(0, n):
+		names.append(p.name)
+		remove(p)
+	return names
+
+
+func _write_log(p: Dictionary, key: String, arg: String = "") -> void:
+	var lines: Array = table.logs.get(key, [])
+	if lines.is_empty():
+		return
+	var line: String = String(lines[_rng().randi_range(0, lines.size() - 1)])
+	if line.contains("%s"):
+		line = line % arg
+	p.log.append("%d일: %s" % [_terr().day, line])
+	while p.log.size() > 5:
+		p.log.pop_front()
+
+
+func write_log(p: Dictionary, key: String, arg: String = "") -> void:
+	_write_log(p, key, arg)
+
+
+# ── 구울 (thralls.md 4장) ─────────────────────────────
+
+## 오늘 일할 수 있는 구울 수 (굶은 구울은 쉼)
+func working_ghouls() -> int:
+	return ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()
+
+
+func add_ghoul(name: String, former: String) -> Dictionary:
+	var g: Dictionary = {"id": next_id, "name": name, "former": former, "hungry_days": 0, "fed": true}
+	next_id += 1
+	ghouls.append(g)
+	return g
+
+
+## 구울 식사 결과 (해 질 녘). fed_count명만 먹음 → 나머지 굶주림, 3일이면 날뜀
+func feed_ghouls(fed_count: int, report: Array[String]) -> void:
+	var r: TerritoryRules = _rules()
+	for i in ghouls.size():
+		var g: Dictionary = ghouls[i]
+		g.fed = i < fed_count
+		g.hungry_days = 0 if g.fed else g.hungry_days + 1
+	for g in ghouls.duplicate():
+		if g.hungry_days >= r.ghoul_rampage_days:
+			var victims: Array[String] = []
+			for k in mini(2, people.size()):
+				var p: Dictionary = people[_rng().randi_range(0, people.size() - 1)]
+				p.health = maxi(p.health - r.ghoul_rampage_damage, 0)
+				victims.append(p.name)
+			report.append("굶주린 구울 %s가 날뛰었습니다. %s가 다쳤고, 구울은 결국 쓰러졌습니다." % [g.name, ", ".join(victims) if not victims.is_empty() else "아무도"])
+			ghouls.erase(g)
+
+
+# ── 저장 ──────────────────────────────────────────────
+
+func to_dict() -> Dictionary:
+	return {"people": people.duplicate(true), "ghouls": ghouls.duplicate(true), "next_id": next_id, "policy": policy}
+
+
+func load_dict(d: Dictionary) -> void:
+	people.clear()
+	ghouls.clear()
+	next_id = int(d.get("next_id", 1))
+	policy = String(d.get("policy", "normal"))
+	for raw: Dictionary in d.get("people", []):
+		var p: Dictionary = raw.duplicate(true)
+		for key in ["id", "home", "work", "satiety", "sleep", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
+			p[key] = int(p.get(key, 0))
+		for kind in ["family", "friends", "rivals"]:
+			var ids: Array = []
+			for id in p.get(kind, []):
+				ids.append(int(id))
+			p[kind] = ids
+		var skills: Dictionary = {}
+		for key: String in p.get("skills", {}):
+			skills[key] = int(p.skills[key])
+		p.skills = skills
+		var memories: Array = []
+		for m: Dictionary in p.get("memories", []):
+			memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})
+		p.memories = memories
+		p.donated_today = bool(p.get("donated_today", false))
+		p.ghoul_candidate = bool(p.get("ghoul_candidate", false))
+		p.shift = String(p.get("shift", "day"))
+		p.work_pref = int(p.get("work_pref", 0))
+		if p.get("job_pref", "") == "rest":  # 예전 "쉬게 하기" → 근무 쉬기
+			p.job_pref = ""
+			p.shift = "rest"
+		people.append(p)
+	for raw: Dictionary in d.get("ghouls", []):
+		ghouls.append({"id": int(raw.id), "name": String(raw.name), "former": String(raw.get("former", "")), "hungry_days": int(raw.get("hungry_days", 0)),
+			"fed": bool(raw.get("fed", true))})
+
+
+# ── 근무·수면 (residents.md 7-1) ──────────────────────
+
+## 근무 이름 (상태창·목록)
+const SHIFT_TEXT: Dictionary = {"day": "낮 근무", "night": "밤 근무", "both": "연속 근무", "rest": "쉬기"}
+
+
+## 낮·밤 한 번: 그때 일했으면 수면 −40, 아니면 잠 (+50 집 · +35 움막, 게으름 +10). 일했는지는 시작할 때 수면으로
+func _sleep_cycle(p: Dictionary, phase: String) -> void:
+	var r: TerritoryRules = _rules()
+	if works_in(p, phase):
+		p.sleep = maxi(p.sleep - r.sleep_work, 0)
+		if p.sleep == 0:
+			_write_log(p, "collapsed")
+	else:
+		var gain: int = (r.sleep_home if p.home != 0 else r.sleep_hut) + (r.sleep_lazy if has_trait(p, "lazy") else 0)
+		p.sleep = mini(p.sleep + gain, 100)
+
+
+## 밤이 지남 (영주가 사냥하는 동안): 밤 근무 하인은 수면 −40, 나머지는 잠
+func night_sleep() -> void:
+	for p in people:
+		_sleep_cycle(p, "night")
+
+
+## 밤에 일하는 일꾼 수 (밤·연속 근무 일꾼 + 배부른 구울)
+func night_workers() -> int:
+	var count: int = people.filter(func(p: Dictionary) -> bool: return p.job == "worker" and works_in(p, "night")).size()
+	return count + ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()

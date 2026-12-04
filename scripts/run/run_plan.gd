@@ -8,6 +8,9 @@ extends Resource
 @export var field_map: String = ""
 ## 필드 모드: 밤마다 파티 (영주 포함, 자리 순서대로) — companion-roster.md 합류 흐름
 @export var party_by_night: PackedStringArray = []
+## 필드 모드: 밤에 조사해서 합류하는 동료 "유닛 id:밤:조사 지점 id|…" (act1-tutorial.md 1일 밤 볼크).
+## 그 밤 party_by_night에 있어도 찾기 전까지는 파티에 없음. 못 찾고 귀환하면 새벽에 제 발로 찾아옴
+@export var recruits: String = ""
 ## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
 @export var regions: String = ""
 ## 0일 낮 오프닝 대사 (act1-tutorial.md 0일차, 대사는 미확정 — writer 몫)
@@ -35,3 +38,13 @@ func night_count() -> int:
 
 func encounter_path(id: String) -> String:
 	return "res://data/encounters/stage1_%02d.tres" % int(id)
+
+
+## 이 밤(1부터)에 필드에서 찾아야 합류하는 동료: 유닛 id → 조사 지점 id
+func recruits_on(day: int) -> Dictionary:
+	var result: Dictionary = {}
+	for entry in recruits.split("|", false):
+		var parts: PackedStringArray = entry.split(":")
+		if parts.size() == 3 and int(parts[1]) == day:
+			result[parts[0]] = parts[2]
+	return result

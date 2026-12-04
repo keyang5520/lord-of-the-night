@@ -1,7 +1,7 @@
 """검은 숲 지도 만들기 (field-map-01.md) → data/field/black_forest.tres
 
 실행: python tools/make_black_forest.py   (프로젝트 폴더에서)
-글자 지도를 사각형·길로 깔고, 구역·지점·순찰을 붙여 FieldMapData 리소스로 쓴다.
+글자 지도를 사각형·길로 깔고, 구역·지점·보스를 붙여 FieldMapData 리소스로 쓴다.
 만든 뒤 data/field/black_forest.tres를 손으로 고쳐도 된다 (다시 돌리면 덮어씀).
 
 칸 글자: . 길·땅  " 수풀  T 나무  # 벽·건물  ~ 물  = 다리
@@ -77,25 +77,58 @@ path([(11, 12), (11, 9)], width=3)
 fill(3, 1, 9, 6, '.')
 fill(5, 2, 7, 3, '#')               # 탑
 
+# ── 풀숲 (2026-12-04: 순찰 적을 없애고 구역마다 풀숲 조우로) ─────────
+# 지점(채집·줍기)이 풀숲 안에 있으면 그걸 줍기 위해 풀숲을 지나가야 한다. 동료 능력 지점·박쥐 지점은 피함
+def brush(x0, y0, x1, y1):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            if grid[y][x] == '.':
+                grid[y][x] = '"'
+
+
+# 숲길: 공터 양옆 (가운데 길은 그대로), 북쪽으로 가는 길 한 토막, 갈림길 서·동쪽
+brush(24, 40, 28, 44)
+brush(32, 40, 36, 44)
+brush(29, 34, 31, 38)
+brush(25, 28, 28, 33)
+brush(32, 32, 35, 33)
+# 도적 야영지: 서쪽 울타리 길과 남쪽 (안쪽 천막 앞마당은 그대로)
+brush(39, 24, 40, 38)
+brush(41, 36, 50, 38)
+# 무너진 예배당: 건물 앞 마당 두 줄
+brush(5, 19, 17, 20)
+# 묘지 야영지: 북쪽·남쪽 무덤 줄
+brush(4, 30, 16, 31)
+brush(4, 39, 16, 40)
+# 박쥐 탑: 탑 앞과 탑으로 가는 길 한 토막
+brush(3, 5, 9, 6)
+brush(12, 7, 17, 9)
+
 rows = [''.join(r) for r in grid]
 
 # ── 구역 (field-map-01.md 2장) ─────────────────────────
 # rect = (x, y, w, h). enemy_level은 enemies.md 2-1 (밸런스 1차 결과를 출발점으로)
+# encounters: 풀숲 조우 후보 (";"로 후보, "|"로 한 무리). 2026-12-04 옛 순찰 무리를 그대로 옮김 (같은 무리가 여럿이면 후보도 여러 번 = 더 자주)
 zones = [
-    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=1, encounters=''),
-    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=2, encounters=''),
-    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=3, encounters=''),
-    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=4, encounters=''),
+    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=1,
+         encounters='wolf;wolf|wolf;wolf|wolf'),
+    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=2,
+         encounters='bandit|bandit_archer;bandit|bandit'),
+    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=3,
+         encounters='bandit|priest'),
+    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=4,
+         encounters='silver_monk|priest;silver_monk'),
     dict(id='wolf_den', name='늑대 굴', rect=(20, 1, 23, 20), enemy_level=6, unlock_day=4,
          encounters='wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf'),
-    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4, encounters=''),
+    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4,
+         encounters='wolf|wolf'),
     dict(id='field_road', name='들판 가는 길', rect=(52, 28, 8, 7), enemy_level=1, unlock_day=9, encounters=''),
 ]
 
 # ── 지점 (field-map-01.md 4장) ─────────────────────────
 points = [dict(id='exit', kind='exit', pos=(30, 51), item='', amount=0, minutes=0, once=False)]
 for i, (x, y) in enumerate([(28, 46), (32, 47), (26, 42), (34, 42), (28, 36), (32, 35)]):
-    points.append(dict(id='wood_%d' % i, kind='gather', pos=(x, y), item='material', amount=4, minutes=10, once=False))
+    points.append(dict(id='wood_%d' % i, kind='gather', pos=(x, y), item='wood', amount=4, minutes=10, once=False))
 for i, (x, y) in enumerate([(29, 38), (31, 44), (6, 31), (14, 39)]):
     points.append(dict(id='herb_%d' % i, kind='gather', pos=(x, y), item='herb', amount=1, minutes=10, once=False))
 for i, (x, y) in enumerate([(8, 34), (11, 37)]):
@@ -133,19 +166,11 @@ points += [
          companion='mage', label='마법 장벽 해제', effect='none', text='빛나는 문양이 지하로 가는 길을 막고 있다. (3단계 이후)'),
 ]
 
-# ── 순찰 (field-map-01.md 3장) ─────────────────────────
-patrols = [
-    dict(id='wolves_a', group='wolf', path=[(25, 41), (35, 41)], zone='forest_road', sight=4),
-    dict(id='wolves_b', group='wolf|wolf', path=[(29, 34), (29, 46)], zone='forest_road', sight=4),
-    dict(id='wolves_c', group='wolf|wolf', path=[(26, 30), (34, 30)], zone='forest_road', sight=4),
-    dict(id='camp_bandits', group='bandit|bandit_archer', path=[(39, 26), (39, 37), (49, 37)], zone='bandit_camp', sight=4),
-    dict(id='camp_inside', group='bandit|bandit', path=[(44, 31), (44, 35)], zone='bandit_camp', sight=4),
-    dict(id='chapel_guard', group='bandit|priest', path=[(6, 19), (16, 19)], zone='chapel', sight=4),
-    dict(id='monks_a', group='silver_monk|priest', path=[(5, 31), (15, 31)], zone='graveyard', sight=4),
-    dict(id='monks_b', group='silver_monk', path=[(15, 39), (5, 39)], zone='graveyard', sight=4),
-    dict(id='tower_wolves', group='wolf|wolf', path=[(4, 6), (8, 6)], zone='bat_tower', sight=4),
+# ── 보스 (field-map-01.md 3장) ─────────────────────────
+# 순찰 적은 2026-12-04에 없앰. 보스만 정해진 자리에 서 있고, 앞에서 조사하면 전투
+bosses = [
     # 보름달 밤에만: 늑대 굴 가장 안쪽 (enemies.md, 적 레벨은 밸런스 1차의 4)
-    dict(id='ash_fang', group='wolf|ash_fang|wolf', path=[(31, 6)], zone='wolf_den', sight=3, days=[8], level=4),
+    dict(id='ash_fang', group='wolf|ash_fang|wolf', pos=(31, 6), zone='wolf_den', days=[8], level=4),
 ]
 
 
@@ -187,7 +212,7 @@ lines = [
     'start = %s' % v2((30, 50)),
     'zones = ' + dict_list(zones),
     'points = ' + dict_list(points),
-    'patrols = ' + dict_list(patrols),
+    'bosses = ' + dict_list(bosses),
 ]
 out = os.path.join(ROOT, 'data', 'field', 'black_forest.tres')
 os.makedirs(os.path.dirname(out), exist_ok=True)

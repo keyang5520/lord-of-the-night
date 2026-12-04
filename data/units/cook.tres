@@ -17,6 +17,7 @@ defense = 2
 job = "assassin"
 gear_options = PackedStringArray()
 territory_aptitude = "S"
+loyalty_type = "loyal"
 hp_per_level = 7
 atk_per_level = 1
 def_per_level = 0.3333333333333333
