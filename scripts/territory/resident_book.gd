@@ -21,7 +21,7 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
-	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄"}
+	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎"}
 
 var people: Array[Dictionary] = []
 ## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
@@ -455,7 +455,19 @@ func hands_of(uid: int, phase: String = "") -> Array[Dictionary]:
 ## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 수면 0이면 쓰러져서 못 함
 func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
-	return (shift == phase or shift == "both") and p.sleep > 0
+	return (shift == phase or shift == "both") and p.sleep > 0 and not is_injured(p)
+
+
+## 구울에게 물려 다침 (C-013): injured_until 날 전까지 일 못 함
+func is_injured(p: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	return t != null and t.day < int(p.get("injured_until", 0))
+
+
+## 헌혈하고 창백한가 (그림, C-013)
+func is_pale(p: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	return t != null and t.day <= int(p.get("pale_until", -1))
 
 
 ## 건물 산출에 곱하는 일손 효율 (일손이 없으면 1.0)
@@ -677,6 +689,8 @@ func work_center(p: Dictionary) -> Vector2:
 
 ## 지금 하는 일 (상태창·지도)
 func activity(p: Dictionary) -> String:
+	if is_injured(p):
+		return "다쳐서 누워 있음 (구울에게 물림, %d일까지)" % (int(p.injured_until) - 1)
 	if p.sleep <= 0:
 		return "쓰러져 자는 중 (다음 근무 못 함)"
 	match String(p.get("shift", "day")):
@@ -736,6 +750,7 @@ func donate(slots: int) -> Dictionary:
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
+		p.pale_until = t.day + r.pale_days
 		count += 1
 		if has_trait(p, "worshipper"):
 			add_memory(p, "worship_donated")
@@ -875,6 +890,8 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 		g.fed = i < fed_count
 		g.hungry_days = 0 if g.fed else g.hungry_days + 1
 	for g in ghouls.duplicate():
+		if not g.fed and not people.is_empty() and _terr().count_on("ghoul_pen") == 0 and _rng().randf() < r.ghoul_bite_chance:
+			_ghoul_bite(g, report)  # 굶주린 구울 사건 (C-013)
 		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0:  # 구울 우리가 있으면 안 날뜀 (C-011)
 			var victims: Array[String] = []
 			for k in mini(2, people.size()):
@@ -883,6 +900,18 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 				victims.append(p.name)
 			report.append("굶주린 구울 %s가 날뛰었습니다. %s가 다쳤고, 구울은 결국 쓰러졌습니다." % [g.name, ", ".join(victims) if not victims.is_empty() else "아무도"])
 			ghouls.erase(g)
+
+
+## 굶주린 구울이 하인 하나를 물어뜯음: 그 하인 N일 못 일함, 전체 공포 +N, 기분 −5 (C-013)
+func _ghoul_bite(g: Dictionary, report: Array[String]) -> void:
+	var r: TerritoryRules = _rules()
+	var victim: Dictionary = people[_rng().randi_range(0, people.size() - 1)]
+	victim.injured_until = _terr().day + 1 + r.ghoul_bite_injury_days
+	_write_log(victim, "ghoul_bite")
+	add_fear_all(r.ghoul_bite_fear)
+	add_memory_all("ghoul_bite")
+	report.append("구울 %s %s의 팔을 조금 먹었다. %s '조금'이라는 데 감사했다. (%d일 못 일함, 하인 공포 +%d)" %
+		[BattleTypes.josa(String(g.name), "이", "가"), victim.name, BattleTypes.josa(String(victim.name), "은", "는"), r.ghoul_bite_injury_days, r.ghoul_bite_fear])
 
 
 # ── 저장 ──────────────────────────────────────────────

@@ -44,6 +44,7 @@ func _init() -> void:
 	_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)
 	_run("C-011: 관 안치소 · 준비물 · 박쥐 정찰 (런)", _test_vampire_run)
 	_run("C-012: 하인 걷기 보간 (칸 사이를 같은 속도로)", _test_smooth_agents)
+	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1736,3 +1737,78 @@ func _test_smooth_agents() -> void:
 	var c: Dictionary = a.duplicate(true)
 	c.carry_n = 1
 	_check(lg.draw_pos(c, 1.0).distance_to(start) < full.distance_to(start), "짐을 지면 1분에 덜 감")
+
+
+## C-013: 끌고 온 시체 (피 짜내기 · 구울 후보) · 굶주린 구울 사건 · 급식소의 비밀 · 헌혈 창백 · 저장
+func _test_gore() -> void:
+	var t := _flat()
+	_plain(t)
+	var castle: CastleLogic = t.castle
+	var r: TerritoryRules = t.rules
+	castle.receive_corpses(["bandit", "wolf"] as Array[String])
+	_check(castle.corpses.size() == 2 and castle.corpses[0].name == "도적", "시체 2구가 지하 감옥에")
+	var near: int = castle.near_castle_people().size()
+	_check(near > 0 and t.book.people.filter(func(p: Dictionary) -> bool: return p.fear == r.corpse_fear * 2).size() == near,
+		"성 근처 하인 %d명 공포 +%d" % [near, r.corpse_fear * 2])
+	t.blood = 10
+	castle.render_corpse(castle.corpses[1].id)
+	_check(t.blood == 10 + r.corpse_blood and castle.corpses.size() == 1, "피 짜내기: 시체 1구 → 피 +%d" % r.corpse_blood)
+	# 보름: 시체도 구울 후보 (하인을 안 잃음, 가족 기분 없음)
+	t.day = 8
+	t.blood = 100
+	var cand: Array[Dictionary] = castle.ghoul_candidates()
+	_check(cand.any(func(c: Dictionary) -> bool: return c.kind == "corpse" and c.note == "끌고 온 시체"), "보름 서약 구울 후보에 시체")
+	var residents: int = t.residents
+	var text: String = castle.make_ghoul("corpse", castle.corpses[0].id)
+	_check(t.book.ghouls.size() == 1 and t.book.ghouls[0].name == "이름 없는 도적" and t.residents == residents and castle.corpses.is_empty() and t.blood == 100 - r.ghoul_cost,
+		"시체 → 구울 '이름 없는 도적' (피 %d, 하인 수 그대로): %s" % [r.ghoul_cost, text.left(30)])
+	# 굶주린 구울 사건: 피를 못 먹은 날 확률로 하인을 물어뜯음
+	r.ghoul_bite_chance = 1.0
+	t.blood = 0
+	var fear_before: int = t.book.people[-1].fear
+	var report: Array[String] = []
+	t.book.feed_ghouls(0, report)
+	var bitten: Array = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("injured_until", 0)) > t.day)
+	_check(bitten.size() == 1 and report.any(func(l: String) -> bool: return l.contains("조금")), "굶은 구울이 하인 1명을 물어뜯음: %s" % (report[0] if not report.is_empty() else ""))
+	var victim: Dictionary = bitten[0] if not bitten.is_empty() else {}
+	_check(not victim.is_empty() and not t.book.works_in(victim, "day") and t.book.activity(victim).begins_with("다쳐서"), "물린 하인은 일 못 함 (상태: 다쳐서 누워 있음)")
+	_check(t.book.people[-1].fear == fear_before + r.ghoul_bite_fear and t.book.people[-1].memories.any(func(m: Dictionary) -> bool: return m.key == "ghoul_bite"),
+		"전체 공포 +%d · 기분 '구울이 물었다'" % r.ghoul_bite_fear)
+	t.day += 1 + r.ghoul_bite_injury_days
+	_check(t.book.works_in(victim, "day"), "%d일 지나면 다시 일함" % r.ghoul_bite_injury_days)
+	_put_building(t, "ghoul_pen", Vector2i(1, 14))
+	report.clear()
+	t.book.feed_ghouls(0, report)
+	_check(report.is_empty(), "구울 우리가 있으면 물어뜯지 않음")
+	# 급식소의 비밀: 식량이 모자란 날 아침에 물어봄
+	t.food = 0
+	castle.check_soup()
+	_check(castle.soup_pending(), "식량이 모자란 아침: 세바스가 '국을 끓일까요?'")
+	text = castle.answer_soup(true)
+	var knowers: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.memories.any(func(m: Dictionary) -> bool: return m.key == "soup_secret"))
+	_check(t.food == r.soup_food and not castle.soup_pending() and text.contains("손가락"), "끓여라: 식량 +%d" % r.soup_food)
+	_check(knowers.size() < t.book.people.size(), "모르는 하인은 그대로 (안 하인 %d / %d명)" % [knowers.size(), t.book.people.size()])
+	castle.check_soup()
+	_check(not castle.soup_pending(), "하루에 한 번만 물어봄")
+	t.day += 1
+	t.food = 0
+	castle.check_soup()
+	castle.answer_soup(false)
+	_check(t.food == 0 and not castle.soup_pending(), "그만둬라: 식량 그대로 (오늘 굶음)")
+	t.food = 999
+	t.day += 1
+	castle.check_soup()
+	_check(not castle.soup_pending(), "식량이 넉넉하면 안 물어봄")
+	# 헌혈: 하루 동안 창백
+	var p: Dictionary = t.book.people[0]
+	p.blood_vol = 100
+	p.rest_until = -1
+	t.book.donate(1)
+	_check(t.book.is_pale(p), "헌혈한 하인은 창백")
+	t.day += r.pale_days + 1
+	_check(not t.book.is_pale(p), "%d일 지나면 원래 색" % r.pale_days)
+	# 저장
+	castle.receive_corpses(["priest"] as Array[String])
+	castle.hanged_until = t.day
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.castle.corpses.size() == 1 and copy.castle.corpses[0].name == "마을 사제" and copy.castle.hanged_until == t.day, "저장: 시체 · 교수대")

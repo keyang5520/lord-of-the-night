@@ -53,6 +53,8 @@ var _bob_time: float = 0.0
 var _pending_click: Vector2i = Vector2i(-1, -1)
 var _pending_interact: bool = false
 var _camera_ready: bool = false
+## 화면 효과 (C-013): 밤 어둡게 · 채도 낮춤 · 비네트 · 갈증 가장자리
+var _screen_fx: ScreenFx
 ## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("interact" / "")
 var _auto_path: Array[Vector2i] = []
 var _auto_action: String = ""
@@ -113,6 +115,11 @@ func _process(delta: float) -> void:
 	if _field.lord_hp_cost_pct > 0:
 		_run.spend_lord_hp_pct(_field.lord_hp_cost_pct)
 		_field.lord_hp_cost_pct = 0
+	if _field.lord_hp_heal_pct > 0:  # 시체 흡혈 (C-013)
+		_run.heal_lord_hp_pct(_field.lord_hp_heal_pct)
+		_field.lord_hp_heal_pct = 0
+	if _screen_fx != null:
+		_screen_fx.thirst_ratio = _run.lord_hp_ratio()
 	_walk(delta)
 	_check_sun()
 	if _field.returned and not _leaving:
@@ -407,6 +414,8 @@ func _draw() -> void:
 		for y in range(maxi(p.y - VIEW_RADIUS, 0), mini(p.y + VIEW_RADIUS + 1, size.y)):
 			for x in range(maxi(p.x - VIEW_RADIUS, 0), mini(p.x + VIEW_RADIUS + 1, size.x)):
 				_draw_tile(Vector2i(x, y), pass_objects)
+		if not pass_objects:
+			_draw_corpses(p)  # 땅 위 · 나무 아래
 	for enemy in _field.enemies:
 		if enemy.alive and FieldLogic._chebyshev(enemy.pos, p) <= VIEW_RADIUS:
 			_draw_enemy(enemy)
@@ -498,6 +507,31 @@ func _draw_enemy(enemy: FieldEnemy) -> void:
 		_text(center + Vector2(14, -18), "×%d" % enemy.group.size(), 11, Color.WHITE)
 
 
+## 이긴 자리: 핏자국 (그 밤 동안) + 시체 덩어리 (흡혈하면 말라붙은 회색, 끌고 가면 핏자국만). C-013
+func _draw_corpses(p: Vector2i) -> void:
+	var g: GoreRules = GoreRules.get_rules()
+	for c: Dictionary in _field.corpses:
+		if FieldLogic._chebyshev(c.pos, p) > VIEW_RADIUS:
+			continue
+		var at: Vector2 = _to_screen(c.pos)
+		var salt: int = c.pos.x * 31 + c.pos.y * 17
+		draw_set_transform(at + Vector2(2, 4), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, CELL * 0.34, g.blood(true))
+		draw_circle(Vector2(CELL * 0.18, 2), CELL * 0.16, g.blood(c.taken))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		for i in 3:  # 튄 방울
+			var off := Vector2(sin(salt + i * 2.1), cos(salt + i * 1.7)) * CELL * 0.42
+			draw_rect(Rect2(at + off, Vector2(3, 3)), g.blood(true))
+		if c.taken:
+			continue
+		var data: UnitData = load("res://data/enemies/%s.tres" % c.enemy) if ResourceLoader.exists("res://data/enemies/%s.tres" % c.enemy) else null
+		var body: Color = Color(0.45, 0.45, 0.45) if c.drained else (data.color.darkened(0.35) if data != null else Color(0.4, 0.3, 0.3))
+		draw_rect(Rect2(at + Vector2(-7, -3), Vector2(14, 6)), body)
+		draw_rect(Rect2(at + Vector2(5, -5), Vector2(5, 5)), body.darkened(0.15))  # 머리
+		if not c.drained:
+			draw_rect(Rect2(at + Vector2(-2, 1), Vector2(4, 2)), g.blood())
+
+
 func _draw_player() -> void:
 	# 보이는 자리 (칸 사이를 미끄러짐) + 걸을 때 위아래 1~2픽셀 통통 (C-012)
 	var bob: float = -absf(sin(_bob_time * PI / _field.rules.player_step_seconds)) * 2.0
@@ -524,8 +558,12 @@ func _text(pos: Vector2, text: String, font_size: int, color: Color) -> void:
 # ── HUD ───────────────────────────────────────────────
 
 func _build_hud() -> void:
+	# 화면 효과 (월드 위 · HUD 아래, C-013)
+	_screen_fx = ScreenFx.new("night")
+	add_child(_screen_fx)
 	var hud := CanvasLayer.new()
 	hud.name = "Hud"
+	hud.layer = 2
 	add_child(hud)
 	_clock = _hud_label(hud, Control.PRESET_CENTER_TOP, 26)
 	_zone_label = _hud_label(hud, Control.PRESET_TOP_LEFT, 16)
@@ -619,6 +657,8 @@ func _refresh_hud() -> void:
 	for key: String in _field.loot:
 		if key != "exp":
 			parts.append("%s %d" % [_loot_name(key), _field.loot[key]])
+	if not _field.dragged.is_empty():
+		parts.append("끌고 가는 시체 %d/%d" % [_field.dragged.size(), _field.rules.corpse_drag_max])
 	_loot_label.text = "오늘 얻은 것\n" + ("\n".join(parts) if not parts.is_empty() else "—")
 	var lines: PackedStringArray = []
 	for unit in _run.tonight_party():

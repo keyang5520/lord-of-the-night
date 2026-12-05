@@ -1235,6 +1235,7 @@ func start_day() -> Array[String]:
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
 	_pay_upkeep(lines)
+	castle.check_soup()  # 식량이 모자란 날: 세바스가 "시체로 국을?" (C-013)
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")

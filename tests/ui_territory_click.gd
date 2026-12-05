@@ -432,6 +432,7 @@ func _run() -> void:
 	_check(scene._t.wood + scene._t.logistics.piled("wood") == wood + 20, "장터 「나무 20」 사기 (칸이 차면 포탈 앞 더미)")
 	# 지도 위 하인 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
+	await _test_gore(scene, gs)
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -476,3 +477,41 @@ func _view16(grid: Control) -> void:
 	grid.zoom_px = 16.0
 	grid.focus_cell(grid.scene._t.castle_center())
 	await process_frame
+
+
+## C-013: 화면 효과 층 · 지하 감옥 시체 「피 짜내기」 · 급식소의 비밀 질문 창 · 메뉴 「피 연출」 켬/끔
+func _test_gore(scene: Control, gs: Node) -> void:
+	print("[C-013 고어 연출]")
+	_check(scene._screen_fx != null and scene._screen_fx.mode == "day" and scene._screen_fx.layer < scene._ui_root.get_parent().layer,
+		"화면 효과(누런 빛·비네트)는 지도 위 · UI 아래")
+	var castle: CastleLogic = scene._t.castle
+	castle.receive_corpses(["bandit"] as Array[String])
+	scene._side_view = "prison"
+	scene._refresh()
+	await process_frame
+	var blood: int = scene._t.blood
+	var render: Button = _find_button(scene._side, "도적 시체 · 피 짜내기")
+	_check(render != null, "지하 감옥에 「도적 시체 · 피 짜내기」")
+	if render != null:
+		await _press(render)
+		_check(scene._t.blood > blood and castle.corpses.is_empty(), "피 짜내기 → 피 +%d" % (scene._t.blood - blood))
+	# 급식소의 비밀
+	scene._side_view = ""
+	scene._t.food = 0
+	castle.check_soup()
+	scene._refresh()
+	await process_frame
+	_check(scene._soup_box.visible, "식량이 모자란 아침: 세바스의 질문 창이 뜸")
+	var yes: Button = _find_exact(scene._soup_box, "끓여라")
+	if yes != null:
+		await _click(yes.global_position + yes.size / 2.0)
+		await process_frame
+	_check(not scene._soup_box.visible and scene._t.food >= scene._t.rules.soup_food, "「끓여라」 → 식량 +%d, 창이 닫힘" % scene._t.rules.soup_food)
+	# 설정: 피 연출 끔 → 회색 먼지
+	var was: bool = gs.gore
+	gs.gore = true
+	var g: GoreRules = GoreRules.get_rules()
+	_check(g.blood() == g.blood_color, "피 연출 켬: 피 색")
+	gs.gore = false
+	_check(g.blood() == g.dust_color, "피 연출 끔: 회색 먼지")
+	gs.gore = was

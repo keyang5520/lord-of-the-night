@@ -704,7 +704,15 @@ func _directive_popup(box: VBoxContainer) -> void:
 func _menu_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "메뉴")
 	_popup_off(box, "저장 (해 질 녘 출발 때 자동 저장)")
-	_popup_off(box, "설정 (아직 없음)")
+	# 설정: 피 연출 (C-013). 끄면 핏자국·피 튀김이 회색 먼지로
+	var gore := _popup_button(box, "", func() -> void: pass, false, "끄면 핏자국·피 튀김·시체 피가 회색 먼지로 바뀌어요 (규칙은 같음)")
+	gore.toggle_mode = true
+	gore.set_pressed_no_signal(GoreRules.gore_on())
+	gore.text = "설정: 피 연출 %s" % ("켬" if GoreRules.gore_on() else "끔")
+	gore.toggled.connect(func(on: bool) -> void:
+		GoreRules.set_gore_on(on)
+		gore.text = "설정: 피 연출 %s" % ("켬" if on else "끔")
+		scene._grid.queue_redraw())
 	_popup_button(box, "타이틀로 나가기 (저장 안 함)", func() -> void:
 		scene._quit_to_menu())
 

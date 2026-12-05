@@ -73,6 +73,12 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _brush_steps: int = 0
 ## 전투 화면으로 넘어가 있는 동안 필드를 멈춘다
 var _waiting_battle: Dictionary = {}
+## 이긴 자리의 시체·핏자국 (그 밤 동안, C-013): {pos, enemy, drained, taken}. taken이어도 핏자국은 남음
+var corpses: Array[Dictionary] = []
+## 끌고 가는 시체 (적 id, 귀환 때 영지 지하 감옥으로)
+var dragged: Array[String] = []
+## 흡혈로 회복할 영주 최대 HP % (화면이 런에 적용하고 0으로)
+var lord_hp_heal_pct: int = 0
 
 
 func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> void:
@@ -228,7 +234,13 @@ func interact_options() -> Array[Dictionary]:
 	var point: Dictionary = focus_point()
 	match point.get("kind", ""):
 		"":
-			pass
+			var corpse: Dictionary = focus_corpse()
+			if not corpse.is_empty():
+				options.append({"id": "drain", "label": "흡혈 (영주 HP +%d%%)" % rules.corpse_drain_hp_pct, "enabled": not corpse.drained,
+					"reason": "" if not corpse.drained else "이미 말라붙었다"})
+				var full: bool = dragged.size() >= rules.corpse_drag_max
+				options.append({"id": "drag", "label": "끌고 가기 (+%d분, 영지로)" % rules.corpse_drag_minutes, "enabled": not full,
+					"reason": "" if not full else "한 밤에 %d구까지 (파티 짐)" % rules.corpse_drag_max})
 		"exit":
 			options.append({"id": "home", "label": "성으로 귀환", "enabled": true, "reason": ""})
 			if _tower_active():
@@ -259,7 +271,7 @@ func interact(option: String = "") -> String:
 		return "전투!"
 	var point: Dictionary = focus_point()
 	if point.is_empty():
-		return ""
+		return _use_corpse(option)
 	var options: Array[Dictionary] = interact_options()
 	if option == "" and not options.is_empty():
 		option = options[0].id
@@ -317,6 +329,56 @@ func interact(option: String = "") -> String:
 			else:
 				_add_loot("residents", point.amount)
 				text = "길 잃은 사람을 성으로 보냈다 (내일 하인 +%d)" % point.amount
+	message.emit(text)
+	changed.emit()
+	return text
+
+
+# ── 시체 (C-013) ──────────────────────────────────────
+
+## 이긴 자리에 시체 하나 (무리의 첫 적)
+func _leave_corpse(pos: Vector2i, enemy_id: String) -> void:
+	corpses.append({"pos": pos, "enemy": enemy_id, "drained": false, "taken": false})
+
+
+## 이 칸의 (아직 안 끌고 간) 시체
+func corpse_at(pos: Vector2i) -> Dictionary:
+	for c: Dictionary in corpses:
+		if c.pos == pos and not c.taken:
+			return c
+	return {}
+
+
+## 조사할 시체 (앞 칸, 없으면 선 칸)
+func focus_corpse() -> Dictionary:
+	var c: Dictionary = corpse_at(player + facing)
+	return c if not c.is_empty() else corpse_at(player)
+
+
+## 흡혈(drain) · 끌고 가기(drag). 비우면 할 수 있는 첫 번째
+func _use_corpse(option: String) -> String:
+	var corpse: Dictionary = focus_corpse()
+	if corpse.is_empty():
+		return ""
+	if option == "":
+		option = "drain" if not corpse.drained else "drag"
+	var text: String = ""
+	match option:
+		"drain":
+			if corpse.drained:
+				return _fail("이미 말라붙었다.")
+			corpse.drained = true
+			lord_hp_heal_pct += rules.corpse_drain_hp_pct
+			text = "%s의 피를 마셨다. 아직 따뜻하다. 낭비는 죄다. (영주 HP +%d%%)" % [_enemy_name(corpse.enemy), rules.corpse_drain_hp_pct]
+		"drag":
+			if dragged.size() >= rules.corpse_drag_max:
+				return _fail("더는 못 끈다. (한 밤에 %d구까지)" % rules.corpse_drag_max)
+			corpse.taken = true
+			dragged.append(corpse.enemy)
+			_spend(rules.corpse_drag_minutes)
+			text = "%s 시체를 끌고 간다. 세바스가 쓸 데를 찾을 것이다. (%d/%d구)" % [_enemy_name(corpse.enemy), dragged.size(), rules.corpse_drag_max]
+		_:
+			return ""
 	message.emit(text)
 	changed.emit()
 	return text
@@ -418,11 +480,15 @@ func _companion_name(unit_id: String) -> String:
 ## 전투가 끝난 뒤: 이기면 그 보스는 이 밤 동안 사라지고, 시간이 흐른다. 도망치면 보스는 그 자리에 남음
 func resolve_battle(result: BattleLogic.Result) -> void:
 	var enemy: FieldEnemy = _waiting_battle.get("field_enemy")
+	var battle: Dictionary = _waiting_battle
 	_waiting_battle = {}
 	match result:
 		BattleLogic.Result.VICTORY:
 			if enemy != null:
 				enemy.alive = false
+			var group: Array = battle.get("enemies", [])
+			if not group.is_empty():
+				_leave_corpse(battle.get("pos", player), String(group[0]))
 			_spend(rules.minutes_battle)
 		BattleLogic.Result.FLED:
 			_spend(rules.minutes_fled)
@@ -448,7 +514,8 @@ func tick(delta: float) -> void:
 # ── 내부 ──────────────────────────────────────────────
 
 func _request_battle(group: Array[String], level: int, initiative: Initiative, enemy: FieldEnemy) -> void:
-	_waiting_battle = {"enemies": group, "enemy_level": level, "initiative": initiative, "field_enemy": enemy}
+	_waiting_battle = {"enemies": group, "enemy_level": level, "initiative": initiative, "field_enemy": enemy,
+		"pos": enemy.pos if enemy != null else player}
 	var how: String = {Initiative.AMBUSH: "등 뒤에서 덮쳤다!", Initiative.PLAYER_FIRST: "먼저 공격했다!",
 		Initiative.ENEMY_FIRST: "적이 덮쳐 왔다!"}[initiative]
 	message.emit(how)
@@ -471,6 +538,7 @@ func _instant_kill(group: Array[String], level: int) -> bool:
 		_add_loot("gold", data.reward_gold)
 		_add_loot("exp", floori(data.reward_exp * 0.5))
 	_spend(rules.minutes_instant_kill)
+	_leave_corpse(player, group[0])
 	message.emit("수풀에서 튀어나온 %s, 한 방에 쓰러뜨렸다! (경험치 절반)" % _enemy_name(group[0]))
 	changed.emit()
 	return true
@@ -576,6 +644,8 @@ func _item_name(item: String) -> String:
 			return "금화"
 		"residents":
 			return "하인"
+		"corpse":
+			return "시체"
 	var data: ItemData = load("res://data/items/%s.tres" % item) if ResourceLoader.exists("res://data/items/%s.tres" % item) else null
 	return data.display_name if data != null else item
 

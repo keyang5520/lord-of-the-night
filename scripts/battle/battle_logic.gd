@@ -14,6 +14,10 @@ extends RefCounted
 signal message(text: String)
 ## 상태가 바뀌었으니 화면을 다시 그리라는 신호
 signal changed
+## 연출용 (C-013, 로직은 안 씀): 맞음 (치명타면 crit) · 쓰러짐 · 영주가 HP로 스킬 값을 냄
+signal struck(unit: BattleUnit, damage: int, crit: bool)
+signal fell(unit: BattleUnit)
+signal hp_paid(unit: BattleUnit, amount: int)
 
 enum Result { ONGOING, VICTORY, DEFEAT, FLED }
 
@@ -916,6 +920,7 @@ func _begin_unit_turn(unit: BattleUnit) -> void:
 			var ratio: float = rules.bleed_hp_ratio if status == BattleTypes.Status.BLEED else rules.burn_hp_ratio
 			var damage: int = maxi(roundi(unit.data.max_hp * ratio), 1)
 			unit.take_damage(damage)
+			struck.emit(unit, damage, false)
 			unit.tick_status(status)
 			message.emit("%s: %s %d 피해" % [unit.get_display_name(), BattleTypes.josa(BattleTypes.STATUS_NAMES[status], "으로", "로"), damage])
 			if not unit.is_active():
@@ -1033,7 +1038,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if weak:
 		raw *= rules.weakness_multiplier
 		notes.append("약점 %s" % BattleTypes.element_name(element))
-	if rng.randf() < rules.crit_chance:
+	var crit: bool = rng.randf() < rules.crit_chance
+	if crit:
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
 	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
@@ -1056,6 +1062,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		notes.append("취약 +%d%%" % vulnerable)
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
+	struck.emit(victim, damage, crit)
 
 	var line: String = "%s%s → %s %d 피해" % ["반격! " if is_counter else "", attacker.get_display_name(), victim.get_display_name(), damage]
 	if not notes.is_empty():
@@ -1329,7 +1336,10 @@ func _pay_cost(actor: BattleUnit, skill: SkillData) -> void:
 			actor.mp -= skill.cost
 		BattleTypes.Cost.HP_PCT:
 			# 스킬 비용으로는 HP가 1 아래로 내려가지 않는다
+			var before: int = actor.hp
 			actor.hp = maxi(actor.hp - hp_cost(actor, skill), 1)
+			if before > actor.hp:
+				hp_paid.emit(actor, before - actor.hp)
 
 
 ## 적을 쓰러뜨렸을 때: 영주는 최대 HP 5% 회복 + 스킬의 막타 보너스 (따로 더함)
@@ -1350,6 +1360,7 @@ func _heal_note(unit: BattleUnit, amount: int, reason: String) -> void:
 
 
 func _knock_out(unit: BattleUnit) -> void:
+	fell.emit(unit)  # 자리(slot)가 지워지기 전에 (연출이 그 칸을 찾음)
 	unit.leave_field()
 	if unit.team == BattleUnit.Team.ENEMY:
 		message.emit("%s 쓰러짐" % unit.get_display_name())

@@ -73,6 +73,9 @@ var _people: PeopleLayer
 var _last_result: String = ""
 ## 지도 위에 떠 있는 UI 층 (C-006): 빈 곳은 클릭이 지도로 지나감
 var _ui_root: Control
+## 화면 효과 (C-013: 누렇고 병든 햇빛 · 채도 낮춤 · 비네트) · 급식소의 비밀 질문 창
+var _screen_fx: ScreenFx
+var _soup_box: PanelContainer
 ## ⑦ 선택 창 (고른 것이 있을 때만) · ⑧ 할 일 창 (접기) · ⑨ 경고 묶음 · 안내 말풍선 · 보고 창 배경
 var _select_panel: PanelContainer
 var _select_scroll: ScrollContainer
@@ -697,6 +700,7 @@ func _refresh() -> void:
 	_wrap_buttons(_side)
 	_select_panel.visible = _selection_open()
 	_fit_select_panel.call_deferred()
+	_refresh_soup()
 
 
 ## 선택 창 폭을 지키게 (약 360): 긴 버튼 글자는 줄바꿈
@@ -1412,7 +1416,7 @@ func _castle_view() -> void:
 	_side_label("해 질 녘 식사: 피 %d (영주 %d · 혈족 %d명 × %d · 구울 %d명 × %d). 모자라면 영주 최대 HP −%d%%" % [
 		castle.meal_cost(kin_count), _t.rules.meal_lord, kin_count, _t.rules.meal_kin, _t.book.ghouls.size(), _t.rules.meal_ghoul, _t.rules.lord_hunger_hp_pct], 13)
 	_view_button("하인 목록 (%d명 · 구울 %d)" % [_t.residents, _t.book.ghouls.size()], "residents")
-	_view_button("지하 감옥 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], "prison")
+	_view_button("지하 감옥 (포로 %d/%d%s)" % [castle.prisoners.size(), castle.prison_cells(), " · 시체 %d" % castle.corpses.size() if not castle.corpses.is_empty() else ""], "prison")
 	if castle.is_oath_day():
 		_view_button("피의 서약 (보름 새벽)", "oath")
 	else:
@@ -1716,7 +1720,46 @@ func _prison_view() -> void:
 				_refresh())
 			row.add_child(button)
 		_side.add_child(row)
+	# 끌고 온 시체 (C-013): 피 짜내기, 또는 보름 서약의 구울 후보로 남겨 둠
+	if not castle.corpses.is_empty():
+		_side_label("시체 %d구 (썩지 않음. 보름 서약에서 구울 후보로 나와요)" % castle.corpses.size(), 15)
+		for c in castle.corpses:
+			var id: int = c.id
+			_action_button("%s 시체 · 피 짜내기 (피 +%d)" % [c.name, _t.rules.corpse_blood], _day_done, func() -> void:
+				_last_result = castle.render_corpse(id))
 	_back_to_castle()
+
+
+## 급식소의 비밀 (C-013): 식량이 모자란 날 아침 세바스가 묻는다
+func _refresh_soup() -> void:
+	if _soup_box == null:
+		return
+	var ask: bool = _t != null and _t.castle.soup_pending() and not _day_done
+	_soup_box.visible = ask
+	if not ask or _soup_box.get_child_count() > 0:
+		return
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_soup_box.add_child(box)
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(380, 0)
+	label.text = "세바스: \"영주님, 식량이 오늘 먹을 만큼 없습니다 (식량 %d / 필요 %d).\n지하 감옥에 쓸 만한 고기가… 아니, 재료가 있습니다. 국을 끓일까요?\"\n\n예: 식량 +%d · 알아챈 하인 공포 +%d · 기분 %d\n아니오: 오늘 하인들이 굶어요" % [
+		_t.food, _t.food_need(), _t.rules.soup_food, _t.rules.soup_fear, int(_t.rules.mood_values.get("soup_secret", -15))]
+	box.add_child(label)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(row)
+	for pair: Array in [["끓여라", true], ["그만둬라", false]]:
+		var button := Button.new()
+		button.text = pair[0]
+		var yes: bool = pair[1]
+		button.pressed.connect(func() -> void:
+			_log(_t.castle.answer_soup(yes))
+			for child in _soup_box.get_children():
+				child.queue_free()
+			_refresh())
+		row.add_child(button)
 
 
 func _prisoner_tip(action: String, p: Dictionary) -> String:
@@ -1959,9 +2002,12 @@ func _build_ui() -> void:
 	_people.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_people.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_grid.add_child(_people)
+	# 화면 효과 층 (지도 위 · UI 아래, C-013)
+	_screen_fx = ScreenFx.new("day")
+	add_child(_screen_fx)
 	# 그 위에 떠 있는 UI 층 (빈 곳은 IGNORE라 클릭이 지도로)
 	var layer := CanvasLayer.new()
-	layer.layer = 1
+	layer.layer = 2
 	add_child(layer)
 	_ui_root = Control.new()
 	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2085,6 +2131,14 @@ func _build_ui() -> void:
 	_portal_box.z_index = 20
 	_portal_box.visible = false
 	_ui_root.add_child(_portal_box)
+	# 급식소의 비밀 질문 창 (C-013): 가운데
+	_soup_box = overlay_panel(0.95)
+	_soup_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_soup_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_soup_box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_soup_box.z_index = 25
+	_soup_box.visible = false
+	_ui_root.add_child(_soup_box)
 	# 건물 툴팁 (C-011): 맨 위, 마우스를 막지 않음
 	_tip = overlay_panel(0.94)
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2753,6 +2807,7 @@ class PeopleLayer extends Control:
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 		_draw_ground_marks(t, grid, cs)
+		_draw_props(t, grid, cs)
 		_spots.clear()
 		var selected: String = scene._side_view.get_slice(":", 1) if scene._side_view.begins_with("resident:") else ""
 		for p in book.people:
@@ -2766,6 +2821,8 @@ class PeopleLayer extends Control:
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
 			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, p.id, cs)  # 발 자리
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
+			if book.is_pale(p):  # 헌혈한 날: 창백 (C-013)
+				color = color.lerp(Color(0.92, 0.92, 0.98), 0.75)
 			if p.satiety <= 0:
 				color = Color(0.5, 0.5, 0.5)
 			if str(p.id) == selected:
@@ -2812,6 +2869,52 @@ class PeopleLayer extends Control:
 			draw_string(ThemeDB.fallback_font, box.position + Vector2(box.size.x + 1, box.size.y), str(agent.carry_n), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 
 	## 땅의 더미 · 현장 재료 · 출고 칸 · 개간 주문 (C-009)
+	## 살아 있는 소품 (C-013): 교수대 까마귀가 날아오름 · 매달린 처형자 · 피의 분수 물결 · 구울 우리 쇠사슬
+	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var g: GoreRules = GoreRules.get_rules()
+		for b in t.buildings:
+			if b.days_left != 0:
+				continue
+			var data: BuildingData = TerritoryLogic.building_data(b.id)
+			var foot: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size) / 2.0)  # 바닥 가운데
+			var top: Vector2 = foot - Vector2(0, cs * (data.size.y * 0.5 + 1.2))
+			var phase: float = _time + int(b.uid) * 1.7
+			match String(b.id):
+				"gallows":
+					# 까마귀 3마리: 7초마다 날아올랐다가 돌아와 앉음
+					var cycle: float = fmod(phase, 7.0)
+					var lift: float = clampf((cycle - 5.0) / 1.0, 0.0, 1.0) * (1.0 - clampf((cycle - 6.2) / 0.8, 0.0, 1.0))
+					for i in 3:
+						var at: Vector2 = top + Vector2((i - 1) * cs * 0.28, 0) + Vector2((i - 1) * 30.0, -60.0 - i * 8.0) * lift
+						var flap: float = (cs * 0.09) * (1.0 if lift > 0.0 and fmod(_time * 10.0 + i, 2.0) < 1.0 else 0.4)
+						draw_polyline(PackedVector2Array([at + Vector2(-cs * 0.1, -flap), at, at + Vector2(cs * 0.1, -flap)]), Color(0.06, 0.05, 0.07), 2.0)
+					if t.day <= t.castle.hanged_until:  # 매달린 실루엣 (작게, 흔들림)
+						var sway: float = sin(_time * 1.3) * 0.12
+						var rope: Vector2 = top + Vector2(cs * 0.15, cs * 0.1)
+						var body: Vector2 = rope + Vector2(sin(sway) * cs * 0.45, cos(sway) * cs * 0.45)
+						draw_line(rope, body, Color(0.35, 0.3, 0.25), 1.0)
+						draw_rect(Rect2(body + Vector2(-cs * 0.06, 0), Vector2(cs * 0.12, cs * 0.3)), Color(0.08, 0.07, 0.09))
+				"blood_fountain":
+					# 붉은 물결 링이 번짐
+					for i in 3:
+						var k: float = fmod(phase * 0.6 + i / 3.0, 1.0)
+						var c: Color = g.blood()
+						c.a = (1.0 - k) * 0.7
+						draw_set_transform(foot - Vector2(0, cs * 0.2), 0.0, Vector2(1.0, 0.45))
+						draw_arc(Vector2.ZERO, cs * (0.2 + k * 0.6), 0, TAU, 20, c, 1.5)
+						draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				"ghoul_pen":
+					# 쇠사슬 두 줄이 흔들림
+					for i in 2:
+						var anchor: Vector2 = top + Vector2((i * 2 - 1) * cs * 0.5, cs * 0.6)
+						var swing: float = sin(phase * 2.2 + i * 1.3) * 0.35
+						var prev: Vector2 = anchor
+						for link in 4:
+							var next: Vector2 = anchor + Vector2(sin(swing) * (link + 1), cos(swing) * (link + 1)) * cs * 0.12
+							draw_line(prev, next, Color(0.55, 0.55, 0.58), 1.5)
+							prev = next
+
+
 	func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var font: Font = ThemeDB.fallback_font
 		var lg: Logistics = t.logistics

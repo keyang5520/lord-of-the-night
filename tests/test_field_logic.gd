@@ -20,6 +20,7 @@ func _init() -> void:
 	_run("필드 런: 전투 구성·기습·정산", _test_field_run)
 	_run("영주 능력", _test_lord_abilities)
 	_run("동료 능력·숨은 물건·박쥐 탑", _test_points)
+	_run("C-013: 시체·흡혈·끌고 가기", _test_corpses)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -431,3 +432,61 @@ func _test_tutorial_night() -> void:
 	day2.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	_walk_until_battle(day2, requests, 39)
 	_check(requests.size() == 1 and requests[0].enemies.size() == 3, "2일 밤부터는 원래 무리")
+
+
+## C-013: 이긴 자리에 시체 (그 밤 동안). 흡혈 1번 (영주 HP %) · 끌고 가기 (한 밤 3구, 1구 +10분) → 귀환 때 영지 지하 감옥
+func _test_corpses() -> void:
+	var logic := _logic(_forest(), 8)
+	var boss: FieldEnemy = logic.enemies[0]
+	logic.player = boss.pos + Vector2i(0, 1)
+	logic.facing = Vector2i(0, -1)
+	logic.interact()
+	logic.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(logic.corpses.size() == 1 and logic.corpses[0].pos == boss.pos and logic.corpses[0].enemy == "wolf", "보스를 이긴 자리(보스 칸)에 시체 (무리 첫 적)")
+	var options: Array[Dictionary] = logic.interact_options()
+	_check(options.size() == 2 and options[0].id == "drain" and options[1].id == "drag", "시체 앞에서 조사: 흡혈 · 끌고 가기")
+	var minutes: int = logic.minutes
+	logic.interact("drain")
+	_check(logic.lord_hp_heal_pct == logic.rules.corpse_drain_hp_pct and logic.corpses[0].drained, "흡혈: 영주 HP +%d%% (화면이 런에 적용)" % logic.rules.corpse_drain_hp_pct)
+	_check(not logic.interact_options()[0].enabled, "한 시체는 한 번만 흡혈 (말라붙음)")
+	logic.interact("drag")
+	_check(logic.dragged == ["wolf"] and logic.minutes == minutes + logic.rules.corpse_drag_minutes and logic.corpses[0].taken,
+		"끌고 가기: +%d분, 시체는 없어지고 핏자국만" % logic.rules.corpse_drag_minutes)
+	_check(logic.interact_options().is_empty(), "끌고 간 자리는 더 조사할 게 없음")
+	# 한 밤 3구까지
+	for i in 3:
+		logic._leave_corpse(Vector2i(10 + i, 50), "bandit")
+	logic.facing = Vector2i(1, 0)
+	logic.player = Vector2i(9, 50)
+	logic.interact("drag")
+	logic.player = Vector2i(10, 50)
+	logic.interact("drag")
+	logic.player = Vector2i(11, 50)
+	var full: Array[Dictionary] = logic.interact_options()
+	_check(logic.dragged.size() == 3 and not full[1].enabled, "한 밤 %d구까지 (파티 짐)" % logic.rules.corpse_drag_max)
+	# 약한 적 즉시 처치도 시체
+	var weak := _logic(_brush_map("wolf", 1))
+	weak.party_level = 20.0
+	weak.rng.seed = 3
+	var steps: int = 0
+	while weak.corpses.is_empty() and steps < 400:
+		weak.try_move(Vector2i(1, 0) if steps % 2 == 0 else Vector2i(-1, 0))
+		steps += 1
+	_check(weak.corpses.size() == 1, "약한 적 즉시 처치도 그 자리에 시체")
+	# 귀환: 영지 지하 감옥으로, 성 근처 하인 공포
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var castle: CastleLogic = run.territory.castle
+	var fear_before: int = run.territory.book.people[0].fear
+	var field := _logic(_forest(), 1)
+	field.dragged = ["wolf", "bandit"] as Array[String]
+	run.end_field_night(field)
+	_check(castle.corpses.size() == 2 and castle.corpses[1].name == "도적", "귀환: 시체 2구가 지하 감옥으로 (늑대 · 도적)")
+	_check(run.territory.book.people[0].fear == fear_before + run.territory.rules.corpse_fear * 2, "성 근처 하인 공포 +%d × 2구" % run.territory.rules.corpse_fear)
+	# 흡혈 회복은 최대 HP를 넘지 않음
+	run.spend_lord_hp_pct(50)
+	var low: float = run.lord_hp_ratio()
+	run.heal_lord_hp_pct(5)
+	_check(run.lord_hp_ratio() > low and absf(run.lord_hp_ratio() - (low + 0.05)) < 0.02, "흡혈: 영주 HP +5%% (%.2f → %.2f)" % [low, run.lord_hp_ratio()])
+	run.heal_lord_hp_pct(500)
+	_check(is_equal_approx(run.lord_hp_ratio(), 1.0), "최대 HP를 넘지 않음")
