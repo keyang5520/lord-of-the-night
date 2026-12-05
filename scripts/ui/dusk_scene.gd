@@ -65,7 +65,25 @@ func _refresh() -> void:
 			var fatigue: int = _run.fatigue.get(unit.id, 0)
 			if fatigue >= 60:
 				text += "  (많이 지침 — 쉬기를 고려)"
+		var hunger: int = -1
+		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
+			hunger = _run.territory.companion_hunger_stage(unit.id)
+			if hunger > 0:
+				text += " · " + (TerritoryLogic.THIRST_NAMES if _run.kin.has(unit.id) else TerritoryLogic.HUNGER_NAMES)[hunger]
 		_label("· " + text, 14, Color(1, 1, 1, 0.9))
+		if hunger >= 0:
+			var label: Label = _box.get_child(_box.get_child_count() - 1)
+			var row := HBoxContainer.new()
+			var face := TextureRect.new()
+			face.texture = HungerFace.face(hunger, _run.kin.has(unit.id))
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.custom_minimum_size = Vector2(20, 20)
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_box.remove_child(label)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(face)
+			row.add_child(label)
+			_box.add_child(row)
 	_label("HP·MP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()

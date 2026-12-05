@@ -162,7 +162,11 @@ func _update_tip(delta: float) -> void:
 		make = _tip_ui.make
 	elif _mode == Mode.SELECT and _hover.x >= 0 and get_viewport().gui_get_hovered_control() == _grid:
 		var b: Dictionary = _t.building_at(_hover)
-		if not b.is_empty():
+		var who: String = "" if _day_done else _people.hit(_grid.get_local_mouse_position(), _grid.zoom_px)
+		if who != "":  # 사람 위: 배고픔 한 줄 (C-015)
+			key = "w:" + who
+			make = _person_tip.bind(who)
+		elif not b.is_empty():
 			key = "b:%d" % b.uid
 			uid = b.uid
 			make = BuildingTip.for_building.bind(_t, b)
@@ -194,6 +198,18 @@ func _update_tip(delta: float) -> void:
 	if at.y < get_viewport().get_mouse_position().y and at.x < get_viewport().get_mouse_position().x + 4:
 		at.y = get_viewport().get_mouse_position().y - _tip.size.y - 8  # 아래가 모자라면 커서 위로
 	_tip.position = at
+
+
+## 지도 사람 툴팁 (C-015): "p:<id>" 하인 · "k:<id>" 혈족 · "g:<id>" 구울
+func _person_tip(who: String) -> String:
+	var id: String = who.get_slice(":", 1)
+	match who.get_slice(":", 0):
+		"p":
+			var p: Dictionary = _t.book.by_id(int(id))
+			return "" if p.is_empty() else "%s\n%s" % [p.name, _t.hunger_tip(p)]
+		"k":
+			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
+	return "구울"
 
 
 ## 이 컨트롤에 마우스를 올리면 건물 툴팁 (make: 글을 만드는 함수 → BBCode)
@@ -788,6 +804,8 @@ func _on_warning(w: Dictionary) -> void:
 			_open_residents(String(target.filter))
 		"resident":
 			_open_view("resident:%d" % int(target.id))
+		"view":  # 갈증 혈족 → 동료 창 (C-015)
+			_open_view(String(target.view))
 
 
 ## 이 건물로 카메라를 옮기고 선택 창을 엶 (일자리 목록·경고)
@@ -1069,6 +1087,10 @@ func _refresh_side() -> void:
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
 		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where])
+		var hunger: int = _t.companion_hunger_stage(unit_id)
+		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
+			_portrait_row(HungerFace.face(hunger, info.get("kin", false)), "   " + (_t.kin_thirst_tip(unit_id) if info.get("kin", false)
+				else "%s · 하인 급식소에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger]))
 		if info.get("kin", false):  # 혈족 기분 (C-014, 하인 상태창과 같은 모양 · 지금은 표시만)
 			var mood: int = _t.kin_mood(unit_id)
 			var reasons: PackedStringArray = []
@@ -1521,6 +1543,20 @@ func _residents_view() -> void:
 		var id: int = p.id
 		button.pressed.connect(func() -> void: _select_person("p:%d" % id))
 		button.icon = PixelArt.servant(p.id)
+		var hunger: int = _t.hunger_stage(p)
+		if hunger > 0:  # 배고픔 표정 (C-015): 줄 오른쪽 끝
+			button.text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
+			var face := TextureRect.new()
+			face.texture = HungerFace.face(hunger)
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			face.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+			face.offset_left = -26
+			face.offset_right = -4
+			face.offset_top = -11
+			face.offset_bottom = 11
+			button.add_child(face)
 		_side.add_child(button)
 	if not book.ghouls.is_empty():
 		_side_label("구울 %d명 (일꾼, 하인 수에는 안 셈)" % book.ghouls.size(), 14)
@@ -1555,6 +1591,7 @@ func _resident_view(id: int) -> void:
 	var table: ResidentTable = book.table
 	var mood: int = book.mood(p)
 	_side_label("%s%s" % [_mood_face(mood), p.name], 20)
+	_portrait_row(HungerFace.face(_t.hunger_stage(p)), _t.hunger_tip(p))  # 배고픔 표정 (C-015)
 	_side_label("%s · %s · %s · 피 맛 %s" % [table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin), table.tastes.get(p.taste, p.taste)], 13)
 	var home: String = _home_name(p.home)
 	_side_label("집: %s · 일: %s · %s\n지금: %s · 효율 %d%%" % [home, book.job_text(p), ResidentBook.SHIFT_TEXT.get(p.get("shift", "day"), ""),
@@ -2832,14 +2869,13 @@ class PeopleLayer extends Control:
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
 			if book.is_pale(p):  # 헌혈한 날: 창백 (C-013)
 				color = color.lerp(Color(0.92, 0.92, 0.98), 0.75)
-			if p.satiety <= 0:
-				color = Color(0.5, 0.5, 0.5)
 			if str(p.id) == selected:
 				draw_set_transform(pos, 0.0, Vector2(1.0, 0.5))
 				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_person(PixelArt.servant(p.id), pos, cs, color, at)
 			_load(agent, pos, cs)
+			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
 			if p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 1.7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
@@ -2853,6 +2889,7 @@ class PeopleLayer extends Control:
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		_draw_bathers(t, grid, cs, gate)
+		_draw_castle_thirst(t, grid, cs)
 		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
 		var portal: Rect2i = t.map.portal_rect()
 		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
@@ -2925,8 +2962,31 @@ class PeopleLayer extends Control:
 				continue
 			var tex: Texture2D = PixelArt.unit(e.id)
 			_person(tex, grid.cell_to_screen(e.at), cs, Color(1.0, 0.85, 0.85), e.at)
+			_hunger_mark(grid.cell_to_screen(e.at), cs, t.kin_thirst_stage(String(e.id)), true, String(e.id).hash())
 			_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
 
+
+	## 머리 위 배고픔 표시 (C-015): 작은 표정 + 아이콘 (빈 그릇 · 핏방울). 2단계는 깜빡, 인간은 가끔 "꼬르륵"
+	func _hunger_mark(foot: Vector2, cs: float, stage: int, kin: bool, seed: int) -> void:
+		if stage <= 0:
+			return
+		var head: Vector2 = foot - Vector2(0, cs * 1.55)
+		var s: float = maxf(cs * 0.42, 8.0)
+		draw_texture_rect(HungerFace.face(stage, kin), Rect2(head + Vector2(-s, -s / 2.0), Vector2(s, s)), false)
+		if stage == 1 or fmod(_time * 2.0, 1.0) < 0.65:
+			draw_texture_rect(HungerFace.icon(stage, kin), Rect2(head + Vector2(1, -s / 2.0), Vector2(s, s)), false)
+		if stage == 2 and not kin and fmod(_time + seed * 0.37, 9.0) < 1.4:
+			draw_string(ThemeDB.fallback_font, head + Vector2(-s, -s * 0.8), "꼬르륵", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.9, 0.8))
+
+	## 혈족이 하나라도 갈증이면 성 위에 빨간 핏방울 (혈족은 낮에 관에서 자서 잘 안 보임)
+	func _draw_castle_thirst(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		if not t.kin_ids().any(func(id: String) -> bool: return t.kin_thirst_stage(id) == 2):
+			return
+		if fmod(_time * 2.0, 1.0) >= 0.65:
+			return
+		var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(0, cs * 4.2)
+		var s: float = maxf(cs * 0.7, 12.0)
+		draw_texture_rect(HungerFace.icon(2, true), Rect2(top - Vector2(s / 2.0, s / 2.0), Vector2(s, s)), false)
 
 	## 살아 있는 소품 (C-013): 교수대 까마귀가 날아오름 · 매달린 처형자 · 피의 분수 물결 · 구울 우리 쇠사슬
 	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:

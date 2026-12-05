@@ -1133,7 +1133,7 @@ func change_since_yesterday(key: String) -> int:
 func resident_warnings() -> Dictionary:
 	var d: Dictionary = {"hungry": 0, "anemia": 0, "tired": 0}
 	for p in book.people:
-		if p.satiety <= 0:
+		if hunger_stage(p) == 2:
 			d.hungry += 1
 		if p.blood_vol <= rules.anemia_threshold:
 			d.anemia += 1
@@ -1291,7 +1291,7 @@ func to_dict() -> Dictionary:
 		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "worker_extra": worker_extra, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
-		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, "kin_state": kin_state.duplicate(true),
+		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, "kin_state": kin_state.duplicate(true), "kin_unfed": kin_unfed.duplicate(),
 	}
 
 
@@ -1349,6 +1349,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
 	t.last_banquet = int(d.get("last_banquet", -100))
+	for id in d.get("kin_unfed", []):
+		t.kin_unfed.append(String(id))
 	var saved_kin: Dictionary = d.get("kin_state", {})
 	for unit_id: String in saved_kin:
 		var s: Dictionary = saved_kin[unit_id]
@@ -1678,7 +1680,10 @@ func warnings() -> Array[Dictionary]:
 	if not neighbors.is_empty():
 		list.append({"id": "castle_neighbor", "text": "성 옆에서 잠 못 자는 하인 → 다른 집으로", "count": neighbors.size(),
 			"targets": neighbors.map(func(p: Dictionary) -> Dictionary: return {"kind": "resident", "id": p.id})})
-	for pair: Array in [["hungry", "굶는 하인", func(p: Dictionary) -> bool: return p.satiety <= 0],
+	var thirsty: int = kin_ids().filter(func(id: String) -> bool: return kin_thirst_stage(id) == 2).size()
+	if thirsty > 0:  # 갈증 혈족 (C-015) → 동료 창
+		list.append({"id": "kin_thirst", "text": "갈증 혈족 (어제 해 질 녘 피를 못 마심)", "count": thirsty, "targets": [{"kind": "view", "view": "companions"}]})
+	for pair: Array in [["hungry", "굶는 하인", func(p: Dictionary) -> bool: return hunger_stage(p) == 2],
 			["anemia", "빈혈 하인", func(p: Dictionary) -> bool: return p.blood_vol <= rules.anemia_threshold],
 			["tired", "쓰러진 하인", func(p: Dictionary) -> bool: return p.sleep <= 0]]:
 		var n: int = book.people.filter(pair[2]).size()
@@ -1701,7 +1706,7 @@ func warnings() -> Array[Dictionary]:
 func resident_matches(p: Dictionary, filter: String) -> bool:
 	match filter:
 		"hungry":
-			return p.satiety <= 0
+			return hunger_stage(p) == 2
 		"anemia":
 			return p.blood_vol <= rules.anemia_threshold
 		"tired":
@@ -1990,3 +1995,69 @@ func _kin_baths(lines: Array[String]) -> void:
 func _unit_name(unit_id: String) -> String:
 	var path: String = "res://data/units/%s.tres" % unit_id
 	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id
+
+
+# ── 배고픔 표정 (C-015) ────────────────────────────────
+## 단계: 0 괜찮음 · 1 배고픔(혈족: 목마름) · 2 굶주림(혈족: 갈증)
+
+const HUNGER_NAMES: Array[String] = ["괜찮음", "배고픔", "굶주림"]
+const THIRST_NAMES: Array[String] = ["괜찮음", "목마름", "갈증"]
+
+## 어제 해 질 녘 피를 못 마신 혈족 (런이 식사 뒤 넣음)
+var kin_unfed: Array[String] = []
+
+
+## 오늘 식량이 저녁 끼니에 모자랄 것 같은가 (식량 예고): 지금 식량 + 남은 낮(06~18시) 동안 건물이 낼 식량 < 저녁 끼니
+func food_short() -> bool:
+	var coming: float = 0.0
+	for b in buildings:
+		coming += float(daily_yield(b).get("food", 0))
+	return food + floori(coming * maxf(720.0 - minute, 0.0) / 720.0) < food_need()
+
+
+## 하인: 포만감 10 아래 굶주림, 30 아래이거나 식량 예고가 모자라면 배고픔
+func hunger_stage(p: Dictionary) -> int:
+	if int(p.satiety) < rules.hunger_satiety_starving:
+		return 2
+	if int(p.satiety) < rules.hunger_satiety_hungry or food_short():
+		return 1
+	return 0
+
+
+## 혈족: 어제 해 질 녘에 못 마심 → 갈증, 오늘 피(+진한 피)가 해 질 녘 식사에 모자랄 것 같음 → 목마름
+func kin_thirst_stage(unit_id: String) -> int:
+	if kin_unfed.has(unit_id):
+		return 2
+	var need: int = rules.meal_lord + rules.meal_kin * kin_count()
+	if blood + int(items.get("thick_blood", 0)) * rules.meal_kin < need:
+		return 1
+	return 0
+
+
+## 동료: 혈족은 목마름·갈증, 인간 동료는 하인 급식소에서 같이 먹음 (어제 식량이 모자랐으면 굶주림, 오늘 모자랄 것 같으면 배고픔)
+func companion_hunger_stage(unit_id: String) -> int:
+	if companions.get(unit_id, {}).get("kin", false):
+		return kin_thirst_stage(unit_id)
+	if hunger_days > 0:
+		return 2
+	return 1 if food_short() else 0
+
+
+## 지도 툴팁 한 줄
+func hunger_tip(p: Dictionary) -> String:
+	var stage: int = hunger_stage(p)
+	match stage:
+		2:
+			return "굶주림 · 포만감 %d (어제 못 먹음)" % p.satiety
+		1:
+			return "배고픔 · 포만감 %d%s" % [p.satiety, " (오늘 저녁 식량이 모자랄 것 같음)" if food_short() else ""]
+	return "괜찮음 · 포만감 %d" % p.satiety
+
+
+func kin_thirst_tip(unit_id: String) -> String:
+	match kin_thirst_stage(unit_id):
+		2:
+			return "갈증 · 어제 해 질 녘 피를 못 마셨다"
+		1:
+			return "목마름 · 피가 모자라 오늘 밤 못 마실 것 같다"
+	return "괜찮음"

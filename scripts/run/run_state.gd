@@ -561,6 +561,7 @@ func eat_meal() -> void:
 	if territory == null:
 		return
 	last_meal = territory.castle.vampire_meal(kin.size())
+	territory.kin_unfed.assign(kin.slice(int(last_meal.kin_fed)))  # 앞에서부터 먹음 → 못 마신 혈족 (C-015)
 	lord_hp_penalty = pending_hp_penalty + (0 if last_meal.lord_fed else territory.rules.lord_hunger_hp_pct)
 	pending_hp_penalty = 0
 

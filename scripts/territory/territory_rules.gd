@@ -322,3 +322,8 @@ extends Resource
 @export var bath_cooldown_minutes: int = 1440
 ## 지도: 목욕탕에 머무는 게임 분 (오가는 길은 하인 걷기 속도)
 @export var bath_stay_minutes: int = 10
+
+@export_group("배고픔 표정 (C-015)")
+## 인간(하인 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
+@export var hunger_satiety_hungry: int = 30
+@export var hunger_satiety_starving: int = 10

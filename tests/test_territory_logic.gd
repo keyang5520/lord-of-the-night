@@ -46,6 +46,7 @@ func _init() -> void:
 	_run("C-012: 하인 걷기 보간 (칸 사이를 같은 속도로)", _test_smooth_agents)
 	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
 	_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)
+	_run("C-015: 배고픔 표정", _test_hunger_faces)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1861,3 +1862,48 @@ func _test_blood_bath() -> void:
 	t.start_day()
 	_check(t.kin_mood("hunter") == t.rules.kin_mood_base, "목욕탕이 없으면 목욕 안 함 → 24시간 뒤 기분 %d" % t.rules.kin_mood_base)
 	_check(t.book.people.all(func(p: Dictionary) -> bool: return not p.memories.any(func(m: Dictionary) -> bool: return m.key == "blood_bath")), "하인 기분에는 변화 없음")
+
+
+## C-015: 배고픔 단계 — 인간은 포만감 30/10 + 식량 예고, 혈족은 오늘 먹음 / 피 모자람 / 어제 굶음
+func _test_hunger_faces() -> void:
+	var t := _flat()
+	var p: Dictionary = t.book.people[0]
+	t.food = 9999
+	p.satiety = 75
+	_check(t.hunger_stage(p) == 0, "포만감 75 · 식량 넉넉: 괜찮음")
+	t.food = 0
+	_check(t.hunger_stage(p) == 1 and t.hunger_tip(p).begins_with("배고픔"), "식량이 저녁 끼니에 모자람 → 배고픔 (%s)" % t.hunger_tip(p))
+	t.food = 9999
+	p.satiety = 20
+	_check(t.hunger_stage(p) == 1, "포만감 20: 배고픔")
+	p.satiety = 0
+	_check(t.hunger_stage(p) == 2 and t.hunger_tip(p).begins_with("굶주림"), "포만감 0: 굶주림")
+	_check(t.resident_warnings().hungry == 1 and t.resident_matches(p, "hungry"), "경고 묶음·목록 거르기: 굶주림 1")
+	# 인간 동료: 급식소 규칙 그대로
+	t.companions = {"hunter": {"kin": false}, "cook": {"kin": true}}
+	t.hunger_days = 0
+	_check(t.companion_hunger_stage("hunter") == 0, "인간 동료: 식량 넉넉하면 괜찮음")
+	t.food = 0
+	_check(t.companion_hunger_stage("hunter") == 1, "인간 동료: 식량 예고가 모자라면 배고픔")
+	t.hunger_days = 1
+	_check(t.companion_hunger_stage("hunter") == 2, "인간 동료: 어제 식량이 모자랐으면 굶주림")
+	# 혈족
+	t.blood = 999
+	_check(t.kin_thirst_stage("cook") == 0, "혈족: 피 넉넉 → 괜찮음")
+	t.blood = 0
+	t.items.erase("thick_blood")
+	_check(t.kin_thirst_stage("cook") == 1 and t.kin_thirst_tip("cook").begins_with("목마름"), "혈족: 피가 해 질 녘 식사에 모자람 → 목마름")
+	t.items["thick_blood"] = 5
+	_check(t.kin_thirst_stage("cook") == 0, "진한 피가 있으면 목마르지 않음")
+	t.kin_unfed.assign(["cook"])
+	_check(t.kin_thirst_stage("cook") == 2 and t.companion_hunger_stage("cook") == 2, "어제 못 마심 → 갈증")
+	_check(t.warnings().any(func(w: Dictionary) -> bool: return w.id == "kin_thirst" and w.count == 1), "경고 묶음: 갈증 혈족 1")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.kin_unfed == t.kin_unfed, "저장·불러오기: 갈증 혈족 그대로")
+	# 그림이 만들어지는지 (표정 3 × 인간/혈족, 아이콘)
+	var ok: bool = true
+	for kin: bool in [false, true]:
+		for s in 3:
+			ok = ok and HungerFace.face(s, kin).get_width() == 12
+		ok = ok and HungerFace.icon(0, kin) == null and HungerFace.icon(2, kin).get_width() == 8
+	_check(ok, "표정 12×12 · 아이콘 8×8")
