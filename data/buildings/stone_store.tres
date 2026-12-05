@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_s1xir"]
+
+[resource]
+script = ExtResource("1_s1xir")
+id = "stone_store"
+display_name = "석재 창고"
+size = Vector2i(2, 2)
+cost_wood = 15
+cost_stone = 5
+build_days = 0
+effect_text = "돌 보관 80 · 철 30. 일손 없음 (C-009)"
+category = "material"
+storage = {
+"iron": [30],
+"stone": [80]
+}
+night_bonuses = PackedStringArray()

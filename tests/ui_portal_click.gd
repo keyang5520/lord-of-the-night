@@ -99,7 +99,7 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == gs.FIELD_SCENE and gs.run.current_day() == 1 and not gs.run.prologue, "0일 → 1일 밤 필드 (%s)" % current_scene.scene_file_path)
 	var t1: TerritoryLogic = gs.run.territory
 	t1.day = 1
-	_check(t1.todos_today().size() == left + 3 and String(t1.todos_today()[0].id).begins_with("d0_") == (left > 0), "못 한 0일 할 일 %d개 → 1일 할 일 앞에 붙음" % left)
+	_check(t1.todos_today().size() == left + 4 and String(t1.todos_today()[0].id).begins_with("d0_") == (left > 0), "못 한 0일 할 일 %d개 → 1일 할 일 앞에 붙음" % left)
 
 	# 새 런: 0일 → 해 질 녘 → 쉬기 → 다음 낮 (프롤로그가 아닌 낮)
 	gs.start_new_run()

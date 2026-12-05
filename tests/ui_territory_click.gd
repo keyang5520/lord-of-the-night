@@ -217,7 +217,12 @@ func _run() -> void:
 	await _click(_rect(house_button).get_center())
 	_check(scene._mode == 1 and scene._build_id == "house" and not hud.popup.visible, "목록 「주거지」 클릭 → 짓기 모드")
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
-	_check(scene._t.buildings.size() == 1 and scene._t.buildings[0].days_left == 0, "빈 땅 클릭 → 주거지 바로 완공 (C-005)")
+	_check(scene._t.buildings.size() == 1 and scene._t.buildings[0].days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 주거지 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
+	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
+	await _key(KEY_ESCAPE)
+	scene._minute += 180  # 낮 시계 3시간: 일꾼이 성에서 재료를 날라 옴
+	scene._run_hours()
+	_check(scene._t.buildings[0].days_left == 0, "3시간 뒤: 일꾼이 재료 10개를 다 날라 주거지 완공")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 주거지")), "사건 기록에 「완공: 주거지」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == scene._t.buildings[0].uid and scene._prompt.text.contains("누굴 들일까요"), "주거지 창이 바로 열림 (세바스: 누굴 들일까요?)")
@@ -282,6 +287,7 @@ func _run() -> void:
 	scene._t.stone += 100
 	scene._t.place("hunting_lodge", Vector2i(12, 10))
 	scene._t.buildings[-1].days_left = 0
+	scene._t.buildings[-1].need = {}
 	scene._refresh()
 	await _click(_cell(grid, Vector2(12.5, 10.5)))
 	await process_frame
@@ -371,9 +377,9 @@ func _run() -> void:
 	scene._side_view = "market"
 	scene._refresh()
 	await process_frame
-	var wood: int = scene._t.wood
+	var wood: int = scene._t.wood + scene._t.logistics.piled("wood")
 	await _press(_find_button(scene._side, "나무 20"))
-	_check(scene._t.wood == wood + 20, "장터 「나무 20」 사기")
+	_check(scene._t.wood + scene._t.logistics.piled("wood") == wood + 20, "장터 「나무 20」 사기 (칸이 차면 포탈 앞 더미)")
 	# 지도 위 하인 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 

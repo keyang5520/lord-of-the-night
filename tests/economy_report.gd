@@ -34,22 +34,22 @@ func _init() -> void:
 		ups.append(result.ups)
 	print("")
 	print("영지 32일 (실제 로직, %d판 평균. 피는 상한까지, 식량은 남은 양)" % SEEDS)
-	print("  날 단계 하인/집  행복 공포 일꾼  금화  나무  돌  철   피/상한  식량  식사 못 함(누적)")
+	print("  날 단계 하인/집  행복 공포 일꾼  금화  나무  돌  철   피/상한  식량  땅더미  식사 못 함(누적)")
 	for d: int in SHOW_DAYS:
 		if not rows.has(d):
 			continue
 		var list: Array = rows[d]
-		print("  %2d  %d  %5s  %4d %4d  %3d  %4d  %4d %4d %3d  %4d/%-4d %4d  %d" % [d, roundi(_avg(list, "stage")),
+		print("  %2d  %d  %5s  %4d %4d  %3d  %4d  %4d %4d %3d  %4d/%-4d %4d  %5d  %d" % [d, roundi(_avg(list, "stage")),
 			"%d/%d" % [roundi(_avg(list, "residents")), roundi(_avg(list, "housing"))], roundi(_avg(list, "happiness")), roundi(_avg(list, "fear")),
 			roundi(_avg(list, "workers")), roundi(_avg(list, "gold")), roundi(_avg(list, "wood")), roundi(_avg(list, "stone")), roundi(_avg(list, "iron")),
-			roundi(_avg(list, "blood")), roundi(_avg(list, "cap")), roundi(_avg(list, "food")), roundi(_avg(list, "hungry"))])
+			roundi(_avg(list, "blood")), roundi(_avg(list, "cap")), roundi(_avg(list, "food")), roundi(_avg(list, "piled")), roundi(_avg(list, "hungry"))])
 	print("")
 	for s in SEEDS:
 		print("  판 %d 승급: %s" % [s, ", ".join(ups[s]) if not ups[s].is_empty() else "못 함"])
 	quit(0)
 
 
-## 1단계 건물 9종 한 채씩 드는 나무·돌 (buildings.md 2-3 "나무 108 · 돌 92")
+## 1단계 건물 한 채씩 드는 나무·돌 (buildings.md 2-3, C-009 뒤 11종 "나무 133 · 돌 97")
 func _stage_costs() -> void:
 	var wood: int = 0
 	var stone: int = 0
@@ -103,7 +103,8 @@ func _run(seed_value: int) -> Dictionary:
 		t.book.assign_jobs()  # 밤에 온 하인까지 일을 정한 뒤의 낮 일꾼 (C-005: 일꾼 = 실제 사람)
 		rows[night] = {"stage": t.stage, "residents": t.residents, "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
 			"workers": t.workers(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
-			"food": t.food, "hungry": hungry}
+			"food": t.food, "hungry": hungry,
+			"piled": t.logistics.piles.reduce(func(s: int, p: Dictionary) -> int: return s + int(p.n), 0)}
 	return {"rows": rows, "ups": ups}
 
 
@@ -142,15 +143,15 @@ func _design(t: TerritoryLogic) -> void:
 		for i in market.size():
 			if market[i].kind == "slave" and not market[i].sold and t.residents < t.housing() and t.gold >= t.castle.price_of(market[i]) + 40:
 				t.castle.buy(i)
-	# 돌이 모자라면 바위 개간 (금화 10 → 돌 5), 하루 2칸까지
-	var cleared: int = 0
-	while t.stone < 25 and t.gold >= 60 and cleared < 2:
+	# 돌이 모자라면 바위 개간 주문 (무료, 일꾼이 90분 캐서 돌 5), 주문은 3칸까지 (C-009)
+	while t.available("stone") < 25 and t.clear_orders.size() < 3:
 		var rock: Vector2i = _find_ground(t, "R")
 		if rock.x < 0 or t.clear(rock) != "":
 			break
-		cleared += 1
-	# 짓는 순서
-	var want: Array = [["blood_vault", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1]]
+	# 짓는 순서 (C-009: 1일 목재 야적장은 벌목장 옆, 돌이 30 넘게 쌓이면 석재 창고)
+	var want: Array = [["blood_vault", 1], ["timber_yard", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1]]
+	if t.day >= 4:
+		want.append(["stone_store", 1])
 	if t.stage >= 2:
 		want.append_array([["quarry", 1], ["farm", 1], ["blood_vault", 2], ["lumber_yard", 2], ["farm", 2]])
 	if t.stage >= 3:
@@ -162,6 +163,10 @@ func _design(t: TerritoryLogic) -> void:
 	for pair: Array in want:
 		if _count(t, pair[0]) < pair[1]:
 			_build(t, pair[0])
+	# 보관 칸이 꽉 찼다는 경고 → 그 창고를 한 채 더 (C-009)
+	for w: Dictionary in t.warnings():
+		if String(w.id).begins_with("full_") and not w.targets.is_empty():
+			_build(t, String(w.targets[0].id))
 	# 새 일손 건물에 일손이 없으면 하인 아무나 (assign_jobs가 남는 하인을 채움)
 	book.assign_jobs()
 
@@ -179,6 +184,17 @@ func _first(t: TerritoryLogic, id: String) -> Dictionary:
 
 func _build(t: TerritoryLogic, id: String) -> bool:
 	var best := Vector2i(-1, -1)
+	var near: Dictionary = _first(t, "lumber_yard") if id == "timber_yard" else {}
+	if not near.is_empty():  # 목재 야적장은 벌목장에서 가장 가까운 자리
+		var best_d: int = 1 << 30
+		for y in 20:
+			for x in 20:
+				var pos := Vector2i(x, y)
+				var d: int = (pos - Vector2i(near.pos)).length_squared()
+				if d < best_d and t.place_block_reason(id, pos) == "":
+					best_d = d
+					best = pos
+		return best.x >= 0 and t.place(id, best)
 	for y in 20:
 		for x in 20:
 			var pos := Vector2i(x, y)
@@ -197,6 +213,6 @@ func _build(t: TerritoryLogic, id: String) -> bool:
 func _find_ground(t: TerritoryLogic, kind: String) -> Vector2i:
 	for y in 20:
 		for x in 20:
-			if t.ground(Vector2i(x, y)) == kind:
+			if t.ground(Vector2i(x, y)) == kind and not t.clear_orders.has("%d,%d" % [x, y]):
 				return Vector2i(x, y)
 	return Vector2i(-1, -1)

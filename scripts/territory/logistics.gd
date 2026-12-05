@@ -1,0 +1,1003 @@
+class_name Logistics
+extends RefCounted
+## 자원 운반과 보관 (logistics.md, C-009). TerritoryLogic이 들고 있고, 화면 없이 분 단위로 돌아간다.
+##
+## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 식당).
+##   재료 아이템(약초·가죽 …)은 칸 없이 성(items)에. 금화·피는 운반 없이 바로.
+## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 일꾼이 가장 가까운 알맞은 보관 건물로 나름.
+## - 하인: 일꾼(하인 + 구울)은 공사 · 건설 재료 배달 · 더미 운반 · 캐기, 일손은 자기 건물에서 만들어 직접 나름.
+##   한 칸 걷기 1분, 짐을 들면 1.5분. 길은 AStarGrid2D (건물·성·포탈·폐허·버섯 동굴은 못 지나감, 숲·바위는 느림).
+## 1분 = tick(). 낮이 끝나면 end_day()가 들고 있던 짐을 내려놓고 하인을 집으로 보냄 (지도에서 사라짐).
+
+## 성 지하 창고 (stores 열쇠)
+const CASTLE: int = 0
+## 칸이 있는 자원 (나머지 재료 아이템은 성에 칸 없이)
+const STORED: Array[String] = ["wood", "stone", "iron", "food"]
+## 운반 없이 바로 들어오고 바로 빠지는 것
+const IMMEDIATE: Array[String] = ["gold", "blood"]
+## 일거리가 없을 때 다시 찾기까지 (분)
+const IDLE_RETRY: int = 5
+## 꽉 참 경고를 다시 내기까지 (분)
+const WARN_EVERY: int = 60
+
+var _t: WeakRef
+## 보관 건물마다 든 양: uid (0 = 성 지하 창고) → {자원: 수}
+var stores: Dictionary = {CASTLE: {}}
+## 땅의 더미: [{id, pos: Vector2i, res, n}]
+var piles: Array[Dictionary] = []
+var next_pile: int = 1
+## 지도 위에서 일하는 하인·구울: "p:<id>" · "g:<id>" → {key, kind (worker·hand), who, home, cell, path, step, step_cost, task, carry_res, carry_n, work, wait, eff}
+var agents: Dictionary = {}
+## 입고 알림 (화면이 자원 바 옆에 "+2 나무"로 띄우고 비움): [{res, n, pos: Vector2}]
+var deposits: Array[Dictionary] = []
+## 이번 분에 생긴 보고 문장 (완공 · 꽉 참). TerritoryLogic.work_hour가 가져감
+var lines: Array[String] = []
+## 길 다시 만들기 (건물·개간이 바뀌면)
+var dirty: bool = true
+var _astar: AStarGrid2D = AStarGrid2D.new()
+var _doors: Dictionary = {}
+var _warned: Dictionary = {}
+## 하루 처음 캔 버섯 (피버섯은 하루 한 번)
+var mushroom_today: bool = false
+
+
+func _init(territory: TerritoryLogic) -> void:
+	_t = weakref(territory)
+
+
+func _terr() -> TerritoryLogic:
+	return _t.get_ref()
+
+
+func _rules() -> TerritoryRules:
+	return _terr().rules
+
+
+# ── 보관 ──────────────────────────────────────────────
+
+## 보관 건물 uid 목록 (성 지하 창고 0 + 다 지은 보관 건물)
+func store_ids() -> Array[int]:
+	var list: Array[int] = [CASTLE]
+	for b in _terr().buildings:
+		if b.days_left == 0 and not TerritoryLogic.building_data(b.id).storage.is_empty():
+			list.append(int(b.uid))
+	return list
+
+
+func store_cap(uid: int, res: String) -> int:
+	if uid == CASTLE:
+		return int(_rules().cellar_storage.get(res, 0))
+	var b: Dictionary = _terr().by_uid(uid)
+	if b.is_empty() or b.days_left > 0:
+		return 0
+	return TerritoryLogic.building_data(b.id).storage_cap(res, int(b.get("level", 1)))
+
+
+func store_amount(uid: int, res: String) -> int:
+	return int(stores.get(uid, {}).get(res, 0))
+
+
+func room(uid: int, res: String) -> int:
+	return maxi(store_cap(uid, res) - store_amount(uid, res), 0)
+
+
+## 이 보관 건물이 새 짐을 받나 (창고 패널 "이 창고는 받지 않음")
+func accepts(uid: int, res: String) -> bool:
+	if not STORED.has(res):
+		return uid == CASTLE
+	if uid != CASTLE and _terr().by_uid(uid).get("refuse", false):
+		return false
+	return store_cap(uid, res) > 0
+
+
+## 보관 합계 (재료 아이템은 성에 있는 수)
+func stock(res: String) -> int:
+	if not STORED.has(res):
+		return int(_terr().items.get(res, 0))
+	var total: int = 0
+	for uid: int in stores:
+		total += int(stores[uid].get(res, 0))
+	return total
+
+
+## 상한 (보관 칸 합)
+func capacity(res: String) -> int:
+	var total: int = 0
+	for uid in store_ids():
+		total += store_cap(uid, res)
+	return total
+
+
+func _put(uid: int, res: String, n: int) -> void:
+	if n == 0:
+		return
+	if not STORED.has(res):
+		_terr().items[res] = int(_terr().items.get(res, 0)) + n
+		return
+	if not stores.has(uid):
+		stores[uid] = {}
+	stores[uid][res] = int(stores[uid].get(res, 0)) + n
+	if int(stores[uid][res]) <= 0:
+		stores[uid].erase(res)
+
+
+## 운반 없이 들어오는 양 (밤 전리품 · 보상 · 사건): 성부터 칸에 넣고, 남는 건 더미 (기본: 포탈 앞)
+func add(res: String, n: int, overflow_at: Vector2i = Vector2i(-1, -1)) -> void:
+	if n <= 0:
+		return
+	if not STORED.has(res):
+		_put(CASTLE, res, n)
+		return
+	for uid in store_ids():
+		var put: int = mini(n, room(uid, res))
+		_put(uid, res, put)
+		n -= put
+		if n == 0:
+			return
+	add_pile(overflow_at if overflow_at.x >= 0 else portal_door(), res, n)
+
+
+## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 식당부터, 나머지는 성부터
+func remove(res: String, n: int) -> void:
+	if not STORED.has(res):
+		_terr().items[res] = maxi(int(_terr().items.get(res, 0)) - n, 0)
+		return
+	var order: Array[int] = store_ids()
+	if res == "food":
+		order.reverse()  # 성(0)이 맨 뒤
+	else:
+		order.erase(CASTLE)
+		order.push_front(CASTLE)
+	for uid in order:
+		var take: int = mini(n, store_amount(uid, res))
+		_put(uid, res, -take)
+		n -= take
+		if n <= 0:
+			return
+	# 칸 밖에 남은 것 (철거된 창고 등)
+	for uid: int in stores.keys():
+		var take: int = mini(n, store_amount(uid, res))
+		_put(uid, res, -take)
+		n -= take
+
+
+## 합계를 바로 맞춤 (wood = 10 같은 대입). 늘면 add, 줄면 remove
+func set_total(res: String, value: int) -> void:
+	var now: int = stock(res)
+	if value > now:
+		add(res, value - now)
+	elif value < now:
+		remove(res, now - value)
+
+
+## 땅에 더미 (같은 칸 같은 자원이면 합침)
+func add_pile(pos: Vector2i, res: String, n: int) -> void:
+	if n <= 0:
+		return
+	if res == "meat":
+		res = "food"
+		n *= _rules().food_per_meat
+	for p in piles:
+		if p.pos == pos and p.res == res:
+			p.n += n
+			return
+	piles.append({"id": next_pile, "pos": pos, "res": res, "n": n})
+	next_pile += 1
+
+
+## 땅의 더미 합 (자원 바 툴팁)
+func piled(res: String) -> int:
+	var total: int = 0
+	for p in piles:
+		if p.res == res:
+			total += int(p.n)
+	return total
+
+
+## 운반 중 (자원 바 툴팁)
+func carried(res: String) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if a.carry_res == res:
+			total += int(a.carry_n)
+	return total
+
+
+func carry_size(res: String) -> int:
+	return int(_rules().carry.get(res, _rules().carry_default))
+
+
+func store_name(uid: int) -> String:
+	return "성 지하 창고" if uid == CASTLE else TerritoryLogic.building_data(_terr().by_uid(uid).get("id", "house")).display_name
+
+
+# ── 건설 현장 (재료 배달) ─────────────────────────────
+
+## 재료를 기다리는 현장: 짓는 건물 · 올리는 건물 · 대장간 주문 ({need: {자원: 남은 수}}가 비어 있지 않은 것)
+func sites() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for b in _terr().buildings:
+		if not b.get("need", {}).is_empty():
+			list.append(b)
+	for o in _terr().orders:
+		if not o.get("need", {}).is_empty():
+			list.append(o)
+	return list
+
+
+## 현장이 있는 건물 uid (대장간 주문은 대장간)
+func site_uid(site: Dictionary) -> int:
+	if site.has("pos"):
+		return int(site.uid)
+	return int(_terr().smithy().get("uid", 0))
+
+
+## 아직 창고에 있지만 현장에 갈 것 (새 주문이 못 쓰는 양): 남은 필요 − 지금 들고 가는 양
+func committed(res: String) -> int:
+	var total: int = 0
+	for site in sites():
+		total += int(site.need.get(res, 0))
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "deliver" and a.task.stage == "drop" and a.carry_res == res:
+			total -= int(a.carry_n)
+	return maxi(total, 0)
+
+
+## 현장에 재료가 다 왔을 때: 기본 건물(build_days 0)은 바로 완공, 나머지는 일꾼이 공사 시작
+func _site_filled(site: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	if not site.has("pos"):
+		return  # 대장간 주문: 낮이 끝날 때 완성
+	if site.get("upgrading", false):
+		lines.append("%s: 업그레이드 재료가 다 모였습니다" % TerritoryLogic.building_data(site.id).display_name)
+		return
+	if TerritoryLogic.is_instant(site.id):
+		site.days_left = 0
+		t._complete_now(site, "수리 완료" if site.get("ruin", "") != "" else "완공")
+		dirty = true
+	else:
+		lines.append("%s: 재료가 다 모여 공사를 시작합니다" % TerritoryLogic.building_data(site.id).display_name)
+
+
+## 현장에 재료 내려놓기. 남는 건 더미
+func _drop_at_site(site: Dictionary, res: String, n: int, at: Vector2i) -> void:
+	var need: int = int(site.need.get(res, 0))
+	var used: int = mini(need, n)
+	if used >= need:
+		site.need.erase(res)
+	else:
+		site.need[res] = need - used
+	add_pile(at, res, n - used)
+	if site.need.is_empty():
+		_site_filled(site)
+
+
+# ── 길 ────────────────────────────────────────────────
+
+func _rebuild() -> void:
+	var t: TerritoryLogic = _terr()
+	var size: Vector2i = t.map.size()
+	_astar = AStarGrid2D.new()
+	_astar.region = Rect2i(Vector2i.ZERO, size)
+	_astar.cell_size = Vector2.ONE
+	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_astar.update()
+	for y in size.y:
+		for x in size.x:
+			var g: String = t.ground(Vector2i(x, y))
+			if g in ["B", "C", "P", "X", "M", "#"]:
+				_astar.set_point_solid(Vector2i(x, y), true)
+			elif g == "F" or g == "R":
+				_astar.set_point_weight_scale(Vector2i(x, y), 2.0)
+	_doors.clear()
+	dirty = false
+
+
+func walkable(pos: Vector2i) -> bool:
+	if dirty:
+		_rebuild()
+	return _astar.is_in_boundsv(pos) and not _astar.is_point_solid(pos)
+
+
+## 가장 가까운 걸을 수 있는 칸 (pos 자신 포함, 반경 6)
+func nearest_walkable(pos: Vector2i) -> Vector2i:
+	if walkable(pos):
+		return pos
+	for r in range(1, 7):
+		var best := Vector2i(-1, -1)
+		for y in range(pos.y - r, pos.y + r + 1):
+			for x in range(pos.x - r, pos.x + r + 1):
+				var c := Vector2i(x, y)
+				if walkable(c) and (best.x < 0 or Vector2(c).distance_to(pos) < Vector2(best).distance_to(pos)):
+					best = c
+		if best.x >= 0:
+			return best
+	return pos
+
+
+## 네모 rect 둘레의 걸을 수 있는 칸 (아래 가운데가 먼저 = 앞문)
+func _door_of_rect(rect: Rect2i) -> Vector2i:
+	var cx: float = rect.position.x + rect.size.x / 2.0 - 0.5
+	var ring: Array[Vector2i] = []
+	for x in range(rect.position.x - 1, rect.end.x + 1):
+		ring.append(Vector2i(x, rect.end.y))
+		ring.append(Vector2i(x, rect.position.y - 1))
+	for y in range(rect.position.y, rect.end.y):
+		ring.append(Vector2i(rect.position.x - 1, y))
+		ring.append(Vector2i(rect.end.x, y))
+	var best := Vector2i(-1, -1)
+	var best_score: float = INF
+	for c in ring:
+		if not walkable(c):
+			continue
+		var score: float = absf(c.x - cx) + (0.0 if c.y == rect.end.y else 3.0)
+		if score < best_score:
+			best_score = score
+			best = c
+	return best if best.x >= 0 else nearest_walkable(Vector2i(rect.get_center()))
+
+
+## 건물 앞 칸 (uid 0 = 성문)
+func door(uid: int) -> Vector2i:
+	if dirty:
+		_rebuild()
+	if _doors.has(uid):
+		return _doors[uid]
+	var t: TerritoryLogic = _terr()
+	var rect := Rect2i()
+	if uid == CASTLE:
+		var c: Vector2 = t.castle_center()
+		rect = Rect2i(Vector2i(roundi(c.x) - 2, roundi(c.y) - 2), Vector2i(4, 4))
+	else:
+		var b: Dictionary = t.by_uid(uid)
+		if b.is_empty():
+			return door(CASTLE)
+		rect = Rect2i(b.pos, TerritoryLogic.building_data(b.id).size)
+	_doors[uid] = _door_of_rect(rect)
+	return _doors[uid]
+
+
+## 포탈 앞 (밤 전리품이 넘치면 여기 더미)
+func portal_door() -> Vector2i:
+	if dirty:
+		_rebuild()
+	if not _doors.has(-1):
+		var rect: Rect2i = _terr().map.portal_rect()
+		_doors[-1] = _door_of_rect(rect) if rect.size != Vector2i.ZERO else door(CASTLE)
+	return _doors[-1]
+
+
+## 폐허 앞 (성 지하 창고 폐허는 성문)
+func ruin_door(ruin_id: String) -> Vector2i:
+	var r: Dictionary = _terr().map.ruin(ruin_id)
+	if r.is_empty() or int(r.x) < 0:
+		return door(CASTLE)
+	var size: Vector2i = TerritoryLogic.building_data(r.building).size if r.building != "" else Vector2i.ONE
+	return _door_of_rect(Rect2i(Vector2i(int(r.x), int(r.y)), size))
+
+
+## 캐는 자리: 걸을 수 있는 칸이면 그 칸 (숲·바위·약초밭), 아니면 옆 칸 (버섯 동굴)
+func mine_spot(cell: Vector2i) -> Vector2i:
+	return cell if walkable(cell) else _door_of_rect(Rect2i(cell, Vector2i.ONE))
+
+
+## a를 target으로 보냄. 못 가면 false
+func _go(a: Dictionary, target: Vector2i) -> bool:
+	if a.cell == target:
+		a.path = []
+		return true
+	if not walkable(a.cell):
+		a.cell = nearest_walkable(a.cell)
+	if not walkable(target):
+		return false
+	var path: Array[Vector2i] = _astar.get_id_path(a.cell, target)
+	if path.size() < 2:
+		return a.cell == target
+	path.remove_at(0)
+	a.path = path
+	_next_step(a)
+	return true
+
+
+func _next_step(a: Dictionary) -> void:
+	if a.path.is_empty():
+		return
+	var d: Vector2i = a.path[0] - a.cell
+	var cost: float = 1.4142 if d.x != 0 and d.y != 0 else 1.0
+	a.step_cost = cost
+	a.step = cost
+
+
+## 1분 걷기. 도착했으면 true
+func _move(a: Dictionary) -> bool:
+	var per_cell: float = _rules().carry_walk_minutes if a.carry_n > 0 else _rules().walk_minutes
+	var budget: float = 1.0 / maxf(per_cell, 0.01)
+	while budget > 0.0 and not a.path.is_empty():
+		if budget >= a.step:
+			budget -= a.step
+			a.cell = a.path.pop_front()
+			_next_step(a)
+		else:
+			a.step -= budget
+			budget = 0.0
+	return a.path.is_empty()
+
+
+## 지도에 그릴 자리 (칸 좌표, 가운데 = +0.5)
+func draw_pos(a: Dictionary) -> Vector2:
+	var at := Vector2(a.cell) + Vector2(0.5, 0.5)
+	if not a.path.is_empty() and a.step_cost > 0.0:
+		at = at.lerp(Vector2(a.path[0]) + Vector2(0.5, 0.5), 1.0 - a.step / a.step_cost)
+	return at
+
+
+# ── 하인 ──────────────────────────────────────────────
+
+## 지금 일할 하인·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미)
+func _sync_agents() -> void:
+	var t: TerritoryLogic = _terr()
+	var want: Dictionary = {}
+	for p in t.book.people:
+		if not t.book.works_in(p, "day") or not p.get("on_shift", true):
+			continue
+		if p.job == "worker":
+			want["p:%d" % p.id] = ["worker", p, 0]
+		elif p.job == "hand" and int(p.work) != 0:
+			want["p:%d" % p.id] = ["hand", p, int(p.work)]
+	for g in t.book.ghouls:
+		if g.fed:
+			want["g:%d" % g.id] = ["worker", g, 0]
+	for key: String in agents.keys():
+		var a: Dictionary = agents[key]
+		if not want.has(key) or want[key][0] != a.kind or want[key][2] != a.home:
+			_drop_carry(a)
+			agents.erase(key)
+	for key: String in want:
+		if agents.has(key):
+			continue
+		var who: Dictionary = want[key][1]
+		var start: Vector2i = door(CASTLE)
+		if key.begins_with("p:") and int(who.get("home", 0)) != 0:
+			start = door(int(who.home))
+		agents[key] = {"key": key, "kind": want[key][0], "who": who, "home": want[key][2], "cell": start, "path": [] as Array[Vector2i],
+			"step": 0.0, "step_cost": 0.0, "task": {}, "carry_res": "", "carry_n": 0, "work": 0.0, "wait": 0, "eff": _eff(key, who)}
+
+
+func _eff(key: String, who: Dictionary) -> float:
+	return maxf(_terr().book.efficiency(who), 0.1) if key.begins_with("p:") else 1.0
+
+
+## 한 시간마다 개인 효율 다시 (기분·빈혈·수면이 바뀜)
+func refresh_eff() -> void:
+	for a: Dictionary in agents.values():
+		a.eff = _eff(a.key, a.who)
+
+
+## 1분
+func tick() -> void:
+	if dirty:
+		_rebuild()
+	_sync_agents()
+	for a: Dictionary in agents.values():
+		if not a.path.is_empty() and not _move(a):
+			continue
+		if a.kind == "hand":
+			_hand(a)
+		else:
+			_worker(a)
+
+
+func _clear_task(a: Dictionary) -> void:
+	a.task = {}
+	a.path = []
+	a.work = 0.0
+
+
+## 들고 있던 짐을 그 자리에 더미로
+func _drop_carry(a: Dictionary) -> void:
+	if a.carry_n > 0:
+		add_pile(a.cell, a.carry_res, a.carry_n)
+	a.carry_res = ""
+	a.carry_n = 0
+
+
+## 짐을 보관 건물에 내려놓음. 칸이 모자라면 남는 건 그 자리에 더미 + 경고
+func _deposit(a: Dictionary, uid: int) -> void:
+	var res: String = a.carry_res
+	var n: int = a.carry_n
+	var put: int = n if not STORED.has(res) else mini(n, room(uid, res) if accepts(uid, res) else 0)
+	_put(uid, res, put)
+	if put > 0:
+		deposits.append({"res": res, "n": put, "pos": Vector2(a.cell) + Vector2(0.5, 0.5)})
+		if deposits.size() > 40:  # 화면이 안 가져가면 (빨리 감기·테스트) 오래된 것부터 버림
+			deposits.pop_front()
+	if put < n:
+		add_pile(a.cell, res, n - put)
+		_warn_full(res, uid)
+	a.carry_res = ""
+	a.carry_n = 0
+
+
+func _warn_full(res: String, uid: int) -> void:
+	var now: int = _terr().minute
+	if _warned.has(res) and now - int(_warned[res]) < WARN_EVERY:
+		return
+	_warned[res] = now
+	lines.append("%s%s 꽉 찼습니다 (%s). 남은 건 땅에 쌓아 둡니다." % [store_name(uid), "이" if uid == CASTLE else "가", TerritoryLogic.resource_name(res)])
+
+
+## 짐을 맡길 가장 가까운 보관 건물 (오는 중인 짐까지 빼고 칸이 남은 곳). 없으면 -1
+func _dest_for(res: String, from: Vector2i, exclude_incoming: bool = true) -> int:
+	var best: int = -1
+	var best_d: float = INF
+	for uid in store_ids():
+		if not accepts(uid, res):
+			continue
+		if STORED.has(res):
+			var free: int = room(uid, res) - (_incoming(uid, res) if exclude_incoming else 0)
+			if free <= 0:
+				continue
+		var d: float = Vector2(door(uid)).distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = uid
+	return best
+
+
+## 이 보관 건물로 오는 중인 짐
+func _incoming(uid: int, res: String) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("dest", -99) == uid and a.task.get("res", "") == res:
+			total += int(a.task.n)
+	return total
+
+
+## 이 보관 건물에서 가져가려고 가는 중인 양
+func _pickups(uid: int, res: String) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "deliver" and a.task.stage == "pickup" and a.task.src == uid and a.task.res == res:
+			total += int(a.task.n)
+	return total
+
+
+## 이 현장에 이 재료를 가져가는 중 (가지러 가는 중 + 들고 가는 중)
+func _assigned(site: Dictionary, res: String) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "deliver" and is_same(a.task.site, site) and a.task.res == res:
+			total += int(a.task.n)
+	return total
+
+
+func _claimed(type: String, field: String, value: Variant) -> bool:
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == type and a.task.get(field) == value:
+			return true
+	return false
+
+
+func _pile_reserved(pile: Dictionary) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "haul" and a.task.stage == "pickup" and a.task.pile == pile.id:
+			total += int(a.task.n)
+	return total
+
+
+func _pile_by_id(id: int) -> Dictionary:
+	for p in piles:
+		if p.id == id:
+			return p
+	return {}
+
+
+# ── 일꾼 ──────────────────────────────────────────────
+
+func _worker(a: Dictionary) -> void:
+	var task: Dictionary = a.task
+	match String(task.get("type", "")):
+		"deliver":
+			_do_deliver(a)
+		"haul":
+			_do_haul(a)
+		"build":
+			_do_build(a)
+		"search":
+			pass  # 하루 종일 그 자리 (낮이 끝날 때 보상)
+		"mine":
+			_do_mine(a)
+		_:
+			if a.wait > 0:
+				a.wait -= 1
+				return
+			if not _pick_work(a):
+				a.wait = IDLE_RETRY
+				if a.cell != door(CASTLE):
+					_go(a, door(CASTLE))
+
+
+## 일거리 고르기 (우선순위: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 식당 식량 → 나머지 더미 → 개간 · 채집 구역)
+func _pick_work(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	for ruin_id in t.search_orders:
+		if not _claimed("search", "ruin", ruin_id) and _go(a, ruin_door(ruin_id)):
+			a.task = {"type": "search", "ruin": ruin_id}
+			return true
+	for b in t.buildings:
+		if b.days_left > 0 and b.get("need", {}).is_empty() and not _claimed("build", "uid", b.uid) and _go(a, door(b.uid)):
+			a.task = {"type": "build", "uid": b.uid, "stage": "go"}
+			return true
+	for site in sites():
+		for res: String in site.need:
+			var left: int = int(site.need[res]) - _assigned(site, res)
+			if left <= 0:
+				continue
+			var src: int = _source_for(res, a.cell)
+			if src < 0:
+				continue
+			var avail: int = (store_amount(src, res) if STORED.has(res) else int(t.items.get(res, 0))) - _pickups(src, res)
+			var n: int = mini(mini(carry_size(res), left), avail)
+			if n > 0 and _go(a, door(src)):
+				a.task = {"type": "deliver", "site": site, "res": res, "n": n, "src": src, "stage": "pickup"}
+				return true
+	var order: Array[Dictionary] = piles.duplicate()
+	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
+		var fp: int = 0 if p.res == "food" else 1
+		var fq: int = 0 if q.res == "food" else 1
+		return fp < fq if fp != fq else Vector2(p.pos).distance_to(a.cell) < Vector2(q.pos).distance_to(a.cell))
+	for pile in order:
+		var avail: int = int(pile.n) - _pile_reserved(pile)
+		if avail <= 0:
+			continue
+		var dest: int = _dest_for(pile.res, pile.pos)
+		if dest < 0:
+			continue
+		var n: int = mini(carry_size(pile.res), avail)
+		if STORED.has(pile.res):
+			n = mini(n, room(dest, pile.res) - _incoming(dest, pile.res))
+		if n > 0 and _go(a, pile.pos if walkable(pile.pos) else nearest_walkable(pile.pos)):
+			a.task = {"type": "haul", "pile": pile.id, "res": pile.res, "n": n, "dest": dest, "stage": "pickup"}
+			return true
+	for key in mine_targets():
+		if _claimed("mine", "cell", key):
+			continue
+		var cell: Vector2i = TerritoryLogic.cell_of(key)
+		if _go(a, mine_spot(cell)):
+			var g: String = t.ground(cell)
+			a.task = {"type": "mine", "cell": key, "stage": "go"}
+			a.work = float(_rules().mine_minutes.get(g, 60))
+			return true
+	# 할 일이 없으면 공사 중인 현장을 도움 (한 명이 더 붙을 때마다 그만큼 빨리)
+	for b in t.buildings:
+		if b.days_left > 0 and b.get("need", {}).is_empty() and not is_instant_site(b) and _go(a, door(b.uid)):
+			a.task = {"type": "build", "uid": b.uid, "stage": "go"}
+			return true
+	return false
+
+
+func is_instant_site(b: Dictionary) -> bool:
+	return TerritoryLogic.is_instant(b.id)
+
+
+## 현장 재료를 가져올 곳 (가장 가까운, 아직 가져갈 게 남은 보관 건물). 재료 아이템은 성. 없으면 -1
+func _source_for(res: String, from: Vector2i) -> int:
+	if not STORED.has(res):
+		return CASTLE if int(_terr().items.get(res, 0)) - _pickups(CASTLE, res) > 0 else -1
+	var best: int = -1
+	var best_d: float = INF
+	for uid: int in stores:
+		if store_amount(uid, res) - _pickups(uid, res) <= 0:
+			continue
+		var d: float = Vector2(door(uid)).distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = uid
+	return best
+
+
+## 캘 칸 (개간 주문 먼저, 그다음 채집 구역을 정한 순서대로). 지금 캘 게 있는 칸만
+func mine_targets() -> Array[String]:
+	var t: TerritoryLogic = _terr()
+	var list: Array[String] = []
+	for key in t.clear_orders:
+		if t.ground(TerritoryLogic.cell_of(key)) in ["F", "R"]:
+			list.append(key)
+	for key in t.gather_zones:
+		if not list.has(key) and t.ground(TerritoryLogic.cell_of(key)) in ["F", "R", "H", "M"]:
+			list.append(key)
+	return list
+
+
+func _do_deliver(a: Dictionary) -> void:
+	var task: Dictionary = a.task
+	var site: Dictionary = task.site
+	var alive: bool = sites().any(func(s: Dictionary) -> bool: return is_same(s, site))
+	if task.stage == "pickup":
+		if not alive:
+			_clear_task(a)
+			return
+		var res: String = task.res
+		var have: int = store_amount(task.src, res) if STORED.has(res) else int(_terr().items.get(res, 0))
+		var n: int = mini(int(task.n), have)
+		if n <= 0:
+			_clear_task(a)
+			return
+		_put(task.src, res, -n)
+		a.carry_res = res
+		a.carry_n = n
+		task.n = n
+		task.stage = "drop"
+		if not _go(a, door(site_uid(site))):
+			_drop_carry(a)
+			_clear_task(a)
+		return
+	# drop: 현장에 도착
+	if alive:
+		_drop_at_site(site, a.carry_res, a.carry_n, a.cell)
+		a.carry_res = ""
+		a.carry_n = 0
+		_clear_task(a)
+	else:
+		_store_carry(a)
+
+
+## 현장이 없어졌을 때 등: 들고 있는 짐을 가장 가까운 보관 건물로
+func _store_carry(a: Dictionary) -> void:
+	var dest: int = _dest_for(a.carry_res, a.cell, false)
+	if dest < 0 or not _go(a, door(dest)):
+		_drop_carry(a)
+		_clear_task(a)
+		return
+	a.task = {"type": "haul", "pile": -1, "res": a.carry_res, "n": a.carry_n, "dest": dest, "stage": "drop"}
+
+
+func _do_haul(a: Dictionary) -> void:
+	var task: Dictionary = a.task
+	if task.stage == "pickup":
+		var pile: Dictionary = _pile_by_id(task.pile)
+		var n: int = mini(int(task.n), int(pile.get("n", 0)))
+		if n <= 0:
+			_clear_task(a)
+			return
+		pile.n -= n
+		if pile.n <= 0:
+			piles.erase(pile)
+		a.carry_res = task.res
+		a.carry_n = n
+		task.n = n
+		task.stage = "drop"
+		if not _go(a, door(task.dest)):
+			_drop_carry(a)
+			_clear_task(a)
+		return
+	_deposit(a, task.dest)
+	_clear_task(a)
+
+
+func _do_build(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var b: Dictionary = t.by_uid(a.task.uid)
+	if b.is_empty() or b.days_left <= 0 or not b.get("need", {}).is_empty():
+		_clear_task(a)
+		return
+	b.work_min = int(b.get("work_min", 0)) + 1
+	if b.work_min >= TerritoryLogic.HOURS * 60:
+		b.work_min = 0
+		b.days_left -= 1
+		if b.days_left == 0:
+			t._complete_now(b, "수리 완료" if b.get("ruin", "") != "" else "완공")
+			dirty = true
+			_clear_task(a)
+
+
+func _do_mine(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var key: String = a.task.cell
+	var cell: Vector2i = TerritoryLogic.cell_of(key)
+	var g: String = t.ground(cell)
+	if not g in ["F", "R", "H", "M"] or not mine_targets().has(key):
+		_clear_task(a)
+		return
+	a.work -= a.eff
+	if a.work > 0.0:
+		return
+	mine_cell(key, a.cell)
+	_clear_task(a)
+
+
+## 한 칸 캐기를 끝냄: 그 칸에 더미 (숲 나무 3 · 바위 돌 5 + 철 20% · 약초밭 약초 1 · 버섯 동굴 버섯 1).
+## 숲·바위는 빈 땅이 됨: 개간 주문이면 영원히, 채집 구역이면 regrow_days 뒤 다시 자람. 돌려줌: 나온 것
+func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var cell: Vector2i = TerritoryLogic.cell_of(key)
+	var g: String = t.ground(cell)
+	var got: Dictionary = (r.mine_yield.get(g, {}) as Dictionary).duplicate()
+	if g == "R" and t.rng.randf() < r.mine_rock_iron_chance:
+		got["iron"] = 1
+	var spot: Vector2i = cell if g in ["F", "R", "H"] else pile_at
+	for res: String in got:
+		add_pile(spot, res, int(got[res]))
+	if g == "M" and not mushroom_today and t.fear >= r.blood_mushroom_fear:
+		mushroom_today = true
+		t.blood = mini(t.blood + 2, t.blood_cap())
+		got["blood"] = 2
+	if g == "F" or g == "R":
+		if t.clear_orders.has(key):
+			t.clear_orders.erase(key)
+			t.cleared[key] = true
+		else:
+			t.depleted[key] = t.day + r.regrow_days
+		dirty = true
+	for res: String in got:
+		t._got["mine:" + res] = int(t._got.get("mine:" + res, 0)) + int(got[res])
+	return got
+
+
+# ── 일손 ──────────────────────────────────────────────
+
+## 일손이 만드는 것 (없으면 ""): 벌목장 나무 · 채석장 돌 · 사냥막·농장 식량
+func produce_res(b: Dictionary) -> String:
+	return String(_rules().produce_res.get(b.id, ""))
+
+
+## 작업 1번 (분, 건물 효율·레벨 반영, 개인 효율 전): 벌목장은 숲 옆이면 36분
+func produce_minutes(b: Dictionary) -> float:
+	var t: TerritoryLogic = _terr()
+	var base: float = float(_rules().produce_minutes.get(b.id, 0))
+	if b.id == "lumber_yard" and t.next_to_ground(b, "F"):
+		base = float(_rules().lumber_forest_minutes)
+	var eff: float = t.efficiency(b) * (1.0 + _rules().production_per_level * (int(b.get("level", 1)) - 1))
+	return base / maxf(eff, 0.01)
+
+
+func output_total(b: Dictionary) -> int:
+	var total: int = 0
+	for res: String in b.get("output", {}):
+		total += int(b.output[res])
+	return total
+
+
+## 출고 칸에 넣음. 칸(10)이 넘치면 건물 앞에 더미
+func put_output(b: Dictionary, res: String, n: int) -> void:
+	if not b.has("output"):
+		b.output = {}
+	var fit: int = clampi(_rules().output_slots - output_total(b), 0, n)
+	if fit > 0:
+		b.output[res] = int(b.output.get(res, 0)) + fit
+	if n > fit:
+		add_pile(door(b.uid), res, n - fit)
+
+
+## 작업 1번이 끝남: 1개 + 덤 (채석장 철 10%, 사냥막 가죽 10%) → 출고 칸
+func _produce_one(b: Dictionary, phase: String) -> void:
+	var t: TerritoryLogic = _terr()
+	var res: String = produce_res(b)
+	put_output(b, res, 1)
+	var key: String = "b:%d:%s:" % [b.uid, phase]
+	t._got[key + res] = int(t._got.get(key + res, 0)) + 1
+	var extra: Array = _rules().produce_extra.get(b.id, [])
+	if not extra.is_empty() and t.rng.randf() < float(extra[1]):
+		put_output(b, String(extra[0]), 1)
+		t._got[key + String(extra[0])] = int(t._got.get(key + String(extra[0]), 0)) + 1
+
+
+## 출고 칸에서 한 번에 나를 것 (짐 한 번이 찬 것, full이면 아무거나). 없으면 ""
+func _ready_load(b: Dictionary, full: bool) -> String:
+	var best: String = ""
+	for res: String in b.get("output", {}):
+		var n: int = int(b.output[res])
+		if n <= 0:
+			continue
+		if (n >= carry_size(res) or full) and (best == "" or n > int(b.output[best])):
+			best = res
+	return best
+
+
+func _hand(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var b: Dictionary = t.by_uid(a.home)
+	if b.is_empty() or b.days_left > 0:
+		return
+	var task: Dictionary = a.task
+	match String(task.get("stage", "")):
+		"":
+			a.task = {"type": "produce", "stage": "go"}
+			_go(a, door(b.uid))
+		"go":
+			task.stage = "work"
+			a.work = produce_minutes(b)
+		"drop":
+			_deposit(a, task.dest)
+			a.task = {"type": "produce", "stage": "go"}
+			_go(a, door(b.uid))
+		"work":
+			if produce_res(b) == "":
+				return  # 징세소·혈창고·식당·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
+			var full: bool = output_total(b) >= _rules().output_slots
+			var res: String = _ready_load(b, full)
+			if res != "":
+				var dest: int = _dest_for(res, a.cell)
+				if dest >= 0:
+					var n: int = mini(int(b.output[res]), carry_size(res))
+					if STORED.has(res):
+						n = mini(n, room(dest, res) - _incoming(dest, res))
+					if n > 0 and _go(a, door(dest)):
+						b.output[res] = int(b.output[res]) - n
+						if int(b.output[res]) <= 0:
+							b.output.erase(res)
+						a.carry_res = res
+						a.carry_n = n
+						a.task = {"type": "produce", "stage": "drop", "dest": dest, "res": res, "n": n}
+						return
+				elif full:
+					_warn_full(res, _nearest_store_any(res, a.cell))
+			if full:
+				return  # 출고 칸이 꽉 참: 나를 데가 생길 때까지 기다림
+			a.work -= a.eff
+			if a.work <= 0.0:
+				_produce_one(b, "day")
+				a.work = produce_minutes(b)
+
+
+func _nearest_store_any(res: String, from: Vector2i) -> int:
+	var best: int = CASTLE
+	var best_d: float = INF
+	for uid in store_ids():
+		if store_cap(uid, res) > 0 and Vector2(door(uid)).distance_to(from) < best_d:
+			best_d = Vector2(door(uid)).distance_to(from)
+			best = uid
+	return best
+
+
+# ── 하루 끝 · 저장 ────────────────────────────────────
+
+## 18:00: 들고 있던 짐을 마저 내려놓고 (현장 → 현장, 아니면 가까운 보관 건물, 칸이 없으면 그 자리 더미) 하인은 집으로
+func end_day() -> void:
+	for a: Dictionary in agents.values():
+		if a.carry_n <= 0:
+			continue
+		var task: Dictionary = a.task
+		if task.get("type", "") == "deliver" and sites().any(func(s: Dictionary) -> bool: return is_same(s, task.site)):
+			_drop_at_site(task.site, a.carry_res, a.carry_n, a.cell)
+			a.carry_n = 0
+			continue
+		var dest: int = _dest_for(a.carry_res, a.cell, false)
+		if dest >= 0:
+			_deposit(a, dest)
+		else:
+			_drop_carry(a)
+	agents.clear()
+	mushroom_today = false
+
+
+func to_dict() -> Dictionary:
+	var s: Dictionary = {}
+	for uid: int in stores:
+		s[str(uid)] = (stores[uid] as Dictionary).duplicate()
+	var list: Array = []
+	for p in piles:
+		list.append({"id": p.id, "x": p.pos.x, "y": p.pos.y, "res": p.res, "n": p.n})
+	# 들고 있던 짐은 그 자리 더미로 저장 (하인 걸음은 저장하지 않음)
+	for a: Dictionary in agents.values():
+		if a.carry_n > 0:
+			list.append({"id": 0, "x": a.cell.x, "y": a.cell.y, "res": a.carry_res, "n": a.carry_n})
+	return {"stores": s, "piles": list, "next_pile": next_pile}
+
+
+func load_dict(d: Dictionary) -> void:
+	stores = {CASTLE: {}}
+	for key: String in d.get("stores", {}):
+		var inner: Dictionary = {}
+		for res: String in d.stores[key]:
+			inner[res] = int(d.stores[key][res])
+		stores[int(key)] = inner
+	piles.clear()
+	next_pile = int(d.get("next_pile", 1))
+	for p: Dictionary in d.get("piles", []):
+		add_pile(Vector2i(int(p.x), int(p.y)), String(p.res), int(p.n))
+	dirty = true

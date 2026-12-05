@@ -17,14 +17,31 @@ extends Resource
 ## 시작 재료 아이템 (철광석은 2026-12-04 자원 "철"로 올라감 → start_iron)
 @export var start_items: Dictionary = {}
 
+@export_group("운반·보관 (logistics.md, C-009)")
+## 성 지하 창고 칸 (처음부터). 식량은 시작 식량 30이 들어가게 30 (2026-12-05 결정)
+@export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "iron": 10, "food": 30}
+## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
+@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "food": 4}
+@export var carry_default: int = 4
+## 걷기 1칸 = 1분, 짐을 들면 1.5분
+@export var walk_minutes: float = 1.0
+@export var carry_walk_minutes: float = 1.5
+## 캐기 (일꾼이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
+@export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45}
+@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}}
+@export var mine_rock_iron_chance: float = 0.2
+## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
+@export var regrow_days: int = 10
+## 생산 건물: 일손 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장은 숲 옆이면 36분
+@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "hunting_lodge": 50, "farm": 40}
+@export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "hunting_lodge": "food", "farm": "food"}
+@export var lumber_forest_minutes: int = 36
+## 작업 1번마다 덤 (채석장 철 10%, 사냥막 가죽 10%)
+@export var produce_extra: Dictionary = {"quarry": ["iron", 0.1], "hunting_lodge": ["hide", 0.1]}
+## 출고 칸 (건물마다)
+@export var output_slots: int = 10
+
 @export_group("땅")
-## 개간 비용 (금화)과 돌아오는 재료 (day-play.md 9-3: 숲 나무 +3, 바위 돌 +5)
-@export var clear_forest_gold: int = 5
-@export var clear_rock_gold: int = 10
-@export var clear_forest_wood: int = 3
-@export var clear_rock_stone: int = 5
-## 바위 개간 때 철 +1 확률 (day-play.md 9-3)
-@export var clear_rock_iron_chance: float = 0.2
 ## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
@@ -206,20 +223,8 @@ extends Resource
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.5
-## 채집 구역: 일꾼 1명이 하루에 얻는 것 (숲 나무 2, 바위 돌 1 + 철 10%, 약초밭 약초 1, 버섯 동굴 버섯 1)
-@export var gather_forest_wood: int = 2
-@export var gather_rock_stone: int = 1
-@export var gather_rock_iron_chance: float = 0.1
-@export var gather_herb: int = 1
-@export var gather_mushroom: int = 1
-## 공포 N↑이면 버섯 동굴에서 피버섯 (피 +2)
+## 공포 N↑이면 버섯 동굴에서 피버섯 (하루 처음 캔 버섯에 피 +2)
 @export var blood_mushroom_fear: int = 60
-## 벌목장 하루 나무, 채석장 하루 돌 + 철 확률 (buildings.md 2단계, 2026-12-04)
-@export var lumber_yard_wood: int = 10
-## 벌목장이 숲 칸에 붙어 있으면 +20% (buildings.md 2장)
-@export var lumber_forest_bonus: float = 0.2
-@export var quarry_stone: int = 8
-@export var quarry_iron_chance: float = 0.1
 
 @export_group("대장간 (equipment.md, buildings.md 7-2)")
 ## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p

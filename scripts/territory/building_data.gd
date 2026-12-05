@@ -30,6 +30,8 @@ extends Resource
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""
+## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 식당 {food: [60, 120, 200]})
+@export var storage: Dictionary = {}
 
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3
@@ -43,3 +45,9 @@ extends Resource
 ## 건설비: {gold, wood, stone, iron, blood} (0인 것도 포함)
 func cost() -> Dictionary:
 	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood}
+
+
+## 이 레벨에서 이 자원을 몇 칸 보관하나 (0 = 보관 안 함). 레벨이 표보다 높으면 마지막 값
+func storage_cap(res: String, level: int = 1) -> int:
+	var caps: Array = storage.get(res, [])
+	return int(caps[clampi(level - 1, 0, caps.size() - 1)]) if not caps.is_empty() else 0

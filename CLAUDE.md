@@ -22,6 +22,7 @@
 | `docs/systems/effects.md` | 효과 사전: 카드·적 스킬을 만드는 부품, 발동 조건 |
 | `docs/story/act1.md` | 1막 줄거리, 라이벌 영주 |
 | `docs/systems/resources.md` | 자원 6종(피·금화·나무·돌·철·식량) + 마력 용량, 얻는 곳·쓰는 곳, 피 상한, 뱀파이어 식사 (2026-12-04) |
+| `docs/systems/logistics.md` | 운반과 보관: 보관 칸 · 하인이 캐고 나르기 · 건설 현장 재료 · 출고 칸 · 땅의 더미 (2026-12-05) |
 | `docs/systems/cards.md` | 특성화 카드 장착·획득·태그 보너스 |
 | `docs/systems/bloodlines.md` | 혈통 선택, 피의 권능(확정), 밤의 마도(보류) |
 | `docs/systems/companions.md` | 동료 적성(전투/영지), 피로도와 영지 효율 |

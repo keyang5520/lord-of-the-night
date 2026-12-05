@@ -459,6 +459,17 @@ func _make_building(row: Dictionary) -> void:
 	building.proto = row.proto == "true"
 	building.ruin_only = row.get("ruin_only", "") == "true"
 	building.category = row.get("category", "")
+	# 보관 칸 (C-009): "wood:100" · "stone:80|iron:30" · 레벨별은 "food:60/120/200"
+	for entry in _split(row.get("storage", "")):
+		var parts: PackedStringArray = entry.split(":")
+		var caps: Array = []
+		for value in (parts[1].split("/") if parts.size() == 2 else PackedStringArray()):
+			if value.is_valid_int():
+				caps.append(int(value))
+		if parts.size() != 2 or caps.is_empty() or not RESOURCE_KEYS.has(parts[0]):
+			_error("건물 %s: storage는 '자원:칸' 또는 '자원:1레벨/2레벨/3레벨' 형식 ('%s')" % [row.id, entry])
+			continue
+		building.storage[parts[0]] = caps
 	building.max_level = int(row.max_level)
 	if building.max_level > 1:
 		var levels: Array[Dictionary] = []
