@@ -36,3 +36,10 @@ old_map_piece,옛 왕국 지도 조각,valuable,shop,0,,,0,0,true,성 지하 창
 black_rose,검은 장미,material,territory,,,,,6,false,피의 장미 정원 1/일. 장미 물약 재료 (C-011)
 thick_blood,진한 피,consumable,territory,,,,,0,false,피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)
 rose_potion,장미 물약,consumable,territory,,,,15,0,false,피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)
+witch_heal,치유 물약,consumable,battle|field,1,ally_single,heal_hp_pct,30,20,true,마녀의 집 (C-016). 아군 1명 최대 HP 30% 회복
+witch_mana,마력 물약,consumable,battle|field,1,ally_single,restore_mp,30,20,true,동료 전용. 마녀의 집 (C-016)
+silver_antidote,은 해독약,consumable,battle,1,self,silver_guard,30,35,true,그 전투 동안 교회(수도사·사제)에게 받는 피해 −30%. 마녀의 집 (C-016)
+wolf_bait,늑대 미끼,consumable,field,0,self,wolf_bait,0,15,true,다음 풀숲 조우를 늑대 무리로 (가죽·고기 사냥용). 마녀의 집 (C-016)
+fog_incense,안개 향,consumable,field,0,self,fog_minutes,30,25,true,30분 동안 풀숲 조우 없음. 마녀의 집 (C-016)
+bloodlust_draught,흡혈 강화 약,consumable,field,0,self,drain_night,20,50,true,그 밤 영주 흡혈 +20%. 마녀의 집 단골부터 (C-016)
+wolf_fang,늑대 송곳니,material,territory,0,,,,4,true,늑대 전리품. 마녀가 좋아함 (C-016)

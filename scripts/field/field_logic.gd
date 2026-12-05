@@ -18,6 +18,8 @@ signal changed
 signal battle_requested(request: Dictionary)
 ## 조사해서 동료가 합류함 (act1-tutorial.md 1일 밤 볼크). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
+## 마녀의 집에 들어감 (C-016): 화면이 마녀 창을 엶
+signal witch_visit
 
 ## 전투 시작 방식 (field-play.md 3-2). AMBUSH(기습 성공)는 필드에서 더 안 생기지만 전투 쪽 기능이라 남겨 둠
 enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
@@ -79,6 +81,12 @@ var corpses: Array[Dictionary] = []
 var dragged: Array[String] = []
 ## 흡혈로 회복할 영주 최대 HP % (화면이 런에 적용하고 0으로)
 var lord_hp_heal_pct: int = 0
+## 마녀 (C-016): 런이 붙여 줌. 없으면 마녀의 집·책장·묘지 보스가 없는 것처럼
+var witch: WitchLogic = null
+var territory_stage: int = 1
+## 늑대 미끼: 다음 수풀 조우를 이 무리로 ("" = 없음) · 안개 향: 남은 분 동안 수풀 조우 없음
+var bait_group: String = ""
+var fog_minutes: int = 0
 
 
 func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> void:
@@ -92,16 +100,46 @@ func _init(p_map: FieldMapData, p_rules: FieldRules = null, p_day: int = 1) -> v
 		# days: 이 날들에만 나오는 무리 (보름달 보스)
 		if boss.has("days") and not (boss.days as Array).has(day):
 			continue
-		var enemy := FieldEnemy.new()
-		enemy.id = boss.id
-		var ids: Array[String] = []
-		for enemy_id in String(boss.group).split("|", false):
-			ids.append(enemy_id)
-		enemy.group = ids
-		enemy.zone_id = boss.zone
-		enemy.pos = boss.pos
-		enemy.level = boss.get("level", 0)
-		enemies.append(enemy)
+		if boss.has("witch_step"):  # 마녀의 부탁 무리는 attach_witch()에서
+			continue
+		_spawn_boss(boss)
+
+
+func _spawn_boss(boss: Dictionary) -> void:
+	var enemy := FieldEnemy.new()
+	enemy.id = boss.id
+	var ids: Array[String] = []
+	for enemy_id in String(boss.group).split("|", false):
+		ids.append(enemy_id)
+	enemy.group = ids
+	enemy.zone_id = boss.zone
+	enemy.pos = boss.pos
+	enemy.level = boss.get("level", 0)
+	enemies.append(enemy)
+
+
+## 마녀를 붙임 (C-016): 「마녀의 부탁」 2단계면 묘지에 그 무리가 나옴
+func attach_witch(p_witch: WitchLogic, stage: int) -> void:
+	witch = p_witch
+	territory_stage = stage
+	if witch == null or not witch.battle_active():
+		return
+	for boss in map.bosses:
+		if int(boss.get("witch_step", 0)) == witch.chain_step and _zone_open(_zone_by_id(boss.zone)) and enemies.all(func(e: FieldEnemy) -> bool: return e.id != boss.id):
+			_spawn_boss(boss)
+
+
+## 마녀의 집 지점 (없으면 {})
+func witch_point() -> Dictionary:
+	return _point_by_kind("witch")
+
+
+## 마녀 집 둘레(safe_radius 칸)는 수풀 조우 없음. 늪 구역이 열려야
+func near_witch(pos: Vector2i) -> bool:
+	var point: Dictionary = witch_point()
+	if point.is_empty() or witch == null or not _zone_open(map.zone_at(point.pos)):
+		return false
+	return _chebyshev(pos, point.pos) <= witch.rules.safe_radius
 
 
 # ── 조회 ──────────────────────────────────────────────
@@ -137,6 +175,10 @@ func point_at(pos: Vector2i) -> Dictionary:
 		if point.pos != pos or used_points.has(point.id) or (point.once and collected_once.has(point.id)):
 			continue
 		if point.kind == "hidden" and not revealed.has(point.id):
+			continue
+		if point.kind == "witch" and witch == null:
+			continue
+		if point.kind == "witch_page" and (witch == null or not witch.pages_active(territory_stage) or witch.chain_pages.has(point.id)):
 			continue
 		return point
 	return {}
@@ -255,6 +297,8 @@ func interact_options() -> Array[Dictionary]:
 			var ready: bool = party_ids.has(point.companion)
 			options.append({"id": "ability", "label": "%s: %s" % [who, point.label], "enabled": ready,
 				"reason": "" if ready else "%s 파티에 있어야 함" % BattleTypes.josa(who, "이", "가")})
+		"witch":
+			options.append({"id": "witch", "label": "마녀의 집에 들어간다", "enabled": true, "reason": ""})
 		_:
 			options.append({"id": "", "label": "조사", "enabled": true, "reason": ""})
 	return options
@@ -307,6 +351,12 @@ func interact(option: String = "") -> String:
 					text = point.get("text", "")
 			else:
 				text = _use_companion_point(point)
+		"witch":
+			witch_visit.emit()
+			text = ""
+		"witch_page":
+			witch.take_page(point.id)
+			text = "찢어진 책장을 주웠다. (%d/%d) 마녀의 글씨다." % [witch.chain_pages.size(), witch.rules.chain_pages]
 		"gather":
 			_add_loot(point.item, point.amount)
 			used_points[point.id] = true
@@ -486,6 +536,9 @@ func resolve_battle(result: BattleLogic.Result) -> void:
 		BattleLogic.Result.VICTORY:
 			if enemy != null:
 				enemy.alive = false
+				if witch != null and enemy.id.begins_with("witch_"):  # 마녀의 부탁 2단계
+					witch.chain_battle_won = true
+					message.emit("마녀 사냥 명부를 빼앗았다. 마녀에게 가져가자.")
 			var group: Array = battle.get("enemies", [])
 			if not group.is_empty():
 				_leave_corpse(battle.get("pos", player), String(group[0]))
@@ -539,6 +592,8 @@ func _instant_kill(group: Array[String], level: int) -> bool:
 		_add_loot("exp", floori(data.reward_exp * 0.5))
 	_spend(rules.minutes_instant_kill)
 	_leave_corpse(player, group[0])
+	if witch != null:  # 한 방에 쓰러뜨려도 마녀 사냥 의뢰엔 셈 (C-016)
+		witch.note_victory(group)
 	message.emit("수풀에서 튀어나온 %s, 한 방에 쓰러뜨렸다! (경험치 절반)" % _enemy_name(group[0]))
 	changed.emit()
 	return true
@@ -553,6 +608,8 @@ func _enemy_name(enemy_id: String) -> String:
 func add_battle_loot(logic: BattleLogic) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
 		return
+	if witch != null:  # 마녀 의뢰: 사냥 · 정예 (C-016)
+		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
 	_add_loot("blood", logic.get_blood_to_storage())
 	_add_loot("gold", logic.get_reward_gold())
 	for entry in logic.get_reward_items():
@@ -588,15 +645,19 @@ func _check_brush() -> void:
 	if day == rules.tutorial_night and not _brush_hinted:
 		_brush_hinted = true
 		message.emit("세바스(환청): 풀이 무성한 곳엔 뭔가 숨어 있습니다. 배가 고프시면 들어가시고, 급하시면 돌아가시죠.")
-	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음)
-	if dark_walk_timer > 0.0:
+	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음). 안개 향·마녀 집 둘레도 (C-016)
+	if dark_walk_timer > 0.0 or fog_minutes > 0 or near_witch(player):
 		return
 	_brush_steps += 1
 	if _brush_steps % rules.brush_steps != 0 or rng.randf() >= rules.brush_chance:
 		return
 	var options: PackedStringArray = table.split(";", false)
 	var ids: Array[String] = []
-	for enemy_id in options[rng.randi_range(0, options.size() - 1)].split("|", false):
+	var picked: String = options[rng.randi_range(0, options.size() - 1)]
+	if bait_group != "":  # 늑대 미끼 (C-016)
+		picked = bait_group
+		bait_group = ""
+	for enemy_id in picked.split("|", false):
 		ids.append(enemy_id)
 	if day == rules.tutorial_night:
 		ids.resize(mini(ids.size(), maxi(party_ids.size(), 1)))  # 첫 밤은 파티 수까지만
@@ -614,6 +675,10 @@ func _check_brush() -> void:
 func _spend(amount: int) -> void:
 	var before: int = minutes
 	minutes += amount
+	if fog_minutes > 0:
+		fog_minutes = maxi(fog_minutes - amount, 0)
+		if fog_minutes == 0:
+			message.emit("안개 향이 다 탔다.")
 	if before < rules.warn_minutes and minutes >= rules.warn_minutes:
 		message.emit("새벽이 다가옵니다… (04:00)")
 	if before < rules.strong_warn_minutes and minutes >= rules.strong_warn_minutes:

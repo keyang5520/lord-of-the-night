@@ -6,8 +6,10 @@
 script = ExtResource("1_f4g3k")
 id = "smoke_bomb"
 display_name = "연막탄"
-description = "보스전 불가"
+description = "쓰면 바로 도망 (보스전 불가)"
 use_in = PackedStringArray("battle")
 effect = "escape_100"
 price = 40
+battle_ready = true
 self_only = true
+escape = true

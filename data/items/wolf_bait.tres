@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_vc06l"]
+
+[resource]
+script = ExtResource("1_vc06l")
+id = "wolf_bait"
+display_name = "늑대 미끼"
+description = "다음 풀숲 조우를 늑대 무리로 (가죽·고기 사냥용). 마녀의 집 (C-016)"
+use_in = PackedStringArray("field")
+effect = "wolf_bait"
+price = 15
+proto = true
+self_only = true

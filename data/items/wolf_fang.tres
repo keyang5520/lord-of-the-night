@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_a3guf"]
+
+[resource]
+script = ExtResource("1_a3guf")
+id = "wolf_fang"
+display_name = "늑대 송곳니"
+description = "늑대 전리품. 마녀가 좋아함 (C-016)"
+kind = 1
+use_in = PackedStringArray("territory")
+price = 4
+proto = true

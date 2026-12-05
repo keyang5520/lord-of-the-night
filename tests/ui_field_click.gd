@@ -48,6 +48,7 @@ func _run() -> void:
 	_check(gs.field.player == target, "땅 클릭 → 그 칸까지 걸어감 (%s → %s)" % [before, gs.field.player])
 	_check(gs.field.minutes >= 1 and gs.field.minutes <= 3, "실시간 시계: 1.5초 동안 1~2분 (%d분)" % gs.field.minutes)
 	await _test_smooth_walk(gs, field)
+	await _test_witch(gs, field)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -127,3 +128,49 @@ func _test_smooth_walk(gs: Node, field: Node) -> void:
 	await process_frame
 	_check(f.player == wall_at and field._lord_pos == Vector2(wall_at) and f.facing == field._screen_dir_to_map(actions[wall_action]),
 		"벽 쪽으로 누르면 안 움직이고 방향만 바뀜 (벽에 파고들지 않음)")
+
+
+## C-016: 마녀의 집 문 앞에서 E → 마녀 창, [상점]에서 치유 물약을 금화로 산다. 창이 열려 있어도 밤 시계는 흐르고 걷기는 멈춤
+func _test_witch(gs: Node, field: Node) -> void:
+	print("[C-016 마녀의 집]")
+	var f: FieldLogic = gs.field
+	f.day = 3  # 늪이 열리는 밤
+	f.attach_witch(gs.run.witch, 1)
+	gs.run.territory.gold = 100
+	f.player = f.witch_point().pos
+	field._lord_pos = Vector2(f.player)
+	var press := InputEventAction.new()
+	press.action = "interact"
+	press.pressed = true
+	root.push_input(press)
+	await process_frame
+	await process_frame
+	_check(field._witch_panel.visible, "E → 마녀 창")
+	var shop: Button = _find_button(field._witch_panel, "상점")
+	shop.pressed.emit()
+	await process_frame
+	var buy: Button = _find_button(field._witch_panel, "금화 20")
+	_check(buy != null, "상점: 치유 물약 금화 20 버튼")
+	if buy != null:
+		buy.pressed.emit()
+	await process_frame
+	_check(gs.run.inventory.get("witch_heal", 0) == 1 and gs.run.territory.gold == 80, "치유 물약 1개 · 금화 −20")
+	var clock: int = f.minutes
+	var at: Vector2i = f.player
+	Input.action_press("move_up")
+	await create_timer(1.2).timeout
+	Input.action_release("move_up")
+	_check(f.minutes > clock and f.player == at, "창이 열려 있어도 시계는 흐르고 (%d → %d분) 걷지는 않음" % [clock, f.minutes])
+	_find_button(field._witch_panel, "떠나기").pressed.emit()
+	await process_frame
+	_check(not field._witch_panel.visible, "떠나기 → 창 닫힘")
+
+
+func _find_button(parent: Node, part: String) -> Button:
+	for child in parent.get_children():
+		if child is Button and (child as Button).text.begins_with(part):
+			return child
+		var found: Button = _find_button(child, part)
+		if found != null:
+			return found
+	return null

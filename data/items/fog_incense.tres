@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_6uy05"]
+
+[resource]
+script = ExtResource("1_6uy05")
+id = "fog_incense"
+display_name = "안개 향"
+description = "30분 동안 풀숲 조우 없음. 마녀의 집 (C-016)"
+use_in = PackedStringArray("field")
+effect = "fog_minutes"
+value = 30
+price = 25
+proto = true
+self_only = true

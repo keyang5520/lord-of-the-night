@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_1if3r"]
+
+[resource]
+script = ExtResource("1_1if3r")
+id = "witch_heal"
+display_name = "치유 물약"
+description = "최대 HP 30% 회복"
+use_in = PackedStringArray("battle", "field")
+effect = "heal_hp_pct"
+value = 30
+price = 20
+proto = true
+battle_ready = true
+heal_hp_pct = 30

@@ -35,6 +35,7 @@ const BONUS_TEXT: Dictionary = {
 	"kin_full_hp": "출발 때 혈족 HP 가득 (혈족 회랑)",
 	"hp_cost_minus_2": "영주 스킬 HP 소모 -2%p (진한 피)",
 	"drain_plus_15": "영주 흡혈 +15% (장미 물약)",
+	"drain_plus_20": "영주 흡혈 +20% (흡혈 강화 약)",
 	"exp_10": "경험치 +10%",
 	"exp_20": "경험치 +20%",
 	"research_2days": "연구 2일 (구현 전)",

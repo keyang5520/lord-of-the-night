@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_d7aks"]
+
+[resource]
+script = ExtResource("1_d7aks")
+id = "bloodlust_draught"
+display_name = "흡혈 강화 약"
+description = "그 밤 영주 흡혈 +20%. 마녀의 집 단골부터 (C-016)"
+use_in = PackedStringArray("field")
+effect = "drain_night"
+value = 20
+price = 50
+proto = true
+self_only = true

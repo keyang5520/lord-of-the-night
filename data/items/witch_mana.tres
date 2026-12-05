@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_wm14x"]
+
+[resource]
+script = ExtResource("1_wm14x")
+id = "witch_mana"
+display_name = "마력 물약"
+description = "아군 1명 MP 30 회복"
+use_in = PackedStringArray("battle", "field")
+effect = "restore_mp"
+value = 30
+price = 20
+proto = true
+battle_ready = true
+mp_restore = 30

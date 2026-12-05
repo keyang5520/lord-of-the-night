@@ -22,4 +22,4 @@ faction = "beast"
 region = "black_forest"
 reward_blood = 3
 reward_exp = 8
-reward_items = PackedStringArray("가죽 1", "고기 1")
+reward_items = PackedStringArray("가죽 1", "고기 1", "늑대 송곳니 1")

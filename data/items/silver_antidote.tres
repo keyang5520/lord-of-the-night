@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_k7b00"]
+
+[resource]
+script = ExtResource("1_k7b00")
+id = "silver_antidote"
+display_name = "은 해독약"
+description = "그 전투 동안 교회(수도사·사제)에게 받는 피해 −30%"
+use_in = PackedStringArray("battle")
+effect = "silver_guard"
+value = 30
+price = 35
+proto = true
+battle_ready = true
+self_only = true
+silver_guard_pct = 30

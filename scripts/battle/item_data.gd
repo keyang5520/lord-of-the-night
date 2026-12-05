@@ -29,3 +29,7 @@ enum Kind { CONSUMABLE, MATERIAL, UPGRADE, VALUABLE }
 @export var self_only: bool = false
 ## 영주만 쓸 수 있음
 @export var lord_only: bool = false
+## 쓰면 바로 도망 (연막탄, 보스전 불가)
+@export var escape: bool = false
+## 그 전투 동안 교회 세력(수도사·사제)에게 받는 피해 −N% (은 해독약, C-016)
+@export var silver_guard_pct: int = 0

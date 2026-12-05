@@ -422,6 +422,12 @@ func _make_item(row: Dictionary) -> void:
 			"heal_hp_pct":
 				item.heal_hp_pct = item.value
 				item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
+			"escape_100":  # 연막탄 (C-016에서 전투 효과 구현)
+				item.escape = true
+				item.description = "쓰면 바로 도망 (보스전 불가)"
+			"silver_guard":
+				item.silver_guard_pct = item.value
+				item.description = "그 전투 동안 교회(수도사·사제)에게 받는 피해 −%d%%" % item.value
 			_:
 				item.battle_ready = false
 		if item.lord_only and item.battle_ready:

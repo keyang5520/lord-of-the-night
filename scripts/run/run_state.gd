@@ -82,6 +82,7 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _init(p_plan: RunPlan) -> void:
 	plan = p_plan
+	witch = WitchLogic.new(load(WITCH_RULES))
 
 
 # ── 진행 ──────────────────────────────────────────────
@@ -1180,7 +1181,7 @@ func to_dict() -> Dictionary:
 		"equipped": equipped.duplicate(true),
 		"next_gear_uid": next_gear_uid,
 		"kin": kin.duplicate(), "recruited": recruited.duplicate(), "captives": captives.duplicate(), "lord_hp_penalty": lord_hp_penalty,
-		"pending_hp_penalty": pending_hp_penalty, "last_meal": last_meal.duplicate(), "night_items": night_items.duplicate(),
+		"pending_hp_penalty": pending_hp_penalty, "last_meal": last_meal.duplicate(), "night_items": night_items.duplicate(), "witch": witch.to_dict(),
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
@@ -1236,6 +1237,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.night_items.append(String(id))
 	run.pending_hp_penalty = int(d.get("pending_hp_penalty", 0))
 	run.last_meal = d.get("last_meal", {})
+	run.witch = WitchLogic.from_dict(d.get("witch", {}), load(WITCH_RULES))
 	if p_plan.territory_map != "":
 		var saved: Dictionary = d.get("territory", {})
 		var map: TerritoryMapData = load(p_plan.territory_map)
@@ -1336,3 +1338,226 @@ func departure_region(day: int) -> Dictionary:
 		if r.open:
 			return r
 	return {}
+
+
+# ── 마녀의 집 (C-016) ────────────────────────────────
+## 마녀 상태(친분·상점·의뢰)는 WitchLogic, 여기서는 돈과 물건을 옮김.
+## 돈: 영지가 있으면 영지 금화·피, 없으면(테스트 전투) 런의 금화·피. 물건: 소모품은 소지품(오늘 밤 바로 씀), 재료는 영지 창고
+
+const WITCH_RULES: String = "res://data/field/witch.tres"
+## 필드에서 쓰는 마녀 물건 (effect → 하는 일)
+const FIELD_ITEM_EFFECTS: Array[String] = ["wolf_bait", "fog_minutes", "drain_night"]
+
+var witch: WitchLogic
+
+
+func witch_money(key: String) -> int:
+	if territory != null:
+		return territory.gold if key == "gold" else territory.blood
+	return gold if key == "gold" else blood
+
+
+func _witch_pay(key: String, amount: int) -> void:
+	if territory != null:
+		if key == "gold":
+			territory.gold -= amount
+		else:
+			territory.blood -= amount
+	elif key == "gold":
+		gold -= amount
+	else:
+		blood -= amount
+
+
+## 가진 재료: 오늘 밤 주운 것 + 영지 창고
+func witch_holding(field: FieldLogic, item: String) -> int:
+	var stored: Dictionary = territory.items if territory != null else stock
+	return int(field.loot.get(item, 0) if field != null else 0) + int(stored.get(item, 0))
+
+
+func _witch_take(field: FieldLogic, item: String, amount: int) -> void:
+	var from_loot: int = mini(amount, int(field.loot.get(item, 0)) if field != null else 0)
+	if from_loot > 0:
+		field.loot[item] = int(field.loot[item]) - from_loot
+		if field.loot[item] <= 0:
+			field.loot.erase(item)
+	var rest: int = amount - from_loot
+	if rest > 0:
+		var stored: Dictionary = territory.items if territory != null else stock
+		stored[item] = int(stored.get(item, 0)) - rest
+		if stored[item] <= 0:
+			stored.erase(item)
+
+
+func _witch_give(key: String, amount: int) -> void:
+	match key:
+		"gold", "blood":
+			_witch_pay(key, -amount)
+			if key == "blood" and territory != null:
+				territory.blood = mini(territory.blood, territory.blood_cap())
+			return
+	var path: String = "res://data/items/%s.tres" % key
+	if ResourceLoader.exists(path) and (load(path) as ItemData).kind == ItemData.Kind.CONSUMABLE:
+		inventory[key] = int(inventory.get(key, 0)) + amount
+	elif territory != null:
+		territory.items[key] = int(territory.items.get(key, 0)) + amount
+	else:
+		stock[key] = int(stock.get(key, 0)) + amount
+
+
+## 마녀 집에 들어감: 이 밤 상점·의뢰 준비. 기한이 지난 의뢰가 있으면 그 문장
+func witch_open(field: FieldLogic) -> String:
+	return witch.open_night(current_day(), field.rng if field != null else rng)
+
+
+## 상점 칸(visible_stock()의 index) 사기: 금화 또는 피 (피는 금화값의 절반쯤, 표에 적힌 값). 한 일을 문장으로
+func witch_buy(index: int, with_blood: bool) -> String:
+	var list: Array[Dictionary] = witch.visible_stock()
+	if index < 0 or index >= list.size():
+		return ""
+	var entry: Dictionary = list[index]
+	var reason: String = witch_buy_block(entry, with_blood)
+	if reason != "":
+		return reason
+	var key: String = "blood" if with_blood else "gold"
+	_witch_pay(key, int(entry[key]))
+	entry.left = int(entry.left) - 1
+	_witch_give(String(entry.item), 1)
+	return "%s 샀다 (%s %d)" % [BattleTypes.josa(witch_item_name(entry), "을", "를"), "피" if with_blood else "금화", int(entry[key])]
+
+
+func witch_buy_block(entry: Dictionary, with_blood: bool) -> String:
+	if not entry.get("ready", true):
+		return "구현 전"
+	if int(entry.left) <= 0:
+		return "다 팔림"
+	var key: String = "blood" if with_blood else "gold"
+	if witch_money(key) < int(entry[key]):
+		return "%s 부족" % ("피" if with_blood else "금화")
+	return ""
+
+
+func witch_item_name(entry: Dictionary) -> String:
+	if String(entry.get("name", "")) != "":
+		return entry.name
+	var path: String = "res://data/items/%s.tres" % entry.item
+	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else String(entry.item)
+
+
+## 마녀가 사 주는 값 (하나에)
+func witch_sell_price(item: String) -> int:
+	var path: String = "res://data/items/%s.tres" % item
+	var price: int = (load(path) as ItemData).price if ResourceLoader.exists(path) else 0
+	return maxi(floori(price * witch.rules.sell_ratio), 1)
+
+
+## 그 재료를 전부 판다 (받은 의뢰의 모아 오기 재료라도 그대로 팖)
+func witch_sell(field: FieldLogic, item: String) -> String:
+	var count: int = witch_holding(field, item)
+	if count <= 0:
+		return ""
+	_witch_take(field, item, count)
+	var earned: int = count * witch_sell_price(item)
+	_witch_pay("gold", -earned)
+	return "%s %d개를 팔았다 (금화 +%d)" % [witch_item_name({"item": item}), count, earned]
+
+
+func witch_accept() -> String:
+	return witch.accept(current_day())
+
+
+## 지금 의뢰의 진행 (모아 오기는 가진 수, 가마솥은 가진 피)
+func witch_progress_holding(field: FieldLogic) -> int:
+	if witch.quest.is_empty():
+		return 0
+	match String(witch.quest.kind):
+		"gather":
+			return witch_holding(field, witch.quest.item)
+		"cauldron":
+			return witch_money("blood")
+	return 0
+
+
+func witch_quest_text(field: FieldLogic) -> String:
+	return witch.progress_text(witch_progress_holding(field))
+
+
+## 보름 밤인가 (가마솥)
+func is_full_moon_night() -> bool:
+	return current_day() % _territory_rules().full_moon_every == 0
+
+
+func witch_turn_in_block(field: FieldLogic) -> String:
+	if witch.quest.is_empty():
+		return "받은 의뢰 없음"
+	if witch.quest.kind == "cauldron" and not is_full_moon_night():
+		return "보름 밤에만"
+	if not witch.is_ready(witch_progress_holding(field)):
+		return "아직 모자람"
+	return ""
+
+
+## 의뢰 넘기기: choice = 보상 고르기 (reward_options()의 index). 한 일을 문장으로
+func witch_turn_in(field: FieldLogic, choice: int = 0) -> String:
+	if witch_turn_in_block(field) != "":
+		return ""
+	var quest: Dictionary = witch.quest
+	match String(quest.kind):
+		"gather":
+			_witch_take(field, quest.item, int(quest.need))
+		"cauldron":
+			_witch_pay("blood", int(quest.need))
+	var parts: PackedStringArray = []
+	var options: Array[Dictionary] = witch.reward_options()
+	if not options.is_empty():
+		var reward: Dictionary = options[clampi(choice, 0, options.size() - 1)]
+		for key: String in reward:
+			_witch_give(key, int(reward[key]))
+			parts.append("%s +%d" % [{"gold": "금화", "blood": "피"}.get(key, witch_item_name({"item": key})), reward[key]])
+	var title: String = quest.text
+	var last: bool = quest.kind == "cauldron"
+	witch.complete(current_day())
+	if last:
+		parts.append("특성화 카드 「%s」 (카드 효과는 기획 후 · 구현 전)" % witch.rules.chain_card_name)
+		parts.append("친분 최대")
+	else:
+		parts.append("친분 +%d" % witch.rules.quest_friendship)
+	return "의뢰 끝: %s → %s" % [title, ", ".join(parts)]
+
+
+## 필드에서 쓸 수 있는 소지품 (늑대 미끼 · 안개 향 · 흡혈 강화 약): [{id, name, count}]
+func field_items() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for item_id: String in inventory:
+		var path: String = "res://data/items/%s.tres" % item_id
+		if int(inventory[item_id]) > 0 and ResourceLoader.exists(path):
+			var item: ItemData = load(path)
+			if FIELD_ITEM_EFFECTS.has(item.effect):
+				list.append({"id": item_id, "name": item.display_name, "count": int(inventory[item_id]), "description": item.description})
+	return list
+
+
+func use_field_item(field: FieldLogic, item_id: String) -> String:
+	var path: String = "res://data/items/%s.tres" % item_id
+	if int(inventory.get(item_id, 0)) <= 0 or not ResourceLoader.exists(path):
+		return ""
+	var item: ItemData = load(path)
+	var text: String = ""
+	match item.effect:
+		"wolf_bait":
+			field.bait_group = witch.rules.bait_group
+			text = "늑대 미끼를 뿌렸다. 다음 수풀에서는 늑대가 나온다."
+		"fog_minutes":
+			field.fog_minutes = maxi(field.fog_minutes, item.value)
+			text = "안개 향을 피웠다. %d분 동안 수풀이 조용하다." % item.value
+		"drain_night":
+			if night_items.has("drain_plus_20"):
+				return "이미 마셨다."
+			night_items.append("drain_plus_20")
+			text = "흡혈 강화 약을 마셨다. 이 밤 영주 흡혈 +%d%%." % item.value
+		_:
+			return ""
+	inventory[item_id] = int(inventory[item_id]) - 1
+	if inventory[item_id] <= 0:
+		inventory.erase(item_id)
+	return text

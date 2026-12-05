@@ -21,6 +21,8 @@ func _init() -> void:
 	_run("영주 능력", _test_lord_abilities)
 	_run("동료 능력·숨은 물건·박쥐 탑", _test_points)
 	_run("C-013: 시체·흡혈·끌고 가기", _test_corpses)
+	_run("C-016: 마녀의 집 · 상점 · 의뢰 · 친분", _test_witch)
+	_run("C-016: 마녀의 부탁 · 연막탄 · 은 해독약", _test_witch_chain)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -187,10 +189,10 @@ func _test_forest_brush() -> void:
 				var zone_id: String = m.zone_at(Vector2i(x, y)).get("id", "")
 				brush_count[zone_id] = brush_count.get(zone_id, 0) + 1
 	for zone in m.zones:
-		if zone.id == "field_road":
+		if zone.id == "field_road" or zone.id == "witch_swamp":  # 마녀의 늪은 조우 없음 (C-016)
 			continue
 		_check(brush_count.get(zone.id, 0) > 0 and zone.encounters != "", "%s: 수풀 %d칸, 조우 %s" % [zone.name, brush_count.get(zone.id, 0), zone.encounters])
-	_check(m.bosses.size() == 1 and m.bosses[0].id == "ash_fang", "보이는 적은 보스(잿빛 송곳니)만")
+	_check(m.bosses.filter(func(b: Dictionary) -> bool: return not b.has("witch_step")).size() == 1 and m.bosses[0].id == "ash_fang", "보이는 적은 보스(잿빛 송곳니)만 (마녀의 부탁 무리는 그 단계에만)")
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	_check(rules.brush_steps == 4 and is_equal_approx(rules.brush_chance, 0.3), "수풀: 4칸마다 30% (2026-12-04, 15%의 2배)")
 	# 성에서 갈림길까지 걸으면 숲길 수풀을 지나감 (1일 밤에도 전투가 있게)
@@ -490,3 +492,171 @@ func _test_corpses() -> void:
 	_check(run.lord_hp_ratio() > low and absf(run.lord_hp_ratio() - (low + 0.05)) < 0.02, "흡혈: 영주 HP +5%% (%.2f → %.2f)" % [low, run.lord_hp_ratio()])
 	run.heal_lord_hp_pct(500)
 	_check(is_equal_approx(run.lord_hp_ratio(), 1.0), "최대 HP를 넘지 않음")
+
+
+## C-016: 마녀의 늪 (3일에 열림, 둘레 수풀 조우 없음) · 상점(금화/피) · 재료 팔기 · 의뢰 · 친분 · 저장
+func _test_witch() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.night_index = 2  # 3일 밤
+	var t: TerritoryLogic = run.territory
+	t.gold = 200
+	t.blood = 100
+	var early := _logic(_forest(), 2)
+	early.attach_witch(run.witch, t.stage)
+	var hut: Vector2i = early.witch_point().pos
+	_check(not early.can_walk(hut), "2일 밤: 늪은 아직 닫힘")
+	var field := _logic(_forest(), 3)
+	field.attach_witch(run.witch, t.stage)
+	_check(field.can_walk(hut) and field.can_walk(Vector2i(6, 26)), "3일 밤: 늪 나무 다리 · 마녀의 집 문 앞으로 감")
+	_check(field.near_witch(Vector2i(12, 31)) and not field.near_witch(Vector2i(12, 34)), "집 둘레 6칸은 수풀 조우 없음")
+	# 근처 수풀(묘지 북쪽 줄)을 아무리 걸어도 조우 없음
+	field.rules.brush_chance = 1.0
+	field.rules.brush_steps = 1
+	field.player = Vector2i(12, 31)
+	field._check_brush()
+	_check(not field.is_waiting_battle(), "마녀 집 근처 수풀: 조우 안 남")
+	var visits: Array = []
+	field.witch_visit.connect(func() -> void: visits.append(1))
+	field.player = hut
+	field.interact("witch")
+	_check(visits.size() == 1, "문 앞에서 조사 → 마녀 창")
+	# 상점
+	run.witch_open(field)
+	var shop: Array[Dictionary] = run.witch.visible_stock()
+	_check(shop.size() == 4 and shop[0].item == "witch_heal" and shop[1].item == "witch_mana", "낯선 손님: 고정 2칸 + 무작위 2칸 (%s)" % ", ".join(shop.map(func(e: Dictionary) -> String: return e.item)))
+	var text: String = run.witch_buy(0, false)
+	_check(t.gold == 180 and run.inventory.get("witch_heal", 0) == 1, "치유 물약을 금화 20으로 (%s)" % text)
+	run.witch_buy(0, true)
+	_check(t.blood == 90 and run.inventory.witch_heal == 2 and run.witch_buy_block(shop[0], false) == "다 팔림", "피 10으로도 · 한 칸 2개면 다 팔림")
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	_check(Array(encounter.items).any(func(i: ItemData) -> bool: return i.id == "witch_heal"), "다음 전투 아이템에 치유 물약")
+	# 재료 팔기 (정가 70%)
+	field.loot["herb"] = 2
+	t.items["herb"] = 1
+	run.witch_sell(field, "herb")
+	_check(t.gold == 180 + 3 * run.witch_sell_price("herb") and run.witch_holding(field, "herb") == 0, "약초 3개 팔기: 오늘 주운 것 + 창고")
+	# 의뢰: 약초 5 모아 오기
+	run.witch.offer = run.witch.rules.quests[0].duplicate(true)
+	run.witch_accept()
+	field.loot["herb"] = 3
+	_check(run.witch_quest_text(field) == "마녀: 약초 5 3/5" and run.witch_turn_in_block(field) == "아직 모자람", "진행 한 줄: %s" % run.witch_quest_text(field))
+	field.loot["herb"] = 5
+	text = run.witch_turn_in(field, 1)
+	_check(t.gold == 180 + 3 * run.witch_sell_price("herb") + 40 and run.witch.friendship == 10 and run.witch_holding(field, "herb") == 0, "약초 5 넘김 → 금화 40 + 친분 10 (%s)" % text)
+	_check(run.witch.quest.is_empty() and run.witch._make_offer(3, field.rng).is_empty() and not run.witch._make_offer(4, field.rng).is_empty(), "새 의뢰는 다음 밤")
+	# 사냥 의뢰: 늑대가 낀 전투 3번 (한 방 처치도 셈)
+	run.witch.offer = run.witch.rules.quests[3].duplicate(true)
+	run.witch.next_quest_day = 0
+	run.witch_accept()
+	run.witch.note_victory(["wolf", "wolf"])
+	run.witch.note_victory(["bandit"])
+	_check(run.witch.quest.have == 1, "늑대가 낀 전투만 1번으로")
+	# 저장·불러오기
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.witch.friendship == 10 and copy.witch.quest.id == "hunt_wolves" and copy.witch.quest.have == 1 and copy.witch.stock_day == 3, "저장·불러오기: 친분 · 받은 의뢰 · 상점 그대로")
+	# 기한: 사냥은 그 밤만 → 다음 밤 실패 (친분 −5)
+	run.night_index = 3
+	run.witch_open(field)
+	_check(run.witch.quest.is_empty() and run.witch.friendship == 5, "기한이 지나면 실패: 친분 −5")
+	# 단골 (30): 칸 +2, 보상 ×1.5
+	run.witch.friendship = 30
+	_check(run.witch.visible_stock().size() == 6 and run.witch.tier_name() == "단골", "단골: 흡혈 강화 약 · 희귀 재료 칸")
+	run.witch.quest = {"id": "x", "kind": "gather", "item": "herb", "need": 1, "rewards": [{"gold": 40}], "text": "x"}
+	_check(run.witch.reward_options()[0].gold == 60, "단골: 의뢰 보상 ×1.5")
+	run.witch.quest = {}
+	# 밤의 벗: 저주 장신구 칸은 보이지만 구현 전
+	run.witch.friendship = 70
+	var last: Dictionary = run.witch.visible_stock()[-1]
+	_check(last.name == "저주 장신구" and run.witch_buy_block(last, false) == "구현 전", "밤의 벗: 저주 장신구 칸 (구현 전)")
+	# 필드 물건: 늑대 미끼 · 안개 향 · 흡혈 강화 약
+	run.inventory["wolf_bait"] = 1
+	run.inventory["fog_incense"] = 1
+	run.inventory["bloodlust_draught"] = 1
+	_check(run.field_items().size() == 3, "필드에서 쓰는 소지품 3")
+	var forest := _logic(_forest(), 3)
+	forest.rules.brush_chance = 1.0
+	forest.rules.brush_steps = 1
+	run.use_field_item(forest, "wolf_bait")
+	forest.player = Vector2i(40, 30)  # 도적 야영지 수풀
+	var asked: Array = []
+	forest.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
+	forest.party_level = 1.0
+	forest._check_brush()
+	_check(not asked.is_empty() and asked[0].enemies == ["wolf", "wolf"] and forest.bait_group == "", "늑대 미끼: 도적 수풀에서도 늑대 무리")
+	var calm := _logic(_forest(), 3)
+	calm.rules.brush_chance = 1.0
+	calm.rules.brush_steps = 1
+	run.use_field_item(calm, "fog_incense")
+	calm.player = Vector2i(40, 30)
+	calm._check_brush()
+	_check(not calm.is_waiting_battle() and calm.fog_minutes == 30, "안개 향: 30분 조우 없음")
+	calm._spend(30)
+	calm._check_brush()
+	_check(calm.is_waiting_battle(), "30분 뒤엔 다시 조우")
+	run.use_field_item(calm, "bloodlust_draught")
+	_check(run.night_bonuses().has("drain_plus_20") and not run.inventory.has("bloodlust_draught"), "흡혈 강화 약: 이 밤 흡혈 +20%")
+
+
+## C-016: 마녀의 부탁 (친분 70) 책장 → 묘지 수도사 → 보름 가마솥 · 연막탄 · 은 해독약
+func _test_witch_chain() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.night_index = 2
+	var t: TerritoryLogic = run.territory
+	t.blood = 200
+	run.witch.friendship = 70
+	var field := _logic(_forest(), 3)
+	field.attach_witch(run.witch, 1)
+	run.witch_open(field)
+	_check(run.witch.offer.get("id", "") == "chain_1", "친분 70: 마녀의 부탁 1단계가 의뢰로")
+	run.witch_accept()
+	_check(field.point_at(Vector2i(5, 16)).is_empty(), "영지 1단계: 책장이 아직 안 보임")
+	field.territory_stage = 2
+	for pos: Vector2i in [Vector2i(5, 16), Vector2i(17, 16), Vector2i(8, 18)]:
+		field.player = pos
+		field.interact()
+	_check(run.witch.chain_pages.size() == 3 and field.point_at(Vector2i(5, 16)).is_empty(), "책장 3장 주움")
+	run.witch_turn_in(field)
+	_check(run.witch.chain_step == 2 and run.witch.quest.id == "chain_2", "2단계: 묘지의 이름")
+	var night := _logic(_forest(), 4)
+	night.attach_witch(run.witch, 2)
+	var hunters: Array = night.enemies.filter(func(e: FieldEnemy) -> bool: return e.id == "witch_hunters")
+	_check(hunters.size() == 1 and _logic(_forest(), 4).enemies.all(func(e: FieldEnemy) -> bool: return e.id != "witch_hunters"), "2단계일 때만 묘지에 수도사 무리")
+	night.player = hunters[0].pos + Vector2i(0, 1)
+	night.facing = Vector2i(0, -1)
+	night.interact()
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(run.witch.chain_battle_won and run.witch.is_ready(0), "이기면 명부")
+	run.witch_turn_in(night)
+	_check(run.witch.chain_step == 3, "3단계: 보름의 가마솥")
+	run.night_index = 4  # 5일: 보름 아님
+	_check(run.witch_turn_in_block(night) == "보름 밤에만", "보름 밤에만")
+	run.night_index = 7  # 8일 보름
+	var text: String = run.witch_turn_in(night)
+	_check(run.witch.chain_step == 4 and run.witch.friendship == 100 and t.blood == 150 and text.contains("마녀의 계약"), "가마솥에 피 50 → 친분 최대 + 카드 (%s)" % text)
+	# 연막탄: 보스전이 아니면 바로 도망
+	var smoke: ItemData = load("res://data/items/smoke_bomb.tres")
+	var antidote: ItemData = load("res://data/items/silver_antidote.tres")
+	var lord: UnitData = load("res://data/units/lord.tres")
+	var monk: UnitData = load("res://data/enemies/silver_monk.tres")
+	var a := BattleUnit.new(lord, BattleUnit.Team.PLAYER, 1)
+	var e := BattleUnit.new(monk, BattleUnit.Team.ENEMY, 1)
+	var logic := BattleLogic.new([a, e] as Array[BattleUnit])
+	logic.add_item(smoke, 1)
+	logic.add_item(antidote, 1)
+	logic.use_item(a, antidote, a)
+	_check(logic.silver_guard_pct == 30, "은 해독약: 교회에게 받는 피해 −30%")
+	# 같은 주사위로 맞으면 은 해독약 쪽이 덜 아픔
+	var plain_a := BattleUnit.new(lord, BattleUnit.Team.PLAYER, 1)
+	var plain := BattleLogic.new([plain_a, BattleUnit.new(monk, BattleUnit.Team.ENEMY, 1)] as Array[BattleUnit])
+	plain.rng.seed = 7
+	logic.rng.seed = 7
+	plain._hit(plain.units[1], monk.basic_attack, plain_a)
+	logic._hit(e, monk.basic_attack, a)
+	var lost_plain: int = plain_a.data.max_hp - plain_a.hp
+	var lost_guard: int = a.data.max_hp - a.hp
+	_check(lost_guard < lost_plain, "은도끼 수도사 한 대: %d → %d" % [lost_plain, lost_guard])
+	a.ap = 3
+	logic.use_item(a, smoke, a)
+	_check(logic.fled, "연막탄: 바로 도망")

@@ -66,6 +66,12 @@ var _paused: bool = false
 var _choice_box: VBoxContainer
 var _ability_buttons: Array[Button] = []
 var _map_view: MapOverlay
+## 마녀 창 (C-016): 열려 있어도 밤 시계는 흐름 (걷기만 멈춤)
+var _witch_panel: PanelContainer
+var _witch_box: VBoxContainer
+var _witch_tab: String = "home"
+var _witch_said: String = ""
+var _hover_tip: Label
 
 
 func _ready() -> void:
@@ -84,11 +90,13 @@ func _ready() -> void:
 	_field.party_level = _run.party_level()
 	_run.depart()
 	_field.party_ids = _run.tonight_party_ids()
+	_field.attach_witch(_run.witch, _run.territory.stage if _run.territory != null else 1)
 	if _field.minutes == 0 and _field.flags.is_empty():
 		_field.flags = _run.field_flags.duplicate()
 	_sun_hits_applied = _field.sun_hits
 	_field.message.connect(_add_log)
 	_field.battle_requested.connect(_on_battle_requested)
+	_field.witch_visit.connect(_open_witch)
 	_field.recruited.connect(func(unit_id: String) -> void:
 		_run.recruit(unit_id)
 		_field.party_level = _run.party_level()
@@ -98,6 +106,8 @@ func _ready() -> void:
 	add_child(_camera)
 	_camera.make_current()
 	_add_log("%d일 밤. %s" % [_run.current_day(), "성 입구(보라색 문)에서 E를 누르면 귀환" if _field.minutes == 0 else "필드로 돌아왔다."])
+	if _field.minutes == 0 and _run.current_day() == _field._zone_by_id("witch_swamp").get("unlock_day", -1) and _field.party_ids.has("hunter"):
+		_add_log("(임시) 리라: 숲 서쪽 늪에 늙은 마녀가 산대요. 등불이 켜져 있으면 손님을 받는다나.")
 	if _field.minutes == 0 and not _field.recruit_points.is_empty():
 		_add_log("숲길 끝 모닥불(주황 점) 쪽에서 누가 덜덜 떠는 소리가 난다. 가서 조사해 보자.")
 	_refresh_hud()
@@ -120,8 +130,10 @@ func _process(delta: float) -> void:
 		_field.lord_hp_heal_pct = 0
 	if _screen_fx != null:
 		_screen_fx.thirst_ratio = _run.lord_hp_ratio()
-	_walk(delta)
+	if not _witch_panel.visible:
+		_walk(delta)
 	_check_sun()
+	_update_hover_tip()
 	if _field.returned and not _leaving:
 		_end_night()
 	# 카메라: 보이는 영주 자리를 0.1초쯤 늦게 따라감 (처음엔 바로)
@@ -139,6 +151,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_map_view.visible = not _map_view.visible
 		return
 	if _paused:
+		return
+	if _witch_panel.visible:  # 마녀 창: E·ESC로 닫기만
+		if event.is_action_pressed("open_menu") or event.is_action_pressed("interact"):
+			_witch_panel.visible = false
 		return
 	if event.is_action_pressed("interact"):
 		_auto_path.clear()
@@ -416,6 +432,8 @@ func _draw() -> void:
 				_draw_tile(Vector2i(x, y), pass_objects)
 		if not pass_objects:
 			_draw_corpses(p)  # 땅 위 · 나무 아래
+		else:
+			_draw_witch_hut(p)
 	for enemy in _field.enemies:
 		if enemy.alive and FieldLogic._chebyshev(enemy.pos, p) <= VIEW_RADIUS:
 			_draw_enemy(enemy)
@@ -590,6 +608,36 @@ func _build_hud() -> void:
 		button.pressed.connect(_use_ability.bind(i + 1))
 		abilities.add_child(button)
 		_ability_buttons.append(button)
+	var bag := Button.new()  # 필드에서 쓰는 소지품 (늑대 미끼 · 안개 향 · 흡혈 강화 약, C-016)
+	bag.name = "Bag"
+	bag.text = "소지품"
+	bag.focus_mode = Control.FOCUS_NONE
+	bag.custom_minimum_size = Vector2(80, 36)
+	bag.pressed.connect(_show_field_items)
+	abilities.add_child(bag)
+
+	_witch_panel = PanelContainer.new()
+	_witch_panel.name = "WitchPanel"
+	_witch_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_witch_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_witch_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_witch_panel.custom_minimum_size = Vector2(520, 0)
+	_witch_panel.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.07, 0.06, 0.94)
+	style.border_color = Color(0.35, 0.6, 0.3)
+	style.set_border_width_all(2)
+	style.set_content_margin_all(12)
+	_witch_panel.add_theme_stylebox_override("panel", style)
+	hud.add_child(_witch_panel)
+	_witch_box = VBoxContainer.new()
+	_witch_panel.add_child(_witch_box)
+	_hover_tip = Label.new()
+	_hover_tip.add_theme_font_size_override("font_size", 13)
+	_hover_tip.add_theme_color_override("font_color", Color(0.75, 1.0, 0.7))
+	_hover_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hover_tip.visible = false
+	hud.add_child(_hover_tip)
 
 	_choice_box = VBoxContainer.new()
 	_choice_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -660,6 +708,11 @@ func _refresh_hud() -> void:
 	if not _field.dragged.is_empty():
 		parts.append("끌고 가는 시체 %d/%d" % [_field.dragged.size(), _field.rules.corpse_drag_max])
 	_loot_label.text = "오늘 얻은 것\n" + ("\n".join(parts) if not parts.is_empty() else "—")
+	var quest_line: String = _run.witch_quest_text(_field)
+	if quest_line != "":  # 마녀 의뢰 진행 (C-016)
+		_loot_label.text = quest_line + "\n\n" + _loot_label.text
+	if _field.fog_minutes > 0:
+		_loot_label.text = "안개 향 %d분\n" % _field.fog_minutes + _loot_label.text
 	var lines: PackedStringArray = []
 	for unit in _run.tonight_party():
 		var data: UnitData = unit.at_level(_run.levels.get(unit.id, 1))
@@ -717,6 +770,9 @@ class MapOverlay extends Control:
 						draw_circle(at, CELL * 0.5, Color(0.85, 0.3, 0.95))
 				"ability":
 					draw_circle(at, CELL * 0.5, Color(0.3, 0.55, 0.9))
+				"witch":
+					if field.witch != null and field.can_walk(point.pos):
+						draw_circle(at, CELL * 0.8, Color(0.45, 0.85, 0.4))
 		for enemy in field.enemies:
 			if not enemy.alive:
 				continue
@@ -740,3 +796,231 @@ func _loot_name(key: String) -> String:
 			return "경험치"
 	var path: String = "res://data/items/%s.tres" % key
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else key
+
+
+# ── 마녀의 집 (C-016) ────────────────────────────────
+
+func _open_witch() -> void:
+	_auto_path.clear()
+	var failed: String = _run.witch_open(_field)
+	if failed != "":
+		_add_log(failed)
+	_witch_tab = "home"
+	_witch_said = _run.witch.rules.greeting
+	_witch_panel.visible = true
+	_refresh_witch()
+
+
+func _refresh_witch() -> void:
+	for child in _witch_box.get_children():
+		_witch_box.remove_child(child)
+		child.queue_free()
+	var w: WitchLogic = _run.witch
+	_witch_label("마녀의 집 · 친분 %d (%s)" % [w.friendship, w.tier_name()], 18, Color(0.75, 1.0, 0.7))
+	_witch_label("가진 금화 %d · 피 %d   (창이 열려 있어도 밤은 흐른다 · %s)" % [_run.witch_money("gold"), _run.witch_money("blood"), _field.clock_text()], 12, Color(1, 1, 1, 0.6))
+	var tabs := HBoxContainer.new()
+	for pair: Array in [["shop", "상점"], ["quest", "의뢰"], ["talk", "이야기"], ["leave", "떠나기"]]:
+		var button := Button.new()
+		button.text = pair[1]
+		button.focus_mode = Control.FOCUS_NONE
+		button.toggle_mode = pair[0] != "leave"
+		button.button_pressed = _witch_tab == pair[0]
+		var tab: String = pair[0]
+		button.pressed.connect(func() -> void:
+			if tab == "leave":
+				_witch_panel.visible = false
+				return
+			if tab == "talk":
+				_witch_said = w.next_talk()
+			_witch_tab = tab
+			_refresh_witch())
+		tabs.add_child(button)
+	_witch_box.add_child(tabs)
+	match _witch_tab:
+		"home", "talk":
+			_witch_label(_witch_said, 14, Color.WHITE)
+		"shop":
+			_witch_shop()
+		"quest":
+			_witch_quest()
+
+
+func _witch_shop() -> void:
+	var list: Array[Dictionary] = _run.witch.visible_stock()
+	for i in list.size():
+		var entry: Dictionary = list[i]
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = "%s (%d개)" % [_run.witch_item_name(entry), int(entry.left)]
+		label.custom_minimum_size = Vector2(190, 0)
+		var path: String = "res://data/items/%s.tres" % entry.item
+		label.tooltip_text = (load(path) as ItemData).description if ResourceLoader.exists(path) else "상인 저주 장신구 표가 생기면 (구현 전)"
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(label)
+		for with_blood: bool in [false, true]:
+			var button := Button.new()
+			var reason: String = _run.witch_buy_block(entry, with_blood)
+			button.text = ("피 %d" if with_blood else "금화 %d") % int(entry["blood" if with_blood else "gold"]) + ("" if reason == "" else " (%s)" % reason)
+			button.disabled = reason != ""
+			button.focus_mode = Control.FOCUS_NONE
+			var index: int = i
+			button.pressed.connect(func() -> void:
+				_add_log(_run.witch_buy(index, with_blood))
+				_refresh_witch())
+			row.add_child(button)
+		_witch_box.add_child(row)
+	_witch_label("팔기 (정가의 %d%%)" % roundi(_run.witch.rules.sell_ratio * 100), 14, Color(1, 1, 1, 0.8))
+	var any: bool = false
+	for item: String in _run.witch.rules.sell_items:
+		var count: int = _run.witch_holding(_field, item)
+		if count <= 0:
+			continue
+		any = true
+		var button := Button.new()
+		button.text = "%s %d개 → 금화 %d" % [_run.witch_item_name({"item": item}), count, count * _run.witch_sell_price(item)]
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(func() -> void:
+			_add_log(_run.witch_sell(_field, item))
+			_refresh_witch())
+		_witch_box.add_child(button)
+	if not any:
+		_witch_label("팔 재료가 없다 (약초 · 뼈 · 늑대 송곳니 · 검은 장미)", 12, Color(1, 1, 1, 0.5))
+
+
+func _witch_quest() -> void:
+	var w: WitchLogic = _run.witch
+	if not w.quest.is_empty():
+		var deadline: String = "" if w.quest.get("chain", false) else (" · %d일 밤까지" % int(w.quest.deadline))
+		_witch_label(_run.witch_quest_text(_field) + deadline, 15, Color.WHITE)
+		var block: String = _run.witch_turn_in_block(_field)
+		var options: Array[Dictionary] = w.reward_options()
+		if options.is_empty():
+			options.append({})
+		for i in options.size():
+			var button := Button.new()
+			var reward: String = _reward_text(options[i])
+			button.text = ("넘기기" if reward == "" else "넘기고 받기: " + reward) + ("" if block == "" else " (%s)" % block)
+			button.disabled = block != ""
+			button.focus_mode = Control.FOCUS_NONE
+			var choice: int = i
+			button.pressed.connect(func() -> void:
+				_add_log(_run.witch_turn_in(_field, choice))
+				_refresh_witch())
+			_witch_box.add_child(button)
+		return
+	if w.offer.is_empty():
+		_witch_label("(임시) 늙은 마녀: 오늘은 부탁할 게 없단다. 내일 밤에 오렴.", 14, Color.WHITE)
+		return
+	var rewards: PackedStringArray = []
+	var mult: float = w.rules.regular_reward_mult if w.tier() >= 1 else 1.0
+	for reward: Dictionary in w.offer.get("rewards", []):
+		var scaled: Dictionary = {}
+		for key: String in reward:
+			scaled[key] = maxi(roundi(int(reward[key]) * mult), 1)
+		rewards.append(_reward_text(scaled))
+	var days: String = "기한 없음" if w.offer.get("chain", false) else ("오늘 밤까지" if int(w.offer.get("days", 0)) == 0 else "%d일 안에" % int(w.offer.days))
+	_witch_label("의뢰: %s (%s)\n보상: %s" % [w.offer.text, days, " 또는 ".join(rewards) if not rewards.is_empty() else "다음 부탁 · 친분"], 14, Color.WHITE)
+	var accept := Button.new()
+	accept.text = "받기 (한 번에 1개)"
+	accept.focus_mode = Control.FOCUS_NONE
+	accept.pressed.connect(func() -> void:
+		_add_log(_run.witch_accept())
+		_refresh_witch())
+	_witch_box.add_child(accept)
+
+
+func _reward_text(reward: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for key: String in reward:
+		parts.append("%s %d" % [_loot_name(key) if key != "cursed_trinket" else "저주 장신구", reward[key]])
+	return ", ".join(parts)
+
+
+func _witch_label(text: String, font_size: int, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(500, 0)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	_witch_box.add_child(label)
+
+
+## 소지품 버튼: 필드에서 쓰는 마녀 물건
+func _show_field_items() -> void:
+	var options: Array[Dictionary] = []
+	for entry in _run.field_items():
+		options.append({"id": entry.id, "label": "%s ×%d — %s" % [entry.name, entry.count, entry.description], "enabled": true, "reason": ""})
+	if options.is_empty():
+		_add_log("필드에서 쓸 소지품이 없다. (마녀의 집: 늑대 미끼 · 안개 향 · 흡혈 강화 약)")
+		return
+	_show_choices("무엇을 쓸까?", options, func(id: String) -> void: _add_log(_run.use_field_item(_field, id)))
+
+
+## 마녀의 집에 마우스: "마녀의 집 · 상점 · 의뢰 · 친분 n" (C-011 툴팁 규칙)
+func _update_hover_tip() -> void:
+	var point: Dictionary = _field.witch_point()
+	var show: bool = false
+	if not point.is_empty() and _field.witch != null and _field.can_walk(point.pos):
+		var tile: Vector2i = _to_map(get_local_mouse_position())
+		show = absi(tile.x - point.pos.x) <= 1 and tile.y >= point.pos.y - 2 and tile.y <= point.pos.y
+	_hover_tip.visible = show
+	if show:
+		_hover_tip.text = "마녀의 집 · 상점 · 의뢰 · 친분 %d" % _run.witch.friendship
+		_hover_tip.position = get_viewport().get_mouse_position() + Vector2(16, 16)
+
+
+## 기운 나무 오두막 + 굴뚝 초록 연기 + 가마솥 + 문 앞 등불 (도형, 늪이 열린 밤만). 피 연출이면 가마솥에서 가끔 손이 떠오름
+func _draw_witch_hut(p: Vector2i) -> void:
+	var point: Dictionary = _field.witch_point()
+	if point.is_empty() or _field.witch == null or FieldLogic._chebyshev(point.pos, p) > VIEW_RADIUS + 3:
+		return
+	var open: bool = _field.can_walk(point.pos)
+	var now: float = Time.get_ticks_msec() / 1000.0
+	var door: Vector2 = _to_screen(point.pos)
+	var base: Vector2 = door + Vector2(0, -CELL * 0.5)  # 집 아래 끝
+	var w: float = CELL * 3.0
+	var h: float = CELL * 1.6
+	var wood := Color(0.32, 0.22, 0.14)
+	var tint: Color = Color.WHITE if open else Color(0.4, 0.4, 0.45)
+	# 벽 (오른쪽으로 기움)
+	draw_colored_polygon(PackedVector2Array([base + Vector2(-w / 2, 0), base + Vector2(w / 2, 0), base + Vector2(w / 2 + 6, -h), base + Vector2(-w / 2 + 10, -h)]), wood * tint)
+	for i in 4:
+		var y: float = -h * (i + 1) / 5.0
+		draw_line(base + Vector2(-w / 2 + 2 * (i + 1), y), base + Vector2(w / 2 + 1.5 * (i + 1), y), wood.darkened(0.35) * tint, 1.5)
+	# 지붕 + 굴뚝
+	var roof_l: Vector2 = base + Vector2(-w / 2 - 6, -h)
+	var roof_r: Vector2 = base + Vector2(w / 2 + 14, -h)
+	draw_colored_polygon(PackedVector2Array([roof_l, roof_r, base + Vector2(8, -h - CELL * 1.3)]), Color(0.18, 0.2, 0.14) * tint)
+	var chimney: Vector2 = base + Vector2(w * 0.25, -h - CELL * 0.9)
+	draw_rect(Rect2(chimney - Vector2(5, 14), Vector2(10, 16)), Color(0.3, 0.28, 0.3) * tint)
+	# 문 + 창
+	draw_rect(Rect2(door + Vector2(-8, -CELL * 0.5 - 22), Vector2(16, 22)), Color(0.12, 0.08, 0.05))
+	draw_rect(Rect2(base + Vector2(-w * 0.32, -h * 0.65), Vector2(12, 10)), Color(0.95, 0.8, 0.35) * tint if open else Color(0.1, 0.1, 0.1))
+	if not open:
+		return
+	# 초록 연기
+	for i in 4:
+		var t: float = fmod(now * 0.5 + i * 0.25, 1.0)
+		draw_circle(chimney + Vector2(sin(now + i) * 6.0 + t * 10.0, -16 - t * 40.0), 4.0 + t * 6.0, Color(0.45, 0.9, 0.4, 0.55 * (1.0 - t)))
+	# 문 앞 등불
+	var lamp: Vector2 = door + Vector2(-CELL * 0.6, -CELL * 0.4)
+	draw_line(lamp, lamp + Vector2(0, -18), Color(0.2, 0.2, 0.2), 2.0)
+	draw_circle(lamp + Vector2(0, -20), 4.0 + sin(now * 6.0) * 0.6, Color(1.0, 0.75, 0.3))
+	# 가마솥 (집 오른쪽 아래)
+	var pot: Vector2 = _to_screen(point.pos + Vector2i(2, 0)) + Vector2(0, -4)
+	draw_circle(pot, 11.0, Color(0.08, 0.08, 0.1))
+	draw_set_transform(pot + Vector2(0, -6), 0.0, Vector2(1.0, 0.4))
+	draw_circle(Vector2.ZERO, 10.0, Color(0.35, 0.75, 0.3))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var cycle: float = fmod(now, 11.0)
+	if GoreRules.gore_on() and cycle > 9.5:  # 가끔 손 같은 것이 떠오름
+		var up: float = sin((cycle - 9.5) / 1.5 * PI) * 10.0
+		var hand: Vector2 = pot + Vector2(-2, -8 - up)
+		draw_rect(Rect2(hand, Vector2(4, 8)), Color(0.85, 0.8, 0.72))
+		for f in 3:
+			draw_line(hand + Vector2(f * 1.5, 0), hand + Vector2(f * 1.5 - 1, -4), Color(0.85, 0.8, 0.72), 1.2)
+	else:
+		for i in 3:
+			var t: float = fmod(now * 0.9 + i * 0.33, 1.0)
+			draw_circle(pot + Vector2(-5 + i * 5, -8 - t * 6.0), 2.0, Color(0.55, 0.95, 0.45, 1.0 - t))

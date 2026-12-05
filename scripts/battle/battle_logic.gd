@@ -51,6 +51,8 @@ var extra_minutes: int = 0
 var ambush: bool = false
 ## 영지 건물의 밤 보너스 (day-play.md 3장 기둥 ①)
 var bonuses: PackedStringArray = []
+## 은 해독약 (C-016): 이 전투 동안 교회 세력에게 받는 피해 −N%
+var silver_guard_pct: int = 0
 
 ## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
 var enemy_level: int = 1
@@ -431,6 +433,8 @@ func item_block_reason(actor: BattleUnit, item: ItemData) -> String:
 		return "행동력 부족"
 	if item_counts.get(item, 0) <= 0:
 		return "없음"
+	if item.escape and not can_flee():
+		return "보스전 불가"
 	return ""
 
 
@@ -540,6 +544,14 @@ func use_item(actor: BattleUnit, item: ItemData, target: BattleUnit) -> void:
 		parts.append("HP +%d" % _heal(target, floori(target.data.max_hp * item.heal_hp_pct / 100.0)))
 	if item.mp_restore > 0:
 		parts.append("MP +%d" % target.restore_mp(item.mp_restore))
+	if item.silver_guard_pct > 0:
+		silver_guard_pct = maxi(silver_guard_pct, item.silver_guard_pct)
+		parts.append("교회에게 받는 피해 −%d%%" % item.silver_guard_pct)
+	if item.escape and can_flee():
+		for unit in allies_of(actor):
+			unit.ap = 0
+		fled = true
+		parts.append("연기 속으로 도망쳤다!")
 	message.emit("%s: %s 사용 → %s %s" % [actor.get_display_name(), item.display_name, target.get_display_name(), ", ".join(parts)])
 	changed.emit()
 
@@ -1056,6 +1068,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if victim.damage_cut > 0:
 		raw *= 1.0 - victim.damage_cut / 100.0
 		notes.append("피해 -%d%%" % victim.damage_cut)
+	if silver_guard_pct > 0 and victim.team == BattleUnit.Team.PLAYER and attacker.data.faction == "church":
+		raw *= 1.0 - silver_guard_pct / 100.0
+		notes.append("은 해독약 -%d%%" % silver_guard_pct)
 	if victim.has_status(BattleTypes.Status.VULNERABLE):
 		var vulnerable: int = victim.status_value(BattleTypes.Status.VULNERABLE)
 		raw *= 1.0 + vulnerable / 100.0
@@ -1075,6 +1090,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		drain_pct += 10  # 혈창고 2레벨
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_15"):
 		drain_pct += 15  # 장미 물약 (C-011)
+	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_20"):
+		drain_pct += 20  # 흡혈 강화 약 (마녀의 집, C-016)
 	if drain_pct > 0:
 		_heal_note(attacker, floori(damage * drain_pct / 100.0), "흡혈")
 	_check_phase(victim)
