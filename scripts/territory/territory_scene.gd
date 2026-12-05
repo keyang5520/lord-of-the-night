@@ -312,6 +312,12 @@ func _input(event: InputEvent) -> void:
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("interact") and not _ui_blocking():  # E: 바로 옆 사건 조사 → 전투 준비 (C-017)
+		var ev: Vector2i = _t.battle_event_cell()
+		if ev.x >= 0 and absi(_t.lord_at().x - ev.x) <= 2 and absi(_t.lord_at().y - ev.y) <= 2:
+			_show_battle_picker()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("camera_home"):  # Home: 바로 영주에게 (C-017)
 		_look_free = false
 		_grid.zoom_px = 32.0
@@ -2458,7 +2464,7 @@ func _show_battle_picker() -> void:
 	box.add_child(hint)
 	var picked: Array[String] = []
 	var checks: Array[CheckBox] = []
-	for choice: Dictionary in _run.territory_battle_choices(true):
+	for choice: Dictionary in _run.territory_battle_choices(not _day_done):
 		var check := CheckBox.new()
 		var reason: String = String(choice.reason)
 		check.text = String(choice.name) + ("  (%s)" % reason if reason != "" else "")

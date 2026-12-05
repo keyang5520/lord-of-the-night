@@ -110,6 +110,8 @@ func _run() -> void:
 	scene._set_pref("todo_open", true)
 	scene._set_pref("log_open", true)
 	scene._set_pref("jobs_open", false)
+	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
+	scene._t.battle_plan = {}
 	scene._refresh()
 	await process_frame
 	_o = scene._t.map.legacy_offset
@@ -436,6 +438,7 @@ func _run() -> void:
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_gore(scene, gs)
 	await _test_blood_bath(scene)
+	await _test_lord_walk(scene)
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -572,3 +575,82 @@ func _find_label(parent: Node, part: String) -> Label:
 		if found != null:
 			return found
 	return null
+
+
+## C-017: 영주 걷기 · 카메라 · 햇빛 · 사건 "!" → 파티 고르기 → 전투 화면 (맨 끝: 화면이 바뀜)
+func _test_lord_walk(scene: Control) -> void:
+	print("[C-017 영주 걷기 · 햇빛 · 영지 사건 전투]")
+	var t: TerritoryLogic = scene._t
+	scene._portal_box.visible = false
+	scene._report_box.visible = false
+	scene._speed = 0
+	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+	t.lord_cell = gate
+	scene._lord_draw = Vector2(gate) + Vector2(0.5, 0.5)
+	scene._lord_path.clear()
+	scene._grid.focus_cell(Vector2(0, 0))
+	_check(scene._look_free, "미니맵·경고로 다른 데를 보면 따라가기 멈춤")
+	Input.action_press("move_down")
+	await create_timer(0.6).timeout
+	Input.action_release("move_down")
+	await create_timer(0.3).timeout
+	_check(t.lord_cell.y > gate.y and not scene._look_free, "S(move_down) → 영주가 걸음 (%s → %s) + 카메라가 다시 영주에게" % [gate, t.lord_cell])
+	await create_timer(0.5).timeout
+	_check(scene._grid.cell_to_screen(scene._lord_draw).distance_to(scene._grid.size / 2.0) < 24.0, "카메라가 영주를 가운데로 따라감")
+	var goal: Vector2i = t.lord_cell + Vector2i(4, 1)
+	await _click(scene._grid.global_position + scene._grid.cell_to_screen(Vector2(goal) + Vector2(0.5, 0.5)), MOUSE_BUTTON_RIGHT)
+	_check(not scene._lord_path.is_empty() or scene._lord_dir != Vector2i.ZERO, "땅 오른쪽 클릭 → 길을 따라 걸어감")
+	await create_timer(2.0).timeout
+	_check(t.lord_cell == goal, "그 자리에 도착 (%s)" % t.lord_cell)
+	# 햇빛: 성에서 먼 곳
+	var far: Vector2 = t.castle_center() + Vector2(0, 30)
+	scene._lord_draw = far
+	scene._sun_check()
+	var hp: float = scene._run.lord_hp_ratio()
+	scene._t.minute += 10
+	scene._sun_check()
+	_check(scene._lord_burning and is_equal_approx(scene._run.lord_hp_ratio(), hp - 0.1), "그늘 밖 10분 → HP −10%% (%.2f → %.2f), 연기·화면 가장자리" % [hp, scene._run.lord_hp_ratio()])
+	scene._run.hp.clear()
+	scene._lord_draw = Vector2(gate) + Vector2(0.5, 0.5)
+	scene._sun_check()
+	_check(not scene._lord_burning, "성 그림자로 돌아오면 멈춤")
+	# 사건 → 닿으면 파티 고르기 → 전투 화면
+	t.start_battle_event("wolves" if not t.battle_kinds_possible().has("wolves") else "wolves")
+	if t.battle_event.is_empty():
+		t.castle.add_prisoner("bandit")
+		t.start_battle_event("jailbreak")
+	var ev: Vector2i = t.battle_event_cell()
+	_check(ev.x >= 0, "사건이 지도에 \"!\" (%s)" % t.battle_event.get("text", ""))
+	t.lord_cell = ev + Vector2i(1, 0)
+	scene._lord_draw = Vector2(t.lord_cell) + Vector2(0.5, 0.5)
+	scene._on_lord_step()
+	var fight: Button = _find_button(scene._portal_box, "싸운다")
+	_check(scene._portal_box.visible and fight != null, "닿으면 동료 고르기 창")
+	var checks: Array = scene._portal_box.find_children("*", "CheckBox", true, false)
+	_check(checks.filter(func(c: CheckBox) -> bool: return c.button_pressed).size() <= t.rules.battle_party_max, "동료 최대 %d명" % t.rules.battle_party_max)
+	var minute: int = t.minute
+	await process_frame  # 새로 만든 창이 자리를 잡을 때까지
+	await process_frame
+	var gs: Node = get_root().get_node("GameState")
+	await _press(fight)
+	_check(gs.territory_battle and gs.field_encounter != null and gs.field_encounter.title.contains("일 낮"), "「싸운다」 → 영지 전투 준비 (%s)" % (gs.field_encounter.title if gs.field_encounter != null else "없음"))
+	for i in 5:
+		await process_frame
+	_check(current_scene != null and current_scene.scene_file_path == GameState.BATTLE_SCENE, "전투 화면으로 (%s)" % (current_scene.scene_file_path if current_scene != null else "없음"))
+	_check(t.minute == minute, "전투 동안 낮 시계 멈춤")
+	# 이긴 척: 적을 모두 쓰러뜨리고 결과 → 「영지로 ▶」
+	var battle: Node = current_scene
+	for unit in battle._logic.units:
+		if unit.team == BattleUnit.Team.ENEMY:
+			unit.hp = 0
+	var prisoners: int = gs.run.territory.castle.prisoners.size()
+	var helped: int = 1 if gs.run.territory.battle_event.has("helper") else 0  # 도운 하인은 50%
+	battle._show_run_result(PackedStringArray())
+	await process_frame
+	var back: Button = _find_button(battle, "영지로")
+	_check(back != null and not gs.territory_battle and gs.run.territory.battle_event.is_empty(), "이김 → 사건 끝 + 「영지로 ▶」")
+	_check(gs.run.territory.castle.prisoners.size() == prisoners + helped, "탈옥: 포로 그대로 + 도운 하인(%d)도 감옥 (%d → %d)" % [helped, prisoners, gs.run.territory.castle.prisoners.size()])
+	await _press(back)
+	for i in 5:
+		await process_frame
+	_check(current_scene.scene_file_path == GameState.TERRITORY_SCENE and current_scene._t.minute == minute, "영지로 돌아옴, 낮 시계는 그 시각부터")
