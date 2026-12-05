@@ -50,6 +50,8 @@ extends Resource
 @export var max_hands: int = 0
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []
+## 영지에 지을 수 있는 수 (0 = 제한 없음, C-014 피의 목욕탕 1채)
+@export var max_count: int = 0
 
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3

@@ -433,6 +433,7 @@ func _run() -> void:
 	# 지도 위 하인 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_gore(scene, gs)
+	await _test_blood_bath(scene)
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -515,3 +516,57 @@ func _test_gore(scene: Control, gs: Node) -> void:
 	gs.gore = false
 	_check(g.blood() == g.dust_color, "피 연출 끔: 회색 먼지")
 	gs.gore = was
+
+
+## C-014: 오늘 새벽 목욕한 혈족이 지도에서 성문 → 목욕탕으로 걸어감, 동료 창에 혈족 기분
+func _test_blood_bath(scene: Control) -> void:
+	print("[C-014 피의 목욕탕]")
+	var t: TerritoryLogic = scene._t
+	var gate: Vector2 = Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
+	var spot: Vector2i = Vector2i(-1, -1)
+	for r in range(4, 30):  # 성문 근처 3×3 빈 땅
+		for dy in range(-r, r + 1):
+			for dx in [-r, r]:
+				var p := Vector2i(gate) + Vector2i(dx, dy)
+				var ok: bool = true
+				for y in 3:
+					for x in 3:
+						if t.ground(p + Vector2i(x, y)) != ".":
+							ok = false
+				if ok:
+					spot = p
+					break
+			if spot.x >= 0:
+				break
+		if spot.x >= 0:
+			break
+	t.buildings.append({"uid": t.next_uid, "id": "blood_bath", "pos": spot, "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	t.logistics.dirty = true
+	var run: RunState = scene._run
+	var kin_id: String = "hunter"
+	if not run.roster().has(kin_id):  # 0일엔 동료가 없음: 리라를 합류시킨 것으로
+		run.night_index = maxi(run.night_index, 3)
+		run.recruited.append(kin_id)
+	run.kin.append(kin_id)
+	run.sync_companions_to_territory()
+	t._kin_baths([] as Array[String])
+	t._kin(kin_id).bath_at = t.day * 1440 + 360  # 오늘 새벽
+	scene._minute = TerritoryHud.DAY_START + 1.0
+	await process_frame
+	await process_frame
+	_check(scene._people._spots.has("k:" + kin_id), "목욕하러 가는 혈족이 지도에 보임")
+	scene._side_view = "companions"
+	scene._refresh()
+	await process_frame
+	_check(_find_label(scene._side, "혈족 기분") != null, "동료 창에 혈족 기분 줄")
+
+
+func _find_label(parent: Node, part: String) -> Label:
+	for child in parent.get_children():
+		if child is Label and (child as Label).text.contains(part):
+			return child
+		var found: Label = _find_label(child, part)
+		if found != null:
+			return found
+	return null

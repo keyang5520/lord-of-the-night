@@ -46,6 +46,7 @@ func _init() -> void:
 	_save(_mist_altar(), "mist_altar")
 	_save(_masquerade(), "masquerade_hall")
 	_save(_kin_gallery(), "kin_gallery")
+	_save(_blood_bath(), "blood_bath")  # C-014 (김은 화면이 그림: 목욕 중이면 붉은 김)
 	# 간판만 바꾸기 (C-011 3장): 고깃덩이 → 그릇 · 십자 → 핏방울과 칼 · 책 → 박쥐 문장
 	_resign("canteen", _bowl)
 	_resign("hospital", _drop_knife)
@@ -299,6 +300,31 @@ func _fountain() -> Image:
 	_px(img, 19, 5, BLOOD)
 	_px(img, 12, 7, BLOOD)
 	_px(img, 20, 7, BLOOD)
+	return img
+
+
+## 피의 목욕탕 3×3 (C-014): 검은 대리석 바닥 + 붉은 물 욕조 + 모서리 촛대 두 개
+func _blood_bath() -> Image:
+	var img := _new(48, 54)
+	var marble := Color8(36, 34, 42)
+	var marble_l := Color8(70, 66, 80)
+	_box(img, 0, 6, 47, 53, marble)  # 바닥 단
+	for i in 6:  # 대리석 결
+		_rect(img, 3 + i * 7, 9 + (i % 3) * 13, 6 + i * 7, 9 + (i % 3) * 13, marble_l)
+	_box(img, 5, 14, 42, 46, Color8(20, 18, 24))  # 욕조 테두리
+	_rect(img, 6, 15, 41, 16, marble_l)
+	for y in range(18, 45):  # 붉은 물
+		for x in range(8, 40):
+			_px(img, x, y, BLOOD if (x * 3 + y * 5) % 11 != 0 else BLOOD_L)
+	for x in range(8, 40):
+		_px(img, x, 18, BLOOD_D)
+	for pair: Array in [[9, 26, 20], [24, 30, 14], [16, 38, 18]]:  # 물결
+		_rect(img, pair[0], pair[1], pair[0] + pair[2], pair[1], BLOOD_L)
+	_rect(img, 21, 44, 26, 47, marble_l)  # 계단
+	for x: int in [2, 43]:  # 촛대
+		_box(img, x, 0, x + 2, 9, IRON)
+		_px(img, x + 1, 0, LIGHT)
+		_px(img, x + 1, 1, BLOOD_L)
 	return img
 
 

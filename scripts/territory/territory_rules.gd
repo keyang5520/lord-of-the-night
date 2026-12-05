@@ -312,3 +312,13 @@ extends Resource
 @export var soup_know_chance: float = 0.1
 ## 헌혈한 하인이 창백하게 그려지는 날 수
 @export var pale_days: int = 1
+
+@export_group("피의 목욕탕 · 혈족 기분 (C-014, 제안값)")
+## 혈족 기분 기본값 (혈족이 될 때). 지금은 표시만 (영지 행복·공포 평균에 안 들어감)
+@export var kin_mood_base: int = 50
+## 피의 목욕: 새벽 06:00에 쿨타임이 끝난 혈족이 자동으로 → 기분 +N, 효과·쿨타임 (게임 분)
+@export var bath_mood: int = 10
+@export var bath_effect_minutes: int = 1440
+@export var bath_cooldown_minutes: int = 1440
+## 지도: 목욕탕에 머무는 게임 분 (오가는 길은 하인 걷기 속도)
+@export var bath_stay_minutes: int = 10

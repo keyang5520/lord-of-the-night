@@ -110,4 +110,18 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 			parts.append("진한 피 %d" % int(t.items.get("thick_blood", 0)))
 		"masquerade_hall":
 			parts.append("연회: %s" % ("열 수 있음" if t.banquet_block_reason() == "" else t.banquet_block_reason()))
+		"blood_bath":
+			parts.append(bath_text(t))
 	return "지금: " + " · ".join(parts)
+
+
+## 피의 목욕탕: 혈족별 "카샤: 다시 목욕까지 hh:mm" (C-014)
+static func bath_text(t: TerritoryLogic) -> String:
+	var ids: Array[String] = t.kin_ids()
+	if ids.is_empty():
+		return "혈족이 없습니다"
+	var rows: PackedStringArray = []
+	for unit_id in ids:
+		var left: int = t.bath_cooldown_left(unit_id)
+		rows.append("%s: %s" % [t._unit_name(unit_id), "다음 새벽에 목욕" if left == 0 else "다시 목욕까지 %02d:%02d" % [left / 60, left % 60]])
+	return " · ".join(rows)

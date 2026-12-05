@@ -1069,6 +1069,12 @@ func _refresh_side() -> void:
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
 		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where])
+		if info.get("kin", false):  # 혈족 기분 (C-014, 하인 상태창과 같은 모양 · 지금은 표시만)
+			var mood: int = _t.kin_mood(unit_id)
+			var reasons: PackedStringArray = []
+			for r in _t.kin_mood_reasons(unit_id):
+				reasons.append("  %s %+d" % [r.text, r.value])
+			_side_label("   %s혈족 기분 %d (기본 %d)\n%s" % [_mood_face(mood), mood, _t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "  특별한 일 없음"], 12)
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
@@ -1450,7 +1456,10 @@ func _select_person(key: String) -> void:
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
-	_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
+	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 동료 창 (혈족 기분, C-014)
+		_side_view = "companions"
+	else:
+		_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
 	_refresh()
 
 
@@ -2843,6 +2852,7 @@ class PeopleLayer extends Control:
 			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at)
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
+		_draw_bathers(t, grid, cs, gate)
 		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
 		var portal: Rect2i = t.map.portal_rect()
 		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
@@ -2869,6 +2879,55 @@ class PeopleLayer extends Control:
 			draw_string(ThemeDB.fallback_font, box.position + Vector2(box.size.x + 1, box.size.y), str(agent.carry_n), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 
 	## 땅의 더미 · 현장 재료 · 출고 칸 · 개간 주문 (C-009)
+	## 피의 목욕탕 문 칸 가운데 (C-014)
+	func lg_bath_door(t: TerritoryLogic, b: Dictionary) -> Vector2:
+		return Vector2(t.logistics.door(int(b.uid))) + Vector2(0.5, 0.5)
+
+
+	## 오늘 새벽 목욕한 혈족의 지도 위치 (성문 → 목욕탕 → 머묾 → 성문, 하인 걷기 속도). 끝났으면 빈 배열.
+	## 돌려주는 것: [{id, at(칸 좌표), bathing}]
+	func bath_walk(t: TerritoryLogic, door: Vector2, gate: Vector2) -> Array[Dictionary]:
+		var list: Array[Dictionary] = []
+		var ids: Array[String] = t.bathed_this_morning()
+		if ids.is_empty():
+			return list
+		var now: float = scene._minute - TerritoryHud.DAY_START
+		var walk: float = gate.distance_to(door) * t.rules.walk_minutes
+		var stay: float = t.rules.bath_stay_minutes
+		for i in ids.size():
+			var offset := Vector2((i - (ids.size() - 1) / 2.0) * 0.5, 0)
+			var at: Vector2
+			var bathing: bool = false
+			if now < walk:
+				at = gate.lerp(door, now / maxf(walk, 0.01))
+			elif now < walk + stay:
+				at = door
+				bathing = true
+			elif now < walk * 2 + stay:
+				at = door.lerp(gate, (now - walk - stay) / maxf(walk, 0.01))
+			else:
+				continue  # 성으로 들어가 관에 듦
+			list.append({"id": ids[i], "at": at + offset, "bathing": bathing})
+		return list
+
+
+	func _bath_busy(t: TerritoryLogic, door: Vector2, gate: Vector2) -> bool:
+		return bath_walk(t, door, gate).any(func(e: Dictionary) -> bool: return e.bathing)
+
+
+	## 목욕하러 가는 혈족 그리기 (목욕 중엔 욕조 안이라 안 보임)
+	func _draw_bathers(t: TerritoryLogic, grid: GridView, cs: float, gate: Vector2) -> void:
+		var baths: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "blood_bath" and b.days_left == 0)
+		if baths.is_empty():
+			return
+		for e: Dictionary in bath_walk(t, lg_bath_door(t, baths[0]), gate):
+			if e.bathing:
+				continue
+			var tex: Texture2D = PixelArt.unit(e.id)
+			_person(tex, grid.cell_to_screen(e.at), cs, Color(1.0, 0.85, 0.85), e.at)
+			_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
+
+
 	## 살아 있는 소품 (C-013): 교수대 까마귀가 날아오름 · 매달린 처형자 · 피의 분수 물결 · 구울 우리 쇠사슬
 	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var g: GoreRules = GoreRules.get_rules()
@@ -2903,6 +2962,14 @@ class PeopleLayer extends Control:
 						draw_set_transform(foot - Vector2(0, cs * 0.2), 0.0, Vector2(1.0, 0.45))
 						draw_arc(Vector2.ZERO, cs * (0.2 + k * 0.6), 0, TAU, 20, c, 1.5)
 						draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				"blood_bath":
+					# 김: 누가 목욕 중이면 붉은 김이 피어오름, 아니면 옅은 흰 김
+					var busy: bool = _bath_busy(t, lg_bath_door(t, b), Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.5))
+					for i in 4:
+						var k: float = fmod(phase * 0.35 + i / 4.0, 1.0)
+						var c: Color = Color(0.75, 0.1, 0.12, (1.0 - k) * 0.55) if busy and GoreRules.gore_on() else Color(0.85, 0.85, 0.85, (1.0 - k) * 0.3)
+						var at: Vector2 = foot - Vector2(0, cs * 0.3) + Vector2(sin(phase + i * 1.9) * cs * 0.35 + (i - 1.5) * cs * 0.3, -k * cs * 1.4)
+						draw_circle(at, cs * (0.12 + k * 0.18), c)
 				"ghoul_pen":
 					# 쇠사슬 두 줄이 흔들림
 					for i in 2:

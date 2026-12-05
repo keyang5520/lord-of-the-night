@@ -718,6 +718,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "성 안 시설 (성 → 지하 감옥에서)"
 	if data.unlock_stage > stage:
 		return "영지 %d단계부터" % data.unlock_stage
+	if data.max_count > 0 and buildings.filter(func(b: Dictionary) -> bool: return b.id == id).size() >= data.max_count:
+		return "영지에 %d채만" % data.max_count
 	if not can_pay(data.cost()):
 		return "비용 부족 (%s)" % cost_text(data.cost())
 	for y in data.size.y:
@@ -1235,6 +1237,7 @@ func start_day() -> Array[String]:
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
 	_pay_upkeep(lines)
+	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
 	castle.check_soup()  # 식량이 모자란 날: 세바스가 "시체로 국을?" (C-013)
 	book.assign_homes()
 	book.assign_jobs()
@@ -1288,7 +1291,7 @@ func to_dict() -> Dictionary:
 		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "worker_extra": worker_extra, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
-		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet,
+		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, "kin_state": kin_state.duplicate(true),
 	}
 
 
@@ -1346,6 +1349,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
 	t.last_banquet = int(d.get("last_banquet", -100))
+	var saved_kin: Dictionary = d.get("kin_state", {})
+	for unit_id: String in saved_kin:
+		var s: Dictionary = saved_kin[unit_id]
+		var memories: Array = []
+		for m: Dictionary in s.get("memories", []):
+			memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "until": int(m.until)})
+		t.kin_state[unit_id] = {"bath_at": int(s.get("bath_at", -1)), "memories": memories}
 	for key in d.get("todos_done", []):
 		t.todos_done[String(key)] = true
 	for key in d.get("repaired_ruins", []):
@@ -1899,3 +1909,84 @@ func _chapel_mass(report: Array[String]) -> void:
 			var info: Dictionary = companions[unit_id]
 			info.loyalty = clampi(int(info.get("loyalty", 50)) + int(rules.chapel_loyalty[unit_id]), 0, 100)
 			report.append("뒤집힌 십자가를 본 동료의 충성 %+d" % int(rules.chapel_loyalty[unit_id]))
+
+
+# ── 혈족 기분 · 피의 목욕탕 (C-014) ──────────────────────
+
+## 혈족마다: {bath_at: 마지막 목욕 (절대 게임 분, -1 = 없음), memories: [{key, text, value, until(절대 분)}]}
+var kin_state: Dictionary = {}
+
+
+## 지금 절대 게임 분 (0일 00:00부터). 낮 시계 minute은 06:00부터
+func now_minutes() -> int:
+	return day * 1440 + 6 * 60 + minute
+
+
+## 지금 혈족 id (런이 넘겨 준 동료 정보)
+func kin_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for unit_id: String in companions:
+		if companions[unit_id].get("kin", false):
+			ids.append(unit_id)
+	return ids
+
+
+func _kin(unit_id: String) -> Dictionary:
+	if not kin_state.has(unit_id):
+		kin_state[unit_id] = {"bath_at": -1, "memories": []}
+	return kin_state[unit_id]
+
+
+## 혈족 기분 이유 (지금 살아 있는 기억): [{text, value}]
+func kin_mood_reasons(unit_id: String) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for m: Dictionary in _kin(unit_id).memories:
+		if int(m.until) > now_minutes():
+			list.append({"text": m.text, "value": int(m.value)})
+	return list
+
+
+## 혈족 기분 0~100 (기본 50 + 이유). 지금은 표시만
+func kin_mood(unit_id: String) -> int:
+	var total: int = rules.kin_mood_base
+	for r in kin_mood_reasons(unit_id):
+		total += int(r.value)
+	return clampi(total, 0, 100)
+
+
+## 다음 목욕까지 남은 게임 분 (0 = 바로 가능)
+func bath_cooldown_left(unit_id: String) -> int:
+	var at: int = int(_kin(unit_id).bath_at)
+	if at < 0:
+		return 0
+	return maxi(at + rules.bath_cooldown_minutes - now_minutes(), 0)
+
+
+## 오늘 새벽(06:00)에 목욕한 혈족 (지도: 목욕탕에 들렀다 성으로)
+func bathed_this_morning() -> Array[String]:
+	var dawn: int = day * 1440 + 6 * 60
+	return kin_ids().filter(func(id: String) -> bool: return int(_kin(id).bath_at) == dawn)
+
+
+## 06:00: 피의 목욕탕이 있으면 쿨타임이 끝난 혈족이 알아서 목욕 → 기분 +N (24시간). 버튼 없음, 비용 없음
+func _kin_baths(lines: Array[String]) -> void:
+	if count_on("blood_bath") == 0:
+		return
+	var now: int = now_minutes()
+	var names: PackedStringArray = []
+	for unit_id in kin_ids():
+		if bath_cooldown_left(unit_id) > 0:
+			continue
+		var s: Dictionary = _kin(unit_id)
+		s.bath_at = now
+		s.memories = s.memories.filter(func(m: Dictionary) -> bool: return m.key != "blood_bath" and int(m.until) > now)
+		s.memories.append({"key": "blood_bath", "text": "피의 목욕", "value": rules.bath_mood, "until": now + rules.bath_effect_minutes})
+		names.append(_unit_name(unit_id))
+	if not names.is_empty():
+		lines.append("혈족 %s 피의 목욕탕에 들렀다가 관에 들었습니다. (기분 +%d) 물은 갈지 않습니다. 그게 비결입니다." % [
+			BattleTypes.josa(", ".join(names), "이", "가"), rules.bath_mood])
+
+
+func _unit_name(unit_id: String) -> String:
+	var path: String = "res://data/units/%s.tres" % unit_id
+	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id

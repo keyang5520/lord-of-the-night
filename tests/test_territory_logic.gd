@@ -45,6 +45,7 @@ func _init() -> void:
 	_run("C-011: 관 안치소 · 준비물 · 박쥐 정찰 (런)", _test_vampire_run)
 	_run("C-012: 하인 걷기 보간 (칸 사이를 같은 속도로)", _test_smooth_agents)
 	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
+	_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1812,3 +1813,51 @@ func _test_gore() -> void:
 	castle.hanged_until = t.day
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.castle.corpses.size() == 1 and copy.castle.corpses[0].name == "마을 사제" and copy.castle.hanged_until == t.day, "저장: 시체 · 교수대")
+
+
+## C-014: 피의 목욕탕 (2단계, 영지에 1채) — 새벽 06:00에 쿨타임이 끝난 혈족만 알아서 목욕 → 기분 +10 (24시간), 쿨타임 24시간
+func _test_blood_bath() -> void:
+	var t := _flat()
+	t.gold = 9999
+	t.wood = 999
+	t.stone = 999
+	t.iron = 99
+	t.blood = 999
+	_check(t.place_block_reason("blood_bath", Vector2i(0, 0)) == "영지 2단계부터", "2단계부터")
+	t.stage = 2
+	_put_building(t, "blood_bath", Vector2i(1, 14))
+	_check(t.place_block_reason("blood_bath", Vector2i(0, 0)) == "영지에 1채만", "영지에 1채만")
+	var b: Dictionary = t.buildings[-1]
+	_check(BuildingTip.bath_text(t) == "혈족이 없습니다", "혈족이 없으면 툴팁 '혈족이 없습니다'")
+	t.companions = {"hunter": {"kin": true}, "cook": {"kin": false}}
+	t.day = 3
+	t.minute = 0
+	t.day_started = false
+	_check(t.kin_mood("hunter") == t.rules.kin_mood_base, "혈족 기분 기본 %d" % t.rules.kin_mood_base)
+	var lines: Array[String] = t.start_day()
+	_check(t.kin_mood("hunter") == t.rules.kin_mood_base + t.rules.bath_mood and t.kin_mood_reasons("hunter")[0].text == "피의 목욕",
+		"06:00 자동 목욕: 기분 %d ('피의 목욕' +%d)" % [t.kin_mood("hunter"), t.rules.bath_mood])
+	_check(lines.any(func(l: String) -> bool: return l.contains("피의 목욕탕")) and t.bathed_this_morning() == ["hunter"], "집사 보고 + 지도: 오늘 새벽 목욕한 혈족")
+	_check(not t.kin_state.has("cook"), "인간 동료는 안 씀")
+	t.minute = 600  # 16:00
+	_check(t.bath_cooldown_left("hunter") == 1440 - 600 and BuildingTip.bath_text(t).contains("다시 목욕까지 14:00"), "툴팁: %s" % BuildingTip.bath_text(t))
+	_check(BuildingTip.for_building(t, b).contains("다시 목욕까지"), "지도 툴팁 '지금:' 줄에 혈족별 쿨타임")
+	# 저장하고 불러와도 그대로
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	copy.companions = t.companions
+	copy.minute = 600
+	_check(copy.bath_cooldown_left("hunter") == t.bath_cooldown_left("hunter") and copy.kin_mood("hunter") == t.kin_mood("hunter"), "저장·불러오기: 쿨타임·기분 그대로")
+	# 다음 새벽: 쿨타임이 딱 끝나 다시 목욕 → 끊기지 않음
+	t.day = 4
+	t.minute = 0
+	t.day_started = false
+	t.start_day()
+	_check(t.kin_mood("hunter") == t.rules.kin_mood_base + t.rules.bath_mood and t.kin_mood_reasons("hunter").size() == 1, "다음 새벽에도 다시 목욕 (기분 이유는 하나)")
+	# 목욕탕이 없으면 24시간 뒤 효과가 끝남
+	t.buildings.erase(b)
+	t.day = 5
+	t.minute = 0
+	t.day_started = false
+	t.start_day()
+	_check(t.kin_mood("hunter") == t.rules.kin_mood_base, "목욕탕이 없으면 목욕 안 함 → 24시간 뒤 기분 %d" % t.rules.kin_mood_base)
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return not p.memories.any(func(m: Dictionary) -> bool: return m.key == "blood_bath")), "하인 기분에는 변화 없음")
