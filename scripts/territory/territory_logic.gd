@@ -30,6 +30,11 @@ const BONUS_TEXT: Dictionary = {
 	"mp_regen_12": "매 턴 MP 회복 12%",
 	"def_plus_1": "파티 방어력 +1",
 	"counter_dmg_20": "반격 피해 +20% (구현 전)",
+	"lord_max_hp_10": "영주 최대 HP +10% (관 안치소)",
+	"bat_scout": "숨은 물건 1곳 미리 표시 (박쥐 정찰)",
+	"kin_full_hp": "출발 때 혈족 HP 가득 (혈족 회랑)",
+	"hp_cost_minus_2": "영주 스킬 HP 소모 -2%p (진한 피)",
+	"drain_plus_15": "영주 흡혈 +15% (장미 물약)",
 	"exp_10": "경험치 +10%",
 	"exp_20": "경험치 +20%",
 	"research_2days": "연구 2일 (구현 전)",
@@ -208,7 +213,7 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
-		if data.unlock_stage <= p_stage and not data.ruin_only:
+		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
 			list.append(data)
 	list.sort_custom(func(a: BuildingData, b: BuildingData) -> bool: return a.unlock_stage < b.unlock_stage or (a.unlock_stage == b.unlock_stage and a.id < b.id))
 	return list
@@ -331,7 +336,7 @@ func housing() -> int:
 	return CASTLE_CAPACITY + HOUSE_CAPACITY * count_built("house")
 
 
-## 하루 식량 필요량: 하인 0.5 (대식가 ×1.5) · 인간 동료 1 · 포로 0.5. 혈족·구울은 피를 먹음. 식당이 줄여 줌
+## 하루 식량 필요량: 하인 0.5 (대식가 ×1.5) · 인간 동료 1 · 포로 0.5. 혈족·구울은 피를 먹음. 하인 급식소가 줄여 줌
 func food_need() -> int:
 	var humans: int = companions.keys().filter(func(id: String) -> bool: return not companions[id].get("kin", false)).size()
 	var need: float = book.food_need() + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
@@ -458,7 +463,7 @@ func site_progress(site: Dictionary) -> Array[int]:
 	return [total - left, total]
 
 
-## 바로 완공되는 기본 건물인가 (build_days 0, C-005: 주거지·식당·사냥막·징세소·벌목장·교수대·우물)
+## 바로 완공되는 기본 건물인가 (build_days 0, C-005: 주거지·하인 급식소·사냥막·징세소·벌목장·교수대·우물)
 static func is_instant(id: String) -> bool:
 	var data: BuildingData = building_data(id)
 	return data != null and data.build_days == 0
@@ -709,6 +714,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "없는 건물"
 	if data.ruin_only:
 		return "폐허 수리로만"
+	if data.castle_part:
+		return "성 안 시설 (성 → 지하 감옥에서)"
 	if data.unlock_stage > stage:
 		return "영지 %d단계부터" % data.unlock_stage
 	if not can_pay(data.cost()):
@@ -828,7 +835,11 @@ func night_bonuses() -> Array[String]:
 	var list: Array[String] = []
 	for b in buildings:
 		var data: BuildingData = building_data(b.id)
-		if b.days_left > 0 or data.night_bonuses.is_empty():
+		if not is_on(b):
+			continue
+		if data.night_bonus != "" and not list.has(data.night_bonus):
+			list.append(data.night_bonus)  # 1레벨부터 (관 안치소 · 박쥐 둥지 · 혈족 회랑, C-011)
+		if data.night_bonuses.is_empty():
 			continue
 		for lv in range(2, b.get("level", 1) + 1):
 			var id: String = data.night_bonuses[lv - 2]
@@ -966,9 +977,11 @@ func assigned_building(unit_id: String) -> Dictionary:
 
 ## 건물 효율 (territory.md 4장): 100% + 아무나 20% / 맞는 동료 50% + 적성 + 레벨당 2%, × 피로
 func efficiency(b: Dictionary) -> float:
-	if b.days_left > 0:
+	if not is_on(b):
 		return 0.0
 	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b)
+	if b.id == "farm" and count_on("mist_altar") > 0:
+		base += rules.mist_farm  # 안개 제단 (C-011)
 	var eff: float = 1.0
 	var unit_id: String = b.assigned
 	if unit_id == "":
@@ -986,7 +999,7 @@ func efficiency(b: Dictionary) -> float:
 	return base + (eff - 1.0) * tired_mult
 
 
-## 우물 반경 안의 식당 효율 +10% (buildings.md 2-2)
+## 우물 반경 안의 하인 급식소 효율 +10% (buildings.md 2-2)
 func _well_bonus(b: Dictionary) -> float:
 	if b.id != "canteen":
 		return 0.0
@@ -1033,6 +1046,8 @@ func advance_day() -> Array[String]:
 		report.append("식량이 모자랍니다! 굶은 하인들이 웅성거립니다. (하인 기분 %d)" % rules.mood_values.starving)
 	book.daily_needs(fed)
 	castle.daily(fed, report)
+	if count_on("blood_chapel") > 0:
+		_chapel_mass(report)
 	# 4. 하인: 다툼·떠남·쓰러짐, 그다음 이주 (행복 = 기분 평균)
 	book.end_of_day(report)
 	if hunger_days >= rules.hunger_leave_days:
@@ -1219,6 +1234,7 @@ func start_day() -> Array[String]:
 			mark_ground(cell_of(key))
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
+	_pay_upkeep(lines)
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")
@@ -1238,7 +1254,7 @@ func _accrue(key: String, res: String, amount: float) -> int:
 		gain(res, n)
 		_got[key] = int(_got.get(key, 0)) + n
 	return n
-## 식당이 줄이는 식량 비율: 효율 10%마다 2% (최대 20%)
+## 하인 급식소가 줄이는 식량 비율: 효율 10%마다 2% (최대 20%)
 func _canteen_saving() -> float:
 	var best: float = 0.0
 	for b in buildings:
@@ -1259,7 +1275,7 @@ func to_dict() -> Dictionary:
 		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned,
 			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "night_half": b.get("night_half", 0), "work_min": b.get("work_min", 0),
 			"hand_cap": b.get("hand_cap", rules.hands_per_building), "need": b.get("need", {}).duplicate(), "cost": b.get("cost", {}).duplicate(),
-			"output": b.get("output", {}).duplicate(), "refuse": b.get("refuse", false)})
+			"output": b.get("output", {}).duplicate(), "refuse": b.get("refuse", false), "off_day": int(b.get("off_day", -1))})
 	return {
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
@@ -1271,7 +1287,7 @@ func to_dict() -> Dictionary:
 		"repaired_ruins": repaired_ruins.keys(), "ruin_searches": ruin_searches.duplicate(), "search_orders": search_orders.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "worker_extra": worker_extra, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
-		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(),
+		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet,
 	}
 
 
@@ -1294,7 +1310,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned,
 			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")), "night_half": int(b.get("night_half", 0)),
 			"work_min": int(b.get("work_min", int(b.get("work_hours", 0)) * 60)), "hand_cap": int(b.get("hand_cap", t.rules.hands_per_building)),
-			"need": _int_dict(b.get("need", {})), "cost": _int_dict(b.get("cost", {})), "output": _int_dict(b.get("output", {})), "refuse": bool(b.get("refuse", false))})
+			"need": _int_dict(b.get("need", {})), "cost": _int_dict(b.get("cost", {})), "output": _int_dict(b.get("output", {})), "refuse": bool(b.get("refuse", false)),
+			"off_day": int(b.get("off_day", -1))})
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
 	for key in d.get("clear_orders", []):
@@ -1327,6 +1344,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
+	t.last_banquet = int(d.get("last_banquet", -100))
 	for key in d.get("todos_done", []):
 		t.todos_done[String(key)] = true
 	for key in d.get("repaired_ruins", []):
@@ -1480,6 +1498,22 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			if crit:
 				blood = mini(blood + 20, blood_cap())
 				report.append("대성공! 희귀 혈액형 (피 +20)")
+		"blood_rose_garden":
+			if phase == "night" or not final:
+				return
+			gain("black_rose", 1)
+			report.append("피의 장미 정원: 검은 장미 +1")
+		"blood_distillery":
+			if phase == "night" or not final:
+				return
+			if book.hands_of(b.uid).is_empty():
+				report.append("피 증류소: 일하는 하인이 없어 멈춰 있습니다.")
+			elif blood < rules.distill_blood:
+				report.append("피 증류소: 피가 %d 아래라 못 졸였습니다." % rules.distill_blood)
+			else:
+				blood -= rules.distill_blood
+				gain("thick_blood", rules.distill_out)
+				report.append("피 증류소: 피 -%d → 진한 피 +%d" % [rules.distill_blood, rules.distill_out])
 
 
 ## 밤 근무 일손 (C-009): 한 명마다 12시간 ÷ 작업 1번 × 개인 효율 × 밤 몫 (낮의 절반 × 효율 −10%) → 출고 칸 (넘치면 건물 앞 더미). 아침에 일손이 나름
@@ -1605,7 +1639,7 @@ func warnings() -> Array[Dictionary]:
 	for b in buildings:
 		if b.days_left > 0 or not ResidentBook.WORK_BUILDINGS.has(b.id):
 			continue
-		var free: int = rules.hands_per_building - maxi(book.sent_hands(b.uid).size(), book.hand_cap(b))
+		var free: int = book.max_hands(b) - maxi(book.sent_hands(b.uid).size(), book.hand_cap(b))
 		if free > 0:
 			empty.append({"kind": "building", "uid": b.uid})
 			empty_count += free
@@ -1679,7 +1713,7 @@ func _short_workers() -> Dictionary:
 ## 재료 부족 (C-005 5장 ①): 남은 건설·수리 할 일의 비용을 차례로 더해서, 처음 모자라게 되는 할 일. 없으면 {}
 func _short_cost() -> Dictionary:
 	var open: Array[Dictionary] = todos_today().filter(func(todo: Dictionary) -> bool: return not todos_done.has(todo.id))
-	# 3일 식당 돌 10 + 우물 돌 10처럼 하나씩은 되지만 합치면 모자람
+	# 3일 하인 급식소 돌 10 + 우물 돌 10처럼 하나씩은 되지만 합치면 모자람
 	var total: Dictionary = {}
 	var before: PackedStringArray = []
 	for todo in open:
@@ -1724,3 +1758,143 @@ func _todo_target(todo: Dictionary) -> Dictionary:
 				if not repaired_ruins.has(r.id) and r.building != "" and (r.id == arg or r.building == arg):
 					return {"name": r.name, "cost": r.repair_cost, "instant": is_instant(r.building)}
 	return {}
+
+
+# ── 뱀파이어 건물 (buildings.md 2-4, C-011) ───────────
+
+## 마지막 연회 날 (가면 무도회장, 7일에 1번)
+var last_banquet: int = -100
+
+
+## 오늘 돌아가는 건물인가: 완공 + 오늘 피 유지비를 냄 (못 냈으면 그날 꺼짐)
+func is_on(b: Dictionary) -> bool:
+	return b.days_left == 0 and int(b.get("off_day", -1)) != day
+
+
+func count_on(id: String) -> int:
+	var n: int = 0
+	for b in buildings:
+		if b.id == id and is_on(b):
+			n += 1
+	return n
+
+
+## 혈족 수 (런이 넘겨 준 동료 정보의 kin)
+func kin_count() -> int:
+	var n: int = 0
+	for unit_id: String in companions:
+		if companions[unit_id].get("kin", false):
+			n += 1
+	return n
+
+
+## 혈족 상한 보너스: 관 안치소가 있으면 +1 (여러 채여도 +1)
+func kin_cap_bonus() -> int:
+	return rules.crypt_kin_cap if count_on("coffin_crypt") > 0 else 0
+
+
+## 이 건물의 하루 피 유지비 (혈족 회랑은 혈족 1명당 더)
+func upkeep_of(b: Dictionary) -> int:
+	var data: BuildingData = building_data(b.id)
+	return data.upkeep_blood + data.upkeep_kin * kin_count()
+
+
+func upkeep_total() -> int:
+	var n: int = 0
+	for b in buildings:
+		if b.days_left == 0:
+			n += upkeep_of(b)
+	return n
+
+
+## 06:00 피 유지비: 지은 순서대로 내고, 모자라면 그 건물은 오늘 하루 꺼짐 (효과 없음)
+func _pay_upkeep(lines: Array[String]) -> void:
+	var paid: int = 0
+	var off: PackedStringArray = []
+	for b in buildings:
+		var cost: int = upkeep_of(b)
+		if b.days_left > 0 or cost <= 0:
+			continue
+		if blood >= cost:
+			blood -= cost
+			paid += cost
+			b.erase("off_day")
+		else:
+			b.off_day = day
+			off.append(building_data(b.id).display_name)
+	if paid > 0:
+		lines.append("건물 유지비: 피 -%d (남은 피 %d)" % [paid, blood])
+	if not off.is_empty():
+		lines.append("피가 모자라 오늘 꺼졌습니다: %s" % ", ".join(off))
+
+
+## 하인 기분·공포를 바꾸는 곳 [{id, data, center, global}]: 켜진 건물 + 성 안 시설 (심문실)
+func aura_sources() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for b in buildings:
+		var data: BuildingData = building_data(b.id)
+		if data.has_aura() and is_on(b):
+			list.append({"id": b.id, "data": data, "center": center_of(b), "global": data.aura_radius <= 0.0})
+	for id: String in castle.parts:
+		if castle.has_part(id):
+			var data: BuildingData = building_data(id)
+			if data.has_aura():
+				list.append({"id": id, "data": data, "center": castle_center(), "global": true})
+	return list
+
+
+## 장미 물약 (피의 장미 정원): 검은 장미 2 + 피 5 → 1개. 못 하면 이유
+func rose_potion_block_reason() -> String:
+	if count_on("blood_rose_garden") == 0:
+		return "피의 장미 정원이 필요"
+	for key: String in rules.rose_potion_cost:
+		if amount_of(key) < int(rules.rose_potion_cost[key]):
+			return "%s 부족" % resource_name(key)
+	return ""
+
+
+func make_rose_potion() -> bool:
+	if rose_potion_block_reason() != "":
+		return false
+	pay(rules.rose_potion_cost)
+	gain("rose_potion", 1)
+	return true
+
+
+## 연회 (가면 무도회장, 7일에 1번): 피 30 + 금화 100 → 라이벌 긴장도 −10, 동료 충성 +3
+func banquet_block_reason() -> String:
+	if count_on("masquerade_hall") == 0:
+		return "가면 무도회장이 필요"
+	if day - last_banquet < rules.banquet_every:
+		return "%d일에 다시 열 수 있음" % (last_banquet + rules.banquet_every)
+	if not can_pay(rules.banquet_cost):
+		return "비용 부족 (%s)" % cost_text(rules.banquet_cost)
+	return ""
+
+
+func hold_banquet() -> String:
+	var reason: String = banquet_block_reason()
+	if reason != "":
+		return reason
+	pay(rules.banquet_cost)
+	last_banquet = day
+	castle.rival_tension = maxi(castle.rival_tension - rules.banquet_tension, 0)
+	for unit_id: String in companions:
+		var info: Dictionary = companions[unit_id]
+		if not info.get("kin", false):
+			info.loyalty = clampi(int(info.get("loyalty", 50)) + rules.banquet_loyalty, 0, 100)
+	var text: String = "가면 무도회가 밤새 이어졌습니다. 거울은 하나도 없었지요. (라이벌 긴장도 -%d → %d, 동료 충성 +%d)" % [
+		rules.banquet_tension, castle.rival_tension, rules.banquet_loyalty]
+	return text
+
+
+## 밤의 미사 (핏빛 예배당): 하인 2명이 숭배자로, 하인 공포의 10%가 충성으로, 아벨 충성 −5
+func _chapel_mass(report: Array[String]) -> void:
+	var names: Array[String] = book.chapel_mass(rules.chapel_converts, rules.chapel_fear_to_loyalty)
+	if not names.is_empty():
+		report.append("핏빛 예배당 밤의 미사: %s가 뱀파이어 숭배자가 되었습니다." % ", ".join(names))
+	for unit_id: String in rules.chapel_loyalty:
+		if companions.has(unit_id) and not companions[unit_id].get("kin", false):
+			var info: Dictionary = companions[unit_id]
+			info.loyalty = clampi(int(info.get("loyalty", 50)) + int(rules.chapel_loyalty[unit_id]), 0, 100)
+			report.append("뒤집힌 십자가를 본 동료의 충성 %+d" % int(rules.chapel_loyalty[unit_id]))

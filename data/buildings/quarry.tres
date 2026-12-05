@@ -14,4 +14,5 @@ talent_slot = true
 fit_job = "stonemason"
 effect_text = "하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5"
 category = "material"
+tooltip = PackedStringArray("일손 60분 → 돌 1 · 철 10%", "바위 지대에 지으면 효율 +30%")
 night_bonuses = PackedStringArray()

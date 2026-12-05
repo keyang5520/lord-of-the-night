@@ -13,7 +13,7 @@ const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "hunt", "far
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
 ## 하인이 일손으로 들어가는 생산 건물
-const WORK_BUILDINGS: Array[String] = ["tax_office", "hunting_lodge", "blood_vault", "canteen", "smithy", "lumber_yard", "quarry", "farm"]
+const WORK_BUILDINGS: Array[String] = ["tax_office", "hunting_lodge", "blood_vault", "canteen", "smithy", "lumber_yard", "quarry", "farm", "blood_distillery"]
 ## 건물 → 맞는 솜씨 (일손 짝짓기, [+] 고르기)
 const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "lumber_yard": "wood", "farm": "farm"}
 ## 기분 이유 이름 (기억 key → 상태창 글)
@@ -257,7 +257,7 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	return true
 
 
-## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, fear: 공포 변화, reasons: ["성 이웃 −3 없어짐", "식당 +5"]} — 자리 효과만 비교
+## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, fear: 공포 변화, reasons: ["성 이웃 −3 없어짐", "하인 급식소 +5"]} — 자리 효과만 비교
 func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	var before_home: int = p.home
 	var before: Array[Dictionary] = place_reasons(p)
@@ -278,7 +278,7 @@ func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	return result
 
 
-## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "성 이웃 (기분 −3, 공포 +5) · 식당 근처 (+5)". 효과 없으면 "특별한 것 없음"
+## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "성 이웃 (기분 −3, 공포 +5) · 하인 급식소 근처 (+5)". 효과 없으면 "특별한 것 없음"
 func place_text(uid: int) -> String:
 	var dummy: Dictionary = {"home": uid, "traits": [], "race": "human"}
 	var parts: PackedStringArray = []
@@ -326,7 +326,7 @@ func assign_jobs() -> void:
 		elif not slots.is_empty():
 			p.job = "hand"
 			p.work = slots.pop_front()
-	# 솜씨가 맞는 건물로 다시 짝짓기 (요리 → 식당, 사냥 → 사냥막, 대장일 → 대장간)
+	# 솜씨가 맞는 건물로 다시 짝짓기 (요리 → 하인 급식소, 사냥 → 사냥막, 대장일 → 대장간)
 	var prefer: Dictionary = SKILL_FOR
 	var hands: Array[Dictionary] = able.filter(func(p: Dictionary) -> bool: return p.job == "hand")
 	for i in hands.size():
@@ -361,17 +361,23 @@ func idle_reason(p: Dictionary) -> String:
 
 ## 이 건물의 일손 칸 수 (C-006 3장: [−][+]로 0 ~ 건물당 최대). 자동 배정은 이만큼만 채움
 func hand_cap(b: Dictionary) -> int:
-	return clampi(int(b.get("hand_cap", _rules().hands_per_building)), 0, _rules().hands_per_building)
+	return clampi(int(b.get("hand_cap", max_hands(b))), 0, max_hands(b))
+
+
+## 이 건물의 일손 칸 최대 (피 증류소 1, 나머지는 규칙 기본 3)
+func max_hands(b: Dictionary) -> int:
+	var n: int = TerritoryLogic.building_data(b.id).max_hands
+	return n if n > 0 else _rules().hands_per_building
 
 
 ## 일손 [+]: 칸을 하나 늘리고, 자동으로 안 채워지면 놀고 있는 하인(솜씨가 맞는 사람 먼저) → 없으면 자동 일꾼 한 명을 보냄. 못 하면 false
 func add_hand(uid: int) -> bool:
 	var t: TerritoryLogic = _terr()
 	var b: Dictionary = t.by_uid(uid)
-	if b.is_empty() or not WORK_BUILDINGS.has(b.id) or sent_hands(uid).size() >= _rules().hands_per_building:
+	if b.is_empty() or not WORK_BUILDINGS.has(b.id) or sent_hands(uid).size() >= max_hands(b):
 		return false
 	var before: int = sent_hands(uid).size()
-	b.hand_cap = mini(maxi(hand_cap(b), before) + 1, _rules().hands_per_building)
+	b.hand_cap = mini(maxi(hand_cap(b), before) + 1, max_hands(b))
 	assign_jobs()
 	if sent_hands(uid).size() > before:
 		return true
@@ -522,7 +528,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	list.append_array(place_reasons(p))
 	if p.race == "dwarf":
 		if t.count_built("canteen") > 0 and not t.castle.dwarf_table and people.any(func(o: Dictionary) -> bool: return o.race != "dwarf"):
-			list.append({"text": "다른 종족과 같은 식당", "value": v.dwarf_table})
+			list.append({"text": "다른 종족과 같은 하인 급식소", "value": v.dwarf_table})
 		if p.job == "hand" and ["smithy", "quarry"].has(t.by_uid(p.work).get("id", "")):
 			list.append({"text": "대장간·채석장 일", "value": v.dwarf_work})
 	if p.race == "werewolf" and t.is_full_moon():
@@ -532,7 +538,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	return list
 
 
-## 사는 자리 때문에 생기는 기분 이유 (residents.md 4장 반경 효과): 식당·우물·광장·교수대·성 이웃·사냥막(늑대인간)
+## 사는 자리 때문에 생기는 기분 이유 (residents.md 4장 반경 효과): 하인 급식소·우물·광장·교수대·성 이웃·사냥막(늑대인간)
 func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -541,7 +547,7 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var home: Vector2 = home_center(p)
 	var canteen: Dictionary = t.nearest_built("canteen", home, r.canteen_radius)
 	if not canteen.is_empty():
-		list.append({"text": "식당이 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
+		list.append({"text": "하인 급식소가 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
 	if not t.nearest_built("well", home, t.rules.well_radius).is_empty():
 		list.append({"text": "우물이 가까움", "value": v.well})
 	if not t.nearest_built("plaza", home, r.plaza_radius).is_empty():
@@ -554,7 +560,32 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 			list.append({"text": "성 가까이 사는 신자", "value": v.pious_castle})
 	if p.race == "werewolf" and not t.nearest_built("hunting_lodge", home, 6.0).is_empty():
 		list.append({"text": "사냥막 근처 집", "value": v.lodge_wolf})
+	# 뱀파이어 건물 (C-011): 박쥐 똥 · 섬뜩하게 아름다움 · 구울 이웃 · 피의 분수 · 축축함 (같은 건물은 한 번만)
+	var seen: Dictionary = {}
+	for src: Dictionary in t.aura_sources():
+		var data: BuildingData = src.data
+		if data.aura_mood == 0 or seen.has(src.id) or not (src.global or home.distance_to(src.center) <= data.aura_radius):
+			continue
+		seen[src.id] = true
+		if src.id == "blood_fountain" and has_trait(p, "worshipper"):
+			list.append({"text": "피의 분수 (숭배자)", "value": r.fountain_worship_mood})
+		else:
+			list.append({"text": data.aura_text, "value": data.aura_mood})
 	return list
+
+
+## 뱀파이어 건물 때문에 더해지는 공포 (구울 우리 · 피의 분수 · 심문실, C-011)
+func aura_fear(p: Dictionary) -> int:
+	var total: int = 0
+	var seen: Dictionary = {}
+	var home: Vector2 = home_center(p)
+	for src: Dictionary in _terr().aura_sources():
+		var data: BuildingData = src.data
+		if data.aura_fear == 0 or seen.has(src.id) or not (src.global or home.distance_to(src.center) <= data.aura_radius):
+			continue
+		seen[src.id] = true
+		total += data.aura_fear
+	return total
 
 
 func mood(p: Dictionary) -> int:
@@ -569,6 +600,7 @@ func fear_of(p: Dictionary) -> int:
 	var extra: int = 0
 	if near_castle(p) and not has_trait(p, "worshipper"):
 		extra += roundi(_rules().castle_fear * (1.5 if has_trait(p, "coward") else 1.0))
+	extra += aura_fear(p)
 	return clampi(p.fear + extra, 0, 100)
 
 
@@ -697,7 +729,10 @@ func donate(slots: int) -> Dictionary:
 	var total: float = 0.0
 	var count: int = 0
 	for p in candidates.slice(0, slots):
-		total += r.donation_blood * float(r.taste_mult.get(p.taste, 1.0)) * (1.0 + fear_of(p) / 100.0)
+		var taste: float = float(r.taste_mult.get(p.taste, 1.0))
+		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
+			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
+		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0)
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -840,7 +875,7 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 		g.fed = i < fed_count
 		g.hungry_days = 0 if g.fed else g.hungry_days + 1
 	for g in ghouls.duplicate():
-		if g.hungry_days >= r.ghoul_rampage_days:
+		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0:  # 구울 우리가 있으면 안 날뜀 (C-011)
 			var victims: Array[String] = []
 			for k in mini(2, people.size()):
 				var p: Dictionary = people[_rng().randi_range(0, people.size() - 1)]
@@ -934,3 +969,18 @@ func night_sleep() -> void:
 func night_workers() -> int:
 	var count: int = people.filter(func(p: Dictionary) -> bool: return p.job == "worker" and works_in(p, "night")).size()
 	return count + ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()
+
+
+## 밤의 미사 (핏빛 예배당, C-011): 숭배자가 아닌 하인 n명(신자 빼고)이 숭배자로, 모든 하인 공포의 ratio만큼 충성으로. 바뀐 이름들
+func chapel_mass(n: int, ratio: float) -> Array[String]:
+	var names: Array[String] = []
+	var pool: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return not has_trait(p, "worshipper") and not has_trait(p, "pious"))
+	for i in mini(n, pool.size()):
+		var p: Dictionary = pool.pop_at(_rng().randi_range(0, pool.size() - 1))
+		p.traits.append("worshipper")
+		names.append(p.name)
+	for p in people:
+		var moved: int = floori(p.fear * ratio)
+		p.fear -= moved
+		p.loyalty = mini(int(p.get("loyalty", 30)) + moved, 100)
+	return names

@@ -435,7 +435,10 @@ func _make_building(row: Dictionary) -> void:
 	building.id = row.id
 	building.display_name = row.name
 	var size: PackedStringArray = row.size.split("x")
-	if size.size() != 2 or not size[0].is_valid_int() or not size[1].is_valid_int():
+	if row.size == "castle":  # 성 안 시설 (심문실): 지도에 안 놓음
+		building.castle_part = true
+		building.size = Vector2i.ZERO
+	elif size.size() != 2 or not size[0].is_valid_int() or not size[1].is_valid_int():
 		_error("건물 %s: size는 '2x2' 형식 ('%s')" % [row.id, row.size])
 	else:
 		building.size = Vector2i(int(size[0]), int(size[1]))
@@ -459,6 +462,17 @@ func _make_building(row: Dictionary) -> void:
 	building.proto = row.proto == "true"
 	building.ruin_only = row.get("ruin_only", "") == "true"
 	building.category = row.get("category", "")
+	building.upkeep_blood = int(row.get("upkeep_blood", "0"))
+	building.upkeep_kin = int(row.get("upkeep_kin", "0"))
+	building.aura_radius = float(row.get("aura_radius", "0"))
+	building.aura_mood = int(row.get("aura_mood", "0"))
+	building.aura_fear = int(row.get("aura_fear", "0"))
+	building.aura_text = row.get("aura_text", "")
+	building.night_bonus = row.get("night_bonus", "")
+	building.max_hands = int(row.get("max_hands", "0"))
+	building.tooltip = PackedStringArray(_split(row.get("tooltip", "")))
+	if building.tooltip.is_empty():
+		_error("건물 %s: tooltip 열이 비었음 (C-011, 모든 건물)" % row.id)
 	# 보관 칸 (C-009): "wood:100" · "stone:80|iron:30" · 레벨별은 "food:60/120/200"
 	for entry in _split(row.get("storage", "")):
 		var parts: PackedStringArray = entry.split(":")

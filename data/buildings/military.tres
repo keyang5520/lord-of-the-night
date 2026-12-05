@@ -18,6 +18,7 @@ fit_job = "guard_captain"
 fit_companion = "가렛"
 effect_text = "보복 공격 방어 +30"
 category = "special"
+tooltip = PackedStringArray("라이벌 보복 공격 방어 +30")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 2,

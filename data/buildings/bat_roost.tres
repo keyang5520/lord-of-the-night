@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_sndeh"]
+
+[resource]
+script = ExtResource("1_sndeh")
+id = "bat_roost"
+display_name = "박쥐 둥지"
+cost_gold = 10
+cost_wood = 8
+cost_blood = 5
+build_days = 0
+effect_text = "낮에 박쥐 정찰: 다음 밤 지도에 숨은 물건 1곳 표시. 반경 5칸 하인 기분 −2"
+category = "fear"
+aura_radius = 5.0
+aura_mood = -2
+aura_text = "박쥐 똥"
+night_bonus = "bat_scout"
+tooltip = PackedStringArray("다음 밤 지도에 숨은 물건 1곳 표시", "정예 표시 · 라이벌 보복 하루 먼저 예고 (구현 전)", "반경 5칸 하인 기분 −2 (박쥐 똥)")
+night_bonuses = PackedStringArray()

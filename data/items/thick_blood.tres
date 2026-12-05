@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_w2xot"]
+
+[resource]
+script = ExtResource("1_w2xot")
+id = "thick_blood"
+display_name = "진한 피"
+description = "피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)"
+use_in = PackedStringArray("territory")

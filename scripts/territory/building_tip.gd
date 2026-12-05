@@ -1,0 +1,113 @@
+class_name BuildingTip
+extends RefCounted
+## 건물 툴팁 글 (C-011, screens.md ⑧-1 건물 툴팁): 짓기 목록 · 지도 위 건물 · 성 안 시설. RichTextLabel용 BBCode.
+## 기능 줄은 data/buildings의 tooltip (docs/data/buildings.csv `tooltip` 열, | 로 줄 나눔)
+
+const RED: String = "#ff6b6b"
+const DIM: String = "#a8a8a8"
+const LINE: String = "[color=#5a5a5a]────────────────────────[/color]"
+
+
+## 짓기 목록: 이름 · 단계 · 크기 / 비용(모자라면 빨강) · 짓기 시간 / 기능 / 유지비 / 잠김
+static func for_build(t: TerritoryLogic, data: BuildingData) -> String:
+	var lines: PackedStringArray = [_head(data, 0)]
+	lines.append(_cost_line(t, data))
+	lines.append(LINE)
+	_body(lines, t, data)
+	if data.unlock_stage > t.stage:
+		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
+	return "\n".join(lines)
+
+
+## 지도 위 건물: 이름 · 레벨 / 기능 / 유지비 / 지금 상태
+static func for_building(t: TerritoryLogic, b: Dictionary) -> String:
+	if b.is_empty():
+		return ""
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
+	var lines: PackedStringArray = [_head(data, int(b.get("level", 1)))]
+	lines.append(LINE)
+	_body(lines, t, data)
+	lines.append(LINE)
+	lines.append(_status(t, b, data))
+	return "\n".join(lines)
+
+
+## 성 안 시설 (심문실): 짓기 전이면 비용, 지었으면 상태
+static func for_part(t: TerritoryLogic, id: String) -> String:
+	var data: BuildingData = TerritoryLogic.building_data(id)
+	var lines: PackedStringArray = [_head(data, 0)]
+	if not t.castle.parts.has(id):
+		lines.append(_cost_line(t, data))
+	lines.append(LINE)
+	_body(lines, t, data)
+	if t.castle.has_part(id):
+		lines.append(LINE)
+		lines.append("지금: 문을 엶")
+	elif t.castle.parts.has(id):
+		lines.append(LINE)
+		lines.append("지금: 짓는 중 (%d일 아침에 문을 엶)" % int(t.castle.parts[id]))
+	elif data.unlock_stage > t.stage:
+		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
+	return "\n".join(lines)
+
+
+static func _head(data: BuildingData, level: int) -> String:
+	var where: String = "성 안" if data.castle_part else "%d×%d" % [data.size.x, data.size.y]
+	var lv: String = " · Lv%d" % level if level > 0 and data.max_level > 1 else ""
+	return "[b]%s[/b]%s   [color=%s]%d단계 · %s[/color]" % [data.display_name, lv, DIM, data.unlock_stage, where]
+
+
+static func _cost_line(t: TerritoryLogic, data: BuildingData) -> String:
+	var parts: PackedStringArray = []
+	var cost: Dictionary = data.cost()
+	for key: String in cost:
+		var n: int = int(cost[key])
+		if n <= 0:
+			continue
+		var text: String = "%s %d" % [TerritoryLogic.resource_name(key), n]
+		parts.append("[color=%s]%s[/color]" % [RED, text] if t.available(key) < n else text)
+	var time: String = "바로 완공" if data.build_days == 0 else "짓기 %d일" % data.build_days
+	return "%s  [color=%s]· %s[/color]" % [" · ".join(parts) if not parts.is_empty() else "무료", DIM, time]
+
+
+## 기능 2~4줄 + 유지비(빨강)
+static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingData) -> void:
+	for line in data.tooltip:
+		lines.append("• " + line)
+	var upkeep: PackedStringArray = []
+	if data.upkeep_blood > 0:
+		upkeep.append("피 %d/일" % data.upkeep_blood)
+	if data.upkeep_kin > 0:
+		upkeep.append("혈족 1명당 피 %d/일 (지금 혈족 %d명)" % [data.upkeep_kin, t.kin_count()])
+	if not upkeep.is_empty():
+		lines.append("[color=%s]유지비: %s (모자라면 그날 꺼짐)[/color]" % [RED, " · ".join(upkeep)])
+
+
+## 지금 상태 한 줄: 공사 중 재료 · 효율 · 일손 · 배치 동료 · 저장 · 오늘 산출 · 피 부족
+static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> String:
+	if not b.get("need", {}).is_empty():
+		var prog: Array[int] = t.site_progress(b)
+		return "지금: 공사 현장 · 재료 %d/%d" % [prog[0], prog[1]]
+	if b.days_left > 0:
+		return "지금: 짓는 중 · %d시간 남음" % t.build_hours_left(b)
+	if not t.is_on(b):
+		return "[color=%s]지금: 피 부족으로 꺼짐 (내일 06:00에 다시 유지비)[/color]" % RED
+	var parts: PackedStringArray = ["효율 %d%%" % roundi(t.efficiency(b) * 100)]
+	if ResidentBook.WORK_BUILDINGS.has(b.id):
+		parts.append("일손 %d/%d" % [t.book.sent_hands(b.uid).size(), t.book.hand_cap(b)])
+	if data.talent_slot:
+		var path: String = "res://data/units/%s.tres" % b.assigned
+		var who: String = (load(path) as UnitData).display_name if b.assigned != "" and ResourceLoader.exists(path) else "없음"
+		parts.append("동료 %s" % who)
+	for res: String in data.storage:
+		if not Logistics.STORED.has(res):
+			continue
+		parts.append("%s %d/%d" % [TerritoryLogic.resource_name(res), t.logistics.store_amount(b.uid, res), t.logistics.store_cap(b.uid, res)])
+	match b.id:
+		"blood_rose_garden":
+			parts.append("검은 장미 %d" % int(t.items.get("black_rose", 0)))
+		"blood_distillery":
+			parts.append("진한 피 %d" % int(t.items.get("thick_blood", 0)))
+		"masquerade_hall":
+			parts.append("연회: %s" % ("열 수 있음" if t.banquet_block_reason() == "" else t.banquet_block_reason()))
+	return "지금: " + " · ".join(parts)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="1_e748k"]
+
+[resource]
+script = ExtResource("1_e748k")
+id = "rose_potion"
+display_name = "장미 물약"
+description = "피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)"
+use_in = PackedStringArray("territory")
+value = 15

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cy8md")
 id = "canteen"
-display_name = "식당"
+display_name = "하인 급식소"
 size = Vector2i(3, 3)
 cost_gold = 10
 cost_wood = 20
@@ -20,6 +20,7 @@ category = "food"
 storage = {
 "food": [60, 120, 200]
 }
+tooltip = PackedStringArray("식량 보관 60 / 120 / 200", "반경 8칸 집 기분 +5", "효율이 높으면 하인 식량을 아낌 (최대 20%)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 2,

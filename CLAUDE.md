@@ -32,7 +32,7 @@
 | `docs/systems/controls.md` | 조작 v0.2: 마우스만으로도 전부, 키보드 단축키, 패드, InputMap 액션 이름 |
 | `docs/systems/field-play.md` | 필드 플레이: 직접 이동·풀숲 조우·고정 보스·영주/동료 필드 능력·지역 고르기 (2026-12-04 순찰·필드 공격·기습 없앰) |
 | `docs/systems/field-map-01.md` · `02` · `03` | 지역 3곳: 검은 숲 / 들판·마을 유적 / 광산·요새 |
-| `docs/systems/buildings.md` | 1막 건물 18종, 건물별 기능·대성공, 분지, 업그레이드 |
+| `docs/systems/buildings.md` | 1막 건물 21종 + 뱀파이어 건물 11종(유지비 피 · C-011), 건물별 기능·대성공, 구역, 업그레이드 |
 | `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판 |
 | `docs/systems/day-events.md` | 낮 사건 20 + 중대 사건 4, 집사 지침 |
 | `docs/systems/residents.md` | 하인(영지 주민) 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도 (2026-12-04) |

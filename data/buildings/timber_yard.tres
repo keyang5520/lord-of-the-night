@@ -14,4 +14,5 @@ category = "material"
 storage = {
 "wood": [100]
 }
+tooltip = PackedStringArray("나무 보관 100", "일손 없음")
 night_bonuses = PackedStringArray()

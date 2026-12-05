@@ -23,8 +23,8 @@ bone,뼈,material,territory,0,,,,3,false,해골·묘지. 지하 연구실 재료
 powder,화약,material,smithy,0,,,,8,false,화약 도적·드워프. 드워프강 장비
 royal_medal,옛 왕국 훈장,valuable,shop,0,,,,80,false,마을 유적. 팔아서 금화
 dwarf_ingot,드워프 금괴,valuable,shop,0,,,,150,false,요새. 팔아서 금화
-lunchbox,도시락,consumable,battle|field,1,ally_single,heal_hp_pct,15,0,false,식당 (고기 2 + 식량 5). 누구나
-marta_flask,마르타 특제 화염병,consumable,battle,1,enemy_all,damage_fire,25,0,false,식당 + 마르타 (고기 1 + 자재 1)
+lunchbox,도시락,consumable,battle|field,1,ally_single,heal_hp_pct,15,0,false,하인 급식소 (고기 2 + 식량 5). 누구나
+marta_flask,마르타 특제 화염병,consumable,battle,1,enemy_all,damage_fire,25,0,false,하인 급식소 + 마르타 (고기 1 + 자재 1)
 poison_flask,독병,consumable,battle,1,enemy_single,poison,4,0,false,지하 연구실 (버섯 2)
 arrowhead,화살촉,consumable,battle,1,ally_single,next_attack_up,30,0,false,대장간 (철 1 + 가죽 1). 리라 전용
 herb,약초,material,territory,0,,,,3,false,숲 채집 · 영지 약초밭
@@ -33,3 +33,6 @@ ash_fur,잿빛 털,material,territory,0,,,,0,false,잿빛 송곳니 보스 재�
 gold_tooth_shard,금니 조각,material,territory,0,,,,0,false,바르그 보스 재료. 3레벨 업그레이드
 steel_beard,강철 수염,material,territory,0,,,,0,false,브론 보스 재료. 3레벨 업그레이드
 old_map_piece,옛 왕국 지도 조각,valuable,shop,0,,,0,0,true,성 지하 창고에서. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)
+black_rose,검은 장미,material,territory,,,,,6,false,피의 장미 정원 1/일. 장미 물약 재료 (C-011)
+thick_blood,진한 피,consumable,territory,,,,,0,false,피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)
+rose_potion,장미 물약,consumable,territory,,,,15,0,false,피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)

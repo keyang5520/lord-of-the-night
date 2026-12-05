@@ -2,7 +2,7 @@ class_name Logistics
 extends RefCounted
 ## 자원 운반과 보관 (logistics.md, C-009). TerritoryLogic이 들고 있고, 화면 없이 분 단위로 돌아간다.
 ##
-## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 식당).
+## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 하인 급식소).
 ##   재료 아이템(약초·가죽 …)은 칸 없이 성(items)에. 금화·피는 운반 없이 바로.
 ## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 일꾼이 가장 가까운 알맞은 보관 건물로 나름.
 ## - 하인: 일꾼(하인 + 구울)은 공사 · 건설 재료 배달 · 더미 운반 · 캐기, 일손은 자기 건물에서 만들어 직접 나름.
@@ -139,7 +139,7 @@ func add(res: String, n: int, overflow_at: Vector2i = Vector2i(-1, -1)) -> void:
 	add_pile(overflow_at if overflow_at.x >= 0 else portal_door(), res, n)
 
 
-## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 식당부터, 나머지는 성부터
+## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 하인 급식소부터, 나머지는 성부터
 func remove(res: String, n: int) -> void:
 	if not STORED.has(res):
 		_terr().items[res] = maxi(int(_terr().items.get(res, 0)) - n, 0)
@@ -649,7 +649,7 @@ func _worker(a: Dictionary) -> void:
 					_go(a, door(CASTLE))
 
 
-## 일거리 고르기 (우선순위: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 식당 식량 → 나머지 더미 → 개간 · 채집 구역)
+## 일거리 고르기 (우선순위: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 하인 급식소 식량 → 나머지 더미 → 개간 · 채집 구역)
 func _pick_work(a: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	for ruin_id in t.search_orders:
@@ -947,7 +947,7 @@ func _hand(a: Dictionary) -> void:
 			_go(a, door(b.uid))
 		"work":
 			if produce_res(b) == "":
-				return  # 징세소·혈창고·식당·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
+				return  # 징세소·혈창고·하인 급식소·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
 			var full: bool = output_total(b) >= _rules().output_slots
 			var res: String = _ready_load(b, full)
 			if res != "":

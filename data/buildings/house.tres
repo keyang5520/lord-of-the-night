@@ -13,4 +13,5 @@ build_days = 0
 effect_text = "하인 수용 +10"
 proto = true
 category = "housing"
+tooltip = PackedStringArray("하인 10명이 사는 집", "성 아랫마을 움막에서 옮겨 와 잠을 잘 잠")
 night_bonuses = PackedStringArray()

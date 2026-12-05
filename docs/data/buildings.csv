@@ -1,23 +1,34 @@
-id,name,size,cost_gold,cost_wood,cost_stone,cost_iron,cost_blood,build_days,unlock_stage,talent_slot,fit_job,fit_companion,effect,needs_mana,proto,max_level,upgrade_items_2,upgrade_items_3,night_bonus_2,night_bonus_3,note,ruin_only,category,storage
-house,주거지,2x2,0,8,2,0,0,0,1,false,,,하인 수용 +10,0,true,1,,,,,,,housing,
-canteen,식당,3x3,10,20,10,0,0,0,1,true,cook,마르타,식량을 하인에게 배분. 반경 8칸 집 기분 +5,0,true,3,hide:2|herb:2,herb:4|ash_fur:1,max_hp_10,post_heal_5,,,food,food:60/120/200
-tax_office,징세소,2x2,0,10,15,0,0,0,1,true,tax_officer,핀치,하인 1명당 하루 금화 1 (그 하인 공포 1당 +1%),0,true,1,,,,,,,gold,
-smithy,대장간,3x3,20,20,30,0,0,2,1,true,blacksmith,볼크,장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p,0,true,3,hide:3|bone:2,silver_shard:2|ash_fur:1,weapon_atk_1,element_dmg_15,볼크 배치·레벨로 제작 등급 (equipment.md),,craft,
-blood_vault,혈창고,2x2,10,5,25,0,0,1,1,true,alchemist,오스릭,피 상한 +100. 하루 헌혈 자리 5명 (하인 한 명씩). 피 주머니 제작. 오스릭 배치 시 물약 제작,0,true,3,bone:2|herb:2,silver_shard:1|ash_fur:1,drain_plus_10,hp_cost_minus_1,뱀파이어 고유. 피 기본 상한 50(성 지하),,blood,blood:100
-barracks_rest,숙소,2x2,0,15,5,0,0,1,1,false,,,동료 피로 하루 -30 (6명까지),0,true,3,hide:2,hide:4|silver_shard:1,depart_fatigue_15,battle_fatigue_5,,,housing,
-hunting_lodge,사냥막,2x2,0,15,0,0,0,0,1,true,hunter,리라,하루 식량 +10. 가죽 +1,0,true,3,hide:3,hide:5|ash_fur:1,sight_minus_10,first_turn_ap_1,,,food,
-gallows,교수대,1x1,5,10,0,0,0,0,1,false,,,공포 +10 (한 번만). 반경 6칸 집 기분 -5,0,false,3,bone:3,bone:5|silver_shard:1,weaken_one,weaken_all,2026-12-03 추가,,fear,
-farm,농장,3x3,0,15,5,0,0,1,2,true,farmer,,하루 식량 +15 (강가 분지 +20%),0,false,1,,,,,,,food,
-lumber_yard,벌목장,2x2,10,5,5,0,0,0,1,true,woodcutter,,하루 나무 +10 (숲 옆에 지으면 +20%),0,false,1,,,,,2026-12-04 작업장 → 벌목장·채석장,,material,
-quarry,채석장,2x2,10,10,0,0,0,1,2,true,stonemason,,하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5,0,false,1,,,,,2026-12-04 새로,,material,
-hospital,병원,3x3,20,20,20,0,0,2,2,true,priest,아벨,부상 회복 2배. 하인 기분 +3,0,false,3,herb:3|hide:2,herb:5|silver_shard:2,companion_heal_5,companion_heal_10,,,support,
-mana_plant,마력 발전소,3x3,30,10,25,15,0,2,2,true,mage,니엘,마력 용량 +20,0,false,3,iron:3,frost_crystal:2|iron:3,max_mp_10,mp_regen_12,,,special,
-school,학교,3x3,30,30,20,0,0,2,2,true,scholar,,영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막,8,false,3,bone:2|herb:3,silver_shard:2|herb:5,exp_10,exp_20,,,support,
-plaza,광장,3x3,20,0,30,0,0,1,2,false,,,행복 +10 (한 번만). 반경 8칸 집 기분 +5. 공포 -5,0,false,3,bone:2|herb:2,silver_shard:2|herb:3,loyalty_1,pair_bonus_15,2026-12-03 추가,,support,
-military,군사시설,3x3,30,15,30,15,0,2,3,true,guard_captain,가렛,보복 공격 방어 +30,0,false,3,iron:3|hide:2,iron:5|powder:2,def_plus_1,counter_dmg_20,,,special,
-lab,지하 연구실,3x3,40,5,25,10,30,2,3,true,alchemist,오스릭,되살림 향·서리병·성수 제작. 연구: 금화 100 + 피 30 · 3일 → 고른 직업 스킬 카드,10,false,3,bone:3|mushroom:2,mushroom:4|silver_shard:2,research_2days,research_gold_20,,,craft,
-summon_circle,소환진,2x2,30,0,15,5,20,1,3,true,mage,니엘,박쥐 탑 순간 이동 시간 -50%,5,false,1,,,,,,,special,
-graveyard,묘지,3x3,10,10,15,5,10,1,3,true,necromancer,,떠난·죽은 하인을 언데드 일꾼으로 (식량 없음 · 건설 일꾼 +1). 기분 -5,0,false,1,,,,,,,fear,
-well,우물,1x1,0,0,10,0,0,0,1,false,,,행복 +5. 반경 6칸 식당 효율 +10%,0,true,1,,,,,폐허 수리로만 (day-play.md 9-1),true,support,
-timber_yard,목재 야적장,2x2,0,10,0,0,0,0,1,false,,,나무 보관 100. 일손 없음 (C-009),0,false,1,,,,,2026-12-05 새로 (C-009),,material,wood:100
-stone_store,석재 창고,2x2,0,15,5,0,0,0,1,false,,,돌 보관 80 · 철 30. 일손 없음 (C-009),0,false,1,,,,,2026-12-05 새로 (C-009),,material,stone:80|iron:30
+id,name,size,cost_gold,cost_wood,cost_stone,cost_iron,cost_blood,build_days,unlock_stage,talent_slot,fit_job,fit_companion,effect,needs_mana,proto,max_level,upgrade_items_2,upgrade_items_3,night_bonus_2,night_bonus_3,note,ruin_only,category,storage,upkeep_blood,upkeep_kin,aura_radius,aura_mood,aura_fear,aura_text,night_bonus,max_hands,tooltip
+house,주거지,2x2,0,8,2,0,0,0,1,false,,,하인 수용 +10,0,true,1,,,,,,,housing,,,,,,,,,,하인 10명이 사는 집|성 아랫마을 움막에서 옮겨 와 잠을 잘 잠
+canteen,하인 급식소,3x3,10,20,10,0,0,0,1,true,cook,마르타,식량을 하인에게 배분. 반경 8칸 집 기분 +5,0,true,3,hide:2|herb:2,herb:4|ash_fur:1,max_hp_10,post_heal_5,,,food,food:60/120/200,,,,,,,,,식량 보관 60 / 120 / 200|반경 8칸 집 기분 +5|효율이 높으면 하인 식량을 아낌 (최대 20%)
+tax_office,징세소,2x2,0,10,15,0,0,0,1,true,tax_officer,핀치,하인 1명당 하루 금화 1 (그 하인 공포 1당 +1%),0,true,1,,,,,,,gold,,,,,,,,,,하인 1명당 하루 금화 1|그 하인 공포 1당 +1%
+smithy,대장간,3x3,20,20,30,0,0,2,1,true,blacksmith,볼크,장비 제작·강화. 효율 120%↑ 강화 확률 +5%p / 150%↑ +10%p,0,true,3,hide:3|bone:2,silver_shard:2|ash_fur:1,weapon_atk_1,element_dmg_15,볼크 배치·레벨로 제작 등급 (equipment.md),,craft,,,,,,,,,,장비 제작·강화|효율 120%↑ 강화 확률 +5%p · 150%↑ +10%p
+blood_vault,혈창고,2x2,10,5,25,0,0,1,1,true,alchemist,오스릭,피 상한 +100. 하루 헌혈 자리 5명 (하인 한 명씩). 피 주머니 제작. 오스릭 배치 시 물약 제작,0,true,3,bone:2|herb:2,silver_shard:1|ash_fur:1,drain_plus_10,hp_cost_minus_1,뱀파이어 고유. 피 기본 상한 50(성 지하),,blood,blood:100,,,,,,,,,피 상한 +100|하루 헌혈 5자리 (하인 한 명씩)|피 주머니 제작
+barracks_rest,숙소,2x2,0,15,5,0,0,1,1,false,,,동료 피로 하루 -30 (6명까지),0,true,3,hide:2,hide:4|silver_shard:1,depart_fatigue_15,battle_fatigue_5,,,housing,,,,,,,,,,쉬는 동료 피로 하루 −30 (6명까지)
+hunting_lodge,사냥막,2x2,0,15,0,0,0,0,1,true,hunter,리라,하루 식량 +10. 가죽 +1,0,true,3,hide:3,hide:5|ash_fur:1,sight_minus_10,first_turn_ap_1,,,food,,,,,,,,,,일손 50분 → 식량 1|가죽 10%
+gallows,교수대,1x1,5,10,0,0,0,0,1,false,,,공포 +10 (한 번만). 반경 6칸 집 기분 -5,0,false,3,bone:3,bone:5|silver_shard:1,weaken_one,weaken_all,2026-12-03 추가,,fear,,,,,,,,,,공포 +10 (한 번만)|반경 6칸 집 기분 −5
+farm,농장,3x3,0,15,5,0,0,1,2,true,farmer,,하루 식량 +15 (강가 분지 +20%),0,false,1,,,,,,,food,,,,,,,,,,일손 40분 → 식량 1|강가 지대에 지으면 효율 +20%
+lumber_yard,벌목장,2x2,10,5,5,0,0,0,1,true,woodcutter,,하루 나무 +10 (숲 옆에 지으면 +20%),0,false,1,,,,,2026-12-04 작업장 → 벌목장·채석장,,material,,,,,,,,,,일손 45분 → 나무 1|숲 옆에 지으면 36분
+quarry,채석장,2x2,10,10,0,0,0,1,2,true,stonemason,,하루 돌 +8. 철 10% (바위 분지 +30%). 드워프 하인이 일하면 기분 +5,0,false,1,,,,,2026-12-04 새로,,material,,,,,,,,,,일손 60분 → 돌 1 · 철 10%|바위 지대에 지으면 효율 +30%
+hospital,사혈원,3x3,20,20,20,0,0,2,2,true,priest,아벨,부상 회복 2배. 하인 기분 +3,0,false,3,herb:3|hide:2,herb:5|silver_shard:2,companion_heal_5,companion_heal_10,,,support,,,,,,,,,,부상 회복 2배|하인 건강 +3
+mana_plant,마력 발전소,3x3,30,10,25,15,0,2,2,true,mage,니엘,마력 용량 +20,0,false,3,iron:3,frost_crystal:2|iron:3,max_mp_10,mp_regen_12,,,special,,,,,,,,,,마력 용량 +20
+school,교리당,3x3,30,30,20,0,0,2,2,true,scholar,,영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막,8,false,3,bone:2|herb:3,silver_shard:2|herb:5,exp_10,exp_20,,,support,,,,,,,,,,영지 동료 경험치 = 그날 파티 경험치의 50%|마력 8
+plaza,광장,3x3,20,0,30,0,0,1,2,false,,,행복 +10 (한 번만). 반경 8칸 집 기분 +5. 공포 -5,0,false,3,bone:2|herb:2,silver_shard:2|herb:3,loyalty_1,pair_bonus_15,2026-12-03 추가,,support,,,,,,,,,,행복 +10 (한 번만) · 공포 −5|반경 8칸 집 기분 +5
+military,군사시설,3x3,30,15,30,15,0,2,3,true,guard_captain,가렛,보복 공격 방어 +30,0,false,3,iron:3|hide:2,iron:5|powder:2,def_plus_1,counter_dmg_20,,,special,,,,,,,,,,라이벌 보복 공격 방어 +30
+lab,지하 연구실,3x3,40,5,25,10,30,2,3,true,alchemist,오스릭,되살림 향·서리병·성수 제작. 연구: 금화 100 + 피 30 · 3일 → 고른 직업 스킬 카드,10,false,3,bone:3|mushroom:2,mushroom:4|silver_shard:2,research_2days,research_gold_20,,,craft,,,,,,,,,,되살림 향·서리병·성수 제작|연구: 금화 100 + 피 30 · 3일 → 스킬 카드|마력 10
+summon_circle,소환진,2x2,30,0,15,5,20,1,3,true,mage,니엘,박쥐 탑 순간 이동 시간 -50%,5,false,1,,,,,,,special,,,,,,,,,,박쥐 탑 순간 이동 시간 −50%|마력 5
+graveyard,묘지,3x3,10,10,15,5,10,1,3,true,necromancer,,떠난·죽은 하인을 언데드 일꾼으로 (식량 없음 · 건설 일꾼 +1). 기분 -5,0,false,1,,,,,,,fear,,,,,,,,,,떠난·죽은 하인을 언데드 일꾼으로 (식량 없음)|하인 기분 −5
+well,우물,1x1,0,0,10,0,0,0,1,false,,,행복 +5. 반경 6칸 하인 급식소 효율 +10%,0,true,1,,,,,폐허 수리로만 (day-play.md 9-1),true,support,,,,,,,,,,행복 +5|반경 6칸 하인 급식소 효율 +10%
+timber_yard,목재 야적장,2x2,0,10,0,0,0,0,1,false,,,나무 보관 100. 일손 없음 (C-009),0,false,1,,,,,2026-12-05 새로 (C-009),,material,wood:100,,,,,,,,,나무 보관 100|일손 없음
+stone_store,석재 창고,2x2,0,15,5,0,0,0,1,false,,,돌 보관 80 · 철 30. 일손 없음 (C-009),0,false,1,,,,,2026-12-05 새로 (C-009),,material,stone:80|iron:30,,,,,,,,,돌 80 · 철 30 보관|일손 없음
+coffin_crypt,관 안치소,2x2,20,10,20,0,10,1,1,false,,,영주·혈족이 낮에 자는 곳. 다음 밤 영주 최대 HP +10%. 혈족 상한 +1 (여러 채여도 +1),0,false,1,,,,,2026-12-05 새로 (C-011),,special,,1,,,,,,lord_max_hp_10,,영주·혈족이 낮에 자는 곳|다음 밤 영주 최대 HP +10%|혈족 상한 +1 (여러 채여도 +1)
+bat_roost,박쥐 둥지,1x1,10,8,0,0,5,0,1,false,,,낮에 박쥐 정찰: 다음 밤 지도에 숨은 물건 1곳 표시. 반경 5칸 하인 기분 −2,0,false,1,,,,,2026-12-05 새로 (C-011),,fear,,,,5,-2,0,박쥐 똥,bat_scout,,다음 밤 지도에 숨은 물건 1곳 표시|정예 표시 · 라이벌 보복 하루 먼저 예고 (구현 전)|반경 5칸 하인 기분 −2 (박쥐 똥)
+blood_rose_garden,피의 장미 정원,2x2,15,5,5,0,10,0,1,false,,,검은 장미 1/일. 장미 물약 제작 (검은 장미 2 + 피 5). 반경 6칸 하인 기분 +4,0,false,1,,,,,2026-12-05 새로 (C-011),,support,,2,,6,4,0,섬뜩하게 아름다움,,,검은 장미 1/일 (밤 재료)|장미 물약: 검은 장미 2 + 피 5 → 다음 밤 영주 흡혈 +15%|반경 6칸 하인 기분 +4 (섬뜩하게 아름다움)
+blood_distillery,피 증류소,2x2,40,10,20,5,0,1,2,false,,,일손 1명: 피 10 → 진한 피 3 (하루 1번). 귀한 피 하인 헌혈 ×2,0,false,1,,,,,2026-12-05 새로 (C-011),,blood,,,,,,,,,1,일손 1명: 하루 피 10 → 진한 피 3|진한 피: 그 밤 영주 스킬 HP 소모 −2%p · 모자란 혈족 식사 대신 (= 피 5)|귀한 피 하인 헌혈 ×2
+ghoul_pen,구울 우리,3x3,20,20,10,5,0,1,2,false,,,구울 상한 +5. 굶주린 구울이 날뛰지 않음. 구울 식사 피 1 → 0.5. 반경 6칸 하인 공포 +5 · 기분 −3,0,false,1,,,,,2026-12-05 새로 (C-011),,fear,,,,6,-3,5,구울 이웃,,,구울 상한 +5|굶주린 구울이 날뛰지 않음|구울 식사 피 1 → 0.5|반경 6칸 하인 공포 +5 · 기분 −3 (구울 이웃)
+interrogation_room,심문실,castle,50,0,15,5,0,1,2,false,,,성 지하 감옥 확장. 심문 1번에 정보 2개. 설득 +20%. 처형하면 피 +5 더. 하인 공포 +2,0,false,1,,,,,2026-12-05 새로 (C-011). 지도에 없음 (성 → 지하 감옥),,,,,,0,0,2,밤마다 비명,,,심문 1번에 정보 2개|설득 성공 +20% · 처형하면 피 +5 더|하인 전체 공포 +2 (밤마다 비명)
+blood_fountain,피의 분수,2x2,30,0,25,0,20,1,2,false,,,광장의 공포판: 반경 8칸 공포 +8 · 기분 −3. 숭배자 하인은 기분 +10,0,false,1,,,,,2026-12-05 새로 (C-011),,fear,,3,,8,-3,8,피의 분수,,,반경 8칸 하인 공포 +8 · 기분 −3|숭배자 하인은 기분 +10|「공포 정치」 카드가 있으면 공포 ×1.5 (구현 전)
+blood_chapel,핏빛 예배당,3x3,80,20,40,0,30,2,3,false,,,밤의 미사: 매일 하인 2명이 숭배자로. 하인 공포의 10%를 충성으로. 교회 포로 설득 +30%. 아벨 충성 −5/일,0,false,1,,,,,2026-12-05 새로 (C-011),,support,,,,,,,,,,밤의 미사: 매일 하인 2명이 뱀파이어 숭배자로|하인 공포의 10%를 충성으로|교회 포로(사제·수도사) 설득 +30%|대가: 아벨 충성 −5/일
+mist_altar,안개 제단,2x2,60,0,20,5,40,1,3,false,,,영지를 짙은 안개로: 혈족 낮 파견 · 라이벌 보복 피해 −30%. 하인 기분 −2. 농장 −10%,0,false,1,,,,,2026-12-05 새로 (C-011),,special,,,,0,-2,0,축축함,,,혈족 낮 파견 · 라이벌 보복 피해 −30% (구현 전)|농장 산출 −10%|하인 전체 기분 −2 (축축함)
+masquerade_hall,가면 무도회장,4x4,120,40,40,10,0,2,3,false,,,연회 (7일에 1번): 라이벌 긴장도 −10 · 동료 충성 +3 · 명성. 연회 1번에 피 30 + 금화 100,0,false,1,,,,,2026-12-05 새로 (C-011),,support,,,,,,,,,,연회 열기 (7일에 1번): 라이벌 긴장도 −10|그날 동료 충성 +3 · 명성 (명성은 구현 전)|연회 1번에 피 30 + 금화 100|거울이 하나도 없음
+kin_gallery,혈족 회랑,3x3,80,0,40,10,50,2,3,false,,,혈족마다 전투 스킬 칸 +1. 밤 출발 때 혈족 HP 가득. 혈족 1명당 피 2/일,0,false,1,,,,,2026-12-05 새로 (C-011),,special,,,2,,,,,kin_full_hp,,혈족마다 전투 스킬 카드 칸 +1|밤 출발 때 혈족 HP 가득

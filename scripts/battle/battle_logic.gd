@@ -212,7 +212,7 @@ func get_lord() -> BattleUnit:
 
 # ── 전투 후 정산 ──────────────────────────────────────
 
-## 부상으로 쓰러진 동료 (전투 후 영지 병원으로)
+## 부상으로 쓰러진 동료 (전투 후 영지 사혈원으로)
 func get_injured_companions() -> Array[BattleUnit]:
 	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0)
 
@@ -339,6 +339,8 @@ func hp_cost(actor: BattleUnit, skill: SkillData) -> int:
 	var pct: int = skill.cost
 	if actor.data.is_lord and bonuses.has("hp_cost_minus_1"):
 		pct = maxi(pct - 1, 0)  # 혈창고 3레벨
+	if actor.data.is_lord and bonuses.has("hp_cost_minus_2"):
+		pct = maxi(pct - 2, 0)  # 진한 피 (C-011)
 	return floori(actor.data.max_hp * pct / 100.0)
 
 
@@ -1064,6 +1066,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var drain_pct: int = passive_drain + (drain.value if drain != null else 0)
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_10"):
 		drain_pct += 10  # 혈창고 2레벨
+	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_15"):
+		drain_pct += 15  # 장미 물약 (C-011)
 	if drain_pct > 0:
 		_heal_note(attacker, floori(damage * drain_pct / 100.0), "흡혈")
 	_check_phase(victim)

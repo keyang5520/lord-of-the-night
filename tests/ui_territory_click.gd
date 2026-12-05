@@ -275,8 +275,8 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	scene._t.buildings.erase(front)  # 아래 사냥막 자리 (12, 10)를 비움
 	scene._refresh()
-	# 잠긴 묶음: 특수(2단계)는 흐림
-	_check(hud._group_buttons.special.modulate.a < 1.0, "잠긴 묶음 「특수」는 흐림")
+	# C-011부터 1단계에도 모든 묶음에 지을 것이 있음 (특수: 관 안치소 · 공포: 박쥐 둥지 · 지원: 피의 장미 정원)
+	_check(hud._group_buttons.special.modulate.a == 1.0 and hud._group_buttons.fear.modulate.a == 1.0, "1단계 「특수」·「공포」 묶음도 열림 (관 안치소 · 박쥐 둥지)")
 
 	# 채집 구역: 도구 「채집」 → 숲 칸 클릭 (선택 창은 닫고: 오른쪽 창 밑 칸은 안 눌림)
 	await _key(KEY_ESCAPE)
@@ -373,12 +373,52 @@ func _run() -> void:
 	_check(scene._side_view == "resident:%d" % first.id, "하인 클릭 → 상태창 (%s)" % first.name)
 	await _press(_find_button(scene._side, "헌혈 빼기"))
 	_check(first.donate == "exclude", "상태창 「헌혈 빼기」")
+	# 건물 툴팁 (C-011): 짓기 목록 「특수」 → 관 안치소에 0.4초 올리면 비용·기능·유지비
+	scene._side_view = ""
+	scene._close_selection()
+	hud.toggle_popup("group:special", hud._group_buttons.special, true, hud._group_popup.bind("special"))
+	await process_frame
+	var crypt_button: Button = _find_button(hud.popup, "관 안치소")
+	_check(crypt_button != null, "특수 묶음에 관 안치소")
+	if crypt_button != null:
+		crypt_button.mouse_entered.emit()
+		await create_timer(0.2).timeout
+		_check(not scene._tip.visible, "0.4초 전에는 툴팁 없음")
+		await create_timer(0.4).timeout
+		var text: String = scene._tip_label.get_parsed_text()
+		_check(scene._tip.visible and text.contains("관 안치소") and text.contains("영주 최대 HP +10%") and text.contains("유지비: 피 1/일"), "짓기 목록 툴팁: 이름 · 기능 · 유지비")
+		crypt_button.mouse_exited.emit()
+	hud.close_popup()
+	await create_timer(0.1).timeout
+	_check(not scene._tip.visible, "벗어나면 툴팁이 사라짐")
+	# 지도 위 건물에 올리면 지금 상태
+	var view_rect := Rect2(Vector2(260, 120), Vector2(500, 330))
+	var target: Dictionary = {}
+	var tip_at := Vector2.ZERO
+	for b: Dictionary in scene._t.buildings:
+		var p: Vector2 = grid.get_global_transform() * grid.cell_to_screen(scene._t.center_of(b))
+		if b.days_left == 0 and view_rect.has_point(p):
+			target = b
+			tip_at = p
+			break
+	if not target.is_empty():
+		var move := InputEventMouseMotion.new()
+		move.position = tip_at
+		move.global_position = tip_at
+		root.push_input(move)
+		await create_timer(0.6).timeout
+		var name: String = TerritoryLogic.building_data(target.id).display_name
+		_check(scene._tip.visible and scene._tip_label.get_parsed_text().contains(name) and scene._tip_label.get_parsed_text().contains("지금:") and scene.tip_uid == target.uid,
+			"지도 위 %s에 올리면 툴팁 (지금 상태 줄)" % name)
+	else:
+		_check(false, "툴팁을 시험할 건물이 화면에 없음")
 	# 지하 감옥: 포로 → 심문
 	scene._t.castle.add_prisoner("bandit")
 	scene._side_view = "prison"
 	scene._refresh()
 	await process_frame
-	await _press(_find_button(scene._side, "심문"))
+	_check(_find_button(scene._side, "심문실 짓기") != null and _find_button(scene._side, "심문실 짓기").disabled, "감옥 창에 「심문실 짓기」 (1단계는 잠김, C-011)")
+	await _press(_find_exact(scene._side, "심문"))
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	# 장날: 나무 묶음 사기
 	scene._t.day = 4
@@ -411,6 +451,16 @@ func _press(button: Button) -> void:
 
 
 ## 창 안(하위 노드 포함)에서 글자가 이것으로 시작하는 버튼
+func _find_exact(parent: Node, text: String) -> Button:
+	for child in parent.get_children():
+		if child is Button and (child as Button).text == text:
+			return child
+		var found: Button = _find_exact(child, text)
+		if found != null:
+			return found
+	return null
+
+
 func _find_button(parent: Node, prefix: String) -> Button:
 	for child in parent.get_children():
 		if child is Button and (child as Button).text.begins_with(prefix):

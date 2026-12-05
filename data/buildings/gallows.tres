@@ -11,6 +11,7 @@ cost_wood = 10
 build_days = 0
 effect_text = "공포 +10 (한 번만). 반경 6칸 집 기분 -5"
 category = "fear"
+tooltip = PackedStringArray("공포 +10 (한 번만)", "반경 6칸 집 기분 −5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 3

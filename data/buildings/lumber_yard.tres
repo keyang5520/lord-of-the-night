@@ -15,4 +15,5 @@ talent_slot = true
 fit_job = "woodcutter"
 effect_text = "하루 나무 +10 (숲 옆에 지으면 +20%)"
 category = "material"
+tooltip = PackedStringArray("일손 45분 → 나무 1", "숲 옆에 지으면 36분")
 night_bonuses = PackedStringArray()

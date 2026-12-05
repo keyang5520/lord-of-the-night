@@ -16,4 +16,5 @@ storage = {
 "iron": [30],
 "stone": [80]
 }
+tooltip = PackedStringArray("돌 80 · 철 30 보관", "일손 없음")
 night_bonuses = PackedStringArray()

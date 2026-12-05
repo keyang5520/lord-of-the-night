@@ -206,6 +206,7 @@ func _begin_night() -> void:
 	captives.clear()
 	night_done = false
 	departed = false
+	night_items.clear()
 	injured.clear()
 	hp.clear()
 	mp.clear()
@@ -232,7 +233,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	return data
 
 
-## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%, 발전소 최대 MP +10%
+## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 하인 급식소 최대 HP +10%, 발전소 최대 MP +10%
 func _apply_stat_bonuses(data: UnitData) -> void:
 	var list: Array[String] = night_bonuses()
 	if list.has("weapon_atk_1"):
@@ -241,6 +242,8 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.defense += 1
 	if list.has("max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)
+	if data.is_lord and list.has("lord_max_hp_10"):
+		data.max_hp = roundi(data.max_hp * 1.1)  # 관 안치소 (C-011)
 	if list.has("max_mp_10") and data.max_mp > 0:
 		data.max_mp = roundi(data.max_mp * 1.1)
 	var rules: TerritoryRules = _territory_rules()
@@ -270,7 +273,7 @@ func exp_to_next(level: int) -> int:
 	return level * _rules().exp_per_level
 
 
-## 전투 후 회복 (식당 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
+## 전투 후 회복 (하인 급식소 3레벨 파티 5%, 사혈원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
 func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
 		return
@@ -528,6 +531,7 @@ func depart() -> void:
 		return
 	departed = true
 	eat_meal()
+	_use_night_items()
 	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
 	for unit in tonight_party():
 		if not unit.is_lord and not kin.has(unit.id):
@@ -802,7 +806,39 @@ func _take_consumables() -> void:
 
 ## 영지 건물 레벨로 켜진 밤 보너스 (day-play.md 3장 기둥 ①)
 func night_bonuses() -> Array[String]:
-	return territory.night_bonuses() if territory != null else []
+	var list: Array[String] = territory.night_bonuses() if territory != null else []
+	for id in night_items:
+		if not list.has(id):
+			list.append(id)
+	return list
+
+
+## 이 밤에 마신 준비물의 밤 보너스 (C-011): 진한 피 hp_cost_minus_2 · 장미 물약 drain_plus_15
+var night_items: Array[String] = []
+const NIGHT_ITEMS: Dictionary = {"thick_blood": "hp_cost_minus_2", "rose_potion": "drain_plus_15"}
+
+
+## 해 질 녘 출발 때 준비물을 하나씩 마심 (밤 준비물 고르기 화면은 M2 — 그때까지는 있으면 자동),
+## 혈족 회랑이면 혈족 HP 가득
+func _use_night_items() -> void:
+	night_items.clear()
+	if territory == null:
+		return
+	for item_id: String in NIGHT_ITEMS:
+		if int(territory.items.get(item_id, 0)) > 0:
+			territory.items[item_id] = int(territory.items[item_id]) - 1
+			if territory.items[item_id] <= 0:
+				territory.items.erase(item_id)
+			night_items.append(NIGHT_ITEMS[item_id])
+	if night_bonuses().has("kin_full_hp"):
+		for unit_id: String in kin:
+			hp.erase(unit_id)
+
+
+## 스킬 카드 습득 칸: 기본 3, 혈족 회랑이 있으면 혈족 +1 (C-011)
+func card_slots(unit_id: String) -> int:
+	var extra: int = 1 if kin.has(unit_id) and territory != null and territory.count_on("kin_gallery") > 0 else 0
+	return plan.card_slots + extra
 
 
 ## 적 시야 배율: 사냥막 2레벨 -10%
@@ -934,8 +970,8 @@ func kin_block_reason(unit_id: String, forced: bool = false) -> String:
 		return "이번 보름 의식은 이미 함"
 	if kin.has(unit_id):
 		return "이미 혈족"
-	if kin.size() >= territory.stage:
-		return "혈족은 영지 단계만큼 (%d명)" % territory.stage
+	if kin.size() >= territory.stage + territory.kin_cap_bonus():
+		return "혈족은 영지 단계만큼 (%d명%s)" % [territory.stage + territory.kin_cap_bonus(), ", 관 안치소 +1" if territory.kin_cap_bonus() > 0 else ""]
 	var loyal: bool = loyalty.get(unit_id, unit.start_loyalty) >= rules.kin_loyalty
 	if not loyal and not forced:
 		return "충성 %d 필요 (억지로 하면 피 %d)" % [rules.kin_loyalty, rules.kin_forced_cost]
@@ -1011,7 +1047,7 @@ func learn(unit_id: String, card_id: String, forget_id: String = "") -> bool:
 		if not list.has(forget_id):
 			return false
 		list.erase(forget_id)
-	if list.size() >= plan.card_slots:
+	if list.size() >= card_slots(unit_id):
 		return false
 	list.append(card_id)
 	cards[unit_id] = list
@@ -1029,7 +1065,7 @@ func cards_of(unit_id: String) -> Array:
 
 
 func slots_full(unit_id: String) -> bool:
-	return cards_of(unit_id).size() >= plan.card_slots
+	return cards_of(unit_id).size() >= card_slots(unit_id)
 
 
 ## 이 주인(lord 또는 직업)의 카드 중 이 캐릭터가 아직 안 배운 것
@@ -1122,7 +1158,7 @@ func to_dict() -> Dictionary:
 		"equipped": equipped.duplicate(true),
 		"next_gear_uid": next_gear_uid,
 		"kin": kin.duplicate(), "recruited": recruited.duplicate(), "captives": captives.duplicate(), "lord_hp_penalty": lord_hp_penalty,
-		"pending_hp_penalty": pending_hp_penalty, "last_meal": last_meal.duplicate(),
+		"pending_hp_penalty": pending_hp_penalty, "last_meal": last_meal.duplicate(), "night_items": night_items.duplicate(),
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
@@ -1174,6 +1210,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for id in d.get("captives", []):
 		run.captives.append(String(id))
 	run.lord_hp_penalty = int(d.get("lord_hp_penalty", 0))
+	for id in d.get("night_items", []):
+		run.night_items.append(String(id))
 	run.pending_hp_penalty = int(d.get("pending_hp_penalty", 0))
 	run.last_meal = d.get("last_meal", {})
 	if p_plan.territory_map != "":
@@ -1204,11 +1242,14 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 
 ## 심문으로 얻은 정보 (dungeon.md 2장): 정보 1개당 숨은 곳 1곳을 이 밤 필드에 미리 드러냄
 func reveal_intel(field: FieldLogic) -> int:
-	if territory == null or territory.castle.intel <= 0:
+	if territory == null:
+		return 0
+	var count: int = territory.castle.intel + (1 if night_bonuses().has("bat_scout") else 0)  # 박쥐 둥지 정찰 +1 (C-011)
+	if count <= 0:
 		return 0
 	var shown: int = 0
 	for point in field.map.points:
-		if shown >= territory.castle.intel:
+		if shown >= count:
 			break
 		if point.kind == "hidden" and not field.revealed.has(point.id) and not (point.once and field.collected_once.has(point.id)):
 			field.revealed[point.id] = true

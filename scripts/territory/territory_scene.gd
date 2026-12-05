@@ -88,6 +88,17 @@ var _prompt_last: String = ""
 var _prompt_time: float = 0.0
 var _report_panel: PanelContainer
 var _prefs: ConfigFile = ConfigFile.new()
+## 건물 툴팁 (C-011, screens.md ⑧-1): 마우스를 0.4초 올리면 뜸. 지도 위 건물 · 짓기 목록 · 성 안 시설
+const TIP_DELAY: float = 0.4
+var _tip: PanelContainer
+var _tip_label: RichTextLabel
+var _tip_key: String = ""
+var _tip_wait: float = 0.0
+var _tip_shown: float = 0.0
+## UI 쪽(짓기 목록 등)에서 올린 것: 컨트롤 · 키 · 글 만드는 함수
+var _tip_ui: Dictionary = {}
+## 툴팁이 떠 있는 지도 위 건물 (반경을 같이 그림)
+var tip_uid: int = 0
 
 
 func _ready() -> void:
@@ -134,6 +145,61 @@ func _process(delta: float) -> void:
 	_report_panel.visible = _report_box.visible
 	_camera_keys(delta)
 	_update_prompt(delta)
+	_update_tip(delta)
+
+
+## 건물 툴팁: UI(짓기 목록 · 성 안 시설) 먼저, 아니면 선택 도구일 때 지도 위 건물. 0.4초 뒤 뜨고 0.5초마다 숫자를 새로
+func _update_tip(delta: float) -> void:
+	var key: String = ""
+	var make: Callable
+	var uid: int = 0
+	var held: Variant = _tip_ui.get("control")  # 창이 닫혀 버튼이 사라졌을 수 있음
+	if held != null and is_instance_valid(held) and (held as Control).is_visible_in_tree():
+		key = _tip_ui.key
+		make = _tip_ui.make
+	elif _mode == Mode.SELECT and _hover.x >= 0 and get_viewport().gui_get_hovered_control() == _grid:
+		var b: Dictionary = _t.building_at(_hover)
+		if not b.is_empty():
+			key = "b:%d" % b.uid
+			uid = b.uid
+			make = BuildingTip.for_building.bind(_t, b)
+	if key != _tip_key:
+		_tip_key = key
+		_tip_wait = 0.0
+		_tip.visible = false
+		if tip_uid != 0:
+			tip_uid = 0
+			_grid.queue_redraw()
+	if key == "":
+		return
+	_tip_wait += delta
+	if _tip_wait < TIP_DELAY:
+		return
+	_tip_shown -= delta
+	if not _tip.visible or _tip_shown <= 0.0:
+		_tip_label.text = make.call()
+		_tip_shown = 0.5
+		_tip.visible = true
+		_tip.reset_size()
+		if tip_uid != uid:
+			tip_uid = uid
+			_grid.queue_redraw()
+	var view: Vector2 = get_viewport_rect().size
+	var at: Vector2 = get_viewport().get_mouse_position() + Vector2(18, 18)
+	at.x = minf(at.x, view.x - _tip.size.x - 4)
+	at.y = minf(at.y, view.y - _tip.size.y - 4)
+	if at.y < get_viewport().get_mouse_position().y and at.x < get_viewport().get_mouse_position().x + 4:
+		at.y = get_viewport().get_mouse_position().y - _tip.size.y - 8  # 아래가 모자라면 커서 위로
+	_tip.position = at
+
+
+## 이 컨트롤에 마우스를 올리면 건물 툴팁 (make: 글을 만드는 함수 → BBCode)
+func tip_on(control: Control, key: String, make: Callable) -> void:
+	control.tooltip_text = ""
+	control.mouse_entered.connect(func() -> void: _tip_ui = {"control": control, "key": key, "make": make})
+	control.mouse_exited.connect(func() -> void:
+		if _tip_ui.get("control") == control:
+			_tip_ui = {})
 
 
 ## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있으면 안 움직임
@@ -893,6 +959,10 @@ func _refresh_side() -> void:
 		effect.add_theme_font_size_override("font_size", 12)
 		effect.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 		_side.add_child(effect)
+		var upkeep: int = _t.upkeep_of(b)
+		if upkeep > 0 or (b.days_left == 0 and not _t.is_on(b)):
+			_side_label("유지비: 피 %d/일 (매일 06:00)%s" % [upkeep, "\n피 부족으로 오늘 꺼짐 — 내일 06:00에 피가 있으면 다시 켜짐" if b.days_left == 0 and not _t.is_on(b) else ""], 12)
+			_side.get_child(-1).add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
 		var zone: String = _t.zone_name(b.pos)
 		if zone != "":
 			var bonus: float = _t.zone_bonus(b)
@@ -954,6 +1024,17 @@ func _refresh_side() -> void:
 			_donation_section()
 		if b.id == "house" and b.days_left == 0:
 			_house_section(b)
+		if b.id == "blood_rose_garden" and b.days_left == 0:
+			var reason: String = _t.rose_potion_block_reason()
+			_side_label("검은 장미 %d · 장미 물약 %d (해 질 녘 출발 때 1개 마심)" % [int(_t.items.get("black_rose", 0)), int(_t.items.get("rose_potion", 0))], 12)
+			_action_button("장미 물약 만들기 (%s)%s" % [TerritoryLogic.cost_text(_t.rules.rose_potion_cost), "\n(%s)" % reason if reason != "" else ""],
+				reason != "", func() -> void: _t.make_rose_potion())
+		if b.id == "blood_distillery" and b.days_left == 0:
+			_side_label("진한 피 %d (해 질 녘 출발 때 1개 마심 · 혈족 식사가 모자라면 대신)" % int(_t.items.get("thick_blood", 0)), 12)
+		if b.id == "masquerade_hall" and b.days_left == 0:
+			var reason: String = _t.banquet_block_reason()
+			_action_button("연회 열기 (%s)%s" % [TerritoryLogic.cost_text(_t.rules.banquet_cost), "\n(%s)" % reason if reason != "" else ""],
+				reason != "", func() -> void: _log(_t.hold_banquet()))
 		var remove := Button.new()
 		remove.text = "철거 (비용 50%는 그 자리에 더미로)"
 		remove.disabled = _day_done
@@ -1076,7 +1157,7 @@ func _hands_section(b: Dictionary) -> void:
 	var book: ResidentBook = _t.book
 	var hands: Array[Dictionary] = book.sent_hands(b.uid)
 	var cap: int = book.hand_cap(b)
-	var limit: int = _t.rules.hands_per_building
+	var limit: int = book.max_hands(b)
 	var row := HBoxContainer.new()
 	var title := Label.new()
 	title.text = "일손 %d/%d" % [hands.size(), cap]
@@ -1326,7 +1407,7 @@ func _castle_view() -> void:
 	var cellar: PackedStringArray = []
 	for res: String in Logistics.STORED:
 		cellar.append("%s %d/%d" % [TerritoryLogic.resource_name(res), _t.logistics.store_amount(Logistics.CASTLE, res), _t.logistics.store_cap(Logistics.CASTLE, res)])
-	_side_label("성 지하 창고: " + " · ".join(cellar) + "\n(작은 칸. 목재 야적장 · 석재 창고 · 식당을 지으면 칸이 늘어요)", 13)
+	_side_label("성 지하 창고: " + " · ".join(cellar) + "\n(작은 칸. 목재 야적장 · 석재 창고 · 하인 급식소를 지으면 칸이 늘어요)", 13)
 	var kin_count: int = _run.kin.size()
 	_side_label("해 질 녘 식사: 피 %d (영주 %d · 혈족 %d명 × %d · 구울 %d명 × %d). 모자라면 영주 최대 HP −%d%%" % [
 		castle.meal_cost(kin_count), _t.rules.meal_lord, kin_count, _t.rules.meal_kin, _t.book.ghouls.size(), _t.rules.meal_ghoul, _t.rules.lord_hunger_hp_pct], 13)
@@ -1606,6 +1687,18 @@ func _prison_view() -> void:
 	_side_label("밤에 제압한 인간형 적이 포로로 와요. 포로도 식량 %.1f을 먹고, 가끔 탈옥해요. 포로 1명당 하루 한 가지." % _t.rules.food_per_prisoner, 12)
 	if _last_result != "":
 		_side_label(_last_result, 13)
+	# 성 안 시설: 심문실 (C-011)
+	var part: String = "interrogation_room"
+	var part_data: BuildingData = TerritoryLogic.building_data(part)
+	var room: Button
+	if castle.parts.has(part):
+		room = _action_button("%s: %s" % [part_data.display_name, "문을 엶 (심문 정보 2 · 설득 +20%% · 처형 피 +5)" if castle.has_part(part) else castle.part_block_reason(part)], true, func() -> void: pass)
+		room.disabled = not castle.has_part(part)
+	else:
+		var reason: String = castle.part_block_reason(part)
+		room = _action_button("%s 짓기 (%s · %d일)%s" % [part_data.display_name, TerritoryLogic.cost_text(part_data.cost()), part_data.build_days, "\n(%s)" % reason if reason != "" else ""],
+			reason != "", func() -> void: _last_result = castle.build_part(part))
+	tip_on(room, "part:" + part, BuildingTip.for_part.bind(_t, part))
 	if castle.prisoners.is_empty():
 		_side_label("비어 있어요. 밤에 인간형 적을 「제압」하면 데려와요.", 13)
 	for p in castle.prisoners:
@@ -1630,13 +1723,14 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 	var r: TerritoryRules = _t.rules
 	match action:
 		"interrogate":
-			return "다음 밤 필드 정보 +1 (숨은 곳이 보임)"
+			return "다음 밤 필드 정보 +%d (숨은 곳이 보임)" % (r.interrogation_intel if _t.castle.has_part("interrogation_room") else 1)
 		"donate":
 			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health]
 		"ransom":
 			return "금화 %d (풀어 줌)" % int(r.ransom.get(p.enemy, 0)) if r.ransom.has(p.enemy) else "몸값을 낼 곳이 없음"
 		"persuade":
-			return "성공하면 하인이 됨 (확률 %d%% + 공포 1당 %.1f%%)" % [roundi(r.persuade_base * 100), r.persuade_per_fear * 100]
+			return "성공하면 하인이 됨 (지금 확률 %d%%: 기본 %d%% + 공포 1당 %.1f%%, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
+				roundi(_t.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), r.persuade_per_fear * 100, roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
 		"sell":
@@ -1827,6 +1921,18 @@ func _portrait_row(tex: Texture2D, text: String) -> void:
 	row.add_child(label)
 	_side.add_child(row)
 
+## 선택 창 버튼 하나: 누르면 할 일을 하고 새로 그림 (밤이 끝났으면 잠김)
+func _action_button(text: String, disabled: bool, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.disabled = disabled or _day_done
+	button.pressed.connect(func() -> void:
+		on_press.call()
+		_refresh())
+	_side.add_child(button)
+	return button
+
+
 func _side_label(text: String, font_size: int) -> void:
 	var label := Label.new()
 	label.text = text
@@ -1979,6 +2085,22 @@ func _build_ui() -> void:
 	_portal_box.z_index = 20
 	_portal_box.visible = false
 	_ui_root.add_child(_portal_box)
+	# 건물 툴팁 (C-011): 맨 위, 마우스를 막지 않음
+	_tip = overlay_panel(0.94)
+	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip.z_index = 30
+	_tip.visible = false
+	_tip_label = RichTextLabel.new()
+	_tip_label.bbcode_enabled = true
+	_tip_label.fit_content = true
+	_tip_label.scroll_active = false
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.custom_minimum_size = Vector2(320, 0)
+	_tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tip_label.add_theme_font_size_override("normal_font_size", 12)
+	_tip_label.add_theme_font_size_override("bold_font_size", 14)
+	_tip.add_child(_tip_label)
+	_ui_root.add_child(_tip)
 	_set_mode(Mode.SELECT)
 
 
@@ -2364,8 +2486,9 @@ class GridView extends Control:
 			var tex: Texture2D = PixelArt.td_building(data.id)
 			if tex != null:
 				draw_texture_rect(tex, sprite_rect(tex, Vector2(scene._hover), Vector2(data.size)), false, Color(1, 1, 1, 0.55))
-			if data.id == "canteen" or data.id == "gallows":
-				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), (8.0 if data.id == "canteen" else 6.0) * zoom_px, Color(1, 1, 1, 0.4), false, 1.5)
+			var info: Array = radius_info(t, data.id)
+			if not info.is_empty():  # 지을 자리 미리 보기에도 반경 (C-011: 뱀파이어 건물 포함)
+				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), float(info[0]) * zoom_px, Color(info[1], 0.6), false, 1.5)
 		# 6. 글자 (맨 위)
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]
@@ -2425,20 +2548,44 @@ class GridView extends Control:
 			draw_rect(rect, Color(color, 0.4))
 			draw_string(ThemeDB.fallback_font, rect.position + Vector2(3, rect.size.y - 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
-	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
+	## 반경 효과가 있는 건물: [반경(칸), 색] (없으면 []). 뱀파이어 건물은 aura_radius, 기분 + 초록 / − 빨강 (C-011)
+	static func radius_info(t: TerritoryLogic, id: String) -> Array:
+		var r: TerritoryRules = t.rules
+		match id:
+			"canteen":
+				return [r.canteen_radius, Color(0.4, 1.0, 0.5)]
+			"plaza":
+				return [r.plaza_radius, Color(0.4, 1.0, 0.5)]
+			"gallows":
+				return [r.gallows_radius, Color(1.0, 0.35, 0.35)]
+			"well":
+				return [r.well_radius, Color(0.5, 0.8, 1.0)]
+		var data: BuildingData = TerritoryLogic.building_data(id)
+		if data != null and data.has_aura() and data.aura_radius > 0.0:
+			return [data.aura_radius, Color(0.4, 1.0, 0.5) if data.aura_mood > 0 else Color(1.0, 0.35, 0.35)]
+		return []
+
+	## 범위 오버레이 (screens.md ⑧-1 ③): 하인 급식소·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
 	func _draw_range_overlays(t: TerritoryLogic) -> void:
 		var overlays: Dictionary = scene._overlays
 		var cs: float = zoom_px
 		if overlays.get("range", false):
 			var r: TerritoryRules = t.rules
-			var radius: Dictionary = {"canteen": [r.canteen_radius, Color(0.4, 1.0, 0.5)], "plaza": [r.plaza_radius, Color(0.4, 1.0, 0.5)],
-				"gallows": [r.gallows_radius, Color(1.0, 0.35, 0.35)], "well": [6.0, Color(0.5, 0.8, 1.0)]}
 			for b in t.buildings:
-				if radius.has(b.id) and b.days_left == 0:
+				var info: Array = radius_info(t, b.id)
+				if not info.is_empty() and b.days_left == 0:
 					var center: Vector2 = cell_to_screen(t.center_of(b))
-					draw_circle(center, float(radius[b.id][0]) * cs, Color(radius[b.id][1], 0.08))
-					draw_arc(center, float(radius[b.id][0]) * cs, 0, TAU, 48, radius[b.id][1], 1.5)
+					draw_circle(center, float(info[0]) * cs, Color(info[1], 0.08))
+					draw_arc(center, float(info[0]) * cs, 0, TAU, 48, info[1], 1.5)
 			draw_arc(cell_to_screen(t.castle_center()), r.castle_radius * cs, 0, TAU, 48, Color(0.8, 0.4, 1.0, 0.7), 1.0)
+		# 툴팁이 떠 있는 건물의 반경 (C-011)
+		var tipped: Dictionary = t.by_uid(scene.tip_uid) if scene.tip_uid != 0 else {}
+		if not tipped.is_empty():
+			var info: Array = radius_info(t, tipped.id)
+			if not info.is_empty():
+				var center: Vector2 = cell_to_screen(t.center_of(tipped))
+				draw_circle(center, float(info[0]) * cs, Color(info[1], 0.12))
+				draw_arc(center, float(info[0]) * cs, 0, TAU, 48, info[1], 2.0)
 		if overlays.get("lodging", false):
 			var any: bool = false
 			for b in t.buildings:

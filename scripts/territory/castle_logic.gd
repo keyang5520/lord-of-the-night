@@ -65,7 +65,13 @@ func take_lines() -> Array[String]:
 ## 하루 피: 영주 3 + 혈족 5 × n + 구울 1 × n
 func meal_cost(kin_count: int) -> int:
 	var r: TerritoryRules = _rules()
-	return r.meal_lord + r.meal_kin * kin_count + r.meal_ghoul * _book().ghouls.size()
+	return r.meal_lord + r.meal_kin * kin_count + ghoul_meal(_book().ghouls.size())
+
+
+## 구울 n명 식사 피 (구울 우리가 있으면 0.5씩, 올림, C-011)
+func ghoul_meal(n: int) -> int:
+	var r: TerritoryRules = _rules()
+	return ceili(n * r.meal_ghoul * (r.ghoul_pen_meal if _terr().count_on("ghoul_pen") > 0 else 1.0) - 0.0001)
 
 
 ## 해 질 녘 식사: 영주 → 혈족 → 구울 순으로 먹고, 모자라면 굶주림. {lord_fed, kin_fed, ghouls_fed, eaten}
@@ -82,12 +88,23 @@ func vampire_meal(kin_count: int) -> Dictionary:
 			t.blood -= r.meal_kin
 			result.eaten += r.meal_kin
 			result.kin_fed += 1
+		elif int(t.items.get("thick_blood", 0)) > 0:  # 피가 모자라면 진한 피 1 = 피 5 (C-011)
+			t.items.thick_blood -= 1
+			result.kin_fed += 1
+			result.thick_used = int(result.get("thick_used", 0)) + 1
 	var report: Array[String] = []
-	for g in _book().ghouls:
-		if t.blood >= r.meal_ghoul:
-			t.blood -= r.meal_ghoul
-			result.eaten += r.meal_ghoul
+	var ghoul_count: int = _book().ghouls.size()
+	var all_cost: int = ghoul_meal(ghoul_count)
+	if t.blood >= all_cost:
+		t.blood -= all_cost
+		result.eaten += all_cost
+		result.ghouls_fed = ghoul_count
+	else:  # 먹을 수 있는 만큼만 (한 명 몫씩)
+		while result.ghouls_fed < ghoul_count and ghoul_meal(result.ghouls_fed + 1) <= t.blood:
 			result.ghouls_fed += 1
+		var cost: int = ghoul_meal(result.ghouls_fed)
+		t.blood -= cost
+		result.eaten += cost
 	_book().feed_ghouls(result.ghouls_fed, report)
 	lines.append_array(report)
 	return result
@@ -159,7 +176,7 @@ func prisoner_action(id: int, action: String) -> String:
 	match action:
 		"interrogate":
 			p.interrogations += 1
-			intel += 1
+			intel += r.interrogation_intel if has_part("interrogation_room") else 1
 			text = "%s가 숲의 비밀 하나를 불었습니다. 다음 밤 지도에 표시됩니다. 피를 조금 덜 뽑아 주겠다고 했지요. 약속은 지켰습니다. 조금." % p.name
 		"donate":
 			t.gain("blood", r.prisoner_donate_blood)
@@ -177,7 +194,7 @@ func prisoner_action(id: int, action: String) -> String:
 			prisoners.erase(p)
 			text = "%s를 몸값 금화 %d에 돌려보냈습니다." % [p.name, gold]
 		"persuade":
-			var chance: float = r.persuade_base + t.fear * r.persuade_per_fear
+			var chance: float = persuade_chance(p)
 			if t.rng.randf() < chance:
 				prisoners.erase(p)
 				var person: Dictionary = _book().add(_book().make("prisoner"))
@@ -194,7 +211,7 @@ func prisoner_action(id: int, action: String) -> String:
 			prisoners.erase(p)
 			text = "떠돌이 상인이 %s를 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [p.name, price]
 		"execute":
-			t.gain("blood", r.execute_blood)
+			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0))
 			_book().add_fear_all(r.execute_fear)
 			for person in _book().people:
 				_book().add_memory(person, "execution_seen", -2, 2)
@@ -355,7 +372,7 @@ func answer_petition(index: int, choice: String) -> String:
 				t.wood -= 5
 				dwarf_table = true
 				_accept(p)
-				text = "식당 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
+				text = "하인 급식소 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
 			else:
 				for other in book.people:
 					if other.race == "dwarf":
@@ -597,7 +614,53 @@ func is_oath_day() -> bool:
 
 
 func ghoul_cap() -> int:
-	return _rules().ghouls_per_stage * _terr().stage
+	return _rules().ghouls_per_stage * _terr().stage + _rules().ghoul_pen_cap * _terr().count_on("ghoul_pen")
+
+
+# ── 성 안 시설 (심문실, C-011) ─────────────────────────
+
+## 지은 성 안 시설: id → 다 지어지는 날
+var parts: Dictionary = {}
+
+
+func has_part(id: String) -> bool:
+	return parts.has(id) and _terr().day >= int(parts[id])
+
+
+func part_block_reason(id: String) -> String:
+	var t: TerritoryLogic = _terr()
+	var data: BuildingData = TerritoryLogic.building_data(id)
+	if parts.has(id):
+		return "이미 있음" if has_part(id) else "짓는 중 (%d일 완성)" % int(parts[id])
+	if data.unlock_stage > t.stage:
+		return "영지 %d단계부터" % data.unlock_stage
+	if not t.can_pay(data.cost()):
+		return "비용 부족 (%s)" % TerritoryLogic.cost_text(data.cost())
+	return ""
+
+
+## 성 안 시설 짓기: 비용은 바로 (성 지하 창고에서 꺼냄), build_days 뒤 아침부터
+func build_part(id: String) -> String:
+	var reason: String = part_block_reason(id)
+	if reason != "":
+		return reason
+	var data: BuildingData = TerritoryLogic.building_data(id)
+	_terr().pay(data.cost())
+	parts[id] = _terr().day + maxi(data.build_days, 0)
+	var text: String = "%s 공사를 시작했습니다. %d일 아침에 문을 엽니다." % [data.display_name, int(parts[id])]
+	lines.append(text)
+	return text
+
+
+## 설득 확률: 기본 + 공포 + 심문실 +20% + (교회 포로) 핏빛 예배당 +30%
+func persuade_chance(p: Dictionary) -> float:
+	var r: TerritoryRules = _rules()
+	var chance: float = r.persuade_base + _terr().fear * r.persuade_per_fear
+	if has_part("interrogation_room"):
+		chance += r.interrogation_persuade
+	if ["priest", "silver_monk"].has(p.enemy) and _terr().count_on("blood_chapel") > 0:
+		chance += r.chapel_persuade
+	return minf(chance, 1.0)
 
 
 ## 구울 후보: 포로 전원 + 노예 출신·충성 60↑·공포 70↑·후보에 오른 하인 중 3명 (그날 고정). [{kind: prisoner·resident, id, name, note}]
@@ -702,7 +765,8 @@ func to_dict() -> Dictionary:
 	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed,
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"market": market.duplicate(true), "market_day": market_day, "bought_gear": bought_gear.duplicate(true),
-		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id}
+		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
+		"parts": parts.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -711,6 +775,10 @@ func load_dict(d: Dictionary) -> void:
 		prisoners.append({"id": int(p.id), "name": String(p.name), "enemy": String(p.enemy), "health": int(p.health),
 			"interrogations": int(p.interrogations), "acted_day": int(p.acted_day), "escape_mult": float(p.get("escape_mult", 1.0))})
 	intel = int(d.get("intel", 0))
+	parts.clear()
+	var saved_parts: Dictionary = d.get("parts", {})
+	for id: String in saved_parts:
+		parts[id] = int(saved_parts[id])
 	rival_tension = int(d.get("rival_tension", 0))
 	church_ransomed = int(d.get("church_ransomed", 0))
 	dwarf_table = bool(d.get("dwarf_table", false))

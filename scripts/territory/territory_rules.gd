@@ -42,7 +42,7 @@ extends Resource
 @export var output_slots: int = 10
 
 @export_group("땅")
-## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
+## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 하인 급식소 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
 @export var well_canteen_bonus: float = 0.1
@@ -79,7 +79,7 @@ extends Resource
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3}
-## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
 @export var canteen_radius: float = 8.0
@@ -122,7 +122,7 @@ extends Resource
 ## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 @export var squeeze_fear: int = 2
-## 혈액량 회복 하루 +10 (식당에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
+## 혈액량 회복 하루 +10 (하인 급식소에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
 @export var blood_regen_canteen: int = 15
 @export var blood_regen_trait: int = 5
@@ -262,3 +262,34 @@ extends Resource
 @export var fatigue_tired: int = 30
 @export var fatigue_exhausted: int = 60
 @export var fatigue_no_work: int = 80
+
+@export_group("뱀파이어 건물 (buildings.md 2-4, C-011)")
+## 피 증류소: 일손 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 하인 헌혈 ×2
+@export var distill_blood: int = 10
+@export var distill_out: int = 3
+@export var rare_blood_distill_mult: float = 2.0
+## 장미 물약: 검은 장미 2 + 피 5 → 1개 (밤 출발 때 마시면 흡혈 +15%p, 보너스 id drain_plus_15)
+@export var rose_potion_cost: Dictionary = {"black_rose": 2, "blood": 5}
+## 구울 우리: 한 채마다 구울 상한 +5, 있으면 구울 식사 0.5 (반올림 올림)·안 날뜀
+@export var ghoul_pen_cap: int = 5
+@export var ghoul_pen_meal: float = 0.5
+## 심문실: 심문 1번에 정보 2, 설득 +20%, 처형 피 +5 더
+@export var interrogation_intel: int = 2
+@export var interrogation_persuade: float = 0.2
+@export var interrogation_execute_blood: int = 5
+## 피의 분수: 반경 안 숭배자 하인 기분 +10 (기분 −3 대신)
+@export var fountain_worship_mood: int = 10
+## 핏빛 예배당: 매일 하인 2명 숭배자로, 하인 공포의 10% → 충성, 교회 포로 설득 +30%, 아벨 충성 −5/일
+@export var chapel_converts: int = 2
+@export var chapel_fear_to_loyalty: float = 0.1
+@export var chapel_persuade: float = 0.3
+@export var chapel_loyalty: Dictionary = {"priest": -5}
+## 안개 제단: 농장 산출 −10%
+@export var mist_farm: float = -0.1
+## 가면 무도회장: 연회 7일에 1번, 피 30 + 금화 100 → 라이벌 긴장도 −10, 동료 충성 +3
+@export var banquet_every: int = 7
+@export var banquet_cost: Dictionary = {"blood": 30, "gold": 100}
+@export var banquet_tension: int = 10
+@export var banquet_loyalty: int = 3
+## 관 안치소: 혈족 상한 +1 (여러 채여도 +1)
+@export var crypt_kin_cap: int = 1

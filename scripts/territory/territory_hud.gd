@@ -35,7 +35,7 @@ const GROUPS: Array[Dictionary] = [
 ]
 ## 오버레이 4개 (③ 3줄): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
-	"range": ["circle-dashed", "범위: 식당·광장 (기분 +), 교수대 (기분 −), 우물"],
+	"range": ["circle-dashed", "범위: 하인 급식소·광장 (기분 +), 교수대 (기분 −), 우물"],
 	"mood": ["map-2", "기분 지도: 집마다 사는 하인의 기분 평균 (초록 좋음 · 빨강 나쁨)"],
 	"lodging": ["ruler-measure", "숙소 거리: 숙소에서 10칸 넘게 떨어진 건물은 효율 −10%"],
 	"mana": ["bolt", "마력선 (영지 2단계부터)"],
@@ -365,7 +365,7 @@ func _refresh_resources() -> void:
 	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
 	_cells.food.sub.text = "하루 −%d" % need
 	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if _t.food < need else DIM)
-	_cells.food.panel.tooltip_text = "식량 (식당 · 성 지하 창고에 있는 것만)\n%s\n하루 −%d" % [_storage_line("food"), need]
+	_cells.food.panel.tooltip_text = "식량 (하인 급식소 · 성 지하 창고에 있는 것만)\n%s\n하루 −%d" % [_storage_line("food"), need]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
@@ -598,7 +598,8 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		var time: String = "바로 완공" if data.build_days == 0 else "%d시간 · 일꾼 1" % (data.build_days * TerritoryLogic.HOURS)
 		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
 			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if locked else ""],
-			pick, locked or scene._day_done, data.effect_text)
+			pick, locked or scene._day_done)
+		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 0.4초 뒤 건물 툴팁 (C-011)
 		if locked:
 			button.icon = icon("lock")
 			button.add_theme_constant_override("icon_max_width", 14)
@@ -638,8 +639,8 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 		"food":
 			var need: int = _t.food_need()
 			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
-			_popup_line(box, _storage_line("food") + "  (식당 · 성 지하 창고)", DIM)
-			_popup_line(box, "하루 먹는 양 %d (하인 · 인간 동료 · 포로, 식당이 줄여 줌)" % need)
+			_popup_line(box, _storage_line("food") + "  (하인 급식소 · 성 지하 창고)", DIM)
+			_popup_line(box, "하루 먹는 양 %d (하인 · 인간 동료 · 포로, 하인 급식소가 줄여 줌)" % need)
 			_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
 			_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
 			_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])
@@ -779,7 +780,7 @@ func _refresh_jobs() -> void:
 				scene._prompt.text = "보낼 하인이 없어요."
 			scene._refresh()
 		_job_row("%s %d/%d%s" % [data.display_name, sent, book.hand_cap(b), " ⚠" if warn else ""], "짓는 중" if b.days_left > 0 else "",
-			open, minus, plus, sent == 0 and book.hand_cap(b) == 0, sent >= _t.rules.hands_per_building)
+			open, minus, plus, sent == 0 and book.hand_cap(b) == 0, sent >= book.max_hands(b))
 	var reasons: Dictionary = {"no_job": 0, "rest": 0, "told": 0}
 	for p in book.people:
 		var r: String = book.idle_reason(p)

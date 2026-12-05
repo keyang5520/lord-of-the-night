@@ -12,7 +12,7 @@ func _init() -> void:
 	_run("생산: 징세소·사냥막·혈창고", _test_production)
 	_run("동료 배치·효율", _test_efficiency)
 	_run("식량·행복·주민", _test_food_and_people)
-	_run("교수대·식당 범위", _test_ranges)
+	_run("교수대·하인 급식소 범위", _test_ranges)
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
 	_run("런 연결: 밤 전리품 → 영지, 피로, 리라·핀치", _test_run_link)
@@ -41,6 +41,8 @@ func _init() -> void:
 	_run("C-009: 보관 칸 · 운반 · 더미 · 꽉 참 · 저장", _test_logistics)
 	_run("C-009: 일손이 만들고 직접 나름 · 출고 칸", _test_hauling_hands)
 	_run("C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장", _test_big_map)
+	_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)
+	_run("C-011: 관 안치소 · 준비물 · 박쥐 정찰 (런)", _test_vampire_run)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -106,7 +108,7 @@ func _test_start() -> void:
 	t.stage = 2
 	_check(t.stage_up_text() == "3단계: 하인 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 하인 70")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 11, "1단계에 지을 수 있는 건물 11종 (벌목장 · 목재 야적장 · 석재 창고 포함)")
+	_check(TerritoryLogic.buildable_list(1).size() == 14, "1단계에 지을 수 있는 건물 14종 (벌목장 · 목재 야적장 · 석재 창고 + 관 안치소 · 박쥐 둥지 · 피의 장미 정원)")
 
 
 func _test_clear() -> void:
@@ -290,7 +292,7 @@ func _test_ranges() -> void:
 	t.book.assign_homes()
 	var p: Dictionary = t.book.people[0]
 	_check(p.home == house.uid, "주거지가 생기면 성에서 주거지로 이사")
-	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "식당이 가까움" and r.value == 5), "식당 반경 8칸 안의 집: 기분 +5")
+	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "하인 급식소가 가까움" and r.value == 5), "하인 급식소 반경 8칸 안의 집: 기분 +5")
 	_check(not t.book.near_castle(p) and t.book.fear_of(p) == 0, "성에서 먼 집: 뱀파이어 이웃 아님, 공포 0")
 	var g := _flat()
 	g.food = 999
@@ -473,7 +475,7 @@ func _test_night_bonuses() -> void:
 	var lord_base: UnitData = load("res://data/units/lord.tres")
 	var logic := BattleLogic.from_encounter(encounter, run)
 	var lord: BattleUnit = logic.get_lord()
-	_check(lord.data.attack == lord_base.attack + 1 and lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "대장간 공격력 +1, 식당 최대 HP +10%")
+	_check(lord.data.attack == lord_base.attack + 1 and lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "대장간 공격력 +1, 하인 급식소 최대 HP +10%")
 	_check(logic.hp_cost(lord, load("res://data/skills/blood_armor.tres")) == floori(lord.data.max_hp * 4 / 100.0), "혈창고 3레벨: 피의 갑옷 HP 5% → 4%")
 	logic.next_side()
 	_check(lord.ap == 4, "사냥막 3레벨: 선제 첫 턴 행동력 +1")
@@ -607,12 +609,12 @@ func _test_ruins() -> void:
 	var smithy: Dictionary = t.smithy()
 	t.demolish(smithy.uid)
 	_check(t.logistics.piled("stone") >= 7, "고친 폐허 철거는 수리비의 50%% (돌 15 → 7, 그 자리 더미)")
-	# 우물: 행복 +5, 반경 6칸 식당 +10%
+	# 우물: 행복 +5, 반경 6칸 하인 급식소 +10%
 	_check(not t.nearest_built("well", Vector2(11, 12), t.rules.well_radius).is_empty() and t.rules.mood_values.well == 3, "우물: 반경 6칸 안의 집 기분 +3 (residents.md 4장)")
-	_check(t.place("canteen", Vector2i(11, 15)), "식당 주문 (우물 옆)")
+	_check(t.place("canteen", Vector2i(11, 15)), "하인 급식소 주문 (우물 옆)")
 	t.advance_day()
 	var canteen: Dictionary = t.buildings[-1]
-	_check(is_equal_approx(t.efficiency(canteen), 1.1), "우물 근처 식당 효율 110%")
+	_check(is_equal_approx(t.efficiency(canteen), 1.1), "우물 근처 하인 급식소 효율 110%")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
 	_check(t2.repaired_ruins.has("ruin_well") and t2.ruin_searches.get("cellar") == 2 and t2.ground(Vector2i(4, 9)) == "B", "저장: 고친 폐허·뒤진 횟수")
@@ -1228,7 +1230,7 @@ func _test_goal_hint() -> void:
 	t.day = 3
 	t.stone = 0
 	var cost: Array = t.warnings().filter(func(x: Dictionary) -> bool: return x.id == "short_cost")
-	_check(not cost.is_empty() and cost[0].text.begins_with("재료 부족: 식당: 돌 10") and cost[0].text.contains("바위 개간") and cost[0].targets[0].tool == "clear",
+	_check(not cost.is_empty() and cost[0].text.begins_with("재료 부족: 하인 급식소: 돌 10") and cost[0].text.contains("바위 개간") and cost[0].targets[0].tool == "clear",
 		"재료 부족: %s" % (cost[0].text if not cost.is_empty() else "없음"))
 	# 일꾼 부족 (C-005 ②)
 	t.day = 1
@@ -1351,18 +1353,18 @@ func _test_logistics() -> void:
 		lines.append_array(t.work_hour())
 	_check(t.stone == 40 and lg.piled("stone") >= 5, "돌 칸이 꽉 차서 캔 돌 5는 땅에 그대로 (더미 %d)" % lg.piled("stone"))
 	_check(t.warnings().any(func(w: Dictionary) -> bool: return w.id == "full_stone" and w.targets[0].id == "stone_store"), "경고: 돌 보관 칸이 꽉 참 → 석재 창고 짓기")
-	# 식당: 식량 칸 60, 사냥막 식량은 식당으로
+	# 하인 급식소: 식량 칸 60, 사냥막 식량은 하인 급식소로
 	var canteen := _put_building(t, "canteen", Vector2i(3, 14))
-	_check(lg.capacity("food") == 90 and lg.store_cap(canteen.uid, "food") == 60, "식당 식량 칸 60 (+ 성 30)")
+	_check(lg.capacity("food") == 90 and lg.store_cap(canteen.uid, "food") == 60, "하인 급식소 식량 칸 60 (+ 성 30)")
 	canteen.level = 2
-	_check(lg.store_cap(canteen.uid, "food") == 120, "식당 2레벨 120")
+	_check(lg.store_cap(canteen.uid, "food") == 120, "하인 급식소 2레벨 120")
 	canteen.level = 1
 	lg.add_pile(Vector2i(3, 13), "food", 8)
 	_hours(t, 1)
-	_check(lg.store_amount(canteen.uid, "food") == 8, "식량 더미 → 가까운 식당")
+	_check(lg.store_amount(canteen.uid, "food") == 8, "식량 더미 → 가까운 하인 급식소")
 	var food_before: int = t.food
 	t.food -= 3
-	_check(lg.store_amount(canteen.uid, "food") == 5 and t.food == food_before - 3, "먹으면 식당 저장분부터 줄어듦")
+	_check(lg.store_amount(canteen.uid, "food") == 5 and t.food == food_before - 3, "먹으면 하인 급식소 저장분부터 줄어듦")
 	# 철거: 창고 안의 것은 그 자리 더미
 	var inside: int = lg.store_amount(yard.uid, "wood")
 	var piled: int = lg.piled("wood")
@@ -1550,7 +1552,7 @@ func _test_early_days() -> void:
 	t.check_todos()
 	_check(t.todos_done.has("d2_tax") and t.todos_done.has("d2_lodge"), "2일 할 일 끝")
 	t.advance_day()
-	# 3일: 하인 8. 식당 · 우물 · 교수대 (돌이 모자라면 바위 개간 안내)
+	# 3일: 하인 8. 하인 급식소 · 우물 · 교수대 (돌이 모자라면 바위 개간 안내)
 	t.residents = 8
 	t.start_day()
 	var cleared: int = 0
@@ -1560,7 +1562,7 @@ func _test_early_days() -> void:
 		t.clear(_first_rock(t))
 		_hours(t, 3)  # 일꾼이 바위를 캐서 (90분) 돌 5를 성으로 나름
 		cleared += 1
-	_check(t.place("canteen", _spot(t, "canteen")) and t.repair("ruin_well") and t.place("gallows", _spot(t, "gallows")), "3일: 식당 · 우물 · 교수대 모두 주문 (바위 개간 %d칸)" % cleared)
+	_check(t.place("canteen", _spot(t, "canteen")) and t.repair("ruin_well") and t.place("gallows", _spot(t, "gallows")), "3일: 하인 급식소 · 우물 · 교수대 모두 주문 (바위 개간 %d칸)" % cleared)
 	t.check_todos()
 	_check(["d3_canteen", "d3_well", "d3_gallows"].all(func(id: String) -> bool: return t.todos_done.has(id)), "3일 할 일 끝")
 
@@ -1571,3 +1573,130 @@ func _first_rock(t: TerritoryLogic) -> Vector2i:
 			if t.ground(Vector2i(x, y)) == "R" and not t.clear_orders.has("%d,%d" % [x, y]):
 				return Vector2i(x, y)
 	return Vector2i(-1, -1)
+
+
+# ── C-011 뱀파이어 건물 ───────────────────────────────
+
+func _test_vampire_buildings() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	t.stage = 3
+	var all: Array[BuildingData] = TerritoryLogic.buildable_list(3)
+	_check(all.all(func(d: BuildingData) -> bool: return not d.tooltip.is_empty()) and not all.any(func(d: BuildingData) -> bool: return d.castle_part),
+		"짓기 목록 건물 모두 툴팁 · 심문실(성 안)은 목록에 없음")
+	_check(TerritoryLogic.building_data("canteen").display_name == "하인 급식소" and TerritoryLogic.building_data("hospital").display_name == "사혈원"
+		and TerritoryLogic.building_data("school").display_name == "교리당", "이름: 하인 급식소 · 사혈원 · 교리당")
+	_check(t.place_block_reason("interrogation_room", Vector2i(2, 2)) != "", "심문실은 지도에 못 놓음")
+	# 유지비: 피 2를 못 내면 그날 꺼짐
+	var garden: Dictionary = _put_building(t, "blood_rose_garden", Vector2i(1, 1))
+	t.blood = 1
+	t.start_day()
+	_check(not t.is_on(garden) and t.efficiency(garden) == 0.0 and t.blood == 1, "장미 정원: 유지비 피 2를 못 내면 그날 꺼짐")
+	t.advance_day()
+	_check(int(t.items.get("black_rose", 0)) == 0, "꺼진 날은 검은 장미 없음")
+	t.blood = 10
+	t.start_day()
+	_check(t.is_on(garden) and t.blood == 8, "피가 있으면 06:00에 유지비 2를 내고 켜짐 (%d)" % t.blood)
+	t.advance_day()
+	_check(int(t.items.get("black_rose", 0)) == 1, "검은 장미 1/일")
+	t.items["black_rose"] = 2
+	t.blood = 10
+	_check(t.make_rose_potion() and int(t.items.get("rose_potion", 0)) == 1 and t.blood == 5 and int(t.items.get("black_rose", 0)) == 0, "장미 물약: 검은 장미 2 + 피 5")
+	_check(t.rose_potion_block_reason() != "", "장미가 없으면 못 만듦")
+	# 반경: 피의 분수 (성 가운데에 겹쳐 놓아 성에 사는 하인이 반경 안)
+	var p: Dictionary = t.book.people[0]
+	var fear_before: int = t.book.fear_of(p)
+	var fountain: Dictionary = _put_building(t, "blood_fountain", Vector2i(t.castle_center()) - Vector2i.ONE)
+	_check(t.book.fear_of(p) == mini(fear_before + 8, 100), "피의 분수 반경 8칸: 공포 +8 (%d → %d)" % [fear_before, t.book.fear_of(p)])
+	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "피의 분수" and r.value == -3), "피의 분수: 기분 −3")
+	p.traits.append("worshipper")
+	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "피의 분수 (숭배자)" and r.value == 10), "숭배자는 기분 +10")
+	p.traits.erase("worshipper")
+	t.buildings.erase(fountain)
+	# 안개 제단: 영지 전체 기분 −2 · 농장 −10%
+	var mist: Dictionary = _put_building(t, "mist_altar", Vector2i(14, 1))
+	var farm: Dictionary = _put_building(t, "farm", Vector2i(14, 4))
+	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "축축함" and r.value == -2) and is_equal_approx(t.efficiency(farm), 0.9),
+		"안개 제단: 하인 전체 기분 −2, 농장 효율 90%")
+	t.buildings.erase(mist)
+	t.buildings.erase(farm)
+	# 구울 우리: 상한 +5, 식사 0.5 (올림)
+	var cap: int = t.castle.ghoul_cap()
+	_check(t.castle.ghoul_meal(3) == 3, "구울 3명 식사 피 3")
+	_put_building(t, "ghoul_pen", Vector2i(1, 14))
+	_check(t.castle.ghoul_cap() == cap + 5 and t.castle.ghoul_meal(3) == 2, "구울 우리: 상한 +5, 구울 3명 식사 피 2 (0.5씩 올림)")
+	# 피 증류소: 일손 1명만, 피 10 → 진한 피 3
+	var still: Dictionary = _put_building(t, "blood_distillery", Vector2i(5, 14))
+	_check(t.book.max_hands(still) == 1, "증류소 일손 칸 1")
+	t.book.add_hand(still.uid)
+	_check(t.book.sent_hands(still.uid).size() == 1 and not t.book.add_hand(still.uid), "일손은 1명까지")
+	t.blood = 30
+	t.advance_day()
+	_check(int(t.items.get("thick_blood", 0)) == 3, "하루 피 10 → 진한 피 3 (%s)" % t.items)
+	# 심문실 (성 안): 비용은 바로, 다음 날부터
+	t.gold = 100
+	t.gain("iron", 5)
+	_check(t.castle.part_block_reason("interrogation_room") == "", "심문실 지을 수 있음")
+	t.castle.build_part("interrogation_room")
+	_check(not t.castle.has_part("interrogation_room") and t.gold == 50, "심문실: 금화 50 바로, 오늘은 아직")
+	t.day += 1
+	_check(t.castle.has_part("interrogation_room"), "다음 날 심문실 문을 엶")
+	_check(t.book.fear_of(p) >= 2 and t.aura_sources().any(func(s: Dictionary) -> bool: return s.id == "interrogation_room" and s.global), "심문실: 하인 전체 공포 +2 (밤마다 비명)")
+	t.castle.add_prisoner("bandit")
+	var prisoner: Dictionary = t.castle.prisoners[-1]
+	var intel: int = t.castle.intel
+	t.castle.prisoner_action(prisoner.id, "interrogate")
+	_check(t.castle.intel == intel + 2, "심문 1번에 정보 2")
+	_check(is_equal_approx(t.castle.persuade_chance(prisoner), minf(t.rules.persuade_base + t.fear * t.rules.persuade_per_fear + 0.2, 1.0)), "심문실: 설득 +20%")
+	# 핏빛 예배당: 숭배자 2명 · 공포 → 충성 · 아벨 충성 −5
+	while t.book.people.size() < 4:
+		t.book.add(t.book.make("migrant"))
+	for person in t.book.people:
+		person.traits.erase("worshipper")
+		person.traits.erase("pious")
+		person.fear = 50
+		person.loyalty = 30
+	t.companions["priest"] = {"loyalty": 50}
+	_put_building(t, "blood_chapel", Vector2i(9, 14))
+	var report: Array[String] = []
+	t._chapel_mass(report)
+	var worshippers: int = t.book.people.filter(func(q: Dictionary) -> bool: return q.traits.has("worshipper")).size()
+	_check(worshippers == 2 and t.book.people[0].fear == 45 and t.book.people[0].loyalty == 35 and int(t.companions.priest.loyalty) == 45,
+		"밤의 미사: 숭배자 2명, 공포 50 → 45 · 충성 +5, 아벨 충성 −5")
+	# 가면 무도회장: 연회 7일에 1번
+	_put_building(t, "masquerade_hall", Vector2i(14, 14))
+	t.blood = 40
+	t.gold = 200
+	t.castle.rival_tension = 15
+	t.hold_banquet()
+	_check(t.castle.rival_tension == 5 and t.blood == 10 and t.gold == 100 and int(t.companions.priest.loyalty) == 48, "연회: 피 30 · 금화 100 → 긴장도 −10, 동료 충성 +3")
+	_check(t.banquet_block_reason() != "", "연회는 7일에 1번")
+	# 저장
+	var copy := TerritoryLogic.from_dict(m, t.rules, t.to_dict())
+	_check(copy.castle.has_part("interrogation_room") and copy.last_banquet == t.last_banquet, "저장: 심문실 · 마지막 연회")
+
+
+func _test_vampire_run() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	var t: TerritoryLogic = run.territory
+	var o: Vector2i = t.map.legacy_offset
+	_put_building(t, "coffin_crypt", o + Vector2i(1, 1))
+	_put_building(t, "bat_roost", o + Vector2i(1, 4))
+	_check(t.kin_cap_bonus() == 1 and run.night_bonuses().has("lord_max_hp_10") and run.night_bonuses().has("bat_scout"), "관 안치소: 혈족 상한 +1 · 밤 보너스, 박쥐 둥지 정찰")
+	_check(t.upkeep_total() == 1, "유지비 합: 관 안치소 피 1")
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var lord_base: UnitData = load("res://data/units/lord.tres")
+	var lord: BattleUnit = BattleLogic.from_encounter(encounter, run).get_lord()
+	_check(lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "관 안치소: 영주 최대 HP +10%% (%d)" % lord.data.max_hp)
+	t.items["thick_blood"] = 1
+	t.items["rose_potion"] = 2
+	run.leave_territory()
+	run.depart()
+	_check(run.night_bonuses().has("hp_cost_minus_2") and run.night_bonuses().has("drain_plus_15") and not t.items.has("thick_blood") and int(t.items.rose_potion) == 1,
+		"출발 때 진한 피 · 장미 물약을 하나씩 마심 → 이 밤 보너스")
+	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 1)
+	t.castle.intel = 0
+	_check(run.reveal_intel(field) == 1, "박쥐 정찰: 정보가 없어도 숨은 곳 1곳 표시")
+	_check(run.card_slots("lord") == run.plan.card_slots, "혈족 회랑이 없으면 카드 칸 그대로")

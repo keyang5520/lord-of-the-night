@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cb3da")
 id = "hospital"
-display_name = "병원"
+display_name = "사혈원"
 size = Vector2i(3, 3)
 cost_gold = 20
 cost_wood = 20
@@ -17,6 +17,7 @@ fit_job = "priest"
 fit_companion = "아벨"
 effect_text = "부상 회복 2배. 하인 기분 +3"
 category = "support"
+tooltip = PackedStringArray("부상 회복 2배", "하인 건강 +3")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 3,

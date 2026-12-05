@@ -61,7 +61,7 @@ func _show_bundles() -> void:
 
 func _open_bundle(bundle: Dictionary) -> void:
 	var who: String = _run.roster()[bundle.unit_id].display_name
-	var slots: String = "%d/%d칸" % [_run.cards_of(bundle.unit_id).size(), _run.plan.card_slots]
+	var slots: String = "%d/%d칸" % [_run.cards_of(bundle.unit_id).size(), _run.card_slots(bundle.unit_id)]
 	_clear("%s — %s 배운다 (%s)" % [bundle.label, BattleTypes.josa(who, "이", "가"), slots])
 	for card: SkillData in bundle.cards:
 		var button: Button = _add_choice(_card_text(card), card.description, _pick.bind(bundle.unit_id, card))
@@ -159,7 +159,7 @@ func _refresh_party() -> void:
 			learned.append(RunState.load_card(card_id).display_name)
 		var line := Label.new()
 		var lv: int = _run.levels.get(unit_id, 1)
-		line.text = "%s Lv%d (경험치 %d/%d)  고유: %s\n    카드 %d/%d: %s" % [data.display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(uniques), learned.size(), _run.plan.card_slots,
+		line.text = "%s Lv%d (경험치 %d/%d)  고유: %s\n    카드 %d/%d: %s" % [data.display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(uniques), learned.size(), _run.card_slots(unit_id),
 			", ".join(learned) if not learned.is_empty() else "—"]
 		line.add_theme_font_size_override("font_size", 14)
 		_party_box.add_child(line)

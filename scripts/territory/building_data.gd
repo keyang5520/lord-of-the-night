@@ -30,8 +30,26 @@ extends Resource
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""
-## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 식당 {food: [60, 120, 200]})
+## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 하인 급식소 {food: [60, 120, 200]})
 @export var storage: Dictionary = {}
+## 성 안 시설 (심문실, C-011): 지도에 안 놓고 성 창에서 지음
+@export var castle_part: bool = false
+
+@export_group("뱀파이어 건물 (C-011)")
+## 매일 06:00 피 유지비 (모자라면 그날 꺼짐). upkeep_kin = 혈족 1명당 더 (혈족 회랑)
+@export var upkeep_blood: int = 0
+@export var upkeep_kin: int = 0
+## 주변 하인 기분·공포 (aura_text가 있을 때만). 반경 0 = 영지 전체 하인
+@export var aura_radius: float = 0.0
+@export var aura_mood: int = 0
+@export var aura_fear: int = 0
+@export var aura_text: String = ""
+## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
+@export var night_bonus: String = ""
+## 일손 칸 최대 (0 = 규칙 기본값 hands_per_building)
+@export var max_hands: int = 0
+## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
+@export var tooltip: PackedStringArray = []
 
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3
@@ -45,6 +63,10 @@ extends Resource
 ## 건설비: {gold, wood, stone, iron, blood} (0인 것도 포함)
 func cost() -> Dictionary:
 	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood}
+
+
+func has_aura() -> bool:
+	return aura_text != ""
 
 
 ## 이 레벨에서 이 자원을 몇 칸 보관하나 (0 = 보관 안 함). 레벨이 표보다 높으면 마지막 값

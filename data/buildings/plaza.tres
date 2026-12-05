@@ -12,6 +12,7 @@ cost_stone = 30
 unlock_stage = 2
 effect_text = "행복 +10 (한 번만). 반경 8칸 집 기분 +5. 공포 -5"
 category = "support"
+tooltip = PackedStringArray("행복 +10 (한 번만) · 공포 −5", "반경 8칸 집 기분 +5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 2,
