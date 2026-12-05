@@ -43,6 +43,7 @@ func _init() -> void:
 	_run("C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장", _test_big_map)
 	_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)
 	_run("C-011: 관 안치소 · 준비물 · 박쥐 정찰 (런)", _test_vampire_run)
+	_run("C-012: 하인 걷기 보간 (칸 사이를 같은 속도로)", _test_smooth_agents)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1700,3 +1701,38 @@ func _test_vampire_run() -> void:
 	t.castle.intel = 0
 	_check(run.reveal_intel(field) == 1, "박쥐 정찰: 정보가 없어도 숨은 곳 1곳 표시")
 	_check(run.card_slots("lord") == run.plan.card_slots, "혈족 회랑이 없으면 카드 칸 그대로")
+
+
+## C-012: 그림 자리는 칸 사이를 같은 속도로 미끄러지고, 분이 끝나면 로직 칸과 딱 맞음 (로직은 그대로)
+func _test_smooth_agents() -> void:
+	var t := _flat()
+	var lg: Logistics = t.logistics
+	var path: Array[Vector2i] = [Vector2i(6, 5), Vector2i(7, 6), Vector2i(8, 6), Vector2i(9, 6)]
+	var a: Dictionary = {"key": "test", "cell": Vector2i(5, 5), "path": path, "carry_n": 0, "step": 0.0, "step_cost": 0.0}
+	lg._next_step(a)
+	var start: Vector2 = lg.draw_pos(a, 0.0)
+	_check(start == Vector2(5.5, 5.5), "0분: 지금 칸 가운데 (%s)" % start)
+	var half: Vector2 = lg.draw_pos(a, 0.5)
+	var full: Vector2 = lg.draw_pos(a, 1.0)
+	_check(half.distance_to(start) > 0.01 and half.distance_to(full) > 0.01, "반 분: 칸 사이 (%s)" % half)
+	# 1분을 실제로 걸으면 그 자리가 frac=1 자리와 같음 (분이 바뀔 때 튀지 않음)
+	var b: Dictionary = a.duplicate(true)
+	lg._move(b)
+	var after: Vector2 = lg.draw_pos(b, 0.0)
+	_check(after.distance_to(full) < 0.001, "1분 뒤 로직 자리 = 보간 끝 자리 (%s · %s)" % [after, full])
+	# 같은 속도: 프레임마다 움직인 거리가 고름 (대각선 칸 포함 — 1분에 3칸 넘게 가도록 빠르게)
+	var walk_was: float = t.rules.walk_minutes
+	t.rules.walk_minutes = 0.25
+	var steps: Array[float] = []
+	var prev: Vector2 = start
+	for i in range(1, 101):
+		var p: Vector2 = lg.draw_pos(a, i / 100.0)
+		steps.append(p.distance_to(prev))
+		prev = p
+	_check(prev.distance_to(Vector2(8.5, 6.5)) < 0.01 or prev.x > 8.0, "빠르게 하면 대각선 칸을 지나감 (%s)" % prev)
+	_check(steps.max() - steps.min() < steps.max() * 0.1, "대각선도 같은 속도 (한 조각 %.3f ~ %.3f)" % [steps.min(), steps.max()])
+	t.rules.walk_minutes = walk_was
+	# 짐을 지면 느림 (규칙 그대로)
+	var c: Dictionary = a.duplicate(true)
+	c.carry_n = 1
+	_check(lg.draw_pos(c, 1.0).distance_to(start) < full.distance_to(start), "짐을 지면 1분에 덜 감")

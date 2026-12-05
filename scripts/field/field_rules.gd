@@ -48,5 +48,8 @@ extends Resource
 @export var tower_minutes: int = 30
 
 @export_group("이동")
-## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용
+## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
+## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로
 @export var player_step_seconds: float = 0.18
+## 카메라가 보이는 영주 자리를 따라가는 늦음 (초, C-012)
+@export var camera_follow_seconds: float = 0.1

@@ -159,17 +159,25 @@ func try_move(dir: Vector2i) -> bool:
 	if returned or is_waiting_battle() or dir == Vector2i.ZERO:
 		return false
 	facing = dir
-	var target: Vector2i = player + dir
-	if not can_walk(target) or enemy_at(target) != null:
+	if not can_step(dir):
 		changed.emit()
 		return false
-	if dir.x != 0 and dir.y != 0 and (not can_walk(player + Vector2i(dir.x, 0)) or not can_walk(player + Vector2i(0, dir.y))):
-		changed.emit()
-		return false
-	player = target
+	player = player + dir
 	_spend(rules.minutes_per_tile)
 	_check_brush()
 	changed.emit()
+	return true
+
+
+## 이 방향으로 한 칸 갈 수 있나 (움직이지 않음). 화면이 걷기 시작 전에 물어봄 → 막혔으면 방향만 돌림 (C-012)
+func can_step(dir: Vector2i) -> bool:
+	if returned or is_waiting_battle() or dir == Vector2i.ZERO:
+		return false
+	var target: Vector2i = player + dir
+	if not can_walk(target) or enemy_at(target) != null:
+		return false
+	if dir.x != 0 and dir.y != 0 and (not can_walk(player + Vector2i(dir.x, 0)) or not can_walk(player + Vector2i(0, dir.y))):
+		return false
 	return true
 
 

@@ -2712,15 +2712,12 @@ class PeopleLayer extends Control:
 		"food": Color(0.85, 0.75, 0.3), "herb": Color(0.4, 0.75, 0.35), "mushroom": Color(0.7, 0.45, 0.6), "hide": Color(0.7, 0.55, 0.4)}
 	var scene: Node
 	var _time: float = 0.0
-	var _delta: float = 0.0
 	## 마지막으로 그린 자리: "p:<id>" · "g:<id>" → 화면 좌표
 	var _spots: Dictionary = {}
-	## 부드럽게 걷기: 열쇠 → 지금 그린 칸 좌표 (로직은 1분에 한 번 움직이므로 그 사이를 이어 줌)
-	var _shown: Dictionary = {}
+
 
 	func _process(delta: float) -> void:
 		_time += delta
-		_delta = delta
 		queue_redraw()
 
 	## 이 자리의 하인·구울 ("" = 없음). 몸 가운데에서 가까운 사람
@@ -2734,13 +2731,19 @@ class PeopleLayer extends Control:
 				best = key
 		return best
 
-	## 로직 자리로 부드럽게 다가감 (멀면 바로)
-	func _smooth(key: String, target: Vector2) -> Vector2:
-		var now: Vector2 = _shown.get(key, target)
-		var speed: float = maxf(float(scene._speed), 0.0) * 2.0 + 0.5
-		now = target if now.distance_to(target) > 3.0 else now.move_toward(target, _delta * speed)
-		_shown[key] = now
-		return now
+	## 지금 분이 얼마나 지났나 (0~1): 낮 시계(_minute, 실수) − 로직이 돈 분. 일시정지면 그대로, 2배속이면 2배로 흐름 (C-012)
+	func _frac() -> float:
+		return clampf(scene._minute - TerritoryHud.DAY_START - scene._t.minute, 0.0, 1.0)
+
+	## 칸 사이를 같은 속도로 미끄러지는 자리 (로직 칸은 그대로, 그림만 보간, C-012)
+	func _walk_pos(agent: Dictionary) -> Vector2:
+		return scene._t.logistics.draw_pos(agent, _frac())
+
+	## 걸을 때 위아래로 통통 (화면 픽셀, 쉬면 0)
+	func _bob(agent: Dictionary, salt: int, cs: float) -> Vector2:
+		if agent.is_empty() or not scene._t.logistics.is_walking(agent) or scene._speed <= 0 or scene._day_done:
+			return Vector2.ZERO
+		return Vector2(0, -absf(sin(_time * 9.0 + salt)) * cs * 0.08)
 
 	func _draw() -> void:
 		var t: TerritoryLogic = scene._t
@@ -2757,12 +2760,11 @@ class PeopleLayer extends Control:
 			var agent: Dictionary = lg.agents.get(key, {})
 			var at: Vector2
 			if not agent.is_empty():
-				at = _smooth(key, lg.draw_pos(agent))
+				at = _walk_pos(agent)
 			else:  # 낮에 일 안 함 (밤 근무·쉬기·쓰러짐·일자리 없음): 집 앞
 				var home: Vector2 = gate if p.home == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
-				_shown.erase(key)
-			var pos: Vector2 = grid.cell_to_screen(at)  # 발 자리
+			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, p.id, cs)  # 발 자리
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
 			if p.satiety <= 0:
 				color = Color(0.5, 0.5, 0.5)
@@ -2779,8 +2781,8 @@ class PeopleLayer extends Control:
 		for g in book.ghouls:
 			var key: String = "g:%d" % g.id
 			var agent: Dictionary = lg.agents.get(key, {})
-			var at: Vector2 = _smooth(key, lg.draw_pos(agent)) if not agent.is_empty() else gate + Vector2(1.2 + 0.3 * (g.id % 3), 0.2)
-			var pos: Vector2 = grid.cell_to_screen(at)
+			var at: Vector2 = _walk_pos(agent) if not agent.is_empty() else gate + Vector2(1.2 + 0.3 * (g.id % 3), 0.2)
+			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, g.id * 7, cs)
 			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at)
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)

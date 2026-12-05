@@ -454,12 +454,33 @@ func _move(a: Dictionary) -> bool:
 	return a.path.is_empty()
 
 
-## 지도에 그릴 자리 (칸 좌표, 가운데 = +0.5)
-func draw_pos(a: Dictionary) -> Vector2:
-	var at := Vector2(a.cell) + Vector2(0.5, 0.5)
-	if not a.path.is_empty() and a.step_cost > 0.0:
-		at = at.lerp(Vector2(a.path[0]) + Vector2(0.5, 0.5), 1.0 - a.step / a.step_cost)
-	return at
+## 지도에 그릴 자리 (칸 좌표, 가운데 = +0.5). frac = 지금 분이 얼마나 지났나 (0~1, C-012):
+## 로직은 1분에 한 번 움직이므로, 그 사이는 다음 분에 갈 만큼을 미리 따라가 칸 사이를 같은 속도로 미끄러짐
+func draw_pos(a: Dictionary, frac: float = 0.0) -> Vector2:
+	var half := Vector2(0.5, 0.5)
+	var from := Vector2(a.cell)
+	if a.path.is_empty() or a.step_cost <= 0.0:
+		return from + half
+	var per_cell: float = _rules().carry_walk_minutes if a.carry_n > 0 else _rules().walk_minutes
+	var budget: float = clampf(frac, 0.0, 1.0) / maxf(per_cell, 0.01)
+	var step: float = a.step
+	var cost: float = a.step_cost
+	for i in a.path.size():
+		var to := Vector2(a.path[i])
+		if budget < step:
+			return from.lerp(to, 1.0 - (step - budget) / cost) + half
+		budget -= step
+		from = to
+		if i + 1 < a.path.size():
+			var d: Vector2i = a.path[i + 1] - a.path[i]
+			cost = 1.4142 if d.x != 0 and d.y != 0 else 1.0
+			step = cost
+	return from + half
+
+
+## 걷는 중인가 (그림: 통통 흔들림)
+func is_walking(a: Dictionary) -> bool:
+	return not a.path.is_empty() and a.step_cost > 0.0
 
 
 # ── 하인 ──────────────────────────────────────────────

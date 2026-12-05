@@ -41,7 +41,18 @@ var _loot_label: Label
 var _party_label: Label
 var _log: RichTextLabel
 var _hint: Label
-var _step_timer: float = 0.0
+## 걷기 (C-012): 로직 칸(_field.player)은 다음 칸에 도착한 순간 바뀌고, 그 사이는 그림만 미끄러짐
+## _walk_dir = 지금 걷는 방향 (ZERO면 서 있음) · _walk_t = 0~1 · _walk_from = 출발 칸 (순간 이동하면 걷기 취소)
+var _walk_dir: Vector2i = Vector2i.ZERO
+var _walk_t: float = 0.0
+var _walk_from: Vector2i = Vector2i.ZERO
+## 화면에 보이는 영주 자리 (칸 좌표, 실수) · 걸은 시간 (통통 흔들림)
+var _lord_pos: Vector2 = Vector2.ZERO
+var _bob_time: float = 0.0
+## 걷는 도중에 누른 것: 지금 칸에 도착한 뒤 처리 (새 클릭 칸 · 조사)
+var _pending_click: Vector2i = Vector2i(-1, -1)
+var _pending_interact: bool = false
+var _camera_ready: bool = false
 ## 마우스로 정한 길 (칸 목록)과 도착하면 할 일 ("interact" / "")
 var _auto_path: Array[Vector2i] = []
 var _auto_action: String = ""
@@ -102,22 +113,14 @@ func _process(delta: float) -> void:
 	if _field.lord_hp_cost_pct > 0:
 		_run.spend_lord_hp_pct(_field.lord_hp_cost_pct)
 		_field.lord_hp_cost_pct = 0
-	_step_timer -= delta
-	if _step_timer <= 0.0 and not _field.is_waiting_battle():
-		var dir := Vector2i(
-			int(Input.is_action_pressed("move_right")) - int(Input.is_action_pressed("move_left")),
-			int(Input.is_action_pressed("move_down")) - int(Input.is_action_pressed("move_up")))
-		if dir != Vector2i.ZERO:
-			_auto_path.clear()
-			_field.try_move(_screen_dir_to_map(dir))
-			_step_timer = _field.rules.player_step_seconds
-		elif not _auto_path.is_empty():
-			_follow_auto_path()
-			_step_timer = _field.rules.player_step_seconds
+	_walk(delta)
 	_check_sun()
 	if _field.returned and not _leaving:
 		_end_night()
-	_camera.position = _to_screen(_field.player)
+	# 카메라: 보이는 영주 자리를 0.1초쯤 늦게 따라감 (처음엔 바로)
+	var target: Vector2 = _to_screen_f(_lord_pos)
+	_camera.position = target if not _camera_ready else _camera.position.lerp(target, 1.0 - exp(-delta / _field.rules.camera_follow_seconds))
+	_camera_ready = true
 	queue_redraw()
 	_refresh_hud()
 
@@ -132,7 +135,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("interact"):
 		_auto_path.clear()
-		_do_interact()
+		if _walk_dir != Vector2i.ZERO:
+			_pending_interact = true  # 지금 칸에 도착한 뒤
+		else:
+			_do_interact()
 	elif event.is_action_pressed("ability_1"):
 		_use_ability(1)
 	elif event.is_action_pressed("ability_2"):
@@ -218,8 +224,13 @@ func _screen_dir_to_map(dir: Vector2i) -> Vector2i:
 	return dir
 
 
-## 땅 클릭 → 걸어가기. 지점이나 보스를 클릭하면 걸어가서 조사 (보스면 전투)
+## 땅 클릭 → 걸어가기. 지점이나 보스를 클릭하면 걸어가서 조사 (보스면 전투).
+## 걷는 도중이면 지금 가던 칸에 도착한 뒤 새 길로 (C-012)
 func _click(tile: Vector2i) -> void:
+	if _walk_dir != Vector2i.ZERO:
+		_pending_click = tile
+		_auto_path.clear()
+		return
 	_auto_action = ""
 	_auto_target = tile
 	if _field.enemy_at(tile) != null or not _field.point_at(tile).is_empty():
@@ -232,14 +243,84 @@ func _click(tile: Vector2i) -> void:
 		_face_and_act(tile)
 
 
-func _follow_auto_path() -> void:
-	var next: Vector2i = _auto_path[0]
-	if not _field.try_move(next - _field.player):
+# ── 걷기 (C-012) ──────────────────────────────────────
+
+## 한 칸 걸리는 실제 시간: 대각선은 거리 √2만큼 (밤 시간은 칸당 그대로)
+func _step_seconds(dir: Vector2i) -> float:
+	return _field.rules.player_step_seconds * (1.4142 if dir.x != 0 and dir.y != 0 else 1.0)
+
+
+## 이번 프레임만큼 걷기. 도착하면 남은 시간으로 바로 다음 칸 → 키를 누르고 있으면 멈춤 없이 이어 걸음
+func _walk(delta: float) -> void:
+	if _walk_dir != Vector2i.ZERO and _field.player != _walk_from:
+		_walk_dir = Vector2i.ZERO  # 걷는 사이 순간 이동 (박쥐 탑 등): 걷기 취소
+	var left: float = delta
+	for i in 4:
+		if left <= 0.0 or _field.is_waiting_battle() or _field.returned:
+			break
+		if _walk_dir == Vector2i.ZERO and not _start_step():
+			break
+		var need: float = (1.0 - _walk_t) * _step_seconds(_walk_dir)
+		if left < need:
+			_walk_t += left / _step_seconds(_walk_dir)
+			left = 0.0
+		else:
+			left -= need
+			_arrive()
+	if _walk_dir != Vector2i.ZERO:
+		_bob_time += delta
+		_lord_pos = Vector2(_field.player) + Vector2(_walk_dir) * _walk_t
+	else:
+		_bob_time = 0.0
+		_lord_pos = Vector2(_field.player)
+
+
+## 다음 칸으로 출발: 방향 키가 먼저, 없으면 클릭한 길. 막혔으면 방향만 돌리고 안 움직임
+func _start_step() -> bool:
+	var keys := Vector2i(
+		int(Input.is_action_pressed("move_right")) - int(Input.is_action_pressed("move_left")),
+		int(Input.is_action_pressed("move_down")) - int(Input.is_action_pressed("move_up")))
+	var dir: Vector2i = Vector2i.ZERO
+	if keys != Vector2i.ZERO:
+		_auto_path.clear()
+		_pending_click = Vector2i(-1, -1)
+		dir = _screen_dir_to_map(keys)
+	else:
+		if _pending_click.x >= 0:
+			var tile: Vector2i = _pending_click
+			_pending_click = Vector2i(-1, -1)
+			_click(tile)
+		if _auto_path.is_empty():
+			return false
+		dir = _auto_path[0] - _field.player
+	if not _field.can_step(dir):
+		if _field.facing != dir and dir != Vector2i.ZERO and absi(dir.x) <= 1 and absi(dir.y) <= 1:
+			_field.facing = dir
+			_field.changed.emit()
+		_auto_path.clear()
+		return false
+	_field.facing = dir
+	_walk_dir = dir
+	_walk_from = _field.player
+	_walk_t = 0.0
+	return true
+
+
+## 다음 칸에 도착: 이때 로직 칸이 바뀜 (밤 시간 · 풀숲 세기 · 조우)
+func _arrive() -> void:
+	var dir: Vector2i = _walk_dir
+	_walk_dir = Vector2i.ZERO
+	_walk_t = 0.0
+	if not _field.try_move(dir):
 		_auto_path.clear()
 		return
-	_auto_path.pop_front()
-	if _auto_path.is_empty() and _auto_action != "" and not _field.is_waiting_battle():
-		_face_and_act(_auto_target)
+	if not _auto_path.is_empty() and _auto_path[0] == _field.player:
+		_auto_path.pop_front()
+		if _auto_path.is_empty() and _auto_action != "" and not _field.is_waiting_battle():
+			_face_and_act(_auto_target)
+	if _pending_interact and not _field.is_waiting_battle():
+		_pending_interact = false
+		_do_interact()
 
 
 func _face_and_act(target: Vector2i) -> void:
@@ -418,7 +499,9 @@ func _draw_enemy(enemy: FieldEnemy) -> void:
 
 
 func _draw_player() -> void:
-	var center: Vector2 = _to_screen(_field.player) - Vector2(0, 10)
+	# 보이는 자리 (칸 사이를 미끄러짐) + 걸을 때 위아래 1~2픽셀 통통 (C-012)
+	var bob: float = -absf(sin(_bob_time * PI / _field.rules.player_step_seconds)) * 2.0
+	var center: Vector2 = _to_screen_f(_lord_pos) - Vector2(0, 10 - bob)
 	# 어둠 걸음 중에는 반투명 (수풀 조우 없음)
 	var alpha: float = 0.35 if _field.dark_walk_timer > 0.0 else 1.0
 	if _field.scent_active():
