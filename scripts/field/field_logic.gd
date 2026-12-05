@@ -18,8 +18,6 @@ signal changed
 signal battle_requested(request: Dictionary)
 ## 조사해서 동료가 합류함 (act1-tutorial.md 1일 밤 볼크). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
-## 마녀의 집에 들어감 (C-016): 화면이 마녀 창을 엶
-signal witch_visit
 
 ## 전투 시작 방식 (field-play.md 3-2). AMBUSH(기습 성공)는 필드에서 더 안 생기지만 전투 쪽 기능이라 남겨 둠
 enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
@@ -118,7 +116,7 @@ func _spawn_boss(boss: Dictionary) -> void:
 	enemies.append(enemy)
 
 
-## 마녀를 붙임 (C-016): 「마녀의 부탁」 2단계면 묘지에 그 무리가 나옴
+## 마녀를 붙임 (C-016): 「마녀의 부탁」 1단계면 책장 지점, 2단계면 묘지에 그 무리가 나옴. 마녀의 집은 영지 보라 늪으로 옮김 (C-018)
 func attach_witch(p_witch: WitchLogic, stage: int) -> void:
 	witch = p_witch
 	territory_stage = stage
@@ -127,19 +125,6 @@ func attach_witch(p_witch: WitchLogic, stage: int) -> void:
 	for boss in map.bosses:
 		if int(boss.get("witch_step", 0)) == witch.chain_step and _zone_open(_zone_by_id(boss.zone)) and enemies.all(func(e: FieldEnemy) -> bool: return e.id != boss.id):
 			_spawn_boss(boss)
-
-
-## 마녀의 집 지점 (없으면 {})
-func witch_point() -> Dictionary:
-	return _point_by_kind("witch")
-
-
-## 마녀 집 둘레(safe_radius 칸)는 수풀 조우 없음. 늪 구역이 열려야
-func near_witch(pos: Vector2i) -> bool:
-	var point: Dictionary = witch_point()
-	if point.is_empty() or witch == null or not _zone_open(map.zone_at(point.pos)):
-		return false
-	return _chebyshev(pos, point.pos) <= witch.rules.safe_radius
 
 
 # ── 조회 ──────────────────────────────────────────────
@@ -176,8 +161,7 @@ func point_at(pos: Vector2i) -> Dictionary:
 			continue
 		if point.kind == "hidden" and not revealed.has(point.id):
 			continue
-		if point.kind == "witch" and witch == null:
-			continue
+
 		if point.kind == "witch_page" and (witch == null or not witch.pages_active(territory_stage) or witch.chain_pages.has(point.id)):
 			continue
 		return point
@@ -297,8 +281,7 @@ func interact_options() -> Array[Dictionary]:
 			var ready: bool = party_ids.has(point.companion)
 			options.append({"id": "ability", "label": "%s: %s" % [who, point.label], "enabled": ready,
 				"reason": "" if ready else "%s 파티에 있어야 함" % BattleTypes.josa(who, "이", "가")})
-		"witch":
-			options.append({"id": "witch", "label": "마녀의 집에 들어간다", "enabled": true, "reason": ""})
+
 		_:
 			options.append({"id": "", "label": "조사", "enabled": true, "reason": ""})
 	return options
@@ -351,9 +334,6 @@ func interact(option: String = "") -> String:
 					text = point.get("text", "")
 			else:
 				text = _use_companion_point(point)
-		"witch":
-			witch_visit.emit()
-			text = ""
 		"witch_page":
 			witch.take_page(point.id)
 			text = "찢어진 책장을 주웠다. (%d/%d) 마녀의 글씨다." % [witch.chain_pages.size(), witch.rules.chain_pages]
@@ -645,8 +625,8 @@ func _check_brush() -> void:
 	if day == rules.tutorial_night and not _brush_hinted:
 		_brush_hinted = true
 		message.emit("세바스(환청): 풀이 무성한 곳엔 뭔가 숨어 있습니다. 배가 고프시면 들어가시고, 급하시면 돌아가시죠.")
-	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음). 안개 향·마녀 집 둘레도 (C-016)
-	if dark_walk_timer > 0.0 or fog_minutes > 0 or near_witch(player):
+	# 어둠 걸음: 그동안은 수풀이 조용하다 (걸음 수도 세지 않음). 안개 향도 (C-016)
+	if dark_walk_timer > 0.0 or fog_minutes > 0:
 		return
 	_brush_steps += 1
 	if _brush_steps % rules.brush_steps != 0 or rng.randf() >= rules.brush_chance:

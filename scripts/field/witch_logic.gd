@@ -1,19 +1,20 @@
 class_name WitchLogic
 extends RefCounted
-## 마녀의 집 (C-016): 친분 · 밤마다 바뀌는 상점 · 의뢰 1개 · 「마녀의 부탁」 3단계. 화면 없이 테스트할 수 있는 상태만.
-## 돈·물건을 옮기는 일(영지 금화·피, 필드 전리품)은 RunState.witch_* 가 한다. 저장은 RunState가 to_dict()로.
+## 마녀의 집 (C-016, C-018부터 영지 보라 늪): 친분 · 매일 06:00에 바뀌는 상점 · 의뢰 1개 · 「마녀의 부탁」 3단계. 화면 없이 테스트할 수 있는 상태만.
+## 돈·물건을 옮기는 일(영지 금화·피·창고·소지품)은 RunState.witch_* 가 한다. 저장은 RunState가 to_dict()로.
+## day = 영지의 날 (N일 낮 → 그다음이 N+1일 밤). 사냥 의뢰의 기한 "다음 날"은 받은 뒤 첫 사냥 밤에 잡고 그 새벽에 넘김
 
 var rules: WitchRules
 var friendship: int = 0
-## 상점: 이 밤(day)의 물건 [{item, gold, blood, slot, left, ready, name}]
+## 상점: 이 날(day)의 물건 [{item, gold, blood, slot, left, ready, name}]
 var stock_day: int = -1
 var stock: Array[Dictionary] = []
-## 오늘 밤 받을 수 있는 의뢰 (없으면 {}) · 받은 의뢰 (없으면 {})
+## 오늘 받을 수 있는 의뢰 (없으면 {}) · 받은 의뢰 (없으면 {})
 ## 받은 의뢰: {id, kind, item, enemy, need, have, deadline, rewards, text, chain}
 var offer_day: int = -1
 var offer: Dictionary = {}
 var quest: Dictionary = {}
-## 이 날 밤부터 새 의뢰 (끝낸 다음 밤)
+## 이 날부터 새 의뢰 (끝낸 다음 날 06:00)
 var next_quest_day: int = 0
 ## 마녀의 부탁: 0 아직 · 1~3 진행 단계 · 4 끝
 var chain_step: int = 0
@@ -47,8 +48,8 @@ func add_friendship(amount: int) -> void:
 
 # ── 밤마다 ────────────────────────────────────────────
 
-## 마녀의 집에 들어갈 때마다 부름: 기한 넘긴 의뢰 실패 · 이 밤 상점 · 이 밤 의뢰. 실패했으면 그 문장
-func open_night(day: int, rng: RandomNumberGenerator) -> String:
+## 마녀의 집에 들어갈 때마다 부름: 기한 넘긴 의뢰 실패 · 오늘 상점 · 오늘 의뢰. 실패했으면 그 문장
+func open_day(day: int, rng: RandomNumberGenerator) -> String:
 	var text: String = expire(day)
 	if stock_day != day:
 		_make_stock(rng)
@@ -59,7 +60,7 @@ func open_night(day: int, rng: RandomNumberGenerator) -> String:
 	return text
 
 
-## 단골 칸 · 밤의 벗 칸은 친분이 오르면 그 밤에도 바로 보이게: 상점을 볼 때 열린 칸만
+## 단골 칸 · 밤의 벗 칸은 친분이 오르면 그날에도 바로 보이게: 상점을 볼 때 열린 칸만
 func visible_stock() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for entry in stock:
@@ -98,7 +99,7 @@ func _slot(entry: Dictionary, need_tier: int) -> Dictionary:
 		"left": rules.stock_per_slot, "ready": entry.get("ready", true), "name": entry.get("name", "")}
 
 
-## 기한(deadline 밤)을 넘긴 의뢰는 실패: 친분 −5, 다음 밤 새 의뢰
+## 기한(deadline 날)을 넘긴 의뢰는 실패: 친분 −5, 다음 날 새 의뢰
 func expire(day: int) -> String:
 	if quest.is_empty() or quest.get("chain", false) or day <= int(quest.deadline):
 		return ""
@@ -170,7 +171,7 @@ func note_victory(enemy_ids: Array) -> void:
 			quest.have = int(quest.have) + enemy_ids.count(quest.enemy)
 
 
-## 오늘 밤 필드에 보일 것: 책장 지점 · 묘지 보스
+## 사냥 밤 필드에 보일 것: 책장 지점 · 묘지 보스 (마녀의 부탁 1 · 2단계는 그대로 필드에서)
 func pages_active(territory_stage: int) -> bool:
 	return chain_step == 1 and not quest.is_empty() and territory_stage >= rules.chain_page_stage
 
@@ -202,14 +203,14 @@ func is_ready(holding: int) -> bool:
 	return not quest.is_empty() and progress(holding) >= int(quest.need)
 
 
-## 밤 화면 오른쪽 위 한 줄 ("마녀: 약초 3/5")
+## 화면 한 줄 ("마녀: 약초 3/5")
 func progress_text(holding: int) -> String:
 	if quest.is_empty():
 		return ""
 	return "마녀: %s %d/%d" % [quest.text, mini(progress(holding), int(quest.need)), int(quest.need)]
 
 
-## 의뢰 끝: 친분 +10, 다음 밤 새 의뢰. 마녀의 부탁은 다음 단계로 (3단계 끝이면 친분 최대)
+## 의뢰 끝: 친분 +10, 다음 날 새 의뢰. 마녀의 부탁은 다음 단계로 (3단계 끝이면 친분 최대)
 func complete(day: int) -> void:
 	var chain: bool = quest.get("chain", false)
 	quest = {}

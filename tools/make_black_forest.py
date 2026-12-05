@@ -76,13 +76,6 @@ path([(21, 8), (8, 8), (8, 5)], width=3)
 path([(11, 12), (11, 9)], width=3)
 fill(3, 1, 9, 6, '.')
 fill(5, 2, 7, 3, '#')               # 탑
-# 서쪽 끝: 마녀의 늪 (C-016). 예배당과 묘지 야영지 사이, 서쪽 먼 길(x 3~5)에서 나무 다리로 들어가는 늪 공터
-fill(6, 24, 17, 27, '~')            # 늪물
-fill(8, 24, 16, 27, '.')            # 공터
-fill(6, 26, 7, 26, '=')             # 늪 나무 다리
-fill(11, 24, 13, 25, '#')           # 마녀의 집 (문은 아래 (12, 26))
-grid[27][9] = '~'
-grid[24][16] = '~'
 
 # ── 풀숲 (2026-12-04: 순찰 적을 없애고 구역마다 풀숲 조우로) ─────────
 # 지점(채집·줍기)이 풀숲 안에 있으면 그걸 줍기 위해 풀숲을 지나가야 한다. 동료 능력 지점·박쥐 지점은 피함
@@ -130,8 +123,6 @@ zones = [
     dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4,
          encounters='wolf|wolf'),
     dict(id='field_road', name='들판 가는 길', rect=(52, 28, 8, 7), enemy_level=1, unlock_day=9, encounters=''),
-    # C-016: 3일 밤에 열림 (예배당과 같이). 집 둘레 6칸은 수풀 조우 없음 (witch.tres safe_radius)
-    dict(id='witch_swamp', name='마녀의 늪', rect=(6, 24, 12, 4), enemy_level=3, unlock_day=3, encounters=''),
 ]
 
 # ── 지점 (field-map-01.md 4장) ─────────────────────────
@@ -175,9 +166,7 @@ points += [
          companion='mage', label='마법 장벽 해제', effect='none', text='빛나는 문양이 지하로 가는 길을 막고 있다. (3단계 이후)'),
 ]
 
-# 마녀의 집 (C-016): 문 앞에서 조사 → 상점 · 의뢰 · 이야기
-points.append(dict(id='witch_hut', kind='witch', pos=(12, 26), item='', amount=0, minutes=0, once=False))
-# 마녀의 부탁 1단계 「잃어버린 책장」: 예배당 마당 (부탁을 받고 영지 2단계부터 보임)
+# 마녀의 부탁 1단계 「잃어버린 책장」: 예배당 마당 (부탁을 받고 영지 2단계부터 보임). 마녀의 집은 영지 보라 늪으로 옮김 (C-018)
 for i, pos in enumerate([(5, 16), (17, 16), (8, 18)]):
     points.append(dict(id='witch_page_%d' % i, kind='witch_page', pos=pos, item='', amount=0, minutes=0, once=False))
 

@@ -346,6 +346,8 @@ func _run() -> void:
 	await _press(lord_gear)
 	await process_frame
 	var wear: Button = _find_button(scene._side, "  ▸ 철 칼 끼기")
+	if wear == null:  # 대장간 대성공이면 「명품 철 칼」
+		wear = _find_button(scene._side, "  ▸ 명품 철 칼 끼기")
 	await _press(wear)
 	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "「영주 장비」 → 「철 칼 끼기」 클릭 → 장착")
 
@@ -368,6 +370,9 @@ func _run() -> void:
 	await process_frame
 	_check(scene._side_view == "residents", "성 → 「하인 목록」")
 	var first: Dictionary = scene._t.book.people[0]
+	first.name = "시험하인"  # 무작위 이름이 겹치면 다른 하인을 누르게 됨
+	scene._refresh()
+	await process_frame
 	var person: Button = null
 	for child in scene._side.get_children():
 		if child is Button and (child as Button).text.contains(first.name + " ·"):
@@ -438,6 +443,7 @@ func _run() -> void:
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_gore(scene, gs)
 	await _test_blood_bath(scene)
+	await _test_witch_hut(scene)
 	await _test_lord_walk(scene)
 
 	gs.delete_save()
@@ -654,3 +660,59 @@ func _test_lord_walk(scene: Control) -> void:
 	for i in 5:
 		await process_frame
 	_check(current_scene.scene_file_path == GameState.TERRITORY_SCENE and current_scene._t.minute == minute, "영지로 돌아옴, 낮 시계는 그 시각부터")
+
+
+## C-018: 보라 늪 · 마녀의 집 — 3일 전엔 못 들어감, 3일엔 문 앞에 닿으면 마녀 창 (시계 멈춤) → 상점에서 사기 → 떠나기
+func _test_witch_hut(scene: Control) -> void:
+	print("[C-018 보라 늪 · 마녀의 집]")
+	var t: TerritoryLogic = scene._t
+	var run: RunState = scene._run
+	scene._portal_box.visible = false
+	scene._report_box.visible = false
+	scene._speed = 1
+	var door: Vector2i = t.map.witch_door()
+	var start: Vector2i = door + Vector2i(1, 3)
+	while not t.logistics.lord_walkable(start) and start.y < door.y + 8:
+		start += Vector2i(0, 1)
+	var saved_day: int = t.day
+	t.day = 2
+	t.lord_cell = t.logistics.door(Logistics.CASTLE) + Vector2i(0, 1)
+	scene._lord_draw = Vector2(t.lord_cell) + Vector2(0.5, 0.5)
+	scene._lord_walk_to(door)
+	_check(scene._lord_path.is_empty() and scene._prompt.text.contains("아직 길이 보이지 않는다"), "2일: 마녀 집을 눌러도 짙은 안개 (%s)" % scene._prompt.text)
+	t.day = 3
+	t.gold = 100
+	t.lord_cell = start
+	scene._lord_draw = Vector2(start) + Vector2(0.5, 0.5)
+	scene._lord_walk_to(t.map.witch_rect().position)  # 집을 누르면 문 앞으로
+	_check(not scene._lord_path.is_empty() and scene._lord_path[-1] == door, "3일: 집을 오른쪽 클릭 → 문 앞까지 길 (%d칸)" % scene._lord_path.size())
+	for i in 40:
+		await create_timer(0.1).timeout
+		if scene._witch.visible:
+			break
+	_check(scene._witch.visible and t.lord_cell == door, "문 앞에 닿으면 마녀 창")
+	var minute: float = scene._minute
+	await create_timer(0.5).timeout
+	_check(scene._minute == minute, "마녀 창이 떠 있는 동안 시계 멈춤")
+	_check(t.in_shade(scene._lord_draw) and not scene._lord_burning, "늪 안은 그늘 (햇빛 없음)")
+	var shop: Button = _find_button(scene._witch, "상점")
+	await _press(shop)
+	await process_frame
+	var buy: Button = _find_button(scene._witch, "금화 20")
+	_check(buy != null, "상점: 치유 물약 금화 20 버튼")
+	if buy != null:
+		await _press(buy)
+	await process_frame
+	_check(run.inventory.get("witch_heal", 0) >= 1 and t.gold == 80, "치유 물약 · 금화 −20 (영지 금화 %d)" % t.gold)
+	await _key(KEY_ESCAPE)
+	_check(not scene._witch.visible, "Esc → 마녀 창 닫힘")
+	await _key(KEY_E)
+	_check(scene._witch.visible, "문 앞에서 E → 다시 마녀 창")
+	await _press(_find_button(scene._witch, "떠나기"))
+	_check(not scene._witch.visible, "「떠나기」 → 닫힘")
+	# 같은 틀의 동료 고르기 창에서 Enter는 「포탈 예」가 아님 (C-017 버그)
+	scene._open_modal("시험 창")
+	_check(scene._modal_kind == "modal", "동료 고르기·게임 오버 창은 Enter로 포탈 출발하지 않음")
+	scene._portal_box.visible = false
+	t.day = saved_day
+	scene._speed = 0

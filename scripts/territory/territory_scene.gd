@@ -117,6 +117,10 @@ var _lord_burning: bool = false
 var _battle_box: PanelContainer
 var _sun_edge: Control
 var _game_over: bool = false
+## 포탈 창 틀에 지금 뜬 것: "portal"(Enter = 예) · "modal"(동료 고르기 · 게임 오버)
+var _modal_kind: String = ""
+## 마녀 창 (C-018, 영지 보라 늪)
+var _witch: WitchPanel
 
 
 func _ready() -> void:
@@ -135,6 +139,7 @@ func _ready() -> void:
 	_lord_draw = Vector2(_t.lord_at()) + Vector2(0.5, 0.5)
 	_build_ui()
 	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds
+	_lord_step_now = _lord_step_seconds
 	_sun_minute = _t.minute
 	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
 	if _run.prologue:
@@ -154,7 +159,7 @@ func _process(delta: float) -> void:
 	if _hud == null:
 		return
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
-	if not _day_done and not _report_box.visible and not _portal_box.visible and _speed > 0:
+	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0:
 		_minute += delta * _speed
 		_run_hours()
 		if _minute >= TerritoryHud.DAY_END:
@@ -194,6 +199,9 @@ func _update_tip(delta: float) -> void:
 			key = "b:%d" % b.uid
 			uid = b.uid
 			make = BuildingTip.for_building.bind(_t, b)
+		elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
+			key = "witch"
+			make = _witch_tip
 	if key != _tip_key:
 		_tip_key = key
 		_tip_wait = 0.0
@@ -304,13 +312,22 @@ func _run_hours() -> void:
 func _input(event: InputEvent) -> void:
 	if _hud == null or event.is_echo():
 		return
-	if _portal_box.visible:  # 포탈 창: Enter = 예, Esc = 아니오 (Space는 일시정지 키라 안 받음)
-		if event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
+	if _witch.visible:  # 마녀 창 (C-018): Esc · E로 닫기
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
+			_witch.close()
+			get_viewport().set_input_as_handled()
+		return
+	if _portal_box.visible:  # 포탈 창: Enter = 예, Esc = 아니오 (Space는 일시정지 키라 안 받음). 같은 틀의 다른 창(동료 고르기 C-017)은 Esc만
+		if _modal_kind == "portal" and event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
 			get_viewport().set_input_as_handled()  # 먼저: 「예」면 화면이 바뀌어 뷰포트가 없어짐
 			_portal_yes()
-		elif event.is_action_pressed("ui_cancel"):
+		elif event.is_action_pressed("ui_cancel") and not _game_over:
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("interact") and not _ui_blocking() and _t.near_witch(_t.lord_at()):  # E: 마녀의 집 앞 (C-018)
+		_open_witch()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("interact") and not _ui_blocking():  # E: 바로 옆 사건 조사 → 전투 준비 (C-017)
 		var ev: Vector2i = _t.battle_event_cell()
@@ -421,6 +438,10 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		return  # 지도 바깥
 	if button == MOUSE_BUTTON_RIGHT and _mode == Mode.SELECT:  # 땅 오른쪽 클릭 → 영주가 그 자리로 걸어감 (밤에도, C-017)
 		_lord_walk_to(cell)
+		return
+	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.is_swamp_cell(cell):  # 보라 늪 · 마녀의 집 (C-018): 정보만
+		_close_selection()
+		_prompt.text = "마녀의 집 — 오른쪽 클릭으로 영주가 걸어가 문 앞에 닿으면 들어갑니다." if _t.map.witch_rect().has_point(cell) else "보라 늪 — 짓기·개간은 안 됩니다. 늪 안은 낮에도 그늘."
 		return
 	if _day_done:
 		return
@@ -574,6 +595,7 @@ func _show_opening() -> void:
 ## 포탈 확인 창: 해 질 녘 "이동하시겠습니까?" / 낮 "아직 해가 떠 있습니다 …" / 0일은 잠김 (세바스 한 줄)
 func _show_portal() -> void:
 	_hud.close_popup()
+	_modal_kind = "portal"
 	for child in _portal_box.get_children():
 		_portal_box.remove_child(child)
 		child.queue_free()
@@ -2218,6 +2240,12 @@ func _build_ui() -> void:
 	_sun_edge.draw.connect(_draw_sun_edge)
 	_ui_root.add_child(_sun_edge)
 	_ui_root.add_child(_portal_box)
+	_witch = WitchPanel.new(_run)
+	_witch.logged.connect(func(text: String) -> void:
+		if text != "":
+			_log(text)
+			_hud.refresh())
+	_ui_root.add_child(_witch)
 	# 급식소의 비밀 질문 창 (C-013): 가운데
 	_soup_box = overlay_panel(0.95)
 	_soup_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -2273,17 +2301,18 @@ func _set_pref(key: String, value: bool) -> void:
 ## 웹으로 치면: 매 프레임(_process) 키 상태를 읽어 "다음 칸" 하나를 정하고, 그 칸까지는 CSS transition처럼 그림만 보간.
 
 var _lord_from: Vector2i = Vector2i.ZERO
+var _lord_step_now: float = 0.18
 var _lord_goal_kind: String = ""
 var _sun_warned: bool = false
 
 
 func _ui_blocking() -> bool:
-	return _portal_box.visible or _report_box.visible or _game_over
+	return _portal_box.visible or _report_box.visible or _witch.visible or _game_over
 
 
 func _walk_lord(delta: float) -> void:
 	if _lord_dir != Vector2i.ZERO:
-		_lord_t += delta / maxf(_lord_step_seconds, 0.01)
+		_lord_t += delta / maxf(_lord_step_now, 0.01)
 		var from: Vector2 = Vector2(_lord_from) + Vector2(0.5, 0.5)
 		var to: Vector2 = from + Vector2(_lord_dir)
 		if _lord_t < 1.0:
@@ -2304,13 +2333,16 @@ func _walk_lord(delta: float) -> void:
 	if key != Vector2i.ZERO:
 		_lord_path.clear()
 		_lord_goal_kind = ""
+		var lw: Callable = _t.logistics.lord_walkable
 		for d: Vector2i in [key, Vector2i(key.x, 0), Vector2i(0, key.y)]:  # 대각선이 막히면 한 축으로 미끄러짐
-			if d != Vector2i.ZERO and _t.logistics.walkable(here + d) and (d.x == 0 or d.y == 0 or (_t.logistics.walkable(here + Vector2i(d.x, 0)) and _t.logistics.walkable(here + Vector2i(0, d.y)))):
+			if d != Vector2i.ZERO and lw.call(here + d) and (d.x == 0 or d.y == 0 or (lw.call(here + Vector2i(d.x, 0)) and lw.call(here + Vector2i(0, d.y)))):
 				next = here + d
 				break
+		if next.x < 0 and _t.is_swamp_cell(here + key) and not _t.swamp_open():
+			_prompt.text = "짙은 보라 안개 — 아직 길이 보이지 않는다. (%d일부터)" % _t.rules.witch_open_day
 	elif not _lord_path.is_empty():
 		next = _lord_path.pop_front()
-		if not _t.logistics.walkable(next):  # 길이 막혔으면 (건물을 지었으면) 다시 찾기
+		if not _t.logistics.lord_walkable(next):  # 길이 막혔으면 (건물을 지었으면) 다시 찾기
 			var goal: Vector2i = _lord_path.back() if not _lord_path.is_empty() else next
 			_lord_path = _t.logistics.path_for_lord(here, goal)
 			next = _lord_path.pop_front() if not _lord_path.is_empty() else Vector2i(-1, -1)
@@ -2319,6 +2351,8 @@ func _walk_lord(delta: float) -> void:
 	_lord_from = here
 	_lord_dir = next - here
 	_lord_t = 0.0
+	# 진흙 (C-018): 이 걸음은 1.5배 느림
+	_lord_step_now = _lord_step_seconds * (Logistics.MUD_SLOW if _t.map.tile(next) == "U" or _t.map.tile(here) == "U" else 1.0)
 	_look_free = false  # 움직이면 카메라가 다시 영주를 따라감
 
 
@@ -2332,13 +2366,16 @@ func _lord_walk_to(cell: Vector2i) -> void:
 	elif _t.map.portal_rect().has_point(cell):
 		goal = _t.logistics.portal_door()
 		_lord_goal_kind = "portal"
+	elif _t.map.witch_rect().has_point(cell) or cell == _t.map.witch_door():  # 마녀의 집 → 문 앞 (C-018)
+		goal = _t.map.witch_door()
+		_lord_goal_kind = "witch"
 	var start: Vector2i = _t.lord_cell if _lord_dir == Vector2i.ZERO else _lord_from + _lord_dir  # 걷는 중이면 가던 칸에 닿은 뒤
 	if start == goal:
 		_on_lord_arrived()
 		return
 	_lord_path = _t.logistics.path_for_lord(start, goal)
 	if _lord_path.is_empty():
-		_prompt.text = "영주님이 갈 수 없는 곳입니다."
+		_prompt.text = "짙은 보라 안개 — 아직 길이 보이지 않는다. (%d일부터)" % _t.rules.witch_open_day if _t.map.in_swamp(Vector2(goal)) and not _t.swamp_open() else "영주님이 갈 수 없는 곳입니다."
 		_lord_goal_kind = ""
 	_look_free = false
 
@@ -2362,11 +2399,37 @@ func _on_lord_arrived() -> void:
 		kind = "castle"
 	elif kind == "" and _t.lord_cell == _t.logistics.portal_door():
 		kind = "portal"
+	elif kind == "" and _t.lord_cell == _t.map.witch_door():
+		kind = "witch"
 	match kind:
 		"castle":
 			_select_castle()
 		"portal":
 			_show_portal()
+		"witch":
+			if _t.near_witch(_t.lord_cell):
+				_open_witch()
+
+
+## 마녀의 집 문 앞 (C-018): 마녀 창 (떠 있는 동안 시계 멈춤)
+func _open_witch() -> void:
+	_lord_path.clear()
+	_hud.close_popup()
+	_witch.open()
+
+
+## 마녀의 집 툴팁 (C-011 규칙: 왼쪽 클릭·마우스는 정보만, 창은 영주가 걸어가서)
+func _witch_tip() -> String:
+	var w: WitchLogic = _run.witch
+	var lines: PackedStringArray = ["마녀의 집 (보라 늪)", "늙은 마녀 · 친분 %d (%s)" % [w.friendship, w.tier_name()], "상점 (매일 06:00에 바뀜) · 의뢰 · 이야기"]
+	if not w.quest.is_empty():
+		lines.append(_run.witch_quest_text())
+	if not _t.swamp_open():
+		lines.append("아직 짙은 안개 (%d일부터)" % _t.rules.witch_open_day)
+	else:
+		lines.append("영주가 걸어가 문 앞에 닿으면 들어감 (오른쪽 클릭: 그리로 걷기 · 옆에서 E)")
+	lines.append("늪 안은 그늘 (낮에도 햇빛 피해 없음)")
+	return "\n".join(lines)
 
 
 ## 카메라: 다른 데를 보는 중이 아니면 영주를 화면 가운데로 부드럽게
@@ -2431,6 +2494,7 @@ func _lord_burned() -> void:
 ## 가운데 창 (포탈 창과 같은 틀, 떠 있는 동안 시계 멈춤): 제목 + 내용 상자
 func _open_modal(text: String) -> VBoxContainer:
 	_hud.close_popup()
+	_modal_kind = "modal"
 	for child in _portal_box.get_children():
 		_portal_box.remove_child(child)
 		child.queue_free()
@@ -2539,7 +2603,48 @@ class GridView extends Control:
 	## 땅 색 (멀리 볼 때 · 미니맵)
 	const OVERVIEW_COLORS: Dictionary = {".": Color(0.33, 0.46, 0.24), "F": Color(0.1, 0.28, 0.12), "R": Color(0.5, 0.5, 0.53), "W": Color(0.2, 0.36, 0.7),
 		"=": Color(0.6, 0.45, 0.25), "#": Color(0.05, 0.05, 0.08), "C": Color(0.55, 0.22, 0.62), "P": Color(0.8, 0.55, 1.0), "H": Color(0.5, 0.85, 0.3),
-		"M": Color(0.85, 0.3, 0.6), "I": Color(0.35, 0.6, 1.0)}
+		"M": Color(0.85, 0.3, 0.6), "I": Color(0.35, 0.6, 1.0),
+		"V": Color(0.36, 0.16, 0.43), "U": Color(0.5, 0.3, 0.55), "K": Color(0.55, 0.4, 0.3), "D": Color(0.8, 0.78, 0.85), "T": Color(0.45, 0.95, 0.4), "J": Color(0.3, 1.0, 0.35)}
+	## 보라 늪 색 (C-018, B안 팔레트 안에서 보라만 튀게: #5b2a6e 계열 + 형광 초록)
+	const SWAMP_WATER := Color(0.42, 0.2, 0.52)
+	const SWAMP_MUD := Color(0.2, 0.13, 0.18)
+
+	## 늪 칸 하나 (지도 칸 그림 단계: 도형). 마녀의 집 칸은 진흙만 (집은 사람 층이 그림)
+	func _swamp_tile(ch: String, cell: Vector2i, rect: Rect2) -> void:
+		var shade: float = 0.92 + 0.08 * float((cell.x * 7 + cell.y * 13) % 5) / 4.0
+		var mud: Color = SWAMP_MUD * shade
+		mud.a = 1.0
+		match ch:
+			"V":
+				var water: Color = SWAMP_WATER * shade
+				water.a = 1.0
+				draw_rect(rect, water)
+				draw_line(rect.position + rect.size * Vector2(0.15, 0.35 + 0.3 * ((cell.x + cell.y) % 2)), rect.position + rect.size * Vector2(0.55, 0.35 + 0.3 * ((cell.x + cell.y) % 2)), Color(0.7, 0.5, 0.85, 0.6), maxf(1.0, rect.size.x / 16.0))
+			"K":
+				draw_rect(rect, mud)
+				var plank := Color(0.45, 0.32, 0.22)
+				for i in 3:
+					var y: float = rect.position.y + rect.size.y * (0.18 + i * 0.3)
+					draw_rect(Rect2(rect.position.x + rect.size.x * 0.08, y, rect.size.x * 0.84, rect.size.y * 0.22), plank)
+			"D":
+				draw_rect(rect, mud)
+				var foot: Vector2 = rect.position + rect.size * Vector2(0.5, 0.95)
+				var w: float = maxf(1.5, rect.size.x / 8.0)
+				var bone := Color(0.85, 0.83, 0.88)
+				draw_line(foot, foot - Vector2(0, rect.size.y * 0.9), bone, w)
+				draw_line(foot - Vector2(0, rect.size.y * 0.55), foot + Vector2(rect.size.x * 0.3, -rect.size.y * 0.85), bone, w * 0.7)
+				draw_line(foot - Vector2(0, rect.size.y * 0.4), foot + Vector2(-rect.size.x * 0.3, -rect.size.y * 0.7), bone, w * 0.7)
+				draw_line(foot + Vector2(rect.size.x * 0.2, -rect.size.y * 0.75), foot + Vector2(rect.size.x * 0.2, -rect.size.y * 0.45), Color(0.4, 0.6, 0.35, 0.8), w * 0.5)  # 이끼 줄
+			"T":
+				draw_rect(rect, mud)
+				for i in 3:
+					var at: Vector2 = rect.position + rect.size * Vector2(0.25 + i * 0.25, 0.7 - (i % 2) * 0.2)
+					draw_line(at, at + Vector2(0, rect.size.y * 0.15), Color(0.85, 0.85, 0.75), maxf(1.0, rect.size.x / 16.0))
+					draw_circle(at, rect.size.x * 0.12, Color(0.6, 0.25, 0.75) if i != 1 else Color(0.45, 0.95, 0.4))
+			_:
+				draw_rect(rect, mud)
+				if (cell.x * 5 + cell.y) % 6 == 0:  # 발자국 같은 얼룩
+					draw_circle(rect.position + rect.size * 0.5, rect.size.x * 0.12, Color(0.2, 0.1, 0.22))
 	## 키보드·가장자리 이동 속도 (픽셀/초)
 	const PAN_SPEED: float = 700.0
 	## 분지 밖에 깔 어두운 숲 칸 수 (가장자리 너머)
@@ -2774,6 +2879,9 @@ class GridView extends Control:
 				var cell := Vector2i(x, y)
 				var rect := cell_rect(Vector2(cell))
 				var ch: String = t.base_ground(cell) if x >= 0 and y >= 0 and x < map_size.x and y < map_size.y else "#"
+				if TerritoryMapData.SWAMP.contains(ch):  # 보라 늪 (C-018, 도형)
+					_swamp_tile(ch, cell, rect)
+					continue
 				if ch == "#":  # 절벽 · 지도 밖: 어두운 숲 바닥
 					if dark != null:
 						draw_texture_rect(dark, rect, false, Color(0.4, 0.4, 0.5))
@@ -3093,6 +3201,11 @@ class Minimap extends Control:
 			dot.call(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size), Color(1.0, 0.75, 0.3) if b.days_left == 0 else Color(0.8, 0.6, 0.4, 0.7))
 		var castle: Rect2i = t.map.castle_rect()
 		dot.call(Vector2(castle.position), Vector2(castle.size), Color(0.9, 0.4, 1.0))
+		# 마녀의 집 (가마솥 초록, C-018)
+		var hut_rect: Rect2i = t.map.witch_rect()
+		if hut_rect.size != Vector2i.ZERO:
+			dot.call(Vector2(hut_rect.position) - Vector2(1, 1), Vector2(hut_rect.size) + Vector2(2, 2), Color(0.2, 0.08, 0.25))
+			dot.call(Vector2(hut_rect.position), Vector2(hut_rect.size), Color(0.45, 1.0, 0.4) if t.swamp_open() else Color(0.5, 0.35, 0.6))
 		# 영주 (흰 점) · 전투 사건 (빨간 점, C-017)
 		dot.call(scene._lord_draw - Vector2(1.5, 1.5), Vector2(3, 3), Color.WHITE)
 		var ev: Vector2i = t.battle_event_cell()
@@ -3208,7 +3321,7 @@ class PeopleLayer extends Control:
 		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
 			var tip: Vector2 = grid.cell_to_screen(Vector2(portal.position) + Vector2(portal.size) / 2.0) - Vector2(0, cs * 3.2)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-cs * 0.3, -cs * 0.4), tip + Vector2(cs * 0.3, -cs * 0.4)]), Color(0.8, 0.6, 1.0))
-		# 성문 앞: 영주와 집사 세바스 (서 있기만)
+		_draw_swamp(t, grid, cs)  # 보라 늪 · 마녀의 집 (C-018)
 		# 성문 앞: 집사 세바스 (서 있기만). 영주는 플레이어가 걷게 함 (C-017)
 		var sebas: Vector2 = gate + Vector2(0.9, 0.3)
 		_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
@@ -3322,6 +3435,106 @@ class PeopleLayer extends Control:
 				var tex: Texture2D = PixelArt.unit(String(foes[i]))
 				if tex != null:
 					_person(tex, grid.cell_to_screen(spot), cs, Color(1.0, 0.75, 0.75), spot)
+
+	## 보라 늪 (C-018): 낮게 흐르는 보라 안개 (낮엔 더 짙게) · 밤엔 반딧불 · 독버섯 빛 · 마녀의 집 (기운 오두막 · 굴뚝 초록 연기 · 가마솥 · 문 앞 등불).
+	## 3일 06:00 전엔 늪 전체가 짙은 안개 (못 들어감)
+	var _mushrooms: Array[Vector2] = []
+	var _mushrooms_of: TerritoryMapData = null
+
+	func _draw_swamp(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var hut: Rect2i = t.map.witch_rect()
+		if hut.size == Vector2i.ZERO or t.map.swamp_radius <= 0.0:
+			return
+		var center: Vector2 = t.map.swamp_center()
+		var radius: float = t.map.swamp_radius
+		var mid: Vector2 = grid.cell_to_screen(center)
+		if not Rect2(Vector2.ZERO, size).grow(radius * cs + cs * 4).has_point(mid):
+			return
+		var night: bool = scene._day_done
+		if not t.swamp_open():
+			for i in 4:
+				draw_circle(mid + Vector2(sin(_time * 0.3 + i) * cs, cos(_time * 0.2 + i * 2) * cs), radius * cs * (1.05 - i * 0.12), Color(0.35, 0.18, 0.45, 0.35))
+			var font: Font = ThemeDB.fallback_font
+			var text: String = "짙은 보라 안개 — 아직 길이 보이지 않는다 (%d일부터)" % t.rules.witch_open_day
+			var fs: int = int(clampf(cs * 0.5, 11.0, 18.0))
+			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string_outline(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color.BLACK)
+			draw_string(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.85, 0.7, 1.0))
+			return
+		_draw_witch_hut(t, grid, cs)
+		# 낮게 흐르는 안개 띠 (반투명 보라 타원이 천천히 옆으로)
+		var fog_a: float = 0.16 if not night else 0.09
+		for i in 7:
+			var phase: float = _time * 0.05 + i * 0.37
+			var off := Vector2(sin(phase * TAU) * radius * 0.55, (i - 3) * radius * 0.26)
+			var at: Vector2 = grid.cell_to_screen(center + off)
+			draw_set_transform(at, 0.0, Vector2(1.0, 0.35))
+			draw_circle(Vector2.ZERO, radius * cs * 0.45, Color(0.55, 0.3, 0.7, fog_a))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if not night:
+			return
+		# 밤: 독버섯 빛 + 반딧불 (보라 · 초록 점)
+		if _mushrooms_of != t.map:
+			_mushrooms_of = t.map
+			_mushrooms.clear()
+			var r: int = ceili(radius) + 3
+			for y in range(int(center.y) - r, int(center.y) + r):
+				for x in range(int(center.x) - r, int(center.x) + r):
+					if t.map.tile(Vector2i(x, y)) == "T":
+						_mushrooms.append(Vector2(x, y) + Vector2(0.5, 0.6))
+		for m in _mushrooms:
+			var glow: float = 0.25 + 0.15 * sin(_time * 2.0 + m.x)
+			draw_circle(grid.cell_to_screen(m), cs * 0.45, Color(0.45, 1.0, 0.4, glow * 0.5))
+		for i in 14:
+			var k: float = float(i) * 1.7
+			var p: Vector2 = center + Vector2(sin(_time * 0.4 + k) * radius * 0.8 * fmod(k, 1.0), cos(_time * 0.33 + k * 1.3) * radius * 0.7 * fmod(k * 0.7, 1.0))
+			var blink: float = 0.5 + 0.5 * sin(_time * 3.0 + k * 5.0)
+			var fly: Color = Color(0.8, 0.55, 1.0, blink) if i % 2 == 0 else Color(0.6, 1.0, 0.45, blink)
+			draw_circle(grid.cell_to_screen(p), maxf(cs * 0.3, 4.0), Color(fly.r, fly.g, fly.b, blink * 0.25))
+			draw_circle(grid.cell_to_screen(p), maxf(cs * 0.1, 2.0), fly)
+
+	## 마녀의 집: 기운 나무 오두막 + 굴뚝 초록 연기 + 가마솥 (피 연출이면 가끔 손) + 문 앞 등불 (C-016 그림을 영지 칸 크기로)
+	func _draw_witch_hut(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var hut: Rect2i = t.map.witch_rect()
+		var door: Vector2 = grid.cell_to_screen(Vector2(t.map.witch_door()) + Vector2(0.5, 0.0))
+		var base: Vector2 = door  # 집 아래 끝 (문 앞 칸 위쪽 가장자리)
+		var w: float = cs * hut.size.x
+		var h: float = cs * 1.9
+		var k: float = cs / 32.0
+		var wood := Color(0.32, 0.22, 0.14)
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-w / 2, 0), base + Vector2(w / 2, 0), base + Vector2(w / 2 + 6 * k, -h), base + Vector2(-w / 2 + 10 * k, -h)]), wood)
+		for i in 4:
+			var y: float = -h * (i + 1) / 5.0
+			draw_line(base + Vector2(-w / 2 + 2 * (i + 1) * k, y), base + Vector2(w / 2 + 1.5 * (i + 1) * k, y), wood.darkened(0.35), maxf(1.0, 1.5 * k))
+		var roof_l: Vector2 = base + Vector2(-w / 2 - 6 * k, -h)
+		var roof_r: Vector2 = base + Vector2(w / 2 + 14 * k, -h)
+		draw_colored_polygon(PackedVector2Array([roof_l, roof_r, base + Vector2(8 * k, -h - cs * 1.4)]), Color(0.22, 0.14, 0.26))
+		var chimney: Vector2 = base + Vector2(w * 0.25, -h - cs * 0.9)
+		draw_rect(Rect2(chimney - Vector2(5, 14) * k, Vector2(10, 16) * k), Color(0.3, 0.28, 0.3))
+		draw_rect(Rect2(base + Vector2(-8, -24) * k, Vector2(16, 24) * k), Color(0.12, 0.08, 0.05))
+		draw_rect(Rect2(base + Vector2(-w * 0.32, -h * 0.65), Vector2(12, 10) * k), Color(0.95, 0.8, 0.35))
+		for i in 4:  # 초록 연기
+			var s: float = fmod(_time * 0.5 + i * 0.25, 1.0)
+			draw_circle(chimney + Vector2(sin(_time + i) * 6.0 + s * 10.0, -16 - s * 40.0) * k, (4.0 + s * 6.0) * k, Color(0.45, 0.9, 0.4, 0.55 * (1.0 - s)))
+		var lamp: Vector2 = base + Vector2(-cs * 0.9, cs * 0.1)  # 문 앞 등불
+		draw_line(lamp, lamp + Vector2(0, -18 * k), Color(0.2, 0.2, 0.2), maxf(1.0, 2.0 * k))
+		draw_circle(lamp + Vector2(0, -20 * k), (4.0 + sin(_time * 6.0) * 0.6) * k, Color(1.0, 0.75, 0.3))
+		var pot: Vector2 = grid.cell_to_screen(Vector2(hut.end.x, hut.end.y) + Vector2(0.4, -0.2))  # 가마솥 (집 오른쪽 아래)
+		draw_circle(pot, 11.0 * k, Color(0.08, 0.08, 0.1))
+		draw_set_transform(pot + Vector2(0, -6 * k), 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, 10.0 * k, Color(0.35, 0.75, 0.3))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var cycle: float = fmod(_time, 11.0)
+		if GoreRules.gore_on() and cycle > 9.5:  # 가끔 손 같은 것이 떠오름 (C-013)
+			var up: float = sin((cycle - 9.5) / 1.5 * PI) * 10.0
+			var hand: Vector2 = pot + Vector2(-2, -8 - up) * k
+			draw_rect(Rect2(hand, Vector2(4, 8) * k), Color(0.85, 0.8, 0.72))
+			for f in 3:
+				draw_line(hand + Vector2(f * 1.5, 0) * k, hand + Vector2(f * 1.5 - 1, -4) * k, Color(0.85, 0.8, 0.72), maxf(1.0, 1.2 * k))
+		else:
+			for i in 3:
+				var s: float = fmod(_time * 0.9 + i * 0.33, 1.0)
+				draw_circle(pot + Vector2(-5 + i * 5, -8 - s * 6.0) * k, 2.0 * k, Color(0.55, 0.95, 0.45, 1.0 - s))
 
 	## 검은 장막탑 반경: 보라빛 그늘 (낮에만 뜻이 있지만 늘 살짝)
 	func _draw_veil_shade(t: TerritoryLogic, grid: GridView, cs: float) -> void:

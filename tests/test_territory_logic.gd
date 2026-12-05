@@ -50,6 +50,8 @@ func _init() -> void:
 	_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
 	_run("C-017: 영지 전투 파티 · 결과 (런)", _test_territory_battle_run)
+	_run("C-018: 보라 늪 · 마녀의 집 (영지)", _test_witch_swamp)
+	_run("C-018: 마녀 상점 · 의뢰는 하루 단위 (런)", _test_witch_day)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2063,3 +2065,114 @@ func _test_territory_battle_run() -> void:
 	run.mp["lord"] = 1
 	run.depart()
 	_check(run.mp.is_empty(), "해 질 녘 출발: MP 가득")
+
+
+func _test_witch_swamp() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_256.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	var hut: Rect2i = m.witch_rect()
+	var door: Vector2i = m.witch_door()
+	var dist: float = m.swamp_center().distance_to(t.castle_center())
+	_check(hut.size == Vector2i(3, 3) and hut.position.x < 100 and hut.position.y < 100 and dist > 50.0 and dist < 70.0, "마녀의 집 3×3, 성에서 북서쪽 %d칸 (%s)" % [roundi(dist), hut])
+	_check(m.swamp_radius == 12.0 and m.tile(door) == "K", "늪 반경 12 · 문 앞은 오솔길")
+	var kinds: Dictionary = {}
+	for y in range(hut.position.y - 14, hut.end.y + 14):
+		for x in range(hut.position.x - 14, hut.end.x + 14):
+			var ch: String = m.tile(Vector2i(x, y))
+			if TerritoryMapData.SWAMP.contains(ch):
+				kinds[ch] = int(kinds.get(ch, 0)) + 1
+	_check(kinds.size() == 6 and int(kinds.V) > 50 and int(kinds.U) > 100, "늪 칸 6종 (%s)" % kinds)
+	# 하인은 늪에 안 들어감 · 짓기·개간 안 됨
+	var mud := Vector2i(-1, -1)
+	for y in range(hut.position.y - 6, hut.end.y + 6):
+		for x in range(hut.position.x - 6, hut.end.x + 6):
+			if m.tile(Vector2i(x, y)) == "U" and mud.x < 0:
+				mud = Vector2i(x, y)
+	_check(not t.logistics.walkable(door) and not t.logistics.walkable(mud), "하인 길: 늪 칸 못 지나감")
+	t.gold = 999
+	t.wood = 999
+	_check(t.place_block_reason("house", mud) != "" and t.clear(mud) != "", "늪은 짓기·개간 안 됨 (%s)" % t.place_block_reason("house", mud))
+	# 영주: 3일 06:00 전엔 못 들어감
+	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+	t.day = 2
+	_check(not t.swamp_open() and t.logistics.path_for_lord(gate, door).is_empty() and not t.near_witch(door), "2일: 늪이 짙은 안개 (영주도 못 감)")
+	t.day = 3
+	var path: Array[Vector2i] = t.logistics.path_for_lord(gate, door)
+	_check(t.swamp_open() and not path.is_empty() and path[-1] == door and path.any(func(c: Vector2i) -> bool: return m.tile(c) == "K"), "3일: 성문 → 판자 길 → 문 앞 (%d칸)" % path.size())
+	_check(t.logistics.lord_walkable(mud) and not t.logistics.lord_walkable(hut.position) and t.near_witch(door), "영주는 진흙을 걷고, 집·늪물은 못 지나감")
+	var water := Vector2i(-1, -1)
+	for y in range(hut.position.y - 10, hut.end.y + 10):
+		for x in range(hut.position.x - 10, hut.end.x + 10):
+			if m.tile(Vector2i(x, y)) == "V" and water.x < 0:
+				water = Vector2i(x, y)
+	_check(not t.logistics.lord_walkable(water), "늪물은 영주도 못 지나감")
+	_check(is_equal_approx(t.logistics._lord_grid().get_point_weight_scale(mud), Logistics.MUD_SLOW), "진흙은 1.5배 느림 (길찾기 무게)")
+	# 그늘: 늪 안은 햇빛 없음
+	_check(t.in_shade(m.swamp_center() + Vector2(0, 8)) and not t.in_shade(m.swamp_center() + Vector2(0, 30)), "늪 안 = 그늘, 늪 밖(성에서 먼 곳) = 햇빛")
+	# 늪 냄새: 늪 경계 + 4칸
+	_check(t.smells_swamp(m.swamp_center() + Vector2(0, 15)) and not t.smells_swamp(m.swamp_center() + Vector2(0, 17)), "늪 냄새: 경계 + 4칸까지")
+	# 3일 새벽 보고
+	t.day = 2
+	t.day_started = false
+	t.minute = 0
+	t.companions = {"hunter": {}}
+	t.day = 3
+	var lines: Array[String] = t.start_day()
+	_check(lines.any(func(l: String) -> bool: return l.contains("북서쪽 늪의 안개")) and lines.any(func(l: String) -> bool: return l.contains("리라")), "3일 새벽: 안개가 옅어짐 + 리라 한 줄")
+
+
+func _test_witch_day() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	t.day = 3
+	t.gold = 200
+	t.blood = 100
+	run.witch_open()
+	var shop: Array[Dictionary] = run.witch.visible_stock()
+	_check(run.witch.stock_day == 3 and shop.size() == 4 and shop[0].item == "witch_heal", "3일 상점: 고정 2 + 무작위 2")
+	run.witch_buy(0, false)
+	run.witch_buy(0, true)
+	_check(t.gold == 180 and t.blood == 90 and run.inventory.get("witch_heal", 0) == 2 and run.witch_buy_block(shop[0], false) == "다 팔림", "치유 물약 금화 20 · 피 10, 하루 한 칸 2개")
+	run.witch_open()  # 같은 날 다시 들어가도 그대로
+	_check(run.witch_buy_block(run.witch.visible_stock()[0], false) == "다 팔림", "같은 날 다시 와도 다 팔림")
+	t.day = 4
+	run.witch_open()
+	_check(run.witch.stock_day == 4 and int(run.witch.visible_stock()[0].left) == 2, "다음 날 06:00: 상점이 바뀜")
+	# 재료 팔기 · 모아 오기: 창고 + 소지품
+	t.items["herb"] = 2
+	run.inventory["herb"] = 1
+	_check(run.witch_holding("herb") == 3, "가진 약초: 창고 2 + 소지품 1")
+	run.witch_sell("herb")
+	_check(t.gold == 180 + 3 * run.witch_sell_price("herb") and run.witch_holding("herb") == 0, "약초 3개 팔기")
+	run.witch.offer = run.witch.rules.quests[0].duplicate(true)
+	run.witch_accept()
+	_check(int(run.witch.quest.deadline) == 7, "모아 오기: 받은 날 + 3일 낮까지")
+	t.items["herb"] = 5
+	var gold: int = t.gold
+	var text: String = run.witch_turn_in(1)
+	_check(t.gold == gold + 40 and run.witch.friendship == 10 and not t.items.has("herb"), "약초 5 넘김 → 금화 40 + 친분 10 (%s)" % text)
+	_check(run.witch._make_offer(4, t.rng).is_empty() and not run.witch._make_offer(5, t.rng).is_empty(), "새 의뢰는 다음 날")
+	# 사냥 의뢰: 받은 뒤 첫 사냥 밤 → 그 새벽(다음 날)까지 넘김, 그다음 날이면 실패
+	t.day = 5
+	run.witch.offer = run.witch.rules.quests[3].duplicate(true)
+	run.witch_accept()
+	_check(int(run.witch.quest.deadline) == 6 and run.witch.quest.text.contains("다음 사냥 밤"), "사냥: 5일 낮에 받아 6일 밤 사냥 → 6일 낮까지")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.witch.friendship == 10 and copy.witch.quest.id == "hunt_wolves" and copy.witch.stock_day == 4, "저장·불러오기: 친분 · 받은 의뢰 · 상점 그대로")
+	t.day = 6
+	run.witch_open()
+	_check(not run.witch.quest.is_empty(), "6일 낮: 아직 기한 안")
+	t.day = 7
+	run.witch_open()
+	_check(run.witch.quest.is_empty() and run.witch.friendship == 5, "7일: 기한이 지나 실패 (친분 −5)")
+	# 단골 · 밤의 벗
+	run.witch.friendship = 30
+	_check(run.witch.visible_stock().size() == 6 and run.witch.tier_name() == "단골", "단골: 흡혈 강화 약 · 희귀 재료 칸")
+	run.witch.quest = {"id": "x", "kind": "gather", "item": "herb", "need": 1, "rewards": [{"gold": 40}], "text": "x"}
+	_check(run.witch.reward_options()[0].gold == 60, "단골: 의뢰 보상 ×1.5")
+	run.witch.quest = {}
+	run.witch.friendship = 70
+	var last: Dictionary = run.witch.visible_stock()[-1]
+	_check(last.name == "저주 장신구" and run.witch_buy_block(last, false) == "구현 전", "밤의 벗: 저주 장신구 칸 (구현 전)")
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	_check(Array(encounter.items).any(func(i: ItemData) -> bool: return i.id == "witch_heal"), "산 물약은 다음 전투 아이템에")

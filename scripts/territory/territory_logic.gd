@@ -1250,6 +1250,10 @@ func start_day() -> Array[String]:
 	_pay_upkeep(lines)
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
 	plan_battle_event(lines)  # 오늘 전투 사건 (C-017)
+	if day == rules.witch_open_day and map.swamp_radius > 0.0:  # 보라 늪이 열림 (C-018)
+		lines.append("북서쪽 늪의 안개가 옅어졌습니다. 늙은 마녀의 집으로 가는 판자 길이 보입니다.")
+		if companions.has("hunter"):
+			lines.append("(임시) 리라: 영지 북서쪽 보라 늪에 늙은 마녀가 산대요. 등불이 켜져 있으면 손님을 받는다나.")
 	castle.check_soup()  # 식량이 모자란 날: 세바스가 "시체로 국을?" (C-013)
 	book.assign_homes()
 	book.assign_jobs()
@@ -2115,9 +2119,9 @@ func build_cost(id: String) -> Dictionary:
 	return building_data(id).cost()
 
 
-## 그늘인가: 안개 제단이 있으면 영지 전체 · 성 둘레 N칸 · 검은 장막탑 반경
+## 그늘인가: 안개 제단이 있으면 영지 전체 · 성 둘레 N칸 · 검은 장막탑 반경 · 보라 늪 (C-018)
 func in_shade(pos: Vector2) -> bool:
-	if count_on("mist_altar") > 0:
+	if count_on("mist_altar") > 0 or map.in_swamp(pos):
 		return true
 	var castle: Rect2 = Rect2(map.castle_rect())
 	var nearest: Vector2 = pos.clamp(castle.position, castle.end)
@@ -2362,3 +2366,30 @@ static func _battle_ints(d: Dictionary) -> Dictionary:
 			list.append(String(id))
 		out["enemies"] = list
 	return out
+
+
+# ── 보라 늪 · 마녀의 집 (C-018) ────────────────────────
+## 늪 칸은 짓기·개간이 안 되고(빈 땅이 아님) 하인 길이 아님 (Logistics.SOLID). 영주만 진흙·오솔길·독버섯을 걸음 (Logistics.lord_walkable).
+
+## 늪에 들어갈 수 있나 (3일 06:00부터)
+func swamp_open() -> bool:
+	return day >= rules.witch_open_day
+
+
+## 늪 칸인가
+func is_swamp_cell(pos: Vector2i) -> bool:
+	return TerritoryMapData.SWAMP.contains(map.tile(pos))
+
+
+## 영주가 마녀 창을 열 수 있는 자리인가: 문 앞이거나 집에서 2칸 안 (늪이 열렸을 때)
+func near_witch(pos: Vector2i) -> bool:
+	var door: Vector2i = map.witch_door()
+	if door.x < 0 or not swamp_open():
+		return false
+	var r: Rect2i = map.witch_rect().grow(2)
+	return pos == door or r.has_point(pos)
+
+
+## 늪 냄새: 늪 경계 + N칸 안의 자리
+func smells_swamp(pos: Vector2) -> bool:
+	return map.swamp_radius > 0.0 and map.witch_rect().size != Vector2i.ZERO and pos.distance_to(map.swamp_center()) <= map.swamp_radius + rules.swamp_smell_range

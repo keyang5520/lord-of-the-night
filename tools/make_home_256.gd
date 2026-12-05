@@ -5,6 +5,7 @@
 ##   가운데 본 분지 (88~167) · 북쪽 숲 · 서쪽 바위 지대 (철광맥) · 동쪽 강가 지대 (강 · 다리 2 · 호수) · 남쪽 언덕 (버섯 동굴)
 ##   가장자리 5칸 = 절벽(#). 가운데 20×20은 손으로 만든 옛 본 분지(home_basin.tres)를 그대로 (성 126~129, 포탈 · 폐허 5곳 · 약초밭 · 버섯 동굴)
 ## 글자: . 빈 땅  F 숲  R 바위  H 약초밭  M 버섯 동굴  I 철광맥  W 물  = 다리  # 절벽  C 성  P 포탈
+##   보라 늪 (C-018, 북서쪽 북쪽 숲과 바위 지대 사이): V 늪물  U 진흙  K 늪 오솔길  D 죽은 나무  T 독버섯  J 마녀의 집 (3×3)
 extends SceneTree
 
 const SIZE: int = 256
@@ -13,6 +14,9 @@ const EDGE: int = 5
 ## 옛 본 분지를 놓는 자리 (= 옛 저장 좌표를 옮기는 만큼, TerritoryMapData.legacy_offset)
 const HOME_AT := Vector2i(118, 118)
 const MAIN := Rect2i(88, 88, 80, 80)
+## 마녀의 집 가운데 (C-018): 본 분지 가운데(128, 128)에서 약 60칸 북서쪽 · 보라 늪 반경
+const WITCH_AT := Vector2i(85, 85)
+const SWAMP_RADIUS: float = 12.0
 
 var _g: Array[PackedByteArray] = []
 var _rng := RandomNumberGenerator.new()
@@ -34,6 +38,7 @@ func _init() -> void:
 	_terrain()
 	_river_and_lake()
 	_features()
+	_witch_swamp()
 	var home: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	_stamp(home)
 	_border()
@@ -41,6 +46,7 @@ func _init() -> void:
 	m.id = "home_256"
 	m.display_name = "영지"
 	m.legacy_offset = HOME_AT
+	m.swamp_radius = SWAMP_RADIUS
 	var rows := PackedStringArray()
 	for y in SIZE:
 		rows.append(_g[y].get_string_from_ascii())
@@ -160,6 +166,53 @@ func _features() -> void:
 		_put(p.x + 1, p.y, "R")
 		_put(p.x, p.y, "M")
 		_put(p.x, p.y + 1, ".")
+
+
+## 보라 늪 + 마녀의 집 (C-018): 반경 약 12칸 둥근 늪 (가장자리 들쭉날쭉). 진흙 바탕에 늪물 덩어리 · 죽은 나무 · 독버섯,
+## 남동쪽(성 쪽) 입구에서 집 문 앞까지 구불구불한 판자 오솔길. 집 둘레 2칸은 진흙 (늪물 없음)
+func _witch_swamp() -> void:
+	var c := Vector2(WITCH_AT)
+	var water := FastNoiseLite.new()
+	water.seed = SEED + 31
+	water.frequency = 0.18
+	var r: int = ceili(SWAMP_RADIUS) + 3
+	for y in range(WITCH_AT.y - r, WITCH_AT.y + r + 1):
+		for x in range(WITCH_AT.x - r, WITCH_AT.x + r + 1):
+			var p := Vector2(x, y)
+			var edge: float = SWAMP_RADIUS + _noise.get_noise_2d(x * 4, y * 4) * 2.0
+			var d: float = p.distance_to(c)
+			if d > edge:
+				continue
+			var ch: String = "U"
+			if d > 2.5 and water.get_noise_2d(x, y) > 0.12:
+				ch = "V"
+			elif d > 2.5 and _rng.randf() < 0.05:
+				ch = "D"
+			elif _rng.randf() < 0.06:
+				ch = "T"
+			_put(x, y, ch)
+	# 마녀의 집 3×3 (가운데가 WITCH_AT), 문은 아래 가운데
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			_put(WITCH_AT.x + dx, WITCH_AT.y + dy, "J")
+	# 오솔길: 문 앞 → 남동쪽 입구 (한 칸씩 가로·세로로, 가끔 꺾임)
+	var at := Vector2i(WITCH_AT.x, WITCH_AT.y + 2)
+	var goal := Vector2i(WITCH_AT.x + 10, WITCH_AT.y + 10)
+	_put(at.x, at.y, "K")
+	var step: int = 0
+	while at != goal:
+		var horizontal: bool = (step / 3) % 2 == 0
+		if at.x == goal.x:
+			horizontal = false
+		elif at.y == goal.y:
+			horizontal = true
+		at += Vector2i(1, 0) if horizontal else Vector2i(0, 1)
+		_put(at.x, at.y, "K")
+		step += 1
+	# 입구 밖 두 칸은 빈 땅 (숲·바위에 막히지 않게)
+	for i in range(1, 4):
+		_put(goal.x + i, goal.y, ".")
+		_put(goal.x, goal.y + i, ".")
 
 
 ## 옛 본 분지 20×20을 가운데에 그대로 + 둘레 2칸을 빈 땅 섞인 숲으로 이어 붙임

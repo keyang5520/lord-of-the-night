@@ -363,3 +363,10 @@ extends Resource
 @export var wolves_fail_output: float = 0.5
 ## 적 레벨 = 영지 단계 × 이 값 + 1
 @export var battle_level_per_stage: int = 2
+
+@export_group("보라 늪 · 마녀의 집 (C-018)")
+## 이 날 06:00부터 늪에 들어갈 수 있음 (그 전엔 짙은 안개)
+@export var witch_open_day: int = 3
+## 늪 경계 + N칸 안의 하인 집: 기분 (늪 냄새)
+@export var swamp_smell_range: float = 4.0
+@export var swamp_smell_mood: int = -2

@@ -1344,9 +1344,10 @@ func departure_region(day: int) -> Dictionary:
 	return {}
 
 
-# ── 마녀의 집 (C-016) ────────────────────────────────
+# ── 마녀의 집 (C-016 · C-018: 영지 북서쪽 보라 늪) ──────────
 ## 마녀 상태(친분·상점·의뢰)는 WitchLogic, 여기서는 돈과 물건을 옮김.
-## 돈: 영지가 있으면 영지 금화·피, 없으면(테스트 전투) 런의 금화·피. 물건: 소모품은 소지품(오늘 밤 바로 씀), 재료는 영지 창고
+## 돈: 영지가 있으면 영지 금화·피, 없으면(테스트 전투) 런의 금화·피. 물건: 소모품은 소지품(다음 밤에 씀), 재료는 영지 창고
+## 날 = 영지의 날 (상점·의뢰는 매일 06:00에 바뀜, C-018)
 
 const WITCH_RULES: String = "res://data/field/witch.tres"
 ## 필드에서 쓰는 마녀 물건 (effect → 하는 일)
@@ -1373,24 +1374,30 @@ func _witch_pay(key: String, amount: int) -> void:
 		blood -= amount
 
 
-## 가진 재료: 오늘 밤 주운 것 + 영지 창고
-func witch_holding(field: FieldLogic, item: String) -> int:
+## 마녀의 날 (영지의 날)
+func witch_day() -> int:
+	return territory.day if territory != null else current_day()
+
+
+## 가진 재료: 영지 창고 + 소지품 (어디에 있든, C-018)
+func witch_holding(item: String) -> int:
 	var stored: Dictionary = territory.items if territory != null else stock
-	return int(field.loot.get(item, 0) if field != null else 0) + int(stored.get(item, 0))
+	return int(stored.get(item, 0)) + int(inventory.get(item, 0))
 
 
-func _witch_take(field: FieldLogic, item: String, amount: int) -> void:
-	var from_loot: int = mini(amount, int(field.loot.get(item, 0)) if field != null else 0)
-	if from_loot > 0:
-		field.loot[item] = int(field.loot[item]) - from_loot
-		if field.loot[item] <= 0:
-			field.loot.erase(item)
-	var rest: int = amount - from_loot
-	if rest > 0:
-		var stored: Dictionary = territory.items if territory != null else stock
-		stored[item] = int(stored.get(item, 0)) - rest
+## 창고에서 먼저, 모자라면 소지품에서
+func _witch_take(item: String, amount: int) -> void:
+	var stored: Dictionary = territory.items if territory != null else stock
+	var from_store: int = mini(amount, int(stored.get(item, 0)))
+	if from_store > 0:
+		stored[item] = int(stored[item]) - from_store
 		if stored[item] <= 0:
 			stored.erase(item)
+	var rest: int = amount - from_store
+	if rest > 0:
+		inventory[item] = int(inventory.get(item, 0)) - rest
+		if inventory[item] <= 0:
+			inventory.erase(item)
 
 
 func _witch_give(key: String, amount: int) -> void:
@@ -1409,9 +1416,9 @@ func _witch_give(key: String, amount: int) -> void:
 		stock[key] = int(stock.get(key, 0)) + amount
 
 
-## 마녀 집에 들어감: 이 밤 상점·의뢰 준비. 기한이 지난 의뢰가 있으면 그 문장
-func witch_open(field: FieldLogic) -> String:
-	return witch.open_night(current_day(), field.rng if field != null else rng)
+## 마녀 집에 들어감: 오늘 상점·의뢰 준비. 기한이 지난 의뢰가 있으면 그 문장
+func witch_open() -> String:
+	return witch.open_day(witch_day(), territory.rng if territory != null else rng)
 
 
 ## 상점 칸(visible_stock()의 index) 사기: 금화 또는 피 (피는 금화값의 절반쯤, 표에 적힌 값). 한 일을 문장으로
@@ -1456,59 +1463,59 @@ func witch_sell_price(item: String) -> int:
 
 
 ## 그 재료를 전부 판다 (받은 의뢰의 모아 오기 재료라도 그대로 팖)
-func witch_sell(field: FieldLogic, item: String) -> String:
-	var count: int = witch_holding(field, item)
+func witch_sell(item: String) -> String:
+	var count: int = witch_holding(item)
 	if count <= 0:
 		return ""
-	_witch_take(field, item, count)
+	_witch_take(item, count)
 	var earned: int = count * witch_sell_price(item)
 	_witch_pay("gold", -earned)
 	return "%s %d개를 팔았다 (금화 +%d)" % [witch_item_name({"item": item}), count, earned]
 
 
 func witch_accept() -> String:
-	return witch.accept(current_day())
+	return witch.accept(witch_day())
 
 
 ## 지금 의뢰의 진행 (모아 오기는 가진 수, 가마솥은 가진 피)
-func witch_progress_holding(field: FieldLogic) -> int:
+func witch_progress_holding() -> int:
 	if witch.quest.is_empty():
 		return 0
 	match String(witch.quest.kind):
 		"gather":
-			return witch_holding(field, witch.quest.item)
+			return witch_holding(witch.quest.item)
 		"cauldron":
 			return witch_money("blood")
 	return 0
 
 
-func witch_quest_text(field: FieldLogic) -> String:
-	return witch.progress_text(witch_progress_holding(field))
+func witch_quest_text() -> String:
+	return witch.progress_text(witch_progress_holding())
 
 
-## 보름 밤인가 (가마솥)
-func is_full_moon_night() -> bool:
-	return current_day() % _territory_rules().full_moon_every == 0
+## 보름날인가 (가마솥: 그날 % 8 == 0이면 언제든, C-018)
+func is_full_moon_day() -> bool:
+	return witch_day() % _territory_rules().full_moon_every == 0
 
 
-func witch_turn_in_block(field: FieldLogic) -> String:
+func witch_turn_in_block() -> String:
 	if witch.quest.is_empty():
 		return "받은 의뢰 없음"
-	if witch.quest.kind == "cauldron" and not is_full_moon_night():
-		return "보름 밤에만"
-	if not witch.is_ready(witch_progress_holding(field)):
+	if witch.quest.kind == "cauldron" and not is_full_moon_day():
+		return "보름날에만"
+	if not witch.is_ready(witch_progress_holding()):
 		return "아직 모자람"
 	return ""
 
 
 ## 의뢰 넘기기: choice = 보상 고르기 (reward_options()의 index). 한 일을 문장으로
-func witch_turn_in(field: FieldLogic, choice: int = 0) -> String:
-	if witch_turn_in_block(field) != "":
+func witch_turn_in(choice: int = 0) -> String:
+	if witch_turn_in_block() != "":
 		return ""
 	var quest: Dictionary = witch.quest
 	match String(quest.kind):
 		"gather":
-			_witch_take(field, quest.item, int(quest.need))
+			_witch_take(quest.item, int(quest.need))
 		"cauldron":
 			_witch_pay("blood", int(quest.need))
 	var parts: PackedStringArray = []
@@ -1520,7 +1527,7 @@ func witch_turn_in(field: FieldLogic, choice: int = 0) -> String:
 			parts.append("%s +%d" % [{"gold": "금화", "blood": "피"}.get(key, witch_item_name({"item": key})), reward[key]])
 	var title: String = quest.text
 	var last: bool = quest.kind == "cauldron"
-	witch.complete(current_day())
+	witch.complete(witch_day())
 	if last:
 		parts.append("특성화 카드 「%s」 (카드 효과는 기획 후 · 구현 전)" % witch.rules.chain_card_name)
 		parts.append("친분 최대")

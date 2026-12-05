@@ -6,6 +6,8 @@ extends Resource
 ## H 약초밭   M 버섯 동굴   I 철광맥 (채집 구역으로만 씀, day-play.md 기둥 ②)
 ## P 포탈 (성 옆 2×2, 옮기기·철거 불가 → 사냥 맵, screens.md ⑱)
 ## W 물 (못 지나감·못 지음)   = 다리 (지나감, 못 지음)   # 절벽·지도 밖 (못 지나감)
+## 보라 늪 (C-018, 마녀의 집 둘레, 짓기·개간 안 됨, 하인·구울은 안 들어감):
+## V 늪물 (못 지나감)   U 진흙 (영주만, 걸음 1.5배 느림)   K 늪 오솔길 (영주만)   D 죽은 나무 (못 지나감)   T 독버섯 (영주만)   J 마녀의 집 (3×3, 문은 아래 가운데)
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -17,9 +19,17 @@ extends Resource
 @export var zones: Array[Dictionary] = []
 ## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
 @export var legacy_offset: Vector2i = Vector2i.ZERO
+## 보라 늪 반경 (마녀의 집 가운데부터, C-018). 0이면 늪 없음
+@export var swamp_radius: float = 0.0
+
+## 늪 글자 (짓기·개간 안 됨, 하인 길 아님)
+const SWAMP: String = "VUKDTJ"
+## 늪 안에서 영주만 걸을 수 있는 글자
+const SWAMP_WALK: String = "UKT"
 
 var _portal: Rect2i = Rect2i(-1, -1, 0, 0)
 var _castle: Rect2i = Rect2i(-1, -1, 0, 0)
+var _witch: Rect2i = Rect2i(-1, -1, 0, 0)
 
 
 func size() -> Vector2i:
@@ -44,6 +54,32 @@ func portal_rect() -> Rect2i:
 	if _portal.position.x == -1:
 		_portal = _rect_of("P")
 	return _portal
+
+
+## 마녀의 집 자리 (지도 글자 J, 3×3, C-018). 없으면 크기 0
+func witch_rect() -> Rect2i:
+	if _witch.position.x == -1:
+		_witch = _rect_of("J")
+	return _witch
+
+
+## 마녀의 집 문 앞 칸 (아래 가운데). 집이 없으면 (-1, -1)
+func witch_door() -> Vector2i:
+	var r: Rect2i = witch_rect()
+	if r.size == Vector2i.ZERO:
+		return Vector2i(-1, -1)
+	return Vector2i(r.position.x + r.size.x / 2, r.end.y)
+
+
+## 늪 가운데 (마녀의 집 가운데)
+func swamp_center() -> Vector2:
+	var r: Rect2i = witch_rect()
+	return Vector2(r.position) + Vector2(r.size) / 2.0
+
+
+## 늪 범위 안인가 (보라 안개 · 그늘)
+func in_swamp(pos: Vector2) -> bool:
+	return swamp_radius > 0.0 and witch_rect().size != Vector2i.ZERO and pos.distance_to(swamp_center()) <= swamp_radius
 
 
 ## 성 자리 (지도 글자 C, 4×4). 없으면 크기 0

@@ -583,6 +583,8 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 			list.append({"text": "피의 분수 (숭배자)", "value": r.fountain_worship_mood})
 		else:
 			list.append({"text": data.aura_text, "value": data.aura_mood})
+	if t.smells_swamp(home):  # 보라 늪 가장자리 (C-018)
+		list.append({"text": "늪 냄새", "value": r.swamp_smell_mood})
 	return list
 
 

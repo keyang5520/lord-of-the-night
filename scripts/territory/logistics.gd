@@ -15,8 +15,10 @@ const CASTLE: int = 0
 const STORED: Array[String] = ["wood", "stone", "iron", "food"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
-## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010)
-const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X"]
+## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (하인·구울은 안 들어감, C-018)
+const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X", "V", "U", "K", "D", "T", "J"]
+## 영주 진흙 걸음 (C-018): 이만큼 느림
+const MUD_SLOW: float = 1.5
 ## 일거리가 없을 때 다시 찾기까지 (분)
 const IDLE_RETRY: int = 5
 ## 꽉 참 경고를 다시 내기까지 (분)
@@ -306,6 +308,7 @@ func _rebuild() -> void:
 				_astar.set_point_solid(Vector2i(int(r.x) + x, int(r.y) + y), true)
 	_doors.clear()
 	dirty = false
+	_lord_dirty = true
 
 
 ## 한 칸의 땅 → 길찾기 (못 지나감 · 숲·바위는 2배 느림)
@@ -322,6 +325,7 @@ func refresh_cell(c: Vector2i) -> void:
 	if dirty or _astar == null or not _astar.is_in_boundsv(c):
 		return
 	_set_ground(c, _terr().map.tile(c), _terr())
+	_lord_dirty = true
 
 
 func walkable(pos: Vector2i) -> bool:
@@ -1054,14 +1058,72 @@ func load_dict(d: Dictionary) -> void:
 	dirty = true
 
 
-## 영주 걷기 (C-017): from → to 길 (시작 칸 빼고 도착 칸 포함, 8방향). 못 가면 빈 배열. 도착 칸이 막혔으면 그 옆까지
-func path_for_lord(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+## 영주 길 (C-018): 하인 길 + 늪의 진흙 · 오솔길 · 독버섯 (늪이 열린 뒤, 진흙은 1.5배 느림). 늪이 안 열렸으면 하인 길과 같음
+var _lord_astar: AStarGrid2D = null
+var _lord_dirty: bool = true
+var _lord_swamp: bool = false
+
+
+func _lord_grid() -> AStarGrid2D:
 	if dirty:
 		_rebuild()
-	var goal: Vector2i = to if walkable(to) else nearest_walkable(to)
-	if not walkable(from) or not walkable(goal) or from == goal:
+	var t: TerritoryLogic = _terr()
+	var open: bool = t.swamp_open()
+	if _lord_astar != null and not _lord_dirty and open == _lord_swamp:
+		return _lord_astar
+	var size: Vector2i = t.map.size()
+	_lord_astar = AStarGrid2D.new()
+	_lord_astar.region = Rect2i(Vector2i.ZERO, size)
+	_lord_astar.cell_size = Vector2.ONE
+	_lord_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_lord_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_lord_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	_lord_astar.update()
+	for y in size.y:
+		var row: String = t.map.rows[y]
+		for x in size.x:
+			var c := Vector2i(x, y)
+			var ch: String = row[x]
+			if open and TerritoryMapData.SWAMP_WALK.contains(ch):
+				_lord_astar.set_point_weight_scale(c, MUD_SLOW if ch == "U" else 1.0)
+				continue
+			if _astar.is_point_solid(c):
+				_lord_astar.set_point_solid(c, true)
+			else:
+				_lord_astar.set_point_weight_scale(c, _astar.get_point_weight_scale(c))
+	_lord_dirty = false
+	_lord_swamp = open
+	return _lord_astar
+
+
+## 영주가 설 수 있는 칸
+func lord_walkable(pos: Vector2i) -> bool:
+	var grid: AStarGrid2D = _lord_grid()
+	return grid.is_in_boundsv(pos) and not grid.is_point_solid(pos)
+
+
+func _lord_nearest(pos: Vector2i) -> Vector2i:
+	if lord_walkable(pos):
+		return pos
+	for r in range(1, 7):
+		var best := Vector2i(-1, -1)
+		for y in range(pos.y - r, pos.y + r + 1):
+			for x in range(pos.x - r, pos.x + r + 1):
+				var c := Vector2i(x, y)
+				if lord_walkable(c) and (best.x < 0 or Vector2(c).distance_to(pos) < Vector2(best).distance_to(pos)):
+					best = c
+		if best.x >= 0:
+			return best
+	return pos
+
+
+## 영주 걷기 (C-017): from → to 길 (시작 칸 빼고 도착 칸 포함, 8방향). 못 가면 빈 배열. 도착 칸이 막혔으면 그 옆까지
+func path_for_lord(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var grid: AStarGrid2D = _lord_grid()
+	var goal: Vector2i = _lord_nearest(to)
+	if not lord_walkable(from) or not lord_walkable(goal) or from == goal:
 		return []
-	var path: Array[Vector2i] = _astar.get_id_path(from, goal)
+	var path: Array[Vector2i] = grid.get_id_path(from, goal)
 	if not path.is_empty():
 		path.remove_at(0)
 	return path

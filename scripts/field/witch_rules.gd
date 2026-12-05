@@ -1,6 +1,6 @@
 class_name WitchRules
 extends Resource
-## 마녀의 집 수치 (C-016): 친분 단계 · 상점 물건과 값 · 의뢰 · 「마녀의 부탁」. data/field/witch.tres
+## 마녀의 집 수치 (C-016, C-018부터 영지 보라 늪): 친분 단계 · 상점 물건과 값 · 의뢰 · 「마녀의 부탁」. data/field/witch.tres
 ## 값은 C-016 제안값. 대사(talk_lines 등)는 writer 몫이라 지금은 (임시).
 
 @export_group("친분")
@@ -15,7 +15,7 @@ extends Resource
 @export var regular_reward_mult: float = 1.5
 
 @export_group("상점")
-## 물건: {item, gold, blood, slot}. slot = fixed(늘) · random(밤마다 random_slots개) · regular(단골부터) · rare(단골부터, 밤마다 하나) · friend(밤의 벗)
+## 물건: {item, gold, blood, slot}. slot = fixed(늘) · random(매일 random_slots개) · regular(단골부터) · rare(단골부터, 매일 하나) · friend(밤의 벗)
 ## ready = false면 칸만 보이고 못 삼 (저주 장신구: 상인 저주 장신구 표가 생기면)
 @export var stock: Array[Dictionary] = [
 	{"item": "witch_heal", "gold": 20, "blood": 10, "slot": "fixed"},
@@ -30,7 +30,7 @@ extends Resource
 	{"item": "cursed_trinket", "gold": 80, "blood": 40, "slot": "friend", "ready": false, "name": "저주 장신구"},
 ]
 @export var random_slots: int = 2
-## 한 칸에서 한 밤에 살 수 있는 수
+## 한 칸에서 하루(06:00 ~ 다음 06:00)에 살 수 있는 수
 @export var stock_per_slot: int = 2
 ## 마녀가 사 주는 재료와 값 (정가 × sell_ratio, 적어도 1)
 @export var sell_items: Array[String] = ["herb", "bone", "wolf_fang", "black_rose"]
@@ -39,18 +39,18 @@ extends Resource
 @export_group("의뢰")
 ## 일반 의뢰: {id, kind, item | enemy, need, days, rewards: [[보상 하나 = {key: 수}], ...] (여럿이면 받을 때 고름), text}
 ## kind: gather(모아 오기, 가진 것을 넘김) · hunt(그 무리가 낀 전투에서 이기기) · elite(그 적 처치) · prisoner(감옥의 포로 넘기기)
-## days: 받은 날 + days 밤까지 (0 = 그 밤만). ready = false면 아직 안 나옴
+## days: 받은 날 + days 날까지 넘김 (1 = 받은 뒤 첫 사냥 밤에 잡고 그 새벽에 넘김). ready = false면 아직 안 나옴
 @export var quests: Array[Dictionary] = [
 	{"id": "gather_herb", "kind": "gather", "item": "herb", "need": 5, "days": 3, "rewards": [{"witch_heal": 2}, {"gold": 40}], "text": "약초 5"},
 	{"id": "gather_fang", "kind": "gather", "item": "wolf_fang", "need": 3, "days": 3, "rewards": [{"witch_heal": 2}, {"gold": 40}], "text": "늑대 송곳니 3"},
 	{"id": "gather_bone", "kind": "gather", "item": "bone", "need": 4, "days": 3, "rewards": [{"witch_heal": 2}, {"gold": 40}], "text": "무덤 뼈 4"},
-	{"id": "hunt_wolves", "kind": "hunt", "enemy": "wolf", "need": 3, "days": 0, "rewards": [{"blood": 20}], "text": "늑대 무리 3번 사냥 (오늘 밤)"},
+	{"id": "hunt_wolves", "kind": "hunt", "enemy": "wolf", "need": 3, "days": 1, "rewards": [{"blood": 20}], "text": "늑대 무리 3번 사냥 (다음 사냥 밤)"},
 	{"id": "elite_sigil", "kind": "elite", "enemy": "sigil_wolf", "need": 1, "days": 3, "rewards": [{"frost_crystal": 1}, {"silver_shard": 1}], "text": "인장 늑대 처치"},
 	{"id": "prisoner_priest", "kind": "prisoner", "enemy": "priest", "need": 1, "days": 5, "rewards": [{"cursed_trinket": 1}], "text": "사제 포로 1명", "ready": false},
 ]
 
 @export_group("마녀의 부탁 (친분 70↑, 1막에 1번)")
-## 1 잃어버린 책장 (지도의 witch_page 지점, 영지 2단계부터) · 2 묘지의 이름 (지도의 보스 witch_step 2) · 3 보름의 가마솥 (보름 밤 피)
+## 1 잃어버린 책장 (검은 숲의 witch_page 지점, 영지 2단계부터) · 2 묘지의 이름 (검은 숲의 보스 witch_step 2) · 3 보름의 가마솥 (보름날 피, C-018)
 @export var chain_titles: Array[String] = ["잃어버린 책장", "묘지의 이름", "보름의 가마솥"]
 @export var chain_pages: int = 3
 @export var chain_page_stage: int = 2
@@ -59,8 +59,6 @@ extends Resource
 @export var chain_card_name: String = "마녀의 계약"
 
 @export_group("필드")
-## 집 둘레 이 칸 안에서는 풀숲 조우 없음
-@export var safe_radius: int = 6
 ## 늑대 미끼: 다음 풀숲 조우를 이 무리로
 @export var bait_group: String = "wolf|wolf"
 
