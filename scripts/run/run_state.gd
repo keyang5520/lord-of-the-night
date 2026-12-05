@@ -388,7 +388,7 @@ func party_level() -> float:
 
 
 ## 필드 조우 → 전투 구성. 파티는 자리 순서(앞줄 가운데부터), 적은 근접은 앞줄·원거리는 뒷줄
-func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int) -> EncounterData:
+func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, party_ids: Array = []) -> EncounterData:
 	var encounter := EncounterData.new()
 	encounter.title = "%d일 밤 · %s" % [current_day(), _group_name(enemy_ids)]
 	encounter.rules = load("res://data/battle/rules.tres")
@@ -397,7 +397,10 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int) -
 	var back_order: Array[int] = [3, 4]
 	var slots: PackedInt32Array = []
 	var levels_list: PackedInt32Array = []
-	for unit in tonight_party():
+	var members: Array[UnitData] = tonight_party()
+	if not party_ids.is_empty():  # 영지 사건 전투: 고른 동료만 (C-017)
+		members = territory_party_units(party_ids)
+	for unit in members:
 		var melee: bool = unit.basic_attack != null and unit.basic_attack.reach == BattleTypes.Reach.MELEE
 		var slot: int = -1
 		if melee and not front_order.is_empty():
@@ -548,6 +551,7 @@ func depart() -> void:
 	if departed:
 		return
 	departed = true
+	mp.clear()  # 해 질 녘 MP는 가득 (HP는 낮에 다친 그대로, C-017)
 	eat_meal()
 	_use_night_items()
 	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
@@ -1561,3 +1565,64 @@ func use_field_item(field: FieldLogic, item_id: String) -> String:
 	if inventory[item_id] <= 0:
 		inventory.erase(item_id)
 	return text
+
+
+# ── 영지 사건 전투 (C-017) ─────────────────────────────
+## 파티: 영주 + 그 시각 영지에 있는 동료 최대 N명. 낮에는 혈족이 관에서 자서 못 나옴, 부상이면 못 나옴
+
+## 고를 수 있는 동료: [{id, name, reason}] (reason이 있으면 못 나옴)
+func territory_battle_choices(daytime: bool) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var all: Dictionary = roster()
+	for unit_id: String in all:
+		var unit: UnitData = all[unit_id]
+		if unit.is_lord:
+			continue
+		var reason: String = ""
+		var info: Dictionary = territory.companions.get(unit_id, {}) if territory != null else {}
+		if daytime and kin.has(unit_id):
+			reason = "혈족: 낮엔 관에서 잠"
+		elif injured.has(unit_id) or info.get("injured", false):
+			reason = "부상"
+		list.append({"id": unit_id, "name": unit.display_name, "reason": reason})
+	return list
+
+
+## 영주가 맨 앞, 그다음 고른 순서
+func territory_party_units(party_ids: Array) -> Array[UnitData]:
+	var list: Array[UnitData] = []
+	var all: Dictionary = roster()
+	for unit in _party_at(night_index):
+		if unit.is_lord:
+			list.append(unit)
+	if list.is_empty():
+		list.append(load("res://data/units/lord.tres"))
+	for unit_id in party_ids:
+		if all.has(unit_id) and not all[unit_id].is_lord and list.size() < 1 + _territory_rules().battle_party_max:
+			list.append(all[unit_id])
+	return list
+
+
+func make_territory_encounter(party_ids: Array) -> EncounterData:
+	var e: Dictionary = territory.battle_event
+	var ids: Array[String] = ["lord"]
+	ids.append_array(party_ids.map(func(id: Variant) -> String: return String(id)))
+	var encounter: EncounterData = make_field_encounter(e.enemies, int(e.level), FieldLogic.Initiative.PLAYER_FIRST, ids)
+	encounter.title = "%d일 낮 · %s" % [territory_day(), TerritoryLogic.BATTLE_KINDS.get(e.kind, "영지 사건")]
+	return encounter
+
+
+## 전투가 끝남 (record_battle 다음): 이기면 전리품을 영지로 + 사건 결과. 도망치면 사건은 그대로 (기한까지 다시 갈 수 있음)
+func finish_territory_battle(logic: BattleLogic) -> Array[String]:
+	var lines: Array[String] = []
+	if logic.get_result() != BattleLogic.Result.VICTORY:
+		return lines
+	_deposit("blood", logic.get_blood_to_storage())
+	_deposit("gold", logic.get_reward_gold())
+	for entry in logic.get_reward_items():
+		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
+		var item_id: String = FieldLogic._item_id_by_name(parts[0])
+		if item_id != "" and not _deposit(item_id, int(parts[1]) if parts.size() == 2 else 1):
+			inventory[item_id] = int(inventory.get(item_id, 0)) + (int(parts[1]) if parts.size() == 2 else 1)
+	lines.append_array(territory.win_battle_event())
+	return lines

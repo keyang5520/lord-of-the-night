@@ -132,7 +132,9 @@ func _run() -> void:
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
-	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 32.0 and castle_px.distance_to(grid.size / 2.0) < 2.0, "처음엔 256 지도의 성 가운데, 2배 (C-010: 칸 %d, 성 %s)" % [grid.cell_size(), castle_px])
+	var lord_px: Vector2 = grid.cell_to_screen(scene._lord_draw)
+	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 32.0 and lord_px.distance_to(grid.size / 2.0) < 2.0 and castle_px.distance_to(grid.size / 2.0) < 200.0,
+		"처음엔 256 지도, 2배, 성문 앞 영주가 가운데 (C-017: 칸 %d, 영주 %s)" % [grid.cell_size(), lord_px])
 	await _key(KEY_M)
 	_check(scene._minimap.big, "M → 큰 지도")
 	await _key(KEY_M)
@@ -196,7 +198,7 @@ func _run() -> void:
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._t.castle_center()).distance_to(grid.size / 2.0) < 2.0, "Home → 성 가운데 2배로 (C-010)")
+	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 영주에게 2배로 (C-017)")
 	_view16(grid)
 	# ② 자원 칸 ▴ 펼치기
 	var more: Button = hud._cells.food.panel.get_child(0).get_child(0).get_child(-1)

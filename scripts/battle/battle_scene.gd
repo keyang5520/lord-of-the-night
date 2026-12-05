@@ -309,12 +309,29 @@ func _show_run_result(lines: PackedStringArray) -> void:
 	var run: RunState = GameState.run
 	if _logic.get_result() == BattleLogic.Result.DEFEAT:
 		_clear_menu("\n".join(lines))
-		_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
+		if GameState.territory_battle:  # 영지 사건 전투에서 영주가 쓰러짐 → 마지막 저장 (C-017)
+			GameState.territory_battle = false
+			GameState.field_encounter = null
+			_add_button("마지막 저장으로", "", "영지 수동 저장 · 밤 출발 자동 저장 중 마지막", func() -> void:
+				if GameState.load_run():
+					get_tree().change_scene_to_file(GameState.run_scene()))
+		else:
+			_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
 		_add_button("메뉴로", "", "", _go_to_select)
 		return
 	run.record_battle(_logic, encounter)
 	for unit_id: String in run.last_level_ups:
 		lines.append("레벨 업! %s Lv%d (HP·MP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
+	if GameState.territory_battle:  # 영지 사건 전투 (C-017): 영지로 돌아감 (낮 시계는 전투 동안 멈춰 있었음)
+		GameState.territory_battle = false
+		GameState.field_encounter = null
+		lines.append_array(run.finish_territory_battle(_logic))
+		if _logic.get_result() == BattleLogic.Result.FLED:
+			lines.append("사건은 그대로다. 기한 안에 다시 가면 된다.")
+		lines.append("HP는 이어진다 (그 밤 사냥까지). 동료 피로 +%d." % run._territory_rules().fatigue_battle)
+		_clear_menu("\n".join(lines))
+		_add_button("영지로 ▶", "", "", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+		return
 	if GameState.field_encounter != null:
 		# 필드로 돌아간다: 이긴 무리는 사라지고 시간이 흐른다
 		if encounter.ambush:

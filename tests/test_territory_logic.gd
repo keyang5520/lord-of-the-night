@@ -47,6 +47,9 @@ func _init() -> void:
 	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
 	_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)
 	_run("C-015: 배고픔 표정", _test_hunger_faces)
+	_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
+	_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
+	_run("C-017: 영지 전투 파티 · 결과 (런)", _test_territory_battle_run)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -112,7 +115,7 @@ func _test_start() -> void:
 	t.stage = 2
 	_check(t.stage_up_text() == "3단계: 하인 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 하인 70")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 14, "1단계에 지을 수 있는 건물 14종 (벌목장 · 목재 야적장 · 석재 창고 + 관 안치소 · 박쥐 둥지 · 피의 장미 정원)")
+	_check(TerritoryLogic.buildable_list(1).size() == 15, "1단계에 지을 수 있는 건물 15종 (벌목장 · 목재 야적장 · 석재 창고 + 관 안치소 · 박쥐 둥지 · 피의 장미 정원 + 검은 장막탑 C-017)")
 
 
 func _test_clear() -> void:
@@ -961,7 +964,8 @@ func _test_oath() -> void:
 	t.blood = 0
 	for i in 3:
 		t.castle.vampire_meal(0)
-	_check(t.book.ghouls.is_empty() and t.castle.lines.any(func(l: String) -> bool: return l.contains("날뛰었습니다")), "굶주린 구울 3일 → 날뛰다 쓰러짐")
+	_check(t.book.ghouls.size() == 3 and t.book.ghouls.all(func(g: Dictionary) -> bool: return g.get("rampage", false)) and t.castle.lines.any(func(l: String) -> bool: return l.contains("눈이 뒤집혔습니다")),
+		"굶주린 구울 3일 → 눈이 뒤집힘 (다음 날 전투 사건 「날뛰는 구울」, C-017)")
 
 
 func _test_meal_and_capture() -> void:
@@ -1907,3 +1911,155 @@ func _test_hunger_faces() -> void:
 			ok = ok and HungerFace.face(s, kin).get_width() == 12
 		ok = ok and HungerFace.icon(0, kin) == null and HungerFace.icon(2, kin).get_width() == 8
 	_check(ok, "표정 12×12 · 아이콘 8×8")
+
+
+func _test_lord_sun() -> void:
+	var t := _flat()
+	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+	_check(t.lord_at() == gate, "영주는 처음 성문 앞 %s" % gate)
+	_check(t.in_shade(Vector2(gate) + Vector2(0.5, 0.5)), "성 둘레는 그늘")
+	var far := Vector2(19.5, 19.5)
+	_check(not t.in_shade(far), "성에서 %d칸 넘으면 햇빛" % roundi(t.rules.castle_shade_radius))
+	_check(t.sun_step(9, far) == 0 and t.sun_step(1, far) == 1, "그늘 밖 10분마다 1번")
+	t.sun_step(5, far)
+	_check(t.sun_step(3, Vector2(gate)) == 0 and t.sun_carry == 0, "그늘에 들면 처음부터")
+	var path: Array[Vector2i] = t.logistics.path_for_lord(gate, Vector2i(19, 19))
+	_check(not path.is_empty() and path[-1] == Vector2i(19, 19) and path.all(func(c: Vector2i) -> bool: return t.logistics.walkable(c)), "오른쪽 클릭 길찾기: %d칸" % path.size())
+	_check(t.logistics.path_for_lord(gate, Vector2i(9, 9)).size() > 0 and not t.castle_center().is_zero_approx(), "막힌 칸(성)을 누르면 그 옆까지")
+	# 검은 장막탑: 첫 채 무료, 반경 10 그늘
+	_check(t.build_cost("veil_tower").is_empty(), "첫 검은 장막탑은 무료")
+	t.gold = 0
+	t.wood = 0
+	_check(t.place("veil_tower", Vector2i(17, 17)), "돈이 없어도 지음")
+	var tower: Dictionary = t.buildings[-1]
+	_deliver(t)
+	_check(tower.days_left == 0, "재료가 없으니 바로 완공")
+	_check(t.in_shade(far) and t.nearest_shade(far).distance_to(t.center_of(tower)) < 0.1, "반경 10칸 그늘 + 화살표는 가까운 탑 쪽")
+	_check(not t.build_cost("veil_tower").is_empty() and t.veil_freebie_used, "두 번째부터는 돈")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.veil_freebie_used and copy.lord_at() == t.lord_at(), "저장: 무료 쓴 것 · 영주 자리")
+	# 안개 제단이 있으면 영지 전체 그늘
+	var t2 := _flat()
+	t2.buildings.append({"uid": 99, "id": "mist_altar", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1})
+	_check(t2.count_on("mist_altar") == 0 or t2.in_shade(far), "안개 제단 = 영지 전체 그늘")
+
+
+## 숲(F)이 왼쪽 줄에 있는 빈 분지
+func _forest_flat() -> TerritoryLogic:
+	var t := _flat()
+	var rows: PackedStringArray = t.map.rows.duplicate()
+	for y in rows.size():
+		rows[y] = "F" + rows[y].substr(1)
+	t.map.rows = rows
+	t.logistics.dirty = true
+	return t
+
+
+func _test_territory_battles() -> void:
+	var t := _flat()
+	t.gold = 9999
+	t.day_started = true
+	t.minute = 0
+	_check(t.battle_kinds_possible().is_empty(), "포로·첩자·늑대 조건이 없으면 사건 후보 없음")
+	# 날뛰는 구울: 굶어 눈이 뒤집힌 구울이 있으면 다음 날 꼭
+	t.book.ghouls.append({"id": 900, "name": "구울 갑", "rampage": true, "hungry_days": 3, "fed": true})
+	t.day = 4
+	t.plan_battle_event([])
+	_check(t.battle_plan.get("kind", "") == "rampage" and int(t.battle_plan.at) >= t.rules.battle_event_from, "날뛰는 구울: 그날 꼭 (%s)" % t.battle_plan)
+	t.battle_plan.at = 5
+	var lines: Array[String] = t.work_until(6)
+	_check(t.battle_event.get("kind", "") == "rampage" and t.battle_event.enemies == ["starving_ghoul"] and lines.any(func(l: String) -> bool: return l.contains("영주님이 가셔야")), "정한 시각에 나타남 + 알림")
+	_check(t.logistics.walkable(t.battle_event_cell()), "사건 자리는 걸어갈 수 있는 칸")
+	var fear: int = t.book.people[0].fear
+	lines = t.win_battle_event()
+	_check(t.battle_event.is_empty() and not t.book.ghouls[0].rampage and t.book.people[0].fear == fear + t.rules.rampage_win_fear, "이김: 구울 진정 · 하인 공포 +%d" % t.rules.rampage_win_fear)
+	t.book.ghouls[0].rampage = true
+	t.start_battle_event("rampage")
+	var deadline: int = int(t.battle_event.deadline)
+	_check(deadline == t.minute + t.rules.battle_event_deadline, "기한 2시간")
+	fear = t.book.people[0].fear
+	lines = t.work_until(deadline)
+	_check(t.battle_event.is_empty() and t.book.people.any(func(p: Dictionary) -> bool: return int(p.get("injured_until", 0)) > t.day) and t.book.people[0].fear >= fear + t.rules.rampage_fail_fear,
+		"기한 지남: 하인 하나 부상 + 공포 +%d" % t.rules.rampage_fail_fear)
+	# 탈옥
+	t.castle.add_prisoner("bandit")
+	_check(t.battle_kinds_possible() == ["jailbreak"], "포로가 있으면 탈옥 후보")
+	t.rules = t.rules.duplicate()
+	t.rules.jailbreak_helper_chance = 1.0
+	t.start_battle_event("jailbreak")
+	_check(t.battle_event.enemies == ["bandit", "bandit"] and t.battle_event.has("helper"), "포로 + 도운 하인 (충성 가장 낮은)")
+	var helper: int = int(t.battle_event.helper)
+	var people: int = t.residents
+	t.win_battle_event()
+	_check(t.castle.prisoners.size() == 2 and t.residents == people - 1 and t.book.by_id(helper).is_empty(), "이김: 포로 그대로 + 도운 하인도 감옥")
+	var tension: int = t.castle.rival_tension
+	t.start_battle_event("jailbreak")
+	t.fail_battle_event()
+	_check(t.castle.prisoners.size() == 1 and t.castle.rival_tension == tension + t.rules.jailbreak_fail_tension, "놓침: 포로 도망 · 긴장도 +%d" % t.rules.jailbreak_fail_tension)
+	# 사냥꾼 첩자: 2단계 · 긴장도 50
+	t.castle.rival_tension = 60
+	_check(not t.battle_kinds_possible().has("spy"), "1단계엔 첩자 없음")
+	t.stage = 2
+	_check(t.battle_kinds_possible().has("spy"), "2단계 · 긴장도 60 → 첩자 후보")
+	t.start_battle_event("spy")
+	_check(t.battle_event.enemies == ["empire_scout", "bandit"] and t.battle_level() == 3, "첩자 + 도적, 레벨 3")
+	t.win_battle_event()
+	_check(t.castle.intel == 1, "이김: 정보 +1")
+	t.start_battle_event("spy")
+	t.fail_battle_event()
+	_check(t.raid_bonus_pct == t.rules.spy_fail_raid_pct, "놓침: 다음 보복 +%d%% (기록만)" % t.rules.spy_fail_raid_pct)
+	# 늑대 떼: 숲 3칸 안 농장
+	var w := _forest_flat()
+	w.gold = 9999
+	w.wood = 999
+	w.stone = 999
+	_put_building(w, "farm", Vector2i(13, 2))
+	_check(w.battle_kinds_possible().is_empty(), "숲에서 먼 농장은 늑대 없음")
+	_put_building(w, "farm", Vector2i(2, 14))
+	var farm: Dictionary = w.buildings[-1]
+	_check(w.battle_kinds_possible() == ["wolves"], "숲 3칸 안 농장 → 늑대 후보")
+	w.start_battle_event("wolves")
+	_check(int(w.battle_event.farm) == int(farm.uid) and w.battle_event.enemies.size() in [2, 3] and w.battle_event.enemies.all(func(e: String) -> bool: return e == "wolf"), "늑대 2~3")
+	var eff: float = w.efficiency(farm)
+	w.fail_battle_event()
+	_check(is_equal_approx(w.efficiency(farm), eff * w.rules.wolves_fail_output), "놓침: 그날 농장 산출 −50%")
+	w.day += 1
+	_check(is_equal_approx(w.efficiency(farm), eff), "다음 날은 그대로")
+	# 저장
+	t.start_battle_event("spy")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.battle_event == t.battle_event and copy.raid_bonus_pct == t.raid_bonus_pct and copy.battle_event_cell() == t.battle_event_cell(), "저장·불러오기: 사건 그대로")
+	# 하루 1번, 확률
+	var count: int = 0
+	var r := _forest_flat()
+	_put_building(r, "farm", Vector2i(2, 14))
+	for d in 300:
+		r.day = d
+		r.plan_battle_event([])
+		if not r.battle_plan.is_empty():
+			count += 1
+	_check(count > 60 and count < 140, "1단계: 3일에 1번꼴 (300일 중 %d)" % count)
+
+
+func _test_territory_battle_run() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	run.leave_territory()
+	run.kin.append("blacksmith")
+	var choices: Array[Dictionary] = run.territory_battle_choices(true)
+	var smith: Dictionary = choices.filter(func(c: Dictionary) -> bool: return c.id == "blacksmith")[0]
+	_check(smith.reason.begins_with("혈족"), "낮엔 혈족 못 나옴 (%s)" % smith.reason)
+	_check(not choices.any(func(c: Dictionary) -> bool: return c.id == "lord"), "영주는 고르는 칸이 아니라 늘 나감")
+	var free: Array = choices.filter(func(c: Dictionary) -> bool: return c.reason == "").map(func(c: Dictionary) -> String: return c.id)
+	t.start_battle_event("spy")
+	var encounter: EncounterData = run.make_territory_encounter(free)
+	_check(encounter.party[0].is_lord and encounter.party.size() == 1 + mini(free.size(), 4) and encounter.enemies.size() == 2, "파티: 영주 + 고른 %d명 · 적 2" % free.size())
+	_check(encounter.title.contains("사냥꾼 첩자"), "제목: %s" % encounter.title)
+	# 햇빛 피해는 그 밤까지 이어짐, 0이면 죽음
+	run.hp.clear()
+	_check(run.apply_sun_damage(3, 10) and absf(run.lord_hp_ratio() - 0.7) < 0.02, "햇빛 3번 → HP 70%")
+	_check(not run.apply_sun_damage(7, 10), "HP 0 → 영주 사망")
+	run.hp.clear()
+	run.mp["lord"] = 1
+	run.depart()
+	_check(run.mp.is_empty(), "해 질 녘 출발: MP 가득")

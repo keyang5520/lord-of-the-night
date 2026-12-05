@@ -721,8 +721,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "영지 %d단계부터" % data.unlock_stage
 	if data.max_count > 0 and buildings.filter(func(b: Dictionary) -> bool: return b.id == id).size() >= data.max_count:
 		return "영지에 %d채만" % data.max_count
-	if not can_pay(data.cost()):
-		return "비용 부족 (%s)" % cost_text(data.cost())
+	if not can_pay(build_cost(id)):
+		return "비용 부족 (%s)" % cost_text(build_cost(id))
 	for y in data.size.y:
 		for x in data.size.x:
 			if ground(pos + Vector2i(x, y)) != ".":
@@ -737,9 +737,12 @@ func place(id: String, pos: Vector2i) -> bool:
 	if place_block_reason(id, pos) != "":
 		return false
 	var data: BuildingData = building_data(id)
+	var cost: Dictionary = build_cost(id)
+	if id == "veil_tower" and cost.is_empty():
+		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": maxi(data.build_days, 1), "assigned": "", "level": 1, "upgrading": false})
 	next_uid += 1
-	_open_site(buildings[-1], data.cost(), "완공")
+	_open_site(buildings[-1], cost, "완공")
 	return true
 
 
@@ -982,6 +985,12 @@ func assigned_building(unit_id: String) -> Dictionary:
 func efficiency(b: Dictionary) -> float:
 	if not is_on(b):
 		return 0.0
+	if int(b.get("wolf_day", -1)) == day:  # 늑대 떼를 막지 못한 날 (C-017)
+		return _efficiency_raw(b) * rules.wolves_fail_output
+	return _efficiency_raw(b)
+
+
+func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b)
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
@@ -1186,6 +1195,7 @@ func work_until(m: int) -> Array[String]:
 			logistics.lines.clear()
 		if minute % 60 == 0:
 			lines.append_array(_end_hour())
+		_battle_tick(lines)
 	return lines
 
 
@@ -1239,6 +1249,7 @@ func start_day() -> Array[String]:
 	lines.append_array(castle.take_lines())
 	_pay_upkeep(lines)
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
+	plan_battle_event(lines)  # 오늘 전투 사건 (C-017)
 	castle.check_soup()  # 식량이 모자란 날: 세바스가 "시체로 국을?" (C-013)
 	book.assign_homes()
 	book.assign_jobs()
@@ -1293,6 +1304,8 @@ func to_dict() -> Dictionary:
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "worker_extra": worker_extra, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
 		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, "kin_state": kin_state.duplicate(true), "kin_unfed": kin_unfed.duplicate(),
+		"lord_cell": [lord_cell.x, lord_cell.y], "battle_day": battle_day, "battle_plan": battle_plan.duplicate(true), "battle_event": battle_event.duplicate(true),
+		"raid_bonus_pct": raid_bonus_pct, "veil_freebie_used": veil_freebie_used,
 	}
 
 
@@ -1350,6 +1363,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
 	t.last_banquet = int(d.get("last_banquet", -100))
+	var lc: Array = d.get("lord_cell", [-1, -1])
+	t.lord_cell = Vector2i(int(lc[0]), int(lc[1]))
+	t.battle_day = int(d.get("battle_day", -1))
+	t.battle_plan = _battle_ints(d.get("battle_plan", {}))
+	t.battle_event = _battle_ints(d.get("battle_event", {}))
+	t.raid_bonus_pct = int(d.get("raid_bonus_pct", 0))
+	t.veil_freebie_used = bool(d.get("veil_freebie_used", false))
 	for id in d.get("kin_unfed", []):
 		t.kin_unfed.append(String(id))
 	var saved_kin: Dictionary = d.get("kin_state", {})
@@ -2062,3 +2082,283 @@ func kin_thirst_tip(unit_id: String) -> String:
 		1:
 			return "목마름 · 피가 모자라 오늘 밤 못 마실 것 같다"
 	return "괜찮음"
+
+
+# ── 영주 걷기 · 낮 햇빛 · 영지 사건 전투 (C-017) ───────────
+## 영주는 지도 위를 직접 걷는다 (화면이 한 칸씩 옮김). 낮(06~18시)에 그늘 밖이면 햇빛 피해.
+## 전투 사건: 하루 최대 1번, 정해진 시각에 지도에 "!" → 영주가 걸어가 닿으면 전투, 기한(2시간)이 지나면 나쁜 결과.
+
+const BATTLE_KINDS: Dictionary = {"rampage": "날뛰는 구울", "jailbreak": "탈옥", "spy": "사냥꾼 첩자", "wolves": "늑대 떼 침입"}
+
+## 영주가 선 칸 (-1이면 아직 → 성문 앞)
+var lord_cell: Vector2i = Vector2i(-1, -1)
+var sun_carry: int = 0
+## 오늘 생길 사건 (아직 안 나타남): {kind, at, ...} · 나타난 사건: {kind, cell, deadline, enemies, level, text, ...}
+var battle_day: int = -1
+var battle_plan: Dictionary = {}
+var battle_event: Dictionary = {}
+## 사냥꾼 첩자를 놓친 만큼 다음 보복 공격 점수 +% (보복 공격은 구현 전: 기록만)
+var raid_bonus_pct: int = 0
+var veil_freebie_used: bool = false
+
+
+func lord_at() -> Vector2i:
+	if lord_cell.x < 0:
+		lord_cell = logistics.door(Logistics.CASTLE)
+	return lord_cell
+
+
+## 짓는 비용: 첫 검은 장막탑은 무료
+func build_cost(id: String) -> Dictionary:
+	if id == "veil_tower" and rules.first_veil_free and not veil_freebie_used and count_built("veil_tower") == 0:
+		return {}
+	return building_data(id).cost()
+
+
+## 그늘인가: 안개 제단이 있으면 영지 전체 · 성 둘레 N칸 · 검은 장막탑 반경
+func in_shade(pos: Vector2) -> bool:
+	if count_on("mist_altar") > 0:
+		return true
+	var castle: Rect2 = Rect2(map.castle_rect())
+	var nearest: Vector2 = pos.clamp(castle.position, castle.end)
+	if pos.distance_to(nearest) <= rules.castle_shade_radius:
+		return true
+	for b in buildings:
+		if b.id == "veil_tower" and b.days_left == 0 and pos.distance_to(center_of(b)) <= building_data(b.id).aura_radius:
+			return true
+	return false
+
+
+## 가장 가까운 그늘 가운데 (화살표용)
+func nearest_shade(from: Vector2) -> Vector2:
+	var best: Vector2 = castle_center()
+	for b in buildings:
+		if b.id == "veil_tower" and b.days_left == 0 and from.distance_to(center_of(b)) < from.distance_to(best):
+			best = center_of(b)
+	return best
+
+
+## 낮에 minutes분이 지남: 그늘 밖에서 N분이 쌓일 때마다 1번 맞음 (그늘에 들면 처음부터). 맞은 횟수
+func sun_step(minutes: int, pos: Vector2) -> int:
+	if minutes <= 0:
+		return 0
+	if in_shade(pos):
+		sun_carry = 0
+		return 0
+	sun_carry += minutes
+	var hits: int = sun_carry / rules.lord_sun_every
+	sun_carry %= rules.lord_sun_every
+	return hits
+
+
+## 06:00: 오늘 전투 사건을 정함 (하루 최대 1번). 굶주려 날뛰는 구울이 있으면 꼭, 아니면 확률로 후보 중 하나
+func plan_battle_event(_lines: Array[String]) -> void:
+	if battle_day == day:
+		return
+	battle_day = day
+	battle_plan = {}
+	var at: int = rng.randi_range(rules.battle_event_from, rules.battle_event_to)
+	if book.ghouls.any(func(g: Dictionary) -> bool: return g.get("rampage", false)):
+		battle_plan = {"kind": "rampage", "at": at}
+		return
+	if rng.randf() >= rules.battle_event_chance:
+		return
+	var kinds: Array[String] = battle_kinds_possible()
+	if not kinds.is_empty():
+		battle_plan = {"kind": kinds[rng.randi_range(0, kinds.size() - 1)], "at": at}
+
+
+## 오늘 생길 수 있는 사건 (날뛰는 구울 빼고)
+func battle_kinds_possible() -> Array[String]:
+	var list: Array[String] = []
+	if not castle.prisoners.is_empty():
+		list.append("jailbreak")
+	if stage >= rules.spy_stage and castle.rival_tension >= rules.spy_tension:
+		list.append("spy")
+	if not _wolf_farms().is_empty():
+		list.append("wolves")
+	return list
+
+
+## 숲(F)이 N칸 안에 있는 완공된 농장
+func _wolf_farms() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for b in buildings:
+		if b.id != "farm" or b.days_left > 0:
+			continue
+		var size: Vector2i = building_data(b.id).size
+		var r: int = rules.wolves_forest_range
+		var found: bool = false
+		for y in range(b.pos.y - r, b.pos.y + size.y + r):
+			for x in range(b.pos.x - r, b.pos.x + size.x + r):
+				if ground(Vector2i(x, y)) == "F":
+					found = true
+					break
+			if found:
+				break
+		if found:
+			list.append(b)
+	return list
+
+
+## 매 분: 정한 시각이 되면 사건이 나타나고, 기한이 지나면 나쁜 결과
+func _battle_tick(lines: Array[String]) -> void:
+	if not battle_plan.is_empty() and minute >= int(battle_plan.at):
+		var plan: Dictionary = battle_plan
+		battle_plan = {}
+		battle_event = _make_battle_event(String(plan.kind))
+		if not battle_event.is_empty():
+			lines.append("⚔ %s 영주님이 가셔야 합니다. (%s까지)" % [battle_event.text, _clock(int(battle_event.deadline))])
+	if not battle_event.is_empty() and minute >= int(battle_event.deadline):
+		lines.append_array(fail_battle_event())
+
+
+func _clock(m: int) -> String:
+	return "%02d:%02d" % [(360 + m) / 60 % 24, (360 + m) % 60]
+
+
+## 나타난 사건: 자리 · 적 · 글
+func start_battle_event(kind: String) -> Dictionary:
+	battle_event = _make_battle_event(kind)
+	return battle_event
+
+
+func _make_battle_event(kind: String) -> Dictionary:
+	var gate: Vector2i = logistics.door(Logistics.CASTLE)
+	var e: Dictionary = {"kind": kind, "deadline": minute + rules.battle_event_deadline, "level": battle_level(), "enemies": []}
+	match kind:
+		"rampage":
+			var mad: Array = book.ghouls.filter(func(g: Dictionary) -> bool: return g.get("rampage", false))
+			if mad.is_empty():
+				return {}
+			for i in mini(mad.size(), 2):
+				e.enemies.append("starving_ghoul")
+			e.cell = gate + Vector2i(3, 2)
+			e.text = "굶주린 구울 %s 날뛴다! (성문 옆)" % BattleTypes.josa(String(mad[0].name), "이", "가")
+		"jailbreak":
+			if castle.prisoners.is_empty():
+				return {}
+			var p: Dictionary = castle.prisoners[rng.randi_range(0, castle.prisoners.size() - 1)]
+			e.prisoner = int(p.id)
+			e.enemies.append(String(p.enemy))
+			if not book.people.is_empty() and rng.randf() < rules.jailbreak_helper_chance:
+				var helper: Dictionary = book.people[0]
+				for q in book.people:
+					if int(q.loyalty) < int(helper.loyalty):
+						helper = q
+				e.helper = int(helper.id)
+				e.enemies.append("bandit")  # 도와준 하인 (도적 수치)
+			e.cell = gate + Vector2i(-3, 2)
+			e.text = "%s 감옥을 빠져나왔다!%s (성문 옆)" % [BattleTypes.josa(String(p.name), "이", "가"),
+				" 하인 %s 도왔다." % BattleTypes.josa(String(book.by_id(int(e.helper)).name), "이", "가") if e.has("helper") else ""]
+		"spy":
+			e.enemies = ["empire_scout", "bandit"]
+			var spots: Array = buildings.filter(func(b: Dictionary) -> bool: return b.days_left == 0)
+			var b: Dictionary = spots[rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else {}
+			e.cell = logistics.door(b.uid) if not b.is_empty() else gate + Vector2i(6, 6)
+			e.text = "사냥꾼 첩자가 영지를 엿본다! (%s 옆)" % (building_data(b.id).display_name if not b.is_empty() else "성 밖")
+		"wolves":
+			var farms: Array[Dictionary] = _wolf_farms()
+			if farms.is_empty():
+				return {}
+			var farm: Dictionary = farms[rng.randi_range(0, farms.size() - 1)]
+			e.farm = int(farm.uid)
+			for i in 2 + rng.randi_range(0, 1):
+				e.enemies.append("wolf")
+			e.cell = logistics.door(farm.uid)
+			e.text = "늑대 떼가 농장을 덮친다! (농장 옆)"
+		_:
+			return {}
+	e.cell = logistics.nearest_walkable(e.cell)
+	e.cell = [e.cell.x, e.cell.y]
+	return e
+
+
+func battle_event_cell() -> Vector2i:
+	if battle_event.is_empty():
+		return Vector2i(-1, -1)
+	return Vector2i(int(battle_event.cell[0]), int(battle_event.cell[1]))
+
+
+## 적 레벨: 영지 단계 × N − 1 (1단계 1 · 2단계 3)
+func battle_level() -> int:
+	return maxi(stage * rules.battle_level_per_stage - 1, 1)
+
+
+## 이김: 사건마다 좋은 결과 (전리품은 전투가 줌). 문장들
+func win_battle_event() -> Array[String]:
+	var lines: Array[String] = []
+	var e: Dictionary = battle_event
+	battle_event = {}
+	match String(e.get("kind", "")):
+		"rampage":
+			for g in book.ghouls:
+				if g.get("rampage", false):
+					g.rampage = false
+					g.hungry_days = 0
+			book.add_fear_all(rules.rampage_win_fear)
+			lines.append("날뛰던 구울을 눌러 앉혔다. 하인들이 영주님을 다시 봤다. (하인 공포 +%d)" % rules.rampage_win_fear)
+		"jailbreak":
+			lines.append("도망친 포로를 다시 감옥에 넣었다.")
+			if e.has("helper"):
+				var helper: Dictionary = book.by_id(int(e.helper))
+				if not helper.is_empty():
+					book.people.erase(helper)
+					var text: String = castle.add_prisoner("bandit")
+					if not castle.prisoners.is_empty() and text.contains("가뒀습니다"):
+						castle.prisoners[-1].name = String(helper.name)
+					lines.append("도운 하인 %s 지하 감옥으로." % BattleTypes.josa(String(helper.name), "은", "는"))
+		"spy":
+			castle.intel += 1
+			lines.append("첩자에게서 정보를 하나 캐냈다. (정보 %d)" % castle.intel)
+		"wolves":
+			lines.append("농장을 지켰다.")
+	return lines
+
+
+## 기한이 지남: 나쁜 결과. 문장들
+func fail_battle_event() -> Array[String]:
+	var lines: Array[String] = []
+	var e: Dictionary = battle_event
+	battle_event = {}
+	match String(e.get("kind", "")):
+		"rampage":
+			var mad: Array = book.ghouls.filter(func(g: Dictionary) -> bool: return g.get("rampage", false))
+			if not mad.is_empty() and not book.people.is_empty():
+				book._ghoul_bite(mad[0], lines)
+				book.add_fear_all(maxi(rules.rampage_fail_fear - rules.ghoul_bite_fear, 0))
+			for g in mad:
+				g.rampage = false
+			lines.append("아무도 구울을 말리지 않았다.")
+		"jailbreak":
+			for p in castle.prisoners:
+				if int(p.id) == int(e.get("prisoner", -1)):
+					castle.prisoners.erase(p)
+					lines.append("%s 숲으로 도망쳤다. 라이벌 영주가 소문을 들었다. (긴장도 +%d)" % [BattleTypes.josa(String(p.name), "이", "가"), rules.jailbreak_fail_tension])
+					break
+			castle.rival_tension += rules.jailbreak_fail_tension
+		"spy":
+			raid_bonus_pct += rules.spy_fail_raid_pct
+			lines.append("첩자가 영지를 다 보고 갔다. 다음 보복 공격이 +%d%% 매서워진다. (보복 공격은 구현 전)" % rules.spy_fail_raid_pct)
+		"wolves":
+			var farm: Dictionary = by_uid(int(e.get("farm", -1)))
+			if not farm.is_empty():
+				farm.wolf_day = day
+			lines.append("늑대 떼가 농장을 헤집었다. 오늘 농장 산출 −%d%%." % roundi((1.0 - rules.wolves_fail_output) * 100))
+	return lines
+
+
+## JSON은 숫자를 float로: 사건의 숫자를 int로
+static func _battle_ints(d: Dictionary) -> Dictionary:
+	var out: Dictionary = d.duplicate(true)
+	for key in ["at", "deadline", "level", "prisoner", "helper", "farm"]:
+		if out.has(key):
+			out[key] = int(out[key])
+	if out.has("cell"):
+		out["cell"] = [int(out.cell[0]), int(out.cell[1])]
+	if out.has("enemies"):
+		var list: Array = []
+		for id in out.enemies:
+			list.append(String(id))
+		out["enemies"] = list
+	return out

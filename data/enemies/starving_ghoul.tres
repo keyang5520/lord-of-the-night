@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_w6os4"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_hgm8v"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_m0wat"]
+
+[resource]
+script = ExtResource("3_m0wat")
+id = "starving_ghoul"
+display_name = "굶주린 구울"
+max_hp = 110
+attack = 15
+defense = 2
+gear_options = PackedStringArray()
+basic_attack = ExtResource("1_w6os4")
+weaknesses = Array[int]([2])
+ai = 1
+faction = "undead"
+region = "territory"
+reward_exp = 8
+reward_items = PackedStringArray()

@@ -103,6 +103,21 @@ var _tip_ui: Dictionary = {}
 ## 툴팁이 떠 있는 지도 위 건물 (반경을 같이 그림)
 var tip_uid: int = 0
 
+## 영주 걷기 (C-017): 로직 칸(_t.lord_cell)은 다음 칸에 닿는 순간 바뀌고, 그 사이는 그림만 미끄러짐 (필드 C-012와 같음)
+var _lord_dir: Vector2i = Vector2i.ZERO
+var _lord_t: float = 0.0
+var _lord_path: Array[Vector2i] = []
+## 그리는 자리 (칸 가운데, 소수)
+var _lord_draw: Vector2 = Vector2.ZERO
+var _lord_step_seconds: float = 0.18
+## 미니맵·가장자리·드래그로 다른 데를 보는 중 (영주가 움직이면 다시 따라감)
+var _look_free: bool = false
+var _sun_minute: int = -1
+var _lord_burning: bool = false
+var _battle_box: PanelContainer
+var _sun_edge: Control
+var _game_over: bool = false
+
 
 func _ready() -> void:
 	_run = GameState.run
@@ -117,8 +132,13 @@ func _ready() -> void:
 		_t.castle.open_market()  # 장날이면 상인 행렬 (merchant.md)
 	_t.book.assign_homes()
 	_t.book.assign_jobs()
+	_lord_draw = Vector2(_t.lord_at()) + Vector2(0.5, 0.5)
 	_build_ui()
+	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds
+	_sun_minute = _t.minute
 	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
+	if _run.prologue:
+		_log("(임시) 세바스: 낮에 나가실 거면 장막부터 세우시죠. 첫 검은 장막탑은 제가 사 두었습니다. (특수 → 검은 장막탑, 무료)")
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
@@ -146,6 +166,10 @@ func _process(delta: float) -> void:
 			_hud.show_gains(_t.logistics.deposits)
 		_t.logistics.deposits.clear()
 	_report_panel.visible = _report_box.visible
+	if not _game_over:
+		_walk_lord(delta)
+		_sun_check()
+	_follow_lord(delta)
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
@@ -225,8 +249,8 @@ func tip_on(control: Control, key: String, make: Callable) -> void:
 func _camera_keys(delta: float) -> void:
 	if _report_box.visible or _portal_box.visible:
 		return
-	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
-	if dir == Vector2.ZERO and DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
+	var dir: Vector2 = Vector2.ZERO  # WASD·화살표는 영주 걷기 (C-017). 가장자리만 잠깐 다른 데 보기
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
 		var mouse: Vector2 = get_viewport().get_mouse_position()
 		var view: Vector2 = get_viewport_rect().size
 		var edge: float = 4.0
@@ -234,6 +258,7 @@ func _camera_keys(delta: float) -> void:
 			dir.x = -1.0 if mouse.x < edge else (1.0 if mouse.x > view.x - edge else 0.0)
 			dir.y = -1.0 if mouse.y < edge else (1.0 if mouse.y > view.y - edge else 0.0)
 	if dir != Vector2.ZERO:
+		_look_free = true
 		_grid.pan(-dir * GridView.PAN_SPEED * delta)
 
 
@@ -287,8 +312,10 @@ func _input(event: InputEvent) -> void:
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("camera_home"):  # Home: 성으로 (C-010)
-		_grid.fit_view()
+	if event.is_action_pressed("camera_home"):  # Home: 바로 영주에게 (C-017)
+		_look_free = false
+		_grid.zoom_px = 32.0
+		_grid.set_origin(_grid.size / 2.0 - MapGrid.to_screen(_lord_draw, _grid.zoom_px))
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("open_map") or (_minimap.big and event.is_action_pressed("ui_cancel")):  # M: 큰 지도 (필드와 같은 키)
@@ -383,11 +410,14 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.map.portal_rect().has_point(cell):
 		_show_portal()  # 해 질 녘에도 눌림 (screens.md ⑱)
 		return
-	if _day_done:
-		return
 	var map_size: Vector2i = _t.map.size()
 	if cell.x < 0 or cell.y < 0 or cell.x >= map_size.x or cell.y >= map_size.y:
 		return  # 지도 바깥
+	if button == MOUSE_BUTTON_RIGHT and _mode == Mode.SELECT:  # 땅 오른쪽 클릭 → 영주가 그 자리로 걸어감 (밤에도, C-017)
+		_lord_walk_to(cell)
+		return
+	if _day_done:
+		return
 	if button == MOUSE_BUTTON_RIGHT:
 		_set_mode(Mode.SELECT)
 		return
@@ -2176,6 +2206,11 @@ func _build_ui() -> void:
 	_portal_box.custom_minimum_size = Vector2(400, 0)
 	_portal_box.z_index = 20
 	_portal_box.visible = false
+	_sun_edge = Control.new()  # 햇빛 받는 동안 화면 가장자리 노랑 (C-017)
+	_sun_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sun_edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sun_edge.draw.connect(_draw_sun_edge)
+	_ui_root.add_child(_sun_edge)
 	_ui_root.add_child(_portal_box)
 	# 급식소의 비밀 질문 창 (C-013): 가운데
 	_soup_box = overlay_panel(0.95)
@@ -2226,6 +2261,264 @@ func _pref(key: String, default: bool) -> bool:
 func _set_pref(key: String, value: bool) -> void:
 	_prefs.set_value("ui", key, value)
 	_prefs.save(PREFS_PATH)
+
+
+# ── 영주 걷기 · 낮 햇빛 · 영지 사건 전투 (C-017) ─────────
+## 웹으로 치면: 매 프레임(_process) 키 상태를 읽어 "다음 칸" 하나를 정하고, 그 칸까지는 CSS transition처럼 그림만 보간.
+
+var _lord_from: Vector2i = Vector2i.ZERO
+var _lord_goal_kind: String = ""
+var _sun_warned: bool = false
+
+
+func _ui_blocking() -> bool:
+	return _portal_box.visible or _report_box.visible or _game_over
+
+
+func _walk_lord(delta: float) -> void:
+	if _lord_dir != Vector2i.ZERO:
+		_lord_t += delta / maxf(_lord_step_seconds, 0.01)
+		var from: Vector2 = Vector2(_lord_from) + Vector2(0.5, 0.5)
+		var to: Vector2 = from + Vector2(_lord_dir)
+		if _lord_t < 1.0:
+			_lord_draw = from.lerp(to, _lord_t)
+			return
+		_lord_draw = to
+		_t.lord_cell = _lord_from + _lord_dir
+		_lord_dir = Vector2i.ZERO
+		_on_lord_step()
+		if _ui_blocking():
+			return
+	if _ui_blocking():
+		return
+	var key := Vector2i(int(Input.is_action_pressed("move_right")) - int(Input.is_action_pressed("move_left")),
+		int(Input.is_action_pressed("move_down")) - int(Input.is_action_pressed("move_up")))
+	var next: Vector2i = Vector2i(-1, -1)
+	var here: Vector2i = _t.lord_at()
+	if key != Vector2i.ZERO:
+		_lord_path.clear()
+		_lord_goal_kind = ""
+		for d: Vector2i in [key, Vector2i(key.x, 0), Vector2i(0, key.y)]:  # 대각선이 막히면 한 축으로 미끄러짐
+			if d != Vector2i.ZERO and _t.logistics.walkable(here + d) and (d.x == 0 or d.y == 0 or (_t.logistics.walkable(here + Vector2i(d.x, 0)) and _t.logistics.walkable(here + Vector2i(0, d.y)))):
+				next = here + d
+				break
+	elif not _lord_path.is_empty():
+		next = _lord_path.pop_front()
+		if not _t.logistics.walkable(next):  # 길이 막혔으면 (건물을 지었으면) 다시 찾기
+			var goal: Vector2i = _lord_path.back() if not _lord_path.is_empty() else next
+			_lord_path = _t.logistics.path_for_lord(here, goal)
+			next = _lord_path.pop_front() if not _lord_path.is_empty() else Vector2i(-1, -1)
+	if next.x < 0:
+		return
+	_lord_from = here
+	_lord_dir = next - here
+	_lord_t = 0.0
+	_look_free = false  # 움직이면 카메라가 다시 영주를 따라감
+
+
+## 땅 오른쪽 클릭: 그 자리로 걸어감. 성을 누르면 성문, 포탈을 누르면 포탈 앞, 사건 자리를 누르면 그 자리
+func _lord_walk_to(cell: Vector2i) -> void:
+	var goal: Vector2i = cell
+	_lord_goal_kind = ""
+	if _t.map.castle_rect().has_point(cell):
+		goal = _t.logistics.door(Logistics.CASTLE)
+		_lord_goal_kind = "castle"
+	elif _t.map.portal_rect().has_point(cell):
+		goal = _t.logistics.portal_door()
+		_lord_goal_kind = "portal"
+	var start: Vector2i = _t.lord_cell if _lord_dir == Vector2i.ZERO else _lord_from + _lord_dir  # 걷는 중이면 가던 칸에 닿은 뒤
+	if start == goal:
+		_on_lord_arrived()
+		return
+	_lord_path = _t.logistics.path_for_lord(start, goal)
+	if _lord_path.is_empty():
+		_prompt.text = "영주님이 갈 수 없는 곳입니다."
+		_lord_goal_kind = ""
+	_look_free = false
+
+
+## 한 칸 닿음: 사건 자리면 전투 준비, 길 끝이면 도착
+func _on_lord_step() -> void:
+	var event_cell: Vector2i = _t.battle_event_cell()
+	if event_cell.x >= 0 and not _day_done and absi(_t.lord_cell.x - event_cell.x) <= 1 and absi(_t.lord_cell.y - event_cell.y) <= 1:
+		_lord_path.clear()
+		_lord_goal_kind = ""
+		_show_battle_picker()
+		return
+	if _lord_path.is_empty():
+		_on_lord_arrived()
+
+
+func _on_lord_arrived() -> void:
+	var kind: String = _lord_goal_kind
+	_lord_goal_kind = ""
+	if kind == "" and _t.lord_cell == _t.logistics.door(Logistics.CASTLE):
+		kind = "castle"
+	elif kind == "" and _t.lord_cell == _t.logistics.portal_door():
+		kind = "portal"
+	match kind:
+		"castle":
+			_select_castle()
+		"portal":
+			_show_portal()
+
+
+## 카메라: 다른 데를 보는 중이 아니면 영주를 화면 가운데로 부드럽게
+func _follow_lord(delta: float) -> void:
+	if _look_free or _grid == null or _grid.size == Vector2.ZERO:
+		return
+	var target: Vector2 = _grid.size / 2.0 - MapGrid.to_screen(_lord_draw, _grid.zoom_px)
+	if _grid.origin.distance_to(target) < 0.5:
+		return
+	_grid.set_origin(_grid.origin.lerp(target, minf(delta * 8.0, 1.0)))
+
+
+## 낮 햇빛: 게임 시계가 흐른 만큼 (시계가 멈추면 피해도 멈춤). 그늘 밖이면 연기 + 화면 가장자리 노랑
+func _sun_check() -> void:
+	var burning: bool = not _day_done and not _t.in_shade(_lord_draw)
+	if burning != _lord_burning:
+		_lord_burning = burning
+		if _sun_edge != null:
+			_sun_edge.queue_redraw()
+		if burning:
+			_log("햇빛이 영주님의 살갗을 태웁니다. (그늘 밖: %d분마다 HP −%d%%)" % [_t.rules.lord_sun_every, _t.rules.lord_sun_pct])
+	if _t.minute <= _sun_minute:
+		_sun_minute = _t.minute
+		return
+	var passed: int = _t.minute - _sun_minute
+	_sun_minute = _t.minute
+	if _day_done:
+		return
+	var hits: int = _t.sun_step(passed, _lord_draw)
+	if hits <= 0:
+		return
+	var alive: bool = _run.apply_sun_damage(hits, _t.rules.lord_sun_pct)
+	_hud.refresh()
+	if not alive:
+		_lord_burned()
+		return
+	var ratio: float = _run.lord_hp_ratio()
+	if ratio < _t.rules.lord_sun_warn_ratio and not _sun_warned:
+		_sun_warned = true
+		_log("⚠ 영주님 HP %d%%! 그늘로 (화살표 쪽 · 성 둘레 %d칸 · 검은 장막탑)" % [roundi(ratio * 100), roundi(_t.rules.castle_shade_radius)])
+	elif ratio >= _t.rules.lord_sun_warn_ratio:
+		_sun_warned = false
+
+
+## 햇빛에 영주 사망 = 게임 오버 → 마지막 저장으로
+func _lord_burned() -> void:
+	_game_over = true
+	_lord_path.clear()
+	var box: VBoxContainer = _open_modal("영주님이 햇빛에 재가 되었습니다.\n세바스가 빗자루를 가지러 갔습니다.")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var again := Button.new()
+	again.text = "마지막 저장으로"
+	again.pressed.connect(func() -> void:
+		if GameState.load_run():
+			get_tree().change_scene_to_file(GameState.run_scene()))
+	row.add_child(again)
+
+
+## 가운데 창 (포탈 창과 같은 틀, 떠 있는 동안 시계 멈춤): 제목 + 내용 상자
+func _open_modal(text: String) -> VBoxContainer:
+	_hud.close_popup()
+	for child in _portal_box.get_children():
+		_portal_box.remove_child(child)
+		child.queue_free()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_portal_box.add_child(box)
+	var title := Label.new()
+	title.text = text
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 18)
+	box.add_child(title)
+	_portal_box.visible = true
+	return box
+
+
+## 사건 자리에 닿음: 데려갈 동료 고르기 (영주 + 최대 4명). 낮엔 혈족 못 나옴, 부상이면 못 나옴
+func _show_battle_picker() -> void:
+	var e: Dictionary = _t.battle_event
+	var foes: PackedStringArray = []
+	for id: String in e.enemies:
+		var data: UnitData = load("res://data/enemies/%s.tres" % id)
+		foes.append(data.display_name if data != null else id)
+	var box: VBoxContainer = _open_modal("⚔ %s" % e.text)
+	var info := Label.new()
+	info.text = "적: %s (Lv %d) · 영주 HP %d%% (이어짐) · 기한 %s" % [", ".join(foes), int(e.level), roundi(_run.lord_hp_ratio() * 100), _t._clock(int(e.deadline))]
+	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	box.add_child(info)
+	var hint := Label.new()
+	hint.text = "데려갈 동료 (최대 %d명, 전투 피로 +%d)" % [_t.rules.battle_party_max, _t.rules.fatigue_battle]
+	box.add_child(hint)
+	var picked: Array[String] = []
+	var checks: Array[CheckBox] = []
+	for choice: Dictionary in _run.territory_battle_choices(true):
+		var check := CheckBox.new()
+		var reason: String = String(choice.reason)
+		check.text = String(choice.name) + ("  (%s)" % reason if reason != "" else "")
+		check.disabled = reason != ""
+		check.set_meta("id", String(choice.id))
+		checks.append(check)
+		box.add_child(check)
+	var limit := func() -> void:
+		var on: int = checks.filter(func(c: CheckBox) -> bool: return c.button_pressed).size()
+		for c in checks:
+			if not c.button_pressed and not c.text.ends_with(")"):
+				c.disabled = on >= _t.rules.battle_party_max
+	for c in checks:
+		c.toggled.connect(func(_on: bool) -> void: limit.call())
+	# 처음엔 나올 수 있는 동료를 앞에서부터 채워 둠
+	for c in checks:
+		if not c.disabled and picked.size() < _t.rules.battle_party_max:
+			c.button_pressed = true
+			picked.append(String(c.get_meta("id")))
+	limit.call()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	var go := Button.new()
+	go.text = "싸운다 ⚔"
+	go.pressed.connect(func() -> void:
+		var ids: Array = []
+		for c in checks:
+			if c.button_pressed:
+				ids.append(String(c.get_meta("id")))
+		_start_territory_battle(ids))
+	row.add_child(go)
+	var back := Button.new()
+	back.text = "나중에"
+	back.pressed.connect(func() -> void: _portal_box.visible = false)
+	row.add_child(back)
+
+
+## 전투 화면으로 (낮 시계는 이 화면이 없는 동안 멈춤 — _t.minute 그대로)
+func _start_territory_battle(party_ids: Array) -> void:
+	_portal_box.visible = false
+	GameState.field_encounter = _run.make_territory_encounter(party_ids)
+	GameState.territory_battle = true
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+
+
+## 화면 가장자리 노랑 (햇빛 받는 중)
+func _draw_sun_edge() -> void:
+	if not _lord_burning:
+		return
+	var s: Vector2 = _sun_edge.size
+	var a: float = 0.22 + 0.08 * sin(Time.get_ticks_msec() / 300.0)
+	for i in 6:
+		var w: float = 6.0 + i * 6.0
+		var c := Color(1.0, 0.8, 0.2, a * (1.0 - i / 6.0) * 0.5)
+		_sun_edge.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x, w)), c)
+		_sun_edge.draw_rect(Rect2(Vector2(0, s.y - w), Vector2(s.x, w)), c)
+		_sun_edge.draw_rect(Rect2(Vector2.ZERO, Vector2(w, s.y)), c)
+		_sun_edge.draw_rect(Rect2(Vector2(s.x - w, 0), Vector2(w, s.y)), c)
 
 
 ## 분지 지도 (창 전체 C-006, 네모 칸 3/4 시점 C-008): 땅 → 바닥 표시 → 솟는 것(나무·바위·건물·성)을 아래 줄일수록 나중에.
@@ -2295,7 +2588,8 @@ class GridView extends Control:
 		if m.x > 40 or m.y > 40:
 			_fit_px = 32.0
 			zoom_px = 32.0
-			focus_cell(scene._t.castle_center())
+			scene._look_free = false  # 처음엔 영주가 가운데 (C-017)
+			set_origin(size / 2.0 - MapGrid.to_screen(scene._lord_draw, zoom_px))
 			return
 		var avail: Vector2 = size - Vector2(80, 190)
 		_fit_px = clampf(floorf(minf(avail.x / m.x, avail.y / m.y)), 8.0, 48.0)
@@ -2350,8 +2644,14 @@ class GridView extends Control:
 		origin += delta
 		_clamp()
 
+	## 카메라가 영주를 따라갈 때 (다른 데 보기로 치지 않음)
+	func set_origin(value: Vector2) -> void:
+		origin = value
+		_clamp()
+
 	## 이 칸이 화면 가운데에 오게
 	func focus_cell(cell: Vector2) -> void:
+		scene._look_free = true  # 경고·미니맵·건물 찾기: 잠깐 그쪽을 봄 (영주가 움직이면 돌아옴, C-017)
 		origin = size / 2.0 - MapGrid.to_screen(cell, zoom_px)
 		_clamp()
 
@@ -2369,6 +2669,7 @@ class GridView extends Control:
 			if _drag_button != 0:
 				_drag_moved += motion.relative.length()
 				if _drag_moved > 5.0:
+					scene._look_free = true
 					pan(motion.relative)
 			var cell: Vector2i = screen_to_cell(motion.position)
 			if cell != scene._hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음
@@ -2786,6 +3087,11 @@ class Minimap extends Control:
 			dot.call(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size), Color(1.0, 0.75, 0.3) if b.days_left == 0 else Color(0.8, 0.6, 0.4, 0.7))
 		var castle: Rect2i = t.map.castle_rect()
 		dot.call(Vector2(castle.position), Vector2(castle.size), Color(0.9, 0.4, 1.0))
+		# 영주 (흰 점) · 전투 사건 (빨간 점, C-017)
+		dot.call(scene._lord_draw - Vector2(1.5, 1.5), Vector2(3, 3), Color.WHITE)
+		var ev: Vector2i = t.battle_event_cell()
+		if ev.x >= 0:
+			dot.call(Vector2(ev) - Vector2(2, 2), Vector2(5, 5), Color(1.0, 0.1, 0.1) if int(Time.get_ticks_msec() / 400) % 2 == 0 else Color(0.5, 0.0, 0.0))
 		if big:  # 구역 이름
 			for z: Dictionary in t.map.zones:
 				var at: Vector2 = r.position + (Vector2(int(z.x), int(z.y)) + Vector2(int(z.w), int(z.h)) / 2.0) * k
@@ -2853,6 +3159,7 @@ class PeopleLayer extends Control:
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 		_draw_ground_marks(t, grid, cs)
+		_draw_veil_shade(t, grid, cs)
 		_draw_props(t, grid, cs)
 		_spots.clear()
 		var selected: String = scene._side_view.get_slice(":", 1) if scene._side_view.begins_with("resident:") else ""
@@ -2896,8 +3203,10 @@ class PeopleLayer extends Control:
 			var tip: Vector2 = grid.cell_to_screen(Vector2(portal.position) + Vector2(portal.size) / 2.0) - Vector2(0, cs * 3.2)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-cs * 0.3, -cs * 0.4), tip + Vector2(cs * 0.3, -cs * 0.4)]), Color(0.8, 0.6, 1.0))
 		# 성문 앞: 영주와 집사 세바스 (서 있기만)
-		for pair: Array in [["lord", gate + Vector2(-0.6, 0.3)], ["sebas", gate + Vector2(0.6, 0.3)]]:
-			_person(PixelArt.character(pair[0]), grid.cell_to_screen(pair[1]), cs, Color.WHITE, pair[1])
+		# 성문 앞: 집사 세바스 (서 있기만). 영주는 플레이어가 걷게 함 (C-017)
+		var sebas: Vector2 = gate + Vector2(0.9, 0.3)
+		_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
+		_draw_lord(t, grid, cs)
 		# 장날: 성문 앞 천막
 		if t.castle.is_market_day():
 			var tent: Vector2 = grid.cell_to_screen(t.castle_center() + Vector2(2.6, 2.4))
@@ -2977,6 +3286,44 @@ class PeopleLayer extends Control:
 			draw_texture_rect(HungerFace.icon(stage, kin), Rect2(head + Vector2(1, -s / 2.0), Vector2(s, s)), false)
 		if stage == 2 and not kin and fmod(_time + seed * 0.37, 9.0) < 1.4:
 			draw_string(ThemeDB.fallback_font, head + Vector2(-s, -s * 0.8), "꼬르륵", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.9, 0.8))
+
+	## 영주 (C-017): 걷는 자리. 햇빛을 받으면 연기, HP가 낮으면 그늘 쪽 화살표. 전투 사건 자리엔 빨간 "!"
+	func _draw_lord(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var at: Vector2 = scene._lord_draw
+		var foot: Vector2 = grid.cell_to_screen(at)
+		var walking: bool = scene._lord_dir != Vector2i.ZERO
+		var bob: Vector2 = Vector2(0, -absf(sin(_time * 14.0)) * cs * 0.08) if walking else Vector2.ZERO
+		_person(PixelArt.character("lord"), foot + bob, cs, Color(1.0, 0.85, 0.7) if scene._lord_burning else Color.WHITE, at)
+		if scene._lord_burning:
+			for i in 4:
+				var k: float = fmod(_time * 0.8 + i * 0.25, 1.0)
+				draw_circle(foot + Vector2(sin(_time * 3.0 + i) * cs * 0.2, -cs * (1.0 + k * 1.2)), cs * (0.08 + k * 0.12), Color(0.75, 0.72, 0.7, 0.6 * (1.0 - k)))
+			if scene._run.lord_hp_ratio() < t.rules.lord_sun_warn_ratio:
+				var shade: Vector2 = grid.cell_to_screen(t.nearest_shade(at))
+				var dir: Vector2 = (shade - foot).normalized()
+				var tip: Vector2 = foot - Vector2(0, cs * 2.4) + dir * cs * 1.2
+				var base: Vector2 = foot - Vector2(0, cs * 2.4)
+				draw_line(base, tip, Color(1.0, 0.85, 0.3), 3.0)
+				draw_colored_polygon(PackedVector2Array([tip + dir * cs * 0.35, tip + dir.orthogonal() * cs * 0.2, tip - dir.orthogonal() * cs * 0.2]), Color(1.0, 0.85, 0.3))
+		var cell: Vector2i = t.battle_event_cell()
+		if cell.x >= 0:
+			var mark: Vector2 = grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5)) - Vector2(0, cs * 1.6 + absf(sin(_time * 4.0)) * cs * 0.3)
+			draw_circle(mark, cs * 0.45, Color(0.75, 0.05, 0.08))
+			draw_string(ThemeDB.fallback_font, mark + Vector2(-cs * 0.1, cs * 0.25), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(cs * 0.8, 12.0)), Color.WHITE)
+			var foes: Array = t.battle_event.get("enemies", [])
+			for i in mini(foes.size(), 3):
+				var spot: Vector2 = Vector2(cell) + Vector2(0.5 + (i - 1) * 0.7, 0.6)
+				var tex: Texture2D = PixelArt.unit(String(foes[i]))
+				if tex != null:
+					_person(tex, grid.cell_to_screen(spot), cs, Color(1.0, 0.75, 0.75), spot)
+
+	## 검은 장막탑 반경: 보라빛 그늘 (낮에만 뜻이 있지만 늘 살짝)
+	func _draw_veil_shade(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		for b in t.buildings:
+			if b.id != "veil_tower" or b.days_left > 0:
+				continue
+			var r: float = TerritoryLogic.building_data(b.id).aura_radius * cs
+			draw_circle(grid.cell_to_screen(t.center_of(b)), r, Color(0.25, 0.1, 0.35, 0.18))
 
 	## 혈족이 하나라도 갈증이면 성 위에 빨간 핏방울 (혈족은 낮에 관에서 자서 잘 안 보임)
 	func _draw_castle_thirst(t: TerritoryLogic, grid: GridView, cs: float) -> void:

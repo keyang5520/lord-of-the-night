@@ -327,3 +327,39 @@ extends Resource
 ## 인간(하인 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
 @export var hunger_satiety_hungry: int = 30
 @export var hunger_satiety_starving: int = 10
+
+@export_group("영주 걷기 · 낮 햇빛 (C-017)")
+## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)
+@export var lord_sun_every: int = 10
+@export var lord_sun_pct: int = 10
+## 성 그림자: 성 둘레 이 칸 안은 안전 (검은 장막탑 반경은 건물 aura_radius)
+@export var castle_shade_radius: float = 6.0
+## HP가 이 비율 아래면 경고 + 그늘 쪽 화살표
+@export var lord_sun_warn_ratio: float = 0.3
+## 첫 검은 장막탑은 무료 (0일 튜토리얼, 세바스의 선물)
+@export var first_veil_free: bool = true
+
+@export_group("영지 사건 전투 (C-017)")
+## 하루 최대 1번. 날뛰는 구울이 아니면 이 확률로 그날 전투 사건이 하나 (1단계 3일에 1번꼴)
+@export var battle_event_chance: float = 0.34
+## 나타나는 때 (06:00부터 분): 이 사이 무작위. 안 가면 이만큼 뒤 나쁜 결과
+@export var battle_event_from: int = 60
+@export var battle_event_to: int = 480
+@export var battle_event_deadline: int = 120
+## 영주 + 영지에 있는 동료 최대 N명
+@export var battle_party_max: int = 4
+## 날뛰는 구울: 이기면 하인 전체 공포 +N, 안 가면 하인 하나 부상(구울에 물림) + 공포 +N
+@export var rampage_win_fear: int = 3
+@export var rampage_fail_fear: int = 5
+## 탈옥: 포로가 있으면 사건 후보. 도와준 하인이 낄 확률 (충성이 가장 낮은 하인)
+@export var jailbreak_helper_chance: float = 0.5
+@export var jailbreak_fail_tension: int = 5
+## 사냥꾼 첩자: 이 단계부터 · 라이벌 긴장도 이상. 안 가면 다음 보복 점수 +N% (보복은 구현 전: 기록만)
+@export var spy_stage: int = 2
+@export var spy_tension: int = 50
+@export var spy_fail_raid_pct: int = 20
+## 늑대 떼: 숲(F)이 이 칸 안에 있는 농장 (2단계). 안 가면 그날 그 농장 산출 ×
+@export var wolves_forest_range: int = 3
+@export var wolves_fail_output: float = 0.5
+## 적 레벨 = 영지 단계 × 이 값 + 1
+@export var battle_level_per_stage: int = 2

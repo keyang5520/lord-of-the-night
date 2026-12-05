@@ -7,3 +7,5 @@ priest,마을 사제,normal,church,black_forest,back,120,9,1,2,dark,holy_light|p
 silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,2,dark,,silver_axe,,lord_first,true,3,3,12,은 조각 1,
 sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,2,fire,,pack_hunt|sigil_command,,weakest,false,15,0,20,가죽 2|고기 2|늑대 송곳니 1,정예 경험치 20은 임시 (정예 기준 없음)
 ash_fang,잿빛 송곳니,boss,beast,black_forest,front,1050,24,4,3,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 8일 보름 늑대 굴
+starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,2,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴
+empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,2,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치

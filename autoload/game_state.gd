@@ -24,6 +24,8 @@ var run: RunState = null
 var field: FieldLogic = null
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
+## 영지 사건 전투 (C-017): field_encounter를 영지에서 만들었으면 true → 전투가 끝나면 영지로
+var territory_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
 var field_region_chosen: bool = false
 

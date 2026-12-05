@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_mxwfl"]
+
+[resource]
+script = ExtResource("1_mxwfl")
+id = "veil_tower"
+display_name = "검은 장막탑"
+cost_gold = 20
+cost_wood = 15
+cost_stone = 10
+cost_iron = 5
+build_days = 0
+effect_text = "낮 햇빛을 막는 그늘: 반경 10칸 안에서는 영주가 낮에 걸어도 안전. 반경 안 하인 기분 −1"
+category = "special"
+aura_radius = 10.0
+aura_mood = -1
+aura_text = "낮인데 어둡다"
+tooltip = PackedStringArray("반경 10칸 낮 그늘 (영주 햇빛 피해 없음)", "첫 한 채는 무료 (세바스의 선물)", "반경 10칸 하인 기분 −1 (낮인데 어둡다)", "돌탑 끝에 검은 천. 우산은 원래 이렇게 쓰는 것이다")
+night_bonuses = PackedStringArray()

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_p4tco"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_0xpag"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_4q007"]
+
+[resource]
+script = ExtResource("3_4q007")
+id = "empire_scout"
+display_name = "제국 사냥꾼 정찰병"
+max_hp = 120
+attack = 17
+defense = 2
+gear_options = PackedStringArray()
+humanoid = true
+basic_attack = ExtResource("1_p4tco")
+weaknesses = Array[int]([6])
+ai = 4
+faction = "empire"
+region = "territory"
+reward_blood = 2
+reward_gold = 5
+reward_exp = 14
+reward_items = PackedStringArray("은 조각 1")

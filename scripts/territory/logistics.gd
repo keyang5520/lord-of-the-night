@@ -1052,3 +1052,16 @@ func load_dict(d: Dictionary) -> void:
 	for p: Dictionary in d.get("piles", []):
 		add_pile(Vector2i(int(p.x), int(p.y)), String(p.res), int(p.n))
 	dirty = true
+
+
+## 영주 걷기 (C-017): from → to 길 (시작 칸 빼고 도착 칸 포함, 8방향). 못 가면 빈 배열. 도착 칸이 막혔으면 그 옆까지
+func path_for_lord(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	if dirty:
+		_rebuild()
+	var goal: Vector2i = to if walkable(to) else nearest_walkable(to)
+	if not walkable(from) or not walkable(goal) or from == goal:
+		return []
+	var path: Array[Vector2i] = _astar.get_id_path(from, goal)
+	if not path.is_empty():
+		path.remove_at(0)
+	return path

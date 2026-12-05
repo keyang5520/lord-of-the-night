@@ -892,14 +892,9 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 	for g in ghouls.duplicate():
 		if not g.fed and not people.is_empty() and _terr().count_on("ghoul_pen") == 0 and _rng().randf() < r.ghoul_bite_chance:
 			_ghoul_bite(g, report)  # 굶주린 구울 사건 (C-013)
-		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0:  # 구울 우리가 있으면 안 날뜀 (C-011)
-			var victims: Array[String] = []
-			for k in mini(2, people.size()):
-				var p: Dictionary = people[_rng().randi_range(0, people.size() - 1)]
-				p.health = maxi(p.health - r.ghoul_rampage_damage, 0)
-				victims.append(p.name)
-			report.append("굶주린 구울 %s가 날뛰었습니다. %s가 다쳤고, 구울은 결국 쓰러졌습니다." % [g.name, ", ".join(victims) if not victims.is_empty() else "아무도"])
-			ghouls.erase(g)
+		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0 and not g.get("rampage", false):  # 구울 우리가 있으면 안 날뜀 (C-011)
+			g.rampage = true  # 다음 날 낮 전투 사건 「날뛰는 구울」 (C-017): 영주가 가서 말려야 함
+			report.append("굶주린 구울 %s의 눈이 뒤집혔습니다. 내일 낮에 날뛸 겁니다." % g.name)
 
 
 ## 굶주린 구울이 하인 하나를 물어뜯음: 그 하인 N일 못 일함, 전체 공포 +N, 기분 −5 (C-013)
