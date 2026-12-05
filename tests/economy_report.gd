@@ -20,7 +20,7 @@ var _rules: TerritoryRules
 
 
 func _init() -> void:
-	_m = load("res://data/territory/home_basin.tres")
+	_m = load("res://data/territory/home_256.tres")  # 게임과 같은 256 지도 (C-010)
 	_rules = load("res://data/territory/rules.tres")
 	_stage_costs()
 	var rows: Dictionary = {}  # 날 → 여러 판의 행
@@ -182,37 +182,50 @@ func _first(t: TerritoryLogic, id: String) -> Dictionary:
 	return {}
 
 
+## 지을 자리: 기준(성, 목재 야적장은 벌목장) 둘레를 안쪽 고리부터 (256 지도에서 가까운 곳부터, C-010).
+## 벌목장은 숲 옆 자리 먼저 (반경 안에 없으면 아무 데나)
 func _build(t: TerritoryLogic, id: String) -> bool:
-	var best := Vector2i(-1, -1)
 	var near: Dictionary = _first(t, "lumber_yard") if id == "timber_yard" else {}
-	if not near.is_empty():  # 목재 야적장은 벌목장에서 가장 가까운 자리
-		var best_d: int = 1 << 30
-		for y in 20:
-			for x in 20:
-				var pos := Vector2i(x, y)
-				var d: int = (pos - Vector2i(near.pos)).length_squared()
-				if d < best_d and t.place_block_reason(id, pos) == "":
-					best_d = d
-					best = pos
-		return best.x >= 0 and t.place(id, best)
-	for y in 20:
-		for x in 20:
-			var pos := Vector2i(x, y)
+	var center: Vector2i = Vector2i(near.pos) if not near.is_empty() else Vector2i(t.castle_center())
+	# 자리와 상관없는 이유(비용·단계·일꾼)면 찾지도 않음 (256 지도에서 칸마다 묻지 않게)
+	var data: BuildingData = TerritoryLogic.building_data(id)
+	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or (data.build_days > 0 and t.under_construction() >= t.workers()):
+		return false
+	var any := Vector2i(-1, -1)
+	for r in RING_MAX:
+		for pos: Vector2i in _ring(center, r):
 			if t.place_block_reason(id, pos) != "":
 				continue
-			if best.x < 0:
-				best = pos
-			if id == "lumber_yard" and t.next_to_ground({"id": id, "pos": pos}, "F"):
-				best = pos
-				break
-		if id == "lumber_yard" and best.x >= 0 and t.next_to_ground({"id": id, "pos": best}, "F"):
-			break
-	return best.x >= 0 and t.place(id, best)
+			if id != "lumber_yard" or t.next_to_ground({"id": id, "pos": pos}, "F"):
+				return t.place(id, pos)
+			if any.x < 0:
+				any = pos
+	return any.x >= 0 and t.place(id, any)
 
 
+## 성에서 가장 가까운, 아직 주문 안 한 이 땅 칸
 func _find_ground(t: TerritoryLogic, kind: String) -> Vector2i:
-	for y in 20:
-		for x in 20:
-			if t.ground(Vector2i(x, y)) == kind and not t.clear_orders.has("%d,%d" % [x, y]):
-				return Vector2i(x, y)
+	var center := Vector2i(t.castle_center())
+	for r in RING_MAX:
+		for pos: Vector2i in _ring(center, r):
+			if t.ground(pos) == kind and not t.clear_orders.has("%d,%d" % [pos.x, pos.y]):
+				return pos
 	return Vector2i(-1, -1)
+
+
+const RING_MAX: int = 40
+
+
+## center에서 체비쇼프 거리가 정확히 r인 칸들
+func _ring(center: Vector2i, r: int) -> Array[Vector2i]:
+	var list: Array[Vector2i] = []
+	if r == 0:
+		list.append(center)
+		return list
+	for i in range(-r, r + 1):
+		list.append(center + Vector2i(i, -r))
+		list.append(center + Vector2i(i, r))
+	for i in range(-r + 1, r):
+		list.append(center + Vector2i(-r, i))
+		list.append(center + Vector2i(r, i))
+	return list

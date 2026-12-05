@@ -64,7 +64,7 @@ func _run() -> void:
 	var built: bool = false
 	for y in 20:
 		for x in 20:
-			if not built and t.place("house", Vector2i(x, y)):
+			if not built and t.place("house", t.map.legacy_offset + Vector2i(x, y)):
 				built = true
 	current_scene._start_day()
 	await _frames(5)

@@ -1,9 +1,11 @@
 class_name TerritoryMapData
 extends Resource
-## 영지 분지 지도 (territory.md 1장). data/territory/<분지>.tres. 글자 한 칸 = 한 칸.
-## . 빈 땅   F 숲 (개간: 금화 5)   R 바위 (개간: 금화 10)   C 성 (처음부터, 4×4)
-## H 약초밭   M 버섯 동굴 (채집 구역으로만 씀, day-play.md 3장 기둥 ②)
+## 영지 지도 (territory.md 1장). data/territory/<지도>.tres. 글자 한 칸 = 한 칸.
+## 게임은 256×256 한 장 (home_256.tres, tools/make_home_256.gd, C-010). 로직 테스트는 옛 20×20 본 분지(home_basin.tres)도 씀.
+## . 빈 땅   F 숲   R 바위 (개간·채집 구역: 일꾼이 캠, logistics.md 3-2)   C 성 (처음부터, 4×4)
+## H 약초밭   M 버섯 동굴   I 철광맥 (채집 구역으로만 씀, day-play.md 기둥 ②)
 ## P 포탈 (성 옆 2×2, 옮기기·철거 불가 → 사냥 맵, screens.md ⑱)
+## W 물 (못 지나감·못 지음)   = 다리 (지나감, 못 지음)   # 절벽·지도 밖 (못 지나감)
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -11,6 +13,13 @@ extends Resource
 ## 처음부터 있는 폐허 (day-play.md 9-1): [{id, name, building, x, y, repair_cost: {gold·wood·stone·iron: 수}, loot: [{보상 id: 수} …]}]
 ## building ""이면 수리 없이 뒤지기만 (성 지하 창고, x = -1). loot는 뒤질 때마다 하나씩 (gold·blood·wood·stone·iron·food·meat·아이템 id)
 @export var ruins: Array[Dictionary] = []
+## 구역 (C-010): [{id, name, x, y, w, h, bonus: {건물 id: 효율 +비율}}]. 앞에 있는 것이 먼저 (본 분지가 맨 앞)
+@export var zones: Array[Dictionary] = []
+## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
+@export var legacy_offset: Vector2i = Vector2i.ZERO
+
+var _portal: Rect2i = Rect2i(-1, -1, 0, 0)
+var _castle: Rect2i = Rect2i(-1, -1, 0, 0)
 
 
 func size() -> Vector2i:
@@ -32,14 +41,35 @@ func tile(pos: Vector2i) -> String:
 
 ## 포탈 자리 (지도 글자 P, 성 옆 2×2, screens.md ⑱). 없으면 크기 0
 func portal_rect() -> Rect2i:
+	if _portal.position.x == -1:
+		_portal = _rect_of("P")
+	return _portal
+
+
+## 성 자리 (지도 글자 C, 4×4). 없으면 크기 0
+func castle_rect() -> Rect2i:
+	if _castle.position.x == -1:
+		_castle = _rect_of("C")
+	return _castle
+
+
+func _rect_of(ch: String) -> Rect2i:
 	for y in rows.size():
-		var x: int = rows[y].find("P")
+		var x: int = rows[y].find(ch)
 		if x >= 0:
 			var w: int = 1
-			while x + w < rows[y].length() and rows[y][x + w] == "P":
+			while x + w < rows[y].length() and rows[y][x + w] == ch:
 				w += 1
 			var h: int = 1
-			while y + h < rows.size() and rows[y + h][x] == "P":
+			while y + h < rows.size() and rows[y + h][x] == ch:
 				h += 1
 			return Rect2i(x, y, w, h)
 	return Rect2i()
+
+
+## 이 칸의 구역 ({} = 구역 없음)
+func zone_at(pos: Vector2i) -> Dictionary:
+	for z: Dictionary in zones:
+		if Rect2i(int(z.x), int(z.y), int(z.w), int(z.h)).has_point(pos):
+			return z
+	return {}

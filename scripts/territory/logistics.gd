@@ -15,6 +15,8 @@ const CASTLE: int = 0
 const STORED: Array[String] = ["wood", "stone", "iron", "food"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
+## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010)
+const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X"]
 ## 일거리가 없을 때 다시 찾기까지 (분)
 const IDLE_RETRY: int = 5
 ## 꽉 참 경고를 다시 내기까지 (분)
@@ -284,15 +286,42 @@ func _rebuild() -> void:
 	_astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	_astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	_astar.update()
+	# 땅 (256×256도 한 번에: 건물 찾기 없이 지도 글자만 보고, 건물·폐허는 아래에서 덮음, C-010)
 	for y in size.y:
+		var row: String = t.map.rows[y]
 		for x in size.x:
-			var g: String = t.ground(Vector2i(x, y))
-			if g in ["B", "C", "P", "X", "M", "#"]:
-				_astar.set_point_solid(Vector2i(x, y), true)
-			elif g == "F" or g == "R":
-				_astar.set_point_weight_scale(Vector2i(x, y), 2.0)
+			_set_ground(Vector2i(x, y), row[x], t)
+	for b in t.buildings:
+		var r := Rect2i(b.pos, TerritoryLogic.building_data(b.id).size)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if _astar.is_in_boundsv(Vector2i(x, y)):
+					_astar.set_point_solid(Vector2i(x, y), true)
+	for r: Dictionary in t.map.ruins:
+		if r.building == "" or t.repaired_ruins.has(r.id):
+			continue
+		var rs: Vector2i = TerritoryLogic.building_data(r.building).size
+		for y in rs.y:
+			for x in rs.x:
+				_astar.set_point_solid(Vector2i(int(r.x) + x, int(r.y) + y), true)
 	_doors.clear()
 	dirty = false
+
+
+## 한 칸의 땅 → 길찾기 (못 지나감 · 숲·바위는 2배 느림)
+func _set_ground(c: Vector2i, map_ch: String, t: TerritoryLogic) -> void:
+	var g: String = map_ch
+	if (g == "F" or g == "R") and (t.cleared.has("%d,%d" % [c.x, c.y]) or t.depleted.has("%d,%d" % [c.x, c.y])):
+		g = "."
+	_astar.set_point_solid(c, g in SOLID)
+	_astar.set_point_weight_scale(c, 2.0 if g == "F" or g == "R" else 1.0)
+
+
+## 캐서 빈 땅이 됐거나 다시 자란 칸 하나만 길찾기에 반영 (전체를 다시 만들지 않음)
+func refresh_cell(c: Vector2i) -> void:
+	if dirty or _astar == null or not _astar.is_in_boundsv(c):
+		return
+	_set_ground(c, _terr().map.tile(c), _terr())
 
 
 func walkable(pos: Vector2i) -> bool:
@@ -832,7 +861,8 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 			t.cleared[key] = true
 		else:
 			t.depleted[key] = t.day + r.regrow_days
-		dirty = true
+		refresh_cell(cell)
+		t.mark_ground(cell)
 	for res: String in got:
 		t._got["mine:" + res] = int(t._got.get("mine:" + res, 0)) + int(got[res])
 	return got

@@ -27,8 +27,8 @@ extends Resource
 @export var walk_minutes: float = 1.0
 @export var carry_walk_minutes: float = 1.5
 ## 캐기 (일꾼이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
-@export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45}
-@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}}
+@export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45, "I": 120}
+@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
 @export var mine_rock_iron_chance: float = 0.2
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10

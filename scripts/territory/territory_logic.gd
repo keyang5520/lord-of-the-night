@@ -220,10 +220,58 @@ func ground(pos: Vector2i) -> String:
 		return "B"
 	if not ruin_at(pos).is_empty():
 		return "X"
+	return base_ground(pos)
+
+
+## 건물·폐허를 빼고 본 땅 (개간·캐서 빈 땅이 된 숲·바위는 "."). 지도 그리기·길찾기용 (빠름)
+func base_ground(pos: Vector2i) -> String:
 	var ch: String = map.tile(pos)
 	if (ch == "F" or ch == "R") and (cleared.has(_key(pos)) or depleted.has(_key(pos))):
 		return "."
 	return ch
+
+
+## 땅 모양이 바뀐 칸 (개간·캐기·다시 자람): 화면이 지도 한 장 그림에서 그 칸만 다시 칠함 (C-010). 너무 쌓이면 통째로
+var ground_changes: Array[Vector2i] = []
+var ground_rebuild: bool = true
+
+
+func mark_ground(c: Vector2i) -> void:
+	if ground_changes.size() >= 2000:
+		ground_changes.clear()
+		ground_rebuild = true
+	elif not ground_rebuild:
+		ground_changes.append(c)
+
+
+## 이 칸의 구역 이름 · 그 건물 보너스 (C-010). 구역이 없는 지도면 ""
+func zone_name(pos: Vector2i) -> String:
+	return String(map.zone_at(pos).get("name", ""))
+
+
+func zone_bonus(b: Dictionary) -> float:
+	return float((map.zone_at(b.pos).get("bonus", {}) as Dictionary).get(b.id, 0.0))
+
+
+## 저장의 칸 좌표를 모두 off만큼 옮김 (옛 본 분지 저장 → 256 지도, C-010)
+static func _shift_save(saved: Dictionary, off: Vector2i) -> Dictionary:
+	var d: Dictionary = saved.duplicate(true)
+	var shift_key := func(key: Variant) -> String:
+		var c: Vector2i = cell_of(String(key)) + off
+		return "%d,%d" % [c.x, c.y]
+	for b: Dictionary in d.get("buildings", []):
+		b.x = int(b.x) + off.x
+		b.y = int(b.y) + off.y
+	for list_key: String in ["cleared", "clear_orders", "gather_zones"]:
+		d[list_key] = (d.get(list_key, []) as Array).map(shift_key)
+	var depleted: Dictionary = {}
+	for key: String in d.get("depleted", {}):
+		depleted[shift_key.call(key)] = d.depleted[key]
+	d.depleted = depleted
+	for p: Dictionary in (d.get("logistics", {}) as Dictionary).get("piles", []):
+		p.x = int(p.x) + off.x
+		p.y = int(p.y) + off.y
+	return d
 
 
 ## "x,y" → 칸
@@ -305,14 +353,8 @@ func center_of(b: Dictionary) -> Vector2:
 ## 성 가운데 (지도의 C 칸들)
 func castle_center() -> Vector2:
 	if _castle_center.x < 0:
-		var total := Vector2.ZERO
-		var count: int = 0
-		for y in map.rows.size():
-			for x in map.rows[y].length():
-				if map.rows[y][x] == "C":
-					total += Vector2(x, y) + Vector2(0.5, 0.5)
-					count += 1
-		_castle_center = total / count if count > 0 else Vector2(map.size()) / 2.0
+		var r: Rect2i = map.castle_rect()
+		_castle_center = Vector2(r.position) + Vector2(r.size) / 2.0 if r.size != Vector2i.ZERO else Vector2(map.size()) / 2.0
 	return _castle_center
 
 
@@ -877,8 +919,8 @@ func toggle_gather_zone(pos: Vector2i) -> String:
 	if gather_zones.has(key):
 		gather_zones.erase(key)
 		return ""
-	if not ground(pos) in ["F", "R", "H", "M"]:
-		return "숲·바위·약초밭·버섯 동굴만 채집 구역이 됨"
+	if not ground(pos) in ["F", "R", "H", "M", "I"]:
+		return "숲·바위·약초밭·버섯 동굴·철광맥만 채집 구역이 됨"
 	gather_zones.append(key)
 	return ""
 
@@ -926,7 +968,7 @@ func assigned_building(unit_id: String) -> Dictionary:
 func efficiency(b: Dictionary) -> float:
 	if b.days_left > 0:
 		return 0.0
-	var base: float = 1.0 + _well_bonus(b)
+	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b)
 	var eff: float = 1.0
 	var unit_id: String = b.assigned
 	if unit_id == "":
@@ -1173,7 +1215,8 @@ func start_day() -> Array[String]:
 	for key: String in depleted.keys():
 		if day >= int(depleted[key]):
 			depleted.erase(key)
-			logistics.dirty = true
+			logistics.refresh_cell(cell_of(key))
+			mark_ground(cell_of(key))
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
 	book.assign_homes()
@@ -1221,7 +1264,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
-		"buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1232,8 +1275,12 @@ func to_dict() -> Dictionary:
 	}
 
 
-static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary) -> TerritoryLogic:
+static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: Dictionary) -> TerritoryLogic:
 	var t := TerritoryLogic.new(p_map, p_rules)
+	# 옛 20×20 본 분지 저장 (map_id 없음) → 256 지도 가운데로 옮김 (C-010: 옛 분지가 legacy_offset 자리에 그대로 있음)
+	var d: Dictionary = saved
+	if p_map.legacy_offset != Vector2i.ZERO and String(saved.get("map_id", "")) != p_map.id:
+		d = _shift_save(saved, p_map.legacy_offset)
 	for key in ["day", "stage", "gold", "blood", "hunger_days", "next_uid", "hour"]:
 		t.set(key, int(d.get(key, t.get(key))))
 	t.minute = int(d.get("minute", t.hour * 60))

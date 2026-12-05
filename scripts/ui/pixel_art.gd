@@ -49,6 +49,7 @@ static func icon(file: String) -> Texture2D:
 const TD_DIR: String = "res://assets/pixel/td/%s/%s.png"
 ## 영지 땅 기호 → 땅 타일 (숲·바위는 바닥만, 나무·바위는 위로 솟는 그림으로 따로)
 const TD_GROUND: Dictionary = {"H": ["tiles", "herb"], "M": ["tiles", "mushroom"], "C": ["tiles", "castle_ground"], "P": ["tiles", "path"],
+	"W": ["tiles", "water"], "=": ["tiles", "bridge"], "I": ["td", "rock_floor"],
 	"F": ["td", "forest_floor"], "R": ["td", "rock_floor"]}
 
 

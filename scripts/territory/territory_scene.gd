@@ -17,6 +17,9 @@ const GROUND_COLORS: Dictionary = {
 	"R": Color(0.35, 0.34, 0.36),
 	"C": Color(0.35, 0.18, 0.4),
 	"X": Color(0.22, 0.2, 0.18),
+	"W": Color(0.2, 0.36, 0.7),
+	"=": Color(0.6, 0.45, 0.25),
+	"I": Color(0.35, 0.5, 0.75),
 }
 
 enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH }
@@ -31,6 +34,8 @@ var _hover: Vector2i = Vector2i(-1, -1)
 ## 팀버본식 HUD (screens.md ⑧-1): 네 구석 + 자원 바 + 도구 바
 var _hud: TerritoryHud
 var _grid: GridView
+## 오른쪽 아래 미니맵 (C-010, screens.md ⑧-1 ⑩)
+var _minimap: Minimap
 var _side: VBoxContainer
 ## 아래 도구 바 (도구 · 건물 묶음 · 관리)
 var _bar: HBoxContainer
@@ -197,8 +202,12 @@ func _input(event: InputEvent) -> void:
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("camera_home"):
+	if event.is_action_pressed("camera_home"):  # Home: 성으로 (C-010)
 		_grid.fit_view()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("open_map") or (_minimap.big and event.is_action_pressed("ui_cancel")):  # M: 큰 지도 (필드와 같은 키)
+		_minimap.set_big(not _minimap.big)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out"):
@@ -884,6 +893,10 @@ func _refresh_side() -> void:
 		effect.add_theme_font_size_override("font_size", 12)
 		effect.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 		_side.add_child(effect)
+		var zone: String = _t.zone_name(b.pos)
+		if zone != "":
+			var bonus: float = _t.zone_bonus(b)
+			_side_label("구역: %s%s" % [zone, " (효율 +%d%%)" % roundi(bonus * 100) if bonus > 0.0 else ""], 12)
 		if ResidentBook.WORK_BUILDINGS.has(b.id):
 			_hands_section(b)
 		_yield_line(b)
@@ -1932,6 +1945,12 @@ func _build_ui() -> void:
 	_prompt.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	_prompt_panel.add_child(_prompt)
 	_bar = _hud.build_bottom(root)
+	# 오른쪽 아래 미니맵: UI 층 맨 아래 (선택 창이 위에 덮음)
+	_minimap = Minimap.new()
+	_minimap.scene = self
+	_ui_root.add_child(_minimap)
+	_ui_root.move_child(_minimap, 0)
+	_minimap.set_big(false)
 	# 가운데 큰 창: 보고 · 포탈
 	_report_panel = overlay_panel(0.92)
 	_report_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -1992,8 +2011,14 @@ func _set_pref(key: String, value: bool) -> void:
 ## 칸 ↔ 화면은 cell_to_screen / screen_to_cell 두 함수만 (MapGrid 공식).
 ## 가려진 뒤쪽: 커서 아래 바닥 칸이 먼저 골라지고, 그 칸을 덮은 앞 그림은 반투명 (C-008 2장)
 class GridView extends Control:
-	## 확대 단계: 16×16 타일의 1·2·3배 + 처음 맞춤
-	const ZOOMS: Array[float] = [16.0, 32.0, 48.0]
+	## 확대 단계: 16×16 타일의 0.25·0.5·1·2·3배 (C-010). 처음은 성 가운데 2배
+	const ZOOMS: Array[float] = [4.0, 8.0, 16.0, 32.0, 48.0]
+	## 이보다 작게 보면 칸 그림 대신 지도 한 장 그림 (65,536칸을 하나씩 안 그림)
+	const OVERVIEW_BELOW: float = 12.0
+	## 땅 색 (멀리 볼 때 · 미니맵)
+	const OVERVIEW_COLORS: Dictionary = {".": Color(0.33, 0.46, 0.24), "F": Color(0.1, 0.28, 0.12), "R": Color(0.5, 0.5, 0.53), "W": Color(0.2, 0.36, 0.7),
+		"=": Color(0.6, 0.45, 0.25), "#": Color(0.05, 0.05, 0.08), "C": Color(0.55, 0.22, 0.62), "P": Color(0.8, 0.55, 1.0), "H": Color(0.5, 0.85, 0.3),
+		"M": Color(0.85, 0.3, 0.6), "I": Color(0.35, 0.6, 1.0)}
 	## 키보드·가장자리 이동 속도 (픽셀/초)
 	const PAN_SPEED: float = 700.0
 	## 분지 밖에 깔 어두운 숲 칸 수 (가장자리 너머)
@@ -2010,6 +2035,9 @@ class GridView extends Control:
 	var _drag_moved: float = 0.0
 	## 이번에 그린 솟는 그림: [{rect, key, foot(바닥 칸 Rect2), cell(눌렀을 때 고를 칸, 없으면 (-1,-1)), tex}] — 하인 가림·솟은 그림 클릭에 씀
 	var sprites: Array[Dictionary] = []
+	var _overview: ImageTexture = null
+	var _overview_img: Image = null
+	var _overview_of: TerritoryLogic = null
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED and not _fitted and size.x > 0:
@@ -2038,20 +2066,50 @@ class GridView extends Control:
 	func cell_rect(pos: Vector2, cells: Vector2 = Vector2.ONE) -> Rect2:
 		return Rect2(cell_to_screen(pos), cells * zoom_px)
 
-	## 분지 전체가 보이게 (처음 · Home). 위 HUD·아래 도구 바 몫을 조금 빼고 맞춤
+	## 처음 · Home: 큰 지도면 성 가운데 2배 (C-010), 작은 지도(옛 20×20)면 전체가 보이게
 	func fit_view() -> void:
 		var m: Vector2 = Vector2(scene._t.map.size())
+		_fitted = true
+		if m.x > 40 or m.y > 40:
+			_fit_px = 32.0
+			zoom_px = 32.0
+			focus_cell(scene._t.castle_center())
+			return
 		var avail: Vector2 = size - Vector2(80, 190)
 		_fit_px = clampf(floorf(minf(avail.x / m.x, avail.y / m.y)), 8.0, 48.0)
 		zoom_px = _fit_px
 		origin = (size - m * zoom_px) / 2.0 + Vector2(0, 14)
-		_fitted = true
 		queue_redraw()
+
+	## 지도 한 장 그림 (한 칸 = 1픽셀, 땅 색) — 멀리 볼 때 · 미니맵 (C-010).
+	## 처음 한 번만 통째로 (약 70ms), 그 뒤엔 바뀐 칸(TerritoryLogic.ground_changes)만 다시 칠함
+	func overview() -> ImageTexture:
+		var t: TerritoryLogic = scene._t
+		if _overview == null or _overview_of != t or t.ground_rebuild:
+			var m: Vector2i = t.map.size()
+			_overview_img = Image.create_empty(m.x, m.y, false, Image.FORMAT_RGB8)
+			for y in m.y:
+				var row: String = t.map.rows[y]
+				for x in m.x:
+					var ch: String = row[x]
+					if (ch == "F" or ch == "R") and t.base_ground(Vector2i(x, y)) == ".":
+						ch = "."
+					_overview_img.set_pixel(x, y, OVERVIEW_COLORS.get(ch, Color.BLACK))
+			_overview = ImageTexture.create_from_image(_overview_img)
+			_overview_of = t
+			t.ground_rebuild = false
+			t.ground_changes.clear()
+		elif not t.ground_changes.is_empty():
+			for c in t.ground_changes:
+				_overview_img.set_pixelv(c, OVERVIEW_COLORS.get(t.base_ground(c), Color.BLACK))
+			t.ground_changes.clear()
+			_overview.update(_overview_img)
+		return _overview
 
 	## 휠: 다음 확대 단계 (마우스 아래 칸이 그 자리에 남게)
 	func zoom_step(dir: int, at: Vector2) -> void:
 		var levels: Array[float] = ZOOMS.duplicate()
-		if not levels.has(_fit_px):
+		if not levels.has(_fit_px) and scene._t.map.size().x <= 40:
 			levels.append(_fit_px)
 		levels.sort()
 		var i: int = 0
@@ -2178,22 +2236,26 @@ class GridView extends Control:
 		sprites.clear()
 		# 1. 땅: 분지 밖은 어두운 숲 바닥, 안은 16×16 타일 (그림이 없으면 색 네모)
 		var dark: Texture2D = PixelArt.td("tiles", "forest_floor")
-		for y in range(maxi(view.position.y, -OUTSIDE), mini(view.end.y, map_size.y + OUTSIDE)):
+		var far: bool = zoom_px < OVERVIEW_BELOW
+		if far:  # 멀리: 지도 밖은 검게, 안은 지도 한 장 그림 (C-010)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.05))
+			draw_texture_rect(overview(), cell_rect(Vector2.ZERO, Vector2(map_size)), false)
+		for y in range(maxi(view.position.y, -OUTSIDE), mini(view.end.y, map_size.y + OUTSIDE)) if not far else []:
 			for x in range(maxi(view.position.x, -OUTSIDE), mini(view.end.x, map_size.x + OUTSIDE)):
 				var cell := Vector2i(x, y)
 				var rect := cell_rect(Vector2(cell))
-				if x < 0 or y < 0 or x >= map_size.x or y >= map_size.y:
+				var ch: String = t.base_ground(cell) if x >= 0 and y >= 0 and x < map_size.x and y < map_size.y else "#"
+				if ch == "#":  # 절벽 · 지도 밖: 어두운 숲 바닥
 					if dark != null:
 						draw_texture_rect(dark, rect, false, Color(0.4, 0.4, 0.5))
 					else:
 						draw_rect(rect, Color(0.04, 0.08, 0.05))
 					continue
-				var ch: String = t.ground(cell)
 				var tex: Texture2D = PixelArt.td_ground(ch, cell)
 				if tex != null:
-					draw_texture_rect(tex, rect, false)
+					draw_texture_rect(tex, rect, false, Color(0.75, 0.85, 1.0) if ch == "I" else Color.WHITE)
 				else:
-					draw_rect(rect, GROUND_COLORS.get(ch if ch != "B" else ".", Color.BLACK))
+					draw_rect(rect, GROUND_COLORS.get(ch, Color.BLACK))
 		# 2. 바닥 표시: 채집 구역 · 기분 지도
 		var gatherers: int = t.gather_workers()
 		for i in t.gather_zones.size():
@@ -2203,14 +2265,15 @@ class GridView extends Control:
 		_draw_floor_overlays(t)
 		# 3. 솟는 것 목록 (아래 줄일수록 나중에)
 		var items: Array[Dictionary] = []
-		for y in range(maxi(view.position.y, 0), mini(view.end.y, map_size.y)):
+		for y in range(maxi(view.position.y, 0), mini(view.end.y, map_size.y)) if not far else []:
 			for x in range(maxi(view.position.x, 0), mini(view.end.x, map_size.x)):
-				var ch: String = t.ground(Vector2i(x, y))
-				if ch == "F" or ch == "R":
+				var ch: String = t.base_ground(Vector2i(x, y))
+				if ch == "F" or ch == "R" or ch == "I":
 					items.append({"key": MapGrid.sort_key(y + 1, x), "kind": "object", "pos": Vector2(x, y), "size": Vector2.ONE, "cell": Vector2i(-1, -1),
-						"tex": PixelArt.td_object("rock" if ch == "R" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree"))})
-		items.append({"key": MapGrid.sort_key(12, 8), "kind": "castle", "pos": Vector2(8, 8), "size": Vector2(4, 4), "cell": Vector2i(9, 9),
-			"tex": PixelArt.td_building("castle"), "fallback": Color(0.35, 0.18, 0.4)})
+						"tex": PixelArt.td_object("rock" if ch != "F" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree")), "vein": ch == "I"})
+		var castle: Rect2i = t.map.castle_rect()
+		items.append({"key": MapGrid.sort_key(castle.end.y, castle.position.x), "kind": "castle", "pos": Vector2(castle.position), "size": Vector2(castle.size),
+			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building("castle"), "fallback": Color(0.35, 0.18, 0.4)})
 		var portal: Rect2i = t.map.portal_rect()
 		if portal.size != Vector2i.ZERO:
 			items.append({"key": MapGrid.sort_key(portal.end.y, portal.position.x), "kind": "portal", "pos": Vector2(portal.position), "size": Vector2(portal.size),
@@ -2245,7 +2308,7 @@ class GridView extends Control:
 			match String(it.kind):
 				"object":
 					if it.tex != null:
-						draw_texture_rect(it.tex, it.rect, false, Color(1, 1, 1, alpha))
+						draw_texture_rect(it.tex, it.rect, false, Color(0.55, 0.75, 1.0, alpha) if it.get("vein", false) else Color(1, 1, 1, alpha))
 				"building":
 					var b: Dictionary = it.b
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
@@ -2284,7 +2347,7 @@ class GridView extends Control:
 		# 4. 고른 것 테두리 (바닥 사각형, 그림 위에)
 		var gold := Color(1.0, 0.85, 0.3)
 		if scene._castle_selected:
-			draw_rect(cell_rect(Vector2(8, 8), Vector2(4, 4)), gold, false, 3.0)
+			draw_rect(cell_rect(Vector2(castle.position), Vector2(castle.size)), gold, false, 3.0)
 		var sel: Dictionary = t.by_uid(scene._selected_uid)
 		if not sel.is_empty():
 			draw_rect(cell_rect(Vector2(sel.pos), Vector2(TerritoryLogic.building_data(sel.id).size)), gold, false, 3.0)
@@ -2308,7 +2371,7 @@ class GridView extends Control:
 			var key: String = t.gather_zones[i]
 			_tag(cell_to_screen(Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))) + Vector2(2, 2), str(i + 1), Color(0.6, 0.95, 1.0))
 		if t.search_orders.has("cellar"):
-			_tag(cell_to_screen(Vector2(8.1, 11.4)), "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
+			_tag(cell_to_screen(Vector2(castle.position) + Vector2(0.1, castle.size.y - 0.6)), "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
 		for tag in tags:
 			_tag(tag[0], tag[1], tag[2])
 
@@ -2354,7 +2417,8 @@ class GridView extends Control:
 			var color: Color = Color(1.0, 0.3, 0.3).lerp(Color(0.3, 1.0, 0.4), clampf((avg - 30.0) / 50.0, 0.0, 1.0))
 			var rect: Rect2
 			if uid == 0:
-				rect = cell_rect(Vector2(8, 8), Vector2(4, 4))
+				var castle: Rect2i = t.map.castle_rect()
+				rect = cell_rect(Vector2(castle.position), Vector2(castle.size))
 			else:
 				var b: Dictionary = t.by_uid(uid)
 				rect = cell_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
@@ -2383,6 +2447,111 @@ class GridView extends Control:
 					draw_arc(cell_to_screen(t.center_of(b)), 10.0 * cs, 0, TAU, 48, Color(1.0, 0.85, 0.4), 1.5)
 			if not any:
 				draw_string(ThemeDB.fallback_font, Vector2(size.x / 2.0 - 90, size.y / 2.0), "숙소가 없어요 (숙소 거리 10칸)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
+
+
+## 미니맵 (C-010, screens.md ⑧-1 ⑩): 땅 색 + 건물 점 + 지금 보는 네모. 누르거나 끌면 그곳으로.
+## 맨 위 줄을 누르면 접기/펴기, M = 큰 지도 (가운데, 누르면 그곳으로 가고 닫힘)
+class Minimap extends Control:
+	const SMALL: float = 168.0
+	const BIG: float = 540.0
+	const HEAD: float = 18.0
+	## 오른쪽 아래 여백 (아래 도구 바 위)
+	const BOTTOM_GAP: float = 96.0
+	var scene: Node
+	var big: bool = false
+	var _drag: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _open() -> bool:
+		return big or scene._pref("minimap_open", true)
+
+	func set_big(on: bool) -> void:
+		big = on
+		_layout()
+
+	func _layout() -> void:
+		if big:
+			set_anchors_preset(Control.PRESET_CENTER)
+			offset_left = -BIG / 2.0
+			offset_top = -BIG / 2.0 - HEAD / 2.0
+			offset_right = BIG / 2.0
+			offset_bottom = BIG / 2.0 + HEAD / 2.0
+		else:
+			var side: float = SMALL if _open() else 0.0
+			set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+			offset_right = -8.0
+			offset_bottom = -BOTTOM_GAP
+			offset_left = -8.0 - SMALL
+			offset_top = -BOTTOM_GAP - side - HEAD
+		queue_redraw()
+
+	func _process(_delta: float) -> void:
+		if visible:
+			queue_redraw()
+
+	## 지도 칸 ↔ 미니맵 안 자리
+	func _map_rect() -> Rect2:
+		return Rect2(Vector2(0, HEAD), Vector2(size.x, size.y - HEAD))
+
+	func _to_cell(pos: Vector2) -> Vector2:
+		var r: Rect2 = _map_rect()
+		return (pos - r.position) / r.size * Vector2(scene._t.map.size())
+
+	func _gui_input(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.button_index == MOUSE_BUTTON_LEFT:
+			if click.pressed and click.position.y < HEAD and not big:
+				scene._set_pref("minimap_open", not scene._pref("minimap_open", true))
+				_layout()
+			elif click.pressed and _open():
+				_drag = true
+				_jump(click.position)
+			elif not click.pressed:
+				_drag = false
+				if big:
+					set_big(false)
+			accept_event()
+			return
+		var motion := event as InputEventMouseMotion
+		if motion != null and _drag:
+			_jump(motion.position)
+			accept_event()
+
+	func _jump(pos: Vector2) -> void:
+		scene._grid.focus_cell(_to_cell(pos))
+
+	func _draw() -> void:
+		var font: Font = ThemeDB.fallback_font
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, HEAD)), Color(0.05, 0.05, 0.08, 0.9))
+		var title: String = "지도 (M 크게 · 누르면 이동)" if big else ("▾ 미니맵 (M)" if _open() else "▸ 미니맵 (M)")
+		draw_string(font, Vector2(4, HEAD - 5), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.85))
+		if not _open():
+			return
+		var t: TerritoryLogic = scene._t
+		var r: Rect2 = _map_rect()
+		var k: Vector2 = r.size / Vector2(t.map.size())
+		draw_texture_rect(scene._grid.overview(), r, false)
+		var dot := func(cell: Vector2, cells: Vector2, color: Color) -> void:
+			draw_rect(Rect2(r.position + cell * k, (cells * k).max(Vector2(2, 2))), color)
+		for b in t.buildings:
+			dot.call(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size), Color(1.0, 0.75, 0.3) if b.days_left == 0 else Color(0.8, 0.6, 0.4, 0.7))
+		var castle: Rect2i = t.map.castle_rect()
+		dot.call(Vector2(castle.position), Vector2(castle.size), Color(0.9, 0.4, 1.0))
+		if big:  # 구역 이름
+			for z: Dictionary in t.map.zones:
+				var at: Vector2 = r.position + (Vector2(int(z.x), int(z.y)) + Vector2(int(z.w), int(z.h)) / 2.0) * k
+				var w: float = font.get_string_size(String(z.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+				draw_string_outline(font, at - Vector2(w / 2.0, 0), String(z.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color.BLACK)
+				draw_string(font, at - Vector2(w / 2.0, 0), String(z.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.9))
+		# 지금 보는 네모
+		var grid: GridView = scene._grid
+		var a: Vector2 = MapGrid.to_cell_f(-grid.origin, grid.zoom_px)
+		var b2: Vector2 = MapGrid.to_cell_f(grid.size - grid.origin, grid.zoom_px)
+		var view := Rect2(r.position + a * k, (b2 - a) * k).intersection(r)
+		draw_rect(view, Color(1, 1, 1, 0.9), false, 1.5)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.8), false, 1.0)
 
 
 ## 지도 위 하인·구울 (residents.md 8장, C-009): 일하는 하인은 로직(Logistics)이 정한 칸을 실제로 걸어 다님 —

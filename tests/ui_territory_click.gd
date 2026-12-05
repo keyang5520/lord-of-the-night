@@ -4,6 +4,8 @@ extends SceneTree
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
 var _failures: int = 0
+## 옛 본 분지 → 256 지도 칸 (C-010)
+var _o: Vector2i = Vector2i.ZERO
 
 
 func _initialize() -> void:
@@ -39,8 +41,9 @@ func _click(pos: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
 
 
 ## 칸 좌표 → 화면 (지도 카메라 C-006, 쿼터뷰 C-007이어도 같은 함수)
+## 옛 20×20 본 분지 칸 좌표 → 화면. 256 지도(C-010)에서는 옛 분지가 legacy_offset 자리에 그대로 있어서 그만큼 더함
 func _cell(grid: Control, cell: Vector2) -> Vector2:
-	return grid.global_position + grid.cell_to_screen(cell)
+	return grid.global_position + grid.cell_to_screen(cell + Vector2(_o))
 
 
 func _wheel(pos: Vector2, button: int) -> void:
@@ -109,6 +112,7 @@ func _run() -> void:
 	scene._set_pref("jobs_open", false)
 	scene._refresh()
 	await process_frame
+	_o = scene._t.map.legacy_offset
 	var cs: float = grid.cell_size()
 	print("[영지 화면 클릭]  칸 %d픽셀, 도구 바 x %d~%d y %d~%d" % [cs, bar.global_position.x, bar.global_position.x + bar.size.x, bar.global_position.y, bar.global_position.y + bar.size.y])
 	_check(scene._report_box.visible, "0일 오프닝 창이 뜸")
@@ -127,8 +131,13 @@ func _run() -> void:
 	_check(_rect(top_row).end.x <= 1152 and _rect(crest).end.x <= 1152, "위 줄(하인·자원·시간·성 문장)이 화면 안 (끝 x %d)" % _rect(crest).end.x)
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
-	var corners: Array = [Vector2.ZERO, Vector2(20, 0), Vector2(20, 20), Vector2(0, 20)].map(func(c: Vector2) -> Vector2: return _cell(grid, c))
-	_check(corners.all(func(c: Vector2) -> bool: return Rect2(Vector2.ZERO, Vector2(1152, 648)).has_point(c)), "처음엔 분지 전체가 보임 (마름모 네 꼭짓점 %s)" % [corners])
+	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
+	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 32.0 and castle_px.distance_to(grid.size / 2.0) < 2.0, "처음엔 256 지도의 성 가운데, 2배 (C-010: 칸 %d, 성 %s)" % [grid.cell_size(), castle_px])
+	await _key(KEY_M)
+	_check(scene._minimap.big, "M → 큰 지도")
+	await _key(KEY_M)
+	_check(not scene._minimap.big, "M 다시 → 닫힘")
+	_view16(grid)  # 아래 테스트는 옛 분지 20×20이 가운데에 다 보이는 16픽셀로
 	var step_x: Vector2 = grid.cell_to_screen(Vector2(1, 0)) - grid.cell_to_screen(Vector2.ZERO)
 	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
@@ -181,13 +190,14 @@ func _run() -> void:
 	var fit: float = grid.cell_size()
 	var at: Vector2 = _cell(grid, Vector2(12.5, 12.5))
 	await _wheel(at, MOUSE_BUTTON_WHEEL_UP)
-	_check(grid.cell_size() > fit and grid.screen_to_cell(at - grid.global_position) == Vector2i(12, 12), "휠 위 → 확대 (%d → %d픽셀), 마우스 아래 칸 그대로" % [fit, grid.cell_size()])
+	_check(grid.cell_size() > fit and grid.screen_to_cell(at - grid.global_position) == _o + Vector2i(12, 12), "휠 위 → 확대 (%d → %d픽셀), 마우스 아래 칸 그대로" % [fit, grid.cell_size()])
 	_check(int(grid.cell_size()) % 16 == 0, "확대는 16픽셀 정수 배율 (%d)" % grid.cell_size())
 	var before: Vector2 = grid.origin
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(is_equal_approx(grid.cell_size(), fit), "Home → 분지 전체로")
+	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._t.castle_center()).distance_to(grid.size / 2.0) < 2.0, "Home → 성 가운데 2배로 (C-010)")
+	_view16(grid)
 	# ② 자원 칸 ▴ 펼치기
 	var more: Button = hud._cells.food.panel.get_child(0).get_child(0).get_child(-1)
 	await _click(_rect(more).get_center())
@@ -250,16 +260,16 @@ func _run() -> void:
 	scene._selected_uid = 0
 	scene._refresh()
 	await process_frame
-	var under: Vector2 = _cell(grid, Vector2(back.pos) + Vector2(1.0, 1.85))  # 뒤 주거지 바닥 맨 아래 줄
+	var under: Vector2 = _cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 1.85))  # 뒤 주거지 바닥 맨 아래 줄
 	var covering: Array = grid.sprites.filter(func(s: Dictionary) -> bool: return s.cell == front.pos and (s.rect as Rect2).has_point(under - grid.global_position))
 	_check(not covering.is_empty(), "앞 주거지 그림이 뒤 주거지 아래 줄을 덮음")
 	await _click(under)
 	_check(scene._selected_uid == back.uid, "덮인 자리를 눌러도 커서 아래 바닥 칸의 건물(뒤 주거지)이 골라짐")
 	await process_frame
-	await _click(_cell(grid, Vector2(back.pos) + Vector2(1.0, 0.5)))
+	await _click(_cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 0.5)))
 	_check(scene._selected_uid == back.uid, "뒤 주거지 윗부분 클릭 → 뒤 주거지")
 	var above_castle: Vector2 = _cell(grid, Vector2(10.0, 7.6))  # 성 바로 위 빈 땅 (성 그림이 위로 솟아 덮음)
-	_check(scene._t.building_at(Vector2i(10, 7)).is_empty() and scene._t.ground(Vector2i(10, 7)) != "C", "성 위 칸은 빈 땅")
+	_check(scene._t.building_at(_o + Vector2i(10, 7)).is_empty() and scene._t.ground(_o + Vector2i(10, 7)) != "C", "성 위 칸은 빈 땅")
 	await _click(above_castle)
 	_check(scene._castle_selected, "빈 땅 위로 솟은 성 그림(지붕)을 누르면 성")
 	await _key(KEY_ESCAPE)
@@ -275,7 +285,7 @@ func _run() -> void:
 	var forest := Vector2i(-1, -1)
 	for y in 20:
 		for x in 20:
-			if forest.x < 0 and scene._t.ground(Vector2i(x, y)) == "F":
+			if forest.x < 0 and scene._t.ground(_o + Vector2i(x, y)) == "F":
 				forest = Vector2i(x, y)
 	await _click(_cell(grid, (Vector2(forest) + Vector2(0.5, 0.5))))
 	_check(scene._t.gather_zones.size() == 1, "「채집 구역」 → 숲 클릭 → 채집 구역 1곳")
@@ -285,7 +295,7 @@ func _run() -> void:
 	scene._t.gold += 100
 	scene._t.wood += 100
 	scene._t.stone += 100
-	scene._t.place("hunting_lodge", Vector2i(12, 10))
+	scene._t.place("hunting_lodge", _o + Vector2i(12, 10))
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}
 	scene._refresh()
@@ -310,7 +320,7 @@ func _run() -> void:
 	scene._t.iron += 20
 	scene._t.wood += 100
 	scene._t.stone += 100
-	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": _o + Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
 	scene._refresh()
 	await _click(_cell(grid, Vector2(15.5, 15.5)))
@@ -342,7 +352,7 @@ func _run() -> void:
 	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
 	var repair: Button = _find_button(scene._side, "수리")
 	await _press(repair)
-	_check(scene._t.repaired_ruins.has("ruin_house_a") and scene._t.building_at(Vector2i(4, 9)).get("id", "") == "house", "「수리」 클릭 → 주거지 수리 주문")
+	_check(scene._t.repaired_ruins.has("ruin_house_a") and scene._t.building_at(_o + Vector2i(4, 9)).get("id", "") == "house", "「수리」 클릭 → 주거지 수리 주문")
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
 	var search: Button = _find_button(scene._side, "잔해 뒤지기")
@@ -409,3 +419,10 @@ func _find_button(parent: Node, prefix: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+## 16픽셀로 성 가운데 (옛 20×20 분지가 왼쪽 할 일 창·오른쪽 선택 창 사이에 다 보임)
+func _view16(grid: Control) -> void:
+	grid.zoom_px = 16.0
+	grid.focus_cell(grid.scene._t.castle_center())
+	await process_frame

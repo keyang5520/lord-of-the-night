@@ -40,6 +40,7 @@ func _init() -> void:
 	_run("C-005: 0~3일 할 일을 모두 끝낼 수 있음", _test_early_days)
 	_run("C-009: 보관 칸 · 운반 · 더미 · 꽉 참 · 저장", _test_logistics)
 	_run("C-009: 일손이 만들고 직접 나름 · 출고 칸", _test_hauling_hands)
+	_run("C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장", _test_big_map)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -369,7 +370,8 @@ func _test_run_link() -> void:
 	_rich(t)
 	t.residents = 40
 	t.buildings.clear()
-	_check(t.place("tax_office", Vector2i(12, 7)) and t.place("hunting_lodge", Vector2i(12, 10)), "성 옆 빈 땅에 징세소·사냥막")
+	var o: Vector2i = t.map.legacy_offset  # 256 지도: 옛 본 분지가 가운데 (C-010)
+	_check(t.place("tax_office", o + Vector2i(12, 7)) and t.place("hunting_lodge", o + Vector2i(12, 10)), "성 옆 빈 땅에 징세소·사냥막")
 	for b in t.buildings:
 		b.days_left = 0
 	t.assign("tax_officer", t.buildings[0].uid)
@@ -1416,6 +1418,66 @@ func _test_hauling_hands() -> void:
 	for i in 9:
 		t.work_hour()
 	_check(lg.output_total(yard) == t.rules.output_slots or lg.piled("wood") > 0, "보관 칸이 없으면 출고 칸 10이 차고 멈춤 (출고 %d, 더미 %d)" % [lg.output_total(yard), lg.piled("wood")])
+
+
+## C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장 옮기기
+func _test_big_map() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_256.tres")
+	var t := TerritoryLogic.new(m, (load("res://data/territory/rules.tres") as TerritoryRules).duplicate())
+	var o: Vector2i = m.legacy_offset
+	_check(m.size() == Vector2i(256, 256) and m.castle_rect() == Rect2i(126, 126, 4, 4) and t.castle_center() == Vector2(128, 128), "256×256, 성이 가운데 (126~129)")
+	_check(o == Vector2i(118, 118) and m.portal_rect().position == o + Vector2i(6, 9) and m.ruin("ruin_house_a").x == o.x + 4, "옛 본 분지가 가운데에 그대로 (포탈·폐허 자리 + 118)")
+	_check(m.tile(Vector2i(2, 128)) == "#" and m.tile(Vector2i(128, 2)) == "#" and m.tile(Vector2i(-1, 0)) == "#", "가장자리 5칸 = 절벽")
+	var counts: Dictionary = {}
+	for y in 256:
+		for x in 256:
+			counts[m.rows[y][x]] = int(counts.get(m.rows[y][x], 0)) + 1
+	_check(int(counts.get("W", 0)) > 500 and int(counts.get("=", 0)) > 0 and int(counts.get("I", 0)) >= 4 and int(counts.get("M", 0)) >= 3, "강·호수 · 다리 · 철광맥 4곳 이상 · 버섯 동굴 3곳 이상 (%s)" % counts)
+	_check(m.zone_at(Vector2i(128, 128)).id == "main" and m.zone_at(Vector2i(40, 128)).id == "rock" and m.zone_at(Vector2i(220, 128)).id == "river", "구역: 가운데 본 분지 · 서쪽 바위 · 동쪽 강가")
+	# 물·다리·절벽에는 못 지음, 서쪽 바위 지대 채석장 효율 +30%
+	t.gold = 999
+	t.stage = 3
+	var water := _first(m, "W")
+	var bridge := _first(m, "=")
+	_check(t.place_block_reason("house", water) != "" and t.place_block_reason("house", bridge) != "", "물·다리에는 못 지음")
+	var quarry := {"uid": 99, "id": "quarry", "pos": Vector2i(40, 128), "days_left": 0, "assigned": "", "level": 1}
+	var smithy := {"uid": 98, "id": "smithy", "pos": Vector2i(140, 140), "days_left": 0, "assigned": "", "level": 1}
+	_check(is_equal_approx(t.efficiency(quarry), 1.3) and is_equal_approx(t.efficiency(smithy), 1.0) and t.zone_name(quarry.pos) == "바위 지대", "바위 지대 채석장 효율 130% · 본 분지 대장간 100%")
+	# 길: 물은 못 지나가고 다리로 건넘, 서쪽 철광맥까지 걸어감
+	var lg: Logistics = t.logistics
+	_check(not lg.walkable(water) and lg.walkable(bridge), "물은 못 지나감 · 다리는 지나감")
+	var vein := _first(m, "I")
+	var walker: Dictionary = {"cell": lg.door(Logistics.CASTLE), "path": [], "step": 0.0, "step_cost": 0.0, "carry_n": 0}
+	_check(lg._go(walker, lg.mine_spot(vein)) and walker.path.size() > 40, "성 → 철광맥까지 길 (%d칸)" % walker.path.size())
+	var east := Vector2i(230, 128)
+	_check(lg._go(walker, lg.nearest_walkable(east)), "성 → 강 건너 동쪽 (다리로)")
+	# 철광맥: 채집 구역, 120분 → 철 1, 안 줄어듦
+	_check(t.toggle_gather_zone(vein) == "" and t.rules.mine_minutes.I == 120, "철광맥은 채집 구역이 됨 (120분)")
+	var got: Dictionary = lg.mine_cell("%d,%d" % [vein.x, vein.y], vein + Vector2i(1, 2))
+	_check(got.get("iron", 0) == 1 and t.ground(vein) == "I", "철광맥 캐기 → 철 1, 칸은 그대로")
+	# 캐서 빈 땅 → 그 칸만 길찾기·그림 갱신
+	var tree := m.legacy_offset + Vector2i(0, 0)
+	while m.tile(tree) != "F":
+		tree.x += 1
+	t.ground_rebuild = false
+	lg.mine_cell("%d,%d" % [tree.x, tree.y], tree)
+	_check(t.ground(tree) == "." and t.ground_changes.has(tree) and not lg.dirty, "숲을 캐면 그 칸만 고침 (길찾기 전체를 다시 안 만듦)")
+	# 옛 20×20 저장 → 가운데로 옮김
+	var old_map: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var old := TerritoryLogic.new(old_map, t.rules)
+	old.gold = 999
+	old.wood = 30
+	old.place("house", Vector2i(12, 7))
+	old.cleared["0,0"] = true
+	old.gather_zones.append("1,0")
+	old.logistics.add_pile(Vector2i(5, 5), "stone", 3)
+	var save: Dictionary = JSON.parse_string(JSON.stringify(old.to_dict()))
+	save.erase("map_id")  # 옛 저장에는 없음
+	var moved := TerritoryLogic.from_dict(m, t.rules, save)
+	_check(moved.buildings[0].pos == o + Vector2i(12, 7) and moved.cleared.has("%d,%d" % [o.x, o.y]) and moved.gather_zones[0] == "%d,%d" % [o.x + 1, o.y]
+		and moved.logistics.piles[0].pos == o + Vector2i(5, 5), "옛 저장: 건물·개간·채집 구역·더미가 가운데로 (+118)")
+	var again := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(moved.to_dict())))
+	_check(again.buildings[0].pos == moved.buildings[0].pos, "새 저장(map_id 있음)은 안 옮김")
 
 
 func _first(m: TerritoryMapData, ch: String) -> Vector2i:

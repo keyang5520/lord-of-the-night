@@ -13,7 +13,7 @@
 | `docs/systems/battle.md` | 전투 규칙 (행동력·행동계수 포함) |
 | `docs/systems/field.md` | 필드 탐색, 시간, 조우, 피로도 |
 | `docs/systems/day-cycle.md` | 하루 순환, 저장, 낮 사건, 달 주기 |
-| `docs/systems/territory.md` | 영지, 자원, 건설, 인재 배치, 주민 |
+| `docs/systems/territory.md` | 영지 (256×256 한 장, 구역 5곳 · C-010), 자원, 건설, 인재 배치, 주민 |
 | `docs/systems/rewards.md` | 귀환 보상 화면 (스킬·특성화 카드 묶음, 금색, 하룻밤 1장) + 6장 프로토타입 구현 |
 | `docs/systems/skill-cards.md` | 직업 9개, 스킬 카드 풀·등급·습득 칸 |
 | `docs/systems/companion-roster.md` | 1막 동료 9명, 직업, 영입 흐름 |
