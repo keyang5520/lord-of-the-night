@@ -334,6 +334,13 @@ extends Resource
 @export var hunger_satiety_hungry: int = 30
 @export var hunger_satiety_starving: int = 10
 
+@export_group("건설 시간 (buildings.md 2-0, C-020)")
+## 재료가 다 모이면 건축 하인이 붙어 짓는 시간 (게임 분 = 실제 초): 폐허 수리 5, 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
+@export var repair_minutes: int = 5
+@export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
+## 현장에 붙은 사람 수 → 걸리는 시간 배율 (1명 1 · 2명 ×0.7 · 3명 ×0.5). 현장마다 최대 이만큼
+@export var crew_time: PackedFloat32Array = PackedFloat32Array([1.0, 0.7, 0.5])
+
 @export_group("식사와 식단 (residents.md 7-3, C-020)")
 ## 끼니 시각 (06:00부터 분): 07:00 · 18:00. 한 끼 = 하루 식량의 절반
 @export var meal_minutes: PackedInt32Array = PackedInt32Array([60, 720])

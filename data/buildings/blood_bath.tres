@@ -12,6 +12,7 @@ cost_wood = 10
 cost_stone = 40
 cost_iron = 5
 cost_blood = 60
+build_seconds = 60
 unlock_stage = 2
 effect_text = "혈족이 새벽마다 알아서 목욕: 기분 +10 (24시간) · 쿨타임 24시간 · 유지비 없음. 영지에 1채"
 category = "support"

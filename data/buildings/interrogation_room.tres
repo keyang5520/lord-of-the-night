@@ -10,6 +10,7 @@ size = Vector2i(0, 0)
 cost_gold = 50
 cost_stone = 15
 cost_iron = 5
+build_seconds = 0
 unlock_stage = 2
 effect_text = "성 지하 감옥 확장. 심문 1번에 정보 2개. 설득 +20%. 처형하면 피 +5 더. 하인 공포 +2"
 castle_part = true

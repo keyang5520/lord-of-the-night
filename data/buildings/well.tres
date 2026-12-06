@@ -7,7 +7,6 @@ script = ExtResource("1_n7e0r")
 id = "well"
 display_name = "우물"
 cost_stone = 10
-build_days = 0
 effect_text = "행복 +5. 반경 6칸 하인 급식소 효율 +10%"
 proto = true
 ruin_only = true

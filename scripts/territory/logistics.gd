@@ -258,20 +258,11 @@ func committed(res: String) -> int:
 	return maxi(total, 0)
 
 
-## 현장에 재료가 다 왔을 때: 기본 건물(build_days 0)은 바로 완공, 나머지는 건축 하인이 공사 시작
+## 현장에 재료가 다 왔을 때: 건축 하인이 붙어 지음 (buildings.md 2-0)
 func _site_filled(site: Dictionary) -> void:
-	var t: TerritoryLogic = _terr()
 	if not site.has("pos"):
 		return  # 대장간 주문: 낮이 끝날 때 완성
-	if site.get("upgrading", false):
-		lines.append("%s: 업그레이드 재료가 다 모였습니다" % TerritoryLogic.building_data(site.id).display_name)
-		return
-	if TerritoryLogic.is_instant(site.id):
-		site.days_left = 0
-		t._complete_now(site, "수리 완료" if site.get("ruin", "") != "" else "완공")
-		dirty = true
-	else:
-		lines.append("%s: 재료가 다 모여 공사를 시작합니다" % TerritoryLogic.building_data(site.id).display_name)
+	lines.append("%s: %s재료가 다 모여 공사를 시작합니다" % [TerritoryLogic.building_data(site.id).display_name, "업그레이드 " if site.get("upgrading", false) else ""])
 
 
 ## 현장에 재료 내려놓기. 남는 건 더미
@@ -704,7 +695,7 @@ func _pick_build(a: Dictionary) -> bool:
 			a.task = {"type": "search", "ruin": ruin_id}
 			return true
 	for b in t.buildings:
-		if b.days_left > 0 and b.get("need", {}).is_empty() and not _claimed("build", "uid", b.uid) and _go(a, door(b.uid)):
+		if t.is_build_site(b) and not _claimed("build", "uid", b.uid) and _go(a, door(b.uid)):
 			a.task = {"type": "build", "uid": b.uid, "stage": "go"}
 			return true
 	for site in sites():
@@ -761,18 +752,23 @@ func _pick_mine(a: Dictionary) -> bool:
 	return false
 
 
-## 할 일이 없으면 공사 중인 현장을 도움 (한 명이 더 붙을 때마다 그만큼 빨리)
+## 할 일이 없으면 공사 중인 현장을 도움 (현장마다 최대 3명: 2명 ×0.7 · 3명 ×0.5, buildings.md 2-0)
 func _pick_help(a: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	for b in t.buildings:
-		if b.days_left > 0 and b.get("need", {}).is_empty() and not is_instant_site(b) and _go(a, door(b.uid)):
+		if t.is_build_site(b) and crew_on(b.uid) < _rules().crew_time.size() and _go(a, door(b.uid)):
 			a.task = {"type": "build", "uid": b.uid, "stage": "go"}
 			return true
 	return false
 
 
-func is_instant_site(b: Dictionary) -> bool:
-	return TerritoryLogic.is_instant(b.id)
+## 이 현장에 붙은 사람 수 (가는 중 포함 · going = false면 도착해서 짓는 사람만)
+func crew_on(uid: int, going: bool = true) -> int:
+	var n: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "build" and a.task.get("uid") == uid and (going or a.path.is_empty()):
+			n += 1
+	return n
 
 
 ## 현장 재료를 가져올 곳 (가장 가까운, 아직 가져갈 게 남은 보관 건물). 재료 아이템은 성. 없으면 -1
@@ -870,20 +866,18 @@ func _do_haul(a: Dictionary) -> void:
 	_clear_task(a)
 
 
+## 1분 공사: 붙은 사람이 n명이면 현장이 1 ÷ (n × 시간 배율)씩 → n명이 같이 하면 1명 시간 × 배율 (1명 1 · 2명 0.7 · 3명 0.5)
 func _do_build(a: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	var b: Dictionary = t.by_uid(a.task.uid)
-	if b.is_empty() or b.days_left <= 0 or not b.get("need", {}).is_empty():
+	if b.is_empty() or not t.is_build_site(b):
 		_clear_task(a)
 		return
-	b.work_min = int(b.get("work_min", 0)) + 1
-	if b.work_min >= TerritoryLogic.HOURS * 60:
-		b.work_min = 0
-		b.days_left -= 1
-		if b.days_left == 0:
-			t._complete_now(b, "수리 완료" if b.get("ruin", "") != "" else "완공")
-			dirty = true
-			_clear_task(a)
+	var mult: PackedFloat32Array = _rules().crew_time
+	var n: int = clampi(crew_on(b.uid, false), 1, mult.size())
+	if t.add_build_work(b, 1.0 / (n * mult[n - 1])):
+		dirty = true
+		_clear_task(a)
 
 
 func _do_mine(a: Dictionary) -> void:

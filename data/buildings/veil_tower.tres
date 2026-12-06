@@ -10,7 +10,6 @@ cost_gold = 20
 cost_wood = 15
 cost_stone = 10
 cost_iron = 5
-build_days = 0
 effect_text = "낮 햇빛을 막는 그늘: 반경 10칸 안에서는 영주가 낮에 걸어도 안전. 반경 안 하인 기분 −1"
 category = "special"
 aura_radius = 10.0

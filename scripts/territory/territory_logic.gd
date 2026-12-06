@@ -117,8 +117,9 @@ var fear: int:
 		return book.average_fear()
 ## 재료 아이템 (가죽·약초·뼈 …): id → 수 (resources.md 3장)
 var items: Dictionary = {}
-## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id, level, upgrading}]
-## days_left > 0이면 짓는 중, upgrading이면 오늘 낮에 레벨이 오름 (그동안도 원래 레벨로 일함)
+## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id, level, upgrading, need, cost, build_min, work_min}]
+## days_left 1이면 짓는 중 (0 = 다 지음), upgrading이면 레벨을 올리는 중 (그동안도 원래 레벨로 일함).
+## 공사 (buildings.md 2-0, C-020): 재료(need)가 다 오면 건축 하인이 붙어 build_min분 (1명 기준, 2명 ×0.7 · 3명 ×0.5) → work_min이 차면 완공 · 레벨 업
 var buildings: Array[Dictionary] = []
 ## 개간한 칸 "x,y"
 var cleared: Dictionary = {}
@@ -319,9 +320,9 @@ func builders() -> int:
 	return book.builders("day").size() + book.working_ghouls()
 
 
-## 오늘 건축 일을 쓰는 일 수 (새로 짓기 + 수리 + 업그레이드 + 잔해 뒤지기). 재료만 기다리는 기본 건물(build_days 0)은 안 셈
+## 건축 일이 걸린 일 수 (새로 짓기 + 수리 + 업그레이드 현장 + 잔해 뒤지기)
 func under_construction() -> int:
-	return buildings.filter(func(b: Dictionary) -> bool: return (b.days_left > 0 and not is_instant(b.id)) or b.get("upgrading", false)).size() + search_orders.size()
+	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size() + search_orders.size()
 
 
 ## 오늘 지도에서 캐는 사람 수 (칸 없는 채집 하인, 낮)
@@ -541,27 +542,25 @@ func repair_block_reason(ruin_id: String) -> String:
 		return "오늘 뒤지는 중"
 	if not can_pay(r.repair_cost):
 		return "비용 부족 (%s)" % cost_text(r.repair_cost)
-	if not is_instant(r.building) and under_construction() >= builders():
-		return "건축 하인 부족 (%d명)" % builders()
 	return ""
 
 
-## 수리: 새로 짓는 값의 약 40%. 기본 건물(build_days 0)은 바로 완공·건축 하인 안 씀, 나머지는 건축 하인 1명이 12시간 (큰 건물도 1일). 그 자리에 건물이 섬
+## 수리: 새로 짓는 값의 약 40%. 재료가 오면 건축 하인이 5분 (buildings.md 2-0). 그 자리에 건물이 섬
 func repair(ruin_id: String) -> bool:
 	if repair_block_reason(ruin_id) != "":
 		return false
 	var r: Dictionary = map.ruin(ruin_id)
 	repaired_ruins[ruin_id] = true
 	buildings.append({"uid": next_uid, "id": r.building, "pos": Vector2i(r.x, r.y), "days_left": 1, "assigned": "", "level": 1,
-		"upgrading": false, "ruin": ruin_id})
+		"upgrading": false, "ruin": ruin_id, "build_min": float(rules.repair_minutes), "work_min": 0.0})
 	next_uid += 1
-	_open_site(buildings[-1], r.repair_cost, "수리 완료")
+	_open_site(buildings[-1], r.repair_cost)
 	return true
 
 
 ## 현장 열기 (C-009): 금화·피는 바로 내고, 나머지 재료는 need에 → 건축 하인이 보관 건물에서 날라 옴.
-## 재료가 없으면 바로: 기본 건물은 완공, 나머지는 공사 시작. 재료를 기다리는 동안 days_left는 1 이상 (아직 안 지은 건물)
-func _open_site(b: Dictionary, cost: Dictionary, label: String) -> void:
+## 재료가 다 오면 (재료가 없으면 바로) 건축 하인이 붙어 지음 (add_build_work)
+func _open_site(b: Dictionary, cost: Dictionary) -> void:
 	var need: Dictionary = {}
 	for key: String in cost:
 		var n: int = int(cost[key])
@@ -573,10 +572,8 @@ func _open_site(b: Dictionary, cost: Dictionary, label: String) -> void:
 			need[key] = n
 	b.need = need
 	b.cost = cost.duplicate()
+	b.work_min = 0.0
 	logistics.dirty = true
-	if need.is_empty() and is_instant(b.id):
-		b.days_left = 0
-		_complete_now(b, label)
 
 
 ## 현장에 온 재료 / 필요한 재료 ("재료 3/10", C-009). 현장이 아니면 [0, 0]
@@ -591,10 +588,55 @@ func site_progress(site: Dictionary) -> Array[int]:
 	return [total - left, total]
 
 
-## 바로 완공되는 기본 건물인가 (build_days 0, C-005: 주거지·하인 급식소·사냥막·징세소·벌목장·교수대·우물)
-static func is_instant(id: String) -> bool:
-	var data: BuildingData = building_data(id)
-	return data != null and data.build_days == 0
+## 건축 하인이 붙을 수 있는 현장인가: 새로 짓기 · 수리 · 업그레이드 중이고 재료가 다 옴
+func is_build_site(b: Dictionary) -> bool:
+	return (b.days_left > 0 or b.get("upgrading", false)) and b.get("need", {}).is_empty()
+
+
+## 이 현장의 공사 시간 (1명 기준 분). 예전 저장이면 건물 데이터로 다시 셈
+func build_minutes(b: Dictionary) -> float:
+	if b.has("build_min"):
+		return float(b.build_min)
+	if String(b.get("ruin", "")) != "" and b.days_left > 0:
+		return float(rules.repair_minutes)
+	var base: float = float(building_data(b.id).build_seconds)
+	if b.get("upgrading", false):
+		base *= float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5))
+	return base
+
+
+## 남은 공사 시간 (1명 기준 분, 올림)
+func build_minutes_left(b: Dictionary) -> int:
+	return maxi(ceili(build_minutes(b) - float(b.get("work_min", 0.0)) - 0.0001), 0)
+
+
+## 공사 진행 0~1 (진행 막대)
+func build_progress(b: Dictionary) -> float:
+	var total: float = build_minutes(b)
+	return 1.0 if total <= 0.0 else clampf(float(b.get("work_min", 0.0)) / total, 0.0, 1.0)
+
+
+## 공사를 amount분(1명 기준) 진행. 다 차면 완공 · 수리 완료 · 레벨 업 → true
+func add_build_work(b: Dictionary, amount: float) -> bool:
+	if not is_build_site(b):
+		return false
+	b.work_min = float(b.get("work_min", 0.0)) + amount
+	if float(b.work_min) + 0.0001 < build_minutes(b):
+		return false
+	b.work_min = 0.0
+	b.erase("build_min")
+	if b.get("upgrading", false):
+		b.upgrading = false
+		b.level = int(b.get("level", 1)) + 1
+		var data: BuildingData = building_data(b.id)
+		var line: String = "%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "") if data.night_bonuses.size() >= b.level - 1 else ""]
+		_day_report.append(line)
+		events.append(line)
+		logistics.dirty = true
+	else:
+		b.days_left = 0
+		_complete_now(b, "수리 완료" if String(b.get("ruin", "")) != "" else "완공")
+	return true
 
 
 ## 바로 완공: 완공 문장은 오늘 보고와 화면 사건 기록(take_events)에, 집·일자리 다시 정함
@@ -620,7 +662,7 @@ func search_block_reason(ruin_id: String) -> String:
 		return "오늘 뒤지는 중"
 	if searches_left(ruin_id) <= 0:
 		return "더 나올 게 없음"
-	if under_construction() >= builders():
+	if search_orders.size() >= builders():  # 잔해 뒤지기는 건축 하인 1명이 하루 종일
 		return "건축 하인 부족 (%d명)" % builders()
 	return ""
 
@@ -734,9 +776,7 @@ func todos_today() -> Array[Dictionary]:
 
 
 
-## 짓는 건물의 남은 일 시간 (작은 건물 12시간 = build_days 1, R-09). 건축 하인이 현장에 붙어 있는 분만 셈 (C-009)
-func build_hours_left(b: Dictionary) -> int:
-	return maxi(ceili((int(b.days_left) * HOURS * 60 - int(b.get("work_min", 0))) / 60.0), 0)
+
 
 
 ## 오늘 아직 안 끝낸 할 일 수
@@ -854,12 +894,10 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		for x in data.size.x:
 			if ground(pos + Vector2i(x, y)) != ".":
 				return "빈 땅이 아님"
-	if data.build_days > 0 and under_construction() >= builders():
-		return "건축 하인 부족 (%d명)" % builders()
 	return ""
 
 
-## 건설 주문: 비용을 내고 짓는다. 기본 건물(build_days 0)은 바로 완공 (C-005), 나머지는 건축 하인이 build_days × 12시간
+## 건설 주문: 비용을 내고 짓는다. 재료가 다 오면 건축 하인이 build_seconds분 (buildings.md 2-0, 동시 공사 수 제한 없음)
 func place(id: String, pos: Vector2i) -> bool:
 	if place_block_reason(id, pos) != "":
 		return false
@@ -867,9 +905,10 @@ func place(id: String, pos: Vector2i) -> bool:
 	var cost: Dictionary = build_cost(id)
 	if id == "veil_tower" and cost.is_empty():
 		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
-	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": maxi(data.build_days, 1), "assigned": "", "level": 1, "upgrading": false})
+	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": float(data.build_seconds), "work_min": 0.0})
 	next_uid += 1
-	_open_site(buildings[-1], cost, "완공")
+	_open_site(buildings[-1], cost)
 	return true
 
 
@@ -939,7 +978,7 @@ func upgrade_block_reason(uid: int) -> String:
 	if b.days_left > 0:
 		return "짓는 중"
 	if b.get("upgrading", false):
-		return "오늘 올리는 중"
+		return "올리는 중"
 	var cost: Dictionary = upgrade_cost(b)
 	if cost.is_empty():
 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
@@ -948,18 +987,17 @@ func upgrade_block_reason(uid: int) -> String:
 	for key: String in cost:
 		if available(key) < int(cost[key]):
 			return "%s 부족 (%d 필요)" % [resource_name(key), cost[key]]
-	if under_construction() >= builders():
-		return "건축 하인 부족 (%d명)" % builders()
 	return ""
 
 
-## 업그레이드 주문: 금화·피는 바로, 재료는 건축 하인이 건물로 날라 옴 (C-009). 재료가 다 온 날 낮이 끝나면 레벨이 오름
+## 업그레이드 주문: 금화·피는 바로, 재료는 건축 하인이 건물로 날라 옴 (C-009). 재료가 다 오면 건축 하인이 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 func upgrade(uid: int) -> bool:
 	if upgrade_block_reason(uid) != "":
 		return false
 	var b: Dictionary = by_uid(uid)
 	b.upgrading = true
-	_open_site(b, upgrade_cost(b), "업그레이드")
+	b.build_min = float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5))
+	_open_site(b, upgrade_cost(b))
 	return true
 
 
@@ -1228,13 +1266,6 @@ func advance_day() -> Array[String]:
 		var data: EquipmentData = load("res://data/equipment/%s.tres" % order.id)
 		report.append("대장간: %s%s 완성" % ["명품 " if label != "" else "", data.display_name])
 	orders = waiting
-	# 7. 업그레이드 완료 (재료가 다 온 것만)
-	for b in buildings:
-		if b.get("upgrading", false) and b.get("need", {}).is_empty():
-			b.upgrading = false
-			b.level = b.get("level", 1) + 1
-			var data: BuildingData = building_data(b.id)
-			report.append("%s %d레벨! 밤 보너스: %s" % [data.display_name, b.level, BONUS_TEXT.get(data.night_bonuses[b.level - 2], "")])
 	day += 1
 	hour = 0
 	minute = 0
@@ -1436,9 +1467,11 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for b in buildings:
 		list.append({"uid": b.uid, "id": b.id, "x": b.pos.x, "y": b.pos.y, "days_left": b.days_left, "assigned": b.assigned,
-			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "night_half": b.get("night_half", 0), "work_min": b.get("work_min", 0),
+			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "work_min": float(b.get("work_min", 0.0)),
 			"need": b.get("need", {}).duplicate(), "cost": b.get("cost", {}).duplicate(),
 			"output": b.get("output", {}).duplicate(), "refuse": b.get("refuse", false), "off_day": int(b.get("off_day", -1))})
+		if b.days_left > 0 or b.get("upgrading", false):
+			list[-1]["build_min"] = build_minutes(b)
 	return {
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
@@ -1473,11 +1506,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.book.start_population(int(d.get("residents", t.rules.start_residents)))
 	t.castle.load_dict(d.get("castle", {}))
 	for b: Dictionary in d.get("buildings", []):
-		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": int(b.days_left), "assigned": b.assigned,
-			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")), "night_half": int(b.get("night_half", 0)),
-			"work_min": int(b.get("work_min", int(b.get("work_hours", 0)) * 60)),
+		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": mini(int(b.days_left), 1), "assigned": b.assigned,
+			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")),
+			"work_min": float(b.get("work_min", 0.0)) if b.has("build_min") else 0.0,
 			"need": _int_dict(b.get("need", {})), "cost": _int_dict(b.get("cost", {})), "output": _int_dict(b.get("output", {})), "refuse": bool(b.get("refuse", false)),
 			"off_day": int(b.get("off_day", -1))})
+		if b.has("build_min"):  # 예전 저장(일수 공사)은 건물 데이터로 다시 셈 (build_minutes)
+			t.buildings[-1]["build_min"] = float(b.build_min)
 	for p: Dictionary in t.book.people:  # 예전 저장 ("worker" · "hand") → 일 4종 (C-020)
 		t.book.upgrade_old_job(p)
 	for key in d.get("cleared", []):
@@ -1746,18 +1781,11 @@ func night_work() -> Array[String]:
 		for b in buildings:
 			if crew <= 0:
 				break
-			if b.days_left > 0 and b.get("need", {}).is_empty() and not is_instant(b.id):  # 재료가 다 온 현장만 (C-009)
+			if is_build_site(b):  # 재료가 다 온 현장만 (C-009). 밤 8시간이면 한 명이 현장 하나를 다 지음 (공사는 10~60분)
 				crew -= 1
-				b.night_half = int(b.get("night_half", 0)) + 1
-				if b.night_half >= 2:  # 밤 두 번 = 하루 공사
-					b.night_half = 0
-					b.days_left -= 1
-					if b.days_left == 0:
-						_on_completed(b, "밤 근무로 완공", lines)
-					else:
-						lines.append("밤 근무: %s 공사 하루치 진행" % building_data(b.id).display_name)
-				else:
-					lines.append("밤 근무: %s 공사 반나절 진행" % building_data(b.id).display_name)
+				var name: String = building_data(b.id).display_name
+				add_build_work(b, build_minutes(b))
+				lines.append("밤 근무: %s 공사를 마쳤습니다" % name)
 		# 남은 밤 근무 하인: 한 명이 개간·채집 구역 한 칸씩 캠 → 그 칸에 더미 (아침에 나름, C-009)
 		for key in logistics.mine_targets():
 			if crew <= 0:
@@ -1906,9 +1934,9 @@ func _short_builders() -> Dictionary:
 		if todos_done.has(todo.id):
 			continue
 		var target: Dictionary = _todo_target(todo)
-		var needs_worker: bool = (not target.is_empty() and not target.instant) or (String(todo.check) == "search" and searches_left(String(todo.get("arg", ""))) > 0)
-		if needs_worker and under_construction() >= builders():
-			return {"id": "short_builders", "text": "건축 하인이 모자랍니다 (낮에 짓는 사람 %d명) → 하인 상태창에서 일을 「건축」으로" % builders(), "count": 1, "targets": [{"kind": "jobs"}]}
+		var needs_worker: bool = not target.is_empty() or (String(todo.check) == "search" and searches_left(String(todo.get("arg", ""))) > 0)
+		if needs_worker and builders() == 0:
+			return {"id": "short_builders", "text": "건축 하인이 없습니다 → 하인 상태창에서 일을 「건축」으로", "count": 1, "targets": [{"kind": "jobs"}]}
 	return {}
 
 
@@ -1954,11 +1982,11 @@ func _todo_target(todo: Dictionary) -> Dictionary:
 			if buildings.any(func(b: Dictionary) -> bool: return b.id == arg):
 				return {}
 			var data: BuildingData = building_data(arg)
-			return {"name": data.display_name, "cost": data.cost(), "instant": data.build_days == 0} if data != null else {}
+			return {"name": data.display_name, "cost": data.cost()} if data != null else {}
 		"repair":
 			for r: Dictionary in map.ruins:
 				if not repaired_ruins.has(r.id) and r.building != "" and (r.id == arg or r.building == arg):
-					return {"name": r.name, "cost": r.repair_cost, "instant": is_instant(r.building)}
+					return {"name": r.name, "cost": r.repair_cost}
 	return {}
 
 

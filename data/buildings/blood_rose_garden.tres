@@ -11,7 +11,6 @@ cost_gold = 15
 cost_wood = 5
 cost_stone = 5
 cost_blood = 10
-build_days = 0
 effect_text = "검은 장미 1/일. 장미 물약 제작 (검은 장미 2 + 피 5). 반경 6칸 하인 기분 +4"
 category = "support"
 upkeep_blood = 2

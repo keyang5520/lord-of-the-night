@@ -66,7 +66,7 @@ static func _cost_line(t: TerritoryLogic, data: BuildingData) -> String:
 			continue
 		var text: String = "%s %d" % [TerritoryLogic.resource_name(key), n]
 		parts.append("[color=%s]%s[/color]" % [RED, text] if t.available(key) < n else text)
-	var time: String = "바로 완공" if data.build_days == 0 else "짓기 %d일" % data.build_days
+	var time: String = "짓기 %d초 (재료가 다 온 뒤 건축 1명)" % data.build_seconds
 	return "%s  [color=%s]· %s[/color]" % [" · ".join(parts) if not parts.is_empty() else "무료", DIM, time]
 
 
@@ -89,7 +89,7 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 		var prog: Array[int] = t.site_progress(b)
 		return "지금: 공사 현장 · 재료 %d/%d" % [prog[0], prog[1]]
 	if b.days_left > 0:
-		return "지금: 짓는 중 · %d시간 남음" % t.build_hours_left(b)
+		return "지금: 짓는 중 · %d초 남음" % t.build_minutes_left(b)
 	if not t.is_on(b):
 		return "[color=%s]지금: 피 부족으로 꺼짐 (내일 06:00에 다시 유지비)[/color]" % RED
 	if data.slots_owner > 0 and not t.has_owner(b):

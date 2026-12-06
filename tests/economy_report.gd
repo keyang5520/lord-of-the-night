@@ -209,7 +209,7 @@ func _build(t: TerritoryLogic, id: String) -> bool:
 	var center: Vector2i = Vector2i(near.pos) if not near.is_empty() else Vector2i(t.castle_center())
 	# 자리와 상관없는 이유(비용·단계·건축 하인)면 찾지도 않음 (256 지도에서 칸마다 묻지 않게)
 	var data: BuildingData = TerritoryLogic.building_data(id)
-	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or (data.build_days > 0 and t.under_construction() >= t.builders()):
+	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or t.builders() == 0:
 		return false
 	var any := Vector2i(-1, -1)
 	for r in RING_MAX:

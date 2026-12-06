@@ -647,14 +647,14 @@ func part_block_reason(id: String) -> String:
 	return ""
 
 
-## 성 안 시설 짓기: 비용은 바로 (성 지하 창고에서 꺼냄), build_days 뒤 아침부터
+## 성 안 시설 짓기: 비용은 바로 (성 지하 창고에서 꺼냄), 다음 날 아침부터
 func build_part(id: String) -> String:
 	var reason: String = part_block_reason(id)
 	if reason != "":
 		return reason
 	var data: BuildingData = TerritoryLogic.building_data(id)
 	_terr().pay(data.cost())
-	parts[id] = _terr().day + maxi(data.build_days, 0)
+	parts[id] = _terr().day + 1
 	var text: String = "%s 공사를 시작했습니다. %d일 아침에 문을 엽니다." % [data.display_name, int(parts[id])]
 	lines.append(text)
 	return text

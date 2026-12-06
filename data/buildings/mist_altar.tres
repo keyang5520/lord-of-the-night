@@ -11,6 +11,7 @@ cost_gold = 60
 cost_stone = 20
 cost_iron = 5
 cost_blood = 40
+build_seconds = 40
 unlock_stage = 3
 effect_text = "영지를 짙은 안개로: 혈족 낮 파견 · 라이벌 보복 피해 −30%. 하인 기분 −2. 농장 −10%"
 category = "special"

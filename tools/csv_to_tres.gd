@@ -453,7 +453,7 @@ func _make_building(row: Dictionary) -> void:
 	building.cost_stone = int(row.cost_stone)
 	building.cost_iron = int(row.cost_iron)
 	building.cost_blood = int(row.cost_blood)
-	building.build_days = int(row.build_days)
+	building.build_seconds = int(row.build_seconds)
 	building.unlock_stage = int(row.unlock_stage)
 	if building.unlock_stage < 1 or building.unlock_stage > 3:
 		_error("건물 %s: unlock_stage는 1~3" % row.id)

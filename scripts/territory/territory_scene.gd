@@ -481,14 +481,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_t.place(_build_id, cell)
 			var data: BuildingData = TerritoryLogic.building_data(_build_id)
 			var placed: Dictionary = _t.buildings[-1]
-			if placed.days_left == 0:
-				_prompt.text = "%s 완공! (오른쪽 클릭: 그만 짓기)" % data.display_name
-			elif data.build_days == 0:
-				_prompt.text = "%s 주문 — 건축 하인이 재료 %d개를 날라 오면 완공. (오른쪽 클릭: 그만 짓기)" % [data.display_name, _t.site_progress(placed)[1]]
-				_log("%s 주문 (재료 0/%d)" % [data.display_name, _t.site_progress(placed)[1]])
-			else:
-				_prompt.text = "%s 주문 — 재료가 다 오면 건축 하인이 %d시간 짓습니다. (오른쪽 클릭: 그만 짓기)" % [data.display_name, data.build_days * TerritoryLogic.HOURS]
-				_log("%s 건설 주문" % data.display_name)
+			_prompt.text = "%s 주문 — 건축 하인이 재료 %d개를 날라 오면 붙어서 %d초 만에 뚝딱 (2명 ×0.7 · 3명 ×0.5). (오른쪽 클릭: 그만 짓기)" % [
+				data.display_name, _t.site_progress(placed)[1], data.build_seconds]
+			_log("%s 주문 (재료 0/%d)" % [data.display_name, _t.site_progress(placed)[1]])
 			_after_instant()
 		Mode.CLEAR:
 			var reason: String = _t.clear(cell)
@@ -1104,8 +1099,9 @@ func _refresh_side() -> void:
 			for key: String in b.need:
 				missing.append("%s %d" % [TerritoryLogic.resource_name(key), b.need[key]])
 			_side_label("%s재료 %d/%d — 건축 하인이 창고에서 날라 옴 (남은 것: %s)" % ["업그레이드 " if b.get("upgrading", false) else "", prog[0], prog[1], ", ".join(missing)], 13)
-		elif b.days_left > 0:
-			_side_label("짓는 중: %d시간 남음 (건축 하인이 일하는 낮 시간)" % _t.build_hours_left(b), 13)
+		elif b.days_left > 0 or b.get("upgrading", false):
+			_side_label("%s: %d초 남음 (1명 기준, 붙은 사람 %d명 · 현장마다 최대 3명)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중",
+				_t.build_minutes_left(b), _t.logistics.crew_on(b.uid, false)], 13)
 		var effect := Label.new()
 		effect.text = data.effect_text
 		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1414,15 +1410,14 @@ func _ruin_view(ruin_id: String) -> void:
 	_side_label("수리하면 %s (%d×%d): %s" % [data.display_name, data.size.x, data.size.y, data.effect_text], 13)
 	var reason: String = _t.repair_block_reason(ruin_id)
 	var repair := Button.new()
-	var instant: bool = TerritoryLogic.is_instant(r.building)
-	repair.text = "수리 — %s · %s%s" % [TerritoryLogic.cost_text(r.repair_cost), "바로 완공" if instant else "건축 1명, 12시간", "
+	repair.text = "수리 — %s · 건축 하인 %d초%s" % [TerritoryLogic.cost_text(r.repair_cost), _t.rules.repair_minutes, "
 (%s)" % reason if reason != "" else ""]
 	repair.disabled = reason != "" or _day_done
 	repair.pressed.connect(func() -> void:
 		_t.repair(ruin_id)
 		_selected_ruin = ""
 		_selected_uid = _t.buildings[-1].uid
-		_prompt.text = "%s 수리 완료!" % r.name if instant else "%s 수리 주문 — 건축 하인이 12시간 고칩니다." % r.name
+		_prompt.text = "%s 수리 주문 — 건축 하인이 재료를 날라 와 %d초 만에 고칩니다." % [r.name, _t.rules.repair_minutes]
 		_after_instant()
 		_refresh())
 	_side.add_child(repair)
@@ -1930,7 +1925,7 @@ func _prison_view() -> void:
 		room.disabled = not castle.has_part(part)
 	else:
 		var reason: String = castle.part_block_reason(part)
-		room = _action_button("%s 짓기 (%s · %d일)%s" % [part_data.display_name, TerritoryLogic.cost_text(part_data.cost()), part_data.build_days, "\n(%s)" % reason if reason != "" else ""],
+		room = _action_button("%s 짓기 (%s · 내일 아침)%s" % [part_data.display_name, TerritoryLogic.cost_text(part_data.cost()), "\n(%s)" % reason if reason != "" else ""],
 			reason != "", func() -> void: _last_result = castle.build_part(part))
 	tip_on(room, "part:" + part, BuildingTip.for_part.bind(_t, part))
 	if castle.prisoners.is_empty():
@@ -3115,7 +3110,7 @@ class GridView extends Control:
 					var selected: bool = b.uid == scene._selected_uid
 					var hovered: bool = Rect2i(b.pos, data.size).has_point(scene._hover)
 					var label: String = data.display_name if selected or hovered or it.tex == null else ""
-					var badge: String = " (%d시간)" % t.build_hours_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
+					var badge: String = " (%d초)" % t.build_minutes_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
 					if label + badge != "":
 						tags.append([rect.position + Vector2(1, 1), (label + badge).strip_edges(), Color.WHITE])
 					if b.assigned != "":
@@ -3791,10 +3786,19 @@ class PeopleLayer extends Control:
 				draw_rect(box, Color(0, 0, 0, 0.7), false, 1.0)
 				draw_string(font, box.position + Vector2(2, box.size.y - 1), str(p.n), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.BLACK)
 				i += 1
-		# 현장 "재료 n/N" · 출고 칸
+		# 현장 "재료 n/N" · 공사 진행 막대 (buildings.md 2-0) · 출고 칸
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x / 2.0, 0.0)) - Vector2(0, cs * 0.6)
+			if t.is_build_site(b):
+				var bar := Rect2(top - Vector2(cs * 0.9, 10), Vector2(cs * 1.8, 7))
+				draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * t.build_progress(b), bar.size.y)), Color(1.0, 0.8, 0.35))
+				var crew: int = lg.crew_on(b.uid, false)
+				if crew > 0:  # 망치질: 붙은 사람이 있으면 막대 위에서 「뚝딱」이 들썩임
+					var hop: float = absf(sin(Time.get_ticks_msec() / 120.0)) * 3.0
+					draw_string(font, top - Vector2(12, 13 + hop), "뚝딱" if crew == 1 else "뚝딱×%d" % crew, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.6))
+				continue
 			var text: String = ""
 			if not b.get("need", {}).is_empty():
 				var prog: Array[int] = t.site_progress(b)

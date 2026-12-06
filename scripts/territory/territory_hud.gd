@@ -599,7 +599,7 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		var pick := func() -> void:
 			close_popup()
 			scene._start_build(id)
-		var time: String = "바로 완공" if data.build_days == 0 else "%d시간 · 건축 1명" % (data.build_days * TerritoryLogic.HOURS)
+		var time: String = "%d초 · 건축 1명" % data.build_seconds
 		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
 			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if locked else ""],
 			pick, locked or scene._day_done)

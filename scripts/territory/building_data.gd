@@ -13,7 +13,8 @@ extends Resource
 @export var cost_stone: int = 0
 @export var cost_iron: int = 0
 @export var cost_blood: int = 0
-@export var build_days: int = 1
+## 건설 시간 (buildings.md 2-0, C-020): 재료가 다 모인 뒤 건축 하인 1명 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
+@export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
 @export var unlock_stage: int = 1
 ## 동료(인재) 배치 칸이 있나 (건물당 1명)

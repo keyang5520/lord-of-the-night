@@ -11,6 +11,7 @@ cost_gold = 20
 cost_wood = 20
 cost_stone = 10
 cost_iron = 5
+build_seconds = 20
 unlock_stage = 2
 effect_text = "구울 상한 +5. 굶주린 구울이 날뛰지 않음. 구울 식사 피 1 → 0.5. 반경 6칸 하인 공포 +5 · 기분 −3"
 category = "fear"

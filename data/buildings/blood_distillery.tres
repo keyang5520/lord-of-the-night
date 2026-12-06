@@ -11,6 +11,7 @@ cost_gold = 40
 cost_wood = 10
 cost_stone = 20
 cost_iron = 5
+build_seconds = 20
 unlock_stage = 2
 effect_text = "주인 1명: 피 10 → 진한 피 3 (하루 1번). 귀한 피 하인 헌혈 ×2"
 category = "blood"

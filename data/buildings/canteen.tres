@@ -10,7 +10,6 @@ size = Vector2i(3, 3)
 cost_gold = 10
 cost_wood = 20
 cost_stone = 10
-build_days = 0
 talent_slot = true
 fit_job = "cook"
 fit_companion = "마르타"

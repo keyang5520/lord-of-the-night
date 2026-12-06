@@ -11,6 +11,7 @@ cost_gold = 30
 cost_stone = 15
 cost_iron = 5
 cost_blood = 20
+build_seconds = 40
 unlock_stage = 3
 talent_slot = true
 fit_job = "mage"
