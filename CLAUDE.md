@@ -32,17 +32,17 @@
 | `docs/systems/controls.md` | 조작 v0.2: 마우스만으로도 전부, 키보드 단축키, 패드, InputMap 액션 이름 |
 | `docs/systems/field-play.md` | 필드 플레이: 직접 이동·풀숲 조우·고정 보스·영주/동료 필드 능력·지역 고르기 (2026-12-04 순찰·필드 공격·기습 없앰) |
 | `docs/systems/field-map-01.md` · `02` · `03` | 지역 3곳: 검은 숲 / 들판·마을 유적 / 광산·요새 |
-| `docs/systems/buildings.md` | 1막 건물 21종 + 뱀파이어 건물 11종(유지비 피 · C-011), 건물별 기능·대성공, 구역, 업그레이드 |
-| `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판 |
+| `docs/systems/buildings.md` | 1막 건물 21종 + 뱀파이어 건물 11종(유지비 피 · C-011), 건물별 기능·대성공, 구역, 업그레이드, **집 3종 · 칸(주인·채집·식량) · 건설 10초** (C-020) |
+| `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판, **12장 처음 3일 제국 감찰** (C-020) |
 | `docs/systems/day-events.md` | 낮 사건 20 + 중대 사건 4, 집사 지침 |
-| `docs/systems/residents.md` | 하인(영지 주민) 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도 (2026-12-04) |
-| `docs/systems/thralls.md` | 권속: 보름 피의 서약, 구울(일꾼)·혈족(동료) (2026-12-04) |
+| `docs/systems/residents.md` | 하인(영지 주민) 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 4종 · 22시 취침 · 집 · 아이 · 성문 면접 · 의심** (C-020) |
+| `docs/systems/thralls.md` | 권속: 보름 피의 서약, 구울(건축·채집)·혈족(동료) (2026-12-04) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지: 긴장도, 사신, 보복 공격, 방어 전투 |
 | `docs/systems/card-list.md` | 특성화 카드 40장, 시너지 고리 5개 |
 | `docs/systems/economy.md` | 밸런스: 32일 수입·지출·레벨·난이도 곡선 (`docs/sim/`) |
 | `docs/systems/screens.md` | 화면 17개와 화면별 정보, 구현 순서 |
-| `docs/story/act1-tutorial.md` | 1막 첫 3일 튜토리얼 흐름과 대사 *(추천안·미확정)* |
+| `docs/story/act1-tutorial.md` | 1막 첫 5일 튜토리얼 흐름과 대사 (1~3일 낮 경영 → 3일 밤 첫 사냥, C-020) *(추천안·미확정)* |
 | `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items, equipment) |
 
 - 제목에 **미확정**이 붙은 문서는 아직 내가 검토 중. 구현하기 전에 확정됐는지 물어볼 것 (2026-12-03 기준 스토리 대사만 미확정)
