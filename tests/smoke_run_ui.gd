@@ -18,7 +18,7 @@ func _run() -> void:
 	game_state.start_new_run()
 	change_scene_to_file(game_state.run_scene())
 	await _frames(10)
-	print("새 게임 → ", current_scene.name, " (0일 낮, 오프닝 ", current_scene._report_box.visible, ")")
+	print("새 게임 → ", current_scene.name, " (1일 낮, 오프닝 ", current_scene._report_box.visible, ")")
 	# 첫 사냥 전 조용한 날 (C-020): 22:00 「모두 재우기」 → 보고 → 잠들기 → 다음 날 새벽 … 마지막 날은 보고 뒤 해 질 녘
 	while game_state.run.is_quiet_day():
 		current_scene._report_box.visible = false

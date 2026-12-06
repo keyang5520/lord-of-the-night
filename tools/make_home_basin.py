@@ -39,6 +39,7 @@ RUINS = [
     ('ruin_smithy', '옛 대장간', 'smithy', (3, 3), 11, 3, {'gold': 10, 'stone': 15, 'wood': 5}, [{'iron': 2, 'whetstone': 1}]),
     ('ruin_lodge', '무너진 사냥꾼 오두막', 'hunting_lodge', (2, 2), 3, 14, {'wood': 6}, [{'hide': 2, 'meat': 2}]),
     ('ruin_well', '말라붙은 우물', 'well', (1, 1), 10, 14, {'stone': 10}, [{'gold_ring': 1}]),
+    ('ruin_gate', '무너진 성문', 'castle_gate', (2, 1), 9, 13, {'wood': 10, 'stone': 15}, [{'gold': 5}]),
     ('cellar', '성 지하 창고', '', (0, 0), -1, -1, {}, [{'blood_pouch': 1, 'gold': 30}, {'old_map_piece': 1}]),
 ]
 for _id, _name, _b, (w, h), x0, y0, *_ in RUINS:

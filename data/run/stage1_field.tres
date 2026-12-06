@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
-title = "1막 1단계: 검은 숲 (0~2일 낮만, 3~10일 밤, 필드)"
+title = "1막 1단계: 검은 숲 (1~3일 낮만, 3일 감찰 뒤 3~10일 밤, 필드)"
 field_map = "res://data/field/black_forest.tres"
 party_by_night = PackedStringArray("lord|blacksmith", "lord|blacksmith|hunter", "lord|blacksmith|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer")
 regions = "black_forest:검은 숲:1|fields:들판·마을 유적:9|mine:광산·요새:17"

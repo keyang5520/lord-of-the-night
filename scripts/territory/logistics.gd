@@ -16,7 +16,7 @@ const STORED: Array[String] = ["wood", "stone", "iron", "food"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (하인·구울은 안 들어감, C-018)
-const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X", "V", "U", "K", "D", "T", "J"]
+const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X", "V", "U", "K", "D", "T", "J", "Y"]
 ## 영주 진흙 걸음 (C-018): 이만큼 느림
 const MUD_SLOW: float = 1.5
 ## 일거리가 없을 때 다시 찾기까지 (분)
@@ -502,6 +502,8 @@ func _sync_agents() -> void:
 			want["p:%d" % p.id] = ["seat", p, int(p.work)]
 		elif p.job == "build" or p.job == "gather":
 			want["p:%d" % p.id] = [p.job, p, 0]
+		elif p.job == "food":  # 칸 없는 식량 하인: 과일 덤불 (C-020)
+			want["p:%d" % p.id] = ["forage", p, 0]
 	for g in t.book.ghouls:
 		if g.fed:
 			want["g:%d" % g.id] = ["ghoul", g, 0]
@@ -666,6 +668,8 @@ func _worker(a: Dictionary) -> void:
 			pass  # 하루 종일 그 자리 (낮이 끝날 때 보상)
 		"mine":
 			_do_mine(a)
+		"pick":
+			_do_pick(a)
 		_:
 			if a.wait > 0:
 				a.wait -= 1
@@ -682,6 +686,8 @@ func _worker(a: Dictionary) -> void:
 func _pick_work(a: Dictionary) -> bool:
 	if a.kind == "gather":
 		return _pick_haul(a, false) or _pick_mine(a)  # 캔 더미는 자기가 먼저 나름 (logistics.md 3-1-1)
+	if a.kind == "forage":
+		return _pick_haul(a, true, true) or _pick_bush(a)
 	if a.kind == "build":
 		return _pick_build(a) or _pick_haul(a, true) or _pick_help(a)
 	return _pick_build(a) or _pick_haul(a, true) or _pick_mine(a) or _pick_help(a)
@@ -714,9 +720,9 @@ func _pick_build(a: Dictionary) -> bool:
 	return false
 
 
-## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 하인은 재료만)
-func _pick_haul(a: Dictionary, food: bool) -> bool:
-	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool: return food or p.res != "food")
+## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 하인은 재료만), only_food = 식량 더미만 (과일 따는 식량 하인)
+func _pick_haul(a: Dictionary, food: bool, only_food: bool = false) -> bool:
+	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool: return (food or p.res != "food") and (not only_food or p.res == "food"))
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
 		var fp: int = 0 if p.res == "food" else 1
 		var fq: int = 0 if q.res == "food" else 1
@@ -750,6 +756,40 @@ func _pick_mine(a: Dictionary) -> bool:
 			a.work = float(_rules().mine_minutes.get(g, 60))
 			return true
 	return false
+
+
+## 다 익은 과일 덤불 하나 따러 감 (C-020)
+func _pick_bush(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	var best: String = ""
+	var best_d: float = INF
+	for key: String in t.ripe_bushes():
+		if _claimed("pick", "cell", key):
+			continue
+		var d: float = Vector2(TerritoryLogic.cell_of(key)).distance_to(a.cell)
+		if d < best_d:
+			best_d = d
+			best = key
+	if best != "" and _go(a, mine_spot(TerritoryLogic.cell_of(best))):
+		a.task = {"type": "pick", "cell": best}
+		a.work = float(_rules().bush_pick_minutes)
+		return true
+	return false
+
+
+func _do_pick(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var key: String = a.task.cell
+	if not t.ripe_bushes().has(key):
+		_clear_task(a)
+		return
+	a.work -= a.eff
+	if a.work > 0.0:
+		return
+	t.bush_ripe_day[key] = t.day + _rules().bush_regrow_days
+	add_pile(a.cell, "food", 1)
+	t.add_food_kind("fruit", 1)
+	_clear_task(a)
 
 
 ## 할 일이 없으면 공사 중인 현장을 도움 (현장마다 최대 3명: 2명 ×0.7 · 3명 ×0.5, buildings.md 2-0)
@@ -1027,10 +1067,55 @@ func _seat(a: Dictionary) -> void:
 					_warn_full(res, _nearest_store_any(res, a.cell))
 			if full:
 				return  # 출고 칸이 꽉 참: 나를 데가 생길 때까지 기다림
+			if b.id == "garden":
+				_garden_work(a, b)
+				return
 			a.work -= a.eff
 			if a.work <= 0.0:
 				_produce_one(b, "day")
 				a.work = produce_minutes(b)
+
+
+## 텃밭 1분 (buildings.md 2장, C-020): 씨 뿌리기 → 자람 (앉은 사람이 있으면 분마다 한 번, 우물 반경 +20%) → 수확 → 곡식 4를 출고 칸에
+func _garden_work(a: Dictionary, b: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	if not b.has("crop"):
+		b.crop = {"stage": "sow", "left": float(r.garden_sow), "tick": -1}
+	var crop: Dictionary = b.crop
+	match String(crop.stage):
+		"sow", "harvest":
+			crop.left = float(crop.left) - a.eff
+		"grow":
+			var now: int = t.day * 10000 + t.minute
+			if int(crop.get("tick", -1)) == now:
+				return  # 자라는 건 텃밭마다 분에 한 번 (사람 수와 상관없음)
+			crop.tick = now
+			var well: bool = not t.nearest_built("well", t.center_of(b), r.well_radius).is_empty()
+			crop.left = float(crop.left) - (1.0 + (r.garden_well_bonus if well else 0.0))
+	if float(crop.left) > 0.0:
+		return
+	match String(crop.stage):
+		"sow":
+			b.crop = {"stage": "grow", "left": float(r.garden_grow), "tick": -1}
+		"grow":
+			b.crop = {"stage": "harvest", "left": float(r.garden_harvest), "tick": -1}
+		"harvest":
+			put_output(b, "food", r.garden_yield)
+			var key: String = "b:%d:day:food" % b.uid
+			t._got[key] = int(t._got.get(key, 0)) + r.garden_yield
+			b.crop = {"stage": "sow", "left": float(r.garden_sow), "tick": -1}
+
+
+## 텃밭 자람 0~1 (지도: 싹 → 이삭). 씨 뿌리는 중 0
+func crop_growth(b: Dictionary) -> float:
+	var crop: Dictionary = b.get("crop", {})
+	match String(crop.get("stage", "sow")):
+		"grow":
+			return 1.0 - float(crop.left) / float(_rules().garden_grow)
+		"harvest":
+			return 1.0
+	return 0.0
 
 
 func _nearest_store_any(res: String, from: Vector2i) -> int:

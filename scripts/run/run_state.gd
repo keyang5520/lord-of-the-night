@@ -76,10 +76,11 @@ var lord_hp_penalty: int = 0
 var pending_hp_penalty: int = 0
 ## 마지막 해 질 녘 식사 결과 (화면용, resources.md 2-3)
 var last_meal: Dictionary = {}
-## 첫 사냥 전의 조용한 날들 (게임은 0일 낮부터, C-020): 사냥 없이 영지만. 마지막 조용한 날 취침 뒤 첫 밤으로
+## 첫 사냥 전의 조용한 날들 (게임은 1일 낮부터, C-020): 사냥 없이 영지만. 마지막 조용한 날(3일) 취침 뒤 첫 밤(3일 밤)으로.
+## 날 번호: N일 낮 → N일 밤 → N+1일 낮 (영지 TerritoryLogic.day = 지금 낮의 날)
 var prologue: bool = false
-## 조용한 날 번호 (0, 1, 2 …): prologue 동안의 영지 날
-var quiet_day: int = 0
+## 조용한 날 번호 (1, 2, 3 …): prologue 동안의 영지 날
+var quiet_day: int = 1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -98,9 +99,10 @@ func start() -> void:
 	if plan.territory_map != "":
 		territory = TerritoryLogic.new(load(plan.territory_map), load("res://data/territory/rules.tres"))
 		territory.rng.randomize()
-		territory.day = 0
+		territory.day = 1
+		territory.first_days = true  # 처음 3일 잠금 (C-020)
 		prologue = true
-		quiet_day = 0
+		quiet_day = 1
 	_begin_night()
 
 
@@ -112,9 +114,9 @@ func current_day() -> int:
 	return plan.night_days[night_index]
 
 
-## 영지 화면의 날: 첫 사냥 전(조용한 날)이면 quiet_day, 아니면 방금 돌아온 밤의 날
+## 영지 화면의 날: 첫 사냥 전(조용한 날)이면 quiet_day, 아니면 방금 돌아온 밤의 다음 날 (N일 밤 → N+1일 낮)
 func territory_day() -> int:
-	return quiet_day if prologue else current_day()
+	return quiet_day if prologue else current_day() + 1
 
 
 ## 영지에서 출발하면 가는 밤의 날
@@ -122,9 +124,9 @@ func next_night_day() -> int:
 	return current_day() if prologue else plan.night_days[mini(night_index + 1, plan.night_count() - 1)]
 
 
-## 마지막 조용한 날 = 첫 사냥 밤의 전날 (C-020: 첫 밤이 3일 밤이면 0 · 1 · 2일은 사냥 없음)
+## 마지막 조용한 날 = 첫 사냥 밤의 날 (C-020: 첫 밤이 3일 밤이면 1 · 2일은 사냥 없고, 3일은 감찰 뒤 22:00에 포탈이 열림)
 func last_quiet_day() -> int:
-	return plan.night_days[0] - 1 if plan.night_count() > 0 else 0
+	return plan.night_days[0] if plan.night_count() > 0 else 1
 
 
 ## 오늘은 사냥을 못 나가는 날 (포탈 잠김, buildings.md 3장): 마지막 조용한 날 전까지
@@ -1239,7 +1241,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for key: String in d.get("loyalty", {}):
 		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))
-	run.quiet_day = int(d.get("quiet_day", 0))
+	run.quiet_day = int(d.get("quiet_day", 1))
 	run.last_night = d.get("last_night", {})
 	run.dawn_pending = bool(d.get("dawn_pending", false))
 	run.region = String(d.get("region", ""))

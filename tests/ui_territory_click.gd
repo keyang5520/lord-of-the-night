@@ -109,6 +109,7 @@ func _run() -> void:
 	# 접힘 기억(user://territory_ui.cfg)이 지난 실행에 따라 다르지 않게: 할 일·기록 펼침
 	scene._set_pref("todo_open", true)
 	scene._set_pref("log_open", true)
+	scene._t.first_days = false  # 처음 3일 잠금(C-020)은 여기서 안 봄 — 성 메뉴 · 짓기 목록을 다 누름
 	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
 	scene._t.battle_plan = {}
 	scene._refresh()

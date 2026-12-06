@@ -33,8 +33,18 @@ extends Resource
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10
 ## 생산 건물: 칸에 앉은 하인 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장은 숲 옆이면 36분
-@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "hunting_lodge": 50, "farm": 40}
-@export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "hunting_lodge": "food", "farm": "food"}
+@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "hunting_lodge": 50, "farm": 40, "fishing_hut": 60, "garden": 195}
+@export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "hunting_lodge": "food", "farm": "food", "fishing_hut": "food", "garden": "food"}
+## 텃밭 (buildings.md 2장, C-020): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 4.
+## produce_minutes의 텃밭 195분은 하루 산출 예상 · 밤 근무용 평균 ((30 + 720 + 30) ÷ 4)
+@export var garden_sow: int = 30
+@export var garden_grow: int = 720
+@export var garden_harvest: int = 30
+@export var garden_yield: int = 4
+@export var garden_well_bonus: float = 0.2
+## 과일 덤불 (지도 Y, C-020): 칸 없는 식량 하인이 20분 따면 과일 1 → 하인 급식소로. 2일마다 다시 열림
+@export var bush_pick_minutes: int = 20
+@export var bush_regrow_days: int = 2
 @export var lumber_forest_minutes: int = 36
 ## 작업 1번마다 덤 (채석장 철 10%, 사냥막 가죽 10%)
 @export var produce_extra: Dictionary = {"quarry": ["iron", 0.1], "hunting_lodge": ["hide", 0.1]}
@@ -73,11 +83,11 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6}
+	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "baby": 10}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1}
+	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
 ## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
@@ -334,6 +344,23 @@ extends Resource
 ## 인간(하인 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
 @export var hunger_satiety_hungry: int = 30
 @export var hunger_satiety_starving: int = 10
+
+@export_group("처음 3일 (day-play.md 12장, C-020)")
+## 감찰 날 (18:00 판정). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
+@export var inspection_day: int = 3
+@export var inspection_minute: int = 720
+@export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "garden", "fishing_hut", "hunting_lodge",
+	"well", "lumber_yard", "quarry", "timber_yard", "stone_store"])
+## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
+@export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
+
+@export_group("아이 (residents.md 8장, C-020)")
+## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25
+@export var birth_chance: float = 0.8
+@export var birth_satiety: int = 50
+@export var birth_fatigue: int = 80
+@export var child_days: int = 7
+@export var food_per_child: float = 0.25
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
 ## 재료가 다 모이면 건축 하인이 붙어 짓는 시간 (게임 분 = 실제 초): 폐허 수리 5, 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)

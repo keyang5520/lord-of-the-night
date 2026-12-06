@@ -310,11 +310,16 @@ func refresh() -> void:
 ## ① 하인 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
-	_people_rows[0].text = "행복 %d · 공포 %d │ 하인 %d · 구울 %d" % [_t.happiness, _t.fear, _t.residents, book.ghouls.size()]
+	_people_rows[0].text = "행복 %d · 공포 %d │ 영지민 %d%s · 구울 %d" % [_t.happiness, _t.fear, book.population(),
+		" (아이 %d)" % book.children.size() if not book.children.is_empty() else "", book.ghouls.size()]
 	_people_rows[0].tooltip_text = "하인 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 하인 목록" % _mood_top3()
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
-	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d" % [room, maxi(room - (_t.residents - homeless), 0), homeless]
+	var hearts: int = 0
+	for b in _t.buildings:
+		if _t.is_home(b):
+			hearts += book.pairs_in(b)
+	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, maxi(room - (_t.residents - homeless), 0), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
 	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 하인만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
@@ -609,14 +614,15 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 	for data in _all_buildings():
 		if data.category != group:
 			continue
-		var locked: bool = data.unlock_stage > _t.stage
+		var lock: String = _t.build_lock(data.id)
+		var locked: bool = data.unlock_stage > _t.stage or lock != ""
 		var id: String = data.id
 		var pick := func() -> void:
 			close_popup()
 			scene._start_build(id)
 		var time: String = "%d초 · 건축 1명" % data.build_seconds
 		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
-			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if locked else ""],
+			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if data.unlock_stage > _t.stage else ("  (%s)" % lock if lock != "" else "")],
 			pick, locked or scene._day_done)
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 0.4초 뒤 건물 툴팁 (C-011)
 		if locked:
@@ -690,17 +696,18 @@ func _castle_popup(box: VBoxContainer) -> void:
 	_popup_button(box, "성 정보 · 식사 · 지하 창고", func() -> void:
 		close_popup()
 		scene._select_castle())
-	_popup_button(box, "지하 감옥 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], func() -> void:
+	var lock: String = _t.feature_lock()  # 처음 3일 (C-020): 세바스 "감찰관이 다녀간 뒤에."
+	_popup_button(box, "지하 감옥 (포로 %d/%d)%s" % [castle.prisoners.size(), castle.prison_cells(), " — 봉인된 문 (%s)" % lock if lock != "" else ""], func() -> void:
 		close_popup()
-		scene._open_view("prison"))
+		scene._open_view("prison"), lock != "")
 	var oath := func() -> void:
 		close_popup()
 		scene._open_view("oath")
-	_popup_button(box, "피의 서약" + ("" if castle.is_oath_day() else " (보름 새벽에만)"), oath, not castle.is_oath_day())
+	_popup_button(box, "피의 서약" + ("" if castle.is_oath_day() else " (보름 새벽에만)"), oath, not castle.is_oath_day() or lock != "")
 	var market := func() -> void:
 		close_popup()
 		scene._open_view("market")
-	_popup_button(box, "장터" + ("" if castle.is_market_day() else " (장날에만)"), market, not castle.is_market_day())
+	_popup_button(box, "장터" + ("" if castle.is_market_day() else " (장날에만)"), market, not castle.is_market_day() or lock != "")
 	_popup_off(box, "라이벌 정보판 (아직 없음)")
 	_popup_off(box, "카드 보관함 (아직 없음)")
 	_popup_off(box, "승급 의식 (아직 없음)", "%s — 지금 하인 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood])
@@ -711,13 +718,15 @@ func _castle_popup(box: VBoxContainer) -> void:
 func _directive_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)"))
 	_popup_line(box, "낮 사건을 세바스가 이 경향대로 처리해요.", DIM)
+	if _t.feature_lock() != "":
+		_popup_line(box, "세바스: 감찰관이 다녀간 뒤에. 그때까지 사건은 주인님이 직접 고르시죠. (%s)" % _t.feature_lock(), DOWN_COLOR)
 	for id: String in TerritoryLogic.DIRECTIVES:
 		var choose := func() -> void:
 			_t.set_directive(id)
 			scene._log("집사 지침: " + TerritoryLogic.DIRECTIVES[id])
 			close_popup()
 			scene._refresh()
-		var button := _popup_button(box, TerritoryLogic.DIRECTIVES[id], choose, scene._day_done)
+		var button := _popup_button(box, TerritoryLogic.DIRECTIVES[id], choose, scene._day_done or _t.feature_lock() != "")
 		button.toggle_mode = true
 		button.set_pressed_no_signal(_t.directive == id)
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_xdk50"]
+
+[resource]
+script = ExtResource("1_xdk50")
+id = "fishing_hut"
+display_name = "낚시터"
+size = Vector2i(1, 2)
+cost_wood = 8
+effect_text = "강 · 호수 옆에만. 생선 1개 / 60분 → 급식소 (C-020)"
+proto = true
+category = "food"
+slots_food = 1
+tooltip = PackedStringArray("식량 칸 1명: 60분 → 생선 1", "강 · 호수 옆에만 지을 수 있음")
+night_bonuses = PackedStringArray()

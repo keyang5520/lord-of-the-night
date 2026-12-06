@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_5gvgd"]
+
+[resource]
+script = ExtResource("1_5gvgd")
+id = "castle_gate"
+display_name = "성문"
+size = Vector2i(2, 1)
+effect_text = "무너진 성문을 고침 → 성 같은 성 (감찰 조건, C-020)"
+proto = true
+ruin_only = true
+category = "special"
+tooltip = PackedStringArray("고친 성문", "감찰 「성 같은 성」 조건")
+night_bonuses = PackedStringArray()

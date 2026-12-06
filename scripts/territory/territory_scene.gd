@@ -151,7 +151,7 @@ func _ready() -> void:
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
-	if _run.prologue and _run.quiet_day == 0 and _t.minute == 0 and _t.buildings.is_empty():
+	if _run.prologue and _run.quiet_day == 1 and _t.minute == 0 and _t.buildings.is_empty():
 		_show_opening()
 	elif _run.dawn_pending:
 		_show_dawn_report()
@@ -549,7 +549,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 ## 22:00 취침 종 (residents.md 7-2, screens.md ⑧-1): 화면 가운데 「모두 재우기」. 떠 있는 동안에도 시계는 흐름 (안 누르면 계속 일함)
 func _show_bell() -> void:
 	_bell_text.text = "22:00 · 취침 종이 울립니다. 하인들을 재울까요? (늦게 재울수록 덜 쉬고, 02:00이면 그 자리에서 쓰러져 잠)"
-	if _run.quiet_day == 0:
+	if _run.quiet_day == 1:
 		_bell_text.text += "\n세바스: 인간은 밤에 꺼 두셔야 합니다. 아니면 내일 고장 납니다."
 	_bell.visible = true
 	_log("22:00 취침 종이 울린다.")
@@ -622,7 +622,7 @@ func _show_opening() -> void:
 	for child in _report_box.get_children():
 		child.queue_free()
 	var head := Label.new()
-	head.text = "0일 · 깨어남"
+	head.text = "1일 06:00 · 빈 성"
 	head.add_theme_font_size_override("font_size", 22)
 	_report_box.add_child(head)
 	for line in _run.plan.opening_lines:
@@ -630,8 +630,28 @@ func _show_opening() -> void:
 		label.text = line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
+	# 감찰 소식 + 첫 결정 (day-play.md 12장 · 12-3, C-020): 텃밭 / 벌목장 / 낚시터 중 하나를 골라 자리를 직접 놓음
+	for line in ["세바스: 나쁜 소식입니다. 이 땅은 제국 국경 장부에 '빈 성'으로 올라 있습니다. 사흘 뒤 감찰관이 확인하러 옵니다. 평범한 귀족의 영지처럼 보여야 합니다. 아주 평범한.",
+			"세바스: 무엇부터 하시겠습니까?"]:
+		var say := Label.new()
+		say.text = line
+		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		say.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+		_report_box.add_child(say)
+	var choices := HBoxContainer.new()
+	choices.add_theme_constant_override("separation", 8)
+	for pair: Array in [["garden", "텃밭 — 곡식 (먹이기)"], ["lumber_yard", "벌목장 — 나무 (짓기)"], ["fishing_hut", "낚시터 — 생선 (물가에만)"]]:
+		var id: String = pair[0]
+		var pick := Button.new()
+		pick.text = pair[1]
+		pick.tooltip_text = "누르면 짓기 도구를 쥠 — 지도에서 자리를 직접 고르세요 (못 놓는 곳은 빨강)"
+		pick.pressed.connect(func() -> void:
+			_report_box.visible = false
+			_start_build(id))
+		choices.add_child(pick)
+	_report_box.add_child(choices)
 	var ok := Button.new()
-	ok.text = "영지를 둘러본다 ▶"
+	ok.text = "먼저 둘러본다 ▶"
 	ok.pressed.connect(func() -> void: _report_box.visible = false)
 	_report_box.add_child(ok)
 	_report_box.visible = true
@@ -1265,6 +1285,14 @@ func _house_section(b: Dictionary) -> void:
 	var living: Array[Dictionary] = book.residents_of(b.uid)
 	_side_label("사는 사람 %d/%d (어른) · 아이 %d명까지%s · 잠 회복 −%d/시간" % [living.size(), data.beds, data.cribs, " (방마다)" if data.rooms > 1 else "",
 		int(_t.rules.sleep_recovery.get(b.id, _t.rules.sleep_rough))], 14)
+	var pairs: int = book.pairs_in(b)
+	var kids: Array[Dictionary] = book.children.filter(func(c: Dictionary) -> bool: return book.child_home(c) == b.uid)
+	if data.cribs > 0:
+		_side_label("%s · 아이 %d/%d%s" % ["♥ 짝이 맞음 (남녀 딱 두 명 → 밤에 아이 80%%)" if pairs > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)", kids.size(), data.cribs,
+			" — " + ", ".join(kids.map(func(c: Dictionary) -> String: return "%s (%s, %d일)" % [c.name, ResidentBook.GENDER_TEXT[c.gender], _t.day - int(c.born_day)])) if not kids.is_empty() else ""],
+			12)
+	else:
+		_side_label("아이가 생기지 않는 집 (공동 숙소)", 12)
 	var circles := HFlowContainer.new()
 	for i in data.beds:
 		var slot := Button.new()
@@ -1633,6 +1661,9 @@ func _select_person(key: String) -> void:
 func _residents_view() -> void:
 	var book: ResidentBook = _t.book
 	_side_label("하인 %d명 · 행복 %d · 공포 %d" % [_t.residents, _t.happiness, _t.fear], 20)
+	if not book.children.is_empty():  # 아이 (residents.md 8-3): 일 · 헌혈 없음, 7일 뒤 어른
+		_side_label("아이 %d명: %s" % [book.children.size(), ", ".join(book.children.map(func(c: Dictionary) -> String:
+			return "%s (%s · %d일째, %d일 뒤 어른)" % [c.name, ResidentBook.GENDER_TEXT[c.gender], _t.day - int(c.born_day), maxi(_t.rules.child_days - (_t.day - int(c.born_day)), 0)]))], 12)
 	var sort_row := HFlowContainer.new()
 	for key: String in ["mood", "fatigue", "satiety", "blood", "fear", "job"]:
 		var button := Button.new()
@@ -1835,7 +1866,9 @@ func _resident_view(id: int) -> void:
 		button.text = ResidentBook.SHIFT_TEXT[key]
 		button.tooltip_text = {"day": "낮에 일하고 밤에 잠", "night": "영주가 사냥하는 밤에 일함: 산출 절반, 효율 −10%",
 			"both": "낮·밤 둘 다: 산출 ×2, 수면 −80. 이틀이면 쓰러짐", "rest": "일 안 하고 잠"}[key]
-		button.disabled = p.get("shift", "day") == key or _day_done
+		button.disabled = p.get("shift", "day") == key or _day_done or (key in ["night", "both"] and _t.feature_lock() != "")
+		if key in ["night", "both"] and _t.feature_lock() != "":
+			button.tooltip_text += "\n(밤 근무는 %s)" % _t.feature_lock()
 		button.pressed.connect(func() -> void:
 			p.shift = key
 			book.assign_jobs()
@@ -3058,6 +3091,13 @@ class GridView extends Control:
 					else:
 						draw_rect(rect, Color(0.04, 0.08, 0.05))
 					continue
+				if ch == "Y":  # 과일 덤불 (C-020, 도형): 풀 바닥 + 둥근 덤불, 열렸으면 붉은 열매
+					draw_rect(rect, GROUND_COLORS["."])
+					draw_circle(rect.get_center(), rect.size.x * 0.42, Color(0.12, 0.3, 0.12))
+					if t.day >= int(t.bush_ripe_day.get("%d,%d" % [cell.x, cell.y], -1)):
+						for k in 4:
+							draw_circle(rect.get_center() + Vector2(cos(k * 1.7), sin(k * 1.7)) * rect.size.x * 0.22, maxf(rect.size.x * 0.07, 1.0), Color(0.85, 0.2, 0.25))
+					continue
 				var tex: Texture2D = PixelArt.td_ground(ch, cell)
 				if tex != null:
 					draw_texture_rect(tex, rect, false, Color(0.75, 0.85, 1.0) if ch == "I" else Color.WHITE)
@@ -3739,6 +3779,18 @@ class PeopleLayer extends Control:
 			var top: Vector2 = foot - Vector2(0, cs * (data.size.y * 0.5 + 1.2))
 			var phase: float = _time + int(b.uid) * 1.7
 			match String(b.id):
+				"garden":  # 텃밭 (C-020): 싹 → 이삭. 자란 만큼 줄기가 길어지고 다 익으면 금빛
+					var grow: float = t.logistics.crop_growth(b)
+					var base: Vector2 = grid.cell_to_screen(Vector2(b.pos)) + Vector2(cs * 0.25, cs * 0.5)
+					for k in 9:
+						var at: Vector2 = base + Vector2((k % 3) * cs * 0.65, (k / 3) * cs * 0.6)
+						if grow <= 0.0:
+							draw_circle(at, maxf(cs * 0.04, 1.0), Color(0.45, 0.35, 0.2))  # 씨 뿌린 자리
+							continue
+						var h: float = cs * (0.1 + 0.35 * grow)
+						draw_line(at, at - Vector2(0, h), Color(0.3, 0.7, 0.3) if grow < 1.0 else Color(0.85, 0.75, 0.3), maxf(cs * 0.05, 1.0))
+						if grow >= 1.0:
+							draw_circle(at - Vector2(0, h), maxf(cs * 0.07, 1.5), Color(0.95, 0.85, 0.35))
 				"gallows":
 					# 까마귀 3마리: 7초마다 날아올랐다가 돌아와 앉음
 					var cycle: float = fmod(phase, 7.0)
@@ -3810,6 +3862,12 @@ class PeopleLayer extends Control:
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x / 2.0, 0.0)) - Vector2(0, cs * 0.6)
+			if t.is_home(b) and t.book.kids_in(b) > 0:  # 아기 (residents.md 8-3): 집 위 작은 요람
+				var cradle: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(0.3, 0.1))
+				draw_circle(cradle, maxf(cs * 0.16, 3.0), Color(0, 0, 0, 0.8))
+				draw_circle(cradle, maxf(cs * 0.13, 2.5), Color(1.0, 0.75, 0.8))
+				if t.book.kids_in(b) > 1:
+					draw_string(font, cradle + Vector2(cs * 0.15, 4), "×%d" % t.book.kids_in(b), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.9))
 			var chair: String = t.empty_chair(b)
 			if chair != "":  # 빈 의자 (screens.md ⑧-1): 주인 없음 빨강 · 칸이 덜 참 노랑
 				_chair(grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x, 0.0)) + Vector2(-cs * 0.35, cs * 0.05), cs,

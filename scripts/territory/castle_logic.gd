@@ -300,7 +300,7 @@ func make_petitions() -> Array[Dictionary]:
 		return petitions
 	petitions.clear()
 	petitions_day = t.day
-	if t.day < 1:
+	if t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020)
 		return petitions
 	var book: ResidentBook = _book()
 	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown)
