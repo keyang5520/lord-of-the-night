@@ -214,6 +214,8 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
+		if data.id == "veil_tower":  # C-019: 검은 장막탑 꺼 둠 (낮 영주 걷기와 함께). 다시 켤 때 이 두 줄 지우기
+			continue
 		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
 			list.append(data)
 	list.sort_custom(func(a: BuildingData, b: BuildingData) -> bool: return a.unlock_stage < b.unlock_stage or (a.unlock_stage == b.unlock_stage and a.id < b.id))
@@ -1249,8 +1251,8 @@ func start_day() -> Array[String]:
 	lines.append_array(castle.take_lines())
 	_pay_upkeep(lines)
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
-	plan_battle_event(lines)  # 오늘 전투 사건 (C-017)
-	if day == rules.witch_open_day and map.swamp_radius > 0.0:  # 보라 늪이 열림 (C-018)
+	#plan_battle_event(lines)  # 오늘 전투 사건 (C-017) — C-019: 영지 사건 전투 꺼 둠
+	if false and day == rules.witch_open_day and map.swamp_radius > 0.0:  # 보라 늪이 열림 (C-018) — C-019: 마녀의 집 꺼 둠
 		lines.append("북서쪽 늪의 안개가 옅어졌습니다. 늙은 마녀의 집으로 가는 판자 길이 보입니다.")
 		if companions.has("hunter"):
 			lines.append("(임시) 리라: 영지 북서쪽 보라 늪에 늙은 마녀가 산대요. 등불이 켜져 있으면 손님을 받는다나.")

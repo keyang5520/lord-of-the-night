@@ -200,7 +200,13 @@ func _run() -> void:
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 영주에게 2배로 (C-017)")
+	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 성문 앞 가운데 2배로 (C-019)")
+	var cam_before: Vector2 = grid.origin
+	Input.action_press("camera_down")
+	await process_frame
+	await process_frame
+	Input.action_release("camera_down")
+	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
 	# ② 자원 칸 ▴ 펼치기
 	var more: Button = hud._cells.food.panel.get_child(0).get_child(0).get_child(-1)
@@ -443,8 +449,9 @@ func _run() -> void:
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_gore(scene, gs)
 	await _test_blood_bath(scene)
-	await _test_witch_hut(scene)
-	await _test_lord_walk(scene)
+	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
+	#await _test_witch_hut(scene)
+	#await _test_lord_walk(scene)
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

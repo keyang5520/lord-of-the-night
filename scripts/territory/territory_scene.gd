@@ -142,8 +142,9 @@ func _ready() -> void:
 	_lord_step_now = _lord_step_seconds
 	_sun_minute = _t.minute
 	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
-	if _run.prologue:
-		_log("(임시) 세바스: 낮에 나가실 거면 장막부터 세우시죠. 첫 검은 장막탑은 제가 사 두었습니다. (특수 → 검은 장막탑, 무료)")
+	# C-019: 낮 영주 걷기 꺼 둠 (장막탑 안내도)
+	#if _run.prologue:
+	#	_log("(임시) 세바스: 낮에 나가실 거면 장막부터 세우시죠. 첫 검은 장막탑은 제가 사 두었습니다. (특수 → 검은 장막탑, 무료)")
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
@@ -171,10 +172,11 @@ func _process(delta: float) -> void:
 			_hud.show_gains(_t.logistics.deposits)
 		_t.logistics.deposits.clear()
 	_report_panel.visible = _report_box.visible
-	if not _game_over:
-		_walk_lord(delta)
-		_sun_check()
-	_follow_lord(delta)
+	# C-019: 낮 영주 걷기 · 햇빛 · 카메라 추적 꺼 둠 (다시 켤 때 아래 주석 해제)
+	#if not _game_over:
+	#	_walk_lord(delta)
+	#	_sun_check()
+	#_follow_lord(delta)
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
@@ -199,9 +201,10 @@ func _update_tip(delta: float) -> void:
 			key = "b:%d" % b.uid
 			uid = b.uid
 			make = BuildingTip.for_building.bind(_t, b)
-		elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
-			key = "witch"
-			make = _witch_tip
+		# C-019: 마녀의 집 꺼 둠
+		#elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
+		#	key = "witch"
+		#	make = _witch_tip
 	if key != _tip_key:
 		_tip_key = key
 		_tip_wait = 0.0
@@ -257,8 +260,9 @@ func tip_on(control: Control, key: String, make: Callable) -> void:
 func _camera_keys(delta: float) -> void:
 	if _report_box.visible or _portal_box.visible:
 		return
-	var dir: Vector2 = Vector2.ZERO  # WASD·화살표는 영주 걷기 (C-017). 가장자리만 잠깐 다른 데 보기
-	if DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
+	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
+	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
+	if dir == Vector2.ZERO and DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
 		var mouse: Vector2 = get_viewport().get_mouse_position()
 		var view: Vector2 = get_viewport_rect().size
 		var edge: float = 4.0
@@ -325,20 +329,19 @@ func _input(event: InputEvent) -> void:
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("interact") and not _ui_blocking() and _t.near_witch(_t.lord_at()):  # E: 마녀의 집 앞 (C-018)
-		_open_witch()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("interact") and not _ui_blocking():  # E: 바로 옆 사건 조사 → 전투 준비 (C-017)
-		var ev: Vector2i = _t.battle_event_cell()
-		if ev.x >= 0 and absi(_t.lord_at().x - ev.x) <= 2 and absi(_t.lord_at().y - ev.y) <= 2:
-			_show_battle_picker()
-			get_viewport().set_input_as_handled()
-			return
-	if event.is_action_pressed("camera_home"):  # Home: 바로 영주에게 (C-017)
-		_look_free = false
-		_grid.zoom_px = 32.0
-		_grid.set_origin(_grid.size / 2.0 - MapGrid.to_screen(_lord_draw, _grid.zoom_px))
+	# C-019: 마녀의 집 · 영지 사건 전투 꺼 둠 (E 조사)
+	#if event.is_action_pressed("interact") and not _ui_blocking() and _t.near_witch(_t.lord_at()):  # E: 마녀의 집 앞 (C-018)
+	#	_open_witch()
+	#	get_viewport().set_input_as_handled()
+	#	return
+	#if event.is_action_pressed("interact") and not _ui_blocking():  # E: 바로 옆 사건 조사 → 전투 준비 (C-017)
+	#	var ev: Vector2i = _t.battle_event_cell()
+	#	if ev.x >= 0 and absi(_t.lord_at().x - ev.x) <= 2 and absi(_t.lord_at().y - ev.y) <= 2:
+	#		_show_battle_picker()
+	#		get_viewport().set_input_as_handled()
+	#		return
+	if event.is_action_pressed("camera_home"):  # Home: 성으로 (C-019: C-017 "영주에게" → 예전처럼)
+		_grid.fit_view()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("open_map") or (_minimap.big and event.is_action_pressed("ui_cancel")):  # M: 큰 지도 (필드와 같은 키)
@@ -436,12 +439,13 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	var map_size: Vector2i = _t.map.size()
 	if cell.x < 0 or cell.y < 0 or cell.x >= map_size.x or cell.y >= map_size.y:
 		return  # 지도 바깥
-	if button == MOUSE_BUTTON_RIGHT and _mode == Mode.SELECT:  # 땅 오른쪽 클릭 → 영주가 그 자리로 걸어감 (밤에도, C-017)
-		_lord_walk_to(cell)
-		return
-	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.is_swamp_cell(cell):  # 보라 늪 · 마녀의 집 (C-018): 정보만
+	# C-019: 오른쪽 클릭 영주 걷기 꺼 둠
+	#if button == MOUSE_BUTTON_RIGHT and _mode == Mode.SELECT:  # 땅 오른쪽 클릭 → 영주가 그 자리로 걸어감 (밤에도, C-017)
+	#	_lord_walk_to(cell)
+	#	return
+	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.is_swamp_cell(cell):  # 보라 늪 (C-018): 정보만
 		_close_selection()
-		_prompt.text = "마녀의 집 — 오른쪽 클릭으로 영주가 걸어가 문 앞에 닿으면 들어갑니다." if _t.map.witch_rect().has_point(cell) else "보라 늪 — 짓기·개간은 안 됩니다. 늪 안은 낮에도 그늘."
+		_prompt.text = "보라 늪 — 짓기·개간은 안 됩니다."  # C-019: 마녀의 집 안내 꺼 둠
 		return
 	if _day_done:
 		return
@@ -3201,15 +3205,14 @@ class Minimap extends Control:
 			dot.call(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size), Color(1.0, 0.75, 0.3) if b.days_left == 0 else Color(0.8, 0.6, 0.4, 0.7))
 		var castle: Rect2i = t.map.castle_rect()
 		dot.call(Vector2(castle.position), Vector2(castle.size), Color(0.9, 0.4, 1.0))
-		# 마녀의 집 (가마솥 초록, C-018)
-		var hut_rect: Rect2i = t.map.witch_rect()
-		if hut_rect.size != Vector2i.ZERO:
-			dot.call(Vector2(hut_rect.position) - Vector2(1, 1), Vector2(hut_rect.size) + Vector2(2, 2), Color(0.2, 0.08, 0.25))
-			dot.call(Vector2(hut_rect.position), Vector2(hut_rect.size), Color(0.45, 1.0, 0.4) if t.swamp_open() else Color(0.5, 0.35, 0.6))
-		# 영주 (흰 점) · 전투 사건 (빨간 점, C-017)
-		dot.call(scene._lord_draw - Vector2(1.5, 1.5), Vector2(3, 3), Color.WHITE)
+		# C-019: 마녀의 집 · 영주 · 전투 사건 점 꺼 둠
+		#var hut_rect: Rect2i = t.map.witch_rect()
+		#if hut_rect.size != Vector2i.ZERO:
+		#	dot.call(Vector2(hut_rect.position) - Vector2(1, 1), Vector2(hut_rect.size) + Vector2(2, 2), Color(0.2, 0.08, 0.25))
+		#	dot.call(Vector2(hut_rect.position), Vector2(hut_rect.size), Color(0.45, 1.0, 0.4) if t.swamp_open() else Color(0.5, 0.35, 0.6))
+		#dot.call(scene._lord_draw - Vector2(1.5, 1.5), Vector2(3, 3), Color.WHITE)
 		var ev: Vector2i = t.battle_event_cell()
-		if ev.x >= 0:
+		if false and ev.x >= 0:
 			dot.call(Vector2(ev) - Vector2(2, 2), Vector2(5, 5), Color(1.0, 0.1, 0.1) if int(Time.get_ticks_msec() / 400) % 2 == 0 else Color(0.5, 0.0, 0.0))
 		if big:  # 구역 이름
 			for z: Dictionary in t.map.zones:
@@ -3278,7 +3281,7 @@ class PeopleLayer extends Control:
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 		_draw_ground_marks(t, grid, cs)
-		_draw_veil_shade(t, grid, cs)
+		#_draw_veil_shade(t, grid, cs)  # C-019: 장막탑 그늘 꺼 둠
 		_draw_props(t, grid, cs)
 		_spots.clear()
 		var selected: String = scene._side_view.get_slice(":", 1) if scene._side_view.begins_with("resident:") else ""
@@ -3325,7 +3328,7 @@ class PeopleLayer extends Control:
 		# 성문 앞: 집사 세바스 (서 있기만). 영주는 플레이어가 걷게 함 (C-017)
 		var sebas: Vector2 = gate + Vector2(0.9, 0.3)
 		_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
-		_draw_lord(t, grid, cs)
+		#_draw_lord(t, grid, cs)  # C-019: 낮 영주 걷기 꺼 둠
 		# 장날: 성문 앞 천막
 		if t.castle.is_market_day():
 			var tent: Vector2 = grid.cell_to_screen(t.castle_center() + Vector2(2.6, 2.4))
@@ -3438,6 +3441,7 @@ class PeopleLayer extends Control:
 
 	## 보라 늪 (C-018): 낮게 흐르는 보라 안개 (낮엔 더 짙게) · 밤엔 반딧불 · 독버섯 빛 · 마녀의 집 (기운 오두막 · 굴뚝 초록 연기 · 가마솥 · 문 앞 등불).
 	## 3일 06:00 전엔 늪 전체가 짙은 안개 (못 들어감)
+	const WITCH_OFF: bool = true  # C-019: 마녀의 집 꺼 둠 (다시 켤 때 false)
 	var _mushrooms: Array[Vector2] = []
 	var _mushrooms_of: TerritoryMapData = null
 
@@ -3454,6 +3458,8 @@ class PeopleLayer extends Control:
 		if not t.swamp_open():
 			for i in 4:
 				draw_circle(mid + Vector2(sin(_time * 0.3 + i) * cs, cos(_time * 0.2 + i * 2) * cs), radius * cs * (1.05 - i * 0.12), Color(0.35, 0.18, 0.45, 0.35))
+			if WITCH_OFF:  # C-019: 마녀의 집 꺼 둠 → 아래 "길이 보이지 않는다" 글 안 씀
+				return
 			var font: Font = ThemeDB.fallback_font
 			var text: String = "짙은 보라 안개 — 아직 길이 보이지 않는다 (%d일부터)" % t.rules.witch_open_day
 			var fs: int = int(clampf(cs * 0.5, 11.0, 18.0))
@@ -3461,7 +3467,7 @@ class PeopleLayer extends Control:
 			draw_string_outline(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color.BLACK)
 			draw_string(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.85, 0.7, 1.0))
 			return
-		_draw_witch_hut(t, grid, cs)
+		#_draw_witch_hut(t, grid, cs)  # C-019: 마녀의 집 꺼 둠
 		# 낮게 흐르는 안개 띠 (반투명 보라 타원이 천천히 옆으로)
 		var fog_a: float = 0.16 if not night else 0.09
 		for i in 7:

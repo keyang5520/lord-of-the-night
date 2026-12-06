@@ -47,11 +47,12 @@ func _init() -> void:
 	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
 	_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)
 	_run("C-015: 배고픔 표정", _test_hunger_faces)
-	_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
-	_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
-	_run("C-017: 영지 전투 파티 · 결과 (런)", _test_territory_battle_run)
-	_run("C-018: 보라 늪 · 마녀의 집 (영지)", _test_witch_swamp)
-	_run("C-018: 마녀 상점 · 의뢰는 하루 단위 (런)", _test_witch_day)
+	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
+	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
+	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
+	#_run("C-017: 영지 전투 파티 · 결과 (런)", _test_territory_battle_run)
+	#_run("C-018: 보라 늪 · 마녀의 집 (영지)", _test_witch_swamp)
+	#_run("C-018: 마녀 상점 · 의뢰는 하루 단위 (런)", _test_witch_day)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -117,7 +118,7 @@ func _test_start() -> void:
 	t.stage = 2
 	_check(t.stage_up_text() == "3단계: 하인 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 하인 70")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 15, "1단계에 지을 수 있는 건물 15종 (벌목장 · 목재 야적장 · 석재 창고 + 관 안치소 · 박쥐 둥지 · 피의 장미 정원 + 검은 장막탑 C-017)")
+	_check(TerritoryLogic.buildable_list(1).size() == 14, "1단계에 지을 수 있는 건물 14종 (벌목장 · 목재 야적장 · 석재 창고 + 관 안치소 · 박쥐 둥지 · 피의 장미 정원; 검은 장막탑은 C-019로 꺼 둠)")
 
 
 func _test_clear() -> void:
