@@ -198,7 +198,7 @@ func build_top(parent: Container) -> void:
 	# ⑤
 	var crest := Button.new()
 	crest.icon = icon("building-castle")
-	crest.tooltip_text = "성 메뉴: 지하 감옥 · 피의 서약 · 장터 · 라이벌 · 카드 · 승급 의식 · 저장"
+	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 장터 · 라이벌 · 카드 · 승급 의식 · 저장"
 	crest.custom_minimum_size = Vector2(44, 44)
 	crest.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	crest.focus_mode = Control.FOCUS_NONE
@@ -450,7 +450,7 @@ func _refresh_time() -> void:
 	_day_label.text = "%s%d일 · %d단계 " % [_t.secret.estate_name + " · " if _t.secret.estate_name != "" else "", _t.day, _t.stage]
 	var full: bool = _t.is_full_moon()
 	_moon.modulate = Color(1.0, 0.85, 0.35) if full else Color(0.6, 0.65, 0.8)
-	_moon.tooltip_text = "오늘은 보름 (피의 서약)" if full else "달: 보름까지 %d일" % (_t.rules.full_moon_every - _t.day % _t.rules.full_moon_every)
+	_moon.tooltip_text = "오늘은 보름" if full else "달: 보름까지 %d일" % (_t.rules.full_moon_every - _t.day % _t.rules.full_moon_every)
 	for i in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == scene._speed)
 	var events: Array[Dictionary] = _t.upcoming_events()
@@ -641,12 +641,12 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 		"blood":
 			var kin: int = scene._run.kin.size()
 			_popup_title(box, "피 %d / %d" % [_t.blood, _t.blood_cap()])
-			_popup_line(box, "상한: 기본 %d + 혈창고 %d곳 × %d" % [_t.rules.blood_cap_base, _t.count_built("blood_vault"), _t.rules.blood_cap_per_bank])
+			_popup_line(box, "상한: 영주 집 %d레벨 × %d (승급하면 늘어남)" % [maxi(_t.stage, 1), _t.rules.blood_cap_per_level])
 			_popup_line(box, _delta_text("blood") + " (헌혈·버섯·잔해)  ·  어제보다 %+d" % _t.change_since_yesterday("blood"))
-			_popup_line(box, "해 질 녘 식사: 피 %d (영주 %d · 혈족 %d명 · 구울 %d명)" % [_t.castle.meal_cost(kin), _t.rules.meal_lord, kin, _t.book.ghouls.size()])
-			_popup_line(box, "헌혈: 혈창고에서 하루 %d자리 (정책: 혈창고를 눌러 바꿈)" % _t.rules.donation_slots)
+			_popup_line(box, "해 질 녘 식사: 영주 피 %d" % _t.castle.meal_cost(kin))
+			_popup_line(box, "헌혈: 병원에서 하루 %d자리 (정책: 병원을 눌러 바꿈, 2단계부터)" % _t.rules.donation_slots)
 			if _t.blood >= _t.blood_cap() * 0.9:
-				_popup_line(box, "혈창고가 넘칩니다 — 혈창고를 더 지으세요.", DOWN_COLOR)
+				_popup_line(box, "영주 집 피 보관이 거의 찼습니다 — 승급하면 늘어요.", DOWN_COLOR)
 		"gold":
 			_popup_title(box, "금화 %d" % _t.gold)
 			_popup_line(box, _delta_text("gold") + "  ·  어제보다 %+d" % _t.change_since_yesterday("gold"))
@@ -696,17 +696,14 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 func _castle_popup(box: VBoxContainer) -> void:
 	var castle: CastleLogic = _t.castle
 	_popup_title(box, "영주 집")
-	_popup_button(box, "성 정보 · 식사 · 지하 창고", func() -> void:
+	_popup_button(box, "영주 집 정보 · 식사 · 지하실", func() -> void:
 		close_popup()
 		scene._select_castle())
 	var lock: String = _t.feature_lock()  # 처음 3일 (C-020): 세바스 "감찰관이 다녀간 뒤에."
 	_popup_button(box, "지하 감옥 (포로 %d/%d)%s" % [castle.prisoners.size(), castle.prison_cells(), " — 봉인된 문 (%s)" % lock if lock != "" else ""], func() -> void:
 		close_popup()
 		scene._open_view("prison"), lock != "")
-	var oath := func() -> void:
-		close_popup()
-		scene._open_view("oath")
-	_popup_button(box, "피의 서약" + ("" if castle.is_oath_day() else " (보름 새벽에만)"), oath, not castle.is_oath_day() or lock != "")
+	# C-022: 피의 서약 버튼 없앰 (구울 · 혈족 없음)
 	var market := func() -> void:
 		close_popup()
 		scene._open_view("market")

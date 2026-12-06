@@ -293,10 +293,7 @@ func place_text(uid: int) -> String:
 	var dummy: Dictionary = {"home": uid, "traits": [], "race": "human"}
 	var parts: PackedStringArray = []
 	for r in place_reasons(dummy):
-		if r.text.begins_with("뱀파이어 이웃"):
-			parts.append("성 이웃 (기분 %+d, 공포 %+d)" % [r.value, _rules().castle_fear])
-		else:
-			parts.append("%s (%+d)" % [r.text, r.value])
+		parts.append("%s (%+d)" % [r.text, r.value])
 	return " · ".join(parts) if not parts.is_empty() else "특별한 것 없음"
 
 
@@ -571,10 +568,7 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		var kind: Array = r.home_mood.get(String(t.by_uid(p.home).get("id", "")), [])
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
-	if near_castle(p):
-		list.append({"text": "뱀파이어 이웃 (성 가까이)", "value": v.castle})
-		if has_trait(p, "pious"):
-			list.append({"text": "성 가까이 사는 신자", "value": v.pious_castle})
+	# C-022: 영주 집 가까이 산다고 기분이 떨어지는 규칙 (예전 「뱀파이어 이웃」 −3 · 신자 −5)은 없앰
 	if p.race == "werewolf" and not t.nearest_built("hunting_lodge", home, 6.0).is_empty():
 		list.append({"text": "사냥막 근처 집", "value": v.lodge_wolf})
 	# 뱀파이어 건물 (C-011): 박쥐 똥 · 섬뜩하게 아름다움 · 구울 이웃 · 피의 분수 · 축축함 (같은 건물은 한 번만)
@@ -614,11 +608,9 @@ func mood(p: Dictionary) -> int:
 	return clampi(total, 0, 100)
 
 
-## 공포 = 개인 공포 + 지금 상태 (성 가까이 +5)
+## 공포 = 개인 공포 + 지금 상태 (C-022: 영주 집 가까이 +5는 없앰)
 func fear_of(p: Dictionary) -> int:
 	var extra: int = 0
-	if near_castle(p) and not has_trait(p, "worshipper"):
-		extra += roundi(_rules().castle_fear * (1.5 if has_trait(p, "coward") else 1.0))
 	extra += aura_fear(p)
 	return clampi(p.fear + extra, 0, 100)
 

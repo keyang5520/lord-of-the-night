@@ -611,8 +611,9 @@ func _note_market(text: String) -> String:
 
 # ── 피의 서약: 구울 (thralls.md 2~4장) ─────────────────
 
+## C-022: 피의 서약 꺼 둠 (영지의 뱀파이어는 영주 하나 · 구울 · 혈족 없음). 다시 켤 때: return _terr().is_full_moon()
 func is_oath_day() -> bool:
-	return _terr().is_full_moon()
+	return false
 
 
 func ghoul_cap() -> int:

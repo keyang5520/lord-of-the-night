@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cb3da")
 id = "hospital"
-display_name = "사혈원"
+display_name = "병원"
 size = Vector2i(3, 3)
 cost_gold = 20
 cost_plank = 10
@@ -15,10 +15,10 @@ unlock_stage = 2
 talent_slot = true
 fit_job = "priest"
 fit_companion = "아벨"
-effect_text = "부상 회복 2배. 하인 기분 +3"
-category = "support"
+effect_text = "헌혈 자리 하루 5명 (영지민 한 명씩). 부상 회복 2배. 영지민 기분 +3"
+category = "blood"
 slots_owner = 1
-tooltip = PackedStringArray("부상 회복 2배", "하인 건강 +3")
+tooltip = PackedStringArray("하루 헌혈 5자리 (영지민 한 명씩)", "부상 회복 2배", "영지민 건강 +3")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 3,

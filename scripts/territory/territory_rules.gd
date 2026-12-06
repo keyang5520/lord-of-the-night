@@ -2,8 +2,8 @@ class_name TerritoryRules
 extends Resource
 ## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
 
-@export_group("시작 (하인 2명: residents.md 1장, 나머지 임시값)")
-@export var start_residents: int = 2
+@export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
+@export var start_residents: int = 5
 @export var start_gold: int = 60
 ## 건설 재료 (resources.md 7장, C-005 임시: 나무 40 · 돌 40 · 철 0 — 1일 혈창고 돌 25를 바로 짓게)
 @export var start_wood: int = 40
@@ -92,7 +92,7 @@ extends Resource
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
-## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
 @export var canteen_radius: float = 8.0
@@ -234,9 +234,8 @@ extends Resource
 @export var haggle_finch: float = 0.15
 @export var haggle_fear: float = 0.2
 @export var haggle_fear_threshold: int = 60
-## 피 상한: 기본 50 + 혈창고당 100
-@export var blood_cap_base: int = 50
-@export var blood_cap_per_bank: int = 100
+## 피 상한 (C-022): 영주 집이 보관, 영주 집 레벨(= 영지 단계)마다 100 → 1단계 100 · 2단계 200 · 3단계 300
+@export var blood_cap_per_level: int = 100
 ## 고기 1 → 식량 3 (귀환 시)
 @export var food_per_meat: int = 3
 

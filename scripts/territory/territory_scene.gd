@@ -1264,21 +1264,10 @@ func _refresh_side() -> void:
 			_storage_section(b)
 		if b.id == "smithy" and b.days_left == 0:
 			_smithy_section()
-		if b.id == "blood_vault" and b.days_left == 0:
+		if b.id == "hospital" and b.days_left == 0:  # C-022: 헌혈은 병원 (예전 혈창고)
 			_donation_section()
 		if _t.is_home(b):
 			_house_section(b)
-		if b.id == "blood_rose_garden" and b.days_left == 0:
-			var reason: String = _t.rose_potion_block_reason()
-			_side_label("검은 장미 %d · 장미 물약 %d (해 질 녘 출발 때 1개 마심)" % [int(_t.items.get("black_rose", 0)), int(_t.items.get("rose_potion", 0))], 12)
-			_action_button("장미 물약 만들기 (%s)%s" % [TerritoryLogic.cost_text(_t.rules.rose_potion_cost), "\n(%s)" % reason if reason != "" else ""],
-				reason != "", func() -> void: _t.make_rose_potion())
-		if b.id == "blood_distillery" and b.days_left == 0:
-			_side_label("진한 피 %d (해 질 녘 출발 때 1개 마심 · 혈족 식사가 모자라면 대신)" % int(_t.items.get("thick_blood", 0)), 12)
-		if b.id == "masquerade_hall" and b.days_left == 0:
-			var reason: String = _t.banquet_block_reason()
-			_action_button("연회 열기 (%s)%s" % [TerritoryLogic.cost_text(_t.rules.banquet_cost), "\n(%s)" % reason if reason != "" else ""],
-				reason != "", func() -> void: _log(_t.hold_banquet()))
 		var remove := Button.new()
 		remove.text = "철거 (비용 50%는 그 자리에 더미로)"
 		remove.disabled = _day_done
@@ -1687,18 +1676,13 @@ func _workshop_view() -> void:
 func _castle_view() -> void:
 	var castle: CastleLogic = _t.castle
 	_side_label("영주 집", 20)
-	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 하인은 영주 집에서 자지 않아요 — 집이 없으면 집 앞에서 노숙 (뱀파이어 이웃이라 공포 +%d)." % _t.rules.castle_fear, 13)
+	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 하인은 영주 집에서 자지 않아요 — 집이 없으면 노숙.", 13)
 	_search_button("cellar")
 	var kin_count: int = _run.kin.size()
-	_side_label("해 질 녘 식사: 피 %d (영주 %d · 혈족 %d명 × %d · 구울 %d명 × %d). 모자라면 영주 최대 HP −%d%%" % [
-		castle.meal_cost(kin_count), _t.rules.meal_lord, kin_count, _t.rules.meal_kin, _t.book.ghouls.size(), _t.rules.meal_ghoul, _t.rules.lord_hunger_hp_pct], 13)
-	_view_button("하인 목록 (%d명 · 구울 %d)" % [_t.residents, _t.book.ghouls.size()], "residents")
+	_side_label("해 질 녘 식사: 영주 피 %d. 모자라면 영주 최대 HP −%d%%" % [castle.meal_cost(kin_count), _t.rules.lord_hunger_hp_pct], 13)
+	_view_button("영지민 목록 (%d명)" % _t.residents, "residents")
 	_view_button("지하 감옥 (포로 %d/%d%s)" % [castle.prisoners.size(), castle.prison_cells(), " · 시체 %d" % castle.corpses.size() if not castle.corpses.is_empty() else ""], "prison")
-	if castle.is_oath_day():
-		_view_button("피의 서약 (보름 새벽)", "oath")
-	else:
-		var every: int = _t.rules.full_moon_every
-		_side_label("피의 서약: 보름 새벽에만 (%d일마다, 다음은 %d일)" % [every, (_t.day / every + 1) * every], 12)
+	# C-022: 피의 서약 (구울 · 혈족) 꺼 둠 — 영지의 뱀파이어는 영주 하나
 	if castle.is_market_day():
 		_view_button("장터 (오늘은 장날, 해 질 녘에 떠남)", "market")
 	else:
@@ -2036,18 +2020,7 @@ func _prison_view() -> void:
 	_side_label("밤에 제압한 인간형 적이 포로로 와요. 포로도 식량 %.1f을 먹고, 가끔 탈옥해요. 포로 1명당 하루 한 가지." % _t.rules.food_per_prisoner, 12)
 	if _last_result != "":
 		_side_label(_last_result, 13)
-	# 성 안 시설: 심문실 (C-011)
-	var part: String = "interrogation_room"
-	var part_data: BuildingData = TerritoryLogic.building_data(part)
-	var room: Button
-	if castle.parts.has(part):
-		room = _action_button("%s: %s" % [part_data.display_name, "문을 엶 (심문 정보 2 · 설득 +20%% · 처형 피 +5)" if castle.has_part(part) else castle.part_block_reason(part)], true, func() -> void: pass)
-		room.disabled = not castle.has_part(part)
-	else:
-		var reason: String = castle.part_block_reason(part)
-		room = _action_button("%s 짓기 (%s · 내일 아침)%s" % [part_data.display_name, TerritoryLogic.cost_text(part_data.cost()), "\n(%s)" % reason if reason != "" else ""],
-			reason != "", func() -> void: _last_result = castle.build_part(part))
-	tip_on(room, "part:" + part, BuildingTip.for_part.bind(_t, part))
+	# C-022: 심문실 증축은 없앰 (뱀파이어 건물)
 	if castle.prisoners.is_empty():
 		_side_label("비어 있어요. 밤에 인간형 적을 「제압」하면 데려와요.", 13)
 	for p in castle.prisoners:
@@ -2067,7 +2040,7 @@ func _prison_view() -> void:
 		_side.add_child(row)
 	# 끌고 온 시체 (C-013): 피 짜내기, 또는 보름 서약의 구울 후보로 남겨 둠
 	if not castle.corpses.is_empty():
-		_side_label("시체 %d구 (썩지 않음. 보름 서약에서 구울 후보로 나와요)" % castle.corpses.size(), 15)
+		_side_label("시체 %d구 (썩지 않음)" % castle.corpses.size(), 15)
 		for c in castle.corpses:
 			var id: int = c.id
 			_action_button("%s 시체 · 피 짜내기 (피 +%d)" % [c.name, _t.rules.corpse_blood], _day_done, func() -> void:

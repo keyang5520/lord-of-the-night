@@ -223,8 +223,8 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	book.start_population(rules.start_residents)
 	var hut: Dictionary = buildings.filter(func(b: Dictionary) -> bool: return b.id == "hovel").front() if buildings.any(func(b: Dictionary) -> bool: return b.id == "hovel") else {}
 	if not hut.is_empty():
-		for p in book.people:  # 한스 · 그레타는 시작 움막에서 (자동 배정 — 더 좋은 집이 생기면 옮김)
-			p.home = int(hut.uid)
+		for p in book.people:  # 시작 움막엔 한스 · 그레타 (C-022: 나머지 3명은 노숙으로 시작, 자동 배정 — 더 좋은 집이 생기면 옮김)
+			p.home = int(hut.uid) if p.id <= book.people[0].id + 1 else 0
 	book.assign_jobs()
 
 
@@ -384,8 +384,9 @@ func count_built(id: String) -> int:
 	return buildings.filter(func(b: Dictionary) -> bool: return b.id == id and b.days_left == 0).size()
 
 
+## 피 상한 (C-022): 영주 집 레벨 = 영지 단계 × 100
 func blood_cap() -> int:
-	return rules.blood_cap_base + rules.blood_cap_per_bank * count_built("blood_vault")
+	return rules.blood_cap_per_level * maxi(stage, 1)
 
 
 ## 영지 수용 = 다 지은 집마다 어른 정원의 합 (residents.md 8장, C-020: 예전 성 20 + 주거지 10씩을 바꿈)
@@ -1456,7 +1457,7 @@ func upcoming_events() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var every: int = rules.full_moon_every
 	var moon: int = 0 if is_full_moon() else every - day % every
-	list.append({"text": "보름 (피의 서약)", "days": moon})
+	list.append({"text": "보름", "days": moon})
 	for d in rules.market_days:
 		if d >= day:
 			list.append({"text": "장날", "days": d - day})
@@ -1659,6 +1660,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			continue
 		if String(b.id) in ["timber_yard", "stone_store"]:  # C-021: 창고로 합침
 			b.id = "storehouse"
+		if building_data(String(b.id)) == null:  # C-022: 없앤 건물 (뱀파이어 건물 · 혈창고 …)은 옛 저장에서 빼고 읽음
+			continue
 		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": mini(int(b.days_left), 1), "assigned": b.assigned,
 			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")),
 			"work_min": float(b.get("work_min", 0.0)) if b.has("build_min") else 0.0,
@@ -1872,14 +1875,14 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 				if crit:
 					gold += 50
 					report.append("대성공! 숨은 세금 발견 (금화 +50)")
-		"blood_vault":
+		"hospital":  # C-022: 헌혈은 병원에서 (예전 혈창고)
 			if phase == "night" or not final:
 				return  # 헌혈은 하루 한 번 (낮이 끝날 때)
-			# 헌혈 자리 5명 × 효율, 하인 한 명씩 (residents.md 5장)
+			# 헌혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
 			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff))
 			var before: int = blood
 			blood = mini(blood + result.blood, blood_cap())
-			report.append("혈창고: 하인 %d명 헌혈, 피 +%d" % [result.count, blood - before])
+			report.append("병원: 영지민 %d명 헌혈, 피 +%d" % [result.count, blood - before])
 			secret.add(int(result.count) * rules.suspicion_donation)
 			if crit:
 				blood = mini(blood + 20, blood_cap())
@@ -2089,11 +2092,6 @@ func warnings() -> Array[Dictionary]:
 	var homeless: Array[Dictionary] = book.homeless()
 	if not homeless.is_empty():
 		list.append({"id": "homeless", "text": "집 없는 하인 (노숙) → 집 짓기", "count": homeless.size(), "targets": [{"kind": "residents", "filter": "homeless"}]})
-	var neighbors: Array = book.people.filter(func(p: Dictionary) -> bool:
-		return p.home_pref >= 0 and book.near_castle(p) and book.home_options(p).any(func(uid: int) -> bool: return uid != p.home))
-	if not neighbors.is_empty():
-		list.append({"id": "castle_neighbor", "text": "성 옆에서 잠 못 자는 하인 → 다른 집으로", "count": neighbors.size(),
-			"targets": neighbors.map(func(p: Dictionary) -> Dictionary: return {"kind": "resident", "id": p.id})})
 	var thirsty: int = kin_ids().filter(func(id: String) -> bool: return kin_thirst_stage(id) == 2).size()
 	if thirsty > 0:  # 갈증 혈족 (C-015) → 동료 창
 		list.append({"id": "kin_thirst", "text": "갈증 혈족 (어제 해 질 녘 피를 못 마심)", "count": thirsty, "targets": [{"kind": "view", "view": "companions"}]})
@@ -2110,9 +2108,8 @@ func warnings() -> Array[Dictionary]:
 			var tip: String = building_data(store).display_name + (" (레벨을 올리면 칸이 늘어요)" if res == "food" else "")
 			list.append({"id": "full_" + res, "text": "%s 보관 칸이 꽉 참 (%d/%d, 땅에 %d) → %s" % [resource_name(res), amount_of(res), logistics.capacity(res), logistics.piled(res), tip],
 				"count": logistics.piled(res), "targets": [{"kind": "build", "id": store}]})
-	if count_built("blood_vault") > 0 and blood >= blood_cap() * 0.9:
-		var vault: Dictionary = buildings.filter(func(b: Dictionary) -> bool: return b.id == "blood_vault" and b.days_left == 0)[0]
-		list.append({"id": "blood_full", "text": "혈창고가 넘칩니다 (피 %d/%d)" % [blood, blood_cap()], "count": 0, "targets": [{"kind": "building", "uid": vault.uid}]})
+	if blood >= blood_cap() * 0.9:  # C-022: 영주 집 피 보관이 거의 참 (승급하면 늘어남)
+		list.append({"id": "blood_full", "text": "영주 집 피 보관이 거의 찼습니다 (피 %d/%d, 승급하면 늘어요)" % [blood, blood_cap()], "count": 0, "targets": []})
 	return list.slice(0, 5)
 
 
