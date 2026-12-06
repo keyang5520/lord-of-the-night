@@ -90,6 +90,8 @@ const FOOD_KIND_TEXT: Dictionary = {"grain": "곡식", "fruit": "과일", "fish"
 var food_mix: Dictionary = {}
 ## 오늘 끼니 (07:00 · 18:00): 먹은 끼니 수 · 거른 사람이 있던 끼니 수 · 먹은 식량 · 끼니 식량 소수 누적 · 마지막 끼니의 종류 수
 var meals_today: int = 0
+## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 C-020 ⑧ — 지금은 화면 표시와 저장만
+var suspicion: int = 0
 var meals_missed: int = 0
 var food_eaten_today: int = 0
 var meal_acc: float = 0.5
@@ -1477,7 +1479,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"food_mix": food_mix.duplicate(), "meals_today": meals_today, "meals_missed": meals_missed, "food_eaten_today": food_eaten_today, "meal_acc": meal_acc,
+		"food_mix": food_mix.duplicate(), "suspicion": suspicion, "meals_today": meals_today, "meals_missed": meals_missed, "food_eaten_today": food_eaten_today, "meal_acc": meal_acc,
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1549,6 +1551,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for kind: String in d.get("food_mix", {"grain": t.food}):
 		t.food_mix[kind] = int(d.food_mix[kind]) if d.has("food_mix") else t.food
 	t.meals_today = int(d.get("meals_today", 0))
+	t.suspicion = int(d.get("suspicion", 0))
 	t.meals_missed = int(d.get("meals_missed", 0))
 	t.food_eaten_today = int(d.get("food_eaten_today", 0))
 	t.meal_acc = float(d.get("meal_acc", 0.5))
@@ -1847,35 +1850,60 @@ func goal_hint_info() -> Dictionary:
 	return list[0] if not list.is_empty() else {}
 
 
-## 경고 묶음 (C-006 4장): [{id, text, count, targets: [{kind, ...}]}], 위 순서가 우선, 최대 5개.
-## targets kind: jobs(일자리 목록) · building(uid) · tool(gather·clear) · residents(filter) · resident(id). 같은 경고를 다시 누르면 다음 대상
-func warnings() -> Array[Dictionary]:
+## 「일 현황」 칸 (screens.md ⑧-1, C-020 9-2): 0이 아닌 줄만 [{id, icon, text, count, red, targets, builder_plus}].
+## 쉬는 중 (일 없음 · 칸 없음) · 주인 없는 건물 · 빈 채집 칸 · 빈 식량 칸 · 재료 기다리는 현장 (건축 하인이 모자라면 「건축 1명 더?」)
+func work_status() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	# 「일 현황」 (screens.md ⑧-1, C-020 9-2): 쉬는 중 · 주인 없는 건물 · 빈 채집 칸 · 빈 식량 칸
 	var idle: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return book.idle_reason(p) in ["none", "no_seat"])
 	if not idle.is_empty():
-		list.append({"id": "idle", "text": "쉬는 중 (일이 없거나 앉을 칸이 없음) → 일 · 칸 고르기", "count": idle.size(),
-			"targets": idle.map(func(p: Dictionary) -> Dictionary: return {"kind": "resident", "id": p.id})})
-	var no_owner: Array[Dictionary] = []
+		list.append({"id": "idle", "icon": "users", "text": "쉬는 중", "count": idle.size(), "red": false, "targets": [{"kind": "residents", "filter": "free"}]})
+	var no_owner: Array = []
 	var empty: Dictionary = {"gather": [], "food": []}
 	var empty_count: Dictionary = {"gather": 0, "food": 0}
+	var waiting: Array = []
 	for b in buildings:
+		if not b.get("need", {}).is_empty():
+			waiting.append({"kind": "building", "uid": b.uid})
 		if b.days_left > 0:
 			continue
 		var data: BuildingData = building_data(b.id)
 		if data.slots_owner > 0 and not has_owner(b):
 			no_owner.append({"kind": "building", "uid": b.uid})
 		for kind: String in ["gather", "food"]:
-			var free: int = data.slots(kind) - book.seated(b.uid).size()
+			var free: int = data.slots(kind) - book.sent_to(b.uid).size()
 			if free > 0:
 				empty[kind].append({"kind": "building", "uid": b.uid})
 				empty_count[kind] += free
 	if not no_owner.is_empty():
-		list.append({"id": "no_owner", "text": "주인 없는 건물 (멈춤) → 건물 창 주인 칸 「+」", "count": no_owner.size(), "targets": no_owner})
+		list.append({"id": "no_owner", "icon": "alert-triangle", "text": "주인 없음", "count": no_owner.size(), "red": true, "targets": no_owner})
 	if not empty.gather.is_empty():
-		list.append({"id": "empty_gather", "text": "채집 칸 빔 → 건물 창 「+」로 채집 하인 앉히기", "count": empty_count.gather, "targets": empty.gather})
+		list.append({"id": "empty_gather", "icon": "axe", "text": "채집 칸 빔", "count": empty_count.gather, "red": false, "targets": empty.gather})
 	if not empty.food.is_empty():
-		list.append({"id": "empty_food", "text": "식량 칸 빔 → 건물 창 「+」로 식량 하인 앉히기", "count": empty_count.food, "targets": empty.food})
+		list.append({"id": "empty_food", "icon": "meat", "text": "식량 칸 빔", "count": empty_count.food, "red": false, "targets": empty.food})
+	if not waiting.is_empty():
+		var short: bool = builders() == 0 or waiting.size() > builders()
+		list.append({"id": "waiting", "icon": "hammer", "text": "재료 기다림", "count": waiting.size(), "red": builders() == 0, "targets": waiting,
+			"builder_plus": short and book.people.any(func(p: Dictionary) -> bool: return book.idle_reason(p) in ["none", "no_seat"])})
+	return list
+
+
+## 이 건물 위 빈 의자 (지도 표시, screens.md ⑧-1): "red" 주인 없음 · "yellow" 칸이 덜 참 · "" 없음
+func empty_chair(b: Dictionary) -> String:
+	if b.days_left > 0:
+		return ""
+	var data: BuildingData = building_data(b.id)
+	if data.slots_owner > 0:
+		return "" if has_owner(b) else "red"
+	var kind: String = data.slot_kind()
+	if kind != "" and book.sent_to(b.uid).size() < data.slots(kind):
+		return "yellow"
+	return ""
+
+
+## 경고 묶음 (C-006 4장): [{id, text, count, targets: [{kind, ...}]}], 위 순서가 우선, 최대 5개. 일 · 칸에 관한 줄은 「일 현황」 (work_status)
+## targets kind: jobs(일자리 목록) · building(uid) · tool(gather·clear) · residents(filter) · resident(id). 같은 경고를 다시 누르면 다음 대상
+func warnings() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
 	var free_gatherers: int = gatherers()
 	if free_gatherers > 0 and logistics.mine_targets().is_empty():
 		list.append({"id": "idle_gather", "text": "캘 곳이 없는 채집 하인 → 숲·바위를 채집 구역으로, 또는 벌목장 · 채석장 칸에", "count": free_gatherers,
@@ -1883,9 +1911,6 @@ func warnings() -> Array[Dictionary]:
 	var cost: Dictionary = _short_cost()
 	if not cost.is_empty():
 		list.append(cost)
-	var short: Dictionary = _short_builders()
-	if not short.is_empty():
-		list.append(short)
 	var homeless: Array[Dictionary] = book.homeless()
 	if not homeless.is_empty():
 		list.append({"id": "homeless", "text": "집 없는 하인 → 주거지 짓기", "count": homeless.size(), "targets": [{"kind": "residents", "filter": "homeless"}]})
@@ -1925,19 +1950,9 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 			return p.blood_vol <= rules.anemia_threshold
 		"tired":
 			return not book.can_rest_work(p)
+		"free":  # 쉬는 중 (일 없음 · 칸 없음, 「일 현황」)
+			return book.idle_reason(p) in ["none", "no_seat"]
 	return true
-
-
-## 할 일이 건축 하인 부족으로 막힘 (C-005 5장 ②) → 경고 하나. 없으면 {}
-func _short_builders() -> Dictionary:
-	for todo in todos_today():
-		if todos_done.has(todo.id):
-			continue
-		var target: Dictionary = _todo_target(todo)
-		var needs_worker: bool = not target.is_empty() or (String(todo.check) == "search" and searches_left(String(todo.get("arg", ""))) > 0)
-		if needs_worker and builders() == 0:
-			return {"id": "short_builders", "text": "건축 하인이 없습니다 → 하인 상태창에서 일을 「건축」으로", "count": 1, "targets": [{"kind": "jobs"}]}
-	return {}
 
 
 ## 재료 부족 (C-005 5장 ①): 남은 건설·수리 할 일의 비용을 차례로 더해서, 처음 모자라게 되는 할 일. 없으면 {}

@@ -106,10 +106,9 @@ func _run() -> void:
 	var grid: Control = scene._grid
 	var bar: Control = scene._bar
 	var hud: TerritoryHud = scene._hud
-	# 접힘 기억(user://territory_ui.cfg)이 지난 실행에 따라 다르지 않게: 할 일·기록 펼침, 일자리 목록 접힘
+	# 접힘 기억(user://territory_ui.cfg)이 지난 실행에 따라 다르지 않게: 할 일·기록 펼침
 	scene._set_pref("todo_open", true)
 	scene._set_pref("log_open", true)
-	scene._set_pref("jobs_open", false)
 	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
 	scene._t.battle_plan = {}
 	scene._refresh()
@@ -180,15 +179,30 @@ func _run() -> void:
 	_check(scene._select_panel.visible and not _rect(scene._select_panel).intersects(_rect(scene._todo_panel)), "⑦ 선택 창과 ⑧ 할 일 창이 안 겹침")
 	await _key(KEY_ESCAPE)
 	_check(not scene._select_panel.visible and scene._side_view == "", "Esc → 선택 창 닫힘")
-	# ① 3줄째 → 일자리 목록 펼침 (C-006 3장)
-	var jobs_was: bool = scene._pref("jobs_open", false)
-	if jobs_was:
-		hud.set_jobs_open(false)
+	# ① 3줄째 → 일별 하인 목록 · 「일 현황」 칸 · 위 영지 상태 3칸 (C-020 ③-3)
 	await _click(_rect(hud._people_rows[2]).get_center())
 	await process_frame
-	_check(hud._jobs_box.visible and _find_button(hud._jobs_box, "건축 ") != null, "하인 패널 3줄 클릭 → 일자리 목록 (건축 n [−][+])")
-	await _click(_rect(hud._people_rows[2]).get_center())
-	_check(not hud._jobs_box.visible, "다시 누르면 접힘")
+	_check(scene._side_view == "residents" and scene._resident_sort == "job", "하인 패널 3줄 클릭 → 일 순 하인 목록")
+	await _key(KEY_ESCAPE)
+	_check(hud._status_box.visible and hud._status_box.get_child_count() >= 1, "「일 현황」 칸은 늘 떠 있음 (%d줄)" % hud._status_box.get_child_count())
+	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.begins_with("피로 "),
+		"자원 바 옆 의심 · 피로 · 포만 3칸")
+	await _click(_rect(hud._state_cells.fatigue.panel).get_center())
+	await process_frame
+	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 하인 목록")
+	await _key(KEY_ESCAPE)
+	scene._t.book.set_job(scene._t.book.people[0], "")
+	scene._refresh()
+	await process_frame
+	var idle_row: Button = _find_button(hud._status_box, "쉬는 중 ")
+	_check(idle_row != null, "일 없는 하인 → 「일 현황」에 「쉬는 중 1」")
+	if idle_row != null:
+		await _click(_rect(idle_row).get_center())
+		await process_frame
+		_check(scene._side_view == "residents" and scene._resident_filter == "free", "「쉬는 중」 클릭 → 쉬는 하인 목록")
+		await _key(KEY_ESCAPE)
+	scene._t.book.set_job(scene._t.book.people[0], "build")
+	scene._refresh()
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
 	print("[카메라]")
 	var fit: float = grid.cell_size()

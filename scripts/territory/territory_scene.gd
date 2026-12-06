@@ -425,10 +425,11 @@ func _open_view(view: String) -> void:
 	_refresh()
 
 
-## 하인 목록: filter "" 전부 · "homeless" 집 없음 · "job" 일자리 순 · hungry·anemia·tired (경고 묶음)
+## 하인 목록: filter "" 전부 · "homeless" 집 없음 · "job" 일 순 · hungry·anemia·tired (경고 묶음)
+## "fatigue" 피로 높은 순 · "satiety" 포만감 낮은 순 (화면 위 영지 상태 칸) · "free" 쉬는 중 (「일 현황」)
 func _open_residents(filter: String) -> void:
-	_resident_filter = filter if filter in ["homeless", "hungry", "anemia", "tired"] else ""
-	_resident_sort = "job" if filter == "job" else "mood"
+	_resident_filter = filter if filter in ["homeless", "hungry", "anemia", "tired", "free"] else ""
+	_resident_sort = filter if filter in ["job", "fatigue", "satiety"] else "mood"
 	_open_view("residents")
 
 
@@ -919,8 +920,8 @@ func _on_warning(w: Dictionary) -> void:
 	_warn_index[w.id] = i + 1
 	var target: Dictionary = targets[i]
 	match String(target.kind):
-		"jobs":
-			_hud.set_jobs_open(true)
+		"jobs":  # 일 · 칸 → 일별 하인 목록
+			_open_residents("job")
 		"building":
 			_focus_building(int(target.uid))
 		"tool":
@@ -1630,9 +1631,9 @@ func _residents_view() -> void:
 	var book: ResidentBook = _t.book
 	_side_label("하인 %d명 · 행복 %d · 공포 %d" % [_t.residents, _t.happiness, _t.fear], 20)
 	var sort_row := HFlowContainer.new()
-	for key: String in ["mood", "blood", "fear", "job"]:
+	for key: String in ["mood", "fatigue", "satiety", "blood", "fear", "job"]:
 		var button := Button.new()
-		button.text = {"mood": "기분 나쁜 순", "blood": "혈액량 낮은 순", "fear": "공포 높은 순", "job": "일자리 순"}[key]
+		button.text = {"mood": "기분 나쁜 순", "fatigue": "피로 높은 순", "satiety": "포만감 낮은 순", "blood": "혈액량 낮은 순", "fear": "공포 높은 순", "job": "일 순"}[key]
 		button.disabled = _resident_sort == key
 		button.pressed.connect(func() -> void:
 			_resident_sort = key
@@ -1653,7 +1654,7 @@ func _residents_view() -> void:
 	var list: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool:
 		if _resident_filter == "homeless":
 			return homeless.has(p)
-		if _resident_filter in ["hungry", "anemia", "tired"]:
+		if _resident_filter in ["hungry", "anemia", "tired", "free"]:
 			return _t.resident_matches(p, _resident_filter)
 		return _resident_filter == "" or p.job == _resident_filter or p.race == _resident_filter)
 	var moods: Dictionary = {}
@@ -1671,9 +1672,15 @@ func _residents_view() -> void:
 			"fear":
 				ka = -fears[a.id]
 				kb = -fears[b.id]
+			"fatigue":
+				ka = -int(a.fatigue)
+				kb = -int(b.fatigue)
+			"satiety":
+				ka = int(a.satiety)
+				kb = int(b.satiety)
 			"job":
-				ka = {"worker": 0, "hand": 1000}.get(a.job, 100000) + int(a.work)
-				kb = {"worker": 0, "hand": 1000}.get(b.job, 100000) + int(b.work)
+				ka = (ResidentBook.JOBS.find(a.job) if a.job != "idle" else 9) * 100000 + int(a.work)
+				kb = (ResidentBook.JOBS.find(b.job) if b.job != "idle" else 9) * 100000 + int(b.work)
 		return ka < kb if ka != kb else a.id < b.id)
 	for p in list:
 		var button := Button.new()
@@ -3455,6 +3462,8 @@ class PeopleLayer extends Control:
 			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
 			if p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 1.7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
+			elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 하인 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
+				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.65), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		# 구울: 잿빛. 일하는 구울은 건축 하인처럼 걷고, 굶은 구울은 성문 옆
 		for g in book.ghouls:
@@ -3790,6 +3799,10 @@ class PeopleLayer extends Control:
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x / 2.0, 0.0)) - Vector2(0, cs * 0.6)
+			var chair: String = t.empty_chair(b)
+			if chair != "":  # 빈 의자 (screens.md ⑧-1): 주인 없음 빨강 · 칸이 덜 참 노랑
+				_chair(grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x, 0.0)) + Vector2(-cs * 0.35, cs * 0.05), cs,
+					Color(1.0, 0.35, 0.3) if chair == "red" else Color(1.0, 0.85, 0.3))
 			if t.is_build_site(b):
 				var bar := Rect2(top - Vector2(cs * 0.9, 10), Vector2(cs * 1.8, 7))
 				draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
@@ -3810,6 +3823,16 @@ class PeopleLayer extends Control:
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 			draw_rect(Rect2(top - Vector2(w / 2.0 + 3, 12), Vector2(w + 6, 15)), Color(0, 0, 0, 0.6))
 			draw_string(font, top - Vector2(w / 2.0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.6))
+
+	## 빈 의자 하나 (pos = 의자 아래 가운데): 등받이 · 앉는 판 · 다리 두 개, 검은 테두리
+	func _chair(pos: Vector2, cs: float, color: Color) -> void:
+		var u: float = maxf(cs * 0.09, 2.0)
+		var parts: Array[Rect2] = [Rect2(pos + Vector2(-2 * u, -7 * u), Vector2(u, 5 * u)), Rect2(pos + Vector2(-2 * u, -3 * u), Vector2(4 * u, u)),
+			Rect2(pos + Vector2(-2 * u, -2 * u), Vector2(u, 2 * u)), Rect2(pos + Vector2(u, -2 * u), Vector2(u, 2 * u))]
+		for r in parts:
+			draw_rect(r.grow(1), Color(0, 0, 0, 0.8))
+		for r in parts:
+			draw_rect(r, color)
 
 	## 서 있는 사람 그림 하나 (발 = pos, 16×24 그림을 지도 배율대로). 그림이 없으면 동그라미.
 	## 앞(아래 줄) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-008 2장)

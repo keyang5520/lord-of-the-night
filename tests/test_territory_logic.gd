@@ -243,7 +243,8 @@ func _test_production() -> void:
 	t.gold = 0
 	t.food = 999
 	t.rules.critical_per_efficiency = 0.0
-	_check(t.efficiency(tax) == 0.0 and t.warnings().any(func(x: Dictionary) -> bool: return x.id == "no_owner"), "주인 없는 징세소: 멈춤 (효율 0) · 「주인 없는 건물」 경고")
+	_check(t.efficiency(tax) == 0.0 and t.work_status().any(func(x: Dictionary) -> bool: return x.id == "no_owner" and x.red) and t.empty_chair(tax) == "red",
+		"주인 없는 징세소: 멈춤 (효율 0) · 「일 현황」 주인 없음 (빨강) · 지도 빨간 빈 의자")
 	_check(t.book.set_job(t.book.people[0], "owner", tax.uid) and t.has_owner(tax) and t.efficiency(tax) == 1.0, "주인 칸에 하인 → 돌아감")
 	t.advance_day()
 	_check(t.gold == 21, "징세소: 하인 20 × (1 + 공포 5%%, 성에 삶) = 금화 21 (06:00~22:00에 나눠 걷음, 실제 %d)" % t.gold)
@@ -1336,21 +1337,22 @@ func _test_goal_hint() -> void:
 	var cost: Array = t.warnings().filter(func(x: Dictionary) -> bool: return x.id == "short_cost")
 	_check(not cost.is_empty() and cost[0].text.begins_with("재료 부족: 하인 급식소: 돌 10") and cost[0].text.contains("바위 개간") and cost[0].targets[0].tool == "clear",
 		"재료 부족: %s" % (cost[0].text if not cost.is_empty() else "없음"))
-	# 건축 하인 부족 (C-005 ②)
+	# 「일 현황」 (screens.md ⑧-1, C-020): 재료 기다리는 현장 · 건축 하인이 없으면 빨강 + 「건축 1명 더?」
 	t.day = 1
 	t.stone = 40
-	t.order_search("ruin_house_a")
-	t.order_search("ruin_lodge")
-	t.book.set_job(t.book.people[0], "gather")
-	_check(t.warnings().any(func(x: Dictionary) -> bool: return x.id == "short_builders"),
-		"할 일(짓기 · 수리 · 뒤지기)이 남았는데 건축 하인이 없음 → 경고")
-	t.book.set_job(t.book.people[0], "build")
-	t.search_orders.clear()
+	t.book.set_job(t.book.people[0], "")
+	t.repair("ruin_house_a")
+	var waiting: Array = t.work_status().filter(func(x: Dictionary) -> bool: return x.id == "waiting")
+	_check(not waiting.is_empty() and waiting[0].red and waiting[0].builder_plus and t.work_status()[0].id == "idle",
+		"재료 기다리는 현장 + 건축 하인 0 → 「재료 기다림」 빨강 · 「건축 1명 더?」, 쉬는 하인이 맨 위")
+	t.book.add_builder()
+	_check(t.work_status().all(func(x: Dictionary) -> bool: return x.id != "idle"), "「건축 1명 더?」 → 쉬는 하인이 건축으로")
+	_deliver(t)
 	# 쉬는 하인 (주인인데 앉을 칸 없음)
 	t.day = 5
 	var greta: Dictionary = t.book.people[1]
 	t.book.set_job(greta, "owner")
-	_check(t.book.idle_reason(greta) == "no_seat" and t.goal_hint_info().get("id") == "idle", "쉬는 하인이 맨 위 (%s)" % t.goal_hint())
+	_check(t.book.idle_reason(greta) == "no_seat" and t.work_status().any(func(x: Dictionary) -> bool: return x.id == "idle" and x.count == 1), "칸 없는 주인 → 「일 현황」 쉬는 중 1")
 	# 쓰러진 하인 · 성 옆 하인
 	t.book.set_job(greta, "build")
 	greta.fatigue = 85
@@ -1403,7 +1405,7 @@ func _test_job_buttons() -> void:
 	_deliver(t)
 	var book: ResidentBook = t.book
 	_check(book.sent_to(yard.uid).is_empty() and book.free_seats(yard) == 2, "새 벌목장: 채집 칸 0/2 (자동으로 안 채움)")
-	_check(t.warnings().any(func(x: Dictionary) -> bool: return x.id == "empty_gather" and x.count == 2), "경고: 채집 칸 빔 (2)")
+	_check(t.work_status().any(func(x: Dictionary) -> bool: return x.id == "empty_gather" and x.count == 2) and t.empty_chair(yard) == "yellow", "「일 현황」 채집 칸 빔 (2) · 지도 노란 빈 의자")
 	var lazy: Dictionary = book.people[-1]
 	book.set_job(lazy, "")
 	_check(book.seat_best(yard) and book.sent_to(yard.uid) == [lazy] and lazy.job == "gather", "[+] → 쉬는 하인이 먼저 채집 칸에")

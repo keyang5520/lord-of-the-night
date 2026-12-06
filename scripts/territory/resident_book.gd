@@ -1092,6 +1092,32 @@ func night_sleep(bed: int) -> Dictionary:
 	return {"rough": rough_names, "down": down_names}
 
 
+## 영지 포만감 평균 (아이 포함, screens.md ⑧-1 — 아이는 C-020 ⑤)
+func average_satiety() -> int:
+	if people.is_empty():
+		return 0
+	var total: int = 0
+	for p in people:
+		total += int(p.satiety)
+	return roundi(float(total) / people.size())
+
+
+## 가장 나쁜 3명 (화면 위 피로 · 포만감 툴팁): key "fatigue" 높은 순 · "satiety" 낮은 순 → "피로 92 · 한스 — 노숙 중"
+func worst_three(key: String) -> Array[String]:
+	var list: Array[Dictionary] = people.duplicate()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ka: int = -int(a.fatigue) if key == "fatigue" else int(a.satiety)
+		var kb: int = -int(b.fatigue) if key == "fatigue" else int(b.satiety)
+		return ka < kb if ka != kb else a.id < b.id)
+	var lines: Array[String] = []
+	for p in list.slice(0, 3):
+		var note: String = activity(p)
+		if key == "fatigue" and sleeps_rough(p):
+			note = "집 없음 (노숙)"
+		lines.append("%s %d · %s — %s" % ["피로" if key == "fatigue" else "포만감", int(p.fatigue) if key == "fatigue" else int(p.satiety), p.name, note])
+	return lines
+
+
 ## 영지 피로도 평균 (아이 뺌, screens.md ⑧-1)
 func average_fatigue() -> int:
 	if people.is_empty():

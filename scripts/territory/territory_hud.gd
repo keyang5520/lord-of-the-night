@@ -19,6 +19,10 @@ const PIXEL_ICONS: Dictionary = {
 const DIM: Color = Color(1, 1, 1, 0.55)
 const UP_COLOR: Color = Color(0.45, 0.9, 0.45)
 const DOWN_COLOR: Color = Color(1.0, 0.45, 0.4)
+## 영지 상태 3칸 색 (screens.md ⑧-1 ②-1): 초록 · 노랑 · 빨강
+const GOOD: Color = Color(0.55, 0.9, 0.55)
+const WARN: Color = Color(1.0, 0.85, 0.35)
+const BAD: Color = Color(1.0, 0.4, 0.35)
 
 ## 건물 묶음 (buildings.csv category). "repair" = 폐허 수리
 const GROUPS: Array[Dictionary] = [
@@ -47,7 +51,10 @@ var _t: TerritoryLogic
 # ① 하인 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
 var _people_rows: Array[Button] = []
 var _warn: Label
-var _jobs_box: VBoxContainer
+## 「일 현황」 칸 (screens.md ⑧-1, C-020): 하인 패널 바로 아래, 늘 떠 있음
+var _status_box: VBoxContainer
+## 위 영지 상태 3칸 (의심 · 피로 평균 · 포만감 평균, screens.md ⑧-1 ②-1): key → {panel, value}
+var _state_cells: Dictionary = {}
 # ② 자원 바: 칸 id → {value: Label, trend: Label, sub: Control, panel: PanelContainer}
 var _cells: Dictionary = {}
 # ③ 날짜·시간
@@ -93,27 +100,24 @@ func build_top(parent: Container) -> void:
 	# ①
 	var people := VBoxContainer.new()
 	people.add_theme_constant_override("separation", 0)
-	people.custom_minimum_size = Vector2(228, 0)
+	people.custom_minimum_size = Vector2(216, 0)
 	var people_panel: PanelContainer = _panel(people)
 	people_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(people_panel)
 	for i in 3:
 		var button := _flat_button(["mood-smile", "home", "hammer"][i], 12)
 		button.clip_text = true
-		if i == 2:
-			button.pressed.connect(func() -> void: set_jobs_open(not scene._pref("jobs_open", false)))
-		else:
-			var filter: String = ["", "homeless"][i]
-			button.pressed.connect(func() -> void: scene._open_residents(filter))
+		var filter: String = ["", "homeless", "job"][i]
+		button.pressed.connect(func() -> void: scene._open_residents(filter))
 		people.add_child(button)
 		_people_rows.append(button)
 	_warn = Label.new()
 	_warn.add_theme_font_size_override("font_size", 11)
 	_warn.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
 	people.add_child(_warn)
-	_jobs_box = VBoxContainer.new()
-	_jobs_box.add_theme_constant_override("separation", 0)
-	people.add_child(_jobs_box)
+	_status_box = VBoxContainer.new()
+	_status_box.add_theme_constant_override("separation", 0)
+	people.add_child(_status_box)
 	# ②
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 4)
@@ -123,10 +127,19 @@ func build_top(parent: Container) -> void:
 	row.add_child(bar)
 	_res_cell(bar, "blood", "droplet", "피", 88)
 	_res_cell(bar, "gold", "coins", "금화", 70)
-	_res_cell(bar, "material", "pick", "재료", 116)
+	_res_cell(bar, "material", "pick", "재료", 108)
 	_res_cell(bar, "food", "meat", "식량", 72)
-	_res_cell(bar, "pin0", "pin", "", 54)
-	_res_cell(bar, "pin1", "pin", "", 54)
+	_res_cell(bar, "pin0", "pin", "", 48)
+	_res_cell(bar, "pin1", "pin", "", 48)
+	# ②-1 영지 상태 3칸 (C-020): 좁은 패널 하나에 3줄
+	var states := VBoxContainer.new()
+	states.add_theme_constant_override("separation", -4)
+	states.custom_minimum_size = Vector2(62, 0)
+	var states_panel: PanelContainer = _panel(states)
+	states_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bar.add_child(states_panel)
+	for key: String in ["suspicion", "fatigue", "satiety"]:
+		_state_cell(states, key)
 	# ③
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
@@ -288,7 +301,8 @@ func refresh() -> void:
 	_log_toggle.text = "%s 사건 기록 (%d)" % ["▾" if log_open else "▸", scene._events.size()]
 	_log_button.visible = log_open
 	_log_button.text = "\n".join(scene._events.slice(maxi(scene._events.size() - 5, 0))) if not scene._events.is_empty() else "(아직 없음)"
-	_refresh_jobs()
+	_refresh_status()
+	_refresh_states()
 	if popup.visible and popup_key != "":  # 떠 있는 창의 숫자도 새로
 		_fill_popup()
 
@@ -309,9 +323,10 @@ func _refresh_people() -> void:
 	for p in book.people:
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "%s 건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % ["▾" if scene._pref("jobs_open", false) else "▸",
+	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % [
 		count.build, count.gather, count.food, count.owner, count.idle, " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 개간 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n누르면 일자리 목록 펼치기" % _t.builders()
+	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 개간 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 하인 목록" % [_t.builders(),
+		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
 	for key: String in ["hungry", "anemia", "tired"]:
@@ -751,103 +766,83 @@ func _calendar_popup(box: VBoxContainer) -> void:
 
 # ── 일자리 목록 (① 3줄째 펼침, C-006 3장) ────────────
 
-func set_jobs_open(open: bool) -> void:
-	scene._set_pref("jobs_open", open)
-	refresh()
-
-
-## 건축 n [−][+] (공사 · 채집 · 뒤지기 현황) / 칸 있는 건물마다 채집 · 식량 · 주인 n/칸 [−][+] / 쉬는 중 (이유별)
-func _refresh_jobs() -> void:
-	for child in _jobs_box.get_children():
-		_jobs_box.remove_child(child)
+## 「일 현황」 칸 (screens.md ⑧-1, C-020 9-2): 0이 아닌 줄만, 다 0이면 "모두 일하는 중 ✔". 누르면 그 사람들 · 그 건물로 (다시 누르면 다음)
+func _refresh_status() -> void:
+	for child in _status_box.get_children():
+		_status_box.remove_child(child)
 		child.queue_free()
-	_jobs_box.visible = scene._pref("jobs_open", false)
-	if not _jobs_box.visible:
+	var rows: Array[Dictionary] = _t.work_status()
+	if rows.is_empty():
+		var done := Label.new()
+		done.text = "모두 일하는 중 ✔"
+		done.add_theme_font_size_override("font_size", 11)
+		done.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
+		_status_box.add_child(done)
 		return
+	for w: Dictionary in rows:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 2)
+		var button := _flat_button(String(w.icon), 11)
+		button.text = "%s %d" % [w.text, w.count]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if w.red else Color(1.0, 0.85, 0.55))
+		button.tooltip_text = {"idle": "일이 없거나 앉을 칸이 없는 하인 → 누르면 그 사람들 목록 (상태창에서 일 · 칸 고르기)",
+			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
+			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축 하인이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
+		button.pressed.connect(scene._on_warning.bind(w))
+		line.add_child(button)
+		if w.get("builder_plus", false):
+			var plus := Button.new()
+			plus.text = "건축 1명 더?"
+			plus.focus_mode = Control.FOCUS_NONE
+			plus.add_theme_font_size_override("font_size", 10)
+			plus.tooltip_text = "쉬는 하인 한 명을 건축으로"
+			plus.pressed.connect(func() -> void:
+				_t.book.add_builder()
+				scene._refresh())
+			line.add_child(plus)
+		_status_box.add_child(line)
+
+
+## ②-1 영지 상태 3칸 숫자 · 색 · 툴팁 (screens.md ⑧-1)
+func _refresh_states() -> void:
 	var book: ResidentBook = _t.book
-	var builders: int = book.people.filter(func(p: Dictionary) -> bool: return p.job_pref == "build").size()
-	var building: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size()
-	var detail: String = "공사 %d · 뒤지기 %d · 지도에서 캐는 채집 %d" % [building, _t.search_orders.size(), _t.gatherers()]
-	var build_minus := func() -> void:
-		book.remove_builder()
-		scene._refresh()
-	var build_plus := func() -> void:
-		if not book.add_builder():
-			scene._prompt.text = "건축으로 돌릴 쉬는 하인이 없어요. (하인 상태창에서 일을 바꿀 수 있어요)"
-		scene._refresh()
-	_job_row("건축 %d" % builders, detail, Callable(), build_minus, build_plus, builders == 0, false)
-	for b in _t.buildings:
-		var data: BuildingData = TerritoryLogic.building_data(b.id)
-		var kind: String = data.slot_kind()
-		if kind == "":
-			continue
-		var uid: int = b.uid
-		var sent: int = book.sent_to(uid).size()
-		var cap: int = data.slots(kind)
-		var warn: bool = b.days_left == 0 and (not _t.has_owner(b) if kind == "owner" else book.seated(uid).is_empty())
-		var open := func() -> void: scene._focus_building(uid)
-		var minus := func() -> void:
-			book.unseat_last(uid)
-			scene._refresh()
-		var plus := func() -> void:
-			if not book.seat_best(_t.by_uid(uid)):
-				scene._prompt.text = "앉힐 쉬는 하인이 없어요. (하인 상태창에서 일을 바꿀 수 있어요)"
-			scene._refresh()
-		_job_row("%s %s %d/%d%s" % [data.display_name, ResidentBook.JOB_TEXT[kind], sent, cap, " ⚠" if warn else ""], "짓는 중" if b.days_left > 0 else "",
-			open, minus, plus, sent == 0, sent >= cap)
-	var reasons: Dictionary = {"none": 0, "no_seat": 0, "rest": 0}
-	for p in book.people:
-		var r: String = book.idle_reason(p)
-		if r != "":
-			reasons[r] += 1
-	var idle: int = reasons.none + reasons.no_seat + reasons.rest
-	var parts: PackedStringArray = []
-	for key: String in ["none", "no_seat", "rest"]:
-		if reasons[key] > 0:
-			parts.append("%s %d" % [{"none": "일 없음", "no_seat": "칸 없음", "rest": "지침 · 빈혈"}[key], reasons[key]])
-	var line := Label.new()
-	line.text = "쉬는 중 %d%s" % [idle, "  (%s)" % " · ".join(parts) if not parts.is_empty() else ""]
-	line.add_theme_font_size_override("font_size", 11)
-	line.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if reasons.none + reasons.no_seat > 0 else DIM)
-	_jobs_box.add_child(line)
+	var values: Dictionary = {"suspicion": _t.suspicion, "fatigue": book.average_fatigue(), "satiety": book.average_satiety()}
+	for key: String in _state_cells:
+		var cell: Dictionary = _state_cells[key]
+		var v: int = int(values[key])
+		cell.value.text = "%s %d" % [cell.title, v]
+		var color: Color
+		match key:
+			"suspicion":
+				color = GOOD if v < 30 else (WARN if v <= 50 else BAD)
+			"fatigue":
+				color = GOOD if v < 30 else (WARN if v < 50 else BAD)
+			_:
+				color = GOOD if v >= 50 else (WARN if v >= 30 else BAD)
+		cell.value.add_theme_color_override("font_color", color)
+		match key:
+			"suspicion":
+				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n100이 되면 「공공연한 비밀」" % v
+			"fatigue":
+				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 하인 목록" % [v, "\n".join(book.worst_three("fatigue"))]
+			_:
+				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n07:00 · 18:00 하인 급식소에서 먹으면 오름\n%s\n누르면 포만감 낮은 순 하인 목록" % [v, "\n".join(book.worst_three("satiety"))]
 
 
-## 일자리 목록 한 줄: 이름(누르면 그 건물로) · 작은 설명 · [−][+]
-func _job_row(title: String, detail: String, on_open: Callable, on_minus: Callable, on_plus: Callable, minus_off: bool, plus_off: bool) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-	var name := Button.new()
-	name.text = title
-	name.flat = true
-	name.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	name.focus_mode = Control.FOCUS_NONE
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.add_theme_font_size_override("font_size", 11)
-	name.tooltip_text = detail if detail != "" else title
-	if on_open.is_valid():
-		name.pressed.connect(on_open)
-	else:
-		name.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(name)
-	if detail != "":
-		var small := Label.new()
-		small.text = detail
-		small.add_theme_font_size_override("font_size", 10)
-		small.add_theme_color_override("font_color", DIM)
-		row.add_child(small)
-	for k in 2:
-		var button := Button.new()
-		button.text = "−" if k == 0 else "+"
-		button.custom_minimum_size = Vector2(20, 18)
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 11)
-		button.disabled = scene._day_done or (minus_off if k == 0 else plus_off)
-		button.pressed.connect(on_minus if k == 0 else on_plus)
-		row.add_child(button)
-	_jobs_box.add_child(row)
+## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 하인 목록, 의심은 툴팁만)
+func _state_cell(parent: Container, key: String) -> void:
+	var button := Button.new()
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override("font_size", 11)
+	button.custom_minimum_size = Vector2(0, 16)
+	if key != "suspicion":
+		button.pressed.connect(func() -> void: scene._open_residents(key))
+	parent.add_child(button)
+	_state_cells[key] = {"panel": button, "value": button, "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
 
-
-# ── 부품 ──────────────────────────────────────────────
 
 func _all_buildings() -> Array[BuildingData]:
 	return TerritoryLogic.buildable_list(3)
