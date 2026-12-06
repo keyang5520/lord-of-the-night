@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_cavko"]
+
+[resource]
+script = ExtResource("1_cavko")
+id = "hovel"
+display_name = "움막"
+cost_wood = 4
+effect_text = "어른 2 · 아이 1. 잠 회복 −5/시간. 기분 −2 「비가 샘」 (C-020)"
+proto = true
+category = "housing"
+beds = 2
+cribs = 1
+rooms = 1
+tooltip = PackedStringArray("어른 2명 · 아이 1명", "잠 회복 −5/시간", "기분 −2 「비가 샘」 · 제일 쌈")
+night_bonuses = PackedStringArray()

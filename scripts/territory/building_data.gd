@@ -51,6 +51,10 @@ extends Resource
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0
+## 집 (residents.md 8장, C-020): 어른 정원 · 아이 상한 (방마다) · 방 수. beds > 0이면 집
+@export var beds: int = 0
+@export var cribs: int = 0
+@export var rooms: int = 0
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []
 ## 영지에 지을 수 있는 수 (0 = 제한 없음, C-014 피의 목욕탕 1채)

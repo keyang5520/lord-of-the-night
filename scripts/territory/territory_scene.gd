@@ -1175,7 +1175,7 @@ func _refresh_side() -> void:
 			_smithy_section()
 		if b.id == "blood_vault" and b.days_left == 0:
 			_donation_section()
-		if b.id == "house" and b.days_left == 0:
+		if _t.is_home(b):
 			_house_section(b)
 		if b.id == "blood_rose_garden" and b.days_left == 0:
 			var reason: String = _t.rose_potion_block_reason()
@@ -1242,29 +1242,31 @@ func _after_instant() -> void:
 	if uid == 0:
 		return
 	var b: Dictionary = _t.by_uid(uid)
-	if b.is_empty() or not (b.id == "house" or TerritoryLogic.building_data(b.id).slot_kind() != ""):
+	if b.is_empty() or not (_t.is_home(b) or TerritoryLogic.building_data(b.id).slot_kind() != ""):
 		return
 	_set_mode(Mode.SELECT)
 	_open_view("")
 	_selected_uid = uid
-	if b.id == "house":
+	if _t.is_home(b):
 		_prompt.text = "세바스: 새 집입니다. 누굴 들일까요?"
 	else:
 		_prompt.text = "%s 완공! 누가 일할까요? (빈 칸 「+」)" % TerritoryLogic.building_data(b.id).display_name
 
 
 func _home_name(uid: int) -> String:
-	return "성" if uid == 0 else "주거지 #%d" % uid
+	return "집 없음" if uid == 0 else "%s #%d" % [TerritoryLogic.building_data(String(_t.by_uid(uid).get("id", "house"))).display_name, uid]
 
 
-## 주거지 창 (C-005 4장): 자리 효과 · 사는 사람(내보내기) · 들이기(기분 미리보기)
+## 집 창 (C-005 4장 · residents.md 8장): 자리 효과 · 사는 사람 (성별 · 내보내기) · 들이기 (기분 미리보기)
 func _house_section(b: Dictionary) -> void:
 	var book: ResidentBook = _t.book
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	_side_label("자리: " + book.place_text(b.uid), 12)
 	var living: Array[Dictionary] = book.residents_of(b.uid)
-	_side_label("사는 하인 %d/%d" % [living.size(), TerritoryLogic.HOUSE_CAPACITY], 14)
+	_side_label("사는 사람 %d/%d (어른) · 아이 %d명까지%s · 잠 회복 −%d/시간" % [living.size(), data.beds, data.cribs, " (방마다)" if data.rooms > 1 else "",
+		int(_t.rules.sleep_recovery.get(b.id, _t.rules.sleep_rough))], 14)
 	var circles := HFlowContainer.new()
-	for i in TerritoryLogic.HOUSE_CAPACITY:
+	for i in data.beds:
 		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(30, 30)
 		slot.focus_mode = Control.FOCUS_NONE
@@ -1273,7 +1275,8 @@ func _house_section(b: Dictionary) -> void:
 			var p: Dictionary = living[i]
 			slot.icon = PixelArt.servant(p.id)
 			slot.expand_icon = true
-			slot.tooltip_text = "%s · 기분 %d" % [p.name, book.mood(p)]
+			slot.text = ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "")
+			slot.tooltip_text = "%s (%s) · 기분 %d · 피로 %d" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"), book.mood(p), int(p.fatigue)]
 			var key: String = "p:%d" % p.id
 			slot.pressed.connect(func() -> void: _select_person(key))
 		else:
@@ -1287,14 +1290,14 @@ func _house_section(b: Dictionary) -> void:
 	for p in living:
 		var out := Button.new()
 		out.text = "%s 내보내기" % p.name
-		out.tooltip_text = "성으로 (성 이웃: 기분 %+d · 공포 +%d)" % [_t.rules.mood_values.castle, _t.rules.castle_fear]
+		out.tooltip_text = "집 없이 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d 「바닥에서 잠」)" % [_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 		out.disabled = _day_done
 		out.pressed.connect(func() -> void:
 			book.set_home(p, 0)
 			_refresh())
 		row.add_child(out)
 	_side.add_child(row)
-	if living.size() >= TerritoryLogic.HOUSE_CAPACITY:
+	if living.size() >= data.beds:
 		return
 	_side_label("들이기", 13)
 	var others := VBoxContainer.new()
@@ -1575,7 +1578,7 @@ func _workshop_view() -> void:
 func _castle_view() -> void:
 	var castle: CastleLogic = _t.castle
 	_side_label("성", 20)
-	_side_label("도망쳐 와 차지한 빈 성 (4×4). 하인 %d명이 살 수 있어요. 성에 사는 하인은 뱀파이어 이웃이라 공포 +%d." % [TerritoryLogic.CASTLE_CAPACITY, _t.rules.castle_fear], 13)
+	_side_label("도망쳐 와 차지한 빈 성 (4×4). 하인은 성 안에서 자지 않아요 — 집이 없으면 성문 앞에서 노숙 (뱀파이어 이웃이라 공포 +%d)." % _t.rules.castle_fear, 13)
 	_search_button("cellar")
 	var cellar: PackedStringArray = []
 	for res: String in Logistics.STORED:
@@ -2265,11 +2268,19 @@ func _build_ui() -> void:
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle.add_theme_constant_override("separation", 8)
 	root.add_child(middle)
+	# 왼쪽 줄은 길어져도 아래 도구 바를 밀지 않게 잘라 냄 (넘치면 아래가 가려짐, 휠은 지도로)
+	var left_clip := ScrollContainer.new()
+	left_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_clip.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_clip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	left_clip.custom_minimum_size = Vector2(320, 0)
+	left_clip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_child(left_clip)
 	var left := VBoxContainer.new()
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.custom_minimum_size = Vector2(320, 0)
 	left.add_theme_constant_override("separation", 6)
-	middle.add_child(left)
+	left_clip.add_child(left)
 	_todo_panel = overlay_panel()
 	_todo_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(_todo_panel)

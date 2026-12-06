@@ -49,8 +49,6 @@ const TODO_PATH: String = "res://data/territory/todos.tres"
 const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "iron": "철", "food": "식량"}
 
 ## 성이 처음부터 품는 하인 수 (주거지가 없을 때도 시작 하인이 살 곳, 임시값). 주거지 1채 10명
-const CASTLE_CAPACITY: int = 20
-const HOUSE_CAPACITY: int = 10
 
 var map: TerritoryMapData
 var rules: TerritoryRules
@@ -340,9 +338,18 @@ func blood_cap() -> int:
 	return rules.blood_cap_base + rules.blood_cap_per_bank * count_built("blood_vault")
 
 
-## 주거지 수용량 (성 + 주거지 10씩)
+## 영지 수용 = 다 지은 집마다 어른 정원의 합 (residents.md 8장, C-020: 예전 성 20 + 주거지 10씩을 바꿈)
 func housing() -> int:
-	return CASTLE_CAPACITY + HOUSE_CAPACITY * count_built("house")
+	var total: int = 0
+	for b in buildings:
+		if is_home(b):
+			total += building_data(b.id).beds
+	return total
+
+
+## 다 지은 집인가 (움막 · 오두막 · 공동 숙소 · 큰 집)
+func is_home(b: Dictionary) -> bool:
+	return b.days_left == 0 and building_data(b.id).beds > 0
 
 
 ## 하루 식량 필요량: 하인 0.5 (대식가 ×1.5) · 인간 동료 1 · 포로 0.5. 혈족·구울은 피를 먹음. 하인 급식소가 줄여 줌
@@ -1913,7 +1920,7 @@ func warnings() -> Array[Dictionary]:
 		list.append(cost)
 	var homeless: Array[Dictionary] = book.homeless()
 	if not homeless.is_empty():
-		list.append({"id": "homeless", "text": "집 없는 하인 → 주거지 짓기", "count": homeless.size(), "targets": [{"kind": "residents", "filter": "homeless"}]})
+		list.append({"id": "homeless", "text": "집 없는 하인 (노숙) → 집 짓기", "count": homeless.size(), "targets": [{"kind": "residents", "filter": "homeless"}]})
 	var neighbors: Array = book.people.filter(func(p: Dictionary) -> bool:
 		return p.home_pref >= 0 and book.near_castle(p) and book.home_options(p).any(func(uid: int) -> bool: return uid != p.home))
 	if not neighbors.is_empty():

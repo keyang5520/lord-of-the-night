@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_r0psp"]
+
+[resource]
+script = ExtResource("1_r0psp")
+id = "dormitory"
+display_name = "공동 숙소"
+size = Vector2i(3, 3)
+cost_wood = 20
+cost_stone = 6
+effect_text = "어른 8 · 아이 없음. 잠 회복 −5/시간. 기분 −3 「코 고는 소리」 (C-020)"
+proto = true
+category = "housing"
+beds = 8
+rooms = 1
+tooltip = PackedStringArray("어른 8명 (아이는 안 생김)", "잠 회복 −5/시간", "기분 −3 「코 고는 소리」")
+night_bonuses = PackedStringArray()

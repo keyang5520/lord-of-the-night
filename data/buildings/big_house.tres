@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_7a2ir"]
+
+[resource]
+script = ExtResource("1_7a2ir")
+id = "big_house"
+display_name = "큰 집"
+size = Vector2i(3, 3)
+cost_wood = 20
+cost_stone = 15
+build_seconds = 20
+unlock_stage = 2
+effect_text = "방 2개 × 어른 2 · 방마다 아이 2. 잠 회복 −7/시간 (C-020)"
+category = "housing"
+beds = 4
+cribs = 4
+rooms = 2
+tooltip = PackedStringArray("방 2개 × 어른 2명 · 방마다 아이 2명", "잠 회복 −7/시간", "방마다 남녀 한 쌍이면 아이")
+night_bonuses = PackedStringArray()

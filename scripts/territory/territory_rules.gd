@@ -102,9 +102,10 @@ extends Resource
 @export var rest_tired: int = 50
 @export var rest_stop: int = 80
 @export var eff_tired: float = -0.2
-## 잠 회복 (시간당): 집 건물 id → 값 (주거지 = 오두막). 성 아랫마을 움막 (성 20자리, C-020 ④까지) · 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름 −1 더
-@export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "cottage": 7, "dormitory": 5, "big_house": 7}
-@export var sleep_castle_hut: int = 5
+## 잠 회복 (시간당): 집 건물 id → 값 (house = 오두막). 집이 없으면 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름 −1 더
+@export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "dormitory": 5, "big_house": 7}
+## 집 종류 기분 (residents.md 4장): 움막 「비가 샘」 −2 · 공동 숙소 「코 고는 소리」 −3
+@export var home_mood: Dictionary = {"hovel": ["비가 샘", -2], "dormitory": ["코 고는 소리", -3]}
 @export var sleep_rough: int = 3
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함

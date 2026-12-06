@@ -555,8 +555,7 @@ func _deposit(key: String, amount: int) -> bool:
 			territory.food += amount * territory.rules.food_per_meat
 			territory.add_food_kind("meat", amount * territory.rules.food_per_meat)
 		"residents":
-			var room: int = maxi(territory.housing() - territory.residents, 0)
-			territory.book.add_new(mini(amount, room), "rescued")
+			territory.book.add_new(amount, "rescued")  # 집이 없어도 옴 → 노숙 (C-020)
 		"exp":
 			return false
 		_:

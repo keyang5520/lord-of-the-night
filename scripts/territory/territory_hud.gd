@@ -314,10 +314,10 @@ func _refresh_people() -> void:
 	_people_rows[0].tooltip_text = "하인 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 하인 목록" % _mood_top3()
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
-	_people_rows[1].text = "수용 %d · 빈자리 %d · 집없음 %d" % [room, maxi(room - _t.residents, 0), homeless]
+	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d" % [room, maxi(room - (_t.residents - homeless), 0), homeless]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
-	_people_rows[1].tooltip_text = "성 %d자리 + 주거지 %d곳 × %d. 빈자리가 있으면 행복할 때 이주민이 옴\n누르면 집 없는 하인만" % [
-		TerritoryLogic.CASTLE_CAPACITY, _t.count_built("house"), TerritoryLogic.HOUSE_CAPACITY]
+	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 하인만" % [
+		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 4종 + 쉬는 중 = 하인 수 (residents.md 7-1, C-020). 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "owner": 0, "idle": 0}
 	for p in book.people:

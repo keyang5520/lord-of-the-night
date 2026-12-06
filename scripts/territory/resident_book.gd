@@ -193,14 +193,14 @@ func _pick_weighted(weights: Dictionary) -> String:
 
 # ── 집·일자리 (residents.md 7장) ──────────────────────
 
-## 성 / 주거지 빈자리: 집이 없거나 무너진 하인, 성에 사는 하인을 주거지 빈자리로 (성 가까이는 기분 −3).
-## 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장). 그 집이 없어지면(철거) 다시 자동
+## 집 빈자리 (residents.md 8장, C-020): 집이 없거나 무너진 하인을 빈자리로 (어른 정원만큼). 자리가 없으면 집 없음 → 노숙.
+## 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장). 그 집이 없어지면(철거) 다시 자동. home_pref −1 = 「내보내기」 (집 없이)
 func assign_homes() -> void:
 	var t: TerritoryLogic = _terr()
 	var free: Dictionary = {}
 	for b in t.buildings:
-		if b.id == "house" and b.days_left == 0:
-			free[b.uid] = t.HOUSE_CAPACITY
+		if t.is_home(b):
+			free[b.uid] = TerritoryLogic.building_data(b.id).beds
 	for p in people:
 		var pref: int = int(p.get("home_pref", 0))
 		if pref > 0 and not free.has(pref):
@@ -224,10 +224,9 @@ func assign_homes() -> void:
 				break
 
 
-## 집 없는 하인: 성(20자리)을 넘쳐서 성에 얹혀 사는 하인 (screens.md ⑧-1 ①)
+## 집 없는 하인 (screens.md ⑧-1 ①): 성문 앞에서 노숙 (C-020: 예전 성 아랫마을 움막 20자리는 없앰)
 func homeless() -> Array[Dictionary]:
-	var in_castle: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.home == 0)
-	return in_castle.slice(TerritoryLogic.CASTLE_CAPACITY)
+	return people.filter(func(p: Dictionary) -> bool: return p.home == 0)
 
 
 ## 다른 주거지로 옮기기 (알현 「다툼」): 빈자리가 있는 다음 집, 없으면 성. 옮긴 곳 uid
@@ -239,12 +238,12 @@ func move_home(p: Dictionary) -> int:
 	return next
 
 
-## 들어갈 수 있는 주거지 uid (빈자리 있음, 지금 사는 집 포함)
+## 들어갈 수 있는 집 uid (빈자리 있음, 지금 사는 집 포함)
 func home_options(p: Dictionary = {}) -> Array[int]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[int] = []
 	for b in t.buildings:
-		if b.id == "house" and b.days_left == 0 and (residents_of(b.uid).size() < t.HOUSE_CAPACITY or p.get("home", -9) == b.uid):
+		if t.is_home(b) and (residents_of(b.uid).size() < TerritoryLogic.building_data(b.id).beds or p.get("home", -9) == b.uid):
 			list.append(b.uid)
 	return list
 
@@ -253,7 +252,7 @@ func residents_of(uid: int) -> Array[Dictionary]:
 	return people.filter(func(o: Dictionary) -> bool: return o.home == uid)
 
 
-## 집을 직접 정함 (C-005 4장): 주거지 uid 또는 0 = 성. 새벽 자동 배정이 덮어쓰지 않음. 자리가 없으면 false
+## 집을 직접 정함 (C-005 4장): 집 uid 또는 0 = 집 없이 (노숙). 새벽 자동 배정이 덮어쓰지 않음. 자리가 없으면 false
 func set_home(p: Dictionary, uid: int) -> bool:
 	if uid != 0 and not home_options(p).has(uid):
 		return false
@@ -564,6 +563,10 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "광장이 가까움", "value": v.plaza})
 	if not t.nearest_built("gallows", home, r.gallows_radius).is_empty():
 		list.append({"text": "교수대가 보임", "value": v.gallows})
+	if p.home != 0:  # 집 종류 (C-020): 움막 「비가 샘」 · 공동 숙소 「코 고는 소리」
+		var kind: Array = r.home_mood.get(String(t.by_uid(p.home).get("id", "")), [])
+		if not kind.is_empty():
+			list.append({"text": String(kind[0]), "value": int(kind[1])})
 	if near_castle(p):
 		list.append({"text": "뱀파이어 이웃 (성 가까이)", "value": v.castle})
 		if has_trait(p, "pious"):
@@ -1047,19 +1050,17 @@ func collapse(p: Dictionary) -> void:
 	_write_log(p, "collapsed")
 
 
-## 이 하인이 오늘 밤 노숙하나 (집 없음: 성 아랫마을 움막 20자리도 넘침, C-020 ④에서 움막을 없애면 집 없는 하인 전부)
+## 이 하인이 오늘 밤 노숙하나 (집 없음, C-020)
 func sleeps_rough(p: Dictionary) -> bool:
-	return p.home == 0 and homeless().any(func(o: Dictionary) -> bool: return o.id == p.id)
+	return p.home == 0
 
 
-## 잠 회복 (시간당): 집마다 (주거지 = 오두막 −7) · 성 아랫마을 움막 −5 · 노숙 −3, 게으름 −1 더
+## 잠 회복 (시간당): 집마다 (오두막 −7 · 움막 · 공동 숙소 −5 · 큰 집 −7) · 노숙 −3, 게으름 −1 더
 func sleep_rate(p: Dictionary, rough: bool = false) -> int:
 	var r: TerritoryRules = _rules()
-	var rate: int = r.sleep_castle_hut
-	if rough or sleeps_rough(p):
-		rate = r.sleep_rough
-	elif p.home != 0:
-		rate = int(r.sleep_recovery.get(String(_terr().by_uid(p.home).get("id", "")), r.sleep_castle_hut))
+	var rate: int = r.sleep_rough
+	if not rough and p.home != 0:
+		rate = int(r.sleep_recovery.get(String(_terr().by_uid(p.home).get("id", "")), r.sleep_rough))
 	return rate + (r.sleep_lazy if has_trait(p, "lazy") else 0)
 
 

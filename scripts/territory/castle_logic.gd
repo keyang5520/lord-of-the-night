@@ -431,7 +431,7 @@ func answer_petition(index: int, choice: String) -> String:
 				text = "마늘은 금지입니다. %s는 몰래 한 쪽을 베개 밑에 넣었다는 소문입니다." % p.name
 		"migrant":
 			if a:
-				var room: int = mini(2, t.housing() - t.residents)
+				var room: int = 2  # 집이 없어도 옴 → 노숙 (C-020)
 				for person in book.add_new(maxi(room, 0), "migrant"):
 					person.family.append(p.id)
 					p.family.append(person.id)

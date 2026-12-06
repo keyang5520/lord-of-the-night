@@ -242,32 +242,32 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
 	_check(scene._prompt.text.begins_with("빈 땅") and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 + 안내 말풍선 (%s)" % scene._prompt.text)
 
-	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「주거지」
+	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「오두막」
 	print("[도구 바]")
 	await _click(_rect(hud._group_buttons.housing).get_center())
 	await process_frame
 	_check(hud.popup.visible and _rect(hud.popup).end.y <= hud._group_buttons.housing.global_position.y, "「주거」 → 도구 바 위로 목록이 펼쳐짐 (%s)" % _rect(hud.popup))
-	var house_button: Button = _find_button(hud.popup, "주거지")
+	var house_button: Button = _find_button(hud.popup, "오두막")
 	await _click(_rect(house_button).get_center())
-	_check(scene._mode == 1 and scene._build_id == "house" and not hud.popup.visible, "목록 「주거지」 클릭 → 짓기 모드")
+	_check(scene._mode == 1 and scene._build_id == "house" and not hud.popup.visible, "목록 「오두막」 클릭 → 짓기 모드")
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
-	_check(scene._t.buildings.size() == 1 and scene._t.buildings[0].days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 주거지 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
+	_check(scene._t.buildings.size() == 1 and scene._t.buildings[0].days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	await _key(KEY_ESCAPE)
 	scene._minute += 180  # 낮 시계 3시간: 건축 하인이 성에서 재료를 날라 옴
 	scene._run_hours()
-	_check(scene._t.buildings[0].days_left == 0, "3시간 뒤: 건축 하인이 재료 10개를 다 날라 주거지 완공")
-	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 주거지")), "사건 기록에 「완공: 주거지」")
+	_check(scene._t.buildings[0].days_left == 0, "3시간 뒤: 건축 하인이 재료 10개를 다 날라 오두막 완공")
+	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
-	_check(scene._mode == 0 and scene._selected_uid == scene._t.buildings[0].uid and scene._prompt.text.contains("누굴 들일까요"), "주거지 창이 바로 열림 (세바스: 누굴 들일까요?)")
+	_check(scene._mode == 0 and scene._selected_uid == scene._t.buildings[0].uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
 	var greta: Dictionary = scene._t.book.people[1]
 	var kick: Button = _find_button(scene._side, "그레타 내보내기")
-	_check(kick != null, "주거지 창: 자동으로 들어온 그레타 → 「내보내기」")
+	_check(kick != null, "오두막 창: 자동으로 들어온 그레타 → 「내보내기」")
 	if kick != null:
 		await _press(kick)
-		_check(greta.home == 0 and greta.home_pref == -1, "내보내기 → 성 (직접 정함)")
+		_check(greta.home == 0 and greta.home_pref == -1, "내보내기 → 집 없음 · 노숙 (직접 정함)")
 	await process_frame
-	var take_in: Button = _find_button(scene._side, "그레타 (지금 성)")
+	var take_in: Button = _find_button(scene._side, "그레타 (지금 집 없음)")
 	_check(take_in != null and take_in.text.contains("기분"), "「들이기」 목록에 그레타 + 기분 미리보기 (%s)" % (take_in.text if take_in != null else "없음"))
 	if take_in != null:
 		await _press(take_in)
@@ -275,7 +275,7 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
 	_check(scene._selected_uid == scene._t.buildings[0].uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
-	# 가려진 뒤쪽 고르기 (C-008 2장): 앞(아래 줄) 주거지 그림이 뒤 주거지의 아래 줄을 덮음
+	# 가려진 뒤쪽 고르기 (C-008 2장): 앞(아래 줄) 오두막 그림이 뒤 오두막의 아래 줄을 덮음
 	print("[가려진 뒤쪽 고르기]")
 	var back: Dictionary = scene._t.buildings[0]  # (12, 7) 2×2
 	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "house", "pos": back.pos + Vector2i(0, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
@@ -284,14 +284,14 @@ func _run() -> void:
 	scene._selected_uid = 0
 	scene._refresh()
 	await process_frame
-	var under: Vector2 = _cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 1.85))  # 뒤 주거지 바닥 맨 아래 줄
+	var under: Vector2 = _cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 1.85))  # 뒤 오두막 바닥 맨 아래 줄
 	var covering: Array = grid.sprites.filter(func(s: Dictionary) -> bool: return s.cell == front.pos and (s.rect as Rect2).has_point(under - grid.global_position))
-	_check(not covering.is_empty(), "앞 주거지 그림이 뒤 주거지 아래 줄을 덮음")
+	_check(not covering.is_empty(), "앞 오두막 그림이 뒤 오두막 아래 줄을 덮음")
 	await _click(under)
-	_check(scene._selected_uid == back.uid, "덮인 자리를 눌러도 커서 아래 바닥 칸의 건물(뒤 주거지)이 골라짐")
+	_check(scene._selected_uid == back.uid, "덮인 자리를 눌러도 커서 아래 바닥 칸의 건물(뒤 오두막)이 골라짐")
 	await process_frame
 	await _click(_cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 0.5)))
-	_check(scene._selected_uid == back.uid, "뒤 주거지 윗부분 클릭 → 뒤 주거지")
+	_check(scene._selected_uid == back.uid, "뒤 오두막 윗부분 클릭 → 뒤 오두막")
 	var above_castle: Vector2 = _cell(grid, Vector2(10.0, 7.6))  # 성 바로 위 빈 땅 (성 그림이 위로 솟아 덮음)
 	_check(scene._t.building_at(_o + Vector2i(10, 7)).is_empty() and scene._t.ground(_o + Vector2i(10, 7)) != "C", "성 위 칸은 빈 땅")
 	await _click(above_castle)
