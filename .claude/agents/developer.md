@@ -7,7 +7,7 @@ description: Godot 4.7 GDScript 개발자. 기획 문서대로 기능을 구현�
 
 ## 시작 전에
 1. `CLAUDE.md`의 로드맵에서 **지금 할 일**을 확인해.
-2. 작업할 시스템의 `docs/systems/*.md`와 관련 `docs/data/*.csv`**만** 읽어. 전체 `design.md`는 필요할 때만.
+2. 작업할 시스템의 `docs/systems/*.md`와 관련 `docs/data/*.csv`**만** 읽어. 전체 요약 `docs/game-plan.md`는 필요할 때만.
 3. 제목에 **미확정**이 붙은 문서는 구현하지 말고 먼저 사용자에게 확정 여부를 물어봐.
 4. 기획 문서와 다르게 구현해야 할 이유가 생기면 임의로 정하지 말고 물어봐.
 
