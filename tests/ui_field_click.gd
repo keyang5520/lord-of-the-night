@@ -36,6 +36,7 @@ func _run() -> void:
 	_check(inside, "HUD(시계·얻은 것·파티·능력 버튼·안내)가 모두 화면 안")
 
 	var before: Vector2i = gs.field.player
+	var start_min: int = gs.field.minutes  # 첫 밤은 22:00 출발 (C-020) → 240분에서 시작
 	var target: Vector2i = before + Vector2i(0, -3)
 	var screen: Vector2 = field.get_viewport().get_canvas_transform() * field._to_screen(target)
 	var e := InputEventMouseButton.new()
@@ -46,7 +47,7 @@ func _run() -> void:
 	root.push_input(e)
 	await create_timer(1.5).timeout
 	_check(gs.field.player == target, "땅 클릭 → 그 칸까지 걸어감 (%s → %s)" % [before, gs.field.player])
-	_check(gs.field.minutes >= 1 and gs.field.minutes <= 3, "실시간 시계: 1.5초 동안 1~2분 (%d분)" % gs.field.minutes)
+	_check(gs.field.minutes - start_min >= 1 and gs.field.minutes - start_min <= 3, "실시간 시계: 1.5초 동안 1~2분 (%d분)" % (gs.field.minutes - start_min))
 	await _test_smooth_walk(gs, field)
 
 	gs.delete_save()

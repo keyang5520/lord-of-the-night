@@ -124,6 +124,8 @@ var _witch: WitchPanel
 ## 22:00 취침 종 (C-020): 「모두 재우기」 창 (떠 있어도 시계는 흐름)
 var _bell: PanelContainer
 var _bell_text: Label
+## 성문 면접 · 의심 사건 · 감찰 창 (C-020)
+var _first_ui: FirstDaysUi
 
 
 func _ready() -> void:
@@ -134,6 +136,7 @@ func _ready() -> void:
 	_t = _run.territory
 	_minute = TerritoryHud.DAY_START + _t.minute
 	_t.day = _run.territory_day()
+	_t.gate.offers = _run.plan.interview_offers()  # 성문 면접으로 오는 동료 (볼크 2일 · 마르타 3일, C-020 ⑥)
 	_run.sync_companions_to_territory()
 	if not _run.prologue:
 		_t.castle.open_market()  # 장날이면 상인 행렬 (merchant.md)
@@ -141,6 +144,7 @@ func _ready() -> void:
 	_t.book.assign_jobs()
 	_lord_draw = Vector2(_t.lord_at()) + Vector2(0.5, 0.5)
 	_build_ui()
+	_first_ui = FirstDaysUi.new(self, _t)
 	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds
 	_lord_step_now = _lord_step_seconds
 	_sun_minute = _t.minute
@@ -151,10 +155,12 @@ func _ready() -> void:
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
-	if _run.prologue and _run.quiet_day == 1 and _t.minute == 0 and _t.buildings.is_empty():
+	if _run.prologue and _run.quiet_day == 1 and _t.minute == 0 and _t.buildings.is_empty() and _t.gate.gate_day != _t.day:
 		_show_opening()
 	elif _run.dawn_pending:
 		_show_dawn_report()
+	elif _t.gate.pending() and (_t.minute == 0 or not _t.gate.applicants.is_empty()):
+		_show_gate()
 
 
 # ── 낮 시계 (screens.md ⑧-1 ③, controls.md 1-1) ─────
@@ -166,6 +172,13 @@ func _process(delta: float) -> void:
 	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0:
 		_minute += delta * _speed
 		_run_hours()
+		if not _report_box.visible:  # 3일 18:00 감찰 · 낮 의심 사건 (C-020 ⑩ ⑧) — 창이 뜨면 시계가 멈춤
+			if _t.secret.inspection_due():
+				_first_ui.show_inspection()
+			else:
+				var due: Dictionary = _t.secret.due_event()
+				if not due.is_empty():
+					_first_ui.show_secret_event(due)
 		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 22:00 취침 종 → 안 재우면 02:00 쓰러짐 (residents.md 7-2)
 			if _minute >= bed_minute() and not _bell.visible:
 				_show_bell()
@@ -597,6 +610,12 @@ func _start_day() -> void:
 		var guide := Label.new()
 		if _run.is_quiet_day():
 			guide.text = "세바스: 오늘은 여기까지입니다. 손님이 다녀가실 때까지는 조용히 지내시죠. (사냥 문은 %d일 밤에 열립니다)" % _run.next_night_day()
+			# 다음 날 면접의 복선 (companion-roster.md) · 2일 보고 끝 포탈 깜빡임 (act1-tutorial.md 2일 6)
+			match _run.territory_day():
+				1:
+					guide.text += "\n세바스: 국경 쪽에서 제국이 대장장이들을 징집한답니다. 도망치는 사람도 있겠지요."
+				2:
+					guide.text += "\n세바스: 하인 급식소 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
 		else:
 			guide.text = "세바스: 밤이 깊었습니다, 주인님. 저 문이 오늘 처음 빛납니다. 배를 채우고 오시죠. (성 옆 포탈을 누르세요)"
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -630,14 +649,43 @@ func _show_opening() -> void:
 		label.text = line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
-	# 감찰 소식 + 첫 결정 (day-play.md 12장 · 12-3, C-020): 텃밭 / 벌목장 / 낚시터 중 하나를 골라 자리를 직접 놓음
+	# 감찰 소식 → 성문 면접 → 첫 결정 (day-play.md 12장 · 12-3, C-020)
 	for line in ["세바스: 나쁜 소식입니다. 이 땅은 제국 국경 장부에 '빈 성'으로 올라 있습니다. 사흘 뒤 감찰관이 확인하러 옵니다. 평범한 귀족의 영지처럼 보여야 합니다. 아주 평범한.",
-			"세바스: 무엇부터 하시겠습니까?"]:
+			"세바스: 마침 성문에 일자리를 찾는 사람들이 와 있습니다. 평범한 영지에는 평범한 백성이 필요하지요."]:
 		var say := Label.new()
 		say.text = line
 		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		say.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(say)
+	var go := Button.new()
+	go.text = "성문 면접 ▶ (오늘 지원자 %d명)" % _t.gate.applicant_count(_t.day)
+	go.pressed.connect(_show_gate)
+	_report_box.add_child(go)
+	_report_box.visible = true
+
+
+## 성문 면접 (screens.md ⑲, C-020 ⑥): 새벽 보고 · 오프닝 다음. 끝나면 1일은 첫 결정, 아니면 알현
+func _show_gate() -> void:
+	_run.dawn_pending = false
+	_first_ui.show_gate(_after_gate)
+
+
+func _after_gate() -> void:
+	if _run.prologue and _t.day == 1 and _t.buildings.is_empty():
+		_show_first_choice()
+	else:
+		_show_audience()
+
+
+## 1일 첫 결정 (day-play.md 12-3): 텃밭 / 벌목장 / 낚시터 중 하나를 골라 자리를 직접 놓음
+func _show_first_choice() -> void:
+	for child in _report_box.get_children():
+		child.queue_free()
+	var ask := Label.new()
+	ask.text = "세바스: 사람은 모였습니다. 무엇부터 하시겠습니까?"
+	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ask.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+	_report_box.add_child(ask)
 	var choices := HBoxContainer.new()
 	choices.add_theme_constant_override("separation", 8)
 	for pair: Array in [["garden", "텃밭 — 곡식 (먹이기)"], ["lumber_yard", "벌목장 — 나무 (짓기)"], ["fishing_hut", "낚시터 — 생선 (물가에만)"]]:
@@ -831,10 +879,13 @@ func _show_dawn_report() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
 	var ok := Button.new()
-	ok.text = "알현 시간 ▶" if not _t.castle.make_petitions().is_empty() else "영지 설계 ▶"
+	ok.text = "성문 면접 ▶" if _t.gate.pending() else ("알현 시간 ▶" if not _t.castle.make_petitions().is_empty() else "영지 설계 ▶")
 	ok.pressed.connect(func() -> void:
 		_run.dawn_pending = false
-		_show_audience())
+		if _t.gate.pending():
+			_show_gate()
+		else:
+			_show_audience())
 	_report_box.add_child(ok)
 	_report_box.visible = true
 
@@ -979,6 +1030,8 @@ func _refresh_todos() -> void:
 	var left: int = _t.todos_left()
 	_todo_toggle.text = "%s 오늘 할 일 · 목표%s" % ["▾" if open else "▸", " (%d)" % left if left > 0 and not _day_done else ""]
 	_todo_box.visible = open
+	if _first_ui != null and not _day_done:  # 감찰 체크리스트 (처음 3일, day-play.md 12-1)
+		_first_ui.add_checklist(_todo_box)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""
 	if hint != "":  # 0일 세바스 안내 (act1-tutorial.md)
 		var guide := Label.new()

@@ -287,8 +287,10 @@ func _test_dawn() -> void:
 func _test_field_run() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
-	_check(run.is_field() and run.tonight_party().size() == 1 and run.inventory.get("potion_small") == 3, "1일 밤: 영주 혼자 (볼크는 숲길 끝에서 찾음), 포션 3")
+	_check(run.is_field() and run.tonight_party().size() == 1 and run.inventory.get("potion_small") == 3, "면접에서 동료를 안 받았으면 첫 밤은 영주 혼자, 포션 3")
 	run.night_index = 3
+	run.recruit("blacksmith")  # 2 · 3일 성문 면접에서 받았다고 침 (C-020 ⑥)
+	run.recruit("cook")
 	var party: Array[UnitData] = run.tonight_party()
 	_check(party.size() == 5, "4일 밤: 5인 파티")
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "bandit_archer", "wolf"], 6, FieldLogic.Initiative.AMBUSH)

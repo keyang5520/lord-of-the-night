@@ -6,12 +6,14 @@
 script = ExtResource("1_s")
 title = "1막 1단계: 검은 숲 (1~3일 낮만, 3일 감찰 뒤 3~10일 밤, 필드)"
 field_map = "res://data/field/black_forest.tres"
-party_by_night = PackedStringArray("lord|blacksmith", "lord|blacksmith|hunter", "lord|blacksmith|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer")
+party_by_night = PackedStringArray("lord|blacksmith|cook", "lord|blacksmith|cook|hunter", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer")
 regions = "black_forest:검은 숲:1|fields:들판·마을 유적:9|mine:광산·요새:17"
 territory_map = "res://data/territory/home_256.tres"
 opening_lines = PackedStringArray("불타는 옛 성. 은빛 갑옷의 제국 사냥꾼 기사단이 성문을 부순다.", "세바스: \"주인님, 짐은 다 챙겼습니다. 성은… 못 챙겼습니다.\"", "도망치는 길에 사냥꾼 짐꾼 둘을 사로잡아 마차에 싣는다. 한스와 그레타.", "국경 너머 안개 낀 숲, 주인 없는 빈 성. 문은 열려 있고 먼지만 가득하다.", "세바스: \"전 주인은 이사를 가신 듯합니다. 아주 오래전에, 아주 급하게.\"", "— 해가 뜬다. 주인님이 관에 드신 동안 세바스가 영지를 손본다. (오른쪽 위 할 일 목록을 따라가 보세요)")
-recruits = "blacksmith:3:lost_0"
+recruits = ""
+interview_recruits = "blacksmith:2|cook:3"
 start_items = "potion_small:3|blood_pouch:1"
+first_night_late_minutes = 240
 night_days = PackedInt32Array(3, 4, 5, 6, 7, 8, 9, 10)
 night_encounters = PackedStringArray("", "", "", "", "", "", "", "")
 boss_nights = PackedInt32Array(10)

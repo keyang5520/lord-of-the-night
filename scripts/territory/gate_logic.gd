@@ -1,0 +1,289 @@
+class_name GateLogic
+extends RefCounted
+## 성문 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기(일 · 집을 고름) / 돌려보내기.
+## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
+## 지원자: {kind: normal · suspicious · companion, person: 하인 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
+##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion}
+
+const TABLE_PATH: String = "res://data/territory/gate.tres"
+## 솜씨 → 추천 일 (주인은 주인 없는 건물이 있을 때만, 없으면 식량)
+const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "hunt": "food", "cook": "owner", "smith": "build"}
+
+## 오늘 남은 지원자 (앞에서부터 한 명씩)
+var applicants: Array[Dictionary] = []
+## 면접을 연 날 (-1 = 아직). 그날 다시 열면 남은 지원자 그대로
+var gate_day: int = -1
+var total_today: int = 0
+var accepted_today: int = 0
+## 면접으로 오는 동료 {유닛 id: 날} — 런이 정함 (RunPlan.interview_recruits). 화면이 들어올 때마다 넣어 줌, 저장 안 함
+var offers: Dictionary = {}
+## 이미 카드로 나온 동료 (다시 안 나옴)
+var offered: Array[String] = []
+## 돌려보낸 동료가 다시 오는 날 {유닛 id: 날} (companion-roster.md: 볼크는 4일 면접에 다시 옴)
+var retry: Dictionary = {}
+## 받은 동료 → 화면이 런에 넘김 (take_joined)
+var joined: Array[String] = []
+var table: GateTable
+var _t: WeakRef
+
+
+func _init(territory: TerritoryLogic) -> void:
+	_t = weakref(territory)
+	table = load(TABLE_PATH)
+
+
+func _terr() -> TerritoryLogic:
+	return _t.get_ref()
+
+
+func _pick(list: Array) -> String:
+	return String(list[_terr().rng.randi_range(0, list.size() - 1)]) if not list.is_empty() else ""
+
+
+# ── 열기 ──────────────────────────────────────────────
+
+## 오늘 면접을 아직 안 끝냄 (열지 않았거나 지원자가 남음)
+func pending() -> bool:
+	var t: TerritoryLogic = _terr()
+	return gate_day != t.day or not applicants.is_empty()
+
+
+## 오늘 지원자 수 (동료 · 수상한 지원자 빼고): 1~3일 4 · 6 · 8, 4일부터 2~4 (+ 기분 평균 60↑ +1) + 감찰 결과 (통과 뒤 +2 · 저녁 식사 뒤 −2)
+func applicant_count(day: int) -> int:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	var n: int = 0
+	if day >= 1 and day <= r.gate_applicants.size():
+		n = r.gate_applicants[day - 1]
+	else:
+		n = t.rng.randi_range(r.gate_applicants_min, r.gate_applicants_max)
+		if t.happiness >= r.gate_happy_at:
+			n += r.gate_happy_bonus
+	n += t.secret.applicant_change(day)
+	return maxi(n, 0)
+
+
+## 오늘 면접을 엶 (하루 한 번 지원자를 만듦). 지원자 목록
+func open_today() -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	if gate_day == t.day:
+		return applicants
+	gate_day = t.day
+	applicants.clear()
+	accepted_today = 0
+	var n: int = applicant_count(t.day)
+	var genders: Array = []
+	if t.day == 1:  # 1일은 남 2 · 여 2 (residents.md 9장)
+		genders = ["m", "m", "f", "f"]
+		for i in range(genders.size() - 1, 0, -1):
+			var j: int = t.rng.randi_range(0, i)
+			var tmp: Variant = genders[i]
+			genders[i] = genders[j]
+			genders[j] = tmp
+	for i in n:
+		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
+	var r: TerritoryRules = t.rules
+	if t.day >= r.suspicious_from_day and not t.secret.open_secret and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
+		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
+	for unit_id: String in offers:
+		if companion_due(unit_id):
+			offered.append(unit_id)
+			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
+	total_today = applicants.size()
+	return applicants
+
+
+## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 하인 급식소를 지은 다음 날 면접)
+func companion_due(unit_id: String) -> bool:
+	var t: TerritoryLogic = _terr()
+	if offered.has(unit_id) or not offers.has(unit_id):
+		return false
+	if t.day < int(retry.get(unit_id, offers[unit_id])):
+		return false
+	var needs: String = String(Dictionary(table.companions.get(unit_id, {})).get("needs", ""))
+	return needs == "" or t.count_built(needs) > 0
+
+
+func _make_normal(gender: String) -> Dictionary:
+	var special: Dictionary = {"gender": gender} if gender != "" else {}
+	var p: Dictionary = _terr().book.make("migrant", "human", special)
+	return {"kind": "normal", "person": p, "unit": "", "sus_id": "", "title": "", "quote": _pick(table.quotes.get(top_skill(p), [])),
+		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0}
+
+
+func _make_suspicious(data: Dictionary) -> Dictionary:
+	var p: Dictionary = _terr().book.make("migrant")
+	var trait_id: String = String(data.get("trait", ""))
+	if trait_id != "" and not p.traits.has(trait_id):
+		if p.traits.is_empty():
+			p.traits.append(trait_id)
+		else:
+			p.traits[0] = trait_id
+	var skill: String = top_skill(p)
+	p.skills[skill] = maxi(int(p.skills[skill]), int(data.get("stars", 1)))
+	return {"kind": "suspicious", "person": p, "unit": "", "sus_id": String(data.id), "title": String(data.get("title", "")), "quote": String(data.get("quote", "")),
+		"whisper": String(data.get("whisper", "")), "tip": String(data.get("tip", "")), "suspicion": int(data.get("suspicion", 0))}
+
+
+func _make_companion(unit_id: String) -> Dictionary:
+	var data: Dictionary = table.companions.get(unit_id, {})
+	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)
+	return {"kind": "companion", "person": {}, "unit": unit_id, "sus_id": "", "title": String(data.get("name", unit.display_name if unit != null else unit_id)),
+		"quote": String(data.get("quote", "")), "whisper": String(data.get("whisper", "")), "tip": String(data.get("tip", "동료로 합류")), "suspicion": 0}
+
+
+# ── 카드에 보이는 것 ──────────────────────────────────
+
+## 가장 높은 솜씨 id (같으면 앞의 것)
+static func top_skill(p: Dictionary) -> String:
+	var best: String = ""
+	for key: String in p.get("skills", {}):
+		if best == "" or int(p.skills[key]) > int(p.skills[best]):
+			best = key
+	return best
+
+
+## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 건축
+func recommended_job(a: Dictionary) -> String:
+	if a.kind == "companion":
+		return ""
+	var job: String = JOB_FOR_SKILL.get(top_skill(a.person), "build")
+	if job == "owner" and seat_for("owner") == 0:
+		job = "food"
+	return job
+
+
+## 이 일에 앉을 빈 칸이 있는 건물 uid (주인은 주인 없는 건물 먼저). 없으면 0 (채집 = 지도에서 캠 · 식량 = 과일 덤불 · 주인 = 칸 없음)
+func seat_for(kind: String) -> int:
+	if not ["gather", "food", "owner"].has(kind):
+		return 0
+	var t: TerritoryLogic = _terr()
+	var best: int = 0
+	for b in t.buildings:
+		var data: BuildingData = TerritoryLogic.building_data(b.id)
+		if b.days_left != 0 or data.slot_kind() != kind or t.book.free_seats(b) <= 0:
+			continue
+		if kind == "owner" and not t.has_owner(b):
+			return b.uid
+		if best == 0:
+			best = b.uid
+	return best
+
+
+## 그 일을 고르면 앉을 곳 한 줄: "하인 급식소 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
+func seat_text(kind: String) -> String:
+	var uid: int = seat_for(kind)
+	if uid != 0:
+		return TerritoryLogic.building_data(_terr().by_uid(uid).id).display_name
+	return {"build": "건설 현장", "gather": "칸 없음 — 지도에서 캠", "food": "칸 없음 — 과일 덤불", "owner": "빈 주인 칸 없음 (쉬는 중)"}.get(kind, "")
+
+
+## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 아이가 생길 수 있는 방 하나짜리 집에 반대 성별 어른이 혼자 삶
+func home_choices(a: Dictionary) -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var list: Array[Dictionary] = []
+	if a.kind == "companion":
+		return list
+	for b in t.buildings:
+		if not t.is_home(b):
+			continue
+		var data: BuildingData = TerritoryLogic.building_data(b.id)
+		var living: Array[Dictionary] = t.book.residents_of(b.uid)
+		if living.size() >= data.beds:
+			continue
+		var heart: bool = data.cribs > 0 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
+		var text: String = "%s (%d/%d)" % [data.display_name, living.size(), data.beds]
+		if heart:
+			text += " ♥ %s" % living[0].name
+		elif not living.is_empty():
+			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
+		list.append({"uid": b.uid, "text": text, "heart": heart})
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.heart and not y.heart)
+	return list
+
+
+## 기본으로 골라 둘 집: ♥ 먼저, 없으면 빈자리 첫 집, 없으면 0 (집 없이)
+func default_home(a: Dictionary) -> int:
+	var list: Array[Dictionary] = home_choices(a)
+	return int(list[0].uid) if not list.is_empty() else 0
+
+
+# ── 받기 · 돌려보내기 ─────────────────────────────────
+
+## index번째 지원자를 받음: 일 (JOBS 중 하나 또는 "") · 집 uid (0 = 집 없이). 결과 문장
+func accept(index: int, job: String, home_uid: int) -> String:
+	var t: TerritoryLogic = _terr()
+	if index < 0 or index >= applicants.size():
+		return ""
+	var a: Dictionary = applicants[index]
+	applicants.remove_at(index)
+	accepted_today += 1
+	if a.kind == "companion":
+		joined.append(String(a.unit))
+		return "%s 동료로 합류했습니다." % BattleTypes.josa(String(a.title), "이", "가")
+	var had_room: bool = not home_choices(a).is_empty()
+	var p: Dictionary = t.book.add(a.person)
+	if home_uid != 0 or had_room:  # 빈자리가 있는데 「집 없이」를 골랐으면 그대로 노숙 (집을 지어도 안 옮김, 상태창에서 바꿈)
+		t.book.set_home(p, home_uid)
+	t.book.set_job(p, job, seat_for(job))
+	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), ResidentBook.JOB_TEXT.get(job, job),
+		t.book.place_text_short(p)]
+	if int(a.suspicion) > 0:
+		t.secret.add(int(a.suspicion))
+		line += " 의심 +%d" % int(a.suspicion)
+	if a.sus_id == "clerk":
+		line += " — " + t.secret.give_clerk_hint()
+	return line
+
+
+## index번째 지원자를 돌려보냄 (다시 안 옴). 동료는 이틀 뒤 면접에 다시 옴 (볼크 2일 → 4일)
+func reject(index: int) -> String:
+	if index < 0 or index >= applicants.size():
+		return ""
+	var a: Dictionary = applicants[index]
+	applicants.remove_at(index)
+	if a.kind == "companion":
+		offered.erase(a.unit)
+		retry[a.unit] = _terr().day + _terr().rules.gate_companion_retry_days
+		return "%s 돌려보냈습니다. (%d일 면접에 다시 온답니다)" % [BattleTypes.josa(String(a.title), "을", "를"), int(retry[a.unit])]
+	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
+
+
+## 남은 일반 지원자를 모두 돌려보냄 (동료는 남김)
+func reject_rest() -> void:
+	applicants = applicants.filter(func(a: Dictionary) -> bool: return a.kind == "companion")
+
+
+## 받은 동료 id (한 번만)
+func take_joined() -> Array[String]:
+	var list: Array[String] = joined.duplicate()
+	joined.clear()
+	return list
+
+
+# ── 저장 ──────────────────────────────────────────────
+
+func to_dict() -> Dictionary:
+	return {"applicants": applicants.duplicate(true), "gate_day": gate_day, "total_today": total_today, "accepted_today": accepted_today,
+		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate()}
+
+
+func load_dict(d: Dictionary) -> void:
+	var book: ResidentBook = _terr().book
+	applicants.clear()
+	for raw: Dictionary in d.get("applicants", []):
+		var a: Dictionary = raw.duplicate(true)
+		a.person = book.normalize_person(a.person) if not Dictionary(a.get("person", {})).is_empty() else {}
+		a.suspicion = int(a.get("suspicion", 0))
+		for key in ["kind", "unit", "sus_id", "title", "quote", "whisper", "tip"]:
+			a[key] = String(a.get(key, ""))
+		applicants.append(a)
+	gate_day = int(d.get("gate_day", -1))
+	total_today = int(d.get("total_today", 0))
+	accepted_today = int(d.get("accepted_today", 0))
+	for id in d.get("offered", []):
+		offered.append(String(id))
+	for id in d.get("joined", []):
+		joined.append(String(id))
+	for key: String in d.get("retry", {}):
+		retry[key] = int(d.retry[key])

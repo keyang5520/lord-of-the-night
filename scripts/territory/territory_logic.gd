@@ -88,7 +88,7 @@ const FOOD_KIND_TEXT: Dictionary = {"grain": "곡식", "fruit": "과일", "fish"
 var food_mix: Dictionary = {}
 ## 오늘 끼니 (07:00 · 18:00): 먹은 끼니 수 · 거른 사람이 있던 끼니 수 · 먹은 식량 · 끼니 식량 소수 누적 · 마지막 끼니의 종류 수
 var meals_today: int = 0
-## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 C-020 ⑧ — 지금은 화면 표시와 저장만
+## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
 ## 처음 3일 잠금을 쓰나 (C-020: 필드 런 새 게임만 켬, 로직 테스트 · 옛 저장은 끔)
 var first_days: bool = false
@@ -103,6 +103,9 @@ var last_meal_kinds: int = 0
 var book: ResidentBook
 ## 성의 일: 지하 감옥 · 알현 · 장날 · 피의 서약 (dungeon.md, audience.md, merchant.md, thralls.md)
 var castle: CastleLogic
+## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 성문 면접 (C-020 ⑥)
+var secret: SecretLogic
+var gate: GateLogic
 ## 하인 수 (설정하면 이주민을 만들거나 기분 나쁜 순으로 내보냄 — 테스트·밤 구출용)
 var residents: int:
 	get:
@@ -203,6 +206,8 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	items = rules.start_items.duplicate()
 	book = ResidentBook.new(self)
 	castle = CastleLogic.new(self)
+	secret = SecretLogic.new(self)
+	gate = GateLogic.new(self)
 	book.start_population(rules.start_residents)
 	book.assign_jobs()
 
@@ -1287,18 +1292,14 @@ func advance_day() -> Array[String]:
 	castle.daily(fed, report)
 	if count_on("blood_chapel") > 0:
 		_chapel_mass(report)
-	# 4. 하인: 다툼·떠남·쓰러짐, 그다음 이주 (행복 = 기분 평균)
+	# 4. 하인: 다툼·떠남·쓰러짐. 새 사람은 늘 아침 성문 면접으로 (C-020 ⑥: 예전 매일 이주민 +2는 없앰)
 	book.end_of_day(report)
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
 			report.append("굶주림을 못 견딘 %s가 떠났습니다." % ", ".join(names))
-	elif happiness >= rules.migrate_happiness and residents < housing():
-		var arriving: int = mini(rules.migrate_per_day, housing() - residents)
-		var list: Array[Dictionary] = book.add_new(arriving, "migrant")
-		report.append("이주민 %s 찾아왔습니다." % BattleTypes.josa(", ".join(list.map(func(p: Dictionary) -> String: return p.name)), "이", "가"))
-	elif residents >= housing():
-		report.append("살 곳이 없어 이주민이 돌아갔습니다. (주거지가 필요합니다)")
+	# 5. 의심: 성 가까이 사는 하인 · 하루 감소 · 소문 (C-020 ⑧)
+	secret.daily(report)
 	book.assign_homes()
 	report.append("하인 %d명 · 행복 %d · 공포 %d" % [residents, happiness, fear])
 	# 6. 피로
@@ -1483,6 +1484,7 @@ func start_day() -> Array[String]:
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과) · 7일 된 아이가 어른으로
 	lines.append_array(castle.take_lines())
 	lines.append_array(book.grow_children())
+	secret.morning(lines)  # 3일 아침 30명 칭찬 · 오늘 의심 사건 (C-020 ⑧ ⑩)
 	_pay_upkeep(lines)
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
 	#plan_battle_event(lines)  # 오늘 전투 사건 (C-017) — C-019: 영지 사건 전투 꺼 둠
@@ -1539,7 +1541,7 @@ func to_dict() -> Dictionary:
 	return {
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
-		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
+		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
 		"food_mix": food_mix.duplicate(), "suspicion": suspicion, "first_days": first_days, "bush_ripe_day": bush_ripe_day.duplicate(), "meals_today": meals_today, "meals_missed": meals_missed, "food_eaten_today": food_eaten_today, "meal_acc": meal_acc,
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
@@ -1569,6 +1571,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.book.people.clear()
 		t.book.start_population(int(d.get("residents", t.rules.start_residents)))
 	t.castle.load_dict(d.get("castle", {}))
+	t.secret.load_dict(d.get("secret", {}))
+	t.gate.load_dict(d.get("gate", {}))
 	for b: Dictionary in d.get("buildings", []):
 		t.buildings.append({"uid": int(b.uid), "id": b.id, "pos": Vector2i(int(b.x), int(b.y)), "days_left": mini(int(b.days_left), 1), "assigned": b.assigned,
 			"level": int(b.get("level", 1)), "upgrading": bool(b.get("upgrading", false)), "ruin": String(b.get("ruin", "")),
@@ -1791,6 +1795,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			var before: int = blood
 			blood = mini(blood + result.blood, blood_cap())
 			report.append("혈창고: 하인 %d명 헌혈, 피 +%d" % [result.count, blood - before])
+			secret.add(int(result.count) * rules.suspicion_donation)
 			if crit:
 				blood = mini(blood + 20, blood_cap())
 				report.append("대성공! 희귀 혈액형 (피 +20)")
@@ -1827,6 +1832,7 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 공포
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	report.append("%s: %s" % [label, building_data(b.id).display_name])
+	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "gallows" and not fear_applied.has(b.uid):
 		fear_applied[b.uid] = true
 		book.add_fear_all(10)
@@ -2061,10 +2067,11 @@ func _short_cost() -> Dictionary:
 func _todo_target(todo: Dictionary) -> Dictionary:
 	var arg: String = String(todo.get("arg", ""))
 	match String(todo.check):
-		"build":
-			if buildings.any(func(b: Dictionary) -> bool: return b.id == arg):
+		"build":  # 「a|b」 = 아무거나 · 「:n」 = n채 → 첫 건물 값으로 봄
+			var ids: PackedStringArray = arg.get_slice(":", 0).split("|", false)
+			if ids.is_empty() or buildings.any(func(b: Dictionary) -> bool: return ids.has(b.id)):
 				return {}
-			var data: BuildingData = building_data(arg)
+			var data: BuildingData = building_data(ids[0])
 			return {"name": data.display_name, "cost": data.cost()} if data != null else {}
 		"repair":
 			for r: Dictionary in map.ruins:
@@ -2510,7 +2517,7 @@ func start_battle_event(kind: String) -> Dictionary:
 
 
 func _make_battle_event(kind: String) -> Dictionary:
-	var gate: Vector2i = logistics.door(Logistics.CASTLE)
+	var gate_cell: Vector2i = logistics.door(Logistics.CASTLE)
 	var e: Dictionary = {"kind": kind, "deadline": minute + rules.battle_event_deadline, "level": battle_level(), "enemies": []}
 	match kind:
 		"rampage":
@@ -2519,7 +2526,7 @@ func _make_battle_event(kind: String) -> Dictionary:
 				return {}
 			for i in mini(mad.size(), 2):
 				e.enemies.append("starving_ghoul")
-			e.cell = gate + Vector2i(3, 2)
+			e.cell = gate_cell + Vector2i(3, 2)
 			e.text = "굶주린 구울 %s 날뛴다! (성문 옆)" % BattleTypes.josa(String(mad[0].name), "이", "가")
 		"jailbreak":
 			if castle.prisoners.is_empty():
@@ -2534,14 +2541,14 @@ func _make_battle_event(kind: String) -> Dictionary:
 						helper = q
 				e.helper = int(helper.id)
 				e.enemies.append("bandit")  # 도와준 하인 (도적 수치)
-			e.cell = gate + Vector2i(-3, 2)
+			e.cell = gate_cell + Vector2i(-3, 2)
 			e.text = "%s 감옥을 빠져나왔다!%s (성문 옆)" % [BattleTypes.josa(String(p.name), "이", "가"),
 				" 하인 %s 도왔다." % BattleTypes.josa(String(book.by_id(int(e.helper)).name), "이", "가") if e.has("helper") else ""]
 		"spy":
 			e.enemies = ["empire_scout", "bandit"]
 			var spots: Array = buildings.filter(func(b: Dictionary) -> bool: return b.days_left == 0)
 			var b: Dictionary = spots[rng.randi_range(0, spots.size() - 1)] if not spots.is_empty() else {}
-			e.cell = logistics.door(b.uid) if not b.is_empty() else gate + Vector2i(6, 6)
+			e.cell = logistics.door(b.uid) if not b.is_empty() else gate_cell + Vector2i(6, 6)
 			e.text = "사냥꾼 첩자가 영지를 엿본다! (%s 옆)" % (building_data(b.id).display_name if not b.is_empty() else "성 밖")
 		"wolves":
 			var farms: Array[Dictionary] = _wolf_farms()

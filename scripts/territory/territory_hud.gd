@@ -444,7 +444,7 @@ func _delta_text(key: String) -> String:
 
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
-	_day_label.text = "%d일 · %d단계 " % [_t.day, _t.stage]
+	_day_label.text = "%s%d일 · %d단계 " % [_t.secret.estate_name + " · " if _t.secret.estate_name != "" else "", _t.day, _t.stage]
 	var full: bool = _t.is_full_moon()
 	_moon.modulate = Color(1.0, 0.85, 0.35) if full else Color(0.6, 0.65, 0.8)
 	_moon.tooltip_text = "오늘은 보름 (피의 서약)" if full else "달: 보름까지 %d일" % (_t.rules.full_moon_every - _t.day % _t.rules.full_moon_every)
@@ -819,6 +819,8 @@ func _refresh_states() -> void:
 	var values: Dictionary = {"suspicion": _t.suspicion, "fatigue": book.average_fatigue(), "satiety": book.average_satiety()}
 	for key: String in _state_cells:
 		var cell: Dictionary = _state_cells[key]
+		if key == "suspicion":  # 공공연한 비밀이 되면 의심 칸은 사라짐 (residents.md 10장)
+			cell.panel.visible = not _t.secret.open_secret
 		var v: int = int(values[key])
 		cell.value.text = "%s %d" % [cell.title, v]
 		var color: Color
@@ -832,7 +834,7 @@ func _refresh_states() -> void:
 		cell.value.add_theme_color_override("font_color", color)
 		match key:
 			"suspicion":
-				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n100이 되면 「공공연한 비밀」" % v
+				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n오름: 성 가까이 집이 있는 하인 +1/일 · 의심 사건 · 수상한 지원자\n내림: 하루 −5 · 우물 처음 지음 −5\n100이 되면 「공공연한 비밀」" % v
 			"fatigue":
 				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 하인 목록" % [v, "\n".join(book.worst_three("fatigue"))]
 			_:

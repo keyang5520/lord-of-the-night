@@ -353,6 +353,58 @@ extends Resource
 	"well", "lumber_yard", "quarry", "timber_yard", "stone_store"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
+## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 성문 수리)
+@export var inspection_population: int = 20
+@export var inspection_housed: float = 0.5
+@export var inspection_suspicion: int = 50
+@export var inspection_fatigue: int = 50
+@export var inspection_satiety: int = 50
+## 통과 = 6칸 중 이만큼↑. 통과 금화 +100, 6칸 전부 +50 더. 3일 아침 영지민 30명↑ 금화 +50
+@export var inspection_pass: int = 5
+@export var inspection_gold: int = 100
+@export var inspection_perfect_gold: int = 50
+@export var crowd_population: int = 30
+@export var crowd_gold: int = 50
+## 실패: 저녁 식사 예 = 피 +20 · 의심 +30 / 아니오 = 의심 +15
+@export var dine_blood: int = 20
+@export var dine_suspicion: int = 30
+@export var refuse_suspicion: int = 15
+
+@export_group("성문 면접 (residents.md 9장, C-020)")
+## 지원자 수: 1 · 2 · 3일 4 · 6 · 8명, 4일부터 2~4명 (기분 평균 60↑이면 +1). 1일은 남 2 · 여 2
+@export var gate_applicants: PackedInt32Array = PackedInt32Array([4, 6, 8])
+@export var gate_applicants_min: int = 2
+@export var gate_applicants_max: int = 4
+@export var gate_happy_at: int = 60
+@export var gate_happy_bonus: int = 1
+## 감찰 통과 뒤 7일 +2 · 감찰관을 저녁 식사에 초대했으면 5일 −2 (감찰 다음 날부터)
+@export var gate_pass_bonus: int = 2
+@export var gate_pass_days: int = 7
+@export var gate_dine_penalty: int = 2
+@export var gate_dine_days: int = 5
+## 돌려보낸 동료(특별 지원자)는 이만큼 뒤 면접에 다시 옴 (볼크 2일 → 4일)
+@export var gate_companion_retry_days: int = 2
+## 수상한 지원자: 이 날부터 하루 이 확률로 한 명
+@export var suspicious_from_day: int = 2
+@export var suspicious_chance: float = 0.5
+
+@export_group("의심 (residents.md 10장, C-020)")
+## 하루 끝: 성 반경(castle_radius) 안 집에 사는 하인 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 (수리 · 새로) −5
+@export var suspicion_near_castle: int = 1
+@export var suspicion_decay: int = 5
+@export var suspicion_well: int = 5
+## 4일부터: 🦇 뱀파이어 건물 한 채마다 +5 · 교수대 +5 · 처형 +10 · 헌혈 한 번 +1
+@export var suspicion_vampire_building: int = 5
+@export var suspicion_gallows: int = 5
+@export var suspicion_execution: int = 10
+@export var suspicion_donation: int = 1
+## 의심 사건 (day-events.md 8장): 창문의 그림자는 이 날 고정, 그다음 날부터 하루 이 확률로 하나. 이 사이(06:00부터 분) 무작위 시각에 뜸
+@export var secret_window_day: int = 2
+@export var secret_event_chance: float = 0.5
+@export var secret_event_from: int = 120
+@export var secret_event_to: int = 600
+@export var secret_mirror_population: int = 15
+@export var secret_mirror_gold: int = 20
 
 @export_group("아이 (residents.md 8장, C-020)")
 ## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25

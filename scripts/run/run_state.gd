@@ -1320,7 +1320,11 @@ func reveal_intel(field: FieldLogic) -> int:
 
 ## 찾아야 합류하는 동료면, 찾았거나 그 밤이 지났을 때만 true (못 찾아도 새벽에 제 발로 옴)
 func has_joined(unit_id: String) -> bool:
-	if plan == null or plan.recruits == "" or recruited.has(unit_id):
+	if plan == null or recruited.has(unit_id):
+		return true
+	if plan.interview_offers().has(unit_id):  # 성문 면접에서 받아야 합류 (C-020 ⑥)
+		return false
+	if plan.recruits == "":
 		return true
 	for entry in plan.recruits.split("|", false):
 		if entry.get_slice(":", 0) == unit_id:

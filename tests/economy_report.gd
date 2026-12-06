@@ -46,6 +46,7 @@ func _init() -> void:
 	print("")
 	for s in SEEDS:
 		print("  판 %d 승급: %s" % [s, ", ".join(ups[s]) if not ups[s].is_empty() else "못 함"])
+	_first_three_report()
 	quit(0)
 
 
@@ -127,6 +128,13 @@ func _night_income(t: TerritoryLogic, d: int) -> void:
 
 func _design(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
+	# 성문 면접 (C-020 ⑥: 예전 매일 이주민 +2 대신): 빈자리가 있으면 받고, 없으면 돌려보냄
+	var list: Array[Dictionary] = t.gate.open_today()
+	while not list.is_empty():
+		if list[0].kind == "companion" or t.residents < t.housing():
+			t.gate.accept(0, t.gate.recommended_job(list[0]), t.gate.default_home(list[0]))
+		else:
+			t.gate.reject(0)
 	if t.day == 0:
 		# 튜토리얼대로: 벌목장 + 한스 채집 칸, 주거지 수리, 그레타 밤 근무
 		_build(t, "lumber_yard")
@@ -249,3 +257,93 @@ func _ring(center: Vector2i, r: int) -> Array[Vector2i]:
 		list.append(center + Vector2i(-r, i))
 		list.append(center + Vector2i(r, i))
 	return list
+
+
+# ── 처음 3일 (C-020 ⑪, day-play.md 12-4) ──────────────
+
+## 처음 3일 인구 곡선: 잘했을 때(짝 맞춘 오두막 · 수상한 지원자 거름 · 성문 수리) vs 대충(받기만 하고 공동 숙소)
+func _first_three_report() -> void:
+	print("")
+	print("처음 3일 (실제 로직, %d판). 영지민 = 어른 + 아이, 감찰 = 3일 18:00 체크리스트" % SEEDS)
+	print("  방식   1일 아침  2일 아침  3일 아침  3일 18:00   감찰 칸  못 채운 칸")
+	for careful: bool in [true, false]:
+		var sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+		var misses: Dictionary = {}
+		for s in SEEDS:
+			var r: Dictionary = _first_three(s, careful)
+			for i in 5:
+				sums[i] += float(r.values[i])
+			for id: String in r.missed:
+				misses[id] = int(misses.get(id, 0)) + 1
+		var miss_text: PackedStringArray = []
+		for id: String in misses:
+			miss_text.append("%s %d판" % [id, misses[id]])
+		print("  %s  %6.1f    %6.1f    %6.1f    %6.1f      %4.1f/6   %s" % ["잘함" if careful else "대충", sums[0] / SEEDS, sums[1] / SEEDS, sums[2] / SEEDS,
+			sums[3] / SEEDS, sums[4] / SEEDS, ", ".join(miss_text) if not miss_text.is_empty() else "없음"])
+	print("  목표: 잘하면 3일 26~30명 · 대충 해도 20명 근처 (day-play.md 12-4)")
+
+
+func _first_three(seed_value: int, careful: bool) -> Dictionary:
+	var t := TerritoryLogic.new(_m, _rules.duplicate())
+	t.rng.seed = seed_value
+	t.first_days = true
+	t.day = 1
+	t.slept_day = 1
+	t.gate.offers = {"blacksmith": 2, "cook": 3}
+	var values: Array = []
+	for d in [1, 2, 3]:
+		t.start_day()
+		values.append(t.book.population())
+		var list: Array[Dictionary] = t.gate.open_today()
+		while not list.is_empty():
+			var a: Dictionary = list[0]
+			if careful and a.kind == "suspicious":
+				t.gate.reject(0)
+			else:
+				t.gate.accept(0, t.gate.recommended_job(a), t.gate.default_home(a))
+		t.gate.take_joined()
+		_first_design(t, careful)
+		if d == 3:
+			t.work_until(t.rules.inspection_minute)
+			values.append(t.book.population())
+			var result: Dictionary = t.secret.inspect()
+			values.append(int(result.score))
+			var missed: Array[String] = []
+			for id: String in result.results:
+				if not result.results[id]:
+					missed.append(id)
+			return {"values": values, "missed": missed}
+		t.work_until(t.rules.work_end_minute / 2)
+		_first_design(t, careful)  # 낮 중간에 한 번 더 (재료가 들어온 만큼)
+		t.advance_day()
+	return {}
+
+
+## 처음 3일 설계: 벌목장 → 폐허 오두막 · 성문 수리 → 하인 급식소 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
+func _first_design(t: TerritoryLogic, careful: bool) -> void:
+	if _count(t, "lumber_yard") == 0:
+		_build(t, "lumber_yard")
+	for r: Dictionary in t.map.ruins:
+		if r.building in ["house", "castle_gate"] and not t.repaired_ruins.has(r.id) and t.can_pay(r.repair_cost):
+			t.repair(r.id)
+	if _count(t, "canteen") == 0:
+		_build(t, "canteen")
+	if _count(t, "garden") == 0:
+		_build(t, "garden")
+	var homeless: int = t.book.homeless().size()
+	var guard: int = 0
+	while homeless > 0 and guard < 8:
+		guard += 1
+		if not _build(t, "house" if careful else "dormitory"):
+			break
+		homeless -= 2 if careful else 8
+	_staff(t)
+	# 주인 칸 · 짝: 잘하면 홀로 사는 사람 옆에 반대 성별을 옮겨 줌
+	if careful:
+		var book: ResidentBook = t.book
+		for p in book.homeless():
+			for b in t.buildings:
+				if t.is_home(b) and b.days_left == 0 and TerritoryLogic.building_data(b.id).cribs > 0:
+					var living: Array[Dictionary] = book.residents_of(b.uid)
+					if living.size() == 1 and String(living[0].gender) != String(p.gender) and book.set_home(p, b.uid):
+						break

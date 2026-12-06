@@ -74,18 +74,23 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	_field = GameState.field
+	var fresh: bool = _field == null  # 이 밤을 막 시작함 (첫 밤은 minutes가 0이 아님, C-020)
 	if _field == null:
 		_field = FieldLogic.new(load(_run.plan.field_map), load("res://data/field/rules.tres"), _run.current_day())
 		_field.rng.randomize()
 		_field.collected_once = _run.collected_once.duplicate()
 		_run.reveal_intel(_field)
 		_field.recruit_points = _run.recruit_points()
+		if _run.night_index == 0:  # 첫 밤은 22:00 출발 (C-020 ⑩)
+			_field.minutes = _run.plan.first_night_late_minutes
+			if _field.minutes > 0:
+				_add_log.call_deferred("22:00 — 손님이 다녀간 첫 밤. 밤이 짧습니다.")
 		GameState.field = _field
 	_field.party_level = _run.party_level()
 	_run.depart()
 	_field.party_ids = _run.tonight_party_ids()
 	_field.attach_witch(_run.witch, _run.territory.stage if _run.territory != null else 1)
-	if _field.minutes == 0 and _field.flags.is_empty():
+	if fresh and _field.flags.is_empty():
 		_field.flags = _run.field_flags.duplicate()
 	_sun_hits_applied = _field.sun_hits
 	_field.message.connect(_add_log)
@@ -98,11 +103,11 @@ func _ready() -> void:
 	_camera = Camera2D.new()
 	add_child(_camera)
 	_camera.make_current()
-	_add_log("%d일 밤. %s" % [_run.current_day(), "성 입구(보라색 문)에서 E를 누르면 귀환" if _field.minutes == 0 else "필드로 돌아왔다."])
-	if _field.minutes == 0 and not _field.recruit_points.is_empty():
+	_add_log("%d일 밤. %s" % [_run.current_day(), "성 입구(보라색 문)에서 E를 누르면 귀환" if fresh else "필드로 돌아왔다."])
+	if fresh and not _field.recruit_points.is_empty():
 		_add_log("숲길 끝 모닥불(주황 점) 쪽에서 누가 덜덜 떠는 소리가 난다. 가서 조사해 보자.")
 	_refresh_hud()
-	if _field.minutes == 0 and not GameState.field_region_chosen:
+	if fresh and not GameState.field_region_chosen:
 		_show_region_choice()
 
 

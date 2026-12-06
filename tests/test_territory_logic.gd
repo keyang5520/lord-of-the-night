@@ -50,6 +50,10 @@ func _init() -> void:
 	_run("C-013: 시체 · 굶주린 구울 · 급식소의 비밀 · 창백", _test_gore)
 	_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)
 	_run("C-015: 배고픔 표정", _test_hunger_faces)
+	_run("C-020 ⑥: 성문 면접 (지원자 수 · 일 · 집 · ♥ · 수상한 지원자 · 동료 · 저장)", _test_gate)
+	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
+	_run("C-020 ⑩: 감찰 (체크리스트 · 판정 · 통과 · 실패 · 30명)", _test_inspection)
+	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -436,7 +440,7 @@ func _test_food_and_people() -> void:
 	_check(t.food == 100 - 9 and t.meals_today == 2 and t.meals_missed == 0, "하루 2끼 (07:00 · 18:00): 끼니마다 절반 → 식량 −9 (실제 %d)" % (100 - t.food))
 	_check(report.any(func(l: String) -> bool: return l.begins_with("아침 식사 (하인 급식소)")) and report.any(func(l: String) -> bool: return l.begins_with("저녁 식사")), "보고: 아침 · 저녁 식사")
 	_check(t.book.people.slice(0, 14).all(func(p: Dictionary) -> bool: return p.satiety >= 90), "급식소 끼니 +30 × 2, 깨어 있으면 시간당 −2 → 22:00에 90↑ (새로 온 이주민은 빼고)")
-	_check(t.residents == 16 and t.happiness >= 50, "행복(기분 평균) %d ≥ 50 → 이주민 +2" % t.happiness)
+	_check(t.residents == 14 and t.happiness >= 50, "행복(기분 평균) %d ≥ 50이어도 이주민이 저절로 안 옴 (사람은 성문 면접으로만, C-020 ⑥)" % t.happiness)
 	t.food = 0
 	var before: int = t.book.people[0].satiety
 	report = t.advance_day()
@@ -539,24 +543,29 @@ func _test_run_link() -> void:
 	_check(not run.prologue and run.current_day() == 3, "출발 → 3일 밤")
 	run.depart()
 	run.depart()
-	_check(run.tonight_party_ids() == ["lord"] and run.fatigue.is_empty(), "1일 밤은 영주 혼자 (볼크는 아직 숲에)")
-	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 1)
+	_check(run.tonight_party_ids() == ["lord"] and run.fatigue.is_empty(), "면접에서 안 받았으면 첫 밤은 영주 혼자 (볼크 · 마르타는 성문 면접으로, C-020 ⑥)")
+	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 3)
 	field.recruit_points = run.recruit_points()
+	_check(field.recruit_points.is_empty(), "필드 모닥불에 숨은 동료 없음 (볼크는 2일 성문 면접)")
+	t.gate.offers = run.plan.interview_offers()
+	t.day = 2
+	var list: Array[Dictionary] = t.gate.open_today()
+	var volk: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "companion" and a.unit == "blacksmith")
+	_check(volk >= 0, "2일 성문 면접에 볼크 (동료 카드)")
+	t.gate.accept(volk, "", 0)
+	for unit_id: String in t.gate.take_joined():
+		run.recruit(unit_id)
+	t.day = 1
+	_check(run.tonight_party_ids() == ["lord", "blacksmith"] and run.roster().has("blacksmith") and t.residents == 2,
+		"면접에서 받음 → 볼크 합류 (이 밤 파티에, 하인은 아님)")
 	field.party_ids = run.tonight_party_ids()
-	field.recruited.connect(run.recruit)
-	_check(field.recruit_points == {"lost_0": "blacksmith"}, "1일 밤 숲길 끝 모닥불(길 잃은 사람 자리)에 볼크")
-	field.player = Vector2i(30, 32)
-	field.facing = Vector2i(0, -1)
-	field.interact()
-	_check(run.tonight_party_ids() == ["lord", "blacksmith"] and field.party_ids.has("blacksmith") and run.roster().has("blacksmith") and not field.loot.has("residents"),
-		"모닥불 조사 → 볼크 합류 (이 밤 파티에 바로, 하인은 아님)")
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(joined_copy.recruited == ["blacksmith"], "저장: 합류한 동료")
 	var lonely := RunState.new(load("res://data/run/stage1_field.tres"))
 	lonely.start()
 	lonely.leave_territory()
 	lonely.rest_night()
-	_check(lonely.roster().has("blacksmith") and lonely.last_night.joined.size() == 1, "못 찾고 밤을 넘기면 새벽에 볼크가 찾아옴")
+	_check(not lonely.roster().has("blacksmith") and lonely.last_night.joined.is_empty(), "면접에서 안 받으면 볼크는 새벽에 찾아오지 않음")
 	field.loot = {"blood": 100, "gold": 30, "wood": 8, "stone": 2, "meat": 2, "hide": 1, "residents": 3, "potion_small": 1}
 	run.end_field_night(field)
 	_check(t.blood == 50 and t.gold == 90 and t.wood == 40 and t.stone == 40 and t.food == 30, "피(상한 50까지)·금화는 바로, 나무·돌·식량은 성 지하 창고가 꽉 차서 그대로 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d)" % [t.blood, t.gold, t.wood, t.stone, t.food])
@@ -2402,3 +2411,217 @@ func _test_witch_day() -> void:
 	_check(last.name == "저주 장신구" and run.witch_buy_block(last, false) == "구현 전", "밤의 벗: 저주 장신구 칸 (구현 전)")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	_check(Array(encounter.items).any(func(i: ItemData) -> bool: return i.id == "witch_heal"), "산 물약은 다음 전투 아이템에")
+
+
+## C-020 ⑥: 성문 면접 (residents.md 9장)
+func _test_gate() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	var list: Array[Dictionary] = t.gate.open_today()
+	_check(list.size() == 4 and list.all(func(a: Dictionary) -> bool: return a.kind == "normal"), "1일 지원자 4명 (동료 · 수상한 지원자 없음)")
+	_check(list.filter(func(a: Dictionary) -> bool: return a.person.gender == "m").size() == 2, "1일은 남 2 · 여 2")
+	_check(t.gate.pending() and t.residents == 2, "받기 전엔 하인 그대로 (지원자는 명단 밖)")
+	_check(t.gate.open_today() == list, "같은 날 다시 열면 남은 지원자 그대로")
+	var lumber := _put_building(t, "lumber_yard", Vector2i(0, 0))
+	var a: Dictionary = list[0]
+	a.person.skills = {"wood": 2}
+	_check(t.gate.recommended_job(a) == "gather" and t.gate.seat_for("gather") == lumber.uid, "나무 솜씨 → 채집 추천, 빈 벌목장 칸에 앉음")
+	_check(t.gate.home_choices(a).is_empty() and t.gate.default_home(a) == 0, "빈 집이 없으면 노숙")
+	var hut := _put_building(t, "hovel", Vector2i(0, 4))
+	_check(t.book.residents_of(hut.uid).size() == 2, "움막 (2명) 에 한스 · 그레타가 먼저 들어감")
+	var cottage := _put_building(t, "house", Vector2i(4, 0))
+	var p: Dictionary = a.person
+	_check(t.gate.accept(0, "gather", cottage.uid).contains("받았습니다") and t.residents == 3 and p.home == cottage.uid and p.job_pref == "gather"
+		and int(p.work_pref) == lumber.uid, "받기: 하인 +1 · 고른 집 · 고른 일(빈 칸)")
+	var b: Dictionary = list[0]
+	if b.person.gender == p.gender:
+		b.person.gender = "f" if p.gender == "m" else "m"
+	var choices: Array[Dictionary] = t.gate.home_choices(b)
+	_check(not choices.is_empty() and choices[0].uid == cottage.uid and choices[0].heart and t.gate.default_home(b) == cottage.uid,
+		"반대 성별이 혼자 사는 오두막은 ♥ (맨 앞 · 기본)")
+	var left: int = list.size()
+	_check(t.gate.reject(0).contains("돌려보냈습니다") and list.size() == left - 1 and t.residents == 3, "돌려보내기: 사라짐")
+	t.gate.accept(0, "", 0)
+	_check(t.book.people[-1].home == 0 and int(t.book.people[-1].home_pref) == -1, "빈자리가 있어도 「집 없이」 → 노숙 (그대로)")
+	t.gate.reject_rest()
+	_check(not t.gate.pending() and t.gate.accepted_today == 2, "다 끝남: 오늘 2명")
+	# 2일: 6명 + 볼크 (동료 카드, 못 돌려보냄)
+	t.gate.offers = {"blacksmith": 2, "cook": 3}
+	t.rules.suspicious_chance = 0.0
+	t.day = 2
+	list = t.gate.open_today()
+	var volk: int = list.find_custom(func(x: Dictionary) -> bool: return x.kind == "companion")
+	_check(list.size() == 7 and volk >= 0 and list[volk].unit == "blacksmith", "2일: 지원자 6 + 볼크")
+	_check(t.gate.companion_due("cook") == false, "마르타는 3일 · 하인 급식소가 있어야 옴")
+	# 저장: 남은 지원자 (하인 사전은 int로)
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.gate.applicants.size() == 7 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
+		and copy.gate.applicants.all(func(x: Dictionary) -> bool: return x.person.is_empty() or typeof(x.person.id) == TYPE_INT), "저장 → 불러오기: 남은 지원자 그대로")
+	_check(t.gate.accept(volk, "", 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
+	# 볼크를 돌려보내면 4일 면접에 다시 옴
+	var g := _flat()
+	g.gate.offers = {"blacksmith": 2}
+	g.day = 2
+	var gl: Array[Dictionary] = g.gate.open_today()
+	var vi: int = gl.find_custom(func(x: Dictionary) -> bool: return x.kind == "companion")
+	_check(g.gate.reject(vi).contains("4일"), "볼크를 돌려보냄 → 4일 면접에 다시 옴")
+	g.day = 3
+	var back3: bool = g.gate.open_today().any(func(x: Dictionary) -> bool: return x.kind == "companion")
+	g.day = 4
+	var back4: bool = g.gate.open_today().any(func(x: Dictionary) -> bool: return x.kind == "companion")
+	_check(not back3 and back4, "3일엔 없고 4일에 다시")
+	# 3일: 8명 + 마르타 + 수상한 지원자 (마늘 목걸이)
+	_put_building(t, "canteen", Vector2i(13, 0))
+	t.rules.suspicious_chance = 1.0
+	t.gate.table = t.gate.table.duplicate()
+	t.gate.table.suspicious = [t.gate.table.suspicious[0]]
+	t.day = 3
+	list = t.gate.open_today()
+	var sus: int = list.find_custom(func(x: Dictionary) -> bool: return x.kind == "suspicious")
+	_check(list.size() == 10 and sus >= 0 and t.book.has_trait(list[sus].person, "pious") and list[sus].person.skills.values().max() >= 2,
+		"3일: 지원자 8 + 마르타 + 수상한 지원자 (신앙심 깊음 · 솜씨 ★2)")
+	t.suspicion = 0
+	t.gate.accept(sus, "build", 0)
+	_check(t.suspicion == 5, "수상한 지원자를 받음 → 의심 +5")
+	# 4일부터 2~4명 (+ 감찰 통과 뒤 7일 +2)
+	t.day = 4
+	t.rules.suspicious_chance = 0.0
+	t.gate.offers = {}
+	var n: int = t.gate.applicant_count(4)
+	_check(n >= 2 and n <= 5, "4일부터 2~4명 (기분 60↑ +1) — %d" % n)
+	t.secret.inspection = {"day": 3, "results": {}, "score": 6, "passed": true, "perfect": true, "dine": ""}
+	_check(t.gate.applicant_count(10) >= 4 and t.secret.applicant_change(11) == 0, "감찰 통과 뒤 7일 +2, 그 뒤엔 없음")
+
+
+## C-020 ⑧: 의심 (residents.md 10장, day-events.md 8장)
+func _test_suspicion() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	var near := _put_building(t, "dormitory", Vector2i(13, 7))  # 성(8~11) 바로 옆
+	t.book.assign_homes()
+	_check(t.secret.near_castle_count() == 2, "성 반경 6칸 안 집에 사는 하인 2명")
+	t.suspicion = 20
+	var report: Array[String] = []
+	t.secret.daily(report)
+	_check(t.suspicion == 17 and report.any(func(l: String) -> bool: return l.begins_with("의심 17")) and report.any(func(l: String) -> bool: return l.begins_with("하인들 사이 소문")),
+		"하루 끝: +2 (성 옆 2명) −5 = 17 · 소문 한 줄")
+	var rumor0: Array = Array(t.secret.table.rumors[0])
+	_check(t.book.people.any(func(p: Dictionary) -> bool: return p.log.any(func(l: String) -> bool: return rumor0.any(func(r: String) -> bool: return l.contains(r)))), "의심 0~29 소문이 일지에")
+	for p in t.book.people:
+		t.book.set_home(p, 0)
+	report.clear()
+	t.secret.daily(report)
+	_check(t.suspicion == 12, "노숙은 성 이웃으로 안 셈 → −5만")
+	var well := _put_building(t, "well", Vector2i(0, 0))
+	t.secret.on_built(well, report)
+	t.secret.on_built(_put_building(t, "well", Vector2i(2, 0)), report)
+	_check(t.suspicion == 7 and t.secret.well_done, "우물 처음 −5 (두 번째는 없음)")
+	t.secret.on_built(_put_building(t, "gallows", Vector2i(4, 0)), report)
+	_check(t.suspicion == 12, "교수대 +5")
+	# 사건: 2일은 창문의 그림자
+	t.day = 2
+	var lines: Array[String] = []
+	t.secret.morning(lines)
+	_check(t.secret.event.get("id", "") == "window" and t.secret.due_event().is_empty(), "2일: 창문의 그림자 (정한 시각 전엔 안 뜸)")
+	t.minute = int(t.secret.event.minute)
+	var due: Dictionary = t.secret.due_event()
+	_check(due.get("id", "") == "window" and String(due.a) != "", "시각이 되면 뜸 (선택지 2개)")
+	t.secret.answer_event("a")
+	_check(t.suspicion == 17 and t.secret.due_event().is_empty(), "세바스에게 맡긴다 → 의심 +5, 한 번만")
+	t.secret.event = {"id": "mirror", "minute": 0, "person": 0, "done": false}
+	t.gold = 0
+	_check(t.secret.choice_block_reason("b") != "" and t.secret.answer_event("b") == "", "거울 사기는 금화 20")
+	t.gold = 50
+	t.secret.answer_event("b")
+	_check(t.gold == 30 and t.suspicion == 12, "거울을 걺: 금화 −20 · 의심 −5")
+	t.secret.event = {"id": "noise", "minute": 0, "person": 0, "done": false}
+	t.secret.answer_event("b")
+	_check(t.suspicion == 17 and t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("오르간 소리")), "오르간 연습: 의심 +5 · 기분 +2")
+	_check(t.secret.possible_events().has("window") and not t.secret.possible_events().has("mirror"), "거울 사건은 영지민 15명부터")
+	# 100 → 공공연한 비밀
+	t.suspicion = 98
+	t.secret.add(5)
+	_check(t.secret.open_secret and t.suspicion == 100 and t.book.people[0].log[-1].contains("밤형 인간"), "100 → 공공연한 비밀 (일지가 바뀜)")
+	t.secret.add(-50)
+	t.day = 5
+	t.secret.morning(lines)
+	_check(t.suspicion == 100 and t.secret.event.is_empty() and t.secret.due_event().is_empty(), "되돌릴 수 없음 · 의심 사건도 끝")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.secret.open_secret and copy.secret.well_done and copy.secret.counted.size() == 1, "저장 → 불러오기")
+
+
+## C-020 ⑩: 감찰 (day-play.md 12장)
+func _test_inspection() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 3
+	t.book.add_new(18, "migrant")
+	var rows: Array[Dictionary] = t.secret.checklist()
+	var ok: Dictionary = {}
+	for r in rows:
+		ok[r.id] = r.ok
+	_check(rows.size() == 6 and ok.population and not ok.housed and not ok.gate and ok.suspicion and ok.fatigue and ok.satiety,
+		"체크리스트 6칸: 영지민 20 ✔ · 집 ✖ · 성문 ✖ · 의심 ✔ · 피로 ✔ · 포만 ✔")
+	_check(t.secret.checklist_shown() and not t.secret.inspection_due(), "3일 18:00 전: 체크리스트만")
+	t.minute = t.rules.inspection_minute
+	_check(t.secret.inspection_due(), "3일 18:00: 감찰관 도착")
+	var blood: int = t.blood
+	var result: Dictionary = t.secret.inspect()
+	_check(result.score == 4 and not result.passed and result.dine == "pending" and not t.secret.inspection_due() and not t.secret.checklist_shown(), "4칸 → 실패, 저녁 식사를 물음")
+	var qs: Array[Dictionary] = t.secret.questions()
+	_check(qs.size() == 3 and qs[0].ok and not qs[2].ok and qs[2].answer.contains("리모델링"), "질문 3개: ✖인 칸은 궁색한 답")
+	t.secret.dine(true)
+	_check(t.blood == mini(blood + 20, t.blood_cap()) and t.suspicion == 30 and t.secret.applicant_change(4) == -2 and t.secret.applicant_change(9) == 0, "저녁 식사: 피 +20 · 의심 +30 · 5일 동안 면접 −2")
+	_check(t.secret.dine(false) == "", "한 번만")
+	# 통과: 집 · 성문까지 6칸
+	var p := _flat()
+	p.first_days = true
+	p.day = 3
+	p.book.add_new(18, "migrant")
+	for x in [0, 4, 13]:
+		_put_building(p, "dormitory", Vector2i(x, 0))
+	_put_building(p, "castle_gate", Vector2i(9, 13))
+	p.book.assign_homes()
+	var gold: int = p.gold
+	result = p.secret.inspect()
+	_check(result.passed and result.perfect and p.gold == gold + 150 and p.secret.applicant_change(4) == 2, "6칸 전부: 통과 · 금화 +100 +50 · 7일 면접 +2")
+	p.secret.set_estate_name("  안개골  ")
+	var copy := TerritoryLogic.from_dict(p.map, p.rules, JSON.parse_string(JSON.stringify(p.to_dict())))
+	_check(copy.secret.estate_name == "안개골" and copy.secret.inspection.passed and copy.secret.inspection.results.size() == 6, "영지 이름 · 결과 저장")
+	# 3일 아침 30명 → 금화 +50
+	var c := _flat()
+	c.first_days = true
+	c.day = 3
+	c.book.add_new(28, "migrant")
+	gold = c.gold
+	var lines: Array[String] = []
+	c.secret.morning(lines)
+	c.secret.morning(lines)
+	_check(c.gold == gold + 50 and lines.size() == 1, "3일 아침 영지민 30명↑: 금화 +50 (한 번)")
+
+
+## C-020 ⑪: 하루 흐름 — 피로 · 식사 · 주인 없음 · 출산이 감찰 체크리스트에 그대로
+func _test_first_day_needs() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	t.slept_day = 1  # 새 게임 1일 06:00 (전날 밤 없음)
+	t.food = 99
+	var cottage := _put_building(t, "house", Vector2i(0, 0))
+	var hall := _put_building(t, "canteen", Vector2i(13, 0))
+	t.book.assign_homes()
+	_check(not t.has_owner(hall) and t.work_status().any(func(w: Dictionary) -> bool: return w.id == "no_owner") and not t.canteen_serving(),
+		"주인 없는 하인 급식소: 「주인 없음」 · 밥을 안 줌 (찬 음식)")
+	t.work_until(t.rules.work_end_minute)
+	var hans: Dictionary = t.book.people[0]
+	_check(hans.fatigue >= 40 and hans.fatigue <= 50, "22:00까지 일하면 피로 약 +48 (%d)" % hans.fatigue)
+	_check(t.secret.checklist().filter(func(r: Dictionary) -> bool: return r.id == "satiety")[0].ok, "찬 음식 두 끼로도 포만감 평균 50↑")
+	t.advance_day()
+	var lines: Array[String] = t.start_day()
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.fatigue == 0) and t.book.children.size() == 1 and lines.any(func(l: String) -> bool: return l.contains("아기")),
+		"오두막에서 자면 피로 0 · 한스와 그레타의 아이 (영지민 %d)" % t.book.population())
+	_check(t.secret.housed_count() == 3, "아이는 부모 집 = 집 있음 (3/3)")
+	t.book.set_job(hans, "owner", hall.uid)
+	_check(t.canteen_serving(), "주인을 앉히면 밥을 줌")

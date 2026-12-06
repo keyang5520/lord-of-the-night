@@ -27,7 +27,8 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
 	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠",
-	"cold_bread": "식은 빵", "diet_ok": "먹을 만함", "feast": "잔칫상", "baby": "아이가 태어남"}
+	"cold_bread": "식은 빵", "diet_ok": "먹을 만함", "feast": "잔칫상", "baby": "아이가 태어남",
+	"big_rat": "쥐가 크다", "organ": "오르간 소리", "noble_taste": "귀족의 맛", "garlic_gone": "마늘 수프가 사라짐"}
 
 var people: Array[Dictionary] = []
 ## 아이 (residents.md 8-3, C-020): 하인 명단과 따로 (일 · 헌혈 · 세금 · 피로 없음). {id, name, gender, mother, father, born_day, satiety}.
@@ -886,6 +887,19 @@ func write_log(p: Dictionary, key: String, arg: String = "") -> void:
 	_write_log(p, key, arg)
 
 
+## 일지에 그대로 한 줄 (의심 단계 소문 · 공공연한 비밀, C-020)
+func add_log(p: Dictionary, line: String) -> void:
+	p.log.append("%d일: %s" % [_terr().day, line])
+	while p.log.size() > 5:
+		p.log.pop_front()
+
+
+## 사는 곳 짧게: "오두막" · "노숙"
+func place_text_short(p: Dictionary) -> String:
+	var b: Dictionary = _terr().by_uid(int(p.home)) if int(p.home) != 0 else {}
+	return TerritoryLogic.building_data(b.id).display_name if not b.is_empty() else "노숙"
+
+
 # ── 구울 (thralls.md 4장) ─────────────────────────────
 
 ## 오늘 일할 수 있는 구울 수 (굶은 구울은 쉼)
@@ -943,41 +957,46 @@ func load_dict(d: Dictionary) -> void:
 	next_id = int(d.get("next_id", 1))
 	policy = String(d.get("policy", "normal"))
 	for raw: Dictionary in d.get("people", []):
-		var p: Dictionary = raw.duplicate(true)
-		if not p.has("fatigue"):  # 예전 저장: 수면(높을수록 좋음) → 피로도 (C-020)
-			p.fatigue = clampi(100 - int(p.get("sleep", 70)), 0, 100)
-		p.erase("sleep")
-		if not p.has("gender"):  # 예전 저장: 성별이 없었음 → id로 반반
-			p.gender = "m" if int(p.get("id", 0)) % 2 == 1 else "f"
-		p.down = bool(p.get("down", false))
-		p.late_day = int(p.get("late_day", -1))
-		for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
-			p[key] = int(p.get(key, 0))
-		for kind in ["family", "friends", "rivals"]:
-			var ids: Array = []
-			for id in p.get(kind, []):
-				ids.append(int(id))
-			p[kind] = ids
-		var skills: Dictionary = {}
-		for key: String in p.get("skills", {}):
-			skills[key] = int(p.skills[key])
-		p.skills = skills
-		var memories: Array = []
-		for m: Dictionary in p.get("memories", []):
-			memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})
-		p.memories = memories
-		p.donated_today = bool(p.get("donated_today", false))
-		p.ghoul_candidate = bool(p.get("ghoul_candidate", false))
-		p.shift = String(p.get("shift", "day"))
-		p.work_pref = int(p.get("work_pref", 0))
-		p.home_pref = int(p.get("home_pref", 0))
-		if p.get("job_pref", "") == "rest":  # 예전 "쉬게 하기" → 근무 쉬기
-			p.job_pref = ""
-			p.shift = "rest"
-		people.append(p)
+		people.append(normalize_person(raw))
 	for raw: Dictionary in d.get("ghouls", []):
 		ghouls.append({"id": int(raw.id), "name": String(raw.name), "former": String(raw.get("former", "")), "hungry_days": int(raw.get("hungry_days", 0)),
 			"fed": bool(raw.get("fed", true))})
+
+
+## JSON에서 읽은 하인 한 명을 정리 (수가 float로 옴 · 예전 저장 값 바꾸기). 면접 지원자(GateLogic)도 씀
+func normalize_person(raw: Dictionary) -> Dictionary:
+	var p: Dictionary = raw.duplicate(true)
+	if not p.has("fatigue"):  # 예전 저장: 수면(높을수록 좋음) → 피로도 (C-020)
+		p.fatigue = clampi(100 - int(p.get("sleep", 70)), 0, 100)
+	p.erase("sleep")
+	if not p.has("gender"):  # 예전 저장: 성별이 없었음 → id로 반반
+		p.gender = "m" if int(p.get("id", 0)) % 2 == 1 else "f"
+	p.down = bool(p.get("down", false))
+	p.late_day = int(p.get("late_day", -1))
+	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
+		p[key] = int(p.get(key, 0))
+	for kind in ["family", "friends", "rivals"]:
+		var ids: Array = []
+		for id in p.get(kind, []):
+			ids.append(int(id))
+		p[kind] = ids
+	var skills: Dictionary = {}
+	for key: String in p.get("skills", {}):
+		skills[key] = int(p.skills[key])
+	p.skills = skills
+	var memories: Array = []
+	for m: Dictionary in p.get("memories", []):
+		memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})
+	p.memories = memories
+	p.donated_today = bool(p.get("donated_today", false))
+	p.ghoul_candidate = bool(p.get("ghoul_candidate", false))
+	p.shift = String(p.get("shift", "day"))
+	p.work_pref = int(p.get("work_pref", 0))
+	p.home_pref = int(p.get("home_pref", 0))
+	if p.get("job_pref", "") == "rest":  # 예전 "쉬게 하기" → 근무 쉬기
+		p.job_pref = ""
+		p.shift = "rest"
+	return p
 
 
 ## 예전 저장의 일 (C-020 전: "worker" · "hand" · 자동) → 일 4종 (건물을 다 불러온 뒤 TerritoryLogic.from_dict가 부름). "worker" = 건축, "hand" = 그 건물 칸의 일, 자동이면 그날 하던 일 그대로

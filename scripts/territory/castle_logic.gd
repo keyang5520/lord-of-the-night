@@ -213,6 +213,7 @@ func prisoner_action(id: int, action: String) -> String:
 		"execute":
 			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0))
 			_book().add_fear_all(r.execute_fear)
+			t.secret.add(r.suspicion_execution)  # 처형 의심 +10 (C-020 ⑧)
 			for person in _book().people:
 				_book().add_memory(person, "execution_seen", -2, 2)
 			prisoners.erase(p)
