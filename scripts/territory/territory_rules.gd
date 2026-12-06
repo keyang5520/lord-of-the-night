@@ -26,13 +26,13 @@ extends Resource
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
 @export var carry_walk_minutes: float = 1.5
-## 캐기 (일꾼이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
+## 캐기 (채집 하인이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
 @export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45, "I": 120}
 @export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
 @export var mine_rock_iron_chance: float = 0.2
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10
-## 생산 건물: 일손 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장은 숲 옆이면 36분
+## 생산 건물: 칸에 앉은 하인 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장은 숲 옆이면 36분
 @export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "hunting_lodge": 50, "farm": 40}
 @export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "hunting_lodge": "food", "farm": "food"}
 @export var lumber_forest_minutes: int = 36
@@ -50,9 +50,6 @@ extends Resource
 @export var demolish_refund: float = 0.5
 
 @export_group("주민·식량")
-## 자동 일꾼 목표: 하인 3명당 1, 최소 2 (C-005). 일꾼은 실제로 「일꾼」을 맡은 하인이라, 일할 수 있는 사람이 모자라면 그만큼만
-@export var residents_per_worker: int = 3
-@export var min_workers: int = 2
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
 @export var food_per_companion: float = 1.0
@@ -121,8 +118,6 @@ extends Resource
 @export var night_eff: float = -0.1
 @export var anemia_threshold: int = 50
 @export var severe_anemia_threshold: int = 25
-## 건물 일손: 생산 건물 하나에 하인 몇 명까지 (residents.md 7장, 임시값)
-@export var hands_per_building: int = 3
 ## 기분 30↓인 앙숙끼리 다툼 확률 (하루, 임시값)
 @export var fight_chance: float = 0.2
 
@@ -277,7 +272,7 @@ extends Resource
 @export var fatigue_no_work: int = 80
 
 @export_group("뱀파이어 건물 (buildings.md 2-4, C-011)")
-## 피 증류소: 일손 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 하인 헌혈 ×2
+## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 하인 헌혈 ×2
 @export var distill_blood: int = 10
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
@@ -317,7 +312,7 @@ extends Resource
 @export var ghoul_bite_chance: float = 0.2
 @export var ghoul_bite_injury_days: int = 2
 @export var ghoul_bite_fear: int = 5
-## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 하인 공포 +N · 기분 −15 (하인 급식소 일손은 알고, 나머지는 이 확률로 앎)
+## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 하인 공포 +N · 기분 −15 (하인 급식소 주인은 알고, 나머지는 이 확률로 앎)
 @export var soup_food: int = 20
 @export var soup_fear: int = 10
 @export var soup_know_chance: float = 0.1

@@ -186,7 +186,7 @@ func _run() -> void:
 		hud.set_jobs_open(false)
 	await _click(_rect(hud._people_rows[2]).get_center())
 	await process_frame
-	_check(hud._jobs_box.visible and _find_button(hud._jobs_box, "일꾼 ") != null, "하인 패널 3줄 클릭 → 일자리 목록 (일꾼 a/목표 [−][+])")
+	_check(hud._jobs_box.visible and _find_button(hud._jobs_box, "건축 ") != null, "하인 패널 3줄 클릭 → 일자리 목록 (건축 n [−][+])")
 	await _click(_rect(hud._people_rows[2]).get_center())
 	_check(not hud._jobs_box.visible, "다시 누르면 접힘")
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
@@ -240,9 +240,9 @@ func _run() -> void:
 	_check(scene._t.buildings.size() == 1 and scene._t.buildings[0].days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 주거지 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	await _key(KEY_ESCAPE)
-	scene._minute += 180  # 낮 시계 3시간: 일꾼이 성에서 재료를 날라 옴
+	scene._minute += 180  # 낮 시계 3시간: 건축 하인이 성에서 재료를 날라 옴
 	scene._run_hours()
-	_check(scene._t.buildings[0].days_left == 0, "3시간 뒤: 일꾼이 재료 10개를 다 날라 주거지 완공")
+	_check(scene._t.buildings[0].days_left == 0, "3시간 뒤: 건축 하인이 재료 10개를 다 날라 주거지 완공")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 주거지")), "사건 기록에 「완공: 주거지」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == scene._t.buildings[0].uid and scene._prompt.text.contains("누굴 들일까요"), "주거지 창이 바로 열림 (세바스: 누굴 들일까요?)")

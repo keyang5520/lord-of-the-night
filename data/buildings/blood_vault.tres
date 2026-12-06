@@ -19,6 +19,7 @@ category = "blood"
 storage = {
 "blood": [100]
 }
+slots_owner = 1
 tooltip = PackedStringArray("피 상한 +100", "하루 헌혈 5자리 (하인 한 명씩)", "피 주머니 제작")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

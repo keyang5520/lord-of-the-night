@@ -46,8 +46,10 @@ extends Resource
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""
-## 일손 칸 최대 (0 = 규칙 기본값 hands_per_building)
-@export var max_hands: int = 0
+## 칸 (residents.md 7-1, C-020): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장) · 식량 (텃밭 · 낚시터 · 사냥막 · 농장)
+@export var slots_owner: int = 0
+@export var slots_gather: int = 0
+@export var slots_food: int = 0
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []
 ## 영지에 지을 수 있는 수 (0 = 제한 없음, C-014 피의 목욕탕 1채)
@@ -75,3 +77,26 @@ func has_aura() -> bool:
 func storage_cap(res: String, level: int = 1) -> int:
 	var caps: Array = storage.get(res, [])
 	return int(caps[clampi(level - 1, 0, caps.size() - 1)]) if not caps.is_empty() else 0
+
+
+## 칸 수 (kind: "owner" · "gather" · "food")
+func slots(kind: String) -> int:
+	match kind:
+		"owner":
+			return slots_owner
+		"gather":
+			return slots_gather
+		"food":
+			return slots_food
+	return 0
+
+
+## 칸이 있는 일 ("owner" · "gather" · "food" 중 하나, 없으면 "")
+func slot_kind() -> String:
+	if slots_owner > 0:
+		return "owner"
+	if slots_gather > 0:
+		return "gather"
+	if slots_food > 0:
+		return "food"
+	return ""

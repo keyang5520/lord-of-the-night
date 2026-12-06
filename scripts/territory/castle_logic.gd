@@ -888,7 +888,7 @@ func soup_pending() -> bool:
 	return soup_day == _terr().day and soup_answered != _terr().day
 
 
-## 급식소의 비밀에 답함: yes → 식량 +N, 아는 하인(급식소 일손 + 무작위) 공포 +N · 기분 −15. 결과 문장
+## 급식소의 비밀에 답함: yes → 식량 +N, 아는 하인(급식소 주인 + 무작위) 공포 +N · 기분 −15. 결과 문장
 func answer_soup(yes: bool) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -902,7 +902,7 @@ func answer_soup(yes: bool) -> String:
 	rng.seed = t.day * 4241 + 7
 	var knowers: Array[Dictionary] = []
 	for p in _book().people:
-		var cook: bool = p.job == "hand" and int(p.work) != 0 and String(t.by_uid(int(p.work)).get("id", "")) == "canteen"
+		var cook: bool = p.job == "owner" and int(p.work) != 0 and String(t.by_uid(int(p.work)).get("id", "")) == "canteen"
 		if cook or rng.randf() < r.soup_know_chance:
 			knowers.append(p)
 			_book().add_fear(p, r.soup_fear)

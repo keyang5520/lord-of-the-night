@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 하인 급식소).
 ##   재료 아이템(약초·가죽 …)은 칸 없이 성(items)에. 금화·피는 운반 없이 바로.
-## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 일꾼이 가장 가까운 알맞은 보관 건물로 나름.
-## - 하인: 일꾼(하인 + 구울)은 공사 · 건설 재료 배달 · 더미 운반 · 캐기, 일손은 자기 건물에서 만들어 직접 나름.
+## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 건축 · 채집 하인이 가장 가까운 알맞은 보관 건물로 나름.
+## - 하인 (residents.md 7-1): 건축은 공사 · 재료 배달 · 더미 운반, 칸 없는 채집은 캐기 · 재료 더미, 칸에 앉은 하인은 자기 건물에서 만들어 직접 나름, 구울은 건축 + 채집.
 ##   한 칸 걷기 1분, 짐을 들면 1.5분. 길은 AStarGrid2D (건물·성·포탈·폐허·버섯 동굴은 못 지나감, 숲·바위는 느림).
 ## 1분 = tick(). 낮이 끝나면 end_day()가 들고 있던 짐을 내려놓고 하인을 집으로 보냄 (지도에서 사라짐).
 
@@ -30,7 +30,7 @@ var stores: Dictionary = {CASTLE: {}}
 ## 땅의 더미: [{id, pos: Vector2i, res, n}]
 var piles: Array[Dictionary] = []
 var next_pile: int = 1
-## 지도 위에서 일하는 하인·구울: "p:<id>" · "g:<id>" → {key, kind (worker·hand), who, home, cell, path, step, step_cost, task, carry_res, carry_n, work, wait, eff}
+## 지도 위에서 일하는 하인·구울: "p:<id>" · "g:<id>" → {key, kind (build 건축 · gather 칸 없는 채집 · seat 칸에 앉음 · ghoul 구울: 건축 + 채집), who, home, cell, path, step, step_cost, task, carry_res, carry_n, work, wait, eff}
 var agents: Dictionary = {}
 ## 입고 알림 (화면이 자원 바 옆에 "+2 나무"로 띄우고 비움): [{res, n, pos: Vector2}]
 var deposits: Array[Dictionary] = []
@@ -258,7 +258,7 @@ func committed(res: String) -> int:
 	return maxi(total, 0)
 
 
-## 현장에 재료가 다 왔을 때: 기본 건물(build_days 0)은 바로 완공, 나머지는 일꾼이 공사 시작
+## 현장에 재료가 다 왔을 때: 기본 건물(build_days 0)은 바로 완공, 나머지는 건축 하인이 공사 시작
 func _site_filled(site: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	if not site.has("pos"):
@@ -507,13 +507,13 @@ func _sync_agents() -> void:
 	for p in t.book.people:
 		if not t.book.works_in(p, "day") or not p.get("on_shift", true):
 			continue
-		if p.job == "worker":
-			want["p:%d" % p.id] = ["worker", p, 0]
-		elif p.job == "hand" and int(p.work) != 0:
-			want["p:%d" % p.id] = ["hand", p, int(p.work)]
+		if int(p.work) != 0:
+			want["p:%d" % p.id] = ["seat", p, int(p.work)]
+		elif p.job == "build" or p.job == "gather":
+			want["p:%d" % p.id] = [p.job, p, 0]
 	for g in t.book.ghouls:
 		if g.fed:
-			want["g:%d" % g.id] = ["worker", g, 0]
+			want["g:%d" % g.id] = ["ghoul", g, 0]
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
 		if not want.has(key) or want[key][0] != a.kind or want[key][2] != a.home:
@@ -548,8 +548,8 @@ func tick() -> void:
 	for a: Dictionary in agents.values():
 		if not a.path.is_empty() and not _move(a):
 			continue
-		if a.kind == "hand":
-			_hand(a)
+		if a.kind == "seat":
+			_seat(a)
 		else:
 			_worker(a)
 
@@ -660,7 +660,7 @@ func _pile_by_id(id: int) -> Dictionary:
 	return {}
 
 
-# ── 일꾼 ──────────────────────────────────────────────
+# ── 건축 · 채집 · 구울 (칸 없이 지도에서 일함) ──────────────────
 
 func _worker(a: Dictionary) -> void:
 	var task: Dictionary = a.task
@@ -685,8 +685,19 @@ func _worker(a: Dictionary) -> void:
 					_go(a, door(CASTLE))
 
 
-## 일거리 고르기 (우선순위: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 하인 급식소 식량 → 나머지 더미 → 개간 · 채집 구역)
+## 일거리 고르기 (logistics.md 3-1 · 3-1-1).
+## 건축: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 더미 (식량 먼저) → 다른 현장 돕기.
+## 채집 (칸 없음): 개간 · 채집 구역 캐기 → 땅의 재료 더미 (식량 빼고). 구울: 건축 + 채집 다
 func _pick_work(a: Dictionary) -> bool:
+	if a.kind == "gather":
+		return _pick_haul(a, false) or _pick_mine(a)  # 캔 더미는 자기가 먼저 나름 (logistics.md 3-1-1)
+	if a.kind == "build":
+		return _pick_build(a) or _pick_haul(a, true) or _pick_help(a)
+	return _pick_build(a) or _pick_haul(a, true) or _pick_mine(a) or _pick_help(a)
+
+
+## 잔해 뒤지기 · 재료가 다 모인 현장 공사 · 현장 재료 배달
+func _pick_build(a: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	for ruin_id in t.search_orders:
 		if not _claimed("search", "ruin", ruin_id) and _go(a, ruin_door(ruin_id)):
@@ -709,7 +720,12 @@ func _pick_work(a: Dictionary) -> bool:
 			if n > 0 and _go(a, door(src)):
 				a.task = {"type": "deliver", "site": site, "res": res, "n": n, "src": src, "stage": "pickup"}
 				return true
-	var order: Array[Dictionary] = piles.duplicate()
+	return false
+
+
+## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 하인은 재료만)
+func _pick_haul(a: Dictionary, food: bool) -> bool:
+	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool: return food or p.res != "food")
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
 		var fp: int = 0 if p.res == "food" else 1
 		var fq: int = 0 if q.res == "food" else 1
@@ -727,6 +743,12 @@ func _pick_work(a: Dictionary) -> bool:
 		if n > 0 and _go(a, pile.pos if walkable(pile.pos) else nearest_walkable(pile.pos)):
 			a.task = {"type": "haul", "pile": pile.id, "res": pile.res, "n": n, "dest": dest, "stage": "pickup"}
 			return true
+	return false
+
+
+## 개간 주문 · 채집 구역 한 칸 캐기
+func _pick_mine(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
 	for key in mine_targets():
 		if _claimed("mine", "cell", key):
 			continue
@@ -736,7 +758,12 @@ func _pick_work(a: Dictionary) -> bool:
 			a.task = {"type": "mine", "cell": key, "stage": "go"}
 			a.work = float(_rules().mine_minutes.get(g, 60))
 			return true
-	# 할 일이 없으면 공사 중인 현장을 도움 (한 명이 더 붙을 때마다 그만큼 빨리)
+	return false
+
+
+## 할 일이 없으면 공사 중인 현장을 도움 (한 명이 더 붙을 때마다 그만큼 빨리)
+func _pick_help(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
 	for b in t.buildings:
 		if b.days_left > 0 and b.get("need", {}).is_empty() and not is_instant_site(b) and _go(a, door(b.uid)):
 			a.task = {"type": "build", "uid": b.uid, "stage": "go"}
@@ -904,9 +931,9 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 	return got
 
 
-# ── 일손 ──────────────────────────────────────────────
+# ── 칸에 앉은 하인 (채집 · 식량 · 주인) ──────────────────────────────────────────────
 
-## 일손이 만드는 것 (없으면 ""): 벌목장 나무 · 채석장 돌 · 사냥막·농장 식량
+## 칸 하인이 만드는 것 (없으면 ""): 벌목장 나무 · 채석장 돌 · 사냥막·농장 식량
 func produce_res(b: Dictionary) -> String:
 	return String(_rules().produce_res.get(b.id, ""))
 
@@ -966,7 +993,7 @@ func _ready_load(b: Dictionary, full: bool) -> String:
 	return best
 
 
-func _hand(a: Dictionary) -> void:
+func _seat(a: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	var b: Dictionary = t.by_uid(a.home)
 	if b.is_empty() or b.days_left > 0:

@@ -240,8 +240,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
 	for entry: Array in [["select", "pointer", "선택", "건물·하인·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-			["clear", "axe", "개간", "개간: 숲·바위를 일꾼이 캐서 치움 (숲 60분 → 나무 3 · 바위 90분 → 돌 5, 땅에 쌓으면 일꾼이 창고로)"],
-			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 일꾼이 매일 캐 옴"]]:
+			["clear", "axe", "개간", "개간: 숲·바위를 채집 하인이 캐서 치움 (숲 60분 → 나무 3 · 바위 90분 → 돌 5, 땅에 쌓으면 창고로 나름)"],
+			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 하인이 매일 캐 옴"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -304,15 +304,14 @@ func _refresh_people() -> void:
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
 	_people_rows[1].tooltip_text = "성 %d자리 + 주거지 %d곳 × %d. 빈자리가 있으면 행복할 때 이주민이 옴\n누르면 집 없는 하인만" % [
 		TerritoryLogic.CASTLE_CAPACITY, _t.count_built("house"), TerritoryLogic.HOUSE_CAPACITY]
-	# 실제 사람 수: 일꾼 + 일손 + 놀고있음 = 하인 수 (C-005). 구울은 따로
-	var workers: int = book.people.filter(func(p: Dictionary) -> bool: return p.job == "worker").size()
-	var hands: int = book.people.filter(func(p: Dictionary) -> bool: return p.job == "hand").size()
-	var idle: int = book.people.filter(func(p: Dictionary) -> bool: return p.job == "idle").size()
-	var night: int = book.people.filter(func(p: Dictionary) -> bool: return p.job == "worker" and String(p.get("shift", "day")) == "night").size()
+	# 일 4종 + 쉬는 중 = 하인 수 (residents.md 7-1, C-020). 구울은 따로
+	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "owner": 0, "idle": 0}
+	for p in book.people:
+		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "%s 일꾼 %d · 일손 %d · 놀고있음 %d%s" % ["▾" if scene._pref("jobs_open", false) else "▸", workers, hands, idle, " · 구울 일꾼 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "일꾼: 건설·채집 (하인 %d명당 1명이 자동으로, 최소 %d. 하인 상태창에서 바꿀 수 있음)\n낮 일꾼 %d명 (밤 근무 일꾼 %d명은 밤에만 일함)\n일손: 건물에서 일함 · 놀고있음: 쉬기·빈혈·일자리 없음\n누르면 일자리 목록 펼치기" % [
-		_t.rules.residents_per_worker, _t.rules.min_workers, _t.workers(), night]
+	_people_rows[2].text = "%s 건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % ["▾" if scene._pref("jobs_open", false) else "▸",
+		count.build, count.gather, count.food, count.owner, count.idle, " · 구울 %d" % ghouls if ghouls > 0 else ""]
+	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 개간 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n누르면 일자리 목록 펼치기" % _t.builders()
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
 	for key: String in ["hungry", "anemia", "tired"]:
@@ -600,7 +599,7 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		var pick := func() -> void:
 			close_popup()
 			scene._start_build(id)
-		var time: String = "바로 완공" if data.build_days == 0 else "%d시간 · 일꾼 1" % (data.build_days * TerritoryLogic.HOURS)
+		var time: String = "바로 완공" if data.build_days == 0 else "%d시간 · 건축 1명" % (data.build_days * TerritoryLogic.HOURS)
 		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
 			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if locked else ""],
 			pick, locked or scene._day_done)
@@ -634,13 +633,13 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 				_popup_line(box, "%s %d  ·  %s  ·  어제보다 %+d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _delta_text(res), _t.change_since_yesterday(res)])
 				_popup_line(box, _storage_line(res), DOWN_COLOR if _t.amount_of(res) >= _t.logistics.capacity(res) else DIM)
 			_popup_line(box, "보관: 성 지하 창고 · 목재 야적장(나무) · 석재 창고(돌·철). 꽉 차면 땅에 쌓임", DIM)
-			var lumber: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0 and not _t.book.hands_of(b.uid).is_empty()).size()
+			var lumber: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0 and not _t.book.seated(b.uid).is_empty()).size()
 			_popup_line(box, "벌목장 %d곳 (하인이 일하는 곳 %d) · 채석장 %d곳" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
 			var zones: Dictionary = {"F": 0, "R": 0}
 			for z: String in _t.gather_zones:
 				var g: String = _t.ground(Vector2i(int(z.get_slice(",", 0)), int(z.get_slice(",", 1))))
 				zones[g] = int(zones.get(g, 0)) + 1
-			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (오늘 채집 일꾼 %d명)" % [zones.F, zones.R, _t.gather_workers()])
+			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (지도에서 캐는 채집 하인 %d명)" % [zones.F, zones.R, _t.gatherers()])
 		"food":
 			var need: int = _t.food_need()
 			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
@@ -757,7 +756,7 @@ func set_jobs_open(open: bool) -> void:
 	refresh()
 
 
-## 일꾼 a/목표 (공사·채집·뒤지기) [−][+] / 건물마다 일손 n/칸 [−][+] / 놀고 있음 (이유별)
+## 건축 n [−][+] (공사 · 채집 · 뒤지기 현황) / 칸 있는 건물마다 채집 · 식량 · 주인 n/칸 [−][+] / 쉬는 중 (이유별)
 func _refresh_jobs() -> void:
 	for child in _jobs_box.get_children():
 		_jobs_box.remove_child(child)
@@ -766,53 +765,50 @@ func _refresh_jobs() -> void:
 	if not _jobs_box.visible:
 		return
 	var book: ResidentBook = _t.book
-	var workers: int = book.people.filter(func(p: Dictionary) -> bool: return p.job == "worker").size()
+	var builders: int = book.people.filter(func(p: Dictionary) -> bool: return p.job_pref == "build").size()
 	var building: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size()
-	var gather: int = _t.gather_workers()
-	var detail: String = "공사 %d · 채집 %d · 뒤지기 %d" % [building, gather, _t.search_orders.size()]
-	var worker_minus := func() -> void:
-		book.remove_worker()
+	var detail: String = "공사 %d · 뒤지기 %d · 지도에서 캐는 채집 %d" % [building, _t.search_orders.size(), _t.gatherers()]
+	var build_minus := func() -> void:
+		book.remove_builder()
 		scene._refresh()
-	var worker_plus := func() -> void:
-		if not book.add_worker():
-			scene._prompt.text = "일꾼으로 돌릴 하인이 없어요."
+	var build_plus := func() -> void:
+		if not book.add_builder():
+			scene._prompt.text = "건축으로 돌릴 쉬는 하인이 없어요. (하인 상태창에서 일을 바꿀 수 있어요)"
 		scene._refresh()
-	_job_row("일꾼 %d/%d" % [workers, _t.worker_target()], detail, Callable(), worker_minus, worker_plus, workers == 0, false)
+	_job_row("건축 %d" % builders, detail, Callable(), build_minus, build_plus, builders == 0, false)
 	for b in _t.buildings:
-		if not ResidentBook.WORK_BUILDINGS.has(b.id):
+		var data: BuildingData = TerritoryLogic.building_data(b.id)
+		var kind: String = data.slot_kind()
+		if kind == "":
 			continue
 		var uid: int = b.uid
-		var data: BuildingData = TerritoryLogic.building_data(b.id)
-		var sent: int = book.sent_hands(uid).size()
-		var y: Dictionary = _t.daily_yield(b)
-		var warn: bool = not y.is_empty() and y.values().all(func(v: float) -> bool: return v <= 0.0)
+		var sent: int = book.sent_to(uid).size()
+		var cap: int = data.slots(kind)
+		var warn: bool = b.days_left == 0 and (not _t.has_owner(b) if kind == "owner" else book.seated(uid).is_empty())
 		var open := func() -> void: scene._focus_building(uid)
 		var minus := func() -> void:
-			book.remove_hand(uid)
+			book.unseat_last(uid)
 			scene._refresh()
 		var plus := func() -> void:
-			if not book.add_hand(uid):
-				scene._prompt.text = "보낼 하인이 없어요."
+			if not book.seat_best(_t.by_uid(uid)):
+				scene._prompt.text = "앉힐 쉬는 하인이 없어요. (하인 상태창에서 일을 바꿀 수 있어요)"
 			scene._refresh()
-		_job_row("%s %d/%d%s" % [data.display_name, sent, book.hand_cap(b), " ⚠" if warn else ""], "짓는 중" if b.days_left > 0 else "",
-			open, minus, plus, sent == 0 and book.hand_cap(b) == 0, sent >= book.max_hands(b))
-	var reasons: Dictionary = {"no_job": 0, "rest": 0, "told": 0}
+		_job_row("%s %s %d/%d%s" % [data.display_name, ResidentBook.JOB_TEXT[kind], sent, cap, " ⚠" if warn else ""], "짓는 중" if b.days_left > 0 else "",
+			open, minus, plus, sent == 0, sent >= cap)
+	var reasons: Dictionary = {"none": 0, "no_seat": 0, "rest": 0}
 	for p in book.people:
 		var r: String = book.idle_reason(p)
 		if r != "":
 			reasons[r] += 1
-	var idle: int = reasons.no_job + reasons.rest + reasons.told
+	var idle: int = reasons.none + reasons.no_seat + reasons.rest
 	var parts: PackedStringArray = []
-	if reasons.no_job > 0:
-		parts.append("일자리 없음 %d" % reasons.no_job)
-	if reasons.rest > 0:
-		parts.append("쉬는 중 %d" % reasons.rest)
-	if reasons.told > 0:
-		parts.append("놀게 함 %d" % reasons.told)
+	for key: String in ["none", "no_seat", "rest"]:
+		if reasons[key] > 0:
+			parts.append("%s %d" % [{"none": "일 없음", "no_seat": "칸 없음", "rest": "지침 · 빈혈"}[key], reasons[key]])
 	var line := Label.new()
-	line.text = "놀고 있음 %d%s" % [idle, "  (%s)" % " · ".join(parts) if not parts.is_empty() else ""]
+	line.text = "쉬는 중 %d%s" % [idle, "  (%s)" % " · ".join(parts) if not parts.is_empty() else ""]
 	line.add_theme_font_size_override("font_size", 11)
-	line.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if reasons.no_job > 0 else DIM)
+	line.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if reasons.none + reasons.no_seat > 0 else DIM)
 	_jobs_box.add_child(line)
 
 

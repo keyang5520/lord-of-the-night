@@ -9,10 +9,10 @@ display_name = "목재 야적장"
 size = Vector2i(2, 2)
 cost_wood = 10
 build_days = 0
-effect_text = "나무 보관 100. 일손 없음 (C-009)"
+effect_text = "나무 보관 100. 칸 없음 (C-009)"
 category = "material"
 storage = {
 "wood": [100]
 }
-tooltip = PackedStringArray("나무 보관 100", "일손 없음")
+tooltip = PackedStringArray("나무 보관 100", "칸 없음 (지으면 바로 보관)")
 night_bonuses = PackedStringArray()

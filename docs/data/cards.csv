@@ -1,7 +1,7 @@
 id,name,kind,rarity,tags,role,effect,proto,note
 diligent_serf,근면한 농노,day,common,trade,주민,주거지 수용 +10%. 행복 50↑이면 이주 +1/일,true,2026-12-03 효과 수정 (주거지는 생산이 없어서)
 tithe_box,헌금함,day,common,blood,주민,혈창고 헌혈량 +20%,true,피의 권능 시작 카드
-busy_hands,부지런한 일꾼,day,common,trade,건설,일꾼 +1 (건설·채집),false,
+busy_hands,부지런한 망치,day,common,trade,건설,건설 시간 −20% (건축 현장 최대 인원 +1),false,C-020 이름 · 효과 바꿈
 hunters_guild,사냥꾼 조합,day,common,night,생산,사냥막·농장 식량 +15%,false,
 master_smith,숙련 대장장이,day,common,defense,제작,대장간 강화 확률 +5%p,false,
 herbalist,약초꾼의 지혜,day,common,trade,생산,약초 채집 지점마다 +1,false,

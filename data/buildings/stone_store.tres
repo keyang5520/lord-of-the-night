@@ -10,11 +10,11 @@ size = Vector2i(2, 2)
 cost_wood = 15
 cost_stone = 5
 build_days = 0
-effect_text = "돌 보관 80 · 철 30. 일손 없음 (C-009)"
+effect_text = "돌 보관 80 · 철 30. 칸 없음 (C-009)"
 category = "material"
 storage = {
 "iron": [30],
 "stone": [80]
 }
-tooltip = PackedStringArray("돌 80 · 철 30 보관", "일손 없음")
+tooltip = PackedStringArray("돌 80 · 철 30 보관", "칸 없음 (지으면 바로 보관)")
 night_bonuses = PackedStringArray()

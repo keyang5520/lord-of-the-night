@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cxtcm")
 id = "busy_hands"
-display_name = "부지런한 일꾼"
+display_name = "부지런한 망치"
 tags = PackedStringArray("trade")
 role = "건설"
-effect_text = "일꾼 +1 (건설·채집)"
+effect_text = "건설 시간 −20% (건축 현장 최대 인원 +1)"

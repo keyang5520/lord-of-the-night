@@ -2,7 +2,7 @@ extends SceneTree
 ## 경제 리포트 (테스트가 아니라 숫자 보기용, economy.md 7·8장 다시 계산). 실행:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
 ##
-## 영지는 **실제 게임 로직** (TerritoryLogic: 하인 한 명씩·식사·헌혈·낮밤 근무·벌목장 일손·장날)으로 0~32일을 돌린다.
+## 영지는 **실제 게임 로직** (TerritoryLogic: 하인 한 명씩·식사·헌혈·낮밤 근무·일 4종(건축 · 채집 · 식량 · 주인)·장날)으로 0~32일을 돌린다.
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
 ## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 혈창고 → 징세소 → 사냥막 → 하인 급식소 → 집은 자리가 모자랄 때.
 ## 사람은 이보다 잘하므로 "이 규칙으로도 되는가"를 보는 숫자.
@@ -34,7 +34,7 @@ func _init() -> void:
 		ups.append(result.ups)
 	print("")
 	print("영지 32일 (실제 로직, %d판 평균. 피는 상한까지, 식량은 남은 양)" % SEEDS)
-	print("  날 단계 하인/집  행복 공포 일꾼  금화  나무  돌  철   피/상한  식량  땅더미  식사 못 함(누적)")
+	print("  날 단계 하인/집  행복 공포 건축  금화  나무  돌  철   피/상한  식량  땅더미  식사 못 함(누적)")
 	for d: int in SHOW_DAYS:
 		if not rows.has(d):
 			continue
@@ -100,9 +100,9 @@ func _run(seed_value: int) -> Dictionary:
 			else:
 				ups.append("%d일 못 함 (하인 %d/%d, 피 %d/%d, 금화 %d/%d)" % [night, t.residents, int(cost.residents), t.blood, int(cost.blood),
 					t.gold, int(cost.get("gold", 0))])
-		t.book.assign_jobs()  # 밤에 온 하인까지 일을 정한 뒤의 낮 일꾼 (C-005: 일꾼 = 실제 사람)
+		_staff(t)  # 밤에 온 하인까지 일을 정한 뒤의 건축 하인 수 (C-020: 자동 배정 없음 → 설계 규칙으로 정함)
 		rows[night] = {"stage": t.stage, "residents": t.residents, "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
-			"workers": t.workers(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
+			"workers": t.builders(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
 			"food": t.food, "hungry": hungry,
 			"piled": t.logistics.piles.reduce(func(s: int, p: Dictionary) -> int: return s + int(p.n), 0)}
 	return {"rows": rows, "ups": ups}
@@ -128,12 +128,11 @@ func _night_income(t: TerritoryLogic, d: int) -> void:
 func _design(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
 	if t.day == 0:
-		# 튜토리얼대로: 벌목장 + 한스 일손, 주거지 수리, 그레타 밤 근무
+		# 튜토리얼대로: 벌목장 + 한스 채집 칸, 주거지 수리, 그레타 밤 근무
 		_build(t, "lumber_yard")
 		var yard: Dictionary = _first(t, "lumber_yard")
 		if not yard.is_empty():
-			book.people[0].job_pref = "hand"
-			book.people[0].work_pref = yard.uid
+			book.set_job(book.people[0], "gather", yard.uid)
 		t.repair("ruin_house_a")
 		book.people[1].shift = "night"
 		t.set_directive("strict")
@@ -143,7 +142,7 @@ func _design(t: TerritoryLogic) -> void:
 		for i in market.size():
 			if market[i].kind == "slave" and not market[i].sold and t.residents < t.housing() and t.gold >= t.castle.price_of(market[i]) + 40:
 				t.castle.buy(i)
-	# 돌이 모자라면 바위 개간 주문 (무료, 일꾼이 90분 캐서 돌 5), 주문은 3칸까지 (C-009)
+	# 돌이 모자라면 바위 개간 주문 (무료, 채집 하인이 90분 캐서 돌 5), 주문은 3칸까지 (C-009)
 	while t.available("stone") < 25 and t.clear_orders.size() < 3:
 		var rock: Vector2i = _find_ground(t, "R")
 		if rock.x < 0 or t.clear(rock) != "":
@@ -167,7 +166,28 @@ func _design(t: TerritoryLogic) -> void:
 	for w: Dictionary in t.warnings():
 		if String(w.id).begins_with("full_") and not w.targets.is_empty():
 			_build(t, String(w.targets[0].id))
-	# 새 일손 건물에 일손이 없으면 하인 아무나 (assign_jobs가 남는 하인을 채움)
+	# 새 건물 칸 채우기 (C-020: 자동 배정이 없으니 설계 규칙으로)
+	_staff(t)
+
+
+## 일 나누기 (예전 자동 배정을 흉내): 하인 3명당 1명(최소 2) 건축, 나머지로 주인 칸 → 식량 칸 → 채집 칸을 채우고, 남으면 칸 없는 채집
+func _staff(t: TerritoryLogic) -> void:
+	var book: ResidentBook = t.book
+	var keep: int = maxi(book.people.size() / 3, 2)
+	var spare: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return p.job_pref == "" or (p.job_pref in ["build", "gather"] and int(p.work_pref) == 0))
+	var builders: Array[Dictionary] = spare.filter(func(p: Dictionary) -> bool: return p.job_pref == "build")
+	spare = spare.filter(func(p: Dictionary) -> bool: return p.job_pref != "build").duplicate()
+	spare.append_array(builders.slice(keep))
+	for kind: String in ["owner", "food", "gather"]:
+		for b in t.buildings:
+			if TerritoryLogic.building_data(b.id).slots(kind) <= 0:
+				continue
+			while book.free_seats(b) > 0 and not spare.is_empty():
+				book.set_job(spare.pop_front(), kind, b.uid)
+	var have: int = mini(builders.size(), keep)
+	for p in spare:
+		book.set_job(p, "build" if have < keep else "gather")
+		have += 1 if p.job_pref == "build" else 0
 	book.assign_jobs()
 
 
@@ -187,9 +207,9 @@ func _first(t: TerritoryLogic, id: String) -> Dictionary:
 func _build(t: TerritoryLogic, id: String) -> bool:
 	var near: Dictionary = _first(t, "lumber_yard") if id == "timber_yard" else {}
 	var center: Vector2i = Vector2i(near.pos) if not near.is_empty() else Vector2i(t.castle_center())
-	# 자리와 상관없는 이유(비용·단계·일꾼)면 찾지도 않음 (256 지도에서 칸마다 묻지 않게)
+	# 자리와 상관없는 이유(비용·단계·건축 하인)면 찾지도 않음 (256 지도에서 칸마다 묻지 않게)
 	var data: BuildingData = TerritoryLogic.building_data(id)
-	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or (data.build_days > 0 and t.under_construction() >= t.workers()):
+	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or (data.build_days > 0 and t.under_construction() >= t.builders()):
 		return false
 	var any := Vector2i(-1, -1)
 	for r in RING_MAX:

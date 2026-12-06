@@ -20,6 +20,7 @@ category = "food"
 storage = {
 "food": [60, 120, 200]
 }
+slots_owner = 1
 tooltip = PackedStringArray("식량 보관 60 / 120 / 200", "반경 8칸 집 기분 +5", "효율이 높으면 하인 식량을 아낌 (최대 20%)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

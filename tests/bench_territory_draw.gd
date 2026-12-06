@@ -13,7 +13,7 @@ func _run() -> void:
 	var t := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
 	t.gold = 999
 	t.wood = 999
-	t.workers()
+	t.builders()
 	t.place("house", Vector2i(12, 7))
 	t.place("tax_office", Vector2i(13, 10))
 	var start: int = Time.get_ticks_usec()

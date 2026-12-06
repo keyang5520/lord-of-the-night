@@ -14,5 +14,6 @@ talent_slot = true
 fit_job = "farmer"
 effect_text = "하루 식량 +15 (강가 분지 +20%)"
 category = "food"
-tooltip = PackedStringArray("일손 40분 → 식량 1", "강가 지대에 지으면 효율 +20%")
+slots_food = 3
+tooltip = PackedStringArray("식량 칸 1명: 40분 → 식량 1", "강가 지대에 지으면 효율 +20%")
 night_bonuses = PackedStringArray()

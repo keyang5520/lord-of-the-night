@@ -2,7 +2,7 @@ class_name TerritoryMapData
 extends Resource
 ## 영지 지도 (territory.md 1장). data/territory/<지도>.tres. 글자 한 칸 = 한 칸.
 ## 게임은 256×256 한 장 (home_256.tres, tools/make_home_256.gd, C-010). 로직 테스트는 옛 20×20 본 분지(home_basin.tres)도 씀.
-## . 빈 땅   F 숲   R 바위 (개간·채집 구역: 일꾼이 캠, logistics.md 3-2)   C 성 (처음부터, 4×4)
+## . 빈 땅   F 숲   R 바위 (개간·채집 구역: 채집 하인이 캠, logistics.md 3-2)   C 성 (처음부터, 4×4)
 ## H 약초밭   M 버섯 동굴   I 철광맥 (채집 구역으로만 씀, day-play.md 기둥 ②)
 ## P 포탈 (성 옆 2×2, 옮기기·철거 불가 → 사냥 맵, screens.md ⑱)
 ## W 물 (못 지나감·못 지음)   = 다리 (지나감, 못 지음)   # 절벽·지도 밖 (못 지나감)

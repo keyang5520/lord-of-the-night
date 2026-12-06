@@ -12,8 +12,8 @@ cost_wood = 10
 cost_stone = 20
 cost_iron = 5
 unlock_stage = 2
-effect_text = "일손 1명: 피 10 → 진한 피 3 (하루 1번). 귀한 피 하인 헌혈 ×2"
+effect_text = "주인 1명: 피 10 → 진한 피 3 (하루 1번). 귀한 피 하인 헌혈 ×2"
 category = "blood"
-max_hands = 1
-tooltip = PackedStringArray("일손 1명: 하루 피 10 → 진한 피 3", "진한 피: 그 밤 영주 스킬 HP 소모 −2%p · 모자란 혈족 식사 대신 (= 피 5)", "귀한 피 하인 헌혈 ×2")
+slots_owner = 1
+tooltip = PackedStringArray("주인 1명: 하루 피 10 → 진한 피 3", "진한 피: 그 밤 영주 스킬 HP 소모 −2%p · 모자란 혈족 식사 대신 (= 피 5)", "귀한 피 하인 헌혈 ×2")
 night_bonuses = PackedStringArray()

@@ -15,7 +15,8 @@ fit_companion = "리라"
 effect_text = "하루 식량 +10. 가죽 +1"
 proto = true
 category = "food"
-tooltip = PackedStringArray("일손 50분 → 식량 1", "가죽 10%")
+slots_food = 1
+tooltip = PackedStringArray("식량 칸 1명: 50분 → 식량 1", "가죽 10%")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3

@@ -475,7 +475,9 @@ func _make_building(row: Dictionary) -> void:
 	building.aura_fear = int(row.get("aura_fear", "0"))
 	building.aura_text = row.get("aura_text", "")
 	building.night_bonus = row.get("night_bonus", "")
-	building.max_hands = int(row.get("max_hands", "0"))
+	building.slots_owner = int(row.get("slots_owner", "0"))
+	building.slots_gather = int(row.get("slots_gather", "0"))
+	building.slots_food = int(row.get("slots_food", "0"))
 	building.max_count = int(row.get("max_count", "0"))
 	building.tooltip = PackedStringArray(_split(row.get("tooltip", "")))
 	if building.tooltip.is_empty():
