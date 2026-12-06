@@ -542,7 +542,7 @@ func open_market() -> Array[Dictionary]:
 	for k in rng.randi_range(1, 2):
 		var race: String = races[rng.randi_range(0, races.size() - 1)]
 		market.append({"kind": "slave", "id": race, "amount": 1, "price": int(r.slave_prices[race]), "sold": false})
-	lines.append("상인 행렬이 성문 앞에 진을 쳤습니다. 해 질 녘에 떠난답니다.")
+	lines.append("상인 행렬이 영주 집 앞에 진을 쳤습니다. 해 질 녘에 떠난답니다.")
 	return market
 
 

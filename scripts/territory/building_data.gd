@@ -13,6 +13,9 @@ extends Resource
 @export var cost_stone: int = 0
 @export var cost_iron: int = 0
 @export var cost_blood: int = 0
+## 판자 · 벽돌 (C-021: 4일부터 여는 건물 · 집 일부)
+@export var cost_plank: int = 0
+@export var cost_brick: int = 0
 ## 건설 시간 (buildings.md 2-0, C-020): 재료가 다 모인 뒤 건축 하인 1명 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
 @export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
@@ -69,9 +72,9 @@ extends Resource
 @export var night_bonuses: PackedStringArray = []
 
 
-## 건설비: {gold, wood, stone, iron, blood} (0인 것도 포함)
+## 건설비: {gold, wood, stone, iron, blood, plank, brick} (0인 것도 포함)
 func cost() -> Dictionary:
-	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood}
+	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood, "plank": cost_plank, "brick": cost_brick}
 
 
 func has_aura() -> bool:

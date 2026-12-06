@@ -1,12 +1,14 @@
 class_name TerritoryHud
 extends RefCounted
+## 건설 재료 칸에 보이는 자원 (C-021: 판자 · 벽돌 더함)
+const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "iron"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
 ## ① 왼쪽 위 하인 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
 ## 버튼 아이콘은 Tabler Icons (MIT, assets/icons/). 그래픽 단계에서 고딕 아이콘으로 바꿔도 자리는 그대로.
 
 const ICON_PATH: String = "res://assets/icons/%s.svg"
 ## 도구 바 버튼 크기 (아이콘 20 + 글자 11)
-const TOOL_SIZE: Vector2 = Vector2(42, 46)
+const TOOL_SIZE: Vector2 = Vector2(40, 46)
 const DAY_START: int = 360
 const DAY_END: int = 1080
 ## 도구 바: Tabler 아이콘 이름 → 도트 아이콘 (assets/pixel/icons, R-11)
@@ -253,7 +255,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
 	for entry: Array in [["select", "pointer", "선택", "건물·하인·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-			["clear", "axe", "개간", "개간: 숲·바위를 채집 하인이 캐서 치움 (숲 60분 → 나무 3 · 바위 90분 → 돌 5, 땅에 쌓으면 창고로 나름)"],
+			["fell", "axe", "벌목", "벌목: 지도를 드래그하면 네모 안의 숲을 채집 하인이 베어 냄 (숲 60분 → 나무 3, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
+			["mine", "pick", "채석", "채석: 지도를 드래그하면 네모 안의 바위를 채집 하인이 깸 (바위 90분 → 돌 5 · 철 20%, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
 			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 하인이 매일 캐 옴"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
@@ -330,7 +333,7 @@ func _refresh_people() -> void:
 	var ghouls: int = book.working_ghouls()
 	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % [
 		count.build, count.gather, count.food, count.owner, count.idle, " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 개간 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 하인 목록" % [_t.builders(),
+	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 하인 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
@@ -368,13 +371,13 @@ func _refresh_resources() -> void:
 	_trend(_cells.gold.trend, _t.change_since_yesterday("gold"))
 	_cells.gold.sub.text = _delta_text("gold")
 	var mat: Dictionary = _cells.material
-	mat.value.text = "나무 %d 돌 %d 철 %d" % [_t.wood, _t.stone, _t.iron]
-	var full: bool = ["wood", "stone", "iron"].any(func(r: String) -> bool: return _t.amount_of(r) >= _t.logistics.capacity(r))
+	mat.value.text = "나무 %d 돌 %d 판자 %d 벽돌 %d 철 %d" % [_t.wood, _t.stone, _t.plank, _t.brick, _t.iron]
+	var full: bool = MATERIALS.any(func(r: String) -> bool: return _t.amount_of(r) >= _t.logistics.capacity(r))
 	mat.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
-	mat.panel.tooltip_text = "건설 재료 (보관 / 상한 · 땅의 더미 · 운반 중)\n%s%s" % ["\n".join(["wood", "stone", "iron"].map(_storage_line)),
+	mat.panel.tooltip_text = "건설 재료 (보관 / 상한 · 땅의 더미 · 운반 중)\n%s%s" % ["\n".join(MATERIALS.map(_storage_line)),
 		"\n보관 칸이 꽉 찬 자원이 있어요 → 목재 야적장 · 석재 창고" if full else ""]
 	var trends: PackedStringArray = []
-	for key: String in ["wood", "stone", "iron"]:
+	for key: String in MATERIALS:
 		var d: int = _t.change_since_yesterday(key)
 		trends.append("%s%s" % [TerritoryLogic.RESOURCE_NAMES[key], ("+%d" % d) if d > 0 else (str(d) if d < 0 else "·")])
 	mat.sub.text = " ".join(trends)
@@ -384,7 +387,7 @@ func _refresh_resources() -> void:
 	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
 	_cells.food.sub.text = "하루 −%d" % need
 	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if _t.food < need else DIM)
-	_cells.food.panel.tooltip_text = "식량 (하인 급식소 · 성 지하 창고에 있는 것만)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
+	_cells.food.panel.tooltip_text = "식량 (하인 급식소 + 땅에 쌓인 것)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
@@ -410,7 +413,7 @@ func show_gains(list: Array[Dictionary]) -> void:
 	for d in list:
 		sums[d.res] = int(sums.get(d.res, 0)) + int(d.n)
 	for res: String in sums:
-		var cell_key: String = "food" if res == "food" else ("material" if res in ["wood", "stone", "iron"] else "")
+		var cell_key: String = "food" if res == "food" else ("material" if res in MATERIALS else "")
 		if cell_key == "":
 			continue
 		var panel: Control = _cells[cell_key].panel
@@ -462,8 +465,8 @@ func _refresh_time() -> void:
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "clear", "gather", "demolish"][scene._mode]
-	for id: String in ["select", "demolish", "clear", "gather"]:
+	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish"][scene._mode]
+	for id: String in ["select", "demolish", "fell", "mine", "gather"]:
 		var button: Button = _tool_buttons[id]
 		button.set_pressed_no_signal(id == mode_tool)
 		button.disabled = scene._day_done and id != "select"
@@ -650,12 +653,12 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 			_popup_line(box, "징세소 %d곳: 하인 1명당 1 × (1 + 공포%%)" % _t.count_built("tax_office"))
 		"material":
 			_popup_title(box, "건설 재료")
-			for res: String in ["wood", "stone", "iron"]:
+			for res: String in MATERIALS:
 				_popup_line(box, "%s %d  ·  %s  ·  어제보다 %+d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _delta_text(res), _t.change_since_yesterday(res)])
 				_popup_line(box, _storage_line(res), DOWN_COLOR if _t.amount_of(res) >= _t.logistics.capacity(res) else DIM)
-			_popup_line(box, "보관: 성 지하 창고 · 목재 야적장(나무) · 석재 창고(돌·철). 꽉 차면 땅에 쌓임", DIM)
+			_popup_line(box, "보관: 창고 (나무 · 돌 · 판자 · 벽돌 · 철). 꽉 차면 땅에 쌓임", DIM)
 			var lumber: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0 and not _t.book.seated(b.uid).is_empty()).size()
-			_popup_line(box, "벌목장 %d곳 (하인이 일하는 곳 %d) · 채석장 %d곳" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
+			_popup_line(box, "벌목장 %d곳 (하인이 일하는 곳 %d, 나무 → 판자) · 채석장 %d곳 (돌 → 벽돌)" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
 			var zones: Dictionary = {"F": 0, "R": 0}
 			for z: String in _t.gather_zones:
 				var g: String = _t.ground(Vector2i(int(z.get_slice(",", 0)), int(z.get_slice(",", 1))))
@@ -664,7 +667,7 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 		"food":
 			var need: int = _t.food_need()
 			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
-			_popup_line(box, _storage_line("food") + "  (하인 급식소 · 성 지하 창고)", DIM)
+			_popup_line(box, _storage_line("food") + "  (하인 급식소, 그 전엔 땅 더미)", DIM)
 			_popup_line(box, "하루 먹는 양 %d — 07:00 · 18:00 두 끼로 나눠 먹음 (하인 · 인간 동료 · 포로, 하인 급식소가 줄여 줌)" % need)
 			_popup_line(box, "식단: " + _t.food_mix_text() + ("" if _t.canteen_serving() else "  — 하인 급식소가 없어 찬 음식 (포만감 +15 · 기분 −3)"),
 				Color.WHITE if _t.canteen_serving() else DOWN_COLOR)
@@ -692,7 +695,7 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 ## ⑤ 성 메뉴
 func _castle_popup(box: VBoxContainer) -> void:
 	var castle: CastleLogic = _t.castle
-	_popup_title(box, "성")
+	_popup_title(box, "영주 집")
 	_popup_button(box, "성 정보 · 식사 · 지하 창고", func() -> void:
 		close_popup()
 		scene._select_castle())

@@ -718,7 +718,7 @@ func activity(p: Dictionary) -> String:
 		"build":
 			return "일하는 중 (건축: 공사 · 재료 나르기)"
 		"gather":
-			return "일하는 중 (채집: %s)" % (TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name if p.work != 0 else "개간 · 채집 구역")
+			return "일하는 중 (채집: %s)" % (TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name if p.work != 0 else "벌목 · 채석 · 채집 구역")
 		"food", "owner":
 			return "일하는 중 (%s: %s)" % [JOB_TEXT[p.job], TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name]
 	return IDLE_TEXT.get(idle_reason(p), "쉬는 중") + ("" if p.blood_vol > _rules().severe_anemia_threshold else " (심한 빈혈)")

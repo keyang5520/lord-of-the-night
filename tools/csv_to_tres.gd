@@ -212,7 +212,7 @@ var _loyalty_types: Dictionary = {}
 ## items.csv의 id → ItemData (장비 재료 검사용)
 var _items: Dictionary = {}
 ## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md: 철은 2026-12-04 아이템 → 자원)
-const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food"]
+const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food", "plank", "brick"]
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -452,6 +452,8 @@ func _make_building(row: Dictionary) -> void:
 	building.cost_wood = int(row.cost_wood)
 	building.cost_stone = int(row.cost_stone)
 	building.cost_iron = int(row.cost_iron)
+	building.cost_plank = int(row.get("cost_plank", "0"))  # C-021
+	building.cost_brick = int(row.get("cost_brick", "0"))
 	building.cost_blood = int(row.cost_blood)
 	building.build_seconds = int(row.build_seconds)
 	building.unlock_stage = int(row.unlock_stage)

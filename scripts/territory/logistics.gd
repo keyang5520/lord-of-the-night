@@ -12,7 +12,7 @@ extends RefCounted
 ## 성 지하 창고 (stores 열쇠)
 const CASTLE: int = 0
 ## 칸이 있는 자원 (나머지 재료 아이템은 성에 칸 없이)
-const STORED: Array[String] = ["wood", "stone", "iron", "food"]
+const STORED: Array[String] = ["wood", "stone", "iron", "food", "plank", "brick"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (하인·구울은 안 들어감, C-018)
@@ -94,6 +94,7 @@ func accepts(uid: int, res: String) -> bool:
 	return store_cap(uid, res) > 0
 
 
+## 식량은 땅에 쌓인 것도 셈 (C-021: 하인 급식소를 짓기 전엔 보관할 곳이 없어 땅 더미에서 먹음)
 ## 보관 합계 (재료 아이템은 성에 있는 수)
 func stock(res: String) -> int:
 	if not STORED.has(res):
@@ -101,6 +102,8 @@ func stock(res: String) -> int:
 	var total: int = 0
 	for uid: int in stores:
 		total += int(stores[uid].get(res, 0))
+	if res == "food":
+		total += piled("food")
 	return total
 
 
@@ -163,6 +166,19 @@ func remove(res: String, n: int) -> void:
 		var take: int = mini(n, store_amount(uid, res))
 		_put(uid, res, -take)
 		n -= take
+	# 식량: 땅 더미에서 (급식소 전, C-021)
+	if res == "food":
+		for p in piles.duplicate():
+			if n <= 0:
+				break
+			if p.res == "food":
+				var take: int = mini(n, int(p.n) - _pile_reserved(p))
+				if take <= 0:
+					continue
+				p.n = int(p.n) - take
+				n -= take
+				if int(p.n) <= 0:
+					piles.erase(p)
 
 
 ## 합계를 바로 맞춤 (wood = 10 같은 대입). 늘면 add, 줄면 remove
@@ -223,7 +239,7 @@ func carry_size(res: String) -> int:
 
 
 func store_name(uid: int) -> String:
-	return "성 지하 창고" if uid == CASTLE else TerritoryLogic.building_data(_terr().by_uid(uid).get("id", "house")).display_name
+	return "영주 집" if uid == CASTLE else TerritoryLogic.building_data(_terr().by_uid(uid).get("id", "house")).display_name
 
 
 # ── 건설 현장 (재료 배달) ─────────────────────────────
@@ -972,12 +988,10 @@ func produce_res(b: Dictionary) -> String:
 	return String(_rules().produce_res.get(b.id, ""))
 
 
-## 작업 1번 (분, 건물 효율·레벨 반영, 개인 효율 전): 벌목장은 숲 옆이면 36분
+## 작업 1번 (분, 건물 효율·레벨 반영, 개인 효율 전)
 func produce_minutes(b: Dictionary) -> float:
 	var t: TerritoryLogic = _terr()
 	var base: float = float(_rules().produce_minutes.get(b.id, 0))
-	if b.id == "lumber_yard" and t.next_to_ground(b, "F"):
-		base = float(_rules().lumber_forest_minutes)
 	var eff: float = t.efficiency(b) * (1.0 + _rules().production_per_level * (int(b.get("level", 1)) - 1))
 	return base / maxf(eff, 0.01)
 
@@ -1002,7 +1016,7 @@ func put_output(b: Dictionary, res: String, n: int) -> void:
 		add_pile(door(b.uid), res, n - fit)
 
 
-## 작업 1번이 끝남: 1개 + 덤 (채석장 철 10%, 사냥막 가죽 10%) → 출고 칸
+## 작업 1번이 끝남: 1개 + 덤 (사냥막 가죽 10%) → 출고 칸
 func _produce_one(b: Dictionary, phase: String) -> void:
 	var t: TerritoryLogic = _terr()
 	var res: String = produce_res(b)
@@ -1044,6 +1058,23 @@ func _seat(a: Dictionary) -> void:
 			_deposit(a, task.dest)
 			a.task = {"type": "produce", "stage": "go"}
 			_go(a, door(b.uid))
+		"fetch":  # 가공 원료 (C-021): 창고에 닿음 → 가져갈 만큼 꺼내 들고 건물로
+			var want: int = mini(int(task.n), mini(store_amount(int(task.src), task.res), t.available(task.res)))
+			if want > 0:
+				_put(int(task.src), task.res, -want)
+				a.carry_res = task.res
+				a.carry_n = want
+			a.task = {"type": "produce", "stage": "fetched"}
+			_go(a, door(b.uid))
+		"fetched":  # 원료를 건물 원료 칸에
+			if a.carry_n > 0:
+				if not b.has("input"):
+					b.input = {}
+				b.input[a.carry_res] = int(b.input.get(a.carry_res, 0)) + int(a.carry_n)
+				a.carry_res = ""
+				a.carry_n = 0
+			a.task = {"type": "produce", "stage": "work"}
+			a.work = produce_minutes(b)
 		"work":
 			if produce_res(b) == "":
 				return  # 징세소·혈창고·하인 급식소·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
@@ -1070,10 +1101,49 @@ func _seat(a: Dictionary) -> void:
 			if b.id == "garden":
 				_garden_work(a, b)
 				return
+			if not has_input(b):
+				_fetch_input(a, b)  # 원료가 모자람: 창고로 가지러 (없으면 쉼)
+				return
 			a.work -= a.eff
 			if a.work <= 0.0:
+				use_input(b)
 				_produce_one(b, "day")
 				a.work = produce_minutes(b)
+
+
+## 가공 원료 (C-021): 작업 1번 치가 원료 칸에 있나 (원료가 없는 건물은 늘 true)
+func has_input(b: Dictionary) -> bool:
+	var need: Dictionary = _rules().produce_input.get(b.id, {})
+	for res: String in need:
+		if int(b.get("input", {}).get(res, 0)) < int(need[res]):
+			return false
+	return true
+
+
+## 작업 1번 치 원료를 씀
+func use_input(b: Dictionary) -> void:
+	var need: Dictionary = _rules().produce_input.get(b.id, {})
+	for res: String in need:
+		b.input[res] = int(b.input.get(res, 0)) - int(need[res])
+		if int(b.input[res]) <= 0:
+			b.input.erase(res)
+
+
+## 모자란 원료를 가장 가까운 창고로 가지러 감 (fetch_batches번 치). 쓸 수 있는 원료가 없으면 (현장에 갈 것 빼고) 그 자리에서 쉼
+func _fetch_input(a: Dictionary, b: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var need: Dictionary = _rules().produce_input.get(b.id, {})
+	for res: String in need:
+		var lack: int = int(need[res]) * _rules().fetch_batches - int(b.get("input", {}).get(res, 0))
+		if lack <= 0:
+			continue
+		if t.available(res) < int(need[res]) - int(b.get("input", {}).get(res, 0)):
+			return  # 창고에 원료가 없음: 쉼 (산출 0, 보고에 「원료가 없어 쉼」)
+		var src: int = _source_for(res, a.cell)
+		if src < 0 or not _go(a, door(src)):
+			return
+		a.task = {"type": "produce", "stage": "fetch", "src": src, "res": res, "n": lack}
+		return
 
 
 ## 텃밭 1분 (buildings.md 2장, C-020): 씨 뿌리기 → 자람 (앉은 사람이 있으면 분마다 한 번, 우물 반경 +20%) → 수확 → 곡식 4를 출고 칸에

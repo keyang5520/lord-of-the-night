@@ -278,9 +278,9 @@ func checklist() -> Array[Dictionary]:
 				var total: int = book.population()
 				ok = total > 0 and float(housed) / total >= r.inspection_housed
 				value = "집 있는 영지민 %d / %d명 (%d%%, %d%% 필요)" % [housed, total, roundi(100.0 * housed / maxi(total, 1)), roundi(r.inspection_housed * 100)]
-			"gate":
-				ok = t.count_built("castle_gate") > 0
-				value = "성문 수리함" if ok else "성문이 무너져 있음 (폐허 수리)"
+			"craft":  # 가공 시작 (C-021: 성문 수리 대신)
+				ok = t.plank >= r.inspection_plank and t.brick >= r.inspection_brick
+				value = "판자 %d / %d · 벽돌 %d / %d" % [t.plank, r.inspection_plank, t.brick, r.inspection_brick]
 			"suspicion":
 				ok = not open_secret and t.suspicion <= r.inspection_suspicion
 				value = "공공연한 비밀" if open_secret else "의심 %d / %d 이하" % [t.suspicion, r.inspection_suspicion]

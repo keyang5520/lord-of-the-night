@@ -18,10 +18,12 @@ extends Resource
 @export var start_items: Dictionary = {}
 
 @export_group("운반·보관 (logistics.md, C-009)")
-## 성 지하 창고 칸 (처음부터). 식량은 시작 식량 30이 들어가게 30 (2026-12-05 결정)
-@export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "iron": 10, "food": 30}
+## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 하인 급식소 — 그 전엔 땅에 쌓임)
+@export var cellar_storage: Dictionary = {}
+## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
+@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "hovel", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
-@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "food": 4}
+@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "food": 4, "plank": 2, "brick": 2}
 @export var carry_default: int = 4
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
@@ -32,9 +34,12 @@ extends Resource
 @export var mine_rock_iron_chance: float = 0.2
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10
-## 생산 건물: 칸에 앉은 하인 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장은 숲 옆이면 36분
-@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "hunting_lodge": 50, "farm": 40, "fishing_hut": 60, "garden": 195}
-@export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "hunting_lodge": "food", "farm": "food", "fishing_hut": "food", "garden": "food"}
+## 생산 건물: 칸에 앉은 하인 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
+@export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 50, "farm": 40, "fishing_hut": 60, "garden": 195}
+@export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "food", "farm": "food", "fishing_hut": "food", "garden": "food"}
+## 가공 (C-021): 작업 1번에 드는 원료. 칸 하인이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
+@export var produce_input: Dictionary = {"lumber_yard": {"wood": 2}, "quarry": {"stone": 2}}
+@export var fetch_batches: int = 2
 ## 텃밭 (buildings.md 2장, C-020): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 4.
 ## produce_minutes의 텃밭 195분은 하루 산출 예상 · 밤 근무용 평균 ((30 + 720 + 30) ÷ 4)
 @export var garden_sow: int = 30
@@ -45,9 +50,8 @@ extends Resource
 ## 과일 덤불 (지도 Y, C-020): 칸 없는 식량 하인이 20분 따면 과일 1 → 하인 급식소로. 2일마다 다시 열림
 @export var bush_pick_minutes: int = 20
 @export var bush_regrow_days: int = 2
-@export var lumber_forest_minutes: int = 36
-## 작업 1번마다 덤 (채석장 철 10%, 사냥막 가죽 10%)
-@export var produce_extra: Dictionary = {"quarry": ["iron", 0.1], "hunting_lodge": ["hide", 0.1]}
+## 작업 1번마다 덤 (사냥막 가죽 10%. C-021: 철은 이제 바위 채석에서만)
+@export var produce_extra: Dictionary = {"hunting_lodge": ["hide", 0.1]}
 ## 출고 칸 (건물마다)
 @export var output_slots: int = 10
 
@@ -350,14 +354,17 @@ extends Resource
 @export var inspection_day: int = 3
 @export var inspection_minute: int = 720
 @export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "garden", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "timber_yard", "stone_store"])
+	"well", "lumber_yard", "quarry", "storehouse"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
-## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 성문 수리)
+## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 가공 시작: 판자 · 벽돌, C-021)
 @export var inspection_population: int = 20
 @export var inspection_housed: float = 0.5
 @export var inspection_suspicion: int = 50
 @export var inspection_fatigue: int = 50
+## 감찰 「가공 시작」 (C-021: 성문 수리 대신): 창고에 판자 · 벽돌이 이만큼
+@export var inspection_plank: int = 10
+@export var inspection_brick: int = 5
 @export var inspection_satiety: int = 50
 ## 통과 = 6칸 중 이만큼↑. 통과 금화 +100, 6칸 전부 +50 더. 3일 아침 영지민 30명↑ 금화 +50
 @export var inspection_pass: int = 5

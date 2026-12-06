@@ -1,7 +1,7 @@
 """본 분지 지도 만들기 (territory.md 1장, day-play.md 3장 기둥 ②) → data/territory/home_basin.tres
 
 실행: python tools/make_home_basin.py   (프로젝트 폴더에서)
-칸 글자: . 빈 땅  F 숲  R 바위  C 성(4×4)  H 약초밭  M 버섯 동굴 P 포탈(2×2)
+칸 글자: . 빈 땅  F 숲  R 바위  C 영주 집(3×3, C-021)  H 약초밭  M 버섯 동굴 P 포탈(2×2)
 폐허 (day-play.md 9-1): 칸 글자 대신 ruins 목록. 폐허 자리는 빈 땅으로 비워 둠 (수리하면 그 건물이 섬)
 """
 import os
@@ -18,8 +18,8 @@ for y in range(H):
         p = 0.55 if edge < 2 else (0.3 if edge < 4 else 0.12)
         if random.random() < p:
             g[y][x] = 'F' if random.random() < 0.7 else 'R'
-for y in range(8, 12):
-    for x in range(8, 12):
+for y in range(8, 11):     # 영주 집 3×3 (C-021: 성 4×4 → 작은 마을)
+    for x in range(8, 11):
         g[y][x] = 'C'
 for y in range(7, 13):      # 성 둘레 1칸은 비워 둠
     for x in range(7, 13):
@@ -39,8 +39,7 @@ RUINS = [
     ('ruin_smithy', '옛 대장간', 'smithy', (3, 3), 11, 3, {'gold': 10, 'stone': 15, 'wood': 5}, [{'iron': 2, 'whetstone': 1}]),
     ('ruin_lodge', '무너진 사냥꾼 오두막', 'hunting_lodge', (2, 2), 3, 14, {'wood': 6}, [{'hide': 2, 'meat': 2}]),
     ('ruin_well', '말라붙은 우물', 'well', (1, 1), 10, 14, {'stone': 10}, [{'gold_ring': 1}]),
-    ('ruin_gate', '무너진 성문', 'castle_gate', (2, 1), 9, 13, {'wood': 10, 'stone': 15}, [{'gold': 5}]),
-    ('cellar', '성 지하 창고', '', (0, 0), -1, -1, {}, [{'blood_pouch': 1, 'gold': 30}, {'old_map_piece': 1}]),
+    ('cellar', '영주 집 지하실', '', (0, 0), -1, -1, {}, [{'blood_pouch': 1, 'gold': 30}, {'old_map_piece': 1}]),
 ]
 for _id, _name, _b, (w, h), x0, y0, *_ in RUINS:
     for y in range(y0, y0 + h):
