@@ -189,6 +189,17 @@ func add_pile(pos: Vector2i, res: String, n: int) -> void:
 	next_pile += 1
 
 
+## 아직 창고에 안 들어간 양: 하인이 들고 있는 짐 + 건물 출고 칸 (식량 종류 장부를 맞출 때, C-020)
+func in_transit(res: String) -> int:
+	var total: int = 0
+	for a: Dictionary in agents.values():
+		if String(a.get("carry_res", "")) == res:
+			total += int(a.get("carry_n", 0))
+	for b: Dictionary in _terr().buildings:
+		total += int(b.get("output", {}).get(res, 0))
+	return total
+
+
 ## 땅의 더미 합 (자원 바 툴팁)
 func piled(res: String) -> int:
 	var total: int = 0
@@ -917,8 +928,10 @@ func output_total(b: Dictionary) -> int:
 	return total
 
 
-## 출고 칸에 넣음. 칸(10)이 넘치면 건물 앞에 더미
+## 출고 칸에 넣음. 칸(10)이 넘치면 건물 앞에 더미. 식량이면 종류 장부에 (사냥막 = 고기 …, C-020)
 func put_output(b: Dictionary, res: String, n: int) -> void:
+	if res == "food":
+		_terr().add_food_kind(String(_rules().food_kind_of.get(b.id, "grain")), n)
 	if not b.has("output"):
 		b.output = {}
 	var fit: int = clampi(_rules().output_slots - output_total(b), 0, n)

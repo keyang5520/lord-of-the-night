@@ -1124,6 +1124,8 @@ func _refresh_side() -> void:
 		if ResidentBook.WORK_BUILDINGS.has(b.id):
 			_hands_section(b)
 		_yield_line(b)
+		if b.id == "canteen" and b.days_left == 0:  # 식단 (residents.md 7-3, C-020)
+			_side_label("식단: " + _t.food_mix_text(), 12)
 		if b.days_left == 0:
 			var eff: float = _t.efficiency(b)
 			_side_label("대성공 %.1f%%" % [eff * _t.rules.critical_per_efficiency * 100], 11)

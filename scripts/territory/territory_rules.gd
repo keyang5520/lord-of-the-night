@@ -76,11 +76,11 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5}
+	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1}
+	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1}
 ## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
@@ -338,6 +338,21 @@ extends Resource
 ## 인간(하인 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
 @export var hunger_satiety_hungry: int = 30
 @export var hunger_satiety_starving: int = 10
+
+@export_group("식사와 식단 (residents.md 7-3, C-020)")
+## 끼니 시각 (06:00부터 분): 07:00 · 18:00. 한 끼 = 하루 식량의 절반
+@export var meal_minutes: PackedInt32Array = PackedInt32Array([60, 720])
+## 포만감: 하인 급식소에서 먹으면 +30, 급식소가 없거나 멈췄으면 성 지하 창고의 찬 음식 +15 (기분 −3 「식은 빵」)
+@export var meal_satiety: int = 30
+@export var meal_cold_satiety: int = 15
+## 식단: 그 끼니에 나간 식량 종류 2종 = 기분 +3 「먹을 만함」, 3종↑ = 포만감 +10 더 · 기분 +6 「잔칫상」
+@export var feast_kinds: int = 3
+@export var feast_satiety: int = 10
+## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
+@export var satiety_awake_hour: int = 2
+@export var satiety_sleep_hour: int = 1
+## 건물 → 만드는 식량 종류 (곡식 · 과일 · 생선 · 고기). 밤 전리품 고기는 고기, 시작 식량은 곡식 (세바스가 실어 온 빵)
+@export var food_kind_of: Dictionary = {"hunting_lodge": "meat", "farm": "grain", "garden": "grain", "fishing_hut": "fish", "fruit_bush": "fruit"}
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

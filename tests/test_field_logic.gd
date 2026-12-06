@@ -151,12 +151,12 @@ func _test_interact() -> void:
 
 
 func _test_locked_zone() -> void:
-	var day1 := _logic(_forest(), 1)
-	_check(not day1.can_walk(Vector2i(44, 32)), "1일 밤: 도적 야영지는 아직 막힘")
+	var day1 := _logic(_forest(), 3)
+	_check(not day1.can_walk(Vector2i(44, 32)), "첫 밤(3일): 도적 야영지는 아직 막힘")
 	_check(day1.find_path(Vector2i(44, 32)).is_empty() or not day1.can_walk(Vector2i(44, 32)), "야영지로 가는 길 없음")
-	_check(day1.enemies.is_empty(), "1일 밤: 보이는 적 없음 (순찰 없앰, 수풀 조우로만)")
-	var day4 := _logic(_forest(), 4)
-	_check(day4.can_walk(Vector2i(44, 32)) and day4.can_walk(Vector2i(10, 33)), "4일 밤: 야영지·묘지 열림")
+	_check(day1.enemies.is_empty(), "첫 밤(3일): 보이는 적 없음 (순찰 없앰, 수풀 조우로만)")
+	var day4 := _logic(_forest(), 6)
+	_check(day4.can_walk(Vector2i(44, 32)) and day4.can_walk(Vector2i(10, 33)), "6일 밤: 야영지·묘지 열림 (C-020 첫 밤 3일, 해금일 +2)")
 	_check(not day4.can_walk(Vector2i(55, 31)), "들판 가는 길은 9일부터")
 
 
@@ -195,8 +195,8 @@ func _test_forest_brush() -> void:
 	_check(m.bosses.filter(func(b: Dictionary) -> bool: return not b.has("witch_step")).size() == 1 and m.bosses[0].id == "ash_fang", "보이는 적은 보스(잿빛 송곳니)만 (마녀의 부탁 무리는 그 단계에만)")
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	_check(rules.brush_steps == 4 and is_equal_approx(rules.brush_chance, 0.3), "수풀: 4칸마다 30% (2026-12-04, 15%의 2배)")
-	# 성에서 갈림길까지 걸으면 숲길 수풀을 지나감 (1일 밤에도 전투가 있게)
-	var day1 := _logic(m, 1)
+	# 성에서 갈림길까지 걸으면 숲길 수풀을 지나감 (첫 밤에도 전투가 있게)
+	var day1 := _logic(m, 3)
 	var road: Array[Vector2i] = day1.find_path(Vector2i(30, 30))
 	var in_brush: int = road.filter(func(p: Vector2i) -> bool: return day1.in_brush(p)).size()
 	_check(in_brush >= 4, "성 → 갈림길 %d칸 중 수풀 %d칸" % [road.size(), in_brush])
@@ -204,9 +204,9 @@ func _test_forest_brush() -> void:
 
 func _test_boss() -> void:
 	var m := _forest()
-	_check(_logic(m, 7).enemies.is_empty(), "7일 밤: 보스 없음")
-	var logic := _logic(m, 8)
-	_check(logic.enemies.size() == 1 and logic.enemies[0].pos == Vector2i(31, 6), "8일 밤(보름달): 늑대 굴 안쪽 (31, 6)에 보스")
+	_check(_logic(m, 9).enemies.is_empty(), "9일 밤: 보스 없음")
+	var logic := _logic(m, 10)
+	_check(logic.enemies.size() == 1 and logic.enemies[0].pos == Vector2i(31, 6), "10일 밤(보름달): 늑대 굴 안쪽 (31, 6)에 보스")
 	var boss: FieldEnemy = logic.enemies[0]
 	_check(boss.leader_id() == "ash_fang", "화면에는 잿빛 송곳니 모양")
 	logic.tick(30.0)
@@ -361,7 +361,7 @@ func _test_lord_abilities() -> void:
 
 func _test_points() -> void:
 	var m := _forest()
-	var logic := _logic(m, 4)
+	var logic := _logic(m, 6)
 	logic.party_ids = ["lord", "blacksmith"]
 	logic.player = Vector2i(30, 17)
 	logic.facing = Vector2i(0, -1)
@@ -438,7 +438,7 @@ func _test_tutorial_night() -> void:
 
 ## C-013: 이긴 자리에 시체 (그 밤 동안). 흡혈 1번 (영주 HP %) · 끌고 가기 (한 밤 3구, 1구 +10분) → 귀환 때 영지 지하 감옥
 func _test_corpses() -> void:
-	var logic := _logic(_forest(), 8)
+	var logic := _logic(_forest(), 10)
 	var boss: FieldEnemy = logic.enemies[0]
 	logic.player = boss.pos + Vector2i(0, 1)
 	logic.facing = Vector2i(0, -1)
@@ -569,10 +569,10 @@ func _test_witch_chain() -> void:
 	_check(run.witch.chain_pages.size() == 3 and field.point_at(Vector2i(5, 16)).is_empty(), "책장 3장 주움")
 	run.witch_turn_in()
 	_check(run.witch.chain_step == 2 and run.witch.quest.id == "chain_2", "2단계: 묘지의 이름")
-	var night := _logic(_forest(), 4)
+	var night := _logic(_forest(), 6)
 	night.attach_witch(run.witch, 2)
 	var hunters: Array = night.enemies.filter(func(e: FieldEnemy) -> bool: return e.id == "witch_hunters")
-	_check(hunters.size() == 1 and _logic(_forest(), 4).enemies.all(func(e: FieldEnemy) -> bool: return e.id != "witch_hunters"), "2단계일 때만 묘지에 수도사 무리")
+	_check(hunters.size() == 1 and _logic(_forest(), 6).enemies.all(func(e: FieldEnemy) -> bool: return e.id != "witch_hunters"), "2단계일 때만 묘지에 수도사 무리")
 	night.player = hunters[0].pos + Vector2i(0, 1)
 	night.facing = Vector2i(0, -1)
 	night.interact()

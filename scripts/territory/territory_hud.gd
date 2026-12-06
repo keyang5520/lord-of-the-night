@@ -365,7 +365,7 @@ func _refresh_resources() -> void:
 	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
 	_cells.food.sub.text = "하루 −%d" % need
 	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if _t.food < need else DIM)
-	_cells.food.panel.tooltip_text = "식량 (하인 급식소 · 성 지하 창고에 있는 것만)\n%s\n하루 −%d" % [_storage_line("food"), need]
+	_cells.food.panel.tooltip_text = "식량 (하인 급식소 · 성 지하 창고에 있는 것만)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
@@ -645,7 +645,9 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 			var need: int = _t.food_need()
 			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
 			_popup_line(box, _storage_line("food") + "  (하인 급식소 · 성 지하 창고)", DIM)
-			_popup_line(box, "하루 먹는 양 %d (하인 · 인간 동료 · 포로, 하인 급식소가 줄여 줌)" % need)
+			_popup_line(box, "하루 먹는 양 %d — 07:00 · 18:00 두 끼로 나눠 먹음 (하인 · 인간 동료 · 포로, 하인 급식소가 줄여 줌)" % need)
+			_popup_line(box, "식단: " + _t.food_mix_text() + ("" if _t.canteen_serving() else "  — 하인 급식소가 없어 찬 음식 (포만감 +15 · 기분 −3)"),
+				Color.WHITE if _t.canteen_serving() else DOWN_COLOR)
 			_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
 			_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
 			_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])

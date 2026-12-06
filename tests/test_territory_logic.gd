@@ -209,9 +209,10 @@ func _test_production() -> void:
 	t.food = 999
 	t.rules.critical_per_efficiency = 0.0
 	t.advance_day()
-	_check(t.gold == 21, "징세소: 하인 20 × (1 + 공포 5%%, 성에 삶) = 금화 21 (실제 %d)" % t.gold)
+	_check(t.gold == 21, "징세소: 하인 20 × (1 + 공포 5%%, 성에 삶) = 금화 21 (06:00~22:00에 나눠 걷음, 실제 %d)" % t.gold)
 	for p in t.book.people:
 		p.fear = 45
+		p.fatigue = 0  # 저녁에 피로 50을 넘으면 징세소 일하는 하인 효율 −20% (C-020)
 	t.gold = 0
 	t.advance_day()
 	_check(t.gold == 30, "하인 공포 50 → 세금 +50%%: 30 (실제 %d)" % t.gold)
@@ -228,8 +229,8 @@ func _test_production() -> void:
 	var need: int = lodge.food_need()
 	var report: Array[String] = lodge.advance_day()
 	var made: int = lodge.food - before + need + int(lodge_b.get("output", {}).get("food", 0)) + lodge.logistics.piled("food")
-	_check(lodge.book.hands_of(lodge_b.uid).size() == 1 and made >= 12 and made <= 15,
-		"사냥막 일손 1명: 50분마다 식량 1 → 하루 12~14 (만든 것 %d, 식량 %d → %d)" % [made, before, lodge.food])
+	_check(lodge.book.hands_of(lodge_b.uid).size() == 1 and made >= 15 and made <= 20,
+		"사냥막 일손 1명: 50분마다 식량 1 × 16시간 (06:00~22:00) → 하루 15~19 (만든 것 %d, 식량 %d → %d)" % [made, before, lodge.food])
 	_check(lodge.food - before + need >= 8, "일손이 4개씩 성으로 직접 나름 (걷는 시간만큼 덜 들어옴, 들어온 것 %d)" % (lodge.food - before + need))
 	_check(report.any(func(l: String) -> bool: return l.begins_with("사냥막: 식량 +")), "보고: 사냥막 만든 양")
 
@@ -267,6 +268,7 @@ func _test_efficiency() -> void:
 
 func _test_food_and_people() -> void:
 	var t := _flat()
+	_built(t, "canteen", Vector2i(0, 0))
 	t.companions = {"blacksmith": {}, "hunter": {}}
 	t.residents = 14
 	_plain(t)
@@ -274,17 +276,45 @@ func _test_food_and_people() -> void:
 	t.book.people[0].traits = ["glutton"]
 	_check(t.food_need() == 10, "대식가는 ×1.5 (7.25 + 2 → 10)")
 	t.food = 100
-	t.advance_day()
+	var report: Array[String] = t.advance_day()
+	_check(t.food == 100 - 9 and t.meals_today == 2 and t.meals_missed == 0, "하루 2끼 (07:00 · 18:00): 끼니마다 절반 → 식량 −9 (실제 %d)" % (100 - t.food))
+	_check(report.any(func(l: String) -> bool: return l.begins_with("아침 식사 (하인 급식소)")) and report.any(func(l: String) -> bool: return l.begins_with("저녁 식사")), "보고: 아침 · 저녁 식사")
+	_check(t.book.people.slice(0, 14).all(func(p: Dictionary) -> bool: return p.satiety >= 90), "급식소 끼니 +30 × 2, 깨어 있으면 시간당 −2 → 22:00에 90↑ (새로 온 이주민은 빼고)")
 	_check(t.residents == 16 and t.happiness >= 50, "행복(기분 평균) %d ≥ 50 → 이주민 +2" % t.happiness)
 	t.food = 0
-	var happy: int = t.happiness
+	var before: int = t.book.people[0].satiety
+	report = t.advance_day()
+	_check(t.hunger_days == 1 and t.book.people.all(func(p: Dictionary) -> bool: return p.satiety < before) and report.any(func(l: String) -> bool: return l.contains("끼니를 걸렀습니다")),
+		"식량 0: 끼니를 거름 → 포만감이 시간마다 내려감 (%d → %d)" % [before, t.book.people[0].satiety])
 	t.advance_day()
-	_check(t.hunger_days == 1 and t.book.people.all(func(p: Dictionary) -> bool: return p.satiety == 0) and t.happiness < happy,
-		"식량 부족: 하인 모두 포만감 0, 기분 −15 \"굶주림\" (행복 %d → %d)" % [happy, t.happiness])
+	t.advance_day()
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.satiety == 0), "사흘 굶으면 포만감 0")
 	_check(t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text == "굶주림" and r.value == -15), "상태창 이유에 「굶주림 −15」")
-	t.advance_day()
-	t.advance_day()
 	_check(t.residents < 16 + 2, "3일 연속 굶으면 하인이 떠남 (%d)" % t.residents)
+	# 급식소가 없으면 찬 음식 (포만감 +15 · 기분 −3 「식은 빵」), 식단 종류 (C-020)
+	var cold := _flat()
+	cold.residents = 4
+	_plain(cold)
+	cold.food = 30
+	var lines: Array[String] = cold.work_until(120)  # 08:00 (끼니 기억은 그날만)
+	_check(lines.any(func(l: String) -> bool: return l.contains("찬 음식")) and cold.book.mood_reasons(cold.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("식은 빵") and r.value == -3),
+		"급식소 없음: 찬 음식 + 「식은 빵 −3」")
+	var mixed := _flat()
+	var canteen := _built(mixed, "canteen", Vector2i(0, 0))
+	mixed.residents = 4
+	_plain(mixed)
+	mixed.food = 0
+	mixed.food_mix.clear()
+	mixed.logistics.add("food", 30)
+	mixed.food_mix = {"grain": 10, "meat": 10, "fish": 10}
+	mixed.work_until(120)
+	_check(mixed.last_meal_kinds == 3 and mixed.book.mood_reasons(mixed.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("잔칫상") and r.value == 6),
+		"곡식 · 고기 · 생선 3종 → 잔칫상 (기분 +6, 포만감 +10 더)")
+	mixed.food_mix = {"grain": int(mixed.food)}
+	mixed.logistics.put_output(canteen, "food", 0)
+	var lodge := _built(mixed, "hunting_lodge", Vector2i(10, 0))
+	mixed.logistics.put_output(lodge, "food", 3)
+	_check(int(mixed.food_mix.get("meat", 0)) == 3, "사냥막 출고 칸에 나온 식량 = 고기")
 	var full := _flat()
 	full.residents = 20
 	full.food = 100
@@ -346,9 +376,9 @@ func _test_run_link() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var t: TerritoryLogic = run.territory
-	_check(t != null and t.residents == 2 and not run.roster().has("blacksmith") and run.prologue and run.territory_day() == 0 and run.next_night_day() == 1, "필드 런은 0일 낮(영지)부터, 하인 2명·동료 없음 → 1일 밤")
+	_check(t != null and t.residents == 2 and not run.roster().has("blacksmith") and run.prologue and run.territory_day() == 0 and run.next_night_day() == 3, "필드 런은 0일 낮(영지)부터, 하인 2명·동료 없음 → 첫 사냥은 3일 밤 (C-020)")
 	run.leave_territory()
-	_check(not run.prologue and run.current_day() == 1, "0일 출발 → 1일 밤")
+	_check(not run.prologue and run.current_day() == 3, "출발 → 3일 밤")
 	run.depart()
 	run.depart()
 	_check(run.tonight_party_ids() == ["lord"] and run.fatigue.is_empty(), "1일 밤은 영주 혼자 (볼크는 아직 숲에)")
@@ -1076,34 +1106,49 @@ func _test_shifts() -> void:
 	hans.job_pref = "hand"
 	hans.work_pref = yard.uid
 	hans.shift = "night"
-	hans.sleep = 70
+	hans.fatigue = 50
 	t.wood = 0
 	var wood: int = t.wood
 	var report: Array[String] = t.advance_day()
 	_check(t.wood == wood and not report.any(func(l: String) -> bool: return l.contains("벌목장")), "밤 근무 한스: 낮엔 벌목장 산출 없음 (멈춤 경고도 없음)")
-	_check(hans.sleep == 100, "낮엔 성 아랫마을 움막에서 잠: 수면 70 + 35 → 100 (실제 %d)" % hans.sleep)
+	_check(hans.fatigue == 10, "밤 근무 한스는 06:00~14:00 낮잠 (성 아랫마을 움막 −5 × 8 → 피로 50 → 10, 실제 %d)" % hans.fatigue)
 	var night: Array[String] = t.night_work()
 	var made: int = int(yard.get("output", {}).get("wood", 0)) + t.logistics.piled("wood")
-	_check(made >= 5 and t.wood == wood and night.any(func(l: String) -> bool: return l.begins_with("밤 근무 벌목장: 나무 +")),
+	_check(made >= 3 and t.wood == wood and night.any(func(l: String) -> bool: return l.begins_with("밤 근무 벌목장: 나무 +")),
 		"밤 근무: 벌목장 산출 절반 × 효율 −10%% → 출고 칸 (아침에 나름, %d개, %s)" % [made, ", ".join(night)])
-	_check(hans.sleep == 60, "밤새 일함: 수면 −40 → 60")
+	_check(hans.fatigue == 34, "밤새 일함 (22:00~06:00): 피로 +3 × 8 → 34 (실제 %d)" % hans.fatigue)
 	_check(t.night_work().is_empty(), "같은 밤은 한 번만")
-	# 연속 근무: 이틀이면 쓰러짐
+	# 연속 근무: 낮 +48 · 밤 +24 → 다음 날 80에서 멈춤
 	greta.shift = "both"
-	greta.sleep = 70
+	greta.fatigue = 0
 	t.advance_day()  # 이미 밤을 했으니 바로 낮
-	_check(greta.sleep == 30, "연속 근무 낮: 70 → 30")
+	_check(greta.fatigue == 48, "연속 근무 낮 (06:00~22:00): 피로 0 → 48 (실제 %d)" % greta.fatigue)
 	t.night_work()
-	_check(greta.sleep == 0 and t.book.efficiency(greta) == 0.0 and not t.book.works_in(greta, "day"), "연속 근무 밤: 0 → 쓰러져 다음 근무 못 함")
+	_check(greta.fatigue == 72, "연속 근무 밤: 48 → 72 (실제 %d)" % greta.fatigue)
 	t.advance_day()
-	_check(greta.sleep == 35, "쓰러진 날은 일 안 하고 잠 (+35)")
-	greta.sleep = 15
-	_check(t.book.mood_reasons(greta).any(func(r: Dictionary) -> bool: return r.text == "수면 부족" and r.value == -8) and t.book.efficiency(greta) < 0.8,
-		"수면 20↓: 기분 −8, 효율 −30%")
+	_check(greta.fatigue == 81 and t.book.efficiency(greta) == 0.0 and not t.book.works_in(greta, "day"), "피로 80↑: 일 안 함 (81에서 멈춤, 실제 %d)" % greta.fatigue)
+	_check(t.book.mood_reasons(greta).any(func(r: Dictionary) -> bool: return r.text == "너무 지침" and r.value == -8), "피로 80↑: 기분 −8 「너무 지침」")
+	t.night_work()
+	_check(greta.fatigue == 41, "너무 지친 하인은 밤 근무 대신 잠 (움막 −5 × 8 → 41, 실제 %d)" % greta.fatigue)
+	greta.fatigue = 60
+	var tired_eff: float = t.book.efficiency(greta)
+	greta.fatigue = 0
+	_check(is_equal_approx(t.book.efficiency(greta) - tired_eff, 0.2), "피로 50↑: 효율 −20%%")
+	# 밤 근무로 피로 100 → 쓰러짐, 다음 날 오전 일 못 함
+	greta.shift = "night"
+	greta.fatigue = 79
+	t.advance_day()
+	greta.fatigue = 79  # 낮잠 회복은 빼고
+	var down_lines: Array[String] = t.night_work()
+	_check(greta.fatigue == 100 and int(greta.late_day) == t.day and not t.book.can_rest_work(greta, "day") and down_lines.any(func(l: String) -> bool: return l.contains("쓰러져")),
+		"밤 근무로 피로 100: 쓰러져 다음 날 오전 일 못 함")
+	greta.shift = "day"
+	greta.fatigue = 0
+	greta.late_day = -1
 	# 밤 근무 일꾼: 짓는 건물 반나절씩
 	hans.job_pref = "worker"
 	hans.work_pref = 0
-	hans.sleep = 100
+	hans.fatigue = 0
 	_rich(t)
 	t.book.assign_jobs()  # 쓰러졌던 그레타가 다시 일을 받게 (쓰러진 하인은 일이 없음, C-006)
 	t.place("blood_vault", Vector2i(12, 7))
@@ -1133,14 +1178,14 @@ func _test_hours() -> void:
 	var hans: Dictionary = t.book.people[0]
 	hans.job_pref = "hand"
 	hans.work_pref = yard.uid
-	hans.sleep = 100
+	hans.fatigue = 0
 	t.wood = 0  # 성 지하 창고에 자리가 있게
 	var wood: int = t.wood
 	for i in 6:
 		t.work_hour()
 	var half: int = t.wood - wood
 	_check(t.hour == 6 and t.minute == 360 and half >= 3 and half <= 9, "6시간 (12:00): 한스가 벤 나무를 성으로 날라 옴 (+%d)" % half)
-	_check(hans.sleep == 80, "일하는 한스 수면 6시간 −20 (100 → %d)" % hans.sleep)
+	_check(hans.fatigue == 18, "일하는 한스 6시간: 피로 +3 × 6 = 18 (실제 %d)" % hans.fatigue)
 	var report: Array[String] = t.advance_day()
 	var line: String = ""
 	for l in report:
@@ -1149,7 +1194,7 @@ func _test_hours() -> void:
 	_check(t.hour == 0 and t.day == 1, "18:00 보고: 남은 6시간을 빨리 감고 다음 날로")
 	var made: int = int(line.get_slice("+", 1).get_slice(" ", 0))
 	_check(line.contains("(숲 옆)") and made >= t.wood - wood and made >= 10, "보고 줄은 하루에 벤 나무 합 (%s, 성에 들어온 나무 +%d)" % [line, t.wood - wood])
-	_check(hans.sleep == 60, "12시간 근무: 수면 −40 (실제 %d)" % hans.sleep)
+	_check(hans.fatigue == 48, "16시간 근무 (06:00~22:00): 피로 +48 (실제 %d)" % hans.fatigue)
 	# 공사: 작은 건물 12시간
 	_rich(t)
 	t.place("blood_vault", Vector2i(12, 7))
@@ -1259,10 +1304,10 @@ func _test_goal_hint() -> void:
 	_check(t.book.idle_reason(greta) == "no_job" and t.goal_hint_info().get("id") == "no_job", "일자리 없는 하인이 맨 위 (%s)" % t.goal_hint())
 	# 쓰러진 하인 · 성 옆 하인
 	greta.job_pref = ""
-	greta.sleep = 0
+	greta.fatigue = 85
 	t.book.assign_jobs()
-	_check(t.book.idle_reason(greta) == "rest" and t.warnings().any(func(x: Dictionary) -> bool: return x.id == "tired" and x.count == 1), "쓰러진 하인 (1) → 쉬는 중")
-	greta.sleep = 70
+	_check(t.book.idle_reason(greta) == "rest" and t.warnings().any(func(x: Dictionary) -> bool: return x.id == "tired" and x.count == 1), "너무 지친 하인 (1) → 쉬는 중")
+	greta.fatigue = 0
 	_rich(t)
 	t.repair("ruin_house_a")  # 성 6칸 안
 	var far := Vector2i(-1, -1)

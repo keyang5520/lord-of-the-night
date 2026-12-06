@@ -83,6 +83,17 @@ var food: int:
 	set(value):
 		logistics.set_total("food", value)
 var blood: int = 0
+## 식량 종류 (residents.md 7-3, C-020): 곡식 · 과일 · 생선 · 고기. 자원 바는 합계 하나, 종류는 하인 급식소 창에서만
+const FOOD_KINDS: Array[String] = ["grain", "fruit", "fish", "meat"]
+const FOOD_KIND_TEXT: Dictionary = {"grain": "곡식", "fruit": "과일", "fish": "생선", "meat": "고기"}
+## 식량 종류 장부: 종류 → 양. 영지 식량(창고 · 출고 칸 · 더미 · 나르는 중) 전체를 종류로 나눈 것. 끼니마다 종류를 고르게 꺼냄
+var food_mix: Dictionary = {}
+## 오늘 끼니 (07:00 · 18:00): 먹은 끼니 수 · 거른 사람이 있던 끼니 수 · 먹은 식량 · 끼니 식량 소수 누적 · 마지막 끼니의 종류 수
+var meals_today: int = 0
+var meals_missed: int = 0
+var food_eaten_today: int = 0
+var meal_acc: float = 0.5
+var last_meal_kinds: int = 0
 ## 하인 한 명씩 + 구울 (residents.md, thralls.md)
 var book: ResidentBook
 ## 성의 일: 지하 감옥 · 알현 · 장날 · 피의 서약 (dungeon.md, audience.md, merchant.md, thralls.md)
@@ -183,6 +194,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	stone = rules.start_stone
 	iron = rules.start_iron
 	food = rules.start_food
+	food_mix = {"grain": rules.start_food}  # 세바스가 실어 온 빵
 	blood = rules.start_blood
 	items = rules.start_items.duplicate()
 	book = ResidentBook.new(self)
@@ -343,9 +355,131 @@ func housing() -> int:
 
 ## 하루 식량 필요량: 하인 0.5 (대식가 ×1.5) · 인간 동료 1 · 포로 0.5. 혈족·구울은 피를 먹음. 하인 급식소가 줄여 줌
 func food_need() -> int:
+	return ceili(food_need_exact())
+
+
+## 하루 식량 (소수 그대로, 끼니마다 절반씩)
+func food_need_exact() -> float:
 	var humans: int = companions.keys().filter(func(id: String) -> bool: return not companions[id].get("kin", false)).size()
 	var need: float = book.food_need() + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
-	return ceili(need * (1.0 - _canteen_saving()))
+	return need * (1.0 - _canteen_saving())
+
+
+# ── 끼니와 식단 (residents.md 7-3, C-020) ──────────────
+
+## 하인 급식소가 밥을 주나 (완공 · 켜짐). C-020 ③에서 주인이 없으면 멈춤
+func canteen_serving() -> bool:
+	return count_on("canteen") > 0
+
+
+## 식량 종류 장부에 더함 (건물 출고 · 밤 전리품 고기 · 보상)
+func add_food_kind(kind: String, n: int) -> void:
+	if n > 0:
+		food_mix[kind] = int(food_mix.get(kind, 0)) + n
+
+
+## 장부 합을 실제 식량(창고 + 출고 칸 + 더미 + 나르는 중)에 맞춤: 모자라면 곡식으로 채우고, 넘치면 비율대로 줄임
+func _reconcile_food_mix() -> void:
+	var real: int = food + logistics.piled("food") + logistics.in_transit("food")
+	var total: int = 0
+	for kind: String in food_mix:
+		total += int(food_mix[kind])
+	if total < real:
+		add_food_kind("grain", real - total)
+	elif total > real:
+		_take_food_mix(total - real)
+
+
+## 종류 장부에서 n만큼 고르게 꺼냄 (적은 종류부터 다 떨어지지 않게 한 개씩 돌아가며). 꺼낸 종류 → 수
+func _take_food_mix(n: int) -> Dictionary:
+	var taken: Dictionary = {}
+	while n > 0:
+		var any: bool = false
+		for kind: String in FOOD_KINDS:
+			if n <= 0:
+				break
+			if int(food_mix.get(kind, 0)) > 0:
+				food_mix[kind] = int(food_mix[kind]) - 1
+				taken[kind] = int(taken.get(kind, 0)) + 1
+				n -= 1
+				any = true
+		if not any:
+			break
+	for kind: String in food_mix.keys():
+		if int(food_mix[kind]) <= 0:
+			food_mix.erase(kind)
+	return taken
+
+
+## 식단 한 줄 (하인 급식소 창 · 식량 툴팁): "곡식 20 · 고기 6 → 2종: 먹을 만함 (기분 +3)"
+func food_mix_text() -> String:
+	_reconcile_food_mix()
+	var parts: Array[String] = []
+	for kind: String in FOOD_KINDS:
+		if int(food_mix.get(kind, 0)) > 0:
+			parts.append("%s %d" % [FOOD_KIND_TEXT[kind], int(food_mix[kind])])
+	if parts.is_empty():
+		return "식량 없음"
+	var n: int = food_kinds()
+	var verdict: String = "잔칫상 (포만감 +%d · 기분 +%d)" % [rules.feast_satiety, rules.mood_values.feast] if n >= rules.feast_kinds 		else ("먹을 만함 (기분 +%d)" % rules.mood_values.diet_ok if n == 2 else "한 가지뿐 (곡식 · 과일 · 생선 · 고기 중 2종이면 기분 +)")
+	return "%s → %d종: %s" % [" · ".join(parts), n, verdict]
+
+
+## 지금 있는 식량 종류 수
+func food_kinds() -> int:
+	return food_mix.keys().filter(func(k: String) -> bool: return int(food_mix[k]) > 0).size()
+
+
+## 한 끼 (07:00 · 18:00): 하루 식량의 절반을 (종류를 고르게) 꺼내 포만감이 낮은 사람부터 먹임.
+## 급식소 = 포만감 +30 + 식단 (2종 기분 +3 · 3종↑ 포만감 +10 · 기분 +6), 급식소가 없으면 찬 음식 +15 · 기분 −3. 식량이 모자라면 남은 사람은 거름
+func _serve_meal() -> Array[String]:
+	var lines: Array[String] = []
+	var people: Array[Dictionary] = book.people.duplicate()
+	meal_acc += food_need_exact() / 2.0
+	var cost: int = floori(meal_acc)
+	meal_acc -= cost
+	_reconcile_food_mix()
+	var take: int = mini(cost, food)
+	var fed_count: int = people.size() if take >= cost else floori(people.size() * float(take) / maxf(cost, 1.0))
+	# 급식소는 있는 종류를 고르게 섞어 내놓음 → 그 끼니의 식단 = 지금 있는 종류 수 (먹은 게 있을 때)
+	var kinds: int = food_kinds() if fed_count > 0 else 0
+	var served: Array = FOOD_KINDS.filter(func(k: String) -> bool: return int(food_mix.get(k, 0)) > 0)
+	_take_food_mix(take)
+	if take > 0:
+		food -= take
+	food_eaten_today += take
+	meals_today += 1
+	last_meal_kinds = kinds
+	var hot: bool = canteen_serving()
+	people.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.satiety) < int(b.satiety) if int(a.satiety) != int(b.satiety) else int(a.id) < int(b.id))
+	for i in people.size():
+		var p: Dictionary = people[i]
+		if i >= fed_count:
+			continue
+		var gain: int = rules.meal_cold_satiety
+		if hot:
+			gain = rules.meal_satiety
+			if kinds >= rules.feast_kinds:
+				gain += rules.feast_satiety
+				book.add_memory(p, "feast")
+			elif kinds == 2:
+				book.add_memory(p, "diet_ok")
+		else:
+			book.add_memory(p, "cold_bread")
+		p.satiety = mini(int(p.satiety) + gain, 100)
+	var when: String = "아침" if minute < 360 else "저녁"
+	if people.is_empty():
+		return lines
+	if fed_count < people.size():
+		meals_missed += 1
+		lines.append("%s: 식량이 모자라 %d명이 끼니를 걸렀습니다." % [when, people.size() - fed_count])
+	elif hot:
+		var names: Array = served.map(func(k: String) -> String: return FOOD_KIND_TEXT[k])
+		lines.append("%s 식사 (하인 급식소): %s%s" % [when, " · ".join(names), " — 잔칫상!" if kinds >= rules.feast_kinds else (" — 먹을 만함" if kinds == 2 else "")])
+	else:
+		lines.append("%s 식사: 하인 급식소가 없어 성 지하 창고의 찬 음식 (기분 %d 「식은 빵」)" % [when, rules.mood_values.cold_bread])
+	_day_report.append_array(lines)
+	return lines
 
 
 ## 이 자리에서 반경 안의 완공된 건물 하나 (없으면 {})
@@ -521,6 +655,7 @@ func gain(key: String, amount: int) -> void:
 			blood = clampi(blood + amount, 0, maxi(blood_cap(), blood))
 		"meat":
 			food += amount * rules.food_per_meat
+			add_food_kind("meat", amount * rules.food_per_meat)
 		_:
 			if RESOURCE_NAMES.has(key):
 				set(key, int(get(key)) + amount)
@@ -1051,17 +1186,14 @@ func advance_day() -> Array[String]:
 		ruin_searches[ruin_id] = n + 1
 		report.append("잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)])
 	search_orders.clear()
-	# 3. 식량 → 하인 포만감·잠·혈액량·건강
-	var need: int = food_need()
-	var fed: bool = food >= need
+	# 3. 식량: 끼니(07:00 · 18:00)는 하인 시계가 이미 먹임 → 오늘 거른 끼니가 있었나 · 혈액량 · 건강
+	var fed: bool = meals_missed == 0
 	if fed:
-		food -= need
 		hunger_days = 0
-		report.append("식량 -%d (남은 식량 %d)" % [need, food])
+		report.append("식량 -%d (하루 2끼, 남은 식량 %d)" % [food_eaten_today, food])
 	else:
-		food = 0
 		hunger_days += 1
-		report.append("식량이 모자랍니다! 굶은 하인들이 웅성거립니다. (하인 기분 %d)" % rules.mood_values.starving)
+		report.append("식량이 모자랍니다! 끼니를 거른 하인들이 웅성거립니다. (식량 -%d, 남은 식량 %d)" % [food_eaten_today, food])
 	book.daily_needs(fed)
 	castle.daily(fed, report)
 	if count_on("blood_chapel") > 0:
@@ -1201,18 +1333,21 @@ func work_until(m: int) -> Array[String]:
 			logistics.lines.clear()
 		if minute % 60 == 0:
 			lines.append_array(_end_hour())
+		if rules.meal_minutes.has(minute):
+			lines.append_array(_serve_meal())
 		_battle_tick(lines)
 	return lines
 
 
-## 한 시간이 끝남 (hour번째): 징세소 1/12 · 하인 피로도 · 자원 기록
+## 한 시간이 끝남 (hour번째): 징세소 하루 몫의 1/16 (06:00~22:00, 22:00 넘어 안 재우면 더 걷힘) · 하인 피로도 · 자원 기록
 func _end_hour() -> Array[String]:
 	var lines: Array[String] = []
+	var share: float = 60.0 / rules.work_end_minute
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
 			continue
-		_produce(b, eff, "day", false, lines, 1.0 / HOURS, false)
+		_produce(b, eff, "day", false, lines, share, false)
 	book.fatigue_hour(hour)
 	logistics.refresh_eff()
 	hour += 1
@@ -1249,6 +1384,9 @@ func start_day() -> Array[String]:
 	day_started = true
 	_acc.clear()
 	_got.clear()
+	meals_today = 0
+	meals_missed = 0
+	food_eaten_today = 0
 	# 지난밤 근무·수면이 아직이면 먼저 (런이 새벽에 이미 했으면 건너뜀)
 	if day > 0:
 		lines.append_array(night_work())
@@ -1283,7 +1421,7 @@ func start_day() -> Array[String]:
 ## 하루치를 나눠 쌓다가 정수가 되면 받음. 0.5에서 시작해 하루 합이 반올림과 같음 (key: 어느 건물·구역의 무엇)
 func _accrue(key: String, res: String, amount: float) -> int:
 	var acc: float = float(_acc.get(key, 0.5)) + amount
-	var n: int = floori(acc)
+	var n: int = floori(acc + 0.000001)  # 1/16씩 나눠 더한 소수 오차
 	_acc[key] = acc - n
 	if n > 0:
 		gain(res, n)
@@ -1316,6 +1454,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
+		"food_mix": food_mix.duplicate(), "meals_today": meals_today, "meals_missed": meals_missed, "food_eaten_today": food_eaten_today, "meal_acc": meal_acc,
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1379,6 +1518,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.fear_applied[int(key)] = true
 	t.slept_day = int(d.get("slept_day", t.day))
 	t.bed_minute = int(d.get("bed_minute", t.rules.work_end_minute))
+	t.food_mix.clear()
+	for kind: String in d.get("food_mix", {"grain": t.food}):
+		t.food_mix[kind] = int(d.food_mix[kind]) if d.has("food_mix") else t.food
+	t.meals_today = int(d.get("meals_today", 0))
+	t.meals_missed = int(d.get("meals_missed", 0))
+	t.food_eaten_today = int(d.get("food_eaten_today", 0))
+	t.meal_acc = float(d.get("meal_acc", 0.5))
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
@@ -2057,7 +2203,12 @@ func food_short() -> bool:
 	var coming: float = 0.0
 	for b in buildings:
 		coming += float(daily_yield(b).get("food", 0))
-	return food + floori(coming * maxf(720.0 - minute, 0.0) / 720.0) < food_need()
+	var left: int = 0
+	for m: int in rules.meal_minutes:
+		if m > minute:
+			left += 1
+	var last: float = float(rules.meal_minutes[-1]) if not rules.meal_minutes.is_empty() else 720.0
+	return food + floori(coming * maxf(last - minute, 0.0) / rules.work_end_minute) < ceili(food_need_exact() / 2.0 * maxi(left, 1))
 
 
 ## 하인: 포만감 10 아래 굶주림, 30 아래이거나 식량 예고가 모자라면 배고픔

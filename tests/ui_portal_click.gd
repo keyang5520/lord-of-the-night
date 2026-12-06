@@ -74,6 +74,22 @@ func _all_text(node: Node) -> String:
 	return text
 
 
+## 조용한 날을 22:00 재우기 → 잠들기로 넘겨 마지막 조용한 날 아침 화면을 돌려줌
+func _skip_quiet_days(scene: Control) -> Control:
+	var gs: Node = root.get_node("GameState")
+	while gs.run.is_quiet_day():
+		scene._report_box.visible = false
+		scene._minute = scene.bed_minute()
+		scene._go_to_bed(false)
+		await _frames(5)
+		scene._sleep_quiet()
+		await _frames(10)
+		scene = current_scene
+	scene._report_box.visible = false
+	scene._run.dawn_pending = false
+	return scene
+
+
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
@@ -82,32 +98,40 @@ func _run() -> void:
 	await _frames(10)
 	var scene: Control = current_scene
 	scene._report_box.visible = false
-	print("[0일: 포탈로 첫 사냥 (R-13)]")
+	print("[0일: 포탈]")
 	_check(scene._t.map.portal_rect().size == Vector2i(2, 2), "지도에 포탈 2×2 (%s)" % scene._t.map.portal_rect())
 	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "포탈 자리에는 못 지음")
-	var left: int = scene._t.todos_left()
+	print("[조용한 날: 꺼진 돌문 (C-020)]")
 	await _click(_portal_point(scene))
 	var text0: String = _all_text(scene._portal_box)
-	_check(scene._portal_box.visible and text0.contains("아직 해가 떠 있습니다") and text0.contains("할 일이 남았지만"), "0일 낮 포탈 → 낮 문구 + 세바스 한 줄 (할 일 %d개 남음)" % left)
-	_check(text0.contains("영주") and not text0.contains("볼크"), "1일 밤은 영주 혼자 (%s)" % text0.strip_edges())
+	_check(scene._portal_box.visible and text0.contains("꺼진 돌문") and text0.contains("조용히 지내시죠"), "0일 포탈 → 꺼진 돌문 (%s)" % text0.strip_edges())
+	await _click(_find_button(scene._portal_box, "닫기").global_position + Vector2(10, 10))
+	_check(not scene._portal_box.visible and not scene._day_done, "「닫기」 → 낮 계속")
+	scene = await _skip_quiet_days(scene)
+	print("[%d일 (마지막 조용한 날)]" % gs.run.territory_day())
+	await _click(_portal_point(scene))
+	_check(_all_text(scene._portal_box).contains("재우고 나면 문이 열립니다"), "마지막 조용한 날도 재우기 전엔 잠김")
+	await _key(KEY_ESCAPE)
+	scene._minute = scene.bed_minute()
+	scene._go_to_bed(false)
+	await _frames(5)
+	_check(scene._day_done and _all_text(scene._report_box).contains("저 문이 오늘 처음 빛납니다"), "재우면 보고 + 세바스 포탈 안내")
+	scene._report_box.visible = false
+	await _click(_portal_point(scene))
+	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("사냥 맵으로 이동하시겠습니까?"), "보고 뒤 포탈 → 「이동하시겠습니까?」")
+	_check(_all_text(scene._portal_box).contains("영주") and not _all_text(scene._portal_box).contains("볼크"), "첫 밤은 영주 혼자")
 	await _key(KEY_ENTER)
-	_check(scene._day_done and scene._report_box.visible and _all_text(scene._report_box).contains("저 문을 지나면 사냥터"), "예 → 빨리 감기 → 0일 보고 + 세바스 포탈 안내")
-	var first: Button = _find_button(scene._report_box, "사냥 맵으로")
-	_check(first != null, "0일 보고 버튼도 「사냥 맵으로」")
-	await _click(first.global_position + first.size / 2.0)
 	await _frames(10)
-	_check(current_scene.scene_file_path == gs.FIELD_SCENE and gs.run.current_day() == 1 and not gs.run.prologue, "0일 → 1일 밤 필드 (%s)" % current_scene.scene_file_path)
-	var t1: TerritoryLogic = gs.run.territory
-	t1.day = 1
-	_check(t1.todos_today().size() == left + 4 and String(t1.todos_today()[0].id).begins_with("d0_") == (left > 0), "못 한 0일 할 일 %d개 → 1일 할 일 앞에 붙음" % left)
+	_check(current_scene.scene_file_path == gs.FIELD_SCENE and gs.run.current_day() == 3 and not gs.run.prologue, "→ 3일 밤 필드 (%s)" % current_scene.scene_file_path)
 
-	# 새 런: 0일 → 해 질 녘 → 쉬기 → 다음 낮 (프롤로그가 아닌 낮)
+	# 새 런: 조용한 날 → 첫 사냥 해 질 녘 → 쉬기 → 다음 낮 (프롤로그가 아닌 낮)
 	gs.start_new_run()
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
-	scene = current_scene
+	scene = await _skip_quiet_days(current_scene)
 	scene._report_box.visible = false
-	scene._start_day()
+	scene._minute = scene.bed_minute()
+	scene._go_to_bed(false)
 	await _frames(3)
 	scene._depart()
 	await _frames(10)

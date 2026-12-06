@@ -23,7 +23,8 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
-	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠"}
+	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠",
+	"cold_bread": "식은 빵", "diet_ok": "먹을 만함", "feast": "잔칫상"}
 
 var people: Array[Dictionary] = []
 ## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
@@ -742,6 +743,11 @@ func job_text(p: Dictionary) -> String:
 
 # ── 하루 ──────────────────────────────────────────────
 
+## 한 사람의 하루 식량 (대식가 ×1.5)
+func food_of(p: Dictionary) -> float:
+	return _rules().food_per_resident * (1.5 if has_trait(p, "glutton") else 1.0)
+
+
 ## 하루 식량 (대식가 ×1.5)
 func food_need() -> float:
 	var need: float = 0.0
@@ -790,14 +796,13 @@ func donate(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
-## 식사·잠·혈액량·건강 (낮이 끝날 때). fed = 식량이 모자라지 않았나
+## 혈액량·건강 (낮이 끝날 때). fed = 오늘 끼니를 거르지 않았나.
+## 포만감은 끼니(07:00 · 18:00, TerritoryLogic._serve_meal)와 시간마다(fatigue_hour · night_sleep), 피로도도 시간마다 (C-020)
 func daily_needs(fed: bool) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	for p in people:
 		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
-		p.satiety = (90 if near_canteen else 75) if fed else 0
-		# 피로도는 낮 시간마다 fatigue_hour, 밤잠은 night_sleep에서 (C-020)
 		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
 		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
@@ -1000,15 +1005,20 @@ func fatigue_hour(h: int) -> void:
 	for p in people:
 		if p.get("down", false):
 			p.fatigue = maxi(int(p.fatigue) - r.sleep_rough, 0)
+			p.satiety = maxi(int(p.satiety) - r.satiety_sleep_hour, 0)
 			continue
 		var shift: String = String(p.get("shift", "day"))
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
+		var asleep: bool = false
 		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and not is_injured(p) and int(p.fatigue) < r.rest_stop:
 			p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:
 				collapse(p)
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
 			p.fatigue = maxi(int(p.fatigue) - sleep_rate(p), 0)
+			asleep = true
+		# 포만감 (residents.md 7-3): 깨어 있으면 −2, 자면 −1
+		p.satiety = maxi(int(p.satiety) - (r.satiety_sleep_hour if asleep else r.satiety_awake_hour), 0)
 
 
 ## 피로 100: 그 자리에서 쓰러져 잠 (오늘 남은 시간 일 안 함, 다음 날 오전도 못 함)
@@ -1046,6 +1056,7 @@ func night_sleep(bed: int) -> Dictionary:
 	var down_names: Array[String] = []
 	for p in people:
 		if works_in(p, "night"):
+			p.satiety = maxi(int(p.satiety) - roundi(r.satiety_awake_hour * hours), 0)
 			p.fatigue = int(p.fatigue) + r.rest_work_hour * r.night_hours
 			if p.fatigue >= 100:
 				p.fatigue = 100
@@ -1055,6 +1066,7 @@ func night_sleep(bed: int) -> Dictionary:
 			continue
 		var rough: bool = forced or p.get("down", false) or sleeps_rough(p)
 		p.fatigue = maxi(int(p.fatigue) - roundi(sleep_rate(p, rough) * hours), 0)
+		p.satiety = maxi(int(p.satiety) - roundi(r.satiety_sleep_hour * hours), 0)
 		p.down = false
 		if rough:
 			add_memory(p, "slept_rough")
