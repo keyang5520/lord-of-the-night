@@ -6,7 +6,8 @@ extends RefCounted
 ## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
 ##        → is_night_over()면 귀환 보상: make_offer() → learn() → finish_return() → 다음 밤 … → is_finished()
 
-const SAVE_VERSION: int = 1
+## 2: C-020 (첫 밤이 3일 밤 · 조용한 날 · 하인 피로도) — 예전 저장은 이어하기 안 됨
+const SAVE_VERSION: int = 2
 const SKILL_DIR: String = "res://data/skills/"
 
 var plan: RunPlan
@@ -75,8 +76,10 @@ var lord_hp_penalty: int = 0
 var pending_hp_penalty: int = 0
 ## 마지막 해 질 녘 식사 결과 (화면용, resources.md 2-3)
 var last_meal: Dictionary = {}
-## 0일 낮 (게임은 낮부터 시작, 2026-12-03): 첫 영지 설계·낮을 지나 1일 밤으로
+## 첫 사냥 전의 조용한 날들 (게임은 0일 낮부터, C-020): 사냥 없이 영지만. 마지막 조용한 날 취침 뒤 첫 밤으로
 var prologue: bool = false
+## 조용한 날 번호 (0, 1, 2 …): prologue 동안의 영지 날
+var quiet_day: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -97,6 +100,7 @@ func start() -> void:
 		territory.rng.randomize()
 		territory.day = 0
 		prologue = true
+		quiet_day = 0
 	_begin_night()
 
 
@@ -108,9 +112,9 @@ func current_day() -> int:
 	return plan.night_days[night_index]
 
 
-## 영지 화면의 날: 0일 낮이면 0, 아니면 방금 돌아온 밤의 날
+## 영지 화면의 날: 첫 사냥 전(조용한 날)이면 quiet_day, 아니면 방금 돌아온 밤의 날
 func territory_day() -> int:
-	return 0 if prologue else current_day()
+	return quiet_day if prologue else current_day()
 
 
 ## 영지에서 출발하면 가는 밤의 날
@@ -118,7 +122,30 @@ func next_night_day() -> int:
 	return current_day() if prologue else plan.night_days[mini(night_index + 1, plan.night_count() - 1)]
 
 
-## 영지에서 해 질 녘 출발: 0일이면 1일 밤으로, 아니면 다음 밤으로
+## 마지막 조용한 날 = 첫 사냥 밤의 전날 (C-020: 첫 밤이 3일 밤이면 0 · 1 · 2일은 사냥 없음)
+func last_quiet_day() -> int:
+	return plan.night_days[0] - 1 if plan.night_count() > 0 else 0
+
+
+## 오늘은 사냥을 못 나가는 날 (포탈 잠김, buildings.md 3장): 마지막 조용한 날 전까지
+func is_quiet_day() -> bool:
+	return prologue and quiet_day < last_quiet_day()
+
+
+## 영주가 22:00 취침 종을 직접 치는 날 (residents.md 7-2: 첫 사냥 전 날들). 그 뒤로는 세바스가 22:00에 자동으로
+func manual_bedtime() -> bool:
+	return prologue
+
+
+## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 하인 밤잠 → 다음 날 새벽 보고
+func end_quiet_day() -> void:
+	eat_meal()
+	quiet_day += 1
+	last_night = {"quiet": true, "gained": {}, "night_work": _night_work()}
+	dawn_pending = true
+
+
+## 영지에서 해 질 녘 출발: 첫 사냥이면 조용한 날을 끝내고 첫 밤으로, 아니면 다음 밤으로
 func leave_territory() -> void:
 	if prologue:
 		prologue = false
@@ -1178,7 +1205,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(),
-		"prologue": prologue,
+		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
@@ -1212,6 +1239,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for key: String in d.get("loyalty", {}):
 		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))
+	run.quiet_day = int(d.get("quiet_day", 0))
 	run.last_night = d.get("last_night", {})
 	run.dawn_pending = bool(d.get("dawn_pending", false))
 	run.region = String(d.get("region", ""))

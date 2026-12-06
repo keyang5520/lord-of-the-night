@@ -121,6 +121,9 @@ var _game_over: bool = false
 var _modal_kind: String = ""
 ## 마녀 창 (C-018, 영지 보라 늪)
 var _witch: WitchPanel
+## 22:00 취침 종 (C-020): 「모두 재우기」 창 (떠 있어도 시계는 흐름)
+var _bell: PanelContainer
+var _bell_text: Label
 
 
 func _ready() -> void:
@@ -141,14 +144,14 @@ func _ready() -> void:
 	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds
 	_lord_step_now = _lord_step_seconds
 	_sun_minute = _t.minute
-	_log("%s 아침이 밝았다." % ("0일" if _run.prologue else "%d일" % _t.day))
+	_log("%d일 아침이 밝았다." % _t.day)
 	# C-019: 낮 영주 걷기 꺼 둠 (장막탑 안내도)
 	#if _run.prologue:
 	#	_log("(임시) 세바스: 낮에 나가실 거면 장막부터 세우시죠. 첫 검은 장막탑은 제가 사 두었습니다. (특수 → 검은 장막탑, 무료)")
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
-	if _run.prologue and _t.buildings.is_empty():
+	if _run.prologue and _run.quiet_day == 0 and _t.minute == 0 and _t.buildings.is_empty():
 		_show_opening()
 	elif _run.dawn_pending:
 		_show_dawn_report()
@@ -163,7 +166,13 @@ func _process(delta: float) -> void:
 	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0:
 		_minute += delta * _speed
 		_run_hours()
-		if _minute >= TerritoryHud.DAY_END:
+		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 22:00 취침 종 → 안 재우면 02:00 쓰러짐 (residents.md 7-2)
+			if _minute >= bed_minute() and not _bell.visible:
+				_show_bell()
+			if _minute >= collapse_minute():
+				_minute = collapse_minute()
+				_go_to_bed(true)
+		elif _minute >= TerritoryHud.DAY_END:
 			_minute = TerritoryHud.DAY_END
 			_start_day()
 	_hud.tick(delta)
@@ -288,10 +297,21 @@ func _update_prompt(delta: float) -> void:
 		_prompt_panel.size = size
 
 
-## 지난 시간만큼 낮을 1분씩 돌림 (C-009: 하인이 걷고 캐고 나름, 한 시간마다 징세소·수면). 마지막 1분(17:59~18:00)은 18:00 집사 보고가 돌림.
+## 22:00 취침 종 시각 · 02:00 쓰러짐 시각 (화면 시계 분, 06:00 = 360)
+func bed_minute() -> float:
+	return TerritoryHud.DAY_START + _t.rules.work_end_minute
+
+
+func collapse_minute() -> float:
+	return TerritoryHud.DAY_START + _t.rules.collapse_minute
+
+
+## 지난 시간만큼 낮을 1분씩 돌림 (C-009: 하인이 걷고 캐고 나름, 한 시간마다 징세소·피로도). 마지막 1분(17:59~18:00)은 18:00 집사 보고가 돌림.
+## 첫 사냥 전 날(영주가 직접 재움)은 02:00까지 그대로 돌림 (재우는 순간이 그날 끝).
 ## 완공·꽉 참 같은 일이 생기거나 한 시간이 지나면 화면 전체를, 아니면 자원 바·지도만 다시 그림
 func _run_hours() -> void:
-	var elapsed: int = mini(int(_minute - TerritoryHud.DAY_START), TerritoryLogic.HOURS * 60 - 1)
+	var cap: int = _t.rules.collapse_minute if _run.manual_bedtime() else TerritoryLogic.HOURS * 60 - 1
+	var elapsed: int = mini(int(_minute - TerritoryHud.DAY_START), cap)
 	if _t.minute >= elapsed:
 		return
 	var hour_before: int = _t.hour
@@ -530,13 +550,32 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 
 # ── 낮 진행 ───────────────────────────────────────────
 
-## 18:00 → 마지막 한 시간 + 하루 한 번 일 + 집사 보고. 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
+## 22:00 취침 종 (residents.md 7-2, screens.md ⑧-1): 화면 가운데 「모두 재우기」. 떠 있는 동안에도 시계는 흐름 (안 누르면 계속 일함)
+func _show_bell() -> void:
+	_bell_text.text = "22:00 · 취침 종이 울립니다. 하인들을 재울까요? (늦게 재울수록 덜 쉬고, 02:00이면 그 자리에서 쓰러져 잠)"
+	if _run.quiet_day == 0:
+		_bell_text.text += "\n세바스: 인간은 밤에 꺼 두셔야 합니다. 아니면 내일 고장 납니다."
+	_bell.visible = true
+	_log("22:00 취침 종이 울린다.")
+
+
+## 재우기 (「모두 재우기」 · 02:00 쓰러짐): 그 시각까지 하인 일 → 하루 보고
+func _go_to_bed(forced: bool) -> void:
+	_bell.visible = false
+	_run_hours()
+	_log("02:00 — 아무도 재우지 않아 하인들이 그 자리에서 쓰러졌다." if forced else "%02d:%02d 모두 재운다." % [int(_minute) / 60 % 24, int(_minute) % 60])
+	_start_day()
+
+
+## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (하인 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 재운 시각.
+## 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
 func _start_day() -> void:
 	_day_done = true
-	_minute = TerritoryHud.DAY_END
+	if not _run.manual_bedtime():
+		_minute = TerritoryHud.DAY_END
 	_hud.close_popup()
 	_set_mode(Mode.SELECT)
-	_log("해가 진다. 세바스의 하루 보고")
+	_log("세바스의 하루 보고" if _run.manual_bedtime() else "해가 진다. 세바스의 하루 보고")
 	var report: Array[String] = _run.run_day()
 	for child in _report_box.get_children():
 		child.queue_free()
@@ -549,21 +588,29 @@ func _start_day() -> void:
 		label.text = "· " + line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
-	var bonuses: Array[String] = _t.night_bonuses()
+	var bonuses: Array[String] = []
+	if not _run.is_quiet_day():
+		bonuses = _t.night_bonuses()
 	if not bonuses.is_empty():
 		var summary := Label.new()
 		summary.text = "오늘 밤 성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id)))
 		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_report_box.add_child(summary)
-	if _run.prologue:  # 0일 보고 다음: 포탈로 첫 사냥 안내 (act1-tutorial.md 0일 7번)
+	if _run.prologue:  # 마지막 조용한 날 보고 다음: 포탈로 첫 사냥 안내 (act1-tutorial.md)
 		var guide := Label.new()
-		guide.text = "세바스: 해가 졌습니다, 주인님. 저 문을 지나면 사냥터입니다. 배를 채우고 오시죠. (성 옆 포탈을 누르세요)"
+		if _run.is_quiet_day():
+			guide.text = "세바스: 오늘은 여기까지입니다. 손님이 다녀가실 때까지는 조용히 지내시죠. (사냥 문은 %d일 밤에 열립니다)" % _run.next_night_day()
+		else:
+			guide.text = "세바스: 밤이 깊었습니다, 주인님. 저 문이 오늘 처음 빛납니다. 배를 채우고 오시죠. (성 옆 포탈을 누르세요)"
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(guide)
 	var go := Button.new()
-	if _portal_after_report:  # 포탈 「예」로 빨리 감았으면 보고 다음 바로 사냥 맵 (screens.md ⑱)
+	if _run.is_quiet_day():  # 사냥 없는 날: 잠들기 → 다음 날 새벽 (C-020)
+		go.text = "잠들기 ▶ (%d일 새벽)" % (_run.territory_day() + 1)
+		go.pressed.connect(_sleep_quiet)
+	elif _portal_after_report:  # 포탈 「예」로 빨리 감았으면 보고 다음 바로 사냥 맵 (screens.md ⑱)
 		go.text = "사냥 맵으로 ▶ (%s · %d일 밤)" % [String(_run.departure_region(_run.next_night_day()).get("name", "?")), _run.next_night_day()]
 		go.pressed.connect(_portal_go)
 	else:
@@ -614,6 +661,19 @@ func _show_portal() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	title.text = "사냥 맵으로 이동하시겠습니까?" if _day_done else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
+	# 첫 사냥 전 (C-020, buildings.md 3장 포탈): 꺼진 돌문. 마지막 조용한 날은 취침 종 · 보고 뒤에 처음 열림
+	if _run.prologue and (_run.is_quiet_day() or not _day_done):
+		title.text = "꺼진 돌문입니다."
+		var locked := Label.new()
+		locked.text = "세바스: 손님이 다녀가실 때까지는 조용히 지내시죠." if _run.is_quiet_day() else "세바스: 오늘 밤, 하인들을 재우고 나면 문이 열립니다."
+		locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+		box.add_child(locked)
+		box.add_child(buttons)
+		buttons.add_child(_portal_button("닫기", func() -> void: _portal_box.visible = false))
+		_modal_kind = "modal"
+		_portal_box.visible = true
+		return
 	# 0일 튜토리얼 낮: 할 일이 남았으면 세바스 한 줄 (screens.md ⑱ 0일 줄, R-13). 남은 할 일은 1일로 넘어감
 	if _run.prologue and not _day_done and _t.todos_left() > 0:
 		var sebas := Label.new()
@@ -692,6 +752,13 @@ func _portal_go() -> void:
 	GameState.depart_to_field(region.id)
 
 
+## 사냥 없는 날의 보고 다음 (C-020): 하인 밤잠 → 저장 → 다음 날 새벽 영지 (새벽 보고부터)
+func _sleep_quiet() -> void:
+	_run.end_quiet_day()
+	GameState.save_run()
+	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
+
+
 ## 집사 보고 다음: 해 질 녘 준비 화면으로 (출발·쉬기·자동 저장은 거기서)
 func _depart() -> void:
 	_run.leave_territory()
@@ -711,7 +778,10 @@ func _show_dawn_report() -> void:
 	_report_box.add_child(head)
 	var night: Dictionary = _run.last_night
 	var lines: PackedStringArray = []
-	if night.get("rested", false):
+	if night.get("quiet", false):  # 사냥 없는 날의 밤 (C-020)
+		lines.append("조용한 밤이었습니다. 주인님은 관에서, 하인들은 (대부분) 침대에서 쉬었습니다.")
+		lines.append("하인 피로도 평균 %d (높을수록 지침)" % _t.book.average_fatigue())
+	elif night.get("rested", false):
 		lines.append("어젯밤은 관 속에서 푹 쉬셨습니다. 동료들의 피로가 모두 풀렸습니다.")
 	else:
 		var gained: Dictionary = night.get("gained", {})
@@ -1600,8 +1670,8 @@ func _residents_view() -> void:
 	for p in list:
 		var button := Button.new()
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s%s · %s · 기분 %d · 혈 %d · 공포 %d · %s" % [_mood_face(moods[p.id]), p.name, book.table.races.get(p.race, p.race),
-			moods[p.id], p.blood_vol, fears[p.id], book.job_text(p) + ("" if p.get("shift", "day") == "day" else " (" + ResidentBook.SHIFT_TEXT.get(p.shift, "") + ")")]
+		button.text = "%s%s · %s · %s · 기분 %d · 피로 %d · 혈 %d · 공포 %d · %s" % [_mood_face(moods[p.id]), p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"), book.table.races.get(p.race, p.race),
+			moods[p.id], int(p.fatigue), p.blood_vol, fears[p.id], book.job_text(p) + ("" if p.get("shift", "day") == "day" else " (" + ResidentBook.SHIFT_TEXT.get(p.shift, "") + ")")]
 		var id: int = p.id
 		button.pressed.connect(func() -> void: _select_person("p:%d" % id))
 		button.icon = PixelArt.servant(p.id)
@@ -1654,11 +1724,11 @@ func _resident_view(id: int) -> void:
 	var mood: int = book.mood(p)
 	_side_label("%s%s" % [_mood_face(mood), p.name], 20)
 	_portrait_row(HungerFace.face(_t.hunger_stage(p)), _t.hunger_tip(p))  # 배고픔 표정 (C-015)
-	_side_label("%s · %s · %s · 피 맛 %s" % [table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin), table.tastes.get(p.taste, p.taste)], 13)
+	_side_label("%s · %s · %s · %s · 피 맛 %s" % [ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"), table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin), table.tastes.get(p.taste, p.taste)], 13)
 	var home: String = _home_name(p.home)
 	_side_label("집: %s · 일: %s · %s\n지금: %s · 효율 %d%%" % [home, book.job_text(p), ResidentBook.SHIFT_TEXT.get(p.get("shift", "day"), ""),
 		book.activity(p), roundi(book.efficiency(p) * 100)], 13)
-	_side_label("\n".join([_bar_text("포만감", p.satiety), _bar_text("잠", p.sleep), _bar_text("혈액량", p.blood_vol), _bar_text("건강", p.health)]), 13)
+	_side_label("\n".join([_bar_text("포만감", p.satiety), _bar_text("피로도", int(p.fatigue)), _bar_text("혈액량", p.blood_vol), _bar_text("건강", p.health)]), 13)
 	var reasons: PackedStringArray = []
 	for r in book.mood_reasons(p):
 		reasons.append("  %s %+d" % [r.text, r.value])
@@ -2244,6 +2314,37 @@ func _build_ui() -> void:
 	_sun_edge.draw.connect(_draw_sun_edge)
 	_ui_root.add_child(_sun_edge)
 	_ui_root.add_child(_portal_box)
+	# 22:00 취침 종 (C-020): 화면 위 가운데, 시계를 멈추지 않음
+	_bell = PanelContainer.new()
+	var bell_style := StyleBoxFlat.new()
+	bell_style.bg_color = Color(0.08, 0.08, 0.16, 0.95)
+	bell_style.border_color = Color(0.95, 0.8, 0.4)
+	bell_style.set_border_width_all(2)
+	bell_style.set_corner_radius_all(6)
+	bell_style.set_content_margin_all(12)
+	_bell.add_theme_stylebox_override("panel", bell_style)
+	_bell.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_bell.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_bell.offset_top = 90
+	_bell.custom_minimum_size = Vector2(460, 0)
+	_bell.z_index = 15
+	_bell.visible = false
+	var bell_box := VBoxContainer.new()
+	bell_box.add_theme_constant_override("separation", 8)
+	_bell.add_child(bell_box)
+	_bell_text = Label.new()
+	_bell_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bell_text.custom_minimum_size = Vector2(436, 0)
+	bell_box.add_child(_bell_text)
+	var bed := Button.new()
+	bed.name = "BedButton"
+	bed.text = "🔔 모두 재우기"
+	bed.custom_minimum_size = Vector2(200, 40)
+	bed.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bed.focus_mode = Control.FOCUS_NONE
+	bed.pressed.connect(_go_to_bed.bind(false))
+	bell_box.add_child(bed)
+	_ui_root.add_child(_bell)
 	_witch = WitchPanel.new(_run)
 	_witch.logged.connect(func(text: String) -> void:
 		if text != "":

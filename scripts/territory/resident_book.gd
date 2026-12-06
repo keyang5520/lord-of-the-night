@@ -3,13 +3,15 @@ extends RefCounted
 ## 하인 한 명씩 (residents.md) + 구울 (thralls.md 4장). TerritoryLogic이 들고 있고, 화면을 모른다.
 ##
 ## 하인 = 사전 하나: {id, name, race, age, origin, home(건물 uid, 0 = 성), home_pref(직접 고른 집: 0 자동 · 주거지 uid · -1 성), job("worker"·"hand"·"idle"), work(일손 건물 uid),
-##   job_pref("" 자동·"worker"·"hand"·"idle" 놀게 함), satiety, sleep, blood_vol, health, fear, loyalty, memories: [{key, text, value, days}],
+##   job_pref("" 자동·"worker"·"hand"·"idle" 놀게 함), gender("m"·"f"), satiety, fatigue(피로도 0~100, 높을수록 나쁨), down(쓰러져 자는 중), late_day(그날 오전 일 못 함), blood_vol, health, fear, loyalty, memories: [{key, text, value, days}],
 ##   traits: [2], skills: {솜씨 id: 별}, family/friends/rivals: [id], taste, donate(""·"exclude"·"priority"), donations,
 ##   donated_today, low_days, log: [문장], petition_day, rest_until, ghoul_candidate}
 ## 영지 행복 = 하인 기분 평균, 영지 공포 = 하인 공포 평균 (구울·포로 제외, residents.md 2장).
 
 const TABLE_PATH: String = "res://data/territory/residents.tres"
 const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "hunt", "farm"]
+## 성별 (residents.md 3장, C-020)
+const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
 ## 하인이 일손으로 들어가는 생산 건물
@@ -21,7 +23,7 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
-	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎"}
+	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠"}
 
 var people: Array[Dictionary] = []
 ## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
@@ -52,11 +54,12 @@ func _rng() -> RandomNumberGenerator:
 
 # ── 만들기 ────────────────────────────────────────────
 
-## 하인 한 명 (아직 명단에 안 넣음). special = 손으로 쓴 하인 {name, traits, skills}
+## 하인 한 명 (아직 명단에 안 넣음). special = 손으로 쓴 하인 {name, gender, traits, skills}. 성별은 반반 (residents.md 3장, C-020)
 func make(origin: String, race: String = "human", special: Dictionary = {}) -> Dictionary:
 	var rng: RandomNumberGenerator = _rng()
 	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": ["young", "middle", "old"][rng.randi_range(0, 2)], "origin": origin,
-		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": "", "work_pref": 0, "shift": "day", "satiety": 70, "sleep": 70, "blood_vol": 100, "health": 100,
+		"gender": String(special.get("gender", "m" if rng.randf() < 0.5 else "f")), "down": false, "late_day": -1,
+		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": "", "work_pref": 0, "shift": "day", "satiety": 70, "fatigue": 0, "blood_vol": 100, "health": 100,
 		"fear": 0, "loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [],
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
 		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
@@ -296,7 +299,7 @@ func place_text(uid: int) -> String:
 func assign_jobs() -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var able: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.blood_vol > r.severe_anemia_threshold and p.sleep > 0 and p.job_pref != "idle" and p.get("shift", "day") != "rest")
+	var able: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.blood_vol > r.severe_anemia_threshold and can_rest_work(p) and p.job_pref != "idle" and p.get("shift", "day") != "rest")
 	able.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa: int = (10 if a.job_pref == "worker" else 0) - (10 if a.job_pref == "hand" else 0) + a.skills.get("wood", 0) + a.skills.get("stone", 0)
 		var pb: int = (10 if b.job_pref == "worker" else 0) - (10 if b.job_pref == "hand" else 0) + b.skills.get("wood", 0) + b.skills.get("stone", 0)
@@ -352,7 +355,7 @@ func sent_hands(uid: int) -> Array[Dictionary]:
 func idle_reason(p: Dictionary) -> String:
 	if p.job != "idle":
 		return ""
-	if p.get("shift", "day") == "rest" or p.blood_vol <= _rules().severe_anemia_threshold or p.sleep <= 0:
+	if p.get("shift", "day") == "rest" or p.blood_vol <= _rules().severe_anemia_threshold or not can_rest_work(p):
 		return "rest"
 	if p.job_pref == "idle":
 		return "told"
@@ -452,11 +455,22 @@ func hands_of(uid: int, phase: String = "") -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.job == "hand" and p.work == uid and (phase == "" or works_in(p, phase)))
 
 
-## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 수면 0이면 쓰러져서 못 함
+## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 피로 (80↑ · 쓰러짐 · 쓰러진 다음 날 오전이면 못 함)
 func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
-	return (shift == phase or shift == "both") and p.sleep > 0 and not is_injured(p)
+	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_injured(p)
 
+
+## 피로 때문에 못 일하는가 (residents.md 7-2): 쓰러져 자는 중 · 피로 80↑ · (낮이면) 쓰러진 다음 날 오전 (06:00 + 6시간까지)
+func can_rest_work(p: Dictionary, phase: String = "") -> bool:
+	var r: TerritoryRules = _rules()
+	if p.get("down", false) or int(p.get("fatigue", 0)) >= r.rest_stop:
+		return false
+	if phase == "day":
+		var t: TerritoryLogic = _terr()
+		if t != null and int(p.get("late_day", -1)) == t.day and t.minute < r.collapse_late_hours * 60:
+			return false
+	return true
 
 ## 구울에게 물려 다침 (C-013): injured_until 날 전까지 일 못 함
 func is_injured(p: Dictionary) -> bool:
@@ -529,9 +543,9 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "굶주림", "value": v.starving})
 	elif p.satiety >= r.fed_threshold:
 		list.append({"text": "배부름" + (" (대식가)" if has_trait(p, "glutton") else ""), "value": v.fed + (v.glutton_fed if has_trait(p, "glutton") else 0)})
-	if p.sleep <= r.tired_threshold:
-		list.append({"text": "수면 부족", "value": v.tired})
-	elif p.sleep >= 60:
+	if int(p.fatigue) >= r.rest_stop:
+		list.append({"text": "너무 지침", "value": v.tired})
+	elif int(p.fatigue) <= r.rest_good:
 		list.append({"text": "잘 잠", "value": v.slept})
 	if p.blood_vol <= r.severe_anemia_threshold:
 		list.append({"text": "심한 빈혈", "value": v.severe_anemia})
@@ -633,9 +647,9 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.eff_anemia
 	if fear_of(p) >= r.fear_freeze:
 		eff += r.eff_fear_freeze
-	if p.sleep <= 0:
+	if not can_rest_work(p):
 		return 0.0
-	if p.sleep <= r.tired_threshold:
+	if int(p.fatigue) >= r.rest_tired:
 		eff += r.eff_tired
 	if has_trait(p, "diligent"):
 		eff += r.eff_diligent
@@ -693,8 +707,13 @@ func work_center(p: Dictionary) -> Vector2:
 func activity(p: Dictionary) -> String:
 	if is_injured(p):
 		return "다쳐서 누워 있음 (구울에게 물림, %d일까지)" % (int(p.injured_until) - 1)
-	if p.sleep <= 0:
-		return "쓰러져 자는 중 (다음 근무 못 함)"
+	if p.get("down", false):
+		return "쓰러져 자는 중 (내일 오전 일 못 함)"
+	if int(p.fatigue) >= _rules().rest_stop:
+		return "너무 지쳐 쉬는 중 (피로 %d)" % int(p.fatigue)
+	var t: TerritoryLogic = _terr()
+	if int(p.get("late_day", -1)) == t.day and t.minute < _rules().collapse_late_hours * 60:
+		return "어제 쓰러져서 오전엔 누워 있음"
 	match String(p.get("shift", "day")):
 		"night":
 			return "자는 중 (밤 근무)"
@@ -778,7 +797,7 @@ func daily_needs(fed: bool) -> void:
 	for p in people:
 		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
 		p.satiety = (90 if near_canteen else 75) if fed else 0
-		# 수면은 낮 시간마다 sleep_hour에서 (R-09)
+		# 피로도는 낮 시간마다 fatigue_hour, 밤잠은 night_sleep에서 (C-020)
 		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
 		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
@@ -924,7 +943,14 @@ func load_dict(d: Dictionary) -> void:
 	policy = String(d.get("policy", "normal"))
 	for raw: Dictionary in d.get("people", []):
 		var p: Dictionary = raw.duplicate(true)
-		for key in ["id", "home", "work", "satiety", "sleep", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
+		if not p.has("fatigue"):  # 예전 저장: 수면(높을수록 좋음) → 피로도 (C-020)
+			p.fatigue = clampi(100 - int(p.get("sleep", 70)), 0, 100)
+		p.erase("sleep")
+		if not p.has("gender"):  # 예전 저장: 성별이 없었음 → id로 반반
+			p.gender = "m" if int(p.get("id", 0)) % 2 == 1 else "f"
+		p.down = bool(p.get("down", false))
+		p.late_day = int(p.get("late_day", -1))
+		for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
 			p[key] = int(p.get(key, 0))
 		for kind in ["family", "friends", "rivals"]:
 			var ids: Array = []
@@ -959,36 +985,91 @@ func load_dict(d: Dictionary) -> void:
 const SHIFT_TEXT: Dictionary = {"day": "낮 근무", "night": "밤 근무", "both": "연속 근무", "rest": "쉬기"}
 
 
-## 근무 시작 (낮 06:00 · 밤 18:00): 이번에 일하는지 정해 둠. 일하다 수면이 0이 되면 그 자리에서 쓰러져 남은 시간도 못 잠 (residents.md 7-1)
+## 근무 시작 (낮 06:00): 오늘 낮 근무에 드는지 정해 둠 (중간에 근무를 바꿔도 오늘은 그대로, logistics)
 func start_shift(phase: String) -> void:
 	for p in people:
-		p.on_shift = works_in(p, phase)
+		p.on_shift = (String(p.get("shift", "day")) in [phase, "both"])
 
 
-## 한 시간 (h번째, 0~11): 근무 중이면 수면 −40의 1/12, 아니면 잠 +50(집)·+35(움막)의 1/12, 게으름 +10. 12시간 합이 정확히 맞게 나눔
-func sleep_hour(phase: String, h: int) -> void:
+## 하인 낮 한 시간 (06:00부터 h번째)이 지남 — 피로도 (residents.md 7-2, C-020).
+## 일하면 +3 (100이면 그 자리에서 쓰러져 잠 → 다음 날 오전 일 못 함) · 쓰러져 자면 노숙만큼 회복 ·
+## 밤 근무 하인은 06:00~14:00 낮잠, 「쉬기」 근무 · 쓰러진 다음 날 오전은 집에서 잠. 22:00이 지나도 안 재우면 계속 일함
+func fatigue_hour(h: int) -> void:
 	var r: TerritoryRules = _rules()
+	var t: TerritoryLogic = _terr()
 	for p in people:
-		if p.get("on_shift", works_in(p, phase)):
-			if p.sleep > 0:
-				p.sleep = maxi(p.sleep - _hour_part(r.sleep_work, h), 0)
-				if p.sleep == 0:
-					_write_log(p, "collapsed")
-		else:
-			var gain: int = (r.sleep_home if p.home != 0 else r.sleep_hut) + (r.sleep_lazy if has_trait(p, "lazy") else 0)
-			p.sleep = mini(p.sleep + _hour_part(gain, h), 100)
+		if p.get("down", false):
+			p.fatigue = maxi(int(p.fatigue) - r.sleep_rough, 0)
+			continue
+		var shift: String = String(p.get("shift", "day"))
+		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
+		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and not is_injured(p) and int(p.fatigue) < r.rest_stop:
+			p.fatigue = int(p.fatigue) + r.rest_work_hour
+			if p.fatigue >= 100:
+				collapse(p)
+		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
+			p.fatigue = maxi(int(p.fatigue) - sleep_rate(p), 0)
 
 
-## 12시간 합 total을 h번째 시간 몫으로 (정수, 합이 정확히 total)
-static func _hour_part(total: int, h: int) -> int:
-	return total * (h + 1) / TerritoryLogic.HOURS - total * h / TerritoryLogic.HOURS
+## 피로 100: 그 자리에서 쓰러져 잠 (오늘 남은 시간 일 안 함, 다음 날 오전도 못 함)
+func collapse(p: Dictionary) -> void:
+	p.fatigue = 100
+	p.down = true
+	p.late_day = _terr().day + 1
+	_write_log(p, "collapsed")
 
 
-## 밤이 지남 (영주가 사냥하는 동안, 귀환·쉬기 때 한꺼번에 빨리 감기): 밤 근무 하인은 수면 −40, 나머지는 잠
-func night_sleep() -> void:
-	start_shift("night")
-	for h in TerritoryLogic.HOURS:
-		sleep_hour("night", h)
+## 이 하인이 오늘 밤 노숙하나 (집 없음: 성 아랫마을 움막 20자리도 넘침, C-020 ④에서 움막을 없애면 집 없는 하인 전부)
+func sleeps_rough(p: Dictionary) -> bool:
+	return p.home == 0 and homeless().any(func(o: Dictionary) -> bool: return o.id == p.id)
+
+
+## 잠 회복 (시간당): 집마다 (주거지 = 오두막 −7) · 성 아랫마을 움막 −5 · 노숙 −3, 게으름 −1 더
+func sleep_rate(p: Dictionary, rough: bool = false) -> int:
+	var r: TerritoryRules = _rules()
+	var rate: int = r.sleep_castle_hut
+	if rough or sleeps_rough(p):
+		rate = r.sleep_rough
+	elif p.home != 0:
+		rate = int(r.sleep_recovery.get(String(_terr().by_uid(p.home).get("id", "")), r.sleep_castle_hut))
+	return rate + (r.sleep_lazy if has_trait(p, "lazy") else 0)
+
+
+## 밤잠 (bed = 재운 시각, 06:00부터 분: 22:00 = 960 · 02:00 = 1200 → 06:00까지).
+## 밤 근무 하인은 22:00~06:00 일함 (+3 × 8시간). 나머지는 집에서 잠, 집이 없거나 · 쓰러졌거나 · 02:00까지 안 재웠으면 그 자리에서 (노숙 회복, 기분 −5 「바닥에서 잠」).
+## 돌려줌: {rough: 노숙한 이름들, down: 밤새 일하다 쓰러진 이름들}
+func night_sleep(bed: int) -> Dictionary:
+	var r: TerritoryRules = _rules()
+	var forced: bool = bed >= r.collapse_minute
+	var hours: float = maxf(24 * 60 - bed, 0) / 60.0
+	var rough_names: Array[String] = []
+	var down_names: Array[String] = []
+	for p in people:
+		if works_in(p, "night"):
+			p.fatigue = int(p.fatigue) + r.rest_work_hour * r.night_hours
+			if p.fatigue >= 100:
+				p.fatigue = 100
+				p.late_day = _terr().day  # 밤이 지나 이미 다음 날
+				down_names.append(String(p.name))
+				_write_log(p, "collapsed")
+			continue
+		var rough: bool = forced or p.get("down", false) or sleeps_rough(p)
+		p.fatigue = maxi(int(p.fatigue) - roundi(sleep_rate(p, rough) * hours), 0)
+		p.down = false
+		if rough:
+			add_memory(p, "slept_rough")
+			rough_names.append(String(p.name))
+	return {"rough": rough_names, "down": down_names}
+
+
+## 영지 피로도 평균 (아이 뺌, screens.md ⑧-1)
+func average_fatigue() -> int:
+	if people.is_empty():
+		return 0
+	var total: int = 0
+	for p in people:
+		total += int(p.fatigue)
+	return roundi(float(total) / people.size())
 
 
 ## 밤에 일하는 일꾼 수 (밤·연속 근무 일꾼 + 배부른 구울)

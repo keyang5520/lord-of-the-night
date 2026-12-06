@@ -317,7 +317,7 @@ func _refresh_people() -> void:
 	var parts: PackedStringArray = []
 	for key: String in ["hungry", "anemia", "tired"]:
 		if int(w[key]) > 0:
-			parts.append("%s %d" % [{"hungry": "굶주림", "anemia": "빈혈", "tired": "잠 부족"}[key], w[key]])
+			parts.append("%s %d" % [{"hungry": "굶주림", "anemia": "빈혈", "tired": "지침"}[key], w[key]])
 	_warn.text = ("⚠ " + " · ".join(parts)) if not parts.is_empty() else ""
 	_warn.visible = not parts.is_empty()
 
@@ -474,8 +474,13 @@ func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
 	_clock.minute = scene._minute
 	_clock.queue_redraw()
-	var left: int = maxi(DAY_END - minute, 0)
-	_clock_label.text = " %02d:%02d · 남은 %d:%02d" % [minute / 60, minute % 60, left / 60, left % 60]
+	# 첫 사냥 전 날 (C-020): 22:00 취침 종까지, 지나면 02:00 쓰러짐까지
+	var end: int = DAY_END
+	if scene._run.manual_bedtime():
+		end = int(scene.bed_minute()) if minute < int(scene.bed_minute()) else int(scene.collapse_minute())
+	_clock.end_minute = end
+	var left: int = maxi(end - minute, 0)
+	_clock_label.text = " %02d:%02d · %s %d:%02d" % [minute / 60 % 24, minute % 60, "남은" if end != int(scene.collapse_minute()) else "쓰러지기까지", left / 60, left % 60]
 	_clock_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if left <= 120 else Color.WHITE)
 	var blood: PanelContainer = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
@@ -986,10 +991,12 @@ func _res_cell(parent: Container, key: String, icon_id: String, title: String, w
 ## 낮 시계 막대 06:00 → 18:00 (해 위치). 18:00에 가까울수록 붉어짐
 class ClockBar extends Control:
 	var minute: float = 360.0
+	## 막대 끝 (18:00, 첫 사냥 전 날은 22:00 · 02:00)
+	var end_minute: float = 1080.0
 
 	func _draw() -> void:
 		var y: float = size.y / 2.0
-		var t: float = clampf((minute - 360.0) / 720.0, 0.0, 1.0)
+		var t: float = clampf((minute - 360.0) / (end_minute - 360.0), 0.0, 1.0)
 		draw_line(Vector2(4, y), Vector2(size.x - 4, y), Color(1, 1, 1, 0.25), 2.0)
 		var x: float = lerpf(4.0, size.x - 4.0, t)
 		var late: Color = Color(1.0, 0.85, 0.35).lerp(Color(1.0, 0.35, 0.3), clampf((t - 0.75) / 0.25, 0.0, 1.0))

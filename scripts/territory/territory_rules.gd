@@ -76,11 +76,11 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"ghoul_bite": -5, "soup_secret": -15}
+	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"ghoul_bite": 3, "soup_secret": 5}
+	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1}
 ## 반경 (칸): 성 6 (뱀파이어 이웃 기분 −3, 공포 +5), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
@@ -96,16 +96,27 @@ extends Resource
 @export var fear_freeze: int = 80
 @export var eff_fear_freeze: float = -0.1
 @export var eff_diligent: float = 0.1
-## 필요 막대: 배부름 70↑ / 수면 부족 20↓ / 빈혈 50↓ / 심한 빈혈 25↓ (일 못 함)
+## 필요 막대: 배부름 70↑ / 빈혈 50↓ / 심한 빈혈 25↓ (일 못 함)
 @export var fed_threshold: int = 70
-@export var tired_threshold: int = 20
-## 낮·밤 근무와 수면 (residents.md 7-1): 근무 −40, 자면 +50 (집) · +35 (성 아랫마을 움막), 게으름 +10.
-## 수면 20↓ 효율 −30%·기분 −8, 0이면 다음 근무 못 함. 밤 근무 산출 = 낮의 절반, 효율 −10%
-@export var sleep_work: int = 40
-@export var sleep_home: int = 50
-@export var sleep_hut: int = 35
-@export var sleep_lazy: int = 10
-@export var eff_tired: float = -0.3
+## 하인 피로도 (residents.md 7-2, C-020): 0~100, 높을수록 나쁨. 일하면 시간당 +3, 22:00~06:00 잠은 시간당 집마다 회복.
+## 30↓ 기분 +3 「잘 잠」 · 50↑ 효율 −20% · 80↑ 일 안 함 (쉬는 중) · 기분 −8 「너무 지침」 · 100 그 자리에서 쓰러짐 (다음 날 오전 일 못 함)
+@export var rest_work_hour: int = 3
+@export var rest_good: int = 30
+@export var rest_tired: int = 50
+@export var rest_stop: int = 80
+@export var eff_tired: float = -0.2
+## 잠 회복 (시간당): 집 건물 id → 값 (주거지 = 오두막). 성 아랫마을 움막 (성 20자리, C-020 ④까지) · 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름 −1 더
+@export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "cottage": 7, "dormitory": 5, "big_house": 7}
+@export var sleep_castle_hut: int = 5
+@export var sleep_rough: int = 3
+@export var sleep_lazy: int = 1
+## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
+@export var collapse_late_hours: int = 6
+## 하인의 하루 (day-cycle.md 0장): 06:00~22:00 일, 22:00 취침 종. 안 재우면 02:00에 모두 그 자리에서 쓰러짐 (06:00부터 분)
+@export var work_end_minute: int = 960
+@export var collapse_minute: int = 1200
+## 밤 근무 (residents.md 7-4, 4일부터): 22:00~06:00 일 → 피로 시간당 +3 × 8. 산출 = 낮의 절반, 효율 −10%
+@export var night_hours: int = 8
 @export var night_output: float = 0.5
 @export var night_eff: float = -0.1
 @export var anemia_threshold: int = 50

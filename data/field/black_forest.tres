@@ -14,42 +14,42 @@ zones = Array[Dictionary]([{
 "id": "forest_road",
 "name": "숲길",
 "rect": Rect2i(22, 22, 17, 33),
-"unlock_day": 1
+"unlock_day": 3
 }, {
 "encounters": "bandit|bandit_archer;bandit|bandit",
 "enemy_level": 1,
 "id": "bandit_camp",
 "name": "도적 야영지",
 "rect": Rect2i(36, 23, 16, 17),
-"unlock_day": 2
+"unlock_day": 4
 }, {
 "encounters": "bandit|priest",
 "enemy_level": 3,
 "id": "chapel",
 "name": "무너진 예배당",
 "rect": Rect2i(3, 11, 20, 13),
-"unlock_day": 3
+"unlock_day": 5
 }, {
 "encounters": "silver_monk|priest;silver_monk",
 "enemy_level": 5,
 "id": "graveyard",
 "name": "묘지 야영지",
 "rect": Rect2i(3, 28, 20, 14),
-"unlock_day": 4
+"unlock_day": 6
 }, {
 "encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf",
 "enemy_level": 6,
 "id": "wolf_den",
 "name": "늑대 굴",
 "rect": Rect2i(20, 1, 23, 20),
-"unlock_day": 4
+"unlock_day": 6
 }, {
 "encounters": "wolf|wolf",
 "enemy_level": 5,
 "id": "bat_tower",
 "name": "박쥐 탑",
 "rect": Rect2i(2, 0, 18, 10),
-"unlock_day": 4
+"unlock_day": 6
 }, {
 "encounters": "",
 "enemy_level": 1,
@@ -420,7 +420,7 @@ points = Array[Dictionary]([{
 "pos": Vector2i(8, 18)
 }])
 bosses = Array[Dictionary]([{
-"days": [8],
+"days": [10],
 "group": "wolf|ash_fang|wolf",
 "id": "ash_fang",
 "level": 4,

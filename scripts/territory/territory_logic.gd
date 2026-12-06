@@ -141,6 +141,8 @@ var finished_gear: Array[Dictionary] = []
 var fear_applied: Dictionary = {}
 ## 밤 근무를 처리한 날 (그 날 새벽 전의 밤). 같은 밤을 두 번 하지 않게 (residents.md 7-1)
 var slept_day: int = 0
+## 어젯밤 하인을 재운 시각 (06:00부터 분: 22:00 = 960, 02:00 = 1200). 밤잠 회복 시간 (C-020)
+var bed_minute: int = 960
 var hunger_days: int = 0
 var next_uid: int = 1
 ## 동료 상태 (런이 넘겨줌): 동료 id → {aptitude, level, fatigue, injured}
@@ -1028,10 +1030,12 @@ func _well_bonus(b: Dictionary) -> float:
 ## 낮 근무 시간 수 (06:00 ~ 18:00, day-cycle.md 0장). 하루 산출을 1시간마다 1/12씩
 const HOURS: int = 12
 
-## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간(work_hour)은 건너뛰고 남은 시간만 빨리 감음
+## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간은 건너뛰고 남은 시간만 빨리 감음.
+## 하인은 22:00까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장) → 지금 시각(22:00 이후면 그대로)에 재움 = bed_minute
 func advance_day() -> Array[String]:
-	while hour < HOURS:
-		work_hour()
+	work_until(maxi(minute, rules.work_end_minute))
+	bed_minute = minute
+	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
 	report.append_array(castle.take_lines())  # 낮 도중 새벽 창(알현·감옥·장터)에서 생긴 문장
 	_day_report.clear()
@@ -1141,7 +1145,7 @@ func change_since_yesterday(key: String) -> int:
 	return amount_of(key) - int(snap.get(key, 0))
 
 
-## 하인 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 수면 부족 하인 수
+## 하인 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 너무 지친 (피로 80↑ · 쓰러짐) 하인 수
 func resident_warnings() -> Dictionary:
 	var d: Dictionary = {"hungry": 0, "anemia": 0, "tired": 0}
 	for p in book.people:
@@ -1149,7 +1153,7 @@ func resident_warnings() -> Dictionary:
 			d.hungry += 1
 		if p.blood_vol <= rules.anemia_threshold:
 			d.anemia += 1
-		if p.sleep <= rules.tired_threshold:
+		if not book.can_rest_work(p):
 			d.tired += 1
 	return d
 
@@ -1170,11 +1174,11 @@ func upcoming_events() -> Array[Dictionary]:
 
 
 
-## 낮 한 시간 (06:00부터 hour번째, R-09): 1분씩 60번 (하인이 걷고·캐고·나르고·짓고, C-009) + 징세소 1/12 · 하인 수면 1/12.
-## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리), 마지막 시간에 하루 한 번 일 (대성공·헌혈 …) + 보고 줄.
+## 하인 한 시간 (06:00부터 hour번째, R-09): 1분씩 60번 (하인이 걷고·캐고·나르고·짓고, C-009) + 징세소 1/12 · 하인 피로도.
+## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리). 하루 한 번 일 (대성공·헌혈 …) + 보고 줄은 재울 때 (advance_day → _close_work_day).
 ## 이 시간에 생긴 일 (완공 등) 문장을 돌려줌 — 낮 시계가 사건 기록에 씀. 하루 보고는 advance_day가 모아서
 func work_hour() -> Array[String]:
-	if hour >= HOURS:
+	if minute >= rules.collapse_minute:
 		return []
 	var morning: Array[String] = start_day()  # 화면이 06:00에 이미 불렀으면 빈 배열 (하루 보고에는 start_day가 넣음)
 	var lines: Array[String] = work_until((hour + 1) * 60)
@@ -1182,12 +1186,12 @@ func work_hour() -> Array[String]:
 	return morning
 
 
-## 낮 시계를 m분(06:00부터)까지 1분씩 돌림. 한 시간이 찰 때마다 시간 일 (징세소·수면·마지막 시간 보고). 생긴 문장
+## 하인 시계를 m분(06:00부터, 02:00 = 1200까지)까지 1분씩 돌림. 한 시간이 찰 때마다 시간 일 (징세소·피로도). 생긴 문장
 func work_until(m: int) -> Array[String]:
 	var lines: Array[String] = []
 	if not day_started and hour == 0 and minute == 0:
 		lines.append_array(start_day())
-	m = mini(m, HOURS * 60)
+	m = mini(m, rules.collapse_minute)
 	while minute < m:
 		logistics.tick()
 		minute += 1
@@ -1201,30 +1205,39 @@ func work_until(m: int) -> Array[String]:
 	return lines
 
 
-## 한 시간이 끝남 (hour번째): 징세소 1/12 · 혈창고(마지막 시간) · 대성공 · 하인 수면 · 자원 기록
+## 한 시간이 끝남 (hour번째): 징세소 1/12 · 하인 피로도 · 자원 기록
 func _end_hour() -> Array[String]:
 	var lines: Array[String] = []
-	var last: bool = hour == HOURS - 1
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
 			continue
-		var crit: bool = last and rng.randf() < eff * rules.critical_per_efficiency
-		_produce(b, eff, "day", crit, lines, 1.0 / HOURS, last)
-	if last:
-		var mined: Array[String] = []
-		for res: String in ["wood", "stone", "iron", "herb", "mushroom", "blood"]:
-			if int(_got.get("mine:" + res, 0)) > 0:
-				mined.append("%s +%d" % [resource_name(res), int(_got["mine:" + res])])
-		if not mined.is_empty():
-			lines.append("캐기 (개간·채집 구역): %s (땅에 더미 → 일꾼이 나름)" % ", ".join(mined))
-		logistics.end_day()
-	book.sleep_hour("day", hour)
+		_produce(b, eff, "day", false, lines, 1.0 / HOURS, false)
+	book.fatigue_hour(hour)
 	logistics.refresh_eff()
 	hour += 1
 	today_snaps.append(amounts())  # hour시 (06:00 + hour) 자원 → 내일 같은 시각과 비교
 	_day_report.append_array(lines)
 	return lines
+
+
+## 하인을 재움 (22:00 취침 종 · 02:00 쓰러짐 · 사냥 나가는 날은 22:00 자동): 하루 한 번 일 (대성공·헌혈 …) + 건물 보고 줄 + 캐기 합계, 들고 있던 짐 내려놓기
+func _close_work_day() -> void:
+	var lines: Array[String] = []
+	for b in buildings:
+		var eff: float = efficiency(b)
+		if eff <= 0.0:
+			continue
+		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency
+		_produce(b, eff, "day", crit, lines, 0.0, true)
+	var mined: Array[String] = []
+	for res: String in ["wood", "stone", "iron", "herb", "mushroom", "blood"]:
+		if int(_got.get("mine:" + res, 0)) > 0:
+			mined.append("%s +%d" % [resource_name(res), int(_got["mine:" + res])])
+	if not mined.is_empty():
+		lines.append("캐기 (개간·채집 구역): %s (땅에 더미 → 일꾼이 나름)" % ", ".join(mined))
+	logistics.end_day()
+	_day_report.append_array(lines)
 
 
 ## 낮 시작 (06:00, 하루 한 번): 지난밤 근무·새벽 사건 문장, 집·일자리, 근무 시작, 아침 자원 기록, 다시 자란 숲·바위.
@@ -1302,7 +1315,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1365,6 +1378,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
 	t.slept_day = int(d.get("slept_day", t.day))
+	t.bed_minute = int(d.get("bed_minute", t.rules.work_end_minute))
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
@@ -1458,7 +1472,7 @@ func next_to_ground(b: Dictionary, kind: String) -> bool:
 
 
 ## 하루 산출 예상 (건물 창 산출 한 줄, C-006 3장): {자원: 하루 양}. 산출이 있는 건물이 아니면 {} (헌혈은 하인 수에 따라 빠짐).
-## 일손 건물(벌목장·채석장·사냥막·농장)은 일손마다 12시간 ÷ 작업 1번 × 개인 효율 (걷는 시간 빼기 전, C-009)
+## 일손 건물(벌목장·채석장·사냥막·농장)은 일손마다 16시간 (06:00~22:00) ÷ 작업 1번 × 개인 효율 (걷는 시간 빼기 전, C-009)
 func daily_yield(b: Dictionary) -> Dictionary:
 	if b.days_left > 0:
 		return {}
@@ -1466,7 +1480,7 @@ func daily_yield(b: Dictionary) -> Dictionary:
 	if res != "":
 		var total: float = 0.0
 		for p in book.hands_of(b.uid, "day"):
-			total += HOURS * 60.0 / logistics.produce_minutes(b) * book.efficiency(p)
+			total += float(rules.work_end_minute) / logistics.produce_minutes(b) * book.efficiency(p)
 		return {res: total}
 	var eff: float = efficiency(b) * (1.0 + rules.production_per_level * (b.get("level", 1) - 1))
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
@@ -1560,7 +1574,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 func _night_output(b: Dictionary, night_scale: float) -> void:
 	var key: String = "b:%d:night:" % b.uid
 	for p in book.hands_of(b.uid, "night"):
-		var units: float = HOURS * 60.0 / logistics.produce_minutes(b) * book.efficiency(p) * night_scale
+		var units: float = rules.night_hours * 60.0 / logistics.produce_minutes(b) * book.efficiency(p) * night_scale
 		var acc: float = float(_acc.get(key + "acc", 0.5)) + units
 		var n: int = floori(acc)
 		_acc[key + "acc"] = acc - n
@@ -1618,10 +1632,14 @@ func night_work() -> Array[String]:
 	for p in book.people:
 		if book.works_in(p, "night"):
 			book.write_log(p, "night_shift")
-	book.night_sleep()
-	var down: Array = book.people.filter(func(p: Dictionary) -> bool: return p.sleep == 0)
-	if not down.is_empty():
-		lines.append("밤새 일한 %s 쓰러져 잠들었습니다. 다음 근무는 못 합니다." % BattleTypes.josa(", ".join(down.map(func(p: Dictionary) -> String: return p.name)), "이", "가"))
+	var slept: Dictionary = book.night_sleep(bed_minute)
+	if bed_minute >= rules.collapse_minute:
+		lines.append("02:00까지 아무도 재우지 않아 하인들이 그 자리에서 쓰러져 잠들었습니다. (바닥에서 잠, 기분 %d)" % rules.mood_values.slept_rough)
+	elif not slept.rough.is_empty():
+		lines.append("잘 곳이 없어 %s명이 바닥에서 잤습니다. (기분 %d · 피로가 덜 풀림)" % [slept.rough.size(), rules.mood_values.slept_rough])
+	if not slept.down.is_empty():
+		lines.append("밤새 일한 %s 쓰러져 잠들었습니다. 오늘 오전엔 일을 못 합니다." % BattleTypes.josa(", ".join(slept.down), "이", "가"))
+	bed_minute = rules.work_end_minute
 	return lines
 
 
@@ -1712,7 +1730,7 @@ func warnings() -> Array[Dictionary]:
 		list.append({"id": "kin_thirst", "text": "갈증 혈족 (어제 해 질 녘 피를 못 마심)", "count": thirsty, "targets": [{"kind": "view", "view": "companions"}]})
 	for pair: Array in [["hungry", "굶는 하인", func(p: Dictionary) -> bool: return hunger_stage(p) == 2],
 			["anemia", "빈혈 하인", func(p: Dictionary) -> bool: return p.blood_vol <= rules.anemia_threshold],
-			["tired", "쓰러진 하인", func(p: Dictionary) -> bool: return p.sleep <= 0]]:
+			["tired", "너무 지친 하인", func(p: Dictionary) -> bool: return not book.can_rest_work(p)]]:
 		var n: int = book.people.filter(pair[2]).size()
 		if n > 0:
 			list.append({"id": pair[0], "text": pair[1], "count": n, "targets": [{"kind": "residents", "filter": pair[0]}]})
@@ -1737,7 +1755,7 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 		"anemia":
 			return p.blood_vol <= rules.anemia_threshold
 		"tired":
-			return p.sleep <= 0
+			return not book.can_rest_work(p)
 	return true
 
 

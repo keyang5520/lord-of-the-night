@@ -110,17 +110,17 @@ rows = [''.join(r) for r in grid]
 # rect = (x, y, w, h). enemy_level은 enemies.md 2-1 (밸런스 1차 결과를 출발점으로)
 # encounters: 풀숲 조우 후보 (";"로 후보, "|"로 한 무리). 2026-12-04 옛 순찰 무리를 그대로 옮김 (같은 무리가 여럿이면 후보도 여러 번 = 더 자주)
 zones = [
-    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=1,
+    dict(id='forest_road', name='숲길', rect=(22, 22, 17, 33), enemy_level=1, unlock_day=3,
          encounters='wolf;wolf|wolf;wolf|wolf'),
-    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=2,
+    dict(id='bandit_camp', name='도적 야영지', rect=(36, 23, 16, 17), enemy_level=1, unlock_day=4,
          encounters='bandit|bandit_archer;bandit|bandit'),
-    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=3,
+    dict(id='chapel', name='무너진 예배당', rect=(3, 11, 20, 13), enemy_level=3, unlock_day=5,
          encounters='bandit|priest'),
-    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=4,
+    dict(id='graveyard', name='묘지 야영지', rect=(3, 28, 20, 14), enemy_level=5, unlock_day=6,
          encounters='silver_monk|priest;silver_monk'),
-    dict(id='wolf_den', name='늑대 굴', rect=(20, 1, 23, 20), enemy_level=6, unlock_day=4,
+    dict(id='wolf_den', name='늑대 굴', rect=(20, 1, 23, 20), enemy_level=6, unlock_day=6,
          encounters='wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf'),
-    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=4,
+    dict(id='bat_tower', name='박쥐 탑', rect=(2, 0, 18, 10), enemy_level=5, unlock_day=6,
          encounters='wolf|wolf'),
     dict(id='field_road', name='들판 가는 길', rect=(52, 28, 8, 7), enemy_level=1, unlock_day=9, encounters=''),
 ]
@@ -174,7 +174,7 @@ for i, pos in enumerate([(5, 16), (17, 16), (8, 18)]):
 # 순찰 적은 2026-12-04에 없앰. 보스만 정해진 자리에 서 있고, 앞에서 조사하면 전투
 bosses = [
     # 보름달 밤에만: 늑대 굴 가장 안쪽 (enemies.md, 적 레벨은 밸런스 1차의 4)
-    dict(id='ash_fang', group='wolf|ash_fang|wolf', pos=(31, 6), zone='wolf_den', days=[8], level=4),
+    dict(id='ash_fang', group='wolf|ash_fang|wolf', pos=(31, 6), zone='wolf_den', days=[10], level=4),
     # 마녀의 부탁 2단계 「묘지의 이름」: 마녀 사냥 명부를 가진 수도사들 (그 단계일 때만)
     dict(id='witch_hunters', group='silver_monk|silver_monk|priest', pos=(12, 36), zone='graveyard', witch_step=2, level=7),
 ]
