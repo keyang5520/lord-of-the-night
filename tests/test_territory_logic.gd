@@ -1023,13 +1023,13 @@ func _test_ruins() -> void:
 	t.rng.seed = 5
 	t.book.set_job(t.book.people[1], "build")  # 그레타도 건축 → 건축 2명
 	t.plank = 10  # 오두막 비용 (C-021)
-	_check(m.ruins.size() == 6 and not m.ruin("cellar").is_empty() and m.ruin("ruin_gate").is_empty(), "본 분지 폐허 5곳 + 영주 집 지하실 (C-021: 무너진 성문 없앰)")
+	_check(m.ruins.size() == 3 and not m.ruin("cellar").is_empty() and m.ruin("ruin_gate").is_empty() and m.ruins.all(func(r: Dictionary) -> bool: return r.id == "cellar" or r.name == "폐허"), "폐허 2곳 (이름 없이 「폐허」) + 영주 집 지하실")
 	_check(t.ground(Vector2i(4, 9)) == "X" and t.ruin_at(Vector2i(5, 10)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
 	_check(TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well") and TerritoryLogic.building_data("castle_gate") == null,
 		"우물은 새로 지을 수 있음 (C-020), 성문은 없음 (C-021)")
 	_check(t.place_block_reason("house", Vector2i(4, 9)) == "빈 땅이 아님", "폐허 위에는 새로 못 지음")
 	_check(t.order_search("cellar") and t.under_construction() == 1, "영주 집 지하실 뒤지기는 건축 1명")
-	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_lodge") == "건축 영지민 부족 (2명)", "건축 2명이면 두 가지까지")
+	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_house_a") == "건축 영지민 부족 (2명)", "건축 2명이면 두 가지까지")
 	var gold: int = t.gold
 	var wood: int = t.logistics.piled("wood")
 	var report: Array[String] = t.advance_day()
@@ -1041,11 +1041,11 @@ func _test_ruins() -> void:
 	_check(t.logistics.piled("wood") >= wood + 4 or t.logistics.stock("wood") > 0, "그 자리에 나무 4 · 돌 2 더미 (영지민이 날라 감)")
 	_check(t.search_block_reason("ruin_house_b") == "더 나올 게 없음" and t.place_block_reason("hovel", Vector2i(13, 13)) == "", "치운 자리는 다시 못 뒤지고, 새로 지을 수 있음")
 	t.order_search("cellar")
-	t.order_search("ruin_lodge")
-	var food: int = t.food
+	t.order_search("ruin_house_a")
+	var gold2: int = t.gold
 	t.advance_day()
 	_check(t.items.get("old_map_piece", 0) == 1 and t.search_block_reason("cellar") == "더 나올 게 없음", "창고 2번째: 옛 왕국 지도 조각, 끝")
-	_check(t.items.get("hide", 0) == 2 and t.logistics.stock("meat") + t.logistics.piled("meat") >= 6 and t.food >= food - t.food_need() * 2, "오두막 뒤지기: 가죽 2 + 고기 2 (고기 재료 6, C-024)")
+	_check(t.gold >= gold2 + 10 and t.available("iron") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 폐허 뒤지기: 금화 10 · 철 2, 치워짐 (%d → %d, 철 %d)" % [gold2, t.gold, t.available("iron")])
 	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5, 반경 6칸 식당 +10%
 	_rich(t)
 	_check(t.place("well", Vector2i(12, 11)), "우물 새로 짓기")

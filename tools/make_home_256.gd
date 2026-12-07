@@ -24,12 +24,11 @@ const BAND_RADIUS: float = 28.0
 const BUSHES: Array[Vector2i] = [Vector2i(112, 124), Vector2i(113, 133), Vector2i(142, 122), Vector2i(128, 112), Vector2i(122, 142), Vector2i(136, 113)]
 ## 동남쪽 작은 연못 (물 6×4, 영주 집에서 18~22칸)
 const POND := Rect2i(139, 140, 6, 4)
-## 첫 채집 띠: 북 · 북동 잡목림 3덩어리, 서 · 남서 바위 무더기 2덩어리 (가운데, 반지름)
-const GROVES: Array[Vector2i] = [Vector2i(121, 104), Vector2i(133, 103), Vector2i(145, 110)]
-const ROCK_HEAPS: Array[Vector2i] = [Vector2i(104, 128), Vector2i(108, 144)]
-## 폐허 자리 (C-038): 옛 본 분지 자리에서 영주 집까지 거리를 약 2배로 (9~15칸). 없는 id는 옛 자리 + HOME_AT
-const RUIN_AT: Dictionary = {"ruin_house_a": Vector2i(118, 128), "ruin_house_b": Vector2i(136, 136), "ruin_smithy": Vector2i(132, 116),
-	"ruin_lodge": Vector2i(116, 138), "ruin_well": Vector2i(129, 137)}
+## 첫 채집 띠: 북 · 북동 잡목림 3덩어리, 서 · 남서 바위 무더기 2덩어리 — 영주 집에서 약 15칸 (2026-12-07, 예전 23~25칸)
+const GROVES: Array[Vector2i] = [Vector2i(124, 113), Vector2i(131, 113), Vector2i(138, 117)]
+const ROCK_HEAPS: Array[Vector2i] = [Vector2i(113, 128), Vector2i(116, 137)]
+## 폐허 자리 (C-038): 영주 집에서 9~12칸. 폐허는 2곳뿐, 이름 없이 「폐허」 (2026-12-07). 없는 id는 옛 자리 + HOME_AT
+const RUIN_AT: Dictionary = {"ruin_house_a": Vector2i(118, 128), "ruin_house_b": Vector2i(136, 136)}
 
 var _g: Array[PackedByteArray] = []
 var _rng := RandomNumberGenerator.new()
