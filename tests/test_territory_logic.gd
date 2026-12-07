@@ -184,6 +184,23 @@ func _test_clear() -> void:
 	got = t.clear_box(box, "F")
 	_check(got.removed == 3 and t.clear_orders.size() == 3, "다 주문된 네모를 다시 드래그 = 취소 (바위 주문은 남음)")
 	_check(t.clear_box(Rect2i(5, 5, 2, 2), "F") == {"added": 0, "removed": 0}, "숲 없는 네모 = 아무것도 안 함")
+	# 일하는 몸짓 (Logistics.action): 숲 캐는 동안 제자리 = 도끼질, 바위 = 곡괭이질, 걷는 중엔 없음
+	var w := _flat()
+	w.map.rows[0] = "FR" + w.map.rows[0].substr(2)
+	w.clear(Vector2i(0, 0))
+	w.clear(Vector2i(1, 0))
+	var acts: Dictionary = {}
+	for m in range(1, 360):
+		w.work_until(m)
+		for a: Dictionary in w.logistics.agents.values():
+			var act: Dictionary = w.logistics.action(a)
+			if w.logistics.is_walking(a):
+				if not act.is_empty():
+					acts["walk_bad"] = true
+			elif not act.is_empty():
+				acts[act.act] = act.at
+	_check(acts.get("chop") == Vector2(0.5, 0.5) and acts.get("dig") == Vector2(1.5, 0.5), "숲 = 도끼질 · 바위 = 곡괭이질, 그 칸을 봄 %s" % [acts])
+	_check(not acts.has("walk_bad"), "걷는 중엔 몸짓 없음")
 	# C-025: 칸마다 남은 양 (영주 집 28칸 안 숲 9 · 바위 12), 한 번 캐면 3씩, 0이면 빈 땅 → 그 자리에 지을 수 있음
 	var n := _flat()
 	_rich(n)

@@ -485,6 +485,35 @@ func is_walking(a: Dictionary) -> bool:
 	return not a.path.is_empty() and a.step_cost > 0.0
 
 
+## 지금 제자리에서 하는 일 (그림: 도구 휘두르기). {} = 걷는 중 · 쉬는 중 · 짐 나르기.
+## act: chop(숲, 도끼) · dig(바위, 곡괭이) · reap(약초밭, 낫) · forage(버섯) · pick(과일) · build(망치) · search(잔해) · craft(건물 일, b = 건물 id)
+## at: 일하는 대상의 칸 좌표 (얼굴 방향)
+func action(a: Dictionary) -> Dictionary:
+	if a.is_empty() or is_walking(a):
+		return {}
+	var t: TerritoryLogic = _terr()
+	var task: Dictionary = a.task
+	match String(task.get("type", "")):
+		"mine":
+			var cell: Vector2i = TerritoryLogic.cell_of(task.cell)
+			var act: String = {"F": "chop", "R": "dig", "H": "reap", "M": "forage"}.get(t.ground(cell), "dig")
+			return {"act": act, "at": Vector2(cell) + Vector2(0.5, 0.5)}
+		"pick":
+			return {"act": "pick", "at": Vector2(TerritoryLogic.cell_of(task.cell)) + Vector2(0.5, 0.5)}
+		"build":
+			var b: Dictionary = t.by_uid(int(task.uid))
+			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
+		"search":
+			var r: Dictionary = t.map.ruin(String(task.ruin))
+			return {} if r.is_empty() else {"act": "search", "at": Vector2(t.ruin_rect(r).get_center())}
+		"produce":
+			if task.get("stage", "") != "work":
+				return {}
+			var b: Dictionary = t.by_uid(int(a.home))
+			return {} if b.is_empty() else {"act": "craft", "b": String(b.id), "at": t.center_of(b)}
+	return {}
+
+
 # ── 영지민 ──────────────────────────────────────────────
 
 ## 지금 일할 영지민·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미)

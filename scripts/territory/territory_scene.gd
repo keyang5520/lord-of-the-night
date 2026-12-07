@@ -3652,12 +3652,16 @@ class PeopleLayer extends Control:
 		"food": Color(0.85, 0.75, 0.3), "herb": Color(0.4, 0.75, 0.35), "mushroom": Color(0.7, 0.45, 0.6), "hide": Color(0.7, 0.55, 0.4)}
 	var scene: Node
 	var _time: float = 0.0
+	## 일하는 몸짓 시계 (C-012 배속을 조금 따라감, 일시정지면 멈춤)
+	var _work_time: float = 0.0
 	## 마지막으로 그린 자리: "p:<id>" · "g:<id>" → 화면 좌표
 	var _spots: Dictionary = {}
 
 
 	func _process(delta: float) -> void:
 		_time += delta
+		if scene._speed > 0 and not scene._day_done:
+			_work_time += delta * (1.0 + 0.25 * (scene._speed - 1))
 		queue_redraw()
 
 	## 이 자리의 영지민·구울 ("" = 없음). 몸 가운데에서 가까운 사람
@@ -3706,13 +3710,16 @@ class PeopleLayer extends Control:
 			else:  # 낮에 일 안 함 (밤 근무·쉬기·쓰러짐·일자리 없음): 집 앞
 				var home: Vector2 = gate if p.home == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
-			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, p.id, cs)  # 발 자리
+			var act: Dictionary = lg.action(agent)
+			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, p.id, cs) + _work_dip(act, p.id, cs, grid.cell_to_screen(at))  # 발 자리
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
 			if str(p.id) == selected:
 				draw_set_transform(pos, 0.0, Vector2(1.0, 0.5))
 				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_work_tool(act, p.id, pos, cs, true)
 			_person(PixelArt.servant(p.id), pos, cs, color, at)
+			_work_tool(act, p.id, pos, cs)
 			_load(agent, pos, cs)
 			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
 			if lg.eating(int(p.id)):  # 밥 먹으러 감 (C-024): 머리 위 숟가락
@@ -3740,8 +3747,11 @@ class PeopleLayer extends Control:
 			var key: String = "g:%d" % g.id
 			var agent: Dictionary = lg.agents.get(key, {})
 			var at: Vector2 = _walk_pos(agent) if not agent.is_empty() else gate + Vector2(1.2 + 0.3 * (g.id % 3), 0.2)
-			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, g.id * 7, cs)
+			var gact: Dictionary = lg.action(agent)
+			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, g.id * 7, cs) + _work_dip(gact, g.id * 7, cs, grid.cell_to_screen(at))
+			_work_tool(gact, g.id * 7, pos, cs, true)
 			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at)
+			_work_tool(gact, g.id * 7, pos, cs)
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		_draw_bathers(t, grid, cs, gate)
@@ -3761,6 +3771,141 @@ class PeopleLayer extends Control:
 			var tent: Vector2 = grid.cell_to_screen(t.castle_center() + Vector2(2.6, 2.4))
 			draw_colored_polygon(PackedVector2Array([tent + Vector2(0, -cs * 0.5), tent + Vector2(cs * 0.45, cs * 0.3), tent + Vector2(-cs * 0.45, cs * 0.3)]), Color(0.8, 0.3, 0.25))
 			draw_string(ThemeDB.fallback_font, tent + Vector2(-cs * 0.45, cs * 0.75), "장터", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.6))
+
+	## 일하는 몸짓 (Logistics.action): 도구 이름. 건물 일은 건물마다 (없으면 몸만 살짝)
+	const CRAFT_TOOLS: Dictionary = {"smithy": "hammer", "lumber_yard": "axe", "quarry": "pick", "farm": "hoe", "garden": "hoe", "canteen": "ladle"}
+	const ACT_TOOLS: Dictionary = {"chop": "axe", "dig": "pick", "reap": "sickle", "build": "hammer"}
+	## 도구별 휘두르는 빠르기 (번/초) · 길이 (칸 크기 배)
+	const TOOL_RATE: Dictionary = {"axe": 0.9, "pick": 0.8, "hammer": 1.7, "sickle": 1.3, "hoe": 1.0, "ladle": 0.7}
+	const TOOL_LEN: Dictionary = {"axe": 0.85, "pick": 0.85, "hammer": 0.62, "sickle": 0.55, "hoe": 0.95, "ladle": 0.5}
+	## 내리칠 때 튀는 조각 색
+	const CHIP_COLORS: Dictionary = {"chop": Color(0.72, 0.5, 0.28), "dig": Color(0.75, 0.75, 0.78), "reap": Color(0.45, 0.8, 0.35),
+		"build": Color(0.85, 0.7, 0.45), "smithy": Color(1.0, 0.65, 0.2), "lumber_yard": Color(0.72, 0.5, 0.28), "quarry": Color(0.75, 0.75, 0.78),
+		"farm": Color(0.55, 0.4, 0.25), "garden": Color(0.55, 0.4, 0.25)}
+
+	func _tool_of(act: Dictionary) -> String:
+		if act.is_empty():
+			return ""
+		if act.act == "craft":
+			return CRAFT_TOOLS.get(act.b, "")
+		return ACT_TOOLS.get(act.act, "")
+
+	## 얼굴 방향 (+1 오른쪽 · -1 왼쪽): 일하는 대상 쪽. 바로 위에 서 있으면 번호로
+	func _side(act: Dictionary, salt: int, foot: Vector2) -> float:
+		var dx: float = scene._grid.cell_to_screen(act.at).x - foot.x
+		if absf(dx) < 2.0:
+			return 1.0 if salt % 2 == 0 else -1.0
+		return signf(dx)
+
+	## 휘두르기 박자 (0~1): 0 = 막 내리친 순간 → 0.65까지 천천히 들어 올림 → 1까지 빠르게 내리침
+	func _phase(tool: String, salt: int) -> float:
+		return fmod(_work_time * float(TOOL_RATE.get(tool, 1.0)) + salt * 0.137, 1.0)
+
+	## 도구 각도 (도: 0 = 머리 위, 100 = 앞으로 내리침)
+	func _swing_deg(ph: float) -> float:
+		if ph < 0.65:
+			return lerpf(100.0, -35.0, ease(ph / 0.65, 0.5))
+		var k: float = (ph - 0.65) / 0.35
+		return lerpf(-35.0, 100.0, k * k)
+
+	## 몸 움직임 (발 자리에 더함): 내리칠 때 앞으로 숙임 · 뒤지기·버섯은 쪼그려 들썩 · 과일은 발돋움
+	func _work_dip(act: Dictionary, salt: int, cs: float, foot: Vector2) -> Vector2:
+		if act.is_empty():
+			return Vector2.ZERO
+		var tool: String = _tool_of(act)
+		if tool != "":
+			var strike: float = clampf(1.0 - _phase(tool, salt) / 0.15, 0.0, 1.0)
+			return Vector2(_side(act, salt, foot) * cs * 0.05 * strike, cs * 0.05 * strike)
+		match String(act.act):
+			"search", "forage":
+				return Vector2(0, cs * (0.05 + 0.04 * absf(sin(_work_time * 5.0 + salt))))
+			"pick":
+				return Vector2(0, -cs * 0.06 * absf(sin(_work_time * 3.0 + salt)))
+		return Vector2(0, -cs * 0.03 * absf(sin(_work_time * 2.5 + salt)))  # 건물 일 (도구 없음): 살짝 들썩
+
+	## 손에 든 도구 + 내리칠 때 튀는 조각 · 뒤지기 먼지 · 과일 따는 손.
+	## back = 몸 뒤 차례 (사람보다 먼저 그림): 머리 위로 든 도구만 (얼굴을 안 가리게). 나머지는 사람 다음에
+	func _work_tool(act: Dictionary, salt: int, foot: Vector2, cs: float, back: bool = false) -> void:
+		if act.is_empty():
+			return
+		var side: float = _side(act, salt, foot)
+		var hand: Vector2 = foot + Vector2(side * cs * 0.18, -cs * 0.7)
+		var tool: String = _tool_of(act)
+		var ph: float = _phase(tool, salt) if tool != "" else 0.0
+		var deg: float = _swing_deg(ph)
+		if back != (tool != "" and tool != "ladle" and deg < 30.0):
+			return
+		if tool == "":
+			_work_hands(act, salt, foot, hand, side, cs)
+			return
+		if tool == "ladle":  # 국자: 솥을 휘휘 저음 (앞에서 작은 원)
+			var c: Vector2 = foot + Vector2(side * cs * 0.4, -cs * 0.45)
+			var tip: Vector2 = c + Vector2(cos(_work_time * 4.0 + salt), sin(_work_time * 4.0 + salt) * 0.5) * cs * 0.12
+			draw_line(hand, tip, Color(0.55, 0.36, 0.2), maxf(cs * 0.06, 2.0))
+			draw_circle(tip, maxf(cs * 0.07, 2.0), Color(0.78, 0.8, 0.85))
+			return
+		_draw_tool(tool, hand, deg, side, cs)
+		if ph < 0.25:  # 막 내리침: 조각이 튐
+			var key: String = String(act.b) if act.act == "craft" else String(act.act)
+			var col: Color = CHIP_COLORS.get(key, Color(0.8, 0.8, 0.8))
+			var th: float = deg_to_rad(100.0)
+			var hit: Vector2 = hand + Vector2(sin(th) * side, -cos(th)) * cs * float(TOOL_LEN.get(tool, 0.5))
+			var k: float = ph / 0.25
+			col.a = 1.0 - k
+			for i in 3:
+				var spread: float = (float(i) - 1.0) * 0.6 + side * 0.5
+				var p: Vector2 = hit + Vector2(spread * cs * 0.3 * k, -cs * 0.35 * k + cs * 0.3 * k * k)
+				draw_rect(Rect2(p - Vector2.ONE * maxf(cs * 0.04, 1.5), Vector2.ONE * maxf(cs * 0.08, 3.0)), col)
+
+	## 도구 그림: 손잡이(나무) + 머리(쇠). deg = 머리 위에서 앞으로 돈 각도
+	func _draw_tool(tool: String, hand: Vector2, deg: float, side: float, cs: float) -> void:
+		var th: float = deg_to_rad(deg)
+		var dir := Vector2(sin(th) * side, -cos(th))  # 손 → 도구 끝
+		var n: Vector2 = -dir.orthogonal() * side  # 도구 머리가 향하는 앞쪽
+		var tip: Vector2 = hand + dir * cs * float(TOOL_LEN.get(tool, 0.5))
+		var wood := Color(0.55, 0.36, 0.2)
+		var metal := Color(0.8, 0.82, 0.88)
+		var dark := Color(0.15, 0.12, 0.12)
+		var w: float = maxf(cs * 0.07, 2.0)
+		draw_line(hand, tip, wood, w)
+		match tool:
+			"axe":  # 앞으로 넓어지는 날
+				var a: Vector2 = tip - dir * cs * 0.16
+				var poly := PackedVector2Array([a, tip, tip + n * cs * 0.22 + dir * cs * 0.05, a + n * cs * 0.22 - dir * cs * 0.05])
+				draw_colored_polygon(poly, metal)
+				poly.append(a)
+				draw_polyline(poly, dark, 1.0)
+			"pick":  # 양쪽으로 휜 쇠
+				draw_polyline(PackedVector2Array([tip + n * cs * 0.3 - dir * cs * 0.1, tip + n * cs * 0.1 + dir * cs * 0.02,
+					tip - n * cs * 0.1 + dir * cs * 0.02, tip - n * cs * 0.3 - dir * cs * 0.1]), metal, w * 1.2)
+			"hammer":  # 네모 머리
+				var poly := PackedVector2Array([tip + n * cs * 0.13 - dir * cs * 0.07, tip + n * cs * 0.13 + dir * cs * 0.07,
+					tip - n * cs * 0.09 + dir * cs * 0.07, tip - n * cs * 0.09 - dir * cs * 0.07])
+				draw_colored_polygon(poly, Color(0.55, 0.57, 0.62))
+				poly.append(poly[0])
+				draw_polyline(poly, dark, 1.0)
+			"sickle":  # 앞으로 굽은 날
+				draw_polyline(PackedVector2Array([tip, tip + n * cs * 0.13 + dir * cs * 0.07, tip + n * cs * 0.24 - dir * cs * 0.03,
+					tip + n * cs * 0.2 - dir * cs * 0.15]), metal, w)
+			"hoe":  # 끝에서 앞으로 꺾인 날
+				draw_line(tip, tip + n * cs * 0.18 - dir * cs * 0.08, metal, w * 1.4)
+
+	## 도구 없이 손으로 하는 일: 잔해 뒤지기 (먼지 · 조각이 튐) · 버섯 따기 · 과일 따기 (손을 위로) · 건물 일
+	func _work_hands(act: Dictionary, salt: int, foot: Vector2, hand: Vector2, side: float, cs: float) -> void:
+		match String(act.act):
+			"search", "forage":
+				var low: Vector2 = foot + Vector2(side * cs * 0.3, -cs * 0.2)
+				draw_line(hand, low + Vector2(0, -cs * 0.05 * sin(_work_time * 10.0 + salt)), Color(0.95, 0.85, 0.7), maxf(cs * 0.06, 2.0))
+				var k: float = fmod(_work_time * 1.2 + salt * 0.31, 1.0)
+				var col: Color = Color(0.7, 0.62, 0.5, 1.0 - k) if act.act == "search" else Color(0.75, 0.5, 0.65, 1.0 - k)
+				for i in 2:
+					var p: Vector2 = low + Vector2((i * 2 - 1) * cs * 0.2 * k, -cs * 0.4 * k + cs * 0.35 * k * k)
+					draw_rect(Rect2(p, Vector2.ONE * maxf(cs * 0.07, 2.0)), col)
+			"pick":
+				var up: Vector2 = foot + Vector2(side * cs * 0.3, -cs * (1.3 + 0.08 * sin(_work_time * 3.0 + salt)))
+				draw_line(hand, up, Color(0.95, 0.85, 0.7), maxf(cs * 0.06, 2.0))
+				if fmod(_work_time * 0.8 + salt * 0.2, 1.0) < 0.5:
+					draw_circle(up, maxf(cs * 0.08, 2.5), Color(0.85, 0.2, 0.25))
 
 	## 머리 위 짐 (C-009): 자원 색 네모 + 수
 	func _load(agent: Dictionary, pos: Vector2, cs: float) -> void:
