@@ -55,6 +55,13 @@ var _minute: float = TerritoryHud.DAY_START
 var _speed: int = 1
 ## C-027: 2배속을 한 번이라도 눌렀나 (1일 09:00 안내) · 「지붕」 카드를 띄운 영지민 id
 var _speed_used: bool = false
+## 하늘빛 (낮 → 해 질 녘 → 밤): 지도 층에만 입히는 색. 시계 따라 목표 색이 바뀌고, 화면 색은 천천히 따라감
+const DAYLIGHT: Array = [[360, Color(0.72, 0.76, 0.95)], [450, Color.WHITE], [960, Color.WHITE], [1020, Color(1.0, 0.9, 0.76)],
+	[1080, Color(0.92, 0.66, 0.58)], [1140, Color(0.5, 0.5, 0.74)], [1260, Color(0.32, 0.34, 0.58)], [1560, Color(0.3, 0.32, 0.56)]]
+## 하루가 끝난 뒤 (18:00 보고) 이어서 어두워지는 시각: 19:00 땅거미까지 실제 초당 이만큼 (분)
+const DUSK_AFTER_DAY: int = 1140
+const DUSK_MINUTES_PER_SEC: float = 12.0
+var _sky_minute: float = -1.0  # -1 = 아직 안 그림 (화면을 열자마자 그 시각 색으로)
 var _checklist_pinned: bool = false
 var _grade_shown: bool = false
 ## C-031: 바람 카드를 띄운 바람 · 다음 일까지 넘기는 중 (멈출 때를 재는 사건 기록 수)
@@ -205,6 +212,7 @@ func _process(delta: float) -> void:
 		elif _minute >= TerritoryHud.DAY_END:
 			_minute = TerritoryHud.DAY_END
 			_start_day()
+	_update_daylight(delta)
 	_hud.tick(delta)
 	if not _t.logistics.deposits.is_empty():  # 보관 건물에 들어온 짐 → 자원 칸 위 "+2 나무" (C-009)
 		if not _day_done:
@@ -671,6 +679,28 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 
 
 # ── 낮 진행 ───────────────────────────────────────────
+
+## 하늘빛 (screens.md ⑧): 시계를 따라 지도가 해 질 녘엔 노을빛, 밤엔 푸르게 어두워짐. 하루가 끝난 뒤(18:00 보고)에도 땅거미(19:00)까지 천천히 더 어두워짐.
+## 시계가 확 뛰면 (빨리 감기 · 새 아침) 실제 1~2초 동안 따라감
+func _update_daylight(delta: float) -> void:
+	var first: bool = _sky_minute < 0.0
+	if _day_done:
+		_sky_minute = move_toward(maxf(_sky_minute, _minute), maxf(_minute, DUSK_AFTER_DAY), DUSK_MINUTES_PER_SEC * delta)
+	else:
+		_sky_minute = _minute  # 빨리 감기로 시계가 뛰어도 색은 아래에서 천천히 따라감
+	var want: Color = sky_color(_sky_minute)
+	_grid.modulate = want if first else _grid.modulate.lerp(want, minf(delta * 1.5, 1.0))
+
+
+## 이 시각 (06:00 = 360, 02:00 = 1560)의 하늘빛
+static func sky_color(m: float) -> Color:
+	for i in range(1, DAYLIGHT.size()):
+		if m <= float(DAYLIGHT[i][0]):
+			var a: Array = DAYLIGHT[i - 1]
+			var k: float = clampf((m - float(a[0])) / (float(DAYLIGHT[i][0]) - float(a[0])), 0.0, 1.0)
+			return (a[1] as Color).lerp(DAYLIGHT[i][1], smoothstep(0.0, 1.0, k))
+	return DAYLIGHT[-1][1]
+
 
 ## 22:00 취침 종 (residents.md 7-2, screens.md ⑧-1): 화면 가운데 「모두 재우기」. 떠 있는 동안에도 시계는 흐름 (안 누르면 계속 일함)
 func _show_bell() -> void:

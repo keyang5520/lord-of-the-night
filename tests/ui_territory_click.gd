@@ -199,6 +199,13 @@ func _run() -> void:
 	scene._t.stage = 2
 	_check(scene._grid.lord_house_art(scene._t) == "castle", "2단계 (승급) → 성 그림")
 	scene._t.stage = stage_was
+	# 하늘빛: 한낮 = 그대로, 18:00 노을, 21:00 밤 (푸르게 어두움). 지도 층에만 (UI는 그대로)
+	var noon: Color = scene.sky_color(720)
+	var sunset: Color = scene.sky_color(1080)
+	var night: Color = scene.sky_color(1260)
+	_check(noon == Color.WHITE and sunset.r > sunset.b and night.v < 0.6 and night.b > night.r, "하늘빛: 한낮 흰빛 · 노을 붉은빛 · 밤 푸르고 어두움")
+	scene._update_daylight(10.0)
+	_check(scene._grid.modulate.is_equal_approx(scene.sky_color(scene._minute)) and scene._ui_root.modulate == Color.WHITE, "지도 층만 지금 시각 빛 (UI 층은 그대로)")
 	await _click(_rect(hud._speed_buttons[0]).get_center())
 	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
 
