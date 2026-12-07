@@ -1,5 +1,7 @@
 # 운반과 보관 (2026-12-05, C-009 · 2026-12-06 C-020: 일 4종 · 건설 시간 초 · 2026-12-07 C-021: 창고 하나로 · 판자 · 벽돌 가공)
 
+> ⚠ C-022 · C-020 반영 전: 「일꾼 · 일손」 같은 옛 말이 남아 있음 (혈창고 → 병원 · 영주 집, 구울 없음, 일꾼 · 일손 → 영지민 일 4종). 고칠 일은 `draft/early-game.md` 정할 것
+
 > 영지에서 캐고 만든 것은 **보관 건물에 들어가야 내 것**이 돼요. 영지민이 실제로 걸어서 캐고, 나르고, 현장에 재료를 가져가요.
 > 수치는 `scripts/territory/territory_rules.gd`의 「운반·보관」 묶음(`data/territory/rules.tres`)과 `data/buildings.csv`의 `storage` 열.
 > 코드: `scripts/territory/logistics.gd` (화면 없이 테스트: `tests/test_territory_logic.gd`의 C-009 묶음).

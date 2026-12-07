@@ -1,5 +1,7 @@
 # 밸런스 · 경제 (v1.0 · 2026-12-03 확정 · 수치는 플레이테스트로 조정)
 
+> ⚠ C-022 · C-020 반영 전: 「혈창고 · 구울」 같은 옛 말이 남아 있음 (혈창고 → 병원 · 영주 집, 구울 없음, 일꾼 · 일손 → 영지민 일 4종). 고칠 일은 `draft/early-game.md` 정할 것
+
 > 계산 스크립트: `docs/sim/econ.py`, `docs/sim/diff.py` (Python). 구현 뒤에는 Claude Code의 `tests/balance_report.gd`가 기준.
 
 > 기획 가이드 H1(하루 수입·지출 곡선) + H2(난이도 곡선).

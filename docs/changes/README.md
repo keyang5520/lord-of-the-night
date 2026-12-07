@@ -84,7 +84,7 @@
 
 ## 한 번만 할 일 (2026-12-07 규칙 개정 뒤 정리, Claude Code)
 
-- [ ] `docs/changes/done/` 폴더를 통째로 지움 (지난 기록은 git에 있음). 그 안의 「구현 메모」 중 아직 기획이 정해야 할 것이 있으면 먼저 `draft/early-game.md` 「정할 것」으로 (C-030 남은 것은 이미 옮김)
+- [x] `docs/changes/done/` 폴더를 통째로 지움 (지난 기록은 git에 있음). 그 안의 「구현 메모」 중 아직 기획이 정해야 할 것이 있으면 먼저 `draft/early-game.md` 「정할 것」으로 (C-030 남은 것은 이미 옮김)
 - [ ] 「옮겼어요 · 지워도 돼요」 메모만 남은 파일 지우기: `C-029-houses-interviews.md` · `C-029-inspection-day7.md` · `C-030-inspection-day7.md` · `C-030-fill-idle-time.md` · `C-031-fill-idle-time.md`, 이 목록의 C-029 · C-031 줄도
 - [ ] **덜 고친 기준 문서 맞추기** (2026-12-07 확인):
   - `story/act1-tutorial.md`: 「사흘 뒤 감찰관이 확인하러 옵니다」 등 3일 감찰 흐름 → **7일 감찰 · 3일 16:00 루카 예비 점검 · 3일 18:00 와인 바닥 → 첫 사냥** (구현된 C-030 기준. 대사는 가안 그대로, writer가 나중에)
