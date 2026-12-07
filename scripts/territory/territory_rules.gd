@@ -71,7 +71,8 @@ extends Resource
 @export_group("주민·식량")
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
-@export var food_per_companion: float = 1.0
+## 동료 하루 음식 (C-026: 영지민과 똑같이 = 영지민 평균 약 1.6인분, 걷기 · 포만감은 아직 없음 → 하루 끝에 뺌)
+@export var food_per_companion: float = 1.6
 ## 포로 1명당 하루 식량 (dungeon.md 2장)
 @export var food_per_prisoner: float = 0.5
 ## 행복(영지민 기분 평균) 50 이상이면 매일 이주민 +2명 (주거지 수용량까지)

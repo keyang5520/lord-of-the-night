@@ -103,6 +103,8 @@ var blood: int = 0
 var suspicion: int = 0
 ## 처음 3일 잠금을 쓰나 (C-020: 필드 런 새 게임만 켬, 로직 테스트 · 옛 저장은 끔)
 var first_days: bool = false
+## 출정이 처음 열려 영지민으로 살던 동료 후보가 동료로 드러났나 (C-026). 그 전 면접의 볼크 · 마르타는 영지민으로 들어옴
+var companions_revealed: bool = false
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
 var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
@@ -431,6 +433,21 @@ func food_need() -> int:
 func food_need_exact() -> float:
 	var humans: int = companions.keys().filter(func(id: String) -> bool: return not companions[id].get("kin", false)).size()
 	return (book.people.size() + book.children.size()) * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
+
+
+## C-026: 출정이 처음 열리는 밤 (첫 사냥 날 22:00) — 영지민으로 살던 동료 후보를 명단에서 빼고 돌려줌
+## [{unit, seat (주인 칸에 앉아 있던 건물 uid, 0 = 없음), fatigue, name}]. 런이 동료로 받고 주인 칸에 다시 앉힘
+func reveal_companions() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	companions_revealed = true
+	for p in book.people.duplicate():
+		var unit: String = String(p.get("companion_id", ""))
+		if unit == "":
+			continue
+		var seat: int = int(p.work) if p.job == "owner" and int(p.work) != 0 else 0
+		list.append({"unit": unit, "seat": seat, "fatigue": int(p.fatigue), "name": String(p.name)})
+		book.remove(p)
+	return list
 
 
 ## 처음 3일 잠금 (day-play.md 12-3, C-020): 건물 → "" 지을 수 있음 · "감찰관이 다녀간 뒤에 (4일부터)" · "5일부터" · "2일부터" (식재창고, C-024)
@@ -1520,7 +1537,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1609,6 +1626,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.kitchen.load_dict(d.get("kitchen", {}))
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
+	t.companions_revealed = bool(d.get("companions_revealed", false))
 	for key: String in d.get("bush_ripe_day", {}):
 		t.bush_ripe_day[key] = int(d.bush_ripe_day[key])
 	t.directive = String(d.get("directive", ""))

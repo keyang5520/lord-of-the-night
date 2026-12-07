@@ -840,8 +840,34 @@ func run_day() -> Array[String]:
 	collect_bought_gear()
 	_apply_faith_change()
 	_take_consumables()
+	if prologue and not is_quiet_day() and not territory.companions_revealed:  # 첫 사냥 날 22:00: 포탈이 처음 열림 (C-026)
+		last_report.append_array(_reveal_companions())
 	pull_companions_from_territory()
 	return last_report
+
+
+## C-026: 영지민으로 살던 볼크 · 마르타가 동료로 드러남. 주인 칸은 그대로, 다른 일은 빈 자리로. 보고 문장
+func _reveal_companions() -> Array[String]:
+	var lines: Array[String] = []
+	var found: Array[Dictionary] = territory.reveal_companions()
+	if found.is_empty():
+		return lines
+	lines.append("세바스: 사냥을 가시려면 손이 필요하겠지요. 마침 쓸 만한 인간이 %s 있습니다." % ("둘" if found.size() == 2 else "%d명" % found.size()))
+	for f: Dictionary in found:
+		var unit_id: String = String(f.unit)
+		recruit(unit_id)
+		fatigue[unit_id] = int(f.fatigue)
+		var data: UnitData = load("res://data/units/%s.tres" % unit_id)
+		var line: String = "%s 동료가 되었습니다 (밤 사냥에 함께)." % BattleTypes.josa(String(f.name), "이", "가")
+		if int(f.seat) != 0 and territory.assign(unit_id, int(f.seat)):
+			line += " %s 주인은 그대로." % TerritoryLogic.building_data(territory.by_uid(int(f.seat)).id).display_name
+		else:
+			line += " 하던 일 자리가 비었습니다."
+		lines.append(line)
+		if data != null and String(f.name) != data.display_name:
+			lines[-1] += " (%s)" % data.display_name
+	sync_companions_to_territory()
+	return lines
 
 
 ## 영지가 얻은 소모품(잔해 뒤지기의 회복약·피 주머니 …)은 소지품으로 (resources.md: 소모품은 영지 재료가 아님)

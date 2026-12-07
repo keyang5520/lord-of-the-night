@@ -634,17 +634,26 @@ func _test_run_link() -> void:
 	t.gate.offers = run.plan.interview_offers()
 	t.day = 2
 	var list: Array[Dictionary] = t.gate.open_today()
-	var volk: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "companion" and a.unit == "blacksmith")
-	_check(volk >= 0, "2일 성문 면접에 볼크 (동료 카드)")
-	t.gate.accept(volk, "", 0)
-	for unit_id: String in t.gate.take_joined():
-		run.recruit(unit_id)
+	var volk: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "hidden" and a.unit == "blacksmith")
+	_check(volk >= 0 and list[volk].person.name == "볼크" and int(list[volk].person.skills.get("smith", 0)) == 3 and t.gate.recommended_job(list[volk]) == "build",
+		"2일 면접에 볼크 — 보통 지원자 모양 (C-026: 대장일 ★3 → 추천 건축)")
+	t.gate.accept(volk, "build", 0)
+	_check(t.gate.take_joined().is_empty() and t.residents == 6 and String(t.book.people[-1].get("companion_id", "")) == "blacksmith" and not run.roster().has("blacksmith"),
+		"받으면 영지민 (영지민 6명 · 감찰에 셈, 아직 동료 아님)")
+	var hall := _put_building(t, "canteen", Vector2i(130, 120))
+	var marta: Dictionary = t.book.add(t.book.make("migrant", "human", {"name": "마르타", "gender": "f", "skills": {"cook": 3}}))
+	marta.companion_id = "cook"
+	t.book.set_job(marta, "owner", hall.uid)
+	var shown: Array[String] = run._reveal_companions()
+	_check(run.roster().has("blacksmith") and run.roster().has("cook") and t.residents == 5 and t.companions_revealed and shown.size() == 3,
+		"3일 22:00 포탈이 열리면 둘이 동료로 드러남 (영지민 7 → 5, %s)" % [shown])
+	_check(hall.assigned == "cook" and shown.any(func(l: String) -> bool: return l.contains("식당 주인은 그대로")), "마르타는 식당 주인 그대로 (동료로 앉음)")
+	_check(shown.any(func(l: String) -> bool: return l.begins_with("볼크") and l.contains("하던 일 자리가 비었습니다")), "볼크가 하던 건축 자리는 빔")
 	t.day = 1
-	_check(run.tonight_party_ids() == ["lord", "blacksmith"] and run.roster().has("blacksmith") and t.residents == 5,
-		"면접에서 받음 → 볼크 합류 (이 밤 파티에, 영지민은 아님)")
+	_check(run.tonight_party_ids() == ["lord", "blacksmith", "cook"] or run.tonight_party_ids().has("blacksmith"), "이 밤 파티에 볼크 (%s)" % [run.tonight_party_ids()])
 	field.party_ids = run.tonight_party_ids()
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(joined_copy.recruited == ["blacksmith"], "저장: 합류한 동료")
+	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.territory.companions_revealed, "저장: 합류한 동료 · 드러남 표시")
 	var lonely := RunState.new(load("res://data/run/stage1_field.tres"))
 	lonely.start()
 	lonely.leave_territory()
@@ -2513,7 +2522,8 @@ func _test_gate() -> void:
 	_check(t.book.people[-1].home == 0 and int(t.book.people[-1].home_pref) == -1, "빈자리가 있어도 「집 없이」 → 노숙 (그대로)")
 	t.gate.reject_rest()
 	_check(not t.gate.pending() and t.gate.accepted_today == 2, "다 끝남: 오늘 2명")
-	# 2일: 6명 + 볼크 (동료 카드, 못 돌려보냄)
+	# 2일: 6명 + 볼크 — 출정이 열린 뒤에 오면 바로 동료 카드 (C-026: 그 전에는 보통 지원자 모양, _test_run_link)
+	t.companions_revealed = true
 	t.gate.offers = {"blacksmith": 2, "cook": 3}
 	t.rules.suspicious_chance = 0.0
 	t.day = 2

@@ -127,6 +127,14 @@ func _make_suspicious(data: Dictionary) -> Dictionary:
 
 func _make_companion(unit_id: String) -> Dictionary:
 	var data: Dictionary = table.companions.get(unit_id, {})
+	var t: TerritoryLogic = _terr()
+	if t.first_days and not t.companions_revealed:  # C-026: 출정이 열리기 전에는 보통 지원자 모양 → 받으면 영지민 (3일 22:00에 동료로 드러남)
+		var hidden: Dictionary = data.get("hidden", {})
+		var p: Dictionary = t.book.make("migrant", "human", {"name": String(hidden.get("name", unit_id)), "gender": String(hidden.get("gender", "m")),
+			"skills": hidden.get("skills", {"smith": 3}), "traits": hidden.get("traits", [])})
+		p.companion_id = unit_id
+		return {"kind": "hidden", "person": p, "unit": unit_id, "sus_id": "", "title": "", "quote": String(hidden.get("quote", "")),
+			"whisper": String(hidden.get("whisper", "")), "tip": "", "suspicion": 0}
 	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)
 	return {"kind": "companion", "person": {}, "unit": unit_id, "sus_id": "", "title": String(data.get("name", unit.display_name if unit != null else unit_id)),
 		"quote": String(data.get("quote", "")), "whisper": String(data.get("whisper", "")), "tip": String(data.get("tip", "동료로 합류")), "suspicion": 0}
@@ -242,16 +250,18 @@ func reject(index: int) -> String:
 		return ""
 	var a: Dictionary = applicants[index]
 	applicants.remove_at(index)
-	if a.kind == "companion":
+	if a.kind == "companion" or a.kind == "hidden":
 		offered.erase(a.unit)
 		retry[a.unit] = _terr().day + _terr().rules.gate_companion_retry_days
+		if a.kind == "hidden":
+			return "%s 돌려보냈습니다. (%d일 면접에 다시 온답니다)" % [BattleTypes.josa(String(a.person.name), "을", "를"), int(retry[a.unit])]
 		return "%s 돌려보냈습니다. (%d일 면접에 다시 온답니다)" % [BattleTypes.josa(String(a.title), "을", "를"), int(retry[a.unit])]
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
 
 
 ## 남은 일반 지원자를 모두 돌려보냄 (동료는 남김)
 func reject_rest() -> void:
-	applicants = applicants.filter(func(a: Dictionary) -> bool: return a.kind == "companion")
+	applicants = applicants.filter(func(a: Dictionary) -> bool: return a.kind == "companion" or a.kind == "hidden")
 
 
 ## 받은 동료 id (한 번만)
