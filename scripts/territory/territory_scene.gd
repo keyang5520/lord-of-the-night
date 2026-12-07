@@ -143,9 +143,6 @@ var _game_over: bool = false
 var _modal_kind: String = ""
 ## 마녀 창 (C-018, 영지 보라 늪)
 var _witch: WitchPanel
-## 22:00 취침 종 (C-020): 「모두 재우기」 창 (떠 있어도 시계는 흐름)
-var _bell: PanelContainer
-var _bell_text: Label
 ## 성문 면접 · 의심 사건 · 감찰 창 (C-020)
 var _first_ui: FirstDaysUi
 
@@ -203,12 +200,10 @@ func _process(delta: float) -> void:
 				var due: Dictionary = _t.secret.due_event()
 				if not due.is_empty():
 					_first_ui.show_secret_event(due)
-		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 22:00 취침 종 → 안 재우면 02:00 쓰러짐 (residents.md 7-2)
-			if _minute >= bed_minute() and not _bell.visible:
-				_show_bell()
-			if _minute >= collapse_minute():
-				_minute = collapse_minute()
-				_go_to_bed(true)
+		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 근무가 끝나면 자동으로 잠 (C-039, residents.md 7-2)
+			if _minute >= bed_minute():
+				_minute = bed_minute()
+				_go_to_bed()
 		elif _minute >= TerritoryHud.DAY_END:
 			_minute = TerritoryHud.DAY_END
 			_start_day()
@@ -231,7 +226,7 @@ func _process(delta: float) -> void:
 
 ## C-031 ⑦ 다음 일까지 넘기기: 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
 func can_skip() -> bool:
-	if _day_done or _report_box.visible or _portal_box.visible or _bell.visible or _mode != Mode.SELECT:
+	if _day_done or _report_box.visible or _portal_box.visible or _mode != Mode.SELECT:
 		return false
 	return _tabs.urgent_items().is_empty() and not _t.anything_buildable()
 
@@ -247,11 +242,11 @@ func start_skip() -> void:
 	_skip_events = _events.size()
 
 
-## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 모닥불 · 취침 종 …) · 급한 일 · 지을 수 있게 됨 · 창
+## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 모닥불 …) · 급한 일 · 지을 수 있게 됨 · 창
 func _check_skip() -> void:
 	if not _skipping:
 		return
-	if _events.size() > _skip_events or not _tabs.urgent_items().is_empty() or _t.anything_buildable() or _report_box.visible or _bell.visible or _day_done:
+	if _events.size() > _skip_events or not _tabs.urgent_items().is_empty() or _t.anything_buildable() or _report_box.visible or _day_done:
 		_skipping = false
 		_refresh()
 
@@ -402,20 +397,24 @@ func _update_prompt(delta: float) -> void:
 		_prompt_panel.size = size
 
 
-## 22:00 취침 종 시각 · 02:00 쓰러짐 시각 (화면 시계 분, 06:00 = 360)
+## 근무가 끝나 자는 시각 (화면 시계 분, 06:00 = 360, C-039: 근무 시간 −/+)
 func bed_minute() -> float:
-	return TerritoryHud.DAY_START + _t.rules.work_end_minute
+	return TerritoryHud.DAY_START + _t.work_end()
 
 
-func collapse_minute() -> float:
-	return TerritoryHud.DAY_START + _t.rules.collapse_minute
+## 근무 시간 −/+ (C-039): 오늘부터 바로. 지금 시각보다 짧게는 못 줄임
+func change_work_hours(step: int) -> void:
+	if _day_done or not _t.set_work_hours(_t.work_hours + step):
+		return
+	_log("근무 시간 %d시간 (%02d:00까지)" % [_t.work_hours, (6 + _t.work_hours) % 24])
+	_hud.refresh()
 
 
 ## 지난 시간만큼 낮을 1분씩 돌림 (C-009: 영지민이 걷고 캐고 나름, 한 시간마다 징세소·피로도). 마지막 1분(17:59~18:00)은 18:00 집사 보고가 돌림.
-## 첫 사냥 전 날(영주가 직접 재움)은 02:00까지 그대로 돌림 (재우는 순간이 그날 끝).
+## 첫 사냥 전 날은 근무가 끝날 때까지 그대로 돌림 (자는 순간이 그날 끝, C-039).
 ## 완공·꽉 참 같은 일이 생기거나 한 시간이 지나면 화면 전체를, 아니면 자원 바·지도만 다시 그림
 func _run_hours() -> void:
-	var cap: int = _t.rules.collapse_minute if _run.manual_bedtime() else TerritoryLogic.HOURS * 60 - 1
+	var cap: int = _t.work_end() if _run.manual_bedtime() else TerritoryLogic.HOURS * 60 - 1
 	var elapsed: int = mini(int(_minute - TerritoryHud.DAY_START), cap)
 	if _t.minute >= elapsed:
 		return
@@ -702,24 +701,14 @@ static func sky_color(m: float) -> Color:
 	return DAYLIGHT[-1][1]
 
 
-## 22:00 취침 종 (residents.md 7-2, screens.md ⑧-1): 화면 가운데 「모두 재우기」. 떠 있는 동안에도 시계는 흐름 (안 누르면 계속 일함)
-func _show_bell() -> void:
-	_bell_text.text = "22:00 · 취침 종이 울립니다. 영지민들을 재울까요? (늦게 재울수록 덜 쉬고, 02:00이면 그 자리에서 쓰러져 잠)"
-	if _run.quiet_day == 1:
-		_bell_text.text += "\n세바스: 인간은 밤에 꺼 두셔야 합니다. 아니면 내일 고장 납니다."
-	_bell.visible = true
-	_log("22:00 취침 종이 울린다.")
-
-
-## 재우기 (「모두 재우기」 · 02:00 쓰러짐): 그 시각까지 영지민 일 → 하루 보고
-func _go_to_bed(forced: bool) -> void:
-	_bell.visible = false
+## 근무가 끝남 (C-039): 그 시각까지 영지민 일 → 모두 잠 → 하루 보고
+func _go_to_bed() -> void:
 	_run_hours()
-	_log("02:00 — 아무도 재우지 않아 영지민들이 그 자리에서 쓰러졌다." if forced else "%02d:%02d 모두 재운다." % [int(_minute) / 60 % 24, int(_minute) % 60])
+	_log("%02d:%02d 근무가 끝나 모두 잠든다." % [int(_minute) / 60 % 24, int(_minute) % 60])
 	_start_day()
 
 
-## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (영지민 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 재운 시각.
+## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (영지민 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 근무가 끝난 시각.
 ## 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
 func _start_day() -> void:
 	if _t.audit.due():  # 7일 18:00 감찰관 오토 (C-030): 장부 · 길 → 밤 선택 뒤 하루 보고
@@ -765,7 +754,7 @@ func _start_day() -> void:
 				2:
 					guide.text += "\n세바스: 식당 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
 		else:
-			guide.text = "세바스: 와인이 떨어졌습니다. 오늘 밤엔 직접 드셔야겠습니다. 저 문이 오늘 처음 빛납니다. (영주 집 옆 포탈을 누르세요 · 22:00 취침은 제가 하겠습니다)"
+			guide.text = "세바스: 와인이 떨어졌습니다. 오늘 밤엔 직접 드셔야겠습니다. 저 문이 오늘 처음 빛납니다. (영주 집 옆 포탈을 누르세요 · 영지민은 근무가 끝나면 알아서 잡니다)"
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(guide)
@@ -907,7 +896,7 @@ func _show_portal() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	title.text = "사냥 맵으로 이동하시겠습니까?" if _day_done else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
-	# 첫 사냥 전 (C-020, buildings.md 3장 포탈): 꺼진 돌문. 마지막 조용한 날은 취침 종 · 보고 뒤에 처음 열림
+	# 첫 사냥 전 (C-020, buildings.md 3장 포탈): 꺼진 돌문. 마지막 조용한 날은 근무가 끝나 잠든 뒤 · 보고 뒤에 처음 열림
 	if _run.prologue and (_run.is_quiet_day() or not _day_done):
 		title.text = "꺼진 돌문입니다."
 		var locked := Label.new()
@@ -2617,37 +2606,6 @@ func _build_ui() -> void:
 	_sun_edge.draw.connect(_draw_sun_edge)
 	_ui_root.add_child(_sun_edge)
 	_ui_root.add_child(_portal_box)
-	# 22:00 취침 종 (C-020): 화면 위 가운데, 시계를 멈추지 않음
-	_bell = PanelContainer.new()
-	var bell_style := StyleBoxFlat.new()
-	bell_style.bg_color = Color(0.08, 0.08, 0.16, 0.95)
-	bell_style.border_color = Color(0.95, 0.8, 0.4)
-	bell_style.set_border_width_all(2)
-	bell_style.set_corner_radius_all(6)
-	bell_style.set_content_margin_all(12)
-	_bell.add_theme_stylebox_override("panel", bell_style)
-	_bell.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_bell.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_bell.offset_top = 90
-	_bell.custom_minimum_size = Vector2(460, 0)
-	_bell.z_index = 15
-	_bell.visible = false
-	var bell_box := VBoxContainer.new()
-	bell_box.add_theme_constant_override("separation", 8)
-	_bell.add_child(bell_box)
-	_bell_text = Label.new()
-	_bell_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bell_text.custom_minimum_size = Vector2(436, 0)
-	bell_box.add_child(_bell_text)
-	var bed := Button.new()
-	bed.name = "BedButton"
-	bed.text = "🔔 모두 재우기"
-	bed.custom_minimum_size = Vector2(200, 40)
-	bed.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	bed.focus_mode = Control.FOCUS_NONE
-	bed.pressed.connect(_go_to_bed.bind(false))
-	bell_box.add_child(bed)
-	_ui_root.add_child(_bell)
 	_witch = WitchPanel.new(_run)
 	_witch.logged.connect(func(text: String) -> void:
 		if text != "":

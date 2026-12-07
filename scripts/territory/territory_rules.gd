@@ -134,9 +134,11 @@ extends Resource
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
 @export var collapse_late_hours: int = 6
-## 영지민의 하루 (day-cycle.md 0장): 06:00~22:00 일, 22:00 취침 종. 안 재우면 02:00에 모두 그 자리에서 쓰러짐 (06:00부터 분)
+## 영지민의 하루 (day-cycle.md 0장, C-039): 06:00부터 근무 시간만큼 일하고 자동으로 잠. 기본 16시간 (= 22:00, 06:00부터 분) · 2~20시간 (1시간씩, 20 = 02:00)
+## work_end_minute는 기본 근무의 끝 (징세소 하루 몫을 시간당 1/16로 나누는 기준이기도 함)
 @export var work_end_minute: int = 960
-@export var collapse_minute: int = 1200
+@export var work_hours_min: int = 2
+@export var work_hours_max: int = 20
 ## 밤 근무 (residents.md 7-4, 4일부터): 22:00~06:00 일 → 피로 시간당 +3 × 8. 산출 = 낮의 절반, 효율 −10%
 @export var night_hours: int = 8
 @export var night_output: float = 0.5

@@ -1049,7 +1049,7 @@ func start_shift(phase: String) -> void:
 
 ## 영지민 낮 한 시간 (06:00부터 h번째)이 지남 — 피로도 (residents.md 7-2, C-020).
 ## 일하면 +3 (100이면 그 자리에서 쓰러져 잠 → 다음 날 오전 일 못 함) · 쓰러져 자면 노숙만큼 회복 ·
-## 밤 근무 영지민은 06:00~14:00 낮잠, 「쉬기」 근무 · 쓰러진 다음 날 오전은 집에서 잠. 22:00이 지나도 안 재우면 계속 일함
+## 밤 근무 영지민은 06:00~14:00 낮잠, 「쉬기」 근무 · 쓰러진 다음 날 오전은 집에서 잠. 근무 시간이 끝나면 다 같이 잠 (C-039)
 func fatigue_hour(h: int) -> void:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
@@ -1097,12 +1097,11 @@ func sleep_rate(p: Dictionary, rough: bool = false) -> int:
 	return rate + (r.sleep_lazy if has_trait(p, "lazy") else 0)
 
 
-## 밤잠 (bed = 재운 시각, 06:00부터 분: 22:00 = 960 · 02:00 = 1200 → 06:00까지).
-## 밤 근무 영지민은 22:00~06:00 일함 (+3 × 8시간). 나머지는 집에서 잠, 집이 없거나 · 쓰러졌거나 · 02:00까지 안 재웠으면 그 자리에서 (노숙 회복, 기분 −5 「바닥에서 잠」).
+## 밤잠 (bed = 재운 시각 = 근무가 끝난 시각, 06:00부터 분: 22:00 = 960 · 08:00 = 120 → 다음 06:00까지, C-039).
+## 밤 근무 영지민은 22:00~06:00 일함 (+3 × 8시간). 나머지는 집에서 잠, 집이 없거나 · 쓰러졌으면 그 자리에서 (노숙 회복, 기분 −5 「바닥에서 잠」).
 ## 돌려줌: {rough: 노숙한 이름들, down: 밤새 일하다 쓰러진 이름들}
 func night_sleep(bed: int) -> Dictionary:
 	var r: TerritoryRules = _rules()
-	var forced: bool = bed >= r.collapse_minute
 	var hours: float = maxf(24 * 60 - bed, 0) / 60.0
 	var rough_names: Array[String] = []
 	var down_names: Array[String] = []
@@ -1118,7 +1117,7 @@ func night_sleep(bed: int) -> Dictionary:
 				down_names.append(String(p.name))
 				_write_log(p, "collapsed")
 			continue
-		var rough: bool = forced or p.get("down", false) or sleeps_rough(p)
+		var rough: bool = p.get("down", false) or sleeps_rough(p)
 		p.fatigue = maxi(int(p.fatigue) - roundi(sleep_rate(p, rough) * hours), 0)
 		p.satiety = maxi(int(p.satiety) - roundi(r.satiety_sleep_hour * hours), 0)
 		p.down = false

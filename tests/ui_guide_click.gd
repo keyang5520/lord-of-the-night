@@ -133,7 +133,10 @@ func _run() -> void:
 				elif guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
 			"h_site", "h_owner":
-				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
+				var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
+				if later != null:  # 1일 10:00 「지붕」 창이 칸을 가리면 먼저 닫음
+					await _click(later.global_position + later.size / 2.0)
+				elif guide.holds_clock() and guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
 				else:
 					scene._minute += 20.0

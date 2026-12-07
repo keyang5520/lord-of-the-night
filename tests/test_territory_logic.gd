@@ -8,6 +8,7 @@ var _failures: int = 0
 func _init() -> void:
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
 	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
+	_run("C-039: 근무 시간", _test_work_hours)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -2856,10 +2857,36 @@ func _test_hunt_off() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	for i in 5:
-		_check(run.is_quiet_day() and run.manual_bedtime(), "%d일: 조용한 날 · 영주가 취침 종" % run.territory_day())
+		_check(run.is_quiet_day() and run.manual_bedtime(), "%d일: 조용한 날 · 근무가 끝나면 잠" % run.territory_day())
 		run.run_day()
 		run.end_quiet_day()
 	_check(run.prologue and run.territory_day() == 6 and not run.territory.companions_revealed, "6일 낮까지 사냥 없이 이어짐 · 동료 안 드러남")
 	run.territory.blood = 0
 	_check(run.territory.lord_meal_result(false) == 0 and run.territory.lord_hunger_days == 0, "피를 못 먹어도 굶주림 없음")
 	RunState.hunt_on = true
+
+
+## C-039: 근무 시간 2~20시간 (기본 16 = 22:00), 오늘부터 바로 · 지금보다 짧게는 못 줄임 · 짧게 일하면 오래 자서 피로가 더 풀림 · 저장
+func _test_work_hours() -> void:
+	var t := _flat()
+	_check(t.work_hours == 16 and t.work_end() == 960, "기본 16시간 = 22:00까지")
+	_check(not t.set_work_hours(1) and not t.set_work_hours(21) and t.set_work_hours(20) and t.work_end() == 1200, "2~20시간만 (20 = 02:00)")
+	t.set_work_hours(16)
+	t.work_until(300)  # 11:00
+	_check(not t.set_work_hours(5) and t.set_work_hours(6) and t.work_hours == 6, "지금(11:00)보다 짧게는 못 줄임, 12:00까지는 됨")
+	t.work_until(2000)
+	_check(t.minute == 360, "근무 끝(12:00)이 지나면 시계가 더 안 돎 (모두 잠)")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	_check(copy.work_hours == 6, "근무 시간은 저장되고 다음 날로 이어짐")
+	# 짧은 하루 = 오래 잠 = 피로가 더 풀림
+	var long := _flat()
+	var short := _flat()
+	short.set_work_hours(2)
+	for x: TerritoryLogic in [long, short]:
+		for p in x.book.people:
+			p.fatigue = 60
+		x.advance_day()
+	var avg := func(x: TerritoryLogic) -> float:
+		return x.book.people.reduce(func(s: float, p: Dictionary) -> float: return s + float(p.fatigue), 0.0) / x.book.people.size()
+	_check(avg.call(short) < avg.call(long), "2시간 근무가 16시간보다 피로가 더 풀림 (%.1f < %.1f)" % [avg.call(short), avg.call(long)])
+	_check(short.bed_minute == 120 and long.bed_minute == 960, "잔 시각 = 근무 끝 (08:00 · 22:00)")

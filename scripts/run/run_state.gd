@@ -137,7 +137,7 @@ func is_quiet_day() -> bool:
 	return prologue and (not hunt_on or quiet_day < last_quiet_day())
 
 
-## 영주가 22:00 취침 종을 직접 치는 날 (residents.md 7-2: 첫 사냥 전 날들). 그 뒤로는 세바스가 22:00에 자동으로
+## 영지가 근무 끝까지 이어지는 날 (첫 사냥 전 날들, C-039: 근무가 끝나면 자동으로 잠 → 하루 보고). 그 뒤로는 18:00 해 질 녘에 하루 보고
 func manual_bedtime() -> bool:
 	return prologue and is_quiet_day()  # C-030 · C-031 ⑤: 3일은 18:00에 와인이 바닥 → 바로 첫 사냥 (22:00 취침은 세바스가)
 

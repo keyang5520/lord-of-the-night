@@ -199,6 +199,16 @@ func _run() -> void:
 	scene._t.stage = 2
 	_check(scene._grid.lord_house_art(scene._t) == "castle", "2단계 (승급) → 성 그림")
 	scene._t.stage = stage_was
+	# 근무 시간 − + (C-039): 오늘부터 바로, 라벨 「n h」
+	var hours_was: int = scene._t.work_hours
+	var less: Button = hud._hours_less
+	await _click(_rect(less).get_center())
+	hud.tick(0.0)
+	_check(scene._t.work_hours == hours_was - 1 and hud._hours_label.text == "%d h" % (hours_was - 1), "− 클릭 → 근무 %d시간" % (hours_was - 1))
+	await _click(_rect(hud._hours_more).get_center())
+	hud.tick(0.0)
+	_check(scene._t.work_hours == hours_was and scene.bed_minute() == 360 + hours_was * 60, "+ 클릭 → 다시 %d시간, 잠드는 시각도 따라감" % hours_was)
+	_check(hud._dial.size.x >= 56 and hud._speed_buttons.size() == 4, "24시간 시계 · 속도 버튼 4개")
 	# 하늘빛: 한낮 = 그대로, 18:00 노을, 21:00 밤 (푸르게 어두움). 지도 층에만 (UI는 그대로)
 	var noon: Color = scene.sky_color(720)
 	var sunset: Color = scene.sky_color(1080)

@@ -81,7 +81,7 @@ func _skip_quiet_days(scene: Control) -> Control:
 	while gs.run.is_quiet_day():
 		scene._report_box.visible = false
 		scene._minute = scene.bed_minute()
-		scene._go_to_bed(false)
+		scene._go_to_bed()
 		await _frames(5)
 		scene._sleep_quiet()
 		await _frames(10)
@@ -114,7 +114,7 @@ func _run() -> void:
 	_check(_all_text(scene._portal_box).contains("재우고 나면 문이 열립니다"), "마지막 조용한 날도 재우기 전엔 잠김")
 	await _key(KEY_ESCAPE)
 	scene._minute = scene.bed_minute()
-	scene._go_to_bed(false)
+	scene._go_to_bed()
 	await _frames(5)
 	_check(scene._day_done and _all_text(scene._report_box).contains("저 문이 오늘 처음 빛납니다"), "재우면 보고 + 세바스 포탈 안내")
 	scene._report_box.visible = false
@@ -132,7 +132,7 @@ func _run() -> void:
 	scene = await _skip_quiet_days(current_scene)
 	scene._report_box.visible = false
 	scene._minute = scene.bed_minute()
-	scene._go_to_bed(false)
+	scene._go_to_bed()
 	await _frames(3)
 	scene._depart()
 	await _frames(10)

@@ -195,6 +195,8 @@ var fear_applied: Dictionary = {}
 var slept_day: int = 0
 ## 어젯밤 영지민을 재운 시각 (06:00부터 분: 22:00 = 960, 02:00 = 1200). 밤잠 회복 시간 (C-020)
 var bed_minute: int = 960
+## 근무 시간 (C-039): 06:00부터 몇 시간 일하나 (2~20, 기본 16 = 22:00). 끝나면 자동으로 잠. 저장 · 다음 날로 이어짐
+var work_hours: int = 16
 var hunger_days: int = 0
 var next_uid: int = 1
 ## 동료 상태 (런이 넘겨줌): 동료 id → {aptitude, level, fatigue, injured}
@@ -1262,10 +1264,27 @@ func _well_bonus(b: Dictionary) -> float:
 ## 낮 근무 시간 수 (06:00 ~ 18:00, day-cycle.md 0장). 하루 산출을 1시간마다 1/12씩
 const HOURS: int = 12
 
+## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00)
+func work_end() -> int:
+	return work_hours * 60
+
+
+## 근무 시간 바꾸기 (C-039, 오늘부터 바로): 2~20시간, 이미 지난 시각보다 짧게는 못 줄임. 바뀌었으면 true
+func set_work_hours(h: int) -> bool:
+	if not can_work_hours(h):
+		return false
+	work_hours = h
+	return true
+
+
+func can_work_hours(h: int) -> bool:
+	return h >= rules.work_hours_min and h <= rules.work_hours_max and h * 60 > minute
+
+
 ## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간은 건너뛰고 남은 시간만 빨리 감음.
-## 영지민은 22:00까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장) → 지금 시각(22:00 이후면 그대로)에 재움 = bed_minute
+## 영지민은 근무가 끝날 때까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장, C-039) → 그 시각에 재움 = bed_minute
 func advance_day() -> Array[String]:
-	work_until(maxi(minute, rules.work_end_minute))
+	work_until(maxi(minute, work_end()))
 	_close_roof_wish()
 	yesterday_satiety = book.average_satiety()
 	_close_life()
@@ -1402,7 +1421,7 @@ func upcoming_events() -> Array[Dictionary]:
 ## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리). 하루 한 번 일 (대성공·헌혈 …) + 보고 줄은 재울 때 (advance_day → _close_work_day).
 ## 이 시간에 생긴 일 (완공 등) 문장을 돌려줌 — 낮 시계가 사건 기록에 씀. 하루 보고는 advance_day가 모아서
 func work_hour() -> Array[String]:
-	if minute >= rules.collapse_minute:
+	if minute >= work_end():
 		return []
 	var morning: Array[String] = start_day()  # 화면이 06:00에 이미 불렀으면 빈 배열 (하루 보고에는 start_day가 넣음)
 	var lines: Array[String] = work_until((hour + 1) * 60)
@@ -1410,12 +1429,12 @@ func work_hour() -> Array[String]:
 	return morning
 
 
-## 영지민 시계를 m분(06:00부터, 02:00 = 1200까지)까지 1분씩 돌림. 한 시간이 찰 때마다 시간 일 (징세소·피로도). 생긴 문장
+## 영지민 시계를 m분(06:00부터, 근무가 끝나는 시각까지)까지 1분씩 돌림. 한 시간이 찰 때마다 시간 일 (징세소·피로도). 생긴 문장
 func work_until(m: int) -> Array[String]:
 	var lines: Array[String] = []
 	if not day_started and hour == 0 and minute == 0:
 		lines.append_array(start_day())
-	m = mini(m, rules.collapse_minute)
+	m = mini(m, work_end())
 	while minute < m:
 		logistics.tick()
 		minute += 1
@@ -1438,7 +1457,7 @@ func work_until(m: int) -> Array[String]:
 	return lines
 
 
-## 한 시간이 끝남 (hour번째): 징세소 하루 몫의 1/16 (06:00~22:00, 22:00 넘어 안 재우면 더 걷힘) · 영지민 피로도 · 자원 기록
+## 한 시간이 끝남 (hour번째): 징세소 하루 몫의 1/16 (기본 근무 16시간 기준, 근무를 늘리면 더 걷힘) · 영지민 피로도 · 자원 기록
 func _end_hour() -> Array[String]:
 	var lines: Array[String] = []
 	var share: float = 60.0 / rules.work_end_minute
@@ -1455,7 +1474,7 @@ func _end_hour() -> Array[String]:
 	return lines
 
 
-## 영지민을 재움 (22:00 취침 종 · 02:00 쓰러짐 · 사냥 나가는 날은 22:00 자동): 하루 한 번 일 (대성공·헌혈 …) + 건물 보고 줄 + 캐기 합계, 들고 있던 짐 내려놓기
+## 영지민을 재움 (근무가 끝남, C-039): 하루 한 번 일 (대성공·헌혈 …) + 건물 보고 줄 + 캐기 합계, 들고 있던 짐 내려놓기
 func _close_work_day() -> void:
 	var lines: Array[String] = []
 	for b in buildings:
@@ -1561,7 +1580,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
@@ -1647,7 +1666,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
 	t.slept_day = int(d.get("slept_day", t.day))
-	t.bed_minute = int(d.get("bed_minute", t.rules.work_end_minute))
+	t.work_hours = clampi(int(d.get("work_hours", t.work_hours)), t.rules.work_hours_min, t.rules.work_hours_max)
+	t.bed_minute = int(d.get("bed_minute", t.work_end()))
 	t.kitchen.load_dict(d.get("kitchen", {}))
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
@@ -1776,7 +1796,7 @@ func daily_yield(b: Dictionary) -> Dictionary:
 	if res != "":
 		var total: float = 0.0
 		for p in book.seated(b.uid, "day"):
-			total += float(rules.work_end_minute) / logistics.produce_minutes(b) * book.efficiency(p)
+			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p)
 		return {res: total}
 	var eff: float = efficiency(b) * (1.0 + rules.production_per_level * (b.get("level", 1) - 1))
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
@@ -1938,14 +1958,12 @@ func night_work() -> Array[String]:
 		if book.works_in(p, "night"):
 			book.write_log(p, "night_shift")
 	var slept: Dictionary = book.night_sleep(bed_minute)
-	if bed_minute >= rules.collapse_minute:
-		lines.append("02:00까지 아무도 재우지 않아 영지민들이 그 자리에서 쓰러져 잠들었습니다. (바닥에서 잠, 기분 %d)" % rules.mood_values.slept_rough)
-	elif not slept.rough.is_empty():
+	if not slept.rough.is_empty():
 		lines.append("잘 곳이 없어 %s명이 바닥에서 잤습니다. (기분 %d · 피로가 덜 풀림)" % [slept.rough.size(), rules.mood_values.slept_rough])
 	if not slept.down.is_empty():
 		lines.append("밤새 일한 %s 쓰러져 잠들었습니다. 오늘 오전엔 일을 못 합니다." % BattleTypes.josa(", ".join(slept.down), "이", "가"))
 	lines.append_array(book.births())  # 짝이 맞는 집에서 아이 (residents.md 8-2)
-	bed_minute = rules.work_end_minute
+	bed_minute = work_end()
 	return lines
 
 

@@ -63,8 +63,11 @@ var _cells: Dictionary = {}
 var _day_label: Label
 var _moon: TextureRect
 var _speed_buttons: Array[Button] = []
-var _clock: ClockBar
-var _clock_label: Label
+## 근무 시간 − + · 「16 h」 · 24시간 시계 (C-039)
+var _hours_less: Button
+var _hours_more: Button
+var _hours_label: Label
+var _dial: DayDial
 var _countdown: Button
 var _overlay_buttons: Dictionary = {}
 # ④ 사건 기록 (접기)
@@ -81,9 +84,8 @@ var _popup_above: bool = false
 var _blink: float = 0.0
 ## 영주 집 문장 (C-028: 영주 집 탭으로 옮겨 숨김)
 var crest: Button
-## 다음 일까지 넘기기 · 일찍 재우기 (C-031)
+## 다음 일까지 넘기기 (C-031)
 var skip_button: Button
-var early_button: Button
 
 
 func _init(p_scene: Node) -> void:
@@ -168,17 +170,6 @@ func build_top(parent: Container) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line1.add_child(spacer)
-	var group := ButtonGroup.new()
-	for speed in 4:
-		var button := _icon_button(["player-pause", "player-play", "player-track-next", "player-track-next"][speed], ["일시정지 (Space)", "1배 (F: 1배 → 2배 → 3배)", "2배 (F)", "3배 (F)"][speed])
-		button.name = ["SpeedPause", "SpeedPlay", "SpeedFast", "SpeedFaster"][speed]
-		if speed == 3:
-			button.text = "3"
-		button.toggle_mode = true
-		button.button_group = group
-		button.pressed.connect(func() -> void: scene._set_speed(speed))
-		line1.add_child(button)
-		_speed_buttons.append(button)
 	skip_button = Button.new()
 	skip_button.name = "SkipButton"
 	skip_button.text = "▶▶▶"
@@ -187,28 +178,11 @@ func build_top(parent: Container) -> void:
 	skip_button.visible = false
 	skip_button.pressed.connect(func() -> void: scene.start_skip())
 	line1.add_child(skip_button)
-	early_button = Button.new()
-	early_button.name = "EarlySleepButton"
-	early_button.text = "일찍 재우기"
-	early_button.tooltip_text = "19:00부터: 일찍 재우면 피로가 더 풀림, 대신 오늘 저녁 ♥?은 여기서 멈춤 (C-031)"
-	early_button.focus_mode = Control.FOCUS_NONE
-	early_button.visible = false
-	early_button.add_theme_font_size_override("font_size", 11)
-	early_button.pressed.connect(func() -> void: scene._go_to_bed(false))
-	line1.add_child(early_button)
 	var menu_small := _icon_button("menu-2", "메뉴: 설정 · 저장 · 나가기 (C-028)")
 	menu_small.name = "MenuButton"
 	menu_small.pressed.connect(func() -> void: toggle_popup("menu", menu_small, false, _menu_popup))
 	line1.add_child(menu_small)
-	var line2 := HBoxContainer.new()
-	time.add_child(line2)
-	_clock = ClockBar.new()
-	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_clock.custom_minimum_size = Vector2(0, 16)
-	line2.add_child(_clock)
-	_clock_label = Label.new()
-	_clock_label.add_theme_font_size_override("font_size", 12)
-	line2.add_child(_clock_label)
+	_build_clock(time)
 	var line3 := HBoxContainer.new()
 	line3.add_theme_constant_override("separation", 2)
 	time.add_child(line3)
@@ -497,7 +471,6 @@ func _refresh_time() -> void:
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	skip_button.visible = scene.can_skip() or scene._skipping
 	skip_button.text = "▶▶▶ 넘기는 중" if scene._skipping else "▶▶▶"
-	early_button.visible = scene._run.manual_bedtime() and _t.minute >= 780 and not scene._day_done and not scene._bell.visible
 	var mana: Button = _overlay_buttons.mana
 	mana.disabled = _t.stage < 2
 	for id: String in _overlay_buttons:
@@ -535,16 +508,19 @@ func _refresh_tools() -> void:
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
-	_clock.minute = scene._minute
-	_clock.queue_redraw()
-	# 첫 사냥 전 날 (C-020): 22:00 취침 종까지, 지나면 02:00 쓰러짐까지
-	var end: int = DAY_END
-	if scene._run.manual_bedtime():
-		end = int(scene.bed_minute()) if minute < int(scene.bed_minute()) else int(scene.collapse_minute())
-	_clock.end_minute = end
+	# 사냥 나가는 날은 18:00 (영주의 낮 끝), 첫 사냥 전 날은 근무가 끝나 잠드는 시각 (C-039)
+	var end: int = int(scene.bed_minute()) if scene._run.manual_bedtime() else DAY_END
 	var left: int = maxi(end - minute, 0)
-	_clock_label.text = " %02d:%02d · %s %d:%02d" % [minute / 60 % 24, minute % 60, "남은" if end != int(scene.collapse_minute()) else "쓰러지기까지", left / 60, left % 60]
-	_clock_label.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if left <= 120 else Color.WHITE)
+	_dial.minute = scene._minute
+	_dial.work_end = scene.bed_minute()
+	_dial.late = left <= 120 and not scene._day_done
+	_dial.queue_redraw()
+	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d
+근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, "근무 끝" if end != DAY_END else "해 질 녘", left / 60, left % 60,
+		(6 + _t.work_hours) % 24, _t.work_hours]
+	_hours_label.text = "%d h" % _t.work_hours
+	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)
+	_hours_more.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours + 1)
 	var blood: PanelContainer = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
 		_blink += delta
@@ -1031,20 +1007,176 @@ func _res_cell(parent: Container, key: String, icon_id: String, title: String, w
 	_cells[key] = {"value": value, "trend": trend, "sub": sub, "panel": panel}
 
 
-## 낮 시계 막대 06:00 → 18:00 (해 위치). 18:00에 가까울수록 붉어짐
-class ClockBar extends Control:
-	var minute: float = 360.0
-	## 막대 끝 (18:00, 첫 사냥 전 날은 22:00 · 02:00)
-	var end_minute: float = 1080.0
+
+
+## 시간 칸 색 (C-039): 게임 HUD처럼 어두운 자줏빛 바탕 + 금테, 크림색 글 · 화살표
+const CLOCK_BG := Color(0.17, 0.09, 0.15, 0.98)
+const CLOCK_GOLD := Color(0.85, 0.68, 0.32)
+const CLOCK_CREAM := Color(0.92, 0.84, 0.68)
+const CLOCK_ON := Color(1.0, 0.8, 0.35)
+
+
+## 속도 줄 · 근무 줄 · 24시간 시계 (C-039, screens.md ⑧ ③)
+func _build_clock(parent: Container) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	parent.add_child(row)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 3)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(left)
+	# 속도: ‖ · > · >> · >>>
+	var speeds := HBoxContainer.new()
+	speeds.add_theme_constant_override("separation", 2)
+	left.add_child(_clock_strip(speeds))
+	var group := ButtonGroup.new()
+	for speed in 4:
+		var button := SpeedButton.new()
+		button.kind = speed
+		button.name = ["SpeedPause", "SpeedPlay", "SpeedFast", "SpeedFaster"][speed]
+		button.tooltip_text = ["일시정지 (Space)", "1배 (F: 1배 → 2배 → 3배)", "2배 (F)", "3배 (F)"][speed]
+		button.toggle_mode = true
+		button.button_group = group
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(30, 22)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		button.pressed.connect(func() -> void: scene._set_speed(speed))
+		speeds.add_child(button)
+		_speed_buttons.append(button)
+	# 근무 시간: − + 「16 h」
+	var hours := HBoxContainer.new()
+	hours.add_theme_constant_override("separation", 4)
+	left.add_child(_clock_strip(hours))
+	var tip: String = "근무 시간 (2~20시간): 영지민은 06:00부터 이만큼 일하고 알아서 잠\n줄이면 오래 자서 피로가 더 풀림 · 늘리면 더 일함 (오늘부터 바로, 지금 시각보다 짧게는 못 줄임)"
+	_hours_less = _clock_square("−", "WorkHoursLess", tip)
+	_hours_less.pressed.connect(func() -> void: scene.change_work_hours(-1))
+	hours.add_child(_hours_less)
+	_hours_more = _clock_square("+", "WorkHoursMore", tip)
+	_hours_more.pressed.connect(func() -> void: scene.change_work_hours(1))
+	hours.add_child(_hours_more)
+	_hours_label = Label.new()
+	_hours_label.name = "WorkHoursLabel"
+	_hours_label.tooltip_text = tip
+	_hours_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hours_label.add_theme_font_size_override("font_size", 13)
+	_hours_label.add_theme_color_override("font_color", CLOCK_CREAM)
+	hours.add_child(_hours_label)
+	_dial = DayDial.new()
+	_dial.name = "DayDial"
+	_dial.custom_minimum_size = Vector2(60, 60)
+	_dial.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_dial)
+
+
+## 둥근 모서리 · 금테 띠
+func _clock_strip(child: Control) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = CLOCK_BG
+	style.border_color = CLOCK_GOLD
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	panel.add_theme_stylebox_override("panel", style)
+	panel.add_child(child)
+	return panel
+
+
+## 작은 네모 버튼 (− +)
+func _clock_square(text: String, node_name: String, tip: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.tooltip_text = tip
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(22, 20)
+	button.add_theme_font_size_override("font_size", 14)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = {"normal": Color(0.42, 0.3, 0.26), "hover": Color(0.55, 0.4, 0.32), "pressed": Color(0.3, 0.2, 0.18), "disabled": Color(0.25, 0.2, 0.2)}[state]
+		style.border_color = CLOCK_GOLD if state != "disabled" else Color(0.45, 0.38, 0.3)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(3)
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_color_override("font_color", CLOCK_CREAM)
+	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.5, 0.45))
+	return button
+
+
+## 속도 버튼: ‖ (일시정지) · > · >> · >>> 을 직접 그림. 고른 것은 금빛 + 바탕
+class SpeedButton extends Button:
+	var kind: int = 0
 
 	func _draw() -> void:
-		var y: float = size.y / 2.0
-		var t: float = clampf((minute - 360.0) / (end_minute - 360.0), 0.0, 1.0)
-		draw_line(Vector2(4, y), Vector2(size.x - 4, y), Color(1, 1, 1, 0.25), 2.0)
-		var x: float = lerpf(4.0, size.x - 4.0, t)
-		var late: Color = Color(1.0, 0.85, 0.35).lerp(Color(1.0, 0.35, 0.3), clampf((t - 0.75) / 0.25, 0.0, 1.0))
-		draw_line(Vector2(4, y), Vector2(x, y), late, 2.0)
-		for k in 3:  # 06 · 12 · 18
-			var tx: float = lerpf(4.0, size.x - 4.0, k / 2.0)
-			draw_line(Vector2(tx, y - 3), Vector2(tx, y + 3), Color(1, 1, 1, 0.4), 1.0)
-		draw_circle(Vector2(x, y), 5.0, late)
+		var on: bool = button_pressed
+		if on:
+			var bg := StyleBoxFlat.new()
+			bg.bg_color = Color(0.42, 0.14, 0.24)
+			bg.set_corner_radius_all(4)
+			draw_style_box(bg, Rect2(Vector2(1, 1), size - Vector2(2, 2)))
+		var color: Color = TerritoryHud.CLOCK_ON if on else (Color(1, 0.95, 0.85) if is_hovered() else TerritoryHud.CLOCK_CREAM)
+		var c: Vector2 = size / 2.0
+		var h: float = minf(size.y * 0.32, 7.0)
+		if kind == 0:
+			for dx: float in [-2.5, 2.5]:
+				draw_line(c + Vector2(dx, -h), c + Vector2(dx, h), color, 2.5)
+			return
+		var gap: float = 5.0
+		var start: float = c.x - (kind - 1) * gap / 2.0
+		for i in kind:
+			var x: float = start + i * gap
+			draw_polyline(PackedVector2Array([Vector2(x - 2.5, c.y - h), Vector2(x + 2.5, c.y), Vector2(x - 2.5, c.y + h)]), color, 2.0)
+
+
+## 24시간 시계 (C-039): 정오가 위 · 자정이 아래. 둘레 띠 = 근무 시간 (06:00 ~ 근무 끝, 금빛) · 잠 (푸른빛), 바늘 = 지금.
+## 가운데 아래 지금 시각. 근무 끝 2시간 전부터 바늘이 붉어짐
+class DayDial extends Control:
+	var minute: float = 360.0
+	var work_end: float = 1320.0
+	var late: bool = false
+
+	## 시각(0~1440분) → 각도 (정오 = 위)
+	static func angle_of(m: float) -> float:
+		return (m - 720.0) / 1440.0 * TAU - PI / 2.0
+
+	func _draw() -> void:
+		var c: Vector2 = size / 2.0
+		var r: float = minf(size.x, size.y) / 2.0 - 1.0
+		draw_circle(c, r, TerritoryHud.CLOCK_GOLD)
+		draw_circle(c, r - 2.0, Color(0.1, 0.06, 0.1))
+		# 위 반쪽 낮빛 · 아래 반쪽 밤빛
+		draw_circle(c, r - 7.0, Color(0.16, 0.12, 0.2))
+		draw_arc(c, (r - 7.0) / 2.0, PI, TAU, 16, Color(0.3, 0.22, 0.22, 0.6), r - 7.0)
+		# 둘레 띠: 잠 (전체) 위에 근무 (06:00 ~ 끝)
+		var band: float = r - 4.5
+		draw_arc(c, band, 0.0, TAU, 48, Color(0.28, 0.3, 0.55), 3.0)
+		var end_m: float = clampf(work_end, 360.0, 360.0 + 1440.0)
+		draw_arc(c, band, angle_of(360.0), angle_of(end_m), 48, Color(0.95, 0.68, 0.3), 3.0)
+		# 눈금: 3시간마다 (00 · 06 · 12 · 18은 길게)
+		for k in 8:
+			var a: float = angle_of(k * 180.0)
+			var dir := Vector2(cos(a), sin(a))
+			var long: bool = k % 2 == 0
+			draw_line(c + dir * (r - 7.0 - (4.0 if long else 2.0)), c + dir * (r - 7.0), Color(0.92, 0.84, 0.68, 0.8 if long else 0.45), 1.0)
+		# 해 (정오) · 달 (자정)
+		draw_circle(c + Vector2(0, -(r - 13.0)), 2.5, Color(1.0, 0.85, 0.4))
+		draw_circle(c + Vector2(0, r - 13.0), 2.5, Color(0.8, 0.85, 1.0))
+		draw_circle(c + Vector2(1.2, r - 13.8), 2.0, Color(0.16, 0.12, 0.2))
+		# 바늘
+		var hand: float = angle_of(fmod(minute, 1440.0))
+		var color: Color = Color(1.0, 0.45, 0.35) if late else TerritoryHud.CLOCK_ON
+		draw_line(c, c + Vector2(cos(hand), sin(hand)) * (r - 6.0), color, 2.5)
+		draw_circle(c, 3.0, TerritoryHud.CLOCK_GOLD)
+		# 지금 시각
+		var font: Font = ThemeDB.fallback_font
+		var text: String = "%02d:%02d" % [int(minute) / 60 % 24, int(minute) % 60]
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		draw_string(font, c + Vector2(-w / 2.0, r * 0.62), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TerritoryHud.CLOCK_CREAM)

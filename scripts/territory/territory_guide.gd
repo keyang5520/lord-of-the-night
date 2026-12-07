@@ -139,6 +139,8 @@ func _refresh() -> void:
 		return
 	target = _target_rect(String(step.id))
 	var dark: bool = step.strength == "hard" and target.size != Vector2.ZERO
+	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
+		dark = false  # 가운데 창 (1일 「지붕」 등)이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark)
 	var text: String = String(step.text)
 	if step.strength == "soft" and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id):
@@ -235,8 +237,8 @@ func _done(id: String) -> bool:
 			return not _t.clear_orders.is_empty()
 		"s_idle":
 			return scene._tabs.active == "people"
-		"s_bed":
-			return _t.day >= 2
+		"s_bed":  # C-039: 근무 시간을 한 번 바꿔 보거나 1일이 지나면
+			return _t.day >= 2 or _t.work_hours != _t.rules.work_end_minute / 60
 		"s_pantry":
 			return _has("pantry")
 		"s_dorm":
@@ -257,8 +259,8 @@ func _when(id: String) -> bool:
 			return _t.wood < 10
 		"s_idle":
 			return _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle")
-		"s_bed":
-			return scene._bell.visible
+		"s_bed":  # 1일 18:00: 근무 시간 −/+ 를 가리킴
+			return _t.day == 1 and _t.minute >= 720
 		"s_pantry":
 			return _t.day >= 2 and _t.build_lock("pantry") == ""
 		"s_dorm":
@@ -305,7 +307,7 @@ func _target_rect(id: String) -> Rect2:
 		"s_idle":
 			return _node_rect("Tab_people")
 		"s_bed":
-			return _node_rect("BedButton")
+			return _node_rect("WorkHoursLess")
 		"s_pantry":
 			return _build_path("food", "pantry")
 		"s_dorm":
