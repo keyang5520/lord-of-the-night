@@ -15,6 +15,7 @@ func _init() -> void:
 	_run("C-024: 식당과 조리 · 날것 · 배탈 · 상함 · 식재창고", _test_kitchen)
 	_run("C-027: 1일 첫 텃밭 4시간 · 지붕 · 늦은 지원자 · 처음 빈 땅", _test_first_minutes)
 	_run("C-032: 와인 9병 · 영주 굶주림 단계 · 참지 못한 밤", _test_lord_hunger)
+	_run("C-033: 면접 인원 (기본 · 빈 침대 · 포만)", _test_gate_count)
 	_run("교수대·식당 범위", _test_ranges)
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
@@ -135,7 +136,7 @@ func _test_start() -> void:
 	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.skills.size() == 1 and p.skills.values()[0] == 1), "시작 5명 솜씨는 모두 ★1 하나 (C-022)")
 	_check(t.housing() == 2 and t.book.homeless().size() == 3 and t.book.people[0].home != 0 and t.book.people[1].home != 0, "움막엔 한스 · 그레타, 3명은 노숙으로 시작 (C-022)")
 	var village: Array = t.buildings.map(func(b: Dictionary) -> String: return "%s%s" % [b.id, "" if b.days_left == 0 else "(짓는 중)"])
-	_check(village == ["storehouse", "hovel", "well"] and t.map.castle_rect().size == Vector2i(3, 3), "시작 마을 (C-021): 영주 집 3×3 + 창고 · 움막 · 우물 다 지어짐 (%s)" % [village])
+	_check(village == ["storehouse", "house", "well"] and t.map.castle_rect().size == Vector2i(3, 3), "시작 마을 (C-021 · C-033): 영주 집 3×3 + 창고 · 오두막 · 우물 다 지어짐 (%s)" % [village])
 	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.store_amount(int(t.buildings[0].uid), "wood") == 35 and t.food == 30 and t.kitchen.store_total(int(t.buildings[0].uid)) == 30,
 		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 · 돌 · 세바스의 빵 30인분은 창고에 (C-024)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
@@ -149,7 +150,8 @@ func _test_start() -> void:
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
-	_check(beds == ["움막 2/1/1", "오두막 2/2/1", "공동 숙소 8/0/1", "큰 집 4/4/2"], "집 3종 + 큰 집: 어른 · 아이 · 방 (%s)" % [beds])
+	_check(beds == ["움막 2/0/1", "오두막 2/2/1", "공동 숙소 8/0/1", "큰 집 4/4/2"] and TerritoryLogic.building_data("dormitory").cost().get("plank", 0) == 0,
+		"집 3종 + 큰 집: 어른 · 아이 · 방 (C-033: 움막 아이 0 · 공동 숙소 판자 0, %s)" % [beds])
 
 
 func _test_clear() -> void:
@@ -306,12 +308,21 @@ func _test_children() -> void:
 		"아이는 영지민 수(승급 조건)에 안 셈 · 부모 기분 +10")
 	_check(is_equal_approx(t.food_need_exact(), 4.8), "하루 음식 (대충): 어른 2 + 아이 1 → 3 × 1.6 = 4.8인분 (C-024)")
 	t.rules.birth_chance = 1.0
+	for i in t.rules.birth_rest_nights:
+		t.advance_day()
+		t.start_day()
+	_check(t.book.children.size() == 1, "출산 쉼: 아이가 태어난 방은 %d밤 동안 안 생김 (C-033)" % t.rules.birth_rest_nights)
 	t.advance_day()
 	t.start_day()
-	_check(t.book.children.size() == 2 and t.book.kids_in(cottage) == 2, "둘째 (오두막 아이 상한 2)")
+	_check(t.book.children.size() == 2 and t.book.kids_in(cottage) == 2, "쉼이 끝나면 둘째 (오두막 아이 상한 2)")
+	var rest: int = t.rules.birth_rest_nights
+	t.rules.birth_rest_nights = 0
 	t.advance_day()
 	t.start_day()
+	t.rules.birth_rest_nights = rest
 	_check(t.book.children.size() == 2, "아이 상한이 차면 더 안 생김")
+	# 모닥불 밤 (C-033 · C-034): 아이 확률 95%
+
 	# 공동 숙소 · 노숙 · 배고픔 · 피로는 안 생김
 	var d := _flat()
 	d.rules.birth_chance = 1.0
@@ -326,13 +337,35 @@ func _test_children() -> void:
 	r.rules.birth_chance = 1.0
 	r.food = 99
 	r.day = 0
-	_put_building(r, "hovel", Vector2i(0, 0))
+	_put_building(r, "house", Vector2i(0, 0))
 	r.book.assign_homes()
 	r.book.people[1].satiety = 20
 	r.advance_day()
 	r.book.people[1].satiety = 20
 	r.start_day()
 	_check(r.book.children.is_empty(), "포만감 50 아래면 안 생김")
+	var h := _flat()
+	h.rules.birth_chance = 1.0
+	h.food = 99
+	h.day = 0
+	_put_building(h, "hovel", Vector2i(0, 0))
+	h.book.assign_homes()
+	h.book.people[0].origin = "native"  # 한스 · 그레타 첫 아기(100%)가 아닌 짝
+	h.advance_day()
+	h.start_day()
+	_check(h.book.children.is_empty() and TerritoryLogic.building_data("hovel").cribs == 0, "움막: 아이 안 생김 (C-033, 비가 새서)")
+	var b := _flat()
+	b.rules.birth_chance = 0.0
+	b.rules.birth_chance_bonfire = 1.0
+	b.food = 99
+	b.day = 0
+	_put_building(b, "house", Vector2i(0, 0))
+	b.book.assign_homes()
+	b.book.people[0].origin = "native"
+	b.bonfire_night_day = 0
+	b.advance_day()
+	b.start_day()
+	_check(b.book.children.size() == 1, "모닥불을 피운 밤엔 아이 확률이 따로 (95%)")
 	# 7일 뒤 어른
 	var c: Dictionary = t.book.children[0]
 	for i in t.rules.child_days:
@@ -492,6 +525,22 @@ func _test_food_and_people() -> void:
 	full.food = 100
 	full.advance_day()
 	_check(full.residents == 20, "수용량(20)이 차면 더 안 옴")
+
+
+## C-033: 면접 인원 = 기본 2 · 3 · 4 + 빈 어른 침대 2개당 +1 (최대 +2) + 어제 포만 60↑ +1
+func _test_gate_count() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	_check(t.free_adult_beds() == 0 and t.gate.applicant_count(1) == 2, "1일 기본 2명 (빈 침대 없음)")
+	for x in [0, 4]:
+		_put_building(t, "house", Vector2i(x, 0))
+	_check(t.free_adult_beds() == 2 and t.gate.applicant_count(1) == 3, "집을 지어 두면 빈 침대 2개당 +1")
+	t.book.people.clear()
+	_put_building(t, "dormitory", Vector2i(8, 0))
+	_check(t.gate.applicant_count(2) == 3 + 2, "빈 침대 보너스는 최대 +2 (2일 기본 3)")
+	t.yesterday_satiety = 60
+	_check(t.gate.applicant_count(3) == 4 + 2 + 1, "어제 포만 평균 60↑ +1 (3일 기본 4)")
 
 
 ## C-024: 식당과 조리 · 날것 · 배탈 · 상함 · 식재창고
@@ -961,9 +1010,9 @@ func _test_ruins() -> void:
 	_check(t.place_block_reason("house", Vector2i(4, 9)) == "빈 땅이 아님", "폐허 위에는 새로 못 지음")
 	var wood: int = t.wood
 	_check(t.repair("ruin_house_a") and t.available("wood") == wood - 4 and t.ground(Vector2i(4, 9)) == "B", "주거지 수리: 나무 4 (현장으로 갈 몫), 그 자리에 주거지")
-	_check(t.count_built("house") == 0 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 5.0, "재료가 오기 전엔 안 지어짐 · 수리 공사는 5초")
+	_check(t.count_built("house") == 1 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 5.0, "재료가 오기 전엔 안 지어짐 (오두막은 시작 1채뿐) · 수리 공사는 5초")
 	_hours(t, 1)
-	_check(t.count_built("house") == 1 and t.housing() == 4 and t.wood == wood - 4, "건축 영지민이 나무를 날라 와 5초 만에 수리 → 오두막 (정원 2 + 시작 움막 2)")
+	_check(t.count_built("house") == 2 and t.housing() == 4 and t.wood == wood - 4, "건축 영지민이 나무를 날라 와 5초 만에 수리 → 오두막 (정원 2 + 시작 오두막 2)")
 	_check(t.order_search("cellar") and t.under_construction() == 1, "영주 집 지하실 뒤지기는 건축 1명")
 	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_lodge") == "건축 영지민 부족 (2명)", "건축 2명이면 두 가지까지")
 	_check(t.repair_block_reason("ruin_well") == "" and t.repair_block_reason("ruin_smithy") == "", "수리는 동시 공사 수 제한 없음 (잔해 뒤지기만 건축 영지민 수만큼)")
@@ -992,6 +1041,7 @@ func _test_ruins() -> void:
 	# 우물: 행복 +5, 반경 6칸 식당 +10%
 	_check(not t.nearest_built("well", Vector2(11, 12), t.rules.well_radius).is_empty() and t.rules.mood_values.well == 3, "우물: 반경 6칸 안의 집 기분 +3 (residents.md 4장)")
 	_check(t.place("canteen", Vector2i(11, 15)), "식당 주문 (우물 옆)")
+	_deliver(t)
 	t.advance_day()
 	var canteen: Dictionary = t.buildings[-1]
 	t.book.set_job(t.book.people[0], "owner", canteen.uid)
@@ -1884,7 +1934,7 @@ func _test_big_map() -> void:
 	var save: Dictionary = JSON.parse_string(JSON.stringify(old.to_dict()))
 	save.erase("map_id")  # 옛 저장에는 없음
 	var moved := TerritoryLogic.from_dict(m, t.rules, save)
-	_check(moved.buildings.filter(func(b: Dictionary) -> bool: return b.id == "house")[0].pos == o + Vector2i(12, 7) and moved.cleared.has("%d,%d" % [o.x, o.y]) and moved.gather_zones[0] == "%d,%d" % [o.x + 1, o.y]
+	_check(moved.buildings.filter(func(b: Dictionary) -> bool: return b.id == "house" and not b.get("start", false))[0].pos == o + Vector2i(12, 7) and moved.cleared.has("%d,%d" % [o.x, o.y]) and moved.gather_zones[0] == "%d,%d" % [o.x + 1, o.y]
 		and moved.logistics.piles.filter(func(p: Dictionary) -> bool: return p.res == "stone")[0].pos == o + Vector2i(5, 5), "옛 저장: 건물·개간·채집 구역·더미가 가운데로 (+118)")
 	var again := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(moved.to_dict())))
 	_check(again.buildings[0].pos == moved.buildings[0].pos, "새 저장(map_id 있음)은 안 옮김")
@@ -1943,6 +1993,7 @@ func _test_early_days() -> void:
 		took += 1
 	_check(yard.days_left == 0 and hans.job == "gather" and hans.work == yard.uid, "그레타 혼자 재료 10개를 날라 10초 공사 → %d시간 만에 완공, 한스가 채집 칸에" % took)
 	_check(t.repair("ruin_house_a") and t.repair("ruin_house_b"), "1일: 무너진 주거지 2곳 수리 (오두막)")
+	t.wood += maxi(20 - t.available("wood"), 0)  # 벌목장이 나무를 판자로 바꿔 쓴 만큼 숲에서 베어 옴 (벌목 자체는 _test_clear)
 	_check(t.place("canteen", _spot(t, "canteen")), "1일: 식당 (돌 %d · 나무 %d)" % [t.available("stone"), t.available("wood")])
 	var hall: Dictionary = t.buildings[-1]
 	t.residents = 4  # 1일 면접 (⑥ 전까지는 직접)
@@ -2568,6 +2619,9 @@ func _test_gate() -> void:
 	var t := _flat()
 	t.first_days = true
 	t.day = 1
+	t.rules.gate_applicants = PackedInt32Array([4, 6, 8])  # 면접 흐름은 예전 인원으로 봄 (C-033 공식은 _test_gate_count)
+	t.rules.gate_bed_max = 0
+	t.rules.gate_fed_bonus = 0
 	var list: Array[Dictionary] = t.gate.open_today()
 	_check(list.size() == 4 and list.all(func(a: Dictionary) -> bool: return a.kind == "normal"), "1일 지원자 4명 (동료 · 수상한 지원자 없음)")
 	_check(list.filter(func(a: Dictionary) -> bool: return a.person.gender == "m").size() == 2, "1일은 남 2 · 여 2")

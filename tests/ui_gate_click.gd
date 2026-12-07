@@ -82,16 +82,17 @@ func _run() -> void:
 	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "계획 탭 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
 	_check(_find_button(box, "예 — 안내") != null and _find_button(box, "아니요") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(box, "아니요"))  # 안내 없이 → 성문 면접
-	_check(box.visible and _has_text(box, "성문 면접 · 1/4") and _find_button(box, "받기") != null, "면접 창: 1/4, 받기 · 돌려보내기")
+	var total: int = t.gate.total_today
+	_check(box.visible and total >= 2 and _has_text(box, "성문 면접 · 1/%d" % total) and _find_button(box, "받기") != null, "면접 창: 1/%d (C-033: 1일 기본 2명), 받기 · 돌려보내기" % total)
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
 	await _press(_find_button(box, "받기"))
-	_check(t.residents == 6 and _has_text(box, "2/4"), "받기 → 영지민 6명 (시작 5, C-022), 다음 지원자 2/4")
+	_check(t.residents == 6 and _has_text(box, "2/%d" % total), "받기 → 영지민 6명 (시작 5, C-022), 다음 지원자 2/%d" % total)
 	await _press(_find_button(box, "돌려보내기"))
-	_check(t.residents == 6 and _has_text(box, "3/4"), "돌려보내기 → 그대로, 3/4")
-	await _press(_find_button(box, "나머지 돌려보내기"))
-	_check(_has_text(box, "오늘 1명을 받았습니다"), "다 끝남: 오늘 1명")
+	if t.gate.pending():
+		await _press(_find_button(box, "나머지 돌려보내기"))
+	_check(t.residents == 6 and _has_text(box, "오늘 1명을 받았습니다"), "돌려보내기 → 그대로 · 다 끝남: 오늘 1명")
 	await _press(_find_button(box, "영지로"))
 	_check(box.visible and _find_button(box, "텃밭") != null, "1일: 면접 다음 첫 결정 (텃밭 / 벌목장 / 낚시터)")
 	await _press(_find_button(box, "먼저 둘러본다"))

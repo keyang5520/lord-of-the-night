@@ -23,7 +23,8 @@ extends Resource
 ## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 식당 — 그 전엔 땅에 쌓임)
 @export var cellar_storage: Dictionary = {}
 ## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
-@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "hovel", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
+## C-033: 시작 집은 오두막 (한스 · 그레타 첫 아기 그대로)
+@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "house", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
 @export var carry: Dictionary = {"wood": 3, "stone": 3, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
 @export var carry_default: int = 4
@@ -425,7 +426,12 @@ extends Resource
 
 @export_group("성문 면접 (residents.md 9장, C-020)")
 ## 지원자 수: 1 · 2 · 3일 4 · 6 · 8명, 4일부터 2~4명 (기분 평균 60↑이면 +1). 1일은 남 2 · 여 2
-@export var gate_applicants: PackedInt32Array = PackedInt32Array([4, 6, 8])
+## C-033: 기본 1 · 2 · 3일 2 · 3 · 4 (4일부터 min~max) + 아침에 빈 어른 침대 N개당 +1 (최대) + 어제 포만 평균 ↑ +1
+@export var gate_applicants: PackedInt32Array = PackedInt32Array([2, 3, 4])
+@export var gate_bed_per: int = 2
+@export var gate_bed_max: int = 2
+@export var gate_fed_at: int = 60
+@export var gate_fed_bonus: int = 1
 @export var gate_applicants_min: int = 2
 @export var gate_applicants_max: int = 4
 @export var gate_happy_at: int = 60
@@ -462,6 +468,9 @@ extends Resource
 @export_group("아이 (residents.md 8장, C-020)")
 ## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25
 @export var birth_chance: float = 0.8
+## C-033: 모닥불 밤엔 이 확률 · 아이가 태어난 방(엄마)은 N밤 쉼
+@export var birth_chance_bonfire: float = 0.95
+@export var birth_rest_nights: int = 3
 @export var birth_satiety: int = 50
 @export var birth_fatigue: int = 80
 @export var child_days: int = 7

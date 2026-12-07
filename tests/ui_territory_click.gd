@@ -283,8 +283,8 @@ func _run() -> void:
 	_check(scene._t.buildings.size() == 4 and built.id == "house" and built.days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	await _key(KEY_ESCAPE)
-	# 시작 움막(C-021)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
-	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "hovel")
+	# 시작 집(C-021 · C-033 오두막)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
+	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
 	for p in scene._t.book.people:
 		p.home = 0
 	scene._minute += 180  # 낮 시계 3시간: 건축 영지민이 성에서 재료를 날라 옴

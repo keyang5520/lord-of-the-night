@@ -119,6 +119,9 @@ var speed_hint_done: bool = false
 var guide_on: bool = false
 ## 영주가 해 질 녘 식사를 연속으로 굶은 날 (C-032) · 오늘의 「참지 못한 밤」 {day, person, choice: "" · "resist" · "bite"}
 var lord_hunger_days: int = 0
+## 어제 하루 끝의 포만 평균 (면접 +1, C-033) · 모닥불을 피운 밤의 날 (아이 95%, C-034가 켬)
+var yesterday_satiety: int = 0
+var bonfire_night_day: int = -1
 var hunger_event: Dictionary = {}
 var guide_done: Array[String] = []
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
@@ -1278,6 +1281,7 @@ const HOURS: int = 12
 func advance_day() -> Array[String]:
 	work_until(maxi(minute, rules.work_end_minute))
 	_close_roof_wish()
+	yesterday_satiety = book.average_satiety()
 	bed_minute = minute
 	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
@@ -1563,7 +1567,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1655,6 +1659,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.companions_revealed = bool(d.get("companions_revealed", false))
 	t.audit.load_dict(d.get("audit", {}))
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
+	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
+	t.bonfire_night_day = int(d.get("bonfire_night_day", -1))
 	var he: Dictionary = d.get("hunger_event", {})
 	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
 	var guide: Dictionary = d.get("guide", {})
@@ -2375,6 +2381,11 @@ var kin_unfed: Array[String] = []
 ## 음식 + 과일이 사람 수보다 적은가 (C-024 경고 · 배고픔 표정)
 func food_short() -> bool:
 	return kitchen.short()
+
+
+## 아침 면접 때 비어 있는 어른 침대 (아이 칸 아님, C-033)
+func free_adult_beds() -> int:
+	return maxi(housing() - book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size(), 0)
 
 
 ## 목마른 영주 (C-032): 이틀 연속 굶음

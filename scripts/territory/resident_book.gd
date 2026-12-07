@@ -1000,6 +1000,8 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
 		p[key] = int(p.get(key, 0))
 	p.sick_until = int(p.get("sick_until", -1))
+	if p.has("birth_day"):
+		p.birth_day = int(p.birth_day)
 	p.last_meals = Array(p.get("last_meals", [])).map(func(x: Variant) -> String: return String(x))
 	for key in []:
 		p[key] = int(p.get(key, 0))
@@ -1220,13 +1222,17 @@ func births() -> Array[String]:
 			var father: Dictionary = room[1] if room[0].gender == "f" else room[0]
 			var first: bool = String(mother.origin) == "prisoner" and String(father.origin) == "prisoner" and int(mother.id) <= 2 and int(father.id) <= 2 \
 				and not bool(mother.get("had_child", false))
-			if not first and _rng().randf() >= r.birth_chance:
+			if t.day - int(mother.get("birth_day", -99)) <= r.birth_rest_nights:  # 출산 쉼 3밤 (C-033)
+				continue
+			var chance: float = r.birth_chance_bonfire if t.bonfire_night_day == t.day - 1 else r.birth_chance
+			if not first and _rng().randf() >= chance:
 				continue
 			var c: Dictionary = {"id": next_id, "name": table.names[_rng().randi_range(0, table.names.size() - 1)] if not table.names.is_empty() else "아기 %d" % next_id,
 				"gender": "m" if _rng().randf() < 0.5 else "f", "mother": mother.id, "father": father.id, "born_day": t.day, "satiety": 70}
 			next_id += 1
 			children.append(c)
 			mother.had_child = true
+			mother.birth_day = t.day
 			father.had_child = true
 			for parent: Dictionary in [mother, father]:
 				add_memory(parent, "baby")

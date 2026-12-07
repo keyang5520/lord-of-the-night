@@ -57,8 +57,9 @@ func applicant_count(day: int) -> int:
 		n = r.gate_applicants[day - 1]
 	else:
 		n = t.rng.randi_range(r.gate_applicants_min, r.gate_applicants_max)
-		if t.happiness >= r.gate_happy_at:
-			n += r.gate_happy_bonus
+	n += mini(t.free_adult_beds() / maxi(r.gate_bed_per, 1), r.gate_bed_max)  # 집을 미리 지어 두면 사람이 더 옴 (C-033)
+	if t.yesterday_satiety >= r.gate_fed_at:
+		n += r.gate_fed_bonus
 	n += t.secret.applicant_change(day)
 	return maxi(n, 0)
 
@@ -73,8 +74,9 @@ func open_today() -> Array[Dictionary]:
 	accepted_today = 0
 	var n: int = applicant_count(t.day)
 	var genders: Array = []
-	if t.day == 1:  # 1일은 남 2 · 여 2 (residents.md 9장)
-		genders = ["m", "m", "f", "f"]
+	if t.day == 1:  # 1일은 남녀 반반 (residents.md 9장)
+		for i in n:
+			genders.append("m" if i % 2 == 0 else "f")
 		for i in range(genders.size() - 1, 0, -1):
 			var j: int = t.rng.randi_range(0, i)
 			var tmp: Variant = genders[i]

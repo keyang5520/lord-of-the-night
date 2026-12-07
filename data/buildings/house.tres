@@ -16,5 +16,5 @@ category = "housing"
 beds = 2
 cribs = 2
 rooms = 1
-tooltip = PackedStringArray("어른 2명 · 아이 2명", "잠 회복 −7/시간 (제일 잘 쉼)", "남녀 한 쌍이면 아이가 생김")
+tooltip = PackedStringArray("어른 2명 · 아이 2명", "잠 회복 −7/시간 (제일 잘 쉼)", "남녀 한 쌍이면 아이가 생김", "아이가 생기는 기본 집 (C-033)")
 night_bonuses = PackedStringArray()
