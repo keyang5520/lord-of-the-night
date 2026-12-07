@@ -53,10 +53,3 @@ extends Resource
 @export var player_step_seconds: float = 0.18
 ## 카메라가 보이는 영주 자리를 따라가는 늦음 (초, C-012)
 @export var camera_follow_seconds: float = 0.1
-
-@export_group("시체 (C-013)")
-## 시체 흡혈: 영주 최대 HP % 회복 (한 시체 1번)
-@export var corpse_drain_hp_pct: int = 5
-## 시체 끌고 가기: 한 밤 최대 (파티 짐) · 한 구에 밤 시간
-@export var corpse_drag_max: int = 3
-@export var corpse_drag_minutes: int = 10

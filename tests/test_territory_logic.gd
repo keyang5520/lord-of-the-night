@@ -51,7 +51,6 @@ func _init() -> void:
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
 	#_run("C-011: 관 안치소 · 준비물 · 박쥐 정찰 (런)", _test_vampire_run)  # C-022
 	_run("C-012: 영지민 걷기 보간 (칸 사이를 같은 속도로)", _test_smooth_agents)
-	_run("C-013: 시체 · 급식소의 비밀 · 창백 (C-022: 구울 뺌)", _test_gore)
 	#_run("C-014: 피의 목욕탕 · 혈족 기분", _test_blood_bath)  # C-022
 	_run("C-015: 배고픔 표정", _test_hunger_faces)
 	_run("C-020 ⑥: 성문 면접 (지원자 수 · 일 · 집 · ♥ · 수상한 지원자 · 동료 · 저장)", _test_gate)
@@ -2209,55 +2208,6 @@ func _test_smooth_agents() -> void:
 	_check(lg.draw_pos(c, 1.0).distance_to(start) < full.distance_to(start), "짐을 지면 1분에 덜 감")
 
 
-## C-013: 끌고 온 시체 (피 짜내기 · 구울 후보) · 굶주린 구울 사건 · 급식소의 비밀 · 헌혈 창백 · 저장
-func _test_gore() -> void:
-	var t := _flat()
-	_plain(t)
-	var castle: CastleLogic = t.castle
-	var r: TerritoryRules = t.rules
-	castle.receive_corpses(["bandit", "wolf"] as Array[String])
-	_check(castle.corpses.size() == 2 and castle.corpses[0].name == "도적", "시체 2구가 지하 감옥에")
-	var near: int = castle.near_castle_people().size()
-	_check(near > 0 and t.book.people.filter(func(p: Dictionary) -> bool: return p.fear == r.corpse_fear * 2).size() == near,
-		"성 근처 영지민 %d명 공포 +%d" % [near, r.corpse_fear * 2])
-	t.blood = 10
-	castle.render_corpse(castle.corpses[1].id)
-	_check(t.blood == 10 + r.corpse_blood and castle.corpses.size() == 1, "피 짜내기: 시체 1구 → 피 +%d" % r.corpse_blood)
-	# C-022: 구울 · 피의 서약 꺼 둠 → 시체 구울 · 굶은 구울 테스트 뺌
-	# 급식소의 비밀: 식량이 모자란 날 아침에 물어봄
-	t.food = 0
-	castle.check_soup()
-	_check(castle.soup_pending(), "식량이 모자란 아침: 세바스가 '국을 끓일까요?'")
-	var text: String = castle.answer_soup(true)
-	var knowers: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.memories.any(func(m: Dictionary) -> bool: return m.key == "soup_secret"))
-	_check(t.food == r.soup_food and not castle.soup_pending() and text.contains("손가락"), "끓여라: 식량 +%d" % r.soup_food)
-	_check(knowers.size() < t.book.people.size(), "모르는 영지민은 그대로 (안 영지민 %d / %d명)" % [knowers.size(), t.book.people.size()])
-	castle.check_soup()
-	_check(not castle.soup_pending(), "하루에 한 번만 물어봄")
-	t.day += 1
-	t.food = 0
-	castle.check_soup()
-	castle.answer_soup(false)
-	_check(t.food == 0 and not castle.soup_pending(), "그만둬라: 식량 그대로 (오늘 굶음)")
-	t.food = 999
-	t.day += 1
-	castle.check_soup()
-	_check(not castle.soup_pending(), "식량이 넉넉하면 안 물어봄")
-	# 헌혈: 하루 동안 창백
-	var p: Dictionary = t.book.people[0]
-	p.blood_vol = 100
-	p.rest_until = -1
-	t.book.donate(1)
-	_check(t.book.is_pale(p), "헌혈한 영지민은 창백")
-	t.day += r.pale_days + 1
-	_check(not t.book.is_pale(p), "%d일 지나면 원래 색" % r.pale_days)
-	# 저장
-	castle.receive_corpses(["priest"] as Array[String])
-	castle.hanged_until = t.day
-	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.castle.corpses.size() == 2 and copy.castle.corpses[-1].name == "마을 사제" and copy.castle.hanged_until == t.day, "저장: 시체 · 교수대")
-
-
 ## C-014: 피의 목욕탕 (2단계, 영지에 1채) — 새벽 06:00에 쿨타임이 끝난 혈족만 알아서 목욕 → 기분 +10 (24시간), 쿨타임 24시간
 func _test_blood_bath() -> void:
 	var t := _flat()
@@ -2417,8 +2367,8 @@ func _test_territory_battles() -> void:
 	_check(deadline == t.minute + t.rules.battle_event_deadline, "기한 2시간")
 	fear = t.book.people[0].fear
 	lines = t.work_until(deadline)
-	_check(t.battle_event.is_empty() and t.book.people.any(func(p: Dictionary) -> bool: return int(p.get("injured_until", 0)) > t.day) and t.book.people[0].fear >= fear + t.rules.rampage_fail_fear,
-		"기한 지남: 영지민 하나 부상 + 공포 +%d" % t.rules.rampage_fail_fear)
+	_check(t.battle_event.is_empty() and t.book.people[0].fear >= fear + t.rules.rampage_fail_fear,
+		"기한 지남: 영지민 공포 +%d" % t.rules.rampage_fail_fear)
 	# 탈옥
 	t.castle.add_prisoner("bandit")
 	_check(t.battle_kinds_possible() == ["jailbreak"], "포로가 있으면 탈옥 후보")

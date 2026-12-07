@@ -50,7 +50,6 @@ func _init() -> void:
 	_run("데이터: 건물·카드·장비·아이템", _test_other_data)
 	_run("조사", _test_josa)
 	_run("아이템·같은 적 이름", _test_items_and_names)
-	_run("C-013: 연출 신호 (맞음·쓰러짐·HP 소모)", _test_fx_signals)
 	_run("실제 데이터로 자동 전투 (밤별 전투 10개)", _test_auto_battle_with_real_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -1139,28 +1138,3 @@ func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
 		logic.defend(actor)
 
 
-## C-013: 연출용 신호 — 맞을 때 struck(치명타 표시), 쓰러질 때 fell(자리가 지워지기 전), 영주가 HP로 스킬 값을 내면 hp_paid
-func _test_fx_signals() -> void:
-	var lord := _unit(P, 0, _data("영주", 150, 20, 0, {"is_lord": true}))
-	var foe := _unit(E, 1, _data("적", 500, 1, 0))
-	var weakling := _unit(E, 2, _data("약골", 5, 1, 0))
-	var logic := _logic([lord, foe, weakling])
-	lord.ap = 9
-	var hits: Array = []
-	var falls: Array = []
-	var paid: Array = []
-	logic.struck.connect(func(u: BattleUnit, dmg: int, crit: bool) -> void: hits.append([u, dmg, crit]))
-	logic.fell.connect(func(u: BattleUnit) -> void: falls.append([u, u.slot]))
-	logic.hp_paid.connect(func(u: BattleUnit, amount: int) -> void: paid.append([u, amount]))
-	logic.rules.crit_chance = 1.0
-	logic.use_skill(lord, _skill({"power": 1.0}), foe)
-	_check(hits.size() == 1 and hits[0][0] == foe and hits[0][1] == 500 - foe.hp and hits[0][2], "맞음: 대상 · 피해 · 치명타 (%s)" % str(hits.map(func(h: Array) -> int: return h[1])))
-	logic.rules.crit_chance = 0.0
-	logic.use_skill(lord, _skill({"power": 5.0}), weakling)
-	_check(falls.size() == 1 and falls[0][0] == weakling and falls[0][1] == 2, "쓰러짐: 그 칸(2)이 남아 있을 때 알림")
-	var armor := _skill({"target": BattleTypes.Target.SELF, "power": 0.0, "cost_type": BattleTypes.Cost.HP_PCT, "cost": 5,
-		"effect": BattleTypes.Effect.DAMAGE_CUT, "effect_value": 40})
-	logic.use_skill(lord, armor)
-	_check(paid.size() == 1 and paid[0][1] == 7, "피의 권능: HP 7 소모 알림")
-	var g: GoreRules = GoreRules.get_rules()
-	_check(g.blood() == g.blood_color, "피 색 (설정이 없으면 피 연출 켬)")

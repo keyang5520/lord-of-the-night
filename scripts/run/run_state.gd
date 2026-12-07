@@ -506,15 +506,7 @@ func spend_lord_hp_pct(pct: int) -> void:
 			hp[lord.id] = maxi(carried_hp(lord) - floori(lord.max_hp * pct / 100.0), 1)
 
 
-## 시체 흡혈 (C-013): 영주 최대 HP의 pct% 회복 (최대 HP 넘지 않음)
-func heal_lord_hp_pct(pct: int) -> void:
-	for unit in tonight_party():
-		if unit.is_lord:
-			var lord: UnitData = unit.at_level(levels.get(unit.id, 1))
-			hp[lord.id] = mini(carried_hp(lord) + floori(lord.max_hp * pct / 100.0), lord.max_hp)
-
-
-## 영주 HP 비율 (갈증 화면, C-013). 영주가 없으면 1
+## 영주 HP 비율. 영주가 없으면 1
 func lord_hp_ratio() -> float:
 	for unit in tonight_party():
 		if unit.is_lord:
@@ -969,10 +961,6 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 					inventory[key] = inventory.get(key, 0) + amount
 				else:
 					stock[key] = stock.get(key, 0) + amount
-	# 끌고 온 시체 → 지하 감옥 (C-013)
-	if territory != null and not field.dragged.is_empty():
-		territory.castle.receive_corpses(field.dragged)
-		gained["corpse"] = field.dragged.size()
 	for point_id: String in field.collected_once:
 		collected_once[point_id] = true
 	for flag: String in field.flags:

@@ -97,12 +97,12 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"ghoul_bite": -5, "soup_secret": -15, "slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "baby": 10}
+	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "baby": 10}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
-## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
+## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
 @export var canteen_radius: float = 8.0
@@ -336,23 +336,6 @@ extends Resource
 ## 관 안치소: 혈족 상한 +1 (여러 채여도 +1)
 @export var crypt_kin_cap: int = 1
 
-@export_group("고어 (C-013, 제안값)")
-## 끌고 온 시체: 1구 → 피 (지하 감옥에서 「피 짜내기」), 보름 의식 구울 후보도 됨 (썩지 않음)
-@export var corpse_blood: int = 5
-## 시체가 들어온 날: 성 근처(성문에서 이 칸 안 집 · 성 움막) 영지민 공포 +N / 구
-@export var corpse_fear: int = 3
-@export var corpse_fear_radius: float = 15.0
-## 굶주린 구울 (사건): 피를 못 먹은 구울 하나마다 이 확률로 영지민을 물어뜯음 → 부상(일 못 함) N일, 전체 공포 +N, 기분 −5 (구울 우리가 있으면 없음)
-@export var ghoul_bite_chance: float = 0.2
-@export var ghoul_bite_injury_days: int = 2
-@export var ghoul_bite_fear: int = 5
-## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 영지민 공포 +N · 기분 −15 (식당 주인은 알고, 나머지는 이 확률로 앎)
-@export var soup_food: int = 40
-@export var soup_fear: int = 10
-@export var soup_know_chance: float = 0.1
-## 헌혈한 영지민이 창백하게 그려지는 날 수
-@export var pale_days: int = 1
-
 @export_group("피의 목욕탕 · 혈족 기분 (C-014, 제안값)")
 ## 혈족 기분 기본값 (혈족이 될 때). 지금은 표시만 (영지 행복·공포 평균에 안 들어감)
 @export var kin_mood_base: int = 50
@@ -513,9 +496,8 @@ extends Resource
 	{"id": "fish_stew", "name": "생선 스튜", "level": 2, "input": {"fish": 1, "grain": 1}, "out": 3, "satiety": 35, "mood": 3, "mood_text": "따뜻한 스튜", "minutes": 45},
 	{"id": "smoked_dish", "name": "훈제 고기 요리", "level": 2, "input": {"smoked": 1}, "out": 2, "satiety": 35, "mood": 1, "mood_text": "훈제 고기 요리", "minutes": 45},
 ]
-## 조리 안 하는 음식: 세바스의 빵 (시작 · 할 일 보상) · 수상한 국 (급식소의 비밀)
-@export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"},
-	"soup": {"name": "수상한 국", "satiety": 25, "mood": 0}}
+## 조리 안 하는 음식: 세바스의 빵 (시작 · 할 일 보상)
+@export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"}}
 ## 시작 음식: 세바스의 빵 N인분 (창고에)
 @export var start_bread: int = 30
 ## 요리사는 음식이 (어른 + 아이) × N인분이 될 때까지만 만듦 · 한 번에 재료 N개를 가져옴

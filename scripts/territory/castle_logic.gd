@@ -217,7 +217,6 @@ func prisoner_action(id: int, action: String) -> String:
 			for person in _book().people:
 				_book().add_memory(person, "execution_seen", -2, 2)
 			prisoners.erase(p)
-			hanged_until = t.day + 1  # 교수대에 한동안 매달림 (그림, C-013)
 			faith_loyalty_change = r.faith_execute_loyalty
 			text = "영주님이 %s의 피를 직접 드셨습니다. (피 +%d, 영지민 공포 +%d)" % [p.name, r.execute_blood, r.execute_fear]
 	lines.append(text)
@@ -624,13 +623,6 @@ func ghoul_cap() -> int:
 
 ## 지은 성 안 시설: id → 다 지어지는 날
 var parts: Dictionary = {}
-## 끌고 온 시체 (C-013): {id, enemy, name}. 썩지 않음. 피 짜내기 또는 보름 의식 구울 후보
-var corpses: Array[Dictionary] = []
-## 급식소의 비밀: 물어본 날 (그날 아침 답을 기다림) · 답한 날
-var soup_day: int = -1
-var soup_answered: int = -1
-## 처형한 사람이 교수대에 매달려 있는 마지막 날 (그림만)
-var hanged_until: int = -1
 
 
 func has_part(id: String) -> bool:
@@ -681,8 +673,6 @@ func ghoul_candidates(all: bool = false) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for p in prisoners:
 		list.append({"kind": "prisoner", "id": p.id, "name": p.name, "note": "지하 감옥 포로"})
-	for c in corpses:
-		list.append({"kind": "corpse", "id": c.id, "name": c.name, "note": "끌고 온 시체"})
 	var residents: Array[Dictionary] = []
 	for p in book.people:
 		var note: String = ""
@@ -729,14 +719,7 @@ func make_ghoul(kind: String, id: int) -> String:
 	var book: ResidentBook = _book()
 	var name: String = ""
 	var former: String = ""
-	if kind == "corpse":
-		var c: Dictionary = corpse_by_id(id)
-		if c.is_empty():
-			return "시체가 없음"
-		corpses.erase(c)
-		name = "이름 없는 " + String(c.name)
-		former = "예전엔 %s였다. 끌려왔을 땐 이미 죽어 있었다" % c.name
-	elif kind == "prisoner":
+	if kind == "prisoner":
 		var p: Dictionary = prisoner_by_id(id)
 		if p.is_empty():
 			return "포로가 없음"
@@ -786,7 +769,7 @@ func to_dict() -> Dictionary:
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"market": market.duplicate(true), "market_day": market_day, "bought_gear": bought_gear.duplicate(true),
 		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
-		"parts": parts.duplicate(), "corpses": corpses.duplicate(true), "soup_day": soup_day, "soup_answered": soup_answered, "hanged_until": hanged_until}
+		"parts": parts.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -795,12 +778,6 @@ func load_dict(d: Dictionary) -> void:
 		prisoners.append({"id": int(p.id), "name": String(p.name), "enemy": String(p.enemy), "health": int(p.health),
 			"interrogations": int(p.interrogations), "acted_day": int(p.acted_day), "escape_mult": float(p.get("escape_mult", 1.0))})
 	intel = int(d.get("intel", 0))
-	corpses.clear()
-	for c: Dictionary in d.get("corpses", []):
-		corpses.append({"id": int(c.id), "enemy": String(c.enemy), "name": String(c.name)})
-	soup_day = int(d.get("soup_day", -1))
-	soup_answered = int(d.get("soup_answered", -1))
-	hanged_until = int(d.get("hanged_until", -1))
 	parts.clear()
 	var saved_parts: Dictionary = d.get("parts", {})
 	for id: String in saved_parts:
@@ -829,88 +806,3 @@ func load_dict(d: Dictionary) -> void:
 		lines.append(String(line))
 	next_id = int(d.get("next_id", 1))
 
-
-# ── 시체 · 급식소의 비밀 (C-013) ──────────────────────────
-
-func corpse_by_id(id: int) -> Dictionary:
-	for c: Dictionary in corpses:
-		if c.id == id:
-			return c
-	return {}
-
-
-## 필드에서 끌고 온 시체 (적 id 목록) → 지하 감옥. 성 근처 영지민 공포 +N / 구
-func receive_corpses(enemy_ids: Array[String]) -> void:
-	if enemy_ids.is_empty():
-		return
-	var r: TerritoryRules = _rules()
-	for enemy_id: String in enemy_ids:
-		var path: String = "res://data/enemies/%s.tres" % enemy_id
-		var enemy_name: String = (load(path) as UnitData).display_name if ResourceLoader.exists(path) else enemy_id
-		corpses.append({"id": next_id, "enemy": enemy_id, "name": enemy_name})
-		next_id += 1
-	var near: Array[Dictionary] = near_castle_people()
-	for p in near:
-		_book().add_fear(p, r.corpse_fear * enemy_ids.size())
-	lines.append("영주님이 시체 %d구를 끌고 오셨습니다. 지하 감옥에 눕혀 두었습니다. 성 근처 영지민 %d명이 밤새 문을 걸어 잠갔습니다. (공포 +%d)" %
-		[enemy_ids.size(), near.size(), r.corpse_fear * enemy_ids.size()])
-
-
-## 성 근처에 사는 영지민 (성 움막 · 성문에서 corpse_fear_radius 칸 안 집)
-func near_castle_people() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var gate := Vector2(t.logistics.door(Logistics.CASTLE))
-	return _book().people.filter(func(p: Dictionary) -> bool:
-		return int(p.home) == 0 or Vector2(t.logistics.door(int(p.home))).distance_to(gate) <= _rules().corpse_fear_radius)
-
-
-## 시체 1구 → 피 (피 짜내기). 결과 문장
-func render_corpse(id: int) -> String:
-	var c: Dictionary = corpse_by_id(id)
-	if c.is_empty():
-		return "시체가 없음"
-	corpses.erase(c)
-	var before: int = _terr().blood
-	_terr().gain("blood", _rules().corpse_blood)
-	var got: int = _terr().blood - before
-	var text: String = "%s 시체에서 피를 짜냈습니다. (피 +%d) 마지막 한 방울까지. 낭비는 죄입니다." % [c.name, got]
-	lines.append(text)
-	return text
-
-
-## 아침 06:00: 음식이 오늘 먹을 만큼 없으면 세바스가 묻는다 (하루 한 번)
-func check_soup() -> void:
-	var t: TerritoryLogic = _terr()
-	if soup_answered != t.day and t.food < t.food_need() and not _book().people.is_empty():
-		soup_day = t.day
-
-
-## 지금 답을 기다리는가
-func soup_pending() -> bool:
-	return soup_day == _terr().day and soup_answered != _terr().day
-
-
-## 급식소의 비밀에 답함: yes → 식량 +N, 아는 영지민(급식소 주인 + 무작위) 공포 +N · 기분 −15. 결과 문장
-func answer_soup(yes: bool) -> String:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = _rules()
-	soup_answered = t.day
-	if not yes:
-		var no_text: String = "세바스: \"그럼 오늘은 다들 허리띠를 졸라매겠군요.\" (음식이 모자랍니다)"
-		lines.append(no_text)
-		return no_text
-	t.kitchen.add_dish(t.kitchen.dish_home(), "soup", r.soup_food)  # 수상한 국 N인분 (C-024)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = t.day * 4241 + 7
-	var knowers: Array[Dictionary] = []
-	for p in _book().people:
-		var cook: bool = p.job == "owner" and int(p.work) != 0 and String(t.by_uid(int(p.work)).get("id", "")) == "canteen"
-		if cook or rng.randf() < r.soup_know_chance:
-			knowers.append(p)
-			_book().add_fear(p, r.soup_fear)
-			_book().add_memory(p, "soup_secret")
-			_book().write_log(p, "soup_secret")
-	var text: String = "오늘 아침 국에서 손가락이 나왔다. 아무도 묻지 않았다. (수상한 국 +%d인분, 알아챈 영지민 %d명 공포 +%d · 기분 %d)" % [
-		r.soup_food, knowers.size(), r.soup_fear, int(r.mood_values.get("soup_secret", -15))]
-	lines.append(text)
-	return text

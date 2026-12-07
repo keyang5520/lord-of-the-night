@@ -26,7 +26,7 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
-	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠",
+	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "slept_rough": "바닥에서 잠",
 	"baby": "아이가 태어남",
 	"big_rat": "쥐가 크다", "organ": "오르간 소리", "noble_taste": "귀족의 맛", "garlic_gone": "마늘 수프가 사라짐"}
 
@@ -446,7 +446,7 @@ func free_gatherers(phase: String = "") -> Array[Dictionary]:
 ## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 피로 (80↑ · 쓰러짐 · 쓰러진 다음 날 오전이면 못 함)
 func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
-	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_injured(p) and not is_sick(p)
+	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p)
 
 
 ## 날생선 · 날고기로 배탈 (C-024): sick_until (날 × 10000 + 분)까지 일 못 함
@@ -476,18 +476,6 @@ func can_rest_work(p: Dictionary, phase: String = "") -> bool:
 		if t != null and int(p.get("late_day", -1)) == t.day and t.minute < r.collapse_late_hours * 60:
 			return false
 	return true
-
-## 구울에게 물려 다침 (C-013): injured_until 날 전까지 일 못 함
-func is_injured(p: Dictionary) -> bool:
-	var t: TerritoryLogic = _terr()
-	return t != null and t.day < int(p.get("injured_until", 0))
-
-
-## 헌혈하고 창백한가 (그림, C-013)
-func is_pale(p: Dictionary) -> bool:
-	var t: TerritoryLogic = _terr()
-	return t != null and t.day <= int(p.get("pale_until", -1))
-
 
 ## 건물 산출에 곱하는 칸 영지민 효율 (칸에 앉은 사람이 없으면 1.0)
 func labor_mult(uid: int, phase: String = "day") -> float:
@@ -722,8 +710,6 @@ func work_center(p: Dictionary) -> Vector2:
 
 ## 지금 하는 일 (상태창·지도)
 func activity(p: Dictionary) -> String:
-	if is_injured(p):
-		return "다쳐서 누워 있음 (구울에게 물림, %d일까지)" % (int(p.injured_until) - 1)
 	if p.get("down", false):
 		return "쓰러져 자는 중 (내일 오전 일 못 함)"
 	if int(p.fatigue) >= _rules().rest_stop:
@@ -796,7 +782,6 @@ func donate(slots: int) -> Dictionary:
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
-		p.pale_until = t.day + r.pale_days
 		count += 1
 		if has_trait(p, "worshipper"):
 			add_memory(p, "worship_donated")
@@ -948,23 +933,10 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 		g.fed = i < fed_count
 		g.hungry_days = 0 if g.fed else g.hungry_days + 1
 	for g in ghouls.duplicate():
-		if not g.fed and not people.is_empty() and _terr().count_on("ghoul_pen") == 0 and _rng().randf() < r.ghoul_bite_chance:
-			_ghoul_bite(g, report)  # 굶주린 구울 사건 (C-013)
 		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0 and not g.get("rampage", false):  # 구울 우리가 있으면 안 날뜀 (C-011)
 			g.rampage = true  # 다음 날 낮 전투 사건 「날뛰는 구울」 (C-017): 영주가 가서 말려야 함
 			report.append("굶주린 구울 %s의 눈이 뒤집혔습니다. 내일 낮에 날뛸 겁니다." % g.name)
 
-
-## 굶주린 구울이 영지민 하나를 물어뜯음: 그 영지민 N일 못 일함, 전체 공포 +N, 기분 −5 (C-013)
-func _ghoul_bite(g: Dictionary, report: Array[String]) -> void:
-	var r: TerritoryRules = _rules()
-	var victim: Dictionary = people[_rng().randi_range(0, people.size() - 1)]
-	victim.injured_until = _terr().day + 1 + r.ghoul_bite_injury_days
-	_write_log(victim, "ghoul_bite")
-	add_fear_all(r.ghoul_bite_fear)
-	add_memory_all("ghoul_bite")
-	report.append("구울 %s %s의 팔을 조금 먹었다. %s '조금'이라는 데 감사했다. (%d일 못 일함, 영지민 공포 +%d)" %
-		[BattleTypes.josa(String(g.name), "이", "가"), victim.name, BattleTypes.josa(String(victim.name), "은", "는"), r.ghoul_bite_injury_days, r.ghoul_bite_fear])
 
 
 # ── 저장 ──────────────────────────────────────────────
@@ -1089,7 +1061,7 @@ func fatigue_hour(h: int) -> void:
 		var shift: String = String(p.get("shift", "day"))
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
 		var asleep: bool = false
-		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and not is_injured(p) and int(p.fatigue) < r.rest_stop:
+		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
 			if not t.life.charmed(p) and not t.life.evening():  # 눈빛 받은 사람 · 모닥불 시간엔 안 지침 (C-031)
 				p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:

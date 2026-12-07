@@ -1,6 +1,0 @@
-[gd_resource type="Resource" script_class="GoreRules" format=3]
-
-[ext_resource type="Script" path="res://scripts/fx/gore_rules.gd" id="1_g"]
-
-[resource]
-script = ExtResource("1_g")

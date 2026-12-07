@@ -29,9 +29,6 @@ var _order_box: HBoxContainer
 var _prompt_label: Label
 var _menu: HFlowContainer
 var _log: RichTextLabel
-## 연출 (C-013): 화면 효과(갈증·번쩍) · 피 튀김 층
-var _screen_fx: ScreenFx
-var _fx: BattleFx
 
 
 func _ready() -> void:
@@ -47,9 +44,6 @@ func _ready() -> void:
 	_logic.message.connect(_add_log)
 	_logic.changed.connect(_refresh)
 	_build_ui()
-	_logic.struck.connect(func(unit: BattleUnit, _damage: int, crit: bool) -> void: _fx.on_struck(_view_for(unit.team, unit.slot), unit, crit))
-	_logic.fell.connect(func(unit: BattleUnit) -> void: _fx.on_fell(_view_for(unit.team, unit.slot), unit))
-	_logic.hp_paid.connect(func(unit: BattleUnit, amount: int) -> void: _fx.on_hp_paid(_view_for(unit.team, unit.slot), amount))
 	_next_side()
 
 
@@ -385,9 +379,6 @@ func _go_to_select() -> void:
 # ── 화면 갱신 ─────────────────────────────────────────
 
 func _refresh() -> void:
-	var lord: BattleUnit = _logic.get_lord()
-	if lord != null and _screen_fx != null:
-		_screen_fx.thirst_ratio = float(lord.hp) / maxf(lord.data.max_hp, 1)
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.intent_text = ""
@@ -549,14 +540,6 @@ func _build_ui() -> void:
 	_log.scroll_following = true
 	_log.add_theme_font_size_override("normal_font_size", 13)
 	bottom.add_child(_log)
-	# 연출 층: 피 튀김(맨 위, 클릭 통과) + 화면 효과 (갈증 가장자리 · 치명타 번쩍)
-	_screen_fx = ScreenFx.new("battle")
-	add_child(_screen_fx)
-	_fx = BattleFx.new()
-	_fx.scene = self
-	_fx.shake_target = margin
-	_fx.screen_fx = _screen_fx
-	add_child(_fx)
 
 
 func _make_column(team: BattleUnit.Team, slots: Array, title: String) -> VBoxContainer:

@@ -29,25 +29,6 @@ var territory_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
 var field_region_chosen: bool = false
 
-## 설정 (user://settings.cfg, 런 저장과 따로): 「피 연출」 켬/끔 (C-013, 끄면 핏자국·피 튀김이 회색 먼지)
-const SETTINGS_PATH: String = "user://settings.cfg"
-var gore: bool = true
-
-
-func _ready() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		gore = bool(cfg.get_value("display", "gore", true))
-
-
-func set_gore(on: bool) -> void:
-	gore = on
-	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS_PATH)
-	cfg.set_value("display", "gore", on)
-	cfg.save(SETTINGS_PATH)
-
-
 # ── 런 ────────────────────────────────────────────────
 
 func start_new_run(plan_path: String = FIELD_PLAN) -> void:

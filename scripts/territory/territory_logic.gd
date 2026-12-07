@@ -1527,7 +1527,6 @@ func start_day() -> Array[String]:
 		lines.append("북서쪽 늪의 안개가 옅어졌습니다. 늙은 마녀의 집으로 가는 판자 길이 보입니다.")
 		if companions.has("hunter"):
 			lines.append("(임시) 리라: 영지 북서쪽 보라 늪에 늙은 마녀가 산대요. 등불이 켜져 있으면 손님을 받는다나.")
-	castle.check_soup()  # 식량이 모자란 날: 세바스가 "시체로 국을?" (C-013)
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")
@@ -2823,8 +2822,7 @@ func fail_battle_event() -> Array[String]:
 		"rampage":
 			var mad: Array = book.ghouls.filter(func(g: Dictionary) -> bool: return g.get("rampage", false))
 			if not mad.is_empty() and not book.people.is_empty():
-				book._ghoul_bite(mad[0], lines)
-				book.add_fear_all(maxi(rules.rampage_fail_fear - rules.ghoul_bite_fear, 0))
+				book.add_fear_all(rules.rampage_fail_fear)
 			for g in mad:
 				g.rampage = false
 			lines.append("아무도 구울을 말리지 않았다.")
