@@ -312,7 +312,7 @@ func _rebuild() -> void:
 ## 한 칸의 땅 → 길찾기 (못 지나감 · 숲·바위는 2배 느림)
 func _set_ground(c: Vector2i, map_ch: String, t: TerritoryLogic) -> void:
 	var g: String = map_ch
-	if (g == "F" or g == "R") and (t.cleared.has("%d,%d" % [c.x, c.y]) or t.depleted.has("%d,%d" % [c.x, c.y])):
+	if (g == "F" or g == "R") and t.cleared.has("%d,%d" % [c.x, c.y]):
 		g = "."
 	_astar.set_point_solid(c, g in SOLID)
 	_astar.set_point_weight_scale(c, 2.0 if g == "F" or g == "R" else 1.0)
@@ -951,14 +951,17 @@ func _do_mine(a: Dictionary) -> void:
 	_clear_task(a)
 
 
-## 한 칸 캐기를 끝냄: 그 칸에 더미 (숲 나무 3 · 바위 돌 5 + 철 20% · 약초밭 약초 1 · 버섯 동굴 버섯 1).
-## 숲·바위는 빈 땅이 됨: 개간 주문이면 영원히, 채집 구역이면 regrow_days 뒤 다시 자람. 돌려줌: 나온 것
+## 한 번 캐기를 끝냄: 그 칸에 더미 (숲 나무 3 · 바위 돌 3 + 철 20% · 약초밭 약초 1 · 버섯 동굴 버섯 1).
+## 숲·바위는 남은 양이 줄고, 0이 되면 영원히 빈 땅 (C-025: 다시 안 자람, 그 자리에 지을 수 있음). 돌려줌: 나온 것
 func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var cell: Vector2i = TerritoryLogic.cell_of(key)
 	var g: String = t.ground(cell)
 	var got: Dictionary = (r.mine_yield.get(g, {}) as Dictionary).duplicate()
+	if g == "F" or g == "R":  # 남은 양보다 많이는 안 나옴 (C-025)
+		var res: String = "wood" if g == "F" else "stone"
+		got[res] = mini(int(got.get(res, 0)), t.node_amount(cell))
 	if g == "R" and t.rng.randf() < r.mine_rock_iron_chance:
 		got["iron"] = 1
 	var spot: Vector2i = cell if g in ["F", "R", "H"] else pile_at
@@ -969,13 +972,16 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 		t.blood = mini(t.blood + 2, t.blood_cap())
 		got["blood"] = 2
 	if g == "F" or g == "R":
-		if t.clear_orders.has(key):
-			t.clear_orders.erase(key)
-			t.cleared[key] = true
+		var left: int = t.node_amount(cell) - int(got.get("wood" if g == "F" else "stone", 0))
+		if left > 0:
+			t.node_left[key] = left
 		else:
-			t.depleted[key] = t.day + r.regrow_days
-		refresh_cell(cell)
-		t.mark_ground(cell)
+			t.node_left.erase(key)
+			t.clear_orders.erase(key)
+			t.gather_zones.erase(key)
+			t.cleared[key] = true
+			refresh_cell(cell)
+			t.mark_ground(cell)
 	for res: String in got:
 		t._got["mine:" + res] = int(t._got.get("mine:" + res, 0)) + int(got[res])
 	return got

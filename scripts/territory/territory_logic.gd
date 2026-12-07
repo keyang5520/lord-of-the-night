@@ -140,8 +140,10 @@ var buildings: Array[Dictionary] = []
 var cleared: Dictionary = {}
 ## 개간 주문한 칸 "x,y" (채집 영지민이 가서 캐면 cleared로, C-009)
 var clear_orders: Array[String] = []
-## 채집 구역에서 캐서 빈 땅이 된 숲·바위: "x,y" → 다시 자라는 날
+## 예전 저장의 「다시 자랄 칸」 (C-025부터 안 씀: 읽을 때 빈 땅으로)
 var depleted: Dictionary = {}
+## 숲 · 바위 칸에 남은 양 (C-025): 캔 칸만 "x,y" → 남은 수 (없으면 가득)
+var node_left: Dictionary = {}
 ## 채집 구역으로 정한 칸 "x,y" (정한 순서대로 칸 없는 채집 영지민이 감)
 var gather_zones: Array[String] = []
 ## 고친 폐허 id (day-play.md 9-1)
@@ -288,6 +290,22 @@ func ground(pos: Vector2i) -> String:
 	if not ruin_at(pos).is_empty():
 		return "X"
 	return base_ground(pos)
+
+
+## 숲 · 바위 칸에 처음 있는 양 (C-025): 영주 집에서 가까우면 적게
+func node_max(cell: Vector2i) -> int:
+	var amounts: Array = rules.node_amount.get(map.tile(cell), [])
+	if amounts.is_empty():
+		return 0
+	var near: bool = Vector2(cell).distance_to(castle_center()) <= rules.node_near
+	return int(amounts[0] if near else amounts[-1])
+
+
+## 숲 · 바위 칸에 남은 양 (다 캐서 빈 땅이면 0)
+func node_amount(cell: Vector2i) -> int:
+	if base_ground(cell) not in ["F", "R"]:
+		return 0
+	return int(node_left.get(_key(cell), node_max(cell)))
 
 
 ## 건물·폐허를 빼고 본 땅 (개간·캐서 빈 땅이 된 숲·바위는 "."). 지도 그리기·길찾기용 (빠름)
@@ -1438,12 +1456,6 @@ func start_day() -> Array[String]:
 		lines.append_array(night_work())
 	_acc.clear()
 	_got.clear()
-	# 채집 구역의 숲·바위가 다시 자람 (C-009)
-	for key: String in depleted.keys():
-		if day >= int(depleted[key]):
-			depleted.erase(key)
-			logistics.refresh_cell(cell_of(key))
-			mark_ground(cell_of(key))
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과) · 7일 된 아이가 어른으로
 	lines.append_array(castle.take_lines())
 	lines.append_array(book.grow_children())
@@ -1505,7 +1517,7 @@ func to_dict() -> Dictionary:
 			list[-1]["build_min"] = build_minutes(b)
 	return {
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
-		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "depleted": depleted.duplicate(), "minute": minute,
+		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "bush_ripe_day": bush_ripe_day.duplicate(),
@@ -1565,8 +1577,10 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.cleared[String(key)] = true
 	for key in d.get("clear_orders", []):
 		t.clear_orders.append(String(key))
-	for key: String in d.get("depleted", {}):
-		t.depleted[key] = int(d.depleted[key])
+	for key: String in d.get("depleted", {}):  # C-025: 다시 자랄 예정이던 칸은 빈 땅으로
+		t.cleared[key] = true
+	for key: String in d.get("node_left", {}):
+		t.node_left[key] = int(d.node_left[key])
 	t.items.clear()
 	for key: String in d.get("items", {}):
 		t.items[key] = int(d.items[key])

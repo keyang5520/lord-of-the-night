@@ -152,6 +152,7 @@ func _test_start() -> void:
 
 func _test_clear() -> void:
 	var t := _flat()
+	t.rules.node_amount = {"F": [3, 3], "R": [3, 3]}  # 한 번 캐면 다 캠 (남은 양은 아래 C-025 줄에서)
 	t.map.rows[0] = "FR" + t.map.rows[0].substr(2)
 	var gold: int = t.gold
 	_check(t.clear(Vector2i(0, 0)) == "" and t.gold == gold and t.wood == 40 and t.clear_orders == ["0,0"], "숲 개간 주문: 금화 없음, 아직 나무 그대로 (C-009)")
@@ -159,8 +160,8 @@ func _test_clear() -> void:
 	_check(t.clear(Vector2i(2, 0)) != "", "빈 땅은 개간 불가")
 	_hours(t, 5)
 	_check(t.ground(Vector2i(0, 0)) == "." and t.ground(Vector2i(1, 0)) == "." and t.clear_orders.is_empty() and t.cleared.has("0,0"),
-		"일꾼이 캐면 영원히 빈 땅 (숲 60분 · 바위 90분)")
-	_check(t.wood == 43 and t.stone == 45, "캔 나무 3 · 돌 5는 더미 → 일꾼이 성 지하 창고로 나름 (나무 %d 돌 %d)" % [t.wood, t.stone])
+		"일꾼이 다 캐면 영원히 빈 땅 (숲 40분 · 바위 60분)")
+	_check(t.wood == 43 and t.stone == 43, "캔 나무 3 · 돌 3은 더미 → 일꾼이 성 지하 창고로 나름 (나무 %d 돌 %d)" % [t.wood, t.stone])
 	_check(t.logistics.piles.all(func(p: Dictionary) -> bool: return p.res == "iron"), "땅에 남은 더미 없음 (철은 20%%라 남을 수도)")
 	t.map.rows[0] = "..F" + t.map.rows[0].substr(3)
 	_check(t.clear(Vector2i(2, 0)) == "" and t.clear(Vector2i(2, 0)) == "" and t.clear_orders.is_empty(), "같은 칸을 다시 누르면 개간 취소")
@@ -178,6 +179,20 @@ func _test_clear() -> void:
 	got = t.clear_box(box, "F")
 	_check(got.removed == 3 and t.clear_orders.size() == 3, "다 주문된 네모를 다시 드래그 = 취소 (바위 주문은 남음)")
 	_check(t.clear_box(Rect2i(5, 5, 2, 2), "F") == {"added": 0, "removed": 0}, "숲 없는 네모 = 아무것도 안 함")
+	# C-025: 칸마다 남은 양 (영주 집 28칸 안 숲 9 · 바위 12), 한 번 캐면 3씩, 0이면 빈 땅 → 그 자리에 지을 수 있음
+	var n := _flat()
+	_rich(n)
+	n.map.rows[0] = "F" + n.map.rows[0].substr(1)
+	var tree := Vector2i(0, 0)
+	_check(n.node_amount(tree) == 9 and n.node_max(tree) == 9, "가까운 숲 칸: 나무 9/9")
+	n.logistics.mine_cell("0,0", tree)
+	_check(n.node_amount(tree) == 6 and n.ground(tree) == "F", "한 번 캐면 나무 3 → 6/9 남음, 아직 숲")
+	n.logistics.mine_cell("0,0", tree)
+	n.logistics.mine_cell("0,0", tree)
+	_check(n.node_amount(tree) == 0 and n.ground(tree) == "." and n.cleared.has("0,0"), "세 번 캐면 빈 땅 (다시 안 자람)")
+	_check(n.place_block_reason("hovel", tree) == "", "다 캔 자리에 움막을 지을 수 있음")
+	var copy := TerritoryLogic.from_dict(n.map, n.rules, {"depleted": {"1,1": 5}})
+	_check(copy.cleared.has("1,1"), "예전 저장의 「다시 자랄 칸」은 빈 땅으로")
 
 
 func _test_build() -> void:
@@ -721,12 +736,12 @@ func _test_gather() -> void:
 	var wood: int = t.wood
 	var stone: int = t.stone
 	t.advance_day()
-	_check(t.wood == wood + 3 and t.stone == stone + 5, "숲 60분 → 나무 3 · 바위 90분 → 돌 5, 채집 영지민이 성으로 나름 (나무 +%d 돌 +%d)" % [t.wood - wood, t.stone - stone])
-	_check(t.ground(Vector2i(0, 0)) == "." and t.depleted.get("0,0") == t.day - 1 + t.rules.regrow_days, "캔 숲은 빈 땅 → 10일 뒤 다시 자람")
+	_check(t.wood >= wood + 3 and t.stone >= stone + 3, "숲 40분 → 나무 3 · 바위 60분 → 돌 3, 채집 영지민이 성으로 나름 (나무 +%d 돌 +%d)" % [t.wood - wood, t.stone - stone])
+	_check(t.node_amount(Vector2i(0, 0)) < t.node_max(Vector2i(0, 0)), "채집 구역 숲도 남은 양이 줄어듦 (C-025, %d/%d)" % [t.node_amount(Vector2i(0, 0)), t.node_max(Vector2i(0, 0))])
 	_check(int(t.items.get("herb", 0)) >= 1 and int(t.items.get("mushroom", 0)) >= 1, "약초밭·버섯 동굴은 줄지 않고 계속 캠 (약초 %d 버섯 %d)" % [t.items.get("herb", 0), t.items.get("mushroom", 0)])
-	for i in t.rules.regrow_days:
+	for i in 10:
 		t.advance_day()
-	_check(t.ground(Vector2i(0, 0)) == "F" or t.depleted.has("0,0"), "10일 뒤 숲이 다시 자람 (그리고 또 캠)")
+	_check(t.ground(Vector2i(0, 0)) == "." and not t.gather_zones.has("0,0"), "다 캔 채집 구역 칸은 빈 땅 · 구역에서 빠짐 (다시 안 자람, C-025)")
 	for p in t.book.people:
 		p.fear = 70
 	t.gather_zones.clear()
@@ -1462,7 +1477,7 @@ func _test_hours() -> void:
 		if l.begins_with("캐기"):
 			gather_line = l
 	var got: int = g2.wood - wood0
-	_check(got == 3 and gather_line.contains("나무 +3"),
+	_check(got >= 3 and gather_line.contains("나무 +%d" % got),
 		"낮 도중 저장 → 불러오기: 캔 숲 한 칸 나무 3이 성으로, 보고는 하루 합 (나무 +%d, %s)" % [got, gather_line])
 	# 어제 이맘때와 비교: 다음 날 06:00은 어제 06:00, 3시간 뒤는 어제 09:00과
 	g2.start_day()
@@ -1770,8 +1785,9 @@ func _test_big_map() -> void:
 	while m.tile(tree) != "F":
 		tree.x += 1
 	t.ground_rebuild = false
-	lg.mine_cell("%d,%d" % [tree.x, tree.y], tree)
-	_check(t.ground(tree) == "." and t.ground_changes.has(tree) and not lg.dirty, "숲을 캐면 그 칸만 고침 (길찾기 전체를 다시 안 만듦)")
+	while t.ground(tree) == "F":
+		lg.mine_cell("%d,%d" % [tree.x, tree.y], tree)
+	_check(t.ground(tree) == "." and t.ground_changes.has(tree) and not lg.dirty, "숲을 다 캐면 그 칸만 고침 (길찾기 전체를 다시 안 만듦)")
 	# 옛 20×20 저장 → 가운데로 옮김
 	var old_map: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var old := TerritoryLogic.new(old_map, t.rules)

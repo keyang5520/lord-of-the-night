@@ -17,6 +17,16 @@ const MAIN := Rect2i(88, 88, 80, 80)
 ## 마녀의 집 가운데 (C-018): 본 분지 가운데(128, 128)에서 약 60칸 북서쪽 · 보라 늪 반경
 const WITCH_AT := Vector2i(85, 85)
 const SWAMP_RADIUS: float = 12.0
+## C-025: 영주 집 가운데 · 마을 터 (숲 · 바위 없음) · 첫 채집 띠 (방향별 덩어리만)
+const LORD := Vector2(127.5, 127.5)
+const CLEAR_RADIUS: float = 14.0
+const BAND_RADIUS: float = 28.0
+const BUSHES: Array[Vector2i] = [Vector2i(112, 124), Vector2i(113, 133), Vector2i(142, 122), Vector2i(128, 112), Vector2i(122, 142), Vector2i(136, 113)]
+## 동남쪽 작은 연못 (물 6×4, 영주 집에서 18~22칸)
+const POND := Rect2i(139, 140, 6, 4)
+## 첫 채집 띠: 북 · 북동 잡목림 3덩어리, 서 · 남서 바위 무더기 2덩어리 (가운데, 반지름)
+const GROVES: Array[Vector2i] = [Vector2i(121, 104), Vector2i(133, 103), Vector2i(145, 110)]
+const ROCK_HEAPS: Array[Vector2i] = [Vector2i(104, 128), Vector2i(108, 144)]
 
 var _g: Array[PackedByteArray] = []
 var _rng := RandomNumberGenerator.new()
@@ -41,6 +51,7 @@ func _init() -> void:
 	_witch_swamp()
 	var home: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	_stamp(home)
+	_village_ring()
 	_border()
 	var m := TerritoryMapData.new()
 	m.id = "home_256"
@@ -158,8 +169,8 @@ func _features() -> void:
 			for dx in range(-1, 3):
 				if _at(p.x + dx, p.y + dy) != "H":
 					_put(p.x + dx, p.y + dy, ".")
-	# 본 분지 과일 덤불 6곳 (C-020: 칸 없는 식량 영지민이 땀, 2일마다 다시 열림), 성에서 15~20칸, 둘레 빈 땅
-	for p: Vector2i in [Vector2i(110, 122), Vector2i(111, 134), Vector2i(146, 120), Vector2i(145, 136), Vector2i(124, 148), Vector2i(134, 108)]:
+	# 본 분지 과일 덤불 6곳 (C-020: 칸 없는 식량 영지민이 땀, 2일마다 다시 열림), C-025: 영주 집에서 13~17칸, 둘레 빈 땅 (동남쪽은 연못)
+	for p: Vector2i in BUSHES:
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
 				_put(p.x + dx, p.y + dy, ".")
@@ -227,6 +238,30 @@ func _stamp(home: TerritoryMapData) -> void:
 	for y in s.y:
 		for x in s.x:
 			_put(HOME_AT.x + x, HOME_AT.y + y, home.rows[y][x])
+
+
+## C-025: 영주 집 둘레 14칸은 숲 · 바위를 비움 (마을 터), 14~28칸은 방향별 덩어리만 (북 · 북동 잡목림 · 서 · 남서 바위), 동남쪽 연못
+func _village_ring() -> void:
+	for y in range(int(LORD.y - BAND_RADIUS) - 1, int(LORD.y + BAND_RADIUS) + 2):
+		for x in range(int(LORD.x - BAND_RADIUS) - 1, int(LORD.x + BAND_RADIUS) + 2):
+			var ch: String = _at(x, y)
+			if (ch == "F" or ch == "R") and Vector2(x, y).distance_to(LORD) <= BAND_RADIUS:
+				_put(x, y, ".")
+	for c: Vector2i in GROVES:
+		_blob(c, 1.8, "F")
+	for c: Vector2i in ROCK_HEAPS:
+		_blob(c, 2.0, "R")
+	for y in range(POND.position.y - 2, POND.end.y + 2):
+		for x in range(POND.position.x - 2, POND.end.x + 2):
+			_put(x, y, "W" if POND.has_point(Vector2i(x, y)) else ".")
+
+
+## 덩어리 하나 (빈 땅에만 놓음: 폐허 · 약초밭 · 덤불을 안 덮음)
+func _blob(c: Vector2i, r: float, ch: String) -> void:
+	for y in range(c.y - 3, c.y + 4):
+		for x in range(c.x - 3, c.x + 4):
+			if Vector2(x, y).distance_to(Vector2(c)) <= r and _at(x, y) == ".":
+				_put(x, y, ch)
 
 
 func _border() -> void:

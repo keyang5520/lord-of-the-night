@@ -24,17 +24,19 @@ extends Resource
 ## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
 @export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "hovel", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
-@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
+@export var carry: Dictionary = {"wood": 3, "stone": 3, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
 @export var carry_default: int = 4
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
 @export var carry_walk_minutes: float = 1.5
 ## 캐기 (채집 영지민이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
-@export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45, "I": 120}
-@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
+## C-025: 숲 40분 → 나무 3 · 바위 60분 → 돌 3 (= 한 짐)
+@export var mine_minutes: Dictionary = {"F": 40, "R": 60, "H": 30, "M": 45, "I": 120}
+@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 3}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
 @export var mine_rock_iron_chance: float = 0.2
-## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
-@export var regrow_days: int = 10
+## 숲 · 바위 칸마다 남은 양 (C-025): 영주 집에서 node_near칸 안 [가까움, 멀리]. 0이 되면 영원히 빈 땅 (다시 안 자람)
+@export var node_amount: Dictionary = {"F": [9, 15], "R": [12, 20]}
+@export var node_near: float = 28.0
 ## 생산 건물: 칸에 앉은 영지민 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
 ## C-024: 낚시터 90 · 사냥막 100 · 농장 60 · 방앗간 (곡식 2 → 밀가루 1) 30 · 훈제막 (고기 1 → 훈제 고기 1) 40
 @export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 100, "farm": 60, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40}

@@ -314,10 +314,11 @@ func _run() -> void:
 	var gather_button: Button = hud._tool_buttons.gather
 	await _click(gather_button.global_position + gather_button.size / 2.0)
 	var forest := Vector2i(-1, -1)
-	for y in 20:
-		for x in 20:
-			if forest.x < 0 and scene._t.ground(_o + Vector2i(x, y)) == "F":
+	for y in range(2, 18):  # C-025: 영주 집 둘레 14칸엔 숲이 없음 → 빈 땅 한 칸에 숲을 심어 둠
+		for x in range(2, 18):
+			if forest.x < 0 and scene._t.ground(_o + Vector2i(x, y)) == "." and scene._t.building_at(_o + Vector2i(x, y)).is_empty():
 				forest = Vector2i(x, y)
+	_plant(scene._t, [_o + forest])
 	await _click(_cell(grid, (Vector2(forest) + Vector2(0.5, 0.5))))
 	_check(scene._t.gather_zones.size() == 1, "「채집 구역」 → 숲 클릭 → 채집 구역 1곳")
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
@@ -761,6 +762,15 @@ func _test_witch_hut(scene: Control) -> void:
 	scene._speed = 0
 
 
+## 시험용: 빈 땅 칸들에 숲을 심음 (지도 글자를 바꾸고 길찾기 · 그림을 다시)
+func _plant(t: TerritoryLogic, cells: Array) -> void:
+	for c: Vector2i in cells:
+		var row: String = t.map.rows[c.y]
+		t.map.rows[c.y] = row.substr(0, c.x) + "F" + row.substr(c.x + 1)
+	t.logistics.dirty = true
+	t.ground_rebuild = true
+
+
 ## C-021 ④: 도구 바 「벌목」 → 지도 왼쪽 드래그 → 네모 안의 숲이 한꺼번에 주문 · 다시 드래그 = 취소
 func _test_fell(scene: Control) -> void:
 	print("[C-021 벌목 드래그]")
@@ -769,6 +779,15 @@ func _test_fell(scene: Control) -> void:
 	var t: TerritoryLogic = scene._t
 	var mid: Vector2i = grid.screen_to_cell(grid.size / 2.0)
 	var corner: Vector2i = Vector2i(-1, -1)
+	for r in range(0, 12):  # C-025: 마을 터엔 숲이 없음 → 빈 2×2에 숲을 심어 둠
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c: Vector2i = mid + Vector2i(dx, dy)
+				var cells: Array[Vector2i] = [c, c + Vector2i(1, 0), c + Vector2i(0, 1), c + Vector2i(1, 1)]
+				if corner.x < 0 and cells.all(func(q: Vector2i) -> bool: return t.ground(q) == "." and t.building_at(q).is_empty()):
+					corner = c
+					_plant(t, cells)
+	corner = Vector2i(-1, -1)
 	for r in range(0, 12):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):

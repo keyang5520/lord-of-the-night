@@ -435,7 +435,12 @@ func _finish_box(rect: Rect2i) -> void:
 	var what: String = "벌목" if _clear_kind == "F" else "채석"
 	var r: Dictionary = _t.clear_box(rect, _clear_kind)
 	if int(r.added) > 0:
-		_prompt.text = "%s 주문 %d칸: 채집 영지민이 가서 캡니다 (모두 %d곳 대기)" % [what, r.added, _t.clear_orders.size()]
+		var total: int = 0
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				if _t.ground(Vector2i(x, y)) == _clear_kind:
+					total += _t.node_amount(Vector2i(x, y))
+		_prompt.text = "%s 주문 %d칸: 채집 영지민이 가서 캡니다 (%s 합계 약 %d · 모두 %d곳 대기)" % [what, r.added, "나무" if _clear_kind == "F" else "돌", total, _t.clear_orders.size()]
 		_log("%s 주문 %d칸" % [what, r.added])
 	elif int(r.removed) > 0:
 		_prompt.text = "%s 주문 %d칸 취소" % [what, r.removed]
@@ -548,7 +553,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 					"X":
 						_prompt.text = "옛 마을의 폐허예요. 싸게 수리하거나, 건축 영지민을 보내 잔해를 뒤질 수 있어요."
 					"F", "R":
-						_prompt.text = "숲·바위는 「벌목」·「채석」으로 치우거나(숲 나무 +3, 바위 돌 +5) 「채집 구역」으로 매일 나무·돌을 얻을 수 있어요."
+						var forest: bool = _t.ground(cell) == "F"
+						_prompt.text = "%s · %s %d/%d 남음 — 「%s」으로 캐면 한 번에 %s 3, 다 캐면 빈 땅이 되어 건물을 지을 수 있어요 (다시 안 자람)." % [
+							"숲" if forest else "바위", "나무" if forest else "돌", _t.node_amount(cell), _t.node_max(cell), "벌목" if forest else "채석", "나무" if forest else "돌"]
 					"H", "M":
 						_prompt.text = "약초밭·버섯 동굴은 「채집 구역」으로 정하면 채집 영지민이 매일 캐 와요."
 					_:
@@ -3184,8 +3191,11 @@ class GridView extends Control:
 			for x in range(maxi(view.position.x, 0), mini(view.end.x, map_size.x)):
 				var ch: String = t.base_ground(Vector2i(x, y))
 				if ch == "F" or ch == "R" or ch == "I":
+					var shrink: float = 1.0
+					if ch != "I" and t.node_left.has("%d,%d" % [x, y]):  # 캐는 중: 남은 양만큼 (그루터기 → 빈 땅, C-025)
+						shrink = 0.45 + 0.55 * float(t.node_amount(Vector2i(x, y))) / maxf(t.node_max(Vector2i(x, y)), 1.0)
 					items.append({"key": MapGrid.sort_key(y + 1, x), "kind": "object", "pos": Vector2(x, y), "size": Vector2.ONE, "cell": Vector2i(-1, -1),
-						"tex": PixelArt.td_object("rock" if ch != "F" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree")), "vein": ch == "I"})
+						"tex": PixelArt.td_object("rock" if ch != "F" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree")), "vein": ch == "I", "shrink": shrink})
 		var castle: Rect2i = t.map.castle_rect()
 		items.append({"key": MapGrid.sort_key(castle.end.y, castle.position.x), "kind": "castle", "pos": Vector2(castle.position), "size": Vector2(castle.size),
 			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building("castle"), "fallback": Color(0.35, 0.18, 0.4)})
@@ -3307,7 +3317,7 @@ class GridView extends Control:
 			var foot: Rect2 = cell_rect(it.pos, it.size)
 			return Rect2(foot.position - Vector2(0, zoom_px * 0.5), foot.size + Vector2(0, zoom_px * 0.5))
 		if String(it.kind) == "object":
-			var size_px: Vector2 = Vector2(tex.get_size()) * art_scale()
+			var size_px: Vector2 = Vector2(tex.get_size()) * art_scale() * float(it.get("shrink", 1.0))  # 캐는 중인 칸은 작아짐 (C-025)
 			var center: Vector2 = cell_center(it.pos)
 			return Rect2(Vector2(center.x - size_px.x / 2.0, center.y + zoom_px * 0.4 - size_px.y), size_px)
 		return sprite_rect(tex, it.pos, it.size)
