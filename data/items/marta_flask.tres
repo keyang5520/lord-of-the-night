@@ -6,7 +6,7 @@
 script = ExtResource("1_bs3vx")
 id = "marta_flask"
 display_name = "마르타 특제 화염병"
-description = "영지민 급식소 + 마르타 (고기 1 + 자재 1)"
+description = "식당 + 마르타 (고기 1 + 자재 1)"
 use_in = PackedStringArray("battle")
 effect = "damage_fire"
 value = 25

@@ -11,11 +11,11 @@ cost_wood = 15
 talent_slot = true
 fit_job = "hunter"
 fit_companion = "리라"
-effect_text = "하루 식량 +10. 가죽 +1"
+effect_text = "고기 1 / 100분. 가죽 10% (C-024)"
 proto = true
 category = "food"
 slots_food = 1
-tooltip = PackedStringArray("식량 칸 1명: 50분 → 식량 1", "가죽 10%")
+tooltip = PackedStringArray("식량 칸 1명: 100분 → 고기 1", "가죽 10%", "고기는 식재창고 밖에선 1일이면 상함")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3

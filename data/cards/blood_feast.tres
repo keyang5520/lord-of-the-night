@@ -9,4 +9,4 @@ display_name = "피의 연회"
 grade = 2
 tags = PackedStringArray("blood", "kin")
 role = "제작"
-effect_text = "영지민 급식소 대성공 확률 2배. 특별 만찬 때 피 +10"
+effect_text = "식당 대성공 확률 2배. 특별 만찬 때 피 +10"

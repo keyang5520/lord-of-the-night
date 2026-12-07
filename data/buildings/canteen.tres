@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cy8md")
 id = "canteen"
-display_name = "영지민 급식소"
+display_name = "식당"
 size = Vector2i(3, 3)
 cost_gold = 10
 cost_wood = 20
@@ -13,14 +13,14 @@ cost_stone = 10
 talent_slot = true
 fit_job = "cook"
 fit_companion = "마르타"
-effect_text = "식량을 영지민에게 배분. 반경 8칸 집 기분 +5"
+effect_text = "요리사(주인)가 재료로 음식을 조리 (1레벨 귀리죽 · 구운 생선 · 고기 구이, 2레벨 빵 · 생선 스튜 · 훈제 고기 요리). 배고픈 영지민이 와서 먹음. 반경 8칸 집 기분 +5"
 proto = true
 category = "food"
 storage = {
-"food": [60, 120, 200]
+"dish": [60, 120, 200]
 }
 slots_owner = 1
-tooltip = PackedStringArray("식량 보관 60 / 120 / 200", "반경 8칸 집 기분 +5", "효율이 높으면 영지민 식량을 아낌 (최대 20%)")
+tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분", "레벨 = 메뉴 단계 (2레벨: 빵 · 스튜 · 훈제)", "반경 8칸 집 기분 +5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 2,

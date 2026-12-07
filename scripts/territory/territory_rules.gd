@@ -19,12 +19,12 @@ extends Resource
 @export var start_items: Dictionary = {}
 
 @export_group("운반·보관 (logistics.md, C-009)")
-## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 영지민 급식소 — 그 전엔 땅에 쌓임)
+## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 식당 — 그 전엔 땅에 쌓임)
 @export var cellar_storage: Dictionary = {}
 ## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
 @export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "hovel", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
-@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "food": 4, "plank": 2, "brick": 2}
+@export var carry: Dictionary = {"wood": 2, "stone": 2, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
 @export var carry_default: int = 4
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
@@ -36,20 +36,22 @@ extends Resource
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10
 ## 생산 건물: 칸에 앉은 영지민 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
-@export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 50, "farm": 40, "fishing_hut": 60, "garden": 195}
-@export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "food", "farm": "food", "fishing_hut": "food", "garden": "food"}
+## C-024: 낚시터 90 · 사냥막 100 · 농장 60 · 방앗간 (곡식 2 → 밀가루 1) 30 · 훈제막 (고기 1 → 훈제 고기 1) 40
+@export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 100, "farm": 60, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40}
+@export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "meat", "farm": "grain", "fishing_hut": "fish", "garden": "grain", "mill": "flour", "smokehouse": "smoked"}
 ## 가공 (C-021): 작업 1번에 드는 원료. 칸 영지민이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
-@export var produce_input: Dictionary = {"lumber_yard": {"wood": 2}, "quarry": {"stone": 2}}
+@export var produce_input: Dictionary = {"lumber_yard": {"wood": 2}, "quarry": {"stone": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1}}
 @export var fetch_batches: int = 2
-## 텃밭 (buildings.md 2장, C-020): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 4.
+## 텃밭 (buildings.md 2장, C-020 · C-024): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 = 씨 뿌릴 때 앉은 사람 수 × garden_yield_per_worker.
 ## produce_minutes의 텃밭 195분은 하루 산출 예상 · 밤 근무용 평균 ((30 + 720 + 30) ÷ 4)
 @export var garden_sow: int = 30
 @export var garden_grow: int = 720
 @export var garden_harvest: int = 30
-@export var garden_yield: int = 4
+@export var garden_yield_per_worker: int = 5
 @export var garden_well_bonus: float = 0.2
-## 과일 덤불 (지도 Y, C-020): 칸 없는 식량 영지민이 20분 따면 과일 1 → 영지민 급식소로. 2일마다 다시 열림
+## 과일 덤불 (지도 Y, C-020 · C-024): 칸 없는 식량 영지민이 20분 따면 과일 3 → 식재창고로. 2일마다 다시 열림
 @export var bush_pick_minutes: int = 20
+@export var bush_fruit: int = 3
 @export var bush_regrow_days: int = 2
 ## 작업 1번마다 덤 (사냥막 가죽 10%. C-021: 철은 이제 바위 채석에서만)
 @export var produce_extra: Dictionary = {"hunting_lodge": ["hide", 0.1]}
@@ -57,7 +59,7 @@ extends Resource
 @export var output_slots: int = 10
 
 @export_group("땅")
-## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 영지민 급식소 효율 +10%
+## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
 @export var well_canteen_bonus: float = 0.1
@@ -93,7 +95,7 @@ extends Resource
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
-## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 영지민 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
 @export var canteen_radius: float = 8.0
@@ -146,7 +148,7 @@ extends Resource
 ## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 @export var squeeze_fear: int = 2
-## 혈액량 회복 하루 +10 (영지민 급식소에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
+## 혈액량 회복 하루 +10 (식당에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
 @export var blood_regen_canteen: int = 15
 @export var blood_regen_trait: int = 5
@@ -238,7 +240,7 @@ extends Resource
 ## 피 상한 (C-022): 영주 집이 보관, 영주 집 레벨(= 영지 단계)마다 100 → 1단계 100 · 2단계 200 · 3단계 300
 @export var blood_cap_per_level: int = 100
 ## 고기 1 → 식량 3 (귀환 시)
-@export var food_per_meat: int = 3
+@export var food_per_meat: int = 3  # C-024: 밤 전리품 고기 1 → 고기 재료 3
 
 @export_group("업그레이드·채집 (day-play.md 3장)")
 ## 업그레이드 비용 배율 (건설비 ×): 2레벨 1.5, 3레벨 2.5. 3레벨은 영지 2단계부터
@@ -327,8 +329,8 @@ extends Resource
 @export var ghoul_bite_chance: float = 0.2
 @export var ghoul_bite_injury_days: int = 2
 @export var ghoul_bite_fear: int = 5
-## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 영지민 공포 +N · 기분 −15 (영지민 급식소 주인은 알고, 나머지는 이 확률로 앎)
-@export var soup_food: int = 20
+## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 영지민 공포 +N · 기분 −15 (식당 주인은 알고, 나머지는 이 확률로 앎)
+@export var soup_food: int = 40
 @export var soup_fear: int = 10
 @export var soup_know_chance: float = 0.1
 ## 헌혈한 영지민이 창백하게 그려지는 날 수
@@ -354,7 +356,7 @@ extends Resource
 @export var inspection_day: int = 3
 @export var inspection_minute: int = 720
 @export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "garden", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "storehouse"])
+	"well", "lumber_yard", "quarry", "storehouse", "pantry"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
 ## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 가공 시작: 판자 · 벽돌, C-021)
@@ -428,20 +430,53 @@ extends Resource
 ## 현장에 붙은 사람 수 → 걸리는 시간 배율 (1명 1 · 2명 ×0.7 · 3명 ×0.5). 현장마다 최대 이만큼
 @export var crew_time: PackedFloat32Array = PackedFloat32Array([1.0, 0.7, 0.5])
 
-@export_group("식사와 식단 (residents.md 7-3, C-020)")
-## 끼니 시각 (06:00부터 분): 07:00 · 18:00. 한 끼 = 하루 식량의 절반
-@export var meal_minutes: PackedInt32Array = PackedInt32Array([60, 720])
-## 포만감: 영지민 급식소에서 먹으면 +30, 급식소가 없거나 멈췄으면 성 지하 창고의 찬 음식 +15 (기분 −3 「식은 빵」)
-@export var meal_satiety: int = 30
-@export var meal_cold_satiety: int = 15
-## 식단: 그 끼니에 나간 식량 종류 2종 = 기분 +3 「먹을 만함」, 3종↑ = 포만감 +10 더 · 기분 +6 「잔칫상」
-@export var feast_kinds: int = 3
-@export var feast_satiety: int = 10
+@export_group("식당과 조리 (residents.md 7-3, C-024)")
+## 배고프면 알아서: 포만감이 이 값 아래면 하던 일을 마치고 먹으러 감 (먹는 데 N분 + 걷기)
+@export var eat_below: int = 50
+@export var eat_minutes: int = 20
+## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
+@export var new_arrival_satiety: int = 50
 ## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
 @export var satiety_awake_hour: int = 2
 @export var satiety_sleep_hour: int = 1
-## 건물 → 만드는 식량 종류 (곡식 · 과일 · 생선 · 고기). 밤 전리품 고기는 고기, 시작 식량은 곡식 (세바스가 실어 온 빵)
-@export var food_kind_of: Dictionary = {"hunting_lodge": "meat", "farm": "grain", "garden": "grain", "fishing_hut": "fish", "fruit_bush": "fruit"}
+## 재료 (식재창고 · 창고 · 땅). 이름
+@export var ingredient_names: Dictionary = {"grain": "곡식", "fish": "생선", "meat": "고기", "fruit": "과일", "flour": "밀가루", "smoked": "훈제 고기"}
+## 식재창고 밖(창고 · 땅)에서 이만큼 날이 지나면 상함 (곡식 · 밀가루 · 훈제 고기는 안 상함)
+@export var spoil_days: Dictionary = {"fish": 1, "meat": 1, "fruit": 3}
+## 날것 (식당 음식이 없을 때): 포만감 · 기분 기억 · 배탈 확률
+@export var raw_food: Dictionary = {"fruit": {"satiety": 15}, "grain": {"satiety": 5, "memory": "raw_grain"},
+	"fish": {"satiety": 20, "sick": 0.3}, "meat": {"satiety": 20, "sick": 0.3}}
+## 날것을 먹는 순서 (과일 다음): 포만감 큰 것부터
+@export var raw_order: PackedStringArray = PackedStringArray(["meat", "fish", "grain"])
+## 배탈: N분 일 못 함 (집에서 누움) · 피로 +N · 기분 −5 「배탈」 (1일)
+@export var sick_minutes: int = 240
+@export var sick_fatigue: int = 20
+## 레시피 (식당 레벨 = 단계). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
+@export var recipes: Array[Dictionary] = [
+	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},
+	{"id": "grilled_fish", "name": "구운 생선", "level": 1, "input": {"fish": 1}, "out": 1, "satiety": 25, "mood": 0, "minutes": 30},
+	{"id": "roast", "name": "고기 구이", "level": 1, "input": {"meat": 1}, "out": 1, "satiety": 30, "mood": 0, "minutes": 30},
+	{"id": "bread", "name": "빵", "level": 2, "input": {"flour": 1}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "갓 구운 빵", "minutes": 45},
+	{"id": "fish_stew", "name": "생선 스튜", "level": 2, "input": {"fish": 1, "grain": 1}, "out": 3, "satiety": 35, "mood": 3, "mood_text": "따뜻한 스튜", "minutes": 45},
+	{"id": "smoked_dish", "name": "훈제 고기 요리", "level": 2, "input": {"smoked": 1}, "out": 2, "satiety": 35, "mood": 1, "mood_text": "훈제 고기 요리", "minutes": 45},
+]
+## 조리 안 하는 음식: 세바스의 빵 (시작 · 할 일 보상) · 수상한 국 (급식소의 비밀)
+@export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"},
+	"soup": {"name": "수상한 국", "satiety": 25, "mood": 0}}
+## 시작 음식: 세바스의 빵 N인분 (창고에)
+@export var start_bread: int = 30
+## 요리사는 음식이 (어른 + 아이) × N인분이 될 때까지만 만듦 · 한 번에 재료 N개를 가져옴
+@export var cook_target_per_person: float = 1.5
+@export var cook_fetch: int = 4
+## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
+@export var monotony_meals: int = 3
+@export var monotony_mood: int = -2
+## 요리 ★3 · 마르타는 가끔 1인분 더 「손이 큼」
+@export var big_hand_chance: float = 0.2
+## 음식이 (음식 + 과일) 영지민 수 아래면 경고 (세바스 한 줄 + 자원 바 노랑)
+@export var food_warn_per_person: float = 1.0
+## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
+@export var open_day: Dictionary = {"pantry": 2}
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

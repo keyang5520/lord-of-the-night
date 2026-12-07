@@ -27,7 +27,7 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
 	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "ghoul_bite": "구울이 물었다", "soup_secret": "국의 비밀을 앎", "slept_rough": "바닥에서 잠",
-	"cold_bread": "식은 빵", "diet_ok": "먹을 만함", "feast": "잔칫상", "baby": "아이가 태어남",
+	"baby": "아이가 태어남",
 	"big_rat": "쥐가 크다", "organ": "오르간 소리", "noble_taste": "귀족의 맛", "garlic_gone": "마늘 수프가 사라짐"}
 
 var people: Array[Dictionary] = []
@@ -67,7 +67,7 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 	var rng: RandomNumberGenerator = _rng()
 	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": ["young", "middle", "old"][rng.randi_range(0, 2)], "origin": origin,
 		"gender": String(special.get("gender", "m" if rng.randf() < 0.5 else "f")), "down": false, "late_day": -1,
-		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": String(special.get("job", "build")), "work_pref": 0, "shift": "day", "satiety": 70, "fatigue": 0, "blood_vol": 100, "health": 100,
+		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": String(special.get("job", "build")), "work_pref": 0, "shift": "day", "satiety": _rules().new_arrival_satiety, "fatigue": 0, "blood_vol": 100, "health": 100,
 		"fear": 0, "loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [],
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
 		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
@@ -124,7 +124,9 @@ func add_new(count: int, origin: String, race: String = "human") -> Array[Dictio
 func start_population(count: int) -> void:
 	for i in count:
 		var special: Dictionary = table.special[i] if i < table.special.size() else {}
-		people.append(make(String(special.get("origin", "native")), "human", special))
+		var p: Dictionary = make(String(special.get("origin", "native")), "human", special)
+		p.satiety = 70  # 시작 5명 (새로 온 사람은 new_arrival_satiety, C-024)
+		people.append(p)
 	_make_relations(people)
 	assign_homes()
 
@@ -267,7 +269,7 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	return true
 
 
-## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, fear: 공포 변화, reasons: ["성 이웃 −3 없어짐", "영지민 급식소 +5"]} — 자리 효과만 비교
+## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, fear: 공포 변화, reasons: ["성 이웃 −3 없어짐", "식당 +5"]} — 자리 효과만 비교
 func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	var before_home: int = p.home
 	var before: Array[Dictionary] = place_reasons(p)
@@ -288,7 +290,7 @@ func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	return result
 
 
-## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "성 이웃 (기분 −3, 공포 +5) · 영지민 급식소 근처 (+5)". 효과 없으면 "특별한 것 없음"
+## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "성 이웃 (기분 −3, 공포 +5) · 식당 근처 (+5)". 효과 없으면 "특별한 것 없음"
 func place_text(uid: int) -> String:
 	var dummy: Dictionary = {"home": uid, "traits": [], "race": "human"}
 	var parts: PackedStringArray = []
@@ -442,7 +444,24 @@ func free_gatherers(phase: String = "") -> Array[Dictionary]:
 ## 이 때(낮·밤)에 일하는가: 근무 (낮·밤·연속·쉬기) + 피로 (80↑ · 쓰러짐 · 쓰러진 다음 날 오전이면 못 함)
 func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
-	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_injured(p)
+	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_injured(p) and not is_sick(p)
+
+
+## 날생선 · 날고기로 배탈 (C-024): sick_until (날 × 10000 + 분)까지 일 못 함
+func is_sick(p: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	return t != null and t.day * 10000 + t.minute < int(p.get("sick_until", -1))
+
+
+## 지금 깨어 있나 (낮 시계 안에서): 쓰러짐 · 밤 근무 낮잠 · 쓰러진 다음 날 오전이면 잠
+func awake(p: Dictionary) -> bool:
+	var r: TerritoryRules = _rules()
+	var t: TerritoryLogic = _terr()
+	if p.get("down", false):
+		return false
+	if String(p.get("shift", "day")) == "night" and t.minute < r.night_hours * 60:
+		return false
+	return not (int(p.get("late_day", -1)) == t.day and t.minute < r.collapse_late_hours * 60)
 
 
 ## 피로 때문에 못 일하는가 (residents.md 7-2): 쓰러져 자는 중 · 피로 80↑ · (낮이면) 쓰러진 다음 날 오전 (06:00 + 6시간까지)
@@ -498,6 +517,17 @@ func add_memory(p: Dictionary, key: String, value: Variant = null, days: int = -
 	p.memories.append(_memory(key, MEMORY_TEXT.get(key, key), v, d))
 
 
+## 글이 정해진 기억 (음식 기분 「갓 구운 빵」 · 「또 귀리죽이야」 · 「배탈」, C-024). 같은 key는 새로 고침
+func add_memory_text(p: Dictionary, key: String, text: String, value: int, days: int) -> void:
+	for m: Dictionary in p.memories:
+		if m.key == key:
+			m.text = text
+			m.value = value
+			m.days = days
+			return
+	p.memories.append(_memory(key, text, value, days))
+
+
 func add_memory_all(key: String, value: Variant = null, days: int = -1) -> void:
 	for p in people:
 		add_memory(p, key, value, days)
@@ -538,7 +568,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	list.append_array(place_reasons(p))
 	if p.race == "dwarf":
 		if t.count_built("canteen") > 0 and not t.castle.dwarf_table and people.any(func(o: Dictionary) -> bool: return o.race != "dwarf"):
-			list.append({"text": "다른 종족과 같은 영지민 급식소", "value": v.dwarf_table})
+			list.append({"text": "다른 종족과 같은 식당", "value": v.dwarf_table})
 		if p.work != 0 and ["smithy", "quarry"].has(t.by_uid(p.work).get("id", "")):
 			list.append({"text": "대장간·채석장 일", "value": v.dwarf_work})
 	if p.race == "werewolf" and t.is_full_moon():
@@ -548,7 +578,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	return list
 
 
-## 사는 자리 때문에 생기는 기분 이유 (residents.md 4장 반경 효과): 영지민 급식소·우물·광장·교수대·성 이웃·사냥막(늑대인간)
+## 사는 자리 때문에 생기는 기분 이유 (residents.md 4장 반경 효과): 식당·우물·광장·교수대·성 이웃·사냥막(늑대인간)
 func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -557,7 +587,7 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var home: Vector2 = home_center(p)
 	var canteen: Dictionary = t.nearest_built("canteen", home, r.canteen_radius)
 	if not canteen.is_empty():
-		list.append({"text": "영지민 급식소가 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
+		list.append({"text": "식당이 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
 	if not t.nearest_built("well", home, t.rules.well_radius).is_empty():
 		list.append({"text": "우물이 가까움", "value": v.well})
 	if not t.nearest_built("plaza", home, r.plaza_radius).is_empty():
@@ -716,7 +746,7 @@ func activity(p: Dictionary) -> String:
 	return IDLE_TEXT.get(idle_reason(p), "쉬는 중") + ("" if p.blood_vol > _rules().severe_anemia_threshold else " (심한 빈혈)")
 
 
-## 일 이름 (상태창 · 목록 · 칸 툴팁): "건축" · "채집 (벌목장)" · "주인 (영지민 급식소)" · "쉬는 중" · "칸 없음 (주인)"
+## 일 이름 (상태창 · 목록 · 칸 툴팁): "건축" · "채집 (벌목장)" · "주인 (식당)" · "쉬는 중" · "칸 없음 (주인)"
 func job_text(p: Dictionary) -> String:
 	if p.job == "idle":
 		var reason: String = idle_reason(p)
@@ -782,7 +812,7 @@ func donate(slots: int) -> Dictionary:
 
 
 ## 혈액량·건강 (낮이 끝날 때). fed = 오늘 끼니를 거르지 않았나.
-## 포만감은 끼니(07:00 · 18:00, TerritoryLogic._serve_meal)와 시간마다(fatigue_hour · night_sleep), 피로도도 시간마다 (C-020)
+## 포만감은 먹을 때 (배고프면 알아서, Kitchen · C-024)와 시간마다(fatigue_hour · night_sleep), 피로도도 시간마다 (C-020)
 func daily_needs(fed: bool) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -966,6 +996,10 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	p.down = bool(p.get("down", false))
 	p.late_day = int(p.get("late_day", -1))
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
+		p[key] = int(p.get(key, 0))
+	p.sick_until = int(p.get("sick_until", -1))
+	p.last_meals = Array(p.get("last_meals", [])).map(func(x: Variant) -> String: return String(x))
+	for key in []:
 		p[key] = int(p.get(key, 0))
 	for kind in ["family", "friends", "rivals"]:
 		var ids: Array = []

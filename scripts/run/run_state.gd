@@ -263,7 +263,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	return data
 
 
-## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 영지민 급식소 최대 HP +10%, 발전소 최대 MP +10%
+## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%, 발전소 최대 MP +10%
 func _apply_stat_bonuses(data: UnitData) -> void:
 	var list: Array[String] = night_bonuses()
 	if list.has("weapon_atk_1"):
@@ -303,7 +303,7 @@ func exp_to_next(level: int) -> int:
 	return level * _rules().exp_per_level
 
 
-## 전투 후 회복 (영지민 급식소 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
+## 전투 후 회복 (식당 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
 func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
 		return
@@ -543,7 +543,7 @@ func regions(day: int = -1) -> Array[Dictionary]:
 	return list
 
 
-## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→식량 3·영지민·재료.
+## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→고기 재료 3·영지민·재료.
 ## 영지가 처리했으면 true (소모품은 false → 소지품으로)
 func _deposit(key: String, amount: int) -> bool:
 	match key:
@@ -551,11 +551,8 @@ func _deposit(key: String, amount: int) -> bool:
 			territory.blood = mini(territory.blood + amount, territory.blood_cap())
 		"gold":
 			territory.gold += roundi(amount * (1.1 if _assigned_to("tax_office", "tax_officer") else 1.0))
-		"wood", "stone", "iron", "food":
-			territory.gain(key, amount)
-		"meat":
-			territory.food += amount * territory.rules.food_per_meat
-			territory.add_food_kind("meat", amount * territory.rules.food_per_meat)
+		"wood", "stone", "iron", "food", "meat":
+			territory.gain(key, amount)  # 고기 1 → 고기 재료 3 (식재창고로, C-024)
 		"residents":
 			territory.book.add_new(amount, "rescued")  # 집이 없어도 옴 → 노숙 (C-020)
 		"exp":

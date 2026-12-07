@@ -13,12 +13,18 @@ effect_text = "나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 보관. �
 category = "material"
 storage = {
 "brick": [30, 60, 90],
+"fish": [30, 60, 90],
+"flour": [30, 60, 90],
+"fruit": [30, 60, 90],
+"grain": [30, 60, 90],
 "iron": [20, 40, 60],
+"meat": [30, 60, 90],
 "plank": [30, 60, 90],
+"smoked": [30, 60, 90],
 "stone": [60, 120, 180],
 "wood": [60, 120, 180]
 }
-tooltip = PackedStringArray("나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20", "업그레이드하면 ×2 · ×3", "칸 없음 (지으면 바로 보관)")
+tooltip = PackedStringArray("나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 · 식량 재료 30씩", "업그레이드하면 ×2 · ×3", "생선 · 고기 · 과일은 여기서 상함 (식재창고는 안 상함)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

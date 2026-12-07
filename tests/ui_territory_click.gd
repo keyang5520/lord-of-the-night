@@ -436,7 +436,7 @@ func _run() -> void:
 		_check(not scene._tip.visible, "0.4초 전에는 툴팁 없음")
 		await create_timer(0.4).timeout
 		var text: String = scene._tip_label.get_parsed_text()
-		_check(scene._tip.visible and text.contains("사냥막") and text.contains("50분"), "짓기 목록 툴팁: 이름 · 기능")
+		_check(scene._tip.visible and text.contains("사냥막") and text.contains("100분"), "짓기 목록 툴팁: 이름 · 기능")
 		crypt_button.mouse_exited.emit()
 	hud.close_popup()
 	await create_timer(0.1).timeout

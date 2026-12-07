@@ -2,7 +2,7 @@ class_name Logistics
 extends RefCounted
 ## 자원 운반과 보관 (logistics.md, C-009). TerritoryLogic이 들고 있고, 화면 없이 분 단위로 돌아간다.
 ##
-## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 영지민 급식소).
+## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 식당).
 ##   재료 아이템(약초·가죽 …)은 칸 없이 성(items)에. 금화·피는 운반 없이 바로.
 ## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 건축 · 채집 영지민이 가장 가까운 알맞은 보관 건물로 나름.
 ## - 영지민 (residents.md 7-1): 건축은 공사 · 재료 배달 · 더미 운반, 칸 없는 채집은 캐기 · 재료 더미, 칸에 앉은 영지민은 자기 건물에서 만들어 직접 나름, 구울은 건축 + 채집.
@@ -12,7 +12,7 @@ extends RefCounted
 ## 성 지하 창고 (stores 열쇠)
 const CASTLE: int = 0
 ## 칸이 있는 자원 (나머지 재료 아이템은 성에 칸 없이)
-const STORED: Array[String] = ["wood", "stone", "iron", "food", "plank", "brick"]
+const STORED: Array[String] = ["wood", "stone", "iron", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (영지민·구울은 안 들어감, C-018)
@@ -94,16 +94,13 @@ func accepts(uid: int, res: String) -> bool:
 	return store_cap(uid, res) > 0
 
 
-## 식량은 땅에 쌓인 것도 셈 (C-021: 영지민 급식소를 짓기 전엔 보관할 곳이 없어 땅 더미에서 먹음)
-## 보관 합계 (재료 아이템은 성에 있는 수)
+## 보관 합계 (재료 아이템은 성에 있는 수). 음식(인분)은 Kitchen, 식량 재료는 여기 (C-024)
 func stock(res: String) -> int:
 	if not STORED.has(res):
 		return int(_terr().items.get(res, 0))
 	var total: int = 0
 	for uid: int in stores:
 		total += int(stores[uid].get(res, 0))
-	if res == "food":
-		total += piled("food")
 	return total
 
 
@@ -144,17 +141,14 @@ func add(res: String, n: int, overflow_at: Vector2i = Vector2i(-1, -1)) -> void:
 	add_pile(overflow_at if overflow_at.x >= 0 else portal_door(), res, n)
 
 
-## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 영지민 급식소부터, 나머지는 성부터
+## 바로 빠지는 양 (사건 · 테스트): 성부터
 func remove(res: String, n: int) -> void:
 	if not STORED.has(res):
 		_terr().items[res] = maxi(int(_terr().items.get(res, 0)) - n, 0)
 		return
 	var order: Array[int] = store_ids()
-	if res == "food":
-		order.reverse()  # 성(0)이 맨 뒤
-	else:
-		order.erase(CASTLE)
-		order.push_front(CASTLE)
+	order.erase(CASTLE)
+	order.push_front(CASTLE)
 	for uid in order:
 		var take: int = mini(n, store_amount(uid, res))
 		_put(uid, res, -take)
@@ -166,19 +160,6 @@ func remove(res: String, n: int) -> void:
 		var take: int = mini(n, store_amount(uid, res))
 		_put(uid, res, -take)
 		n -= take
-	# 식량: 땅 더미에서 (급식소 전, C-021)
-	if res == "food":
-		for p in piles.duplicate():
-			if n <= 0:
-				break
-			if p.res == "food":
-				var take: int = mini(n, int(p.n) - _pile_reserved(p))
-				if take <= 0:
-					continue
-				p.n = int(p.n) - take
-				n -= take
-				if int(p.n) <= 0:
-					piles.erase(p)
 
 
 ## 합계를 바로 맞춤 (wood = 10 같은 대입). 늘면 add, 줄면 remove
@@ -194,9 +175,8 @@ func set_total(res: String, value: int) -> void:
 func add_pile(pos: Vector2i, res: String, n: int) -> void:
 	if n <= 0:
 		return
-	if res == "meat":
-		res = "food"
-		n *= _rules().food_per_meat
+	if res == "food":  # 예전 저장의 식량 더미 → 곡식 (C-024)
+		res = "grain"
 	for p in piles:
 		if p.pos == pos and p.res == res:
 			p.n += n
@@ -525,6 +505,8 @@ func _sync_agents() -> void:
 			want["g:%d" % g.id] = ["ghoul", g, 0]
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
+		if a.task.get("type", "") == "eat" and want.has(key):
+			continue  # 밥 먹는 중엔 일자리가 바뀌어도 다 먹고 바꿈
 		if not want.has(key) or want[key][0] != a.kind or want[key][2] != a.home:
 			_drop_carry(a)
 			agents.erase(key)
@@ -555,7 +537,12 @@ func tick() -> void:
 		_rebuild()
 	_sync_agents()
 	for a: Dictionary in agents.values():
+		if int(a.get("eat_wait", 0)) > 0:
+			a.eat_wait = int(a.eat_wait) - 1
 		if not a.path.is_empty() and not _move(a):
+			continue
+		if a.task.get("type", "") == "eat":
+			_do_eat(a)
 			continue
 		if a.kind == "seat":
 			_seat(a)
@@ -604,9 +591,19 @@ func _warn_full(res: String, uid: int) -> void:
 
 ## 짐을 맡길 가장 가까운 보관 건물 (오는 중인 짐까지 빼고 칸이 남은 곳). 없으면 -1
 func _dest_for(res: String, from: Vector2i, exclude_incoming: bool = true) -> int:
+	if Kitchen.is_ingredient(res):  # 식량 재료는 식재창고 먼저 (안 상함), 없거나 꽉 차면 창고 (C-024)
+		var pantry: int = _dest_among(res, from, exclude_incoming, true)
+		if pantry >= 0:
+			return pantry
+	return _dest_among(res, from, exclude_incoming, false)
+
+
+func _dest_among(res: String, from: Vector2i, exclude_incoming: bool, pantry_only: bool) -> int:
 	var best: int = -1
 	var best_d: float = INF
 	for uid in store_ids():
+		if pantry_only and String(_terr().by_uid(uid).get("id", "")) != "pantry":
+			continue
 		if not accepts(uid, res):
 			continue
 		if STORED.has(res):
@@ -687,6 +684,8 @@ func _worker(a: Dictionary) -> void:
 		"pick":
 			_do_pick(a)
 		_:
+			if _hungry(a) and _start_eat(a):
+				return
 			if a.wait > 0:
 				a.wait -= 1
 				return
@@ -736,12 +735,14 @@ func _pick_build(a: Dictionary) -> bool:
 	return false
 
 
-## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 영지민은 재료만), only_food = 식량 더미만 (과일 따는 식량 영지민)
+## 땅의 더미 나르기 (식량 재료 먼저, 그다음 가까운 것). food = 식량 재료 더미도 나르나 (채집 영지민은 재료만), only_food = 식량 재료만 (과일 따는 식량 영지민)
 func _pick_haul(a: Dictionary, food: bool, only_food: bool = false) -> bool:
-	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool: return (food or p.res != "food") and (not only_food or p.res == "food"))
+	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool:
+		var edible: bool = Kitchen.is_ingredient(p.res)
+		return (food or not edible) and (not only_food or edible))
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
-		var fp: int = 0 if p.res == "food" else 1
-		var fq: int = 0 if q.res == "food" else 1
+		var fp: int = 0 if Kitchen.is_ingredient(p.res) else 1
+		var fq: int = 0 if Kitchen.is_ingredient(q.res) else 1
 		return fp < fq if fp != fq else Vector2(p.pos).distance_to(a.cell) < Vector2(q.pos).distance_to(a.cell))
 	for pile in order:
 		var avail: int = int(pile.n) - _pile_reserved(pile)
@@ -803,8 +804,7 @@ func _do_pick(a: Dictionary) -> void:
 	if a.work > 0.0:
 		return
 	t.bush_ripe_day[key] = t.day + _rules().bush_regrow_days
-	add_pile(a.cell, "food", 1)
-	t.add_food_kind("fruit", 1)
+	add_pile(a.cell, "fruit", _rules().bush_fruit)
 	_clear_task(a)
 
 
@@ -1003,10 +1003,8 @@ func output_total(b: Dictionary) -> int:
 	return total
 
 
-## 출고 칸에 넣음. 칸(10)이 넘치면 건물 앞에 더미. 식량이면 종류 장부에 (사냥막 = 고기 …, C-020)
+## 출고 칸에 넣음. 칸(10)이 넘치면 건물 앞에 더미
 func put_output(b: Dictionary, res: String, n: int) -> void:
-	if res == "food":
-		_terr().add_food_kind(String(_rules().food_kind_of.get(b.id, "grain")), n)
 	if not b.has("output"):
 		b.output = {}
 	var fit: int = clampi(_rules().output_slots - output_total(b), 0, n)
@@ -1076,8 +1074,11 @@ func _seat(a: Dictionary) -> void:
 			a.task = {"type": "produce", "stage": "work"}
 			a.work = produce_minutes(b)
 		"work":
+			if b.id == "canteen":
+				_cook(a, b)
+				return
 			if produce_res(b) == "":
-				return  # 징세소·혈창고·영지민 급식소·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
+				return  # 징세소·병원·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
 			var full: bool = output_total(b) >= _rules().output_slots
 			var res: String = _ready_load(b, full)
 			if res != "":
@@ -1098,6 +1099,8 @@ func _seat(a: Dictionary) -> void:
 					_warn_full(res, _nearest_store_any(res, a.cell))
 			if full:
 				return  # 출고 칸이 꽉 참: 나를 데가 생길 때까지 기다림
+			if a.carry_n == 0 and _hungry(a) and _start_eat(a):
+				return
 			if b.id == "garden":
 				_garden_work(a, b)
 				return
@@ -1109,6 +1112,79 @@ func _seat(a: Dictionary) -> void:
 				use_input(b)
 				_produce_one(b, "day")
 				a.work = produce_minutes(b)
+
+
+# ── 밥 먹기 · 조리 (C-024) ─────────────────────────────
+
+## 배고픈가 (포만감 eat_below 아래 · 짐이 없음 · 먹을 데가 없어 잠깐 기다리는 중이 아님)
+func _hungry(a: Dictionary) -> bool:
+	return a.key.begins_with("p:") and int(a.who.satiety) < _rules().eat_below and int(a.carry_n) == 0 and int(a.get("eat_wait", 0)) <= 0
+
+
+## 먹으러 감 (음식 → 과일 → 날것, 가까운 곳). 먹을 게 없으면 끼니를 거름 (한 시간 뒤 다시)
+func _start_eat(a: Dictionary) -> bool:
+	var k: Kitchen = _terr().kitchen
+	var src: Dictionary = k.best_source(a.cell)
+	if src.is_empty():
+		k.missed_meal(a.who)
+		a.eat_wait = 60
+		return false
+	if not _go(a, src.pos):
+		a.eat_wait = 30
+		return false
+	a.task = {"type": "eat", "stage": "go", "src": src}
+	return true
+
+
+## 먹는 자리에 닿음 → eat_minutes분 → 먹고 하던 일로 (칸 영지민은 건물로 돌아감)
+func _do_eat(a: Dictionary) -> void:
+	var task: Dictionary = a.task
+	if task.stage == "go":
+		task.stage = "eat"
+		a.work = float(_rules().eat_minutes)
+		return
+	a.work -= 1.0
+	if a.work > 0.0:
+		return
+	_terr().kitchen.eat(a.who, task.src)  # 그 사이 없어졌으면 못 먹음 → 다음 분에 다시 찾음
+	_clear_task(a)
+
+
+## 지금 먹으러 간 사람인가 (지도 숟가락 · 일 현황에서 뺌)
+func eating(person_id: int) -> bool:
+	var a: Dictionary = agents.get("p:%d" % person_id, {})
+	return not a.is_empty() and a.task.get("type", "") == "eat"
+
+
+## 식당 주인 1분: 조리 중이면 계속 → 끝나면 음식. 아니면 (배고프면 먹고) 만들 것을 고르고, 재료가 없으면 창고에서 가져옴
+func _cook(a: Dictionary, b: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var k: Kitchen = t.kitchen
+	var cooking: Dictionary = b.get("cooking", {})
+	if not cooking.is_empty():
+		cooking.left = float(cooking.left) - a.eff
+		if float(cooking.left) <= 0.0:
+			k.finish_cooking(b, a.who)
+			b.erase("cooking")
+		return
+	if _hungry(a) and _start_eat(a):
+		return
+	var rec: Dictionary = k.choose_recipe(b)
+	if rec.is_empty():
+		return
+	if k.has_inputs(b, rec):
+		k.use_inputs(b, rec)
+		b.cooking = {"dish": rec.id, "left": float(rec.minutes) / maxf(t.efficiency(b), 0.01)}
+		return
+	for res: String in rec.input:
+		var lack: int = int(rec.input[res]) - int(b.get("input", {}).get(res, 0))
+		if lack <= 0:
+			continue
+		var src: int = _source_for(res, a.cell)
+		if src < 0 or not _go(a, door(src)):
+			return
+		a.task = {"type": "produce", "stage": "fetch", "src": src, "res": res, "n": maxi(lack, mini(_rules().cook_fetch, t.available(res)))}
+		return
 
 
 ## 가공 원료 (C-021): 작업 1번 치가 원료 칸에 있나 (원료가 없는 건물은 늘 true)
@@ -1167,13 +1243,15 @@ func _garden_work(a: Dictionary, b: Dictionary) -> void:
 		return
 	match String(crop.stage):
 		"sow":
-			b.crop = {"stage": "grow", "left": float(r.garden_grow), "tick": -1}
+			var sowers: int = maxi(t.book.seated(b.uid, "day").size(), 1)
+			b.crop = {"stage": "grow", "left": float(r.garden_grow), "tick": -1, "sowers": sowers}
 		"grow":
-			b.crop = {"stage": "harvest", "left": float(r.garden_harvest), "tick": -1}
+			b.crop = {"stage": "harvest", "left": float(r.garden_harvest), "tick": -1, "sowers": int(crop.get("sowers", 1))}
 		"harvest":
-			put_output(b, "food", r.garden_yield)
-			var key: String = "b:%d:day:food" % b.uid
-			t._got[key] = int(t._got.get(key, 0)) + r.garden_yield
+			var got: int = int(crop.get("sowers", 1)) * r.garden_yield_per_worker
+			put_output(b, "grain", got)
+			var key: String = "b:%d:day:grain" % b.uid
+			t._got[key] = int(t._got.get(key, 0)) + got
 			b.crop = {"stage": "sow", "left": float(r.garden_sow), "tick": -1}
 
 
@@ -1238,7 +1316,8 @@ func load_dict(d: Dictionary) -> void:
 	for key: String in d.get("stores", {}):
 		var inner: Dictionary = {}
 		for res: String in d.stores[key]:
-			inner[res] = int(d.stores[key][res])
+			var to: String = "grain" if res == "food" else res  # 예전 저장의 식량 → 곡식 (C-024)
+			inner[to] = int(inner.get(to, 0)) + int(d.stores[key][res])
 		stores[int(key)] = inner
 	piles.clear()
 	next_pile = int(d.get("next_pile", 1))

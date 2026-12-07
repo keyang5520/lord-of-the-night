@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_5uyjk"]
+
+[resource]
+script = ExtResource("1_5uyjk")
+id = "smokehouse"
+display_name = "훈제막"
+size = Vector2i(2, 2)
+cost_plank = 5
+cost_brick = 2
+effect_text = "고기 1 → 훈제 고기 1 / 40분. 훈제 고기는 안 상함 (C-024, 4일부터)"
+proto = true
+category = "food"
+slots_food = 1
+tooltip = PackedStringArray("식량 칸 1명: 고기 1 → 훈제 고기 1 / 40분", "훈제 고기는 안 상함", "식당 2레벨 「훈제 고기 요리」 재료")
+night_bonuses = PackedStringArray()

@@ -9,7 +9,7 @@ wall_repair,성벽 보수,day,common,defense,방어,건물 수리 비용 -50%. �
 gossip_maid,수다쟁이 하녀,day,common,trade,동료,소문 수집 파견 대성공 확률 2배. 다음 낮 사건 1개 미리 보기,false,
 night_market,밤의 시장,day,uncommon,trade|night,세금,밤 동안에도 징세소가 금화를 걷음 (하루 세금 +50%),true,
 iron_curfew,철의 통금,day,uncommon,fear,주민,공포 +10. 주민 이탈 -50%,true,
-blood_feast,피의 연회,day,uncommon,blood|kin,제작,영지민 급식소 대성공 확률 2배. 특별 만찬 때 피 +10,false,
+blood_feast,피의 연회,day,uncommon,blood|kin,제작,식당 대성공 확률 2배. 특별 만찬 때 피 +10,false,
 night_shift,밤 근무,day,uncommon,night,동료,동료 낮 파견 피로 +20 → +10,false,
 secret_vault,비밀 금고,day,uncommon,trade,방어,보복 약탈·새벽 손실 중 금화 손실 절반,false,
 artisan_pride,장인의 긍지,day,uncommon,kin,동료,맞는 동료가 배치된 건물 효율 +10%,false,

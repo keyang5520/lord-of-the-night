@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩·식사·헌혈·낮밤 근무·일 4종(건축 · 채집 · 식량 · 주인)·장날)으로 0~32일을 돌린다.
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
-## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 영지민 급식소 → 집은 자리가 모자랄 때.
+## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
 ## 사람은 이보다 잘하므로 "이 규칙으로도 되는가"를 보는 숫자.
 
 const SEEDS: int = 5
@@ -331,7 +331,7 @@ func _first_three(seed_value: int, careful: bool) -> Dictionary:
 	return {}
 
 
-## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 폐허 오두막 수리 → 영지민 급식소 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
+## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 폐허 오두막 수리 → 식당 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
 func _first_design(t: TerritoryLogic, careful: bool) -> void:
 	if _count(t, "lumber_yard") == 0:
 		_build(t, "lumber_yard")

@@ -213,6 +213,8 @@ var _loyalty_types: Dictionary = {}
 var _items: Dictionary = {}
 ## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md: 철은 2026-12-04 아이템 → 자원)
 const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food", "plank", "brick"]
+## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
+const STORAGE_KEYS: Array[String] = ["wood", "stone", "iron", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -487,14 +489,14 @@ func _make_building(row: Dictionary) -> void:
 	building.tooltip = PackedStringArray(_split(row.get("tooltip", "")))
 	if building.tooltip.is_empty():
 		_error("건물 %s: tooltip 열이 비었음 (C-011, 모든 건물)" % row.id)
-	# 보관 칸 (C-009): "wood:100" · "stone:80|iron:30" · 레벨별은 "food:60/120/200"
+	# 보관 칸 (C-009): "wood:100" · "stone:80|iron:30" · 레벨별은 "dish:60/120/200"
 	for entry in _split(row.get("storage", "")):
 		var parts: PackedStringArray = entry.split(":")
 		var caps: Array = []
 		for value in (parts[1].split("/") if parts.size() == 2 else PackedStringArray()):
 			if value.is_valid_int():
 				caps.append(int(value))
-		if parts.size() != 2 or caps.is_empty() or not RESOURCE_KEYS.has(parts[0]):
+		if parts.size() != 2 or caps.is_empty() or not STORAGE_KEYS.has(parts[0]):
 			_error("건물 %s: storage는 '자원:칸' 또는 '자원:1레벨/2레벨/3레벨' 형식 ('%s')" % [row.id, entry])
 			continue
 		building.storage[parts[0]] = caps

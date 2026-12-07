@@ -374,7 +374,7 @@ func answer_petition(index: int, choice: String) -> String:
 				t.wood -= 5
 				dwarf_table = true
 				_accept(p)
-				text = "영지민 급식소 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
+				text = "식당 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
 			else:
 				for other in book.people:
 					if other.race == "dwarf":
@@ -878,7 +878,7 @@ func render_corpse(id: int) -> String:
 	return text
 
 
-## 아침 06:00: 식량이 오늘 먹을 만큼 없으면 세바스가 묻는다 (하루 한 번)
+## 아침 06:00: 음식이 오늘 먹을 만큼 없으면 세바스가 묻는다 (하루 한 번)
 func check_soup() -> void:
 	var t: TerritoryLogic = _terr()
 	if soup_answered != t.day and t.food < t.food_need() and not _book().people.is_empty():
@@ -896,10 +896,10 @@ func answer_soup(yes: bool) -> String:
 	var r: TerritoryRules = _rules()
 	soup_answered = t.day
 	if not yes:
-		var no_text: String = "세바스: \"그럼 오늘은 다들 허리띠를 졸라매겠군요.\" (식량이 모자랍니다)"
+		var no_text: String = "세바스: \"그럼 오늘은 다들 허리띠를 졸라매겠군요.\" (음식이 모자랍니다)"
 		lines.append(no_text)
 		return no_text
-	t.gain("food", r.soup_food)
+	t.kitchen.add_dish(t.kitchen.dish_home(), "soup", r.soup_food)  # 수상한 국 N인분 (C-024)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = t.day * 4241 + 7
 	var knowers: Array[Dictionary] = []
@@ -910,7 +910,7 @@ func answer_soup(yes: bool) -> String:
 			_book().add_fear(p, r.soup_fear)
 			_book().add_memory(p, "soup_secret")
 			_book().write_log(p, "soup_secret")
-	var text: String = "오늘 아침 국에서 손가락이 나왔다. 아무도 묻지 않았다. (식량 +%d, 알아챈 영지민 %d명 공포 +%d · 기분 %d)" % [
+	var text: String = "오늘 아침 국에서 손가락이 나왔다. 아무도 묻지 않았다. (수상한 국 +%d인분, 알아챈 영지민 %d명 공포 +%d · 기분 %d)" % [
 		r.soup_food, knowers.size(), r.soup_fear, int(r.mood_values.get("soup_secret", -15))]
 	lines.append(text)
 	return text

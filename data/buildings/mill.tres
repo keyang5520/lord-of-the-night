@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_d6hix"]
+
+[resource]
+script = ExtResource("1_d6hix")
+id = "mill"
+display_name = "방앗간"
+size = Vector2i(2, 2)
+cost_plank = 6
+cost_brick = 3
+effect_text = "곡식 2 → 밀가루 1 / 30분 (C-024, 4일부터)"
+proto = true
+category = "food"
+slots_food = 1
+tooltip = PackedStringArray("식량 칸 1명: 곡식 2 → 밀가루 1 / 30분", "밀가루는 식당 2레벨 「빵」 재료", "원료는 식재창고에서 가져옴")
+night_bonuses = PackedStringArray()

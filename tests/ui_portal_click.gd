@@ -141,6 +141,10 @@ func _run() -> void:
 	print("[%d일 낮: 포탈]" % scene._t.day)
 	scene._report_box.visible = false
 	scene._run.dawn_pending = false
+	# C-024: 아무것도 안 지은 4일엔 음식이 떨어져 「국을 끓일까요?」 창이 뜸 → 이 테스트에선 답하고 닫음
+	if scene._t.castle.soup_pending():
+		scene._t.castle.answer_soup(false)
+	scene._soup_box.visible = false
 	await _click(_portal_point(scene))
 	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("아직 해가 떠 있습니다"), "낮 포탈 클릭 → 낮 문구")
 	_check(_all_text(scene._portal_box).contains("검은 숲"), "창에 갈 지역 (%s)" % _all_text(scene._portal_box).strip_edges())

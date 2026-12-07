@@ -41,7 +41,7 @@ const GROUPS: Array[Dictionary] = [
 ]
 ## 오버레이 4개 (③ 3줄): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
-	"range": ["circle-dashed", "범위: 영지민 급식소·광장 (기분 +), 교수대 (기분 −), 우물"],
+	"range": ["circle-dashed", "범위: 식당·광장 (기분 +), 교수대 (기분 −), 우물"],
 	"mood": ["map-2", "기분 지도: 집마다 사는 영지민의 기분 평균 (초록 좋음 · 빨강 나쁨)"],
 	"lodging": ["ruler-measure", "숙소 거리: 숙소에서 10칸 넘게 떨어진 건물은 효율 −10%"],
 	"mana": ["bolt", "마력선 (영지 2단계부터)"],
@@ -130,7 +130,7 @@ func build_top(parent: Container) -> void:
 	_res_cell(bar, "blood", "droplet", "피", 88)
 	_res_cell(bar, "gold", "coins", "금화", 70)
 	_res_cell(bar, "material", "pick", "재료", 108)
-	_res_cell(bar, "food", "meat", "식량", 72)
+	_res_cell(bar, "food", "meat", "음식", 72)
 	_res_cell(bar, "pin0", "pin", "", 48)
 	_res_cell(bar, "pin1", "pin", "", 48)
 	# ②-1 영지 상태 3칸 (C-020): 좁은 패널 하나에 3줄
@@ -328,11 +328,15 @@ func _refresh_people() -> void:
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 4종 + 쉬는 중 = 영지민 수 (residents.md 7-1, C-020). 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "owner": 0, "idle": 0}
+	var eating: int = 0
 	for p in book.people:
+		if _t.logistics.eating(int(p.id)):  # 밥 먹으러 간 사람은 칸에 안 셈 (C-024 정한 것 ①)
+			eating += 1
+			continue
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % [
-		count.build, count.gather, count.food, count.owner, count.idle, " · 구울 %d" % ghouls if ghouls > 0 else ""]
+	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s%s" % [
+		count.build, count.gather, count.food, count.owner, count.idle, " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
 	_people_rows[2].tooltip_text = "영지민 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
@@ -385,9 +389,10 @@ func _refresh_resources() -> void:
 	var need: int = _t.food_need()
 	_cells.food.value.text = str(_t.food)
 	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
-	_cells.food.sub.text = "하루 −%d" % need
-	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if _t.food < need else DIM)
-	_cells.food.panel.tooltip_text = "식량 (영지민 급식소 + 땅에 쌓인 것)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
+	_cells.food.sub.text = "인분 · 하루 −%d" % need
+	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else DIM)
+	_cells.food.panel.tooltip_text = "음식 %d인분 (식당 · 창고, C-024)\n%s\n재료: %s\n배고프면(포만감 %d↓) 알아서 먹으러 감 · 하루 약 −%d인분" % [
+		_t.food, _t.kitchen.dishes_text(), _t.kitchen.ingredients_text(), _t.rules.eat_below, need]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
@@ -666,11 +671,12 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (지도에서 캐는 채집 영지민 %d명)" % [zones.F, zones.R, _t.gatherers()])
 		"food":
 			var need: int = _t.food_need()
-			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
-			_popup_line(box, _storage_line("food") + "  (영지민 급식소, 그 전엔 땅 더미)", DIM)
-			_popup_line(box, "하루 먹는 양 %d — 07:00 · 18:00 두 끼로 나눠 먹음 (영지민 · 인간 동료 · 포로, 영지민 급식소가 줄여 줌)" % need)
-			_popup_line(box, "식단: " + _t.food_mix_text() + ("" if _t.canteen_serving() else "  — 영지민 급식소가 없어 찬 음식 (포만감 +15 · 기분 −3)"),
-				Color.WHITE if _t.canteen_serving() else DOWN_COLOR)
+			_popup_title(box, "음식 %d인분" % _t.food)
+			_popup_line(box, "음식: " + _t.kitchen.dishes_text(), Color.WHITE)
+			_popup_line(box, "재료: " + _t.kitchen.ingredients_text() + "  (식재창고에선 안 상함 · 창고 · 땅에선 생선 · 고기 1일 · 과일 3일)", DIM)
+			_popup_line(box, "배고프면 (포만감 %d↓) 음식 → 과일 → 날것 순서로 먹음. 날생선 · 날고기는 배탈 30%% — 하루 약 %d인분" % [_t.rules.eat_below, need])
+			if not _t.canteen_serving():
+				_popup_line(box, "식당이 없거나 요리사가 없어 조리를 안 함 — 빵이 떨어지면 날것을 먹어요", DOWN_COLOR)
 			_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
 			_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
 			_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])
@@ -838,7 +844,7 @@ func _refresh_states() -> void:
 			"fatigue":
 				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 영지민 목록" % [v, "\n".join(book.worst_three("fatigue"))]
 			_:
-				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n07:00 · 18:00 영지민 급식소에서 먹으면 오름\n%s\n누르면 포만감 낮은 순 영지민 목록" % [v, "\n".join(book.worst_three("satiety"))]
+				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n배고프면 (%d↓) 알아서 식당에서 먹음\n%s\n누르면 포만감 낮은 순 영지민 목록" % [v, _t.rules.eat_below, "\n".join(book.worst_three("satiety"))]
 
 
 ## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 영지민 목록, 의심은 툴팁만)

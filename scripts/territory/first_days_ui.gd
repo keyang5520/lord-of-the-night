@@ -161,10 +161,10 @@ func _accept(then: Callable, job: String, home: int) -> void:
 	_said(_t.gate.accept(0, job, home))
 	for unit_id: String in _t.gate.take_joined():
 		scene._run.recruit(unit_id)
-		if unit_id == "cook":  # 마르타: 주인 없는 영지민 급식소가 있으면 바로 주인 (★)
+		if unit_id == "cook":  # 마르타: 주인 없는 식당이 있으면 바로 주인 (★)
 			for b in _t.buildings:
 				if b.id == "canteen" and b.days_left == 0 and not _t.has_owner(b) and _t.assign(unit_id, b.uid):
-					_said("마르타가 영지민 급식소를 맡았습니다.")
+					_said("마르타가 식당을 맡았습니다.")
 					break
 	scene._refresh()
 	show_gate(then)

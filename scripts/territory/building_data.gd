@@ -34,7 +34,7 @@ extends Resource
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""
-## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 영지민 급식소 {food: [60, 120, 200]})
+## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 식당 {food: [60, 120, 200]})
 @export var storage: Dictionary = {}
 ## 성 안 시설 (심문실, C-011): 지도에 안 놓고 성 창에서 지음
 @export var castle_part: bool = false

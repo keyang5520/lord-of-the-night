@@ -93,7 +93,7 @@ func open_today() -> Array[Dictionary]:
 	return applicants
 
 
-## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 영지민 급식소를 지은 다음 날 면접)
+## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 식당을 지은 다음 날 면접)
 func companion_due(unit_id: String) -> bool:
 	var t: TerritoryLogic = _terr()
 	if offered.has(unit_id) or not offers.has(unit_id):
@@ -170,7 +170,7 @@ func seat_for(kind: String) -> int:
 	return best
 
 
-## 그 일을 고르면 앉을 곳 한 줄: "영지민 급식소 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
+## 그 일을 고르면 앉을 곳 한 줄: "식당 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
 func seat_text(kind: String) -> String:
 	var uid: int = seat_for(kind)
 	if uid != 0:

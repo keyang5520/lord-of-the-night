@@ -633,7 +633,7 @@ func _start_day() -> void:
 				1:
 					guide.text += "\n세바스: 국경 쪽에서 제국이 대장장이들을 징집한답니다. 도망치는 사람도 있겠지요."
 				2:
-					guide.text += "\n세바스: 영지민 급식소 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
+					guide.text += "\n세바스: 식당 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
 		else:
 			guide.text = "세바스: 밤이 깊었습니다, 주인님. 저 문이 오늘 처음 빛납니다. 배를 채우고 오시죠. (영주 집 옆 포탈을 누르세요)"
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1212,8 +1212,9 @@ func _refresh_side() -> void:
 		if TerritoryLogic.building_data(b.id).slot_kind() != "":
 			_hands_section(b)
 		_yield_line(b)
-		if b.id == "canteen" and b.days_left == 0:  # 식단 (residents.md 7-3, C-020)
-			_side_label("식단: " + _t.food_mix_text(), 12)
+		if b.id == "canteen" and b.days_left == 0:  # 조리 (C-024): 음식 · 만드는 중 · 레시피
+			for line: String in _t.kitchen.canteen_lines(b):
+				_side_label(line, 12)
 		if b.days_left == 0:
 			var eff: float = _t.efficiency(b)
 			_side_label("대성공 %.1f%%" % [eff * _t.rules.critical_per_efficiency * 100], 11)
@@ -1301,7 +1302,7 @@ func _refresh_side() -> void:
 		var hunger: int = _t.companion_hunger_stage(unit_id)
 		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
 			_portrait_row(HungerFace.face(hunger, info.get("kin", false)), "   " + (_t.kin_thirst_tip(unit_id) if info.get("kin", false)
-				else "%s · 영지민 급식소에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger]))
+				else "%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger]))
 		if info.get("kin", false):  # 혈족 기분 (C-014, 영지민 상태창과 같은 모양 · 지금은 표시만)
 			var mood: int = _t.kin_mood(unit_id)
 			var reasons: PackedStringArray = []
@@ -1880,7 +1881,7 @@ func _resident_view(id: int) -> void:
 		var button := Button.new()
 		button.text = ResidentBook.JOB_TEXT[key]
 		button.tooltip_text = {"build": "짓기 · 재료 나르기 · 수리 · 잔해 뒤지기", "gather": "벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역에서 캠",
-			"food": "사냥막 · 농장 … 칸에서 식량을 만들어 급식소로", "owner": "영지민 급식소 · 징세소 … 를 돌림 (주인이 없으면 그 건물은 멈춤)", "": "일 안 함 (쉬는 중)"}[key]
+			"food": "사냥막 · 농장 … 칸에서 식량을 만들어 급식소로", "owner": "식당 · 징세소 … 를 돌림 (주인이 없으면 그 건물은 멈춤)", "": "일 안 함 (쉬는 중)"}[key]
 		button.disabled = p.job_pref == key or _day_done
 		button.pressed.connect(func() -> void:
 			var seat: int = 0
@@ -2062,7 +2063,7 @@ func _refresh_soup() -> void:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(380, 0)
-	label.text = "세바스: \"영주님, 식량이 오늘 먹을 만큼 없습니다 (식량 %d / 필요 %d).\n지하 감옥에 쓸 만한 고기가… 아니, 재료가 있습니다. 국을 끓일까요?\"\n\n예: 식량 +%d · 알아챈 영지민 공포 +%d · 기분 %d\n아니오: 오늘 영지민들이 굶어요" % [
+	label.text = "세바스: \"영주님, 음식이 오늘 먹을 만큼 없습니다 (음식 %d인분 / 필요 %d).\n지하 감옥에 쓸 만한 고기가… 아니, 재료가 있습니다. 국을 끓일까요?\"\n\n예: 수상한 국 +%d인분 · 알아챈 영지민 공포 +%d · 기분 %d\n아니오: 오늘 영지민들이 굶어요" % [
 		_t.food, _t.food_need(), _t.rules.soup_food, _t.rules.soup_fear, int(_t.rules.mood_values.get("soup_secret", -15))]
 	box.add_child(label)
 	var row := HBoxContainer.new()
@@ -3366,7 +3367,7 @@ class GridView extends Control:
 			return [data.aura_radius, Color(0.4, 1.0, 0.5) if data.aura_mood > 0 else Color(1.0, 0.35, 0.35)]
 		return []
 
-	## 범위 오버레이 (screens.md ⑧-1 ③): 영지민 급식소·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
+	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
 	func _draw_range_overlays(t: TerritoryLogic) -> void:
 		var overlays: Dictionary = scene._overlays
 		var cs: float = zoom_px
@@ -3587,6 +3588,13 @@ class PeopleLayer extends Control:
 			_person(PixelArt.servant(p.id), pos, cs, color, at)
 			_load(agent, pos, cs)
 			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
+			if lg.eating(int(p.id)):  # 밥 먹으러 감 (C-024): 머리 위 숟가락
+				draw_line(pos + Vector2(0, -cs * 1.95), pos + Vector2(0, -cs * 1.6), Color(0.9, 0.9, 0.95), 2.0)
+				draw_circle(pos + Vector2(0, -cs * 2.0), cs * 0.09, Color(0.9, 0.9, 0.95))
+			elif book.is_sick(p):  # 배탈 (C-024): 머리 위 초록 물결
+				for i in 2:
+					var y: float = -cs * (1.75 + 0.15 * i)
+					draw_polyline(PackedVector2Array([pos + Vector2(-6, y), pos + Vector2(-2, y - 3), pos + Vector2(2, y), pos + Vector2(6, y - 3)]), Color(0.45, 0.9, 0.35), 2.0)
 			if p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 1.7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
 			elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
