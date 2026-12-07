@@ -133,8 +133,8 @@ func _test_start() -> void:
 	_check(t.housing() == 2 and t.book.homeless().size() == 3 and t.book.people[0].home != 0 and t.book.people[1].home != 0, "움막엔 한스 · 그레타, 3명은 노숙으로 시작 (C-022)")
 	var village: Array = t.buildings.map(func(b: Dictionary) -> String: return "%s%s" % [b.id, "" if b.days_left == 0 else "(짓는 중)"])
 	_check(village == ["storehouse", "hovel", "well"] and t.map.castle_rect().size == Vector2i(3, 3), "시작 마을 (C-021): 영주 집 3×3 + 창고 · 움막 · 우물 다 지어짐 (%s)" % [village])
-	_check(t.wood == 40 and t.stone == 40 and t.logistics.store_amount(int(t.buildings[0].uid), "wood") == 40 and t.food == 30 and t.logistics.piled("food") == 30,
-		"나무 · 돌은 창고에, 식량 30은 땅 더미 (급식소 전, C-021)")
+	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.store_amount(int(t.buildings[0].uid), "wood") == 35 and t.food == 30 and t.logistics.piled("food") == 30,
+		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 · 돌은 창고에, 식량 30은 땅 더미 (급식소 전, C-021)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
 	_check(t.stage_up_text() == "2단계: 영지민 20 + 피 100 + 보스", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
@@ -595,7 +595,7 @@ func _test_run_link() -> void:
 	_check(not lonely.roster().has("blacksmith") and lonely.last_night.joined.is_empty(), "면접에서 안 받으면 볼크는 새벽에 찾아오지 않음")
 	field.loot = {"blood": 100, "gold": 30, "wood": 8, "stone": 2, "meat": 2, "hide": 1, "residents": 3, "potion_small": 1}
 	run.end_field_night(field)
-	_check(t.blood == 100 and t.gold == 90 and t.wood == 48 and t.stone == 42 and t.food == 36, "피(상한 100까지, C-022)·금화는 바로, 나무·돌은 창고 (60칸), 식량은 급식소가 없어 땅 더미 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d, C-021)" % [t.blood, t.gold, t.wood, t.stone, t.food])
+	_check(t.blood == 100 and t.gold == t.rules.start_gold + 30 and t.wood == t.rules.start_wood + 8 and t.stone == t.rules.start_stone + 2 and t.food == 36, "피(상한 100까지, C-022)·금화는 바로, 나무·돌은 창고 (60칸), 식량은 급식소가 없어 땅 더미 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d, C-021)" % [t.blood, t.gold, t.wood, t.stone, t.food])
 	var portal: Vector2i = t.logistics.portal_door()
 	_check(t.logistics.piles.size() == 1 and t.logistics.piles[0].pos == portal and t.logistics.piled("food") == 36, "식량은 포탈 앞 더미 하나 (시작 30 + 고기 2 → 식량 6, C-009 · C-021)")
 	_check(t.residents == 8 and t.items.get("hide") == 1 and run.inventory.potion_small == 4, "길 잃은 사람 → 영지민 +3 (5 → 8), 가죽 → 영지 재료, 포션 → 소지품")
@@ -768,7 +768,7 @@ func _test_gear_smithy() -> void:
 	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(12, 7), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 5, "철광석 아이템 없음 (자원 철), 1단계 제작 목록 5종 (철 무기 3·갑옷 2)")
-	_check(t.order_craft(blade) and t.iron == 4 and t.available("iron") == 2 and t.orders[0].need == {"iron": 2} and t.gold == 260 - 40,
+	_check(t.order_craft(blade) and t.iron == 4 and t.available("iron") == 2 and t.orders[0].need == {"iron": 2} and t.gold == t.rules.start_gold + 200 - 40,
 		"철 칼 주문: 금화 40은 바로, 철 2는 일꾼이 대장간으로 날라 옴 (C-009)")
 	_check(t.craft_block_reason(load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
 	t.rules = t.rules.duplicate()
@@ -1783,7 +1783,12 @@ func _yard_spot(t: TerritoryLogic) -> Vector2i:
 ## 1~3일 할 일 (day-play.md 9-2, C-020)을 실제 자원 · 운반으로 다 끝낼 수 있나 (본 분지, 성 지하 창고 40칸)
 func _test_early_days() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
-	var t := TerritoryLogic.new(m, _rules2())
+	var r: TerritoryRules = _rules2()
+	var real: TerritoryRules = load("res://data/territory/rules.tres")
+	r.start_gold = real.start_gold  # 게임 시작 자원 그대로 (C-023: 금화 40 · 나무 35 · 돌 20)
+	r.start_wood = real.start_wood
+	r.start_stone = real.start_stone
+	var t := TerritoryLogic.new(m, r)
 	t.rng.seed = 7
 	t.day = 1
 	t.rules.migrate_per_day = 0
@@ -1826,11 +1831,12 @@ func _test_early_days() -> void:
 	var cleared: int = 0
 	while t.available("stone") < 6 and cleared < 5:
 		var short: Array = t.warnings().filter(func(x: Dictionary) -> bool: return x.id == "short_cost")
-		_check(not short.is_empty() and short[0].text.contains("바위 개간"), "3일: 돌 %d → 경고 「%s」" % [t.stone, short[0].text if not short.is_empty() else "없음"])
+		_check(not short.is_empty() and short[0].text.contains("바위 채석"), "3일: 돌 %d → 경고 「%s」" % [t.stone, short[0].text if not short.is_empty() else "없음"])
 		t.clear(_first_rock(t))
 		_hours(t, 3)  # 채집 영지민이 바위를 캐서 (90분) 돌 5를 성으로 나름
 		cleared += 1
 	_check(t.place("dormitory", _spot(t, "dormitory")), "3일: 공동 숙소 (바위 개간 %d칸 · 나무 %d 판자 %d 돌 %d)" % [cleared, t.available("wood"), t.available("plank"), t.available("stone")])
+	t.wood += 10  # C-023: 시작 나무가 35로 줄어 3일엔 숲을 더 베어 옴 (벌목 자체는 _test_clear)
 	_check(t.repair("ruin_lodge"), "3일: 사냥꾼 오두막 수리 → 사냥막")
 	_deliver(t)
 	var lodge: Dictionary = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "hunting_lodge")[0]
@@ -2637,4 +2643,8 @@ func _test_first_day_needs() -> void:
 func _rules2() -> TerritoryRules:
 	var rules: TerritoryRules = (load("res://data/territory/rules.tres") as TerritoryRules).duplicate()
 	rules.start_residents = 2
+	# 규칙 테스트는 예전 시작 자원(금화 60 · 나무 40 · 돌 40)을 기준으로 씀. 게임 시작값(C-023)은 _test_start가 봄
+	rules.start_gold = 60
+	rules.start_wood = 40
+	rules.start_stone = 40
 	return rules

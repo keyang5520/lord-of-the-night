@@ -4,10 +4,11 @@ extends Resource
 
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
 @export var start_residents: int = 5
-@export var start_gold: int = 60
-## 건설 재료 (resources.md 7장, C-005 임시: 나무 40 · 돌 40 · 철 0 — 1일 혈창고 돌 25를 바로 짓게)
-@export var start_wood: int = 40
-@export var start_stone: int = 40
+## 금화 40: 1~3일에 쓸 곳이 30뿐이라 감찰 보상 +100이 크게 느껴지게 (C-023)
+@export var start_gold: int = 40
+## 건설 재료 (C-023): 나무 35 = 1일 필수 세트(첫 결정 + 주거지 수리 2 + 급식소)에 딱, 돌 20 = 2일에 채석을 하게
+@export var start_wood: int = 35
+@export var start_stone: int = 20
 @export var start_iron: int = 0
 @export var start_food: int = 30
 @export var start_blood: int = 20
