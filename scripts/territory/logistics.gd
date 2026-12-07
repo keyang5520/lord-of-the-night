@@ -980,6 +980,11 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 			t.clear_orders.erase(key)
 			t.gather_zones.erase(key)
 			t.cleared[key] = true
+			if t.first_days and t.day == 1 and not t.first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 반짝임 + 세바스 한 줄
+				t.first_clear_done = true
+				t.first_clear_cell = cell
+				t.first_clear_minute = t.minute
+				lines.append("세바스: 땅이 생겼습니다. 이 자리에도 지을 수 있습니다.")
 			refresh_cell(cell)
 			t.mark_ground(cell)
 	for res: String in got:
@@ -1250,7 +1255,12 @@ func _garden_work(a: Dictionary, b: Dictionary) -> void:
 	match String(crop.stage):
 		"sow":
 			var sowers: int = maxi(t.book.seated(b.uid, "day").size(), 1)
-			b.crop = {"stage": "grow", "left": float(r.garden_grow), "tick": -1, "sowers": sowers}
+			var grow: int = r.garden_grow
+			if t.first_days and t.day == 1 and not t.first_garden_done:  # C-027: 1일 첫 텃밭은 싹 튼 씨앗 (4시간)
+				t.first_garden_done = true
+				grow = r.garden_first_grow
+				lines.append("세바스: 마차에 싹 튼 씨앗을 조금 실어 왔습니다. 오늘 안에 이삭을 보실 겁니다.")
+			b.crop = {"stage": "grow", "left": float(grow), "tick": -1, "sowers": sowers}
 		"grow":
 			b.crop = {"stage": "harvest", "left": float(r.garden_harvest), "tick": -1, "sowers": int(crop.get("sowers", 1))}
 		"harvest":

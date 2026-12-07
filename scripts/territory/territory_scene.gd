@@ -49,6 +49,9 @@ var _bar: HBoxContainer
 var _minute: float = TerritoryHud.DAY_START
 ## 0 일시정지 · 1 1배 · 2 2배
 var _speed: int = 1
+## C-027: 2배속을 한 번이라도 눌렀나 (1일 09:00 안내) · 「지붕」 카드를 띄운 영지민 id
+var _speed_used: bool = false
+var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
 ## 지도 오버레이: range · mood · lodging · mana → 켜짐
@@ -177,6 +180,7 @@ func _process(delta: float) -> void:
 	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0:
 		_minute += delta * _speed
 		_run_hours()
+		_first_day_moments()
 		if not _report_box.visible:  # 3일 18:00 감찰 · 낮 의심 사건 (C-020 ⑩ ⑧) — 창이 뜨면 시계가 멈춤
 			if _t.secret.inspection_due():
 				_first_ui.show_inspection()
@@ -207,6 +211,24 @@ func _process(delta: float) -> void:
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
+
+
+## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
+func _first_day_moments() -> void:
+	if not _run.prologue or _t.day != 1 or _report_box.visible:
+		return
+	if not _t.speed_hint_done and _t.minute >= 180:
+		_t.speed_hint_done = true
+		if not _speed_used:
+			var hint: String = "세바스: 기다리기 지루하시면 시계 옆 두 겹 화살표(F)를 누르시죠. 인간들이 두 배로 바빠집니다."
+			_log(hint)
+			_prompt.text = hint
+	if _t.roof_wish > 0 and _roof_shown != _t.roof_wish:
+		_roof_shown = _t.roof_wish
+		_first_ui.show_roof(_t.book.by_id(_t.roof_wish))
+		return
+	if _t.late_done and _t.gate.gate_day == _t.day and not _t.gate.applicants.is_empty():
+		_show_gate()
 
 
 ## 건물 툴팁: UI(짓기 목록 · 성 안 시설) 먼저, 아니면 선택 도구일 때 지도 위 건물. 0.4초 뒤 뜨고 0.5초마다 숫자를 새로
@@ -411,6 +433,8 @@ func _input(event: InputEvent) -> void:
 
 func _set_speed(speed: int) -> void:
 	_speed = speed
+	if speed == 2:
+		_speed_used = true
 	_refresh()
 
 
@@ -3610,6 +3634,14 @@ class PeopleLayer extends Control:
 			elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.65), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
+		# C-027: 처음 빈 땅이 된 칸 반짝임 (게임 60분)
+		if t.first_clear_cell.x >= 0 and t.minute - t.first_clear_minute < 60:
+			var spark: Vector2 = grid.cell_to_screen(Vector2(t.first_clear_cell) + Vector2(0.5, 0.5))
+			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
+			for i in 4:
+				var ang: float = i * PI / 2.0 + Time.get_ticks_msec() / 600.0
+				draw_line(spark, spark + Vector2(cos(ang), sin(ang)) * cs * 0.45 * pulse, Color(1.0, 0.95, 0.5), 2.0)
+			draw_circle(spark, cs * 0.08, Color(1.0, 1.0, 0.8))
 		# 구울: 잿빛. 일하는 구울은 건축 영지민처럼 걷고, 굶은 구울은 성문 옆
 		for g in book.ghouls:
 			var key: String = "g:%d" % g.id

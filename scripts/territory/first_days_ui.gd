@@ -45,6 +45,26 @@ func _button(box: Container, text: String, on_press: Callable, disabled: bool = 
 	return button
 
 
+# ── C-027 1일 10:00 「지붕 밑에서 자고 싶어요」 ────────────
+
+func show_roof(p: Dictionary) -> void:
+	if p.is_empty():
+		return
+	var box: VBoxContainer = _box()
+	_label(box, "%s" % p.name, 18)
+	_label(box, "「영주님, 오늘 밤엔 지붕 밑에서 자고 싶어요.」")
+	_label(box, "집을 지어 주면 그 사람이 들어가고 기분 +%d 「지붕이 생김」 (%d일). 안 지어 줘도 불이익은 없어요." % [_t.rules.roof_mood, _t.rules.roof_mood_days], 12, SEBAS)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	_button(row, "움막 지어 주기 ▶", func() -> void:
+		scene._report_box.visible = false
+		scene._start_build("hovel"))
+	_button(row, "나중에", func() -> void:
+		scene._report_box.visible = false)
+
+
 # ── ⑲ 성문 면접 ──────────────────────────────────────
 
 ## 지원자 한 명씩 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then

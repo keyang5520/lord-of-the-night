@@ -13,6 +13,7 @@ func _init() -> void:
 	_run("동료 배치·효율", _test_efficiency)
 	_run("음식·행복·주민", _test_food_and_people)
 	_run("C-024: 식당과 조리 · 날것 · 배탈 · 상함 · 식재창고", _test_kitchen)
+	_run("C-027: 1일 첫 텃밭 4시간 · 지붕 · 늦은 지원자 · 처음 빈 땅", _test_first_minutes)
 	_run("교수대·식당 범위", _test_ranges)
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
@@ -565,6 +566,46 @@ func _test_kitchen() -> void:
 	_check(copy.kitchen.store_total(int(hall.uid)) == 3 and copy.by_uid(hall.uid).get("cooking", {}).get("dish", "") == "porridge" and copy.kitchen.made_ever.has("grilled_fish"),
 		"저장: 음식 · 조리 중 · 만든 적 있는 음식")
 	r = r
+
+
+## C-027: 1일 첫 텃밭 4시간 · 10:00 「지붕」 · 14:00 늦은 지원자 · 처음 빈 땅
+func _test_first_minutes() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	t.rules.migrate_per_day = 0
+	_rich(t)
+	t.food = 999
+	var garden := _put_building(t, "garden", Vector2i(0, 0))
+	t.book.set_job(t.book.people[0], "food", garden.uid)
+	t.work_until(60)
+	_check(String(garden.crop.stage) == "grow" and float(garden.crop.left) <= float(t.rules.garden_first_grow) and t.first_garden_done, "1일 첫 텃밭: 싹 튼 씨앗 → 4시간만 자람 (%s)" % [garden.crop])
+	var garden2 := _put_building(t, "garden", Vector2i(4, 0))
+	t.book.set_job(t.book.people[1], "food", garden2.uid)
+	# 10:00 노숙자 「지붕」 (_flat은 집이 없어 모두 노숙)
+	var lines: Array[String] = t.work_until(t.rules.roof_minute + 10)
+	_check(t.roof_wish > 0 and lines.any(func(l: String) -> bool: return l.contains("지붕 밑에서 자고 싶어요")), "10:00 노숙자 한 명이 「지붕 밑에서 자고 싶어요」")
+	var who: Dictionary = t.book.by_id(t.roof_wish)
+	var hut := _put_building(t, "hovel", Vector2i(8, 0))
+	t.book.set_home(who, hut.uid)
+	t.work_until(t.minute + 20)
+	_check(t.roof_wish == -1 and who.memories.any(func(m: Dictionary) -> bool: return m.text == "지붕이 생김" and m.value == t.rules.roof_mood), "집이 생기면 「고맙습니다」 · 기분 +5 「지붕이 생김」")
+	_check(float(garden2.get("crop", {}).get("left", 0)) > float(t.rules.garden_first_grow) or String(garden2.get("crop", {}).get("stage", "sow")) == "sow", "두 번째 텃밭은 12시간 그대로")
+	# 14:00 늦은 지원자: 어른이 더 많은 성별의 반대 · 나무 솜씨
+	var men: int = t.book.people.filter(func(p: Dictionary) -> bool: return p.gender == "m").size()
+	t.work_until(t.rules.late_applicant_minute + 10)
+	var late: Dictionary = t.gate.applicants[-1] if not t.gate.applicants.is_empty() else {}
+	_check(t.late_done and not late.is_empty() and late.person.gender == ("f" if men * 2 > t.book.people.size() else "m") and late.person.skills.has("wood"),
+		"14:00 늦게 도착한 지원자 (성별 %s · 나무 솜씨)" % [late.get("person", {}).get("gender", "?")])
+	# 처음 빈 땅: 세바스 한 줄
+	t.map.rows[5] = "F" + t.map.rows[5].substr(1)
+	var got: Array[String] = []
+	while t.ground(Vector2i(0, 5)) == "F":
+		t.logistics.mine_cell("0,5", Vector2i(0, 5))
+	got.append_array(t.logistics.lines)
+	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 5) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.late_done and copy.first_garden_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
 
 
 func _test_ranges() -> void:

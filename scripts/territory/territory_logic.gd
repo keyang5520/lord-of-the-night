@@ -105,6 +105,14 @@ var suspicion: int = 0
 var first_days: bool = false
 ## 출정이 처음 열려 영지민으로 살던 동료 후보가 동료로 드러났나 (C-026). 그 전 면접의 볼크 · 마르타는 영지민으로 들어옴
 var companions_revealed: bool = false
+## C-027 1일 장면: 「지붕」 영지민 id (0 아직 · -1 끝) · 늦은 지원자 · 첫 텃밭 싹 튼 씨앗 · 처음 빈 땅 (칸 · 분) · 2배속 안내
+var roof_wish: int = 0
+var late_done: bool = false
+var first_garden_done: bool = false
+var first_clear_done: bool = false
+var first_clear_cell: Vector2i = Vector2i(-1, -1)
+var first_clear_minute: int = -999
+var speed_hint_done: bool = false
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
 var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
@@ -1260,6 +1268,7 @@ const HOURS: int = 12
 ## 영지민은 22:00까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장) → 지금 시각(22:00 이후면 그대로)에 재움 = bed_minute
 func advance_day() -> Array[String]:
 	work_until(maxi(minute, rules.work_end_minute))
+	_close_roof_wish()
 	bed_minute = minute
 	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
@@ -1415,6 +1424,7 @@ func work_until(m: int) -> Array[String]:
 		if minute % 10 == 0:
 			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민 · 아이는 그 자리에서 (C-024)
 			_food_warning(lines)
+			_first_day_scenes(lines)
 		_battle_tick(lines)
 	return lines
 
@@ -1537,7 +1547,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1627,6 +1637,12 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
+	var fd: Dictionary = d.get("first_day", {})
+	t.roof_wish = int(fd.get("roof", -1 if t.day > 1 else 0))
+	t.late_done = bool(fd.get("late", t.day > 1))
+	t.first_garden_done = bool(fd.get("garden", t.day > 1))
+	t.first_clear_done = bool(fd.get("clear", t.day > 1))
+	t.speed_hint_done = bool(fd.get("speed", t.day > 1))
 	for key: String in d.get("bush_ripe_day", {}):
 		t.bush_ripe_day[key] = int(d.bush_ripe_day[key])
 	t.directive = String(d.get("directive", ""))
@@ -2335,6 +2351,44 @@ var kin_unfed: Array[String] = []
 ## 음식 + 과일이 사람 수보다 적은가 (C-024 경고 · 배고픔 표정)
 func food_short() -> bool:
 	return kitchen.short()
+
+
+## C-027 1일 낮 장면 (처음 3일 잠금을 쓰는 새 게임의 1일만): 10:00 노숙자 「지붕」 → 집이 생기면 기분 +5, 14:00 늦은 지원자
+func _first_day_scenes(lines: Array[String]) -> void:
+	if not first_days or day != 1:
+		return
+	if roof_wish == 0 and minute >= rules.roof_minute:
+		var rough: Array[Dictionary] = book.homeless()
+		roof_wish = -1
+		if not rough.is_empty():
+			rough.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.mood(a) < book.mood(b))
+			roof_wish = int(rough[0].id)
+			var line: String = "%s: 영주님, 오늘 밤엔 지붕 밑에서 자고 싶어요." % rough[0].name
+			lines.append(line)
+			_day_report.append(line)
+	elif roof_wish > 0:
+		var p: Dictionary = book.by_id(roof_wish)
+		if p.is_empty():
+			roof_wish = -1
+		elif int(p.home) != 0:
+			book.add_memory_text(p, "roof", "지붕이 생김", rules.roof_mood, rules.roof_mood_days)
+			var thanks: String = "%s: 고맙습니다, 영주님! (기분 +%d 「지붕이 생김」)" % [p.name, rules.roof_mood]
+			lines.append(thanks)
+			_day_report.append(thanks)
+			roof_wish = -1
+	if not late_done and minute >= rules.late_applicant_minute:
+		late_done = true
+		gate.add_late()
+		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")
+
+
+## 「지붕」을 오늘 못 들어줬으면 (취침) 일지 한 줄 · 끝
+func _close_roof_wish() -> void:
+	if roof_wish > 0:
+		var p: Dictionary = book.by_id(roof_wish)
+		if not p.is_empty():
+			book.add_log(p, "오늘도 별을 보며 잤다. 낭만적이라고 생각하기로 했다.")
+	roof_wish = -1 if roof_wish != 0 else 0
 
 
 ## 음식이 모자라면 하루 한 번 세바스 한 줄 (C-024, 자원 바는 노랑)

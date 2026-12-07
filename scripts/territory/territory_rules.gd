@@ -51,6 +51,8 @@ extends Resource
 @export var garden_harvest: int = 30
 @export var garden_yield_per_worker: int = 5
 @export var garden_well_bonus: float = 0.2
+## C-027: 1일에 씨를 뿌린 첫 텃밭은 「싹 튼 씨앗」으로 이만큼만 자람 (그 뒤는 garden_grow)
+@export var garden_first_grow: int = 240
 ## 과일 덤불 (지도 Y, C-020 · C-024): 칸 없는 식량 영지민이 20분 따면 과일 3 → 식재창고로. 2일마다 다시 열림
 @export var bush_pick_minutes: int = 20
 @export var bush_fruit: int = 3
@@ -478,6 +480,11 @@ extends Resource
 @export var big_hand_chance: float = 0.2
 ## 음식이 (음식 + 과일) 영지민 수 아래면 경고 (세바스 한 줄 + 자원 바 노랑)
 @export var food_warn_per_person: float = 1.0
+## C-027: 1일 낮 장면 — 10:00 「지붕 밑에서 자고 싶어요」 (06:00부터 분) · 기분 「지붕이 생김」 · 14:00 늦게 도착한 지원자
+@export var roof_minute: int = 240
+@export var roof_mood: int = 5
+@export var roof_mood_days: int = 3
+@export var late_applicant_minute: int = 480
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
 @export var open_day: Dictionary = {"pantry": 2}
 

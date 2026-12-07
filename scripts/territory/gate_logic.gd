@@ -218,6 +218,19 @@ func default_home(a: Dictionary) -> int:
 
 # ── 받기 · 돌려보내기 ─────────────────────────────────
 
+## C-027: 1일 14:00 늦게 도착한 지원자 한 명. 성별은 지금 어른이 더 많은 쪽의 반대 (짝 맞출 기회), 솜씨는 채집 (나무)
+func add_late() -> void:
+	var t: TerritoryLogic = _terr()
+	open_today()
+	var men: int = t.book.people.filter(func(p: Dictionary) -> bool: return p.gender == "m").size()
+	var gender: String = "f" if men * 2 > t.book.people.size() else "m"
+	var a: Dictionary = _make_normal(gender)
+	a.person.skills = {"wood": 1 if t.rng.randf() < 0.6 else 2}
+	a.quote = "늦어서 죄송합니다. 길을 잘못 들어서… 나무라면 벨 줄 압니다."
+	applicants.append(a)
+	total_today += 1
+
+
 ## index번째 지원자를 받음: 일 (JOBS 중 하나 또는 "") · 집 uid (0 = 집 없이). 결과 문장
 func accept(index: int, job: String, home_uid: int) -> String:
 	var t: TerritoryLogic = _terr()
