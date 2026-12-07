@@ -695,15 +695,15 @@ func take_events() -> Array[String]:
 
 func search_block_reason(ruin_id: String) -> String:
 	if search_orders.has(ruin_id):
-		return "오늘 뒤지는 중"
+		return "뒤지는 중"
 	if searches_left(ruin_id) <= 0:
 		return "더 나올 게 없음"
-	if search_orders.size() >= builders():  # 잔해 뒤지기는 건축 영지민 1명이 하루 종일
+	if search_orders.size() >= builders():  # 폐허마다 건축 영지민 1명이 가서 뒤짐
 		return "건축 영지민 부족 (%d명)" % builders()
 	return ""
 
 
-## 잔해 뒤지기 주문: 건축 영지민 1명이 오늘 낮에 뒤짐 (보상은 집사 보고에)
+## 잔해 뒤지기 주문: 건축 영지민 1명이 가서 ruin_search_minutes 뒤짐 (보상은 바로, finish_search)
 func order_search(ruin_id: String) -> bool:
 	if search_block_reason(ruin_id) != "":
 		return false
@@ -713,6 +713,25 @@ func order_search(ruin_id: String) -> bool:
 
 func cancel_search(ruin_id: String) -> void:
 	search_orders.erase(ruin_id)
+
+
+## 잔해 뒤지기 끝 (건축 영지민이 ruin_search_minutes 뒤짐, day-play.md 9-1): 보상은 바로, 문장은 오늘 보고와 사건 기록에.
+## 끝나지 않은 주문은 다음 날로 이어짐
+func finish_search(ruin_id: String) -> void:
+	search_orders.erase(ruin_id)
+	var r: Dictionary = map.ruin(ruin_id)
+	var n: int = ruin_searches.get(ruin_id, 0)
+	if r.is_empty() or n >= r.loot.size():
+		return
+	var loot: Dictionary = r.loot[n]
+	for key: String in loot:
+		gain(key, int(loot[key]))
+	ruin_searches[ruin_id] = n + 1
+	var lines: Array[String] = ["잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)]]
+	if String(r.building) != "" and n + 1 >= r.loot.size():
+		lines.append(_clear_ruin(r))
+	_day_report.append_array(lines)
+	events.append_array(lines)
 
 
 ## 보상 하나 받기: 자원(gold·blood·wood·stone·iron·food)·meat(식량으로) 또는 재료·소모품 아이템 (소모품은 런이 소지품으로 옮김)
@@ -1342,20 +1361,6 @@ func advance_day() -> Array[String]:
 	var report: Array[String] = _day_report.duplicate()
 	report.append_array(castle.take_lines())  # 낮 도중 새벽 창(알현·감옥·장터)에서 생긴 문장
 	_day_report.clear()
-	# 2-2. 잔해 뒤지기 (day-play.md 9-1): 건축 영지민 1명이 하루 종일 → 낮이 끝날 때 찾은 것
-	for ruin_id in search_orders:
-		var r: Dictionary = map.ruin(ruin_id)
-		var n: int = ruin_searches.get(ruin_id, 0)
-		if r.is_empty() or n >= r.loot.size():
-			continue
-		var loot: Dictionary = r.loot[n]
-		for key: String in loot:
-			gain(key, int(loot[key]))
-		ruin_searches[ruin_id] = n + 1
-		report.append("잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)])
-		if String(r.building) != "" and n + 1 >= r.loot.size():
-			report.append(_clear_ruin(r))
-	search_orders.clear()
 	# 3. 음식 (C-024): 배고프면 알아서 먹음 (낮 시계가 이미) → 끼니를 거른 사람이 있었나 · 혈액량 · 건강. 포로는 남은 가장 싼 음식 1인분씩, 동료는 하루 2인분
 	var fed: bool = kitchen.missed == 0
 	hunger_days = 0 if fed else hunger_days + 1

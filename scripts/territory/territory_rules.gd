@@ -59,6 +59,8 @@ extends Resource
 @export var bush_pick_minutes: int = 20
 @export var bush_fruit: int = 3
 @export var bush_regrow_days: int = 2
+## 잔해 뒤지기 (day-play.md 9-1): 건축 영지민이 폐허에 도착해서 이만큼 뒤지면 끝 (게임 분 = 실제 초)
+@export var ruin_search_minutes: int = 5
 ## 작업 1번마다 덤 (사냥막 가죽 10%. C-021: 철은 이제 바위 채석에서만)
 @export var produce_extra: Dictionary = {"hunting_lodge": ["hide", 0.1]}
 ## 출고 칸 (건물마다)

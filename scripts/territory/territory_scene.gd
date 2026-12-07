@@ -1345,6 +1345,8 @@ func _refresh_side() -> void:
 	if _side_view == "market":
 		_market_view()
 		return
+	if _selected_ruin != "" and _t.cleared_ruins.has(_selected_ruin):
+		_selected_ruin = ""  # 뒤지기가 끝나 치워진 폐허는 창을 닫음
 	if _selected_ruin != "":
 		_ruin_view(_selected_ruin)
 		return
@@ -1696,7 +1698,7 @@ func _search_button(ruin_id: String) -> void:
 	var left: int = _t.searches_left(ruin_id)
 	if _t.search_orders.has(ruin_id):
 		var cancel := Button.new()
-		cancel.text = "잔해 뒤지기 취소 (오늘 낮에 뒤질 예정)"
+		cancel.text = "잔해 뒤지기 취소 (건축 영지민이 가는 중)"
 		cancel.disabled = _day_done
 		cancel.pressed.connect(func() -> void:
 			_t.cancel_search(ruin_id)
@@ -1713,7 +1715,7 @@ func _search_button(ruin_id: String) -> void:
 	search.disabled = reason != "" or _day_done
 	search.pressed.connect(func() -> void:
 		_t.order_search(ruin_id)
-		_prompt.text = "건축 영지민 1명이 오늘 낮에 잔해를 뒤집니다. 찾은 건 집사 보고에서."
+		_prompt.text = "건축 영지민 1명이 가서 잔해를 뒤집니다 (도착해서 %d분). 찾은 건 바로 들어와요." % _t.rules.ruin_search_minutes
 		_refresh())
 	_side.add_child(search)
 

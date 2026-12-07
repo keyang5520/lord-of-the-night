@@ -708,7 +708,7 @@ func _worker(a: Dictionary) -> void:
 		"build":
 			_do_build(a)
 		"search":
-			pass  # 하루 종일 그 자리 (낮이 끝날 때 보상)
+			_do_search(a)
 		"mine":
 			_do_mine(a)
 		"pick":
@@ -744,6 +744,7 @@ func _pick_build(a: Dictionary) -> bool:
 	for ruin_id in t.search_orders:
 		if not _claimed("search", "ruin", ruin_id) and _go(a, ruin_door(ruin_id)):
 			a.task = {"type": "search", "ruin": ruin_id}
+			a.work = float(_rules().ruin_search_minutes)
 			return true
 	for b in t.buildings:
 		if t.is_build_site(b) and not _claimed("build", "uid", b.uid) and _go(a, door(b.uid)):
@@ -836,6 +837,20 @@ func _do_pick(a: Dictionary) -> void:
 	t.bush_ripe_day[key] = t.day + _rules().bush_regrow_days
 	add_pile(a.cell, "fruit", _rules().bush_fruit)
 	_clear_task(a)
+
+
+## 잔해 뒤지기 (day-play.md 9-1): 도착해서 ruin_search_minutes 뒤지면 보상은 바로, 폐허는 치워짐
+func _do_search(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var ruin_id: String = String(a.task.ruin)
+	if not t.search_orders.has(ruin_id):
+		_clear_task(a)
+		return
+	a.work -= a.eff
+	if a.work > 0.0:
+		return
+	_clear_task(a)
+	t.finish_search(ruin_id)
 
 
 ## 할 일이 없으면 공사 중인 현장을 도움 (현장마다 최대 3명: 2명 ×0.7 · 3명 ×0.5, buildings.md 2-0)

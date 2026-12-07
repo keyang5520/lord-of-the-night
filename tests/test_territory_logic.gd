@@ -1031,7 +1031,7 @@ func _test_ruins() -> void:
 	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_house_a") == "" and t.under_construction() == 1, "건축 2명: 하나 뒤지는 중에도 다른 폐허를 더 맡길 수 있음")
 	var wood: int = t.logistics.piled("wood")
 	var report: Array[String] = t.advance_day()
-	_check(t.search_orders.is_empty(), "뒤지기 주문은 하루가 끝나면 비워짐")
+	_check(t.search_orders.is_empty() and report.any(func(l: String) -> bool: return l.begins_with("잔해 뒤지기")), "뒤지기는 건축 영지민이 가서 5분 → 그날 안에 끝나고 주문이 비워짐")
 	# C-038: 지도 폐허는 1번 뒤지면 치워짐 → 빈 땅 + 그 자리 재료 더미
 	_check(t.cleared_ruins.has("ruin_house_b") and t.ground(Vector2i(13, 13)) != "X" and t.ruin_at(Vector2i(14, 14)).is_empty()
 		and report.any(func(l: String) -> bool: return l.contains("자리를 치웠습니다")), "주거지 잔해를 다 뒤짐 → 폐허가 치워져 빈 땅")
@@ -1039,6 +1039,8 @@ func _test_ruins() -> void:
 	_check(t.search_block_reason("ruin_house_b") == "더 나올 게 없음" and t.place_block_reason("hovel", Vector2i(13, 13)) == "", "치운 자리는 다시 못 뒤지고, 새로 지을 수 있음")
 	t.order_search("ruin_house_a")
 	var gold2: int = t.gold
+	t.work_until(t.minute + 120)
+	_check(t.cleared_ruins.has("ruin_house_a") and t.search_orders.is_empty() and t.take_events().any(func(l: String) -> bool: return l.begins_with("잔해 뒤지기")), "뒤지기는 하루를 기다리지 않음: 2시간 안에 끝나고 보상 문장이 바로 사건 기록에")
 	t.advance_day()
 	_check(t.gold >= gold2 + 10 and t.available("iron") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 폐허 뒤지기: 금화 10 · 철 2, 치워짐 (%d → %d, 철 %d)" % [gold2, t.gold, t.available("iron")])
 	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5, 반경 6칸 식당 +10%
