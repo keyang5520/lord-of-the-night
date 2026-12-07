@@ -6,6 +6,8 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
+	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -2826,3 +2828,18 @@ func _rules2() -> TerritoryRules:
 	rules.start_wood = 40
 	rules.start_stone = 40
 	return rules
+
+
+## C-037: 밤 사냥 꺼 둠 — 3일이 지나도 조용한 날 (22:00 취침 → 다음 날), 동료 안 드러남, 피를 못 먹어도 굶주림 없음
+func _test_hunt_off() -> void:
+	RunState.hunt_on = false
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	for i in 5:
+		_check(run.is_quiet_day() and run.manual_bedtime(), "%d일: 조용한 날 · 영주가 취침 종" % run.territory_day())
+		run.run_day()
+		run.end_quiet_day()
+	_check(run.prologue and run.territory_day() == 6 and not run.territory.companions_revealed, "6일 낮까지 사냥 없이 이어짐 · 동료 안 드러남")
+	run.territory.blood = 0
+	_check(run.territory.lord_meal_result(false) == 0 and run.territory.lord_hunger_days == 0, "피를 못 먹어도 굶주림 없음")
+	RunState.hunt_on = true

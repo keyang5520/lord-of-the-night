@@ -6,6 +6,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	RunState.hunt_on = true  # C-037: 포탈 → 사냥 맵까지 확인
 	_run.call_deferred()
 
 

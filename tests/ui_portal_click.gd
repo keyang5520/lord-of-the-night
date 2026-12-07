@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.hunt_on = true  # C-037: 포탈 → 사냥 맵까지 확인
 	# 마우스를 가만히 두면 툴팁 창이 떠서 다음 클릭을 가로챌 수 있음 → 테스트에선 툴팁 끔
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(120.0).timeout.connect(func() -> void:

@@ -81,6 +81,8 @@ var last_meal: Dictionary = {}
 var prologue: bool = false
 ## 조용한 날 번호 (1, 2, 3 …): prologue 동안의 영지 날
 var quiet_day: int = 1
+## C-037: 밤 사냥 스위치. 꺼 두면 포탈이 늘 잠기고 매일 조용한 날 (동료 안 드러남 · 영주 굶주림 없음). 켜면 전과 같음
+static var hunt_on: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -132,7 +134,7 @@ func last_quiet_day() -> int:
 
 ## 오늘은 사냥을 못 나가는 날 (포탈 잠김, buildings.md 3장): 마지막 조용한 날 전까지
 func is_quiet_day() -> bool:
-	return prologue and quiet_day < last_quiet_day()
+	return prologue and (not hunt_on or quiet_day < last_quiet_day())
 
 
 ## 영주가 22:00 취침 종을 직접 치는 날 (residents.md 7-2: 첫 사냥 전 날들). 그 뒤로는 세바스가 22:00에 자동으로

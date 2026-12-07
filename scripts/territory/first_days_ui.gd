@@ -340,9 +340,10 @@ func show_audit(then: Callable) -> void:
 	_button(row, "사냥을 쉰다 (10점)", func() -> void:
 		_said(audit.choose_night("rest"))
 		then.call())
-	_button(row, "몰래 사냥 나간다 (30% 들킴)", func() -> void:
-		_said(audit.choose_night("sneak"))
-		then.call())
+	if RunState.hunt_on:  # C-037: 사냥을 꺼 두면 몰래 사냥 없음
+		_button(row, "몰래 사냥 나간다 (30% 들킴)", func() -> void:
+			_said(audit.choose_night("sneak"))
+			then.call())
 
 
 func _audit_question(i: int, then: Callable) -> void:

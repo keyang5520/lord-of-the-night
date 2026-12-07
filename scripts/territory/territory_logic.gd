@@ -2458,7 +2458,7 @@ func answer_hunger(choice: String) -> String:
 
 ## 해 질 녘 식사 결과 → 연속 굶은 날 · 그 밤 영주 최대 HP −% (런이 부름)
 func lord_meal_result(fed: bool) -> int:
-	if fed:
+	if fed or not RunState.hunt_on:  # C-037: 사냥을 꺼 두면 굶주림 없음
 		lord_hunger_days = 0
 		return 0
 	lord_hunger_days += 1

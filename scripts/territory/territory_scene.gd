@@ -726,6 +726,8 @@ func _start_day() -> void:
 		var guide := Label.new()
 		if _run.is_quiet_day():
 			guide.text = "세바스: 오늘은 여기까지입니다. 손님이 다녀가실 때까지는 조용히 지내시죠. (사냥 문은 %d일 밤에 열립니다)" % _run.next_night_day()
+			if not RunState.hunt_on:  # C-037: 밤 사냥 꺼 둠
+				guide.text = "세바스: 오늘은 여기까지입니다. 이만 영지민들을 재우시지요."
 			# 다음 날 면접의 복선 (companion-roster.md) · 2일 보고 끝 포탈 깜빡임 (act1-tutorial.md 2일 6)
 			match _run.territory_day():
 				1:
@@ -739,7 +741,7 @@ func _start_day() -> void:
 		_report_box.add_child(guide)
 	var go := Button.new()
 	var stay: bool = String(_t.audit.result.get("night", "")) in ["dine", "rest"] and int(_t.audit.result.get("day", -1)) == _t.day
-	if stay:  # 7일 밤: 감찰관 때문에 사냥 안 감 (C-030)
+	if stay and RunState.hunt_on:  # 7일 밤: 감찰관 때문에 사냥 안 감 (C-030). C-037: 사냥을 꺼 두면 아래 잠들기로
 		go.text = "오늘 밤은 영주 집에서 보낸다 ▶ (%d일 새벽)" % (_t.day + 1)
 		go.pressed.connect(func() -> void:
 			_run.leave_territory()
@@ -880,6 +882,8 @@ func _show_portal() -> void:
 		title.text = "꺼진 돌문입니다."
 		var locked := Label.new()
 		locked.text = "세바스: 손님이 다녀가실 때까지는 조용히 지내시죠." if _run.is_quiet_day() else "세바스: 오늘 밤, 영지민들을 재우고 나면 문이 열립니다."
+		if not RunState.hunt_on:  # C-037
+			locked.text = "세바스: 밤 사냥 문은 아직 닫혀 있습니다."
 		locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		box.add_child(locked)
