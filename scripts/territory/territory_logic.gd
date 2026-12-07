@@ -1355,8 +1355,6 @@ func advance_day() -> Array[String]:
 		report.append("잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)])
 		if String(r.building) != "" and n + 1 >= r.loot.size():
 			report.append(_clear_ruin(r))
-		if ruin_id == "cellar" and life.unlock_pages("cellar"):  # 서재 새 쪽 (C-031 ⑧)
-			report.append("지하실 잔해 속에서 젖은 장부를 찾았습니다. (서재에 새 쪽)")
 	search_orders.clear()
 	# 3. 음식 (C-024): 배고프면 알아서 먹음 (낮 시계가 이미) → 끼니를 거른 사람이 있었나 · 혈액량 · 건강. 포로는 남은 가장 싼 음식 1인분씩, 동료는 하루 2인분
 	var fed: bool = kitchen.missed == 0

@@ -713,7 +713,7 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 func _castle_popup(box: VBoxContainer) -> void:
 	var castle: CastleLogic = _t.castle
 	_popup_title(box, "영주 집")
-	_popup_button(box, "영주 집 정보 · 식사 · 지하실", func() -> void:
+	_popup_button(box, "영주 집 정보 · 식사", func() -> void:
 		close_popup()
 		scene._select_castle())
 	var lock: String = _t.feature_lock()  # 처음 3일 (C-020): 세바스 "감찰관이 다녀간 뒤에."

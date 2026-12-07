@@ -333,7 +333,7 @@ func write_diary() -> void:
 	unread = true
 
 
-## 서재 쪽 열기 (얻는 곳 id: start · cellar · review · audit …). 새로 열렸으면 true
+## 서재 쪽 열기 (얻는 곳 id: start · review · audit …). 새로 열렸으면 true
 func unlock_pages(source: String) -> bool:
 	if library == null:
 		return false

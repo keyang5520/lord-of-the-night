@@ -32,7 +32,7 @@ mushroom,버섯,material,territory,0,,,,3,false,영지 버섯 동굴. 공포 60�
 ash_fur,잿빛 털,material,territory,0,,,,0,false,잿빛 송곳니 보스 재료. 3레벨 업그레이드
 gold_tooth_shard,금니 조각,material,territory,0,,,,0,false,바르그 보스 재료. 3레벨 업그레이드
 steel_beard,강철 수염,material,territory,0,,,,0,false,브론 보스 재료. 3레벨 업그레이드
-old_map_piece,옛 왕국 지도 조각,valuable,shop,0,,,0,0,true,성 지하 창고에서. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)
+old_map_piece,옛 왕국 지도 조각,valuable,shop,0,,,0,0,true,지금 얻는 곳 없음. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)
 black_rose,검은 장미,material,territory,,,,,6,false,피의 장미 정원 1/일. 장미 물약 재료 (C-011)
 thick_blood,진한 피,consumable,territory,,,,,0,false,피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)
 rose_potion,장미 물약,consumable,territory,,,,15,0,false,피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)

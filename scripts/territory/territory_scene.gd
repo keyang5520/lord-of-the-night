@@ -1842,7 +1842,6 @@ func _castle_view() -> void:
 	var castle: CastleLogic = _t.castle
 	_side_label("영주 집", 20)
 	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 영지민은 영주 집에서 자지 않아요 — 집이 없으면 노숙.", 13)
-	_search_button("cellar")
 	var library := Button.new()
 	library.name = "LibraryButton"
 	library.text = "서재 (영주의 일기 · 책장)%s" % (" ●" if _t.life.unread else "")
@@ -3463,8 +3462,6 @@ class GridView extends Control:
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]
 			_tag(cell_to_screen(Vector2(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))) + Vector2(2, 2), str(i + 1), Color(0.6, 0.95, 1.0))
-		if t.search_orders.has("cellar"):
-			_tag(cell_to_screen(Vector2(castle.position) + Vector2(0.1, castle.size.y - 0.6)), "지하 뒤지는 중", Color(1.0, 0.8, 0.4))
 		for tag in tags:
 			_tag(tag[0], tag[1], tag[2])
 

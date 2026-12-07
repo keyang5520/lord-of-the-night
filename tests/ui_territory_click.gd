@@ -463,9 +463,7 @@ func _run() -> void:
 	_check(_find_button(scene._side, "잔해 뒤지기") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「잔해 뒤지기」만 (수리 없음)")
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
-	var search: Button = _find_button(scene._side, "잔해 뒤지기")
-	await _press(search)
-	_check(scene._t.search_orders.has("cellar"), "성 → 「잔해 뒤지기」 클릭 → 지하 창고 뒤지기 주문")
+	_check(_find_button(scene._side, "잔해 뒤지기") == null, "영주 집 창: 지하실 잔해 뒤지기 없음")
 
 	# 영지민 (residents.md): 성 → 영지민 목록 → 한 명 → 상태창 → 헌혈 빼기
 	await _press(_find_button(scene._side, "영지민 목록"))

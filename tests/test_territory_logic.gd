@@ -1023,28 +1023,23 @@ func _test_ruins() -> void:
 	t.rng.seed = 5
 	t.book.set_job(t.book.people[1], "build")  # 그레타도 건축 → 건축 2명
 	t.plank = 10  # 오두막 비용 (C-021)
-	_check(m.ruins.size() == 3 and not m.ruin("cellar").is_empty() and m.ruin("ruin_gate").is_empty() and m.ruins.all(func(r: Dictionary) -> bool: return r.id == "cellar" or r.name == "폐허"), "폐허 2곳 (이름 없이 「폐허」) + 영주 집 지하실")
+	_check(m.ruins.size() == 2 and m.ruin("cellar").is_empty() and m.ruins.all(func(r: Dictionary) -> bool: return r.name == "폐허"), "폐허 2곳 (이름 없이 「폐허」), 영주 집 지하실 뒤지기 없음")
 	_check(t.ground(Vector2i(4, 9)) == "X" and t.ruin_at(Vector2i(5, 10)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
 	_check(TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well") and TerritoryLogic.building_data("castle_gate") == null,
 		"우물은 새로 지을 수 있음 (C-020), 성문은 없음 (C-021)")
 	_check(t.place_block_reason("house", Vector2i(4, 9)) == "빈 땅이 아님", "폐허 위에는 새로 못 지음")
-	_check(t.order_search("cellar") and t.under_construction() == 1, "영주 집 지하실 뒤지기는 건축 1명")
-	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_house_a") == "건축 영지민 부족 (2명)", "건축 2명이면 두 가지까지")
-	var gold: int = t.gold
+	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_house_a") == "" and t.under_construction() == 1, "건축 2명: 하나 뒤지는 중에도 다른 폐허를 더 맡길 수 있음")
 	var wood: int = t.logistics.piled("wood")
 	var report: Array[String] = t.advance_day()
-	_check(t.items.get("blood_pouch", 0) == 1 and t.gold >= gold + 30 and report.any(func(l: String) -> bool: return l.begins_with("잔해 뒤지기(영주 집 지하실)")), "창고 1번째: 피 주머니 + 금화 30")
-	_check(t.search_orders.is_empty() and t.searches_left("cellar") == 1, "창고는 한 번 더 뒤질 수 있음")
+	_check(t.search_orders.is_empty(), "뒤지기 주문은 하루가 끝나면 비워짐")
 	# C-038: 지도 폐허는 1번 뒤지면 치워짐 → 빈 땅 + 그 자리 재료 더미
 	_check(t.cleared_ruins.has("ruin_house_b") and t.ground(Vector2i(13, 13)) != "X" and t.ruin_at(Vector2i(14, 14)).is_empty()
 		and report.any(func(l: String) -> bool: return l.contains("자리를 치웠습니다")), "주거지 잔해를 다 뒤짐 → 폐허가 치워져 빈 땅")
 	_check(t.logistics.piled("wood") >= wood + 4 or t.logistics.stock("wood") > 0, "그 자리에 나무 4 · 돌 2 더미 (영지민이 날라 감)")
 	_check(t.search_block_reason("ruin_house_b") == "더 나올 게 없음" and t.place_block_reason("hovel", Vector2i(13, 13)) == "", "치운 자리는 다시 못 뒤지고, 새로 지을 수 있음")
-	t.order_search("cellar")
 	t.order_search("ruin_house_a")
 	var gold2: int = t.gold
 	t.advance_day()
-	_check(t.items.get("old_map_piece", 0) == 1 and t.search_block_reason("cellar") == "더 나올 게 없음", "창고 2번째: 옛 왕국 지도 조각, 끝")
 	_check(t.gold >= gold2 + 10 and t.available("iron") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 폐허 뒤지기: 금화 10 · 철 2, 치워짐 (%d → %d, 철 %d)" % [gold2, t.gold, t.available("iron")])
 	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5, 반경 6칸 식당 +10%
 	_rich(t)
@@ -1060,7 +1055,7 @@ func _test_ruins() -> void:
 	_check(is_equal_approx(t.efficiency(canteen), 1.1), "우물 근처 식당 효율 110%% (%.2f)" % t.efficiency(canteen))
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
-	_check(t2.cleared_ruins.has("ruin_house_b") and t2.ruin_searches.get("cellar") == 2 and t2.ground(Vector2i(13, 13)) != "X", "저장: 치운 폐허·뒤진 횟수")
+	_check(t2.cleared_ruins.has("ruin_house_b") and t2.ruin_searches.get("ruin_house_b") == 1 and t2.ground(Vector2i(13, 13)) != "X", "저장: 치운 폐허·뒤진 횟수")
 	# 런: 소모품은 소지품으로
 	var run := _field_run()
 	run.territory = TerritoryLogic.new(m, t.rules)
@@ -1077,7 +1072,8 @@ func _test_todos() -> void:
 	t.book.set_job(t.book.people[1], "build")  # 건축 2명
 	for d in range(1, 6):
 		t.day = d
-		_check(t.todos_today().size() == 3, "%d일 할 일 3개 (day-play.md 9-2)" % d)
+		var want: int = 2 if d == 4 else 3  # 4일은 2개 (지하실 뒤지기 없앰)
+		_check(t.todos_today().size() == want, "%d일 할 일 %d개 (day-play.md 9-2)" % [d, want])
 	t.day = 6
 	_check(t.todos_today().is_empty(), "6일부터는 할 일 없음 (의뢰 게시판)")
 	t.day = 1

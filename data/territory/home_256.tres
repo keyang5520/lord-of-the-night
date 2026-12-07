@@ -35,18 +35,6 @@ ruins = Array[Dictionary]([{
 "name": "폐허",
 "x": 136,
 "y": 136
-}, {
-"building": "",
-"id": "cellar",
-"loot": [{
-"blood_pouch": 1,
-"gold": 30
-}, {
-"old_map_piece": 1
-}],
-"name": "영주 집 지하실",
-"x": -1,
-"y": -1
 }])
 zones = Array[Dictionary]([{
 "bonus": {},
