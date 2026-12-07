@@ -13,8 +13,8 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = ""
 @export var rows: PackedStringArray = []
-## 처음부터 있는 폐허 (day-play.md 9-1): [{id, name, building, x, y, repair_cost: {gold·wood·stone·iron: 수}, loot: [{보상 id: 수} …]}]
-## building ""이면 수리 없이 뒤지기만 (성 지하 창고, x = -1). loot는 뒤질 때마다 하나씩 (gold·blood·wood·stone·iron·food·meat·아이템 id)
+## 처음부터 있는 폐허 (day-play.md 9-1): [{id, name, building (크기·그림만), x, y, loot: [{보상 id: 수} …], debris: {다 뒤지면 그 자리에 쌓이는 재료} (C-038)}]
+## building ""이면 지도에 없고 뒤지기만 (영주 집 지하실, x = -1). 지도 폐허는 다 뒤지면 치워짐 (C-038). loot는 뒤질 때마다 하나씩 (gold·blood·wood·stone·iron·food·meat·아이템 id)
 @export var ruins: Array[Dictionary] = []
 ## 구역 (C-010): [{id, name, x, y, w, h, bonus: {건물 id: 효율 +비율}}]. 앞에 있는 것이 먼저 (본 분지가 맨 앞)
 @export var zones: Array[Dictionary] = []

@@ -7,7 +7,7 @@ const TABLE_PATH: String = "res://data/territory/secret.tres"
 
 ## 100에 닿음 → 공공연한 비밀
 var open_secret: bool = false
-## 우물을 처음 지음 (수리 · 새로, 의심 −5 한 번)
+## 우물을 처음 지음 (의심 −5 한 번)
 var well_done: bool = false
 ## 의심을 이미 올린 건물 uid (🦇 뱀파이어 건물 · 교수대)
 var counted: Dictionary = {}

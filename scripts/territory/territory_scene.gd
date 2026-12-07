@@ -639,7 +639,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
 					"X":
-						_prompt.text = "옛 마을의 폐허예요. 싸게 수리하거나, 건축 영지민을 보내 잔해를 뒤질 수 있어요."
+						_prompt.text = "옛 마을의 폐허예요. 건축 영지민을 보내 잔해를 뒤지면 쓸 만한 것과 재료가 나오고, 폐허는 치워져 빈 땅이 돼요."
 					"F", "R":
 						var forest: bool = _t.ground(cell) == "F"
 						_prompt.text = "%s · %s %d/%d 남음 — 「%s」으로 캐면 한 번에 %s 3, 다 캐면 빈 땅이 되어 건물을 지을 수 있어요 (다시 안 자람)." % [
@@ -1643,26 +1643,12 @@ func _yield_line(b: Dictionary) -> void:
 		_side.add_child(warn)
 
 
-## 폐허 패널: 수리 · 잔해 뒤지기 (day-play.md 9-1)
+## 폐허 패널: 잔해 뒤지기 → 치워짐 (day-play.md 9-1, C-038)
 func _ruin_view(ruin_id: String) -> void:
 	var r: Dictionary = _t.map.ruin(ruin_id)
-	var data: BuildingData = TerritoryLogic.building_data(r.building)
 	_side_label(r.name, 20)
-	_side_label("수리하면 %s (%d×%d): %s" % [data.display_name, data.size.x, data.size.y, data.effect_text], 13)
-	var reason: String = _t.repair_block_reason(ruin_id)
-	var repair := Button.new()
-	repair.name = "RepairButton"
-	repair.text = "수리 — %s · 건축 영지민 %d초%s" % [TerritoryLogic.cost_text(r.repair_cost), _t.rules.repair_minutes, "
-(%s)" % reason if reason != "" else ""]
-	repair.disabled = reason != "" or _day_done
-	repair.pressed.connect(func() -> void:
-		_t.repair(ruin_id)
-		_selected_ruin = ""
-		_selected_uid = _t.buildings[-1].uid
-		_prompt.text = "%s 수리 주문 — 건축 영지민이 재료를 날라 와 %d초 만에 고칩니다." % [r.name, _t.rules.repair_minutes]
-		_after_instant()
-		_refresh())
-	_side.add_child(repair)
+	var debris: Dictionary = r.get("debris", {})
+	_side_label("뒤지면 폐허가 치워져 빈 땅이 됨%s" % (" · 재료 %s (그 자리 더미)" % _t.loot_text(debris) if not debris.is_empty() else ""), 13)
 	_search_button(ruin_id)
 
 
@@ -2048,7 +2034,7 @@ func _resident_view(id: int) -> void:
 	for key: String in ResidentBook.JOBS + [""]:
 		var button := Button.new()
 		button.text = ResidentBook.JOB_TEXT[key]
-		button.tooltip_text = {"build": "짓기 · 재료 나르기 · 수리 · 잔해 뒤지기", "gather": "벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역에서 캠",
+		button.tooltip_text = {"build": "짓기 · 재료 나르기 · 잔해 뒤지기", "gather": "벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역에서 캠",
 			"food": "사냥막 · 농장 … 칸에서 식량을 만들어 급식소로", "owner": "식당 · 징세소 … 를 돌림 (주인이 없으면 그 건물은 멈춤)", "": "일 안 함 (쉬는 중)"}[key]
 		button.disabled = p.job_pref == key or _day_done
 		button.pressed.connect(func() -> void:
@@ -3328,7 +3314,7 @@ class GridView extends Control:
 				"cell": portal.position, "tex": PixelArt.td_building("portal_lit" if scene._day_done else "portal"),
 				"fallback": Color(0.55, 0.3, 0.85) if scene._day_done else Color(0.35, 0.3, 0.4)})
 		for r: Dictionary in t.map.ruins:
-			if r.building == "" or t.repaired_ruins.has(r.id):
+			if r.building == "" or t.cleared_ruins.has(r.id):
 				continue
 			var rsize: Vector2i = TerritoryLogic.building_data(r.building).size
 			items.append({"key": MapGrid.sort_key(r.y + rsize.y, r.x), "kind": "ruin", "ruin": r, "pos": Vector2(r.x, r.y), "size": Vector2(rsize),

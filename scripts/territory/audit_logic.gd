@@ -194,7 +194,7 @@ func walk_tally() -> Dictionary:
 		if t.rules.spoil_days.has(pile.res) and near_path(pile.pos, path):
 			bump.call(minus, "상할 음식 더미")
 	for r: Dictionary in t.map.ruins:
-		if r.building != "" and not t.repaired_ruins.has(r.id) and int(r.x) >= 0 and near_path(Vector2i(int(r.x), int(r.y)), path):
+		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0 and near_path(Vector2i(int(r.x), int(r.y)), path):
 			bump.call(minus, "무너진 폐허")
 	for key: String in t.node_left:
 		if near_path(TerritoryLogic.cell_of(key), path):

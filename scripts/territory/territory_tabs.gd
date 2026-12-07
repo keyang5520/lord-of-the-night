@@ -13,13 +13,13 @@ const TABS: Array[Array] = [
 	["lord", "영주 집", "building-castle", "tab_lord"],
 	["companions", "동료", "sword", "tab_companions"],
 ]
-## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "repair" = 남은 폐허
+## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "smokehouse", "farm"]],
 	["material", "재료", ["lumber_yard", "quarry", "storehouse"]],
 	["village", "마을", ["well", "flowerbed", "tax_office", "smithy", "barracks_rest", "gallows", "hospital", "school", "plaza", "mana_plant", "military"]],
-	["repair", "수리", []],
+	["ruin", "잔해", []],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
 const LOCKED_SHOWN: int = 2
@@ -343,19 +343,18 @@ func _fill_build(box: VBoxContainer) -> void:
 		var id: String = entry[0]
 		var button: Button = chip_buttons[id]
 		button.set_pressed_no_signal(id == chip)
-		if id == "repair":
+		if id == "ruin":
 			var left: int = hud._ruins_left().size()
-			button.text = "수리 %d" % left
+			button.text = "잔해 %d" % left
 			button.visible = left > 0
-	if chip == "repair":
+	if chip == "ruin":
 		if hud._ruins_left().is_empty():
 			chip = "house"
 		else:
 			for r in hud._ruins_left():
-				var data: BuildingData = TerritoryLogic.building_data(r.building)
 				var ruin_id: String = r.id
-				var b := hud._popup_button(box, "%s → %s · %s" % [r.name, data.display_name, TerritoryLogic.cost_text(r.repair_cost)],
-					func() -> void: scene._select_ruin(ruin_id), scene._day_done, "누르면 지도에서 이 폐허를 고름 (수리 · 잔해 뒤지기)")
+				var b := hud._popup_button(box, "%s (잔해 뒤지기)" % r.name,
+					func() -> void: scene._select_ruin(ruin_id), scene._day_done, "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)")
 				b.name = "BuildItem_ruin_" + ruin_id
 			return
 	var ids: Array = []

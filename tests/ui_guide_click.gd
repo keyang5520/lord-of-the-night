@@ -126,7 +126,7 @@ func _run() -> void:
 						await _click(rest.global_position + rest.size / 2.0)
 				else:
 					await _click(guide.target.get_center())
-			"h_place", "h_canteen":
+			"h_place", "h_canteen", "h_house":
 				if scene._mode == scene.Mode.BUILD:
 					await _click_cell(scene, _free_cell(scene))
 					await _key(KEY_ESCAPE)
@@ -139,11 +139,9 @@ func _run() -> void:
 					scene._minute += 20.0
 					scene._run_hours()
 					scene._refresh()
-			"h_ruin":
-				await _click(guide.target.get_center())
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"9단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(["h_job", "h_home", "h_decide", "h_choice", "h_ruin", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 첫 결정 · 수리 · 식당 · 주인 단계를 차례로")
+	_check(["h_job", "h_home", "h_decide", "h_choice", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 첫 결정 · 집 · 식당 · 주인 단계를 차례로")
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 가벼운 안내: 나무가 바닥이면 건설 탭 → 벌목, 어둡게 안 함 · ✕ → 안내 끄기
 	print("[가벼운 안내 · 끄기]")

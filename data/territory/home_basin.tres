@@ -7,4 +7,81 @@ script = ExtResource("1_s")
 id = "home_basin"
 display_name = "본 분지"
 rows = PackedStringArray("F.FFFFF.F...RRFF.F.F", "FFF.F..FR.RF.FF...F.", ".M...R...F.FFRF..FR.", ".F...FF..F.....HH.R.", "....FF...F.....HH.R.", "FF.R.R...F.........F", ".........F........FF", "F.....F.............", "FR.R....CCC.....FF.F", "RF....PPCCC.........", "FF....PPCCC........F", "..F.FF..............", "FFF.F.F......R.....F", "...F..R.........FFFF", "RFF......R..........", ".FF...R...........F.", "FF..FFFF.F........R.", "R....F........FFR...", ".F..F.RFRR.FF...FRFF", "F..FFRR.F..FRFF.RR.R")
-ruins = Array[Dictionary]([{"id": "ruin_house_a", "name": "무너진 주거지", "building": "house", "x": 4, "y": 9, "repair_cost": {"wood": 4}, "loot": [{"gold": 10}]}, {"id": "ruin_house_b", "name": "무너진 주거지", "building": "house", "x": 13, "y": 13, "repair_cost": {"wood": 4}, "loot": [{"potion_small": 1}]}, {"id": "ruin_smithy", "name": "옛 대장간", "building": "smithy", "x": 11, "y": 3, "repair_cost": {"gold": 10, "stone": 15, "wood": 5}, "loot": [{"iron": 2, "whetstone": 1}]}, {"id": "ruin_lodge", "name": "무너진 사냥꾼 오두막", "building": "hunting_lodge", "x": 3, "y": 14, "repair_cost": {"wood": 6}, "loot": [{"hide": 2, "meat": 2}]}, {"id": "ruin_well", "name": "말라붙은 우물", "building": "well", "x": 10, "y": 14, "repair_cost": {"stone": 10}, "loot": [{"gold_ring": 1}]}, {"id": "cellar", "name": "영주 집 지하실", "building": "", "x": -1, "y": -1, "repair_cost": {}, "loot": [{"blood_pouch": 1, "gold": 30}, {"old_map_piece": 1}]}])
+ruins = Array[Dictionary]([{
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_house_a",
+"loot": [{
+"gold": 10
+}],
+"name": "무너진 주거지",
+"x": 4,
+"y": 9
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_house_b",
+"loot": [{
+"potion_small": 1
+}],
+"name": "무너진 주거지",
+"x": 13,
+"y": 13
+}, {
+"building": "smithy",
+"debris": {
+"stone": 8,
+"wood": 3
+},
+"id": "ruin_smithy",
+"loot": [{
+"iron": 2,
+"whetstone": 1
+}],
+"name": "옛 대장간",
+"x": 11,
+"y": 3
+}, {
+"building": "hunting_lodge",
+"debris": {
+"wood": 5
+},
+"id": "ruin_lodge",
+"loot": [{
+"hide": 2,
+"meat": 2
+}],
+"name": "무너진 사냥꾼 오두막",
+"x": 3,
+"y": 14
+}, {
+"building": "well",
+"debris": {
+"stone": 5
+},
+"id": "ruin_well",
+"loot": [{
+"gold_ring": 1
+}],
+"name": "말라붙은 우물",
+"x": 10,
+"y": 14
+}, {
+"building": "",
+"id": "cellar",
+"loot": [{
+"blood_pouch": 1,
+"gold": 30
+}, {
+"old_map_piece": 1
+}],
+"name": "영주 집 지하실",
+"x": -1,
+"y": -1
+}])

@@ -95,6 +95,8 @@ func holds_clock() -> bool:
 			return not _canteen().is_empty() and int(_canteen().days_left) == 0
 		"h_canteen":
 			return _t.buildings.all(func(b: Dictionary) -> bool: return b.id != "canteen")
+		"h_house":
+			return not _house_ordered()
 	return true
 
 
@@ -221,8 +223,8 @@ func _done(id: String) -> bool:
 			return not _t.only_start_village()
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
-		"h_ruin":
-			return not _t.repaired_ruins.is_empty()
+		"h_house":  # C-038: 폐허 수리 대신 집 한 채 (주문만 해도)
+			return _house_ordered()
 		"h_canteen":
 			return _has("canteen")
 		"h_owner":
@@ -285,12 +287,8 @@ func _target_rect(id: String) -> Rect2:
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:
 					return _world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
-		"h_ruin":
-			if scene._selected_ruin != "":
-				return _node_rect("RepairButton")
-			for r: Dictionary in _t.map.ruins:
-				if r.building == "house" and not _t.repaired_ruins.has(r.id) and int(r.x) >= 0:
-					return _world_rect(Vector2(int(r.x), int(r.y)), Vector2(TerritoryLogic.building_data(r.building).size))
+		"h_house":
+			return _build_path("house", "hovel")
 		"h_canteen":
 			return _build_path("food", "canteen")
 		"h_owner":
@@ -327,6 +325,11 @@ func _build_path(chip: String, building: String) -> Rect2:
 	if tabs.chip != chip:
 		return _node_rect("BuildChip_" + chip)
 	return _node_rect("BuildItem_" + building)
+
+
+## 시작 마을 말고 움막 · 오두막을 하나라도 주문했나 (C-038)
+func _house_ordered() -> bool:
+	return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.id in ["hovel", "house"])
 
 
 ## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)

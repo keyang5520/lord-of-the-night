@@ -331,15 +331,12 @@ func _first_three(seed_value: int, careful: bool) -> Dictionary:
 	return {}
 
 
-## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 폐허 오두막 수리 → 식당 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
+## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 식당 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
 func _first_design(t: TerritoryLogic, careful: bool) -> void:
 	if _count(t, "lumber_yard") == 0:
 		_build(t, "lumber_yard")
 	if _count(t, "quarry") == 0:
 		_build(t, "quarry")
-	for r: Dictionary in t.map.ruins:
-		if r.building == "house" and not t.repaired_ruins.has(r.id) and t.can_pay(r.repair_cost):
-			t.repair(r.id)
 	if _count(t, "canteen") == 0:
 		_build(t, "canteen")
 	if _count(t, "garden") == 0:

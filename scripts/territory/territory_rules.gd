@@ -6,7 +6,7 @@ extends Resource
 @export var start_residents: int = 5
 ## 금화 40: 1~3일에 쓸 곳이 30뿐이라 감찰 보상 +100이 크게 느껴지게 (C-023)
 @export var start_gold: int = 40
-## 건설 재료 (C-023): 나무 35 = 1일 필수 세트(첫 결정 + 주거지 수리 2 + 급식소)에 딱, 돌 20 = 2일에 채석을 하게
+## 건설 재료 (C-023): 나무 35 = 1일 필수 세트(첫 결정 + 집 + 급식소)에 딱, 돌 20 = 2일에 채석을 하게
 @export var start_wood: int = 35
 @export var start_stone: int = 20
 @export var start_iron: int = 0
@@ -431,7 +431,7 @@ extends Resource
 @export var suspicious_chance: float = 0.5
 
 @export_group("의심 (residents.md 10장, C-020)")
-## 하루 끝: 성 반경(castle_radius) 안 집에 사는 영지민 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 (수리 · 새로) −5
+## 하루 끝: 성 반경(castle_radius) 안 집에 사는 영지민 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 −5
 @export var suspicion_near_castle: int = 1
 @export var suspicion_decay: int = 5
 @export var suspicion_well: int = 5
@@ -460,8 +460,7 @@ extends Resource
 @export var food_per_child: float = 0.25
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
-## 재료가 다 모이면 건축 영지민이 붙어 짓는 시간 (게임 분 = 실제 초): 폐허 수리 5, 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
-@export var repair_minutes: int = 5
+## 재료가 다 모이면 건축 영지민이 붙어 짓는 시간 (게임 분 = 실제 초): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
 ## 현장에 붙은 사람 수 → 걸리는 시간 배율 (1명 1 · 2명 ×0.7 · 3명 ×0.5). 현장마다 최대 이만큼
 @export var crew_time: PackedFloat32Array = PackedFloat32Array([1.0, 0.7, 0.5])

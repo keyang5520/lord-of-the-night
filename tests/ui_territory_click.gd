@@ -425,14 +425,13 @@ func _run() -> void:
 	await _press(wear)
 	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "「영주 장비」 → 「철 칼 끼기」 클릭 → 장착")
 
-	# 폐허 (day-play.md 9-1): 무너진 주거지 클릭 → 수리 버튼, 성 클릭 → 지하 창고 뒤지기
+	# 폐허 (day-play.md 9-1, C-038): 무너진 주거지 클릭 → 잔해 뒤지기만 (수리 없음), 성 클릭 → 지하 창고 뒤지기
 	scene._side_view = ""
-	await _click(_cell(grid, Vector2(4.5, 9.5)))
+	var ruin: Dictionary = scene._t.map.ruin("ruin_house_a")
+	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
 	await process_frame
 	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
-	var repair: Button = _find_button(scene._side, "수리")
-	await _press(repair)
-	_check(scene._t.repaired_ruins.has("ruin_house_a") and scene._t.building_at(_o + Vector2i(4, 9)).get("id", "") == "house", "「수리」 클릭 → 주거지 수리 주문")
+	_check(_find_button(scene._side, "잔해 뒤지기") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「잔해 뒤지기」만 (수리 없음)")
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
 	var search: Button = _find_button(scene._side, "잔해 뒤지기")

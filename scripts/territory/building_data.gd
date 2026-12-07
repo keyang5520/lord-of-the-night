@@ -30,7 +30,7 @@ extends Resource
 @export var needs_mana: int = 0
 ## 3단계(영지) 프로토타입에 들어가는가
 @export var proto: bool = false
-## 폐허 수리로만 생기는 건물 (우물, day-play.md 9-1): 건설 목록에 안 나옴
+## 건설 목록에 안 나오는 건물 (지금은 없음. C-038 전엔 폐허에서만 생기던 건물)
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""

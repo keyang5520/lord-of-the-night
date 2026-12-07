@@ -15,7 +15,7 @@ const DAY_END: int = 1080
 const PIXEL_ICONS: Dictionary = {
 	"pointer": "select", "bulldozer": "demolish", "axe": "clear", "shovel": "gather",
 	"home": "house", "meat": "food", "pick": "material", "droplet": "blood", "coins": "gold", "hammer": "craft",
-	"first-aid-kit": "support", "skull": "fear", "sparkles": "special", "tool": "repair",
+	"first-aid-kit": "support", "skull": "fear", "sparkles": "special", "tool": "ruin",
 	"users": "servants", "sword": "companion", "route": "dispatch", "clipboard-list": "orders", "menu-2": "menu",
 }
 const DIM: Color = Color(1, 1, 1, 0.55)
@@ -26,7 +26,7 @@ const GOOD: Color = Color(0.55, 0.9, 0.55)
 const WARN: Color = Color(1.0, 0.85, 0.35)
 const BAD: Color = Color(1.0, 0.4, 0.35)
 
-## 건물 묶음 (buildings.csv category). "repair" = 폐허 수리
+## 건물 묶음 (buildings.csv category). "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
 const GROUPS: Array[Dictionary] = [
 	{"id": "housing", "label": "주거", "icon": "home"},
 	{"id": "food", "label": "식량", "icon": "meat"},
@@ -37,7 +37,7 @@ const GROUPS: Array[Dictionary] = [
 	{"id": "support", "label": "지원", "icon": "first-aid-kit"},
 	{"id": "fear", "label": "공포", "icon": "skull"},
 	{"id": "special", "label": "특수", "icon": "sparkles"},
-	{"id": "repair", "label": "수리", "icon": "tool"},
+	{"id": "ruin", "label": "잔해", "icon": "tool"},
 ]
 ## 오버레이 4개 (③ 3줄): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
@@ -514,7 +514,7 @@ func _refresh_tools() -> void:
 		var button: Button = _group_buttons[g.id]
 		var names: PackedStringArray = []
 		var open: bool = false
-		if g.id == "repair":
+		if g.id == "ruin":
 			for r in _ruins_left():
 				names.append(r.name)
 			open = not names.is_empty()
@@ -640,18 +640,17 @@ func _noop() -> void:
 func _group_popup(box: VBoxContainer, group: String) -> void:
 	var g: Dictionary = GROUPS.filter(func(e: Dictionary) -> bool: return e.id == group)[0]
 	_popup_title(box, g.label)
-	if group == "repair":
+	if group == "ruin":
 		var ruins: Array[Dictionary] = _ruins_left()
 		if ruins.is_empty():
-			_popup_line(box, "고칠 폐허가 없어요.", DIM)
+			_popup_line(box, "남은 폐허가 없어요.", DIM)
 		for r in ruins:
-			var data: BuildingData = TerritoryLogic.building_data(r.building)
 			var ruin_id: String = r.id
 			var pick := func() -> void:
 				close_popup()
 				scene._select_ruin(ruin_id)
-			_popup_button(box, "%s → %s · %s" % [r.name, data.display_name, TerritoryLogic.cost_text(r.repair_cost)],
-				pick, scene._day_done, "누르면 지도에서 이 폐허를 고름 (수리 · 잔해 뒤지기)")
+			_popup_button(box, "%s (잔해 뒤지기)" % r.name,
+				pick, scene._day_done, "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)")
 		return
 	for data in _all_buildings():
 		if data.category != group:
@@ -900,7 +899,7 @@ func _all_buildings() -> Array[BuildingData]:
 func _ruins_left() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for r: Dictionary in _t.map.ruins:
-		if r.building != "" and not _t.repaired_ruins.has(r.id):
+		if r.building != "" and not _t.cleared_ruins.has(r.id):
 			list.append(r)
 	return list
 

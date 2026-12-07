@@ -298,7 +298,7 @@ func _rebuild() -> void:
 				if _astar.is_in_boundsv(Vector2i(x, y)):
 					_astar.set_point_solid(Vector2i(x, y), true)
 	for r: Dictionary in t.map.ruins:
-		if r.building == "" or t.repaired_ruins.has(r.id):
+		if r.building == "" or t.cleared_ruins.has(r.id):
 			continue
 		var rs: Vector2i = TerritoryLogic.building_data(r.building).size
 		for y in rs.y:
