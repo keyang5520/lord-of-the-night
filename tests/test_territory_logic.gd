@@ -14,6 +14,7 @@ func _init() -> void:
 	_run("음식·행복·주민", _test_food_and_people)
 	_run("C-024: 식당과 조리 · 날것 · 배탈 · 상함 · 식재창고", _test_kitchen)
 	_run("C-027: 1일 첫 텃밭 4시간 · 지붕 · 늦은 지원자 · 처음 빈 땅", _test_first_minutes)
+	_run("C-032: 와인 9병 · 영주 굶주림 단계 · 참지 못한 밤", _test_lord_hunger)
 	_run("교수대·식당 범위", _test_ranges)
 	_run("피로", _test_fatigue)
 	_run("저장", _test_save)
@@ -606,6 +607,38 @@ func _test_first_minutes() -> void:
 	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 5) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.late_done and copy.first_garden_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
+
+
+## C-032: 와인 9병 · 영주 굶주림 단계 · 참지 못한 밤
+func _test_lord_hunger() -> void:
+	var real: TerritoryRules = load("res://data/territory/rules.tres")
+	_check(real.start_blood == 9, "시작 피(와인) 9: 하루 3 → 3일 18:00 마지막 3을 먹고 0")
+	var t := _flat()
+	t.blood = 0
+	_check(t.lord_meal_result(false) == 15 and t.lord_hunger_days == 1, "1일째 굶음: 그 밤 −15%")
+	_check(t.lord_meal_result(false) == 30 and t.lord_thirsty(), "이틀 연속: −30% · 목마른 영주")
+	_check(t.lord_meal_result(true) == 0 and t.lord_hunger_days == 0, "먹으면 0일로")
+	t.lord_hunger_days = 2
+	t.minute = t.rules.hunger_event_minute
+	var lines: Array[String] = []
+	t._hunger_check(lines)
+	_check(t.hunger_pending() and not lines.is_empty(), "사흘째 굶을 날 14:00: 「참지 못한 밤」 (%s)" % [lines])
+	var sus: int = t.suspicion
+	t.answer_hunger("resist")
+	_check(t.suspicion == sus + 5 and t.lord_meal_result(false) == 45, "참는다: 의심 +5 · 그 밤 −45%")
+	var b := _flat()
+	b.blood = 0
+	b.lord_hunger_days = 2
+	b.minute = b.rules.hunger_event_minute
+	b._hunger_check(lines)
+	var victim: Dictionary = b.book.by_id(int(b.hunger_event.person))
+	var fat: int = int(victim.fatigue)
+	b.answer_hunger("bite")
+	_check(b.blood == 10 and b.suspicion == 20 and int(victim.fatigue) == mini(fat + 40, 100) and victim.memories.any(func(m: Dictionary) -> bool: return m.text == "영주님이…" and m.value == -15),
+		"문다: 피 +10 · 의심 +20 · 그 사람 피로 +40 · 기분 −15 「영주님이…」")
+	_check(not b.hunger_pending() and b.answer_hunger("bite") == "", "하루 한 번")
+	var copy := TerritoryLogic.from_dict(b.map, b.rules, JSON.parse_string(JSON.stringify(b.to_dict())))
+	_check(copy.lord_hunger_days == 2 and String(copy.hunger_event.choice) == "bite", "저장: 굶은 날 · 오늘 사건")
 
 
 func _test_ranges() -> void:

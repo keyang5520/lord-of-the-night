@@ -235,6 +235,9 @@ func _first_day_moments() -> void:
 		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
 		_first_ui.show_grade()
 		return
+	if _t.hunger_pending() and not _report_box.visible:  # 참지 못한 밤 (C-032)
+		_first_ui.show_hunger()
+		return
 	if not _run.prologue or _t.day != 1 or _report_box.visible:
 		return
 	if not _t.speed_hint_done and _t.minute >= 180:

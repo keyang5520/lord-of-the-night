@@ -65,6 +65,28 @@ func show_roof(p: Dictionary) -> void:
 		scene._report_box.visible = false)
 
 
+# ── C-032 참지 못한 밤 ───────────────────────────────
+
+func show_hunger() -> void:
+	var p: Dictionary = _t.book.by_id(int(_t.hunger_event.get("person", 0)))
+	var box: VBoxContainer = _box()
+	_label(box, "참지 못한 밤", 20, Color(0.9, 0.3, 0.3))
+	_label(box, "사흘째 피를 못 마셨습니다. 창밖으로 %s가 지나갑니다. 목덜미가… 아주 가깝습니다." % p.get("name", "누군가"))
+	_label(box, "세바스(작게): 주인님, 감찰관이 곧 옵니다.", 13, SEBAS)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	_button(row, "참는다 (그 밤 최대 HP −%d%% · 의심 +%d)" % [_t.rules.lord_hunger_steps[-1], _t.rules.hunger_resist_suspicion], func() -> void:
+		_said(_t.answer_hunger("resist"))
+		box.visible = false
+		scene._refresh())
+	_button(row, "문다 (피 +%d · 의심 +%d · 그 사람 피로 +%d)" % [_t.rules.hunger_bite_blood, _t.rules.hunger_bite_suspicion, _t.rules.hunger_bite_fatigue], func() -> void:
+		_said(_t.answer_hunger("bite"))
+		box.visible = false
+		scene._refresh())
+
+
 # ── ⑲ 성문 면접 ──────────────────────────────────────
 
 ## 지원자 한 명씩 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then

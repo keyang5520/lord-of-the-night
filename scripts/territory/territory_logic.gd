@@ -117,6 +117,9 @@ var first_clear_minute: int = -999
 var speed_hint_done: bool = false
 ## 세바스의 안내 고리 (C-027 5장): 켜짐 · 끝낸 단계 id
 var guide_on: bool = false
+## 영주가 해 질 녘 식사를 연속으로 굶은 날 (C-032) · 오늘의 「참지 못한 밤」 {day, person, choice: "" · "resist" · "bite"}
+var lord_hunger_days: int = 0
+var hunger_event: Dictionary = {}
 var guide_done: Array[String] = []
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
 var bush_ripe_day: Dictionary = {}
@@ -1431,6 +1434,7 @@ func work_until(m: int) -> Array[String]:
 			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민 · 아이는 그 자리에서 (C-024)
 			_food_warning(lines)
 			_first_day_scenes(lines)
+			_hunger_check(lines)
 		_battle_tick(lines)
 	return lines
 
@@ -1481,6 +1485,8 @@ func start_day() -> Array[String]:
 	_acc.clear()
 	_got.clear()
 	kitchen.start_day()
+	if lord_hunger_days >= 2:  # 목마른 영주 (C-032)
+		lines.append("세바스: 주인님, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
 	if day == rules.audit_day + 1:  # 8일 06:00: 감찰관 오토가 떠나며 등급 발표 (C-030)
 		var graded: Array[String] = audit.finish()
 		lines.append_array(graded)
@@ -1557,7 +1563,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1648,6 +1654,9 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
 	t.audit.load_dict(d.get("audit", {}))
+	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
+	var he: Dictionary = d.get("hunger_event", {})
+	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
 	var guide: Dictionary = d.get("guide", {})
 	t.guide_on = bool(guide.get("on", false))
 	for id in guide.get("done", []):
@@ -2366,6 +2375,60 @@ var kin_unfed: Array[String] = []
 ## 음식 + 과일이 사람 수보다 적은가 (C-024 경고 · 배고픔 표정)
 func food_short() -> bool:
 	return kitchen.short()
+
+
+## 목마른 영주 (C-032): 이틀 연속 굶음
+func lord_thirsty() -> bool:
+	return lord_hunger_days >= 2
+
+
+## 오늘 해 질 녘에 또 굶으면 사흘째 → 낮 사건 「참지 못한 밤」 (14:00, 하루 한 번). 표적 = 영주 집에서 가장 가까이 사는 영지민
+func _hunger_check(lines: Array[String]) -> void:
+	if lord_hunger_days < 2 or blood >= rules.meal_lord or minute < rules.hunger_event_minute or int(hunger_event.get("day", -1)) == day or book.people.is_empty():
+		return
+	var near: Array[Dictionary] = book.people.duplicate()
+	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.home_center(a).distance_to(castle_center()) < book.home_center(b).distance_to(castle_center()))
+	hunger_event = {"day": day, "person": int(near[0].id), "choice": ""}
+	lines.append("세바스: 주인님…? 창가에서 %s를 너무 오래 보고 계십니다." % near[0].name)
+
+
+func hunger_pending() -> bool:
+	return int(hunger_event.get("day", -1)) == day and String(hunger_event.get("choice", "")) == ""
+
+
+## 「참지 못한 밤」 답: "resist" 참는다 (그 밤 −45% · 의심 +5) / "bite" 문다 (피 +10 → 오늘 식사가 됨 · 의심 +20 · 표적 피로 +40 · 표적과 가족 기분 −15). 결과 문장
+func answer_hunger(choice: String) -> String:
+	if not hunger_pending():
+		return ""
+	hunger_event.choice = choice
+	var p: Dictionary = book.by_id(int(hunger_event.person))
+	if choice == "resist":
+		secret.add(rules.hunger_resist_suspicion)
+		return "영주는 커튼을 닫았습니다. 오늘 밤은 몹시 굶주릴 것입니다. (그 밤 최대 HP −%d%% · 의심 +%d)" % [rules.lord_hunger_steps[-1], rules.hunger_resist_suspicion]
+	blood = mini(blood + rules.hunger_bite_blood, blood_cap())
+	secret.add(rules.hunger_bite_suspicion)
+	if not p.is_empty():
+		p.fatigue = mini(int(p.fatigue) + rules.hunger_bite_fatigue, 100)
+		var hurt: Array = [p]
+		for id in p.get("family", []):
+			var f: Dictionary = book.by_id(int(id))
+			if not f.is_empty():
+				hurt.append(f)
+		for q: Dictionary in hurt:
+			book.add_memory_text(q, "lord_bit", "영주님이…", rules.hunger_bite_mood, rules.hunger_bite_days)
+		book.add_log(p, "영주님 방에 불려 갔다. 돌아와서 한참을 아무 말도 하지 않았다.")
+	return "%s가 영주 집에 불려 갔다가, 창백한 얼굴로 돌아왔습니다. (피 +%d · 의심 +%d)" % [p.get("name", "누군가"), rules.hunger_bite_blood, rules.hunger_bite_suspicion]
+
+
+## 해 질 녘 식사 결과 → 연속 굶은 날 · 그 밤 영주 최대 HP −% (런이 부름)
+func lord_meal_result(fed: bool) -> int:
+	if fed:
+		lord_hunger_days = 0
+		return 0
+	lord_hunger_days += 1
+	if int(hunger_event.get("day", -1)) == day and String(hunger_event.get("choice", "")) == "resist":
+		return rules.lord_hunger_steps[-1]
+	return rules.lord_hunger_steps[mini(lord_hunger_days, rules.lord_hunger_steps.size()) - 1]
 
 
 ## C-027 1일 낮 장면 (처음 3일 잠금을 쓰는 새 게임의 1일만): 10:00 노숙자 「지붕」 → 집이 생기면 기분 +5, 14:00 늦은 지원자
