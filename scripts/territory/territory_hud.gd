@@ -479,8 +479,8 @@ func _refresh_time() -> void:
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish"][scene._mode]
-	for id: String in ["select", "demolish", "fell", "mine", "gather"]:
+	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish", "road"][scene._mode]
+	for id: String in ["select", "demolish", "fell", "mine", "gather", "road"]:
 		var button: Button = _tool_buttons[id]
 		button.set_pressed_no_signal(id == mode_tool)
 		button.disabled = scene._day_done and id != "select"

@@ -161,6 +161,8 @@ var items: Dictionary = {}
 var buildings: Array[Dictionary] = []
 ## 개간한 칸 "x,y"
 var cleared: Dictionary = {}
+## 도로 칸 "x,y" (C-040): 모양만 (규칙은 빈 땅과 같음). 무료 · 바로 깔림, 건물을 지으면 그 밑 도로는 없어짐
+var roads: Dictionary = {}
 ## 개간 주문한 칸 "x,y" (채집 영지민이 가서 캐면 cleared로, C-009)
 var clear_orders: Array[String] = []
 ## 예전 저장의 「다시 자랄 칸」 (C-025부터 안 씀: 읽을 때 빈 땅으로)
@@ -972,6 +974,9 @@ func place(id: String, pos: Vector2i) -> bool:
 	var cost: Dictionary = build_cost(id)
 	if id == "veil_tower" and cost.is_empty():
 		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
+	for y in data.size.y:  # 도로 위에 지으면 그 밑 도로는 없어짐 (C-040)
+		for x in data.size.x:
+			roads.erase("%d,%d" % [pos.x + x, pos.y + y])
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": float(data.build_seconds), "work_min": 0.0})
 	next_uid += 1
@@ -1263,6 +1268,50 @@ func _well_bonus(b: Dictionary) -> float:
 
 ## 낮 근무 시간 수 (06:00 ~ 18:00, day-cycle.md 0장). 하루 산출을 1시간마다 1/12씩
 const HOURS: int = 12
+
+# ── 도로 (C-040) ──────────────────────────────────
+
+## 두 칸 사이 직선 (가로 · 세로 중 긴 쪽, 누른 칸에서 시작)
+static func road_line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var d: Vector2i = b - a
+	var step: Vector2i = Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+	var n: int = maxi(absi(d.x), absi(d.y))
+	for i in n + 1:
+		cells.append(a + step * i)
+	return cells
+
+
+func is_road(cell: Vector2i) -> bool:
+	return roads.has("%d,%d" % [cell.x, cell.y])
+
+
+## 도로를 깔 수 있는 칸: 빈 땅만 (숲 · 바위 · 물 · 건물 · 폐허 · 영주 집 · 포탈 · 늪 X)
+func can_road(cell: Vector2i) -> bool:
+	return ground(cell) == "." and not map.portal_rect().has_point(cell) and not is_swamp_cell(cell)
+
+
+## 줄 하나 깔기: 깔 수 있는 칸이 다 도로면 지움 (벌목 주문처럼), 아니면 빈 칸만 깖. 돌려줌 {added, removed}
+func lay_roads(cells: Array[Vector2i]) -> Dictionary:
+	var ok: Array[Vector2i] = cells.filter(func(c: Vector2i) -> bool: return can_road(c))
+	var added: int = 0
+	var removed: int = 0
+	if not ok.is_empty() and ok.all(func(c: Vector2i) -> bool: return is_road(c)):
+		for c in ok:
+			roads.erase("%d,%d" % [c.x, c.y])
+			removed += 1
+	else:
+		for c in ok:
+			if not is_road(c):
+				roads["%d,%d" % [c.x, c.y]] = true
+				added += 1
+	return {"added": added, "removed": removed}
+
+
+## 한 칸 지우기. 지웠으면 true
+func remove_road(cell: Vector2i) -> bool:
+	return roads.erase("%d,%d" % [cell.x, cell.y])
+
 
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00)
 func work_end() -> int:
@@ -1580,7 +1629,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
@@ -1636,6 +1685,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.book.upgrade_old_job(p)
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
+	for key in d.get("roads", []):
+		t.roads[String(key)] = true
 	for key in d.get("clear_orders", []):
 		t.clear_orders.append(String(key))
 	for key: String in d.get("depleted", {}):  # C-025: 다시 자랄 예정이던 칸은 빈 땅으로

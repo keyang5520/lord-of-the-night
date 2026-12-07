@@ -9,6 +9,7 @@ func _init() -> void:
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
 	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
 	_run("C-039: 근무 시간", _test_work_hours)
+	_run("C-040: 도로", _test_roads)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -2890,3 +2891,25 @@ func _test_work_hours() -> void:
 		return x.book.people.reduce(func(s: float, p: Dictionary) -> float: return s + float(p.fatigue), 0.0) / x.book.people.size()
 	_check(avg.call(short) < avg.call(long), "2시간 근무가 16시간보다 피로가 더 풀림 (%.1f < %.1f)" % [avg.call(short), avg.call(long)])
 	_check(short.bed_minute == 120 and long.bed_minute == 960, "잔 시각 = 근무 끝 (08:00 · 22:00)")
+
+
+## C-040: 도로 — 직선 · 빈 땅만 · 다시 끌면 지움 · 한 칸 지움 · 건물을 지으면 밑 도로 없어짐 · 저장 · 무료
+func _test_roads() -> void:
+	var t := _flat()
+	_check(TerritoryLogic.road_line(Vector2i(2, 2), Vector2i(6, 3)) == [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2), Vector2i(6, 2)],
+		"끌면 가로 · 세로 중 긴 쪽으로 곧게 (누른 칸에서 시작)")
+	_check(TerritoryLogic.road_line(Vector2i(2, 5), Vector2i(3, 2)).size() == 4 and TerritoryLogic.road_line(Vector2i(4, 4), Vector2i(4, 4)) == [Vector2i(4, 4)], "세로 줄 · 한 칸")
+	t.map.rows[2] = t.map.rows[2].substr(0, 4) + "F" + t.map.rows[2].substr(5)
+	var gold: int = t.gold
+	var wood: int = t.wood
+	var r: Dictionary = t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 2), Vector2i(6, 2)))
+	_check(r.added == 4 and t.is_road(Vector2i(3, 2)) and not t.is_road(Vector2i(4, 2)), "빈 땅 4칸만 깔림 (숲 칸은 건너뜀)")
+	_check(t.gold == gold and t.wood == wood and t.ground(Vector2i(3, 2)) == ".", "무료 · 땅은 그대로 빈 땅 (모양만)")
+	r = t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 2), Vector2i(6, 2)))
+	_check(r.removed == 4 and t.roads.is_empty(), "다 깔린 줄을 다시 끌면 지움")
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(0, 8), Vector2i(5, 8)))
+	_check(t.remove_road(Vector2i(1, 8)) and not t.is_road(Vector2i(1, 8)) and not t.remove_road(Vector2i(1, 8)), "한 칸 지우기")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	_check(copy.is_road(Vector2i(0, 8)) and copy.roads.size() == 5, "저장되고 불러와짐")
+	_rich(t)
+	_check(t.place("hovel", Vector2i(3, 8)) and not t.is_road(Vector2i(3, 8)) and t.is_road(Vector2i(5, 8)), "도로 위에 지을 수 있고, 지으면 그 밑 도로만 없어짐")

@@ -22,7 +22,7 @@ const GROUND_COLORS: Dictionary = {
 	"I": Color(0.35, 0.5, 0.75),
 }
 
-enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH }
+enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH, ROAD }
 
 var _run: RunState
 var _t: TerritoryLogic
@@ -517,12 +517,12 @@ func _log(text: String) -> void:
 
 # ── HUD가 부르는 것 ───────────────────────────────────
 
-## 도구 바 「도구」: select · demolish · fell (벌목) · mine (채석) · gather
+## 도구 바 「도구」: select · demolish · fell (벌목) · mine (채석) · gather · road (도로, C-040)
 func _pick_tool(tool: String) -> void:
 	_hud.close_popup()
 	if tool in ["fell", "mine"]:
 		_clear_kind = "F" if tool == "fell" else "R"
-	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "fell": Mode.CLEAR, "mine": Mode.CLEAR, "gather": Mode.GATHER}[tool])
+	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "fell": Mode.CLEAR, "mine": Mode.CLEAR, "gather": Mode.GATHER, "road": Mode.ROAD}[tool])
 
 
 ## 벌목 · 채석 네모 하나를 놓음 (드래그를 뗐을 때 · 그냥 클릭 = 1×1)
@@ -541,6 +541,18 @@ func _finish_box(rect: Rect2i) -> void:
 		_prompt.text = "%s 주문 %d칸 취소" % [what, r.removed]
 	else:
 		_prompt.text = "네모 안에 %s 칸이 없어요" % ("숲" if _clear_kind == "F" else "바위")
+	_refresh()
+
+
+## 도로 줄 하나 (C-040): 누른 칸 → 뗀 칸 직선. 다 깔린 줄이면 지움
+func _finish_road(from: Vector2i, to: Vector2i) -> void:
+	var r: Dictionary = _t.lay_roads(TerritoryLogic.road_line(from, to))
+	if int(r.added) > 0:
+		_prompt.text = "도로 %d칸 (무료 · 바로). 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움" % r.added
+	elif int(r.removed) > 0:
+		_prompt.text = "도로 %d칸 지움" % r.removed
+	else:
+		_prompt.text = "도로는 빈 땅에만 깔 수 있어요 (숲 · 바위 · 물 · 건물 칸은 건너뜀)"
 	_refresh()
 
 
@@ -605,6 +617,10 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if _day_done:
 		return
 	if button == MOUSE_BUTTON_RIGHT:
+		if _mode == Mode.ROAD and _t.remove_road(cell):  # 도로 칸 오른쪽 클릭 = 그 칸 지움 (C-040)
+			_prompt.text = "도로 1칸 지움 (빈 곳 오른쪽 클릭 = 도구 내려놓기)"
+			_refresh()
+			return
 		_set_mode(Mode.SELECT)
 		return
 	match _mode:
@@ -622,6 +638,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_after_instant()
 		Mode.CLEAR:  # 그냥 클릭 = 한 칸 네모
 			_finish_box(Rect2i(cell, Vector2i.ONE))
+		Mode.ROAD:  # 그냥 클릭 = 한 칸
+			_finish_road(cell, cell)
 		Mode.GATHER:
 			var reason: String = _t.toggle_gather_zone(cell)
 			_prompt.text = "채집 구역 %d곳 (지도에서 캐는 채집 영지민 %d명)" % [_t.gather_zones.size(), _t.gatherers()] if reason == "" else "못 함: %s" % reason
@@ -670,6 +688,8 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			_prompt.text = "%s: 지도를 왼쪽 드래그하면 네모 안의 %s 칸을 채집 영지민이 가서 캠 (이미 주문된 칸만 있으면 취소). 오른쪽 클릭 = 도구 내려놓기" % (["벌목", "숲"] if _clear_kind == "F" else ["채석", "바위"])
 		Mode.GATHER:
 			_prompt.text = "채집 구역: 숲(나무 2)·바위(돌 1, 철 가끔)·약초밭(약초)·버섯 동굴(버섯)을 클릭해 정하기/풀기. 칸 없는 채집 영지민이 번호 순서대로 가요."
+		Mode.ROAD:
+			_prompt.text = "도로: 지도를 끌면 가로 · 세로로 곧게 깔림 (무료 · 바로, 빈 땅만). 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움 · 빈 곳 오른쪽 클릭 = 도구 내려놓기"
 		Mode.DEMOLISH:
 			_prompt.text = "철거: 건물을 클릭하면 바로 헐고 비용 50%를 돌려받아요. 오른쪽 클릭 = 취소"
 		Mode.SELECT:
@@ -3163,11 +3183,15 @@ class GridView extends Control:
 					scene._on_cell_clicked(screen_to_cell(click.position), MOUSE_BUTTON_RIGHT)
 			accept_event()
 			return
-		# 벌목 · 채석 (C-021 ④): 누른 칸 → 뗀 칸 네모
-		if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.CLEAR:
+		# 벌목 · 채석 (C-021 ④): 누른 칸 → 뗀 칸 네모 · 도로 (C-040): 누른 칸 → 뗀 칸 직선
+		if click.button_index == MOUSE_BUTTON_LEFT and scene._mode in [Mode.CLEAR, Mode.ROAD]:
 			var at: Vector2i = screen_to_cell(click.position)
 			if click.pressed:
 				scene._box_from = at
+			elif scene._box_from.x >= 0 and scene._mode == Mode.ROAD:
+				var from: Vector2i = scene._box_from
+				scene._box_from = Vector2i(-1, -1)
+				scene._finish_road(from, at)
 			elif scene._box_from.x >= 0:
 				var box: Rect2i = box_rect(scene._box_from, at)
 				scene._box_from = Vector2i(-1, -1)
@@ -3192,6 +3216,32 @@ class GridView extends Control:
 					cell = hit
 			scene._on_cell_clicked(cell, MOUSE_BUTTON_LEFT)
 			accept_event()
+
+	## 도로 그림 (C-040): 다진 흙 + 자갈 몇 알, 이웃 도로가 없는 쪽만 어두운 테두리 (이웃끼리는 이어져 보임)
+	func _draw_roads(t: TerritoryLogic, view: Rect2i) -> void:
+		var area: Rect2i = view.grow(1)
+		var dirt := Color(0.58, 0.48, 0.34)
+		var pebble := Color(0.68, 0.6, 0.47)
+		var edge := Color(0.36, 0.28, 0.2)
+		for key: String in t.roads:
+			var c: Vector2i = TerritoryLogic.cell_of(key)
+			if not area.has_point(c):
+				continue
+			var rect: Rect2 = cell_rect(Vector2(c))
+			var px: float = rect.size.x / 16.0
+			draw_rect(rect, dirt)
+			for k in 3:
+				var h: int = absi(c.x * 73 + c.y * 37 + k * 19) % 169
+				draw_rect(Rect2(rect.position + Vector2((h % 13 + 2) * px, (h / 13 + 2) * px), Vector2(px, px) * 1.5), pebble)
+			var w: float = maxf(px * 1.5, 1.0)
+			if not t.is_road(c + Vector2i.UP):
+				draw_rect(Rect2(rect.position, Vector2(rect.size.x, w)), edge)
+			if not t.is_road(c + Vector2i.DOWN):
+				draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - w), Vector2(rect.size.x, w)), edge)
+			if not t.is_road(c + Vector2i.LEFT):
+				draw_rect(Rect2(rect.position, Vector2(w, rect.size.y)), edge)
+			if not t.is_road(c + Vector2i.RIGHT):
+				draw_rect(Rect2(rect.position + Vector2(rect.size.x - w, 0), Vector2(w, rect.size.y)), edge)
 
 	## 두 칸을 모서리로 하는 네모 (두 칸 포함)
 	static func box_rect(a: Vector2i, b: Vector2i) -> Rect2i:
@@ -3279,6 +3329,9 @@ class GridView extends Control:
 					draw_texture_rect(tex, rect, false, Color(0.75, 0.85, 1.0) if ch == "I" else Color.WHITE)
 				else:
 					draw_rect(rect, GROUND_COLORS.get(ch, Color.BLACK))
+		# 1-1. 도로 (C-040): 흙길 + 이웃 도로 쪽은 테두리 없이 이어짐
+		if not far:
+			_draw_roads(t, view)
 		# 2. 바닥 표시: 채집 구역 · 기분 지도
 		var gatherers: int = t.gatherers()
 		for i in t.gather_zones.size():
@@ -3402,6 +3455,10 @@ class GridView extends Control:
 					if t.ground(Vector2i(x, y)) == scene._clear_kind:
 						draw_rect(cell_rect(Vector2(x, y), Vector2.ONE), lit)
 			draw_rect(cell_rect(Vector2(box.position), Vector2(box.size)), Color(1, 1, 1, 0.9), false, 2.0)
+		# 5-2. 도로 줄 미리 보기 (C-040): 깔릴 칸 밝게 · 못 까는 칸 빨갛게
+		if scene._mode == Mode.ROAD and scene._hover.x >= 0:
+			for c: Vector2i in TerritoryLogic.road_line(scene._box_from if scene._box_from.x >= 0 else scene._hover, scene._hover):
+				draw_rect(cell_rect(Vector2(c), Vector2.ONE), Color(1.0, 0.9, 0.55, 0.5) if t.can_road(c) else Color(1.0, 0.3, 0.3, 0.3))
 		# 6. 글자 (맨 위)
 		for i in t.gather_zones.size():
 			var key: String = t.gather_zones[i]

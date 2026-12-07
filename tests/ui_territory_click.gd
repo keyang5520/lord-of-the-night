@@ -838,3 +838,27 @@ func _test_fell(scene: Control) -> void:
 	_check(scene._clear_kind == "R" and scene._prompt.text.begins_with("채석"), "「채석」 누름 → 바위 도구")
 	await _click(_cell(grid, Vector2(0, 0)), MOUSE_BUTTON_RIGHT)
 	scene._set_mode(scene.Mode.SELECT)
+	# 도로 (C-040): 건설 탭 「도로」 → 끌면 가로 줄 · 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움
+	var road_at := Vector2i(-1, -1)
+	for r in range(0, 12):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c: Vector2i = corner + Vector2i(dx, dy)
+				if road_at.x < 0 and [0, 1, 2].all(func(i: int) -> bool: return t.can_road(c + Vector2i(i, 0)) and not t.is_road(c + Vector2i(i, 0))):
+					road_at = c
+	_check(road_at.x >= 0, "화면 안에 빈 땅 3칸 줄 (%s)" % road_at)
+	if road_at.x >= 0:
+		await _press(scene._hud._tool_buttons["road"])
+		_check(scene._mode == scene.Mode.ROAD and (scene._hud._tool_buttons["road"] as Button).button_pressed and scene._prompt.text.begins_with("도로"), "「도로」 누름 → 도로 도구")
+		var gold_was: int = t.gold
+		var ra: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(0.5, 0.5))
+		var rb: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(2.5, 0.6))
+		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
+		_check([0, 1, 2].all(func(i: int) -> bool: return t.is_road(road_at + Vector2i(i, 0))) and t.gold == gold_was, "끌기 → 도로 3칸, 무료 · 바로 (%s)" % scene._prompt.text)
+		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)), MOUSE_BUTTON_RIGHT)
+		_check(not t.is_road(road_at + Vector2i(1, 0)) and scene._mode == scene.Mode.ROAD, "도로 칸 오른쪽 클릭 → 그 칸만 지움, 도구는 그대로")
+		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)))
+		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
+		_check([0, 1, 2].all(func(i: int) -> bool: return not t.is_road(road_at + Vector2i(i, 0))), "다 깔린 줄을 다시 끌면 지움 (%s)" % scene._prompt.text)
+		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)), MOUSE_BUTTON_RIGHT)
+		_check(scene._mode == scene.Mode.SELECT, "빈 곳 오른쪽 클릭 → 도구 내려놓기")
