@@ -468,6 +468,10 @@ func _refresh_time() -> void:
 	var events: Array[Dictionary] = _t.upcoming_events()
 	var first: Dictionary = events[0]
 	_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
+	if _t.first_days and _t.day <= _t.rules.inspection_day:  # C-030 · C-031 ③: 1~3일은 와인 시계, 4~7일은 감찰 D-n
+		_countdown.text = "와인 · %s" % ("오늘 저녁 바닥" if _t.day == _t.rules.inspection_day else "3일 저녁 바닥 (D-%d)" % (_t.rules.inspection_day - _t.day))
+	elif _t.audit.days_left() >= 0:
+		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.days_left() == 0 else "D-%d" % _t.audit.days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	var mana: Button = _overlay_buttons.mana
 	mana.disabled = _t.stage < 2

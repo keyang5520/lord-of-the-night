@@ -357,11 +357,11 @@ extends Resource
 @export var hunger_satiety_starving: int = 10
 
 @export_group("처음 3일 (day-play.md 12장, C-020)")
-## 감찰 날 (18:00 판정). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
+## 처음 3일 잠금이 끝나는 날 (C-030부터 이 날은 감찰이 아니라 16:00 견습 서기 루카의 예비 점검). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
 @export var inspection_day: int = 3
 @export var inspection_minute: int = 720
 @export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "garden", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "storehouse", "pantry"])
+	"well", "lumber_yard", "quarry", "storehouse", "pantry", "flowerbed"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
 ## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 가공 시작: 판자 · 벽돌, C-021)
@@ -381,6 +381,34 @@ extends Resource
 @export var crowd_gold: int = 50
 ## 실패: 저녁 식사 예 = 피 +20 · 의심 +30 / 아니오 = 의심 +15
 @export var dine_blood: int = 20
+## C-030: 3일 16:00 예비 점검 (06:00부터 분) · 항목마다 ✔ 보상 (쉬는 영지 = 다음 날 면접 +1)
+@export var review_minute: int = 600
+@export var review_rewards: Dictionary = {"housed": {"wood": 10}, "craft": {"plank": 5}, "suspicion": {"gold": 20}, "fatigue": {}, "satiety": {"food": 10}}
+@export var review_rest_applicants: int = 1
+## C-030: 7일 18:00 감찰 (장부 40 · 길 40 · 밤 20). 장부 기준
+@export var audit_day: int = 7
+@export var audit_minute: int = 720
+@export var audit_population: int = 40
+@export var audit_housed: float = 0.7
+@export var audit_satiety: int = 55
+@export var audit_fatigue: int = 45
+@export var audit_suspicion: int = 50
+@export var audit_tax: int = 50
+## 감찰관이 걷는 길: 영주 집 왼쪽 위에서 잰 점들 (마을 입구 → 영주 집 → 식당 쪽 → 집 줄 → 우물 → 입구, 약 60칸) · 길 양옆 시야
+@export var audit_path: Array[Vector2i] = [Vector2i(1, 12), Vector2i(1, 4), Vector2i(-6, 4), Vector2i(-6, -5), Vector2i(8, -5), Vector2i(8, 4), Vector2i(1, 4), Vector2i(1, 12)]
+@export var audit_sight: int = 3
+@export var audit_walk_base: int = 20
+@export var audit_walk_step: int = 4
+## 7일 밤: 저녁 식사 좋은 답 하나 +7 (최대 20) · 쉼 10 · 몰래 사냥 30% 들킴 (0점 · 의심 +20)
+@export var audit_dine_answer: int = 7
+@export var audit_rest_score: int = 10
+@export var audit_sneak_caught: float = 0.3
+@export var audit_sneak_suspicion: int = 20
+## 등급 (8일 06:00): S 90↑ · A 70↑ · B 50↑ · C 그 아래, 금화
+@export var audit_grade_s: int = 90
+@export var audit_grade_a: int = 70
+@export var audit_grade_b: int = 50
+@export var audit_grade_gold: Dictionary = {"S": 200, "A": 120, "B": 60, "C": 0}
 @export var dine_suspicion: int = 30
 @export var refuse_suspicion: int = 15
 
@@ -486,7 +514,7 @@ extends Resource
 @export var roof_mood_days: int = 3
 @export var late_applicant_minute: int = 480
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
-@export var open_day: Dictionary = {"pantry": 2}
+@export var open_day: Dictionary = {"pantry": 2, "flowerbed": 2}
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

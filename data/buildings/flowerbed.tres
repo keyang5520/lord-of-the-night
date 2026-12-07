@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_n5ido"]
+
+[resource]
+script = ExtResource("1_n5ido")
+id = "flowerbed"
+display_name = "화단"
+cost_wood = 2
+effect_text = "반경 3칸 집 기분 +2. 감찰관이 걷는 길에서 가점 (C-030, 2일부터)"
+proto = true
+category = "support"
+aura_radius = 3.0
+aura_mood = 2
+aura_text = "꽃이 보임"
+tooltip = PackedStringArray("반경 3칸 집 기분 +2 「꽃이 보임」", "감찰관이 걷는 길 3칸 안이면 가점 (C-030)", "2일부터")
+night_bonuses = PackedStringArray()

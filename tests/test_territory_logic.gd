@@ -54,7 +54,7 @@ func _init() -> void:
 	_run("C-015: 배고픔 표정", _test_hunger_faces)
 	_run("C-020 ⑥: 성문 면접 (지원자 수 · 일 · 집 · ♥ · 수상한 지원자 · 동료 · 저장)", _test_gate)
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
-	_run("C-020 ⑩: 감찰 (체크리스트 · 판정 · 통과 · 실패 · 30명)", _test_inspection)
+	_run("C-030: 3일 예비 점검 · 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향)", _test_inspection)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
@@ -144,7 +144,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 18, "1단계에 지을 수 있는 건물 18종 (C-022: 뱀파이어 건물 · 혈창고 없음, C-024: 식재창고 · 방앗간 · 훈제막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 19, "1단계에 지을 수 있는 건물 19종 (C-022 · C-024 · C-030 화단, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
@@ -986,7 +986,7 @@ func _test_todos() -> void:
 	t.day = 6
 	_check(t.todos_today().is_empty(), "6일부터는 할 일 없음 (의뢰 게시판)")
 	t.day = 1
-	_check(t.goal_today().begins_with("감찰까지 D-2"), "1일 목표: %s" % t.goal_today())
+	_check(t.goal_today().contains("7일 18:00 감찰관 오토"), "1일 목표: %s" % t.goal_today())
 	_check(t.check_todos().is_empty(), "아무것도 안 하면 완료 없음")
 	_rich(t)
 	t.place("garden", _spot(t, "garden"))
@@ -1572,7 +1572,7 @@ func _test_goal_hint() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var t := TerritoryLogic.new(m, _rules2())
 	t.day = 3
-	_check(t.goal_today().begins_with("감찰 날"), "3일 목표: %s" % t.goal_today())
+	_check(t.goal_today().contains("예비 점검"), "3일 목표: %s" % t.goal_today())
 	t.day = 6
 	_check(t.goal_today() == "", "6일부터는 목표 없음 (의뢰 게시판)")
 	# 캘 곳이 없는 채집 영지민 (그레타, 채집 구역 없음)
@@ -2672,53 +2672,86 @@ func _test_suspicion() -> void:
 
 ## C-020 ⑩: 감찰 (day-play.md 12장)
 func _test_inspection() -> void:
+	# 3일 16:00 견습 서기 루카의 예비 점검 (C-030): 5칸 · ✔ 보상 · ✖ 주의 항목
 	var t := _flat()
 	t.plank = 0  # 가공 시작 ✖ (C-021)
 	t.brick = 0
 	t.first_days = true
 	t.day = 3
 	t.book.add_new(18, "migrant")
+	t.audit.taste = "clean"
 	var rows: Array[Dictionary] = t.secret.checklist()
 	var ok: Dictionary = {}
 	for r in rows:
 		ok[r.id] = r.ok
-	_check(rows.size() == 6 and ok.population and not ok.housed and not ok.craft and ok.suspicion and ok.fatigue and ok.satiety,
-		"체크리스트 6칸: 영지민 20 ✔ · 집 ✖ · 가공 시작 ✖ · 의심 ✔ · 피로 ✔ · 포만 ✔")
-	_check(t.secret.checklist_shown() and not t.secret.inspection_due(), "3일 18:00 전: 체크리스트만")
-	t.minute = t.rules.inspection_minute
-	_check(t.secret.inspection_due(), "3일 18:00: 감찰관 도착")
-	var blood: int = t.blood
+	_check(rows.size() == 5 and not ok.has("population") and not ok.housed and not ok.craft and ok.suspicion and ok.fatigue and ok.satiety,
+		"예비 점검 5칸 (영지민 수 없음): 집 ✖ · 가공 시작 ✖ · 의심 ✔ · 피로 ✔ · 포만 ✔")
+	_check(t.secret.checklist_shown() and not t.secret.inspection_due(), "3일 16:00 전: 점검표만")
+	t.minute = t.rules.review_minute
+	_check(t.secret.inspection_due(), "3일 16:00: 루카 도착")
+	var gold: int = t.gold
+	var food: int = t.food
 	var result: Dictionary = t.secret.inspect()
-	_check(result.score == 4 and not result.passed and result.dine == "pending" and not t.secret.inspection_due() and not t.secret.checklist_shown(), "4칸 → 실패, 저녁 식사를 물음")
-	var qs: Array[Dictionary] = t.secret.questions()
-	_check(qs.size() == 3 and qs[0].ok and not qs[2].ok and qs[2].answer.contains("나무 모양"), "질문 3개: ✖인 칸은 궁색한 답")
-	t.secret.dine(true)
-	_check(t.blood == mini(blood + 20, t.blood_cap()) and t.suspicion == 30 and t.secret.applicant_change(4) == -2 and t.secret.applicant_change(9) == 0, "저녁 식사: 피 +20 · 의심 +30 · 5일 동안 면접 −2")
-	_check(t.secret.dine(false) == "", "한 번만")
-	# 통과: 집 · 성문까지 6칸
-	var p := _flat()
-	p.first_days = true
-	p.day = 3
-	p.book.add_new(18, "migrant")
-	for x in [0, 4, 13]:
-		_put_building(p, "dormitory", Vector2i(x, 0))
-	p.book.assign_homes()
-	var gold: int = p.gold
-	result = p.secret.inspect()
-	_check(result.passed and result.perfect and p.gold == gold + 150 and p.secret.applicant_change(4) == 2, "6칸 전부: 통과 · 금화 +100 +50 · 7일 면접 +2")
-	p.secret.set_estate_name("  안개골  ")
-	var copy := TerritoryLogic.from_dict(p.map, p.rules, JSON.parse_string(JSON.stringify(p.to_dict())))
-	_check(copy.secret.estate_name == "안개골" and copy.secret.inspection.passed and copy.secret.inspection.results.size() == 6, "영지 이름 · 결과 저장")
+	_check(result.score == 3 and result.watch == ["housed", "craft"] and not t.secret.inspection_due() and not t.secret.checklist_shown(), "3칸 ✔ · 주의 항목 2개 (집 · 가공)")
+	_check(t.gold == gold + 20 and t.food == food + 10 and t.secret.applicant_change(4) == 1 and t.secret.applicant_change(5) == 0, "✔ 보상: 의심 금화 +20 · 포만 빵 +10 · 피로 → 내일 면접 +1")
+	# 7일 감찰: 장부 (주의 항목 ×2) · 길 · 밤 · 등급
+	t.day = 4
+	_check(t.audit.days_left() == 3, "4일: 감찰 D-3")
+	var ledger: Array[Dictionary] = t.audit.ledger()
+	var housed: Dictionary = ledger.filter(func(r: Dictionary) -> bool: return r.id == "housed")[0]
+	_check(ledger.size() == 5 and int(housed.mult) == 2, "장부 5칸, 주의 항목 「집」은 ×2")
+	t.gold = 10
+	_check(t.audit.pay_tax().contains("모자랍니다") and not t.audit.tax_paid, "세금: 금화가 모자라면 못 냄")
+	t.gold = 100
+	_check(t.audit.pay_tax().contains("냈습니다") and t.audit.tax_paid and t.gold == 50, "세금 금화 50 납부")
+	t.day = t.rules.audit_day
+	t.minute = t.rules.audit_minute
+	_check(t.audit.due(), "7일 18:00: 감찰관 오토 도착")
+	_put_building(t, "flowerbed", Vector2i(t.map.castle_rect().position) + Vector2i(2, 5))
+	var res: Dictionary = t.audit.start()
+	_check(not t.audit.due() and int(res.walk.plus.get("화단", 0)) == 1, "길 옆 화단 → 가점 (%s)" % [res.walk])
+	_check(int(res.walk_score) == clampi(20 - 4 * _sum(res.walk.minus) + 8 * _sum(res.walk.plus), 0, 40), "취향 깔끔함: 가점 ×2 (길 %d)" % res.walk_score)
+	t.rng.seed = 1
+	t.rules.audit_sneak_caught = 1.0
+	var sus: int = t.suspicion
+	t.audit.choose_night("sneak")
+	_check(bool(t.audit.result.caught) and int(t.audit.result.night_score) == 0 and t.suspicion == sus + 20, "몰래 사냥 → 들킴: 밤 0점 · 의심 +20")
+	t.day = t.rules.audit_day + 1
+	var lines: Array[String] = t.audit.finish()
+	var total: int = int(res.ledger_score) + int(res.walk_score)
+	var grade: String = "S" if total >= 90 else ("A" if total >= 70 else ("B" if total >= 50 else "C"))
+	_check(String(t.audit.result.grade) == grade and lines[0].contains("%s등급" % grade), "8일 06:00 등급 %s (%d점)" % [grade, total])
+	_check(t.audit.finish().is_empty(), "등급은 한 번만")
+	if grade == "C":
+		_check(t.audit.breakfast(true) != "" and t.audit.applicant_change(t.day + 1) == -2, "C → 아침 식사 예: 면접 −2")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.audit.taste == "clean" and copy.audit.tax_paid and String(copy.audit.result.grade) == grade and copy.secret.inspection.watch == ["housed", "craft"], "저장: 취향 · 세금 · 등급 · 주의 항목")
+	# 등급 경계 · 저녁 식사 점수
+	var g := _flat()
+	g.first_days = true
+	g.audit.result = {"day": 7, "ledger": {"population": true, "housed": true, "fed_rest": false, "suspicion": true, "tax": true}, "ledger_score": 40, "walk_score": 40, "night": "", "night_score": 0, "done": false, "grade": "", "dine": ""}
+	g.audit.choose_night("dine")
+	_check(int(g.audit.result.night_score) == mini(g.audit.questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * 7, 20), "저녁 식사: 좋은 답 하나 +7 (최대 20)")
+	g.day = 8
+	g.audit.finish()
+	_check(String(g.audit.result.grade) == ("S" if int(g.audit.result.total) >= 90 else "A") and g.audit.applicant_change(9) == 2, "S · A → 7일 동안 면접 +2 (%d점 %s)" % [g.audit.result.total, g.audit.result.grade])
 	# 3일 아침 30명 → 금화 +50
 	var c := _flat()
 	c.first_days = true
 	c.day = 3
 	c.book.add_new(28, "migrant")
 	gold = c.gold
-	var lines: Array[String] = []
-	c.secret.morning(lines)
-	c.secret.morning(lines)
-	_check(c.gold == gold + 50 and lines.size() == 1, "3일 아침 영지민 30명↑: 금화 +50 (한 번)")
+	var morning: Array[String] = []
+	c.secret.morning(morning)
+	c.secret.morning(morning)
+	_check(c.gold == gold + 50 and morning.size() == 1, "3일 아침 영지민 30명↑: 금화 +50 (한 번)")
+
+
+func _sum(d: Dictionary) -> int:
+	var n: int = 0
+	for k: String in d:
+		n += int(d[k])
+	return n
 
 
 ## C-020 ⑪: 하루 흐름 — 피로 · 식사 · 주인 없음 · 출산이 감찰 체크리스트에 그대로

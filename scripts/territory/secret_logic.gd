@@ -267,6 +267,8 @@ func checklist() -> Array[Dictionary]:
 	var book: ResidentBook = t.book
 	var list: Array[Dictionary] = []
 	for row: Dictionary in table.checklist:
+		if String(row.id) == "population":  # C-030: 예비 점검엔 영지민 수 항목 없음 (7일 장부에)
+			continue
 		var ok: bool = false
 		var value: String = ""
 		match String(row.id):
@@ -310,28 +312,38 @@ func checklist_shown() -> bool:
 	return t.first_days and t.day <= t.rules.inspection_day and inspection.is_empty()
 
 
-## 감찰관이 올 때 (3일 18:00, 아직 안 함)
+## 견습 서기 루카가 올 때 (3일 16:00, 아직 안 함, C-030)
 func inspection_due() -> bool:
 	var t: TerritoryLogic = _terr()
-	return t.first_days and t.day == t.rules.inspection_day and t.minute >= t.rules.inspection_minute and inspection.is_empty()
+	return t.first_days and t.day == t.rules.inspection_day and t.minute >= t.rules.review_minute and inspection.is_empty()
 
 
-## 감찰: 지금 체크리스트로 판정하고 통과 보상(금화)을 줌. 결과 {day, results, score, passed, perfect, dine}
+## 예비 점검 (C-030): 5칸을 보고 ✔면 바로 보상, ✖는 「주의 항목」 (7일 장부에서 ×2). 5칸 다면 감찰관 취향 힌트.
+## 결과 {day, results, score, perfect, watch, rewards: {id: 글}}
 func inspect() -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	var results: Dictionary = {}
+	var rewards: Dictionary = {}
+	var watch: Array = []
 	var score: int = 0
 	for row: Dictionary in checklist():
 		results[row.id] = row.ok
-		if row.ok:
-			score += 1
-	var passed: bool = score >= r.inspection_pass
-	var perfect: bool = score == results.size()
-	inspection = {"day": t.day, "results": results, "score": score, "passed": passed, "perfect": perfect, "dine": "" if passed else "pending"}
-	if passed:
-		t.gold += r.inspection_gold + (r.inspection_perfect_gold if perfect else 0)
-		t._day_report.append("제국 감찰 통과 (%d/%d) — 정식 영지로 등록, 금화 +%d" % [score, results.size(), r.inspection_gold + (r.inspection_perfect_gold if perfect else 0)])
+		if not row.ok:
+			watch.append(row.id)
+			continue
+		score += 1
+		var gift: Dictionary = r.review_rewards.get(row.id, {})
+		var parts: Array[String] = []
+		for key: String in gift:
+			t.gain(key, int(gift[key]))
+			parts.append("%s +%d%s" % [TerritoryLogic.resource_name(key) if key != "food" else "빵", int(gift[key]), "인분" if key == "food" else ""])
+		if row.id == "fatigue":
+			parts.append("내일 면접 지원자 +%d" % r.review_rest_applicants)
+		rewards[row.id] = ", ".join(parts)
+	var perfect: bool = watch.is_empty()
+	inspection = {"day": t.day, "results": results, "score": score, "perfect": perfect, "watch": watch, "rewards": rewards, "passed": true, "dine": ""}
+	t._day_report.append("견습 서기 루카의 예비 점검: %d/%d칸%s" % [score, results.size(), " — 모범 영지!" if perfect else " — 주의 항목 %d개 (7일 감찰에서 ×2)" % watch.size()])
 	return inspection
 
 
@@ -366,19 +378,13 @@ func set_estate_name(text: String) -> void:
 	estate_name = text.strip_edges().left(16)
 
 
-## 감찰 결과에 따른 면접 지원자 수 변화 (감찰 다음 날부터): 통과 7일 +2 · 저녁 식사 5일 −2
+## 면접 지원자 수 변화: 예비 점검 「쉬는 영지」 ✔면 다음 날 +1 (C-030) + 7일 감찰 결과 (AuditLogic)
 func applicant_change(day: int) -> int:
-	if inspection.is_empty():
-		return 0
-	var r: TerritoryRules = _terr().rules
-	var since: int = day - int(inspection.day)
-	if since <= 0:
-		return 0
-	if bool(inspection.passed) and since <= r.gate_pass_days:
-		return r.gate_pass_bonus
-	if String(inspection.get("dine", "")) == "yes" and since <= r.gate_dine_days:
-		return -r.gate_dine_penalty
-	return 0
+	var t: TerritoryLogic = _terr()
+	var n: int = t.audit.applicant_change(day)
+	if not inspection.is_empty() and day == int(inspection.day) + 1 and bool(inspection.get("results", {}).get("fatigue", false)):
+		n += t.rules.review_rest_applicants
+	return n
 
 
 ## 제국 서기 출신을 받음: 질문 하나를 미리 알려 줌. 문장
@@ -387,7 +393,7 @@ func give_clerk_hint() -> String:
 	if table.questions.is_empty():
 		return ""
 	clerk_hint = String(table.questions[t.rng.randi_range(0, table.questions.size() - 1)].q)
-	return "서기 출신이 귀띔합니다: 감찰관은 꼭 「%s」 하고 묻는답니다." % clerk_hint
+	return "서기 출신이 귀띔합니다: 감찰관 오토는 %s (취향: %s)" % ["꼭 「%s」 하고 묻는답니다" % clerk_hint, AuditLogic.TASTE_TEXT.get(t.audit.taste, "?")]
 
 
 # ── 저장 ──────────────────────────────────────────────
@@ -412,7 +418,7 @@ func load_dict(d: Dictionary) -> void:
 		var results: Dictionary = {}
 		for key: String in i.get("results", {}):
 			results[key] = bool(i.results[key])
-		inspection = {"day": int(i.day), "results": results, "score": int(i.score), "passed": bool(i.passed), "perfect": bool(i.get("perfect", false)),
-			"dine": String(i.get("dine", ""))}
+		inspection = {"day": int(i.day), "results": results, "score": int(i.score), "passed": bool(i.get("passed", true)), "perfect": bool(i.get("perfect", false)),
+			"dine": String(i.get("dine", "")), "watch": Array(i.get("watch", [])).map(func(x: Variant) -> String: return String(x)), "rewards": (i.get("rewards", {}) as Dictionary).duplicate()}
 	estate_name = String(d.get("estate_name", ""))
 	crowd_paid = bool(d.get("crowd_paid", false))

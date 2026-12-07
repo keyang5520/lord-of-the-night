@@ -56,6 +56,7 @@ var _speed: int = 1
 ## C-027: 2배속을 한 번이라도 눌렀나 (1일 09:00 안내) · 「지붕」 카드를 띄운 영지민 id
 var _speed_used: bool = false
 var _checklist_pinned: bool = false
+var _grade_shown: bool = false
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
@@ -230,6 +231,10 @@ func _first_day_moments() -> void:
 	if _t.first_days and _t.day == _t.rules.inspection_day and _t.minute >= 360 and _tabs.active == "" and not _checklist_pinned:
 		_checklist_pinned = true
 		_tabs.open("plan")
+	if not _report_box.visible and bool(_t.audit.result.get("done", false)) and not _grade_shown and int(_t.audit.result.day) + 1 == _t.day:
+		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
+		_first_ui.show_grade()
+		return
 	if not _run.prologue or _t.day != 1 or _report_box.visible:
 		return
 	if not _t.speed_hint_done and _t.minute >= 180:
@@ -650,6 +655,9 @@ func _go_to_bed(forced: bool) -> void:
 ## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (영지민 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 재운 시각.
 ## 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
 func _start_day() -> void:
+	if _t.audit.due():  # 7일 18:00 감찰관 오토 (C-030): 장부 · 길 → 밤 선택 뒤 하루 보고
+		_first_ui.show_audit(_start_day)
+		return
 	_day_done = true
 	if not _run.manual_bedtime():
 		_minute = TerritoryHud.DAY_END
@@ -688,12 +696,20 @@ func _start_day() -> void:
 				2:
 					guide.text += "\n세바스: 식당 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
 		else:
-			guide.text = "세바스: 밤이 깊었습니다, 주인님. 저 문이 오늘 처음 빛납니다. 배를 채우고 오시죠. (영주 집 옆 포탈을 누르세요)"
+			guide.text = "세바스: 와인이 떨어졌습니다. 오늘 밤엔 직접 드셔야겠습니다. 저 문이 오늘 처음 빛납니다. (영주 집 옆 포탈을 누르세요 · 22:00 취침은 제가 하겠습니다)"
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(guide)
 	var go := Button.new()
-	if _run.is_quiet_day():  # 사냥 없는 날: 잠들기 → 다음 날 새벽 (C-020)
+	var stay: bool = String(_t.audit.result.get("night", "")) in ["dine", "rest"] and int(_t.audit.result.get("day", -1)) == _t.day
+	if stay:  # 7일 밤: 감찰관 때문에 사냥 안 감 (C-030)
+		go.text = "오늘 밤은 영주 집에서 보낸다 ▶ (%d일 새벽)" % (_t.day + 1)
+		go.pressed.connect(func() -> void:
+			_run.leave_territory()
+			_run.rest_night()
+			GameState.save_run()
+			get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+	elif _run.is_quiet_day():  # 사냥 없는 날: 잠들기 → 다음 날 새벽 (C-020)
 		go.text = "잠들기 ▶ (%d일 새벽)" % (_run.territory_day() + 1)
 		go.pressed.connect(_sleep_quiet)
 	elif _portal_after_report:  # 포탈 「예」로 빨리 감았으면 보고 다음 바로 사냥 맵 (screens.md ⑱)
@@ -720,8 +736,9 @@ func _show_opening() -> void:
 		label.text = line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
-	# 감찰 소식 → 성문 면접 → 첫 결정 (day-play.md 12장 · 12-3, C-020)
-	for line in ["세바스: 나쁜 소식입니다. 이 땅은 제국 국경 장부에 '버려진 마을'로 올라 있습니다. 사흘 뒤 감찰관이 확인하러 옵니다. 평범한 귀족의 영지처럼 보여야 합니다. 아주 평범한.",
+	# 감찰 소식 → 성문 면접 → 첫 결정 (day-play.md 12장 · 12-3, C-020 · C-030)
+	for line in ["세바스: 나쁜 소식입니다. 이 땅은 제국 국경 장부에 '버려진 마을'로 올라 있습니다. 7일에 감찰관 오토가 확인하러 옵니다. 그 전에 사흘째 견습 서기가 미리 둘러본답니다. 평범한 귀족의 영지처럼 보여야 합니다. 아주 평범한.",
+			"세바스: 감찰관 오토는 깐깐하기로 유명합니다. 견습생은… 덜 깐깐하다더군요. 아, 와인은 사흘 치 남았습니다.",
 			"세바스: 마침 성문에 일자리를 찾는 사람들이 와 있습니다. 평범한 영지에는 평범한 백성이 필요하지요."]:
 		var say := Label.new()
 		say.text = line
@@ -3425,6 +3442,12 @@ class GridView extends Control:
 
 	## 바닥에 깔리는 오버레이: 기분 지도 (집마다 색)
 	func _draw_floor_overlays(t: TerritoryLogic) -> void:
+		# 감찰관이 걷는 길 (C-030): 4일부터 7일 감찰까지 점선
+		if t.first_days and t.day > t.rules.inspection_day and t.audit.result.is_empty():
+			var path: Array[Vector2i] = t.audit.path_cells()
+			for i in path.size():
+				if i % 2 == 0:
+					draw_rect(cell_rect(Vector2(path[i]) + Vector2(0.3, 0.3), Vector2(0.4, 0.4)), Color(1.0, 0.85, 0.4, 0.75))
 		if not scene._overlays.get("mood", false):
 			return
 		var book: ResidentBook = t.book

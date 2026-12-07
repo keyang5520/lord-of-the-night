@@ -98,6 +98,8 @@ var food: int:
 			kitchen.take_cheapest(now - value)
 ## 식당과 조리 (C-024): 음식 · 먹기 · 조리 · 상함
 var kitchen: Kitchen
+## 7일 제국 감찰 (C-030): 장부 · 길 · 밤 · 등급 · 취향
+var audit: AuditLogic
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
@@ -219,6 +221,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	rules = p_rules if p_rules != null else TerritoryRules.new()
 	logistics = Logistics.new(self)
 	kitchen = Kitchen.new(self)
+	audit = AuditLogic.new(self)
 	_start_village()  # 창고가 먼저 있어야 시작 나무·돌이 들어감
 	gold = rules.start_gold
 	wood = rules.start_wood
@@ -1478,6 +1481,10 @@ func start_day() -> Array[String]:
 	_acc.clear()
 	_got.clear()
 	kitchen.start_day()
+	if day == rules.audit_day + 1:  # 8일 06:00: 감찰관 오토가 떠나며 등급 발표 (C-030)
+		var graded: Array[String] = audit.finish()
+		lines.append_array(graded)
+		_day_report.append_array(graded)
 	var spoiled: Array[String] = kitchen.spoil_check()  # 식재창고 밖의 생선 · 고기 · 과일 (C-024)
 	lines.append_array(spoiled)
 	_day_report.append_array(spoiled)
@@ -1550,7 +1557,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1640,6 +1647,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
+	t.audit.load_dict(d.get("audit", {}))
 	var guide: Dictionary = d.get("guide", {})
 	t.guide_on = bool(guide.get("on", false))
 	for id in guide.get("done", []):

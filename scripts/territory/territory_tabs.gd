@@ -18,7 +18,7 @@ const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "smokehouse", "farm"]],
 	["material", "재료", ["lumber_yard", "quarry", "storehouse"]],
-	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "hospital", "school", "plaza", "mana_plant", "military"]],
+	["village", "마을", ["well", "flowerbed", "tax_office", "smithy", "barracks_rest", "gallows", "hospital", "school", "plaza", "mana_plant", "military"]],
 	["repair", "수리", []],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
@@ -319,8 +319,11 @@ func _badge(id: String) -> String:
 				return "!!"
 			return "!" if _t.food < people else ""
 		"plan":
-			if _t.first_days and _t.day <= _t.rules.inspection_day:
-				return "D-%d" % (_t.rules.inspection_day - _t.day)
+			if _t.first_days and _t.day <= _t.rules.inspection_day and _t.secret.inspection.is_empty():  # C-030: 예비 점검 n/5
+				var list: Array[Dictionary] = _t.secret.checklist()
+				return "점검 %d/%d" % [list.filter(func(r: Dictionary) -> bool: return r.ok).size(), list.size()]
+			if _t.audit.days_left() >= 0 and _t.day > _t.rules.inspection_day:
+				return "감찰 D-%d" % _t.audit.days_left()
 			var left: int = _t.todos_left()
 			return "(%d)" % left if left > 0 else ""
 		"lord":

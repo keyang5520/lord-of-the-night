@@ -101,6 +101,7 @@ func start() -> void:
 		territory.rng.randomize()
 		territory.day = 1
 		territory.first_days = true  # 처음 3일 잠금 (C-020)
+		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		prologue = true
 		quiet_day = 1
 	_begin_night()
@@ -136,7 +137,7 @@ func is_quiet_day() -> bool:
 
 ## 영주가 22:00 취침 종을 직접 치는 날 (residents.md 7-2: 첫 사냥 전 날들). 그 뒤로는 세바스가 22:00에 자동으로
 func manual_bedtime() -> bool:
-	return prologue
+	return prologue and is_quiet_day()  # C-030 · C-031 ⑤: 3일은 18:00에 와인이 바닥 → 바로 첫 사냥 (22:00 취침은 세바스가)
 
 
 ## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 영지민 밤잠 → 다음 날 새벽 보고

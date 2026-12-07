@@ -230,45 +230,85 @@ func show_secret_event(e: Dictionary) -> void:
 
 ## 3일 18:00: 도착 → 질문 3개 → 결과 (통과: 영지 이름 / 실패: 저녁 식사?)
 func show_inspection() -> void:
-	var table: SecretTable = _t.secret.table
-	_t.secret.inspect()
+	var insp: Dictionary = _t.secret.inspect()
 	var box: VBoxContainer = _box()
-	_label(box, "제국 감찰 · %s" % table.inspector, 20, GOLD)
-	for line in table.arrival_lines:
-		_label(box, line)
-	_button(box, "맞이한다 ▶", func() -> void: _show_question(0))
+	_label(box, "예비 점검 · 견습 서기 루카", 20, GOLD)
+	_label(box, "「저… 오늘은 연습입니다. 점수는 안 매겨요. 사실 저도 처음이라서요.」")
+	for row: Dictionary in _t.secret.checklist():
+		var ok: bool = bool(insp.results.get(row.id, false))
+		var tail: String = ("→ " + String(insp.rewards.get(row.id, ""))) if ok else "→ 주의 항목 (7일 감찰에서 ×2)"
+		_label(box, "%s %s — %s  %s" % ["✔" if ok else "✖", row.text, row.value, tail], 13, TerritoryHud.GOOD if ok else TerritoryHud.BAD)
+	if bool(insp.perfect):
+		_label(box, "루카: 「모범 영지네요! …%s」" % _t.audit.taste_hint(), 14, SEBAS)
+	else:
+		_label(box, "루카: 「적어 둘게요. 오토 선생님은 제 보고서부터 보세요.」", 14, SEBAS)
+	_label(box, "17:30 루카가 떠납니다: 「밤길은 위험하다던데… 이 동네엔 늑대가 많나요?」", 12, SEBAS)
+	_button(box, "닫기", func() -> void:
+		box.visible = false
+		scene._refresh())
 
 
-func _show_question(i: int) -> void:
-	var list: Array[Dictionary] = _t.secret.questions()
+# ── 7일 감찰 (C-030): 장부 · 길 → 밤 선택 → (저녁 식사면 질문) → 하루 보고 ──
+
+func show_audit(then: Callable) -> void:
+	var audit: AuditLogic = _t.audit
+	var res: Dictionary = audit.start()
+	var box: VBoxContainer = _box()
+	_label(box, "제국 감찰 · 감찰관 오토 (7일 18:00)", 20, GOLD)
+	_label(box, "오토가 장부를 넘기고, 점선 길을 따라 마을을 한 바퀴 돕니다.", 13, SEBAS)
+	_label(box, "A 장부 %d / 40" % int(res.ledger_score), 15, GOLD)
+	for row: Dictionary in audit.ledger():
+		_label(box, "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  (×%d)" % int(row.mult) if int(row.mult) > 1 else ""], 12, TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
+	_label(box, "B 길 %d / 40 (기본 20)" % int(res.walk_score), 15, GOLD)
+	var walk: Dictionary = res.walk
+	var minus: Array[String] = []
+	for key: String in walk.minus:
+		minus.append("%s ×%d" % [key, int(walk.minus[key])])
+	var plus: Array[String] = []
+	for key: String in walk.plus:
+		plus.append("%s ×%d" % [key, int(walk.plus[key])])
+	_label(box, "감점: %s" % (", ".join(minus) if not minus.is_empty() else "없음"), 12, TerritoryHud.BAD)
+	_label(box, "가점: %s" % (", ".join(plus) if not plus.is_empty() else "없음"), 12, TerritoryHud.GOOD)
+	_label(box, "C 오늘 밤 — 오토는 영주 집 손님방에서 묵습니다.", 15, GOLD)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	_button(row, "저녁 식사에 모신다 (사냥 안 감)", func() -> void:
+		audit.choose_night("dine")
+		_audit_question(0, then))
+	_button(row, "사냥을 쉰다 (10점)", func() -> void:
+		_said(audit.choose_night("rest"))
+		then.call())
+	_button(row, "몰래 사냥 나간다 (30% 들킴)", func() -> void:
+		_said(audit.choose_night("sneak"))
+		then.call())
+
+
+func _audit_question(i: int, then: Callable) -> void:
+	var list: Array[Dictionary] = _t.audit.questions()
 	if i >= list.size():
-		_show_result()
+		_said("오토와 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
+		then.call()
 		return
 	var q: Dictionary = list[i]
 	var box: VBoxContainer = _box()
-	_label(box, "질문 %d/%d" % [i + 1, list.size()], 16, GOLD)
-	_label(box, "%s: 「%s」" % [_t.secret.table.inspector, q.q], 16)
-	if _t.secret.clerk_hint == q.q:
-		_label(box, "(서기 출신이 귀띔한 그 질문입니다)", 12, PURPLE)
-	var b: Button = _button(box, String(q.answer) + ("" if q.ok else "  ✖"), func() -> void: _show_question(i + 1))
+	_label(box, "저녁 식사 · 질문 %d/%d" % [i + 1, list.size()], 16, GOLD)
+	_label(box, "오토: 「%s」" % q.q, 16)
+	var b: Button = _button(box, String(q.answer) + ("" if q.ok else "  ✖"), func() -> void: _audit_question(i + 1, then))
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not q.ok:
-		b.tooltip_text = "체크리스트가 ✖라서 이 답밖에 없습니다"
 
 
-func _show_result() -> void:
+## 8일 아침: 등급 → S · A · B는 영지 이름, C는 「아침 식사에 모실까요?」
+func show_grade() -> void:
+	var audit: AuditLogic = _t.audit
 	var secret: SecretLogic = _t.secret
 	var table: SecretTable = secret.table
-	var insp: Dictionary = secret.inspection
+	var res: Dictionary = audit.result
 	var box: VBoxContainer = _box()
-	_label(box, "감찰 결과 · %d / %d칸" % [int(insp.score), insp.results.size()], 20, GOLD)
-	for row: Dictionary in secret.checklist():
-		var ok: bool = bool(insp.results.get(row.id, false))
-		_label(box, "%s %s — %s" % ["✔" if ok else "✖", row.text, row.value], 13, TerritoryHud.GOOD if ok else TerritoryHud.BAD)
-	if bool(insp.passed):
-		_label(box, table.perfect_line if bool(insp.perfect) else table.pass_line, 14, SEBAS)
-		_label(box, "정식 영지로 등록 · 금화 +%d · 다음 %d일 면접 지원자 +%d" % [_t.rules.inspection_gold + (_t.rules.inspection_perfect_gold if bool(insp.perfect) else 0),
-			_t.rules.gate_pass_days, _t.rules.gate_pass_bonus], 13, GOLD)
+	_label(box, "감찰 결과 · %s등급 (%d점)" % [res.grade, int(res.total)], 20, GOLD)
+	_label(box, "장부 %d · 길 %d · 밤 %d" % [int(res.ledger_score), int(res.walk_score), int(res.night_score)], 13)
+	if String(res.grade) != "C":
+		_label(box, "금화 +%d%s" % [int(_t.rules.audit_grade_gold.get(res.grade, 0)), " · 제국 인장 (장터 −10%)" if res.grade == "S" else ""], 13, GOLD)
 		_label(box, "영지 이름을 정하세요:", 14)
 		var edit := LineEdit.new()
 		edit.max_length = 16
@@ -291,10 +331,10 @@ func _show_result() -> void:
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	_button(row, "예 (피 +%d · 의심 +%d · 5일 동안 면접 −%d)" % [_t.rules.dine_blood, _t.rules.dine_suspicion, _t.rules.gate_dine_penalty], func() -> void:
-		_said(secret.dine(true))
+		_said(audit.breakfast(true))
 		_after_inspection())
 	_button(row, "아니오 (의심 +%d · 등록 보류)" % _t.rules.refuse_suspicion, func() -> void:
-		_said(secret.dine(false))
+		_said(audit.breakfast(false))
 		_after_inspection())
 
 
@@ -311,12 +351,13 @@ func _after_inspection() -> void:
 func add_checklist(parent: Container) -> void:
 	var secret: SecretLogic = _t.secret
 	if not secret.checklist_shown():
+		_add_ledger(parent)
 		return
 	var list: Array[Dictionary] = secret.checklist()
 	var ok: int = list.filter(func(r: Dictionary) -> bool: return r.ok).size()
 	var days: int = _t.rules.inspection_day - _t.day
 	var head := Label.new()
-	head.text = "제국 감찰 %s · %d/%d칸 (%d칸↑ 통과)" % ["오늘 18:00" if days <= 0 else "D-%d" % days, ok, list.size(), _t.rules.inspection_pass]
+	head.text = "예비 점검 (견습 서기 루카) %s · %d/%d칸 — ✖는 7일 감찰의 주의 항목" % ["오늘 16:00" if days <= 0 else "D-%d" % days, ok, list.size()]
 	head.add_theme_font_size_override("font_size", 14)
 	head.add_theme_color_override("font_color", GOLD)
 	parent.add_child(head)
@@ -333,3 +374,38 @@ func add_checklist(parent: Container) -> void:
 		label.mouse_filter = Control.MOUSE_FILTER_STOP
 		label.tooltip_text = "지금 " + String(r.value)
 		grid.add_child(label)
+
+
+## 4~7일: 7일 감찰 장부 (C-030 3장 A) + [납부]
+func _add_ledger(parent: Container) -> void:
+	var audit: AuditLogic = _t.audit
+	var left: int = audit.days_left()
+	if left < 0 or _t.day <= _t.rules.inspection_day:
+		return
+	var head := Label.new()
+	head.text = "제국 감찰 %s · 감찰관 오토 — 장부" % ("오늘 18:00" if left == 0 else "D-%d" % left)
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", GOLD)
+	parent.add_child(head)
+	for row: Dictionary in audit.ledger():
+		var label := Label.new()
+		label.text = "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  ×%d" % int(row.mult) if int(row.mult) > 1 else ""]
+		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_color_override("font_color", TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
+		parent.add_child(label)
+	if not audit.tax_paid:
+		var pay := Button.new()
+		pay.name = "TaxButton"
+		pay.text = "제국 세금 납부 (금화 %d)" % audit.tax_amount()
+		pay.focus_mode = Control.FOCUS_NONE
+		pay.disabled = _t.gold < audit.tax_amount()
+		pay.pressed.connect(func() -> void:
+			scene._log(audit.pay_tax())
+			scene._refresh())
+		parent.add_child(pay)
+	var tip := Label.new()
+	tip.text = "길: 지도의 점선을 따라 걷습니다 (양옆 %d칸). 노숙 · 폐허 · 교수대 · 베다 만 숲 −, 화단 · 우물 · 2레벨 건물 +" % _t.rules.audit_sight
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.add_theme_font_size_override("font_size", 11)
+	tip.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	parent.add_child(tip)

@@ -79,7 +79,7 @@ func _run() -> void:
 	await process_frame
 	print("[오프닝 → 성문 면접]")
 	_check(box.visible and _has_text(box, "감찰관"), "1일 오프닝: 감찰 소식")
-	_check(_has_text(scene._todo_box, "제국 감찰 D-2") and _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 칸 맨 위에 감찰 체크리스트 (D-2 · 6칸)")
+	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "계획 탭 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
 	_check(_find_button(box, "예 — 안내") != null and _find_button(box, "아니요") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(box, "아니요"))  # 안내 없이 → 성문 면접
 	_check(box.visible and _has_text(box, "성문 면접 · 1/4") and _find_button(box, "받기") != null, "면접 창: 1/4, 받기 · 돌려보내기")
@@ -109,31 +109,26 @@ func _run() -> void:
 	await _press(_find_button(box, "세바스에게 맡긴다"))
 	_check(t.suspicion == 5 and not box.visible, "세바스에게 맡긴다 → 의심 +5, 창 닫힘")
 
-	print("[제국 감찰]")
+	print("[3일 16:00 예비 점검 · 7일 감찰 (C-030)]")
 	t.day = 3
-	t.minute = t.rules.inspection_minute
+	t.minute = t.rules.review_minute
 	scene._minute = TerritoryHud.DAY_START + t.minute
 	for i in 3:
 		await process_frame
-	_check(box.visible and _has_text(box, "오토 서기관"), "3일 18:00: 감찰관 도착 창")
-	await _press(_find_button(box, "맞이한다"))
-	for i in 3:
-		_check(_has_text(box, "질문 %d/3" % (i + 1)), "질문 %d/3" % (i + 1))
-		var answer: Button = null
-		for child in box.get_children():
-			if child is Button and not child.is_queued_for_deletion():
-				answer = child
-		await _press(answer)
-	_check(_has_text(box, "감찰 결과") and not t.secret.inspection.is_empty(), "결과 창: 체크리스트 6줄")
-	if bool(t.secret.inspection.passed):
-		await _press(_find_button(box, "이 이름으로"))
-		_check(t.secret.estate_name != "", "통과 → 영지 이름")
-	else:
-		var blood: int = t.blood
-		await _press(_find_button(box, "예"))
-		_check(t.secret.inspection.dine == "yes" and t.blood > blood, "실패 → 저녁 식사 예: 피 +20")
-	_check(_has_text(box, "손님도 가셨으니"), "세바스: 손님도 가셨으니 …")
+	_check(box.visible and _has_text(box, "견습 서기 루카") and not t.secret.inspection.is_empty(), "3일 16:00: 루카의 예비 점검 창")
+	_check(_has_text(box, "주의 항목") or bool(t.secret.inspection.perfect), "✖ 항목은 「주의 항목 (7일 감찰에서 ×2)」")
 	await _press(_find_button(box, "닫기"))
-	_check(not box.visible and not _has_text(scene._todo_box, "제국 감찰"), "창 닫힘 · 체크리스트 사라짐")
+	_check(not box.visible and not _has_text(scene._todo_box, "예비 점검 (견습 서기"), "창 닫힘 · 점검표 사라짐")
+	t.day = 4
+	scene._refresh()
+	await process_frame
+	_check(_has_text(scene._todo_box, "제국 감찰 D-3") and _find_button(scene._todo_box, "제국 세금 납부") != null, "4일: 계획 탭에 장부 (D-3) · 세금 납부")
+	t.gold = 999
+	scene._tabs.open("plan")
+	scene._refresh()
+	await process_frame
+	await _press(_find_button(scene._todo_box, "제국 세금 납부"))
+	_check(t.audit.tax_paid, "[제국 세금 납부] → 냄")
+	scene._tabs.toggle("")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
