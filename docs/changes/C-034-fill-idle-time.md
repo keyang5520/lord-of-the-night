@@ -1,6 +1,6 @@
 # C-034 · 빈 시간 채우기 (옛 C-031): 모닥불(그날 고름) · 바람 · 와인 시계 · 가족 지원자 · 창가의 눈빛 · 다음 일까지 넘기기 · 서재 (2026-12-07)
 
-- 상태: ⬜ 확정 (2026-12-07, `draft/early-game.md`에서 자름)
+- 상태: 🔨 진행 중 (2026-12-07 중단 — 아래 「진행 상황」부터 이어서) (2026-12-07, `draft/early-game.md`에서 자름)
 - 묶음 구현 순서: C-032 와인 · 굶주림 → C-033 집 · 면접 · 출산 → C-034 빈 시간 채우기 → C-035 7일 세금
 - 이어서: `wip/c031-idle-time` 브랜치 (모닥불 매일 자동 → **그날 고름**으로 고침)
 - 영향 문서: `systems/residents.md` · `systems/day-cycle.md` · `systems/screens.md` · `systems/controls.md` · `systems/buildings.md` · `story/` · `gate.tres`
@@ -108,3 +108,22 @@
 - 영주 집 → [서재] → 왼쪽 패널에 어제의 일기 · 책장, 그동안 시계는 흐름.
 
 
+
+## 진행 상황 (2026-12-07 중단 지점)
+
+**main에 들어온 것** (`wip/c031-idle-time`을 cherry-pick, 충돌 해결 · `test_territory_logic` 통과까지 확인)
+- `village_life.gd`: 모닥불(1 · 2일 18:00 일 끝 → 우물 앞) · ♥? 만들기 · 같은 집 넣기 · 바람 7종 (3시간에 1개 · 기분 +5) · 창가의 눈빛 (2일~ · 하루 3 · 반경 10 · 4시간 · +50% · 의심 +3) · 영주의 일기 · 서재 쪽
+- `library_table.gd` · `data/territory/library.tres` (가안 글 4쪽 · 일기 꼬리 4줄 — writer가 다듬을 것)
+- 화면: 바람 카드 · 영지민 상태창 [창가의 눈빛] · [♥? 같은 집에] · 영지민 탭 ♥? 목록 · 영주 집 [서재] · ≡ 「서재」 · 서재 패널 · 「일찍 재우기」 · ▶▶▶ 다음 일까지 넘기기
+- 면접: 부부 카드 (1~3일, 지원자 3명마다 한 쌍 `gate_couple_every`) · 한 줄 사연 (`gate.tres stories`, 가안) · 「추천대로 모두 받기」
+- 고친 것: tres의 `PackedStringArray([...])` 형식 오류 → `PackedStringArray(...)`
+
+**아직 안 한 것 (여기부터 이어서)**
+1. **모닥불 「그날 고름」**: 지금은 1 · 2일 매일 자동으로 켜짐. → 18:00 세바스 질문 [피운다]/[안 피운다], 4일~ 계획 탭 「오늘 밤 모닥불: 켬/끔」 (기본 = 지난번). 안 피우면 22시까지 일함
+2. 피운 밤: `TerritoryLogic.bonfire_night_day = day` 적기 (아이 95%, C-033에서 받을 자리만 만들어 둠) · 모인 사람 기분 +3 「모닥불 밤」 (1일)
+3. 「목마른 영주」면 눈빛 의심 ×2 (`lord_thirsty()`는 C-032에 있음, `VillageLife.gaze`에서 아직 안 씀)
+4. 서재 새 쪽 → 영주 집 위 작은 점 (지금은 [서재] 버튼에 ● 만)
+5. 바람 「또 죽이에요」 등 들어주기 바로 가기는 상태창 열기뿐
+6. 테스트: **UI 테스트 (`ui_gate_click` · `ui_territory_click` · `ui_guide_click` · `ui_portal_click`)는 cherry-pick 뒤 아직 안 돌림**. 새 로직 테스트 `_test_life` (모닥불 ♥? → 같은 집 → 아이 · 바람 들어주기 · 넘기기 조건 · 눈빛 의심 · 서재 시계 흐름) 아직 없음
+7. 기준 문서 (`residents.md` · `day-cycle.md` · `screens.md` · `controls.md` · `buildings.md`) · C-027 안내 고리 표 한 줄씩
+8. 끝나면 `wip/c031-idle-time` 브랜치 지우기

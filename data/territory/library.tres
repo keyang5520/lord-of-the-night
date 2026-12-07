@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="LibraryTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/library_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+pages = Array[Dictionary]([{"id": "chronicle_1", "title": "밤의 연대기 · 1", "text": "(가안) 우리 가문은 해가 뜨는 쪽을 등지고 걸어왔다. 성은 세 번 무너졌고, 세 번 모두 집사가 먼저 짐을 쌌다.", "source": "start"}, {"id": "village_1", "title": "버려진 마을의 장부", "text": "(가안) 지하실 잔해 속 젖은 장부. 마지막 줄: \"우물이 마르면 떠난다.\" 우물은 지금도 말라 있다.", "source": "cellar"}, {"id": "empire_1", "title": "제국 감찰 규정 (발췌)", "text": "(가안) 루카가 흘린 쪽지. \"감찰관은 정해진 길로만 걷는다. 길 밖은 장부 밖이다.\" 누군가 밑줄을 그었다.", "source": "review"}, {"id": "empire_2", "title": "오토의 메모", "text": "(가안) 손님방에 남은 종이. \"이 마을은 너무 평범하다. 다음엔 밤에 와 볼 것.\"", "source": "audit"}])
+diary_lines = PackedStringArray("(가안) 창밖은 여전히 너무 밝다.", "(가안) 세바스가 와인 병을 셌다. 나는 세지 않았다.", "(가안) 인간들은 노래를 부르며 일한다. 이해할 수 없지만 나쁘지 않다.", "(가안) 오늘도 아무도 나를 의심하지 않았다. 아마도.")

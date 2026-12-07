@@ -84,6 +84,7 @@ func open_today() -> Array[Dictionary]:
 			genders[j] = tmp
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
+	_merge_couples()
 	var r: TerritoryRules = t.rules
 	if t.day >= r.suspicious_from_day and not t.secret.open_secret and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
 		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
@@ -93,6 +94,29 @@ func open_today() -> Array[Dictionary]:
 			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
 	total_today = applicants.size()
 	return applicants
+
+
+## C-031 ④: 처음 3일은 남녀를 부부 카드로 묶어 카드 수를 줄임 (사람 수는 그대로). 부부는 받으면 한 집에 (♥)
+func _merge_couples() -> void:
+	var t: TerritoryLogic = _terr()
+	if not t.first_days or t.day < 1 or t.day > t.rules.inspection_day or t.rules.gate_couple_every <= 0:
+		return
+	var merges: int = applicants.size() / t.rules.gate_couple_every
+	while merges > 0:
+		var m: int = applicants.find_custom(func(a: Dictionary) -> bool: return a.kind == "normal" and a.person.gender == "m" and Array(a.get("family", [])).is_empty())
+		var f: int = applicants.find_custom(func(a: Dictionary) -> bool: return a.kind == "normal" and a.person.gender == "f" and Array(a.get("family", [])).is_empty())
+		if m < 0 or f < 0:
+			return
+		var wife: Dictionary = applicants[f]
+		applicants[m].family = [wife.person]
+		applicants[m].quote = _pick(Array(table.stories)) if not table.stories.is_empty() else applicants[m].quote
+		applicants.remove_at(f)
+		merges -= 1
+
+
+## 카드 한 장의 사람 수 (부부 카드 2)
+static func card_people(a: Dictionary) -> int:
+	return 1 + Array(a.get("family", [])).size()
 
 
 ## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 식당을 지은 다음 날 면접)
@@ -199,7 +223,7 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 			continue
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
-		if living.size() >= data.beds:
+		if living.size() + card_people(a) > data.beds:
 			continue
 		var heart: bool = data.cribs > 0 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
 		var text: String = "%s (%d/%d)" % [data.display_name, living.size(), data.beds]
@@ -251,6 +275,13 @@ func accept(index: int, job: String, home_uid: int) -> String:
 	t.book.set_job(p, job, seat_for(job))
 	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), ResidentBook.JOB_TEXT.get(job, job),
 		t.book.place_text_short(p)]
+	for member: Dictionary in a.get("family", []):  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 솜씨대로
+		var q: Dictionary = t.book.add(member)
+		if int(p.home) != 0:
+			t.book.set_home(q, int(p.home))
+		var their: String = recommended_job({"kind": "normal", "person": q})
+		t.book.set_job(q, their, seat_for(their))
+		line += " + %s (%s)" % [q.name, ResidentBook.JOB_TEXT.get(their, their)]
 	if int(a.suspicion) > 0:
 		t.secret.add(int(a.suspicion))
 		line += " 의심 +%d" % int(a.suspicion)
@@ -272,6 +303,20 @@ func reject(index: int) -> String:
 			return "%s 돌려보냈습니다. (%d일 면접에 다시 온답니다)" % [BattleTypes.josa(String(a.person.name), "을", "를"), int(retry[a.unit])]
 		return "%s 돌려보냈습니다. (%d일 면접에 다시 온답니다)" % [BattleTypes.josa(String(a.title), "을", "를"), int(retry[a.unit])]
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
+
+
+## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(♥ → 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
+func accept_all() -> int:
+	var n: int = 0
+	var i: int = 0
+	while i < applicants.size():
+		var a: Dictionary = applicants[i]
+		if a.kind != "normal":
+			i += 1
+			continue
+		n += card_people(a)
+		accept(i, recommended_job(a), default_home(a))
+	return n
 
 
 ## 남은 일반 지원자를 모두 돌려보냄 (동료는 남김)

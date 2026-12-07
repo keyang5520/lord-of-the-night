@@ -533,6 +533,26 @@ extends Resource
 @export var roof_mood: int = 5
 @export var roof_mood_days: int = 3
 @export var late_applicant_minute: int = 480
+## C-031 ① 저녁 모닥불 (1 · 2일 18:00부터 일이 끝나고 우물 앞) · 짝 없는 어른 N명당 한 저녁에 ♥? 한 쌍
+@export var bonfire_minute: int = 720
+@export var crush_per_singles: int = 4
+## C-031 ② 바람: 약 N분에 하나 (동시 1개) · 들어주면 기분 · 식당이 먼 기준 · 지친 기준
+@export var wish_every: int = 180
+@export var wish_mood: int = 5
+@export var wish_mood_days: int = 3
+@export var wish_far: float = 30.0
+@export var wish_tired: int = 60
+## C-031 ⑥ 창가의 눈빛: 이날부터 · 하루 N번 · 영주 집 반경 · 효과 시간 (분) · 일 속도 · 의심
+@export var gaze_from_day: int = 2
+@export var gaze_per_day: int = 3
+@export var gaze_radius: float = 10.0
+@export var gaze_minutes: int = 240
+@export var gaze_speed: float = 0.5
+@export var gaze_suspicion: int = 3
+## C-034 ④ 면접 카드 줄이기 (1~3일): 지원자 N명마다 남녀 한 쌍을 부부 카드로 (4명 → 3장 · 6명 → 4장 · 7명 → 5장). 0이면 안 묶음
+@export var gate_couple_every: int = 3
+## C-031 ⑦ 다음 일까지 넘기기 배속
+@export var skip_speed: float = 10.0
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
 @export var open_day: Dictionary = {"pantry": 2, "flowerbed": 2}
 

@@ -2622,6 +2622,7 @@ func _test_gate() -> void:
 	t.rules.gate_applicants = PackedInt32Array([4, 6, 8])  # 면접 흐름은 예전 인원으로 봄 (C-033 공식은 _test_gate_count)
 	t.rules.gate_bed_max = 0
 	t.rules.gate_fed_bonus = 0
+	t.rules.gate_couple_every = 0  # 부부 카드는 _test_life에서
 	var list: Array[Dictionary] = t.gate.open_today()
 	_check(list.size() == 4 and list.all(func(a: Dictionary) -> bool: return a.kind == "normal"), "1일 지원자 4명 (동료 · 수상한 지원자 없음)")
 	_check(list.filter(func(a: Dictionary) -> bool: return a.person.gender == "m").size() == 2, "1일은 남 2 · 여 2")
@@ -2855,7 +2856,7 @@ func _test_first_day_needs() -> void:
 		"주인 없는 식당: 「주인 없음」 · 밥을 안 줌 (찬 음식)")
 	t.work_until(t.rules.work_end_minute)
 	var hans: Dictionary = t.book.people[0]
-	_check(hans.fatigue >= 40 and hans.fatigue <= 50, "22:00까지 일하면 피로 약 +48 (%d)" % hans.fatigue)
+	_check(hans.fatigue >= 28 and hans.fatigue <= 40, "1 · 2일은 18:00에 일이 끝나고 모닥불 (C-031) → 피로 약 +36 (%d)" % hans.fatigue)
 	_check(t.secret.checklist().filter(func(r: Dictionary) -> bool: return r.id == "satiety")[0].ok, "찬 음식 두 끼로도 포만감 평균 50↑")
 	t.advance_day()
 	var lines: Array[String] = t.start_day()

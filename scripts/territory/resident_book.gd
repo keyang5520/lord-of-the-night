@@ -668,6 +668,8 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.eff_tired
 	if has_trait(p, "diligent"):
 		eff += r.eff_diligent
+	if _terr().life != null and _terr().life.charmed(p):  # 창가의 눈빛 (C-031 ⑥)
+		eff += r.gaze_speed
 	if has_trait(p, "lazy"):
 		eff -= r.eff_diligent
 	return maxf(eff, 0.0)
@@ -1088,7 +1090,8 @@ func fatigue_hour(h: int) -> void:
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
 		var asleep: bool = false
 		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and not is_injured(p) and int(p.fatigue) < r.rest_stop:
-			p.fatigue = int(p.fatigue) + r.rest_work_hour
+			if not t.life.charmed(p) and not t.life.evening():  # 눈빛 받은 사람 · 모닥불 시간엔 안 지침 (C-031)
+				p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:
 				collapse(p)
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):

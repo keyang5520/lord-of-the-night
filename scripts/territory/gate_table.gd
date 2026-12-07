@@ -10,3 +10,5 @@ extends Resource
 @export var suspicious: Array[Dictionary] = []
 ## 특별 지원자 (동료) {유닛 id: {name, quote, whisper, tip, needs: 이 건물이 있어야 옴}}. 언제 오는지는 런 (RunPlan.interview_recruits)
 @export var companions: Dictionary = {}
+## 부부 · 가족 카드의 한 줄 사연 (C-031 ④, 가안 — writer)
+@export var stories: PackedStringArray = PackedStringArray()

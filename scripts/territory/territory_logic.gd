@@ -100,6 +100,8 @@ var food: int:
 var kitchen: Kitchen
 ## 7일 제국 감찰 (C-030): 장부 · 길 · 밤 · 등급 · 취향
 var audit: AuditLogic
+## 빈 시간 채우기 (C-031): 모닥불 · ♥? · 바람 · 눈빛 · 일기 · 서재
+var life: VillageLife
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
@@ -228,6 +230,9 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	logistics = Logistics.new(self)
 	kitchen = Kitchen.new(self)
 	audit = AuditLogic.new(self)
+	life = VillageLife.new(self)
+	life.unlock_pages("start")
+	life.unread = false
 	_start_village()  # 창고가 먼저 있어야 시작 나무·돌이 들어감
 	gold = rules.start_gold
 	wood = rules.start_wood
@@ -1282,6 +1287,7 @@ func advance_day() -> Array[String]:
 	work_until(maxi(minute, rules.work_end_minute))
 	_close_roof_wish()
 	yesterday_satiety = book.average_satiety()
+	_close_life()
 	bed_minute = minute
 	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
@@ -1298,6 +1304,8 @@ func advance_day() -> Array[String]:
 			gain(key, int(loot[key]))
 		ruin_searches[ruin_id] = n + 1
 		report.append("잔해 뒤지기(%s): %s" % [r.name, loot_text(loot)])
+		if ruin_id == "cellar" and life.unlock_pages("cellar"):  # 서재 새 쪽 (C-031 ⑧)
+			report.append("지하실 잔해 속에서 젖은 장부를 찾았습니다. (서재에 새 쪽)")
 	search_orders.clear()
 	# 3. 음식 (C-024): 배고프면 알아서 먹음 (낮 시계가 이미) → 끼니를 거른 사람이 있었나 · 혈액량 · 건강. 포로는 남은 가장 싼 음식 1인분씩, 동료는 하루 2인분
 	var fed: bool = kitchen.missed == 0
@@ -1439,6 +1447,10 @@ func work_until(m: int) -> Array[String]:
 			_food_warning(lines)
 			_first_day_scenes(lines)
 			_hunger_check(lines)
+			var life_lines: Array[String] = []
+			life.tick(life_lines)  # 모닥불 · ♥? · 바람 (C-031)
+			lines.append_array(life_lines)
+			_day_report.append_array(life_lines)
 		_battle_tick(lines)
 	return lines
 
@@ -1491,6 +1503,7 @@ func start_day() -> Array[String]:
 	kitchen.start_day()
 	if lord_hunger_days >= 2:  # 목마른 영주 (C-032)
 		lines.append("세바스: 주인님, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
+	life.start_day()
 	if day == rules.audit_day + 1:  # 8일 06:00: 감찰관 오토가 떠나며 등급 발표 (C-030)
 		var graded: Array[String] = audit.finish()
 		lines.append_array(graded)
@@ -1567,7 +1580,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1663,6 +1676,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.bonfire_night_day = int(d.get("bonfire_night_day", -1))
 	var he: Dictionary = d.get("hunger_event", {})
 	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
+	if d.has("life"):
+		t.life.load_dict(d.life)
 	var guide: Dictionary = d.get("guide", {})
 	t.guide_on = bool(guide.get("on", false))
 	for id in guide.get("done", []):
@@ -2378,6 +2393,17 @@ const THIRST_NAMES: Array[String] = ["괜찮음", "목마름", "갈증"]
 var kin_unfed: Array[String] = []
 
 
+## 지금 가진 자원으로 지을 수 있는 건물 · 수리할 폐허가 하나라도 있나 (자리는 안 봄, C-031 ⑦)
+func anything_buildable() -> bool:
+	for data in buildable_list(stage):
+		if build_lock(data.id) == "" and not data.ruin_only and can_pay(data.cost()):
+			return true
+	for r: Dictionary in map.ruins:
+		if r.building != "" and not repaired_ruins.has(r.id) and repair_block_reason(String(r.id)) == "":
+			return true
+	return false
+
+
 ## 음식 + 과일이 사람 수보다 적은가 (C-024 경고 · 배고픔 표정)
 func food_short() -> bool:
 	return kitchen.short()
@@ -2469,6 +2495,24 @@ func _first_day_scenes(lines: Array[String]) -> void:
 		late_done = true
 		gate.add_late()
 		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")
+
+
+## 하루 끝 (C-031): 못 들어준 바람은 그냥 사라짐 (불이익 없음) · 4일부터는 모닥불이 자동 (♥?만 생기고 같은 집 넣기는 아침에) · 영주의 일기
+func _close_life() -> void:
+	if not life.wish.is_empty():
+		var p: Dictionary = book.by_id(int(life.wish.person))
+		if not p.is_empty():
+			book.add_log(p, "바람을 말했지만 오늘은 아무 일도 없었다.")
+		life.wish = {}
+	if first_days and day > rules.inspection_day:
+		var made: Array[String] = life.make_crushes(life.evening_target())
+		if not made.is_empty():
+			_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 영지민 탭에서 같은 집에 넣을 수 있어요." % made.size())
+	life.write_diary()
+	if not secret.inspection.is_empty():
+		life.unlock_pages("review")
+	if bool(audit.result.get("done", false)):
+		life.unlock_pages("audit")
 
 
 ## 「지붕」을 오늘 못 들어줬으면 (취침) 일지 한 줄 · 끝

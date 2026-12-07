@@ -81,6 +81,12 @@ func near_castle_count() -> int:
 	return n
 
 
+## 지금 의심 단계의 소문 한 줄 (모닥불 대화, C-031). 없으면 ""
+func rumor_line() -> String:
+	var lines: PackedStringArray = table.rumors[stage()] if stage() < table.rumors.size() else PackedStringArray()
+	return lines[_terr().rng.randi_range(0, lines.size() - 1)] if not lines.is_empty() else ""
+
+
 ## 하루 끝 (advance_day): 성 가까이 사는 영지민 +1씩, 자연 감소 −5 → 영지민 한 명의 일지에 단계별 소문 줄
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()

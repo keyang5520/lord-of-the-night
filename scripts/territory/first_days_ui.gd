@@ -87,6 +87,35 @@ func show_hunger() -> void:
 		scene._refresh())
 
 
+# ── C-031 ② 영지민 바람 (무시해도 불이익 없음) ─────────────
+
+func show_wish() -> void:
+	var life: VillageLife = _t.life
+	var p: Dictionary = _t.book.by_id(int(life.wish.get("person", 0)))
+	if p.is_empty():
+		return
+	var box: VBoxContainer = _box()
+	_label(box, "%s의 바람" % p.name, 18)
+	_label(box, "「%s」" % life.wish_text())
+	_label(box, "들어주면 기분 +%d 「바람이 이뤄짐」 (%d일). 안 들어줘도 불이익은 없어요." % [_t.rules.wish_mood, _t.rules.wish_mood_days], 12, SEBAS)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var action: String = life.wish_action()
+	var key: String = "p:%d" % int(p.id)
+	_button(row, "들어주기 ▶", func() -> void:
+		scene._report_box.visible = false
+		if action.begins_with("build:"):
+			scene._start_build(action.get_slice(":", 1))
+		elif action == "together":
+			scene._log(life.place_together(life.crush_of(int(p.id))))
+			scene._refresh()
+		else:
+			scene._select_person(key))
+	_button(row, "나중에", func() -> void: scene._report_box.visible = false)
+
+
 # ── ⑲ 성문 면접 ──────────────────────────────────────
 
 ## 지원자 한 명씩 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then
@@ -132,6 +161,8 @@ func show_gate(then: Callable) -> void:
 	if a.kind == "suspicious":
 		_label(inner, "⚠ %s — %s" % [a.title, a.tip], 12, PURPLE)
 	_label(inner, "%s · %s · %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.gender, "?"), table.ages.get(p.age, p.age)], 16)
+	for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
+		_label(inner, "♥ 함께: %s · %s · %s" % [member.name, ResidentBook.GENDER_TEXT.get(member.gender, "?"), table.ages.get(member.age, member.age)], 14, GOLD)
 	var skills: PackedStringArray = []
 	for key: String in p.skills:
 		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
@@ -201,6 +232,14 @@ func show_gate(then: Callable) -> void:
 		show_gate(then))
 	no.custom_minimum_size = Vector2(120, 34)
 	no.name = "GateReject"
+	var all: Button = _button(buttons, "추천대로 모두 받기", func() -> void:
+		_said("%d명을 추천대로 받았습니다." % gate.accept_all())
+		for unit_id: String in _t.gate.take_joined():
+			scene._run.recruit(unit_id)
+		scene._refresh()
+		show_gate(then))
+	all.name = "GateAcceptAll"
+	all.tooltip_text = "남은 보통 · 부부 카드를 추천 일 · 추천 집(♥ 먼저, 빈 침대, 없으면 노숙)으로. 수상한 지원자는 따로 물어봄 (C-031)"
 	_button(buttons, "나머지 돌려보내기", func() -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")

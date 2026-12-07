@@ -106,7 +106,7 @@ func build(parent: Container) -> void:
 	_content.add_theme_constant_override("separation", 4)
 	_content.minimum_size_changed.connect(_fit_scroll)
 	_scroll.add_child(_content)
-	for entry: Array in TABS:
+	for entry: Array in TABS + [["library", "서재", "book", ""]]:
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 4)
 		page.visible = false
@@ -257,6 +257,8 @@ func lock_reason(id: String) -> String:
 
 
 func _tab_name(id: String) -> String:
+	if id == "library":
+		return "영주의 서재"
 	for entry: Array in TABS:
 		if entry[0] == id:
 			return entry[1]
@@ -301,6 +303,10 @@ func refresh() -> void:
 			_fill_companions(dyn)
 		"plan":
 			_fill_plan(dyn)
+		"people":
+			_fill_crushes(dyn)
+		"library":
+			_fill_library(dyn)
 	_refresh_urgent()
 
 
@@ -406,6 +412,38 @@ func _fill_companions(box: VBoxContainer) -> void:
 		var info: Dictionary = _t.companions.get(unit_id, {})
 		hud._popup_line(box, "%s · 피로 %d" % [data.display_name if data != null else unit_id, int(info.get("fatigue", 0))])
 	hud._popup_button(box, "동료 · 장비 창", func() -> void: scene._open_view("companions"))
+
+
+## 영지민 탭 맨 아래: ♥? 쌍 → 같은 집에 (C-031 ①)
+func _fill_crushes(box: VBoxContainer) -> void:
+	var life: VillageLife = _t.life
+	if life.crushes.is_empty():
+		return
+	hud._popup_title(box, "♥? %d쌍" % life.crushes.size())
+	for i in life.crushes.size():
+		var a: Dictionary = _t.book.by_id(int(life.crushes[i][0]))
+		var b: Dictionary = _t.book.by_id(int(life.crushes[i][1]))
+		var index: int = i
+		hud._popup_button(box, "%s ♥? %s → 같은 집에" % [a.get("name", "?"), b.get("name", "?")], func() -> void:
+			scene._log(life.place_together(index))
+			scene._refresh())
+
+
+## 영주의 서재 (C-031 ⑧): 일기 (최근부터) · 책장. 시계는 안 멈춤
+func _fill_library(box: VBoxContainer) -> void:
+	var life: VillageLife = _t.life
+	life.unread = false
+	hud._popup_title(box, "영주의 일기")
+	if life.diary.is_empty():
+		hud._popup_line(box, "아직 비어 있다. 밤이 지나면 한 장씩.", hud.DIM)
+	for i in range(life.diary.size() - 1, maxi(life.diary.size() - 6, 0) - 1, -1):
+		var e: Dictionary = life.diary[i]
+		hud._popup_line(box, "%d일: %s" % [int(e.day), String(e.text)])
+	hud._popup_title(box, "책장 (%d쪽)" % life.pages.size())
+	for id: String in life.pages:
+		var page: Dictionary = life.page(id)
+		hud._popup_line(box, "「%s」" % String(page.get("title", id)), hud.WARN)
+		hud._popup_line(box, String(page.get("text", "")))
 
 
 ## 계획: 맨 위에 최근 사건 3줄 (할 일 칸 · 경고 묶음은 옮겨 온 그대로 아래에)

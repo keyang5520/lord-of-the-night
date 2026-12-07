@@ -57,6 +57,10 @@ var _speed: int = 1
 var _speed_used: bool = false
 var _checklist_pinned: bool = false
 var _grade_shown: bool = false
+## C-031: 바람 카드를 띄운 바람 · 다음 일까지 넘기는 중 (멈출 때를 재는 사건 기록 수)
+var _wish_shown: Dictionary = {}
+var _skipping: bool = false
+var _skip_events: int = 0
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
@@ -184,8 +188,9 @@ func _process(delta: float) -> void:
 		return
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
-		_minute += delta * _speed
+		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
 		_run_hours()
+		_check_skip()
 		_first_day_moments()
 		if not _report_box.visible:  # 3일 18:00 감찰 · 낮 의심 사건 (C-020 ⑩ ⑧) — 창이 뜨면 시계가 멈춤
 			if _t.secret.inspection_due():
@@ -219,6 +224,33 @@ func _process(delta: float) -> void:
 	_update_tip(delta)
 
 
+## C-031 ⑦ 다음 일까지 넘기기: 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
+func can_skip() -> bool:
+	if _day_done or _report_box.visible or _portal_box.visible or _bell.visible or _mode != Mode.SELECT:
+		return false
+	return _tabs.urgent_items().is_empty() and not _t.anything_buildable()
+
+
+func start_skip() -> void:
+	if not can_skip():
+		return
+	_skipping = true
+	_skip_events = _events.size()
+	if _speed == 0:
+		_set_speed(1)
+	_log("다음 일까지 넘깁니다 ▶▶▶")
+	_skip_events = _events.size()
+
+
+## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 모닥불 · 취침 종 …) · 급한 일 · 지을 수 있게 됨 · 창
+func _check_skip() -> void:
+	if not _skipping:
+		return
+	if _events.size() > _skip_events or not _tabs.urgent_items().is_empty() or _t.anything_buildable() or _report_box.visible or _bell.visible or _day_done:
+		_skipping = false
+		_refresh()
+
+
 ## 안내 고리에 알림 (면접 카드의 일 · 집 고르기, C-027)
 func guide_note(kind: String) -> void:
 	if _guide != null:
@@ -237,6 +269,11 @@ func _first_day_moments() -> void:
 		return
 	if _t.hunger_pending() and not _report_box.visible:  # 참지 못한 밤 (C-032)
 		_first_ui.show_hunger()
+		return
+	var guiding: bool = _t.guide_on and not _guide.is_done("h_owner")  # 꼭 따라가기 중엔 바람 카드를 미룸
+	if not guiding and not _report_box.visible and not _t.life.wish.is_empty() and _wish_shown != _t.life.wish and _t.roof_wish <= 0:
+		_wish_shown = _t.life.wish.duplicate()  # 영지민 바람 카드 (C-031 ②, 무시해도 됨)
+		_first_ui.show_wish()
 		return
 	if not _run.prologue or _t.day != 1 or _report_box.visible:
 		return
@@ -1781,6 +1818,12 @@ func _castle_view() -> void:
 	_side_label("영주 집", 20)
 	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 영지민은 영주 집에서 자지 않아요 — 집이 없으면 노숙.", 13)
 	_search_button("cellar")
+	var library := Button.new()
+	library.name = "LibraryButton"
+	library.text = "서재 (영주의 일기 · 책장)%s" % (" ●" if _t.life.unread else "")
+	library.pressed.connect(func() -> void: _tabs.open("library"))
+	_side.add_child(library)
+	_side_label("창가의 눈빛: 오늘 %d/%d번 — 영주 집 %d칸 안 영지민 상태창에서" % [_t.life.gaze_left(), _t.rules.gaze_per_day, int(_t.rules.gaze_radius)], 12)
 	var kin_count: int = _run.kin.size()
 	_side_label("해 질 녘 식사: 영주 피 %d. 모자라면 영주 최대 HP −%d%%" % [castle.meal_cost(kin_count), _t.rules.lord_hunger_hp_pct], 13)
 	_view_button("영지민 목록 (%d명)" % _t.residents, "residents")
@@ -1963,6 +2006,29 @@ func _resident_view(id: int) -> void:
 				relations.append("%s %s" % [{"family": "가족", "friends": "친구", "rivals": "앙숙"}[kind], o.name])
 	if not relations.is_empty():
 		_side_label("관계: " + ", ".join(relations), 12)
+	# 창가의 눈빛 (C-031 ⑥) · ♥? 같은 집에 (C-031 ①)
+	var life: VillageLife = _t.life
+	var gaze_why: String = life.gaze_block(p)
+	var gaze := Button.new()
+	gaze.name = "GazeButton"
+	gaze.text = "창가의 눈빛 %d/%d%s" % [life.gaze_left(), _t.rules.gaze_per_day, " — " + gaze_why if gaze_why != "" else ""]
+	gaze.disabled = gaze_why != "" or _day_done
+	gaze.tooltip_text = "4시간 동안 일 속도 +%d%% · 안 지침 · 눈이 붉게 빛남. 쓸 때마다 의심 +%d" % [roundi(_t.rules.gaze_speed * 100), _t.rules.gaze_suspicion]
+	gaze.pressed.connect(func() -> void:
+		_log(life.gaze(p))
+		_refresh())
+	_side.add_child(gaze)
+	var crush: int = life.crush_of(int(p.id))
+	if crush >= 0:
+		var together := Button.new()
+		together.name = "TogetherButton"
+		var pair: Array = life.crushes[crush]
+		var other: Dictionary = book.by_id(int(pair[1]) if int(pair[0]) == int(p.id) else int(pair[0]))
+		together.text = "♥? %s와 같은 집에" % other.get("name", "?")
+		together.pressed.connect(func() -> void:
+			_log(life.place_together(crush))
+			_refresh())
+		_side.add_child(together)
 	# 영주의 손길
 	var donate_row := HFlowContainer.new()
 	for key: String in ["", "priority", "exclude"]:

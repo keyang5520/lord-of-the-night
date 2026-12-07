@@ -491,8 +491,9 @@ func is_walking(a: Dictionary) -> bool:
 func _sync_agents() -> void:
 	var t: TerritoryLogic = _terr()
 	var want: Dictionary = {}
+	var evening: bool = t.life != null and t.life.evening()  # 모닥불 시간 (C-031): 일 끝 → 우물 앞
 	for p in t.book.people:
-		if not t.book.works_in(p, "day") or not p.get("on_shift", true):
+		if evening or not t.book.works_in(p, "day") or not p.get("on_shift", true):
 			continue
 		if int(p.work) != 0:
 			want["p:%d" % p.id] = ["seat", p, int(p.work)]
