@@ -38,6 +38,8 @@ var _box_from: Vector2i = Vector2i(-1, -1)
 
 ## 팀버본식 HUD (screens.md ⑧-1): 네 구석 + 자원 바 + 도구 바
 var _hud: TerritoryHud
+## 대분류 탭 · 왼쪽 패널 · 「지금 가장 급한 일」 (C-028)
+var _tabs: TerritoryTabs
 var _grid: GridView
 ## 오른쪽 아래 미니맵 (C-010, screens.md ⑧-1 ⑩)
 var _minimap: Minimap
@@ -51,6 +53,7 @@ var _minute: float = TerritoryHud.DAY_START
 var _speed: int = 1
 ## C-027: 2배속을 한 번이라도 눌렀나 (1일 09:00 안내) · 「지붕」 카드를 띄운 영지민 id
 var _speed_used: bool = false
+var _checklist_pinned: bool = false
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
@@ -215,6 +218,10 @@ func _process(delta: float) -> void:
 
 ## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
 func _first_day_moments() -> void:
+	# C-028 ⑥: 감찰 날 12시부터는 감찰 체크리스트가 있는 계획 탭을 열어 둠 (다른 탭을 안 보고 있을 때, 한 번)
+	if _t.first_days and _t.day == _t.rules.inspection_day and _t.minute >= 360 and _tabs.active == "" and not _checklist_pinned:
+		_checklist_pinned = true
+		_tabs.open("plan")
 	if not _run.prologue or _t.day != 1 or _report_box.visible:
 		return
 	if not _t.speed_hint_done and _t.minute >= 180:
@@ -332,8 +339,8 @@ func _update_prompt(delta: float) -> void:
 	_prompt_panel.visible = _prompt.text != "" and (_prompt_time > 0.0 or _mode != Mode.SELECT)
 	if _prompt_panel.visible:
 		var size: Vector2 = _prompt_panel.get_combined_minimum_size()
-		var bottom_row: Control = _middle.get_parent().get_child(-1)
-		_prompt_panel.position = Vector2((get_viewport_rect().size.x - size.x) / 2.0, bottom_row.global_position.y - size.y - 6.0)
+		var view: Vector2 = get_viewport_rect().size  # C-028: 아래 가운데 「가장 급한 일」 자리에 잠깐 대신 뜸
+		_prompt_panel.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - 10.0)
 		_prompt_panel.size = size
 
 
@@ -412,13 +419,20 @@ func _input(event: InputEvent) -> void:
 		_grid.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, _grid.size / 2.0)
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("ui_cancel") and not _report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 순으로 닫기
+	for i in TerritoryTabs.TABS.size():  # C-028: 1~6 대분류 탭
+		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
+			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("ui_cancel") and not _report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기
 		if _hud.popup.visible:
 			_hud.close_popup()
 		elif _mode != Mode.SELECT:
 			_set_mode(Mode.SELECT)
 		elif _selection_open():
 			_close_selection()
+		elif _tabs.active != "":
+			_tabs.toggle("")
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -583,7 +597,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 					"H", "M":
 						_prompt.text = "약초밭·버섯 동굴은 「채집 구역」으로 정하면 채집 영지민이 매일 캐 와요."
 					_:
-						_prompt.text = "빈 땅이에요. 아래 도구 바의 건물 묶음에서 지을 건물을 고른 뒤 여기를 클릭하세요."
+						_prompt.text = "빈 땅이에요. 왼쪽 위 「건설」 탭(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
 
 
@@ -959,6 +973,8 @@ func _refresh() -> void:
 	_grid.queue_redraw()
 	_hud.refresh()
 	_refresh_todos()
+	if _tabs != null:
+		_tabs.refresh()
 	_refresh_warnings()
 	_refresh_side()
 	_wrap_buttons(_side)
@@ -2455,6 +2471,12 @@ func _build_ui() -> void:
 	_prompt.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	_prompt_panel.add_child(_prompt)
 	_bar = _hud.build_bottom(root)
+	# C-028: 왼쪽 위 대분류 탭 + 패널 하나 (할 일 칸 · 경고 · 영지민 패널 · 도구 바를 탭 안으로), 아래 도구 바 · 영주 집 문장은 숨김
+	_tabs = TerritoryTabs.new(self, _hud)
+	_tabs.build(left)
+	_bar.get_parent().get_parent().visible = false
+	_hud.crest.visible = false
+	_tabs.build_urgent(_ui_root)
 	# 오른쪽 아래 미니맵: UI 층 맨 아래 (선택 창이 위에 덮음)
 	_minimap = Minimap.new()
 	_minimap.scene = self

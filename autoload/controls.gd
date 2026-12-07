@@ -27,6 +27,13 @@ const DEFAULTS: Dictionary = {
 	"camera_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
 	"camera_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	"camera_home": [KEY_HOME],
+	# 영지 대분류 탭 (C-028): 1 건설 · 2 영지민 · 3 먹거리 · 4 계획 · 5 영주 집 · 6 동료
+	"tab_build": [KEY_1],
+	"tab_people": [KEY_2],
+	"tab_food": [KEY_3],
+	"tab_plan": [KEY_4],
+	"tab_lord": [KEY_5],
+	"tab_companions": [KEY_6],
 }
 
 

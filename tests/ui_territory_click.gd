@@ -117,7 +117,8 @@ func _run() -> void:
 	await process_frame
 	_o = scene._t.map.legacy_offset
 	var cs: float = grid.cell_size()
-	print("[영지 화면 클릭]  칸 %d픽셀, 도구 바 x %d~%d y %d~%d" % [cs, bar.global_position.x, bar.global_position.x + bar.size.x, bar.global_position.y, bar.global_position.y + bar.size.y])
+	var tabs: TerritoryTabs = scene._tabs
+	print("[영지 화면 클릭]  칸 %d픽셀" % cs)
 	_check(scene._report_box.visible, "0일 오프닝 창이 뜸")
 	var minute: float = scene._minute
 	await process_frame
@@ -127,11 +128,11 @@ func _run() -> void:
 
 	# 배치 (screens.md ⑧-1): 네 구석이 화면 안, 서로 안 겹침
 	print("[HUD 배치 1152×648]")
-	var people: Control = hud._people_rows[0].get_parent()
-	var crest: Control = hud._clock.get_parent().get_parent().get_parent().get_parent().get_child(-1)
-	var top_row: Control = people.get_parent().get_parent()
-	_check(_rect(bar).end.y <= 648 and _rect(bar).end.x <= 1152, "도구 바가 화면 안 (%s)" % _rect(bar))
-	_check(_rect(top_row).end.x <= 1152 and _rect(crest).end.x <= 1152, "위 줄(영지민·자원·시간·성 문장)이 화면 안 (끝 x %d)" % _rect(crest).end.x)
+	var top_row: Control = hud._cells.blood.panel.get_parent().get_parent()
+	_check(not bar.is_visible_in_tree() and not hud.crest.visible and not tabs.panel.visible, "아래 도구 바 · 영주 집 문장 없음, 탭 패널은 닫혀 있음 (C-028)")
+	_check(_rect(top_row).end.x <= 1152 and _rect(tabs.tab_buttons.lord).end.x <= 1152, "위 줄(자원 · 시간)과 탭 줄이 화면 안")
+	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.people.visible and tabs.tab_buttons.food.visible and tabs.tab_buttons.plan.visible and tabs.tab_buttons.lord.visible
+		and not tabs.tab_buttons.companions.visible, "탭: 건설 · 영지민 · 먹거리 · 계획 · 영주 집 (동료 탭은 동료가 생기면)")
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
@@ -146,14 +147,31 @@ func _run() -> void:
 	var step_x: Vector2 = grid.cell_to_screen(Vector2(1, 0)) - grid.cell_to_screen(Vector2.ZERO)
 	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
-	_check(_rect(hud._log_button.get_parent().get_parent()).end.x <= _rect(bar).position.x, "④ 사건 기록과 ⑥ 도구 바가 안 겹침")
-	_check(_rect(people).position.x < _rect(hud._cells.blood.panel).position.x and _rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "① 영지민 | ② 자원 | ③ 시간 순서")
-	_check(_find_button(bar, "낮 시작") == null, "「낮 시작」 버튼 없음")
-	var tool_count: int = 0
-	for b in [hud._tool_buttons.select, hud._tool_buttons.demolish, hud._group_buttons.housing, hud._group_buttons.repair, hud._tool_buttons.directive]:
-		if (b as Button).icon != null:
-			tool_count += 1
-	_check(tool_count == 5, "도구 바 버튼에 아이콘")
+	_check(_rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "② 자원 | ③ 시간 순서")
+	await _press(tabs.tab_buttons.build)
+	_check(tabs.active == "build" and tabs.panel.visible and _rect(tabs.panel).end.y <= 648, "「건설」 탭 → 왼쪽 패널 (%s)" % _rect(tabs.panel))
+	_check(hud._tool_buttons.fell.icon != null and hud._tool_buttons.fell.is_visible_in_tree(), "건설 패널에 도구 줄 (벌목 · 채석 · 철거 · 채집 구역)")
+	await _press(tabs.tab_buttons.build)
+	_check(tabs.active == "" and not tabs.panel.visible, "같은 탭 → 닫힘")
+	await _key(KEY_2)
+	_check(tabs.active == "people", "2 → 영지민 탭")
+	await _key(KEY_ESCAPE)
+	_check(tabs.active == "", "Esc → 탭 패널 닫힘")
+	# 「지금 가장 급한 일」 한 줄 (아래 가운데): 누르면 관련 탭이 열림
+	scene._refresh()
+	await process_frame
+	var items: Array[Dictionary] = tabs.urgent_items()
+	_check(not items.is_empty() and tabs.urgent.visible and tabs.urgent.text.contains(String(items[0].text)) and _rect(tabs.urgent).end.y <= 648,
+		"가장 급한 일 한 줄: %s" % tabs.urgent.text)
+	await _press(tabs.urgent)
+	_check(tabs.active == String(items[0].tab), "급한 일 클릭 → %s 탭" % items[0].tab)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	tabs.toggle("")
+	tabs.open("food")
+	await process_frame
+	_check(_find_label(tabs.panel, "버팀:") != null, "먹거리 탭: 음식 · 버팀 · 재료")
+	tabs.toggle("")
 
 	# 낮 시계: 1배로 흐름 → Space 일시정지 → F 2배
 	print("[낮 시계]")
@@ -174,11 +192,13 @@ func _run() -> void:
 
 	# ① 영지민 패널 클릭 → 영지민 목록, 둘째 줄 → 집 없는 영지민
 	print("[영지민 패널 · 자원 칸]")
+	tabs.open("people")
+	await process_frame
 	await _click(_rect(hud._people_rows[0]).get_center())
 	_check(scene._side_view == "residents" and scene._resident_filter == "", "영지민 패널 1줄 클릭 → 영지민 목록")
 	await _click(_rect(hud._people_rows[1]).get_center())
 	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "영지민 패널 2줄 클릭 → 집 없는 영지민 목록")
-	_check(scene._select_panel.visible and not _rect(scene._select_panel).intersects(_rect(scene._todo_panel)), "⑦ 선택 창과 ⑧ 할 일 창이 안 겹침")
+	_check(scene._select_panel.visible and not _rect(scene._select_panel).intersects(_rect(tabs.panel)), "⑦ 선택 창과 탭 패널이 안 겹침")
 	await _key(KEY_ESCAPE)
 	_check(not scene._select_panel.visible and scene._side_view == "", "Esc → 선택 창 닫힘")
 	# ① 3줄째 → 일별 영지민 목록 · 「일 현황」 칸 · 위 영지 상태 3칸 (C-020 ③-3)
@@ -186,7 +206,9 @@ func _run() -> void:
 	await process_frame
 	_check(scene._side_view == "residents" and scene._resident_sort == "job", "영지민 패널 3줄 클릭 → 일 순 영지민 목록")
 	await _key(KEY_ESCAPE)
-	_check(hud._status_box.visible and hud._status_box.get_child_count() >= 1, "「일 현황」 칸은 늘 떠 있음 (%d줄)" % hud._status_box.get_child_count())
+	tabs.open("people")
+	await process_frame
+	_check(hud._status_box.is_visible_in_tree() and hud._status_box.get_child_count() >= 1, "「일 현황」은 영지민 탭 맨 위 (%d줄)" % hud._status_box.get_child_count())
 	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.begins_with("피로 "),
 		"자원 바 옆 의심 · 피로 · 포만 3칸")
 	await _click(_rect(hud._state_cells.fatigue.panel).get_center())
@@ -194,6 +216,7 @@ func _run() -> void:
 	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 영지민 목록")
 	await _key(KEY_ESCAPE)
 	scene._t.book.set_job(scene._t.book.people[0], "")
+	tabs.open("people")
 	scene._refresh()
 	await process_frame
 	var idle_row: Button = _find_button(hud._status_box, "쉬는 중 ")
@@ -231,13 +254,14 @@ func _run() -> void:
 	_check(hud.popup.visible and hud.popup_key == "res:food" and _rect(hud.popup).end.y <= 648, "식량 ▴ → 펼침 (%s)" % _rect(hud.popup))
 	await _click(_rect(more).get_center())
 	_check(not hud.popup.visible, "식량 ▴ 다시 → 닫힘")
-	# ⑤ 성 문장 → 성 메뉴 → 지하 감옥
-	await _click(_rect(crest).get_center())
+	# 영주 집 탭 → 지하 감옥 (C-028: 예전 성 문장 메뉴)
+	await _key(KEY_5)
 	await process_frame
-	_check(hud.popup.visible and hud.popup_key == "castle", "성 문장 → 성 메뉴")
-	await _click(_rect(_find_button(hud.popup, "지하 감옥")).get_center())
-	_check(scene._side_view == "prison" and not hud.popup.visible, "성 메뉴 「지하 감옥」")
+	_check(tabs.active == "lord" and _find_button(tabs.panel, "지하 감옥") != null, "5 → 영주 집 탭 (지하 감옥 · 장터 …)")
+	await _press(_find_button(tabs.panel, "지하 감옥"))
+	_check(scene._side_view == "prison", "영주 집 탭 「지하 감옥」")
 	scene._side_view = ""
+	tabs.toggle("")
 
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	_check(scene._castle_selected and scene._side.get_child_count() > 0, "성 클릭 → 성 정보 창")
@@ -245,13 +269,15 @@ func _run() -> void:
 	_check(scene._prompt.text.begins_with("빈 땅") and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 + 안내 말풍선 (%s)" % scene._prompt.text)
 
 	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「오두막」
-	print("[도구 바]")
-	await _click(_rect(hud._group_buttons.housing).get_center())
+	print("[건설 탭]")
+	await _press(tabs.tab_buttons.build)
+	await _press(tabs.chip_buttons.house)
 	await process_frame
-	_check(hud.popup.visible and _rect(hud.popup).end.y <= hud._group_buttons.housing.global_position.y, "「주거」 → 도구 바 위로 목록이 펼쳐짐 (%s)" % _rect(hud.popup))
-	var house_button: Button = _find_button(hud.popup, "오두막")
-	await _click(_rect(house_button).get_center())
-	_check(scene._mode == 1 and scene._build_id == "house" and not hud.popup.visible, "목록 「오두막」 클릭 → 짓기 모드")
+	var house_button: Button = _find_button(tabs.panel, "오두막")
+	_check(house_button != null and house_button.name == "BuildItem_house", "건설 → 「집」 칩 → 오두막 줄 (한 줄 쓸모 · 비용)")
+	await _press(house_button)
+	_check(scene._mode == 1 and scene._build_id == "house" and tabs.panel.visible, "「오두막」 → 짓기 모드 (패널은 열린 채)")
+	tabs.toggle("")  # 아래 칸 클릭이 패널에 안 가리게
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(scene._t.buildings.size() == 4 and built.id == "house" and built.days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
@@ -311,6 +337,8 @@ func _run() -> void:
 
 	# 채집 구역: 도구 「채집」 → 숲 칸 클릭 (선택 창은 닫고: 오른쪽 창 밑 칸은 안 눌림)
 	await _key(KEY_ESCAPE)
+	tabs.open("build")
+	await process_frame
 	var gather_button: Button = hud._tool_buttons.gather
 	await _click(gather_button.global_position + gather_button.size / 2.0)
 	var forest := Vector2i(-1, -1)
@@ -381,9 +409,13 @@ func _run() -> void:
 	scene._report_box.visible = false
 	scene._day_done = false
 	scene._selected_uid = 0
-	await _press(_find_button(bar, "동료"))  # 도구 바 「동료」 → 동료 · 장비 창 (C-006: 아무것도 안 고르면 창 없음)
+	scene._refresh()
+	tabs.open("lord")  # 동료가 아직 없으면 동료 탭이 없음 → 영주 집 탭의 「영주 · 동료 장비 창」 (C-028)
 	await process_frame
-	_check(scene._side_view == "companions" and scene._select_panel.visible, "도구 바 「동료」 → 동료 · 장비 창")
+	await _press(_find_button(tabs.panel, "영주 · 동료 장비 창"))
+	await process_frame
+	_check(scene._side_view == "companions" and scene._select_panel.visible, "영주 집 탭 「영주 · 동료 장비 창」 → 동료 · 장비 창")
+	tabs.toggle("")
 	var lord_gear: Button = _find_button(scene._side, "뱀파이어 영주 장비")
 	await _press(lord_gear)
 	await process_frame
@@ -798,6 +830,8 @@ func _test_fell(scene: Control) -> void:
 	_check(corner.x >= 0, "화면 안에 2×2 숲 (%s)" % corner)
 	if corner.x < 0:
 		return
+	scene._tabs.open("build")
+	await process_frame
 	await _press(scene._hud._tool_buttons["fell"])
 	_check(scene._mode == scene.Mode.CLEAR and scene._clear_kind == "F" and (scene._hud._tool_buttons["fell"] as Button).button_pressed and not (scene._hud._tool_buttons["mine"] as Button).button_pressed,
 		"「벌목」 누름 → 벌목 도구 (채석 버튼은 꺼짐)")

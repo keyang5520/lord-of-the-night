@@ -79,6 +79,8 @@ var popup_key: String = ""
 var _popup_anchor: Control
 var _popup_above: bool = false
 var _blink: float = 0.0
+## 영주 집 문장 (C-028: 영주 집 탭으로 옮겨 숨김)
+var crest: Button
 
 
 func _init(p_scene: Node) -> void:
@@ -166,11 +168,16 @@ func build_top(parent: Container) -> void:
 	var group := ButtonGroup.new()
 	for speed in 3:
 		var button := _icon_button(["player-pause", "player-play", "player-track-next"][speed], ["일시정지 (Space)", "1배 (F: 1배 ↔ 2배)", "2배 (F)"][speed])
+		button.name = ["SpeedPause", "SpeedPlay", "SpeedFast"][speed]
 		button.toggle_mode = true
 		button.button_group = group
 		button.pressed.connect(func() -> void: scene._set_speed(speed))
 		line1.add_child(button)
 		_speed_buttons.append(button)
+	var menu_small := _icon_button("menu-2", "메뉴: 설정 · 저장 · 나가기 (C-028)")
+	menu_small.name = "MenuButton"
+	menu_small.pressed.connect(func() -> void: toggle_popup("menu", menu_small, false, _menu_popup))
+	line1.add_child(menu_small)
 	var line2 := HBoxContainer.new()
 	time.add_child(line2)
 	_clock = ClockBar.new()
@@ -196,7 +203,7 @@ func build_top(parent: Container) -> void:
 		line3.add_child(button)
 		_overlay_buttons[id] = button
 	# ⑤
-	var crest := Button.new()
+	crest = Button.new()
 	crest.icon = icon("building-castle")
 	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 장터 · 라이벌 · 카드 · 승급 의식 · 저장"
 	crest.custom_minimum_size = Vector2(44, 44)
