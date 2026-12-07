@@ -3228,6 +3228,10 @@ class GridView extends Control:
 				best = s
 		return best.cell if not best.is_empty() else Vector2i(-1, -1)
 
+	## 영주 집 그림: 1단계는 큰 집 (manor), 승급해서 2단계부터 성 (castle)
+	static func lord_house_art(t: TerritoryLogic) -> String:
+		return "castle" if t.stage >= 2 else "manor"
+
 	## 그림을 바닥(칸 pos, cells칸)의 왼쪽 아래에 맞춘 화면 사각형 (그림 아래 끝 = 바닥 아래 끝, 위로 솟음)
 	func sprite_rect(tex: Texture2D, pos: Vector2, cells: Vector2) -> Rect2:
 		var bottom_left: Vector2 = cell_to_screen(Vector2(pos.x, pos.y + cells.y))
@@ -3307,7 +3311,7 @@ class GridView extends Control:
 						"tex": PixelArt.td_object("rock" if ch != "F" else ("tree2" if (x * 3 + y) % 4 == 0 else "tree")), "vein": ch == "I", "shrink": shrink})
 		var castle: Rect2i = t.map.castle_rect()
 		items.append({"key": MapGrid.sort_key(castle.end.y, castle.position.x), "kind": "castle", "pos": Vector2(castle.position), "size": Vector2(castle.size),
-			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building("castle"), "fallback": Color(0.35, 0.18, 0.4)})
+			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building(lord_house_art(t)), "fallback": Color(0.35, 0.18, 0.4)})
 		var portal: Rect2i = t.map.portal_rect()
 		if portal.size != Vector2i.ZERO:
 			items.append({"key": MapGrid.sort_key(portal.end.y, portal.position.x), "kind": "portal", "pos": Vector2(portal.position), "size": Vector2(portal.size),

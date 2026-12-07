@@ -193,6 +193,12 @@ func _run() -> void:
 	_check(scene._speed == 1, "F → 다시 1배")
 	await _click(_rect(hud._speed_buttons[3]).get_center())
 	_check(scene._speed == 3 and hud._speed_buttons[3].button_pressed, "3배 버튼 클릭 → 3배")
+	# 영주 집 그림: 1단계 큰 집 → 2단계부터 성
+	var stage_was: int = scene._t.stage
+	_check(scene._grid.lord_house_art(scene._t) == "manor" and PixelArt.td_building("manor") != null, "1단계 영주 집 = 큰 집 그림")
+	scene._t.stage = 2
+	_check(scene._grid.lord_house_art(scene._t) == "castle", "2단계 (승급) → 성 그림")
+	scene._t.stage = stage_was
 	await _click(_rect(hud._speed_buttons[0]).get_center())
 	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
 
