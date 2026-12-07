@@ -39,7 +39,7 @@ var enemies: Array[FieldEnemy] = []
 var used_points: Dictionary = {}
 ## 튜토리얼 밤 수풀 안내를 했는가
 var _brush_hinted: bool = false
-## 이 밤 동료가 숨어 있는 지점: 지점 id → 유닛 id (RunPlan.recruits). 길 잃은 사람 자리에 하인 대신 동료가 있음
+## 이 밤 동료가 숨어 있는 지점: 지점 id → 유닛 id (RunPlan.recruits). 길 잃은 사람 자리에 영지민 대신 동료가 있음
 var recruit_points: Dictionary = {}
 ## 1막 동안 한 번만 주울 수 있는 지점 중 이미 주운 것 (런이 넘겨줌, 줍으면 여기에 더함)
 var collected_once: Dictionary = {}
@@ -358,7 +358,7 @@ func interact(option: String = "") -> String:
 				text = "모닥불 곁에 숨어 있던 %s 합류했다" % BattleTypes.josa((load("res://data/units/%s.tres" % unit_id) as UnitData).display_name, "이", "가")
 			else:
 				_add_loot("residents", point.amount)
-				text = "길 잃은 사람을 성으로 보냈다 (내일 하인 +%d)" % point.amount
+				text = "길 잃은 사람을 성으로 보냈다 (내일 영지민 +%d)" % point.amount
 	message.emit(text)
 	changed.emit()
 	return text
@@ -688,7 +688,7 @@ func _item_name(item: String) -> String:
 		"gold":
 			return "금화"
 		"residents":
-			return "하인"
+			return "영지민"
 		"corpse":
 			return "시체"
 	var data: ItemData = load("res://data/items/%s.tres" % item) if ResourceLoader.exists("res://data/items/%s.tres" % item) else null

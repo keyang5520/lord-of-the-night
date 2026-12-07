@@ -3,7 +3,7 @@ extends RefCounted
 ## 건설 재료 칸에 보이는 자원 (C-021: 판자 · 벽돌 더함)
 const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "iron"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
-## ① 왼쪽 위 하인 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
+## ① 왼쪽 위 영지민 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
 ## 버튼 아이콘은 Tabler Icons (MIT, assets/icons/). 그래픽 단계에서 고딕 아이콘으로 바꿔도 자리는 그대로.
 
 const ICON_PATH: String = "res://assets/icons/%s.svg"
@@ -41,8 +41,8 @@ const GROUPS: Array[Dictionary] = [
 ]
 ## 오버레이 4개 (③ 3줄): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
-	"range": ["circle-dashed", "범위: 하인 급식소·광장 (기분 +), 교수대 (기분 −), 우물"],
-	"mood": ["map-2", "기분 지도: 집마다 사는 하인의 기분 평균 (초록 좋음 · 빨강 나쁨)"],
+	"range": ["circle-dashed", "범위: 영지민 급식소·광장 (기분 +), 교수대 (기분 −), 우물"],
+	"mood": ["map-2", "기분 지도: 집마다 사는 영지민의 기분 평균 (초록 좋음 · 빨강 나쁨)"],
 	"lodging": ["ruler-measure", "숙소 거리: 숙소에서 10칸 넘게 떨어진 건물은 효율 −10%"],
 	"mana": ["bolt", "마력선 (영지 2단계부터)"],
 }
@@ -50,10 +50,10 @@ const OVERLAYS: Dictionary = {
 var scene: Node
 var _t: TerritoryLogic
 
-# ① 하인 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
+# ① 영지민 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
 var _people_rows: Array[Button] = []
 var _warn: Label
-## 「일 현황」 칸 (screens.md ⑧-1, C-020): 하인 패널 바로 아래, 늘 떠 있음
+## 「일 현황」 칸 (screens.md ⑧-1, C-020): 영지민 패널 바로 아래, 늘 떠 있음
 var _status_box: VBoxContainer
 ## 위 영지 상태 3칸 (의심 · 피로 평균 · 포만감 평균, screens.md ⑧-1 ②-1): key → {panel, value}
 var _state_cells: Dictionary = {}
@@ -92,7 +92,7 @@ static func icon(id: String) -> Texture2D:
 
 # ── 만들기 ────────────────────────────────────────────
 
-## 위 줄: ① 하인 패널 | ② 자원 바 | ③ 날짜·시간 | ⑤ 성 문장
+## 위 줄: ① 영지민 패널 | ② 자원 바 | ③ 날짜·시간 | ⑤ 성 문장
 func build_top(parent: Container) -> void:
 	var row := HBoxContainer.new()
 	row.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # Tabler SVG 아이콘은 부드럽게 (도트 그림만 Nearest)
@@ -253,11 +253,11 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	tools_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	row.add_child(tools_panel)
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
-	for entry: Array in [["select", "pointer", "선택", "건물·하인·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
+	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-			["fell", "axe", "벌목", "벌목: 지도를 드래그하면 네모 안의 숲을 채집 하인이 베어 냄 (숲 60분 → 나무 3, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["mine", "pick", "채석", "채석: 지도를 드래그하면 네모 안의 바위를 채집 하인이 깸 (바위 90분 → 돌 5 · 철 20%, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 하인이 매일 캐 옴"]]:
+			["fell", "axe", "벌목", "벌목: 지도를 드래그하면 네모 안의 숲을 채집 영지민이 베어 냄 (숲 60분 → 나무 3, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
+			["mine", "pick", "채석", "채석: 지도를 드래그하면 네모 안의 바위를 채집 영지민이 깸 (바위 90분 → 돌 5 · 철 20%, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
+			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 영지민이 매일 캐 옴"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -274,7 +274,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 		_group_buttons[id] = button
 	tools.add_child(VSeparator.new())
 	var manage_row: HBoxContainer = _tool_group(tools, "관리")
-	var residents := _tool_button(manage_row, "users", "하인", "하인 목록 (정렬·거르기)")
+	var residents := _tool_button(manage_row, "users", "영지민", "영지민 목록 (정렬·거르기)")
 	residents.pressed.connect(func() -> void: scene._open_residents(""))
 	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 장비")
 	companions.pressed.connect(func() -> void: scene._open_view("companions"))
@@ -310,12 +310,12 @@ func refresh() -> void:
 		_fill_popup()
 
 
-## ① 하인 패널 3줄 + 경고
+## ① 영지민 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
 	_people_rows[0].text = "행복 %d · 공포 %d │ 영지민 %d%s · 구울 %d" % [_t.happiness, _t.fear, book.population(),
 		" (아이 %d)" % book.children.size() if not book.children.is_empty() else "", book.ghouls.size()]
-	_people_rows[0].tooltip_text = "하인 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 하인 목록" % _mood_top3()
+	_people_rows[0].tooltip_text = "영지민 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
 	var hearts: int = 0
@@ -324,16 +324,16 @@ func _refresh_people() -> void:
 			hearts += book.pairs_in(b)
 	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, maxi(room - (_t.residents - homeless), 0), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
-	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 하인만" % [
+	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
-	# 일 4종 + 쉬는 중 = 하인 수 (residents.md 7-1, C-020). 구울은 따로
+	# 일 4종 + 쉬는 중 = 영지민 수 (residents.md 7-1, C-020). 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "owner": 0, "idle": 0}
 	for p in book.people:
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
 	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s" % [
 		count.build, count.gather, count.food, count.owner, count.idle, " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "하인 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 하인 목록" % [_t.builders(),
+	_people_rows[2].tooltip_text = "영지민 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
@@ -344,7 +344,7 @@ func _refresh_people() -> void:
 	_warn.visible = not parts.is_empty()
 
 
-## 하인 기분 이유를 모두 더해 크기 순 3개
+## 영지민 기분 이유를 모두 더해 크기 순 3개
 func _mood_top3() -> String:
 	var totals: Dictionary = {}
 	for p in _t.book.people:
@@ -366,7 +366,7 @@ func _refresh_resources() -> void:
 	_trend(blood.trend, _t.change_since_yesterday("blood"))
 	(blood.sub as ProgressBar).max_value = cap
 	(blood.sub as ProgressBar).value = _t.blood
-	blood.panel.tooltip_text = "피 (상한 %d)%s" % [cap, "\n혈창고가 넘칩니다! (상한의 90%% 넘음)" if _t.blood >= cap * 0.9 else ""]
+	blood.panel.tooltip_text = "피 (상한 %d)%s" % [cap, "\n영주 집의 피가 넘칩니다! (상한의 90%% 넘음 · 승급하면 상한이 오름)" if _t.blood >= cap * 0.9 else ""]
 	_cells.gold.value.text = str(_t.gold)
 	_trend(_cells.gold.trend, _t.change_since_yesterday("gold"))
 	_cells.gold.sub.text = _delta_text("gold")
@@ -387,7 +387,7 @@ func _refresh_resources() -> void:
 	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
 	_cells.food.sub.text = "하루 −%d" % need
 	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if _t.food < need else DIM)
-	_cells.food.panel.tooltip_text = "식량 (하인 급식소 + 땅에 쌓인 것)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
+	_cells.food.panel.tooltip_text = "식량 (영지민 급식소 + 땅에 쌓인 것)\n%s\n하루 −%d (07:00 · 18:00 두 끼)" % [_storage_line("food"), need]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
@@ -650,7 +650,7 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 		"gold":
 			_popup_title(box, "금화 %d" % _t.gold)
 			_popup_line(box, _delta_text("gold") + "  ·  어제보다 %+d" % _t.change_since_yesterday("gold"))
-			_popup_line(box, "징세소 %d곳: 하인 1명당 1 × (1 + 공포%%)" % _t.count_built("tax_office"))
+			_popup_line(box, "징세소 %d곳: 영지민 1명당 1 × (1 + 공포%%)" % _t.count_built("tax_office"))
 		"material":
 			_popup_title(box, "건설 재료")
 			for res: String in MATERIALS:
@@ -658,18 +658,18 @@ func _resource_popup(box: VBoxContainer, key: String) -> void:
 				_popup_line(box, _storage_line(res), DOWN_COLOR if _t.amount_of(res) >= _t.logistics.capacity(res) else DIM)
 			_popup_line(box, "보관: 창고 (나무 · 돌 · 판자 · 벽돌 · 철). 꽉 차면 땅에 쌓임", DIM)
 			var lumber: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0 and not _t.book.seated(b.uid).is_empty()).size()
-			_popup_line(box, "벌목장 %d곳 (하인이 일하는 곳 %d, 나무 → 판자) · 채석장 %d곳 (돌 → 벽돌)" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
+			_popup_line(box, "벌목장 %d곳 (영지민이 일하는 곳 %d, 나무 → 판자) · 채석장 %d곳 (돌 → 벽돌)" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
 			var zones: Dictionary = {"F": 0, "R": 0}
 			for z: String in _t.gather_zones:
 				var g: String = _t.ground(Vector2i(int(z.get_slice(",", 0)), int(z.get_slice(",", 1))))
 				zones[g] = int(zones.get(g, 0)) + 1
-			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (지도에서 캐는 채집 하인 %d명)" % [zones.F, zones.R, _t.gatherers()])
+			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (지도에서 캐는 채집 영지민 %d명)" % [zones.F, zones.R, _t.gatherers()])
 		"food":
 			var need: int = _t.food_need()
 			_popup_title(box, "식량 %d / %d" % [_t.food, _t.logistics.capacity("food")])
-			_popup_line(box, _storage_line("food") + "  (하인 급식소, 그 전엔 땅 더미)", DIM)
-			_popup_line(box, "하루 먹는 양 %d — 07:00 · 18:00 두 끼로 나눠 먹음 (하인 · 인간 동료 · 포로, 하인 급식소가 줄여 줌)" % need)
-			_popup_line(box, "식단: " + _t.food_mix_text() + ("" if _t.canteen_serving() else "  — 하인 급식소가 없어 찬 음식 (포만감 +15 · 기분 −3)"),
+			_popup_line(box, _storage_line("food") + "  (영지민 급식소, 그 전엔 땅 더미)", DIM)
+			_popup_line(box, "하루 먹는 양 %d — 07:00 · 18:00 두 끼로 나눠 먹음 (영지민 · 인간 동료 · 포로, 영지민 급식소가 줄여 줌)" % need)
+			_popup_line(box, "식단: " + _t.food_mix_text() + ("" if _t.canteen_serving() else "  — 영지민 급식소가 없어 찬 음식 (포만감 +15 · 기분 −3)"),
 				Color.WHITE if _t.canteen_serving() else DOWN_COLOR)
 			_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
 			_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
@@ -710,7 +710,7 @@ func _castle_popup(box: VBoxContainer) -> void:
 	_popup_button(box, "장터" + ("" if castle.is_market_day() else " (장날에만)"), market, not castle.is_market_day() or lock != "")
 	_popup_off(box, "라이벌 정보판 (아직 없음)")
 	_popup_off(box, "카드 보관함 (아직 없음)")
-	_popup_off(box, "승급 의식 (아직 없음)", "%s — 지금 하인 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood])
+	_popup_off(box, "승급 의식 (아직 없음)", "%s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood])
 	_popup_off(box, "저장 (지금은 해 질 녘 출발 때 자동 저장)")
 
 
@@ -795,9 +795,9 @@ func _refresh_status() -> void:
 		button.text = "%s %d" % [w.text, w.count]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if w.red else Color(1.0, 0.85, 0.55))
-		button.tooltip_text = {"idle": "일이 없거나 앉을 칸이 없는 하인 → 누르면 그 사람들 목록 (상태창에서 일 · 칸 고르기)",
+		button.tooltip_text = {"idle": "일이 없거나 앉을 칸이 없는 영지민 → 누르면 그 사람들 목록 (상태창에서 일 · 칸 고르기)",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
-			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축 하인이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
+			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축 영지민이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene._on_warning.bind(w))
 		line.add_child(button)
 		if w.get("builder_plus", false):
@@ -805,7 +805,7 @@ func _refresh_status() -> void:
 			plus.text = "건축 1명 더?"
 			plus.focus_mode = Control.FOCUS_NONE
 			plus.add_theme_font_size_override("font_size", 10)
-			plus.tooltip_text = "쉬는 하인 한 명을 건축으로"
+			plus.tooltip_text = "쉬는 영지민 한 명을 건축으로"
 			plus.pressed.connect(func() -> void:
 				_t.book.add_builder()
 				scene._refresh())
@@ -834,14 +834,14 @@ func _refresh_states() -> void:
 		cell.value.add_theme_color_override("font_color", color)
 		match key:
 			"suspicion":
-				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n오름: 성 가까이 집이 있는 하인 +1/일 · 의심 사건 · 수상한 지원자\n내림: 하루 −5 · 우물 처음 지음 −5\n100이 되면 「공공연한 비밀」" % v
+				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n오름: 성 가까이 집이 있는 영지민 +1/일 · 의심 사건 · 수상한 지원자\n내림: 하루 −5 · 우물 처음 지음 −5\n100이 되면 「공공연한 비밀」" % v
 			"fatigue":
-				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 하인 목록" % [v, "\n".join(book.worst_three("fatigue"))]
+				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 영지민 목록" % [v, "\n".join(book.worst_three("fatigue"))]
 			_:
-				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n07:00 · 18:00 하인 급식소에서 먹으면 오름\n%s\n누르면 포만감 낮은 순 하인 목록" % [v, "\n".join(book.worst_three("satiety"))]
+				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n07:00 · 18:00 영지민 급식소에서 먹으면 오름\n%s\n누르면 포만감 낮은 순 영지민 목록" % [v, "\n".join(book.worst_three("satiety"))]
 
 
-## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 하인 목록, 의심은 툴팁만)
+## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 영지민 목록, 의심은 툴팁만)
 func _state_cell(parent: Container, key: String) -> void:
 	var button := Button.new()
 	button.flat = true

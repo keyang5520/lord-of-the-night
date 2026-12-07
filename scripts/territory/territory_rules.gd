@@ -18,7 +18,7 @@ extends Resource
 @export var start_items: Dictionary = {}
 
 @export_group("운반·보관 (logistics.md, C-009)")
-## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 하인 급식소 — 그 전엔 땅에 쌓임)
+## 영주 집 지하 보관 칸 (C-021: 성 지하 창고를 없애 0. 보관은 시작 마을의 창고, 식량은 영지민 급식소 — 그 전엔 땅에 쌓임)
 @export var cellar_storage: Dictionary = {}
 ## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
 @export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "hovel", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
@@ -28,16 +28,16 @@ extends Resource
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
 @export var carry_walk_minutes: float = 1.5
-## 캐기 (채집 하인이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
+## 캐기 (채집 영지민이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
 @export var mine_minutes: Dictionary = {"F": 60, "R": 90, "H": 30, "M": 45, "I": 120}
 @export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 5}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
 @export var mine_rock_iron_chance: float = 0.2
 ## 채집 구역의 숲·바위는 캐면 빈 땅이 됐다가 N일 뒤 다시 자람 (개간은 영원히 빈 땅)
 @export var regrow_days: int = 10
-## 생산 건물: 칸에 앉은 하인 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
+## 생산 건물: 칸에 앉은 영지민 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
 @export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 50, "farm": 40, "fishing_hut": 60, "garden": 195}
 @export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "food", "farm": "food", "fishing_hut": "food", "garden": "food"}
-## 가공 (C-021): 작업 1번에 드는 원료. 칸 하인이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
+## 가공 (C-021): 작업 1번에 드는 원료. 칸 영지민이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
 @export var produce_input: Dictionary = {"lumber_yard": {"wood": 2}, "quarry": {"stone": 2}}
 @export var fetch_batches: int = 2
 ## 텃밭 (buildings.md 2장, C-020): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 4.
@@ -47,7 +47,7 @@ extends Resource
 @export var garden_harvest: int = 30
 @export var garden_yield: int = 4
 @export var garden_well_bonus: float = 0.2
-## 과일 덤불 (지도 Y, C-020): 칸 없는 식량 하인이 20분 따면 과일 1 → 하인 급식소로. 2일마다 다시 열림
+## 과일 덤불 (지도 Y, C-020): 칸 없는 식량 영지민이 20분 따면 과일 1 → 영지민 급식소로. 2일마다 다시 열림
 @export var bush_pick_minutes: int = 20
 @export var bush_regrow_days: int = 2
 ## 작업 1번마다 덤 (사냥막 가죽 10%. C-021: 철은 이제 바위 채석에서만)
@@ -56,7 +56,7 @@ extends Resource
 @export var output_slots: int = 10
 
 @export_group("땅")
-## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 하인 급식소 효율 +10%
+## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 영지민 급식소 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
 @export var well_canteen_bonus: float = 0.1
@@ -69,15 +69,15 @@ extends Resource
 @export var food_per_companion: float = 1.0
 ## 포로 1명당 하루 식량 (dungeon.md 2장)
 @export var food_per_prisoner: float = 0.5
-## 행복(하인 기분 평균) 50 이상이면 매일 이주민 +2명 (주거지 수용량까지)
+## 행복(영지민 기분 평균) 50 이상이면 매일 이주민 +2명 (주거지 수용량까지)
 @export var migrate_happiness: int = 50
 @export var migrate_per_day: int = 2
-## 식량 부족 3일 연속이면 기분 나쁜 하인 2명이 떠남 (territory.md 6장)
+## 식량 부족 3일 연속이면 기분 나쁜 영지민 2명이 떠남 (territory.md 6장)
 @export var hunger_leave_days: int = 3
 @export var leave_per_day: int = 2
 
-@export_group("하인 (residents.md, 2026-12-04)")
-## 기분 = 기본 50 + 이유들. 15↓가 3일 연속이면 그 하인이 떠남 (공포 60↑이면 못 떠남)
+@export_group("영지민 (residents.md, 2026-12-04)")
+## 기분 = 기본 50 + 이유들. 15↓가 3일 연속이면 그 영지민이 떠남 (공포 60↑이면 못 떠남)
 @export var mood_base: int = 50
 @export var leave_mood: int = 15
 @export var leave_days: int = 3
@@ -92,7 +92,7 @@ extends Resource
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"ghoul_bite": 3, "soup_secret": 5, "slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
-## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 하인 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심 · 시체 공포만), 영지민 급식소 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
 @export var canteen_radius: float = 8.0
@@ -109,7 +109,7 @@ extends Resource
 @export var eff_diligent: float = 0.1
 ## 필요 막대: 배부름 70↑ / 빈혈 50↓ / 심한 빈혈 25↓ (일 못 함)
 @export var fed_threshold: int = 70
-## 하인 피로도 (residents.md 7-2, C-020): 0~100, 높을수록 나쁨. 일하면 시간당 +3, 22:00~06:00 잠은 시간당 집마다 회복.
+## 영지민 피로도 (residents.md 7-2, C-020): 0~100, 높을수록 나쁨. 일하면 시간당 +3, 22:00~06:00 잠은 시간당 집마다 회복.
 ## 30↓ 기분 +3 「잘 잠」 · 50↑ 효율 −20% · 80↑ 일 안 함 (쉬는 중) · 기분 −8 「너무 지침」 · 100 그 자리에서 쓰러짐 (다음 날 오전 일 못 함)
 @export var rest_work_hour: int = 3
 @export var rest_good: int = 30
@@ -124,7 +124,7 @@ extends Resource
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
 @export var collapse_late_hours: int = 6
-## 하인의 하루 (day-cycle.md 0장): 06:00~22:00 일, 22:00 취침 종. 안 재우면 02:00에 모두 그 자리에서 쓰러짐 (06:00부터 분)
+## 영지민의 하루 (day-cycle.md 0장): 06:00~22:00 일, 22:00 취침 종. 안 재우면 02:00에 모두 그 자리에서 쓰러짐 (06:00부터 분)
 @export var work_end_minute: int = 960
 @export var collapse_minute: int = 1200
 ## 밤 근무 (residents.md 7-4, 4일부터): 22:00~06:00 일 → 피로 시간당 +3 × 8. 산출 = 낮의 절반, 효율 −10%
@@ -137,15 +137,15 @@ extends Resource
 @export var fight_chance: float = 0.2
 
 @export_group("헌혈 (residents.md 5장)")
-## 혈창고 1개 = 하루 헌혈 자리 5명 (효율로 늘어남)
+## 병원 1개 = 하루 헌혈 자리 5명 (효율로 늘어남)
 @export var donation_slots: int = 5
-## 헌혈 1번: 피 1 × 피 맛 × (1 + 그 하인 공포%), 혈액량 −30
+## 헌혈 1번: 피 1 × 피 맛 × (1 + 그 영지민 공포%), 혈액량 −30
 @export var donation_blood: float = 1.0
 @export var donation_cost: int = 30
 ## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 @export var squeeze_fear: int = 2
-## 혈액량 회복 하루 +10 (하인 급식소에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
+## 혈액량 회복 하루 +10 (영지민 급식소에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
 @export var blood_regen_canteen: int = 15
 @export var blood_regen_trait: int = 5
@@ -160,7 +160,7 @@ extends Resource
 @export var meal_ghoul: int = 1
 ## 영주가 굶으면 그날 밤 최대 HP −15%
 @export var lord_hunger_hp_pct: int = 15
-## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 하인 건강 −10 → 쓰러짐
+## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 영지민 건강 −10 → 쓰러짐
 @export var ghoul_cost: int = 20
 @export var ghouls_per_stage: int = 5
 @export var ghoul_rampage_days: int = 3
@@ -174,7 +174,7 @@ extends Resource
 @export var kin_hp_bonus: float = 0.2
 @export var kin_atk_bonus: float = 0.15
 @export var kin_drain: int = 10
-## 의식 한 번에 구울 최대 3명, 후보 3명 (충성 60↑ 또는 공포 70↑ 하인 · 포로 · 노예 출신)
+## 의식 한 번에 구울 최대 3명, 후보 3명 (충성 60↑ 또는 공포 70↑ 영지민 · 포로 · 노예 출신)
 @export var oath_ghoul_max: int = 3
 @export var oath_candidates: int = 3
 @export var ghoul_loyalty: int = 60
@@ -192,7 +192,7 @@ extends Resource
 @export var prisoner_excluded: PackedStringArray = ["bandit_accountant"]
 ## 몸값 (금화): 적 id → 값
 @export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80}
-## 헌혈 피 2 / 건강 −20, 처형 피 +10 (하인 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
+## 헌혈 피 2 / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
 @export var prisoner_donate_blood: int = 2
 @export var prisoner_donate_health: int = 20
 @export var execute_blood: int = 10
@@ -206,12 +206,12 @@ extends Resource
 @export var faith_execute_loyalty: int = -3
 
 @export_group("알현 (audience.md)")
-## 새벽에 1~2명, 같은 하인은 5일에 한 번
+## 새벽에 1~2명, 같은 영지민은 5일에 한 번
 @export var petitions_max: int = 2
 @export var petition_cooldown: int = 5
 
 @export_group("승급 의식 (buildings.md 3장)")
-## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 하인 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 하인 30 → 20, 100 → 70
+## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 영지민 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 영지민 30 → 20, 100 → 70
 @export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "gold": 0, "boss": true}, {"residents": 70, "blood": 200, "gold": 300, "boss": true}]
 
 @export_group("장날 (merchant.md)")
@@ -286,7 +286,7 @@ extends Resource
 @export var fatigue_no_work: int = 80
 
 @export_group("뱀파이어 건물 (buildings.md 2-4, C-011)")
-## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 하인 헌혈 ×2
+## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 영지민 헌혈 ×2
 @export var distill_blood: int = 10
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
@@ -299,9 +299,9 @@ extends Resource
 @export var interrogation_intel: int = 2
 @export var interrogation_persuade: float = 0.2
 @export var interrogation_execute_blood: int = 5
-## 피의 분수: 반경 안 숭배자 하인 기분 +10 (기분 −3 대신)
+## 피의 분수: 반경 안 숭배자 영지민 기분 +10 (기분 −3 대신)
 @export var fountain_worship_mood: int = 10
-## 핏빛 예배당: 매일 하인 2명 숭배자로, 하인 공포의 10% → 충성, 교회 포로 설득 +30%, 아벨 충성 −5/일
+## 핏빛 예배당: 매일 영지민 2명 숭배자로, 영지민 공포의 10% → 충성, 교회 포로 설득 +30%, 아벨 충성 −5/일
 @export var chapel_converts: int = 2
 @export var chapel_fear_to_loyalty: float = 0.1
 @export var chapel_persuade: float = 0.3
@@ -319,18 +319,18 @@ extends Resource
 @export_group("고어 (C-013, 제안값)")
 ## 끌고 온 시체: 1구 → 피 (지하 감옥에서 「피 짜내기」), 보름 의식 구울 후보도 됨 (썩지 않음)
 @export var corpse_blood: int = 5
-## 시체가 들어온 날: 성 근처(성문에서 이 칸 안 집 · 성 움막) 하인 공포 +N / 구
+## 시체가 들어온 날: 성 근처(성문에서 이 칸 안 집 · 성 움막) 영지민 공포 +N / 구
 @export var corpse_fear: int = 3
 @export var corpse_fear_radius: float = 15.0
-## 굶주린 구울 (사건): 피를 못 먹은 구울 하나마다 이 확률로 하인을 물어뜯음 → 부상(일 못 함) N일, 전체 공포 +N, 기분 −5 (구울 우리가 있으면 없음)
+## 굶주린 구울 (사건): 피를 못 먹은 구울 하나마다 이 확률로 영지민을 물어뜯음 → 부상(일 못 함) N일, 전체 공포 +N, 기분 −5 (구울 우리가 있으면 없음)
 @export var ghoul_bite_chance: float = 0.2
 @export var ghoul_bite_injury_days: int = 2
 @export var ghoul_bite_fear: int = 5
-## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 하인 공포 +N · 기분 −15 (하인 급식소 주인은 알고, 나머지는 이 확률로 앎)
+## 급식소의 비밀 (사건): 식량이 모자란 날 아침, 예 → 식량 +N · 아는 영지민 공포 +N · 기분 −15 (영지민 급식소 주인은 알고, 나머지는 이 확률로 앎)
 @export var soup_food: int = 20
 @export var soup_fear: int = 10
 @export var soup_know_chance: float = 0.1
-## 헌혈한 하인이 창백하게 그려지는 날 수
+## 헌혈한 영지민이 창백하게 그려지는 날 수
 @export var pale_days: int = 1
 
 @export_group("피의 목욕탕 · 혈족 기분 (C-014, 제안값)")
@@ -340,11 +340,11 @@ extends Resource
 @export var bath_mood: int = 10
 @export var bath_effect_minutes: int = 1440
 @export var bath_cooldown_minutes: int = 1440
-## 지도: 목욕탕에 머무는 게임 분 (오가는 길은 하인 걷기 속도)
+## 지도: 목욕탕에 머무는 게임 분 (오가는 길은 영지민 걷기 속도)
 @export var bath_stay_minutes: int = 10
 
 @export_group("배고픔 표정 (C-015)")
-## 인간(하인 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
+## 인간(영지민 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
 @export var hunger_satiety_hungry: int = 30
 @export var hunger_satiety_starving: int = 10
 
@@ -395,7 +395,7 @@ extends Resource
 @export var suspicious_chance: float = 0.5
 
 @export_group("의심 (residents.md 10장, C-020)")
-## 하루 끝: 성 반경(castle_radius) 안 집에 사는 하인 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 (수리 · 새로) −5
+## 하루 끝: 성 반경(castle_radius) 안 집에 사는 영지민 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 (수리 · 새로) −5
 @export var suspicion_near_castle: int = 1
 @export var suspicion_decay: int = 5
 @export var suspicion_well: int = 5
@@ -421,7 +421,7 @@ extends Resource
 @export var food_per_child: float = 0.25
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
-## 재료가 다 모이면 건축 하인이 붙어 짓는 시간 (게임 분 = 실제 초): 폐허 수리 5, 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
+## 재료가 다 모이면 건축 영지민이 붙어 짓는 시간 (게임 분 = 실제 초): 폐허 수리 5, 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 @export var repair_minutes: int = 5
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
 ## 현장에 붙은 사람 수 → 걸리는 시간 배율 (1명 1 · 2명 ×0.7 · 3명 ×0.5). 현장마다 최대 이만큼
@@ -430,7 +430,7 @@ extends Resource
 @export_group("식사와 식단 (residents.md 7-3, C-020)")
 ## 끼니 시각 (06:00부터 분): 07:00 · 18:00. 한 끼 = 하루 식량의 절반
 @export var meal_minutes: PackedInt32Array = PackedInt32Array([60, 720])
-## 포만감: 하인 급식소에서 먹으면 +30, 급식소가 없거나 멈췄으면 성 지하 창고의 찬 음식 +15 (기분 −3 「식은 빵」)
+## 포만감: 영지민 급식소에서 먹으면 +30, 급식소가 없거나 멈췄으면 성 지하 창고의 찬 음식 +15 (기분 −3 「식은 빵」)
 @export var meal_satiety: int = 30
 @export var meal_cold_satiety: int = 15
 ## 식단: 그 끼니에 나간 식량 종류 2종 = 기분 +3 「먹을 만함」, 3종↑ = 포만감 +10 더 · 기분 +6 「잔칫상」
@@ -462,10 +462,10 @@ extends Resource
 @export var battle_event_deadline: int = 120
 ## 영주 + 영지에 있는 동료 최대 N명
 @export var battle_party_max: int = 4
-## 날뛰는 구울: 이기면 하인 전체 공포 +N, 안 가면 하인 하나 부상(구울에 물림) + 공포 +N
+## 날뛰는 구울: 이기면 영지민 전체 공포 +N, 안 가면 영지민 하나 부상(구울에 물림) + 공포 +N
 @export var rampage_win_fear: int = 3
 @export var rampage_fail_fear: int = 5
-## 탈옥: 포로가 있으면 사건 후보. 도와준 하인이 낄 확률 (충성이 가장 낮은 하인)
+## 탈옥: 포로가 있으면 사건 후보. 도와준 영지민이 낄 확률 (충성이 가장 낮은 영지민)
 @export var jailbreak_helper_chance: float = 0.5
 @export var jailbreak_fail_tension: int = 5
 ## 사냥꾼 첩자: 이 단계부터 · 라이벌 긴장도 이상. 안 가면 다음 보복 점수 +N% (보복은 구현 전: 기록만)
@@ -481,6 +481,6 @@ extends Resource
 @export_group("보라 늪 · 마녀의 집 (C-018)")
 ## 이 날 06:00부터 늪에 들어갈 수 있음 (그 전엔 짙은 안개)
 @export var witch_open_day: int = 3
-## 늪 경계 + N칸 안의 하인 집: 기분 (늪 냄새)
+## 늪 경계 + N칸 안의 영지민 집: 기분 (늪 냄새)
 @export var swamp_smell_range: float = 4.0
 @export var swamp_smell_mood: int = -2

@@ -321,7 +321,7 @@ func _test_field_run() -> void:
 	var gained: Dictionary = run.end_field_night(field)
 	_check(gained.blood == 7 and gained.gold == 14 and gained.wood == 6, "06:00 이후 귀환: 자원 30% 손실 (피 10→7, 금화 20→14)")
 	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.territory.wood + run.territory.logistics.piled("wood") == run.territory.rules.start_wood + 6,
-		"하인은 그대로, 포션은 소지품, 나무는 영지로 (성 지하 창고가 차면 포탈 앞 더미, C-009)")
+		"영지민은 그대로, 포션은 소지품, 나무는 영지로 (성 지하 창고가 차면 포탈 앞 더미, C-009)")
 	_check(run.collected_once.has("drop_0") and run.is_night_over() and run.picks_left == 1, "주운 물건 기록, 밤 끝 → 보상 1번")
 
 	var sun := RunState.new(load("res://data/run/stage1_field.tres"))
@@ -477,7 +477,7 @@ func _test_corpses() -> void:
 		weak.try_move(Vector2i(1, 0) if steps % 2 == 0 else Vector2i(-1, 0))
 		steps += 1
 	_check(weak.corpses.size() == 1, "약한 적 즉시 처치도 그 자리에 시체")
-	# 귀환: 영지 지하 감옥으로, 성 근처 하인 공포
+	# 귀환: 영지 지하 감옥으로, 성 근처 영지민 공포
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var castle: CastleLogic = run.territory.castle
@@ -486,7 +486,7 @@ func _test_corpses() -> void:
 	field.dragged = ["wolf", "bandit"] as Array[String]
 	run.end_field_night(field)
 	_check(castle.corpses.size() == 2 and castle.corpses[1].name == "도적", "귀환: 시체 2구가 지하 감옥으로 (늑대 · 도적)")
-	_check(run.territory.book.people[0].fear == fear_before + run.territory.rules.corpse_fear * 2, "성 근처 하인 공포 +%d × 2구" % run.territory.rules.corpse_fear)
+	_check(run.territory.book.people[0].fear == fear_before + run.territory.rules.corpse_fear * 2, "성 근처 영지민 공포 +%d × 2구" % run.territory.rules.corpse_fear)
 	# 흡혈 회복은 최대 HP를 넘지 않음
 	run.spend_lord_hp_pct(50)
 	var low: float = run.lord_hp_ratio()

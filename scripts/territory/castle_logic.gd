@@ -199,7 +199,7 @@ func prisoner_action(id: int, action: String) -> String:
 				prisoners.erase(p)
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
-				text = "%s가 설득당했습니다. 이제 하인 %s입니다. (확률 %d%%)" % [p.name, person.name, roundi(chance * 100)]
+				text = "%s가 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [p.name, person.name, roundi(chance * 100)]
 			else:
 				p.escape_mult = 2.0
 				text = "%s는 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [p.name, roundi(chance * 100)]
@@ -219,7 +219,7 @@ func prisoner_action(id: int, action: String) -> String:
 			prisoners.erase(p)
 			hanged_until = t.day + 1  # 교수대에 한동안 매달림 (그림, C-013)
 			faith_loyalty_change = r.faith_execute_loyalty
-			text = "영주님이 %s의 피를 직접 드셨습니다. (피 +%d, 하인 공포 +%d)" % [p.name, r.execute_blood, r.execute_fear]
+			text = "영주님이 %s의 피를 직접 드셨습니다. (피 +%d, 영지민 공포 +%d)" % [p.name, r.execute_blood, r.execute_fear]
 	lines.append(text)
 	return text
 
@@ -239,7 +239,7 @@ func daily(fed: bool, report: Array[String]) -> void:
 			if p.health <= 0:
 				prisoners.erase(p)
 				_book().add_fear_all(1)
-				report.append("포로 %s가 굶어 죽었습니다. 하인들이 수군댑니다. (공포 +1)" % p.name)
+				report.append("포로 %s가 굶어 죽었습니다. 영지민들이 수군댑니다. (공포 +1)" % p.name)
 				continue
 		var chance: float = (r.escape_chance_guarded if guarded else r.escape_chance) * p.escape_mult
 		p.escape_mult = 1.0
@@ -264,7 +264,7 @@ func petition_data(id: String) -> Dictionary:
 	return {}
 
 
-## 이 하인이 이 청원을 낼 조건이 되나
+## 이 영지민이 이 청원을 낼 조건이 되나
 func petition_matches(id: String, p: Dictionary) -> bool:
 	var book: ResidentBook = _book()
 	var t: TerritoryLogic = _terr()
@@ -294,7 +294,7 @@ func petition_matches(id: String, p: Dictionary) -> bool:
 	return false
 
 
-## 새벽 청원 1~2명 (1일부터). 기분 40↓·수다쟁이가 먼저, 같은 하인은 5일에 한 번
+## 새벽 청원 1~2명 (1일부터). 기분 40↓·수다쟁이가 먼저, 같은 영지민은 5일에 한 번
 func make_petitions() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	if petitions_day == t.day:
@@ -353,7 +353,7 @@ func answer_petition(index: int, choice: String) -> String:
 						other.donate = "exclude"
 				p.donate = "priority"
 				_accept(p)
-				text = "%s의 청을 들어주셨습니다. 가족 대신 그가 혈창고에 갑니다." % p.name
+				text = "%s의 청을 들어주셨습니다. 가족 대신 그가 병원에 갑니다." % p.name
 			else:
 				book.add_fear(p, 5)
 				t.gain("blood", 2)
@@ -374,7 +374,7 @@ func answer_petition(index: int, choice: String) -> String:
 				t.wood -= 5
 				dwarf_table = true
 				_accept(p)
-				text = "하인 급식소 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
+				text = "영지민 급식소 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
 			else:
 				for other in book.people:
 					if other.race == "dwarf":
@@ -409,7 +409,7 @@ func answer_petition(index: int, choice: String) -> String:
 				var person: Dictionary = book.add(book.make("prisoner"))
 				person.name = String(freed.name).get_slice(" ", 1)
 				_accept(p)
-				text = "감옥의 %s를 풀어 하인으로 삼았습니다." % freed.name
+				text = "감옥의 %s를 풀어 영지민으로 삼았습니다." % freed.name
 			else:
 				book.add_fear(p, 5)
 				_reject(p)
@@ -570,7 +570,7 @@ func buy(index: int) -> String:
 			p.skills[sure[0]] = maxi(int(p.skills.get(sure[0], 0)), 2)
 			p.ghoul_candidate = true
 			_book().add(p)
-			return _note_market("노예 %s (%s)를 금화 %d에 샀습니다. 이제 하인입니다." % [p.name, _book().table.races.get(entry.id, entry.id), price])
+			return _note_market("노예 %s (%s)를 금화 %d에 샀습니다. 이제 영지민입니다." % [p.name, _book().table.races.get(entry.id, entry.id), price])
 	return ""
 
 
@@ -673,7 +673,7 @@ func persuade_chance(p: Dictionary) -> float:
 	return minf(chance, 1.0)
 
 
-## 구울 후보: 포로 전원 + 노예 출신·충성 60↑·공포 70↑·후보에 오른 하인 중 3명 (그날 고정). [{kind: prisoner·resident, id, name, note}]
+## 구울 후보: 포로 전원 + 노예 출신·충성 60↑·공포 70↑·후보에 오른 영지민 중 3명 (그날 고정). [{kind: prisoner·resident, id, name, note}]
 func ghoul_candidates(all: bool = false) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -746,9 +746,9 @@ func make_ghoul(kind: String, id: int) -> String:
 	else:
 		var p: Dictionary = book.by_id(id)
 		if p.is_empty():
-			return "하인이 없음"
+			return "영지민이 없음"
 		name = p.name
-		former = "예전엔 %s 하인이었다" % book.table.origins.get(p.origin, "")
+		former = "예전엔 %s 영지민이었다" % book.table.origins.get(p.origin, "")
 		for fid: int in p.family + p.friends:
 			var other: Dictionary = book.by_id(fid)
 			if not other.is_empty():
@@ -763,7 +763,7 @@ func make_ghoul(kind: String, id: int) -> String:
 	oath_kind = "ghoul"
 	oath_count += 1
 	return _note_oath("%s 영주님의 피를 마시고 구울이 되었습니다. (피 −%d%s) 구울들은 불평하지 않습니다. 말을 못 하니까요." % [
-		BattleTypes.josa(name, "이", "가"), _rules().ghoul_cost, ", 하인 공포 +2" if kind == "resident" else ""])
+		BattleTypes.josa(name, "이", "가"), _rules().ghoul_cost, ", 영지민 공포 +2" if kind == "resident" else ""])
 
 
 ## 혈족 의식을 기록 (동료 쪽은 RunState.make_kin)
@@ -839,7 +839,7 @@ func corpse_by_id(id: int) -> Dictionary:
 	return {}
 
 
-## 필드에서 끌고 온 시체 (적 id 목록) → 지하 감옥. 성 근처 하인 공포 +N / 구
+## 필드에서 끌고 온 시체 (적 id 목록) → 지하 감옥. 성 근처 영지민 공포 +N / 구
 func receive_corpses(enemy_ids: Array[String]) -> void:
 	if enemy_ids.is_empty():
 		return
@@ -852,11 +852,11 @@ func receive_corpses(enemy_ids: Array[String]) -> void:
 	var near: Array[Dictionary] = near_castle_people()
 	for p in near:
 		_book().add_fear(p, r.corpse_fear * enemy_ids.size())
-	lines.append("영주님이 시체 %d구를 끌고 오셨습니다. 지하 감옥에 눕혀 두었습니다. 성 근처 하인 %d명이 밤새 문을 걸어 잠갔습니다. (공포 +%d)" %
+	lines.append("영주님이 시체 %d구를 끌고 오셨습니다. 지하 감옥에 눕혀 두었습니다. 성 근처 영지민 %d명이 밤새 문을 걸어 잠갔습니다. (공포 +%d)" %
 		[enemy_ids.size(), near.size(), r.corpse_fear * enemy_ids.size()])
 
 
-## 성 근처에 사는 하인 (성 움막 · 성문에서 corpse_fear_radius 칸 안 집)
+## 성 근처에 사는 영지민 (성 움막 · 성문에서 corpse_fear_radius 칸 안 집)
 func near_castle_people() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var gate := Vector2(t.logistics.door(Logistics.CASTLE))
@@ -890,7 +890,7 @@ func soup_pending() -> bool:
 	return soup_day == _terr().day and soup_answered != _terr().day
 
 
-## 급식소의 비밀에 답함: yes → 식량 +N, 아는 하인(급식소 주인 + 무작위) 공포 +N · 기분 −15. 결과 문장
+## 급식소의 비밀에 답함: yes → 식량 +N, 아는 영지민(급식소 주인 + 무작위) 공포 +N · 기분 −15. 결과 문장
 func answer_soup(yes: bool) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -910,7 +910,7 @@ func answer_soup(yes: bool) -> String:
 			_book().add_fear(p, r.soup_fear)
 			_book().add_memory(p, "soup_secret")
 			_book().write_log(p, "soup_secret")
-	var text: String = "오늘 아침 국에서 손가락이 나왔다. 아무도 묻지 않았다. (식량 +%d, 알아챈 하인 %d명 공포 +%d · 기분 %d)" % [
+	var text: String = "오늘 아침 국에서 손가락이 나왔다. 아무도 묻지 않았다. (식량 +%d, 알아챈 영지민 %d명 공포 +%d · 기분 %d)" % [
 		r.soup_food, knowers.size(), r.soup_fear, int(r.mood_values.get("soup_secret", -15))]
 	lines.append(text)
 	return text

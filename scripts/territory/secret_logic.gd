@@ -11,7 +11,7 @@ var open_secret: bool = false
 var well_done: bool = false
 ## 의심을 이미 올린 건물 uid (🦇 뱀파이어 건물 · 교수대)
 var counted: Dictionary = {}
-## 오늘 의심 사건 {id, minute, person: 하인 id (0 = 없음), done}. 없으면 {}
+## 오늘 의심 사건 {id, minute, person: 영지민 id (0 = 없음), done}. 없으면 {}
 var event: Dictionary = {}
 var event_day: int = -1
 var last_event: String = ""
@@ -45,7 +45,7 @@ func _say(line: String) -> void:
 
 # ── 의심 ──────────────────────────────────────────────
 
-## 의심 더하기 (빼기는 음수). 공공연한 비밀이 된 뒤엔 무시. 100에 닿으면 하인 회의 → 공공연한 비밀
+## 의심 더하기 (빼기는 음수). 공공연한 비밀이 된 뒤엔 무시. 100에 닿으면 영지민 회의 → 공공연한 비밀
 func add(amount: int) -> void:
 	var t: TerritoryLogic = _terr()
 	if open_secret or amount == 0:
@@ -71,7 +71,7 @@ func stage() -> int:
 	return 0 if v < 30 else (1 if v < 60 else 2)
 
 
-## 성 반경 안의 집에 사는 하인 수 (노숙은 뺌 — 성문 앞에서 자도 이웃은 아님)
+## 성 반경 안의 집에 사는 영지민 수 (노숙은 뺌 — 성문 앞에서 자도 이웃은 아님)
 func near_castle_count() -> int:
 	var t: TerritoryLogic = _terr()
 	var n: int = 0
@@ -81,7 +81,7 @@ func near_castle_count() -> int:
 	return n
 
 
-## 하루 끝 (advance_day): 성 가까이 사는 하인 +1씩, 자연 감소 −5 → 하인 한 명의 일지에 단계별 소문 줄
+## 하루 끝 (advance_day): 성 가까이 사는 영지민 +1씩, 자연 감소 −5 → 영지민 한 명의 일지에 단계별 소문 줄
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -93,12 +93,12 @@ func daily(report: Array[String]) -> void:
 	if open_secret:
 		report.append("의심 100 — 이제 공공연한 비밀입니다.")
 		return
-	report.append("의심 %d (%+d: 성 가까이 사는 하인 %d명 · 하루가 지나 −%d)" % [t.suspicion, t.suspicion - before, near, r.suspicion_decay])
+	report.append("의심 %d (%+d: 성 가까이 사는 영지민 %d명 · 하루가 지나 −%d)" % [t.suspicion, t.suspicion - before, near, r.suspicion_decay])
 	var lines: PackedStringArray = table.rumors[stage()] if stage() < table.rumors.size() else PackedStringArray()
 	if not lines.is_empty() and not t.book.people.is_empty():
 		var line: String = lines[t.rng.randi_range(0, lines.size() - 1)]
 		t.book.add_log(t.book.people[t.rng.randi_range(0, t.book.people.size() - 1)], line)
-		report.append("하인들 사이 소문: 「%s」" % line)
+		report.append("영지민들 사이 소문: 「%s」" % line)
 
 
 ## 건물이 다 지어짐 (_on_completed): 우물 처음 −5 · 🦇 뱀파이어 건물 +5 · 교수대 +5 (한 채마다 한 번)
@@ -117,7 +117,7 @@ func on_built(b: Dictionary, report: Array[String]) -> void:
 	elif data.upkeep_blood > 0 or data.upkeep_kin > 0:
 		counted[b.uid] = true
 		add(r.suspicion_vampire_building)
-		report.append("하인들이 %s 쪽을 힐끔거립니다. (의심 +%d)" % [data.display_name, r.suspicion_vampire_building])
+		report.append("영지민들이 %s 쪽을 힐끔거립니다. (의심 +%d)" % [data.display_name, r.suspicion_vampire_building])
 	elif b.id == "gallows":
 		counted[b.uid] = true
 		add(r.suspicion_gallows)

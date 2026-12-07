@@ -2,12 +2,12 @@ class_name Logistics
 extends RefCounted
 ## 자원 운반과 보관 (logistics.md, C-009). TerritoryLogic이 들고 있고, 화면 없이 분 단위로 돌아간다.
 ##
-## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 하인 급식소).
+## - 보관: 나무·돌·철·식량은 보관 건물 칸 안에 있는 것만 영지 자원 (성 지하 창고 · 목재 야적장 · 석재 창고 · 영지민 급식소).
 ##   재료 아이템(약초·가죽 …)은 칸 없이 성(items)에. 금화·피는 운반 없이 바로.
-## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 건축 · 채집 하인이 가장 가까운 알맞은 보관 건물로 나름.
-## - 하인 (residents.md 7-1): 건축은 공사 · 재료 배달 · 더미 운반, 칸 없는 채집은 캐기 · 재료 더미, 칸에 앉은 하인은 자기 건물에서 만들어 직접 나름, 구울은 건축 + 채집.
+## - 더미: 캐거나 철거하거나 칸이 모자라면 땅에 쌓임 → 건축 · 채집 영지민이 가장 가까운 알맞은 보관 건물로 나름.
+## - 영지민 (residents.md 7-1): 건축은 공사 · 재료 배달 · 더미 운반, 칸 없는 채집은 캐기 · 재료 더미, 칸에 앉은 영지민은 자기 건물에서 만들어 직접 나름, 구울은 건축 + 채집.
 ##   한 칸 걷기 1분, 짐을 들면 1.5분. 길은 AStarGrid2D (건물·성·포탈·폐허·버섯 동굴은 못 지나감, 숲·바위는 느림).
-## 1분 = tick(). 낮이 끝나면 end_day()가 들고 있던 짐을 내려놓고 하인을 집으로 보냄 (지도에서 사라짐).
+## 1분 = tick(). 낮이 끝나면 end_day()가 들고 있던 짐을 내려놓고 영지민을 집으로 보냄 (지도에서 사라짐).
 
 ## 성 지하 창고 (stores 열쇠)
 const CASTLE: int = 0
@@ -15,7 +15,7 @@ const CASTLE: int = 0
 const STORED: Array[String] = ["wood", "stone", "iron", "food", "plank", "brick"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
-## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (하인·구울은 안 들어감, C-018)
+## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (영지민·구울은 안 들어감, C-018)
 const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X", "V", "U", "K", "D", "T", "J", "Y"]
 ## 영주 진흙 걸음 (C-018): 이만큼 느림
 const MUD_SLOW: float = 1.5
@@ -30,7 +30,7 @@ var stores: Dictionary = {CASTLE: {}}
 ## 땅의 더미: [{id, pos: Vector2i, res, n}]
 var piles: Array[Dictionary] = []
 var next_pile: int = 1
-## 지도 위에서 일하는 하인·구울: "p:<id>" · "g:<id>" → {key, kind (build 건축 · gather 칸 없는 채집 · seat 칸에 앉음 · ghoul 구울: 건축 + 채집), who, home, cell, path, step, step_cost, task, carry_res, carry_n, work, wait, eff}
+## 지도 위에서 일하는 영지민·구울: "p:<id>" · "g:<id>" → {key, kind (build 건축 · gather 칸 없는 채집 · seat 칸에 앉음 · ghoul 구울: 건축 + 채집), who, home, cell, path, step, step_cost, task, carry_res, carry_n, work, wait, eff}
 var agents: Dictionary = {}
 ## 입고 알림 (화면이 자원 바 옆에 "+2 나무"로 띄우고 비움): [{res, n, pos: Vector2}]
 var deposits: Array[Dictionary] = []
@@ -94,7 +94,7 @@ func accepts(uid: int, res: String) -> bool:
 	return store_cap(uid, res) > 0
 
 
-## 식량은 땅에 쌓인 것도 셈 (C-021: 하인 급식소를 짓기 전엔 보관할 곳이 없어 땅 더미에서 먹음)
+## 식량은 땅에 쌓인 것도 셈 (C-021: 영지민 급식소를 짓기 전엔 보관할 곳이 없어 땅 더미에서 먹음)
 ## 보관 합계 (재료 아이템은 성에 있는 수)
 func stock(res: String) -> int:
 	if not STORED.has(res):
@@ -144,7 +144,7 @@ func add(res: String, n: int, overflow_at: Vector2i = Vector2i(-1, -1)) -> void:
 	add_pile(overflow_at if overflow_at.x >= 0 else portal_door(), res, n)
 
 
-## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 하인 급식소부터, 나머지는 성부터
+## 바로 빠지는 양 (식사 · 사건 · 테스트): 식량은 영지민 급식소부터, 나머지는 성부터
 func remove(res: String, n: int) -> void:
 	if not STORED.has(res):
 		_terr().items[res] = maxi(int(_terr().items.get(res, 0)) - n, 0)
@@ -205,7 +205,7 @@ func add_pile(pos: Vector2i, res: String, n: int) -> void:
 	next_pile += 1
 
 
-## 아직 창고에 안 들어간 양: 하인이 들고 있는 짐 + 건물 출고 칸 (식량 종류 장부를 맞출 때, C-020)
+## 아직 창고에 안 들어간 양: 영지민이 들고 있는 짐 + 건물 출고 칸 (식량 종류 장부를 맞출 때, C-020)
 func in_transit(res: String) -> int:
 	var total: int = 0
 	for a: Dictionary in agents.values():
@@ -274,7 +274,7 @@ func committed(res: String) -> int:
 	return maxi(total, 0)
 
 
-## 현장에 재료가 다 왔을 때: 건축 하인이 붙어 지음 (buildings.md 2-0)
+## 현장에 재료가 다 왔을 때: 건축 영지민이 붙어 지음 (buildings.md 2-0)
 func _site_filled(site: Dictionary) -> void:
 	if not site.has("pos"):
 		return  # 대장간 주문: 낮이 끝날 때 완성
@@ -505,9 +505,9 @@ func is_walking(a: Dictionary) -> bool:
 	return not a.path.is_empty() and a.step_cost > 0.0
 
 
-# ── 하인 ──────────────────────────────────────────────
+# ── 영지민 ──────────────────────────────────────────────
 
-## 지금 일할 하인·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미)
+## 지금 일할 영지민·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미)
 func _sync_agents() -> void:
 	var t: TerritoryLogic = _terr()
 	var want: Dictionary = {}
@@ -518,7 +518,7 @@ func _sync_agents() -> void:
 			want["p:%d" % p.id] = ["seat", p, int(p.work)]
 		elif p.job == "build" or p.job == "gather":
 			want["p:%d" % p.id] = [p.job, p, 0]
-		elif p.job == "food":  # 칸 없는 식량 하인: 과일 덤불 (C-020)
+		elif p.job == "food":  # 칸 없는 식량 영지민: 과일 덤불 (C-020)
 			want["p:%d" % p.id] = ["forage", p, 0]
 	for g in t.book.ghouls:
 		if g.fed:
@@ -736,7 +736,7 @@ func _pick_build(a: Dictionary) -> bool:
 	return false
 
 
-## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 하인은 재료만), only_food = 식량 더미만 (과일 따는 식량 하인)
+## 땅의 더미 나르기 (식량 먼저, 그다음 가까운 것). food = 식량 더미도 나르나 (채집 영지민은 재료만), only_food = 식량 더미만 (과일 따는 식량 영지민)
 func _pick_haul(a: Dictionary, food: bool, only_food: bool = false) -> bool:
 	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool: return (food or p.res != "food") and (not only_food or p.res == "food"))
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
@@ -981,9 +981,9 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 	return got
 
 
-# ── 칸에 앉은 하인 (채집 · 식량 · 주인) ──────────────────────────────────────────────
+# ── 칸에 앉은 영지민 (채집 · 식량 · 주인) ──────────────────────────────────────────────
 
-## 칸 하인이 만드는 것 (없으면 ""): 벌목장 나무 · 채석장 돌 · 사냥막·농장 식량
+## 칸 영지민이 만드는 것 (없으면 ""): 벌목장 나무 · 채석장 돌 · 사냥막·농장 식량
 func produce_res(b: Dictionary) -> String:
 	return String(_rules().produce_res.get(b.id, ""))
 
@@ -1077,7 +1077,7 @@ func _seat(a: Dictionary) -> void:
 			a.work = produce_minutes(b)
 		"work":
 			if produce_res(b) == "":
-				return  # 징세소·혈창고·하인 급식소·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
+				return  # 징세소·혈창고·영지민 급식소·대장간: 그 자리에서 일함 (산출은 TerritoryLogic이)
 			var full: bool = output_total(b) >= _rules().output_slots
 			var res: String = _ready_load(b, full)
 			if res != "":
@@ -1200,7 +1200,7 @@ func _nearest_store_any(res: String, from: Vector2i) -> int:
 
 # ── 하루 끝 · 저장 ────────────────────────────────────
 
-## 18:00: 들고 있던 짐을 마저 내려놓고 (현장 → 현장, 아니면 가까운 보관 건물, 칸이 없으면 그 자리 더미) 하인은 집으로
+## 18:00: 들고 있던 짐을 마저 내려놓고 (현장 → 현장, 아니면 가까운 보관 건물, 칸이 없으면 그 자리 더미) 영지민은 집으로
 func end_day() -> void:
 	for a: Dictionary in agents.values():
 		if a.carry_n <= 0:
@@ -1226,7 +1226,7 @@ func to_dict() -> Dictionary:
 	var list: Array = []
 	for p in piles:
 		list.append({"id": p.id, "x": p.pos.x, "y": p.pos.y, "res": p.res, "n": p.n})
-	# 들고 있던 짐은 그 자리 더미로 저장 (하인 걸음은 저장하지 않음)
+	# 들고 있던 짐은 그 자리 더미로 저장 (영지민 걸음은 저장하지 않음)
 	for a: Dictionary in agents.values():
 		if a.carry_n > 0:
 			list.append({"id": 0, "x": a.cell.x, "y": a.cell.y, "res": a.carry_res, "n": a.carry_n})
@@ -1247,7 +1247,7 @@ func load_dict(d: Dictionary) -> void:
 	dirty = true
 
 
-## 영주 길 (C-018): 하인 길 + 늪의 진흙 · 오솔길 · 독버섯 (늪이 열린 뒤, 진흙은 1.5배 느림). 늪이 안 열렸으면 하인 길과 같음
+## 영주 길 (C-018): 영지민 길 + 늪의 진흙 · 오솔길 · 독버섯 (늪이 열린 뒤, 진흙은 1.5배 느림). 늪이 안 열렸으면 영지민 길과 같음
 var _lord_astar: AStarGrid2D = null
 var _lord_dirty: bool = true
 var _lord_swamp: bool = false

@@ -1040,7 +1040,7 @@ func _test_full_run() -> void:
 
 func _test_other_data() -> void:
 	var canteen: BuildingData = load("res://data/buildings/canteen.tres")
-	_check(canteen != null and canteen.size == Vector2i(3, 3) and canteen.talent_slot and canteen.fit_job == "cook", "하인 급식소: 3×3, 배치 칸, 마르타")
+	_check(canteen != null and canteen.size == Vector2i(3, 3) and canteen.talent_slot and canteen.fit_job == "cook", "영지민 급식소: 3×3, 배치 칸, 마르타")
 	var tithe: CardData = load("res://data/cards/tithe_box.tres")
 	_check(tithe != null and tithe.kind == CardData.Kind.DAY and tithe.tags.has("blood"), "헌금함: 낮 카드, blood 태그")
 	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")

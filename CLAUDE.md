@@ -22,7 +22,7 @@
 | `docs/systems/effects.md` | 효과 사전: 카드·적 스킬을 만드는 부품, 발동 조건 |
 | `docs/story/act1.md` | 1막 줄거리, 라이벌 영주 |
 | `docs/systems/resources.md` | 자원 6종(피·금화·나무·돌·철·식량) + 마력 용량, 얻는 곳·쓰는 곳, 피 상한, 뱀파이어 식사 (2026-12-04) |
-| `docs/systems/logistics.md` | 운반과 보관: 보관 칸 · 하인이 캐고 나르기 · 건설 현장 재료 · 출고 칸 · 땅의 더미 (2026-12-05) |
+| `docs/systems/logistics.md` | 운반과 보관: 보관 칸 · 영지민이 캐고 나르기 · 건설 현장 재료 · 출고 칸 · 땅의 더미 (2026-12-05) |
 | `docs/systems/cards.md` | 특성화 카드 장착·획득·태그 보너스 |
 | `docs/systems/bloodlines.md` | 혈통 선택, 피의 권능(확정), 밤의 마도(보류) |
 | `docs/systems/companions.md` | 동료 적성(전투/영지), 피로도와 영지 효율 |
@@ -32,11 +32,11 @@
 | `docs/systems/controls.md` | 조작 v0.2: 마우스만으로도 전부, 키보드 단축키, 패드, InputMap 액션 이름 |
 | `docs/systems/field-play.md` | 필드 플레이: 직접 이동·풀숲 조우·고정 보스·영주/동료 필드 능력·지역 고르기 (2026-12-04 순찰·필드 공격·기습 없앰) |
 | `docs/systems/field-map-01.md` · `02` · `03` | 지역 3곳: 검은 숲 / 들판·마을 유적 / 광산·요새 |
-| `docs/systems/buildings.md` | 1막 건물 21종 + 뱀파이어 건물 11종(유지비 피 · C-011), 건물별 기능·대성공, 구역, 업그레이드, **집 3종 · 칸(주인·채집·식량) · 건설 10초** (C-020) |
+| `docs/systems/buildings.md` | 1막 건물 (인간 마을 · 뱀파이어 건물 없음 · 피는 영주 집, C-022), 건물별 기능·대성공, 구역, 업그레이드, **집 3종 · 칸(주인·채집·식량) · 건설 10초** (C-020) |
 | `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판, **12장 처음 3일 제국 감찰** (C-020) |
 | `docs/systems/day-events.md` | 낮 사건 20 + 중대 사건 4, 집사 지침 |
-| `docs/systems/residents.md` | 하인(영지 주민) 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 4종 · 22시 취침 · 집 · 아이 · 성문 면접 · 의심** (C-020) |
-| `docs/systems/thralls.md` | 권속: 보름 피의 서약, 구울(건축·채집)·혈족(동료) (2026-12-04) |
+| `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 4종 · 22시 취침 · 집 · 아이 · 성문 면접 · 의심** (C-020) |
+| `docs/systems/thralls.md` | 권속 — **없음** (C-022: 영지의 뱀파이어는 영주뿐, 옛 기획은 `archive/thralls-v0.1.md`) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지: 긴장도, 사신, 보복 공격, 방어 전투 |
 | `docs/systems/card-list.md` | 특성화 카드 40장, 시너지 고리 5개 |

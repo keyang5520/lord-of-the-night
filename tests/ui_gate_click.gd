@@ -86,9 +86,9 @@ func _run() -> void:
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
 	await _press(_find_button(box, "받기"))
-	_check(t.residents == 3 and _has_text(box, "2/4"), "받기 → 하인 3명, 다음 지원자 2/4")
+	_check(t.residents == 6 and _has_text(box, "2/4"), "받기 → 영지민 6명 (시작 5, C-022), 다음 지원자 2/4")
 	await _press(_find_button(box, "돌려보내기"))
-	_check(t.residents == 3 and _has_text(box, "3/4"), "돌려보내기 → 그대로, 3/4")
+	_check(t.residents == 6 and _has_text(box, "3/4"), "돌려보내기 → 그대로, 3/4")
 	await _press(_find_button(box, "나머지 돌려보내기"))
 	_check(_has_text(box, "오늘 1명을 받았습니다"), "다 끝남: 오늘 1명")
 	await _press(_find_button(box, "영지로"))

@@ -1,4 +1,4 @@
-## C-011 뱀파이어 건물 그림 10개 + 간판 바꾸기 3개 (하인 급식소 · 사혈원 · 교리당).
+## C-011 뱀파이어 건물 그림 10개 + 간판 바꾸기 3개 (영지민 급식소 · 사혈원 · 교리당).
 ## python(art_topdown.py)이 없는 환경용 임시 그림 (make_storage_art.gd와 같은 방식). 실행:
 ##   Godot --headless --path . --script res://tools/make_vampire_art.gd
 ## → assets/pixel/td/buildings/<id>.png (새 png는 에디터를 한 번 열거나 --import 하면 들어옴)

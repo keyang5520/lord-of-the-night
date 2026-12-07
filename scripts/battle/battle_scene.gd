@@ -292,7 +292,7 @@ func _show_result() -> void:
 			lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
 	var injured: PackedStringArray = _names(_logic.get_injured_companions())
 	if not injured.is_empty() and _logic.get_result() != BattleLogic.Result.DEFEAT:
-		lines.append("부상: %s (영지 사혈원으로)" % ", ".join(injured))
+		lines.append("부상: %s (영지 병원으로)" % ", ".join(injured))
 	if GameState.run != null:
 		_show_run_result(lines)
 		return

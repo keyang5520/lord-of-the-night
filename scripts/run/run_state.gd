@@ -6,7 +6,7 @@ extends RefCounted
 ## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
 ##        → is_night_over()면 귀환 보상: make_offer() → learn() → finish_return() → 다음 밤 … → is_finished()
 
-## 2: C-020 (첫 밤이 3일 밤 · 조용한 날 · 하인 피로도) — 예전 저장은 이어하기 안 됨
+## 2: C-020 (첫 밤이 3일 밤 · 조용한 날 · 영지민 피로도) — 예전 저장은 이어하기 안 됨
 const SAVE_VERSION: int = 2
 const SKILL_DIR: String = "res://data/skills/"
 
@@ -139,7 +139,7 @@ func manual_bedtime() -> bool:
 	return prologue
 
 
-## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 하인 밤잠 → 다음 날 새벽 보고
+## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 영지민 밤잠 → 다음 날 새벽 보고
 func end_quiet_day() -> void:
 	eat_meal()
 	quiet_day += 1
@@ -263,7 +263,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	return data
 
 
-## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 하인 급식소 최대 HP +10%, 발전소 최대 MP +10%
+## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 영지민 급식소 최대 HP +10%, 발전소 최대 MP +10%
 func _apply_stat_bonuses(data: UnitData) -> void:
 	var list: Array[String] = night_bonuses()
 	if list.has("weapon_atk_1"):
@@ -303,7 +303,7 @@ func exp_to_next(level: int) -> int:
 	return level * _rules().exp_per_level
 
 
-## 전투 후 회복 (하인 급식소 3레벨 파티 5%, 사혈원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
+## 전투 후 회복 (영지민 급식소 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
 func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
 		return
@@ -543,7 +543,7 @@ func regions(day: int = -1) -> Array[Dictionary]:
 	return list
 
 
-## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→식량 3·하인·재료.
+## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→식량 3·영지민·재료.
 ## 영지가 처리했으면 true (소모품은 false → 소지품으로)
 func _deposit(key: String, amount: int) -> bool:
 	match key:
@@ -1361,7 +1361,7 @@ func _late_recruits() -> Array[String]:
 	return lines
 
 
-## 영주가 밖에 있던 밤 동안 하인 밤 근무 (residents.md 7-1). 새벽 보고 문장
+## 영주가 밖에 있던 밤 동안 영지민 밤 근무 (residents.md 7-1). 새벽 보고 문장
 func _night_work() -> Array[String]:
 	return territory.night_work() if territory != null else ([] as Array[String])
 

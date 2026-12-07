@@ -94,7 +94,7 @@ static func opaque_at(tex: Texture2D, pixel: Vector2) -> bool:
 	return img.get_pixel(x, y).a > 0.1
 
 
-## 하인: 두 가지 그림을 id로 고정해서 섞음
+## 영지민: 두 가지 그림을 id로 고정해서 섞음
 static func servant(id: int) -> Texture2D:
 	return character("servant2" if id % 2 == 1 else "servant")
 

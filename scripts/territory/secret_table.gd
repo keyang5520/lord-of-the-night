@@ -5,9 +5,9 @@ extends Resource
 
 ## 의심 사건 [{id, text, a, a_tip, b, b_tip}] — 목록 순서 = 지금 있는 사건 5개
 @export var events: Array[Dictionary] = []
-## 의심 단계 (0 = 0~29 · 1 = 30~59 · 2 = 60~99) → 하인 일지 · 소문 줄 후보
+## 의심 단계 (0 = 0~29 · 1 = 30~59 · 2 = 60~99) → 영지민 일지 · 소문 줄 후보
 @export var rumors: Array[PackedStringArray] = []
-## 「공공연한 비밀」이 된 날의 하인 회의 · 그 뒤 일지 줄
+## 「공공연한 비밀」이 된 날의 영지민 회의 · 그 뒤 일지 줄
 @export var open_secret_lines: PackedStringArray = []
 @export var open_secret_log: String = ""
 ## 감찰 체크리스트 6칸 [{id, text}] (id: population · housed · gate · suspicion · fatigue · satiety)

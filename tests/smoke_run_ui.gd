@@ -29,7 +29,7 @@ func _run() -> void:
 		print("%d일 취침 → 보고 버튼: %s" % [game_state.run.territory_day(), (current_scene._report_box.get_child(-1) as Button).text])
 		current_scene._sleep_quiet()
 		await _frames(10)
-		print("  → ", current_scene.name, " %d일 새벽 보고 %s · 하인 피로 평균 %d" % [game_state.run.territory_day(), current_scene._report_box.visible, game_state.run.territory.book.average_fatigue()])
+		print("  → ", current_scene.name, " %d일 새벽 보고 %s · 영지민 피로 평균 %d" % [game_state.run.territory_day(), current_scene._report_box.visible, game_state.run.territory.book.average_fatigue()])
 	current_scene._report_box.visible = false
 	current_scene._minute = current_scene.bed_minute()
 	current_scene._go_to_bed(false)

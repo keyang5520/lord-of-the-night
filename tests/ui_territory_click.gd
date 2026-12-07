@@ -131,7 +131,7 @@ func _run() -> void:
 	var crest: Control = hud._clock.get_parent().get_parent().get_parent().get_parent().get_child(-1)
 	var top_row: Control = people.get_parent().get_parent()
 	_check(_rect(bar).end.y <= 648 and _rect(bar).end.x <= 1152, "도구 바가 화면 안 (%s)" % _rect(bar))
-	_check(_rect(top_row).end.x <= 1152 and _rect(crest).end.x <= 1152, "위 줄(하인·자원·시간·성 문장)이 화면 안 (끝 x %d)" % _rect(crest).end.x)
+	_check(_rect(top_row).end.x <= 1152 and _rect(crest).end.x <= 1152, "위 줄(영지민·자원·시간·성 문장)이 화면 안 (끝 x %d)" % _rect(crest).end.x)
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
@@ -147,7 +147,7 @@ func _run() -> void:
 	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
 	_check(_rect(hud._log_button.get_parent().get_parent()).end.x <= _rect(bar).position.x, "④ 사건 기록과 ⑥ 도구 바가 안 겹침")
-	_check(_rect(people).position.x < _rect(hud._cells.blood.panel).position.x and _rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "① 하인 | ② 자원 | ③ 시간 순서")
+	_check(_rect(people).position.x < _rect(hud._cells.blood.panel).position.x and _rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "① 영지민 | ② 자원 | ③ 시간 순서")
 	_check(_find_button(bar, "낮 시작") == null, "「낮 시작」 버튼 없음")
 	var tool_count: int = 0
 	for b in [hud._tool_buttons.select, hud._tool_buttons.demolish, hud._group_buttons.housing, hud._group_buttons.repair, hud._tool_buttons.directive]:
@@ -172,36 +172,36 @@ func _run() -> void:
 	await _click(_rect(hud._speed_buttons[0]).get_center())
 	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
 
-	# ① 하인 패널 클릭 → 하인 목록, 둘째 줄 → 집 없는 하인
-	print("[하인 패널 · 자원 칸]")
+	# ① 영지민 패널 클릭 → 영지민 목록, 둘째 줄 → 집 없는 영지민
+	print("[영지민 패널 · 자원 칸]")
 	await _click(_rect(hud._people_rows[0]).get_center())
-	_check(scene._side_view == "residents" and scene._resident_filter == "", "하인 패널 1줄 클릭 → 하인 목록")
+	_check(scene._side_view == "residents" and scene._resident_filter == "", "영지민 패널 1줄 클릭 → 영지민 목록")
 	await _click(_rect(hud._people_rows[1]).get_center())
-	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "하인 패널 2줄 클릭 → 집 없는 하인 목록")
+	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "영지민 패널 2줄 클릭 → 집 없는 영지민 목록")
 	_check(scene._select_panel.visible and not _rect(scene._select_panel).intersects(_rect(scene._todo_panel)), "⑦ 선택 창과 ⑧ 할 일 창이 안 겹침")
 	await _key(KEY_ESCAPE)
 	_check(not scene._select_panel.visible and scene._side_view == "", "Esc → 선택 창 닫힘")
-	# ① 3줄째 → 일별 하인 목록 · 「일 현황」 칸 · 위 영지 상태 3칸 (C-020 ③-3)
+	# ① 3줄째 → 일별 영지민 목록 · 「일 현황」 칸 · 위 영지 상태 3칸 (C-020 ③-3)
 	await _click(_rect(hud._people_rows[2]).get_center())
 	await process_frame
-	_check(scene._side_view == "residents" and scene._resident_sort == "job", "하인 패널 3줄 클릭 → 일 순 하인 목록")
+	_check(scene._side_view == "residents" and scene._resident_sort == "job", "영지민 패널 3줄 클릭 → 일 순 영지민 목록")
 	await _key(KEY_ESCAPE)
 	_check(hud._status_box.visible and hud._status_box.get_child_count() >= 1, "「일 현황」 칸은 늘 떠 있음 (%d줄)" % hud._status_box.get_child_count())
 	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.begins_with("피로 "),
 		"자원 바 옆 의심 · 피로 · 포만 3칸")
 	await _click(_rect(hud._state_cells.fatigue.panel).get_center())
 	await process_frame
-	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 하인 목록")
+	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 영지민 목록")
 	await _key(KEY_ESCAPE)
 	scene._t.book.set_job(scene._t.book.people[0], "")
 	scene._refresh()
 	await process_frame
 	var idle_row: Button = _find_button(hud._status_box, "쉬는 중 ")
-	_check(idle_row != null, "일 없는 하인 → 「일 현황」에 「쉬는 중 1」")
+	_check(idle_row != null, "일 없는 영지민 → 「일 현황」에 「쉬는 중 1」")
 	if idle_row != null:
 		await _click(_rect(idle_row).get_center())
 		await process_frame
-		_check(scene._side_view == "residents" and scene._resident_filter == "free", "「쉬는 중」 클릭 → 쉬는 하인 목록")
+		_check(scene._side_view == "residents" and scene._resident_filter == "free", "「쉬는 중」 클릭 → 쉬는 영지민 목록")
 		await _key(KEY_ESCAPE)
 	scene._t.book.set_job(scene._t.book.people[0], "build")
 	scene._refresh()
@@ -261,9 +261,9 @@ func _run() -> void:
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "hovel")
 	for p in scene._t.book.people:
 		p.home = 0
-	scene._minute += 180  # 낮 시계 3시간: 건축 하인이 성에서 재료를 날라 옴
+	scene._minute += 180  # 낮 시계 3시간: 건축 영지민이 성에서 재료를 날라 옴
 	scene._run_hours()
-	_check(built.days_left == 0, "3시간 뒤: 건축 하인이 재료 10개를 다 날라 오두막 완공")
+	_check(built.days_left == 0, "3시간 뒤: 건축 영지민이 재료 10개를 다 날라 오두막 완공")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
@@ -306,8 +306,8 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	scene._t.buildings.erase(front)  # 아래 사냥막 자리 (16, 10)를 비움
 	scene._refresh()
-	# C-011부터 1단계에도 모든 묶음에 지을 것이 있음 (특수: 관 안치소 · 공포: 박쥐 둥지 · 지원: 피의 장미 정원)
-	_check(hud._group_buttons.special.modulate.a == 1.0 and hud._group_buttons.fear.modulate.a == 1.0, "1단계 「특수」·「공포」 묶음도 열림 (관 안치소 · 박쥐 둥지)")
+	# C-022: 뱀파이어 건물 없음 → 짓기 목록에 관 안치소 · 혈창고가 없음
+	_check(not TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id in ["coffin_crypt", "blood_vault", "bat_roost"]), "짓기 목록에 뱀파이어 건물 · 혈창고 없음 (C-022)")
 
 	# 채집 구역: 도구 「채집」 → 숲 칸 클릭 (선택 창은 닫고: 오른쪽 창 밑 칸은 안 눌림)
 	await _key(KEY_ESCAPE)
@@ -406,12 +406,12 @@ func _run() -> void:
 	await _press(search)
 	_check(scene._t.search_orders.has("cellar"), "성 → 「잔해 뒤지기」 클릭 → 지하 창고 뒤지기 주문")
 
-	# 하인 (residents.md): 성 → 하인 목록 → 한 명 → 상태창 → 헌혈 빼기
-	await _press(_find_button(scene._side, "하인 목록"))
+	# 영지민 (residents.md): 성 → 영지민 목록 → 한 명 → 상태창 → 헌혈 빼기
+	await _press(_find_button(scene._side, "영지민 목록"))
 	await process_frame
-	_check(scene._side_view == "residents", "성 → 「하인 목록」")
+	_check(scene._side_view == "residents", "성 → 「영지민 목록」")
 	var first: Dictionary = scene._t.book.people[0]
-	first.name = "시험하인"  # 무작위 이름이 겹치면 다른 하인을 누르게 됨
+	first.name = "시험영지민"  # 무작위 이름이 겹치면 다른 영지민을 누르게 됨
 	scene._refresh()
 	await process_frame
 	var person: Button = null
@@ -420,23 +420,23 @@ func _run() -> void:
 			person = child
 	await _press(person)
 	await process_frame
-	_check(scene._side_view == "resident:%d" % first.id, "하인 클릭 → 상태창 (%s)" % first.name)
+	_check(scene._side_view == "resident:%d" % first.id, "영지민 클릭 → 상태창 (%s)" % first.name)
 	await _press(_find_button(scene._side, "헌혈 빼기"))
 	_check(first.donate == "exclude", "상태창 「헌혈 빼기」")
-	# 건물 툴팁 (C-011): 짓기 목록 「특수」 → 관 안치소에 0.4초 올리면 비용·기능·유지비
+	# 건물 툴팁 (C-011): 짓기 목록 「식량」 → 사냥막에 0.4초 올리면 비용·기능 (C-022: 관 안치소 없앰)
 	scene._side_view = ""
 	scene._close_selection()
-	hud.toggle_popup("group:special", hud._group_buttons.special, true, hud._group_popup.bind("special"))
+	hud.toggle_popup("group:food", hud._group_buttons.food, true, hud._group_popup.bind("food"))
 	await process_frame
-	var crypt_button: Button = _find_button(hud.popup, "관 안치소")
-	_check(crypt_button != null, "특수 묶음에 관 안치소")
+	var crypt_button: Button = _find_button(hud.popup, "사냥막")
+	_check(crypt_button != null, "식량 묶음에 사냥막")
 	if crypt_button != null:
 		crypt_button.mouse_entered.emit()
 		await create_timer(0.2).timeout
 		_check(not scene._tip.visible, "0.4초 전에는 툴팁 없음")
 		await create_timer(0.4).timeout
 		var text: String = scene._tip_label.get_parsed_text()
-		_check(scene._tip.visible and text.contains("관 안치소") and text.contains("영주 최대 HP +10%") and text.contains("유지비: 피 1/일"), "짓기 목록 툴팁: 이름 · 기능 · 유지비")
+		_check(scene._tip.visible and text.contains("사냥막") and text.contains("50분"), "짓기 목록 툴팁: 이름 · 기능")
 		crypt_button.mouse_exited.emit()
 	hud.close_popup()
 	await create_timer(0.1).timeout
@@ -467,7 +467,7 @@ func _run() -> void:
 	scene._side_view = "prison"
 	scene._refresh()
 	await process_frame
-	_check(_find_button(scene._side, "심문실 짓기") != null and _find_button(scene._side, "심문실 짓기").disabled, "감옥 창에 「심문실 짓기」 (1단계는 잠김, C-011)")
+	_check(_find_button(scene._side, "심문실 짓기") == null, "감옥 창에 「심문실 짓기」 없음 (C-022)")
 	await _press(_find_exact(scene._side, "심문"))
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	# 장날: 나무 묶음 사기
@@ -480,11 +480,11 @@ func _run() -> void:
 	var wood: int = scene._t.wood + scene._t.logistics.piled("wood")
 	await _press(_find_button(scene._side, "나무 20"))
 	_check(scene._t.wood + scene._t.logistics.piled("wood") == wood + 20, "장터 「나무 20」 사기 (칸이 차면 포탈 앞 더미)")
-	# 지도 위 하인 동그라미가 그려짐
-	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 하인 %d명이 걸어 다님" % scene._people._spots.size())
+	# 지도 위 영지민 동그라미가 그려짐
+	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
 	await _test_gore(scene, gs)
-	await _test_blood_bath(scene)
+	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#await _test_witch_hut(scene)
 	#await _test_lord_walk(scene)
@@ -693,12 +693,12 @@ func _test_lord_walk(scene: Control) -> void:
 		if unit.team == BattleUnit.Team.ENEMY:
 			unit.hp = 0
 	var prisoners: int = gs.run.territory.castle.prisoners.size()
-	var helped: int = 1 if gs.run.territory.battle_event.has("helper") else 0  # 도운 하인은 50%
+	var helped: int = 1 if gs.run.territory.battle_event.has("helper") else 0  # 도운 영지민은 50%
 	battle._show_run_result(PackedStringArray())
 	await process_frame
 	var back: Button = _find_button(battle, "영지로")
 	_check(back != null and not gs.territory_battle and gs.run.territory.battle_event.is_empty(), "이김 → 사건 끝 + 「영지로 ▶」")
-	_check(gs.run.territory.castle.prisoners.size() == prisoners + helped, "탈옥: 포로 그대로 + 도운 하인(%d)도 감옥 (%d → %d)" % [helped, prisoners, gs.run.territory.castle.prisoners.size()])
+	_check(gs.run.territory.castle.prisoners.size() == prisoners + helped, "탈옥: 포로 그대로 + 도운 영지민(%d)도 감옥 (%d → %d)" % [helped, prisoners, gs.run.territory.castle.prisoners.size()])
 	await _press(back)
 	for i in 5:
 		await process_frame

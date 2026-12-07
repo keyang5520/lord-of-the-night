@@ -16,7 +16,7 @@ extends Resource
 ## 판자 · 벽돌 (C-021: 4일부터 여는 건물 · 집 일부)
 @export var cost_plank: int = 0
 @export var cost_brick: int = 0
-## 건설 시간 (buildings.md 2-0, C-020): 재료가 다 모인 뒤 건축 하인 1명 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
+## 건설 시간 (buildings.md 2-0, C-020): 재료가 다 모인 뒤 건축 영지민 1명 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
 @export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
 @export var unlock_stage: int = 1
@@ -34,7 +34,7 @@ extends Resource
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""
-## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 하인 급식소 {food: [60, 120, 200]})
+## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 영지민 급식소 {food: [60, 120, 200]})
 @export var storage: Dictionary = {}
 ## 성 안 시설 (심문실, C-011): 지도에 안 놓고 성 창에서 지음
 @export var castle_part: bool = false
@@ -43,7 +43,7 @@ extends Resource
 ## 매일 06:00 피 유지비 (모자라면 그날 꺼짐). upkeep_kin = 혈족 1명당 더 (혈족 회랑)
 @export var upkeep_blood: int = 0
 @export var upkeep_kin: int = 0
-## 주변 하인 기분·공포 (aura_text가 있을 때만). 반경 0 = 영지 전체 하인
+## 주변 영지민 기분·공포 (aura_text가 있을 때만). 반경 0 = 영지 전체 영지민
 @export var aura_radius: float = 0.0
 @export var aura_mood: int = 0
 @export var aura_fear: int = 0

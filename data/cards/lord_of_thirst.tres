@@ -10,5 +10,5 @@ kind = 1
 grade = 3
 tags = PackedStringArray("blood")
 role = "영주"
-effect_text = "영지 혈창고의 피 100마다 영주 공격력 +3%"
+effect_text = "영주 집에 쌓인 피 100마다 영주 공격력 +3%"
 proto = true

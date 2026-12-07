@@ -218,7 +218,7 @@ func get_lord() -> BattleUnit:
 
 # ── 전투 후 정산 ──────────────────────────────────────
 
-## 부상으로 쓰러진 동료 (전투 후 영지 사혈원으로)
+## 부상으로 쓰러진 동료 (전투 후 영지 병원으로)
 func get_injured_companions() -> Array[BattleUnit]:
 	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0)
 
@@ -291,7 +291,7 @@ func exp_for(unit: BattleUnit) -> int:
 	return floori(amount * rules.exp_downed_ratio) if unit.hp <= 0 else amount
 
 
-## 영지 혈창고로 가는 피 (전리품). 승리했을 때만. 도망치면 아무것도 없다 (battle.md 4장)
+## 영주 집으로 가는 피 (전리품). 승리했을 때만. 도망치면 아무것도 없다 (battle.md 4장)
 func get_blood_to_storage() -> int:
 	return get_reward_blood() if get_result() == Result.VICTORY else 0
 

@@ -158,7 +158,7 @@ func _features() -> void:
 			for dx in range(-1, 3):
 				if _at(p.x + dx, p.y + dy) != "H":
 					_put(p.x + dx, p.y + dy, ".")
-	# 본 분지 과일 덤불 6곳 (C-020: 칸 없는 식량 하인이 땀, 2일마다 다시 열림), 성에서 15~20칸, 둘레 빈 땅
+	# 본 분지 과일 덤불 6곳 (C-020: 칸 없는 식량 영지민이 땀, 2일마다 다시 열림), 성에서 15~20칸, 둘레 빈 땅
 	for p: Vector2i in [Vector2i(110, 122), Vector2i(111, 134), Vector2i(146, 120), Vector2i(145, 136), Vector2i(124, 148), Vector2i(134, 108)]:
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):

@@ -1,13 +1,13 @@
 class_name ResidentTable
 extends Resource
-## 하인을 만들 때 쓰는 글·목록 (residents.md 3·6장). data/territory/residents.tres.
+## 영지민을 만들 때 쓰는 글·목록 (residents.md 3·6장). data/territory/residents.tres.
 ## 이름·일지 문장은 writer가 다듬을 자리 (지금은 임시 문장).
 
 ## 무작위 이름
 @export var names: PackedStringArray = []
 ## 종족 id → 이름 (human 인간, dwarf 드워프, werewolf 늑대인간)
 @export var races: Dictionary = {}
-## 성격 특성 id → [이름, 설명] (residents.md 6장, 하인마다 2개)
+## 성격 특성 id → [이름, 설명] (residents.md 6장, 영지민마다 2개)
 @export var traits: Dictionary = {}
 ## 같이 가질 수 없는 특성 쌍 ("diligent|lazy")
 @export var trait_conflicts: PackedStringArray = []
@@ -19,7 +19,7 @@ extends Resource
 @export var tastes: Dictionary = {}
 ## 나이대 id → 이름
 @export var ages: Dictionary = {}
-## 손으로 쓴 시작 하인 (residents.md 9장, writer 몫): [{name, traits, skills: {id: 별}, note}]
+## 손으로 쓴 시작 영지민 (residents.md 9장, writer 몫): [{name, traits, skills: {id: 별}, note}]
 @export var special: Array[Dictionary] = []
 ## 일지 문장: 사건 id → 문장 목록 (%s = 이름). 블랙유머 (writer가 다듬을 것)
 @export var logs: Dictionary = {}

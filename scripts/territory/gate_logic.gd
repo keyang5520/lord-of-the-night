@@ -2,7 +2,7 @@ class_name GateLogic
 extends RefCounted
 ## 성문 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기(일 · 집을 고름) / 돌려보내기.
 ## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
-## 지원자: {kind: normal · suspicious · companion, person: 하인 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
+## 지원자: {kind: normal · suspicious · companion, person: 영지민 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
 ##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion}
 
 const TABLE_PATH: String = "res://data/territory/gate.tres"
@@ -93,7 +93,7 @@ func open_today() -> Array[Dictionary]:
 	return applicants
 
 
-## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 하인 급식소를 지은 다음 날 면접)
+## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 영지민 급식소를 지은 다음 날 면접)
 func companion_due(unit_id: String) -> bool:
 	var t: TerritoryLogic = _terr()
 	if offered.has(unit_id) or not offers.has(unit_id):
@@ -170,7 +170,7 @@ func seat_for(kind: String) -> int:
 	return best
 
 
-## 그 일을 고르면 앉을 곳 한 줄: "하인 급식소 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
+## 그 일을 고르면 앉을 곳 한 줄: "영지민 급식소 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
 func seat_text(kind: String) -> String:
 	var uid: int = seat_for(kind)
 	if uid != 0:

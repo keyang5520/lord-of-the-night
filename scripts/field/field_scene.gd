@@ -753,7 +753,7 @@ func _loot_name(key: String) -> String:
 		"wood", "stone", "iron":
 			return TerritoryLogic.RESOURCE_NAMES[key]
 		"residents":
-			return "하인"
+			return "영지민"
 		"exp":
 			return "경험치"
 	var path: String = "res://data/items/%s.tres" % key

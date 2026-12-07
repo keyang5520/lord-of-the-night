@@ -54,7 +54,7 @@ extends Resource
 @export var phase_hp_pct: int = 0
 @export var phase_skills: Array[SkillData] = []
 @export var phase_passives: Array[SkillData] = []
-## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 혈창고로)
+## 쓰러뜨리거나 제압하면 얻는 피 (영지 자원, 영주 집으로)
 @export var reward_blood: int = 0
 ## 금화 (인간형만, enemies.md 2-3)
 @export var reward_gold: int = 0
