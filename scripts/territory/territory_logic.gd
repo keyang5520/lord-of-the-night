@@ -113,6 +113,9 @@ var first_clear_done: bool = false
 var first_clear_cell: Vector2i = Vector2i(-1, -1)
 var first_clear_minute: int = -999
 var speed_hint_done: bool = false
+## 세바스의 안내 고리 (C-027 5장): 켜짐 · 끝낸 단계 id
+var guide_on: bool = false
+var guide_done: Array[String] = []
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
 var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
@@ -1547,7 +1550,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1637,6 +1640,10 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
+	var guide: Dictionary = d.get("guide", {})
+	t.guide_on = bool(guide.get("on", false))
+	for id in guide.get("done", []):
+		t.guide_done.append(String(id))
 	var fd: Dictionary = d.get("first_day", {})
 	t.roof_wish = int(fd.get("roof", -1 if t.day > 1 else 0))
 	t.late_done = bool(fd.get("late", t.day > 1))

@@ -122,6 +122,7 @@ func show_gate(then: Callable) -> void:
 	# 일 · 집 고르기 (받기 전에)
 	var pick: Dictionary = {"job": gate.recommended_job(a), "home": gate.default_home(a)}
 	var job_row := HBoxContainer.new()
+	job_row.name = "GateJobs"
 	job_row.add_theme_constant_override("separation", 4)
 	box.add_child(job_row)
 	var job_title := Label.new()
@@ -141,7 +142,8 @@ func show_gate(then: Callable) -> void:
 		b.tooltip_text = "추천 (솜씨에 맞음)" if kind == gate.recommended_job(a) else ""
 		b.pressed.connect(func() -> void:
 			pick.job = kind
-			seat.text = gate.seat_text(kind))
+			seat.text = gate.seat_text(kind)
+			scene.guide_note("job"))
 		job_row.add_child(b)
 	seat.text = gate.seat_text(pick.job)
 	job_row.add_child(seat)
@@ -152,6 +154,7 @@ func show_gate(then: Callable) -> void:
 	home_title.text = "집:"
 	home_row.add_child(home_title)
 	var homes := OptionButton.new()
+	homes.name = "GateHome"
 	homes.focus_mode = Control.FOCUS_NONE
 	homes.custom_minimum_size = Vector2(320, 0)
 	var choices: Array[Dictionary] = gate.home_choices(a)
@@ -159,7 +162,10 @@ func show_gate(then: Callable) -> void:
 		homes.add_item(String(c.text), int(c.uid))
 	homes.add_item("집 없이 (노숙 — 피로가 덜 풀림)" if not choices.is_empty() else "빈 집이 없음 → 노숙 (집을 지으면 들어감)", 0)
 	homes.select(homes.get_item_index(int(pick.home)))
-	homes.item_selected.connect(func(index: int) -> void: pick.home = homes.get_item_id(index))
+	homes.item_selected.connect(func(index: int) -> void:
+		pick.home = homes.get_item_id(index)
+		scene.guide_note("home"))
+	homes.pressed.connect(func() -> void: scene.guide_note("home"))
 	home_row.add_child(homes)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -167,10 +173,12 @@ func show_gate(then: Callable) -> void:
 	box.add_child(buttons)
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void: _accept(then, String(pick.job), int(pick.home)))
 	yes.custom_minimum_size = Vector2(120, 34)
+	yes.name = "GateAccept"
 	var no: Button = _button(buttons, "돌려보내기", func() -> void:
 		_said(gate.reject(0))
 		show_gate(then))
 	no.custom_minimum_size = Vector2(120, 34)
+	no.name = "GateReject"
 	_button(buttons, "나머지 돌려보내기", func() -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")

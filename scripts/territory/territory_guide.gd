@@ -1,0 +1,351 @@
+class_name TerritoryGuide
+extends Control
+## 세바스의 안내 고리 (C-027 5장, screens.md ⑧-1). 웹으로 치면 화면 맨 위에 깔리는 「투어」 오버레이:
+## 다음에 누를 곳에 둥근 고리 + 세바스 한 줄. 무엇을 누를지만 알려 주고, 무엇을 고를지는 플레이어 몫.
+## - 꼭 따라가기 (hard, 1일 아침): 화면을 어둡게 하고 고리 자리만 뚫어 둠 (다른 곳은 안 눌림), 시계 멈춤
+## - 가벼운 안내 (soft, 1~3일): 고리만 깜빡, 다른 곳도 다 눌림. 60초 동안 안 되면 한 번 「주인님?」
+## - 단계는 해낸 일로 넘어감 (고리를 안 눌러도 그 일이 되면). 단계 글은 data/territory/guide.tres, 조건 · 대상은 여기서 id로
+
+const TABLE_PATH: String = "res://data/territory/guide.tres"
+const GOLD: Color = Color(1.0, 0.85, 0.35)
+const SHADE: Color = Color(0, 0, 0, 0.55)
+const NUDGE_SECONDS: float = 60.0
+
+var scene: Node
+var _t: TerritoryLogic
+var table: GuideTable
+## 지금 단계 ({} = 없음) · 고리 자리 (화면 좌표, 크기 0 = 지도 아무 데나)
+var step: Dictionary = {}
+var target: Rect2 = Rect2()
+var _shades: Array[ColorRect] = []
+var _say: PanelContainer
+var _say_label: Label
+var _notes: Dictionary = {}
+var _soft_id: String = ""
+var _soft_time: float = 0.0
+var _nudged: Dictionary = {}
+var _pulse: float = 0.0
+
+
+func setup(p_scene: Node) -> void:
+	scene = p_scene
+	_t = scene._t
+	table = load(TABLE_PATH)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in 4:
+		var shade := ColorRect.new()
+		shade.color = SHADE
+		shade.mouse_filter = Control.MOUSE_FILTER_STOP  # 꼭 따라가기: 구멍 밖은 안 눌림
+		shade.visible = false
+		add_child(shade)
+		_shades.append(shade)
+	_say = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.08, 0.16, 0.95)
+	style.border_color = GOLD
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(8)
+	_say.add_theme_stylebox_override("panel", style)
+	_say.visible = false
+	add_child(_say)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_say.add_child(row)
+	_say_label = Label.new()
+	_say_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_say_label.custom_minimum_size = Vector2(260, 0)
+	_say_label.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
+	row.add_child(_say_label)
+	var close := Button.new()
+	close.name = "GuideClose"
+	close.text = "✕"
+	close.flat = true
+	close.focus_mode = Control.FOCUS_NONE
+	close.tooltip_text = "안내 끄기 (메뉴 ≡ 에서 다시 켬)"
+	close.pressed.connect(func() -> void:
+		set_on(false)
+		scene._log("세바스: 알겠습니다. 알아서 하시지요."))
+	row.add_child(close)
+
+
+func set_on(on: bool) -> void:
+	_t.guide_on = on
+	_refresh()
+
+
+## 화면이 알려 주는 일 (일 · 집 고르기 버튼을 눌렀음)
+func note(kind: String) -> void:
+	_notes[kind] = true
+
+
+func is_done(id: String) -> bool:
+	return _t.guide_done.has(id)
+
+
+## 꼭 따라가기 중이라 시계를 멈추나 (공사 · 식당 짓기 기다림은 시계가 흐름)
+func holds_clock() -> bool:
+	if not _t.guide_on or step.is_empty() or step.strength != "hard":
+		return false
+	match String(step.id):
+		"h_site", "h_place":
+			return false
+		"h_owner":
+			return not _canteen().is_empty() and int(_canteen().days_left) == 0
+		"h_canteen":
+			return _t.buildings.all(func(b: Dictionary) -> bool: return b.id != "canteen")
+	return true
+
+
+func _process(delta: float) -> void:
+	if scene == null:
+		return
+	_pulse += delta
+	_refresh()
+	if not step.is_empty() and step.strength == "soft":
+		if _soft_id != String(step.id):
+			_soft_id = String(step.id)
+			_soft_time = 0.0
+		_soft_time += delta
+	queue_redraw()
+
+
+## 지금 단계 고르기 · 끝난 단계 넘기기 · 고리 자리 · 어두운 판
+func _refresh() -> void:
+	step = {}
+	if _t == null or not _t.guide_on or scene._day_done:
+		_hide_all()
+		return
+	for s: Dictionary in table.steps:
+		var id: String = s.id
+		if is_done(id):
+			continue
+		if _done(id):
+			_t.guide_done.append(id)
+			if id == "h_owner":
+				scene._log("세바스: 이제부터는 맡기겠습니다.")
+			continue
+		if s.strength == "hard":
+			step = s
+			break
+		if _when(id):
+			step = s
+			break
+	if step.is_empty():
+		_hide_all()
+		return
+	target = _target_rect(String(step.id))
+	var dark: bool = step.strength == "hard" and target.size != Vector2.ZERO
+	_layout_shades(dark)
+	var text: String = String(step.text)
+	if step.strength == "soft" and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id):
+		text = "주인님? " + text
+		if _soft_time >= NUDGE_SECONDS + 3.0:
+			_nudged[step.id] = true
+	_say_label.text = "세바스: " + text
+	_say.visible = true
+	_say.reset_size()
+	var view: Vector2 = get_viewport_rect().size
+	var size: Vector2 = _say.get_combined_minimum_size()
+	var pos := Vector2((view.x - size.x) / 2.0, view.y - size.y - 60.0)
+	if target.size != Vector2.ZERO:
+		pos = Vector2(clampf(target.get_center().x - size.x / 2.0, 8.0, view.x - size.x - 8.0), target.end.y + 14.0)
+		if pos.y + size.y > view.y - 8.0:
+			pos.y = target.position.y - size.y - 14.0
+	_say.position = pos
+
+
+func _hide_all() -> void:
+	for shade in _shades:
+		shade.visible = false
+	if _say != null:
+		_say.visible = false
+	target = Rect2()
+
+
+## 어두운 판 4장 (위 · 아래 · 왼쪽 · 오른쪽)으로 고리 자리만 뚫음
+func _layout_shades(on: bool) -> void:
+	var view: Vector2 = get_viewport_rect().size
+	var hole: Rect2 = target.grow(6.0)
+	var rects: Array[Rect2] = [Rect2(0, 0, view.x, hole.position.y), Rect2(0, hole.end.y, view.x, view.y - hole.end.y),
+		Rect2(0, hole.position.y, hole.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, view.x - hole.end.x, hole.size.y)]
+	for i in 4:
+		_shades[i].visible = on
+		_shades[i].position = rects[i].position
+		_shades[i].size = rects[i].size.max(Vector2.ZERO)
+
+
+func _draw() -> void:
+	if step.is_empty() or target.size == Vector2.ZERO:
+		return
+	var soft: bool = step.strength == "soft"
+	var big: bool = soft and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id)
+	var radius: float = maxf(target.size.x, target.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0) + (18.0 if big else 0.0)
+	var alpha: float = 0.55 + 0.45 * sin(_pulse * 3.0) if soft else 1.0
+	draw_arc(target.get_center(), radius, 0, TAU, 48, Color(GOLD, alpha), 4.0)
+
+
+# ── 조건 ──────────────────────────────────────────────
+
+func _canteen() -> Dictionary:
+	for b in _t.buildings:
+		if b.id == "canteen":
+			return b
+	return {}
+
+
+func _decided() -> bool:
+	var gate: GateLogic = _t.gate
+	return gate.gate_day == _t.day and gate.total_today - gate.applicants.size() >= 1
+
+
+func _has(id: String) -> bool:
+	return _t.buildings.any(func(b: Dictionary) -> bool: return b.id == id)
+
+
+## 이 단계가 이미 이뤄졌나 (해낸 일로 넘어감)
+func _done(id: String) -> bool:
+	match id:
+		"h_gate":
+			return _t.gate.gate_day == _t.day
+		"h_job":
+			return _notes.has("job") or _decided()
+		"h_home":
+			return _notes.has("home") or _decided()
+		"h_decide":
+			return _decided()
+		"h_choice":
+			return not _t.only_start_village() or scene._mode == scene.Mode.BUILD
+		"h_place":
+			return not _t.only_start_village()
+		"h_site":
+			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
+		"h_ruin":
+			return not _t.repaired_ruins.is_empty()
+		"h_canteen":
+			return _has("canteen")
+		"h_owner":
+			return not _canteen().is_empty() and _t.has_owner(_canteen())
+		"s_speed":
+			return scene._speed_used
+		"s_fell":
+			return not _t.clear_orders.is_empty()
+		"s_idle":
+			return scene._tabs.active == "people"
+		"s_bed":
+			return _t.day >= 2
+		"s_pantry":
+			return _has("pantry")
+		"s_dorm":
+			return _has("dormitory")
+		"s_check":
+			return scene._tabs.active == "plan"
+	return false
+
+
+## 가벼운 안내가 뜨는 때 (1~3일)
+func _when(id: String) -> bool:
+	if _t.day > _t.rules.inspection_day:
+		return false
+	match id:
+		"s_speed":
+			return _t.day == 1 and _t.minute >= 180
+		"s_fell":
+			return _t.wood < 10
+		"s_idle":
+			return _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle")
+		"s_bed":
+			return scene._bell.visible
+		"s_pantry":
+			return _t.day >= 2 and _t.build_lock("pantry") == ""
+		"s_dorm":
+			return _t.day == _t.rules.inspection_day
+		"s_check":
+			return _t.day == _t.rules.inspection_day and _t.minute >= 360
+	return false
+
+
+# ── 고리 자리 ─────────────────────────────────────────
+
+## 이 단계의 고리 자리 (화면 좌표). 없으면 크기 0
+func _target_rect(id: String) -> Rect2:
+	match id:
+		"h_job":
+			return _node_rect("GateJobs")
+		"h_home":
+			return _node_rect("GateHome")
+		"h_decide":
+			var a: Rect2 = _node_rect("GateAccept")
+			var r: Rect2 = _node_rect("GateReject")
+			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
+		"h_choice":
+			return _node_rect("FirstChoice")
+		"h_site":
+			for b in _t.buildings:
+				if not b.get("start", false) and b.days_left > 0:
+					return _world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
+		"h_ruin":
+			if scene._selected_ruin != "":
+				return _node_rect("RepairButton")
+			for r: Dictionary in _t.map.ruins:
+				if r.building == "house" and not _t.repaired_ruins.has(r.id) and int(r.x) >= 0:
+					return _world_rect(Vector2(int(r.x), int(r.y)), Vector2(TerritoryLogic.building_data(r.building).size))
+		"h_canteen":
+			return _build_path("food", "canteen")
+		"h_owner":
+			var c: Dictionary = _canteen()
+			if c.is_empty():
+				return Rect2()
+			if scene._selected_uid == int(c.uid):
+				return _node_rect("OwnerSlot")
+			return _world_rect(Vector2(c.pos), Vector2(TerritoryLogic.building_data(c.id).size))
+		"s_speed":
+			return _node_rect("SpeedFast")
+		"s_fell":
+			return _node_rect("ToolButton_fell") if scene._tabs.active == "build" else _node_rect("Tab_build")
+		"s_idle":
+			return _node_rect("Tab_people")
+		"s_bed":
+			return _node_rect("BedButton")
+		"s_pantry":
+			return _build_path("food", "pantry")
+		"s_dorm":
+			return _build_path("house", "dormitory")
+		"s_check":
+			return _node_rect("Tab_plan")
+	return Rect2()
+
+
+## 건설 탭 → 칩 → 건물 줄 (고리가 세 번 움직임, C-028 5장). 짓기 도구를 쥐었으면 지도 (자리는 플레이어가)
+func _build_path(chip: String, building: String) -> Rect2:
+	if scene._mode == scene.Mode.BUILD and scene._build_id == building:
+		return Rect2()
+	var tabs: TerritoryTabs = scene._tabs
+	if tabs.active != "build":
+		return _node_rect("Tab_build")
+	if tabs.chip != chip:
+		return _node_rect("BuildChip_" + chip)
+	return _node_rect("BuildItem_" + building)
+
+
+## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)
+func _node_rect(node_name: String) -> Rect2:
+	var found: Control = find_target(node_name)
+	return found.get_global_rect() if found != null else Rect2()
+
+
+func find_target(node_name: String) -> Control:
+	for node in scene.find_children(node_name, "Control", true, false):
+		var c: Control = node
+		if c.is_visible_in_tree() and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+## 지도 칸 사각형 → 화면 좌표
+func _world_rect(cell: Vector2, size: Vector2) -> Rect2:
+	var grid: Control = scene._grid
+	var a: Vector2 = grid.global_position + grid.cell_to_screen(cell)
+	var b: Vector2 = grid.global_position + grid.cell_to_screen(cell + size)
+	return Rect2(a, b - a)

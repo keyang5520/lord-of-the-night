@@ -384,6 +384,8 @@ func seat_best(b: Dictionary) -> bool:
 	if kind == "" or free_seats(b) <= 0:
 		return false
 	var pool: Array[Dictionary] = seat_candidates(b).filter(func(p: Dictionary) -> bool: return p.job == "idle" and can_work_today(p))
+	if pool.is_empty() and kind == "owner":  # C-027: 주인 칸은 쉬는 사람이 없으면 칸 없이 일하던 사람 (건축 · 채집 · 덤불)을 데려옴 — 안내 고리가 막히지 않게
+		pool = seat_candidates(b).filter(func(p: Dictionary) -> bool: return int(p.work) == 0 and p.job in ["build", "gather", "food"] and can_work_today(p))
 	if pool.is_empty():
 		return false
 	return set_job(pool[0], kind, b.uid)

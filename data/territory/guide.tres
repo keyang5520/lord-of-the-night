@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="GuideTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/guide_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+steps = Array[Dictionary]([{"id": "h_gate", "strength": "hard", "text": "성문에 일자리를 찾는 사람들이 와 있습니다."}, {"id": "h_job", "strength": "hard", "text": "솜씨에 맞는 일에 불이 켜져 있습니다."}, {"id": "h_home", "strength": "hard", "text": "♥는 짝이 맞는 집입니다. 아시죠? 인간은 그렇게 늘어납니다."}, {"id": "h_decide", "strength": "hard", "text": "받든 돌려보내든 주인님 뜻입니다."}, {"id": "h_choice", "strength": "hard", "text": "무엇부터 하시겠습니까?"}, {"id": "h_place", "strength": "hard", "text": "자리는 주인님이 정하십시오. (빈 땅 아무 데나)"}, {"id": "h_site", "strength": "hard", "text": "보십시오. 인간은 망치질을 좋아합니다."}, {"id": "h_ruin", "strength": "hard", "text": "무너진 주거지입니다. 새로 짓는 것보다 쌉니다."}, {"id": "h_canteen", "strength": "hard", "text": "날생선을 먹으면 인간은 고장 납니다. 식당을 지으시죠."}, {"id": "h_owner", "strength": "hard", "text": "굽는 사람이 필요합니다."}, {"id": "s_speed", "strength": "soft", "text": "기다리기 지루하시면 시계 옆 두 겹 화살표(F)를 누르시죠."}, {"id": "s_fell", "strength": "soft", "text": "나무가 바닥입니다. 숲을 끌어서 한꺼번에 베게 하시죠."}, {"id": "s_idle", "strength": "soft", "text": "노는 인간이 있습니다."}, {"id": "s_bed", "strength": "soft", "text": "인간은 밤에 꺼 두셔야 합니다."}, {"id": "s_pantry", "strength": "soft", "text": "생선은 하루면 상합니다. 식재창고를 지으시죠."}, {"id": "s_dorm", "strength": "soft", "text": "오늘은 많이 재워야 합니다. 공동 숙소를 지으시죠."}, {"id": "s_check", "strength": "soft", "text": "여섯 칸, 마지막 점검입니다."}])

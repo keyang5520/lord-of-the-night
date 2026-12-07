@@ -80,7 +80,8 @@ func _run() -> void:
 	print("[오프닝 → 성문 면접]")
 	_check(box.visible and _has_text(box, "감찰관"), "1일 오프닝: 감찰 소식")
 	_check(_has_text(scene._todo_box, "제국 감찰 D-2") and _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 칸 맨 위에 감찰 체크리스트 (D-2 · 6칸)")
-	await _press(_find_button(box, "성문 면접"))
+	_check(_find_button(box, "예 — 안내") != null and _find_button(box, "아니요") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
+	await _press(_find_button(box, "아니요"))  # 안내 없이 → 성문 면접
 	_check(box.visible and _has_text(box, "성문 면접 · 1/4") and _find_button(box, "받기") != null, "면접 창: 1/4, 받기 · 돌려보내기")
 	var minute: float = scene._minute
 	await process_frame

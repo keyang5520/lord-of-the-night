@@ -40,6 +40,8 @@ var _box_from: Vector2i = Vector2i(-1, -1)
 var _hud: TerritoryHud
 ## 대분류 탭 · 왼쪽 패널 · 「지금 가장 급한 일」 (C-028)
 var _tabs: TerritoryTabs
+## 세바스의 안내 고리 (C-027 5장): 화면 맨 위 층
+var _guide: TerritoryGuide
 var _grid: GridView
 ## 오른쪽 아래 미니맵 (C-010, screens.md ⑧-1 ⑩)
 var _minimap: Minimap
@@ -180,7 +182,7 @@ func _process(delta: float) -> void:
 	if _hud == null:
 		return
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
-	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0:
+	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed
 		_run_hours()
 		_first_day_moments()
@@ -214,6 +216,12 @@ func _process(delta: float) -> void:
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
+
+
+## 안내 고리에 알림 (면접 카드의 일 · 집 고르기, C-027)
+func guide_note(kind: String) -> void:
+	if _guide != null:
+		_guide.note(kind)
 
 
 ## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
@@ -720,10 +728,34 @@ func _show_opening() -> void:
 		say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		say.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(say)
-	var go := Button.new()
-	go.text = "성문 면접 ▶ (오늘 지원자 %d명)" % _t.gate.applicant_count(_t.day)
-	go.pressed.connect(_show_gate)
-	_report_box.add_child(go)
+	# C-027 5장: 세바스의 안내를 받을지 (두 번째 새 게임부터는 「아니요」가 기본 — 앞에 놓고 강조)
+	var ask := Label.new()
+	ask.text = "세바스: 처음이시라면, 제가 옆에서 누를 곳을 짚어 드릴까요? (언제든 끌 수 있음)"
+	ask.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ask.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+	_report_box.add_child(ask)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	_report_box.add_child(row)
+	var again: bool = int(_pref("guide_games", 0)) > 0
+	var yes := Button.new()
+	yes.name = "GuideYes"
+	yes.text = "예 — 안내를 받으며 시작 ▶"
+	yes.pressed.connect(func() -> void:
+		_set_pref("guide_games", int(_pref("guide_games", 0)) + 1)
+		_guide.set_on(true)
+		_show_gate())
+	var no := Button.new()
+	no.name = "GuideNo"
+	no.text = "아니요 — 알아서 하겠소 ▶ (지원자 %d명)" % _t.gate.applicant_count(_t.day)
+	no.pressed.connect(func() -> void:
+		_set_pref("guide_games", int(_pref("guide_games", 0)) + 1)
+		_guide.set_on(false)
+		_show_gate())
+	for b: Button in ([no, yes] if again else [yes, no]):
+		row.add_child(b)
+	(no if again else yes).add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 	_report_box.visible = true
 
 
@@ -750,6 +782,7 @@ func _show_first_choice() -> void:
 	ask.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 	_report_box.add_child(ask)
 	var choices := HBoxContainer.new()
+	choices.name = "FirstChoice"
 	choices.add_theme_constant_override("separation", 8)
 	for pair: Array in [["garden", "텃밭 — 곡식 (먹이기)"], ["lumber_yard", "벌목장 — 나무 (짓기)"], ["fishing_hut", "낚시터 — 생선 (물가에만)"]]:
 		var id: String = pair[0]
@@ -1513,10 +1546,11 @@ func _hands_section(b: Dictionary) -> void:
 			slot.pressed.connect(func() -> void: _select_person(key))
 		else:
 			slot.text = "+"
+			slot.name = "OwnerSlot" if TerritoryLogic.building_data(b.id).slots_owner > 0 else "SeatSlot"
 			slot.disabled = _day_done
 			if b.uid == _flash_uid and not _day_done:
 				flashing.append(slot)
-			slot.tooltip_text = "빈 칸 — 누르면 쉬는 영지민 중 솜씨 맞는 사람을 앉힘"
+			slot.tooltip_text = "빈 칸 — 누르면 쉬는 영지민 중 솜씨 맞는 사람을 앉힘 (주인 칸은 없으면 칸 없이 일하던 사람)"
 			slot.pressed.connect(func() -> void:
 				if not book.seat_best(b):
 					_prompt.text = "앉힐 쉬는 영지민이 없어요. (영지민 상태창에서 일을 바꿀 수 있어요)"
@@ -1560,6 +1594,7 @@ func _ruin_view(ruin_id: String) -> void:
 	_side_label("수리하면 %s (%d×%d): %s" % [data.display_name, data.size.x, data.size.y, data.effect_text], 13)
 	var reason: String = _t.repair_block_reason(ruin_id)
 	var repair := Button.new()
+	repair.name = "RepairButton"
 	repair.text = "수리 — %s · 건축 영지민 %d초%s" % [TerritoryLogic.cost_text(r.repair_cost), _t.rules.repair_minutes, "
 (%s)" % reason if reason != "" else ""]
 	repair.disabled = reason != "" or _day_done
@@ -2477,6 +2512,12 @@ func _build_ui() -> void:
 	_bar.get_parent().get_parent().visible = false
 	_hud.crest.visible = false
 	_tabs.build_urgent(_ui_root)
+	var guide_layer := CanvasLayer.new()
+	guide_layer.layer = 10
+	add_child(guide_layer)
+	_guide = TerritoryGuide.new()
+	guide_layer.add_child(_guide)
+	_guide.setup(self)
 	# 오른쪽 아래 미니맵: UI 층 맨 아래 (선택 창이 위에 덮음)
 	_minimap = Minimap.new()
 	_minimap.scene = self

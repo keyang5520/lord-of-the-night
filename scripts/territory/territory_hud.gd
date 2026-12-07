@@ -756,6 +756,10 @@ func _menu_popup(box: VBoxContainer) -> void:
 		GoreRules.set_gore_on(on)
 		gore.text = "설정: 피 연출 %s" % ("켬" if on else "끔")
 		scene._grid.queue_redraw())
+	var guide := _popup_button(box, "세바스의 안내 고리: %s" % ("켬" if _t.guide_on else "끔"), func() -> void:
+		scene._guide.set_on(not _t.guide_on)
+		close_popup(), false, "다음에 누를 곳을 고리로 짚어 줌 (C-027)")
+	guide.name = "GuideToggle"
 	_popup_button(box, "타이틀로 나가기 (저장 안 함)", func() -> void:
 		scene._quit_to_menu())
 
