@@ -169,9 +169,11 @@ func build_top(parent: Container) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line1.add_child(spacer)
 	var group := ButtonGroup.new()
-	for speed in 3:
-		var button := _icon_button(["player-pause", "player-play", "player-track-next"][speed], ["일시정지 (Space)", "1배 (F: 1배 ↔ 2배)", "2배 (F)"][speed])
-		button.name = ["SpeedPause", "SpeedPlay", "SpeedFast"][speed]
+	for speed in 4:
+		var button := _icon_button(["player-pause", "player-play", "player-track-next", "player-track-next"][speed], ["일시정지 (Space)", "1배 (F: 1배 → 2배 → 3배)", "2배 (F)", "3배 (F)"][speed])
+		button.name = ["SpeedPause", "SpeedPlay", "SpeedFast", "SpeedFaster"][speed]
+		if speed == 3:
+			button.text = "3"
 		button.toggle_mode = true
 		button.button_group = group
 		button.pressed.connect(func() -> void: scene._set_speed(speed))

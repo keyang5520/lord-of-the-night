@@ -187,6 +187,12 @@ func _run() -> void:
 	_check(scene._minute == minute, "일시정지 중 시계 멈춤")
 	await _key(KEY_F)
 	_check(scene._speed == 2, "F → 2배")
+	await _key(KEY_F)
+	_check(scene._speed == 3, "F → 3배")
+	await _key(KEY_F)
+	_check(scene._speed == 1, "F → 다시 1배")
+	await _click(_rect(hud._speed_buttons[3]).get_center())
+	_check(scene._speed == 3 and hud._speed_buttons[3].button_pressed, "3배 버튼 클릭 → 3배")
 	await _click(_rect(hud._speed_buttons[0]).get_center())
 	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
 

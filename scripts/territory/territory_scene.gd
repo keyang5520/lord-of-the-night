@@ -491,13 +491,13 @@ func _input(event: InputEvent) -> void:
 		_set_speed(0 if _speed > 0 else 1)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("time_speed"):
-		_set_speed(2 if _speed != 2 else 1)
+		_set_speed({2: 3, 3: 1}.get(_speed, 2))  # F: 1배 → 2배 → 3배 → 1배 (일시정지면 2배)
 		get_viewport().set_input_as_handled()
 
 
 func _set_speed(speed: int) -> void:
 	_speed = speed
-	if speed == 2:
+	if speed >= 2:
 		_speed_used = true
 	_refresh()
 
