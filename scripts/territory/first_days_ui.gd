@@ -129,102 +129,67 @@ func show_gate(then: Callable) -> void:
 		_button(box, "영지로 ▶", func() -> void: then.call())
 		return
 	var a: Dictionary = list[0]
-	_label(box, "성문 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], 20)
+	_label(box, "성문 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# 세로 카드: 이름 (♂/♀ · 나이) → 얼굴 → 솜씨 (한 줄에 하나 ★) → 특성 (2026-12-08)
+	var holder := CenterContainer.new()
+	box.add_child(holder)
 	var card := PanelContainer.new()
+	card.name = "GateCard"
+	card.custom_minimum_size = Vector2(230, 0)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.1, 0.15)
 	style.border_color = {"suspicious": PURPLE, "companion": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
 	style.set_border_width_all(2 if a.kind != "normal" else 1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(10)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(12)
 	card.add_theme_stylebox_override("panel", style)
-	box.add_child(card)
+	holder.add_child(card)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 4)
 	card.add_child(inner)
-	if a.kind == "companion":
-		_label(inner, "%s — 동료" % a.title, 16, GOLD)
-		_label(inner, "「%s」" % a.quote)
-		_label(inner, "세바스(작게): %s" % a.whisper, 13, SEBAS)
-		_label(inner, a.tip, 12, GOLD)
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 16)
-		box.add_child(row)
-		_button(row, "함께한다 ▶", func() -> void: _accept(then, "", 0))
-		_button(row, "돌려보내기 (이틀 뒤 다시 옴)", func() -> void:
-			_said(gate.reject(0))
-			show_gate(then))
-		return
+	var tips: PackedStringArray = []
+	if a.kind == "suspicious":
+		tips.append("⚠ %s — %s" % [a.title, a.tip])
+	elif a.kind == "companion" and String(a.get("tip", "")) != "":
+		tips.append(String(a.tip))
+	if String(a.get("whisper", "")) != "":
+		tips.append("세바스(작게): %s" % a.whisper)
+	card.tooltip_text = "\n".join(tips)
 	var p: Dictionary = a.person
 	var table: ResidentTable = _t.book.table
-	if a.kind == "suspicious":
-		_label(inner, "⚠ %s — %s" % [a.title, a.tip], 12, PURPLE)
-	_label(inner, "%s · %s · %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.gender, "?"), table.ages.get(p.age, p.age)], 16)
-	for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
-		_label(inner, "♥ 함께: %s · %s · %s" % [member.name, ResidentBook.GENDER_TEXT.get(member.gender, "?"), table.ages.get(member.age, member.age)], 14, GOLD)
-	var skills: PackedStringArray = []
-	for key: String in p.skills:
-		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
-	_label(inner, "솜씨: %s   특성: %s (하나 더는 받은 뒤에)" % [" · ".join(skills), trait_name], 13)
-	if a.quote != "":
-		_label(inner, "「%s」" % a.quote)
-	if a.whisper != "":
-		_label(inner, "세바스(작게): %s" % a.whisper, 13, SEBAS)
-	# 일 · 집 고르기 (받기 전에)
-	var pick: Dictionary = {"job": gate.recommended_job(a), "home": gate.default_home(a)}
-	var job_row := HBoxContainer.new()
-	job_row.name = "GateJobs"
-	job_row.add_theme_constant_override("separation", 4)
-	box.add_child(job_row)
-	var job_title := Label.new()
-	job_title.text = "일:"
-	job_row.add_child(job_title)
-	var seat := Label.new()
-	seat.add_theme_font_size_override("font_size", 12)
-	seat.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	var group := ButtonGroup.new()
-	for kind: String in ResidentBook.JOBS:
-		var b := Button.new()
-		b.text = ResidentBook.JOB_TEXT[kind] + (" ✓" if kind == gate.recommended_job(a) else "")
-		b.toggle_mode = true
-		b.button_group = group
-		b.focus_mode = Control.FOCUS_NONE
-		b.button_pressed = kind == pick.job
-		b.tooltip_text = "추천 (솜씨에 맞음)" if kind == gate.recommended_job(a) else ""
-		b.pressed.connect(func() -> void:
-			pick.job = kind
-			seat.text = gate.seat_text(kind)
-			scene.guide_note("job"))
-		job_row.add_child(b)
-	seat.text = gate.seat_text(pick.job)
-	job_row.add_child(seat)
-	var home_row := HBoxContainer.new()
-	home_row.add_theme_constant_override("separation", 4)
-	box.add_child(home_row)
-	var home_title := Label.new()
-	home_title.text = "집:"
-	home_row.add_child(home_title)
-	var homes := OptionButton.new()
-	homes.name = "GateHome"
-	homes.focus_mode = Control.FOCUS_NONE
-	homes.custom_minimum_size = Vector2(320, 0)
-	var choices: Array[Dictionary] = gate.home_choices(a)
-	for c: Dictionary in choices:
-		homes.add_item(String(c.text), int(c.uid))
-	homes.add_item("집 없이 (노숙 — 피로가 덜 풀림)" if not choices.is_empty() else "빈 집이 없음 → 노숙 (집을 지으면 들어감)", 0)
-	homes.select(homes.get_item_index(int(pick.home)))
-	homes.item_selected.connect(func(index: int) -> void:
-		pick.home = homes.get_item_id(index)
-		scene.guide_note("home"))
-	homes.pressed.connect(func() -> void: scene.guide_note("home"))
-	home_row.add_child(homes)
+	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
+	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
+	var face := TextureRect.new()
+	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)))
+	face.custom_minimum_size = Vector2(96, 96)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inner.add_child(face)
+	if a.kind != "companion":
+		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
+		for key: String in p.skills:
+			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
+		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
+		_card_line(inner, "특성: %s" % trait_name, 14)
+		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
+			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+	if String(a.get("quote", "")) != "":  # 카드 아래 한마디 한 줄
+		_label(box, "「%s」" % a.quote, 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
 	box.add_child(buttons)
-	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void: _accept(then, String(pick.job), int(pick.home)))
+	if a.kind == "companion":
+		_button(buttons, "함께한다 ▶", func() -> void: _accept(then, "", 0))
+		_button(buttons, "돌려보내기 (이틀 뒤 다시 옴)", func() -> void:
+			_said(gate.reject(0))
+			show_gate(then))
+		return
+	# 일 · 집은 고르지 않음: 추천 일 · 추천 집 (♥ 먼저, 빈 침대, 없으면 노숙). 바꾸려면 영지민 상태창에서
+	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
+		_accept(then, gate.recommended_job(a), gate.default_home(a)))
 	yes.custom_minimum_size = Vector2(120, 34)
 	yes.name = "GateAccept"
 	var no: Button = _button(buttons, "돌려보내기", func() -> void:
@@ -244,6 +209,13 @@ func show_gate(then: Callable) -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")
 		show_gate(then))
+
+
+## 카드 안 가운데 줄
+func _card_line(box: Container, text: String, size: int, color: Color = Color.WHITE) -> Label:
+	var label: Label = _label(box, text, size, color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
 func _accept(then: Callable, job: String, home: int) -> void:

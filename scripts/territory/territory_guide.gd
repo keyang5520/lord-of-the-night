@@ -213,10 +213,6 @@ func _done(id: String) -> bool:
 	match id:
 		"h_gate":
 			return _t.gate.gate_day == _t.day
-		"h_job":
-			return _notes.has("job") or _decided()
-		"h_home":
-			return _notes.has("home") or _decided()
 		"h_decide":
 			return _decided()
 		"h_choice":
@@ -275,10 +271,6 @@ func _when(id: String) -> bool:
 ## 이 단계의 고리 자리 (화면 좌표). 없으면 크기 0
 func _target_rect(id: String) -> Rect2:
 	match id:
-		"h_job":
-			return _node_rect("GateJobs")
-		"h_home":
-			return _node_rect("GateHome")
 		"h_decide":
 			var a: Rect2 = _node_rect("GateAccept")
 			var r: Rect2 = _node_rect("GateReject")

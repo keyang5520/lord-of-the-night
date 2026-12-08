@@ -92,7 +92,7 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
-	_check(t.guide_on and guide.step.get("id", "") == "h_job" and guide.target.size != Vector2.ZERO, "예 → 면접 카드의 「일」 칸에 고리 (%s)" % guide.step.get("id", ""))
+	_check(t.guide_on and guide.step.get("id", "") == "h_decide" and guide.target.size != Vector2.ZERO, "예 → 면접 카드의 「받기」에 고리 (%s)" % guide.step.get("id", ""))
 	_check(guide._shades[0].visible, "꼭 따라가기: 화면이 어두워지고 고리 자리만 뚫림")
 	var minute: float = scene._minute
 	await process_frame
@@ -107,14 +107,6 @@ func _run() -> void:
 		if not seen.has(id):
 			seen.append(id)
 		match id:
-			"h_job":
-				var row: Control = guide.find_target("GateJobs")
-				var b: Button = row.get_child(1)  # 「일:」 다음 첫 일 버튼
-				await _click(b.global_position + b.size / 2.0)
-			"h_home":
-				var homes: OptionButton = guide.find_target("GateHome")
-				await _click(homes.global_position + homes.size / 2.0)
-				homes.get_popup().hide()
 			"h_decide":
 				var accept: Button = guide.find_target("GateAccept")
 				await _click(accept.global_position + accept.size / 2.0)
@@ -145,7 +137,7 @@ func _run() -> void:
 					scene._refresh()
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"9단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(["h_job", "h_home", "h_decide", "h_choice", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 첫 결정 · 집 · 식당 · 주인 단계를 차례로")
+	_check(["h_decide", "h_choice", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 첫 결정 · 집 · 식당 · 주인 단계를 차례로")
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 가벼운 안내: 나무가 바닥이면 건설 탭 → 벌목, 어둡게 안 함 · ✕ → 안내 끄기
 	print("[가벼운 안내 · 끄기]")
