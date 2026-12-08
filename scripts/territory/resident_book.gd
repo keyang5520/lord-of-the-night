@@ -120,7 +120,7 @@ func add_new(count: int, origin: String, race: String = "human") -> Array[Dictio
 	return list
 
 
-## 시작 영지민 (residents.md 1장): 손으로 쓴 2명 (한스·그레타, 사로잡은 짐꾼) + 그 위로는 무작위. 가족·친구·앙숙을 몇 쌍
+## 시작 영지민 (residents.md 1장): 손으로 쓴 2명 (한스·그레타, 마을에 남아 있던 부부) + 그 위로는 무작위. 가족·친구·앙숙을 몇 쌍
 func start_population(count: int) -> void:
 	for i in count:
 		var special: Dictionary = table.special[i] if i < table.special.size() else {}
@@ -1194,7 +1194,7 @@ func births() -> Array[String]:
 				continue
 			var mother: Dictionary = room[0] if room[0].gender == "f" else room[1]
 			var father: Dictionary = room[1] if room[0].gender == "f" else room[0]
-			var first: bool = String(mother.origin) == "prisoner" and String(father.origin) == "prisoner" and int(mother.id) <= 2 and int(father.id) <= 2 \
+			var first: bool = int(mother.id) <= 2 and int(father.id) <= 2 \
 				and not bool(mother.get("had_child", false))
 			if t.day - int(mother.get("birth_day", -99)) <= r.birth_rest_nights:  # 출산 쉼 3밤 (C-033)
 				continue

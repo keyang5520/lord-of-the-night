@@ -244,7 +244,7 @@ func _done(id: String) -> bool:
 		"s_dorm":
 			return _has("dormitory")
 		"s_check":
-			return scene._tabs.active == "plan"
+			return bool(scene._pref("todo_open", true))
 	return false
 
 
@@ -313,7 +313,7 @@ func _target_rect(id: String) -> Rect2:
 		"s_dorm":
 			return _build_path("house", "dormitory")
 		"s_check":
-			return _node_rect("Tab_plan")
+			return _node_rect("TodoPanel")
 	return Rect2()
 
 

@@ -10,7 +10,6 @@ const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
 	["people", "영지민", "users", "tab_people"],
 	["food", "먹거리", "meat", "tab_food"],
-	["plan", "계획", "clipboard-list", "tab_plan"],
 	["lord", "영주 집", "building-castle", "tab_lord"],
 	["companions", "동료", "sword", "tab_companions"],
 ]
@@ -410,24 +409,6 @@ func _build_static() -> void:
 		scene._overlays["mood"] = on
 		scene._grid.queue_redraw())
 	people_row.add_child(mood)
-	# 계획: 할 일 칸 (감찰 체크리스트 · 오늘 할 일) · 경고 묶음을 옮김 + 사건 기록 · 지침
-	for node: Control in [scene._todo_panel, scene._warn_box]:
-		node.get_parent().remove_child(node)
-		_pages.plan.add_child(node)
-	var plan_row := HBoxContainer.new()
-	_pages.plan.add_child(plan_row)
-	var log_all := Button.new()
-	log_all.text = "사건 기록 전체"
-	log_all.focus_mode = Control.FOCUS_NONE
-	log_all.pressed.connect(func() -> void: hud.toggle_popup("log", log_all, false, hud._log_popup))
-	plan_row.add_child(log_all)
-	var directive := Button.new()
-	directive.name = "DirectiveButton"
-	directive.text = "집사 지침"
-	directive.focus_mode = Control.FOCUS_NONE
-	directive.pressed.connect(func() -> void: hud.toggle_popup("directive", directive, false, hud._directive_popup))
-	plan_row.add_child(directive)
-	hud._tool_buttons["directive"] = directive
 
 
 ## 패널 높이 = 내용 높이 (화면의 70%까지, 넘치면 패널 안에서 스크롤)
@@ -463,6 +444,9 @@ func toggle(id: String) -> void:
 
 
 func open(id: String) -> void:
+	if id == "todo":  # 할 일은 탭이 아니라 오른쪽 위 상자 (2026-12-08): 펼침
+		scene.open_todos()
+		return
 	if active != id:
 		toggle(id)
 
@@ -528,8 +512,6 @@ func refresh() -> void:
 			hud._popup_button(dyn, "영주 · 동료 장비 창", func() -> void: scene._open_view("companions"))
 		"companions":
 			_fill_companions(dyn)
-		"plan":
-			_fill_plan(dyn)
 		"people":
 			_fill_crushes(dyn)
 		"library":
@@ -552,14 +534,6 @@ func _badge(id: String) -> String:
 			if _t.food < ceili(people * 0.5):
 				return "!!"
 			return "!" if _t.food < people else ""
-		"plan":
-			if _t.first_days and _t.day <= _t.rules.inspection_day and _t.secret.inspection.is_empty():  # C-030: 예비 점검 n/5
-				var list: Array[Dictionary] = _t.secret.checklist()
-				return "점검 %d/%d" % [list.filter(func(r: Dictionary) -> bool: return r.ok).size(), list.size()]
-			if _t.audit.days_left() >= 0 and _t.day > _t.rules.inspection_day:
-				return "감찰 D-%d" % _t.audit.days_left()
-			var left: int = _t.todos_left()
-			return "(%d)" % left if left > 0 else ""
 		"lord":
 			return "장날" if _t.castle.is_market_day() and lock_reason(id) == "" else ""
 	return ""
@@ -667,12 +641,6 @@ func _fill_library(box: VBoxContainer) -> void:
 
 
 ## 계획: 맨 위에 최근 사건 3줄 (할 일 칸 · 경고 묶음은 옮겨 온 그대로 아래에)
-func _fill_plan(box: VBoxContainer) -> void:
-	var events: Array = scene._events
-	for line: String in events.slice(maxi(events.size() - 3, 0)):
-		hud._popup_line(box, line, hud.DIM)
-
-
 # ── 「지금 가장 급한 일」 ─────────────────────────────
 
 ## 가장 급한 것 하나 + 나머지 수 (C-028 3장 순서). 없으면 {}
@@ -695,7 +663,7 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "people", "filter": "homeless"})
 	for todo: Dictionary in _t.todos_today():
 		if not _t.todos_done.has(todo.id):
-			list.append({"text": "할 일: %s" % todo.text, "tab": "plan"})
+			list.append({"text": "할 일: %s" % todo.text, "tab": "todo"})
 			break
 	return list
 

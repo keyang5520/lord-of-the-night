@@ -80,7 +80,7 @@ func _run() -> void:
 	await process_frame
 	print("[오프닝 → 성문 면접]")
 	_check(box.visible and _has_text(box, "감찰관"), "1일 오프닝: 감찰 소식")
-	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "계획 탭 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
+	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 상자 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
 	_check(_find_button(box, "예 — 안내") != null and _find_button(box, "아니요") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(box, "아니요"))  # 안내 없이 → 성문 면접
 	var total: int = t.gate.total_today
@@ -124,9 +124,8 @@ func _run() -> void:
 	t.day = 4
 	scene._refresh()
 	await process_frame
-	_check(_has_text(scene._todo_box, "제국 감찰 D-3") and _find_button(scene._todo_box, "제국 세금 납부") != null, "4일: 계획 탭에 장부 (D-3) · 세금 납부")
+	_check(_has_text(scene._todo_box, "제국 감찰 D-3") and _find_button(scene._todo_box, "제국 세금 납부") != null, "4일: 할 일 상자에 장부 (D-3) · 세금 납부")
 	t.gold = 999
-	scene._tabs.open("plan")
 	scene._refresh()
 	await process_frame
 	await _press(_find_button(scene._todo_box, "제국 세금 납부"))

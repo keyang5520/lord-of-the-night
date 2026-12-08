@@ -468,7 +468,6 @@ func _refresh_tools() -> void:
 		button.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
 		button.disabled = scene._day_done
 		button.set_pressed_no_signal(popup_key == "group:" + g.id)
-	(_tool_buttons.directive as Button).text = "지침" if _t.directive != "" else "지침!"
 
 
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
@@ -679,6 +678,14 @@ func _menu_popup(box: VBoxContainer) -> void:
 		scene._guide.set_on(not _t.guide_on)
 		close_popup(), false, "다음에 누를 곳을 고리로 짚어 줌 (C-027)")
 	guide.name = "GuideToggle"
+	var anchor: Control = _popup_anchor  # ≡ 버튼
+	_popup_button(box, "사건 기록 전체", func() -> void:
+		close_popup()
+		toggle_popup.call_deferred("log", anchor, false, _log_popup))
+	var directive := _popup_button(box, "집사 지침%s" % (" — 아직 안 정함!" if _t.directive == "" and _t.feature_lock() == "" else ""), func() -> void:
+		close_popup()
+		toggle_popup.call_deferred("directive", anchor, false, _directive_popup))
+	directive.name = "DirectiveButton"
 	_popup_button(box, "서재 (영주의 일기 · 책장)", func() -> void:
 		close_popup()
 		scene._tabs.open("library"))

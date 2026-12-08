@@ -189,6 +189,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _hud == null:
 		return
+	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
@@ -261,10 +262,10 @@ func guide_note(kind: String) -> void:
 
 ## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
 func _first_day_moments() -> void:
-	# C-028 ⑥: 감찰 날 12시부터는 감찰 체크리스트가 있는 계획 탭을 열어 둠 (다른 탭을 안 보고 있을 때, 한 번)
-	if _t.first_days and _t.day == _t.rules.inspection_day and _t.minute >= 360 and _tabs.active == "" and not _checklist_pinned:
+	# C-028 ⑥: 감찰 날 12시부터는 감찰 체크리스트가 있는 할 일 상자를 펼쳐 둠 (한 번)
+	if _t.first_days and _t.day == _t.rules.inspection_day and _t.minute >= 360 and not _checklist_pinned:
 		_checklist_pinned = true
-		_tabs.open("plan")
+		open_todos()
 	if not _report_box.visible and bool(_t.audit.result.get("done", false)) and not _grade_shown and int(_t.audit.result.day) + 1 == _t.day:
 		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
 		_first_ui.show_grade()
@@ -478,7 +479,12 @@ func _input(event: InputEvent) -> void:
 		_grid.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, _grid.size / 2.0)
 		get_viewport().set_input_as_handled()
 		return
-	for i in TerritoryTabs.TABS.size():  # C-028: 1~6 대분류 탭
+	if event.is_action_pressed("tab_plan") and not _report_box.visible:  # 4: 할 일 상자 접기 · 펼치기 (예전 계획 탭 자리)
+		_set_pref("todo_open", not _pref("todo_open", true))
+		_refresh_todos()
+		get_viewport().set_input_as_handled()
+		return
+	for i in TerritoryTabs.TABS.size():  # C-028: 1~6 대분류 탭 (4는 할 일)
 		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
 			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
 			get_viewport().set_input_as_handled()
@@ -1153,6 +1159,8 @@ func _fit_select_panel() -> void:
 	var root: Control = _middle.get_parent()
 	var overhead: float = _select_panel.get_combined_minimum_size().y - _select_scroll.custom_minimum_size.y
 	var used: float = root.get_child(0).size.y + root.get_child(root.get_child_count() - 1).size.y + 16.0 + 6.0 * 2.0 + overhead + 4.0
+	if _todo_panel.visible:  # 할 일 상자가 선택 창 위에 있음
+		used += _todo_panel.size.y + 6.0
 	var room: float = get_viewport_rect().size.y - used
 	_select_scroll.custom_minimum_size.y = maxf(minf(h, minf(get_viewport_rect().size.y * 0.7, room)), 60.0)
 
@@ -1228,12 +1236,29 @@ func _focus_building(uid: int) -> void:
 
 
 ## 세바스의 할 일 3개 (0~4일) + 집사 지침 버튼
+## 할 일 제목 옆 (예전 계획 탭 배지): 예비 점검 n/5 · 감찰 D-n · 남은 할 일 수
+func todo_badge() -> String:
+	if _t.first_days and _t.day <= _t.rules.inspection_day and _t.secret.inspection.is_empty():  # C-030: 예비 점검 n/5
+		var list: Array[Dictionary] = _t.secret.checklist()
+		return "점검 %d/%d" % [list.filter(func(r: Dictionary) -> bool: return r.ok).size(), list.size()]
+	if _t.audit.days_left() >= 0 and _t.day > _t.rules.inspection_day:
+		return "감찰 D-%d" % _t.audit.days_left()
+	var left: int = _t.todos_left()
+	return "(%d)" % left if left > 0 else ""
+
+
+## 할 일 상자 펼치기 (급한 일 「할 일: …」 · 감찰 날 · 4 키)
+func open_todos() -> void:
+	_set_pref("todo_open", true)
+	_refresh_todos()
+
+
 func _refresh_todos() -> void:
 	for child in _todo_box.get_children():
 		child.queue_free()
 	var open: bool = _pref("todo_open", true)
 	var left: int = _t.todos_left()
-	_todo_toggle.text = "%s 오늘 할 일 · 목표%s" % ["▾" if open else "▸", " (%d)" % left if left > 0 and not _day_done else ""]
+	_todo_toggle.text = "%s 할 일%s" % ["▾" if open else "▸", "  " + todo_badge() if todo_badge() != "" and not _day_done else ""]
 	_todo_box.visible = open
 	if _first_ui != null and not _day_done:  # 감찰 체크리스트 (처음 3일, day-play.md 12-1)
 		_first_ui.add_checklist(_todo_box)
@@ -2529,8 +2554,8 @@ func _build_ui() -> void:
 	left.add_theme_constant_override("separation", 6)
 	left_clip.add_child(left)
 	_todo_panel = overlay_panel()
-	_todo_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	left.add_child(_todo_panel)
+	_todo_panel.name = "TodoPanel"
+	_todo_panel.size_flags_horizontal = Control.SIZE_SHRINK_END  # 오른쪽 위 시계 아래 (2026-12-08, 예전 계획 탭)
 	var todo_inner := VBoxContainer.new()
 	todo_inner.custom_minimum_size = Vector2(304, 0)
 	_todo_panel.add_child(todo_inner)
@@ -2550,15 +2575,24 @@ func _build_ui() -> void:
 	_warn_box = VBoxContainer.new()
 	_warn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warn_box.add_theme_constant_override("separation", 3)
+	_warn_box.visible = false  # 경고 묶음은 화면에 안 보임 (2026-12-08: 「지금 가장 급한 일」 한 줄로), 바로 가기 계산용으로만 둠
 	left.add_child(_warn_box)
 	var gap := Control.new()
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_child(gap)
+	# 오른쪽 줄: 할 일 (위) · 선택 창 (아래)
+	var right := VBoxContainer.new()
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_theme_constant_override("separation", 6)
+	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	middle.add_child(right)
+	right.add_child(_todo_panel)
 	_select_panel = overlay_panel()
 	_select_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_select_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_select_panel.visible = false
-	middle.add_child(_select_panel)
+	right.add_child(_select_panel)
 	var select_inner := VBoxContainer.new()
 	_select_panel.add_child(select_inner)
 	var close := Button.new()

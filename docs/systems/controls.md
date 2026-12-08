@@ -109,5 +109,5 @@
 
 | 키 | 액션 | 하는 일 |
 | --- | --- | --- |
-| 1 ~ 6 | `tab_build` · `tab_people` · `tab_food` · `tab_plan` · `tab_lord` · `tab_companions` | 건설 · 영지민 · 먹거리 · 계획 · 영주 집 · 동료 탭 열기 (같은 키 = 닫기) |
+| 1 ~ 6 | `tab_build` · `tab_people` · `tab_food` · `tab_plan` · `tab_lord` · `tab_companions` | 건설 · 영지민 · 먹거리 탭 열기 · **4 = 오른쪽 할 일 상자 접기 · 펼치기** · 영주 집 · 동료 탭 열기 (같은 키 = 닫기) |
 | Esc | `ui_cancel` | 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기 |

@@ -1194,8 +1194,8 @@ func _test_residents() -> void:
 	var start := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
 	var first: Array[Dictionary] = start.book.people
 	_check(first.size() == 5 and first[0].name == "한스" and first[1].name == "그레타", "시작 영지민 5명: 한스 · 그레타 + 3명 (C-022)")
-	_check(first.slice(0, 2).all(func(p: Dictionary) -> bool: return p.origin == "prisoner") and first.all(func(p: Dictionary) -> bool: return p.skills.size() == 1 and p.skills.values()[0] == 1),
-		"한스 · 그레타는 사로잡은 짐꾼 (포로 출신), 5명 모두 솜씨 ★1 하나")
+	_check(first.slice(0, 2).all(func(p: Dictionary) -> bool: return p.origin == "native") and first.all(func(p: Dictionary) -> bool: return p.skills.size() == 1 and p.skills.values()[0] == 1),
+		"한스 · 그레타는 마을에 남아 있던 사람 (원래 주민), 5명 모두 솜씨 ★1 하나")
 	var rules: TerritoryRules = _rules2()
 	rules.start_residents = 14  # 아래는 영지민이 많을 때를 봄
 	rules.start_village = []  # 집 없는 경우를 봄 (시작 움막은 _test_start)

@@ -144,8 +144,18 @@ func _run() -> void:
 	var top_row: Control = hud.res_strip.get_parent().get_parent()
 	_check(not bar.is_visible_in_tree() and not hud.crest.visible and not tabs.panel.visible, "아래 도구 바 · 영주 집 문장 없음, 탭 패널은 닫혀 있음 (C-028)")
 	_check(_rect(top_row).end.x <= 1152 and _rect(tabs.tab_buttons.lord).end.x <= 1152, "위 줄(자원 · 시간)과 탭 줄이 화면 안")
-	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.people.visible and tabs.tab_buttons.food.visible and tabs.tab_buttons.plan.visible and tabs.tab_buttons.lord.visible
-		and not tabs.tab_buttons.companions.visible, "탭: 건설 · 영지민 · 먹거리 · 계획 · 영주 집 (동료 탭은 동료가 생기면)")
+	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.people.visible and tabs.tab_buttons.food.visible and not tabs.tab_buttons.has("plan") and tabs.tab_buttons.lord.visible
+		and not tabs.tab_buttons.companions.visible, "탭: 건설 · 영지민 · 먹거리 · 영주 집 (계획 탭 없음, 동료 탭은 동료가 생기면)")
+	var todo_r: Rect2 = _rect(scene._todo_panel)
+	_check(scene._todo_panel.is_visible_in_tree() and todo_r.end.x >= 1100.0 and todo_r.position.y >= _rect(hud._day_label).end.y and scene._todo_box.visible,
+		"할 일은 오른쪽 위 시계 아래, 늘 펼쳐 있음 (%s)" % todo_r)
+	await _key(KEY_4)
+	_check(not scene._todo_box.visible, "4 → 할 일 접힘")
+	await _press(scene._todo_toggle)
+	_check(scene._todo_box.visible, "할 일 제목 누름 → 다시 펼침")
+	await _press(scene.find_child("MenuButton", true, false))
+	_check(hud.popup.visible and _find_button(hud.popup, "사건 기록 전체") != null and _find_button(hud.popup, "집사 지침") != null, "≡ 메뉴에 사건 기록 전체 · 집사 지침")
+	hud.close_popup()
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
