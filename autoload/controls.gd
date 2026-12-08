@@ -34,6 +34,8 @@ const DEFAULTS: Dictionary = {
 	"tab_plan": [KEY_4],
 	"tab_lord": [KEY_5],
 	"tab_companions": [KEY_6],
+	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
+	"storage_overlay": [KEY_TAB],
 }
 
 

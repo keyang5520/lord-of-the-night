@@ -707,6 +707,11 @@ func _menu_popup(box: VBoxContainer) -> void:
 	_popup_button(box, "서재 (영주의 일기 · 책장)", func() -> void:
 		close_popup()
 		scene._tabs.open("library"))
+	var storage := _popup_button(box, "Tab 저장소 현황: %s" % ("토글 (한 번 눌러 켜고 끔)" if bool(scene._pref("storage_toggle", false)) else "누르는 동안"), func() -> void:
+		scene._set_pref("storage_toggle", not bool(scene._pref("storage_toggle", false)))
+		scene._storage_on = false
+		close_popup(), false, "Tab: 창고마다 무엇이 얼마나 있는지 지도 위에 (C-042)")
+	storage.name = "StorageToggle"
 	_popup_button(box, "타이틀로 나가기 (저장 안 함)", func() -> void:
 		scene._quit_to_menu())
 

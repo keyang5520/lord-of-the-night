@@ -94,6 +94,13 @@ var _side_view: String = ""
 var _resident_sort: String = "mood"
 ## 예전 영지민 패널 (3줄 · 일 현황): 영지민 명단 맨 위에 붙였다 뗐다 함 (창을 다시 그려도 안 버림)
 var _people_box: Control
+## Tab 저장소 오버레이 (C-042): 토글 모드에서 켜져 있나
+var _storage_on: bool = false
+
+
+## 저장소 현황 오버레이를 그리나: 기본은 Tab을 누르는 동안, ≡ 설정 「토글」이면 한 번 눌러 켜고 끔
+func storage_overlay_on() -> bool:
+	return _storage_on if bool(_pref("storage_toggle", false)) else Input.is_action_pressed("storage_overlay")
 
 
 func _exit_tree() -> void:
@@ -489,6 +496,12 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("tab_plan") and not _report_box.visible:  # 4: 할 일 상자 접기 · 펼치기 (예전 계획 탭 자리)
 		_set_pref("todo_open", not _pref("todo_open", true))
 		_refresh_todos()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action("storage_overlay") and not event.is_echo():  # C-042: Tab 저장소 현황
+		if event.is_pressed() and bool(_pref("storage_toggle", false)):
+			_storage_on = not _storage_on
+		_grid.queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("tab_people") and not _report_box.visible:  # 2: 영지민 명단 (자원 바 사람 칸과 같음)
@@ -3448,6 +3461,8 @@ class GridView extends Control:
 			if not r.is_empty():
 				draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(TerritoryLogic.building_data(r.building).size)), gold, false, 3.0)
 		_draw_range_overlays(t)
+		if scene.storage_overlay_on():
+			_draw_storage_overlay(t)
 		# 5. 지을 자리 미리 보기: 바닥 (초록·빨강) + 반투명 건물
 		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
 			var data: BuildingData = TerritoryLogic.building_data(scene._build_id)
@@ -3534,6 +3549,48 @@ class GridView extends Control:
 				rect = cell_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
 			draw_rect(rect, Color(color, 0.4))
 			draw_string(ThemeDB.fallback_font, rect.position + Vector2(3, rect.size.y - 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+	## Tab 저장소 현황 (C-042): 보관 건물마다 「아이콘 12/40」 한 줄씩, 생산 건물은 「출고 3/5」. 꽉 차면 주황, 비면 흐리게
+	func _draw_storage_overlay(t: TerritoryLogic) -> void:
+		var lg: Logistics = t.logistics
+		var font: Font = ThemeDB.fallback_font
+		for b in t.buildings:
+			if b.days_left != 0:
+				continue
+			var data: BuildingData = TerritoryLogic.building_data(b.id)
+			var lines: Array[Array] = []  # [아이콘 id, 글, 색]
+			for res: String in data.storage.keys():
+				if not Logistics.STORED.has(res):
+					continue
+				var have: int = lg.store_amount(b.uid, res)
+				var cap: int = lg.store_cap(b.uid, res)
+				if have == 0:
+					continue  # 빈 종류는 안 보임 (창고는 11종이라 길어짐)
+				lines.append([res, "%s %d/%d" % [TerritoryLogic.resource_name(res), have, cap], Color(1.0, 0.65, 0.3) if have >= cap else (Color(1, 1, 1, 0.45) if have == 0 else Color.WHITE)])
+			if b.id == "canteen":
+				var dish_cap: int = data.storage_cap("dish", int(b.get("level", 1)))
+				var dish_n: int = t.kitchen.store_total(int(b.uid))
+				lines.append(["food", "음식 %d/%d" % [dish_n, dish_cap], Color(1.0, 0.65, 0.3) if dish_n >= dish_cap else Color.WHITE])
+			if lines.is_empty() and data.storage.keys().any(func(r: String) -> bool: return Logistics.STORED.has(r)):
+				lines.append(["", "비어 있음", Color(1, 1, 1, 0.45)])
+			var out_res: String = lg.produce_res(b)
+			if out_res != "":
+				lines.append([out_res, "출고 %d/%d" % [lg.output_total(b), t.rules.output_slots], Color(1.0, 0.65, 0.3) if lg.output_total(b) >= t.rules.output_slots else Color.WHITE])
+			if lines.is_empty():
+				continue
+			var top: Vector2 = cell_to_screen(Vector2(b.pos) + Vector2(float(data.size.x) / 2.0, 0.0))
+			var w: float = 0.0
+			for line: Array in lines:
+				w = maxf(w, font.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+			var box := Rect2(top - Vector2((w + 24.0) / 2.0, 16.0 * lines.size() + 8.0), Vector2(w + 24.0, 16.0 * lines.size() + 4.0))
+			draw_rect(box, Color(0.06, 0.05, 0.08, 0.85))
+			draw_rect(box, Color(0.85, 0.7, 0.35, 0.8), false, 1.0)
+			for i in lines.size():
+				var y: float = box.position.y + 2.0 + 16.0 * i
+				var tex: Texture2D = PixelArt.icon(String(lines[i][0])) if String(lines[i][0]) != "" else null
+				if tex != null:
+					draw_texture_rect(tex, Rect2(box.position.x + 3.0, y, 14.0, 14.0), false)
+				draw_string(font, Vector2(box.position.x + 20.0, y + 12.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lines[i][2])
 
 	## 반경 효과가 있는 건물: [반경(칸), 색] (없으면 []). 뱀파이어 건물은 aura_radius, 기분 + 초록 / − 빨강 (C-011)
 	static func radius_info(t: TerritoryLogic, id: String) -> Array:

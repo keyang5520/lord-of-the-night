@@ -309,6 +309,21 @@ func _run() -> void:
 		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
 	_check(hud._cells.food.panel.tooltip_text.begins_with("음식 %d인분\n" % scene._t.food) and hud._cells.food.panel.tooltip_text.contains(scene._t.kitchen.dish_name("sebas_bread")),
 		"음식 툴팁: 인분 + 종류별 한 줄씩 (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
+	# Tab 저장소 현황 (C-042): 누르는 동안 / ≡ 설정에서 토글
+	await _key(KEY_TAB)
+	_check(not scene.storage_overlay_on(), "Tab을 떼면 오버레이 꺼짐 (누르는 동안만)")
+	Input.action_press("storage_overlay")
+	scene._grid.queue_redraw()
+	await process_frame
+	_check(scene.storage_overlay_on(), "Tab을 누르는 동안 저장소 현황 오버레이")
+	Input.action_release("storage_overlay")
+	scene._set_pref("storage_toggle", true)
+	await _key(KEY_TAB)
+	await process_frame
+	_check(scene.storage_overlay_on(), "토글 설정: Tab 한 번 → 켜짐")
+	await _key(KEY_TAB)
+	_check(not scene.storage_overlay_on(), "토글 설정: Tab 다시 → 꺼짐")
+	scene._set_pref("storage_toggle", false)
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	_check(scene._castle_selected and scene._side.get_child_count() > 0 and _find_button(scene._side, "지하 감옥") != null and _find_button(scene._side, "영주 · 동료 장비 창") != null, "영주 집 클릭 → 영주 집 창 (지하 감옥 · 장비 창 …)")
 	await _press(_find_button(scene._side, "지하 감옥"))
