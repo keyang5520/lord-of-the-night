@@ -149,10 +149,15 @@ func _run() -> void:
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
 	_check(_rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "② 자원 | ③ 시간 순서")
 	await _press(tabs.tab_buttons.build)
-	_check(tabs.active == "build" and tabs.panel.visible and _rect(tabs.panel).end.y <= 648, "「건설」 탭 → 왼쪽 패널 (%s)" % _rect(tabs.panel))
-	_check(hud._tool_buttons.fell.icon != null and hud._tool_buttons.fell.is_visible_in_tree(), "건설 패널에 도구 줄 (벌목 · 채석 · 철거 · 채집 구역)")
+	var dock_r: Rect2 = _rect(tabs.dock)
+	var card_r: Rect2 = _rect(tabs.build_panel)
+	_check(tabs.active == "build" and tabs.build_panel.visible and not tabs.panel.visible and card_r.end.y <= dock_r.position.y and dock_r.end.y <= 648
+		and absf(dock_r.get_center().x - 576.0) < 2.0, "아래 가운데 「건설」 → 아이콘 줄 위에 카드 창 (카드 %s, 줄 %s)" % [card_r, dock_r])
+	_check(hud._tool_buttons.fell.icon != null and hud._tool_buttons.fell.text == "" and hud._tool_buttons.fell.get_parent() == tabs.dock, "벌목 · 채석 · 철거 · 채집 구역 · 도로는 아래 둥근 아이콘 (글자 없이)")
+	var urgent_r: Rect2 = _rect(tabs.urgent)
+	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
 	await _press(tabs.tab_buttons.build)
-	_check(tabs.active == "" and not tabs.panel.visible, "같은 탭 → 닫힘")
+	_check(tabs.active == "" and not tabs.build_panel.visible and tabs.dock.visible, "건설 다시 → 카드 창 닫힘 (아이콘 줄은 그대로)")
 	await _key(KEY_2)
 	_check(tabs.active == "people", "2 → 영지민 탭")
 	await _key(KEY_ESCAPE)
@@ -302,10 +307,10 @@ func _run() -> void:
 	await _press(tabs.tab_buttons.build)
 	await _press(tabs.chip_buttons.house)
 	await process_frame
-	var house_button: Button = _find_button(tabs.panel, "오두막")
-	_check(house_button != null and house_button.name == "BuildItem_house", "건설 → 「집」 칩 → 오두막 줄 (한 줄 쓸모 · 비용)")
+	var house_button: Button = _find_button(tabs.build_panel, "오두막")
+	_check(house_button != null and house_button.name == "BuildItem_house" and house_button.icon != null and house_button.size.x < 120.0, "건설 → 「집」 칩 → 오두막 카드 (그림 + 이름)")
 	await _press(house_button)
-	_check(scene._mode == 1 and scene._build_id == "house" and tabs.panel.visible, "「오두막」 → 짓기 모드 (패널은 열린 채)")
+	_check(scene._mode == 1 and scene._build_id == "house" and tabs.build_panel.visible, "「오두막」 → 짓기 모드 (카드 창은 열린 채)")
 	tabs.toggle("")  # 아래 칸 클릭이 패널에 안 가리게
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]

@@ -393,7 +393,7 @@ func _update_prompt(delta: float) -> void:
 	if _prompt_panel.visible:
 		var size: Vector2 = _prompt_panel.get_combined_minimum_size()
 		var view: Vector2 = get_viewport_rect().size  # C-028: 아래 가운데 「가장 급한 일」 자리에 잠깐 대신 뜸
-		_prompt_panel.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - 10.0)
+		_prompt_panel.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - _tabs.bottom_space())
 		_prompt_panel.size = size
 
 
@@ -672,7 +672,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 					"H", "M":
 						_prompt.text = "약초밭·버섯 동굴은 「채집 구역」으로 정하면 채집 영지민이 매일 캐 와요."
 					_:
-						_prompt.text = "빈 땅이에요. 왼쪽 위 「건설」 탭(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
+						_prompt.text = "빈 땅이에요. 아래 가운데 「건설」(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
 
 
@@ -2582,6 +2582,8 @@ func _build_ui() -> void:
 	_bar.get_parent().get_parent().visible = false
 	_hud.crest.visible = false
 	_tabs.build_urgent(_ui_root)
+	_tabs.build_dock(_ui_root)  # 아래 가운데: 둥근 아이콘 줄 + 건설 카드 창 (2026-12-08)
+	_tabs.refresh()
 	var guide_layer := CanvasLayer.new()
 	guide_layer.layer = 10
 	add_child(guide_layer)

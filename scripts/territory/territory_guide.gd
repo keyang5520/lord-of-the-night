@@ -303,7 +303,7 @@ func _target_rect(id: String) -> Rect2:
 		"s_speed":
 			return _node_rect("SpeedFast")
 		"s_fell":
-			return _node_rect("ToolButton_fell") if scene._tabs.active == "build" else _node_rect("Tab_build")
+			return _node_rect("ToolButton_fell")  # 아래 둥근 아이콘 줄에 늘 있음
 		"s_idle":
 			return _node_rect("Tab_people")
 		"s_bed":
