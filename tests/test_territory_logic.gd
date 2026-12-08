@@ -10,6 +10,7 @@ func _init() -> void:
 	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
 	_run("C-039: 근무 시간", _test_work_hours)
 	_run("C-040: 도로", _test_roads)
+	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -149,7 +150,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 19, "1단계에 지을 수 있는 건물 19종 (C-022 · C-024 · C-030 화단, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 23, "1단계에 지을 수 있는 건물 23종 (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
@@ -2944,6 +2945,53 @@ func _test_roads() -> void:
 	_check(copy.is_road(Vector2i(0, 8)) and copy.roads.size() == 5, "저장되고 불러와짐")
 	_rich(t)
 	_check(t.place("hovel", Vector2i(3, 8)) and not t.is_road(Vector2i(3, 8)) and t.is_road(Vector2i(5, 8)), "도로 위에 지을 수 있고, 지으면 그 밑 도로만 없어짐")
+
+
+## C-044: 건설 칩 · 장식 겹침 +6 · 영주의 동상 · 약초방 · 목욕탕 · 선술집
+func _test_welfare() -> void:
+	var ids: Array = TerritoryTabs.CHIPS.map(func(c: Array) -> String: return String(c[0]))
+	_check(ids.has("welfare") and ids.has("decor") and ids.has("monument") and (TerritoryTabs.CHIPS[2][2] as Array).has("mine"), "건설 칩: 복지 · 장식 · 기념물 (재료에 광산)")
+	_check(TerritoryLogic.building_data("hospital").category == "welfare" and TerritoryLogic.building_data("flowerbed").category == "decor" and TerritoryLogic.building_data("plaza").category == "decor", "병원 → 복지 · 화단 · 광장 → 장식")
+	var t := _flat()
+	_rich(t)
+	_plain(t)
+	var home: Dictionary = _put_building(t, "dormitory", Vector2i(1, 1))
+	var p: Dictionary = t.book.people.filter(func(x: Dictionary) -> bool: return int(x.home) == int(home.uid))[0]
+	var base: int = t.book.mood(p)
+	_put_building(t, "streetlamp", Vector2i(4, 1))
+	_put_building(t, "statue", Vector2i(4, 2))
+	_check(t.book.mood(p) == base + 4, "가로등 +1 · 조각상 +3 (%d → %d)" % [base, t.book.mood(p)])
+	_put_building(t, "statue", Vector2i(4, 3))
+	_put_building(t, "flowerbed", Vector2i(5, 1))
+	var decor: Array = t.book.mood_reasons(p).filter(func(r: Dictionary) -> bool: return String(r.text).contains("조각상이 보임"))
+	_check(decor.size() == 1 and int(decor[0].value) == 6 and t.book.mood(p) == base + 6, "장식은 겹치면 더하되 최대 +6 (1 + 3 + 3 + 2 → 6)")
+	t.secret.add(30)
+	var sus: int = t.suspicion
+	var statue: Dictionary = _put_building(t, "lord_statue", Vector2i(14, 14))
+	var report: Array[String] = []
+	t.secret.on_built(statue, report)
+	t.secret.on_built(statue, report)
+	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 14, "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8")
+	t.stage = 2
+	_check(t.place_block_reason("lord_statue", Vector2i(14, 1)).contains("1채만"), "동상은 1채만")
+	# 약초방: 주인이 있어야
+	var herb: Dictionary = _put_building(t, "herb_hut", Vector2i(1, 14))
+	_check(not t.herb_staffed() and t.book.seat_best(herb) and t.herb_staffed(), "약초방은 주인(약초사)이 앉아야 배탈 반")
+	# 목욕탕: 피로 높은 순 · 피로 −15 · 그날 헌혈 표시
+	for x in t.book.people:
+		x.fatigue = 50
+	_put_building(t, "bathhouse", Vector2i(14, 1))
+	var lines: Array[String] = []
+	t._evening_visits(lines)
+	_check(t.book.people.all(func(x: Dictionary) -> bool: return int(x.fatigue) == 35 and int(x.get("bath_day", -1)) == t.day) and lines.size() == 1, "목욕탕: 근무가 끝나면 피로 −15 · 오늘 헌혈 +10%")
+	# 선술집: 주인이 없으면 안 열림 → 주인이 있으면 기분 +4
+	var bar: Dictionary = _put_building(t, "tavern", Vector2i(1, 4))
+	lines.clear()
+	t._evening_visits(lines)
+	_check(t.book.people.all(func(x: Dictionary) -> bool: return x.memories.all(func(m: Dictionary) -> bool: return m.key != "tavern")), "선술집: 주인이 없으면 손님 없음")
+	t.book.seat_best(bar)
+	t._evening_visits(lines)
+	_check(t.book.people.all(func(x: Dictionary) -> bool: return x.memories.any(func(m: Dictionary) -> bool: return m.key == "tavern" and int(m.value) == 4 and int(m.days) == 2)), "선술집: 주인이 있으면 들른 사람 기분 +4 (다음 날까지)")
 
 
 func book_names_ok(book: ResidentBook) -> bool:

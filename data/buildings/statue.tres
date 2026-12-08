@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_vyvfp"]
+
+[resource]
+script = ExtResource("1_vyvfp")
+id = "statue"
+display_name = "조각상"
+cost_stone = 5
+effect_text = "반경 4칸 집 기분 +3 (장식은 겹치면 최대 +6)"
+proto = true
+category = "decor"
+aura_radius = 4.0
+aura_mood = 3
+aura_text = "조각상이 보임"
+tooltip = PackedStringArray("반경 4칸 집 기분 +3 「조각상이 보임」", "장식(화단 · 가로등 · 조각상)은 겹치면 최대 +6")
+night_bonuses = PackedStringArray()

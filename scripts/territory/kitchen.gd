@@ -234,7 +234,7 @@ func eat(p: Dictionary, src: Dictionary) -> bool:
 		if raw.has("memory"):
 			t.book.add_memory_text(p, String(raw.memory), "생곡식을 씹음", -3, 1)
 		if float(raw.get("sick", 0.0)) > 0.0 and t.rng.randf() < float(raw.sick):
-			p.sick_until = t.day * 10000 + t.minute + r.sick_minutes
+			p.sick_until = t.day * 10000 + t.minute + roundi(r.sick_minutes * (r.herb_sick_mult if t.herb_staffed() else 1.0))  # 약초방 (C-044)
 			p.fatigue = mini(int(p.fatigue) + r.sick_fatigue, 100)
 			t.book.add_memory_text(p, "sick", "배탈", -5, 1)
 			sick_today += 1

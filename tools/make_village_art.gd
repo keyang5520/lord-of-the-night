@@ -1,5 +1,5 @@
-## 움막(1×1, 16×24) · 창고 · 광산(2×2, 32×46) 도트 그림. 다른 건물처럼 위 = 지붕 (위에서 본 모양), 아래 = 앞벽 (2026-12-08)
-## 실행: Godot --headless --path . --script res://tools/make_village_art.gd → assets/pixel/td/buildings/hovel.png · storehouse.png · mine.png
+## 움막 · 가로등 · 조각상(1×1, 16×24~28) · 창고 · 광산 · 약초방 · 목욕탕 · 선술집(2×2, 32×46) · 영주의 동상(3×3, 48×66) 도트 그림. 다른 건물처럼 위 = 지붕 (위에서 본 모양), 아래 = 앞벽 (2026-12-08)
+## 실행: Godot --headless --path . --script res://tools/make_village_art.gd → assets/pixel/td/buildings/<id>.png
 ## (새 png는 --import 한 번)
 extends SceneTree
 
@@ -32,12 +32,35 @@ const ROCK_D := Color8(84, 80, 88)
 const ORE := Color8(110, 140, 190)
 const PIT := Color8(16, 12, 16)
 const RAIL := Color8(140, 140, 150)
+# 복지 · 장식 · 기념물 (C-044)
+const HERB := Color8(88, 140, 72)
+const HERB_L := Color8(132, 182, 96)
+const HERB_D := Color8(58, 96, 50)
+const TILE := Color8(86, 100, 124)
+const TILE_L := Color8(116, 132, 156)
+const TILE_D := Color8(62, 72, 92)
+const STONE := Color8(170, 164, 156)
+const STONE_L := Color8(204, 198, 188)
+const STONE_D := Color8(124, 118, 112)
+const GLOW := Color8(255, 214, 120)
+const GLOW_D := Color8(214, 150, 60)
+const STEAM := Color8(230, 236, 240, 200)
+const CAPE := Color8(40, 30, 44)
+const CAPE_R := Color8(150, 30, 40)
+const BRICK := Color8(150, 82, 62)
+const BRICK_D := Color8(112, 58, 46)
 
 
 func _init() -> void:
 	_save(_hovel(), "hovel")
 	_save(_storehouse(), "storehouse")
 	_save(_mine(), "mine")
+	_save(_herb_hut(), "herb_hut")
+	_save(_bathhouse(), "bathhouse")
+	_save(_tavern(), "tavern")
+	_save(_streetlamp(), "streetlamp")
+	_save(_statue(), "statue")
+	_save(_lord_statue(), "lord_statue")
 	quit()
 
 
@@ -180,6 +203,171 @@ func _mine() -> Image:
 	_rect(img, 2, h - 15, 7, h - 15, IRON)
 	_px(img, 2, h - 14, IRON)
 	_px(img, 7, h - 14, IRON)
+	return img
+
+
+## 2×2 집 몸통: 위 = 지붕 (줄무늬 + 용마루), 아래 = 널판 앞벽 + 가운데 문. 돌려주는 값 = 처마 줄
+func _body(img: Image, roof: Color, roof_l: Color, roof_d: Color, wall: Color, wall_d: Color) -> int:
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	var eave: int = 21
+	_rect(img, 1, eave, w - 2, h - 1, OUTLINE)
+	_rect(img, 2, eave + 1, w - 3, h - 2, wall)
+	for x in range(2, w - 2):
+		if x % 4 == 1:
+			_rect(img, x, eave + 1, x, h - 2, wall_d)
+	_rect(img, 2, eave + 1, w - 3, eave + 2, wall_d)
+	_rect(img, 13, h - 12, 18, h - 2, OUTLINE)
+	_rect(img, 14, h - 11, 17, h - 2, DOOR)
+	_px(img, 16, h - 6, IRON)
+	_rect(img, 0, 0, w - 1, eave, OUTLINE)
+	_rect(img, 1, 1, w - 2, eave - 1, roof)
+	for y in range(1, eave):
+		for x in range(1, w - 1):
+			if y % 3 == 0:
+				_px(img, x, y, roof_d)
+			elif (x + (y / 3) * 3) % 6 == 0:
+				_px(img, x, y, roof_d)
+	_rect(img, 1, 9, w - 2, 11, roof_l)
+	_rect(img, 1, 12, w - 2, 12, roof_d)
+	_rect(img, 1, eave - 1, w - 2, eave - 1, roof_d)
+	return eave
+
+
+## 약초방: 이끼 낀 초록 지붕 · 처마에 매단 약초 다발 · 앞에 약초 화분과 말리는 틀
+func _herb_hut() -> Image:
+	var img := Image.create_empty(32, 46, false, Image.FORMAT_RGBA8)
+	var eave: int = _body(img, HERB, HERB_L, HERB_D, PLANK, PLANK_D)
+	for i in 4:  # 처마 밑 약초 다발
+		var x: int = 4 + i * 7 if i < 2 else 21 + (i - 2) * 6
+		_px(img, x, eave + 1, POLE)
+		_rect(img, x - 1, eave + 2, x + 1, eave + 4, HERB_L if i % 2 == 0 else HERB)
+		_px(img, x, eave + 5, HERB_D)
+	_rect(img, 3, 31, 9, 35, OUTLINE)  # 창
+	_rect(img, 4, 32, 8, 34, GLOW_D)
+	for i in 2:  # 화분 두 개
+		var x: int = 22 + i * 5
+		_rect(img, x, 41, x + 3, 44, OUTLINE)
+		_rect(img, x + 1, 42, x + 2, 44, BRICK)
+		_rect(img, x, 38, x + 3, 40, HERB_L)
+		_px(img, x + 1, 37, HERB)
+	return img
+
+
+## 목욕탕: 푸른 기와 · 굴뚝에서 김 · 앞에 나무 욕조
+func _bathhouse() -> Image:
+	var img := Image.create_empty(32, 46, false, Image.FORMAT_RGBA8)
+	_body(img, TILE, TILE_L, TILE_D, STONE, STONE_D)
+	_rect(img, 22, 2, 26, 8, OUTLINE)  # 굴뚝
+	_rect(img, 23, 3, 25, 8, BRICK)
+	for i in 3:  # 김
+		_rect(img, 21 + i * 2, -i * 0 + 0 + (2 - i), 22 + i * 2, 1 + (2 - i), STEAM)
+	_px(img, 27, 0, STEAM)
+	_px(img, 20, 1, STEAM)
+	_rect(img, 3, 31, 9, 35, OUTLINE)  # 김 서린 창
+	_rect(img, 4, 32, 8, 34, STEAM)
+	_rect(img, 21, 37, 30, 44, OUTLINE)  # 욕조
+	_rect(img, 22, 38, 29, 43, PLANK)
+	_rect(img, 22, 38, 29, 39, Color8(120, 170, 210))
+	_rect(img, 22, 41, 29, 41, IRON)
+	_px(img, 24, 36, STEAM)
+	_px(img, 27, 35, STEAM)
+	return img
+
+
+## 선술집: 갈색 지붕 · 따뜻한 불빛 창 · 맥주잔 간판 · 앞에 술통
+func _tavern() -> Image:
+	var img := Image.create_empty(32, 46, false, Image.FORMAT_RGBA8)
+	_body(img, ROOF, ROOF_L, ROOF_D, PLANK, PLANK_D)
+	for x0 in [3, 22]:  # 불빛 창 두 개
+		_rect(img, x0, 29, x0 + 6, 34, OUTLINE)
+		_rect(img, x0 + 1, 30, x0 + 5, 33, GLOW)
+		_rect(img, x0 + 3, 30, x0 + 3, 33, GLOW_D)
+	_rect(img, 10, 23, 10, 27, IRON)  # 간판 (맥주잔)
+	_rect(img, 8, 27, 13, 32, OUTLINE)
+	_rect(img, 9, 28, 12, 31, GLOW_D)
+	_rect(img, 9, 28, 12, 28, Color.WHITE)
+	_rect(img, 2, 38, 8, 44, OUTLINE)  # 술통
+	_rect(img, 3, 39, 7, 43, PLANK_D)
+	_rect(img, 3, 40, 7, 40, IRON)
+	_rect(img, 3, 42, 7, 42, IRON)
+	return img
+
+
+## 가로등: 돌 받침 · 쇠기둥 · 위에 노란 등
+func _streetlamp() -> Image:
+	var img := Image.create_empty(16, 28, false, Image.FORMAT_RGBA8)
+	_rect(img, 4, 23, 11, 27, OUTLINE)
+	_rect(img, 5, 24, 10, 26, STONE)
+	_rect(img, 5, 24, 10, 24, STONE_L)
+	_rect(img, 7, 8, 8, 23, OUTLINE)
+	_rect(img, 7, 9, 7, 22, IRON)
+	_rect(img, 4, 1, 11, 8, OUTLINE)  # 등
+	_rect(img, 5, 2, 10, 7, GLOW)
+	_rect(img, 5, 2, 10, 2, GLOW_D)
+	_rect(img, 7, 3, 8, 6, Color.WHITE)
+	_rect(img, 5, 0, 10, 0, OUTLINE)
+	return img
+
+
+## 조각상: 돌 받침 위 사람 모양 (돌빛)
+func _statue() -> Image:
+	var img := Image.create_empty(16, 28, false, Image.FORMAT_RGBA8)
+	_rect(img, 2, 20, 13, 27, OUTLINE)
+	_rect(img, 3, 21, 12, 26, STONE_D)
+	_rect(img, 3, 21, 12, 21, STONE)
+	_rect(img, 5, 3, 10, 20, OUTLINE)  # 몸
+	_rect(img, 6, 8, 9, 19, STONE)
+	_rect(img, 6, 8, 6, 19, STONE_L)
+	_rect(img, 6, 2, 9, 7, OUTLINE)  # 머리
+	_rect(img, 7, 3, 8, 6, STONE_L)
+	_rect(img, 3, 9, 5, 10, OUTLINE)  # 든 팔
+	_rect(img, 2, 5, 3, 9, OUTLINE)
+	_px(img, 4, 9, STONE)
+	return img
+
+
+## 영주의 동상: 벽돌 받침 · 망토 깃을 세운 인자한(?) 영주 · 받침에 금빛 판
+func _lord_statue() -> Image:
+	var w: int = 48
+	var h: int = 66
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	_rect(img, 4, 44, w - 5, h - 1, OUTLINE)  # 받침 (벽돌 두 단)
+	_rect(img, 5, 45, w - 6, h - 2, BRICK)
+	for y in range(45, h - 1):
+		if (y - 45) % 4 == 3:
+			_rect(img, 5, y, w - 6, y, BRICK_D)
+		else:
+			for x in range(5, w - 5):
+				if (x + ((y - 45) / 4) * 4) % 8 == 0:
+					_px(img, x, y, BRICK_D)
+	_rect(img, 8, 40, w - 9, 44, OUTLINE)
+	_rect(img, 9, 41, w - 10, 43, STONE)
+	_rect(img, 17, 52, 30, 57, OUTLINE)  # 금빛 판
+	_rect(img, 18, 53, 29, 56, GLOW_D)
+	_rect(img, 19, 54, 28, 54, GLOW)
+	# 망토 (아래로 넓게)
+	for y in range(14, 41):
+		var half: int = 5 + (y - 14) / 3
+		_rect(img, 24 - half - 1, y, 23 + half + 1, y, OUTLINE)
+		_rect(img, 24 - half, y, 23 + half, y, CAPE)
+		_px(img, 24 - half, y, CAPE_R)  # 안감
+		_px(img, 23 + half, y, CAPE_R)
+	_rect(img, 22, 16, 25, 39, STONE_D)  # 앞섶
+	_rect(img, 23, 18, 24, 18, GLOW_D)  # 단추
+	_rect(img, 23, 22, 24, 22, GLOW_D)
+	# 세운 깃 · 머리
+	_rect(img, 16, 8, 31, 15, OUTLINE)
+	_rect(img, 17, 9, 19, 14, CAPE_R)
+	_rect(img, 28, 9, 30, 14, CAPE_R)
+	_rect(img, 20, 3, 27, 13, OUTLINE)
+	_rect(img, 21, 4, 26, 12, STONE_L)
+	_rect(img, 21, 4, 26, 5, CAPE)  # 넘긴 머리
+	_px(img, 22, 8, OUTLINE)
+	_px(img, 25, 8, OUTLINE)
+	_rect(img, 23, 10, 24, 10, STONE_D)  # 인자한 미소
+	_px(img, 22, 11, CAPE_R)  # 송곳니 끝 (자세히 보면)
+	_px(img, 25, 11, CAPE_R)
 	return img
 
 

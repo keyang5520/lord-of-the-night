@@ -9,6 +9,8 @@ const TABLE_PATH: String = "res://data/territory/secret.tres"
 var open_secret: bool = false
 ## 우물을 처음 지음 (의심 −5 한 번)
 var well_done: bool = false
+## 영주의 동상 의심 −10을 받았나 (C-044, 한 번만)
+var statue_done: bool = false
 ## 의심을 이미 올린 건물 uid (🦇 뱀파이어 건물 · 교수대)
 var counted: Dictionary = {}
 ## 오늘 의심 사건 {id, minute, person: 영지민 id (0 = 없음), done}. 없으면 {}
@@ -118,6 +120,10 @@ func on_built(b: Dictionary, report: Array[String]) -> void:
 		well_done = true
 		add(-r.suspicion_well)
 		report.append("평범한 동네 우물이 생겼습니다. 아주 평범한. (의심 −%d)" % r.suspicion_well)
+	elif b.id == "lord_statue" and not statue_done:
+		statue_done = true
+		add(-r.suspicion_lord_statue)
+		report.append("광장에 영주님의 동상이 섰습니다. 「이렇게 인자한 얼굴이 뱀파이어일 리가.」 (의심 −%d)" % r.suspicion_lord_statue)
 	elif counted.has(b.uid):
 		return
 	elif data.upkeep_blood > 0 or data.upkeep_kin > 0:
@@ -405,13 +411,14 @@ func give_clerk_hint() -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"open_secret": open_secret, "well_done": well_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
+	return {"open_secret": open_secret, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
 		"last_event": last_event, "clerk_hint": clerk_hint, "inspection": inspection.duplicate(true), "estate_name": estate_name, "crowd_paid": crowd_paid}
 
 
 func load_dict(d: Dictionary) -> void:
 	open_secret = bool(d.get("open_secret", false))
 	well_done = bool(d.get("well_done", false))
+	statue_done = bool(d.get("statue_done", false))
 	for key in d.get("counted", []):
 		counted[int(key)] = true
 	var e: Dictionary = d.get("event", {})

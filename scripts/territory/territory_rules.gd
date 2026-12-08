@@ -441,6 +441,8 @@ extends Resource
 @export var suspicion_near_castle: int = 1
 @export var suspicion_decay: int = 5
 @export var suspicion_well: int = 5
+## 영주의 동상 (C-044): 처음 지으면 의심 −10 (한 번만)
+@export var suspicion_lord_statue: int = 10
 ## 4일부터: 🦇 뱀파이어 건물 한 채마다 +5 · 교수대 +5 · 처형 +10 · 헌혈 한 번 +1
 @export var suspicion_vampire_building: int = 5
 @export var suspicion_gallows: int = 5
@@ -492,6 +494,20 @@ extends Resource
 ## 배탈: N분 일 못 함 (집에서 누움) · 피로 +N · 기분 −5 「배탈」 (1일)
 @export var sick_minutes: int = 240
 @export var sick_fatigue: int = 20
+
+@export_group("복지 · 장식 (C-044)")
+## 약초방: 주인이 있으면 배탈 시간 × 이만큼
+@export var herb_sick_mult: float = 0.5
+## 목욕탕: 근무가 끝나면 피로 높은 순으로 한 채에 N명 · 피로 −N · 그날 헌혈 피 +N
+@export var bath_visitors: int = 8
+@export var bath_fatigue: int = 15
+@export var bath_donation: float = 0.1
+## 선술집: 주인이 있으면 근무가 끝난 영지민 N명 (기분 낮은 순) · 기분 +N (기억 날 수, 2 = 다음 날까지)
+@export var tavern_visitors: int = 10
+@export var tavern_mood: int = 4
+@export var tavern_mood_days: int = 2
+## 장식 (buildings.csv category decor: 화단 · 가로등 · 조각상): 반경 기분이 겹치면 더하되 이만큼까지
+@export var decor_mood_cap: int = 6
 ## 레시피 (식당 레벨 = 단계). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
 @export var recipes: Array[Dictionary] = [
 	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_votcu"]
+
+[resource]
+script = ExtResource("1_votcu")
+id = "lord_statue"
+display_name = "영주의 동상"
+size = Vector2i(3, 3)
+cost_stone = 60
+cost_brick = 30
+build_seconds = 40
+unlock_stage = 2
+effect_text = "영지 전체 기분 +8. 지으면 의심 −10 (한 번만). 1채만"
+proto = true
+category = "monument"
+aura_mood = 8
+aura_text = "영주의 동상"
+tooltip = PackedStringArray("영지 전체 기분 +8 「영주의 동상」", "지으면 의심 −10 「이렇게 인자한 얼굴이 뱀파이어일 리가」", "영지에 1채만")
+max_count = 1
+night_bonuses = PackedStringArray()

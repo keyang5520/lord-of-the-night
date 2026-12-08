@@ -14,8 +14,11 @@ const TABS: Array[Array] = [
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "smokehouse", "farm"]],
-	["material", "재료", ["lumber_yard", "quarry", "storehouse"]],
-	["village", "마을", ["well", "flowerbed", "tax_office", "smithy", "barracks_rest", "gallows", "hospital", "school", "plaza", "mana_plant", "military"]],
+	["material", "재료", ["lumber_yard", "quarry", "mine", "storehouse"]],
+	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
+	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
+	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],
+	["monument", "기념물", ["lord_statue"]],
 	["ruin", "잔해", []],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)

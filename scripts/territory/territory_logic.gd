@@ -1541,6 +1541,7 @@ func _end_hour() -> Array[String]:
 ## 영지민을 재움 (근무가 끝남, C-039): 하루 한 번 일 (대성공·헌혈 …) + 건물 보고 줄 + 캐기 합계, 들고 있던 짐 내려놓기
 func _close_work_day() -> void:
 	var lines: Array[String] = []
+	_evening_visits(lines)  # 목욕탕 · 선술집 (헌혈보다 먼저)
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
@@ -1555,6 +1556,41 @@ func _close_work_day() -> void:
 		lines.append("캐기 (벌목·채석·채집 구역): %s (땅에 더미 → 영지민이 나름)" % ", ".join(mined))
 	logistics.end_day()
 	_day_report.append_array(lines)
+
+
+## 약초방에 주인이 있나 (C-044): 있으면 배탈이 반만에 나음
+func herb_staffed() -> bool:
+	for b in buildings:
+		if b.id == "herb_hut" and is_on(b) and not book.seated(b.uid).is_empty():
+			return true
+	return false
+
+
+## 근무가 끝나 집에 가는 길 (C-044): 목욕탕 (피로 높은 순 8명/채 · 피로 −15 · 그날 헌혈 +10%) · 선술집 (주인이 있으면 기분 낮은 순 10명/채 · 기분 +4)
+func _evening_visits(lines: Array[String]) -> void:
+	var awake: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not book.is_sick(p))
+	var baths: int = count_on("bathhouse") * rules.bath_visitors
+	if baths > 0:
+		var tired: Array[Dictionary] = awake.filter(func(p: Dictionary) -> bool: return int(p.fatigue) > 0)
+		tired.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.fatigue) > int(b.fatigue) if int(a.fatigue) != int(b.fatigue) else int(a.id) < int(b.id))
+		tired = tired.slice(0, baths)
+		for p in tired:
+			p.fatigue = maxi(int(p.fatigue) - rules.bath_fatigue, 0)
+			p.bath_day = day
+		if not tired.is_empty():
+			lines.append("목욕탕: 영지민 %d명이 몸을 씻고 갔습니다 (피로 −%d · 오늘 헌혈 +%d%%)" % [tired.size(), rules.bath_fatigue, roundi(rules.bath_donation * 100)])
+	var bars: int = 0
+	for b in buildings:
+		if b.id == "tavern" and is_on(b) and not book.seated(b.uid).is_empty():
+			bars += rules.tavern_visitors
+	if bars > 0:
+		var guests: Array[Dictionary] = awake.duplicate()
+		guests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.mood(a) < book.mood(b) if book.mood(a) != book.mood(b) else int(a.id) < int(b.id))
+		guests = guests.slice(0, bars)
+		for p in guests:
+			book.add_memory_text(p, "tavern", "선술집에서 한잔", rules.tavern_mood, rules.tavern_mood_days)
+		if not guests.is_empty():
+			lines.append("선술집: 영지민 %d명이 한잔하고 갔습니다 (기분 +%d). 영주님 몫의 잔은 늘 비어 있습니다." % [guests.size(), rules.tavern_mood])
 
 
 ## 낮 시작 (06:00, 하루 한 번): 지난밤 근무·새벽 사건 문장, 집·일자리, 근무 시작, 아침 자원 기록, 다시 자란 숲·바위.

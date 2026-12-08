@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_8ysyf"]
+
+[resource]
+script = ExtResource("1_8ysyf")
+id = "herb_hut"
+display_name = "약초방"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_wood = 10
+cost_stone = 5
+effect_text = "주인이 있으면 배탈이 반만에 나음"
+proto = true
+category = "welfare"
+slots_owner = 1
+worker = "약초사"
+tooltip = PackedStringArray("주인 칸 1 (약초사)", "주인이 있으면 배탈 난 영지민이 반만에 나음 (4시간 → 2시간)")
+night_bonuses = PackedStringArray()

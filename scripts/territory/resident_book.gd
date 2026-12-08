@@ -603,15 +603,26 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "사냥막 근처 집", "value": v.lodge_wolf})
 	# 뱀파이어 건물 (C-011): 박쥐 똥 · 섬뜩하게 아름다움 · 구울 이웃 · 피의 분수 · 축축함 (같은 건물은 한 번만)
 	var seen: Dictionary = {}
+	var decor: int = 0
+	var decor_names: PackedStringArray = []
 	for src: Dictionary in t.aura_sources():
 		var data: BuildingData = src.data
-		if data.aura_mood == 0 or seen.has(src.id) or not (src.global or home.distance_to(src.center) <= data.aura_radius):
+		if data.aura_mood == 0 or not (src.global or home.distance_to(src.center) <= data.aura_radius):
+			continue
+		if data.category == "decor":  # 장식 (C-044): 화단 · 가로등 · 조각상은 겹치면 더함, 최대 +6
+			decor += data.aura_mood
+			if not decor_names.has(data.aura_text):
+				decor_names.append(data.aura_text)
+			continue
+		if seen.has(src.id):
 			continue
 		seen[src.id] = true
 		if src.id == "blood_fountain" and has_trait(p, "worshipper"):
 			list.append({"text": "피의 분수 (숭배자)", "value": r.fountain_worship_mood})
 		else:
 			list.append({"text": data.aura_text, "value": data.aura_mood})
+	if decor != 0:
+		list.append({"text": " · ".join(decor_names), "value": mini(decor, r.decor_mood_cap)})
 	if t.smells_swamp(home):  # 보라 늪 가장자리 (C-018)
 		list.append({"text": "늪 냄새", "value": r.swamp_smell_mood})
 	return list
@@ -788,7 +799,8 @@ func donate(slots: int) -> Dictionary:
 		var taste: float = float(r.taste_mult.get(p.taste, 1.0))
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
-		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0)
+		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
+		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0) * (1.0 + bath)
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true

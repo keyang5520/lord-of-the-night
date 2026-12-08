@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_45t75"]
+
+[resource]
+script = ExtResource("1_45t75")
+id = "streetlamp"
+display_name = "가로등"
+cost_wood = 2
+cost_stone = 1
+effect_text = "반경 3칸 집 기분 +1 (장식은 겹치면 최대 +6)"
+proto = true
+category = "decor"
+aura_radius = 3.0
+aura_mood = 1
+aura_text = "밤길이 밝음"
+tooltip = PackedStringArray("반경 3칸 집 기분 +1 「밤길이 밝음」", "장식(화단 · 가로등 · 조각상)은 겹치면 최대 +6")
+night_bonuses = PackedStringArray()
