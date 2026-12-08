@@ -1405,7 +1405,7 @@ func _refresh_side() -> void:
 			var missing: PackedStringArray = []
 			for key: String in b.need:
 				missing.append("%s %d" % [TerritoryLogic.resource_name(key), b.need[key]])
-			_side_label("%s재료 %d/%d — 건축 영지민이 창고에서 날라 옴 (남은 것: %s)" % ["업그레이드 " if b.get("upgrading", false) else "", prog[0], prog[1], ", ".join(missing)], 13)
+			_side_label(("%s재료 %d/%d (남은 것: %s)" if bare else "%s재료 %d/%d — 건축 영지민이 창고에서 날라 옴 (남은 것: %s)") % ["업그레이드 " if b.get("upgrading", false) else "", prog[0], prog[1], ", ".join(missing)], 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d초 남음 (1명 기준, 붙은 사람 %d명 · 현장마다 최대 3명)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중",
 				_t.build_minutes_left(b), _t.logistics.crew_on(b.uid, false)], 13)
