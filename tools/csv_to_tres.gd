@@ -482,6 +482,7 @@ func _make_building(row: Dictionary) -> void:
 	building.slots_owner = int(row.get("slots_owner", "0"))
 	building.slots_gather = int(row.get("slots_gather", "0"))
 	building.slots_food = int(row.get("slots_food", "0"))
+	building.worker = row.get("worker", "")
 	building.beds = int(row.get("beds", "0"))
 	building.cribs = int(row.get("cribs", "0"))
 	building.rooms = int(row.get("rooms", "0"))

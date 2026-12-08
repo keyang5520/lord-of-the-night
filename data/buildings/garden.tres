@@ -12,5 +12,6 @@ effect_text = "곡식: 씨 뿌림 30분 → 12시간 자람 (앉은 사람이 �
 proto = true
 category = "food"
 slots_food = 2
+worker = "농부"
 tooltip = PackedStringArray("식량 칸 2: 씨 뿌리기 → 12시간 자람 → 수확 곡식 (씨 뿌린 사람 × 5)", "앉은 사람이 없으면 안 자람", "우물 반경 6칸이면 자람 +20%")
 night_bonuses = PackedStringArray()

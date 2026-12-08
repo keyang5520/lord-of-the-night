@@ -18,6 +18,7 @@ fit_companion = "아벨"
 effect_text = "헌혈 자리 하루 5명 (영지민 한 명씩). 부상 회복 2배. 영지민 기분 +3"
 category = "blood"
 slots_owner = 1
+worker = "의사"
 tooltip = PackedStringArray("하루 헌혈 5자리 (영지민 한 명씩)", "부상 회복 2배", "영지민 건강 +3")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

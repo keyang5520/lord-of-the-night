@@ -20,6 +20,7 @@ storage = {
 "dish": [60, 120, 200]
 }
 slots_owner = 1
+worker = "요리사"
 tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분", "레벨 = 메뉴 단계 (2레벨: 빵 · 스튜 · 훈제)", "반경 8칸 집 기분 +5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

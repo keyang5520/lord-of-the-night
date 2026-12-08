@@ -13,5 +13,6 @@ effect_text = "곡식 2 → 밀가루 1 / 30분 (C-024, 4일부터)"
 proto = true
 category = "food"
 slots_food = 1
+worker = "방앗간지기"
 tooltip = PackedStringArray("식량 칸 1명: 곡식 2 → 밀가루 1 / 30분", "밀가루는 식당 2레벨 「빵」 재료", "원료는 식재창고에서 가져옴")
 night_bonuses = PackedStringArray()

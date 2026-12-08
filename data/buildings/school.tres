@@ -18,6 +18,7 @@ effect_text = "영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1�
 needs_mana = 8
 category = "support"
 slots_owner = 1
+worker = "교사"
 tooltip = PackedStringArray("영지 동료 경험치 = 그날 파티 경험치의 50%", "마력 8")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

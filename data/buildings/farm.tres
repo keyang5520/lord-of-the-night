@@ -16,5 +16,6 @@ fit_job = "farmer"
 effect_text = "곡식 1 / 60분 (강가 지대 +20%)"
 category = "food"
 slots_food = 3
+worker = "농부"
 tooltip = PackedStringArray("식량 칸 1명: 60분 → 곡식 1", "강가 지대에 지으면 효율 +20%")
 night_bonuses = PackedStringArray()

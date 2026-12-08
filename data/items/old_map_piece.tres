@@ -6,7 +6,7 @@
 script = ExtResource("1_l058y")
 id = "old_map_piece"
 display_name = "옛 왕국 지도 조각"
-description = "성 지하 창고에서. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)"
+description = "지금 얻는 곳 없음. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)"
 kind = 3
 use_in = PackedStringArray("shop")
 proto = true

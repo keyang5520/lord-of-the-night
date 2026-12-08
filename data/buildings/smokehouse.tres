@@ -13,5 +13,6 @@ effect_text = "고기 1 → 훈제 고기 1 / 40분. 훈제 고기는 안 상함
 proto = true
 category = "food"
 slots_food = 1
+worker = "훈제공"
 tooltip = PackedStringArray("식량 칸 1명: 고기 1 → 훈제 고기 1 / 40분", "훈제 고기는 안 상함", "식당 2레벨 「훈제 고기 요리」 재료")
 night_bonuses = PackedStringArray()

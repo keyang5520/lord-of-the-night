@@ -1392,34 +1392,21 @@ func _refresh_side() -> void:
 	var b: Dictionary = _t.by_uid(_selected_uid)
 	if not b.is_empty():
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
-		# 첫 줄: 이름 · Lv · 효율 (C-006 3장)
-		var bare: bool = b.id == "canteen"  # 식당 창: 이름 · Lv · 요리사 칸 · 버튼만 (설명 줄 없음, 2026-12-08)
-		var head: String = data.display_name
-		if data.max_level > 1 or bare:
-			head += " · Lv%d" % b.get("level", 1)
-		if b.days_left == 0 and not bare:
-			head += " · 효율 %d%%" % roundi(_t.efficiency(b) * 100)
-		_side_label(head, 18)
+		# 건물 창은 이름 · Lv · 일손 칸 · 건물별 내용 · 버튼만 (설명 줄 없음, 2026-12-08)
+		_side_label(data.display_name + (" · Lv%d" % b.get("level", 1) if data.max_level > 1 else ""), 18)
 		if not b.get("need", {}).is_empty():
 			var prog: Array[int] = _t.site_progress(b)
 			var missing: PackedStringArray = []
 			for key: String in b.need:
 				missing.append("%s %d" % [TerritoryLogic.resource_name(key), b.need[key]])
-			_side_label(("%s재료 %d/%d (남은 것: %s)" if bare else "%s재료 %d/%d — 건축 영지민이 창고에서 날라 옴 (남은 것: %s)") % ["업그레이드 " if b.get("upgrading", false) else "", prog[0], prog[1], ", ".join(missing)], 13)
+			_side_label("%s재료 %d/%d (남은 것: %s)" % ["업그레이드 " if b.get("upgrading", false) else "", prog[0], prog[1], ", ".join(missing)], 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d초 남음 (1명 기준, 붙은 사람 %d명 · 현장마다 최대 3명)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중",
 				_t.build_minutes_left(b), _t.logistics.crew_on(b.uid, false)], 13)
-		if bare:
+		if data.slot_kind() != "":
 			_hands_section(b)
-		else:
-			_building_info(b, data)
 		if data.max_level > 1:
 			var level: int = b.get("level", 1)
-			var lines: PackedStringArray = ["레벨 %d / %d%s" % [level, data.max_level, " (오늘 낮에 오름)" if b.get("upgrading", false) else ""]]
-			for lv in range(2, data.max_level + 1):
-				lines.append("%s %d레벨 밤 보너스: %s" % ["✓" if level >= lv else "·", lv, TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[lv - 2], "")])
-			if not bare:
-				_side_label("\n".join(lines), 13)
 			var cost: Dictionary = _t.upgrade_cost(b)
 			if not cost.is_empty():
 				var parts: PackedStringArray = []
@@ -1430,19 +1417,14 @@ func _refresh_side() -> void:
 						parts.append("%s %d (가진 것 %d)" % [_item_name(key), cost[key], _t.items.get(key, 0)])
 				var reason: String = _t.upgrade_block_reason(b.uid)
 				var up := Button.new()
-				up.text = "업그레이드 → %d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
-				if bare:  # 식당: 글자는 「업그레이드」만, 비용 · 막힌 이유는 툴팁
-					up.tooltip_text = up.text
-					up.text = "업그레이드"
+				up.text = "업그레이드"  # 비용 · 막힌 이유는 툴팁
+				up.tooltip_text = "%d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
 				up.disabled = reason != "" or _day_done
 				up.pressed.connect(func() -> void:
 					_t.upgrade(b.uid)
 					_refresh())
 				_side.add_child(up)
 		if data.talent_slot:
-			var who: String = _run.roster()[b.assigned].display_name if b.assigned != "" else "없음"
-			if not bare:
-				_side_label("배치: %s%s" % [who, "  (맞는 동료: %s)" % data.fit_companion if data.fit_companion != "" else ""], 14)
 			for unit_id: String in _t.companions:
 				var reason: String = _t.assign_block_reason(unit_id, b.uid)
 				var button := Button.new()
@@ -1461,7 +1443,7 @@ func _refresh_side() -> void:
 					_t.unassign(b.assigned)
 					_refresh())
 				_side.add_child(out)
-		if b.days_left == 0 and not bare:
+		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
 			_storage_section(b)
 		if b.id == "smithy" and b.days_left == 0:
 			_smithy_section()
@@ -1470,9 +1452,8 @@ func _refresh_side() -> void:
 		if _t.is_home(b):
 			_house_section(b)
 		var remove := Button.new()
-		remove.text = "철거" if bare else "철거 (비용 50%는 그 자리에 더미로)"
-		if bare:
-			remove.tooltip_text = "비용 50%는 그 자리에 더미로"
+		remove.text = "철거"
+		remove.tooltip_text = "비용 50%는 그 자리에 더미로"
 		remove.disabled = _day_done
 		remove.pressed.connect(func() -> void:
 			_t.demolish(b.uid)
@@ -1514,34 +1495,6 @@ func _refresh_side() -> void:
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
-
-
-## 건물 창 설명 줄: 효과 · 유지비 · 구역 · 칸 · 산출 · 조리 · 대성공 (식당은 안 보임)
-func _building_info(b: Dictionary, data: BuildingData) -> void:
-	var effect := Label.new()
-	effect.text = data.effect_text
-	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	effect.custom_minimum_size = Vector2(300, 0)
-	effect.add_theme_font_size_override("font_size", 12)
-	effect.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	_side.add_child(effect)
-	var upkeep: int = _t.upkeep_of(b)
-	if upkeep > 0 or (b.days_left == 0 and not _t.is_on(b)):
-		_side_label("유지비: 피 %d/일 (매일 06:00)%s" % [upkeep, "\n피 부족으로 오늘 꺼짐 — 내일 06:00에 피가 있으면 다시 켜짐" if b.days_left == 0 and not _t.is_on(b) else ""], 12)
-		_side.get_child(-1).add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
-	var zone: String = _t.zone_name(b.pos)
-	if zone != "":
-		var bonus: float = _t.zone_bonus(b)
-		_side_label("구역: %s%s" % [zone, " (효율 +%d%%)" % roundi(bonus * 100) if bonus > 0.0 else ""], 12)
-	if TerritoryLogic.building_data(b.id).slot_kind() != "":
-		_hands_section(b)
-	_yield_line(b)
-	if b.id == "canteen" and b.days_left == 0:  # 조리 (C-024): 음식 · 만드는 중 · 레시피
-		for line: String in _t.kitchen.canteen_lines(b):
-			_side_label(line, 12)
-	if b.days_left == 0:
-		var eff: float = _t.efficiency(b)
-		_side_label("대성공 %.1f%%" % [eff * _t.rules.critical_per_efficiency * 100], 11)
 
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
@@ -1651,11 +1604,8 @@ func _hands_section(b: Dictionary) -> void:
 	var flashing: Array[Button] = []
 	var row := HBoxContainer.new()
 	var title := Label.new()
-	var cook: bool = b.id == "canteen"  # 식당 주인 = 요리사
-	title.text = "%s %d/%d" % ["요리사" if cook else ResidentBook.JOB_TEXT[kind], hands.size(), limit]
-	if kind == "owner" and b.days_left == 0 and not _t.has_owner(b):
-		if not cook:
-			title.text += " — 주인 없음, 멈춤"
+	title.text = "%s %d/%d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind], hands.size(), limit]  # 요리사 · 나무꾼 …
+	if kind == "owner" and b.days_left == 0 and not _t.has_owner(b):  # 비면 빨강 (멈춤)
 		title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
 	elif kind == "owner" and String(b.get("assigned", "")) != "" and hands.is_empty():
 		title.text += " (동료가 주인)"
@@ -1713,29 +1663,6 @@ func _hands_section(b: Dictionary) -> void:
 		var tw: Tween = slot.create_tween().set_loops()
 		tw.tween_property(slot, "modulate", Color(1.6, 1.35, 0.4), 0.35)
 		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
-	if b.days_left > 0:
-		_side_label("보낸 영지민은 완공되는 날부터 여기서 일해요.", 12)
-
-
-## 산출 한 줄 (C-006 3장): "나무 +12/일 (오늘 +6)". 산출 0이면 빨간 경고 한 줄
-func _yield_line(b: Dictionary) -> void:
-	var y: Dictionary = _t.daily_yield(b)
-	if y.is_empty():
-		return
-	var parts: PackedStringArray = []
-	for res: String in y:
-		parts.append("%s +%d/일 (오늘 +%d)" % [TerritoryLogic.resource_name(res), roundi(y[res]), _t.got_today(b, res)])
-	if b.id == "hunting_lodge":
-		parts.append("가죽 +1/일")
-	_side_label(" · ".join(parts), 13)
-	if y.values().all(func(v: float) -> bool: return v <= 0.0):
-		var warn := Label.new()
-		warn.text = "칸이 비어 산출 0 — 빈 칸 「+」로 영지민을 앉히세요"
-		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		warn.custom_minimum_size = Vector2(300, 0)
-		warn.add_theme_font_size_override("font_size", 12)
-		warn.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
-		_side.add_child(warn)
 
 
 ## 폐허 패널: 잔해 뒤지기 → 치워짐 (day-play.md 9-1, C-038)
@@ -1793,8 +1720,6 @@ func _storage_section(b: Dictionary) -> void:
 			b.refuse = on
 			_refresh())
 		_side.add_child(refuse)
-	if lg.produce_res(b) != "":
-		_side_label("출고 칸 %d/%d — 칸에 앉은 영지민이 차는 대로 창고로 나름 (꽉 차면 일이 멈춤)" % [lg.output_total(b), _t.rules.output_slots], 12)
 
 
 func _smithy_section() -> void:

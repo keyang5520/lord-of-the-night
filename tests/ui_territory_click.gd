@@ -434,7 +434,7 @@ func _run() -> void:
 	for child in scene._side.get_children():
 		if child is Button and child.text.begins_with("업그레이드"):
 			up = child
-	_check(up != null and up.disabled and up.text.contains("부족"), "사냥막 선택 → 업그레이드 버튼 (가죽이 없어 잠김: %s)" % (up.text if up != null else "없음"))
+	_check(up != null and up.disabled and up.text == "업그레이드" and up.tooltip_text.contains("부족"), "사냥막 선택 → 「업그레이드」 버튼, 잠긴 이유는 툴팁 (가죽 부족: %s)" % (up.tooltip_text if up != null else "없음"))
 	scene._t.items["hide"] = 3
 	scene._refresh()
 	await process_frame

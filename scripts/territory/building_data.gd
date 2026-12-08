@@ -54,6 +54,8 @@ extends Resource
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0
+## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
+@export var worker: String = ""
 ## 집 (residents.md 8장, C-020): 어른 정원 · 아이 상한 (방마다) · 방 수. beds > 0이면 집
 @export var beds: int = 0
 @export var cribs: int = 0
