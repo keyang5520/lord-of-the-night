@@ -307,6 +307,8 @@ func _run() -> void:
 	_check(not hud.popup.visible and not hud._cells.has("pin0"), "음식 칸을 눌러도 창이 안 뜸 · 고정 칸 없음")
 	_check(hud._cells.wood.panel.tooltip_text == "나무 %d / %d" % [scene._t.amount_of("wood"), scene._t.logistics.capacity("wood")] and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
 		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
+	_check(hud._cells.food.panel.tooltip_text.begins_with("음식 %d인분\n" % scene._t.food) and hud._cells.food.panel.tooltip_text.contains(scene._t.kitchen.dish_name("sebas_bread")),
+		"음식 툴팁: 인분 + 종류별 한 줄씩 (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	_check(scene._castle_selected and scene._side.get_child_count() > 0 and _find_button(scene._side, "지하 감옥") != null and _find_button(scene._side, "영주 · 동료 장비 창") != null, "영주 집 클릭 → 영주 집 창 (지하 감옥 · 장비 창 …)")
 	await _press(_find_button(scene._side, "지하 감옥"))

@@ -396,7 +396,9 @@ func _refresh_resources() -> void:
 		cell.panel.tooltip_text = "%s %d / %d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _t.logistics.capacity(res)]
 	_cells.food.value.text = str(_t.food)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
-	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food
+	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food  # 종류별 한 줄씩 (2026-12-08)
+	if _t.food > 0:
+		_cells.food.panel.tooltip_text += "\n" + _t.kitchen.dishes_text().replace(" · ", "\n")
 	var kids: int = _t.book.children.size()
 	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
 	people_cell.tooltip_text = "영지민 %d명%s — 누르면 명단 (2)" % [_t.book.people.size(), " · 아이 %d" % kids if kids > 0 else ""]
