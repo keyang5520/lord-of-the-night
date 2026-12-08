@@ -1470,6 +1470,8 @@ func _refresh_side() -> void:
 				_side.add_child(out)
 		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
 			_storage_section(b)
+		if b.has("vein_left"):  # 광산 (C-043)
+			_side_label("철광맥: 고갈 (철거해서 다른 철광맥으로)" if _t.logistics.vein_empty(b) else "철광맥: 철 %d/%d 남음" % [int(b.vein_left), _t.rules.mine_vein], 14)
 		if b.id == "smithy" and b.days_left == 0:
 			_smithy_section()
 		if b.id == "hospital" and b.days_left == 0:  # C-022: 헌혈은 병원 (예전 혈창고)
@@ -3370,7 +3372,7 @@ class GridView extends Control:
 		for y in range(maxi(view.position.y, 0), mini(view.end.y, map_size.y)) if not far else []:
 			for x in range(maxi(view.position.x, 0), mini(view.end.x, map_size.x)):
 				var ch: String = t.base_ground(Vector2i(x, y))
-				if ch == "F" or ch == "R" or ch == "I":
+				if ch == "F" or ch == "R" or (ch == "I" and t.building_at(Vector2i(x, y)).is_empty()):  # 광산 밑 철광맥은 안 그림 (C-043)
 					var shrink: float = 1.0
 					if ch != "I" and t.node_left.has("%d,%d" % [x, y]):  # 캐는 중: 남은 양만큼 (그루터기 → 빈 땅, C-025)
 						shrink = 0.45 + 0.55 * float(t.node_amount(Vector2i(x, y))) / maxf(t.node_max(Vector2i(x, y)), 1.0)
@@ -4309,6 +4311,8 @@ class PeopleLayer extends Control:
 				text = "%s재료 %d/%d" % ["올림 " if b.get("upgrading", false) else "", prog[0], prog[1]]
 			elif lg.output_total(b) > 0:
 				text = "출고 %d/%d" % [lg.output_total(b), t.rules.output_slots]
+			elif lg.vein_empty(b):
+				text = "고갈"
 			if text == "":
 				continue
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x

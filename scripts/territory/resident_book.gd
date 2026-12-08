@@ -21,7 +21,7 @@ const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
 ## 건물 → 맞는 솜씨 (빈 칸 「+」 고르기)
 ## 칸 건물 → 맞는 솜씨 (빈 칸 「+」 순서 · ★ 속도). 낚시터는 낚시 솜씨가 없어 사냥 (임시, C-004)
-const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "lumber_yard": "wood", "farm": "farm",
+const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "mine": "stone", "lumber_yard": "wood", "farm": "farm",
 	"garden": "farm", "mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt"}
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "family_donated": "가족이 헌혈을 너무 자주 함",
@@ -569,8 +569,8 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	if p.race == "dwarf":
 		if t.count_built("canteen") > 0 and not t.castle.dwarf_table and people.any(func(o: Dictionary) -> bool: return o.race != "dwarf"):
 			list.append({"text": "다른 종족과 같은 식당", "value": v.dwarf_table})
-		if p.work != 0 and ["smithy", "quarry"].has(t.by_uid(p.work).get("id", "")):
-			list.append({"text": "대장간·채석장 일", "value": v.dwarf_work})
+		if p.work != 0 and ["smithy", "quarry", "mine"].has(t.by_uid(p.work).get("id", "")):
+			list.append({"text": "대장간·채석장·광산 일", "value": v.dwarf_work})
 	if p.race == "werewolf" and t.is_full_moon():
 		list.append({"text": "보름", "value": v.full_moon_wolf})
 	for m: Dictionary in p.memories:

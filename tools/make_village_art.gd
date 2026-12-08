@@ -1,5 +1,5 @@
-## 움막(1×1, 16×24) · 창고(2×2, 32×46) 도트 그림. 다른 건물처럼 위 = 지붕 (위에서 본 모양), 아래 = 앞벽 (2026-12-08)
-## 실행: Godot --headless --path . --script res://tools/make_village_art.gd → assets/pixel/td/buildings/hovel.png · storehouse.png
+## 움막(1×1, 16×24) · 창고 · 광산(2×2, 32×46) 도트 그림. 다른 건물처럼 위 = 지붕 (위에서 본 모양), 아래 = 앞벽 (2026-12-08)
+## 실행: Godot --headless --path . --script res://tools/make_village_art.gd → assets/pixel/td/buildings/hovel.png · storehouse.png · mine.png
 ## (새 png는 --import 한 번)
 extends SceneTree
 
@@ -25,11 +25,19 @@ const DOOR_D := Color8(64, 42, 26)
 const IRON := Color8(70, 72, 80)
 const SACK := Color8(206, 186, 140)
 const SACK_D := Color8(160, 140, 100)
+# 광산: 바위 언덕 + 갱도 입구 + 버팀목 + 광석 수레 (C-043)
+const ROCK := Color8(118, 114, 120)
+const ROCK_L := Color8(150, 146, 150)
+const ROCK_D := Color8(84, 80, 88)
+const ORE := Color8(110, 140, 190)
+const PIT := Color8(16, 12, 16)
+const RAIL := Color8(140, 140, 150)
 
 
 func _init() -> void:
 	_save(_hovel(), "hovel")
 	_save(_storehouse(), "storehouse")
+	_save(_mine(), "mine")
 	quit()
 
 
@@ -97,6 +105,81 @@ func _hovel() -> Image:
 	# 벽에 기댄 막대
 	for i in 6:
 		_px(img, w - 2 - i / 3, h - 2 - i, POLE)
+	return img
+
+
+## 광산: 위는 바위 언덕 (푸른 철광석 알갱이), 앞은 버팀목으로 짠 갱도 입구 · 밖으로 나온 레일 위에 광석 수레
+func _mine() -> Image:
+	var w: int = 32
+	var h: int = 46
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	# 바위 언덕 (둥근 윗선, 아래로 갈수록 넓게)
+	for y in range(0, h - 6):
+		var inset: int = maxi(0, 6 - y) if y < 6 else 0
+		_rect(img, inset, y, w - 1 - inset, y, OUTLINE)
+		if y > 0:
+			for x in range(inset + 1, w - 1 - inset):
+				var c: Color = ROCK
+				if (x * 5 + y * 3) % 11 == 0:
+					c = ROCK_D
+				elif (x * 3 + y * 7) % 13 == 0:
+					c = ROCK_L
+				if y <= 4:
+					c = c.lightened(0.1)
+				_px(img, x, y, c)
+	# 바위 금 · 철광석 알갱이
+	for i in 7:
+		var x: int = 3 + (i * 9) % (w - 6)
+		var y: int = 3 + (i * 7) % 18
+		_px(img, x, y, ROCK_D)
+		_px(img, x + 1, y + 1, ROCK_D)
+	for i in 9:
+		var x: int = 2 + (i * 7 + 3) % (w - 4)
+		var y: int = 4 + (i * 5) % 20
+		_px(img, x, y, ORE)
+		_px(img, x + 1, y, ORE.lightened(0.25))
+	# 언덕 아래 그늘 (앞면 시작)
+	_rect(img, 1, 22, w - 2, 23, ROCK_D)
+	# 갱도 입구 (가운데, 버팀목 틀)
+	var x0: int = 9
+	var x1: int = 22
+	var y0: int = 24
+	_rect(img, x0, y0, x1, h - 7, OUTLINE)
+	_rect(img, x0 + 1, y0 + 1, x1 - 1, h - 7, PIT)
+	_rect(img, x0 + 3, y0 + 4, x1 - 3, h - 7, PIT.lightened(0.04))
+	# 기둥 두 개 + 들보
+	_rect(img, x0, y0, x0 + 2, h - 7, POLE)
+	_rect(img, x1 - 2, y0, x1, h - 7, POLE)
+	_rect(img, x0 - 1, y0 - 1, x1 + 1, y0 + 1, OUTLINE)
+	_rect(img, x0, y0, x1, y0, PLANK)
+	_rect(img, x0, y0 + 1, x1, y0 + 1, PLANK_D)
+	_rect(img, x0 + 1, y0 + 2, x0 + 1, h - 7, PLANK_D)
+	_rect(img, x1 - 1, y0 + 2, x1 - 1, h - 7, PLANK_D)
+	# 땅 (앞 6줄): 흙 바닥 + 레일 두 줄 + 침목
+	_rect(img, 0, h - 6, w - 1, h - 1, OUTLINE)
+	_rect(img, 1, h - 6, w - 2, h - 2, MUD)
+	for x in range(1, w - 1):
+		if x % 3 == 0:
+			_rect(img, x, h - 6, x, h - 2, MUD_D)  # 침목
+	_rect(img, 1, h - 5, w - 2, h - 5, RAIL)
+	_rect(img, 1, h - 3, w - 2, h - 3, RAIL)
+	# 광석 수레 (오른쪽 앞, 레일 위)
+	var cx: int = w - 11
+	var cy: int = h - 14
+	_rect(img, cx, cy, cx + 9, cy + 7, OUTLINE)
+	_rect(img, cx + 1, cy + 2, cx + 8, cy + 6, IRON)
+	_rect(img, cx + 1, cy + 2, cx + 8, cy + 2, IRON.lightened(0.2))
+	for i in 4:  # 수레 위 광석 더미
+		_px(img, cx + 2 + i * 2, cy + 1, ORE)
+		_px(img, cx + 3 + i * 2, cy, ORE.lightened(0.25) if i % 2 == 0 else ROCK)
+	_rect(img, cx + 1, cy + 8, cx + 2, cy + 9, OUTLINE)  # 바퀴
+	_rect(img, cx + 7, cy + 8, cx + 8, cy + 9, OUTLINE)
+	# 왼쪽에 곡괭이 기대 놓음
+	for i in 7:
+		_px(img, 4 + i / 3, h - 8 - i, POLE)
+	_rect(img, 2, h - 15, 7, h - 15, IRON)
+	_px(img, 2, h - 14, IRON)
+	_px(img, 7, h - 14, IRON)
 	return img
 
 

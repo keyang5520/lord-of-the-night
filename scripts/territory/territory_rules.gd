@@ -33,16 +33,18 @@ extends Resource
 @export var carry_walk_minutes: float = 1.5
 ## 캐기 (채집 영지민이 칸에 붙어서): 땅 → 분 · 나오는 것 (철은 확률). 끝나면 그 칸에 더미
 ## C-025: 숲 40분 → 나무 3 · 바위 60분 → 돌 3 (= 한 짐)
-@export var mine_minutes: Dictionary = {"F": 40, "R": 60, "H": 30, "M": 45, "I": 120}
-@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 3}, "H": {"herb": 1}, "M": {"mushroom": 1}, "I": {"iron": 1}}
+@export var mine_minutes: Dictionary = {"F": 40, "R": 60, "H": 30, "M": 45}
+@export var mine_yield: Dictionary = {"F": {"wood": 3}, "R": {"stone": 3}, "H": {"herb": 1}, "M": {"mushroom": 1}}
+## 광산 (C-043): 덮은 철광맥에 든 철. 다 캐면 고갈
+@export var mine_vein: int = 120
 @export var mine_rock_iron_chance: float = 0.2
 ## 숲 · 바위 칸마다 남은 양 (C-025): 영주 집에서 node_near칸 안 [가까움, 멀리]. 0이 되면 영원히 빈 땅 (다시 안 자람)
 @export var node_amount: Dictionary = {"F": [9, 15], "R": [12, 20]}
 @export var node_near: float = 28.0
 ## 생산 건물: 칸에 앉은 영지민 한 명이 작업 1번 (분) → 1개를 출고 칸에. 벌목장 · 채석장은 가공 (C-021: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
 ## C-024: 낚시터 90 · 사냥막 100 · 농장 60 · 방앗간 (곡식 2 → 밀가루 1) 30 · 훈제막 (고기 1 → 훈제 고기 1) 40
-@export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 100, "farm": 60, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40}
-@export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "meat", "farm": "grain", "fishing_hut": "fish", "garden": "grain", "mill": "flour", "smokehouse": "smoked"}
+@export var produce_minutes: Dictionary = {"lumber_yard": 30, "quarry": 40, "hunting_lodge": 100, "farm": 60, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40, "mine": 240}
+@export var produce_res: Dictionary = {"lumber_yard": "plank", "quarry": "brick", "hunting_lodge": "meat", "farm": "grain", "fishing_hut": "fish", "garden": "grain", "mill": "flour", "smokehouse": "smoked", "mine": "iron"}
 ## 가공 (C-021): 작업 1번에 드는 원료. 칸 영지민이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
 @export var produce_input: Dictionary = {"lumber_yard": {"wood": 2}, "quarry": {"stone": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1}}
 @export var fetch_batches: int = 2

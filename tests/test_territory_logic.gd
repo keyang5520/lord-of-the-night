@@ -1892,6 +1892,36 @@ func _test_hauling_hands() -> void:
 	_check(lg.output_total(yard) == t.rules.output_slots or lg.piled("plank") > 0, "보관 칸이 없으면 출고 칸 10이 차고 멈춤 (출고 %d, 더미 %d)" % [lg.output_total(yard), lg.piled("plank")])
 
 
+## C-043: 광산 — 철광맥을 덮어야 지음 · 칸 한 명 240분 → 철 1 · 120 다 캐면 고갈
+func _test_mine(t: TerritoryLogic, vein: Vector2i) -> void:
+	t.wood = 999
+	t.plank = 999
+	t.stage = 1
+	_check(t.place_block_reason("mine", vein).begins_with("영지 2단계"), "광산은 2단계부터")
+	t.stage = 2
+	var spot: Vector2i = Vector2i(-1, -1)
+	for dy in range(-1, 1):  # 철광맥을 덮는 2×2 자리 (나머지 칸은 빈 땅)
+		for dx in range(-1, 1):
+			if spot.x < 0 and t.place_block_reason("mine", vein + Vector2i(dx, dy)) == "":
+				spot = vein + Vector2i(dx, dy)
+	_check(spot.x >= 0, "철광맥을 덮는 자리에 광산을 지을 수 있음")
+	var empty: Vector2i = Vector2i(140, 120)  # 빈 땅 2×2 찾기
+	while not [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].all(func(d: Vector2i) -> bool: return t.ground(empty + d) == "."):
+		empty.x += 1
+	_check(t.place_block_reason("mine", empty) == "철광맥 위에만", "빈 땅만이면 「철광맥 위에만」 (%s)" % t.place_block_reason("mine", empty))
+	_check(t.place("mine", spot) and t.base_ground(spot + Vector2i(1, 1) if t.base_ground(spot) == "I" else spot) == ".", "광산 짓기 (덮은 바위는 치움)")
+	var b: Dictionary = t.buildings[-1]
+	_check(int(b.vein_left) == 120 and t.logistics.produce_res(b) == "iron" and int(t.rules.produce_minutes.mine) == 240
+		and ResidentBook.SKILL_FOR.get("mine", "") == "stone" and TerritoryLogic.building_data("mine").slots_gather == 2, "광산: 철 120 · 240분 → 철 1 · 솜씨 돌 · 채집 칸 2")
+	t.logistics._produce_one(b, "day")
+	_check(int(b.vein_left) == 119 and int(b.output.get("iron", 0)) == 1, "한 번 캐면 철 1 · 남은 철 119")
+	b.vein_left = 1
+	t.logistics._produce_one(b, "day")
+	_check(t.logistics.vein_empty(b), "다 캐면 고갈")
+	t.buildings.erase(b)
+	t.logistics._rebuild()  # 지었다 치운 건물: 길찾기 다시 (뒤 테스트용)
+
+
 ## C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장 옮기기
 func _test_big_map() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_256.tres")
@@ -1923,10 +1953,9 @@ func _test_big_map() -> void:
 	_check(lg._go(walker, lg.mine_spot(vein)) and walker.path.size() > 40, "성 → 철광맥까지 길 (%d칸)" % walker.path.size())
 	var east := Vector2i(230, 128)
 	_check(lg._go(walker, lg.nearest_walkable(east)), "성 → 강 건너 동쪽 (다리로)")
-	# 철광맥: 채집 구역, 120분 → 철 1, 안 줄어듦
-	_check(t.toggle_gather_zone(vein) == "" and t.rules.mine_minutes.I == 120, "철광맥은 채집 구역이 됨 (120분)")
-	var got: Dictionary = lg.mine_cell("%d,%d" % [vein.x, vein.y], vein + Vector2i(1, 2))
-	_check(got.get("iron", 0) == 1 and t.ground(vein) == "I", "철광맥 캐기 → 철 1, 칸은 그대로")
+	# 철광맥: 사람이 직접 못 캠 · 광산 자리로만 (C-043)
+	_check(t.toggle_gather_zone(vein) != "" and not t.rules.mine_minutes.has("I"), "철광맥은 채집 구역이 안 됨 (광산 자리)")
+	_test_mine(t, vein)
 	# 캐서 빈 땅 → 그 칸만 길찾기·그림 갱신
 	var tree := m.legacy_offset + Vector2i(0, 0)
 	while m.tile(tree) != "F":

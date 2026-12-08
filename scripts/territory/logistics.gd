@@ -1080,12 +1080,19 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	var t: TerritoryLogic = _terr()
 	var res: String = produce_res(b)
 	put_output(b, res, 1)
+	if b.has("vein_left"):
+		b.vein_left = maxi(int(b.vein_left) - 1, 0)  # 광산: 철광맥이 줄어듦 (C-043)
 	var key: String = "b:%d:%s:" % [b.uid, phase]
 	t._got[key + res] = int(t._got.get(key + res, 0)) + 1
 	var extra: Array = _rules().produce_extra.get(b.id, [])
 	if not extra.is_empty() and t.rng.randf() < float(extra[1]):
 		put_output(b, String(extra[0]), 1)
 		t._got[key + String(extra[0])] = int(t._got.get(key + String(extra[0]), 0)) + 1
+
+
+## 광산의 철광맥을 다 캤나 (C-043). 광산이 아니면 false
+func vein_empty(b: Dictionary) -> bool:
+	return b.has("vein_left") and int(b.vein_left) <= 0
 
 
 ## 출고 칸에서 한 번에 나를 것 (짐 한 번이 찬 것, full이면 아무거나). 없으면 ""
@@ -1165,6 +1172,8 @@ func _seat(a: Dictionary) -> void:
 			if b.id == "garden":
 				_garden_work(a, b)
 				return
+			if vein_empty(b):
+				return  # 광산 고갈: 철거해서 다른 철광맥으로
 			if not has_input(b):
 				_fetch_input(a, b)  # 원료가 모자람: 창고로 가지러 (없으면 쉼)
 				return

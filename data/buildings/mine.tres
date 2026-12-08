@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_bym1h"]
+
+[resource]
+script = ExtResource("1_bym1h")
+id = "mine"
+display_name = "광산"
+size = Vector2i(2, 2)
+cost_gold = 30
+cost_wood = 20
+cost_plank = 10
+build_seconds = 20
+unlock_stage = 2
+effect_text = "철광맥 위에만. 채집 칸 한 명당 4시간에 철 1, 철광맥 하나에 철 120 (다 캐면 고갈)"
+proto = true
+category = "material"
+slots_gather = 2
+worker = "광부"
+tooltip = PackedStringArray("철광맥 위에만 (둘레 바위는 치우고 지음)", "채집 칸 1명: 240분 → 철 1", "철광맥 하나에 철 120, 다 캐면 고갈")
+night_bonuses = PackedStringArray()

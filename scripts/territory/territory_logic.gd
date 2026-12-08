@@ -976,10 +976,16 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "영지에 %d채만" % data.max_count
 	if not can_pay(build_cost(id)):
 		return "비용 부족 (%s)" % cost_text(build_cost(id))
+	var veins: int = 0
 	for y in data.size.y:
 		for x in data.size.x:
-			if ground(pos + Vector2i(x, y)) != ".":
+			var g: String = ground(pos + Vector2i(x, y))
+			if id == "mine" and g == "I":
+				veins += 1
+			elif g != "." and not (id == "mine" and g == "R"):  # 광산은 철광맥 둘레 바위도 덮음 (C-043)
 				return "빈 땅이 아님"
+	if id == "mine" and veins == 0:
+		return "철광맥 위에만"
 	if id == "fishing_hut" and not next_to_ground({"id": id, "pos": pos}, "W"):
 		return "강 · 호수 옆에만"
 	return ""
@@ -996,8 +1002,14 @@ func place(id: String, pos: Vector2i) -> bool:
 	for y in data.size.y:  # 도로 위에 지으면 그 밑 도로는 없어짐 (C-040)
 		for x in data.size.x:
 			roads.erase("%d,%d" % [pos.x + x, pos.y + y])
+			if base_ground(pos + Vector2i(x, y)) == "R":  # 광산이 덮은 바위는 치움 (C-043)
+				cleared[_key(pos + Vector2i(x, y))] = true
+				gather_zones.erase(_key(pos + Vector2i(x, y)))
+				mark_ground(pos + Vector2i(x, y))
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": float(data.build_seconds), "work_min": 0.0})
+	if id == "mine":
+		buildings[-1]["vein_left"] = rules.mine_vein  # 덮은 철광맥에 남은 철 (C-043)
 	next_uid += 1
 	_open_site(buildings[-1], cost)
 	return true
@@ -1196,8 +1208,8 @@ func toggle_gather_zone(pos: Vector2i) -> String:
 	if gather_zones.has(key):
 		gather_zones.erase(key)
 		return ""
-	if not ground(pos) in ["F", "R", "H", "M", "I"]:
-		return "숲·바위·약초밭·버섯 동굴·철광맥만 채집 구역이 됨"
+	if not ground(pos) in ["F", "R", "H", "M"]:
+		return "숲·바위·약초밭·버섯 동굴만 채집 구역이 됨 (철광맥은 광산 자리)"
 	gather_zones.append(key)
 	return ""
 
@@ -1951,6 +1963,8 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 		_acc[key + "acc"] = acc - n
 		var need: Dictionary = rules.produce_input.get(b.id, {})
 		for i in n:
+			if logistics.vein_empty(b):
+				break  # 광산 고갈 (C-043)
 			if not logistics.has_input(b):  # 가공 (C-021): 밤엔 창고에서 바로 꺼내 씀. 없으면 멈춤
 				var short: bool = false
 				for res: String in need:
