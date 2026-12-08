@@ -555,6 +555,11 @@ func _eff(key: String, who: Dictionary) -> float:
 	return maxf(_terr().book.efficiency(who), 0.1) if key.begins_with("p:") else 1.0
 
 
+## 솜씨 ★ 속도 배수 (영지민만, residents.md 7장)
+func _star(a: Dictionary, skill: String) -> float:
+	return _terr().book.star_speed(a.who, skill) if String(a.key).begins_with("p:") else 1.0
+
+
 ## 한 시간마다 개인 효율 다시 (기분·빈혈·수면이 바뀜)
 func refresh_eff() -> void:
 	for a: Dictionary in agents.values():
@@ -989,7 +994,7 @@ func _do_mine(a: Dictionary) -> void:
 	if not g in ["F", "R", "H", "M"] or not mine_targets().has(key):
 		_clear_task(a)
 		return
-	a.work -= a.eff
+	a.work -= a.eff * _star(a, "wood" if g == "F" else "stone")
 	if a.work > 0.0:
 		return
 	mine_cell(key, a.cell)
@@ -1163,7 +1168,7 @@ func _seat(a: Dictionary) -> void:
 			if not has_input(b):
 				_fetch_input(a, b)  # 원료가 모자람: 창고로 가지러 (없으면 쉼)
 				return
-			a.work -= a.eff
+			a.work -= a.eff * _star(a, ResidentBook.SKILL_FOR.get(b.id, ""))
 			if a.work <= 0.0:
 				use_input(b)
 				_produce_one(b, "day")
@@ -1218,7 +1223,7 @@ func _cook(a: Dictionary, b: Dictionary) -> void:
 	var k: Kitchen = t.kitchen
 	var cooking: Dictionary = b.get("cooking", {})
 	if not cooking.is_empty():
-		cooking.left = float(cooking.left) - a.eff
+		cooking.left = float(cooking.left) - a.eff * _star(a, "cook")  # 요리사가 여럿이면 같이 줄임 (칸 3)
 		if float(cooking.left) <= 0.0:
 			k.finish_cooking(b, a.who)
 			b.erase("cooking")
@@ -1287,7 +1292,7 @@ func _garden_work(a: Dictionary, b: Dictionary) -> void:
 	var crop: Dictionary = b.crop
 	match String(crop.stage):
 		"sow", "harvest":
-			crop.left = float(crop.left) - a.eff
+			crop.left = float(crop.left) - a.eff * _star(a, "farm")
 		"grow":
 			var now: int = t.day * 10000 + t.minute
 			if int(crop.get("tick", -1)) == now:

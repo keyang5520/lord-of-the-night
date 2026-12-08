@@ -509,6 +509,9 @@ extends Resource
 ## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
 @export var monotony_meals: int = 3
 @export var monotony_mood: int = -2
+## 솜씨 ★ 속도 (2026-12-08): 칸에서 하는 일은 맞는 솜씨 ★1 ×1, ★ 하나마다 +N (★5 = ×3). 솜씨 없으면 ×1. ★는 최대 skill_star_max
+@export var skill_speed_per_star: float = 0.5
+@export var skill_star_max: int = 5
 ## 요리 ★3 · 마르타는 가끔 1인분 더 「손이 큼」
 @export var big_hand_chance: float = 0.2
 ## 음식이 (음식 + 과일) 영지민 수 아래면 경고 (세바스 한 줄 + 자원 바 노랑)

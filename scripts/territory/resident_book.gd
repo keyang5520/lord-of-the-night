@@ -20,7 +20,9 @@ const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
 ## 건물 → 맞는 솜씨 (빈 칸 「+」 고르기)
-const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "lumber_yard": "wood", "farm": "farm"}
+## 칸 건물 → 맞는 솜씨 (빈 칸 「+」 순서 · ★ 속도). 낚시터는 낚시 솜씨가 없어 사냥 (임시, C-004)
+const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "lumber_yard": "wood", "farm": "farm",
+	"garden": "farm", "mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt"}
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "family_donated": "가족이 헌혈을 너무 자주 함",
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
@@ -92,7 +94,7 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 			p.skills[skill] = 2 if race != "human" and p.skills.is_empty() else (1 if rng.randf() < 0.75 else 2)
 		if p.traits.has("handy"):
 			var first: String = p.skills.keys()[0]
-			p.skills[first] = mini(p.skills[first] + 1, 3)
+			p.skills[first] = mini(p.skills[first] + 1, _rules().skill_star_max)
 	match origin:
 		"prisoner":
 			p.fear = 50
@@ -364,6 +366,12 @@ func free_seats(b: Dictionary) -> int:
 
 
 ## 빈 칸 「+」를 눌렀을 때 고를 사람: 쉬는 중(일 없음 · 칸 없음) 먼저 → 그 칸에 맞는 솜씨 높은 순 → 이름순. 이미 그 칸에 있는 사람은 뺌
+## 솜씨 ★ 속도 배수: 맞는 솜씨 ★1 ×1 · ★2 ×1.5 … ★5 ×3, 솜씨 없음 ×1 (동료 · 세바스도 ×1)
+func star_speed(p: Dictionary, skill: String) -> float:
+	var stars: int = mini(int(p.get("skills", {}).get(skill, 0)), _rules().skill_star_max) if skill != "" else 0
+	return 1.0 + _rules().skill_speed_per_star * maxi(stars - 1, 0)
+
+
 func seat_candidates(b: Dictionary) -> Array[Dictionary]:
 	var skill: String = SKILL_FOR.get(b.id, "")
 	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return int(p.get("work_pref", 0)) != b.uid)
