@@ -74,7 +74,9 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
 		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
 	next_id += 1
-	p.name = String(special.get("name", table.names[rng.randi_range(0, table.names.size() - 1)] if not table.names.is_empty() else "영지민 %d" % p.id))
+	p.name = String(special.get("name", table.pick_name(p.gender, rng)))
+	if p.name == "":
+		p.name = "영지민 %d" % p.id
 	if special.has("traits"):
 		p.traits = Array(special.traits).duplicate()
 	else:
@@ -1209,8 +1211,10 @@ func births() -> Array[String]:
 			var chance: float = r.birth_chance_bonfire if t.bonfire_night_day == t.day - 1 else r.birth_chance
 			if not first and _rng().randf() >= chance:
 				continue
-			var c: Dictionary = {"id": next_id, "name": table.names[_rng().randi_range(0, table.names.size() - 1)] if not table.names.is_empty() else "아기 %d" % next_id,
-				"gender": "m" if _rng().randf() < 0.5 else "f", "mother": mother.id, "father": father.id, "born_day": t.day, "satiety": 70}
+			var baby_gender: String = "m" if _rng().randf() < 0.5 else "f"
+			var baby_name: String = table.pick_name(baby_gender, _rng())
+			var c: Dictionary = {"id": next_id, "name": baby_name if baby_name != "" else "아기 %d" % next_id,
+				"gender": baby_gender, "mother": mother.id, "father": father.id, "born_day": t.day, "satiety": 70}
 			next_id += 1
 			children.append(c)
 			mother.had_child = true

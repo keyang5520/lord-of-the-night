@@ -1199,6 +1199,7 @@ func _test_residents() -> void:
 	_check(is_equal_approx(start.book.star_speed({"skills": {"cook": 1}}, "cook"), 1.0) and is_equal_approx(start.book.star_speed({"skills": {"cook": 2}}, "cook"), 1.5) and is_equal_approx(start.book.star_speed({"skills": {"cook": 5}}, "cook"), 3.0) and is_equal_approx(start.book.star_speed({"skills": {"wood": 3}}, "cook"), 1.0),
 		"솜씨 ★ 속도: ★1 ×1 · ★2 ×1.5 · ★5 ×3, 안 맞는 솜씨 ×1")
 	_check(TerritoryLogic.building_data("canteen").slots("owner") == 3, "식당 요리사 칸 3")
+	_check(book_names_ok(start.book), "이름은 성별에 맞게 (남자 목록 / 여자 목록)")
 	var rules: TerritoryRules = _rules2()
 	rules.start_residents = 14  # 아래는 영지민이 많을 때를 봄
 	rules.start_village = []  # 집 없는 경우를 봄 (시작 움막은 _test_start)
@@ -2914,3 +2915,11 @@ func _test_roads() -> void:
 	_check(copy.is_road(Vector2i(0, 8)) and copy.roads.size() == 5, "저장되고 불러와짐")
 	_rich(t)
 	_check(t.place("hovel", Vector2i(3, 8)) and not t.is_road(Vector2i(3, 8)) and t.is_road(Vector2i(5, 8)), "도로 위에 지을 수 있고, 지으면 그 밑 도로만 없어짐")
+
+
+func book_names_ok(book: ResidentBook) -> bool:
+	var rng := RandomNumberGenerator.new()
+	for i in 40:
+		if not book.table.names.has(book.table.pick_name("m", rng)) or not book.table.names_f.has(book.table.pick_name("f", rng)):
+			return false
+	return true

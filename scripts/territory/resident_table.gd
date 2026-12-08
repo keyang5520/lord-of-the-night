@@ -3,8 +3,17 @@ extends Resource
 ## 영지민을 만들 때 쓰는 글·목록 (residents.md 3·6장). data/territory/residents.tres.
 ## 이름·일지 문장은 writer가 다듬을 자리 (지금은 임시 문장).
 
-## 무작위 이름
+## 무작위 이름: names = 남자, names_f = 여자 (2026-12-08)
 @export var names: PackedStringArray = []
+@export var names_f: PackedStringArray = []
+
+
+## 성별에 맞는 무작위 이름 (목록이 비면 "")
+func pick_name(gender: String, rng: RandomNumberGenerator) -> String:
+	var list: PackedStringArray = names_f if gender == "f" and not names_f.is_empty() else names
+	return list[rng.randi_range(0, list.size() - 1)] if not list.is_empty() else ""
+
+
 ## 종족 id → 이름 (human 인간, dwarf 드워프, werewolf 늑대인간)
 @export var races: Dictionary = {}
 ## 성격 특성 id → [이름, 설명] (residents.md 6장, 영지민마다 2개)
