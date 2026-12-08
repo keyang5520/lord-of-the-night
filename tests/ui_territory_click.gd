@@ -128,7 +128,7 @@ func _run() -> void:
 
 	# 배치 (screens.md ⑧-1): 네 구석이 화면 안, 서로 안 겹침
 	print("[HUD 배치 1152×648]")
-	var top_row: Control = hud._cells.blood.panel.get_parent().get_parent()
+	var top_row: Control = hud.res_strip.get_parent().get_parent()
 	_check(not bar.is_visible_in_tree() and not hud.crest.visible and not tabs.panel.visible, "아래 도구 바 · 영주 집 문장 없음, 탭 패널은 닫혀 있음 (C-028)")
 	_check(_rect(top_row).end.x <= 1152 and _rect(tabs.tab_buttons.lord).end.x <= 1152, "위 줄(자원 · 시간)과 탭 줄이 화면 안")
 	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.people.visible and tabs.tab_buttons.food.visible and tabs.tab_buttons.plan.visible and tabs.tab_buttons.lord.visible
@@ -243,8 +243,8 @@ func _run() -> void:
 	tabs.open("people")
 	await process_frame
 	_check(hud._status_box.is_visible_in_tree() and hud._status_box.get_child_count() >= 1, "「일 현황」은 영지민 탭 맨 위 (%d줄)" % hud._status_box.get_child_count())
-	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.begins_with("피로 "),
-		"자원 바 옆 의심 · 피로 · 포만 3칸")
+	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.is_valid_int()
+		and hud._state_cells.fatigue.panel.tooltip_text.begins_with("영지민 피로도"), "자원 바 옆 의심 · 피로 · 포만 3칸 (아이콘 + 숫자, 이름은 툴팁)")
 	await _click(_rect(hud._state_cells.fatigue.panel).get_center())
 	await process_frame
 	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 영지민 목록")
@@ -282,12 +282,12 @@ func _run() -> void:
 	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
 	# ② 자원 칸 ▴ 펼치기
-	var more: Button = hud._cells.food.panel.get_child(0).get_child(0).get_child(-1)
+	var more: Button = hud._cells.food.panel  # 음식 아이콘 칸을 누르면 펼침 (2026-12-08)
 	await _click(_rect(more).get_center())
 	await process_frame
-	_check(hud.popup.visible and hud.popup_key == "res:food" and _rect(hud.popup).end.y <= 648, "식량 ▴ → 펼침 (%s)" % _rect(hud.popup))
+	_check(hud.popup.visible and hud.popup_key == "res:food" and _rect(hud.popup).end.y <= 648, "음식 아이콘 → 펼침 (%s)" % _rect(hud.popup))
 	await _click(_rect(more).get_center())
-	_check(not hud.popup.visible, "식량 ▴ 다시 → 닫힘")
+	_check(not hud.popup.visible, "음식 아이콘 다시 → 닫힘")
 	# 영주 집 탭 → 지하 감옥 (C-028: 예전 성 문장 메뉴)
 	await _key(KEY_5)
 	await process_frame

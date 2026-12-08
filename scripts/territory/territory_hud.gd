@@ -59,6 +59,8 @@ var _status_box: VBoxContainer
 var _state_cells: Dictionary = {}
 # ② 자원 바: 칸 id → {value: Label, trend: Label, sub: Control, panel: PanelContainer}
 var _cells: Dictionary = {}
+## 자원 바 패널 (아이콘 + 숫자 한 줄)
+var res_strip: PanelContainer
 # ③ 날짜·시간
 var _day_label: Label
 var _moon: TextureRect
@@ -134,21 +136,19 @@ func build_top(parent: Container) -> void:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
-	_res_cell(bar, "blood", "droplet", "피", 88)
-	_res_cell(bar, "gold", "coins", "금화", 70)
-	_res_cell(bar, "material", "pick", "재료", 108)
-	_res_cell(bar, "food", "meat", "음식", 72)
-	_res_cell(bar, "pin0", "pin", "", 48)
-	_res_cell(bar, "pin1", "pin", "", 48)
-	# ②-1 영지 상태 3칸 (C-020): 좁은 패널 하나에 3줄
-	var states := VBoxContainer.new()
-	states.add_theme_constant_override("separation", -4)
-	states.custom_minimum_size = Vector2(62, 0)
-	var states_panel: PanelContainer = _panel(states)
-	states_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	bar.add_child(states_panel)
+	# ② 아이콘 + 숫자 한 줄 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 철 · 음식 · 고정 칸 2 | ②-1 의심 · 피로 · 포만
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 0)
+	res_strip = _panel(strip)
+	res_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	bar.add_child(res_strip)
+	for key: String in ["blood", "gold"] + MATERIALS + ["food", "pin0", "pin1"]:
+		_res_cell(strip, key)
+	var sep := VSeparator.new()
+	sep.add_theme_constant_override("separation", 8)
+	strip.add_child(sep)
 	for key: String in ["suspicion", "fatigue", "satiety"]:
-		_state_cell(states, key)
+		_state_cell(strip, key)
 	# ③
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
@@ -370,38 +370,30 @@ func _refresh_resources() -> void:
 	var cap: int = _t.blood_cap()
 	var blood: Dictionary = _cells.blood
 	blood.value.text = "%d/%d" % [_t.blood, cap]
-	_trend(blood.trend, _t.change_since_yesterday("blood"))
 	(blood.sub as ProgressBar).max_value = cap
 	(blood.sub as ProgressBar).value = _t.blood
-	blood.panel.tooltip_text = "피 (상한 %d)%s" % [cap, "\n영주 집의 피가 넘칩니다! (상한의 90%% 넘음 · 승급하면 상한이 오름)" if _t.blood >= cap * 0.9 else ""]
+	blood.panel.tooltip_text = "피 %d / %d (상한)%s%s" % [_t.blood, cap, _change_line("blood"), "\n영주 집의 피가 넘칩니다! (상한의 90%% 넘음 · 승급하면 상한이 오름)" if _t.blood >= cap * 0.9 else ""]
 	_cells.gold.value.text = str(_t.gold)
-	_trend(_cells.gold.trend, _t.change_since_yesterday("gold"))
-	_cells.gold.sub.text = _delta_text("gold")
-	var mat: Dictionary = _cells.material
-	mat.value.text = "나무 %d 돌 %d 판자 %d 벽돌 %d 철 %d" % [_t.wood, _t.stone, _t.plank, _t.brick, _t.iron]
-	var full: bool = MATERIALS.any(func(r: String) -> bool: return _t.amount_of(r) >= _t.logistics.capacity(r))
-	mat.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
-	mat.panel.tooltip_text = "건설 재료 (보관 / 상한 · 땅의 더미 · 운반 중)\n%s%s" % ["\n".join(MATERIALS.map(_storage_line)),
-		"\n보관 칸이 꽉 찬 자원이 있어요 → 목재 야적장 · 석재 창고" if full else ""]
-	var trends: PackedStringArray = []
-	for key: String in MATERIALS:
-		var d: int = _t.change_since_yesterday(key)
-		trends.append("%s%s" % [TerritoryLogic.RESOURCE_NAMES[key], ("+%d" % d) if d > 0 else (str(d) if d < 0 else "·")])
-	mat.sub.text = " ".join(trends)
-	mat.trend.text = ""
+	_cells.gold.panel.tooltip_text = "금화 %d%s" % [_t.gold, _change_line("gold")]
+	for res: String in MATERIALS:
+		var cell: Dictionary = _cells[res]
+		var full: bool = _t.amount_of(res) >= _t.logistics.capacity(res)
+		cell.value.text = str(_t.amount_of(res))
+		cell.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
+		cell.panel.tooltip_text = "%s%s\n%s%s\n누르면 건설 재료 펼치기" % [TerritoryLogic.RESOURCE_NAMES[res], _change_line(res), _storage_line(res).strip_edges(),
+			"\n보관 칸이 꽉 찼어요 → 창고를 더 지으세요" if full else ""]
 	var need: int = _t.food_need()
 	_cells.food.value.text = str(_t.food)
-	_trend(_cells.food.trend, _t.change_since_yesterday("food"))
-	_cells.food.sub.text = "인분 · 하루 −%d" % need
-	_cells.food.sub.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else DIM)
-	_cells.food.panel.tooltip_text = "음식 %d인분 (식당 · 창고, C-024)\n%s\n재료: %s\n배고프면(포만감 %d↓) 알아서 먹으러 감 · 하루 약 −%d인분" % [
-		_t.food, _t.kitchen.dishes_text(), _t.kitchen.ingredients_text(), _t.rules.eat_below, need]
+	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
+	_cells.food.panel.tooltip_text = "음식 %d인분 · 하루 약 −%d인분%s (식당 · 창고, C-024)\n%s\n재료: %s\n배고프면(포만감 %d↓) 알아서 먹으러 감" % [
+		_t.food, need, _change_line("food"), _t.kitchen.dishes_text(), _t.kitchen.ingredients_text(), _t.rules.eat_below]
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
-		cell.value.text = "%s %d" % [TerritoryLogic.resource_name(id), _t.items.get(id, 0)] if id != "" else "—"
-		_trend(cell.trend, _t.change_since_yesterday(id) if id != "" else 0)
-		cell.sub.text = "고정 칸"
+		cell.icon.texture = _res_icon("pin%d" % i)
+		_fit_filter(cell.icon)
+		cell.value.text = str(_t.items.get(id, 0)) if id != "" else ""
+		cell.panel.tooltip_text = "고정 칸 %d: %s %d%s\n누르면 바꾸기" % [i + 1, TerritoryLogic.resource_name(id), _t.items.get(id, 0), _change_line(id)] if id != "" else "고정 칸 %d: 비었음 (누르면 재료 아이템 고르기)" % (i + 1)
 
 
 ## "나무 40/40 · 땅 5 · 운반 2" (C-009 자원 바 툴팁)
@@ -421,7 +413,7 @@ func show_gains(list: Array[Dictionary]) -> void:
 	for d in list:
 		sums[d.res] = int(sums.get(d.res, 0)) + int(d.n)
 	for res: String in sums:
-		var cell_key: String = "food" if res == "food" else ("material" if res in MATERIALS else "")
+		var cell_key: String = res if res == "food" or res in MATERIALS else ""
 		if cell_key == "":
 			continue
 		var panel: Control = _cells[cell_key].panel
@@ -446,6 +438,11 @@ func _trend(label: Label, change: int) -> void:
 	label.text = "▲" if change > 0 else ("▼" if change < 0 else "")
 	label.add_theme_color_override("font_color", UP_COLOR if change > 0 else DOWN_COLOR)
 	label.tooltip_text = "어제 이맘때보다 %+d" % change
+
+
+## 툴팁 둘째 줄: 어제 낮 들고 난 것 · 어제 이맘때보다
+func _change_line(key: String) -> String:
+	return "\n%s · 어제 이맘때보다 %+d" % [_delta_text(key), _t.change_since_yesterday(key)]
 
 
 func _delta_text(key: String) -> String:
@@ -521,7 +518,7 @@ func tick(delta: float) -> void:
 	_hours_label.text = "%d h" % _t.work_hours
 	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)
 	_hours_more.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours + 1)
-	var blood: PanelContainer = _cells.blood.panel
+	var blood: Control = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
 		_blink += delta
 		blood.modulate = Color(1, 1, 1).lerp(Color(1.0, 0.45, 0.45), 0.5 + 0.5 * sin(_blink * 5.0))
@@ -837,7 +834,7 @@ func _refresh_states() -> void:
 		if key == "suspicion":  # 공공연한 비밀이 되면 의심 칸은 사라짐 (residents.md 10장)
 			cell.panel.visible = not _t.secret.open_secret
 		var v: int = int(values[key])
-		cell.value.text = "%s %d" % [cell.title, v]
+		cell.value.text = str(v)
 		var color: Color
 		match key:
 			"suspicion":
@@ -858,16 +855,10 @@ func _refresh_states() -> void:
 
 ## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 영지민 목록, 의심은 툴팁만)
 func _state_cell(parent: Container, key: String) -> void:
-	var button := Button.new()
-	button.flat = true
-	button.focus_mode = Control.FOCUS_NONE
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", 11)
-	button.custom_minimum_size = Vector2(0, 16)
+	var button: Button = _icon_cell(parent, PixelArt.icon(key))
 	if key != "suspicion":
 		button.pressed.connect(func() -> void: scene._open_residents(key))
-	parent.add_child(button)
-	_state_cells[key] = {"panel": button, "value": button, "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
+	_state_cells[key] = {"panel": button, "value": button.get_meta("value"), "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
 
 
 func _all_buildings() -> Array[BuildingData]:
@@ -950,61 +941,80 @@ func _tool_button(parent: Container, icon_id: String, text: String, tip: String)
 	return button
 
 
-## 자원 칸 하나: 아이콘 · 숫자 · ▲▼ · 펼치기 / 둘째 줄 (피는 상한 막대)
-func _res_cell(parent: Container, key: String, icon_id: String, title: String, width: float) -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	box.custom_minimum_size = Vector2(width, 0)
-	var panel: PanelContainer = _panel(box)
-	panel.mouse_filter = Control.MOUSE_FILTER_PASS
-	parent.add_child(panel)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-	box.add_child(row)
-	var pic := TextureRect.new()
-	pic.texture = icon(icon_id)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(14, 14)
-	if key == "blood":
-		pic.modulate = Color(1.0, 0.4, 0.4)
-	pic.tooltip_text = title
-	row.add_child(pic)
-	var value := Label.new()
-	value.add_theme_font_size_override("font_size", 12)
-	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	value.clip_text = true
-	row.add_child(value)
-	var trend := Label.new()
-	trend.add_theme_font_size_override("font_size", 10)
-	trend.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_child(trend)
-	var more := Button.new()
-	more.text = "▴"
-	more.flat = true
-	more.focus_mode = Control.FOCUS_NONE
-	more.add_theme_font_size_override("font_size", 11)
-	more.custom_minimum_size = Vector2(14, 0)
-	more.tooltip_text = "펼치기: 오늘 들고 난 것"
-	more.pressed.connect(func() -> void: toggle_popup("res:" + key, panel, false, _resource_popup.bind(key)))
-	row.add_child(more)
-	var sub: Control
-	if key == "blood":
-		var bar := ProgressBar.new()
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 6)
+## 자원 칸 하나 (2026-12-08): 아이콘 + 숫자만. 이름 · 어제와 비교 · 상한은 툴팁, 누르면 펼치기 (재료 5개는 같은 펼치기)
+func _res_cell(parent: Container, key: String) -> void:
+	var popup_key: String = "material" if key in MATERIALS else key
+	var button: Button = _icon_cell(parent, _res_icon(key))
+	button.pressed.connect(func() -> void: toggle_popup("res:" + popup_key, button, false, _resource_popup.bind(popup_key)))
+	var sub: ProgressBar = null
+	if key == "blood":  # 피 상한 막대: 숫자 아래 얇게
+		sub = ProgressBar.new()
+		sub.show_percentage = false
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = Color(0.75, 0.15, 0.2)
-		bar.add_theme_stylebox_override("fill", fill)
-		sub = bar
-	else:
-		var label := Label.new()
-		label.add_theme_font_size_override("font_size", 10)
-		label.add_theme_color_override("font_color", DIM)
-		label.clip_text = true
-		sub = label
-	box.add_child(sub)
-	_cells[key] = {"value": value, "trend": trend, "sub": sub, "panel": panel}
+		sub.add_theme_stylebox_override("fill", fill)
+		var back := StyleBoxFlat.new()
+		back.bg_color = Color(1, 1, 1, 0.12)
+		sub.add_theme_stylebox_override("background", back)
+		sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		sub.offset_top = -3
+		sub.offset_left = 4
+		sub.offset_right = -4
+		button.add_child(sub)
+	_cells[key] = {"value": button.get_meta("value"), "icon": button.get_meta("icon"), "sub": sub, "panel": button}
+
+
+## 아이콘 + 숫자 버튼 하나 (자원 · 고정 칸 · 의심/피로/포만 공용). 글자 칸은 meta "value", 그림은 meta "icon"
+func _icon_cell(parent: Container, tex: Texture2D) -> Button:
+	var button := Button.new()
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(button)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.position = Vector2(4, 0)
+	button.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = tex
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(20, 20)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fit_filter(pic)
+	row.add_child(pic)
+	var value := Label.new()
+	value.add_theme_font_size_override("font_size", 13)
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(value)
+	var fit := func() -> void:
+		var need: Vector2 = row.get_combined_minimum_size()
+		button.custom_minimum_size = Vector2(need.x + 8, maxf(need.y, 24) + 2)
+		row.size = need
+		row.position = Vector2(4, (button.custom_minimum_size.y - need.y) / 2.0)
+	row.minimum_size_changed.connect(fit)
+	fit.call()
+	button.set_meta("value", value)
+	button.set_meta("icon", pic)
+	return button
+
+
+## 도트 그림은 또렷하게 (Nearest), Tabler SVG는 부드럽게
+static func _fit_filter(pic: TextureRect) -> void:
+	var svg: bool = pic.texture != null and pic.texture.resource_path.ends_with(".svg")
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if svg else CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+## 자원 아이콘: 도트 (assets/pixel/icons/<id>.png), 고정 칸이 비었거나 그림이 없는 재료 아이템이면 핀
+func _res_icon(key: String) -> Texture2D:
+	var id: String = key
+	if key.begins_with("pin"):
+		id = _t.pinned[int(key.right(1))] if _t != null else ""
+	var tex: Texture2D = PixelArt.icon(id) if id != "" else null
+	return tex if tex != null else icon("pin")
 
 
 
