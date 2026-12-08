@@ -92,6 +92,13 @@ var _selected_ruin: String = ""
 var _side_view: String = ""
 ## 영지민 목록 정렬 (mood 기분 나쁜 순 · blood 혈액량 · fear 공포)과 거르기 (job·race, "" 전부)
 var _resident_sort: String = "mood"
+## 예전 영지민 패널 (3줄 · 일 현황): 영지민 명단 맨 위에 붙였다 뗐다 함 (창을 다시 그려도 안 버림)
+var _people_box: Control
+
+
+func _exit_tree() -> void:
+	if _people_box != null and _people_box.get_parent() == null:
+		_people_box.free()  # 명단이 닫혀 있으면 트리 밖에 있음
 var _resident_filter: String = ""
 ## 피의 서약 창: 후보 전부 보기 (직접 고르기)
 var _oath_all: bool = false
@@ -484,7 +491,11 @@ func _input(event: InputEvent) -> void:
 		_refresh_todos()
 		get_viewport().set_input_as_handled()
 		return
-	for i in TerritoryTabs.TABS.size():  # C-028: 1~6 대분류 탭 (4는 할 일)
+	if event.is_action_pressed("tab_people") and not _report_box.visible:  # 2: 영지민 명단 (자원 바 사람 칸과 같음)
+		_open_view("" if _side_view == "residents" else "residents")
+		get_viewport().set_input_as_handled()
+		return
+	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 · 6 동료 (4는 할 일, 2는 영지민 명단)
 		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
 			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
 			get_viewport().set_input_as_handled()
@@ -1159,8 +1170,6 @@ func _fit_select_panel() -> void:
 	var root: Control = _middle.get_parent()
 	var overhead: float = _select_panel.get_combined_minimum_size().y - _select_scroll.custom_minimum_size.y
 	var used: float = root.get_child(0).size.y + root.get_child(root.get_child_count() - 1).size.y + 16.0 + 6.0 * 2.0 + overhead + 4.0
-	if _todo_panel.visible:  # 할 일 상자가 선택 창 위에 있음
-		used += _todo_panel.size.y + 6.0
 	var room: float = get_viewport_rect().size.y - used
 	_select_scroll.custom_minimum_size.y = maxf(minf(h, minf(get_viewport_rect().size.y * 0.7, room)), 60.0)
 
@@ -1356,6 +1365,9 @@ func _reward_text(reward: Dictionary) -> String:
 ## 오른쪽: 고른 건물 패널 (효율·대성공·배치) 또는 동료 목록
 func _refresh_side() -> void:
 	for child in _side.get_children():
+		if child == _people_box:
+			_side.remove_child(child)
+			continue
 		child.queue_free()
 	if _side_view.begins_with("gear:"):
 		_gear_view(_side_view.get_slice(":", 1))
@@ -1832,6 +1844,7 @@ func _castle_view() -> void:
 	var kin_count: int = _run.kin.size()
 	_side_label("해 질 녘 식사: 영주 피 %d. 모자라면 영주 최대 HP −%d%%" % [castle.meal_cost(kin_count), _t.rules.lord_hunger_hp_pct], 13)
 	_view_button("영지민 목록 (%d명)" % _t.residents, "residents")
+	_view_button("영주 · 동료 장비 창", "companions")
 	_view_button("지하 감옥 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], "prison")
 	# C-022: 피의 서약 (구울 · 혈족) 꺼 둠 — 영지의 뱀파이어는 영주 하나
 	if castle.is_market_day():
@@ -1851,9 +1864,7 @@ func _view_button(text: String, view: String) -> void:
 	button.pressed.connect(func() -> void:
 		if view == "residents":  # 성 → 영지민 목록은 늘 전부
 			_resident_filter = ""
-		_side_view = view
-		_last_result = ""
-		_refresh())
+		_open_view(view))  # 영주 집 창에서 다른 창으로 (영주 집 선택을 풂, 감옥 · 장터는 그대로)
 	_side.add_child(button)
 
 
@@ -1873,6 +1884,17 @@ func _select_person(key: String) -> void:
 func _residents_view() -> void:
 	var book: ResidentBook = _t.book
 	_side_label("영지민 %d명 · 행복 %d · 공포 %d" % [_t.residents, _t.happiness, _t.fear], 20)
+	if _people_box != null:  # 3줄 (수 · 집 · 일) · 일 현황 (2026-12-08: 영지민 탭에서 옮김)
+		_side.add_child(_people_box)
+	var mood_map := CheckButton.new()
+	mood_map.text = "기분 지도"
+	mood_map.focus_mode = Control.FOCUS_NONE
+	mood_map.button_pressed = bool(_overlays.get("mood", false))
+	mood_map.toggled.connect(func(on: bool) -> void:
+		_overlays["mood"] = on
+		_grid.queue_redraw())
+	_side.add_child(mood_map)
+	_tabs._fill_crushes(_side)
 	if not book.children.is_empty():  # 아이 (residents.md 8-3): 일 · 헌혈 없음, 7일 뒤 어른
 		_side_label("아이 %d명: %s" % [book.children.size(), ", ".join(book.children.map(func(c: Dictionary) -> String:
 			return "%s (%s · %d일째, %d일 뒤 어른)" % [c.name, ResidentBook.GENDER_TEXT[c.gender], _t.day - int(c.born_day), maxi(_t.rules.child_days - (_t.day - int(c.born_day)), 0)]))], 12)

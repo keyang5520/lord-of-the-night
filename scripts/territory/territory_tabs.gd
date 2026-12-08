@@ -5,12 +5,9 @@ extends RefCounted
 ## 늘 보이는 건 자원 바 · 시계 · 「지금 가장 급한 일」 한 줄 · 미니맵뿐이고, 나머지(짓기 · 영지민 · 먹거리 · 계획 · 영주 집 · 동료)는 탭 안에.
 ## 예전 위젯(영지민 패널 · 할 일 칸 · 경고 묶음)은 버리지 않고 탭 패널 안으로 옮겨 씀 (TerritoryHud의 함수 · 버튼 그대로).
 
-## 탭: id → [이름, 아이콘, 단축키 액션]
+## 탭: id → [이름, 아이콘, 단축키 액션]. 영지민 · 먹거리 · 영주 집 탭은 없음 (2026-12-08): 영지민은 자원 바 사람 칸, 영주 집은 지도에서
 const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
-	["people", "영지민", "users", "tab_people"],
-	["food", "먹거리", "meat", "tab_food"],
-	["lord", "영주 집", "building-castle", "tab_lord"],
 	["companions", "동료", "sword", "tab_companions"],
 ]
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
@@ -74,7 +71,7 @@ func build(parent: Container) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 12)
 		button.add_theme_constant_override("icon_max_width", 16)
-		button.tooltip_text = "%s (%d)" % [entry[1], i + 1]
+		button.tooltip_text = String(entry[1])
 		button.pressed.connect(func() -> void: toggle(id))
 		bar.add_child(button)
 		tab_buttons[id] = button
@@ -386,29 +383,13 @@ static func fallback_art(chip_id: String) -> Texture2D:
 	return tex
 
 
-## 탭 안에 늘 있는 것: 영지민 탭 (예전 영지민 패널), 계획 탭 (할 일 칸 · 경고 묶음)
+## 예전 영지민 패널 (3줄 · 일 현황): 패널에서 떼어 영지민 명단 맨 위로
 func _build_static() -> void:
-	# 영지민: 예전 영지민 패널 (3줄 · 경고 · 일 현황)을 옮김 + 명단 · 기분 지도
 	var people_box: Control = hud._people_rows[0].get_parent()
 	var old_panel: Control = people_box.get_parent()
 	old_panel.remove_child(people_box)
 	old_panel.queue_free()
-	_pages.people.add_child(people_box)
-	_pages.people.move_child(people_box, 0)
-	var people_row := HBoxContainer.new()
-	_pages.people.add_child(people_row)
-	var list := Button.new()
-	list.text = "영지민 명단 (정렬 · 거르기)"
-	list.focus_mode = Control.FOCUS_NONE
-	list.pressed.connect(func() -> void: scene._open_residents(""))
-	people_row.add_child(list)
-	var mood := CheckButton.new()
-	mood.text = "기분 지도"
-	mood.focus_mode = Control.FOCUS_NONE
-	mood.toggled.connect(func(on: bool) -> void:
-		scene._overlays["mood"] = on
-		scene._grid.queue_redraw())
-	people_row.add_child(mood)
+	scene._people_box = people_box  # 영지민 명단(오른쪽 창) 맨 위에 붙임 (2026-12-08: 영지민 탭 없앰)
 
 
 ## 패널 높이 = 내용 높이 (화면의 70%까지, 넘치면 패널 안에서 스크롤)
@@ -447,15 +428,23 @@ func open(id: String) -> void:
 	if id == "todo":  # 할 일은 탭이 아니라 오른쪽 위 상자 (2026-12-08): 펼침
 		scene.open_todos()
 		return
+	if id == "residents":  # 영지민 명단 (오른쪽 창)
+		scene._open_residents("")
+		return
+	if id == "canteen":  # 음식 부족 → 식당 창 (없으면 건설 카드)
+		for b in _t.buildings:
+			if b.id == "canteen":
+				scene._focus_building(int(b.uid))
+				return
+		toggle("build")
+		return
 	if active != id:
 		toggle(id)
 
 
-## 잠긴 탭: 영주 집은 감찰 뒤 (4일), 동료는 동료가 생긴 뒤. 열 수 있으면 ""
+## 잠긴 탭: 동료는 동료가 생긴 뒤. 열 수 있으면 ""
 func lock_reason(id: String) -> String:
 	match id:
-		"lord":
-			return _t.feature_lock()
 		"companions":
 			return "" if not scene._run.recruited.is_empty() else "아직 동료가 없습니다"
 	return ""
@@ -486,7 +475,7 @@ func refresh() -> void:
 		button.text = entry[1] + (" " + badge if badge != "" else "")
 		button.visible = id != "companions" or lock_reason(id) == ""  # 동료 탭은 동료가 생기면 나타남 (C-026: 3일 22:00)
 		button.icon = TerritoryHud.icon("lock") if lock_reason(id) != "" else TerritoryHud.icon(entry[2])
-		button.tooltip_text = "%s (%d)%s" % [entry[1], TABS.find(entry) + 1, " — " + lock_reason(id) if lock_reason(id) != "" else ""]
+		button.tooltip_text = "%s%s" % [entry[1], " — " + lock_reason(id) if lock_reason(id) != "" else ""]
 	panel.visible = active != "" and active != "build"
 	if build_panel != null:
 		build_panel.visible = active == "build"
@@ -505,15 +494,8 @@ func refresh() -> void:
 	match active:
 		"build":
 			_fill_build(dyn)
-		"food":
-			_fill_food(dyn)
-		"lord":
-			hud._castle_popup(dyn)
-			hud._popup_button(dyn, "영주 · 동료 장비 창", func() -> void: scene._open_view("companions"))
 		"companions":
 			_fill_companions(dyn)
-		"people":
-			_fill_crushes(dyn)
 		"library":
 			_fill_library(dyn)
 	_layout_bottom()
@@ -526,16 +508,6 @@ func _badge(id: String) -> String:
 		"build":
 			var waiting: int = _t.logistics.sites().size()
 			return "(%d)" % waiting if waiting > 0 else ""
-		"people":
-			var n: int = _t.book.homeless().size() + _t.book.people.filter(func(p: Dictionary) -> bool: return _t.book.idle_reason(p) in ["none", "no_seat"]).size()
-			return "(%d)" % n if n > 0 else ""
-		"food":
-			var people: int = maxi(_t.book.people.size() + _t.book.children.size(), 1)
-			if _t.food < ceili(people * 0.5):
-				return "!!"
-			return "!" if _t.food < people else ""
-		"lord":
-			return "장날" if _t.castle.is_market_day() and lock_reason(id) == "" else ""
 	return ""
 
 
@@ -579,27 +551,6 @@ func _fill_build(box: Container) -> void:
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
 
 
-## 먹거리: 음식 · 며칠 버팀 · 식당 (만드는 것 · 레시피) · 재료
-func _fill_food(box: VBoxContainer) -> void:
-	hud._resource_popup(box, "food")
-	var need: int = maxi(_t.food_need(), 1)
-	hud._popup_line(box, "버팀: 약 %.1f일 (하루 약 %d인분)" % [float(_t.food) / need, need], hud.DOWN_COLOR if _t.food < need else Color.WHITE)
-	for b in _t.buildings:
-		if b.id == "canteen" and b.days_left == 0:
-			hud._popup_title(box, "식당")
-			for line: String in _t.kitchen.canteen_lines(b):
-				hud._popup_line(box, line)
-			var uid: int = b.uid
-			hud._popup_button(box, "식당 창 열기 (요리사 칸)", func() -> void:
-				scene._selected_uid = uid
-				scene._castle_selected = false
-				scene._side_view = ""
-				scene._refresh())
-	var empty: Array = _t.work_status().filter(func(w: Dictionary) -> bool: return w.id == "empty_food")
-	if not empty.is_empty():
-		hud._popup_button(box, "식량 칸이 빈 건물 %d곳 → 차례로" % int(empty[0].count), scene._on_warning.bind(empty[0]))
-
-
 func _fill_companions(box: VBoxContainer) -> void:
 	for unit_id: String in scene._run.recruited:
 		var data: UnitData = load("res://data/units/%s.tres" % unit_id)
@@ -608,7 +559,7 @@ func _fill_companions(box: VBoxContainer) -> void:
 	hud._popup_button(box, "동료 · 장비 창", func() -> void: scene._open_view("companions"))
 
 
-## 영지민 탭 맨 아래: ♥? 쌍 → 같은 집에 (C-031 ①)
+## 영지민 명단 맨 아래: ♥? 쌍 → 같은 집에 (C-031 ①)
 func _fill_crushes(box: VBoxContainer) -> void:
 	var life: VillageLife = _t.life
 	if life.crushes.is_empty():
@@ -649,18 +600,18 @@ func urgent_items() -> Array[Dictionary]:
 	var book: ResidentBook = _t.book
 	var starving: int = book.people.filter(func(p: Dictionary) -> bool: return _t.hunger_stage(p) == 2).size()
 	if starving > 0 or _t.food_short():
-		list.append({"text": "음식이 모자랍니다 (음식 %d인분%s)" % [_t.food, " · 굶주림 %d명" % starving if starving > 0 else ""], "tab": "food"})
+		list.append({"text": "음식이 모자랍니다 (음식 %d인분%s)" % [_t.food, " · 굶주림 %d명" % starving if starving > 0 else ""], "tab": "canteen"})
 	var homeless: int = book.homeless().size()
 	if homeless > 0 and _t.minute >= 900:
-		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "people", "filter": "homeless"})
+		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
 	for w: Dictionary in _t.work_status():
 		if w.id in ["no_owner", "idle", "waiting"]:
-			list.append({"text": "%s %d" % [w.text, int(w.count)], "tab": "build" if w.id == "waiting" else "people", "warning": w})
+			list.append({"text": "%s %d" % [w.text, int(w.count)], "tab": "build" if w.id == "waiting" else "residents", "warning": w})
 	for w: Dictionary in _t.warnings():
 		if String(w.id).begins_with("full_"):
 			list.append({"text": String(w.text), "tab": "build", "warning": w})
 	if homeless > 0 and _t.minute < 900:
-		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "people", "filter": "homeless"})
+		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
 	for todo: Dictionary in _t.todos_today():
 		if not _t.todos_done.has(todo.id):
 			list.append({"text": "할 일: %s" % todo.text, "tab": "todo"})

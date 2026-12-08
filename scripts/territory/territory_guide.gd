@@ -232,7 +232,7 @@ func _done(id: String) -> bool:
 		"s_fell":
 			return not _t.clear_orders.is_empty()
 		"s_idle":
-			return scene._tabs.active == "people"
+			return scene._side_view == "residents"
 		"s_bed":  # C-039: 근무 시간을 한 번 바꿔 보거나 1일이 지나면
 			return _t.day >= 2 or _t.work_hours != _t.rules.work_end_minute / 60
 		"s_pantry":
@@ -297,7 +297,7 @@ func _target_rect(id: String) -> Rect2:
 		"s_fell":
 			return _node_rect("ToolButton_fell")  # 아래 둥근 아이콘 줄에 늘 있음
 		"s_idle":
-			return _node_rect("Tab_people")
+			return _node_rect("PeopleButton")
 		"s_bed":
 			return _node_rect("WorkHoursLess")
 		"s_pantry":

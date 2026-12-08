@@ -61,6 +61,8 @@ var _state_cells: Dictionary = {}
 var _cells: Dictionary = {}
 ## 자원 바 패널 (아이콘 + 숫자 한 줄)
 var res_strip: PanelContainer
+## 자원 바 끝 영지민 칸 (이름 PeopleButton)
+var people_cell: VBoxContainer
 # ③ 날짜·시간
 var _day_label: Label
 var _moon: TextureRect
@@ -149,6 +151,17 @@ func build_top(parent: Container) -> void:
 	strip.add_child(sep)
 	for key: String in ["suspicion", "fatigue", "satiety"]:
 		_state_cell(strip, key)
+	var sep2 := VSeparator.new()
+	sep2.add_theme_constant_override("separation", 8)
+	strip.add_child(sep2)
+	# 영지민 칸 (2026-12-08: 영지민 탭 대신): 사람 아이콘 + 어른 수, 누르면 오른쪽에 영지민 명단 (2)
+	people_cell = _icon_cell(strip, icon("users"))
+	people_cell.name = "PeopleButton"
+	people_cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	people_cell.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			scene._open_view("" if scene._side_view == "residents" else "residents")
+			people_cell.accept_event())
 	# ③
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
@@ -384,6 +397,9 @@ func _refresh_resources() -> void:
 	_cells.food.value.text = str(_t.food)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
 	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food
+	var kids: int = _t.book.children.size()
+	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
+	people_cell.tooltip_text = "영지민 %d명%s — 누르면 명단 (2)" % [_t.book.people.size(), " · 아이 %d" % kids if kids > 0 else ""]
 
 
 
