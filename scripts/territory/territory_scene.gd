@@ -1431,6 +1431,9 @@ func _refresh_side() -> void:
 				var reason: String = _t.upgrade_block_reason(b.uid)
 				var up := Button.new()
 				up.text = "업그레이드 → %d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
+				if bare:  # 식당: 글자는 「업그레이드」만, 비용 · 막힌 이유는 툴팁
+					up.tooltip_text = up.text
+					up.text = "업그레이드"
 				up.disabled = reason != "" or _day_done
 				up.pressed.connect(func() -> void:
 					_t.upgrade(b.uid)
@@ -1467,7 +1470,9 @@ func _refresh_side() -> void:
 		if _t.is_home(b):
 			_house_section(b)
 		var remove := Button.new()
-		remove.text = "철거 (비용 50%는 그 자리에 더미로)"
+		remove.text = "철거" if bare else "철거 (비용 50%는 그 자리에 더미로)"
+		if bare:
+			remove.tooltip_text = "비용 50%는 그 자리에 더미로"
 		remove.disabled = _day_done
 		remove.pressed.connect(func() -> void:
 			_t.demolish(b.uid)
