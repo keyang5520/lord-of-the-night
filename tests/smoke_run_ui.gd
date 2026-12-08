@@ -16,6 +16,7 @@ func _run() -> void:
 	await _frames(5)
 	print("메뉴 열림")
 
+	OpeningCutscene.skip_next = true  # 컷씬은 ui_territory_click에서 봄
 	game_state.start_new_run()
 	change_scene_to_file(game_state.run_scene())
 	await _frames(10)

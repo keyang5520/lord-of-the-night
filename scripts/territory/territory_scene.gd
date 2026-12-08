@@ -63,6 +63,8 @@ const DUSK_AFTER_DAY: int = 1140
 const DUSK_MINUTES_PER_SEC: float = 12.0
 var _sky_minute: float = -1.0  # -1 = 아직 안 그림 (화면을 열자마자 그 시각 색으로)
 var _checklist_pinned: bool = false
+## 새 게임 오프닝 컷씬 (떠 있는 동안 시계 멈춤)
+var _cutscene: OpeningCutscene
 var _grade_shown: bool = false
 ## C-031: 바람 카드를 띄운 바람 · 다음 일까지 넘기는 중 (멈출 때를 재는 사건 기록 수)
 var _wish_shown: Dictionary = {}
@@ -175,7 +177,7 @@ func _ready() -> void:
 		_log(line)
 	_refresh()
 	if _run.prologue and _run.quiet_day == 1 and _t.minute == 0 and _t.only_start_village() and _t.gate.gate_day != _t.day:
-		_show_opening()
+		_play_opening()
 	elif _run.dawn_pending:
 		_show_dawn_report()
 	elif _t.gate.pending() and (_t.minute == 0 or not _t.gate.applicants.is_empty()):
@@ -188,7 +190,7 @@ func _process(delta: float) -> void:
 	if _hud == null:
 		return
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
-	if not _day_done and not _report_box.visible and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
 		_run_hours()
 		_check_skip()
@@ -801,7 +803,21 @@ func _start_day() -> void:
 	_refresh()
 
 
-## 0일 오프닝 (act1-tutorial.md 0일차). 대사는 미확정 — 데이터(stage1_field.tres)에 있음
+## 새 게임 오프닝 컷씬 (act1-tutorial.md 0장, 2026-12-08): 장면 4개 + 자막 → 끝나면 오프닝 창 (감찰 소식 · 안내 받을지).
+## 대사는 미확정 — 데이터(stage1_field.tres의 opening_lines · opening_scenes)에 있음
+func _play_opening() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20  # 안내 고리(10)보다 위
+	add_child(layer)
+	_cutscene = OpeningCutscene.new()
+	_cutscene.setup(_run.plan.opening_lines, _run.plan.opening_scenes)
+	_cutscene.finished.connect(func() -> void:
+		layer.queue_free()
+		_show_opening())
+	layer.add_child(_cutscene)
+
+
+## 오프닝 창: 감찰 소식 → 안내를 받을지 → 성문 면접
 func _show_opening() -> void:
 	for child in _report_box.get_children():
 		child.queue_free()
@@ -809,11 +825,6 @@ func _show_opening() -> void:
 	head.text = "1일 06:00 · 옛 마을"
 	head.add_theme_font_size_override("font_size", 22)
 	_report_box.add_child(head)
-	for line in _run.plan.opening_lines:
-		var label := Label.new()
-		label.text = line
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_report_box.add_child(label)
 	# 감찰 소식 → 성문 면접 → 첫 결정 (day-play.md 12장 · 12-3, C-020 · C-030)
 	for line in ["세바스: 나쁜 소식입니다. 이 땅은 제국 국경 장부에 '버려진 마을'로 올라 있습니다. 7일에 감찰관 오토가 확인하러 옵니다. 그 전에 사흘째 견습 서기가 미리 둘러본답니다. 평범한 귀족의 영지처럼 보여야 합니다. 아주 평범한.",
 			"세바스: 감찰관 오토는 깐깐하기로 유명합니다. 견습생은… 덜 깐깐하다더군요. 아, 와인은 사흘 치 남았습니다.",

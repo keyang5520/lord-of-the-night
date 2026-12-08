@@ -17,6 +17,8 @@ extends Resource
 @export var regions: String = ""
 ## 0일 낮 오프닝 대사 (act1-tutorial.md 0일차, 대사는 미확정 — writer 몫)
 @export var opening_lines: PackedStringArray = []
+## 오프닝 컷씬에서 줄마다 보여 줄 장면 (0 불타는 성 · 1 마차 · 2 안개 숲 · 3 옛 마을, OpeningCutscene)
+@export var opening_scenes: PackedInt32Array = []
 ## 필드 모드: 영지 분지 지도 (비우면 영지 없음)
 @export var territory_map: String = ""
 ## 런 시작 소지품 "potion_small:3|blood_pouch:1"

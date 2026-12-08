@@ -66,6 +66,7 @@ func _has_text(parent: Node, part: String) -> bool:
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
+	OpeningCutscene.skip_next = true  # 컷씬은 ui_territory_click에서 봄
 	gs.start_new_run()
 	change_scene_to_file(gs.run_scene())
 	for i in 10:

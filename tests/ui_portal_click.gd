@@ -94,6 +94,7 @@ func _skip_quiet_days(scene: Control) -> Control:
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
+	OpeningCutscene.skip_next = true  # 컷씬은 ui_territory_click에서 봄
 	gs.start_new_run()
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
@@ -126,6 +127,7 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == gs.FIELD_SCENE and gs.run.current_day() == 3 and not gs.run.prologue, "→ 3일 밤 필드 (%s)" % current_scene.scene_file_path)
 
 	# 새 런: 조용한 날 → 첫 사냥 해 질 녘 → 쉬기 → 다음 낮 (프롤로그가 아닌 낮)
+	OpeningCutscene.skip_next = true  # 컷씬은 ui_territory_click에서 봄
 	gs.start_new_run()
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)

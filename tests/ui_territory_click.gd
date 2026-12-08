@@ -119,7 +119,20 @@ func _run() -> void:
 	var cs: float = grid.cell_size()
 	var tabs: TerritoryTabs = scene._tabs
 	print("[영지 화면 클릭]  칸 %d픽셀" % cs)
-	_check(scene._report_box.visible, "0일 오프닝 창이 뜸")
+	# 새 게임 오프닝 컷씬 (2026-12-08): 장면 + 자막, 클릭 = 다음, Esc = 건너뛰기
+	var cut: OpeningCutscene = scene._cutscene
+	_check(is_instance_valid(cut) and not scene._report_box.visible, "새 게임 → 오프닝 컷씬부터 (오프닝 창은 아직)")
+	if is_instance_valid(cut):
+		var cut_text: Label = cut.find_child("CutsceneText", true, false)
+		var first: String = cut_text.text
+		var m0: float = scene._minute
+		await _click(Vector2(576, 300))
+		_check(cut_text.visible_characters == -1 and cut_text.text == first and first != "", "글이 나오는 중 클릭 → 한 줄이 한 번에 다 보임 (%s)" % first)
+		await _click(Vector2(576, 300))
+		_check(cut_text.text != first and scene._minute == m0, "다시 클릭 → 다음 줄 (%s), 컷씬 동안 시계 멈춤" % cut_text.text)
+		await _key(KEY_ESCAPE)
+		await process_frame
+	_check(not is_instance_valid(scene._cutscene) and scene._report_box.visible, "Esc → 건너뛰기 → 0일 오프닝 창이 뜸")
 	var minute: float = scene._minute
 	await process_frame
 	await process_frame
