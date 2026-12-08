@@ -1393,10 +1393,11 @@ func _refresh_side() -> void:
 	if not b.is_empty():
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		# 첫 줄: 이름 · Lv · 효율 (C-006 3장)
+		var bare: bool = b.id == "canteen"  # 식당 창: 이름 · Lv · 요리사 칸 · 버튼만 (설명 줄 없음, 2026-12-08)
 		var head: String = data.display_name
-		if data.max_level > 1:
+		if data.max_level > 1 or bare:
 			head += " · Lv%d" % b.get("level", 1)
-		if b.days_left == 0:
+		if b.days_left == 0 and not bare:
 			head += " · 효율 %d%%" % roundi(_t.efficiency(b) * 100)
 		_side_label(head, 18)
 		if not b.get("need", {}).is_empty():
@@ -1408,36 +1409,17 @@ func _refresh_side() -> void:
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d초 남음 (1명 기준, 붙은 사람 %d명 · 현장마다 최대 3명)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중",
 				_t.build_minutes_left(b), _t.logistics.crew_on(b.uid, false)], 13)
-		var effect := Label.new()
-		effect.text = data.effect_text
-		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		effect.custom_minimum_size = Vector2(300, 0)
-		effect.add_theme_font_size_override("font_size", 12)
-		effect.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-		_side.add_child(effect)
-		var upkeep: int = _t.upkeep_of(b)
-		if upkeep > 0 or (b.days_left == 0 and not _t.is_on(b)):
-			_side_label("유지비: 피 %d/일 (매일 06:00)%s" % [upkeep, "\n피 부족으로 오늘 꺼짐 — 내일 06:00에 피가 있으면 다시 켜짐" if b.days_left == 0 and not _t.is_on(b) else ""], 12)
-			_side.get_child(-1).add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
-		var zone: String = _t.zone_name(b.pos)
-		if zone != "":
-			var bonus: float = _t.zone_bonus(b)
-			_side_label("구역: %s%s" % [zone, " (효율 +%d%%)" % roundi(bonus * 100) if bonus > 0.0 else ""], 12)
-		if TerritoryLogic.building_data(b.id).slot_kind() != "":
+		if bare:
 			_hands_section(b)
-		_yield_line(b)
-		if b.id == "canteen" and b.days_left == 0:  # 조리 (C-024): 음식 · 만드는 중 · 레시피
-			for line: String in _t.kitchen.canteen_lines(b):
-				_side_label(line, 12)
-		if b.days_left == 0:
-			var eff: float = _t.efficiency(b)
-			_side_label("대성공 %.1f%%" % [eff * _t.rules.critical_per_efficiency * 100], 11)
+		else:
+			_building_info(b, data)
 		if data.max_level > 1:
 			var level: int = b.get("level", 1)
 			var lines: PackedStringArray = ["레벨 %d / %d%s" % [level, data.max_level, " (오늘 낮에 오름)" if b.get("upgrading", false) else ""]]
 			for lv in range(2, data.max_level + 1):
 				lines.append("%s %d레벨 밤 보너스: %s" % ["✓" if level >= lv else "·", lv, TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[lv - 2], "")])
-			_side_label("\n".join(lines), 13)
+			if not bare:
+				_side_label("\n".join(lines), 13)
 			var cost: Dictionary = _t.upgrade_cost(b)
 			if not cost.is_empty():
 				var parts: PackedStringArray = []
@@ -1456,7 +1438,8 @@ func _refresh_side() -> void:
 				_side.add_child(up)
 		if data.talent_slot:
 			var who: String = _run.roster()[b.assigned].display_name if b.assigned != "" else "없음"
-			_side_label("배치: %s%s" % [who, "  (맞는 동료: %s)" % data.fit_companion if data.fit_companion != "" else ""], 14)
+			if not bare:
+				_side_label("배치: %s%s" % [who, "  (맞는 동료: %s)" % data.fit_companion if data.fit_companion != "" else ""], 14)
 			for unit_id: String in _t.companions:
 				var reason: String = _t.assign_block_reason(unit_id, b.uid)
 				var button := Button.new()
@@ -1475,7 +1458,7 @@ func _refresh_side() -> void:
 					_t.unassign(b.assigned)
 					_refresh())
 				_side.add_child(out)
-		if b.days_left == 0:
+		if b.days_left == 0 and not bare:
 			_storage_section(b)
 		if b.id == "smithy" and b.days_left == 0:
 			_smithy_section()
@@ -1526,6 +1509,34 @@ func _refresh_side() -> void:
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
+
+
+## 건물 창 설명 줄: 효과 · 유지비 · 구역 · 칸 · 산출 · 조리 · 대성공 (식당은 안 보임)
+func _building_info(b: Dictionary, data: BuildingData) -> void:
+	var effect := Label.new()
+	effect.text = data.effect_text
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	effect.custom_minimum_size = Vector2(300, 0)
+	effect.add_theme_font_size_override("font_size", 12)
+	effect.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	_side.add_child(effect)
+	var upkeep: int = _t.upkeep_of(b)
+	if upkeep > 0 or (b.days_left == 0 and not _t.is_on(b)):
+		_side_label("유지비: 피 %d/일 (매일 06:00)%s" % [upkeep, "\n피 부족으로 오늘 꺼짐 — 내일 06:00에 피가 있으면 다시 켜짐" if b.days_left == 0 and not _t.is_on(b) else ""], 12)
+		_side.get_child(-1).add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
+	var zone: String = _t.zone_name(b.pos)
+	if zone != "":
+		var bonus: float = _t.zone_bonus(b)
+		_side_label("구역: %s%s" % [zone, " (효율 +%d%%)" % roundi(bonus * 100) if bonus > 0.0 else ""], 12)
+	if TerritoryLogic.building_data(b.id).slot_kind() != "":
+		_hands_section(b)
+	_yield_line(b)
+	if b.id == "canteen" and b.days_left == 0:  # 조리 (C-024): 음식 · 만드는 중 · 레시피
+		for line: String in _t.kitchen.canteen_lines(b):
+			_side_label(line, 12)
+	if b.days_left == 0:
+		var eff: float = _t.efficiency(b)
+		_side_label("대성공 %.1f%%" % [eff * _t.rules.critical_per_efficiency * 100], 11)
 
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
@@ -1635,9 +1646,11 @@ func _hands_section(b: Dictionary) -> void:
 	var flashing: Array[Button] = []
 	var row := HBoxContainer.new()
 	var title := Label.new()
-	title.text = "%s %d/%d" % [ResidentBook.JOB_TEXT[kind], hands.size(), limit]
+	var cook: bool = b.id == "canteen"  # 식당 주인 = 요리사
+	title.text = "%s %d/%d" % ["요리사" if cook else ResidentBook.JOB_TEXT[kind], hands.size(), limit]
 	if kind == "owner" and b.days_left == 0 and not _t.has_owner(b):
-		title.text += " — 주인 없음, 멈춤"
+		if not cook:
+			title.text += " — 주인 없음, 멈춤"
 		title.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
 	elif kind == "owner" and String(b.get("assigned", "")) != "" and hands.is_empty():
 		title.text += " (동료가 주인)"
