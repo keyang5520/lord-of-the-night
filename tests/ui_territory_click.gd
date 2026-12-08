@@ -147,7 +147,7 @@ func _run() -> void:
 	var step_x: Vector2 = grid.cell_to_screen(Vector2(1, 0)) - grid.cell_to_screen(Vector2.ZERO)
 	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
-	_check(_rect(hud._cells.pin1.panel).end.x <= _rect(hud._day_label).position.x, "② 자원 | ③ 시간 순서")
+	_check(_rect(hud._state_cells.satiety.panel).end.x <= _rect(hud._day_label).position.x, "② 자원 | ③ 시간 순서")
 	await _press(tabs.tab_buttons.build)
 	var dock_r: Rect2 = _rect(tabs.dock)
 	var card_r: Rect2 = _rect(tabs.build_panel)
@@ -244,11 +244,10 @@ func _run() -> void:
 	await process_frame
 	_check(hud._status_box.is_visible_in_tree() and hud._status_box.get_child_count() >= 1, "「일 현황」은 영지민 탭 맨 위 (%d줄)" % hud._status_box.get_child_count())
 	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.is_valid_int()
-		and hud._state_cells.fatigue.panel.tooltip_text.begins_with("영지민 피로도"), "자원 바 옆 의심 · 피로 · 포만 3칸 (아이콘 + 숫자, 이름은 툴팁)")
+		and hud._state_cells.fatigue.panel.tooltip_text == "피로 %s / 100" % hud._state_cells.fatigue.value.text, "자원 바 옆 의심 · 피로 · 포만 3칸 (아이콘 + 숫자, 툴팁 「피로 n / 100」)")
 	await _click(_rect(hud._state_cells.fatigue.panel).get_center())
 	await process_frame
-	_check(scene._side_view == "residents" and scene._resident_sort == "fatigue", "피로 칸 클릭 → 피로 높은 순 영지민 목록")
-	await _key(KEY_ESCAPE)
+	_check(scene._side_view != "residents", "피로 칸은 보기 전용 (눌러도 목록이 안 열림, 2026-12-08)")
 	scene._t.book.set_job(scene._t.book.people[0], "")
 	tabs.open("people")
 	scene._refresh()
@@ -281,13 +280,12 @@ func _run() -> void:
 	Input.action_release("camera_down")
 	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
-	# ② 자원 칸 ▴ 펼치기
-	var more: Button = hud._cells.food.panel  # 음식 아이콘 칸을 누르면 펼침 (2026-12-08)
-	await _click(_rect(more).get_center())
+	# ② 자원 바는 보기 전용 (2026-12-08): 누르면 아무 창도 안 뜸, 툴팁은 「이름 있는 수 / 넣을 수 있는 수」
+	await _click(_rect(hud._cells.food.panel).get_center())
 	await process_frame
-	_check(hud.popup.visible and hud.popup_key == "res:food" and _rect(hud.popup).end.y <= 648, "음식 아이콘 → 펼침 (%s)" % _rect(hud.popup))
-	await _click(_rect(more).get_center())
-	_check(not hud.popup.visible, "음식 아이콘 다시 → 닫힘")
+	_check(not hud.popup.visible and not hud._cells.has("pin0"), "음식 칸을 눌러도 창이 안 뜸 · 고정 칸 없음")
+	_check(hud._cells.wood.panel.tooltip_text == "나무 %d / %d" % [scene._t.amount_of("wood"), scene._t.logistics.capacity("wood")] and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
+		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
 	# 영주 집 탭 → 지하 감옥 (C-028: 예전 성 문장 메뉴)
 	await _key(KEY_5)
 	await process_frame

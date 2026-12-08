@@ -136,13 +136,13 @@ func build_top(parent: Container) -> void:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
-	# ② 아이콘 + 숫자 한 줄 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 철 · 음식 · 고정 칸 2 | ②-1 의심 · 피로 · 포만
+	# ② 아이콘 + 숫자 한 줄, 보기 전용 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 철 · 음식 | ②-1 의심 · 피로 · 포만
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 0)
 	res_strip = _panel(strip)
 	res_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.add_child(res_strip)
-	for key: String in ["blood", "gold"] + MATERIALS + ["food", "pin0", "pin1"]:
+	for key: String in ["blood", "gold"] + MATERIALS + ["food"]:
 		_res_cell(strip, key)
 	var sep := VSeparator.new()
 	sep.add_theme_constant_override("separation", 8)
@@ -384,24 +384,7 @@ func _refresh_resources() -> void:
 	_cells.food.value.text = str(_t.food)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
 	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food
-	for i in 2:
-		var cell: Dictionary = _cells["pin%d" % i]
-		var id: String = _t.pinned[i]
-		cell.icon.texture = _res_icon("pin%d" % i)
-		_fit_filter(cell.icon)
-		cell.value.text = str(_t.items.get(id, 0)) if id != "" else ""
-		cell.panel.tooltip_text = "%s %d" % [TerritoryLogic.resource_name(id), _t.items.get(id, 0)] if id != "" else "고정 칸 (누르면 고르기)"
 
-
-## "나무 40/40 · 땅 5 · 운반 2" (C-009 자원 바 툴팁)
-func _storage_line(res: String) -> String:
-	var lg: Logistics = _t.logistics
-	var parts: PackedStringArray = ["%s %d/%d" % [TerritoryLogic.resource_name(res), _t.amount_of(res), lg.capacity(res)]]
-	if lg.piled(res) > 0:
-		parts.append("땅 %d" % lg.piled(res))
-	if lg.carried(res) > 0:
-		parts.append("운반 %d" % lg.carried(res))
-	return "  " + " · ".join(parts)
 
 
 ## 보관 건물에 짐이 들어올 때 자원 칸 위로 "+2 나무"가 떠오름 (C-009). 같은 자원은 0.4초 안이면 합침
@@ -429,12 +412,6 @@ func show_gains(list: Array[Dictionary]) -> void:
 		tween.tween_property(label, "global_position:y", label.global_position.y + 18.0, 1.2)
 		tween.tween_property(label, "modulate:a", 0.0, 1.2).set_delay(0.4)
 		tween.chain().tween_callback(label.queue_free)
-
-
-func _trend(label: Label, change: int) -> void:
-	label.text = "▲" if change > 0 else ("▼" if change < 0 else "")
-	label.add_theme_color_override("font_color", UP_COLOR if change > 0 else DOWN_COLOR)
-	label.tooltip_text = "어제 이맘때보다 %+d" % change
 
 
 func _delta_text(key: String) -> String:
@@ -641,61 +618,19 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 
 
 ## 자원 칸 ▲ 펼치기 (screens.md ⑧-1 ②)
-func _resource_popup(box: VBoxContainer, key: String) -> void:
-	match key:
-		"blood":
-			var kin: int = scene._run.kin.size()
-			_popup_title(box, "피 %d / %d" % [_t.blood, _t.blood_cap()])
-			_popup_line(box, "상한: 영주 집 %d레벨 × %d (승급하면 늘어남)" % [maxi(_t.stage, 1), _t.rules.blood_cap_per_level])
-			_popup_line(box, _delta_text("blood") + " (헌혈·버섯·잔해)  ·  어제보다 %+d" % _t.change_since_yesterday("blood"))
-			_popup_line(box, "해 질 녘 식사: 영주 피 %d" % _t.castle.meal_cost(kin))
-			_popup_line(box, "헌혈: 병원에서 하루 %d자리 (정책: 병원을 눌러 바꿈, 2단계부터)" % _t.rules.donation_slots)
-			if _t.blood >= _t.blood_cap() * 0.9:
-				_popup_line(box, "영주 집 피 보관이 거의 찼습니다 — 승급하면 늘어요.", DOWN_COLOR)
-		"gold":
-			_popup_title(box, "금화 %d" % _t.gold)
-			_popup_line(box, _delta_text("gold") + "  ·  어제보다 %+d" % _t.change_since_yesterday("gold"))
-			_popup_line(box, "징세소 %d곳: 영지민 1명당 1 × (1 + 공포%%)" % _t.count_built("tax_office"))
-		"material":
-			_popup_title(box, "건설 재료")
-			for res: String in MATERIALS:
-				_popup_line(box, "%s %d  ·  %s  ·  어제보다 %+d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _delta_text(res), _t.change_since_yesterday(res)])
-				_popup_line(box, _storage_line(res), DOWN_COLOR if _t.amount_of(res) >= _t.logistics.capacity(res) else DIM)
-			_popup_line(box, "보관: 창고 (나무 · 돌 · 판자 · 벽돌 · 철). 꽉 차면 땅에 쌓임", DIM)
-			var lumber: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0 and not _t.book.seated(b.uid).is_empty()).size()
-			_popup_line(box, "벌목장 %d곳 (영지민이 일하는 곳 %d, 나무 → 판자) · 채석장 %d곳 (돌 → 벽돌)" % [_t.count_built("lumber_yard"), lumber, _t.count_built("quarry")])
-			var zones: Dictionary = {"F": 0, "R": 0}
-			for z: String in _t.gather_zones:
-				var g: String = _t.ground(Vector2i(int(z.get_slice(",", 0)), int(z.get_slice(",", 1))))
-				zones[g] = int(zones.get(g, 0)) + 1
-			_popup_line(box, "채집 구역: 숲 %d · 바위 %d (지도에서 캐는 채집 영지민 %d명)" % [zones.F, zones.R, _t.gatherers()])
-		"food":
-			var need: int = _t.food_need()
-			_popup_title(box, "음식 %d인분" % _t.food)
-			_popup_line(box, "음식: " + _t.kitchen.dishes_text(), Color.WHITE)
-			_popup_line(box, "재료: " + _t.kitchen.ingredients_text() + "  (식재창고에선 안 상함 · 창고 · 땅에선 생선 · 고기 1일 · 과일 3일)", DIM)
-			_popup_line(box, "배고프면 (포만감 %d↓) 음식 → 과일 → 날것 순서로 먹음. 날생선 · 날고기는 배탈 30%% — 하루 약 %d인분" % [_t.rules.eat_below, need])
-			if not _t.canteen_serving():
-				_popup_line(box, "식당이 없거나 요리사가 없어 조리를 안 함 — 빵이 떨어지면 날것을 먹어요", DOWN_COLOR)
-			_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
-			_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
-			_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])
-		_:
-			var slot: int = int(key.right(1))
-			_popup_title(box, "고정 칸 %d: 재료 아이템 고르기" % (slot + 1))
-			var ids: Array = _t.items.keys()
-			if ids.is_empty():
-				_popup_line(box, "가진 재료 아이템이 없어요 (밤에 가죽·약초 …를 모아 와요).", DIM)
-			for id: String in ids:
-				_popup_button(box, "%s %d" % [TerritoryLogic.resource_name(id), _t.items[id]], func() -> void:
-					_t.pinned[slot] = id
-					close_popup()
-					scene._refresh())
-			if _t.pinned[slot] != "":
-				_popup_button(box, "비우기", func() -> void:
-					_t.pinned[slot] = ""
-					close_popup()
-					scene._refresh())
+## 먹거리 탭: 음식 · 버팀 · 재료 (자원 바는 보기 전용, 2026-12-08)
+func _resource_popup(box: VBoxContainer, _key: String) -> void:
+	var need: int = _t.food_need()
+	_popup_title(box, "음식 %d인분" % _t.food)
+	_popup_line(box, "음식: " + _t.kitchen.dishes_text(), Color.WHITE)
+	_popup_line(box, "재료: " + _t.kitchen.ingredients_text() + "  (식재창고에선 안 상함 · 창고 · 땅에선 생선 · 고기 1일 · 과일 3일)", DIM)
+	_popup_line(box, "배고프면 (포만감 %d↓) 음식 → 과일 → 날것 순서로 먹음. 날생선 · 날고기는 배탈 30%% — 하루 약 %d인분" % [_t.rules.eat_below, need])
+	if not _t.canteen_serving():
+		_popup_line(box, "식당이 없거나 요리사가 없어 조리를 안 함 — 빵이 떨어지면 날것을 먹어요", DOWN_COLOR)
+	_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
+	_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
+	_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])
+
 
 
 ## ⑤ 성 메뉴
@@ -836,21 +771,13 @@ func _refresh_states() -> void:
 			_:
 				color = GOOD if v >= 50 else (WARN if v >= 30 else BAD)
 		cell.value.add_theme_color_override("font_color", color)
-		match key:
-			"suspicion":
-				cell.panel.tooltip_text = "의심 %d / 100 (영지 하나의 값)\n0~29 초록 · 30~50 노랑 · 51↑ 빨강 — 감찰 기준선 50\n오름: 성 가까이 집이 있는 영지민 +1/일 · 의심 사건 · 수상한 지원자\n내림: 하루 −5 · 우물 처음 지음 −5\n100이 되면 「공공연한 비밀」" % v
-			"fatigue":
-				cell.panel.tooltip_text = "영지민 피로도 평균 %d (아이 뺌)\n50↑ 효율 −20%% · 80↑ 일 안 함 · 22:00에 재우면 내려감\n%s\n누르면 피로 높은 순 영지민 목록" % [v, "\n".join(book.worst_three("fatigue"))]
-			_:
-				cell.panel.tooltip_text = "영지민 포만감 평균 %d (아이 포함)\n배고프면 (%d↓) 알아서 식당에서 먹음\n%s\n누르면 포만감 낮은 순 영지민 목록" % [v, _t.rules.eat_below, "\n".join(book.worst_three("satiety"))]
+		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v]  # 숫자만 (2026-12-08)
 
 
-## ②-1 한 줄: "피로 12" (누르면 그 순서로 정렬된 영지민 목록, 의심은 툴팁만)
+## ②-1 한 칸: 아이콘 + 숫자, 보기 전용 (툴팁 「피로 12 / 100」)
 func _state_cell(parent: Container, key: String) -> void:
-	var button: Button = _icon_cell(parent, PixelArt.icon(key))
-	if key != "suspicion":
-		button.pressed.connect(func() -> void: scene._open_residents(key))
-	_state_cells[key] = {"panel": button, "value": button.get_meta("value"), "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
+	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key))
+	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
 
 
 func _all_buildings() -> Array[BuildingData]:
@@ -933,80 +860,58 @@ func _tool_button(parent: Container, icon_id: String, text: String, tip: String)
 	return button
 
 
-## 자원 칸 하나 (2026-12-08): 아이콘 + 숫자만. 이름 · 어제와 비교 · 상한은 툴팁, 누르면 펼치기 (재료 5개는 같은 펼치기)
+## 자원 칸 하나 (2026-12-08): 아이콘 + 숫자만, 보기 전용 (누르는 것 없음). 툴팁은 「이름 있는 수 / 넣을 수 있는 수」
 func _res_cell(parent: Container, key: String) -> void:
-	var popup_key: String = "material" if key in MATERIALS else key
-	var button: Button = _icon_cell(parent, _res_icon(key))
-	button.pressed.connect(func() -> void: toggle_popup("res:" + popup_key, button, false, _resource_popup.bind(popup_key)))
+	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key))
 	var sub: ProgressBar = null
 	if key == "blood":  # 피 상한 막대: 숫자 아래 얇게
 		sub = ProgressBar.new()
 		sub.show_percentage = false
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub.custom_minimum_size = Vector2(0, 3)
 		var fill := StyleBoxFlat.new()
 		fill.bg_color = Color(0.75, 0.15, 0.2)
 		sub.add_theme_stylebox_override("fill", fill)
 		var back := StyleBoxFlat.new()
 		back.bg_color = Color(1, 1, 1, 0.12)
 		sub.add_theme_stylebox_override("background", back)
-		sub.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		sub.offset_top = -3
-		sub.offset_left = 4
-		sub.offset_right = -4
-		button.add_child(sub)
-	_cells[key] = {"value": button.get_meta("value"), "icon": button.get_meta("icon"), "sub": sub, "panel": button}
+		cell.add_child(sub)
+	_cells[key] = {"value": cell.get_meta("value"), "sub": sub, "panel": cell}
 
 
-## 아이콘 + 숫자 버튼 하나 (자원 · 고정 칸 · 의심/피로/포만 공용). 글자 칸은 meta "value", 그림은 meta "icon"
-func _icon_cell(parent: Container, tex: Texture2D) -> Button:
-	var button := Button.new()
-	button.flat = true
-	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	parent.add_child(button)
+## 아이콘 + 숫자 칸 하나 (자원 · 의심/피로/포만 공용, 툴팁만 받음). 글자 칸은 meta "value"
+func _icon_cell(parent: Container, tex: Texture2D) -> VBoxContainer:
+	var cell := VBoxContainer.new()
+	cell.add_theme_constant_override("separation", 0)
+	cell.alignment = BoxContainer.ALIGNMENT_CENTER
+	cell.mouse_filter = Control.MOUSE_FILTER_STOP  # 툴팁
+	parent.add_child(cell)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.position = Vector2(4, 0)
-	button.add_child(row)
+	cell.add_child(row)
+	var pad := Control.new()
+	pad.custom_minimum_size = Vector2(2, 0)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pad)
 	var pic := TextureRect.new()
 	pic.texture = tex
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(20, 20)
+	pic.custom_minimum_size = Vector2(20, 24)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fit_filter(pic)
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	row.add_child(pic)
 	var value := Label.new()
 	value.add_theme_font_size_override("font_size", 13)
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(value)
-	var fit := func() -> void:
-		var need: Vector2 = row.get_combined_minimum_size()
-		button.custom_minimum_size = Vector2(need.x + 8, maxf(need.y, 24) + 2)
-		row.size = need
-		row.position = Vector2(4, (button.custom_minimum_size.y - need.y) / 2.0)
-	row.minimum_size_changed.connect(fit)
-	fit.call()
-	button.set_meta("value", value)
-	button.set_meta("icon", pic)
-	return button
-
-
-## 도트 그림은 또렷하게 (Nearest), Tabler SVG는 부드럽게
-static func _fit_filter(pic: TextureRect) -> void:
-	var svg: bool = pic.texture != null and pic.texture.resource_path.ends_with(".svg")
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if svg else CanvasItem.TEXTURE_FILTER_NEAREST
-
-
-## 자원 아이콘: 도트 (assets/pixel/icons/<id>.png), 고정 칸이 비었거나 그림이 없는 재료 아이템이면 핀
-func _res_icon(key: String) -> Texture2D:
-	var id: String = key
-	if key.begins_with("pin"):
-		id = _t.pinned[int(key.right(1))] if _t != null else ""
-	var tex: Texture2D = PixelArt.icon(id) if id != "" else null
-	return tex if tex != null else icon("pin")
+	var pad2 := pad.duplicate()
+	pad2.custom_minimum_size = Vector2(4, 0)
+	row.add_child(pad2)
+	cell.set_meta("value", value)
+	return cell
 
 
 
