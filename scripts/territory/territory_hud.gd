@@ -372,28 +372,25 @@ func _refresh_resources() -> void:
 	blood.value.text = "%d/%d" % [_t.blood, cap]
 	(blood.sub as ProgressBar).max_value = cap
 	(blood.sub as ProgressBar).value = _t.blood
-	blood.panel.tooltip_text = "피 %d / %d (상한)%s%s" % [_t.blood, cap, _change_line("blood"), "\n영주 집의 피가 넘칩니다! (상한의 90%% 넘음 · 승급하면 상한이 오름)" if _t.blood >= cap * 0.9 else ""]
+	blood.panel.tooltip_text = "피 %d / %d" % [_t.blood, cap]  # 툴팁은 「있는 것 / 넣을 수 있는 것」만 (2026-12-08), 자세한 건 누르면
 	_cells.gold.value.text = str(_t.gold)
-	_cells.gold.panel.tooltip_text = "금화 %d%s" % [_t.gold, _change_line("gold")]
+	_cells.gold.panel.tooltip_text = "금화 %d" % _t.gold
 	for res: String in MATERIALS:
 		var cell: Dictionary = _cells[res]
 		var full: bool = _t.amount_of(res) >= _t.logistics.capacity(res)
 		cell.value.text = str(_t.amount_of(res))
 		cell.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
-		cell.panel.tooltip_text = "%s%s\n%s%s\n누르면 건설 재료 펼치기" % [TerritoryLogic.RESOURCE_NAMES[res], _change_line(res), _storage_line(res).strip_edges(),
-			"\n보관 칸이 꽉 찼어요 → 창고를 더 지으세요" if full else ""]
-	var need: int = _t.food_need()
+		cell.panel.tooltip_text = "%s %d / %d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _t.logistics.capacity(res)]
 	_cells.food.value.text = str(_t.food)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
-	_cells.food.panel.tooltip_text = "음식 %d인분 · 하루 약 −%d인분%s (식당 · 창고, C-024)\n%s\n재료: %s\n배고프면(포만감 %d↓) 알아서 먹으러 감" % [
-		_t.food, need, _change_line("food"), _t.kitchen.dishes_text(), _t.kitchen.ingredients_text(), _t.rules.eat_below]
+	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food
 	for i in 2:
 		var cell: Dictionary = _cells["pin%d" % i]
 		var id: String = _t.pinned[i]
 		cell.icon.texture = _res_icon("pin%d" % i)
 		_fit_filter(cell.icon)
 		cell.value.text = str(_t.items.get(id, 0)) if id != "" else ""
-		cell.panel.tooltip_text = "고정 칸 %d: %s %d%s\n누르면 바꾸기" % [i + 1, TerritoryLogic.resource_name(id), _t.items.get(id, 0), _change_line(id)] if id != "" else "고정 칸 %d: 비었음 (누르면 재료 아이템 고르기)" % (i + 1)
+		cell.panel.tooltip_text = "%s %d" % [TerritoryLogic.resource_name(id), _t.items.get(id, 0)] if id != "" else "고정 칸 (누르면 고르기)"
 
 
 ## "나무 40/40 · 땅 5 · 운반 2" (C-009 자원 바 툴팁)
@@ -438,11 +435,6 @@ func _trend(label: Label, change: int) -> void:
 	label.text = "▲" if change > 0 else ("▼" if change < 0 else "")
 	label.add_theme_color_override("font_color", UP_COLOR if change > 0 else DOWN_COLOR)
 	label.tooltip_text = "어제 이맘때보다 %+d" % change
-
-
-## 툴팁 둘째 줄: 어제 낮 들고 난 것 · 어제 이맘때보다
-func _change_line(key: String) -> String:
-	return "\n%s · 어제 이맘때보다 %+d" % [_delta_text(key), _t.change_since_yesterday(key)]
 
 
 func _delta_text(key: String) -> String:
