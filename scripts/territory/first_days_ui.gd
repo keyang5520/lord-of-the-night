@@ -87,6 +87,34 @@ func show_hunger() -> void:
 		scene._refresh())
 
 
+# ── C-034 ① 18:00 오늘 밤 모닥불 (그날 고름) ─────────────
+
+func show_bonfire() -> void:
+	var r: TerritoryRules = _t.rules
+	var box: VBoxContainer = _box()
+	_label(box, "18:00 · 저녁", 18)
+	_label(box, "세바스: 해가 집니다. 오늘 밤 우물 앞에 모닥불을 피울까요?", 14, SEBAS)
+	_label(box, "피우면: 일이 지금 끝나고 모두 모임 → ♥? (짝 없는 어른 %d명당 한 쌍) · 그 밤 아이 확률 %d%% → %d%% · 기분 +%d 「모닥불 밤」
+안 피우면: 근무가 끝나는 %02d:00까지 일함 (생산 그대로, 피로는 더 쌓임)" % [
+		r.crush_per_singles, roundi(r.birth_chance * 100), roundi(r.birth_chance_bonfire * 100), r.bonfire_mood, (6 + _t.work_hours) % 24], 12)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var answer := func(light: bool) -> void:
+		var lit: String = _t.life.decide_bonfire(light)
+		scene._report_box.visible = false
+		scene._log("세바스: %s" % ("불을 피우겠습니다. 인간들은 불 앞에서 쉽게 친해지죠." if light else "그럼 일을 계속 시키겠습니다."))
+		if lit != "":
+			scene._log(lit)
+		scene._refresh()
+	var light_button: Button = _button(row, "피운다", answer.bind(true))
+	light_button.name = "BonfireYes"
+	var dark_button: Button = _button(row, "안 피운다", answer.bind(false))
+	dark_button.name = "BonfireNo"
+	(light_button if _t.life.bonfire_plan else dark_button).text += " (지난번)"
+
+
 # ── C-031 ② 영지민 바람 (무시해도 불이익 없음) ─────────────
 
 func show_wish() -> void:

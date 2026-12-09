@@ -241,6 +241,12 @@ func _done(id: String) -> bool:
 			return _has("dormitory")
 		"s_check":
 			return bool(scene._pref("todo_open", true))
+		"s_skip":  # C-034 ⑦: 한 번 눌러 보면
+			return scene._skipping
+		"s_gaze":  # C-034 ⑥: 2일에 한 번 써 보거나 2일이 지나면
+			return _t.day > _t.rules.gaze_from_day or _t.life.gaze_left() < _t.rules.gaze_per_day
+		"s_bonfire":  # C-034 ①: 첫 사냥 날 (inspection_day = 3일) 한 번 — 오늘부터 18:00엔 안 물어봄
+			return _t.day > _t.rules.inspection_day
 	return false
 
 
@@ -263,6 +269,12 @@ func _when(id: String) -> bool:
 			return _t.day == _t.rules.inspection_day
 		"s_check":
 			return _t.day == _t.rules.inspection_day and _t.minute >= 360
+		"s_skip":
+			return scene.can_skip()
+		"s_gaze":
+			return _t.day == _t.rules.gaze_from_day and _t.minute >= 120
+		"s_bonfire":
+			return _t.day == _t.rules.inspection_day and _t.minute >= 600 and _t.life.bonfire_open()
 	return false
 
 
@@ -306,6 +318,12 @@ func _target_rect(id: String) -> Rect2:
 			return _build_path("house", "dormitory")
 		"s_check":
 			return _node_rect("TodoPanel")
+		"s_skip":
+			return _node_rect("SkipButton")
+		"s_gaze":  # 영주 집 (3×3)
+			return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3))
+		"s_bonfire":
+			return _node_rect("BonfirePlan")
 	return Rect2()
 
 

@@ -205,6 +205,7 @@ func _process(delta: float) -> void:
 		return
 	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
+	_t.life.ask_bonfire = _run.manual_bedtime()  # 영주가 영지에 있는 날만 18:00에 직접 물어봄 (C-034 ①)
 	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
 		_run_hours()
@@ -283,6 +284,11 @@ func _first_day_moments() -> void:
 	if not _report_box.visible and bool(_t.audit.result.get("done", false)) and not _grade_shown and int(_t.audit.result.day) + 1 == _t.day:
 		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
 		_first_ui.show_grade()
+		return
+	if _t.life.waiting_answer() and _t.minute >= _t.rules.bonfire_minute and not _report_box.visible:  # 18:00 오늘 밤 모닥불? (C-034 ①)
+		_minute = TerritoryHud.DAY_START + _t.rules.bonfire_minute
+		_skipping = false
+		_first_ui.show_bonfire()
 		return
 	if _t.hunger_pending() and not _report_box.visible:  # 참지 못한 밤 (C-032)
 		_first_ui.show_hunger()
@@ -420,6 +426,13 @@ func bed_minute() -> float:
 
 
 ## 근무 시간 −/+ (C-039): 오늘부터 바로. 지금 시각보다 짧게는 못 줄임
+## 오늘 밤 모닥불 켬/끔 (C-034 ①). 이미 18:00에 정한 날은 내일부터
+func toggle_bonfire_plan() -> void:
+	_t.life.bonfire_plan = not _t.life.bonfire_plan
+	_log("모닥불: %s%s" % ["켬" if _t.life.bonfire_plan else "끔", " (내일 저녁부터)" if _t.life.bonfire_decided_day == _t.day else ""])
+	_hud.refresh()
+
+
 func change_work_hours(step: int) -> void:
 	if _day_done or not _t.set_work_hours(_t.work_hours + step):
 		return
@@ -2055,7 +2068,7 @@ func _resident_view(id: int) -> void:
 	gaze.name = "GazeButton"
 	gaze.text = "창가의 눈빛 %d/%d%s" % [life.gaze_left(), _t.rules.gaze_per_day, " — " + gaze_why if gaze_why != "" else ""]
 	gaze.disabled = gaze_why != "" or _day_done
-	gaze.tooltip_text = "4시간 동안 일 속도 +%d%% · 안 지침 · 눈이 붉게 빛남. 쓸 때마다 의심 +%d" % [roundi(_t.rules.gaze_speed * 100), _t.rules.gaze_suspicion]
+	gaze.tooltip_text = "%d시간 동안 일 속도 +%d%% · 안 지침 · 눈이 붉게 빛남. 쓸 때마다 의심 +%d%s" % [_t.rules.gaze_minutes / 60, roundi(_t.rules.gaze_speed * 100), life.gaze_suspicion(), " (목마른 영주: 굶주린 눈은 감추기 어려움)" if _t.lord_thirsty() else ""]
 	gaze.pressed.connect(func() -> void:
 		_log(life.gaze(p))
 		_refresh())
@@ -3871,6 +3884,7 @@ class PeopleLayer extends Control:
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
+		_draw_library_dot(t, grid, cs)
 		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
 		var portal: Rect2i = t.map.portal_rect()
 		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
@@ -4238,6 +4252,16 @@ class PeopleLayer extends Control:
 		var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(0, cs * 4.2)
 		var s: float = maxf(cs * 0.7, 12.0)
 		draw_texture_rect(HungerFace.icon(2, true), Rect2(top - Vector2(s / 2.0, s / 2.0), Vector2(s, s)), false)
+
+	## 서재에 안 읽은 새 쪽 (C-034 ⑧): 영주 집 위 작은 책 (네모 둘 + 가운데 줄). 읽으면 사라짐
+	func _draw_library_dot(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		if not t.life.unread:
+			return
+		var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(-cs * 1.2, cs * 3.6 + sin(_time * 2.0) * cs * 0.15)
+		var w: float = maxf(cs * 0.5, 8.0)
+		draw_rect(Rect2(top - Vector2(w, w * 0.6), Vector2(w * 2.0, w * 1.2)), Color(0.12, 0.08, 0.06))
+		draw_rect(Rect2(top - Vector2(w * 0.9, w * 0.5), Vector2(w * 0.85, w)), Color(0.95, 0.9, 0.75))
+		draw_rect(Rect2(top - Vector2(-w * 0.05, w * 0.5), Vector2(w * 0.85, w)), Color(0.95, 0.9, 0.75))
 
 	## 텃밭 (C-020): 자라는 싹
 	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:

@@ -1364,6 +1364,7 @@ func can_work_hours(h: int) -> bool:
 ## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간은 건너뛰고 남은 시간만 빨리 감음.
 ## 영지민은 근무가 끝날 때까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장, C-039) → 그 시각에 재움 = bed_minute
 func advance_day() -> Array[String]:
+	life.ask_bonfire = false  # 물어볼 사람이 없으면 지난번 선택대로 (C-034 ①)
 	work_until(maxi(minute, work_end()))
 	_close_roof_wish()
 	yesterday_satiety = book.average_satiety()
@@ -1499,6 +1500,8 @@ func work_until(m: int) -> Array[String]:
 	if not day_started and hour == 0 and minute == 0:
 		lines.append_array(start_day())
 	m = mini(m, work_end())
+	if life.waiting_answer():  # 18:00 세바스 「오늘 밤 모닥불을 피울까요?」를 기다리는 동안은 18:00에서 멈춤 (C-034 ①)
+		m = mini(m, rules.bonfire_minute)
 	while minute < m:
 		logistics.tick()
 		minute += 1
@@ -2598,17 +2601,15 @@ func _first_day_scenes(lines: Array[String]) -> void:
 		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")
 
 
-## 하루 끝 (C-031): 못 들어준 바람은 그냥 사라짐 (불이익 없음) · 4일부터는 모닥불이 자동 (♥?만 생기고 같은 집 넣기는 아침에) · 영주의 일기
+## 하루 끝 (C-034): 못 들어준 바람은 그냥 사라짐 (불이익 없음) · 영주가 없던 모닥불 밤의 ♥?는 아침 보고에 몰아서 · 영주의 일기
 func _close_life() -> void:
 	if not life.wish.is_empty():
 		var p: Dictionary = book.by_id(int(life.wish.person))
 		if not p.is_empty():
 			book.add_log(p, "바람을 말했지만 오늘은 아무 일도 없었다.")
 		life.wish = {}
-	if first_days and day > rules.inspection_day:
-		var made: Array[String] = life.make_crushes(life.evening_target())
-		if not made.is_empty():
-			_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 영지민 탭에서 같은 집에 넣을 수 있어요." % made.size())
+	if life.bonfire_lit_day == day and life.crushes_tonight > 0:
+		_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 같은 집에 넣으면 그 밤 아이 확률이 오릅니다." % life.crushes_tonight)
 	life.write_diary()
 	if not secret.inspection.is_empty():
 		life.unlock_pages("review")

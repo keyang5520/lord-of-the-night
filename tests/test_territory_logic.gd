@@ -11,6 +11,7 @@ func _init() -> void:
 	_run("C-039: 근무 시간", _test_work_hours)
 	_run("C-040: 도로", _test_roads)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
+	_run("C-034: 빈 시간 채우기 (모닥불 그날 고름 · ♥? → 같은 집 → 아이 · 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -2897,6 +2898,81 @@ func _test_hunt_off() -> void:
 	run.territory.blood = 0
 	_check(run.territory.lord_meal_result(false) == 0 and run.territory.lord_hunger_days == 0, "피를 못 먹어도 굶주림 없음")
 	RunState.hunt_on = true
+
+
+## C-034: 모닥불은 그날 고름 (영주가 있으면 18:00에 멈춰 물어봄 · 없으면 지난번 선택) · ♥? → 같은 집 → 아이 · 바람 · 창가의 눈빛 · 일기
+func _test_life() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	t.food = 999
+	t.book.people.clear()
+	for g: String in ["m", "f", "m", "f", "m", "f", "m", "f"]:
+		t.book.add(t.book.make("native", "human", {"gender": g}))
+	var life: VillageLife = t.life
+	# ① 영주가 있는 날: 18:00에서 멈춤 → 안 피움 → 근무 끝까지 일함
+	life.ask_bonfire = true
+	t.work_until(900)
+	_check(t.minute == t.rules.bonfire_minute and life.waiting_answer(), "18:00에서 멈추고 세바스 질문을 기다림")
+	life.decide_bonfire(false)
+	t.work_until(900)
+	_check(t.minute == 900 and not life.evening() and life.crushes.is_empty() and t.bonfire_night_day != 1, "안 피우면 계속 일함 · ♥? 없음 · 아이 확률 그대로")
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return not p.memories.any(func(m: Dictionary) -> bool: return m.key == "bonfire")), "안 피우면 「모닥불 밤」 기분 없음")
+	t.advance_day()
+	t.start_day()
+	# 영주가 없는 날: 지난번 선택(끔)을 따름 → 켜 두면 18:00에 알아서 피움
+	_check(not life.bonfire_plan, "다음 선택 = 지난번 선택 (끔)")
+	life.bonfire_plan = true
+	life.ask_bonfire = false
+	t.work_until(t.rules.bonfire_minute + 200)
+	_check(life.bonfire_lit_day == t.day and life.evening() and t.bonfire_night_day == t.day, "켜 두면 18:00에 알아서 피움 · 그 밤 아이 확률 95%")
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.memories.any(func(m: Dictionary) -> bool: return m.key == "bonfire" and int(m.value) == t.rules.bonfire_mood)), "모인 사람 기분 +%d 「모닥불 밤」" % t.rules.bonfire_mood)
+	_check(life.crushes.size() == 2 and life.crushes_tonight == 2, "짝 없는 어른 8명 → ♥? 2쌍 (%d)" % life.crushes.size())
+	# ♥? → 같은 집 → 다음 날 아침 아이 (모닥불 밤 확률 100%로 고정해 확인)
+	_put_building(t, "house", Vector2i(0, 0))
+	for p in t.book.people:
+		p.home = 0
+	var pair: Array = life.crushes[0]
+	var said: String = life.place_together(0)
+	_check(said.contains("♥") and int(t.book.by_id(int(pair[0])).home) == int(t.book.by_id(int(pair[1])).home) and life.crushes.size() == 1, "♥? 한 쌍을 같은 집에 → ♥")
+	t.rules.birth_chance = 0.0
+	t.rules.birth_chance_bonfire = 1.0
+	var report: Array[String] = t.advance_day()
+	_check(report.any(func(l: String) -> bool: return l.contains("♥? 2쌍")), "영주가 없던 모닥불 밤의 ♥?는 아침 보고에 몰아서")
+	t.start_day()
+	_check(t.book.children.size() == 1, "모닥불 밤에 같은 집 → 아이")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	_check(copy.life.bonfire_plan and copy.life.bonfire_lit_day == t.life.bonfire_lit_day and copy.life.crushes.size() == 1, "모닥불 선택 · ♥? 저장")
+	# ② 바람: 들어주면 기분 +5 · 무시해도 하루 끝에 그냥 사라짐
+	var tired: Dictionary = t.book.people[2]
+	tired.fatigue = 80
+	life.wish = {"person": int(tired.id), "kind": "tired", "day": t.day}
+	tired.fatigue = 10
+	var lines: Array[String] = []
+	life.tick(lines)
+	_check(life.wish.is_empty() and tired.memories.any(func(m: Dictionary) -> bool: return m.key == "wish" and int(m.value) == t.rules.wish_mood), "바람을 들어주면 기분 +%d" % t.rules.wish_mood)
+	life.wish = {"person": int(tired.id), "kind": "flowers", "day": t.day}
+	t.advance_day()
+	t.start_day()
+	_check(life.wish.is_empty(), "못 들어준 바람은 하루 끝에 사라짐 (불이익 없음)")
+	# ⑥ 창가의 눈빛: 하루 3번 · 의심 +3 · 목마른 영주면 ×2
+	var lucky: Dictionary = t.book.people[5]
+	for i in [4, 5, 6, 7]:
+		t.book.people[i].home = 0  # 영주 집 문 앞 = 창가 반경 안
+	t.suspicion = 0
+	t.lord_hunger_days = 0
+	life.gaze(lucky)
+	_check(life.charmed(lucky) and t.suspicion == t.rules.gaze_suspicion, "눈빛: 매혹 · 의심 +%d" % t.rules.gaze_suspicion)
+	t.lord_hunger_days = 2
+	life.gaze(t.book.people[6])
+	_check(t.suspicion == t.rules.gaze_suspicion * 3, "목마른 영주면 눈빛 의심 ×2 (%d)" % t.suspicion)
+	life.gaze(t.book.people[7])
+	_check(life.gaze_left() == 0 and life.gaze_block(t.book.people[4]) != "", "하루 3번까지")
+	# ⑧ 일기: 하루 끝마다 한 장 · 새 쪽 표시
+	life.unread = false
+	var pages_before: int = life.diary.size()
+	t.advance_day()
+	_check(life.diary.size() == pages_before + 1 and life.unread, "하루 끝에 영주의 일기 한 장 · 안 읽음 표시")
 
 
 ## C-039: 근무 시간 2~20시간 (기본 16 = 22:00), 오늘부터 바로 · 지금보다 짧게는 못 줄임 · 짧게 일하면 오래 자서 피로가 더 풀림 · 저장

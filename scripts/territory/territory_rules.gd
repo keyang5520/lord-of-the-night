@@ -539,9 +539,11 @@ extends Resource
 @export var roof_mood: int = 5
 @export var roof_mood_days: int = 3
 @export var late_applicant_minute: int = 480
-## C-031 ① 저녁 모닥불 (1 · 2일 18:00부터 일이 끝나고 우물 앞) · 짝 없는 어른 N명당 한 저녁에 ♥? 한 쌍
+## C-034 ① 저녁 모닥불 (그날 고름: 피우면 18:00에 일이 끝나고 우물 앞) · 짝 없는 어른 N명당 한 저녁에 ♥? 한 쌍 · 모인 사람 기분 「모닥불 밤」
 @export var bonfire_minute: int = 720
 @export var crush_per_singles: int = 4
+@export var bonfire_mood: int = 3
+@export var bonfire_mood_days: int = 1
 ## C-031 ② 바람: 약 N분에 하나 (동시 1개) · 들어주면 기분 · 식당이 먼 기준 · 지친 기준
 @export var wish_every: int = 180
 @export var wish_mood: int = 5
@@ -555,6 +557,8 @@ extends Resource
 @export var gaze_minutes: int = 240
 @export var gaze_speed: float = 0.5
 @export var gaze_suspicion: int = 3
+## 목마른 영주 (C-032)면 눈빛 의심 × N
+@export var gaze_thirsty_mult: int = 2
 ## C-034 ④ 면접 카드 줄이기 (1~3일): 지원자 N명마다 남녀 한 쌍을 부부 카드로 (4명 → 3장 · 6명 → 4장 · 7명 → 5장). 0이면 안 묶음
 @export var gate_couple_every: int = 3
 ## C-031 ⑦ 다음 일까지 넘기기 배속

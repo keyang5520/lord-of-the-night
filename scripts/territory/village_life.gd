@@ -1,6 +1,6 @@
 class_name VillageLife
 extends RefCounted
-## 빈 시간 채우기 (C-031): 저녁 모닥불 · ♥? (썸) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
+## 빈 시간 채우기 (C-034): 저녁 모닥불 (그날 고름) · ♥? (썸) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
 ## TerritoryLogic이 들고 있고, 낮 시계가 10분마다 tick()을 부름.
 
 const LIBRARY_PATH: String = "res://data/territory/library.tres"
@@ -16,6 +16,13 @@ const WISHES: Dictionary = {
 }
 
 var _t: WeakRef
+## 모닥불 (C-034 ①): 다음에 따를 선택 (기본 = 지난번 선택) · 오늘 정했나 · 오늘 피웠나 · 영주가 영지에 있어 18:00에 직접 물어보는 날인가 (화면이 정함)
+var bonfire_plan: bool = true
+var bonfire_decided_day: int = -1
+var bonfire_lit_day: int = -1
+var ask_bonfire: bool = false
+## 오늘 저녁 생긴 ♥? 수 (영주가 없던 밤 → 아침 보고에 몰아서)
+var crushes_tonight: int = 0
 ## 아직 같은 집에 안 들어간 ♥? 쌍 [[남 id, 여 id], …]
 var crushes: Array = []
 ## 지금 바람 {person, kind, day} ({} = 없음) · 다음 바람이 올 수 있는 때 (날 × 10000 + 분)
@@ -51,10 +58,47 @@ func _now() -> int:
 
 # ── 저녁 모닥불 · ♥? ───────────────────────────────────
 
-## 지금 모닥불 시간인가 (1 · 2일 18:00~: 일이 끝나고 우물 앞에 모임. 3일은 18:00 첫 사냥, 4일부터는 영주가 사냥 중이라 자동)
+## 지금 모닥불 시간인가 (오늘 피웠고 18:00 뒤: 일이 끝나고 우물 앞에 모임). 안 피우면 근무가 끝날 때까지 일함
 func evening() -> bool:
 	var t: TerritoryLogic = _terr()
-	return t.first_days and t.day < _rules().inspection_day and t.minute >= _rules().bonfire_minute
+	return bonfire_lit_day == t.day and t.minute >= _rules().bonfire_minute
+
+
+## 모닥불이 있는 영지인가 (새 게임 · 처음 3일 잠금을 쓰는 영지)
+func bonfire_open() -> bool:
+	return _terr().first_days
+
+
+## 18:00 세바스 질문을 기다리는 중 (영주가 영지에 있는 날 · 아직 안 정함 · 근무가 18:00 뒤까지). 이 동안 시계는 18:00에서 멈춤
+func waiting_answer() -> bool:
+	var t: TerritoryLogic = _terr()
+	return ask_bonfire and bonfire_open() and bonfire_decided_day != t.day and t.work_end() > _rules().bonfire_minute
+
+
+## 오늘 밤 모닥불을 피울까 (18:00 세바스 질문의 답 · 영주가 없는 날은 지난번 선택). 다음에도 이 선택을 따름. 사건 문장 ("" = 안 피움)
+func decide_bonfire(light: bool) -> String:
+	var t: TerritoryLogic = _terr()
+	bonfire_plan = light
+	bonfire_decided_day = t.day
+	bonfire_lit_day = t.day if light else -1
+	crushes_tonight = 0
+	if not light:
+		return ""
+	t.bonfire_night_day = t.day  # 그 밤 아이 확률 80% → 95% (C-033)
+	_gather()
+	return "18:00 일이 끝나고 영지민들이 우물 앞 모닥불에 모입니다. (기분 +%d 「모닥불 밤」)" % _rules().bonfire_mood
+
+
+## 18:00에 모인 사람: 기분 +3 「모닥불 밤」 (1일). 낮 근무가 없는 사람 (밤 근무 · 아픈 사람)은 빠짐
+func _gather() -> int:
+	var t: TerritoryLogic = _terr()
+	var n: int = 0
+	for p in t.book.people:
+		if String(p.get("shift", "day")) == "night" or t.book.is_sick(p):
+			continue
+		t.book.add_memory_text(p, "bonfire", "모닥불 밤", _rules().bonfire_mood, _rules().bonfire_mood_days)
+		n += 1
+	return n
 
 
 ## 모닥불 자리 (우물 앞, 없으면 영주 집 앞)
@@ -156,14 +200,20 @@ func crush_of(person_id: int) -> int:
 func tick(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	# 모닥불: 19:00 · 21:00에 ♥? (한 저녁 목표의 절반씩) · 매시 대화 한 줄
+	# 모닥불: 18:00에 정함 (영주가 없는 날은 지난번 선택) → 19:00 · 21:00에 ♥? (한 저녁 목표의 절반씩) · 매시 대화 한 줄
+	if t.minute == r.bonfire_minute and bonfire_open() and bonfire_decided_day != t.day and not waiting_answer():
+		var lit: String = decide_bonfire(bonfire_plan)
+		if lit != "":
+			lines.append(lit)
 	if evening():
-		if t.minute == r.bonfire_minute:
-			lines.append("18:00 일이 끝나고 영지민들이 우물 앞 모닥불에 모입니다.")
 		if t.minute == r.bonfire_minute + 60:
-			lines.append_array(make_crushes(maxi(evening_target() / 2, 0)))
+			var made: Array[String] = make_crushes(maxi(evening_target() / 2, 0))
+			crushes_tonight += made.size()
+			lines.append_array(made)
 		if t.minute == r.bonfire_minute + 180:
-			lines.append_array(make_crushes(evening_target() - 0))
+			var made2: Array[String] = make_crushes(evening_target())
+			crushes_tonight += made2.size()
+			lines.append_array(made2)
 		if t.minute % 60 == 0:
 			var talk: String = t.secret.rumor_line()
 			if talk != "":
@@ -298,8 +348,14 @@ func gaze(p: Dictionary) -> String:
 		gaze_used = 0
 	gaze_used += 1
 	p.charm_until = _now() + _rules().gaze_minutes
-	t.secret.add(_rules().gaze_suspicion)
-	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (4시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, _rules().gaze_suspicion, gaze_left()]
+	var sus: int = gaze_suspicion()
+	t.secret.add(sus)
+	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, _rules().gaze_minutes / 60, sus, gaze_left()]
+
+
+## 눈빛 한 번의 의심 (목마른 영주면 × 2 — 굶주린 눈은 감추기 어려움)
+func gaze_suspicion() -> int:
+	return _rules().gaze_suspicion * (_rules().gaze_thirsty_mult if _terr().lord_thirsty() else 1)
 
 
 func charmed(p: Dictionary) -> bool:
@@ -355,11 +411,16 @@ func page(id: String) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
-	return {"crushes": crushes.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
+	return {"bonfire_plan": bonfire_plan, "bonfire_decided_day": bonfire_decided_day, "bonfire_lit_day": bonfire_lit_day, "crushes_tonight": crushes_tonight,
+		"crushes": crushes.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
 		"diary": diary.duplicate(true), "pages": pages.duplicate(), "unread": unread}
 
 
 func load_dict(d: Dictionary) -> void:
+	bonfire_plan = bool(d.get("bonfire_plan", true))
+	bonfire_decided_day = int(d.get("bonfire_decided_day", -1))
+	bonfire_lit_day = int(d.get("bonfire_lit_day", -1))
+	crushes_tonight = int(d.get("crushes_tonight", 0))
 	crushes.clear()
 	for pair in d.get("crushes", []):
 		crushes.append([int(pair[0]), int(pair[1])])
