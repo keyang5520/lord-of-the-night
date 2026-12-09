@@ -394,7 +394,8 @@ extends Resource
 @export var audit_satiety: int = 55
 @export var audit_fatigue: int = 45
 @export var audit_suspicion: int = 50
-@export var audit_tax: int = 50
+## C-035: 제국 세금 = 영지민 (아이 포함) × N (「세금」 취향이면 × 2 더)
+@export var audit_tax_per_resident: int = 2
 ## 감찰관이 걷는 길: 영주 집 왼쪽 위에서 잰 점들 (마을 입구 → 영주 집 → 식당 쪽 → 집 줄 → 우물 → 입구, 약 60칸) · 길 양옆 시야
 @export var audit_path: Array[Vector2i] = [Vector2i(1, 12), Vector2i(1, 4), Vector2i(-6, 4), Vector2i(-6, -5), Vector2i(8, -5), Vector2i(8, 4), Vector2i(1, 4), Vector2i(1, 12)]
 @export var audit_sight: int = 3

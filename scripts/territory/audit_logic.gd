@@ -17,8 +17,12 @@ const WATCH_TO_LEDGER: Dictionary = {"housed": "housed", "satiety": "fed_rest", 
 var _t: WeakRef
 ## 감찰관 취향 (TASTES 중 하나)
 var taste: String = ""
-## 세금을 냈나 (7일 18:00 전까지 계획 탭 [납부])
-var tax_paid: bool = false
+## 낸 세금 (금화). 세금은 7일 18:00 그때 영지민 수로 매겨서, 낸 뒤 사람이 늘면 모자란 만큼 더 냄 (C-035)
+var tax_paid_gold: int = 0
+## 세금을 다 냈나 (지금 영지민 수 기준)
+var tax_paid: bool:
+	get:
+		return tax_paid_gold > 0 and tax_paid_gold >= tax_amount()
 ## 7일 18:00 판정: {ledger: {id: ok}, ledger_score, walk: {minus: {}, plus: {}}, walk_score, night: "" · "dine" · "rest" · "sneak", night_score, caught, total, grade, done}
 var result: Dictionary = {}
 
@@ -52,20 +56,36 @@ func days_left() -> int:
 	return _rules().audit_day - t.day
 
 
+## 제국 세금 (C-035): 지금 영지민 수 × 2, 「세금」 취향이면 × 4. 7일 18:00 판정 때의 수로 매김 (감찰이 끝나면 그때 금액 그대로)
 func tax_amount() -> int:
-	return _rules().audit_tax * (2 if taste == "tax" else 1)
+	var people: int = int(result.get("people", _terr().book.population())) if not result.is_empty() else _terr().book.population()
+	return maxi(people, 0) * tax_rate()
 
 
-## [납부]: 금화를 냄 (4일부터 · 7일 18:00 전까지). 결과 문장
+## 영지민 한 명당 세금 (2, 「세금」 취향이면 4)
+func tax_rate() -> int:
+	return _rules().audit_tax_per_resident * (2 if taste == "tax" else 1)
+
+
+## 아직 낼 금화 (사람이 늘었으면 모자란 만큼)
+func tax_due() -> int:
+	return maxi(tax_amount() - tax_paid_gold, 0)
+
+
+## [납부]: 모자란 만큼 냄 (4일부터 · 7일 18:00 전까지). 결과 문장
 func pay_tax() -> String:
 	var t: TerritoryLogic = _terr()
-	if tax_paid:
+	var due: int = tax_due()
+	if due <= 0:
 		return "이미 냈습니다."
-	if t.gold < tax_amount():
-		return "금화가 모자랍니다 (%d 필요)." % tax_amount()
-	t.gold -= tax_amount()
-	tax_paid = true
-	return "제국 세금 금화 %d를 냈습니다. 세바스: \"영수증은 액자에 넣어 두겠습니다.\"" % tax_amount()
+	if t.gold < due:
+		return "금화가 모자랍니다 (%d 필요)." % due
+	t.gold -= due
+	var more: bool = tax_paid_gold > 0
+	tax_paid_gold += due
+	if more:
+		return "늘어난 영지민 몫 제국 세금 금화 %d를 더 냈습니다. (모두 %d)" % [due, tax_paid_gold]
+	return "제국 세금 금화 %d를 냈습니다. 세바스: \"영수증은 액자에 넣어 두겠습니다.\"" % due
 
 
 func due() -> bool:
@@ -103,7 +123,8 @@ func ledger() -> Array[Dictionary]:
 				value = "공공연한 비밀" if t.secret.open_secret else "의심 %d / %d↓" % [t.suspicion, r.audit_suspicion]
 			"tax":
 				ok = tax_paid
-				value = "금화 %d %s" % [tax_amount(), "납부 ✔" if tax_paid else "미납"]
+				value = "영지민 %d × %d = 금화 %d · %s" % [tax_amount() / tax_rate(), tax_rate(), tax_amount(),
+					"납부 ✔" if tax_paid else ("%d 더 내야 함" % tax_due() if tax_paid_gold > 0 else "미납")]
 		var mult: int = 1
 		for w: String in watch:
 			if String(WATCH_TO_LEDGER.get(w, "")) == id:
@@ -239,7 +260,7 @@ func start() -> Dictionary:
 	var oks: Dictionary = {}
 	for row in list:
 		oks[row.id] = row.ok
-	result = {"day": _terr().day, "ledger": oks, "ledger_score": ledger_score(list), "walk": tally, "walk_score": walk_score(tally),
+	result = {"day": _terr().day, "people": _terr().book.population(), "ledger": oks, "ledger_score": ledger_score(list), "walk": tally, "walk_score": walk_score(tally),
 		"night": "", "night_score": 0, "caught": false, "total": 0, "grade": "", "done": false, "dine": ""}
 	return result
 
@@ -339,13 +360,15 @@ func applicant_change(day: int) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"taste": taste, "tax_paid": tax_paid, "result": result.duplicate(true)}
+	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true)}
 
 
 func load_dict(d: Dictionary) -> void:
 	taste = String(d.get("taste", ""))
-	tax_paid = bool(d.get("tax_paid", false))
 	result = (d.get("result", {}) as Dictionary).duplicate(true)
+	tax_paid_gold = int(d.get("tax_paid_gold", 0))
+	if bool(d.get("tax_paid", false)) and tax_paid_gold == 0:  # 옛 저장 (금화 50 정액 시절): 다 낸 것으로
+		tax_paid_gold = tax_amount()
 	if not result.is_empty():
 		for key in ["day", "ledger_score", "walk_score", "night_score", "total"]:
 			result[key] = int(result.get(key, 0))

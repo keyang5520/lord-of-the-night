@@ -458,9 +458,10 @@ func _add_ledger(parent: Container) -> void:
 	if not audit.tax_paid:
 		var pay := Button.new()
 		pay.name = "TaxButton"
-		pay.text = "제국 세금 납부 (금화 %d)" % audit.tax_amount()
+		pay.text = ("제국 세금 더 내기 (금화 %d)" if audit.tax_paid_gold > 0 else "제국 세금 납부 (금화 %d)") % audit.tax_due()
+		pay.tooltip_text = "영지민 %d명 × %d (7일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [_t.book.population(), audit.tax_rate()]
 		pay.focus_mode = Control.FOCUS_NONE
-		pay.disabled = _t.gold < audit.tax_amount()
+		pay.disabled = _t.gold < audit.tax_due()
 		pay.pressed.connect(func() -> void:
 			scene._log(audit.pay_tax())
 			scene._refresh())

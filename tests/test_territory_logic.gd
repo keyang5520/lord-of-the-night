@@ -2795,10 +2795,16 @@ func _test_inspection() -> void:
 	var ledger: Array[Dictionary] = t.audit.ledger()
 	var housed: Dictionary = ledger.filter(func(r: Dictionary) -> bool: return r.id == "housed")[0]
 	_check(ledger.size() == 5 and int(housed.mult) == 2, "장부 5칸, 주의 항목 「집」은 ×2")
-	t.gold = 10
+	var people: int = t.book.population()
+	var tax: int = people * t.rules.audit_tax_per_resident * (2 if t.audit.taste == "tax" else 1)
+	_check(t.audit.tax_amount() == tax and tax > 0, "C-035 세금 = 영지민 %d × 2 (「세금」 취향이면 × 4) = %d" % [people, tax])
+	t.gold = tax - 1
 	_check(t.audit.pay_tax().contains("모자랍니다") and not t.audit.tax_paid, "세금: 금화가 모자라면 못 냄")
-	t.gold = 100
-	_check(t.audit.pay_tax().contains("냈습니다") and t.audit.tax_paid and t.gold == 50, "세금 금화 50 납부")
+	t.gold = tax + 50
+	_check(t.audit.pay_tax().contains("냈습니다") and t.audit.tax_paid and t.gold == 50, "세금 금화 %d 납부" % tax)
+	t.book.add(t.book.make("native"))
+	_check(not t.audit.tax_paid and t.audit.tax_due() == t.rules.audit_tax_per_resident * (2 if t.audit.taste == "tax" else 1), "낸 뒤 영지민이 늘면 모자란 만큼 더 내야 함 (%d)" % t.audit.tax_due())
+	_check(t.audit.pay_tax().contains("더 냈습니다") and t.audit.tax_paid, "모자란 만큼 더 냄")
 	t.day = t.rules.audit_day
 	t.minute = t.rules.audit_minute
 	_check(t.audit.due(), "7일 18:00: 감찰관 오토 도착")
