@@ -6,7 +6,7 @@
 
 [sub_resource type="Resource" id="Resource_8lrgf"]
 script = ExtResource("1_1jfuc")
-effect = 20
+effect = 19
 value = 4
 param = "wolf"
 summon_unit = ExtResource("2_1jt47")

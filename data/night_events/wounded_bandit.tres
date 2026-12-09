@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_ag2uq"]
+
+[resource]
+script = ExtResource("1_ag2uq")
+id = "wounded_bandit"
+display_name = "부상당한 도적"
+text = "다리를 다친 도적이 칼을 내려놓고 목숨을 빕니다."
+choices = Array[Dictionary]([{
+"effects": {
+"captive": "bandit"
+},
+"minutes": 10,
+"text": "포로로 데려간다"
+}, {
+"effects": {
+"blood": 8
+},
+"minutes": 10,
+"text": "피를 마신다"
+}, {
+"effects": {},
+"minutes": 0,
+"text": "놓아준다"
+}])

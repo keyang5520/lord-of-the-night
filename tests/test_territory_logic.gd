@@ -63,6 +63,7 @@ func _init() -> void:
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
 	_run("C-030: 3일 예비 점검 · 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향)", _test_inspection)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
+	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 사냥꾼의 밤", _test_c050)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -2505,9 +2506,7 @@ func _test_territory_battle_run() -> void:
 	_check(run.apply_sun_damage(3, 10) and absf(run.lord_hp_ratio() - 0.7) < 0.02, "햇빛 3번 → HP 70%")
 	_check(not run.apply_sun_damage(7, 10), "HP 0 → 영주 사망")
 	run.hp.clear()
-	run.mp["lord"] = 1
 	run.depart()
-	_check(run.mp.is_empty(), "해 질 녘 출발: MP 가득")
 
 
 func _test_witch_swamp() -> void:
@@ -2753,14 +2752,14 @@ func _test_suspicion() -> void:
 	t.secret.answer_event("b")
 	_check(t.suspicion == 17 and t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("오르간 소리")), "오르간 연습: 의심 +5 · 기분 +2")
 	_check(t.secret.possible_events().has("window") and not t.secret.possible_events().has("mirror"), "거울 사건은 영지민 15명부터")
-	# 100 → 공공연한 비밀
+	# 100 → (8일 전 처음) 공공연한 비밀 → 60 · 이름 「소문」 (C-050)
 	t.suspicion = 98
 	t.secret.add(5)
-	_check(t.secret.open_secret and t.suspicion == 100 and t.book.people[0].log[-1].contains("밤형 인간"), "100 → 공공연한 비밀 (일지가 바뀜)")
+	_check(t.secret.open_secret and t.suspicion == t.rules.open_secret_reset and t.book.people[0].log[-1].contains("밤형 인간") and t.secret.gauge_name() == "소문", "100 → 공공연한 비밀 → 60 · 「소문」 (일지가 바뀜)")
+	t.secret.add(50)
+	_check(t.suspicion == 99 and not t.secret.hunters_tonight, "8일 전 두 번째 100: 99에서 멈춤 (사냥꾼 안 옴)")
 	t.secret.add(-50)
-	t.day = 5
-	t.secret.morning(lines)
-	_check(t.suspicion == 100 and t.secret.event.is_empty() and t.secret.due_event().is_empty(), "되돌릴 수 없음 · 의심 사건도 끝")
+	_check(t.suspicion == 49, "게이지는 계속 움직임")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.secret.open_secret and copy.secret.well_done and copy.secret.counted.size() == 1, "저장 → 불러오기")
 
@@ -3082,3 +3081,136 @@ func book_names_ok(book: ResidentBook) -> bool:
 		if not book.table.names.has(book.table.pick_name("m", rng)) or not book.table.names_f.has(book.table.pick_name("f", rng)):
 			return false
 	return true
+
+
+## C-050: 영주 식사 단계별 · 적 피 분류 × 단계 · 영주 각성 · 의심 100 → 사냥꾼의 밤 · 결과
+func _test_c050() -> void:
+	var t := _flat()
+	_check(t.lord_meal() == 3, "1단계 영주 식사 피 3")
+	t.stage = 2
+	_check(t.lord_meal() == 5 and t.castle.meal_cost(0) >= 5, "2단계 5")
+	t.stage = 3
+	_check(t.lord_meal() == 10, "3단계 10")
+	t.stage = 1
+	var br: BattleRules = load("res://data/battle/rules.tres")
+	var wolf: UnitData = load("res://data/enemies/wolf.tres")
+	var bandit: UnitData = load("res://data/enemies/bandit.tres")
+	var priest: UnitData = load("res://data/enemies/priest.tres")
+	var sigil: UnitData = load("res://data/enemies/sigil_wolf.tres")
+	var fang: UnitData = load("res://data/enemies/ash_fang.tres")
+	_check(BattleLogic.stage_blood(wolf, 1, br) == 1 and BattleLogic.stage_blood(wolf, 3, br) == 2, "짐승 피 1 · 1 · 2")
+	_check(BattleLogic.stage_blood(bandit, 1, br) == 2 and BattleLogic.stage_blood(bandit, 2, br) == 3 and BattleLogic.stage_blood(bandit, 3, br) == 4, "인간 피 2 · 3 · 4")
+	_check(BattleLogic.stage_blood(priest, 3, br) == 6, "교회 피 3단계 6")
+	_check(BattleLogic.stage_blood(sigil, 1, br) == 3 and BattleLogic.stage_blood(fang, 1, br) == 30 and BattleLogic.stage_blood(fang, 2, br) == 50, "정예 짐승 ×3 · 보스 30 · 50")
+	_check(BattleLogic.stage_blood(wolf, 0, br) == wolf.reward_blood, "단계 0 = 데이터 값 (테스트 전투)")
+	var knight: UnitData = load("res://data/enemies/hunter_knight.tres")
+	_check(knight != null and knight.tier == BattleTypes.Tier.ELITE and load("res://data/enemies/vigilante.tres") != null and load("res://data/enemies/crossbowman.tres") != null, "새 적 3: 자경단 · 석궁병 · 사냥꾼 기사(정예)")
+	# 나그네 피는 단계별 (15 / 25 / 40)
+	var night := NightMapLogic.new(load("res://data/field/maps/black_forest.tres"), load("res://data/field/rules.tres"), 9)
+	night.stage = 2
+	night.pins = {"path_a": {"kind": "traveler", "site": "path_a", "fog": false, "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
+	night.move_to("path_a")
+	night.act("choice:0")
+	_check(int(night.loot.get("blood", 0)) == 25, "2단계 나그네 피 +25")
+
+	# 영주 각성
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 5
+	run.start()
+	run.prologue = false
+	var lord: UnitData = load("res://data/units/lord.tres")
+	var base_hp: int = run.party_member(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), 0).max_hp
+	run.territory.blood = 50
+	_check(run.awaken_block_reason() != "" and run.awaken() != "" and run.awakening == 0, "피 60이 없으면 각성 못 함")
+	run.territory.blood = 60
+	run.awaken()
+	var hp1: int = run.party_member(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), 0).max_hp
+	_check(run.awakening == 1 and run.territory.blood == 0 and hp1 == roundi(base_hp * 1.2), "각성 1: 피 −60 · 최대 HP +20%% (%d → %d)" % [base_hp, hp1])
+	run.territory.blood = 250
+	var slots: int = run.card_slots("lord")
+	run.awaken()
+	run.awaken()
+	_check(run.awakening == 3 and run.territory.blood == 0 and run.card_slots("lord") == slots + 1 and is_equal_approx(run.awakening_thirst_shift(), 0.1), "각성 2 · 3: 피 100 · 150, 스킬 칸 +1, 갈증 구간 +10%p")
+	var logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run)
+	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_shift, 0.1), "전투: 피 단계 · 갈증 이동이 넘어감")
+	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
+
+	# 의심 100: 8일부터 사냥꾼의 밤
+	var s := _flat()
+	s.day = 8
+	s.suspicion = 98
+	s.secret.add(5)
+	_check(s.secret.hunters_tonight and s.suspicion == 100 and not s.secret.open_secret, "8일 의심 100 → 그날 밤 사냥꾼 (공공연한 비밀 회의 없음)")
+	var r: TerritoryRules = s.rules
+	var plain: Array[Dictionary] = HuntersLogic.waves(r, 2, 0, false, {})
+	_check(plain[0].enemies.size() == 3 and plain[1].enemies.has("priest") and plain[2].enemies.count("hunter_knight") == 1 and plain[2].enemies.count("crossbowman") == 2, "2단계 첫 판: 자경단 3 / 수도사 2 + 사제 / 기사 1 + 석궁병 2")
+	var prepped: Array[Dictionary] = HuntersLogic.waves(r, 3, 1, false, {"barrier": true, "donation": true})
+	_check(prepped[0].enemies.size() == 2 and not prepped[1].enemies.has("priest") and prepped[2].enemies.count("hunter_knight") == 3, "결계 −1 · 헌금 사제 없음 · 3단계 두 번째 판 기사 3")
+	_check(HuntersLogic.waves(r, 1, 0, true, {})[2].enemies.count("hunter_knight") == r.hunters_knight_max, "강제 판은 기사 최대")
+	_check(HuntersLogic.leave_count(40, 0, r, false) == 4 and HuntersLogic.leave_count(40, 1, r, false) == 3 and HuntersLogic.leave_count(40, 2, r, false) == 2 and HuntersLogic.leave_count(40, 0, r, true) == 2 and HuntersLogic.leave_count(40, 3, r, false) == 0,
+		"떠나는 사람: 0웨이브 10%% · 1웨이브 5%% (최소 3) · 2웨이브 2명 · 숨기면 절반 · 이기면 0")
+
+	# 0웨이브 결과: 가까운 비싼 건물 2채 전소 · 영지민 10% · 공포 · 의심 60 · 3일 쉼
+	var near_big: Dictionary = _put_building(s, "dormitory", Vector2i(13, 7))
+	var near_small: Dictionary = _put_building(s, "garden", Vector2i(13, 12))
+	var far: Dictionary = _put_building(s, "garden", Vector2i(1, 1))
+	var pop: int = s.book.population()
+	var fear_before: int = s.fear
+	var res: Dictionary = HuntersLogic.apply_result(s, 0, {})
+	_check(String(near_big.get("damaged", "")) == "burned" and int(near_big.days_left) == 1 and not (near_big.need as Dictionary).is_empty(), "영주 집 가까운 건물 전소 → 재료 50%%로 다시 짓는 공사")
+	_check(String(near_small.get("damaged", "")) == "burned" and String(far.get("damaged", "")) == "", "두 번째로 가까운 것까지 2채, 먼 건물은 무사")
+	_check(s.book.population() <= pop - 1 and s.fear >= fear_before and s.suspicion == 60 and int(res.lord_hp_penalty) == r.hunters_zero_lord_hp_pct, "영지민이 떠남 · 공포 · 의심 60 · 다음 밤 영주 HP −30%%")
+	_check(not s.secret.hunters_tonight and s.secret.hunters_rest_until == s.day + 3, "진 뒤 3일은 안 옴")
+	s.suspicion = 98
+	s.secret.add(5)
+	_check(s.suspicion == 99 and not s.secret.hunters_tonight, "쉬는 동안엔 99에서 멈춤")
+	# 승리: 의심 40 · 피 · 은 조각
+	var w := _flat()
+	w.day = 9
+	w.stage = 2
+	w.blood = 0
+	w.secret.hunters_tonight = true
+	var won: Dictionary = HuntersLogic.apply_result(w, 3, {})
+	_check(w.suspicion == 40 and w.blood == 30 and int(w.items.get("silver_shard", 0)) == 3 and int(won.blood) == 30 and w.secret.hunters_rest_until == 0 and w.secret.hunters_count == 1, "3웨이브 승리: 의심 40 · 피 30 · 은 조각 3")
+	# 2웨이브: 2레벨 건물 반파 → 1레벨
+	var h := _flat()
+	h.day = 9
+	var house: Dictionary = _put_building(h, "dormitory", Vector2i(13, 7))
+	house.level = 2
+	HuntersLogic.apply_result(h, 2, {})
+	_check(int(house.level) == 1 and int(house.days_left) == 0, "2웨이브: 반파 = 레벨 −1")
+
+	# 런 흐름: 해 질 녘 사냥꾼 → 성을 지킨다 → 3웨이브 → 새벽
+	run.territory.day = 9
+	run.territory.secret.hunters_tonight = true
+	_check(run.hunters_due(), "해 질 녘: 사냥꾼의 밤")
+	run.territory.blood = 30
+	run.start_hunters({"barrier": true, "donation": true})
+	_check(run.territory.blood <= 10 and bool(run.hunters.prep.get("barrier", false)) and not run.hunters.prep.has("donation"), "결계 피 20 (식사 포함) · 금화 없으면 헌금 안 됨")
+	var enc: EncounterData = run.hunters_encounter()
+	_check(enc.enemies.size() == 2 and enc.no_flee, "1웨이브: 자경단 2 (결계) · 도망 없음")
+	_check(run.hunters_battle_done(BattleLogic.Result.VICTORY) and run.hunters_battle_done(BattleLogic.Result.VICTORY) and not run.hunters_battle_done(BattleLogic.Result.VICTORY), "3웨이브까지")
+	var lines: Array[String] = run.finish_hunters()
+	_check(run.night_done and run.picks_left == 0 and bool(run.last_night.get("hunters", false)) and not lines.is_empty() and run.territory.suspicion == 40, "끝: 새벽으로 · 귀환 보상 없음 · 의심 40")
+	# 강제 판 (25일) · [사냥을 나간다] → 0웨이브 결과
+	run.territory.day = 25
+	_check(run.hunters_forced() and run.hunters_due(), "25일: 의심과 상관없이 강제 사냥꾼의 밤")
+	run.skip_hunters()
+	_check(not run.hunters_due(), "사냥을 나가면 해 질 녘 창은 안 뜸")
+	var away := run.make_night_map()
+	var count_before: int = run.territory.secret.hunters_count
+	run.end_night_map(away)
+	_check(run.territory.secret.hunters_count == count_before + 1 and not run.hunters_forced() and Array(run.last_night.notes).any(func(l: String) -> bool: return l.contains("사냥꾼")), "귀환하면 0웨이브 결과 · 강제 판은 한 번만")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.awakening == 3 and Array(copy.hunters.get("done_days", [])).has(25), "저장: 각성 · 치른 강제 판")
+	# 승급 의식 (buildings.md 3장): 어른 영지민 20 · 피 100 · 보스 → 2단계 (식사 5 · 피 상한 200)
+	var g := _flat()
+	g.blood = 100
+	_check(g.stage_up_block_reason().contains("보스") and g.stage_up_block_reason().contains("어른 영지민"), "모자라면 이유: 영지민 · 보스")
+	while g.book.people.size() < 20:
+		g.book.add_new(1, "rescued")
+	g.boss_stage = 1
+	_check(g.stage_up_block_reason() == "", "조건을 채우면 가능")
+	g.stage_up()
+	_check(g.stage == 2 and g.blood == 0 and g.blood_cap() == 200 and g.lord_meal() == 5, "2단계: 피 −100 · 피 상한 200 · 영주 식사 5")
+	_check(g.stage_up_block_reason().contains("보스"), "3단계엔 2단계 보스가 또 필요")

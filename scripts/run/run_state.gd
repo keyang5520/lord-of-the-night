@@ -1,6 +1,6 @@
 class_name RunState
 extends RefCounted
-## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬 카드, 밤 안에서 이어지는 HP·MP.
+## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬 카드, 밤 안에서 이어지는 HP.
 ## 화면을 모르기 때문에 테스트에서 그대로 돌릴 수 있다. 저장은 to_dict()/from_dict() (파일 쓰기는 GameState).
 ##
 ## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
@@ -16,9 +16,8 @@ var night_index: int = 0
 var battle_index: int = 0
 ## 유닛 id → 배운 스킬 카드 id 목록 (고유 스킬은 UnitData에 있어서 여기 없음)
 var cards: Dictionary = {}
-## 이번 밤 동안 이어지는 HP·MP (유닛 id → 값). 새 밤이 시작되면 가득
+## 이번 밤 동안 이어지는 HP (유닛 id → 값). 새 밤이 시작되면 가득
 var hp: Dictionary = {}
-var mp: Dictionary = {}
 ## 이번 밤에 부상으로 빠진 동료 id (다음 밤에 돌아온다)
 var injured: Array[String] = []
 ## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2)
@@ -47,6 +46,8 @@ var boss_killed: bool = false
 var territory: TerritoryLogic = null
 ## 동료 피로 (companions.md 2장): 유닛 id → 0~100
 var fatigue: Dictionary = {}
+## 동료 전투 성향 (battle.md 0장, C-045): 유닛 id → BattleTypes.Stance. 없으면 균형
+var stances: Dictionary = {}
 ## 동료 충성도 (companion-roster.md 5-1): 유닛 id → 0~100. 없으면 UnitData.start_loyalty
 var loyalty: Dictionary = {}
 ## 이번 밤에 출정 피로를 이미 더했나
@@ -81,8 +82,12 @@ var last_meal: Dictionary = {}
 var prologue: bool = false
 ## 조용한 날 번호 (1, 2, 3 …): prologue 동안의 영지 날
 var quiet_day: int = 1
-## C-037: 밤 사냥 스위치. 꺼 두면 포탈이 늘 잠기고 매일 조용한 날 (동료 안 드러남 · 영주 굶주림 없음). 켜면 전과 같음
-static var hunt_on: bool = false
+## 밤 사냥 스위치 (C-037에 꺼 두었다가 C-049에 켬). 꺼 두면 포탈이 늘 잠기고 매일 조용한 날 (동료 안 드러남 · 영주 굶주림 없음)
+static var hunt_on: bool = true
+## 영주 각성 횟수 0~3 (C-050, 영주 집 창): ① 최대 HP +20% ② 스킬 칸 +1 ③ 갈증 구간 +10%p
+var awakening: int = 0
+## 사냥꾼의 밤 (C-050): {done_days: 강제 판을 치른 날, active, wave, held, prep, forced, waves, skipped}
+var hunters: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -187,7 +192,7 @@ func progress_text() -> String:
 	return "%d일 밤 · 전투 %d/%d" % [current_day(), mini(battle_index + 1, night_encounter_ids().size()), night_encounter_ids().size()]
 
 
-## 전투가 끝난 뒤: 이 밤 안에서 HP·MP를 이어 가고, 쓰러진 동료는 이 밤 동안 빠진다. 이기면 피 전리품
+## 전투가 끝난 뒤: 이 밤 안에서 HP를 이어 가고, 쓰러진 동료는 이 밤 동안 빠진다. 이기면 피 전리품
 func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
@@ -195,7 +200,6 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
 		hp[unit.data.id] = unit.hp
-		mp[unit.data.id] = unit.mp
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
 			injured.append(unit.data.id)
 	if not is_field():
@@ -205,6 +209,8 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	for item in logic.items:
 		inventory[item.id] = logic.item_counts[item]
 	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
+		if territory != null:  # 승급 의식 조건: 이 단계 보스 (buildings.md 3장)
+			territory.boss_stage = maxi(territory.boss_stage, territory.stage)
 		boss_killed = true
 	if is_field() and territory != null and logic.get_result() == BattleLogic.Result.VICTORY:
 		for unit in logic.get_subdued_enemies():
@@ -242,7 +248,6 @@ func _begin_night() -> void:
 	night_items.clear()
 	injured.clear()
 	hp.clear()
-	mp.clear()
 
 
 # ── 전투에 나가는 파티 ─────────────────────────────────
@@ -266,7 +271,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	return data
 
 
-## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%, 발전소 최대 MP +10%
+## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%
 func _apply_stat_bonuses(data: UnitData) -> void:
 	var list: Array[String] = night_bonuses()
 	if list.has("weapon_atk_1"):
@@ -275,10 +280,10 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.defense += 1
 	if list.has("max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)
+	if data.is_lord and awakening >= 1:  # 영주 각성 ① (C-050)
+		data.max_hp = roundi(data.max_hp * (1.0 + _territory_rules().awaken_hp_pct / 100.0))
 	if data.is_lord and list.has("lord_max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)  # 관 안치소 (C-011)
-	if list.has("max_mp_10") and data.max_mp > 0:
-		data.max_mp = roundi(data.max_mp * 1.1)
 	var rules: TerritoryRules = _territory_rules()
 	# 영주: 굶주림 −15% · 혈족 의식 −10% (이번 밤, resources.md 2-3 · thralls.md 3장)
 	if data.is_lord and lord_hp_penalty > 0:
@@ -320,7 +325,7 @@ func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 			hp[unit.data.id] = mini(hp[unit.data.id] + floori(unit.data.max_hp * pct / 100.0), unit.data.max_hp)
 
 
-## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP·MP 가득 (progression.md)
+## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP 가득 (progression.md)
 func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 	last_level_ups.clear()
 	if logic.get_reward_exp() <= 0:
@@ -346,9 +351,8 @@ func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 		exp[id] = total
 		levels[id] = level
 		if last_level_ups.has(id):
-			# 레벨업: HP·MP 전부 회복 (다음 전투부터 새 최대치로)
+			# 레벨업: HP 전부 회복 (다음 전투부터 새 최대치로)
 			hp.erase(id)
-			mp.erase(id)
 			injured.erase(id)
 
 
@@ -359,13 +363,19 @@ func _rules() -> BattleRules:
 	return load("res://data/battle/rules.tres")
 
 
-## 이 밤에 이어지는 HP·MP (처음 나오면 가득). 최대치는 그 밤 레벨의 값
+## 이 밤에 이어지는 HP (처음 나오면 가득). 최대치는 그 밤 레벨의 값
 func carried_hp(data: UnitData) -> int:
 	return mini(hp.get(data.id, data.max_hp), data.max_hp)
 
 
-func carried_mp(data: UnitData) -> int:
-	return mini(mp.get(data.id, data.max_mp), data.max_mp)
+## 동료 성향 (해 질 녘 · 전투 중에 바꿈). 없으면 균형
+func stance_of(unit_id: String) -> BattleTypes.Stance:
+	return stances.get(unit_id, BattleTypes.Stance.BALANCED)
+
+
+func set_stance(unit_id: String, stance: BattleTypes.Stance) -> void:
+	stances[unit_id] = stance
+
 
 
 ## 지금까지 합류한 동료 (이번 밤 전투에 나온 적이 있는 캐릭터 전부, 영주 포함). 유닛 id → UnitData
@@ -571,8 +581,7 @@ func _assigned_to(building_id: String, unit_id: String) -> bool:
 func depart() -> void:
 	if departed:
 		return
-	departed = true
-	mp.clear()  # 해 질 녘 MP는 가득 (HP는 낮에 다친 그대로, C-017)
+	departed = true  # HP는 낮에 다친 그대로 (C-017)
 	eat_meal()
 	_use_night_items()
 	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
@@ -581,7 +590,7 @@ func depart() -> void:
 			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + amount, 100)
 
 
-## 뱀파이어 식사 (resources.md 2-3): 영주 3 · 혈족 5 · 구울 1. 영주가 굶으면 이 밤 최대 HP −15%.
+## 뱀파이어 식사 (resources.md 2-3): 영주 3 · 5 · 10 (단계별) · 혈족 5 · 구울 1. 영주가 굶으면 이 밤 최대 HP −15%.
 ## 혈족 의식의 영주 HP −10%도 이 밤에 붙는다 (thralls.md 3장)
 func eat_meal() -> void:
 	if territory == null:
@@ -718,8 +727,6 @@ func _apply_gear(data: UnitData) -> void:
 	if not weapon.is_empty():
 		var w: EquipmentData = gear_data(weapon)
 		data.attack += w.attack + weapon.plus
-		if data.max_mp > 0:
-			data.max_mp += w.mp
 		var basic: SkillData = data.basic_attack.duplicate()
 		if weapon.element != "":
 			# 기본 공격·반격은 무기 속성을 따름
@@ -908,7 +915,141 @@ func _use_night_items() -> void:
 ## 스킬 카드 습득 칸: 기본 3, 혈족 회랑이 있으면 혈족 +1 (C-011)
 func card_slots(unit_id: String) -> int:
 	var extra: int = 1 if kin.has(unit_id) and territory != null and territory.count_on("kin_gallery") > 0 else 0
+	if unit_id == "lord" and awakening >= 2:  # 영주 각성 ② (C-050): 스킬 칸 +1
+		extra += 1
 	return plan.card_slots + extra
+
+
+# ── 영주 각성 (C-050, 영주 집 창) ─────────────────────
+
+## 다음 각성에 드는 피 (다 했으면 0)
+func awaken_cost() -> int:
+	var costs: PackedInt32Array = _territory_rules().awaken_costs
+	return costs[awakening] if awakening < costs.size() else 0
+
+
+## 못 하면 이유 ("" = 가능)
+func awaken_block_reason() -> String:
+	if territory == null:
+		return "영지가 없음"
+	if awaken_cost() == 0:
+		return "이미 세 번 각성함"
+	if territory.blood < awaken_cost():
+		return "피 %d 필요 (지금 %d)" % [awaken_cost(), territory.blood]
+	return ""
+
+
+const AWAKEN_TEXT: Array[String] = ["최대 HP +20%", "영주 스킬 칸 +1", "갈증이 더 일찍 (HP 60% · 40% 이하)"]
+
+
+## 영주 각성: 피를 쓰고 다음 효과. 결과 문장
+func awaken() -> String:
+	var reason: String = awaken_block_reason()
+	if reason != "":
+		return reason
+	var cost: int = awaken_cost()
+	territory.blood -= cost
+	awakening += 1
+	return "영주 각성 %d: %s (피 −%d)" % [awakening, AWAKEN_TEXT[awakening - 1], cost]
+
+
+## ── 사냥꾼의 밤 (C-050, hunters-night.md) ──────────────
+
+## 오늘이 줄거리 강제 사냥꾼의 밤인가 (아직 안 치른)
+func hunters_forced() -> bool:
+	return territory != null and plan.forced_hunter_days.has(territory.day) and not Array(hunters.get("done_days", [])).has(territory.day)
+
+
+## 오늘 해 질 녘에 사냥꾼이 오나 (의심 100 · 강제 판)
+func hunters_due() -> bool:
+	return territory != null and not bool(hunters.get("active", false)) and not bool(hunters.get("skipped", false)) and (territory.secret.hunters_tonight or hunters_forced())
+
+
+## 준비 비용을 못 내면 이유 ("" = 가능): barrier 피 20 · donation 금화 100 · hide (다음 날 일 쉼)
+func hunters_prep_block(key: String) -> String:
+	var r: TerritoryRules = _territory_rules()
+	match key:
+		"barrier":
+			return "" if territory.blood >= r.hunters_barrier_blood else "피 %d 필요" % r.hunters_barrier_blood
+		"donation":
+			return "" if territory.gold >= r.hunters_donation_gold else "금화 %d 필요" % r.hunters_donation_gold
+	return ""
+
+
+## [성을 지킨다]: 준비 비용을 내고 3웨이브 방어 시작. 식사 · HP 가득 · 사냥 없음
+func start_hunters(prep: Dictionary) -> void:
+	var r: TerritoryRules = _territory_rules()
+	var paid: Dictionary = {}
+	for key: String in ["barrier", "donation", "hide"]:
+		if bool(prep.get(key, false)) and hunters_prep_block(key) == "":
+			paid[key] = true
+	if paid.has("barrier"):
+		territory.blood -= r.hunters_barrier_blood
+	if paid.has("hide"):  # 다음 날 모든 영지민 일 쉼 (숨어 있음)
+		territory.holiday_day = territory.day + 1
+	if paid.has("donation"):
+		territory.gold -= r.hunters_donation_gold
+	eat_meal()
+	departed = true
+	hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
+	injured.clear()
+	var forced: bool = hunters_forced()
+	var done: Array = hunters.get("done_days", [])
+	hunters = {"done_days": done, "active": true, "wave": 0, "held": 0, "prep": paid, "forced": forced,
+		"waves": HuntersLogic.waves(r, territory.stage, territory.secret.hunters_count, forced, paid)}
+
+
+## 지금 웨이브의 전투 (도망 없음)
+func hunters_encounter() -> EncounterData:
+	var w: Dictionary = hunters.waves[int(hunters.wave)]
+	var enemies: Array = w.enemies
+	var encounter: EncounterData = make_field_encounter(enemies, int(w.level), FieldLogic.Initiative.PLAYER_FIRST)
+	encounter.title = "%d일 밤 · 사냥꾼의 밤 %d / 3웨이브" % [current_day(), int(hunters.wave) + 1]
+	encounter.no_flee = true
+	return encounter
+
+
+## 웨이브 전투가 끝남: 이기면 다음 웨이브. 남은 웨이브가 있으면 true
+func hunters_battle_done(result: BattleLogic.Result) -> bool:
+	if result == BattleLogic.Result.VICTORY:
+		hunters.held = int(hunters.held) + 1
+		hunters.wave = int(hunters.wave) + 1
+		return int(hunters.wave) < hunters.waves.size()
+	return false
+
+
+## 사냥꾼의 밤 끝: 결과 적용 → 남은 밤 빨리 감기 → 새벽 (귀환 보상 없음). 새벽 보고 문장
+func finish_hunters() -> Array[String]:
+	var res: Dictionary = HuntersLogic.apply_result(territory, int(hunters.get("held", 0)), hunters.get("prep", {}))
+	pending_hp_penalty += int(res.lord_hp_penalty)
+	_mark_forced_done()
+	var lines: Array[String] = []
+	lines.assign(res.lines)
+	hunters = {"done_days": hunters.get("done_days", [])}
+	night_done = true
+	departed = true
+	picks_left = 0
+	last_night = {"rested": false, "hunters": true, "gained": {"blood": int(res.blood)}, "dawn_loss": false, "prisoners": _jail_captives(), "notes": lines, "joined": _late_recruits(), "night_work": _night_work()}
+	dawn_pending = true
+	return lines
+
+
+## [사냥을 나간다]: 영지는 무방비 → 귀환할 때 0웨이브 결과 (end_night_map)
+func skip_hunters() -> void:
+	hunters = {"done_days": hunters.get("done_days", []), "skipped": true}
+
+
+func _mark_forced_done() -> void:
+	if territory != null and plan.forced_hunter_days.has(territory.day):
+		var done: Array = hunters.get("done_days", [])
+		if not done.has(territory.day):
+			done.append(territory.day)
+		hunters["done_days"] = done
+
+
+## 각성 ③이면 갈증 구간을 올림 (BattleLogic.thirst_shift)
+func awakening_thirst_shift() -> float:
+	return _territory_rules().awaken_thirst_shift if awakening >= 3 else 0.0
 
 
 ## 적 시야 배율: 사냥막 2레벨 -10%
@@ -974,7 +1115,102 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 	return gained
 
 
-## 해 질 녘 「쉬기」 (day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP·MP는 다음 밤 출발 때 가득).
+## 그 밤의 달 (day-cycle.md): "full" 보름 · "new" 그믐(보름 다음 날) · "". 보스 밤(RunPlan.boss_nights)은 늘 보름
+func moon_phase(day: int) -> String:
+	if plan.boss_nights.has(day):
+		return "full"
+	var every: int = _territory_rules().full_moon_every
+	if day % every == 0:
+		return "full"
+	if day > every and day % every == 1:
+		return "new"
+	return ""
+
+
+## 밤 지도 (C-049): 오늘 밤 지역의 지도. 지도 파일이 없으면 null
+func night_map_path() -> String:
+	var path: String = "res://data/field/maps/%s.tres" % (region if region != "" else "black_forest")
+	return path if ResourceLoader.exists(path) else "res://data/field/maps/black_forest.tres"
+
+
+## 오늘 밤 지도를 새로 만듦: 첫 밤은 해 질 녘에서 first_night_late_minutes 뒤 (3일 22:00), 핀 놓기까지
+func make_night_map() -> NightMapLogic:
+	var rules: FieldRules = load("res://data/field/rules.tres")
+	var day: int = current_day()
+	var start: int = rules.night_start + plan.first_night_late_minutes if night_index == 0 and plan.first_night_late_minutes > 0 else -1
+	var night := NightMapLogic.new(load(night_map_path()), rules, day, moon_phase(day), start)
+	night.rng.seed = rng.randi()
+	night.boss_night = is_boss_night()
+	night.party_ids = tonight_party_ids()
+	night.party_level = party_level()
+	night.flags = field_flags.duplicate()
+	night.witch = witch
+	night.stage = territory.stage if territory != null else 1
+	var points: Dictionary = recruit_points()
+	night.recruit_points = points
+	night.place_pins()
+	return night
+
+
+## 밤 지도에서 성으로 돌아와 밤 끝 (field.md 2장): 06:00 이후면 자원 · 재료 30% 손실. 다음 날 의심 · 새벽 한 줄 · 포로 · 충성
+func end_night_map(night: NightMapLogic) -> Dictionary:
+	var lost_ratio: float = night.rules.dawn_loss_ratio if night.is_dawn() else 0.0
+	var gained: Dictionary = {}
+	for key: String in night.loot:
+		var amount: int = night.loot[key]
+		if key != "exp" and key != "residents" and amount > 0:
+			amount -= floori(amount * lost_ratio)
+		gained[key] = amount
+		if key == "blood" and amount < 0:  # 이벤트로 쓴 피 (매혹으로 돌려보내기 등)
+			if territory != null:
+				territory.blood = maxi(territory.blood + amount, 0)
+			else:
+				blood = maxi(blood + amount, 0)
+			continue
+		if territory != null and _deposit(key, amount):
+			continue
+		match key:
+			"blood":
+				blood += amount
+			"gold":
+				gold += amount
+			"exp":
+				for unit in tonight_party():
+					exp[unit.id] = exp.get(unit.id, 0) + amount
+			_:
+				var path: String = "res://data/items/%s.tres" % key
+				if ResourceLoader.exists(path) and (load(path) as ItemData).kind == ItemData.Kind.CONSUMABLE:
+					inventory[key] = inventory.get(key, 0) + amount
+				else:
+					stock[key] = stock.get(key, 0) + amount
+	for flag: String in night.flags:
+		field_flags[flag] = true
+	captives.append_array(night.captives)
+	if night.suspicion > 0 and territory != null:
+		territory.secret.add(night.suspicion)
+	if night.loyalty_change != 0:
+		for unit_id in night.party_ids:
+			if unit_id != "lord":
+				loyalty[unit_id] = clampi(int(loyalty.get(unit_id, 50)) + night.loyalty_change, 0, 100)
+		sync_companions_to_territory()
+	var notes: Array[String] = night.notes.duplicate()
+	if bool(hunters.get("skipped", false)) and territory != null:  # 사냥꾼의 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050)
+		var res: Dictionary = HuntersLogic.apply_result(territory, 0, {})
+		pending_hp_penalty += int(res.lord_hp_penalty)
+		_mark_forced_done()
+		notes.append("주인님이 사냥을 나간 사이 사냥꾼들이 영주 집 앞에 왔습니다.")
+		notes.append_array(res.lines)
+		hunters = {"done_days": hunters.get("done_days", [])}
+	if night.suspicion > 0:
+		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
+	night_done = true
+	picks_left = 2 if boss_killed else 1
+	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": _late_recruits(), "night_work": _night_work()}
+	dawn_pending = true
+	return gained
+
+
+## 해 질 녘 「쉬기」 (day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
 ## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
 func rest_night() -> void:
 	eat_meal()
@@ -1211,7 +1447,6 @@ func to_dict() -> Dictionary:
 		"battle_index": battle_index,
 		"cards": cards.duplicate(true),
 		"hp": hp.duplicate(),
-		"mp": mp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
 		"blood": blood,
@@ -1220,7 +1455,7 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
-		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(),
+		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region,
 		"night_done": night_done, "departed": departed,
@@ -1232,6 +1467,7 @@ func to_dict() -> Dictionary:
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
+		"awakening": awakening, "hunters": hunters.duplicate(true),
 	}
 
 
@@ -1252,6 +1488,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.field_flags[key] = true
 	for key: String in d.get("fatigue", {}):
 		run.fatigue[key] = int(d.fatigue[key])
+	for key: String in d.get("stances", {}):
+		run.stances[key] = int(d.stances[key])
 	for key: String in d.get("loyalty", {}):
 		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))
@@ -1294,6 +1532,13 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.territory.rng.randomize()
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])
+	run.awakening = int(d.get("awakening", 0))
+	run.hunters = d.get("hunters", {})
+	if run.hunters.has("done_days"):  # JSON은 숫자를 실수로
+		run.hunters["done_days"] = Array(run.hunters.done_days).map(func(x: Variant) -> int: return int(x))
+	for key: String in ["wave", "held"]:
+		if run.hunters.has(key):
+			run.hunters[key] = int(run.hunters[key])
 	for key: String in d.get("levels", {}):
 		run.levels[key] = int(d.levels[key])
 	var saved_cards: Dictionary = d.get("cards", {})
@@ -1305,8 +1550,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	# JSON은 숫자를 float로 돌려주므로 int로
 	for key: String in d.get("hp", {}):
 		run.hp[key] = int(d.hp[key])
-	for key: String in d.get("mp", {}):
-		run.mp[key] = int(d.mp[key])
 	for id in d.get("injured", []):
 		run.injured.append(String(id))
 	return run
@@ -1360,7 +1603,7 @@ func recruit_points() -> Dictionary:
 func recruit(unit_id: String) -> void:
 	if recruited.has(unit_id):
 		return
-	recruited.append(unit_id)  # HP·MP는 기록이 없으면 가득 (carried_hp)
+	recruited.append(unit_id)  # HP는 기록이 없으면 가득 (carried_hp)
 	sync_companions_to_territory()
 
 

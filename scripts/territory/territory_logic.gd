@@ -26,8 +26,6 @@ const BONUS_TEXT: Dictionary = {
 	"weaken_all": "전투 시작 시 적 전원 약화",
 	"loyalty_1": "동료 충성 매일 +1 (구현 전)",
 	"pair_bonus_15": "좋은 궁합 보너스 +15% (구현 전)",
-	"max_mp_10": "동료 최대 MP +10%",
-	"mp_regen_12": "매 턴 MP 회복 12%",
 	"def_plus_1": "파티 방어력 +1",
 	"counter_dmg_20": "반격 피해 +20% (구현 전)",
 	"lord_max_hp_10": "영주 최대 HP +10% (관 안치소)",
@@ -199,6 +197,10 @@ var slept_day: int = 0
 var bed_minute: int = 960
 ## 근무 시간 (C-039): 06:00부터 몇 시간 일하나 (2~20, 기본 16 = 22:00). 끝나면 자동으로 잠. 저장 · 다음 날로 이어짐
 var work_hours: int = 16
+## 이 날은 모든 영지민이 일을 쉼 (사냥꾼의 밤 「영지민을 숨긴다」, C-050)
+var holiday_day: int = -1
+## 그 단계 보스를 이긴 가장 높은 영지 단계 (승급 의식 조건, buildings.md 3장)
+var boss_stage: int = 0
 var hunger_days: int = 0
 var next_uid: int = 1
 ## 동료 상태 (런이 넘겨줌): 동료 id → {aptitude, level, fatigue, injured}
@@ -552,6 +554,12 @@ func work_sites() -> Array[Vector2]:
 
 
 ## 보름 (8 · 16 · 24 · 32일, day-cycle.md 4장)
+## 영주 하루 식사 피: 영지 단계별 3 · 5 · 10 (C-050, resources.md 2-3)
+func lord_meal() -> int:
+	var list: PackedInt32Array = rules.meal_lord_by_stage
+	return list[clampi(stage - 1, 0, list.size() - 1)] if not list.is_empty() else rules.meal_lord
+
+
 func is_full_moon() -> bool:
 	return day > 0 and day % rules.full_moon_every == 0
 
@@ -1683,7 +1691,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "wood": wood, "stone": stone, "iron": iron, "food": food, "blood": blood,
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(),
 		"hunger_days": hunger_days, "next_uid": next_uid, "gather_zones": gather_zones.duplicate(),
 		"orders": orders.duplicate(true),
@@ -1772,6 +1780,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.fear_applied[int(key)] = true
 	t.slept_day = int(d.get("slept_day", t.day))
 	t.work_hours = clampi(int(d.get("work_hours", t.work_hours)), t.rules.work_hours_min, t.rules.work_hours_max)
+	t.holiday_day = int(d.get("holiday_day", -1))
+	t.boss_stage = int(d.get("boss_stage", 0))
 	t.bed_minute = int(d.get("bed_minute", t.work_end()))
 	t.kitchen.load_dict(d.get("kitchen", {}))
 	t.suspicion = int(d.get("suspicion", 0))
@@ -1866,6 +1876,37 @@ static func _int_dict(d: Dictionary) -> Dictionary:
 func stage_up_cost() -> Dictionary:
 	var index: int = stage - 1
 	return rules.stage_up[index] if index >= 0 and index < rules.stage_up.size() else {}
+
+
+## 승급 의식을 못 하는 이유 ("" = 가능, buildings.md 3장): 어른 영지민 · 피 · 금화 · 그 단계 보스
+func stage_up_block_reason() -> String:
+	var cost: Dictionary = stage_up_cost()
+	if cost.is_empty():
+		return "더 오를 단계 없음"
+	var missing: PackedStringArray = []
+	if book.people.size() < int(cost.residents):
+		missing.append("어른 영지민 %d / %d" % [book.people.size(), int(cost.residents)])
+	if blood < int(cost.blood):
+		missing.append("피 %d / %d" % [blood, int(cost.blood)])
+	if gold < int(cost.get("gold", 0)):
+		missing.append("금화 %d / %d" % [gold, int(cost.gold)])
+	if cost.get("boss", false) and boss_stage < stage:
+		missing.append("이 단계 보스")
+	return "" if missing.is_empty() else "모자람: " + " · ".join(missing)
+
+
+## 승급 의식: 피 · 금화를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림). 결과 문장
+func stage_up() -> String:
+	var reason: String = stage_up_block_reason()
+	if reason != "":
+		return reason
+	var cost: Dictionary = stage_up_cost()
+	blood -= int(cost.blood)
+	gold -= int(cost.get("gold", 0))
+	stage += 1
+	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [stage, blood_cap(), lord_meal()]
+	events.append(line)
+	return line
 
 
 ## 승급 조건 안내 문장 ("영지민 20 + 피 100 + 보스")
@@ -2525,7 +2566,7 @@ func lord_thirsty() -> bool:
 
 ## 오늘 해 질 녘에 또 굶으면 사흘째 → 낮 사건 「참지 못한 밤」 (14:00, 하루 한 번). 표적 = 영주 집에서 가장 가까이 사는 영지민
 func _hunger_check(lines: Array[String]) -> void:
-	if lord_hunger_days < 2 or blood >= rules.meal_lord or minute < rules.hunger_event_minute or int(hunger_event.get("day", -1)) == day or book.people.is_empty():
+	if lord_hunger_days < 2 or blood >= lord_meal() or minute < rules.hunger_event_minute or int(hunger_event.get("day", -1)) == day or book.people.is_empty():
 		return
 	var near: Array[Dictionary] = book.people.duplicate()
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.home_center(a).distance_to(castle_center()) < book.home_center(b).distance_to(castle_center()))
@@ -2649,7 +2690,7 @@ func hunger_stage(p: Dictionary) -> int:
 func kin_thirst_stage(unit_id: String) -> int:
 	if kin_unfed.has(unit_id):
 		return 2
-	var need: int = rules.meal_lord + rules.meal_kin * kin_count()
+	var need: int = lord_meal() + rules.meal_kin * kin_count()
 	if blood + int(items.get("thick_blood", 0)) * rules.meal_kin < need:
 		return 1
 	return 0

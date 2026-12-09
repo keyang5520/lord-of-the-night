@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_r5i6o"]
+
+[resource]
+script = ExtResource("1_r5i6o")
+id = "church_patrol"
+display_name = "교회 순찰대"
+text = "횃불 셋이 다가옵니다. 은 성표를 단 순찰대입니다."
+choices = Array[Dictionary]([{
+"effects": {},
+"minutes": 60,
+"text": "숨는다"
+}, {
+"effects": {
+"battle": "silver_monk|priest",
+"suspicion": 3
+},
+"minutes": 10,
+"text": "싸운다"
+}, {
+"effects": {
+"blood": -5
+},
+"minutes": 10,
+"text": "매혹으로 돌려보낸다"
+}])

@@ -86,7 +86,7 @@ func open_today() -> Array[Dictionary]:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
 	var r: TerritoryRules = t.rules
-	if t.day >= r.suspicious_from_day and not t.secret.open_secret and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
+	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
 		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
 	for unit_id: String in offers:
 		if companion_due(unit_id):

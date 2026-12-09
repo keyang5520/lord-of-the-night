@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_jxutv"]
 script = ExtResource("1_86qpq")
-effect = 9
+effect = 8
 value = 30
 
 [resource]

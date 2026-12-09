@@ -14,6 +14,8 @@ extends Resource
 @export var ambush: bool = false
 ## true면 기습당해 적 턴부터 시작 (battle.md 3장 선제)
 @export var enemy_first: bool = false
+## 도망 못 함 (사냥꾼의 밤, C-050)
+@export var no_flee: bool = false
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
 ## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨

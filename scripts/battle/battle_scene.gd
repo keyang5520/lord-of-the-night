@@ -2,13 +2,13 @@ extends Control
 ## 전투 화면. 규칙은 BattleLogic에 맡기고, 여기서는 보여주기와 입력만 한다.
 ## UI 노드는 전부 코드로 만든다 (도형 프로토타입 단계).
 ##
-## 진영 턴 (battle.md 3장): 아군 턴에는 행동력이 남은 아군을 골라 번갈아 움직이고,
-## 모두 쓰거나 "턴 종료"면 적 턴. 적은 자리 순서대로 한 명씩 움직인다.
-## 입력 흐름: (캐릭터 고르기) → 행동 메뉴 → (스킬/아이템 목록) → 대상 칸 클릭 → 실행
+## 반자동 (battle.md 0장, C-045): 아군 턴에 플레이어는 영주만 조종하고, 턴 종료를 누르면
+## 동료가 자리 순서대로 자동 행동한 뒤 적 턴. [자동]을 켜면 영주도 AI(「갈증 유지」).
+## 입력 흐름: 영주 행동 바 → 대상 칸 클릭 → 실행. 동료 칸 클릭 = 성향, 적 칸 오른쪽 클릭 = 집중 공격
 
-enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE }
-
-const ENEMY_ACTION_DELAY: float = 0.6
+enum Pending { NONE, SKILL, ITEM, SWAP, SUBDUE, FOCUS, STANCE }
+## 지금 누가 움직이는가
+enum Phase { LORD, LORD_AUTO, COMPANIONS, ENEMIES, OVER }
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
@@ -20,6 +20,7 @@ var _logic: BattleLogic
 var _actor: BattleUnit = null
 
 var _pending: Pending = Pending.NONE
+var _phase: Phase = Phase.LORD
 var _pending_skill: SkillData = null
 var _pending_item: ItemData = null
 
@@ -29,6 +30,8 @@ var _order_box: HBoxContainer
 var _prompt_label: Label
 var _menu: HFlowContainer
 var _log: RichTextLabel
+var _auto_button: Button
+var _speed_button: Button
 
 
 func _ready() -> void:
@@ -44,24 +47,39 @@ func _ready() -> void:
 	_logic.message.connect(_add_log)
 	_logic.changed.connect(_refresh)
 	_build_ui()
+	# 보스 · 정예 전투는 [자동]이 꺼진 채 시작 (battle.md 0장)
+	if GameState.hunters_battle or _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL):
+		_set_auto(false)
 	_next_side()
 
 
-# ── 턴 흐름 ───────────────────────────────────────────
+# ── 턴 흐름 (battle.md 0장, C-045 반자동) ──────────────
+## 아군 턴 = 영주 차례(플레이어 또는 [자동]) → 턴 종료 → 동료 자동 행동 → 적 턴
 
-## 지금 진영 턴을 끝내고 다음 진영 턴으로. 적 턴이면 행동 사이사이 잠깐 기다리며 AI가 움직인다.
+## 지금 진영 턴을 끝내고 다음 진영 턴으로
 func _next_side() -> void:
 	_actor = null
 	_set_targeting([])
 	_pending = Pending.NONE
 	if not _logic.next_side():
+		_phase = Phase.OVER
 		_show_result()
 		return
 	if _logic.side == BattleUnit.Team.PLAYER:
-		_select_next_ready_ally()
+		_start_lord_turn()
 		return
+	_phase = Phase.ENEMIES
 	await _run_enemy_turn()
 	_next_side()
+
+
+## 동료·적 행동 하나 사이 간격 (1배 0.4초, 2배 0.2, 4배 0.1)
+func _delay() -> float:
+	return _logic.rules.action_delay / maxf(GameState.battle_speed, 1.0)
+
+
+func _wait() -> void:
+	await get_tree().create_timer(_delay()).timeout
 
 
 func _run_enemy_turn() -> void:
@@ -76,32 +94,84 @@ func _run_enemy_turn() -> void:
 		_update_turn_label()
 		_refresh()
 		while true:
-			await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+			await _wait()
 			if not _logic.ai_step(enemy):
 				break
 	_logic.current = null
-	await get_tree().create_timer(ENEMY_ACTION_DELAY).timeout
+	await _wait()
 
 
-## 행동력이 남은 아군 중 첫 번째를 고른다. 아무도 없으면 적 턴으로
-func _select_next_ready_ally() -> void:
-	var ready: Array[BattleUnit] = _logic.get_ready_allies()
-	if ready.is_empty():
-		_next_side()
+## 영주 차례 시작. 영주가 기절 등으로 행동력이 없으면 바로 동료 차례
+func _start_lord_turn() -> void:
+	_actor = _logic.get_lord()
+	if _actor == null or not _actor.is_active() or _actor.ap <= 0:
+		_end_lord_turn()
 		return
-	_select_actor(ready[0])
-
-
-func _select_actor(unit: BattleUnit) -> void:
-	_actor = unit
-	_logic.current = unit
+	_logic.current = _actor
 	_update_turn_label()
 	_refresh()
-	_show_main_menu()
+	if GameState.battle_auto:
+		_run_lord_auto()
+	else:
+		_phase = Phase.LORD
+		_show_main_menu()
+
+
+## [자동] 영주 「갈증 유지」: 한 행동씩. 제압할 수 있는 적이 생기면 자동을 끄고 직접 조종으로
+func _run_lord_auto() -> void:
+	_phase = Phase.LORD_AUTO
+	_clear_menu("[자동] 영주가 「갈증 유지」로 싸운다…")
+	while GameState.battle_auto and _phase == Phase.LORD_AUTO:
+		await _wait()
+		if _phase != Phase.LORD_AUTO:
+			return
+		if not _logic.lord_auto_step(_actor):
+			break
+	if _phase != Phase.LORD_AUTO:
+		return
+	if _logic.auto_stop_reason != "":
+		_logic.auto_stop_reason = ""
+		_set_auto(false)
+		_phase = Phase.LORD
+		_show_main_menu()
+		_prompt_label.text = "⚑ 제압할 수 있습니다 — [자동]을 껐어요. " + _prompt_label.text
+		return
+	if not GameState.battle_auto and _actor.is_active() and _actor.ap > 0 and not _logic.is_over():
+		_phase = Phase.LORD
+		_show_main_menu()
+		return
+	_end_lord_turn()
+
+
+## 턴 종료: 동료가 자리 순서대로 자동 행동 → 적 턴
+func _end_lord_turn() -> void:
+	_phase = Phase.COMPANIONS
+	_set_targeting([])
+	_pending = Pending.NONE
+	_logic.end_lord_turn()
+	_clear_menu("동료가 움직인다…")
+	for unit in _logic.get_companion_order():
+		if _logic.is_over():
+			break
+		if not unit.is_active() or unit.ap <= 0:
+			continue
+		_logic.current = unit
+		_update_turn_label()
+		_refresh()
+		var guard: int = 0
+		while guard < 10:
+			guard += 1
+			await _wait()
+			if not _logic.companion_step(unit):
+				break
+	_logic.current = null
+	_next_side()
 
 
 func _update_turn_label() -> void:
-	var who: String = "아군 턴" if _logic.side == BattleUnit.Team.PLAYER else "적 턴"
+	var who: String = "적 턴"
+	if _logic.side == BattleUnit.Team.PLAYER:
+		who = "아군 턴 · 동료 자동" if _phase == Phase.COMPANIONS else "아군 턴 · 영주 차례"
 	var title: String = encounter.title
 	if GameState.run != null:
 		title = "%s · %s" % [GameState.run.progress_text(), encounter.title]
@@ -115,65 +185,114 @@ func _update_turn_label() -> void:
 	_turn_label.text = text
 
 
-## 아군 행동 하나가 끝난 뒤: 이 캐릭터의 행동력이 남으면 메뉴로, 없으면 다음 아군, 모두 없으면 적 턴
+## 영주 행동 하나가 끝난 뒤: 행동력이 남으면 메뉴로, 없으면 동료 차례 (도망 성공 등으로 끝났으면 결과)
 func _after_player_action() -> void:
 	_set_targeting([])
 	_pending = Pending.NONE
 	if _logic.is_over():
 		_next_side()
-	elif _actor.is_active() and _actor.ap > 0:
+	elif _logic.fled or not _actor.is_active():
+		_next_side()
+	elif _actor.ap > 0:
 		_show_main_menu()
 	else:
-		_select_next_ready_ally()
+		_end_lord_turn()
 
 
-# ── 메뉴 ──────────────────────────────────────────────
+# ── [자동] · 속도 ─────────────────────────────────────
+
+func _toggle_auto() -> void:
+	_set_auto(not GameState.battle_auto)
+	if GameState.battle_auto and _phase == Phase.LORD and _pending == Pending.NONE:
+		_run_lord_auto()
+
+
+func _set_auto(on: bool) -> void:
+	GameState.battle_auto = on
+	_auto_button.text = "[자동] 켬" if on else "[자동] 끔"
+	_auto_button.button_pressed = on
+
+
+func _cycle_speed() -> void:
+	GameState.battle_speed = 1 if GameState.battle_speed >= 4 else GameState.battle_speed * 2
+	_speed_button.text = "속도 %d배" % GameState.battle_speed
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action("battle_auto"):
+		_toggle_auto()
+	elif event.is_action("battle_speed"):
+		_cycle_speed()
+	elif _phase != Phase.LORD:
+		return
+	elif event.is_action("ui_cancel") and _pending != Pending.NONE:
+		_show_main_menu()
+	elif _pending != Pending.NONE:
+		return
+	elif event.is_action("battle_end_turn"):
+		_end_lord_turn()
+	elif event.is_action("battle_attack") and _logic.can_use_skill(_actor, _actor.data.basic_attack):
+		_choose_skill(_actor.data.basic_attack)
+	elif event.is_action("battle_defend") and _logic.defend_block_reason(_actor) == "":
+		_choose_defend()
+	elif event.is_action("battle_focus") and _logic.focus_block_reason() == "":
+		_choose_focus()
+	elif event.is_action("battle_swap") and not _logic.get_swap_slots(_actor).is_empty():
+		_choose_swap()
+	elif event.is_action("battle_subdue") and not _logic.get_subdue_targets(_actor).is_empty():
+		_choose_subdue()
+	elif event.is_action("battle_item"):
+		_show_item_menu()
+	else:
+		var skills: Array[SkillData] = _actor.get_skills()
+		for i in mini(skills.size(), 4):
+			if event.is_action("battle_skill_%d" % (i + 1)) and _logic.can_use_skill(_actor, skills[i]):
+				_choose_skill(skills[i])
+				return
+		return
+	get_viewport().set_input_as_handled()
+
+
+# ── 메뉴 (영주만) ─────────────────────────────────────
 
 func _show_main_menu() -> void:
 	_set_targeting([])
+	_pending = Pending.NONE
 	var rules: BattleRules = _logic.rules
 	_clear_menu("%s — %s" % [_actor.get_display_name(), _resource_text(_actor)])
 
-	# 행동력이 남은 아군 + 반격 자세인 아군(골라도 행동은 막혀 있음)으로 바꿀 수 있다
-	for ally in _logic.allies_of(_actor):
-		if ally == _actor or not (ally.ap > 0 or ally.countering):
-			continue
-		var state: String = "반격 자세" if ally.countering else "행동력 %d" % ally.ap
-		_add_button("▸ %s (%s)" % [ally.get_display_name(), state], "", "이 캐릭터로 바꾸기", _select_actor.bind(ally))
-
 	var basic: SkillData = _actor.data.basic_attack
-	_add_button("공격 ·%d" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
+	_add_button("공격 ·%d [Q]" % basic.ap_cost, _logic.skill_block_reason(_actor, basic), basic.description,
 		_choose_skill.bind(basic))
-	_add_button("스킬 ▸", "" if not _actor.get_skills().is_empty() else "없음", "", _show_skill_menu)
-	_add_button("방어 ·%d" % rules.ap_defend, _logic.defend_block_reason(_actor),
+	var skills: Array[SkillData] = _actor.get_skills()
+	for i in skills.size():
+		var skill: SkillData = skills[i]
+		var key: String = " [%d]" % (i + 1) if i < 4 else ""
+		var tooltip: String = "%s\n사용 줄: %s" % [skill.description, BattleTypes.ROW_NAMES[skill.usable_row]]
+		_add_button("%s ·%s%s" % [skill.display_name, _cost_text(skill), key], _logic.skill_block_reason(_actor, skill),
+			tooltip, _choose_skill.bind(skill))
+	_add_button("방어 ·%d [D]" % rules.ap_defend, _logic.defend_block_reason(_actor),
 		"다음 내 턴 시작까지 받는 피해 50% 감소. 한 턴에 1번", _choose_defend)
-	if _logic.can_counter_job(_actor):
-		_add_button("반격 ·%d" % rules.ap_counter, _logic.counter_block_reason(_actor),
-			"반격 자세: 적 턴에 처음 때린 적에게 기본 공격 1번 (원거리여도). 잡은 뒤에는 이번 턴 다른 행동 불가, 남은 행동력은 사라짐. 방어와 같은 턴 불가", _confirm_counter)
-	var item_block: String = BattleLogic.COUNTER_BLOCK if _actor.countering else ("" if _actor.ap >= rules.ap_item else "행동력 부족")
-	_add_button("아이템 ▸", item_block, "", _show_item_menu)
-	var swap_block: String = BattleLogic.COUNTER_BLOCK if _actor.countering else "행동력 부족"
-	_add_button("자리 바꾸기 ·%d" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else swap_block,
+	_add_button("집중 공격 [F]", _logic.focus_block_reason(),
+		"행동력 0, 턴당 1번: 적 하나를 고르면 이번 턴 동료가 그 적을 먼저 노린다 (적 칸 오른쪽 클릭도 됨)", _choose_focus)
+	var item_block: String = "" if _actor.ap >= rules.ap_item else "행동력 부족"
+	if _logic.items.is_empty():
+		item_block = "없음"
+	_add_button("아이템 ▸ [I]", item_block, "", _show_item_menu)
+	_add_button("자리 바꾸기 ·%d [S]" % rules.ap_swap, "" if not _logic.get_swap_slots(_actor).is_empty() else "행동력 부족",
 		"인접한 칸으로 이동 (아군이 있으면 맞바꿈)", _choose_swap)
 	if not _logic.get_subdue_targets(_actor).is_empty():
-		_add_button("제압 ·%d" % rules.ap_subdue, "", "HP 20% 이하 인간형 적을 제압. 전투 후 설득 가능", _choose_subdue)
+		_add_button("제압 ·%d [C]" % rules.ap_subdue, "", "HP 20% 이하 인간형 적을 제압. 전투 후 설득 가능", _choose_subdue)
 	if _logic.can_flee():
 		_add_button("도망 (%d%%)" % roundi(_logic.flee_chance() * 100), "",
-			"아군 모두의 남은 행동력을 쓰고 아군 턴이 끝난다. 실패할 때마다 확률 +25%", _choose_flee)
-	_add_button("턴 종료", "", "적 턴으로. 캐릭터마다 남은 행동력은 %d까지 다음 턴으로 넘어간다" % rules.ap_carry_max, _next_side)
-
-
-func _show_skill_menu() -> void:
-	_clear_menu("스킬 — %s" % _resource_text(_actor))
-	for skill in _actor.get_skills():
-		var label: String = "%s [%s]" % [skill.display_name, _cost_text(skill)]
-		var tooltip: String = "%s\n사용 줄: %s" % [skill.description, BattleTypes.ROW_NAMES[skill.usable_row]]
-		_add_button(label, _logic.skill_block_reason(_actor, skill), tooltip, _choose_skill.bind(skill))
-	_add_button("◂ 뒤로", "", "", _show_main_menu)
+			"아군 턴이 끝난다 (동료도 행동하지 않음). 실패할 때마다 확률 +25%", _choose_flee)
+	_add_button("턴 종료 [Space]", "", "영주 차례를 끝낸다 → 동료 자동 행동 → 적 턴. 남은 행동력은 %d까지 다음 턴으로" % rules.ap_carry_max, _end_lord_turn)
 
 
 func _show_item_menu() -> void:
-	_clear_menu("아이템 — 파티 공용 · 행동력 %d" % _logic.rules.ap_item)
+	_clear_menu("아이템 — 영주만 · 행동력 %d" % _logic.rules.ap_item)
 	for item in _logic.items:
 		var count: int = _logic.item_counts[item]
 		_add_button("%s ×%d" % [item.display_name, count], _logic.item_block_reason(_actor, item), item.description,
@@ -182,7 +301,7 @@ func _show_item_menu() -> void:
 
 
 func _choose_skill(skill: SkillData) -> void:
-	if skill.target == BattleTypes.Target.ENEMY_ALL or skill.target == BattleTypes.Target.SELF:
+	if skill.target == BattleTypes.Target.ENEMY_ALL or skill.target == BattleTypes.Target.SELF or skill.target == BattleTypes.Target.ALLY_ALL:
 		_logic.use_skill(_actor, skill)
 		_after_player_action()
 		return
@@ -196,18 +315,9 @@ func _choose_defend() -> void:
 	_after_player_action()
 
 
-## 반격은 이번 턴의 남은 행동을 모두 포기하므로 한 번 더 묻는다
-func _confirm_counter() -> void:
-	var lost: String = " (남은 행동력 %d은 사라지고 이월되지 않습니다)" % _actor.ap
-	_clear_menu("%s 반격 자세를 잡으면 이번 턴에는 더 행동할 수 없습니다%s. 하시겠습니까?" % [
-		BattleTypes.josa(_actor.get_display_name(), "이", "가"), lost])
-	_add_button("반격 자세 잡기", "", "", _choose_counter)
-	_add_button("취소", "", "", _show_main_menu)
-
-
-func _choose_counter() -> void:
-	_logic.counter_stance(_actor)
-	_after_player_action()
+func _choose_focus() -> void:
+	_pending = Pending.FOCUS
+	_ask_target("집중 공격: 이번 턴 동료가 먼저 노릴 적을 고르세요", _logic.foes_of(_actor))
 
 
 func _choose_item(item: ItemData) -> void:
@@ -259,7 +369,79 @@ func _on_slot_pressed(view: SlotView) -> void:
 			_logic.swap(_actor, view.slot)
 		Pending.SUBDUE:
 			_logic.subdue(_actor, view.unit)
+		Pending.FOCUS:
+			_logic.set_focus(view.unit)
+			_show_main_menu()
+			return
+		Pending.STANCE:
+			return
 	_after_player_action()
+
+
+## 적 칸 오른쪽 클릭 = 집중 공격 (영주 차례에만)
+func _on_focus_requested(view: SlotView) -> void:
+	if _phase == Phase.LORD and _pending == Pending.NONE and _logic.focus_block_reason() == "" and view.unit.is_active():
+		_logic.set_focus(view.unit)
+		_show_main_menu()
+
+
+## 동료 칸 클릭 = 성향 바꾸기 (전투 중 무료, battle.md 0장). 영주 차례에만
+func _on_slot_inspected(view: SlotView) -> void:
+	var unit: BattleUnit = view.unit
+	if unit == null or unit.team != BattleUnit.Team.PLAYER or unit.data.is_lord:
+		return
+	if _phase != Phase.LORD or _pending != Pending.NONE:
+		return
+	_pending = Pending.STANCE
+	var lines: PackedStringArray = ["%s — 성향 (지금 %s). 스킬:" % [unit.get_display_name(), BattleTypes.STANCE_NAMES[unit.stance]]]
+	for skill in unit.get_skills():
+		lines.append("  · %s" % _companion_skill_text(unit, skill))
+	if _logic.has_counter(unit):
+		lines.append("  · 반격 (패시브): 적 턴에 처음 맞으면 기본 공격으로 되받아침")
+	_clear_menu("\n".join(lines))
+	var tips: Dictionary = {
+		BattleTypes.Stance.AGGRESSIVE: "HP가 가장 적은 적 · 피해 스킬 먼저 · 방어 안 함",
+		BattleTypes.Stance.BALANCED: "영주를 노리는 적 → 앞줄 · 스킬 칸 순서",
+		BattleTypes.Stance.PROTECT: "영주를 치려는 적 · 수호·회복·도발 먼저 · HP 40% 이하면 방어",
+	}
+	for stance: BattleTypes.Stance in tips:
+		var label: String = BattleTypes.STANCE_NAMES[stance] + (" ✓" if stance == unit.stance else "")
+		_add_button(label, "", tips[stance], _set_stance.bind(unit, stance))
+	_add_button("◂ 뒤로", "", "", _show_main_menu)
+
+
+func _set_stance(unit: BattleUnit, stance: BattleTypes.Stance) -> void:
+	unit.stance = stance
+	if GameState.run != null:
+		GameState.run.set_stance(unit.data.id, stance)
+	_add_log("%s 성향: %s" % [unit.get_display_name(), BattleTypes.STANCE_NAMES[stance]])
+	_refresh()
+	_show_main_menu()
+
+
+## 동료 스킬 한 줄: 이름 · 대기 · 켜지는 조건 (controls.md 2장 툴팁)
+func _companion_skill_text(unit: BattleUnit, skill: SkillData) -> String:
+	var wait: int = unit.cooldowns.get(skill, 0)
+	var state: String = "쓸 수 있음" if wait <= 0 else "대기 %d" % wait
+	return "%s (대기 %d라운드 · %s · %s) — %s" % [skill.display_name, _logic.skill_cooldown(skill),
+		condition_text(skill), state, skill.description]
+
+
+## 켜지는 조건을 읽을 수 있는 말로
+static func condition_text(skill: SkillData) -> String:
+	match skill.ai_condition:
+		BattleTypes.AiCondition.ALLY_HP_BELOW:
+			return "아군 HP %s%% 이하" % skill.ai_value
+		BattleTypes.AiCondition.LORD_HP_BELOW:
+			return "영주 HP %s%% 이하" % skill.ai_value
+		BattleTypes.AiCondition.ENEMY_COUNT_FROM:
+			return "적 %s명 이상" % skill.ai_value
+		BattleTypes.AiCondition.ENEMY_HP_BELOW:
+			return "HP %s%% 이하인 적" % skill.ai_value
+		BattleTypes.AiCondition.TARGET_HAS:
+			var status: int = BattleTypes.STATUS_IDS.get(skill.ai_value, -1)
+			return "%s 걸린 적" % BattleTypes.STATUS_NAMES.get(status, skill.ai_value)
+	return "언제나"
 
 
 func _show_result() -> void:
@@ -268,6 +450,9 @@ func _show_result() -> void:
 	match _logic.get_result():
 		BattleLogic.Result.VICTORY:
 			_turn_label.text = "승리!"
+			var reason: String = _logic.get_win_reason()
+			if reason != "":
+				lines.append("이긴 이유: " + reason)
 			lines.append("전리품: 피 %d, 금화 %d · 경험치 %d (참가자 전원)" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), _logic.get_reward_exp()])
 			var loot: PackedStringArray = _logic.get_reward_items()
 			if not loot.is_empty():
@@ -301,6 +486,9 @@ func _show_result() -> void:
 ## 런: 이기거나 도망치면 다음 전투(또는 귀환 보상), 지면 이 밤 처음(자동 저장)으로
 func _show_run_result(lines: PackedStringArray) -> void:
 	var run: RunState = GameState.run
+	if GameState.hunters_battle:
+		_show_hunters_result(lines)
+		return
 	if _logic.get_result() == BattleLogic.Result.DEFEAT:
 		_clear_menu("\n".join(lines))
 		if GameState.territory_battle:  # 영지 사건 전투에서 영주가 쓰러짐 → 마지막 저장 (C-017)
@@ -309,13 +497,17 @@ func _show_run_result(lines: PackedStringArray) -> void:
 			_add_button("마지막 저장으로", "", "영지 수동 저장 · 밤 출발 자동 저장 중 마지막", func() -> void:
 				if GameState.load_run():
 					get_tree().change_scene_to_file(GameState.run_scene()))
+		elif GameState.night_map != null:  # 밤 지도 (C-049): 영주 사망 = 마지막 새벽
+			_add_button("마지막 새벽으로", "", "귀환한 새벽 자동 저장으로 돌아간다 (없으면 이 밤 출발)", func() -> void:
+				if GameState.load_last_dawn():
+					get_tree().change_scene_to_file(GameState.run_scene()))
 		else:
 			_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
 		_add_button("메뉴로", "", "", _go_to_select)
 		return
 	run.record_battle(_logic, encounter)
 	for unit_id: String in run.last_level_ups:
-		lines.append("레벨 업! %s Lv%d (HP·MP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
+		lines.append("레벨 업! %s Lv%d (HP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
 	if GameState.territory_battle:  # 영지 사건 전투 (C-017): 영지로 돌아감 (낮 시계는 전투 동안 멈춰 있었음)
 		GameState.territory_battle = false
 		GameState.field_encounter = null
@@ -329,27 +521,57 @@ func _show_run_result(lines: PackedStringArray) -> void:
 	if GameState.field_encounter != null:
 		# 필드로 돌아간다: 이긴 무리는 사라지고 시간이 흐른다
 		if encounter.ambush:
-			lines.append("등 뒤에서 덮쳤다. 비겁하지만 효과적이었다.")
-		GameState.field.add_battle_loot(_logic)
-		GameState.field.resolve_battle(_logic.get_result())
+			lines.append("그림자 속에서 덮쳤다. 비겁하지만 효과적이었다.")
+		if GameState.night_map != null:  # 밤 지도 (C-049): 핀 진행 → 중단 저장
+			GameState.night_map.add_battle_loot(_logic)
+			GameState.night_map.resolve_battle(_logic.get_result())
+			GameState.save_suspend()
+		else:
+			GameState.field.add_battle_loot(_logic)
+			GameState.field.resolve_battle(_logic.get_result())
 		GameState.field_encounter = null
 		_clear_menu("
 ".join(lines))
-		_add_button("필드로 ▶", "", "", _back_to_field)
+		_add_button("지도로 ▶" if GameState.night_map != null else "필드로 ▶", "", "", _back_to_field)
 		return
 	if run.is_night_over():
 		lines.append("이번 밤 전투 끝 — 성으로 귀환한다. (모은 피 %d)" % run.blood)
 		_clear_menu("\n".join(lines))
 		_add_button("귀환 ▶ 보상 고르기", "", "", _go_to_reward)
 	else:
-		lines.append("HP·MP는 다음 전투로 이어진다.")
+		lines.append("HP는 다음 전투로 이어진다.")
 		_clear_menu("\n".join(lines))
 		_add_button("다음 전투 ▶", "", run.current_encounter().title, _reload)
 	_add_button("메뉴로", "", "진행은 밤 출발 때 자동 저장된다", _go_to_select)
 
 
+## 사냥꾼의 밤 웨이브 (C-050): 이기면 다음 웨이브 (HP 이어짐), 지거나 3웨이브를 다 막으면 결과 → 새벽.
+## 영주가 쓰러져도 게임 오버가 아님 (관으로 도망 = 그 웨이브 패배)
+func _show_hunters_result(lines: PackedStringArray) -> void:
+	var run: RunState = GameState.run
+	var result: BattleLogic.Result = _logic.get_result()
+	if result == BattleLogic.Result.DEFEAT:
+		lines = PackedStringArray(["영주님이 관으로 몸을 피했습니다. 사냥꾼들이 문을 두드립니다… (사냥꾼의 밤엔 게임 오버가 아님)"])
+	else:
+		run.record_battle(_logic, encounter)
+	GameState.field_encounter = null
+	if run.hunters_battle_done(result):
+		lines.append("다음 웨이브가 몰려온다! HP는 이어진다.")
+		GameState.save_run()
+		_clear_menu("\n".join(lines))
+		_add_button("%d웨이브 ▶" % (int(run.hunters.wave) + 1), "", "", func() -> void:
+			GameState.field_encounter = run.hunters_encounter()
+			get_tree().reload_current_scene())
+		return
+	GameState.hunters_battle = false
+	lines.append_array(run.finish_hunters())
+	GameState.save_dawn()
+	_clear_menu("\n".join(lines))
+	_add_button("새벽으로 ▶", "", "남은 밤은 빨리 감기 (밤 근무 영지민은 그대로)", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+
+
 func _back_to_field() -> void:
-	get_tree().change_scene_to_file(GameState.FIELD_SCENE)
+	get_tree().change_scene_to_file(GameState.field_scene())
 
 
 func _reload() -> void:
@@ -383,14 +605,17 @@ func _refresh() -> void:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.intent_text = ""
 		view.threat_count = 0
+		view.ally_info = ""
+		view.focused = unit != null and unit == _logic.focus_target
 		if unit != null:
 			if unit.team == BattleUnit.Team.ENEMY:
 				view.intent_text = _logic.get_intent_text(unit)
 			else:
 				view.threat_count = _logic.get_threat_count(unit)
+				view.ally_info = _ally_info(unit)
 		view.show_unit(unit, unit != null and unit == _logic.current)
 	_refresh_enemy_order()
-	if _actor != null and _actor == _logic.current and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:
+	if _actor != null and _phase == Phase.LORD and _actor.team == BattleUnit.Team.PLAYER and _pending == Pending.NONE:
 		_prompt_label.text = "%s — %s" % [_actor.get_display_name(), _resource_text(_actor)]
 
 
@@ -447,12 +672,22 @@ func _add_button(text: String, block_reason: String, tooltip: String, on_press: 
 
 
 func _cost_text(skill: SkillData) -> String:
-	var parts: PackedStringArray = ["행동 %d" % skill.ap_cost]
-	match skill.cost_type:
-		BattleTypes.Cost.MP:
-			parts.append("MP %d" % skill.cost)
-		BattleTypes.Cost.HP_PCT:
-			parts.append("HP %d (최대 %d%%)" % [_logic.hp_cost(_actor, skill), skill.cost])
+	var text: String = "%d" % skill.ap_cost
+	if skill.cost_type == BattleTypes.Cost.HP_PCT:
+		text += " · HP %d" % _logic.hp_cost(_actor, skill)
+	return text
+
+
+## 동료 칸 아래 한 줄: 성향 · 반격 · 스킬 대기
+func _ally_info(unit: BattleUnit) -> String:
+	if unit.data.is_lord:
+		return "[자동]" if GameState.battle_auto else ""
+	var parts: PackedStringArray = [BattleTypes.STANCE_NAMES[unit.stance]]
+	if _logic.has_counter(unit):
+		parts.append("반격")
+	for skill in unit.get_skills():
+		var wait: int = unit.cooldowns.get(skill, 0)
+		parts.append("%s%s" % [skill.display_name, "" if wait <= 0 else " %d" % wait])
 	return " · ".join(parts)
 
 
@@ -463,8 +698,6 @@ func _resource_text(unit: BattleUnit) -> String:
 		var thirst: float = _logic.thirst_bonus(unit)
 		if thirst > 0.0:
 			text += " · 갈증 공격력 +%d%%" % roundi(thirst * 100)
-	elif unit.data.max_mp > 0:
-		text += " · MP %d/%d" % [unit.mp, unit.data.max_mp]
 	return text
 
 
@@ -499,6 +732,21 @@ func _build_ui() -> void:
 	_turn_label.add_theme_font_size_override("font_size", 22)
 	_turn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_turn_label)
+	# [자동] 버튼은 모든 전투 화면 구석에 늘 있다 (battle.md 0장). 키 A, 속도 V
+	_speed_button = Button.new()
+	_speed_button.text = "속도 %d배" % GameState.battle_speed
+	_speed_button.tooltip_text = "동료 · 적 행동 속도 1 · 2 · 4배 [V]"
+	_speed_button.focus_mode = Control.FOCUS_NONE
+	_speed_button.pressed.connect(_cycle_speed)
+	top.add_child(_speed_button)
+	_auto_button = Button.new()
+	_auto_button.toggle_mode = true
+	_auto_button.focus_mode = Control.FOCUS_NONE
+	_auto_button.custom_minimum_size = Vector2(110, 0)
+	_auto_button.tooltip_text = "켜면 영주도 AI가 조종 (「갈증 유지」: HP 50~70%를 지키며 스킬). 다음 전투에도 이어짐 [A]"
+	_auto_button.pressed.connect(_toggle_auto)
+	top.add_child(_auto_button)
+	_set_auto(GameState.battle_auto)
 
 	_order_box = HBoxContainer.new()
 	_order_box.add_theme_constant_override("separation", 12)
@@ -554,6 +802,8 @@ func _make_column(team: BattleUnit.Team, slots: Array, title: String) -> VBoxCon
 	for slot: int in slots:
 		var view := SlotView.new(team, slot)
 		view.pressed.connect(_on_slot_pressed)
+		view.inspected.connect(_on_slot_inspected)
+		view.focus_requested.connect(_on_focus_requested)
 		column.add_child(view)
 		_slot_views.append(view)
 	return column

@@ -21,3 +21,6 @@ desktop.ini
 
 # Claude Code 개인 설정
 .claude/settings.local.json
+
+# 컴퓨터마다 다른 MCP 설정 (예시는 .mcp.json.example)
+.mcp.json

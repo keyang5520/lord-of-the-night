@@ -123,6 +123,7 @@ func _after_pick(text: String) -> void:
 
 
 func _go_territory() -> void:
+	GameState.save_dawn()  # 귀환한 새벽 자동 저장 (field.md 6장): 밤에 쓰러지면 여기로
 	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
@@ -167,11 +168,10 @@ func _refresh_party() -> void:
 
 func _card_text(card: SkillData) -> String:
 	var cost: String = "행동 %d" % card.ap_cost
-	match card.cost_type:
-		BattleTypes.Cost.MP:
-			cost += " · MP %d" % card.cost
-		BattleTypes.Cost.HP_PCT:
-			cost += " · HP %d%%" % card.cost
+	if card.cost_type == BattleTypes.Cost.HP_PCT:
+		cost += " · HP %d%%" % card.cost
+	if card.cooldown > 0:
+		cost += " · 대기 %d" % card.cooldown
 	return "[%s] %s  (%s)\n%s" % [GRADE_NAMES.get(card.grade, "?"), card.display_name, cost, card.description]
 
 

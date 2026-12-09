@@ -62,10 +62,10 @@ func take_lines() -> Array[String]:
 
 # ── 뱀파이어 식사 (resources.md 2-3) ──────────────────
 
-## 하루 피: 영주 3 + 혈족 5 × n + 구울 1 × n
+## 하루 피: 영주 (단계별 3 · 5 · 10) + 혈족 5 × n + 구울 1 × n
 func meal_cost(kin_count: int) -> int:
 	var r: TerritoryRules = _rules()
-	return r.meal_lord + r.meal_kin * kin_count + ghoul_meal(_book().ghouls.size())
+	return _terr().lord_meal() + r.meal_kin * kin_count + ghoul_meal(_book().ghouls.size())
 
 
 ## 구울 n명 식사 피 (구울 우리가 있으면 0.5씩, 올림, C-011)
@@ -79,9 +79,10 @@ func vampire_meal(kin_count: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var result: Dictionary = {"lord_fed": false, "kin_fed": 0, "ghouls_fed": 0, "eaten": 0}
-	if t.blood >= r.meal_lord:
-		t.blood -= r.meal_lord
-		result.eaten += r.meal_lord
+	var lord_cost: int = t.lord_meal()
+	if t.blood >= lord_cost:
+		t.blood -= lord_cost
+		result.eaten += lord_cost
 		result.lord_fed = true
 	for i in kin_count:
 		if t.blood >= r.meal_kin:
@@ -179,9 +180,10 @@ func prisoner_action(id: int, action: String) -> String:
 			intel += r.interrogation_intel if has_part("interrogation_room") else 1
 			text = "%s가 숲의 비밀 하나를 불었습니다. 다음 밤 지도에 표시됩니다. 피를 조금 덜 뽑아 주겠다고 했지요. 약속은 지켰습니다. 조금." % p.name
 		"donate":
-			t.gain("blood", r.prisoner_donate_blood)
+			var donated: int = r.prisoner_donate_blood_by_stage[clampi(t.stage - 1, 0, r.prisoner_donate_blood_by_stage.size() - 1)]
+			t.gain("blood", donated)
 			p.health -= r.prisoner_donate_health
-			text = "%s에게서 피 %d를 짜냈습니다. (건강 %d)" % [p.name, r.prisoner_donate_blood, maxi(p.health, 0)]
+			text = "%s에게서 피 %d를 짜냈습니다. (건강 %d)" % [p.name, donated, maxi(p.health, 0)]
 			if p.health <= 0:
 				prisoners.erase(p)
 				_book().add_fear_all(1)

@@ -7,7 +7,6 @@ enum Team { PLAYER, ENEMY }
 var data: UnitData
 var team: Team
 var hp: int
-var mp: int
 ## 0~2 앞줄, 3~4 뒷줄. 쓰러지거나 제압되면 -1
 var slot: int
 
@@ -31,16 +30,18 @@ var defending: bool = false
 var defended_this_turn: bool = false
 ## 다음 내 턴 시작까지 받는 피해 -N% (피의 갑옷). 방어와 곱으로 겹친다
 var damage_cut: int = 0
-## 반격 자세: 다음 내 턴 시작까지, 처음 때린 적에게 기본 공격 1번
-var countering: bool = false
+## 반격 패시브 (battle.md 4장, C-045): 이번 적 턴에 이미 되받아쳤는가. 내 턴 시작에 풀림
+var counter_used: bool = false
+## 동료 성향 (battle.md 0장). 영주·적은 쓰지 않음
+var stance: BattleTypes.Stance = BattleTypes.Stance.BALANCED
+## 차례가 끝난 뒤 받은 행동력 + (핀치가 영주에게): 다음 내 턴 시작에 더한다
+var ap_next_bonus: int = 0
 ## 남은 회피 횟수: 다음 공격 1번 무효 (effects.md evade, 쓸 때까지 남음, 겹치지 않음)
 var evade_charges: int = 0
 ## 이번 턴에 행동력 +를 받은 양 (한 캐릭터당 턴당 +1까지)
 var ap_up_this_turn: int = 0
 ## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
 var covering: BattleUnit = null
-## 비틀거림: 약점에 맞아 방어·피의 갑옷이 풀렸다 (표시용, 다음 내 턴 시작에 지움)
-var staggered: bool = false
 ## 지속형 상태: Status → 남은 턴 수
 var statuses: Dictionary = {}
 ## 크기가 있는 상태의 값: Status → N (취약 25 → +25%, 방어 깨기 3 → 방어력 -3)
@@ -52,7 +53,6 @@ func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
 	team = p_team
 	slot = p_slot
 	hp = p_data.max_hp
-	mp = p_data.max_mp
 
 
 ## 같은 적이 여럿이면 " A", " B"
@@ -128,12 +128,6 @@ func heal(amount: int) -> int:
 	return hp - before
 
 
-func restore_mp(amount: int) -> int:
-	var before: int = mp
-	mp = mini(mp + amount, data.max_mp)
-	return mp - before
-
-
 func hp_ratio() -> float:
 	return float(hp) / data.max_hp
 
@@ -144,10 +138,9 @@ func leave_field() -> void:
 	ap = 0
 	defending = false
 	damage_cut = 0
-	countering = false
+	counter_used = false
 	evade_charges = 0
 	covering = null
-	staggered = false
 	statuses.clear()
 	intent.clear()
 	status_values.clear()

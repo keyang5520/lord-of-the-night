@@ -5,13 +5,13 @@
 
 [sub_resource type="Resource" id="Resource_hcwwq"]
 script = ExtResource("1_g0nbu")
-effect = 15
+effect = 14
 value = 2
 param = "no_cap"
 
 [sub_resource type="Resource" id="Resource_unmfu"]
 script = ExtResource("1_g0nbu")
-effect = 14
+effect = 13
 value = 1
 turns = 1
 param = "self"
@@ -24,8 +24,7 @@ description = "아군 1명 → 이번 턴 행동력 +2 (턴당 제한 없음) �
 owner = "buffer"
 grade = 1
 kind = 2
-cost_type = 1
-cost = 5
+cooldown = 2
 target = 2
 reach = 2
 element = 0

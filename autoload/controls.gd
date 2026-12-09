@@ -16,6 +16,9 @@ const DEFAULTS: Dictionary = {
 	"ability_3": [KEY_3],
 	"open_map": [KEY_M],
 	"open_menu": [KEY_ESCAPE, KEY_TAB],
+	# 밤 지도 (controls.md 1장, C-049): R 귀환 · 핀 정보 (마우스는 올리기 / 오른쪽 클릭)
+	"map_return": [KEY_R],
+	"map_pin_info": ["mouse:2"],
 	# 영지 낮 시간 (controls.md 1-1). Tab은 메뉴라 배속은 F
 	"time_pause": [KEY_SPACE],
 	"time_speed": [KEY_F],
@@ -36,6 +39,20 @@ const DEFAULTS: Dictionary = {
 	"tab_companions": [KEY_6],
 	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
 	"storage_overlay": [KEY_TAB],
+	# 전투 (controls.md 2장, C-045: 영주만 조종). 도망(Shift+Esc)은 메뉴 버튼으로만
+	"battle_attack": [KEY_Q],
+	"battle_defend": [KEY_D],
+	"battle_skill_1": [KEY_1],
+	"battle_skill_2": [KEY_2],
+	"battle_skill_3": [KEY_3],
+	"battle_skill_4": [KEY_4],
+	"battle_item": [KEY_I],
+	"battle_swap": [KEY_S],
+	"battle_subdue": [KEY_C],
+	"battle_focus": [KEY_F],
+	"battle_auto": [KEY_A],
+	"battle_speed": [KEY_V],
+	"battle_end_turn": [KEY_SPACE],
 }
 
 

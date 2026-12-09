@@ -29,6 +29,8 @@ extends Resource
 @export var night_encounters: PackedStringArray = []
 ## 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
 @export var boss_nights: PackedInt32Array = []
+## 의심과 상관없이 사냥꾼이 오는 날 (줄거리 강제 사냥꾼의 밤, C-050 — 가장 센 판). 스토리 날짜가 정해지면 숫자만 바꿈
+@export var forced_hunter_days: PackedInt32Array = [25]
 ## 캐릭터마다 스킬 카드 습득 칸 (skill-cards.md 7장: 3칸 시작)
 @export var card_slots: int = 3
 ## 귀환 보상: 묶음 수, 묶음 안 카드 수 (rewards.md 3장)

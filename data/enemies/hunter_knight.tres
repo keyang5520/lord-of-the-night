@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_xbpbr"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_dim4b"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_mx6t1"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_x2mr8"]
+
+[resource]
+script = ExtResource("4_x2mr8")
+id = "hunter_knight"
+display_name = "사냥꾼 기사"
+color = Color(0.85, 0.85, 0.95, 1)
+max_hp = 240
+attack = 22
+defense = 4
+gear_options = PackedStringArray()
+humanoid = true
+basic_attack = ExtResource("1_xbpbr")
+weaknesses = Array[int]([4])
+passives = Array[ExtResource("2_dim4b")]([ExtResource("3_mx6t1")])
+ai = 4
+tier = 1
+faction = "hunter"
+region = "territory"
+reward_blood = 15
+reward_gold = 20
+reward_exp = 25
+reward_items = PackedStringArray("은 조각 2")

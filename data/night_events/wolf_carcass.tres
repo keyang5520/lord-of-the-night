@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_hac2q"]
+
+[resource]
+script = ExtResource("1_hac2q")
+id = "wolf_carcass"
+display_name = "늑대 시체"
+text = "갓 죽은 늑대가 쓰러져 있습니다. 아직 따뜻합니다."
+choices = Array[Dictionary]([{
+"effects": {
+"blood": 3,
+"loyalty": -2
+},
+"minutes": 10,
+"text": "피를 짜낸다"
+}, {
+"effects": {},
+"minutes": 0,
+"text": "지나간다"
+}])

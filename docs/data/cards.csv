@@ -20,7 +20,7 @@ guild_board,의뢰 중개소,day,rare,trade,동료,의뢰 게시판 하루 +1개
 blood_tax,피의 세금,day,unique,blood|fear,세금,주민 10명마다 하루 피 1. 공포 +5,true,
 waking_lord,깨어 있는 영주,day,unique,night,건설,매일 건설 1개 즉시 완료. 동료 파견 칸 +1,false,관에서 1시간 덜 잠
 sharp_fangs,날카로운 송곳니,night,common,blood,영주,영주 흡혈량 +10%,true,피의 권능 시작 카드
-moonlit_steps,달빛 걸음,night,common,night,밤·필드,필드 이동 속도 +10%,true,
+moonlit_steps,달빛 걸음,night,common,night,밤·필드,핀 사이 이동 시간 −10%,true,
 bloodied_cloak,피 묻은 망토,night,common,blood,영주,피의 갑옷 피해 감소 +5%p,false,
 cold_gaze,차가운 눈빛,night,common,fear,영주,전투 시작 시 영주를 노리는 적 1명 약화 1턴,false,
 hungry_night,굶주린 밤,night,common,blood,영주,그날 밤 첫 전투 영주 공격력 +15%,false,

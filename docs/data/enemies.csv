@@ -9,3 +9,6 @@ sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,2,fire,,pack_hu
 ash_fang,잿빛 송곳니,boss,beast,black_forest,front,1050,24,4,3,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 8일 보름 늑대 굴
 starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,2,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴
 empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,2,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치
+vigilante,자경단,normal,hunter,territory,front,100,13,1,2,dark,bandit_slash,,,front,true,2,2,8,,사냥꾼의 밤 1웨이브: 횃불 든 마을 사람 (C-050)
+crossbowman,석궁병,normal,hunter,territory,back,110,17,0,2,dark,bandit_aimed_shot,silver_axe,,lord_first,true,2,3,10,,사냥꾼의 밤: 은 화살 — 영주를 맞히면 은 속성 (C-050)
+hunter_knight,사냥꾼 기사,elite,hunter,territory,front,240,22,4,2,dark,,silver_axe,,lord_first,true,15,20,25,은 조각 2,사냥꾼의 밤 3웨이브 정예: 영주 먼저 · 제압하면 포로 (몸값 150) (C-050)

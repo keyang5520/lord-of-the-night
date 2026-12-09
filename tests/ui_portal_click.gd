@@ -124,7 +124,7 @@ func _run() -> void:
 	_check(_all_text(scene._portal_box).contains("영주") and not _all_text(scene._portal_box).contains("볼크"), "첫 밤은 영주 혼자")
 	await _key(KEY_ENTER)
 	await _frames(10)
-	_check(current_scene.scene_file_path == gs.FIELD_SCENE and gs.run.current_day() == 3 and not gs.run.prologue, "→ 3일 밤 필드 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.run.current_day() == 3 and not gs.run.prologue, "→ 3일 밤 지도 (%s)" % current_scene.scene_file_path)
 
 	# 새 런: 조용한 날 → 첫 사냥 해 질 녘 → 쉬기 → 다음 낮 (프롤로그가 아닌 낮)
 	OpeningCutscene.skip_next = true  # 컷씬은 ui_territory_click에서 봄
@@ -167,7 +167,7 @@ func _run() -> void:
 	var night_before: int = gs.run.night_index
 	await _key(KEY_ENTER)
 	await _frames(10)
-	_check(current_scene.scene_file_path == gs.FIELD_SCENE, "예 → 필드 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, "예 → 밤 지도 (%s)" % current_scene.scene_file_path)
 	_check(gs.run.night_index == night_before + 1 and gs.field_region_chosen and gs.has_save(), "다음 밤 · 지역 고름 · 자동 저장")
 
 	gs.delete_save()

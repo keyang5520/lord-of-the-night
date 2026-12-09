@@ -1,7 +1,7 @@
 class_name ItemData
 extends Resource
 ## 아이템 하나 (items.md): 소모품·재료·강화 재료·귀중품. data/items/*.tres는 tools/csv_to_tres.gd가 docs/data/items.csv에서 만든다.
-## 전투에서 쓸 수 있는 건 battle_ready인 소모품뿐 (heal/heal_hp_pct/mp_restore). 나머지 효과는 필드·영지 구현 때.
+## 전투에서 쓸 수 있는 건 battle_ready인 소모품뿐 (heal/heal_hp_pct). 나머지 효과는 필드·영지 구현 때.
 
 enum Kind { CONSUMABLE, MATERIAL, UPGRADE, VALUABLE }
 
@@ -24,7 +24,6 @@ enum Kind { CONSUMABLE, MATERIAL, UPGRADE, VALUABLE }
 @export var heal: int = 0
 ## 최대 HP의 N% 회복 (피 주머니)
 @export var heal_hp_pct: int = 0
-@export var mp_restore: int = 0
 ## 쓰는 사람 자신에게만 (피 주머니 등)
 @export var self_only: bool = false
 ## 영주만 쓸 수 있음

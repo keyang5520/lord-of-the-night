@@ -9,12 +9,19 @@ const ENCOUNTER_DIR: String = "res://data/encounters/"
 ## 새 게임 = 필드 런. 전투만 런(고정 전투 10개)은 빠른 확인용
 const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
 const RUN_PLAN: String = "res://data/run/stage1_run.tres"
+## 걷는 필드 (C-049로 꺼 둠, 코드만 남김) · 밤 지도 (C-049). 어느 쪽인지는 field_scene() — rules.tres의 use_night_map
 const FIELD_SCENE: String = "res://scenes/field/field.tscn"
+const NIGHT_MAP_SCENE: String = "res://scenes/field/night_map.tscn"
+const FIELD_RULES: String = "res://data/field/rules.tres"
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const TERRITORY_SCENE: String = "res://scenes/territory/territory.tscn"
 ## 해 질 녘 준비 (screens.md ①): 지역·파티 확인 → 출발(자동 저장) 또는 쉬기
 const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
 const SAVE_PATH: String = "user://save.json"
+## 밤 지도: 핀 하나를 끝낼 때마다 중단 저장 (field-play.md 8장). 귀환하거나 쓰러지면 지움
+const SUSPEND_PATH: String = "user://suspend.json"
+## 귀환한 새벽 자동 저장의 사본: 밤에 영주가 쓰러지면 여기로 (마지막 새벽, C-049)
+const DAWN_PATH: String = "user://dawn.json"
 
 ## 테스트 전투 메뉴에서 고른 전투 (런이 아닐 때). 전투 씬이 시작할 때 읽는다.
 var selected_encounter: EncounterData = null
@@ -22,12 +29,19 @@ var selected_encounter: EncounterData = null
 var run: RunState = null
 ## 필드 모드: 지금 밤의 필드 (전투에 갔다 와도 그대로 이어짐)
 var field: FieldLogic = null
+## 밤 지도 모드: 지금 밤 (전투에 갔다 와도 그대로 이어짐, C-049)
+var night_map: NightMapLogic = null
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
 ## 영지 사건 전투 (C-017): field_encounter를 영지에서 만들었으면 true → 전투가 끝나면 영지로
 var territory_battle: bool = false
+## 사냥꾼의 밤 웨이브 전투 (C-050): 끝나면 다음 웨이브 또는 새벽으로
+var hunters_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
 var field_region_chosen: bool = false
+## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
+var battle_auto: bool = false
+var battle_speed: int = 1
 
 # ── 런 ────────────────────────────────────────────────
 
@@ -37,8 +51,18 @@ func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 	run.start()
 	selected_encounter = null
 	field = null
+	night_map = null
 	field_encounter = null
+	for path in [SUSPEND_PATH, DAWN_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 	save_run()
+
+
+## 밤 화면: 밤 지도 (C-049) 또는 꺼 둔 걷는 필드
+func field_scene() -> String:
+	var rules: FieldRules = load(FIELD_RULES)
+	return NIGHT_MAP_SCENE if rules.use_night_map else FIELD_SCENE
 
 
 ## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
@@ -47,14 +71,20 @@ func run_scene() -> String:
 		return TERRITORY_SCENE  # 0일 낮부터
 	if run != null and run.is_field() and run.night_done and run.picks_left == 0:
 		return TERRITORY_SCENE  # 쉬기 뒤 저장 → 새벽 영지에서 이어하기
-	return FIELD_SCENE if run != null and run.is_field() else BATTLE_SCENE
+	if run != null and bool(run.hunters.get("active", false)):  # 사냥꾼의 밤 도중 (C-050): 지금 웨이브부터
+		field_encounter = run.hunters_encounter()
+		hunters_battle = true
+		return BATTLE_SCENE
+	return field_scene() if run != null and run.is_field() else BATTLE_SCENE
 
 
-## 저장 파일에서 이어하기. 파일이 없거나 깨졌으면 false
-func load_run() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+## 저장 파일에서 이어하기. 밤 지도 중단 저장이 있으면 그 핀에서. 파일이 없거나 깨졌으면 false
+func load_run(path: String = "") -> bool:
+	if path == "":
+		path = SUSPEND_PATH if FileAccess.file_exists(SUSPEND_PATH) else SAVE_PATH
+	if not FileAccess.file_exists(path):
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary or int(parsed.get("version", 0)) != RunState.SAVE_VERSION:
 		return false
 	var plan_path: String = parsed.get("plan", RUN_PLAN)
@@ -64,16 +94,57 @@ func load_run() -> bool:
 	run.rng.randomize()
 	selected_encounter = null
 	field = null
+	night_map = null
 	field_encounter = null
+	if parsed.has("night_map"):
+		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
+		night_map.witch = run.witch
+		night_map.rng.randomize()
+		field_region_chosen = true
+	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장)
+		clear_suspend()
 	return true
 
 
-## 해 질 녘 출발: 지역을 정하고 자동 저장 → 필드 (해 질 녘 준비 「출발」 · 영지 포탈 「예」 공통, screens.md ①⑱)
+## 밤에 영주가 쓰러짐 (햇빛 · 전투): 마지막 새벽으로 (없으면 마지막 저장 = 이 밤 출발). 중단 저장은 지움
+func load_last_dawn() -> bool:
+	clear_suspend()
+	return load_run(DAWN_PATH if FileAccess.file_exists(DAWN_PATH) else SAVE_PATH)
+
+
+## 핀 하나를 끝낼 때마다 (field-play.md 8장): 런 + 지금 밤 지도
+func save_suspend() -> void:
+	if run == null or night_map == null:
+		return
+	var data: Dictionary = run.to_dict()
+	data["plan"] = run.plan.resource_path
+	data["night_map"] = night_map.to_dict()
+	var file := FileAccess.open(SUSPEND_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data, "\t"))
+
+
+func clear_suspend() -> void:
+	if FileAccess.file_exists(SUSPEND_PATH):
+		DirAccess.remove_absolute(SUSPEND_PATH)
+
+
+## 귀환한 새벽 자동 저장 (field.md 6장) + 사본 (밤에 쓰러지면 여기로)
+func save_dawn() -> void:
+	clear_suspend()
+	save_run()
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(SAVE_PATH, DAWN_PATH)
+
+
+## 해 질 녘 출발: 지역을 정하고 자동 저장 → 밤 (해 질 녘 준비 「출발」 · 영지 포탈 「예」 공통, screens.md ①⑱)
 func depart_to_field(region_id: String) -> void:
 	run.region = region_id
 	field_region_chosen = true
+	night_map = null
+	clear_suspend()
 	save_run()
-	get_tree().change_scene_to_file(FIELD_SCENE)
+	get_tree().change_scene_to_file(field_scene())
 
 ## 밤 출발 시 자동 저장. 이 밤에 지면 여기로 돌아온다 (영주 사망 = 마지막 저장으로)
 func save_run() -> void:
@@ -100,6 +171,7 @@ func delete_save() -> void:
 func end_run() -> void:
 	run = null
 	field = null
+	night_map = null
 	field_encounter = null
 
 

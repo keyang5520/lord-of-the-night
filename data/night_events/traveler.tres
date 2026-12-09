@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_e8o01"]
+
+[resource]
+script = ExtResource("1_e8o01")
+id = "traveler"
+display_name = "나그네"
+stage = 0
+weight = 0
+condition = "traveler"
+text = "길가 모닥불 옆에 여행자 한 명이 졸고 있습니다."
+choices = Array[Dictionary]([{
+"effects": {
+"blood": Array[int]([15, 25, 40]),
+"report": "어젯밤 여행자 한 분이 길을 잃으셨다고 합니다.",
+"suspicion": 8
+},
+"minutes": 10,
+"text": "피를 마신다"
+}, {
+"effects": {
+"blood": Array[int]([5, 8, 12]),
+"lord_hp_pct": -5,
+"suspicion": 2
+},
+"minutes": 10,
+"text": "매혹해 조금만"
+}, {
+"effects": {},
+"minutes": 0,
+"text": "지나간다"
+}])

@@ -47,6 +47,49 @@ extends Resource
 ## 박쥐 탑 순간 이동 (field.md 2장)
 @export var tower_minutes: int = 30
 
+@export_group("밤 지도 (C-049, field-play.md)")
+## 걷는 필드 대신 밤 지도를 쓴다 (걷기 장면은 코드만 남김)
+@export var use_night_map: bool = true
+## 핀으로 날아가는 연출 (초). C-049: 1.5초 고정
+@export var move_anim_seconds: float = 1.5
+## 보름 밤 +N분 (해 질 녘이 그만큼 이름) · 그믐 밤 −N분 (해 질 녘이 늦음)
+@export var full_moon_extra_minutes: int = 120
+@export var new_moon_cut_minutes: int = 120
+## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 쓸어버리기 · 피 냄새 (전투는 minutes_battle, 박쥐 탑은 tower_minutes)
+@export var gather_minutes: int = 20
+@export var sweep_minutes: int = 10
+@export var scent_map_minutes: int = 10
+## 보통 밤 핀 수 (최소~최대) · 보름 (보스 말고) · 그믐
+@export var pins_min: int = 4
+@export var pins_max: int = 5
+@export var pins_full_moon: int = 3
+@export var pins_new_moon: int = 3
+## 같은 종류 핀 최대 수
+@export var same_kind_max: int = 2
+## 나그네: N일 밤부터 밤마다 이 확률로 1명
+@export var traveler_from_day: int = 4
+@export var traveler_chance: float = 0.5
+## 안개 핀 수 (최소~최대)
+@export var fog_min: int = 1
+@export var fog_max: int = 2
+## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
+@export var favored_weight: int = 4
+## 영주 지도 능력 횟수 (밤마다): 박쥐 변신 · 어둠 걸음 · 피 냄새. HP 비용은 dark_walk_hp_pct
+@export var bat_uses: int = 2
+@export var dark_uses: int = 2
+@export var scent_uses: int = 1
+## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
+@export var gather_options: String = "wood:12|herb:4|iron:4"
+## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반. 그믐이면 × new_moon_treasure_scale (C-004 임시)
+@export var treasure_gold_min: int = 30
+@export var treasure_gold_max: int = 60
+@export var treasure_item: String = "whetstone"
+@export var new_moon_treasure_scale: float = 1.5
+## 도적 야영지 「더 털기」 금고 금화 (C-004 임시)
+@export var bandit_vault_gold: int = 40
+## 교회 야영지와 싸우면 다음 날 의심 +N
+@export var church_suspicion: int = 3
+
 @export_group("이동")
 ## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
 ## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로

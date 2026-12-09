@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_3ma4m"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_pjwlq"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_btwe1"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_v3h6p"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="5_kvc85"]
+
+[resource]
+script = ExtResource("4_v3h6p")
+id = "crossbowman"
+display_name = "석궁병"
+color = Color(0.55, 0.55, 0.6, 1)
+max_hp = 110
+attack = 17
+gear_options = PackedStringArray()
+humanoid = true
+basic_attack = ExtResource("1_3ma4m")
+skills = Array[ExtResource("2_pjwlq")]([ExtResource("5_kvc85")])
+weaknesses = Array[int]([4])
+passives = Array[ExtResource("2_pjwlq")]([ExtResource("3_btwe1")])
+ai = 4
+faction = "hunter"
+region = "territory"
+reward_blood = 2
+reward_gold = 3
+reward_exp = 10
+reward_items = PackedStringArray()

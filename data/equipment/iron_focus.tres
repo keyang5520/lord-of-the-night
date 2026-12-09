@@ -9,7 +9,6 @@ display_name = "철 마법 도구"
 group = "magic"
 tier = 1
 attack = 3
-mp = 10
 source = "smithy"
 cost_gold = 40
 cost_materials = {

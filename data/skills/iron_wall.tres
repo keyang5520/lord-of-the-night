@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_vm08j"]
 script = ExtResource("1_ya6i8")
-effect = 17
+effect = 16
 value = 3
 turns = 2
 
@@ -17,8 +17,7 @@ description = "→ 방어력 +3 2턴"
 owner = "warrior"
 grade = 2
 ap_cost = 2
-cost_type = 1
-cost = 15
+cooldown = 2
 target = 4
 reach = 2
 element = 0

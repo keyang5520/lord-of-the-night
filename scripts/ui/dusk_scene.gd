@@ -8,6 +8,8 @@ const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 var _run: RunState
 var _region: String = ""
 var _box: VBoxContainer
+## 사냥꾼의 밤 준비 (C-050): barrier · donation · hide → 고름
+var _prep: Dictionary = {}
 
 
 func _ready() -> void:
@@ -25,6 +27,36 @@ func _depart() -> void:
 	GameState.depart_to_field(_region)
 
 
+## 사냥꾼의 밤 (C-050): 세바스 한 줄 · 준비 3개 (여러 개 가능)
+func _hunters_panel() -> void:
+	var r: TerritoryRules = _run._territory_rules()
+	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (제국 사냥꾼 선발대 — 가장 센 판)" if _run.hunters_forced() else ""), 16, Color(1.0, 0.45, 0.4))
+	_label("사냥꾼의 밤: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
+	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
+		["donation", "교회에 헌금 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
+		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"]]
+	for option: Array in options:
+		var key: String = option[0]
+		var check := CheckBox.new()
+		check.name = "Prep_" + key
+		var block: String = _run.hunters_prep_block(key)
+		check.text = String(option[1]) + ("  (%s)" % block if block != "" else "")
+		check.disabled = block != ""
+		check.button_pressed = bool(_prep.get(key, false)) and block == ""
+		check.toggled.connect(func(on: bool) -> void: _prep[key] = on)
+		_box.add_child(check)
+
+
+## [성을 지킨다]: 준비 비용 → 자동 저장 → 1웨이브 전투
+func _defend() -> void:
+	_run.start_hunters(_prep)
+	GameState.field_encounter = _run.hunters_encounter()
+	GameState.hunters_battle = true
+	GameState.field_region_chosen = false
+	GameState.save_run()
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+
+
 ## 쉬기: 밤을 건너뛰고 새벽 영지로 (하루는 지나감)
 func _rest() -> void:
 	_run.rest_night()
@@ -37,7 +69,11 @@ func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
 	_label("%d일 해 질 녘" % _run.current_day(), 24, Color(1.0, 0.75, 0.45))
-	_label("해가 지고 있다. 오늘 밤 어디로 갈지, 아니면 관 속에서 쉴지 정하자.", 14, Color(1, 1, 1, 0.7))
+	var hunters: bool = _run.hunters_due()
+	if hunters:
+		_hunters_panel()
+	else:
+		_label("해가 지고 있다. 오늘 밤 어디로 갈지, 아니면 관 속에서 쉴지 정하자.", 14, Color(1, 1, 1, 0.7))
 
 	_label("오늘 밤 갈 곳", 18, Color.WHITE)
 	var regions := HFlowContainer.new()
@@ -61,7 +97,7 @@ func _refresh() -> void:
 		var data: UnitData = unit.at_level(level)
 		var text: String = "%s Lv%d · HP %d · 공격 %d · 방어 %d" % [unit.display_name, level, data.max_hp, data.attack, data.defense]
 		if not unit.is_lord:
-			text += " · MP %d · 피로 %d · 충성 %d" % [data.max_mp, _run.fatigue.get(unit.id, 0), _run.loyalty.get(unit.id, unit.start_loyalty)]
+			text += " · 피로 %d · 충성 %d" % [_run.fatigue.get(unit.id, 0), _run.loyalty.get(unit.id, unit.start_loyalty)]
 			var fatigue: int = _run.fatigue.get(unit.id, 0)
 			if fatigue >= 60:
 				text += "  (많이 지침 — 쉬기를 고려)"
@@ -84,10 +120,12 @@ func _refresh() -> void:
 			row.add_child(face)
 			row.add_child(label)
 			_box.add_child(row)
-	_label("HP·MP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
+		if not unit.is_lord:
+			_stance_button(unit.id)
+	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
-		var hungry: bool = _run.territory.blood < _run._territory_rules().meal_lord
+		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
 		_label("해 질 녘 식사: 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
 			" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
 			" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
@@ -104,6 +142,25 @@ func _refresh() -> void:
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
+	if hunters:  # 사냥꾼의 밤: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
+		var defend := Button.new()
+		defend.name = "Defend"
+		defend.text = "성을 지킨다 ▶ (영주 집 앞 3웨이브)"
+		defend.custom_minimum_size = Vector2(280, 48)
+		defend.pressed.connect(_defend)
+		buttons.add_child(defend)
+		var away := Button.new()
+		away.name = "HuntAnyway"
+		away.text = "사냥을 나간다 (영지 무방비)"
+		away.tooltip_text = "사냥은 평소대로. 귀환하면 0웨이브 결과: 건물 2채 전소 · 영지민 10%% 떠남 · 공포 +10 · 다음 밤 영주 최대 HP −%d%%" % _run._territory_rules().hunters_zero_lord_hp_pct
+		away.custom_minimum_size = Vector2(240, 48)
+		away.disabled = _region == ""
+		away.pressed.connect(func() -> void:
+			_run.skip_hunters()
+			_depart())
+		buttons.add_child(away)
+		_box.add_child(buttons)
+		return
 	var go := Button.new()
 	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _run.current_day()
 	go.custom_minimum_size = Vector2(240, 48)
@@ -117,6 +174,21 @@ func _refresh() -> void:
 	rest.pressed.connect(_rest)
 	buttons.add_child(rest)
 	_box.add_child(buttons)
+
+
+## 동료 전투 성향 (battle.md 0장): 누를 때마다 공격 → 균형 → 보호. 전투 중에도 동료 칸을 눌러 바꿀 수 있다
+func _stance_button(unit_id: String) -> void:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.tooltip_text = "공격: HP가 가장 적은 적 · 피해 스킬 먼저\n균형: 영주를 노리는 적 → 앞줄\n보호: 영주를 치려는 적 · 수호·회복 먼저 · HP 40% 이하면 방어"
+	var refresh: Callable = func() -> void:
+		button.text = "    성향: %s ▸" % BattleTypes.STANCE_NAMES[_run.stance_of(unit_id)]
+	refresh.call()
+	button.pressed.connect(func() -> void:
+		_run.set_stance(unit_id, ((_run.stance_of(unit_id) + 1) % 3) as BattleTypes.Stance)
+		refresh.call())
+	_box.add_child(button)
 
 
 func _label(text: String, font_size: int, color: Color) -> void:

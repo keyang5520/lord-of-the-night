@@ -16,7 +16,6 @@ enum Slot { WEAPON, ARMOR, ACCESSORY }
 @export var attack: int = 0
 @export var hp: int = 0
 @export var defense: int = 0
-@export var mp: int = 0
 ## 특수 옵션 id (bleed_target_damage_10 …)
 @export var option: String = ""
 ## 얻는 곳: smithy(제작) / chest / boss

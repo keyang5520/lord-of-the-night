@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면이 런 모드에서 오류 없이 열리는지만 보는 연기 테스트 (클릭은 못 함).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_run_ui.gd
-## 흐름: 메뉴 → 필드(1일 밤) → 숲길 수풀에서 조우 → 전투 화면 → 필드로 → 귀환 → 보상 화면, 그리고 전투만 런
+## 흐름: 메뉴 → 1~3일 낮 → 3일 밤 지도 → 숲길 핀 전투 → 지도로 → 귀환 → 보상 화면, 그리고 전투만 런
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
 
@@ -41,30 +41,27 @@ func _run() -> void:
 	print("해 질 녘 화면: ", current_scene.name, " ", game_state.run.current_day(), "일, 지역 ", current_scene._region)
 	current_scene._depart()
 	await _frames(10)
-	var field: FieldLogic = game_state.field
-	print("필드 열림: ", game_state.run.progress_text(), " ", field.clock_text(), " 보이는 적 ", field.enemies.size(), "무리")
+	var night: NightMapLogic = game_state.night_map
+	print("밤 지도 열림: ", current_scene.name, " ", game_state.run.progress_text(), " ", night.clock_text(), " 핀 ", night.pins.keys())
 
-	# 숲길 북쪽 수풀(30, 35~36)을 오가며 조우 → 전투 화면으로
-	field.player = Vector2i(30, 36)
-	var steps: int = 0
-	while not field.is_waiting_battle() and steps < 200:
-		field.try_move(Vector2i(0, -1) if field.player.y == 36 else Vector2i(0, 1))
-		steps += 1
-	await create_timer(1.0).timeout
+	# 숲길 A 핀 → 싸운다 → 전투 화면 (C-049)
+	night.move_to("path_a")
+	night.act("fight")
+	await create_timer(0.8).timeout
 	await _frames(10)
-	print("전투 화면: ", current_scene.name, " (수풀 %d칸째) 적 " % steps, game_state.field_encounter.enemies if game_state.field_encounter else "?")
+	print("전투 화면: ", current_scene.name, " 적 ", game_state.field_encounter.enemies if game_state.field_encounter else "?")
 
-	# 전투를 이긴 것으로 치고 필드로
+	# 전투를 이긴 것으로 치고 지도로
 	game_state.run.record_battle(BattleLogic.from_encounter(game_state.field_encounter, game_state.run), game_state.field_encounter)
-	field.resolve_battle(BattleLogic.Result.VICTORY)
+	night.resolve_battle(BattleLogic.Result.VICTORY)
 	game_state.field_encounter = null
-	change_scene_to_file(game_state.FIELD_SCENE)
+	change_scene_to_file(game_state.field_scene())
 	await _frames(10)
-	print("필드로 돌아옴: ", field.clock_text())
+	print("지도로 돌아옴: ", night.clock_text())
 
-	# 성 입구에서 귀환 → 보상 화면
-	field.player = Vector2i(30, 51)
-	field.interact()
+	# 귀환 → 보상 화면
+	night.go_home()
+	current_scene._after_action()
 	await create_timer(1.5).timeout
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)

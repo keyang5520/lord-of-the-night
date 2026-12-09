@@ -6,7 +6,7 @@
 script = ExtResource("1_vc06l")
 id = "wolf_bait"
 display_name = "늑대 미끼"
-description = "다음 풀숲 조우를 늑대 무리로 (가죽·고기 사냥용). 마녀의 집 (C-016)"
+description = "1막 뒤로 (밤 지도에선 안 씀). 마녀의 집 (C-016)"
 use_in = PackedStringArray("field")
 effect = "wolf_bait"
 price = 15

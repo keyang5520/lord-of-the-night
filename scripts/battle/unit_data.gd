@@ -7,7 +7,6 @@ extends Resource
 @export var display_name: String = ""
 @export var color: Color = Color.GRAY
 @export var max_hp: int = 10
-@export var max_mp: int = 0
 @export var attack: int = 1
 @export var defense: int = 0
 ## 직업 id (companions.csv의 job: warrior, archer …). 영주·적은 빈 값
@@ -28,7 +27,6 @@ extends Resource
 @export var hp_per_level: int = 0
 @export var atk_per_level: int = 0
 @export var def_per_level: float = 0.0
-@export var mp_per_level: int = 0
 ## 한 턴에 쓸 수 있는 행동력
 @export var max_ap: int = 2
 ## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버
@@ -71,8 +69,6 @@ func at_level(new_level: int) -> UnitData:
 	copy.max_hp = max_hp + hp_per_level * gained
 	copy.attack = attack + atk_per_level * gained
 	copy.defense = defense + floori(def_per_level * gained + 0.0001)
-	if max_mp > 0:
-		copy.max_mp = max_mp + mp_per_level * gained
 	var list: Array[SkillData] = []
 	for skill in skills:
 		list.append(skill.upgraded_for(copy.level))

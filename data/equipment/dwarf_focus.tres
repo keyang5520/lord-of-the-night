@@ -9,10 +9,8 @@ display_name = "드워프강 마법 도구"
 group = "magic"
 tier = 3
 attack = 10
-mp = 30
 source = "smithy"
 cost_gold = 160
 cost_materials = {
-"frost_crystal": 1,
 "iron": 5
 }

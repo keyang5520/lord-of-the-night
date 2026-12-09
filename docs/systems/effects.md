@@ -1,13 +1,27 @@
-# 효과 사전 (v0.2 · 2026-12-03 확정)
+# 효과 사전 (v0.3 · 2026-12-09 C-045: 반자동 전투에서 쓰는 부품 정리)
 
-> 기획 가이드 B9. 스킬 카드 200장과 밤 카드를 **정해진 부품의 조합**으로만 만들기 위한 목록이에요.
+> 기획 가이드 B9. 스킬과 칙령 카드를 **정해진 부품의 조합**으로만 만들기 위한 목록이에요.
 > 부품만 코드로 구현하면 카드는 CSV 한 줄로 늘릴 수 있어요. 새 부품이 필요하면 **이 문서에 먼저 추가**하고 카드를 만들어요.
+
+## 0. 1막에서 쓰는 부품 (2026-12-09 C-045)
+
+반자동 전투라 화면에서 읽을 수 있는 수만 남겨요.
+
+| 묶음 | 쓰는 것 |
+| --- | --- |
+| 아이콘 상태 · 나쁜 것 (4) | bleed 출혈 · stun 기절 · weaken 약화 · charm 매혹 |
+| 아이콘 상태 · 버프 · 디버프 (4) | atk_up 공격↑ · def_up 방어↑ · vulnerable 취약 · taunt 도발 |
+| 스킬 고유 효과 (아이콘 없이 설명에만) | cover 수호 · damage_cut 피해 감소 · evade 회피 · ap_up 행동력 주기 · ap_down 행동력 - · armor_break 방어 깨기 · cleanse 정화 · regen 재생 |
+| 반격 | `counter_plus`는 볼크 · 가렛 · 루의 **반격 패시브**를 강화하는 부품 (`battle.md` 4장) |
+| 비용 | 영주 HP% · 동료 **대기 라운드** (`cooldown`) · 핀치 금화 |
+| 속성 | physical · silver · fire · dark |
+| 동료 AI 조건 (`ai_condition`) | 4장 이름: always · ally_hp_below · lord_hp_below · enemy_count_from · enemy_hp_below · target_has (값은 `ai_value`) |
 
 ## 1. 카드 = 틀 + 부품
 
 **액티브 스킬** = 틀(대상 · 행동계수 · 비용 · 배율 · 속성 · 쓸 수 있는 줄) + **효과 최대 2개**
 **패시브 스킬** = **발동 조건 1개** + 효과 1~2개 (+ 횟수 제한)
-**밤 카드** = 발동 조건 + 효과 (전투 효과 또는 밤·필드 효과)
+**칙령 카드** = 발동 조건 + 효과 (전투 효과 또는 밤·필드 효과)
 
 예시
 
@@ -59,8 +73,6 @@
 | id | 효과 | 기본 지속 | 비고 |
 | --- | --- | --- | --- |
 | bleed | 출혈: 턴마다 최대 HP 5% 피해 | 3턴 | 기존 |
-| burn | 화상: 턴마다 최대 HP 4% + 받는 회복 -50% | 3턴 | 기존 |
-| poison | 독: 턴마다 **건 사람 공격력의 50%** 피해 | 4턴 | 새로. 연금술사 몫. HP%가 아니라 보스에게 덜 셈 |
 | stun | 기절: 행동 불가 | 1턴 | 기존. 보스는 행동력 -1로 대체 |
 | charm | 매혹: 상대편으로 행동 | 1턴 | 기존. 보스 불가 |
 | weaken | 약화: 공격력 -25% | 2턴 | 기존 |
@@ -79,10 +91,8 @@
 | cover | 수호: 지정 아군 대신 피해를 받음 | 다음 내 턴까지 | 기존 |
 | taunt | 도발: 적이 이 캐릭터만 노림 | 1턴 | 새로. 전사 몫 |
 | evade | 회피: 다음 공격 1번 무효 | 1번 | 기존 EVADE |
-| counter | 반격 자세를 걸어줌 (행동 없이). 반격 자체는 기본 행동 (`battle.md` 4장) | 다음 내 턴까지 | 새로. 반격 강화는 아래 `counter_plus` |
 | counter_plus | 반격 강화: 반격 횟수 +1 / 반격 배율 +N / 반격에 효과 추가 | 카드에 적음 | 새로. 근접 직업 패시브용 |
 | cleanse | 정화: 나쁜 상태 모두 해제 | 즉시 | |
-| mp_up | MP N 회복 | 즉시 | 동료 전용 |
 
 ### 3-5. 위치 (2)
 
@@ -91,18 +101,18 @@
 | swap_ally | 아군 1명과 자리 바꾸기 (행동계수 없이) |
 | pull | 적 뒷줄 1명을 앞줄로 끌어냄 (앞줄 빈칸이 있을 때) |
 
-### 3-6. 밤·필드 효과 (밤 카드 전용, 6)
+### 3-6. 밤·필드 효과 (칙령 카드 전용, 6)
 
 | id | 효과 |
 | --- | --- |
 | night_time | 밤 시간 +N분 / 행동 시간 -N% |
-| move_speed | 필드 이동 속도 +N% |
-| encounter_rate | 랜덤 구역 조우 확률 ±N% |
+| move_speed | 밤 지도 핀 사이 이동 시간 −N% (C-049) |
+| map_ability | 영주 지도 능력 횟수 +N (박쥐 변신 · 어둠 걸음 · 피 냄새 중 지정, C-049) |
 | loot_up | 피·금화·자재 등 전리품 +N% (자원 지정) |
 | exp_up | 경험치 +N% |
 | dawn_guard | 06시 이후 햇빛 피해 없음 N분 / 새벽 손실 -N% |
 
-## 4. 발동 조건 (패시브·밤 카드, 14)
+## 4. 발동 조건 (패시브·칙령 카드 14 + 동료 AI 4)
 
 | id | 언제 |
 | --- | --- |
@@ -118,8 +128,12 @@
 | hp_below | 내 HP가 N% 이하일 때 (갈증과 같은 방식) |
 | target_has | 대상이 특정 상태일 때 (예: 출혈 걸린 적) |
 | in_row | 앞줄/뒷줄에 있을 때 |
-| party_has | 파티에 특정 직업·줄 구성이 있을 때 (밤 카드 파티 규칙용) |
+| party_has | 파티에 특정 직업·줄 구성이 있을 때 (칙령 카드 파티 규칙용) |
 | round_from | N라운드부터 |
+| ally_hp_below | 아군(영주 포함) 중 HP가 N% 이하인 사람이 있을 때 (동료 AI용, C-045) |
+| lord_hp_below | 영주 HP가 N% 이하일 때 (동료 AI용, C-045) |
+| enemy_count_from | 살아 있는 적이 N명 이상일 때 (동료 AI용, C-045) |
+| enemy_hp_below | HP가 N% 이하인 적이 있을 때 (그 적을 대상으로, 동료 AI용, C-045) |
 
 **횟수 제한** (선택): 없음 / 턴당 1회 / 전투당 1회
 
@@ -150,7 +164,13 @@ effect2, value2, chance2, turns2, note
 ```
 
 - 코드의 `BattleTypes.Effect` 12개 중 11개는 이 사전에 그대로 있어요 (KILL_BLOOD는 효과가 아니라 전리품 규칙이라 빠짐).
-- 새로 구현할 부품: poison, vulnerable, armor_break, ap_down, ap_up, atk_up, def_up, taunt, counter, cleanse, mp_up, revive, multi_hit, pierce, execute, swap_ally, pull + 대상 5개 + 발동 조건 13개.
+- 새로 구현할 부품: vulnerable, armor_break, ap_down, ap_up, atk_up, def_up, taunt, cleanse, revive, multi_hit, pierce, execute, swap_ally, pull + 대상 5개 + 발동 조건 13개.
+
+**반자동 전투 열 (2026-12-09)** — `cost` 다음에 둬요.
+- `cooldown`: 동료 스킬 대기 라운드 1~3 (영주 · 적은 0). 적의 「N턴마다」는 지금처럼 `cooldown` 부품.
+- `ai_condition` · `ai_value`: 동료 AI가 쓰는 조건 (4장, 예: `lord_hp_below`, `60` · `target_has`, `bleed`). 비우면 `always`.
+- `cost_type`: `hp_pct`(영주) · `none`. 핀치 금화 비용(`gold`)은 그 스킬을 만들 때 추가.
+- `element`: `physical` · `silver` · `fire` · `dark` (`units.csv` `element_weak`도 같은 4개, 영주는 `silver|fire`).
 
 **구현 현황 (2026-12-03)**
 
@@ -158,12 +178,12 @@ effect2, value2, chance2, turns2, note
 | --- | --- | --- |
 | 피해 | damage(배율), multi_hit, pierce | execute |
 | 회복 | heal, drain, kill_heal | revive |
-| 적에게 | bleed, burn, stun, charm, weaken, vulnerable, armor_break, ap_down | poison |
-| 아군에게 | atk_up, def_up, ap_up, damage_cut, cover, taunt, evade, regen | counter, counter_plus, cleanse, mp_up |
+| 적에게 | bleed, stun, charm, weaken, vulnerable, armor_break, ap_down | — |
+| 아군에게 | atk_up, def_up, ap_up, damage_cut, cover, taunt, evade, regen | counter_plus, cleanse |
 | 위치 | — | swap_ally, pull |
 | 적 전용 (6-1) | summon, cooldown, flee_self, immune, element, phase(`enemies.csv` 열) | surrender |
 | 대상 (2장) | enemy_one, enemy_all, ally_one, ally_all, self | enemy_front, enemy_back, enemy_random_n, ally_lowest |
-| 발동 조건 (4장) | 전부 읽음. 전투에서 동작: always, party_has, hp_below, in_row, target_has, on_attack, battle_start, turn_start, round_from (적 패시브) | 아군 패시브 카드 연결, on_kill·on_hit 등 이벤트형 |
+| 발동 조건 (4장) | 전부 읽음. 전투에서 동작: always, party_has, hp_below, in_row, target_has, on_attack, battle_start, turn_start, round_from (적 패시브). 동료 AI 조건 always · ally_hp_below · lord_hp_below · enemy_count_from · enemy_hp_below · target_has | 아군 패시브 카드 연결, on_kill·on_hit 등 이벤트형 |
 
 **CSV 쓰는 법 (구현하며 정한 것)**
 - 칸을 비우면: `chanceN` 100%, `turnsN`은 3장 표의 **기본 지속** (취약 2턴, 도발 1턴 …).
@@ -212,6 +232,6 @@ effect2, value2, chance2, turns2, note
 ## 7. 확정 (2026-12-03)
 
 - 카드 1장에 효과 최대 2개.
-- 새 부품 독·취약·방어 깨기·행동력 감소·도발·반격 추가.
+- 새 부품 취약·방어 깨기·행동력 감소·도발·반격 강화 추가.
 - 보스는 기절 대신 행동력 -1.
-- 반격은 **전사·버서커·수인**의 기본 행동 (`battle.md` 4장). 원거리로 맞아도 반격. 카드는 반격을 강화하거나(counter_plus) 다른 캐릭터에게 걸어줘요(counter).
+- 반격은 **볼크 · 가렛 · 루의 패시브** (`battle.md` 4장). 원거리로 맞아도 반격. 스킬은 반격을 강화해요(counter_plus).

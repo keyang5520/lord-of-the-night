@@ -1,12 +1,19 @@
 class_name SecretLogic
 extends RefCounted
 ## 정체와 의심 · 제국 감찰 (residents.md 10장, day-events.md 8장, day-play.md 12장, C-020). TerritoryLogic이 들고 있고, 화면을 모른다.
-## 의심 값은 TerritoryLogic.suspicion (영지 하나 0~100). 100이 되면 「공공연한 비밀」 (되돌릴 수 없음) → 의심 칸 · 의심 사건이 사라짐.
+## 의심 값은 TerritoryLogic.suspicion (영지 하나 0~100). 100이 되면 (C-050):
+##   8일 전엔 처음 한 번 「공공연한 비밀」 영지민 회의 → 60, 게이지 이름이 「소문」. 그 뒤 8일 전엔 99에서 멈춤
+##   8일부터는 그날 밤이 **사냥꾼의 밤** (hunters_tonight). 진 뒤 3일은 99에서 멈춤
 
 const TABLE_PATH: String = "res://data/territory/secret.tres"
 
-## 100에 닿음 → 공공연한 비밀
+## 공공연한 비밀 회의를 했음 → 게이지 이름 「소문」 (게이지는 계속)
 var open_secret: bool = false
+## 오늘 밤 사냥꾼이 옴 (의심 100, 8일부터) · 이 날까지는 안 옴 (진 뒤 쉬는 날) · 지금까지 온 횟수 · 예고를 한 날
+var hunters_tonight: bool = false
+var hunters_rest_until: int = 0
+var hunters_count: int = 0
+var hunters_warned_day: int = -1
 ## 우물을 처음 지음 (의심 −5 한 번)
 var well_done: bool = false
 ## 영주의 동상 의심 −10을 받았나 (C-044, 한 번만)
@@ -47,14 +54,22 @@ func _say(line: String) -> void:
 
 # ── 의심 ──────────────────────────────────────────────
 
-## 의심 더하기 (빼기는 음수). 공공연한 비밀이 된 뒤엔 무시. 100에 닿으면 영지민 회의 → 공공연한 비밀
+## 의심 더하기 (빼기는 음수). 100에 닿으면 (C-050): 8일 전 처음이면 공공연한 비밀 → 60, 8일부터는 사냥꾼의 밤 예약,
+## 그 밖 (8일 전 두 번째 · 진 뒤 쉬는 날)은 99에서 멈춤. 사냥꾼이 오기로 한 밤엔 100 그대로
 func add(amount: int) -> void:
 	var t: TerritoryLogic = _terr()
-	if open_secret or amount == 0:
+	if amount == 0:
 		return
 	t.suspicion = clampi(t.suspicion + amount, 0, 100)
-	if t.suspicion >= 100:
+	if t.suspicion < 100 or hunters_tonight:
+		return
+	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
+		hunters_tonight = true
+		_say("세바스: 주인님, 성문 밖에 횃불이 보입니다. 오늘 밤 손님이 많겠습니다. (사냥꾼의 밤)")
+	elif not open_secret and t.day < t.rules.hunters_from_day:
 		_become_open()
+	else:
+		t.suspicion = 99
 
 
 func _become_open() -> void:
@@ -65,6 +80,22 @@ func _become_open() -> void:
 	var book: ResidentBook = _terr().book
 	for p in book.people:
 		book.add_log(p, table.open_secret_log)
+	_terr().suspicion = _terr().rules.open_secret_reset
+
+
+## 게이지 이름: 공공연한 비밀 회의 전 「의심」, 뒤 「소문」 (C-050)
+func gauge_name() -> String:
+	return "소문" if open_secret else "의심"
+
+
+## 사냥꾼의 밤이 끝남 (HuntersLogic.apply_result): 의심 · 쉬는 날 · 횟수
+func hunters_done(held_all: bool, suspicion_after: int) -> void:
+	var t: TerritoryLogic = _terr()
+	hunters_tonight = false
+	hunters_count += 1
+	t.suspicion = suspicion_after
+	if not held_all:
+		hunters_rest_until = t.day + t.rules.hunters_rest_days
 
 
 ## 의심 단계: 0 = 0~29 · 1 = 30~59 · 2 = 60~99
@@ -93,15 +124,10 @@ func rumor_line() -> String:
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
-	if open_secret:
-		return
 	var near: int = near_castle_count()
 	var before: int = t.suspicion
 	add(near * r.suspicion_near_castle - r.suspicion_decay)
-	if open_secret:
-		report.append("의심 100 — 이제 공공연한 비밀입니다.")
-		return
-	report.append("의심 %d (%+d: 성 가까이 사는 영지민 %d명 · 하루가 지나 −%d)" % [t.suspicion, t.suspicion - before, near, r.suspicion_decay])
+	report.append("%s %d (%+d: 성 가까이 사는 영지민 %d명 · 하루가 지나 −%d)" % [gauge_name(), t.suspicion, t.suspicion - before, near, r.suspicion_decay])
 	var lines: PackedStringArray = table.rumors[stage()] if stage() < table.rumors.size() else PackedStringArray()
 	if not lines.is_empty() and not t.book.people.is_empty():
 		var line: String = lines[t.rng.randi_range(0, lines.size() - 1)]
@@ -113,8 +139,6 @@ func daily(report: Array[String]) -> void:
 func on_built(b: Dictionary, report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
-	if open_secret:
-		return
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	if b.id == "well" and not well_done:
 		well_done = true
@@ -168,8 +192,10 @@ func morning(lines: Array[String]) -> void:
 		lines.append(table.crowd_line)
 	event = {}
 	event_day = t.day
-	if open_secret:
-		return
+	# 사냥꾼 예고 (C-050): 80 이상이고 사냥꾼이 올 수 있는 날이면 하루 한 번
+	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight:
+		hunters_warned_day = t.day
+		lines.append("세바스: 국경 너머 교회에서 주인님 이야기를 한다더군요. (%s %d — 100이 되면 그날 밤 사냥꾼이 옵니다)" % [gauge_name(), t.suspicion])
 	var id: String = ""
 	if t.first_days and t.day == r.secret_window_day:
 		id = "window"
@@ -296,8 +322,8 @@ func checklist() -> Array[Dictionary]:
 				ok = t.plank >= r.inspection_plank and t.brick >= r.inspection_brick
 				value = "판자 %d / %d · 벽돌 %d / %d" % [t.plank, r.inspection_plank, t.brick, r.inspection_brick]
 			"suspicion":
-				ok = not open_secret and t.suspicion <= r.inspection_suspicion
-				value = "공공연한 비밀" if open_secret else "의심 %d / %d 이하" % [t.suspicion, r.inspection_suspicion]
+				ok = t.suspicion <= r.inspection_suspicion
+				value = "%s %d / %d 이하" % [gauge_name(), t.suspicion, r.inspection_suspicion]
 			"fatigue":
 				ok = book.average_fatigue() < r.inspection_fatigue
 				value = "피로도 평균 %d / %d 미만 (아이 뺌)" % [book.average_fatigue(), r.inspection_fatigue]
@@ -411,12 +437,16 @@ func give_clerk_hint() -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"open_secret": open_secret, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
+	return {"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
 		"last_event": last_event, "clerk_hint": clerk_hint, "inspection": inspection.duplicate(true), "estate_name": estate_name, "crowd_paid": crowd_paid}
 
 
 func load_dict(d: Dictionary) -> void:
 	open_secret = bool(d.get("open_secret", false))
+	hunters_tonight = bool(d.get("hunters_tonight", false))
+	hunters_rest_until = int(d.get("hunters_rest_until", 0))
+	hunters_count = int(d.get("hunters_count", 0))
+	hunters_warned_day = int(d.get("hunters_warned_day", -1))
 	well_done = bool(d.get("well_done", false))
 	statue_done = bool(d.get("statue_done", false))
 	for key in d.get("counted", []):

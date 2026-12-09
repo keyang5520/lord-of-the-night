@@ -676,10 +676,33 @@ func _castle_popup(box: VBoxContainer) -> void:
 		close_popup()
 		scene._open_view("market")
 	_popup_button(box, "장터" + ("" if castle.is_market_day() else " (장날에만)"), market, not castle.is_market_day() or lock != "")
+	_awaken_button(box)
 	_popup_off(box, "라이벌 정보판 (아직 없음)")
 	_popup_off(box, "카드 보관함 (아직 없음)")
-	_popup_off(box, "승급 의식 (아직 없음)", "%s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood])
+	var ritual_block: String = _t.stage_up_block_reason()
+	var ritual: Button = _popup_button(box, "승급 의식 — %s" % _t.stage_up_text(), func() -> void:
+		scene._log(_t.stage_up())
+		close_popup()
+		scene._refresh(), ritual_block != "", ritual_block if ritual_block != "" else "피 · 금화를 쓰고 영지 단계 +1: 피 상한 +100 · 다음 건물 · 영주 식사가 늘어남")
+	ritual.name = "StageUp"
 	_popup_off(box, "저장 (지금은 해 질 녘 출발 때 자동 저장)")
+
+
+## 영주 각성 (C-050): 피 60 → 100 → 150 차례로, 1막 최대 3번
+func _awaken_button(box: VBoxContainer) -> void:
+	var run: RunState = scene._run
+	if run == null:
+		return
+	if run.awaken_cost() == 0:
+		_popup_off(box, "영주 각성 3/3 (다 함)", "최대 HP +20% · 스킬 칸 +1 · 갈증이 더 일찍")
+		return
+	var next: String = RunState.AWAKEN_TEXT[run.awakening]
+	var reason: String = run.awaken_block_reason()
+	var button: Button = _popup_button(box, "영주 각성 %d/3 — 피 %d: %s" % [run.awakening, run.awaken_cost(), next], func() -> void:
+		scene._log(run.awaken())
+		close_popup()
+		scene._refresh(), reason != "", reason if reason != "" else "피를 써서 영주가 강해집니다 (되돌릴 수 없음)")
+	button.name = "Awaken"
 
 
 ## 집사 지침 (day-events.md 1장)
@@ -798,8 +821,8 @@ func _refresh_states() -> void:
 	var values: Dictionary = {"suspicion": _t.suspicion, "fatigue": book.average_fatigue(), "satiety": book.average_satiety()}
 	for key: String in _state_cells:
 		var cell: Dictionary = _state_cells[key]
-		if key == "suspicion":  # 공공연한 비밀이 되면 의심 칸은 사라짐 (residents.md 10장)
-			cell.panel.visible = not _t.secret.open_secret
+		if key == "suspicion":  # 공공연한 비밀 뒤엔 이름이 「소문」 (C-050, 게이지는 계속)
+			cell.title = _t.secret.gauge_name()
 		var v: int = int(values[key])
 		cell.value.text = str(v)
 		var color: Color

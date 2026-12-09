@@ -1,0 +1,12 @@
+{
+  "_주석": "이 파일을 .mcp.json으로 복사해서 쓰세요 (.mcp.json은 컴퓨터마다 달라서 커밋하지 않음). GODOT_PATH에는 내 컴퓨터에 Godot가 설치된 위치(Godot_v4.7.2-stable_win64.exe 파일 경로)를 넣으세요.",
+  "mcpServers": {
+    "godot": {
+      "command": "cmd",
+      "args": ["/c", "npx", "@coding-solo/godot-mcp"],
+      "env": {
+        "GODOT_PATH": "C:/여기에/Godot가/설치된/위치/Godot_v4.7.2-stable_win64.exe"
+      }
+    }
+  }
+}

@@ -1057,7 +1057,7 @@ func _portal_go() -> void:
 		get_tree().change_scene_to_file(MENU_SCENE)
 		return
 	var region: Dictionary = _run.departure_region(_run.current_day())
-	if region.is_empty():  # 갈 곳이 없으면 해 질 녘 준비에서 고르게
+	if region.is_empty() or _run.hunters_due():  # 갈 곳이 없거나 사냥꾼의 밤이면 (C-050) 해 질 녘 준비에서 고르게
 		get_tree().change_scene_to_file(GameState.DUSK_SCENE)
 		return
 	GameState.depart_to_field(region.id)
@@ -1104,6 +1104,8 @@ func _show_dawn_report() -> void:
 		if night.get("dawn_loss", false):
 			lines.append("해가 뜬 뒤에 돌아오셔서 짐의 30%를 잃었습니다. 햇빛은 언제나 세금이 비쌉니다.")
 		for line: String in night.get("prisoners", []):
+			lines.append(line)
+		for line: String in night.get("notes", []):  # 밤 지도 글 이벤트의 새벽 한 줄 (나그네 등, C-049)
 			lines.append(line)
 	for line: String in night.get("joined", []):
 		lines.append(line)
@@ -1842,7 +1844,7 @@ func _workshop_view() -> void:
 		_side.add_child(up)
 		if data.slot == EquipmentData.Slot.WEAPON:
 			var row := HFlowContainer.new()
-			for element in ["fire", "ice", "silver", "dark"]:
+			for element in ["fire", "silver", "dark"]:
 				var why: String = _run.element_block_reason(g, element)
 				var button := Button.new()
 				button.text = "%s%s" % [BattleTypes.element_name(BattleTypes.ELEMENT_IDS[element]), "" if why == "" else " (%s)" % why]

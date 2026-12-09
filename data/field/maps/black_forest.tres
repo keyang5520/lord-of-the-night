@@ -1,0 +1,241 @@
+[gd_resource type="Resource" script_class="NightMapData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_map_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "black_forest"
+display_name = "검은 숲"
+zones = Array[Dictionary]([{
+"encounters": "wolf;wolf|wolf;wolf|wolf",
+"enemy_level": 1,
+"id": "forest_road",
+"name": "숲길"
+}, {
+"encounters": "bandit|bandit_archer;bandit|bandit",
+"enemy_level": 1,
+"id": "bandit_camp",
+"name": "도적 야영지"
+}, {
+"encounters": "bandit|priest",
+"enemy_level": 3,
+"id": "chapel",
+"name": "무너진 예배당"
+}, {
+"encounters": "silver_monk|priest;silver_monk",
+"enemy_level": 5,
+"id": "graveyard",
+"name": "묘지 야영지"
+}, {
+"encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf",
+"enemy_level": 6,
+"id": "wolf_den",
+"name": "늑대 굴"
+}, {
+"encounters": "wolf|wolf",
+"enemy_level": 5,
+"id": "bat_tower",
+"name": "박쥐 탑"
+}])
+sites = Array[Dictionary]([{
+"id": "castle",
+"name": "성 · 입구",
+"pins": "",
+"pos": Vector2(0.5, 0.9),
+"role": "castle",
+"unlock_day": 0,
+"zone": "forest_road"
+}, {
+"id": "path_a",
+"name": "숲길 A",
+"pins": "beast|gather|traveler|event",
+"pos": Vector2(0.36, 0.74),
+"role": "",
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "path_b",
+"name": "숲길 B",
+"pins": "beast|gather|traveler|event",
+"pos": Vector2(0.62, 0.74),
+"role": "",
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "herb_grove",
+"name": "약초 숲",
+"pins": "gather|treasure",
+"pos": Vector2(0.84, 0.68),
+"role": "",
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "crossroads",
+"name": "갈림길",
+"pins": "traveler|event",
+"pos": Vector2(0.42, 0.54),
+"role": "",
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "field_road",
+"name": "들판 가는 길",
+"pins": "traveler|event",
+"pos": Vector2(0.9, 0.46),
+"role": "",
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "bandit_camp",
+"name": "도적 야영지",
+"pins": "bandit",
+"pos": Vector2(0.64, 0.42),
+"role": "",
+"unlock_day": 4,
+"zone": "bandit_camp"
+}, {
+"id": "chapel",
+"name": "무너진 예배당",
+"pins": "ruin|treasure",
+"pos": Vector2(0.14, 0.46),
+"role": "",
+"unlock_day": 5,
+"zone": "chapel"
+}, {
+"id": "graveyard",
+"name": "묘지 야영지",
+"pins": "church|event",
+"pos": Vector2(0.34, 0.28),
+"role": "",
+"unlock_day": 6,
+"zone": "graveyard"
+}, {
+"id": "wolf_den",
+"name": "늑대 굴",
+"pins": "beast|boss",
+"pos": Vector2(0.66, 0.14),
+"role": "",
+"unlock_day": 6,
+"zone": "wolf_den"
+}, {
+"id": "bat_tower",
+"name": "박쥐 탑",
+"pins": "",
+"pos": Vector2(0.14, 0.12),
+"role": "tower",
+"unlock_day": 6,
+"zone": "bat_tower"
+}])
+roads = Array[Dictionary]([{
+"a": "castle",
+"b": "path_a",
+"minutes": 30
+}, {
+"a": "castle",
+"b": "path_b",
+"minutes": 30
+}, {
+"a": "path_a",
+"b": "path_b",
+"minutes": 30
+}, {
+"a": "path_a",
+"b": "crossroads",
+"minutes": 30
+}, {
+"a": "path_b",
+"b": "herb_grove",
+"minutes": 30
+}, {
+"a": "path_b",
+"b": "wolf_den",
+"block": "volk",
+"minutes": 60
+}, {
+"a": "crossroads",
+"b": "bandit_camp",
+"minutes": 60
+}, {
+"a": "crossroads",
+"b": "chapel",
+"minutes": 90
+}, {
+"a": "crossroads",
+"b": "field_road",
+"minutes": 60
+}, {
+"a": "bandit_camp",
+"b": "graveyard",
+"minutes": 60
+}, {
+"a": "chapel",
+"b": "graveyard",
+"minutes": 60
+}, {
+"a": "chapel",
+"b": "bat_tower",
+"minutes": 120
+}, {
+"a": "graveyard",
+"b": "wolf_den",
+"minutes": 90
+}, {
+"a": "wolf_den",
+"b": "bat_tower",
+"minutes": 60
+}, {
+"a": "castle",
+"b": "chapel",
+"bat": true,
+"minutes": 120
+}, {
+"a": "herb_grove",
+"b": "wolf_den",
+"bat": true,
+"minutes": 90
+}])
+bosses = Array[Dictionary]([{
+"group": "wolf|ash_fang|wolf",
+"level": 4,
+"site": "wolf_den"
+}])
+tutorial = {
+3: [{
+"battles": ["wolf"],
+"kind": "beast",
+"level": 1,
+"site": "path_a"
+}, {
+"battles": ["wolf|wolf"],
+"kind": "beast",
+"level": 1,
+"site": "path_b"
+}],
+4: [{
+"battles": ["bandit|wolf", "bandit|wolf"],
+"kind": "bandit",
+"level": 1,
+"site": "bandit_camp"
+}, {
+"kind": "gather",
+"site": "herb_grove"
+}, {
+"event": "lost_person",
+"kind": "event",
+"site": "path_a"
+}],
+5: [{
+"battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
+"enemy_first": [false, true],
+"kind": "ruin",
+"level": 1,
+"site": "chapel"
+}, {
+"kind": "traveler",
+"site": "path_b"
+}, {
+"fog": true,
+"kind": "treasure",
+"site": "herb_grove"
+}]
+}

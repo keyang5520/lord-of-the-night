@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_se11w"]
 script = ExtResource("1_cbmdb")
-effect = 11
+effect = 10
 value = 5
 
 [resource]
@@ -16,10 +16,10 @@ description = "적 전체 어둠 원거리 공격 (배율 0.9) → 쓰러뜨린 
 owner = "lord"
 grade = 2
 ap_cost = 3
-cost_type = 2
+cost_type = 1
 cost = 20
 target = 1
 reach = 1
-element = 6
+element = 4
 power = 0.9
 effects = Array[ExtResource("1_cbmdb")]([SubResource("Resource_se11w")])

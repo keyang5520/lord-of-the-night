@@ -1,7 +1,8 @@
 extends SceneTree
-## 필드 화면 UI 테스트 (기본 창 1152×648): HUD가 화면 안에 있는지, 마우스 클릭으로 걸어가는지.
+## 밤 지도 화면 UI 테스트 (C-049, 기본 창 1152×648): 화면 안에 다 들어오는지, 자리를 누르면 날아가는지,
+## 핀 창 버튼으로 전투 · 글 이벤트, 귀환 버튼, 중단 저장.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_field_click.gd
-## 주의: user://save.json을 새로 만들었다가 지운다.
+## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
 var _failures: int = 0
 
@@ -16,126 +17,110 @@ func _check(cond: bool, label: String) -> void:
 		_failures += 1
 
 
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _click(pos: Vector2) -> void:
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+
+
+func _button(parent: Node, node_name: String) -> Button:
+	for child in parent.get_children():
+		if child is Button and child.name == node_name:
+			return child
+		var found: Button = _button(child, node_name)
+		if found != null:
+			return found
+	return null
+
+
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.prologue = false
-	change_scene_to_file(gs.FIELD_SCENE)
-	for i in 10:
-		await process_frame
-	var field: Node = current_scene
-	print("[필드 화면]")
+	gs.run.recruit("blacksmith")
+	gs.run.recruit("cook")
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	var scene: Control = current_scene
+	print("[밤 지도 화면 · 3일 첫 밤]")
+	_check(scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.night_map != null, "밤 지도가 열림 (걷는 필드는 꺼 둠)")
+	var night: NightMapLogic = gs.night_map
+	_check(night.clock_text() == "22:00" and night.pins.size() == 2, "22:00 · 고정 핀 2개 (숲길 늑대)")
 	var inside: bool = true
-	for child in field.get_node("Hud").get_children():
+	for child in scene.get_children():
 		if child is Control and child.visible and child.size != Vector2.ZERO:
 			var rect := Rect2(child.global_position, child.size)
-			if not Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(rect):
+			if not Rect2(Vector2.ZERO, Vector2(1152, 648)).grow(1).encloses(rect):
 				inside = false
-				print("    화면 밖: ", child.get_class(), " ", rect)
-	_check(inside, "HUD(시계·얻은 것·파티·능력 버튼·안내)가 모두 화면 안")
+				print("    화면 밖: ", child.get_class(), " ", child.name, " ", rect)
+	_check(inside, "시계 · 성까지 · 얻은 것 · 핀 창 · 능력 버튼 · 기록이 모두 화면 안")
+	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
 
-	var before: Vector2i = gs.field.player
-	var start_min: int = gs.field.minutes  # 첫 밤은 22:00 출발 (C-020) → 240분에서 시작
-	var target: Vector2i = before + Vector2i(0, -3)
-	var screen: Vector2 = field.get_viewport().get_canvas_transform() * field._to_screen(target)
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = true
-	e.position = screen
-	e.global_position = screen
-	root.push_input(e)
-	await create_timer(1.5).timeout
-	_check(gs.field.player == target, "땅 클릭 → 그 칸까지 걸어감 (%s → %s)" % [before, gs.field.player])
-	_check(gs.field.minutes - start_min >= 1 and gs.field.minutes - start_min <= 3, "실시간 시계: 1.5초 동안 1~2분 (%d분)" % (gs.field.minutes - start_min))
-	await _test_smooth_walk(gs, field)
+	# 자리 클릭 = 고르기 (정보 + 「여기로 이동」) → 한 번 더 = 1.5초 날아감 → 도착하면 핀 창
+	await _click(scene._site_pos("path_a"))
+	var move_here: Button = _button(scene._pin_box, "MoveHere")
+	_check(scene._fly_to == "" and scene._selected == "path_a" and move_here != null and move_here.text.contains("30분"), "숲길 A 한 번 클릭 → 고르기만 (%s)" % (move_here.text if move_here else "?"))
+	_check(night.minutes == 0, "고르는 동안 시계 멈춤")
+	await _click(scene._site_pos("path_a"))
+	_check(scene._fly_to == "path_a", "한 번 더 클릭 → 날아가기 시작")
+	await create_timer(1.0).timeout
+	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
+	await create_timer(0.8).timeout
+	_check(night.site == "path_a" and night.clock_text() == "22:30", "도착: 숲길 A · 22:30 (이동 30분)")
+	var fight: Button = _button(scene._pin_box, "Pin_fight")
+	_check(fight != null and _button(scene._pin_box, "Pin_leave") != null, "핀 창: 싸운다 · 그냥 지나간다")
+	_check(FileAccess.file_exists(gs.SUSPEND_PATH), "도착하면 중단 저장")
+
+	# 귀환 버튼
+	var home: Button = _button(scene, "Home")
+	_check(home != null and home.text.contains("30분"), "귀환 버튼에 성까지 시간 (%s)" % (home.text if home else "?"))
+
+	# 싸운다 → 전투 화면
+	await _click(fight.get_global_rect().get_center())
+	await create_timer(0.6).timeout
+	await _frames(5)
+	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "싸운다 → 전투 화면 (%s)" % current_scene.scene_file_path)
+	# 이긴 것으로 치고 지도로
+	gs.run.record_battle(BattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	gs.field_encounter = null
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	scene = current_scene
+	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "23:00", "지도로 돌아옴: 핀 끝 · 23:00")
+
+	# 중단 저장에서 이어하기
+	gs.save_suspend()
+	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "path_a" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
+	_check(not FileAccess.file_exists(gs.SUSPEND_PATH), "불러오면 중단 저장은 지워짐 (전투 되돌리기 방지)")
+	change_scene_to_file(gs.run_scene())
+	await _frames(10)
+	scene = current_scene
+	night = gs.night_map
+
+	# R(귀환) → 보상 화면
+	var r := InputEventAction.new()
+	r.action = "map_return"
+	r.pressed = true
+	root.push_input(r)
+	await create_timer(1.8).timeout
+	await create_timer(1.2).timeout
+	await _frames(5)
+	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
+		"귀환 → 보상 화면, 중단 저장 지움 (%s)" % current_scene.scene_file_path)
 
 	gs.delete_save()
+	gs.clear_suspend()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
-
-
-## C-012: 방향 키를 누르고 있으면 칸 사이를 미끄러지며 멈춤 없이 걷고, 칸은 도착할 때 바뀜. 벽 쪽은 방향만
-func _test_smooth_walk(gs: Node, field: Node) -> void:
-	print("[C-012 미끄러지는 걷기]")
-	var f: FieldLogic = gs.field
-	var actions: Dictionary = {"move_up": Vector2i(0, -1), "move_down": Vector2i(0, 1), "move_left": Vector2i(-1, 0), "move_right": Vector2i(1, 0)}
-	# 풀숲·적·막힘 없이 5칸 곧게 갈 수 있는 쪽 (조우로 화면이 바뀌지 않게)
-	var pick: String = ""
-	for action: String in actions:
-		var d: Vector2i = field._screen_dir_to_map(actions[action])
-		var ok: bool = true
-		for i in range(1, 6):
-			var c: Vector2i = f.player + d * i
-			if not f.can_walk(c) or f.in_brush(c) or f.enemy_at(c) != null or not f.point_at(c).is_empty():
-				ok = false
-		if ok:
-			pick = action
-			break
-	_check(pick != "", "곧게 5칸 걸을 수 있는 방향이 있음")
-	if pick == "":
-		return
-	var start: Vector2i = f.player
-	var map_dir: Vector2i = field._screen_dir_to_map(actions[pick])
-	Input.action_press(pick)
-	var stops: int = 0
-	var between: bool = false
-	var tile_changes: int = 0
-	var last: Vector2i = f.player
-	for i in 40:  # 약 0.6초
-		await process_frame
-		if i > 2 and field._walk_dir == Vector2i.ZERO:
-			stops += 1
-		var frac: Vector2 = field._lord_pos - Vector2(f.player)
-		if frac.length() > 0.05 and frac.length() < 0.95:
-			between = true
-		if f.player != last:
-			tile_changes += 1
-			last = f.player
-	Input.action_release(pick)
-	await create_timer(0.4).timeout
-	var walked: int = maxi(absi(f.player.x - start.x), absi(f.player.y - start.y))
-	_check(walked >= 2 and f.player == start + map_dir * walked, "키를 누르고 있으면 곧게 %d칸 걸음" % walked)
-	_check(between, "칸 사이 자리가 화면에 보임 (순간이동 아님)")
-	_check(stops == 0, "누르는 동안 칸마다 멈추지 않음 (멈춘 프레임 %d)" % stops)
-	_check(field._walk_dir == Vector2i.ZERO and field._lord_pos == Vector2(f.player), "놓으면 칸 가운데에 섬")
-	_check(is_equal_approx(field._step_seconds(Vector2i(1, 1)), f.rules.player_step_seconds * 1.4142), "대각선 한 칸 = 시간 ×1.41")
-	# 벽: 막힌 칸이 옆에 있는 자리로 옮겨 놓고 그쪽으로 누르기
-	var wall_at: Vector2i = Vector2i(-1, -1)
-	var wall_action: String = ""
-	for y in range(maxi(f.player.y - 12, 1), f.player.y + 12):
-		for x in range(maxi(f.player.x - 12, 1), f.player.x + 12):
-			var c := Vector2i(x, y)
-			if not f.can_walk(c) or f.in_brush(c) or f.enemy_at(c) != null:
-				continue
-			for action: String in actions:
-				var n: Vector2i = c + field._screen_dir_to_map(actions[action])
-				if not f.can_walk(n) and f.enemy_at(n) == null:
-					wall_at = c
-					wall_action = action
-					break
-			if wall_action != "":
-				break
-		if wall_action != "":
-			break
-	_check(wall_action != "", "벽 옆 자리를 찾음")
-	if wall_action == "":
-		return
-	f.player = wall_at
-	await process_frame
-	Input.action_press(wall_action)
-	await create_timer(0.3).timeout
-	Input.action_release(wall_action)
-	await process_frame
-	_check(f.player == wall_at and field._lord_pos == Vector2(wall_at) and f.facing == field._screen_dir_to_map(actions[wall_action]),
-		"벽 쪽으로 누르면 안 움직이고 방향만 바뀜 (벽에 파고들지 않음)")
-
-
-func _find_button(parent: Node, part: String) -> Button:
-	for child in parent.get_children():
-		if child is Button and (child as Button).text.begins_with(part):
-			return child
-		var found: Button = _find_button(child, part)
-		if found != null:
-			return found
-	return null

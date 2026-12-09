@@ -10,8 +10,7 @@ extends Resource
 @export var ap_item: int = 1
 @export var ap_swap: int = 1
 @export var ap_subdue: int = 1
-@export var ap_counter: int = 1
-## 반격 자세를 잡을 수 있는 직업 (battle.md 4장: 전사·버서커·수인)
+## 반격 패시브가 있는 직업 (battle.md 4장: 전사 볼크 · 버서커 가렛 · 수인 루). 앞줄에서 적 턴에 처음 맞으면 기본 공격으로 되받아침
 @export var counter_jobs: PackedStringArray = ["warrior", "berserker", "beast"]
 
 @export_group("피해")
@@ -24,11 +23,6 @@ extends Resource
 @export var weakness_multiplier: float = 1.5
 @export var defend_multiplier: float = 0.5
 
-@export_group("자원")
-## 동료 MP (battle.md 1장): 전투 시작 시 최대 MP의 50%, 자기 진영 턴마다 10% 회복 (소수점 버림, 최대치까지)
-@export var mp_battle_start_ratio: float = 0.5
-@export var mp_turn_regen_ratio: float = 0.1
-
 @export_group("혈통: 피의 권능")
 ## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선
 @export var thirst_ratio_1: float = 0.5
@@ -40,8 +34,6 @@ extends Resource
 
 @export_group("상태이상")
 @export var bleed_hp_ratio: float = 0.05
-@export var burn_hp_ratio: float = 0.04
-@export var burn_heal_multiplier: float = 0.5
 @export var weaken_attack_multiplier: float = 0.75
 ## 행동력 + 효과는 한 캐릭터당 한 턴에 이만큼까지 (skill-cards.md 3장)
 @export var ap_up_per_turn_max: int = 1
@@ -68,11 +60,27 @@ extends Resource
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
 
+@export_group("피 보상 (C-050, resources.md 2-1)")
+## 적 1명당 피 = 분류 × 영지 단계 (1 · 2 · 3). 분류: 적 faction → beast · human(도적 · 제국 · 사냥꾼) · church. undead는 0
+@export var blood_by_kind: Dictionary = {"beast": [1, 1, 2], "human": [2, 3, 4], "church": [3, 4, 6]}
+## 보스 (단계별) · 정예는 분류 값 × N (C-004 임시)
+@export var blood_boss: PackedInt32Array = PackedInt32Array([30, 50, 60])
+@export var blood_elite_mult: int = 3
+
 @export_group("적 AI")
 ## 인간형 적은 HP가 이 비율 이하면 남은 행동력으로 방어
 @export var ai_defend_hp_ratio: float = 0.3
 ## 회복 스킬은 HP가 이 비율 미만인 아군이 있을 때만
 @export var ai_heal_hp_ratio: float = 0.5
+
+@export_group("반자동 (battle.md 0장, C-045)")
+## 성향 「보호」 동료는 HP가 이 비율 이하면 스킬보다 방어 먼저
+@export var protect_defend_hp_ratio: float = 0.4
+## [자동] 영주 「갈증 유지」: 이 위면 센 스킬, 사이면 흡혈, 아래면 HP 스킬 안 씀
+@export var lord_auto_high_ratio: float = 0.7
+@export var lord_auto_low_ratio: float = 0.5
+## 동료·적 행동 하나 사이 연출 간격 (초, 1배속). 2배 0.2 · 4배 0.1
+@export var action_delay: float = 0.4
 
 @export_group("제압·도망")
 @export var subdue_hp_ratio: float = 0.2

@@ -3,12 +3,14 @@ extends RefCounted
 ## 전투에서 공통으로 쓰는 열거형과 상수 모음. (TS의 enum 파일 같은 것)
 ## 규칙 수치(치명타 확률 등)는 여기가 아니라 BattleRules(data/battle/rules.tres)에 있다.
 
-enum Element { NONE, PHYSICAL, FIRE, ICE, SILVER, HOLY, DARK }
+## 속성 4개 (battle.md 7장, C-045): 물리 · 은 · 화염 · 어둠 (교회의 빛은 은)
+enum Element { NONE, PHYSICAL, FIRE, SILVER, DARK }
 enum Reach { MELEE, RANGED, SELF }
 enum Row { ANY, FRONT, BACK }
 enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF, ALLY_ALL }
-## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다
-enum Cost { NONE, MP, HP_PCT }
+## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다.
+## 동료 스킬은 비용 대신 대기 라운드(SkillData.cooldown, C-045)
+enum Cost { NONE, HP_PCT }
 ## 스킬 부가 효과. 값은 SkillData.effect_value / effect_turns / effect_chance
 ## 효과 부품 (effects.md 3장). 값은 SkillEffect.value / turns / chance
 ## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
@@ -16,7 +18,7 @@ enum Cost { NONE, MP, HP_PCT }
 ## 적 전용 (effects.md 6-1): SUMMON 부르기(param=적 id, value=최대 수), COOLDOWN 재사용 대기 N턴,
 ## FLEE_SELF 전투에서 빠짐, IMMUNE 상태 면역(param=상태 id), MULTI_HIT 같은 대상 N번,
 ## ELEMENT 공격 속성 바꾸기(param=속성 id), PIERCE 방어력 N% 무시 (effects.md 3-1)
-enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, BURN, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
+enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
 	VULNERABLE, ARMOR_BREAK, AP_DOWN, AP_UP, ATK_UP, DEF_UP, TAUNT, REGEN,
 	SUMMON, COOLDOWN, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT, PIERCE }
 ## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
@@ -29,15 +31,23 @@ enum Trigger { NONE, ALWAYS, BATTLE_START, TURN_START, ON_ATTACK, ON_BASIC_ATTAC
 ## 패시브 횟수 제한
 enum Limit { NONE, PER_TURN, PER_BATTLE }
 ## 지속형 상태 (battle.md 8장, effects.md 3-3·3-4). 크기가 있는 상태는 BattleUnit.status_values에
-enum Status { BLEED, BURN, STUN, CHARM, WEAKEN, VULNERABLE, ARMOR_BREAK, AP_DOWN, ATK_UP, DEF_UP, TAUNT, REGEN }
+enum Status { BLEED, STUN, CHARM, WEAKEN, VULNERABLE, ARMOR_BREAK, AP_DOWN, ATK_UP, DEF_UP, TAUNT, REGEN }
 ## 상대 진영 턴에 작용하는 상태(받는 쪽이 이득·손해를 보는 시점이 상대 턴)는 자기 진영 턴 "시작"에 1 줄고,
 ## 나머지는 자기 진영 턴 "끝"에 1 줄어든다. 그래야 "N턴"이 상대 턴 N번 동안 효과를 낸다
 const STATUS_TICK_AT_START: Array[Status] = [Status.DEF_UP, Status.TAUNT]
 ## 나쁜 상태 (정화로 지우는 것)
-const DEBUFFS: Array[Status] = [Status.BLEED, Status.BURN, Status.STUN, Status.CHARM, Status.WEAKEN,
+const DEBUFFS: Array[Status] = [Status.BLEED, Status.STUN, Status.CHARM, Status.WEAKEN,
 	Status.VULNERABLE, Status.ARMOR_BREAK, Status.AP_DOWN]
-## 적 AI: 누구를 노리는가 (enemies.md 4장)
+## 화면에 아이콘으로 띄우는 상태 8개 (battle.md 8장): 나쁜 상태 4 + 버프·디버프 4.
+## 나머지(방어 깨기 · 행동력 - · 재생)는 스킬 고유 효과라 설명에만
+const ICON_STATUSES: Array[Status] = [Status.BLEED, Status.STUN, Status.WEAKEN, Status.CHARM,
+	Status.ATK_UP, Status.DEF_UP, Status.VULNERABLE, Status.TAUNT]
+## 적 AI: 누구를 노리는가 (enemies.md 4장). 동료도 성향에 따라 같은 함수를 쓴다 (battle.md 0장)
 enum Ai { RANDOM, WEAKEST, FRONT, BACK, LORD_FIRST, COUNTER_HUNTER, FLEE, SUPPORT }
+## 동료 성향 (battle.md 0장, C-045): 공격 · 균형(기본) · 보호
+enum Stance { AGGRESSIVE, BALANCED, PROTECT }
+## 동료 스킬의 켜지는 조건 (effects.md 4장 동료 AI용, skills.csv ai_condition). 값은 SkillData.ai_value
+enum AiCondition { ALWAYS, ALLY_HP_BELOW, LORD_HP_BELOW, ENEMY_COUNT_FROM, ENEMY_HP_BELOW, TARGET_HAS }
 ## 적 등급 (enemies.md 1장)
 enum Tier { NORMAL, ELITE, BOSS }
 
@@ -57,13 +67,23 @@ const ADJACENT_SLOTS: Dictionary = {
 
 ## CSV에 쓰는 id → 값 (부품 param, 패시브 조건 값)
 const STATUS_IDS: Dictionary = {
-	"bleed": Status.BLEED, "burn": Status.BURN, "stun": Status.STUN, "charm": Status.CHARM, "weaken": Status.WEAKEN,
+	"bleed": Status.BLEED, "stun": Status.STUN, "charm": Status.CHARM, "weaken": Status.WEAKEN,
 	"vulnerable": Status.VULNERABLE, "armor_break": Status.ARMOR_BREAK, "ap_down": Status.AP_DOWN,
 	"atk_up": Status.ATK_UP, "def_up": Status.DEF_UP, "taunt": Status.TAUNT, "regen": Status.REGEN,
 }
 const ELEMENT_IDS: Dictionary = {
-	"none": Element.NONE, "physical": Element.PHYSICAL, "fire": Element.FIRE, "ice": Element.ICE,
-	"silver": Element.SILVER, "holy": Element.HOLY, "dark": Element.DARK,
+	"none": Element.NONE, "physical": Element.PHYSICAL, "fire": Element.FIRE,
+	"silver": Element.SILVER, "dark": Element.DARK,
+}
+const AI_CONDITION_IDS: Dictionary = {
+	"always": AiCondition.ALWAYS, "ally_hp_below": AiCondition.ALLY_HP_BELOW,
+	"lord_hp_below": AiCondition.LORD_HP_BELOW, "enemy_count_from": AiCondition.ENEMY_COUNT_FROM,
+	"enemy_hp_below": AiCondition.ENEMY_HP_BELOW, "target_has": AiCondition.TARGET_HAS,
+}
+const STANCE_NAMES: Dictionary = {
+	Stance.AGGRESSIVE: "공격",
+	Stance.BALANCED: "균형",
+	Stance.PROTECT: "보호",
 }
 ## 조건만 맞으면 계속 효과를 내는 패시브 발동 조건 (전투 시작·턴 시작·라운드처럼 "그때 한 번"인 것은 제외)
 const CONTINUOUS_TRIGGERS: Array[Trigger] = [Trigger.ALWAYS, Trigger.PARTY_HAS, Trigger.HP_BELOW, Trigger.IN_ROW,
@@ -73,9 +93,7 @@ const ELEMENT_NAMES: Dictionary = {
 	Element.NONE: "없음",
 	Element.PHYSICAL: "물리",
 	Element.FIRE: "화염",
-	Element.ICE: "냉기",
 	Element.SILVER: "은",
-	Element.HOLY: "신성",
 	Element.DARK: "어둠",
 }
 
@@ -87,7 +105,6 @@ const ROW_NAMES: Dictionary = {
 
 const STATUS_NAMES: Dictionary = {
 	Status.BLEED: "출혈",
-	Status.BURN: "화상",
 	Status.STUN: "기절",
 	Status.CHARM: "매혹",
 	Status.WEAKEN: "약화",

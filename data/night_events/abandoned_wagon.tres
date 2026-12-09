@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_oj07o"]
+
+[resource]
+script = ExtResource("1_oj07o")
+id = "abandoned_wagon"
+display_name = "버려진 마차"
+text = "바퀴가 빠진 마차. 짐칸이 묵직해 보입니다."
+choices = Array[Dictionary]([{
+"effects": {
+"ambush": 50,
+"gold": 40
+},
+"minutes": 20,
+"text": "뒤진다"
+}, {
+"effects": {},
+"minutes": 0,
+"text": "지나간다"
+}])

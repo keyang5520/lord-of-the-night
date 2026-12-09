@@ -170,8 +170,10 @@ extends Resource
 @export var taste_weights: Dictionary = {"thin": 20, "normal": 55, "rich": 20, "rare": 5}
 
 @export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
-## 하루 피: 영주 3 · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음
+## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)
 @export var meal_lord: int = 3
+## 영주 식사 = 영지 단계 1 · 2 · 3 (승급 의식)마다 3 · 5 · 10 (C-050)
+@export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 5, 10])
 @export var meal_kin: int = 5
 @export var meal_ghoul: int = 1
 ## 영주가 굶으면 그날 밤 최대 HP −15%
@@ -188,6 +190,12 @@ extends Resource
 @export var hunger_bite_days: int = 5
 ## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 영지민 건강 −10 → 쓰러짐
 @export var ghoul_cost: int = 20
+
+@export_group("영주 각성 (C-050, 영주 집 창)")
+## 차례로 피 60 → 100 → 150 (1막 최대 3번): ① 최대 HP +20% ② 영주 스킬 칸 +1 ③ 갈증 구간 +10%p (50→60 · 30→40)
+@export var awaken_costs: PackedInt32Array = PackedInt32Array([60, 100, 150])
+@export var awaken_hp_pct: int = 20
+@export var awaken_thirst_shift: float = 0.1
 @export var ghouls_per_stage: int = 5
 @export var ghoul_rampage_days: int = 3
 @export var ghoul_rampage_damage: int = 10
@@ -217,9 +225,10 @@ extends Resource
 ## 포로가 되지 않는 적 (영입 대상)
 @export var prisoner_excluded: PackedStringArray = ["bandit_accountant"]
 ## 몸값 (금화): 적 id → 값
-@export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80}
-## 헌혈 피 2 / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
+@export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80, "hunter_knight": 150}
+## 헌혈 피 (영지 단계별 2 · 2 · 3, C-050) / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
 @export var prisoner_donate_blood: int = 2
+@export var prisoner_donate_blood_by_stage: PackedInt32Array = PackedInt32Array([2, 2, 3])
 @export var prisoner_donate_health: int = 20
 @export var execute_blood: int = 10
 @export var execute_fear: int = 3
@@ -245,7 +254,7 @@ extends Resource
 ## 건설 재료 묶음: 나무 20 (30) · 돌 20 (40) · 철 5 (50)
 @export var market_bundles: Array[Dictionary] = [{"key": "wood", "amount": 20, "price": 30}, {"key": "stone", "amount": 20, "price": 40}, {"key": "iron", "amount": 5, "price": 50}]
 ## 밤 재료 1종 2개 (40~60)
-@export var market_night_items: PackedStringArray = ["silver_shard", "frost_crystal", "powder"]
+@export var market_night_items: PackedStringArray = ["silver_shard", "powder"]
 ## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3)
 @export var slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
 @export var slave_stage: Dictionary = {"human": 1, "dwarf": 2, "werewolf": 3}
@@ -286,8 +295,8 @@ extends Resource
 @export var smithy_bonus_chance: Array[float] = [0.05, 0.1]
 ## 속성 부여는 +N부터
 @export var element_min_plus: int = 3
-## 속성 재료 (equipment.md 5장): 화염 잔불의 핵, 냉기 서리 수정, 은 은 조각, 어둠 피 30
-@export var element_costs: Dictionary = {"fire": "ember_core:1", "ice": "frost_crystal:1", "silver": "silver_shard:1", "dark": "blood:30"}
+## 속성 재료 (equipment.md 5장): 화염 잔불의 핵, 은 은 조각, 어둠 피 30
+@export var element_costs: Dictionary = {"fire": "ember_core:1", "silver": "silver_shard:1", "dark": "blood:30"}
 ## 볼크 N레벨 이상이 대장간에 있으면 희귀 제작
 @export var smithy_rare_level: int = 8
 
@@ -436,6 +445,40 @@ extends Resource
 ## 수상한 지원자: 이 날부터 하루 이 확률로 한 명
 @export var suspicious_from_day: int = 2
 @export var suspicious_chance: float = 0.5
+
+@export_group("사냥꾼의 밤 (hunters-night.md, C-050)")
+## 의심 100: 이 날 전엔 처음 한 번 「공공연한 비밀」 → open_secret_reset, 그 뒤 99에서 멈춤. 이 날부터는 그날 밤 사냥꾼의 밤
+@export var hunters_from_day: int = 8
+@export var open_secret_reset: int = 60
+## 이 값 이상이면 아침 예고 한 줄 · 진 뒤 N일 동안은 안 옴 (99에서 멈춤)
+@export var hunters_warn: int = 80
+@export var hunters_rest_days: int = 3
+## 준비: 피의 결계 (1웨이브 −1명) · 교회에 헌금 (2웨이브 사제 없음)
+@export var hunters_barrier_blood: int = 20
+@export var hunters_donation_gold: int = 100
+## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 사냥꾼 기사 최대 수
+@export var hunters_enemy_level: PackedInt32Array = PackedInt32Array([3, 5, 8])
+@export var hunters_knight_max: int = 3
+## 결과 (막은 웨이브 0 · 1 · 2 · 3): 의심 → · 반파 · 전소 · 떠나는 영지민 (2 = 2명, 1 = 5% 최소 3, 0 = 10%) · 영지 공포
+@export var hunters_suspicion_after: PackedInt32Array = PackedInt32Array([60, 60, 60, 40])
+@export var hunters_half: PackedInt32Array = PackedInt32Array([0, 0, 1, 0])
+@export var hunters_burn: PackedInt32Array = PackedInt32Array([2, 1, 0, 0])
+@export var hunters_leave_pct: PackedFloat32Array = PackedFloat32Array([0.10, 0.05, 0.0, 0.0])
+@export var hunters_leave_min: PackedInt32Array = PackedInt32Array([1, 3, 2, 0])
+@export var hunters_fear: PackedInt32Array = PackedInt32Array([10, 5, 0, 0])
+## 0웨이브 (또는 사냥을 나감): 다음 밤 영주 최대 HP −N%
+@export var hunters_zero_lord_hp_pct: int = 30
+## 이기면: 피 (단계 1 · 2 · 3) · 은 조각 · 영지민 기분 +N (N일)
+@export var hunters_win_blood: PackedInt32Array = PackedInt32Array([20, 30, 40])
+@export var hunters_win_silver: int = 3
+@export var hunters_win_mood: int = 5
+@export var hunters_win_mood_days: int = 3
+## 불탈 건물 찾는 반경 (영주 집에서, 「창가의 눈빛」과 같은 10칸) · 전소한 창고가 잃는 몫 · 다시 짓는 비용 비율
+@export var hunters_radius: float = 10.0
+@export var hunters_store_loss: float = 0.3
+@export var hunters_rebuild_ratio: float = 0.5
+## 1레벨 건물 반파 = 일 멈춤: 고치는 공사 (1명 기준 분, C-004 임시)
+@export var hunters_repair_minutes: float = 240.0
 
 @export_group("의심 (residents.md 10장, C-020)")
 ## 하루 끝: 성 반경(castle_radius) 안 집에 사는 영지민 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 −5

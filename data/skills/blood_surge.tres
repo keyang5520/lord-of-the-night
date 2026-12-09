@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_u20t0"]
 script = ExtResource("1_a2a7c")
-effect = 16
+effect = 15
 value = 30
 turns = 1
 
@@ -16,7 +16,7 @@ display_name = "혈액 역류"
 description = "자신 → 공격력 +30% 1턴"
 owner = "lord"
 grade = 2
-cost_type = 2
+cost_type = 1
 cost = 10
 target = 3
 reach = 2

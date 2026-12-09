@@ -19,13 +19,11 @@ extends Resource
 ## ready = false면 칸만 보이고 못 삼 (저주 장신구: 상인 저주 장신구 표가 생기면)
 @export var stock: Array[Dictionary] = [
 	{"item": "witch_heal", "gold": 20, "blood": 10, "slot": "fixed"},
-	{"item": "witch_mana", "gold": 20, "blood": 10, "slot": "fixed"},
 	{"item": "smoke_bomb", "gold": 30, "blood": 15, "slot": "random"},
 	{"item": "silver_antidote", "gold": 35, "blood": 18, "slot": "random"},
 	{"item": "wolf_bait", "gold": 15, "blood": 8, "slot": "random"},
 	{"item": "fog_incense", "gold": 25, "blood": 12, "slot": "random"},
 	{"item": "bloodlust_draught", "gold": 50, "blood": 25, "slot": "regular"},
-	{"item": "frost_crystal", "gold": 40, "blood": 20, "slot": "rare"},
 	{"item": "silver_shard", "gold": 40, "blood": 20, "slot": "rare"},
 	{"item": "cursed_trinket", "gold": 80, "blood": 40, "slot": "friend", "ready": false, "name": "저주 장신구"},
 ]
@@ -45,7 +43,7 @@ extends Resource
 	{"id": "gather_fang", "kind": "gather", "item": "wolf_fang", "need": 3, "days": 3, "rewards": [{"witch_heal": 2}, {"gold": 40}], "text": "늑대 송곳니 3"},
 	{"id": "gather_bone", "kind": "gather", "item": "bone", "need": 4, "days": 3, "rewards": [{"witch_heal": 2}, {"gold": 40}], "text": "무덤 뼈 4"},
 	{"id": "hunt_wolves", "kind": "hunt", "enemy": "wolf", "need": 3, "days": 1, "rewards": [{"blood": 20}], "text": "늑대 무리 3번 사냥 (다음 사냥 밤)"},
-	{"id": "elite_sigil", "kind": "elite", "enemy": "sigil_wolf", "need": 1, "days": 3, "rewards": [{"frost_crystal": 1}, {"silver_shard": 1}], "text": "인장 늑대 처치"},
+	{"id": "elite_sigil", "kind": "elite", "enemy": "sigil_wolf", "need": 1, "days": 3, "rewards": [{"silver_shard": 1}], "text": "인장 늑대 처치"},
 	{"id": "prisoner_priest", "kind": "prisoner", "enemy": "priest", "need": 1, "days": 5, "rewards": [{"cursed_trinket": 1}], "text": "사제 포로 1명", "ready": false},
 ]
 

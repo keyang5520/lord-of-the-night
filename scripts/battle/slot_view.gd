@@ -4,6 +4,9 @@ extends Control
 ## 대상 고르기 중이면 노란 테두리가 생기고 클릭할 수 있다.
 
 signal pressed(view: SlotView)
+## 대상 고르기가 아닐 때 왼쪽 클릭 (동료 칸 → 성향 바꾸기) / 오른쪽 클릭 (적 칸 → 집중 공격)
+signal inspected(view: SlotView)
+signal focus_requested(view: SlotView)
 
 const SHAPE_SIZE: float = 46.0
 const PAD: float = 8.0
@@ -15,6 +18,10 @@ var is_current: bool = false
 ## 적: 다음 적 턴에 할 행동 예고 / 아군: 노리는 적 행동 수 (화면이 _refresh에서 채운다)
 var intent_text: String = ""
 var threat_count: int = 0
+## 아군 칸 아래 한 줄 (동료 성향 · 스킬 대기). 화면이 채운다
+var ally_info: String = ""
+## 집중 공격으로 표시한 적
+var focused: bool = false
 var targetable: bool = false:
 	set(value):
 		targetable = value
@@ -37,8 +44,16 @@ func show_unit(p_unit: BattleUnit, p_is_current: bool) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
-	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and targetable:
+	if click == null or not click.pressed:
+		return
+	if click.button_index == MOUSE_BUTTON_LEFT and targetable:
 		pressed.emit(self)
+		accept_event()
+	elif click.button_index == MOUSE_BUTTON_LEFT and unit != null:
+		inspected.emit(self)
+		accept_event()
+	elif click.button_index == MOUSE_BUTTON_RIGHT and unit != null and team == BattleUnit.Team.ENEMY:
+		focus_requested.emit(self)
 		accept_event()
 
 
@@ -50,6 +65,9 @@ func _draw() -> void:
 		draw_rect(rect.grow(-1), Color(1.0, 0.85, 0.2), false, 2.0)
 	elif is_current:
 		draw_rect(rect.grow(-1), Color.WHITE, false, 2.0)
+	if focused and unit != null:
+		draw_rect(rect.grow(-4), Color(1.0, 0.3, 0.25), false, 3.0)
+		_text(Vector2(size.x - 64, size.y - 8), "◎ 집중", 12, Color(1.0, 0.4, 0.3))
 
 	if unit == null:
 		_text(Vector2(PAD, size.y / 2 + 5), "빈 칸", 13, Color(1, 1, 1, 0.25))
@@ -107,17 +125,17 @@ func _draw() -> void:
 		_draw_ap_pips(Vector2(size.x - PAD, 12))
 	_bar(Rect2(x, 24, width, 8), unit.hp_ratio(), Color(0.8, 0.2, 0.2))
 	var stat_line: String = "HP %d/%d" % [unit.hp, unit.data.max_hp]
-	if unit.data.max_mp > 0:
-		_bar(Rect2(x, 34, width, 5), float(unit.mp) / unit.data.max_mp, Color(0.3, 0.5, 0.9))
-		stat_line += "   MP %d/%d" % [unit.mp, unit.data.max_mp]
 	_text(Vector2(x, 54), stat_line, 12, Color(1, 1, 1, 0.8))
 	_text(Vector2(x, 70), _status_line(), 12, Color(1.0, 0.85, 0.45))
 	if team == BattleUnit.Team.ENEMY:
 		_text(Vector2(x, 86), _enemy_info_line(), 11, Color(1, 1, 1, 0.45))
 		if intent_text != "":
 			_text(Vector2(PAD, 103), "예고: " + intent_text, 12, Color(1.0, 0.55, 0.35))
-	elif threat_count > 0:
-		_text(Vector2(PAD, 103), "노리는 공격 %d" % threat_count, 12, Color(1.0, 0.55, 0.35))
+	else:
+		if ally_info != "":
+			_text(Vector2(x, 86), ally_info, 11, Color(0.7, 0.85, 1.0, 0.8))
+		if threat_count > 0:
+			_text(Vector2(PAD, 103), "노리는 공격 %d" % threat_count, 12, Color(1.0, 0.55, 0.35))
 
 
 ## 남은 행동력 (오른쪽 위 점)
@@ -135,17 +153,15 @@ func _status_line() -> String:
 		tags.append("방어")
 	if unit.damage_cut > 0:
 		tags.append("피의갑옷")
-	if unit.countering:
-		tags.append("반격")
 	if unit.phase_active:
 		tags.append("광분")
 	if _flee_ready():
 		tags.append("도망 준비!")
 	if unit.evade_charges > 0:
 		tags.append("회피")
-	if unit.staggered:
-		tags.append("비틀")
 	for status: BattleTypes.Status in unit.statuses:
+		if not BattleTypes.ICON_STATUSES.has(status):
+			continue  # 방어 깨기 · 행동력 - · 재생은 스킬 고유 효과 (아이콘 없음, battle.md 8장)
 		tags.append("%s%d" % [BattleTypes.STATUS_NAMES[status], unit.statuses[status]])
 	if unit.covering != null:
 		tags.append("수호→%s" % unit.covering.get_display_name())

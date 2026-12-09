@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_jllrw"]
 script = ExtResource("1_egpx7")
-effect = 24
+effect = 23
 value = 3
 
 [resource]
@@ -16,8 +16,7 @@ description = "적 1명 물리 근접 공격 (배율 0.5) → 3번 연타"
 owner = "assassin"
 grade = 1
 ap_cost = 2
-cost_type = 1
-cost = 10
+cooldown = 2
 usable_row = 1
 power = 0.5
 effects = Array[ExtResource("1_egpx7")]([SubResource("Resource_jllrw")])

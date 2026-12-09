@@ -10,7 +10,7 @@ turns = 1
 
 [sub_resource type="Resource" id="Resource_sw73x"]
 script = ExtResource("1_fw1kn")
-effect = 17
+effect = 16
 value = 3
 turns = 1
 param = "self"
@@ -23,8 +23,9 @@ description = "아군 1명 → 다음 내 턴까지 대신 피해를 받음 → 
 owner = "warrior"
 grade = 2
 kind = 2
-cost_type = 1
-cost = 10
+cooldown = 2
+ai_condition = 2
+ai_value = "60"
 usable_row = 1
 target = 2
 reach = 2

@@ -469,7 +469,7 @@ func is_sick(p: Dictionary) -> bool:
 func awake(p: Dictionary) -> bool:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
-	if p.get("down", false):
+	if p.get("down", false) or t.holiday_day == t.day:  # 사냥꾼의 밤 「영지민을 숨긴다」 다음 날 (C-050)
 		return false
 	if String(p.get("shift", "day")) == "night" and t.minute < r.night_hours * 60:
 		return false

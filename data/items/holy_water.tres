@@ -8,6 +8,6 @@ id = "holy_water"
 display_name = "성수"
 description = "해골에게 약점. 영주가 던지면 영주도 HP -5 (블랙유머)"
 use_in = PackedStringArray("battle")
-effect = "damage_holy"
+effect = "damage_silver"
 value = 45
 price = 30

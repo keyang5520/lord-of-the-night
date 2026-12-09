@@ -5,7 +5,7 @@
 
 [sub_resource type="Resource" id="Resource_1u5qb"]
 script = ExtResource("1_4wlbm")
-effect = 10
+effect = 9
 value = 40
 turns = 1
 
@@ -16,7 +16,7 @@ display_name = "피의 갑옷"
 description = "자신 → 다음 내 턴까지 받는 피해 -40%"
 owner = "lord"
 kind = 2
-cost_type = 2
+cost_type = 1
 cost = 5
 target = 3
 reach = 2

@@ -1,0 +1,7 @@
+id,name,stage,weight,condition,text,choice1_text,choice1_minutes,choice1_effects,choice2_text,choice2_minutes,choice2_effects,choice3_text,choice3_minutes,choice3_effects
+traveler,나그네,0,0,traveler,길가 모닥불 옆에 여행자 한 명이 졸고 있습니다.,피를 마신다,10,피:+15/25/40;의심_다음날:+8;보고:어젯밤 여행자 한 분이 길을 잃으셨다고 합니다.,매혹해 조금만,10,피:+5/8/12;의심_다음날:+2;영주HP%:-5,지나간다,0,
+lost_person,길 잃은 사람,1,10,,숲길 가에 넋 나간 사람들이 웅크리고 있습니다. 길을 잃은 지 사흘째라고 합니다.,성으로 데려간다,20,영지민_다음날:1~3,지나간다,0,,,,
+church_patrol,교회 순찰대,1,10,,횃불 셋이 다가옵니다. 은 성표를 단 순찰대입니다.,숨는다,60,,싸운다,10,전투:silver_monk|priest;의심_다음날:+3,매혹으로 돌려보낸다,10,피:-5
+wolf_carcass,늑대 시체,1,10,,갓 죽은 늑대가 쓰러져 있습니다. 아직 따뜻합니다.,피를 짜낸다,10,피:+3;충성:-2,지나간다,0,,,,
+abandoned_wagon,버려진 마차,1,10,,바퀴가 빠진 마차. 짐칸이 묵직해 보입니다.,뒤진다,20,금화:+40;매복:50,지나간다,0,,,,
+wounded_bandit,부상당한 도적,1,10,,다리를 다친 도적이 칼을 내려놓고 목숨을 빕니다.,포로로 데려간다,10,포로:bandit,피를 마신다,10,피:+8,놓아준다,0,

@@ -28,11 +28,11 @@ const COLORS: Dictionary = {
 	"silver_monk": Color(0.75, 0.78, 0.85),
 	"sigil_wolf": Color(0.55, 0.5, 0.65),
 	"ash_fang": Color(0.35, 0.33, 0.35),
+	"vigilante": Color(0.6, 0.45, 0.3),
+	"crossbowman": Color(0.55, 0.55, 0.6),
+	"hunter_knight": Color(0.85, 0.85, 0.95),
 }
 
-## 동료 MP 최대치 (battle.md 1장: 50 + 레벨당 3)
-const COMPANION_MAX_MP: int = 50
-const COMPANION_MP_PER_LEVEL: int = 3
 ## 레벨당 HP·공격력 성장: 전투 적성별 (progression.md 3장). 영주(피의 권능)는 HP +12
 const GROWTH_BY_APTITUDE: Dictionary = {"S": [10, 2], "A": [8, 2], "B": [7, 1], "C": [5, 1]}
 const LORD_GROWTH: Array = [12, 2]
@@ -90,16 +90,13 @@ const LIMITS: Dictionary = {
 const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleTypes.Reach.RANGED, "self": BattleTypes.Reach.SELF}
 const COSTS: Dictionary = {
 	"none": BattleTypes.Cost.NONE,
-	"mp": BattleTypes.Cost.MP,
 	"hp_pct": BattleTypes.Cost.HP_PCT,
 }
 const ELEMENTS: Dictionary = {
 	"none": BattleTypes.Element.NONE,
 	"physical": BattleTypes.Element.PHYSICAL,
 	"fire": BattleTypes.Element.FIRE,
-	"ice": BattleTypes.Element.ICE,
 	"silver": BattleTypes.Element.SILVER,
-	"holy": BattleTypes.Element.HOLY,
 	"dark": BattleTypes.Element.DARK,
 }
 ## 효과 부품 id (effects.md 3장) → 코드에 구현된 효과
@@ -110,7 +107,6 @@ const EFFECTS: Dictionary = {
 	"stun": BattleTypes.Effect.STUN,
 	"cover": BattleTypes.Effect.COVER,
 	"bleed": BattleTypes.Effect.BLEED,
-	"burn": BattleTypes.Effect.BURN,
 	"weaken": BattleTypes.Effect.WEAKEN,
 	"heal": BattleTypes.Effect.HEAL,
 	"damage_cut": BattleTypes.Effect.DAMAGE_CUT,
@@ -135,7 +131,7 @@ const EFFECTS: Dictionary = {
 const PARAM_REQUIRED: Array[String] = ["summon", "immune", "element"]
 ## turnsN을 비우면 쓰는 기본 지속 (effects.md 3-3·3-4)
 const DEFAULT_TURNS: Dictionary = {
-	"bleed": 3, "burn": 3, "stun": 1, "charm": 1, "weaken": 2,
+	"bleed": 3, "stun": 1, "charm": 1, "weaken": 2,
 	"vulnerable": 2, "armor_break": 2, "ap_down": 1, "atk_up": 2, "def_up": 2, "taunt": 1, "regen": 3,
 	"damage_cut": 1, "cover": 1,
 }
@@ -166,7 +162,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -259,6 +255,8 @@ func _build_all() -> void:
 		_make_card(row)
 	for row in _read_csv("equipment.csv"):
 		_make_equipment(row)
+	for row in _read_csv("night_events.csv"):
+		_make_night_event(row)
 
 
 func _write_all(stale: Array[String]) -> void:
@@ -380,6 +378,10 @@ func _make_skill(row: Dictionary) -> void:
 	skill.ap_cost = int(row.ap_cost)
 	skill.cost_type = _lookup(COSTS, row.cost_type, "cost_type", row.id)
 	skill.cost = int(row.cost)
+	skill.cooldown = int(row.get("cooldown", "0")) if row.get("cooldown", "") != "" else 0
+	skill.ai_condition = _lookup(BattleTypes.AI_CONDITION_IDS, row.get("ai_condition", "") if row.get("ai_condition", "") != "" else "always", "ai_condition", row.id)
+	skill.ai_value = row.get("ai_value", "")
+	_check_ai_condition(skill)
 	skill.power = float(row.power)
 	skill.element = _lookup(ELEMENTS, row.element if row.element != "" else "none", "element", row.id)
 	var effects: Array[SkillEffect] = []
@@ -393,7 +395,7 @@ func _make_skill(row: Dictionary) -> void:
 	_skills[skill.id] = skill
 
 
-## 아이템 전부. 전투 효과는 지금 처리할 수 있는 것(heal_hp, heal_hp_pct, restore_mp)만 battle_ready
+## 아이템 전부. 전투 효과는 지금 처리할 수 있는 것(heal_hp, heal_hp_pct …)만 battle_ready
 func _make_item(row: Dictionary) -> void:
 	var item := ItemData.new()
 	item.id = row.id
@@ -418,9 +420,6 @@ func _make_item(row: Dictionary) -> void:
 			"heal_hp":
 				item.heal = item.value
 				item.description = "아군 1명 HP %d 회복" % item.heal
-			"restore_mp":
-				item.mp_restore = item.value
-				item.description = "아군 1명 MP %d 회복" % item.mp_restore
 			"heal_hp_pct":
 				item.heal_hp_pct = item.value
 				item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
@@ -520,6 +519,55 @@ func _make_building(row: Dictionary) -> void:
 	_save(building, "res://data/buildings/%s.tres" % building.id)
 
 
+## 밤 지도 글 이벤트 (C-049, field-play.md 6장). 효과 칸 "피:+15;의심_다음날:+8" → {blood: 15, suspicion: 8}
+const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의심_다음날": "suspicion", "영주HP%": "lord_hp_pct",
+	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report"}
+const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "full_moon"]
+
+
+func _make_night_event(row: Dictionary) -> void:
+	var ev := NightEventData.new()
+	ev.id = row.id
+	ev.display_name = row.name
+	ev.stage = int(row.stage)
+	ev.weight = int(row.weight)
+	ev.condition = row.condition
+	if not ev.condition in NIGHT_EVENT_CONDITIONS:
+		_error("글 이벤트 %s: 모르는 조건 '%s'" % [row.id, row.condition])
+	ev.text = row.text
+	var choices: Array[Dictionary] = []
+	for i in range(1, 4):
+		var text: String = row.get("choice%d_text" % i, "")
+		if text == "":
+			continue
+		var effects: Dictionary = {}
+		for part in String(row.get("choice%d_effects" % i, "")).split(";", false):
+			var key: String = part.get_slice(":", 0).strip_edges()
+			var value: String = part.substr(part.find(":") + 1).strip_edges() if part.contains(":") else ""
+			if not NIGHT_EVENT_EFFECTS.has(key):
+				_error("글 이벤트 %s: 모르는 효과 '%s'" % [row.id, key])
+				continue
+			var effect: String = NIGHT_EVENT_EFFECTS[key]
+			match effect:
+				"battle", "captive", "report":
+					effects[effect] = value
+				"residents":
+					effects[effect] = [int(value.get_slice("~", 0)), int(value.get_slice("~", 1)) if value.contains("~") else int(value)]
+				_:
+					if value.contains("/"):  # 영지 단계별 값 "15/25/40" (C-050)
+						var staged: Array[int] = []
+						for part2 in value.split("/", false):
+							staged.append(int(part2))
+						effects[effect] = staged
+					else:
+						effects[effect] = int(value)
+		choices.append({"text": text, "minutes": int(row.get("choice%d_minutes" % i, "0")), "effects": effects})
+	if choices.is_empty():
+		_error("글 이벤트 %s: 선택지가 없음" % row.id)
+	ev.choices = choices
+	_save(ev, "res://data/night_events/%s.tres" % ev.id)
+
+
 func _make_card(row: Dictionary) -> void:
 	var card := CardData.new()
 	card.id = row.id
@@ -550,7 +598,6 @@ func _make_equipment(row: Dictionary) -> void:
 	equip.attack = int(row.atk)
 	equip.hp = int(row.hp)
 	equip.defense = int(row.def)
-	equip.mp = int(row.mp)
 	equip.option = row.option
 	if not row.source in EQUIP_SOURCES:
 		_error("장비 %s: source 값 '%s'을 모름" % [row.id, row.source])
@@ -567,6 +614,19 @@ func _make_equipment(row: Dictionary) -> void:
 		materials[parts[0]] = int(parts[1])
 	equip.cost_materials = materials
 	_save(equip, "res://data/equipment/%s.tres" % equip.id)
+
+
+## 동료 AI 조건 값 검사 (effects.md 4장): % · 명 수는 숫자, target_has는 상태 id
+func _check_ai_condition(skill: SkillData) -> void:
+	match skill.ai_condition:
+		BattleTypes.AiCondition.ALWAYS:
+			pass
+		BattleTypes.AiCondition.TARGET_HAS:
+			if not BattleTypes.STATUS_IDS.has(skill.ai_value):
+				_error("스킬 %s: ai_value — 모르는 상태 '%s'" % [skill.id, skill.ai_value])
+		_:
+			if not skill.ai_value.is_valid_int():
+				_error("스킬 %s: ai_value는 숫자여야 함 ('%s')" % [skill.id, skill.ai_value])
 
 
 ## 패시브는 발동 조건이 있어야 하고, 액티브는 없어야 한다. 조건 값도 검사
@@ -691,7 +751,6 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		_save(unit, "res://data/enemies/%s.tres" % unit.id)
 	else:
 		unit.is_lord = row.type == "lord"
-		unit.max_mp = COMPANION_MAX_MP if row.type == "companion" else 0
 		if unit.is_lord:
 			unit.hp_per_level = LORD_GROWTH[0]
 			unit.atk_per_level = LORD_GROWTH[1]
@@ -703,7 +762,6 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 				unit.hp_per_level = growth[0]
 				unit.atk_per_level = growth[1]
 				unit.def_per_level = DEF_GROWTH_BY_JOB.get(unit.job, DEFAULT_DEF_GROWTH)
-				unit.mp_per_level = COMPANION_MP_PER_LEVEL
 				unit.territory_aptitude = _territory_aptitudes.get(row.id, "")
 				unit.start_loyalty = _start_loyalty.get(row.id, 50)
 				unit.loyalty_type = _loyalty_types.get(row.id, "")
@@ -824,8 +882,6 @@ func _describe_effect(e: SkillEffect) -> String:
 			return "다음 내 턴까지 대신 피해를 받음"
 		BattleTypes.Effect.BLEED:
 			return "출혈 %d턴" % turns
-		BattleTypes.Effect.BURN:
-			return "화상 %d턴" % turns
 		BattleTypes.Effect.WEAKEN:
 			return "약화 %d턴" % turns
 		BattleTypes.Effect.HEAL:

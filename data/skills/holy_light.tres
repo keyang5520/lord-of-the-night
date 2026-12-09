@@ -7,10 +7,10 @@
 script = ExtResource("2_8rbed")
 id = "holy_light"
 display_name = "성스러운 빛"
-description = "적 1명 신성 원거리 공격 (배율 1.5). 영주에게 약점"
+description = "적 1명 은 원거리 공격 (배율 1.5). 영주에게 약점"
 owner = "enemy"
 ap_cost = 2
 usable_row = 2
 reach = 1
-element = 5
+element = 3
 power = 1.5

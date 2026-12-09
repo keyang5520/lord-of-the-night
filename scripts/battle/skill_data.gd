@@ -27,6 +27,11 @@ extends Resource
 @export var ap_cost: int = 1
 @export var cost_type: BattleTypes.Cost = BattleTypes.Cost.NONE
 @export var cost: int = 0
+## 대기 라운드 (동료 스킬, C-045): 쓴 뒤 아군 턴이 이만큼 시작돼야 다시 쓴다. 영주·적은 0
+@export var cooldown: int = 0
+## 동료 AI가 이 스킬을 쓰는 조건 (battle.md 0장, effects.md 4장). 값: "60"(%), "3"(명), "bleed"(상태)
+@export var ai_condition: BattleTypes.AiCondition = BattleTypes.AiCondition.ALWAYS
+@export var ai_value: String = ""
 ## 시전자가 서 있어야 하는 줄
 @export var usable_row: BattleTypes.Row = BattleTypes.Row.ANY
 @export var target: BattleTypes.Target = BattleTypes.Target.ENEMY_ONE

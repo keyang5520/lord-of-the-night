@@ -119,8 +119,8 @@ func ledger() -> Array[Dictionary]:
 				ok = book.average_satiety() >= r.audit_satiety and book.average_fatigue() <= fatigue_max
 				value = "포만 %d / %d↑ · 피로 %d / %d↓" % [book.average_satiety(), r.audit_satiety, book.average_fatigue(), fatigue_max]
 			"suspicion":
-				ok = not t.secret.open_secret and t.suspicion <= r.audit_suspicion
-				value = "공공연한 비밀" if t.secret.open_secret else "의심 %d / %d↓" % [t.suspicion, r.audit_suspicion]
+				ok = t.suspicion <= r.audit_suspicion
+				value = "%s %d / %d↓" % [t.secret.gauge_name(), t.suspicion, r.audit_suspicion]
 			"tax":
 				ok = tax_paid
 				value = "영지민 %d × %d = 금화 %d · %s" % [tax_amount() / tax_rate(), tax_rate(), tax_amount(),
