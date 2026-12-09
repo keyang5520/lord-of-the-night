@@ -25,6 +25,7 @@ var _soft_id: String = ""
 var _soft_time: float = 0.0
 var _nudged: Dictionary = {}
 var _pulse: float = 0.0
+var _last_id: String = ""
 
 
 func setup(p_scene: Node) -> void:
@@ -91,8 +92,10 @@ func holds_clock() -> bool:
 	match String(step.id):
 		"h_site", "h_place":
 			return false
+		"h_builder":  # 명단을 여는 동안 · 일을 고르는 동안은 멈춤
+			return true
 		"h_owner":
-			return not _canteen().is_empty() and int(_canteen().days_left) == 0
+			return _canteen_ready()
 		"h_canteen":
 			return _t.buildings.all(func(b: Dictionary) -> bool: return b.id != "canteen")
 		"h_house":
@@ -137,12 +140,19 @@ func _refresh() -> void:
 	if step.is_empty():
 		_hide_all()
 		return
+	if String(step.id) != _last_id:
+		_last_id = String(step.id)
+		_on_new_step(_last_id)
 	target = _target_rect(String(step.id))
 	var dark: bool = step.strength == "hard" and target.size != Vector2.ZERO
+	if step.id == "h_owner" and not _canteen_ready():
+		dark = false  # 식당을 짓는 중: 기다리는 동안 건축을 늘리는 등 다른 것도 누를 수 있게
 	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
 		dark = false  # 가운데 창 (1일 「지붕」 등)이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark)
 	var text: String = String(step.text)
+	if _second_look(String(step.id)) and String(step.get("text2", "")) != "":
+		text = String(step.text2)
 	if step.strength == "soft" and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id):
 		text = "주인님? " + text
 		if _soft_time >= NUDGE_SECONDS + 3.0:
@@ -158,6 +168,43 @@ func _refresh() -> void:
 		if pos.y + size.y > view.y - 8.0:
 			pos.y = target.position.y - size.y - 14.0
 	_say.position = pos
+
+
+## 단계의 둘째 모습: 일 정하기 = 명단을 열었음 · 요리사 = 식당을 아직 짓는 중
+func _second_look(id: String) -> bool:
+	match id:
+		"h_decide":  # 1일 떠돌이 카드
+			return find_target("WandererCards") != null
+		"h_builder":
+			return scene._side_view == "residents"
+		"h_owner":
+			return not _canteen().is_empty() and not _canteen_ready()
+	return false
+
+
+func _canteen_ready() -> bool:
+	return not _canteen().is_empty() and int(_canteen().days_left) == 0
+
+
+## 꼭 따라가기 새 단계: 지난 단계에 연 창 (건물 창 · 건설 카드 창 · 명단)을 닫음. 건설 단계는 건설 탭을 그대로 둠
+func _on_new_step(id: String) -> void:
+	if not id.begins_with("h_") or id in ["h_gate", "h_decide", "h_place"]:
+		return
+	if id not in ["h_house", "h_canteen"] and scene._tabs.active == "build":
+		scene._tabs.toggle("")
+	if scene._selection_open():
+		scene._close_selection()
+
+
+## 일 정하기: 명단에서 일이 없는 영지민 중 화면 맨 위 줄의 [일 ▾]
+func _idle_row() -> Rect2:
+	var best: Rect2 = Rect2()
+	for p in _t.book.people:
+		if String(p.job_pref) == "":
+			var r: Rect2 = _node_rect("RowJob_%d" % int(p.id))
+			if r.size != Vector2.ZERO and (best.size == Vector2.ZERO or r.position.y < best.position.y):
+				best = r
+	return best if best.size != Vector2.ZERO else _node_rect("RowJob_*")
 
 
 func _hide_all() -> void:
@@ -215,14 +262,14 @@ func _done(id: String) -> bool:
 			return _t.gate.gate_day == _t.day
 		"h_decide":
 			return _decided()
-		"h_choice":
-			return not _t.only_start_village() or scene._mode == scene.Mode.BUILD
 		"h_place":
 			return not _t.only_start_village()
+		"h_builder":  # 2026-12-09: 처음엔 다 일 없음 → 건축을 한 명이라도
+			return _t.book.people.any(func(p: Dictionary) -> bool: return p.job_pref == "build") or _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0)
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
-		"h_house":  # C-038: 폐허 수리 대신 집 한 채 (주문만 해도)
-			return _house_ordered()
+		"h_house":  # 2026-12-09: 첫 움막 뒤 하나 더 (주문만 해도) — 떠돌이 셋은 집 2채
+			return _houses_ordered() >= 2
 		"h_canteen":
 			return _has("canteen")
 		"h_owner":
@@ -284,11 +331,17 @@ func _when(id: String) -> bool:
 func _target_rect(id: String) -> Rect2:
 	match id:
 		"h_decide":
+			if find_target("WandererCards") != null:  # 1일 떠돌이 3명: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」
+				return _node_rect("WandererBack_*") if find_target("WandererBack_*") != null else _node_rect("WandererGo")
 			var a: Rect2 = _node_rect("GateAccept")
 			var r: Rect2 = _node_rect("GateReject")
 			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
-		"h_choice":
-			return _node_rect("FirstChoice")
+		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음, 놓쳤으면 건설 탭 → 움막
+			return Rect2() if scene._mode == scene.Mode.BUILD else _build_path("house", "hovel")
+		"h_builder":  # 👥 명단 → 첫 영지민 줄의 [일 ▾]
+			if scene._side_view != "residents":
+				return _node_rect("PeopleButton")
+			return _idle_row()
 		"h_site":
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:
@@ -341,7 +394,11 @@ func _build_path(chip: String, building: String) -> Rect2:
 
 ## 시작 마을 말고 움막 · 오두막을 하나라도 주문했나 (C-038)
 func _house_ordered() -> bool:
-	return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.id in ["hovel", "house"])
+	return _houses_ordered() > 0
+
+
+func _houses_ordered() -> int:
+	return _t.buildings.filter(func(b: Dictionary) -> bool: return not b.get("start", false) and b.id in ["hovel", "house"]).size()
 
 
 ## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)

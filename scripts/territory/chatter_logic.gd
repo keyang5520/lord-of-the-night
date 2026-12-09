@@ -1,0 +1,133 @@
+class_name ChatterLogic
+extends RefCounted
+## 영지민 혼잣말 (2026-12-09): 머리 위 말풍선. 누가 · 무슨 말을 할지만 정함 (그리는 건 화면).
+## 처지에 따라 말이 달라요: 살림살이 문제 (집 · 배고픔 · 피로 · 빈혈 · 일 없음) > 의심 · 관계 · 사건 > 기분.
+## 같은 사람은 게임 시간 COOLDOWN_MIN분에 한 번. 저장하지 않음 (지나가는 말).
+
+const TABLE_PATH: String = "res://data/territory/chatter.tres"
+const COOLDOWN_MIN: int = 120
+## 의심 단계 (마을 의심 이상이면 그 단계 말)
+const SUSPICION_STEPS: Array[int] = [30, 60, 80]
+## 갈래별 무게: 문제가 있는 사람이 먼저 말함
+const WEIGHT: Dictionary = {"need": 6, "suspicion": 3, "event": 3, "mood": 1}
+
+var table: ChatterTable
+var _t: WeakRef
+## 사람 id → 마지막으로 말한 때 (날 × 10000 + 분)
+var _last: Dictionary = {}
+
+
+func _init(territory: TerritoryLogic) -> void:
+	_t = weakref(territory)
+	table = load(TABLE_PATH)
+
+
+func _now() -> int:
+	var t: TerritoryLogic = _t.get_ref()
+	return t.day * 10000 + t.minute
+
+
+## 이 사람이 지금 할 수 있는 말의 열쇠들: [{key, group, name (%s에 들어갈 이름, 없으면 "")}]
+func topics(p: Dictionary) -> Array[Dictionary]:
+	var t: TerritoryLogic = _t.get_ref()
+	var book: ResidentBook = t.book
+	var out: Array[Dictionary] = []
+	# 살림살이 문제
+	if int(p.get("home", 0)) == 0:
+		out.append({"key": "homeless", "group": "need"})
+	var hunger: int = t.hunger_stage(p)
+	if hunger >= 2:
+		out.append({"key": "starving", "group": "need"})
+	elif hunger == 1:
+		out.append({"key": "hungry", "group": "need"})
+	if int(p.get("fatigue", 0)) >= t.rules.rest_stop:
+		out.append({"key": "tired", "group": "need"})
+	if int(p.get("blood_vol", 100)) <= t.rules.severe_anemia_threshold:
+		out.append({"key": "anemic", "group": "need"})
+	if book.idle_reason(p) in ["none", "no_seat"]:
+		out.append({"key": "idle", "group": "need"})
+	# 의심
+	for i in range(SUSPICION_STEPS.size() - 1, -1, -1):
+		if t.suspicion >= SUSPICION_STEPS[i]:
+			out.append({"key": "sus%d" % (i + 1), "group": "suspicion"})
+			break
+	# 관계 · 사건
+	var crush: int = t.life.crush_of(int(p.id))
+	if crush >= 0 and not book.by_id(crush).is_empty():
+		out.append({"key": "crush", "group": "event", "name": String(book.by_id(crush).name)})
+	for fid: int in p.get("family", []):
+		var other: Dictionary = book.by_id(fid)
+		if not other.is_empty():
+			out.append({"key": "family", "group": "event", "name": String(other.name)})
+			break
+	if t.life.evening():
+		out.append({"key": "bonfire", "group": "event"})
+	if String(p.get("job", "")) == "build" and t.under_construction() > 0:
+		out.append({"key": "building", "group": "event"})
+	# 기분
+	var mood: int = book.mood(p)
+	out.append({"key": "mood_bad" if mood <= 40 else ("mood_good" if mood >= 70 else "mood_mid"), "group": "mood"})
+	return out.filter(func(x: Dictionary) -> bool: return not (table.lines.get(x.key, []) as Array).is_empty())
+
+
+## 이 사람의 한마디 {key, text} (말할 게 없으면 {}). 문제가 있으면 문제 말이 먼저
+func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var list: Array[Dictionary] = topics(p)
+	if list.is_empty():
+		return {}
+	var total: int = 0
+	for x in list:
+		total += int(WEIGHT[x.group])
+	var roll: int = rng.randi_range(1, total)
+	var pick: Dictionary = list[0]
+	for x in list:
+		roll -= int(WEIGHT[x.group])
+		if roll <= 0:
+			pick = x
+			break
+	var options: Array = table.lines[pick.key]
+	var text: String = String(options[rng.randi_range(0, options.size() - 1)])
+	if text.contains("%s"):
+		text = text % String(pick.get("name", "그 사람"))
+	return {"key": pick.key, "text": text}
+
+
+## 말할 사람 하나를 골라 한마디 {pid, key, text} ({} = 아무도 안 함). busy: 지금 말풍선이 떠 있는 사람 id
+## 문제가 있는 사람일수록 뽑힐 확률이 높음. 말하면 그 사람은 COOLDOWN_MIN분 동안 조용
+func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
+	var t: TerritoryLogic = _t.get_ref()
+	var now: int = _now()
+	var pool: Array[Dictionary] = []
+	var weights: Array[int] = []
+	var total: int = 0
+	for p in t.book.people:
+		if busy.has(int(p.id)) or not ready(int(p.id)):
+			continue
+		var w: int = 1
+		for x in topics(p):
+			w = maxi(w, int(WEIGHT[x.group]))
+		pool.append(p)
+		weights.append(w)
+		total += w
+	if pool.is_empty():
+		return {}
+	var roll: int = rng.randi_range(1, total)
+	for i in pool.size():
+		roll -= weights[i]
+		if roll <= 0:
+			var said: Dictionary = line_for(pool[i], rng)
+			if said.is_empty():
+				return {}
+			_last[int(pool[i].id)] = now
+			said["pid"] = int(pool[i].id)
+			return said
+	return {}
+
+
+## 이 사람이 다시 말할 수 있나 (마지막 말 뒤 COOLDOWN_MIN분, 날이 바뀌면 다시)
+func ready(pid: int) -> bool:
+	if not _last.has(pid):
+		return true
+	var last: int = int(_last[pid])
+	var now: int = _now()
+	return last / 10000 != now / 10000 or now - last >= COOLDOWN_MIN

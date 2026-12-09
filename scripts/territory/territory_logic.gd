@@ -475,7 +475,7 @@ func reveal_companions() -> Array[Dictionary]:
 		var unit: String = String(p.get("companion_id", ""))
 		if unit == "":
 			continue
-		var seat: int = int(p.work) if p.job == "owner" and int(p.work) != 0 else 0
+		var seat: int = int(p.work) if p.job in ResidentBook.OWNER_JOBS and int(p.work) != 0 else 0
 		list.append({"unit": unit, "seat": seat, "fatigue": int(p.fatigue), "name": String(p.name)})
 		book.remove(p)
 	return list
@@ -1519,6 +1519,9 @@ func work_until(m: int) -> Array[String]:
 			logistics.lines.clear()
 		if minute % 60 == 0:
 			lines.append_array(_end_hour())
+			var visit: String = gate.visit_hour()  # 성문 나그네 (확률, 2026-12-09)
+			if visit != "":
+				lines.append(visit)
 		if minute % 10 == 0:
 			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민 · 아이는 그 자리에서 (C-024)
 			_food_warning(lines)
@@ -1961,7 +1964,10 @@ func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 			var total: float = 0.0
 			for p in book.people:
 				total += 1.0 + book.fear_of(p) / 100.0
-			return {"gold": total * eff * labor}
+			var star: float = 1.0  # 세금 일 영지민의 솜씨 「지능」 ★ (★1 ×1 · ★2 ×1.5 …, 2026-12-09)
+			for p in book.seated(b.uid, "day"):
+				star = maxf(star, book.star_speed(p, "int"))
+			return {"gold": total * eff * labor * star}
 	return {}
 
 
@@ -2636,7 +2642,7 @@ func _first_day_scenes(lines: Array[String]) -> void:
 			lines.append(thanks)
 			_day_report.append(thanks)
 			roof_wish = -1
-	if not late_done and minute >= rules.late_applicant_minute:
+	if rules.late_applicant and not late_done and minute >= rules.late_applicant_minute:
 		late_done = true
 		gate.add_late()
 		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")

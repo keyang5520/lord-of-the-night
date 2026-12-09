@@ -347,7 +347,7 @@ func _refresh_people() -> void:
 	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 4종 + 쉬는 중 = 영지민 수 (residents.md 7-1, C-020). 구울은 따로
-	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "owner": 0, "idle": 0}
+	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
 	var eating: int = 0
 	for p in book.people:
 		if _t.logistics.eating(int(p.id)):  # 밥 먹으러 간 사람은 칸에 안 셈 (C-024 정한 것 ①)

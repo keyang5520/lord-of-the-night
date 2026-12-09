@@ -7,7 +7,7 @@ extends RefCounted
 
 const TABLE_PATH: String = "res://data/territory/gate.tres"
 ## 솜씨 → 추천 일 (주인은 주인 없는 건물이 있을 때만, 없으면 식량)
-const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "hunt": "food", "cook": "owner", "smith": "build"}
+const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "hunt": "food", "cook": "cook", "smith": "build", "int": "tax"}
 
 ## 오늘 남은 지원자 (앞에서부터 한 명씩)
 var applicants: Array[Dictionary] = []
@@ -42,10 +42,10 @@ func _pick(list: Array) -> String:
 
 # ── 열기 ──────────────────────────────────────────────
 
-## 오늘 면접을 아직 안 끝냄 (열지 않았거나 지원자가 남음)
+## 성문에 면접 볼 사람이 있음 (오늘 아침 면접을 아직 안 열었으면 열어 봄 — 아무도 없는 날이 대부분)
 func pending() -> bool:
-	var t: TerritoryLogic = _terr()
-	return gate_day != t.day or not applicants.is_empty()
+	open_today()
+	return not applicants.is_empty()
 
 
 ## 오늘 지원자 수 (동료 · 수상한 지원자 빼고): 1~3일 4 · 6 · 8, 4일부터 2~4 (+ 기분 평균 60↑ +1) + 감찰 결과 (통과 뒤 +2 · 저녁 식사 뒤 −2)
@@ -64,7 +64,7 @@ func applicant_count(day: int) -> int:
 	return maxi(n, 0)
 
 
-## 오늘 면접을 엶 (하루 한 번 지원자를 만듦). 지원자 목록
+## 오늘 아침 면접을 엶 (하루 한 번). 1일만 보통 지원자가 옴 (튜토리얼), 다른 날은 올 날이 된 동료만 — 나머지는 낮에 확률로 (visit_hour). 지원자 목록
 func open_today() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	if gate_day == t.day:
@@ -72,7 +72,13 @@ func open_today() -> Array[Dictionary]:
 	gate_day = t.day
 	applicants.clear()
 	accepted_today = 0
-	var n: int = applicant_count(t.day)
+	total_today = 0
+	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일 아침: 정해진 떠돌이 3명만 (2026-12-09)
+		for i in mini(t.rules.start_wanderers, t.book.table.special.size()):
+			applicants.append(_make_wanderer(t.book.table.special[i]))
+		total_today = applicants.size()
+		return applicants
+	var n: int = applicant_count(t.day) if t.day == 1 else 0
 	var genders: Array = []
 	if t.day == 1:  # 1일은 남녀 반반 (residents.md 9장)
 		for i in n:
@@ -85,15 +91,28 @@ func open_today() -> Array[Dictionary]:
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
-	var r: TerritoryRules = t.rules
-	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
-		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
 	for unit_id: String in offers:
 		if companion_due(unit_id):
 			offered.append(unit_id)
 			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
 	total_today = applicants.size()
 	return applicants
+
+
+## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 성문에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
+func visit_hour() -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	open_today()
+	if t.day <= 1 or not applicants.is_empty() or t.rng.randf() >= r.gate_visit_chance:
+		return ""
+	var n: int = t.rng.randi_range(r.gate_visit_min, maxi(r.gate_visit_min, r.gate_visit_max))
+	for i in n:
+		applicants.append(_make_normal(""))
+	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
+		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
+	total_today += applicants.size()
+	return "성문에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
 
 
 ## C-031 ④: 처음 3일은 남녀를 부부 카드로 묶어 카드 수를 줄임 (사람 수는 그대로). 부부는 받으면 한 집에 (♥)
@@ -135,6 +154,39 @@ func _make_normal(gender: String) -> Dictionary:
 	var p: Dictionary = _terr().book.make("migrant", "human", special)
 	return {"kind": "normal", "person": p, "unit": "", "sus_id": "", "title": "", "quote": _pick(table.quotes.get(top_skill(p), [])),
 		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0}
+
+
+## 1일 아침 떠돌이 (residents.tres special): 솜씨 · 특성 · 나이 · 피 맛이 늘 같음. 받으면 일 없음 · 노숙
+func _make_wanderer(special: Dictionary) -> Dictionary:
+	var p: Dictionary = _terr().book.make(String(special.get("origin", "native")), "human", special)
+	p.satiety = 70
+	return {"kind": "wanderer", "person": p, "unit": "", "sus_id": "", "title": "", "quote": String(special.get("quote", "")),
+		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0, "couple": String(special.get("couple", ""))}
+
+
+## 떠돌이를 모두 받음 (돌려보내기 없음). 같은 couple끼리는 가족 (한스 · 그레타 부부). 받은 문장들
+func accept_wanderers() -> Array[String]:
+	var t: TerritoryLogic = _terr()
+	var lines: Array[String] = []
+	var couples: Dictionary = {}
+	var i: int = 0
+	while i < applicants.size():
+		var a: Dictionary = applicants[i]
+		if a.kind != "wanderer":
+			i += 1
+			continue
+		var p: Dictionary = a.person
+		lines.append(accept(i, "", 0))
+		if String(a.get("couple", "")) != "":
+			couples[a.couple] = couples.get(a.couple, []) + [p]
+	for key: String in couples:
+		var pair: Array = couples[key]
+		for x: Dictionary in pair:
+			for y: Dictionary in pair:
+				if x != y and not x.family.has(y.id):
+					x.family.append(y.id)
+	t.book.assign_homes()
+	return lines
 
 
 func _make_suspicious(data: Dictionary) -> Dictionary:
@@ -182,14 +234,14 @@ func recommended_job(a: Dictionary) -> String:
 	if a.kind == "companion":
 		return ""
 	var job: String = JOB_FOR_SKILL.get(top_skill(a.person), "build")
-	if job == "owner" and seat_for("owner") == 0:
+	if job in ResidentBook.OWNER_JOBS and seat_for(job) == 0:
 		job = "food"
 	return job
 
 
 ## 이 일에 앉을 빈 칸이 있는 건물 uid (주인은 주인 없는 건물 먼저). 없으면 0 (채집 = 지도에서 캠 · 식량 = 과일 덤불 · 주인 = 칸 없음)
 func seat_for(kind: String) -> int:
-	if not ["gather", "food", "owner"].has(kind):
+	if not ["gather", "food", "cook", "tax", "owner"].has(kind):
 		return 0
 	var t: TerritoryLogic = _terr()
 	var best: int = 0
@@ -197,7 +249,7 @@ func seat_for(kind: String) -> int:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		if b.days_left != 0 or data.slot_kind() != kind or t.book.free_seats(b) <= 0:
 			continue
-		if kind == "owner" and not t.has_owner(b):
+		if kind in ResidentBook.OWNER_JOBS and not t.has_owner(b):
 			return b.uid
 		if best == 0:
 			best = b.uid
@@ -209,7 +261,7 @@ func seat_text(kind: String) -> String:
 	var uid: int = seat_for(kind)
 	if uid != 0:
 		return TerritoryLogic.building_data(_terr().by_uid(uid).id).display_name
-	return {"build": "건설 현장", "gather": "칸 없음 — 지도에서 캠", "food": "칸 없음 — 과일 덤불", "owner": "빈 주인 칸 없음 (쉬는 중)"}.get(kind, "")
+	return {"build": "건설 현장", "gather": "칸 없음 — 지도에서 캠", "food": "칸 없음 — 과일 덤불", "cook": "빈 식당 칸 없음 (쉬는 중)", "tax": "빈 징세소 칸 없음 (쉬는 중)", "owner": "빈 주인 칸 없음 (쉬는 중)"}.get(kind, "")
 
 
 ## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 아이가 생길 수 있는 방 하나짜리 집에 반대 성별 어른이 혼자 삶

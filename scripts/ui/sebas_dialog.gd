@@ -1,0 +1,184 @@
+class_name SebasDialog
+extends Control
+## 세바스 대화창 (2026-12-09): 화면 아래 긴 글 상자 + 왼쪽 세바스 얼굴 + 오른쪽 아래 ▶.
+## 클릭(또는 Enter · Space) = 다음 말 (글이 나오는 중이면 끝까지 보여 주기만). 마지막 말에서 고를 버튼이 나오면 버튼으로만 넘어감.
+## 쓰는 법: setup(대사 목록, [{name, text}]) → 버튼을 누르면 chosen(name), 버튼이 없으면 마지막 말 다음 클릭에 chosen("")
+
+signal chosen(name: String)
+
+const TYPE_SPEED: float = 40.0  # 초당 글자
+const BOX_HEIGHT: float = 150.0
+const PORTRAIT: float = 132.0
+
+var _lines: Array[String] = []
+var _choices: Array[Dictionary] = []
+var _index: int = 0
+var _shown: float = 0.0
+var _time: float = 0.0
+var _done: bool = false
+var _text: Label
+var _hint: Label
+var _buttons: HBoxContainer
+
+
+func setup(lines: Array[String], choices: Array = []) -> void:
+	_lines = lines
+	_choices.assign(choices)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if size == Vector2.ZERO:  # CanvasLayer 밑: 화면 크기로
+		size = get_viewport_rect().size
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.35)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	# 아래 띠: [얼굴][글 상자]
+	var band := HBoxContainer.new()
+	band.name = "SebasBand"
+	band.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	band.offset_left = 80
+	band.offset_right = -80
+	band.offset_top = -BOX_HEIGHT - 24
+	band.offset_bottom = -24
+	band.add_theme_constant_override("separation", 0)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(band)
+	var face := TextureRect.new()
+	face.name = "SebasFace"
+	face.texture = PixelArt.character("sebas")
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+	face.size_flags_vertical = Control.SIZE_SHRINK_END
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_child(face)
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.06, 0.1, 0.94)
+	style.border_color = Color(0.75, 0.6, 0.35)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 22
+	style.content_margin_right = 22
+	style.content_margin_top = 12
+	style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", style)
+	band.add_child(panel)
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(col)
+	var who := Label.new()
+	who.text = "세바스"
+	who.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	who.add_theme_font_size_override("font_size", 15)
+	col.add_child(who)
+	_text = Label.new()
+	_text.name = "SebasText"
+	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_text.add_theme_font_size_override("font_size", 19)
+	_text.add_theme_color_override("font_color", Color(0.95, 0.92, 1.0))
+	col.add_child(_text)
+	var bottom := HBoxContainer.new()
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bottom)
+	_buttons = HBoxContainer.new()
+	_buttons.name = "SebasChoices"
+	_buttons.add_theme_constant_override("separation", 12)
+	_buttons.visible = false
+	bottom.add_child(_buttons)
+	for c: Dictionary in _choices:
+		var b := Button.new()
+		b.name = String(c.name)
+		b.text = String(c.text)
+		if c.get("main", false):
+			b.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+		var n: String = String(c.name)
+		b.pressed.connect(func() -> void: _finish(n))
+		_buttons.add_child(b)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(spacer)
+	_hint = Label.new()
+	_hint.name = "SebasNext"
+	_hint.text = "▶"
+	_hint.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	bottom.add_child(_hint)
+	_show_line()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if _shown < _text.text.length():
+		_shown += delta * TYPE_SPEED
+		_text.visible_characters = int(_shown)
+	var full: bool = _shown >= _text.text.length()
+	var last_with_choices: bool = _is_last() and not _choices.is_empty()
+	_buttons.visible = full and last_with_choices
+	_hint.visible = full and not last_with_choices
+	_hint.modulate.a = 0.4 + 0.6 * absf(sin(_time * 3.0))
+
+
+func _show_line() -> void:
+	_text.text = _lines[_index] if _index < _lines.size() else ""
+	_shown = 0.0
+	_text.visible_characters = 0
+
+
+func _is_last() -> bool:
+	return _index >= _lines.size() - 1
+
+
+## 다음 말 (글이 나오는 중이면 끝까지 보여 주기만). 마지막 말에 고를 버튼이 있으면 넘어가지 않음
+func advance() -> void:
+	if _done:
+		return
+	if _shown < _text.text.length():
+		_shown = _text.text.length()
+		_text.visible_characters = -1
+		return
+	if _is_last():
+		if _choices.is_empty():
+			_finish("")
+		return
+	_index += 1
+	_show_line()
+
+
+## 테스트 · 건너뛰기: 마지막 말을 다 보여 줌 (버튼이 있으면 버튼이 보임)
+func skip_to_end() -> void:
+	_index = maxi(_lines.size() - 1, 0)
+	_show_line()
+	_shown = _text.text.length()
+	_text.visible_characters = -1
+	_process(0.0)
+
+
+func _finish(name: String) -> void:
+	if _done:
+		return
+	_done = true
+	chosen.emit(name)
+
+
+## 입력은 여기서 먼저 받음 (영지 단축키 · 지도 클릭은 막음). 고를 버튼 위 클릭은 버튼이 받게 둠
+func _input(event: InputEvent) -> void:
+	if _done or not is_visible_in_tree():
+		return
+	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point(event.position):
+		return  # 고를 버튼 위 (누름 · 뗌 · 움직임)는 버튼이 받음
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		advance()
+	elif event.is_action_pressed("ui_accept"):
+		advance()
+	elif not (event is InputEventKey or event is InputEventMouseButton):
+		return
+	get_viewport().set_input_as_handled()

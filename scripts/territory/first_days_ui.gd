@@ -150,6 +150,9 @@ func show_wish() -> void:
 func show_gate(then: Callable) -> void:
 	var gate: GateLogic = _t.gate
 	var list: Array[Dictionary] = gate.open_today()
+	if not list.is_empty() and list[0].kind == "wanderer":
+		_show_wanderers(list, then)
+		return
 	var box: VBoxContainer = _box()
 	if list.is_empty():
 		_label(box, "성문 면접 · %d일" % _t.day, 20)
@@ -161,48 +164,7 @@ func show_gate(then: Callable) -> void:
 	# 세로 카드: 이름 (♂/♀ · 나이) → 얼굴 → 솜씨 (한 줄에 하나 ★) → 특성 (2026-12-08)
 	var holder := CenterContainer.new()
 	box.add_child(holder)
-	var card := PanelContainer.new()
-	card.name = "GateCard"
-	card.custom_minimum_size = Vector2(230, 0)
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.1, 0.15)
-	style.border_color = {"suspicious": PURPLE, "companion": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
-	style.set_border_width_all(2 if a.kind != "normal" else 1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12)
-	card.add_theme_stylebox_override("panel", style)
-	holder.add_child(card)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 4)
-	card.add_child(inner)
-	var tips: PackedStringArray = []
-	if a.kind == "suspicious":
-		tips.append("⚠ %s — %s" % [a.title, a.tip])
-	elif a.kind == "companion" and String(a.get("tip", "")) != "":
-		tips.append(String(a.tip))
-	if String(a.get("whisper", "")) != "":
-		tips.append("세바스(작게): %s" % a.whisper)
-	card.tooltip_text = "\n".join(tips)
-	var p: Dictionary = a.person
-	var table: ResidentTable = _t.book.table
-	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
-	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
-	var face := TextureRect.new()
-	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)))
-	face.custom_minimum_size = Vector2(96, 96)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	inner.add_child(face)
-	if a.kind != "companion":
-		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
-		for key: String in p.skills:
-			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
-		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
-		_card_line(inner, "특성: %s" % trait_name, 14)
-		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
-			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+	holder.add_child(_gate_card(a))
 	if String(a.get("quote", "")) != "":  # 카드 아래 한마디 한 줄
 		_label(box, "「%s」" % a.quote, 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
@@ -237,6 +199,137 @@ func show_gate(then: Callable) -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")
 		show_gate(then))
+
+
+## 면접 카드 한 장 (세로: 이름 · 얼굴 · 솜씨 · 특성). 떠돌이 3장도 같은 카드
+func _gate_card(a: Dictionary) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "GateCard"
+	card.custom_minimum_size = Vector2(230, 0)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.12, 0.1, 0.15)
+	style.border_color = {"suspicious": PURPLE, "companion": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
+	style.set_border_width_all(2 if a.kind != "normal" else 1)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(12)
+	card.add_theme_stylebox_override("panel", style)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	card.add_child(inner)
+	var tips: PackedStringArray = []
+	if a.kind == "suspicious":
+		tips.append("⚠ %s — %s" % [a.title, a.tip])
+	elif a.kind == "companion" and String(a.get("tip", "")) != "":
+		tips.append(String(a.tip))
+	if String(a.get("whisper", "")) != "":
+		tips.append("세바스(작게): %s" % a.whisper)
+	card.tooltip_text = "\n".join(tips)
+	var p: Dictionary = a.person
+	var table: ResidentTable = _t.book.table
+	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
+	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
+	var face := TextureRect.new()
+	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)))
+	face.custom_minimum_size = Vector2(96, 96)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	inner.add_child(face)
+	if a.kind != "companion":
+		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
+		for key: String in p.skills:
+			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
+		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
+		_card_line(inner, "특성: %s" % trait_name, 14)
+		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
+			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+	return card
+
+
+# ── 1일 아침 떠돌이 3명 (2026-12-09) ─────────────────
+
+const CARD_SIZE: Vector2 = Vector2(210, 300)
+const FLIP_SECONDS: float = 0.16
+
+## 뒤집힌 카드 3장을 한 번에. 누르면 한 장씩 뒤집힘 (가로로 접혔다 펴짐) → 다 뒤집으면 「함께 영지로」 (돌려보내기 · 모두 받기 없음)
+func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
+	var box: VBoxContainer = _box()
+	_label(box, "성문 · 떠돌이 셋", 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", 14, Color(1, 1, 1, 0.7)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.name = "WandererCards"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	var go: Button = _button(box, "함께 영지로 ▶", func() -> void:
+		for line in _t.gate.accept_wanderers():
+			_said(line)
+		box.visible = false
+		scene._refresh()
+		then.call(), true)
+	go.name = "WandererGo"
+	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	go.custom_minimum_size = Vector2(180, 36)
+	var left: Array[int] = [list.size()]
+	for i in list.size():
+		var slot := Control.new()  # 자리 크기는 고정, 안의 카드만 접혔다 펴짐
+		slot.custom_minimum_size = CARD_SIZE
+		row.add_child(slot)
+		var back := Button.new()
+		back.name = "WandererBack_%d" % i
+		back.focus_mode = Control.FOCUS_NONE
+		back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		back.size = CARD_SIZE
+		back.pivot_offset = CARD_SIZE / 2.0
+		back.text = "☾
+
+?"
+		back.add_theme_font_size_override("font_size", 34)
+		back.add_theme_color_override("font_color", GOLD)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.16, 0.1, 0.22)
+		style.border_color = GOLD
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(8)
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var s: StyleBoxFlat = style.duplicate()
+			if state == "hover":
+				s.bg_color = Color(0.22, 0.14, 0.3)
+			back.add_theme_stylebox_override(state, s)
+		slot.add_child(back)
+		var a: Dictionary = list[i]
+		back.pressed.connect(func() -> void:
+			back.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 두 번 안 눌림 (뒤집는 중)
+			back.name = "WandererFlipping_%d" % i
+			var tween: Tween = back.create_tween()
+			tween.tween_property(back, "scale:x", 0.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+			tween.tween_callback(func() -> void:
+				var front: Control = _wanderer_front(a)
+				front.size = CARD_SIZE
+				front.pivot_offset = CARD_SIZE / 2.0
+				front.scale.x = 0.0
+				slot.add_child(front)
+				back.queue_free()
+				var open: Tween = front.create_tween()
+				open.tween_property(front, "scale:x", 1.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+				left[0] -= 1
+				if left[0] == 0:
+					go.disabled = false))
+
+
+## 떠돌이 카드 앞면: 면접 카드 + 한마디
+func _wanderer_front(a: Dictionary) -> Control:
+	var card: PanelContainer = _gate_card(a)
+	card.name = "WandererFront"
+	card.custom_minimum_size = CARD_SIZE
+	var inner: VBoxContainer = card.get_child(0)
+	(inner.get_child(1) as Control).custom_minimum_size = Vector2(80, 80)  # 얼굴을 조금 작게 (한마디 자리)
+	if String(a.get("quote", "")) != "":
+		var quote: Label = _card_line(inner, "「%s」" % a.quote, 12, Color(1, 1, 1, 0.75))
+		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		quote.custom_minimum_size.x = CARD_SIZE.x - 30
+	return card
 
 
 ## 카드 안 가운데 줄

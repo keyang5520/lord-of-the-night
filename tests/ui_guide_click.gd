@@ -87,7 +87,9 @@ func _run() -> void:
 	var guide: TerritoryGuide = scene._guide
 	t.rules.suspicious_chance = 0.0
 	print("[새 게임 → 안내 받기]")
-	var yes: Button = _find_button(scene._report_box, "예 — 안내")
+	scene._talk.skip_to_end()  # 세바스 대화창 마지막 말 (2026-12-09)
+	await process_frame
+	var yes: Button = _find_button(scene._talk, "안내 받기")
 	_check(yes != null and not t.guide_on, "오프닝: 「세바스의 안내를 받으시겠습니까?」")
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
@@ -99,34 +101,43 @@ func _run() -> void:
 	_check(scene._minute == minute and guide.holds_clock(), "꼭 따라가기 동안 시계 멈춤")
 	# 꼭 따라가기를 고리 자리 클릭으로 끝까지 (공사 · 식당 짓기는 시간을 흘림)
 	var seen: Array[String] = []
-	for i in 120:
+	for i in 300:
 		await process_frame
 		var id: String = String(guide.step.get("id", ""))
 		if guide.is_done("h_owner"):
 			break
 		if not seen.has(id):
 			seen.append(id)
+		if is_instance_valid(scene._talk):  # 세바스 대화창 (성문 뒤 「움막부터」): 클릭으로 넘김
+			await _click(Vector2(576, 300))
+			continue
 		match id:
-			"h_decide":
-				var accept: Button = guide.find_target("GateAccept")
-				await _click(accept.global_position + accept.size / 2.0)
-			"h_choice":
-				if guide.target.size == Vector2.ZERO:  # 남은 지원자 → 나머지 돌려보내고 영지로
-					var rest: Button = _find_button(scene._report_box, "나머지 돌려보내기")
-					if rest == null:
-						rest = _find_button(scene._report_box, "영지로")
-					if rest != null:
-						await _click(rest.global_position + rest.size / 2.0)
-				else:
-					await _click(guide.target.get_center())
+			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
+				await _click(guide.target.get_center())
+				await create_timer(0.4).timeout  # 뒤집는 연출
 			"h_place", "h_canteen", "h_house":
 				if scene._mode == scene.Mode.BUILD:
 					await _click_cell(scene, _free_cell(scene))
 					await _key(KEY_ESCAPE)
 				elif guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
+			"h_builder":  # 처음엔 다 일 없음 (2026-12-09): 👥 → 명단 줄 [일 ▾] → 건축
+				var pick: OptionButton = guide.find_target("RowJob_*") as OptionButton
+				if pick != null and scene._side_view == "residents":
+					_check(guide._shades[0].visible and guide.target.size != Vector2.ZERO, "망치 들 사람: 명단 줄 [일 ▾]에 고리")
+					await _click(pick.global_position + pick.size / 2.0)
+					await process_frame
+					pick.select(0)
+					pick.item_selected.emit(0)
+					await process_frame
+					_check(t.book.people.any(func(p: Dictionary) -> bool: return p.job_pref == "build"), "[일 ▾] → 건축 (한 명)")
+					await _key(KEY_ESCAPE)
+				elif guide.target.size != Vector2.ZERO:
+					await _click(guide.target.get_center())
 			"h_site", "h_owner":
 				var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
+				if later == null and scene._report_box.visible:  # 10:00 늦은 지원자 면접 (건축이 한 명이라 식당이 그 뒤에 지어짐)
+					later = _find_button(scene._report_box, "받기")
 				if later != null:  # 1일 10:00 「지붕」 창이 칸을 가리면 먼저 닫음
 					await _click(later.global_position + later.size / 2.0)
 				elif guide.holds_clock() and guide.target.size != Vector2.ZERO:
@@ -137,7 +148,7 @@ func _run() -> void:
 					scene._refresh()
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"9단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(["h_decide", "h_choice", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 첫 결정 · 집 · 식당 · 주인 단계를 차례로")
+	_check(["h_decide", "h_place", "h_builder", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 움막 자리 · 망치 들 사람 · 하나 더 · 식당 · 주인 단계를 차례로")
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 가벼운 안내: 나무가 바닥이면 건설 탭 → 벌목, 어둡게 안 함 · ✕ → 안내 끄기
 	print("[가벼운 안내 · 끄기]")

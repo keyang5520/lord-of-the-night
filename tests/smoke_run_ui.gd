@@ -25,6 +25,7 @@ func _run() -> void:
 	while game_state.run.is_quiet_day():
 		current_scene._report_box.visible = false
 		current_scene._minute = current_scene.bed_minute()
+		current_scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
 		current_scene._go_to_bed()
 		await _frames(5)
 		print("%d일 취침 → 보고 버튼: %s" % [game_state.run.territory_day(), (current_scene._report_box.get_child(-1) as Button).text])
@@ -33,6 +34,7 @@ func _run() -> void:
 		print("  → ", current_scene.name, " %d일 새벽 보고 %s · 영지민 피로 평균 %d" % [game_state.run.territory_day(), current_scene._report_box.visible, game_state.run.territory.book.average_fatigue()])
 	current_scene._report_box.visible = false
 	current_scene._minute = current_scene.bed_minute()
+	current_scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
 	current_scene._go_to_bed()
 	await _frames(5)
 	print("%d일 (마지막 조용한 날) 취침 → 보고 버튼: %s" % [game_state.run.territory_day(), (current_scene._report_box.get_child(-1) as Button).text])
@@ -78,6 +80,7 @@ func _run() -> void:
 		for x in 20:
 			if not built and t.place("house", t.map.legacy_offset + Vector2i(x, y)):
 				built = true
+	current_scene.show_day_report = true  # 보고 창을 띄워 두고 _depart를 직접 누름
 	current_scene._start_day()
 	await _frames(5)
 	print("낮 보고: ", " / ".join(game_state.run.last_report))

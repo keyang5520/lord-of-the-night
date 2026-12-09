@@ -81,10 +81,10 @@ func _skip_quiet_days(scene: Control) -> Control:
 	while gs.run.is_quiet_day():
 		scene._report_box.visible = false
 		scene._minute = scene.bed_minute()
-		scene._go_to_bed()
-		await _frames(5)
-		scene._sleep_quiet()
+		var day: int = gs.run.territory_day()
+		scene._go_to_bed()  # 하루 끝 보고 창 없이 바로 잠들기 → 다음 날 (2026-12-09)
 		await _frames(10)
+		_check(current_scene != scene and gs.run.territory_day() == day + 1, "%d일 재움 → 보고 창 없이 %d일 새벽" % [day, gs.run.territory_day()])
 		scene = current_scene
 	scene._report_box.visible = false
 	scene._run.dawn_pending = false
@@ -99,6 +99,9 @@ func _run() -> void:
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
 	var scene: Control = current_scene
+	if is_instance_valid(scene._talk):  # 세바스 대화창은 ui_territory_click에서 봄
+		scene._talk.get_parent().queue_free()
+		scene._talk = null
 	scene._report_box.visible = false
 	print("[0일: 포탈]")
 	_check(scene._t.map.portal_rect().size == Vector2i(2, 2), "지도에 포탈 2×2 (%s)" % scene._t.map.portal_rect())
@@ -115,6 +118,7 @@ func _run() -> void:
 	_check(_all_text(scene._portal_box).contains("재우고 나면 문이 열립니다"), "마지막 조용한 날도 재우기 전엔 잠김")
 	await _key(KEY_ESCAPE)
 	scene._minute = scene.bed_minute()
+	scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
 	scene._go_to_bed()
 	await _frames(5)
 	_check(scene._day_done and _all_text(scene._report_box).contains("저 문이 오늘 처음 빛납니다"), "재우면 보고 + 세바스 포탈 안내")
@@ -134,6 +138,7 @@ func _run() -> void:
 	scene = await _skip_quiet_days(current_scene)
 	scene._report_box.visible = false
 	scene._minute = scene.bed_minute()
+	scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
 	scene._go_to_bed()
 	await _frames(3)
 	scene._depart()
@@ -156,18 +161,10 @@ func _run() -> void:
 	await _click(_find_button(scene._portal_box, "아니오").global_position + Vector2(10, 10))
 	_check(not scene._portal_box.visible and not scene._day_done, "「아니오」 클릭 → 아무 일 없음")
 	await _click(_portal_point(scene))
-	await _key(KEY_ENTER)
-	_check(scene._day_done and scene._report_box.visible, "Enter → 남은 낮 빨리 감기 → 집사 보고")
-	var go: Button = _find_button(scene._report_box, "사냥 맵으로")
-	_check(go != null, "보고 버튼이 「사냥 맵으로」")
-	_check(scene._t.map.portal_rect().size != Vector2i.ZERO and scene._day_done, "해 질 녘: 포탈이 빛남 (portal_lit)")
-	# 해 질 녘에 포탈을 다시 눌러도 바로 출발 창
-	await _click(_portal_point(scene))
-	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("사냥 맵으로 이동하시겠습니까?"), "해 질 녘 포탈 클릭 → 「이동하시겠습니까?」")
 	var night_before: int = gs.run.night_index
 	await _key(KEY_ENTER)
 	await _frames(10)
-	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, "예 → 밤 지도 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, "Enter → 남은 낮 빨리 감기 → 보고 창 없이 밤 지도 (%s)" % current_scene.scene_file_path)
 	_check(gs.run.night_index == night_before + 1 and gs.field_region_chosen and gs.has_save(), "다음 밤 · 지역 고름 · 자동 저장")
 
 	gs.delete_save()

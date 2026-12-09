@@ -276,12 +276,8 @@ func petition_matches(id: String, p: Dictionary) -> bool:
 			return p.family.any(func(fid: int) -> bool: return book.by_id(fid).get("donations", 0) >= 3)
 		"anemic":
 			return p.blood_vol <= t.rules.severe_anemia_threshold
-		"dwarf_table":
-			return p.race == "dwarf" and not dwarf_table and t.count_built("canteen") > 0
 		"fight":
 			return p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight")
-		"worshipper":
-			return p.traits.has("worshipper") and not p.ghoul_candidate
 		"prisoner_friend":
 			return p.origin == "prisoner" and not prisoners.is_empty()
 		"rare_blood":
@@ -302,7 +298,7 @@ func make_petitions() -> Array[Dictionary]:
 		return petitions
 	petitions.clear()
 	petitions_day = t.day
-	if t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020)
+	if not _rules().audience_on or t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020) · 지금은 꺼 둠 (2026-12-09)
 		return petitions
 	var book: ResidentBook = _book()
 	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown)
@@ -370,18 +366,6 @@ func answer_petition(index: int, choice: String) -> String:
 				book.add_fear(p, 3)
 				_reject(p)
 				text = "\"피가 모자라면 더 먹어라.\" 세바스가 빵 한 조각을 쥐여 보냈습니다."
-		"dwarf_table":
-			if a and t.wood >= 5:
-				t.wood -= 5
-				dwarf_table = true
-				_accept(p)
-				text = "식당 구석에 드워프 식탁을 놓았습니다. (나무 5) 수프가 다시 넘어간다고 합니다."
-			else:
-				for other in book.people:
-					if other.race == "dwarf":
-						book.add_memory(other, "dwarf_soup", -3, 3)
-				_reject(p)
-				text = "\"수프는 수프다.\" 드워프들이 수염을 쓰다듬으며 불만을 삼켰습니다."
 		"fight":
 			if a:
 				book.move_home(p)
@@ -395,15 +379,6 @@ func answer_petition(index: int, choice: String) -> String:
 						book.add_fear(other, 4)
 				_reject(p)
 				text = "앙숙 둘을 교수대 앞에 세워 두셨습니다. 둘 다 갑자기 사이가 좋아졌습니다."
-		"worshipper":
-			if a:
-				p.ghoul_candidate = true
-				_accept(p)
-				text = "%s를 다음 보름 구울 후보에 올렸습니다. 기뻐서 울었다고 합니다." % p.name
-			else:
-				p.donate = "priority"
-				book.add_memory(p, "petition_yes", 3)
-				text = "\"넌 피 주머니로 충분해.\" %s는 이것도 칭찬으로 들었습니다." % p.name
 		"prisoner_friend":
 			if a and not prisoners.is_empty():
 				var freed: Dictionary = prisoners.pop_front()

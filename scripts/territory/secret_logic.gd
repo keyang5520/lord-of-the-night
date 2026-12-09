@@ -209,7 +209,7 @@ func morning(lines: Array[String]) -> void:
 	var person: int = 0
 	match id:
 		"wine":
-			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job == "owner")
+			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job in ResidentBook.OWNER_JOBS)
 			var pool: Array = owners if not owners.is_empty() else t.book.people
 			if not pool.is_empty():
 				person = int(pool[t.rng.randi_range(0, pool.size() - 1)].id)

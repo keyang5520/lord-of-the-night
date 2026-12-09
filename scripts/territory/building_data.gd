@@ -89,11 +89,19 @@ func storage_cap(res: String, level: int = 1) -> int:
 	return int(caps[clampi(level - 1, 0, caps.size() - 1)]) if not caps.is_empty() else 0
 
 
-## 칸 수 (kind: "owner" · "gather" · "food")
+## 주인 칸의 일 (2026-12-09: 건물마다 따로 — 식당 = 요리, 징세소 = 세금, 나머지는 따로 정할 때까지 주인)
+const OWNER_JOB: Dictionary = {"canteen": "cook", "tax_office": "tax"}
+
+
+func owner_job() -> String:
+	return String(OWNER_JOB.get(id, "owner"))
+
+
+## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food")
 func slots(kind: String) -> int:
 	match kind:
-		"owner":
-			return slots_owner
+		"cook", "tax", "owner":
+			return slots_owner if kind == owner_job() else 0
 		"gather":
 			return slots_gather
 		"food":
@@ -101,10 +109,10 @@ func slots(kind: String) -> int:
 	return 0
 
 
-## 칸이 있는 일 ("owner" · "gather" · "food" 중 하나, 없으면 "")
+## 칸이 있는 일 (owner_job() · "gather" · "food" 중 하나, 없으면 "")
 func slot_kind() -> String:
 	if slots_owner > 0:
-		return "owner"
+		return owner_job()
 	if slots_gather > 0:
 		return "gather"
 	if slots_food > 0:

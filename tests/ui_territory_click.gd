@@ -132,12 +132,29 @@ func _run() -> void:
 		_check(cut_text.text != first and scene._minute == m0, "다시 클릭 → 다음 줄 (%s), 컷씬 동안 시계 멈춤" % cut_text.text)
 		await _key(KEY_ESCAPE)
 		await process_frame
-	_check(not is_instance_valid(scene._cutscene) and scene._report_box.visible, "Esc → 건너뛰기 → 0일 오프닝 창이 뜸")
+	var talk: SebasDialog = scene._talk
+	_check(not is_instance_valid(scene._cutscene) and is_instance_valid(talk) and not scene._report_box.visible, "Esc → 건너뛰기 → 화면 아래 세바스 대화창 (2026-12-09)")
 	var minute: float = scene._minute
 	await process_frame
 	await process_frame
-	_check(scene._minute == minute, "오프닝 창이 떠 있는 동안 시계 멈춤")
-	scene._report_box.visible = false
+	_check(scene._minute == minute, "대화창이 떠 있는 동안 시계 멈춤")
+	if is_instance_valid(talk):
+		var say: Label = talk.find_child("SebasText", true, false)
+		var line0: String = say.text
+		await _click(Vector2(576, 300))  # 글이 나오는 중 → 끝까지
+		await _click(Vector2(576, 300))  # 다음 말
+		_check(say.text != line0 and say.text == scene.SEBAS_OPENING[1], "클릭 → 다음 말 (%s)" % say.text)
+		talk.skip_to_end()
+		var choices: Control = talk.find_child("SebasChoices", true, false)
+		_check(choices.visible and talk.find_child("GuideYes", true, false) != null and not talk.find_child("SebasNext", true, false).visible, "마지막 말: [안내 받기] [혼자 하기], ▶ 없음")
+		await _click(Vector2(576, 300))
+		_check(is_instance_valid(scene._talk), "마지막 말에선 아무 데나 눌러도 안 넘어감 (버튼으로만)")
+		scene._talk.get_parent().queue_free()
+		scene._talk = null
+		await process_frame
+	scene._t.gate.open_today()
+	scene._t.gate.accept_wanderers()  # 1일 떠돌이 3명 (카드 뒤집기는 ui_gate_click)
+	scene._refresh()
 
 	# 배치 (screens.md ⑧-1): 네 구석이 화면 안, 서로 안 겹침
 	print("[HUD 배치 1152×648]")
@@ -244,25 +261,23 @@ func _run() -> void:
 	await _click(_rect(hud._speed_buttons[0]).get_center())
 	_check(scene._speed == 0, "⏸ 버튼 클릭 → 일시정지")
 
-	# 자원 바 사람 칸 → 오른쪽 영지민 명단 (맨 위 3줄 · 일 현황)
+	# 자원 바 사람 칸 → 오른쪽 영지민 명단 (맨 위 아이콘 한 줄 · 사람마다 한 줄)
 	print("[영지민 칸 · 명단]")
 	await _click(_rect(hud.people_cell).get_center())
 	await process_frame
-	_check(scene._side_view == "residents" and hud._people_rows[0].is_visible_in_tree() and hud.people_cell.get_node("../..") != null and (hud.people_cell.get_meta("value") as Label).text == str(scene._t.book.people.size()),
-		"자원 바 사람 칸 (%s명) 클릭 → 명단, 맨 위에 영지민 3줄" % (hud.people_cell.get_meta("value") as Label).text)
-	await _click(_rect(hud._people_rows[0]).get_center())
-	_check(scene._side_view == "residents" and scene._resident_filter == "", "영지민 패널 1줄 클릭 → 영지민 목록")
-	await _click(_rect(hud._people_rows[1]).get_center())
-	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "영지민 패널 2줄 클릭 → 집 없는 영지민 목록")
+	_check(scene._side_view == "residents" and (hud.people_cell.get_meta("value") as Label).text == str(scene._t.book.people.size())
+		and scene._side.find_child("HeaderChip_homeless", true, false) != null and scene._side.find_child("ResidentSort", true, false) != null,
+		"자원 바 사람 칸 (%s명) 클릭 → 명단, 맨 위 아이콘 한 줄 (집 없음 · 쉬는 중) + 정렬 · 거르기 버튼" % (hud.people_cell.get_meta("value") as Label).text)
+	scene._resident_filter = ""
+	scene._refresh()
+	await process_frame
+	var rows: Array = scene._side.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("ResidentRow_"))
+	_check(rows.size() == scene._t.book.people.size() and rows.all(func(r: Button) -> bool: return r.text == "" and r.tooltip_text.contains("기분")), "사람마다 한 줄 (얼굴 · 이름 · 일 · 막대 3개, 숫자는 툴팁)")
+	await _click(_rect(scene._side.find_child("HeaderChip_homeless", true, false)).get_center())
+	await process_frame
+	_check(scene._side_view == "residents" and scene._resident_filter == "homeless", "집 없음 칸 클릭 → 집 없는 영지민만")
 	await _key(KEY_ESCAPE)
 	_check(not scene._select_panel.visible and scene._side_view == "", "Esc → 선택 창 닫힘")
-	# ① 3줄째 → 일별 영지민 목록 · 「일 현황」 칸 · 위 영지 상태 3칸 (C-020 ③-3)
-	scene._open_residents("")
-	await process_frame
-	await _click(_rect(hud._people_rows[2]).get_center())
-	await process_frame
-	_check(scene._side_view == "residents" and scene._resident_sort == "job", "영지민 패널 3줄 클릭 → 일 순 영지민 목록")
-	_check(hud._status_box.is_visible_in_tree() and hud._status_box.get_child_count() >= 1, "「일 현황」은 영지민 명단 맨 위 (%d줄)" % hud._status_box.get_child_count())
 	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.is_valid_int()
 		and hud._state_cells.fatigue.panel.tooltip_text == "피로 %s / 100" % hud._state_cells.fatigue.value.text, "자원 바 옆 의심 · 피로 · 포만 3칸 (아이콘 + 숫자, 툴팁 「피로 n / 100」)")
 	scene._open_view("")
@@ -273,12 +288,13 @@ func _run() -> void:
 	scene._open_residents("")
 	scene._refresh()
 	await process_frame
-	var idle_row: Button = _find_button(hud._status_box, "쉬는 중 ")
-	_check(idle_row != null, "일 없는 영지민 → 「일 현황」에 「쉬는 중 1」")
-	if idle_row != null:
-		await _click(_rect(idle_row).get_center())
+	var idle_row: Node = scene._side.find_child("ResidentRow_%d" % int(scene._t.book.people[0].id), true, false)
+	_check(idle_row != null and idle_row.find_child("RestIcon", true, false) != null, "일 없는 영지민 줄에 ⏸ 아이콘")
+	var free_chip: Control = scene._side.find_child("HeaderChip_free", true, false)
+	if free_chip != null:
+		await _click(_rect(free_chip).get_center())
 		await process_frame
-		_check(scene._side_view == "residents" and scene._resident_filter == "free", "「쉬는 중」 클릭 → 쉬는 영지민 목록")
+		_check(scene._side_view == "residents" and scene._resident_filter == "free", "쉬는 중 칸 클릭 → 쉬는 영지민만")
 		await _key(KEY_ESCAPE)
 	scene._t.book.set_job(scene._t.book.people[0], "build")
 	scene._refresh()
@@ -344,7 +360,7 @@ func _run() -> void:
 	tabs.toggle("")  # 아래 칸 클릭이 패널에 안 가리게
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
-	_check(scene._t.buildings.size() == 4 and built.id == "house" and built.days_left == 1 and scene._prompt.text.contains("재료 10개"), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (C-009: %s)" % scene._prompt.text)
+	_check(scene._t.buildings.size() == 2 and built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("재료 10개") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-009: %s)" % scene._prompt.text)
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	await _key(KEY_ESCAPE)
 	# 시작 집(C-021 · C-033 오두막)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
@@ -467,6 +483,7 @@ func _run() -> void:
 	_check(craft != null and not craft.disabled, "대장간 클릭 → 「철 칼」 제작 버튼")
 	await _press(craft)
 	_check(scene._t.orders.size() == 1, "철 칼 주문")
+	scene.show_day_report = true  # 창 없이 바로 넘어가면 장면이 바뀜 → 창을 띄워 두고 봄
 	scene._start_day()
 	await process_frame
 	_check(gs.run.gear.size() == 1, "낮이 지나면 철 칼 완성 (보고: %s)" % " / ".join(gs.run.last_report.filter(func(l: String) -> bool: return l.contains("대장간"))))
@@ -510,14 +527,22 @@ func _run() -> void:
 	scene._refresh()
 	await process_frame
 	var person: Button = null
-	for child in scene._side.get_children():
-		if child is Button and (child as Button).text.contains(first.name + " ·"):
-			person = child
-	await _press(person)
+	person = scene._side.find_child("ResidentRow_%d" % int(first.id), true, false)
+	await _press(person)  # 스크롤해서 보이게
+	await _click(person.global_position + Vector2(60, person.size.y / 2.0))  # 이름 쪽 (오른쪽 [일 ▾]은 일 고르기)
 	await process_frame
 	_check(scene._side_view == "resident:%d" % first.id, "영지민 클릭 → 상태창 (%s)" % first.name)
-	await _press(_find_button(scene._side, "헌혈 빼기"))
-	_check(first.donate == "exclude", "상태창 「헌혈 빼기」")
+	_check(scene._side.find_child("ResidentTab_mood", true, false) != null and scene._side.find_child("GazeButton", true, false) != null, "상태창: 위 카드 (막대 · 눈빛) + 탭 3개 (알현 칭찬 · 경고는 꺼 둠)")
+	var donate: OptionButton = scene._side.find_child("DonatePick", true, false)
+	if donate != null:
+		donate.select(2)
+		donate.item_selected.emit(2)
+		await process_frame
+	_check(first.donate == "exclude", "상태창 「일 · 집」 탭 헌혈 [빼기 ▾]")
+	await _press(scene._side.find_child("ResidentTab_mood", true, false))
+	await process_frame
+	_check(scene._resident_tab == "mood" and scene._side.find_child("DonatePick", true, false) == null, "「기분」 탭 → 기분 이유만")
+	scene._resident_tab = "work"
 	# 건물 툴팁 (C-011): 짓기 목록 「식량」 → 사냥막에 0.4초 올리면 비용·기능 (C-022: 관 안치소 없앰)
 	scene._side_view = ""
 	scene._close_selection()

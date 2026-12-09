@@ -3,7 +3,12 @@ extends Resource
 ## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
 
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
-@export var start_residents: int = 5
+## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 성문에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
+@export var start_residents: int = 0
+## 1일 아침 떠돌이 (residents.tres special 앞에서부터, 늘 같은 사람 · 같은 값). 뒤집힌 카드 3장 → 모두 들어옴. 0이면 예전 1일 면접
+@export var start_wanderers: int = 3
+## 1일 14:00 늦게 도착한 지원자 (C-027). 2026-12-09: 떠돌이 3명만 → 끔
+@export var late_applicant: bool = false
 ## 금화 40: 1~3일에 쓸 곳이 30뿐이라 감찰 보상 +100이 크게 느껴지게 (C-023)
 @export var start_gold: int = 40
 ## 건설 재료 (C-023): 나무 35 = 1일 필수 세트(첫 결정 + 집 + 급식소)에 딱, 돌 20 = 2일에 채석을 하게
@@ -24,7 +29,7 @@ extends Resource
 @export var cellar_storage: Dictionary = {}
 ## 시작 마을 (C-021): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물
 ## C-033: 시작 집은 오두막 (한스 · 그레타 첫 아기 그대로)
-@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "house", "x": 3, "y": 4}, {"id": "well", "x": 1, "y": 4}]
+@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}]  # 2026-12-09: 영주 집 + 창고(시작 재료) + 폐허만 (집 · 우물 없음)
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
 @export var carry: Dictionary = {"wood": 3, "stone": 3, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
 @export var carry_default: int = 4
@@ -244,6 +249,8 @@ extends Resource
 ## 새벽에 1~2명, 같은 영지민은 5일에 한 번
 @export var petitions_max: int = 2
 @export var petition_cooldown: int = 5
+## 알현을 여나: 새벽 청원 + 상태창 「칭찬 · 경고」 (2026-12-09: 일단 없앰 — 다시 설계할 때까지. 규칙 테스트는 켬)
+@export var audience_on: bool = false
 
 @export_group("승급 의식 (buildings.md 3장)")
 ## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 영지민 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 영지민 30 → 20, 100 → 70
@@ -440,6 +447,11 @@ extends Resource
 @export var gate_pass_days: int = 7
 @export var gate_dine_penalty: int = 2
 @export var gate_dine_days: int = 5
+## 2026-12-09: 성문엔 매일 아침 오지 않음. 1일 아침(튜토리얼) · 동료가 올 날만 아침 면접, 그 밖엔 한 시간마다 이 확률로
+## 나그네가 min~max명 (낮 · 저녁 아무 때나, 근무가 끝날 때까지). 확률을 무엇에 따라 바꿀지는 나중에
+@export var gate_visit_chance: float = 0.06
+@export var gate_visit_min: int = 1
+@export var gate_visit_max: int = 2
 ## 돌려보낸 동료(특별 지원자)는 이만큼 뒤 면접에 다시 옴 (볼크 2일 → 4일)
 @export var gate_companion_retry_days: int = 2
 ## 수상한 지원자: 이 날부터 하루 이 확률로 한 명
@@ -523,6 +535,9 @@ extends Resource
 @export var eat_minutes: int = 20
 ## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
 @export var new_arrival_satiety: int = 50
+## 처음 일을 저절로 줄까 (2026-12-09: false = 시작 5명 · 새로 온 사람 모두 일 없음, 영주가 정해야 일함).
+## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
+@export var auto_jobs: bool = false
 ## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
 @export var satiety_awake_hour: int = 2
 @export var satiety_sleep_hour: int = 1
