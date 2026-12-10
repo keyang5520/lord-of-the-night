@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 460" font-family="sans-serif" font-size="13">
+<rect width="720" height="460" fill="#1f1d1a"/>
+<rect x="0" y="0" width="720" height="40" fill="#2c2a27"/>
+<text x="16" y="25" fill="#eee">☾ 01:30</text><text x="90" y="25" fill="#aaa">해 뜨기까지 4시간 30분</text>
+<text x="420" y="25" fill="#aaa">성까지 1시간 30분</text><text x="600" y="25" fill="#aaa">◉ 의심 34</text>
+<rect x="0" y="40" width="520" height="370" fill="#26241f"/>
+<path d="M440 40 L520 40 L520 410 L400 410 Q390 260 440 40Z" fill="#0b0b0b"/>
+<text x="470" y="230" fill="#777" text-anchor="middle">미개척</text>
+<ellipse cx="170" cy="250" rx="235" ry="160" fill="none" stroke="#EF9F27" stroke-dasharray="6 5"/>
+<text x="300" y="100" fill="#BA7517" font-size="12">돌아올 수 있는 끝</text>
+<g stroke="#666" stroke-width="2" fill="none">
+<path d="M170 250 L100 180 L70 100"/><path d="M170 250 L260 210 L340 150"/><path d="M260 210 L310 310"/><path d="M170 250 L135 345"/><path d="M100 180 L45 260"/></g>
+<path d="M340 150 L420 125" stroke="#666" stroke-width="2" stroke-dasharray="4 4"/>
+<path d="M170 250 L260 210 L340 150" stroke="#D85A30" stroke-width="3" fill="none"/>
+<g text-anchor="middle" font-size="16">
+<circle cx="170" cy="250" r="22" fill="#444" stroke="#999"/><text x="170" y="256" fill="#fff">城</text>
+<circle cx="100" cy="180" r="16" fill="#333" stroke="#999"/><text x="100" y="186" fill="#fff">⚔</text>
+<circle cx="260" cy="210" r="16" fill="#333" stroke="#999"/><text x="260" y="216" fill="#fff">⚔</text>
+<circle cx="70" cy="100" r="16" fill="#333" stroke="#999"/><text x="70" y="106" fill="#fff">?</text>
+<circle cx="45" cy="260" r="16" fill="#1f1d1a" stroke="#666" stroke-dasharray="3 3"/>
+<circle cx="135" cy="345" r="16" fill="#333" stroke="#999"/><text x="135" y="351" fill="#fff">✦</text>
+<circle cx="310" cy="310" r="16" fill="#333" stroke="#999"/><text x="310" y="316" fill="#fff">👤</text>
+<circle cx="340" cy="150" r="16" fill="#333" stroke="#D85A30" stroke-width="2.5"/><text x="340" y="156" fill="#fff">☠</text>
+<circle cx="420" cy="125" r="15" fill="#1f1d1a" stroke="#888" stroke-dasharray="3 3"/><text x="420" y="131" fill="#bbb">🌅</text></g>
+<rect x="380" y="170" width="130" height="44" rx="6" fill="#3a3834" stroke="#666"/>
+<text x="390" y="188" fill="#eee" font-size="12">드워프 국경</text><text x="390" y="205" fill="#aaa" font-size="12">드워프의 분노 45/100</text>
+<rect x="520" y="40" width="200" height="370" fill="#2c2a27"/>
+<text x="536" y="66" fill="#eee" font-weight="bold">범례</text>
+<g fill="#ddd" font-size="12">
+<text x="536" y="96">⚔ 사냥 — 피와 전리품</text><text x="536" y="126">☠ 강적 — 어렵고 큰 보상</text>
+<text x="536" y="156">👤 사람 — 마시거나 데려가거나</text><text x="536" y="186">✦ 쉼터 — 회복·자원·물건</text>
+<text x="536" y="216">? 수수께끼 — 열어 봐야 앎</text><text x="536" y="246">♛ 보스 — 보름 밤만</text>
+<text x="536" y="276">🌅 너무 멂 — 오늘 밤엔 못 감</text><text x="536" y="306">○ 안개 — 피 냄새로 드러남</text></g>
+<text x="536" y="350" fill="#999" font-size="11">핀을 누르면 이 칸이</text><text x="536" y="366" fill="#999" font-size="11">핀 자세히로 바뀜</text>
+<rect x="0" y="410" width="720" height="50" fill="#2c2a27"/>
+<g fill="#ddd" font-size="12"><rect x="14" y="422" width="150" height="26" rx="5" fill="none" stroke="#666"/><text x="24" y="440">🦇 박쥐 변신 · 피 5 · 2</text>
+<rect x="174" y="422" width="150" height="26" rx="5" fill="none" stroke="#666"/><text x="184" y="440">👻 어둠 걸음 · 피 5 · 2</text>
+<rect x="334" y="422" width="140" height="26" rx="5" fill="none" stroke="#666"/><text x="344" y="440">🩸 피 냄새 · 피 3 · 1</text>
+<text x="560" y="440" fill="#999">M 전체 지도 · R 귀환</text></g>
+</svg>
