@@ -7,16 +7,17 @@
 script = ExtResource("1_latxc")
 effect = 6
 chance = 0.3
-turns = 3
+seconds = 15.0
 
 [resource]
 script = ExtResource("2_krfjk")
 id = "blood_stab"
 display_name = "핏빛 찌르기"
-description = "적 1명 물리 근접 공격 (배율 1.0) → 출혈 3턴 (확률 30%)"
+description = "적 1명 물리 근접 공격 (배율 1.0) → 출혈 15초 (3초마다 최대 HP 3%) (확률 30%)"
 owner = "lord"
 grade = 1
 cost_type = 1
 cost = 3
+cooldown_sec = 6.0
 usable_row = 1
 effects = Array[ExtResource("1_latxc")]([SubResource("Resource_5eip3")])

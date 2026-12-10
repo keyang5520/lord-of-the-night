@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_mi5u7"]
+
+[resource]
+script = ExtResource("1_mi5u7")
+id = "sebas_wit"
+display_name = "세바스의 입담"
+grade = 2
+tags = PackedStringArray("shadow")
+role = "정체 숨기기"
+effect_text = "의심 사건 핑계 선택지 효과 2배"
+proto = true

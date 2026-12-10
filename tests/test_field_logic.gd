@@ -223,11 +223,8 @@ func _test_boss() -> void:
 	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "조사하면 전투, 아군 턴부터")
 	_check(requests[0].enemies == ["wolf", "ash_fang", "wolf"] and requests[0].enemy_level == 4, "전투 구성: 늑대·잿빛 송곳니·늑대, 적 레벨 4")
 	_check(logic.is_waiting_battle() and not logic.try_move(Vector2i(0, 1)), "전투로 넘어가는 동안 필드는 멈춤")
-	logic.resolve_battle(BattleLogic.Result.FLED)
-	_check(boss.alive and logic.minutes == 10, "도망: 보스는 그 자리에 남고 10분")
-	logic.interact()
 	logic.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(not boss.alive and logic.minutes == 40, "이기면 보스는 사라지고 30분")
+	_check(not boss.alive and logic.minutes == 30, "이기면 보스는 사라지고 30분 (도망은 없음, C-051)")
 
 
 func _test_instant_kill() -> void:
@@ -302,16 +299,9 @@ func _test_field_run() -> void:
 	_check(encounter.items.size() == 2, "소지품이 전투 아이템으로")
 
 	var logic := BattleLogic.from_encounter(encounter, run)
-	logic.next_side()  # 아군 턴
-	logic.next_side()  # 적 턴: 기습당해 행동 못 함
-	var enemy_ap: int = 0
-	for unit in logic.units:
-		if unit.team == BattleUnit.Team.ENEMY:
-			enemy_ap += unit.ap
-	_check(enemy_ap == 0, "기습 성공: 적 첫 턴 행동력 0")
-	logic.next_side()
-	logic.next_side()
-	_check(logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.ap > 0), "두 번째 적 턴부터는 행동")
+	logic.start()
+	var waits: bool = logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.beat_timer >= 4.0)
+	_check(waits, "기습 성공 (선제): 적은 처음 4초 행동 없음")
 
 	var field := _logic(_forest(), 4)
 	field.loot = {"blood": 10, "gold": 20, "wood": 8, "potion_small": 1, "residents": 2}
@@ -538,7 +528,7 @@ func _test_witch_chain() -> void:
 	var logic := BattleLogic.new([a, e] as Array[BattleUnit])
 	logic.add_item(smoke, 1)
 	logic.add_item(antidote, 1)
-	logic.use_item(a, antidote, a)
+	logic.use_item(antidote, a)
 	_check(logic.silver_guard_pct == 30, "은 해독약: 교회에게 받는 피해 −30%")
 	# 같은 주사위로 맞으면 은 해독약 쪽이 덜 아픔
 	var plain_a := BattleUnit.new(lord, BattleUnit.Team.PLAYER, 1)
@@ -550,6 +540,4 @@ func _test_witch_chain() -> void:
 	var lost_plain: int = plain_a.data.max_hp - plain_a.hp
 	var lost_guard: int = a.data.max_hp - a.hp
 	_check(lost_guard < lost_plain, "은도끼 수도사 한 대: %d → %d" % [lost_plain, lost_guard])
-	a.ap = 3
-	logic.use_item(a, smoke, a)
-	_check(logic.fled, "연막탄: 바로 도망")
+	_check(logic.item_block_reason(smoke) != "", "연막탄: 도망이 없어져 전투에서 못 씀 (C-051)")

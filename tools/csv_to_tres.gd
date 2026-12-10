@@ -80,7 +80,7 @@ const TRIGGERS: Dictionary = {
 	"target_has": BattleTypes.Trigger.TARGET_HAS,
 	"in_row": BattleTypes.Trigger.IN_ROW,
 	"party_has": BattleTypes.Trigger.PARTY_HAS,
-	"round_from": BattleTypes.Trigger.ROUND_FROM,
+	"time_from": BattleTypes.Trigger.TIME_FROM,
 }
 const LIMITS: Dictionary = {
 	"": BattleTypes.Limit.NONE,
@@ -113,15 +113,16 @@ const EFFECTS: Dictionary = {
 	"kill_heal": BattleTypes.Effect.KILL_HEAL,
 	"vulnerable": BattleTypes.Effect.VULNERABLE,
 	"armor_break": BattleTypes.Effect.ARMOR_BREAK,
-	"ap_down": BattleTypes.Effect.AP_DOWN,
-	"ap_up": BattleTypes.Effect.AP_UP,
+	"delay": BattleTypes.Effect.DELAY,
+	"haste": BattleTypes.Effect.HASTE,
+	"card_cut": BattleTypes.Effect.CARD_CUT,
+	"rest": BattleTypes.Effect.REST,
 	"atk_up": BattleTypes.Effect.ATK_UP,
 	"def_up": BattleTypes.Effect.DEF_UP,
 	"taunt": BattleTypes.Effect.TAUNT,
 	"regen": BattleTypes.Effect.REGEN,
 	"multi_hit": BattleTypes.Effect.MULTI_HIT,
 	"summon": BattleTypes.Effect.SUMMON,
-	"cooldown": BattleTypes.Effect.COOLDOWN,
 	"flee_self": BattleTypes.Effect.FLEE_SELF,
 	"immune": BattleTypes.Effect.IMMUNE,
 	"element": BattleTypes.Effect.ELEMENT,
@@ -129,16 +130,16 @@ const EFFECTS: Dictionary = {
 }
 ## "부품:대상" 형식으로 param이 꼭 있어야 하는 부품 (summon:wolf, immune:bleed, element:silver)
 const PARAM_REQUIRED: Array[String] = ["summon", "immune", "element"]
-## turnsN을 비우면 쓰는 기본 지속 (effects.md 3-3·3-4)
-const DEFAULT_TURNS: Dictionary = {
-	"bleed": 3, "stun": 1, "charm": 1, "weaken": 2,
-	"vulnerable": 2, "armor_break": 2, "ap_down": 1, "atk_up": 2, "def_up": 2, "taunt": 1, "regen": 3,
-	"damage_cut": 1, "cover": 1,
+## secN을 비우면 쓰는 기본 지속 초 (C-051 6장: 출혈 15 · 기절 2.5 · 매혹 4 · 그 밖의 상태 n턴 × 5)
+const DEFAULT_SECONDS: Dictionary = {
+	"bleed": 15.0, "stun": 2.5, "charm": 4.0, "weaken": 10.0,
+	"vulnerable": 10.0, "armor_break": 10.0, "atk_up": 10.0, "def_up": 10.0, "taunt": 5.0, "regen": 15.0,
+	"damage_cut": 5.0, "cover": 5.0,
 }
 ## valueN이 꼭 있어야 하는 부품 (크기가 효과의 전부라서)
 const VALUE_REQUIRED: Array[String] = [
-	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "ap_down", "ap_up", "atk_up", "def_up", "regen",
-	"multi_hit", "summon", "cooldown", "pierce",
+	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "delay", "atk_up", "def_up", "regen",
+	"multi_hit", "summon", "rest", "pierce",
 ]
 ## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
 const PLANNED_EFFECTS: Array[String] = [
@@ -178,8 +179,8 @@ const ITEM_KINDS: Dictionary = {
 }
 const ITEM_PLACES: Array[String] = ["battle", "field", "territory", "smithy", "shop"]
 const CARD_KINDS: Dictionary = {"day": CardData.Kind.DAY, "night": CardData.Kind.NIGHT}
-## 특성화 카드 태그 (cards.md)
-const CARD_TAGS: Array[String] = ["blood", "fear", "trade", "defense", "night", "kin"]
+## 칙령 카드 태그 (cards.md 5장: 피 · 공포 · 그림자. 나머지는 30장 목록을 정하기 전 후보 카드의 옛 태그)
+const CARD_TAGS: Array[String] = ["blood", "fear", "shadow", "trade", "defense", "night", "kin"]
 const EQUIP_SLOTS: Dictionary = {
 	"weapon": EquipmentData.Slot.WEAPON,
 	"armor": EquipmentData.Slot.ARMOR,
@@ -329,7 +330,7 @@ func _diff(old: Resource, new: Resource) -> PackedStringArray:
 func _show(value: Variant) -> String:
 	if value is SkillEffect:
 		var e: SkillEffect = value
-		return "%s(%d, %d턴, %d%%)" % [BattleTypes.Effect.keys()[e.effect], e.value, e.turns, roundi(e.chance * 100)]
+		return "%s(%d, %s초, %d%%)" % [BattleTypes.Effect.keys()[e.effect], e.value, e.seconds, roundi(e.chance * 100)]
 	if value is Resource:
 		return (value as Resource).resource_path.get_file().get_basename()
 	if value is Array:
@@ -340,7 +341,7 @@ func _show(value: Variant) -> String:
 	return str(value)
 
 
-## 기본 공격은 CSV에 없고 battle.md 4장 표 기준: 행동계수 1, 배율 1.0
+## 기본 공격은 CSV에 없고 battle.md 기준: 무게 1, 배율 1.0
 func _make_basic_attacks() -> void:
 	var melee := SkillData.new()
 	melee.id = "basic_melee"
@@ -375,10 +376,10 @@ func _make_skill(row: Dictionary) -> void:
 	skill.usable_row = _lookup(ROWS, row.use_row, "use_row", row.id)
 	skill.target = _lookup(TARGETS, row.target, "target", row.id)
 	skill.reach = _lookup(REACHES, row.range, "range", row.id)
-	skill.ap_cost = int(row.ap_cost)
+	skill.weight = int(row.weight)
 	skill.cost_type = _lookup(COSTS, row.cost_type, "cost_type", row.id)
 	skill.cost = int(row.cost)
-	skill.cooldown = int(row.get("cooldown", "0")) if row.get("cooldown", "") != "" else 0
+	skill.cooldown_sec = float(row.cooldown_sec) if row.get("cooldown_sec", "") != "" else 0.0
 	skill.ai_condition = _lookup(BattleTypes.AI_CONDITION_IDS, row.get("ai_condition", "") if row.get("ai_condition", "") != "" else "always", "ai_condition", row.id)
 	skill.ai_value = row.get("ai_value", "")
 	_check_ai_condition(skill)
@@ -415,7 +416,7 @@ func _make_item(row: Dictionary) -> void:
 	item.lord_only = row.note.begins_with("영주 전용")
 	item.description = row.note
 	if item.kind == ItemData.Kind.CONSUMABLE and "battle" in places:
-		item.battle_ready = int(row.ap_cost) == 1
+		item.battle_ready = true
 		match row.effect:
 			"heal_hp":
 				item.heal = item.value
@@ -423,9 +424,6 @@ func _make_item(row: Dictionary) -> void:
 			"heal_hp_pct":
 				item.heal_hp_pct = item.value
 				item.description = "최대 HP %d%% 회복" % item.heal_hp_pct
-			"escape_100":  # 연막탄 (C-016에서 전투 효과 구현)
-				item.escape = true
-				item.description = "쓰면 바로 도망 (보스전 불가)"
 			"silver_guard":
 				item.silver_guard_pct = item.value
 				item.description = "그 전투 동안 교회(수도사·사제)에게 받는 피해 −%d%%" % item.value
@@ -619,7 +617,7 @@ func _make_equipment(row: Dictionary) -> void:
 ## 동료 AI 조건 값 검사 (effects.md 4장): % · 명 수는 숫자, target_has는 상태 id
 func _check_ai_condition(skill: SkillData) -> void:
 	match skill.ai_condition:
-		BattleTypes.AiCondition.ALWAYS:
+		BattleTypes.AiCondition.ALWAYS, BattleTypes.AiCondition.ENEMY_CASTING, BattleTypes.AiCondition.LORD_TARGETED:
 			pass
 		BattleTypes.AiCondition.TARGET_HAS:
 			if not BattleTypes.STATUS_IDS.has(skill.ai_value):
@@ -638,7 +636,7 @@ func _check_trigger(skill: SkillData) -> void:
 		_error("스킬 %s: 액티브인데 trigger가 있음" % skill.id)
 	var value: String = skill.trigger_value
 	match skill.trigger:
-		BattleTypes.Trigger.HP_BELOW, BattleTypes.Trigger.ROUND_FROM:
+		BattleTypes.Trigger.HP_BELOW, BattleTypes.Trigger.TIME_FROM:
 			if not value.is_valid_int():
 				_error("스킬 %s: trigger_value는 숫자여야 함 ('%s')" % [skill.id, value])
 		BattleTypes.Trigger.TARGET_HAS:
@@ -652,7 +650,7 @@ func _check_trigger(skill: SkillData) -> void:
 				_error("스킬 %s: on_attack 값은 비우거나 lord" % skill.id)
 
 
-## effectN / valueN / chanceN(%, 비우면 100) / turnsN 한 묶음 → SkillEffect. effectN이 비었으면 null
+## effectN / valueN / chanceN(%, 비우면 100) / secN(초) 한 묶음 → SkillEffect. effectN이 비었으면 null
 ## "summon:wolf"처럼 콜론 뒤는 param
 func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 	var text: String = row["effect%d" % n]
@@ -669,17 +667,17 @@ func _parse_effect(row: Dictionary, n: int) -> SkillEffect:
 	var value_text: String = row["value%d" % n]
 	if id in VALUE_REQUIRED and value_text == "":
 		_error("스킬 %s: 효과 '%s'에는 value%d가 필요함" % [row.id, id, n])
-	var turns_text: String = row["turns%d" % n]
-	var turns: int = DEFAULT_TURNS.get(id, 0) if turns_text == "" else int(turns_text)
+	var sec_text: String = row["sec%d" % n]
+	var seconds: float = DEFAULT_SECONDS.get(id, 0.0) if sec_text == "" else float(sec_text)
 	var chance_text: String = row["chance%d" % n]
-	var e := SkillEffect.make(EFFECTS[id], int(value_text), turns, 1.0 if chance_text == "" else int(chance_text) / 100.0)
+	var e := SkillEffect.make(EFFECTS[id], int(value_text), seconds, 1.0 if chance_text == "" else int(chance_text) / 100.0)
 	e.param = param
 	if id in PARAM_REQUIRED and param == "":
 		_error("스킬 %s: 효과 '%s'는 '%s:대상' 형식이어야 함" % [row.id, id, id])
-	if not id in PARAM_REQUIRED and not param in ["", "self", "no_cap"]:
-		_error("스킬 %s: 효과 '%s'의 param은 self(쓴 사람에게) 또는 no_cap(행동력 +의 턴당 제한 무시)만" % [row.id, id])
-	if param == "no_cap" and id != "ap_up":
-		_error("스킬 %s: no_cap은 ap_up에만" % row.id)
+	if not id in PARAM_REQUIRED and not param in ["", "self", "all"]:
+		_error("스킬 %s: 효과 '%s'의 param은 self(쓴 사람에게) 또는 all(card_cut: 모두 0으로)만" % [row.id, id])
+	if param == "all" and id != "card_cut":
+		_error("스킬 %s: all은 card_cut에만" % row.id)
 	if id == "immune" and not BattleTypes.STATUS_IDS.has(param):
 		_error("스킬 %s: immune — 모르는 상태 '%s'" % [row.id, param])
 	if id == "element" and not ELEMENTS.has(param):
@@ -724,11 +722,16 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.max_hp = int(row.hp)
 	unit.attack = int(row.atk)
 	unit.defense = int(row.def)
-	unit.max_ap = int(row.ap)
+	unit.beat = float(row.beat)
 	unit.basic_attack = _skills["basic_melee"] if row.row == "front" else _skills["basic_ranged"]
 
 	unit.skills = _skill_list(row.id, _split(row.skills), false)
 	unit.passives = _skill_list(row.id, _split(row.get("passive", "")), true)
+	# 레벨업 스킬 후보 (skill-cards.md 4장, C-047): id만 (액티브인지 확인)
+	var candidates: PackedStringArray = []
+	for skill in _skill_list(row.id, _split(row.get("levelup_skills", "")), false):
+		candidates.append(skill.id)
+	unit.levelup_skills = candidates
 
 	var weaknesses: Array[BattleTypes.Element] = []
 	for element in _split(row.element_weak):
@@ -838,34 +841,36 @@ func _describe(skill: SkillData, note: String) -> String:
 
 func _describe_effect(e: SkillEffect) -> String:
 	var value: int = e.value
-	var turns: int = e.turns
+	var sec: String = "%s초" % _sec_text(e.seconds)
 	match e.effect:
 		BattleTypes.Effect.DRAIN:
 			return "준 피해의 %d%%만큼 HP 회복" % value
 		BattleTypes.Effect.EVADE:
-			return "다음 공격 1번 회피"
+			return "다음 공격 1번 회피 (최대 10초)"
 		BattleTypes.Effect.VULNERABLE:
-			return "취약 %d턴 (받는 피해 +%d%%)" % [turns, value]
+			return "취약 %s (받는 피해 +%d%%)" % [sec, value]
 		BattleTypes.Effect.ARMOR_BREAK:
-			return "방어 깨기 %d턴 (방어력 -%d)" % [turns, value]
-		BattleTypes.Effect.AP_DOWN:
-			return ("자신 " if e.param == "self" else "") + "다음 턴 행동력 -%d" % value
-		BattleTypes.Effect.AP_UP:
-			return "이번 턴 행동력 +%d%s" % [value, " (턴당 제한 없음)" if e.param == "no_cap" else " (턴당 +1까지)"]
+			return "방어 깨기 %s (방어력 -%d)" % [sec, value]
+		BattleTypes.Effect.DELAY:
+			return "대상의 다음 행동 +%d박자" % value
+		BattleTypes.Effect.HASTE:
+			return "대상의 박자 시계 즉시 0 (같은 동료는 6초에 한 번)"
+		BattleTypes.Effect.CARD_CUT:
+			return "영주 카드 재사용 모두 0으로" if e.param == "all" else "영주 카드 재사용 전부 -%d초" % value
+		BattleTypes.Effect.REST:
+			return ("자신 " if e.param == "self" else "") + "%d초 동안 행동 안 함" % value
 		BattleTypes.Effect.ATK_UP:
-			return "공격력 +%d%% %d턴" % [value, turns]
+			return "공격력 +%d%% %s" % [value, sec]
 		BattleTypes.Effect.DEF_UP:
-			return "방어력 +%d %d턴" % [value, turns]
+			return "방어력 +%d %s" % [value, sec]
 		BattleTypes.Effect.TAUNT:
-			return "도발 %d턴 (적이 이 캐릭터만 노림)" % turns
+			return "도발 %s (적이 이 캐릭터만 노림)" % sec
 		BattleTypes.Effect.REGEN:
-			return "재생 %d턴 (턴마다 최대 HP %d%%)" % [turns, value]
+			return "재생 %s (3초마다 최대 HP %d%%)" % [sec, value]
 		BattleTypes.Effect.MULTI_HIT:
 			return "%d번 연타" % value
 		BattleTypes.Effect.SUMMON:
 			return "%s 부르기 (최대 %d)" % [e.param, value]
-		BattleTypes.Effect.COOLDOWN:
-			return "%d턴마다" % value
 		BattleTypes.Effect.FLEE_SELF:
 			return "전투에서 도망"
 		BattleTypes.Effect.IMMUNE:
@@ -875,22 +880,27 @@ func _describe_effect(e: SkillEffect) -> String:
 		BattleTypes.Effect.PIERCE:
 			return "방어력 %d%% 무시" % value
 		BattleTypes.Effect.CHARM:
-			return "%d턴 매혹 (제 편을 공격, 보스에게는 실패)" % turns
+			return "매혹 %s (제 편을 공격, 보스에게는 실패)" % sec
 		BattleTypes.Effect.STUN:
-			return "기절 %d턴" % turns
+			return "기절 %s (보스는 다음 행동 +2초)" % sec
 		BattleTypes.Effect.COVER:
-			return "다음 내 턴까지 대신 피해를 받음"
+			return "%s 동안 대신 피해를 받음" % sec
 		BattleTypes.Effect.BLEED:
-			return "출혈 %d턴" % turns
+			return "출혈 %s (3초마다 최대 HP 3%%)" % sec
 		BattleTypes.Effect.WEAKEN:
-			return "약화 %d턴" % turns
+			return "약화 %s" % sec
 		BattleTypes.Effect.HEAL:
 			return "최대 HP %d%% 회복" % value
 		BattleTypes.Effect.DAMAGE_CUT:
-			return "다음 내 턴까지 받는 피해 -%d%%" % value
+			return "%s 동안 받는 피해 -%d%%" % [sec, value]
 		BattleTypes.Effect.KILL_HEAL:
 			return "쓰러뜨린 적마다 최대 HP %d%% 추가 회복" % value
 	return ""
+
+
+## 2.5 → "2.5", 10.0 → "10"
+static func _sec_text(seconds: float) -> String:
+	return str(int(seconds)) if is_equal_approx(seconds, roundf(seconds)) else "%.1f" % seconds
 
 
 func _read_csv(file_name: String) -> Array[Dictionary]:

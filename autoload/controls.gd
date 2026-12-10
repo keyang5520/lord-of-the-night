@@ -39,20 +39,16 @@ const DEFAULTS: Dictionary = {
 	"tab_companions": [KEY_6],
 	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
 	"storage_overlay": [KEY_TAB],
-	# 전투 (controls.md 2장, C-045: 영주만 조종). 도망(Shift+Esc)은 메뉴 버튼으로만
-	"battle_attack": [KEY_Q],
-	"battle_defend": [KEY_D],
+	# 전투 (controls.md 2장, C-051 실시간): 카드 1~4 · 아이템 Q · [자동] A · 일시정지 Space · 속도 Tab.
+	# 집중 공격 = 적 오른쪽 클릭, 성향 = 동료 오른쪽 클릭, 제압 = 손 아이콘 클릭 (마우스만)
 	"battle_skill_1": [KEY_1],
 	"battle_skill_2": [KEY_2],
 	"battle_skill_3": [KEY_3],
 	"battle_skill_4": [KEY_4],
-	"battle_item": [KEY_I],
-	"battle_swap": [KEY_S],
-	"battle_subdue": [KEY_C],
-	"battle_focus": [KEY_F],
+	"battle_item": [KEY_Q],
 	"battle_auto": [KEY_A],
-	"battle_speed": [KEY_V],
-	"battle_end_turn": [KEY_SPACE],
+	"battle_pause": [KEY_SPACE],
+	"battle_speed": [KEY_TAB],
 }
 
 

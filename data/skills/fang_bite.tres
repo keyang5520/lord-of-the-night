@@ -15,6 +15,7 @@ display_name = "송곳니"
 description = "적 1명 물리 근접 공격 (배율 0.8) → 준 피해의 50%만큼 HP 회복"
 owner = "lord"
 grade = 1
+cooldown_sec = 6.0
 usable_row = 1
 power = 0.8
 effects = Array[ExtResource("1_oi356")]([SubResource("Resource_v4kpi")])

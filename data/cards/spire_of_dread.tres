@@ -10,4 +10,3 @@ grade = 3
 tags = PackedStringArray("fear", "defense")
 role = "방어"
 effect_text = "공포 1당 보복 피해 -0.5%"
-proto = true

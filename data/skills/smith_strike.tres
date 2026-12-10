@@ -7,17 +7,17 @@
 script = ExtResource("1_lengr")
 effect = 12
 value = 4
-turns = 2
+seconds = 10.0
 
 [resource]
 script = ExtResource("2_o6xli")
 id = "smith_strike"
 display_name = "대장장이의 일격"
-description = "적 1명 물리 근접 공격 (배율 1.4) → 방어 깨기 2턴 (방어력 -4)"
+description = "적 1명 물리 근접 공격 (배율 1.4) → 방어 깨기 10초 (방어력 -4)"
 owner = "warrior"
 grade = 2
-ap_cost = 2
-cooldown = 2
+weight = 2
+cooldown_sec = 12.0
 usable_row = 1
 power = 1.4
 effects = Array[ExtResource("1_lengr")]([SubResource("Resource_84fv7")])

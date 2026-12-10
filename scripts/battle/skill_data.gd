@@ -1,6 +1,6 @@
 class_name SkillData
 extends Resource
-## 스킬 하나 = 틀(대상·행동계수·비용·배율·속성·줄) + 효과 최대 2개 (effects.md 1장).
+## 스킬 하나 = 틀(대상·무게·재사용·비용·배율·속성·줄) + 효과 최대 2개 (effects.md 1장).
 ## 기본 공격도 비용 없는 스킬로 표현한다.
 ## data/skills/*.tres는 tools/csv_to_tres.gd가 docs/data/skills.csv에서 만든다.
 
@@ -15,7 +15,7 @@ extends Resource
 @export var kind: BattleTypes.SkillKind = BattleTypes.SkillKind.ACTIVE
 ## 패시브 발동 조건 (effects.md 4장). 액티브는 NONE
 @export var trigger: BattleTypes.Trigger = BattleTypes.Trigger.NONE
-## 조건 값: hp_below "50", round_from "15", target_has "bleed", party_has "beast"(세력), on_attack "lord"
+## 조건 값: hp_below "50", time_from "150"(초), target_has "bleed", party_has "beast"(세력), on_attack "lord"
 @export var trigger_value: String = ""
 @export var limit: BattleTypes.Limit = BattleTypes.Limit.NONE
 ## 고유 스킬 강화판 (skills.csv의 "<id>_lv4" 행). upgrade_level 이상이면 이걸로 바뀐다
@@ -23,12 +23,12 @@ extends Resource
 @export var upgrade_level: int = 0
 
 @export_group("틀")
-## 행동계수: 쓰는 데 드는 행동력
-@export var ap_cost: int = 1
+## 무게 (C-051): 이 행동이 박자 몇 개만큼 걸리나. 쓰고 나면 다음 행동까지 박자 × 무게 (0이면 바로 다음)
+@export var weight: int = 1
 @export var cost_type: BattleTypes.Cost = BattleTypes.Cost.NONE
 @export var cost: int = 0
-## 대기 라운드 (동료 스킬, C-045): 쓴 뒤 아군 턴이 이만큼 시작돼야 다시 쓴다. 영주·적은 0
-@export var cooldown: int = 0
+## 재사용 · 대기 (초, C-051): 영주 카드 재사용 · 동료 스킬 대기 · 적 「N초마다」. 0이면 없음
+@export var cooldown_sec: float = 0.0
 ## 동료 AI가 이 스킬을 쓰는 조건 (battle.md 0장, effects.md 4장). 값: "60"(%), "3"(명), "bleed"(상태)
 @export var ai_condition: BattleTypes.AiCondition = BattleTypes.AiCondition.ALWAYS
 @export var ai_value: String = ""
@@ -40,7 +40,7 @@ extends Resource
 @export var element: BattleTypes.Element = BattleTypes.Element.PHYSICAL
 ## 공격력 배율. 0이면 피해 없음
 @export var power: float = 1.0
-## 기본 공격 (메뉴의 "공격" 버튼)
+## 기본 공격 (자기 박자마다 자동)
 @export var is_basic_attack: bool = false
 
 @export_group("효과")

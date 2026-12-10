@@ -1,7 +1,7 @@
 extends Control
 ## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 오늘 밤 갈 지역 · 파티 상태 · 소지품 · 성채 보너스
 ## → 「출발」(자동 저장 → 필드) 또는 「쉬기」(밤을 건너뛰고 새벽 설계로, 동료 피로 0).
-## 카드 장착·준비물 고르기·직접 막기는 뒤 단계 (M2).
+## 영주 스킬 장착 (C-047). 칙령 바꾸기 · 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
@@ -122,6 +122,7 @@ func _refresh() -> void:
 			_box.add_child(row)
 		if not unit.is_lord:
 			_stance_button(unit.id)
+	_lord_skills_panel()
 	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
@@ -174,6 +175,31 @@ func _refresh() -> void:
 	rest.pressed.connect(_rest)
 	buttons.add_child(rest)
 	_box.add_child(buttons)
+
+
+## 영주 스킬 장착 (skill-cards.md 5장): 아는 스킬 중 4개 (각성 ② +1). 누르면 켜고 끔
+func _lord_skills_panel() -> void:
+	var known: Array[SkillData] = _run.lord_known()
+	var equipped: Array[String] = _run.lord_equipped()
+	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
+	var flow := HFlowContainer.new()
+	flow.name = "LordSkills"
+	for skill in known:
+		var on: bool = equipped.has(skill.id)
+		var button := Button.new()
+		button.name = "LordSkill_" + skill.id
+		button.toggle_mode = true
+		button.button_pressed = on
+		button.focus_mode = Control.FOCUS_NONE
+		button.text = ("● " if on else "○ ") + skill.display_name + (" · HP %d%%" % skill.cost if skill.cost_type == BattleTypes.Cost.HP_PCT else "")
+		button.tooltip_text = skill.description
+		button.disabled = not on and equipped.size() >= _run.lord_equip_slots()
+		button.custom_minimum_size = Vector2(150, 32)
+		button.pressed.connect(func() -> void:
+			_run.set_lord_equip(skill.id, not on)
+			_refresh())
+		flow.add_child(button)
+	_box.add_child(flow)
 
 
 ## 동료 전투 성향 (battle.md 0장): 누를 때마다 공격 → 균형 → 보호. 전투 중에도 동료 칸을 눌러 바꿀 수 있다

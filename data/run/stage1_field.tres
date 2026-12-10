@@ -19,7 +19,3 @@ night_days = PackedInt32Array(3, 4, 5, 6, 7, 8, 9, 10)
 night_encounters = PackedStringArray("", "", "", "", "", "", "", "")
 boss_nights = PackedInt32Array(10)
 forced_hunter_days = PackedInt32Array(25)
-card_slots = 3
-bundles_per_offer = 3
-cards_per_bundle = 3
-grade_weights = PackedInt32Array(60, 30, 9, 1)

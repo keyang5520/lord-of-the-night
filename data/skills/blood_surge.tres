@@ -7,17 +7,18 @@
 script = ExtResource("1_a2a7c")
 effect = 15
 value = 30
-turns = 1
+seconds = 5.0
 
 [resource]
 script = ExtResource("2_37pgi")
 id = "blood_surge"
 display_name = "혈액 역류"
-description = "자신 → 공격력 +30% 1턴"
+description = "자신 → 공격력 +30% 5초"
 owner = "lord"
 grade = 2
 cost_type = 1
 cost = 10
+cooldown_sec = 15.0
 target = 3
 reach = 2
 element = 0

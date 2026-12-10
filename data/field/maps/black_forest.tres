@@ -203,17 +203,20 @@ tutorial = {
 3: [{
 "battles": ["wolf"],
 "kind": "beast",
+"lessons": [1],
 "level": 1,
 "site": "path_a"
 }, {
 "battles": ["wolf|wolf"],
 "kind": "beast",
+"lessons": [2],
 "level": 1,
 "site": "path_b"
 }],
 4: [{
-"battles": ["bandit|wolf", "bandit|wolf"],
+"battles": ["bandit|wolf", "bandit|bandit_archer"],
 "kind": "bandit",
+"lessons": [3, 4],
 "level": 1,
 "site": "bandit_camp"
 }, {
@@ -228,6 +231,7 @@ tutorial = {
 "battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
 "enemy_first": [false, true],
 "kind": "ruin",
+"lessons": [5, 6],
 "level": 1,
 "site": "chapel"
 }, {

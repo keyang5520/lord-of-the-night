@@ -6,17 +6,16 @@
 [sub_resource type="Resource" id="Resource_kuvyb"]
 script = ExtResource("1_ivtqn")
 effect = 14
-value = 1
 
 [resource]
 script = ExtResource("2_7medg")
 id = "command"
 display_name = "작전 지시"
-description = "아군 1명 → 이번 턴 행동력 +1 (턴당 +1까지)"
+description = "아군 1명 → 대상의 박자 시계 즉시 0 (같은 동료는 6초에 한 번)"
 owner = "buffer"
 grade = 1
-ap_cost = 2
-cooldown = 2
+weight = 2
+cooldown_sec = 12.0
 target = 2
 reach = 2
 element = 0

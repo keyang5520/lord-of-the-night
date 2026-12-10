@@ -9,4 +9,3 @@ display_name = "근면한 농노"
 tags = PackedStringArray("trade")
 role = "주민"
 effect_text = "집마다 아이 확률 +10%p. 행복 60↑이면 면접 지원자 +1"
-proto = true

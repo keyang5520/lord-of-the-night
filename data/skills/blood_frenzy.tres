@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_vhr5u"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_1fudb"]
+
+[sub_resource type="Resource" id="Resource_5mgu2"]
+script = ExtResource("1_vhr5u")
+effect = 20
+param = "all"
+
+[resource]
+script = ExtResource("2_1fudb")
+id = "blood_frenzy"
+display_name = "광란"
+description = "자신 → 영주 카드 재사용 모두 0으로"
+owner = "lord"
+grade = 3
+weight = 0
+cost_type = 1
+cost = 10
+cooldown_sec = 30.0
+target = 3
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_vhr5u")]([SubResource("Resource_5mgu2")])

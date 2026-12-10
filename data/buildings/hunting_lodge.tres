@@ -24,4 +24,4 @@ upgrade_items = Array[Dictionary]([{
 "ash_fur": 1,
 "hide": 5
 }])
-night_bonuses = PackedStringArray("sight_minus_10", "first_turn_ap_1")
+night_bonuses = PackedStringArray("sight_minus_10", "cards_ready")

@@ -10,5 +10,5 @@ kind = 1
 grade = 2
 tags = PackedStringArray("fear")
 role = "파티"
-effect_text = "전투 시작 시 적 전원 약화 1턴"
+effect_text = "전투 시작 시 적 전원 약화 5초"
 proto = true

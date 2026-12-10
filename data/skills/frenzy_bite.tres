@@ -12,15 +12,15 @@ value = 3
 script = ExtResource("1_30wl4")
 effect = 6
 chance = 0.5
-turns = 3
+seconds = 15.0
 
 [resource]
 script = ExtResource("2_tbvfi")
 id = "frenzy_bite"
 display_name = "물어뜯기 연타"
-description = "적 1명 물리 근접 공격 (배율 0.6) → 3번 연타 → 출혈 3턴 (확률 50%)"
+description = "적 1명 물리 근접 공격 (배율 0.6) → 3번 연타 → 출혈 15초 (3초마다 최대 HP 3%) (확률 50%)"
 owner = "enemy"
-ap_cost = 2
+weight = 2
 usable_row = 1
 power = 0.6
 effects = Array[ExtResource("1_30wl4")]([SubResource("Resource_vj6lu"), SubResource("Resource_al84x")])

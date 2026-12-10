@@ -6,28 +6,26 @@
 
 [sub_resource type="Resource" id="Resource_fa166"]
 script = ExtResource("1_t0rhk")
-effect = 14
-value = 2
-param = "no_cap"
+effect = 20
+value = 4
 
 [sub_resource type="Resource" id="Resource_eopw5"]
 script = ExtResource("1_t0rhk")
-effect = 13
-value = 1
-turns = 1
+effect = 26
+value = 4
 param = "self"
 
 [resource]
 script = ExtResource("2_3rk5f")
 id = "ap_loan"
-display_name = "행동력 대출"
-description = "아군 1명 → 이번 턴 행동력 +2 (턴당 제한 없음) → 자신 다음 턴 행동력 -1"
+display_name = "시간 대출"
+description = "아군 1명 → 영주 카드 재사용 전부 -4초 → 자신 4초 동안 행동 안 함"
 owner = "buffer"
 grade = 1
 kind = 2
 upgraded = ExtResource("3_okrin")
 upgrade_level = 4
-cooldown = 2
+cooldown_sec = 12.0
 target = 2
 reach = 2
 element = 0

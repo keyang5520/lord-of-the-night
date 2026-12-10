@@ -7,16 +7,17 @@
 script = ExtResource("1_ct060")
 effect = 4
 chance = 0.2
-turns = 1
+seconds = 2.5
 
 [resource]
 script = ExtResource("2_tif73")
 id = "shield_bash"
 display_name = "방패 치기"
-description = "적 1명 물리 근접 공격 (배율 0.8) → 기절 1턴 (확률 20%)"
+description = "적 1명 물리 근접 공격 (배율 0.8) → 기절 2.5초 (보스는 다음 행동 +2초) (확률 20%)"
 owner = "warrior"
 grade = 1
-cooldown = 2
+cooldown_sec = 12.0
+ai_condition = 6
 usable_row = 1
 power = 0.8
 effects = Array[ExtResource("1_ct060")]([SubResource("Resource_o2gvl")])

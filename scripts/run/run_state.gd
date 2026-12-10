@@ -1,10 +1,10 @@
 class_name RunState
 extends RefCounted
-## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬 카드, 밤 안에서 이어지는 HP.
+## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬, 칙령 카드, 밤 안에서 이어지는 HP.
 ## 화면을 모르기 때문에 테스트에서 그대로 돌릴 수 있다. 저장은 to_dict()/from_dict() (파일 쓰기는 GameState).
 ##
 ## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
-##        → is_night_over()면 귀환 보상: make_offer() → learn() → finish_return() → 다음 밤 … → is_finished()
+##        → is_night_over()면 귀환 보상: make_edict_offer() → pick_edict() → finish_return() → 다음 밤 … → is_finished()
 
 ## 2: C-020 (첫 밤이 3일 밤 · 조용한 날 · 영지민 피로도) — 예전 저장은 이어하기 안 됨
 const SAVE_VERSION: int = 2
@@ -14,14 +14,30 @@ var plan: RunPlan
 var night_index: int = 0
 ## 이번 밤에 몇 번째 전투인지
 var battle_index: int = 0
-## 유닛 id → 배운 스킬 카드 id 목록 (고유 스킬은 UnitData에 있어서 여기 없음)
+## 유닛 id → 레벨업으로 배운 스킬 id 목록 (고유 스킬은 UnitData에 있어서 여기 없음)
 var cards: Dictionary = {}
+## 레벨업 스킬 (skill-cards.md 4장): 유닛 id → 스킬 고르기를 끝낸 레벨 (없으면 1)
+var skill_done: Dictionary = {}
+## 지금 고르는 레벨업 스킬 {unit_id, level, ids: [2개]} (비면 없음, 저장됨)
+var skill_offer: Dictionary = {}
+## 레벨업 스킬을 저절로 처리한 줄 (후보 1개 → 바로 배움 · 후보 없음 → 최대 HP) — 귀환 화면이 보여 주고 비움
+var skill_notes: Array[String] = []
+## 영주 장착 스킬 (기본 스킬 id, 해 질 녘에 바꿈). 비어 있으면 아는 것 앞에서부터
+var lord_loadout: Array[String] = []
+## 영주 후보가 다 떨어진 뒤 레벨업으로 늘어난 최대 HP
+var lord_bonus_hp: int = 0
 ## 이번 밤 동안 이어지는 HP (유닛 id → 값). 새 밤이 시작되면 가득
 var hp: Dictionary = {}
 ## 이번 밤에 부상으로 빠진 동료 id (다음 밤에 돌아온다)
 var injured: Array[String] = []
-## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2)
+## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2, 이긴 전투가 없으면 0)
 var picks_left: int = 0
+## 장착한 칙령 카드 id (cards.md: 칸 3 → 6. 가진 것 = 장착한 것)
+var edicts: Array[String] = []
+## 지금 보여 주는 칙령 3장 (고르거나 다시 뽑으면 비움)
+var edict_offer: PackedStringArray = []
+## 이번 밤 이긴 전투 수 (금색 확률, rewards.md 3장)
+var night_wins: int = 0
 ## 모은 피·금화 (영지로 갈 것, 지금은 기록만)
 var blood: int = 0
 var gold: int = 0
@@ -111,6 +127,7 @@ func start() -> void:
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		prologue = true
 		quiet_day = 1
+	_link_edicts()
 	_begin_night()
 
 
@@ -206,8 +223,12 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		# 필드 모드는 전투 전리품을 그 밤의 필드 전리품에 넣는다 (새벽 손실 뒤 영지로)
 		blood += logic.get_blood_to_storage()
 		gold += logic.get_reward_gold()
+		if logic.get_result() == BattleLogic.Result.VICTORY:
+			night_wins += 1
 	for item in logic.items:
 		inventory[item.id] = logic.item_counts[item]
+	if logic.coffin_used:
+		destroy_edict("undying_coffin")
 	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
 		if territory != null:  # 승급 의식 조건: 이 단계 보스 (buildings.md 3장)
 			territory.boss_stage = maxi(territory.boss_stage, territory.stage)
@@ -227,12 +248,20 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		return
 	battle_index += 1
 	if is_night_over():
-		picks_left = 2 if is_boss_night() else 1
+		picks_left = _picks_for_night(is_boss_night())
+
+
+## 귀환 보상 고르기 수 (rewards.md 3장): 이긴 전투가 없으면 0, 보스를 잡으면 2
+func _picks_for_night(boss: bool) -> int:
+	if night_wins <= 0:
+		return 0
+	return 2 if boss else 1
 
 
 ## 귀환 보상을 다 고른 뒤: 다음 밤으로 (끝났으면 is_finished())
 func finish_return() -> void:
 	picks_left = 0
+	edict_offer.clear()
 	boss_killed = false
 	night_index += 1
 	if not is_finished():
@@ -241,6 +270,7 @@ func finish_return() -> void:
 
 func _begin_night() -> void:
 	battle_index = 0
+	night_wins = 0
 	lord_hp_penalty = 0
 	captives.clear()
 	night_done = false
@@ -262,13 +292,26 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 	if is_field():
 		_apply_stat_bonuses(data)
 		_apply_gear(data)
-	var list: Array[SkillData] = data.skills.duplicate()
-	for card_id: String in cards.get(base.id, []):
-		var card: SkillData = load_card(card_id)
-		if card != null:
-			list.append(card.upgraded_for(level))
+	var list: Array[SkillData] = []
+	for skill in battle_skills(base):
+		list.append(skill.upgraded_for(level))
 	data.skills = list
+	if base.is_lord:
+		data.max_hp += lord_bonus_hp
 	return data
+
+
+## 전투에 들고 가는 스킬 (레벨 강화 전): 동료 = 고유 + 배운 것, 영주 = 장착한 것 (skill-cards.md 6장)
+func battle_skills(base: UnitData) -> Array[SkillData]:
+	var list: Array[SkillData] = base.skills.duplicate()
+	for skill_id: String in cards_of(base.id):
+		var skill: SkillData = load_card(skill_id)
+		if skill != null:
+			list.append(skill)
+	if not base.is_lord:
+		return list
+	var equipped: Array[String] = lord_equipped(base)
+	return list.filter(func(skill: SkillData) -> bool: return equipped.has(skill.id))
 
 
 ## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%
@@ -282,6 +325,10 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.max_hp = roundi(data.max_hp * 1.1)
 	if data.is_lord and awakening >= 1:  # 영주 각성 ① (C-050)
 		data.max_hp = roundi(data.max_hp * (1.0 + _territory_rules().awaken_hp_pct / 100.0))
+	if data.is_lord and has_edict("lord_of_thirst") and territory != null:  # 칙령 「갈증의 군주」: 영주 집 피 100마다 공격력 +3%
+		data.attack = roundi(data.attack * (1.0 + 0.03 * floori(territory.blood / 100.0)))
+	if not data.is_lord and edict_tag_level("fear") >= 4 and territory != null:  # 공포 4장: 영지 공포 10당 동료 공격력 +2%
+		data.attack = roundi(data.attack * (1.0 + 0.02 * floori(territory.fear / 10.0)))
 	if data.is_lord and list.has("lord_max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)  # 관 안치소 (C-011)
 	var rules: TerritoryRules = _territory_rules()
@@ -429,6 +476,22 @@ func party_level() -> float:
 	return float(total) / maxi(party.size(), 1)
 
 
+## 오늘 밤 파티 전투력 (C-051 10장, 위험도 해골용): 레벨 · 장비 · 칙령 능력치 · 전투 스킬을 넣은 합 × (1 + 칙령 0.05장씩). 임시 식 (C-004)
+func party_power() -> float:
+	var r: BattleRules = load("res://data/battle/rules.tres")
+	var total: float = 0.0
+	for base in tonight_party():
+		if injured.has(base.id):
+			continue
+		var data: UnitData = base.at_level(levels.get(base.id, 1))
+		if is_field():
+			_apply_stat_bonuses(data)
+			_apply_gear(data)
+		data.skills = battle_skills(base)
+		total += BattleLogic.unit_power(data, false, r)
+	return total * (1.0 + 0.05 * edicts.size())
+
+
 ## 필드 조우 → 전투 구성. 파티는 자리 순서(앞줄 가운데부터), 적은 근접은 앞줄·원거리는 뒷줄
 func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, party_ids: Array = []) -> EncounterData:
 	var encounter := EncounterData.new()
@@ -483,7 +546,7 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 	encounter.enemy_slots = enemy_slots
 	encounter.enemy_level = enemy_level
 	encounter.enemy_first = initiative == FieldLogic.Initiative.ENEMY_FIRST
-	encounter.bonuses = PackedStringArray(night_bonuses())
+	encounter.bonuses = PackedStringArray(night_bonuses() + edict_battle_bonuses())
 	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
 	var items: Array[ItemData] = []
 	var counts: PackedInt32Array = []
@@ -553,7 +616,7 @@ func regions(day: int = -1) -> Array[Dictionary]:
 func _deposit(key: String, amount: int) -> bool:
 	match key:
 		"blood":
-			territory.blood = mini(territory.blood + amount, territory.blood_cap())
+			territory.blood = mini(territory.blood + territory.edict_blood(amount), territory.blood_cap())
 		"gold":
 			territory.gold += roundi(amount * (1.1 if _assigned_to("tax_office", "tax_officer") else 1.0))
 		"wood", "stone", "iron", "food", "meat":
@@ -912,12 +975,128 @@ func _use_night_items() -> void:
 			hp.erase(unit_id)
 
 
-## 스킬 카드 습득 칸: 기본 3, 혈족 회랑이 있으면 혈족 +1 (C-011)
+## 동료가 배운 스킬 칸 (skill-cards.md 6장): 1, 8레벨부터 2 (혈족 회랑이 있으면 혈족 +1, C-011). 영주는 배우는 수에 제한 없음 (장착 칸이 따로)
 func card_slots(unit_id: String) -> int:
+	if unit_id == "lord":
+		return 999
 	var extra: int = 1 if kin.has(unit_id) and territory != null and territory.count_on("kin_gallery") > 0 else 0
-	if unit_id == "lord" and awakening >= 2:  # 영주 각성 ② (C-050): 스킬 칸 +1
+	if int(levels.get(unit_id, 1)) >= plan.companion_extra_slot_level:
 		extra += 1
-	return plan.card_slots + extra
+	return plan.companion_learned_slots + extra
+
+
+## 영주 스킬 장착 칸: 4, 영주 각성 ② (C-050) +1
+func lord_equip_slots() -> int:
+	return plan.lord_equip_slots + (1 if awakening >= 2 else 0)
+
+
+## 영주가 아는 스킬 (기본 2 + 배운 것)
+func lord_known(lord: UnitData = null) -> Array[SkillData]:
+	if lord == null:
+		lord = load("res://data/units/lord.tres")
+	var list: Array[SkillData] = lord.skills.duplicate()
+	for skill_id: String in cards_of(lord.id):
+		var skill: SkillData = load_card(skill_id)
+		if skill != null:
+			list.append(skill)
+	return list
+
+
+## 영주 장착 스킬 id: 고른 것 중 아는 것, 칸만큼. 아무것도 안 골랐으면 아는 것 앞에서부터
+func lord_equipped(lord: UnitData = null) -> Array[String]:
+	var known: Array[String] = []
+	for skill in lord_known(lord):
+		known.append(skill.id)
+	var source: Array[String] = lord_loadout if not lord_loadout.is_empty() else known
+	var result: Array[String] = []
+	for skill_id in source:
+		if known.has(skill_id) and not result.has(skill_id) and result.size() < lord_equip_slots():
+			result.append(skill_id)
+	return result
+
+
+## 해 질 녘: 영주 스킬 장착 켜기 · 끄기. 칸이 차 있으면 못 켬. 성공하면 true
+func set_lord_equip(skill_id: String, on: bool) -> bool:
+	var equipped: Array[String] = lord_equipped()
+	if on:
+		if equipped.has(skill_id) or equipped.size() >= lord_equip_slots():
+			return false
+		if not lord_known().any(func(s: SkillData) -> bool: return s.id == skill_id):
+			return false
+		equipped.append(skill_id)
+	else:
+		if not equipped.has(skill_id) or equipped.size() <= 1:
+			return false
+		equipped.erase(skill_id)
+	lord_loadout = equipped
+	return true
+
+
+# ── 레벨업 스킬 (skill-cards.md 4장, C-047) ───────────
+
+## 다음에 고를 레벨업 스킬 {unit_id, level, ids}. 없으면 {}. 동료는 3 · 6 · 9레벨, 영주는 매 레벨.
+## 후보가 없거나 1개뿐인 고비는 여기서 저절로 처리하고 skill_notes에 한 줄 (귀환 정산에서 모아서 부름)
+func next_skill_pick() -> Dictionary:
+	if not skill_offer.is_empty():
+		return skill_offer
+	var team: Dictionary = roster()
+	for unit_id: String in team:
+		var data: UnitData = team[unit_id]
+		var level: int = int(levels.get(unit_id, 1))
+		for lv in range(int(skill_done.get(unit_id, 1)) + 1, level + 1):
+			if not data.is_lord and not plan.companion_pick_levels.has(lv):
+				skill_done[unit_id] = lv
+				continue
+			var candidates: Array[String] = []
+			for skill_id: String in data.levelup_skills:
+				if not cards_of(unit_id).has(skill_id):
+					candidates.append(skill_id)
+			if candidates.size() >= 2 or (candidates.size() == 1 and not data.is_lord):
+				_shuffle(candidates)
+				skill_offer = {"unit_id": unit_id, "level": lv, "ids": candidates.slice(0, plan.skill_offer_size)}
+				return skill_offer
+			skill_done[unit_id] = lv
+			if candidates.size() == 1:  # 영주: 하나 남으면 바로 배움
+				learn(unit_id, candidates[0])
+				_auto_equip(unit_id, candidates[0])
+				skill_notes.append("%s Lv%d: 「%s」를 배웠다." % [data.display_name, lv, load_card(candidates[0]).display_name])
+			elif data.is_lord:  # 다 배웠으면 최대 HP
+				lord_bonus_hp += plan.lord_exhausted_hp
+				skill_notes.append("%s Lv%d: 더 배울 스킬이 없다 — 최대 HP +%d" % [data.display_name, lv, plan.lord_exhausted_hp])
+	return {}
+
+
+## 레벨업 스킬 고르기: 동료 칸이 차 있으면 forget_id를 잊고 배움. 성공하면 true
+func choose_skill(skill_id: String, forget_id: String = "") -> bool:
+	if skill_offer.is_empty() or not Array(skill_offer.ids).has(skill_id):
+		return false
+	var unit_id: String = skill_offer.unit_id
+	if not learn(unit_id, skill_id, forget_id):
+		return false
+	_auto_equip(unit_id, skill_id)
+	_close_skill_pick()
+	return true
+
+
+## 새 스킬을 버림 (지금 칸 그대로)
+func discard_skill_pick() -> void:
+	if not skill_offer.is_empty():
+		_close_skill_pick()
+
+
+func _close_skill_pick() -> void:
+	skill_done[String(skill_offer.unit_id)] = int(skill_offer.level)
+	skill_offer = {}
+
+
+## 영주가 새로 배운 스킬은 장착 칸이 남아 있으면 바로 장착
+func _auto_equip(unit_id: String, skill_id: String) -> void:
+	if unit_id != "lord":
+		return
+	var equipped: Array[String] = lord_equipped()
+	if equipped.size() < lord_equip_slots() and not equipped.has(skill_id):
+		equipped.append(skill_id)
+		lord_loadout = equipped
 
 
 # ── 영주 각성 (C-050, 영주 집 창) ─────────────────────
@@ -999,13 +1178,13 @@ func start_hunters(prep: Dictionary) -> void:
 		"waves": HuntersLogic.waves(r, territory.stage, territory.secret.hunters_count, forced, paid)}
 
 
-## 지금 웨이브의 전투 (도망 없음)
-func hunters_encounter() -> EncounterData:
-	var w: Dictionary = hunters.waves[int(hunters.wave)]
+## 웨이브의 전투 (기본: 지금 웨이브). 전투 화면은 지금 웨이브로 시작하고 남은 웨이브를 이어 붙인다 (C-051 10장)
+func hunters_encounter(wave: int = -1) -> EncounterData:
+	var index: int = int(hunters.wave) if wave < 0 else wave
+	var w: Dictionary = hunters.waves[index]
 	var enemies: Array = w.enemies
 	var encounter: EncounterData = make_field_encounter(enemies, int(w.level), FieldLogic.Initiative.PLAYER_FIRST)
-	encounter.title = "%d일 밤 · 사냥꾼의 밤 %d / 3웨이브" % [current_day(), int(hunters.wave) + 1]
-	encounter.no_flee = true
+	encounter.title = "%d일 밤 · 사냥꾼의 밤 (%d / %d웨이브)" % [current_day(), index + 1, hunters.waves.size()]
 	return encounter
 
 
@@ -1109,7 +1288,8 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 	for flag: String in field.flags:
 		field_flags[flag] = true
 	night_done = true
-	picks_left = 2 if boss_killed else 1
+	night_wins = maxi(night_wins, 1)  # 걷는 필드 (꺼 둠)는 전투 수를 세지 않음
+	picks_left = _picks_for_night(boss_killed)
 	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "joined": _late_recruits(), "night_work": _night_work()}
 	dawn_pending = true
 	return gained
@@ -1143,9 +1323,18 @@ func make_night_map() -> NightMapLogic:
 	night.boss_night = is_boss_night()
 	night.party_ids = tonight_party_ids()
 	night.party_level = party_level()
+	night.party_power = party_power()
 	night.flags = field_flags.duplicate()
 	night.witch = witch
 	night.stage = territory.stage if territory != null else 1
+	# 칙령 (C-047): 박쥐 떼 = 박쥐 변신 +1 · 달빛 걸음 = 이동 −10% · 그림자 4장 = 밤 +1시간 · 이동 −20%
+	if has_edict("bat_swarm"):
+		night.bat_left += 1
+	if has_edict("moonlit_steps"):
+		night.move_mult -= 0.1
+	if edict_tag_level("shadow") >= 4:
+		night.move_mult -= 0.2
+		night.night_length += 60
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
 	night.place_pins()
@@ -1186,6 +1375,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	for flag: String in night.flags:
 		field_flags[flag] = true
 	captives.append_array(night.captives)
+	night_wins = night.wins
 	if night.suspicion > 0 and territory != null:
 		territory.secret.add(night.suspicion)
 	if night.loyalty_change != 0:
@@ -1204,7 +1394,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	if night.suspicion > 0:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
-	picks_left = 2 if boss_killed else 1
+	picks_left = _picks_for_night(boss_killed)
 	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": _late_recruits(), "night_work": _night_work()}
 	dawn_pending = true
 	return gained
@@ -1322,29 +1512,212 @@ func make_kin(unit_id: String, forced: bool = false) -> String:
 	return text
 
 
-# ── 귀환 보상 (rewards.md) ─────────────────────────────
+# ── 귀환 보상: 칙령 카드 (rewards.md · cards.md, C-047) ─────────
 
-## 묶음 3개: 영주·동료 직업 중에서 고르고, 묶음마다 아직 안 배운 카드 3장.
-## [{owner, unit_id, label, cards: Array[SkillData], gold}]
-func make_offer() -> Array[Dictionary]:
-	var owners: Array[Dictionary] = []
-	var team: Dictionary = roster()
-	for unit_id: String in team:
-		var data: UnitData = team[unit_id]
-		var owner: String = "lord" if data.is_lord else data.job
-		if not _pool(owner, unit_id).is_empty():
-			owners.append({"owner": owner, "unit_id": unit_id, "label": "%s 묶음" % data.display_name})
-	_shuffle(owners)
-	var offer: Array[Dictionary] = []
-	for entry in owners.slice(0, plan.bundles_per_offer):
-		var picked: Array[SkillData] = _draw_cards(_pool(entry.owner, entry.unit_id), plan.cards_per_bundle)
-		entry["cards"] = picked
-		entry["gold"] = picked.any(func(c: SkillData) -> bool: return c.grade >= BattleTypes.Grade.RARE)
-		offer.append(entry)
-	return offer
+## 칙령 칸: 3으로 시작 → 2단계 승급 4 → 3단계 승급 5 → 3단계 보스(21일)를 잡으면 6 (cards.md 2장)
+func edict_slots() -> int:
+	var slots: int = plan.edict_slots_base
+	if territory != null:
+		slots += mini(maxi(territory.stage - 1, 0), 2)
+		if territory.boss_stage >= 3:
+			slots += 1
+	return slots
 
 
-## 카드를 배운다. 칸이 차 있으면 forget_id를 지워야 한다. 성공하면 true
+func has_edict(card_id: String) -> bool:
+	return edicts.has(card_id)
+
+
+## 전투에 넘기는 칙령 효과 id (BattleLogic.bonuses): 카드 id 앞에 edict_, 피 태그 4장은 edict_blood_4
+func edict_battle_bonuses() -> Array[String]:
+	var list: Array[String] = []
+	for card_id in ["sharp_fangs", "dread_aura", "undying_coffin"]:
+		if has_edict(card_id):
+			list.append("edict_" + card_id)
+	if edict_tag_level("blood") >= 4:
+		list.append("edict_blood_4")
+	return list
+
+
+## 영지가 칙령을 보게 함 (같은 배열을 나눠 씀: 고르면 영지에도 바로)
+func _link_edicts() -> void:
+	if territory != null:
+		territory.edicts = edicts
+
+
+## 장착한 칙령의 태그별 장수: {"blood": 2, …}
+func edict_tag_counts() -> Dictionary:
+	return edict_tags_of(edicts)
+
+
+static func edict_tags_of(ids: Array[String]) -> Dictionary:
+	var counts: Dictionary = {}
+	for card_id: String in ids:
+		var card: CardData = load_edict(card_id)
+		if card == null:
+			continue
+		for tag: String in card.tags:
+			counts[tag] = int(counts.get(tag, 0)) + 1
+	return counts
+
+
+## 태그 보너스 단계 (cards.md 5장): 0 · 2 · 4 (같은 태그 2장 · 4장)
+func edict_tag_level(tag: String) -> int:
+	var n: int = int(edict_tag_counts().get(tag, 0))
+	return 4 if n >= 4 else (2 if n >= 2 else 0)
+
+
+## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가: 보름달 밤 · 보스 밤 · 4승 이상 · 보스 처치 추가 고르기
+func edict_gold_guaranteed() -> bool:
+	return is_bonus_pick() or moon_phase(current_day()) == "full" or is_boss_night() or night_wins >= 4
+
+
+## 보스를 잡은 밤의 두 번째 고르기 (금색 보장, 유니크 후보 포함)
+func is_bonus_pick() -> bool:
+	return boss_killed and picks_left == 1
+
+
+## 지금 고를 칙령 3장. 이미 뽑아 둔 게 있으면 그대로 (저장 · 불러오기로 다시 뽑지 못하게)
+func make_edict_offer() -> Array[CardData]:
+	if edict_offer.is_empty():
+		edict_offer = _draw_edicts()
+	var list: Array[CardData] = []
+	for card_id: String in edict_offer:
+		var card: CardData = load_edict(card_id)
+		if card != null:
+			list.append(card)
+	return list
+
+
+## 칙령을 고른다. 칸이 차 있으면 replace_id를 빼고 넣는다. 성공하면 true
+func pick_edict(card_id: String, replace_id: String = "") -> bool:
+	if not edict_offer.has(card_id) or edicts.has(card_id):
+		return false
+	if replace_id != "":
+		if not edicts.has(replace_id):
+			return false
+		edicts.erase(replace_id)
+	if edicts.size() >= edict_slots():
+		return false
+	edicts.append(card_id)
+	_end_pick()
+	return true
+
+
+## 칸이 차서 새 카드를 버림 (고르기는 쓴 것으로)
+func discard_edict() -> void:
+	_end_pick()
+
+
+## 건너뛰기: 금화 20 (rewards.md 3장)
+func skip_edict() -> void:
+	_add_gold(plan.edict_skip_gold)
+	_end_pick()
+
+
+## 다시 뽑기: 피 20으로 3장을 새로. 피가 모자라면 false
+func reroll_edict() -> bool:
+	var have: int = territory.blood if territory != null else blood
+	if have < plan.edict_reroll_blood:
+		return false
+	if territory != null:
+		territory.blood -= plan.edict_reroll_blood
+	else:
+		blood -= plan.edict_reroll_blood
+	edict_offer.clear()
+	return true
+
+
+## 칙령 카드 효과로 장착 칸에서 사라짐 (불사의 관: 발동 후 파괴)
+func destroy_edict(card_id: String) -> void:
+	edicts.erase(card_id)
+
+
+func _end_pick() -> void:
+	picks_left = maxi(picks_left - 1, 0)
+	edict_offer.clear()
+
+
+func _add_gold(amount: int) -> void:
+	if territory != null:
+		territory.gold += amount
+	else:
+		gold += amount
+
+
+## 보상으로 나올 수 있는 칙령: 첫 10장(proto) 중 장착하지 않은 것 (가진 유니크는 다시 안 나옴)
+func _edict_pool() -> Array[CardData]:
+	var list: Array[CardData] = []
+	for card in all_edicts():
+		if card.proto and not edicts.has(card.id):
+			list.append(card)
+	return list
+
+
+## 3장 뽑기 (cards.md 4장): 등급 확률 → 금색 보장 → 장착 카드와 같은 태그 1장 보장
+func _draw_edicts() -> PackedStringArray:
+	var pool: Array[CardData] = _edict_pool()
+	var gold_night: bool = edict_gold_guaranteed()
+	var weights: PackedInt32Array = plan.edict_weights_gold if gold_night or moon_phase(current_day()) == "full" else plan.edict_weights
+	weights = weights.duplicate()
+	if night_wins <= 2 and not gold_night:  # 1~2승: 금색 확률 낮음 (희귀 · 유니크 절반, C-004 임시)
+		for i in range(2, weights.size()):
+			weights[i] = maxi(roundi(weights[i] * plan.edict_low_wins_gold_mult), 1)
+	var picked: Array[CardData] = []
+	var remaining: Array[CardData] = pool.duplicate()
+	while picked.size() < plan.edict_offer_size and not remaining.is_empty():
+		var total: int = 0
+		for card in remaining:
+			total += _edict_weight(card, weights)
+		var roll: int = rng.randi_range(1, maxi(total, 1))
+		for card in remaining:
+			roll -= _edict_weight(card, weights)
+			if roll <= 0:
+				picked.append(card)
+				remaining.erase(card)
+				break
+	# 금색 보장: 희귀 이상이 없으면 마지막 장을 남은 희귀 이상으로
+	if gold_night and not picked.is_empty() and not picked.any(_is_gold):
+		var golds: Array[CardData] = remaining.filter(_is_gold)
+		if not golds.is_empty():
+			picked[picked.size() - 1] = golds[rng.randi_range(0, golds.size() - 1)]
+			remaining.erase(picked[picked.size() - 1])
+	# 같은 태그 보장: 장착한 카드가 있는데 태그가 하나도 안 겹치면, 금색이 아닌 장을 같은 태그 카드로
+	var owned_tags: Dictionary = edict_tag_counts()
+	if not owned_tags.is_empty() and not picked.is_empty() and not picked.any(func(c: CardData) -> bool: return _shares_tag(c, owned_tags)):
+		var matching: Array[CardData] = remaining.filter(func(c: CardData) -> bool: return _shares_tag(c, owned_tags))
+		if not matching.is_empty():
+			var slot: int = picked.size() - 1
+			for i in picked.size():
+				if not _is_gold(picked[i]) or not gold_night:
+					slot = i
+					break
+			picked[slot] = matching[rng.randi_range(0, matching.size() - 1)]
+	var ids: PackedStringArray = []
+	for card in picked:
+		ids.append(card.id)
+	return ids
+
+
+func _edict_weight(card: CardData, weights: PackedInt32Array) -> int:
+	var index: int = clampi(card.grade - BattleTypes.Grade.COMMON, 0, weights.size() - 1)
+	return maxi(weights[index], 1)
+
+
+static func _is_gold(card: CardData) -> bool:
+	return card.grade >= BattleTypes.Grade.RARE
+
+
+static func _shares_tag(card: CardData, tags: Dictionary) -> bool:
+	for tag: String in card.tags:
+		if tags.has(tag):
+			return true
+	return false
+
+
+# ── 스킬 배우기 ──────────────────────────────────────
+
+## 스킬을 배운다. 칸이 차 있으면 forget_id를 지워야 한다. 성공하면 true
 func learn(unit_id: String, card_id: String, forget_id: String = "") -> bool:
 	var list: Array = cards.get(unit_id, [])
 	if list.has(card_id):
@@ -1357,13 +1730,7 @@ func learn(unit_id: String, card_id: String, forget_id: String = "") -> bool:
 		return false
 	list.append(card_id)
 	cards[unit_id] = list
-	picks_left = maxi(picks_left - 1, 0)
 	return true
-
-
-## 고르지 않고 넘기기 (rewards.md: 건너뛰기)
-func skip_pick() -> void:
-	picks_left = maxi(picks_left - 1, 0)
 
 
 func cards_of(unit_id: String) -> Array:
@@ -1372,38 +1739,6 @@ func cards_of(unit_id: String) -> Array:
 
 func slots_full(unit_id: String) -> bool:
 	return cards_of(unit_id).size() >= card_slots(unit_id)
-
-
-## 이 주인(lord 또는 직업)의 카드 중 이 캐릭터가 아직 안 배운 것
-func _pool(owner: String, unit_id: String) -> Array[SkillData]:
-	var list: Array[SkillData] = []
-	for card in all_cards():
-		if card.owner == owner and not cards_of(unit_id).has(card.id):
-			list.append(card)
-	return list
-
-
-## 등급 가중치로 겹치지 않게 count장
-func _draw_cards(pool: Array[SkillData], count: int) -> Array[SkillData]:
-	var remaining: Array[SkillData] = pool.duplicate()
-	var picked: Array[SkillData] = []
-	while picked.size() < count and not remaining.is_empty():
-		var total: int = 0
-		for card in remaining:
-			total += _grade_weight(card)
-		var roll: int = rng.randi_range(1, maxi(total, 1))
-		for card in remaining:
-			roll -= _grade_weight(card)
-			if roll <= 0:
-				picked.append(card)
-				remaining.erase(card)
-				break
-	return picked
-
-
-func _grade_weight(card: SkillData) -> int:
-	var index: int = clampi(card.grade - BattleTypes.Grade.COMMON, 0, plan.grade_weights.size() - 1)
-	return maxi(plan.grade_weights[index], 1)
 
 
 func _shuffle(list: Array) -> void:
@@ -1417,6 +1752,27 @@ func _shuffle(list: Array) -> void:
 # ── 카드 목록 ─────────────────────────────────────────
 
 static var _card_cache: Array[SkillData] = []
+static var _edict_cache: Array[CardData] = []
+const EDICT_DIR: String = "res://data/cards/"
+
+
+## 칙령 카드 전부 (data/cards, id 순)
+static func all_edicts() -> Array[CardData]:
+	if not _edict_cache.is_empty():
+		return _edict_cache
+	for file_name in DirAccess.get_files_at(EDICT_DIR):
+		var path: String = EDICT_DIR + file_name.trim_suffix(".remap")
+		if path.ends_with(".tres"):
+			var card: CardData = load(path)
+			if card != null:
+				_edict_cache.append(card)
+	_edict_cache.sort_custom(func(a: CardData, b: CardData) -> bool: return a.id < b.id)
+	return _edict_cache
+
+
+static func load_edict(card_id: String) -> CardData:
+	var path: String = EDICT_DIR + card_id + ".tres"
+	return load(path) if ResourceLoader.exists(path) else null
 
 
 ## 보상으로 나올 수 있는 스킬 카드: 등급이 있는 액티브 (고유 스킬·강화판·적 스킬 제외)
@@ -1446,9 +1802,11 @@ func to_dict() -> Dictionary:
 		"night_index": night_index,
 		"battle_index": battle_index,
 		"cards": cards.duplicate(true),
+		"skill_done": skill_done.duplicate(), "skill_offer": skill_offer.duplicate(true), "lord_loadout": lord_loadout.duplicate(), "lord_bonus_hp": lord_bonus_hp,
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
+		"edicts": edicts.duplicate(), "edict_offer": Array(edict_offer), "night_wins": night_wins,
 		"blood": blood,
 		"gold": gold,
 		"inventory": inventory.duplicate(),
@@ -1476,6 +1834,9 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.night_index = int(d.get("night_index", 0))
 	run.battle_index = int(d.get("battle_index", 0))
 	run.picks_left = int(d.get("picks_left", 0))
+	run.edicts.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
+	run.edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x)))
+	run.night_wins = int(d.get("night_wins", 0))
 	run.blood = int(d.get("blood", 0))
 	run.gold = int(d.get("gold", 0))
 	for key: String in d.get("inventory", {}):
@@ -1530,6 +1891,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		var rules: TerritoryRules = load("res://data/territory/rules.tres")
 		run.territory = TerritoryLogic.from_dict(map, rules, saved) if not saved.is_empty() else TerritoryLogic.new(map, rules)
 		run.territory.rng.randomize()
+	run._link_edicts()
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])
 	run.awakening = int(d.get("awakening", 0))
@@ -1541,6 +1903,13 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 			run.hunters[key] = int(run.hunters[key])
 	for key: String in d.get("levels", {}):
 		run.levels[key] = int(d.levels[key])
+	for key: String in d.get("skill_done", {}):
+		run.skill_done[key] = int(d.skill_done[key])
+	var offer: Dictionary = d.get("skill_offer", {})
+	if not offer.is_empty():
+		run.skill_offer = {"unit_id": String(offer.unit_id), "level": int(offer.level), "ids": Array(offer.ids).map(func(x: Variant) -> String: return String(x))}
+	run.lord_loadout.assign(Array(d.get("lord_loadout", [])).map(func(x: Variant) -> String: return String(x)))
+	run.lord_bonus_hp = int(d.get("lord_bonus_hp", 0))
 	var saved_cards: Dictionary = d.get("cards", {})
 	for unit_id: String in saved_cards:
 		var list: Array = []

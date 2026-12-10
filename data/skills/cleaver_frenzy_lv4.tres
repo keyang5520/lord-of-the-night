@@ -12,18 +12,18 @@ value = 3
 script = ExtResource("1_a0bbv")
 effect = 6
 chance = 0.3
-turns = 3
+seconds = 15.0
 
 [resource]
 script = ExtResource("2_uafs3")
 id = "cleaver_frenzy_lv4"
 display_name = "식칼 난도질+"
-description = "적 1명 물리 원거리 공격 (배율 0.5) → 3번 연타 → 출혈 3턴 (확률 30%)"
+description = "적 1명 물리 원거리 공격 (배율 0.5) → 3번 연타 → 출혈 15초 (3초마다 최대 HP 3%) (확률 30%)"
 owner = "assassin"
 grade = 2
 kind = 2
-ap_cost = 2
-cooldown = 2
+weight = 2
+cooldown_sec = 12.0
 usable_row = 1
 reach = 1
 power = 0.5

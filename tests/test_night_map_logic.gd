@@ -102,9 +102,10 @@ func _test_tutorial_day3() -> void:
 	_check(night.pin_at("path_a").is_empty() and night.minutes == 60, "이기면 핀이 사라지고 +30분 (이동 30 + 전투 30)")
 	night.move_to("path_b")
 	night.act("fight")
-	night.resolve_battle(BattleLogic.Result.FLED)
-	_check(not night.pin_at("path_b").is_empty() and night.minutes == 100, "도망치면 핀은 남고 +10분")
-	_check(night.home_minutes() == 30 and night.clock_text(night.minutes + night.home_minutes()) == "00:10", "성까지 30분 → 00:10 도착")
+	night.resolve_battle(BattleLogic.Result.VICTORY, 10)
+	_check(night.pin_at("path_b").is_empty() and night.minutes == 130, "장기전 「동이 터온다」 +10분도 밤 시간에 (이동 30 + 전투 30 + 10)")
+	_check(night.wins == 2 and NightMapLogic.from_dict(night.to_dict(), night.rules).wins == 2, "이긴 전투 수 2, 중단 저장에도")
+	_check(night.home_minutes() == 30 and night.clock_text(night.minutes + night.home_minutes()) == "00:40", "성까지 30분 → 00:40 도착")
 	night.go_home()
 	_check(night.returned and night.site == "castle" and not night.is_dawn(), "귀환: 성에 도착하면 밤 끝")
 
@@ -239,6 +240,17 @@ func _test_sweep() -> void:
 	var hard: NightMapLogic = _night(6)
 	var den: Dictionary = {"kind": "beast", "site": "wolf_den", "battles": ["wolf|sigil_wolf"], "level": 6, "index": 0}
 	_check(hard.danger(den) == 3, "파티 1레벨 vs 굴 6레벨 + 정예: 해골 3")
+	# 전투력 비교 (C-051 10장): 같은 무리도 파티가 세지면 해골이 줄어듦 · 튜토리얼 전투는 쓸어버리기 없음
+	var tut: Dictionary = {"kind": "beast", "site": "path_a", "battles": ["wolf"], "level": 1, "index": 0, "lessons": [1]}
+	night.party_level = 7.0
+	_check(night.power_ratio(tut) < 0.3 and not night.can_sweep(tut) and night.danger(tut) == 1, "튜토리얼 전투: 약해도 쓸어버리기 없음 (해골 1)")
+	var pack: Dictionary = {"kind": "beast", "site": "path_b", "battles": ["wolf|wolf|wolf"], "level": 3, "index": 0}
+	var weak_party: NightMapLogic = _night(6, ["lord"])
+	var strong_party: NightMapLogic = _night(6, ["lord", "blacksmith", "cook", "hunter"])
+	strong_party.party_level = 5.0
+	_check(weak_party.danger(pack) > strong_party.danger(pack), "영주 혼자면 늑대 셋이 더 위험 (해골 %d > %d)" % [weak_party.danger(pack), strong_party.danger(pack)])
+	strong_party.party_power = 1.0
+	_check(strong_party.danger(pack) == 3, "RunState가 넣은 파티 전투력을 씀 (아주 약하면 해골 3)")
 
 
 func _test_events() -> void:
@@ -331,6 +343,7 @@ func _test_run() -> void:
 	night.suspicion = 8
 	night.notes = ["세바스: 어젯밤 여행자 한 분이 길을 잃으셨다고 합니다."]
 	night.minutes = night.night_length + 1
+	night.wins = 2  # 이긴 전투가 있어야 칙령 보상 (rewards.md 3장)
 	var blood_before: int = run.territory.blood
 	var suspicion_before: int = run.territory.suspicion
 	var gained: Dictionary = run.end_night_map(night)
@@ -339,7 +352,7 @@ func _test_run() -> void:
 	_check(run.territory.suspicion == suspicion_before + 8, "다음 날 의심 +8")
 	var notes: Array = run.last_night.get("notes", [])
 	_check(notes.size() == 2 and String(notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
-	_check(run.night_done and run.picks_left == 1, "밤 끝 → 보상 1번")
+	_check(run.night_done and run.picks_left == 1 and run.night_wins == 2, "밤 끝 → 칙령 보상 1번 (이긴 전투 2)")
 	run.finish_return()
 	_check(not run.has_joined("hunter") and run.current_day() == 4, "4일 밤: 리라는 아직 (도적 야영지에서 구출)")
 	var day4: NightMapLogic = run.make_night_map()

@@ -1,41 +1,41 @@
-id,name,kind,use_in,ap_cost,target,effect,value,price,proto,note
-potion_small,하급 회복약,consumable,battle|field,1,ally_single,heal_hp,40,15,true,
-blood_pouch,피 주머니,consumable,battle,1,self,heal_hp_pct,30,30,true,영주 전용. 최대 HP 30% 회복
-antidote_herb,정화약,consumable,battle|field,1,ally_single,cleanse,0,15,false,출혈·약화·취약 해제 (2026-12-03 해독초에서 이름 변경)
-fire_flask,화약 화염병,consumable,battle,1,enemy_all,damage_fire,35,25,false,늑대·해골에게 약점. 대장간 (화약 1 + 자재 1)
-smoke_bomb,연막탄,consumable,battle,1,self,escape_100,0,40,false,보스전 불가
-bat_whistle,박쥐 피리,consumable,field,0,self,return_home,0,80,false,즉시 성으로 귀환 (시간 +30분)
-stimulant,각성제,consumable,field,0,ally_single,fatigue_minus,20,35,false,피로 -20. 다음 날 피로 +10
-hide,가죽,material,territory,0,,,,4,true,장비 제작
-meat,고기,material,territory,0,,,,2,true,귀환 시 식량 3으로 자동 변환. 자원 바에 안 나옴
-silver_shard,은 조각,material,territory,0,,,,12,false,영주가 맨손으로 들면 HP -1 (블랙유머)
-temper_stone,강화석,upgrade,smithy,0,,equip_upgrade,1,50,false,장비 +1
-ember_core,잔불의 핵,upgrade,smithy,0,,add_element_fire,0,120,false,장비에 화염 속성
-gold_ring,녹슨 금반지,valuable,shop,0,,,,40,false,팔아서 금화
-potion_medium,중급 회복약,consumable,battle|field,1,ally_single,heal_hp,90,40,false,2단계 상점부터
-holy_water,성수,consumable,battle,1,enemy_single,damage_silver,45,30,false,해골에게 약점. 영주가 던지면 영주도 HP -5 (블랙유머)
-revive_incense,되살림 향,consumable,battle,1,ally_single,revive,30,90,false,쓰러진 동료를 HP 30%로. 전투당 1번
-whetstone,숫돌,consumable,battle,1,ally_single,next_attack_bleed,100,20,false,다음 공격에 출혈 확정
-bone,뼈,material,territory,0,,,,3,false,해골·묘지. 지하 연구실 재료
-powder,화약,material,smithy,0,,,,8,false,화약 도적·드워프. 드워프강 장비
-royal_medal,옛 왕국 훈장,valuable,shop,0,,,,80,false,마을 유적. 팔아서 금화
-dwarf_ingot,드워프 금괴,valuable,shop,0,,,,150,false,요새. 팔아서 금화
-lunchbox,도시락,consumable,battle|field,1,ally_single,heal_hp_pct,15,0,false,식당 (고기 2 + 식량 5). 누구나
-marta_flask,마르타 특제 화염병,consumable,battle,1,enemy_all,damage_fire,25,0,false,식당 + 마르타 (고기 1 + 자재 1)
-poison_flask,독병,consumable,battle,1,enemy_single,poison,4,0,false,지하 연구실 (버섯 2)
-arrowhead,화살촉,consumable,battle,1,ally_single,next_attack_up,30,0,false,대장간 (철 1 + 가죽 1). 리라 전용
-herb,약초,material,territory,0,,,,3,false,숲 채집 · 영지 약초밭
-mushroom,버섯,material,territory,0,,,,3,false,영지 버섯 동굴. 공포 60↑ 피버섯
-ash_fur,잿빛 털,material,territory,0,,,,0,false,잿빛 송곳니 보스 재료. 3레벨 업그레이드
-gold_tooth_shard,금니 조각,material,territory,0,,,,0,false,바르그 보스 재료. 3레벨 업그레이드
-steel_beard,강철 수염,material,territory,0,,,,0,false,브론 보스 재료. 3레벨 업그레이드
-old_map_piece,옛 왕국 지도 조각,valuable,shop,0,,,0,0,true,지금 얻는 곳 없음. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)
-black_rose,검은 장미,material,territory,,,,,6,false,피의 장미 정원 1/일. 장미 물약 재료 (C-011)
-thick_blood,진한 피,consumable,territory,,,,,0,false,피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)
-rose_potion,장미 물약,consumable,territory,,,,15,0,false,피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)
-witch_heal,치유 물약,consumable,battle|field,1,ally_single,heal_hp_pct,30,20,true,마녀의 집 (C-016). 아군 1명 최대 HP 30% 회복
-silver_antidote,은 해독약,consumable,battle,1,self,silver_guard,30,35,true,그 전투 동안 교회(수도사·사제)에게 받는 피해 −30%. 마녀의 집 (C-016)
-wolf_bait,늑대 미끼,consumable,field,0,self,wolf_bait,0,15,true,1막 뒤로 (밤 지도에선 안 씀). 마녀의 집 (C-016)
-fog_incense,안개 향,consumable,field,0,self,fog_minutes,30,25,true,1막 뒤로 (밤 지도에선 안 씀). 마녀의 집 (C-016)
-bloodlust_draught,흡혈 강화 약,consumable,field,0,self,drain_night,20,50,true,그 밤 영주 흡혈 +20%. 마녀의 집 단골부터 (C-016)
-wolf_fang,늑대 송곳니,material,territory,0,,,,4,true,늑대 전리품. 마녀가 좋아함 (C-016)
+id,name,kind,use_in,target,effect,value,price,proto,note
+potion_small,하급 회복약,consumable,battle|field,ally_single,heal_hp,40,15,true,
+blood_pouch,피 주머니,consumable,battle,self,heal_hp_pct,30,30,true,영주 전용. 최대 HP 30% 회복
+antidote_herb,정화약,consumable,battle|field,ally_single,cleanse,0,15,false,출혈·약화·취약 해제 (2026-12-03 해독초에서 이름 변경)
+fire_flask,화약 화염병,consumable,battle,enemy_all,damage_fire,35,25,false,늑대·해골에게 약점. 대장간 (화약 1 + 자재 1)
+smoke_bomb,연막탄,consumable,battle,self,escape_100,0,40,false,전투 도망이 없어져 쓸 곳 없음 (C-051)
+bat_whistle,박쥐 피리,consumable,field,self,return_home,0,80,false,즉시 성으로 귀환 (시간 +30분)
+stimulant,각성제,consumable,field,ally_single,fatigue_minus,20,35,false,피로 -20. 다음 날 피로 +10
+hide,가죽,material,territory,,,,4,true,장비 제작
+meat,고기,material,territory,,,,2,true,귀환 시 식량 3으로 자동 변환. 자원 바에 안 나옴
+silver_shard,은 조각,material,territory,,,,12,false,영주가 맨손으로 들면 HP -1 (블랙유머)
+temper_stone,강화석,upgrade,smithy,,equip_upgrade,1,50,false,장비 +1
+ember_core,잔불의 핵,upgrade,smithy,,add_element_fire,0,120,false,장비에 화염 속성
+gold_ring,녹슨 금반지,valuable,shop,,,,40,false,팔아서 금화
+potion_medium,중급 회복약,consumable,battle|field,ally_single,heal_hp,90,40,false,2단계 상점부터
+holy_water,성수,consumable,battle,enemy_single,damage_silver,45,30,false,해골에게 약점. 영주가 던지면 영주도 HP -5 (블랙유머)
+revive_incense,되살림 향,consumable,battle,ally_single,revive,30,90,false,쓰러진 동료를 HP 30%로. 전투당 1번
+whetstone,숫돌,consumable,battle,ally_single,next_attack_bleed,100,20,false,다음 공격에 출혈 확정
+bone,뼈,material,territory,,,,3,false,해골·묘지. 지하 연구실 재료
+powder,화약,material,smithy,,,,8,false,화약 도적·드워프. 드워프강 장비
+royal_medal,옛 왕국 훈장,valuable,shop,,,,80,false,마을 유적. 팔아서 금화
+dwarf_ingot,드워프 금괴,valuable,shop,,,,150,false,요새. 팔아서 금화
+lunchbox,도시락,consumable,battle|field,ally_single,heal_hp_pct,15,0,false,식당 (고기 2 + 식량 5). 누구나
+marta_flask,마르타 특제 화염병,consumable,battle,enemy_all,damage_fire,25,0,false,식당 + 마르타 (고기 1 + 자재 1)
+poison_flask,독병,consumable,battle,enemy_single,poison,4,0,false,지하 연구실 (버섯 2)
+arrowhead,화살촉,consumable,battle,ally_single,next_attack_up,30,0,false,대장간 (철 1 + 가죽 1). 리라 전용
+herb,약초,material,territory,,,,3,false,숲 채집 · 영지 약초밭
+mushroom,버섯,material,territory,,,,3,false,영지 버섯 동굴. 공포 60↑ 피버섯
+ash_fur,잿빛 털,material,territory,,,,0,false,잿빛 송곳니 보스 재료. 3레벨 업그레이드
+gold_tooth_shard,금니 조각,material,territory,,,,0,false,바르그 보스 재료. 3레벨 업그레이드
+steel_beard,강철 수염,material,territory,,,,0,false,브론 보스 재료. 3레벨 업그레이드
+old_map_piece,옛 왕국 지도 조각,valuable,shop,,,0,0,true,지금 얻는 곳 없음. 검은 숲 박쥐 탑 위치 (day-play.md 9-1)
+black_rose,검은 장미,material,territory,,,,6,false,피의 장미 정원 1/일. 장미 물약 재료 (C-011)
+thick_blood,진한 피,consumable,territory,,,,0,false,피 증류소 (피 10 → 3). 밤 출발 때 1개 마심: 그 밤 영주 스킬 HP 소모 −2%p. 혈족 식사가 모자라면 대신 (= 피 5) (C-011)
+rose_potion,장미 물약,consumable,territory,,,15,0,false,피의 장미 정원 (검은 장미 2 + 피 5). 밤 출발 때 1개 마심: 그 밤 영주 흡혈 +15% (C-011)
+witch_heal,치유 물약,consumable,battle|field,ally_single,heal_hp_pct,30,20,true,마녀의 집 (C-016). 아군 1명 최대 HP 30% 회복
+silver_antidote,은 해독약,consumable,battle,self,silver_guard,30,35,true,그 전투 동안 교회(수도사·사제)에게 받는 피해 −30%. 마녀의 집 (C-016)
+wolf_bait,늑대 미끼,consumable,field,self,wolf_bait,0,15,true,1막 뒤로 (밤 지도에선 안 씀). 마녀의 집 (C-016)
+fog_incense,안개 향,consumable,field,self,fog_minutes,30,25,true,1막 뒤로 (밤 지도에선 안 씀). 마녀의 집 (C-016)
+bloodlust_draught,흡혈 강화 약,consumable,field,self,drain_night,20,50,true,그 밤 영주 흡혈 +20%. 마녀의 집 단골부터 (C-016)
+wolf_fang,늑대 송곳니,material,territory,,,,4,true,늑대 전리품. 마녀가 좋아함 (C-016)

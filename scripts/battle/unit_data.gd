@@ -11,7 +11,7 @@ extends Resource
 @export var defense: int = 0
 ## 직업 id (companions.csv의 job: warrior, archer …). 영주·적은 빈 값
 @export var job: String = ""
-## 매 턴 시작에 잃는 최대 HP % (은 무기를 쥔 영주, equipment.md 5장)
+## 6초마다 잃는 최대 HP % (은 무기를 쥔 영주, equipment.md 5장)
 @export var self_damage_pct: int = 0
 ## 장신구 효과 id (equipment.csv의 option): holy_damage_cut_20 …
 @export var gear_options: PackedStringArray = []
@@ -27,16 +27,18 @@ extends Resource
 @export var hp_per_level: int = 0
 @export var atk_per_level: int = 0
 @export var def_per_level: float = 0.0
-## 한 턴에 쓸 수 있는 행동력
-@export var max_ap: int = 2
+## 박자 (초, C-051): 행동 하나 뒤 다음 행동까지. 아군 2 · 일반 적 3 · 보스 1.5~2
+@export var beat: float = 2.0
 ## 영주: 혈통 규칙(갈증·처치 회복)을 받고, 쓰러지면 게임 오버
 @export var is_lord: bool = false
-## 보스: 매혹이 안 통하고 도망칠 수 없다. 기절 대신 행동력 -1
+## 보스: 매혹이 안 통한다. 기절 대신 다음 행동 +2초, 예고는 끊기지 않음
 @export var is_boss: bool = false
 ## 인간형: HP가 낮으면 제압할 수 있다
 @export var humanoid: bool = false
 @export var basic_attack: SkillData
 @export var skills: Array[SkillData] = []
+## 레벨업 스킬 후보 id (skill-cards.md 4장): 동료는 3 · 6 · 9레벨, 영주는 매 레벨 2개 중 1개
+@export var levelup_skills: PackedStringArray = []
 @export var weaknesses: Array[BattleTypes.Element] = []
 
 ## 패시브 스킬 (kind=passive, 발동 조건이 맞으면 자동)

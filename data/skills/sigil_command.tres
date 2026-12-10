@@ -7,7 +7,7 @@
 script = ExtResource("1_hd2s2")
 effect = 15
 value = 15
-turns = 99
+seconds = 999.0
 
 [resource]
 script = ExtResource("2_hp453")
@@ -17,7 +17,7 @@ description = "(패시브) 전투 시작 시 모든 늑대 공격력 +15% (전�
 owner = "enemy"
 kind = 1
 trigger = 2
-ap_cost = 0
+weight = 0
 target = 4
 reach = 2
 element = 0

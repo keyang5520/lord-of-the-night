@@ -18,7 +18,7 @@
 script = ExtResource("1_s")
 title = "7. [4일 밤] 늑대 굴"
 lesson = "5인 파티, 마르타 합류, 정예(인장 늑대) · 2레벨, 카드 2장"
-enemy_level = 8
+enemy_level = 7
 party = Array[ExtResource("2_u")]([ExtResource("p_blacksmith"), ExtResource("p_lord"), ExtResource("p_cook"), ExtResource("p_hunter"), ExtResource("p_tax_officer")])
 party_slots = PackedInt32Array(0, 1, 2, 3, 4)
 party_levels = PackedInt32Array(2, 2, 2, 2, 2)

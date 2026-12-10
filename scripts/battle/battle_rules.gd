@@ -1,27 +1,59 @@
 class_name BattleRules
 extends Resource
-## 전투 규칙 수치 (docs/systems/battle.md v0.4). data/battle/rules.tres에서 조정한다.
+## 전투 규칙 수치 (docs/systems/battle.md, C-051 실시간). data/battle/rules.tres에서 조정한다.
+## 시간 값은 전부 초 (1배속). 임시 값은 C-004.
 
-@export_group("행동력")
-## 턴 종료 시 다음 턴으로 넘길 수 있는 행동력 상한
-@export var ap_carry_max: int = 1
-@export var ap_attack: int = 1
-@export var ap_defend: int = 1
-@export var ap_item: int = 1
-@export var ap_swap: int = 1
-@export var ap_subdue: int = 1
-## 반격 패시브가 있는 직업 (battle.md 4장: 전사 볼크 · 버서커 가렛 · 수인 루). 앞줄에서 적 턴에 처음 맞으면 기본 공격으로 되받아침
+@export_group("시간 (C-051 1장)")
+## 계산 간격: 이 간격으로만 진행해서 같은 시드면 같은 결과
+@export var tick: float = 0.1
+## 적 HP 배율 (일반 전투 30~45초 · 보스 90~120초에 맞추는 손잡이)
+@export var enemy_hp_mult: float = 2.0
+## 적이 주는 피해 배율 (방어력을 뺀 뒤 곱). HP를 늘린 만큼 길어진 전투에서 같은 긴장도를 맞추는 손잡이 (C-004)
+@export var enemy_damage_mult: float = 0.5
+## 전투 시작 때 박자 시계: 박자의 0 ~ N 무작위 (선제 · 기습당함이 아닐 때)
+@export var start_jitter: float = 0.5
+## 선제 (기습 성공 · 어둠 걸음): 적은 처음 N초 행동 없음
+@export var ambush_enemy_wait: float = 4.0
+## 앞줄이 다 쓰러지면 N초 뒤 뒷줄이 걸어 나옴
+@export var pull_forward_delay: float = 1.0
+
+@export_group("영주 카드 (C-051 3장)")
+## 전투 시작 때 카드 재사용은 이 비율만큼 남은 채 (0.5 = 절반). 「카드가 모두 차 있음」 보너스면 0
+@export var card_start_ratio: float = 0.5
+## 대상이 필요한 카드: 이 시간 안에 적을 안 고르면 집중 공격 대상 → HP가 가장 적은 적 (화면)
+@export var card_target_window: float = 0.5
+## 아이템끼리 재사용
+@export var item_cooldown: float = 5.0
+
+@export_group("동료 (C-051 4장)")
+## 동료 스킬 대기는 전투 시작 때 이 비율만큼 남은 채 (0.5 = 절반). 마력 발전소 밤 보너스면 대기 0
+@export var companion_start_ratio: float = 0.5
+## 반격 패시브 (볼크 · 가렛 · 루, 앞줄): 맞으면 바로 기본 공격 1번, 그 뒤 N초는 다시 반격 안 함
 @export var counter_jobs: PackedStringArray = ["warrior", "berserker", "beast"]
+@export var counter_cooldown: float = 4.0
+## 웅크림: 다음 자기 행동까지 받는 피해 ×N
+@export var crouch_multiplier: float = 0.5
+## 「즉시 행동」(작전 지시)은 같은 동료에게 N초에 한 번만
+@export var haste_cooldown: float = 6.0
+
+@export_group("적 예고 바 (C-051 5장)")
+## 무게 2 이상 스킬은 쏘기 전에 예고 바 (보스는 더 김)
+@export var cast_min_weight: int = 2
+@export var cast_seconds: float = 2.0
+@export var cast_seconds_boss: float = 2.5
+## 보스는 예고가 끊기지 않고 대신 예고 바 +N초
+@export var boss_cast_interrupt_extra: float = 2.0
+## 「도망칠 셈이다!」 바 (도적 회계 줄행랑)
+@export var flee_bar_seconds: float = 4.0
 
 @export_group("피해")
-## 피해 = max(공격력 × 배율 × 랜덤(1 ± variance) × 약점·치명타 − 방어력, 그 값 × min_damage_ratio) × 방어·피해 감소
-## (battle.md 2장, 2026-12-03 뺄셈 방식). 최종 최소 1
+## 피해 = max(공격력 × 배율 × 랜덤(1 ± variance) × 약점·치명타 − 방어력, 그 값 × min_damage_ratio) × 웅크림·피해 감소
+## (battle.md 2장, 뺄셈 방식). 최종 최소 1
 @export var min_damage_ratio: float = 0.2
 @export var damage_variance: float = 0.1
 @export var crit_chance: float = 0.05
 @export var crit_multiplier: float = 1.5
 @export var weakness_multiplier: float = 1.5
-@export var defend_multiplier: float = 0.5
 
 @export_group("혈통: 피의 권능")
 ## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선
@@ -31,20 +63,32 @@ extends Resource
 @export var thirst_bonus_2: float = 0.4
 ## 영주가 어떤 공격으로든 적을 쓰러뜨리면 최대 HP의 N% 회복 (소수점 버림)
 @export var lord_kill_heal_pct: int = 5
+## 영주 카드 재사용 감소 상한 (브로치 · 밤의 귀족 · 12레벨 −10%씩, C-051 6장)
+@export var card_cooldown_cut_max: float = 0.3
 
-@export_group("상태이상")
-@export var bleed_hp_ratio: float = 0.05
+@export_group("상태이상 (C-051 6장)")
+## 출혈: N초마다 최대 HP의 비율 (방어력 무시)
+@export var bleed_hp_ratio: float = 0.03
+@export var bleed_interval: float = 3.0
+## 재생: N초마다
+@export var regen_interval: float = 3.0
 @export var weaken_attack_multiplier: float = 0.75
-## 행동력 + 효과는 한 캐릭터당 한 턴에 이만큼까지 (skill-cards.md 3장)
-@export var ap_up_per_turn_max: int = 1
+## 보스는 기절 대신 다음 행동 +N초
+@export var boss_stun_delay: float = 2.0
+## 회피는 최대 N초 남음
+@export var evade_seconds: float = 10.0
+## 은 무기 든 영주 등 「6초마다」 효과
+@export var periodic_seconds: float = 6.0
 
-@export_group("장기전 압박 (battle.md 11장)")
-## 이 라운드부터 라운드가 끝날 때마다 필드 시간 추가 소모 (동이 터온다)
-@export var dawn_round: int = 8
-@export var dawn_minutes_per_round: int = 10
-## 이 라운드부터 적 공격력이 라운드마다 누적으로 오른다 (광폭화). 고유 광폭화가 있는 전투(보스)는 대신 그걸 쓴다
-@export var enrage_round: int = 12
-@export var enrage_atk_per_round: float = 0.15
+@export_group("장기전 압박 (C-051 6장)")
+## N초부터 M초마다 밤 시간 +10분 (동이 터온다)
+@export var dawn_from: float = 45.0
+@export var dawn_interval: float = 15.0
+@export var dawn_minutes: int = 10
+## N초부터 M초마다 적 공격력 +15% 누적 (광폭화). 고유 광폭화가 있는 전투(보스)는 대신 그걸 쓴다
+@export var enrage_from: float = 70.0
+@export var enrage_interval: float = 10.0
+@export var enrage_atk_step: float = 0.15
 
 @export_group("경험치 (progression.md 1장)")
 ## 다음 레벨까지 필요 경험치 = 현재 레벨 × N
@@ -52,7 +96,7 @@ extends Resource
 @export var max_level: int = 15
 ## 쓰러진 동료가 받는 경험치 비율
 @export var exp_downed_ratio: float = 0.5
-## 광폭화 라운드 이후에 이기면 경험치 감소
+## 광폭화 시간 이후에 이기면 경험치 감소
 @export var exp_long_fight_ratio: float = 0.8
 
 @export_group("적 레벨")
@@ -68,22 +112,21 @@ extends Resource
 @export var blood_elite_mult: int = 3
 
 @export_group("적 AI")
-## 인간형 적은 HP가 이 비율 이하면 남은 행동력으로 방어
+## 인간형 적은 HP가 이 비율 이하면 한 번씩 웅크림
 @export var ai_defend_hp_ratio: float = 0.3
 ## 회복 스킬은 HP가 이 비율 미만인 아군이 있을 때만
 @export var ai_heal_hp_ratio: float = 0.5
 
-@export_group("반자동 (battle.md 0장, C-045)")
-## 성향 「보호」 동료는 HP가 이 비율 이하면 스킬보다 방어 먼저
+@export_group("자동 (C-051 3-3 · 4-2)")
+## 성향 「보호」 동료는 HP가 이 비율 이하면 한 번씩 웅크림
 @export var protect_defend_hp_ratio: float = 0.4
-## [자동] 영주 「갈증 유지」: 이 위면 센 스킬, 사이면 흡혈, 아래면 HP 스킬 안 씀
+## [자동] 영주 「갈증 유지」: 이 위면 센 카드, 사이면 흡혈, 아래면 HP 카드 안 씀
 @export var lord_auto_high_ratio: float = 0.7
 @export var lord_auto_low_ratio: float = 0.5
-## 동료·적 행동 하나 사이 연출 간격 (초, 1배속). 2배 0.2 · 4배 0.1
-@export var action_delay: float = 0.4
 
-@export_group("제압·도망")
+@export_group("제압")
 @export var subdue_hp_ratio: float = 0.2
-## 도망: 첫 시도 50%, 실패할 때마다 +25%
-@export var flee_base_chance: float = 0.5
-@export var flee_chance_per_failure: float = 0.25
+
+@export_group("사냥꾼의 밤 (C-051 10장)")
+## 웨이브를 다 쓰러뜨리면 다음 웨이브까지 숨 고르기
+@export var wave_break: float = 5.0

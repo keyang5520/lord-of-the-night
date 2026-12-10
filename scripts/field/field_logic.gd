@@ -458,8 +458,6 @@ func resolve_battle(result: BattleLogic.Result) -> void:
 					witch.chain_battle_won = true
 					message.emit("마녀 사냥 명부를 빼앗았다. 마녀에게 가져가자.")
 			_spend(rules.minutes_battle)
-		BattleLogic.Result.FLED:
-			_spend(rules.minutes_fled)
 	changed.emit()
 
 

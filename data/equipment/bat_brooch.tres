@@ -8,5 +8,5 @@ id = "bat_brooch"
 display_name = "박쥐 날개 브로치"
 slot = 2
 grade = 2
-option = "ap_carry_plus_1"
+option = "card_cd_10"
 source = "chest"

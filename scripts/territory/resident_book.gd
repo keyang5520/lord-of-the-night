@@ -662,6 +662,9 @@ func mood(p: Dictionary) -> int:
 func fear_of(p: Dictionary) -> int:
 	var extra: int = 0
 	extra += aura_fear(p)
+	var t: TerritoryLogic = _terr()
+	if t != null:
+		extra += t.edict_fear()  # 칙령 철의 통금 · 피의 세금 (C-047)
 	return clampi(p.fear + extra, 0, 100)
 
 
@@ -885,9 +888,13 @@ func end_of_day(report: Array[String]) -> void:
 			p.low_days += 1
 		else:
 			p.low_days = 0
-		if p.low_days >= r.leave_days:
-			if fear_of(p) >= r.leave_blocked_fear:
-				if p.low_days == r.leave_days:
+		var t: TerritoryLogic = _terr()
+		# 칙령 (C-047): 철의 통금 = 떠나기까지 두 배 오래 · 공포 태그 2장 = 공포 30↑이면 무서워서 못 떠남
+		var leave_days: int = r.leave_days * (2 if t != null and t.has_edict("iron_curfew") else 1)
+		var blocked_fear: int = mini(r.leave_blocked_fear, 30) if t != null and t.edict_tag_level("fear") >= 2 else r.leave_blocked_fear
+		if p.low_days >= leave_days:
+			if fear_of(p) >= blocked_fear:
+				if p.low_days == leave_days:
 					report.append("%s는 떠나고 싶어 하지만 무서워서 못 떠납니다. 밤마다 짐을 쌌다 풉니다." % p.name)
 			else:
 				report.append("%s가 영지를 떠났습니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])

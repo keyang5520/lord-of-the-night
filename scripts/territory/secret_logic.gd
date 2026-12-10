@@ -60,6 +60,8 @@ func add(amount: int) -> void:
 	var t: TerritoryLogic = _terr()
 	if amount == 0:
 		return
+	if amount > 0 and t.edict_tag_level("shadow") >= 2:
+		amount = maxi(roundi(amount * 0.8), 1)  # 칙령 그림자 태그 2장: 의심 오르는 양 −20% (C-047)
 	t.suspicion = clampi(t.suspicion + amount, 0, 100)
 	if t.suspicion < 100 or hunters_tonight:
 		return
@@ -245,6 +247,13 @@ func choice_block_reason(choice: String) -> String:
 	return ""
 
 
+## 의심 사건 선택지의 의심 변화. 칙령 「세바스의 입담」이면 핑계 효과 2배: 오르는 양 절반 · 내리는 양 두 배 (C-047)
+func _event_add(amount: int) -> void:
+	if _terr().has_edict("sebas_wit"):
+		amount = floori(amount / 2.0) if amount > 0 else amount * 2
+	add(amount)
+
+
 ## 사건에 답함 (a · b). 결과 문장
 func answer_event(choice: String) -> String:
 	var t: TerritoryLogic = _terr()
@@ -256,38 +265,38 @@ func answer_event(choice: String) -> String:
 	var before: int = t.suspicion
 	match id:
 		"window":
-			add(5 if choice == "a" else 10)
+			_event_add(5 if choice == "a" else 10)
 		"noise":
 			if choice == "a":
-				add(3)
+				_event_add(3)
 				for o in book.people:
 					if int(o.home) != 0 and book.home_center(o).distance_to(t.castle_center()) <= t.rules.castle_radius:
 						book.add_memory(o, "big_rat", -2, 2)
 			else:
-				add(5)
+				_event_add(5)
 				book.add_memory_all("organ", 2, 2)
 		"wine":
 			if choice == "a":
-				add(5)
+				_event_add(5)
 				if not p.is_empty():
 					book.add_memory(p, "noble_taste", 3, 2)
 			else:
-				add(2)
+				_event_add(2)
 				if not p.is_empty():
 					book.set_job(p, "")
 		"garlic_soup":
 			if choice == "a":
-				add(5)
+				_event_add(5)
 			else:
-				add(3)
+				_event_add(3)
 				if not p.is_empty():
 					book.add_memory(p, "garlic_gone", -3, 2)
 		"mirror":
 			if choice == "a":
-				add(3)
+				_event_add(3)
 			else:
 				t.gold -= t.rules.secret_mirror_gold
-				add(-5)
+				_event_add(-5)
 	event.done = true
 	last_event = id
 	var data: Dictionary = event_data(id)

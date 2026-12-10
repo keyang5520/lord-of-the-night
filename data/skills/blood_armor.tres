@@ -7,17 +7,18 @@
 script = ExtResource("1_4wlbm")
 effect = 9
 value = 40
-turns = 1
+seconds = 5.0
 
 [resource]
 script = ExtResource("2_wa7wx")
 id = "blood_armor"
 display_name = "피의 갑옷"
-description = "자신 → 다음 내 턴까지 받는 피해 -40%"
+description = "자신 → 5초 동안 받는 피해 -40%"
 owner = "lord"
 kind = 2
 cost_type = 1
 cost = 5
+cooldown_sec = 8.0
 target = 3
 reach = 2
 element = 0

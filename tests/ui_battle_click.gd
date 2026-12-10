@@ -1,6 +1,6 @@
 extends SceneTree
-## 반자동 전투 화면 (C-045, battle.md 0장): 영주 차례 메뉴 → 집중 공격(적 칸 오른쪽 클릭) → 턴 종료(Space) →
-## 동료 자동 → [자동] 버튼(A)으로 끝까지 → 결과에 「이긴 이유」. 보스 전투는 [자동]이 꺼진 채 시작.
+## 실시간 전투 화면 (C-051): 시간이 흐름 → 적 칸 오른쪽 클릭 = 집중 공격 → Space 일시정지 + 카드 예약 →
+## 풀리면 바로 나감 → Tab 1 · 2배 → A [자동]으로 끝까지 → 결과에 「이긴 이유」. 보스 전투는 [자동]이 꺼진 채 시작.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/ui_battle_click.gd
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
@@ -10,8 +10,8 @@ var _failures: int = 0
 
 func _initialize() -> void:
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
-	create_timer(120.0).timeout.connect(func() -> void:
-		print("FAIL 시간 초과 (120초)")
+	create_timer(150.0).timeout.connect(func() -> void:
+		print("FAIL 시간 초과 (150초)")
 		quit(2))
 	_run.call_deferred()
 
@@ -32,11 +32,16 @@ func _key(code: Key) -> void:
 		await process_frame
 
 
-func _right_click(view: Control) -> void:
+func _click(view: Control, button: MouseButton) -> void:
 	var pos: Vector2 = view.get_global_rect().get_center()
+	var move := InputEventMouseMotion.new()
+	move.position = pos
+	move.global_position = pos
+	root.push_input(move)
+	await process_frame
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_RIGHT
+		e.button_index = button
 		e.pressed = pressed
 		e.position = pos
 		e.global_position = pos
@@ -63,37 +68,66 @@ func _open(encounter_path: String) -> Node:
 	return current_scene
 
 
+func _texts(node: Node) -> PackedStringArray:
+	var list: PackedStringArray = []
+	if node is Label:
+		list.append((node as Label).text)
+	elif node is Button:
+		list.append((node as Button).text)
+	for child in node.get_children():
+		list.append_array(_texts(child))
+	return list
+
+
 func _run() -> void:
 	var game_state: Node = root.get_node("GameState")
 	game_state.battle_auto = false
-	game_state.battle_speed = 4
+	game_state.battle_speed = 2
 
-	print("[영주 차례 · 집중 공격 · 턴 종료]")
-	var scene: Node = await _open("res://data/encounters/stage1_02.tres")
+	print("[시간이 흐름 · 집중 공격]")
+	var scene: Node = await _open("res://data/encounters/stage1_06.tres")
 	var logic: BattleLogic = scene._logic
-	_check(scene._phase == scene.Phase.LORD and scene._actor == logic.get_lord(), "아군 턴은 영주 차례부터 (플레이어 조종)")
+	_check(scene._cards.size() >= 2 and scene._chips.size() >= 1, "아래: 영주 카드 %d장 · 동료 대기 원 %d명" % [scene._cards.size(), scene._chips.size()])
+	var flowed: bool = await _wait_until(func() -> bool: return logic.time >= 1.0, 5.0)
+	_check(flowed, "시간이 흐름 (%.1f초)" % logic.time)
 	var enemy_view: SlotView = null
 	for view: SlotView in scene._slot_views:
-		if view.team == BattleUnit.Team.ENEMY and view.unit != null:
+		if view.team == BattleUnit.Team.ENEMY and view.unit != null and view.unit.is_active():
 			enemy_view = view
 			break
-	await _right_click(enemy_view)
-	_check(logic.focus_target == enemy_view.unit, "적 칸 오른쪽 클릭 → 집중 공격 표시")
+	await _click(enemy_view, MOUSE_BUTTON_RIGHT)
+	_check(logic.focus_target != null and logic.focus_target == enemy_view.unit, "적 칸 오른쪽 클릭 → 집중 공격 표시")
+	await _click(enemy_view, MOUSE_BUTTON_RIGHT)
+	_check(logic.focus_target == null, "다시 오른쪽 클릭 → 끔")
+
+	print("[일시정지 · 카드 예약 · 속도]")
 	await _key(KEY_SPACE)
-	_check(scene._phase == scene.Phase.COMPANIONS, "Space = 턴 종료 → 동료 자동 행동")
-	var reached: bool = await _wait_until(func() -> bool: return scene._phase == scene.Phase.LORD or scene._phase == scene.Phase.OVER, 20.0)
-	_check(reached and logic.round_number >= 2 or logic.is_over(), "동료 → 적 턴 → 다음 영주 차례 (%d라운드)" % logic.round_number)
+	var paused_at: float = logic.time
+	await _wait_until(func() -> bool: return false, 0.5)
+	_check(scene._paused and is_equal_approx(logic.time, paused_at), "Space = 일시정지 (시간 멈춤)")
+	var drain: SkillData = logic.get_cards()[0]
+	logic.get_lord().cooldowns.erase(drain)
+	await _key(KEY_1)
+	_check(scene._reserved.has(drain) and not logic.get_lord().cooldowns.has(drain), "멈춘 채 1 = 카드 예약 (아직 안 나감)")
+	await _key(KEY_SPACE)
+	_check(not scene._paused and logic.get_lord().cooldowns.has(drain), "풀리면 예약한 카드가 바로 나감")
+	await _key(KEY_TAB)
+	_check(game_state.battle_speed == 1, "Tab = 속도 2 → 1배")
+	await _key(KEY_TAB)
+	_check(game_state.battle_speed == 2, "Tab = 1 → 2배")
+	var all_text: String = " ".join(_texts(scene))
+	_check(not all_text.contains("행동력") and not all_text.contains("도망 (") and not all_text.contains("턴 종료"), "화면에 행동력 · 도망 · 턴 종료가 없음")
 
 	print("[자동 버튼]")
 	await _key(KEY_A)
-	_check(game_state.battle_auto, "A = [자동] 켬")
-	var over: bool = await _wait_until(func() -> bool: return scene._phase == scene.Phase.OVER, 60.0)
-	_check(over and logic.get_result() == BattleLogic.Result.VICTORY, "[자동]으로 끝까지 → 승리")
+	_check(logic.auto_lord and game_state.battle_auto, "A = [자동] 켬")
+	var over: bool = await _wait_until(func() -> bool: return scene._over, 90.0)
+	_check(over and logic.get_result() == BattleLogic.Result.VICTORY, "[자동]으로 끝까지 → 승리 (%s)" % logic.time_text())
 	_check(scene._prompt_label.text.contains("이긴 이유"), "결과에 「이긴 이유」 (%s)" % scene._prompt_label.text.get_slice("\n", 0))
 
 	print("[보스 전투는 자동이 꺼진 채]")
 	scene = await _open("res://data/encounters/stage1_10.tres")
-	_check(not game_state.battle_auto and scene._phase == scene.Phase.LORD, "보스전: [자동] 꺼진 채 시작")
+	_check(not scene._logic.auto_lord, "보스전: [자동] 꺼진 채 시작")
 	game_state.battle_auto = false
 	game_state.battle_speed = 1
 

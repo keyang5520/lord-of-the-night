@@ -7,13 +7,13 @@
 script = ExtResource("1_yj2sm")
 effect = 11
 value = 25
-turns = 2
+seconds = 10.0
 
 [resource]
 script = ExtResource("2_2xw3u")
 id = "prey_mark"
 display_name = "사냥감 표시"
-description = "적 1명 → 취약 2턴 (받는 피해 +25%)"
+description = "적 1명 → 취약 10초 (받는 피해 +25%)"
 owner = "enemy"
 reach = 1
 element = 0

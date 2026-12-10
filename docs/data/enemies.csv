@@ -1,14 +1,14 @@
-id,name,tier,faction,region,row,hp,atk,def,ap,element_weak,skills,passive,phase,ai,humanoid,reward_blood,reward_gold,reward_exp,reward_items,note
-wolf,굶주린 늑대,normal,beast,black_forest,front,90,14,1,2,fire,,pack_hunt,,weakest,false,3,0,8,가죽 1|고기 1|늑대 송곳니 1,무리로 등장
-bandit,도적,normal,bandit,black_forest,front,140,16,2,2,dark,bandit_slash,,,front,true,3,3,12,,제압 시 영입 가능 (2단계 이후)
-bandit_archer,도적 궁수,normal,bandit,black_forest,back,110,17,0,2,dark,bandit_aimed_shot,,,back,true,3,3,10,,
-bandit_accountant,도적 회계,normal,bandit,black_forest,back,95,10,1,2,dark,,runaway,,flee,true,3,3,10,,핀치. 도망치기 전에 제압하면 영입
-priest,마을 사제,normal,church,black_forest,back,120,9,1,2,dark,holy_light|priest_heal,,,lord_first,true,3,3,12,포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저
-silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,2,dark,,silver_axe,,lord_first,true,3,3,12,은 조각 1,
-sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,2,fire,,pack_hunt|sigil_command,,weakest,false,15,0,20,가죽 2|고기 2|늑대 송곳니 1,정예 경험치 20은 임시 (정예 기준 없음)
-ash_fang,잿빛 송곳니,boss,beast,black_forest,front,1050,24,4,3,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 8일 보름 늑대 굴
-starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,2,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴
-empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,2,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치
-vigilante,자경단,normal,hunter,territory,front,100,13,1,2,dark,bandit_slash,,,front,true,2,2,8,,사냥꾼의 밤 1웨이브: 횃불 든 마을 사람 (C-050)
-crossbowman,석궁병,normal,hunter,territory,back,110,17,0,2,dark,bandit_aimed_shot,silver_axe,,lord_first,true,2,3,10,,사냥꾼의 밤: 은 화살 — 영주를 맞히면 은 속성 (C-050)
-hunter_knight,사냥꾼 기사,elite,hunter,territory,front,240,22,4,2,dark,,silver_axe,,lord_first,true,15,20,25,은 조각 2,사냥꾼의 밤 3웨이브 정예: 영주 먼저 · 제압하면 포로 (몸값 150) (C-050)
+id,name,tier,faction,region,row,hp,atk,def,beat,element_weak,skills,passive,phase,ai,humanoid,reward_blood,reward_gold,reward_exp,reward_items,note
+wolf,굶주린 늑대,normal,beast,black_forest,front,90,14,1,3,fire,,pack_hunt,,weakest,false,3,0,8,가죽 1|고기 1|늑대 송곳니 1,무리로 등장
+bandit,도적,normal,bandit,black_forest,front,140,16,2,3,dark,bandit_slash,,,front,true,3,3,12,,제압 시 영입 가능 (2단계 이후)
+bandit_archer,도적 궁수,normal,bandit,black_forest,back,110,17,0,3,dark,bandit_aimed_shot,,,back,true,3,3,10,,
+bandit_accountant,도적 회계,normal,bandit,black_forest,back,95,10,1,3,dark,,runaway,,flee,true,3,3,10,,핀치. 「도망칠 셈이다!」 바가 차기 전에 제압하면 영입
+priest,마을 사제,normal,church,black_forest,back,120,9,1,3,dark,holy_light|priest_heal,,,lord_first,true,3,3,12,포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저
+silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,3,dark,,silver_axe,,lord_first,true,3,3,12,은 조각 1,
+sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,3,fire,,pack_hunt|sigil_command,,weakest,false,15,0,20,가죽 2|고기 2|늑대 송곳니 1,정예 경험치 20은 임시 (정예 기준 없음)
+ash_fang,잿빛 송곳니,boss,beast,black_forest,front,1050,24,4,2,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 8일 보름 늑대 굴
+starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,3,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴
+empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,3,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치
+vigilante,자경단,normal,hunter,territory,front,100,13,1,3,dark,bandit_slash,,,front,true,2,2,8,,사냥꾼의 밤 1웨이브: 횃불 든 마을 사람 (C-050)
+crossbowman,석궁병,normal,hunter,territory,back,110,17,0,3,dark,bandit_aimed_shot,silver_axe,,lord_first,true,2,3,10,,사냥꾼의 밤: 은 화살 — 영주를 맞히면 은 속성 (C-050)
+hunter_knight,사냥꾼 기사,elite,hunter,territory,front,240,22,4,3,dark,,silver_axe,,lord_first,true,15,20,25,은 조각 2,사냥꾼의 밤 3웨이브 정예: 영주 먼저 · 제압하면 포로 (몸값 150) (C-050)

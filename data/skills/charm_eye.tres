@@ -6,18 +6,19 @@
 [sub_resource type="Resource" id="Resource_nqejo"]
 script = ExtResource("1_v2gw7")
 effect = 3
-turns = 1
+seconds = 4.0
 
 [resource]
 script = ExtResource("2_1koba")
 id = "charm_eye"
 display_name = "매혹의 눈"
-description = "적 1명 → 1턴 매혹 (제 편을 공격, 보스에게는 실패)"
+description = "적 1명 → 매혹 4초 (제 편을 공격, 보스에게는 실패)"
 owner = "lord"
 grade = 1
-ap_cost = 2
+weight = 2
 cost_type = 1
 cost = 10
+cooldown_sec = 12.0
 reach = 1
 element = 4
 power = 0.0

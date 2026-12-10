@@ -9,4 +9,3 @@ display_name = "헌금함"
 tags = PackedStringArray("blood")
 role = "주민"
 effect_text = "병원 헌혈량 +20%"
-proto = true

@@ -11,7 +11,6 @@ extends Resource
 ## 한 칸 걸을 때마다 더 드는 시간 (분). 2026-12-04 걸음 수 시계는 없앰 → 0 (실시간 시계로)
 @export var minutes_per_tile: int = 0
 @export var minutes_battle: int = 30
-@export var minutes_fled: int = 10
 @export var minutes_instant_kill: int = 5
 @export var minutes_gather: int = 10
 @export var minutes_lost_person: int = 10
@@ -30,8 +29,10 @@ extends Resource
 @export var brush_chance: float = 0.3
 ## 튜토리얼 밤 (act1-tutorial.md 1일 밤): 이 밤엔 수풀 무리가 파티 수보다 크지 않음 (혼자면 늑대 1, 볼크와 2). 0이면 끔
 @export var tutorial_night: int = 1
-## 약한 적 즉시 처치: 적 레벨이 파티 평균보다 N 이상 낮으면
+## 약한 적 즉시 처치 (걷는 필드, 꺼 둠): 적 레벨이 파티 평균보다 N 이상 낮으면
 @export var instant_kill_level_gap: int = 5
+## 위험도 해골 (C-051 10장): 적 전투력 ÷ 파티 전투력이 이 값 이하면 해골 0 (쓸어버리기) · 1 · 2, 그 위 3. 임시 (C-004)
+@export var danger_ratios: PackedFloat32Array = PackedFloat32Array([0.3, 0.6, 1.0])
 
 @export_group("영주 능력 (field-play.md 5장)")
 ## 어둠 걸음: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%

@@ -10,4 +10,4 @@ kind = 1
 grade = 3
 tags = PackedStringArray("night")
 role = "영주"
-effect_text = "보름달 전투에서 영주 공격력 +10%. 행동력 이월 상한 +1"
+effect_text = "보름달 전투에서 영주 공격력 +10%. 영주 카드 재사용 −10%"

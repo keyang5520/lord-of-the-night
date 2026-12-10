@@ -1,6 +1,7 @@
 class_name BattleUnit
 extends RefCounted
 ## 전투 중인 유닛 하나의 상태. UnitData(원본 수치)를 들고, 바뀌는 값만 따로 가진다.
+## 실시간 (C-051): 시간은 전부 초. 박자 시계가 0이 되면 행동 하나.
 
 enum Team { PLAYER, ENEMY }
 
@@ -10,10 +11,8 @@ var hp: int
 ## 0~2 앞줄, 3~4 뒷줄. 쓰러지거나 제압되면 -1
 var slot: int
 
-## 이번 진영 턴에 남은 행동력
-var ap: int = 0
-## 지난 턴에서 넘어온 행동력
-var ap_carry: int = 0
+## 다음 행동까지 남은 초 (박자 시계). 0 이하가 되면 행동
+var beat_timer: float = 0.0
 
 ## 제압됨 (HP는 남아 있지만 전장에서 빠짐)
 var subdued: bool = false
@@ -21,31 +20,46 @@ var subdued: bool = false
 var escaped: bool = false
 ## HP 조건을 넘어 페이즈 2 스킬·패시브가 붙었는가
 var phase_active: bool = false
-## 스킬 → 남은 재사용 대기 턴
+## 스킬 → 남은 재사용 · 대기 (초). 영주 카드도 여기
 var cooldowns: Dictionary = {}
-## 적 의도: 다음 적 턴에 할 행동들 [{skill, target}] (skill이 null이면 방어). 아군 턴 시작에 정해진다
-var intent: Array[Dictionary] = []
-## 다음 내 턴 시작까지 받는 피해 감소
-var defending: bool = false
-var defended_this_turn: bool = false
-## 다음 내 턴 시작까지 받는 피해 -N% (피의 갑옷). 방어와 곱으로 겹친다
+## 예고 바 (적의 큰 스킬): 쏠 스킬 · 대상 · 남은 초. cast_skill이 null이면 예고 중 아님
+var cast_skill: SkillData = null
+var cast_target: BattleUnit = null
+var cast_left: float = 0.0
+var cast_total: float = 0.0
+## 「도망칠 셈이다!」 바 남은 초 (0이면 없음). 다 차면 전장에서 빠짐
+var flee_left: float = 0.0
+## 웅크림: 다음 자기 행동까지 받는 피해 감소
+var crouching: bool = false
+## 직전 행동이 웅크림이었나 (웅크림과 공격을 번갈아)
+var crouched_last: bool = false
+## 받는 피해 -N% (피의 갑옷), 남은 초
 var damage_cut: int = 0
-## 반격 패시브 (battle.md 4장, C-045): 이번 적 턴에 이미 되받아쳤는가. 내 턴 시작에 풀림
-var counter_used: bool = false
+var damage_cut_left: float = 0.0
+## 반격 패시브: 다시 반격할 수 있을 때까지 남은 초
+var counter_cd: float = 0.0
 ## 동료 성향 (battle.md 0장). 영주·적은 쓰지 않음
 var stance: BattleTypes.Stance = BattleTypes.Stance.BALANCED
-## 차례가 끝난 뒤 받은 행동력 + (핀치가 영주에게): 다음 내 턴 시작에 더한다
-var ap_next_bonus: int = 0
-## 남은 회피 횟수: 다음 공격 1번 무효 (effects.md evade, 쓸 때까지 남음, 겹치지 않음)
+## 남은 회피 횟수: 다음 공격 1번 무효 (최대 evade_seconds초)
 var evade_charges: int = 0
-## 이번 턴에 행동력 +를 받은 양 (한 캐릭터당 턴당 +1까지)
-var ap_up_this_turn: int = 0
-## 다음 내 턴 시작까지 대신 맞아주는 아군 (수호)
+var evade_left: float = 0.0
+## 「즉시 행동」을 다시 받을 수 있을 때까지 남은 초
+var haste_cd: float = 0.0
+## 대신 맞아주는 아군 (수호)과 남은 초
 var covering: BattleUnit = null
-## 지속형 상태: Status → 남은 턴 수
+var cover_left: float = 0.0
+## 지속형 상태: Status → 남은 초
 var statuses: Dictionary = {}
 ## 크기가 있는 상태의 값: Status → N (취약 25 → +25%, 방어 깨기 3 → 방어력 -3)
 var status_values: Dictionary = {}
+## 출혈 · 재생 · 6초마다 효과의 다음 발동까지 남은 초
+var bleed_tick: float = 0.0
+var regen_tick: float = 0.0
+var periodic_tick: float = 0.0
+## 마지막으로 노린 상대 (「노리는 적」 표시 · 보호 성향)
+var last_target: BattleUnit = null
+## 방금 행동한 시각 (화면 연출: 0.3초 튀어 나감)
+var acted_at: float = -10.0
 
 
 func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
@@ -72,6 +86,10 @@ func is_front() -> bool:
 	return BattleTypes.is_front_slot(slot)
 
 
+func is_casting() -> bool:
+	return cast_skill != null
+
+
 ## 지금 쓸 수 있는 스킬 목록 (페이즈 2면 추가 스킬 포함)
 func get_skills() -> Array[SkillData]:
 	var list: Array[SkillData] = data.skills.duplicate()
@@ -88,12 +106,12 @@ func get_passives() -> Array[SkillData]:
 
 
 func has_status(status: BattleTypes.Status) -> bool:
-	return statuses.get(status, 0) > 0
+	return statuses.get(status, 0.0) > 0.0
 
 
-## 같은 상태가 다시 걸리면 지속 턴만 새로 고친다 (중첩 없음). 값은 더 큰 쪽을 남긴다
-func add_status(status: BattleTypes.Status, turns: int, value: int = 0) -> void:
-	statuses[status] = maxi(turns, 1)
+## 같은 상태가 다시 걸리면 남은 시간만 새로 고친다 (중첩 없음). 값은 더 큰 쪽을 남긴다
+func add_status(status: BattleTypes.Status, seconds: float, value: int = 0) -> void:
+	statuses[status] = maxf(seconds, 0.1)
 	if value != 0:
 		status_values[status] = maxi(status_values.get(status, 0), value)
 
@@ -108,13 +126,19 @@ func status_value(status: BattleTypes.Status) -> int:
 	return status_values.get(status, 0) if has_status(status) else 0
 
 
-## 남은 턴을 1 줄이고, 0이 되면 지운다
-func tick_status(status: BattleTypes.Status) -> void:
-	if not statuses.has(status):
-		return
-	statuses[status] -= 1
-	if statuses[status] <= 0:
-		remove_status(status)
+## 모든 상태의 남은 시간을 dt만큼 줄이고, 다 된 것은 지운다
+func tick_statuses(dt: float) -> void:
+	for status: BattleTypes.Status in statuses.keys():
+		statuses[status] -= dt
+		if statuses[status] <= 0.0001:
+			remove_status(status)
+
+
+func cancel_cast() -> void:
+	cast_skill = null
+	cast_target = null
+	cast_left = 0.0
+	cast_total = 0.0
 
 
 func take_damage(amount: int) -> void:
@@ -135,12 +159,13 @@ func hp_ratio() -> float:
 ## 쓰러지거나 제압되어 전장에서 빠질 때
 func leave_field() -> void:
 	slot = -1
-	ap = 0
-	defending = false
+	crouching = false
 	damage_cut = 0
-	counter_used = false
+	damage_cut_left = 0.0
 	evade_charges = 0
 	covering = null
+	last_target = null
+	flee_left = 0.0
+	cancel_cast()
 	statuses.clear()
-	intent.clear()
 	status_values.clear()

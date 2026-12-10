@@ -8,5 +8,5 @@ id = "empty_vial"
 display_name = "사제의 성수병 (빈 병)"
 slot = 2
 grade = 2
-option = "dot_duration_minus_1"
+option = "bleed_minus_5s"
 source = "chest"

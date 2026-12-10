@@ -8,14 +8,12 @@ extends Resource
 @export var lesson: String = ""
 ## 적 레벨: 파티 레벨에 맞춰 적이 세진다 (enemies.md 2장). 레벨당 성장은 BattleRules
 @export var enemy_level: int = 1
-## 영지 건물의 밤 보너스 id (day-play.md 3장): drain_plus_10, first_turn_ap_1, weaken_one …
+## 영지 건물의 밤 보너스 id (day-play.md 3장): drain_plus_10, cards_ready, weaken_one …
 @export var bonuses: PackedStringArray = []
-## true면 기습 성공: 적은 첫 턴에 행동하지 못함 (field-play.md 3-2)
+## true면 선제 (기습 성공): 아군 박자 시계 0, 적은 처음 4초 행동 없음 (C-051 10장)
 @export var ambush: bool = false
-## true면 기습당해 적 턴부터 시작 (battle.md 3장 선제)
+## true면 기습당함: 적 박자 시계 0, 아군은 박자만큼 기다림 (C-051 2장)
 @export var enemy_first: bool = false
-## 도망 못 함 (사냥꾼의 밤, C-050)
-@export var no_flee: bool = false
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
 ## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨

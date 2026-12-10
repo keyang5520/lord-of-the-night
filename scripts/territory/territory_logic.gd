@@ -19,7 +19,8 @@ const BONUS_TEXT: Dictionary = {
 	"companion_heal_5": "전투 후 동료 HP 5% 회복",
 	"companion_heal_10": "전투 후 동료 HP 10% 회복",
 	"sight_minus_10": "적 시야 -10% (선제 쉬움)",
-	"first_turn_ap_1": "선제 전투 첫 턴 행동력 +1",
+	"cards_ready": "전투 시작 때 영주 카드가 모두 차 있음 (기습당하면 안 됨)",
+	"companion_ready": "전투 시작 때 동료 스킬 대기 0",
 	"depart_fatigue_15": "출정 피로 +20 → +15",
 	"battle_fatigue_5": "전투 피로 +10 → +5",
 	"weaken_one": "전투 시작 시 적 1명 약화",
@@ -153,6 +154,8 @@ var fear: int:
 		return book.average_fear()
 ## 재료 아이템 (가죽·약초·뼈 …): id → 수 (resources.md 3장)
 var items: Dictionary = {}
+## 장착한 칙령 카드 id (C-047). RunState.edicts와 같은 배열 (저장은 RunState가)
+var edicts: Array[String] = []
 ## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id, level, upgrading, need, cost, build_min, work_min}]
 ## days_left 1이면 짓는 중 (0 = 다 지음), upgrading이면 레벨을 올리는 중 (그동안도 원래 레벨로 일함).
 ## 공사 (buildings.md 2-0, C-020): 재료(need)가 다 오면 건축 영지민이 붙어 build_min분 (1명 기준, 2명 ×0.7 · 3명 ×0.5) → work_min이 차면 완공 · 레벨 업
@@ -1371,6 +1374,40 @@ func can_work_hours(h: int) -> bool:
 
 ## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간은 건너뛰고 남은 시간만 빨리 감음.
 ## 영지민은 근무가 끝날 때까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장, C-039) → 그 시각에 재움 = bed_minute
+# ── 칙령 카드 효과 (cards.md, C-047) ─────────────────
+
+func has_edict(card_id: String) -> bool:
+	return edicts.has(card_id)
+
+
+## 태그 보너스 단계 0 · 2 · 4
+func edict_tag_level(tag: String) -> int:
+	var n: int = int(RunState.edict_tags_of(edicts).get(tag, 0))
+	return 4 if n >= 4 else (2 if n >= 2 else 0)
+
+
+## 피 태그 2장: 모든 피 획득 +20%
+func edict_blood(amount: int) -> int:
+	return roundi(amount * 1.2) if amount > 0 and edict_tag_level("blood") >= 2 else amount
+
+
+## 칙령이 올리는 영지 공포: 철의 통금 +10 · 피의 세금 +5
+func edict_fear() -> int:
+	return (10 if has_edict("iron_curfew") else 0) + (5 if has_edict("blood_tax") else 0)
+
+
+## 칙령 「피의 세금」: 영지민 10명마다 하루 피 1
+func _blood_tax(report: Array[String]) -> void:
+	if not has_edict("blood_tax"):
+		return
+	var amount: int = edict_blood(floori(book.population() / 10.0))
+	if amount <= 0:
+		return
+	var before: int = blood
+	blood = mini(blood + amount, blood_cap())
+	report.append("피의 세금: 영지민 %d명에게서 피 +%d" % [book.population(), blood - before])
+
+
 func advance_day() -> Array[String]:
 	life.ask_bonfire = false  # 물어볼 사람이 없으면 지난번 선택대로 (C-034 ①)
 	work_until(maxi(minute, work_end()))
@@ -1395,6 +1432,7 @@ func advance_day() -> Array[String]:
 		_chapel_mass(report)
 	# 4. 영지민: 다툼·떠남·쓰러짐. 새 사람은 늘 아침 성문 면접으로 (C-020 ⑥: 예전 매일 이주민 +2는 없앰)
 	book.end_of_day(report)
+	_blood_tax(report)
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
@@ -2002,8 +2040,8 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			report.append("대성공! 큰 사냥감 (고기 +5, 가죽 +3 → 사냥막 출고 칸)")
 		return
 	match b.id:
-		"tax_office":
-			_accrue(key + "gold", "gold", _rate(b, eff, labor).gold * share)
+		"tax_office":  # 칙령 「밤의 시장」: 하루 세금 +50% (C-047)
+			_accrue(key + "gold", "gold", _rate(b, eff, labor).gold * share * (1.5 if has_edict("night_market") else 1.0))
 			if final:
 				report.append("%s징세소: 금화 +%d" % [tag, int(_got.get(key + "gold", 0))])
 				if crit:
@@ -2015,7 +2053,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			# 헌혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
 			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff))
 			var before: int = blood
-			blood = mini(blood + result.blood, blood_cap())
+			blood = mini(blood + edict_blood(int(result.blood)), blood_cap())
 			report.append("병원: 영지민 %d명 헌혈, 피 +%d" % [result.count, blood - before])
 			secret.add(int(result.count) * rules.suspicion_donation)
 			if crit:

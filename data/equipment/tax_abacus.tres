@@ -8,5 +8,5 @@ id = "tax_abacus"
 display_name = "세무관의 주판"
 slot = 2
 grade = 2
-option = "ap_give_cost_minus_1"
+option = "loan_interest_2"
 source = "chest"

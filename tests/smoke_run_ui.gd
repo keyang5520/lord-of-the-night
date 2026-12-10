@@ -68,8 +68,8 @@ func _run() -> void:
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
 
-	# 카드는 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 해 질 녘 → 쉬기
-	game_state.run.skip_pick()
+	# 칙령은 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 해 질 녘 → 쉬기
+	game_state.run.skip_edict()
 	change_scene_to_file(game_state.TERRITORY_SCENE)
 	await _frames(10)
 	var t: TerritoryLogic = game_state.run.territory

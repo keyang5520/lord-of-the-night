@@ -28,4 +28,4 @@ upgrade_items = Array[Dictionary]([{
 "ember_core": 2,
 "iron": 3
 }])
-night_bonuses = PackedStringArray("", "")
+night_bonuses = PackedStringArray("companion_ready", "")

@@ -55,23 +55,22 @@ func _run() -> void:
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.hunters_battle and run.territory.blood <= 30, "→ 1웨이브 전투 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
 	var logic: BattleLogic = current_scene._logic
-	_check(logic.no_flee and not logic.can_flee() and logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size() == 2, "도망 없음 · 자경단 2명 (결계)")
-	# 이긴 것으로 치고 세 웨이브를 넘김
+	var enemies: int = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()
+	_check(logic.waves.size() == 2 and enemies == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
+	# 이긴 것으로 치고 세 웨이브를 넘김 (사이 숨 고르기 5초, HP 이어짐)
 	for wave in 3:
-		logic = current_scene._logic
 		for u in logic.units:
-			if u.team == BattleUnit.Team.ENEMY:
+			if u.team == BattleUnit.Team.ENEMY and u.is_active():
 				u.hp = 0
-		current_scene._show_run_result(PackedStringArray())
-		await _frames(3)
+				u.leave_field()
 		if wave < 2:
-			var next: Button = null
-			for b in current_scene._menu.get_children():
-				if b is Button and (b as Button).text.contains("웨이브"):
-					next = b
-			_check(next != null, "%d웨이브 승리 → 다음 웨이브 버튼" % (wave + 1))
-			next.pressed.emit()
-			await _frames(10)
+			logic.run_for(5.3)
+			await _frames(3)
+			_check(logic.wave_index == wave + 1 and int(run.hunters.wave) == wave + 1, "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.hunters.wave)])
+		else:
+			logic.step()
+			await _frames(3)
+	_check(current_scene._over and current_scene._prompt_label.text.length() > 0, "3웨이브 승리 → 결과")
 	_check(not gs.hunters_battle and run.night_done and run.territory.suspicion == 40, "3웨이브 승리 → 새벽 대기 · 의심 40")
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

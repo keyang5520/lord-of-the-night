@@ -50,6 +50,8 @@ var loot: Dictionary = {}
 var flags: Dictionary = {}
 var party_ids: Array[String] = []
 var party_level: float = 1.0
+## 파티 전투력 (RunState.party_power, 위험도 해골용). 0이면 party_ids · party_level로 어림
+var party_power: float = 0.0
 ## 이 밤 핀에 숨어 있는 동료: 자리 id → 유닛 id (RunPlan.recruits)
 var recruit_points: Dictionary = {}
 ## 영주 지도 능력 남은 횟수 · 다음 이동은 박쥐로 · 다음 전투는 기습 · 피 냄새를 썼나
@@ -69,6 +71,10 @@ var suspicion: int = 0
 var notes: Array[String] = []
 var captives: Array[String] = []
 var loyalty_change: int = 0
+## 핀 사이 이동 시간 배율 (칙령 달빛 걸음 −10% · 그림자 4장 −20%, C-047)
+var move_mult: float = 1.0
+## 이번 밤 이긴 전투 수 (귀환 보상 칙령 카드의 금색 확률, rewards.md 3장)
+var wins: int = 0
 ## 지금 열려 있는 글 이벤트 선택 (전투로 이어지면 끝날 때 닫힘)
 var _battle: Dictionary = {}
 var witch: WitchLogic = null
@@ -169,6 +175,8 @@ func route(from: String, to: String, bat: bool = false) -> Dictionary:
 	while path[0] != from:
 		path.push_front(came[path[0]])
 	var total: int = int(best[to])
+	if move_mult != 1.0:
+		total = maxi(ceili(total * move_mult), 1)
 	if bat:
 		total = ceili(total / 2.0)
 	return {"minutes": total, "path": path}
@@ -221,33 +229,54 @@ func pin_enemies(pin: Dictionary) -> Array[String]:
 	return list
 
 
-## 위험도 해골 0~3 (field-play.md 4장). 0 = 쓸어버리기 가능. 기준은 C-004 임시
+## 위험도 해골 0~3 (C-051 10장): 적 전투력 ÷ 파티 전투력. 0.3↓ 0 (쓸어버리기) · 0.6↓ 1 · 1.0↓ 2 · 그 위 3, 보스는 늘 3.
+## 숫자는 화면에 안 보임. 쓸어버리기를 못 하는 무리(정예 · 영입 · 튜토리얼 · 전투가 더 남음)는 최소 1
 func danger(pin: Dictionary) -> int:
 	if not is_battle_pin(pin):
 		return 0
 	if pin.kind == "boss":
 		return 3
-	if can_sweep(pin):
-		return 0
-	var skulls: int = {"beast": 1, "bandit": 2, "ruin": 2, "church": 2}.get(pin.kind, 1)
-	var level: int = int(pin.get("level", 1))
-	if level >= party_level + 2:
-		skulls += 1
-	elif level <= party_level - 3:
-		skulls -= 1
-	if pin_enemies(pin).any(func(id: String) -> bool: return _tier(id) != BattleTypes.Tier.NORMAL):
-		skulls += 1
-	return clampi(skulls, 1, 3)
+	var ratio: float = power_ratio(pin)
+	var skulls: int = 3
+	for i in rules.danger_ratios.size():
+		if ratio <= rules.danger_ratios[i] + 0.0001:
+			skulls = i
+			break
+	if skulls == 0 and not can_sweep(pin):
+		skulls = 1
+	return skulls
 
 
-## 「쓸어버리기」 (field-play.md 5장): 파티 평균 레벨보다 5 이상 낮은 무리, 정예 · 보스 · 영입 대상 없음, 남은 전투 1번
+## 이 핀의 지금 차례 무리 전투력 ÷ 파티 전투력
+func power_ratio(pin: Dictionary) -> float:
+	var battle_rules: BattleRules = load("res://data/battle/rules.tres")
+	var enemy: float = 0.0
+	for id in pin_enemies(pin):
+		var data: UnitData = load("res://data/enemies/%s.tres" % id)
+		if data != null:
+			enemy += BattleLogic.unit_power(data, true, battle_rules, int(pin.get("level", 1)))
+	return enemy / maxf(_party_power(), 1.0)
+
+
+func _party_power() -> float:
+	if party_power > 0.0:
+		return party_power
+	var total: float = 0.0
+	for id in party_ids:
+		var data: UnitData = load("res://data/units/%s.tres" % id)
+		if data != null:
+			total += BattleLogic.unit_power(data.at_level(roundi(party_level)), false, BattleRules.new())
+	return total
+
+
+## 「쓸어버리기」 (field-play.md 5장, C-051 10장): 위험도 0 (적 전투력이 파티의 0.3 이하), 정예 · 보스 · 영입 대상 · 튜토리얼 전투 없음, 남은 전투 1번
 func can_sweep(pin: Dictionary) -> bool:
-	if not is_battle_pin(pin) or pin.kind == "boss" or recruit_points.has(_pin_site(pin)):
+	if not is_battle_pin(pin) or pin.kind == "boss" or recruit_points.has(_pin_site(pin)) or not (pin.get("lessons", []) as Array).is_empty():
 		return false
 	var battles: Array = pin.get("battles", [])
 	if battles.size() - int(pin.get("index", 0)) != 1:
 		return false
-	if party_level - int(pin.get("level", 1)) < rules.instant_kill_level_gap:
+	if power_ratio(pin) > rules.danger_ratios[0] + 0.0001:
 		return false
 	return pin_enemies(pin).all(func(id: String) -> bool: return _tier(id) == BattleTypes.Tier.NORMAL and id != "bandit_accountant")
 
@@ -298,6 +327,8 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 				pin.level = int(entry.get("level", pin.level))
 			if entry.has("enemy_first"):
 				pin.enemy_first = (entry.enemy_first as Array).duplicate()
+			if entry.has("lessons"):  # 튜토리얼 전투 번호 1~6 (C-051 9장)
+				pin.lessons = (entry.lessons as Array).duplicate()
 			if entry.has("event"):
 				pin.event = String(entry.event)
 			pin.fog = bool(entry.get("fog", false))
@@ -794,21 +825,25 @@ func _request_pin_battle(pin: Dictionary) -> void:
 	if dark_ready:  # 어둠 걸음: 기습
 		dark_ready = false
 		initiative = FieldLogic.Initiative.AMBUSH
-	_battle = {"enemies": enemies, "enemy_level": int(pin.level), "initiative": initiative, "site": site}
+	var lessons: Array = pin.get("lessons", [])
+	_battle = {"enemies": enemies, "enemy_level": int(pin.level), "initiative": initiative, "site": site,
+		"lesson": int(lessons[index]) if index < lessons.size() else 0}
 	message.emit({FieldLogic.Initiative.AMBUSH: "그림자 속에서 덮쳤다!", FieldLogic.Initiative.PLAYER_FIRST: "먼저 공격했다!",
 		FieldLogic.Initiative.ENEMY_FIRST: "적이 덮쳐 왔다!"}[initiative])
 	changed.emit()
 	battle_requested.emit(_battle)
 
 
-## 전투가 끝난 뒤: 이기면 다음 전투로 (남았으면) 또는 핀 끝, 도망치면 핀은 남음 (field-play.md 5장)
-func resolve_battle(result: BattleLogic.Result) -> void:
+## 전투가 끝난 뒤: 이기면 다음 전투로 (남았으면) 또는 핀 끝 (field-play.md 5장). 도망은 없음 (C-051).
+## extra_minutes: 장기전 「동이 터온다」로 더 쓴 밤 시간 (BattleLogic.extra_minutes)
+func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 	var at: String = String(_battle.get("site", site))
 	_battle = {}
 	var pin: Dictionary = pins.get(at, {})
 	match result:
 		BattleLogic.Result.VICTORY:
-			_spend(rules.minutes_battle)
+			_spend(rules.minutes_battle + extra_minutes)
+			wins += 1
 			if pin.is_empty():
 				changed.emit()
 				return
@@ -831,10 +866,6 @@ func resolve_battle(result: BattleLogic.Result) -> void:
 							message.emit("도적의 금고: 금화 +%d" % rules.bandit_vault_gold)
 					"ruin":
 						message.emit(_open_treasure(1.0))
-				_finish_pin(pin)
-		BattleLogic.Result.FLED:
-			_spend(rules.minutes_fled)
-			if pin.get("event_battle", false):
 				_finish_pin(pin)
 	changed.emit()
 
@@ -961,7 +992,8 @@ func to_dict() -> Dictionary:
 		"minutes": minutes, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
 		"recruit_points": recruit_points.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
-		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage}
+		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
+		"move_mult": move_mult, "night_length": night_length, "party_level": party_level, "party_power": party_power}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -985,6 +1017,11 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.dark_ready = bool(d.get("dark_ready", false))
 	night.scent_used = bool(d.get("scent_used", false))
 	night.sun_hits = int(d.get("sun_hits", 0))
+	night.wins = int(d.get("wins", 0))
+	night.move_mult = float(d.get("move_mult", 1.0))
+	night.party_level = float(d.get("party_level", 1.0))
+	night.party_power = float(d.get("party_power", 0.0))
+	night.night_length = int(d.get("night_length", night.night_length))
 	night.suspicion = int(d.get("suspicion", 0))
 	night.notes.assign(d.get("notes", []))
 	night.captives.assign(d.get("captives", []))

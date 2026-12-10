@@ -7,17 +7,17 @@
 script = ExtResource("1_ya6i8")
 effect = 16
 value = 3
-turns = 2
+seconds = 10.0
 
 [resource]
 script = ExtResource("2_fns1a")
 id = "iron_wall"
 display_name = "철벽"
-description = "→ 방어력 +3 2턴"
+description = "→ 방어력 +3 10초"
 owner = "warrior"
 grade = 2
-ap_cost = 2
-cooldown = 2
+weight = 2
+cooldown_sec = 12.0
 target = 4
 reach = 2
 element = 0

@@ -31,14 +31,27 @@ extends Resource
 @export var boss_nights: PackedInt32Array = []
 ## 의심과 상관없이 사냥꾼이 오는 날 (줄거리 강제 사냥꾼의 밤, C-050 — 가장 센 판). 스토리 날짜가 정해지면 숫자만 바꿈
 @export var forced_hunter_days: PackedInt32Array = [25]
-## 캐릭터마다 스킬 카드 습득 칸 (skill-cards.md 7장: 3칸 시작)
-@export var card_slots: int = 3
-## 귀환 보상: 묶음 수, 묶음 안 카드 수 (rewards.md 3장)
-@export var bundles_per_offer: int = 3
-@export var cards_per_bundle: int = 3
-## 등급 뽑기 가중치: 일반·고급·희귀·유니크
-@export var grade_weights: PackedInt32Array = [60, 30, 9, 1]
-
+## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
+@export var companion_learned_slots: int = 1
+@export var companion_extra_slot_level: int = 8
+## 동료가 스킬을 고르는 레벨 (영주는 매 레벨)
+@export var companion_pick_levels: PackedInt32Array = [3, 6, 9]
+## 후보 중 보여 주는 수
+@export var skill_offer_size: int = 2
+## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP
+@export var lord_equip_slots: int = 4
+@export var lord_exhausted_hp: int = 5
+## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
+@export var edict_slots_base: int = 3
+@export var edict_offer_size: int = 3
+## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 보스 · 보름 밤 (cards.md 4장)
+@export var edict_weights: PackedInt32Array = [60, 28, 10, 2]
+@export var edict_weights_gold: PackedInt32Array = [40, 35, 20, 5]
+## 1~2승 밤은 희귀 · 유니크 확률에 곱함 (「금색 확률 낮음」, C-004 임시)
+@export var edict_low_wins_gold_mult: float = 0.5
+## 다시 뽑기 피 · 건너뛰기 금화 (rewards.md 3장)
+@export var edict_reroll_blood: int = 20
+@export var edict_skip_gold: int = 20
 
 func night_count() -> int:
 	return night_days.size()

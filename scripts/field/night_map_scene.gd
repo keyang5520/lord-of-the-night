@@ -219,6 +219,8 @@ func _act(option: String) -> void:
 func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
 	GameState.field_encounter = _run.make_field_encounter(request.enemies, request.enemy_level, request.initiative)
+	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
+		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
 	await get_tree().create_timer(0.4).timeout
 	get_tree().change_scene_to_file(BATTLE_SCENE)
 

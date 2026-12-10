@@ -10,4 +10,4 @@ kind = 1
 grade = 2
 tags = PackedStringArray("night")
 role = "파티"
-effect_text = "선제·기습 전투 첫 턴 파티 전원 행동력 +1"
+effect_text = "선제·기습 전투 시작 때 영주 카드가 모두 차 있음"

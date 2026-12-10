@@ -1,22 +1,18 @@
 extends SceneTree
-## 밸런스 리포트 (테스트가 아니라 숫자 보기용). 밤별 전투를 단순 AI로 여러 번 돌려 평균을 출력한다.
+## 밸런스 리포트 (테스트가 아니라 숫자 보기용). 실시간 전투(C-051)를 헤드리스로 여러 번 돌려 평균을 출력한다.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/balance_report.gd
 ##
-## 반자동 (C-045): 영주는 [자동] 「갈증 유지」, 동료는 자동 AI(균형 성향), 적은 적 AI.
+## 영주는 [자동] 「갈증 유지」(제압으로 꺼지면 손으로 제압), 동료는 자동(균형), 적은 적 AI.
 ## 사람은 이보다 잘하므로, 이 AI가 "아슬아슬하게 이기는" 정도가 사람에게는 적당히 긴장되는 정도.
-## 예상 시간(1배속) = 동료·적 행동 × 0.4초 + 영주 행동 × LORD_SECONDS (사람이 고르는 시간 어림)
+## 목표 (C-051 1장): 일반 전투 1배속 30~45초 · 보스 90~120초, 승률은 enemies.md 2-2
 
 const RUNS: int = 40
-## 영주 행동 하나에 사람이 쓰는 시간 (어림, 초)
-const LORD_SECONDS: float = 2.0
-## _fight가 센 행동 수: [영주, 동료·적]
-var _counts: Array[int] = [0, 0]
 const P := BattleUnit.Team.PLAYER
 
 
 func _init() -> void:
-	print("전투별 (각 %d판, 가득 찬 HP로 시작)" % RUNS)
-	print("  전투                                  승률   라운드  남은HP(파티)  영주HP  쓰러진 동료  예상 시간(1배)")
+	print("전투별 (각 %d판, 가득 찬 HP로 시작 · 시간은 1배속 초)" % RUNS)
+	print("  전투                                  승률   시간(평균·최소~최대)  남은HP(파티)  영주HP  쓰러진 동료  카드")
 	for encounter in _encounters():
 		_report(encounter)
 	print("")
@@ -34,26 +30,28 @@ func _encounters() -> Array[EncounterData]:
 
 func _report(encounter: EncounterData) -> void:
 	var wins: int = 0
-	var rounds: int = 0
 	var party_hp: float = 0.0
 	var lord_hp: float = 0.0
 	var downs: int = 0
 	var seconds: float = 0.0
+	var shortest: float = 9999.0
+	var longest: float = 0.0
+	var cards: int = 0
 	for seed_value in RUNS:
 		var logic := BattleLogic.from_encounter(encounter)
 		logic.rng.seed = seed_value
-		_counts = [0, 0]
-		_fight(logic)
-		seconds += _counts[0] * LORD_SECONDS + _counts[1] * logic.rules.action_delay
-		rounds += logic.round_number
+		cards += _fight(logic)
+		seconds += logic.time
+		shortest = minf(shortest, logic.time)
+		longest = maxf(longest, logic.time)
 		if logic.get_result() == BattleLogic.Result.VICTORY:
 			wins += 1
 		var stats: Array = _party_stats(logic)
 		party_hp += stats[0]
 		lord_hp += stats[1]
 		downs += stats[2]
-	print("  %-36s %3d%%   %4.1f    %5.0f%%       %4.0f%%     %.1f        %3.0f초" % [encounter.title.left(36), wins * 100 / RUNS, float(rounds) / RUNS,
-		party_hp / RUNS * 100, lord_hp / RUNS * 100, float(downs) / RUNS, seconds / RUNS])
+	print("  %-36s %3d%%   %5.1f초 (%3.0f~%3.0f)     %5.0f%%       %4.0f%%     %.1f        %.1f" % [encounter.title.left(36), wins * 100 / RUNS,
+		seconds / RUNS, shortest, longest, party_hp / RUNS * 100, lord_hp / RUNS * 100, float(downs) / RUNS, float(cards) / RUNS])
 
 
 ## 밤마다 전투를 이어서 (HP 이어짐), 몇 % 확률로 밤을 버티는가
@@ -63,6 +61,7 @@ func _report_nights() -> void:
 		var ids: PackedStringArray = plan.night_encounters[night].split("|", false)
 		var survived: int = 0
 		var end_hp: float = 0.0
+		var total_time: float = 0.0
 		for seed_value in RUNS:
 			var hp: Dictionary = {}
 			var alive: bool = true
@@ -76,6 +75,7 @@ func _report_nights() -> void:
 						if unit.hp <= 0:
 							unit.leave_field()
 				_fight(logic)
+				total_time += logic.time
 				last = logic
 				if logic.get_result() != BattleLogic.Result.VICTORY:
 					alive = false
@@ -86,31 +86,30 @@ func _report_nights() -> void:
 			if alive:
 				survived += 1
 				end_hp += _party_stats(last)[0]
-		print("  %d일 밤 (전투 %s): 밤을 버틴 비율 %3d%%, 버텼을 때 남은 파티 HP %3.0f%%" % [plan.night_days[night], ",".join(ids),
-			survived * 100 / RUNS, end_hp / maxi(survived, 1) * 100])
+		print("  %d일 밤 (전투 %s): 밤을 버틴 비율 %3d%%, 버텼을 때 남은 파티 HP %3.0f%%, 전투 시간 합 평균 %3.0f초" % [plan.night_days[night], ",".join(ids),
+			survived * 100 / RUNS, end_hp / maxi(survived, 1) * 100, total_time / RUNS])
 
 
-func _fight(logic: BattleLogic) -> void:
+## 끝까지 돌린다. [자동]이 제압 때문에 꺼지면 제압하고 다시 켠다. 영주가 쓴 카드 수를 돌려준다
+func _fight(logic: BattleLogic) -> int:
+	logic.auto_lord = true
+	var cards: int = 0
+	var lord: BattleUnit = logic.get_lord()
 	var guard: int = 0
-	while guard < 400 and logic.next_side():
+	while not logic.is_over() and guard < 9000:
 		guard += 1
-		if logic.side == P:
-			# 반자동 (C-045): 영주는 [자동] 「갈증 유지」, 동료는 자동. 제압으로 자동이 멈추면 단순 AI로 마저
-			var lord: BattleUnit = logic.get_lord()
-			if lord != null and lord.is_active():
-				while logic.lord_auto_step(lord):
-					_counts[0] += 1
-				if logic.auto_stop_reason != "":
-					logic.auto_stop_reason = ""
-					_auto_player_turn(logic, lord)
-			logic.end_lord_turn()
-			for unit in logic.get_companion_order():
-				while unit.is_active() and logic.companion_step(unit):
-					_counts[1] += 1
-		else:
-			for enemy in logic.get_enemy_turn_order():
-				while logic.ai_step(enemy):
-					_counts[1] += 1
+		var before: Dictionary = lord.cooldowns.duplicate() if lord != null else {}
+		logic.step()
+		if lord != null:
+			for skill: SkillData in lord.cooldowns:
+				if not before.has(skill) or lord.cooldowns[skill] > before[skill]:
+					cards += 1
+		if not logic.auto_lord:
+			logic.auto_stop_reason = ""
+			for target in logic.get_subdue_targets():
+				logic.subdue(target)
+			logic.auto_lord = true
+	return cards
 
 
 ## [파티 남은 HP 비율, 영주 HP 비율, 쓰러진 동료 수]
@@ -129,25 +128,3 @@ func _party_stats(logic: BattleLogic) -> Array:
 		elif unit.hp <= 0:
 			downs += 1
 	return [float(hp) / max_hp, lord, downs]
-
-
-func _auto_player_turn(logic: BattleLogic, actor: BattleUnit) -> void:
-	# 예고에서 노림받고 HP 50% 미만이면 행동력 1을 남겨 방어
-	var guard: bool = logic.get_threat_count(actor) > 0 and actor.hp_ratio() < 0.5
-	while actor.ap > (1 if guard else 0) and not logic.is_over():
-		var best: SkillData = null
-		for skill in actor.get_skills() + [actor.data.basic_attack]:
-			if skill.deals_damage() and skill.target != BattleTypes.Target.ALLY_ONE and logic.can_use_skill(actor, skill):
-				if best == null or skill.power > best.power:
-					best = skill
-		if best == null:
-			return
-		var target: BattleUnit = null
-		if best.target == BattleTypes.Target.ENEMY_ONE:
-			# HP가 가장 낮은 적부터 끝낸다
-			for unit in logic.get_skill_targets(actor, best):
-				if target == null or unit.hp < target.hp:
-					target = unit
-		logic.use_skill(actor, best, target)
-	if guard and logic.defend_block_reason(actor) == "":
-		logic.defend(actor)
