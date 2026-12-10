@@ -6,8 +6,8 @@
 script = ExtResource("1_mwnf1")
 id = "night_march"
 display_name = "밤의 행군"
-kind = 1
-grade = 2
-tags = PackedStringArray("night")
-role = "파티"
-effect_text = "선제·기습 전투 시작 때 영주 카드가 모두 차 있음"
+when = 1
+grade = 3
+tags = PackedStringArray("shadow")
+value = 1.0
+effect_text = "선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작"

@@ -178,9 +178,10 @@ const ITEM_KINDS: Dictionary = {
 	"valuable": ItemData.Kind.VALUABLE,
 }
 const ITEM_PLACES: Array[String] = ["battle", "field", "territory", "smithy", "shop"]
-const CARD_KINDS: Dictionary = {"day": CardData.Kind.DAY, "night": CardData.Kind.NIGHT}
-## 칙령 카드 태그 (cards.md 5장: 피 · 공포 · 그림자. 나머지는 30장 목록을 정하기 전 후보 카드의 옛 태그)
-const CARD_TAGS: Array[String] = ["blood", "fear", "shadow", "trade", "defense", "night", "kin"]
+const CARD_WHEN: Dictionary = {"day": CardData.When.DAY, "night": CardData.When.NIGHT, "both": CardData.When.BOTH}
+const CARD_SPECIALS: Dictionary = {"": CardData.Special.NONE, "growth": CardData.Special.GROWTH, "cost": CardData.Special.COST, "copy": CardData.Special.COPY}
+## 칙령 카드 태그 4종 (cards.md 5장: 피 · 번영 · 그림자 · 군림)
+const CARD_TAGS: Array[String] = ["blood", "prosperity", "shadow", "dominion"]
 const EQUIP_SLOTS: Dictionary = {
 	"weapon": EquipmentData.Slot.WEAPON,
 	"armor": EquipmentData.Slot.ARMOR,
@@ -570,16 +571,17 @@ func _make_card(row: Dictionary) -> void:
 	var card := CardData.new()
 	card.id = row.id
 	card.display_name = row.name
-	card.kind = _lookup(CARD_KINDS, row.kind, "kind", row.id)
+	card.when = _lookup(CARD_WHEN, row.when, "when", row.id)
 	card.grade = _lookup(RARITIES, row.rarity, "rarity", row.id)
+	card.special = _lookup(CARD_SPECIALS, row.special, "special", row.id)
 	var tags := PackedStringArray(_split(row.tags))
 	for tag in tags:
 		if not tag in CARD_TAGS:
 			_error("카드 %s: 모르는 태그 '%s'" % [row.id, tag])
 	card.tags = tags
-	card.role = row.role
+	card.value = float(row.value) if row.value != "" else 0.0
+	card.value2 = float(row.value2) if row.value2 != "" else 0.0
 	card.effect_text = row.effect
-	card.proto = row.proto == "true"
 	_save(card, "res://data/cards/%s.tres" % card.id)
 
 

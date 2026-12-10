@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_1yurp"]
+
+[resource]
+script = ExtResource("1_1yurp")
+id = "guild_charter"
+display_name = "길드 헌장"
+when = 0
+grade = 2
+tags = PackedStringArray("prosperity")
+special = 1
+value = 1.0
+value2 = 25.0
+effect_text = "숙련 이상 영지민 1명마다 생산 +1% (최대 25%)"

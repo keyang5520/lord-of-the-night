@@ -6,9 +6,8 @@
 script = ExtResource("1_rn6af")
 id = "undying_coffin"
 display_name = "불사의 관"
-kind = 1
+when = 1
 grade = 4
 tags = PackedStringArray("blood")
-role = "영주"
-effect_text = "영주가 쓰러질 때 1번 HP 1로 버팀. 발동 후 카드 파괴"
-proto = true
+value = 30.0
+effect_text = "밤에 한 번 영주가 쓰러지면 HP 30%로 일어남"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_jo5ds"]
+
+[resource]
+script = ExtResource("1_jo5ds")
+id = "oath_of_loyalty"
+display_name = "충성의 맹세"
+grade = 2
+tags = PackedStringArray("dominion")
+value = 50.0
+value2 = 5.0
+effect_text = "감독 보너스 +50%. 감독한 동료 밤 공격력 +5%"

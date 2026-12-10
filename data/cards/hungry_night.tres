@@ -6,7 +6,7 @@
 script = ExtResource("1_2te7x")
 id = "hungry_night"
 display_name = "굶주린 밤"
-kind = 1
+when = 1
 tags = PackedStringArray("blood")
-role = "영주"
-effect_text = "그날 밤 첫 전투 영주 공격력 +15%"
+value = 20.0
+effect_text = "그날 밤 첫 전투 영주 공격력 +20%"

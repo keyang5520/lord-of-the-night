@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_avccx"]
+
+[resource]
+script = ExtResource("1_avccx")
+id = "golden_ledger"
+display_name = "황금 장부"
+grade = 4
+tags = PackedStringArray("prosperity")
+value = 2.0
+value2 = 1.0
+effect_text = "금화 100마다 생산 +2% · 파티 공격력 +1% (10번까지)"

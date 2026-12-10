@@ -6,8 +6,9 @@
 script = ExtResource("1_4q8x7")
 id = "legion_of_dread"
 display_name = "공포의 군단"
-kind = 1
+when = 1
 grade = 3
-tags = PackedStringArray("fear")
-role = "파티"
-effect_text = "영지 공포 60↑이면 파티 전원 공격력 +10%"
+tags = PackedStringArray("dominion")
+value = 12.0
+value2 = 60.0
+effect_text = "영지 공포 60↑면 파티 공격력 +12%"

@@ -39,8 +39,12 @@ var extra_minutes: int = 0
 
 ## 영지 건물의 밤 보너스 (day-play.md 3장 기둥 ①) · 칙령 (C-047)
 var bonuses: PackedStringArray = []
-## 불사의 관 (칙령 C-047)이 이 전투에서 발동했나 → RunState가 카드를 부숨
+## 칙령 효과 (C-055): 칙령 id → 수치, "tag_blood" → 태그 단계 (EncounterData.edicts)
+var edicts: Dictionary = {}
+## 불사의 관 (칙령)이 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
 var coffin_used: bool = false
+## 칙령 「피의 순환」: 영주가 카드로 쓴 HP 중 다음 기본 공격에 더할 피해
+var cycle_pending: float = 0.0
 ## 은 해독약 (C-016): 이 전투 동안 교회 세력에게 받는 피해 −N%
 var silver_guard_pct: int = 0
 
@@ -103,6 +107,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.enemy_first = encounter.enemy_first
 	logic.ambush = encounter.ambush
 	logic.bonuses = encounter.bonuses
+	logic.edicts = encounter.edicts
 	logic.enemy_level = encounter.enemy_level
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
@@ -191,14 +196,19 @@ func start() -> void:
 		for foe in foes:
 			_add_status(foe, BattleTypes.Status.WEAKEN, weaken)
 		message.emit("교수대의 그림자가 적 모두를 움츠러들게 한다 (약화 5초)")
-	elif bonuses.has("edict_dread_aura"):  # 칙령 「공포의 기운」 (C-047)
+	elif edicts.has("dread_aura"):  # 칙령 「공포의 기운」 (C-055)
+		var aura := SkillEffect.make(BattleTypes.Effect.WEAKEN, 0, float(edicts.dread_aura))
 		for foe in foes:
-			_add_status(foe, BattleTypes.Status.WEAKEN, weaken)
-		message.emit("공포의 기운이 적 모두를 짓누른다 (약화 5초)")
+			_add_status(foe, BattleTypes.Status.WEAKEN, aura)
+		message.emit("공포의 기운이 적 모두를 짓누른다 (약화 %s초)" % _sec_text(float(edicts.dread_aura)))
 	elif bonuses.has("weaken_one") and not foes.is_empty():
 		var target: BattleUnit = _pick(foes)
 		_add_status(target, BattleTypes.Status.WEAKEN, weaken)
 		message.emit("%s 교수대를 떠올리고 움츠러든다 (약화 5초)" % BattleTypes.josa(target.get_display_name(), "이", "가"))
+	if edicts.has("cold_gaze") and not foes.is_empty():  # 칙령 「차가운 눈빛」: 영주를 노리는 적 1명 (앞줄 먼저)
+		var gazed: BattleUnit = _pick(foes)
+		_add_status(gazed, BattleTypes.Status.WEAKEN, SkillEffect.make(BattleTypes.Effect.WEAKEN, 0, float(edicts.cold_gaze)))
+		message.emit("영주의 차가운 눈빛에 %s 얼어붙는다 (약화 %s초)" % [BattleTypes.josa(gazed.get_display_name(), "이", "가"), _sec_text(float(edicts.cold_gaze))])
 	if ambush:
 		message.emit("적은 등 뒤를 찔려 아직 정신을 못 차린다! (처음 %d초 행동 없음)" % roundi(rules.ambush_enemy_wait))
 	elif enemy_first:
@@ -222,7 +232,8 @@ func _start_clock(unit: BattleUnit) -> void:
 	var ratio: float = rules.companion_start_ratio
 	if unit.data.is_lord:
 		# 「카드가 모두 차 있음」 (사냥막 · 선제 보너스): 기습당한 전투에는 안 됨
-		ratio = 0.0 if bonuses.has("cards_ready") and not enemy_first else rules.card_start_ratio
+		# 칙령 「밤의 행군」: 선제 · 기습 전투 (C-055)
+		ratio = 0.0 if (bonuses.has("cards_ready") or (edicts.has("night_march") and ambush)) and not enemy_first else rules.card_start_ratio
 	elif bonuses.has("companion_ready"):
 		ratio = 0.0  # 마력 발전소 밤 보너스: 동료 스킬 대기 0으로 시작
 	for skill in unit.get_skills():
@@ -683,7 +694,16 @@ func skill_cooldown(actor: BattleUnit, skill: SkillData) -> float:
 	var wait: float = skill.cooldown_sec
 	if actor != null and actor.data.is_lord and wait > 0.0:
 		wait *= 1.0 - card_cooldown_cut()
+		wait *= 1.0 - edict_cooldown_cut()
 	return wait
+
+
+## 칙령이 줄이는 영주 카드 재사용 (C-055): 핏빛 계약 · 피 태그 6장 「피의 군주」. 장비 · 밤 보너스 상한과 따로 곱함 (C-004)
+func edict_cooldown_cut() -> float:
+	var cut: float = float(edicts.get("blood_pact", 0.0)) / 100.0
+	if int(edicts.get("tag_blood", 0)) >= 6:
+		cut += rules.edict_blood6_cooldown_cut
+	return minf(cut, rules.edict_cooldown_cut_max)
 
 
 ## 영주 카드 재사용 감소 비율 (C-051 6장: 박쥐 날개 브로치 · 밤의 귀족 · 12레벨 = card_cd_10, 밤 보너스나 영주 장신구)
@@ -703,11 +723,16 @@ func thirst_bonus(unit: BattleUnit) -> float:
 	if not unit.data.is_lord:
 		return 0.0
 	var ratio: float = unit.hp_ratio()
+	var extra: float = rules.edict_blood6_thirst if int(edicts.get("tag_blood", 0)) >= 6 else 0.0  # 피 태그 6장 「피의 군주」
 	if ratio <= rules.thirst_ratio_2 + thirst_shift:
-		return rules.thirst_bonus_2
+		return rules.thirst_bonus_2 + extra
 	if ratio <= rules.thirst_ratio_1 + thirst_shift:
-		return rules.thirst_bonus_1
+		return rules.thirst_bonus_1 + extra
 	return 0.0
+
+
+static func _sec_text(sec: float) -> String:
+	return str(roundi(sec)) if is_equal_approx(sec, roundf(sec)) else "%.1f" % sec
 
 
 func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]:
@@ -1271,13 +1296,13 @@ func lord_auto_choice() -> SkillData:
 
 # ── 내부: 전투 시작 효과 ──────────────────────────────
 
-## 칙령 「불사의 관」 (C-047): 영주가 쓰러질 때 한 번 HP 1로 버팀. 발동하면 카드는 전투 뒤 부서짐
+## 칙령 「불사의 관」 (C-055): 밤에 한 번, 영주가 쓰러지면 HP N%로 일어남 (그 밤엔 RunState가 다시 안 넘김)
 func _undying_coffin(unit: BattleUnit) -> void:
-	if unit.hp > 0 or not unit.data.is_lord or coffin_used or not bonuses.has("edict_undying_coffin"):
+	if unit.hp > 0 or not unit.data.is_lord or coffin_used or not edicts.has("undying_coffin"):
 		return
-	unit.hp = 1
+	unit.hp = maxi(floori(unit.data.max_hp * float(edicts.undying_coffin) / 100.0), 1)
 	coffin_used = true
-	message.emit("불사의 관이 삐걱이며 영주를 붙잡는다! (HP 1로 버팀 · 칙령 파괴)")
+	message.emit("불사의 관이 삐걱이며 영주를 일으킨다! (HP %d)" % unit.hp)
 
 
 # ── 피해·효과 ─────────────────────────────────────────
@@ -1315,6 +1340,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if thirst > 0.0:
 		attack *= 1.0 + thirst
 		notes.append("갈증 +%d%%" % roundi(thirst * 100))
+	if attacker.data.is_lord and ambush and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 기습 전투
+		attack *= 1.0 + float(edicts.shadow_back) / 100.0
 	# ① 기본 피해 (battle.md 2장)
 	var raw: float = attack * skill.power
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
@@ -1333,10 +1360,16 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		defense *= 1.0 - pierce.value / 100.0
 		notes.append("방어 %d%% 무시" % pierce.value)
 	raw = maxf(raw - defense, raw * rules.min_damage_ratio)
+	if attacker.data.is_lord and skill.is_basic_attack and cycle_pending > 0.0:  # 칙령 「피의 순환」
+		raw += cycle_pending
+		notes.append("피의 순환 +%d" % roundi(cycle_pending))
+		cycle_pending = 0.0
 	if attacker.team == BattleUnit.Team.ENEMY and not attacker.has_status(BattleTypes.Status.CHARM):
 		raw *= rules.enemy_damage_mult
 	var before_cut: float = raw
 	# ④ 피해 감소는 뺄셈 다음에 곱으로
+	if victim.team == BattleUnit.Team.PLAYER and edicts.has("benevolent_lord"):  # 칙령 「자애로운 영주」 (기분 조건은 RunState가)
+		raw *= 1.0 - float(edicts.benevolent_lord) / 100.0
 	if victim.crouching:
 		raw *= rules.crouch_multiplier
 		notes.append("웅크림")
@@ -1372,12 +1405,10 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		drain_pct += 15  # 장미 물약 (C-011)
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_20"):
 		drain_pct += 20  # 흡혈 강화 약 (마녀의 집, C-016)
-	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("edict_sharp_fangs"):
-		drain_pct += 10  # 칙령 「날카로운 송곳니」 (C-047)
+	if drain_pct > 0 and attacker.data.is_lord and edicts.has("sharp_fangs"):
+		drain_pct += roundi(float(edicts.sharp_fangs))  # 칙령 「날카로운 송곳니」
 	if drain_pct > 0:
 		var drained: float = damage * drain_pct / 100.0
-		if attacker.data.is_lord and bonuses.has("edict_blood_4"):
-			drained *= 1.3  # 칙령 피 태그 4장: 영주 흡혈 회복량 +30% (cards.md 5장)
 		_heal_note(attacker, floori(drained), "흡혈")
 	_check_phase(victim)
 
@@ -1672,7 +1703,10 @@ func _cover_for(target: BattleUnit) -> BattleUnit:
 func _pay_cost(actor: BattleUnit, skill: SkillData) -> void:
 	if skill.cost_type == BattleTypes.Cost.HP_PCT:
 		# 스킬 비용으로는 HP가 1 아래로 내려가지 않는다
+		var before: int = actor.hp
 		actor.hp = maxi(actor.hp - hp_cost(actor, skill), 1)
+		if actor.data.is_lord and edicts.has("blood_cycle"):  # 칙령 「피의 순환」: 쓴 HP의 N%를 다음 기본 공격에
+			cycle_pending += (before - actor.hp) * float(edicts.blood_cycle) / 100.0
 
 
 ## 적을 쓰러뜨렸을 때: 영주는 최대 HP 5% 회복 + 스킬의 막타 보너스 (따로 더함)
@@ -1681,8 +1715,9 @@ func _on_kill(attacker: BattleUnit, skill: SkillData) -> void:
 		return
 	if attacker.team == BattleUnit.Team.PLAYER:
 		_stat(attacker, "kill", 1)
-	if attacker.data.is_lord:
-		_heal_note(attacker, floori(attacker.data.max_hp * rules.lord_kill_heal_pct / 100.0), "처치 회복")
+	if attacker.data.is_lord:  # 칙령 피 태그 4장: 처치 회복 ×2 (C-055)
+		var kill_mult: float = 2.0 if int(edicts.get("tag_blood", 0)) >= 4 else 1.0
+		_heal_note(attacker, floori(attacker.data.max_hp * rules.lord_kill_heal_pct * kill_mult / 100.0), "처치 회복")
 	var bonus: SkillEffect = skill.get_effect(BattleTypes.Effect.KILL_HEAL)
 	if bonus != null:
 		_heal_note(attacker, floori(attacker.data.max_hp * bonus.value / 100.0), "막타 보너스")

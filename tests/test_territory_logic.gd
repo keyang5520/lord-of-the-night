@@ -7,6 +7,7 @@ var _failures: int = 0
 
 func _init() -> void:
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
+	(load("res://data/territory/rules.tres") as TerritoryRules).build_needs_road = false  # 도로 연결 규칙 (C-052)은 _test_road_network에서만
 	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
 	_run("C-039: 근무 시간", _test_work_hours)
 	_run("C-040: 도로", _test_roads)
@@ -65,7 +66,9 @@ func _init() -> void:
 	_run("C-030: 3일 예비 점검 · 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향)", _test_inspection)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 사냥꾼의 밤", _test_c050)
-	_run("C-047: 칙령 카드 효과 · 태그 보너스", _test_edict_effects)
+	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
+	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
+	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -469,7 +472,10 @@ func _test_production() -> void:
 	_check(t.efficiency(tax) == 0.0 and t.work_status().any(func(x: Dictionary) -> bool: return x.id == "no_owner" and x.red) and t.empty_chair(tax) == "red",
 		"주인 없는 징세소: 멈춤 (효율 0) · 「일 현황」 주인 없음 (빨강) · 지도 빨간 빈 의자")
 	_check(t.book.set_job(t.book.people[0], "owner", tax.uid) and t.has_owner(tax) and t.efficiency(tax) == 1.0, "주인 칸에 영지민 → 돌아감")
+	var work_hour: int = t.rules.rest_work_hour
+	t.rules.rest_work_hour = 0  # 피로 30↑ 효율 −10% (C-052)를 빼고 세금만 셈
 	t.advance_day()
+	t.rules.rest_work_hour = work_hour
 	_check(t.gold == 20, "징세소: 영지민 20 × 1 (공포 0, C-022: 영주 집 근처 공포 없음) = 금화 20 (06:00~22:00에 나눠 걷음, 실제 %d)" % t.gold)
 	for p in t.book.people:
 		p.fear = 50  # C-022: 예전엔 45 + 성 근처 5
@@ -762,7 +768,7 @@ func _test_fatigue() -> void:
 	t.companions = {"tax_officer": {"aptitude": "S", "level": 1, "fatigue": 50}, "hunter": {"aptitude": "B", "level": 1, "fatigue": 50}}
 	t.assign("tax_officer", b.uid)
 	t.advance_day()
-	_check(t.companions.tax_officer.fatigue == 40 and t.companions.hunter.fatigue == 20, "일하면 피로 -10, 숙소에서 쉬면 -30")
+	_check(t.companions.tax_officer.fatigue == 65 and t.companions.hunter.fatigue == 0, "감독하면 피로 +15, 숙소에서 쉬면 −60 (C-052)")
 
 
 func _test_save() -> void:
@@ -846,9 +852,9 @@ func _test_run_link() -> void:
 	_check(t.gold == gold + 110, "핀치가 징세소에: 밤에 얻은 금화 +10%")
 	run.fatigue["tax_officer"] = 50
 	run.run_day()
-	_check(run.fatigue.tax_officer == 40, "낮에 일하면 피로 -10이 런에 반영")
+	_check(run.fatigue.tax_officer == 65, "낮에 감독하면 피로 +15가 런에 반영")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.territory.buildings.size() == 2 and copy.territory.buildings[0].assigned == "tax_officer" and copy.fatigue.tax_officer == 40, "저장 → 불러오기: 영지·배치·피로")
+	_check(copy.territory.buildings.size() == 2 and copy.territory.buildings[0].assigned == "tax_officer" and copy.fatigue.tax_officer == 65, "저장 → 불러오기: 영지·배치·피로")
 
 
 func _test_upgrade() -> void:
@@ -869,7 +875,9 @@ func _test_upgrade() -> void:
 	t.book.set_job(t.book.people[-1], "food", lodge.uid)
 	t.food = 100
 	var yield1: float = float(t.daily_yield(lodge).get("meat", 0.0))
+	t.book.people[-1].fatigue = 0
 	t.advance_day()
+	t.book.people[-1].fatigue = 0  # 피로 단계 (C-052) 빼고 레벨 효과만 비교
 	_check(lodge.level == 2 and lodge.need.is_empty(), "재료가 다 오고 건축 영지민이 15초 지으면 레벨이 오름")
 	var yield2: float = float(t.daily_yield(lodge).get("meat", 0.0))
 	_check(yield1 > 0.0 and is_equal_approx(yield2, yield1 * 1.5), "2레벨 사냥막: 작업 시간 ÷ 1.5 → 산출 +50%% (%.1f → %.1f)" % [yield1, yield2])
@@ -944,7 +952,7 @@ func _test_night_bonuses() -> void:
 	_check(lord.cooldowns.is_empty(), "사냥막 3레벨: 전투 시작 때 영주 카드가 모두 차 있음")
 	_check(logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.has_status(BattleTypes.Status.WEAKEN)), "교수대 3레벨: 적 전원 약화")
 	run.depart()
-	_check(run.fatigue.blacksmith == 15, "숙소 2레벨: 출정 피로 15")
+	_check(run.fatigue.blacksmith == 0, "출정 피로 0 (C-052, 숙소 2레벨 보너스도 0)")
 	_check(is_equal_approx(run.enemy_sight_scale(), 0.9), "사냥막 2레벨: 적 시야 ×0.9")
 
 
@@ -961,7 +969,7 @@ func _field_run() -> RunState:
 	return run
 
 
-## C-047: 첫 10장 효과 · 태그 보너스 (cards.md 5 · 7장)
+## C-055: 칙령 효과 · 태그 보너스 (cards.md 5장, card-list.md)
 func _test_edict_effects() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
@@ -969,24 +977,20 @@ func _test_edict_effects() -> void:
 	_check(t.has_edict("iron_curfew"), "영지도 같은 칙령을 봄")
 	run.edicts.clear()
 	var fear0: int = t.fear
-	run.edicts.assign(["iron_curfew", "blood_tax"])
-	_check(t.book.people.is_empty() or t.fear == mini(fear0 + 15, 100), "철의 통금 공포 +10 · 피의 세금 +5 (%d → %d)" % [fear0, t.fear])
-	t.book.add_new(10, "rescued")
-	var report: Array[String] = []
-	var blood0: int = t.blood
-	t._blood_tax(report)
-	_check(t.blood == mini(blood0 + floori(t.book.population() / 10.0), t.blood_cap()) and report.size() == 1, "피의 세금: 영지민 10명마다 피 1")
-	# 피 태그 2장: 피 +20%
+	run.edicts.assign(["iron_curfew"])
+	_check(t.book.people.is_empty() or t.fear == mini(fear0 + 10, 100), "철의 통금 공포 +10 (%d → %d)" % [fear0, t.fear])
+	# 피 태그 2장: 피 +15%
 	run.edicts.assign(["sharp_fangs", "lord_of_thirst"])
 	t.blood = 0
-	run._deposit("blood", 10)
-	_check(t.edict_blood(10) == 12 and t.blood == mini(12, t.blood_cap()), "피 태그 2장: 피 획득 +20%")
-	# 전투: 송곳니 · 공포의 기운 · 불사의 관 · 갈증의 군주
+	run._deposit("blood", 20)
+	_check(t.edict_blood(20) == 23 and t.blood == mini(23, t.blood_cap()), "피 태그 2장: 피 획득 +15%")
+	# 전투: 송곳니 · 공포의 기운 · 차가운 눈빛 · 불사의 관 (밤에 한 번)
+	run.edicts.clear()
 	var plain: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	var atk_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.attack
 	run.edicts.assign(["sharp_fangs", "dread_aura", "undying_coffin"])
 	var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
-	_check(enc.bonuses.has("edict_sharp_fangs") and enc.bonuses.has("edict_dread_aura") and enc.bonuses.has("edict_undying_coffin") and not enc.bonuses.has("edict_blood_4"), "전투에 칙령 효과 id")
+	_check(is_equal_approx(float(enc.edicts.get("sharp_fangs", 0)), 10.0) and enc.edicts.has("dread_aura") and enc.edicts.has("undying_coffin") and int(enc.edicts.tag_blood) == 2, "전투에 칙령 수치 · 태그 단계")
 	var logic := BattleLogic.from_encounter(enc, run)
 	logic.start()
 	var enemies: Array = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
@@ -994,35 +998,97 @@ func _test_edict_effects() -> void:
 	var lord: BattleUnit = logic.get_lord()
 	lord.take_damage(lord.hp + 50)
 	logic._undying_coffin(lord)
-	_check(lord.hp == 1 and logic.coffin_used, "불사의 관: 쓰러질 때 HP 1")
-	lord.take_damage(5)
-	logic._undying_coffin(lord)
-	_check(lord.hp == 0, "불사의 관은 한 번만")
+	_check(lord.hp == maxi(floori(lord.data.max_hp * 0.3), 1) and logic.coffin_used, "불사의 관: 쓰러지면 HP 30%%로 (%d)" % lord.hp)
 	run.record_battle(logic, enc)
-	_check(not run.has_edict("undying_coffin") and run.edicts.size() == 2, "발동한 불사의 관은 부서짐")
+	_check(run.has_edict("undying_coffin") and not run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "불사의 관은 부서지지 않고 그 밤엔 다시 안 걸림")
+	run._reset_night_edicts()
+	_check(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "다음 밤엔 다시")
+	# 갈증의 군주: 영지 피 50마다 +3%
 	run.edicts.assign(["lord_of_thirst"])
-	t.blood = t.blood_cap()
-	var thirsty: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
-	var atk: int = BattleLogic.from_encounter(thirsty, run).get_lord().data.attack
-	_check(atk == roundi(atk_plain * (1.0 + 0.03 * floori(t.blood / 100.0))), "갈증의 군주: 피 100마다 영주 공격력 +3%% (%d → %d, 피 %d)" % [atk_plain, atk, t.blood])
-	# 그림자 4장: 박쥐 떼 · 달빛 걸음 · 밤 +1시간 · 이동 −30%
+	t.blood = 100
+	var atk: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	_check(atk == roundi(atk_plain * 1.06), "갈증의 군주: 피 100 → 영주 공격력 +6%% (%d → %d)" % [atk_plain, atk])
+	# 굶주린 밤: 그날 밤 첫 전투만 +20%
+	run.edicts.assign(["hungry_night"])
+	t.blood = 0
+	run.battles_tonight = 0
+	var hungry: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	run.battles_tonight = 1
+	var later: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	_check(hungry == roundi(atk_plain * 1.2) and later == atk_plain, "굶주린 밤: 첫 전투만 +20%% (%d · %d)" % [hungry, later])
+	# 핏빛 계약: 영주 최대 HP −20% · 카드 재사용 −30%
+	run.edicts.clear()
+	var hp_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.max_hp
+	run.edicts.assign(["blood_pact"])
+	var pact_logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run)
+	_check(pact_logic.get_lord().data.max_hp < hp_plain and is_equal_approx(pact_logic.edict_cooldown_cut(), 0.3), "핏빛 계약: 최대 HP ↓ · 재사용 −30%")
+	# 밤 지도: 박쥐 떼 · 그림자 군주 · 새벽 지각생 · 피 냄새 맡는 개 · 관 밖의 새벽 · 그림자 4장
+	run.edicts.clear()
 	var base_night: NightMapLogic = run.make_night_map()
-	run.edicts.assign(["moonlit_steps", "bat_swarm", "night_market", "sebas_wit"])
+	run.edicts.assign(["bat_swarm", "shadow_lord", "late_return", "blood_hound"])
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.bat_left == base_night.bat_left + 1, "박쥐 떼: 박쥐 변신 +1")
-	_check(is_equal_approx(night.move_mult, 0.7) and night.night_length == base_night.night_length + 60, "달빛 걸음 −10% + 그림자 4장 −20% · 밤 +1시간")
+	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.pins.values().all(func(p: Dictionary) -> bool: return not p.fog), "그림자 군주: 밤 +1시간 · 안개 없음")
+	_check(night.sun_grace == 30 and night.scent_free, "새벽 지각생 30분 · 피 냄새 비용 0")
+	run.edicts.assign(["outside_dawn", "bat_swarm", "sebas_wit", "night_atlas"])
+	night = run.make_night_map()
+	_check(night.night_length == base_night.night_length + 120 + 60, "관 밖의 새벽 +2시간 · 그림자 4장 +1시간")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), night.rules)
-	_check(is_equal_approx(loaded.move_mult, 0.7) and loaded.night_length == night.night_length, "중단 저장에도 이동 배율 · 밤 길이")
+	_check(loaded.night_length == night.night_length and loaded.sun_grace == night.sun_grace, "중단 저장에도 밤 길이 · 칙령 값")
+	# 밤의 지도책: 새로 밝힌 자리마다 이동 −1% (다음 밤부터)
+	night.revealed = 5
+	run.end_night_map(night)
+	_check(is_equal_approx(run.edict_value("night_atlas"), 5.0) and is_equal_approx(run.make_night_map().move_mult, 0.95), "밤의 지도책: 5곳 → 이동 −5%")
 	# 그림자 2장 · 세바스의 입담: 의심 사건 +10 → 절반 5 → −20% = 4
+	run.edicts.assign(["sebas_wit", "night_atlas"])
 	t.suspicion = 0
 	t.secret.add(10)
 	_check(t.suspicion == 8, "그림자 2장: 의심 +10 → +8")
 	t.suspicion = 0
 	t.secret._event_add(10)
 	_check(t.suspicion == 4, "세바스의 입담: 의심 사건 +10 → 절반 → −20%% = 4 (%d)" % t.suspicion)
-	t.suspicion = 20
-	t.secret._event_add(-5)
-	_check(t.suspicion == 10, "세바스의 입담: 의심 −5 → −10")
+	# 영지: 생산 배율 · 건설 시간 · 헌혈 · 창고
+	run.edicts.assign(["night_workshop", "busy_hands", "golden_ledger"])
+	t.gold = 250
+	_check(is_equal_approx(t.edict_production_mult(), 1.0 + (15 + 10 + 2 * 2) / 100.0), "번영 2장 +10%% · 밤샘 공방 +15%% · 황금 장부 금화 200 → +4%% (%.2f)" % t.edict_production_mult())
+	_check(is_equal_approx(t.edict_build_mult(), 0.8), "부지런한 망치: 건설 −20%")
+	run.edicts.assign(["tithe_box", "benevolent_lord"])
+	_check(is_equal_approx(t.edict_donation_mult(), 1.4), "헌금함 +20% · 자애로운 영주 +20% 헌혈")
+
+
+func _test_road_speed() -> void:
+	var t := _flat()
+	t.logistics.walkable(Vector2i(1, 1))  # 길찾기 만들기
+	var a: Dictionary = {"cell": Vector2i(2, 2), "path": [Vector2i(3, 2)], "step": 0.0, "step_cost": 0.0}
+	t.logistics._next_step(a)
+	_check(is_equal_approx(a.step_cost, 1.0), "맨땅 한 칸 1")
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 2), Vector2i(6, 2)))
+	a = {"cell": Vector2i(2, 2), "path": [Vector2i(3, 2)], "step": 0.0, "step_cost": 0.0}
+	t.logistics._next_step(a)
+	_check(is_equal_approx(a.step_cost, 1.0 / 1.5), "도로에서 도로로 ×1.5 (%.2f)" % a.step_cost)
+	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(4, 2)), 1.0 / 1.5), "길찾기도 도로 칸을 싸게")
+	t.edict_set.equipped.assign(["stone_roads"])
+	_check(is_equal_approx(t.road_speed(), 1.75), "칙령 「돌길 장려」 ×1.75")
+	t.edict_set.equipped.clear()
+	t.remove_road(Vector2i(4, 2))
+	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(4, 2)), 1.0), "도로를 지우면 길찾기도 원래대로")
+
+
+func _test_road_network() -> void:
+	var t := _flat()
+	_rich(t)
+	t.rules.build_needs_road = true
+	_check(t.place_block_reason("house", Vector2i(2, 2)).begins_with("도로에 이어진"), "도로가 없으면 못 지음")
+	t.lay_start_roads()
+	_check(t.is_road(Vector2i(7, 7)) and t.is_road(Vector2i(12, 10)) and not t.is_road(Vector2i(9, 9)), "새 게임: 영주 집 둘레 도로 한 바퀴")
+	_check(t.place_block_reason("house", Vector2i(13, 9)) == "", "도로 옆은 지을 수 있음 (%s)" % t.place_block_reason("house", Vector2i(13, 9)))
+	_check(t.place_block_reason("house", Vector2i(2, 2)) != "", "멀리 떨어진 곳은 아직 못 지음")
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(6, 7), Vector2i(2, 7)))
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 6), Vector2i(2, 4)))
+	_check(t.place_block_reason("house", Vector2i(3, 4)) == "", "도로를 이어 깔면 거기까지 지을 수 있음")
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(16, 2), Vector2i(17, 2)))
+	_check(t.place_block_reason("house", Vector2i(16, 3)) != "", "영주 집과 안 이어진 도로 옆은 안 됨")
+	t.rules.build_needs_road = false
 
 
 func _test_gear_equip() -> void:
@@ -1642,7 +1708,10 @@ func _test_shifts() -> void:
 	greta.fatigue = 60
 	var tired_eff: float = t.book.efficiency(greta)
 	greta.fatigue = 0
-	_check(is_equal_approx(t.book.efficiency(greta) - tired_eff, 0.2), "피로 50↑: 효율 −20%%")
+	_check(is_equal_approx(t.book.efficiency(greta) - tired_eff, 0.3), "피로 60↑ 녹초: 효율 −30%")
+	greta.fatigue = 35
+	_check(is_equal_approx(t.book.efficiency(greta) - tired_eff, 0.2), "피로 30↑ 지침: 효율 −10%")
+	greta.fatigue = 0
 	# 밤 근무로 피로 100 → 쓰러짐, 다음 날 오전 일 못 함
 	greta.shift = "night"
 	greta.fatigue = 79

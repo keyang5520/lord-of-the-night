@@ -73,6 +73,13 @@ var captives: Array[String] = []
 var loyalty_change: int = 0
 ## 핀 사이 이동 시간 배율 (칙령 달빛 걸음 −10% · 그림자 4장 −20%, C-047)
 var move_mult: float = 1.0
+## 칙령 (C-055): 피 냄새 맡는 개 = 시간 0 · 드러난 핀 전투 피 +N% / 새벽 지각생 = 해 뜬 뒤 N분 햇빛 없음 / 그림자 군주 = 안개 없음
+var scent_free: bool = false
+var scent_blood_pct: float = 0.0
+var sun_grace: int = 0
+var no_fog: bool = false
+## 이번 밤 새로 밝힌 자리 수 (칙령 「밤의 지도책」 성장)
+var revealed: int = 0
 ## 이번 밤 이긴 전투 수 (귀환 보상 칙령 카드의 금색 확률, rewards.md 3장)
 var wins: int = 0
 ## 지금 열려 있는 글 이벤트 선택 (전투로 이어지면 끝날 때 닫힘)
@@ -463,6 +470,8 @@ func _pick_event(events: Array[NightEventData]) -> String:
 
 ## 안개 핀 1~2개: 나그네 · 보물이 먼저 숨고, 모자라면 나머지 (보스 · 영입 핀은 빼고)
 func _place_fog() -> void:
+	if no_fog:
+		return
 	var want: int = rng.randi_range(rules.fog_min, rules.fog_max)
 	var first: Array[String] = []
 	var rest: Array[String] = []
@@ -551,14 +560,19 @@ func _castle() -> String:
 
 ## 도착한 자리와 길로 이어진 이웃 자리의 안개 핀이 드러남
 func _reveal_near(at: String) -> void:
-	if pins.has(at):
-		pins[at].fog = false
+	_unfog(at)
 	for road in map.roads:
 		if bool(road.get("bat", false)):
 			continue
 		var other: String = road.b if road.a == at else (road.a if road.b == at else "")
-		if other != "" and pins.has(other):
-			pins[other].fog = false
+		if other != "":
+			_unfog(other)
+
+
+func _unfog(at: String) -> void:
+	if pins.has(at) and pins[at].fog:
+		pins[at].fog = false
+		revealed += 1
 
 
 # ── 핀에서 할 일 ───────────────────────────────────────
@@ -796,13 +810,16 @@ func use_scent() -> String:
 		return _say("피 냄새: 오늘 밤엔 더 못 쓴다")
 	scent_left -= 1
 	scent_used = true
-	_spend(rules.scent_map_minutes)
+	var cost: int = 0 if scent_free else rules.scent_map_minutes
+	_spend(cost)
 	var found: int = 0
 	for at: String in pins:
 		if pins[at].fog and not pins[at].done:
 			pins[at].fog = false
+			pins[at].scented = true
+			revealed += 1
 			found += 1
-	return _say("피 냄새… 숨어 있던 것 %d곳이 드러났다. (+%d분)" % [found, rules.scent_map_minutes])
+	return _say("피 냄새… 숨어 있던 것 %d곳이 드러났다. (+%d분)" % [found, cost])
 
 
 func _say(text: String) -> String:
@@ -876,7 +893,10 @@ func add_battle_loot(logic: BattleLogic) -> void:
 		return
 	if witch != null:
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
-	_add_loot("blood", logic.get_blood_to_storage())
+	var blood_gain: int = logic.get_blood_to_storage()
+	if scent_blood_pct > 0.0 and bool(pin_here().get("scented", false)):  # 칙령 「피 냄새 맡는 개」
+		blood_gain = roundi(blood_gain * (1.0 + scent_blood_pct / 100.0))
+	_add_loot("blood", blood_gain)
 	_add_loot("gold", logic.get_reward_gold())
 	for entry in logic.get_reward_items():
 		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
@@ -905,9 +925,9 @@ func _spend(amount: int) -> void:
 
 
 func _sun_ticks_at(at: int) -> int:
-	if at < night_length:
+	if at < night_length + sun_grace:
 		return 0
-	return (at - night_length) / rules.sun_damage_every + 1
+	return (at - night_length - sun_grace) / rules.sun_damage_every + 1
 
 
 ## 04:00이 지났나 (화면 가장자리 붉게)
@@ -993,7 +1013,7 @@ func to_dict() -> Dictionary:
 		"recruit_points": recruit_points.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
-		"move_mult": move_mult, "night_length": night_length, "party_level": party_level, "party_power": party_power}
+		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -1022,6 +1042,11 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.party_level = float(d.get("party_level", 1.0))
 	night.party_power = float(d.get("party_power", 0.0))
 	night.night_length = int(d.get("night_length", night.night_length))
+	night.scent_free = bool(d.get("scent_free", false))
+	night.scent_blood_pct = float(d.get("scent_blood_pct", 0.0))
+	night.sun_grace = int(d.get("sun_grace", 0))
+	night.no_fog = bool(d.get("no_fog", false))
+	night.revealed = int(d.get("revealed", 0))
 	night.suspicion = int(d.get("suspicion", 0))
 	night.notes.assign(d.get("notes", []))
 	night.captives.assign(d.get("captives", []))

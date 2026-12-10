@@ -96,7 +96,7 @@ func _gather() -> int:
 	for p in t.book.people:
 		if String(p.get("shift", "day")) == "night" or t.book.is_sick(p):
 			continue
-		t.book.add_memory_text(p, "bonfire", "모닥불 밤", _rules().bonfire_mood, _rules().bonfire_mood_days)
+		t.book.add_memory_text(p, "bonfire", "모닥불 밤", _rules().bonfire_mood + roundi(t.edict_value("bonfire_festival")), _rules().bonfire_mood_days)  # 칙령 「모닥불 축제」
 		n += 1
 	return n
 

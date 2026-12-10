@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_nrxu8"]
+
+[resource]
+script = ExtResource("1_nrxu8")
+id = "plant_banner"
+display_name = "깃발 꽂기"
+when = 1
+grade = 2
+tags = PackedStringArray("dominion")
+special = 1
+value = 4.0
+value2 = 20.0
+effect_text = "장악한 초소마다 파티 공격력 +4% (최대 20%)"

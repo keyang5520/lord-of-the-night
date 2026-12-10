@@ -1,7 +1,7 @@
 extends Control
 ## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 오늘 밤 갈 지역 · 파티 상태 · 소지품 · 성채 보너스
 ## → 「출발」(자동 저장 → 필드) 또는 「쉬기」(밤을 건너뛰고 새벽 설계로, 동료 피로 0).
-## 영주 스킬 장착 (C-047). 칙령 바꾸기 · 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
+## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
@@ -10,6 +10,8 @@ var _region: String = ""
 var _box: VBoxContainer
 ## 사냥꾼의 밤 준비 (C-050): barrier · donation · hide → 고름
 var _prep: Dictionary = {}
+## 칸이 찼을 때 장착하려고 고른 서랍 칙령 (다음에 누른 장착 칙령과 자리를 바꿈)
+var _swap_pick: String = ""
 
 
 func _ready() -> void:
@@ -92,15 +94,22 @@ func _refresh() -> void:
 
 	var party: Array[UnitData] = _run.tonight_party()
 	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)
+	var tired: PackedStringArray = []
+	for unit_id: String in _run.recruited:
+		if _run.too_tired(unit_id):
+			tired.append(load("res://data/units/%s.tres" % unit_id).display_name)
+	if not tired.is_empty():  # 피로 80↑ (C-052)
+		_label("쓰러지기 직전이라 오늘 밤 못 나감: %s (숙소에서 쉬면 하루 −60)" % ", ".join(tired), 13, Color(1.0, 0.55, 0.45))
 	for unit in party:
 		var level: int = _run.levels.get(unit.id, 1)
 		var data: UnitData = unit.at_level(level)
 		var text: String = "%s Lv%d · HP %d · 공격 %d · 방어 %d" % [unit.display_name, level, data.max_hp, data.attack, data.defense]
 		if not unit.is_lord:
-			text += " · 피로 %d · 충성 %d" % [_run.fatigue.get(unit.id, 0), _run.loyalty.get(unit.id, unit.start_loyalty)]
+			text += " · 피로 %d" % _run.fatigue.get(unit.id, 0)
 			var fatigue: int = _run.fatigue.get(unit.id, 0)
-			if fatigue >= 60:
-				text += "  (많이 지침 — 쉬기를 고려)"
+			var stage: int = _run._territory_rules().fatigue_stage(fatigue)
+			if stage >= 1:
+				text += "  (%s — 공격 −%d%%)" % [["", "지침", "녹초"][mini(stage, 2)], roundi(_run._territory_rules().fatigue_attack_cut[mini(stage, 2)] * 100)]
 		var hunger: int = -1
 		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
 			hunger = _run.territory.companion_hunger_stage(unit.id)
@@ -123,6 +132,7 @@ func _refresh() -> void:
 		if not unit.is_lord:
 			_stance_button(unit.id)
 	_lord_skills_panel()
+	_edict_panel()
 	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
@@ -200,6 +210,103 @@ func _lord_skills_panel() -> void:
 			_refresh())
 		flow.add_child(button)
 	_box.add_child(flow)
+
+
+## 칙령 바꾸기 (cards.md 2장, C-055): 해 질 녘 · 새벽에만. 장착 칸 ↔ 서랍, 자리 (거울 칙령은 왼쪽 칸을 복사), 포고 쓰기, 서랍 넓히기
+func _edict_panel() -> void:
+	_label("칙령 %d / %d칸 · 서랍 %d / %d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()], 16, Color(1.0, 0.85, 0.5))
+	if _swap_pick != "":
+		_label("「%s」와 바꿀 장착 칙령을 누르세요." % _edict_name(_swap_pick), 13, Color(1.0, 0.85, 0.5))
+	var slots := HFlowContainer.new()
+	slots.name = "EdictSlots"
+	for i in _run.edicts.size():
+		var card_id: String = _run.edicts[i]
+		var row := HBoxContainer.new()
+		var main := Button.new()
+		main.name = "Edict_" + card_id
+		main.focus_mode = Control.FOCUS_NONE
+		main.text = "%d. %s" % [i + 1, _edict_name(card_id)]
+		var card: CardData = RunState.load_edict(card_id)
+		main.tooltip_text = "%s %s
+%s" % [card.when_icon(), card.tag_text(), card.effect_text] if card != null else ""
+		main.custom_minimum_size = Vector2(150, 32)
+		if _swap_pick != "":
+			main.pressed.connect(func() -> void:
+				_run.equip_edict(_swap_pick, card_id)
+				_swap_pick = ""
+				_refresh())
+		else:
+			main.disabled = _run.edict_set.drawer.size() >= _run.drawer_slots()
+			main.tooltip_text += "
+(누르면 서랍으로)"
+			main.pressed.connect(func() -> void:
+				_run.unequip_edict(card_id)
+				_refresh())
+		row.add_child(main)
+		for step: int in [-1, 1]:
+			var move := Button.new()
+			move.text = "◀" if step < 0 else "▶"
+			move.focus_mode = Control.FOCUS_NONE
+			move.disabled = i + step < 0 or i + step >= _run.edicts.size()
+			move.pressed.connect(func() -> void:
+				_run.move_edict(card_id, step)
+				_refresh())
+			row.add_child(move)
+		slots.add_child(row)
+	_box.add_child(slots)
+	var drawer := HFlowContainer.new()
+	drawer.name = "EdictDrawer"
+	for entry: String in _run.edict_set.drawer:
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(150, 32)
+		if EdictSet.is_decree(entry):
+			var decree_id: String = entry.trim_prefix(EdictSet.DECREE_PREFIX)
+			var decree: Dictionary = _run.plan.decrees.get(decree_id, {})
+			button.name = "Decree_" + decree_id
+			button.text = "📢 %s 쓰기" % decree.get("name", decree_id)
+			button.tooltip_text = String(decree.get("text", ""))
+			button.pressed.connect(func() -> void:
+				var said: String = _run.use_decree(decree_id)
+				if said != "" and _run.territory != null:
+					_run.territory.castle.lines.append(said)
+				_refresh())
+		else:
+			button.name = "Drawer_" + entry
+			button.text = "📜 %s 장착" % _edict_name(entry)
+			var card: CardData = RunState.load_edict(entry)
+			button.tooltip_text = card.effect_text if card != null else ""
+			button.toggle_mode = true
+			button.button_pressed = _swap_pick == entry
+			button.pressed.connect(func() -> void:
+				if _run.edicts.size() < _run.edict_slots():
+					_run.equip_edict(entry)
+					_swap_pick = ""
+				else:
+					_swap_pick = "" if _swap_pick == entry else entry
+				_refresh())
+		drawer.add_child(button)
+	var cost: int = _run.drawer_slot_cost()
+	if cost > 0:
+		var buy := Button.new()
+		buy.name = "DrawerBuy"
+		buy.focus_mode = Control.FOCUS_NONE
+		var have: int = _run.territory.blood if _run.territory != null else _run.blood
+		buy.text = "서재: 서랍 넓히기 (피 %d)" % cost
+		buy.tooltip_text = "서랍 %d → %d칸 (가진 피 %d)" % [_run.drawer_slots(), _run.drawer_slots() + 1, have]
+		buy.disabled = have < cost
+		buy.pressed.connect(func() -> void:
+			_run.buy_drawer_slot()
+			_refresh())
+		drawer.add_child(buy)
+	_box.add_child(drawer)
+	if _run.decree_night_minutes > 0:
+		_label("야간 행군령: 오늘 밤 +%d분" % _run.decree_night_minutes, 13, Color(0.7, 0.85, 1.0))
+
+
+func _edict_name(card_id: String) -> String:
+	var card: CardData = RunState.load_edict(card_id)
+	return (card.display_name if card != null else card_id) + (" +" if _run.edict_set.is_plus(card_id) else "")
 
 
 ## 동료 전투 성향 (battle.md 0장): 누를 때마다 공격 → 균형 → 보호. 전투 중에도 동료 칸을 눌러 바꿀 수 있다

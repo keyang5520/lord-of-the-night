@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_fnolp"]
+
+[resource]
+script = ExtResource("1_fnolp")
+id = "outside_dawn"
+display_name = "관 밖의 새벽"
+when = 1
+tags = PackedStringArray("shadow")
+special = 2
+value = 120.0
+value2 = 3.0
+effect_text = "밤 +2시간. 대가: 매일 의심 +3"

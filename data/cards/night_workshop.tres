@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_n0viq"]
+
+[resource]
+script = ExtResource("1_n0viq")
+id = "night_workshop"
+display_name = "밤샘 공방"
+when = 0
+grade = 3
+tags = PackedStringArray("prosperity")
+special = 2
+value = 15.0
+value2 = 6.0
+effect_text = "생산 +15% (근무 +2시간). 대가: 영지민 피로 하루 +6"

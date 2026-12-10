@@ -52,6 +52,24 @@ extends Resource
 ## 다시 뽑기 피 · 건너뛰기 금화 (rewards.md 3장)
 @export var edict_reroll_blood: int = 20
 @export var edict_skip_gold: int = 20
+## 서랍 (C-055): 처음 칸 · 영주 집 서재에서 넓히는 피 (4 → 5 → 6) · 불태우면 피 · 같은 카드 「+」 배율
+@export var drawer_slots_base: int = 4
+@export var drawer_slot_costs: PackedInt32Array = [100, 150]
+@export var edict_burn_blood: int = 10
+@export var edict_plus_mult: float = 1.5
+## 칙령 문구의 「영지 피 50마다 · 50↑」 · 「금화 100마다 (10번까지)」
+@export var edict_blood_step: int = 50
+@export var edict_gold_step: int = 100
+@export var edict_gold_max: int = 10
+## 밤의 전리품 종류별 확률 (C-055): 칙령 · 포고 · 설계도 · 칙령 다듬기 · 찾아온 사람. 설계도 · 찾아온 사람은 C-054 전엔 0
+@export var spoils_weights: Dictionary = {"edict": 55, "decree": 20, "blueprint": 0, "refine": 10, "visitor": 0}
+## 포고 (한 번 쓰는 즉시 효과, 서랍 차지): id → {name, text, mood · wood · stone · plank · brick · suspicion · night_minutes}
+@export var decrees: Dictionary = {
+	"festival": {"name": "축제 선포", "text": "영지민 기분 +15", "mood": 15},
+	"levy": {"name": "징발령", "text": "판자 · 벽돌 +40", "plank": 40, "brick": 40},
+	"amnesty": {"name": "사면령", "text": "의심 −15", "suspicion": -15},
+	"night_march": {"name": "야간 행군령", "text": "오늘 밤 +2시간 (해 질 녘에 씀)", "night_minutes": 120},
+}
 
 func night_count() -> int:
 	return night_days.size()

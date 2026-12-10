@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_jv4cw"]
+
+[resource]
+script = ExtResource("1_jv4cw")
+id = "benevolent_lord"
+display_name = "자애로운 영주"
+grade = 3
+tags = PackedStringArray("dominion")
+value = 10.0
+value2 = 20.0
+effect_text = "영지민 기분 70↑면 받는 피해 −10%. 헌혈 피 +20%"

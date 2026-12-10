@@ -685,8 +685,9 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.eff_fear_freeze
 	if not can_rest_work(p):
 		return 0.0
-	if int(p.fatigue) >= r.rest_tired:
-		eff += r.eff_tired
+	var stage: int = r.fatigue_stage(int(p.fatigue))  # 피로 4단계 (C-052): 지침 −10% · 녹초 −30%
+	if stage >= 1 and stage <= 2:
+		eff -= r.fatigue_resident_cut[stage]
 	if has_trait(p, "diligent"):
 		eff += r.eff_diligent
 	if _terr().life != null and _terr().life.charmed(p):  # 창가의 눈빛 (C-031 ⑥)
@@ -812,7 +813,7 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0) * (1.0 + bath)
+		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0) * (1.0 + bath) * t.edict_donation_mult()
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -889,9 +890,10 @@ func end_of_day(report: Array[String]) -> void:
 		else:
 			p.low_days = 0
 		var t: TerritoryLogic = _terr()
-		# 칙령 (C-047): 철의 통금 = 떠나기까지 두 배 오래 · 공포 태그 2장 = 공포 30↑이면 무서워서 못 떠남
-		var leave_days: int = r.leave_days * (2 if t != null and t.has_edict("iron_curfew") else 1)
-		var blocked_fear: int = mini(r.leave_blocked_fear, 30) if t != null and t.edict_tag_level("fear") >= 2 else r.leave_blocked_fear
+		# 칙령 「철의 통금」 (C-055): 떠나는 영지민 −50% = 떠나기까지 두 배 오래
+		var leave_cut: float = t.edict_set.value2("iron_curfew") / 100.0 if t != null else 0.0
+		var leave_days: int = roundi(r.leave_days / maxf(1.0 - leave_cut, 0.1))
+		var blocked_fear: int = r.leave_blocked_fear
 		if p.low_days >= leave_days:
 			if fear_of(p) >= blocked_fear:
 				if p.low_days == leave_days:

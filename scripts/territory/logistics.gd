@@ -74,7 +74,8 @@ func store_cap(uid: int, res: String) -> int:
 	var b: Dictionary = _terr().by_uid(uid)
 	if b.is_empty() or b.days_left > 0:
 		return 0
-	return TerritoryLogic.building_data(b.id).storage_cap(res, int(b.get("level", 1)))
+	var cap: int = TerritoryLogic.building_data(b.id).storage_cap(res, int(b.get("level", 1)))
+	return roundi(cap * (1.0 + _terr().edict_value("wide_storage") / 100.0))  # 칙령 「넓은 창고」
 
 
 func store_amount(uid: int, res: String) -> int:
@@ -315,7 +316,10 @@ func _set_ground(c: Vector2i, map_ch: String, t: TerritoryLogic) -> void:
 	if (g == "F" or g == "R") and t.cleared.has("%d,%d" % [c.x, c.y]):
 		g = "."
 	_astar.set_point_solid(c, g in SOLID)
-	_astar.set_point_weight_scale(c, 2.0 if g == "F" or g == "R" else 1.0)
+	var weight: float = 2.0 if g == "F" or g == "R" else 1.0
+	if t.is_road(c):
+		weight = 1.0 / t.road_speed()  # 도로 위 걷기 ×1.5 (C-052): 길찾기도 도로를 고름
+	_astar.set_point_weight_scale(c, weight)
 
 
 ## 캐서 빈 땅이 됐거나 다시 자란 칸 하나만 길찾기에 반영 (전체를 다시 만들지 않음)
@@ -437,6 +441,8 @@ func _next_step(a: Dictionary) -> void:
 		return
 	var d: Vector2i = a.path[0] - a.cell
 	var cost: float = 1.4142 if d.x != 0 and d.y != 0 else 1.0
+	if _terr().is_road(a.path[0]) and _terr().is_road(a.cell):
+		cost /= _terr().road_speed()  # 도로에서 도로로 걸으면 빠름 (C-052)
 	a.step_cost = cost
 	a.step = cost
 

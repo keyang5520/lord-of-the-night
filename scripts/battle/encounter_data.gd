@@ -10,6 +10,8 @@ extends Resource
 @export var enemy_level: int = 1
 ## 영지 건물의 밤 보너스 id (day-play.md 3장): drain_plus_10, cards_ready, weaken_one …
 @export var bonuses: PackedStringArray = []
+## 칙령 효과 (C-055): 칙령 id → 수치 (「+」 · 거울 복사 반영). 태그 단계는 "tag_blood" → 0 · 2 · 4 · 6
+@export var edicts: Dictionary = {}
 ## true면 선제 (기습 성공): 아군 박자 시계 0, 적은 처음 4초 행동 없음 (C-051 10장)
 @export var ambush: bool = false
 ## true면 기습당함: 적 박자 시계 0, 아군은 박자만큼 기다림 (C-051 2장)

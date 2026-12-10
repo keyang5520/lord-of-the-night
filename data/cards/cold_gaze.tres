@@ -6,7 +6,7 @@
 script = ExtResource("1_5q6v2")
 id = "cold_gaze"
 display_name = "차가운 눈빛"
-kind = 1
-tags = PackedStringArray("fear")
-role = "영주"
-effect_text = "전투 시작 시 영주를 노리는 적 1명 약화 5초"
+when = 1
+tags = PackedStringArray("dominion")
+value = 5.0
+effect_text = "전투 시작 때 영주를 노리는 적 1명 약화 5초"

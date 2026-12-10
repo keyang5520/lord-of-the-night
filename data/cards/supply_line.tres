@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_8ve4b"]
+
+[resource]
+script = ExtResource("1_8ve4b")
+id = "supply_line"
+display_name = "보급선"
+grade = 2
+tags = PackedStringArray("prosperity")
+value = 30.0
+effect_text = "밤 전리품 자원 +30%. 귀환 짐이 바로 창고로"

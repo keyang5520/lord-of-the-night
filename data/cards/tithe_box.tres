@@ -6,6 +6,7 @@
 script = ExtResource("1_v2ef3")
 id = "tithe_box"
 display_name = "헌금함"
+when = 0
 tags = PackedStringArray("blood")
-role = "주민"
-effect_text = "병원 헌혈량 +20%"
+value = 20.0
+effect_text = "헌혈 피 +20%"

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_6nb8k"]
+
+[resource]
+script = ExtResource("1_6nb8k")
+id = "bonfire_festival"
+display_name = "모닥불 축제"
+when = 0
+tags = PackedStringArray("dominion")
+value = 3.0
+effect_text = "모닥불 기분 +3 더"

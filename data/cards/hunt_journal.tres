@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_desmv"]
+
+[resource]
+script = ExtResource("1_desmv")
+id = "hunt_journal"
+display_name = "사냥 일지"
+when = 1
+grade = 2
+tags = PackedStringArray("blood")
+special = 1
+value = 2.0
+value2 = 20.0
+effect_text = "정예 · 현상수배 · 보스를 잡을 때마다 영주 공격력 +2% 영구 (최대 20%)"

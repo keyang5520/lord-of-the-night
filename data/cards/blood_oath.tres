@@ -5,9 +5,8 @@
 [resource]
 script = ExtResource("1_gmffx")
 id = "blood_oath"
-display_name = "혈족의 서약"
-kind = 1
-grade = 4
-tags = PackedStringArray("blood", "kin")
-role = "파티"
-effect_text = "동료도 공격 시 준 피해의 10% HP 회복"
+display_name = "피의 서약"
+tags = PackedStringArray("dominion")
+special = 2
+value = 15.0
+effect_text = "동료 공격력 +15%. 대가: 동료 감독 불가"

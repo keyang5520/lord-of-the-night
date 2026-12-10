@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_ebipo"]
+
+[resource]
+script = ExtResource("1_ebipo")
+id = "night_atlas"
+display_name = "밤의 지도책"
+when = 1
+tags = PackedStringArray("shadow")
+special = 1
+value = 1.0
+value2 = 20.0
+effect_text = "새 자리를 밝힐 때마다 핀 사이 이동 −1% 영구 (최대 20%)"

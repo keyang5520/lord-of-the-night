@@ -21,8 +21,8 @@ const BONUS_TEXT: Dictionary = {
 	"sight_minus_10": "적 시야 -10% (선제 쉬움)",
 	"cards_ready": "전투 시작 때 영주 카드가 모두 차 있음 (기습당하면 안 됨)",
 	"companion_ready": "전투 시작 때 동료 스킬 대기 0",
-	"depart_fatigue_15": "출정 피로 +20 → +15",
-	"battle_fatigue_5": "전투 피로 +10 → +5",
+	"depart_fatigue_15": "출정 피로 없음 (C-052부터 출정 피로 0이라 효과 없음)",
+	"battle_fatigue_5": "전투 피로 +5 → +3",
 	"weaken_one": "전투 시작 시 적 1명 약화",
 	"weaken_all": "전투 시작 시 적 전원 약화",
 	"loyalty_1": "동료 충성 매일 +1 (구현 전)",
@@ -154,8 +154,8 @@ var fear: int:
 		return book.average_fear()
 ## 재료 아이템 (가죽·약초·뼈 …): id → 수 (resources.md 3장)
 var items: Dictionary = {}
-## 장착한 칙령 카드 id (C-047). RunState.edicts와 같은 배열 (저장은 RunState가)
-var edicts: Array[String] = []
+## 가진 칙령 (C-055). RunState.edict_set과 같은 객체 (저장은 RunState가)
+var edict_set: EdictSet = EdictSet.new()
 ## 지은 건물: [{uid, id, pos: Vector2i, days_left, assigned: 동료 id, level, upgrading, need, cost, build_min, work_min}]
 ## days_left 1이면 짓는 중 (0 = 다 지음), upgrading이면 레벨을 올리는 중 (그동안도 원래 레벨로 일함).
 ## 공사 (buildings.md 2-0, C-020): 재료(need)가 다 오면 건축 영지민이 붙어 build_min분 (1명 기준, 2명 ×0.7 · 3명 ×0.5) → work_min이 차면 완공 · 레벨 업
@@ -649,7 +649,12 @@ func build_minutes(b: Dictionary) -> float:
 	var base: float = float(building_data(b.id).build_seconds)
 	if b.get("upgrading", false):
 		base *= float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5))
-	return base
+	return base * edict_build_mult()
+
+
+## 칙령 「부지런한 망치」: 건설 시간 −20% (새로 여는 현장부터)
+func edict_build_mult() -> float:
+	return maxf(1.0 - edict_value("busy_hands") / 100.0, 0.1)
 
 
 ## 남은 공사 시간 (1명 기준 분, 올림)
@@ -999,7 +1004,63 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "철광맥 위에만"
 	if id == "fishing_hut" and not next_to_ground({"id": id, "pos": pos}, "W"):
 		return "강 · 호수 옆에만"
+	if rules.build_needs_road and not touches_road_network(Rect2i(pos, data.size)):
+		return "도로에 이어진 칸에만 (영주 집에서 이어진 도로 옆)"
 	return ""
+
+
+## 영주 집에서 도로로 이어진 도로 칸 (C-052, 팀버본식): 영주 집에 닿은 도로에서 시작해 도로를 따라 퍼짐
+func road_network() -> Dictionary:
+	var castle: Rect2i = map.castle_rect()
+	var seen: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for c in _ring(castle):
+		if is_road(c):
+			seen[c] = true
+			queue.append(c)
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n: Vector2i = c + d
+			if not seen.has(n) and is_road(n):
+				seen[n] = true
+				queue.append(n)
+	return seen
+
+
+## 이 자리(건물 칸)가 영주 집 도로망에 닿나: 둘레 한 칸 중 하나가 도로망 (건물 밑 도로는 지으면 없어지니 안 셈)
+func touches_road_network(rect: Rect2i) -> bool:
+	var net: Dictionary = road_network()
+	for c in _ring(rect):
+		if net.has(c):
+			return true
+	return false
+
+
+## 사각형 바로 바깥 둘레 (네 변, 모서리 빼고)
+static func _ring(rect: Rect2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for x in range(rect.position.x, rect.end.x):
+		cells.append(Vector2i(x, rect.position.y - 1))
+		cells.append(Vector2i(x, rect.end.y))
+	for y in range(rect.position.y, rect.end.y):
+		cells.append(Vector2i(rect.position.x - 1, y))
+		cells.append(Vector2i(rect.end.x, y))
+	return cells
+
+
+## 새 게임: 영주 집 둘레에 도로 한 바퀴 (C-052, 깔 수 있는 빈 땅만)
+func lay_start_roads() -> void:
+	var castle: Rect2i = map.castle_rect().grow(1)
+	for x in range(castle.position.x, castle.end.x):
+		for y in [castle.position.y, castle.end.y - 1]:
+			if can_road(Vector2i(x, y)):
+				roads["%d,%d" % [x, y]] = true
+	for y in range(castle.position.y, castle.end.y):
+		for x in [castle.position.x, castle.end.x - 1]:
+			if can_road(Vector2i(x, y)):
+				roads["%d,%d" % [x, y]] = true
+	logistics.dirty = true
 
 
 ## 건설 주문: 비용을 내고 짓는다. 재료가 다 오면 건축 영지민이 build_seconds분 (buildings.md 2-0, 동시 공사 수 제한 없음)
@@ -1018,7 +1079,7 @@ func place(id: String, pos: Vector2i) -> bool:
 				gather_zones.erase(_key(pos + Vector2i(x, y)))
 				mark_ground(pos + Vector2i(x, y))
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
-		"build_min": float(data.build_seconds), "work_min": 0.0})
+		"build_min": float(data.build_seconds) * edict_build_mult(), "work_min": 0.0})
 	if id == "mine":
 		buildings[-1]["vein_left"] = rules.mine_vein  # 덮은 철광맥에 남은 철 (C-043)
 	next_uid += 1
@@ -1114,7 +1175,7 @@ func upgrade(uid: int) -> bool:
 		return false
 	var b: Dictionary = by_uid(uid)
 	b.upgrading = true
-	b.build_min = float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5))
+	b.build_min = float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
 	_open_site(b, upgrade_cost(b))
 	return true
 
@@ -1277,6 +1338,8 @@ func efficiency(b: Dictionary) -> float:
 
 func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b)
+	if b.id == "smithy":
+		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
 	var eff: float = 1.0
@@ -1290,8 +1353,7 @@ func _efficiency_raw(b: Dictionary) -> float:
 	if fit:
 		eff += rules.eff_aptitude.get(info.get("aptitude", "C"), 0.0)
 	eff += rules.eff_per_level * (info.get("level", 1) - 1)
-	var fatigue: int = info.get("fatigue", 0)
-	var tired_mult: float = 1.0 if fatigue < rules.fatigue_tired else (0.7 if fatigue < rules.fatigue_exhausted else 0.4)
+	var tired_mult: float = rules.fatigue_supervise_mult[mini(rules.fatigue_stage(int(info.get("fatigue", 0))), 2)]  # 감독 ×1 · 0.7 · 0.4 (C-052)
 	# 피로는 동료가 더해 준 몫에만 (주민만으로도 100%는 돌아감)
 	return base + (eff - 1.0) * tired_mult
 
@@ -1328,6 +1390,11 @@ func is_road(cell: Vector2i) -> bool:
 	return roads.has("%d,%d" % [cell.x, cell.y])
 
 
+## 도로 위 걷기 배율 (C-052): ×1.5, 칙령 「돌길 장려」 +0.25
+func road_speed() -> float:
+	return rules.road_speed + edict_value("stone_roads") / 100.0
+
+
 ## 도로를 깔 수 있는 칸: 빈 땅만 (숲 · 바위 · 물 · 건물 · 폐허 · 영주 집 · 포탈 · 늪 X)
 func can_road(cell: Vector2i) -> bool:
 	return ground(cell) == "." and not map.portal_rect().has_point(cell) and not is_swamp_cell(cell)
@@ -1341,18 +1408,23 @@ func lay_roads(cells: Array[Vector2i]) -> Dictionary:
 	if not ok.is_empty() and ok.all(func(c: Vector2i) -> bool: return is_road(c)):
 		for c in ok:
 			roads.erase("%d,%d" % [c.x, c.y])
+			logistics.refresh_cell(c)
 			removed += 1
 	else:
 		for c in ok:
 			if not is_road(c):
 				roads["%d,%d" % [c.x, c.y]] = true
+				logistics.refresh_cell(c)
 				added += 1
 	return {"added": added, "removed": removed}
 
 
 ## 한 칸 지우기. 지웠으면 true
 func remove_road(cell: Vector2i) -> bool:
-	return roads.erase("%d,%d" % [cell.x, cell.y])
+	var removed: bool = roads.erase("%d,%d" % [cell.x, cell.y])
+	if removed:
+		logistics.refresh_cell(cell)
+	return removed
 
 
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00)
@@ -1374,38 +1446,66 @@ func can_work_hours(h: int) -> bool:
 
 ## 하루를 돌리고 집사 보고 문장을 돌려준다. 낮 시계가 이미 돌린 시간은 건너뛰고 남은 시간만 빨리 감음.
 ## 영지민은 근무가 끝날 때까지 일함 (영주가 18:00에 사냥을 나가도, day-cycle.md 0장, C-039) → 그 시각에 재움 = bed_minute
-# ── 칙령 카드 효과 (cards.md, C-047) ─────────────────
+# ── 칙령 카드 효과 (cards.md, C-055) ─────────────────
 
 func has_edict(card_id: String) -> bool:
-	return edicts.has(card_id)
+	return edict_set.has(card_id)
 
 
-## 태그 보너스 단계 0 · 2 · 4
+## 칙령 효과 첫 수치 (「+」 · 거울 복사 반영, 장착 안 했으면 0)
+func edict_value(card_id: String) -> float:
+	return edict_set.value(card_id)
+
+
+## 태그 보너스 단계 0 · 2 · 4 · 6
 func edict_tag_level(tag: String) -> int:
-	var n: int = int(RunState.edict_tags_of(edicts).get(tag, 0))
-	return 4 if n >= 4 else (2 if n >= 2 else 0)
+	return edict_set.tag_level(tag)
 
 
-## 피 태그 2장: 모든 피 획득 +20%
+## 피 태그 2장: 모든 피 획득 +15%
 func edict_blood(amount: int) -> int:
-	return roundi(amount * 1.2) if amount > 0 and edict_tag_level("blood") >= 2 else amount
+	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 칙령이 올리는 영지 공포: 철의 통금 +10 · 피의 세금 +5
+## 칙령이 올리는 영지 공포: 철의 통금 +10
 func edict_fear() -> int:
-	return (10 if has_edict("iron_curfew") else 0) + (5 if has_edict("blood_tax") else 0)
+	return roundi(edict_value("iron_curfew"))
 
 
-## 칙령 「피의 세금」: 영지민 10명마다 하루 피 1
-func _blood_tax(report: Array[String]) -> void:
-	if not has_edict("blood_tax"):
-		return
-	var amount: int = edict_blood(floori(book.population() / 10.0))
-	if amount <= 0:
-		return
-	var before: int = blood
-	blood = mini(blood + amount, blood_cap())
-	report.append("피의 세금: 영지민 %d명에게서 피 +%d" % [book.population(), blood - before])
+## 헌혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 둘째 수치가 헌혈)
+func edict_donation_mult() -> float:
+	return 1.0 + (edict_value("tithe_box") + edict_value("accomplice_village") + edict_set.value2("benevolent_lord")) / 100.0
+
+
+## 생산 배율 (피 빼고): 번영 태그 2장 +10% · 밤샘 공방 +15% · 황금 장부 금화 100마다 +2% (10번까지)
+func edict_production_mult() -> float:
+	var pct: float = edict_value("night_workshop")
+	if edict_tag_level("prosperity") >= 2:
+		pct += rules.edict_prosperity2_pct * 100.0
+	if has_edict("golden_ledger"):
+		pct += edict_value("golden_ledger") * mini(floori(gold / 100.0), 10)
+	return 1.0 + pct / 100.0
+
+
+## 칙령이 하루를 시작할 때 (C-055): 피의 연회 기분 · 밤샘 공방 피로 · 관 밖의 새벽 의심 · 그림자 6장 의심 · 번영 6장 건설 하나 즉시
+func _edicts_new_day(report: Array[String]) -> void:
+	if has_edict("blood_feast") and blood >= rules.edict_feast_blood:
+		for p: Dictionary in book.people:
+			book.add_memory_text(p, "edict_feast", "피의 연회", roundi(edict_set.value2("blood_feast")), 1)
+	if has_edict("night_workshop"):
+		for p: Dictionary in book.people:
+			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)
+	if has_edict("outside_dawn"):
+		secret.add(roundi(edict_set.value2("outside_dawn")))
+		report.append("관 밖의 새벽: 밤늦게 돌아다니는 영주를 본 사람이 있습니다. (의심 +%d)" % roundi(edict_set.value2("outside_dawn")))
+	if edict_tag_level("shadow") >= 6:
+		secret.add(-rules.edict_shadow6_suspicion)
+	if edict_tag_level("prosperity") >= 6:
+		for b in buildings:
+			if is_build_site(b):
+				b.work_min = build_minutes(b)
+				report.append("황금 시대: %s 공사를 새벽에 끝냈습니다." % building_data(b.id).display_name)
+				break
 
 
 func advance_day() -> Array[String]:
@@ -1432,7 +1532,7 @@ func advance_day() -> Array[String]:
 		_chapel_mass(report)
 	# 4. 영지민: 다툼·떠남·쓰러짐. 새 사람은 늘 아침 성문 면접으로 (C-020 ⑥: 예전 매일 이주민 +2는 없앰)
 	book.end_of_day(report)
-	_blood_tax(report)
+	_edicts_new_day(report)
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
@@ -1442,12 +1542,13 @@ func advance_day() -> Array[String]:
 	book.assign_homes()
 	report.append("영지민 %d명 · 행복 %d · 공포 %d" % [residents, happiness, fear])
 	# 6. 피로
+	# 동료 (C-052): 감독 하루 +15 · 쉬면 숙소 −60 (침대가 모자라면 영주 집 바닥 −30)
 	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
 	for unit_id: String in companions:
 		var info: Dictionary = companions[unit_id]
 		var change: int = rules.fatigue_work
-		if assigned_building(unit_id).is_empty() and lodging_left > 0:
-			change = rules.fatigue_lodging
+		if assigned_building(unit_id).is_empty():
+			change = rules.fatigue_lodging if lodging_left > 0 else rules.fatigue_floor
 			lodging_left -= 1
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
 	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
@@ -1693,6 +1794,8 @@ func start_day() -> Array[String]:
 
 ## 하루치를 나눠 쌓다가 정수가 되면 받음. 0.5에서 시작해 하루 합이 반올림과 같음 (key: 어느 건물·구역의 무엇)
 func _accrue(key: String, res: String, amount: float) -> int:
+	if res != "blood":
+		amount *= edict_production_mult()  # 칙령 생산 +% (C-055)
 	var acc: float = float(_acc.get(key, 0.5)) + amount
 	var n: int = floori(acc + 0.000001)  # 1/16씩 나눠 더한 소수 오차
 	_acc[key] = acc - n
@@ -2040,8 +2143,8 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			report.append("대성공! 큰 사냥감 (고기 +5, 가죽 +3 → 사냥막 출고 칸)")
 		return
 	match b.id:
-		"tax_office":  # 칙령 「밤의 시장」: 하루 세금 +50% (C-047)
-			_accrue(key + "gold", "gold", _rate(b, eff, labor).gold * share * (1.5 if has_edict("night_market") else 1.0))
+		"tax_office":
+			_accrue(key + "gold", "gold", _rate(b, eff, labor).gold * share)
 			if final:
 				report.append("%s징세소: 금화 +%d" % [tag, int(_got.get(key + "gold", 0))])
 				if crit:

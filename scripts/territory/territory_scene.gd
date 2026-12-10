@@ -1551,7 +1551,7 @@ func _refresh_side() -> void:
 		var unit: UnitData = _run.roster()[unit_id]
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "쉬는 중"
-		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d · 충성 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, info.get("loyalty", 50), where])
+		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, where])
 		var hunger: int = _t.companion_hunger_stage(unit_id)
 		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
 			_portrait_row(HungerFace.face(hunger, info.get("kin", false)), "   " + (_t.kin_thirst_tip(unit_id) if info.get("kin", false)

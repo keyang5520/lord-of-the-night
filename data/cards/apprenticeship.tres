@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_y3c0q"]
+
+[resource]
+script = ExtResource("1_y3c0q")
+id = "apprenticeship"
+display_name = "도제 제도"
+when = 0
+grade = 3
+tags = PackedStringArray("prosperity")
+value = 2.0
+effect_text = "영지민 일 경험 ×2. 숙련이 될 때 특성 3개 중 1개"

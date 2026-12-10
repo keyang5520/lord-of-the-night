@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_7xw81"]
+
+[resource]
+script = ExtResource("1_7xw81")
+id = "forge_ember"
+display_name = "대장간 불씨"
+tags = PackedStringArray("prosperity")
+value = 30.0
+value2 = 1.0
+effect_text = "대장간 효율 +30%. 파티 공격력 +1"

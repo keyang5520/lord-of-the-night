@@ -1,6 +1,6 @@
 extends Control
-## 귀환 보상 화면 (rewards.md 3장, C-047): 칙령 카드 3장 중 1장을 고른다. 묶음을 여는 단계는 없다.
-## 칸이 차 있으면 뺄 칙령을 고르거나 새 카드를 버린다. 다시 뽑기 피 20 · 건너뛰기 금화 20.
+## 귀환 보상 화면 (rewards.md 3장, C-055): 밤의 전리품 3장 중 1장 (최소 1장은 칙령, 포고 · 칙령 다듬기도 섞임).
+## 칸이 차면 서랍으로, 서랍도 차면 하나를 불태운다 (피 +10). 같은 칙령을 또 고르면 「+」. 다시 뽑기 피 20 · 건너뛰기 금화 20.
 ## 규칙과 상태는 RunState가 들고, 여기서는 보여주기와 입력만 한다.
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
@@ -19,8 +19,6 @@ const GRADE_COLORS: Dictionary = {
 	BattleTypes.Grade.RARE: Color(1.0, 0.8, 0.3),
 	BattleTypes.Grade.UNIQUE: Color(1.0, 0.45, 0.8),
 }
-## 칙령 태그 이름 (cards.md 5장)
-const TAG_NAMES: Dictionary = {"blood": "피", "fear": "공포", "shadow": "그림자"}
 const GOLD_BORDER: Color = Color(1.0, 0.8, 0.3)
 
 var _run: RunState
@@ -49,50 +47,112 @@ func _ready() -> void:
 # ── 흐름 ──────────────────────────────────────────────
 
 func _show_offer(note: String = "") -> void:
-	var offer: Array[CardData] = _run.make_edict_offer()
-	var head: String = "보스를 잡았다 — 칙령을 한 번 더 내린다. " if _run.is_bonus_pick() else ""
-	_clear("%s%s칙령 카드 1장을 고르세요. (칸 %d/%d · 남은 고르기 %d)" % [note, head, _run.edicts.size(), _run.edict_slots(), _run.picks_left])
+	var offer: Array[Dictionary] = _run.make_spoils_offer()
+	var head: String = "보스를 잡았다 — 한 번 더 고른다. " if _run.is_bonus_pick() else ""
+	_clear("%s%s밤의 전리품 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d · 남은 고르기 %d)" % [note, head, _run.edicts.size(), _run.edict_slots(),
+		_run.edict_set.drawer.size(), _run.drawer_slots(), _run.picks_left])
 	if offer.is_empty():
-		_prompt.text = "더 내릴 칙령이 없다."
-	for card in offer:
-		var button: Button = _add_choice(_card_text(card), card.effect_text, _pick.bind(card))
-		button.name = "Edict_" + card.id
-		button.add_theme_color_override("font_color", GRADE_COLORS.get(card.grade, Color.WHITE))
-		if card.grade >= BattleTypes.Grade.RARE:
-			_gold_border(button)
+		_prompt.text = "더 고를 것이 없다."
+	for info: Dictionary in offer:
+		var button: Button = _add_choice(spoil_text(info), String(info.text), _pick.bind(info))
+		button.name = "Spoil_" + String(info.entry).replace(":", "_")
+		var card: CardData = info.card
+		if card != null:
+			button.add_theme_color_override("font_color", GRADE_COLORS.get(card.grade, Color.WHITE))
+			if card.grade >= BattleTypes.Grade.RARE:
+				_gold_border(button)
 	var have: int = _run.territory.blood if _run.territory != null else _run.blood
 	var reroll: Button = _add_choice("다시 뽑기 (피 %d)" % _run.plan.edict_reroll_blood, "3장을 새로 뽑는다 (가진 피 %d)" % have, _reroll)
 	reroll.name = "Reroll"
 	reroll.disabled = have < _run.plan.edict_reroll_blood
-	_add_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 칙령을 내리지 않는다", _skip).name = "Skip"
+	_add_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
 
 
-func _pick(card: CardData) -> void:
-	if _run.edicts.size() >= _run.edict_slots():
-		_ask_replace(card)
+## 전리품 한 장의 버튼 글: 📜 칙령 · 📢 포고 · 🔨 다듬기
+func spoil_text(info: Dictionary) -> String:
+	match String(info.kind):
+		"edict":
+			var card: CardData = info.card
+			if card == null:
+				return String(info.name)
+			return "📜 [%s] %s%s  %s %s%s\n%s" % [GRADE_NAMES.get(card.grade, "?"), card.display_name, " → 「+」" if info.plus else "", card.when_icon(),
+				card.tag_text(), "  · " + CardData.SPECIAL_NAMES[card.special] if card.special != CardData.Special.NONE else "", card.effect_text]
+		"decree":
+			return "📢 포고 「%s」  (한 번 쓰는 즉시 효과, 서랍 차지)\n%s" % [info.name, info.text]
+		"refine":
+			return "🔨 %s\n%s" % [info.name, info.text]
+	return String(info.name)
+
+
+func _pick(info: Dictionary) -> void:
+	var entry: String = info.entry
+	if _run.spoil_needs_target(entry):
+		_ask_target(info)
 		return
-	_run.pick_edict(card.id)
-	_after_pick("칙령을 내렸다: 「%s」" % card.display_name)
+	_run.pick_spoil(entry)
+	_after_pick(_picked_text(info, ""))
 
 
-## 칸이 가득 차면 뺄 칙령을 고르거나 새 카드를 버린다
-func _ask_replace(card: CardData) -> void:
-	_clear("칙령 칸이 가득 찼다. 「%s」를 내리려면 하나를 거둬야 한다." % card.display_name)
-	for old_id: String in _run.edicts:
-		var old: CardData = RunState.load_edict(old_id)
-		_add_choice("「%s」 거두기" % old.display_name, old.effect_text, _replace.bind(card, old))
-	_add_choice("새 카드 「%s」 버리기" % card.display_name, "지금 칙령을 그대로 둔다", _discard.bind(card))
+func _picked_text(info: Dictionary, target: String) -> String:
+	match String(info.kind):
+		"edict":
+			if info.plus:
+				return "「%s」가 「+」로 강해졌다." % info.name
+			return "칙령을 얻었다: 「%s」%s" % [info.name, "" if _run.edicts.has(String(info.id)) else " (서랍으로)"]
+		"decree":
+			return "포고 「%s」를 서랍에 넣었다. (해 질 녘에 쓸 수 있음)" % info.name
+		"refine":
+			return "칙령 다듬기: 「%s」 → 「+」" % _entry_name(target)
+	return ""
+
+
+## 대상 고르기: 칙령 다듬기면 「+」할 칙령, 자리가 없으면 불태울 칙령 · 포고
+func _ask_target(info: Dictionary) -> void:
+	var entry: String = info.entry
+	if info.kind == "refine":
+		_clear("「+」로 다듬을 칙령을 고르세요. (효과 ×%s)" % str(_run.plan.edict_plus_mult))
+		for card_id: String in _run.refine_targets():
+			_add_choice("「%s」 다듬기" % _entry_name(card_id), _entry_tip(card_id), _pick_target.bind(info, card_id)).name = "Refine_" + card_id
+	else:
+		_clear("칙령 칸과 서랍이 가득 찼다. 「%s」를 받으려면 하나를 불태워야 한다. (피 +%d)" % [info.name, _run.plan.edict_burn_blood])
+		var burnable: Array[String] = []
+		if info.kind == "edict":
+			burnable.append_array(_run.edicts)
+		burnable.append_array(_run.edict_set.drawer)
+		for old: String in burnable:
+			_add_choice("「%s」 불태우기 (피 +%d)" % [_entry_name(old), _run.plan.edict_burn_blood], _entry_tip(old), _pick_target.bind(info, old)).name = "Burn_" + old.replace(":", "_")
+		_add_choice("새로 받은 「%s」 버리기" % info.name, "지금 그대로 둔다", _discard.bind(info))
 	_add_choice("◂ 다시 보기", "", _show_offer)
 
 
-func _replace(card: CardData, old: CardData) -> void:
-	_run.pick_edict(card.id, old.id)
-	_after_pick("「%s」 거둠 → 「%s」 내림" % [old.display_name, card.display_name])
+func _pick_target(info: Dictionary, target: String) -> void:
+	var burned: bool = info.kind != "refine"
+	var burn_name: String = _entry_name(target)
+	if not _run.pick_spoil(String(info.entry), target):
+		_show_offer("고르지 못했다. ")
+		return
+	_refresh_title()
+	_after_pick(("「%s」를 불태움 (피 +%d). " % [burn_name, _run.plan.edict_burn_blood] if burned else "") + _picked_text(info, target))
 
 
-func _discard(card: CardData) -> void:
+func _discard(info: Dictionary) -> void:
 	_run.discard_edict()
-	_after_pick("「%s」는 내리지 않았다." % card.display_name)
+	_after_pick("「%s」는 받지 않았다." % info.name)
+
+
+## 칙령 id · "decree:id" → 이름
+func _entry_name(entry: String) -> String:
+	if EdictSet.is_decree(entry):
+		return "포고 " + String(_run.plan.decrees.get(entry.trim_prefix(EdictSet.DECREE_PREFIX), {}).get("name", entry))
+	var card: CardData = RunState.load_edict(entry)
+	return (card.display_name if card != null else entry) + (" +" if _run.edict_set.is_plus(entry) else "")
+
+
+func _entry_tip(entry: String) -> String:
+	if EdictSet.is_decree(entry):
+		return String(_run.plan.decrees.get(entry.trim_prefix(EdictSet.DECREE_PREFIX), {}).get("text", ""))
+	var card: CardData = RunState.load_edict(entry)
+	return card.effect_text if card != null else ""
 
 
 func _reroll() -> void:
@@ -231,29 +291,12 @@ func _refresh_title() -> void:
 func _refresh_party() -> void:
 	for child in _party_box.get_children():
 		child.queue_free()
-	var head := Label.new()
-	head.text = "칙령 %d/%d칸" % [_run.edicts.size(), _run.edict_slots()]
-	head.add_theme_font_size_override("font_size", 18)
-	_party_box.add_child(head)
-	for card_id: String in _run.edicts:
-		var card: CardData = RunState.load_edict(card_id)
-		if card == null:
-			continue
+	for line_text: String in edict_lines(_run):
 		var line := Label.new()
-		line.text = "· %s [%s] %s\n    %s" % [card.display_name, GRADE_NAMES.get(card.grade, "?"), _tag_text(card), card.effect_text]
+		line.text = line_text
 		line.add_theme_font_size_override("font_size", 13)
-		line.add_theme_color_override("font_color", GRADE_COLORS.get(card.grade, Color.WHITE))
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_party_box.add_child(line)
-	var counts: Dictionary = _run.edict_tag_counts()
-	var tags: PackedStringArray = []
-	for tag: String in TAG_NAMES:
-		var n: int = int(counts.get(tag, 0))
-		tags.append("%s %d%s" % [TAG_NAMES[tag], n, " ★★" if n >= 4 else (" ★" if n >= 2 else "")])
-	var tag_line := Label.new()
-	tag_line.text = "태그: " + " · ".join(tags) + "  (2장 · 4장 보너스)"
-	tag_line.add_theme_font_size_override("font_size", 13)
-	_party_box.add_child(tag_line)
 	var party := Label.new()
 	var lines: PackedStringArray = []
 	var team: Dictionary = _run.roster()
@@ -269,15 +312,38 @@ func _refresh_party() -> void:
 	_party_box.add_child(party)
 
 
-func _card_text(card: CardData) -> String:
-	return "[%s] %s  %s\n%s" % [GRADE_NAMES.get(card.grade, "?"), card.display_name, _tag_text(card), card.effect_text]
-
-
-func _tag_text(card: CardData) -> String:
-	var names: PackedStringArray = []
-	for tag: String in card.tags:
-		names.append(TAG_NAMES.get(tag, tag))
-	return "(%s)" % " · ".join(names)
+## 칙령 칸 · 서랍 · 태그 줄 (해 질 녘 화면도 씀)
+static func edict_lines(run: RunState) -> PackedStringArray:
+	var lines: PackedStringArray = ["칙령 %d/%d칸" % [run.edicts.size(), run.edict_slots()]]
+	for i in run.edicts.size():
+		var card_id: String = run.edicts[i]
+		var card: CardData = RunState.load_edict(card_id)
+		if card == null:
+			continue
+		var copy: String = ""
+		if card_id == EdictSet.MIRROR:
+			var left: CardData = RunState.load_edict(run.edicts[i - 1]) if i > 0 else null
+			copy = " → 「%s」 복사" % left.display_name if left != null and left.id != EdictSet.MIRROR else " (왼쪽 칸이 없어 쉼)"
+		var growth: String = ""
+		if card.special == CardData.Special.GROWTH:
+			growth = " [쌓임 %s / %s]" % [str(snappedf(run.edict_value(card_id), 0.1)), str(card.value2 * (run.plan.edict_plus_mult if run.edict_set.is_plus(card_id) else 1.0))]
+		lines.append("%d. %s%s %s %s%s%s\n    %s" % [i + 1, card.display_name, " +" if run.edict_set.is_plus(card_id) else "", card.when_icon(), card.tag_text(), copy, growth, card.effect_text])
+	lines.append("서랍 %d/%d" % [run.edict_set.drawer.size(), run.drawer_slots()])
+	for entry: String in run.edict_set.drawer:
+		if EdictSet.is_decree(entry):
+			var decree: Dictionary = run.plan.decrees.get(entry.trim_prefix(EdictSet.DECREE_PREFIX), {})
+			lines.append("· 📢 %s — %s" % [decree.get("name", entry), decree.get("text", "")])
+		else:
+			var card: CardData = RunState.load_edict(entry)
+			if card != null:
+				lines.append("· 📜 %s%s %s" % [card.display_name, " +" if run.edict_set.is_plus(entry) else "", card.tag_text()])
+	var counts: Dictionary = run.edict_tag_counts()
+	var tags: PackedStringArray = []
+	for tag: String in CardData.TAG_NAMES:
+		var n: int = int(counts.get(tag, 0))
+		tags.append("%s %s %d%s" % [CardData.TAG_ICONS[tag], CardData.TAG_NAMES[tag], n, " ★★★" if n >= 6 else (" ★★" if n >= 4 else (" ★" if n >= 2 else ""))])
+	lines.append("태그: " + " · ".join(tags) + "  (2 · 4 · 6장 보너스)")
+	return lines
 
 
 func _gold_border(button: Button) -> void:

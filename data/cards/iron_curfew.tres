@@ -6,8 +6,8 @@
 script = ExtResource("1_xu62n")
 id = "iron_curfew"
 display_name = "철의 통금"
-grade = 2
-tags = PackedStringArray("fear")
-role = "주민"
-effect_text = "공포 +10. 주민 이탈 -50%"
-proto = true
+when = 0
+tags = PackedStringArray("dominion")
+value = 10.0
+value2 = 50.0
+effect_text = "공포 +10. 떠나는 영지민 −50%"

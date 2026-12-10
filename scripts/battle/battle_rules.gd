@@ -65,6 +65,10 @@ extends Resource
 @export var lord_kill_heal_pct: int = 5
 ## 영주 카드 재사용 감소 상한 (브로치 · 밤의 귀족 · 12레벨 −10%씩, C-051 6장)
 @export var card_cooldown_cut_max: float = 0.3
+## 칙령 (C-055, C-004 임시): 칙령 재사용 감소 상한 (장비 상한과 따로 곱함) · 피 태그 6장 재사용 −25% · 갈증 +10%p
+@export var edict_cooldown_cut_max: float = 0.5
+@export var edict_blood6_cooldown_cut: float = 0.25
+@export var edict_blood6_thirst: float = 0.1
 
 @export_group("상태이상 (C-051 6장)")
 ## 출혈: N초마다 최대 HP의 비율 (방어력 무시)

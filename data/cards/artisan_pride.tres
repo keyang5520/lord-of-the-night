@@ -6,7 +6,8 @@
 script = ExtResource("1_58771")
 id = "artisan_pride"
 display_name = "장인의 긍지"
+when = 0
 grade = 2
-tags = PackedStringArray("kin")
-role = "동료"
-effect_text = "맞는 동료가 배치된 건물 효율 +10%"
+tags = PackedStringArray("prosperity")
+value = 50.0
+effect_text = "명품 효과 +50%"

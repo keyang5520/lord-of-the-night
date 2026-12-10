@@ -6,8 +6,8 @@
 script = ExtResource("1_dd0ku")
 id = "blood_cycle"
 display_name = "피의 순환"
-kind = 1
+when = 1
 grade = 2
 tags = PackedStringArray("blood")
-role = "영주"
-effect_text = "영주가 HP를 소모하면 다음 공격 피해 + (소모한 HP의 50%)"
+value = 50.0
+effect_text = "영주 카드로 쓴 HP의 50%를 다음 기본 공격 피해에 더함"

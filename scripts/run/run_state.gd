@@ -32,9 +32,19 @@ var hp: Dictionary = {}
 var injured: Array[String] = []
 ## 이번 귀환에 남은 고르기 횟수 (보스 밤은 2, 이긴 전투가 없으면 0)
 var picks_left: int = 0
-## 장착한 칙령 카드 id (cards.md: 칸 3 → 6. 가진 것 = 장착한 것)
-var edicts: Array[String] = []
-## 지금 보여 주는 칙령 3장 (고르거나 다시 뽑으면 비움)
+## 가진 칙령: 장착 칸 · 서랍 · 「+」 · 성장 (cards.md, C-055). 영지와 같은 객체
+var edict_set: EdictSet = EdictSet.new()
+## 장착한 칙령 id (칸 순서대로) = edict_set.equipped
+var edicts: Array[String]:
+	get:
+		return edict_set.equipped
+## 칙령 「불사의 관」이 이번 밤에 이미 발동했나 (밤에 한 번)
+var coffin_spent: bool = false
+## 포고 「야간 행군령」으로 오늘 밤에 더할 분
+var decree_night_minutes: int = 0
+## 이번 밤 치른 전투 수 (칙령 「굶주린 밤」 = 첫 전투)
+var battles_tonight: int = 0
+## 지금 보여 주는 밤의 전리품 3장 "종류:id" (edict:sharp_fangs · decree:festival · refine). 고르거나 다시 뽑으면 비움
 var edict_offer: PackedStringArray = []
 ## 이번 밤 이긴 전투 수 (금색 확률, rewards.md 3장)
 var night_wins: int = 0
@@ -124,6 +134,7 @@ func start() -> void:
 		territory.rng.randomize()
 		territory.day = 1
 		territory.first_days = true  # 처음 3일 잠금 (C-020)
+		territory.lay_start_roads()  # 영주 집 둘레 도로 (C-052)
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		prologue = true
 		quiet_day = 1
@@ -228,7 +239,11 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	for item in logic.items:
 		inventory[item.id] = logic.item_counts[item]
 	if logic.coffin_used:
-		destroy_edict("undying_coffin")
+		coffin_spent = true  # 칙령 「불사의 관」: 밤에 한 번 (C-055)
+	battles_tonight += 1
+	if logic.get_result() == BattleLogic.Result.VICTORY:  # 칙령 「사냥 일지」: 정예 · 보스 처치마다 (현상수배는 C-053)
+		var big: int = logic.get_defeated_enemies().filter(func(u: BattleUnit) -> bool: return u.data.tier != BattleTypes.Tier.NORMAL or u.data.is_boss).size()
+		edict_set.grow("hunt_journal", big)
 	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
 		if territory != null:  # 승급 의식 조건: 이 단계 보스 (buildings.md 3장)
 			territory.boss_stage = maxi(territory.boss_stage, territory.stage)
@@ -240,7 +255,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	_gain_exp(logic, encounter)
 	if is_field():
 		var list: Array[String] = night_bonuses()
-		var battle_fatigue: int = 5 if list.has("battle_fatigue_5") else _territory_rules().fatigue_battle
+		var battle_fatigue: int = mini(3, _territory_rules().fatigue_battle) if list.has("battle_fatigue_5") else _territory_rules().fatigue_battle
 		for unit in logic.units:
 			if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
 				fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + battle_fatigue, 100)
@@ -269,6 +284,7 @@ func finish_return() -> void:
 
 
 func _begin_night() -> void:
+	_reset_night_edicts()
 	battle_index = 0
 	night_wins = 0
 	lord_hp_penalty = 0
@@ -278,6 +294,12 @@ func _begin_night() -> void:
 	night_items.clear()
 	injured.clear()
 	hp.clear()
+
+
+## 밤마다 새로: 불사의 관 · 굶주린 밤 (C-055)
+func _reset_night_edicts() -> void:
+	coffin_spent = false
+	battles_tonight = 0
 
 
 # ── 전투에 나가는 파티 ─────────────────────────────────
@@ -314,6 +336,29 @@ func battle_skills(base: UnitData) -> Array[SkillData]:
 	return list.filter(func(skill: SkillData) -> bool: return equipped.has(skill.id))
 
 
+## 칙령 능력치 (C-055): 공격력 %는 더해서 한 번에 곱함
+func _apply_edict_stats(data: UnitData) -> void:
+	var pct: float = 0.0
+	var blood_now: int = territory.blood if territory != null else blood
+	var gold_now: int = territory.gold if territory != null else gold
+	if data.is_lord:
+		pct += edict_value("lord_of_thirst") * floori(blood_now / float(plan.edict_blood_step))  # 갈증의 군주: 영지 피 50마다
+		pct += edict_value("hunt_journal")  # 사냥 일지 (쌓인 만큼)
+		if battles_tonight == 0:
+			pct += edict_value("hungry_night")  # 굶주린 밤: 그날 밤 첫 전투
+		if has_edict("blood_pact"):  # 핏빛 계약의 대가: 최대 HP −20%
+			data.max_hp = maxi(roundi(data.max_hp * (1.0 - edict_set.value2("blood_pact") / 100.0)), 1)
+	else:
+		pct += edict_value("blood_oath")  # 피의 서약: 동료 공격력
+	if blood_now >= plan.edict_blood_step:
+		pct += edict_value("blood_feast")  # 피의 연회: 영지 피 50↑
+	if territory != null and territory.fear >= edict_set.value2("legion_of_dread") and has_edict("legion_of_dread"):
+		pct += edict_value("legion_of_dread")  # 공포의 군단: 공포 60↑
+	if has_edict("golden_ledger"):  # 황금 장부: 금화 100마다 +1% (10번까지)
+		pct += edict_set.value2("golden_ledger") * mini(floori(gold_now / float(plan.edict_gold_step)), plan.edict_gold_max)
+	data.attack = roundi(data.attack * (1.0 + pct / 100.0)) + roundi(edict_set.value2("forge_ember"))  # 대장간 불씨: +1
+
+
 ## 밤 보너스 중 능력치: 대장간 무기 공격력 +1, 군사시설 방어력 +1, 식당 최대 HP +10%
 func _apply_stat_bonuses(data: UnitData) -> void:
 	var list: Array[String] = night_bonuses()
@@ -325,10 +370,10 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.max_hp = roundi(data.max_hp * 1.1)
 	if data.is_lord and awakening >= 1:  # 영주 각성 ① (C-050)
 		data.max_hp = roundi(data.max_hp * (1.0 + _territory_rules().awaken_hp_pct / 100.0))
-	if data.is_lord and has_edict("lord_of_thirst") and territory != null:  # 칙령 「갈증의 군주」: 영주 집 피 100마다 공격력 +3%
-		data.attack = roundi(data.attack * (1.0 + 0.03 * floori(territory.blood / 100.0)))
-	if not data.is_lord and edict_tag_level("fear") >= 4 and territory != null:  # 공포 4장: 영지 공포 10당 동료 공격력 +2%
-		data.attack = roundi(data.attack * (1.0 + 0.02 * floori(territory.fear / 10.0)))
+	_apply_edict_stats(data)
+	if not data.is_lord:  # 피로 4단계 (C-052): 지침 공격 −10% · 녹초 −20%
+		var stage: int = mini(_territory_rules().fatigue_stage(int(fatigue.get(data.id, 0))), 2)
+		data.attack = roundi(data.attack * (1.0 - _territory_rules().fatigue_attack_cut[stage]))
 	if data.is_lord and list.has("lord_max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)  # 관 안치소 (C-011)
 	var rules: TerritoryRules = _territory_rules()
@@ -452,6 +497,11 @@ func tonight_party() -> Array[UnitData]:
 	return _party_at(night_index)
 
 
+## 피로 80↑ 「쓰러지기 직전」 동료는 출정 못 함 (C-052, 숙소에서 쉼)
+func too_tired(unit_id: String) -> bool:
+	return unit_id != "lord" and int(fatigue.get(unit_id, 0)) >= _territory_rules().fatigue_no_work
+
+
 ## 영지에서 출발하면 갈 밤의 파티 (포탈 확인 창 미리 보기: 0일이면 1일 밤, 아니면 다음 밤)
 func next_party() -> Array[UnitData]:
 	return _party_at(night_index if prologue else night_index + 1)
@@ -461,7 +511,7 @@ func _party_at(night: int) -> Array[UnitData]:
 	var list: Array[UnitData] = []
 	var index: int = clampi(night, 0, plan.party_by_night.size() - 1)
 	for unit_id in plan.party_by_night[index].split("|", false):
-		if not has_joined(unit_id):
+		if not has_joined(unit_id) or too_tired(unit_id):
 			continue
 		list.append(load("res://data/units/%s.tres" % unit_id))
 	return list
@@ -546,7 +596,8 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 	encounter.enemy_slots = enemy_slots
 	encounter.enemy_level = enemy_level
 	encounter.enemy_first = initiative == FieldLogic.Initiative.ENEMY_FIRST
-	encounter.bonuses = PackedStringArray(night_bonuses() + edict_battle_bonuses())
+	encounter.bonuses = PackedStringArray(night_bonuses())
+	encounter.edicts = edict_battle_values()
 	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
 	var items: Array[ItemData] = []
 	var counts: PackedInt32Array = []
@@ -647,7 +698,7 @@ func depart() -> void:
 	departed = true  # HP는 낮에 다친 그대로 (C-017)
 	eat_meal()
 	_use_night_items()
-	var amount: int = 15 if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
+	var amount: int = mini(15, _territory_rules().fatigue_departure) if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
 	for unit in tonight_party():
 		if not unit.is_lord and not kin.has(unit.id):
 			fatigue[unit.id] = mini(fatigue.get(unit.id, 0) + amount, 100)
@@ -1327,28 +1378,41 @@ func make_night_map() -> NightMapLogic:
 	night.flags = field_flags.duplicate()
 	night.witch = witch
 	night.stage = territory.stage if territory != null else 1
-	# 칙령 (C-047): 박쥐 떼 = 박쥐 변신 +1 · 달빛 걸음 = 이동 −10% · 그림자 4장 = 밤 +1시간 · 이동 −20%
-	if has_edict("bat_swarm"):
-		night.bat_left += 1
-	if has_edict("moonlit_steps"):
-		night.move_mult -= 0.1
-	if edict_tag_level("shadow") >= 4:
-		night.move_mult -= 0.2
-		night.night_length += 60
+	_apply_night_edicts(night)
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
 	night.place_pins()
 	return night
 
 
+## 칙령이 밤 지도에 거는 것 (C-055): 박쥐 떼 · 밤의 지도책 · 피 냄새 맡는 개 · 새벽 지각생 · 그림자 군주 · 관 밖의 새벽 · 그림자 4장 · 야간 행군령
+func _apply_night_edicts(night: NightMapLogic) -> void:
+	_reset_night_edicts()
+	night.bat_left += roundi(edict_value("bat_swarm"))
+	night.move_mult -= edict_value("night_atlas") / 100.0
+	if has_edict("blood_hound"):
+		night.scent_free = true
+		night.scent_blood_pct = edict_value("blood_hound")
+	night.sun_grace = roundi(edict_value("late_return"))
+	night.no_fog = has_edict("shadow_lord")
+	var extra: int = roundi(edict_value("shadow_lord") + edict_value("outside_dawn")) + decree_night_minutes
+	if edict_tag_level("shadow") >= 4:
+		extra += 60
+	night.night_length += extra
+	decree_night_minutes = 0
+
+
 ## 밤 지도에서 성으로 돌아와 밤 끝 (field.md 2장): 06:00 이후면 자원 · 재료 30% 손실. 다음 날 의심 · 새벽 한 줄 · 포로 · 충성
 func end_night_map(night: NightMapLogic) -> Dictionary:
 	var lost_ratio: float = night.rules.dawn_loss_ratio if night.is_dawn() else 0.0
 	var gained: Dictionary = {}
+	edict_set.grow("night_atlas", night.revealed)  # 칙령 「밤의 지도책」
 	for key: String in night.loot:
 		var amount: int = night.loot[key]
 		if key != "exp" and key != "residents" and amount > 0:
 			amount -= floori(amount * lost_ratio)
+		if amount > 0 and SUPPLY_KEYS.has(key) and has_edict("supply_line"):  # 칙령 「보급선」: 자원 +30%
+			amount = roundi(amount * (1.0 + edict_value("supply_line") / 100.0))
 		gained[key] = amount
 		if key == "blood" and amount < 0:  # 이벤트로 쓴 피 (매혹으로 돌려보내기 등)
 			if territory != null:
@@ -1512,7 +1576,7 @@ func make_kin(unit_id: String, forced: bool = false) -> String:
 	return text
 
 
-# ── 귀환 보상: 칙령 카드 (rewards.md · cards.md, C-047) ─────────
+# ── 귀환 보상: 밤의 전리품 · 칙령 (rewards.md · cards.md, C-055) ─────────
 
 ## 칙령 칸: 3으로 시작 → 2단계 승급 4 → 3단계 승급 5 → 3단계 보스(21일)를 잡으면 6 (cards.md 2장)
 func edict_slots() -> int:
@@ -1524,47 +1588,64 @@ func edict_slots() -> int:
 	return slots
 
 
+## 서랍 칸: 4 → 영주 집 서재에서 피 100 → 5 · 피 150 → 6
+func drawer_slots() -> int:
+	return plan.drawer_slots_base + edict_set.drawer_bought
+
+
+## 서랍을 한 칸 더 넓히는 피. 더 못 넓히면 -1
+func drawer_slot_cost() -> int:
+	if edict_set.drawer_bought >= plan.drawer_slot_costs.size():
+		return -1
+	return plan.drawer_slot_costs[edict_set.drawer_bought]
+
+
+func buy_drawer_slot() -> bool:
+	var cost: int = drawer_slot_cost()
+	if cost < 0 or not _take_blood(cost):
+		return false
+	edict_set.drawer_bought += 1
+	return true
+
+
 func has_edict(card_id: String) -> bool:
-	return edicts.has(card_id)
+	return edict_set.has(card_id)
 
 
-## 전투에 넘기는 칙령 효과 id (BattleLogic.bonuses): 카드 id 앞에 edict_, 피 태그 4장은 edict_blood_4
-func edict_battle_bonuses() -> Array[String]:
-	var list: Array[String] = []
-	for card_id in ["sharp_fangs", "dread_aura", "undying_coffin"]:
+## 칙령 효과 첫 수치 (「+」 · 거울 복사 반영, 장착 안 했으면 0)
+func edict_value(card_id: String) -> float:
+	return edict_set.value(card_id)
+
+
+## 전투에 넘기는 칙령 효과 (EncounterData.edicts): 전투 안에서 쓰는 카드 수치 + 태그 단계
+func edict_battle_values() -> Dictionary:
+	var values: Dictionary = {}
+	for card_id: String in ["sharp_fangs", "dread_aura", "cold_gaze", "blood_cycle", "blood_pact", "night_march", "shadow_back"]:
 		if has_edict(card_id):
-			list.append("edict_" + card_id)
-	if edict_tag_level("blood") >= 4:
-		list.append("edict_blood_4")
-	return list
+			values[card_id] = edict_value(card_id)
+	if has_edict("undying_coffin") and not coffin_spent:
+		values["undying_coffin"] = edict_value("undying_coffin")
+	if has_edict("benevolent_lord") and territory != null and territory.book.average_mood() >= edict_set.value2("benevolent_lord"):
+		values["benevolent_lord"] = edict_value("benevolent_lord")
+	values["tag_blood"] = edict_tag_level("blood")
+	return values
 
 
-## 영지가 칙령을 보게 함 (같은 배열을 나눠 씀: 고르면 영지에도 바로)
+## 영지가 칙령을 보게 함 (같은 객체를 나눠 씀: 고르면 영지에도 바로)
 func _link_edicts() -> void:
+	edict_set.plus_mult = plan.edict_plus_mult
 	if territory != null:
-		territory.edicts = edicts
+		territory.edict_set = edict_set
 
 
-## 장착한 칙령의 태그별 장수: {"blood": 2, …}
+## 장착한 칙령의 태그별 장수 (거울 복사 포함): {"blood": 2, …}
 func edict_tag_counts() -> Dictionary:
-	return edict_tags_of(edicts)
+	return edict_set.tag_counts()
 
 
-static func edict_tags_of(ids: Array[String]) -> Dictionary:
-	var counts: Dictionary = {}
-	for card_id: String in ids:
-		var card: CardData = load_edict(card_id)
-		if card == null:
-			continue
-		for tag: String in card.tags:
-			counts[tag] = int(counts.get(tag, 0)) + 1
-	return counts
-
-
-## 태그 보너스 단계 (cards.md 5장): 0 · 2 · 4 (같은 태그 2장 · 4장)
+## 태그 보너스 단계 (cards.md 5장): 0 · 2 · 4 · 6
 func edict_tag_level(tag: String) -> int:
-	var n: int = int(edict_tag_counts().get(tag, 0))
-	return 4 if n >= 4 else (2 if n >= 2 else 0)
+	return edict_set.tag_level(tag)
 
 
 ## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가: 보름달 밤 · 보스 밤 · 4승 이상 · 보스 처치 추가 고르기
@@ -1577,31 +1658,197 @@ func is_bonus_pick() -> bool:
 	return boss_killed and picks_left == 1
 
 
-## 지금 고를 칙령 3장. 이미 뽑아 둔 게 있으면 그대로 (저장 · 불러오기로 다시 뽑지 못하게)
-func make_edict_offer() -> Array[CardData]:
+## 지금 고를 전리품 3장. 이미 뽑아 둔 게 있으면 그대로 (저장 · 불러오기로 다시 뽑지 못하게)
+func make_spoils_offer() -> Array[Dictionary]:
 	if edict_offer.is_empty():
-		edict_offer = _draw_edicts()
-	var list: Array[CardData] = []
-	for card_id: String in edict_offer:
-		var card: CardData = load_edict(card_id)
-		if card != null:
-			list.append(card)
+		edict_offer = _draw_spoils()
+	var list: Array[Dictionary] = []
+	for entry: String in edict_offer:
+		list.append(spoil_info(entry))
 	return list
 
 
-## 칙령을 고른다. 칸이 차 있으면 replace_id를 빼고 넣는다. 성공하면 true
-func pick_edict(card_id: String, replace_id: String = "") -> bool:
-	if not edict_offer.has(card_id) or edicts.has(card_id):
+## 전리품 한 장 설명: {entry, kind, id, card (칙령이면), name, text, plus (이미 가진 칙령 → 「+」)}
+func spoil_info(entry: String) -> Dictionary:
+	var kind: String = entry.get_slice(":", 0)
+	var id: String = entry.get_slice(":", 1) if entry.contains(":") else ""
+	var info: Dictionary = {"entry": entry, "kind": kind, "id": id, "card": null, "name": "", "text": "", "plus": false}
+	match kind:
+		"edict":
+			var card: CardData = load_edict(id)
+			info.card = card
+			info.name = card.display_name if card != null else id
+			info.text = card.effect_text if card != null else ""
+			info.plus = edict_set.owns(id)
+		"decree":
+			var decree: Dictionary = plan.decrees.get(id, {})
+			info.name = String(decree.get("name", id))
+			info.text = String(decree.get("text", ""))
+		"refine":
+			info.name = "칙령 다듬기"
+			info.text = "장착한 칙령 하나를 「+」로 (효과 ×%s)" % str(plan.edict_plus_mult)
+	return info
+
+
+## 이 전리품을 고르려면 대상을 골라야 하나: 칙령 다듬기 · 칸과 서랍이 다 찬 새 칙령 · 서랍이 찬 포고 (→ 불태울 것)
+func spoil_needs_target(entry: String) -> bool:
+	var info: Dictionary = spoil_info(entry)
+	match String(info.kind):
+		"refine":
+			return true
+		"edict":
+			return not info.plus and edicts.size() >= edict_slots() and edict_set.drawer.size() >= drawer_slots()
+		"decree":
+			return edict_set.drawer.size() >= drawer_slots()
+	return false
+
+
+## 전리품을 고른다. target = 칙령 다듬기면 「+」할 장착 칙령, 자리가 없으면 불태울 칙령 · 포고 (피 +10). 성공하면 true
+func pick_spoil(entry: String, target: String = "") -> bool:
+	if not edict_offer.has(entry):
 		return false
-	if replace_id != "":
-		if not edicts.has(replace_id):
+	var info: Dictionary = spoil_info(entry)
+	var id: String = info.id
+	match String(info.kind):
+		"edict":
+			if info.plus:
+				if edict_set.is_plus(id):
+					return false
+				edict_set.plus.append(id)
+			elif not _place_edict(id, target):
+				return false
+		"decree":
+			if not _place_in_drawer(EdictSet.DECREE_PREFIX + id, target):
+				return false
+		"refine":
+			if not edicts.has(target) or edict_set.is_plus(target) or target == EdictSet.MIRROR:
+				return false
+			edict_set.plus.append(target)
+		_:
 			return false
-		edicts.erase(replace_id)
-	if edicts.size() >= edict_slots():
-		return false
-	edicts.append(card_id)
 	_end_pick()
 	return true
+
+
+## 칙령 다듬기로 「+」할 수 있는 장착 칙령
+func refine_targets() -> Array[String]:
+	var list: Array[String] = []
+	for card_id: String in edicts:
+		if not edict_set.is_plus(card_id) and card_id != EdictSet.MIRROR and not list.has(card_id):
+			list.append(card_id)
+	return list
+
+
+func _place_edict(card_id: String, burn: String) -> bool:
+	if edicts.size() < edict_slots():
+		edicts.append(card_id)
+		return true
+	if edict_set.drawer.size() < drawer_slots():
+		edict_set.drawer.append(card_id)
+		return true
+	var index: int = edicts.find(burn)
+	if index >= 0:
+		burn_edict(burn)
+		edicts.insert(index, card_id)
+		return true
+	if edict_set.drawer.has(burn):
+		burn_edict(burn)
+		edict_set.drawer.append(card_id)
+		return true
+	return false
+
+
+func _place_in_drawer(entry: String, burn: String) -> bool:
+	if edict_set.drawer.size() < drawer_slots():
+		edict_set.drawer.append(entry)
+		return true
+	if edict_set.drawer.has(burn):
+		burn_edict(burn)
+		edict_set.drawer.append(entry)
+		return true
+	return false
+
+
+## 칙령 · 포고를 불태움 (칸 · 서랍에서 사라짐, 피 +10). 받은 피 (없으면 0)
+func burn_edict(entry: String) -> int:
+	if edicts.has(entry):
+		edicts.erase(entry)
+	elif edict_set.drawer.has(entry):
+		edict_set.drawer.erase(entry)
+	else:
+		return 0
+	if not EdictSet.is_decree(entry):
+		edict_set.plus.erase(entry)
+		edict_set.growth.erase(entry)
+	_give_blood(plan.edict_burn_blood)
+	return plan.edict_burn_blood
+
+
+## 서랍 칙령을 장착 (해 질 녘 · 새벽). 칸이 차 있으면 replace_id와 자리를 바꿈. 성공하면 true
+func equip_edict(card_id: String, replace_id: String = "") -> bool:
+	if not edict_set.drawer.has(card_id) or EdictSet.is_decree(card_id):
+		return false
+	if edicts.size() < edict_slots():
+		edict_set.drawer.erase(card_id)
+		edicts.append(card_id)
+		return true
+	var index: int = edicts.find(replace_id)
+	if index < 0:
+		return false
+	edicts[index] = card_id
+	edict_set.drawer[edict_set.drawer.find(card_id)] = replace_id
+	return true
+
+
+## 장착 칙령을 서랍으로 (서랍에 자리가 있을 때)
+func unequip_edict(card_id: String) -> bool:
+	if not edicts.has(card_id) or edict_set.drawer.size() >= drawer_slots():
+		return false
+	edicts.erase(card_id)
+	edict_set.drawer.append(card_id)
+	return true
+
+
+## 장착 칙령 자리 옮기기 (거울 칙령은 바로 왼쪽 칸을 복사): step −1 = 왼쪽
+func move_edict(card_id: String, step: int) -> bool:
+	var index: int = edicts.find(card_id)
+	var to: int = index + step
+	if index < 0 or to < 0 or to >= edicts.size():
+		return false
+	edicts[index] = edicts[to]
+	edicts[to] = card_id
+	return true
+
+
+## 서랍의 포고를 쓴다 (한 번 쓰면 사라짐). 결과 문장 ("" = 못 씀)
+func use_decree(decree_id: String) -> String:
+	var entry: String = EdictSet.DECREE_PREFIX + decree_id
+	if not edict_set.drawer.has(entry) or not plan.decrees.has(decree_id):
+		return ""
+	var decree: Dictionary = plan.decrees[decree_id]
+	if territory == null and (decree.has("mood") or decree.has("plank") or decree.has("brick") or decree.has("suspicion")):
+		return ""
+	edict_set.drawer.erase(entry)
+	if decree.has("mood"):
+		for p: Dictionary in territory.book.people:
+			territory.book.add_memory_text(p, "decree_" + decree_id, String(decree.name), int(decree.mood), 3)
+	for res: String in ["plank", "brick"]:
+		if decree.has(res):
+			territory.set(res, int(territory.get(res)) + int(decree[res]))
+	if decree.has("suspicion"):
+		territory.secret.add(int(decree.suspicion))
+	if decree.has("night_minutes"):
+		decree_night_minutes += int(decree.night_minutes)
+	return "%s: %s" % [decree.name, decree.text]
+
+
+## 서랍에 든 포고 id
+func drawer_decrees() -> Array[String]:
+	var list: Array[String] = []
+	for entry: String in edict_set.drawer:
+		if EdictSet.is_decree(entry):
+			list.append(entry.trim_prefix(EdictSet.DECREE_PREFIX))
+	return list
 
 
 ## 칸이 차서 새 카드를 버림 (고르기는 쓴 것으로)
@@ -1617,20 +1864,10 @@ func skip_edict() -> void:
 
 ## 다시 뽑기: 피 20으로 3장을 새로. 피가 모자라면 false
 func reroll_edict() -> bool:
-	var have: int = territory.blood if territory != null else blood
-	if have < plan.edict_reroll_blood:
+	if not _take_blood(plan.edict_reroll_blood):
 		return false
-	if territory != null:
-		territory.blood -= plan.edict_reroll_blood
-	else:
-		blood -= plan.edict_reroll_blood
 	edict_offer.clear()
 	return true
-
-
-## 칙령 카드 효과로 장착 칸에서 사라짐 (불사의 관: 발동 후 파괴)
-func destroy_edict(card_id: String) -> void:
-	edicts.erase(card_id)
 
 
 func _end_pick() -> void:
@@ -1645,17 +1882,82 @@ func _add_gold(amount: int) -> void:
 		gold += amount
 
 
-## 보상으로 나올 수 있는 칙령: 첫 10장(proto) 중 장착하지 않은 것 (가진 유니크는 다시 안 나옴)
+func _take_blood(amount: int) -> bool:
+	var have: int = territory.blood if territory != null else blood
+	if have < amount:
+		return false
+	if territory != null:
+		territory.blood -= amount
+	else:
+		blood -= amount
+	return true
+
+
+func _give_blood(amount: int) -> void:
+	if territory != null:
+		territory.blood = mini(territory.blood + amount, territory.blood_cap())
+	else:
+		blood += amount
+
+
+## 보상으로 나올 수 있는 칙령: 40장 중 「+」까지 끝난 것 빼고 (가진 것은 「+」로 나옴)
 func _edict_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
 	for card in all_edicts():
-		if card.proto and not edicts.has(card.id):
+		if not edict_set.is_plus(card.id):
 			list.append(card)
 	return list
 
 
-## 3장 뽑기 (cards.md 4장): 등급 확률 → 금색 보장 → 장착 카드와 같은 태그 1장 보장
-func _draw_edicts() -> PackedStringArray:
+## 전리품 3장 (C-055): 종류 확률 (칙령 55 · 포고 20 · 다듬기 10 …) → 최소 1장은 칙령 → 칙령은 등급 확률 · 금색 보장 · 같은 태그 보장
+func _draw_spoils() -> PackedStringArray:
+	var kinds: Array[String] = []
+	for i in plan.edict_offer_size:
+		kinds.append(_pick_spoil_kind(kinds))
+	if not kinds.has("edict"):
+		kinds[0] = "edict"
+	var edict_count: int = kinds.count("edict")
+	var drawn: PackedStringArray = _draw_edicts(edict_count)
+	var decrees: Array = plan.decrees.keys()
+	_shuffle(decrees)
+	var out: PackedStringArray = []
+	var ci: int = 0
+	for kind: String in kinds:
+		match kind:
+			"edict":
+				if ci < drawn.size():
+					out.append("edict:" + drawn[ci])
+					ci += 1
+			"decree":
+				if not decrees.is_empty():
+					out.append("decree:" + String(decrees.pop_back()))
+			"refine":
+				out.append("refine")
+	return out
+
+
+func _pick_spoil_kind(already: Array[String]) -> String:
+	var total: int = 0
+	var options: Dictionary = {}
+	for kind: String in plan.spoils_weights:
+		var w: int = int(plan.spoils_weights[kind])
+		if kind == "refine" and (refine_targets().is_empty() or already.has("refine")):
+			w = 0
+		if kind == "blueprint" or kind == "visitor":
+			w = 0  # 설계도 · 찾아온 사람은 C-054 (영지민 등급 · 설계도) 뒤에
+		if w > 0:
+			options[kind] = w
+			total += w
+	var roll: int = rng.randi_range(1, maxi(total, 1))
+	for kind: String in options:
+		roll -= int(options[kind])
+		if roll <= 0:
+			return kind
+	return "edict"
+
+
+## 칙령 n장 뽑기 (cards.md 4장): 등급 확률 → 금색 보장 → 장착 카드와 같은 태그 1장 보장
+func _draw_edicts(count: int) -> PackedStringArray:
 	var pool: Array[CardData] = _edict_pool()
 	var gold_night: bool = edict_gold_guaranteed()
 	var weights: PackedInt32Array = plan.edict_weights_gold if gold_night or moon_phase(current_day()) == "full" else plan.edict_weights
@@ -1665,7 +1967,7 @@ func _draw_edicts() -> PackedStringArray:
 			weights[i] = maxi(roundi(weights[i] * plan.edict_low_wins_gold_mult), 1)
 	var picked: Array[CardData] = []
 	var remaining: Array[CardData] = pool.duplicate()
-	while picked.size() < plan.edict_offer_size and not remaining.is_empty():
+	while picked.size() < count and not remaining.is_empty():
 		var total: int = 0
 		for card in remaining:
 			total += _edict_weight(card, weights)
@@ -1754,6 +2056,8 @@ func _shuffle(list: Array) -> void:
 static var _card_cache: Array[SkillData] = []
 static var _edict_cache: Array[CardData] = []
 const EDICT_DIR: String = "res://data/cards/"
+## 칙령 「보급선」이 늘리는 밤 전리품 자원
+const SUPPLY_KEYS: Array[String] = ["gold", "wood", "stone", "iron", "food", "plank", "brick"]
 
 
 ## 칙령 카드 전부 (data/cards, id 순)
@@ -1806,7 +2110,7 @@ func to_dict() -> Dictionary:
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
-		"edicts": edicts.duplicate(), "edict_offer": Array(edict_offer), "night_wins": night_wins,
+		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins,
 		"blood": blood,
 		"gold": gold,
 		"inventory": inventory.duplicate(),
@@ -1834,8 +2138,11 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.night_index = int(d.get("night_index", 0))
 	run.battle_index = int(d.get("battle_index", 0))
 	run.picks_left = int(d.get("picks_left", 0))
-	run.edicts.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
-	run.edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x)))
+	if d.has("edict_set"):
+		run.edict_set.load_dict(d.edict_set)
+	else:  # 예전 저장: 장착한 것만
+		run.edicts.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
+	run.edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x) if String(x).contains(":") or String(x) == "refine" else "edict:" + String(x)))
 	run.night_wins = int(d.get("night_wins", 0))
 	run.blood = int(d.get("blood", 0))
 	run.gold = int(d.get("gold", 0))

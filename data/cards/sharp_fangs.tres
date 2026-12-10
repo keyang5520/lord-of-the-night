@@ -6,8 +6,7 @@
 script = ExtResource("1_x7kh3")
 id = "sharp_fangs"
 display_name = "날카로운 송곳니"
-kind = 1
+when = 1
 tags = PackedStringArray("blood")
-role = "영주"
-effect_text = "영주 흡혈량 +10%"
-proto = true
+value = 10.0
+effect_text = "영주 흡혈 +10%"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_tprxq"]
+
+[resource]
+script = ExtResource("1_tprxq")
+id = "shadow_lord"
+display_name = "그림자 군주"
+when = 1
+grade = 4
+tags = PackedStringArray("shadow")
+value = 60.0
+effect_text = "밤 +1시간. 안개 핀이 처음부터 보임"

@@ -130,11 +130,13 @@ extends Resource
 @export var fed_threshold: int = 70
 ## 영지민 피로도 (residents.md 7-2, C-020): 0~100, 높을수록 나쁨. 일하면 시간당 +3, 22:00~06:00 잠은 시간당 집마다 회복.
 ## 30↓ 기분 +3 「잘 잠」 · 50↑ 효율 −20% · 80↑ 일 안 함 (쉬는 중) · 기분 −8 「너무 지침」 · 100 그 자리에서 쓰러짐 (다음 날 오전 일 못 함)
+## 도로 위 걷기 배율 (C-052, 팀버본식). 돌길 ×2는 돌길이 생기면
+@export var road_speed: float = 1.5
+## 영주 집에서 이어진 도로 옆에만 건설 (C-052)
+@export var build_needs_road: bool = false  # C-052: 코드는 있음. 켜려면 기존 테스트 · 클릭 테스트를 도로 옆으로 고칠 것
 @export var rest_work_hour: int = 3
 @export var rest_good: int = 30
-@export var rest_tired: int = 50
 @export var rest_stop: int = 80
-@export var eff_tired: float = -0.2
 ## 잠 회복 (시간당): 집 건물 id → 값 (house = 오두막). 집이 없으면 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름 −1 더
 @export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "dormitory": 5, "big_house": 7}
 ## 집 종류 기분 (residents.md 4장): 움막 「비가 샘」 −2 · 공동 숙소 「코 고는 소리」 −3
@@ -316,16 +318,22 @@ extends Resource
 ## 대성공 확률 = 효율 × N (효율 100% → 5%)
 @export var critical_per_efficiency: float = 0.05
 
-@export_group("피로 (companions.md 2장)")
-@export var fatigue_departure: int = 20
-@export var fatigue_battle: int = 10
-@export var fatigue_work: int = -10
-@export var fatigue_lodging: int = -30
+@export_group("피로 (companions.md 2장, C-052)")
+## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 영주 집 바닥, 절반)
+@export var fatigue_departure: int = 0
+@export var fatigue_battle: int = 5
+@export var fatigue_work: int = 15
+@export var fatigue_lodging: int = -60
+@export var fatigue_floor: int = -30
 @export var lodging_capacity: int = 6
-## 피로 → 영지 효율: 0~29 100%, 30~59 70%, 60~79 40%, 80↑ 배치 불가
+## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 · 감독 불가)
 @export var fatigue_tired: int = 30
 @export var fatigue_exhausted: int = 60
 @export var fatigue_no_work: int = 80
+## 단계별: 동료 감독 효과 배율 · 동료 공격력 감소 · 영지민 효율 감소 (지침 · 녹초)
+@export var fatigue_supervise_mult: PackedFloat32Array = [1.0, 0.7, 0.4]
+@export var fatigue_attack_cut: PackedFloat32Array = [0.0, 0.1, 0.2]
+@export var fatigue_resident_cut: PackedFloat32Array = [0.0, 0.1, 0.3]
 
 @export_group("뱀파이어 건물 (buildings.md 2-4, C-011)")
 ## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 영지민 헌혈 ×2
@@ -461,6 +469,11 @@ extends Resource
 @export_group("사냥꾼의 밤 (hunters-night.md, C-050)")
 ## 의심 100: 이 날 전엔 처음 한 번 「공공연한 비밀」 → open_secret_reset, 그 뒤 99에서 멈춤. 이 날부터는 그날 밤 사냥꾼의 밤
 @export var hunters_from_day: int = 8
+## 칙령 태그 보너스 · 칙령 수치 (C-055, C-004 임시): 피 2장 피 +15% · 번영 2장 생산 +10% · 그림자 6장 하루 의심 −5 · 피의 연회 영지 피 50↑
+@export var edict_blood2_pct: float = 0.15
+@export var edict_prosperity2_pct: float = 0.1
+@export var edict_shadow6_suspicion: int = 5
+@export var edict_feast_blood: int = 50
 @export var open_secret_reset: int = 60
 ## 이 값 이상이면 아침 예고 한 줄 · 진 뒤 N일 동안은 안 옴 (99에서 멈춤)
 @export var hunters_warn: int = 80
@@ -667,3 +680,14 @@ extends Resource
 ## 늪 경계 + N칸 안의 영지민 집: 기분 (늪 냄새)
 @export var swamp_smell_range: float = 4.0
 @export var swamp_smell_mood: int = -2
+
+
+## 피로 단계 (C-052): 0 쌩쌩 · 1 지침 · 2 녹초 · 3 쓰러지기 직전
+func fatigue_stage(fatigue: int) -> int:
+	if fatigue >= fatigue_no_work:
+		return 3
+	if fatigue >= fatigue_exhausted:
+		return 2
+	if fatigue >= fatigue_tired:
+		return 1
+	return 0

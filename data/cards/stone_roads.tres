@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_vgg3a"]
+
+[resource]
+script = ExtResource("1_vgg3a")
+id = "stone_roads"
+display_name = "돌길 장려"
+when = 0
+tags = PackedStringArray("prosperity")
+value = 25.0
+effect_text = "도로 이동 ×1.5 → ×1.75"

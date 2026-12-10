@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_83ir6"]
+
+[resource]
+script = ExtResource("1_83ir6")
+id = "accomplice_village"
+display_name = "공범의 마을"
+when = 0
+grade = 3
+tags = PackedStringArray("shadow")
+value = 10.0
+value2 = 70.0
+effect_text = "기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%"

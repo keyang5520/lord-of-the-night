@@ -6,9 +6,8 @@
 script = ExtResource("1_x0aad")
 id = "dread_aura"
 display_name = "공포의 기운"
-kind = 1
+when = 1
 grade = 2
-tags = PackedStringArray("fear")
-role = "파티"
-effect_text = "전투 시작 시 적 전원 약화 5초"
-proto = true
+tags = PackedStringArray("dominion")
+value = 5.0
+effect_text = "전투 시작 때 적 전원 약화 5초"

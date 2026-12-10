@@ -6,9 +6,8 @@
 script = ExtResource("1_miijx")
 id = "lord_of_thirst"
 display_name = "갈증의 군주"
-kind = 1
+when = 1
 grade = 3
 tags = PackedStringArray("blood")
-role = "영주"
-effect_text = "영주 집에 쌓인 피 100마다 영주 공격력 +3%"
-proto = true
+value = 3.0
+effect_text = "영지 피 50마다 영주 공격력 +3%"
