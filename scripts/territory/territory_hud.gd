@@ -1,7 +1,7 @@
 class_name TerritoryHud
 extends RefCounted
 ## 건설 재료 칸에 보이는 자원 (C-021: 판자 · 벽돌 더함)
-const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "iron"]
+const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "ore", "steel"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
 ## ① 왼쪽 위 영지민 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
 ## 버튼 아이콘은 Tabler Icons (MIT, assets/icons/). 그래픽 단계에서 고딕 아이콘으로 바꿔도 자리는 그대로.
@@ -274,10 +274,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	row.add_child(tools_panel)
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
 	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
-			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-			["fell", "axe", "벌목", "벌목: 지도를 드래그하면 네모 안의 숲을 채집 영지민이 베어 냄 (숲 60분 → 나무 3, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["mine", "pick", "채석", "채석: 지도를 드래그하면 네모 안의 바위를 채집 영지민이 깸 (바위 90분 → 돌 5 · 철 20%, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 영지민이 매일 캐 옴"]]:
+			["demolish", "bulldozer", "철거", "철거: 나무 · 돌 칸 · 잔해는 바로 치움, 건물은 비용 50% 돌려받음"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -467,8 +464,10 @@ func _refresh_time() -> void:
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish", "road"][scene._mode]
-	for id: String in ["select", "demolish", "fell", "mine", "gather", "road"]:
+	var mode_tool: String = ["select", "build", "", "", "demolish", "road"][scene._mode]
+	for id: String in ["select", "demolish", "road"]:
+		if not _tool_buttons.has(id):
+			continue
 		var button: Button = _tool_buttons[id]
 		button.set_pressed_no_signal(id == mode_tool)
 		button.disabled = scene._day_done and id != "select"

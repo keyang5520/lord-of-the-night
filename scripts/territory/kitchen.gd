@@ -2,18 +2,18 @@ class_name Kitchen
 extends RefCounted
 ## 식당과 조리 (residents.md 7-3, C-024). TerritoryLogic이 들고 있다.
 ##
-## - 재료 (곡식 · 생선 · 고기 · 과일 · 밀가루 · 훈제 고기)는 Logistics의 보관 칸 (식재창고 · 창고) · 땅 더미에.
-##   식재창고 밖에서는 상함 (생선 · 고기 1일 · 과일 3일, 새벽에 셈).
-## - 음식은 인분 (한 사람 한 끼). 보관 건물마다 dishes[uid] = {음식 id: 인분}. 식당이 조리한 것 · 세바스의 빵 (창고) · 수상한 국.
-## - 배고프면 알아서 (포만감 eat_below 아래): 음식 → 과일 → 날것 순서로 가까운 곳에서 먹음. 일하는 영지민은 Logistics가 걸어서 보내고,
-##   그 밖의 깨어 있는 영지민 · 아이는 feed_idle()이 그 자리에서 먹임.
+## - 재료 (곡식 · 생선 · 고기 · 과일 · 밀가루 · 훈제 고기)는 Logistics의 자원 (C-059: 위치 없음). 요리사가 자원에서 바로 씀.
+##   생선 · 고기 1일 · 과일 3일이 지나면 상함 (새벽에 셈).
+## - 음식은 인분 (한 사람 한 끼). 건물마다 dishes[uid] = {음식 id: 인분}. 식당이 조리한 것 · 빵집 빵 · 세바스의 빵 (창고) · 수상한 국.
+## - 배고프면 알아서 (포만감 eat_below 아래): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
+##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민 · 아이는 feed_idle()이 그 자리에서 먹임.
 
 const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour", "smoked"]
 
 var _t: WeakRef
 ## 보관 건물 uid (0 = 영주 집) → {음식 id: 인분}
 var dishes: Dictionary = {}
-## 상함 장부: "s:<uid>:<res>" · "p:<더미 id>" → [[들어온 날, 수], …] (오래된 것부터)
+## 상함 장부: "s:<res>" → [[들어온 날, 수], …] (오래된 것부터)
 var lots: Dictionary = {}
 ## 오늘 (새벽에 비움)
 var eaten: int = 0
@@ -149,7 +149,7 @@ func dishes_text(uid: int = -1) -> String:
 func ingredients_text() -> String:
 	var parts: Array[String] = []
 	for res: String in INGREDIENTS:
-		var n: int = _terr().logistics.stock(res) + _terr().logistics.piled(res)
+		var n: int = _terr().logistics.stock(res)
 		if n > 0:
 			parts.append("%s %d" % [_rules().ingredient_names.get(res, res), n])
 	return " · ".join(parts) if not parts.is_empty() else "재료 없음"
@@ -157,41 +157,39 @@ func ingredients_text() -> String:
 
 # ── 먹기 ──────────────────────────────────────────────
 
-## 먹을 곳 (음식 → 과일 → 날것, 가까운 곳부터). {kind: "dish" · "raw", res, uid (-1 = 더미), pile, pos}. 없으면 {}
-func best_source(from: Vector2i) -> Dictionary:
+## 이 건물 음식이 어느 쪽인가: "bread" 빵집 · "canteen" 식당 · "" 그 밖 (창고 · 영주 집의 세바스의 빵)
+func kind_of(uid: int) -> String:
+	match String(_terr().by_uid(uid).get("id", "")):
+		"bakery":
+			return "bread"
+		"canteen":
+			return "canteen"
+	return ""
+
+
+## 먹을 곳 (C-059 6장: 좋아하는 음식이 있는 가장 가까운 곳 → 다른 음식 중 가까운 곳 → 과일 → 날것).
+## {kind: "dish" · "raw", res, uid, pos}. 없으면 {}
+func best_source(from: Vector2i, p: Dictionary = {}) -> Dictionary:
 	var lg: Logistics = _terr().logistics
+	var fav: String = String(p.get("favorite", ""))
 	var best: Dictionary = {}
 	var best_d: float = INF
-	for uid: int in dishes:
-		if store_total(uid) <= 0:
-			continue
-		var d: float = Vector2(lg.door(uid)).distance_to(from)
-		if d < best_d:
-			best_d = d
-			best = {"kind": "dish", "uid": uid, "pos": lg.door(uid)}
-	if not best.is_empty():
-		return best
-	var order: Array[String] = ["fruit"]
-	for res: String in _rules().raw_order:
-		order.append(res)
-	for res: String in order:
-		best_d = INF
-		for uid: int in lg.stores:
-			if lg.store_amount(uid, res) <= 0:
+	for pass_fav: bool in [true, false]:
+		for uid: int in dishes:
+			if store_total(uid) <= 0 or (pass_fav and (fav == "" or kind_of(uid) != fav)):
 				continue
 			var d: float = Vector2(lg.door(uid)).distance_to(from)
 			if d < best_d:
 				best_d = d
-				best = {"kind": "raw", "res": res, "uid": uid, "pos": lg.door(uid)}
-		for p: Dictionary in lg.piles:
-			if p.res != res or int(p.n) - lg._pile_reserved(p) <= 0:
-				continue
-			var d: float = Vector2(p.pos).distance_to(from)
-			if d < best_d:
-				best_d = d
-				best = {"kind": "raw", "res": res, "uid": -1, "pile": int(p.id), "pos": lg.nearest_walkable(p.pos)}
+				best = {"kind": "dish", "uid": uid, "pos": lg.door(uid)}
 		if not best.is_empty():
 			return best
+	var order: Array[String] = ["fruit"]
+	for res: String in _rules().raw_order:
+		order.append(res)
+	for res: String in order:
+		if lg.stock(res) > 0:
+			return {"kind": "raw", "res": res, "uid": Logistics.CASTLE, "pos": lg.door(Logistics.CASTLE)}
 	return {}
 
 
@@ -212,20 +210,15 @@ func eat(p: Dictionary, src: Dictionary) -> bool:
 		if adult:
 			if int(info.get("mood", 0)) != 0:
 				t.book.add_memory_text(p, "dish:" + id, String(info.get("mood_text", info.name)), int(info.mood), 1)
+			var fav: String = String(p.get("favorite", ""))
+			if fav != "" and kind_of(uid) == fav:  # 좋아하는 음식 (C-059 6장)
+				t.book.add_memory_text(p, "favorite", "좋아하는 빵을 먹었다" if fav == "bread" else "좋아하는 요리를 먹었다", r.favorite_food_mood, 1)
 			_monotony(p, id)
 		return true
 	var res: String = String(src.get("res", ""))
-	if int(src.get("uid", -1)) >= 0:
-		if t.logistics.store_amount(int(src.uid), res) <= 0:
-			return false
-		t.logistics._put(int(src.uid), res, -1)
-	else:
-		var pile: Dictionary = t.logistics._pile_by_id(int(src.get("pile", -1)))
-		if pile.is_empty() or int(pile.n) <= 0:
-			return false
-		pile.n = int(pile.n) - 1
-		if int(pile.n) <= 0:
-			t.logistics.piles.erase(pile)
+	if t.logistics.stock(res) <= 0:
+		return false
+	t.logistics.remove(res, 1)
 	var raw: Dictionary = r.raw_food.get(res, {"satiety": 5})
 	p.satiety = mini(int(p.satiety) + int(raw.satiety), 100)
 	if res != "fruit":
@@ -286,7 +279,7 @@ func feed_idle() -> void:
 		if int(p.satiety) >= r.eat_below:
 			continue
 		var from: Vector2i = t.logistics.door(int(p.get("home", 0))) if int(p.get("home", 0)) != 0 else t.logistics.door(Logistics.CASTLE)
-		var src: Dictionary = best_source(from)
+		var src: Dictionary = best_source(from, p)
 		if src.is_empty() or not eat(p, src):
 			if p.has("memories"):
 				missed_meal(p)
@@ -296,7 +289,7 @@ func feed_idle() -> void:
 func short() -> bool:
 	var t: TerritoryLogic = _terr()
 	var people: int = t.book.people.size() + t.book.children.size()
-	var fruit: int = t.logistics.stock("fruit") + t.logistics.piled("fruit")
+	var fruit: int = t.logistics.stock("fruit")
 	return people > 0 and total() + fruit < ceili(people * _rules().food_warn_per_person)
 
 
@@ -308,26 +301,18 @@ func cook_target() -> int:
 	return ceili((t.book.people.size() + t.book.children.size()) * _rules().cook_target_per_person)
 
 
-func _can_make(b: Dictionary, rec: Dictionary) -> bool:
-	var t: TerritoryLogic = _terr()
+## 재료가 자원에 있나 (C-059: 요리사가 자원에서 바로 씀)
+func _can_make(_b: Dictionary, rec: Dictionary) -> bool:
+	var lg: Logistics = _terr().logistics
 	for res: String in rec.input:
-		if int(b.get("input", {}).get(res, 0)) + t.available(res) < int(rec.input[res]):
+		if lg.stock(res) < int(rec.input[res]):
 			return false
 	return true
 
 
-func has_inputs(b: Dictionary, rec: Dictionary) -> bool:
+func use_inputs(rec: Dictionary) -> void:
 	for res: String in rec.input:
-		if int(b.get("input", {}).get(res, 0)) < int(rec.input[res]):
-			return false
-	return true
-
-
-func use_inputs(b: Dictionary, rec: Dictionary) -> void:
-	for res: String in rec.input:
-		b.input[res] = int(b.input[res]) - int(rec.input[res])
-		if int(b.input[res]) <= 0:
-			b.input.erase(res)
+		_terr().logistics.remove(res, int(rec.input[res]))
 
 
 ## 이 식당 레벨에서 만들 수 있는 레시피 (재료와 상관없이)
@@ -399,20 +384,9 @@ func canteen_lines(b: Dictionary) -> Array[String]:
 
 # ── 상함 (새벽) ────────────────────────────────────────
 
-func _is_pantry(uid: int) -> bool:
-	return String(_terr().by_uid(uid).get("id", "")) == "pantry"
-
-
-## 식재창고 밖(창고 · 땅)에 있는 상하는 재료
+## 상하는 재료가 있나 (요리사가 그 재료를 쓰는 요리 먼저)
 func perishable_outside(res: String) -> int:
-	if not _rules().spoil_days.has(res):
-		return 0
-	var lg: Logistics = _terr().logistics
-	var n: int = lg.piled(res)
-	for uid: int in lg.stores:
-		if not _is_pantry(uid):
-			n += lg.store_amount(uid, res)
-	return n
+	return _terr().logistics.stock(res) if _rules().spoil_days.has(res) else 0
 
 
 ## 장부를 지금 양에 맞춤: 늘었으면 어제 들어온 것, 줄었으면 오래된 것부터 씀
@@ -448,42 +422,26 @@ func _spoil(key: String, days: int) -> int:
 	return n
 
 
-## 새벽: 식재창고 밖의 생선 · 고기 · 과일이 상함. 보고 문장
+## 새벽: 생선 · 고기 · 과일이 날이 지나면 상함. 보고 문장
 func spoil_check() -> Array[String]:
-	var t: TerritoryLogic = _terr()
-	var lg: Logistics = t.logistics
+	var lg: Logistics = _terr().logistics
 	var gone: Dictionary = {}
 	var seen: Dictionary = {}
 	for res: String in _rules().spoil_days:
 		var days: int = int(_rules().spoil_days[res])
-		for uid: int in lg.stores.keys():
-			if _is_pantry(uid):
-				continue
-			var key: String = "s:%d:%s" % [uid, res]
-			seen[key] = true
-			_reconcile(key, lg.store_amount(uid, res))
-			var n: int = mini(_spoil(key, days), lg.store_amount(uid, res))
-			if n > 0:
-				lg._put(uid, res, -n)
-				gone[res] = int(gone.get(res, 0)) + n
-		for p: Dictionary in lg.piles.duplicate():
-			if p.res != res:
-				continue
-			var key: String = "p:%d" % int(p.id)
-			seen[key] = true
-			_reconcile(key, int(p.n))
-			var n: int = mini(_spoil(key, days), int(p.n))
-			if n > 0:
-				p.n = int(p.n) - n
-				gone[res] = int(gone.get(res, 0)) + n
-				if int(p.n) <= 0:
-					lg.piles.erase(p)
+		var key: String = "s:" + res
+		seen[key] = true
+		_reconcile(key, lg.stock(res))
+		var n: int = mini(_spoil(key, days), lg.stock(res))
+		if n > 0:
+			lg.remove(res, n)
+			gone[res] = n
 	for key: String in lots.keys():
 		if not seen.has(key):
 			lots.erase(key)
 	var lines: Array[String] = []
 	for res: String in gone:
-		lines.append("%s %d개가 상했습니다 (창고 · 땅 더미). 식재창고에 두면 안 상해요." % [_rules().ingredient_names.get(res, res), int(gone[res])])
+		lines.append("%s %d개가 상했습니다. 요리사가 먼저 쓰게 식당을 돌리세요." % [_rules().ingredient_names.get(res, res), int(gone[res])])
 	return lines
 
 

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_tysne"]
+
+[resource]
+script = ExtResource("1_tysne")
+id = "smelter"
+display_name = "제련소"
+size = Vector2i(2, 2)
+cost_gold = 20
+cost_plank = 10
+cost_brick = 10
+build_seconds = 20
+unlock_stage = 2
+effect_text = "철광석 2 → 강철 1 / 60분 (C-059)"
+category = "material"
+slots_gather = 2
+worker = "제련공"
+tooltip = PackedStringArray("칸 2: 한 명 철광석 2 → 강철 1 / 60분", "강철은 건설 · 무기 강화에")
+night_bonuses = PackedStringArray()

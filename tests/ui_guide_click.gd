@@ -157,7 +157,7 @@ func _run() -> void:
 	t.clear_orders.clear()
 	for i in 3:
 		await process_frame
-	_check(guide.step.get("id", "") == "s_fell" and not guide._shades[0].visible and guide.target.size != Vector2.ZERO, "나무 바닥 → 「벌목」 쪽 고리 (어둡게 안 함, %s)" % guide.step.get("id", ""))
+	_check(guide.step.get("id", "") != "s_fell" and not guide._shades[0].visible, "나무 바닥이어도 성벽 지도엔 「벌목」 안내 없음 (숲이 없음, 2026-12-11 · 지금 %s)" % guide.step.get("id", ""))
 	var close: Control = guide.find_target("GuideClose")
 	await _click(close.global_position + close.size / 2.0)
 	await process_frame

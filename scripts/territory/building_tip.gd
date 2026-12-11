@@ -83,11 +83,10 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 		lines.append("[color=%s]유지비: %s (모자라면 그날 꺼짐)[/color]" % [RED, " · ".join(upkeep)])
 
 
-## 지금 상태 한 줄: 공사 중 재료 · 효율 · 칸 · 배치 동료 · 저장 · 오늘 산출 · 피 부족
+## 지금 상태 한 줄: 공사 (목수를 기다림) · 효율 · 칸 · 배치 동료 · 창고 상한 · 멈춘 이유 · 피 부족
 static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> String:
-	if not b.get("need", {}).is_empty():
-		var prog: Array[int] = t.site_progress(b)
-		return "지금: 공사 현장 · 재료 %d/%d" % [prog[0], prog[1]]
+	if t.waiting_carpenter(b):
+		return "지금: 공사 현장 · 목수를 기다림"
 	if b.days_left > 0:
 		return "지금: 짓는 중 · %d초 남음" % t.build_minutes_left(b)
 	if not t.is_on(b):
@@ -97,15 +96,18 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 	var parts: PackedStringArray = ["효율 %d%%" % roundi(t.efficiency(b) * 100)]
 	var kind: String = data.slot_kind()
 	if kind != "":
-		parts.append("%s %d/%d" % [ResidentBook.JOB_TEXT[kind], t.book.seated(b.uid).size(), data.slots(kind)])
+		parts.append("%s %d/%d" % [ResidentBook.JOB_TEXT[kind], t.book.seated(b.uid).size(), t.book.seats_of(b, kind)])
 	if data.talent_slot:
 		var path: String = "res://data/units/%s.tres" % b.assigned
 		var who: String = (load(path) as UnitData).display_name if b.assigned != "" and ResourceLoader.exists(path) else "없음"
 		parts.append("동료 %s" % who)
-	for res: String in data.storage:
-		if not Logistics.STORED.has(res):
-			continue
-		parts.append("%s %d/%d" % [TerritoryLogic.resource_name(res), t.logistics.store_amount(b.uid, res), t.logistics.store_cap(b.uid, res)])
+	if b.id == "storehouse":
+		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))
+	match t.logistics.stop_reason(b):
+		"full":
+			parts.append("[color=%s]창고 가득 — 쉼[/color]" % RED)
+		"input":
+			parts.append("[color=%s]원료 없음 — 쉼[/color]" % RED)
 	match b.id:
 		"blood_rose_garden":
 			parts.append("검은 장미 %d" % int(t.items.get("black_rose", 0)))

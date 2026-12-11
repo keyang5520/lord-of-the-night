@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_7v8ir"]
+
+[resource]
+script = ExtResource("1_7v8ir")
+id = "sawmill"
+display_name = "제재소"
+size = Vector2i(2, 2)
+cost_wood = 10
+cost_stone = 5
+effect_text = "나무 2 → 판자 1 / 30분 (C-059)"
+proto = true
+category = "material"
+slots_gather = 1
+worker = "목수"
+tooltip = PackedStringArray("칸 1명: 나무 2 → 판자 1 / 30분", "원료는 자원에서 바로")
+night_bonuses = PackedStringArray()

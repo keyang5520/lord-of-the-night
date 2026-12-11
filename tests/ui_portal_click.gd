@@ -55,6 +55,7 @@ func _key(code: Key) -> void:
 
 func _portal_point(scene: Control) -> Vector2:
 	var r: Rect2i = scene._t.map.portal_rect()
+	scene._grid.focus_cell(Vector2(r.position) + Vector2(r.size) / 2.0)  # 성벽 지도: 성문은 아래 끝 (2026-12-11)
 	return scene._grid.global_position + scene._grid.cell_to_screen(Vector2(r.position) + Vector2(r.size) / 2.0)
 
 
@@ -104,8 +105,8 @@ func _run() -> void:
 		scene._talk = null
 	scene._report_box.visible = false
 	print("[0일: 포탈]")
-	_check(scene._t.map.portal_rect().size == Vector2i(2, 2), "지도에 포탈 2×2 (%s)" % scene._t.map.portal_rect())
-	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "포탈 자리에는 못 지음")
+	_check(scene._t.map.portal_rect().size == Vector2i(2, 1) and scene._t.map.portal_rect().end.y == scene._t.map.size().y, "성벽 아래 가운데 성문 2칸 = 밤 사냥 출발 (%s)" % scene._t.map.portal_rect())
+	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "성문 자리에는 못 지음")
 	print("[조용한 날: 꺼진 돌문 (C-020)]")
 	await _click(_portal_point(scene))
 	var text0: String = _all_text(scene._portal_box)

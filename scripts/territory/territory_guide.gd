@@ -276,14 +276,12 @@ func _done(id: String) -> bool:
 			return not _canteen().is_empty() and _t.has_owner(_canteen())
 		"s_speed":
 			return scene._speed_used
-		"s_fell":
-			return not _t.clear_orders.is_empty()
+		"s_fell":  # C-059: 철거 클릭으로 나무 · 돌 칸을 한 번이라도 치우면
+			return not _t.cleared.is_empty()
 		"s_idle":
 			return scene._side_view == "residents"
 		"s_bed":  # C-039: 근무 시간을 한 번 바꿔 보거나 1일이 지나면
 			return _t.day >= 2 or _t.work_hours != _t.rules.work_end_minute / 60
-		"s_pantry":
-			return _has("pantry")
 		"s_dorm":
 			return _has("dormitory")
 		"s_check":
@@ -310,8 +308,6 @@ func _when(id: String) -> bool:
 			return _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle")
 		"s_bed":  # 1일 18:00: 근무 시간 −/+ 를 가리킴
 			return _t.day == 1 and _t.minute >= 720
-		"s_pantry":
-			return _t.day >= 2 and _t.build_lock("pantry") == ""
 		"s_dorm":
 			return _t.day == _t.rules.inspection_day
 		"s_check":
@@ -360,13 +356,11 @@ func _target_rect(id: String) -> Rect2:
 		"s_speed":
 			return _node_rect("SpeedFast")
 		"s_fell":
-			return _node_rect("ToolButton_fell")  # 아래 둥근 아이콘 줄에 늘 있음
+			return _node_rect("ToolButton_demolish")  # 아래 둥근 아이콘 줄의 철거 (C-059)
 		"s_idle":
 			return _node_rect("PeopleButton")
 		"s_bed":
 			return _node_rect("WorkHoursLess")
-		"s_pantry":
-			return _build_path("food", "pantry")
 		"s_dorm":
 			return _build_path("house", "dormitory")
 		"s_check":

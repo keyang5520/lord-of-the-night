@@ -8,7 +8,7 @@ id = "mana_plant"
 display_name = "마력 발전소"
 size = Vector2i(3, 3)
 cost_gold = 30
-cost_iron = 15
+cost_steel = 15
 cost_plank = 5
 cost_brick = 13
 build_seconds = 20
@@ -23,9 +23,9 @@ worker = "관리인"
 tooltip = PackedStringArray("마력 용량 +20")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
-"iron": 3
+"steel": 3
 }, {
 "ember_core": 2,
-"iron": 3
+"steel": 3
 }])
 night_bonuses = PackedStringArray("companion_ready", "")

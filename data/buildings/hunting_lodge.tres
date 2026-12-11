@@ -16,7 +16,7 @@ proto = true
 category = "food"
 slots_food = 1
 worker = "사냥꾼"
-tooltip = PackedStringArray("식량 칸 1명: 100분 → 고기 1", "가죽 10%", "고기는 식재창고 밖에선 1일이면 상함")
+tooltip = PackedStringArray("식량 칸 1명: 100분 → 고기 1", "가죽 10%", "고기는 1일이면 상함")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3

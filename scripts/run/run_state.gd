@@ -662,7 +662,7 @@ func regions(day: int = -1) -> Array[Dictionary]:
 	return list
 
 
-## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·철·고기→고기 재료 3·영지민·재료.
+## 밤에 얻은 것을 영지로 (resources.md): 피(상한)·금화(징세소에 핀치 +10%)·나무·돌·강철·고기→고기 재료 3·영지민·재료.
 ## 영지가 처리했으면 true (소모품은 false → 소지품으로)
 func _deposit(key: String, amount: int) -> bool:
 	match key:
@@ -670,8 +670,8 @@ func _deposit(key: String, amount: int) -> bool:
 			territory.blood = mini(territory.blood + territory.edict_blood(amount), territory.blood_cap())
 		"gold":
 			territory.gold += roundi(amount * (1.1 if _assigned_to("tax_office", "tax_officer") else 1.0))
-		"wood", "stone", "iron", "food", "meat":
-			territory.gain(key, amount)  # 고기 1 → 고기 재료 3 (식재창고로, C-024)
+		"wood", "stone", "steel", "iron", "food", "meat":
+			territory.gain("steel" if key == "iron" else key, amount)  # 고기 1 → 고기 재료 3 (C-024), 옛 철 → 강철 (C-059)
 		"residents":
 			territory.book.add_new(amount, "rescued")  # 집이 없어도 옴 → 노숙 (C-020)
 		"exp":
@@ -2057,7 +2057,7 @@ static var _card_cache: Array[SkillData] = []
 static var _edict_cache: Array[CardData] = []
 const EDICT_DIR: String = "res://data/cards/"
 ## 칙령 「보급선」이 늘리는 밤 전리품 자원
-const SUPPLY_KEYS: Array[String] = ["gold", "wood", "stone", "iron", "food", "plank", "brick"]
+const SUPPLY_KEYS: Array[String] = ["gold", "wood", "stone", "steel", "food", "plank", "brick"]
 
 
 ## 칙령 카드 전부 (data/cards, id 순)

@@ -98,6 +98,8 @@ func _rect(c: Control) -> Rect2:
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
+	var plan: RunPlan = load(gs.FIELD_PLAN)
+	plan.territory_map = "res://data/territory/home_256.tres"  # 이 테스트는 옛 256 지도 좌표로 클릭 (벌목 · 채석 · 폐허 포함). 성벽 지도는 ui_portal · ui_gate · ui_guide가 봄 (2026-12-11)
 	gs.start_new_run()
 	change_scene_to_file(gs.run_scene())
 	for i in 10:

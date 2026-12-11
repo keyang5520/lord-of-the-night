@@ -43,7 +43,7 @@ var _brush_hinted: bool = false
 var recruit_points: Dictionary = {}
 ## 1막 동안 한 번만 주울 수 있는 지점 중 이미 주운 것 (런이 넘겨줌, 줍으면 여기에 더함)
 var collected_once: Dictionary = {}
-## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·residents) → 수
+## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·residents) → 수
 var loot: Dictionary = {}
 ## 파티 평균 레벨 (약한 적 즉시 처치 판정)
 var party_level: float = 1.0
@@ -615,7 +615,7 @@ func _add_loot(item: String, amount: int) -> void:
 
 func _item_name(item: String) -> String:
 	match item:
-		"wood", "stone", "iron":
+		"wood", "stone", "steel":
 			return TerritoryLogic.RESOURCE_NAMES[item]
 		"gold":
 			return "금화"

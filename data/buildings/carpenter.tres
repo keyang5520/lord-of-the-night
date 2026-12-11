@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_wum3s"]
+
+[resource]
+script = ExtResource("1_wum3s")
+id = "carpenter"
+display_name = "목수 작업장"
+size = Vector2i(2, 2)
+cost_wood = 10
+cost_stone = 5
+effect_text = "목수 칸에 앉은 영지민이 현장을 돌며 지음 (현장 하나에 한 명, C-059)"
+category = "material"
+slots_build = 2
+slots_per_level = 1
+worker = "목수"
+tooltip = PackedStringArray("목수 칸 2 (2레벨 3 · 3레벨 4)", "목수가 현장까지 걸어가 혼자 지음", "목수 수만큼 동시 공사")
+max_level = 3
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

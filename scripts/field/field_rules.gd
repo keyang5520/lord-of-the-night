@@ -80,7 +80,7 @@ extends Resource
 @export var dark_uses: int = 2
 @export var scent_uses: int = 1
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
-@export var gather_options: String = "wood:12|herb:4|iron:4"
+@export var gather_options: String = "wood:12|herb:4|steel:4"
 ## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반. 그믐이면 × new_moon_treasure_scale (C-004 임시)
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60

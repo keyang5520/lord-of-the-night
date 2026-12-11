@@ -12,5 +12,5 @@ attack = 10
 source = "smithy"
 cost_gold = 160
 cost_materials = {
-"iron": 5
+"steel": 5
 }

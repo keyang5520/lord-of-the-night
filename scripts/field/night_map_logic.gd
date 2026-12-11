@@ -44,7 +44,7 @@ var night_length: int = 12 * 60
 var site: String = "castle"
 ## 자리 id → 핀 {kind, fog, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, choices_done}
 var pins: Dictionary = {}
-## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·blood·residents·exp) → 수
+## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·blood·residents·exp) → 수
 var loot: Dictionary = {}
 ## 1막 동안 남는 상태 (런이 넘겨줌): "tower:<자리>" 박쥐 탑을 켬
 var flags: Dictionary = {}
@@ -988,7 +988,7 @@ func _reward_hint(pin: Dictionary) -> String:
 
 func _item_name(item: String) -> String:
 	match item:
-		"wood", "stone", "iron":
+		"wood", "stone", "steel":
 			return TerritoryLogic.RESOURCE_NAMES[item]
 		"gold":
 			return "금화"

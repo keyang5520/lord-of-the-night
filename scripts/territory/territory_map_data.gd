@@ -2,10 +2,11 @@ class_name TerritoryMapData
 extends Resource
 ## 영지 지도 (territory.md 1장). data/territory/<지도>.tres. 글자 한 칸 = 한 칸.
 ## 게임은 256×256 한 장 (home_256.tres, tools/make_home_256.gd, C-010). 로직 테스트는 옛 20×20 본 분지(home_basin.tres)도 씀.
-## . 빈 땅   F 숲   R 바위 (개간·채집 구역: 채집 영지민이 캠, logistics.md 3-2)   C 성 (처음부터, 4×4)
-## H 약초밭   M 버섯 동굴   I 철광맥 (채집 구역으로만 씀, day-play.md 기둥 ②)
-## Y 과일 덤불 (C-020: 칸 없는 식량 영지민이 따서 식당으로, 2일마다 다시 열림. 못 지나감)
+## . 빈 땅   F 나무 칸   R 돌 칸 (C-059: 못 지나감 · 못 지음, 철거 클릭 → 나무 2 · 돌 2, 빈 땅)   C 성 (처음부터, 4×4)
+## H 약초밭   M 버섯 동굴 (옛 지도 그림만)
+## Y 과일 덤불 (옛 지도 그림만, 못 지나감)
 ## P 포탈 (성 옆 2×2, 옮기기·철거 불가 → 사냥 맵, screens.md ⑱)
+## L 성벽 (2026-12-11 성벽 지도 home_walled: 둘레, 못 지나감·못 지음. P는 아래 가운데 성문 = 밤 사냥 출발)
 ## W 물 (못 지나감·못 지음)   = 다리 (지나감, 못 지음)   # 절벽·지도 밖 (못 지나감)
 ## 보라 늪 (C-018, 마녀의 집 둘레, 짓기·개간 안 됨, 영지민·구울은 안 들어감):
 ## V 늪물 (못 지나감)   U 진흙 (영주만, 걸음 1.5배 느림)   K 늪 오솔길 (영주만)   D 죽은 나무 (못 지나감)   T 독버섯 (영주만)   J 마녀의 집 (3×3, 문은 아래 가운데)
@@ -13,11 +14,13 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = ""
 @export var rows: PackedStringArray = []
-## 처음부터 있는 폐허 (day-play.md 9-1): [{id, name, building (크기·그림만), x, y, loot: [{보상 id: 수} …], debris: {다 뒤지면 그 자리에 쌓이는 재료} (C-038)}]
-## 지도 폐허는 다 뒤지면 치워짐 (C-038). loot는 뒤질 때마다 하나씩 (gold·blood·wood·stone·iron·food·meat·아이템 id)
+## 처음부터 있는 폐허 = 잔해 (day-play.md 9-1): [{id, name, building (크기·그림만), x, y, loot: [{보상 id: 수} …], debris: {재료}}]
+## 철거 클릭 한 번에 loot 전부 + debris가 바로 자원에, 폐허는 치워짐 (C-059). (gold·blood·wood·stone·steel·food·meat·아이템 id)
 @export var ruins: Array[Dictionary] = []
 ## 구역 (C-010): [{id, name, x, y, w, h, bonus: {건물 id: 효율 +비율}}]. 앞에 있는 것이 먼저 (본 분지가 맨 앞)
 @export var zones: Array[Dictionary] = []
+## 성벽 지도인가 (2026-12-11: 성문 P를 성벽처럼 그림, 포탈 그림 없음)
+@export var walled: bool = false
 ## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
 @export var legacy_offset: Vector2i = Vector2i.ZERO
 ## 보라 늪 반경 (마녀의 집 가운데부터, C-018). 0이면 늪 없음

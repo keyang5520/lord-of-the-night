@@ -9,7 +9,7 @@ display_name = "창고"
 size = Vector2i(2, 2)
 cost_wood = 15
 cost_stone = 5
-effect_text = "나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 보관. 칸 없음 (C-021)"
+effect_text = "자원 상한 + (나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30). 칸 없음 (C-059)"
 category = "material"
 storage = {
 "brick": [30, 60, 90],
@@ -17,14 +17,15 @@ storage = {
 "flour": [30, 60, 90],
 "fruit": [30, 60, 90],
 "grain": [30, 60, 90],
-"iron": [20, 40, 60],
 "meat": [30, 60, 90],
+"ore": [20, 40, 60],
 "plank": [30, 60, 90],
 "smoked": [30, 60, 90],
+"steel": [20, 40, 60],
 "stone": [60, 120, 180],
 "wood": [60, 120, 180]
 }
-tooltip = PackedStringArray("나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 · 식량 재료 30씩", "업그레이드하면 ×2 · ×3", "생선 · 고기 · 과일은 여기서 상함 (식재창고는 안 상함)")
+tooltip = PackedStringArray("상한 + 나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30", "업그레이드하면 ×2 · ×3", "어디에 지어도 같음")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
