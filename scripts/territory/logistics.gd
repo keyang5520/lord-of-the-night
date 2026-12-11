@@ -367,6 +367,9 @@ func action(a: Dictionary) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var task: Dictionary = a.task
 	match String(task.get("type", "")):
+		"supervise":  # 감독 동료 (C-052): 건물 앞에서 망치질 몸짓
+			var sb: Dictionary = t.by_uid(int(a.home))
+			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "at": t.center_of(sb)}
 		"build":
 			var b: Dictionary = t.by_uid(int(task.uid))
 			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
@@ -392,6 +395,10 @@ func _sync_agents() -> void:
 			continue
 		if int(p.work) != 0:
 			want["p:%d" % p.id] = [p, int(p.work)]
+	for unit_id: String in t.companions:  # 감독하는 동료 (C-052 ⑥): 성에서 걸어가 그 건물 앞에 붙어 있음
+		var sb: Dictionary = t.assigned_building(unit_id)
+		if not evening and not sb.is_empty() and sb.days_left == 0:
+			want["c:" + unit_id] = [t.companions[unit_id], int(sb.uid)]
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
 		if a.task.get("type", "") == "eat" and want.has(key):
@@ -403,25 +410,25 @@ func _sync_agents() -> void:
 			continue
 		var who: Dictionary = want[key][0]
 		var start: Vector2i = door(CASTLE)
-		if int(who.get("home", 0)) != 0:
+		if key.begins_with("p:") and int(who.get("home", 0)) != 0:
 			start = door(int(who.home))
-		agents[key] = {"key": key, "kind": "seat", "who": who, "home": want[key][1], "cell": start, "path": [] as Array[Vector2i],
-			"step": 0.0, "step_cost": 0.0, "task": {}, "work": 0.0, "wait": 0, "eff": _eff(who)}
+		agents[key] = {"key": key, "kind": "seat" if key.begins_with("p:") else "super", "who": who, "home": want[key][1], "cell": start, "path": [] as Array[Vector2i],
+			"step": 0.0, "step_cost": 0.0, "task": {}, "work": 0.0, "wait": 0, "eff": _eff(key, who)}
 
 
-func _eff(who: Dictionary) -> float:
-	return maxf(_terr().book.efficiency(who), 0.1)
+func _eff(key: String, who: Dictionary) -> float:
+	return maxf(_terr().book.efficiency(who), 0.1) if key.begins_with("p:") else 1.0
 
 
-## 솜씨 ★ 속도 배수 (residents.md 7장)
+## 솜씨 ★ 속도 배수 (영지민만, residents.md 7장)
 func _star(a: Dictionary, skill: String) -> float:
-	return _terr().book.star_speed(a.who, skill)
+	return _terr().book.star_speed(a.who, skill) if String(a.key).begins_with("p:") else 1.0
 
 
 ## 한 시간마다 개인 효율 다시 (기분 · 빈혈 · 피로가 바뀜)
 func refresh_eff() -> void:
 	for a: Dictionary in agents.values():
-		a.eff = _eff(a.who)
+		a.eff = _eff(a.key, a.who)
 
 
 ## 1분
@@ -438,7 +445,17 @@ func tick() -> void:
 		if a.task.get("type", "") == "eat":
 			_do_eat(a)
 			continue
-		_seat(a)
+		if a.kind == "super":
+			_supervise(a)
+		else:
+			_seat(a)
+
+
+## 감독 동료 (C-052 ⑥): 건물 문 앞까지 걸어가서 감독 (효과는 TerritoryLogic.efficiency · special)
+func _supervise(a: Dictionary) -> void:
+	if a.task.is_empty():
+		if _go(a, door(int(a.home))):
+			a.task = {"type": "supervise"}
 
 
 func _clear_task(a: Dictionary) -> void:
@@ -565,7 +582,8 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 		n = mini(_rules().bakery_bread, room_for(b))
 		t.kitchen.add_dish(int(b.uid), "bakery_bread", n)
 	else:
-		n = produce(res, 1)
+		var times: int = _rules().supervise_meat if b.id == "hunting_lodge" and t.special(b, "hunter") else 1  # 리라 감독: 고기 ×2 (C-052)
+		n = produce(res, times * int(_rules().produce_amount.get(b.id, 1)))
 	if n <= 0:
 		return
 	var key: String = "b:%d:%s:" % [b.uid, phase]
@@ -675,7 +693,8 @@ func _cook(a: Dictionary, b: Dictionary) -> void:
 	if rec.is_empty():
 		return
 	k.use_inputs(rec)
-	b.cooking = {"dish": rec.id, "left": float(rec.minutes) / maxf(t.efficiency(b), 0.01)}
+	var marta: float = _rules().supervise_cook if t.special(b, "cook") else 1.0  # 마르타 감독: 조리 ×2 (C-052)
+	b.cooking = {"dish": rec.id, "left": float(rec.minutes) / maxf(t.efficiency(b) * marta, 0.01)}
 
 
 # ── 하루 끝 · 저장 ────────────────────────────────────

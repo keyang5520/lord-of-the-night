@@ -35,6 +35,8 @@ var day: int = 1
 var moon: String = ""
 ## 보름 보스를 놓을 밤인가 (RunPlan.boss_nights)
 var boss_night: bool = false
+## 이 밤의 보스 무리 (C-058, RunPlan.boss_groups): {group, level, site}. 비면 지도의 첫 보스
+var boss_override: Dictionary = {}
 ## 밤이 시작한 시각 (0시부터 분): 보통 18:00, 보름 16:00, 그믐 20:00, 첫 밤 22:00. 06:00이 새벽
 var start_clock: int = 18 * 60
 ## 밤 시작부터 흐른 분 · 새벽(06:00)까지의 길이
@@ -88,6 +90,10 @@ var witch: WitchLogic = null
 ## 영지 단계 1~3 (C-050): 글 이벤트의 단계별 값 "15/25/40" 중 고름
 var stage: int = 1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+## 리라가 사냥막을 감독하면 1 (보통 밤 전투 핀 +1, C-052)
+var extra_battle_pins: int = 0
 
 
 func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_moon: String = "", p_start_clock: int = -1) -> void:
@@ -344,8 +350,9 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		return
 	var kinds: Array[String] = []
 	var battle_count: int = 0
-	if boss_night and not map.bosses.is_empty() and site_open(String(map.bosses[0].site)):
-		var boss: Dictionary = map.bosses[0]
+	var boss_entry: Dictionary = boss_override if not boss_override.is_empty() else (map.bosses[0] if not map.bosses.is_empty() else {})
+	if boss_night and not boss_entry.is_empty() and site_open(String(boss_entry.site)):
+		var boss: Dictionary = boss_entry
 		var pin: Dictionary = _make_pin("boss", boss.site, events)
 		pin.battles = [String(boss.group)]
 		pin.level = int(boss.get("level", pin.level))
@@ -360,7 +367,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		if day >= rules.traveler_from_day and rng.randf() < rules.traveler_chance:
 			kinds.append("traveler")
 		var total: int = rng.randi_range(rules.pins_min, rules.pins_max)
-		battle_count = clampi(total - kinds.size(), 2, 3)
+		battle_count = clampi(total - kinds.size(), 2, 3) + extra_battle_pins
 	# 전투 핀부터 (놓을 자리가 적음): 종류를 고르면 바로 자리까지. 그다음 이벤트 · 채집 · 나그네 · 보물
 	for i in battle_count:
 		var kind: String = _pick_battle_kind()
@@ -1008,7 +1015,7 @@ func _unit_name(unit_id: String) -> String:
 # ── 중단 저장 (field-play.md 8장: 핀 하나를 끝낼 때마다) ──────────
 
 func to_dict() -> Dictionary:
-	return {"map": map.resource_path, "day": day, "moon": moon, "boss_night": boss_night, "start_clock": start_clock,
+	return {"map": map.resource_path, "day": day, "moon": moon, "boss_night": boss_night, "boss_override": boss_override.duplicate(), "start_clock": start_clock,
 		"minutes": minutes, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
 		"recruit_points": recruit_points.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
@@ -1019,6 +1026,7 @@ func to_dict() -> Dictionary:
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	var night := NightMapLogic.new(load(String(d.map)), p_rules, int(d.day), String(d.moon), int(d.start_clock))
 	night.boss_night = bool(d.get("boss_night", false))
+	night.boss_override = d.get("boss_override", {})
 	night.minutes = int(d.minutes)
 	night.site = String(d.site)
 	for at: String in d.pins:  # JSON은 숫자를 실수로 돌려줌 → 정수로

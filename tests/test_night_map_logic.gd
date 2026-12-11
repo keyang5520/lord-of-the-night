@@ -338,7 +338,13 @@ func _test_run() -> void:
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.day == 3 and night.clock_text() == "22:00" and night.pins.size() == 2, "3일 첫 밤: 22:00, 고정 핀 2개")
 	_check(night.party_ids == ["lord", "blacksmith", "cook"], "파티: 영주 + 볼크 + 마르타")
-	_check(run.moon_phase(10) == "full" and run.moon_phase(6) == "" and run.moon_phase(8) == "full" and run.moon_phase(9) == "new", "달: 보스 밤 · 8일 보름 · 9일 그믐")
+	_check(run.moon_phase(7) == "full" and run.moon_phase(6) == "" and run.moon_phase(14) == "full" and run.moon_phase(8) == "new" and run.moon_phase(28) == "full" and run.is_boss_night() == false, "달 7일 (C-058): 7 · 14 · 28일 보름 · 8일 그믐")
+	var bn := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 14, "full")
+	bn.boss_night = true
+	bn.boss_override = run.plan.boss_groups[14]
+	bn.place_pins()
+	_check(bn.pins.has("bandit_camp") and String(bn.pins.bandit_camp.kind) == "boss" and run.plan.boss_nights == PackedInt32Array([7, 14, 21]) and run.plan.forced_hunter_days == PackedInt32Array([28]) and run.plan.night_count() == 26,
+		"C-058: 보스 7 · 14 · 21 (14일은 그 날의 무리), 28일 강제 방어, 밤 3~28일 26번")
 	night.loot = {"blood": 20, "gold": 10, "herb": 4, "residents": 2}
 	night.suspicion = 8
 	night.notes = ["세바스: 어젯밤 여행자 한 분이 길을 잃으셨다고 합니다."]

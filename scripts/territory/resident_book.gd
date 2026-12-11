@@ -3,7 +3,7 @@ extends RefCounted
 ## 영지민 한 명씩 (residents.md) + 구울 (thralls.md 4장). TerritoryLogic이 들고 있고, 화면을 모른다.
 ##
 ## 영지민 = 사전 하나: {id, name, race, age, origin, home(건물 uid, 0 = 성), home_pref(직접 고른 집: 0 자동 · 주거지 uid · -1 성),
-##   job_pref(고른 일: "build" 건축 · "gather" 채집 · "food" 식량 · "cook" 요리 · "tax" 세금 · "owner" 주인 · "" 일 없음), work_pref(앉을 칸 건물 uid, 0 = 칸 없이),
+##   job_pref(앉은 칸의 일 = 건물이 정함 (C-052): "build" 목수 · "gather" 채집 · "food" 식량 · "cook" 요리 · "tax" 세금 · "owner" 주인 · "" 노는 영지민), work_pref(앉을 칸 건물 uid),
 ##   job(오늘 실제로 하는 일: job_pref 또는 "idle"), work(앉은 칸 건물 uid), gender("m"·"f"), satiety, fatigue(피로도 0~100, 높을수록 나쁨), down(쓰러져 자는 중), late_day(그날 오전 일 못 함), blood_vol, health, fear, loyalty, memories: [{key, text, value, days}],
 ##   traits: [2], skills: {솜씨 id: 별}, family/friends/rivals: [id], taste, donate(""·"exclude"·"priority"), donations,
 ##   donated_today, low_days, log: [문장], petition_day, rest_until, ghoul_candidate}
@@ -13,10 +13,10 @@ const TABLE_PATH: String = "res://data/territory/residents.tres"
 const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "hunt", "farm", "int", "build"]
 ## 일 (residents.md 7-1, C-020 · C-059): 모두 건물 칸에 앉아서 함 (건축 = 목수 작업장 칸). "" = 일 없음 (쉬는 중)
 const JOBS: Array[String] = ["build", "gather", "food", "cook", "tax", "owner"]
-const JOB_TEXT: Dictionary = {"build": "건축", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "일 없음"}
+const JOB_TEXT: Dictionary = {"build": "목수", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "노는 중"}
 ## 건물 하나를 맡는 일 (칸 1, 비면 그 건물이 멈춤): 요리 = 식당 · 세금 = 징세소 · 주인 = 나머지 (BuildingData.OWNER_JOB)
 const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
-const IDLE_TEXT: Dictionary = {"rest": "쉬는 중", "none": "일 없음", "no_seat": "칸 없음"}
+const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (칸이 아직 짓는 중)"}
 ## 성별 (residents.md 3장, C-020)
 const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
@@ -313,8 +313,8 @@ func place_text(uid: int) -> String:
 	return " · ".join(parts) if not parts.is_empty() else "특별한 것 없음"
 
 
-## 일을 못 하는 사람 (피로 80↑ · 쓰러짐 · 심한 빈혈 · 쉬기 근무)은 쉬는 중. 칸이 꽉 찼거나 짓는 중이면 그 칸엔 못 앉음 (id 순).
-## 일은 모두 건물 칸에서 (C-059: 칸 없는 채집 · 식량 · 건축은 없음). 앉을 칸이 없으면 쉬는 중 (「칸 없음」)
+## 일 정하기 (residents.md 7-1, C-052): 자동 배정 없음. 일 = 앉은 건물 칸 (work_pref), 일(job_pref)은 그 건물이 정함.
+## 일을 못 하는 사람 (피로 80↑ · 쓰러짐 · 심한 빈혈 · 쉬기 근무)은 휴식. 칸이 꽉 찼거나 짓는 중이면 그 칸엔 못 앉음 (id 순) → 노는 영지민
 func assign_jobs() -> void:
 	var t: TerritoryLogic = _terr()
 	var taken: Dictionary = {}
@@ -356,13 +356,13 @@ func can_work_today(p: Dictionary) -> bool:
 ## 일 정하기 (면접 · 상태창 · 영지민 목록 · 건물 칸 「+」): kind = JOBS 중 하나 또는 "" (일 없음), uid = 앉을 칸.
 ## 칸이 꽉 찼거나 그 일 칸이 없는 건물이면 false. 칸 없이 고른 일(uid 0)은 칸이 생길 때까지 「칸 없음」
 func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
-	if kind != "" and not JOBS.has(kind):
-		return false
-	if kind == "build" and uid == 0:  # 건축만 고르면 빈 목수 작업장 칸으로 (C-059: 목수는 칸에 앉아야 일함)
+	if kind == "build" and uid == 0:  # 목수만 고르면 빈 목수 작업장 칸으로 (C-059: 목수는 칸에 앉아야 일함)
 		for shop in _terr().buildings:
 			if shop.id == "carpenter" and free_seats(shop) > 0:
 				uid = int(shop.uid)
 				break
+	if kind != "" and (not JOBS.has(kind) or uid == 0):
+		return false
 	if uid != 0 and not _terr().by_uid(uid).is_empty():  # 건물 칸의 일로 (식당 = 요리 · 징세소 = 세금 · 목수 작업장 = 건축)
 		var kind_here: String = TerritoryLogic.building_data(_terr().by_uid(uid).id).slot_kind()
 		if kind_here != "":
@@ -380,7 +380,17 @@ func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
 	return true
 
 
-## 이 건물 칸에 보낸 영지민 (지금 앉은 사람 + 보냈지만 아직 짓는 중 · 쉬는 중이라 못 앉은 사람)
+## 이 건물 칸에 앉힘 (일은 건물이 정함, C-052). uid 0 = 칸에서 빼서 노는 영지민으로. 칸이 꽉 찼거나 칸 없는 건물이면 false
+func seat(p: Dictionary, uid: int) -> bool:
+	if uid == 0:
+		return set_job(p, "", 0)
+	var b: Dictionary = _terr().by_uid(uid)
+	if b.is_empty():
+		return false
+	return set_job(p, TerritoryLogic.building_data(b.id).slot_kind(), uid)
+
+
+## 이 건물 칸에 보낸 영지민 (지금 앉은 사람 + 보냈지만 아직 짓는 중 · 휴식이라 못 앉은 사람)
 func sent_to(uid: int) -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return int(p.get("work_pref", 0)) == uid and String(p.get("job_pref", "")) != "")
 
@@ -425,7 +435,7 @@ func seat_best(b: Dictionary) -> bool:
 	return set_job(pool[0], kind, b.uid)
 
 
-## 칸 「−」: 마지막에 보낸 사람을 칸에서 뺌 (일 없음). 뺀 사람 ({} = 없음)
+## 칸 「−」: 마지막에 보낸 사람을 칸에서 빼 노는 영지민으로. 뺀 사람 ({} = 없음)
 func unseat_last(uid: int) -> Dictionary:
 	var sent: Array[Dictionary] = sent_to(uid)
 	if sent.is_empty():
@@ -464,7 +474,7 @@ func idle_reason(p: Dictionary) -> String:
 	return "no_seat"
 
 
-## 이 건물 칸에 앉아 일하는 영지민 (채집 · 식량 · 주인 · 목수). phase "" 전부 · "day" 낮에 일하는 · "night" 밤에 일하는 (residents.md 7-4)
+## 이 건물 칸에 앉아 일하는 영지민. phase "" 전부 · "day" 낮에 일하는 · "night" 밤에 일하는 (residents.md 7-4)
 func seated(uid: int, phase: String = "") -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.job != "idle" and p.work == uid and (phase == "" or works_in(p, phase)))
 
@@ -773,14 +783,14 @@ func activity(p: Dictionary) -> String:
 			return "일하는 중 (건축: 목수 작업장 → 현장)"
 		"gather", "food", "cook", "tax", "owner":
 			return "일하는 중 (%s: %s)" % [JOB_TEXT[p.job], TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name]
-	return IDLE_TEXT.get(idle_reason(p), "쉬는 중") + ("" if p.blood_vol > _rules().severe_anemia_threshold else " (심한 빈혈)")
+	return IDLE_TEXT.get(idle_reason(p), "노는 중") + ("" if p.blood_vol > _rules().severe_anemia_threshold else " (심한 빈혈)")
 
 
-## 일 이름 (상태창 · 목록 · 칸 툴팁): "건축" · "채집 (벌목장)" · "주인 (식당)" · "쉬는 중" · "칸 없음 (주인)"
+## 일 이름 (상태창 · 목록 · 칸 툴팁): "목수 (목수 작업장)" · "채집 (벌목장)" · "요리 (식당)" · "노는 중" · "휴식 (…)"
 func job_text(p: Dictionary) -> String:
 	if p.job == "idle":
 		var reason: String = idle_reason(p)
-		return IDLE_TEXT.get(reason, "쉬는 중") + (" (%s)" % JOB_TEXT[p.job_pref] if reason == "no_seat" else "")
+		return String(IDLE_TEXT.get(reason, "노는 중"))
 	if p.work != 0:
 		return "%s (%s)" % [JOB_TEXT[p.job], TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name]
 	return String(JOB_TEXT[p.job])
@@ -1055,15 +1065,19 @@ func upgrade_old_job(p: Dictionary) -> void:
 	var pref: String = String(p.get("job_pref", ""))
 	var job: String = String(p.get("job", "idle"))
 	if pref == "owner" and int(p.get("work_pref", 0)) != 0:  # 2026-12-09: 식당 주인 → 요리 · 징세소 주인 → 세금
-		var seat: Dictionary = _terr().by_uid(int(p.work_pref))
-		if not seat.is_empty():
-			p.job_pref = TerritoryLogic.building_data(seat.id).owner_job()
+		var seat_b: Dictionary = _terr().by_uid(int(p.work_pref))
+		if not seat_b.is_empty():
+			p.job_pref = TerritoryLogic.building_data(seat_b.id).owner_job()
 			pref = String(p.job_pref)
 			if job == "owner":
 				p.job = pref
 				job = pref
 	if JOBS.has(pref) or (pref == "" and p.has("job") and not ["worker", "hand"].has(job)):
 		if not JOBS.has(job):
+			p.job = "idle"
+		if int(p.get("work_pref", 0)) == 0 or _terr().by_uid(int(p.work_pref)).is_empty():  # C-052: 칸 없는 건축 · 채집 · 식량 → 노는 영지민
+			p.job_pref = ""
+			p.work_pref = 0
 			p.job = "idle"
 		return
 	var t: TerritoryLogic = _terr()
@@ -1085,8 +1099,8 @@ func upgrade_old_job(p: Dictionary) -> void:
 				p.job_pref = kind_of.call(p.work_pref)
 			else:
 				p.job_pref = "build"
-	if String(p.job_pref) == "":
-		p.work_pref = 0
+	if int(p.get("work_pref", 0)) == 0:  # C-052: 칸 없는 일은 없음 → 노는 영지민
+		p.job_pref = ""
 	p.job = "idle"
 
 

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_0yubx"]
+
+[resource]
+script = ExtResource("1_0yubx")
+id = "forager_hut"
+display_name = "채집꾼 오두막"
+size = Vector2i(2, 2)
+cost_wood = 6
+effect_text = "과일 3 / 20분 → 바로 자원 (C-059: 반경 · 덤불 없음)"
+proto = true
+category = "food"
+slots_gather = 2
+worker = "채집꾼"
+tooltip = PackedStringArray("채집 칸 2명: 20분 → 과일 3", "과일이 상한이면 쉼")
+night_bonuses = PackedStringArray()

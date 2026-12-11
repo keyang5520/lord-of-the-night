@@ -13,7 +13,7 @@ const TABS: Array[Array] = [
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
-	["food", "먹거리", ["canteen", "farm", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
+	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
@@ -129,7 +129,7 @@ const DOCK_TOOLS: Array[Array] = [
 	["select", "pointer", "선택", "건물 · 영지민 · 영주 집 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 	["build", "hammer", "건설", "건설 (1): 집 · 먹거리 · 재료 · 마을 건물 카드"],
 	["demolish", "bulldozer", "철거", "철거: 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 뒤진 보상, 바로 빈 땅. 건물 → 비용 50% (덜 지은 현장은 전부) 돌려받음"],
-	["road", "route", "도로", "도로 (무료 · 바로): 지도를 끌면 가로 · 세로로 곧게 깔림, 빈 땅만. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움. 모양만 (걷는 속도는 그대로)"],
+	["road", "route", "도로", "도로 (무료 · 바로): 지도를 끌면 가로 · 세로로 곧게 깔림, 빈 땅만. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움. 도로 위 걷기 ×1.5, 건물은 영주 집에서 이어진 도로 옆에만"],
 ]
 const DOCK_SIZE: float = 44.0
 const DOCK_BIG: float = 58.0

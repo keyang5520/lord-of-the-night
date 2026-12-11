@@ -296,9 +296,8 @@ func _run() -> void:
 	if free_chip != null:
 		await _click(_rect(free_chip).get_center())
 		await process_frame
-		_check(scene._side_view == "residents" and scene._resident_filter == "free", "쉬는 중 칸 클릭 → 쉬는 영지민만")
+		_check(scene._side_view == "residents" and scene._resident_filter == "free", "노는 영지민 칸 클릭 → 노는 영지민만")
 		await _key(KEY_ESCAPE)
-	scene._t.book.set_job(scene._t.book.people[0], "build")
 	scene._refresh()
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
 	print("[카메라]")
@@ -360,6 +359,8 @@ func _run() -> void:
 	await _press(house_button)
 	_check(scene._mode == 1 and scene._build_id == "house" and tabs.build_panel.visible, "「오두막」 → 짓기 모드 (카드 창은 열린 채)")
 	tabs.toggle("")  # 아래 칸 클릭이 패널에 안 가리게
+	_check(scene._t.is_road(_o + Vector2i(11, 8)), "새 게임: 영주 집 둘레 도로 (C-052)")
+	_road(scene._t, Vector2i(12, 8), Vector2i(13, 8))  # 도로에 이어진 칸에만 건설 (C-052)
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(scene._t.buildings.size() == 2 and built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("재료 10개") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-009: %s)" % scene._prompt.text)
@@ -369,9 +370,9 @@ func _run() -> void:
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
 	for p in scene._t.book.people:
 		p.home = 0
-	scene._minute += 180  # 낮 시계 3시간: 건축 영지민이 성에서 재료를 날라 옴
+	scene._minute += 180  # 낮 시계 3시간: 노는 영지민 (목수가 없음)이 성에서 재료를 날라 옴 (C-052)
 	scene._run_hours()
-	_check(built.days_left == 0, "3시간 뒤: 건축 영지민이 재료 10개를 다 날라 오두막 완공")
+	_check(built.days_left == 0, "3시간 뒤: 노는 영지민이 재료 10개를 다 날라 오두막 완공")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
@@ -417,27 +418,23 @@ func _run() -> void:
 	# C-022: 뱀파이어 건물 없음 → 짓기 목록에 관 안치소 · 혈창고가 없음
 	_check(not TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id in ["coffin_crypt", "blood_vault", "bat_roost"]), "짓기 목록에 뱀파이어 건물 · 혈창고 없음 (C-022)")
 
-	# 채집 구역: 도구 「채집」 → 숲 칸 클릭 (선택 창은 닫고: 오른쪽 창 밑 칸은 안 눌림)
+	# C-052: 채집 구역 도구 없음 · 명단 줄 「일터」 고르기 (맨 위 「노는 중」 + 칸 있는 건물)
 	await _key(KEY_ESCAPE)
-	tabs.open("build")
+	_check(not hud._tool_buttons.has("gather"), "채집 구역 도구 없음 (C-052: 채집꾼 오두막 · 벌목 표시로)")
+	var worker: Dictionary = scene._t.book.people[0]
+	scene._open_residents("")
+	scene._refresh()
 	await process_frame
-	var gather_button: Button = hud._tool_buttons.gather
-	await _click(gather_button.global_position + gather_button.size / 2.0)
-	var forest := Vector2i(-1, -1)
-	for y in range(2, 18):  # C-025: 영주 집 둘레 14칸엔 숲이 없음 → 빈 땅 한 칸에 숲을 심어 둠
-		for x in range(2, 18):
-			if forest.x < 0 and scene._t.ground(_o + Vector2i(x, y)) == "." and scene._t.building_at(_o + Vector2i(x, y)).is_empty():
-				forest = Vector2i(x, y)
-	_plant(scene._t, [_o + forest])
-	await _click(_cell(grid, (Vector2(forest) + Vector2(0.5, 0.5))))
-	_check(scene._t.gather_zones.size() == 1, "「채집 구역」 → 숲 클릭 → 채집 구역 1곳")
-	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
+	var place_pick: OptionButton = scene._side.find_child("RowJob_%d" % int(worker.id), true, false) as OptionButton
+	_check(place_pick != null and place_pick.get_item_text(0) == "노는 중" and place_pick.item_count >= 1, "명단 줄 [일터 ▾]: 맨 위 「노는 중」 (%s)" % (place_pick.get_item_text(0) if place_pick != null else "없음"))
+	await _key(KEY_ESCAPE)
 
 	# 업그레이드 버튼: 사냥막을 지어 완공시킨 뒤 선택
 	scene._t.gold += 100
 	scene._t.wood += 100
 	scene._t.plank += 20  # 업그레이드는 판자 (C-021)
 	scene._t.stone += 100
+	_road(scene._t, Vector2i(12, 11), Vector2i(15, 11))  # 영주 집 둘레 도로 (11, 11)에서 창고 아래로 사냥막 옆까지
 	scene._t.place("hunting_lodge", _o + Vector2i(16, 10))
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}
@@ -616,6 +613,11 @@ func _run() -> void:
 
 
 ## 버튼을 실제로 클릭 (스크롤 안에 있으면 먼저 보이게 굴림)
+## 영주 집 도로망에서 이어 까는 도로 (지도 기준 칸, C-052)
+func _road(t: TerritoryLogic, from: Vector2i, to: Vector2i) -> void:
+	t.lay_roads(TerritoryLogic.road_line(_o + from, _o + to))
+
+
 func _press(button: Button) -> void:
 	var node: Node = button.get_parent()
 	while node != null and not node is ScrollContainer:
@@ -890,7 +892,7 @@ func _test_fell(scene: Control) -> void:
 	var b: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5))
 	await _drag(a, b, MOUSE_BUTTON_LEFT)
 	var keys: Array = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].map(func(d: Vector2i) -> String: return "%d,%d" % [corner.x + d.x, corner.y + d.y])
-	_check(keys.all(func(k: String) -> bool: return t.clear_orders.has(k)) and t.clear_orders.size() >= before + 4 and scene._prompt.text.begins_with("벌목 주문"),
+	_check(keys.all(func(k: String) -> bool: return t.clear_orders.has(k)) and t.clear_orders.size() >= before + 4 and scene._prompt.text.begins_with("벌목 표시"),
 		"드래그 → 네모 안 숲 4칸 주문 (%s)" % scene._prompt.text)
 	_check(scene._box_from.x < 0, "떼면 네모 끝")
 	await _drag(a, b, MOUSE_BUTTON_LEFT)

@@ -464,12 +464,12 @@ func is_market_day() -> bool:
 	return _rules().market_days.has(_terr().day)
 
 
-## 흥정 배율: 핀치가 영지에 있으면 −15%, 영지 공포 60↑ −20%
+## 흥정 배율: 핀치가 징세소를 감독하면 −20% (C-052), 영지 공포 60↑ −20%
 func price_mult() -> float:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var mult: float = 1.0
-	if t.companions.has("tax_officer"):
+	if t.special_on("tax_office", "tax_officer"):
 		mult *= 1.0 - r.haggle_finch
 	if t.fear >= r.haggle_fear_threshold:
 		mult *= 1.0 - r.haggle_fear

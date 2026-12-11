@@ -50,7 +50,7 @@ extends Resource
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""
-## 칸 (residents.md 7-1, C-020 · C-059): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 광산 …) · 식량 (농장 · 낚시터 · 사냥막 · 빵집 …) · 목수 (목수 작업장)
+## 칸 (residents.md 7-1, C-020 · C-059): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 광산 · 채집꾼 오두막 …) · 식량 (농장 · 낚시터 · 사냥막 · 빵집 …) · 목수 (목수 작업장)
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0

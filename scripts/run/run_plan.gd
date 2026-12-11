@@ -29,6 +29,8 @@ extends Resource
 @export var night_encounters: PackedStringArray = []
 ## 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
 @export var boss_nights: PackedInt32Array = []
+## 보스 밤마다 보스 무리 (C-058): 날 → {group, level, site}. 없으면 지도의 첫 보스
+@export var boss_groups: Dictionary = {}
 ## 의심과 상관없이 사냥꾼이 오는 날 (줄거리 강제 사냥꾼의 밤, C-050 — 가장 센 판). 스토리 날짜가 정해지면 숫자만 바꿈
 @export var forced_hunter_days: PackedInt32Array = [25]
 ## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
@@ -61,8 +63,10 @@ extends Resource
 @export var edict_blood_step: int = 50
 @export var edict_gold_step: int = 100
 @export var edict_gold_max: int = 10
-## 밤의 전리품 종류별 확률 (C-055): 칙령 · 포고 · 설계도 · 칙령 다듬기 · 찾아온 사람. 설계도 · 찾아온 사람은 C-054 전엔 0
-@export var spoils_weights: Dictionary = {"edict": 55, "decree": 20, "blueprint": 0, "refine": 10, "visitor": 0}
+## 밤의 전리품 종류별 확률 (C-059): 칙령 50 · 장신구 5 · 포고 20 · 설계도 10 · 칙령 다듬기 10 · 찾아온 사람 5.
+## 아직 없는 종류(spoils_ready에 없는 것)의 몫은 칙령으로
+@export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}
+@export var spoils_ready: PackedStringArray = PackedStringArray(["edict", "decree", "refine"])
 ## 포고 (한 번 쓰는 즉시 효과, 서랍 차지): id → {name, text, mood · wood · stone · plank · brick · suspicion · night_minutes}
 @export var decrees: Dictionary = {
 	"festival": {"name": "축제 선포", "text": "영지민 기분 +15", "mood": 15},

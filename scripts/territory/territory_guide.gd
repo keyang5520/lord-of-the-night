@@ -92,8 +92,6 @@ func holds_clock() -> bool:
 	match String(step.id):
 		"h_site", "h_place":
 			return false
-		"h_builder":  # 명단을 여는 동안 · 일을 고르는 동안은 멈춤
-			return true
 		"h_owner":
 			return _canteen_ready()
 		"h_canteen":
@@ -175,8 +173,6 @@ func _second_look(id: String) -> bool:
 	match id:
 		"h_decide":  # 1일 떠돌이 카드
 			return find_target("WandererCards") != null
-		"h_builder":
-			return scene._side_view == "residents"
 		"h_owner":
 			return not _canteen().is_empty() and not _canteen_ready()
 	return false
@@ -194,17 +190,6 @@ func _on_new_step(id: String) -> void:
 		scene._tabs.toggle("")
 	if scene._selection_open():
 		scene._close_selection()
-
-
-## 일 정하기: 명단에서 일이 없는 영지민 중 화면 맨 위 줄의 [일 ▾]
-func _idle_row() -> Rect2:
-	var best: Rect2 = Rect2()
-	for p in _t.book.people:
-		if String(p.job_pref) == "":
-			var r: Rect2 = _node_rect("RowJob_%d" % int(p.id))
-			if r.size != Vector2.ZERO and (best.size == Vector2.ZERO or r.position.y < best.position.y):
-				best = r
-	return best if best.size != Vector2.ZERO else _node_rect("RowJob_*")
 
 
 func _hide_all() -> void:
@@ -264,8 +249,6 @@ func _done(id: String) -> bool:
 			return _decided()
 		"h_place":
 			return not _t.only_start_village()
-		"h_builder":  # 2026-12-09: 처음엔 다 일 없음 → 건축을 한 명이라도
-			return _t.book.people.any(func(p: Dictionary) -> bool: return p.job_pref == "build") or _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0)
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
 		"h_house":  # 2026-12-09: 첫 움막 뒤 하나 더 (주문만 해도) — 떠돌이 셋은 집 2채
@@ -304,6 +287,8 @@ func _when(id: String) -> bool:
 			return _t.day == 1 and _t.minute >= 180
 		"s_fell":
 			return _t.wood < 10
+		"s_forage":
+			return _t.day >= 1 and not _t.ripe_bushes().is_empty()
 		"s_idle":
 			return _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle")
 		"s_bed":  # 1일 18:00: 근무 시간 −/+ 를 가리킴
@@ -334,10 +319,6 @@ func _target_rect(id: String) -> Rect2:
 			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
 		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음, 놓쳤으면 건설 탭 → 움막
 			return Rect2() if scene._mode == scene.Mode.BUILD else _build_path("house", "hovel")
-		"h_builder":  # 👥 명단 → 첫 영지민 줄의 [일 ▾]
-			if scene._side_view != "residents":
-				return _node_rect("PeopleButton")
-			return _idle_row()
 		"h_site":
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:
