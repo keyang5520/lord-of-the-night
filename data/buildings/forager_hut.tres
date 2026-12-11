@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_0yubx"]
+
+[resource]
+script = ExtResource("1_0yubx")
+id = "forager_hut"
+display_name = "채집꾼 오두막"
+size = Vector2i(2, 2)
+cost_wood = 6
+effect_text = "반경 10칸 안 익은 과일 덤불 · 약초밭 · 버섯을 땀 → 식재창고 (C-052)"
+proto = true
+category = "food"
+slots_gather = 2
+work_radius = 10
+worker = "채집꾼"
+tooltip = PackedStringArray("채집 칸 2명: 반경 10칸 안 과일 · 약초 · 버섯", "딸 것이 없으면 노는 영지민")
+night_bonuses = PackedStringArray()

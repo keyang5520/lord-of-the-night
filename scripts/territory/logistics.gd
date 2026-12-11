@@ -237,6 +237,12 @@ func sites() -> Array[Dictionary]:
 	return list
 
 
+## 목수 (· 돕는 노는 영지민)가 할 일이 있나 (C-052): 잔해 뒤지기 · 공사 · 현장 재료 · 땅의 더미
+func has_build_work() -> bool:
+	var t: TerritoryLogic = _terr()
+	return not t.search_orders.is_empty() or not sites().is_empty() or not piles.is_empty() or t.buildings.any(func(b: Dictionary) -> bool: return t.is_build_site(b))
+
+
 ## 현장이 있는 건물 uid (대장간 주문은 대장간)
 func site_uid(site: Dictionary) -> int:
 	if site.has("pos"):
@@ -506,6 +512,11 @@ func action(a: Dictionary) -> Dictionary:
 			return {"act": act, "at": Vector2(cell) + Vector2(0.5, 0.5)}
 		"pick":
 			return {"act": "pick", "at": Vector2(TerritoryLogic.cell_of(task.cell)) + Vector2(0.5, 0.5)}
+		"supervise":  # 감독 동료 (C-052): 건물 앞에서 망치질 몸짓
+			var sb: Dictionary = t.by_uid(int(a.home))
+			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "at": t.center_of(sb)}
+		"plant":  # 숲지기 묘목 (C-052)
+			return {"act": "dig", "at": Vector2(TerritoryLogic.cell_of(task.cell)) + Vector2(0.5, 0.5)}
 		"build":
 			var b: Dictionary = t.by_uid(int(task.uid))
 			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
@@ -522,23 +533,40 @@ func action(a: Dictionary) -> Dictionary:
 
 # ── 영지민 ──────────────────────────────────────────────
 
-## 지금 일할 영지민·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미)
+## 지금 일할 영지민·구울을 agents에 맞춤 (일자리가 바뀌면 들고 있던 짐은 그 자리에 더미).
+## C-052: 목수 칸 → "build" · 반경 건물 칸 (벌목장 · 채석장 · 채집꾼 · 숲지기) → "range" · 나머지 칸 → "seat".
+## 목수가 없고 짓거나 나를 일이 있으면 노는 영지민 (없으면 쉬는 근무 영지민)이 "build"로 도움
 func _sync_agents() -> void:
 	var t: TerritoryLogic = _terr()
 	var want: Dictionary = {}
 	var evening: bool = t.life != null and t.life.evening()  # 모닥불 시간 (C-031): 일 끝 → 우물 앞
+	var helpers: Array[Dictionary] = []
+	var busy: bool = agents.values().any(func(a: Dictionary) -> bool:  # 돕던 일(짐 · 공사)은 끝까지 (도중에 빼면 짐을 내려놓고 다시 주움)
+		return a.kind == "build" and int(a.home) == 0 and String(a.key).begins_with("p:") and (not a.task.is_empty() or int(a.carry_n) > 0))
+	if not evening and t.book.builders("day").is_empty() and (busy or has_build_work()):
+		helpers = t.book.build_crew("day")
 	for p in t.book.people:
-		if evening or not t.book.works_in(p, "day") or not p.get("on_shift", true):
+		if evening:
 			continue
-		if int(p.work) != 0:
+		if helpers.has(p) and int(p.work) == 0:
+			if t.book.awake(p):
+				want["p:%d" % p.id] = ["build", p, 0]
+			continue
+		if not t.book.works_in(p, "day") or not p.get("on_shift", true) or int(p.work) == 0:
+			continue
+		if p.job == "build":
+			want["p:%d" % p.id] = ["build", p, int(p.work)]
+		elif TerritoryLogic.building_data(String(t.by_uid(int(p.work)).get("id", "house"))).work_radius > 0:
+			want["p:%d" % p.id] = ["range", p, int(p.work)]
+		else:
 			want["p:%d" % p.id] = ["seat", p, int(p.work)]
-		elif p.job == "build" or p.job == "gather":
-			want["p:%d" % p.id] = [p.job, p, 0]
-		elif p.job == "food":  # 칸 없는 식량 영지민: 과일 덤불 (C-020)
-			want["p:%d" % p.id] = ["forage", p, 0]
 	for g in t.book.ghouls:
 		if g.fed:
 			want["g:%d" % g.id] = ["ghoul", g, 0]
+	for unit_id: String in t.companions:  # 감독하는 동료 (C-052): 성에서 걸어가 그 건물 앞에 붙어 있음
+		var sb: Dictionary = t.assigned_building(unit_id)
+		if not evening and not sb.is_empty() and sb.days_left == 0:
+			want["c:" + unit_id] = ["super", t.companions[unit_id], int(sb.uid)]
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
 		if a.task.get("type", "") == "eat" and want.has(key):
@@ -587,8 +615,17 @@ func tick() -> void:
 			continue
 		if a.kind == "seat":
 			_seat(a)
+		elif a.kind == "super":
+			_supervise(a)
 		else:
 			_worker(a)
+
+
+## 감독 동료 (C-052): 건물 문 앞까지 걸어가서 감독 (효과는 TerritoryLogic.efficiency · special)
+func _supervise(a: Dictionary) -> void:
+	if a.task.is_empty():
+		if _go(a, door(int(a.home))):
+			a.task = {"type": "supervise"}
 
 
 func _clear_task(a: Dictionary) -> void:
@@ -724,6 +761,8 @@ func _worker(a: Dictionary) -> void:
 			_do_mine(a)
 		"pick":
 			_do_pick(a)
+		"plant":
+			_do_plant(a)
 		_:
 			if _hungry(a) and _start_eat(a):
 				return
@@ -732,21 +771,131 @@ func _worker(a: Dictionary) -> void:
 				return
 			if not _pick_work(a):
 				a.wait = IDLE_RETRY
-				if a.cell != door(CASTLE):
-					_go(a, door(CASTLE))
+				var rest_at: int = int(a.home) if a.kind == "range" else CASTLE  # 반경 건물 칸: 할 일이 없으면 그 건물 문 앞
+				if a.cell != door(rest_at):
+					_go(a, door(rest_at))
 
 
 ## 일거리 고르기 (logistics.md 3-1 · 3-1-1).
-## 건축: 잔해 뒤지기 · 공사 → 현장 재료 배달 → 더미 (식량 먼저) → 다른 현장 돕기.
-## 채집 (칸 없음): 개간 · 채집 구역 캐기 → 땅의 재료 더미 (식량 빼고). 구울: 건축 + 채집 다
+## 목수 (· 돕는 노는 영지민): 잔해 뒤지기 · 공사 → 현장 재료 배달 → 더미 (식량 먼저) → 다른 현장 돕기.
+## 반경 건물 칸 (C-052): 반경 안 자기 더미 먼저 → 벌목장 표시한 숲 · 채석장 표시한 바위 · 채집꾼 덤불 · 약초 · 버섯 · 숲지기 묘목. 구울: 건축 + 개간
 func _pick_work(a: Dictionary) -> bool:
-	if a.kind == "gather":
-		return _pick_haul(a, false) or _pick_mine(a)  # 캔 더미는 자기가 먼저 나름 (logistics.md 3-1-1)
-	if a.kind == "forage":
-		return _pick_haul(a, true, true) or _pick_bush(a)
+	if a.kind == "range":
+		return _pick_range(a)
 	if a.kind == "build":
 		return _pick_build(a) or _pick_haul(a, true) or _pick_help(a)
 	return _pick_build(a) or _pick_haul(a, true) or _pick_mine(a) or _pick_help(a)
+
+
+## 반경 건물 칸 영지민의 일거리 (C-052). 없으면 false → 건물 문 앞에서 놂 (노는 영지민으로 셈)
+func _pick_range(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	var b: Dictionary = t.by_uid(int(a.home))
+	if b.is_empty() or b.days_left > 0:
+		return false
+	match String(b.id):
+		"lumber_yard":
+			return _pick_haul(a, false, false, b) or _pick_mine_in(a, b, ["F"], true)
+		"quarry":
+			return _pick_haul(a, false, false, b) or _pick_mine_in(a, b, ["R"], true)
+		"forager_hut":
+			return _pick_haul(a, true, true, b) or _pick_bush(a, b) or _pick_mine_in(a, b, ["H", "M"], false)
+		"forester":
+			return _pick_plant(a, b)
+	return false
+
+
+## 이 칸이 이 건물의 일 반경 안인가 (C-052)
+func in_range(b: Dictionary, cell: Vector2i) -> bool:
+	var t: TerritoryLogic = _terr()
+	return (Vector2(cell) + Vector2(0.5, 0.5)).distance_to(t.center_of(b)) <= float(TerritoryLogic.building_data(b.id).work_radius)
+
+
+## 반경 건물의 지금 할 일 칸 ("x,y"): 벌목장 = 표시한 숲 · 채석장 = 표시한 바위 · 채집꾼 = 익은 덤불 · 약초밭 · 버섯 · 숲지기 = 심을 자리. 가까운 순
+func range_targets(b: Dictionary) -> Array[String]:
+	var t: TerritoryLogic = _terr()
+	var list: Array[String] = []
+	match String(b.id):
+		"lumber_yard", "quarry":
+			var want: String = "F" if b.id == "lumber_yard" else "R"
+			for key in t.clear_orders:
+				var c: Vector2i = TerritoryLogic.cell_of(key)
+				if t.ground(c) == want and in_range(b, c):
+					list.append(key)
+		"forager_hut":
+			for key in t.ripe_bushes():
+				if in_range(b, TerritoryLogic.cell_of(key)):
+					list.append(key)
+			for c in _cells_in_range(b):
+				var key: String = "%d,%d" % [c.x, c.y]
+				if t.ground(c) in ["H", "M"] and int(t.foraged.get(key, -1)) != t.day:  # 칸마다 하루 한 번
+					list.append(key)
+		"forester":
+			for c in _cells_in_range(b):
+				if t.can_plant(c):
+					list.append("%d,%d" % [c.x, c.y])
+	var center: Vector2 = t.center_of(b)
+	list.sort_custom(func(p: String, q: String) -> bool: return Vector2(TerritoryLogic.cell_of(p)).distance_to(center) < Vector2(TerritoryLogic.cell_of(q)).distance_to(center))
+	return list
+
+
+func _cells_in_range(b: Dictionary) -> Array[Vector2i]:
+	var r: int = TerritoryLogic.building_data(b.id).work_radius
+	var center: Vector2i = Vector2i(_terr().center_of(b))
+	var cells: Array[Vector2i] = []
+	for y in range(center.y - r - 1, center.y + r + 2):
+		for x in range(center.x - r - 1, center.x + r + 2):
+			if in_range(b, Vector2i(x, y)):
+				cells.append(Vector2i(x, y))
+	return cells
+
+
+## 반경 안 숲 · 바위 (표시한 것만) / 약초 · 버섯 한 칸 캐기
+func _pick_mine_in(a: Dictionary, b: Dictionary, grounds: Array, ordered: bool) -> bool:
+	var t: TerritoryLogic = _terr()
+	for key in range_targets(b):
+		var cell: Vector2i = TerritoryLogic.cell_of(key)
+		var g: String = t.ground(cell)
+		if not g in grounds or _claimed("mine", "cell", key):
+			continue
+		if _go(a, mine_spot(cell)):
+			a.task = {"type": "mine", "cell": key, "stage": "go", "free": not ordered}
+			a.work = float(_rules().mine_minutes.get(g, 60))
+			return true
+	return false
+
+
+## 숲지기: 반경 안 베어 낸 숲 자리 하나에 묘목 (C-052)
+func _pick_plant(a: Dictionary, b: Dictionary) -> bool:
+	for key in range_targets(b):
+		if _claimed("plant", "cell", key):
+			continue
+		if _go(a, mine_spot(TerritoryLogic.cell_of(key))):
+			a.task = {"type": "plant", "cell": key}
+			a.work = float(_rules().plant_minutes)
+			return true
+	return false
+
+
+func _do_plant(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var cell: Vector2i = TerritoryLogic.cell_of(a.task.cell)
+	if not t.can_plant(cell):
+		_clear_task(a)
+		return
+	a.work -= a.eff * _star(a, "wood")
+	if a.work > 0.0:
+		return
+	t.plant_sapling(cell)
+	_clear_task(a)
+
+
+## 반경 건물 칸 영지민이 지금 일거리가 없나 (C-052: 다 떨어지면 그 일꾼은 노는 영지민). 못 나르는 더미(보관 칸 꽉 참)는 일거리가 아님
+func range_idle(uid: int) -> bool:
+	var b: Dictionary = _terr().by_uid(uid)
+	if b.is_empty() or TerritoryLogic.building_data(b.id).work_radius <= 0:
+		return false
+	return range_targets(b).is_empty() and not piles.any(func(p: Dictionary) -> bool: return in_range(b, p.pos) and _dest_for(p.res, p.pos) >= 0)
 
 
 ## 잔해 뒤지기 · 재료가 다 모인 현장 공사 · 현장 재료 배달
@@ -777,11 +926,12 @@ func _pick_build(a: Dictionary) -> bool:
 	return false
 
 
-## 땅의 더미 나르기 (식량 재료 먼저, 그다음 가까운 것). food = 식량 재료 더미도 나르나 (채집 영지민은 재료만), only_food = 식량 재료만 (과일 따는 식량 영지민)
-func _pick_haul(a: Dictionary, food: bool, only_food: bool = false) -> bool:
+## 땅의 더미 나르기 (식량 재료 먼저, 그다음 가까운 것). food = 식량 재료 더미도 나르나 (벌목 · 채석은 재료만), only_food = 식량 재료만 (채집꾼),
+## near = 이 건물 반경 안 더미만 (반경 건물 칸, C-052)
+func _pick_haul(a: Dictionary, food: bool, only_food: bool = false, near: Dictionary = {}) -> bool:
 	var order: Array[Dictionary] = piles.filter(func(p: Dictionary) -> bool:
 		var edible: bool = Kitchen.is_ingredient(p.res)
-		return (food or not edible) and (not only_food or edible))
+		return (food or not edible) and (not only_food or edible) and (near.is_empty() or in_range(near, p.pos)))
 	order.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
 		var fp: int = 0 if Kitchen.is_ingredient(p.res) else 1
 		var fq: int = 0 if Kitchen.is_ingredient(q.res) else 1
@@ -817,13 +967,13 @@ func _pick_mine(a: Dictionary) -> bool:
 	return false
 
 
-## 다 익은 과일 덤불 하나 따러 감 (C-020)
-func _pick_bush(a: Dictionary) -> bool:
+## 반경 안 다 익은 과일 덤불 하나 따러 감 (C-020 · C-052 채집꾼 오두막)
+func _pick_bush(a: Dictionary, b: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	var best: String = ""
 	var best_d: float = INF
 	for key: String in t.ripe_bushes():
-		if _claimed("pick", "cell", key):
+		if _claimed("pick", "cell", key) or not in_range(b, TerritoryLogic.cell_of(key)):
 			continue
 		var d: float = Vector2(TerritoryLogic.cell_of(key)).distance_to(a.cell)
 		if d < best_d:
@@ -899,15 +1049,12 @@ func _source_for(res: String, from: Vector2i) -> int:
 	return best
 
 
-## 캘 칸 (개간 주문 먼저, 그다음 채집 구역을 정한 순서대로). 지금 캘 게 있는 칸만
+## 벌목 · 채석 표시한 칸 (지금 캘 게 있는 칸만). 벌목장 · 채석장 반경 밖이면 아무도 안 캠 (C-052)
 func mine_targets() -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[String] = []
 	for key in t.clear_orders:
 		if t.ground(TerritoryLogic.cell_of(key)) in ["F", "R"]:
-			list.append(key)
-	for key in t.gather_zones:
-		if not list.has(key) and t.ground(TerritoryLogic.cell_of(key)) in ["F", "R", "H", "M"]:
 			list.append(key)
 	return list
 
@@ -997,7 +1144,7 @@ func _do_mine(a: Dictionary) -> void:
 	var key: String = a.task.cell
 	var cell: Vector2i = TerritoryLogic.cell_of(key)
 	var g: String = t.ground(cell)
-	if not g in ["F", "R", "H", "M"] or not mine_targets().has(key):
+	if not g in ["F", "R", "H", "M"] or (not a.task.get("free", false) and not mine_targets().has(key)):
 		_clear_task(a)
 		return
 	a.work -= a.eff * _star(a, "wood" if g == "F" else "stone")
@@ -1023,6 +1170,8 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 	var spot: Vector2i = cell if g in ["F", "R", "H"] else pile_at
 	for res: String in got:
 		add_pile(spot, res, int(got[res]))
+	if g == "H" or g == "M":
+		t.foraged[key] = t.day
 	if g == "M" and not mushroom_today and t.fear >= r.blood_mushroom_fear:
 		mushroom_today = true
 		t.blood = mini(t.blood + 2, t.blood_cap())
@@ -1034,7 +1183,6 @@ func mine_cell(key: String, pile_at: Vector2i) -> Dictionary:
 		else:
 			t.node_left.erase(key)
 			t.clear_orders.erase(key)
-			t.gather_zones.erase(key)
 			t.cleared[key] = true
 			if t.first_days and t.day == 1 and not t.first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 반짝임 + 세바스 한 줄
 				t.first_clear_done = true
@@ -1187,6 +1335,9 @@ func _seat(a: Dictionary) -> void:
 			if a.work <= 0.0:
 				use_input(b)
 				_produce_one(b, "day")
+				if b.id == "hunting_lodge" and t.special(b, "hunter"):  # 리라 감독: 고기 ×2 (C-052)
+					for i in _rules().supervise_meat - 1:
+						put_output(b, "meat", 1)
 				a.work = produce_minutes(b)
 
 
@@ -1250,7 +1401,8 @@ func _cook(a: Dictionary, b: Dictionary) -> void:
 		return
 	if k.has_inputs(b, rec):
 		k.use_inputs(b, rec)
-		b.cooking = {"dish": rec.id, "left": float(rec.minutes) / maxf(t.efficiency(b), 0.01)}
+		var marta: float = _rules().supervise_cook if t.special(b, "cook") else 1.0  # 마르타 감독: 조리 ×2 (C-052)
+		b.cooking = {"dish": rec.id, "left": float(rec.minutes) / maxf(t.efficiency(b) * marta, 0.01)}
 		return
 	for res: String in rec.input:
 		var lack: int = int(rec.input[res]) - int(b.get("input", {}).get(res, 0))

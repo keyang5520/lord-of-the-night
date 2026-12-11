@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_s8ueb"]
+
+[resource]
+script = ExtResource("1_s8ueb")
+id = "brick_kiln"
+display_name = "벽돌 가마"
+size = Vector2i(2, 2)
+cost_gold = 10
+cost_wood = 10
+effect_text = "돌 2 → 벽돌 1 / 40분 (C-052, 채석장이 하던 가공)"
+proto = true
+category = "material"
+slots_gather = 2
+worker = "벽돌공"
+tooltip = PackedStringArray("칸 2명: 돌 2 → 벽돌 1 / 40분", "창고의 돌을 가져다 씀")
+night_bonuses = PackedStringArray()

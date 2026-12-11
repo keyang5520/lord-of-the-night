@@ -210,6 +210,8 @@ func eat(p: Dictionary, src: Dictionary) -> bool:
 		p.satiety = mini(int(p.satiety) + int(info.satiety), 100)
 		eaten += 1
 		if adult:
+			if t.special(t.by_uid(uid), "cook"):  # 마르타 감독 식당: 먹은 영지민 기분 +3 (C-052)
+				t.book.add_memory_text(p, "marta_meal", "마르타의 손맛", r.supervise_meal_mood, 1)
 			if int(info.get("mood", 0)) != 0:
 				t.book.add_memory_text(p, "dish:" + id, String(info.get("mood_text", info.name)), int(info.mood), 1)
 			_monotony(p, id)

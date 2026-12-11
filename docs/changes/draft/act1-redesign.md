@@ -13,4 +13,5 @@
 3. 장신구 20종 목록 · 현상수배 6명 이름 · 영주 카드 후보 10 정리
 4. 엔딩 장면 다시 쓰기 (토벌대를 막은 뒤) — writer
 5. 모든 수치는 임시 → `C-004` · `balance_report` · `economy_report`
+6. `economy.md` · `tests/economy_report.gd`를 C-052 (일 = 건물 칸 · 반경 채집소 · 제재소) 기준으로 다시 계산 (2026-12-11 ⚠)
 

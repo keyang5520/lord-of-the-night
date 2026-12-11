@@ -480,6 +480,8 @@ func _make_building(row: Dictionary) -> void:
 	building.slots_owner = int(row.get("slots_owner", "0"))
 	building.slots_gather = int(row.get("slots_gather", "0"))
 	building.slots_food = int(row.get("slots_food", "0"))
+	building.slots_build = int(row.get("slots_build", "0"))  # C-052 목수 작업장
+	building.work_radius = int(row.get("work_radius", "0"))  # C-052 채집소 반경
 	building.worker = row.get("worker", "")
 	building.beds = int(row.get("beds", "0"))
 	building.cribs = int(row.get("cribs", "0"))

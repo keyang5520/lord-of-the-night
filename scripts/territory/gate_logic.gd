@@ -229,7 +229,7 @@ static func top_skill(p: Dictionary) -> String:
 	return best
 
 
-## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 건축
+## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 목수. 빈 칸이 없으면 노는 영지민 (C-052)
 func recommended_job(a: Dictionary) -> String:
 	if a.kind == "companion":
 		return ""
@@ -239,9 +239,9 @@ func recommended_job(a: Dictionary) -> String:
 	return job
 
 
-## 이 일에 앉을 빈 칸이 있는 건물 uid (주인은 주인 없는 건물 먼저). 없으면 0 (채집 = 지도에서 캠 · 식량 = 과일 덤불 · 주인 = 칸 없음)
+## 이 일에 앉을 빈 칸이 있는 건물 uid (주인은 주인 없는 건물 먼저). 없으면 0 (노는 영지민, C-052)
 func seat_for(kind: String) -> int:
-	if not ["gather", "food", "cook", "tax", "owner"].has(kind):
+	if not ResidentBook.JOBS.has(kind):
 		return 0
 	var t: TerritoryLogic = _terr()
 	var best: int = 0
@@ -261,7 +261,7 @@ func seat_text(kind: String) -> String:
 	var uid: int = seat_for(kind)
 	if uid != 0:
 		return TerritoryLogic.building_data(_terr().by_uid(uid).id).display_name
-	return {"build": "건설 현장", "gather": "칸 없음 — 지도에서 캠", "food": "칸 없음 — 과일 덤불", "cook": "빈 식당 칸 없음 (쉬는 중)", "tax": "빈 징세소 칸 없음 (쉬는 중)", "owner": "빈 주인 칸 없음 (쉬는 중)"}.get(kind, "")
+	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
 
 
 ## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 아이가 생길 수 있는 방 하나짜리 집에 반대 성별 어른이 혼자 삶
@@ -325,7 +325,7 @@ func accept(index: int, job: String, home_uid: int) -> String:
 	if home_uid != 0 or had_room:  # 빈자리가 있는데 「집 없이」를 골랐으면 그대로 노숙 (집을 지어도 안 옮김, 상태창에서 바꿈)
 		t.book.set_home(p, home_uid)
 	t.book.set_job(p, job, seat_for(job))
-	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), ResidentBook.JOB_TEXT.get(job, job),
+	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), t.book.job_text(p),
 		t.book.place_text_short(p)]
 	for member: Dictionary in a.get("family", []):  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 솜씨대로
 		var q: Dictionary = t.book.add(member)
@@ -333,7 +333,7 @@ func accept(index: int, job: String, home_uid: int) -> String:
 			t.book.set_home(q, int(p.home))
 		var their: String = recommended_job({"kind": "normal", "person": q})
 		t.book.set_job(q, their, seat_for(their))
-		line += " + %s (%s)" % [q.name, ResidentBook.JOB_TEXT.get(their, their)]
+		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
 	if int(a.suspicion) > 0:
 		t.secret.add(int(a.suspicion))
 		line += " 의심 +%d" % int(a.suspicion)

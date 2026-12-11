@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_wum3s"]
+
+[resource]
+script = ExtResource("1_wum3s")
+id = "carpenter"
+display_name = "목수 작업장"
+size = Vector2i(2, 2)
+cost_wood = 8
+effect_text = "목수 칸 2명이 건설 현장을 돌며 재료를 나르고 지음 (C-052). 목수가 없으면 노는 영지민 → 쉬는 영지민이 지음"
+proto = true
+category = "material"
+slots_build = 2
+worker = "목수"
+tooltip = PackedStringArray("목수 칸 2명: 공사 · 현장 재료 나르기 · 잔해 뒤지기", "목수가 없으면 노는 영지민이 대신 지음")
+night_bonuses = PackedStringArray()

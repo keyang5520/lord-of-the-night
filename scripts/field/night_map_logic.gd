@@ -90,6 +90,10 @@ var stage: int = 1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
+## 리라가 사냥막을 감독하면 1 (보통 밤 전투 핀 +1, C-052)
+var extra_battle_pins: int = 0
+
+
 func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_moon: String = "", p_start_clock: int = -1) -> void:
 	map = p_map
 	rules = p_rules if p_rules != null else FieldRules.new()
@@ -360,7 +364,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		if day >= rules.traveler_from_day and rng.randf() < rules.traveler_chance:
 			kinds.append("traveler")
 		var total: int = rng.randi_range(rules.pins_min, rules.pins_max)
-		battle_count = clampi(total - kinds.size(), 2, 3)
+		battle_count = clampi(total - kinds.size(), 2, 3) + extra_battle_pins
 	# 전투 핀부터 (놓을 자리가 적음): 종류를 고르면 바로 자리까지. 그다음 이벤트 · 채집 · 나그네 · 보물
 	for i in battle_count:
 		var kind: String = _pick_battle_kind()

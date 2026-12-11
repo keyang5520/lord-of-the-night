@@ -1165,6 +1165,24 @@ func _test_edicts() -> void:
 		var spoils: Array[Dictionary] = run.make_spoils_offer()
 		all_gold = all_gold and spoils.any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
 	_check(all_gold, "4승 밤은 금색 칙령 1장 보장 (30번)")
+	# C-059: 현상수배 처치 밤 · 초소 장악 밤도 금색 보장, 칙령 약 절반 (없는 종류 몫은 칙령으로)
+	for flag in ["bounty_tonight", "outpost_tonight"]:
+		var gold_ok: bool = true
+		for i in 20:
+			run.edicts.clear()
+			run.edict_offer.clear()
+			run.night_wins = 1
+			run.set(flag, true)
+			run.rng.seed = 300 + i
+			gold_ok = gold_ok and run.make_spoils_offer().any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
+			run.set(flag, false)
+		_check(gold_ok, "%s → 금색 칙령 1장 보장 (C-059)" % flag)
+	var kinds: Dictionary = {}
+	for i in 2000:
+		var k: String = run._pick_spoil_kind([] as Array[String])
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
+	_check(edict_share > 0.6 and edict_share < 0.78 and float(kinds.get("decree", 0)) / 2000.0 > 0.15, "전리품 종류: 칙령 50 + 아직 없는 장신구 · 설계도 · 찾아온 사람 몫 20 → 약 70%%, 포고 약 20%% (%s)" % [kinds])
 	run.night_wins = 0
 	_check(run._picks_for_night(true) == 0 and run._picks_for_night(false) == 0, "이긴 전투 0 → 보상 없음")
 	run.night_wins = 1

@@ -275,9 +275,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
 	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-			["fell", "axe", "벌목", "벌목: 지도를 드래그하면 네모 안의 숲을 채집 영지민이 베어 냄 (숲 60분 → 나무 3, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["mine", "pick", "채석", "채석: 지도를 드래그하면 네모 안의 바위를 채집 영지민이 깸 (바위 90분 → 돌 5 · 철 20%, 땅에 쌓으면 창고로 나름). 주문된 칸만 다시 드래그 = 취소"],
-			["gather", "shovel", "채집", "채집 구역: 숲·바위·약초밭·버섯 동굴을 정하면 칸 없는 채집 영지민이 매일 캐 옴"]]:
+			["fell", "axe", "벌목", "벌목 표시: 지도를 드래그하면 네모 안의 숲에 표시 → 벌목장 반경 안이면 그 칸 영지민이 벰. 표시된 칸만 다시 드래그 = 취소"],
+			["mine", "pick", "채석", "채석 표시: 지도를 드래그하면 네모 안의 바위에 표시 → 채석장 반경 안이면 그 칸 영지민이 캠. 표시된 칸만 다시 드래그 = 취소"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -346,8 +345,9 @@ func _refresh_people() -> void:
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
 	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
-	# 일 4종 + 쉬는 중 = 영지민 수 (residents.md 7-1, C-020). 구울은 따로
+	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸. 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
+	var idle: Array[Dictionary] = _t.idle_people()
 	var eating: int = 0
 	for p in book.people:
 		if _t.logistics.eating(int(p.id)):  # 밥 먹으러 간 사람은 칸에 안 셈 (C-024 정한 것 ①)
@@ -355,9 +355,9 @@ func _refresh_people() -> void:
 			continue
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "건축 %d · 채집 %d · 식량 %d · 주인 %d · 쉬는 중 %d%s%s" % [
-		count.build, count.gather, count.food, count.owner, count.idle, " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "영지민 한 명 = 일 하나 (면접 · 상태창 · 건물 칸 「+」에서 정함, 자동 배정 없음)\n건축: 짓기 · 재료 나르기 (낮에 짓는 사람 %d명)\n채집: 벌목장 · 채석장 칸, 칸이 없으면 벌목 · 채석 · 채집 구역\n식량: 사냥막 · 농장 … 칸 · 주인: 급식소 · 징세소 … (주인이 없으면 멈춤)\n쉬는 중: 일 없음 · 칸 없음 · 지침 · 빈혈\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	_people_rows[2].text = "목수 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
+		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
+	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘, 자동 배정 없음)\n목수: 목수 작업장 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 목수가 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
@@ -468,7 +468,9 @@ func _refresh_time() -> void:
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
 	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish", "road"][scene._mode]
-	for id: String in ["select", "demolish", "fell", "mine", "gather", "road"]:
+	for id: String in ["select", "demolish", "fell", "mine", "road"]:
+		if not _tool_buttons.has(id):
+			continue
 		var button: Button = _tool_buttons[id]
 		button.set_pressed_no_signal(id == mode_tool)
 		button.disabled = scene._day_done and id != "select"
@@ -797,21 +799,12 @@ func _refresh_status() -> void:
 		button.text = "%s %d" % [w.text, w.count]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if w.red else Color(1.0, 0.85, 0.55))
-		button.tooltip_text = {"idle": "일이 없거나 앉을 칸이 없는 영지민 → 누르면 그 사람들 목록 (상태창에서 일 · 칸 고르기)",
+		button.tooltip_text = {"idle": "건물 칸에 앉지 않은 영지민 (반경에 할 일이 떨어진 채집 칸 포함) → 누르면 빈 칸이 있는 건물로 차례로",
+			"no_builder": "짓는 사람이 없음 (목수 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 목수 작업장을 짓거나 칸을 비우기",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
-			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축 영지민이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
+			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (목수가 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene._on_warning.bind(w))
 		line.add_child(button)
-		if w.get("builder_plus", false):
-			var plus := Button.new()
-			plus.text = "건축 1명 더?"
-			plus.focus_mode = Control.FOCUS_NONE
-			plus.add_theme_font_size_override("font_size", 10)
-			plus.tooltip_text = "쉬는 영지민 한 명을 건축으로"
-			plus.pressed.connect(func() -> void:
-				_t.book.add_builder()
-				scene._refresh())
-			line.add_child(plus)
 		_status_box.add_child(line)
 
 

@@ -48,6 +48,9 @@ var battles_tonight: int = 0
 var edict_offer: PackedStringArray = []
 ## 이번 밤 이긴 전투 수 (금색 확률, rewards.md 3장)
 var night_wins: int = 0
+## 오늘 밤 현상수배 정예를 잡았나 · 초소를 장악했나 (C-059 금색 보장, C-053이 세움)
+var bounty_tonight: bool = false
+var outpost_tonight: bool = false
 ## 모은 피·금화 (영지로 갈 것, 지금은 기록만)
 var blood: int = 0
 var gold: int = 0
@@ -287,6 +290,8 @@ func _begin_night() -> void:
 	_reset_night_edicts()
 	battle_index = 0
 	night_wins = 0
+	bounty_tonight = false
+	outpost_tonight = false
 	lord_hp_penalty = 0
 	captives.clear()
 	night_done = false
@@ -905,6 +910,11 @@ func enhance(uid: int) -> String:
 	if rng.randf() < chance:
 		g.plus += 1
 		g.fails = 0
+		if territory.special_on("smithy", "blacksmith") and territory.masterwork_day != territory.day and g.plus < _territory_rules().enhance_max \
+				and gear_data(g).slot == EquipmentData.Slot.WEAPON:  # 볼크 감독 걸작: 무기 강화 하루 1번 +1 더 (C-052)
+			g.plus += 1
+			territory.masterwork_day = territory.day
+			return "강화 성공 + 볼크의 걸작! %s (확률 %d%%)" % [gear_name(g), roundi(chance * 100)]
 		return "강화 성공! %s (확률 %d%%)" % [gear_name(g), roundi(chance * 100)]
 	g.fails += 1
 	return "강화 실패… (확률 %d%%, 다음엔 +%d%%p)" % [roundi(chance * 100), roundi(g.fails * _territory_rules().enhance_fail_bonus * 100)]
@@ -1378,6 +1388,8 @@ func make_night_map() -> NightMapLogic:
 	night.flags = field_flags.duplicate()
 	night.witch = witch
 	night.stage = territory.stage if territory != null else 1
+	if territory != null and territory.special_on("hunting_lodge", "hunter"):  # 리라 감독: 다음 밤 사냥 핀 +1 (C-052)
+		night.extra_battle_pins = 1
 	_apply_night_edicts(night)
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
@@ -1648,9 +1660,9 @@ func edict_tag_level(tag: String) -> int:
 	return edict_set.tag_level(tag)
 
 
-## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가: 보름달 밤 · 보스 밤 · 4승 이상 · 보스 처치 추가 고르기
+## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가: 보름달 밤 · 보스 밤 · 4승 이상 · 보스 처치 추가 고르기 · 현상수배 처치 · 초소 장악 (C-059)
 func edict_gold_guaranteed() -> bool:
-	return is_bonus_pick() or moon_phase(current_day()) == "full" or is_boss_night() or night_wins >= 4
+	return is_bonus_pick() or moon_phase(current_day()) == "full" or is_boss_night() or night_wins >= 4 or bounty_tonight or outpost_tonight
 
 
 ## 보스를 잡은 밤의 두 번째 고르기 (금색 보장, 유니크 후보 포함)
@@ -1943,10 +1955,12 @@ func _pick_spoil_kind(already: Array[String]) -> String:
 		var w: int = int(plan.spoils_weights[kind])
 		if kind == "refine" and (refine_targets().is_empty() or already.has("refine")):
 			w = 0
-		if kind == "blueprint" or kind == "visitor":
-			w = 0  # 설계도 · 찾아온 사람은 C-054 (영지민 등급 · 설계도) 뒤에
+		if not plan.spoils_ready.has(kind):  # 아직 없는 종류: 그 몫은 칙령으로 (C-059)
+			options["edict"] = int(options.get("edict", 0)) + w
+			total += w
+			continue
 		if w > 0:
-			options[kind] = w
+			options[kind] = int(options.get(kind, 0)) + w
 			total += w
 	var roll: int = rng.randi_range(1, maxi(total, 1))
 	for kind: String in options:
@@ -2110,7 +2124,7 @@ func to_dict() -> Dictionary:
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
-		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins,
+		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins, "bounty_tonight": bounty_tonight, "outpost_tonight": outpost_tonight,
 		"blood": blood,
 		"gold": gold,
 		"inventory": inventory.duplicate(),
@@ -2144,6 +2158,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.edicts.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
 	run.edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x) if String(x).contains(":") or String(x) == "refine" else "edict:" + String(x)))
 	run.night_wins = int(d.get("night_wins", 0))
+	run.bounty_tonight = bool(d.get("bounty_tonight", false))
+	run.outpost_tonight = bool(d.get("outpost_tonight", false))
 	run.blood = int(d.get("blood", 0))
 	run.gold = int(d.get("gold", 0))
 	for key: String in d.get("inventory", {}):

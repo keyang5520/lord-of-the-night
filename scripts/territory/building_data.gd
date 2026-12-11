@@ -50,10 +50,13 @@ extends Resource
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""
-## 칸 (residents.md 7-1, C-020): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장) · 식량 (텃밭 · 낚시터 · 사냥막 · 농장)
+## 칸 (residents.md 7-1, C-020 · C-052): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 채집꾼 · 숲지기) · 식량 (텃밭 · 낚시터 · 사냥막 · 농장) · 목수 (목수 작업장)
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0
+@export var slots_build: int = 0
+## 일하는 반경 (C-052, 칸): 이 안의 표시한 숲 · 바위 / 덤불 · 약초 · 버섯 / 심을 자리만. 0 = 건물 안에서 일함
+@export var work_radius: int = 0
 ## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
 @export var worker: String = ""
 ## 집 (residents.md 8장, C-020): 어른 정원 · 아이 상한 (방마다) · 방 수. beds > 0이면 집
@@ -97,9 +100,11 @@ func owner_job() -> String:
 	return String(OWNER_JOB.get(id, "owner"))
 
 
-## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food")
+## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food" · "build")
 func slots(kind: String) -> int:
 	match kind:
+		"build":
+			return slots_build
 		"cook", "tax", "owner":
 			return slots_owner if kind == owner_job() else 0
 		"gather":
@@ -109,8 +114,10 @@ func slots(kind: String) -> int:
 	return 0
 
 
-## 칸이 있는 일 (owner_job() · "gather" · "food" 중 하나, 없으면 "")
+## 칸이 있는 일 (owner_job() · "gather" · "food" · "build" 중 하나, 없으면 "")
 func slot_kind() -> String:
+	if slots_build > 0:
+		return "build"
 	if slots_owner > 0:
 		return owner_job()
 	if slots_gather > 0:

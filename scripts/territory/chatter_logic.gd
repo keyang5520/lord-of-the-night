@@ -44,7 +44,7 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 		out.append({"key": "tired", "group": "need"})
 	if int(p.get("blood_vol", 100)) <= t.rules.severe_anemia_threshold:
 		out.append({"key": "anemic", "group": "need"})
-	if book.idle_reason(p) in ["none", "no_seat"]:
+	if t.idle_people().has(p):  # 노는 영지민 (C-052: 칸 없음 · 반경에 할 일이 떨어짐)
 		out.append({"key": "idle", "group": "need"})
 	# 의심
 	for i in range(SUSPICION_STEPS.size() - 1, -1, -1):
