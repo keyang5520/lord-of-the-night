@@ -224,7 +224,7 @@ extends Resource
 @export var ghoul_loyalty: int = 60
 @export var ghoul_fear: int = 70
 ## 보름 (8일 주기, day-cycle.md 4장)
-@export var full_moon_every: int = 8
+@export var full_moon_every: int = 7  # C-058: 달 7일 (보름 7 · 14 · 21 · 28, 그믐 8 · 15 · 22)
 
 @export_group("지하 감옥 (dungeon.md)")
 ## 칸 3 (승급마다 +2), 탈옥 5% (군사시설·가렛 1%)
@@ -262,7 +262,7 @@ extends Resource
 @export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "gold": 0, "boss": true}, {"residents": 70, "blood": 200, "gold": 300, "boss": true}]
 
 @export_group("장날 (merchant.md)")
-@export var market_days: PackedInt32Array = [4, 12, 20, 28]
+@export var market_days: PackedInt32Array = [4, 11, 18, 25]  # C-058
 ## 건설 재료 묶음: 나무 20 (30) · 돌 20 (40) · 철 5 (50)
 @export var market_bundles: Array[Dictionary] = [{"key": "wood", "amount": 20, "price": 30}, {"key": "stone", "amount": 20, "price": 40}, {"key": "iron", "amount": 5, "price": 50}]
 ## 밤 재료 1종 2개 (40~60)

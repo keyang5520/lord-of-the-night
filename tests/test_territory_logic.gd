@@ -3516,9 +3516,9 @@ func _test_c050() -> void:
 	_check(run.hunters_battle_done(BattleLogic.Result.VICTORY) and run.hunters_battle_done(BattleLogic.Result.VICTORY) and not run.hunters_battle_done(BattleLogic.Result.VICTORY), "3웨이브까지")
 	var lines: Array[String] = run.finish_hunters()
 	_check(run.night_done and run.picks_left == 0 and bool(run.last_night.get("hunters", false)) and not lines.is_empty() and run.territory.suspicion == 40, "끝: 새벽으로 · 귀환 보상 없음 · 의심 40")
-	# 강제 판 (25일) · [사냥을 나간다] → 0웨이브 결과
-	run.territory.day = 25
-	_check(run.hunters_forced() and run.hunters_due(), "25일: 의심과 상관없이 강제 사냥꾼의 밤")
+	# 강제 판 (28일) · [사냥을 나간다] → 0웨이브 결과
+	run.territory.day = 28
+	_check(run.hunters_forced() and run.hunters_due(), "28일: 의심과 상관없이 강제 사냥꾼의 밤")
 	run.skip_hunters()
 	_check(not run.hunters_due(), "사냥을 나가면 해 질 녘 창은 안 뜸")
 	var away := run.make_night_map()
@@ -3526,7 +3526,7 @@ func _test_c050() -> void:
 	run.end_night_map(away)
 	_check(run.territory.secret.hunters_count == count_before + 1 and not run.hunters_forced() and Array(run.last_night.notes).any(func(l: String) -> bool: return l.contains("사냥꾼")), "귀환하면 0웨이브 결과 · 강제 판은 한 번만")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.awakening == 3 and Array(copy.hunters.get("done_days", [])).has(25), "저장: 각성 · 치른 강제 판")
+	_check(copy.awakening == 3 and Array(copy.hunters.get("done_days", [])).has(28), "저장: 각성 · 치른 강제 판")
 	# 승급 의식 (buildings.md 3장): 어른 영지민 20 · 피 100 · 보스 → 2단계 (식사 5 · 피 상한 200)
 	var g := _flat()
 	g.blood = 100

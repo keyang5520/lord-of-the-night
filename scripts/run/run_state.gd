@@ -1382,6 +1382,7 @@ func make_night_map() -> NightMapLogic:
 	var night := NightMapLogic.new(load(night_map_path()), rules, day, moon_phase(day), start)
 	night.rng.seed = rng.randi()
 	night.boss_night = is_boss_night()
+	night.boss_override = plan.boss_groups.get(day, {})
 	night.party_ids = tonight_party_ids()
 	night.party_level = party_level()
 	night.party_power = party_power()

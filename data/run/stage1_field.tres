@@ -4,18 +4,23 @@
 
 [resource]
 script = ExtResource("1_s")
-title = "1막 1단계: 검은 숲 (1~3일 낮만, 3일 감찰 뒤 3~10일 밤, 필드)"
+title = "1막: 28일 (1~3일 낮, 3일 22:00 첫 사냥 ~ 28일 제국 토벌대)"
 field_map = "res://data/field/black_forest.tres"
 party_by_night = PackedStringArray("lord|blacksmith|cook", "lord|blacksmith|cook|hunter", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer", "lord|blacksmith|cook|hunter|tax_officer")
-regions = "black_forest:검은 숲:1|fields:들판·마을 유적:9|mine:광산·요새:17"
+regions = "black_forest:검은 숲:1|fields:들판·마을 유적:9|mine:광산·요새:16"
 territory_map = "res://data/territory/home_256.tres"
 opening_lines = PackedStringArray("불타는 옛 성. 은빛 갑옷의 제국 사냥꾼 기사단이 성문을 부순다.", "세바스: \"주인님, 짐은 다 챙겼습니다. 성은… 못 챙겼습니다.\"", "동틀 무렵, 마차 한 대가 국경을 향해 달린다. 뒤는 돌아보지 않는다.", "국경 너머 안개 낀 숲, 주인 없는 옛 마을. 영주 집 하나에 움막 · 우물 · 창고. 문은 열려 있고 먼지만 가득하다.", "세바스: \"전 주인은 이사를 가신 듯합니다. 아주 오래전에, 아주 급하게.\"", "— 해가 뜬다. 주인님이 관에 드신 동안 세바스가 영지를 손본다. (오른쪽 위 할 일 목록을 따라가 보세요)")
 opening_scenes = PackedInt32Array(0, 0, 1, 2, 3, 3)
 recruits = "hunter:4:bandit_camp|tax_officer:5:chapel"
-interview_recruits = "blacksmith:2|cook:3"
+interview_recruits = "blacksmith:2|cook:2"
 start_items = "potion_small:3|blood_pouch:1"
 first_night_late_minutes = 240
-night_days = PackedInt32Array(3, 4, 5, 6, 7, 8, 9, 10)
-night_encounters = PackedStringArray("", "", "", "", "", "", "", "")
-boss_nights = PackedInt32Array(10)
-forced_hunter_days = PackedInt32Array(25)
+night_days = PackedInt32Array(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28)
+night_encounters = PackedStringArray("", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "")
+boss_nights = PackedInt32Array(7, 14, 21)
+boss_groups = {
+7: {"group": "wolf|ash_fang|wolf", "level": 4, "site": "wolf_den"},
+14: {"group": "bandit|bandit_accountant|sigil_wolf|bandit_archer", "level": 8, "site": "bandit_camp"},
+21: {"group": "silver_monk|sigil_wolf|priest|crossbowman", "level": 11, "site": "chapel"}
+}
+forced_hunter_days = PackedInt32Array(28)
