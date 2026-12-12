@@ -121,7 +121,7 @@ var first_clear_done: bool = false
 var first_clear_cell: Vector2i = Vector2i(-1, -1)
 var first_clear_minute: int = -999
 var speed_hint_done: bool = false
-## 세바스의 안내 고리 (C-027 5장): 켜짐 · 끝낸 단계 id
+## 세바스의 안내 (C-027 · C-061): 켜짐 · 본 안내 id (꼭 따라가기 단계 h_* · 처음 하는 일 first_*)
 var guide_on: bool = false
 ## 영주가 해 질 녘 식사를 연속으로 굶은 날 (C-032) · 오늘의 「참지 못한 밤」 {day, person, choice: "" · "resist" · "bite"}
 var lord_hunger_days: int = 0

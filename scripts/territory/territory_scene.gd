@@ -39,7 +39,7 @@ var _box_from: Vector2i = Vector2i(-1, -1)
 var _hud: TerritoryHud
 ## 대분류 탭 · 왼쪽 패널 · 「지금 가장 급한 일」 (C-028)
 var _tabs: TerritoryTabs
-## 세바스의 안내 고리 (C-027 5장): 화면 맨 위 층
+## 세바스의 안내 (C-027 · C-061): 1일 꼭 따라가기 · 영지의 처음 하는 일을 살핌 (화면 맨 위 층)
 var _guide: TerritoryGuide
 var _grid: GridView
 ## 오른쪽 아래 미니맵 (C-010, screens.md ⑧-1 ⑩)
@@ -348,7 +348,7 @@ func _first_day_moments() -> void:
 		return
 	if not _run.prologue or _t.day != 1:
 		return
-	if not _t.speed_hint_done and _t.minute >= 180:
+	if not _t.speed_hint_done and _t.minute >= 180 and _t.guide_on:  # 세바스 한 줄: 「혼자 하기」면 없음 (C-061)
 		_t.speed_hint_done = true
 		if not _speed_used:
 			var hint: String = "세바스: 기다리기 지루하시면 시계 옆 두 겹 화살표(F)를 누르시죠. 인간들이 두 배로 바빠집니다."

@@ -1129,10 +1129,10 @@ func _test_todos() -> void:
 	_check(t.check_todos().is_empty(), "농장은 1일 할 일이 아님 (2026-12-09: 움막부터)")
 	t.place("hovel", _spot(t, "hovel"))
 	var done: Array[String] = t.check_todos()
-	_check(done.size() == 1 and t.todos_done.has("d1_first") and not t.todos_done.has("d1_houses"), "1일 첫 일: 움막 짓기 → 완료, 「하나 더」는 아직 (2채)")
-	t.place("house", _spot(t, "house"))
+	_check(done.size() == 1 and t.todos_done.has("d1_first") and not t.todos_done.has("d1_lumber"), "1일 첫 일: 움막 짓기 → 완료, 벌목장은 아직")
+	t.place("lumber_yard", _spot(t, "lumber_yard"))
 	t.check_todos()
-	_check(t.todos_done.has("d1_houses"), "움막 + 오두막 2채 짓기 → 완료 (C-038)")
+	_check(t.todos_done.has("d1_lumber"), "벌목장 짓기 → 완료 (C-061 꼭 따라가기 ⑤와 같은 순서)")
 	var hall: Dictionary = {}
 	t.place("canteen", _spot(t, "canteen"))
 	hall = t.buildings[-1]
@@ -1145,10 +1145,10 @@ func _test_todos() -> void:
 	t.day = 2
 	t.place("hovel", _spot(t, "hovel"))
 	t.check_todos()
-	_check(not t.todos_done.has("d2_homes"), "1일 2채 + 움막 1채 → 아직 (모두 4채)")
+	_check(not t.todos_done.has("d2_homes"), "1일 1채 + 움막 1채 → 아직 (모두 3채)")
 	t.place("house", _spot(t, "house"))
 	t.check_todos()
-	_check(t.todos_done.has("d2_homes"), "1일 2채 + 2채 더 = 4채 → 완료")
+	_check(t.todos_done.has("d2_homes"), "1일 1채 + 2채 더 = 3채 → 완료")
 	t.day = 3
 	t.kitchen.made_ever = {"porridge": true, "roast": true}
 	t.check_todos()
@@ -1174,7 +1174,7 @@ func _test_todos() -> void:
 	_check(run.loyalty.get("blacksmith", 0) == 53, "볼크 쉬게 하기 → 충성 50 → 53 (런에 남음)")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
-	_check(t2.todos_done.has("d1_houses") and t2.todos_done.has("d3_craft"), "저장: 끝낸 할 일")
+	_check(t2.todos_done.has("d1_lumber") and t2.todos_done.has("d3_craft"), "저장: 끝낸 할 일")
 	# 처음 3일 잠금 (C-020): 필드 런 새 게임만
 	var lock := TerritoryLogic.new(m, t.rules)
 	lock.first_days = true
@@ -2100,7 +2100,7 @@ func _test_early_days() -> void:
 	t.book.set_job(t.book.people[2], "owner", hall.uid)
 	_hours(t, 6)
 	t.check_todos()
-	_check(["d1_first", "d1_houses", "d1_canteen"].all(func(id: String) -> bool: return t.todos_done.has(id)), "1일 할 일 3개 끝 (%s)" % [t.todos_done.keys()])
+	_check(["d1_first", "d1_lumber", "d1_canteen"].all(func(id: String) -> bool: return t.todos_done.has(id)), "1일 할 일 3개 끝 (%s)" % [t.todos_done.keys()])
 	t.advance_day()
 	# 2일: 집 2채 더 (움막 2) · 채석장 · 우물
 	t.residents = 6
