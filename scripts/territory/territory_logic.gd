@@ -261,12 +261,20 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	book.assign_jobs()
 
 
+## 시작 마을 건물 하나의 영주 집 기준 자리 (지도 → 규칙 순)
+func _start_offset(id: String) -> Vector2i:
+	for entry: Dictionary in (map.start_village if not map.start_village.is_empty() else rules.start_village):
+		if String(entry.id) == id:
+			return Vector2i(int(entry.x), int(entry.y))
+	return Vector2i(-2, 1)
+
+
 ## 시작 마을 (C-021): 영주 집(C 칸) 옆에 창고 · 움막 · 우물을 다 지어진 채로. 자리가 막혔으면 건너뜀 (작은 시험 지도)
 func _start_village() -> void:
 	var home: Rect2i = map.castle_rect()
 	if home.size == Vector2i.ZERO:
 		return
-	for entry: Dictionary in rules.start_village:
+	for entry: Dictionary in (map.start_village if not map.start_village.is_empty() else rules.start_village):
 		var id: String = String(entry.id)
 		var data: BuildingData = building_data(id)
 		var pos: Vector2i = home.position + Vector2i(int(entry.x), int(entry.y))
@@ -1934,7 +1942,7 @@ func _migrate_c059() -> void:
 		if map.tile(cell_of(key)) in ["F", "R"]:
 			cleared[key] = true
 	if not buildings.any(func(b: Dictionary) -> bool: return b.id == "carpenter"):
-		var spot: Vector2i = _free_spot(map.castle_rect().position + Vector2i(-2, 1), building_data("carpenter").size)
+		var spot: Vector2i = _free_spot(map.castle_rect().position + _start_offset("carpenter"), building_data("carpenter").size)
 		if spot.x >= 0:
 			buildings.append({"uid": next_uid, "id": "carpenter", "pos": spot, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 				"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true})

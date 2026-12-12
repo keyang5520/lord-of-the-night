@@ -21,6 +21,8 @@ extends Resource
 @export var zones: Array[Dictionary] = []
 ## 성벽 지도인가 (2026-12-11: 성문 P를 성벽처럼 그림, 포탈 그림 없음)
 @export var walled: bool = false
+## 시작 마을 자리 (영주 집 기준 칸, 비면 rules.start_village). 성벽 지도는 영주 집과 3칸 띄움 (2026-12-12)
+@export var start_village: Array[Dictionary] = []
 ## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
 @export var legacy_offset: Vector2i = Vector2i.ZERO
 ## 보라 늪 반경 (마녀의 집 가운데부터, C-018). 0이면 늪 없음

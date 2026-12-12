@@ -28,7 +28,7 @@ extends Resource
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
 	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30}
-## 시작 마을 (C-021 · C-059): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물. 창고는 오른쪽, 목수 작업장은 왼쪽 (대칭)
+## 시작 마을 (C-021 · C-059): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물. 창고는 오른쪽, 목수 작업장은 왼쪽 (대칭). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
 @export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "carpenter", "x": -2, "y": 1}]
 ## 걷기 1칸 = 1분
 @export var walk_minutes: float = 1.0

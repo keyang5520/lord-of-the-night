@@ -1,4 +1,4 @@
-## 성벽 영지 64×40 한 장 (2026-12-11). 성벽(L)이 둘레를 두르고, 위 가운데 영주 집(C 4×4), 아래 가운데 성문(P 2칸, 밤 사냥 출발).
+## 성벽 영지 64×40 한 장 (2026-12-11). 성벽(L)이 둘레를 두르고, 한가운데 영주 집(C 4×4, 2026-12-12), 아래 가운데 성문(P 2칸, 밤 사냥 출발).
 ## 성벽 안에 나무 칸(F) · 돌 칸(R) · 잔해(폐허 2×2)를 흩어 놓음 (C-059 3장, 고정 씨앗): 못 지나감 · 못 지음, 철거 클릭 → 나무 2 · 돌 2 · 잔해 보상.
 ## 비워 두는 땅: 영주 집 · 시작 창고 · 목수 작업장 둘레 6칸, 성문 안쪽 3칸, 성문 ↔ 영주 집 가운데 길 폭 2칸.
 ## 실행: Godot --headless --path . --script res://tools/make_home_walled.gd   → data/territory/home_walled.tres
@@ -7,10 +7,10 @@ extends SceneTree
 
 const W: int = 64
 const H: int = 40
-const CASTLE := Rect2i(30, 2, 4, 4)
+const CASTLE := Rect2i(30, 18, 4, 4)
 const GATE := Rect2i(31, 39, 2, 1)
-## 시작 마을 (rules.start_village: 영주 집 기준 창고 +4,+1 · 목수 작업장 −2,+1, 2×2)
-const START := Rect2i(28, 3, 8, 2)
+## 시작 마을 (이 지도의 start_village: 영주 집 기준 창고 +7,+1 · 목수 작업장 −5,+1, 2×2 — 영주 집과 3칸 띄움)
+const START := Rect2i(25, 19, 14, 2)
 const MARGIN: int = 6
 const SEED: int = 20261211
 ## 양 (임시, C-059 3장)
@@ -55,6 +55,7 @@ func _init() -> void:
 	m.ruins = ruins
 	m.zones = []
 	m.walled = true
+	m.start_village = [{"id": "storehouse", "x": 7, "y": 1}, {"id": "carpenter", "x": -5, "y": 1}]
 	var err: int = ResourceSaver.save(m, "res://data/territory/home_walled.tres")
 	_save_preview(rows, ruins)
 	print("home_walled.tres: %s (%d×%d) · 나무 %d · 돌 %d · 잔해 %d" % ["ok" if err == OK else "오류 %d" % err, W, H, trees, rocks, ruins.size()])
@@ -69,7 +70,7 @@ func _reserved(c: Vector2i) -> bool:
 		return true
 	if c.y >= H - 4 and absi(c.x - 31) <= 3 + 1:  # 성문 안쪽 3칸 (성문 양옆 조금 더)
 		return true
-	if c.x >= 31 and c.x <= 32:  # 성문 ↔ 영주 집 가운데 길 폭 2칸
+	if c.x >= 31 and c.x <= 32 and c.y >= CASTLE.end.y:  # 성문 ↔ 영주 집 가운데 길 폭 2칸
 		return true
 	return false
 

@@ -72,6 +72,7 @@ func _init() -> void:
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
 	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
 	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
+	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -3322,3 +3323,19 @@ func _test_supervise() -> void:
 	t.companions.hunter.fatigue = 75
 	var report: Array[String] = t.advance_day()
 	_check(t.assigned_building("hunter").is_empty() and report.any(func(l: String) -> bool: return l.contains("감독을 그만두고")), "피로 80↑ → 감독 해제 · 보고 한 줄")
+
+
+func _test_walled_start() -> void:
+	var map: TerritoryMapData = load("res://data/territory/home_walled.tres")
+	var t := TerritoryLogic.new(map, load("res://data/territory/rules.tres"))
+	var home: Rect2i = map.castle_rect()
+	var mid := Vector2(map.size()) / 2.0
+	_check(Vector2(home.get_center()).distance_to(mid) <= 2.0, "영주 집이 지도 한가운데 (%s, 지도 %s)" % [home, map.size()])
+	for id: String in ["carpenter", "storehouse"]:
+		var b: Dictionary = {}
+		for x in t.buildings:
+			if x.id == id:
+				b = x
+		var rect := Rect2i(b.pos, TerritoryLogic.building_data(id).size)
+		var gap: int = maxi(rect.position.x - home.end.x, home.position.x - rect.end.x)
+		_check(not b.is_empty() and gap >= 3, "%s가 영주 집과 %d칸 떨어짐 (3칸 이상)" % [id, gap])
