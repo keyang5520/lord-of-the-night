@@ -112,6 +112,9 @@ func _run() -> void:
 			await _click(Vector2(576, 300))
 			continue
 		match id:
+			"h_builder":  # C-059: 목수 작업장 → 빈 칸 「+」 (노는 영지민이 목수로)
+				if guide.target.size != Vector2.ZERO:
+					await _click(guide.target.get_center())
 			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
 				await _click(guide.target.get_center())
 				await create_timer(0.4).timeout  # 뒤집는 연출
@@ -135,16 +138,17 @@ func _run() -> void:
 					scene._refresh()
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"9단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(["h_decide", "h_place", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)) and not seen.has("h_builder"), "면접 · 움막 자리 · 하나 더 · 식당 · 주인 단계를 차례로 (망치 들 사람 고르기는 없음: 노는 영지민이 지음, C-052)")
+	_check(["h_decide", "h_place", "h_builder", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 움막 자리 · 목수 앉히기 · 하나 더 · 식당 · 주인 단계를 차례로 (C-059: 목수만 지음)")
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
-	# 가벼운 안내: 나무가 바닥이면 건설 탭 → 벌목, 어둡게 안 함 · ✕ → 안내 끄기
+	# 가벼운 안내: 나무가 바닥이면 「철거 도구로 나무 칸」 (C-059), 어둡게 안 함 · ✕ → 안내 끄기
 	print("[가벼운 안내 · 끄기]")
 	scene._speed_used = true  # 09:00 2배속 안내는 이미 지난 걸로 (위에서부터 하나만 뜸)
 	t.wood = 0
-	t.clear_orders.clear()
+	t.cleared.clear()
 	for i in 3:
 		await process_frame
-	_check(guide.step.get("id", "") != "s_fell" and not guide._shades[0].visible, "나무 바닥이어도 성벽 지도엔 「벌목」 안내 없음 (숲이 없음, 2026-12-11 · 지금 %s)" % guide.step.get("id", ""))
+	_check(guide.step.get("id", "") == "s_fell" and not guide._shades[0].visible and guide._say_label.text.contains("철거"),
+		"나무 바닥 → 「철거 도구로 나무 칸」 가벼운 안내, 어둡게 안 함 (지금 %s)" % guide.step.get("id", ""))
 	var close: Control = guide.find_target("GuideClose")
 	await _click(close.global_position + close.size / 2.0)
 	await process_frame

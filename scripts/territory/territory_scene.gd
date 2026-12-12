@@ -247,6 +247,9 @@ func _process(delta: float) -> void:
 	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 	_t.life.ask_bonfire = _run.manual_bedtime()  # 영주가 영지에 있는 날만 18:00에 직접 물어봄 (C-034 ①)
+	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
+	if _t.logistics.overflowing() and not _portal_box.visible and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
+		_show_overflow()
 	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
 		_run_hours()
@@ -528,7 +531,7 @@ func _input(event: InputEvent) -> void:
 		if _modal_kind == "portal" and event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
 			get_viewport().set_input_as_handled()  # 먼저: 「예」면 화면이 바뀌어 뷰포트가 없어짐
 			_portal_yes()
-		elif event.is_action_pressed("ui_cancel") and not _game_over:
+		elif event.is_action_pressed("ui_cancel") and not _game_over and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
@@ -3215,6 +3218,68 @@ func _open_modal(text: String) -> VBoxContainer:
 	box.add_child(title)
 	_portal_box.visible = true
 	return box
+
+
+## 「넘친 물건」 창 (C-059 1장): 자원마다 지금 / 상한 / 들어오려는 양 / 넘친 양 + 버리기 (− 버튼 · 숫자).
+## 들어오는 것은 자동으로 버리지 않음. 모두 상한 안이면 「확인」이 켜지고, 누르면 닫히고 시계가 다시 흐름. Esc로는 안 닫힘
+func _show_overflow() -> void:
+	var lg: Logistics = _t.logistics
+	var box: VBoxContainer = _open_modal("넘친 물건: 창고가 가득 찼습니다")
+	_modal_kind = "overflow"
+	var hint := Label.new()
+	hint.text = "상한을 넘은 만큼 버려야 들어옵니다 (창고에 있던 것이든 들어오려는 것이든). 창고를 더 지으면 상한이 늘어요."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(440, 0)
+	hint.add_theme_font_size_override("font_size", 12)
+	box.add_child(hint)
+	for row: Dictionary in lg.overflow_rows():
+		var res: String = String(row.res)
+		var line := HBoxContainer.new()
+		line.name = "Overflow_" + res
+		line.add_theme_constant_override("separation", 6)
+		box.add_child(line)
+		var info := Label.new()
+		info.text = "%s  지금 %d / 상한 %d · 들어오려는 양 %d · 넘침 %d" % [TerritoryLogic.resource_name(res), int(row.now), int(row.cap), int(row.incoming), int(row.over)]
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_size_override("font_size", 13)
+		line.add_child(info)
+		var minus := Button.new()
+		minus.name = "Minus"
+		minus.text = "−"
+		minus.tooltip_text = "1개 버리기"
+		minus.focus_mode = Control.FOCUS_NONE
+		minus.pressed.connect(func() -> void:
+			lg.discard(res, 1)
+			_show_overflow())
+		line.add_child(minus)
+		var amount := SpinBox.new()
+		amount.name = "Amount"
+		amount.min_value = 1
+		amount.max_value = maxi(lg.stock(res), 1)
+		amount.value = int(row.over)
+		amount.custom_minimum_size = Vector2(80, 0)
+		line.add_child(amount)
+		var drop := Button.new()
+		drop.name = "Discard"
+		drop.text = "버리기"
+		drop.focus_mode = Control.FOCUS_NONE
+		drop.pressed.connect(func() -> void:
+			lg.discard(res, int(amount.value))
+			_show_overflow())
+		line.add_child(drop)
+	var ok := Button.new()
+	ok.name = "OverflowOk"
+	ok.text = "확인"
+	ok.disabled = lg.overflowing()
+	ok.tooltip_text = "모든 자원이 상한 안에 들어와야 누를 수 있어요" if ok.disabled else ""
+	ok.pressed.connect(func() -> void:
+		if lg.overflowing():
+			return
+		lg.incoming.clear()
+		_portal_box.visible = false
+		_modal_kind = ""
+		_refresh())
+	box.add_child(ok)
 
 
 ## 사건 자리에 닿음: 데려갈 동료 고르기 (영주 + 최대 4명). 낮엔 혈족 못 나옴, 부상이면 못 나옴

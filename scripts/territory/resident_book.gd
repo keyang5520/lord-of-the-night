@@ -1099,9 +1099,18 @@ func upgrade_old_job(p: Dictionary) -> void:
 				p.job_pref = kind_of.call(p.work_pref)
 			else:
 				p.job_pref = "build"
+				p.work_pref = _free_carpenter_uid()
 	if int(p.get("work_pref", 0)) == 0:  # C-052: 칸 없는 일은 없음 → 노는 영지민
 		p.job_pref = ""
 	p.job = "idle"
+
+
+## 빈 칸이 있는 다 지은 목수 작업장 uid (옛 저장의 건축 일 → 목수 칸, C-059 8장). 없으면 0
+func _free_carpenter_uid() -> int:
+	for b in _terr().buildings:
+		if b.id == "carpenter" and b.days_left == 0 and free_seats(b) > 0:
+			return int(b.uid)
+	return 0
 
 
 # ── 근무·수면 (residents.md 7-1) ──────────────────────

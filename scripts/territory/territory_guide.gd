@@ -173,6 +173,8 @@ func _second_look(id: String) -> bool:
 	match id:
 		"h_decide":  # 1일 떠돌이 카드
 			return find_target("WandererCards") != null
+		"h_builder":
+			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
 		"h_owner":
 			return not _canteen().is_empty() and not _canteen_ready()
 	return false
@@ -231,6 +233,14 @@ func _canteen() -> Dictionary:
 	return {}
 
 
+## 다 지은 목수 작업장 (시작 마을에 1채, C-059)
+func _carpenter() -> Dictionary:
+	for b in _t.buildings:
+		if b.id == "carpenter" and b.days_left == 0:
+			return b
+	return {}
+
+
 func _decided() -> bool:
 	var gate: GateLogic = _t.gate
 	return gate.gate_day == _t.day and gate.total_today - gate.applicants.size() >= 1
@@ -249,6 +259,8 @@ func _done(id: String) -> bool:
 			return _decided()
 		"h_place":
 			return not _t.only_start_village()
+		"h_builder":  # C-059: 목수 작업장 칸에 한 명이라도 (목수만 지음)
+			return not _t.book.builders().is_empty()
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
 		"h_house":  # 2026-12-09: 첫 움막 뒤 하나 더 (주문만 해도) — 떠돌이 셋은 집 2채
@@ -319,6 +331,13 @@ func _target_rect(id: String) -> Rect2:
 			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
 		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음, 놓쳤으면 건설 탭 → 움막
 			return Rect2() if scene._mode == scene.Mode.BUILD else _build_path("house", "hovel")
+		"h_builder":  # 목수 작업장 → (창이 열리면) 빈 칸 「+」
+			var shop: Dictionary = _carpenter()
+			if shop.is_empty():
+				return Rect2()
+			if scene._selected_uid == int(shop.uid):
+				return _node_rect("SeatSlot")
+			return _world_rect(Vector2(shop.pos), Vector2(TerritoryLogic.building_data(shop.id).size))
 		"h_site":
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:

@@ -2,15 +2,21 @@ extends SceneTree
 ## 경제 리포트 (테스트가 아니라 숫자 보기용, economy.md 7·8장 다시 계산). 실행:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
 ##
-## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩·식사·헌혈·낮밤 근무·일 4종(건축 · 채집 · 식량 · 주인)·장날)으로 0~32일을 돌린다.
+## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 헌혈 · 낮밤 근무 · 건물 칸 일 · 목수 · 장날)으로 1막 28일 (C-058)을 돌린다.
+## 성벽 지도 (home_walled) · C-059 운반 없는 생산: 칸 영지민이 바로 자원을 만들고, 나무 · 돌이 모자라면 나무 · 돌 칸을 철거 클릭 (하루 몇 칸).
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
 ## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
 ## 사람은 이보다 잘하므로 "이 규칙으로도 되는가"를 보는 숫자.
 
 const SEEDS: int = 5
-## 32일은 1분씩 돌려서 느림 → 판 수를 따로
+## 28일은 1분씩 돌려서 느림 → 판 수를 따로
 const LONG_SEEDS: int = 1
-const SHOW_DAYS: Array[int] = [1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32]
+const SHOW_DAYS: Array[int] = [1, 2, 3, 4, 6, 7, 10, 14, 18, 21, 24, 28]
+## 1막 날 수 (C-058)
+const DAYS: int = 28
+## 나무 · 돌이 이만큼 아래면 철거 클릭 (하루 이 칸 수까지)
+const CLICK_BELOW: int = 25
+const CLICKS_PER_DAY: int = 3
 
 # ── 밤 수입 가정 (docs/sim/econ.py) ──
 const BLOOD_PER: Dictionary = {1: 12, 2: 22, 3: 35}
@@ -22,7 +28,7 @@ var _rules: TerritoryRules
 
 
 func _init() -> void:
-	_m = load("res://data/territory/home_256.tres")  # 게임과 같은 256 지도 (C-010)
+	_m = load("res://data/territory/home_walled.tres")  # 게임과 같은 성벽 지도 (2026-12-11, C-059)
 	_rules = load("res://data/territory/rules.tres")
 	_stage_costs()
 	var rows: Dictionary = {}  # 날 → 여러 판의 행
@@ -35,16 +41,16 @@ func _init() -> void:
 			rows[d].append(result.rows[d])
 		ups.append(result.ups)
 	print("")
-	print("영지 32일 (실제 로직, %d판 평균. 피는 상한까지, 식량은 남은 양)" % LONG_SEEDS)
-	print("  날 단계 영지민/집  행복 공포 건축  금화  나무  돌  철   피/상한  식량  땅더미  식사 못 함(누적)")
+	print("영지 %d일 (실제 로직, %d판 평균. 피는 상한까지, 음식은 남은 양)" % [DAYS, LONG_SEEDS])
+	print("  날 단계 영지민/집  행복 공포 목수  금화  나무  돌 강철  피/상한  음식 철광석  식사 못 함(누적)")
 	for d: int in SHOW_DAYS:
 		if not rows.has(d):
 			continue
 		var list: Array = rows[d]
 		print("  %2d  %d  %5s  %4d %4d  %3d  %4d  %4d %4d %3d  %4d/%-4d %4d  %5d  %d" % [d, roundi(_avg(list, "stage")),
 			"%d/%d" % [roundi(_avg(list, "residents")), roundi(_avg(list, "housing"))], roundi(_avg(list, "happiness")), roundi(_avg(list, "fear")),
-			roundi(_avg(list, "workers")), roundi(_avg(list, "gold")), roundi(_avg(list, "wood")), roundi(_avg(list, "stone")), roundi(_avg(list, "iron")),
-			roundi(_avg(list, "blood")), roundi(_avg(list, "cap")), roundi(_avg(list, "food")), roundi(_avg(list, "piled")), roundi(_avg(list, "hungry"))])
+			roundi(_avg(list, "workers")), roundi(_avg(list, "gold")), roundi(_avg(list, "wood")), roundi(_avg(list, "stone")), roundi(_avg(list, "steel")),
+			roundi(_avg(list, "blood")), roundi(_avg(list, "cap")), roundi(_avg(list, "food")), roundi(_avg(list, "ore")), roundi(_avg(list, "hungry"))])
 	print("")
 	for s in LONG_SEEDS:
 		print("  판 %d 승급: %s" % [s, ", ".join(ups[s]) if not ups[s].is_empty() else "못 함"])
@@ -62,8 +68,8 @@ func _stage_costs() -> void:
 		stone += data.cost_stone
 		names.append(data.display_name)
 	print("1단계 건물 %d종 한 채씩: 나무 %d · 돌 %d (%s)" % [names.size(), wood, stone, ", ".join(names)])
-	print("시작: 영지민 %d · 금화 %d · 나무 %d · 돌 %d · 철 %d · 식량 %d · 피 %d" % [_rules.start_residents, _rules.start_gold, _rules.start_wood,
-		_rules.start_stone, _rules.start_iron, _rules.start_food, _rules.start_blood])
+	print("시작: 영지민 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 음식 %d · 피 %d" % [_rules.start_residents, _rules.start_gold, _rules.start_wood,
+		_rules.start_stone, _rules.start_steel, _rules.start_food, _rules.start_blood])
 
 
 func _avg(list: Array, key: String) -> float:
@@ -73,9 +79,9 @@ func _avg(list: Array, key: String) -> float:
 	return total / list.size()
 
 
-## 32일 (C-020): 새 게임처럼 1일 06:00 시작 → 1~3일 낮 경영(밤 사냥 없음) → 3일 밤부터 사냥. 날 번호 = 「N일 낮 → N일 밤」
+## 28일 (C-020 · C-058): 새 게임처럼 1일 06:00 시작 → 1~3일 낮 경영(밤 사냥 없음) → 3일 밤부터 사냥. 날 번호 = 「N일 낮 → N일 밤」
 func _run(seed_value: int) -> Dictionary:
-	var t := TerritoryLogic.new(_m, _rules.duplicate())
+	var t := TerritoryLogic.new(_m, _rules_for())
 	t.rng.seed = seed_value
 	t.first_days = true
 	t.day = 1
@@ -84,7 +90,7 @@ func _run(seed_value: int) -> Dictionary:
 	var rows: Dictionary = {}
 	var ups: Array[String] = []
 	var hungry: int = 0
-	for d in range(1, 33):
+	for d in range(1, DAYS + 1):
 		t.start_day()
 		_interviews(t)
 		if d <= 3:
@@ -103,8 +109,8 @@ func _run(seed_value: int) -> Dictionary:
 		if d >= 3:
 			_night_income(t, d)
 		t.night_work()  # 새벽: 영지민 밤 근무 · 수면
-		# 승급 점검 (economy.md 3장: 8 · 16일)
-		if d == 8 or d == 16:
+		# 승급 점검 (C-058: 단계 7 · 7 · 14일 → 7 · 14일)
+		if d == 7 or d == 14:
 			var cost: Dictionary = t.stage_up_cost()
 			if not cost.is_empty() and t.residents >= int(cost.residents) and t.blood >= int(cost.blood) and t.gold >= int(cost.get("gold", 0)):
 				t.blood -= int(cost.blood)
@@ -116,9 +122,8 @@ func _run(seed_value: int) -> Dictionary:
 					t.gold, int(cost.get("gold", 0))])
 		_staff(t)  # 밤에 온 영지민까지 일을 정한 뒤의 건축 영지민 수
 		rows[d] = {"stage": t.stage, "residents": t.book.population(), "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
-			"workers": t.builders(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "iron": t.iron, "blood": t.blood, "cap": t.blood_cap(),
-			"food": t.food, "hungry": hungry,
-			"piled": t.logistics.piles.reduce(func(s: int, p: Dictionary) -> int: return s + int(p.n), 0)}
+			"workers": t.builders(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "steel": t.steel, "blood": t.blood, "cap": t.blood_cap(),
+			"food": t.food, "hungry": hungry, "ore": t.ore}
 	return {"rows": rows, "ups": ups}
 
 
@@ -136,7 +141,7 @@ func _interviews(t: TerritoryLogic) -> void:
 
 ## econ.py의 하룻밤: 전투 수 × 적 수, 적 1마리당 피·금화·고기, 밤 채집 나무, 길 잃은 사람
 func _night_income(t: TerritoryLogic, d: int) -> void:
-	var r: int = 1 if d <= 8 else (2 if d <= 16 else 3)
+	var r: int = 1 if d <= 7 else (2 if d <= 14 else 3)  # 단계 (C-058)
 	var battles: int = 2 if d <= 3 else 6
 	var per: float = 1.5 if d <= 3 else {1: 3.0, 2: 3.5, 3: 4.0}[r]
 	var enemies: float = battles * per
@@ -160,55 +165,54 @@ func _design(t: TerritoryLogic) -> void:
 		for i in market.size():
 			if market[i].kind == "slave" and not market[i].sold and t.residents < t.housing() and t.gold >= t.castle.price_of(market[i]) + 40:
 				t.castle.buy(i)
-	# 돌 · 나무가 모자라면 채석 · 벌목 주문 (무료, 채집 영지민이 캐서 돌 5 · 나무 3), 주문은 3칸까지 (C-009 · C-021)
+	# 돌 · 나무가 모자라면 나무 · 돌 칸 철거 클릭 (C-059 3장: 바로 나무 2 · 돌 2, 무료). 하루 CLICKS_PER_DAY칸까지
 	for kind: Array in [["stone", "R"], ["wood", "F"]]:
-		while t.available(kind[0]) < 25 and t.clear_orders.size() < 3:
+		while t.amount_of(kind[0]) < CLICK_BELOW and t.clears_today < CLICKS_PER_DAY:
 			var spot: Vector2i = _find_ground(t, kind[1])
-			if spot.x < 0 or t.clear(spot) != "":
+			if spot.x < 0 or t.demolish_cell(spot).begins_with("못 함"):
 				break
-	# 짓는 순서 (C-021: 처음 마을에 창고 1채, 4일부터 창고 하나 더 · C-022: 혈창고 없음, 2단계에 병원)
-	var want: Array = [["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1]]
+	# 짓는 순서 (C-059: 벌목장 · 채석장 · 농장 1단계 처음, 시작 마을에 창고 · 목수 작업장 · C-022: 2단계에 병원)
+	var want: Array = [["lumber_yard", 1], ["quarry", 1], ["sawmill", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1], ["farm", 1]]
 	if t.day >= 4:
-		want.append(["storehouse", 2])
+		want.append_array([["storehouse", 2], ["brick_kiln", 1]])
 	if t.stage >= 2:
-		want.append_array([["hospital", 1], ["quarry", 1], ["farm", 1], ["lumber_yard", 2], ["farm", 2]])
+		want.append_array([["hospital", 1], ["mill", 1], ["bakery", 1], ["mine", 1], ["smelter", 1], ["lumber_yard", 2], ["farm", 2]])
 	if t.stage >= 3:
-		want.append_array([["farm", 3]])
+		want.append_array([["farm", 3], ["storehouse", 3]])
 	if t.housing() - t.residents <= 4:
-		want.push_front(["house", _count(t, "house") + 1])
-	# 식량 = 보관 + 땅에 쌓인 것 (급식소가 차면 땅에 쌓이니, 보관 양만 보면 사냥막을 끝없이 지음)
-	var food_ground: int = t.logistics.piles.reduce(func(s: int, p: Dictionary) -> int: return s + (int(p.n) if p.res == "food" else 0), 0)
-	if t.food + food_ground < t.food_need() * 3:
+		var home: String = _home_id(t, "house")
+		want.push_front([home, _count(t, home) + 1])
+	if t.food < t.food_need() * 3:
 		want.push_front(["hunting_lodge", _count(t, "hunting_lodge") + 1])
 	for pair: Array in want:
 		if _count(t, pair[0]) < pair[1]:
 			_build(t, pair[0])
-	# 보관 칸이 꽉 찼다는 경고 → 그 창고를 한 채 더 (C-009)
+	# 창고가 가득 차 쉬는 건물 → 창고 한 채 더 (C-059)
 	for w: Dictionary in t.warnings():
-		if String(w.id).begins_with("full_") and not w.targets.is_empty():
-			_build(t, String(w.targets[0].id))
+		if String(w.id) == "store_full":
+			_build(t, "storehouse")
+	# 넘침은 넘친 만큼 버림 (사람은 넘침 창에서 고름)
+	for row: Dictionary in t.logistics.overflow_rows():
+		t.logistics.discard(String(row.res), int(row.over))
+	t.logistics.incoming.clear()
 	# 새 건물 칸 채우기 (C-020: 자동 배정이 없으니 설계 규칙으로)
 	_staff(t)
 
 
-## 일 나누기 (예전 자동 배정을 흉내): 영지민 3명당 1명(최소 2) 건축, 나머지로 주인 칸 → 식량 칸 → 채집 칸을 채우고, 남으면 칸 없는 채집
+## 일 나누기: 목수 작업장 칸을 먼저 (목수만 지음, C-059), 나머지 노는 영지민으로 건물 칸을 채움 (식당 · 식량 먼저)
 func _staff(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
-	var keep: int = maxi(book.people.size() / 3, 2)
-	var spare: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return p.job_pref == "" or (p.job_pref in ["build", "gather"] and int(p.work_pref) == 0))
-	var builders: Array[Dictionary] = spare.filter(func(p: Dictionary) -> bool: return p.job_pref == "build")
-	spare = spare.filter(func(p: Dictionary) -> bool: return p.job_pref != "build").duplicate()
-	spare.append_array(builders.slice(keep))
-	for kind: String in ["owner", "food", "gather"]:
-		for b in t.buildings:
-			if TerritoryLogic.building_data(b.id).slots(kind) <= 0:
-				continue
-			while book.free_seats(b) > 0 and not spare.is_empty():
-				book.set_job(spare.pop_front(), kind, b.uid)
-	var have: int = mini(builders.size(), keep)
-	for p in spare:
-		book.set_job(p, "build" if have < keep else "gather")
-		have += 1 if p.job_pref == "build" else 0
+	while book.builders().size() < maxi(t.under_construction(), 1) and book.add_builder():
+		pass
+	var order: Array[String] = ["canteen", "bakery", "hunting_lodge", "fishing_hut", "farm", "tax_office", "lumber_yard", "quarry"]
+	var list: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return b.days_left == 0 and b.id != "carpenter")
+	list.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
+		var ia: int = order.find(String(a.id))
+		var ic: int = order.find(String(c.id))
+		return (ia if ia >= 0 else 99) < (ic if ic >= 0 else 99))
+	for b in list:
+		while book.free_seats(b) > 0 and book.seat_best(b):
+			pass
 	book.assign_jobs()
 
 
@@ -223,32 +227,28 @@ func _first(t: TerritoryLogic, id: String) -> Dictionary:
 	return {}
 
 
-## 지을 자리: 영주 집 둘레를 안쪽 고리부터 (256 지도에서 가까운 곳부터, C-010).
-## 벌목장은 숲 옆 자리 먼저 (반경 안에 없으면 아무 데나)
+## 지을 자리: 영주 집 둘레를 안쪽 고리부터 (가까운 곳부터). 도로 연결(C-052 ②)은 이 리포트에선 끔 (_rules_for)
 func _build(t: TerritoryLogic, id: String) -> bool:
 	var center: Vector2i = Vector2i(t.castle_center())
-	# 자리와 상관없는 이유(비용·단계·건축 영지민)면 찾지도 않음 (256 지도에서 칸마다 묻지 않게)
+	# 자리와 상관없는 이유(비용 · 단계 · 목수 작업장)면 찾지도 않음 (칸마다 묻지 않게)
 	var data: BuildingData = TerritoryLogic.building_data(id)
-	if data.unlock_stage > t.stage or not t.can_pay(data.cost()) or t.builders() == 0:
+	if data == null or data.unlock_stage > t.stage or not t.can_pay(data.cost()) or t.count_built("carpenter") == 0:
 		return false
-	var any := Vector2i(-1, -1)
 	for r in RING_MAX:
 		for pos: Vector2i in _ring(center, r):
-			if t.place_block_reason(id, pos) != "":
-				continue
-			if id != "lumber_yard" or t.next_to_ground({"id": id, "pos": pos}, "F"):
+			if posmod(pos.x - center.x, 4) != 0 or posmod(pos.y - center.y, 4) != 0:
+				continue  # 4칸 간격 자리에만 (건물 사이에 길이 남게: 도로 규칙을 끈 대신)
+			if t.place_block_reason(id, pos) == "":
 				return t.place(id, pos)
-			if any.x < 0:
-				any = pos
-	return any.x >= 0 and t.place(id, any)
+	return false
 
 
-## 성에서 가장 가까운, 아직 주문 안 한 이 땅 칸
+## 성에서 가장 가까운 이 땅 칸 (나무 F · 돌 R, 아직 철거 안 한 것)
 func _find_ground(t: TerritoryLogic, kind: String) -> Vector2i:
 	var center := Vector2i(t.castle_center())
 	for r in RING_MAX:
 		for pos: Vector2i in _ring(center, r):
-			if t.ground(pos) == kind and not t.clear_orders.has("%d,%d" % [pos.x, pos.y]):
+			if t.ground(pos) == kind:
 				return pos
 	return Vector2i(-1, -1)
 
@@ -296,7 +296,7 @@ func _first_three_report() -> void:
 
 
 func _first_three(seed_value: int, careful: bool) -> Dictionary:
-	var t := TerritoryLogic.new(_m, _rules.duplicate())
+	var t := TerritoryLogic.new(_m, _rules_for())
 	t.rng.seed = seed_value
 	t.first_days = true
 	t.day = 1
@@ -331,23 +331,19 @@ func _first_three(seed_value: int, careful: bool) -> Dictionary:
 	return {}
 
 
-## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 식당 → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
+## 처음 3일 설계: 벌목장 · 채석장 (감찰 「가공 시작」) → 식당 → 농장 (C-059: 텃밭 대신) → 집 (잘함: 오두막으로 짝 맞추기 / 대충: 공동 숙소)
 func _first_design(t: TerritoryLogic, careful: bool) -> void:
-	if _count(t, "lumber_yard") == 0:
-		_build(t, "lumber_yard")
-	if _count(t, "quarry") == 0:
-		_build(t, "quarry")
-	if _count(t, "canteen") == 0:
-		_build(t, "canteen")
-	if _count(t, "garden") == 0:
-		_build(t, "garden")
+	# 지붕 먼저 (노숙하면 피로 · 기분), 그다음 벌목장 · 채석장 · 식당 · 농장 · 제재소 · 벽돌 가마 (감찰 「가공 시작」)
 	var homeless: int = t.book.homeless().size()
 	var guard: int = 0
 	while homeless > 0 and guard < 8:
 		guard += 1
-		if not _build(t, "house" if careful else "dormitory"):
+		if not _build(t, _home_id(t, "house" if careful else "dormitory")):
 			break
 		homeless -= 2 if careful else 8
+	for id: String in ["lumber_yard", "quarry", "canteen", "farm", "sawmill", "brick_kiln"]:
+		if _count(t, id) == 0:
+			_build(t, id)
 	_staff(t)
 	# 주인 칸 · 짝: 잘하면 홀로 사는 사람 옆에 반대 성별을 옮겨 줌
 	if careful:
@@ -358,3 +354,15 @@ func _first_design(t: TerritoryLogic, careful: bool) -> void:
 					var living: Array[Dictionary] = book.residents_of(b.uid)
 					if living.size() == 1 and String(living[0].gender) != String(p.gender) and book.set_home(p, b.uid):
 						break
+
+
+## 리포트용 규칙: 게임 규칙 그대로 + 도로 연결 건설 끔 (설계 규칙이 도로를 깔지 않음)
+func _rules_for() -> TerritoryRules:
+	var r: TerritoryRules = _rules.duplicate()
+	r.build_needs_road = false
+	return r
+
+
+## 지을 집: 비용(판자 등)이 모자라면 움막 (C-021: 오두막 · 숙소는 판자)
+func _home_id(t: TerritoryLogic, want: String) -> String:
+	return want if t.can_pay(TerritoryLogic.building_data(want).cost()) else "hovel"

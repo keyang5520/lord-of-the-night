@@ -863,7 +863,8 @@ func _finish_todo(todo: Dictionary, reward: Dictionary) -> String:
 				companions[unit_id]["loyalty"] = clampi(companions[unit_id].get("loyalty", 50) + amount, 0, 100)
 			parts.append("충성 +%d" % amount)
 		elif key == "happiness":  # 영지민 모두 기분 +N (며칠짜리 기억)
-			book.add_memory_all("todo", amount)
+			for p in book.people:  # 할 일마다 따로 기억 (같은 key면 새로 고침만 돼서 두 할 일 보상이 겹치지 않음)
+				book.add_memory_text(p, "todo:" + String(todo.id), "세바스의 배려", amount, int(rules.mood_days.get("todo", 3)))
 			parts.append("영지민 기분 +%d" % amount)
 		elif key == "fear":
 			book.add_fear_all(amount)

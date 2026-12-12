@@ -590,6 +590,7 @@ func _test_kitchen() -> void:
 	var sick: Array = t.book.people.filter(func(p: Dictionary) -> bool: return t.book.is_sick(p))
 	_check(not sick.is_empty() and not t.book.works_in(sick[0], "day") and sick[0].memories.any(func(m: Dictionary) -> bool: return m.text == "배탈" and m.value == -5),
 		"배탈: 4시간 일 못 함 · 기분 −5 「배탈」")
+	t.logistics.remove("fish", t.logistics.stock("fish"))  # 남은 날생선을 또 먹고 다시 배탈 나지 않게 (C-059: 재고가 하나라 곧바로 다시 먹음)
 	t.work_until(t.minute + t.rules.sick_minutes + 10)
 	_check(not t.book.is_sick(sick[0]), "4시간 지나면 다시 일함")
 	# 조리: 식당 + 요리사 → 생선을 가져와 구운 생선
@@ -821,8 +822,8 @@ func _test_run_link() -> void:
 	t.residents = 40
 	t.buildings.clear()
 	var o: Vector2i = t.map.legacy_offset  # 256 지도: 옛 본 분지가 가운데 (C-010)
-	var shop := _shop(t, o + Vector2i(16, 7))
-	_check(t.place("tax_office", o + Vector2i(12, 7)) and t.place("hunting_lodge", o + Vector2i(12, 10)), "성 옆 빈 땅에 징세소·사냥막")
+	var shop := _shop(t, o + Vector2i(38, 3))
+	_check(t.place("tax_office", o + Vector2i(36, 7)) and t.place("hunting_lodge", o + Vector2i(25, 7)), "성 옆 빈 땅에 징세소·사냥막")
 	t.buildings.erase(shop)  # 아래는 징세소 · 사냥막만 봄
 	for b in t.buildings:
 		b.days_left = 0
@@ -1676,6 +1677,7 @@ func _test_shifts() -> void:
 	greta.fatigue = 0
 	greta.late_day = -1
 	# 밤 근무 일꾼: 짓는 건물 반나절씩
+	_shop(t, Vector2i(1, 1))  # 목수 칸 (C-059)
 	t.book.set_job(hans, "build")
 	hans.fatigue = 0
 	_rich(t)
@@ -1877,6 +1879,8 @@ func _test_job_buttons() -> void:
 	t.residents = 6
 	_plain(t)
 	_rich(t)
+	_shop(t)  # 목수 칸 (C-059: 목수는 목수 작업장 칸에 앉아야 함)
+	t.book.add_builder()
 	t.place("lumber_yard", Vector2i(15, 1))
 	var yard: Dictionary = t.buildings[-1]
 	_deliver(t)
@@ -3367,6 +3371,11 @@ func _test_supervise() -> void:
 	t.work_until(t.minute + 300)
 	var meat: int = int(t._got.get("b:%d:day:meat" % lodge.uid, 0))
 	_check(meat >= 2 and meat % 2 == 0, "리라 감독: 사냥막 고기 ×2 (만든 고기 %d)" % meat)
+	var yard: Dictionary = _hut(t, "lumber_yard", Vector2i(6, 0), [t.book.people[1]])
+	_check(t.assign("wolf_child", yard.uid) and t.special(yard, "wolf_child"), "루 → 벌목장 감독: 맞는 건물 (C-059 7장)")
+	t.work_until(t.minute + 300)
+	var wood: int = int(t._got.get("b:%d:day:wood" % yard.uid, 0))
+	_check(wood >= 2 and wood % 2 == 0, "루 감독: 벌목장 나무 ×2 (만든 나무 %d)" % wood)
 	var run := _field_run()
 	run.territory.companions["hunter"] = info.call()
 	var lodge2: Dictionary = _hut(run.territory, "hunting_lodge", _spot_near(run.territory, "hunting_lodge", Vector2i(0, 0)), [run.territory.book.people[0]])

@@ -582,7 +582,11 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 		n = mini(_rules().bakery_bread, room_for(b))
 		t.kitchen.add_dish(int(b.uid), "bakery_bread", n)
 	else:
-		var times: int = _rules().supervise_meat if b.id == "hunting_lodge" and t.special(b, "hunter") else 1  # 리라 감독: 고기 ×2 (C-052)
+		var times: int = 1
+		if b.id == "hunting_lodge" and t.special(b, "hunter"):  # 리라 감독: 고기 ×2 (C-052)
+			times = _rules().supervise_meat
+		elif b.id == "lumber_yard" and t.special(b, "wolf_child"):  # 루 감독: 나무 ×2 (C-059 7장)
+			times = _rules().supervise_wood
 		n = produce(res, times * int(_rules().produce_amount.get(b.id, 1)))
 	if n <= 0:
 		return

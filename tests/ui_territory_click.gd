@@ -194,7 +194,7 @@ func _run() -> void:
 	var card_r: Rect2 = _rect(tabs.build_panel)
 	_check(tabs.active == "build" and tabs.build_panel.visible and not tabs.panel.visible and card_r.end.y <= dock_r.position.y and dock_r.end.y <= 648
 		and absf(dock_r.get_center().x - 576.0) < 2.0, "아래 가운데 「건설」 → 아이콘 줄 위에 카드 창 (카드 %s, 줄 %s)" % [card_r, dock_r])
-	_check(hud._tool_buttons.fell.icon != null and hud._tool_buttons.fell.text == "" and hud._tool_buttons.fell.get_parent() == tabs.dock, "벌목 · 채석 · 철거 · 채집 구역 · 도로는 아래 둥근 아이콘 (글자 없이)")
+	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘 (글자 없이), 벌목 · 채석 · 채집 구역 없음 (C-059)")
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
 	await _press(tabs.tab_buttons.build)
@@ -318,10 +318,36 @@ func _run() -> void:
 	Input.action_release("camera_down")
 	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
-	# ② 자원 바는 보기 전용 (2026-12-08): 누르면 아무 창도 안 뜸, 툴팁은 「이름 있는 수 / 넣을 수 있는 수」
+	# ② 자원 바 펼치기 (C-059 1장): 자원 칸을 누르면 모든 자원 목록, 다시 누르면 접힘. 툴팁은 「있는 수 / 상한」
+	_check(not hud._cells.has("ore") and hud._cells.has("steel"), "자원 바: 강철 칸 · 철광석 칸 없음 (펼침 목록에만)")
 	await _click(_rect(hud._cells.food.panel).get_center())
 	await process_frame
-	_check(not hud.popup.visible and not hud._cells.has("pin0"), "음식 칸을 눌러도 창이 안 뜸 · 고정 칸 없음")
+	_check(hud.popup.visible and hud.popup_key == "stock" and _find_label(hud.popup, "철광석") != null and _find_label(hud.popup, "빵") != null, "자원 칸 클릭 → 모든 자원 목록 (철광석 · 빵 …)")
+	await _click(_rect(hud._cells.wood.panel).get_center())
+	await process_frame
+	_check(not hud.popup.visible, "다시 클릭 → 접힘")
+	# 넘침 (C-059 1장): 상한을 넘게 한꺼번에 들어오면 시계가 멈추고 「넘친 물건」 창, 버려서 맞춰야 「확인」
+	print("[넘침 창]")
+	var wood_cap: int = scene._t.logistics.capacity("wood")
+	scene._t.logistics.add("wood", wood_cap - scene._t.wood + 7)
+	await process_frame
+	var over_minute: float = scene._minute
+	await process_frame
+	var ok_button: Button = scene._portal_box.find_child("OverflowOk", true, false)
+	_check(scene._modal_kind == "overflow" and scene._portal_box.visible and ok_button != null and ok_button.disabled and scene._minute == over_minute,
+		"상한 +7 → 「넘친 물건」 창 · 시계 멈춤 · 확인 잠김")
+	await _key(KEY_ESCAPE)
+	_check(scene._portal_box.visible, "Esc로는 안 닫힘")
+	await _press(scene._portal_box.find_child("Overflow_wood", true, false).find_child("Discard", true, false))
+	ok_button = scene._portal_box.find_child("OverflowOk", true, false)
+	_check(scene._t.wood == wood_cap and ok_button != null and not ok_button.disabled, "「버리기」 (넘친 7) → 상한 안, 확인 켜짐")
+	await _press(ok_button)
+	_check(not scene._portal_box.visible and not scene._t.logistics.overflowing(), "확인 → 창 닫힘, 시계 다시 흐름")
+	# 아래 테스트는 자원을 넉넉히 넣으므로 상한을 크게 (넘침 창이 안 뜨게)
+	scene._t.rules = scene._t.rules.duplicate()
+	for res: String in Logistics.STORED:
+		scene._t.rules.cellar_storage[res] = 99999
+	scene._refresh()
 	_check(hud._cells.wood.panel.tooltip_text == "나무 %d / %d" % [scene._t.amount_of("wood"), scene._t.logistics.capacity("wood")] and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
 		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
 	_check(hud._cells.food.panel.tooltip_text.begins_with("음식 %d인분\n" % scene._t.food) and hud._cells.food.panel.tooltip_text.contains(scene._t.kitchen.dish_name("sebas_bread")),
@@ -363,16 +389,17 @@ func _run() -> void:
 	_road(scene._t, Vector2i(12, 8), Vector2i(13, 8))  # 도로에 이어진 칸에만 건설 (C-052)
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
-	_check(scene._t.buildings.size() == 2 and built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("재료 10개") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 재료 0/10 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-009: %s)" % scene._prompt.text)
+	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	await _key(KEY_ESCAPE)
 	# 시작 집(C-021 · C-033 오두막)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
 	for p in scene._t.book.people:
 		p.home = 0
-	scene._minute += 180  # 낮 시계 3시간: 노는 영지민 (목수가 없음)이 성에서 재료를 날라 옴 (C-052)
+	scene._t.book.add_builder()  # 목수 작업장 칸에 한 명 (C-059: 목수만 지음)
+	scene._minute += 180  # 낮 시계 3시간: 목수가 현장까지 걸어가 지음
 	scene._run_hours()
-	_check(built.days_left == 0, "3시간 뒤: 노는 영지민이 재료 10개를 다 날라 오두막 완공")
+	_check(built.days_left == 0, "3시간 뒤: 목수가 오두막 완공 (C-059)")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
@@ -470,7 +497,7 @@ func _run() -> void:
 
 	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
 	scene._t.gold += 200
-	scene._t.iron += 20
+	scene._t.steel += 20
 	scene._t.wood += 100
 	scene._t.stone += 100
 	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": _o + Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
@@ -512,10 +539,10 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
 	await process_frame
 	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
-	_check(_find_button(scene._side, "잔해 뒤지기") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「잔해 뒤지기」만 (수리 없음)")
+	_check(_find_button(scene._side, "잔해 치우기") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「잔해 치우기」만 (수리 없음, C-059)")
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
-	_check(_find_button(scene._side, "잔해 뒤지기") == null, "영주 집 창: 지하실 잔해 뒤지기 없음")
+	_check(_find_button(scene._side, "잔해 치우기") == null, "영주 집 창: 지하실 잔해 없음")
 
 	# 영지민 (residents.md): 성 → 영지민 목록 → 한 명 → 상태창 → 헌혈 빼기
 	await _press(_find_button(scene._side, "영지민 목록"))
@@ -596,9 +623,9 @@ func _run() -> void:
 	scene._side_view = "market"
 	scene._refresh()
 	await process_frame
-	var wood: int = scene._t.wood + scene._t.logistics.piled("wood")
+	var wood: int = scene._t.wood
 	await _press(_find_button(scene._side, "나무 20"))
-	_check(scene._t.wood + scene._t.logistics.piled("wood") == wood + 20, "장터 「나무 20」 사기 (칸이 차면 포탈 앞 더미)")
+	_check(scene._t.wood == wood + 20, "장터 「나무 20」 사기 → 바로 자원 (C-059)")
 	# 지도 위 영지민 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
@@ -855,9 +882,9 @@ func _plant(t: TerritoryLogic, cells: Array) -> void:
 	t.ground_rebuild = true
 
 
-## C-021 ④: 도구 바 「벌목」 → 지도 왼쪽 드래그 → 네모 안의 숲이 한꺼번에 주문 · 다시 드래그 = 취소
+## C-059 3장: 도구 바 「철거」 → 나무 칸 클릭 한 번 → 바로 빈 땅 + 나무 2
 func _test_fell(scene: Control) -> void:
-	print("[C-021 벌목 드래그]")
+	print("[C-059 철거 클릭]")
 	var grid: Control = scene._grid
 	await _view16(grid)
 	var t: TerritoryLogic = scene._t
@@ -871,34 +898,19 @@ func _test_fell(scene: Control) -> void:
 				if corner.x < 0 and cells.all(func(q: Vector2i) -> bool: return t.ground(q) == "." and t.building_at(q).is_empty()):
 					corner = c
 					_plant(t, cells)
-	corner = Vector2i(-1, -1)
-	for r in range(0, 12):
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				var c: Vector2i = mid + Vector2i(dx, dy)
-				if corner.x < 0 and t.ground(c) == "F" and t.ground(c + Vector2i(1, 0)) == "F" and t.ground(c + Vector2i(0, 1)) == "F" and t.ground(c + Vector2i(1, 1)) == "F" \
-						and not t.clear_orders.has("%d,%d" % [c.x, c.y]):
-					corner = c
-	_check(corner.x >= 0, "화면 안에 2×2 숲 (%s)" % corner)
+	_check(corner.x >= 0 and t.ground(corner) == "F", "화면 안에 나무 칸 (%s)" % corner)
 	if corner.x < 0:
 		return
+	# 철거 클릭 (C-059 3장): 나무 칸 한 번 클릭 → 바로 빈 땅 + 나무 2. 드래그 · 벌목 · 채석 도구 없음
 	scene._tabs.open("build")
 	await process_frame
-	await _press(scene._hud._tool_buttons["fell"])
-	_check(scene._mode == scene.Mode.CLEAR and scene._clear_kind == "F" and (scene._hud._tool_buttons["fell"] as Button).button_pressed and not (scene._hud._tool_buttons["mine"] as Button).button_pressed,
-		"「벌목」 누름 → 벌목 도구 (채석 버튼은 꺼짐)")
-	var before: int = t.clear_orders.size()
-	var a: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5))
-	var b: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5))
-	await _drag(a, b, MOUSE_BUTTON_LEFT)
-	var keys: Array = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].map(func(d: Vector2i) -> String: return "%d,%d" % [corner.x + d.x, corner.y + d.y])
-	_check(keys.all(func(k: String) -> bool: return t.clear_orders.has(k)) and t.clear_orders.size() >= before + 4 and scene._prompt.text.begins_with("벌목 표시"),
-		"드래그 → 네모 안 숲 4칸 주문 (%s)" % scene._prompt.text)
-	_check(scene._box_from.x < 0, "떼면 네모 끝")
-	await _drag(a, b, MOUSE_BUTTON_LEFT)
-	_check(keys.all(func(k: String) -> bool: return not t.clear_orders.has(k)) and scene._prompt.text.contains("취소"), "같은 네모를 다시 드래그 → 취소 (%s)" % scene._prompt.text)
-	await _press(scene._hud._tool_buttons["mine"])
-	_check(scene._clear_kind == "R" and scene._prompt.text.begins_with("채석"), "「채석」 누름 → 바위 도구")
+	_check(not scene._hud._tool_buttons.has("fell") and not scene._hud._tool_buttons.has("mine"), "벌목 · 채석 도구 없음 (C-059)")
+	await _press(scene._hud._tool_buttons["demolish"])
+	_check(scene._mode == scene.Mode.DEMOLISH and (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "「철거」 누름 → 철거 도구")
+	var wood_was: int = t.wood
+	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
+	_check(t.ground(corner) == "." and t.wood == wood_was + 2 and scene._prompt.text.contains("치웠습니다"), "나무 칸 클릭 → 바로 빈 땅 + 나무 2 (%s)" % scene._prompt.text)
+	_check(t.ground(corner + Vector2i(1, 0)) == "F", "옆 나무 칸은 그대로 (한 칸씩)")
 	await _click(_cell(grid, Vector2(0, 0)), MOUSE_BUTTON_RIGHT)
 	scene._set_mode(scene.Mode.SELECT)
 	# 도로 (C-040): 건설 탭 「도로」 → 끌면 가로 줄 · 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움

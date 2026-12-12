@@ -66,6 +66,15 @@ func total() -> int:
 	return n
 
 
+## 한쪽 음식 합계 (자원 바 펼침 목록, C-059): "bread" 빵집 · "canteen" 식당 · "" 그 밖 (영주 집 세바스의 빵 등)
+func total_kind(kind: String) -> int:
+	var n: int = 0
+	for uid: int in dishes:
+		if kind_of(uid) == kind:
+			n += store_total(uid)
+	return n
+
+
 func store_total(uid: int) -> int:
 	var n: int = 0
 	for id: String in dishes.get(uid, {}):

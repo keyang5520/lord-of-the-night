@@ -297,6 +297,8 @@ extends Resource
 @export var supervise_tax: float = 0.5
 @export var supervise_donation: float = 0.2
 @export var supervise_meat: int = 2
+## 루 감독 벌목장: 나무 산출 배수 (C-059 7장, 임시)
+@export var supervise_wood: int = 2
 @export var supervise_cook: float = 2.0
 @export var supervise_meal_mood: int = 3
 @export var eff_any_talent: float = 0.2

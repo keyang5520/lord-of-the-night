@@ -1,7 +1,7 @@
 class_name TerritoryHud
 extends RefCounted
-## 건설 재료 칸에 보이는 자원 (C-021: 판자 · 벽돌 더함)
-const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "ore", "steel"]
+## 자원 바에 늘 보이는 재료 (C-059 1장: 철광석 · 곡식 · 밀가루 … 는 펼침 목록에만)
+const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "steel"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
 ## ① 왼쪽 위 영지민 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
 ## 버튼 아이콘은 Tabler Icons (MIT, assets/icons/). 그래픽 단계에서 고딕 아이콘으로 바꿔도 자리는 그대로.
@@ -142,7 +142,8 @@ func build_top(parent: Container) -> void:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
-	# ② 아이콘 + 숫자 한 줄, 보기 전용 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 철 · 음식 | ②-1 의심 · 피로 · 포만
+	# ② 아이콘 + 숫자 한 줄 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 강철 · 음식 | ②-1 의심 · 피로 · 포만
+	# 자원 칸을 누르면 아래로 모든 자원 목록 (C-059 1장 「자원 바 펼치기」), 다시 누르기 · Esc로 접힘
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 0)
 	res_strip = _panel(strip)
@@ -150,6 +151,12 @@ func build_top(parent: Container) -> void:
 	bar.add_child(res_strip)
 	for key: String in ["blood", "gold"] + MATERIALS + ["food"]:
 		_res_cell(strip, key)
+		var cell: Control = _cells[key].panel
+		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		cell.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				toggle_popup("stock", res_strip, false, _stock_popup)
+				cell.accept_event())
 	var sep := VSeparator.new()
 	sep.add_theme_constant_override("separation", 8)
 	strip.add_child(sep)
@@ -644,19 +651,20 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		_popup_line(box, "아직 지을 수 있는 건물이 없어요.", DIM)
 
 
-## 자원 칸 ▲ 펼치기 (screens.md ⑧-1 ②)
-## 먹거리 탭: 음식 · 버팀 · 재료 (자원 바는 보기 전용, 2026-12-08)
-func _resource_popup(box: VBoxContainer, _key: String) -> void:
-	var need: int = _t.food_need()
-	_popup_title(box, "음식 %d인분" % _t.food)
-	_popup_line(box, "음식: " + _t.kitchen.dishes_text(), Color.WHITE)
-	_popup_line(box, "재료: " + _t.kitchen.ingredients_text() + "  (식재창고에선 안 상함 · 창고 · 땅에선 생선 · 고기 1일 · 과일 3일)", DIM)
-	_popup_line(box, "배고프면 (포만감 %d↓) 음식 → 과일 → 날것 순서로 먹음. 날생선 · 날고기는 배탈 30%% — 하루 약 %d인분" % [_t.rules.eat_below, need])
-	if not _t.canteen_serving():
-		_popup_line(box, "식당이 없거나 요리사가 없어 조리를 안 함 — 빵이 떨어지면 날것을 먹어요", DOWN_COLOR)
-	_popup_line(box, "버팀: %s" % ("%d일" % (_t.food / need) if need > 0 else "먹는 사람 없음"), DOWN_COLOR if _t.food < need else Color.WHITE)
-	_popup_line(box, _delta_text("food") + "  ·  어제보다 %+d" % _t.change_since_yesterday("food"))
-	_popup_line(box, "사냥막 %d곳 · 농장 %d곳" % [_t.count_built("hunting_lodge"), _t.count_built("farm")])
+## 자원 바 펼침 목록 (C-059 1장): 모든 자원 한 줄씩 「이름 지금 / 상한」, 식당 음식 · 빵은 건물 합계. 게임은 멈추지 않음
+func _stock_popup(box: VBoxContainer) -> void:
+	_popup_title(box, "자원 (지금 / 상한)")
+	_popup_line(box, "피 %d / %d · 금화 %d" % [_t.blood, _t.blood_cap(), _t.gold])
+	var lg: Logistics = _t.logistics
+	for res: String in Logistics.STORED:
+		var now: int = lg.stock(res)
+		if res == "smoked" and now == 0:  # 훈제막은 1막 꺼 둠
+			continue
+		var cap: int = lg.capacity(res)
+		_popup_line(box, "%s %d / %d" % [TerritoryLogic.resource_name(res), now, cap], BAD if now > cap else (WARN if now >= cap else Color.WHITE))
+	_popup_line(box, "식당 음식 %d인분 (식당 합계)" % (_t.kitchen.total_kind("canteen") + _t.kitchen.total_kind("")))
+	_popup_line(box, "빵 %d인분 (빵집 합계)" % _t.kitchen.total_kind("bread"))
+	_popup_line(box, "창고를 짓거나 올리면 상한이 늘어요. 다시 누르거나 Esc로 접기", DIM)
 
 
 
