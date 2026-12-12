@@ -469,18 +469,18 @@ func food_need_exact() -> float:
 	return book.people.size() * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
 
 
-## C-026: 출정이 처음 열리는 밤 (첫 사냥 날 22:00) — 영지민으로 살던 동료 후보를 명단에서 빼고 돌려줌
+## C-026 · C-064: 영지민으로 살던 동료 후보 중 받은 날이 before_day 전인 사람을 명단에서 빼고 돌려줌 (받은 다음 날 18:00에 드러남)
 ## [{unit, seat (주인 칸에 앉아 있던 건물 uid, 0 = 없음), fatigue, name}]. 런이 동료로 받고 주인 칸에 다시 앉힘
-func reveal_companions() -> Array[Dictionary]:
+func reveal_companions(before_day: int = 999) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	companions_revealed = true
 	for p in book.people.duplicate():
 		var unit: String = String(p.get("companion_id", ""))
-		if unit == "":
+		if unit == "" or int(p.get("companion_since", 0)) >= before_day:
 			continue
 		var seat: int = int(p.work) if p.job in ResidentBook.OWNER_JOBS and int(p.work) != 0 else 0
 		list.append({"unit": unit, "seat": seat, "fatigue": int(p.fatigue), "name": String(p.name)})
 		book.remove(p)
+		companions_revealed = true
 	return list
 
 

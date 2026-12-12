@@ -9,12 +9,12 @@ var _failures: int = 0
 
 func _init() -> void:
 	_run("검은 숲 지도: 자리 11 · 길", _test_map)
-	_run("시계: 행동할 때만 · 첫 밤 22:00 · 보름 · 그믐", _test_clock)
+	_run("시계: 행동할 때만 · 보름 · 그믐", _test_clock)
 	_run("길 찾기 · 볼크 길 · 박쥐 지름길", _test_route)
-	_run("튜토리얼 3일: 고정 핀 2개 → 전투 → 귀환", _test_tutorial_day3)
-	_run("튜토리얼 4일: 도적 야영지 리라 구출 · 더 털기 · 채집", _test_tutorial_day4)
-	_run("튜토리얼 5일: 예배당 연속 전투 · 핀치 · 나그네 · 안개", _test_tutorial_day5)
-	_run("무작위 핀 (6일부터): 수 · 종류 · 안개 · 나그네", _test_random_pins)
+	_run("튜토리얼 밤 1 (1일): 고정 핀 2개 → 전투 → 귀환", _test_tutorial_day3)
+	_run("튜토리얼 밤 2 (2일): 도적 야영지 리라 구출 · 더 털기 · 채집", _test_tutorial_day4)
+	_run("튜토리얼 밤 3 (3일): 예배당 연속 전투 · 핀치 · 나그네 · 안개", _test_tutorial_day5)
+	_run("무작위 핀 (4일부터): 수 · 종류 · 안개 · 나그네", _test_random_pins)
 	_run("자리마다 자주 나오는 종류", _test_favored)
 	_run("보름 보스 · 그믐 보물", _test_moon_pins)
 	_run("쓸어버리기 · 위험도", _test_sweep)
@@ -23,6 +23,7 @@ func _init() -> void:
 	_run("새벽 · 햇빛 · 박쥐 탑", _test_dawn_tower)
 	_run("런: 지도 만들기 · 귀환 정산 · 의심 · 새벽 한 줄", _test_run)
 	_run("중단 저장: to_dict → from_dict", _test_suspend)
+	_run("C-064: 쉰 밤 뒤 튜토리얼 밤 밀림", _test_tutorial_slide)
 	_run("글 이벤트 데이터 (CSV → tres)", _test_event_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -56,14 +57,14 @@ func _test_map() -> void:
 	for road in map.roads:
 		_check(not map.site(road.a).is_empty() and not map.site(road.b).is_empty(), "길 %s—%s: 양 끝 자리가 있음" % [road.a, road.b])
 	_check(map.pin_kinds("bandit_camp")[0] == "bandit" and map.pin_kinds("herb_grove")[0] == "gather", "자리마다 놓일 핀 (첫 번째 = 자주 나오는 종류)")
-	_check(map.tutorial.has(3) and map.tutorial.has(4) and map.tutorial.has(5), "튜토리얼 3 · 4 · 5일 고정 핀")
+	_check(map.tutorial.has(1) and map.tutorial.has(2) and map.tutorial.has(3), "튜토리얼 밤 1 · 2 · 3 고정 핀 (C-064)")
 
 
 func _test_clock() -> void:
 	var night: NightMapLogic = _night(6)
 	_check(night.clock_text() == "18:00" and night.night_length == 720, "보통 밤 18:00 ~ 06:00 (12시간)")
-	var first: NightMapLogic = _night(3, ["lord"], "", 22 * 60)
-	_check(first.clock_text() == "22:00" and first.night_length == 480, "첫 밤 22:00 출발 (8시간)")
+	var first: NightMapLogic = _night(1, ["lord"], "", 22 * 60)
+	_check(first.clock_text() == "22:00" and first.night_length == 480, "출발 시각을 따로 주면 (22:00) 8시간")
 	var full: NightMapLogic = _night(8, ["lord"], "full")
 	_check(full.clock_text() == "16:00" and full.night_length == 840, "보름 +2시간 (16:00부터)")
 	var dark: NightMapLogic = _night(9, ["lord"], "new")
@@ -80,13 +81,13 @@ func _test_route() -> void:
 	var volk: NightMapLogic = _night(6, ["lord", "blacksmith"])
 	_check(volk.route("castle", "wolf_den").minutes == 90, "볼크가 있으면 바위 길: 성 → B → 굴 1시간 30분")
 	_check(night.route("castle", "chapel").minutes == 150 and night.route("castle", "chapel", true).minutes == 60, "박쥐: 성 ↔ 예배당 지름길 2시간 → 1시간")
-	var early: NightMapLogic = _night(3)
-	_check(not early.can_move("bandit_camp") and early.travel_minutes("bandit_camp") == -1, "3일엔 도적 야영지가 안 열림")
+	var early: NightMapLogic = _night(1)
+	_check(not early.can_move("bandit_camp") and early.travel_minutes("bandit_camp") == -1, "1일엔 도적 야영지가 안 열림 (2일부터)")
 	_check(early.can_move("path_a") and not early.can_move("castle"), "성에 있으면 성으로는 이동 없음")
 
 
 func _test_tutorial_day3() -> void:
-	var night: NightMapLogic = _night(3, ["lord", "blacksmith", "cook"], "", 22 * 60)
+	var night: NightMapLogic = _night(1, ["lord", "blacksmith", "cook"], "", 22 * 60)
 	night.place_pins()
 	_check(night.pins.size() == 2 and night.pins.path_a.battles == ["wolf"] and night.pins.path_b.battles == ["wolf|wolf"], "고정 핀 2개: 숲길 늑대 1 · 늑대 2")
 	_check(not night.pins.path_a.fog and not night.pins.path_b.fog, "첫 밤엔 안개 없음")
@@ -111,7 +112,7 @@ func _test_tutorial_day3() -> void:
 
 
 func _test_tutorial_day4() -> void:
-	var night: NightMapLogic = _night(4, ["lord", "blacksmith", "cook"])
+	var night: NightMapLogic = _night(2, ["lord", "blacksmith", "cook"])
 	night.recruit_points = {"bandit_camp": "hunter"}
 	night.place_pins()
 	_check(night.pins.has("bandit_camp") and night.pins.has("herb_grove") and night.pins.path_a.event == "lost_person", "고정 핀: 도적 야영지 · 채집 · 길 잃은 사람")
@@ -145,7 +146,7 @@ func _test_tutorial_day4() -> void:
 
 
 func _test_tutorial_day5() -> void:
-	var night: NightMapLogic = _night(5, ["lord", "blacksmith", "cook", "hunter"])
+	var night: NightMapLogic = _night(3, ["lord", "blacksmith", "cook", "hunter"])
 	night.recruit_points = {"chapel": "tax_officer"}
 	night.place_pins()
 	_check(night.pins.chapel.battles.size() == 2 and night.pins.chapel.enemy_first == [false, true], "예배당: 연속 전투 2번 (두 번째는 매복)")
@@ -336,15 +337,15 @@ func _test_run() -> void:
 	run.recruit("cook")
 	run.prologue = false
 	var night: NightMapLogic = run.make_night_map()
-	_check(night.day == 3 and night.clock_text() == "22:00" and night.pins.size() == 2, "3일 첫 밤: 22:00, 고정 핀 2개")
+	_check(night.day == 1 and night.clock_text() == "18:00" and night.night_length == 720 and night.pins.size() == 2, "1일 첫 밤: 18:00 (12시간), 고정 핀 2개 (C-064)")
 	_check(night.party_ids == ["lord", "blacksmith", "cook"], "파티: 영주 + 볼크 + 마르타")
 	_check(run.moon_phase(7) == "full" and run.moon_phase(6) == "" and run.moon_phase(14) == "full" and run.moon_phase(8) == "new" and run.moon_phase(28) == "full" and run.is_boss_night() == false, "달 7일 (C-058): 7 · 14 · 28일 보름 · 8일 그믐")
 	var bn := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 14, "full")
 	bn.boss_night = true
 	bn.boss_override = run.plan.boss_groups[14]
 	bn.place_pins()
-	_check(bn.pins.has("bandit_camp") and String(bn.pins.bandit_camp.kind) == "boss" and run.plan.boss_nights == PackedInt32Array([7, 14, 21]) and run.plan.forced_hunter_days == PackedInt32Array([28]) and run.plan.night_count() == 26,
-		"C-058: 보스 7 · 14 · 21 (14일은 그 날의 무리), 28일 강제 방어, 밤 3~28일 26번")
+	_check(bn.pins.has("bandit_camp") and String(bn.pins.bandit_camp.kind) == "boss" and run.plan.boss_nights == PackedInt32Array([7, 14, 21]) and run.plan.forced_hunter_days == PackedInt32Array([28]) and run.plan.night_count() == 28,
+		"C-058: 보스 7 · 14 · 21 (14일은 그 날의 무리), 28일 강제 방어, 밤 1~28일 28번 (C-064)")
 	night.loot = {"blood": 20, "gold": 10, "herb": 4, "residents": 2}
 	night.suspicion = 8
 	night.notes = ["세바스: 어젯밤 여행자 한 분이 길을 잃으셨다고 합니다."]
@@ -360,9 +361,9 @@ func _test_run() -> void:
 	_check(notes.size() == 2 and String(notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
 	_check(run.night_done and run.picks_left == 1 and run.night_wins == 2, "밤 끝 → 칙령 보상 1번 (이긴 전투 2)")
 	run.finish_return()
-	_check(not run.has_joined("hunter") and run.current_day() == 4, "4일 밤: 리라는 아직 (도적 야영지에서 구출)")
-	var day4: NightMapLogic = run.make_night_map()
-	_check(day4.recruit_points.get("bandit_camp", "") == "hunter", "4일 밤 지도: 도적 야영지에 리라")
+	_check(not run.has_joined("hunter") and run.current_day() == 2, "2일 밤: 리라는 아직 (도적 야영지에서 구출)")
+	var day2: NightMapLogic = run.make_night_map()
+	_check(day2.recruit_points.get("bandit_camp", "") == "hunter" and day2.pins.has("bandit_camp"), "2일 밤 지도: 도적 야영지에 리라")
 
 
 func _test_suspend() -> void:
@@ -387,3 +388,21 @@ func _test_event_data() -> void:
 	_check(events.any(func(e: NightEventData) -> bool: return e.id == "traveler" and e.choices.size() == 3), "나그네 선택지 3개")
 	for e in events:
 		_check(not e.choices.is_empty() and e.text != "", "%s: 글 · 선택지" % e.id)
+
+
+## C-064: 쉰 밤만큼 튜토리얼 밤이 다음에 나가는 밤으로 밀림 (리라 구출도 같이)
+func _test_tutorial_slide() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 5
+	run.start()
+	run.leave_territory()
+	run.rest_night()  # 1일 밤 쉼
+	_check(run.rested_days == [1] and run.last_night.joined.is_empty(), "1일 밤을 쉼 (새벽에 찾아오는 동료 없음)")
+	run.finish_return()
+	_check(run.current_day() == 2 and run.tutorial_step() == 1, "2일 밤 = 튜토리얼 밤 1")
+	var night: NightMapLogic = run.make_night_map()
+	_check(night.pins.size() == 2 and night.pins.has("path_a") and night.pins.has("path_b"), "2일 밤에 첫 밤 핀 (숲길 늑대 둘)")
+	run.night_index += 1
+	_check(run.current_day() == 3 and run.tutorial_step() == 2 and run.recruit_points().get("bandit_camp", "") == "hunter", "3일 밤 = 튜토리얼 밤 2 (도적 야영지 리라)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.rested_days == [1] and copy.tutorial_step() == 2, "저장: 쉰 밤")

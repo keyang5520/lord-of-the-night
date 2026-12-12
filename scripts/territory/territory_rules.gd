@@ -16,7 +16,7 @@ extends Resource
 @export var start_stone: int = 20
 @export var start_steel: int = 0
 @export var start_food: int = 30
-## 시작 피 = 와인 9병 (C-032): 하루 3씩 → 3일 18:00 마지막 3을 먹고 0 → 첫 사냥
+## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 1일 밤부터 사냥 피로 채움
 @export var start_blood: int = 9
 @export var start_happiness: int = 50
 @export var start_fear: int = 0

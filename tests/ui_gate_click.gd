@@ -117,21 +117,20 @@ func _run() -> void:
 	await _press(_find_button(box, "세바스에게 맡긴다"))
 	_check(t.suspicion == 5 and not box.visible, "세바스에게 맡긴다 → 의심 +5, 창 닫힘")
 
-	print("[18:00 오늘 밤 모닥불 (C-034 ①)]")
+	print("[18:00 ① 오늘 밤 모닥불 → ② 해 질 녘 보고 (C-034 ① · C-064)]")
+	scene.show_day_report = true  # 보고 창을 띄워 두고 봄 (안 그러면 바로 해 질 녘 준비로)
 	t.work_until(t.rules.bonfire_minute - 10)
 	scene._minute = TerritoryHud.DAY_START + t.rules.bonfire_minute + 5
 	for i in 3:
 		await process_frame
-	_check(box.visible and _find_button(box, "피운다") != null and _find_button(box, "안 피운다") != null and t.minute == t.rules.bonfire_minute,
-		"2일 18:00: 시계가 멈추고 세바스 「오늘 밤 모닥불을 피울까요?」")
+	_check(box.visible and _find_button(box, "피운다") != null and _find_button(box, "안 피운다") != null and not scene._day_done,
+		"2일 18:00: 시계가 멈추고 세바스 「오늘 밤 모닥불을 피울까요?」 (사냥 나가는 날에도)")
 	await _press(_find_button(box, "안 피운다"))
-	_check(not _has_text(box, "모닥불") and not t.life.bonfire_plan and not t.life.evening(), "안 피운다 → 창 닫힘 · 계속 일함 · 다음 선택도 끔")
-	box.visible = false  # 뒤이어 뜬 바람 카드는 닫음
+	_check(not t.life.bonfire_plan and scene._day_done and _find_button(box, "해 질 녘 준비") != null, "안 피운다 → 해 질 녘 보고 · 다음 선택도 끔")
+	_check(scene.find_child("BonfirePlan", true, false) == null, "시계 옆 「불」 버튼은 없음 (매일 18:00에 물어봄)")
+	box.visible = false
+	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
 	t.life.wish = {}
-	var plan: Button = scene._hud._bonfire
-	_check(plan.visible and plan.modulate.a < 1.0, "시계 옆 「불」 버튼: 꺼짐은 흐리게")
-	await _press(plan)
-	_check(t.life.bonfire_plan and not t.life.evening(), "「불」 클릭 → 켬 (오늘은 이미 정해서 내일 저녁부터)")
 
 	print("[3일 16:00 예비 점검 · 7일 감찰 (C-030)]")
 	t.day = 3

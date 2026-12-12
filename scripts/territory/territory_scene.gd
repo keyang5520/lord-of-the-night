@@ -242,7 +242,7 @@ func _process(delta: float) -> void:
 		return
 	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
-	_t.life.ask_bonfire = _run.manual_bedtime()  # 영주가 영지에 있는 날만 18:00에 직접 물어봄 (C-034 ①)
+	_t.life.ask_bonfire = true  # 18:00에 매일 직접 물어봄 (C-064: 나가든 안 나가든)
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _portal_box.visible and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
@@ -474,13 +474,6 @@ func bed_minute() -> float:
 
 
 ## 근무 시간 −/+ (C-039): 오늘부터 바로. 지금 시각보다 짧게는 못 줄임
-## 오늘 밤 모닥불 켬/끔 (C-034 ①). 이미 18:00에 정한 날은 내일부터
-func toggle_bonfire_plan() -> void:
-	_t.life.bonfire_plan = not _t.life.bonfire_plan
-	_log("모닥불: %s%s" % ["켬" if _t.life.bonfire_plan else "끔", " (내일 저녁부터)" if _t.life.bonfire_decided_day == _t.day else ""])
-	_hud.refresh()
-
-
 func change_work_hours(step: int) -> void:
 	if _day_done or not _t.set_work_hours(_t.work_hours + step):
 		return
@@ -813,6 +806,9 @@ func _go_to_bed() -> void:
 ## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (영지민 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 근무가 끝난 시각.
 ## 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
 func _start_day() -> void:
+	if _t.life.waiting_answer():  # C-064: 18:00 ① 모닥불 → ② 감찰 · 해 질 녘 보고
+		_first_ui.show_bonfire(_start_day)
+		return
 	if _t.audit.due():  # 7일 18:00 감찰관 오토 (C-030): 장부 · 길 → 밤 선택 뒤 하루 보고
 		_first_ui.show_audit(_start_day)
 		return
@@ -846,20 +842,9 @@ func _start_day() -> void:
 		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_report_box.add_child(summary)
-	if _run.prologue:  # 마지막 조용한 날 보고 다음: 포탈로 첫 사냥 안내 (act1-tutorial.md)
+	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날 (C-037 스위치): 보고 다음 잠들기
 		var guide := Label.new()
-		if _run.is_quiet_day():
-			guide.text = "세바스: 오늘은 여기까지입니다. 손님이 다녀가실 때까지는 조용히 지내시죠. (사냥 문은 %d일 밤에 열립니다)" % _run.next_night_day()
-			if not RunState.hunt_on:  # C-037: 밤 사냥 꺼 둠
-				guide.text = "세바스: 오늘은 여기까지입니다. 이만 영지민들을 재우시지요."
-			# 다음 날 면접의 복선 (companion-roster.md) · 2일 보고 끝 포탈 깜빡임 (act1-tutorial.md 2일 6)
-			match _run.territory_day():
-				1:
-					guide.text += "\n세바스: 국경 쪽에서 제국이 대장장이들을 징집한답니다. 도망치는 사람도 있겠지요."
-				2:
-					guide.text += "\n세바스: 식당 이야기가 국경 마을에 퍼졌습니다. 요리사들은 솥 냄새를 잘 맡지요.\n(성 옆 꺼진 포탈이 한 번 희미하게 보랏빛으로 깜빡입니다.) 세바스: …아직은 아닙니다."
-		else:
-			guide.text = "세바스: 와인이 떨어졌습니다. 오늘 밤엔 직접 드셔야겠습니다. 저 문이 오늘 처음 빛납니다. (영주 집 옆 포탈을 누르세요 · 영지민은 근무가 끝나면 알아서 잡니다)"
+		guide.text = "세바스: 오늘은 여기까지입니다. 이만 영지민들을 재우시지요."
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(guide)
@@ -882,8 +867,8 @@ func _start_day() -> void:
 		go.text = "해 질 녘 준비 ▶ (%d일 밤)" % _run.next_night_day()
 		go.pressed.connect(_depart)
 	_report_box.add_child(go)
-	var first_hunt: bool = _run.prologue and not _run.is_quiet_day()  # 첫 사냥 날: 포탈 안내는 창으로
-	if not show_day_report and not first_hunt:  # 창 없이 넘어감: 버튼이 하던 일을 바로
+
+	if not show_day_report:  # 창 없이 넘어감: 버튼이 하던 일을 바로 (C-064: 1일부터 18:00 → 해 질 녘 준비)
 		for child in _report_box.get_children():
 			if child is Label and child != head:
 				_log((child as Label).text)
@@ -977,13 +962,11 @@ func _show_portal() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
 	title.text = "사냥 맵으로 이동하시겠습니까?" if _day_done else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
-	# 첫 사냥 전 (C-020, buildings.md 3장 포탈): 꺼진 돌문. 마지막 조용한 날은 근무가 끝나 잠든 뒤 · 보고 뒤에 처음 열림
-	if _run.prologue and (_run.is_quiet_day() or not _day_done):
+	# 밤 사냥을 꺼 둔 날 (C-037): 꺼진 돌문
+	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037). C-064: 1일부터 매일 18:00에 열림
 		title.text = "꺼진 돌문입니다."
 		var locked := Label.new()
-		locked.text = "세바스: 손님이 다녀가실 때까지는 조용히 지내시죠." if _run.is_quiet_day() else "세바스: 오늘 밤, 영지민들을 재우고 나면 문이 열립니다."
-		if not RunState.hunt_on:  # C-037
-			locked.text = "세바스: 밤 사냥 문은 아직 닫혀 있습니다."
+		locked.text = "세바스: 밤 사냥 문은 아직 닫혀 있습니다."
 		locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		box.add_child(locked)

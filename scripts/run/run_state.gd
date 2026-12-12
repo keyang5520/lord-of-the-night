@@ -117,6 +117,8 @@ static var hunt_on: bool = true
 var awakening: int = 0
 ## 사냥꾼의 밤 (C-050): {done_days: 강제 판을 치른 날, active, wave, held, prep, forced, waves, skipped}
 var hunters: Dictionary = {}
+## 사냥을 쉰 밤의 날 (C-064): 튜토리얼 밤 1 → 2 → 3은 쉰 밤만큼 다음에 나가는 밤으로 밀림
+var rested_days: Array[int] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -966,7 +968,7 @@ func run_day() -> Array[String]:
 	collect_bought_gear()
 	_apply_faith_change()
 	_take_consumables()
-	if prologue and not is_quiet_day() and not territory.companions_revealed:  # 첫 사냥 날 22:00: 포탈이 처음 열림 (C-026)
+	if not is_quiet_day():  # C-064: 받은 다음 날 18:00에 동료로 드러남 (advance_day 뒤라 오늘 = day − 1)
 		last_report.append_array(_reveal_companions())
 	pull_companions_from_territory()
 	return last_report
@@ -975,10 +977,10 @@ func run_day() -> Array[String]:
 ## C-026: 영지민으로 살던 볼크 · 마르타가 동료로 드러남. 주인 칸은 그대로, 다른 일은 빈 자리로. 보고 문장
 func _reveal_companions() -> Array[String]:
 	var lines: Array[String] = []
-	var found: Array[Dictionary] = territory.reveal_companions()
+	var found: Array[Dictionary] = territory.reveal_companions(territory.day - 1)
 	if found.is_empty():
 		return lines
-	lines.append("세바스: 사냥을 가시려면 손이 필요하겠지요. 마침 쓸 만한 인간이 %s 있습니다." % ("둘" if found.size() == 2 else "%d명" % found.size()))
+	lines.append("세바스: 사냥을 가시려면 손이 필요하겠지요. 마침 쓸 만한 인간이 %s 있습니다." % ({1: "하나", 2: "둘"}.get(found.size(), "%d명" % found.size())))
 	for f: Dictionary in found:
 		var unit_id: String = String(f.unit)
 		recruit(unit_id)
@@ -1383,6 +1385,7 @@ func make_night_map() -> NightMapLogic:
 	night.rng.seed = rng.randi()
 	night.boss_night = is_boss_night()
 	night.boss_override = plan.boss_groups.get(day, {})
+	night.tutorial_step = tutorial_step()
 	night.party_ids = tonight_party_ids()
 	night.party_level = party_level()
 	night.party_power = party_power()
@@ -1480,6 +1483,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 ## 해 질 녘 「쉬기」 (day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
 ## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
 func rest_night() -> void:
+	if not rested_days.has(current_day()):
+		rested_days.append(current_day())
 	eat_meal()
 	for unit_id: String in roster():
 		if not roster()[unit_id].is_lord:
@@ -1488,7 +1493,7 @@ func rest_night() -> void:
 	night_done = true
 	departed = true
 	picks_left = 0
-	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": _late_recruits(), "night_work": _night_work()}
+	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work()}
 	dawn_pending = true
 
 
@@ -2144,7 +2149,7 @@ func to_dict() -> Dictionary:
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(),
-		"awakening": awakening, "hunters": hunters.duplicate(true),
+		"awakening": awakening, "hunters": hunters.duplicate(true), "rested_days": rested_days.duplicate(),
 	}
 
 
@@ -2220,6 +2225,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.exp[key] = int(d.exp[key])
 	run.awakening = int(d.get("awakening", 0))
 	run.hunters = d.get("hunters", {})
+	for x in d.get("rested_days", []):
+		run.rested_days.append(int(x))
 	if run.hunters.has("done_days"):  # JSON은 숫자를 실수로
 		run.hunters["done_days"] = Array(run.hunters.done_days).map(func(x: Variant) -> int: return int(x))
 	for key: String in ["wave", "held"]:
@@ -2285,7 +2292,7 @@ func has_joined(unit_id: String) -> bool:
 ## 이 밤 필드에서 동료가 숨어 있는 지점 (지점 id → 유닛 id)
 func recruit_points() -> Dictionary:
 	var points: Dictionary = {}
-	var on: Dictionary = plan.recruits_on(current_day()) if plan != null else {}
+	var on: Dictionary = plan.recruits_on(tutorial_step()) if plan != null else {}  # C-064: 쉰 밤만큼 밀림
 	for unit_id: String in on:
 		if not recruited.has(unit_id):
 			points[on[unit_id]] = unit_id
@@ -2303,7 +2310,7 @@ func recruit(unit_id: String) -> void:
 ## 이 밤에 못 찾은 동료는 새벽에 제 발로 성에 찾아옴. 보고 문장
 func _late_recruits() -> Array[String]:
 	var lines: Array[String] = []
-	for unit_id: String in plan.recruits_on(current_day()):
+	for unit_id: String in plan.recruits_on(tutorial_step()):
 		if not recruited.has(unit_id):
 			recruited.append(unit_id)
 			var data: UnitData = load("res://data/units/%s.tres" % unit_id)
@@ -2617,3 +2624,8 @@ func finish_territory_battle(logic: BattleLogic) -> Array[String]:
 			inventory[item_id] = int(inventory.get(item_id, 0)) + (int(parts[1]) if parts.size() == 2 else 1)
 	lines.append_array(territory.win_battle_event())
 	return lines
+
+
+## 오늘 밤이 몇 번째 튜토리얼 밤인가 (C-064): 날 − 그 전에 쉰 밤 수. 지도 데이터 tutorial의 열쇠 (1 · 2 · 3)
+func tutorial_step() -> int:
+	return current_day() - rested_days.filter(func(d: int) -> bool: return d < current_day()).size()

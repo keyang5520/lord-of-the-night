@@ -77,7 +77,7 @@ func _avg(list: Array, key: String) -> float:
 	for row: Dictionary in list:
 		total += float(row[key])
 	return total / list.size()
-
+## 28일 (C-020 · C-058 · C-064): 새 게임처럼 1일 06:00 시작 → 1일 밤부터 매일 사냥. 날 번호 = 「N일 낮 → N일 밤」
 
 ## 28일 (C-020 · C-058): 새 게임처럼 1일 06:00 시작 → 1~3일 낮 경영(밤 사냥 없음) → 3일 밤부터 사냥. 날 번호 = 「N일 낮 → N일 밤」
 func _run(seed_value: int) -> Dictionary:
@@ -103,10 +103,10 @@ func _run(seed_value: int) -> Dictionary:
 		else:
 			_design(t)
 		t.advance_day()  # d일 낮 끝 → 날짜 d+1
-		# d일 밤: 해 질 녘 식사 (영주 피 3), 사냥은 3일 밤부터
+		# d일 밤: 해 질 녘 식사 (영주 피 3), 사냥은 1일 밤부터 (C-064)
 		if not t.castle.vampire_meal(0).lord_fed:
 			hungry += 1
-		if d >= 3:
+		if d >= 1:
 			_night_income(t, d)
 		t.night_work()  # 새벽: 영지민 밤 근무 · 수면
 		# 승급 점검 (C-058: 단계 7 · 7 · 14일 → 7 · 14일)

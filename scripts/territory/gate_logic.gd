@@ -206,11 +206,12 @@ func _make_suspicious(data: Dictionary) -> Dictionary:
 func _make_companion(unit_id: String) -> Dictionary:
 	var data: Dictionary = table.companions.get(unit_id, {})
 	var t: TerritoryLogic = _terr()
-	if t.first_days and not t.companions_revealed:  # C-026: 출정이 열리기 전에는 보통 지원자 모양 → 받으면 영지민 (3일 22:00에 동료로 드러남)
+	if t.first_days:  # C-026 · C-064: 보통 지원자 모양 → 받으면 영지민, 받은 다음 날 18:00에 동료로 드러남
 		var hidden: Dictionary = data.get("hidden", {})
 		var p: Dictionary = t.book.make("migrant", "human", {"name": String(hidden.get("name", unit_id)), "gender": String(hidden.get("gender", "m")),
 			"skills": hidden.get("skills", {"smith": 3}), "traits": hidden.get("traits", [])})
 		p.companion_id = unit_id
+		p.companion_since = t.day
 		return {"kind": "hidden", "person": p, "unit": unit_id, "sus_id": "", "title": "", "quote": String(hidden.get("quote", "")),
 			"whisper": String(hidden.get("whisper", "")), "tip": "", "suspicion": 0}
 	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)

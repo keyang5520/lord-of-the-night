@@ -74,7 +74,6 @@ var _speed_buttons: Array[Button] = []
 var _hours_less: Button
 var _hours_more: Button
 var _hours_label: Label
-var _bonfire: Button
 var _dial: DayDial
 var _countdown: Button
 var _overlay_buttons: Dictionary = {}
@@ -456,9 +455,7 @@ func _refresh_time() -> void:
 	var events: Array[Dictionary] = _t.upcoming_events()
 	var first: Dictionary = events[0]
 	_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
-	if _t.first_days and _t.day <= _t.rules.inspection_day:  # C-030 · C-031 ③: 1~3일은 와인 시계, 4~7일은 감찰 D-n
-		_countdown.text = "와인 %d병 · %s" % [_t.blood, "오늘 저녁 바닥" if _t.day == _t.rules.inspection_day else "3일 저녁 바닥"]  # C-032: 피 = 와인
-	elif _t.audit.days_left() >= 0:
+	if _t.audit.days_left() >= 0:  # 감찰 D-n (C-030)
 		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.days_left() == 0 else "D-%d" % _t.audit.days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	skip_button.visible = scene.can_skip() or scene._skipping
@@ -514,12 +511,6 @@ func tick(delta: float) -> void:
 	_hours_label.text = "%d h" % _t.work_hours
 	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)
 	_hours_more.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours + 1)
-	_bonfire.visible = _t.life.bonfire_open()
-	_bonfire.modulate = Color.WHITE if _t.life.bonfire_plan else Color(1, 1, 1, 0.4)
-	_bonfire.tooltip_text = "오늘 밤 모닥불: %s
-켜면 18:00에 일이 끝나고 우물 앞에 모임 → ♥? · 기분 +%d
-끄면 근무가 끝날 때까지 일함 (영주가 영지에 있는 날은 18:00에 세바스가 물어봄)" % [
-		"켬" if _t.life.bonfire_plan else "끔", _t.rules.bonfire_mood]
 	var blood: Control = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
 		_blink += delta
@@ -1036,10 +1027,6 @@ func _build_clock(parent: Container) -> void:
 	_hours_label.add_theme_font_size_override("font_size", 13)
 	_hours_label.add_theme_color_override("font_color", CLOCK_CREAM)
 	hours.add_child(_hours_label)
-	# 오늘 밤 모닥불 켬/끔 (C-034 ①): 영주가 없는 날 세바스가 따르는 선택. 영주가 있는 날은 18:00에 직접 물어봄 (기본 = 이 선택)
-	_bonfire = _clock_square("불", "BonfirePlan", "")
-	_bonfire.pressed.connect(func() -> void: scene.toggle_bonfire_plan())
-	hours.add_child(_bonfire)
 	_dial = DayDial.new()
 	_dial.name = "DayDial"
 	_dial.custom_minimum_size = Vector2(60, 60)

@@ -89,7 +89,7 @@ func show_hunger() -> void:
 
 # ── C-034 ① 18:00 오늘 밤 모닥불 (그날 고름) ─────────────
 
-func show_bonfire() -> void:
+func show_bonfire(then: Callable = Callable()) -> void:
 	var r: TerritoryRules = _t.rules
 	var box: VBoxContainer = _box()
 	_label(box, "18:00 · 저녁", 18)
@@ -108,6 +108,8 @@ func show_bonfire() -> void:
 		if lit != "":
 			scene._log(lit)
 		scene._refresh()
+		if then.is_valid():
+			then.call()
 	var light_button: Button = _button(row, "피운다", answer.bind(true))
 	light_button.name = "BonfireYes"
 	var dark_button: Button = _button(row, "안 피운다", answer.bind(false))

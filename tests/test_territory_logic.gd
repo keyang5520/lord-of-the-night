@@ -710,10 +710,10 @@ func _test_run_link() -> void:
 	var t: TerritoryLogic = run.territory
 	t.gate.open_today()
 	t.gate.accept_wanderers()  # 1일 아침 떠돌이 3명
-	_check(t != null and t.residents == 3 and not run.roster().has("blacksmith") and run.prologue and run.territory_day() == 1 and t.day == 1 and t.first_days and run.next_night_day() == 3,
-		"필드 런은 1일 낮(영지)부터, 떠돌이 3명·동료 없음 → 첫 사냥은 3일 밤 (C-020)")
+	_check(t != null and t.residents == 3 and not run.roster().has("blacksmith") and run.prologue and run.territory_day() == 1 and t.day == 1 and t.first_days and run.next_night_day() == 1,
+		"필드 런은 1일 낮(영지)부터, 떠돌이 3명·동료 없음 → 첫 사냥은 1일 밤 (C-064)")
 	run.leave_territory()
-	_check(not run.prologue and run.current_day() == 3, "출발 → 3일 밤")
+	_check(not run.prologue and run.current_day() == 1 and run.tutorial_step() == 1, "출발 → 1일 밤 (튜토리얼 밤 1)")
 	run.depart()
 	run.depart()
 	_check(run.tonight_party_ids() == ["lord"] and run.fatigue.is_empty(), "면접에서 안 받았으면 첫 밤은 영주 혼자 (볼크 · 마르타는 성문 면접으로, C-020 ⑥)")
@@ -732,10 +732,14 @@ func _test_run_link() -> void:
 	var hall := _put_building(t, "canteen", Vector2i(130, 120))
 	var marta: Dictionary = t.book.add(t.book.make("migrant", "human", {"name": "마르타", "gender": "f", "skills": {"cook": 3}}))
 	marta.companion_id = "cook"
+	marta.companion_since = 2
 	t.book.set_job(marta, "owner", hall.uid)
+	t.day = 3  # 2일 18:00 하루 진행 뒤: 2일에 받은 볼크는 아직
+	_check(run._reveal_companions().is_empty(), "받은 날 저녁엔 안 드러남 (C-064)")
+	t.day = 4  # 3일 18:00 하루 진행 뒤
 	var shown: Array[String] = run._reveal_companions()
 	_check(run.roster().has("blacksmith") and run.roster().has("cook") and t.residents == 3 and t.companions_revealed and shown.size() == 3,
-		"3일 22:00 포탈이 열리면 둘이 동료로 드러남 (영지민 5 → 3, %s)" % [shown])
+		"받은 다음 날 18:00에 동료로 드러남 (영지민 5 → 3, %s)" % [shown])
 	_check(hall.assigned == "cook" and shown.any(func(l: String) -> bool: return l.contains("식당 주인은 그대로")), "마르타는 식당 주인 그대로 (동료로 앉음)")
 	_check(shown.any(func(l: String) -> bool: return l.begins_with("볼크") and l.contains("하던 일 자리가 비었습니다")), "볼크가 하던 건축 자리는 빔")
 	t.day = 1
@@ -2683,8 +2687,8 @@ func _test_gate() -> void:
 	_check(t.book.people[-1].home == 0 and int(t.book.people[-1].home_pref) == -1, "빈자리가 있어도 「집 없이」 → 노숙 (그대로)")
 	t.gate.reject_rest()
 	_check(not t.gate.pending() and t.gate.accepted_today == 2, "다 끝남: 오늘 2명")
-	# 2일: 6명 + 볼크 — 출정이 열린 뒤에 오면 바로 동료 카드 (C-026: 그 전에는 보통 지원자 모양, _test_run_link)
-	t.companions_revealed = true
+	# 2일: 볼크 — 새 게임이 아닌 영지(first_days 끔)에선 바로 동료 카드. 새 게임은 보통 지원자 모양 (C-026 · C-064, _test_run_link)
+	t.first_days = false
 	t.gate.offers = {"blacksmith": 2, "cook": 3}
 	t.rules.suspicious_chance = 0.0
 	t.day = 2
@@ -2697,6 +2701,7 @@ func _test_gate() -> void:
 	_check(copy.gate.applicants.size() == 1 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
 		and copy.gate.applicants.all(func(x: Dictionary) -> bool: return x.person.is_empty() or typeof(x.person.id) == TYPE_INT), "저장 → 불러오기: 남은 지원자 그대로")
 	_check(t.gate.accept(volk, "", 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
+	t.first_days = true
 	# 볼크를 돌려보내면 4일 면접에 다시 옴
 	var g := _flat()
 	g.gate.offers = {"blacksmith": 2}

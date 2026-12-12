@@ -53,10 +53,10 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	var scene: Control = current_scene
-	print("[밤 지도 화면 · 3일 첫 밤]")
+	print("[밤 지도 화면 · 1일 첫 밤]")
 	_check(scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.night_map != null, "밤 지도가 열림 (걷는 필드는 꺼 둠)")
 	var night: NightMapLogic = gs.night_map
-	_check(night.clock_text() == "22:00" and night.pins.size() == 2, "22:00 · 고정 핀 2개 (숲길 늑대)")
+	_check(night.clock_text() == "18:00" and night.pins.size() == 2, "18:00 · 고정 핀 2개 (숲길 늑대)")
 	var inside: bool = true
 	for child in scene.get_children():
 		if child is Control and child.visible and child.size != Vector2.ZERO:
@@ -77,7 +77,7 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
 	await create_timer(0.8).timeout
-	_check(night.site == "path_a" and night.clock_text() == "22:30", "도착: 숲길 A · 22:30 (이동 30분)")
+	_check(night.site == "path_a" and night.clock_text() == "18:30", "도착: 숲길 A · 18:30 (이동 30분)")
 	var fight: Button = _button(scene._pin_box, "Pin_fight")
 	_check(fight != null and _button(scene._pin_box, "Pin_leave") != null, "핀 창: 싸운다 · 그냥 지나간다")
 	_check(FileAccess.file_exists(gs.SUSPEND_PATH), "도착하면 중단 저장")
@@ -98,7 +98,7 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	scene = current_scene
-	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "23:00", "지도로 돌아옴: 핀 끝 · 23:00")
+	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()

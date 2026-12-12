@@ -31,6 +31,8 @@ const EVENT_DIR: String = "res://data/night_events/"
 var map: NightMapData
 var rules: FieldRules
 var day: int = 1
+## 튜토리얼 밤 번호 (C-064, RunState.tutorial_step): 0이면 날로 찾음
+var tutorial_step: int = 0
 ## "full" 보름 · "new" 그믐 · "" 보통
 var moon: String = ""
 ## 보름 보스를 놓을 밤인가 (RunPlan.boss_nights)
@@ -332,8 +334,9 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	pins.clear()
 	if events.is_empty():
 		events = load_events()
-	if map.tutorial.has(day):
-		for entry: Dictionary in map.tutorial[day]:
+	var tut: int = tutorial_step if tutorial_step > 0 else day
+	if map.tutorial.has(tut):
+		for entry: Dictionary in map.tutorial[tut]:
 			var pin: Dictionary = _make_pin(String(entry.kind), String(entry.site), events)
 			if entry.has("battles"):
 				pin.battles = (entry.battles as Array).duplicate()
