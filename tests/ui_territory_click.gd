@@ -300,6 +300,7 @@ func _run() -> void:
 		await _key(KEY_ESCAPE)
 	scene._refresh()
 	await _test_seat_picker(scene)
+	await _test_stock_groups(scene)
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
 	print("[카메라]")
 	var fit: float = grid.cell_size()
@@ -351,8 +352,8 @@ func _run() -> void:
 	scene._refresh()
 	_check(hud._cells.wood.panel.tooltip_text == "나무 %d / %d" % [scene._t.amount_of("wood"), scene._t.logistics.capacity("wood")] and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
 		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
-	_check(hud._cells.food.panel.tooltip_text.begins_with("음식 %d인분\n" % scene._t.food) and hud._cells.food.panel.tooltip_text.contains(scene._t.kitchen.dish_name("sebas_bread")),
-		"음식 툴팁: 인분 + 종류별 한 줄씩 (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
+	_check(hud._cells.food.panel.tooltip_text.begins_with("식량 %d — 바로 먹을 수 있는 것\n" % scene._t.edible()) and hud._cells.food.panel.tooltip_text.contains("세바스의 빵") and hud._cells.food.panel.tooltip_text.contains("하루에 먹는 양"),
+		"식량 툴팁: 합계 + 어디에 있는지 + 하루에 먹는 양 (C-067) (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
 	# Tab 저장소 현황 (C-042): 누르는 동안 / ≡ 설정에서 토글
 	await _key(KEY_TAB)
 	_check(not scene.storage_overlay_on(), "Tab을 떼면 오버레이 꺼짐 (누르는 동안만)")
@@ -1014,3 +1015,46 @@ func _test_seat_picker(scene: Control) -> void:
 	t.companions.clear()
 	t.pick_sort = "power"
 	scene._close_selection()
+
+
+## C-067: 자원 바 칸 클릭 → 묶음 목록 (피 · 금화 / 나무류 / 돌류 / 금속류 / 음식류), 「+3 과일」은 식량 칸 아래, 식량 = 음식 + 과일
+func _test_stock_groups(scene: Control) -> void:
+	print("[C-067 자원 바 묶음 · 식량 = 음식 + 과일]")
+	var t: TerritoryLogic = scene._t
+	var hud: TerritoryHud = scene._hud
+	hud.close_popup()
+	t.logistics.stock_of["fruit"] = 4
+	scene._refresh()
+	await process_frame
+	var food_cell: Dictionary = hud._cells.food
+	_check((food_cell.value as Label).text == str(t.kitchen.total() + 4), "식량 칸 숫자 = 음식 인분 + 과일 (%s)" % (food_cell.value as Label).text)
+	_check(String(food_cell.panel.tooltip_text).begins_with("식량 %d — 바로 먹을 수 있는 것" % t.edible()) and String(food_cell.panel.tooltip_text).contains("과일 4 / "), "식량 툴팁: 첫 줄 · 과일 줄")
+	await _click(_rect(hud._cells.wood.panel).get_center())
+	await process_frame
+	_check(hud.popup.visible and hud.popup_key == "stock", "나무 칸 클릭 → 펼침 목록")
+	var groups: Array[String] = []
+	var fruit_after_food: bool = false
+	for label in hud.popup.find_children("*", "Label", true, false):
+		if label.has_meta("stock_group"):
+			groups.append((label as Label).text.split(" ")[0] if (label as Label).text.begins_with("음식류") else (label as Label).text)
+		elif (label as Label).text.begins_with("과일 ") and not groups.is_empty() and groups[-1] == "음식류":
+			fruit_after_food = true
+	_check(groups == ["피 · 금화", "나무류", "돌류", "금속류", "음식류"], "묶음 제목 5개가 이 순서 (%s)" % [groups])
+	_check(fruit_after_food, "과일 줄이 음식류 안에")
+	await _key(KEY_ESCAPE)
+	_check(not hud.popup.visible, "Esc로 접힘")
+	var before: int = scene.get_children().size()
+	hud.show_gains([{"res": "fruit", "n": 3}, {"res": "ore", "n": 1}])
+	var gain: Label = null
+	var ore: Label = null
+	for child in scene.get_children().slice(before):
+		if child is Label and (child as Label).text == "+3 과일":
+			gain = child
+		if child is Label and (child as Label).text == "+1 철광석":
+			ore = child
+	var food_panel: Control = food_cell.panel
+	_check(gain != null and absf(gain.global_position.x + 20 - (food_panel.global_position.x + food_panel.size.x * 0.5)) <= 13, "「+3 과일」이 식량 칸 아래")
+	var steel_panel: Control = hud._cells.steel.panel
+	_check(ore != null and absf(ore.global_position.x + 20 - (steel_panel.global_position.x + steel_panel.size.x * 0.5)) <= 13, "「+1 철광석」이 강철 칸 아래")
+	t.logistics.stock_of["fruit"] = 0
+	scene._refresh()

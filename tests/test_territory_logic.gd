@@ -74,6 +74,7 @@ func _init() -> void:
 	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
+	_run("C-067: 식량 = 음식 + 과일 (채집꾼 오두막)", _test_edible)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -3388,3 +3389,34 @@ func _test_pick_list() -> void:
 	t.pick_sort = "fatigue"
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.pick_sort == "fatigue", "저장: 마지막 정렬 기억")
+
+
+func _test_edible() -> void:
+	var t := _flat()
+	var book: ResidentBook = t.book
+	var hut := _built(t, "forager_hut", Vector2i(0, 0))
+	_real_cellar(t)  # 과일 상한 (영주 집 기본, _built 뒤에)
+	book.people.clear()  # _built가 채운 50명은 빼고 (먹어 버리지 않게)
+	var p: Dictionary = book.add(book.make("migrant", "human", {"name": "과일꾼", "skills": {}}))
+	p.fatigue = 0
+	p.satiety = 100  # 이 사이에 먹지 않게
+	_check(book.seat(p, hut.uid), "채집꾼 오두막에 1명")
+	t.kitchen.dishes[0] = {"bread": 5}  # 영주 집 세바스의 빵 5인분
+	t.logistics.stock_of["fruit"] = 0
+	var food_before: int = t.food
+	var edible_before: int = t.edible()
+	t.work_until(t.minute + 90)  # 걸어가서 20분마다 과일 3
+	_check(t.edible() > edible_before and (t.edible() - edible_before) % 3 == 0 and t.food == food_before, "과일을 따면 식량(먹을 것) +3씩 · 음식 인분은 그대로 (%d → %d, 인분 %d → %d)" % [edible_before, t.edible(), food_before, t.food])
+	_check(t.edible() == t.kitchen.total() + t.logistics.stock("fruit"), "식량 = 음식 인분 + 과일")
+	# 과일만 있고 요리 0: 숫자 > 0, 영지민 수보다 넉넉하면 노랑 아님 (노랑과 같은 기준)
+	for uid: int in t.kitchen.dishes.keys():
+		t.kitchen.dishes[uid] = {}
+	t.logistics.stock_of["fruit"] = 20
+	_check(t.edible() == 20 and not t.food_short(), "과일 20 · 요리 0 · 영지민 1: 식량 20, 노랑 아님 (영지민 %d)" % book.people.size())
+	t.logistics.stock_of["fruit"] = 0
+	_check(t.edible() == 0 and t.food_short(), "다 비면 0 · 노랑")
+	var cap: int = t.logistics.capacity("fruit")
+	t.logistics.stock_of["fruit"] = cap
+	p.satiety = 100
+	t.work_until(t.minute + 41)
+	_check(t.logistics.stock("fruit") == cap, "과일이 상한이면 오두막은 쉼 (%d / %d)" % [t.logistics.stock("fruit"), cap])

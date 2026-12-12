@@ -2,6 +2,17 @@ class_name TerritoryHud
 extends RefCounted
 ## 자원 바에 늘 보이는 재료 (C-059 1장: 철광석 · 곡식 · 밀가루 … 는 펼침 목록에만)
 const MATERIALS: Array[String] = ["wood", "stone", "plank", "brick", "steel"]
+## 자원 묶음 (C-067): 펼침 목록의 묶음 제목 · 「+n」 알림이 뜨는 자원 바 칸. 새 자원은 여기 한 곳에만 넣음
+## items의 "dishes"는 식당 요리 · 빵 · 세바스의 빵 (kitchen), 나머지는 Logistics 재고 id
+const RESOURCE_GROUPS: Array[Dictionary] = [
+	{"label": "피 · 금화", "cell": "", "items": ["blood", "gold"]},
+	{"label": "나무류", "cell": "wood", "items": ["wood", "plank"]},
+	{"label": "돌류", "cell": "stone", "items": ["stone", "brick"]},
+	{"label": "금속류", "cell": "steel", "items": ["ore", "steel"]},
+	{"label": "음식류", "cell": "food", "items": ["dishes", "fruit", "grain", "flour", "fish", "meat", "smoked", "bread", "food"]},
+]
+## 음식류 안의 재료 (요리사가 씀, 식량 숫자에 안 들어감)
+const FOOD_INGREDIENTS: Array[String] = ["grain", "flour", "fish", "meat", "smoked"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
 ## ① 왼쪽 위 영지민 패널 · ② 자원 바 · ③ 오른쪽 위 날짜·시간 · ⑤ 성 문장  /  ④ 왼쪽 아래 사건 기록 · ⑥ 아래 도구 바.
 ## 버튼 아이콘은 Tabler Icons (MIT, assets/icons/). 그래픽 단계에서 고딕 아이콘으로 바꿔도 자리는 그대로.
@@ -141,7 +152,7 @@ func build_top(parent: Container) -> void:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
-	# ② 아이콘 + 숫자 한 줄 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 강철 · 음식 | ②-1 의심 · 피로 · 포만
+	# ② 아이콘 + 숫자 한 줄 (2026-12-08): 피 · 금화 · 나무 · 돌 · 판자 · 벽돌 · 강철 · 식량 (음식 + 과일, C-067) | ②-1 의심 · 피로 · 포만
 	# 자원 칸을 누르면 아래로 모든 자원 목록 (C-059 1장 「자원 바 펼치기」), 다시 누르기 · Esc로 접힘
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 0)
@@ -402,23 +413,87 @@ func _refresh_resources() -> void:
 		cell.value.text = str(_t.amount_of(res))
 		cell.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
 		cell.panel.tooltip_text = "%s %d / %d" % [TerritoryLogic.RESOURCE_NAMES[res], _t.amount_of(res), _t.logistics.capacity(res)]
-	_cells.food.value.text = str(_t.food)
+	var edible: int = _t.edible()
+	_cells.food.value.text = str(edible)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
-	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food  # 종류별 한 줄씩 (2026-12-08)
-	if _t.food > 0:
-		_cells.food.panel.tooltip_text += "\n" + _t.kitchen.dishes_text().replace(" · ", "\n")
+	_cells.food.panel.tooltip_text = food_tooltip()
 	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
 	people_cell.tooltip_text = "영지민 %d명 — 누르면 명단 (2)" % _t.book.people.size()
 
 
 
+
+
+## 「+n」 알림이 뜰 자원 바 칸 (C-067): 자기 칸이 있으면 그 칸, 아니면 묶음의 칸 (과일 · 곡식 · 빵 → 식량, 철광석 → 강철). 없으면 ""
+func gain_cell(res: String) -> String:
+	if _cells.has(res):
+		return res
+	for group: Dictionary in RESOURCE_GROUPS:
+		if (group.items as Array).has(res):
+			return String(group.cell)
+	return ""
+
+
+## 식당 요리 종류별 합 (식당 건물 전부): "귀리죽 8 · 구운 생선 4"
+func _canteen_dishes_text() -> String:
+	var kitchen: Kitchen = _t.kitchen
+	var sum: Dictionary = {}
+	for uid: int in kitchen.dishes:
+		if kitchen.kind_of(uid) != "canteen":
+			continue
+		for id: String in kitchen.dishes[uid]:
+			sum[id] = int(sum.get(id, 0)) + int(kitchen.dishes[uid][id])
+	var parts: PackedStringArray = []
+	for id: String in sum:
+		if int(sum[id]) > 0:
+			parts.append("%s %d" % [kitchen.dish_name(id), int(sum[id])])
+	return " · ".join(parts)
+
+
+## 재료 줄 (과일 빼고, 훈제 고기는 0이면 안 보임): "곡식 10 · 밀가루 2 · 생선 3 · 고기 0" / 다 0이면 "재료 없음"
+func _ingredients_line() -> String:
+	var parts: PackedStringArray = []
+	var any: bool = false
+	for res: String in FOOD_INGREDIENTS:
+		var n: int = _t.logistics.stock(res)
+		if res == "smoked" and n == 0:
+			continue
+		any = any or n > 0
+		parts.append("%s %d" % [String(_t.rules.ingredient_names.get(res, res)), n])
+	return " · ".join(parts) if any else "재료 없음"
+
+
+## 식량 칸 툴팁 (C-067 3장): 바로 먹을 것 (식당 요리 · 빵집 빵 · 세바스의 빵 · 과일) · 재료 · 하루에 먹는 양
+func food_tooltip() -> String:
+	var kitchen: Kitchen = _t.kitchen
+	var edible: int = _t.edible()
+	var lines: PackedStringArray = ["식량 %d — 바로 먹을 수 있는 것" % edible]
+	var fruit: int = _t.logistics.stock("fruit")
+	if edible == 0:
+		lines.append("  먹을 게 없어요. 식당이나 채집꾼 오두막에 사람을 앉혀 보세요")
+	else:
+		var canteen: int = kitchen.total_kind("canteen")
+		if canteen > 0:
+			var kinds: String = _canteen_dishes_text()
+			lines.append("  식당 요리 %d인분%s" % [canteen, ": " + kinds if kinds != "" else ""])
+		if kitchen.total_kind("bread") > 0:
+			lines.append("  빵집 빵 %d인분" % kitchen.total_kind("bread"))
+		if kitchen.total_kind("") > 0:
+			lines.append("  영주 집 세바스의 빵 %d인분" % kitchen.total_kind(""))
+	if fruit > 0 or (edible > 0 and _t.count_built("forager_hut") > 0):
+		lines.append("  과일 %d / %d (따고 3일 지나면 상함)" % [fruit, _t.logistics.capacity("fruit")])
+	lines.append("재료 (요리사가 씀): " + _ingredients_line())
+	lines.append("하루에 먹는 양 약 %d" % _t.food_need())
+	if _t.food_short():
+		lines.append("영지민 %d명이 먹기에 모자라요" % _t.book.people.size())
+	return "\n".join(lines)
 ## 보관 건물에 짐이 들어올 때 자원 칸 위로 "+2 나무"가 떠오름 (C-009). 같은 자원은 0.4초 안이면 합침
 func show_gains(list: Array[Dictionary]) -> void:
 	var sums: Dictionary = {}
 	for d in list:
 		sums[d.res] = int(sums.get(d.res, 0)) + int(d.n)
 	for res: String in sums:
-		var cell_key: String = res if res == "food" or res in MATERIALS else ""
+		var cell_key: String = gain_cell(res)  # 묶음 칸 (C-067)
 		if cell_key == "":
 			continue
 		var panel: Control = _cells[cell_key].panel
@@ -641,20 +716,67 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		_popup_line(box, "아직 지을 수 있는 건물이 없어요.", DIM)
 
 
-## 자원 바 펼침 목록 (C-059 1장): 모든 자원 한 줄씩 「이름 지금 / 상한」, 식당 음식 · 빵은 건물 합계. 게임은 멈추지 않음
+## 자원 바 펼침 목록 (C-059 1장 · C-067 4장): 묶음마다 작은 제목 + 「이름 지금 / 상한」 한 줄씩. 게임은 멈추지 않음
 func _stock_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "자원 (지금 / 상한)")
-	_popup_line(box, "피 %d / %d · 금화 %d" % [_t.blood, _t.blood_cap(), _t.gold])
 	var lg: Logistics = _t.logistics
-	for res: String in Logistics.STORED:
-		var now: int = lg.stock(res)
-		if res == "smoked" and now == 0:  # 훈제막은 1막 꺼 둠
+	var shown: Array[String] = []
+	for group: Dictionary in RESOURCE_GROUPS:
+		var items: Array = group.items
+		shown.append_array(items)
+		if items.has("blood"):
+			_popup_group(box, String(group.label))
+			_popup_line(box, "피 %d / %d · 금화 %d" % [_t.blood, _t.blood_cap(), _t.gold])
 			continue
-		var cap: int = lg.capacity(res)
-		_popup_line(box, "%s %d / %d" % [TerritoryLogic.resource_name(res), now, cap], BAD if now > cap else (WARN if now >= cap else Color.WHITE))
-	_popup_line(box, "식당 음식 %d인분 (식당 합계)" % (_t.kitchen.total_kind("canteen") + _t.kitchen.total_kind("")))
-	_popup_line(box, "빵 %d인분 (빵집 합계)" % _t.kitchen.total_kind("bread"))
+		if items.has("dishes"):
+			_food_group(box)
+			continue
+		_popup_group(box, String(group.label))
+		for res: String in items:
+			_stock_line(box, res)
+	var others: Array[String] = []
+	for res: String in Logistics.STORED:  # 묶음에 없는 재고 자원 (빠뜨림 방지)
+		if not shown.has(res) and lg.stock(res) > 0:
+			others.append(res)
+	if not others.is_empty():
+		_popup_group(box, "그 밖")
+		for res in others:
+			_stock_line(box, res)
 	_popup_line(box, "창고를 짓거나 올리면 상한이 늘어요. 다시 누르거나 Esc로 접기", DIM)
+
+
+## 음식류 묶음: 제목에 바로 먹을 것 합계, 식당 요리 · 빵집 빵 · 세바스의 빵 · 과일, 그 아래 회색 「재료」
+func _food_group(box: VBoxContainer) -> void:
+	var kitchen: Kitchen = _t.kitchen
+	_popup_group(box, "음식류 %d" % _t.edible())
+	_popup_line(box, "식당 요리 %d인분" % kitchen.total_kind("canteen"))
+	if _t.count_built("bakery") > 0 or kitchen.total_kind("bread") > 0:
+		_popup_line(box, "빵집 빵 %d인분" % kitchen.total_kind("bread"))
+	_popup_line(box, "세바스의 빵 %d인분 (영주 집)" % kitchen.total_kind(""))
+	_stock_line(box, "fruit")
+	_popup_line(box, "재료", DIM)
+	for res: String in FOOD_INGREDIENTS:
+		if res == "smoked" and _t.logistics.stock(res) == 0:  # 훈제막은 1막 꺼 둠
+			continue
+		_stock_line(box, res)
+
+
+## 재고 한 줄 「이름 지금 / 상한」 (넘치면 빨강 · 가득이면 노랑)
+func _stock_line(box: VBoxContainer, res: String) -> void:
+	var lg: Logistics = _t.logistics
+	var now: int = lg.stock(res)
+	var cap: int = lg.capacity(res)
+	_popup_line(box, "%s %d / %d" % [TerritoryLogic.resource_name(res), now, cap], BAD if now > cap else (WARN if now >= cap else Color.WHITE))
+
+
+## 펼침 목록의 작은 묶음 제목
+func _popup_group(box: VBoxContainer, text: String) -> void:
+	var label := Label.new()
+	label.set_meta("stock_group", true)
+	label.text = text
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", Color(0.95, 0.78, 0.45))
+	box.add_child(label)
 
 
 

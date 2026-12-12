@@ -2678,6 +2678,11 @@ func anything_buildable() -> bool:
 
 
 ## 음식 + 과일이 사람 수보다 적은가 (C-024 경고 · 배고픔 표정)
+## 바로 먹을 수 있는 것 (C-067, 자원 바 식량 숫자): 음식 인분 + 과일 개수. 노랑(food_short)과 같은 기준
+func edible() -> int:
+	return kitchen.total() + logistics.stock("fruit")
+
+
 func food_short() -> bool:
 	return kitchen.short()
 
@@ -2800,7 +2805,7 @@ func _food_warning(lines: Array[String]) -> void:
 	if kitchen.warned_day == day or not kitchen.short():
 		return
 	kitchen.warned_day = day
-	var line: String = "세바스: 음식이 %d인분뿐입니다. 저 덤불에 열매가 달렸던데요. (식당 · 식량원을 늘리세요)" % food
+	var line: String = "세바스: 먹을 것이 %d뿐입니다. 식당이나 채집꾼 오두막에 사람을 앉혀 보시죠." % edible()
 	lines.append(line)
 	_day_report.append(line)
 
