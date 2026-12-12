@@ -19,6 +19,7 @@ storage = {
 }
 slots_food = 2
 worker = "제빵사"
+purpose = "밀가루로 빵을 굽고, 와서 먹는 곳"
 tooltip = PackedStringArray("칸 2: 한 명 밀가루 1 → 빵 3인분 / 40분", "빵 보관 60 / 120 / 200인분", "빵을 좋아하는 영지민이 와서 먹음 (기분 +3)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])

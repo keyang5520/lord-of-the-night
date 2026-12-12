@@ -12,6 +12,7 @@ cost_brick = 3
 effect_text = "동료 피로 하루 -30 (6명까지)"
 proto = true
 category = "housing"
+purpose = "동료가 쉬며 피로를 풂"
 tooltip = PackedStringArray("쉬는 동료 피로 하루 −30 (6명까지)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

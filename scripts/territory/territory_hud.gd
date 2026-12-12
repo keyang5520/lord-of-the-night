@@ -147,6 +147,7 @@ func build_top(parent: Container) -> void:
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 0)
 	res_strip = _panel(strip)
+	res_strip.name = "ResourceBar"
 	res_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.add_child(res_strip)
 	for key: String in ["blood", "gold"] + MATERIALS + ["food"]:
@@ -731,9 +732,9 @@ func _directive_popup(box: VBoxContainer) -> void:
 func _menu_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "메뉴")
 	_popup_off(box, "저장 (해 질 녘 출발 때 자동 저장)")
-	var guide := _popup_button(box, "세바스의 안내 고리: %s" % ("켬" if _t.guide_on else "끔"), func() -> void:
+	var guide := _popup_button(box, "세바스의 안내: %s" % ("켬" if _t.guide_on else "끔"), func() -> void:
 		scene._guide.set_on(not _t.guide_on)
-		close_popup(), false, "다음에 누를 곳을 고리로 짚어 줌 (C-027)")
+		close_popup(), false, "처음 하는 일마다 세바스가 짧게 알려 줌 (C-061). 켜면 아직 안 본 것부터")
 	guide.name = "GuideToggle"
 	var anchor: Control = _popup_anchor  # ≡ 버튼
 	_popup_button(box, "사건 기록 전체", func() -> void:
@@ -837,6 +838,8 @@ func _refresh_states() -> void:
 ## ②-1 한 칸: 아이콘 + 숫자, 보기 전용 (툴팁 「피로 12 / 100」)
 func _state_cell(parent: Container, key: String) -> void:
 	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key))
+	if key == "suspicion":
+		cell.name = "SuspicionChip"
 	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
 
 

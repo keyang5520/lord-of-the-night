@@ -75,10 +75,6 @@ const SEBAS_OPENING: Array[String] = [
 	"6일 후에 제국 감찰관이 온다고 합니다. 그때까지 평범한 영지처럼 보이게 하시죠.",
 	"안내를 받으시겠습니까? (메뉴 ≡ 에서 언제든 끄고 켤 수 있습니다)",
 ]
-const SEBAS_FIRST_HOUSE: Array[String] = [
-	"인간은 지붕 밑에서 잡니다. 오늘 밤 이슬을 맞으면 내일 일을 못 하지요.",
-	"움막부터 지으시죠. 자리는 아가씨가 정하십시오.",
-]
 ## 영지민 혼잣말 말풍선 (2026-12-09): 떠 있는 말 [{pid, text, left (초)}] · 다음 말까지 남은 초. 화면에 동시에 CHATTER_MAX개, 한 마디 CHATTER_SECONDS초
 const CHATTER_MAX: int = 2
 const CHATTER_SECONDS: float = 4.0
@@ -249,7 +245,7 @@ func _process(delta: float) -> void:
 	_t.life.ask_bonfire = _run.manual_bedtime()  # 영주가 영지에 있는 날만 18:00에 직접 물어봄 (C-034 ①)
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _portal_box.visible and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
-		_show_overflow()
+		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
 		_run_hours()
@@ -618,6 +614,8 @@ func _log(text: String) -> void:
 func _pick_tool(tool: String) -> void:
 	_hud.close_popup()
 	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "road": Mode.ROAD}.get(tool, Mode.SELECT))
+	if tool == "demolish":
+		GameState.first("first_clear", null)  # 처음 철거 도구를 쥠 (C-061)
 
 
 ## 도로 줄 하나 (C-040): 누른 칸 → 뗀 칸 직선. 다 깔린 줄이면 지움
@@ -666,6 +664,7 @@ func _select_castle() -> void:
 	_open_view("")
 	_castle_selected = true
 	_refresh()
+	GameState.first("first_lord_house")  # 처음 영주 집 (C-061)
 
 
 func _quit_to_menu() -> void:
@@ -704,6 +703,10 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var reason: String = _t.place_block_reason(_build_id, cell)
 			if reason != "":
 				_prompt.text = "못 지음: %s" % reason
+				if reason.begins_with("빈 땅이 아님"):  # 처음 안내 (C-061)
+					GameState.first("first_clear")
+				elif reason.begins_with("도로에 이어진"):
+					GameState.first("first_road")
 				return
 			_t.place(_build_id, cell)
 			var data: BuildingData = TerritoryLogic.building_data(_build_id)
@@ -800,6 +803,8 @@ var show_day_report: bool = false
 
 
 func _go_to_bed() -> void:
+	if not _t.book.homeless().is_empty():
+		GameState.first("first_homeless", "Tab_build")  # 처음 노숙 (C-061)
 	_run_hours()
 	_log("%02d:%02d 근무가 끝나 모두 잠든다." % [int(_minute) / 60 % 24, int(_minute) % 60])
 	_start_day()
@@ -924,37 +929,35 @@ func _show_opening() -> void:
 ## 성문 면접 (screens.md ⑲, C-020 ⑥): 새벽 보고 · 오프닝 다음. 끝나면 1일은 첫 결정, 아니면 알현
 func _show_gate() -> void:
 	_run.dawn_pending = false
-	_first_ui.show_gate(_after_gate)
+	if _t.day == 1 and _t.guide_on:
+		GameState.guide_mark("first_interview")  # 1일은 꼭 따라가기 ①이 대신 (C-061)
+	GameState.first("first_interview", null, func() -> void: _first_ui.show_gate(_after_gate))
 
 
+## 1일 첫 면접 뒤는 바로 영지 (꼭 따라가기가 이어서 안내, C-061). 다른 날은 알현
 func _after_gate() -> void:
 	if _run.prologue and _t.day == 1 and _t.only_start_village():
-		_show_first_choice()
+		_report_box.visible = false
 	else:
 		_show_audience()
 
+## 처음 하는 일 안내 하나 (C-061): 탭 · HUD처럼 화면 없이 테스트하는 스크립트는 GameState를 직접 못 불러 여기로
+func guide_first(id: String, ring: Variant = null) -> void:
+	GameState.first(id, ring)
 
-## 1일 첫 일 (2026-12-09): 고르지 않고 세바스가 움막부터 시킴 → 대화창을 넘기면 움막 짓기 도구를 쥠 (자리는 플레이어가)
-func _show_first_choice() -> void:
-	_report_box.visible = false
-	_sebas_say(SEBAS_FIRST_HOUSE, func() -> void: _start_build("hovel"))
-
-
-## 세바스 대화창 한 번 (버튼 없음): 마지막 말 다음 클릭에 then
-func _sebas_say(lines: Array[String], then: Callable) -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	add_child(layer)
-	_talk = SebasDialog.new()
-	_talk.setup(lines)
-	_talk.chosen.connect(func(_c: String) -> void:
-		layer.queue_free()
-		_talk = null
-		then.call())
-	layer.add_child(_talk)
+## 해 질 녘 성문이 보라빛이고 사냥을 나갈 수 있나 (처음 안내 first_departure, C-061)
+func portal_open() -> bool:
+	return _day_done and RunState.hunt_on and not (_run.prologue and _run.is_quiet_day()) and not _report_box.visible and not _portal_box.visible
 
 
-# ── 포탈 → 사냥 맵 (screens.md ⑱, day-cycle.md 0·1장) ──
+## 성문 (포탈)의 화면 사각형
+func portal_rect() -> Rect2:
+	var r: Rect2i = _t.map.portal_rect()
+	var a: Vector2 = _grid.global_position + _grid.cell_to_screen(Vector2(r.position))
+	var b: Vector2 = _grid.global_position + _grid.cell_to_screen(Vector2(r.end))
+	return Rect2(a, Vector2.ZERO).expand(b)
+
+
 
 ## 포탈 확인 창: 해 질 녘 "이동하시겠습니까?" / 낮 "아직 해가 떠 있습니다 …" / 0일은 잠김 (세바스 한 줄)
 func _show_portal() -> void:
@@ -1021,7 +1024,7 @@ func _show_portal() -> void:
 	link.tooltip_text = "해 질 녘 준비 화면으로 (낮이면 남은 낮을 먼저 빨리 감음)"
 	link.pressed.connect(_portal_change)
 	box.add_child(link)
-	_portal_box.visible = true
+	GameState.first("first_party", null, func() -> void: _portal_box.visible = true)  # 처음 출정 창 (C-061)
 
 
 func _portal_button(text: String, on_press: Callable) -> Button:
@@ -1439,6 +1442,9 @@ func _refresh_side() -> void:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		# 건물 창은 이름 · Lv · 일손 칸 · 건물별 내용 · 버튼만 (설명 줄 없음, 2026-12-08)
 		_side_label(data.display_name + (" · Lv%d" % b.get("level", 1) if data.max_level > 1 else ""), 18)
+		if data.purpose != "":  # 용도 한 줄 (C-061)
+			_side_label(data.purpose, 12)
+			_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
 		if _t.waiting_carpenter(b):
 			_side_label("%s: 목수를 기다림 (주문 순서대로, 목수 작업장 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
@@ -1457,6 +1463,7 @@ func _refresh_side() -> void:
 						parts.append("%s %d (가진 것 %d)" % [_item_name(key), cost[key], _t.items.get(key, 0)])
 				var reason: String = _t.upgrade_block_reason(b.uid)
 				var up := Button.new()
+				up.name = "UpgradeButton"
 				up.text = "업그레이드"  # 비용 · 막힌 이유는 툴팁
 				up.tooltip_text = "%d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
 				up.disabled = reason != "" or _day_done
@@ -1464,6 +1471,7 @@ func _refresh_side() -> void:
 					_t.upgrade(b.uid)
 					_refresh())
 				_side.add_child(up)
+				GameState.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
 		if TerritoryLogic.can_supervise(data) and not _t.companions.is_empty():
 			_supervise_section(b, data)
 		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
@@ -1861,6 +1869,8 @@ func _workshop_view() -> void:
 func _castle_view() -> void:
 	var castle: CastleLogic = _t.castle
 	_side_label("영주 집", 20)
+	_side_label("아가씨의 집. 피 · 금고 · 승급", 12)  # 용도 한 줄 (C-061)
+	_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
 	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 영지민은 영주 집에서 자지 않아요 — 집이 없으면 노숙.", 13)
 	var library := Button.new()
 	library.name = "LibraryButton"
@@ -2221,6 +2231,7 @@ func _resident_view(id: int) -> void:
 		_side_label("이 영지민은 이제 영지에 없어요.", 14)
 		_back_to("residents")
 		return
+	GameState.first("first_resident_window")  # 처음 영지민 상태창 (C-061)
 	var table: ResidentTable = book.table
 	var mood: int = book.mood(p)
 	# ── 위 카드 (2026-12-09): 얼굴 · 이름 · 한 줄 소개 · 지금 하는 일, 막대 5개, 영주의 손길 버튼

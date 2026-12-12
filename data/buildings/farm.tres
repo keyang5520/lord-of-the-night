@@ -14,5 +14,6 @@ effect_text = "곡식 1 / 40분 → 바로 자원 (C-059)"
 category = "food"
 slots_food = 3
 worker = "농부"
+purpose = "사람을 넣으면 곡식을 거둠"
 tooltip = PackedStringArray("식량 칸 3: 한 명 40분 → 곡식 1", "반경 6칸 우물이 있으면 +10%")
 night_bonuses = PackedStringArray()

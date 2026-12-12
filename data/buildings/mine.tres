@@ -15,5 +15,6 @@ proto = true
 category = "material"
 slots_gather = 2
 worker = "광부"
+purpose = "사람을 넣으면 철광석을 캠"
 tooltip = PackedStringArray("채집 칸 1명: 60분 → 철광석 1", "철광석은 제련소에서 강철로")
 night_bonuses = PackedStringArray()

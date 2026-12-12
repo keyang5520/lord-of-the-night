@@ -22,6 +22,9 @@ func _ready() -> void:
 	_region = String(_run.departure_region(_run.current_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
+	GameState.first("first_party")  # 처음 출정 창 (C-061)
+	if not _run.edicts.is_empty() or not _run.edict_set.drawer.is_empty():
+		GameState.first("first_edict")
 
 
 ## 출발: 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)

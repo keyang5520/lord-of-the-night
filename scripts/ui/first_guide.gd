@@ -1,0 +1,179 @@
+class_name FirstGuide
+extends CanvasLayer
+## 처음 하는 일 안내 (C-061, screens.md ⑧-2). 웹으로 치면 전역 「투어 · 토스트」 서비스: 어느 화면이든
+## GameState.first("first_battle", 고리, 다음 할 일)를 부르면, 안내를 켰고 처음이면
+## ① 게임을 멈추고 (트리 일시정지 = 시계 · 전투 멈춤) 세바스 대화창 1~3마디 → ② 닫히면 다음 할 일 → ③ 고리 15초.
+## 한 번에 하나: 대화창이 떠 있는 동안 온 안내는 줄을 서고, 앞의 것이 닫히면 (조건이 아직 맞으면) 다음 것.
+## 대사 · 기본 고리는 data/territory/guide.tres의 first 묶음. 본 안내 id는 영지 데이터 guide_done (런 저장에 들어감).
+
+const TABLE_PATH: String = "res://data/territory/guide.tres"
+const GOLD: Color = Color(1.0, 0.85, 0.35)
+## 고리가 남는 초 (C-004 임시 값)
+const RING_SECONDS: float = 15.0
+
+## 전역 상태 (GameState 오토로드). 오토로드가 만들 때 넣어 줌 — 이 스크립트는 GameState보다 먼저 컴파일돼 이름으로 못 부름
+var state: Node
+
+var table: GuideTable
+## 줄: [{id, lines, ring, then, still}]
+var _queue: Array[Dictionary] = []
+var _dialog: SebasDialog
+## 지금 고리: 화면 사각형을 주는 Callable 또는 노드 이름 · 남은 초
+var _ring: Variant = null
+var _ring_left: float = 0.0
+var _pulse: float = 0.0
+var _canvas: Control
+## 막아 둔 동안 (1일 꼭 따라가기 등) 처음 안내는 띄우지 않고 줄에서 기다림
+var hold: Callable = Callable()
+
+
+func _init() -> void:
+	layer = 40
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	table = load(TABLE_PATH)
+	_canvas = Control.new()
+	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas.draw.connect(_draw_ring)
+	add_child(_canvas)
+
+
+func busy() -> bool:
+	return is_instance_valid(_dialog)
+
+
+## 처음 안내의 대사 (guide.tres first 묶음)
+func entry(id: String) -> Dictionary:
+	for e: Dictionary in table.first:
+		if String(e.id) == id:
+			return e
+	return {}
+
+
+## 줄에 넣음. 바로 띄우면 true (then은 대화창이 닫힌 뒤), 안 띄우면 (꺼짐 · 본 것 · 대사 없음) then을 바로 부르고 false.
+## still: 줄에서 기다리다 차례가 왔을 때도 조건이 맞나 (없으면 늘 맞음)
+func request(id: String, ring: Variant = null, then: Callable = Callable(), still: Callable = Callable()) -> bool:
+	var e: Dictionary = entry(id)
+	if e.is_empty() or not state.guide_wants(id) or _queued(id):
+		if not e.is_empty() and not state.guide_is_on():
+			state.guide_mark(id)  # 꺼 둔 동안 해 버린 일: 나중에 켜도 안 뜸 (C-061 1장)
+		if then.is_valid():
+			then.call()
+		return false
+	var lines: Array[String] = []
+	for line in e.get("lines", []):
+		lines.append(String(line))
+	if ring == null and String(e.get("ring", "")) != "":
+		ring = String(e.ring)
+	# 다른 창 앞에 뜨는 안내 (then이 있음)는 기다리지 않고 바로: 창을 여는 일이 막히면 안 됨
+	if then.is_valid() or (not busy() and not _held()):
+		state.guide_mark(id)
+		_open(lines, ring, then)
+		return true
+	_queue.append({"id": id, "lines": lines, "ring": ring, "then": then, "still": still})
+	return true
+
+
+## 안내가 아닌 세바스 말 (1일 꼭 따라가기 단계): 본 것 표시 없이 대화창만
+func say(lines: Array[String], then: Callable = Callable()) -> void:
+	_open(lines, null, then)
+
+
+func _queued(id: String) -> bool:
+	return _queue.any(func(q: Dictionary) -> bool: return q.id == id)
+
+
+func _held() -> bool:
+	return hold.is_valid() and bool(hold.call())
+
+
+func _open(lines: Array[String], ring: Variant, then: Callable) -> void:
+	if busy():  # 앞의 대화창이 아직 떠 있음 (창 앞 안내가 겹침): 앞의 것을 닫고 이것부터
+		_dialog.queue_free()
+	_ring = null
+	_dialog = SebasDialog.new()
+	_dialog.corner_text = "안내 그만 보기"
+	_dialog.setup(lines)
+	var dialog: SebasDialog = _dialog
+	dialog.chosen.connect(func(choice: String) -> void:
+		dialog.queue_free()
+		if _dialog == dialog:
+			_dialog = null
+		get_tree().paused = false
+		if choice == "corner":
+			state.guide_set_on(false)
+			_queue.clear()
+		elif ring != null:
+			_ring = ring
+			_ring_left = RING_SECONDS
+		if then.is_valid():
+			then.call()
+		_next())
+	add_child(dialog)
+	get_tree().paused = true
+
+
+## 줄의 다음 것 (조건이 아직 맞는 것만)
+func _next() -> void:
+	while not _queue.is_empty() and not busy() and not _held():
+		var q: Dictionary = _queue.pop_front()
+		if not state.guide_wants(String(q.id)):
+			continue
+		var still: Callable = q.still
+		if still.is_valid() and not bool(still.call()):
+			continue
+		state.guide_mark(String(q.id))
+		_open(q.lines, q.ring, q.then)
+		return
+
+
+## 줄을 비움 (장면이 바뀔 때: 영지 → 밤 지도 등)
+func clear() -> void:
+	_queue.clear()
+	_ring = null
+	if busy():
+		_dialog.queue_free()
+		_dialog = null
+		get_tree().paused = false
+
+
+func _process(delta: float) -> void:
+	_pulse += delta
+	if not _queue.is_empty() and not busy():
+		_next()
+	if _ring != null:
+		_ring_left -= delta
+		if _ring_left <= 0.0 or ring_rect().size == Vector2.ZERO and _ring_left < RING_SECONDS - 1.0:
+			_ring = null
+	_canvas.queue_redraw()
+
+
+## 고리를 누르면 (그 일을 했음) 사라짐. 입력은 막지 않음
+func _input(event: InputEvent) -> void:
+	if _ring != null and event is InputEventMouseButton and event.pressed and ring_rect().grow(8.0).has_point(event.position):
+		_ring = null
+
+
+## 지금 고리 자리 (화면 좌표). 노드 이름이면 지금 화면에서 보이는 그 이름의 노드
+func ring_rect() -> Rect2:
+	if _ring == null:
+		return Rect2()
+	if _ring is Callable:
+		var r: Variant = (_ring as Callable).call()
+		return r if r is Rect2 else Rect2()
+	var root: Node = get_tree().current_scene
+	if root == null:
+		return Rect2()
+	for node in root.find_children(String(_ring), "Control", true, false):
+		var c: Control = node
+		if c.is_visible_in_tree() and not c.is_queued_for_deletion():
+			return c.get_global_rect()
+	return Rect2()
+
+
+func _draw_ring() -> void:
+	var r: Rect2 = ring_rect()
+	if r.size == Vector2.ZERO:
+		return
+	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0)
+	_canvas.draw_arc(r.get_center(), radius, 0, TAU, 48, Color(GOLD, 0.6 + 0.4 * sin(_pulse * 3.0)), 4.0)

@@ -91,6 +91,10 @@ func _ready() -> void:
 		_notice("📖 " + LESSONS[encounter.lesson])
 	_logic.start()
 	_refresh()
+	# 처음 안내 (C-061): 첫 전투 → (정예 · 보스면) 첫 강한 적. 대화창이 떠 있는 동안 전투가 멈춤
+	GameState.first("first_battle", "Cards")
+	if tough:
+		GameState.first("first_elite", "AutoButton")
 
 
 ## 사냥꾼의 밤 (C-051 10장): 한 화면에서 남은 웨이브를 이어서
@@ -162,6 +166,12 @@ func _moment(id: String) -> void:
 
 ## 시간이 흐른 뒤: [자동]이 멈췄는지 · 웨이브 저장 · 끝났는지
 func _after_steps() -> void:
+	if not _logic.is_over():  # 처음 안내 (C-061): 예고 바 · 갈증
+		if _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_casting()):
+			GameState.first("first_warning_bar")
+		var hero: BattleUnit = _logic.get_lord()
+		if hero != null and hero.hp * 2 < hero.data.max_hp:
+			GameState.first("first_thirst")
 	_lesson_moments()
 	if _logic.auto_stop_reason != "":
 		_logic.auto_stop_reason = ""
@@ -692,6 +702,7 @@ func _build_ui() -> void:
 	top.add_child(_speed_button)
 	_auto_button = _top_button("[자동]", "켜면 영주 카드도 AI가 (「갈증 유지」: HP 50~70%를 지키며). 다음 전투에도 이어짐. 보스 · 정예는 꺼진 채 시작 [A]", _toggle_auto)
 	_auto_button.toggle_mode = true
+	_auto_button.name = "AutoButton"
 	_auto_button.custom_minimum_size = Vector2(100, 0)
 	top.add_child(_auto_button)
 

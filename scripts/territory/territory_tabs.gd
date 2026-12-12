@@ -134,6 +134,8 @@ const DOCK_TOOLS: Array[Array] = [
 const DOCK_SIZE: float = 44.0
 const DOCK_BIG: float = 58.0
 const CARD_SIZE: Vector2 = Vector2(92, 104)
+## 건설 카드의 용도 한 줄 높이 (C-061)
+const SUB_HEIGHT: float = 14.0
 const DOCK_MARGIN: float = 8.0
 
 ## 아래 둥근 아이콘 줄 · 건설 카드 창 (이름 BuildPanel)
@@ -315,7 +317,7 @@ static func _chip_style(button: Button) -> void:
 
 
 ## 건물 카드 하나: 위 그림 · 아래 이름 (비용 · 설명은 마우스를 올리면 툴팁). 잠긴 건 흐리게 + 자물쇠
-func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable) -> Button:
+func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable, sub: String = "") -> Button:
 	var card := Button.new()
 	card.text = title
 	card.icon = tex if tex != null else TerritoryHud.icon(fallback)
@@ -340,6 +342,22 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 		card.add_theme_color_override("icon_normal_color", TerritoryHud.CLOCK_CREAM)
 	card.pressed.connect(on_press)
 	box.add_child(card)
+	if sub != "":  # 용도 한 줄 (C-061): 이름 아래 작은 회색 글씨, 모자라면 말줄임
+		card.custom_minimum_size.y += SUB_HEIGHT
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			(card.get_theme_stylebox(state) as StyleBoxFlat).content_margin_bottom += SUB_HEIGHT
+		var line := Label.new()
+		line.name = "Purpose"
+		line.text = sub
+		line.add_theme_font_size_override("font_size", 9)
+		line.add_theme_color_override("font_color", Color(0.75, 0.72, 0.78, 0.85 if not disabled else 0.45))
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.clip_text = true
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.position = Vector2(4, CARD_SIZE.y + SUB_HEIGHT - 20)
+		line.size = Vector2(CARD_SIZE.x - 8, 14)
+		card.add_child(line)
 	if locked:
 		var lock := TextureRect.new()
 		lock.texture = TerritoryHud.icon("lock")
@@ -420,6 +438,8 @@ func toggle(id: String) -> void:
 		(tab_buttons[id] as Button).set_pressed_no_signal(false)
 		return
 	active = id
+	if id == "build":
+		scene.call_deferred("guide_first", "first_build")  # 처음 건설 (C-061)
 	hud.close_popup()
 	refresh()
 
@@ -546,7 +566,7 @@ func _fill_build(box: Container) -> void:
 			if locked_shown >= LOCKED_SHOWN:
 				continue
 			locked_shown += 1
-		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void: scene._start_build(id))
+		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void: scene._start_build(id), data.purpose)
 		button.name = "BuildItem_" + id
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
 

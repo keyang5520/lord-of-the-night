@@ -15,5 +15,6 @@ proto = true
 category = "housing"
 beds = 2
 rooms = 1
+purpose = "영지민 2명이 편히 자는 집"
 tooltip = PackedStringArray("어른 2명", "잠 회복 −7/시간 (제일 잘 쉼)", "남녀 한 쌍이면 ♥ 짝")
 night_bonuses = PackedStringArray()

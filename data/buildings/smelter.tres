@@ -16,5 +16,6 @@ effect_text = "철광석 2 → 강철 1 / 60분 (C-059)"
 category = "material"
 slots_gather = 2
 worker = "제련공"
+purpose = "철광석을 강철로 녹임"
 tooltip = PackedStringArray("칸 2: 한 명 철광석 2 → 강철 1 / 60분", "강철은 건설 · 무기 강화에")
 night_bonuses = PackedStringArray()

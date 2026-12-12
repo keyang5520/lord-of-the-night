@@ -13,6 +13,7 @@ build_seconds = 20
 unlock_stage = 2
 effect_text = "행복 +10 (한 번만). 반경 8칸 집 기분 +5. 공포 -5"
 category = "decor"
+purpose = "둘레 집의 기분을 크게 올림"
 tooltip = PackedStringArray("행복 +10 (한 번만) · 공포 −5", "반경 8칸 집 기분 +5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

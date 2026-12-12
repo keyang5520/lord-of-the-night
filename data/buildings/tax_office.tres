@@ -17,5 +17,6 @@ proto = true
 category = "gold"
 slots_owner = 1
 worker = "세리"
+purpose = "매일 영지민에게서 금화를 걷음"
 tooltip = PackedStringArray("영지민 1명당 하루 금화 1", "그 영지민 공포 1당 +1%")
 night_bonuses = PackedStringArray()

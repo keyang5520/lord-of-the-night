@@ -1,5 +1,5 @@
 extends SceneTree
-## 세바스의 안내 고리 (C-027 5장): 새 게임 → 「예」 → 꼭 따라가기 9단계를 고리 자리 클릭으로 끝까지 → 가벼운 안내 · ✕ 끄기.
+## 세바스 안내 (C-027 · C-061): 새 게임 → 「안내 받기」 → 1일 꼭 따라가기 7단계 (단계마다 대화창) → 처음 하는 일 안내 · 줄 서기 · 고리 · 「안내 그만 보기」
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_guide_click.gd
 ## 주의: user://save.json을 새로 만든다 (새 게임).
 
@@ -73,6 +73,19 @@ func _click_cell(scene: Node, cell: Vector2i) -> void:
 	var grid: Control = scene._grid
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5)))
 
+## 처음 안내 대화창이 떠 있으면 클릭으로 끝까지 넘김 (몇 개가 줄 서 있어도). 넘긴 개수
+func _close_dialogs(gs: Node) -> int:
+	var n: int = 0
+	for i in 40:
+		if not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+		await process_frame
+		if not gs.guide_busy():
+			n += 1
+			await process_frame
+	return n
+
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
@@ -94,67 +107,115 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
-	_check(t.guide_on and guide.step.get("id", "") == "h_decide" and guide.target.size != Vector2.ZERO, "예 → 면접 카드의 「받기」에 고리 (%s)" % guide.step.get("id", ""))
-	_check(guide._shades[0].visible, "꼭 따라가기: 화면이 어두워지고 고리 자리만 뚫림")
+	_check(t.guide_on and guide.step.get("id", "") == "h_decide" and gs.guide_busy() and paused, "예 → 면접 위에 세바스 대화창 ① (게임 멈춤)")
+	_check(t.guide_done.has("first_interview"), "1일 면접은 ①이 대신: first_interview 본 것으로")
+	await _close_dialogs(gs)
+	for i in 2:
+		await process_frame
+	_check(not paused and guide.target.size != Vector2.ZERO and guide._shades[0].visible, "대화창을 닫으면 고리 + 어둡게 (고리 자리만 뚫림)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute and guide.holds_clock(), "꼭 따라가기 동안 시계 멈춤")
-	# 꼭 따라가기를 고리 자리 클릭으로 끝까지 (공사 · 식당 짓기는 시간을 흘림)
+	# 꼭 따라가기 7단계를 고리 자리 클릭으로 끝까지 (공사 · 벌목장 · 식당 짓기는 시간을 흘림)
 	var seen: Array[String] = []
-	for i in 300:
+	var said: int = 1
+	for i in 400:
 		await process_frame
+		if gs.guide_busy():  # 단계마다 세바스 대화창
+			said += await _close_dialogs(gs)
+			continue
 		var id: String = String(guide.step.get("id", ""))
 		if guide.is_done("h_owner"):
 			break
 		if not seen.has(id):
 			seen.append(id)
-		if is_instance_valid(scene._talk):  # 세바스 대화창 (성문 뒤 「움막부터」): 클릭으로 넘김
-			await _click(Vector2(576, 300))
+		var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
+		if later == null and scene._report_box.visible:  # 10:00 늦은 지원자 면접
+			later = _find_button(scene._report_box, "받기")
+		if later != null:  # 1일 10:00 「지붕」 창이 칸을 가리면 먼저 닫음
+			await _click(later.global_position + later.size / 2.0)
 			continue
 		match id:
-			"h_builder":  # C-059: 목수 작업장 → 빈 칸 「+」 (노는 영지민이 목수로)
-				if guide.target.size != Vector2.ZERO:
-					await _click(guide.target.get_center())
 			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
 				await _click(guide.target.get_center())
 				await create_timer(0.4).timeout  # 뒤집는 연출
-			"h_place", "h_canteen", "h_house":
+			"h_builder", "h_owner":  # 목수 작업장 · 식당 → 빈 칸 「+」
+				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
+					await _click(guide.target.get_center())
+				else:
+					_pass_time(scene)
+			"h_place", "h_lumber", "h_canteen":
+				if id == "h_canteen" and not t.can_pay(t.build_cost("canteen")):
+					t.wood += 40  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서)
 				if scene._mode == scene.Mode.BUILD:
 					await _click_cell(scene, _free_cell(scene))
 					await _key(KEY_ESCAPE)
-				elif guide.target.size != Vector2.ZERO:
-					await _click(guide.target.get_center())
-			"h_site", "h_owner":
-				var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
-				if later == null and scene._report_box.visible:  # 10:00 늦은 지원자 면접 (건축이 한 명이라 식당이 그 뒤에 지어짐)
-					later = _find_button(scene._report_box, "받기")
-				if later != null:  # 1일 10:00 「지붕」 창이 칸을 가리면 먼저 닫음
-					await _click(later.global_position + later.size / 2.0)
-				elif guide.holds_clock() and guide.target.size != Vector2.ZERO:
+				elif guide.target.size != Vector2.ZERO and (guide.holds_clock() or id == "h_place"):
 					await _click(guide.target.get_center())
 				else:
-					scene._minute += 20.0
-					scene._run_hours()
-					scene._refresh()
+					_pass_time(scene)
+			"h_site":
+				_pass_time(scene)
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
-		"9단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(["h_decide", "h_place", "h_builder", "h_house", "h_canteen", "h_owner"].all(func(s: String) -> bool: return seen.has(s)), "면접 · 움막 자리 · 목수 앉히기 · 하나 더 · 식당 · 주인 단계를 차례로 (C-059: 목수만 지음)")
+		"7단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
+	_check(seen == ["h_decide", "h_builder", "h_place", "h_site", "h_lumber", "h_canteen", "h_owner"], "면접 → 목수 칸 → 움막 → 현장 → 벌목장 → 식당 → 요리사 차례로 (%s)" % [seen])
+	_check(said >= 7, "단계마다 세바스 대화창 (%d번)" % said)
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
-	# 가벼운 안내: 나무가 바닥이면 「철거 도구로 나무 칸」 (C-059), 어둡게 안 함 · ✕ → 안내 끄기
-	print("[가벼운 안내 · 끄기]")
-	scene._speed_used = true  # 09:00 2배속 안내는 이미 지난 걸로 (위에서부터 하나만 뜸)
-	t.wood = 0
-	t.cleared.clear()
-	for i in 3:
-		await process_frame
-	_check(guide.step.get("id", "") == "s_fell" and not guide._shades[0].visible and guide._say_label.text.contains("철거"),
-		"나무 바닥 → 「철거 도구로 나무 칸」 가벼운 안내, 어둡게 안 함 (지금 %s)" % guide.step.get("id", ""))
-	var close: Control = guide.find_target("GuideClose")
-	await _click(close.global_position + close.size / 2.0)
+	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
+	print("[처음 하는 일]")
+	await create_timer(0.7).timeout
+	await _close_dialogs(gs)
+	var p: Dictionary = t.book.people[0]
+	scene._report_box.visible = false  # 1일 10:00 「지붕」 · 늦은 지원자 창 (창이 떠 있으면 처음 안내를 살피지 않음)
+	p.fatigue = 70
+	await create_timer(0.7).timeout
+	_check(gs.guide_busy() and t.guide_done.has("first_tired") and paused, "영지민 피로 70 → 처음 「녹초」 안내 (게임 멈춤)")
+	await _close_dialogs(gs)
+	await create_timer(0.7).timeout
+	_check(not gs.guide_busy(), "같은 일 두 번째는 안 뜸")
+	# 한 번에 하나: 두 개가 같이 오면 줄 서기
+	gs.first("first_smithy")
+	gs.first("first_tax")
 	await process_frame
-	_check(not t.guide_on and not guide._say.visible, "✕ → 안내 끔")
+	var text1: String = _dialog_text(gs)
+	await _click(Vector2(576, 560))
+	await _click(Vector2(576, 560))
+	await process_frame
+	var text2: String = _dialog_text(gs)
+	_check(text1.contains("강철") and text2.contains("금화"), "두 개가 같이 오면 하나씩 차례로 (%s / %s)" % [text1.left(12), text2.left(12)])
+	await _close_dialogs(gs)
+	# 고리: 대화창이 닫히면 그 자리에 15초
+	gs.first("first_suspicion", "SuspicionChip")
+	await process_frame
+	await _close_dialogs(gs)
+	_check(gs.first_guide.ring_rect().size != Vector2.ZERO, "닫으면 「의심」 칸에 고리")
+	# 「안내 그만 보기」 = 전부 끔 · 저장
+	print("[안내 그만 보기]")
+	gs.first("first_promote")
+	await process_frame
+	var stop: Control = null
+	for node in gs.first_guide.find_children("GuideStop", "Control", true, false):
+		stop = node
+	_check(stop != null, "대화창 오른쪽 위 「안내 그만 보기」")
+	if stop != null:
+		await _click(stop.global_position + stop.size / 2.0)
+	await process_frame
+	_check(not t.guide_on and not gs.guide_busy() and not paused, "「안내 그만 보기」 → 안내 끔 · 게임 다시 흐름")
+	_check(not gs.first("first_hungry") and t.guide_done.has("first_hungry"), "끈 동안 일어난 일은 본 것으로 (켜도 안 뜸)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(not copy.guide_on and copy.guide_done.has("h_owner"), "저장: 안내 켜짐 · 끝낸 단계")
+	_check(not copy.guide_on and copy.guide_done.has("h_owner") and copy.guide_done.has("first_tired"), "저장: 안내 켜짐 · 끝낸 단계 · 본 안내")
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+func _pass_time(scene: Node) -> void:
+	scene._minute += 20.0
+	scene._run_hours()
+	scene._refresh()
+
+
+func _dialog_text(gs: Node) -> String:
+	for node in gs.first_guide.find_children("SebasText", "Label", true, false):
+		return (node as Label).text
+	return ""

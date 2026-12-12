@@ -14,6 +14,7 @@ category = "material"
 slots_build = 2
 slots_per_level = 1
 worker = "목수"
+purpose = "여기 앉은 사람이 건물을 지음"
 tooltip = PackedStringArray("목수 칸 2 (2레벨 3 · 3레벨 4)", "목수가 현장까지 걸어가 혼자 지음", "목수 수만큼 동시 공사")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])

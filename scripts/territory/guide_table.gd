@@ -1,6 +1,8 @@
 class_name GuideTable
 extends Resource
-## 세바스의 안내 고리 단계 (C-027 5장, data/territory/guide.tres). 글 · 세기만 데이터, 「언제 · 어디 · 언제 끝」은 TerritoryGuide가 id로 판단.
-## 단계: {id, strength ("hard" 꼭 따라가기 · "soft" 가벼운 안내), text (세바스 한 줄), text2 (있으면: 그 단계의 둘째 모습 — 명단을 연 뒤 · 식당을 짓는 중)}. hard는 이 순서대로, soft는 조건이 맞는 맨 위 하나.
+## 세바스의 안내 (C-027 5장 · C-061, data/territory/guide.tres). 글만 데이터, 「언제 · 어디 · 언제 끝」은 코드가 id로 판단.
+## steps: 1일 꼭 따라가기 단계 {id, text (고리 옆 한 줄), text2 (있으면: 그 단계의 둘째 모습), say (있으면: 단계가 시작될 때 세바스 대화창 대사 목록)}. 이 순서대로.
+## first: 처음 하는 일 안내 {id, lines (대화창 1~3마디), ring (있으면: 기본 고리 노드 이름)}. TerritoryGuide · 밤 지도 · 전투가 GameState.first(id)로 부름
 
 @export var steps: Array[Dictionary] = []
+@export var first: Array[Dictionary] = []

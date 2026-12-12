@@ -42,6 +42,51 @@ var field_region_chosen: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
 var battle_auto: bool = false
 var battle_speed: int = 1
+## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
+
+var first_guide: FirstGuide
+
+
+func _ready() -> void:
+	first_guide = FirstGuide.new()
+	first_guide.state = self
+	add_child(first_guide)
+
+
+# ── 처음 하는 일 안내 (C-061, screens.md ⑧-2) ──────────
+
+func guide_is_on() -> bool:
+	return run != null and run.territory != null and run.territory.guide_on
+
+
+func guide_set_on(on: bool) -> void:
+	if run != null and run.territory != null:
+		run.territory.guide_on = on
+
+
+func guide_seen(id: String) -> bool:
+	return run != null and run.territory != null and run.territory.guide_done.has(id)
+
+
+func guide_mark(id: String) -> void:
+	if run != null and run.territory != null and not run.territory.guide_done.has(id):
+		run.territory.guide_done.append(id)
+
+
+## 이 안내를 지금 띄울까 (켜짐 · 아직 안 봄)
+func guide_wants(id: String) -> bool:
+	return guide_is_on() and not guide_seen(id)
+
+
+## 처음 하는 일 안내 하나: 켰고 처음이면 세바스 대화창 (게임 멈춤) → 닫히면 then → 고리 15초.
+## 안 띄우면 then을 바로 부름. ring = 노드 이름 (String) 또는 화면 사각형을 주는 Callable (null = 데이터의 기본 고리)
+func first(id: String, ring: Variant = null, then: Callable = Callable(), still: Callable = Callable()) -> bool:
+	return first_guide.request(id, ring, then, still)
+
+
+## 처음 안내 대화창이 떠 있나 (그동안 시계 · 전투 멈춤)
+func guide_busy() -> bool:
+	return first_guide != null and first_guide.busy()
 
 # ── 런 ────────────────────────────────────────────────
 

@@ -1,15 +1,20 @@
 class_name TerritoryGuide
 extends Control
-## 세바스의 안내 고리 (C-027 5장, screens.md ⑧-1). 웹으로 치면 화면 맨 위에 깔리는 「투어」 오버레이:
-## 다음에 누를 곳에 둥근 고리 + 세바스 한 줄. 무엇을 누를지만 알려 주고, 무엇을 고를지는 플레이어 몫.
-## - 꼭 따라가기 (hard, 1일 아침): 화면을 어둡게 하고 고리 자리만 뚫어 둠 (다른 곳은 안 눌림), 시계 멈춤
-## - 가벼운 안내 (soft, 1~3일): 고리만 깜빡, 다른 곳도 다 눌림. 60초 동안 안 되면 한 번 「아가씨?」
-## - 단계는 해낸 일로 넘어감 (고리를 안 눌러도 그 일이 되면). 단계 글은 data/territory/guide.tres, 조건 · 대상은 여기서 id로
+## 영지의 세바스 안내 (C-027 5장 · C-061, screens.md ⑧-2). 웹으로 치면 화면 맨 위에 깔리는 「투어」 오버레이.
+## - 1일 꼭 따라가기 (steps, [안내 받기]일 때만): 단계가 바뀌면 세바스 대화창 한두 마디 → 화면을 어둡게 하고 고리 자리만 뚫어 둠
+##   (다른 곳은 안 눌림), 시계 멈춤. 단계는 해낸 일로 넘어감 (고리를 안 눌러도 그 일이 되면)
+## - 처음 하는 일 (first): 영지의 조건을 여기서 살피다가 처음 맞으면 GameState.first(id) → 대화창 → 고리 15초 (FirstGuide)
+## 단계 글 · 대사는 data/territory/guide.tres, 조건 · 대상은 여기서 id로
 
 const TABLE_PATH: String = "res://data/territory/guide.tres"
 const GOLD: Color = Color(1.0, 0.85, 0.35)
 const SHADE: Color = Color(0, 0, 0, 0.55)
-const NUDGE_SECONDS: float = 60.0
+## 처음 안내 조건을 살피는 간격 (실제 초)
+const CHECK_SECONDS: float = 0.5
+## 자원 바에 처음부터 있는 자원: 이것 말고 처음 얻으면 first_new_resource
+const START_RESOURCES: Array[String] = ["blood", "gold", "wood", "stone", "food"]
+## 처음 다 지으면 안내가 뜨는 건물 → 안내 id
+const FIRST_BUILT: Dictionary = {"tax_office": "first_tax", "smithy": "first_smithy", "hospital": "first_hospital", "bakery": "first_bakery"}
 
 var scene: Node
 var _t: TerritoryLogic
@@ -21,11 +26,9 @@ var _shades: Array[ColorRect] = []
 var _say: PanelContainer
 var _say_label: Label
 var _notes: Dictionary = {}
-var _soft_id: String = ""
-var _soft_time: float = 0.0
-var _nudged: Dictionary = {}
 var _pulse: float = 0.0
 var _last_id: String = ""
+var _check_wait: float = 0.0
 
 
 func setup(p_scene: Node) -> void:
@@ -49,30 +52,28 @@ func setup(p_scene: Node) -> void:
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(8)
 	_say.add_theme_stylebox_override("panel", style)
+	_say.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_say.visible = false
 	add_child(_say)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_say.add_child(row)
 	_say_label = Label.new()
 	_say_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_say_label.custom_minimum_size = Vector2(260, 0)
 	_say_label.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
-	row.add_child(_say_label)
-	var close := Button.new()
-	close.name = "GuideClose"
-	close.text = "✕"
-	close.flat = true
-	close.focus_mode = Control.FOCUS_NONE
-	close.tooltip_text = "안내 끄기 (메뉴 ≡ 에서 다시 켬)"
-	close.pressed.connect(func() -> void:
-		set_on(false)
-		scene._log("세바스: 알겠습니다. 알아서 하시지요."))
-	row.add_child(close)
+	_say.add_child(_say_label)
+	# 꼭 따라가기 동안 처음 안내는 줄에서 기다림
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and hard_active()
+
+
+func _exit_tree() -> void:
+	if _gs().first_guide != null:
+		_gs().first_guide.hold = Callable()
+		_gs().first_guide.clear()
 
 
 func set_on(on: bool) -> void:
 	_t.guide_on = on
+	if not on:
+		_gs().first_guide.clear()
 	_refresh()
 
 
@@ -85,19 +86,25 @@ func is_done(id: String) -> bool:
 	return _t.guide_done.has(id)
 
 
-## 꼭 따라가기 중이라 시계를 멈추나 (공사 · 식당 짓기 기다림은 시계가 흐름)
+## 1일 꼭 따라가기 중인가
+func hard_active() -> bool:
+	return _t.guide_on and not step.is_empty()
+
+
+## 꼭 따라가기 중이라 시계를 멈추나 (공사 · 벌목장 짓기 · 나무 모으기 기다림은 시계가 흐름)
 func holds_clock() -> bool:
-	if not _t.guide_on or step.is_empty() or step.strength != "hard":
+	if not hard_active():
 		return false
 	match String(step.id):
 		"h_site", "h_place":
 			return false
+		"h_lumber":
+			var yard: Dictionary = _first_of("lumber_yard")
+			return yard.is_empty() or int(yard.days_left) == 0
 		"h_owner":
 			return _canteen_ready()
 		"h_canteen":
-			return _t.buildings.all(func(b: Dictionary) -> bool: return b.id != "canteen")
-		"h_house":
-			return not _house_ordered()
+			return not _has("canteen") and _t.can_pay(_t.build_cost("canteen"))
 	return true
 
 
@@ -106,11 +113,10 @@ func _process(delta: float) -> void:
 		return
 	_pulse += delta
 	_refresh()
-	if not step.is_empty() and step.strength == "soft":
-		if _soft_id != String(step.id):
-			_soft_id = String(step.id)
-			_soft_time = 0.0
-		_soft_time += delta
+	_check_wait -= delta
+	if _check_wait <= 0.0:
+		_check_wait = CHECK_SECONDS
+		_check_firsts()
 	queue_redraw()
 
 
@@ -129,34 +135,26 @@ func _refresh() -> void:
 			if id == "h_owner":
 				scene._log("세바스: 이제부터는 맡기겠습니다.")
 			continue
-		if s.strength == "hard":
-			step = s
-			break
-		if _when(id):
-			step = s
-			break
+		step = s
+		break
 	if step.is_empty():
 		_hide_all()
 		return
 	if String(step.id) != _last_id:
 		_last_id = String(step.id)
-		_on_new_step(_last_id)
+		_on_new_step(step)
 	target = _target_rect(String(step.id))
-	var dark: bool = step.strength == "hard" and target.size != Vector2.ZERO
-	if step.id == "h_owner" and not _canteen_ready():
-		dark = false  # 식당을 짓는 중: 기다리는 동안 건축을 늘리는 등 다른 것도 누를 수 있게
+	var dark: bool = target.size != Vector2.ZERO and holds_clock()
+	if step.id == "h_place":
+		dark = false  # 움막 자리 고르기: 지도 아무 데나 (C-061 ③)
 	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
-		dark = false  # 가운데 창 (1일 「지붕」 등)이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
-	_layout_shades(dark)
+		dark = false  # 가운데 창이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
+	_layout_shades(dark and not _gs().guide_busy())
 	var text: String = String(step.text)
 	if _second_look(String(step.id)) and String(step.get("text2", "")) != "":
 		text = String(step.text2)
-	if step.strength == "soft" and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id):
-		text = "아가씨? " + text
-		if _soft_time >= NUDGE_SECONDS + 3.0:
-			_nudged[step.id] = true
 	_say_label.text = "세바스: " + text
-	_say.visible = true
+	_say.visible = not _gs().guide_busy()
 	_say.reset_size()
 	var view: Vector2 = get_viewport_rect().size
 	var size: Vector2 = _say.get_combined_minimum_size()
@@ -168,13 +166,17 @@ func _refresh() -> void:
 	_say.position = pos
 
 
-## 단계의 둘째 모습: 일 정하기 = 명단을 열었음 · 요리사 = 식당을 아직 짓는 중
+## 단계의 둘째 모습: 카드를 열었음 · 목수 작업장 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
 func _second_look(id: String) -> bool:
 	match id:
 		"h_decide":  # 1일 떠돌이 카드
 			return find_target("WandererCards") != null
 		"h_builder":
 			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
+		"h_lumber":
+			return not _first_of("lumber_yard").is_empty()
+		"h_canteen":
+			return not _t.can_pay(_t.build_cost("canteen"))
 		"h_owner":
 			return not _canteen().is_empty() and not _canteen_ready()
 	return false
@@ -184,14 +186,23 @@ func _canteen_ready() -> bool:
 	return not _canteen().is_empty() and int(_canteen().days_left) == 0
 
 
-## 꼭 따라가기 새 단계: 지난 단계에 연 창 (건물 창 · 건설 카드 창 · 명단)을 닫음. 건설 단계는 건설 탭을 그대로 둠
-func _on_new_step(id: String) -> void:
-	if not id.begins_with("h_") or id in ["h_gate", "h_decide", "h_place"]:
-		return
-	if id not in ["h_house", "h_canteen"] and scene._tabs.active == "build":
-		scene._tabs.toggle("")
-	if scene._selection_open():
-		scene._close_selection()
+## 꼭 따라가기 새 단계: 지난 단계에 연 창을 닫고, 세바스 대화창 (say) → 그 단계가 대신하는 처음 안내는 본 것으로
+func _on_new_step(s: Dictionary) -> void:
+	var id: String = String(s.id)
+	for first_id: String in {"h_decide": ["first_interview"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
+		_gs().guide_mark(first_id)
+	if id not in ["h_gate", "h_decide", "h_place"]:
+		if scene._mode == scene.Mode.BUILD:  # 지난 단계의 짓기 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
+			scene._set_mode(scene.Mode.SELECT)
+		if id not in ["h_lumber", "h_canteen"] and scene._tabs.active == "build":
+			scene._tabs.toggle("")
+		if scene._selection_open():
+			scene._close_selection()
+	var lines: Array[String] = []
+	for line in s.get("say", []):
+		lines.append(String(line))
+	if not lines.is_empty():
+		_gs().first_guide.say(lines)
 
 
 func _hide_all() -> void:
@@ -215,20 +226,21 @@ func _layout_shades(on: bool) -> void:
 
 
 func _draw() -> void:
-	if step.is_empty() or target.size == Vector2.ZERO:
+	if step.is_empty() or target.size == Vector2.ZERO or _gs().guide_busy():
 		return
-	var soft: bool = step.strength == "soft"
-	var big: bool = soft and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id)
-	var radius: float = maxf(target.size.x, target.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0) + (18.0 if big else 0.0)
-	var alpha: float = 0.55 + 0.45 * sin(_pulse * 3.0) if soft else 1.0
-	draw_arc(target.get_center(), radius, 0, TAU, 48, Color(GOLD, alpha), 4.0)
+	var radius: float = maxf(target.size.x, target.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0)
+	draw_arc(target.get_center(), radius, 0, TAU, 48, GOLD, 4.0)
 
 
-# ── 조건 ──────────────────────────────────────────────
+# ── 꼭 따라가기 조건 ──────────────────────────────────
 
 func _canteen() -> Dictionary:
+	return _first_of("canteen")
+
+
+func _first_of(id: String) -> Dictionary:
 	for b in _t.buildings:
-		if b.id == "canteen":
+		if b.id == id:
 			return b
 	return {}
 
@@ -257,64 +269,19 @@ func _done(id: String) -> bool:
 			return _t.gate.gate_day == _t.day
 		"h_decide":
 			return _decided()
-		"h_place":
-			return not _t.only_start_village()
 		"h_builder":  # C-059: 목수 작업장 칸에 한 명이라도 (목수만 지음)
 			return not _t.book.builders().is_empty()
+		"h_place":
+			return not _t.only_start_village()
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
-		"h_house":  # 2026-12-09: 첫 움막 뒤 하나 더 (주문만 해도) — 떠돌이 셋은 집 2채
-			return _houses_ordered() >= 2
+		"h_lumber":  # 벌목장을 지어 칸에 한 명
+			var yard: Dictionary = _first_of("lumber_yard")
+			return not yard.is_empty() and not _t.book.sent_to(yard.uid).is_empty()
 		"h_canteen":
 			return _has("canteen")
 		"h_owner":
 			return not _canteen().is_empty() and _t.has_owner(_canteen())
-		"s_speed":
-			return scene._speed_used
-		"s_fell":  # C-059: 철거 클릭으로 나무 · 돌 칸을 한 번이라도 치우면
-			return not _t.cleared.is_empty()
-		"s_idle":
-			return scene._side_view == "residents"
-		"s_bed":  # C-039: 근무 시간을 한 번 바꿔 보거나 1일이 지나면
-			return _t.day >= 2 or _t.work_hours != _t.rules.work_end_minute / 60
-		"s_dorm":
-			return _has("dormitory")
-		"s_check":
-			return bool(scene._pref("todo_open", true))
-		"s_skip":  # C-034 ⑦: 한 번 눌러 보면
-			return scene._skipping
-		"s_gaze":  # C-034 ⑥: 2일에 한 번 써 보거나 2일이 지나면
-			return _t.day > _t.rules.gaze_from_day or _t.life.gaze_left() < _t.rules.gaze_per_day
-		"s_bonfire":  # C-034 ①: 첫 사냥 날 (inspection_day = 3일) 한 번 — 오늘부터 18:00엔 안 물어봄
-			return _t.day > _t.rules.inspection_day
-	return false
-
-
-## 가벼운 안내가 뜨는 때 (1~3일)
-func _when(id: String) -> bool:
-	if _t.day > _t.rules.inspection_day:
-		return false
-	match id:
-		"s_speed":
-			return _t.day == 1 and _t.minute >= 180
-		"s_fell":
-			return _t.wood < 10
-		"s_forage":
-			return _t.day >= 1 and not _t.ripe_bushes().is_empty()
-		"s_idle":
-			return _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle")
-		"s_bed":  # 1일 18:00: 근무 시간 −/+ 를 가리킴
-			return _t.day == 1 and _t.minute >= 720
-		"s_dorm":
-			return _t.day == _t.rules.inspection_day
-		"s_check":
-			return _t.day == _t.rules.inspection_day and _t.minute >= 360
-		"s_skip":
-			return scene.can_skip()
-		"s_gaze":
-			return _t.day == _t.rules.gaze_from_day and _t.minute >= 120
-		"s_bonfire":
-			return _t.day == _t.rules.inspection_day and _t.minute >= 600 and _t.life.bonfire_open()
 	return false
 
 
@@ -329,49 +296,35 @@ func _target_rect(id: String) -> Rect2:
 			var a: Rect2 = _node_rect("GateAccept")
 			var r: Rect2 = _node_rect("GateReject")
 			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
-		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음, 놓쳤으면 건설 탭 → 움막
-			return Rect2() if scene._mode == scene.Mode.BUILD else _build_path("house", "hovel")
 		"h_builder":  # 목수 작업장 → (창이 열리면) 빈 칸 「+」
-			var shop: Dictionary = _carpenter()
-			if shop.is_empty():
-				return Rect2()
-			if scene._selected_uid == int(shop.uid):
-				return _node_rect("SeatSlot")
-			return _world_rect(Vector2(shop.pos), Vector2(TerritoryLogic.building_data(shop.id).size))
+			return _seat_path(_carpenter(), "SeatSlot")
+		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음 (자리는 플레이어가)
+			return _build_path("house", "hovel")
 		"h_site":
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:
-					return _world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
-		"h_house":
-			return _build_path("house", "hovel")
+					return building_rect(b)
+		"h_lumber":
+			var yard: Dictionary = _first_of("lumber_yard")
+			if yard.is_empty():
+				return _build_path("material", "lumber_yard")
+			if int(yard.days_left) > 0:
+				return building_rect(yard)
+			return _seat_path(yard, "SeatSlot")
 		"h_canteen":
-			return _build_path("food", "canteen")
+			return _build_path("food", "canteen") if _t.can_pay(_t.build_cost("canteen")) else Rect2()
 		"h_owner":
-			var c: Dictionary = _canteen()
-			if c.is_empty():
-				return Rect2()
-			if scene._selected_uid == int(c.uid):
-				return _node_rect("OwnerSlot")
-			return _world_rect(Vector2(c.pos), Vector2(TerritoryLogic.building_data(c.id).size))
-		"s_speed":
-			return _node_rect("SpeedFast")
-		"s_fell":
-			return _node_rect("ToolButton_demolish")  # 아래 둥근 아이콘 줄의 철거 (C-059)
-		"s_idle":
-			return _node_rect("PeopleButton")
-		"s_bed":
-			return _node_rect("WorkHoursLess")
-		"s_dorm":
-			return _build_path("house", "dormitory")
-		"s_check":
-			return _node_rect("TodoPanel")
-		"s_skip":
-			return _node_rect("SkipButton")
-		"s_gaze":  # 영주 집 (3×3)
-			return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3))
-		"s_bonfire":
-			return _node_rect("BonfirePlan")
+			return _seat_path(_canteen(), "OwnerSlot")
 	return Rect2()
+
+
+## 건물 → (창이 열리면) 빈 칸 「+」
+func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
+	if b.is_empty():
+		return Rect2()
+	if scene._selected_uid == int(b.uid):
+		return _node_rect(slot_name)
+	return building_rect(b)
 
 
 ## 건설 탭 → 칩 → 건물 줄 (고리가 세 번 움직임, C-028 5장). 짓기 도구를 쥐었으면 지도 (자리는 플레이어가)
@@ -384,15 +337,6 @@ func _build_path(chip: String, building: String) -> Rect2:
 	if tabs.chip != chip:
 		return _node_rect("BuildChip_" + chip)
 	return _node_rect("BuildItem_" + building)
-
-
-## 시작 마을 말고 움막 · 오두막을 하나라도 주문했나 (C-038)
-func _house_ordered() -> bool:
-	return _houses_ordered() > 0
-
-
-func _houses_ordered() -> int:
-	return _t.buildings.filter(func(b: Dictionary) -> bool: return not b.get("start", false) and b.id in ["hovel", "house"]).size()
 
 
 ## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)
@@ -409,9 +353,109 @@ func find_target(node_name: String) -> Control:
 	return null
 
 
+## 건물의 화면 사각형
+func building_rect(b: Dictionary) -> Rect2:
+	return _world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
+
+
 ## 지도 칸 사각형 → 화면 좌표
 func _world_rect(cell: Vector2, size: Vector2) -> Rect2:
 	var grid: Control = scene._grid
 	var a: Vector2 = grid.global_position + grid.cell_to_screen(cell)
 	var b: Vector2 = grid.global_position + grid.cell_to_screen(cell + size)
 	return Rect2(a, b - a)
+
+
+## 건물 하나에 고리 (안내가 닫힌 뒤 15초): 그 건물이 사라지면 고리도 없음
+func ring_building(uid: int) -> Callable:
+	return func() -> Rect2:
+		if not is_instance_valid(self):
+			return Rect2()
+		for b in _t.buildings:
+			if int(b.uid) == uid:
+				return building_rect(b)
+		return Rect2()
+
+
+## 그 건물 창이 열려 있으면 칸 「+」, 아니면 건물
+func ring_seat(uid: int, slot_name: String) -> Callable:
+	return func() -> Rect2:
+		if not is_instance_valid(self):
+			return Rect2()
+		if scene._selected_uid == uid and find_target(slot_name) != null:
+			return _node_rect(slot_name)
+		return ring_building(uid).call()
+
+
+# ── 처음 하는 일 (영지, C-061 3-2 · 3-3 · 3-5) ─────────
+
+## 영지에서 살피는 처음 안내 (CHECK_SECONDS마다). 창이 떠 있거나 하루가 끝났으면 쉼. 안내를 꺼 둔 동안 일어난 일도 본 것으로 (_gs().first)
+func _check_firsts() -> void:
+	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene):
+		return
+	if scene.portal_open():  # 해 질 녘 성문이 보라빛 (보고 창을 닫은 뒤)
+		_first("first_departure", func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
+	if scene._day_done or scene._ui_blocking():
+		return
+	var sites: Array[Dictionary] = []
+	for b in _t.buildings:
+		if _t.is_build_site(b):
+			sites.append(b)
+	var shop: Dictionary = _carpenter()
+	var builders: int = _t.book.builders().size()
+	if not sites.is_empty() and builders == 0 and not shop.is_empty():
+		_first("first_carpenter", ring_seat(int(shop.uid), "SeatSlot"))
+	if builders > 0 and sites.any(func(b: Dictionary) -> bool: return _t.waiting_carpenter(b)) and not shop.is_empty():
+		_first("first_build_wait", ring_building(int(shop.uid)))
+	for b in _t.buildings:
+		if b.get("start", false) or int(b.days_left) > 0:
+			continue
+		var data: BuildingData = TerritoryLogic.building_data(b.id)
+		if data.slot_kind() != "" and data.beds == 0:
+			_first("first_slot", ring_seat(int(b.uid), "OwnerSlot" if data.slots_owner > 0 else "SeatSlot"))
+		if FIRST_BUILT.has(b.id):
+			_first(String(FIRST_BUILT[b.id]), ring_building(int(b.uid)))
+		match _t.logistics.stop_reason(b):
+			"full":
+				_first("first_cap", "Tab_build")
+			"input":
+				_first("first_no_input", ring_building(int(b.uid)))
+	if is_done("h_owner") or not _t.guide_on:
+		if _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle"):
+			_first("first_idle", "PeopleButton")
+	for res: String in _t.logistics.stock_of:
+		if res not in START_RESOURCES and _t.logistics.stock(res) > 0:
+			_first("first_new_resource", "ResourceBar")
+			break
+	if _t.stage_up_block_reason() == "" and not _t.stage_up_cost().is_empty():
+		_first("first_promote", func() -> Rect2: return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3)) if is_instance_valid(self) else Rect2())
+	if _t.kitchen.missed > 0:
+		_first("first_hungry", ring_building(int(_canteen().uid)) if not _canteen().is_empty() else null)
+	for p in _t.book.people:
+		if int(p.get("fatigue", 0)) >= 60:
+			_first("first_tired")
+			break
+	var run: RunState = _gs().run
+	if run != null and (not run.edicts.is_empty() or not run.edict_set.drawer.is_empty()):
+		_first("first_edict")
+	if _t.companions_revealed or (_gs().run != null and not _gs().run.recruited.is_empty()):
+		_first("first_companion")
+	if _t.suspicion > 0:
+		_first("first_suspicion")
+	if _t.suspicion >= 70:
+		_first("first_suspicion_high")
+	if _t.secret.hunters_warned_day == _t.day:  # 교회 예고 (지금은 사냥꾼 예고 C-050, C-057 교단의 진격이 생기면 그 예고로)
+		_first("first_crusade_notice")
+	if _t.first_days and _t.day == _t.rules.inspection_day:
+		_first("first_inspection")
+
+
+func _first(id: String, ring: Variant = null) -> void:
+	if _t.guide_done.has(id):
+		return
+	_gs().first(id, ring)
+
+
+## 전역 상태 (GameState 오토로드). 화면 테스트 스크립트가 이 클래스를 먼저 컴파일하므로 이름 대신 노드 경로로
+func _gs() -> Node:
+	return get_node("/root/GameState")

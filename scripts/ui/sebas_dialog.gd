@@ -3,8 +3,12 @@ extends Control
 ## 세바스 대화창 (2026-12-09): 화면 아래 긴 글 상자 + 왼쪽 세바스 얼굴 + 오른쪽 아래 ▶.
 ## 클릭(또는 Enter · Space) = 다음 말 (글이 나오는 중이면 끝까지 보여 주기만). 마지막 말에서 고를 버튼이 나오면 버튼으로만 넘어감.
 ## 쓰는 법: setup(대사 목록, [{name, text}]) → 버튼을 누르면 chosen(name), 버튼이 없으면 마지막 말 다음 클릭에 chosen("")
+## corner_text를 주면 글 상자 오른쪽 위에 작은 글씨 버튼 (처음 안내의 「안내 그만 보기」, C-061) → chosen("corner")
 
 signal chosen(name: String)
+
+var corner_text: String = ""
+var _corner: Button
 
 const TYPE_SPEED: float = 40.0  # 초당 글자
 const BOX_HEIGHT: float = 150.0
@@ -78,7 +82,21 @@ func _ready() -> void:
 	who.text = "세바스"
 	who.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
 	who.add_theme_font_size_override("font_size", 15)
-	col.add_child(who)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(head)
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(who)
+	if corner_text != "":
+		_corner = Button.new()
+		_corner.name = "GuideStop"
+		_corner.text = corner_text
+		_corner.flat = true
+		_corner.focus_mode = Control.FOCUS_NONE
+		_corner.add_theme_font_size_override("font_size", 12)
+		_corner.add_theme_color_override("font_color", Color(0.8, 0.75, 0.9, 0.8))
+		_corner.pressed.connect(func() -> void: _finish("corner"))
+		head.add_child(_corner)
 	_text = Label.new()
 	_text.name = "SebasText"
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -175,6 +193,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point(event.position):
 		return  # 고를 버튼 위 (누름 · 뗌 · 움직임)는 버튼이 받음
+	if event is InputEventMouse and _corner != null and _corner.get_global_rect().has_point(event.position):
+		return  # 「안내 그만 보기」도 버튼이 받음
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		advance()
 	elif event.is_action_pressed("ui_accept"):

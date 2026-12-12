@@ -483,6 +483,9 @@ func _make_building(row: Dictionary) -> void:
 	building.slots_build = int(row.get("slots_build", "0"))  # C-059 목수 작업장
 	building.slots_per_level = int(row.get("slots_per_level", "0"))
 	building.worker = row.get("worker", "")
+	building.purpose = row.get("purpose", "")
+	if building.purpose == "":
+		print("경고: 건물 %s: purpose 열이 비었음 (C-061, 새 건물은 용도 한 줄을 꼭 채움)" % row.id)
 	building.beds = int(row.get("beds", "0"))
 	building.rooms = int(row.get("rooms", "0"))
 	building.max_count = int(row.get("max_count", "0"))

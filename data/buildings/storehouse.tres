@@ -25,6 +25,7 @@ storage = {
 "stone": [60, 120, 180],
 "wood": [60, 120, 180]
 }
+purpose = "자원을 더 많이 담게 해 줌"
 tooltip = PackedStringArray("상한 + 나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30", "업그레이드하면 ×2 · ×3", "어디에 지어도 같음")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])

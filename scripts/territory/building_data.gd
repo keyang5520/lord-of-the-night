@@ -62,6 +62,8 @@ extends Resource
 ## 집 (residents.md 8장, C-020 · C-062): 정원 · 방 수. beds > 0이면 집
 @export var beds: int = 0
 @export var rooms: int = 0
+## 용도 한 줄 (C-061, 20자 안팎 「~함」 체): 짓기 목록 · 툴팁 · 건물 창에 늘 보임
+@export var purpose: String = ""
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []
 ## 영지에 지을 수 있는 수 (0 = 제한 없음, C-014 피의 목욕탕 1채)

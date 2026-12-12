@@ -20,6 +20,7 @@ effect_text = "마력 용량 +20"
 category = "special"
 slots_owner = 1
 worker = "관리인"
+purpose = "마력 용량을 늘림"
 tooltip = PackedStringArray("마력 용량 +20")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

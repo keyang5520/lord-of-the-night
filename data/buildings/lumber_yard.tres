@@ -17,5 +17,6 @@ effect_text = "나무 1 / 45분 → 바로 자원 (C-059)"
 category = "material"
 slots_gather = 2
 worker = "나무꾼"
+purpose = "사람을 넣으면 나무를 만듦"
 tooltip = PackedStringArray("채집 칸 1명: 45분 → 나무 1", "나무가 상한이면 쉼 (창고를 지으면 다시)")
 night_bonuses = PackedStringArray()

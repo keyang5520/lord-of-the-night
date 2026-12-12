@@ -101,14 +101,7 @@ func _run() -> void:
 	_check(_has_text(box, "한스") and _has_text(box, "그레타") and _has_text(box, "엘시"), "앞면: 한스 · 그레타 · 엘시")
 	await _press(go)
 	_check(t.residents == 3 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙)")
-	var talk2: SebasDialog = scene._talk
-	_check(not box.visible and is_instance_valid(talk2) and scene.SEBAS_FIRST_HOUSE.any(func(l: String) -> bool: return l.contains("움막")), "1일: 면접 다음 고르는 창 없이 세바스 「움막부터」 (2026-12-09)")
-	for i in 6:
-		if not is_instance_valid(scene._talk):
-			break
-		await _click(Vector2(576, 300))
-	_check(not is_instance_valid(scene._talk) and scene._mode == scene.Mode.BUILD and scene._build_id == "hovel", "대화를 넘기면 움막 짓기 도구를 쥠 (자리는 직접)")
-	scene._set_mode(scene.Mode.SELECT)
+	_check(not box.visible and not is_instance_valid(scene._talk) and scene._mode == scene.Mode.SELECT, "1일: 면접 뒤 바로 영지 (움막은 꼭 따라가기가 안내, C-061)")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 
 	print("[의심 사건]")

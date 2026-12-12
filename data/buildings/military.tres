@@ -20,6 +20,7 @@ effect_text = "보복 공격 방어 +30"
 category = "special"
 slots_owner = 1
 worker = "교관"
+purpose = "보복 공격을 더 잘 막음"
 tooltip = PackedStringArray("라이벌 보복 공격 방어 +30")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

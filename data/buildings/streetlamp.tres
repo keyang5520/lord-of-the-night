@@ -14,5 +14,6 @@ category = "decor"
 aura_radius = 3.0
 aura_mood = 1
 aura_text = "밤길이 밝음"
+purpose = "둘레 집의 기분을 조금 올림"
 tooltip = PackedStringArray("반경 3칸 집 기분 +1 「밤길이 밝음」", "장식(화단 · 가로등 · 조각상)은 겹치면 최대 +6")
 night_bonuses = PackedStringArray()

@@ -10,5 +10,6 @@ cost_stone = 10
 effect_text = "행복 +5. 반경 6칸 식당 효율 +10% · 농장 +10%"
 proto = true
 category = "support"
+purpose = "기분을 올리고 식당 · 농장을 도움"
 tooltip = PackedStringArray("행복 +5", "반경 6칸 식당 효율 +10%", "반경 6칸 농장 +10%")
 night_bonuses = PackedStringArray()

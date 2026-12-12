@@ -16,5 +16,6 @@ proto = true
 category = "food"
 slots_food = 1
 worker = "방앗간지기"
+purpose = "곡식을 밀가루로 빻음"
 tooltip = PackedStringArray("식량 칸 1명: 곡식 2 → 밀가루 1 / 30분", "밀가루는 빵집 · 식당 2레벨 「빵」 재료")
 night_bonuses = PackedStringArray()

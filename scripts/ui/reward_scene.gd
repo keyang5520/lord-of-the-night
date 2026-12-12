@@ -41,6 +41,7 @@ func _ready() -> void:
 	if _run.picks_left <= 0:
 		_after_pick("이긴 전투가 없어 칙령을 내릴 거리가 없다.")
 		return
+	GameState.first("first_spoils")  # 처음 전리품 (C-061)
 	_show_offer()
 
 
@@ -209,6 +210,7 @@ func _show_skill_pick(note: String) -> bool:
 	_clear("%s
 
 레벨업! %s Lv%d — 스킬 %d개 중 1개를 배운다. (%s)" % [note, who, int(pick.level), pick.ids.size(), room])
+	GameState.first("first_levelup")  # 처음 레벨업 스킬 고르기 (C-061)
 	for skill_id: String in pick.ids:
 		var skill: SkillData = RunState.load_card(skill_id)
 		var button: Button = _add_choice(_skill_text(skill), skill.description, _choose_skill.bind(skill))

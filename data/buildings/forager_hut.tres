@@ -13,5 +13,6 @@ proto = true
 category = "food"
 slots_gather = 2
 worker = "채집꾼"
+purpose = "사람을 넣으면 과일을 따 옴"
 tooltip = PackedStringArray("채집 칸 2명: 20분 → 과일 3", "과일이 상한이면 쉼")
 night_bonuses = PackedStringArray()

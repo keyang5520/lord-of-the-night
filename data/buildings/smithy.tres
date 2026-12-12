@@ -18,6 +18,7 @@ proto = true
 category = "craft"
 slots_owner = 1
 worker = "대장장이"
+purpose = "강철로 무기를 벼리고 강화함"
 tooltip = PackedStringArray("장비 제작·강화", "효율 120%↑ 강화 확률 +5%p · 150%↑ +10%p")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
