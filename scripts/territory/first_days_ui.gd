@@ -72,7 +72,7 @@ func show_hunger() -> void:
 	var box: VBoxContainer = _box()
 	_label(box, "참지 못한 밤", 20, Color(0.9, 0.3, 0.3))
 	_label(box, "사흘째 피를 못 마셨습니다. 창밖으로 %s가 지나갑니다. 목덜미가… 아주 가깝습니다." % p.get("name", "누군가"))
-	_label(box, "세바스(작게): 주인님, 감찰관이 곧 옵니다.", 13, SEBAS)
+	_label(box, "세바스(작게): 아가씨, 감찰관이 곧 옵니다.", 13, SEBAS)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -448,6 +448,8 @@ func _audit_question(i: int, then: Callable) -> void:
 	var q: Dictionary = list[i]
 	var box: VBoxContainer = _box()
 	_label(box, "저녁 식사 · 질문 %d/%d" % [i + 1, list.size()], 16, GOLD)
+	if i == 1:  # 세바스의 말실수 (C-060 2장, 글만 · 점수 변화 없음)
+		_label(box, "세바스: 「아가씨… 아니, 주인님, 와인을 더 드릴까요?」\n오토: 「…아가씨?」\n세바스: 「집안 호칭입니다. 오래된 집안이라서요.」", 13, SEBAS)
 	_label(box, "오토: 「%s」" % q.q, 16)
 	var b: Button = _button(box, String(q.answer) + ("" if q.ok else "  ✖"), func() -> void: _audit_question(i + 1, then))
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

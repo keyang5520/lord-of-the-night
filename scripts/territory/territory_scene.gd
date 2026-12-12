@@ -70,14 +70,14 @@ var _wish_shown: Dictionary = {}
 ## 새 게임 세바스 대화창 (2026-12-09, 떠 있는 동안 시계 멈춤) · 대사
 var _talk: SebasDialog
 const SEBAS_OPENING: Array[String] = [
-	"주인님, 일어나셨군요.",
-	"여긴 버려진 옛 마을입니다. 남은 건 주인님 집과 창고뿐이지요.",
+	"아가씨, 일어나셨군요.",
+	"여긴 버려진 옛 마을입니다. 남은 건 아가씨 집과 창고뿐이지요.",
 	"6일 후에 제국 감찰관이 온다고 합니다. 그때까지 평범한 영지처럼 보이게 하시죠.",
 	"안내를 받으시겠습니까? (메뉴 ≡ 에서 언제든 끄고 켤 수 있습니다)",
 ]
 const SEBAS_FIRST_HOUSE: Array[String] = [
 	"인간은 지붕 밑에서 잡니다. 오늘 밤 이슬을 맞으면 내일 일을 못 하지요.",
-	"움막부터 지으시죠. 자리는 주인님이 정하십시오.",
+	"움막부터 지으시죠. 자리는 아가씨가 정하십시오.",
 ]
 ## 영지민 혼잣말 말풍선 (2026-12-09): 떠 있는 말 [{pid, text, left (초)}] · 다음 말까지 남은 초. 화면에 동시에 CHATTER_MAX개, 한 마디 CHATTER_SECONDS초
 const CHATTER_MAX: int = 2
@@ -1094,7 +1094,7 @@ func _show_dawn_report() -> void:
 	var night: Dictionary = _run.last_night
 	var lines: PackedStringArray = []
 	if night.get("quiet", false):  # 사냥 없는 날의 밤 (C-020)
-		lines.append("조용한 밤이었습니다. 주인님은 관에서, 영지민들은 (대부분) 침대에서 쉬었습니다.")
+		lines.append("조용한 밤이었습니다. 아가씨는 관에서, 영지민들은 (대부분) 침대에서 쉬었습니다.")
 		lines.append("영지민 피로도 평균 %d (높을수록 지침)" % _t.book.average_fatigue())
 	elif night.get("rested", false):
 		lines.append("어젯밤은 관 속에서 푹 쉬셨습니다. 동료들의 피로가 모두 풀렸습니다.")
@@ -1339,7 +1339,7 @@ func _refresh_todos() -> void:
 	var todos: Array[Dictionary] = _t.todos_today()
 	if not todos.is_empty() and not _day_done:  # 낮이 지나면 날이 바뀌므로 숨김
 		var head := Label.new()
-		head.text = "세바스의 할 일 (%d일) — 안 하셔도 괜찮습니다, 주인님." % _t.day
+		head.text = "세바스의 할 일 (%d일) — 안 하셔도 괜찮습니다, 아가씨." % _t.day
 		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		head.custom_minimum_size = Vector2(300, 0)
 		head.add_theme_font_size_override("font_size", 14)

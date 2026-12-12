@@ -126,7 +126,7 @@ func _run() -> void:
 	scene._report_box.visible = false
 	await _click(_portal_point(scene))
 	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("사냥 맵으로 이동하시겠습니까?"), "보고 뒤 포탈 → 「이동하시겠습니까?」")
-	_check(_all_text(scene._portal_box).contains("영주") and not _all_text(scene._portal_box).contains("볼크"), "첫 밤은 영주 혼자")
+	_check(_all_text(scene._portal_box).contains("미라벨") and not _all_text(scene._portal_box).contains("볼크"), "첫 밤은 영주 혼자")
 	await _key(KEY_ENTER)
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.run.current_day() == 3 and not gs.run.prologue, "→ 3일 밤 지도 (%s)" % current_scene.scene_file_path)

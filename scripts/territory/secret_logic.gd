@@ -67,7 +67,7 @@ func add(amount: int) -> void:
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		hunters_tonight = true
-		_say("세바스: 주인님, 성문 밖에 횃불이 보입니다. 오늘 밤 손님이 많겠습니다. (사냥꾼의 밤)")
+		_say("세바스: 아가씨, 성문 밖에 횃불이 보입니다. 오늘 밤 손님이 많겠습니다. (사냥꾼의 밤)")
 	elif not open_secret and t.day < t.rules.hunters_from_day:
 		_become_open()
 	else:
@@ -197,7 +197,7 @@ func morning(lines: Array[String]) -> void:
 	# 사냥꾼 예고 (C-050): 80 이상이고 사냥꾼이 올 수 있는 날이면 하루 한 번
 	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight:
 		hunters_warned_day = t.day
-		lines.append("세바스: 국경 너머 교회에서 주인님 이야기를 한다더군요. (%s %d — 100이 되면 그날 밤 사냥꾼이 옵니다)" % [gauge_name(), t.suspicion])
+		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d — 100이 되면 그날 밤 사냥꾼이 옵니다)" % [gauge_name(), t.suspicion])
 	var id: String = ""
 	if t.first_days and t.day == r.secret_window_day:
 		id = "window"

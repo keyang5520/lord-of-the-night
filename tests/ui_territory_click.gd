@@ -524,7 +524,7 @@ func _run() -> void:
 	await process_frame
 	_check(scene._side_view == "companions" and scene._select_panel.visible, "영주 집 창 「영주 · 동료 장비 창」 → 동료 · 장비 창")
 	await process_frame
-	var lord_gear: Button = _find_button(scene._side, "뱀파이어 영주 장비")
+	var lord_gear: Button = _find_button(scene._side, "미라벨 장비")
 	await _press(lord_gear)
 	await process_frame
 	var wear: Button = _find_button(scene._side, "  ▸ 철 칼 끼기")

@@ -1,5 +1,5 @@
 id,name,type,row,hp,atk,def,beat,element_weak,skills,levelup_skills,note
-lord,뱀파이어 영주,lord,front,150,20,3,2,silver|fire,drain_slash|blood_armor,charm_eye|blood_stab|fang_bite|blood_storm|blood_surge|blood_chain|blood_frenzy,"혈통: 피의 권능. 스킬은 HP 소모. 갈증(HP 50%↓ 공격+20%, 30%↓ +40%). 스킬은 레벨업으로 배우고 4개 장착 (해 질 녘)"
+lord,미라벨,lord,front,150,20,3,2,silver|fire,drain_slash|blood_armor,charm_eye|blood_stab|fang_bite|blood_storm|blood_surge|blood_chain|blood_frenzy,"혈통: 피의 권능. 스킬은 HP 소모. 갈증(HP 50%↓ 공격+20%, 30%↓ +40%). 스킬은 레벨업으로 배우고 4개 장착 (해 질 녘)"
 blacksmith,대장장이,companion,front,140,14,6,2,,guard_ally,hammer_stun|provoke|shield_bash|smith_strike|iron_wall,앞줄 탱커
 hunter,사냥꾼,companion,back,80,16,1,2,,aimed_shot,bleed_arrow|mark_prey|piercing_arrow|arrow_rain|leg_shot,뒷줄 원거리
 tax_officer,핀치,companion,back,75,10,1,2,,ap_loan,encourage|guarantee|command|rally_all,뒷줄 버퍼. HP·공격은 2026-12-03 확정

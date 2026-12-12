@@ -716,7 +716,7 @@ func _directive_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)"))
 	_popup_line(box, "낮 사건을 세바스가 이 경향대로 처리해요.", DIM)
 	if _t.feature_lock() != "":
-		_popup_line(box, "세바스: 감찰관이 다녀간 뒤에. 그때까지 사건은 주인님이 직접 고르시죠. (%s)" % _t.feature_lock(), DOWN_COLOR)
+		_popup_line(box, "세바스: 감찰관이 다녀간 뒤에. 그때까지 사건은 아가씨가 직접 고르시죠. (%s)" % _t.feature_lock(), DOWN_COLOR)
 	for id: String in TerritoryLogic.DIRECTIVES:
 		var choose := func() -> void:
 			_t.set_directive(id)

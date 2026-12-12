@@ -3,7 +3,7 @@ extends Control
 ## 세바스의 안내 고리 (C-027 5장, screens.md ⑧-1). 웹으로 치면 화면 맨 위에 깔리는 「투어」 오버레이:
 ## 다음에 누를 곳에 둥근 고리 + 세바스 한 줄. 무엇을 누를지만 알려 주고, 무엇을 고를지는 플레이어 몫.
 ## - 꼭 따라가기 (hard, 1일 아침): 화면을 어둡게 하고 고리 자리만 뚫어 둠 (다른 곳은 안 눌림), 시계 멈춤
-## - 가벼운 안내 (soft, 1~3일): 고리만 깜빡, 다른 곳도 다 눌림. 60초 동안 안 되면 한 번 「주인님?」
+## - 가벼운 안내 (soft, 1~3일): 고리만 깜빡, 다른 곳도 다 눌림. 60초 동안 안 되면 한 번 「아가씨?」
 ## - 단계는 해낸 일로 넘어감 (고리를 안 눌러도 그 일이 되면). 단계 글은 data/territory/guide.tres, 조건 · 대상은 여기서 id로
 
 const TABLE_PATH: String = "res://data/territory/guide.tres"
@@ -152,7 +152,7 @@ func _refresh() -> void:
 	if _second_look(String(step.id)) and String(step.get("text2", "")) != "":
 		text = String(step.text2)
 	if step.strength == "soft" and _soft_time >= NUDGE_SECONDS and not _nudged.has(step.id):
-		text = "주인님? " + text
+		text = "아가씨? " + text
 		if _soft_time >= NUDGE_SECONDS + 3.0:
 			_nudged[step.id] = true
 	_say_label.text = "세바스: " + text

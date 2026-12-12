@@ -9,7 +9,7 @@
 [resource]
 script = ExtResource("3_036yx")
 id = "lord"
-display_name = "뱀파이어 영주"
+display_name = "미라벨"
 color = Color(0.6, 0.1, 0.25, 1)
 max_hp = 150
 attack = 20

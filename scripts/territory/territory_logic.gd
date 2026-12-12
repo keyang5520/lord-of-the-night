@@ -1658,7 +1658,7 @@ func start_day() -> Array[String]:
 	_got.clear()
 	kitchen.start_day()
 	if lord_hunger_days >= 2:  # 목마른 영주 (C-032)
-		lines.append("세바스: 주인님, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
+		lines.append("세바스: 아가씨, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
 	life.start_day()
 	if day == rules.audit_day + 1:  # 8일 06:00: 감찰관 오토가 떠나며 등급 발표 (C-030)
 		var graded: Array[String] = audit.finish()
@@ -2688,7 +2688,7 @@ func _hunger_check(lines: Array[String]) -> void:
 	var near: Array[Dictionary] = book.people.duplicate()
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.home_center(a).distance_to(castle_center()) < book.home_center(b).distance_to(castle_center()))
 	hunger_event = {"day": day, "person": int(near[0].id), "choice": ""}
-	lines.append("세바스: 주인님…? 창가에서 %s를 너무 오래 보고 계십니다." % near[0].name)
+	lines.append("세바스: 아가씨…? 창가에서 %s를 너무 오래 보고 계십니다." % near[0].name)
 
 
 func hunger_pending() -> bool:

@@ -56,7 +56,7 @@ static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dict
 	lines.append("%s %d." % [t.secret.gauge_name(), t.suspicion])
 	if held == 0:
 		result.lord_hp_penalty = r.hunters_zero_lord_hp_pct
-		lines.append("세바스: 주인님도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
+		lines.append("세바스: 아가씨도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
 	return result
 
 

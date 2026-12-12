@@ -375,11 +375,11 @@ func write_diary() -> void:
 	var lines: Array = library.diary_lines if library != null else []
 	var text: String = ""
 	if grown > 0:
-		text = "오늘 인간 %d명이 늘었다. 세바스는 기뻐했다. 나는 배가 고팠다." % grown
+		text = "오늘 영지민이 %d명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도." % grown
 	elif grown < 0:
-		text = "오늘 인간 %d명이 줄었다. 세바스는 장부를 고쳐 썼다. 나는 아무 말도 하지 않았다." % -grown
+		text = "오늘 인간 %d명이 줄었다. 흥, 떠날 테면 떠나라지. …세바스, 장부는 고쳐 두도록." % -grown
 	else:
-		text = "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범해 보이는 것이 내 일이다."
+		text = "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범한 척은 내 특기다. 나쁘지 않군."
 	if not lines.is_empty():
 		text += " " + String(lines[t.rng.randi_range(0, lines.size() - 1)])
 	diary.append({"day": t.day, "text": text})

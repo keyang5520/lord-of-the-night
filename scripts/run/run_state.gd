@@ -1465,7 +1465,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		var res: Dictionary = HuntersLogic.apply_result(territory, 0, {})
 		pending_hp_penalty += int(res.lord_hp_penalty)
 		_mark_forced_done()
-		notes.append("주인님이 사냥을 나간 사이 사냥꾼들이 영주 집 앞에 왔습니다.")
+		notes.append("아가씨가 사냥을 나간 사이 사냥꾼들이 영주 집 앞에 왔습니다.")
 		notes.append_array(res.lines)
 		hunters = {"done_days": hunters.get("done_days", [])}
 	if night.suspicion > 0:
