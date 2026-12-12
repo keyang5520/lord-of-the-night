@@ -125,7 +125,7 @@ var speed_hint_done: bool = false
 var guide_on: bool = false
 ## 영주가 해 질 녘 식사를 연속으로 굶은 날 (C-032) · 오늘의 「참지 못한 밤」 {day, person, choice: "" · "resist" · "bite"}
 var lord_hunger_days: int = 0
-## 어제 하루 끝의 포만 평균 (면접 +1, C-033) · 모닥불을 피운 밤의 날 (아이 95%, C-034가 켬)
+## 어제 하루 끝의 포만 평균 (면접 +1, C-033) · 모닥불을 피운 밤의 날 (C-034가 켬)
 var yesterday_satiety: int = 0
 var bonfire_night_day: int = -1
 var hunger_event: Dictionary = {}
@@ -458,7 +458,7 @@ func food_need() -> int:
 
 func food_need_exact() -> float:
 	var humans: int = companions.keys().filter(func(id: String) -> bool: return not companions[id].get("kin", false)).size()
-	return (book.people.size() + book.children.size()) * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
+	return book.people.size() * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
 
 
 ## C-026: 출정이 처음 열리는 밤 (첫 사냥 날 22:00) — 영지민으로 살던 동료 후보를 명단에서 빼고 돌려줌
@@ -1569,7 +1569,7 @@ func work_until(m: int) -> Array[String]:
 			if visit != "":
 				lines.append(visit)
 		if minute % 10 == 0:
-			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민 · 아이는 그 자리에서 (C-024)
+			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민는 그 자리에서 (C-024)
 			_food_warning(lines)
 			_first_day_scenes(lines)
 			_hunger_check(lines)
@@ -1672,9 +1672,8 @@ func start_day() -> Array[String]:
 		lines.append_array(night_work())
 	_acc.clear()
 	_got.clear()
-	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과) · 7일 된 아이가 어른으로
+	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
-	lines.append_array(book.grow_children())
 	secret.morning(lines)  # 3일 아침 30명 칭찬 · 오늘 의심 사건 (C-020 ⑧ ⑩)
 	_pay_upkeep(lines)
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
@@ -2222,7 +2221,6 @@ func night_work() -> Array[String]:
 		lines.append("잘 곳이 없어 %s명이 바닥에서 잤습니다. (기분 %d · 피로가 덜 풀림)" % [slept.rough.size(), rules.mood_values.slept_rough])
 	if not slept.down.is_empty():
 		lines.append("밤새 일한 %s 쓰러져 잠들었습니다. 오늘 오전엔 일을 못 합니다." % BattleTypes.josa(", ".join(slept.down), "이", "가"))
-	lines.append_array(book.births())  # 짝이 맞는 집에서 아이 (residents.md 8-2)
 	bed_minute = work_end()
 	return lines
 
@@ -2356,7 +2354,7 @@ func warnings() -> Array[Dictionary]:
 		list.append({"id": "store_full", "text": "창고가 가득 차 쉬는 건물 → 창고 짓기 · 올리기", "count": full.size(),
 			"targets": [{"kind": "build", "id": "storehouse"}]})
 	if food_short():  # C-024: 음식 + 과일이 사람 수보다 적음
-		list.append({"id": "food_low", "text": "음식이 모자랍니다 (음식 %d인분 · 영지민 %d명) → 식당 · 식량원" % [food, book.people.size() + book.children.size()],
+		list.append({"id": "food_low", "text": "음식이 모자랍니다 (음식 %d인분 · 영지민 %d명) → 식당 · 식량원" % [food, book.people.size()],
 			"count": 0, "targets": [{"kind": "build", "id": "canteen"}]})
 	if blood >= blood_cap() * 0.9:  # C-022: 영주 집 피 보관이 거의 참 (승급하면 늘어남)
 		list.append({"id": "blood_full", "text": "영주 집 피 보관이 거의 찼습니다 (피 %d/%d, 승급하면 늘어요)" % [blood, blood_cap()], "count": 0, "targets": []})
@@ -2673,7 +2671,7 @@ func food_short() -> bool:
 	return kitchen.short()
 
 
-## 아침 면접 때 비어 있는 어른 침대 (아이 칸 아님, C-033)
+## 아침 면접 때 비어 있는 침대 (C-033)
 func free_adult_beds() -> int:
 	return maxi(housing() - book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size(), 0)
 
@@ -2769,7 +2767,7 @@ func _close_life() -> void:
 			book.add_log(p, "바람을 말했지만 오늘은 아무 일도 없었다.")
 		life.wish = {}
 	if life.bonfire_lit_day == day and life.crushes_tonight > 0:
-		_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 같은 집에 넣으면 그 밤 아이 확률이 오릅니다." % life.crushes_tonight)
+		_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 같은 집에 넣으면 짝이 됩니다." % life.crushes_tonight)
 	life.write_diary()
 	if not secret.inspection.is_empty():
 		life.unlock_pages("review")

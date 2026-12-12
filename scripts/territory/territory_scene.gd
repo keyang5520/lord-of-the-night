@@ -1551,16 +1551,10 @@ func _house_section(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	_side_label("자리: " + book.place_text(b.uid), 12)
 	var living: Array[Dictionary] = book.residents_of(b.uid)
-	_side_label("사는 사람 %d/%d (어른) · 아이 %d명까지%s · 잠 회복 −%d/시간" % [living.size(), data.beds, data.cribs, " (방마다)" if data.rooms > 1 else "",
+	_side_label("사는 사람 %d/%d%s · 잠 회복 −%d/시간" % [living.size(), data.beds, " (방 %d개)" % data.rooms if data.rooms > 1 else "",
 		int(_t.rules.sleep_recovery.get(b.id, _t.rules.sleep_rough))], 14)
-	var pairs: int = book.pairs_in(b)
-	var kids: Array[Dictionary] = book.children.filter(func(c: Dictionary) -> bool: return book.child_home(c) == b.uid)
-	if data.cribs > 0:
-		_side_label("%s · 아이 %d/%d%s" % ["♥ 짝이 맞음 (남녀 딱 두 명 → 밤에 아이 80%%)" if pairs > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)", kids.size(), data.cribs,
-			" — " + ", ".join(kids.map(func(c: Dictionary) -> String: return "%s (%s, %d일)" % [c.name, ResidentBook.GENDER_TEXT[c.gender], _t.day - int(c.born_day)])) if not kids.is_empty() else ""],
-			12)
-	else:
-		_side_label("아이가 생기지 않는 집 (공동 숙소)", 12)
+	if data.beds == 2 or data.rooms > 1:
+		_side_label("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)", 12)
 	var circles := HFlowContainer.new()
 	for i in data.beds:
 		var slot := Button.new()
@@ -1998,7 +1992,7 @@ func _residents_view() -> void:
 	_back_to_castle()
 
 
-## 명단 맨 위 한 줄 (2026-12-09): 영지민 수 + 아이콘 숫자 칸 (행복 · 공포 · 집 없음 · 쉬는 중 · 아이 · ♥?) + 기분 지도 켜기
+## 명단 맨 위 한 줄 (2026-12-09): 영지민 수 + 아이콘 숫자 칸 (행복 · 공포 · 집 없음 · 노는 영지민 · ♥?) + 기분 지도 켜기
 func _residents_header(book: ResidentBook) -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 10)
@@ -2012,9 +2006,6 @@ func _residents_header(book: ResidentBook) -> void:
 	_header_chip(row, "skull", str(_t.fear), "공포", Color.WHITE, "")
 	_header_chip(row, "home", str(homeless), "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
 	_header_chip(row, "player-pause", str(free), "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
-	if not book.children.is_empty():  # 아이 (residents.md 8-3): 이름 · 며칠 뒤 어른은 툴팁
-		_header_chip(row, "users", "아이 %d" % book.children.size(), "\n".join(book.children.map(func(c: Dictionary) -> String:
-			return "%s (%s · %d일 뒤 어른)" % [c.name, ResidentBook.GENDER_TEXT[c.gender], maxi(_t.rules.child_days - (_t.day - int(c.born_day)), 0)])), Color.WHITE, "")
 	if not _t.life.crushes.is_empty():
 		_header_chip(row, "", "♥? %d쌍" % _t.life.crushes.size(), "썸 타는 쌍 — 영지민을 눌러 상태창에서 「같은 집에」", Color(1.0, 0.55, 0.7), "")
 	var map := Button.new()
@@ -4677,12 +4668,6 @@ class PeopleLayer extends Control:
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x / 2.0, 0.0)) - Vector2(0, cs * 0.6)
-			if t.is_home(b) and t.book.kids_in(b) > 0:  # 아기 (residents.md 8-3): 집 위 작은 요람
-				var cradle: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(0.3, 0.1))
-				draw_circle(cradle, maxf(cs * 0.16, 3.0), Color(0, 0, 0, 0.8))
-				draw_circle(cradle, maxf(cs * 0.13, 2.5), Color(1.0, 0.75, 0.8))
-				if t.book.kids_in(b) > 1:
-					draw_string(font, cradle + Vector2(cs * 0.15, 4), "×%d" % t.book.kids_in(b), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.9))
 			var chair: String = t.empty_chair(b)
 			if chair != "":  # 빈 의자 (screens.md ⑧-1): 주인 없음 빨강 · 칸이 덜 참 노랑
 				_chair(grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x, 0.0)) + Vector2(-cs * 0.35, cs * 0.05), cs,

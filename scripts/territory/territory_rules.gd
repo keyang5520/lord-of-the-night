@@ -89,11 +89,11 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "baby": 10}
+	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "baby": 3}
+	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1}
 ## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
@@ -412,7 +412,7 @@ extends Resource
 @export var audit_satiety: int = 55
 @export var audit_fatigue: int = 45
 @export var audit_suspicion: int = 50
-## C-035: 제국 세금 = 영지민 (아이 포함) × N (「세금」 취향이면 × 2 더)
+## C-035: 제국 세금 = 영지민 × N (「세금」 취향이면 × 2 더)
 @export var audit_tax_per_resident: int = 2
 ## 감찰관이 걷는 길: 영주 집 왼쪽 위에서 잰 점들 (마을 입구 → 영주 집 → 식당 쪽 → 집 줄 → 우물 → 입구, 약 60칸) · 길 양옆 시야
 @export var audit_path: Array[Vector2i] = [Vector2i(1, 12), Vector2i(1, 4), Vector2i(-6, 4), Vector2i(-6, -5), Vector2i(8, -5), Vector2i(8, 4), Vector2i(1, 4), Vector2i(1, 12)]
@@ -519,17 +519,6 @@ extends Resource
 @export var secret_mirror_population: int = 15
 @export var secret_mirror_gold: int = 20
 
-@export_group("아이 (residents.md 8장, C-020)")
-## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25
-@export var birth_chance: float = 0.8
-## C-033: 모닥불 밤엔 이 확률 · 아이가 태어난 방(엄마)은 N밤 쉼
-@export var birth_chance_bonfire: float = 0.95
-@export var birth_rest_nights: int = 3
-@export var birth_satiety: int = 50
-@export var birth_fatigue: int = 80
-@export var child_days: int = 7
-@export var food_per_child: float = 0.25
-
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
 ## 목수 한 명이 짓는 시간 (게임 분 = 실제 초, 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
@@ -585,7 +574,7 @@ extends Resource
 @export var favorite_food_mood: int = 3
 ## 시작 음식: 세바스의 빵 N인분 (창고에)
 @export var start_bread: int = 30
-## 요리사는 음식이 (어른 + 아이) × N인분이 될 때까지만 만듦
+## 요리사는 음식이 영지민 × N인분이 될 때까지만 만듦
 @export var cook_target_per_person: float = 1.5
 ## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
 @export var monotony_meals: int = 3

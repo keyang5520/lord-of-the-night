@@ -264,7 +264,7 @@ func seat_text(kind: String) -> String:
 	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
 
 
-## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 아이가 생길 수 있는 방 하나짜리 집에 반대 성별 어른이 혼자 삶
+## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 두 사람짜리 집에 반대 성별 영지민이 혼자 삶 (짝, C-062)
 func home_choices(a: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[Dictionary] = []
@@ -277,7 +277,7 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
 		if living.size() + card_people(a) > data.beds:
 			continue
-		var heart: bool = data.cribs > 0 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
+		var heart: bool = data.beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
 		var text: String = "%s (%d/%d)" % [data.display_name, living.size(), data.beds]
 		if heart:
 			text += " ♥ %s" % living[0].name

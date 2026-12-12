@@ -335,22 +335,18 @@ func checklist() -> Array[Dictionary]:
 				value = "%s %d / %d 이하" % [gauge_name(), t.suspicion, r.inspection_suspicion]
 			"fatigue":
 				ok = book.average_fatigue() < r.inspection_fatigue
-				value = "피로도 평균 %d / %d 미만 (아이 뺌)" % [book.average_fatigue(), r.inspection_fatigue]
+				value = "피로도 평균 %d / %d 미만" % [book.average_fatigue(), r.inspection_fatigue]
 			"satiety":
 				ok = book.average_satiety() >= r.inspection_satiety
-				value = "포만감 평균 %d / %d 이상 (아이 포함)" % [book.average_satiety(), r.inspection_satiety]
+				value = "포만감 평균 %d / %d 이상" % [book.average_satiety(), r.inspection_satiety]
 		list.append({"id": String(row.id), "text": String(row.text), "ok": ok, "value": value})
 	return list
 
 
-## 집이 있는 영지민 (어른은 자기 집, 아이는 부모 집)
+## 집이 있는 영지민
 func housed_count() -> int:
 	var book: ResidentBook = _terr().book
-	var n: int = book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
-	for c: Dictionary in book.children:
-		if book.child_home(c) != 0:
-			n += 1
-	return n
+	return book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
 
 
 ## 체크리스트를 보여 줄 때 (처음 3일, 감찰 전)

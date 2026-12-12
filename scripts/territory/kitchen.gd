@@ -6,7 +6,7 @@ extends RefCounted
 ##   생선 · 고기 1일 · 과일 3일이 지나면 상함 (새벽에 셈).
 ## - 음식은 인분 (한 사람 한 끼). 건물마다 dishes[uid] = {음식 id: 인분}. 식당이 조리한 것 · 빵집 빵 · 세바스의 빵 (창고) · 수상한 국.
 ## - 배고프면 알아서 (포만감 eat_below 아래): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
-##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민 · 아이는 feed_idle()이 그 자리에서 먹임.
+##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
 
 const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour", "smoked"]
 
@@ -276,7 +276,7 @@ func missed_meal(p: Dictionary) -> void:
 		missed += 1
 
 
-## 지도에서 일하지 않는 깨어 있는 영지민 · 아이: 배고프면 그 자리에서 먹음 (걷기 없음)
+## 지도에서 일하지 않는 깨어 있는 영지민: 배고프면 그 자리에서 먹음 (걷기 없음)
 func feed_idle() -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -285,7 +285,6 @@ func feed_idle() -> void:
 		if t.logistics.agents.has("p:%d" % p.id) or not t.book.awake(p):
 			continue
 		everyone.append(p)
-	everyone.append_array(t.book.children)
 	for p in everyone:
 		if int(p.satiety) >= r.eat_below:
 			continue
@@ -299,17 +298,17 @@ func feed_idle() -> void:
 ## 음식 + 과일이 사람 수보다 적은가 (경고 · 배고픔 표정)
 func short() -> bool:
 	var t: TerritoryLogic = _terr()
-	var people: int = t.book.people.size() + t.book.children.size()
+	var people: int = t.book.people.size()
 	var fruit: int = t.logistics.stock("fruit")
 	return people > 0 and total() + fruit < ceili(people * _rules().food_warn_per_person)
 
 
 # ── 조리 (식당 주인) ───────────────────────────────────
 
-## 요리사가 쉬는 기준: (어른 + 아이) × 1.5인분
+## 요리사가 쉬는 기준: 영지민 × 1.5인분
 func cook_target() -> int:
 	var t: TerritoryLogic = _terr()
-	return ceili((t.book.people.size() + t.book.children.size()) * _rules().cook_target_per_person)
+	return ceili(t.book.people.size() * _rules().cook_target_per_person)
 
 
 ## 재료가 자원에 있나 (C-059: 요리사가 자원에서 바로 씀)

@@ -94,9 +94,9 @@ func show_bonfire() -> void:
 	var box: VBoxContainer = _box()
 	_label(box, "18:00 · 저녁", 18)
 	_label(box, "세바스: 해가 집니다. 오늘 밤 우물 앞에 모닥불을 피울까요?", 14, SEBAS)
-	_label(box, "피우면: 일이 지금 끝나고 모두 모임 → ♥? (짝 없는 어른 %d명당 한 쌍) · 그 밤 아이 확률 %d%% → %d%% · 기분 +%d 「모닥불 밤」
+	_label(box, "피우면: 일이 지금 끝나고 모두 모임 → ♥? (짝 없는 영지민 %d명당 한 쌍) · 기분 +%d 「모닥불 밤」
 안 피우면: 근무가 끝나는 %02d:00까지 일함 (생산 그대로, 피로는 더 쌓임)" % [
-		r.crush_per_singles, roundi(r.birth_chance * 100), roundi(r.birth_chance_bonfire * 100), r.bonfire_mood, (6 + _t.work_hours) % 24], 12)
+		r.crush_per_singles, r.bonfire_mood, (6 + _t.work_hours) % 24], 12)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)

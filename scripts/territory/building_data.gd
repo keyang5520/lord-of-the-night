@@ -59,9 +59,8 @@ extends Resource
 @export var slots_per_level: int = 0
 ## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
 @export var worker: String = ""
-## 집 (residents.md 8장, C-020): 어른 정원 · 아이 상한 (방마다) · 방 수. beds > 0이면 집
+## 집 (residents.md 8장, C-020 · C-062): 정원 · 방 수. beds > 0이면 집
 @export var beds: int = 0
-@export var cribs: int = 0
 @export var rooms: int = 0
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []

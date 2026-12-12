@@ -40,7 +40,7 @@ func _init() -> void:
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("벌목장: 1단계 · 영지민 일손이 있어야 돌아감", _test_lumber_yard)
 	_run("건설 시간: 10초 · 붙는 사람 수 (C-020 ③-2)", _test_build_time)
-	_run("아이: 짝 · 출산 · 상한 · 7일 뒤 어른 (C-020 ⑤)", _test_children)
+	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
 	_run("새 건물: 텃밭 · 낚시터 · 과일 덤불 (C-020 ⑦)", _test_new_food)
 	_run("영지민 낮·밤 근무·수면", _test_shifts)
 	_run("영지민: 헌혈 정책·빼기·우선", _test_donation)
@@ -179,9 +179,9 @@ func _test_start() -> void:
 	_check(TerritoryLogic.buildable_list(1).size() == 26, "1단계에 지을 수 있는 건물 26종 (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
-		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
-	_check(beds == ["움막 2/0/1", "오두막 2/2/1", "공동 숙소 8/0/1", "큰 집 4/4/2"] and TerritoryLogic.building_data("dormitory").cost().get("plank", 0) == 0,
-		"집 3종 + 큰 집: 어른 · 아이 · 방 (C-033: 움막 아이 0 · 공동 숙소 판자 0, %s)" % [beds])
+		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
+	_check(beds == ["움막 2/1", "오두막 2/1", "공동 숙소 8/1", "큰 집 4/2"] and TerritoryLogic.building_data("dormitory").cost().get("plank", 0) == 0,
+		"집 3종 + 큰 집: 정원 · 방 (C-062: 아이 없음 · 공동 숙소 판자 0, %s)" % [beds])
 
 
 ## 철거 클릭 (C-059 3장): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 보상, 바로 빈 땅
@@ -311,93 +311,32 @@ func _test_new_food() -> void:
 	_check(f.book.people.all(func(p: Dictionary) -> bool: return String(p.get("favorite", "")) in ["bread", "canteen"]), "영지민마다 좋아하는 음식 (빵 · 식당)")
 
 
-## 아이 (residents.md 8장, C-020 ⑤)
+## 아이 없음 (C-062): ♥ 짝은 남고 아이는 안 생김 · 옛 저장의 아이는 어른으로
 func _test_children() -> void:
 	var t := _flat()
 	_plain(t)
 	t.rules.migrate_per_day = 0
-	t.day = 0  # 0일 낮 → 1일 새벽에 첫 밤 결과
+	t.day = 0
 	t.food = 99
 	var hans: Dictionary = t.book.people[0]
 	var greta: Dictionary = t.book.people[1]
 	var cottage := _put_building(t, "house", Vector2i(0, 0))
 	t.book.assign_homes()
 	_check(hans.home == cottage.uid and greta.home == cottage.uid and t.book.pairs_in(cottage) == 1, "오두막에 한스(남) · 그레타(여) → ♥ 짝")
-	t.advance_day()
-	var lines: Array[String] = t.start_day()
-	_check(t.book.children.size() == 1 and lines.any(func(l: String) -> bool: return l.contains("아기 울음소리")) and t.book.population() == 3,
-		"첫 밤: 한스 · 그레타의 첫 아이는 100%% → 영지민 3 (아이 %d · 영지민 %d)" % [t.book.children.size(), t.book.population()])
-	_check(t.residents == 2 and t.book.mood_reasons(hans).any(func(r: Dictionary) -> bool: return r.text.begins_with("아이가 태어남") and r.value == 10),
-		"아이는 영지민 수(승급 조건)에 안 셈 · 부모 기분 +10")
-	_check(is_equal_approx(t.food_need_exact(), 4.8), "하루 음식 (대충): 어른 2 + 아이 1 → 3 × 1.6 = 4.8인분 (C-024)")
-	t.rules.birth_chance = 1.0
-	for i in t.rules.birth_rest_nights:
+	t.bonfire_night_day = 0
+	for i in 3:
 		t.advance_day()
 		t.start_day()
-	_check(t.book.children.size() == 1, "출산 쉼: 아이가 태어난 방은 %d밤 동안 안 생김 (C-033)" % t.rules.birth_rest_nights)
-	t.advance_day()
-	t.start_day()
-	_check(t.book.children.size() == 2 and t.book.kids_in(cottage) == 2, "쉼이 끝나면 둘째 (오두막 아이 상한 2)")
-	var rest: int = t.rules.birth_rest_nights
-	t.rules.birth_rest_nights = 0
-	t.advance_day()
-	t.start_day()
-	t.rules.birth_rest_nights = rest
-	_check(t.book.children.size() == 2, "아이 상한이 차면 더 안 생김")
-	# 모닥불 밤 (C-033 · C-034): 아이 확률 95%
-
-	# 공동 숙소 · 노숙 · 배고픔 · 피로는 안 생김
-	var d := _flat()
-	d.rules.birth_chance = 1.0
-	d.food = 99
-	d.day = 0
-	var dorm := _put_building(d, "dormitory", Vector2i(0, 0))
-	d.book.assign_homes()
-	d.advance_day()
-	d.start_day()
-	_check(d.book.children.is_empty() and d.book.pairs_in(dorm) == 1, "공동 숙소: 짝이 맞아도 아이 상한 0 → 안 생김")
-	var r := _flat()
-	r.rules.birth_chance = 1.0
-	r.food = 99
-	r.day = 0
-	_put_building(r, "house", Vector2i(0, 0))
-	r.book.assign_homes()
-	r.book.people[1].satiety = 20
-	r.advance_day()
-	r.book.people[1].satiety = 20
-	r.start_day()
-	_check(r.book.children.is_empty(), "포만감 50 아래면 안 생김")
-	var h := _flat()
-	h.rules.birth_chance = 1.0
-	h.food = 99
-	h.day = 0
-	_put_building(h, "hovel", Vector2i(0, 0))
-	h.book.assign_homes()
-	h.book.people[0].origin = "native"  # 한스 · 그레타 첫 아기(100%)가 아닌 짝
-	h.advance_day()
-	h.start_day()
-	_check(h.book.children.is_empty() and TerritoryLogic.building_data("hovel").cribs == 0, "움막: 아이 안 생김 (C-033, 비가 새서)")
-	var b := _flat()
-	b.rules.birth_chance = 0.0
-	b.rules.birth_chance_bonfire = 1.0
-	b.food = 99
-	b.day = 0
-	_put_building(b, "house", Vector2i(0, 0))
-	b.book.assign_homes()
-	b.book.people[0].origin = "native"
-	b.bonfire_night_day = 0
-	b.advance_day()
-	b.start_day()
-	_check(b.book.children.size() == 1, "모닥불을 피운 밤엔 아이 확률이 따로 (95%)")
-	# 7일 뒤 어른
-	var c: Dictionary = t.book.children[0]
-	for i in t.rules.child_days:
-		t.advance_day()
-		t.start_day()
-	_check(t.book.by_id(int(c.id)).get("name", "") == c.name and t.residents == 4 and t.book.by_id(int(c.id)).job_pref == "" and t.book.by_id(int(c.id)).family.has(hans.id),
-		"7일 뒤 어른: 두 아이 모두 영지민 명단으로 (일은 아직 없음, 가족 = 부모, 영지민 %d)" % t.residents)
-	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.book.children.size() == t.book.children.size() and copy.book.population() == t.book.population(), "저장: 아이")
+	_check(t.book.population() == 2 and t.residents == 2, "짝이 맞아도 · 모닥불 밤에도 아이가 안 생김 (영지민 %d)" % t.book.population())
+	_check(is_equal_approx(t.food_need_exact(), 3.2), "하루 음식 (대충): 영지민 2 × 1.6 = 3.2인분")
+	# 옛 저장 (C-062 전): 아이 → 바로 어른 영지민
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	d.book["children"] = [{"id": 99, "name": "꼬마", "gender": "f", "mother": int(greta.id), "father": int(hans.id), "born_day": 1, "satiety": 60}]
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, d)
+	var kid: Dictionary = copy.book.by_id(99)
+	_check(not kid.is_empty() and kid.name == "꼬마" and copy.book.population() == 3 and kid.family.has(int(hans.id)) and copy.book.next_id > 99,
+		"옛 저장의 아이 → 어른 영지민 (가족 = 부모, 영지민 %d)" % copy.book.population())
+	_check(not JSON.stringify(copy.to_dict()).contains("\"children\""), "저장에 아이 목록 없음")
 
 
 ## 건설 시간 (buildings.md 2-0, C-059 4장): 목수 한 명, 건축 ★1 10분 · ★2 ×1.5 빠름, 업그레이드 ×1.5
@@ -2973,9 +2912,9 @@ func _test_first_day_needs() -> void:
 	_check(t.secret.checklist().filter(func(r: Dictionary) -> bool: return r.id == "satiety")[0].ok, "찬 음식 두 끼로도 포만감 평균 50↑")
 	t.advance_day()
 	var lines: Array[String] = t.start_day()
-	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.fatigue == 0) and t.book.children.size() == 1 and lines.any(func(l: String) -> bool: return l.contains("아기")),
-		"오두막에서 자면 피로 0 · 한스와 그레타의 아이 (영지민 %d)" % t.book.population())
-	_check(t.secret.housed_count() == 3, "아이는 부모 집 = 집 있음 (3/3)")
+	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.fatigue == 0) and not lines.any(func(l: String) -> bool: return l.contains("울음소리")),
+		"오두막에서 자면 피로 0 · 아이는 안 생김 (C-062, 영지민 %d)" % t.book.population())
+	_check(t.secret.housed_count() == t.book.population(), "모두 집 있음 (%d/%d)" % [t.secret.housed_count(), t.book.population()])
 	t.book.set_job(hans, "owner", hall.uid)
 	_check(t.canteen_serving(), "주인을 앉히면 밥을 줌")
 
@@ -3035,22 +2974,20 @@ func _test_life() -> void:
 	life.bonfire_plan = true
 	life.ask_bonfire = false
 	t.work_until(t.rules.bonfire_minute + 200)
-	_check(life.bonfire_lit_day == t.day and life.evening() and t.bonfire_night_day == t.day, "켜 두면 18:00에 알아서 피움 · 그 밤 아이 확률 95%")
+	_check(life.bonfire_lit_day == t.day and life.evening() and t.bonfire_night_day == t.day, "켜 두면 18:00에 알아서 피움")
 	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.memories.any(func(m: Dictionary) -> bool: return m.key == "bonfire" and int(m.value) == t.rules.bonfire_mood)), "모인 사람 기분 +%d 「모닥불 밤」" % t.rules.bonfire_mood)
 	_check(life.crushes.size() == 2 and life.crushes_tonight == 2, "짝 없는 어른 8명 → ♥? 2쌍 (%d)" % life.crushes.size())
-	# ♥? → 같은 집 → 다음 날 아침 아이 (모닥불 밤 확률 100%로 고정해 확인)
+	# ♥? → 같은 집 (아이는 없음, C-062)
 	_put_building(t, "house", Vector2i(0, 0))
 	for p in t.book.people:
 		p.home = 0
 	var pair: Array = life.crushes[0]
 	var said: String = life.place_together(0)
 	_check(said.contains("♥") and int(t.book.by_id(int(pair[0])).home) == int(t.book.by_id(int(pair[1])).home) and life.crushes.size() == 1, "♥? 한 쌍을 같은 집에 → ♥")
-	t.rules.birth_chance = 0.0
-	t.rules.birth_chance_bonfire = 1.0
 	var report: Array[String] = t.advance_day()
 	_check(report.any(func(l: String) -> bool: return l.contains("♥? 2쌍")), "영주가 없던 모닥불 밤의 ♥?는 아침 보고에 몰아서")
-	t.start_day()
-	_check(t.book.children.size() == 1, "모닥불 밤에 같은 집 → 아이")
+	var morning: Array[String] = t.start_day()
+	_check(not morning.any(func(l: String) -> bool: return l.contains("울음소리")), "모닥불 밤에 같은 집이어도 아이 없음 (C-062)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.life.bonfire_plan and copy.life.bonfire_lit_day == t.life.bonfire_lit_day and copy.life.crushes.size() == 1, "모닥불 선택 · ♥? 저장")
 	# ② 바람: 들어주면 기분 +5 · 무시해도 하루 끝에 그냥 사라짐

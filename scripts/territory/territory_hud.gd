@@ -337,8 +337,7 @@ func refresh() -> void:
 ## ① 영지민 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
-	_people_rows[0].text = "행복 %d · 공포 %d │ 영지민 %d%s · 구울 %d" % [_t.happiness, _t.fear, book.population(),
-		" (아이 %d)" % book.children.size() if not book.children.is_empty() else "", book.ghouls.size()]
+	_people_rows[0].text = "행복 %d · 공포 %d │ 영지민 %d · 구울 %d" % [_t.happiness, _t.fear, book.population(), book.ghouls.size()]
 	_people_rows[0].tooltip_text = "영지민 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
@@ -408,9 +407,8 @@ func _refresh_resources() -> void:
 	_cells.food.panel.tooltip_text = "음식 %d인분" % _t.food  # 종류별 한 줄씩 (2026-12-08)
 	if _t.food > 0:
 		_cells.food.panel.tooltip_text += "\n" + _t.kitchen.dishes_text().replace(" · ", "\n")
-	var kids: int = _t.book.children.size()
 	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
-	people_cell.tooltip_text = "영지민 %d명%s — 누르면 명단 (2)" % [_t.book.people.size(), " · 아이 %d" % kids if kids > 0 else ""]
+	people_cell.tooltip_text = "영지민 %d명 — 누르면 명단 (2)" % _t.book.people.size()
 
 
 
@@ -518,7 +516,7 @@ func tick(delta: float) -> void:
 	_bonfire.visible = _t.life.bonfire_open()
 	_bonfire.modulate = Color.WHITE if _t.life.bonfire_plan else Color(1, 1, 1, 0.4)
 	_bonfire.tooltip_text = "오늘 밤 모닥불: %s
-켜면 18:00에 일이 끝나고 우물 앞에 모임 → ♥? · 그 밤 아이 확률 ↑ · 기분 +%d
+켜면 18:00에 일이 끝나고 우물 앞에 모임 → ♥? · 기분 +%d
 끄면 근무가 끝날 때까지 일함 (영주가 영지에 있는 날은 18:00에 세바스가 물어봄)" % [
 		"켬" if _t.life.bonfire_plan else "끔", _t.rules.bonfire_mood]
 	var blood: Control = _cells.blood.panel

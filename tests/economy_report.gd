@@ -345,15 +345,6 @@ func _first_design(t: TerritoryLogic, careful: bool) -> void:
 		if _count(t, id) == 0:
 			_build(t, id)
 	_staff(t)
-	# 주인 칸 · 짝: 잘하면 홀로 사는 사람 옆에 반대 성별을 옮겨 줌
-	if careful:
-		var book: ResidentBook = t.book
-		for p in book.homeless():
-			for b in t.buildings:
-				if t.is_home(b) and b.days_left == 0 and TerritoryLogic.building_data(b.id).cribs > 0:
-					var living: Array[Dictionary] = book.residents_of(b.uid)
-					if living.size() == 1 and String(living[0].gender) != String(p.gender) and book.set_home(p, b.uid):
-						break
 
 
 ## 리포트용 규칙: 게임 규칙 그대로 + 도로 연결 건설 끔 (설계 규칙이 도로를 깔지 않음)

@@ -84,7 +84,7 @@ func decide_bonfire(light: bool) -> String:
 	crushes_tonight = 0
 	if not light:
 		return ""
-	t.bonfire_night_day = t.day  # 그 밤 아이 확률 80% → 95% (C-033)
+	t.bonfire_night_day = t.day  # 모닥불을 피운 밤 (C-033)
 	_gather()
 	return "18:00 일이 끝나고 영지민들이 우물 앞 모닥불에 모입니다. (기분 +%d 「모닥불 밤」)" % _rules().bonfire_mood
 
@@ -146,7 +146,7 @@ func evening_target() -> int:
 	return t.book.people.filter(func(p: Dictionary) -> bool: return _single(p)).size() / _rules().crush_per_singles
 
 
-## ♥? 한 쌍을 같은 집에 (빈 집 중 아이 칸이 있는 것 먼저). 결과 문장 ("" = 못 함)
+## ♥? 한 쌍을 같은 집에 (빈 두 사람짜리 집 먼저). 결과 문장 ("" = 못 함)
 func place_together(index: int, home_uid: int = 0) -> String:
 	var t: TerritoryLogic = _terr()
 	if index < 0 or index >= crushes.size():
@@ -171,7 +171,7 @@ func place_together(index: int, home_uid: int = 0) -> String:
 	return "%s와 %s가 %s에 같이 삽니다. ♥" % [a.name, b.name, TerritoryLogic.building_data(t.by_uid(home_uid).id).display_name]
 
 
-## 아무도 안 사는 집 (어른 2명 이상 · 아이 칸 있는 것 먼저). 없으면 0
+## 아무도 안 사는 집 (2명 이상, 딱 두 사람짜리 먼저). 없으면 0
 func free_home_for_two() -> int:
 	var t: TerritoryLogic = _terr()
 	var best: int = 0
@@ -181,7 +181,7 @@ func free_home_for_two() -> int:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		if data.beds < 2:
 			continue
-		if data.cribs > 0 and data.rooms <= 1:
+		if data.beds == 2 and data.rooms <= 1:
 			return int(b.uid)
 		if best == 0:
 			best = int(b.uid)
@@ -372,7 +372,6 @@ func start_day() -> void:
 func write_diary() -> void:
 	var t: TerritoryLogic = _terr()
 	var grown: int = t.book.population() - _start_people
-	var born: int = t.book.children.filter(func(c: Dictionary) -> bool: return int(c.born_day) == t.day).size()
 	var lines: Array = library.diary_lines if library != null else []
 	var text: String = ""
 	if grown > 0:
@@ -381,8 +380,6 @@ func write_diary() -> void:
 		text = "오늘 인간 %d명이 줄었다. 세바스는 장부를 고쳐 썼다. 나는 아무 말도 하지 않았다." % -grown
 	else:
 		text = "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범해 보이는 것이 내 일이다."
-	if born > 0:
-		text += " 아기가 %d명 태어났다. 작고, 시끄럽고, 따뜻하다고들 한다." % born
 	if not lines.is_empty():
 		text += " " + String(lines[t.rng.randi_range(0, lines.size() - 1)])
 	diary.append({"day": t.day, "text": text})
