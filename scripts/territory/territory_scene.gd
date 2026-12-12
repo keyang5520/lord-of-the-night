@@ -134,6 +134,8 @@ var _last_result: String = ""
 var _ui_root: Control
 ## ⑦ 선택 창 (고른 것이 있을 때만) · ⑧ 할 일 창 (접기) · ⑨ 경고 묶음 · 안내 말풍선 · 보고 창 배경
 var _select_panel: PanelContainer
+## 칸 「+」 목록 (C-065): 건물 창 옆
+var _picker: SeatPicker
 var _select_scroll: ScrollContainer
 ## 가운데 줄 (위 HUD와 아래 도구 바 사이): 선택 창 높이 한도
 var _middle: HBoxContainer
@@ -568,7 +570,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("ui_cancel") and not _report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기
-		if _hud.popup.visible:
+		if _picker.visible:  # 칸 「+」 목록 먼저 (C-065)
+			_picker.hide_list()
+		elif _hud.popup.visible:
 			_hud.close_popup()
 		elif _mode != Mode.SELECT:
 			_set_mode(Mode.SELECT)
@@ -1156,6 +1160,8 @@ func _refresh() -> void:
 	_wrap_buttons(_side)
 	_select_panel.visible = _selection_open()
 	_fit_select_panel.call_deferred()
+	if _picker != null and _picker.visible:
+		_picker.rebuild()
 
 
 ## 선택 창 폭을 지키게 (약 360): 긴 버튼 글자는 줄바꿈
@@ -1432,6 +1438,8 @@ func _refresh_side() -> void:
 			_side_label("%s: 목수를 기다림 (주문 순서대로, 목수 작업장 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d분 남음 (건축 ★1 목수 기준)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중", _t.build_minutes_left(b)], 13)
+		if TerritoryLogic.can_supervise(data) and not _t.companions.is_empty():  # 감독 칸은 영지민 칸 위 한 줄 (C-065)
+			_supervise_section(b, data)
 		if data.slot_kind() != "":
 			_hands_section(b)
 		if data.max_level > 1:
@@ -1455,8 +1463,6 @@ func _refresh_side() -> void:
 					_refresh())
 				_side.add_child(up)
 				GameState.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
-		if TerritoryLogic.can_supervise(data) and not _t.companions.is_empty():
-			_supervise_section(b, data)
 		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
 			_storage_section(b)
 		if b.id == "smithy" and b.days_left == 0:
@@ -1599,52 +1605,61 @@ func _house_section(b: Dictionary) -> void:
 	_side.add_child(others)
 
 
-## 감독 칸 (C-052, 일꾼 칸과 따로): 지금 감독하는 동료 · 효과 한 줄 + 동료마다 「감독」 버튼 · 「감독 해제」
+## 맞는 동료가 감독할 때 특수 효과 (C-052, 툴팁)
 const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하루 1번 +1 더", "hunter": "고기 ×2 · 다음 밤 사냥 핀 +1",
 	"tax_officer": "세금 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "헌혈 피 +20% · 하급 회복약 하루 1개",
 	"wolf_child": "반경 안 묘목 자람 ×2"}
 
 
+## 감독 칸 (C-052 · C-065): 영지민 칸 줄 위에 한 줄 (금색 테두리 + 「감독」). 「+」 / 얼굴 → 옆에 동료 목록, 「해제」 = 감독 해제
 func _supervise_section(b: Dictionary, data: BuildingData) -> void:
-	var head := Label.new()
-	head.name = "SuperviseSlot"
-	head.add_theme_font_size_override("font_size", 15)
+	var frame := PanelContainer.new()
+	frame.name = "SuperviseSlot"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.25, 0.2, 0.08, 0.35)
+	style.border_color = Color(0.95, 0.78, 0.35)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(4)
+	frame.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	frame.add_child(row)
+	var tag := Label.new()
+	tag.text = "감독"
+	tag.add_theme_font_size_override("font_size", 11)
+	tag.add_theme_color_override("font_color", Color(0.95, 0.78, 0.35))
+	row.add_child(tag)
+	var slot := Button.new()
+	slot.name = "SupervisePlus"
+	slot.focus_mode = Control.FOCUS_NONE
+	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.disabled = _day_done
 	if b.assigned == "":
-		head.text = "감독 칸: 비어 있음 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
-		head.add_theme_color_override("font_color", TerritoryHud.DIM)
+		slot.text = "+"
+		slot.tooltip_text = "빈 감독 칸 — 누르면 옆에 동료 목록 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
 	else:
 		var info: Dictionary = _t.companions.get(b.assigned, {})
 		var fit: bool = data.fit_job == b.assigned
-		head.text = "감독: %s (피로 %d) · %s%s" % [_run.roster()[b.assigned].display_name, int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
+		slot.text = "%s%s" % [(_run.roster()[b.assigned].display_name if _run.roster().has(b.assigned) else String(b.assigned)), " ◎" if fit else ""]
+		slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
 			" · " + String(SUPERVISE_SPECIAL.get(b.assigned, "")) if fit and SUPERVISE_SPECIAL.has(b.assigned) else ""]
-	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_side.add_child(head)
-	for unit_id: String in _t.companions:
-		if unit_id == b.assigned:
-			continue
-		var reason: String = _t.assign_block_reason(unit_id, b.uid)
-		var button := Button.new()
-		button.name = "Supervise_" + unit_id
-		var fit_here: bool = data.fit_job == unit_id
-		button.text = "%s 감독%s%s" % [_run.roster()[unit_id].display_name, " ★" if fit_here else "", " (%s)" % reason if reason != "" else ""]
-		if fit_here and SUPERVISE_SPECIAL.has(unit_id):
-			button.tooltip_text = "맞는 건물: +50%% · %s" % SUPERVISE_SPECIAL[unit_id]
-		button.disabled = reason != "" or _day_done
-		button.pressed.connect(func() -> void:
-			_t.assign(unit_id, b.uid)
-			_refresh())
-		_side.add_child(button)
+	slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "supervise"))
+	row.add_child(slot)
 	if b.assigned != "":
 		var out := Button.new()
-		out.text = "감독 해제 (숙소에서 쉼)"
+		out.name = "SuperviseOut"
+		out.text = "해제"
+		out.tooltip_text = "감독 해제 (숙소에서 쉼)"
+		out.focus_mode = Control.FOCUS_NONE
 		out.disabled = _day_done
 		out.pressed.connect(func() -> void:
 			_t.unassign(b.assigned)
 			_refresh())
-		_side.add_child(out)
+		row.add_child(out)
+	_side.add_child(frame)
 
 
-## 건물 칸 (residents.md 7-1, C-052): "나무꾼 1/2 [−][+]" + 영지민 얼굴 칸 (누르면 그 영지민 상태창), 빈 칸 「+」 = 노는 영지민 → 솜씨 맞는 사람.
+## 건물 칸 (residents.md 7-1, C-052): "나무꾼 1/2 [−][+]" + 영지민 얼굴 칸 (누르면 그 영지민 상태창), 빈 칸 「+」 · [+] = 옆에 영지민 목록 (C-065)
 ## 주인 건물은 주인이 없으면 멈춤 (배치된 동료도 주인)
 func _hands_section(b: Dictionary) -> void:
 	var book: ResidentBook = _t.book
@@ -1675,12 +1690,10 @@ func _hands_section(b: Dictionary) -> void:
 	row.add_child(minus)
 	var plus := Button.new()
 	plus.text = " + "
-	plus.tooltip_text = "노는 영지민 중 솜씨가 맞는 사람을 %s 일로 앉힘" % ResidentBook.JOB_TEXT[kind]
+	plus.name = "HandsPlus"
+	plus.tooltip_text = "옆에 영지민 목록을 열어 %s 일로 앉힐 사람을 고름" % ResidentBook.JOB_TEXT[kind]
 	plus.disabled = _day_done or hands.size() >= limit
-	plus.pressed.connect(func() -> void:
-		if not book.seat_best(b):
-			_prompt.text = "앉힐 노는 영지민이 없어요. (영지민 상태창 「일터」에서 옮길 수 있어요)"
-		_refresh())
+	plus.pressed.connect(func() -> void: _picker.open(int(b.uid), "hands"))
 	row.add_child(plus)
 	_side.add_child(row)
 	var circles := HBoxContainer.new()
@@ -1703,11 +1716,8 @@ func _hands_section(b: Dictionary) -> void:
 			slot.disabled = _day_done
 			if b.uid == _flash_uid and not _day_done:
 				flashing.append(slot)
-			slot.tooltip_text = "빈 칸 — 누르면 쉬는 영지민 중 솜씨 맞는 사람을 앉힘 (주인 칸은 없으면 칸 없이 일하던 사람)"
-			slot.pressed.connect(func() -> void:
-				if not book.seat_best(b):
-					_prompt.text = "앉힐 쉬는 영지민이 없어요. (영지민 상태창에서 일을 바꿀 수 있어요)"
-				_refresh())
+			slot.tooltip_text = "빈 칸 — 누르면 옆에 영지민 목록 (능률순 · 고르면 앉음)"
+			slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "hands"))
 		circles.add_child(slot)
 	_side.add_child(circles)
 	for slot in flashing:  # 노랗게 맥박 (창을 다시 그리면 버튼과 같이 사라짐)
@@ -2862,6 +2872,8 @@ func _build_ui() -> void:
 	_select_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_select_panel.visible = false
 	right.add_child(_select_panel)
+	_picker = SeatPicker.new(self)
+	add_child(_picker)
 	var select_inner := VBoxContainer.new()
 	_select_panel.add_child(select_inner)
 	var close := Button.new()

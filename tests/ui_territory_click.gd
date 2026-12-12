@@ -299,6 +299,7 @@ func _run() -> void:
 		_check(scene._side_view == "residents" and scene._resident_filter == "free", "노는 영지민 칸 클릭 → 노는 영지민만")
 		await _key(KEY_ESCAPE)
 	scene._refresh()
+	await _test_seat_picker(scene)
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
 	print("[카메라]")
 	var fit: float = grid.cell_size()
@@ -937,3 +938,79 @@ func _test_fell(scene: Control) -> void:
 		_check([0, 1, 2].all(func(i: int) -> bool: return not t.is_road(road_at + Vector2i(i, 0))), "다 깔린 줄을 다시 끌면 지움 (%s)" % scene._prompt.text)
 		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)), MOUSE_BUTTON_RIGHT)
 		_check(scene._mode == scene.Mode.SELECT, "빈 곳 오른쪽 클릭 → 도구 내려놓기")
+
+
+func _test_seat_picker(scene: Control) -> void:
+	print("[C-065 칸 「+」 → 옆에 영지민 목록]")
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var shop: Dictionary = {}
+	for b in t.buildings:
+		if b.id == "carpenter" and b.days_left == 0:
+			shop = b
+	for p in book.sent_to(shop.uid):
+		book.seat(p, 0)
+	for p in book.people:
+		p.fatigue = 0
+	var tired: Dictionary = book.people[-1]
+	tired.fatigue = 85
+	scene._side_view = ""
+	scene._selected_uid = int(shop.uid)
+	scene._refresh()
+	await process_frame
+	await process_frame
+	var slot: Button = scene._side.find_child("SeatSlot", true, false)
+	await _click(_rect(slot).get_center())
+	await process_frame
+	await process_frame
+	var picker: SeatPicker = scene._picker
+	var rows: Array = picker.find_child("PickerRows", true, false).get_children()
+	var want: Array = book.pick_list(shop, t.pick_sort).map(func(p: Dictionary) -> String: return "Pick_%d" % int(p.id))
+	_check(picker.visible and rows.map(func(r: Node) -> String: return String(r.name)) == want, "빈 칸 「+」 → 옆에 목록, 능률순 (%d줄)" % rows.size())
+	var panel: Rect2 = scene._select_panel.get_global_rect()
+	_check(picker.get_global_rect().end.x <= panel.position.x + 1 or picker.get_global_rect().position.x >= panel.end.x - 1, "목록은 건물 창 옆 (겹치지 않음)")
+	var dim: Button = picker.find_child("Pick_%d" % int(tired.id), true, false)
+	_check(dim != null and dim.disabled and dim.tooltip_text.contains("쉬어야"), "피로 85: 흐리고 못 고름")
+	var first: Button = rows[0]
+	var first_id: int = int(String(first.name).trim_prefix("Pick_"))
+	await _click(_rect(first).get_center())
+	await process_frame
+	_check(int(book.by_id(first_id).get("work_pref", 0)) == int(shop.uid) and picker.visible, "줄 클릭 → 그 사람이 앉음, 빈 칸이 남아 목록은 열린 채")
+	picker.set_sort("name")
+	await process_frame
+	var names: Array = picker.find_child("PickerRows", true, false).get_children().map(func(r: Node) -> String: return String(r.name))
+	_check(t.pick_sort == "name" and names == book.pick_list(shop, "name").map(func(p: Dictionary) -> String: return "Pick_%d" % int(p.id)), "정렬 → 이름순 (기억)")
+	await _key(KEY_ESCAPE)
+	_check(not picker.visible and scene._select_panel.visible, "Esc → 목록만 닫힘 (건물 창은 그대로)")
+	await _click(_rect(scene._side.find_child("HandsPlus", true, false)).get_center())
+	await process_frame
+	while picker.visible:
+		var row: Button = null
+		for r: Node in picker.find_child("PickerRows", true, false).get_children():
+			if r is Button and not (r as Button).disabled:
+				row = r
+				break
+		if row == null:
+			break
+		await _click(_rect(row).get_center())
+		await process_frame
+	_check(not picker.visible and book.free_seats(shop) == 0, "칸이 다 차면 목록이 닫힘")
+	# 감독 칸 (동료): 영지민 칸 줄 위 금색 한 줄, 「+」 → 동료만
+	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
+	t.companions["cook"] = {"fatigue": 0, "loyalty": 50}
+	scene._refresh()
+	await process_frame
+	var frame: Control = scene._side.find_child("SuperviseSlot", true, false)
+	var hands: Control = scene._side.find_child("HandsPlus", true, false)
+	_check(frame != null and hands != null and frame.get_global_rect().position.y < hands.get_global_rect().position.y, "감독 칸은 영지민 칸 위 한 줄")
+	await _click(_rect(scene._side.find_child("SupervisePlus", true, false)).get_center())
+	await process_frame
+	var sup_rows: Array = picker.find_child("PickerRows", true, false).get_children().map(func(r: Node) -> String: return String(r.name))
+	_check(picker.visible and picker.kind == "supervise" and sup_rows.size() == 2 and sup_rows.all(func(n: String) -> bool: return n.begins_with("Sup_")), "감독 「+」 → 동료만 (%s)" % [sup_rows])
+	await _click(_rect(picker.find_child(sup_rows[0], true, false)).get_center())
+	await process_frame
+	_check(not picker.visible and String(shop.assigned) == String(sup_rows[0]).trim_prefix("Sup_"), "고르면 감독 · 목록 닫힘")
+	t.unassign(shop.assigned)
+	t.companions.clear()
+	t.pick_sort = "power"
+	scene._close_selection()

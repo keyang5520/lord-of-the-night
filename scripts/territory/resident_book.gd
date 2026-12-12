@@ -431,6 +431,59 @@ func seat_best(b: Dictionary) -> bool:
 	return set_job(pool[0], kind, b.uid)
 
 
+
+
+# ── 칸 「+」 목록 (C-065) ─────────────────────────────
+
+## 목록 정렬: 능률순 (기본) · 피로 낮은 순 · 이름순
+const PICK_SORTS: Array[String] = ["power", "fatigue", "name"]
+const PICK_SORT_TEXT: Dictionary = {"power": "능률순", "fatigue": "피로 낮은 순", "name": "이름순"}
+
+
+## 이 건물에서 낼 효율 (능률순 정렬 · 툴팁): 맞는 솜씨 ★ 속도 × 개인 효율 (기분 · 빈혈 · 피로 단계 …)
+func work_power(p: Dictionary, b: Dictionary) -> float:
+	return star_speed(p, String(SKILL_FOR.get(b.id, ""))) * efficiency(p)
+
+
+## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 피로 80↑
+func pick_block_reason(p: Dictionary) -> String:
+	if int(p.fatigue) >= _rules().fatigue_no_work:
+		return "쓰러지기 직전이라 쉬어야 해요"
+	return ""
+
+
+## 칸 「+」 목록: 이 건물 칸에 없는 영지민 전부 (쓰러진 사람 빼고). 노는 사람 묶음 먼저, 묶음 안에서 sort 순
+func pick_list(b: Dictionary, sort: String = "power") -> Array[Dictionary]:
+	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
+		return int(p.get("work_pref", 0)) != int(b.uid) and not bool(p.get("down", false)))
+	var power: Dictionary = {}
+	for p in list:
+		power[p.id] = work_power(p, b)
+	list.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
+		var ia: int = 0 if int(a.get("work_pref", 0)) == 0 else 1  # 노는 사람 = 앉은 칸이 없음
+		var ic: int = 0 if int(c.get("work_pref", 0)) == 0 else 1
+		if ia != ic:
+			return ia < ic
+		var by_name: bool = String(a.name) < String(c.name) if String(a.name) != String(c.name) else a.id < c.id
+		match sort:
+			"name":
+				return by_name
+			"fatigue":
+				if int(a.fatigue) != int(c.fatigue):
+					return int(a.fatigue) < int(c.fatigue)
+		if not is_equal_approx(float(power[a.id]), float(power[c.id])):
+			return float(power[a.id]) > float(power[c.id])
+		if int(a.fatigue) != int(c.fatigue):
+			return int(a.fatigue) < int(c.fatigue)
+		return by_name)
+	return list
+
+
+## 목록에서 고름: 이 사람을 이 건물 칸에 앉힘 (다른 칸에서 일하던 사람이면 옮겨 옴). 못 앉히면 false
+func seat_from_list(p: Dictionary, b: Dictionary) -> bool:
+	if pick_block_reason(p) != "" or free_seats(b) <= 0:
+		return false
+	return seat(p, int(b.uid))
 ## 칸 「−」: 마지막에 보낸 사람을 칸에서 빼 노는 영지민으로. 뺀 사람 ({} = 없음)
 func unseat_last(uid: int) -> Dictionary:
 	var sent: Array[Dictionary] = sent_to(uid)

@@ -73,6 +73,7 @@ func _init() -> void:
 	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
 	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
+	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -3344,3 +3345,46 @@ func _test_walled_start() -> void:
 		var rect := Rect2i(b.pos, TerritoryLogic.building_data(id).size)
 		var gap: int = maxi(rect.position.x - home.end.x, home.position.x - rect.end.x)
 		_check(not b.is_empty() and gap >= 3, "%s가 영주 집과 %d칸 떨어짐 (3칸 이상)" % [id, gap])
+
+
+func _test_pick_list() -> void:
+	var t := _flat()
+	var book: ResidentBook = t.book
+	var yard := _built(t, "lumber_yard", Vector2i(0, 0))
+	var mill := _built(t, "lumber_yard", Vector2i(4, 0))
+	book.people.clear()  # 이 테스트의 네 사람만
+	var a: Dictionary = book.add(book.make("migrant", "human", {"name": "가", "skills": {"wood": 1}}))
+	var b: Dictionary = book.add(book.make("migrant", "human", {"name": "나", "skills": {"wood": 3}}))
+	var c: Dictionary = book.add(book.make("migrant", "human", {"name": "다", "skills": {"wood": 5}}))
+	var d: Dictionary = book.add(book.make("migrant", "human", {"name": "라", "skills": {}}))
+	for p in [a, b, c, d]:
+		p.fatigue = 0
+	for p in [a, b, c, d]:
+		book.seat(p, 0)  # 목수 칸에 저절로 간 사람도 빼서 모두 노는 사람으로
+	_check(book.seat(c, mill.uid), "다 = 다른 벌목장에서 일함")
+	var list: Array[Dictionary] = book.pick_list(yard)
+	var names: Array = list.map(func(p: Dictionary) -> String: return p.name)
+	_check(names == ["나", "가", "라", "다"], "능률순: 노는 사람 먼저 (벌목 ★3 → ★1 → 없음), 일하는 사람은 아래 (%s)" % [names])
+	b.fatigue = 50  # 지침 (−10%): ★3 ×2 × 0.9 = 1.8 > ★1
+	a.fatigue = 10
+	names = book.pick_list(yard, "fatigue").map(func(p: Dictionary) -> String: return p.name)
+	_check(names == ["라", "가", "나", "다"] or names == ["가", "라", "나", "다"], "피로 낮은 순 (묶음 안에서, %s)" % [names])
+	names = book.pick_list(yard, "name").map(func(p: Dictionary) -> String: return p.name)
+	_check(names == ["가", "나", "라", "다"], "이름순 (%s)" % [names])
+	_check(book.seat_from_list(c, yard) and int(c.work_pref) == yard.uid and book.sent_to(mill.uid).is_empty(), "다른 칸에서 일하던 사람을 고르면 옮겨 오고, 그 칸은 빔")
+	_check(not book.pick_list(yard).has(c), "이미 이 칸에 앉은 사람은 목록에서 빠짐")
+	d.fatigue = 85
+	_check(book.pick_block_reason(d) != "" and not book.seat_from_list(d, yard) and int(d.get("work_pref", 0)) == 0, "피로 85: 못 고름 (%s)" % book.pick_block_reason(d))
+	_check(book.seat_from_list(b, yard) and book.free_seats(yard) == 0 and not book.seat_from_list(a, yard), "칸이 다 차면 더 못 앉힘")
+	# 감독 목록: 맞는 건물(루 = 벌목장) 먼저 → 피로 낮은 순
+	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
+	t.companions["wolf_child"] = {"fatigue": 40, "loyalty": 50}
+	t.companions["cook"] = {"fatigue": 90, "loyalty": 50}
+	var ids: Array[String] = t.supervise_list(yard)
+	_check(ids == ["wolf_child", "blacksmith", "cook"], "감독 능률순: 맞는 동료(루) → 피로 낮은 순 (%s)" % [ids])
+	_check(t.assign_block_reason("cook", yard.uid) != "", "피로 90 동료는 못 고름")
+	t.assign("blacksmith", mill.uid)
+	_check(t.supervising("blacksmith").uid == mill.uid and t.assign_block_reason("blacksmith", yard.uid) == "", "다른 건물을 감독 중이어도 고를 수 있음")
+	t.pick_sort = "fatigue"
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.pick_sort == "fatigue", "저장: 마지막 정렬 기억")

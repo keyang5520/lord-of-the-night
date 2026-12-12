@@ -318,10 +318,12 @@ func _target_rect(id: String) -> Rect2:
 	return Rect2()
 
 
-## 건물 → (창이 열리면) 빈 칸 「+」
+## 건물 → (창이 열리면) 빈 칸 「+」 → (목록이 열리면) 첫 줄 (C-065)
 func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
 	if b.is_empty():
 		return Rect2()
+	if scene._picker.visible and scene._picker.uid == int(b.uid):  # 칸 「+」 목록이 열렸으면 맨 위 고를 수 있는 줄 (C-065)
+		return _first_pick_row()
 	if scene._selected_uid == int(b.uid):
 		return _node_rect(slot_name)
 	return building_rect(b)
@@ -377,11 +379,13 @@ func ring_building(uid: int) -> Callable:
 		return Rect2()
 
 
-## 그 건물 창이 열려 있으면 칸 「+」, 아니면 건물
+## 그 건물 창이 열려 있으면 칸 「+」, 아니면 건물 · 목록이 열렸으면 첫 줄 (C-065)
 func ring_seat(uid: int, slot_name: String) -> Callable:
 	return func() -> Rect2:
 		if not is_instance_valid(self):
 			return Rect2()
+		if scene._picker.visible and scene._picker.uid == uid:  # 목록이 열렸으면 첫 줄 (C-065)
+			return _first_pick_row()
 		if scene._selected_uid == uid and find_target(slot_name) != null:
 			return _node_rect(slot_name)
 		return ring_building(uid).call()
@@ -459,3 +463,13 @@ func _first(id: String, ring: Variant = null) -> void:
 ## 전역 상태 (GameState 오토로드). 화면 테스트 스크립트가 이 클래스를 먼저 컴파일하므로 이름 대신 노드 경로로
 func _gs() -> Node:
 	return get_node("/root/GameState")
+
+
+## 칸 「+」 목록 맨 위의 고를 수 있는 줄 (C-065). 없으면 목록 전체
+func _first_pick_row() -> Rect2:
+	var rows: Node = scene._picker.find_child("PickerRows", true, false)
+	if rows != null:
+		for row: Node in rows.get_children():
+			if row is Button and not (row as Button).disabled:
+				return (row as Button).get_global_rect()
+	return scene._picker.get_global_rect()

@@ -113,6 +113,8 @@ var suspicion: int = 0
 var first_days: bool = false
 ## 출정이 처음 열려 영지민으로 살던 동료 후보가 동료로 드러났나 (C-026). 그 전 면접의 볼크 · 마르타는 영지민으로 들어옴
 var companions_revealed: bool = false
+## 칸 「+」 목록 정렬 (C-065, ResidentBook.PICK_SORTS): 마지막에 고른 것을 기억 · 저장
+var pick_sort: String = "power"
 ## C-027 1일 장면: 「지붕」 영지민 id (0 아직 · -1 끝) · 늦은 지원자 · 첫 텃밭 싹 튼 씨앗 · 처음 빈 땅 (칸 · 분) · 2배속 안내
 var roof_wish: int = 0
 var late_done: bool = false
@@ -1742,7 +1744,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1850,6 +1852,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
+	t.pick_sort = String(d.get("pick_sort", "power"))
 	t.audit.load_dict(d.get("audit", {}))
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
 	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
@@ -3154,3 +3157,39 @@ func near_witch(pos: Vector2i) -> bool:
 ## 늪 냄새: 늪 경계 + N칸 안의 자리
 func smells_swamp(pos: Vector2) -> bool:
 	return map.swamp_radius > 0.0 and map.witch_rect().size != Vector2i.ZERO and pos.distance_to(map.swamp_center()) <= map.swamp_radius + rules.swamp_smell_range
+
+
+## 감독 칸 「+」 목록 (C-065): 동료 id (display = id → 화면 이름, 이름순용). 능률순 = 맞는 건물 먼저 → 피로 낮은 순 → 이름순 (피로 · 이름 정렬은 ResidentBook.pick_list와 같게)
+func supervise_list(b: Dictionary, sort: String = "power", display: Dictionary = {}) -> Array[String]:
+	var fit_id: String = building_data(b.id).fit_job
+	var ids: Array[String] = []
+	for unit_id: String in companions:
+		if unit_id != String(b.get("assigned", "")):
+			ids.append(unit_id)
+	var names: Dictionary = {}
+	for unit_id in ids:
+		names[unit_id] = String(display.get(unit_id, unit_id))
+	ids.sort_custom(func(a: String, c: String) -> bool:
+		var fa: int = int(companions[a].get("fatigue", 0))
+		var fc: int = int(companions[c].get("fatigue", 0))
+		var by_name: bool = String(names[a]) < String(names[c]) if names[a] != names[c] else a < c
+		match sort:
+			"name":
+				return by_name
+			"fatigue":
+				if fa != fc:
+					return fa < fc
+		if (a == fit_id) != (c == fit_id):
+			return a == fit_id
+		if fa != fc:
+			return fa < fc
+		return by_name)
+	return ids
+
+
+## 이 동료가 지금 감독하는 건물 ({} = 없음)
+func supervising(unit_id: String) -> Dictionary:
+	for b in buildings:
+		if String(b.get("assigned", "")) == unit_id:
+			return b
+	return {}

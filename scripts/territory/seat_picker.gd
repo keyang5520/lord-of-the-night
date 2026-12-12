@@ -1,0 +1,240 @@
+class_name SeatPicker
+extends PanelContainer
+## 칸 「+」 목록 (C-065): 건물 창 옆에 붙어 뜨는 영지민 · 동료 목록. 줄을 누르면 그 칸에 앉음.
+## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
+## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
+
+const WIDTH: float = 220.0
+const GAP: float = 6.0
+const ROW_HEIGHT: float = 30.0
+## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)
+const FATIGUE_COLORS: Array[Color] = [Color(0.45, 0.85, 0.45), Color(0.95, 0.85, 0.35), Color(1.0, 0.6, 0.25), Color(0.95, 0.3, 0.3)]
+const FATIGUE_TEXT: Array[String] = ["쌩쌩", "지침", "녹초", "쓰러지기 직전"]
+const DIM: Color = Color(0.6, 0.58, 0.64)
+
+var scene: Node
+var uid: int = 0
+var kind: String = ""
+var _rows: VBoxContainer
+var _title: Label
+var _sort: MenuButton
+var _scroll: ScrollContainer
+
+
+func _init(p_scene: Node) -> void:
+	scene = p_scene
+	name = "SeatPicker"
+	top_level = true  # 건물 창 옆 자리를 직접 정함 (컨테이너 배치 밖)
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.04, 0.07, 0.92)
+	style.border_color = Color(1, 1, 1, 0.25)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(6)
+	add_theme_stylebox_override("panel", style)
+	var inner := VBoxContainer.new()
+	add_child(inner)
+	var head := HBoxContainer.new()
+	inner.add_child(head)
+	_title = Label.new()
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.add_theme_font_size_override("font_size", 13)
+	head.add_child(_title)
+	_sort = MenuButton.new()
+	_sort.name = "SortButton"
+	_sort.icon = load("res://assets/icons/arrows-sort.svg")
+	_sort.expand_icon = true
+	_sort.custom_minimum_size = Vector2(24, 24)
+	_sort.flat = true
+	_sort.focus_mode = Control.FOCUS_NONE
+	head.add_child(_sort)
+	var popup: PopupMenu = _sort.get_popup()
+	for i in ResidentBook.PICK_SORTS.size():
+		popup.add_radio_check_item(String(ResidentBook.PICK_SORT_TEXT[ResidentBook.PICK_SORTS[i]]), i)
+	popup.id_pressed.connect(func(id: int) -> void: set_sort(ResidentBook.PICK_SORTS[id]))
+	var close := Button.new()
+	close.name = "PickerClose"
+	close.text = "✕"
+	close.flat = true
+	close.focus_mode = Control.FOCUS_NONE
+	close.tooltip_text = "닫기 (Esc)"
+	close.pressed.connect(func() -> void: hide_list())
+	head.add_child(close)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	inner.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.name = "PickerRows"
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", 2)
+	_scroll.add_child(_rows)
+
+
+func is_open() -> bool:
+	return visible and uid != 0
+
+
+func open(p_uid: int, p_kind: String) -> void:
+	uid = p_uid
+	kind = p_kind
+	visible = true
+	rebuild()
+
+
+func hide_list() -> void:
+	uid = 0
+	kind = ""
+	visible = false
+
+
+## 정렬 바꾸기 (기억 · 저장: TerritoryLogic.pick_sort)
+func set_sort(sort: String) -> void:
+	scene._t.pick_sort = sort
+	rebuild()
+
+
+## 건물 창이 바뀌었으면 닫고, 아니면 다시 그림 (scene._refresh마다)
+func rebuild() -> void:
+	var t: TerritoryLogic = scene._t
+	var b: Dictionary = t.by_uid(uid)
+	if b.is_empty() or int(scene._selected_uid) != uid or bool(scene._day_done):
+		hide_list()
+		return
+	var popup: PopupMenu = _sort.get_popup()
+	for i in ResidentBook.PICK_SORTS.size():
+		popup.set_item_checked(i, ResidentBook.PICK_SORTS[i] == t.pick_sort)
+	_sort.tooltip_text = "정렬: %s" % ResidentBook.PICK_SORT_TEXT.get(t.pick_sort, "")
+	for child in _rows.get_children():
+		_rows.remove_child(child)
+		child.queue_free()
+	if kind == "supervise":
+		_fill_supervise(b)
+	else:
+		_fill_hands(b)
+	_place.call_deferred()
+
+
+func _fill_hands(b: Dictionary) -> void:
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var free: int = book.free_seats(b)
+	if free <= 0:  # 칸이 다 차면 닫힘
+		hide_list()
+		return
+	_title.text = "누구를 앉힐까요? (빈 칸 %d)" % free
+	var skill: String = String(ResidentBook.SKILL_FOR.get(b.id, ""))
+	var list: Array[Dictionary] = book.pick_list(b, t.pick_sort)
+	if list.is_empty():
+		_empty("앉힐 사람이 없어요")
+		return
+	for p in list:
+		var stars: int = int(p.skills.get(skill, 0)) if skill != "" else 0
+		var where: String = ""
+		if int(p.get("work_pref", 0)) != 0:
+			var at: Dictionary = t.by_uid(int(p.get("work_pref", 0)))
+			where = TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else book.job_text(p)
+		var reason: String = book.pick_block_reason(p)
+		var tip: String = "피로 %d (%s) · 이 건물 효율 %d%%" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))],
+			roundi(book.work_power(p, b) * 100)]
+		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, "★".repeat(stars) if stars > 0 else "—", int(p.fatigue),
+			tip + ("\n" + reason if reason != "" else ""), reason != "")
+		row.pressed.connect(func() -> void:
+			if book.seat_from_list(p, b):
+				t.check_todos()
+				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
+			scene._refresh())
+
+
+func _fill_supervise(b: Dictionary) -> void:
+	var t: TerritoryLogic = scene._t
+	_title.text = "누가 감독할까요?"
+	var roster: Dictionary = scene._run.roster()
+	var names: Dictionary = {}
+	for unit_id: String in t.companions:
+		names[unit_id] = roster[unit_id].display_name if roster.has(unit_id) else unit_id
+	var ids: Array[String] = t.supervise_list(b, t.pick_sort, names)
+	if ids.is_empty():
+		_empty("감독할 동료가 없어요")
+		return
+	var fit_id: String = TerritoryLogic.building_data(b.id).fit_job
+	for unit_id in ids:
+		var info: Dictionary = t.companions[unit_id]
+		var at: Dictionary = t.supervising(unit_id)
+		var reason: String = t.assign_block_reason(unit_id, int(b.uid))
+		var fatigue: int = int(info.get("fatigue", 0))
+		var tip: String = "피로 %d (%s) · %s" % [fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: 효율 +50%" if unit_id == fit_id else "효율 +20%"]
+		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
+			"◎" if unit_id == fit_id else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
+		row.pressed.connect(func() -> void:
+			if t.assign_block_reason(unit_id, int(b.uid)) == "":
+				t.assign(unit_id, int(b.uid))
+				hide_list()  # 감독은 1명: 고르면 닫힘
+			scene._refresh())
+
+
+## 줄 하나: 이름 (+ 작은 회색 일터) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool) -> Button:
+	var t: TerritoryLogic = scene._t
+	var button := Button.new()
+	button.name = row_name
+	button.custom_minimum_size = Vector2(0, ROW_HEIGHT)
+	button.focus_mode = Control.FOCUS_NONE
+	button.tooltip_text = tip
+	button.disabled = blocked
+	if blocked:
+		button.modulate = Color(1, 1, 1, 0.45)
+	var line := HBoxContainer.new()
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(line)
+	var name_box := HBoxContainer.new()
+	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(name_box)
+	name_box.add_child(_text(who, 13, Color.WHITE))
+	if where != "":
+		name_box.add_child(_text(where, 10, DIM))
+	line.add_child(_text(mark, 12, Color(1.0, 0.85, 0.4)))
+	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
+	_rows.add_child(button)
+	return button
+
+
+func _text(text: String, size_px: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size_px)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _empty(text: String) -> void:
+	_rows.add_child(_text(text, 12, DIM))
+
+
+## 건물 창 오른쪽에 붙임 (자리가 모자라면 왼쪽). 높이는 건물 창과 같게, 줄이 많으면 스크롤
+func _place() -> void:
+	if not visible:
+		return
+	var panel: Control = scene._select_panel
+	var rect: Rect2 = panel.get_global_rect()
+	var screen: Vector2 = get_viewport_rect().size
+	var x: float = rect.end.x + GAP
+	if x + WIDTH > screen.x:
+		x = rect.position.x - GAP - WIDTH
+	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	_scroll.custom_minimum_size = Vector2(WIDTH - 12, maxf(rect.size.y - head_h, ROW_HEIGHT * 2))
+	global_position = Vector2(x, rect.position.y)
+	size = Vector2(WIDTH, rect.size.y)
+
+
+## 목록 밖을 누르면 닫힘 (건물 창 다른 칸 「+」를 누르면 그 칸으로 다시 열림)
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and not get_global_rect().has_point((event as InputEventMouseButton).position):
+		hide_list()
