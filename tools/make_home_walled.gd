@@ -1,22 +1,24 @@
-## 성벽 영지 64×40 한 장 (2026-12-11). 성벽(L)이 둘레를 두르고, 한가운데 영주 집(C 4×4, 2026-12-12), 아래 가운데 성문(P 2칸, 밤 사냥 출발).
+## 성벽 영지 48×30 한 장 (2026-12-11, C-073: 64×40 → 48×30). 성벽(L)이 둘레를 두르고, 한가운데 영주 집(C 4×4, 2026-12-12), 아래 가운데 성문(P 2칸, 밤 사냥 출발).
 ## 성벽 안에 나무 칸(F) · 돌 칸(R) · 잔해(폐허 2×2)를 흩어 놓음 (C-059 3장, 고정 씨앗): 못 지나감 · 못 지음, 철거 클릭 → 나무 2 · 돌 2 · 잔해 보상.
-## 비워 두는 땅: 영주 집 · 시작 창고 · 목수 작업장 둘레 6칸, 성문 안쪽 3칸, 성문 ↔ 영주 집 가운데 길 폭 2칸.
+## 비워 두는 땅: 영주 집 · 시작 창고 · 목수 작업장 둘레 4칸, 성문 안쪽 3칸, 성문 ↔ 영주 집 가운데 길 폭 2칸.
 ## 실행: Godot --headless --path . --script res://tools/make_home_walled.gd   → data/territory/home_walled.tres
 ## 미리보기 그림도 같이: docs/art/preview/home-walled.svg
 extends SceneTree
 
-const W: int = 64
-const H: int = 40
-const CASTLE := Rect2i(30, 18, 4, 4)
-const GATE := Rect2i(31, 39, 2, 1)
+const W: int = 48
+const H: int = 30
+## 영주 집 = 한가운데 4×4, 성문 = 아래 가운데 2칸 (W · H에서 계산)
+const CASTLE := Rect2i(W / 2 - 2, H / 2 - 2, 4, 4)
+const GATE := Rect2i(W / 2 - 1, H - 1, 2, 1)
 ## 시작 마을 (이 지도의 start_village: 영주 집 기준 창고 +7,+1 · 목수 작업장 −5,+1, 2×2 — 영주 집과 3칸 띄움)
-const START := Rect2i(25, 19, 14, 2)
-const MARGIN: int = 6
+const START := Rect2i(CASTLE.position.x - 5, CASTLE.position.y + 1, 14, 2)
+const MARGIN: int = 4
 const SEED: int = 20261211
 ## 양 (임시, C-059 3장)
-const TREES: int = 60
-const ROCKS: int = 40
+const TREES: int = 35
+const ROCKS: int = 22
 const RUINS: int = 6
+const RUIN_GAP: float = 7.0
 ## 잔해 보상 (day-play.md 9-1 값을 돌려 씀, 임시)
 const RUIN_LOOT: Array = [
 	{"gold": 10, "steel": 2}, {"potion_small": 1, "whetstone": 1}, {"gold": 15},
@@ -49,7 +51,7 @@ func _init() -> void:
 	for row in _g:
 		rows.append("".join(PackedStringArray(row)))
 	var m := TerritoryMapData.new()
-	m.id = "home_walled"
+	m.id = "home_walled_48"
 	m.display_name = "영지"
 	m.rows = rows
 	m.ruins = ruins
@@ -68,9 +70,9 @@ func _reserved(c: Vector2i) -> bool:
 		return true
 	if START.grow(MARGIN).has_point(c) or CASTLE.grow(MARGIN).has_point(c):
 		return true
-	if c.y >= H - 4 and absi(c.x - 31) <= 3 + 1:  # 성문 안쪽 3칸 (성문 양옆 조금 더)
+	if c.y >= H - 4 and absi(c.x - GATE.position.x) <= 3 + 1:  # 성문 안쪽 3칸 (성문 양옆 조금 더)
 		return true
-	if c.x >= 31 and c.x <= 32 and c.y >= CASTLE.end.y:  # 성문 ↔ 영주 집 가운데 길 폭 2칸
+	if c.x >= GATE.position.x and c.x < GATE.end.x and c.y >= CASTLE.end.y:  # 성문 ↔ 영주 집 가운데 길 폭 2칸
 		return true
 	return false
 
@@ -79,7 +81,7 @@ func _free(c: Vector2i) -> bool:
 	return not _reserved(c) and _g[c.y][c.x] == "."
 
 
-## 잔해 2×2: 서로 8칸 넘게 떨어지게, 둘레 1칸은 빈 땅
+## 잔해 2×2: 서로 7칸 넘게 떨어지게, 둘레 1칸은 빈 땅
 func _place_ruins() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var tries: int = 0
@@ -92,7 +94,7 @@ func _place_ruins() -> Array[Dictionary]:
 				if not _free(Vector2i(x, y)):
 					ok = false
 		for r in list:
-			if Vector2(pos).distance_to(Vector2(int(r.x), int(r.y))) < 9.0:
+			if Vector2(pos).distance_to(Vector2(int(r.x), int(r.y))) < RUIN_GAP:
 				ok = false
 		if not ok:
 			continue
@@ -143,11 +145,11 @@ func _save_preview(rows: PackedStringArray, ruins: Array[Dictionary]) -> void:
 	for y in H:
 		for x in W:
 			out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % [x * S, y * S, S, S, colors.get(rows[y][x], "#000")])
-	for b in [Rect2i(34, 3, 2, 2), Rect2i(28, 3, 2, 2)]:
+	for b in [Rect2i(CASTLE.position + Vector2i(7, 1), Vector2i(2, 2)), Rect2i(CASTLE.position + Vector2i(-5, 1), Vector2i(2, 2))]:
 		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#b08a4a"/>' % [b.position.x * S, b.position.y * S, b.size.x * S, b.size.y * S])
 	for r in ruins:
 		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#6b4a2a" stroke="#000"/>' % [int(r.x) * S, int(r.y) * S, 2 * S, 2 * S])
-	out.append('<text x="4" y="%d" font-size="12" fill="#fff">성벽 지도 64×40 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 시작 창고/목수 작업장</text>' % (H * S - 4))
+	out.append('<text x="4" y="%d" font-size="12" fill="#fff">성벽 지도 48×30 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 시작 창고/목수 작업장</text>' % (H * S - 4))
 	out.append("</svg>")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://docs/art/preview"))
 	var f := FileAccess.open("res://docs/art/preview/home-walled.svg", FileAccess.WRITE)

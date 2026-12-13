@@ -64,7 +64,8 @@ func _free_cell(scene: Node) -> Vector2i:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var cell := c + Vector2i(dx, dy)
-				if t.place_block_reason(scene._build_id, cell) == "":
+				var px: Vector2 = scene._grid.global_position + scene._grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5))
+				if t.place_block_reason(scene._build_id, cell) == "" and Rect2(200, 120, 700, 330).has_point(px):  # 화면 안쪽 (UI 밑 말고, C-073 3배)
 					return cell
 	return Vector2i(-1, -1)
 

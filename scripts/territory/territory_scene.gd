@@ -3718,8 +3718,9 @@ func _draw_sun_edge() -> void:
 ## 칸 ↔ 화면은 cell_to_screen / screen_to_cell 두 함수만 (MapGrid 공식).
 ## 가려진 뒤쪽: 커서 아래 바닥 칸이 먼저 골라지고, 그 칸을 덮은 앞 그림은 반투명 (C-008 2장)
 class GridView extends Control:
-	## 확대 단계: 16×16 타일의 0.25·0.5·1·2·3배 (C-010). 처음은 성 가운데 2배
-	const ZOOMS: Array[float] = [4.0, 8.0, 16.0, 32.0, 48.0]
+	## 확대 단계: 16×16 타일의 1 · 2 · 3 · 4배 (C-073, 정수 배율만). 처음 · Home은 영주 가운데 3배
+	const ZOOMS: Array[float] = [16.0, 32.0, 48.0, 64.0]
+	const START_ZOOM: float = 48.0
 	## 이보다 작게 보면 칸 그림 대신 지도 한 장 그림 (65,536칸을 하나씩 안 그림)
 	const OVERVIEW_BELOW: float = 12.0
 	## 땅 색 (멀리 볼 때 · 미니맵)
@@ -3835,13 +3836,13 @@ class GridView extends Control:
 	func cell_rect(pos: Vector2, cells: Vector2 = Vector2.ONE) -> Rect2:
 		return Rect2(cell_to_screen(pos), cells * zoom_px)
 
-	## 처음 · Home: 큰 지도면 성 가운데 2배 (C-010), 작은 지도(옛 20×20)면 전체가 보이게
+	## 처음 · Home: 큰 지도면 영주 가운데 3배 (C-073), 작은 지도(옛 20×20)면 전체가 보이게
 	func fit_view() -> void:
 		var m: Vector2 = Vector2(scene._t.map.size())
 		_fitted = true
 		if m.x > 40 or m.y > 40:
-			_fit_px = 32.0
-			zoom_px = 32.0
+			_fit_px = START_ZOOM
+			zoom_px = START_ZOOM
 			scene._look_free = false  # 처음엔 영주가 가운데 (C-017)
 			set_origin(size / 2.0 - MapGrid.to_screen(scene._lord_draw, zoom_px))
 			return
