@@ -5,10 +5,12 @@ extends Resource
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
 ## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 성문에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
 @export var start_residents: int = 0
-## 06:00부터 건축소 칸에 앉아 있는 첫 건축공 (C-063, residents.tres special의 start 표시). 규칙 테스트는 끌 수 있음
+## 06:00부터 건축소 앞에 서 있는 첫 건축공 토빈 (C-063 · C-076, residents.tres special의 start 표시). 규칙 테스트는 끌 수 있음
 @export var start_builder: bool = true
 ## 1일 아침 떠돌이 (residents.tres special 중 start 표시 없는 것 앞에서부터, 늘 같은 사람 · 같은 값). 뒤집힌 카드 3장 → 모두 들어옴. 0이면 예전 1일 면접
 @export var start_wanderers: int = 3
+## C-076: [혼자 하기]일 때 1일 떠돌이가 늦어도 이 시각에 성문에 옴 (06:00부터 분, 240 = 10:00. 첫 건물 완공이 먼저면 그때). [안내 받기]는 벌목장을 놓는 순간
+@export var wanderers_minute: int = 240
 ## 1일 14:00 늦게 도착한 지원자 (C-027). 2026-12-09: 떠돌이 3명만 → 끔
 @export var late_applicant: bool = false
 ## 금화 40: 1~3일에 쓸 곳이 30뿐이라 감찰 보상 +100이 크게 느껴지게 (C-023)

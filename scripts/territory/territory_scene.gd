@@ -258,6 +258,7 @@ func _process(delta: float) -> void:
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
+	_check_wanderers()
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
 		_run_hours()
@@ -325,6 +326,21 @@ func _check_skip() -> void:
 func guide_note(kind: String) -> void:
 	if _guide != null:
 		_guide.note(kind)
+
+
+## C-076: 1일 떠돌이 3명이 성문에 옴 (벌목장 놓기 · [혼자 하기]는 첫 완공 또는 10:00). [안내 받기]는 꼭 따라가기 ④가 대화창 · 성문 고리,
+## [혼자 하기]는 세바스 한 마디 뒤 바로 면접 창
+func _check_wanderers() -> void:
+	if _t.day != 1 or _day_done or _leaving or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or _modal_up():
+		return
+	if not _t.wanderers_ready() or not _t.gate.arrive_wanderers():
+		return
+	_log("성문에 떠돌이 셋이 와 있다.")
+	if _t.guide_on:
+		return
+	GameState.first_guide.say(_guide.lines_of("first_wanderers"), func() -> void:
+		if _t.gate.first_interview_pending() and not _report_box.visible:
+			_show_gate())
 
 
 ## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
@@ -684,6 +700,9 @@ func _quit_to_menu() -> void:
 func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	_hud.close_popup()
 	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.map.portal_rect().has_point(cell):
+		if _t.dusk_day != _t.day and not _t.gate.applicants.is_empty() and not _t.gate.wanderers_waiting:  # 낮에 성문에 지원자가 기다림 → 면접 (C-076 1일 떠돌이)
+			_show_gate()
+			return
 		_show_portal()  # 해 질 녘에도 눌림 (screens.md ⑱)
 		return
 	var map_size: Vector2i = _t.map.size()
@@ -1175,7 +1194,11 @@ func _show_opening() -> void:
 		_talk = null
 		_set_pref("guide_games", int(_pref("guide_games", 0)) + 1)
 		_guide.set_on(choice == "GuideYes")
-		_show_gate())
+		if _t.gate.pending():  # C-076: 1일 떠돌이는 아침엔 아직 안 옴 (건설부터) → 보통은 바로 영지
+			_show_gate()
+		else:
+			_report_box.visible = false
+			_refresh())
 	layer.add_child(_talk)
 
 ## 성문 면접 (screens.md ⑲, C-020 ⑥): 새벽 보고 · 오프닝 다음. 끝나면 1일은 첫 결정, 아니면 알현
@@ -1188,7 +1211,7 @@ func _show_gate() -> void:
 
 ## 1일 첫 면접 뒤는 바로 영지 (꼭 따라가기가 이어서 안내, C-061). 다른 날은 알현
 func _after_gate() -> void:
-	if _run.prologue and _t.day == 1 and _t.only_start_village():
+	if _run.prologue and _t.day == 1:  # C-076: 첫 면접은 움막 · 벌목장 뒤라 시작 마을만이 아님
 		_report_box.visible = false
 	else:
 		_show_audience()
@@ -4646,6 +4669,8 @@ class PeopleLayer extends Control:
 				at = _walk_pos(agent)
 			else:  # 낮에 일 안 함 (밤 근무·쉬기·쓰러짐·일자리 없음): 집 앞
 				var home: Vector2 = gate if p.home == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
+				if p.home == 0 and int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():  # 첫 건축공 토빈: 건축소 앞 (C-076)
+					home = Vector2(lg.door(int(p.stand))) + Vector2(0.5, 0.5)
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
 			var ring: Vector2 = _festival_spot(t, p, at)  # 광장 축제 (C-068): 광장 둘레에 둥글게
 			var dancing: bool = ring.x > -9000.0

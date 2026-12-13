@@ -15,6 +15,8 @@ var applicants: Array[Dictionary] = []
 var gate_day: int = -1
 var total_today: int = 0
 var accepted_today: int = 0
+## C-076: 1일 떠돌이가 아직 성문에 오지 않음 (아침엔 비어 있고, 벌목장 · 첫 완공 · 10:00에 arrive_wanderers)
+var wanderers_waiting: bool = false
 ## 면접으로 오는 동료 {유닛 id: 날} — 런이 정함 (RunPlan.interview_recruits). 화면이 들어올 때마다 넣어 줌, 저장 안 함
 var offers: Dictionary = {}
 ## 이미 카드로 나온 동료 (다시 안 나옴)
@@ -73,11 +75,8 @@ func open_today() -> Array[Dictionary]:
 	applicants.clear()
 	accepted_today = 0
 	total_today = 0
-	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일 아침: 정해진 떠돌이 3명만 (2026-12-09)
-		var specials: Array[Dictionary] = t.book.wanderer_specials()  # 첫 건축공(start) 빼고 (C-063)
-		for i in mini(t.rules.start_wanderers, specials.size()):
-			applicants.append(_make_wanderer(specials[i]))
-		total_today = applicants.size()
+	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
+		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants
 	var n: int = applicant_count(t.day) if t.day == 1 else 0
 	var genders: Array = []
@@ -98,6 +97,28 @@ func open_today() -> Array[Dictionary]:
 			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
 	total_today = applicants.size()
 	return applicants
+
+
+## C-076: 1일 떠돌이 3명이 성문에 옴 (TerritoryLogic.wanderers_ready가 정한 때). 왔으면 true
+func arrive_wanderers() -> bool:
+	var t: TerritoryLogic = _terr()
+	open_today()
+	if not wanderers_waiting:
+		return false
+	wanderers_waiting = false
+	var specials: Array[Dictionary] = t.book.wanderer_specials()  # 첫 건축공(start) 빼고 (C-063)
+	var list: Array[Dictionary] = []
+	for i in mini(t.rules.start_wanderers, specials.size()):
+		list.append(_make_wanderer(specials[i]))
+	for i in list.size():
+		applicants.insert(i, list[i])  # 먼저 와 있던 지원자가 있어도 떠돌이가 앞
+	total_today += list.size()
+	return not list.is_empty()
+
+
+## 1일 첫 면접 (떠돌이)이 아직 안 끝남: 아직 안 왔거나, 와서 카드가 남아 있음 (C-076: 늦은 지원자는 그 뒤로)
+func first_interview_pending() -> bool:
+	return wanderers_waiting or applicants.any(func(a: Dictionary) -> bool: return a.kind == "wanderer")
 
 
 ## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 성문에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
@@ -390,7 +411,7 @@ func take_joined() -> Array[String]:
 
 func to_dict() -> Dictionary:
 	return {"applicants": applicants.duplicate(true), "gate_day": gate_day, "total_today": total_today, "accepted_today": accepted_today,
-		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate()}
+		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -406,6 +427,7 @@ func load_dict(d: Dictionary) -> void:
 	gate_day = int(d.get("gate_day", -1))
 	total_today = int(d.get("total_today", 0))
 	accepted_today = int(d.get("accepted_today", 0))
+	wanderers_waiting = bool(d.get("wanderers_waiting", false))
 	for id in d.get("offered", []):
 		offered.append(String(id))
 	for id in d.get("joined", []):

@@ -396,6 +396,8 @@ func person_cell(p: Dictionary) -> Vector2:
 	var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
 	if not a.is_empty():
 		return Vector2(a.cell)
+	if int(p.home) == 0 and int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():  # 첫 건축공 토빈: 건축소 앞 (C-076)
+		return Vector2(t.logistics.door(int(p.stand)))
 	return Vector2(t.logistics.door(int(p.home)) if int(p.home) != 0 else t.logistics.door(Logistics.CASTLE))
 
 

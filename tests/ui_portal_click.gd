@@ -98,6 +98,8 @@ func _run() -> void:
 	scene._report_box.visible = false
 	scene._t.roof_wish = -1  # 1일 10:00 「지붕 밑에서 자고 싶어요」 (노숙하는 첫 건축공, C-027 · C-063)는 이 테스트에서 안 봄
 	scene._t.life.next_wish = 1 << 30  # 영지민 바람 카드 (C-031)도 안 봄
+	scene._t.gate.arrive_wanderers()  # 1일 떠돌이 면접 (C-076: 10:00 · 첫 완공)은 ui_gate_click에서 봄
+	scene._t.gate.accept_wanderers()
 	print("[0일: 포탈]")
 	_check(scene._t.map.portal_rect().size == Vector2i(2, 1) and scene._t.map.portal_rect().end.y == scene._t.map.size().y, "성벽 아래 가운데 성문 2칸 = 밤 사냥 출발 (%s)" % scene._t.map.portal_rect())
 	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "성문 자리에는 못 지음")
@@ -146,6 +148,8 @@ func _run() -> void:
 		scene._talk.get_parent().queue_free()
 		scene._talk = null
 	scene._report_box.visible = false
+	scene._t.gate.arrive_wanderers()  # 1일 떠돌이 면접 (C-076)은 ui_gate_click에서 봄
+	scene._t.gate.accept_wanderers()
 	scene._fast_to_dusk()
 	scene._minute = TerritoryHud.DAY_START + scene._t.rules.gate_close_minute
 	scene._run_hours()
@@ -156,6 +160,7 @@ func _run() -> void:
 	await _click(_find_button(_cbox(), "닫기").global_position + Vector2(10, 10))
 	scene._t.roof_wish = -1  # 밤 지도에서 돌아오면 영지를 새로 읽음: 지붕 장면 · 바람 카드 다시 끔 (C-063)
 	scene._t.life.next_wish = 1 << 30
+	scene._t.life.wish = {}  # 떠돌이를 미리 받아 둬서 생긴 바람 카드 (C-076)
 	scene._report_box.visible = false
 	print("[새벽까지 ▶▶ → 쉰 밤]")
 	var dawn: Button = scene._hud.dawn_button

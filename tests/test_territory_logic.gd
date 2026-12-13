@@ -75,7 +75,7 @@ func _init() -> void:
 	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
 	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
-	_run("C-063: 새 게임 = 건축소 + 첫 건축공 토빈", _test_start_builder)
+	_run("C-063 · C-076: 새 게임 = 건축소 + 건축소 앞 토빈 · 1일 떠돌이 오는 때", _test_start_builder)
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 	_run("C-067: 식량 = 음식 + 과일 (채집꾼 오두막)", _test_edible)
 	_run("C-072: 건물 이동 (무료 · 바로 · 배치 그대로)", _test_move)
@@ -205,6 +205,7 @@ func _test_start() -> void:
 	_check(m != null and m.size() == Vector2i(20, 20), "본 분지 20 × 20")
 	var t := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
 	_check(t.residents == 0, "시작 영지민 0명 — 1일 아침 성문에 떠돌이 3명 (2026-12-09)")
+	t.gate.arrive_wanderers()  # C-076
 	var cards: Array[Dictionary] = t.gate.open_today()
 	_check(cards.size() == 3 and cards.all(func(a: Dictionary) -> bool: return a.kind == "wanderer"), "1일 아침 성문: 떠돌이 카드 3장만 (보통 지원자 · 수상한 지원자 없음)")
 	var lines: Array[String] = t.gate.accept_wanderers()
@@ -214,7 +215,7 @@ func _test_start() -> void:
 	_check(t.book.people[0].family.has(t.book.people[1].id) and t.book.people[1].family.has(t.book.people[0].id) and t.book.people[2].family.is_empty(), "한스 · 그레타는 부부 (가족)")
 	var other := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
 	other.rng.seed = 987654
-	other.gate.open_today()
+	other.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	other.gate.accept_wanderers()
 	var sig := func(p: Dictionary) -> String: return "%s %s %s %s %s %s" % [p.name, p.gender, p.age, p.taste, p.traits, p.skills]
 	_check(t.book.people.map(sig) == other.book.people.map(sig), "언제 시작해도 셋은 같음 (나이 · 피 맛 · 특성 · 솜씨)")
@@ -759,7 +760,7 @@ func _test_run_link() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var t: TerritoryLogic = run.territory
-	t.gate.open_today()
+	t.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	t.gate.accept_wanderers()  # 1일 아침 떠돌이 3명
 	_check(t != null and t.residents == 3 and not run.roster().has("blacksmith") and run.prologue and run.territory_day() == 1 and t.day == 1 and t.first_days and run.next_night_day() == 1,
 		"필드 런은 1일 낮(영지)부터, 떠돌이 3명·동료 없음 → 첫 사냥은 1일 밤 (C-064)")
@@ -905,7 +906,7 @@ func _test_night_bonuses() -> void:
 func _field_run() -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
-	run.territory.gate.open_today()
+	run.territory.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	run.territory.gate.accept_wanderers()  # 1일 아침 떠돌이 3명
 	run.recruit("blacksmith")
 	run.prologue = false
@@ -1290,7 +1291,7 @@ func _plain(t: TerritoryLogic) -> void:
 
 func _test_chatter() -> void:
 	var t := TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres"))
-	t.gate.open_today()
+	t.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	t.gate.accept_wanderers()
 	var chat := ChatterLogic.new(t)
 	var rng := RandomNumberGenerator.new()
@@ -1319,7 +1320,7 @@ func _test_chatter() -> void:
 func _test_residents() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var start := TerritoryLogic.new(m, load("res://data/territory/rules.tres"))
-	start.gate.open_today()
+	start.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	start.gate.accept_wanderers()
 	var first: Array[Dictionary] = start.book.people
 	_check(first.all(func(p: Dictionary) -> bool: return p.job_pref == "" and p.job == "idle"), "떠돌이 3명은 일 없음 — 영주가 정해야 일함 (2026-12-09)")
@@ -3468,15 +3469,50 @@ func _test_start_builder() -> void:
 	_check(t.residents == 1, "06:00 영지민 1명 (%d)" % t.residents)
 	var p: Dictionary = t.book.people[0]
 	_check(p.name == "토빈" and p.gender == "m" and int(p.skills.get("build", 0)) == 2 and p.skills.size() == 1, "토빈 · 남 · 건축 ★2 하나 (%s %s)" % [p.name, p.skills])
-	_check(int(p.work_pref) == int(shop.uid) and p.job_pref == "build" and t.book.sent_to(shop.uid).size() == 1, "건축소 칸에 앉아 있음")
+	_check(int(p.get("work_pref", 0)) == 0 and t.book.sent_to(shop.uid).is_empty() and int(p.stand) == int(shop.uid), "06:00 토빈은 건축소 앞에 서 있음 (칸은 빔, C-076)")
+	_check(t.life.person_cell(p) == Vector2(t.logistics.door(int(shop.uid))), "서 있는 자리 = 건축소 문 앞")
 	_check(int(p.home) == 0 and int(p.satiety) == 70 and int(p.fatigue) == 0 and int(p.blood_vol) == 85 and p.taste == "thin" and String(p.get("quote", "")) != "",
 		"노숙 · 포만 70 · 피로 0 · 혈액량 85 · 묽은 피 · 한마디")
-	_check(t.builders() == 1, "건축공 1명 → 1일 첫 공사가 안 막힘")
+	_check(t.book.seat(p, int(shop.uid)) and t.builders() == 1, "건축소 칸에 앉히면 건축공 1명")
+	# C-076: 1일 떠돌이는 아침엔 안 옴 → [안내 받기] 벌목장 놓기 · [혼자 하기] 첫 완공 또는 10:00
+	_check(t.gate.open_today().is_empty() and t.gate.wanderers_waiting and not t.gate.pending(), "06:00 성문은 비어 있음 (떠돌이는 아직)")
+	t.guide_on = true
+	t.minute = 300
+	_check(not t.wanderers_ready(), "[안내 받기]: 10:00이 지나도 벌목장 전엔 안 옴")
+	t.minute = 0
+	var free: Vector2i = Vector2i.ZERO
+	for y in range(-12, 12):
+		for x in range(-12, 12):
+			if free == Vector2i.ZERO and t.place_block_reason("lumber_yard", Vector2i(x, y)) == "":
+				free = Vector2i(x, y)
+	_check(t.place("lumber_yard", free), "시작 자원으로 벌목장 놓기 (%s)" % free)
+	_check(t.wanderers_ready(), "[안내 받기]: 벌목장을 놓는 순간 (완공 전) 떠돌이가 올 때")
+	t.guide_on = false
+	_check(not t.wanderers_ready(), "[혼자 하기]: 놓기만 해선 안 옴 (첫 완공 또는 10:00)")
+	t.minute = t.rules.wanderers_minute
+	_check(t.wanderers_ready(), "[혼자 하기]: 10:00이면 옴")
+	t.minute = 0
+	for b in t.buildings:
+		if b.id == "lumber_yard":
+			b.days_left = 0
+	_check(t.wanderers_ready(), "[혼자 하기]: 첫 건물 완공이면 10:00 전에도 옴")
+	t.rules.late_applicant = true
+	t.first_days = true
+	t.minute = t.rules.late_applicant_minute
+	var dummy: Array[String] = []
+	t._first_day_scenes(dummy)
+	_check(not t.late_done, "14:00 늦은 지원자: 첫 면접 전이면 기다림")
+	_check(t.gate.arrive_wanderers() and not t.gate.arrive_wanderers(), "떠돌이 도착은 한 번만")
 	var cards: Array[Dictionary] = t.gate.open_today()
 	var names: Array = cards.map(func(a: Dictionary) -> String: return String(a.person.name))
-	_check(names == ["한스", "그레타", "엘시"], "1일 면접 떠돌이 3명은 그대로 (토빈은 면접에 안 나옴) (%s)" % [names])
+	_check(names == ["한스", "그레타", "엘시"] and t.gate.first_interview_pending(), "1일 면접 떠돌이 3명은 그대로 (토빈은 면접에 안 나옴) (%s)" % [names])
+	var copy0 := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(not copy0.gate.wanderers_waiting and copy0.gate.applicants.size() == 3, "저장 · 불러오기: 와 있는 떠돌이 그대로")
 	t.gate.accept_wanderers()
-	_check(t.residents == 4, "면접 뒤 영지민 4명 (%d)" % t.residents)
+	_check(t.residents == 4 and not t.gate.first_interview_pending(), "면접 뒤 영지민 4명 (%d)" % t.residents)
+	t._first_day_scenes(dummy)
+	_check(t.late_done and t.gate.applicants.size() == 1, "첫 면접 뒤 → 늦은 지원자 (C-076)")
+	t.rules.late_applicant = false
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.book.people.any(func(q: Dictionary) -> bool: return q.name == "토빈" and String(q.get("quote", "")) != ""), "저장 · 불러오기 뒤에도 토빈 · 한마디")
 

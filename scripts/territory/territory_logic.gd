@@ -269,7 +269,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 		for p in book.people:  # 시작 움막엔 한스 · 그레타 (C-022: 나머지 3명은 노숙으로 시작, 자동 배정 — 더 좋은 집이 생기면 옮김)
 			p.home = int(hut.uid) if p.id <= book.people[0].id + 1 else 0
 	if rules.start_builder:
-		book.add_start_people()  # 건축소 칸의 첫 건축공 (C-063)
+		book.add_start_people()  # 건축소 앞의 첫 건축공 토빈 (C-063 · C-076)
 	book.assign_jobs()
 
 
@@ -463,6 +463,17 @@ func housing() -> int:
 ## 시작 마을(C-021) 말고는 아직 아무것도 안 지었나 (1일 아침 오프닝 · 첫 결정)
 func only_start_village() -> bool:
 	return buildings.all(func(b: Dictionary) -> bool: return b.get("start", false))
+
+
+## C-076: 1일 떠돌이가 성문에 올 때가 됐나. [안내 받기] = 벌목장을 놓음 (완공 안 기다림) · [혼자 하기] = 첫 건물 완공 또는 10:00 중 먼저
+func wanderers_ready() -> bool:
+	gate.open_today()
+	if not gate.wanderers_waiting:
+		return false
+	if guide_on:
+		return buildings.any(func(b: Dictionary) -> bool: return b.id == "lumber_yard")
+	return minute >= rules.wanderers_minute or buildings.any(func(b: Dictionary) -> bool:
+		return not b.get("start", false) and int(b.days_left) == 0 and String(b.get("ruin", "")) == "")
 
 
 ## 다 지은 집인가 (움막 · 오두막 · 공동 숙소 · 큰 집)
@@ -2906,7 +2917,7 @@ func _first_day_scenes(lines: Array[String]) -> void:
 			lines.append(thanks)
 			_day_report.append(thanks)
 			roof_wish = -1
-	if rules.late_applicant and not late_done and minute >= rules.late_applicant_minute:
+	if rules.late_applicant and not late_done and minute >= rules.late_applicant_minute and not gate.first_interview_pending():  # 첫 면접(떠돌이)이 아직이면 그 뒤로 (C-076)
 		late_done = true
 		gate.add_late()
 		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")

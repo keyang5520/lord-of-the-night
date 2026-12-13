@@ -108,8 +108,17 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
-	_check(t.guide_on and guide.step.get("id", "") == "h_decide" and gs.guide_busy() and paused, "예 → 면접 위에 세바스 대화창 ① (게임 멈춤)")
-	_check(t.guide_done.has("first_interview"), "1일 면접은 ①이 대신: first_interview 본 것으로")
+	_check(t.guide_on and guide.step.get("id", "") == "h_builder" and gs.guide_busy() and paused and not scene._report_box.visible, "예 → 면접 없이 바로 영지, 세바스 대화창 ① 토빈을 건축소에 (게임 멈춤, C-076)")
+	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 성문은 비어 있고 토빈은 아직 칸 밖 (C-076)")
+	var who: Label = root.find_child("SebasName", true, false)
+	var name0: String = who.text if who != null else ""
+	for i in 3:  # 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
+		if who != null and who.text == "토빈":
+			break
+		await _click(Vector2(576, 560))
+		await process_frame
+	var say_now: Label = root.find_child("SebasText", true, false)
+	_check(name0 == "세바스" and who != null and who.text == "토빈" and say_now != null and say_now.text.begins_with("맡겨만"), "대사 앞 「[토빈] 」 → 이름 줄이 토빈 (%s → %s)" % [name0, who.text if who != null else "?"])
 	await _close_dialogs(gs)
 	for i in 2:
 		await process_frame
@@ -120,6 +129,9 @@ func _run() -> void:
 	# 꼭 따라가기 7단계를 고리 자리 클릭으로 끝까지 (공사 · 벌목장 · 식당 짓기는 시간을 흘림)
 	var seen: Array[String] = []
 	var said: int = 1
+	var gate_clicked: bool = false
+	var gate_off_screen: bool = false
+	var yard_minute: float = -1.0
 	for i in 400:
 		await process_frame
 		if gs.guide_busy():  # 단계마다 세바스 대화창
@@ -145,7 +157,21 @@ func _run() -> void:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
-			"h_place", "h_lumber", "h_canteen":
+			"h_gate":  # C-076 ④: 성문 고리 → 누르면 면접
+				var view := Rect2(Vector2.ZERO, Vector2(1152, 648))
+				if view.has_point(guide.target.get_center()):
+					await _click(guide.target.get_center())
+					gate_clicked = true
+				else:
+					gate_off_screen = true
+					scene._on_cell_clicked(t.map.portal_rect().position, MOUSE_BUTTON_LEFT)
+				await process_frame
+			"h_lumber":  # 벌목장 공사 중엔 시간을 흘리고, 다 지어지면 빈 칸 「+」
+				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
+					await _click(guide.target.get_center())
+				else:
+					_pass_time(scene)
+			"h_place", "h_yard", "h_canteen":
 				if id == "h_canteen" and not t.can_pay(t.build_cost("canteen")):
 					t.wood += 40  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서)
 				if scene._mode == scene.Mode.BUILD:
@@ -159,8 +185,14 @@ func _run() -> void:
 				_pass_time(scene)
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"7단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(seen == ["h_decide", "h_place", "h_site", "h_lumber", "h_canteen", "h_owner"], "면접 → (건축 칸은 토빈이 이미 앉아 건너뜀, C-063) → 움막 → 현장 → 벌목장 → 식당 → 요리사 차례로 (%s)" % [seen])
-	_check(said >= 7, "단계마다 세바스 대화창 (%d번)" % said)
+	_check(seen == ["h_builder", "h_place", "h_site", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
+		"토빈을 건축소에 → 움막 → 현장 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
+	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)
+	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()
+	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene._events.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
+		"움막 완공 → 토빈이 새 움막에 들어감 (②-끝)")
+	_check(t.residents == 4 and not t.gate.first_interview_pending(), "성문 면접으로 떠돌이 3명 → 영지민 4명")
+	_check(gate_clicked or gate_off_screen, "④ 성문 고리 → 성문을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "성문이 화면 밖: 칸 클릭으로"))
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
 	print("[처음 하는 일]")

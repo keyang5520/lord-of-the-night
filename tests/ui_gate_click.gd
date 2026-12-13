@@ -86,10 +86,24 @@ func _run() -> void:
 	await process_frame
 	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 상자 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
-	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 성문 · 떠돌이 셋 (2026-12-09)
+	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 바로 영지 (C-076: 떠돌이는 첫 완공 또는 10:00)
+	await process_frame
+	_check(not box.visible and t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.residents == 1, "혼자 하기 → 면접 없이 바로 영지, 성문은 아직 비어 있음 (C-076)")
+	t.minute = t.rules.wanderers_minute
+	scene._minute = float(t.minute)
+	for i in 3:
+		await process_frame
+	var line: Label = root.find_child("SebasText", true, false)
+	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「마침 성문에 떠돌이가 셋 와 있습니다」 (%s)" % (line.text if line != null else ""))
+	for i in 10:
+		if not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+		await process_frame
+	await process_frame
 	var go: Button = box.find_child("WandererGo", true, false)
 	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
-		"1일 성문: 영지민은 건축소의 토빈 1명 (C-063) · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+		"대화창을 닫으면 성문 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")

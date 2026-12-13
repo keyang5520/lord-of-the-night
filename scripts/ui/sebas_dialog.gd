@@ -21,6 +21,8 @@ var _shown: float = 0.0
 var _time: float = 0.0
 var _done: bool = false
 var _text: Label
+## 이름 줄 (줄 앞 「[토빈] 」이 있으면 그 줄만 그 사람 이름, C-076)
+var _who: Label
 var _hint: Label
 var _buttons: HBoxContainer
 
@@ -78,7 +80,9 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(col)
-	var who := Label.new()
+	_who = Label.new()
+	_who.name = "SebasName"
+	var who: Label = _who
 	who.text = "세바스"
 	who.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
 	who.add_theme_font_size_override("font_size", 15)
@@ -146,7 +150,12 @@ func _process(delta: float) -> void:
 
 
 func _show_line() -> void:
-	_text.text = _lines[_index] if _index < _lines.size() else ""
+	var line: String = _lines[_index] if _index < _lines.size() else ""
+	_who.text = "세바스"
+	if line.begins_with("[") and line.contains("] "):
+		_who.text = line.get_slice("]", 0).substr(1)
+		line = line.substr(line.find("] ") + 2)
+	_text.text = line
 	_shown = 0.0
 	_text.visible_characters = 0
 

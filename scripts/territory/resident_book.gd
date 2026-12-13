@@ -143,7 +143,7 @@ func wanderer_specials() -> Array[Dictionary]:
 			list.append(s)
 	return list
 
-
+## 새 게임 06:00부터 있는 사람 (C-063 첫 건축공 토빈). 집 없음(노숙) · 포만 70 · 칸에 앉지 않고 stand 건물 앞에 서 있음 (C-076, 꼭 따라가기 ①이 앉힘)
 ## 새 게임 06:00부터 있는 사람 (C-063: 건축소 칸의 첫 건축공). 집 없음(노숙) · 포만 70 · 건축소 칸에 앉힘
 func add_start_people() -> void:
 	for s: Dictionary in table.special:
@@ -152,10 +152,10 @@ func add_start_people() -> void:
 		var p: Dictionary = make(String(s.get("origin", "native")), "human", s)
 		p.satiety = 70
 		add(p)
-		var seat_at: String = String(s.get("seat", ""))
+		var stand_at: String = String(s.get("stand", ""))  # C-076: 칸에 앉지 않고 그 건물 앞에 서 있음 (쉬는 중)
 		for b in _terr().buildings:
-			if b.id == seat_at and free_seats(b) > 0:
-				seat(p, int(b.uid))
+			if b.id == stand_at:
+				p.stand = int(b.uid)
 				break
 
 
@@ -1158,7 +1158,7 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 		p.gender = "m" if int(p.get("id", 0)) % 2 == 1 else "f"
 	p.down = bool(p.get("down", false))
 	p.late_day = int(p.get("late_day", -1))
-	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until"]:
+	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until", "stand"]:
 		p[key] = int(p.get(key, 0))
 	p.sick_until = int(p.get("sick_until", -1))
 	p.last_meals = Array(p.get("last_meals", [])).map(func(x: Variant) -> String: return String(x))

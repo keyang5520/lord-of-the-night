@@ -184,7 +184,7 @@ func _run() -> void:
 		scene._talk.get_parent().queue_free()
 		scene._talk = null
 		await process_frame
-	scene._t.gate.open_today()
+	scene._t.gate.arrive_wanderers()  # C-076: 1일 떠돌이는 불러야 옴
 	scene._t.gate.accept_wanderers()  # 1일 떠돌이 3명 (카드 뒤집기는 ui_gate_click)
 	scene._refresh()
 

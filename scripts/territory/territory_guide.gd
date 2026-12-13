@@ -29,6 +29,8 @@ var _notes: Dictionary = {}
 var _pulse: float = 0.0
 var _last_id: String = ""
 var _check_wait: float = 0.0
+## 해낸 단계의 대사 (done_say): 다음 단계 대사 앞에 붙여 한 대화창으로 (대화창이 겹치면 앞의 것이 닫히니)
+var _pending_say: Array[String] = []
 
 
 func setup(p_scene: Node) -> void:
@@ -96,11 +98,11 @@ func holds_clock() -> bool:
 	if not hard_active():
 		return false
 	match String(step.id):
-		"h_site", "h_place":
+		"h_site", "h_place", "h_gate":  # C-076 ④: 떠돌이가 와도 공사는 계속 (시계 흐름)
 			return false
-		"h_lumber":
+		"h_lumber":  # 벌목장이 다 지어질 때까지는 시계 흐름
 			var yard: Dictionary = _first_of("lumber_yard")
-			return yard.is_empty() or int(yard.days_left) == 0
+			return not yard.is_empty() and int(yard.days_left) == 0
 		"h_owner":
 			return _canteen_ready()
 		"h_canteen":
@@ -134,10 +136,14 @@ func _refresh() -> void:
 			_t.guide_done.append(id)
 			if id == "h_owner":
 				scene._log("세바스: 이제부터는 맡기겠습니다.")
+			_pending_say.append_array(_on_step_done(s))
 			continue
 		step = s
 		break
 	if step.is_empty():
+		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사
+			_gs().first_guide.say(_pending_say.duplicate())
+			_pending_say.clear()
 		_hide_all()
 		return
 	if String(step.id) != _last_id:
@@ -173,8 +179,8 @@ func _second_look(id: String) -> bool:
 			return find_target("WandererCards") != null
 		"h_builder":
 			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
-		"h_lumber":
-			return not _first_of("lumber_yard").is_empty()
+		"h_lumber":  # 벌목장 공사 중
+			return not _first_of("lumber_yard").is_empty() and int(_first_of("lumber_yard").days_left) > 0
 		"h_canteen":
 			return not _t.can_pay(_t.build_cost("canteen"))
 		"h_owner":
@@ -189,20 +195,61 @@ func _canteen_ready() -> bool:
 ## 꼭 따라가기 새 단계: 지난 단계에 연 창을 닫고, 세바스 대화창 (say) → 그 단계가 대신하는 처음 안내는 본 것으로
 func _on_new_step(s: Dictionary) -> void:
 	var id: String = String(s.id)
-	for first_id: String in {"h_decide": ["first_interview"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
+	for first_id: String in {"h_decide": ["first_interview"], "h_gate": ["first_wanderers"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_yard": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
 		_gs().guide_mark(first_id)
-	if id not in ["h_gate", "h_decide", "h_place"]:
+	if id not in ["h_decide", "h_place"]:
 		if scene._mode == scene.Mode.BUILD:  # 지난 단계의 짓기 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
 			scene._set_mode(scene.Mode.SELECT)
-		if id not in ["h_lumber", "h_canteen"] and scene._tabs.active == "build":
+		if id not in ["h_yard", "h_canteen"] and scene._tabs.active == "build":
 			scene._tabs.toggle("")
 		if scene._selection_open():
 			scene._close_selection()
-	var lines: Array[String] = []
-	for line in s.get("say", []):
-		lines.append(String(line))
+	if id == "h_gate":  # C-076 ④: 성문이 화면 밖일 수 있으니 카메라를 성문으로
+		var portal: Rect2i = _t.map.portal_rect()
+		scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
+	elif id == "h_lumber" and not _first_of("lumber_yard").is_empty():  # 면접 뒤: 카메라를 성문에서 벌목장으로 되돌림
+		scene._grid.focus_cell(_t.center_of(_first_of("lumber_yard")))
+	var lines: Array[String] = _pending_say.duplicate()
+	_pending_say.clear()
+	lines.append_array(_lines(s.get("say", [])))
 	if not lines.is_empty():
 		_gs().first_guide.say(lines)
+
+
+## 꼭 따라가기 한 단계를 해냄: 움막 완공 → 노숙하던 첫 건축공이 그 움막에 들어감 (C-076 ②-끝, 미리 다른 집에 넣었으면 그대로) · done_say
+func _on_step_done(s: Dictionary) -> Array[String]:
+	var lines: Array[String] = _lines(s.get("done_say", []))
+	if String(s.id) == "h_site":
+		var moved: bool = false  # 첫 건축공이 새 집에 삶 (완공 때 저절로 들어갔든, 여기서 넣었든)
+		for p in _t.book.people:
+			if int(p.get("stand", 0)) == 0:
+				continue
+			if int(p.home) == 0:
+				for b in _t.buildings:
+					if not b.get("start", false) and _t.is_home(b) and _t.book.set_home(p, int(b.uid)):
+						break
+			var home: Dictionary = _t.by_uid(int(p.home)) if int(p.home) != 0 else {}
+			if not home.is_empty() and not home.get("start", false):
+				moved = true
+				scene._log("%s 새 움막에 들어갔다." % BattleTypes.josa(String(p.name), "이", "가"))
+		if not moved:
+			lines.clear()
+	return lines
+
+
+func _lines(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for line in raw:
+		out.append(String(line))
+	return out
+
+
+## 처음 안내 표의 대사 (C-076: [혼자 하기]일 때 떠돌이 도착 한 마디 등)
+func lines_of(id: String) -> Array[String]:
+	for f: Dictionary in table.first:
+		if String(f.id) == id:
+			return _lines(f.get("lines", []))
+	return []
 
 
 func _hide_all() -> void:
@@ -265,8 +312,9 @@ func _has(id: String) -> bool:
 ## 이 단계가 이미 이뤄졌나 (해낸 일로 넘어감)
 func _done(id: String) -> bool:
 	match id:
-		"h_gate":
-			return _t.gate.gate_day == _t.day
+		"h_gate":  # C-076 ④: 떠돌이 면접 창을 엶 (떠돌이가 없는 판이면 바로 넘어감)
+			var gate: GateLogic = _t.gate
+			return _decided() or find_target("WandererCards") != null or (gate.gate_day == _t.day and not gate.first_interview_pending())
 		"h_decide":
 			return _decided()
 		"h_builder":  # C-059: 건축소 칸에 한 명이라도 (건축공만 지음)
@@ -275,7 +323,9 @@ func _done(id: String) -> bool:
 			return not _t.only_start_village()
 		"h_site":
 			return _t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and b.days_left == 0 and String(b.get("ruin", "")) == "")
-		"h_lumber":  # 벌목장을 지어 칸에 한 명
+		"h_yard":  # C-076 ③: 벌목장을 놓음 (완공은 안 기다림)
+			return _has("lumber_yard")
+		"h_lumber":  # 벌목장 칸에 한 명
 			var yard: Dictionary = _first_of("lumber_yard")
 			return not yard.is_empty() and not _t.book.sent_to(yard.uid).is_empty()
 		"h_canteen":
@@ -304,10 +354,14 @@ func _target_rect(id: String) -> Rect2:
 			for b in _t.buildings:
 				if not b.get("start", false) and b.days_left > 0:
 					return building_rect(b)
+		"h_yard":
+			return _build_path("material", "lumber_yard") if not _has("lumber_yard") else Rect2()
+		"h_gate":  # 성문 (낮엔 누르면 면접)
+			return scene.portal_rect()
 		"h_lumber":
 			var yard: Dictionary = _first_of("lumber_yard")
 			if yard.is_empty():
-				return _build_path("material", "lumber_yard")
+				return Rect2()
 			if int(yard.days_left) > 0:
 				return building_rect(yard)
 			return _seat_path(yard, "SeatSlot")
