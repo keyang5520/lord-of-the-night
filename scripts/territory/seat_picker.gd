@@ -166,11 +166,15 @@ func _fill_supervise(b: Dictionary) -> void:
 		var reason: String = t.assign_block_reason(unit_id, int(b.uid))
 		var fatigue: int = int(info.get("fatigue", 0))
 		var tip: String = "피로 %d (%s) · %s" % [fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: 효율 +50%" if unit_id == fit_id else "효율 +20%"]
-		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
+		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
 			"◎" if unit_id == fit_id else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
 		row.pressed.connect(func() -> void:
 			if t.assign_block_reason(unit_id, int(b.uid)) == "":
+				var from: Dictionary = t.supervising(unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
+				var here: String = TerritoryLogic.building_data(b.id).display_name
 				t.assign(unit_id, int(b.uid))
+				scene._prompt.text = "%s: %s → %s 감독으로 옮겼어요" % [names[unit_id], TerritoryLogic.building_data(from.id).display_name, here] \
+					if not from.is_empty() else "%s: %s 감독을 시작해요" % [names[unit_id], here]
 				hide_list()  # 감독은 1명: 고르면 닫힘
 			scene._refresh())
 

@@ -1672,10 +1672,17 @@ func _refresh_side() -> void:
 			_side_label("%s: 목수를 기다림 (주문 순서대로, 목수 작업장 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d분 남음 (건축 ★1 목수 기준)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중", _t.build_minutes_left(b)], 13)
-		if TerritoryLogic.can_supervise(data) and not _t.companions.is_empty():  # 감독 칸은 영지민 칸 위 한 줄 (C-065)
-			_supervise_section(b, data)
+		# 감독 칸 줄(금색 네모 1개 · 동료) → 12px → 일하는 칸 (영지민) (C-074)
+		var boxes := VBoxContainer.new()
+		boxes.add_theme_constant_override("separation", 12)  # 감독 칸 줄 ↔ 일하는 칸 (C-074)
+		if TerritoryLogic.can_supervise(data):  # 동료가 없어도 늘 보임 (2026-12-13 사용자 결정, 목록은 「감독할 동료가 없어요」)
+			_supervise_section(b, data, boxes)
 		if data.slot_kind() != "":
-			_hands_section(b)
+			_hands_section(b, boxes)
+		if boxes.get_child_count() > 0:
+			_side.add_child(boxes)
+		else:
+			boxes.free()
 		if data.max_level > 1:
 			var level: int = b.get("level", 1)
 			var cost: Dictionary = _t.upgrade_cost(b)
@@ -1744,7 +1751,7 @@ func _refresh_side() -> void:
 		var info: Dictionary = _t.companions[unit_id]
 		var unit: UnitData = _run.roster()[unit_id]
 		var place: Dictionary = _t.assigned_building(unit_id)
-		var where: String = "🔨 감독: " + TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "💤 휴식"
+		var where: String = "👁 감독: " + TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "💤 휴식"
 		_portrait_row(PixelArt.unit(unit_id), "%s Lv%d · 영지 %s · 피로 %d\n   %s" % [unit.display_name, info.level, info.aptitude, info.fatigue, where])
 		var hunger: int = _t.companion_hunger_stage(unit_id)
 		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
@@ -1929,57 +1936,74 @@ const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하�
 	"wolf_child": "반경 안 묘목 자람 ×2"}
 
 
-## 감독 칸 (C-052 · C-065): 영지민 칸 줄 위에 한 줄 (금색 테두리 + 「감독」). 「+」 / 얼굴 → 옆에 동료 목록, 「해제」 = 감독 해제
-func _supervise_section(b: Dictionary, data: BuildingData) -> void:
-	var frame := PanelContainer.new()
-	frame.name = "SuperviseSlot"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.25, 0.2, 0.08, 0.35)
-	style.border_color = Color(0.95, 0.78, 0.35)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(4)
-	frame.add_theme_stylebox_override("panel", style)
+## 감독 칸 (C-052 · C-065 · C-074): 46×46 금색 테두리 네모 1개가 혼자 한 줄 (일하는 칸 줄 위, 사용자 그림).
+## 빈 칸 「+」 / 찬 칸 = 얼굴 + 옆에 이름 · 보너스 · 「해제」. 칸을 누르면 옆에 동료 목록
+func _supervise_section(b: Dictionary, data: BuildingData, parent: Control) -> void:
+	const GOLD: Color = Color(0.95, 0.78, 0.35)
 	var row := HBoxContainer.new()
-	frame.add_child(row)
-	var tag := Label.new()
-	tag.text = "감독"
-	tag.add_theme_font_size_override("font_size", 11)
-	tag.add_theme_color_override("font_color", Color(0.95, 0.78, 0.35))
-	row.add_child(tag)
+	row.name = "SuperviseSlot"
+	row.add_theme_constant_override("separation", 6)
 	var slot := Button.new()
 	slot.name = "SupervisePlus"
+	slot.custom_minimum_size = Vector2(46, 46)
 	slot.focus_mode = Control.FOCUS_NONE
-	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slot.add_theme_font_size_override("font_size", 18)
 	slot.disabled = _day_done
+	for state: String in ["normal", "hover", "pressed", "disabled"]:  # 금색 테두리 2px 네모 칸
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.22, 0.18, 0.08, 0.9) if state == "hover" else Color(0.12, 0.1, 0.06, 0.9)
+		sb.border_color = GOLD.darkened(0.4) if state == "disabled" else GOLD
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(3)
+		slot.add_theme_stylebox_override(state, sb)
+	row.add_child(slot)
 	if b.assigned == "":
 		slot.text = "+"
-		slot.tooltip_text = "빈 감독 칸 — 누르면 옆에 동료 목록 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
+		slot.add_theme_color_override("font_color", GOLD)
+		slot.tooltip_text = "빈 감독 칸 (동료 1명) — 누르면 옆에 동료 목록 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
 	else:
 		var info: Dictionary = _t.companions.get(b.assigned, {})
 		var fit: bool = data.fit_job == b.assigned
-		slot.text = "%s%s" % [(_run.roster()[b.assigned].display_name if _run.roster().has(b.assigned) else String(b.assigned)), " ◎" if fit else ""]
+		slot.icon = PixelArt.unit(b.assigned)
+		slot.expand_icon = true
+		slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
 			" · " + String(SUPERVISE_SPECIAL.get(b.assigned, "")) if fit and SUPERVISE_SPECIAL.has(b.assigned) else ""]
-	slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "supervise"))
-	row.add_child(slot)
-	if b.assigned != "":
+		var who := VBoxContainer.new()
+		who.name = "SuperviseWho"
+		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		who.alignment = BoxContainer.ALIGNMENT_CENTER
+		who.add_theme_constant_override("separation", 0)
+		who.add_child(_box_text(_run.roster()[b.assigned].display_name if _run.roster().has(b.assigned) else String(b.assigned), 13, Color.WHITE))
+		who.add_child(_box_text("◎ +50%" if fit else "+20%", 11, GOLD))
+		row.add_child(who)
 		var out := Button.new()
 		out.name = "SuperviseOut"
 		out.text = "해제"
 		out.tooltip_text = "감독 해제 (숙소에서 쉼)"
 		out.focus_mode = Control.FOCUS_NONE
+		out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		out.disabled = _day_done
 		out.pressed.connect(func() -> void:
 			_t.unassign(b.assigned)
 			_refresh())
 		row.add_child(out)
-	_side.add_child(frame)
+	slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "supervise"))
+	parent.add_child(row)
+
+
+## 감독 칸 옆 작은 글 한 줄 (C-074)
+func _box_text(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
 
 
 ## 건물 칸 (residents.md 7-1, C-052): "나무꾼 1/2 [−][+]" + 영지민 얼굴 칸 (누르면 그 영지민 상태창), 빈 칸 「+」 · [+] = 옆에 영지민 목록 (C-065)
-## 주인 건물은 주인이 없으면 멈춤 (배치된 동료도 주인)
-func _hands_section(b: Dictionary) -> void:
+## 주인 건물은 주인이 없으면 멈춤 (배치된 동료도 주인). 감독 칸 줄 아래 12px 띄워 (WorkBox, C-074)
+func _hands_section(b: Dictionary, parent: Control) -> void:
 	var book: ResidentBook = _t.book
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var kind: String = data.slot_kind()
@@ -1988,6 +2012,9 @@ func _hands_section(b: Dictionary) -> void:
 	if b.uid == _flash_uid and hands.size() >= limit:
 		_flash_uid = 0
 	var flashing: Array[Button] = []
+	var col := VBoxContainer.new()  # 「나무꾼 1/2 [−][+]」 줄 + 칸 n개 한 줄 (C-074)
+	col.name = "WorkBox"
+	col.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
 	var title := Label.new()
 	title.text = "%s %d/%d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind], hands.size(), limit]  # 요리사 · 나무꾼 …
@@ -2013,7 +2040,7 @@ func _hands_section(b: Dictionary) -> void:
 	plus.disabled = _day_done or hands.size() >= limit
 	plus.pressed.connect(func() -> void: _picker.open(int(b.uid), "hands"))
 	row.add_child(plus)
-	_side.add_child(row)
+	col.add_child(row)
 	var circles := HBoxContainer.new()
 	for i in limit:
 		var slot := Button.new()
@@ -2034,10 +2061,11 @@ func _hands_section(b: Dictionary) -> void:
 			slot.disabled = _day_done
 			if b.uid == _flash_uid and not _day_done:
 				flashing.append(slot)
-			slot.tooltip_text = "빈 칸 — 누르면 옆에 영지민 목록 (능률순 · 고르면 앉음)"
+			slot.tooltip_text = "빈 일하는 칸 (영지민) — 누르면 옆에 영지민 목록 (능률순 · 고르면 앉음)"
 			slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "hands"))
 		circles.add_child(slot)
-	_side.add_child(circles)
+	col.add_child(circles)
+	parent.add_child(col)
 	for slot in flashing:  # 노랗게 맥박 (창을 다시 그리면 버튼과 같이 사라짐)
 		var tw: Tween = slot.create_tween().set_loops()
 		tw.tween_property(slot, "modulate", Color(1.6, 1.35, 0.4), 0.35)
@@ -4642,7 +4670,7 @@ class PeopleLayer extends Control:
 			_work_tool(gact, g.id * 7, pos, cs)
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
-		# 감독하는 동료 (C-052): 그 건물로 걸어가 앞에 서 있음, 머리 위 🔨
+		# 감독하는 동료 (C-052 · C-074): 그 건물로 걸어가 앞에 서 있음, 머리 위 👁 (🔨는 일하는 사람 몫)
 		for key: String in lg.agents:
 			if not key.begins_with("c:"):
 				continue
@@ -4658,7 +4686,7 @@ class PeopleLayer extends Control:
 				draw_texture_rect(face, Rect2(pos - Vector2(fs.x / 2.0, fs.y), fs), false)
 			else:
 				draw_circle(pos - Vector2(0, cs * 0.4), cs * 0.3, Color(1.0, 0.85, 0.4))
-			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "🔨", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.9, 0.5))
+			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "👁", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.9, 0.5))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)

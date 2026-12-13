@@ -3492,6 +3492,7 @@ func _test_pick_list() -> void:
 	_check(t.assign_block_reason("cook", yard.uid) != "", "피로 90 동료는 못 고름")
 	t.assign("blacksmith", mill.uid)
 	_check(t.supervising("blacksmith").uid == mill.uid and t.assign_block_reason("blacksmith", yard.uid) == "", "다른 건물을 감독 중이어도 고를 수 있음")
+	_check(t.assign("blacksmith", yard.uid) and String(yard.assigned) == "blacksmith" and String(mill.assigned) == "", "한 동료 = 한 건물: 옮기면 원래 건물 감독 칸이 빔 (C-074)")
 	t.pick_sort = "fatigue"
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.pick_sort == "fatigue", "저장: 마지막 정렬 기억")

@@ -483,7 +483,9 @@ func _run() -> void:
 	scene._after_instant()
 	scene._refresh()
 	await create_timer(0.2).timeout
-	var blink: Button = _find_exact(scene._side, "+")
+	var blink: Button = scene._side.find_child("SeatSlot", true, false)  # 일하는 빈 칸 (감독 칸 「+」는 늘 보여서 이름으로 찾음, C-074)
+	if blink == null:
+		blink = scene._side.find_child("OwnerSlot", true, false)
 	_check(scene._flash_uid == lodge_uid and scene._prompt.text.contains("누가 일할까요") and blink != null and blink.modulate != Color.WHITE, "사냥막 완공 → 「누가 일할까요?」 + 빈 칸 「+」 깜빡임 (%s)" % (blink.modulate if blink != null else "칸 없음"))
 	var sat: Dictionary = scene._t.book.people[0]
 	var sat_job: Array = [String(sat.job_pref), int(sat.work_pref)]
@@ -1071,22 +1073,79 @@ func _test_seat_picker(scene: Control) -> void:
 		await _click(_rect(row).get_center())
 		await process_frame
 	_check(not picker.visible and book.free_seats(shop) == 0, "칸이 다 차면 목록이 닫힘")
-	# 감독 칸 (동료): 영지민 칸 줄 위 금색 한 줄, 「+」 → 동료만
+	# 감독 칸 (동료, C-074): 금색 네모 1개 혼자 한 줄 → 12px → 일하는 칸(WorkBox), 빈 감독 칸 「+」 → 동료만
 	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
 	t.companions["cook"] = {"fatigue": 0, "loyalty": 50}
 	scene._refresh()
 	await process_frame
 	var frame: Control = scene._side.find_child("SuperviseSlot", true, false)
+	var work_box: Control = scene._side.find_child("WorkBox", true, false)
 	var hands: Control = scene._side.find_child("HandsPlus", true, false)
-	_check(frame != null and hands != null and frame.get_global_rect().position.y < hands.get_global_rect().position.y, "감독 칸은 영지민 칸 위 한 줄")
-	await _click(_rect(scene._side.find_child("SupervisePlus", true, false)).get_center())
+	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands)
+		and frame.get_global_rect().end.y < work_box.get_global_rect().position.y, "감독 칸 줄 위 · 일하는 칸(WorkBox 안에 HandsPlus) 아래, 따로")
+	var sup_slot: Button = scene._side.find_child("SupervisePlus", true, false)
+	_check(sup_slot.text == "+" and sup_slot.size.x <= 50, "빈 감독 칸: 46×46 네모 「+」 (%s)" % sup_slot.text)
+	await _click(_rect(sup_slot).get_center())
 	await process_frame
 	var sup_rows: Array = picker.find_child("PickerRows", true, false).get_children().map(func(r: Node) -> String: return String(r.name))
-	_check(picker.visible and picker.kind == "supervise" and sup_rows.size() == 2 and sup_rows.all(func(n: String) -> bool: return n.begins_with("Sup_")), "감독 「+」 → 동료만 (%s)" % [sup_rows])
+	_check(picker.visible and picker.kind == "supervise" and sup_rows.size() == 2 and sup_rows.all(func(n: String) -> bool: return n.begins_with("Sup_")), "감독 칸 → 동료만 (%s)" % [sup_rows])
+	var sup_id: String = String(sup_rows[0]).trim_prefix("Sup_")
 	await _click(_rect(picker.find_child(sup_rows[0], true, false)).get_center())
 	await process_frame
-	_check(not picker.visible and String(shop.assigned) == String(sup_rows[0]).trim_prefix("Sup_"), "고르면 감독 · 목록 닫힘")
-	t.unassign(shop.assigned)
+	_check(not picker.visible and String(shop.assigned) == sup_id, "고르면 감독 · 목록 닫힘")
+	var who: Control = scene._side.find_child("SuperviseWho", true, false)
+	_check(who != null and who.get_child_count() == 2 and String((who.get_child(1) as Label).text).ends_with("%"), "찬 감독 칸: 이름 · 보너스")
+	_check(scene._prompt.text.ends_with("감독을 시작해요"), "쉬던 동료 → 「감독을 시작해요」 (%s)" % scene._prompt.text)
+	# 다른 건물 감독 중인 동료를 고르면 옮김: 원래 건물 감독 칸이 빔 + 안내 줄
+	var other: Dictionary = {}
+	for ob: Dictionary in t.buildings:
+		if ob.uid != shop.uid and TerritoryLogic.can_supervise(TerritoryLogic.building_data(ob.id)) and ob.days_left == 0:
+			other = ob
+			break
+	var made_uid: int = 0
+	var before: Array = [t.gold, t.wood, t.stone, t.logistics.stock_of.duplicate(true)]
+	if other.is_empty():  # 감독 칸이 있는 다른 건물이 없으면 사냥막을 하나 지어 완공시킴 (끝나면 치움)
+		var cost: Dictionary = TerritoryLogic.building_data("hunting_lodge").cost()  # 비용만큼만 (많이 주면 넘침 창이 뜸)
+		t.gold += int(cost.get("gold", 0))
+		t.wood += int(cost.get("wood", 0))
+		t.stone += int(cost.get("stone", 0))
+		for y in range(t.map.size().y):
+			if not other.is_empty():
+				break
+			for x in range(t.map.size().x):
+				if t.place("hunting_lodge", Vector2i(x, y)):
+					other = t.buildings[-1]
+					made_uid = int(other.uid)
+					other.days_left = 0
+					other.need = {}
+					break
+	if other.is_empty():
+		_check(false, "감독 칸이 있는 다른 건물이 없음")
+	else:
+		scene._selected_uid = int(other.uid)
+		scene._refresh()
+		await process_frame
+		await process_frame  # 창 크기가 바뀌는 프레임을 기다림
+		(scene._side.find_child("SupervisePlus", true, false) as Button).pressed.emit()  # 앞 목록 줄의 툴팁이 다음 클릭을 먹어서 신호로 누름
+		await process_frame
+		var move_row: Button = picker.find_child("Sup_" + sup_id, true, false)
+		var labels: Array = move_row.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		_check(labels.has("%s 감독 중 → 옮김" % TerritoryLogic.building_data(shop.id).display_name), "목록: 「○○ 감독 중 → 옮김」 (%s)" % [labels])
+		await _click(_rect(move_row).get_center())
+		await process_frame
+		_check(String(other.assigned) == sup_id and String(shop.assigned) == "", "옮기면 원래 건물 감독 칸이 빔")
+		_check(scene._prompt.text.contains("%s → %s 감독으로 옮겼어요" % [TerritoryLogic.building_data(shop.id).display_name, TerritoryLogic.building_data(other.id).display_name]),
+			"안내 줄: 옮겼어요 (%s)" % scene._prompt.text)
+	t.unassign(sup_id)
+	if made_uid != 0:
+		t.buildings.erase(t.by_uid(made_uid))  # 철거 환급이 넘침 창을 띄우지 않게 그냥 지움
+		t.logistics.dirty = true
+		t.book.assign_jobs()
+		t.gold = before[0]
+		t.wood = before[1]
+		t.stone = before[2]
+		t.logistics.stock_of = before[3]
+	scene._prompt.text = ""
 	t.companions.clear()
 	t.pick_sort = "power"
 	scene._close_selection()
