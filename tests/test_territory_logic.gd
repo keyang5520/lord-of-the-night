@@ -15,7 +15,7 @@ func _init() -> void:
 	_run("C-040: 도로", _test_roads)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
 	_run("영지민 혼잣말 말풍선", _test_chatter)
-	_run("C-034: 빈 시간 채우기 (모닥불 그날 고름 · ♥? → 같은 집 → 아이 · 바람 · 눈빛 · 서재)", _test_life)
+	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -326,11 +326,10 @@ func _test_children() -> void:
 	var cottage := _put_building(t, "house", Vector2i(0, 0))
 	t.book.assign_homes()
 	_check(hans.home == cottage.uid and greta.home == cottage.uid and t.book.pairs_in(cottage) == 1, "오두막에 한스(남) · 그레타(여) → ♥ 짝")
-	t.bonfire_night_day = 0
 	for i in 3:
 		t.advance_day()
 		t.start_day()
-	_check(t.book.population() == 2 and t.residents == 2, "짝이 맞아도 · 모닥불 밤에도 아이가 안 생김 (영지민 %d)" % t.book.population())
+	_check(t.book.population() == 2 and t.residents == 2, "짝이 맞아도 아이가 안 생김 (영지민 %d)" % t.book.population())
 	_check(is_equal_approx(t.food_need_exact(), 3.2), "하루 음식 (대충): 영지민 2 × 1.6 = 3.2인분")
 	# 옛 저장 (C-062 전): 아이 → 바로 어른 영지민
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
@@ -1254,7 +1253,7 @@ func _test_chatter() -> void:
 	keys = chat.topics(p).map(func(x: Dictionary) -> String: return x.key)
 	_check(keys.has("sus3") and not keys.has("sus1"), "의심 85 → 가장 센 의심 말만 (%s)" % [keys])
 	var lines_ok: bool = true
-	for k: String in ["homeless", "sus1", "sus2", "sus3", "mood_good", "mood_mid", "mood_bad", "crush", "family", "bonfire", "building", "hungry", "starving", "tired", "anemic", "idle"]:
+	for k: String in ["homeless", "sus1", "sus2", "sus3", "mood_good", "mood_mid", "mood_bad", "crush", "family", "building", "hungry", "starving", "tired", "anemic", "idle"]:
 		lines_ok = lines_ok and not (chat.table.lines.get(k, []) as Array).is_empty()
 	_check(lines_ok, "대사 표에 열쇠가 다 있음")
 	var said: Dictionary = chat.pick(rng)
@@ -2916,7 +2915,7 @@ func _test_first_day_needs() -> void:
 		"주인 없는 식당: 「주인 없음」 · 밥을 안 줌 (찬 음식)")
 	t.work_until(t.rules.work_end_minute)
 	var hans: Dictionary = t.book.people[0]
-	_check(hans.fatigue >= 28 and hans.fatigue <= 40, "1 · 2일은 18:00에 일이 끝나고 모닥불 (C-031) → 피로 약 +36 (%d)" % hans.fatigue)
+	_check(hans.fatigue >= 40 and hans.fatigue <= 56, "모닥불 없음 (C-068): 22:00까지 일함 → 피로 약 +48 (%d)" % hans.fatigue)
 	_check(t.secret.checklist().filter(func(r: Dictionary) -> bool: return r.id == "satiety")[0].ok, "찬 음식 두 끼로도 포만감 평균 50↑")
 	t.advance_day()
 	var lines: Array[String] = t.start_day()
@@ -2957,7 +2956,7 @@ func _test_hunt_off() -> void:
 	RunState.hunt_on = true
 
 
-## C-034: 모닥불은 그날 고름 (영주가 있으면 18:00에 멈춰 물어봄 · 없으면 지난번 선택) · ♥? → 같은 집 → 아이 · 바람 · 창가의 눈빛 · 일기
+## C-068: 광장 축제 (광장 · 20% · 감찰 날 X) · 모이기 · 고백 → ♥? → 「같은 방」 바람 → 같은 집 · 22:00 해산 · 바람 · 창가의 눈빛 · 일기
 func _test_life() -> void:
 	var t := _flat()
 	t.first_days = true
@@ -2967,37 +2966,56 @@ func _test_life() -> void:
 	for g: String in ["m", "f", "m", "f", "m", "f", "m", "f"]:
 		t.book.add(t.book.make("native", "human", {"gender": g}))
 	var life: VillageLife = t.life
-	# ① 영주가 있는 날: 18:00에서 멈춤 → 안 피움 → 근무 끝까지 일함
-	life.ask_bonfire = true
-	t.work_until(900)
-	_check(t.minute == t.rules.bonfire_minute and life.waiting_answer(), "18:00에서 멈추고 세바스 질문을 기다림")
-	life.decide_bonfire(false)
-	t.work_until(900)
-	_check(t.minute == 900 and not life.evening() and life.crushes.is_empty() and t.bonfire_night_day != 1, "안 피우면 계속 일함 · ♥? 없음 · 아이 확률 그대로")
-	_check(t.book.people.all(func(p: Dictionary) -> bool: return not p.memories.any(func(m: Dictionary) -> bool: return m.key == "bonfire")), "안 피우면 「모닥불 밤」 기분 없음")
+	# ① 광장이 없으면 축제 없음 · 근무 끝 뒤에도 시계는 새벽까지 (C-068)
+	t.rules.festival_chance = 1.0
+	t.work_until(t.rules.dusk_minute)
+	_check(not life.roll_festival(), "광장이 없으면 축제를 안 굴림")
+	t.work_until(1000)
+	_check(t.minute == 1000 and not life.evening() and life.crushes.is_empty(), "축제가 없으면 근무 끝 (22:00) 뒤에도 시계가 흐름 · ♥? 없음")
 	t.advance_day()
 	t.start_day()
-	# 영주가 없는 날: 지난번 선택(끔)을 따름 → 켜 두면 18:00에 알아서 피움
-	_check(not life.bonfire_plan, "다음 선택 = 지난번 선택 (끔)")
-	life.bonfire_plan = true
-	life.ask_bonfire = false
-	t.work_until(t.rules.bonfire_minute + 200)
-	_check(life.bonfire_lit_day == t.day and life.evening() and t.bonfire_night_day == t.day, "켜 두면 18:00에 알아서 피움")
-	_check(t.book.people.all(func(p: Dictionary) -> bool: return p.memories.any(func(m: Dictionary) -> bool: return m.key == "bonfire" and int(m.value) == t.rules.bonfire_mood)), "모인 사람 기분 +%d 「모닥불 밤」" % t.rules.bonfire_mood)
-	_check(life.crushes.size() == 2 and life.crushes_tonight == 2, "짝 없는 어른 8명 → ♥? 2쌍 (%d)" % life.crushes.size())
-	# ♥? → 같은 집 (아이는 없음, C-062)
+	# ② 광장 · 확률 1 → 18:00 굴림 → 열기: 휴식 중인 사람은 집에 · 기분 「축제」 · 의심 −5 · 공포 −3
+	var plaza := _put_building(t, "plaza", Vector2i(6, 6))
+	t.work_until(t.rules.dusk_minute)
+	_check(life.roll_festival() and not life.roll_festival(), "광장이 있으면 18:00에 굴림 (하루 한 번)")
+	var tired_one: Dictionary = t.book.people[7]
+	tired_one.fatigue = 90
+	t.suspicion = 30
+	var fear_before: int = t.fear
+	life.open_festival()
+	_check(life.festival_today() and life.evening() and t.work_end() == t.rules.dusk_minute and t.sleep_minute() == 960, "축제 날: 18:00에 일이 끝나고 22:00에 잠")
+	_check(not life.attending(tired_one) and t.book.people.slice(0, 7).all(func(p: Dictionary) -> bool: return life.attending(p) and p.memories.any(func(m: Dictionary) -> bool: return m.key == "festival" and int(m.value) >= t.rules.festival_mood)),
+		"휴식 중 (피로 80↑)은 집에 · 모인 7명 기분 +%d 「축제」" % t.rules.festival_mood)
+	_check(t.suspicion == 30 + t.rules.festival_suspicion and t.fear <= fear_before, "의심 %d · 공포 %d" % [t.rules.festival_suspicion, t.rules.festival_fear])
+	# ③ 20:00 고백: 짝 없는 어른 7명 → 1 + 7/6 = 2쌍 · 기분 「고백」 · ♥? · 22:00 해산 피로 −20
+	var fat_before: int = int(t.book.people[0].fatigue)
+	t.work_until(900)
+	_check(life.confessed.size() == 2 and life.crushes.size() == 2 and life.together_queue.size() == 2, "고백 2쌍 → ♥? 2쌍 (%d)" % life.confessed.size())
+	var lover: Dictionary = t.book.by_id(int(life.confessed[0][0]))
+	_check(lover.memories.any(func(m: Dictionary) -> bool: return m.key == "confess" and int(m.value) == t.rules.confession_mood), "고백한 사람 기분 +%d 「고백」" % t.rules.confession_mood)
+	t.work_until(960)
+	_check(int(t.book.people[0].fatigue) <= maxi(fat_before + t.rules.festival_fatigue, 0) + 1 and not life.evening(), "22:00 해산: 모인 사람 피로 %d" % t.rules.festival_fatigue)
+	var report: Array[String] = t.advance_day()
+	_check(report.any(func(l: String) -> bool: return l.contains("광장 축제 · 고백 2쌍")), "영주가 없던 축제의 고백은 아침 보고에 한 줄")
+	var morning: Array[String] = t.start_day()
+	_check(not morning.any(func(l: String) -> bool: return l.contains("울음소리")), "축제 다음 날도 아이 없음 (C-062)")
+	# ④ 다음 날 07:00 첫 바람 = 「같은 방을 쓰고 싶어요」 → 같은 집 → ♥
+	t.work_until(t.rules.together_wish_minute)
+	_check(life.wish.get("kind", "") == "together" and life.wish_text().contains("같은 방을 쓰고 싶어요"), "07:00 첫 바람: 「%s」" % life.wish_text())
 	_put_building(t, "house", Vector2i(0, 0))
 	for p in t.book.people:
 		p.home = 0
 	var pair: Array = life.crushes[0]
 	var said: String = life.place_together(0)
 	_check(said.contains("♥") and int(t.book.by_id(int(pair[0])).home) == int(t.book.by_id(int(pair[1])).home) and life.crushes.size() == 1, "♥? 한 쌍을 같은 집에 → ♥")
-	var report: Array[String] = t.advance_day()
-	_check(report.any(func(l: String) -> bool: return l.contains("♥? 2쌍")), "영주가 없던 모닥불 밤의 ♥?는 아침 보고에 몰아서")
-	var morning: Array[String] = t.start_day()
-	_check(not morning.any(func(l: String) -> bool: return l.contains("울음소리")), "모닥불 밤에 같은 집이어도 아이 없음 (C-062)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
-	_check(copy.life.bonfire_plan and copy.life.bonfire_lit_day == t.life.bonfire_lit_day and copy.life.crushes.size() == 1, "모닥불 선택 · ♥? 저장")
+	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == 1 and copy.dusk_day == t.dusk_day, "축제 · ♥? 저장")
+	# 감찰 날 · 28일은 굴리지 않음
+	t.day = t.rules.audit_day
+	_check(not life.roll_festival(), "감찰 날은 축제 없음")
+	t.day = t.rules.festival_last_day
+	_check(not life.roll_festival(), "1막 마지막 날은 축제 없음")
+	t.day = 2
 	# ② 바람: 들어주면 기분 +5 · 무시해도 하루 끝에 그냥 사라짐
 	var tired: Dictionary = t.book.people[2]
 	tired.fatigue = 80
@@ -3039,7 +3057,7 @@ func _test_work_hours() -> void:
 	t.work_until(300)  # 11:00
 	_check(not t.set_work_hours(5) and t.set_work_hours(6) and t.work_hours == 6, "지금(11:00)보다 짧게는 못 줄임, 12:00까지는 됨")
 	t.work_until(2000)
-	_check(t.minute == 360, "근무 끝(12:00)이 지나면 시계가 더 안 돎 (모두 잠)")
+	_check(t.minute == TerritoryLogic.NIGHT_END and t.hour == 6, "근무 끝(12:00) 뒤에는 일 없이 시계만 새벽까지 (모두 잠, C-068)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.work_hours == 6, "근무 시간은 저장되고 다음 날로 이어짐")
 	# 짧은 하루 = 오래 잠 = 피로가 더 풀림

@@ -265,7 +265,7 @@ func seat_text(kind: String) -> String:
 	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
 
 
-## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 두 사람짜리 집에 반대 성별 영지민이 혼자 삶 (짝, C-062)
+## 들어갈 수 있는 집: [{uid, text, heart, sleep}] (잠 회복이 좋은 집 먼저, C-068). ♥ = 두 사람짜리 집에 반대 성별 영지민이 혼자 삶 (짝, C-062 · 글자만)
 func home_choices(a: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[Dictionary] = []
@@ -284,12 +284,13 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 			text += " ♥ %s" % living[0].name
 		elif not living.is_empty():
 			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
-		list.append({"uid": b.uid, "text": text, "heart": heart})
-	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.heart and not y.heart)
+		var sleep: int = int(t.rules.sleep_recovery.get(String(b.id), t.rules.sleep_rough))
+		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep})
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.sleep) > int(y.sleep) if int(x.sleep) != int(y.sleep) else int(x.uid) < int(y.uid))
 	return list
 
 
-## 기본으로 골라 둘 집: ♥ 먼저, 없으면 빈자리 첫 집, 없으면 0 (집 없이)
+## 기본으로 골라 둘 집: 잠 회복이 좋은 빈 침대 먼저, 없으면 0 (집 없이 = 노숙, C-068)
 func default_home(a: Dictionary) -> int:
 	var list: Array[Dictionary] = home_choices(a)
 	return int(list[0].uid) if not list.is_empty() else 0
@@ -358,7 +359,7 @@ func reject(index: int) -> String:
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
 
 
-## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(♥ → 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
+## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
 func accept_all() -> int:
 	var n: int = 0
 	var i: int = 0

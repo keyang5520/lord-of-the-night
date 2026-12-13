@@ -389,7 +389,7 @@ func action(a: Dictionary) -> Dictionary:
 func _sync_agents() -> void:
 	var t: TerritoryLogic = _terr()
 	var want: Dictionary = {}
-	var evening: bool = t.life != null and t.life.evening()  # 모닥불 시간 (C-031): 일 끝 → 우물 앞
+	var evening: bool = t.life != null and t.life.evening()  # 광장 축제 중 (C-068): 모인 사람은 광장에 (일 안 함)
 	for p in t.book.people:
 		if evening or not t.book.works_in(p, "day") or not p.get("on_shift", true):
 			continue

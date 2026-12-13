@@ -1,6 +1,6 @@
 extends Control
-## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 오늘 밤 갈 지역 · 파티 상태 · 소지품 · 성채 보너스
-## → 「출발」(자동 저장 → 필드) 또는 「쉬기」(밤을 건너뛰고 새벽 설계로, 동료 피로 0).
+## 출발 준비 (screens.md ①, C-068). 영지 성문 확인 창의 「파티 · 지역 바꾸기 ›」로 열림: 오늘 밤 갈 지역 · 파티 상태 · 소지품 · 성채 보너스
+## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 사냥꾼의 밤은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
@@ -12,6 +12,8 @@ var _box: VBoxContainer
 var _prep: Dictionary = {}
 ## 칸이 찼을 때 장착하려고 고른 서랍 칙령 (다음에 누른 장착 칙령과 자리를 바꿈)
 var _swap_pick: String = ""
+## 영지 성문에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
+var _from_territory: bool = false
 
 
 func _ready() -> void:
@@ -19,17 +21,40 @@ func _ready() -> void:
 	if _run == null or not _run.is_field() or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
-	_region = String(_run.departure_region(_run.current_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
+	_from_territory = GameState.prep_from_territory and _run.territory != null
+	GameState.prep_from_territory = false
+	_region = String(_run.departure_region(_night_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
-	GameState.first("first_party")  # 처음 출정 창 (C-061)
+	GameState.first("first_party")  # 처음 출발 준비 화면 (C-061)
 	if not _run.edicts.is_empty() or not _run.edict_set.drawer.is_empty():
 		GameState.first("first_edict")
 
 
-## 출발: 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)
+## 이 화면의 밤 (영지에서 열었으면 나가면 갈 밤)
+func _night_day() -> int:
+	return _run.next_night_day() if _from_territory else _run.current_day()
+
+
+func _party() -> Array[UnitData]:
+	return _run.next_party() if _from_territory else _run.tonight_party()
+
+
+## 출발: (영지에서 열었으면 하루를 닫고) 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)
 func _depart() -> void:
+	if _from_territory:
+		_run.region = _region
+		_run.leave_by_gate()
+		if _run.is_finished():
+			get_tree().change_scene_to_file(MENU_SCENE)
+			return
 	GameState.depart_to_field(_region)
+
+
+## [닫기]: 영지로 그대로 돌아감 (시각 · 축제 그대로)
+func _close() -> void:
+	_run.region = _region
+	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
 ## 사냥꾼의 밤 (C-050): 세바스 한 줄 · 준비 3개 (여러 개 가능)
@@ -62,32 +87,25 @@ func _defend() -> void:
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
-## 쉬기: 밤을 건너뛰고 새벽 영지로 (하루는 지나감)
-func _rest() -> void:
-	_run.rest_night()
-	GameState.field_region_chosen = false
-	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
-
 
 func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
-	_label("%d일 해 질 녘" % _run.current_day(), 24, Color(1.0, 0.75, 0.45))
-	var hunters: bool = _run.hunters_due()
+	_label("%d일 밤 · 출발 준비" % _night_day(), 24, Color(1.0, 0.75, 0.45))
+	var hunters: bool = _run.hunters_due() and not _from_territory
 	if hunters:
 		_hunters_panel()
 	else:
-		_label("해가 지고 있다. 오늘 밤 어디로 갈지, 아니면 관 속에서 쉴지 정하자.", 14, Color(1, 1, 1, 0.7))
+		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
 
 	_label("오늘 밤 갈 곳", 18, Color.WHITE)
 	var regions := HFlowContainer.new()
-	for r in _run.regions():
+	for r in _run.regions(_night_day()):
 		var button := Button.new()
 		button.toggle_mode = true
 		button.button_pressed = r.id == _region
 		button.disabled = not r.open
-		button.text = r.name if r.open else "%s (%s)" % [r.name, "%d일부터" % r.unlock_day if _run.current_day() < r.unlock_day else "아직 지도 없음"]
+		button.text = r.name if r.open else "%s (%s)" % [r.name, "%d일부터" % r.unlock_day if _night_day() < r.unlock_day else "아직 지도 없음"]
 		button.custom_minimum_size = Vector2(150, 36)
 		button.pressed.connect(func() -> void:
 			_region = r.id
@@ -95,7 +113,7 @@ func _refresh() -> void:
 		regions.add_child(button)
 	_box.add_child(regions)
 
-	var party: Array[UnitData] = _run.tonight_party()
+	var party: Array[UnitData] = _party()
 	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)
 	var tired: PackedStringArray = []
 	for unit_id: String in _run.recruited:
@@ -140,9 +158,12 @@ func _refresh() -> void:
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
-		_label("해 질 녘 식사: 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
-			" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
-			" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
+		if _run.meal_night == _night_day():  # 18:00에 이미 먹음 (C-068)
+			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
+		else:
+			_label("영주 식사 (18:00): 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
+				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
+				" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
 
 	var items: PackedStringArray = []
 	for item_id: String in _run.inventory:
@@ -176,17 +197,20 @@ func _refresh() -> void:
 		_box.add_child(buttons)
 		return
 	var go := Button.new()
-	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _run.current_day()
+	go.name = "Depart"
+	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _night_day()
 	go.custom_minimum_size = Vector2(240, 48)
 	go.disabled = _region == ""
 	go.pressed.connect(_depart)
 	buttons.add_child(go)
-	var rest := Button.new()
-	rest.text = "쉬기 — 밤을 건너뜀"
-	rest.tooltip_text = "동료 피로 0, 부상 회복. 하루는 지나가고 귀환 보상은 없어요 (day-cycle.md)"
-	rest.custom_minimum_size = Vector2(200, 48)
-	rest.pressed.connect(_rest)
-	buttons.add_child(rest)
+	if _from_territory:
+		var close := Button.new()
+		close.name = "Close"
+		close.text = "닫기"
+		close.tooltip_text = "영지로 돌아감 (시각 그대로). 성문을 다시 누르면 출발"
+		close.custom_minimum_size = Vector2(160, 48)
+		close.pressed.connect(_close)
+		buttons.add_child(close)
 	_box.add_child(buttons)
 
 

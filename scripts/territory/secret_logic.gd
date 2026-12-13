@@ -116,7 +116,7 @@ func near_castle_count() -> int:
 	return n
 
 
-## 지금 의심 단계의 소문 한 줄 (모닥불 대화, C-031). 없으면 ""
+## 지금 의심 단계의 소문 한 줄 (광장 축제 대화, C-068). 없으면 ""
 func rumor_line() -> String:
 	var lines: PackedStringArray = table.rumors[stage()] if stage() < table.rumors.size() else PackedStringArray()
 	return lines[_terr().rng.randi_range(0, lines.size() - 1)] if not lines.is_empty() else ""

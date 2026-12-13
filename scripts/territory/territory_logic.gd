@@ -104,7 +104,7 @@ var food: int:
 var kitchen: Kitchen
 ## 7일 제국 감찰 (C-030): 장부 · 길 · 밤 · 등급 · 취향
 var audit: AuditLogic
-## 빈 시간 채우기 (C-031): 모닥불 · ♥? · 바람 · 눈빛 · 일기 · 서재
+## 빈 시간 채우기 (C-031): 광장 축제 (C-068) · ♥? · 바람 · 눈빛 · 일기 · 서재
 var life: VillageLife
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
@@ -127,9 +127,10 @@ var speed_hint_done: bool = false
 var guide_on: bool = false
 ## 영주가 해 질 녘 식사를 연속으로 굶은 날 (C-032) · 오늘의 「참지 못한 밤」 {day, person, choice: "" · "resist" · "bite"}
 var lord_hunger_days: int = 0
-## 어제 하루 끝의 포만 평균 (면접 +1, C-033) · 모닥불을 피운 밤의 날 (C-034가 켬)
+## 어제 하루 끝의 포만 평균 (면접 +1, C-033)
 var yesterday_satiety: int = 0
-var bonfire_night_day: int = -1
+## 18:00 해 질 녘 순서를 치른 날 (C-068: 영주 식사 · 정해진 일 · 광장 축제 · 성문 열림). 하루에 한 번
+var dusk_day: int = -1
 var hunger_event: Dictionary = {}
 var guide_done: Array[String] = []
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
@@ -1340,9 +1341,23 @@ func remove_road(cell: Vector2i) -> bool:
 	return removed
 
 
-## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00)
+## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00).
+## 광장 축제를 연 날 (C-068)은 18:00에 일이 끝남 (모두 광장 → 22:00 취침)
 func work_end() -> int:
+	if life != null and life.festival_today():
+		return mini(work_hours * 60, rules.dusk_minute)
 	return work_hours * 60
+
+
+## 그날 잠드는 시각 (06:00부터 분): 근무 끝, 광장 축제 날은 22:00 (C-068)
+func sleep_minute() -> int:
+	if life != null and life.festival_today():
+		return life.festival_end_minute()
+	return work_hours * 60
+
+
+## 하루의 끝 (06:00부터 분): 다음 날 06:00 = 1440 (C-068: 영주가 나가지 않으면 영지 시계가 새벽까지 흐름)
+const NIGHT_END: int = 1440
 
 
 ## 근무 시간 바꾸기 (C-039, 오늘부터 바로): 2~20시간, 이미 지난 시각보다 짧게는 못 줄임. 바뀌었으면 true
@@ -1422,12 +1437,12 @@ func _edicts_new_day(report: Array[String]) -> void:
 
 
 func advance_day() -> Array[String]:
-	life.ask_bonfire = false  # 물어볼 사람이 없으면 지난번 선택대로 (C-034 ①)
-	work_until(maxi(minute, work_end()))
+	dusk_day = day  # 해 질 녘 순서를 안 치렀으면 (영주 없음 · 테스트) 그냥 지나감
+	work_until(maxi(minute, sleep_minute()))  # 남은 근무 · 광장 축제 (22:00 해산)까지 빨리 감기 (C-068)
 	_close_roof_wish()
 	yesterday_satiety = book.average_satiety()
 	_close_life()
-	bed_minute = minute
+	bed_minute = sleep_minute()
 	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
 	report.append_array(castle.take_lines())  # 낮 도중 새벽 창(알현·감옥·장터)에서 생긴 문장
@@ -1558,14 +1573,14 @@ func work_hour() -> Array[String]:
 	return morning
 
 
-## 영지민 시계를 m분(06:00부터, 근무가 끝나는 시각까지)까지 1분씩 돌림. 한 시간이 찰 때마다 시간 일 (징세소·피로도). 생긴 문장
+## 영지민 시계를 m분(06:00부터)까지 1분씩 돌림. 근무가 끝나는 시각까지는 일 (한 시간이 찰 때마다 징세소·피로도),
+## 그 뒤 다음 날 06:00까지는 저녁 · 밤 (C-068: 영지민은 잠, 광장 축제 · 고백만). 생긴 문장
 func work_until(m: int) -> Array[String]:
 	var lines: Array[String] = []
 	if not day_started and hour == 0 and minute == 0:
 		lines.append_array(start_day())
+	var want: int = mini(m, NIGHT_END)
 	m = mini(m, work_end())
-	if life.waiting_answer():  # 18:00 세바스 「오늘 밤 모닥불을 피울까요?」를 기다리는 동안은 18:00에서 멈춤 (C-034 ①)
-		m = mini(m, rules.bonfire_minute)
 	while minute < m:
 		logistics.tick()
 		minute += 1
@@ -1584,10 +1599,27 @@ func work_until(m: int) -> Array[String]:
 			_first_day_scenes(lines)
 			_hunger_check(lines)
 			var life_lines: Array[String] = []
-			life.tick(life_lines)  # 모닥불 · ♥? · 바람 (C-031)
+			life.tick(life_lines)  # 광장 축제 · 고백 · 바람 (C-031 · C-068)
 			lines.append_array(life_lines)
 			_day_report.append_array(life_lines)
 		_battle_tick(lines)
+	if want > minute and minute >= work_end():
+		lines.append_array(_evening_until(want))
+	return lines
+
+
+## 근무가 끝난 뒤 ~ 다음 날 06:00 (C-068): 영지민은 집에서 잠 (광장 축제 날은 22:00까지 광장). 10분마다 축제 · 고백만
+func _evening_until(m: int) -> Array[String]:
+	var lines: Array[String] = []
+	if not logistics.agents.is_empty():
+		logistics.end_day()  # 일하던 사람은 집으로
+	while minute < m:
+		minute += 1
+		if minute % 10 == 0:
+			var life_lines: Array[String] = []
+			life.tick(life_lines)
+			lines.append_array(life_lines)
+			_day_report.append_array(life_lines)
 	return lines
 
 
@@ -1744,7 +1776,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1856,7 +1888,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.audit.load_dict(d.get("audit", {}))
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
 	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
-	t.bonfire_night_day = int(d.get("bonfire_night_day", -1))
+	t.dusk_day = int(d.get("dusk_day", -1))
 	var he: Dictionary = d.get("hunger_event", {})
 	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
 	if d.has("life"):
@@ -2775,15 +2807,15 @@ func _first_day_scenes(lines: Array[String]) -> void:
 		lines.append("성문에 늦게 도착한 지원자가 한 명 있습니다.")
 
 
-## 하루 끝 (C-034): 못 들어준 바람은 그냥 사라짐 (불이익 없음) · 영주가 없던 모닥불 밤의 ♥?는 아침 보고에 몰아서 · 영주의 일기
+## 하루 끝 (C-034): 못 들어준 바람은 그냥 사라짐 (불이익 없음) · 영주가 없던 광장 축제의 고백은 아침 보고에 몰아서 (C-068) · 영주의 일기
 func _close_life() -> void:
 	if not life.wish.is_empty():
 		var p: Dictionary = book.by_id(int(life.wish.person))
 		if not p.is_empty():
 			book.add_log(p, "바람을 말했지만 오늘은 아무 일도 없었다.")
 		life.wish = {}
-	if life.bonfire_lit_day == day and life.crushes_tonight > 0:
-		_day_report.append("밤사이 모닥불 가에서 ♥? %d쌍 — 같은 집에 넣으면 짝이 됩니다." % life.crushes_tonight)
+	if life.festival_today() and not life.confess_seen:  # 영주가 없던 광장 축제 (C-068): 아침 보고에 한 줄
+		_day_report.append("어젯밤 광장 축제 · 고백 %d쌍 — 「같은 방」 바람을 들어주면 짝이 됩니다." % life.confessed.size())
 	life.write_diary()
 	if not secret.inspection.is_empty():
 		life.unlock_pages("review")

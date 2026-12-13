@@ -104,6 +104,8 @@ var _blink: float = 0.0
 var crest: Button
 ## 다음 일까지 넘기기 (C-031)
 var skip_button: Button
+## [새벽까지 ▶▶] (C-068): 18:00 ~ 06:00 영지에 있는 동안
+var dawn_button: Button
 
 
 func _init(p_scene: Node) -> void:
@@ -213,6 +215,14 @@ func build_top(parent: Container) -> void:
 	skip_button.visible = false
 	skip_button.pressed.connect(func() -> void: scene.start_skip())
 	line1.add_child(skip_button)
+	dawn_button = Button.new()
+	dawn_button.name = "DawnSkip"
+	dawn_button.text = "새벽까지 ▶▶"
+	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복, C-068)"
+	dawn_button.focus_mode = Control.FOCUS_NONE
+	dawn_button.visible = false
+	dawn_button.pressed.connect(func() -> void: scene.ask_skip_to_dawn())
+	line1.add_child(dawn_button)
 	var menu_small := _icon_button("menu-2", "메뉴: 설정 · 저장 · 나가기 (C-028)")
 	menu_small.name = "MenuButton"
 	menu_small.pressed.connect(func() -> void: toggle_popup("menu", menu_small, false, _menu_popup))
@@ -535,6 +545,9 @@ func _refresh_time() -> void:
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	skip_button.visible = scene.can_skip() or scene._skipping
 	skip_button.text = "▶▶▶ 넘기는 중" if scene._skipping else "▶▶▶"
+	dawn_button.visible = scene.can_skip_to_dawn()
+	dawn_button.disabled = scene._to_dawn
+	dawn_button.text = "새벽으로 넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
 	var mana: Button = _overlay_buttons.mana
 	mana.disabled = _t.stage < 2
 	for id: String in _overlay_buttons:
@@ -573,15 +586,22 @@ func _refresh_tools() -> void:
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
-	# 사냥 나가는 날은 18:00 (영주의 낮 끝), 첫 사냥 전 날은 근무가 끝나 잠드는 시각 (C-039)
-	var end: int = int(scene.bed_minute()) if scene._run.manual_bedtime() else DAY_END
+	# 18:00 전은 해 질 녘까지, 18:00 뒤는 새벽까지 (C-068). 사냥 없는 날은 근무가 끝나 잠드는 시각 (C-039)
+	var end: int = DAY_END
+	var end_name: String = "해 질 녘"
+	if scene._run.manual_bedtime():
+		end = int(scene.bed_minute())
+		end_name = "근무 끝"
+	elif _t.dusk_day == _t.day:
+		end = DAY_START + TerritoryLogic.NIGHT_END
+		end_name = "새벽"
 	var left: int = maxi(end - minute, 0)
 	_dial.minute = scene._minute
 	_dial.work_end = scene.bed_minute()
 	_dial.late = left <= 120 and not scene._day_done
 	_dial.queue_redraw()
 	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d
-근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, "근무 끝" if end != DAY_END else "해 질 녘", left / 60, left % 60,
+근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, end_name, left / 60, left % 60,
 		(6 + _t.work_hours) % 24, _t.work_hours]
 	_hours_label.text = "%d h" % _t.work_hours
 	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)

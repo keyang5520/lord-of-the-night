@@ -111,7 +111,15 @@ func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_mo
 			"new":
 				start_clock += rules.new_moon_cut_minutes
 	var dawn: int = (rules.night_start + rules.night_length) % (24 * 60)
+	if p_start_clock >= 0:  # 성문으로 나간 시각부터 (C-068): 보름 · 그믐은 새벽 쪽 끝을 늘리고 줄임
+		match moon:
+			"full":
+				dawn += rules.full_moon_extra_minutes
+			"new":
+				dawn -= rules.new_moon_cut_minutes
 	night_length = posmod(dawn - start_clock, 24 * 60)
+	if p_start_clock >= 0:
+		night_length = maxi(night_length, rules.min_night_minutes)
 	site = map.site_by_role("castle").get("id", "castle")
 	bat_left = rules.bat_uses
 	dark_left = rules.dark_uses

@@ -56,7 +56,8 @@ var _speed: int = 1
 var _speed_used: bool = false
 ## 하늘빛 (낮 → 해 질 녘 → 밤): 지도 층에만 입히는 색. 시계 따라 목표 색이 바뀌고, 화면 색은 천천히 따라감
 const DAYLIGHT: Array = [[360, Color(0.72, 0.76, 0.95)], [450, Color.WHITE], [960, Color.WHITE], [1020, Color(1.0, 0.9, 0.76)],
-	[1080, Color(0.92, 0.66, 0.58)], [1140, Color(0.5, 0.5, 0.74)], [1260, Color(0.32, 0.34, 0.58)], [1560, Color(0.3, 0.32, 0.56)]]
+	[1080, Color(0.92, 0.66, 0.58)], [1140, Color(0.5, 0.5, 0.74)], [1260, Color(0.32, 0.34, 0.58)], [1560, Color(0.3, 0.32, 0.56)],
+	[1710, Color(0.32, 0.34, 0.58)], [1800, Color(0.72, 0.76, 0.95)]]
 ## 하루가 끝난 뒤 (18:00 보고) 이어서 어두워지는 시각: 19:00 땅거미까지 실제 초당 이만큼 (분)
 const DUSK_AFTER_DAY: int = 1140
 const DUSK_MINUTES_PER_SEC: float = 12.0
@@ -91,9 +92,16 @@ var _roof_shown: int = 0
 var _events: Array[String] = []
 ## 지도 오버레이: range · mood · lodging · mana → 켜짐
 var _overlays: Dictionary = {}
-## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (보고 다음 바로 사냥 맵)
+## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (18:00 순서 다음 바로 사냥 맵, C-068)
 var _portal_box: PanelContainer
 var _portal_after_report: bool = false
+## C-068: 새벽까지 빨리 감는 중 · 광장 축제 연출 (떠 있는 동안 시계 멈춤) · 22:00 「쉬시겠습니까?」 안내를 봤나
+var _to_dawn: bool = false
+## 영지를 떠나는 중 (다음 프레임에 화면이 바뀜): 그동안 시계 · 저녁 순서를 멈춤
+var _leaving: bool = false
+var _fx: FestivalFx
+## 새벽까지 넘길 때 배속 (게임 분 / 실제 초 · 배속 1 기준)
+const DAWN_SKIP_SPEED: float = 120.0
 var _prompt: Label
 var _report_box: VBoxContainer
 ## 오른쪽 위: 세바스의 할 일 (0~4일) + 집사 지침 (day-play.md 9-2, day-events.md 1장)
@@ -225,7 +233,8 @@ func _update_chatter(delta: float) -> void:
 	for b in _bubbles:
 		b.left -= delta
 	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and not _t.book.by_id(int(b.pid)).is_empty())
-	var running: bool = chatter_on and not _day_done and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not _portal_box.visible and not _guide.holds_clock()
+	var asleep: bool = _t.minute >= _t.work_end() and not _t.life.evening()  # 근무가 끝나 모두 잠 (C-068)
+	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _portal_box.visible and not _guide.holds_clock()
 	if not running:
 		return
 	_chatter_wait -= delta
@@ -244,12 +253,12 @@ func _process(delta: float) -> void:
 		return
 	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
-	_t.life.ask_bonfire = true  # 18:00에 매일 직접 물어봄 (C-064: 나가든 안 나가든)
+
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _portal_box.visible and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
-	if not _day_done and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
-		_minute += delta * _speed * (_t.rules.skip_speed if _skipping else 1.0)
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
 		_run_hours()
 		_check_skip()
 		_first_day_moments()
@@ -264,9 +273,8 @@ func _process(delta: float) -> void:
 			if _minute >= bed_minute():
 				_minute = bed_minute()
 				_go_to_bed()
-		elif _minute >= TerritoryHud.DAY_END:
-			_minute = TerritoryHud.DAY_END
-			_start_day()
+		else:
+			_evening()
 	_update_daylight(delta)
 	_update_chatter(delta)
 	_hud.tick(delta)
@@ -303,7 +311,7 @@ func start_skip() -> void:
 	_skip_events = _events.size()
 
 
-## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 모닥불 …) · 급한 일 · 지을 수 있게 됨 · 창
+## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 광장 축제 …) · 급한 일 · 지을 수 있게 됨 · 창
 func _check_skip() -> void:
 	if not _skipping:
 		return
@@ -328,11 +336,7 @@ func _first_day_moments() -> void:
 		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
 		_first_ui.show_grade()
 		return
-	if _t.life.waiting_answer() and _t.minute >= _t.rules.bonfire_minute and not _report_box.visible:  # 18:00 오늘 밤 모닥불? (C-034 ①)
-		_minute = TerritoryHud.DAY_START + _t.rules.bonfire_minute
-		_skipping = false
-		_first_ui.show_bonfire()
-		return
+
 	if _t.hunger_pending() and not _report_box.visible:  # 참지 못한 밤 (C-032)
 		_first_ui.show_hunger()
 		return
@@ -487,7 +491,10 @@ func change_work_hours(step: int) -> void:
 ## 첫 사냥 전 날은 근무가 끝날 때까지 그대로 돌림 (자는 순간이 그날 끝, C-039).
 ## 완공·꽉 참 같은 일이 생기거나 한 시간이 지나면 화면 전체를, 아니면 자원 바·지도만 다시 그림
 func _run_hours() -> void:
-	var cap: int = _t.work_end() if _run.manual_bedtime() else TerritoryLogic.HOURS * 60 - 1
+	var cap: int = _t.work_end() if _run.manual_bedtime() else TerritoryLogic.NIGHT_END
+	if not _run.manual_bedtime() and _t.dusk_day != _t.day:  # 18:00 순서 전에는 18:00에서 멈춤 (C-068)
+		cap = mini(cap, _t.rules.dusk_minute)
+		_minute = minf(_minute, TerritoryHud.DAY_START + cap + 0.999)
 	var elapsed: int = mini(int(_minute - TerritoryHud.DAY_START), cap)
 	if _t.minute >= elapsed:
 		return
@@ -807,22 +814,26 @@ func _go_to_bed() -> void:
 	_start_day()
 
 
-## 하루 끝 → 하루 한 번 일 + 집사 보고. 사냥 나가는 날은 18:00 (영지민 22:00까지 일은 빨리 감기), 첫 사냥 전 날은 근무가 끝난 시각.
-## 포탈 「예」면 남은 시간을 여기서 한꺼번에 (빨리 감기)
-func _start_day() -> void:
-	if _t.life.waiting_answer():  # C-064: 18:00 ① 모닥불 → ② 감찰 · 해 질 녘 보고
-		_first_ui.show_bonfire(_start_day)
-		return
-	if _t.audit.due():  # 7일 18:00 감찰관 오토 (C-030): 장부 · 길 → 밤 선택 뒤 하루 보고
-		_first_ui.show_audit(_start_day)
-		return
+## 하루를 닫음 (C-068): 남은 근무 · 광장 축제를 빨리 감고 집사 보고 (run_day). 성문 출발 · 새벽 · 조용한 날 취침 때
+func _close_day() -> Array[String]:
 	_day_done = true
-	if not _run.manual_bedtime():
-		_minute = TerritoryHud.DAY_END
+	_to_dawn = false
+	_skipping = false
 	_hud.close_popup()
 	_set_mode(Mode.SELECT)
-	_log("세바스의 하루 보고" if _run.manual_bedtime() else "해가 진다. 세바스의 하루 보고")
-	var report: Array[String] = _run.run_day()
+	return _run.run_day()
+
+
+## 조용한 날 취침 (C-039) · 감찰관이 묵는 밤 · 화면 테스트: 하루 닫기 → 보고 (창은 show_day_report일 때만) → 버튼 (잠들기 / 영주 집에서 / 사냥 맵으로)
+func _start_day() -> void:
+	if _t.audit.due():  # 7일 18:00 감찰관 오토 (C-030)
+		_first_ui.show_audit(_start_day)
+		return
+	if not _run.manual_bedtime() and _t.dusk_day != _t.day:  # 18:00 순서를 건너뛴 채 닫으면 식사만 (C-068)
+		_run.dusk_meal()
+	var stay: bool = _audit_stay()
+	_log("세바스의 하루 보고")
+	var report: Array[String] = _close_day()
 	for child in _report_box.get_children():
 		child.queue_free()
 	var head := Label.new()
@@ -837,15 +848,6 @@ func _start_day() -> void:
 		label.text = "· " + line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
-	var bonuses: Array[String] = []
-	if not _run.is_quiet_day():
-		bonuses = _t.night_bonuses()
-	if not bonuses.is_empty() and show_day_report:
-		var summary := Label.new()
-		summary.text = "오늘 밤 성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id)))
-		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		summary.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
-		_report_box.add_child(summary)
 	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날 (C-037 스위치): 보고 다음 잠들기
 		var guide := Label.new()
 		guide.text = "세바스: 오늘은 여기까지입니다. 이만 영지민들을 재우시지요."
@@ -853,26 +855,17 @@ func _start_day() -> void:
 		guide.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
 		_report_box.add_child(guide)
 	var go := Button.new()
-	var stay: bool = String(_t.audit.result.get("night", "")) in ["dine", "rest"] and int(_t.audit.result.get("day", -1)) == _t.day
 	if stay and RunState.hunt_on:  # 7일 밤: 감찰관 때문에 사냥 안 감 (C-030). C-037: 사냥을 꺼 두면 아래 잠들기로
-		go.text = "오늘 밤은 영주 집에서 보낸다 ▶ (%d일 새벽)" % (_t.day + 1)
-		go.pressed.connect(func() -> void:
-			_run.leave_territory()
-			_run.rest_night()
-			GameState.save_run()
-			get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+		go.text = "오늘 밤은 영주 집에서 보낸다 ▶ (%d일 새벽)" % _t.day
+		go.pressed.connect(_rest_at_home)
 	elif _run.is_quiet_day():  # 사냥 없는 날: 잠들기 → 다음 날 새벽 (C-020)
 		go.text = "잠들기 ▶ (%d일 새벽)" % (_run.territory_day() + 1)
 		go.pressed.connect(_sleep_quiet)
-	elif _portal_after_report:  # 포탈 「예」로 빨리 감았으면 보고 다음 바로 사냥 맵 (screens.md ⑱)
+	else:
 		go.text = "사냥 맵으로 ▶ (%s · %d일 밤)" % [String(_run.departure_region(_run.next_night_day()).get("name", "?")), _run.next_night_day()]
 		go.pressed.connect(_portal_go)
-	else:
-		go.text = "해 질 녘 준비 ▶ (%d일 밤)" % _run.next_night_day()
-		go.pressed.connect(_depart)
 	_report_box.add_child(go)
-
-	if not show_day_report:  # 창 없이 넘어감: 버튼이 하던 일을 바로 (C-064: 1일부터 18:00 → 해 질 녘 준비)
+	if not show_day_report:  # 창 없이 넘어감: 버튼이 하던 일을 바로
 		for child in _report_box.get_children():
 			if child is Label and child != head:
 				_log((child as Label).text)
@@ -880,6 +873,260 @@ func _start_day() -> void:
 		return
 	_report_box.visible = true
 	_refresh()
+
+
+## 오늘 밤 감찰관이 영주 집에 묵나 (C-030: 저녁 식사 · 사냥을 쉼)
+func _audit_stay() -> bool:
+	return String(_t.audit.result.get("night", "")) in ["dine", "rest"] and int(_t.audit.result.get("day", -1)) == _t.day
+
+
+# ── 18:00 · 저녁 · 밤 (C-068) ─────────────────────────
+
+## 창 · 연출이 떠 있나 (그동안 18:00 순서 · 새벽을 미룸)
+func _window_open() -> bool:
+	return _report_box.visible or _portal_box.visible or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_cutscene) or _guide.holds_clock()
+
+
+## 저녁 · 밤에 매 프레임: 18:00 순서 → 20:00 고백 컷인 → 22:00 「쉬시겠습니까?」 안내 → 06:00 쉰 밤
+func _evening() -> void:
+	if _day_done or _leaving or _window_open():
+		return
+	if _t.dusk_day != _t.day:
+		if _t.minute >= _t.rules.dusk_minute:
+			_dusk()
+		return
+	if _t.life.festival_today() and not _t.life.confess_seen and _t.minute >= (_t.rules.confession_hour - 6) * 60:
+		_t.life.confess_seen = true
+		_play_confessions(_t.life.confessed.duplicate(), 0)
+		return
+	if _t.minute >= TerritoryLogic.NIGHT_END:
+		_leaving = true
+		_rest_at_home.call_deferred()
+		return
+	if _t.minute >= _t.life.festival_end_minute() and not _to_dawn and gate_lit():
+		guide_first("first_night_skip", "DawnSkip")
+
+
+## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 성문이 열림
+func _dusk() -> void:
+	_t.dusk_day = _t.day
+	_skipping = false
+	_run.dusk_meal()
+	var meal: Dictionary = _run.last_meal
+	if not meal.is_empty() and not bool(meal.get("lord_fed", true)):
+		_log("18:00 세바스: 아가씨, 오늘 밤 드실 피가 모자랍니다. (굶주림)")
+	elif not meal.is_empty():
+		_log("18:00 영주 식사: 피 %d (남은 피 %d)" % [int(meal.get("eaten", 0)), _t.blood])
+	_refresh()
+	if RunState.hunt_on and not _run.is_quiet_day() and _run.hunters_due():  # 사냥꾼의 밤 (C-050): 출발 준비 화면이 저절로
+		_portal_after_report = false
+		_run.hold_hunters()
+		_leaving = true
+		_leave_by_gate.call_deferred(true)
+		return
+	if _t.audit.due():  # 7일 제국 감찰 (C-030)
+		_first_ui.show_audit(_after_audit)
+		return
+	_dusk_festival()
+
+
+## 감찰 뒤: 감찰관이 묵으면 그 밤은 새벽까지 넘김 (사냥 없음), 몰래 사냥이면 성문
+func _after_audit() -> void:
+	_report_box.visible = false
+	if _audit_stay():
+		_portal_after_report = false
+		_log("세바스: 오늘 밤은 손님방에 감찰관이 묵습니다. 관 속에서 얌전히 계시지요. (새벽까지 넘깁니다)")
+		_start_dawn_skip()
+		return
+	_open_gate()
+
+
+## ③ 광장 축제 굴리기 → 오픈 연출 → (처음이면 세바스 안내) → 질문
+func _dusk_festival() -> void:
+	if not _t.life.roll_festival():
+		_open_gate()
+		return
+	var table: FestivalTable = _t.life.festival_table()
+	var plaza: Dictionary = _plaza()
+	if not plaza.is_empty():
+		_grid.focus_cell(_t.center_of(plaza))
+	var short: bool = _t.life.festival_count > 0
+	_play_fx(func(fx: FestivalFx) -> void:
+		fx.play_open(_plaza_screen(), table.lanterns, table.fireworks, table.open_short_seconds if short else table.open_seconds, short),
+		func() -> void: GameState.first("first_festival", null, _ask_festival))
+
+
+## 축제 질문 (세바스 대화창): [열어 준다] / [오늘은 안 된다]
+func _ask_festival() -> void:
+	var table: FestivalTable = _t.life.festival_table()
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_talk = SebasDialog.new()
+	var lines: Array[String] = [table.question]
+	_talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다", "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
+	_talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		_talk = null
+		if choice == "FestivalYes":
+			_log("세바스: " + table.yes_line)
+			_log(_t.life.open_festival())
+			_refresh()
+			_open_gate()
+		else:
+			_log("세바스: " + table.no_line)
+			_play_fx(func(fx: FestivalFx) -> void: fx.play_fall(_plaza_screen(), table.lanterns), _open_gate))
+	layer.add_child(_talk)
+
+
+## 20:00 고백 컷인 (영주가 영지에 있을 때): 쌍마다 하나씩, 두 번째부터 짧게
+func _play_confessions(pairs: Array, i: int) -> void:
+	if i >= pairs.size():
+		return
+	var table: FestivalTable = _t.life.festival_table()
+	var a: Dictionary = _t.book.by_id(int(pairs[i][0]))
+	var b: Dictionary = _t.book.by_id(int(pairs[i][1]))
+	if a.is_empty() or b.is_empty():
+		_play_confessions(pairs, i + 1)
+		return
+	var said: Array = ["저… 할 말이 있어요.", "…저도요."]
+	if not table.confess_lines.is_empty():
+		said = table.confess_lines[_chatter_rng.randi_range(0, table.confess_lines.size() - 1)]
+	var short: bool = i > 0
+	_play_fx(func(fx: FestivalFx) -> void:
+		fx.play_confess({"name": a.name, "gender": a.gender, "line": said[0]}, {"name": b.name, "gender": b.gender, "line": said[1]},
+			table.confess_short_seconds if short else table.confess_seconds, short),
+		_play_confessions.bind(pairs, i + 1))
+
+
+## 연출 하나를 띄움 (CanvasLayer 위, 끝나면 then)
+func _play_fx(start: Callable, then: Callable) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	add_child(layer)
+	_fx = FestivalFx.new()
+	layer.add_child(_fx)
+	start.call(_fx)
+	_fx.finished.connect(func() -> void:
+		layer.queue_free.call_deferred()
+		_fx = null
+		if then.is_valid():
+			then.call())
+
+
+## 광장 (완공된 첫 채, 없으면 {})
+func _plaza() -> Dictionary:
+	for b in _t.buildings:
+		if b.id == "plaza" and b.days_left == 0:
+			return b
+	return {}
+
+
+## 광장 가운데의 화면 좌표 (없으면 영주 집)
+func _plaza_screen() -> Vector2:
+	var plaza: Dictionary = _plaza()
+	var at: Vector2 = _t.center_of(plaza) if not plaza.is_empty() else _t.castle_center()
+	return _grid.global_position + _grid.cell_to_screen(at)
+
+
+## ④ 성문이 보라빛으로 열림 (창 없음). 낮에 성문 「예」로 빨리 감았으면 바로 출발
+func _open_gate() -> void:
+	_log("해가 졌습니다. 성문이 열렸습니다.")
+	_refresh()
+	if _portal_after_report:
+		_portal_after_report = false
+		_leaving = true
+		_portal_go.call_deferred()
+
+
+## 성문이 보라빛인가 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날
+func gate_lit() -> bool:
+	return RunState.hunt_on and not _run.is_quiet_day() and not _day_done and _t.dusk_day == _t.day and _t.minute < _t.rules.gate_close_minute and not _audit_stay()
+
+
+## [새벽까지 ▶▶]를 보일까 (18:00 ~ 06:00, 영지에 남아 있는 동안)
+func can_skip_to_dawn() -> bool:
+	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day
+
+
+## [새벽까지 ▶▶] 확인 창
+func ask_skip_to_dawn() -> void:
+	if not can_skip_to_dawn() or _to_dawn:
+		return
+	_hud.close_popup()
+	_modal_kind = "dawn"
+	for child in _portal_box.get_children():
+		_portal_box.remove_child(child)
+		child.queue_free()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_portal_box.add_child(box)
+	var title := Label.new()
+	title.text = "새벽까지 넘길까요? 오늘 밤은 나가지 않습니다."
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 18)
+	box.add_child(title)
+	var note := Label.new()
+	note.text = "쉰 밤: 동료 피로 0 · 부상 회복. 귀환 보상은 없습니다."
+	note.add_theme_font_size_override("font_size", 12)
+	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	box.add_child(note)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 24)
+	box.add_child(buttons)
+	var yes: Button = _portal_button("예", func() -> void:
+		_portal_box.visible = false
+		_start_dawn_skip())
+	yes.name = "DawnYes"
+	buttons.add_child(yes)
+	buttons.add_child(_portal_button("아니오", func() -> void: _portal_box.visible = false))
+	_portal_box.visible = true
+
+
+## 새벽까지 빨리 감기 (밤 근무 산출은 새벽 정산 그대로). 20:00 고백 컷인이 있으면 한 번 멈춰 보여 줌
+func _start_dawn_skip() -> void:
+	_to_dawn = true
+	_skipping = false
+	if _speed == 0:
+		_set_speed(1)
+	_log("새벽까지 넘깁니다 ▶▶")
+	_refresh()
+
+
+## 06:00 (나가지 않음) · 감찰관이 묵는 밤: 쉰 밤 → 새벽 영지 (C-068)
+func _rest_at_home() -> void:
+	if not _day_done:
+		for line in _close_day():
+			_log(line)
+	_run.leave_territory()
+	if _run.is_finished():
+		get_tree().change_scene_to_file(MENU_SCENE)
+		return
+	_run.rest_night()
+	GameState.field_region_chosen = false
+	GameState.save_run()
+	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
+
+
+## 성문으로 나감 (C-068): 하루를 닫고 (나간 시각 기억) → 밤 지도. to_prep · 갈 곳 없음 · 사냥꾼의 밤이면 출발 준비 화면
+func _leave_by_gate(to_prep: bool = false) -> void:
+	if not _day_done:
+		_day_done = true
+		_to_dawn = false
+		_hud.close_popup()
+		_run.leave_by_gate()
+	else:
+		_run.leave_territory()
+	if _run.is_finished():
+		get_tree().change_scene_to_file(MENU_SCENE)
+		return
+	var region: Dictionary = _run.departure_region(_run.current_day())
+	if to_prep or region.is_empty() or _run.hunters_due():
+		GameState.prep_from_territory = false
+		get_tree().change_scene_to_file(GameState.DUSK_SCENE)
+		return
+	GameState.depart_to_field(region.id)
 
 
 ## 새 게임 오프닝 컷씬 (act1-tutorial.md 0장, 2026-12-08): 장면 4개 + 자막 → 끝나면 오프닝 창 (감찰 소식 · 안내 받을지).
@@ -936,7 +1183,7 @@ func guide_first(id: String, ring: Variant = null) -> void:
 
 ## 해 질 녘 성문이 보라빛이고 사냥을 나갈 수 있나 (처음 안내 first_departure, C-061)
 func portal_open() -> bool:
-	return _day_done and RunState.hunt_on and not (_run.prologue and _run.is_quiet_day()) and not _report_box.visible and not _portal_box.visible
+	return gate_lit() and not _report_box.visible and not _portal_box.visible
 
 
 ## 성문 (포탈)의 화면 사각형
@@ -947,8 +1194,19 @@ func portal_rect() -> Rect2:
 	return Rect2(a, Vector2.ZERO).expand(b)
 
 
+## 남은 밤 (분): 지금 ~ 06:00 (보름 +2 · 그믐 −2시간은 새벽 쪽 끝, C-068)
+func night_left() -> int:
+	var rules: FieldRules = load("res://data/field/rules.tres")
+	var left: int = TerritoryLogic.NIGHT_END - maxi(_t.minute, _t.rules.dusk_minute)
+	match _run.moon_phase(_run.next_night_day()):
+		"full":
+			left += rules.full_moon_extra_minutes
+		"new":
+			left -= rules.new_moon_cut_minutes
+	return maxi(left, rules.min_night_minutes)
 
-## 포탈 확인 창: 해 질 녘 "이동하시겠습니까?" / 낮 "아직 해가 떠 있습니다 …" / 0일은 잠김 (세바스 한 줄)
+
+## 성문 확인 창 (screens.md ⑱, C-068): 낮 「아직 해가 떠 있습니다…」 / 18:00 ~ 04:00 「사냥 맵으로…」 / 04:00 ~ 06:00 「오늘 밤은 늦었습니다」
 func _show_portal() -> void:
 	_hud.close_popup()
 	_modal_kind = "portal"
@@ -965,53 +1223,59 @@ func _show_portal() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 24)
-	title.text = "사냥 맵으로 이동하시겠습니까?" if _day_done else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
-	# 밤 사냥을 꺼 둔 날 (C-037): 꺼진 돌문
-	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037). C-064: 1일부터 매일 18:00에 열림
-		title.text = "꺼진 돌문입니다."
-		var locked := Label.new()
-		locked.text = "세바스: 밤 사냥 문은 아직 닫혀 있습니다."
-		locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
-		box.add_child(locked)
+	var evening: bool = _t.dusk_day == _t.day
+	var closed: String = ""
+	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037)
+		closed = "꺼진 돌문입니다.|세바스: 밤 사냥 문은 아직 닫혀 있습니다."
+	elif evening and _audit_stay():
+		closed = "오늘 밤은 나갈 수 없습니다.|세바스: 손님방에 감찰관이 묵고 있습니다."
+	elif evening and _t.minute >= _t.rules.gate_close_minute:
+		closed = "곧 동이 틉니다. 오늘 밤은 늦었습니다."
+	if closed != "":
+		title.text = closed.get_slice("|", 0)
+		if closed.contains("|"):
+			var locked := Label.new()
+			locked.text = closed.get_slice("|", 1)
+			locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
+			box.add_child(locked)
 		box.add_child(buttons)
 		buttons.add_child(_portal_button("닫기", func() -> void: _portal_box.visible = false))
 		_modal_kind = "modal"
 		_portal_box.visible = true
 		return
-	# 0일 튜토리얼 낮: 할 일이 남았으면 세바스 한 줄 (screens.md ⑱ 0일 줄, R-13). 남은 할 일은 1일로 넘어감
-	if _run.prologue and not _day_done and _t.todos_left() > 0:
-		var sebas := Label.new()
-		sebas.text = "세바스: 할 일이 남았지만, 사냥이 먼저라면 말리지 않겠습니다."
-		sebas.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sebas.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
-		box.add_child(sebas)
+	title.text = "사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
 	var region: Dictionary = _run.departure_region(_run.next_night_day())
 	var names: PackedStringArray = []
 	for unit in _run.next_party():
 		names.append(unit.display_name)
-	var m: int = int(_minute)
+	var m: int = int(_minute) if evening else TerritoryHud.DAY_END
+	var left: int = night_left()
 	var info := Label.new()
-	info.text = "%s · %s · %02d:%02d" % [region.get("name", "갈 수 있는 곳 없음"), " + ".join(names), m / 60, m % 60]
+	info.name = "PortalInfo"
+	info.text = "%s · %s · %02d:%02d · 남은 밤 %d시간%s" % [region.get("name", "갈 수 있는 곳 없음"), " + ".join(names), m / 60 % 24, m % 60,
+		left / 60, " %d분" % (left % 60) if left % 60 != 0 else ""]
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
 	box.add_child(info)
 	box.add_child(buttons)
 	var yes: Button = _portal_button("예", _portal_yes)
+	yes.name = "PortalYes"
 	yes.disabled = region.is_empty()
 	buttons.add_child(yes)
 	buttons.add_child(_portal_button("아니오", func() -> void: _portal_box.visible = false))
 	var link := Button.new()
-	link.text = "파티·지역 바꾸기 ›"
+	link.name = "PortalChange"
+	link.text = "파티 · 지역 바꾸기 ›"
 	link.flat = true
 	link.focus_mode = Control.FOCUS_NONE
 	link.size_flags_horizontal = Control.SIZE_SHRINK_END
 	link.add_theme_font_size_override("font_size", 12)
 	link.add_theme_color_override("font_color", Color(0.75, 0.65, 1.0))
-	link.tooltip_text = "해 질 녘 준비 화면으로 (낮이면 남은 낮을 먼저 빨리 감음)"
+	link.tooltip_text = "출발 준비 화면으로 (지역 · 파티 · 칙령). [닫기]로 영지에 돌아옴"
 	link.pressed.connect(_portal_change)
 	box.add_child(link)
-	GameState.first("first_party", null, func() -> void: _portal_box.visible = true)  # 처음 출정 창 (C-061)
+	_portal_box.visible = true
 
 
 func _portal_button(text: String, on_press: Callable) -> Button:
@@ -1023,38 +1287,42 @@ func _portal_button(text: String, on_press: Callable) -> Button:
 	return button
 
 
-## 「예」: 해 질 녘이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 집사 보고 (보고 버튼이 사냥 맵으로)
+## 「예」: 저녁이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 18:00 순서 (축제 질문이 걸리면 물어봄) → 출발
 func _portal_yes() -> void:
 	_portal_box.visible = false
-	if not _day_done:
+	if _t.dusk_day != _t.day:
 		_portal_after_report = true
-		_log("포탈: 남은 낮을 빨리 감는다")
-		_start_day()
+		_log("성문: 남은 낮을 빨리 감는다")
+		_fast_to_dusk()
 		return
 	_portal_go()
 
 
-## 「파티·지역 바꾸기 ›」: ① 해 질 녘 준비로 (낮이면 먼저 빨리 감기 → 보고 → 해 질 녘 준비 버튼)
+## 남은 낮을 18:00까지 한꺼번에 → 18:00 순서
+func _fast_to_dusk() -> void:
+	_skipping = false
+	_minute = TerritoryHud.DAY_START + _t.rules.dusk_minute
+	_run_hours()
+	if _t.dusk_day != _t.day:
+		_dusk()
+
+
+## 「파티 · 지역 바꾸기 ›」: 출발 준비 화면 (영지는 그대로, [닫기]로 돌아옴. 낮이면 먼저 18:00까지 빨리 감기)
 func _portal_change() -> void:
 	_portal_box.visible = false
-	if not _day_done:
+	if _t.dusk_day != _t.day:
 		_portal_after_report = false
-		_start_day()
-		return
-	_depart()
+		_fast_to_dusk()
+		if _day_done or _t.dusk_day != _t.day or _window_open():
+			return  # 18:00 순서가 창을 띄웠거나 (축제 · 감찰) 영지를 떠났음 → 다시 성문을 누르면 됨
+	GameState.prep_from_territory = true
+	GameState.save_run()
+	get_tree().change_scene_to_file(GameState.DUSK_SCENE)
 
 
-## 해 질 녘 → 자동 저장 → 필드 (지역·파티는 해 질 녘 준비에서 마지막으로 정한 그대로)
+## 성문 출발 → 자동 저장 → 밤 지도 (지역 · 파티는 출발 준비에서 마지막으로 정한 그대로)
 func _portal_go() -> void:
-	_run.leave_territory()
-	if _run.is_finished():
-		get_tree().change_scene_to_file(MENU_SCENE)
-		return
-	var region: Dictionary = _run.departure_region(_run.current_day())
-	if region.is_empty() or _run.hunters_due():  # 갈 곳이 없거나 사냥꾼의 밤이면 (C-050) 해 질 녘 준비에서 고르게
-		get_tree().change_scene_to_file(GameState.DUSK_SCENE)
-		return
-	GameState.depart_to_field(region.id)
+	_leave_by_gate(false)
 
 
 ## 사냥 없는 날의 보고 다음 (C-020): 영지민 밤잠 → 저장 → 다음 날 새벽 영지 (새벽 보고부터)
@@ -1064,13 +1332,9 @@ func _sleep_quiet() -> void:
 	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
-## 집사 보고 다음: 해 질 녘 준비 화면으로 (출발·쉬기·자동 저장은 거기서)
+## 출발 준비 화면으로 (화면 테스트 · 옛 흐름): 영지를 떠나 하루를 닫고
 func _depart() -> void:
-	_run.leave_territory()
-	if _run.is_finished():
-		get_tree().change_scene_to_file(MENU_SCENE)
-		return
-	get_tree().change_scene_to_file(GameState.DUSK_SCENE)
+	_leave_by_gate(true)
 
 
 ## 새벽 보고 (screens.md ⑦): 어젯밤 결과 + 오늘 할 일. 귀환·쉬기 뒤 영지에 처음 들어올 때 한 번
@@ -1187,7 +1451,7 @@ func _close_selection() -> void:
 
 ## 선택 창 높이: 내용만큼, 화면의 70%와 가운데 줄(도구 바 위까지) 중 작은 쪽까지 (넘치면 창 안에서 스크롤)
 func _fit_select_panel() -> void:
-	if _select_scroll == null:
+	if _select_scroll == null or not is_inside_tree():
 		return
 	var h: float = _side.get_combined_minimum_size().y + 4
 	# 남는 높이 = 창 − 위 줄 − 아래 줄 − 여백 − (선택 창 테두리·닫기 줄). 가운데 줄 크기는 이 창 때문에 늘 수 있어서 직접 계산
@@ -3388,7 +3652,7 @@ class GridView extends Control:
 				var x: float = rect.position.x + s * (0.12 + 0.25 * k)
 				draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(0.2, 0.13, 0.08), maxf(s * 0.05, 1.0))
 			draw_rect(Rect2(rect.position + Vector2(0, s * 0.35), Vector2(s, s * 0.1)), Color(0.15, 0.15, 0.17))
-			if scene._day_done:
+			if scene.gate_lit():
 				draw_rect(rect.grow(-s * 0.1), Color(0.7, 0.45, 1.0, 0.35 + 0.25 * sin(Time.get_ticks_msec() / 250.0)))
 			return
 		draw_rect(rect, Color(0.42, 0.42, 0.46))
@@ -3760,8 +4024,8 @@ class GridView extends Control:
 		var portal: Rect2i = t.map.portal_rect()
 		if portal.size != Vector2i.ZERO and not t.map.walled:  # 성벽 지도는 성문이 포탈 (땅 그림, _wall_tile)
 			items.append({"key": MapGrid.sort_key(portal.end.y, portal.position.x), "kind": "portal", "pos": Vector2(portal.position), "size": Vector2(portal.size),
-				"cell": portal.position, "tex": PixelArt.td_building("portal_lit" if scene._day_done else "portal"),
-				"fallback": Color(0.55, 0.3, 0.85) if scene._day_done else Color(0.35, 0.3, 0.4)})
+				"cell": portal.position, "tex": PixelArt.td_building("portal_lit" if scene.gate_lit() else "portal"),
+				"fallback": Color(0.55, 0.3, 0.85) if scene.gate_lit() else Color(0.35, 0.3, 0.4)})
 		for r: Dictionary in t.map.ruins:
 			if r.building == "" or t.cleared_ruins.has(r.id):
 				continue
@@ -4219,8 +4483,14 @@ class PeopleLayer extends Control:
 			else:  # 낮에 일 안 함 (밤 근무·쉬기·쓰러짐·일자리 없음): 집 앞
 				var home: Vector2 = gate if p.home == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
+			var ring: Vector2 = _festival_spot(t, p, at)  # 광장 축제 (C-068): 광장 둘레에 둥글게
+			var dancing: bool = ring.x > -9000.0
+			if dancing:
+				at = ring
 			var act: Dictionary = lg.action(agent)
 			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, p.id, cs) + _work_dip(act, p.id, cs, grid.cell_to_screen(at))  # 발 자리
+			if dancing and scene._speed > 0:
+				pos.y -= absf(sin(_time * 4.0 + p.id)) * cs * 0.06
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.45)  # 종족은 옅은 물빛
 			if str(p.id) == selected:
 				draw_set_transform(pos, 0.0, Vector2(1.0, 0.5))
@@ -4285,9 +4555,10 @@ class PeopleLayer extends Control:
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
 		_draw_library_dot(t, grid, cs)
+		_draw_festival_lanterns(t, grid, cs)
 		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
 		var portal: Rect2i = t.map.portal_rect()
-		if scene._day_done and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
+		if scene.gate_lit() and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
 			var tip: Vector2 = grid.cell_to_screen(Vector2(portal.position) + Vector2(portal.size) / 2.0) - Vector2(0, cs * 3.2)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-cs * 0.3, -cs * 0.4), tip + Vector2(cs * 0.3, -cs * 0.4)]), Color(0.8, 0.6, 1.0))
 		_draw_swamp(t, grid, cs)  # 보라 늪 · 마녀의 집 (C-018)
@@ -4300,6 +4571,53 @@ class PeopleLayer extends Control:
 			var tent: Vector2 = grid.cell_to_screen(t.castle_center() + Vector2(2.6, 2.4))
 			draw_colored_polygon(PackedVector2Array([tent + Vector2(0, -cs * 0.5), tent + Vector2(cs * 0.45, cs * 0.3), tent + Vector2(-cs * 0.45, cs * 0.3)]), Color(0.8, 0.3, 0.25))
 			draw_string(ThemeDB.fallback_font, tent + Vector2(-cs * 0.45, cs * 0.75), "장터", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.6))
+
+	## 광장 축제 자리 (C-068): 모인 사람이 18:00부터 30분 동안 집 앞 → 광장 둘레로 걸어가고, 22:00부터 30분 동안 돌아감. 아니면 (-9999, -9999)
+	func _festival_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
+		var none := Vector2(-9999, -9999)
+		if not t.life.attending(p):
+			return none
+		var m: float = scene._minute - TerritoryHud.DAY_START
+		var start: float = t.rules.dusk_minute
+		var end: float = t.life.festival_end_minute()
+		if m < start or m >= end + 30.0:
+			return none
+		var plaza: Dictionary = scene._plaza()
+		if plaza.is_empty():
+			return none
+		var ids: Array = t.book.people.filter(func(o: Dictionary) -> bool: return t.life.attending(o)).map(func(o: Dictionary) -> int: return int(o.id))
+		var i: int = ids.find(int(p.id))
+		var size: Vector2 = Vector2(TerritoryLogic.building_data("plaza").size)
+		var radius: float = maxf(size.x, size.y) * 0.5 + 0.6
+		var ang: float = TAU * float(i) / float(maxi(ids.size(), 1)) + _time * 0.15
+		var spot: Vector2 = t.center_of(plaza) + Vector2(cos(ang), sin(ang)) * radius
+		var k: float = clampf((m - start) / 30.0, 0.0, 1.0) if m < end else 1.0 - clampf((m - end) / 30.0, 0.0, 1.0)
+		return home.lerp(spot, smoothstep(0.0, 1.0, k))
+
+
+	## 광장 축제 등불 (18:00 ~ 22:00 켜져 살짝 흔들림, 22:00부터 하나씩 꺼짐)
+	func _draw_festival_lanterns(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		if not t.life.festival_today():
+			return
+		var plaza: Dictionary = scene._plaza()
+		if plaza.is_empty():
+			return
+		var m: float = scene._minute - TerritoryHud.DAY_START
+		var end: float = t.life.festival_end_minute()
+		if m < t.rules.dusk_minute or m >= end + 30.0:
+			return
+		var table: FestivalTable = t.life.festival_table()
+		var n: int = table.lanterns if table != null else 10
+		var size: Vector2 = Vector2(TerritoryLogic.building_data("plaza").size)
+		var c: Vector2 = t.center_of(plaza)
+		for i in n:
+			if m >= end and (m - end) / 30.0 > float(i) / float(n):
+				continue  # 22:00부터 하나씩 꺼짐
+			var ang: float = TAU * float(i) / float(n)
+			var at: Vector2 = grid.cell_to_screen(c + Vector2(cos(ang), sin(ang)) * (maxf(size.x, size.y) * 0.5 + 0.2)) - Vector2(0, cs * (1.4 + 0.08 * sin(_time * 2.0 + i)))
+			draw_circle(at, cs * 0.32, Color(1.0, 0.62, 0.25, 0.2))
+			draw_circle(at, cs * 0.14, Color(1.0, 0.75, 0.4))
+
 
 	## 일하는 몸짓 (Logistics.action): 도구 이름. 건물 일은 건물마다 (없으면 몸만 살짝)
 	const CRAFT_TOOLS: Dictionary = {"smithy": "hammer", "lumber_yard": "axe", "quarry": "pick", "farm": "hoe", "garden": "hoe", "canteen": "ladle"}

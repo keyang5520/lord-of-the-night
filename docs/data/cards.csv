@@ -30,7 +30,7 @@ night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 �
 accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,
 shadow_lord,그림자 군주,night,unique,shadow,,60,,밤 +1시간. 안개 핀이 처음부터 보임,
 iron_curfew,철의 통금,day,common,dominion,,10,50,공포 +10. 떠나는 영지민 −50%,
-bonfire_festival,모닥불 축제,day,common,dominion,,3,,모닥불 기분 +3 더,
+bonfire_festival,광장 축제,day,common,dominion,,3,,광장 축제 기분 +3 더,
 cold_gaze,차가운 눈빛,night,common,dominion,,5,,전투 시작 때 영주를 노리는 적 1명 약화 5초,
 blood_oath,피의 서약,both,common,dominion,cost,15,,동료 공격력 +15%. 대가: 동료 감독 불가,감독은 C-052부터
 dread_aura,공포의 기운,night,uncommon,dominion,,5,,전투 시작 때 적 전원 약화 5초,

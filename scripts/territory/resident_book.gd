@@ -1210,7 +1210,7 @@ func fatigue_hour(h: int) -> void:
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
 		var asleep: bool = false
 		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
-			if not t.life.charmed(p) and not t.life.evening():  # 눈빛 받은 사람 · 모닥불 시간엔 안 지침 (C-031)
+			if not t.life.charmed(p) and not t.life.evening():  # 눈빛 받은 사람 · 광장 축제 중엔 안 지침 (C-031 · C-068)
 				p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:
 				collapse(p)

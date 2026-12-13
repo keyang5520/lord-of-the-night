@@ -60,8 +60,7 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 		if not other.is_empty():
 			out.append({"key": "family", "group": "event", "name": String(other.name)})
 			break
-	if t.life.evening():
-		out.append({"key": "bonfire", "group": "event"})
+
 	if String(p.get("job", "")) == "build" and t.under_construction() > 0:
 		out.append({"key": "building", "group": "event"})
 	# 기분
@@ -72,6 +71,11 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 
 ## 이 사람의 한마디 {key, text} (말할 게 없으면 {}). 문제가 있으면 문제 말이 먼저
 func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var t: TerritoryLogic = _t.get_ref()
+	if t.life.evening() and t.life.attending(p):  # 광장 축제 말풍선 (C-068, festival.tres)
+		var bubbles: Array[String] = t.life.festival_table().bubbles if t.life.festival_table() != null else ([] as Array[String])
+		if not bubbles.is_empty():
+			return {"key": "festival", "text": bubbles[rng.randi_range(0, bubbles.size() - 1)]}
 	var list: Array[Dictionary] = topics(p)
 	if list.is_empty():
 		return {}
@@ -100,8 +104,9 @@ func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
 	var pool: Array[Dictionary] = []
 	var weights: Array[int] = []
 	var total: int = 0
+	var festival: bool = t.life.evening()  # 광장 축제 중 (C-068): 모인 사람만 축제 말풍선
 	for p in t.book.people:
-		if busy.has(int(p.id)) or not ready(int(p.id)):
+		if busy.has(int(p.id)) or not ready(int(p.id)) or (festival and not t.life.attending(p)):
 			continue
 		var w: int = 1
 		for x in topics(p):

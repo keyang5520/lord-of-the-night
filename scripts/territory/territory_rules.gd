@@ -591,11 +591,29 @@ extends Resource
 @export var roof_mood: int = 5
 @export var roof_mood_days: int = 3
 @export var late_applicant_minute: int = 480
-## C-034 ① 저녁 모닥불 (그날 고름: 피우면 18:00에 일이 끝나고 우물 앞) · 짝 없는 어른 N명당 한 저녁에 ♥? 한 쌍 · 모인 사람 기분 「모닥불 밤」
-@export var bonfire_minute: int = 720
-@export var crush_per_singles: int = 4
-@export var bonfire_mood: int = 3
-@export var bonfire_mood_days: int = 1
+## C-068 해 질 녘 (06:00부터 분): 18:00 = 720 → 영주 식사 · 정해진 일 · 광장 축제 · 성문이 열림. 성문은 04:00 (= 1320)에 닫힘
+@export var dusk_minute: int = 720
+@export var gate_close_minute: int = 1320
+## C-068 광장 축제: 광장이 있으면 18:00에 이 확률 · 22시에 해산 · 모인 사람 기분 「축제」 · 22:00 피로 · 영지 의심 · 공포
+@export var festival_chance: float = 0.2
+## 이날부터는 축제를 굴리지 않음 (1막 마지막 날)
+@export var festival_last_day: int = 28
+@export var festival_end_hour: int = 22
+@export var festival_mood: int = 8
+@export var festival_mood_days: int = 2
+@export var festival_drunk_mood: int = 5
+@export var festival_fatigue: int = -20
+@export var festival_suspicion: int = -5
+@export var festival_fear: int = -3
+## C-068 고백 시간 (20시): 남녀가 있으면 1쌍 · 짝 없는 어른 N명마다 1쌍 더 · 최대 M쌍 · 기분 「고백」 · 같은 집 · 같은 일터면 뽑힐 확률 ×2
+@export var confession_hour: int = 20
+@export var confession_per: int = 6
+@export var confession_max: int = 2
+@export var confession_mood: int = 5
+@export var confession_mood_days: int = 3
+@export var confession_near_weight: int = 2
+## C-068 고백한 다음 날 「같은 방」 바람이 먼저 나오는 시각 (06:00부터 분, 07:00 = 60)
+@export var together_wish_minute: int = 60
 ## C-031 ② 바람: 약 N분에 하나 (동시 1개) · 들어주면 기분 · 식당이 먼 기준 · 지친 기준
 @export var wish_every: int = 180
 @export var wish_mood: int = 5

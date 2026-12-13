@@ -68,7 +68,7 @@ func _run() -> void:
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
 
-	# 칙령은 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 해 질 녘 → 쉬기
+	# 칙령은 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 하루 닫기 → 나가지 않고 새벽 (쉰 밤, C-068)
 	game_state.run.skip_edict()
 	change_scene_to_file(game_state.TERRITORY_SCENE)
 	await _frames(10)
@@ -80,15 +80,12 @@ func _run() -> void:
 		for x in 20:
 			if not built and t.place("house", t.map.legacy_offset + Vector2i(x, y)):
 				built = true
-	current_scene.show_day_report = true  # 보고 창을 띄워 두고 _depart를 직접 누름
+	current_scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
 	current_scene._start_day()
 	await _frames(5)
 	print("낮 보고: ", " / ".join(game_state.run.last_report))
 	print("집사 보고 창: ", current_scene._report_box.visible)
-	current_scene._depart()
-	await _frames(10)
-	print("다음 해 질 녘: ", current_scene.name, " ", game_state.run.progress_text(), " 파티 ", game_state.run.tonight_party().size(), "명")
-	current_scene._rest()
+	current_scene._rest_at_home()
 	await _frames(10)
 	print("쉬기 → ", current_scene.name, " 새벽 보고 ", current_scene._report_box.visible, " (", game_state.run.territory_day(), "일), 이어하기 화면 ", game_state.run_scene().get_file())
 

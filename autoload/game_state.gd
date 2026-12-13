@@ -39,6 +39,8 @@ var territory_battle: bool = false
 var hunters_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
 var field_region_chosen: bool = false
+## 출발 준비 화면을 영지 성문에서 열었나 (C-068: [닫기]로 영지에 돌아감 · 하루는 [출발] 때 닫음)
+var prep_from_territory: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
 var battle_auto: bool = false
 var battle_speed: int = 1

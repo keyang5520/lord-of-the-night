@@ -56,6 +56,8 @@ extends Resource
 ## 보름 밤 +N분 (해 질 녘이 그만큼 이름) · 그믐 밤 −N분 (해 질 녘이 늦음)
 @export var full_moon_extra_minutes: int = 120
 @export var new_moon_cut_minutes: int = 120
+## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 그믐 03:00 출발 같은 때)
+@export var min_night_minutes: int = 60
 ## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 쓸어버리기 · 피 냄새 (전투는 minutes_battle, 박쥐 탑은 tower_minutes)
 @export var gather_minutes: int = 20
 @export var sweep_minutes: int = 10

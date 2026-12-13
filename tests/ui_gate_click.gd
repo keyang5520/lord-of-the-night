@@ -117,20 +117,35 @@ func _run() -> void:
 	await _press(_find_button(box, "세바스에게 맡긴다"))
 	_check(t.suspicion == 5 and not box.visible, "세바스에게 맡긴다 → 의심 +5, 창 닫힘")
 
-	print("[18:00 ① 오늘 밤 모닥불 → ② 해 질 녘 보고 (C-034 ① · C-064)]")
-	scene.show_day_report = true  # 보고 창을 띄워 두고 봄 (안 그러면 바로 해 질 녘 준비로)
-	t.work_until(t.rules.bonfire_minute - 10)
-	scene._minute = TerritoryHud.DAY_START + t.rules.bonfire_minute + 5
+	print("[18:00 광장 축제 (C-068): 오픈 연출 → 세바스 질문 → 열어 준다]")
+	t.buildings.append({"uid": t.next_uid, "id": "plaza", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	t.rules.festival_chance = 1.0
+	t.life.wish = {}
+	t.life.next_wish = 999999999  # 바람 카드는 위에서 봄
+	t.gate.applicants.clear()
+	box.visible = false
+	t.work_until(t.rules.dusk_minute - 10)
+	scene._minute = TerritoryHud.DAY_START + t.rules.dusk_minute + 5
 	for i in 3:
 		await process_frame
-	_check(box.visible and _find_button(box, "피운다") != null and _find_button(box, "안 피운다") != null and not scene._day_done,
-		"2일 18:00: 시계가 멈추고 세바스 「오늘 밤 모닥불을 피울까요?」 (사냥 나가는 날에도)")
-	await _press(_find_button(box, "안 피운다"))
-	_check(not t.life.bonfire_plan and scene._day_done and _find_button(box, "해 질 녘 준비") != null, "안 피운다 → 해 질 녘 보고 · 다음 선택도 끔")
-	_check(scene.find_child("BonfirePlan", true, false) == null, "시계 옆 「불」 버튼은 없음 (매일 18:00에 물어봄)")
-	box.visible = false
+	_check(is_instance_valid(scene._fx) and t.dusk_day == t.day and not scene._day_done, "2일 18:00: 광장이 있으면 축제 오픈 연출 (시계 멈춤)")
+	var m_fx: float = scene._minute
+	await process_frame
+	_check(scene._minute == m_fx, "연출 중 시계 멈춤")
+	await _click(Vector2(500, 300))  # 클릭 = 건너뛰기
+	for i in 3:
+		await process_frame
+	_check(is_instance_valid(scene._talk) and scene._talk.find_child("FestivalYes", true, false) != null, "세바스 「마을 사람들이 광장에서 축제를 열고 싶어 합니다.」 [열어 준다] / [오늘은 안 된다]")
+	if is_instance_valid(scene._talk):
+		scene._talk._finish("FestivalYes")
+	for i in 3:
+		await process_frame
+	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 성문이 열림 · 창 없음")
+	t.rules.festival_chance = 0.2
 	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
 	t.life.wish = {}
+	t.life.festival_day = -1
 
 	print("[3일 16:00 예비 점검 · 7일 감찰 (C-030)]")
 	t.day = 3
