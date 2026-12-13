@@ -1017,6 +1017,53 @@ func place(id: String, pos: Vector2i) -> bool:
 	return true
 
 
+## 건물 옮기기 (C-072): 막는 것은 나무 · 돌 · 잔해 · 다른 건물(영주 집 · 포탈 포함) · 성벽 · 지도 밖뿐.
+## 비용 · 날짜 잠금 · n채만 · 도로망 · 목수 작업장은 따지지 않음. 자기 자리 칸은 빈 땅으로 셈. "" = 놓을 수 있음
+func move_block_reason(uid: int, pos: Vector2i) -> String:
+	var b: Dictionary = by_uid(uid)
+	if b.is_empty():
+		return "없는 건물"
+	var size: Vector2i = building_data(b.id).size
+	var own := Rect2i(b.pos, size)
+	var trees: bool = false
+	var wall: bool = false
+	for y in size.y:
+		for x in size.x:
+			var c: Vector2i = pos + Vector2i(x, y)
+			if own.has_point(c):
+				continue
+			var other: Dictionary = building_at(c)
+			var g: String = base_ground(c)
+			if not other.is_empty() or g in ["C", "P"]:
+				return "다른 건물과 겹쳐요"
+			if not ruin_at(c).is_empty() or g in ["F", "R"]:
+				trees = true
+			elif g != ".":
+				wall = true
+	if trees:
+		return "나무 · 돌 · 잔해는 철거 도구로 먼저 치워 주세요"
+	if wall:
+		return "여기엔 놓을 수 없어요"
+	return ""
+
+
+## 옮기기 (C-072): 무료 · 바로. pos만 바뀌고 uid · 레벨 · 진행도 · 칸 · 집 · 보관은 그대로. 새 자리 밑 도로는 없어짐
+func move_building(uid: int, pos: Vector2i) -> bool:
+	if move_block_reason(uid, pos) != "":
+		return false
+	var b: Dictionary = by_uid(uid)
+	if b.pos == pos:
+		return true
+	var size: Vector2i = building_data(b.id).size
+	var old_door: Vector2i = logistics.door(uid)
+	for y in size.y:
+		for x in size.x:
+			roads.erase("%d,%d" % [pos.x + x, pos.y + y])
+	b.pos = pos
+	logistics.building_moved(uid, old_door)
+	return true
+
+
 ## 철거 (C-059 4장): 다 지은 건물은 건설비의 50%를 바로 자원으로, 덜 지은 현장은 낸 것 전부. 올리는 중이면 업그레이드 비용도 전부.
 ## 상한을 넘으면 넘침 창 (창고를 철거해 상한이 줄어도 같음)
 ## 철거하면 돌려받는 것 (확인 창 글, C-071). demolish()와 같은 셈

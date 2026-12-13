@@ -22,12 +22,13 @@ const GROUND_COLORS: Dictionary = {
 	"I": Color(0.35, 0.5, 0.75),
 }
 
-enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH, ROAD }
+enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH, ROAD, MOVE }
 
 var _run: RunState
 var _t: TerritoryLogic
 var _mode: Mode = Mode.SELECT
 var _build_id: String = ""
+var _move_uid: int = 0  # 옮기는 건물 (C-072, Mode.MOVE)
 var _selected_uid: int = 0
 ## 방금 완공된 일하는 건물 (screens.md ⑧-1): 그 건물 창의 빈 칸 「+」가 칸이 다 찰 때까지 깜빡임
 var _flash_uid: int = 0
@@ -724,6 +725,25 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_after_instant()
 		Mode.ROAD:  # 그냥 클릭 = 한 칸
 			_finish_road(cell, cell)
+		Mode.MOVE:  # 옮기기 (C-072): 왼쪽 클릭 = 그 자리로 바로 (무료) → 건물 창 다시
+			var mb: Dictionary = _t.by_uid(_move_uid)
+			var why: String = _t.move_block_reason(_move_uid, cell)
+			if mb.is_empty():
+				_set_mode(Mode.SELECT)
+			elif why != "":
+				_prompt.text = "못 옮김: %s (오른쪽 클릭 · Esc = 취소)" % why
+				return
+			else:
+				var mname: String = TerritoryLogic.building_data(mb.id).display_name
+				_t.move_building(_move_uid, cell)
+				_log("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
+				var uid: int = _move_uid
+				_set_mode(Mode.SELECT)
+				_selected_uid = uid
+				_castle_selected = false
+				_selected_ruin = ""
+				_side_view = ""
+				_prompt.text = "%s%s 옮겼습니다." % [mname, ConfirmBox.obj(mname)]
 		Mode.DEMOLISH:
 			var b: Dictionary = _t.building_at(cell)
 			if b.is_empty():
@@ -760,7 +780,11 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 	_mode = mode
 	_build_id = build_id
 	_box_from = Vector2i(-1, -1)
+	if mode != Mode.MOVE:
+		_move_uid = 0
 	match mode:
+		Mode.MOVE:
+			_prompt.text = _move_prompt(_hover)
 		Mode.BUILD:
 			var data: BuildingData = TerritoryLogic.building_data(build_id)
 			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
@@ -1681,12 +1705,25 @@ func _refresh_side() -> void:
 			_clinic_section(b)
 		if _t.is_home(b):
 			_house_section(b)
+		var tail := HBoxContainer.new()  # 「이동」 · 「철거」 (C-072)
+		tail.add_theme_constant_override("separation", 6)
+		var move := Button.new()
+		move.name = "MoveButton"
+		move.text = "이동"
+		move.tooltip_text = "무료로 바로 옮깁니다. 빈 땅에만 놓을 수 있어요"
+		move.disabled = _day_done
+		move.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		move.pressed.connect(func() -> void: _start_move(int(b.uid)))
+		tail.add_child(move)
 		var remove := Button.new()
+		remove.name = "DemolishButton"
 		remove.text = "철거"
 		remove.tooltip_text = "덜 지은 현장은 낸 비용 전부, 다 지은 건물은 50%를 바로 돌려받음"
 		remove.disabled = _day_done
+		remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		remove.pressed.connect(func() -> void: _ask_demolish(b))  # 확인 창 (C-071)
-		_side.add_child(remove)
+		tail.add_child(remove)
+		_side.add_child(tail)
 		return
 	if _side_view != "companions":
 		return
@@ -1726,6 +1763,27 @@ func _refresh_side() -> void:
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
 ## 건물 철거 확인 창 (C-071 ①): 돌려받는 것 · 일자리 · 집 · 창고 상한. [예] → 헐림 (도구는 그대로 쥔 채)
+## 「이동」 (C-072): 건물 창을 닫고 옮기기 도구를 쥠 (확인 창 없음)
+func _start_move(uid: int) -> void:
+	if _day_done or _t.by_uid(uid).is_empty():
+		return
+	_close_selection()
+	_move_uid = uid
+	_set_mode(Mode.MOVE)
+
+
+## 옮기기 도구 안내 줄: 커서 칸에 놓을 수 있나
+func _move_prompt(cell: Vector2i) -> String:
+	var b: Dictionary = _t.by_uid(_move_uid)
+	if b.is_empty():
+		return ""
+	var bname: String = TerritoryLogic.building_data(b.id).display_name
+	var why: String = _t.move_block_reason(_move_uid, cell) if cell.x >= 0 else ""
+	if why != "":
+		return "%s 옮기기: %s (오른쪽 클릭 · Esc = 취소)" % [bname, why]
+	return "%s 옮기기: 놓을 곳을 클릭 (무료 · 바로). 오른쪽 클릭 · Esc = 취소" % bname
+
+
 func _ask_demolish(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var unfinished: bool = b.days_left > 0
@@ -3870,6 +3928,8 @@ class GridView extends Control:
 			var cell: Vector2i = screen_to_cell(motion.position)
 			if cell != scene._hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음
 				scene._hover = cell
+				if scene._mode == Mode.MOVE:
+					scene._prompt.text = scene._move_prompt(cell)
 				queue_redraw()
 			return
 		var click := event as InputEventMouseButton
@@ -4072,8 +4132,11 @@ class GridView extends Control:
 		for it in items:
 			it.rect = _item_rect(it)
 		var focus := Rect2()
+		var moving: Dictionary = t.by_uid(scene._move_uid) if scene._mode == Mode.MOVE else {}
 		if scene._mode == Mode.BUILD and scene._hover.x >= 0:
 			focus = Rect2(Vector2(scene._hover), Vector2(TerritoryLogic.building_data(scene._build_id).size))
+		elif not moving.is_empty() and scene._hover.x >= 0:
+			focus = Rect2(Vector2(scene._hover), Vector2(TerritoryLogic.building_data(moving.id).size))
 		elif scene._hover.x >= 0 and scene._hover.y >= 0:
 			focus = Rect2(Vector2(scene._hover), Vector2.ONE)
 		var focus_screen := cell_rect(focus.position, focus.size)
@@ -4090,6 +4153,8 @@ class GridView extends Control:
 				"building":
 					var b: Dictionary = it.b
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
+					if not moving.is_empty() and b.uid == moving.uid:
+						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
 					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else 0.5) * alpha))
 					var rect: Rect2 = it.rect
 					if b.days_left > 0:  # 짓는 중: 비계 줄
@@ -4147,6 +4212,17 @@ class GridView extends Control:
 			var info: Array = radius_info(t, data.id)
 			if not info.is_empty():  # 지을 자리 미리 보기에도 반경 (C-011: 뱀파이어 건물 포함)
 				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), float(info[0]) * zoom_px, Color(info[1], 0.6), false, 1.5)
+		# 5-0. 옮길 자리 미리 보기 (C-072): 짓기와 같은 그림자 (초록 · 빨강) + 반경
+		if not moving.is_empty() and scene._hover.x >= 0:
+			var mdata: BuildingData = TerritoryLogic.building_data(moving.id)
+			var mok: bool = t.move_block_reason(int(moving.uid), scene._hover) == ""
+			draw_rect(cell_rect(Vector2(scene._hover), Vector2(mdata.size)), Color(0.3, 1.0, 0.4, 0.35) if mok else Color(1.0, 0.3, 0.3, 0.45))
+			var mtex: Texture2D = PixelArt.td_building(mdata.id)
+			if mtex != null:
+				draw_texture_rect(mtex, sprite_rect(mtex, Vector2(scene._hover), Vector2(mdata.size)), false, Color(1, 1, 1, 0.55))
+			var minfo: Array = radius_info(t, mdata.id)
+			if not minfo.is_empty():
+				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(mdata.size) / 2.0), float(minfo[0]) * zoom_px, Color(minfo[1], 0.6), false, 1.5)
 		# 5-1. 철거 (C-059): 커서 아래 나무 · 돌 칸 · 잔해를 밝게 (누르면 바로 치움)
 		if scene._mode == Mode.DEMOLISH and scene._hover.x >= 0 and t.building_at(scene._hover).is_empty():
 			var ruin: Dictionary = t.ruin_at(scene._hover)

@@ -929,7 +929,53 @@ func _test_fell(scene: Control) -> void:
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
 	_check(t.ground(corner) == "." and t.wood == wood_was + 2 and scene._prompt.text.contains("치웠습니다"), "나무 칸 클릭 → 바로 빈 땅 + 나무 2 (%s)" % scene._prompt.text)
 	_check(t.ground(corner + Vector2i(1, 0)) == "F", "옆 나무 칸은 그대로 (한 칸씩)")
+	# 건물 이동 (C-072): 건물 창 「이동」 → 빈 땅 클릭 = 바로 (확인 창 없음) · Esc = 그대로
+	scene._set_mode(scene.Mode.SELECT)
+	var mv: Dictionary = {}
+	for x: Dictionary in t.buildings:
+		if x.days_left == 0 and mv.is_empty():
+			mv = x
+	_check(not mv.is_empty(), "옮길 건물 있음")
+	if not mv.is_empty():
+		var mv_from: Vector2i = mv.pos
+		var open_move := func() -> Button:
+			scene._selected_uid = int(mv.uid)
+			scene._side_view = ""
+			scene._refresh()
+			await process_frame
+			return scene._side.find_child("MoveButton", true, false) as Button
+		var move_button: Button = await open_move.call()
+		_check(move_button != null and not move_button.disabled and move_button.get_parent().find_child("DemolishButton", false, false) != null, "건물 창 「이동」 버튼 (「철거」 옆)")
+		await _press(move_button)
+		_check(scene._mode == scene.Mode.MOVE and scene._selected_uid == 0 and not ConfirmBox.is_open() and scene._prompt.text.contains("옮기기"), "「이동」 → 옮기기 도구, 건물 창 닫힘 (%s)" % scene._prompt.text)
+		await _key(KEY_ESCAPE)
+		_check(scene._mode == scene.Mode.SELECT and mv.pos == mv_from, "Esc = 취소, 건물 그대로")
+		var spot := Vector2i(-1, -1)
+		var msize: Vector2i = TerritoryLogic.building_data(mv.id).size
+		for r in range(3, 14):
+			for dy in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					var c: Vector2i = corner + Vector2i(dx, dy)
+					if spot.x < 0 and not Rect2i(mv_from, msize).intersects(Rect2i(c, msize)) and t.move_block_reason(int(mv.uid), c) == "":
+						spot = c
+		_check(spot.x >= 0, "화면 안에 옮길 빈 땅 (%s)" % spot)
+		move_button = await open_move.call()
+		await _press(move_button)
+		var tree_cell := Vector2i(-1, -1)
+		for dy in range(-6, 7):
+			for dx in range(-6, 7):
+				if tree_cell.x < 0 and t.ground(corner + Vector2i(dx, dy)) in ["F", "R"]:
+					tree_cell = corner + Vector2i(dx, dy)
+		if tree_cell.x >= 0:
+			await _click(grid.global_position + grid.cell_to_screen(Vector2(tree_cell) + Vector2(0.5, 0.5)))
+			_check(mv.pos == mv_from and scene._mode == scene.Mode.MOVE and scene._prompt.text.contains("못 옮김"), "나무 칸 클릭 → 못 옮김, 도구는 쥔 채 (%s)" % scene._prompt.text)
+		if spot.x >= 0:
+			var gold_mv: int = t.gold
+			await _click(grid.global_position + grid.cell_to_screen(Vector2(spot) + Vector2(0.3, 0.3)))
+			_check(mv.pos == spot and t.gold == gold_mv and not ConfirmBox.is_open(), "빈 땅 클릭 → 바로 옮김 · 무료 · 확인 창 없음 (%s → %s)" % [mv_from, mv.pos])
+			_check(scene._mode == scene.Mode.SELECT and scene._selected_uid == int(mv.uid), "옮긴 뒤 그 건물 창이 다시 열림")
 	# 건물 철거 (C-071): 확인 창 → 아니오면 그대로 · 예면 헐림
+	scene._set_mode(scene.Mode.DEMOLISH)
 	var target: Dictionary = t.buildings.filter(func(x: Dictionary) -> bool: return x.id != "lord_house" and not x.get("start", false))[-1] if t.buildings.any(func(x: Dictionary) -> bool: return x.id != "lord_house" and not x.get("start", false)) else {}
 	if not target.is_empty():
 		scene._ask_demolish(target)

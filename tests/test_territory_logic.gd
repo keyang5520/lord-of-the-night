@@ -76,6 +76,7 @@ func _init() -> void:
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 	_run("C-067: 식량 = 음식 + 과일 (채집꾼 오두막)", _test_edible)
+	_run("C-072: 건물 이동 (무료 · 바로 · 배치 그대로)", _test_move)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -146,6 +147,52 @@ func _deliver(t: TerritoryLogic, build: bool = true) -> void:
 
 
 ## 낮을 h시간 돌림 (영지민이 걷고 캐고 나름)
+func _test_move() -> void:
+	var t := _flat()
+	_rich(t)
+	var rows: PackedStringArray = t.map.rows
+	rows[15] = "F" + rows[15].substr(1)  # (0,15) 나무 칸
+	t.map.rows = rows
+	t.logistics.dirty = true
+	t.place("house", Vector2i(0, 0))
+	var house: Dictionary = t.buildings[-1]
+	t.place("hunting_lodge", Vector2i(4, 0))
+	var lodge: Dictionary = t.buildings[-1]
+	_hours(t, 3)
+	_check(house.days_left == 0 and lodge.days_left == 0, "오두막 · 사냥막 완공")
+	var p: Dictionary = t.book.people[0]
+	t.book.set_home(p, int(house.uid))
+	var seated: bool = t.book.seat(p, int(lodge.uid))
+	var hs: Vector2i = TerritoryLogic.building_data(house.id).size
+	_check(t.move_block_reason(int(house.uid), Vector2i(8, 8)) == "다른 건물과 겹쳐요", "영주 집 위 = 겹침")
+	_check(t.move_block_reason(int(house.uid), lodge.pos) == "다른 건물과 겹쳐요", "다른 건물 위 = 겹침")
+	_check(t.move_block_reason(int(house.uid), Vector2i(0, 15 - hs.y + 1)).begins_with("나무 · 돌 · 잔해는 철거 도구로"), "나무 칸 = 철거 도구로 먼저")
+	_check(t.move_block_reason(int(house.uid), Vector2i(-1, 3)) == "여기엔 놓을 수 없어요", "지도 밖 = 못 놓음")
+	_check(t.move_block_reason(int(house.uid), Vector2i(1, 0)) == "", "자기 자리와 겹쳐도 됨 (한 칸 밀기: %s · 집 %s %s · 사냥막 %s)" % [t.move_block_reason(int(house.uid), Vector2i(1, 0)), house.pos, hs, lodge.pos])
+	var far := Vector2i(14, 15)
+	_check(t.move_block_reason(int(house.uid), far) == "", "도로망과 떨어진 곳도 됨 (도로 조건 없음)")
+	t.roads["%d,%d" % [far.x, far.y]] = true
+	var gold: int = t.gold
+	var wood: int = t.wood
+	var fear: int = t.fear_applied.size()
+	_check(t.move_building(int(house.uid), far) and house.pos == far and t.by_uid(int(house.uid)) == house, "옮기기: pos만 바뀜")
+	_check(t.gold == gold and t.wood == wood and t.fear_applied.size() == fear, "무료 (비용 0) · 한 번 효과 그대로")
+	_check(not t.is_road(far), "새 자리 밑 도로는 없어짐")
+	_check(int(p.home) == int(house.uid) and (not seated or int(p.work) == int(lodge.uid)), "집 · 일터 그대로 (uid: home %s/%s work %s/%s seated %s)" % [p.home, house.uid, p.work, lodge.uid, seated])
+	# 일하던 사람: 문 앞에 있었으면 새 문 앞으로 바로
+	_hours(t, 1)
+	var a: Dictionary = t.logistics.agents.get("p:%d" % p.id, {})
+	if not a.is_empty():
+		a.path = [] as Array[Vector2i]
+		a.cell = t.logistics.door(int(lodge.uid))
+		_check(t.move_building(int(lodge.uid), Vector2i(4, 5)) and a.cell == t.logistics.door(int(lodge.uid)) and lodge.pos == Vector2i(4, 5), "사냥막을 옮기면 일하던 사람도 새 문 앞으로")
+	# 짓는 중 현장: 진행도 그대로
+	t.place("smithy", Vector2i(0, 4))
+	var site: Dictionary = t.buildings[-1]
+	site.work_min = 3.0
+	_check(t.move_building(int(site.uid), Vector2i(0, 9)) and site.work_min == 3.0 and site.days_left > 0 and t.is_build_site(site), "짓는 중 현장도 옮김 · 진행도 그대로")
+
+
 func _hours(t: TerritoryLogic, h: int) -> void:
 	for i in h:
 		t.work_hour()

@@ -288,6 +288,23 @@ func portal_door() -> Vector2i:
 	return _doors[-1]
 
 
+## 건물을 옮긴 뒤 (C-072): 길찾기를 다시 만들고, 옛 문 앞에 있던 그 건물 사람은 새 문 앞으로 바로,
+## 옛 문으로 걸어가던 사람 · 목수는 새 문으로 길을 다시 찾음
+func building_moved(uid: int, old_door: Vector2i) -> void:
+	dirty = true
+	_doors.clear()
+	var new_door: Vector2i = door(uid)
+	for a: Dictionary in agents.values():
+		var mine: bool = int(a.home) == uid or int(a.task.get("uid", -1)) == uid
+		if a.path.is_empty():
+			if mine and a.cell == old_door:
+				a.cell = new_door
+				a.step = 0.0
+				a.step_cost = 0.0
+		elif (a.path as Array)[-1] == old_door:
+			_go(a, new_door)
+
+
 ## a를 target으로 보냄. 못 가면 false
 func _go(a: Dictionary, target: Vector2i) -> bool:
 	if a.cell == target:

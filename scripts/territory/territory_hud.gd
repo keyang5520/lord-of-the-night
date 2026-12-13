@@ -556,7 +556,7 @@ func _refresh_time() -> void:
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "", "", "demolish", "road"][scene._mode]
+	var mode_tool: String = ["select", "build", "", "", "demolish", "road", ""][scene._mode]  # MOVE (C-072)는 도구 바에 없음
 	for id: String in ["select", "demolish", "road"]:
 		if not _tool_buttons.has(id):
 			continue
