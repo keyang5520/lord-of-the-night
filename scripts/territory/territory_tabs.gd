@@ -143,8 +143,8 @@ var dock: HBoxContainer
 var build_panel: PanelContainer
 var _cards: HFlowContainer
 var _cards_scroll: ScrollContainer
-## 카드 창 높이 = 창(뷰포트) 높이의 40% (C-069, 칩 줄 · 테두리 포함)
-const BUILD_PANEL_RATIO: float = 0.40
+## 카드 창 높이 = 창(뷰포트) 높이의 30% (C-070, 칩 줄 · 테두리 포함)
+const BUILD_PANEL_RATIO: float = 0.30
 
 
 func build_dock(parent: Control) -> void:
@@ -557,7 +557,9 @@ func _fill_build(box: Container) -> void:
 		else:
 			for r in hud._ruins_left():
 				var ruin_id: String = r.id
-				var b := _card(box, String(r.name), PixelArt.td_building("ruin"), "shovel", false, scene._day_done, func() -> void: scene._select_ruin(ruin_id))
+				var b := _card(box, String(r.name), PixelArt.td_building("ruin"), "shovel", false, scene._day_done, func() -> void:
+					toggle("")  # 고르면 카드 창은 접힘 (C-070)
+					scene._select_ruin(ruin_id))
 				b.tooltip_text = "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)"
 				b.name = "BuildItem_ruin_" + ruin_id
 			return
@@ -576,7 +578,9 @@ func _fill_build(box: Container) -> void:
 			if locked_shown >= LOCKED_SHOWN:
 				continue
 			locked_shown += 1
-		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void: scene._start_build(id), data.purpose)
+		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
+			scene._start_build(id), data.purpose)
 		button.name = "BuildItem_" + id
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
 

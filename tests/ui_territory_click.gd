@@ -197,7 +197,7 @@ func _run() -> void:
 	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘 (글자 없이), 벌목 · 채석 · 채집 구역 없음 (C-059)")
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
-	_check(absf(card_r.size.y - 648.0 * TerritoryTabs.BUILD_PANEL_RATIO) < 4.0, "카드 창 높이 = 화면의 40%% (C-069, %.0f)" % card_r.size.y)
+	_check(absf(card_r.size.y - 648.0 * TerritoryTabs.BUILD_PANEL_RATIO) < 4.0, "카드 창 높이 = 화면의 30%% (C-070, %.0f)" % card_r.size.y)
 	var flow: Node = tabs.build_panel.find_child("BuildCards", true, false)
 	_check(flow is HFlowContainer and (tabs.build_panel.find_child("BuildCardsScroll", true, false) as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "카드는 줄 바꿈 · 세로 스크롤")
 	await _press(tabs.chip_buttons.welfare)
@@ -392,14 +392,15 @@ func _run() -> void:
 	var house_button: Button = _find_button(tabs.build_panel, "오두막")
 	_check(house_button != null and house_button.name == "BuildItem_house" and house_button.icon != null and house_button.size.x < 120.0, "건설 → 「집」 칩 → 오두막 카드 (그림 + 이름)")
 	await _press(house_button)
-	_check(scene._mode == 1 and scene._build_id == "house" and tabs.build_panel.visible, "「오두막」 → 짓기 모드 (카드 창은 열린 채)")
-	tabs.toggle("")  # 아래 칸 클릭이 패널에 안 가리게
+	_check(scene._mode == 1 and scene._build_id == "house" and not tabs.build_panel.visible and tabs.active == "" and not tabs.tab_buttons.build.button_pressed, "「오두막」 → 짓기 모드 · 카드 창은 접힘 (C-070)")
 	_check(scene._t.is_road(_o + Vector2i(11, 8)), "새 게임: 영주 집 둘레 도로 (C-052)")
 	_road(scene._t, Vector2i(12, 8), Vector2i(13, 8))  # 도로에 이어진 칸에만 건설 (C-052)
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
+	_check(not tabs.build_panel.visible, "놓은 뒤에도 카드 창은 접힌 채")
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
+	_check(not tabs.build_panel.visible, "오른쪽 클릭으로 그만 → 카드 창은 다시 안 열림")
 	await _key(KEY_ESCAPE)
 	# 시작 집(C-021 · C-033 오두막)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
