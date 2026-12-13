@@ -491,7 +491,18 @@ func _build_ui() -> void:
 	add_child(_log)
 
 
+## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
 func _go_home() -> void:
+	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
+		return
+	var notes: Array[String] = ["도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
+	var left: int = _night.pins.values().filter(func(p: Variant) -> bool: return p is Dictionary and not bool(p.get("done", false)) and String(p.get("kind", "")) != "castle").size()
+	if left > 0:
+		notes.append("안 간 곳 %d곳" % left)
+	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now)
+
+
+func _go_home_now() -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
 		return
 	if _night._at_active_tower():

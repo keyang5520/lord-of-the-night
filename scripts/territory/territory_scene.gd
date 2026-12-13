@@ -234,7 +234,7 @@ func _update_chatter(delta: float) -> void:
 		b.left -= delta
 	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and not _t.book.by_id(int(b.pid)).is_empty())
 	var asleep: bool = _t.minute >= _t.work_end() and not _t.life.evening()  # 근무가 끝나 모두 잠 (C-068)
-	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _portal_box.visible and not _guide.holds_clock()
+	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _guide.holds_clock()
 	if not running:
 		return
 	_chatter_wait -= delta
@@ -255,9 +255,9 @@ func _process(delta: float) -> void:
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
-	if _t.logistics.overflowing() and not _portal_box.visible and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
+	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _portal_box.visible and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
 		_run_hours()
 		_check_skip()
@@ -295,7 +295,7 @@ func _process(delta: float) -> void:
 
 ## C-031 ⑦ 다음 일까지 넘기기: 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
 func can_skip() -> bool:
-	if _day_done or _report_box.visible or _portal_box.visible or _mode != Mode.SELECT:
+	if _day_done or _report_box.visible or _modal_up() or _mode != Mode.SELECT:
 		return false
 	return _tabs.urgent_items().is_empty() and not _t.anything_buildable()
 
@@ -444,7 +444,7 @@ func tip_on(control: Control, key: String, make: Callable) -> void:
 
 ## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있으면 안 움직임
 func _camera_keys(delta: float) -> void:
-	if _report_box.visible or _portal_box.visible:
+	if _report_box.visible or _modal_up():
 		return
 	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
@@ -525,11 +525,10 @@ func _input(event: InputEvent) -> void:
 			_witch.close()
 			get_viewport().set_input_as_handled()
 		return
-	if _portal_box.visible:  # 포탈 창: Enter = 예, Esc = 아니오 (Space는 일시정지 키라 안 받음). 같은 틀의 다른 창(동료 고르기 C-017)은 Esc만
-		if _modal_kind == "portal" and event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
-			get_viewport().set_input_as_handled()  # 먼저: 「예」면 화면이 바뀌어 뷰포트가 없어짐
-			_portal_yes()
-		elif event.is_action_pressed("ui_cancel") and not _game_over and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
+	if ConfirmBox.is_open():  # 공용 확인 창 (C-071)이 Enter · Esc를 먼저 받음
+		return
+	if _portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 성문 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
+		if event.is_action_pressed("ui_cancel") and not _game_over and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
@@ -672,6 +671,10 @@ func _select_castle() -> void:
 
 
 func _quit_to_menu() -> void:
+	if GameState.unsaved_progress():  # 저장 안 한 진행이 있으면 확인 창 (C-071 ⑩)
+		var when: String = " (마지막 저장 %s)" % GameState.saved_clock if GameState.saved_clock != "" else ""
+		ConfirmBox.ask("메뉴로 나가시겠습니까?", ["저장하지 않은 진행은 사라집니다%s" % when], func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
+		return
 	get_tree().change_scene_to_file(MENU_SCENE)
 
 
@@ -733,13 +736,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 					if _selected_ruin != "" and _t.cleared_ruins.has(_selected_ruin):
 						_selected_ruin = ""
 			else:
-				var b_name: String = TerritoryLogic.building_data(b.id).display_name
-				var unfinished: bool = b.days_left > 0
-				_t.demolish(b.uid)
-				if _selected_uid == b.uid:
-					_selected_uid = 0
-				_prompt.text = "%s 철거 — %s" % [b_name, "낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다."]
-				_log("%s 철거" % b_name)
+				_ask_demolish(b)  # 건물은 확인 창 → [예]일 때만 (C-071). 나무 · 돌 · 잔해 칸은 위에서 바로
 		Mode.SELECT:
 			var b: Dictionary = _t.building_at(cell)
 			_selected_uid = b.uid if not b.is_empty() else 0
@@ -884,7 +881,7 @@ func _audit_stay() -> bool:
 
 ## 창 · 연출이 떠 있나 (그동안 18:00 순서 · 새벽을 미룸)
 func _window_open() -> bool:
-	return _report_box.visible or _portal_box.visible or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_cutscene) or _guide.holds_clock()
+	return _report_box.visible or _modal_up() or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_cutscene) or _guide.holds_clock()
 
 
 ## 저녁 · 밤에 매 프레임: 18:00 순서 → 20:00 고백 컷인 → 22:00 「쉬시겠습니까?」 안내 → 06:00 쉰 밤
@@ -1049,39 +1046,13 @@ func can_skip_to_dawn() -> bool:
 	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day
 
 
-## [새벽까지 ▶▶] 확인 창
+## [새벽까지 ▶▶] 확인 창 (공용 확인 창, C-071)
 func ask_skip_to_dawn() -> void:
 	if not can_skip_to_dawn() or _to_dawn:
 		return
 	_hud.close_popup()
-	_modal_kind = "dawn"
-	for child in _portal_box.get_children():
-		_portal_box.remove_child(child)
-		child.queue_free()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	_portal_box.add_child(box)
-	var title := Label.new()
-	title.text = "새벽까지 넘길까요? 오늘 밤은 나가지 않습니다."
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 18)
-	box.add_child(title)
-	var note := Label.new()
-	note.text = "쉰 밤: 동료 피로 0 · 부상 회복. 귀환 보상은 없습니다."
-	note.add_theme_font_size_override("font_size", 12)
-	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
-	box.add_child(note)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 24)
-	box.add_child(buttons)
-	var yes: Button = _portal_button("예", func() -> void:
-		_portal_box.visible = false
-		_start_dawn_skip())
-	yes.name = "DawnYes"
-	buttons.add_child(yes)
-	buttons.add_child(_portal_button("아니오", func() -> void: _portal_box.visible = false))
-	_portal_box.visible = true
+	ConfirmBox.ask("새벽까지 넘기시겠습니까? 오늘 밤은 나가지 않습니다.", ["쉰 밤: 동료 피로 0 · 부상 회복. 귀환 보상은 없습니다."],
+		_start_dawn_skip, Callable(), {"yes_name": "DawnYes"})
 
 
 ## 새벽까지 빨리 감기 (밤 근무 산출은 새벽 정산 그대로). 20:00 고백 컷인이 있으면 한 번 멈춰 보여 줌
@@ -1183,7 +1154,7 @@ func guide_first(id: String, ring: Variant = null) -> void:
 
 ## 해 질 녘 성문이 보라빛이고 사냥을 나갈 수 있나 (처음 안내 first_departure, C-061)
 func portal_open() -> bool:
-	return gate_lit() and not _report_box.visible and not _portal_box.visible
+	return gate_lit() and not _report_box.visible and not _modal_up()
 
 
 ## 성문 (포탈)의 화면 사각형
@@ -1206,23 +1177,9 @@ func night_left() -> int:
 	return maxi(left, rules.min_night_minutes)
 
 
-## 성문 확인 창 (screens.md ⑱, C-068): 낮 「아직 해가 떠 있습니다…」 / 18:00 ~ 04:00 「사냥 맵으로…」 / 04:00 ~ 06:00 「오늘 밤은 늦었습니다」
+## 성문 확인 창 (screens.md ⑱, C-068 · C-071 공용 확인 창): 낮 「아직 해가 떠 있습니다…」 / 18:00 ~ 04:00 「사냥 맵으로…」 / 04:00 ~ 06:00 「오늘 밤은 늦었습니다」
 func _show_portal() -> void:
 	_hud.close_popup()
-	_modal_kind = "portal"
-	for child in _portal_box.get_children():
-		_portal_box.remove_child(child)
-		child.queue_free()
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	_portal_box.add_child(box)
-	var title := Label.new()
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 18)
-	box.add_child(title)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 24)
 	var evening: bool = _t.dusk_day == _t.day
 	var closed: String = ""
 	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037)
@@ -1232,19 +1189,8 @@ func _show_portal() -> void:
 	elif evening and _t.minute >= _t.rules.gate_close_minute:
 		closed = "곧 동이 틉니다. 오늘 밤은 늦었습니다."
 	if closed != "":
-		title.text = closed.get_slice("|", 0)
-		if closed.contains("|"):
-			var locked := Label.new()
-			locked.text = closed.get_slice("|", 1)
-			locked.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			locked.add_theme_color_override("font_color", Color(0.85, 0.8, 1.0))
-			box.add_child(locked)
-		box.add_child(buttons)
-		buttons.add_child(_portal_button("닫기", func() -> void: _portal_box.visible = false))
-		_modal_kind = "modal"
-		_portal_box.visible = true
+		ConfirmBox.ask(closed.get_slice("|", 0), [closed.get_slice("|", 1)] if closed.contains("|") else [], Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 		return
-	title.text = "사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?"
 	var region: Dictionary = _run.departure_region(_run.next_night_day())
 	var names: PackedStringArray = []
 	for unit in _run.next_party():
@@ -1255,15 +1201,9 @@ func _show_portal() -> void:
 	info.name = "PortalInfo"
 	info.text = "%s · %s · %02d:%02d · 남은 밤 %d시간%s" % [region.get("name", "갈 수 있는 곳 없음"), " + ".join(names), m / 60 % 24, m % 60,
 		left / 60, " %d분" % (left % 60) if left % 60 != 0 else ""]
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
-	box.add_child(info)
-	box.add_child(buttons)
-	var yes: Button = _portal_button("예", _portal_yes)
-	yes.name = "PortalYes"
-	yes.disabled = region.is_empty()
-	buttons.add_child(yes)
-	buttons.add_child(_portal_button("아니오", func() -> void: _portal_box.visible = false))
 	var link := Button.new()
 	link.name = "PortalChange"
 	link.text = "파티 · 지역 바꾸기 ›"
@@ -1273,9 +1213,17 @@ func _show_portal() -> void:
 	link.add_theme_font_size_override("font_size", 12)
 	link.add_theme_color_override("font_color", Color(0.75, 0.65, 1.0))
 	link.tooltip_text = "출발 준비 화면으로 (지역 · 파티 · 칙령). [닫기]로 영지에 돌아옴"
-	link.pressed.connect(_portal_change)
-	box.add_child(link)
-	_portal_box.visible = true
+	link.pressed.connect(func() -> void:
+		ConfirmBox.close_any()
+		_portal_change())
+	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
+		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [info], "after": [link]})
+	box.yes_button.disabled = region.is_empty()
+
+
+## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)
+func _modal_up() -> bool:
+	return _portal_box.visible or ConfirmBox.is_open()
 
 
 func _portal_button(text: String, on_press: Callable) -> Button:
@@ -1289,7 +1237,6 @@ func _portal_button(text: String, on_press: Callable) -> Button:
 
 ## 「예」: 저녁이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 18:00 순서 (축제 질문이 걸리면 물어봄) → 출발
 func _portal_yes() -> void:
-	_portal_box.visible = false
 	if _t.dusk_day != _t.day:
 		_portal_after_report = true
 		_log("성문: 남은 낮을 빨리 감는다")
@@ -1309,7 +1256,6 @@ func _fast_to_dusk() -> void:
 
 ## 「파티 · 지역 바꾸기 ›」: 출발 준비 화면 (영지는 그대로, [닫기]로 돌아옴. 낮이면 먼저 18:00까지 빨리 감기)
 func _portal_change() -> void:
-	_portal_box.visible = false
 	if _t.dusk_day != _t.day:
 		_portal_after_report = false
 		_fast_to_dusk()
@@ -1722,9 +1668,7 @@ func _refresh_side() -> void:
 				up.text = "업그레이드"  # 비용 · 막힌 이유는 툴팁
 				up.tooltip_text = "%d레벨: %s%s" % [level + 1, ", ".join(parts), "\n(%s)" % reason if reason != "" else ""]
 				up.disabled = reason != "" or _day_done
-				up.pressed.connect(func() -> void:
-					_t.upgrade(b.uid)
-					_refresh())
+				up.pressed.connect(func() -> void: _ask_upgrade(b))  # 확인 창 → [예]일 때 재료가 빠짐 (C-071)
 				_side.add_child(up)
 				GameState.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
 		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
@@ -1741,10 +1685,7 @@ func _refresh_side() -> void:
 		remove.text = "철거"
 		remove.tooltip_text = "덜 지은 현장은 낸 비용 전부, 다 지은 건물은 50%를 바로 돌려받음"
 		remove.disabled = _day_done
-		remove.pressed.connect(func() -> void:
-			_t.demolish(b.uid)
-			_selected_uid = 0
-			_refresh())
+		remove.pressed.connect(func() -> void: _ask_demolish(b))  # 확인 창 (C-071)
 		_side.add_child(remove)
 		return
 	if _side_view != "companions":
@@ -1784,6 +1725,59 @@ func _refresh_side() -> void:
 
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
+## 건물 철거 확인 창 (C-071 ①): 돌려받는 것 · 일자리 · 집 · 창고 상한. [예] → 헐림 (도구는 그대로 쥔 채)
+func _ask_demolish(b: Dictionary) -> void:
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
+	var unfinished: bool = b.days_left > 0
+	var notes: Array[String] = []
+	var back: Dictionary = _t.demolish_refund(b)
+	notes.append("낸 비용을 전부 돌려받습니다" if unfinished else ("%s을 돌려받습니다" % _cost_text(back) if not back.is_empty() else "돌려받는 것이 없습니다"))
+	var workers: int = _t.book.seated(b.uid).size()
+	if workers > 0:
+		notes.append("일하던 %d명이 일자리를 잃습니다" % workers)
+	var living: int = _t.book.residents_of(b.uid).size() if _t.is_home(b) else 0
+	if living > 0:
+		notes.append("사는 %d명이 집을 잃습니다" % living)
+	if not unfinished:
+		var cut: PackedStringArray = []
+		for res: String in Logistics.STORED:
+			var n: int = data.storage_cap(res, int(b.get("level", 1)))
+			if n > 0:
+				cut.append("%s −%d" % [TerritoryLogic.resource_name(res), n])
+		if not cut.is_empty():
+			notes.append("상한이 %s로 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % " · ".join(cut))
+	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
+	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [data.display_name, level, ConfirmBox.obj(data.display_name)], notes, func() -> void:
+		if _t.by_uid(b.uid).is_empty():
+			return
+		_t.demolish(b.uid)
+		if _selected_uid == b.uid:
+			_selected_uid = 0
+		_prompt.text = "%s 철거 — %s" % [data.display_name, "낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다."]
+		_log("%s 철거" % data.display_name)
+		_refresh())
+
+
+## 업그레이드 확인 창 (C-071 ②): 드는 것 → [예]일 때 재료가 빠짐
+func _ask_upgrade(b: Dictionary) -> void:
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
+	var cost: Dictionary = _t.upgrade_cost(b)
+	var notes: Array[String] = ["드는 것: %s" % _cost_text(cost)]  # 올리는 동안에도 원래 레벨로 일함 → 쉬는 줄 없음
+	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [data.display_name, ConfirmBox.obj(data.display_name), int(b.get("level", 1)) + 1], notes, func() -> void:
+		_t.upgrade(b.uid)
+		_refresh())
+
+
+## 비용 · 돌려받는 것 글: 「나무 15 · 돌 5」 (자원 · 아이템)
+func _cost_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for key: String in cost:
+		if int(cost[key]) <= 0:
+			continue
+		parts.append("%s %d" % [TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else _item_name(key), int(cost[key])])
+	return " · ".join(parts)
+
+
 func _after_instant() -> void:
 	for line in _t.take_events():
 		_log(line)
@@ -2809,9 +2803,18 @@ func _prison_view() -> void:
 			button.tooltip_text = _prisoner_tip(action, p) + ("\n못 함: " + reason if reason != "" else "")
 			button.disabled = reason != "" or _day_done
 			var id: int = p.id
+			var who: String = String(p.name)
 			button.pressed.connect(func() -> void:
-				_last_result = castle.prisoner_action(id, action)
-				_refresh())
+				var run_it: Callable = func() -> void:
+					_last_result = castle.prisoner_action(id, action)
+					_refresh()
+				# 포로가 사라지는 선택은 확인 창 (C-071 ⑤): 몸값 · 팔기 · 처형
+				var question: String = {"ransom": "포로 %s 몸값을 받고 돌려보내시겠습니까?", "sell": "포로 %s 상인에게 파시겠습니까?",
+					"execute": "포로 %s 처형하시겠습니까?"}.get(action, "")
+				if question == "":
+					run_it.call()
+				else:
+					ConfirmBox.ask(question % (who + ConfirmBox.obj(who)), [_prisoner_tip(action, castle.prisoner_by_id(id))], run_it))
 			row.add_child(button)
 		_side.add_child(row)
 	_back_to_castle()
@@ -2908,10 +2911,15 @@ func _market_view() -> void:
 		button.text = "%s — 금화 %d%s" % [label, castle.price_of(entry), " (팔림)" if entry.sold else ""]
 		button.disabled = entry.sold or _t.gold < castle.price_of(entry) or _day_done
 		var index: int = i
-		button.pressed.connect(func() -> void:
+		var buy_it: Callable = func() -> void:
 			_last_result = castle.buy(index)
 			_run.collect_bought_gear()
-			_refresh())
+			_refresh()
+		if String(entry.kind) == "slave":  # 노예 사기는 확인 창 (C-071 ⑥), 일반 물건은 바로
+			var slave_text: String = "%s%s 금화 %d에 사시겠습니까?" % [label, ConfirmBox.obj(label), castle.price_of(entry)]
+			button.pressed.connect(func() -> void: ConfirmBox.ask(slave_text, ["영지민이 1명 늘어납니다 (집 필요)"], buy_it))
+		else:
+			button.pressed.connect(buy_it)
 		_side.add_child(button)
 	var sell: Array[Dictionary] = castle.sellables()
 	if not sell.is_empty():
@@ -2922,9 +2930,11 @@ func _market_view() -> void:
 			button.text = "%s 1개 팔기 (가진 것 %d) — 금화 %d" % [_item_name(s.id), s.count, s.price]
 			button.disabled = _day_done
 			var item_id: String = s.id
-			button.pressed.connect(func() -> void:
-				_last_result = castle.sell_item(item_id)
-				_refresh())
+			var sell_text: String = "%s 1개를 금화 %d에 파시겠습니까?" % [_item_name(s.id), s.price]
+			button.pressed.connect(func() -> void:  # 팔기는 확인 창 (C-071 ⑥)
+				ConfirmBox.ask(sell_text, [], func() -> void:
+					_last_result = castle.sell_item(item_id)
+					_refresh()))
 			_side.add_child(button)
 	_side_label("포로는 지하 감옥에서 「팔기」로 팔 수 있어요.", 12)
 	_back_to_castle()
@@ -3297,7 +3307,7 @@ var _sun_warned: bool = false
 
 
 func _ui_blocking() -> bool:
-	return _portal_box.visible or _report_box.visible or _witch.visible or _game_over
+	return _modal_up() or _report_box.visible or _witch.visible or _game_over
 
 
 func _walk_lord(delta: float) -> void:
@@ -3543,9 +3553,11 @@ func _show_overflow() -> void:
 		drop.name = "Discard"
 		drop.text = "버리기"
 		drop.focus_mode = Control.FOCUS_NONE
-		drop.pressed.connect(func() -> void:
-			lg.discard(res, int(amount.value))
-			_show_overflow())
+		drop.pressed.connect(func() -> void:  # 「버리기」는 확인 창 (C-071 ⑦), 「−」 1개는 바로
+			var n: int = int(amount.value)
+			ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [TerritoryLogic.resource_name(res), n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
+				lg.discard(res, n)
+				_show_overflow()))
 		line.add_child(drop)
 	var ok := Button.new()
 	ok.name = "OverflowOk"

@@ -348,6 +348,8 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	_check(scene._portal_box.visible, "Esc로는 안 닫힘")
 	await _press(scene._portal_box.find_child("Overflow_wood", true, false).find_child("Discard", true, false))
+	_check(ConfirmBox.is_open() and scene._t.wood > wood_cap and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("나무 7을 버리시겠습니까"), "「버리기」 → 확인 창 (C-071)")
+	await _press(ConfirmBox.current.find_child("ConfirmYes", true, false))
 	ok_button = scene._portal_box.find_child("OverflowOk", true, false)
 	_check(scene._t.wood == wood_cap and ok_button != null and not ok_button.disabled, "「버리기」 (넘친 7) → 상한 안, 확인 켜짐")
 	await _press(ok_button)
@@ -503,7 +505,13 @@ func _run() -> void:
 		if child is Button and child.text.begins_with("업그레이드"):
 			up = child
 	await _press(up)
-	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 클릭 → 오늘 낮에 2레벨로")
+	var up_q: String = (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text if ConfirmBox.is_open() else ""
+	_check(up_q.contains("2레벨로 올리시겠습니까") and not scene._t.buildings[-1].upgrading and int(scene._t.items.get("hide", 0)) == 3, "업그레이드 → 확인 창, 재료는 아직 그대로 (C-071: %s)" % up_q)
+	var m_up: float = scene._minute
+	await process_frame
+	_check(scene._minute == m_up, "확인 창이 떠 있는 동안 시계 멈춤")
+	await _press(ConfirmBox.current.find_child("ConfirmYes", true, false))
+	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 [예] → 오늘 낮에 2레벨로")
 
 	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
 	scene._t.gold += 200
@@ -921,6 +929,19 @@ func _test_fell(scene: Control) -> void:
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
 	_check(t.ground(corner) == "." and t.wood == wood_was + 2 and scene._prompt.text.contains("치웠습니다"), "나무 칸 클릭 → 바로 빈 땅 + 나무 2 (%s)" % scene._prompt.text)
 	_check(t.ground(corner + Vector2i(1, 0)) == "F", "옆 나무 칸은 그대로 (한 칸씩)")
+	# 건물 철거 (C-071): 확인 창 → 아니오면 그대로 · 예면 헐림
+	var target: Dictionary = t.buildings.filter(func(x: Dictionary) -> bool: return x.id != "lord_house" and not x.get("start", false))[-1] if t.buildings.any(func(x: Dictionary) -> bool: return x.id != "lord_house" and not x.get("start", false)) else {}
+	if not target.is_empty():
+		scene._ask_demolish(target)
+		await process_frame
+		var dq: String = (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text if ConfirmBox.is_open() else ""
+		_check(dq.contains("철거하시겠습니까") and not t.by_uid(target.uid).is_empty(), "건물 철거 → 확인 창 (%s)" % dq)
+		await _key(KEY_ESCAPE)
+		_check(not ConfirmBox.is_open() and not t.by_uid(target.uid).is_empty() and scene._mode == scene.Mode.DEMOLISH, "Esc = 아니오 → 건물 그대로 · 철거 도구는 쥔 채")
+		scene._ask_demolish(target)
+		await process_frame
+		await _key(KEY_ENTER)
+		_check(t.by_uid(target.uid).is_empty(), "Enter = 예 → 헐림")
 	await _click(_cell(grid, Vector2(0, 0)), MOUSE_BUTTON_RIGHT)
 	scene._set_mode(scene.Mode.SELECT)
 	# 도로 (C-040): 건설 탭 「도로」 → 끌면 가로 줄 · 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움

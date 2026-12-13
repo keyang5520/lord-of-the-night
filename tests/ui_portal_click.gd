@@ -69,6 +69,14 @@ func _find_button(parent: Node, prefix: String) -> Button:
 	return null
 
 
+## 공용 확인 창 (C-071): 성문 · 새벽 창은 여기로 옮김
+var _none: Node = Node.new()
+
+
+func _cbox() -> Node:
+	return ConfirmBox.current if ConfirmBox.is_open() else _none
+
+
 func _all_text(node: Node) -> String:
 	var text: String = (node as Label).text if node is Label else ""
 	for child in node.get_children():
@@ -93,32 +101,32 @@ func _run() -> void:
 	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "성문 자리에는 못 지음")
 	print("[1일 낮: 성문은 잠기지 않음 (C-064)]")
 	await _click(_portal_point(scene))
-	var text0: String = _all_text(scene._portal_box)
-	_check(scene._portal_box.visible and text0.contains("아직 해가 떠 있습니다") and not text0.contains("꺼진 돌문"), "1일 낮 성문 → 「해 질 녘까지 기다렸다가…」 (%s)" % text0.strip_edges())
-	await _click(_find_button(scene._portal_box, "아니오").global_position + Vector2(10, 10))
-	_check(not scene._portal_box.visible and not scene._day_done, "「아니오」 → 낮 계속")
+	var text0: String = _all_text(_cbox())
+	_check(ConfirmBox.is_open() and text0.contains("아직 해가 떠 있습니다") and not text0.contains("꺼진 돌문"), "1일 낮 성문 → 「해 질 녘까지 기다렸다가…」 (%s)" % text0.strip_edges())
+	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
+	_check(not ConfirmBox.is_open() and not scene._day_done, "「아니오」 → 낮 계속")
 	print("[1일 18:00: 시계는 안 멈추고 성문만 열림 (C-068)]")
 	gs.guide_set_on(false)  # 처음 안내는 ui_guide_click에서 봄
 	gs.first_guide.clear()
 	var blood_before: int = scene._t.blood
 	scene._fast_to_dusk()
 	await _frames(3)
-	_check(scene._t.dusk_day == scene._t.day and not scene._day_done and not scene._report_box.visible and not scene._portal_box.visible and scene.gate_lit(), "18:00: 창 없이 성문이 보라빛 · 시계 그대로")
+	_check(scene._t.dusk_day == scene._t.day and not scene._day_done and not scene._report_box.visible and not ConfirmBox.is_open() and scene.gate_lit(), "18:00: 창 없이 성문이 보라빛 · 시계 그대로")
 	_check(gs.run.meal_night == 1 and scene._t.blood <= blood_before, "18:00 영주 식사 (나가지 않아도, 피 %d → %d)" % [blood_before, scene._t.blood])
 	var m0: float = scene._minute
 	await _frames(10)
 	_check(scene._minute > m0, "18:00 뒤에도 시계가 흐름 (%.1f → %.1f)" % [m0, scene._minute])
 	await _click(_portal_point(scene))
-	var text1: String = _all_text(scene._portal_box)
-	_check(scene._portal_box.visible and text1.contains("사냥 맵으로 이동하시겠습니까?") and text1.contains("남은 밤 12시간"), "18:00 성문 → 「이동하시겠습니까?」 · 남은 밤 12시간 (%s)" % text1.strip_edges())
+	var text1: String = _all_text(_cbox())
+	_check(ConfirmBox.is_open() and text1.contains("사냥 맵으로 이동하시겠습니까?") and text1.contains("남은 밤 12시간"), "18:00 성문 → 「이동하시겠습니까?」 · 남은 밤 12시간 (%s)" % text1.strip_edges())
 	_check(text1.contains("미라벨") and not text1.contains("볼크"), "첫 밤은 영주 혼자")
-	await _click(_find_button(scene._portal_box, "아니오").global_position + Vector2(10, 10))
+	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
 	print("[22:00 성문 → 남은 밤 8시간 → 밤 지도 22:00부터]")
 	scene._minute = TerritoryHud.DAY_START + 960
 	scene._run_hours()
 	await _frames(2)
 	await _click(_portal_point(scene))
-	var text2: String = _all_text(scene._portal_box)
+	var text2: String = _all_text(_cbox())
 	_check(text2.contains("22:00") and text2.contains("남은 밤 8시간"), "22:00 성문 (%s)" % text2.strip_edges())
 	await _key(KEY_ENTER)
 	await _frames(10)
@@ -142,14 +150,14 @@ func _run() -> void:
 	await _frames(2)
 	print("[04:00 성문 → 오늘 밤은 늦었습니다]")
 	await _click(_portal_point(scene))
-	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("오늘 밤은 늦었습니다") and _find_button(scene._portal_box, "예") == null, "04:00 뒤 성문 → 「곧 동이 틉니다…」 [닫기]만")
-	await _click(_find_button(scene._portal_box, "닫기").global_position + Vector2(10, 10))
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("오늘 밤은 늦었습니다") and _find_button(_cbox(), "예") == null, "04:00 뒤 성문 → 「곧 동이 틉니다…」 [닫기]만")
+	await _click(_find_button(_cbox(), "닫기").global_position + Vector2(10, 10))
 	print("[새벽까지 ▶▶ → 쉰 밤]")
 	var dawn: Button = scene._hud.dawn_button
 	_check(dawn.visible, "18:00 뒤 시계 옆 [새벽까지 ▶▶]")
 	await _click(dawn.global_position + dawn.size / 2.0)
-	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("새벽까지 넘길까요"), "확인 창")
-	await _click((scene._portal_box.find_child("DawnYes", true, false) as Button).global_position + Vector2(10, 10))
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("새벽까지 넘기시겠습니까"), "확인 창")
+	await _click((_cbox().find_child("DawnYes", true, false) as Button).global_position + Vector2(10, 10))
 	for i in 300:
 		await _frames(1)
 		if current_scene != scene:
@@ -169,16 +177,16 @@ func _run() -> void:
 	scene._report_box.visible = false
 	scene._run.dawn_pending = false
 	await _click(_portal_point(scene))
-	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("아직 해가 떠 있습니다"), "낮 포탈 클릭 → 낮 문구")
-	_check(_all_text(scene._portal_box).contains("검은 숲"), "창에 갈 지역 (%s)" % _all_text(scene._portal_box).strip_edges())
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("아직 해가 떠 있습니다"), "낮 포탈 클릭 → 낮 문구")
+	_check(_all_text(_cbox()).contains("검은 숲"), "창에 갈 지역 (%s)" % _all_text(_cbox()).strip_edges())
 	var minute: float = scene._minute
 	await _frames(3)
 	_check(scene._minute == minute, "창이 떠 있는 동안 낮 시계 멈춤")
 	await _key(KEY_ESCAPE)
-	_check(not scene._portal_box.visible and not scene._day_done, "Esc → 아니오 (낮 계속)")
+	_check(not ConfirmBox.is_open() and not scene._day_done, "Esc → 아니오 (낮 계속)")
 	await _click(_portal_point(scene))
-	await _click(_find_button(scene._portal_box, "아니오").global_position + Vector2(10, 10))
-	_check(not scene._portal_box.visible and not scene._day_done, "「아니오」 클릭 → 아무 일 없음")
+	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
+	_check(not ConfirmBox.is_open() and not scene._day_done, "「아니오」 클릭 → 아무 일 없음")
 	await _click(_portal_point(scene))
 	var night_before: int = gs.run.night_index
 	await _key(KEY_ENTER)

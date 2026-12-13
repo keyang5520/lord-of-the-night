@@ -1019,6 +1019,25 @@ func place(id: String, pos: Vector2i) -> bool:
 
 ## 철거 (C-059 4장): 다 지은 건물은 건설비의 50%를 바로 자원으로, 덜 지은 현장은 낸 것 전부. 올리는 중이면 업그레이드 비용도 전부.
 ## 상한을 넘으면 넘침 창 (창고를 철거해 상한이 줄어도 같음)
+## 철거하면 돌려받는 것 (확인 창 글, C-071). demolish()와 같은 셈
+func demolish_refund(b: Dictionary) -> Dictionary:
+	var back: Dictionary = {}
+	var parts: Array = []
+	if b.days_left > 0:
+		parts.append([b.get("cost", {}), 1.0])
+	else:
+		parts.append([building_data(b.id).cost(), rules.demolish_refund])
+		if b.get("upgrading", false):
+			parts.append([b.get("cost", {}), 1.0])
+	for part: Array in parts:
+		var cost: Dictionary = part[0]
+		for key: String in cost:
+			var amount: int = floori(int(cost[key]) * float(part[1]))
+			if amount > 0:
+				back[key] = int(back.get(key, 0)) + amount
+	return back
+
+
 func demolish(uid: int) -> bool:
 	var b: Dictionary = by_uid(uid)
 	if b.is_empty():

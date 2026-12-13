@@ -85,7 +85,18 @@ func spoil_text(info: Dictionary) -> String:
 	return String(info.name)
 
 
+## 전리품 카드 클릭 → 확인 창 (C-071 ④). [아니오]면 다시 고름
 func _pick(info: Dictionary) -> void:
+	var entry: String = info.entry
+	var notes: Array[String] = []
+	if _run.spoil_needs_target(entry):
+		notes.append("다듬을 칙령을 다음에 고릅니다" if info.kind == "refine" else "칙령 칸과 서랍이 꽉 차 하나를 불태우거나 버려야 합니다")
+	elif info.kind == "edict" and not info.plus and _run.edicts.size() >= _run.edict_slots():
+		notes.append("칙령 칸이 차서 서랍으로 갑니다")
+	ConfirmBox.ask("「%s」%s 가져가시겠습니까?" % [String(info.name), ConfirmBox.obj(String(info.name))], notes, _pick_now.bind(info))
+
+
+func _pick_now(info: Dictionary) -> void:
 	var entry: String = info.entry
 	if _run.spoil_needs_target(entry):
 		_ask_target(info)
@@ -219,7 +230,15 @@ func _show_skill_pick(note: String) -> bool:
 	return true
 
 
+## 레벨업 스킬 클릭 → 확인 창 (C-071 ③). [아니오]면 다시 고름
 func _choose_skill(skill: SkillData) -> void:
+	var unit_id: String = _run.skill_offer.unit_id
+	var who: String = _run.roster()[unit_id].display_name
+	var notes: Array[String] = ["스킬 칸이 차서 하나를 잊어야 합니다"] if _run.slots_full(unit_id) else []
+	ConfirmBox.ask("%s의 스킬로 「%s」%s 고르시겠습니까?" % [who, skill.display_name, ConfirmBox.obj(skill.display_name)], notes, _choose_skill_now.bind(skill))
+
+
+func _choose_skill_now(skill: SkillData) -> void:
 	var unit_id: String = _run.skill_offer.unit_id
 	var who: String = _run.roster()[unit_id].display_name
 	if _run.slots_full(unit_id):

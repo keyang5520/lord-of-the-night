@@ -150,6 +150,7 @@ func load_run(path: String = "") -> bool:
 		field_region_chosen = true
 	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장)
 		clear_suspend()
+	saved_mark = progress_mark()  # 불러온 그대로면 「저장 안 한 진행」 없음
 	return true
 
 
@@ -204,6 +205,23 @@ func save_run() -> void:
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
 	file.store_string(JSON.stringify(data, "\t"))
+	saved_mark = progress_mark()
+	saved_clock = Time.get_time_string_from_system().left(5)
+
+
+## 마지막 저장 뒤 진행이 있나 (C-071 ⑩ 메뉴로 나가기 확인): 영지 날 · 분으로 어림
+var saved_mark: String = ""
+var saved_clock: String = ""
+
+
+func progress_mark() -> String:
+	if run == null or run.territory == null:
+		return ""
+	return "%d:%d" % [run.territory.day, run.territory.minute]
+
+
+func unsaved_progress() -> bool:
+	return run != null and progress_mark() != saved_mark
 
 
 func has_save() -> bool:
