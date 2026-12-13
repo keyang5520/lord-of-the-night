@@ -14,6 +14,7 @@ func _init() -> void:
 	_run("C-039: 근무 시간", _test_work_hours)
 	_run("C-040: 도로", _test_roads)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
+	_run("C-069: 치료소 건강검진 · 빈혈 치료", _test_clinic)
 	_run("영지민 혼잣말 말풍선", _test_chatter)
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
@@ -3097,6 +3098,48 @@ func _test_roads() -> void:
 
 
 ## C-044: 건설 칩 · 장식 겹침 +6 · 영주의 동상 · 약초방 · 목욕탕 · 선술집
+func _test_clinic() -> void:
+	_check(TerritoryLogic.building_data("herb_hut").display_name == "치료소" and TerritoryLogic.building_data("herb_hut").max_level == 2, "약초방 → 치료소 (id herb_hut 그대로 · 최대 2레벨)")
+	var t := _flat()
+	_rich(t)
+	for i in 6:
+		t.book.add(t.book.make("native"))
+	var clinic: Dictionary = _put_building(t, "herb_hut", Vector2i(1, 14))
+	for p in t.book.people:
+		p.blood_vol = 100
+		p.donated_today = false
+		p.memories = []
+	t.book.people[0].blood_vol = 70  # 80 아래는 검진 안 받음
+	var lines: Array[String] = []
+	t._checkups(lines)
+	_check(t.checkups_today == 0 and lines.is_empty() and not t.clinic_staffed(), "주인(약초사)이 없으면 검진 0")
+	t.book.set_job(t.book.people[1], "")
+	t.book.set_job(t.book.people[2], "")
+	_check(t.book.seat_best(clinic) and t.clinic_staffed() and t.clinic_slots() == 3, "주인이 앉으면 하루 검진 3명")
+	var blood0: int = t.blood
+	var sus0: int = t.suspicion
+	t._checkups(lines)
+	var checked: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.donated_today)
+	_check(t.checkups_today == 3 and checked.size() == 3 and t.blood > blood0 and t.suspicion == sus0, "3명 검진 · 피 +%d · 의심 그대로" % (t.blood - blood0))
+	_check(checked.all(func(p: Dictionary) -> bool: return int(p.blood_vol) == 80 and int(p.donations) == 0 and str(t.book.mood_reasons(p).map(func(r: Dictionary) -> String: return String(r.text))).contains("영주님이 건강을 챙겨 주심")), "검진: 혈액량 −20 · 헌혈 횟수 안 셈 · 기분 「영주님이 건강을 챙겨 주심」")
+	_check(not t.book.people[0].donated_today, "혈액량 80 아래는 안 받음")
+	var donated: Dictionary = t.book.donate(10)
+	_check(int(donated.count) == t.book.people.filter(func(p: Dictionary) -> bool: return int(p.donations) > 0).size() and checked.all(func(p: Dictionary) -> bool: return int(p.donations) == 0), "같은 날 검진받은 사람은 병원 헌혈에서 안 뽑힘")
+	clinic.level = 2
+	_check(t.clinic_slots() == 5, "2레벨 검진 5명")
+	# 빈혈 치료: 혈액량 회복 2배
+	var sick: Dictionary = t.book.people[0]
+	sick.blood_vol = 40
+	var other: Dictionary = t.book.people[1]
+	other.blood_vol = 60
+	t.book.daily_needs(false)
+	var base: int = t.rules.blood_regen + (t.rules.blood_regen_trait if t.book.has_trait(sick, "sturdy") else (-t.rules.blood_regen_trait if t.book.has_trait(sick, "frail") else 0))
+	_check(int(sick.blood_vol) == 40 + base + t.rules.blood_regen, "빈혈(50↓) 혈액량 회복 2배 (40 → %d)" % sick.blood_vol)
+	_check(int(other.blood_vol) > 60 and int(other.blood_vol) <= 60 + t.rules.blood_regen + t.rules.blood_regen_trait, "빈혈 아니면 그대로 (60 → %d)" % other.blood_vol)
+	var t2: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	_check(t2.checkups_total == 3 and t2.checkups_today == 3, "검진 수 저장")
+
+
 func _test_welfare() -> void:
 	var ids: Array = TerritoryTabs.CHIPS.map(func(c: Array) -> String: return String(c[0]))
 	_check(ids.has("welfare") and ids.has("decor") and ids.has("monument") and (TerritoryTabs.CHIPS[2][2] as Array).has("mine"), "건설 칩: 복지 · 장식 · 기념물 (재료에 광산)")
@@ -3123,9 +3166,7 @@ func _test_welfare() -> void:
 	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 14, "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8")
 	t.stage = 2
 	_check(t.place_block_reason("lord_statue", Vector2i(14, 1)).contains("1채만"), "동상은 1채만")
-	# 약초방: 주인이 있어야
-	var herb: Dictionary = _put_building(t, "herb_hut", Vector2i(1, 14))
-	_check(not t.herb_staffed() and t.book.seat_best(herb) and t.herb_staffed(), "약초방은 주인(약초사)이 앉아야 배탈 반")
+
 	# 목욕탕: 피로 높은 순 · 피로 −15 · 그날 헌혈 표시
 	for x in t.book.people:
 		x.fatigue = 50

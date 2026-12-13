@@ -27,7 +27,7 @@ const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smit
 	"sawmill": "wood", "brick_kiln": "stone", "smelter": "smith", "bakery": "cook", "carpenter": "build",
 	"mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt", "tax_office": "int"}
 ## 기분 이유 이름 (기억 key → 상태창 글)
-const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "family_donated": "가족이 헌혈을 너무 자주 함",
+const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 헌혈을 너무 자주 함",
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
@@ -866,7 +866,7 @@ func donate(slots: int) -> Dictionary:
 	var r: TerritoryRules = _rules()
 	var threshold: int = int(r.donation_policies.get(policy, 60))
 	var candidates: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
-		return p.donate != "exclude" and t.day > p.rest_until and (p.blood_vol >= threshold or p.donate == "priority") and p.blood_vol > r.severe_anemia_threshold)
+		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and (p.blood_vol >= threshold or p.donate == "priority") and p.blood_vol > r.severe_anemia_threshold)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa: int = (1000 if a.donate == "priority" else 0) + a.blood_vol
 		var pb: int = (1000 if b.donate == "priority" else 0) + b.blood_vol
@@ -900,6 +900,34 @@ func donate(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
+## 치료소 건강검진 (C-069): 혈액량 checkup_threshold↑인 사람만, 높은 순으로 slots명. 피 계산은 헌혈과 같고
+## 혈액량 −checkup_cost · 기분 +2 「영주님이 건강을 챙겨 주심」 · 헌혈 횟수(가족 기분)는 안 셈. 같은 날 병원에서는 안 뽑힘 (donated_today)
+func checkup(slots: int) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var candidates: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
+		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.blood_vol > b.blood_vol if a.blood_vol != b.blood_vol else a.id < b.id)
+	var total: float = 0.0
+	var count: int = 0
+	for p in candidates.slice(0, slots):
+		var taste: float = float(r.taste_mult.get(p.taste, 1.0))
+		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
+			taste *= r.rare_blood_distill_mult
+		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0
+		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0) * (1.0 + bath) * t.edict_donation_mult()
+		p.blood_vol = maxi(p.blood_vol - r.checkup_cost, 0)
+		p.donated_today = true
+		count += 1
+		if has_trait(p, "worshipper"):
+			add_memory(p, "worship_donated")
+		else:
+			add_memory(p, "checkup")
+		_write_log(p, "checkup")
+	return {"blood": roundi(total), "count": count}
+
+
 ## 혈액량·건강 (낮이 끝날 때). fed = 오늘 끼니를 거르지 않았나.
 ## 포만감은 먹을 때 (배고프면 알아서, Kitchen · C-024)와 시간마다(fatigue_hour · night_sleep), 피로도도 시간마다 (C-020)
 func daily_needs(fed: bool) -> void:
@@ -908,6 +936,8 @@ func daily_needs(fed: bool) -> void:
 	for p in people:
 		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
 		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
+		if p.blood_vol <= r.anemia_threshold and t.clinic_staffed():  # 치료소 빈혈 치료 (C-069)
+			regen = roundi(regen * r.anemia_heal_mult)
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
 		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
 		var health: int = 3 + (3 if t.count_built("hospital") > 0 else 0)

@@ -1644,6 +1644,7 @@ func _end_hour() -> Array[String]:
 func _close_work_day() -> void:
 	var lines: Array[String] = []
 	_evening_visits(lines)  # 목욕탕 · 선술집 (헌혈보다 먼저)
+	_checkups(lines)  # 치료소 검진 (병원 헌혈보다 먼저, C-069)
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
@@ -1654,12 +1655,35 @@ func _close_work_day() -> void:
 	_day_report.append_array(lines)
 
 
-## 약초방에 주인이 있나 (C-044): 있으면 배탈이 반만에 나음
-func herb_staffed() -> bool:
+## 주인(약초사)이 앉은 치료소가 있나 (C-069, id herb_hut): 있으면 빈혈 영지민 혈액량 회복 2배
+func clinic_staffed() -> bool:
+	return clinic_slots() > 0
+
+
+## 치료소 하루 검진 자리 = 주인이 앉은 치료소마다 레벨별 자리 (효율과 상관없음, 복지 건물 규칙)
+func clinic_slots() -> int:
+	var n: int = 0
 	for b in buildings:
 		if b.id == "herb_hut" and is_on(b) and not book.seated(b.uid).is_empty():
-			return true
-	return false
+			var level: int = clampi(int(b.get("level", 1)), 1, rules.checkup_slots.size())
+			n += rules.checkup_slots[level - 1]
+	return n
+
+
+## 치료소 건강검진 (C-069): 병원 헌혈보다 먼저 (한 사람은 하루 한 곳). 의심은 오르지 않음
+func _checkups(lines: Array[String]) -> void:
+	checkups_today = 0
+	var slots: int = clinic_slots()
+	if slots <= 0:
+		return
+	var result: Dictionary = book.checkup(slots)
+	checkups_today = int(result.count)
+	if checkups_today <= 0:
+		return
+	checkups_total += checkups_today
+	var before: int = blood
+	blood = mini(blood + edict_blood(int(result.blood)), blood_cap())
+	lines.append("치료소: 영지민 %d명 건강검진, 피 +%d" % [checkups_today, blood - before])
 
 
 ## 근무가 끝나 집에 가는 길 (C-044): 목욕탕 (피로 높은 순 8명/채 · 피로 −15 · 그날 헌혈 +10%) · 선술집 (주인이 있으면 기분 낮은 순 10명/채 · 기분 +4)
@@ -1776,7 +1800,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -1889,6 +1913,9 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
 	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
 	t.dusk_day = int(d.get("dusk_day", -1))
+	var checkups: Dictionary = d.get("checkups", {})
+	t.checkups_today = int(checkups.get("today", 0))
+	t.checkups_total = int(checkups.get("total", 0))
 	var he: Dictionary = d.get("hunger_event", {})
 	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
 	if d.has("life"):
@@ -2469,6 +2496,9 @@ func _todo_target(todo: Dictionary) -> Dictionary:
 
 ## 마지막 연회 날 (가면 무도회장, 7일에 1번)
 var last_banquet: int = -100
+## 치료소 (C-069): 오늘 검진한 사람 수 (창 「오늘 검진 n/3」) · 지금까지 검진 수 (처음 안내 first_checkup)
+var checkups_today: int = 0
+var checkups_total: int = 0
 
 
 ## 오늘 돌아가는 건물인가: 완공 + 오늘 피 유지비를 냄 (못 냈으면 그날 꺼짐)

@@ -1733,6 +1733,8 @@ func _refresh_side() -> void:
 			_smithy_section()
 		if b.id == "hospital" and b.days_left == 0:  # C-022: 헌혈은 병원 (예전 혈창고)
 			_donation_section()
+		if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 건강검진
+			_clinic_section(b)
 		if _t.is_home(b):
 			_house_section(b)
 		var remove := Button.new()
@@ -2929,6 +2931,23 @@ func _market_view() -> void:
 
 
 ## 병원 헌혈 정책 (residents.md 5장)
+## 치료소 창 (C-069): 오늘 검진 n/자리 · 내일 검진 대상 (혈액량 80↑) · 빈혈 치료 중. 헌혈 정책은 병원에만
+func _clinic_section(b: Dictionary) -> void:
+	var r: TerritoryRules = _t.rules
+	var staffed: bool = not _t.book.seated(b.uid).is_empty()
+	var level: int = clampi(int(b.get("level", 1)), 1, r.checkup_slots.size())
+	var slots: int = r.checkup_slots[level - 1]
+	_side_label("건강검진 (하루 %d자리, 혈액량 %d↑ · 높은 순)" % [slots, r.checkup_threshold], 14)
+	if not staffed:
+		_side_label("약초사가 없어 문을 닫았습니다.", 13)
+		return
+	_side_label("오늘 검진 %d/%d" % [mini(_t.checkups_today, _t.clinic_slots()), _t.clinic_slots()], 13)
+	var ready: int = _t.book.people.filter(func(p: Dictionary) -> bool: return p.donate != "exclude" and int(p.blood_vol) >= r.checkup_threshold).size()
+	_side_label("내일 검진 대상 %d명 (혈액량 %d↑)" % [ready, r.checkup_threshold], 13)
+	var anemic: int = _t.book.people.filter(func(p: Dictionary) -> bool: return int(p.blood_vol) <= r.anemia_threshold).size()
+	_side_label("빈혈 치료 중 %d명 (혈액량 회복 ×%s)" % [anemic, str(r.anemia_heal_mult).trim_suffix(".0")], 13)
+
+
 func _donation_section() -> void:
 	var book: ResidentBook = _t.book
 	_side_label("헌혈 정책 (하루 %d자리, 혈액량 높은 영지민부터)" % _t.rules.donation_slots, 14)

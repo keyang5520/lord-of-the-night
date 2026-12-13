@@ -89,11 +89,11 @@ extends Resource
 	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
-	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6}
+	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "checkup": 2}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
-	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1}
+	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
 ## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
@@ -546,8 +546,12 @@ extends Resource
 @export var sick_fatigue: int = 20
 
 @export_group("복지 · 장식 (C-044)")
-## 약초방: 주인이 있으면 배탈 시간 × 이만큼
-@export var herb_sick_mult: float = 0.5
+## 치료소 (C-069, 약초방을 바꿈, id herb_hut): 주인이 있으면 하루 검진 자리 (레벨별) · 혈액량 이만큼 이상만 · 혈액량 −N
+@export var checkup_slots: Array[int] = [3, 5]
+@export var checkup_threshold: int = 80
+@export var checkup_cost: int = 20
+## 치료소: 주인이 앉은 치료소가 한 채라도 있으면 빈혈 영지민 혈액량 회복 × 이만큼
+@export var anemia_heal_mult: float = 2.0
 ## 목욕탕: 근무가 끝나면 피로 높은 순으로 한 채에 N명 · 피로 −N · 그날 헌혈 피 +N
 @export var bath_visitors: int = 8
 @export var bath_fatigue: int = 15

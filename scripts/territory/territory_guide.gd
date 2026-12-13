@@ -433,6 +433,8 @@ func _check_firsts() -> void:
 			break
 	if _t.stage_up_block_reason() == "" and not _t.stage_up_cost().is_empty():
 		_first("first_promote", func() -> Rect2: return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3)) if is_instance_valid(self) else Rect2())
+	if _t.checkups_total > 0:  # 치료소가 처음 검진한 뒤 (C-069)
+		_first("first_checkup")
 	if _t.kitchen.missed > 0:
 		_first("first_hungry", ring_building(int(_canteen().uid)) if not _canteen().is_empty() else null)
 	for p in _t.book.people:
