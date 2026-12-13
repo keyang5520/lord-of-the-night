@@ -64,8 +64,8 @@ const DUSK_AFTER_DAY: int = 1140
 const DUSK_MINUTES_PER_SEC: float = 12.0
 var _sky_minute: float = -1.0  # -1 = 아직 안 그림 (화면을 열자마자 그 시각 색으로)
 var _checklist_pinned: bool = false
-## 새 게임 오프닝 컷씬 (떠 있는 동안 시계 멈춤)
-var _cutscene: OpeningCutscene
+## 새 게임 오프닝 컷씬 · 그 뒤 글 장면 (C-075). 떠 있는 동안 시계 멈춤 (OpeningCutscene 또는 StoryScene)
+var _cutscene: Control
 var _grade_shown: bool = false
 ## C-031: 바람 카드를 띄운 바람 · 다음 일까지 넘기는 중 (멈출 때를 재는 사건 기록 수)
 var _wish_shown: Dictionary = {}
@@ -1130,12 +1130,33 @@ func _play_opening() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20  # 안내 고리(10)보다 위
 	add_child(layer)
-	_cutscene = OpeningCutscene.new()
-	_cutscene.setup(_run.plan.opening_lines, _run.plan.opening_scenes)
-	_cutscene.finished.connect(func() -> void:
+	var test_skip: bool = OpeningCutscene.skip_next  # 화면 테스트가 오프닝을 건너뛰면 글 장면도 건너뜀
+	var cut := OpeningCutscene.new()
+	_cutscene = cut
+	cut.setup(_run.plan.opening_lines, _run.plan.opening_scenes)
+	cut.finished.connect(func() -> void:
 		layer.queue_free()
-		_show_opening())
-	layer.add_child(_cutscene)
+		if test_skip or _run.plan.opening_story == "" or not ResourceLoader.exists(_run.plan.opening_story):
+			_cutscene = null
+			_show_opening()
+		else:
+			_play_story(load(_run.plan.opening_story), _show_opening))
+	layer.add_child(cut)
+
+
+## 글 장면 창 (C-075, screens.md): 다 보거나 건너뛰면 then. 보는 동안 시계 멈춤 (_cutscene으로 셈)
+func _play_story(story: StoryScript, then: Callable) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var scene_ui := StoryScene.new()
+	scene_ui.setup(story)
+	_cutscene = scene_ui
+	scene_ui.finished.connect(func() -> void:
+		layer.queue_free()
+		_cutscene = null
+		then.call())
+	layer.add_child(scene_ui)
 
 
 ## 오프닝 창: 감찰 소식 → 안내를 받을지 → 성문 면접

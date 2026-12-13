@@ -11,6 +11,7 @@ regions = "black_forest:검은 숲:1|fields:들판·마을 유적:9|mine:광산�
 territory_map = "res://data/territory/home_walled.tres"
 opening_lines = PackedStringArray("불타는 옛 성. 은빛 갑옷의 제국 사냥꾼 기사단이 성문을 부순다.", "세바스: \"아가씨, 짐은 다 챙겼습니다. 성은… 못 챙겼습니다.\"", "동틀 무렵, 마차 한 대가 국경을 향해 달린다. 뒤는 돌아보지 않는다.", "국경 너머 안개 낀 숲, 주인 없는 옛 마을. 영주 집 하나에 움막 · 우물 · 창고. 문은 열려 있고 먼지만 가득하다.", "세바스: \"전 주인은 이사를 가신 듯합니다. 아주 오래전에, 아주 급하게.\"", "— 해가 뜬다. 미라벨이 관에 든 동안 세바스가 영지를 손본다. (오른쪽 위 할 일 목록을 따라가 보세요)")
 opening_scenes = PackedInt32Array(0, 0, 1, 2, 3, 3)
+opening_story = "res://data/scenes/tobin_cellar.tres"
 recruits = "hunter:2:bandit_camp|tax_officer:3:chapel"
 interview_recruits = "blacksmith:2|cook:2"
 start_items = "potion_small:3|blood_pouch:1"

@@ -134,8 +134,38 @@ func _run() -> void:
 		_check(cut_text.text != first and scene._minute == m0, "다시 클릭 → 다음 줄 (%s), 컷씬 동안 시계 멈춤" % cut_text.text)
 		await _key(KEY_ESCAPE)
 		await process_frame
+	# 오프닝 끝 글 장면 「지하의 토빈」 (C-075): 데이터 6장 · 클릭으로 넘김 · 속마음 붉은 글 · 속삭임 · 건너뛰기 → 1일 06:00
+	await process_frame
+	var story: StoryScene = scene._cutscene as StoryScene
+	_check(story != null and story.script_data.id == "tobin_cellar" and story.script_data.pages.size() == 6 and not is_instance_valid(scene._talk),
+		"컷씬 다음 → 글 장면 「지하의 토빈」 6장 (세바스 대화창은 아직)")
+	if story != null:
+		var s_text: Label = story.find_child("StoryText", true, false)
+		var s_name: Label = story.find_child("StoryName", true, false)
+		var s_m0: float = scene._minute
+		_check(s_name.text == "세바스" and s_text.text.begins_with("주인 없는 마을입니다"), "1장 세바스 (%s: %s)" % [s_name.text, s_text.text])
+		await _click(Vector2(576, 300))
+		_check(s_text.visible_characters == -1, "글이 찍히는 중 클릭 → 한 번에 다 보임")
+		for i in 40:  # 3장 미라벨 속마음까지 넘김 (장이 바뀔 때 잠깐 어두워짐)
+			if story.current_kind() == "thought":
+				break
+			story.advance()
+			await create_timer(0.12).timeout
+		var red: Color = s_text.get_theme_color("font_color")
+		_check(story.current_kind() == "thought" and s_name.text.contains("(속마음)") and red.r > 0.8 and red.g < 0.5, "3장: 미라벨 속마음 = 붉은 글 · 이름 줄 「(속마음)」 (%s)" % s_name.text)
+		for i in 40:
+			if story.current_kind() == "whisper":
+				break
+			story.advance()
+			await create_timer(0.12).timeout
+		_check(story.current_kind() == "whisper" and s_name.text.contains("(속삭임)") and s_text.get_theme_font_size("font_size") < 18, "4장: 속삭임 = 작은 글 · 「(속삭임)」 (%s)" % s_text.text)
+		_check(scene._minute == s_m0, "글 장면 동안 시계 멈춤")
+		await _click((story.find_child("StorySkip", true, false) as Button).get_global_rect().get_center())
+		await process_frame
+		await process_frame
 	var talk: SebasDialog = scene._talk
-	_check(not is_instance_valid(scene._cutscene) and is_instance_valid(talk) and not scene._report_box.visible, "Esc → 건너뛰기 → 화면 아래 세바스 대화창 (2026-12-09)")
+	_check(not is_instance_valid(scene._cutscene) and is_instance_valid(talk) and not scene._report_box.visible and scene._t.day == 1 and scene._t.minute == 0,
+		"「건너뛰기」 → 바로 1일 06:00, 화면 아래 세바스 대화창 (2026-12-09 · C-075)")
 	var minute: float = scene._minute
 	await process_frame
 	await process_frame
