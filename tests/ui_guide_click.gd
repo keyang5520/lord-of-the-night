@@ -140,7 +140,7 @@ func _run() -> void:
 			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
 				await _click(guide.target.get_center())
 				await create_timer(0.4).timeout  # 뒤집는 연출
-			"h_builder", "h_owner":  # 목수 작업장 · 식당 → 빈 칸 「+」
+			"h_builder", "h_owner":  # 건축소 · 식당 → 빈 칸 「+」
 				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
 				else:
@@ -159,7 +159,7 @@ func _run() -> void:
 				_pass_time(scene)
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"7단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
-	_check(seen == ["h_decide", "h_builder", "h_place", "h_site", "h_lumber", "h_canteen", "h_owner"], "면접 → 목수 칸 → 움막 → 현장 → 벌목장 → 식당 → 요리사 차례로 (%s)" % [seen])
+	_check(seen == ["h_decide", "h_place", "h_site", "h_lumber", "h_canteen", "h_owner"], "면접 → (건축 칸은 토빈이 이미 앉아 건너뜀, C-063) → 움막 → 현장 → 벌목장 → 식당 → 요리사 차례로 (%s)" % [seen])
 	_check(said >= 7, "단계마다 세바스 대화창 (%d번)" % said)
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
@@ -170,6 +170,11 @@ func _run() -> void:
 	scene._report_box.visible = false  # 1일 10:00 「지붕」 · 늦은 지원자 창 (창이 떠 있으면 처음 안내를 살피지 않음)
 	p.fatigue = 70
 	await create_timer(0.7).timeout
+	for i in 5:  # 앞에 다른 처음 안내(노는 영지민 · C-063 토빈)가 떠 있으면 하나씩 넘김
+		if t.guide_done.has("first_tired") or not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+		await create_timer(0.3).timeout
 	_check(gs.guide_busy() and t.guide_done.has("first_tired") and paused, "영지민 피로 70 → 처음 「녹초」 안내 (게임 멈춤)")
 	await _close_dialogs(gs)
 	await create_timer(0.7).timeout

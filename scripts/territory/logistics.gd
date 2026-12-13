@@ -8,7 +8,7 @@ extends RefCounted
 ##   결과 자원이 상한이면 그 건물은 멈춤 (「창고 가득」).
 ## - 넘침: 생산 밖에서 한꺼번에 들어온 것(밤 전리품 · 보상 · 철거 · 창고 철거)이 상한을 넘으면 자원이 상한 위로 올라가고
 ##   overflowing()이 true → 화면이 게임 시계를 멈추고 「넘친 물건」 창 (discard로 버려 맞춤).
-## - 건설: 목수 작업장 칸에 앉은 영지민(목수)이 현장까지 걸어가 혼자 지음 (현장 하나에 한 명, 주문 순서대로).
+## - 건설: 건축소 칸에 앉은 영지민(건축공)이 현장까지 걸어가 혼자 지음 (현장 하나에 한 명, 주문 순서대로).
 ## - 영지민 걷기 (residents.md 7-1): 칸 영지민은 근무 시작에 집 → 건물로, 배고프면 먹을 곳으로. 길은 AStarGrid2D.
 ## 1분 = tick(). 근무가 끝나면 end_day()가 영지민을 집으로 보냄 (지도에서 사라짐).
 
@@ -289,7 +289,7 @@ func portal_door() -> Vector2i:
 
 
 ## 건물을 옮긴 뒤 (C-072): 길찾기를 다시 만들고, 옛 문 앞에 있던 그 건물 사람은 새 문 앞으로 바로,
-## 옛 문으로 걸어가던 사람 · 목수는 새 문으로 길을 다시 찾음
+## 옛 문으로 걸어가던 사람 · 건축공은 새 문으로 길을 다시 찾음
 func building_moved(uid: int, old_door: Vector2i) -> void:
 	dirty = true
 	_doors.clear()
@@ -377,7 +377,7 @@ func is_walking(a: Dictionary) -> bool:
 
 
 ## 지금 제자리에서 하는 일 (그림: 도구 휘두르기). {} = 걷는 중 · 쉬는 중.
-## act: build(망치, 목수) · craft(건물 일, b = 건물 id). at: 일하는 대상의 칸 좌표 (얼굴 방향)
+## act: build(망치, 건축공) · craft(건물 일, b = 건물 id). at: 일하는 대상의 칸 좌표 (얼굴 방향)
 func action(a: Dictionary) -> Dictionary:
 	if a.is_empty() or is_walking(a):
 		return {}
@@ -483,7 +483,7 @@ func _clear_task(a: Dictionary) -> void:
 
 # ── 건설 (C-059 4장) ───────────────────────────────────
 
-## 목수 작업장이 하나도 다 지어지지 않았으면, 짓고 있는 목수 작업장은 영주가 지음 (걸어가는 사람 없이 1분에 1분, 잠김 방지)
+## 건축소가 하나도 다 지어지지 않았으면, 짓고 있는 건축소는 영주가 지음 (걸어가는 사람 없이 1분에 1분, 잠김 방지)
 func _lord_builds() -> void:
 	var t: TerritoryLogic = _terr()
 	if t.count_built("carpenter") > 0:
@@ -495,7 +495,7 @@ func _lord_builds() -> void:
 			return
 
 
-## 목수가 맡을 다음 현장: 주문 순서대로, 다른 목수가 맡지 않은 것. 없으면 {}
+## 건축공이 맡을 다음 현장: 주문 순서대로, 다른 건축공이 맡지 않은 것. 없으면 {}
 func next_site(a: Dictionary) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	for b in t.build_queue():
@@ -504,7 +504,7 @@ func next_site(a: Dictionary) -> Dictionary:
 	return {}
 
 
-## 이 현장을 맡은 목수 수 (가는 중 포함 · going = false면 도착해서 짓는 사람만). 현장 하나에 한 명
+## 이 현장을 맡은 건축공 수 (가는 중 포함 · going = false면 도착해서 짓는 사람만). 현장 하나에 한 명
 func crew_on(uid: int, going: bool = true) -> int:
 	var n: int = 0
 	for a: Dictionary in agents.values():
@@ -513,7 +513,7 @@ func crew_on(uid: int, going: bool = true) -> int:
 	return n
 
 
-## 목수 1분: 맡은 현장에 닿았으면 짓고 (건축 솜씨 ★ × 효율), 아니면 다음 현장으로 걸어감. 할 일이 없으면 작업장 앞에서 쉼
+## 건축공 1분: 맡은 현장에 닿았으면 짓고 (건축 솜씨 ★ × 효율), 아니면 다음 현장으로 걸어감. 할 일이 없으면 작업장 앞에서 쉼
 func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	if a.task.get("type", "") == "build":

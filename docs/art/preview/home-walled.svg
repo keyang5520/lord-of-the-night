@@ -1439,7 +1439,6 @@
 <rect x="450" y="290" width="10" height="10" fill="#555"/>
 <rect x="460" y="290" width="10" height="10" fill="#555"/>
 <rect x="470" y="290" width="10" height="10" fill="#555"/>
-<rect x="290" y="140" width="20" height="20" fill="#b08a4a"/>
 <rect x="170" y="140" width="20" height="20" fill="#b08a4a"/>
 <rect x="360" y="140" width="20" height="20" fill="#6b4a2a" stroke="#000"/>
 <rect x="110" y="40" width="20" height="20" fill="#6b4a2a" stroke="#000"/>
@@ -1447,5 +1446,5 @@
 <rect x="90" y="160" width="20" height="20" fill="#6b4a2a" stroke="#000"/>
 <rect x="370" y="40" width="20" height="20" fill="#6b4a2a" stroke="#000"/>
 <rect x="440" y="70" width="20" height="20" fill="#6b4a2a" stroke="#000"/>
-<text x="4" y="296" font-size="12" fill="#fff">성벽 지도 48×30 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 시작 창고/목수 작업장</text>
+<text x="4" y="296" font-size="12" fill="#fff">성벽 지도 48×30 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 건축소</text>
 </svg>

@@ -166,7 +166,7 @@ func _refresh() -> void:
 	_say.position = pos
 
 
-## 단계의 둘째 모습: 카드를 열었음 · 목수 작업장 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
+## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
 func _second_look(id: String) -> bool:
 	match id:
 		"h_decide":  # 1일 떠돌이 카드
@@ -245,7 +245,7 @@ func _first_of(id: String) -> Dictionary:
 	return {}
 
 
-## 다 지은 목수 작업장 (시작 마을에 1채, C-059)
+## 다 지은 건축소 (시작 마을에 1채, C-059)
 func _carpenter() -> Dictionary:
 	for b in _t.buildings:
 		if b.id == "carpenter" and b.days_left == 0:
@@ -269,7 +269,7 @@ func _done(id: String) -> bool:
 			return _t.gate.gate_day == _t.day
 		"h_decide":
 			return _decided()
-		"h_builder":  # C-059: 목수 작업장 칸에 한 명이라도 (목수만 지음)
+		"h_builder":  # C-059: 건축소 칸에 한 명이라도 (건축공만 지음)
 			return not _t.book.builders().is_empty()
 		"h_place":
 			return not _t.only_start_village()
@@ -296,7 +296,7 @@ func _target_rect(id: String) -> Rect2:
 			var a: Rect2 = _node_rect("GateAccept")
 			var r: Rect2 = _node_rect("GateReject")
 			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
-		"h_builder":  # 목수 작업장 → (창이 열리면) 빈 칸 「+」
+		"h_builder":  # 건축소 → (창이 열리면) 빈 칸 「+」
 			return _seat_path(_carpenter(), "SeatSlot")
 		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음 (자리는 플레이어가)
 			return _build_path("house", "hovel")

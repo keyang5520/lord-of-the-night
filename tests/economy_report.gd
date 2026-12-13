@@ -2,7 +2,7 @@ extends SceneTree
 ## 경제 리포트 (테스트가 아니라 숫자 보기용, economy.md 7·8장 다시 계산). 실행:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
 ##
-## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 헌혈 · 낮밤 근무 · 건물 칸 일 · 목수 · 장날)으로 1막 28일 (C-058)을 돌린다.
+## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 헌혈 · 낮밤 근무 · 건물 칸 일 · 건축공 · 장날)으로 1막 28일 (C-058)을 돌린다.
 ## 성벽 지도 (home_walled) · C-059 운반 없는 생산: 칸 영지민이 바로 자원을 만들고, 나무 · 돌이 모자라면 나무 · 돌 칸을 철거 클릭 (하루 몇 칸).
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
 ## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
@@ -42,7 +42,7 @@ func _init() -> void:
 		ups.append(result.ups)
 	print("")
 	print("영지 %d일 (실제 로직, %d판 평균. 피는 상한까지, 음식은 남은 양)" % [DAYS, LONG_SEEDS])
-	print("  날 단계 영지민/집  행복 공포 목수  금화  나무  돌 강철  피/상한  음식 철광석  식사 못 함(누적)")
+	print("  날 단계 영지민/집  행복 공포 건축공  금화  나무  돌 강철  피/상한  음식 철광석  식사 못 함(누적)")
 	for d: int in SHOW_DAYS:
 		if not rows.has(d):
 			continue
@@ -171,7 +171,7 @@ func _design(t: TerritoryLogic) -> void:
 			var spot: Vector2i = _find_ground(t, kind[1])
 			if spot.x < 0 or t.demolish_cell(spot).begins_with("못 함"):
 				break
-	# 짓는 순서 (C-059: 벌목장 · 채석장 · 농장 1단계 처음, 시작 마을에 창고 · 목수 작업장 · C-022: 2단계에 병원)
+	# 짓는 순서 (C-059: 벌목장 · 채석장 · 농장 1단계 처음, 시작 마을에 창고 · 건축소 · C-022: 2단계에 병원)
 	var want: Array = [["lumber_yard", 1], ["quarry", 1], ["sawmill", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1], ["farm", 1]]
 	if t.day >= 4:
 		want.append_array([["storehouse", 2], ["brick_kiln", 1]])
@@ -199,7 +199,7 @@ func _design(t: TerritoryLogic) -> void:
 	_staff(t)
 
 
-## 일 나누기: 목수 작업장 칸을 먼저 (목수만 지음, C-059), 나머지 노는 영지민으로 건물 칸을 채움 (식당 · 식량 먼저)
+## 일 나누기: 건축소 칸을 먼저 (건축공만 지음, C-059), 나머지 노는 영지민으로 건물 칸을 채움 (식당 · 식량 먼저)
 func _staff(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
 	while book.builders().size() < maxi(t.under_construction(), 1) and book.add_builder():
@@ -230,7 +230,7 @@ func _first(t: TerritoryLogic, id: String) -> Dictionary:
 ## 지을 자리: 영주 집 둘레를 안쪽 고리부터 (가까운 곳부터). 도로 연결(C-052 ②)은 이 리포트에선 끔 (_rules_for)
 func _build(t: TerritoryLogic, id: String) -> bool:
 	var center: Vector2i = Vector2i(t.castle_center())
-	# 자리와 상관없는 이유(비용 · 단계 · 목수 작업장)면 찾지도 않음 (칸마다 묻지 않게)
+	# 자리와 상관없는 이유(비용 · 단계 · 건축소)면 찾지도 않음 (칸마다 묻지 않게)
 	var data: BuildingData = TerritoryLogic.building_data(id)
 	if data == null or data.unlock_stage > t.stage or not t.can_pay(data.cost()) or t.count_built("carpenter") == 0:
 		return false

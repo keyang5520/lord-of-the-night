@@ -96,6 +96,8 @@ func _run() -> void:
 		scene._talk.get_parent().queue_free()
 		scene._talk = null
 	scene._report_box.visible = false
+	scene._t.roof_wish = -1  # 1일 10:00 「지붕 밑에서 자고 싶어요」 (노숙하는 첫 건축공, C-027 · C-063)는 이 테스트에서 안 봄
+	scene._t.life.next_wish = 1 << 30  # 영지민 바람 카드 (C-031)도 안 봄
 	print("[0일: 포탈]")
 	_check(scene._t.map.portal_rect().size == Vector2i(2, 1) and scene._t.map.portal_rect().end.y == scene._t.map.size().y, "성벽 아래 가운데 성문 2칸 = 밤 사냥 출발 (%s)" % scene._t.map.portal_rect())
 	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "성문 자리에는 못 지음")
@@ -152,6 +154,9 @@ func _run() -> void:
 	await _click(_portal_point(scene))
 	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("오늘 밤은 늦었습니다") and _find_button(_cbox(), "예") == null, "04:00 뒤 성문 → 「곧 동이 틉니다…」 [닫기]만")
 	await _click(_find_button(_cbox(), "닫기").global_position + Vector2(10, 10))
+	scene._t.roof_wish = -1  # 밤 지도에서 돌아오면 영지를 새로 읽음: 지붕 장면 · 바람 카드 다시 끔 (C-063)
+	scene._t.life.next_wish = 1 << 30
+	scene._report_box.visible = false
 	print("[새벽까지 ▶▶ → 쉰 밤]")
 	var dawn: Button = scene._hud.dawn_button
 	_check(dawn.visible, "18:00 뒤 시계 옆 [새벽까지 ▶▶]")

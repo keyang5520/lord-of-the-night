@@ -1,6 +1,6 @@
 ## 성벽 영지 48×30 한 장 (2026-12-11, C-073: 64×40 → 48×30). 성벽(L)이 둘레를 두르고, 한가운데 영주 집(C 4×4, 2026-12-12), 아래 가운데 성문(P 2칸, 밤 사냥 출발).
 ## 성벽 안에 나무 칸(F) · 돌 칸(R) · 잔해(폐허 2×2)를 흩어 놓음 (C-059 3장, 고정 씨앗): 못 지나감 · 못 지음, 철거 클릭 → 나무 2 · 돌 2 · 잔해 보상.
-## 비워 두는 땅: 영주 집 · 시작 창고 · 목수 작업장 둘레 4칸, 성문 안쪽 3칸, 성문 ↔ 영주 집 가운데 길 폭 2칸.
+## 비워 두는 땅: 영주 집 · 시작 마을 자리(건축소 · 그 오른쪽 옛 창고 자리) 둘레 4칸, 성문 안쪽 3칸, 성문 ↔ 영주 집 가운데 길 폭 2칸.
 ## 실행: Godot --headless --path . --script res://tools/make_home_walled.gd   → data/territory/home_walled.tres
 ## 미리보기 그림도 같이: docs/art/preview/home-walled.svg
 extends SceneTree
@@ -10,7 +10,7 @@ const H: int = 30
 ## 영주 집 = 한가운데 4×4, 성문 = 아래 가운데 2칸 (W · H에서 계산)
 const CASTLE := Rect2i(W / 2 - 2, H / 2 - 2, 4, 4)
 const GATE := Rect2i(W / 2 - 1, H - 1, 2, 1)
-## 시작 마을 (이 지도의 start_village: 영주 집 기준 창고 +7,+1 · 목수 작업장 −5,+1, 2×2 — 영주 집과 3칸 띄움)
+## 시작 마을 (이 지도의 start_village: 영주 집 기준 건축소 −5,+1, 2×2 — 영주 집과 3칸 띄움. C-063: 창고가 있던 +7,+1 자리도 빈 땅으로 비워 둠)
 const START := Rect2i(CASTLE.position.x - 5, CASTLE.position.y + 1, 14, 2)
 const MARGIN: int = 4
 const SEED: int = 20261211
@@ -57,7 +57,7 @@ func _init() -> void:
 	m.ruins = ruins
 	m.zones = []
 	m.walled = true
-	m.start_village = [{"id": "storehouse", "x": 7, "y": 1}, {"id": "carpenter", "x": -5, "y": 1}]
+	m.start_village = [{"id": "carpenter", "x": -5, "y": 1}]  # C-063: 창고 없음 (오른쪽 자리는 빈 땅으로 비워 둠)
 	var err: int = ResourceSaver.save(m, "res://data/territory/home_walled.tres")
 	_save_preview(rows, ruins)
 	print("home_walled.tres: %s (%d×%d) · 나무 %d · 돌 %d · 잔해 %d" % ["ok" if err == OK else "오류 %d" % err, W, H, trees, rocks, ruins.size()])
@@ -145,11 +145,11 @@ func _save_preview(rows: PackedStringArray, ruins: Array[Dictionary]) -> void:
 	for y in H:
 		for x in W:
 			out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % [x * S, y * S, S, S, colors.get(rows[y][x], "#000")])
-	for b in [Rect2i(CASTLE.position + Vector2i(7, 1), Vector2i(2, 2)), Rect2i(CASTLE.position + Vector2i(-5, 1), Vector2i(2, 2))]:
+	for b in [Rect2i(CASTLE.position + Vector2i(-5, 1), Vector2i(2, 2))]:  # 건축소만 (C-063)
 		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#b08a4a"/>' % [b.position.x * S, b.position.y * S, b.size.x * S, b.size.y * S])
 	for r in ruins:
 		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#6b4a2a" stroke="#000"/>' % [int(r.x) * S, int(r.y) * S, 2 * S, 2 * S])
-	out.append('<text x="4" y="%d" font-size="12" fill="#fff">성벽 지도 48×30 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 시작 창고/목수 작업장</text>' % (H * S - 4))
+	out.append('<text x="4" y="%d" font-size="12" fill="#fff">성벽 지도 48×30 · 초록 나무 · 회색 돌 · 갈색 잔해 · 노랑 건축소</text>' % (H * S - 4))
 	out.append("</svg>")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://docs/art/preview"))
 	var f := FileAccess.open("res://docs/art/preview/home-walled.svg", FileAccess.WRITE)

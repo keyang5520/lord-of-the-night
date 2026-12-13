@@ -719,7 +719,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_t.place(_build_id, cell)
 			var data: BuildingData = TerritoryLogic.building_data(_build_id)
 			var placed: Dictionary = _t.buildings[-1]
-			_prompt.text = "%s 주문 — 비용을 냈어요. 목수가 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
+			_prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
 				data.display_name, _t.build_minutes_left(placed)]
 			_log("%s 주문" % data.display_name)
 			_after_instant()
@@ -1346,7 +1346,7 @@ func _show_dawn_report() -> void:
 		lines.append("오늘은 장날입니다. 상인 행렬이 영주 집 앞에 있습니다 (영주 집 → 장터, 해 질 녘에 떠남).")
 	if _t.castle.is_oath_day():
 		lines.append("오늘은 보름입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
-	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 목수 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
+	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 건축공 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
 	var todos: Array[Dictionary] = _t.todos_today()
 	if not todos.is_empty():
 		lines.append("오늘의 할 일: " + " / ".join(todos.map(func(todo: Dictionary) -> String: return ("✓ " if _t.todos_done.has(todo.id) else "") + String(todo.text))))
@@ -1669,9 +1669,9 @@ func _refresh_side() -> void:
 			_side_label(data.purpose, 12)
 			_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
 		if _t.waiting_carpenter(b):
-			_side_label("%s: 목수를 기다림 (주문 순서대로, 목수 작업장 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
+			_side_label("%s: 건축공을 기다림 (주문 순서대로, 건축소 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
-			_side_label("%s: %d분 남음 (건축 ★1 목수 기준)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중", _t.build_minutes_left(b)], 13)
+			_side_label("%s: %d분 남음 (건축 ★1 건축공 기준)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중", _t.build_minutes_left(b)], 13)
 		# 감독 칸 줄(금색 네모 1개 · 동료) → 12px → 일하는 칸 (영지민) (C-074)
 		var boxes := VBoxContainer.new()
 		boxes.add_theme_constant_override("separation", 12)  # 감독 칸 줄 ↔ 일하는 칸 (C-074)
@@ -2275,7 +2275,7 @@ func _residents_view() -> void:
 		_refresh())
 	# 거르기: 버튼 하나 (일 4종 · 집 없음). 경고에서 온 거르기(굶주림 · 빈혈 · 지침 · 쉬는 중)는 그때만 목록에 한 줄 더
 	var filter_keys: Array[String] = ["", "free", "build", "gather", "food", "cook", "tax", "owner", "homeless"]
-	var filter_names: Dictionary = {"": "전부", "build": "목수", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "homeless": "집 없음",
+	var filter_names: Dictionary = {"": "전부", "build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "homeless": "집 없음",
 		"hungry": "굶주림", "anemia": "빈혈", "tired": "지쳐서 못 일함", "free": "노는 영지민"}
 	if not filter_keys.has(_resident_filter) and filter_names.has(_resident_filter):
 		filter_keys.append(_resident_filter)
@@ -2512,7 +2512,7 @@ func _resident_row(p: Dictionary, mood: int, fear: int) -> Button:
 ## 일터 고르기 목록 (명단 줄 · 상태창, C-052): [uid, 글, 툴팁, 못 고름]. 맨 위 「노는 중」(0), 그다음 칸 있는 건물 (일 이름 · 앉은 수/칸)
 func _workplace_items(p: Dictionary) -> Array:
 	var book: ResidentBook = _t.book
-	var items: Array = [[0, "노는 중", "칸에서 빼기 (목수가 없으면 공사를 도움)", false]]
+	var items: Array = [[0, "노는 중", "칸에서 빼기 (건축공이 없으면 공사를 도움)", false]]
 	for b in _t.buildings:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var kind: String = data.slot_kind()
@@ -2603,6 +2603,13 @@ func _resident_view(id: int) -> void:
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", TerritoryHud.DIM)
 	info.add_child(sub)
+	if String(p.get("quote", "")) != "":  # 정해진 사람의 한마디 (C-063 첫 건축공)
+		var quote := Label.new()
+		quote.name = "QuoteLine"
+		quote.text = "「%s」" % p.quote
+		quote.add_theme_font_size_override("font_size", 12)
+		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.add_child(quote)
 	var now := Label.new()
 	now.text = "지금: %s · 효율 %d%%" % [book.activity(p), roundi(book.efficiency(p) * 100)]
 	now.add_theme_font_size_override("font_size", 12)
@@ -5124,7 +5131,7 @@ class PeopleLayer extends Control:
 	func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var font: Font = ThemeDB.fallback_font
 		var lg: Logistics = t.logistics
-		# 공사 진행 막대 (buildings.md 2-0) · 목수 기다림 · 창고 가득 · 원료 없음 (C-059)
+		# 공사 진행 막대 (buildings.md 2-0) · 건축공 기다림 · 창고 가득 · 원료 없음 (C-059)
 		for b in t.buildings:
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x / 2.0, 0.0)) - Vector2(0, cs * 0.6)
@@ -5137,11 +5144,11 @@ class PeopleLayer extends Control:
 				draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
 				draw_rect(Rect2(bar.position, Vector2(bar.size.x * t.build_progress(b), bar.size.y)), Color(1.0, 0.8, 0.35))
 				var crew: int = lg.crew_on(b.uid, false)
-				if crew > 0:  # 망치질: 목수가 붙어 있으면 막대 위에서 「뚝딱」이 들썩임
+				if crew > 0:  # 망치질: 건축공이 붙어 있으면 막대 위에서 「뚝딱」이 들썩임
 					var hop: float = absf(sin(Time.get_ticks_msec() / 120.0)) * 3.0
 					draw_string(font, top - Vector2(12, 13 + hop), "뚝딱", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.6))
 				elif t.waiting_carpenter(b):
-					draw_string(font, top - Vector2(24, 13), "목수 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.75, 0.5))
+					draw_string(font, top - Vector2(24, 13), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.75, 0.5))
 				continue
 			var text: String = ""
 			if not t.book.seated(b.uid, "day").is_empty() or not t.book.seated(b.uid, "night").is_empty():

@@ -86,10 +86,10 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 		lines.append("[color=%s]유지비: %s (모자라면 그날 꺼짐)[/color]" % [RED, " · ".join(upkeep)])
 
 
-## 지금 상태 한 줄: 공사 (목수를 기다림) · 효율 · 칸 · 배치 동료 · 창고 상한 · 멈춘 이유 · 피 부족
+## 지금 상태 한 줄: 공사 (건축공을 기다림) · 효율 · 칸 · 배치 동료 · 창고 상한 · 멈춘 이유 · 피 부족
 static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> String:
 	if t.waiting_carpenter(b):
-		return "지금: 공사 현장 · 목수를 기다림"
+		return "지금: 공사 현장 · 건축공을 기다림"
 	if b.days_left > 0:
 		return "지금: 짓는 중 · %d초 남음" % t.build_minutes_left(b)
 	if not t.is_on(b):

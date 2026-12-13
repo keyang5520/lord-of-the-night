@@ -5,7 +5,9 @@ extends Resource
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
 ## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 성문에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
 @export var start_residents: int = 0
-## 1일 아침 떠돌이 (residents.tres special 앞에서부터, 늘 같은 사람 · 같은 값). 뒤집힌 카드 3장 → 모두 들어옴. 0이면 예전 1일 면접
+## 06:00부터 건축소 칸에 앉아 있는 첫 건축공 (C-063, residents.tres special의 start 표시). 규칙 테스트는 끌 수 있음
+@export var start_builder: bool = true
+## 1일 아침 떠돌이 (residents.tres special 중 start 표시 없는 것 앞에서부터, 늘 같은 사람 · 같은 값). 뒤집힌 카드 3장 → 모두 들어옴. 0이면 예전 1일 면접
 @export var start_wanderers: int = 3
 ## 1일 14:00 늦게 도착한 지원자 (C-027). 2026-12-09: 떠돌이 3명만 → 끔
 @export var late_applicant: bool = false
@@ -28,8 +30,8 @@ extends Resource
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
 	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30}
-## 시작 마을 (C-021 · C-059): 영주 집(지도의 C 칸) 왼쪽 위에서 떨어진 칸에 다 지어진 채로 놓는 건물. 창고는 오른쪽, 목수 작업장은 왼쪽 (대칭). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
-@export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}, {"id": "carpenter", "x": -2, "y": 1}]
+## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 왼쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
+@export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": -2, "y": 1}]
 ## 걷기 1칸 = 1분
 @export var walk_minutes: float = 1.0
 ## 철거 클릭 (C-059 3장): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
@@ -520,7 +522,7 @@ extends Resource
 @export var secret_mirror_gold: int = 20
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
-## 목수 한 명이 짓는 시간 (게임 분 = 실제 초, 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
+## 건축공 한 명이 짓는 시간 (게임 분 = 실제 초, 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
 
 @export_group("식당과 조리 (residents.md 7-3, C-024)")
@@ -576,8 +578,10 @@ extends Resource
 	"bakery_bread": {"name": "빵", "satiety": 20, "mood": 0}}
 ## 좋아하는 음식을 먹으면 기분 +N (하루, C-059 6장)
 @export var favorite_food_mood: int = 3
-## 시작 음식: 세바스의 빵 N인분 (창고에)
+## 시작 음식: 세바스의 빵 N인분 (영주 집에, C-063)
 @export var start_bread: int = 30
+## 영주 집 빵 칸 (식당 · 빵집이 없을 때 음식이 들어가는 곳, C-063). 넘친 빵은 버림 (임시: 넘침 창 대신, C-004)
+@export var castle_bread_cap: int = 30
 ## 요리사는 음식이 영지민 × N인분이 될 때까지만 만듦
 @export var cook_target_per_person: float = 1.5
 ## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)

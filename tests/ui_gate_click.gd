@@ -88,8 +88,8 @@ func _run() -> void:
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 성문 · 떠돌이 셋 (2026-12-09)
 	var go: Button = box.find_child("WandererGo", true, false)
-	_check(box.visible and t.residents == 0 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
-		"1일 성문: 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
+		"1일 성문: 영지민은 건축소의 토빈 1명 (C-063) · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
@@ -100,7 +100,7 @@ func _run() -> void:
 		_check(box.find_child("WandererBack_%d" % i, true, false) == null and go.disabled == (i < 2), "카드 %d 클릭 → 뒤집혀 얼굴 · 솜씨 · 특성" % (i + 1))
 	_check(_has_text(box, "한스") and _has_text(box, "그레타") and _has_text(box, "엘시"), "앞면: 한스 · 그레타 · 엘시")
 	await _press(go)
-	_check(t.residents == 3 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙)")
+	_check(t.residents == 4 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙), 토빈까지 4명 (C-063)")
 	_check(not box.visible and not is_instance_valid(scene._talk) and scene._mode == scene.Mode.SELECT, "1일: 면접 뒤 바로 영지 (움막은 꼭 따라가기가 안내, C-061)")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 

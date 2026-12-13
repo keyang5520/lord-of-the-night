@@ -380,9 +380,9 @@ func _refresh_people() -> void:
 			continue
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "목수 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
+	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘, 자동 배정 없음)\n목수: 목수 작업장 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 목수가 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘, 자동 배정 없음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
@@ -938,9 +938,9 @@ func _refresh_status() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if w.red else Color(1.0, 0.85, 0.55))
 		button.tooltip_text = {"idle": "건물 칸에 앉지 않은 영지민 (반경에 할 일이 떨어진 채집 칸 포함) → 누르면 빈 칸이 있는 건물로 차례로",
-			"no_builder": "짓는 사람이 없음 (목수 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 목수 작업장을 짓거나 칸을 비우기",
+			"no_builder": "짓는 사람이 없음 (건축공 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 건축소를 짓거나 칸을 비우기",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
-			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (목수가 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
+			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축공이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene._on_warning.bind(w))
 		line.add_child(button)
 		_status_box.add_child(line)

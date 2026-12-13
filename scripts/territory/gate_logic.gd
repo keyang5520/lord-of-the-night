@@ -74,8 +74,9 @@ func open_today() -> Array[Dictionary]:
 	accepted_today = 0
 	total_today = 0
 	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일 아침: 정해진 떠돌이 3명만 (2026-12-09)
-		for i in mini(t.rules.start_wanderers, t.book.table.special.size()):
-			applicants.append(_make_wanderer(t.book.table.special[i]))
+		var specials: Array[Dictionary] = t.book.wanderer_specials()  # 첫 건축공(start) 빼고 (C-063)
+		for i in mini(t.rules.start_wanderers, specials.size()):
+			applicants.append(_make_wanderer(specials[i]))
 		total_today = applicants.size()
 		return applicants
 	var n: int = applicant_count(t.day) if t.day == 1 else 0
@@ -230,7 +231,7 @@ static func top_skill(p: Dictionary) -> String:
 	return best
 
 
-## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 목수. 빈 칸이 없으면 노는 영지민 (C-052)
+## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 건축공. 빈 칸이 없으면 노는 영지민 (C-052)
 func recommended_job(a: Dictionary) -> String:
 	if a.kind == "companion":
 		return ""

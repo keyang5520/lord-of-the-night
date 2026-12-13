@@ -16,7 +16,7 @@ extends Resource
 ## 판자 · 벽돌 (C-021: 4일부터 여는 건물 · 집 일부)
 @export var cost_plank: int = 0
 @export var cost_brick: int = 0
-## 건설 시간 (buildings.md 2-0, C-059): 목수 1명 (건축 ★1) 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
+## 건설 시간 (buildings.md 2-0, C-059): 건축공 1명 (건축 ★1) 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
 @export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
 @export var unlock_stage: int = 1
@@ -50,12 +50,12 @@ extends Resource
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""
-## 칸 (residents.md 7-1, C-020 · C-059): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 광산 · 채집꾼 오두막 …) · 식량 (농장 · 낚시터 · 사냥막 · 빵집 …) · 목수 (목수 작업장)
+## 칸 (residents.md 7-1, C-020 · C-059): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 광산 · 채집꾼 오두막 …) · 식량 (농장 · 낚시터 · 사냥막 · 빵집 …) · 건축공 (건축소)
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0
 @export var slots_build: int = 0
-## 레벨마다 칸 +N (목수 작업장 2 → 3 → 4, C-059)
+## 레벨마다 칸 +N (건축소 2 → 3 → 4, C-059)
 @export var slots_per_level: int = 0
 ## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
 @export var worker: String = ""
@@ -101,7 +101,7 @@ func owner_job() -> String:
 	return String(OWNER_JOB.get(id, "owner"))
 
 
-## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food" · "build"). level을 주면 레벨마다 칸 +slots_per_level (목수 작업장)
+## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food" · "build"). level을 주면 레벨마다 칸 +slots_per_level (건축소)
 func slots(kind: String, level: int = 1) -> int:
 	var base: int = 0
 	match kind:

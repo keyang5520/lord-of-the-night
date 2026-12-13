@@ -408,25 +408,26 @@ func _run() -> void:
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
 	for p in scene._t.book.people:
 		p.home = 0
-	scene._t.book.add_builder()  # 목수 작업장 칸에 한 명 (C-059: 목수만 지음)
-	scene._minute += 180  # 낮 시계 3시간: 목수가 현장까지 걸어가 지음
+	scene._t.book.add_builder()  # 건축소 칸에 한 명 (C-059: 건축공만 지음)
+	scene._minute += 180  # 낮 시계 3시간: 건축공이 현장까지 걸어가 지음
 	scene._run_hours()
-	_check(built.days_left == 0, "3시간 뒤: 목수가 오두막 완공 (C-059)")
+	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059)")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
-	var greta: Dictionary = scene._t.book.people[1]
-	var kick: Button = _find_button(scene._side, "그레타 내보내기")
-	_check(kick != null, "오두막 창: 자동으로 들어온 그레타 → 「내보내기」")
+	var movers: Array = scene._t.book.people.filter(func(q: Dictionary) -> bool: return int(q.home) == int(built.uid))  # 자동으로 들어온 사람 (C-063: 토빈이 있어 누가 들어올지는 집 배정 규칙대로)
+	var greta: Dictionary = movers[-1] if not movers.is_empty() else scene._t.book.people[1]
+	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)
+	_check(kick != null, "오두막 창: 자동으로 들어온 %s → 「내보내기」" % greta.name)
 	if kick != null:
 		await _press(kick)
 		_check(greta.home == 0 and greta.home_pref == -1, "내보내기 → 집 없음 · 노숙 (직접 정함)")
 	await process_frame
-	var take_in: Button = _find_button(scene._side, "그레타 (지금 집 없음)")
-	_check(take_in != null and take_in.text.contains("기분"), "「들이기」 목록에 그레타 + 기분 미리보기 (%s)" % (take_in.text if take_in != null else "없음"))
+	var take_in: Button = _find_button(scene._side, "%s (지금 집 없음)" % greta.name)
+	_check(take_in != null and take_in.text.contains("기분"), "「들이기」 목록에 %s + 기분 미리보기 (%s)" % [greta.name, take_in.text if take_in != null else "없음"])
 	if take_in != null:
 		await _press(take_in)
-		_check(greta.home == built.uid and greta.home_pref == greta.home, "그레타 들이기 클릭 → 그 집으로 (직접 고른 집)")
+		_check(greta.home == built.uid and greta.home_pref == greta.home, "들이기 클릭 → 그 집으로 (직접 고른 집)")
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	_check(scene._selected_uid == built.uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")

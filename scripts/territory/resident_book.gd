@@ -3,7 +3,7 @@ extends RefCounted
 ## 영지민 한 명씩 (residents.md) + 구울 (thralls.md 4장). TerritoryLogic이 들고 있고, 화면을 모른다.
 ##
 ## 영지민 = 사전 하나: {id, name, race, age, origin, home(건물 uid, 0 = 성), home_pref(직접 고른 집: 0 자동 · 주거지 uid · -1 성),
-##   job_pref(앉은 칸의 일 = 건물이 정함 (C-052): "build" 목수 · "gather" 채집 · "food" 식량 · "cook" 요리 · "tax" 세금 · "owner" 주인 · "" 노는 영지민), work_pref(앉을 칸 건물 uid),
+##   job_pref(앉은 칸의 일 = 건물이 정함 (C-052): "build" 건축공 · "gather" 채집 · "food" 식량 · "cook" 요리 · "tax" 세금 · "owner" 주인 · "" 노는 영지민), work_pref(앉을 칸 건물 uid),
 ##   job(오늘 실제로 하는 일: job_pref 또는 "idle"), work(앉은 칸 건물 uid), gender("m"·"f"), satiety, fatigue(피로도 0~100, 높을수록 나쁨), down(쓰러져 자는 중), late_day(그날 오전 일 못 함), blood_vol, health, fear, loyalty, memories: [{key, text, value, days}],
 ##   traits: [2], skills: {솜씨 id: 별}, family/friends/rivals: [id], taste, donate(""·"exclude"·"priority"), donations,
 ##   donated_today, low_days, log: [문장], petition_day, rest_until, ghoul_candidate}
@@ -11,9 +11,9 @@ extends RefCounted
 
 const TABLE_PATH: String = "res://data/territory/residents.tres"
 const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "hunt", "farm", "int", "build"]
-## 일 (residents.md 7-1, C-020 · C-059): 모두 건물 칸에 앉아서 함 (건축 = 목수 작업장 칸). "" = 일 없음 (쉬는 중)
+## 일 (residents.md 7-1, C-020 · C-059): 모두 건물 칸에 앉아서 함 (건축 = 건축소 칸). "" = 일 없음 (쉬는 중)
 const JOBS: Array[String] = ["build", "gather", "food", "cook", "tax", "owner"]
-const JOB_TEXT: Dictionary = {"build": "목수", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "노는 중"}
+const JOB_TEXT: Dictionary = {"build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "노는 중"}
 ## 건물 하나를 맡는 일 (칸 1, 비면 그 건물이 멈춤): 요리 = 식당 · 세금 = 징세소 · 주인 = 나머지 (BuildingData.OWNER_JOB)
 const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
 const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (칸이 아직 짓는 중)"}
@@ -78,6 +78,10 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 		p.age = String(special.age)
 	if special.has("taste"):
 		p.taste = String(special.taste)
+	if special.has("blood_vol"):  # 정해진 혈액량 (C-063 첫 건축공: 며칠 굶어 낮은 쪽)
+		p.blood_vol = int(special.blood_vol)
+	if special.has("quote") and special.get("start", false):  # 상태창 한마디 (C-063 첫 건축공, 떠돌이 한마디는 면접 카드에만)
+		p.quote = String(special.quote)
 	p.name = String(special.get("name", table.pick_name(p.gender, rng)))
 	if p.name == "":
 		p.name = "영지민 %d" % p.id
@@ -131,9 +135,34 @@ func add_new(count: int, origin: String, race: String = "human") -> Array[Dictio
 
 
 ## 시작 영지민 (residents.md 1장): 손으로 쓴 2명 (한스·그레타, 마을에 남아 있던 부부) + 그 위로는 무작위. 가족·친구·앙숙을 몇 쌍
+## 정해진 사람 중 1일 떠돌이 · 규칙 테스트용 (start 표시 없는 것, 순서대로)
+func wanderer_specials() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for s: Dictionary in table.special:
+		if not s.get("start", false):
+			list.append(s)
+	return list
+
+
+## 새 게임 06:00부터 있는 사람 (C-063: 건축소 칸의 첫 건축공). 집 없음(노숙) · 포만 70 · 건축소 칸에 앉힘
+func add_start_people() -> void:
+	for s: Dictionary in table.special:
+		if not s.get("start", false):
+			continue
+		var p: Dictionary = make(String(s.get("origin", "native")), "human", s)
+		p.satiety = 70
+		add(p)
+		var seat_at: String = String(s.get("seat", ""))
+		for b in _terr().buildings:
+			if b.id == seat_at and free_seats(b) > 0:
+				seat(p, int(b.uid))
+				break
+
+
 func start_population(count: int) -> void:
+	var specials: Array[Dictionary] = wanderer_specials()
 	for i in count:
-		var special: Dictionary = table.special[i] if i < table.special.size() else {}
+		var special: Dictionary = specials[i] if i < specials.size() else {}
 		var p: Dictionary = make(String(special.get("origin", "native")), "human", special)
 		p.satiety = 70  # 시작 5명 (새로 온 사람은 new_arrival_satiety, C-024)
 		people.append(p)
@@ -324,7 +353,7 @@ func assign_jobs() -> void:
 			if b.is_empty() or seats_of(b, kind) <= 0:
 				p.work_pref = 0  # 건물이 없어졌거나 그 일 칸이 없는 건물 → 칸 풀기
 				uid = 0
-		if kind == "build" and uid == 0:  # 칸 없이 고른 건축 → 빈 목수 작업장 칸이 생기면 앉음 (C-059)
+		if kind == "build" and uid == 0:  # 칸 없이 고른 건축 → 빈 건축소 칸이 생기면 앉음 (C-059)
 			for shop in t.buildings:
 				if shop.id == "carpenter" and seats_of(shop, "build") > sent_to(int(shop.uid)).size():
 					uid = int(shop.uid)
@@ -339,7 +368,7 @@ func assign_jobs() -> void:
 			p.job = kind
 
 
-## 이 건물의 이 일 칸 수 (레벨마다 늘어나는 칸 포함: 목수 작업장 2 → 3 → 4)
+## 이 건물의 이 일 칸 수 (레벨마다 늘어나는 칸 포함: 건축소 2 → 3 → 4)
 func seats_of(b: Dictionary, kind: String) -> int:
 	return TerritoryLogic.building_data(b.id).slots(kind, int(b.get("level", 1)))
 
@@ -352,14 +381,14 @@ func can_work_today(p: Dictionary) -> bool:
 ## 일 정하기 (면접 · 상태창 · 영지민 목록 · 건물 칸 「+」): kind = JOBS 중 하나 또는 "" (일 없음), uid = 앉을 칸.
 ## 칸이 꽉 찼거나 그 일 칸이 없는 건물이면 false. 칸 없이 고른 일(uid 0)은 칸이 생길 때까지 「칸 없음」
 func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
-	if kind == "build" and uid == 0:  # 목수만 고르면 빈 목수 작업장 칸으로 (C-059: 목수는 칸에 앉아야 일함)
+	if kind == "build" and uid == 0:  # 건축공만 고르면 빈 건축소 칸으로 (C-059: 건축공은 칸에 앉아야 일함)
 		for shop in _terr().buildings:
 			if shop.id == "carpenter" and free_seats(shop) > 0:
 				uid = int(shop.uid)
 				break
 	if kind != "" and (not JOBS.has(kind) or uid == 0):
 		return false
-	if uid != 0 and not _terr().by_uid(uid).is_empty():  # 건물 칸의 일로 (식당 = 요리 · 징세소 = 세금 · 목수 작업장 = 건축)
+	if uid != 0 and not _terr().by_uid(uid).is_empty():  # 건물 칸의 일로 (식당 = 요리 · 징세소 = 세금 · 건축소 = 건축)
 		var kind_here: String = TerritoryLogic.building_data(_terr().by_uid(uid).id).slot_kind()
 		if kind_here != "":
 			kind = kind_here
@@ -494,7 +523,7 @@ func unseat_last(uid: int) -> Dictionary:
 	return p
 
 
-## 건축 「+」: 쉬는 사람(일 없음 · 칸 없음) 한 명을 빈 목수 작업장 칸으로. 빈 칸이 없거나 사람이 없으면 false
+## 건축 「+」: 쉬는 사람(일 없음 · 칸 없음) 한 명을 빈 건축소 칸으로. 빈 칸이 없거나 사람이 없으면 false
 func add_builder() -> bool:
 	for b in _terr().buildings:
 		if b.id == "carpenter" and b.days_left == 0 and free_seats(b) > 0:
@@ -502,9 +531,9 @@ func add_builder() -> bool:
 	return false
 
 
-## 건축 「−」: 마지막 목수를 일 없음으로. 없으면 false
+## 건축 「−」: 마지막 건축공을 일 없음으로. 없으면 false
 func remove_builder() -> bool:
-	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.job == "build")  # 칸에 앉은 목수부터
+	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.job == "build")  # 칸에 앉은 건축공부터
 	if list.is_empty():
 		list = people.filter(func(p: Dictionary) -> bool: return p.job_pref == "build")
 	if list.is_empty():
@@ -528,7 +557,7 @@ func seated(uid: int, phase: String = "") -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.job != "idle" and p.work == uid and (phase == "" or works_in(p, phase)))
 
 
-## 목수 (목수 작업장 칸에 앉은 건축 영지민, phase: "day" 낮 · "night" 밤 · "" 전부)
+## 건축공 (건축소 칸에 앉은 건축 영지민, phase: "day" 낮 · "night" 밤 · "" 전부)
 func builders(phase: String = "") -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.job == "build" and int(p.work) != 0 and (phase == "" or works_in(p, phase)))
 
@@ -829,13 +858,13 @@ func activity(p: Dictionary) -> String:
 		return "굶는 중"
 	match p.job:
 		"build":
-			return "일하는 중 (건축: 목수 작업장 → 현장)"
+			return "일하는 중 (건축: 건축소 → 현장)"
 		"gather", "food", "cook", "tax", "owner":
 			return "일하는 중 (%s: %s)" % [JOB_TEXT[p.job], TerritoryLogic.building_data(_terr().by_uid(p.work).get("id", "house")).display_name]
 	return IDLE_TEXT.get(idle_reason(p), "노는 중") + ("" if p.blood_vol > _rules().severe_anemia_threshold else " (심한 빈혈)")
 
 
-## 일 이름 (상태창 · 목록 · 칸 툴팁): "목수 (목수 작업장)" · "채집 (벌목장)" · "요리 (식당)" · "노는 중" · "휴식 (…)"
+## 일 이름 (상태창 · 목록 · 칸 툴팁): "건축공 (건축소)" · "채집 (벌목장)" · "요리 (식당)" · "노는 중" · "휴식 (…)"
 func job_text(p: Dictionary) -> String:
 	if p.job == "idle":
 		var reason: String = idle_reason(p)
@@ -1205,7 +1234,7 @@ func upgrade_old_job(p: Dictionary) -> void:
 	p.job = "idle"
 
 
-## 빈 칸이 있는 다 지은 목수 작업장 uid (옛 저장의 건축 일 → 목수 칸, C-059 8장). 없으면 0
+## 빈 칸이 있는 다 지은 건축소 uid (옛 저장의 건축 일 → 건축 칸, C-059 8장). 없으면 0
 func _free_carpenter_uid() -> int:
 	for b in _terr().buildings:
 		if b.id == "carpenter" and b.days_left == 0 and free_seats(b) > 0:
@@ -1371,7 +1400,7 @@ func average_fatigue() -> int:
 	return roundi(float(total) / people.size())
 
 
-## 밤에 짓는 사람 수 (밤·연속 근무 목수 + 배부른 구울)
+## 밤에 짓는 사람 수 (밤·연속 근무 건축공 + 배부른 구울)
 func night_workers() -> int:
 	var count: int = builders("night").size()
 	return count + ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()

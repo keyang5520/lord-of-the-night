@@ -92,10 +92,6 @@ ruins = Array[Dictionary]([{
 }])
 walled = true
 start_village = Array[Dictionary]([{
-"id": "storehouse",
-"x": 7,
-"y": 1
-}, {
 "id": "carpenter",
 "x": -5,
 "y": 1
