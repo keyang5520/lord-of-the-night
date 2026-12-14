@@ -1077,6 +1077,27 @@ func _test_fell(scene: Control) -> void:
 		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)))
 		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
 		_check([0, 1, 2].all(func(i: int) -> bool: return not t.is_road(road_at + Vector2i(i, 0))), "다 깔린 줄을 다시 끌면 지움 (%s)" % scene._prompt.text)
+		# C-083: 도로 도구 → 위에 흙 · 나무 · 돌 칩. 나무길 3칸 → 나무 −3, 그 위를 돌길로 → 나무 +3 · 돌 −3
+		var tabs = scene._tabs
+		_check(tabs.road_bar.visible and tabs.road_buttons.size() == 3 and (tabs.road_buttons.dirt as Button).button_pressed, "도로 도구 → 칩 3개 (흙길 눌림)")
+		var bar_r: Rect2 = _rect(tabs.road_bar)
+		_check(bar_r.end.y <= _rect(tabs.dock).position.y, "칩 줄은 아이콘 줄 위")
+		await _click(_rect(tabs.road_buttons.wood).get_center())
+		_check(TerritoryTabs.road_kind == "wood" and (tabs.road_buttons.wood as Button).button_pressed, "나무 칩 누름 → 나무길")
+		t.wood = 50
+		t.stone = 50
+		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
+		_check(t.road_kind(road_at + Vector2i(1, 0)) == "wood" and t.wood == 47, "나무길 3칸 → 나무 −3 (%d, %s)" % [t.wood, scene._prompt.text])
+		await _click(_rect(tabs.road_buttons.stone).get_center())
+		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
+		_check(t.road_kind(road_at) == "stone" and t.wood == 50 and t.stone == 47, "돌길로 바꿔 깔기 → 나무 +3 · 돌 −3")
+		t.stone = 0
+		scene._refresh()
+		_check((tabs._road_short as Label).text.contains("돌 모자람"), "돌이 없으면 「돌 모자람」")
+		t.stone = 47
+		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
+		_check(not t.is_road(road_at) and t.stone == 50, "다 깔린 돌길을 다시 끌면 지움 → 돌 +3")
+		await _click(_rect(tabs.road_buttons.dirt).get_center())
 		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)), MOUSE_BUTTON_RIGHT)
 		_check(scene._mode == scene.Mode.SELECT, "빈 곳 오른쪽 클릭 → 도구 내려놓기")
 

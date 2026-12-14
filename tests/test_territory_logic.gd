@@ -63,6 +63,7 @@ func _init() -> void:
 	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
 	_run("C-079: 자원 바 묶음 칸 · 숨김 · 오늘 + / −", _test_resource_bar_groups)
 	_run("C-081: 예비 현장 (모자라도 놓고 들어오는 대로 묶임)", _test_blueprint)
+	_run("C-083: 도로 종류 (흙 · 나무 · 돌)", _test_road_kinds)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-010: 256×256 한 장 · 구역 · 옛 저장", _test_big_map)
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
@@ -3821,3 +3822,28 @@ func _test_blueprint() -> void:
 	_check(t.under_construction() == 0, "건축공이 현장을 다 지음")
 	t.place("house", Vector2i(12, 0))
 	_check(not t.is_blueprint(t.buildings[-1]), "비용이 다 있으면 바로 보통 현장")
+
+
+## C-083: 흙길 무료 · 나무길 칸마다 나무 1 · 돌길 칸마다 돌 1, 바꿔 깔면 전 종류 돌려받음 · 지우면 돌려받음 · 모자라면 앞에서부터 · 속도 같음 · 저장
+func _test_road_kinds() -> void:
+	var t := _flat()
+	t.roads.clear()
+	t.wood = 10
+	t.stone = 3
+	var line: Array[Vector2i] = TerritoryLogic.road_line(Vector2i(0, 5), Vector2i(4, 5))
+	var r: Dictionary = t.lay_roads(line, "wood")
+	_check(int(r.added) == 5 and t.wood == 5 and t.road_kind(Vector2i(2, 5)) == "wood", "나무길 5칸 → 나무 −5 (%d)" % t.wood)
+	r = t.lay_roads(line, "stone")
+	_check(int(r.changed) == 3 and r.short == "stone" and t.stone == 0 and t.wood == 8, "돌길로 바꿔 깔기: 돌 3뿐 → 앞 3칸만, 나무 +3 (나무 %d · 돌 %d)" % [t.wood, t.stone])
+	_check(t.road_kind(Vector2i(0, 5)) == "stone" and t.road_kind(Vector2i(3, 5)) == "wood", "앞에서부터 바뀜, 뒤 2칸은 나무길 그대로")
+	_check(t.remove_road(Vector2i(4, 5)) and t.wood == 9, "나무길 한 칸 지우기 → 나무 +1")
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(0, 7), Vector2i(3, 7)), "dirt")
+	_check(t.road_kind(Vector2i(1, 7)) == "dirt" and t.wood == 9 and t.stone == 0, "흙길은 무료")
+	var w0: Vector2i = Vector2i(1, 5)
+	_check(t.is_road(w0) and t.road_speed() == t.rules.road_speed, "어느 종류든 걷기 배율 같음 (×%.1f)" % t.road_speed())
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var u: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, saved)
+	_check(u.road_kind(Vector2i(0, 5)) == "stone" and u.road_kind(Vector2i(3, 5)) == "wood" and u.road_kind(Vector2i(1, 7)) == "dirt", "저장 · 불러오기: 종류 그대로")
+	var stone_line: Array[Vector2i] = TerritoryLogic.road_line(Vector2i(0, 5), Vector2i(2, 5))
+	r = t.lay_roads(stone_line, "stone")
+	_check(int(r.removed) == 3 and t.stone == 3, "다 깔린 돌길 줄을 다시 끌면 지움 → 돌 +3")

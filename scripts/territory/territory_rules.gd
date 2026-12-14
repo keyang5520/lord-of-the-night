@@ -126,8 +126,12 @@ extends Resource
 @export var fed_threshold: int = 70
 ## 영지민 피로도 (residents.md 7-2, C-020): 0~100, 높을수록 나쁨. 일하면 시간당 +3, 22:00~06:00 잠은 시간당 집마다 회복.
 ## 30↓ 기분 +3 「잘 잠」 · 50↑ 효율 −20% · 80↑ 일 안 함 (쉬는 중) · 기분 −8 「너무 지침」 · 100 그 자리에서 쓰러짐 (다음 날 오전 일 못 함)
-## 도로 위 걷기 배율 (C-052, 팀버본식). 돌길 ×2는 돌길이 생기면
+## 도로 위 걷기 배율 (C-052, 팀버본식). 흙길 · 나무길 · 돌길 모두 같음 (C-083)
 @export var road_speed: float = 1.5
+## 도로 종류 (C-083): 흙길 · 나무길 · 돌길 — 모양만 다르고 걷기 배율은 같음. 칸마다 비용 (지우거나 바꿔 깔면 전부 돌려받음)
+@export var road_kinds: Array[String] = ["dirt", "wood", "stone"]
+@export var road_kind_names: Dictionary = {"dirt": "흙길", "wood": "나무길", "stone": "돌길"}
+@export var road_cost: Dictionary = {"dirt": {}, "wood": {"wood": 1}, "stone": {"stone": 1}}
 ## 영주 집에서 이어진 도로 옆에만 건설 (C-052)
 @export var build_needs_road: bool = true  # C-052: 영주 집에서 이어진 도로 옆에만 건설
 @export var rest_work_hour: int = 3

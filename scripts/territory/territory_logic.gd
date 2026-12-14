@@ -405,6 +405,10 @@ static func _shift_save(saved: Dictionary, off: Vector2i) -> Dictionary:
 	for key: String in d.get("depleted", {}):
 		depleted[shift_key.call(key)] = d.depleted[key]
 	d.depleted = depleted
+	var kinds: Dictionary = {}
+	for key: String in d.get("road_kinds", {}):
+		kinds[shift_key.call(key)] = d.road_kinds[key]
+	d.road_kinds = kinds
 	for p: Dictionary in (d.get("logistics", {}) as Dictionary).get("piles", []):
 		p.x = int(p.x) + off.x
 		p.y = int(p.y) + off.y
@@ -1130,11 +1134,11 @@ func lay_start_roads() -> void:
 	for x in range(castle.position.x, castle.end.x):
 		for y in [castle.position.y, castle.end.y - 1]:
 			if can_road(Vector2i(x, y)):
-				roads["%d,%d" % [x, y]] = true
+				roads["%d,%d" % [x, y]] = "dirt"
 	for y in range(castle.position.y, castle.end.y):
 		for x in [castle.position.x, castle.end.x - 1]:
 			if can_road(Vector2i(x, y)):
-				roads["%d,%d" % [x, y]] = true
+				roads["%d,%d" % [x, y]] = "dirt"
 	logistics.dirty = true
 
 
@@ -1148,7 +1152,7 @@ func place(id: String, pos: Vector2i) -> bool:
 		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
 	for y in data.size.y:  # 도로 위에 지으면 그 밑 도로는 없어짐 (C-040)
 		for x in data.size.x:
-			roads.erase("%d,%d" % [pos.x + x, pos.y + y])
+			remove_road(pos + Vector2i(x, y))  # 나무길 · 돌길이면 비용 돌려받음 (C-083)
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": float(data.build_seconds) * edict_build_mult(), "work_min": 0.0})
 	next_uid += 1
@@ -1198,7 +1202,7 @@ func move_building(uid: int, pos: Vector2i) -> bool:
 	var old_door: Vector2i = logistics.door(uid)
 	for y in size.y:
 		for x in size.x:
-			roads.erase("%d,%d" % [pos.x + x, pos.y + y])
+			remove_road(pos + Vector2i(x, y))
 	b.pos = pos
 	logistics.building_moved(uid, old_door)
 	return true
@@ -1517,31 +1521,70 @@ func can_road(cell: Vector2i) -> bool:
 	return ground(cell) == "." and not map.portal_rect().has_point(cell) and not is_swamp_cell(cell)
 
 
-## 줄 하나 깔기: 깔 수 있는 칸이 다 도로면 지움 (벌목 주문처럼), 아니면 빈 칸만 깖. 돌려줌 {added, removed}
-func lay_roads(cells: Array[Vector2i]) -> Dictionary:
+## 이 칸의 도로 종류 ("dirt" · "wood" · "stone", 도로가 아니면 ""). 옛 값 true = 흙길
+func road_kind(cell: Vector2i) -> String:
+	var v: Variant = roads.get("%d,%d" % [cell.x, cell.y], null)
+	if v == null:
+		return ""
+	return String(v) if v is String else "dirt"
+
+
+## 도로 한 칸 비용 (C-083): 흙길 무료 · 나무길 나무 1 · 돌길 돌 1
+func road_cost(kind: String) -> Dictionary:
+	return (rules.road_cost.get(kind, {}) as Dictionary).duplicate()
+
+
+## 줄 하나 깔기 (C-040 · C-083): 깔 수 있는 칸이 다 이 종류 도로면 지움 (비용 돌려받음).
+## 아니면 앞에서부터 — 빈 칸은 깔고, 다른 종류는 바꿔 깔고 (전 종류 비용 돌려받음), 비용이 모자라면 거기서 멈춤.
+## 돌려줌 {added, changed, removed, short: 모자란 자원 id 또는 ""}
+func lay_roads(cells: Array[Vector2i], kind: String = "dirt") -> Dictionary:
 	var ok: Array[Vector2i] = cells.filter(func(c: Vector2i) -> bool: return can_road(c))
-	var added: int = 0
-	var removed: int = 0
-	if not ok.is_empty() and ok.all(func(c: Vector2i) -> bool: return is_road(c)):
+	var out: Dictionary = {"added": 0, "changed": 0, "removed": 0, "short": ""}
+	if not ok.is_empty() and ok.all(func(c: Vector2i) -> bool: return road_kind(c) == kind):
 		for c in ok:
-			roads.erase("%d,%d" % [c.x, c.y])
-			logistics.refresh_cell(c)
-			removed += 1
-	else:
-		for c in ok:
-			if not is_road(c):
-				roads["%d,%d" % [c.x, c.y]] = true
-				logistics.refresh_cell(c)
-				added += 1
-	return {"added": added, "removed": removed}
+			remove_road(c)
+			out.removed += 1
+		return out
+	var cost: Dictionary = road_cost(kind)
+	for c in ok:
+		var old: String = road_kind(c)
+		if old == kind:
+			continue
+		if not can_pay(cost):
+			for key: String in cost:
+				if available(key) < int(cost[key]):
+					out.short = key
+			break
+		if old != "":
+			refund(road_cost(old), 1.0)
+			out.changed += 1
+		else:
+			out.added += 1
+		pay(cost)
+		roads["%d,%d" % [c.x, c.y]] = kind
+		logistics.refresh_cell(c)
+	return out
 
 
-## 한 칸 지우기. 지웠으면 true
+## 한 칸 지우기 (비용 전부 돌려받음). 지웠으면 true
 func remove_road(cell: Vector2i) -> bool:
-	var removed: bool = roads.erase("%d,%d" % [cell.x, cell.y])
-	if removed:
-		logistics.refresh_cell(cell)
-	return removed
+	var kind: String = road_kind(cell)
+	if kind == "":
+		return false
+	roads.erase("%d,%d" % [cell.x, cell.y])
+	refund(road_cost(kind), 1.0)
+	logistics.refresh_cell(cell)
+	return true
+
+
+## 저장할 도로 종류: 흙길이 아닌 칸만 {"x,y": kind}
+func _road_kinds_saved() -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in roads:
+		var kind: String = road_kind(cell_of(key))
+		if kind != "dirt":
+			out[key] = kind
+	return out
 
 
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00).
@@ -2007,7 +2050,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
@@ -2087,7 +2130,10 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key in d.get("cleared", []):
 		t.cleared[String(key)] = true
 	for key in d.get("roads", []):
-		t.roads[String(key)] = true
+		t.roads[String(key)] = "dirt"
+	for key: String in d.get("road_kinds", {}):  # 나무길 · 돌길 (C-083), 없으면 흙길
+		if t.roads.has(key):
+			t.roads[key] = String(d.road_kinds[key])
 	if not d.has("roads"):  # 도로 전 저장 (C-052): 영주 집 둘레 도로를 깔아야 지을 수 있음
 		t.lay_start_roads()
 	for key: String in d.get("depleted", {}):  # C-025: 다시 자랄 예정이던 칸은 빈 땅으로

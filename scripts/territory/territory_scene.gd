@@ -640,16 +640,31 @@ func _pick_tool(tool: String) -> void:
 		GameState.first("first_clear", null)  # 처음 철거 도구를 쥠 (C-061)
 
 
-## 도로 줄 하나 (C-040): 누른 칸 → 뗀 칸 직선. 다 깔린 줄이면 지움
+## 도로 줄 하나 (C-040 · C-083): 누른 칸 → 뗀 칸 직선, 고른 종류 (흙 · 나무 · 돌). 다 깔린 같은 종류 줄이면 지움 (비용 돌려받음)
 func _finish_road(from: Vector2i, to: Vector2i) -> void:
-	var r: Dictionary = _t.lay_roads(TerritoryLogic.road_line(from, to))
-	if int(r.added) > 0:
-		_prompt.text = "도로 %d칸 (무료 · 바로). 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움" % r.added
+	var kind: String = TerritoryTabs.road_kind
+	var road_name: String = String(_t.rules.road_kind_names.get(kind, "도로"))
+	var r: Dictionary = _t.lay_roads(TerritoryLogic.road_line(from, to), kind)
+	var short: String = " — %s 모자람 (앞에서부터 깔 수 있는 만큼만)" % TerritoryLogic.resource_name(String(r.short)) if String(r.short) != "" else ""
+	var cost: Dictionary = _t.road_cost(kind)
+	if int(r.added) + int(r.changed) > 0:
+		_prompt.text = "%s %d칸%s%s. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움" % [road_name, int(r.added) + int(r.changed),
+			" (바꿔 깖 %d칸, 전 도로 비용은 돌려받음)" % int(r.changed) if int(r.changed) > 0 else "",
+			" · " + TerritoryLogic.cost_text(_mul_cost(cost, int(r.added) + int(r.changed))) if not cost.is_empty() else " (무료 · 바로)"] + short
 	elif int(r.removed) > 0:
-		_prompt.text = "도로 %d칸 지움" % r.removed
+		_prompt.text = "%s %d칸 지움%s" % [road_name, r.removed, " (비용 돌려받음)" if not cost.is_empty() else ""]
+	elif short != "":
+		_prompt.text = "%s 못 깖%s" % [road_name, short]
 	else:
 		_prompt.text = "도로는 빈 땅에만 깔 수 있어요 (숲 · 바위 · 물 · 건물 칸은 건너뜀)"
 	_refresh()
+
+
+static func _mul_cost(cost: Dictionary, n: int) -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in cost:
+		out[key] = int(cost[key]) * n
+	return out
 
 
 func _start_build(id: String) -> void:
@@ -815,7 +830,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			var data: BuildingData = TerritoryLogic.building_data(build_id)
 			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
 		Mode.ROAD:
-			_prompt.text = "도로: 지도를 끌면 가로 · 세로로 곧게 깔림 (무료 · 바로, 빈 땅만). 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움 · 빈 곳 오른쪽 클릭 = 도구 내려놓기"
+			_prompt.text = "도로: 위 칩에서 흙길 (무료) · 나무길 (칸마다 나무 1) · 돌길 (칸마다 돌 1). 지도를 끌면 가로 · 세로로 곧게 깔림 (바로, 빈 땅만). 다 깔린 줄을 다시 끌면 지움 (비용 돌려받음) · 도로 칸 오른쪽 클릭 = 그 칸 지움 · 빈 곳 오른쪽 클릭 = 도구 내려놓기"
 		Mode.DEMOLISH:
 			_prompt.text = "철거: 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 뒤진 보상, 바로 빈 땅. 건물은 비용 50% (덜 지은 현장은 전부) 돌려받음. 오른쪽 클릭 = 취소"
 		Mode.SELECT:
@@ -4218,30 +4233,53 @@ class GridView extends Control:
 			scene._on_cell_clicked(cell, MOUSE_BUTTON_LEFT)
 			accept_event()
 
-	## 도로 그림 (C-040): 다진 흙 + 자갈 몇 알, 이웃 도로가 없는 쪽만 어두운 테두리 (이웃끼리는 이어져 보임)
+	## 도로 그림 (C-040 · C-083): 흙길 = 다진 흙 + 자갈 · 나무길 = 가로 판자 + 틈 + 못 · 돌길 = 회색 판석 + 이끼.
+	## 같은 종류 이웃이 없는 쪽만 어두운 테두리 (같은 종류끼리는 이어져 보이고, 종류가 다르면 각자 끝 모양)
 	func _draw_roads(t: TerritoryLogic, view: Rect2i) -> void:
 		var area: Rect2i = view.grow(1)
-		var dirt := Color(0.58, 0.48, 0.34)
-		var pebble := Color(0.68, 0.6, 0.47)
-		var edge := Color(0.36, 0.28, 0.2)
 		for key: String in t.roads:
 			var c: Vector2i = TerritoryLogic.cell_of(key)
 			if not area.has_point(c):
 				continue
+			var kind: String = t.road_kind(c)
 			var rect: Rect2 = cell_rect(Vector2(c))
 			var px: float = rect.size.x / 16.0
-			draw_rect(rect, dirt)
-			for k in 3:
-				var h: int = absi(c.x * 73 + c.y * 37 + k * 19) % 169
-				draw_rect(Rect2(rect.position + Vector2((h % 13 + 2) * px, (h / 13 + 2) * px), Vector2(px, px) * 1.5), pebble)
+			var edge: Color
+			match kind:
+				"wood":
+					edge = Color(0.28, 0.18, 0.1)
+					draw_rect(rect, Color(0.6, 0.42, 0.24))
+					for k in 4:  # 가로 판자 4장, 사이 어두운 틈
+						var y: float = rect.position.y + k * 4.0 * px
+						draw_rect(Rect2(Vector2(rect.position.x, y + 3.0 * px), Vector2(rect.size.x, maxf(px, 1.0))), Color(0.36, 0.24, 0.13))
+						if absi(c.x * 31 + c.y * 17 + k * 7) % 3 == 0:  # 가끔 못 자국
+							draw_rect(Rect2(rect.position + Vector2((2 + (c.x + k) % 3 * 5) * px, (k * 4 + 1) * px), Vector2(px, px)), Color(0.25, 0.2, 0.17))
+				"stone":
+					edge = Color(0.3, 0.3, 0.32)
+					draw_rect(rect, Color(0.42, 0.42, 0.44))
+					var off: float = 4.0 if c.y % 2 == 0 else 0.0  # 판석 두 줄, 줄마다 엇갈림
+					for row in 2:
+						for col in 3:
+							var sx: float = (col * 8.0 - (off if row == 0 else 4.0 - off)) * px
+							var stone := Rect2(rect.position + Vector2(sx + px, row * 8.0 * px + px), Vector2(6.0 * px, 6.0 * px)).intersection(rect)
+							if stone.size.x > 0.0:
+								draw_rect(stone, Color(0.58, 0.58, 0.6) if (col + row + c.x) % 2 == 0 else Color(0.53, 0.54, 0.56))
+					if absi(c.x * 13 + c.y * 29) % 4 == 0:  # 틈에 이끼 조금
+						draw_rect(Rect2(rect.position + Vector2(7.0 * px, 7.0 * px), Vector2(2.0 * px, px)), Color(0.35, 0.5, 0.3))
+				_:
+					edge = Color(0.36, 0.28, 0.2)
+					draw_rect(rect, Color(0.58, 0.48, 0.34))
+					for k in 3:
+						var h: int = absi(c.x * 73 + c.y * 37 + k * 19) % 169
+						draw_rect(Rect2(rect.position + Vector2((h % 13 + 2) * px, (h / 13 + 2) * px), Vector2(px, px) * 1.5), Color(0.68, 0.6, 0.47))
 			var w: float = maxf(px * 1.5, 1.0)
-			if not t.is_road(c + Vector2i.UP):
+			if t.road_kind(c + Vector2i.UP) != kind:
 				draw_rect(Rect2(rect.position, Vector2(rect.size.x, w)), edge)
-			if not t.is_road(c + Vector2i.DOWN):
+			if t.road_kind(c + Vector2i.DOWN) != kind:
 				draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - w), Vector2(rect.size.x, w)), edge)
-			if not t.is_road(c + Vector2i.LEFT):
+			if t.road_kind(c + Vector2i.LEFT) != kind:
 				draw_rect(Rect2(rect.position, Vector2(w, rect.size.y)), edge)
-			if not t.is_road(c + Vector2i.RIGHT):
+			if t.road_kind(c + Vector2i.RIGHT) != kind:
 				draw_rect(Rect2(rect.position + Vector2(rect.size.x - w, 0), Vector2(w, rect.size.y)), edge)
 
 	## 두 칸을 모서리로 하는 네모 (두 칸 포함)
