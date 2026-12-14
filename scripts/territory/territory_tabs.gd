@@ -8,8 +8,7 @@ extends RefCounted
 ## 탭: id → [이름, 아이콘, 단축키 액션]. 영지민 · 먹거리 · 영주 집 탭은 없음 (2026-12-08): 영지민은 자원 바 사람 칸, 영주 집은 지도에서
 const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
-	["companions", "동료", "sword", "tab_companions"],
-]
+]  # 동료는 왼쪽 아래 영주 메뉴로 (C-092)
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
@@ -133,8 +132,8 @@ const DOCK_TOOLS: Array[Array] = [
 	["demolish", "bulldozer", "철거"],
 	["road", "route", "도로"],
 ]
-const DOCK_SIZE: float = 44.0
-const DOCK_BIG: float = 58.0
+## 아래 아이콘 줄: 넷 다 같은 크기 (C-092)
+const DOCK_SIZE: float = 52.0
 const CARD_SIZE: Vector2 = Vector2(92, 104)
 const DOCK_MARGIN: float = 8.0
 
@@ -170,7 +169,7 @@ func build_dock(parent: Control) -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var s: float = DOCK_BIG if big else DOCK_SIZE
+		var s: float = DOCK_SIZE
 		button.custom_minimum_size = Vector2(s, s)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_round_style(button, s, big)
@@ -570,11 +569,8 @@ func open(id: String) -> void:
 		toggle(id)
 
 
-## 잠긴 탭: 동료는 동료가 생긴 뒤. 열 수 있으면 ""
-func lock_reason(id: String) -> String:
-	match id:
-		"companions":
-			return "" if not scene._run.recruited.is_empty() else "아직 동료가 없습니다"
+## 잠긴 탭: 지금은 없음 (동료는 영주 메뉴, C-092). 열 수 있으면 ""
+func lock_reason(_id: String) -> String:
 	return ""
 
 
@@ -600,7 +596,6 @@ func refresh() -> void:
 		if id == "build":  # 아래 둥근 버튼: 툴팁 없음, 이름은 아이콘 아래 글자 (C-090)
 			continue
 		button.text = entry[1] + (" " + badge if badge != "" else "")
-		button.visible = id != "companions" or lock_reason(id) == ""  # 동료 탭은 동료가 생기면 나타남 (C-026: 3일 22:00)
 		button.icon = TerritoryHud.icon("lock") if lock_reason(id) != "" else TerritoryHud.icon(entry[2])
 		button.tooltip_text = "%s%s" % [entry[1], " — " + lock_reason(id) if lock_reason(id) != "" else ""]
 	panel.visible = active != "" and active != "build"
@@ -621,8 +616,6 @@ func refresh() -> void:
 	match active:
 		"build":
 			_fill_build(dyn)
-		"companions":
-			_fill_companions(dyn)
 		"library":
 			_fill_library(dyn)
 	_layout_bottom()
@@ -664,14 +657,6 @@ func _fill_build(box: Container) -> void:
 			scene._start_build(id))
 		button.name = "BuildItem_" + id
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
-
-
-func _fill_companions(box: VBoxContainer) -> void:
-	for unit_id: String in scene._run.recruited:
-		var data: UnitData = load("res://data/units/%s.tres" % unit_id)
-		var info: Dictionary = _t.companions.get(unit_id, {})
-		hud._popup_line(box, "%s · 피로 %d" % [data.display_name if data != null else unit_id, int(info.get("fatigue", 0))])
-	hud._popup_button(box, "동료 · 장비 창", func() -> void: scene._open_view("companions"))
 
 
 ## 영지민 명단 맨 아래: ♥? 쌍 → 같은 집에 (C-031 ①)

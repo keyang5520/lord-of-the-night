@@ -14,8 +14,8 @@ var _region: String = ""
 var _box: VBoxContainer
 ## 교단의 진격 준비 (C-057): barrier · donation · hide · trap · call_all → 고름
 var _prep: Dictionary = {}
-## 칸이 찼을 때 장착하려고 고른 서랍 칙령 (다음에 누른 장착 칙령과 자리를 바꿈)
-var _swap_pick: String = ""
+## 칙령 창 상태 {"swap": 칸이 찼을 때 장착하려고 고른 서랍 칙령} (EdictPanel)
+var _edict_state: Dictionary = {}
 ## 영지 성문에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
 var _from_territory: bool = false
 
@@ -255,101 +255,13 @@ func _lord_skills_panel() -> void:
 	_box.add_child(flow)
 
 
-## 칙령 바꾸기 (cards.md 2장, C-055): 해 질 녘 · 새벽에만. 장착 칸 ↔ 서랍, 자리 (거울 칙령은 왼쪽 칸을 복사), 포고 쓰기, 서랍 넓히기
+## 칙령 바꾸기 (cards.md 2장, C-055): 낮 영주 메뉴 「칙령」 창과 같은 모양 (EdictPanel, C-092)
 func _edict_panel() -> void:
-	_label("칙령 %d / %d칸 · 서랍 %d / %d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()], 16, Color(1.0, 0.85, 0.5))
-	if _swap_pick != "":
-		_label("「%s」와 바꿀 장착 칙령을 누르세요." % _edict_name(_swap_pick), 13, Color(1.0, 0.85, 0.5))
-	var slots := HFlowContainer.new()
-	slots.name = "EdictSlots"
-	for i in _run.edicts.size():
-		var card_id: String = _run.edicts[i]
-		var row := HBoxContainer.new()
-		var main := Button.new()
-		main.name = "Edict_" + card_id
-		main.focus_mode = Control.FOCUS_NONE
-		main.text = "%d. %s" % [i + 1, _edict_name(card_id)]
-		var card: CardData = RunState.load_edict(card_id)
-		main.tooltip_text = "%s %s
-%s" % [card.when_icon(), card.tag_text(), card.effect_text] if card != null else ""
-		main.custom_minimum_size = Vector2(150, 32)
-		if _swap_pick != "":
-			main.pressed.connect(func() -> void:
-				_run.equip_edict(_swap_pick, card_id)
-				_swap_pick = ""
-				_refresh())
-		else:
-			main.disabled = _run.edict_set.drawer.size() >= _run.drawer_slots()
-			main.tooltip_text += "
-(누르면 서랍으로)"
-			main.pressed.connect(func() -> void:
-				_run.unequip_edict(card_id)
-				_refresh())
-		row.add_child(main)
-		for step: int in [-1, 1]:
-			var move := Button.new()
-			move.text = "◀" if step < 0 else "▶"
-			move.focus_mode = Control.FOCUS_NONE
-			move.disabled = i + step < 0 or i + step >= _run.edicts.size()
-			move.pressed.connect(func() -> void:
-				_run.move_edict(card_id, step)
-				_refresh())
-			row.add_child(move)
-		slots.add_child(row)
-	_box.add_child(slots)
-	var drawer := HFlowContainer.new()
-	drawer.name = "EdictDrawer"
-	for entry: String in _run.edict_set.drawer:
-		var button := Button.new()
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(150, 32)
-		if EdictSet.is_decree(entry):
-			var decree_id: String = entry.trim_prefix(EdictSet.DECREE_PREFIX)
-			var decree: Dictionary = _run.plan.decrees.get(decree_id, {})
-			button.name = "Decree_" + decree_id
-			button.text = "📢 %s 쓰기" % decree.get("name", decree_id)
-			button.tooltip_text = String(decree.get("text", ""))
-			button.pressed.connect(func() -> void:
-				var said: String = _run.use_decree(decree_id)
-				if said != "" and _run.territory != null:
-					_run.territory.castle.lines.append(said)
-				_refresh())
-		else:
-			button.name = "Drawer_" + entry
-			button.text = "📜 %s 장착" % _edict_name(entry)
-			var card: CardData = RunState.load_edict(entry)
-			button.tooltip_text = card.effect_text if card != null else ""
-			button.toggle_mode = true
-			button.button_pressed = _swap_pick == entry
-			button.pressed.connect(func() -> void:
-				if _run.edicts.size() < _run.edict_slots():
-					_run.equip_edict(entry)
-					_swap_pick = ""
-				else:
-					_swap_pick = "" if _swap_pick == entry else entry
-				_refresh())
-		drawer.add_child(button)
-	var cost: int = _run.drawer_slot_cost()
-	if cost > 0:
-		var buy := Button.new()
-		buy.name = "DrawerBuy"
-		buy.focus_mode = Control.FOCUS_NONE
-		var have: int = _run.territory.blood if _run.territory != null else _run.blood
-		buy.text = "서재: 서랍 넓히기 (피 %d)" % cost
-		buy.tooltip_text = "서랍 %d → %d칸 (가진 피 %d)" % [_run.drawer_slots(), _run.drawer_slots() + 1, have]
-		buy.disabled = have < cost
-		buy.pressed.connect(func() -> void:
-			_run.buy_drawer_slot()
-			_refresh())
-		drawer.add_child(buy)
-	_box.add_child(drawer)
-	if _run.decree_night_minutes > 0:
-		_label("야간 행군령: 오늘 밤 +%d분" % _run.decree_night_minutes, 13, Color(0.7, 0.85, 1.0))
+	EdictPanel.build(_box, _run, _edict_state, _refresh)
 
 
 func _edict_name(card_id: String) -> String:
-	var card: CardData = RunState.load_edict(card_id)
-	return (card.display_name if card != null else card_id) + (" +" if _run.edict_set.is_plus(card_id) else "")
+	return EdictPanel.edict_name(_run, card_id)
 
 
 ## 장신구 끼우기 (C-056): 누를 때마다 가진 장신구를 차례로 (없음 → 하나씩)

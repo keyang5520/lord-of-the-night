@@ -35,7 +35,7 @@ const DEFAULTS: Dictionary = {
 	"tab_people": [KEY_2],
 	"tab_food": [KEY_3],
 	"tab_plan": [KEY_4],
-	"tab_lord": [KEY_5],
+	"tab_lord": [KEY_C],  # 영주 메뉴 (C-092)
 	"tab_companions": [KEY_6],
 	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
 	"storage_overlay": [KEY_TAB],

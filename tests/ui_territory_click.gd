@@ -193,7 +193,7 @@ func _run() -> void:
 	var top_row: Control = hud.res_strip.get_parent().get_parent()
 	_check(not bar.is_visible_in_tree() and not hud.crest.visible and not tabs.panel.visible, "아래 도구 바 · 영주 집 문장 없음, 탭 패널은 닫혀 있음 (C-028)")
 	_check(_rect(top_row).end.x <= 1152 and _rect(hud.people_cell).end.x <= _rect(hud._day_label).position.x, "위 줄(자원 · 사람 칸 · 시간)이 화면 안, 안 겹침")
-	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.size() == 2 and not tabs.tab_buttons.companions.visible, "탭: 건설 (아래) · 동료 (동료가 생기면)뿐")
+	_check(tabs.tab_buttons.build.visible and tabs.tab_buttons.size() == 1 and scene.find_child("Tab_companions", true, false) == null, "탭: 건설 (아래)뿐, 왼쪽 위 동료 탭 없음 (C-092)")
 	var todo_r: Rect2 = _rect(scene._todo_panel)
 	_check(scene._todo_panel.is_visible_in_tree() and todo_r.end.x >= 1100.0 and todo_r.position.y >= _rect(hud._day_label).end.y and scene._todo_box.visible,
 		"할 일은 오른쪽 위 시계 아래, 늘 펼쳐 있음 (%s)" % todo_r)
@@ -744,6 +744,7 @@ func _run() -> void:
 	await _test_fell(scene)
 	await _test_craft_ui(scene)
 	await _test_blueprint_ui(scene)
+	await _test_lord_menu(scene)
 	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#await _test_witch_hut(scene)
@@ -752,6 +753,108 @@ func _run() -> void:
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 왼쪽 아래 「영주」 동그라미 (C-092): 펼침 · 창 · 칙령 낮에 바꿈 · 장비 · ● · Esc · 바깥 클릭 · C · 아이콘 크기
+func _test_lord_menu(scene: Control) -> void:
+	print("[영주 메뉴 C-092]")
+	var menu: LordMenu = scene._lord_menu
+	var run: RunState = scene._run
+	var t: TerritoryLogic = scene._t
+	scene._set_mode(scene.Mode.SELECT)
+	scene._close_selection()
+	await process_frame
+	var sizes: Array = []
+	for id: String in ["select", "build", "demolish", "road"]:
+		var b: Button = scene._tabs.tab_buttons.build if id == "build" else scene._hud._tool_buttons[id]
+		sizes.append(b.size)
+	_check(sizes.all(func(v: Vector2) -> bool: return v == sizes[0]), "아래 아이콘 넷 다 같은 크기 (%s)" % [sizes])
+	var lord_r: Rect2 = _rect(menu.lord_button)
+	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 12.0 and lord_r.end.y >= 648.0 - 40.0 and lord_r.end.y <= 648.0 and lord_r.size.x > sizes[0].x,
+		"왼쪽 아래 구석에 영주 동그라미 (아이콘 줄보다 조금 큼, %s)" % lord_r)
+	_check(not menu.is_open(), "처음엔 접혀 있음")
+	# 동료 없음 → 작은 동그라미 3개
+	var saved_recruits: Array[String] = run.recruited.duplicate()
+	run.recruited.clear()
+	await _press(menu.lord_button)
+	await process_frame
+	var shown: Array[String] = []
+	for id: String in ["inventory", "edicts", "status", "companions"]:
+		if (menu.item_buttons[id] as Button).is_visible_in_tree():
+			shown.append(id)
+	_check(menu.expanded() and shown == ["inventory", "edicts", "status"], "영주 → 위로 인벤토리 · 칙령 · 상태창 (동료 없을 때 3개, %s)" % [shown])
+	_check(_rect(menu.item_buttons.inventory).end.y <= lord_r.position.y and _rect(menu.item_buttons.status).end.y <= _rect(menu.item_buttons.inventory).position.y,
+		"작은 동그라미는 영주 위로 아래부터 차례로")
+	await _key(KEY_ESCAPE)
+	_check(not menu.is_open(), "Esc → 접힘")
+	run.recruited.assign(saved_recruits)
+	if run.recruited.is_empty():
+		run.recruited.append("hunter")
+	await _key(KEY_C)
+	await process_frame
+	_check(menu.expanded() and (menu.item_buttons.companions as Button).is_visible_in_tree(), "C → 펼침, 동료가 생기면 동료까지 4개")
+	await _key(KEY_C)
+	_check(not menu.is_open(), "C 다시 → 접힘")
+	# 인벤토리
+	run.inventory["potion_small"] = 2
+	var spare: Dictionary = run.add_gear("iron_blade")
+	await _key(KEY_C)
+	await _press(menu.item_buttons.inventory)
+	await process_frame
+	_check(menu.window.visible and menu._title.text == "인벤토리" and menu.window.find_child("Cell_item_potion_small", true, false) != null
+		and menu.window.find_child("Cell_gear_%d" % int(spare.uid), true, false) != null, "인벤토리 창: 물건 · 안 낀 장비 칸")
+	var win_r: Rect2 = _rect(menu.window)
+	_check(absf(win_r.get_center().x - 576.0) < 4.0 and absf(win_r.get_center().y - 324.0) < 4.0, "창은 가운데 (%s)" % win_r)
+	var potion: Button = menu.window.find_child("Cell_item_potion_small", true, false)
+	potion.mouse_entered.emit()
+	_check(String(scene._tip_ui.get("key", "")) == "item:potion_small", "칸에 마우스 → 이름 · 효과 툴팁")
+	potion.mouse_exited.emit()
+	# 칙령: 낮에도 바꿈, 바로 효과 · ● 
+	run.see_menu("edicts")
+	run.edict_set.drawer.append("stone_roads")
+	scene._refresh()
+	_check((menu._dots.edicts as Control).visible and not (menu._dots.lord as Control).visible, "새 칙령 → 칙령 ● (창이 열려 있으면 영주 ●는 숨김)")
+	await _press(menu.item_buttons.edicts)
+	await process_frame
+	_check(not (menu._dots.edicts as Control).visible and menu._title.text == "칙령", "칙령 창을 열면 ● 사라짐")
+	var speed: float = t.road_speed()
+	var drawer_button: Button = menu.window.find_child("Drawer_stone_roads", true, false)
+	_check(drawer_button != null and menu.window.find_child("EdictSlots", true, false) != null, "칙령 창 = 해 질 녘과 같은 모양 (칸 · 서랍)")
+	if run.edicts.size() >= run.edict_slots():
+		run.edict_set.equipped.pop_back()
+		scene._refresh()
+		await process_frame
+		drawer_button = menu.window.find_child("Drawer_stone_roads", true, false)
+	await _press(drawer_button)
+	await process_frame
+	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "낮에 서랍 칙령 장착 → 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
+	# 상태창: 장비 끼기 → 공격 바뀜
+	run.unequip("lord", "weapon")
+	await _press(menu.item_buttons.status)
+	await process_frame
+	var attack: int = run.lord_view().attack
+	_check(menu._title.text == "상태창" and menu.window.find_child("LordStats", true, false) != null and menu.window.find_child("LordSlot_armor", true, false) != null,
+		"상태창: 능력치 · 장비 칸 (무기 · 방어구 · 장신구)")
+	await _press(menu.window.find_child("LordSlot_weapon", true, false))
+	await process_frame
+	var equip: Button = menu.window.find_child("Equip_%d" % int(spare.uid), true, false)
+	_check(equip != null and not equip.disabled, "무기 칸을 누르면 낄 수 있는 무기")
+	if equip != null:
+		await _press(equip)
+		await process_frame
+	_check(run.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and _has_text(menu.window, "무기: " + run.gear_name(spare)),
+		"상태창에서 무기를 끼면 공격이 바뀜 (%d → %d)" % [attack, run.lord_view().attack])
+	# 동료 창 → 동료 · 장비 창
+	await _press(menu.item_buttons.companions)
+	await process_frame
+	_check(menu._title.text == "동료" and menu.window.find_child("CompanionsGear", true, false) != null, "동료 창: 목록 · 「동료 · 장비 창」")
+	# 바깥 (지도 빈 곳) 누르면 접힘
+	await _click(Vector2(1000, 470))  # 가운데 창 · 오른쪽 위 할 일 상자 밖
+	_check(not menu.is_open(), "지도 빈 곳 누르기 → 접힘")
+	await _key(KEY_6)
+	_check(menu.window.visible and menu.current == "companions", "6 → 영주 메뉴의 동료 창 바로")
+	await _key(KEY_ESCAPE)
+	_check(not menu.is_open(), "Esc → 창 · 동그라미 접힘")
 
 
 ## 버튼을 실제로 클릭 (스크롤 안에 있으면 먼저 보이게 굴림)

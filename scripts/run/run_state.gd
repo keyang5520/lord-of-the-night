@@ -135,6 +135,8 @@ var quiet_day: int = 1
 static var hunt_on: bool = true
 ## 영주 각성 횟수 0~3 (C-050, 영주 집 창): ① 최대 HP +20% ② 스킬 칸 +1 ③ 갈증 구간 +10%p
 var awakening: int = 0
+## 영주 메뉴 ● (C-092): 마지막으로 연 때 본 것 {edicts: [칙령 id], level: 영주 레벨, companions: ["id:레벨"]}
+var menu_seen: Dictionary = {}
 ## 교단의 진격 (C-050): {done_days: 강제 판을 치른 날, active, wave, held, prep, forced, waves, skipped}
 var hunters: Dictionary = {}
 ## 사냥을 쉰 밤의 날 (C-064): 튜토리얼 밤 1 → 2 → 3은 쉰 밤만큼 다음에 나가는 밤으로 밀림
@@ -362,6 +364,61 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 		data.max_hp += lord_bonus_hp
 	_apply_growth(data)
 	return data
+
+
+## 상태창용 영주 (C-092): 지금 레벨 · 능력치 보너스 · 장비 · 늘어난 HP · 특기를 넣은 데이터 (전투에 나가는 영주와 같은 셈)
+func lord_view() -> UnitData:
+	var base: UnitData = load("res://data/units/lord.tres")
+	var data: UnitData = base.at_level(levels.get(base.id, 1))
+	_apply_stat_bonuses(data)
+	_apply_gear(data)
+	data.max_hp += lord_bonus_hp
+	_apply_growth(data)
+	return data
+
+
+## 영주 메뉴 ● (C-092): 아직 안 본 것이 있는 창 id 목록 ("edicts" · "status" · "companions")
+func menu_news() -> Array[String]:
+	var news: Array[String] = []
+	var seen_edicts: Array = menu_seen.get("edicts", [])
+	for card_id: String in _owned_edicts():
+		if not seen_edicts.has(card_id):
+			news.append("edicts")
+			break
+	if int(levels.get("lord", 1)) > int(menu_seen.get("level", 1)):
+		news.append("status")
+	var seen_companions: Array = menu_seen.get("companions", [])
+	for key: String in _companion_keys():
+		if not seen_companions.has(key):
+			news.append("companions")
+			break
+	return news
+
+
+## 그 창을 열면 ●를 지움
+func see_menu(id: String) -> void:
+	match id:
+		"edicts":
+			menu_seen["edicts"] = _owned_edicts()
+		"status":
+			menu_seen["level"] = int(levels.get("lord", 1))
+		"companions":
+			menu_seen["companions"] = _companion_keys()
+
+
+func _owned_edicts() -> Array:
+	var list: Array = edicts.duplicate()
+	for entry: String in edict_set.drawer:
+		if not EdictSet.is_decree(entry):
+			list.append(entry)
+	return list
+
+
+func _companion_keys() -> Array:
+	var list: Array = []
+	for unit_id: String in recruited:
+		list.append("%s:%d" % [unit_id, int(levels.get(unit_id, 1))])
+	return list
 
 
 ## 특기 · 완성 보너스 (C-056)
@@ -2597,6 +2654,7 @@ func to_dict() -> Dictionary:
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
+		"menu_seen": menu_seen.duplicate(true),
 		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins, "bounty_tonight": bounty_tonight, "outpost_tonight": outpost_tonight,
 		"blood": blood,
 		"gold": gold,
@@ -2717,6 +2775,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.skill_offer = {"unit_id": String(offer.unit_id), "level": int(offer.level), "ids": Array(offer.ids).map(func(x: Variant) -> String: return String(x))}
 	run.lord_loadout.assign(Array(d.get("lord_loadout", [])).map(func(x: Variant) -> String: return String(x)))
 	run.lord_bonus_hp = int(d.get("lord_bonus_hp", 0))
+	run.menu_seen = Dictionary(d.get("menu_seen", {})).duplicate(true)
 	for unit_id: String in d.get("path_choices", {}):
 		run.path_choices[unit_id] = Array(d.path_choices[unit_id]).map(func(x: Variant) -> int: return int(x))
 	for unit_id: String in d.get("perks", {}):

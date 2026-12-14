@@ -46,6 +46,8 @@ var _grid: GridView
 var _side: VBoxContainer
 ## 아래 도구 바 (도구 · 건물 묶음 · 관리)
 var _bar: HBoxContainer
+## 왼쪽 아래 「영주」 동그라미 · 인벤토리 · 칙령 · 상태창 · 동료 (C-092)
+var _lord_menu: LordMenu
 ## 낮 시계 (분, 06:00 = 360 → 18:00 = 1080). 1초 = 1분 (day-cycle.md 0장). 18:00이면 집사 보고
 ## 한 시간마다 _t.work_hour() (생산·공사·수면 1/12씩, R-09). 영지에 다시 들어오면 이미 지난 시간부터
 var _minute: float = TerritoryHud.DAY_START
@@ -581,7 +583,15 @@ func _input(event: InputEvent) -> void:
 		_open_view("" if _side_view == "residents" else "residents")
 		get_viewport().set_input_as_handled()
 		return
-	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 · 6 동료 (4는 할 일, 2는 영지민 명단)
+	if event.is_action_pressed("tab_lord") and not _report_box.visible:  # C: 영주 메뉴 펼치기 · 접기 (C-092)
+		_lord_menu.toggle()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("tab_companions") and not _report_box.visible:  # 6: 영주 메뉴의 동료 창 (C-092, 예전 동료 탭)
+		_lord_menu.open("companions")
+		get_viewport().set_input_as_handled()
+		return
+	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 명단, 6은 영주 메뉴 동료)
 		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
 			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
 			get_viewport().set_input_as_handled()
@@ -1430,6 +1440,8 @@ func _refresh() -> void:
 	_refresh_todos()
 	if _tabs != null:
 		_tabs.refresh()
+	if _lord_menu != null:
+		_lord_menu.refresh()
 	_refresh_warnings()
 	_refresh_side()
 	_wrap_buttons(_side)
@@ -3514,6 +3526,8 @@ func _build_ui() -> void:
 	_hud.crest.visible = false
 	_tabs.build_urgent(_ui_root)
 	_tabs.build_dock(_ui_root)  # 아래 가운데: 둥근 아이콘 줄 + 건설 카드 창 (2026-12-08)
+	_lord_menu = LordMenu.new(self)  # 왼쪽 아래 「영주」 동그라미 (C-092)
+	_ui_root.add_child(_lord_menu)
 	_tabs.refresh()
 	var guide_layer := CanvasLayer.new()
 	guide_layer.layer = 10

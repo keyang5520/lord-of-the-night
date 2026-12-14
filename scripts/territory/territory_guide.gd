@@ -502,7 +502,7 @@ func _check_firsts() -> void:
 			break
 	var run: RunState = _gs().run
 	if run != null and (not run.edicts.is_empty() or not run.edict_set.drawer.is_empty()):
-		_first("first_edict")
+		_first("first_edict", "LordButton")  # 왼쪽 아래 영주 동그라미 (C-092)
 	if _t.companions_revealed or (_gs().run != null and not _gs().run.recruited.is_empty()):
 		_first("first_companion")
 	if _t.suspicion > 0:
