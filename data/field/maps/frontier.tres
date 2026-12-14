@@ -93,7 +93,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.36, 0.89),
 "role": "",
 "tier": 1,
-"unlock_day": 3,
+"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "id": "path_b",
@@ -102,7 +102,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.62, 0.89),
 "role": "",
 "tier": 1,
-"unlock_day": 3,
+"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "id": "herb_grove",
@@ -111,7 +111,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.84, 0.86),
 "role": "",
 "tier": 1,
-"unlock_day": 3,
+"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "id": "crossroads",
@@ -120,7 +120,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.42, 0.81),
 "role": "",
 "tier": 1,
-"unlock_day": 3,
+"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "id": "field_road",
@@ -129,7 +129,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.88, 0.77),
 "role": "",
 "tier": 1,
-"unlock_day": 3,
+"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "id": "bandit_camp",
@@ -138,7 +138,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.64, 0.76),
 "role": "",
 "tier": 1,
-"unlock_day": 4,
+"unlock_day": 2,
 "zone": "bandit_camp"
 }, {
 "id": "chapel",
@@ -147,7 +147,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.14, 0.77),
 "role": "",
 "tier": 1,
-"unlock_day": 5,
+"unlock_day": 3,
 "zone": "chapel"
 }, {
 "id": "graveyard",
@@ -156,7 +156,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.34, 0.71),
 "role": "",
 "tier": 1,
-"unlock_day": 6,
+"unlock_day": 4,
 "zone": "graveyard"
 }, {
 "id": "wolf_den",
@@ -165,7 +165,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.66, 0.65),
 "role": "",
 "tier": 1,
-"unlock_day": 6,
+"unlock_day": 4,
 "zone": "wolf_den"
 }, {
 "id": "bat_tower",
@@ -174,7 +174,7 @@ sites = Array[Dictionary]([{
 "pos": Vector2(0.14, 0.64),
 "role": "outpost",
 "tier": 1,
-"unlock_day": 6,
+"unlock_day": 4,
 "zone": "watch_ruin",
 "outpost": {"kind": "watchtower", "guard": "wolf|wolf|wolf", "level": 3, "rage": 0, "reward": "gold:20"}
 }, {
@@ -286,7 +286,7 @@ sites = Array[Dictionary]([{
 "tier": 3,
 "unlock_day": 16,
 "zone": "dwarf_border",
-"outpost": {"kind": "dwarf_barracks", "guard": "dwarf_shield|dwarf_gunner", "level": 10, "rage": 10, "reward": "iron:15"}
+"outpost": {"kind": "dwarf_barracks", "guard": "dwarf_shield|dwarf_gunner", "level": 10, "rage": 10, "reward": "steel:15"}
 }, {
 "id": "scout_ridge",
 "name": "국경 능선",
@@ -544,7 +544,7 @@ bosses = Array[Dictionary]([{
 "site": "wolf_den"
 }])
 tutorial = {
-3: [{
+1: [{
 "battles": ["wolf"],
 "kind": "beast",
 "lessons": [1],
@@ -557,7 +557,7 @@ tutorial = {
 "level": 1,
 "site": "path_b"
 }],
-4: [{
+2: [{
 "battles": ["bandit|wolf", "bandit|bandit_archer"],
 "kind": "bandit",
 "lessons": [3, 4],
@@ -571,7 +571,7 @@ tutorial = {
 "kind": "event",
 "site": "path_a"
 }],
-5: [{
+3: [{
 "battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
 "enemy_first": [false, true],
 "kind": "ruin",

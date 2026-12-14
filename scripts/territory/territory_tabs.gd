@@ -10,18 +10,17 @@ const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
 	["companions", "동료", "sword", "tab_companions"],
 ]
-## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
+## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
-	["food", "먹거리", ["canteen", "forager_hut", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "bakery", "smokehouse", "farm"]],
-	["material", "재료", ["carpenter", "lumber_yard", "quarry", "forester", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
+	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
+	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],
 	["defense", "방어", ["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],
 	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall"]],
 	["monument", "기념물", ["lord_statue"]],
-	["ruin", "잔해", []],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
 const LOCKED_SHOWN: int = 2
@@ -125,19 +124,19 @@ func build(parent: Container) -> void:
 	_build_static()
 
 
-## 건설 (아래 가운데, 2026-12-08): 둥근 아이콘 줄 (선택 · 벌목 · 채석 · [건설] · 철거 · 채집 구역 · 도로) + 건설을 누르면 위로 카드 줄.
+## 건설 (아래 가운데, 2026-12-08 · C-059): 둥근 아이콘 줄 (선택 · [건설] · 철거 · 도로) + 건설을 누르면 위로 카드 줄.
 ## 웹으로 치면 화면 아래 고정 툴바 + 그 위에 펼쳐지는 가로 스크롤 카드 목록. parent = UI 층
 const DOCK_TOOLS: Array[Array] = [
 	["select", "pointer", "선택", "건물 · 영지민 · 영주 집 고르기 (오른쪽 클릭: 언제나 선택으로)"],
-	["fell", "axe", "벌목", "벌목 표시: 지도를 드래그하면 네모 안의 숲에 표시 → 벌목장 반경 안이면 그 칸 영지민이 벰 (40분 → 나무 3, 칸마다 남은 양). 표시된 칸만 다시 드래그 = 취소"],
-	["mine", "pick", "채석", "채석 표시: 지도를 드래그하면 네모 안의 바위에 표시 → 채석장 반경 안이면 그 칸 영지민이 캠 (60분 → 돌 3 · 철 20%). 표시된 칸만 다시 드래그 = 취소"],
 	["build", "hammer", "건설", "건설 (1): 집 · 먹거리 · 재료 · 마을 건물 카드"],
-	["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
-	["road", "route", "도로", "도로 (무료 · 바로): 지도를 끌면 가로 · 세로로 곧게 깔림, 빈 땅만. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움. 도로 위 걷기 ×1.5, 건물은 영주 집에서 이어진 도로 옆에만"],
+	["demolish", "bulldozer", "철거", "철거: 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 뒤진 보상, 바로 빈 땅. 건물 → 비용 50% (덜 지은 현장은 전부) 돌려받음"],
+	["road", "route", "도로", "도로 (흙길 무료 · 나무길 나무 1 · 돌길 돌 1, 바로): 지도를 끌면 가로 · 세로로 곧게 깔림, 빈 땅만. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움. 도로 위 걷기 ×1.5, 건물은 영주 집에서 이어진 도로 옆에만"],
 ]
 const DOCK_SIZE: float = 44.0
 const DOCK_BIG: float = 58.0
 const CARD_SIZE: Vector2 = Vector2(92, 104)
+## 건설 카드의 용도 한 줄 높이 (C-061)
+const SUB_HEIGHT: float = 14.0
 const DOCK_MARGIN: float = 8.0
 
 ## 아래 둥근 아이콘 줄 · 건설 카드 창 (이름 BuildPanel)
@@ -145,6 +144,14 @@ var dock: HBoxContainer
 var build_panel: PanelContainer
 var _cards: HBoxContainer
 var _cards_scroll: ScrollContainer
+## 도로 도구 칩 줄 (C-083): 흙 · 나무 · 돌 + 「나무 모자람」. 도로 도구를 쥐었을 때만 아이콘 줄 위에
+var road_bar: PanelContainer
+var road_buttons: Dictionary = {}
+var _road_short: Label
+## 마지막에 고른 도로 종류 (저장 안 함, 켤 때마다 흙길)
+static var road_kind: String = "dirt"
+## 칩 아이콘 색 (타일 대신 작은 네모)
+const ROAD_SWATCH: Dictionary = {"dirt": Color(0.58, 0.48, 0.34), "wood": Color(0.6, 0.42, 0.24), "stone": Color(0.55, 0.56, 0.58)}
 
 
 func build_dock(parent: Control) -> void:
@@ -182,7 +189,7 @@ func build_dock(parent: Control) -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 잔해 | 범위 보기 · ✕) + 가로 카드 줄
+	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 복지 · 장식 · 기념물 | 범위 보기 · ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
@@ -206,7 +213,8 @@ func build_dock(parent: Control) -> void:
 		_chip_style(button)
 		button.pressed.connect(func() -> void:
 			chip = id
-			refresh())
+			refresh()
+			_cards_scroll.scroll_horizontal = 0)  # 칩을 바꾸면 맨 왼쪽부터 (C-080)
 		head.add_child(button)
 		chip_buttons[id] = button
 	var gap := Control.new()
@@ -235,10 +243,14 @@ func build_dock(parent: Control) -> void:
 	line.custom_minimum_size = Vector2(0, 1)
 	inner.add_child(line)
 	_cards_scroll = ScrollContainer.new()
+	_cards_scroll.name = "BuildCardsScroll"
+	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO  # 가로만, 넘칠 때 스크롤바 (C-080)
 	_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_cards_scroll.custom_minimum_size = Vector2(0, CARD_SIZE.y + 14)  # 아래 가로 스크롤 막대 자리
+	_cards_scroll.custom_minimum_size = Vector2(0, card_row_height())  # 카드 한 줄 높이
+	_cards_scroll.gui_input.connect(_on_cards_wheel)
 	inner.add_child(_cards_scroll)
 	_cards = HBoxContainer.new()
+	_cards.name = "BuildCards"
 	_cards.add_theme_constant_override("separation", 8)
 	_cards.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 건물 그림은 도트 그대로
 	_cards_scroll.add_child(_cards)
@@ -246,6 +258,62 @@ func build_dock(parent: Control) -> void:
 	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	build_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# 도로 칩 줄 (C-083): 흙길 · 나무길 · 돌길, 도로 도구일 때만
+	road_bar = PanelContainer.new()
+	road_bar.name = "RoadBar"
+	road_bar.visible = false
+	road_bar.add_theme_stylebox_override("panel", _box(TerritoryHud.CLOCK_BG, TerritoryHud.CLOCK_GOLD, 2, 8, 6))
+	parent.add_child(road_bar)
+	var road_row := HBoxContainer.new()
+	road_row.add_theme_constant_override("separation", 4)
+	road_bar.add_child(road_row)
+	for kind: String in scene._t.rules.road_kinds:
+		var chip_button := Button.new()
+		chip_button.name = "RoadChip_" + kind
+		var cost: Dictionary = scene._t.road_cost(kind)
+		chip_button.text = String(scene._t.rules.road_kind_names.get(kind, kind))
+		chip_button.tooltip_text = "%s: %s (모양만 다름, 걷기 ×%.1f는 같음)" % [chip_button.text, "칸마다 " + TerritoryLogic.cost_text(cost) if not cost.is_empty() else "무료", scene._t.rules.road_speed]
+		chip_button.icon = _swatch(ROAD_SWATCH.get(kind, Color.GRAY))
+		chip_button.toggle_mode = true
+		chip_button.focus_mode = Control.FOCUS_NONE
+		chip_button.add_theme_font_size_override("font_size", 13)
+		_chip_style(chip_button)
+		chip_button.pressed.connect(func() -> void:
+			road_kind = kind
+			_sync_road_bar())
+		road_row.add_child(chip_button)
+		road_buttons[kind] = chip_button
+	_road_short = Label.new()
+	_road_short.name = "RoadShort"
+	_road_short.add_theme_font_size_override("font_size", 12)
+	_road_short.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	road_row.add_child(_road_short)
+	road_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
+	road_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	road_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+
+## 카드 창 높이 = 가장 큰 카드 (아래 줄 있는 카드) + 가로 스크롤바 + 여백 (C-080, 화면 크기와 상관없음)
+func card_row_height() -> float:
+	var bar_h: float = 0.0
+	if _cards_scroll != null:
+		bar_h = _cards_scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	return CARD_SIZE.y + SUB_HEIGHT + maxf(bar_h, 8.0) + 4.0
+
+
+## 카드 창 위 휠: 위 = 왼쪽, 아래 = 오른쪽 (카드 약 1장씩). 지도 확대/축소로 새지 않게 여기서 처리 (C-080)
+const WHEEL_STEP: float = 100.0
+
+
+func _on_cards_wheel(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed:
+		return
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		var dir: float = -1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+		_cards_scroll.scroll_horizontal = int(_cards_scroll.scroll_horizontal + dir * WHEEL_STEP)
+		_cards_scroll.accept_event()
 
 
 ## 아래 줄 · 카드 창 자리: 화면 크기에 맞춰 (카드 창은 아이콘 줄 바로 위, 가로는 화면 − 양옆 200까지)
@@ -260,9 +328,41 @@ func _layout_bottom() -> void:
 	build_panel.custom_minimum_size.x = width
 	build_panel.offset_left = -width / 2.0
 	build_panel.offset_right = width / 2.0
+	_cards_scroll.custom_minimum_size.y = card_row_height()  # 카드 한 줄 높이 (C-080)
 	var panel_h: float = build_panel.get_combined_minimum_size().y
 	build_panel.offset_bottom = -DOCK_MARGIN - dock_h - 8.0
 	build_panel.offset_top = build_panel.offset_bottom - panel_h
+	_sync_road_bar()
+	var dock_h2: float = dock.get_combined_minimum_size().y
+	var bar_h: float = road_bar.get_combined_minimum_size().y
+	road_bar.offset_bottom = -DOCK_MARGIN - dock_h2 - 8.0
+	road_bar.offset_top = road_bar.offset_bottom - bar_h
+
+
+## 도로 칩 줄: 도로 도구일 때만 보임, 고른 칩 눌림, 고른 종류 비용이 모자라면 「나무 모자람」 (C-083)
+func _sync_road_bar() -> void:
+	if road_bar == null:
+		return
+	road_bar.visible = scene._mode == scene.Mode.ROAD
+	for kind: String in road_buttons:
+		(road_buttons[kind] as Button).set_pressed_no_signal(kind == road_kind)
+	var short: String = ""
+	var cost: Dictionary = scene._t.road_cost(road_kind)
+	for key: String in cost:
+		if scene._t.available(key) < int(cost[key]):
+			short = TerritoryLogic.resource_name(key)
+	_road_short.text = "  %s 모자람" % short if short != "" else ""
+	road_bar.reset_size()
+
+
+## 칩 아이콘: 도로 색 작은 네모 (타일 그림 대신)
+static func _swatch(color: Color) -> Texture2D:
+	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	img.fill(color)
+	for i in 12:
+		for e: Vector2i in [Vector2i(i, 0), Vector2i(i, 11), Vector2i(0, i), Vector2i(11, i)]:
+			img.set_pixelv(e, color.darkened(0.4))
+	return ImageTexture.create_from_image(img)
 
 
 ## 아래에서 비워 둘 높이 (안내 한 줄 · 급한 일 한 줄이 아이콘 줄 · 카드 창 위에 뜨게)
@@ -272,6 +372,8 @@ func bottom_space() -> float:
 	var h: float = DOCK_MARGIN + dock.get_combined_minimum_size().y + 8.0
 	if build_panel.visible:
 		h += build_panel.get_combined_minimum_size().y + 8.0
+	if road_bar != null and road_bar.visible:
+		h += road_bar.get_combined_minimum_size().y + 8.0
 	return h
 
 
@@ -319,7 +421,7 @@ static func _chip_style(button: Button) -> void:
 
 
 ## 건물 카드 하나: 위 그림 · 아래 이름 (비용 · 설명은 마우스를 올리면 툴팁). 잠긴 건 흐리게 + 자물쇠
-func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable) -> Button:
+func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable, sub: String = "") -> Button:
 	var card := Button.new()
 	card.text = title
 	card.icon = tex if tex != null else TerritoryHud.icon(fallback)
@@ -344,6 +446,22 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 		card.add_theme_color_override("icon_normal_color", TerritoryHud.CLOCK_CREAM)
 	card.pressed.connect(on_press)
 	box.add_child(card)
+	if sub != "":  # 용도 한 줄 (C-061): 이름 아래 작은 회색 글씨, 모자라면 말줄임
+		card.custom_minimum_size.y += SUB_HEIGHT
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			(card.get_theme_stylebox(state) as StyleBoxFlat).content_margin_bottom += SUB_HEIGHT
+		var line := Label.new()
+		line.name = "Purpose"
+		line.text = sub
+		line.add_theme_font_size_override("font_size", 9)
+		line.add_theme_color_override("font_color", Color(0.75, 0.72, 0.78, 0.85 if not disabled else 0.45))
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		line.clip_text = true
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.position = Vector2(4, CARD_SIZE.y + SUB_HEIGHT - 20)
+		line.size = Vector2(CARD_SIZE.x - 8, 14)
+		card.add_child(line)
 	if locked:
 		var lock := TextureRect.new()
 		lock.texture = TerritoryHud.icon("lock")
@@ -424,6 +542,8 @@ func toggle(id: String) -> void:
 		(tab_buttons[id] as Button).set_pressed_no_signal(false)
 		return
 	active = id
+	if id == "build":
+		scene.call_deferred("guide_first", "first_build")  # 처음 건설 (C-061)
 	hud.close_popup()
 	refresh()
 
@@ -510,31 +630,17 @@ func refresh() -> void:
 func _badge(id: String) -> String:
 	match id:
 		"build":
-			var waiting: int = _t.logistics.sites().size()
+			var waiting: int = _t.build_queue().size()
 			return "(%d)" % waiting if waiting > 0 else ""
 	return ""
 
 
-## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만) 또는 남은 폐허
+## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만)
 func _fill_build(box: Container) -> void:
 	for entry: Array in CHIPS:
 		var id: String = entry[0]
 		var button: Button = chip_buttons[id]
 		button.set_pressed_no_signal(id == chip)
-		if id == "ruin":
-			var left: int = hud._ruins_left().size()
-			button.text = "잔해 %d" % left
-			button.visible = left > 0
-	if chip == "ruin":
-		if hud._ruins_left().is_empty():
-			chip = "house"
-		else:
-			for r in hud._ruins_left():
-				var ruin_id: String = r.id
-				var b := _card(box, String(r.name), PixelArt.td_building("ruin"), "shovel", false, scene._day_done, func() -> void: scene._select_ruin(ruin_id))
-				b.tooltip_text = "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)"
-				b.name = "BuildItem_ruin_" + ruin_id
-			return
 	var ids: Array = []
 	for entry: Array in CHIPS:
 		if entry[0] == chip:
@@ -550,7 +656,9 @@ func _fill_build(box: Container) -> void:
 			if locked_shown >= LOCKED_SHOWN:
 				continue
 			locked_shown += 1
-		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void: scene._start_build(id))
+		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
+			scene._start_build(id), data.purpose)
 		button.name = "BuildItem_" + id
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
 
@@ -613,9 +721,9 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 분노 −15, 하루 1번
 		var fr: FieldRules = load("res://data/field/rules.tres")
 		hud._popup_line(box, "드워프의 분노 %d%s" % [run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(run.siege.day) if not run.siege.is_empty() else ""], hud.WARN)
-		for kind: String in ["gold", "iron"]:
+		for kind: String in ["gold", "steel"]:
 			var why: String = run.tribute_block(kind)
-			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % fr.tribute_gold if kind == "gold" else "철 %d" % fr.tribute_iron, fr.rage_tribute]
+			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % fr.tribute_gold if kind == "gold" else "강철 %d" % fr.tribute_iron, fr.rage_tribute]
 			var b: Button = hud._popup_button(box, label, func() -> void:
 				var said: String = run.pay_tribute(kind)
 				if said != "":
@@ -670,6 +778,8 @@ func urgent_items() -> Array[Dictionary]:
 	for w: Dictionary in _t.warnings():
 		if String(w.id).begins_with("full_"):
 			list.append({"text": String(w.text), "tab": "build", "warning": w})
+	for w: Dictionary in _t.craft_notices():  # 가공 주문 끝 알림 (C-077): ✓, 누르면 그 건물
+		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
 	for todo: Dictionary in _t.todos_today():
@@ -688,7 +798,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "⚠ %s%s" % [list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else "⚠", list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
 	var size: Vector2 = urgent.get_combined_minimum_size()
 	var view: Vector2 = scene.get_viewport_rect().size
 	urgent.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - bottom_space())

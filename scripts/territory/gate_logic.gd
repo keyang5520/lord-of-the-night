@@ -15,6 +15,8 @@ var applicants: Array[Dictionary] = []
 var gate_day: int = -1
 var total_today: int = 0
 var accepted_today: int = 0
+## C-076: 1일 떠돌이가 아직 성문에 오지 않음 (아침엔 비어 있고, 벌목장 · 첫 완공 · 10:00에 arrive_wanderers)
+var wanderers_waiting: bool = false
 ## 면접으로 오는 동료 {유닛 id: 날} — 런이 정함 (RunPlan.interview_recruits). 화면이 들어올 때마다 넣어 줌, 저장 안 함
 var offers: Dictionary = {}
 ## 이미 카드로 나온 동료 (다시 안 나옴)
@@ -75,10 +77,8 @@ func open_today() -> Array[Dictionary]:
 	applicants.clear()
 	accepted_today = 0
 	total_today = 0
-	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일 아침: 정해진 떠돌이 3명만 (2026-12-09)
-		for i in mini(t.rules.start_wanderers, t.book.table.special.size()):
-			applicants.append(_make_wanderer(t.book.table.special[i]))
-		total_today = applicants.size()
+	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
+		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants
 	var n: int = applicant_count(t.day) if t.day == 1 else 0
 	var genders: Array = []
@@ -99,6 +99,28 @@ func open_today() -> Array[Dictionary]:
 			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
 	total_today = applicants.size()
 	return applicants
+
+
+## C-076: 1일 떠돌이 3명이 성문에 옴 (TerritoryLogic.wanderers_ready가 정한 때). 왔으면 true
+func arrive_wanderers() -> bool:
+	var t: TerritoryLogic = _terr()
+	open_today()
+	if not wanderers_waiting:
+		return false
+	wanderers_waiting = false
+	var specials: Array[Dictionary] = t.book.wanderer_specials()  # 첫 건축공(start) 빼고 (C-063)
+	var list: Array[Dictionary] = []
+	for i in mini(t.rules.start_wanderers, specials.size()):
+		list.append(_make_wanderer(specials[i]))
+	for i in list.size():
+		applicants.insert(i, list[i])  # 먼저 와 있던 지원자가 있어도 떠돌이가 앞
+	total_today += list.size()
+	return not list.is_empty()
+
+
+## 1일 첫 면접 (떠돌이)이 아직 안 끝남: 아직 안 왔거나, 와서 카드가 남아 있음 (C-076: 늦은 지원자는 그 뒤로)
+func first_interview_pending() -> bool:
+	return wanderers_waiting or applicants.any(func(a: Dictionary) -> bool: return a.kind == "wanderer")
 
 
 ## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 성문에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
@@ -208,11 +230,12 @@ func _make_suspicious(data: Dictionary) -> Dictionary:
 func _make_companion(unit_id: String) -> Dictionary:
 	var data: Dictionary = table.companions.get(unit_id, {})
 	var t: TerritoryLogic = _terr()
-	if t.first_days and not t.companions_revealed:  # C-026: 출정이 열리기 전에는 보통 지원자 모양 → 받으면 영지민 (3일 22:00에 동료로 드러남)
+	if t.first_days:  # C-026 · C-064: 보통 지원자 모양 → 받으면 영지민, 받은 다음 날 18:00에 동료로 드러남
 		var hidden: Dictionary = data.get("hidden", {})
 		var p: Dictionary = t.book.make("migrant", "human", {"name": String(hidden.get("name", unit_id)), "gender": String(hidden.get("gender", "m")),
 			"skills": hidden.get("skills", {"smith": 3}), "traits": hidden.get("traits", [])})
 		p.companion_id = unit_id
+		p.companion_since = t.day
 		return {"kind": "hidden", "person": p, "unit": unit_id, "sus_id": "", "title": "", "quote": String(hidden.get("quote", "")),
 			"whisper": String(hidden.get("whisper", "")), "tip": "", "suspicion": 0}
 	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)
@@ -231,7 +254,7 @@ static func top_skill(p: Dictionary) -> String:
 	return best
 
 
-## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 목수. 빈 칸이 없으면 노는 영지민 (C-052)
+## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 건축공. 빈 칸이 없으면 노는 영지민 (C-052)
 func recommended_job(a: Dictionary) -> String:
 	if a.kind == "companion":
 		return ""
@@ -266,7 +289,7 @@ func seat_text(kind: String) -> String:
 	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
 
 
-## 들어갈 수 있는 집: [{uid, text, heart}] (♥ 먼저). ♥ = 아이가 생길 수 있는 방 하나짜리 집에 반대 성별 어른이 혼자 삶
+## 들어갈 수 있는 집: [{uid, text, heart, sleep}] (잠 회복이 좋은 집 먼저, C-068). ♥ = 두 사람짜리 집에 반대 성별 영지민이 혼자 삶 (짝, C-062 · 글자만)
 func home_choices(a: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[Dictionary] = []
@@ -279,18 +302,19 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
 		if living.size() + card_people(a) > data.beds:
 			continue
-		var heart: bool = data.cribs > 0 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
+		var heart: bool = data.beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
 		var text: String = "%s (%d/%d)" % [data.display_name, living.size(), data.beds]
 		if heart:
 			text += " ♥ %s" % living[0].name
 		elif not living.is_empty():
 			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
-		list.append({"uid": b.uid, "text": text, "heart": heart})
-	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.heart and not y.heart)
+		var sleep: int = int(t.rules.sleep_recovery.get(String(b.id), t.rules.sleep_rough))
+		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep})
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.sleep) > int(y.sleep) if int(x.sleep) != int(y.sleep) else int(x.uid) < int(y.uid))
 	return list
 
 
-## 기본으로 골라 둘 집: ♥ 먼저, 없으면 빈자리 첫 집, 없으면 0 (집 없이)
+## 기본으로 골라 둘 집: 잠 회복이 좋은 빈 침대 먼저, 없으면 0 (집 없이 = 노숙, C-068)
 func default_home(a: Dictionary) -> int:
 	var list: Array[Dictionary] = home_choices(a)
 	return int(list[0].uid) if not list.is_empty() else 0
@@ -359,7 +383,7 @@ func reject(index: int) -> String:
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
 
 
-## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(♥ → 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
+## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
 func accept_all() -> int:
 	var n: int = 0
 	var i: int = 0
@@ -389,7 +413,7 @@ func take_joined() -> Array[String]:
 
 func to_dict() -> Dictionary:
 	return {"applicants": applicants.duplicate(true), "gate_day": gate_day, "total_today": total_today, "accepted_today": accepted_today,
-		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate()}
+		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -405,6 +429,7 @@ func load_dict(d: Dictionary) -> void:
 	gate_day = int(d.get("gate_day", -1))
 	total_today = int(d.get("total_today", 0))
 	accepted_today = int(d.get("accepted_today", 0))
+	wanderers_waiting = bool(d.get("wanderers_waiting", false))
 	for id in d.get("offered", []):
 		offered.append(String(id))
 	for id in d.get("joined", []):

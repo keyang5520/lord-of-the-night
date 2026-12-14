@@ -56,6 +56,8 @@ extends Resource
 ## 보름 밤 +N분 (해 질 녘이 그만큼 이름) · 그믐 밤 −N분 (해 질 녘이 늦음)
 @export var full_moon_extra_minutes: int = 120
 @export var new_moon_cut_minutes: int = 120
+## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 그믐 03:00 출발 같은 때)
+@export var min_night_minutes: int = 60
 ## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 쓸어버리기 · 피 냄새 (전투는 minutes_battle, 박쥐 탑은 tower_minutes)
 @export var gather_minutes: int = 20
 @export var sweep_minutes: int = 10
@@ -147,7 +149,7 @@ extends Resource
 @export var dark_uses: int = 2
 @export var scent_uses: int = 1
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
-@export var gather_options: String = "wood:12|herb:4|iron:4"
+@export var gather_options: String = "wood:12|herb:4|steel:4"
 ## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반. 그믐이면 × new_moon_treasure_scale (C-004 임시)
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60

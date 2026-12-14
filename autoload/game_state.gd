@@ -39,9 +39,56 @@ var territory_battle: bool = false
 var hunters_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
 var field_region_chosen: bool = false
+## 출발 준비 화면을 영지 성문에서 열었나 (C-068: [닫기]로 영지에 돌아감 · 하루는 [출발] 때 닫음)
+var prep_from_territory: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
 var battle_auto: bool = false
 var battle_speed: int = 1
+## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
+
+var first_guide: FirstGuide
+
+
+func _ready() -> void:
+	first_guide = FirstGuide.new()
+	first_guide.state = self
+	add_child(first_guide)
+
+
+# ── 처음 하는 일 안내 (C-061, screens.md ⑧-2) ──────────
+
+func guide_is_on() -> bool:
+	return run != null and run.territory != null and run.territory.guide_on
+
+
+func guide_set_on(on: bool) -> void:
+	if run != null and run.territory != null:
+		run.territory.guide_on = on
+
+
+func guide_seen(id: String) -> bool:
+	return run != null and run.territory != null and run.territory.guide_done.has(id)
+
+
+func guide_mark(id: String) -> void:
+	if run != null and run.territory != null and not run.territory.guide_done.has(id):
+		run.territory.guide_done.append(id)
+
+
+## 이 안내를 지금 띄울까 (켜짐 · 아직 안 봄)
+func guide_wants(id: String) -> bool:
+	return guide_is_on() and not guide_seen(id)
+
+
+## 처음 하는 일 안내 하나: 켰고 처음이면 세바스 대화창 (게임 멈춤) → 닫히면 then → 고리 15초.
+## 안 띄우면 then을 바로 부름. ring = 노드 이름 (String) 또는 화면 사각형을 주는 Callable (null = 데이터의 기본 고리)
+func first(id: String, ring: Variant = null, then: Callable = Callable(), still: Callable = Callable()) -> bool:
+	return first_guide.request(id, ring, then, still)
+
+
+## 처음 안내 대화창이 떠 있나 (그동안 시계 · 전투 멈춤)
+func guide_busy() -> bool:
+	return first_guide != null and first_guide.busy()
 
 # ── 런 ────────────────────────────────────────────────
 
@@ -103,6 +150,7 @@ func load_run(path: String = "") -> bool:
 		field_region_chosen = true
 	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장)
 		clear_suspend()
+	saved_mark = progress_mark()  # 불러온 그대로면 「저장 안 한 진행」 없음
 	return true
 
 
@@ -157,6 +205,23 @@ func save_run() -> void:
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
 	file.store_string(JSON.stringify(data, "\t"))
+	saved_mark = progress_mark()
+	saved_clock = Time.get_time_string_from_system().left(5)
+
+
+## 마지막 저장 뒤 진행이 있나 (C-071 ⑩ 메뉴로 나가기 확인): 영지 날 · 분으로 어림
+var saved_mark: String = ""
+var saved_clock: String = ""
+
+
+func progress_mark() -> String:
+	if run == null or run.territory == null:
+		return ""
+	return "%d:%d" % [run.territory.day, run.territory.minute]
+
+
+func unsaved_progress() -> bool:
+	return run != null and progress_mark() != saved_mark
 
 
 func has_save() -> bool:

@@ -19,6 +19,8 @@ extends Resource
 @export var opening_lines: PackedStringArray = []
 ## 오프닝 컷씬에서 줄마다 보여 줄 장면 (0 불타는 성 · 1 마차 · 2 안개 숲 · 3 옛 마을, OpeningCutscene)
 @export var opening_scenes: PackedInt32Array = []
+## 오프닝 컷씬 다음 · 1일 06:00 전에 보는 글 장면 (C-075 「지하의 토빈」, StoryScript 경로, 비우면 없음)
+@export var opening_story: String = ""
 ## 필드 모드: 영지 분지 지도 (비우면 영지 없음)
 @export var territory_map: String = ""
 ## 런 시작 소지품 "potion_small:3|blood_pouch:1"

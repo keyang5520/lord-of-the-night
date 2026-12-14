@@ -16,6 +16,7 @@ proto = true
 category = "monument"
 aura_mood = 8
 aura_text = "영주의 동상"
+purpose = "영지 기분을 올리고 의심을 낮춤"
 tooltip = PackedStringArray("영지 전체 기분 +8 「영주의 동상」", "지으면 의심 −10 「이렇게 인자한 얼굴이 뱀파이어일 리가」", "영지에 1채만")
 max_count = 1
 night_bonuses = PackedStringArray()

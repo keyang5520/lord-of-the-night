@@ -71,7 +71,7 @@ static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dict
 	lines.append("%s %d." % [t.secret.gauge_name(), t.suspicion])
 	if held == 0:
 		result.lord_hp_penalty = r.hunters_zero_lord_hp_pct
-		lines.append("세바스: 주인님도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
+		lines.append("세바스: 아가씨도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
 	return result
 
 
@@ -146,15 +146,16 @@ static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> S
 	return "%s %s: 정비 공사 (재료 %d%%)까지 일이 멈춥니다." % [data.display_name, "부서짐" if facility else "반파", roundi(t.rules.hunters_repair_ratio * 100)]
 
 
-## 전소: 「불탄 잔해」 = 원래 비용의 50%로 다시 짓는 공사 (1레벨부터). 창고면 든 것 30% 잃음
+## 전소: 「불탄 잔해」 = 원래 비용의 50%로 다시 짓는 공사 (1레벨부터, 가진 만큼 바로 냄 · C-059). 창고면 그 창고 몫 자원의 30% 잃음
 static func _burn(t: TerritoryLogic, b: Dictionary) -> String:
 	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
 	var text: String = "%s 전소: 불탄 잔해가 되었습니다 (다시 지으면 재료 %d%%)." % [data.display_name, roundi(t.rules.hunters_rebuild_ratio * 100)]
-	var stored: Dictionary = t.logistics.stores.get(int(b.uid), {})
 	var lost: int = 0
-	for res: String in stored:
-		var cut: int = floori(int(stored[res]) * t.rules.hunters_store_loss)
-		stored[res] = int(stored[res]) - cut
+	for res: String in data.storage:
+		if not Logistics.STORED.has(res):
+			continue
+		var cut: int = floori(mini(t.logistics.stock(res), data.storage_cap(res, int(b.get("level", 1)))) * t.rules.hunters_store_loss)
+		t.logistics.remove(res, cut)
 		lost += cut
 	if lost > 0:
 		text += " 안에 있던 것 %d을 잃었습니다." % lost
@@ -162,7 +163,7 @@ static func _burn(t: TerritoryLogic, b: Dictionary) -> String:
 	var cost: Dictionary = data.cost()
 	for key: String in cost:
 		if not Logistics.IMMEDIATE.has(key):
-			half[key] = ceili(int(cost[key]) * t.rules.hunters_rebuild_ratio)
+			half[key] = mini(ceili(int(cost[key]) * t.rules.hunters_rebuild_ratio), t.available(key))
 	b.days_left = 1
 	b.level = 1
 	b.upgrading = false

@@ -15,5 +15,6 @@ proto = true
 category = "welfare"
 slots_owner = 1
 worker = "주인장"
+purpose = "일 끝난 영지민의 기분을 올림"
 tooltip = PackedStringArray("주인 칸 1 (주인장)", "근무가 끝나면 영지민 10명이 한잔하고 감", "들른 사람: 다음 날까지 기분 +4 「선술집에서 한잔」")
 night_bonuses = PackedStringArray()

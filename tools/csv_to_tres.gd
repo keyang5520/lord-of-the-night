@@ -209,10 +209,10 @@ var _start_loyalty: Dictionary = {}
 var _loyalty_types: Dictionary = {}
 ## items.csv의 id → ItemData (장비 재료 검사용)
 var _items: Dictionary = {}
-## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md: 철은 2026-12-04 아이템 → 자원)
-const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food", "plank", "brick"]
+## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md, C-059: 철 → 강철 · 철광석)
+const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "steel", "ore", "food", "plank", "brick"]
 ## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
-const STORAGE_KEYS: Array[String] = ["wood", "stone", "iron", "ore", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
+const STORAGE_KEYS: Array[String] = ["wood", "stone", "ore", "steel", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -451,7 +451,7 @@ func _make_building(row: Dictionary) -> void:
 	building.cost_gold = int(row.cost_gold)
 	building.cost_wood = int(row.cost_wood)
 	building.cost_stone = int(row.cost_stone)
-	building.cost_iron = int(row.cost_iron)
+	building.cost_steel = int(row.cost_steel)
 	building.cost_plank = int(row.get("cost_plank", "0"))  # C-021
 	building.cost_brick = int(row.get("cost_brick", "0"))
 	building.cost_blood = int(row.cost_blood)
@@ -480,18 +480,20 @@ func _make_building(row: Dictionary) -> void:
 	building.slots_owner = int(row.get("slots_owner", "0"))
 	building.slots_gather = int(row.get("slots_gather", "0"))
 	building.slots_food = int(row.get("slots_food", "0"))
-	building.slots_build = int(row.get("slots_build", "0"))  # C-052 목수 작업장
-	building.work_radius = int(row.get("work_radius", "0"))  # C-052 채집소 반경
+	building.slots_build = int(row.get("slots_build", "0"))  # C-059 건축소
+	building.slots_per_level = int(row.get("slots_per_level", "0"))
 	building.worker = row.get("worker", "")
+	building.purpose = row.get("purpose", "")
+	if building.purpose == "":
+		print("경고: 건물 %s: purpose 열이 비었음 (C-061, 새 건물은 용도 한 줄을 꼭 채움)" % row.id)
 	building.beds = int(row.get("beds", "0"))
-	building.cribs = int(row.get("cribs", "0"))
 	building.rooms = int(row.get("rooms", "0"))
 	building.max_count = int(row.get("max_count", "0"))
 	building.blueprint = row.get("blueprint", "") == "true"
 	building.tooltip = PackedStringArray(_split(row.get("tooltip", "")))
 	if building.tooltip.is_empty():
 		_error("건물 %s: tooltip 열이 비었음 (C-011, 모든 건물)" % row.id)
-	# 보관 칸 (C-009): "wood:100" · "stone:80|iron:30" · 레벨별은 "dish:60/120/200"
+	# 보관 칸 (C-059 상한): "wood:100" · "stone:80|steel:30" · 레벨별은 "dish:60/120/200"
 	for entry in _split(row.get("storage", "")):
 		var parts: PackedStringArray = entry.split(":")
 		var caps: Array = []

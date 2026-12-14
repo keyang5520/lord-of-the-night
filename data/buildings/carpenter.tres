@@ -5,13 +5,17 @@
 [resource]
 script = ExtResource("1_wum3s")
 id = "carpenter"
-display_name = "목수 작업장"
+display_name = "건축소"
 size = Vector2i(2, 2)
-cost_wood = 8
-effect_text = "목수 칸 2명이 건설 현장을 돌며 재료를 나르고 지음 (C-052). 목수가 없으면 노는 영지민 → 쉬는 영지민이 지음"
-proto = true
+cost_wood = 10
+cost_stone = 5
+effect_text = "건축 칸에 앉은 영지민이 현장을 돌며 지음 (현장 하나에 한 명, C-059)"
 category = "material"
 slots_build = 2
-worker = "목수"
-tooltip = PackedStringArray("목수 칸 2명: 공사 · 현장 재료 나르기 · 잔해 뒤지기", "목수가 없으면 노는 영지민이 대신 지음")
-night_bonuses = PackedStringArray()
+slots_per_level = 1
+worker = "건축공"
+purpose = "여기 앉은 사람이 건물을 지음"
+tooltip = PackedStringArray("건축 칸 2 (2레벨 3 · 3레벨 4)", "건축공이 현장까지 걸어가 혼자 지음", "건축공 수만큼 동시 공사")
+max_level = 3
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

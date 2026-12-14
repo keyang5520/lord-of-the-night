@@ -7,8 +7,9 @@ script = ExtResource("1_87thc")
 id = "fence"
 display_name = "나무 울타리"
 cost_wood = 4
-effect_text = "교단의 진격: 웨이브 처음 3초 앞줄 적이 못 다가옴 (원거리만). 방어선(영주 집 12칸) 안에 있어야 (C-057)"
+effect_text = "교단의 진격: 웨이브 처음 3초 앞줄 적이 못 다가옴 (원거리만). 방어선(영주 집 8칸) 안에 있어야 (C-057)"
 proto = true
 category = "defense"
-tooltip = PackedStringArray("교단의 진격: 웨이브마다 앞줄 적 3초 묶임", "영주 집 반경 12칸 = 방어선 안에서만 싸움", "못 막은 웨이브마다 시설이 먼저 부서짐")
+purpose = "교단의 진격 때 앞줄 적을 잠깐 막음"
+tooltip = PackedStringArray("교단의 진격: 웨이브마다 앞줄 적 3초 묶임", "영주 집 반경 8칸 = 방어선 안에서만 싸움", "못 막은 웨이브마다 시설이 먼저 부서짐")
 night_bonuses = PackedStringArray()

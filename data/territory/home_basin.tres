@@ -16,7 +16,7 @@ ruins = Array[Dictionary]([{
 "id": "ruin_house_a",
 "loot": [{
 "gold": 10,
-"iron": 2
+"steel": 2
 }],
 "name": "폐허",
 "x": 4,

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="FestivalTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/festival_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+question = "마을 사람들이 광장에서 축제를 열고 싶어 합니다."
+yes_line = "그럼 등불을 걸겠습니다. 인간들은 노래 몇 곡에 일 년 치 시름을 잊지요."
+no_line = "알겠습니다. 오늘은 일찍 재우겠습니다."
+bubbles = Array[String](["♪", "♪ ♪", "하하하!", "한 곡 더!", "춤추자!", "영주님 만세!", "이런 날이 또 올까?", "건배!", "♪ 라랄라 ♪", "누가 내 발 밟았어!"])
+bubble_max = 3
+confess_lines = [["저… 할 말이 있어요.", "…저도요."], ["오늘 밤 등불, 예쁘죠?", "등불보다… 아니에요."], ["내일도 같이 밥 먹을래요?", "내일도, 모레도요."], ["춤 한 곡… 같이 출래요?", "발 밟아도 화내지 않기예요."], ["당신 웃는 거 처음 봐요.", "당신 앞이라 그래요."], ["이 마을에 오길 잘했어요.", "저도요. 당신이 있어서."], ["손… 잡아도 돼요?", "…벌써 잡았잖아요."], ["영주님께 감사해야겠네요.", "축제를 열어 주셨으니까요."], ["저, 코 안 골아요.", "…그게 고백이에요?"], ["별이 참 많네요.", "오늘은 별보다 당신이요."]]
+open_seconds = 2.0
+open_short_seconds = 1.0
+confess_seconds = 3.0
+confess_short_seconds = 1.0
+lanterns = 10
+fireworks = 3

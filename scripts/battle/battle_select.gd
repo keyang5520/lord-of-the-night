@@ -88,6 +88,13 @@ func _make_entry(parent: Container, encounter: EncounterData) -> Button:
 
 
 func _new_game() -> void:
+	if GameState.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨)
+		ConfirmBox.ask("새 게임을 시작하시겠습니까?", ["지금 저장은 지워집니다"], _start_new_game)
+		return
+	_start_new_game()
+
+
+func _start_new_game() -> void:
 	GameState.start_new_run()
 	get_tree().change_scene_to_file(GameState.run_scene())
 

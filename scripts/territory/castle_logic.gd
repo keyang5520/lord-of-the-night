@@ -322,7 +322,7 @@ func petition_matches(id: String, p: Dictionary) -> bool:
 		"migrant":
 			return p.origin == "migrant"
 		"woodcutter":
-			return p.skills.get("wood", 0) > 0 and t.clear_orders.any(func(k: String) -> bool: return t.map.tile(Vector2i(int(k.get_slice(",", 0)), int(k.get_slice(",", 1)))) == "F")
+			return p.skills.get("wood", 0) > 0 and t.buildings.any(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0)
 	return false
 
 
@@ -454,12 +454,8 @@ func answer_petition(index: int, choice: String) -> String:
 				text = "%s의 가족은 오지 못합니다." % p.name
 		"woodcutter":
 			if a:
-				for key in t.clear_orders.duplicate():
-					if t.map.tile(Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))) == "F":
-						t.clear_orders.erase(key)
-						break
 				book.add_memory(p, "petition_yes", 5)
-				text = "벌목 표시 한 곳을 풀었습니다. %s가 나무에게 무언가 속삭였다고 합니다." % p.name
+				text = "벌목장 도끼를 하루 쉬게 했습니다. %s가 나무에게 무언가 속삭였다고 합니다." % p.name
 			else:
 				_reject(p)
 				text = "\"내년은 네 걱정이 아니다.\" 맞는 말이었습니다."

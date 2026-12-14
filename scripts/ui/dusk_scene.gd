@@ -1,6 +1,6 @@
 extends Control
-## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 출전 위치 (성 · 장악한 초소, C-053) · 파티 상태 · 동료 지도 능력 · 소지품 · 성채 보너스
-## → 「출발」(자동 저장 → 필드) 또는 「쉬기」(밤을 건너뛰고 새벽 설계로, 동료 피로 0).
+## 출발 준비 (screens.md ①, C-068). 영지 성문 확인 창의 「파티 · 출전 위치 바꾸기 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 상태 · 동료 지도 능력 · 소지품 · 성채 보너스
+## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 교단의 진격은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
@@ -16,6 +16,8 @@ var _box: VBoxContainer
 var _prep: Dictionary = {}
 ## 칸이 찼을 때 장착하려고 고른 서랍 칙령 (다음에 누른 장착 칙령과 자리를 바꿈)
 var _swap_pick: String = ""
+## 영지 성문에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
+var _from_territory: bool = false
 
 
 func _ready() -> void:
@@ -23,14 +25,40 @@ func _ready() -> void:
 	if _run == null or not _run.is_field() or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
-	_region = "frontier"  # 밤 지도는 한 장 (C-053). 지역 대신 출전 위치를 고름
+	_from_territory = GameState.prep_from_territory and _run.territory != null
+	GameState.prep_from_territory = false
+	_region = String(_run.departure_region(_night_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
+	GameState.first("first_party")  # 처음 출발 준비 화면 (C-061)
+	if not _run.edicts.is_empty() or not _run.edict_set.drawer.is_empty():
+		GameState.first("first_edict")
 
 
-## 출발: 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)
+## 이 화면의 밤 (영지에서 열었으면 나가면 갈 밤)
+func _night_day() -> int:
+	return _run.next_night_day() if _from_territory else _run.current_day()
+
+
+func _party() -> Array[UnitData]:
+	return _run.next_party() if _from_territory else _run.tonight_party()
+
+
+## 출발: (영지에서 열었으면 하루를 닫고) 자동 저장 → 필드 (지역은 여기서 정했으니 필드에서 다시 묻지 않음)
 func _depart() -> void:
+	if _from_territory:
+		_run.region = _region
+		_run.leave_by_gate()
+		if _run.is_finished():
+			get_tree().change_scene_to_file(MENU_SCENE)
+			return
 	GameState.depart_to_field(_region)
+
+
+## [닫기]: 영지로 그대로 돌아감 (시각 · 축제 그대로)
+func _close() -> void:
+	_run.region = _region
+	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
@@ -41,7 +69,7 @@ func _hunters_panel() -> void:
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
-		["trap", "함정 (판자 %d · 철 %d): 웨이브마다 앞줄 적 출혈" % [r.hunters_trap_plank, r.hunters_trap_iron]],
+		["trap", "함정 (판자 %d · 강철 %d): 웨이브마다 앞줄 적 출혈" % [r.hunters_trap_plank, r.hunters_trap_iron]],
 		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
 	_label(_run.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
@@ -66,23 +94,16 @@ func _defend() -> void:
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
-## 쉬기: 밤을 건너뛰고 새벽 영지로 (하루는 지나감)
-func _rest() -> void:
-	_run.rest_night()
-	GameState.field_region_chosen = false
-	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
-
 
 func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
-	_label("%d일 해 질 녘" % _run.current_day(), 24, Color(1.0, 0.75, 0.45))
-	var hunters: bool = _run.hunters_due()
+	_label("%d일 밤 · 출발 준비" % _night_day(), 24, Color(1.0, 0.75, 0.45))
+	var hunters: bool = _run.hunters_due() and not _from_territory
 	if hunters:
 		_hunters_panel()
 	else:
-		_label("해가 지고 있다. 오늘 밤 어디로 갈지, 아니면 관 속에서 쉴지 정하자.", 14, Color(1, 1, 1, 0.7))
+		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
 
 	var deploys: Array[Dictionary] = _run.deploy_options()
 	if deploys.size() > 1:  # 출전 위치 (C-053 ⑤): 성 또는 장악한 초소. 돌아올 때도 거기 (성은 순간 이동 +30분)
@@ -105,7 +126,7 @@ func _refresh() -> void:
 	if _run.dwarf_rage > 0 or not _run.siege.is_empty():
 		_label("드워프의 분노 %d%s" % [_run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(_run.siege.day) if not _run.siege.is_empty() else ""], 13, Color(1.0, 0.6, 0.4))
 
-	var party: Array[UnitData] = _run.tonight_party()
+	var party: Array[UnitData] = _party()
 	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)
 	var tired: PackedStringArray = []
 	for unit_id: String in _run.recruited:
@@ -153,9 +174,12 @@ func _refresh() -> void:
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
-		_label("해 질 녘 식사: 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
-			" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
-			" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
+		if _run.meal_night == _night_day():  # 18:00에 이미 먹음 (C-068)
+			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
+		else:
+			_label("영주 식사 (18:00): 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
+				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
+				" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
 
 	var items: PackedStringArray = []
 	for item_id: String in _run.inventory:
@@ -189,17 +213,20 @@ func _refresh() -> void:
 		_box.add_child(buttons)
 		return
 	var go := Button.new()
-	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _run.current_day()
+	go.name = "Depart"
+	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _night_day()
 	go.custom_minimum_size = Vector2(240, 48)
 	go.disabled = _region == ""
 	go.pressed.connect(_depart)
 	buttons.add_child(go)
-	var rest := Button.new()
-	rest.text = "쉬기 — 밤을 건너뜀"
-	rest.tooltip_text = "동료 피로 0, 부상 회복. 하루는 지나가고 귀환 보상은 없어요 (day-cycle.md)"
-	rest.custom_minimum_size = Vector2(200, 48)
-	rest.pressed.connect(_rest)
-	buttons.add_child(rest)
+	if _from_territory:
+		var close := Button.new()
+		close.name = "Close"
+		close.text = "닫기"
+		close.tooltip_text = "영지로 돌아감 (시각 그대로). 성문을 다시 누르면 출발"
+		close.custom_minimum_size = Vector2(160, 48)
+		close.pressed.connect(_close)
+		buttons.add_child(close)
 	_box.add_child(buttons)
 
 

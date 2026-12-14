@@ -8,15 +8,15 @@ extends Resource
 ## 차지하는 칸 (2x2 → (2, 2))
 @export var size: Vector2i = Vector2i.ONE
 @export var cost_gold: int = 0
-## 건설 재료 (2026-12-04 자재 → 나무·돌·철, buildings.md 2-3)
+## 건설 재료 (buildings.md 2-3, C-059: 철 → 강철)
 @export var cost_wood: int = 0
 @export var cost_stone: int = 0
-@export var cost_iron: int = 0
+@export var cost_steel: int = 0
 @export var cost_blood: int = 0
 ## 판자 · 벽돌 (C-021: 4일부터 여는 건물 · 집 일부)
 @export var cost_plank: int = 0
 @export var cost_brick: int = 0
-## 건설 시간 (buildings.md 2-0, C-020): 재료가 다 모인 뒤 건축 영지민 1명 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
+## 건설 시간 (buildings.md 2-0, C-059): 건축공 1명 (건축 ★1) 기준 게임 분 (= 실제 초). 1단계 10 · 2단계 20 · 3단계 40 · 큰 특수 60
 @export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
 @export var unlock_stage: int = 1
@@ -34,7 +34,7 @@ extends Resource
 @export var ruin_only: bool = false
 ## 도구 바 건물 묶음 (screens.md ⑧-1 ⑥): housing · food · material · blood · gold · craft · support · fear · special
 @export var category: String = ""
-## 보관 칸 (logistics.md, C-009): 자원 → 레벨별 칸 [1레벨, 2레벨, …] (목재 야적장 {wood: [100]}, 식당 {food: [60, 120, 200]})
+## 보관 (logistics.md, C-059): 자원 → 레벨별 상한 [1레벨, 2레벨, …] (창고 {wood: [60, 120, 180]} = 영지 상한에 더함, 식당 · 빵집 {dish: [60, 120, 200]} = 건물 안 음식)
 @export var storage: Dictionary = {}
 ## 성 안 시설 (심문실, C-011): 지도에 안 놓고 성 창에서 지음
 @export var castle_part: bool = false
@@ -50,19 +50,20 @@ extends Resource
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""
-## 칸 (residents.md 7-1, C-020 · C-052): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 채집꾼 · 숲지기) · 식량 (텃밭 · 낚시터 · 사냥막 · 농장) · 목수 (목수 작업장)
+## 칸 (residents.md 7-1, C-020 · C-059): 주인 (주인이 없으면 멈춤) · 채집 (벌목장 · 채석장 · 광산 · 채집꾼 오두막 …) · 식량 (농장 · 낚시터 · 사냥막 · 빵집 …) · 건축공 (건축소)
 @export var slots_owner: int = 0
 @export var slots_gather: int = 0
 @export var slots_food: int = 0
 @export var slots_build: int = 0
-## 일하는 반경 (C-052, 칸): 이 안의 표시한 숲 · 바위 / 덤불 · 약초 · 버섯 / 심을 자리만. 0 = 건물 안에서 일함
-@export var work_radius: int = 0
+## 레벨마다 칸 +N (건축소 2 → 3 → 4, C-059)
+@export var slots_per_level: int = 0
 ## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
 @export var worker: String = ""
-## 집 (residents.md 8장, C-020): 어른 정원 · 아이 상한 (방마다) · 방 수. beds > 0이면 집
+## 집 (residents.md 8장, C-020 · C-062): 정원 · 방 수. beds > 0이면 집
 @export var beds: int = 0
-@export var cribs: int = 0
 @export var rooms: int = 0
+## 용도 한 줄 (C-061, 20자 안팎 「~함」 체): 짓기 목록 · 툴팁 · 건물 창에 늘 보임
+@export var purpose: String = ""
 ## 툴팁 기능 줄 (screens.md ⑧-1 건물 툴팁, 2~4줄)
 @export var tooltip: PackedStringArray = []
 ## 영지에 지을 수 있는 수 (0 = 제한 없음, C-014 피의 목욕탕 1채)
@@ -79,9 +80,9 @@ extends Resource
 @export var night_bonuses: PackedStringArray = []
 
 
-## 건설비: {gold, wood, stone, iron, blood, plank, brick} (0인 것도 포함)
+## 건설비: {gold, wood, stone, steel, blood, plank, brick} (0인 것도 포함)
 func cost() -> Dictionary:
-	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "iron": cost_iron, "blood": cost_blood, "plank": cost_plank, "brick": cost_brick}
+	return {"gold": cost_gold, "wood": cost_wood, "stone": cost_stone, "steel": cost_steel, "blood": cost_blood, "plank": cost_plank, "brick": cost_brick}
 
 
 func has_aura() -> bool:
@@ -102,28 +103,29 @@ func owner_job() -> String:
 	return String(OWNER_JOB.get(id, "owner"))
 
 
-## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food" · "build")
-func slots(kind: String) -> int:
+## 칸 수 (kind: "cook" · "tax" · "owner" · "gather" · "food" · "build"). level을 주면 레벨마다 칸 +slots_per_level (건축소)
+func slots(kind: String, level: int = 1) -> int:
+	var base: int = 0
 	match kind:
-		"build":
-			return slots_build
 		"cook", "tax", "owner":
-			return slots_owner if kind == owner_job() else 0
+			base = slots_owner if kind == owner_job() else 0
 		"gather":
-			return slots_gather
+			base = slots_gather
 		"food":
-			return slots_food
-	return 0
+			base = slots_food
+		"build":
+			base = slots_build
+	return base + (slots_per_level * maxi(level - 1, 0) if base > 0 else 0)
 
 
 ## 칸이 있는 일 (owner_job() · "gather" · "food" · "build" 중 하나, 없으면 "")
 func slot_kind() -> String:
-	if slots_build > 0:
-		return "build"
 	if slots_owner > 0:
 		return owner_job()
 	if slots_gather > 0:
 		return "gather"
 	if slots_food > 0:
 		return "food"
+	if slots_build > 0:
+		return "build"
 	return ""

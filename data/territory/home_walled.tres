@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="TerritoryMapData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/territory_map_data.gd" id="1_ykcqp"]
+
+[resource]
+script = ExtResource("1_ykcqp")
+id = "home_walled_48"
+display_name = "영지"
+rows = PackedStringArray("LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL", "L..R........................................FFFL", "LFFRRR.......................................FFL", "LFFF...........................................L", "LF.F...........................................L", "L...........................F..................L", "L...........................F..................L", "L..............................................L", "L..............................................L", "L..............................................L", "L..............................................L", "L.......................................FF.....L", "LRR.FF..................................F......L", "L....F................CCCC..............F......L", "L.....................CCCC..............F......L", "L.....................CCCC.....................L", "L.....................CCCC.....................L", "L..............................................L", "L..............................................L", "L..............................................L", "L.............................F................L", "L............................FFF...............L", "L............................FFF...RR..........L", "L...............................R..R...........L", "L...............................R..............L", "L........................FFFFF.RR..............L", "L....RRR....................F..RR..............L", "L....RR..............................R.........L", "L....R.........................................L", "LLLLLLLLLLLLLLLLLLLLLLLPPLLLLLLLLLLLLLLLLLLLLLLL")
+ruins = Array[Dictionary]([{
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_1",
+"loot": [{
+"gold": 10,
+"steel": 2
+}],
+"name": "폐허",
+"x": 36,
+"y": 14
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_2",
+"loot": [{
+"potion_small": 1,
+"whetstone": 1
+}],
+"name": "폐허",
+"x": 11,
+"y": 4
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_3",
+"loot": [{
+"gold": 15
+}],
+"name": "폐허",
+"x": 26,
+"y": 22
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_4",
+"loot": [{
+"steel": 3
+}],
+"name": "폐허",
+"x": 9,
+"y": 16
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_5",
+"loot": [{
+"gold": 5,
+"potion_small": 1
+}],
+"name": "폐허",
+"x": 37,
+"y": 4
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_6",
+"loot": [{
+"steel": 1,
+"whetstone": 1
+}],
+"name": "폐허",
+"x": 44,
+"y": 7
+}])
+walled = true
+start_village = Array[Dictionary]([{
+"id": "carpenter",
+"x": -5,
+"y": 1
+}])

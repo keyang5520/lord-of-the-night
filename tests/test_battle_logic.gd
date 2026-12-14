@@ -1287,7 +1287,7 @@ func _test_other_data() -> void:
 	var tithe: CardData = load("res://data/cards/tithe_box.tres")
 	_check(tithe != null and tithe.when == CardData.When.DAY and tithe.tags.has("blood") and is_equal_approx(tithe.value, 20.0), "헌금함: ☀ 낮, blood 태그, 헌혈 +20")
 	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")
-	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("iron") == 2, "철 칼: 무기, 공격 +3, 철 2")
+	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("steel") == 2, "철 칼: 무기, 공격 +3, 강철 2 (C-059)")
 	var potion: ItemData = load("res://data/items/potion_small.tres")
 	var flask: ItemData = load("res://data/items/fire_flask.tres")
 	var hide: ItemData = load("res://data/items/hide.tres")

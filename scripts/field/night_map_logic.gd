@@ -60,6 +60,8 @@ const EVENT_DIR: String = "res://data/night_events/"
 var map: NightMapData
 var rules: FieldRules
 var day: int = 1
+## 튜토리얼 밤 번호 (C-064, RunState.tutorial_step): 0이면 날로 찾음
+var tutorial_step: int = 0
 ## "full" 보름 · "new" 그믐 · "" 보통
 var moon: String = ""
 ## 보름 보스를 놓을 밤인가 (RunPlan.boss_nights)
@@ -95,7 +97,7 @@ var artisans_owned: Array[String] = []
 var scent_blood_free: bool = false
 ## 자리 id → 핀 {kind, fog, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, choices_done}
 var pins: Dictionary = {}
-## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·blood·residents·exp) → 수
+## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·blood·residents·exp) → 수
 var loot: Dictionary = {}
 ## 1막 동안 남는 상태 (런이 넘겨줌): "seen:<자리>" 가 본 자리 (안개) · "outpost:<자리>" 장악한 초소 · "looted:<자리>" 털린 장소 (C-053)
 var flags: Dictionary = {}
@@ -164,7 +166,15 @@ func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_mo
 			"new":
 				start_clock += rules.new_moon_cut_minutes
 	var dawn: int = (rules.night_start + rules.night_length) % (24 * 60)
+	if p_start_clock >= 0:  # 성문으로 나간 시각부터 (C-068): 보름 · 그믐은 새벽 쪽 끝을 늘리고 줄임
+		match moon:
+			"full":
+				dawn += rules.full_moon_extra_minutes
+			"new":
+				dawn -= rules.new_moon_cut_minutes
 	night_length = posmod(dawn - start_clock, 24 * 60)
+	if p_start_clock >= 0:
+		night_length = maxi(night_length, rules.min_night_minutes)
 	site = map.site_by_role("castle").get("id", "castle")
 	home_site = site
 	bat_left = rules.bat_uses
@@ -446,8 +456,9 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	pins.clear()
 	if events.is_empty():
 		events = load_events()
-	if map.tutorial.has(day):
-		for entry: Dictionary in map.tutorial[day]:
+	var tut: int = tutorial_step if tutorial_step > 0 else day
+	if map.tutorial.has(tut):
+		for entry: Dictionary in map.tutorial[tut]:
 			var pin: Dictionary = _make_pin(String(entry.kind), String(entry.site), events)
 			if entry.has("battles"):
 				pin.battles = (entry.battles as Array).duplicate()
@@ -1176,13 +1187,13 @@ func _pin_won(pin: Dictionary) -> void:
 			return
 		"depot":
 			_add_loot("plank", rules.depot_plank)
-			_add_loot("iron", rules.depot_iron)
+			_add_loot("steel", rules.depot_iron)
 			_add_loot("meat", rules.depot_food)
-			message.emit("보급 창고: 판자 +%d · 철 +%d · 고기 +%d" % [rules.depot_plank, rules.depot_iron, rules.depot_food])
+			message.emit("보급 창고: 판자 +%d · 강철 +%d · 고기 +%d" % [rules.depot_plank, rules.depot_iron, rules.depot_food])
 		"workshop":
 			specials.append({"type": "blueprint", "id": "blast_furnace"})
-			_add_loot("iron", rules.workshop_iron)
-			message.emit("공방: 설계도 1 · 철 +%d" % rules.workshop_iron)
+			_add_loot("steel", rules.workshop_iron)
+			message.emit("공방: 설계도 1 · 강철 +%d" % rules.workshop_iron)
 		"siege":
 			siege_result = "held"
 			rage_gain -= rules.rage_siege_held
@@ -1530,7 +1541,7 @@ func _reward_hint(pin: Dictionary) -> String:
 		"gather":
 			return "나무 · 약초 · 철 중 하나를 많이"
 		"outpost":
-			return "다음 출전 위치 · " + String(map.site(_pin_site(pin)).get("outpost", {}).get("reward", "")).replace("gold:", "금화 ").replace("iron:", "철 ").replace("blueprint:1", "설계도")
+			return "다음 출전 위치 · " + String(map.site(_pin_site(pin)).get("outpost", {}).get("reward", "")).replace("gold:", "금화 ").replace("steel:", "강철 ").replace("blueprint:1", "설계도")
 		"wanted":
 			return "현상금 금화 %d" % int(pin.get("gold", 50))
 		"caravan":
@@ -1540,9 +1551,9 @@ func _reward_hint(pin: Dictionary) -> String:
 		"wolfpack":
 			return "고기 · 가죽 (늑대 넷)"
 		"depot":
-			return "판자 · 철 · 고기 많이"
+			return "판자 · 강철 · 고기 많이"
 		"workshop":
-			return "설계도 · 철"
+			return "설계도 · 강철"
 		"abduct":
 			return "드워프 영지민"
 		"scout":
@@ -1562,7 +1573,7 @@ func _reward_hint(pin: Dictionary) -> String:
 
 func _item_name(item: String) -> String:
 	match item:
-		"wood", "stone", "iron":
+		"wood", "stone", "steel":
 			return TerritoryLogic.RESOURCE_NAMES[item]
 		"gold":
 			return "금화"

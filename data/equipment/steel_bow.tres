@@ -13,5 +13,5 @@ source = "smithy"
 cost_gold = 90
 cost_materials = {
 "hide": 2,
-"iron": 3
+"steel": 3
 }

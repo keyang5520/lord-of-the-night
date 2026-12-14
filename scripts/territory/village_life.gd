@@ -1,28 +1,31 @@
 class_name VillageLife
 extends RefCounted
-## 빈 시간 채우기 (C-034): 저녁 모닥불 (그날 고름) · ♥? (썸) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
+## 빈 시간 채우기 (C-034): 광장 축제 (C-068) · ♥? (썸) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
 ## TerritoryLogic이 들고 있고, 낮 시계가 10분마다 tick()을 부름.
 
 const LIBRARY_PATH: String = "res://data/territory/library.tres"
+const FESTIVAL_PATH: String = "res://data/territory/festival.tres"
 ## 바람 종류 → [말풍선 글, 들어주는 법 (build:<건물> · person · together)]
 const WISHES: Dictionary = {
 	"roof": ["영주님, 오늘 밤엔 지붕 밑에서 자고 싶어요.", "build:hovel"],
 	"monotony": ["또 같은 것만 먹었어요… 다른 것도 먹고 싶어요.", "person"],
 	"far": ["식당이 너무 멀어요. 밥 먹으러 가다 하루가 가요.", "person"],
 	"snore": ["옆 사람이 코를 골아요. 다른 집으로 가고 싶어요.", "person"],
-	"together": ["%s랑 같은 집이면 좋겠어요.", "together"],
+	"together": ["%s랑 같은 방을 쓰고 싶어요.", "together"],
 	"flowers": ["꽃이 보고 싶어요. 이 마을엔 꽃이 하나도 없네요.", "build:flowerbed"],
 	"tired": ["일이 너무 힘들어요. 좀 쉬면 안 될까요?", "person"],
 }
 
 var _t: WeakRef
-## 모닥불 (C-034 ①): 다음에 따를 선택 (기본 = 지난번 선택) · 오늘 정했나 · 오늘 피웠나 · 영주가 영지에 있어 18:00에 직접 물어보는 날인가 (화면이 정함)
-var bonfire_plan: bool = true
-var bonfire_decided_day: int = -1
-var bonfire_lit_day: int = -1
-var ask_bonfire: bool = false
-## 오늘 저녁 생긴 ♥? 수 (영주가 없던 밤 → 아침 보고에 몰아서)
-var crushes_tonight: int = 0
+## 광장 축제 (C-068): 굴린 날 · 연 날 · 지금까지 연 횟수 (두 번째부터 연출 짧게)
+var festival_rolled_day: int = -1
+var festival_day: int = -1
+var festival_count: int = 0
+## 오늘 밤 고백한 쌍 [[남 id, 여 id], …] · 영주가 고백 시간을 영지에서 봤나 (안 봤으면 아침 보고 한 줄)
+var confessed: Array = []
+var confess_seen: bool = false
+## 고백한 다음 날 「같은 방」 바람을 먼저 낼 쌍 [[남 id, 여 id], …]
+var together_queue: Array = []
 ## 아직 같은 집에 안 들어간 ♥? 쌍 [[남 id, 여 id], …]
 var crushes: Array = []
 ## 지금 바람 {person, kind, day} ({} = 없음) · 다음 바람이 올 수 있는 때 (날 × 10000 + 분)
@@ -37,6 +40,7 @@ var pages: Array = []
 var unread: bool = false
 var _start_people: int = 0
 var library: LibraryTable
+var _festival: FestivalTable
 
 
 func _init(territory: TerritoryLogic) -> void:
@@ -56,66 +60,76 @@ func _now() -> int:
 	return _terr().day * 10000 + _terr().minute
 
 
-# ── 저녁 모닥불 · ♥? ───────────────────────────────────
+# ── 광장 축제 · 고백 (C-068) ─────────────────────────────
 
-## 지금 모닥불 시간인가 (오늘 피웠고 18:00 뒤: 일이 끝나고 우물 앞에 모임). 안 피우면 근무가 끝날 때까지 일함
+## 축제 대사 · 연출 값 (data/territory/festival.tres)
+func festival_table() -> FestivalTable:
+	if _festival == null and ResourceLoader.exists(FESTIVAL_PATH):
+		_festival = load(FESTIVAL_PATH)
+	return _festival
+
+## 오늘 광장 축제를 열었나
+func festival_today() -> bool:
+	return festival_day == _terr().day
+
+
+## 축제가 끝나 모두 자러 가는 시각 (06:00부터 분, 22:00 = 960)
+func festival_end_minute() -> int:
+	return (_rules().festival_end_hour - 6) * 60
+
+
+func _confession_minute() -> int:
+	return (_rules().confession_hour - 6) * 60
+
+
+## 지금 광장 축제 중인가 (연 날 18:00 ~ 22:00): 모인 사람은 광장에 둥글게, 일하지 않음
 func evening() -> bool:
 	var t: TerritoryLogic = _terr()
-	return bonfire_lit_day == t.day and t.minute >= _rules().bonfire_minute
+	return festival_today() and t.minute >= _rules().dusk_minute and t.minute < festival_end_minute()
 
 
-## 모닥불이 있는 영지인가 (새 게임 · 처음 3일 잠금을 쓰는 영지)
-func bonfire_open() -> bool:
-	return _terr().first_days
+## 축제에 모인 사람인가 (오늘 축제 · 휴식 중이 아니었음)
+func attending(p: Dictionary) -> bool:
+	return festival_today() and int(p.get("festival_day", -1)) == _terr().day
 
 
-## 18:00 세바스 질문을 기다리는 중 (영주가 영지에 있는 날 · 아직 안 정함 · 근무가 18:00 뒤까지). 이 동안 시계는 18:00에서 멈춤
-func waiting_answer() -> bool:
+## 18:00 광장 축제 굴리기 (하루 한 번): 광장 1채 이상 · 감찰 날 · 1막 마지막 날 · blocked (사냥꾼의 밤)이면 안 굴림. 열자고 하면 true
+func roll_festival(blocked: bool = false) -> bool:
 	var t: TerritoryLogic = _terr()
-	return ask_bonfire and bonfire_open() and bonfire_decided_day != t.day and t.work_end() > _rules().bonfire_minute
+	if festival_rolled_day == t.day:
+		return false
+	festival_rolled_day = t.day
+	if blocked or t.count_built("plaza") == 0 or t.day == _rules().audit_day or t.day >= _rules().festival_last_day:
+		return false
+	return t.rng.randf() < _rules().festival_chance
 
 
-## 오늘 밤 모닥불을 피울까 (18:00 세바스 질문의 답 · 영주가 없는 날은 지난번 선택). 다음에도 이 선택을 따름. 사건 문장 ("" = 안 피움)
-func decide_bonfire(light: bool) -> String:
+## [열어 준다]: 휴식 중이 아닌 영지민이 모임 → 기분 「축제」 (술꾼 더 · 칙령 「광장 축제」 더) · 의심 · 공포. 사건 문장
+func open_festival() -> String:
 	var t: TerritoryLogic = _terr()
-	bonfire_plan = light
-	bonfire_decided_day = t.day
-	bonfire_lit_day = t.day if light else -1
-	crushes_tonight = 0
-	if not light:
-		return ""
-	t.bonfire_night_day = t.day  # 그 밤 아이 확률 80% → 95% (C-033)
-	_gather()
-	return "18:00 일이 끝나고 영지민들이 우물 앞 모닥불에 모입니다. (기분 +%d 「모닥불 밤」)" % _rules().bonfire_mood
-
-
-## 18:00에 모인 사람: 기분 +3 「모닥불 밤」 (1일). 낮 근무가 없는 사람 (밤 근무 · 아픈 사람)은 빠짐
-func _gather() -> int:
-	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	festival_day = t.day
+	festival_count += 1
+	confessed.clear()
+	confess_seen = false
 	var n: int = 0
 	for p in t.book.people:
-		if String(p.get("shift", "day")) == "night" or t.book.is_sick(p):
+		if p.get("down", false) or t.book.is_sick(p) or not t.book.can_rest_work(p):  # 휴식 중 (피로 80↑ · 심한 빈혈)은 집에
 			continue
-		t.book.add_memory_text(p, "bonfire", "모닥불 밤", _rules().bonfire_mood + roundi(t.edict_value("bonfire_festival")), _rules().bonfire_mood_days)  # 칙령 「모닥불 축제」
+		p.festival_day = t.day
+		var mood: int = r.festival_mood + roundi(t.edict_value("bonfire_festival"))  # 칙령 「광장 축제」
+		if Array(p.get("traits", [])).has("drunkard"):
+			mood += r.festival_drunk_mood
+		t.book.add_memory_text(p, "festival", "축제", mood, r.festival_mood_days)
 		n += 1
-	return n
+	t.secret.add(r.festival_suspicion)
+	t.book.add_fear_all(r.festival_fear)
+	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · 공포 %d)" % [n, r.festival_mood, r.festival_suspicion, r.festival_fear]
 
 
-## 모닥불 자리 (우물 앞, 없으면 영주 집 앞)
-func bonfire_cell() -> Vector2i:
-	var t: TerritoryLogic = _terr()
-	for b in t.buildings:
-		if b.id == "well" and b.days_left == 0:
-			return t.logistics.door(int(b.uid))
-	return t.logistics.door(Logistics.CASTLE)
-
-
-## 짝이 없는 어른 (같은 방에 남녀 딱 둘이 아님 · ♥?도 아님)
+## 짝이 없는 어른 (같은 방에 남녀 딱 둘이 아님)
 func _single(p: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
-	for pair: Array in crushes:
-		if pair.has(int(p.id)):
-			return false
 	if int(p.home) == 0:
 		return true
 	for room: Array in t.book.home_rooms(t.by_uid(int(p.home))):
@@ -124,29 +138,76 @@ func _single(p: Dictionary) -> bool:
 	return true
 
 
-## ♥? 쌍을 만듦: 이번에 만들 수 (짝 없는 사람 4명당 한 쌍이 한 저녁 목표). 보고 문장
-func make_crushes(count: int) -> Array[String]:
+## 고백 쌍 수: 남녀가 각 1명 이상이면 1쌍 · 짝 없는 어른 N명마다 1쌍 더 · 최대 M쌍 (축제에 모인 사람만)
+func confession_target() -> int:
+	var singles: Array[Dictionary] = _terr().book.people.filter(func(p: Dictionary) -> bool: return attending(p) and _single(p))
+	var men: int = singles.filter(func(p: Dictionary) -> bool: return p.gender == "m").size()
+	var women: int = singles.size() - men
+	if men == 0 or women == 0:
+		return 0
+	return mini(1 + singles.size() / _rules().confession_per, _rules().confession_max)
+
+
+## 20:00 고백 시간: 쌍을 뽑아 기분 「고백」 · ♥? · 다음 날 「같은 방」 바람. 이미 ♥?인 사람은 그 상대와만 (같은 쌍이면 기분만 다시).
+## 같은 집 · 같은 일터면 뽑힐 확률 ×2. 거절 · 실패 없음. 보고 문장
+func confess() -> Array[String]:
 	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
 	var lines: Array[String] = []
-	var men: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return p.gender == "m" and _single(p))
-	var women: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return p.gender == "f" and _single(p))
+	var count: int = confession_target()
+	var used: Dictionary = {}
 	for i in count:
-		if men.is_empty() or women.is_empty():
+		var options: Array = []  # [남, 여, 무게]
+		var total: int = 0
+		for m in t.book.people:
+			if m.gender != "m" or used.has(int(m.id)) or not attending(m) or not _single(m):
+				continue
+			for f in t.book.people:
+				if f.gender != "f" or used.has(int(f.id)) or not attending(f) or not _single(f):
+					continue
+				var cm: int = crush_of(int(m.id))
+				var cf: int = crush_of(int(f.id))
+				if (cm >= 0 or cf >= 0) and (cm != cf):
+					continue  # ♥?인 사람은 그 상대와만
+				var w: int = r.confession_near_weight if (int(m.home) != 0 and int(m.home) == int(f.home)) or (int(m.work) != 0 and int(m.work) == int(f.work)) else 1
+				options.append([m, f, w])
+				total += w
+		if options.is_empty():
 			break
-		var m: Dictionary = men.pop_at(t.rng.randi_range(0, men.size() - 1))
-		var f: Dictionary = women.pop_at(t.rng.randi_range(0, women.size() - 1))
-		crushes.append([int(m.id), int(f.id)])
-		lines.append("모닥불 가에서 %s와 %s가 자꾸 눈이 마주칩니다. ♥?" % [m.name, f.name])
+		var roll: int = t.rng.randi_range(1, total)
+		var pick: Array = options[-1]
+		for o: Array in options:
+			roll -= int(o[2])
+			if roll <= 0:
+				pick = o
+				break
+		var a: Dictionary = pick[0]
+		var b: Dictionary = pick[1]
+		used[int(a.id)] = true
+		used[int(b.id)] = true
+		t.book.add_memory_text(a, "confess", "고백", r.confession_mood, r.confession_mood_days)
+		t.book.add_memory_text(b, "confess", "고백", r.confession_mood, r.confession_mood_days)
+		var pair: Array = [int(a.id), int(b.id)]
+		if crush_of(int(a.id)) < 0:
+			crushes.append(pair)
+		confessed.append(pair)
+		together_queue.append(pair)
+		lines.append("광장 축제: %s와 %s가 서로 마음을 고백했습니다. ♥? (기분 +%d 「고백」)" % [a.name, b.name, r.confession_mood])
 	return lines
 
 
-## 이 저녁에 만들 ♥? 목표 (짝 없는 어른 4명당 한 쌍)
-func evening_target() -> int:
+## 22:00 해산: 모인 사람 피로 −20 · 집으로 (잠)
+func _disperse() -> String:
 	var t: TerritoryLogic = _terr()
-	return t.book.people.filter(func(p: Dictionary) -> bool: return _single(p)).size() / _rules().crush_per_singles
+	var n: int = 0
+	for p in t.book.people:
+		if attending(p):
+			p.fatigue = clampi(int(p.fatigue) + _rules().festival_fatigue, 0, 100)
+			n += 1
+	return "광장 축제가 끝났습니다. 영지민 %d명이 웃으며 집으로 돌아갑니다. (피로 %d)" % [n, _rules().festival_fatigue]
 
 
-## ♥? 한 쌍을 같은 집에 (빈 집 중 아이 칸이 있는 것 먼저). 결과 문장 ("" = 못 함)
+## ♥? 한 쌍을 같은 집에 (빈 두 사람짜리 집 먼저). 결과 문장 ("" = 못 함)
 func place_together(index: int, home_uid: int = 0) -> String:
 	var t: TerritoryLogic = _terr()
 	if index < 0 or index >= crushes.size():
@@ -171,7 +232,7 @@ func place_together(index: int, home_uid: int = 0) -> String:
 	return "%s와 %s가 %s에 같이 삽니다. ♥" % [a.name, b.name, TerritoryLogic.building_data(t.by_uid(home_uid).id).display_name]
 
 
-## 아무도 안 사는 집 (어른 2명 이상 · 아이 칸 있는 것 먼저). 없으면 0
+## 아무도 안 사는 집 (2명 이상, 딱 두 사람짜리 먼저). 없으면 0
 func free_home_for_two() -> int:
 	var t: TerritoryLogic = _terr()
 	var best: int = 0
@@ -181,7 +242,7 @@ func free_home_for_two() -> int:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		if data.beds < 2:
 			continue
-		if data.cribs > 0 and data.rooms <= 1:
+		if data.beds == 2 and data.rooms <= 1:
 			return int(b.uid)
 		if best == 0:
 			best = int(b.uid)
@@ -200,24 +261,24 @@ func crush_of(person_id: int) -> int:
 func tick(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	# 모닥불: 18:00에 정함 (영주가 없는 날은 지난번 선택) → 19:00 · 21:00에 ♥? (한 저녁 목표의 절반씩) · 매시 대화 한 줄
-	if t.minute == r.bonfire_minute and bonfire_open() and bonfire_decided_day != t.day and not waiting_answer():
-		var lit: String = decide_bonfire(bonfire_plan)
-		if lit != "":
-			lines.append(lit)
-	if evening():
-		if t.minute == r.bonfire_minute + 60:
-			var made: Array[String] = make_crushes(maxi(evening_target() / 2, 0))
-			crushes_tonight += made.size()
-			lines.append_array(made)
-		if t.minute == r.bonfire_minute + 180:
-			var made2: Array[String] = make_crushes(evening_target())
-			crushes_tonight += made2.size()
-			lines.append_array(made2)
-		if t.minute % 60 == 0:
+	# 광장 축제 (C-068): 20:00 고백 · 매시 소문 한 줄 · 22:00 해산
+	if festival_today():
+		if t.minute == _confession_minute():
+			lines.append_array(confess())
+		if evening() and t.minute % 60 == 0 and t.minute != r.dusk_minute:
 			var talk: String = t.secret.rumor_line()
 			if talk != "":
-				lines.append("모닥불: %s" % talk)
+				lines.append("광장 축제: %s" % talk)
+		if t.minute == festival_end_minute():
+			lines.append(_disperse())
+	# 고백한 다음 날 07:00: 「같은 방을 쓰고 싶어요」가 먼저 (C-068)
+	if wish.is_empty() and not together_queue.is_empty() and t.minute >= r.together_wish_minute and t.minute < t.work_end():
+		var pair: Array = together_queue.pop_front()
+		var i: int = crush_of(int(pair[0]))
+		if i >= 0 and (crushes[i] as Array).has(int(pair[1])):
+			wish = {"person": int(pair[t.rng.randi_range(0, 1)]), "kind": "together", "day": t.day}
+			next_wish = _now() + r.wish_every
+			lines.append("%s의 바람: 「%s」" % [t.book.by_id(int(wish.person)).name, wish_text()])
 	# 바람: 이뤄졌나 → 새 바람 (약 3시간에 하나, 07~21시)
 	if not wish.is_empty():
 		var p: Dictionary = t.book.by_id(int(wish.person))
@@ -228,7 +289,7 @@ func tick(lines: Array[String]) -> void:
 			t.book.add_log(p, "바람이 이뤄졌다. 영주님께 고마워했다.")
 			lines.append("%s: 고맙습니다, 영주님! (기분 +%d 「바람이 이뤄짐」)" % [p.name, r.wish_mood])
 			wish = {}
-	elif _now() >= next_wish and t.minute >= 60 and t.minute < 900 and not evening():
+	elif _now() >= next_wish and t.minute >= 60 and t.minute < mini(900, t.work_end()) and not evening():
 		var pick: Dictionary = _pick_wish()
 		next_wish = _now() + r.wish_every
 		if not pick.is_empty():
@@ -335,6 +396,8 @@ func person_cell(p: Dictionary) -> Vector2:
 	var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
 	if not a.is_empty():
 		return Vector2(a.cell)
+	if int(p.home) == 0 and int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():  # 첫 건축공 토빈: 건축소 앞 (C-076)
+		return Vector2(t.logistics.door(int(p.stand)))
 	return Vector2(t.logistics.door(int(p.home)) if int(p.home) != 0 else t.logistics.door(Logistics.CASTLE))
 
 
@@ -366,23 +429,22 @@ func charmed(p: Dictionary) -> bool:
 
 func start_day() -> void:
 	_start_people = _terr().book.population()
+	if not together_queue.is_empty():  # 어젯밤 고백 → 오늘 07:00 첫 바람은 「같은 방」 (C-068)
+		next_wish = mini(next_wish, _terr().day * 10000 + _rules().together_wish_minute)
 
 
 ## 하루 끝: 영주의 일기 한 장 (그날 숫자를 영주 말투로)
 func write_diary() -> void:
 	var t: TerritoryLogic = _terr()
 	var grown: int = t.book.population() - _start_people
-	var born: int = t.book.children.filter(func(c: Dictionary) -> bool: return int(c.born_day) == t.day).size()
 	var lines: Array = library.diary_lines if library != null else []
 	var text: String = ""
 	if grown > 0:
-		text = "오늘 인간 %d명이 늘었다. 세바스는 기뻐했다. 나는 배가 고팠다." % grown
+		text = "오늘 영지민이 %d명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도." % grown
 	elif grown < 0:
-		text = "오늘 인간 %d명이 줄었다. 세바스는 장부를 고쳐 썼다. 나는 아무 말도 하지 않았다." % -grown
+		text = "오늘 인간 %d명이 줄었다. 흥, 떠날 테면 떠나라지. …세바스, 장부는 고쳐 두도록." % -grown
 	else:
-		text = "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범해 보이는 것이 내 일이다."
-	if born > 0:
-		text += " 아기가 %d명 태어났다. 작고, 시끄럽고, 따뜻하다고들 한다." % born
+		text = "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범한 척은 내 특기다. 나쁘지 않군."
 	if not lines.is_empty():
 		text += " " + String(lines[t.rng.randi_range(0, lines.size() - 1)])
 	diary.append({"day": t.day, "text": text})
@@ -411,19 +473,25 @@ func page(id: String) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
-	return {"bonfire_plan": bonfire_plan, "bonfire_decided_day": bonfire_decided_day, "bonfire_lit_day": bonfire_lit_day, "crushes_tonight": crushes_tonight,
-		"crushes": crushes.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
+	return {"festival_rolled_day": festival_rolled_day, "festival_day": festival_day, "festival_count": festival_count, "confessed": confessed.duplicate(true),
+		"confess_seen": confess_seen, "together_queue": together_queue.duplicate(true), "crushes": crushes.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
 		"diary": diary.duplicate(true), "pages": pages.duplicate(), "unread": unread}
 
 
 func load_dict(d: Dictionary) -> void:
-	bonfire_plan = bool(d.get("bonfire_plan", true))
-	bonfire_decided_day = int(d.get("bonfire_decided_day", -1))
-	bonfire_lit_day = int(d.get("bonfire_lit_day", -1))
-	crushes_tonight = int(d.get("crushes_tonight", 0))
+	festival_rolled_day = int(d.get("festival_rolled_day", -1))
+	festival_day = int(d.get("festival_day", -1))
+	festival_count = int(d.get("festival_count", 0))
+	confess_seen = bool(d.get("confess_seen", false))
 	crushes.clear()
 	for pair in d.get("crushes", []):
 		crushes.append([int(pair[0]), int(pair[1])])
+	confessed.clear()
+	for pair in d.get("confessed", []):
+		confessed.append([int(pair[0]), int(pair[1])])
+	together_queue.clear()
+	for pair in d.get("together_queue", []):
+		together_queue.append([int(pair[0]), int(pair[1])])
 	var w: Dictionary = d.get("wish", {})
 	wish = {} if w.is_empty() else {"person": int(w.person), "kind": String(w.kind), "day": int(w.day)}
 	next_wish = int(d.get("next_wish", 0))

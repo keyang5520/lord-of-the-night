@@ -86,10 +86,24 @@ func _run() -> void:
 	await process_frame
 	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 상자 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
-	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 성문 · 떠돌이 셋 (2026-12-09)
+	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 바로 영지 (C-076: 떠돌이는 첫 완공 또는 10:00)
+	await process_frame
+	_check(not box.visible and t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.residents == 1, "혼자 하기 → 면접 없이 바로 영지, 성문은 아직 비어 있음 (C-076)")
+	t.minute = t.rules.wanderers_minute
+	scene._minute = float(t.minute)
+	for i in 3:
+		await process_frame
+	var line: Label = root.find_child("SebasText", true, false)
+	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「마침 성문에 떠돌이가 셋 와 있습니다」 (%s)" % (line.text if line != null else ""))
+	for i in 10:
+		if not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+		await process_frame
+	await process_frame
 	var go: Button = box.find_child("WandererGo", true, false)
-	_check(box.visible and t.residents == 0 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
-		"1일 성문: 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
+		"대화창을 닫으면 성문 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
@@ -100,15 +114,8 @@ func _run() -> void:
 		_check(box.find_child("WandererBack_%d" % i, true, false) == null and go.disabled == (i < 2), "카드 %d 클릭 → 뒤집혀 얼굴 · 솜씨 · 특성" % (i + 1))
 	_check(_has_text(box, "한스") and _has_text(box, "그레타") and _has_text(box, "엘시"), "앞면: 한스 · 그레타 · 엘시")
 	await _press(go)
-	_check(t.residents == 3 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙)")
-	var talk2: SebasDialog = scene._talk
-	_check(not box.visible and is_instance_valid(talk2) and scene.SEBAS_FIRST_HOUSE.any(func(l: String) -> bool: return l.contains("움막")), "1일: 면접 다음 고르는 창 없이 세바스 「움막부터」 (2026-12-09)")
-	for i in 6:
-		if not is_instance_valid(scene._talk):
-			break
-		await _click(Vector2(576, 300))
-	_check(not is_instance_valid(scene._talk) and scene._mode == scene.Mode.BUILD and scene._build_id == "hovel", "대화를 넘기면 움막 짓기 도구를 쥠 (자리는 직접)")
-	scene._set_mode(scene.Mode.SELECT)
+	_check(t.residents == 4 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙), 토빈까지 4명 (C-063)")
+	_check(not box.visible and not is_instance_valid(scene._talk) and scene._mode == scene.Mode.SELECT, "1일: 면접 뒤 바로 영지 (움막은 꼭 따라가기가 안내, C-061)")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 
 	print("[의심 사건]")
@@ -125,21 +132,35 @@ func _run() -> void:
 	await _press(_find_button(box, "못 본 척한다"))
 	_check(t.suspicion == int(t.rules.secret_event_base.window) and not box.visible, "못 본 척한다 → 원래 값 의심 +%d, 창 닫힘" % int(t.rules.secret_event_base.window))
 
-	print("[18:00 오늘 밤 모닥불 (C-034 ①)]")
-	t.work_until(t.rules.bonfire_minute - 10)
-	scene._minute = TerritoryHud.DAY_START + t.rules.bonfire_minute + 5
+	print("[18:00 광장 축제 (C-068): 오픈 연출 → 세바스 질문 → 열어 준다]")
+	t.buildings.append({"uid": t.next_uid, "id": "plaza", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	t.rules.festival_chance = 1.0
+	t.life.wish = {}
+	t.life.next_wish = 999999999  # 바람 카드는 위에서 봄
+	t.gate.applicants.clear()
+	box.visible = false
+	t.work_until(t.rules.dusk_minute - 10)
+	scene._minute = TerritoryHud.DAY_START + t.rules.dusk_minute + 5
 	for i in 3:
 		await process_frame
-	_check(box.visible and _find_button(box, "피운다") != null and _find_button(box, "안 피운다") != null and t.minute == t.rules.bonfire_minute,
-		"2일 18:00: 시계가 멈추고 세바스 「오늘 밤 모닥불을 피울까요?」")
-	await _press(_find_button(box, "안 피운다"))
-	_check(not _has_text(box, "모닥불") and not t.life.bonfire_plan and not t.life.evening(), "안 피운다 → 창 닫힘 · 계속 일함 · 다음 선택도 끔")
-	box.visible = false  # 뒤이어 뜬 바람 카드는 닫음
+	_check(is_instance_valid(scene._fx) and t.dusk_day == t.day and not scene._day_done, "2일 18:00: 광장이 있으면 축제 오픈 연출 (시계 멈춤)")
+	var m_fx: float = scene._minute
+	await process_frame
+	_check(scene._minute == m_fx, "연출 중 시계 멈춤")
+	await _click(Vector2(500, 300))  # 클릭 = 건너뛰기
+	for i in 3:
+		await process_frame
+	_check(is_instance_valid(scene._talk) and scene._talk.find_child("FestivalYes", true, false) != null, "세바스 「마을 사람들이 광장에서 축제를 열고 싶어 합니다.」 [열어 준다] / [오늘은 안 된다]")
+	if is_instance_valid(scene._talk):
+		scene._talk._finish("FestivalYes")
+	for i in 3:
+		await process_frame
+	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 성문이 열림 · 창 없음")
+	t.rules.festival_chance = 0.2
+	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
 	t.life.wish = {}
-	var plan: Button = scene._hud._bonfire
-	_check(plan.visible and plan.modulate.a < 1.0, "시계 옆 「불」 버튼: 꺼짐은 흐리게")
-	await _press(plan)
-	_check(t.life.bonfire_plan and not t.life.evening(), "「불」 클릭 → 켬 (오늘은 이미 정해서 내일 저녁부터)")
+	t.life.festival_day = -1
 
 	print("[3일 16:00 예비 점검 · 7일 감찰 (C-030)]")
 	t.day = 3

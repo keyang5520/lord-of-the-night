@@ -19,6 +19,7 @@ effect_text = "헌혈 자리 하루 5명 (영지민 한 명씩). 부상 회복 2
 category = "welfare"
 slots_owner = 1
 worker = "의사"
+purpose = "영지민에게 헌혈을 받아 피를 얻음"
 tooltip = PackedStringArray("하루 헌혈 5자리 (영지민 한 명씩)", "부상 회복 2배", "영지민 건강 +3")
 max_level = 3
 upgrade_items = Array[Dictionary]([{

@@ -53,10 +53,10 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	var scene: Control = current_scene
-	print("[밤 지도 화면 · 3일 첫 밤]")
+	print("[밤 지도 화면 · 1일 첫 밤]")
 	_check(scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.night_map != null, "밤 지도가 열림 (걷는 필드는 꺼 둠)")
 	var night: NightMapLogic = gs.night_map
-	_check(night.clock_text() == "22:00" and night.pins.size() == 2, "22:00 · 고정 핀 2개 (숲길 늑대)")
+	_check(night.clock_text() == "18:00" and night.pins.size() == 2, "18:00 · 고정 핀 2개 (숲길 늑대)")
 	var inside: bool = true
 	for child in scene.get_children():
 		if child is Control and child.visible and child.size != Vector2.ZERO:
@@ -77,7 +77,7 @@ func _run() -> void:
 	await create_timer(1.0).timeout
 	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
 	await create_timer(0.8).timeout
-	_check(night.site == "path_a" and night.clock_text() == "22:30", "도착: 숲길 A · 22:30 (이동 30분)")
+	_check(night.site == "path_a" and night.clock_text() == "18:30", "도착: 숲길 A · 18:30 (이동 30분)")
 	var fight: Button = _button(scene._pin_box, "Pin_fight")
 	_check(fight != null and _button(scene._pin_box, "Pin_leave") != null, "핀 창: 싸운다 · 그냥 지나간다")
 	_check(FileAccess.file_exists(gs.SUSPEND_PATH), "도착하면 중단 저장")
@@ -98,7 +98,7 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	scene = current_scene
-	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "23:00", "지도로 돌아옴: 핀 끝 · 23:00")
+	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()
@@ -114,11 +114,39 @@ func _run() -> void:
 	r.action = "map_return"
 	r.pressed = true
 	root.push_input(r)
+	await _frames(3)
+	var ask: bool = ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("성으로 돌아가시겠습니까")
+	_check(ask, "R(귀환) → 확인 창 「오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?」 (C-071)")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	root.push_input(enter)  # Enter = 예
 	await create_timer(1.8).timeout
 	await create_timer(1.2).timeout
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
 		"귀환 → 보상 화면, 중단 저장 지움 (%s)" % current_scene.scene_file_path)
+	# 전리품 카드 → 확인 창 (C-071 ④): 아니오면 다시 고름 · 예면 가져감
+	var spoil: Button = null
+	for b: Node in current_scene.find_children("Spoil_*", "Button", true, false):
+		spoil = b
+		break
+	if spoil != null:
+		var picks: int = gs.run.picks_left
+		spoil.pressed.emit()
+		await _frames(2)
+		_check(ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("가져가시겠습니까") and gs.run.picks_left == picks, "전리품 카드 → 확인 창 「~를 가져가시겠습니까?」")
+		(ConfirmBox.current.find_child("ConfirmNo", true, false) as Button).pressed.emit()
+		await _frames(2)
+		_check(not ConfirmBox.is_open() and gs.run.picks_left == picks and is_instance_valid(spoil), "아니오 → 다시 고름 (그대로)")
+		spoil.pressed.emit()
+		await _frames(2)
+		(ConfirmBox.current.find_child("ConfirmYes", true, false) as Button).pressed.emit()
+		await _frames(2)
+		_check(gs.run.picks_left < picks or current_scene.scene_file_path != "res://scenes/ui/reward.tscn", "예 → 가져감 (남은 고르기 %d → %d)" % [picks, gs.run.picks_left])
+	else:
+		_check(false, "보상 화면에 전리품 카드")
 
 	gs.delete_save()
 	gs.clear_suspend()

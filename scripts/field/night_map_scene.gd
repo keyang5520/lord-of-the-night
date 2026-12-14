@@ -80,6 +80,45 @@ func _ready() -> void:
 	_refresh()
 	if not fresh and not _night.pin_here().is_empty():
 		_show_pin()
+	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
+	GameState.first("first_night_map", _nearest_pin_rect)
+	GameState.first("first_map_ability", "Abilities")
+
+
+## 지금 자리에서 가장 가까운 열린 핀 (처음 안내 고리)
+func _nearest_pin_rect() -> Rect2:
+	if not is_instance_valid(self) or _night == null:
+		return Rect2()
+	var best: String = ""
+	var best_m: int = 1 << 30
+	for s: Dictionary in _night.map.sites:
+		var id: String = String(s.id)
+		if id == _night.site or _night.pin_at(id).is_empty() or not _night.can_move(id):
+			continue
+		var m: int = _night.travel_minutes(id)
+		if m < best_m:
+			best_m = m
+			best = id
+	if best == "":
+		return Rect2()
+	return Rect2(get_global_transform() * _site_pos(best) - Vector2(SITE_RADIUS, SITE_RADIUS), Vector2(SITE_RADIUS, SITE_RADIUS) * 2.0)
+
+
+## 핀을 처음 골랐을 때 (C-061): 위험도 해골 · 글 이벤트 · 나그네
+func _first_pin(at: String) -> void:
+	var pin: Dictionary = _night.pin_at(at)
+	if pin.is_empty() or pin.get("fog", false):
+		return
+	var spot := func() -> Rect2: return Rect2(get_global_transform() * _site_pos(at) - Vector2(SITE_RADIUS, SITE_RADIUS * 2.0), Vector2(SITE_RADIUS * 2.0, SITE_RADIUS)) if is_instance_valid(self) else Rect2()
+	if _night.is_battle_pin(pin) and _night.danger(pin) > 0:
+		GameState.first("first_danger", spot)
+	match String(pin.kind):
+		"event":
+			GameState.first("first_event_pin")
+		"traveler":
+			GameState.first("first_traveler")
+
+
 
 
 func _process(delta: float) -> void:
@@ -155,6 +194,7 @@ func _select(at: String) -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
 		return
 	_selected = at
+	_first_pin(at)
 	_clear_pin_box()
 	var head := Label.new()
 	head.text = _night.pin_tooltip(at)
@@ -520,7 +560,18 @@ func _build_ui() -> void:
 	add_child(_log)
 
 
+## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
 func _go_home() -> void:
+	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
+		return
+	var notes: Array[String] = ["도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
+	var left: int = _night.pins.values().filter(func(p: Variant) -> bool: return p is Dictionary and not bool(p.get("done", false)) and String(p.get("kind", "")) != "castle").size()
+	if left > 0:
+		notes.append("안 간 곳 %d곳" % left)
+	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now)
+
+
+func _go_home_now() -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
 		return
 	_night.bat_next = false
@@ -584,6 +635,9 @@ func _refresh() -> void:
 	_camp_button.disabled = not _night.can_camp()
 	_home_button.text = "귀환 (%s)" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
+	var now: int = (_night.start_clock + _night.minutes) % (24 * 60)
+	if now >= 5 * 60 and now < 12 * 60 and not _night.returned:  # 처음 05:00 (C-061)
+		GameState.first("first_dawn", "Home")
 	queue_redraw()
 
 

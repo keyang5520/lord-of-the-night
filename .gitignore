@@ -24,3 +24,7 @@ desktop.ini
 
 # 컴퓨터마다 다른 MCP 설정 (예시는 .mcp.json.example)
 .mcp.json
+
+# 파이썬 캐시 (docs/sim, docs/art)
+__pycache__/
+*.pyc

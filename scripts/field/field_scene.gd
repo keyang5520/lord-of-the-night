@@ -711,7 +711,7 @@ func _loot_name(key: String) -> String:
 			return "피"
 		"gold":
 			return "금화"
-		"wood", "stone", "iron":
+		"wood", "stone", "steel":
 			return TerritoryLogic.RESOURCE_NAMES[key]
 		"residents":
 			return "영지민"

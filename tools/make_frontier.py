@@ -26,16 +26,16 @@ ZONES = [
 SITES = [
     # 1지대 = 옛 검은 숲 (자리 · 길 그대로, 아래 띠로 옮김)
     ("castle", "성 · 입구", 0.50, 0.97, "forest_road", "", 0, "castle", 1),
-    ("path_a", "숲길 A", 0.36, 0.89, "forest_road", "beast|gather|traveler|event", 3, "", 1),
-    ("path_b", "숲길 B", 0.62, 0.89, "forest_road", "beast|gather|traveler|event", 3, "", 1),
-    ("herb_grove", "약초 숲", 0.84, 0.86, "forest_road", "gather|treasure|spring", 3, "", 1),
-    ("crossroads", "갈림길", 0.42, 0.81, "forest_road", "traveler|event|lost", 3, "", 1),
-    ("field_road", "들판 가는 길", 0.88, 0.77, "forest_road", "traveler|event|peddler", 3, "", 1),
-    ("bandit_camp", "도적 야영지", 0.64, 0.76, "bandit_camp", "bandit", 4, "", 1),
-    ("chapel", "무너진 예배당", 0.14, 0.77, "chapel", "ruin|treasure", 5, "", 1),
-    ("graveyard", "묘지 야영지", 0.34, 0.71, "graveyard", "church|event|grave", 6, "", 1),
-    ("wolf_den", "늑대 굴", 0.66, 0.65, "wolf_den", "beast|boss", 6, "", 1),
-    ("bat_tower", "버려진 망루", 0.14, 0.64, "watch_ruin", "", 6, "outpost", 1),
+    ("path_a", "숲길 A", 0.36, 0.89, "forest_road", "beast|gather|traveler|event", 1, "", 1),
+    ("path_b", "숲길 B", 0.62, 0.89, "forest_road", "beast|gather|traveler|event", 1, "", 1),
+    ("herb_grove", "약초 숲", 0.84, 0.86, "forest_road", "gather|treasure|spring", 1, "", 1),
+    ("crossroads", "갈림길", 0.42, 0.81, "forest_road", "traveler|event|lost", 1, "", 1),
+    ("field_road", "들판 가는 길", 0.88, 0.77, "forest_road", "traveler|event|peddler", 1, "", 1),
+    ("bandit_camp", "도적 야영지", 0.64, 0.76, "bandit_camp", "bandit", 2, "", 1),
+    ("chapel", "무너진 예배당", 0.14, 0.77, "chapel", "ruin|treasure", 3, "", 1),
+    ("graveyard", "묘지 야영지", 0.34, 0.71, "graveyard", "church|event|grave", 4, "", 1),
+    ("wolf_den", "늑대 굴", 0.66, 0.65, "wolf_den", "beast|boss", 4, "", 1),
+    ("bat_tower", "버려진 망루", 0.14, 0.64, "watch_ruin", "", 4, "outpost", 1),
     # 2지대: 들판 · 마을 유적 (9일부터)
     ("plains_gate", "들판 어귀", 0.84, 0.57, "plains", "beast|caravan|traveler", 9, "", 2),
     ("windmill", "부서진 풍차", 0.62, 0.52, "plains", "gather|event|wolfpack", 9, "", 2),
@@ -92,12 +92,12 @@ BOSSES = [("wolf_den", "wolf|ash_fang|wolf", 4)]
 OUTPOSTS = {
     "bat_tower": ("watchtower", "wolf|wolf|wolf", 3, 0, "gold:20"),
     "bandit_fort": ("bandit_post", "bandit_raider|bandit_archer|powder_bandit", 7, 0, "gold:60"),
-    "dwarf_barracks": ("dwarf_barracks", "dwarf_shield|dwarf_gunner", 10, 10, "iron:15"),
+    "dwarf_barracks": ("dwarf_barracks", "dwarf_shield|dwarf_gunner", 10, 10, "steel:15"),
     "border_post": ("dwarf_post", "dwarf_shield|dwarf_shield|dwarf_gunner|turret", 12, 30, "blueprint:1"),
 }
 
 TUTORIAL = """tutorial = {
-3: [{
+1: [{
 "battles": ["wolf"],
 "kind": "beast",
 "lessons": [1],
@@ -110,7 +110,7 @@ TUTORIAL = """tutorial = {
 "level": 1,
 "site": "path_b"
 }],
-4: [{
+2: [{
 "battles": ["bandit|wolf", "bandit|bandit_archer"],
 "kind": "bandit",
 "lessons": [3, 4],
@@ -124,7 +124,7 @@ TUTORIAL = """tutorial = {
 "kind": "event",
 "site": "path_a"
 }],
-5: [{
+3: [{
 "battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
 "enemy_first": [false, true],
 "kind": "ruin",

@@ -89,7 +89,7 @@ func add(amount: int, source: String = "기타") -> void:
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		crusade_day = t.day + 1
-		_say("세바스: 주인님, 교단이 움직였습니다. **내일 밤** 도착합니다. (교단의 진격 — 방어 시설을 손보시죠)")
+		_say("세바스: 아가씨, 교단이 움직였습니다. **내일 밤** 도착합니다. (교단의 진격 — 방어 시설을 손보시죠)")
 	elif not open_secret and t.day < t.rules.hunters_from_day:
 		_become_open()
 	else:
@@ -184,7 +184,7 @@ func near_castle_count() -> int:
 	return n
 
 
-## 지금 의심 단계의 소문 한 줄 (모닥불 대화, C-031). 없으면 ""
+## 지금 의심 단계의 소문 한 줄 (광장 축제 대화, C-068). 없으면 ""
 func rumor_line() -> String:
 	var lines: PackedStringArray = _rumors()
 	return lines[_terr().rng.randi_range(0, lines.size() - 1)] if not lines.is_empty() else ""
@@ -281,7 +281,7 @@ func schedule_trial(person_id: int) -> String:
 	return "세바스: 오늘 저녁 우물 앞에서 %s의 재판을 열겠습니다. 마을 사람들이 모일 겁니다." % p.name
 
 
-## 18:00 재판 (TerritoryLogic 낮 시계가 부름): −30 (수다쟁이 · 신앙심 −40, 세 번째부터 절반), 그 사람 떠남 (아이가 있으면 가족째), 공포 +10, 모두 기분 −5 (3일)
+## 18:00 재판 (TerritoryLogic 낮 시계가 부름): −30 (수다쟁이 · 신앙심 −40, 세 번째부터 절반), 그 사람 떠남 (가족이 있으면 같이), 공포 +10, 모두 기분 −5 (3일)
 func run_trial(force: bool = false) -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -300,12 +300,10 @@ func run_trial(force: bool = false) -> Array[String]:
 	var before: int = t.suspicion
 	add(-value, "마녀 재판")
 	var going: Array[Dictionary] = [p]
-	var has_kids: bool = t.book.children.any(func(c: Dictionary) -> bool: return int(c.get("mother", 0)) == int(p.id) or int(c.get("father", 0)) == int(p.id))
-	if has_kids:
-		for id: int in p.get("family", []):
-			var other: Dictionary = t.book.by_id(id)
-			if not other.is_empty():
-				going.append(other)
+	for id: int in p.get("family", []):  # 가족이 있으면 같이 떠남 (없을 수도 있음, C-062)
+		var other: Dictionary = t.book.by_id(id)
+		if not other.is_empty():
+			going.append(other)
 	for q in going:
 		t.book.remove(q)
 	t.book.add_fear_all(r.trial_fear)
@@ -402,7 +400,7 @@ func morning(lines: Array[String]) -> void:
 	# 수배 단계 경고 (80↑): 하루 한 번
 	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight and not crusade_pending():
 		hunters_warned_day = t.day
-		lines.append("세바스: 국경 너머 교회에서 주인님 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다)" % [gauge_name(), t.suspicion, stage_name()])
+		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다)" % [gauge_name(), t.suspicion, stage_name()])
 	if trial_open():
 		lines.append("세바스: 마을이 술렁입니다. 마녀 재판을 열면 의심을 크게 덜 수 있습니다. (영주 집 → 서재, 7일에 한 번)")
 	var id: String = ""
@@ -540,22 +538,18 @@ func checklist() -> Array[Dictionary]:
 				value = "%s %d / %d 이하" % [gauge_name(), t.suspicion, r.inspection_suspicion]
 			"fatigue":
 				ok = book.average_fatigue() < r.inspection_fatigue
-				value = "피로도 평균 %d / %d 미만 (아이 뺌)" % [book.average_fatigue(), r.inspection_fatigue]
+				value = "피로도 평균 %d / %d 미만" % [book.average_fatigue(), r.inspection_fatigue]
 			"satiety":
 				ok = book.average_satiety() >= r.inspection_satiety
-				value = "포만감 평균 %d / %d 이상 (아이 포함)" % [book.average_satiety(), r.inspection_satiety]
+				value = "포만감 평균 %d / %d 이상" % [book.average_satiety(), r.inspection_satiety]
 		list.append({"id": String(row.id), "text": String(row.text), "ok": ok, "value": value})
 	return list
 
 
-## 집이 있는 영지민 (어른은 자기 집, 아이는 부모 집)
+## 집이 있는 영지민
 func housed_count() -> int:
 	var book: ResidentBook = _terr().book
-	var n: int = book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
-	for c: Dictionary in book.children:
-		if book.child_home(c) != 0:
-			n += 1
-	return n
+	return book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
 
 
 ## 체크리스트를 보여 줄 때 (처음 3일, 감찰 전)

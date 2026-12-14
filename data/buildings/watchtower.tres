@@ -13,5 +13,6 @@ unlock_stage = 2
 effect_text = "교단의 진격: 웨이브마다 적 하나 큰 피해 1번 (뒷줄부터). 방어선 안 (C-057)"
 proto = true
 category = "defense"
-tooltip = PackedStringArray("교단의 진격: 웨이브마다 적 하나 최대 HP 35% (뒷줄 먼저)", "방어선(영주 집 12칸) 안에서만")
+purpose = "교단의 진격 때 적 하나를 쏨"
+tooltip = PackedStringArray("교단의 진격: 웨이브마다 적 하나 최대 HP 35% (뒷줄 먼저)", "방어선(영주 집 8칸) 안에서만")
 night_bonuses = PackedStringArray()

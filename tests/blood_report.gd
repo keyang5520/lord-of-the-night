@@ -11,7 +11,7 @@ func _init() -> void:
 	var tr: TerritoryRules = load("res://data/territory/rules.tres")
 	var events: Array[NightEventData] = []
 	var traveler: NightEventData = load("res://data/night_events/traveler.tres")
-	print("피 곡선 (밤 지도 %d밤 평균, 검은 숲 6일 이후 무작위 핀)" % NIGHTS)
+	print("피 곡선 (밤 지도 %d밤 평균, 검은 숲 4일 이후 무작위 핀)" % NIGHTS)
 	print("  단계  안전한 밤(전투 핀 전부)  교회 핀  나그네 핀 나옴  나그네 마심  영주 식사  안전한 밤 − 식사")
 	for stage in [1, 2, 3]:
 		var safe: float = 0.0

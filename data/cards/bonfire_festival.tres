@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_6nb8k")
 id = "bonfire_festival"
-display_name = "모닥불 축제"
+display_name = "광장 축제"
 when = 0
 tags = PackedStringArray("dominion")
 value = 3.0
-effect_text = "모닥불 기분 +3 더"
+effect_text = "광장 축제 기분 +3 더"
