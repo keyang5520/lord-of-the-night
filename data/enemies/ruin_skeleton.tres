@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_l4ivu"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_6yo4u"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_4o8n0"]
+
+[resource]
+script = ExtResource("3_4o8n0")
+id = "ruin_skeleton"
+display_name = "유적 해골"
+max_hp = 140
+attack = 18
+defense = 5
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_l4ivu")
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+ai = 2
+faction = "undead"
+region = "frontier"
+reward_blood = 3
+reward_gold = 2
+reward_exp = 15
+reward_items = PackedStringArray("뼈 1")

@@ -1,0 +1,589 @@
+[gd_resource type="Resource" script_class="NightMapData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_map_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "frontier"
+display_name = "밤의 땅"
+zones = Array[Dictionary]([{
+"encounters": "wolf;wolf|wolf;wolf|wolf",
+"enemy_level": 1,
+"id": "forest_road",
+"name": "숲길"
+}, {
+"encounters": "bandit|bandit_archer;bandit|bandit",
+"enemy_level": 2,
+"id": "bandit_camp",
+"name": "도적 야영지"
+}, {
+"encounters": "bandit|priest",
+"enemy_level": 3,
+"id": "chapel",
+"name": "무너진 예배당"
+}, {
+"encounters": "silver_monk|priest;silver_monk",
+"enemy_level": 4,
+"id": "graveyard",
+"name": "묘지 야영지"
+}, {
+"encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf",
+"enemy_level": 4,
+"id": "wolf_den",
+"name": "늑대 굴"
+}, {
+"encounters": "wolf|wolf;wolf|wolf|wolf",
+"enemy_level": 3,
+"id": "watch_ruin",
+"name": "버려진 망루"
+}, {
+"encounters": "wolf|wolf|wolf;bandit_raider|bandit_archer|bandit",
+"enemy_level": 5,
+"id": "plains",
+"name": "들판"
+}, {
+"encounters": "ruin_skeleton|ruin_skeleton;ruin_skeleton|ruin_golem;bandit|priest|bandit",
+"enemy_level": 6,
+"id": "ruins",
+"name": "마을 유적"
+}, {
+"encounters": "ruin_skeleton|ruin_skeleton|ruin_skeleton;ruin_golem|ruin_skeleton",
+"enemy_level": 7,
+"id": "crypt",
+"name": "지하 묘소"
+}, {
+"encounters": "bandit_raider|powder_bandit|bandit;bandit|bandit_archer|powder_bandit",
+"enemy_level": 7,
+"id": "bandit_fort",
+"name": "도적 초소"
+}, {
+"encounters": "were_scout|wolf;were_scout|wolf|wolf",
+"enemy_level": 8,
+"id": "wild_edge",
+"name": "늑대인간 숲 가장자리"
+}, {
+"encounters": "dwarf_shield|dwarf_gunner;turret|dwarf_shield",
+"enemy_level": 9,
+"id": "mine",
+"name": "광산"
+}, {
+"encounters": "dwarf_shield|dwarf_gunner;dwarf_shield|dwarf_shield|dwarf_gunner",
+"enemy_level": 10,
+"id": "dwarf_border",
+"name": "드워프 국경"
+}, {
+"encounters": "dwarf_shield|dwarf_shield|dwarf_gunner|turret",
+"enemy_level": 12,
+"id": "dwarf_keep",
+"name": "국경 요새"
+}])
+sites = Array[Dictionary]([{
+"id": "castle",
+"name": "성 · 입구",
+"pins": "",
+"pos": Vector2(0.50, 0.97),
+"role": "castle",
+"tier": 1,
+"unlock_day": 0,
+"zone": "forest_road"
+}, {
+"id": "path_a",
+"name": "숲길 A",
+"pins": "beast|gather|traveler|event",
+"pos": Vector2(0.36, 0.89),
+"role": "",
+"tier": 1,
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "path_b",
+"name": "숲길 B",
+"pins": "beast|gather|traveler|event",
+"pos": Vector2(0.62, 0.89),
+"role": "",
+"tier": 1,
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "herb_grove",
+"name": "약초 숲",
+"pins": "gather|treasure|spring",
+"pos": Vector2(0.84, 0.86),
+"role": "",
+"tier": 1,
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "crossroads",
+"name": "갈림길",
+"pins": "traveler|event|lost",
+"pos": Vector2(0.42, 0.81),
+"role": "",
+"tier": 1,
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "field_road",
+"name": "들판 가는 길",
+"pins": "traveler|event|peddler",
+"pos": Vector2(0.88, 0.77),
+"role": "",
+"tier": 1,
+"unlock_day": 3,
+"zone": "forest_road"
+}, {
+"id": "bandit_camp",
+"name": "도적 야영지",
+"pins": "bandit",
+"pos": Vector2(0.64, 0.76),
+"role": "",
+"tier": 1,
+"unlock_day": 4,
+"zone": "bandit_camp"
+}, {
+"id": "chapel",
+"name": "무너진 예배당",
+"pins": "ruin|treasure",
+"pos": Vector2(0.14, 0.77),
+"role": "",
+"tier": 1,
+"unlock_day": 5,
+"zone": "chapel"
+}, {
+"id": "graveyard",
+"name": "묘지 야영지",
+"pins": "church|event|grave",
+"pos": Vector2(0.34, 0.71),
+"role": "",
+"tier": 1,
+"unlock_day": 6,
+"zone": "graveyard"
+}, {
+"id": "wolf_den",
+"name": "늑대 굴",
+"pins": "beast|boss",
+"pos": Vector2(0.66, 0.65),
+"role": "",
+"tier": 1,
+"unlock_day": 6,
+"zone": "wolf_den"
+}, {
+"id": "bat_tower",
+"name": "버려진 망루",
+"pins": "",
+"pos": Vector2(0.14, 0.64),
+"role": "outpost",
+"tier": 1,
+"unlock_day": 6,
+"zone": "watch_ruin",
+"outpost": {"kind": "watchtower", "guard": "wolf|wolf|wolf", "level": 3, "rage": 0, "reward": "gold:20"}
+}, {
+"id": "plains_gate",
+"name": "들판 어귀",
+"pins": "beast|caravan|traveler",
+"pos": Vector2(0.84, 0.57),
+"role": "",
+"tier": 2,
+"unlock_day": 9,
+"zone": "plains"
+}, {
+"id": "windmill",
+"name": "부서진 풍차",
+"pins": "gather|event|wolfpack",
+"pos": Vector2(0.62, 0.52),
+"role": "",
+"tier": 2,
+"unlock_day": 9,
+"zone": "plains"
+}, {
+"id": "old_village",
+"name": "마을 유적",
+"pins": "ruin|treasure|convoy",
+"pos": Vector2(0.40, 0.53),
+"role": "",
+"tier": 2,
+"unlock_day": 9,
+"zone": "ruins"
+}, {
+"id": "moon_altar",
+"name": "달빛 제단",
+"pins": "altar|event",
+"pos": Vector2(0.22, 0.52),
+"role": "",
+"tier": 2,
+"unlock_day": 9,
+"zone": "plains"
+}, {
+"id": "crypt",
+"name": "지하 묘소",
+"pins": "ruin|grave",
+"pos": Vector2(0.12, 0.43),
+"role": "",
+"tier": 2,
+"unlock_day": 10,
+"zone": "crypt"
+}, {
+"id": "blood_spring",
+"name": "피의 샘",
+"pins": "spring|event",
+"pos": Vector2(0.50, 0.44),
+"role": "",
+"tier": 2,
+"unlock_day": 9,
+"zone": "plains"
+}, {
+"id": "bandit_fort",
+"name": "도적 초소",
+"pins": "",
+"pos": Vector2(0.74, 0.43),
+"role": "outpost",
+"tier": 2,
+"unlock_day": 10,
+"zone": "bandit_fort",
+"outpost": {"kind": "bandit_post", "guard": "bandit_raider|bandit_archer|powder_bandit", "level": 7, "rage": 0, "reward": "gold:60"}
+}, {
+"id": "wild_edge",
+"name": "늑대인간 숲 가장자리",
+"pins": "beast|trap",
+"pos": Vector2(0.94, 0.44),
+"role": "",
+"tier": 2,
+"unlock_day": 11,
+"zone": "wild_edge"
+}, {
+"id": "plains_cross",
+"name": "들판 갈림길",
+"pins": "traveler|event|wanted",
+"pos": Vector2(0.34, 0.38),
+"role": "",
+"tier": 2,
+"unlock_day": 10,
+"zone": "plains"
+}, {
+"id": "mine_gate",
+"name": "광산 입구",
+"pins": "gather|beast|wanted",
+"pos": Vector2(0.22, 0.30),
+"role": "",
+"tier": 3,
+"unlock_day": 16,
+"zone": "mine"
+}, {
+"id": "deep_mine",
+"name": "깊은 갱도",
+"pins": "ruin|treasure",
+"pos": Vector2(0.10, 0.20),
+"role": "",
+"tier": 3,
+"unlock_day": 16,
+"zone": "mine"
+}, {
+"id": "dwarf_barracks",
+"name": "드워프 초병 막사",
+"pins": "",
+"pos": Vector2(0.42, 0.28),
+"role": "outpost",
+"tier": 3,
+"unlock_day": 16,
+"zone": "dwarf_border",
+"outpost": {"kind": "dwarf_barracks", "guard": "dwarf_shield|dwarf_gunner", "level": 10, "rage": 10, "reward": "iron:15"}
+}, {
+"id": "scout_ridge",
+"name": "국경 능선",
+"pins": "scout",
+"pos": Vector2(0.58, 0.31),
+"role": "",
+"tier": 3,
+"unlock_day": 16,
+"zone": "dwarf_border"
+}, {
+"id": "dwarf_depot",
+"name": "보급 창고",
+"pins": "depot",
+"pos": Vector2(0.72, 0.24),
+"role": "",
+"tier": 3,
+"unlock_day": 16,
+"zone": "dwarf_border"
+}, {
+"id": "dwarf_village",
+"name": "드워프 마을",
+"pins": "abduct",
+"pos": Vector2(0.88, 0.17),
+"role": "",
+"tier": 3,
+"unlock_day": 17,
+"zone": "dwarf_border"
+}, {
+"id": "dwarf_workshop",
+"name": "드워프 공방",
+"pins": "workshop",
+"pos": Vector2(0.56, 0.15),
+"role": "",
+"tier": 3,
+"unlock_day": 18,
+"zone": "dwarf_border"
+}, {
+"id": "border_post",
+"name": "드워프 국경 초소",
+"pins": "",
+"pos": Vector2(0.34, 0.12),
+"role": "outpost",
+"tier": 3,
+"unlock_day": 18,
+"zone": "dwarf_keep",
+"outpost": {"kind": "dwarf_post", "guard": "dwarf_shield|dwarf_shield|dwarf_gunner|turret", "level": 12, "rage": 30, "reward": "blueprint:1"}
+}, {
+"id": "border_keep",
+"name": "국경 사령관 요새",
+"pins": "boss",
+"pos": Vector2(0.50, 0.04),
+"role": "",
+"tier": 3,
+"unlock_day": 19,
+"zone": "dwarf_keep"
+}])
+roads = Array[Dictionary]([{
+"a": "castle",
+"b": "path_a",
+"minutes": 30
+}, {
+"a": "castle",
+"b": "path_b",
+"minutes": 30
+}, {
+"a": "path_a",
+"b": "path_b",
+"minutes": 30
+}, {
+"a": "path_a",
+"b": "crossroads",
+"minutes": 30
+}, {
+"a": "path_b",
+"b": "herb_grove",
+"minutes": 30
+}, {
+"a": "path_b",
+"b": "wolf_den",
+"block": "volk",
+"minutes": 60
+}, {
+"a": "crossroads",
+"b": "bandit_camp",
+"minutes": 60
+}, {
+"a": "crossroads",
+"b": "chapel",
+"minutes": 90
+}, {
+"a": "crossroads",
+"b": "field_road",
+"minutes": 60
+}, {
+"a": "bandit_camp",
+"b": "graveyard",
+"minutes": 60
+}, {
+"a": "chapel",
+"b": "graveyard",
+"minutes": 60
+}, {
+"a": "chapel",
+"b": "bat_tower",
+"minutes": 120
+}, {
+"a": "graveyard",
+"b": "wolf_den",
+"minutes": 90
+}, {
+"a": "wolf_den",
+"b": "bat_tower",
+"minutes": 60
+}, {
+"a": "castle",
+"b": "chapel",
+"bat": true,
+"minutes": 120
+}, {
+"a": "herb_grove",
+"b": "wolf_den",
+"bat": true,
+"minutes": 90
+}, {
+"a": "field_road",
+"b": "plains_gate",
+"minutes": 60
+}, {
+"a": "bat_tower",
+"b": "moon_altar",
+"minutes": 60
+}, {
+"a": "wolf_den",
+"b": "windmill",
+"minutes": 60
+}, {
+"a": "plains_gate",
+"b": "windmill",
+"minutes": 60
+}, {
+"a": "plains_gate",
+"b": "wild_edge",
+"minutes": 60
+}, {
+"a": "plains_gate",
+"b": "bandit_fort",
+"minutes": 60
+}, {
+"a": "windmill",
+"b": "blood_spring",
+"minutes": 60
+}, {
+"a": "windmill",
+"b": "old_village",
+"minutes": 60
+}, {
+"a": "old_village",
+"b": "moon_altar",
+"minutes": 60
+}, {
+"a": "old_village",
+"b": "blood_spring",
+"minutes": 30
+}, {
+"a": "moon_altar",
+"b": "crypt",
+"minutes": 60
+}, {
+"a": "blood_spring",
+"b": "plains_cross",
+"minutes": 60
+}, {
+"a": "crypt",
+"b": "plains_cross",
+"minutes": 60
+}, {
+"a": "bandit_fort",
+"b": "blood_spring",
+"minutes": 60
+}, {
+"a": "wild_edge",
+"b": "bandit_fort",
+"minutes": 60
+}, {
+"a": "bandit_fort",
+"b": "windmill",
+"bat": true,
+"minutes": 30
+}, {
+"a": "plains_cross",
+"b": "mine_gate",
+"minutes": 60
+}, {
+"a": "plains_cross",
+"b": "dwarf_barracks",
+"minutes": 60
+}, {
+"a": "bandit_fort",
+"b": "scout_ridge",
+"minutes": 90
+}, {
+"a": "mine_gate",
+"b": "deep_mine",
+"minutes": 60
+}, {
+"a": "mine_gate",
+"b": "dwarf_barracks",
+"minutes": 60
+}, {
+"a": "dwarf_barracks",
+"b": "scout_ridge",
+"minutes": 30
+}, {
+"a": "scout_ridge",
+"b": "dwarf_depot",
+"minutes": 60
+}, {
+"a": "dwarf_depot",
+"b": "dwarf_village",
+"minutes": 60
+}, {
+"a": "scout_ridge",
+"b": "dwarf_workshop",
+"minutes": 60
+}, {
+"a": "dwarf_barracks",
+"b": "border_post",
+"minutes": 60
+}, {
+"a": "dwarf_workshop",
+"b": "border_post",
+"minutes": 60
+}, {
+"a": "dwarf_workshop",
+"b": "border_keep",
+"minutes": 60
+}, {
+"a": "border_post",
+"b": "border_keep",
+"minutes": 60
+}, {
+"a": "deep_mine",
+"b": "border_post",
+"block": "volk",
+"minutes": 90
+}, {
+"a": "dwarf_village",
+"b": "dwarf_workshop",
+"bat": true,
+"minutes": 60
+}])
+bosses = Array[Dictionary]([{
+"group": "wolf|ash_fang|wolf",
+"level": 4,
+"site": "wolf_den"
+}])
+tutorial = {
+3: [{
+"battles": ["wolf"],
+"kind": "beast",
+"lessons": [1],
+"level": 1,
+"site": "path_a"
+}, {
+"battles": ["wolf|wolf"],
+"kind": "beast",
+"lessons": [2],
+"level": 1,
+"site": "path_b"
+}],
+4: [{
+"battles": ["bandit|wolf", "bandit|bandit_archer"],
+"kind": "bandit",
+"lessons": [3, 4],
+"level": 1,
+"site": "bandit_camp"
+}, {
+"kind": "gather",
+"site": "herb_grove"
+}, {
+"event": "lost_person",
+"kind": "event",
+"site": "path_a"
+}],
+5: [{
+"battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
+"enemy_first": [false, true],
+"kind": "ruin",
+"lessons": [5, 6],
+"level": 1,
+"site": "chapel"
+}, {
+"kind": "traveler",
+"site": "path_b"
+}, {
+"fog": true,
+"kind": "treasure",
+"site": "herb_grove"
+}]
+}

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_n3s8h"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_x0x0x"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_uak1x"]
+[ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="4_f4ivm"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="5_0lcjj"]
+
+[resource]
+script = ExtResource("3_uak1x")
+id = "gold_tooth_varg"
+display_name = "금니 바르그"
+max_hp = 1500
+attack = 30
+defense = 6
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_n3s8h")
+skills = Array[ExtResource("2_x0x0x")]([ExtResource("4_f4ivm"), ExtResource("5_0lcjj")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+ai = 2
+tier = 2
+faction = "bandit"
+region = "frontier"
+reward_blood = 50
+reward_gold = 60
+reward_exp = 100
+reward_items = PackedStringArray()

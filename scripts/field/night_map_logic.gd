@@ -9,8 +9,9 @@ extends RefCounted
 ##   pin_options() → act(id) — 도착한 핀에서 할 일 (싸운다 · 쓸어버리기 · 선택지 · 채집 …)
 ##   battle_requested 신호 → 전투 화면 → add_battle_loot(전투) · resolve_battle(결과)
 ##   use_bat() · use_dark() · use_scent() — 영주 지도 능력 (field-play.md 7장)
-##   go_home() — 성까지 가장 빠른 길 (박쥐 탑에 있고 켜져 있으면 순간 이동)
-## 시계는 행동할 때만 흐른다 (field.md 1장): 이동 · 전투 · 이벤트 · 채집 · 쓸어버리기 · 피 냄새 · 박쥐 탑.
+##   go_home() — 출전 위치(성 또는 장악한 초소)까지 가장 빠른 길. 초소면 거기서 성으로 순간 이동 (+30분)
+## 시계는 행동할 때만 흐른다 (field.md 1장): 이동 · 전투 · 이벤트 · 채집 · 쓸어버리기 · 피 냄새.
+## C-053: 지도는 한 장 (1 · 2 · 3지대). 가 본 자리 옆까지만 보이고 (flags "seen:<자리>"), 해 뜨기 전 돌아올 수 없는 자리는 🌅 못 감.
 
 signal message(text: String)
 signal changed
@@ -19,13 +20,41 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege"]
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
-	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스"}
+	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스",
+	"outpost": "초소", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
+	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
+	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소"}
+## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
+const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt",
+	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite",
+	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
+	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest",
+	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "boss": "boss"}
+const GROUP_ICONS: Dictionary = {"hunt": "⚔", "elite": "☠", "people": "👤", "rest": "✦", "mystery": "?", "boss": "♛"}
+const GROUP_NAMES: Dictionary = {"hunt": "사냥", "elite": "강적", "people": "사람", "rest": "쉼터", "mystery": "수수께끼", "boss": "보스 (보름)"}
+## 드워프 핀 (분노가 오름, C-053 ⑤)
+const DWARF_KINDS: Array[String] = ["scout", "depot", "abduct", "workshop"]
+## 현상수배 정예 6 (C-053 ⑦, 지대마다 2). 이름은 임시 (writer 몫). 한 번 잡으면 끝 (flags "wanted:<id>")
+const WANTED: Array[Dictionary] = [
+	{"id": "one_eye", "name": "(임시) 외눈 그르렁", "tier": 1, "group": "wolf|sigil_wolf|wolf", "level": 4, "gold": 60},
+	{"id": "red_ledger", "name": "(임시) 붉은 장부", "tier": 1, "group": "bandit|bandit_accountant|bandit_archer", "level": 4, "gold": 80},
+	{"id": "bone_abbot", "name": "(임시) 뼈 수도원장", "tier": 2, "group": "ruin_skeleton|ruin_golem|ruin_skeleton", "level": 8, "gold": 120},
+	{"id": "black_powder", "name": "(임시) 검은 화약", "tier": 2, "group": "bandit_raider|powder_bandit|powder_bandit", "level": 8, "gold": 120},
+	{"id": "iron_howl", "name": "(임시) 쇠울음", "tier": 3, "group": "were_scout|were_scout|wolf", "level": 11, "gold": 180},
+	{"id": "rust_beard", "name": "(임시) 녹슨 수염", "tier": 3, "group": "dwarf_shield|dwarf_gunner|turret", "level": 12, "gold": 200},
+]
+## 특별 핀 (C-053 ④): 밤마다 1~2개, 자리 목록에 그 종류가 있어야
+const SPECIAL_KINDS: Array[String] = ["spring", "peddler", "lost", "grave", "trap", "caravan", "convoy", "wolfpack", "wanted", "altar"]
 ## 지도 능력이 있는 동료 (field-play.md 7장): 볼크(대장장이) 길 뚫기 · 리라(사냥꾼) 멀리 보기 · 마르타(요리사) 자물쇠 따기
 const VOLK: String = "blacksmith"
 const LIRA: String = "hunter"
 const MARTHA: String = "cook"
+## C-053 동료 지도 능력: 핀치 뇌물 · 루 늑대 길 · 오스릭 야영
+const FINCH: String = "tax_officer"
+const LU: String = "wolf_child"
+const OSRIC: String = "alchemist"
 const EVENT_DIR: String = "res://data/night_events/"
 
 var map: NightMapData
@@ -44,11 +73,27 @@ var minutes: int = 0
 var night_length: int = 12 * 60
 ## 영주가 있는 자리
 var site: String = "castle"
+## 출전 위치 (C-053): 성 또는 장악한 초소. 돌아올 곳도 여기 (초소면 거기서 성으로 순간 이동 +outpost_home_minutes)
+var home_site: String = "castle"
+## 영지 피 (밤 시작 때 RunState가 넣음) · 이 밤 지도 능력에 쓴 영지 피 (귀환 때 RunState가 뺌, C-053)
+var blood_pool: int = 0
+var blood_spent: int = 0
+## 드워프의 분노 (RunState가 넣음) · 이 밤에 더한 분노 · 드워프 핀을 건드렸나 (C-053 ⑥)
+var dwarf_rage: int = 0
+var rage_gain: int = 0
+## 이 밤 파티 HP 회복 % (피의 샘 · 오스릭 야영, 런이 적용하고 0으로)
+var party_heal_pct: int = 0
+var camp_used: bool = false
+## 설계도 · 드워프 영지민 등 밤의 특별 전리품 (RunState가 영지로)
+var specials: Array[Dictionary] = []
+## 오늘 밤 보복으로 포위된 초소 (RunState가 넣음, C-053 ⑥). 막으면 분노 −30
+var siege_site: String = ""
+var siege_result: String = ""
 ## 자리 id → 핀 {kind, fog, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, choices_done}
 var pins: Dictionary = {}
 ## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·blood·residents·exp) → 수
 var loot: Dictionary = {}
-## 1막 동안 남는 상태 (런이 넘겨줌): "tower:<자리>" 박쥐 탑을 켬
+## 1막 동안 남는 상태 (런이 넘겨줌): "seen:<자리>" 가 본 자리 (안개) · "outpost:<자리>" 장악한 초소 · "looted:<자리>" 털린 장소 (C-053)
 var flags: Dictionary = {}
 var party_ids: Array[String] = []
 var party_level: float = 1.0
@@ -117,6 +162,7 @@ func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_mo
 	var dawn: int = (rules.night_start + rules.night_length) % (24 * 60)
 	night_length = posmod(dawn - start_clock, 24 * 60)
 	site = map.site_by_role("castle").get("id", "castle")
+	home_site = site
 	bat_left = rules.bat_uses
 	dark_left = rules.dark_uses
 	scent_left = rules.scent_uses
@@ -141,6 +187,59 @@ func is_waiting_battle() -> bool:
 func site_open(site_id: String) -> bool:
 	var s: Dictionary = map.site(site_id)
 	return not s.is_empty() and int(s.get("unlock_day", 0)) <= day
+
+
+## 지대 1 · 2 · 3 (C-053)
+func site_tier(site_id: String) -> int:
+	return int(map.site(site_id).get("tier", 1))
+
+
+## 가 본 자리 (성 · 출전 위치는 늘)
+func site_seen(site_id: String) -> bool:
+	return site_id == _castle() or site_id == home_site or flags.has("seen:" + site_id)
+
+
+## 지도에 보이나 (C-053 안개): 열린 자리 중 가 본 자리와 그 길 이웃 (박쥐 점선 지름길 이웃 포함)
+func site_visible(site_id: String) -> bool:
+	if not site_open(site_id):
+		return false
+	if site_seen(site_id):
+		return true
+	for road in map.roads:
+		var other: String = road.b if road.a == site_id else (road.a if road.b == site_id else "")
+		if other != "" and site_seen(other):
+			return true
+	return false
+
+
+## 그 자리에서 돌아올 곳까지 (초소면 + 성으로 순간 이동)
+func home_from(at: String) -> int:
+	var walk: int = int(route(at, home_site, false).minutes)
+	if walk < 0:
+		return -1
+	return walk + (rules.outpost_home_minutes if home_site != _castle() else 0)
+
+
+## 해 뜨기 전 돌아올 수 있나 (C-053 범위 원): 지금 + 가는 시간 + 거기서 돌아오는 시간 ≤ 밤 길이
+func reachable(to: String) -> bool:
+	if to == home_site:
+		return true
+	var go: int = travel_minutes(to)
+	var back: int = home_from(to)
+	return go >= 0 and back >= 0 and minutes + go + back <= night_length
+
+
+## 못 가는 이유 ("" = 감)
+func move_block_reason(to: String) -> String:
+	if not site_open(to):
+		return "아직 안 열린 곳 (%d일부터)" % int(map.site(to).get("unlock_day", 0))
+	if not site_visible(to):
+		return "안개 너머 — 가 본 자리 옆까지만 보임"
+	if travel_minutes(to) < 0:
+		return "길이 막혀 있다"
+	if not reachable(to):
+		return "🌅 오늘 밤엔 너무 멀다"
+	return ""
 
 
 func in_party(unit_id: String) -> bool:
@@ -207,15 +306,12 @@ func travel_minutes(to: String) -> int:
 
 
 func can_move(to: String) -> bool:
-	return not returned and not is_waiting_battle() and to != site and site_open(to) and travel_minutes(to) >= 0
+	return not returned and not is_waiting_battle() and to != site and move_block_reason(to) == ""
 
 
-## 성까지 가장 빠른 시간: 걸어서 / 켜 둔 박쥐 탑에 서 있으면 순간 이동 (field-play.md 3장 「성까지 n시간」)
+## 돌아갈 곳까지 가장 빠른 시간 (field-play.md 3장 「성까지 n시간」, 초소 출전이면 초소 + 순간 이동)
 func home_minutes() -> int:
-	if _at_active_tower():
-		return rules.tower_minutes
-	var walk: int = int(route(site, _castle(), false).minutes)
-	return walk
+	return home_from(site)
 
 
 ## 지금 바로 성으로 가면 06:00을 넘기나 (화면의 「성까지」가 빨강)
@@ -263,6 +359,8 @@ func danger(pin: Dictionary) -> int:
 			break
 	if skulls == 0 and not can_sweep(pin):
 		skulls = 1
+	if in_party(LU) and pin.kind in ["beast", "wolfpack"] and skulls > 1:  # 루 늑대 길: 늑대 위험 −1 (C-053)
+		skulls -= 1
 	return skulls
 
 
@@ -313,15 +411,21 @@ func pin_tooltip(site_id: String) -> String:
 			if is_battle_pin(pin) and danger(pin) == 0:
 				lines.append("약한 무리 — 쓸어버리기 가능")
 			lines.append("보상: " + _reward_hint(pin))
+			if rage_of(pin) > 0:  # 드워프 핀 (C-053 ⑥): 분노 미리 알림
+				lines.append("드워프의 분노 %d → %d (60을 넘으면 장악한 초소에 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)])
 			if is_battle_pin(pin) and in_party(LIRA):
 				lines.append("적 (리라의 멀리 보기): " + _group_text(pin_enemies(pin)) + (" 외 %d번 더" % (pin.battles.size() - int(pin.index) - 1) if pin.battles.size() - int(pin.index) > 1 else ""))
-	elif String(s.get("role", "")) == "tower":
-		lines.append("박쥐 탑 — " + ("켜져 있음: 성으로 순간 이동 (+%d분)" % rules.tower_minutes if flags.has("tower:" + site_id) else "도착하면 켜짐"))
+	elif String(s.get("role", "")) == "outpost":
+		lines.append("장악한 초소 — 해 질 녘에 출전 위치로 고를 수 있음" if outpost_taken(site_id) else "초소")
 	elif String(s.get("role", "")) == "castle":
 		lines.append("성 — 도착하면 귀환")
 	if site_id != site:
 		var m: int = travel_minutes(site_id)
 		lines.append("이동 %s%s" % [duration_text(m) if m >= 0 else "길 없음", " (박쥐)" if bat_next and m >= 0 else ""])
+		var why: String = move_block_reason(site_id)
+		if why != "":
+			lines.append(why)
+	lines.append("%d지대" % site_tier(site_id))
 	return "\n".join(lines)
 
 
@@ -385,6 +489,10 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		if at != "":
 			pins[at] = _make_pin(kind, at, events)
 	_church_watch()
+	if siege_site != "" and site_open(siege_site):  # 보복: 포위된 초소 (C-053 ⑥)
+		pins[siege_site] = _make_pin("siege", siege_site, events)
+	_place_specials(events)
+	_place_frontier(events)
 	_place_fog()
 	_mark_recruits()
 
@@ -414,7 +522,145 @@ func _make_pin(kind: String, at: String, events: Array[NightEventData]) -> Dicti
 			pin.event = "traveler"
 		"event":
 			pin.event = _pick_event(events)
+		"lost":
+			pin.event = "lost_person"
+		"grave":
+			pin.event = "grave_robber"
+		"trap":
+			pin.event = "hunter_trap"
+		"wolfpack":  # 늑대 무리 이동: 늑대 넷 (지대 레벨 +1)
+			pin.battles = ["wolf|wolf|wolf|wolf"]
+			pin.level = int(pin.level) + 1
+		"caravan":  # 상단 행렬: 호위 1번 → 짐 (금화 · 재료 많이)
+			pin.battles = ["bandit|bandit_archer|bandit" if site_tier(at) < 3 else "dwarf_shield|dwarf_gunner"]
+		"convoy":  # 포로 호송대: 경비 1번 → 구하면 영지민 / 마시면 피
+			pin.battles = ["silver_monk|priest|vigilante"]
+		"wanted":
+			var w: Dictionary = _next_wanted()
+			pin.battles = [String(w.get("group", "wolf|sigil_wolf"))]
+			pin.level = int(w.get("level", pin.level))
+			pin.wanted = String(w.get("id", ""))
+			pin.wanted_name = String(w.get("name", ""))
+			pin.gold = int(w.get("gold", 50))
+		"outpost":
+			var o: Dictionary = map.site(at).get("outpost", {})
+			pin.battles = [String(o.get("guard", "wolf|wolf"))]
+			pin.level = int(o.get("level", pin.level))
+			pin.outpost = String(o.get("kind", ""))
+		"depot":  # 보급 창고: 전투 1 → 더 털기 1
+			pin.battles = [table[0] if not table.is_empty() else "dwarf_shield|dwarf_gunner", table[-1] if not table.is_empty() else "dwarf_shield|dwarf_shield"]
+		"workshop":  # 공방 습격: 연속 전투 2 (정예)
+			pin.battles = ["dwarf_shield|dwarf_shield|dwarf_gunner", "dwarf_shield|turret|dwarf_gunner"]
+			pin.level = int(pin.level) + 1
+		"siege":  # 포위된 초소 (보복): 2웨이브
+			pin.battles = ["dwarf_shield|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_shield|turret"]
+			pin.level = int(pin.level) + 1
 	return pin
+
+
+## 특별 핀 1~2개 (C-053 ④): 피의 샘 · 떠돌이 행상 · 길 잃은 사람 · 도굴꾼 · 함정 숲길 · 상단 행렬 · 포로 호송대 · 늑대 무리 · 현상수배 · 달빛 제단 (보름)
+func _place_specials(events: Array[NightEventData]) -> void:
+	var options: Array[String] = []
+	for kind in SPECIAL_KINDS:
+		if kind == "altar" and moon != "full":
+			continue
+		if kind == "wanted" and _next_wanted().is_empty():
+			continue
+		if _pick_site(kind, true) != "":
+			options.append(kind)
+	_shuffle(options)
+	for kind in options.slice(0, rng.randi_range(rules.special_min, rules.special_max)):
+		var at: String = _pick_site(kind)
+		if at != "":
+			pins[at] = _make_pin(kind, at, events)
+
+
+## 초소 · 드워프 핀 (C-053 ⑤): 장악 안 한 열린 초소엔 늘 지키는 무리, 드워프 장소는 다시 열리는 날이면
+func _place_frontier(events: Array[NightEventData]) -> void:
+	for s in map.sites:
+		var at: String = String(s.id)
+		if pins.has(at) or not site_open(at):
+			continue
+		if String(s.get("role", "")) == "outpost" and not outpost_taken(at):
+			pins[at] = _make_pin("outpost", at, events)
+			continue
+		for kind in DWARF_KINDS:
+			if map.pin_kinds(at).has(kind) and dwarf_site_ready(at, kind):
+				pins[at] = _make_pin(kind, at, events)
+				break
+
+
+## 드워프 장소를 다시 털 수 있나 (정찰 밤마다 · 보급 창고 3일마다 · 마을 · 공방은 장소마다 한 번)
+func dwarf_site_ready(at: String, kind: String) -> bool:
+	var last: int = int(flags.get("looted:" + at, -100))
+	match kind:
+		"scout":
+			return true
+		"depot":
+			return day - last >= rules.depot_every
+		_:
+			return last < 0
+
+
+## 아직 안 잡은 현상수배 정예 중 지금 열린 지대의 첫 번째
+func _next_wanted() -> Dictionary:
+	for w: Dictionary in WANTED:
+		if flags.has("wanted:" + String(w.id)):
+			continue
+		var tier_open: bool = map.sites.any(func(s: Dictionary) -> bool: return int(s.get("tier", 1)) == int(w.tier) and site_open(String(s.id)) and map.pin_kinds(String(s.id)).has("wanted"))
+		if tier_open:
+			return w
+	return {}
+
+
+## 이 핀을 건드리면 오를 드워프의 분노 (C-053 ⑥ 미리 알림)
+func rage_of(pin: Dictionary) -> int:
+	match String(pin.get("kind", "")):
+		"scout":
+			return rules.rage_scout
+		"depot":
+			return rules.rage_depot
+		"abduct":
+			return rules.rage_abduct
+		"workshop":
+			return rules.rage_workshop
+		"outpost":
+			return int(map.site(_pin_site(pin)).get("outpost", {}).get("rage", 0))
+	return 0
+
+
+func _add_rage(amount: int, why: String) -> void:
+	if amount <= 0:
+		return
+	rage_gain += amount
+	var now: int = dwarf_rage + rage_gain
+	message.emit("드워프의 분노 +%d (%d)%s — %s" % [amount, now, " · 60을 넘으면 장악한 초소에 보복" if now >= rules.rage_retaliate else "", why])
+
+
+## 상단 행렬 (C-053 ④): 영주가 움직일 때마다 길 하나만큼 옮겨 감 (앞질러 가서 기다리면 기습)
+func _move_caravans() -> void:
+	for at: String in pins.keys():
+		var pin: Dictionary = pins[at]
+		if pin.kind != "caravan" or pin.done or int(pin.index) > 0 or at == site:
+			continue
+		var nexts: Array[String] = []
+		for road in map.roads:
+			if bool(road.get("bat", false)):
+				continue
+			var other: String = road.b if road.a == at else (road.a if road.b == at else "")
+			if other != "" and other != site and not pins.has(other) and site_open(other) and String(map.site(other).get("role", "")) == "":
+				nexts.append(other)
+		if nexts.is_empty():
+			continue
+		var to: String = nexts[rng.randi_range(0, nexts.size() - 1)]
+		pins.erase(at)
+		pin.site = to
+		pin.ahead = false
+		pins[to] = pin
+		if travel_minutes(to) >= 0 and site != to:
+			for road in map.roads:  # 영주가 있는 자리 바로 옆으로 오면 「앞질렀다」 → 기다리면 기습
+				if (road.a == site and road.b == to) or (road.b == site and road.a == to):
+					pin.ahead = true
 
 
 ## 전투 핀 종류 하나: 그 종류를 놓을 빈 자리가 있고 같은 종류가 최대 수 미만인 것 중에서
@@ -563,45 +809,68 @@ func move_to(to: String) -> String:
 	if bat:
 		bat_next = false
 		bat_left -= 1
-		lord_hp_cost_pct += rules.dark_walk_hp_pct
 	site = to
 	_spend(m)
+	if not flags.has("seen:" + to):
+		flags["seen:" + to] = true
+		revealed += 1
 	var text: String = "%s → %s (%s)" % ["박쥐로 날아" if bat else "이동", String(map.site(to).name), duration_text(m)]
 	_reveal_near(to)
-	var role: String = String(map.site(to).get("role", ""))
-	if role == "castle":
-		returned = true
-		text = "성으로 돌아왔다." + (" (새벽 손실 %d%%)" % roundi(rules.dawn_loss_ratio * 100) if is_dawn() else "")
-	elif role == "tower" and not flags.has("tower:" + to):
-		flags["tower:" + to] = true
-		text += " — 박쥐 탑이 깨어났다. 이제 여기서 성으로 순간 이동할 수 있다."
+	_move_caravans()
+	if to == home_site:
+		_arrive_home()
+		text = ("성으로 돌아왔다." if home_site == _castle() else "초소로 돌아와 성으로 순간 이동했다. (+%d분)" % rules.outpost_home_minutes) + (" (새벽 손실 %d%%)" % roundi(rules.dawn_loss_ratio * 100) if is_dawn() else "")
 	message.emit(text)
 	changed.emit()
 	return text
 
 
-## [귀환]: 켜 둔 박쥐 탑이면 순간 이동, 아니면 성까지 가장 빠른 길로
+## 돌아갈 곳에 도착: 초소면 성으로 순간 이동 (+30분), 밤 끝
+func _arrive_home() -> void:
+	if home_site != _castle():
+		_spend(rules.outpost_home_minutes)
+		site = _castle()
+	returned = true
+
+
+## [귀환]: 돌아갈 곳(성 · 출전한 초소)까지 가장 빠른 길로
 func go_home() -> String:
 	if returned or is_waiting_battle():
 		return ""
-	if _at_active_tower():
-		_spend(rules.tower_minutes)
-		site = _castle()
-		returned = true
-		var text: String = "박쥐 떼가 되어 성으로 날아왔다. (+%d분)" % rules.tower_minutes
+	bat_next = false
+	if site == home_site:  # 출전 위치에 서 있으면 바로
+		_arrive_home()
+		var text: String = "돌아왔다."
 		message.emit(text)
 		changed.emit()
 		return text
-	bat_next = false
-	return move_to(_castle())
-
-
-func _at_active_tower() -> bool:
-	return String(map.site(site).get("role", "")) == "tower" and flags.has("tower:" + site)
+	return move_to(home_site)
 
 
 func _castle() -> String:
 	return map.site_by_role("castle").get("id", "castle")
+
+
+## 이 초소를 장악했나 (C-053 ⑤, 1막 동안 남음)
+func outpost_taken(site_id: String) -> bool:
+	return flags.has("outpost:" + site_id)
+
+
+## 정찰 (C-053 ⑤): 이 자리에서 길 두 칸 안의 안 가 본 자리 2~3곳을 「가 본」 것으로
+func _scout_reveal() -> int:
+	var lit: int = 0
+	var frontier: Array[String] = [site]
+	for step in 2:
+		var next: Array[String] = []
+		for at in frontier:
+			for road in map.roads:
+				var other: String = road.b if road.a == at else (road.a if road.b == at else "")
+				if other != "" and site_open(other) and not flags.has("seen:" + other) and lit < rules.scout_reveal:
+					flags["seen:" + other] = true
+					lit += 1
+					next.append(other)
+		frontier = next
+	return lit
 
 
 ## 도착한 자리와 길로 이어진 이웃 자리의 안개 핀이 드러남
@@ -629,23 +898,36 @@ func pin_options() -> Array[Dictionary]:
 	var pin: Dictionary = pin_here()
 	if pin.is_empty() or returned or is_waiting_battle():
 		return options
+	if pin.kind == "convoy" and bool(pin.get("freed", false)):  # 경비를 쓰러뜨린 호송대
+		options.append(_option("free", "풀어 준다 (내일 영지민 +%d)" % rules.convoy_residents))
+		options.append(_option("drink", "피를 마신다 (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion]))
+		return options
 	if is_battle_pin(pin):
 		var index: int = int(pin.index)
 		var left: int = pin.battles.size() - index
 		if index == 0:
-			options.append(_option("fight", "싸운다" + (" (전투 %d번)" % pin.battles.size() if pin.battles.size() > 1 and pin.kind == "ruin" else "")))
+			var rage: int = rage_of(pin)
+			options.append(_option("fight", "싸운다" + (" (전투 %d번)" % pin.battles.size() if pin.battles.size() > 1 and pin.kind in ["ruin", "workshop", "siege"] else "") + (" · 드워프의 분노 %d → %d" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage] if rage > 0 else "")))
 			if can_sweep(pin):
 				options.append(_option("sweep", "쓸어버리기 (+%d분, 경험치 절반)" % rules.sweep_minutes))
+			if in_party(FINCH) and pin.kind in ["convoy", "caravan", "outpost", "depot"]:  # 핀치 뇌물 (C-053): 경비 통과
+				var bribe: Dictionary = _option("bribe", "핀치의 뇌물 (금화 %d, 경비 통과)" % rules.bribe_gold)
+				if int(loot.get("gold", 0)) < rules.bribe_gold:
+					bribe.enabled = false
+					bribe.reason = "오늘 밤 모은 금화 %d 필요" % rules.bribe_gold
+				options.append(bribe)
 		elif left > 0:
 			match String(pin.kind):
-				"bandit":
-					options.append(_option("fight", "더 털기 (전투 1번 더 + 금고)"))
+				"bandit", "depot":
+					options.append(_option("fight", "더 털기 (전투 1번 더 + %s)" % ("금고" if pin.kind == "bandit" else "창고 안쪽")))
+				"siege":
+					options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, pin.battles.size()]))
 				_:
 					options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, pin.battles.size()]))
 		options.append(_option("leave", "떠나기" if index > 0 else "그냥 지나간다"))
 		return options
 	match String(pin.kind):
-		"traveler", "event":
+		"traveler", "event", "lost", "grave", "trap":
 			var ev: NightEventData = _event(pin.event)
 			if ev == null:
 				options.append(_option("leave", "지나간다"))
@@ -665,7 +947,45 @@ func pin_options() -> Array[Dictionary]:
 			options.append(_option("leave", "그냥 지나간다"))
 		"treasure":
 			options.append(_option("open", "상자를 연다" + (" (마르타: 금고까지)" if in_party(MARTHA) else "")))
+		"spring":
+			options.append(_option("spring", "샘물을 마신다 (파티 HP %d%%, +%d분)" % [rules.spring_heal_pct, rules.spring_minutes]))
+			options.append(_option("leave", "그냥 지나간다"))
+		"altar":
+			var offer: Dictionary = _option("altar", "피 %d를 바친다 (파티 HP 가득)" % rules.altar_blood)
+			if blood_left() < rules.altar_blood:
+				offer.enabled = false
+				offer.reason = "영지 피 %d 필요" % rules.altar_blood
+			options.append(offer)
+			options.append(_option("leave", "그냥 지나간다"))
+		"peddler":
+			var buy: Dictionary = _option("buy", "회복약을 산다 (금화 %d)" % rules.peddler_gold)
+			if int(loot.get("gold", 0)) < rules.peddler_gold:
+				buy.enabled = false
+				buy.reason = "오늘 밤 모은 금화 %d 필요" % rules.peddler_gold
+			options.append(buy)
+			options.append(_option("leave", "지나간다"))
+		"scout":
+			options.append(_option("scout", "몰래 정찰한다 (+%d분, %d%% 들킴 · 분노 +%d)" % [rules.scout_minutes, roundi(rules.scout_caught * 100), rules.rage_scout]))
+			options.append(_option("leave", "그냥 지나간다"))
+		"abduct":
+			options.append(_option("charm", "매혹해 데려온다 (드워프 %d명 · 영주 HP %d%% · 분노 +%d)" % [rules.abduct_charm, rules.abduct_hp_pct, rules.rage_abduct]))
+			options.append(_option("force", "힘으로 끌고 온다 (전투 · 드워프 %d명 · 분노 +%d)" % [rules.abduct_force, rules.rage_abduct]))
+			options.append(_option("leave", "그냥 지나간다"))
 	return options
+
+
+## 오스릭 야영 (C-053): 파티 HP 25%, +1시간, 밤에 한 번 (파티에 오스릭)
+func can_camp() -> bool:
+	return in_party(OSRIC) and not camp_used and not returned and not is_waiting_battle()
+
+
+func camp() -> String:
+	if not can_camp():
+		return ""
+	camp_used = true
+	party_heal_pct += rules.camp_heal_pct
+	_spend(rules.camp_minutes)
+	return _say("오스릭이 불을 피웠다. 파티 HP +%d%% (+%d분)" % [rules.camp_heal_pct, rules.camp_minutes])
 
 
 func _option(id: String, label: String) -> Dictionary:
@@ -681,7 +1001,9 @@ func pin_title() -> String:
 		var ev: NightEventData = _event(pin.event)
 		return "%s\n%s" % [ev.display_name, ev.text] if ev != null else "아무도 없다."
 	if is_battle_pin(pin):
-		var head: String = "%s  %s" % [KIND_NAMES[pin.kind], "☠".repeat(danger(pin))]
+		var head: String = "%s  %s" % [String(pin.get("wanted_name", "")) if pin.kind == "wanted" else KIND_NAMES[pin.kind], "☠".repeat(danger(pin))]
+		if rage_of(pin) > 0:
+			head += "\n싸우면 드워프의 분노 %d → %d (60을 넘으면 장악한 초소에 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)]
 		if in_party(LIRA):
 			head += "\n적: " + _group_text(pin_enemies(pin))
 		if int(pin.index) > 0 and pin.kind == "bandit":
@@ -697,6 +1019,68 @@ func act(option: String) -> String:
 		return ""
 	var text: String = ""
 	if option == "fight":
+		if int(pin.index) == 0 and rage_of(pin) > 0 and not bool(pin.get("raged", false)):
+			pin.raged = true
+			_add_rage(rage_of(pin), KIND_NAMES.get(pin.kind, ""))
+			if pin.kind in DWARF_KINDS:
+				flags["looted:" + site] = day
+		_request_pin_battle(pin)
+		return "전투!"
+	elif option == "bribe":
+		_add_loot("gold", -rules.bribe_gold)
+		pin.index = pin.battles.size()
+		text = "핀치가 경비의 손에 금화를 쥐여 줬다. 아무도 아무것도 못 봤다."
+		_pin_won(pin)
+	elif option == "free":
+		_add_loot("residents", rules.convoy_residents)
+		text = "사슬을 끊어 줬다. 포로들이 영주님을 따라온다. (내일 영지민 +%d)" % rules.convoy_residents
+		_finish_pin(pin)
+	elif option == "drink":
+		_add_loot("blood", rules.convoy_blood)
+		suspicion += rules.convoy_suspicion
+		text = "…호송대가 짊어지고 가던 짐이 가벼워졌다. (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion]
+		_finish_pin(pin)
+	elif option == "spring":
+		party_heal_pct += rules.spring_heal_pct
+		_spend(rules.spring_minutes)
+		text = "검붉은 샘물이 상처를 메운다. (파티 HP +%d%%)" % rules.spring_heal_pct
+		_finish_pin(pin)
+	elif option == "altar":
+		blood_spent += rules.altar_blood
+		party_heal_pct += 100
+		text = "달빛이 피를 마셨다. 파티의 상처가 모두 아문다. (영지 피 −%d)" % rules.altar_blood
+		_finish_pin(pin)
+	elif option == "buy":
+		_add_loot("gold", -rules.peddler_gold)
+		_add_loot("potion_small", 1)
+		text = "행상: 「밤길엔 이게 최고죠.」 하급 회복약 +1"
+		_finish_pin(pin)
+	elif option == "scout":
+		_spend(rules.scout_minutes)
+		flags["looted:" + site] = day
+		if rng.randf() < rules.scout_caught:
+			_add_rage(rules.rage_scout_caught, "정찰하다 들킴")
+			pin.battles = [String(map.zone(String(map.site(site).get("zone", ""))).get("encounters", "dwarf_shield|dwarf_gunner")).split(";", false)[0]]
+			pin.event_battle = true
+			_request_pin_battle(pin)
+			return "들켰다!"
+		_add_rage(rules.rage_scout, "정찰")
+		var lit: int = _scout_reveal()
+		text = "능선 위에서 드워프 땅을 내려다봤다. 모르던 자리 %d곳이 보인다." % lit
+		_finish_pin(pin)
+	elif option == "charm":
+		lord_hp_cost_pct += rules.abduct_hp_pct
+		_spend(rules.abduct_minutes)
+		_add_rage(rules.rage_abduct, "마을 빼 오기")
+		flags["looted:" + site] = day
+		specials.append({"type": "dwarf_residents", "n": rules.abduct_charm})
+		text = "영주의 눈이 붉게 빛났다. 드워프 %d명이 짐을 싸서 따라온다. (영주 HP −%d%%)" % [rules.abduct_charm, rules.abduct_hp_pct]
+		_finish_pin(pin)
+	elif option == "force":
+		_add_rage(rules.rage_abduct, "마을 빼 오기")
+		flags["looted:" + site] = day
+		pin.battles = ["dwarf_shield|dwarf_gunner|dwarf_shield"]
+		pin.abduct_force = true
 		_request_pin_battle(pin)
 		return "전투!"
 	elif option == "sweep":
@@ -728,6 +1112,47 @@ func act(option: String) -> String:
 ## 핀 하나를 끝냄 (중단 저장 시점, field-play.md 8장)
 func _finish_pin(pin: Dictionary) -> void:
 	pin.done = true
+
+
+## 전투 핀을 다 이김 (또는 뇌물): 종류별 보상 (C-053). 포로 호송대는 풀어 줄지 고르는 창이 남음
+func _pin_won(pin: Dictionary) -> void:
+	var at: String = _pin_site(pin)
+	match String(pin.kind):
+		"outpost":
+			flags["outpost:" + at] = true
+			var o: Dictionary = map.site(at).get("outpost", {})
+			var reward: String = String(o.get("reward", ""))
+			if reward.begins_with("blueprint"):
+				specials.append({"type": "blueprint"})
+			elif reward != "":
+				_add_loot(reward.get_slice(":", 0), int(reward.get_slice(":", 1)))
+			message.emit("%s 장악! 다음 밤부터 여기서 출전할 수 있다. (해 질 녘에 출전 위치)" % String(map.site(at).name))
+		"wanted":
+			flags["wanted:" + String(pin.get("wanted", ""))] = true
+			_add_loot("gold", int(pin.get("gold", 50)))
+			message.emit("현상수배 %s 처치! 현상금 금화 +%d" % [String(pin.get("wanted_name", "")), int(pin.get("gold", 50))])
+		"caravan":
+			_add_loot("gold", rules.caravan_gold)
+			_add_loot("plank", rules.caravan_goods)
+			message.emit("상단의 짐: 금화 +%d · 판자 +%d" % [rules.caravan_gold, rules.caravan_goods])
+		"convoy":
+			pin.freed = true
+			message.emit("경비가 쓰러졌다. 사슬에 묶인 포로들이 영주를 본다.")
+			return
+		"depot":
+			_add_loot("plank", rules.depot_plank)
+			_add_loot("iron", rules.depot_iron)
+			_add_loot("meat", rules.depot_food)
+			message.emit("보급 창고: 판자 +%d · 철 +%d · 고기 +%d" % [rules.depot_plank, rules.depot_iron, rules.depot_food])
+		"workshop":
+			specials.append({"type": "blueprint"})
+			_add_loot("iron", rules.workshop_iron)
+			message.emit("공방: 설계도 1 · 철 +%d" % rules.workshop_iron)
+		"siege":
+			siege_result = "held"
+			rage_gain -= rules.rage_siege_held
+			message.emit("초소를 지켜 냈다. 드워프들이 물러간다. (분노 −%d)" % rules.rage_siege_held)
+	_finish_pin(pin)
 
 
 func _open_treasure(scale: float) -> String:
@@ -821,20 +1246,35 @@ func _event(event_id: String) -> NightEventData:
 
 # ── 영주 지도 능력 (field-play.md 7장) ─────────────────────
 
-## 박쥐 변신: 다음 이동 한 번을 박쥐로 (지름길 · 시간 절반, 날아갈 때 최대 HP 3%). 다시 누르면 취소
+## 지도 능력 비용 (C-053): 영지 피. 모자라면 못 씀
+func blood_left() -> int:
+	return blood_pool - blood_spent
+
+
+func _pay_blood(cost: int) -> bool:
+	if blood_left() < cost:
+		return false
+	blood_spent += cost
+	return true
+
+
+## 박쥐 변신: 다음 이동 한 번을 박쥐로 (지름길 · 시간 절반). 날아갈 때가 아니라 켤 때 영지 피 (다시 누르면 취소 · 피 돌려줌)
 func use_bat() -> String:
 	if returned or is_waiting_battle():
 		return ""
 	if bat_next:
 		bat_next = false
-		return _say("박쥐 변신 취소")
+		blood_spent -= rules.bat_blood
+		return _say("박쥐 변신 취소 (피 %d 돌려받음)" % rules.bat_blood)
 	if bat_left <= 0:
 		return _say("박쥐 변신: 오늘 밤엔 더 못 쓴다")
+	if not _pay_blood(rules.bat_blood):
+		return _say("박쥐 변신: 영지 피가 모자란다 (피 %d)" % rules.bat_blood)
 	bat_next = true
-	return _say("박쥐 변신: 다음 이동은 날아서 (지름길 · 시간 절반, 최대 HP %d%%)" % rules.dark_walk_hp_pct)
+	return _say("박쥐 변신: 다음 이동은 날아서 (지름길 · 시간 절반, 영지 피 −%d)" % rules.bat_blood)
 
 
-## 어둠 걸음: 다음 전투 기습 (적 첫 턴 행동 없음). 최대 HP 3%
+## 어둠 걸음: 다음 전투 기습 (적 처음 4초 못 움직임). 영지 피
 func use_dark() -> String:
 	if returned or is_waiting_battle():
 		return ""
@@ -842,18 +1282,21 @@ func use_dark() -> String:
 		return _say("어둠 걸음: 이미 그림자 속에 있다 (다음 전투 기습)")
 	if dark_left <= 0:
 		return _say("어둠 걸음: 오늘 밤엔 더 못 쓴다")
+	if not _pay_blood(rules.dark_blood):
+		return _say("어둠 걸음: 영지 피가 모자란다 (피 %d)" % rules.dark_blood)
 	dark_left -= 1
 	dark_ready = true
-	lord_hp_cost_pct += rules.dark_walk_hp_pct
-	return _say("어둠 걸음: 다음 전투는 기습 (적 첫 턴 행동 없음, 최대 HP %d%%)" % rules.dark_walk_hp_pct)
+	return _say("어둠 걸음: 다음 전투는 기습 (적 처음 4초 못 움직임, 영지 피 −%d)" % rules.dark_blood)
 
 
-## 피 냄새: 안개 핀을 모두 드러내고 나그네 표시. +10분, 밤에 1번
+## 피 냄새: 안개 핀을 모두 드러냄. +10분, 밤에 1번, 영지 피
 func use_scent() -> String:
 	if returned or is_waiting_battle():
 		return ""
 	if scent_left <= 0:
 		return _say("피 냄새: 오늘 밤엔 더 못 쓴다")
+	if not _pay_blood(rules.scent_blood):
+		return _say("피 냄새: 영지 피가 모자란다 (피 %d)" % rules.scent_blood)
 	scent_left -= 1
 	scent_used = true
 	var cost: int = 0 if scent_free else rules.scent_map_minutes
@@ -865,7 +1308,7 @@ func use_scent() -> String:
 			pins[at].scented = true
 			revealed += 1
 			found += 1
-	return _say("피 냄새… 숨어 있던 것 %d곳이 드러났다. (+%d분)" % [found, cost])
+	return _say("피 냄새… 숨어 있던 것 %d곳이 드러났다. (+%d분 · 영지 피 −%d)" % [found, cost, rules.scent_blood])
 
 
 func _say(text: String) -> String:
@@ -885,6 +1328,8 @@ func _request_pin_battle(pin: Dictionary) -> void:
 	var first: Array = pin.get("enemy_first", [])
 	if pin.kind != "boss" and (enemies.any(func(id: String) -> bool: return _tier(id) == BattleTypes.Tier.ELITE) or (index < first.size() and bool(first[index]))):
 		initiative = FieldLogic.Initiative.ENEMY_FIRST
+	if pin.kind == "caravan" and bool(pin.get("ahead", false)) and index == 0:  # 상단을 앞질러 기다림: 기습 (C-053)
+		initiative = FieldLogic.Initiative.AMBUSH
 	if dark_ready:  # 어둠 걸음: 기습
 		dark_ready = false
 		initiative = FieldLogic.Initiative.AMBUSH
@@ -932,7 +1377,10 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 							message.emit("도적의 금고: 금화 +%d" % rules.bandit_vault_gold)
 					"ruin":
 						message.emit(_open_treasure(1.0))
-				_finish_pin(pin)
+				if pin.kind == "abduct" and bool(pin.get("abduct_force", false)):
+					specials.append({"type": "dwarf_residents", "n": rules.abduct_force})
+					message.emit("드워프 %d명을 끌고 간다." % rules.abduct_force)
+				_pin_won(pin)
 	changed.emit()
 
 
@@ -1030,6 +1478,32 @@ func _reward_hint(pin: Dictionary) -> String:
 			return "경우마다"
 		"gather":
 			return "나무 · 약초 · 철 중 하나를 많이"
+		"outpost":
+			return "다음 출전 위치 · " + String(map.site(_pin_site(pin)).get("outpost", {}).get("reward", "")).replace("gold:", "금화 ").replace("iron:", "철 ").replace("blueprint:1", "설계도")
+		"wanted":
+			return "현상금 금화 %d" % int(pin.get("gold", 50))
+		"caravan":
+			return "금화 %d · 판자 %d (움직이는 핀 — 앞질러 기다리면 기습)" % [rules.caravan_gold, rules.caravan_goods]
+		"convoy":
+			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, rules.convoy_blood]
+		"wolfpack":
+			return "고기 · 가죽 (늑대 넷)"
+		"depot":
+			return "판자 · 철 · 고기 많이"
+		"workshop":
+			return "설계도 · 철"
+		"abduct":
+			return "드워프 영지민"
+		"scout":
+			return "안 가 본 자리 밝힘"
+		"spring":
+			return "파티 HP %d%%" % rules.spring_heal_pct
+		"altar":
+			return "파티 HP 가득 (영지 피 %d)" % rules.altar_blood
+		"peddler":
+			return "회복약 (금화 %d)" % rules.peddler_gold
+		"siege":
+			return "초소를 지킴 (분노 −%d)" % rules.rage_siege_held
 		"treasure":
 			return "금화 · 재료" + (" (마르타: 금고까지)" if in_party(MARTHA) else " (마르타가 없으면 절반)")
 	return ""
@@ -1063,7 +1537,9 @@ func to_dict() -> Dictionary:
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
-		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done}
+		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
+		"home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -1074,6 +1550,16 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.fake_hunt_allowed = bool(d.get("fake_hunt_allowed", false))
 	night.fake_hunt_site = String(d.get("fake_hunt_site", ""))
 	night.fake_hunt_done = bool(d.get("fake_hunt_done", false))
+	night.home_site = String(d.get("home_site", night.home_site))
+	night.blood_pool = int(d.get("blood_pool", 0))
+	night.blood_spent = int(d.get("blood_spent", 0))
+	night.dwarf_rage = int(d.get("dwarf_rage", 0))
+	night.rage_gain = int(d.get("rage_gain", 0))
+	night.party_heal_pct = int(d.get("party_heal_pct", 0))
+	night.camp_used = bool(d.get("camp_used", false))
+	night.specials.assign(d.get("specials", []))
+	night.siege_site = String(d.get("siege_site", ""))
+	night.siege_result = String(d.get("siege_result", ""))
 	night.minutes = int(d.minutes)
 	night.site = String(d.site)
 	for at: String in d.pins:  # JSON은 숫자를 실수로 돌려줌 → 정수로

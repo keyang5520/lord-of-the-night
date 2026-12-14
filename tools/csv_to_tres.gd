@@ -524,7 +524,7 @@ func _make_building(row: Dictionary) -> void:
 ## 밤 지도 글 이벤트 (C-049, field-play.md 6장). 효과 칸 "피:+15;의심_다음날:+8" → {blood: 15, suspicion: 8}
 const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의심_다음날": "suspicion", "영주HP%": "lord_hp_pct",
 	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report"}
-const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "full_moon"]
+const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "full_moon", "pin"]
 
 
 func _make_night_event(row: Dictionary) -> void:

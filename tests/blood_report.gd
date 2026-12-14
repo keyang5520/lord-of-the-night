@@ -18,7 +18,7 @@ func _init() -> void:
 		var church: float = 0.0
 		var travelers: int = 0
 		for i in NIGHTS:
-			var night := NightMapLogic.new(load("res://data/field/maps/black_forest.tres"), load("res://data/field/rules.tres"), 9)
+			var night := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 9)
 			night.rng.seed = i * 7 + stage
 			night.place_pins(events)
 			for at: String in night.pins:

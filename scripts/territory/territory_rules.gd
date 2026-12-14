@@ -243,7 +243,7 @@ extends Resource
 ## 포로가 되지 않는 적 (영입 대상)
 @export var prisoner_excluded: PackedStringArray = ["bandit_accountant"]
 ## 몸값 (금화): 적 id → 값
-@export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80, "hunter_knight": 150}
+@export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80, "dwarf_shield": 80, "dwarf_gunner": 80, "hunter_knight": 150}
 ## 헌혈 피 (영지 단계별 2 · 2 · 3, C-050) / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
 @export var prisoner_donate_blood: int = 2
 @export var prisoner_donate_blood_by_stage: PackedInt32Array = PackedInt32Array([2, 2, 3])

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_0g01k"]
+
+[resource]
+script = ExtResource("1_0g01k")
+id = "hunter_trap"
+display_name = "함정 숲길"
+weight = 0
+condition = "pin"
+text = "풀숲 사이로 쇠사슬이 반짝입니다. 사냥꾼이 깔아 둔 덫 길입니다."
+choices = Array[Dictionary]([{
+"effects": {},
+"minutes": 30,
+"text": "조심조심 지나간다"
+}, {
+"effects": {
+"ambush": 50,
+"gold": 15
+},
+"minutes": 20,
+"text": "덫을 거둬 간다 (늑대 매복 50%)"
+}, {
+"effects": {},
+"minutes": 0,
+"text": "돌아간다"
+}])

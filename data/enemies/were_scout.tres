@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_rphal"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_mqwvb"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_fq73q"]
+
+[resource]
+script = ExtResource("3_fq73q")
+id = "were_scout"
+display_name = "늑대인간 정찰병"
+max_hp = 280
+attack = 34
+defense = 5
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_rphal")
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+ai = 1
+faction = "werewolf"
+region = "frontier"
+reward_blood = 6
+reward_exp = 22
+reward_items = PackedStringArray("가죽 2")

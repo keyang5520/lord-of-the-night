@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_ohy6d"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_wc7qr"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_t3iyy"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_3jj25"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="5_jboww"]
+
+[resource]
+script = ExtResource("4_3jj25")
+id = "dwarf_gunner"
+display_name = "드워프 화약병"
+max_hp = 180
+attack = 32
+defense = 4
+gear_options = PackedStringArray()
+beat = 3.0
+humanoid = true
+basic_attack = ExtResource("1_ohy6d")
+skills = Array[ExtResource("2_wc7qr")]([ExtResource("5_jboww")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+passives = Array[ExtResource("2_wc7qr")]([ExtResource("3_t3iyy")])
+ai = 4
+faction = "dwarf"
+region = "frontier"
+reward_blood = 6
+reward_gold = 8
+reward_exp = 24
+reward_items = PackedStringArray()

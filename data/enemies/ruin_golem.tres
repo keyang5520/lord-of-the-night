@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_wjc5m"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_oso2i"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_bm5hr"]
+
+[resource]
+script = ExtResource("3_bm5hr")
+id = "ruin_golem"
+display_name = "유적 수호 석상"
+max_hp = 260
+attack = 20
+defense = 9
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_wjc5m")
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+ai = 2
+tier = 1
+faction = "undead"
+region = "frontier"
+reward_blood = 12
+reward_gold = 10
+reward_exp = 25
+reward_items = PackedStringArray()

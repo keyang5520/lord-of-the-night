@@ -608,6 +608,21 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		scene._refresh()
 		refresh(), reason != "" or scene._day_done, reason)
 	tithe.name = "TitheButton"
+	var run: RunState = scene._run
+	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 분노 −15, 하루 1번
+		var fr: FieldRules = load("res://data/field/rules.tres")
+		hud._popup_line(box, "드워프의 분노 %d%s" % [run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(run.siege.day) if not run.siege.is_empty() else ""], hud.WARN)
+		for kind: String in ["gold", "iron"]:
+			var why: String = run.tribute_block(kind)
+			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % fr.tribute_gold if kind == "gold" else "철 %d" % fr.tribute_iron, fr.rage_tribute]
+			var b: Button = hud._popup_button(box, label, func() -> void:
+				var said: String = run.pay_tribute(kind)
+				if said != "":
+					scene._log(said)
+					scene._prompt.text = said
+				scene._refresh()
+				refresh(), why != "" or scene._day_done, why)
+			b.name = "Tribute_" + kind
 	if not sec.trial.is_empty():
 		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
 		hud._popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)

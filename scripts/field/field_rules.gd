@@ -78,6 +78,62 @@ extends Resource
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
 ## 영주 지도 능력 횟수 (밤마다): 박쥐 변신 · 어둠 걸음 · 피 냄새. HP 비용은 dark_walk_hp_pct
+## 지도 능력 비용 = 영지 피 (C-053): 박쥐 변신 · 어둠 걸음 · 피 냄새
+@export var bat_blood: int = 5
+@export var dark_blood: int = 5
+@export var scent_blood: int = 3
+## 초소에서 출전했으면 돌아와서 성으로 순간 이동하는 데 드는 분 (C-053)
+@export var outpost_home_minutes: int = 30
+
+@export_group("밤의 땅 (C-053)")
+## 특별 핀 (피의 샘 · 행상 · 상단 · 호송대 · 현상수배 …) 밤마다 몇 개
+@export var special_min: int = 1
+@export var special_max: int = 2
+## 드워프 침투 핀: 정찰 +30분 · 들킬 30% · 밝히는 자리 3 / 보급 창고 3일마다 / 마을 빼 오기 매혹 2명 (영주 HP 10%) · 전투 4명 · +1시간
+@export var scout_minutes: int = 30
+@export var scout_caught: float = 0.3
+@export var scout_reveal: int = 3
+@export var depot_every: int = 3
+@export var abduct_charm: int = 2
+@export var abduct_force: int = 4
+@export var abduct_hp_pct: int = 10
+@export var abduct_minutes: int = 60
+## 드워프의 분노: 정찰 +5 (들키면 +15) · 창고 +15 · 마을 +20 · 공방 +25 (초소는 지도 데이터) · 60↑ 보복 · 막으면 −30
+@export var rage_scout: int = 5
+@export var rage_scout_caught: int = 15
+@export var rage_depot: int = 15
+@export var rage_abduct: int = 20
+@export var rage_workshop: int = 25
+@export var rage_retaliate: int = 60
+@export var rage_siege_held: int = 30
+## 분노 내려가기: 하루 −5 (드워프 핀을 안 건드린 밤 −10) · 초소를 잃으면 −10 · 공물 금화 50 / 철 20 → −15 · 보복은 예고 이틀 뒤 밤
+@export var rage_decay: int = 5
+@export var rage_decay_quiet: int = 10
+@export var rage_outpost_lost: int = 10
+@export var rage_tribute: int = 15
+@export var rage_prisoner_return: int = 20
+@export var tribute_gold: int = 50
+@export var tribute_iron: int = 20
+@export var siege_delay_days: int = 2
+## 보상: 상단 금화 80 · 판자 10 / 보급 창고 판자 20 · 철 10 · 고기 10 / 공방 철 10 + 설계도 / 호송대 영지민 2 또는 피 20 (의심 +3)
+@export var caravan_gold: int = 80
+@export var caravan_goods: int = 10
+@export var depot_plank: int = 20
+@export var depot_iron: int = 10
+@export var depot_food: int = 10
+@export var workshop_iron: int = 10
+@export var convoy_residents: int = 2
+@export var convoy_blood: int = 20
+@export var convoy_suspicion: int = 3
+## 쉼터: 피의 샘 HP 40% · +1시간 / 달빛 제단 피 20 / 행상 회복약 금화 30
+@export var spring_heal_pct: int = 40
+@export var spring_minutes: int = 60
+@export var altar_blood: int = 20
+@export var peddler_gold: int = 30
+## 동료 지도 능력: 핀치 뇌물 금화 30 · 오스릭 야영 HP 25% · +1시간
+@export var bribe_gold: int = 30
+@export var camp_heal_pct: int = 25
+@export var camp_minutes: int = 60
 @export var bat_uses: int = 2
 @export var dark_uses: int = 2
 @export var scent_uses: int = 1

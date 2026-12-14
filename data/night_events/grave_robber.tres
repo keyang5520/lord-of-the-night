@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_p08rw"]
+
+[resource]
+script = ExtResource("1_p08rw")
+id = "grave_robber"
+display_name = "무덤 도굴꾼"
+weight = 0
+condition = "pin"
+text = "등불 하나가 무덤 사이를 오갑니다. 삽질 소리. 누가 남의 무덤을 파고 있습니다."
+choices = Array[Dictionary]([{
+"effects": {
+"gold": 25,
+"suspicion": 2
+},
+"minutes": 10,
+"text": "눈감아 준다 (몫을 받음)"
+}, {
+"effects": {
+"battle": "bandit|bandit_archer"
+},
+"minutes": 10,
+"text": "쫓아낸다"
+}, {
+"effects": {
+"blood": 10,
+"suspicion": 3
+},
+"minutes": 10,
+"text": "피를 마신다"
+}])

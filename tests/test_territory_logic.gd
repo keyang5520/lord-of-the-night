@@ -3563,7 +3563,7 @@ func _test_c050() -> void:
 	var knight: UnitData = load("res://data/enemies/hunter_knight.tres")
 	_check(knight != null and knight.tier == BattleTypes.Tier.ELITE and load("res://data/enemies/vigilante.tres") != null and load("res://data/enemies/crossbowman.tres") != null, "새 적 3: 자경단 · 석궁병 · 사냥꾼 기사(정예)")
 	# 나그네 피는 단계별 (15 / 25 / 40)
-	var night := NightMapLogic.new(load("res://data/field/maps/black_forest.tres"), load("res://data/field/rules.tres"), 9)
+	var night := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 9)
 	night.stage = 2
 	night.pins = {"path_a": {"kind": "traveler", "site": "path_a", "fog": false, "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	night.move_to("path_a")

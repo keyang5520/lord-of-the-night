@@ -502,6 +502,22 @@ func build_lock(id: String) -> String:
 	return ""
 
 
+## 설계도 하나 주기 (밤 공방 · 국경 초소, C-053): 아직 없는 설계도 건물 중 무작위. 다 있으면 ""
+func grant_blueprint(roll: RandomNumberGenerator) -> String:
+	var options: Array[String] = []
+	for file_name in DirAccess.get_files_at("res://data/buildings/"):
+		var id: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
+		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id):
+			var data: BuildingData = building_data(id)
+			if data != null and data.blueprint:
+				options.append(id)
+	if options.is_empty():
+		return ""
+	var got: String = options[roll.randi_range(0, options.size() - 1)]
+	blueprints.append(got)
+	return got
+
+
 ## 방어선 (C-057): 영주 집 반경 12칸 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
 const DEFENSE_IDS: Dictionary = {"fence": "fence", "watchtower": "tower", "castle_gate": "gate", "crossbow_tower": "crossbow", "torch_pillar": "torch"}
 

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_wv0g5"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_2bdkf"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_ehdaj"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="4_vsu54"]
+
+[resource]
+script = ExtResource("3_ehdaj")
+id = "powder_bandit"
+display_name = "화약 도적"
+max_hp = 110
+attack = 20
+defense = 2
+gear_options = PackedStringArray()
+beat = 3.0
+humanoid = true
+basic_attack = ExtResource("1_wv0g5")
+skills = Array[ExtResource("2_2bdkf")]([ExtResource("4_vsu54")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+ai = 2
+faction = "bandit"
+region = "frontier"
+reward_blood = 4
+reward_gold = 6
+reward_exp = 16
+reward_items = PackedStringArray()

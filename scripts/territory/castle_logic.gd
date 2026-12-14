@@ -15,6 +15,8 @@ var intel: int = 0
 var rival_tension: int = 0
 ## 교회 포로를 돌려보낸 수 (다음 침략 수비대 +1, field-map-02.md) — 기록만
 var church_ransomed: int = 0
+## 돌려보낸 드워프 포로 (C-053 ⑥: 드워프의 분노 −20씩, RunState가 가져가고 0으로)
+var dwarf_returned: int = 0
 ## 드워프 식탁 (알현 3번)
 var dwarf_table: bool = false
 ## 오늘 새벽 청원: [{petition, resident id}]
@@ -195,6 +197,9 @@ func prisoner_action(id: int, action: String) -> String:
 				church_ransomed += 1
 			prisoners.erase(p)
 			text = "%s를 몸값 금화 %d에 돌려보냈습니다." % [p.name, gold]
+			if String(p.enemy).begins_with("dwarf"):
+				dwarf_returned += 1
+				text += " 드워프들이 조금 누그러졌습니다. (드워프의 분노 −20)"
 		"persuade":
 			var chance: float = persuade_chance(p)
 			if t.rng.randf() < chance:
@@ -744,7 +749,7 @@ func _note_oath(text: String) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed,
+	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed, "dwarf_returned": dwarf_returned,
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"market": market.duplicate(true), "market_day": market_day, "bought_gear": bought_gear.duplicate(true),
 		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
@@ -763,6 +768,7 @@ func load_dict(d: Dictionary) -> void:
 		parts[id] = int(saved_parts[id])
 	rival_tension = int(d.get("rival_tension", 0))
 	church_ransomed = int(d.get("church_ransomed", 0))
+	dwarf_returned = int(d.get("dwarf_returned", 0))
 	dwarf_table = bool(d.get("dwarf_table", false))
 	petitions.clear()
 	for e: Dictionary in d.get("petitions", []):

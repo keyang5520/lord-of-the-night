@@ -151,7 +151,7 @@ func _run() -> void:
 	scene._run.dawn_pending = false
 	await _click(_portal_point(scene))
 	_check(scene._portal_box.visible and _all_text(scene._portal_box).contains("아직 해가 떠 있습니다"), "낮 포탈 클릭 → 낮 문구")
-	_check(_all_text(scene._portal_box).contains("검은 숲"), "창에 갈 지역 (%s)" % _all_text(scene._portal_box).strip_edges())
+	_check(_all_text(scene._portal_box).contains("밤의 땅"), "창에 갈 곳: 밤의 땅 · 출전 위치 (C-053) (%s)" % _all_text(scene._portal_box).strip_edges())
 	var minute: float = scene._minute
 	await _frames(3)
 	_check(scene._minute == minute, "창이 떠 있는 동안 낮 시계 멈춤")
@@ -165,7 +165,7 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, "Enter → 남은 낮 빨리 감기 → 보고 창 없이 밤 지도 (%s)" % current_scene.scene_file_path)
-	_check(gs.run.night_index == night_before + 1 and gs.field_region_chosen and gs.has_save(), "다음 밤 · 지역 고름 · 자동 저장")
+	_check(gs.run.night_index == night_before + 1 and gs.field_region_chosen and gs.has_save(), "다음 밤 · 출발 · 자동 저장")
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

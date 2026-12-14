@@ -1,9 +1,13 @@
 extends Control
-## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 오늘 밤 갈 지역 · 파티 상태 · 소지품 · 성채 보너스
+## 해 질 녘 준비 (screens.md ①, day-cycle.md 1단계). 기본형: 출전 위치 (성 · 장악한 초소, C-053) · 파티 상태 · 동료 지도 능력 · 소지품 · 성채 보너스
 ## → 「출발」(자동 저장 → 필드) 또는 「쉬기」(밤을 건너뛰고 새벽 설계로, 동료 피로 0).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+## 동료 지도 능력 (C-053, 출전 고르는 화면의 동료 카드에만): 파티에 있으면 늘 켜짐
+const MAP_ABILITIES: Dictionary = {"hunter": "멀리 보기 — 핀의 적 구성이 보임", "blacksmith": "길 뚫기 — 바위로 막힌 길을 엶",
+	"cook": "자물쇠 — 보물 금고까지 (2배)", "tax_officer": "뇌물 — 금화 30으로 경비 통과 (초소 · 호송대 · 상단 · 창고)",
+	"wolf_child": "늑대 길 — 늑대 · 짐승 위험 −1", "alchemist": "야영 — 파티 HP 25%, +1시간 (밤에 1번)"}
 
 var _run: RunState
 var _region: String = ""
@@ -19,7 +23,7 @@ func _ready() -> void:
 	if _run == null or not _run.is_field() or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
-	_region = String(_run.departure_region(_run.current_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
+	_region = "frontier"  # 밤 지도는 한 장 (C-053). 지역 대신 출전 위치를 고름
 	_build_ui()
 	_refresh()
 
@@ -80,20 +84,26 @@ func _refresh() -> void:
 	else:
 		_label("해가 지고 있다. 오늘 밤 어디로 갈지, 아니면 관 속에서 쉴지 정하자.", 14, Color(1, 1, 1, 0.7))
 
-	_label("오늘 밤 갈 곳", 18, Color.WHITE)
-	var regions := HFlowContainer.new()
-	for r in _run.regions():
-		var button := Button.new()
-		button.toggle_mode = true
-		button.button_pressed = r.id == _region
-		button.disabled = not r.open
-		button.text = r.name if r.open else "%s (%s)" % [r.name, "%d일부터" % r.unlock_day if _run.current_day() < r.unlock_day else "아직 지도 없음"]
-		button.custom_minimum_size = Vector2(150, 36)
-		button.pressed.connect(func() -> void:
-			_region = r.id
-			_refresh())
-		regions.add_child(button)
-	_box.add_child(regions)
+	var deploys: Array[Dictionary] = _run.deploy_options()
+	if deploys.size() > 1:  # 출전 위치 (C-053 ⑤): 성 또는 장악한 초소. 돌아올 때도 거기 (성은 순간 이동 +30분)
+		_label("출전 위치", 18, Color.WHITE)
+		var flow := HFlowContainer.new()
+		flow.name = "Deploy"
+		for d in deploys:
+			var button := Button.new()
+			button.name = "Deploy_" + String(d.id)
+			button.toggle_mode = true
+			button.button_pressed = String(d.id) == _run.deploy_site
+			button.text = String(d.name)
+			button.tooltip_text = "여기서 밤을 시작하고 여기로 돌아옴" + ("" if d.id == "castle" else " (돌아오면 성으로 순간 이동 +30분)")
+			button.custom_minimum_size = Vector2(150, 36)
+			button.pressed.connect(func() -> void:
+				_run.set_deploy(String(d.id))
+				_refresh())
+			flow.add_child(button)
+		_box.add_child(flow)
+	if _run.dwarf_rage > 0 or not _run.siege.is_empty():
+		_label("드워프의 분노 %d%s" % [_run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(_run.siege.day) if not _run.siege.is_empty() else ""], 13, Color(1.0, 0.6, 0.4))
 
 	var party: Array[UnitData] = _run.tonight_party()
 	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)
@@ -133,6 +143,8 @@ func _refresh() -> void:
 			row.add_child(label)
 			_box.add_child(row)
 		if not unit.is_lord:
+			if MAP_ABILITIES.has(unit.id):
+				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 12, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
 	_lord_skills_panel()
 	_edict_panel()

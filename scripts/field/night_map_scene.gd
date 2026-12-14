@@ -11,12 +11,11 @@ const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
 ## 지도 그림 자리 (화면 픽셀): 왼쪽 큰 칸. 오른쪽은 핀 창
 const MAP_RECT: Rect2 = Rect2(16, 64, 800, 460)
-const SITE_RADIUS: float = 18.0
-const PIN_COLORS: Dictionary = {"beast": Color(0.75, 0.45, 0.25), "bandit": Color(0.85, 0.65, 0.2), "ruin": Color(0.6, 0.55, 0.75),
-	"church": Color(0.9, 0.9, 0.75), "traveler": Color(0.95, 0.35, 0.35), "event": Color(0.45, 0.7, 0.95),
-	"gather": Color(0.4, 0.8, 0.4), "treasure": Color(1.0, 0.85, 0.3), "boss": Color(0.9, 0.15, 0.2)}
-const PIN_LETTERS: Dictionary = {"beast": "짐", "bandit": "도", "ruin": "유", "church": "교", "traveler": "나",
-	"event": "!", "gather": "채", "treasure": "보", "boss": "왕"}
+const SITE_RADIUS: float = 13.0
+## 핀 아이콘 5묶음 색 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
+const GROUP_COLORS: Dictionary = {"hunt": Color(0.85, 0.55, 0.3), "elite": Color(0.75, 0.3, 0.85), "people": Color(0.95, 0.4, 0.4),
+	"rest": Color(0.4, 0.85, 0.5), "mystery": Color(0.45, 0.7, 0.95), "boss": Color(0.95, 0.15, 0.2)}
+const TIER_TINT: Array[Color] = [Color(0.06, 0.1, 0.08), Color(0.09, 0.09, 0.06), Color(0.1, 0.07, 0.07)]
 
 var _run: RunState
 var _night: NightMapLogic
@@ -29,6 +28,9 @@ var _hover: String = ""
 ## 한 번 누른 자리 (한 번 더 누르면 이동)
 var _selected: String = ""
 var _sun_applied: int = 0
+## M = 전체 지도 (C-053): 안 가 본 곳은 검은 점으로
+var _full_map: bool = false
+var _camp_button: Button
 
 var _clock: Label
 var _home: Label
@@ -106,6 +108,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_after_action()
 	elif event.is_action_pressed("map_return"):
 		_go_home()
+	elif event.is_action_pressed("open_map"):
+		_full_map = not _full_map
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -113,13 +118,15 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		var at: String = _site_at((event as InputEventMouseMotion).position)
+		if at != "" and not _night.site_visible(at):
+			at = ""
 		if at != _hover:
 			_hover = at
 			_hover_label.text = _night.pin_tooltip(at) if at != "" else "자리에 마우스를 올리면 자세히 보여요."
 			queue_redraw()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var at: String = _site_at((event as InputEventMouseButton).position)
-		if at == "":
+		if at == "" or not _night.site_visible(at):
 			return
 		if event.is_action_pressed("map_pin_info"):
 			_select(at)
@@ -163,7 +170,7 @@ func _select(at: String) -> void:
 		go.text = "여기로 이동 (%s → %s 도착)" % [NightMapLogic.duration_text(m), _night.clock_text(_night.minutes + m)]
 		go.pressed.connect(_fly.bind(at))
 	else:
-		go.text = "갈 수 없음 (%s)" % ("아직 안 열린 곳" if not _night.site_open(at) else "길이 막혀 있다")
+		go.text = "갈 수 없음 (%s)" % _night.move_block_reason(at)
 		go.disabled = true
 	_pin_box.add_child(go)
 	queue_redraw()
@@ -199,6 +206,9 @@ func _after_action() -> void:
 
 
 func _apply_costs() -> void:
+	if _night.party_heal_pct > 0:  # 피의 샘 · 야영 · 달빛 제단 (C-053)
+		_run.heal_party_pct(_night.party_heal_pct)
+		_night.party_heal_pct = 0
 	if _night.lord_hp_cost_pct > 0:
 		_run.spend_lord_hp_pct(_night.lord_hp_cost_pct)
 		_night.lord_hp_cost_pct = 0
@@ -266,7 +276,7 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.pin_options()
 	if options.is_empty():
 		var idle := Label.new()
-		idle.text = "%s\n갈 곳을 지도에서 누르세요." % _night.map.site(_night.site).name
+		idle.text = "%s\n갈 곳을 지도에서 누르세요.\n\n%s" % [_night.map.site(_night.site).name, _legend()]
 		idle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_pin_box.add_child(idle)
 		return
@@ -285,6 +295,15 @@ func _show_pin() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_act.bind(String(option.id)))
 		_pin_box.add_child(button)
+
+
+## 범례 (C-053): 핀 5묶음 아이콘 · 🌅 · 주황 점선
+static func _legend() -> String:
+	var lines: PackedStringArray = ["범례"]
+	for g: String in NightMapLogic.GROUP_ICONS:
+		lines.append("%s %s" % [NightMapLogic.GROUP_ICONS[g], NightMapLogic.GROUP_NAMES[g]])
+	lines.append("🌅 오늘 밤엔 너무 멂 · 주황 점선 = 해 뜨기 전 돌아올 수 있는 끝 · M 전체 지도")
+	return "\n".join(lines)
 
 
 func _clear_pin_box() -> void:
@@ -310,12 +329,17 @@ func _site_at(pos: Vector2) -> String:
 func _draw() -> void:
 	if _night == null:
 		return
-	var bg := Color(0.06, 0.1, 0.08)
-	draw_rect(MAP_RECT, bg)
+	for tier in 3:  # 지대 띠 (아래 1지대 → 위 3지대)
+		var band: Rect2 = Rect2(MAP_RECT.position + Vector2(0, MAP_RECT.size.y * (2 - tier) / 3.0), Vector2(MAP_RECT.size.x, MAP_RECT.size.y / 3.0))
+		draw_rect(band, TIER_TINT[tier])
+		draw_string(ThemeDB.fallback_font, band.position + Vector2(MAP_RECT.size.x - 54, 14), "%d지대" % (tier + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.25))
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
 	draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(8, 20), _night.map.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.5))
+	_draw_range()
 	for road in _night.map.roads:
+		if not (_shown(road.a) and _shown(road.b)):
+			continue
 		var a: Vector2 = _site_pos(road.a)
 		var b: Vector2 = _site_pos(road.b)
 		var bat: bool = bool(road.get("bat", false))
@@ -333,8 +357,37 @@ func _draw() -> void:
 		var minutes_text: String = NightMapLogic.duration_text(int(road.minutes))
 		draw_string(ThemeDB.fallback_font, (a + b) / 2.0 + Vector2(4, -4), minutes_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.45))
 	for s in _night.map.sites:
-		_draw_site(s)
+		if _shown(String(s.id)):
+			_draw_site(s)
+		elif _full_map and _night.site_open(String(s.id)):
+			draw_circle(_site_pos(String(s.id)), 5.0, Color(0, 0, 0, 0.9))  # M: 안 가 본 곳은 검정
 	_draw_lord()
+
+
+## 이 자리를 그리나: 보이는 자리 (M이면 가 본 곳 · 보이는 곳 모두)
+func _shown(site_id: String) -> bool:
+	return _night.site_visible(site_id)
+
+
+## 범위 원 (C-053): 출전 위치를 가운데로, 해 뜨기 전 돌아올 수 있는 가장 먼 보이는 자리까지 주황 점선
+func _draw_range() -> void:
+	if _night.returned:
+		return
+	var center: Vector2 = _site_pos(_night.home_site)
+	var radius: float = 0.0
+	for s in _night.map.sites:
+		var id: String = String(s.id)
+		if _night.site_visible(id) and (id == _night.site or _night.reachable(id)):
+			radius = maxf(radius, center.distance_to(_site_pos(id)))
+	if radius <= 1.0:
+		return
+	var steps: int = 64
+	for i in steps:
+		if i % 2 == 1:
+			continue
+		var a0: float = TAU * i / steps
+		var a1: float = TAU * (i + 1) / steps
+		draw_line(center + Vector2(cos(a0), sin(a0)) * (radius + 16.0), center + Vector2(cos(a1), sin(a1)) * (radius + 16.0), Color(1.0, 0.6, 0.2, 0.7), 2.0)
 
 
 func _draw_site(s: Dictionary) -> void:
@@ -345,15 +398,19 @@ func _draw_site(s: Dictionary) -> void:
 	if s.id == _selected:
 		ring = Color(1.0, 0.85, 0.3)
 	if role == "castle":
-		draw_rect(Rect2(pos - Vector2(16, 16), Vector2(32, 32)), Color(0.5, 0.3, 0.75))
-	elif role == "tower":
-		var lit: bool = _night.flags.has("tower:" + String(s.id))
-		draw_circle(pos, SITE_RADIUS - 4, Color(0.75, 0.6, 0.95) if lit else Color(0.35, 0.3, 0.45))
+		draw_rect(Rect2(pos - Vector2(13, 13), Vector2(26, 26)), Color(0.5, 0.3, 0.75))
+	elif role == "outpost":
+		var taken: bool = _night.outpost_taken(String(s.id))
+		draw_rect(Rect2(pos - Vector2(10, 10), Vector2(20, 20)), Color(0.75, 0.6, 0.95) if taken else Color(0.35, 0.3, 0.45))
+		if String(s.id) == _night.home_site and _night.home_site != _night._castle():
+			draw_string(ThemeDB.fallback_font, pos + Vector2(-14, -SITE_RADIUS - 2), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.5))
 	else:
 		draw_circle(pos, SITE_RADIUS - 8, Color(0.25, 0.25, 0.22) if open else Color(0.12, 0.12, 0.12))
 	draw_arc(pos, SITE_RADIUS, 0, TAU, 24, ring, 1.5)
 	var label_color := Color(1, 1, 1, 0.75) if open else Color(1, 1, 1, 0.3)
-	draw_string(ThemeDB.fallback_font, pos + Vector2(-30, SITE_RADIUS + 14), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 60, 12, label_color)
+	draw_string(ThemeDB.fallback_font, pos + Vector2(-36, SITE_RADIUS + 12), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 72, 10, label_color)
+	if String(s.id) != _night.site and not _night.returned and _night.site_open(String(s.id)) and not _night.reachable(String(s.id)):
+		draw_string(ThemeDB.fallback_font, pos + Vector2(SITE_RADIUS - 4, -SITE_RADIUS + 4), "🌅", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.7, 0.4))
 	var pin: Dictionary = _night.pin_at(s.id)
 	if pin.is_empty():
 		return
@@ -361,8 +418,9 @@ func _draw_site(s: Dictionary) -> void:
 		draw_circle(pos, SITE_RADIUS - 2, Color(0.5, 0.5, 0.55, 0.9))
 		draw_string(ThemeDB.fallback_font, pos + Vector2(-5, 6), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 		return
-	draw_circle(pos, SITE_RADIUS - 2, PIN_COLORS.get(pin.kind, Color.GRAY))
-	draw_string(ThemeDB.fallback_font, pos + Vector2(-8, 6), PIN_LETTERS.get(pin.kind, "?"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.BLACK)
+	var group: String = NightMapLogic.PIN_GROUPS.get(pin.kind, "mystery")
+	draw_circle(pos, SITE_RADIUS - 2, GROUP_COLORS.get(group, Color.GRAY))
+	draw_string(ThemeDB.fallback_font, pos + Vector2(-7, 5), NightMapLogic.GROUP_ICONS.get(group, "?"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.BLACK)
 	if _night.is_battle_pin(pin):
 		var skulls: int = _night.danger(pin)
 		draw_string(ThemeDB.fallback_font, pos + Vector2(-20, -SITE_RADIUS - 4), "☠".repeat(skulls) if skulls > 0 else "약함", HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color(1, 0.4, 0.4) if skulls > 0 else Color(0.6, 1, 0.6))
@@ -442,6 +500,10 @@ func _build_ui() -> void:
 		_night.use_scent()
 		_after_action())
 	_home_button = _button(bar, "Home", _go_home)
+	_camp_button = _button(bar, "Camp", func() -> void:  # 오스릭 야영 (C-053)
+		_night.camp()
+		_after_action())
+	_camp_button.text = "오스릭 야영 (+1시간)"
 	_fake_button = _button(bar, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
 		if _night.fake_hunt():
 			_add_log("시체를 꾸몄다. 내일 마을에 「뱀파이어를 잡았다」는 소문이 돌 것이다.")
@@ -461,12 +523,12 @@ func _build_ui() -> void:
 func _go_home() -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
 		return
-	if _night._at_active_tower():
+	_night.bat_next = false
+	if _night.site == _night.home_site:  # 출전 위치에 서 있으면 바로
 		_night.go_home()
 		_after_action()
 		return
-	_night.bat_next = false
-	_fly(_night._castle())
+	_fly(_night.home_site)
 
 
 func _label(pos: Vector2, font_size: int) -> Label:
@@ -495,9 +557,9 @@ func _refresh() -> void:
 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if _night.is_warning() else Color.WHITE)
 	var home: int = _night.home_minutes()
 	var late: bool = _night.home_late()
-	_home.text = "성까지 %s → %s 도착%s" % [NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
+	_home.text = "%s까지 %s → %s 도착%s" % ["성" if _night.home_site == _night._castle() else "출전 초소", NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
 	_home.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3) if late else Color(0.8, 0.9, 1.0))
-	_info.text = "%d일 밤 · %s%s" % [_night.day, _night.map.display_name, {"full": " · 보름", "new": " · 그믐"}.get(_night.moon, "")]
+	_info.text = "%d일 밤 · %s%s · 영지 피 %d" % [_night.day, _night.map.display_name, {"full": " · 보름", "new": " · 그믐"}.get(_night.moon, ""), _night.blood_left()]
 	var parts: PackedStringArray = []
 	for key: String in _night.loot:
 		if key != "exp" and int(_night.loot[key]) != 0:
@@ -512,12 +574,14 @@ func _refresh() -> void:
 		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
 		lines.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
 	_party.text = "\n".join(lines)
-	_dark_button.text = "1 어둠 걸음 (%d)%s" % [_night.dark_left, " ✓" if _night.dark_ready else ""]
-	_dark_button.disabled = _night.dark_left <= 0 and not _night.dark_ready
-	_bat_button.text = "2 박쥐 변신 (%d)%s" % [_night.bat_left, " ✓" if _night.bat_next else ""]
-	_bat_button.disabled = _night.bat_left <= 0
-	_scent_button.text = "3 피 냄새 (%d)" % _night.scent_left
-	_scent_button.disabled = _night.scent_left <= 0
+	_dark_button.text = "1 어둠 걸음 피%d (%d)%s" % [_night.rules.dark_blood, _night.dark_left, " ✓" if _night.dark_ready else ""]
+	_dark_button.disabled = (_night.dark_left <= 0 or _night.blood_left() < _night.rules.dark_blood) and not _night.dark_ready
+	_bat_button.text = "2 박쥐 변신 피%d (%d)%s" % [_night.rules.bat_blood, _night.bat_left, " ✓" if _night.bat_next else ""]
+	_bat_button.disabled = (_night.bat_left <= 0 or _night.blood_left() < _night.rules.bat_blood) and not _night.bat_next
+	_scent_button.text = "3 피 냄새 피%d (%d)" % [_night.rules.scent_blood, _night.scent_left]
+	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
+	_camp_button.visible = _night.in_party(NightMapLogic.OSRIC)
+	_camp_button.disabled = not _night.can_camp()
 	_home_button.text = "귀환 (%s)" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	queue_redraw()

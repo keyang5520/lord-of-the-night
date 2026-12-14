@@ -42,7 +42,7 @@
 | `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 = 건물 칸 · 22시 취침 · 집 · 아이 · 성문 면접 · 의심** (C-020) |
 | `docs/systems/thralls.md` | 권속 — **없음** (C-022: 영지의 뱀파이어는 영주뿐, 옛 기획은 `archive/thralls-v0.1.md`) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
-| `docs/systems/rivals.md` | 라이벌 영지 (1막 뒤로): 긴장도, 사신, 보복 공격, 방어 전투 |
+| `docs/systems/rivals.md` | 라이벌 영지 (1막 뒤로): 분노, 사신, 보복 공격, 방어 전투 |
 | `docs/systems/crusade.md` | **교단의 진격** (C-057): 의심 100 → 다음 날 밤 영지 앞마당 3웨이브 방어 · 방어 시설 5 · 방어선 · 예비 칸 · 결과 (시설 → 건물 반파/전소 · 정비 · 떠나는 영지민 · 의심) |
 | `docs/systems/card-list.md` | 칙령 카드 후보 40장 (30장으로 고르는 중), 시너지 고리 5개 |
 | `docs/systems/economy.md` | 밸런스: 수입·지출·레벨·난이도 곡선 (`docs/sim/`, 28일로 다시 계산할 것) |

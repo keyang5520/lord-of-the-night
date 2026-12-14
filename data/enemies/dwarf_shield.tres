@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_tfn48"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ycboo"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_qdyum"]
+
+[resource]
+script = ExtResource("3_qdyum")
+id = "dwarf_shield"
+display_name = "드워프 방패병"
+max_hp = 260
+attack = 26
+defense = 10
+gear_options = PackedStringArray()
+beat = 3.0
+humanoid = true
+basic_attack = ExtResource("1_tfn48")
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+ai = 2
+faction = "dwarf"
+region = "frontier"
+reward_blood = 6
+reward_gold = 8
+reward_exp = 24
+reward_items = PackedStringArray("철 1")
