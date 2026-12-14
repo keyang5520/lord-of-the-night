@@ -40,7 +40,7 @@ func _init() -> void:
 	_run("적: 은 도끼", _test_silver_axe)
 	_run("적: AI 대상 · 웅크림", _test_ai_targeting)
 	_run("보스: 잿빛 송곳니", _test_ash_fang)
-	_run("사냥꾼의 밤: 웨이브 이어서", _test_waves)
+	_run("교단의 진격: 웨이브 이어서", _test_waves)
 	_run("밤별 파티: 레벨·카드·고유 강화", _test_night_party)
 	_run("런: 밤 진행·카드 습득·저장", _test_run_state)
 	_run("런: 1~8일 밤 자동 진행", _test_full_run)

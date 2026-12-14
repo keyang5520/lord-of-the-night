@@ -1,6 +1,6 @@
 class_name HuntersLogic
 extends RefCounted
-## 사냥꾼의 밤 (C-050, hunters-night.md): 의심(소문)이 100이 되면 교회 · 제국 사냥꾼 기사단이 영주 집 앞으로 옴.
+## 교단의 진격 (C-050, crusade.md): 의심(소문)이 100이 되면 교회 · 제국 사냥꾼 기사단이 영주 집 앞으로 옴.
 ## 화면 없는 규칙만: 웨이브 구성 · 결과 (의심 · 건물 반파/전소 · 떠나는 영지민 · 보상). 전투 진행은 RunState가.
 
 ## 건물 피해에서 빼는 것 (영주 집 · 포탈은 지도에 붙은 자리라 건물 목록에 없음)
@@ -8,12 +8,16 @@ const SPARED: Array[String] = ["well"]
 
 
 ## 웨이브 3개 [{enemies: Array[String], level}]. count = 지금까지 온 횟수 (n번째 = 기사 +n−1), forced = 줄거리 강제 판 (최대치)
-## prep: {barrier: 1웨이브 −1명, donation: 2웨이브 사제 없음}
+## prep: {barrier: 1웨이브 −1명, gate: 1웨이브 −1명, informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
 static func waves(r: TerritoryRules, stage: int, count: int, forced: bool, prep: Dictionary) -> Array[Dictionary]:
 	var level: int = r.hunters_enemy_level[clampi(stage - 1, 0, r.hunters_enemy_level.size() - 1)]
 	var w1: Array[String] = ["vigilante", "vigilante", "vigilante"]
 	if bool(prep.get("barrier", false)):
 		w1.pop_back()
+	if bool(prep.get("gate", false)) and w1.size() > 1:  # 성문 (C-057): 1웨이브 적 −1
+		w1.pop_back()
+	if bool(prep.get("informant", false)):  # 공포의 길 밀고자 (C-057): 1웨이브 적 +1
+		w1.append("vigilante")
 	var w2: Array[String] = ["silver_monk", "silver_monk"]
 	if not bool(prep.get("donation", false)):
 		w2.append("priest")
@@ -25,7 +29,7 @@ static func waves(r: TerritoryRules, stage: int, count: int, forced: bool, prep:
 	return [{"enemies": w1, "level": level}, {"enemies": w2, "level": level}, {"enemies": w3, "level": level}]
 
 
-## 결과 (막은 웨이브 0~3, hunters-night.md 결과 표). 건물 · 영지민 · 의심 · 보상을 영지에 바로 적용.
+## 결과 (막은 웨이브 0~3, crusade.md 결과 표). 건물 · 영지민 · 의심 · 보상을 영지에 바로 적용.
 ## {lines: 새벽 보고 문장, lord_hp_penalty: 다음 밤 영주 최대 HP −%, blood}
 static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dictionary:
 	var r: TerritoryRules = t.rules
@@ -39,13 +43,22 @@ static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dict
 		for p in t.book.people:
 			t.book.add_memory_text(p, "hunters_won", "영주님이 도적떼를 막아 주셨다", r.hunters_win_mood, r.hunters_win_mood_days)
 		result.blood = blood
-		lines.append("사냥꾼들을 모두 물리쳤습니다. 영지민들은 「영주님이 도적떼를 막아 주셨다」고 믿기로 했습니다. (피 +%d · 은 조각 +%d · 영지민 기분 +%d)" % [blood, r.hunters_win_silver, r.hunters_win_mood])
+		lines.append("교단 심판관들을 모두 물리쳤습니다. 영지민들은 「영주님이 도적떼를 막아 주셨다」고 믿기로 했습니다. (피 +%d · 은 조각 +%d · 영지민 기분 +%d)" % [blood, r.hunters_win_silver, r.hunters_win_mood])
 	else:
 		lines.append("사냥꾼을 %d웨이브까지 막았습니다. 나머지는… 불이 대신 말해 줍니다." % held)
-	for b in pick_targets(t, r.hunters_half[held]):
-		lines.append(_half(t, b))
-	for b in pick_targets(t, r.hunters_burn[held]):
-		lines.append(_burn(t, b))
+	# 못 막은 웨이브마다 (C-057): 방어선 안 시설이 먼저 하나 부서짐 → 시설이 없으면 울타리 밖 영주 집과 가장 가까운 건물 (0웨이브면 전소, 아니면 반파)
+	for i in 3 - held:
+		var facility: Dictionary = intact_facility(t)
+		if not facility.is_empty():
+			lines.append(_half(t, facility, true))
+			continue
+		var targets: Array[Dictionary] = pick_targets(t, 1)
+		if targets.is_empty():
+			break
+		lines.append(_burn(t, targets[0]) if held == 0 else _half(t, targets[0]))
+	var broken: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.get("damaged", "")) != "").size()
+	if broken > 0:
+		lines.append("정비가 필요한 건물 %d (고칠 때까지 일 멈춤)" % broken)
 	var leave: int = leave_count(t.book.people.size(), held, r, bool(prep.get("hide", false)))
 	if leave > 0:
 		lines.append_array(_leave(t, leave))
@@ -70,26 +83,32 @@ static func leave_count(population: int, held: int, r: TerritoryRules, hidden: b
 	return mini(n, population)
 
 
-## 불탈 · 부서질 건물 n채: 영주 집 반경 안에서 건설비(재료 합)가 큰 것부터, 반경 안에 없으면 가장 가까운 것
+## 방어선 안 멀쩡한 방어 시설 하나 (가까운 것부터, 없으면 {})
+static func intact_facility(t: TerritoryLogic) -> Dictionary:
+	var list: Array = t.buildings.filter(func(b: Dictionary) -> bool:
+		return TerritoryLogic.DEFENSE_IDS.has(b.id) and int(b.days_left) == 0 and String(b.get("damaged", "")) == "" and t.in_defense_line(b))
+	list.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return _center(a).distance_to(t.castle_center()) < _center(c).distance_to(t.castle_center()))
+	return list[0] if not list.is_empty() else {}
+
+
+## 불탈 · 부서질 건물 n채 (C-057): 울타리 밖 (방어 시설 · 방어선 안 건물이 아닌 것) 영주 집과 가장 가까운 것부터. 울타리가 하나도 없으면 방어선 안 건물도
 static func pick_targets(t: TerritoryLogic, n: int) -> Array[Dictionary]:
 	var picked: Array[Dictionary] = []
 	if n <= 0:
 		return picked
-	var near: Array[Dictionary] = []
+	var fenced: bool = int(t.defense_counts().get("fence", 0)) > 0
 	var all: Array[Dictionary] = []
 	for b in t.buildings:
-		if int(b.days_left) != 0 or SPARED.has(String(b.id)):
+		if int(b.days_left) != 0 or SPARED.has(String(b.id)) or TerritoryLogic.DEFENSE_IDS.has(b.id) or String(b.get("damaged", "")) != "":
 			continue
+		if fenced and t.in_defense_line(b):
+			continue  # 울타리 안은 안전
 		all.append(b)
-		if _center(b).distance_to(t.castle_center()) <= t.rules.hunters_radius:
-			near.append(b)
-	near.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return _cost_sum(a) > _cost_sum(c))
 	all.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return _center(a).distance_to(t.castle_center()) < _center(c).distance_to(t.castle_center()))
-	for b in near + all:
+	for b in all:
 		if picked.size() >= n:
 			break
-		if not picked.has(b):
-			picked.append(b)
+		picked.append(b)
 	return picked
 
 
@@ -108,21 +127,21 @@ static func _cost_sum(b: Dictionary) -> int:
 	return total
 
 
-## 반파: 레벨 −1. 1레벨이면 고치는 공사 (그동안 일 멈춤)
-static func _half(t: TerritoryLogic, b: Dictionary) -> String:
-	var name: String = TerritoryLogic.building_data(String(b.id)).display_name
-	if int(b.level) > 1:
-		b.level = int(b.level) - 1
-		return "%s 반파: %d레벨로 내려앉았습니다." % [name, int(b.level)]
+## 반파 · 시설 부서짐 (C-057): 정비 공사 = 원래 재료의 30% (그동안 일 멈춤). 레벨은 그대로
+static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> String:
+	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
+	var need: Dictionary = {}
+	var cost: Dictionary = data.cost()
+	for key: String in cost:
+		if not Logistics.IMMEDIATE.has(key) and int(cost[key]) > 0:
+			need[key] = maxi(ceili(int(cost[key]) * t.rules.hunters_repair_ratio), 1)
 	b.days_left = 1
 	b.upgrading = false
-	b.need = {}
-	b.cost = {}
-	b.build_min = t.rules.hunters_repair_minutes
+	b.build_min = float(data.build_seconds)
 	b.work_min = 0.0
-	b.damaged = "half"
-	t.logistics.dirty = true
-	return "%s 반파: 고칠 때까지 일이 멈춥니다." % name
+	b.damaged = "broken" if facility else "half"
+	t._open_site(b, need)
+	return "%s %s: 정비 공사 (재료 %d%%)까지 일이 멈춥니다." % [data.display_name, "부서짐" if facility else "반파", roundi(t.rules.hunters_repair_ratio * 100)]
 
 
 ## 전소: 「불탄 잔해」 = 원래 비용의 50%로 다시 짓는 공사 (1레벨부터). 창고면 든 것 30% 잃음

@@ -1,5 +1,5 @@
 extends SceneTree
-## 사냥꾼의 밤 화면 흐름 (C-050, 기본 창 1152×648): 해 질 녘 「횃불」 창 → 준비 → [성을 지킨다] → 웨이브 전투 → 새벽.
+## 교단의 진격 화면 흐름 (C-050, 기본 창 1152×648): 해 질 녘 「횃불」 창 → 준비 → [성을 지킨다] → 웨이브 전투 → 새벽.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_hunters_click.gd
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
@@ -44,15 +44,19 @@ func _run() -> void:
 	run.territory.day = 9
 	run.territory.blood = 50
 	run.territory.secret.hunters_tonight = true
-	print("[해 질 녘: 사냥꾼의 밤]")
+	print("[해 질 녘: 교단의 진격]")
 	change_scene_to_file(gs.DUSK_SCENE)
 	await _frames(10)
 	var defend: Button = _find(current_scene, "Defend")
 	var barrier: CheckBox = _find(current_scene, "Prep_barrier")
 	_check(defend != null and _find(current_scene, "HuntAnyway") != null and barrier != null and not barrier.disabled, "「성을 지킨다 / 사냥을 나간다」 + 준비 (피의 결계 가능)")
+	_check(_find(current_scene, "Prep_trap") != null and _find(current_scene, "Prep_call_all") != null, "준비: 함정 · 동료 모두 부르기 (C-057)")
 	barrier.button_pressed = true
 	defend.pressed.emit()
 	await _frames(10)
+	_check(_find(current_scene, "CrusadeBackdrop") != null and current_scene._intro_left > 0.0 and current_scene._logic.time == 0.0, "영지 앞마당 배경 · 횃불 행렬 연출 동안 전투 시계 멈춤")
+	current_scene._intro_left = 0.001
+	await _frames(3)
 	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.hunters_battle and run.territory.blood <= 30, "→ 1웨이브 전투 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
 	var logic: BattleLogic = current_scene._logic
 	var enemies: int = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()

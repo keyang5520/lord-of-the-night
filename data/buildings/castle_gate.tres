@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_5gvgd"]
+
+[resource]
+script = ExtResource("1_5gvgd")
+id = "castle_gate"
+display_name = "성문"
+size = Vector2i(2, 2)
+cost_wood = 10
+cost_stone = 15
+cost_iron = 4
+unlock_stage = 3
+effect_text = "교단의 진격: 1웨이브 적 −1. 방어선 안 (C-057)"
+proto = true
+category = "defense"
+tooltip = PackedStringArray("교단의 진격: 1웨이브 적 −1", "방어선(영주 집 12칸) 안에서만")
+max_count = 1
+night_bonuses = PackedStringArray()

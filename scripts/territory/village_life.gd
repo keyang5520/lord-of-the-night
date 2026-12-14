@@ -349,7 +349,7 @@ func gaze(p: Dictionary) -> String:
 	gaze_used += 1
 	p.charm_until = _now() + _rules().gaze_minutes
 	var sus: int = gaze_suspicion()
-	t.secret.add(sus)
+	t.secret.add(sus, "창가의 눈빛")
 	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, _rules().gaze_minutes / 60, sus, gaze_left()]
 
 

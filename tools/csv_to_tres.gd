@@ -487,6 +487,7 @@ func _make_building(row: Dictionary) -> void:
 	building.cribs = int(row.get("cribs", "0"))
 	building.rooms = int(row.get("rooms", "0"))
 	building.max_count = int(row.get("max_count", "0"))
+	building.blueprint = row.get("blueprint", "") == "true"
 	building.tooltip = PackedStringArray(_split(row.get("tooltip", "")))
 	if building.tooltip.is_empty():
 		_error("건물 %s: tooltip 열이 비었음 (C-011, 모든 건물)" % row.id)

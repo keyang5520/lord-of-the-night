@@ -2,7 +2,7 @@
 
 **정체를 숨긴 뱀파이어 영주.** 낮에는 인간 마을의 다정한 영주인 척 영지를 키우고, 밤에는 동료와 피를 구하러 나가 **실시간 자동 전투**(자리 고정 · 동료 자동 · 영주 카드 4장)를 하는 2.5D 영지 육성 RPG.
 
-> **2026-12-09 개편 확정**: C-045 반자동 전투 · **C-049 밤 지도**(C-046을 대신함) · C-047 성장 정리(레벨업 스킬 · 칙령 카드) · C-048 영지 정리 · 1막 28일. 기획 문서는 바뀐 규칙으로 고쳐 두었고(문서 맨 위 `⬜ C-0nn 구현 전` 표시), C-045(반자동 전투) · C-049(밤 지도, 검은 숲) · C-050(피 경제 · 사냥꾼의 밤)은 구현 끝 (2026-12-09). **C-051 실시간 전투** 구현 끝 (2026-12-10, C-045 반자동을 대신함). C-047 진행 중, C-048 코드는 아직 옛 규칙. 순서는 `docs/roadmap.md` M0.
+> **2026-12-09 개편 확정**: C-045 반자동 전투 · **C-049 밤 지도**(C-046을 대신함) · C-047 성장 정리(레벨업 스킬 · 칙령 카드) · C-048 영지 정리 · 1막 28일. 기획 문서는 바뀐 규칙으로 고쳐 두었고(문서 맨 위 `⬜ C-0nn 구현 전` 표시), C-045(반자동 전투) · C-049(밤 지도, 검은 숲) · C-050(피 경제 · 교단의 진격)은 구현 끝 (2026-12-09). **C-051 실시간 전투** 구현 끝 (2026-12-10, C-045 반자동을 대신함). C-047 진행 중, C-048 코드는 아직 옛 규칙. 순서는 `docs/roadmap.md` M0.
 
 ## 기획 문서 (원본은 이 폴더의 `docs/`)
 
@@ -43,7 +43,7 @@
 | `docs/systems/thralls.md` | 권속 — **없음** (C-022: 영지의 뱀파이어는 영주뿐, 옛 기획은 `archive/thralls-v0.1.md`) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지 (1막 뒤로): 긴장도, 사신, 보복 공격, 방어 전투 |
-| `docs/systems/hunters-night.md` | **사냥꾼의 밤** (C-050): 의심 100 → 영주 집 앞 3웨이브 방어 · 준비 · 결과 (건물 반파/전소 · 떠나는 영지민 · 의심) |
+| `docs/systems/crusade.md` | **교단의 진격** (C-057): 의심 100 → 다음 날 밤 영지 앞마당 3웨이브 방어 · 방어 시설 5 · 방어선 · 예비 칸 · 결과 (시설 → 건물 반파/전소 · 정비 · 떠나는 영지민 · 의심) |
 | `docs/systems/card-list.md` | 칙령 카드 후보 40장 (30장으로 고르는 중), 시너지 고리 5개 |
 | `docs/systems/economy.md` | 밸런스: 수입·지출·레벨·난이도 곡선 (`docs/sim/`, 28일로 다시 계산할 것) |
 | `docs/systems/screens.md` | 화면 17개와 화면별 정보, 구현 순서 |
@@ -151,7 +151,7 @@
 - 피해 = (공격력 × 배율 × 0.9~1.1 × 약점·치명타 1.5) **− 방어력** (한 대마다), 최소 20%. 그다음 웅크림 ×0.5 · 피의 갑옷 ×0.6 등 곱
 - **혈통**(`bloodlines.md`): 피의 권능. 영주 스킬은 **최대 HP의 %를 소모**(HP 1 아래로는 안 내려감). 갈증: HP 50% 이하 공격력 +20%, 30% 이하 +40%
 - 피는 영지 자원(적 처치 · 나그네 · 헌혈)으로만. **피를 쉽게 얻을수록 의심이 오름** (나그네 → 다음 날 의심 +). 영주 식사 하루 3 / 5 / 10 (단계별), 영주 각성 60 → 100 → 150 (C-050)
-- **의심 100** (C-050): 1단계는 공공연한 비밀 한 번 → 60 · 「소문」, 8일부터 **사냥꾼의 밤** (영주 집 앞 3웨이브 방어, 결과로 의심 · 건물 · 영지민, 영주가 쓰러져도 게임 오버 아님)
+- **의심** (C-057): 단계 5 (평온 · 소문 · 감시 · 수배 · 발각), 내리기 = 하루 −5 · 핑계 3선택 · 헌금 · 마녀 재판 · 가짜 뱀파이어 사냥, 공포의 길 / 자애의 길. **의심 100**: 1~7일은 공공연한 비밀 한 번 → 60 · 「소문」, 8일부터 **다음 날 밤 교단의 진격** (영지 앞마당 3웨이브 방어 · 방어 시설 · 방어선 12칸, 결과로 의심 · 시설 · 건물 · 영지민, 영주가 쓰러져도 게임 오버 아님)
 - 영주 사망 = 게임 오버 → 마지막 새벽으로. 동료는 사망 대신 부상
 - 성장: 레벨업 능력치 + 4·8·12 고유 강화 + **동료 3·6·9레벨 · 영주 매 레벨 스킬 2개 중 1개**. 귀환 보상은 **밤의 전리품 3장 중 1장** (칙령 40장 · 포고 · 다듬기, 칸 3→6 · 서랍 4→6, 태그 피 · 번영 · 그림자 · 군림 2 · 4 · 6장 보너스, C-055). 장비는 1막 무기 1칸, 강화 +3 실패 없음
 - 밤: **밤 지도** (걷기 · 풀숲 없음). 지역 지도에서 핀 4~5곳을 골라 이동, 시계는 행동할 때만, 하룻밤 전투 3~4회. 첫 사냥 3일 22:00. 저장: 영지 수동 + 출발 · 새벽 자동 + **밤엔 핀마다 중단 저장**
@@ -178,7 +178,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (사냥꾼의 밤) (밸런스 숫자: `res://tests/balance_report.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (교단의 진격) (밸런스 숫자: `res://tests/balance_report.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## Godot MCP (`.mcp.json`, `@coding-solo/godot-mcp`, 2026-12-09)
 

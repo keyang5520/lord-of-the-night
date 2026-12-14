@@ -67,11 +67,12 @@ func _init() -> void:
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
 	_run("C-030: 3일 예비 점검 · 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향)", _test_inspection)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
-	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 사냥꾼의 밤", _test_c050)
+	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
 	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
 	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
+	_run("C-057: 의심 단계 · 내리기 · 통치", _test_suspicion_rule)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -201,7 +202,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 28, "1단계에 지을 수 있는 건물 28종 (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · C-052 목수 작업장 · 채집꾼 · 숲지기 · 제재소 · 벽돌 가마, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 31, "1단계에 지을 수 있는 건물 31종 (+ C-057 울타리 · 횃불 기둥 · 석궁 망대) (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · C-052 목수 작업장 · 채집꾼 · 숲지기 · 제재소 · 벽돌 가마, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
@@ -527,11 +528,11 @@ func _test_production() -> void:
 	t.rules.rest_work_hour = work_hour
 	_check(t.gold == 20, "징세소: 영지민 20 × 1 (공포 0, C-022: 영주 집 근처 공포 없음) = 금화 20 (06:00~22:00에 나눠 걷음, 실제 %d)" % t.gold)
 	for p in t.book.people:
-		p.fear = 50  # C-022: 예전엔 45 + 성 근처 5
+		p.fear = 70  # 공포의 길 (60↑): 세금 +10% (C-057, 공포 1당 보너스는 없음)
 		p.fatigue = 0  # 저녁에 피로 50을 넘으면 징세소 일하는 영지민 효율 −20% (C-020)
 	t.gold = 0
 	t.advance_day()
-	_check(t.gold >= 27 and t.gold <= 30, "영지민 공포 50 → 세금 +50%%: 30 (징세소 주인 기분에 따라 조금 덜, 실제 %d)" % t.gold)
+	_check(t.secret.fear_path() and t.gold >= 18 and t.gold <= 24, "공포의 길 → 세금 +10%%: 22 안팎 (주인 기분에 따라 조금 덜, 실제 %d)" % t.gold)
 
 	var lodge := _flat()
 	lodge.rules.critical_per_efficiency = 0.0
@@ -1119,9 +1120,10 @@ func _test_edict_effects() -> void:
 	t.suspicion = 0
 	t.secret.add(10)
 	_check(t.suspicion == 8, "그림자 2장: 의심 +10 → +8")
-	t.suspicion = 0
-	t.secret._event_add(10)
-	_check(t.suspicion == 4, "세바스의 입담: 의심 사건 +10 → 절반 → −20%% = 4 (%d)" % t.suspicion)
+	run.edicts.assign(["night_atlas"])
+	var plain_chance: float = t.secret.excuse_chance()
+	run.edicts.assign(["sebas_wit", "night_atlas"])
+	_check(is_equal_approx(t.secret.excuse_chance(), minf(plain_chance + 0.2, 1.0)), "세바스의 입담: [둘러댐] 성공 +20%%p (C-057)")
 	# 영지: 생산 배율 · 건설 시간 · 헌혈 · 창고
 	run.edicts.assign(["night_workshop", "busy_hands", "golden_ledger"])
 	t.gold = 250
@@ -1182,6 +1184,79 @@ func _test_supervise() -> void:
 	t.companions.hunter.fatigue = 75
 	var report: Array[String] = t.advance_day()
 	_check(t.assigned_building("hunter").is_empty() and report.any(func(l: String) -> bool: return l.contains("감독을 그만두고")), "피로 80↑ → 감독 해제 · 보고 한 줄")
+
+
+func _test_suspicion_rule() -> void:
+	var t := _flat()
+	t.rules.migrate_per_day = 0
+	t.day = 9
+	t.first_days = false
+	t.residents = 40
+	t.food = 999
+	var sec: SecretLogic = t.secret
+	for pair: Array in [[0, "평온"], [30, "소문"], [60, "감시"], [80, "수배"], [100, "발각"]]:
+		t.suspicion = int(pair[0])
+		_check(sec.stage_name() == pair[1], "의심 %d → %s" % pair)
+	# 성장: 영지민 ÷ 20
+	t.suspicion = 20
+	sec.ledger.clear()
+	var report: Array[String] = []
+	for p in t.book.people:
+		t.book.set_home(p, 0)
+	sec.daily(report)
+	_check(report.any(func(l: String) -> bool: return l.contains("성장 +2") and l.contains("하루 -5")), "성장: 영지민 40 ÷ 20 = +2, 새벽 내역 한 줄 (%s)" % [report])
+	# 장날 · 면접
+	t.suspicion = 40
+	_check(t.castle.price_of({"price": 100}) == 110, "소문: 장날 +10%%")
+	# 교회 헌금: 단계별 금화, 하루 1번
+	t.gold = 500
+	_check(sec.tithe_cost() == 80 and sec.pay_tithe() != "" and t.suspicion == 30 and t.gold == 420 and sec.tithe_block_reason() == "오늘은 이미 냄", "교회 헌금: 소문 금화 80 → −10, 하루 1번")
+	# 마녀 재판: 60↑ 처음 된 다음 날 제안 → 18:00 재판
+	t.suspicion = 55
+	sec.add(10)
+	_check(not sec.trial_open(), "60↑가 된 날엔 아직 재판 제안 없음")
+	t.day = 10
+	var dawn: Array[String] = []
+	sec.morning(dawn)
+	_check(sec.trial_open() and dawn.any(func(l: String) -> bool: return l.contains("마녀 재판")), "다음 날 새벽: 세바스가 마녀 재판 제안")
+	var accused: Dictionary = t.book.people[3]
+	var n0: int = t.book.people.size()
+	_check(sec.schedule_trial(int(accused.id)) != "" and not sec.trial_open(), "영지민을 고름 → 오늘 18:00")
+	t.minute = t.rules.trial_minute
+	var before: int = t.suspicion
+	var judged: Array[String] = sec.run_trial()
+	var expect: int = t.rules.trial_value_gossip if t.book.has_trait(accused, "gossip") or t.book.has_trait(accused, "pious") else t.rules.trial_value
+	_check(not judged.is_empty() and t.suspicion == maxi(before - expect, 0) and t.book.people.size() < n0 and t.book.by_id(int(accused.id)).is_empty(), "18:00 재판: 의심 −%d · 그 사람 떠남" % expect)
+	_check(t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("마녀 재판")), "모두 기분 −5 (3일)")
+	t.day = 12
+	_check(not sec.trial_open(), "7일에 1번")
+	# 가짜 뱀파이어 사냥: 50↑, 다음 날 −20
+	t.suspicion = 70
+	_check(sec.fake_hunt() and not sec.fake_hunt_open(), "밤 1번")
+	t.day = 13
+	dawn.clear()
+	sec.morning(dawn)
+	_check(t.suspicion == 50 and dawn.any(func(l: String) -> bool: return l.contains("뱀파이어의 시체")), "다음 날 새벽 −20")
+	_check(sec.fake_hunt(), "7일에 2번까지")
+	t.day = 14
+	_check(not sec.fake_hunt_open(), "세 번째는 안 됨")
+	# 공포의 길 · 자애의 길
+	for p in t.book.people:
+		p.fear = 80
+	t.suspicion = 0
+	sec.add(10)
+	_check(sec.fear_path() and sec.path_name() == "공포의 길" and t.suspicion == 7, "공포의 길: 의심 오름 −30%% (10 → 7)")
+	for p in t.book.people:
+		p.fear = 0
+		t.book.add_memory_text(p, "test_joy", "기쁨", 40, 3)
+	_check(sec.kind_path(), "자애의 길: 기분 평균 70↑ (%d)" % t.book.average_mood())
+	t.suspicion = 30
+	sec.ledger.clear()
+	report.clear()
+	sec.daily(report)
+	_check(t.suspicion == 30 + t.book.people.size() / 20 - 8, "자애의 길: 하루 감소 −8 (%d)" % t.suspicion)
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.secret.fake_hunt_days.size() == 2 and copy.secret.trials_done == 1 and copy.secret.tithe_day == sec.tithe_day, "저장: 헌금 · 재판 · 가짜 사냥")
 
 
 func _test_road_network() -> void:
@@ -1303,8 +1378,8 @@ func _test_ruins() -> void:
 	t.plank = 10  # 오두막 비용 (C-021)
 	_check(m.ruins.size() == 2 and m.ruin("cellar").is_empty() and m.ruins.all(func(r: Dictionary) -> bool: return r.name == "폐허"), "폐허 2곳 (이름 없이 「폐허」), 영주 집 지하실 뒤지기 없음")
 	_check(t.ground(Vector2i(4, 9)) == "X" and t.ruin_at(Vector2i(5, 10)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
-	_check(TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well") and TerritoryLogic.building_data("castle_gate") == null,
-		"우물은 새로 지을 수 있음 (C-020), 성문은 없음 (C-021)")
+	_check(TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well") and TerritoryLogic.building_data("castle_gate").unlock_stage == 3,
+		"우물은 새로 지을 수 있음 (C-020), 성문은 방어 시설 3단계 (C-057)")
 	_check(t.place_block_reason("house", Vector2i(4, 9)) == "빈 땅이 아님", "폐허 위에는 새로 못 지음")
 	_check(t.order_search("ruin_house_b") and t.search_block_reason("ruin_house_a") == "" and t.under_construction() == 1, "건축 2명: 하나 뒤지는 중에도 다른 폐허를 더 맡길 수 있음")
 	var wood: int = t.logistics.piled("wood")
@@ -3038,8 +3113,8 @@ func _test_suspicion() -> void:
 	t.suspicion = 20
 	var report: Array[String] = []
 	t.secret.daily(report)
-	_check(t.suspicion == 17 and report.any(func(l: String) -> bool: return l.begins_with("의심 17")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
-		"하루 끝: +2 (성 옆 2명) −5 = 17 · 소문 한 줄")
+	_check(t.suspicion == 17 and report.any(func(l: String) -> bool: return l.begins_with("의심 20 → 17") and l.contains("성 이웃 +2") and l.contains("하루 -5")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
+		"하루 끝: 성 이웃 +2 · 하루 −5 = 17, 새벽 내역 한 줄 「의심 20 → 17」 · 소문 한 줄 (C-057)")
 	var rumor0: Array = Array(t.secret.table.rumors[0])
 	_check(t.book.people.any(func(p: Dictionary) -> bool: return p.log.any(func(l: String) -> bool: return rumor0.any(func(r: String) -> bool: return l.contains(r)))), "의심 0~29 소문이 일지에")
 	for p in t.book.people:
@@ -3060,18 +3135,24 @@ func _test_suspicion() -> void:
 	_check(t.secret.event.get("id", "") == "window" and t.secret.due_event().is_empty(), "2일: 창문의 그림자 (정한 시각 전엔 안 뜸)")
 	t.minute = int(t.secret.event.minute)
 	var due: Dictionary = t.secret.due_event()
-	_check(due.get("id", "") == "window" and String(due.a) != "", "시각이 되면 뜸 (선택지 2개)")
-	t.secret.answer_event("a")
-	_check(t.suspicion == 17 and t.secret.due_event().is_empty(), "세바스에게 맡긴다 → 의심 +5, 한 번만")
+	_check(due.get("id", "") == "window", "시각이 되면 뜸")
+	t.secret.answer_event("ignore")
+	_check(t.suspicion == 20 and t.secret.due_event().is_empty(), "[못 본 척] → 원래 값 +8, 한 번만 (C-057)")
+	t.rules.excuse_success = PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
 	t.secret.event = {"id": "mirror", "minute": 0, "person": 0, "done": false}
-	t.gold = 0
-	_check(t.secret.choice_block_reason("b") != "" and t.secret.answer_event("b") == "", "거울 사기는 금화 20")
-	t.gold = 50
-	t.secret.answer_event("b")
-	_check(t.gold == 30 and t.suspicion == 12, "거울을 걺: 금화 −20 · 의심 −5")
+	_check(t.secret.choice_block_reason("hush") != "", "[입막음]은 사람이 있어야")
+	t.secret.answer_event("excuse")
+	_check(t.suspicion == 15, "[둘러댐] 성공 → −5")
+	t.rules.excuse_success = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	t.secret.event = {"id": "noise", "minute": 0, "person": 0, "done": false}
-	t.secret.answer_event("b")
-	_check(t.suspicion == 17 and t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("오르간 소리")), "오르간 연습: 의심 +5 · 기분 +2")
+	t.secret.answer_event("excuse")
+	_check(t.suspicion == 21, "[둘러댐] 실패 → 원래 4 × 1.5 = +6")
+	var hushed: Dictionary = t.book.people[0]
+	var fear0: int = int(hushed.fear)
+	t.secret.event = {"id": "wine", "minute": 0, "person": int(hushed.id), "done": false}
+	t.secret.answer_event("hush")
+	_check(t.suspicion == 21 and int(hushed.fear) > fear0 and t.book.mood_reasons(hushed).any(func(r: Dictionary) -> bool: return r.text.begins_with("입막음")), "[입막음] → 의심 그대로, 그 사람 공포 +5 · 기분 −10")
+	t.suspicion = 17
 	_check(t.secret.possible_events().has("window") and not t.secret.possible_events().has("mirror"), "거울 사건은 영지민 15명부터")
 	# 100 → (8일 전 처음) 공공연한 비밀 → 60 · 이름 「소문」 (C-050)
 	t.suspicion = 98
@@ -3407,7 +3488,7 @@ func book_names_ok(book: ResidentBook) -> bool:
 	return true
 
 
-## C-050: 영주 식사 단계별 · 적 피 분류 × 단계 · 영주 각성 · 의심 100 → 사냥꾼의 밤 · 결과
+## C-050: 영주 식사 단계별 · 적 피 분류 × 단계 · 영주 각성 · 의심 100 → 교단의 진격 · 결과
 func _test_c050() -> void:
 	var t := _flat()
 	_check(t.lord_meal() == 3, "1단계 영주 식사 피 3")
@@ -3459,18 +3540,32 @@ func _test_c050() -> void:
 	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_shift, 0.1), "전투: 피 단계 · 갈증 이동이 넘어감")
 	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
 
-	# 의심 100: 8일부터 사냥꾼의 밤
+	# 의심 100: 8일부터 교단의 진격
 	var s := _flat()
 	s.day = 8
 	s.suspicion = 98
 	s.secret.add(5)
-	_check(s.secret.hunters_tonight and s.suspicion == 100 and not s.secret.open_secret, "8일 의심 100 → 그날 밤 사냥꾼 (공공연한 비밀 회의 없음)")
+	_check(not s.secret.hunters_tonight and s.secret.crusade_day == 9 and s.suspicion == 100 and not s.secret.open_secret, "8일 의심 100 → 「내일 밤 도착」 예고 (공공연한 비밀 회의 없음, C-057)")
+	s.secret.add(-30)
+	_check(s.suspicion == 100 and s.secret.crusade_minutes_left() > 0, "예고 뒤엔 100에서 멈춤 · 도착까지 남은 시간")
+	s.day = 9
+	var dawn: Array[String] = []
+	s.secret.morning(dawn)
+	_check(s.secret.hunters_tonight and dawn.any(func(l: String) -> bool: return l.contains("오늘 밤")), "다음 날 새벽: 오늘 밤 교단의 진격")
 	var r: TerritoryRules = s.rules
 	var plain: Array[Dictionary] = HuntersLogic.waves(r, 2, 0, false, {})
 	_check(plain[0].enemies.size() == 3 and plain[1].enemies.has("priest") and plain[2].enemies.count("hunter_knight") == 1 and plain[2].enemies.count("crossbowman") == 2, "2단계 첫 판: 자경단 3 / 수도사 2 + 사제 / 기사 1 + 석궁병 2")
 	var prepped: Array[Dictionary] = HuntersLogic.waves(r, 3, 1, false, {"barrier": true, "donation": true})
 	_check(prepped[0].enemies.size() == 2 and not prepped[1].enemies.has("priest") and prepped[2].enemies.count("hunter_knight") == 3, "결계 −1 · 헌금 사제 없음 · 3단계 두 번째 판 기사 3")
 	_check(HuntersLogic.waves(r, 1, 0, true, {})[2].enemies.count("hunter_knight") == r.hunters_knight_max, "강제 판은 기사 최대")
+	_check(HuntersLogic.waves(r, 1, 0, false, {"gate": true})[0].enemies.size() == 2 and HuntersLogic.waves(r, 1, 0, false, {"informant": true})[0].enemies.size() == 4, "성문 1웨이브 −1 · 밀고자 +1 (C-057)")
+	var f := _flat()
+	f.book.add_new(3, "migrant")
+	var grumpy: Dictionary = f.book.people[0]
+	f.book.add_memory_text(grumpy, "test_sad", "시험", -80, 3)
+	_check(not f.secret.informant_at_gate(), "공포의 길이 아니면 밀고자 없음")
+	f.book.add_fear_all(100)
+	_check(f.secret.fear_path() and f.book.mood(grumpy) <= r.informant_mood and f.secret.informant_at_gate(), "공포의 길 + 기분 30↓ 영지민 → 밀고자가 문을 엶 (공포 %d · 기분 %d)" % [f.fear, f.book.mood(grumpy)])
 	_check(HuntersLogic.leave_count(40, 0, r, false) == 4 and HuntersLogic.leave_count(40, 1, r, false) == 3 and HuntersLogic.leave_count(40, 2, r, false) == 2 and HuntersLogic.leave_count(40, 0, r, true) == 2 and HuntersLogic.leave_count(40, 3, r, false) == 0,
 		"떠나는 사람: 0웨이브 10%% · 1웨이브 5%% (최소 3) · 2웨이브 2명 · 숨기면 절반 · 이기면 0")
 
@@ -3482,7 +3577,7 @@ func _test_c050() -> void:
 	var fear_before: int = s.fear
 	var res: Dictionary = HuntersLogic.apply_result(s, 0, {})
 	_check(String(near_big.get("damaged", "")) == "burned" and int(near_big.days_left) == 1 and not (near_big.need as Dictionary).is_empty(), "영주 집 가까운 건물 전소 → 재료 50%%로 다시 짓는 공사")
-	_check(String(near_small.get("damaged", "")) == "burned" and String(far.get("damaged", "")) == "", "두 번째로 가까운 것까지 2채, 먼 건물은 무사")
+	_check(String(near_small.get("damaged", "")) == "burned" and String(far.get("damaged", "")) == "burned", "못 막은 웨이브마다 1채: 0웨이브 = 가까운 순 3채 (울타리 없음, C-057)")
 	_check(s.book.population() <= pop - 1 and s.fear >= fear_before and s.suspicion == 60 and int(res.lord_hp_penalty) == r.hunters_zero_lord_hp_pct, "영지민이 떠남 · 공포 · 의심 60 · 다음 밤 영주 HP −30%%")
 	_check(not s.secret.hunters_tonight and s.secret.hunters_rest_until == s.day + 3, "진 뒤 3일은 안 옴")
 	s.suspicion = 98
@@ -3496,18 +3591,23 @@ func _test_c050() -> void:
 	w.secret.hunters_tonight = true
 	var won: Dictionary = HuntersLogic.apply_result(w, 3, {})
 	_check(w.suspicion == 40 and w.blood == 30 and int(w.items.get("silver_shard", 0)) == 3 and int(won.blood) == 30 and w.secret.hunters_rest_until == 0 and w.secret.hunters_count == 1, "3웨이브 승리: 의심 40 · 피 30 · 은 조각 3")
-	# 2웨이브: 2레벨 건물 반파 → 1레벨
+	# 2웨이브 (C-057): 방어선 안 시설이 먼저 부서짐 → 정비 공사 30%, 다 고치면 다시 셈
 	var h := _flat()
 	h.day = 9
 	var house: Dictionary = _put_building(h, "dormitory", Vector2i(13, 7))
 	house.level = 2
+	var fence: Dictionary = _put_building(h, "fence", Vector2i(12, 12))
+	_check(int(h.defense_counts().get("fence", 0)) == 1, "방어선 안 울타리 1")
+	var h_lines: Array = HuntersLogic.apply_result(h, 2, {}).lines
+	_check(String(fence.get("damaged", "")) == "broken" and int(fence.days_left) == 1 and String(house.get("damaged", "")) == "" and int(house.level) == 2 and h.defense_counts().is_empty()
+		and h_lines.any(func(l: String) -> bool: return l.begins_with("정비가 필요한 건물")), "2웨이브: 울타리가 대신 부서짐 (집은 무사) · 「정비가 필요한 건물 1」")
 	HuntersLogic.apply_result(h, 2, {})
-	_check(int(house.level) == 1 and int(house.days_left) == 0, "2웨이브: 반파 = 레벨 −1")
+	_check(String(house.get("damaged", "")) == "half" and int(house.days_left) == 1 and not (house.need as Dictionary).is_empty(), "시설이 없으면 가까운 건물 반파 → 재료 30%% 정비 공사")
 
 	# 런 흐름: 해 질 녘 사냥꾼 → 성을 지킨다 → 3웨이브 → 새벽
 	run.territory.day = 9
 	run.territory.secret.hunters_tonight = true
-	_check(run.hunters_due(), "해 질 녘: 사냥꾼의 밤")
+	_check(run.hunters_due(), "해 질 녘: 교단의 진격")
 	run.territory.blood = 30
 	run.start_hunters({"barrier": true, "donation": true})
 	_check(run.territory.blood <= 10 and bool(run.hunters.prep.get("barrier", false)) and not run.hunters.prep.has("donation"), "결계 피 20 (식사 포함) · 금화 없으면 헌금 안 됨")
@@ -3518,7 +3618,7 @@ func _test_c050() -> void:
 	_check(run.night_done and run.picks_left == 0 and bool(run.last_night.get("hunters", false)) and not lines.is_empty() and run.territory.suspicion == 40, "끝: 새벽으로 · 귀환 보상 없음 · 의심 40")
 	# 강제 판 (28일) · [사냥을 나간다] → 0웨이브 결과
 	run.territory.day = 28
-	_check(run.hunters_forced() and run.hunters_due(), "28일: 의심과 상관없이 강제 사냥꾼의 밤")
+	_check(run.hunters_forced() and run.hunters_due(), "28일: 의심과 상관없이 강제 교단의 진격")
 	run.skip_hunters()
 	_check(not run.hunters_due(), "사냥을 나가면 해 질 녘 창은 안 뜸")
 	var away := run.make_night_map()

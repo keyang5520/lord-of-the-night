@@ -130,6 +130,8 @@ var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
 ## 숲지기 묘목 (C-052): 베어 낸 숲 칸 "x,y" → 숲이 되는 날
 var saplings: Dictionary = {}
+## 가진 설계도 (C-054): 건물 id. 있어야 그 설계도 건물을 지음 (영지에 하나씩)
+var blueprints: Array[String] = []
 ## 볼크 걸작 (C-052): 무기 강화 +1 더를 쓴 날
 var masterwork_day: int = -1
 ## 채집꾼이 오늘 딴 약초밭 · 버섯 칸 "x,y" → 날 (C-052: 칸마다 하루 한 번)
@@ -204,7 +206,7 @@ var slept_day: int = 0
 var bed_minute: int = 960
 ## 근무 시간 (C-039): 06:00부터 몇 시간 일하나 (2~20, 기본 16 = 22:00). 끝나면 자동으로 잠. 저장 · 다음 날로 이어짐
 var work_hours: int = 16
-## 이 날은 모든 영지민이 일을 쉼 (사냥꾼의 밤 「영지민을 숨긴다」, C-050)
+## 이 날은 모든 영지민이 일을 쉼 (교단의 진격 「영지민을 숨긴다」, C-050)
 var holiday_day: int = -1
 ## 그 단계 보스를 이긴 가장 높은 영지 단계 (승급 의식 조건, buildings.md 3장)
 var boss_stage: int = 0
@@ -484,6 +486,9 @@ func reveal_companions() -> Array[Dictionary]:
 
 ## 처음 3일 잠금 (day-play.md 12-3, C-020): 건물 → "" 지을 수 있음 · "감찰관이 다녀간 뒤에 (4일부터)" · "5일부터" · "2일부터" (식재창고, C-024)
 func build_lock(id: String) -> String:
+	var bdata: BuildingData = building_data(id)
+	if bdata != null and bdata.blueprint and not blueprints.has(id):
+		return "설계도가 있어야 (밤에서)"
 	if not first_days:
 		return ""
 	if day < int(rules.open_day.get(id, 0)):
@@ -493,6 +498,23 @@ func build_lock(id: String) -> String:
 	if day <= rules.inspection_day + 1 and rules.late_buildings.has(id):
 		return "%d일부터" % (rules.inspection_day + 2)
 	return ""
+
+
+## 방어선 (C-057): 영주 집 반경 12칸 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
+const DEFENSE_IDS: Dictionary = {"fence": "fence", "watchtower": "tower", "castle_gate": "gate", "crossbow_tower": "crossbow", "torch_pillar": "torch"}
+
+
+func in_defense_line(b: Dictionary) -> bool:
+	return center_of(b).distance_to(castle_center()) <= rules.defense_radius
+
+
+func defense_counts() -> Dictionary:
+	var counts: Dictionary = {}
+	for b in buildings:
+		if DEFENSE_IDS.has(b.id) and int(b.days_left) == 0 and String(b.get("damaged", "")) == "" and in_defense_line(b):
+			var key: String = DEFENSE_IDS[b.id]
+			counts[key] = int(counts.get(key, 0)) + 1
+	return counts
 
 
 ## 처음 3일에 잠긴 기능 (헌혈 · 밤 근무 · 집사 지침 · 지하 감옥 · 서약 · 장터 · 알현): 잠겼으면 이유, 아니면 ""
@@ -1374,7 +1396,7 @@ func efficiency(b: Dictionary) -> float:
 
 
 func _efficiency_raw(b: Dictionary) -> float:
-	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b)
+	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b) + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 효율 +10% (C-057)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
@@ -1533,10 +1555,10 @@ func _edicts_new_day(report: Array[String]) -> void:
 		for p: Dictionary in book.people:
 			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)
 	if has_edict("outside_dawn"):
-		secret.add(roundi(edict_set.value2("outside_dawn")))
+		secret.add(roundi(edict_set.value2("outside_dawn")), "칙령")
 		report.append("관 밖의 새벽: 밤늦게 돌아다니는 영주를 본 사람이 있습니다. (의심 +%d)" % roundi(edict_set.value2("outside_dawn")))
 	if edict_tag_level("shadow") >= 6:
-		secret.add(-rules.edict_shadow6_suspicion)
+		secret.add(-rules.edict_shadow6_suspicion, "칙령")
 	if edict_tag_level("prosperity") >= 6:
 		for b in buildings:
 			if is_build_site(b):
@@ -1574,7 +1596,8 @@ func advance_day() -> Array[String]:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
 			report.append("굶주림을 못 견딘 %s가 떠났습니다." % ", ".join(names))
-	# 5. 의심: 성 가까이 사는 영지민 · 하루 감소 · 소문 (C-020 ⑧)
+	# 5. 의심: 성장 · 성 이웃 · 밀고 · 하루 감소 · 소문 → 내역 한 줄 (C-057). 근무가 일찍 끝나 못 연 재판은 지금
+	report.append_array(secret.run_trial(true))
 	secret.daily(report)
 	book.assign_homes()
 	report.append("영지민 %d명 · 행복 %d · 공포 %d" % [residents, happiness, fear])
@@ -1702,6 +1725,9 @@ func work_until(m: int) -> Array[String]:
 			logistics.lines.clear()
 		if minute % 60 == 0:
 			lines.append_array(_end_hour())
+			var judged: Array[String] = secret.run_trial()  # 18:00 마녀 재판 (C-057)
+			lines.append_array(judged)
+			_day_report.append_array(judged)
 			var visit: String = gate.visit_hour()  # 성문 나그네 (확률, 2026-12-09)
 			if visit != "":
 				lines.append(visit)
@@ -1883,7 +1909,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "saplings": saplings.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "saplings": saplings.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -2001,6 +2027,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key: String in d.get("saplings", {}):
 		t.saplings[key] = int(d.saplings[key])
 	t.masterwork_day = int(d.get("masterwork_day", -1))
+	for id in d.get("blueprints", []):
+		t.blueprints.append(String(id))
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
@@ -2151,14 +2179,13 @@ func got_today(b: Dictionary, res: String) -> int:
 func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 	match b.id:
 		"tax_office":
-			# 영지민 1명당 1 × (1 + 그 영지민 공포%) (residents.md 5장)
-			var total: float = 0.0
-			for p in book.people:
-				total += 1.0 + book.fear_of(p) / 100.0
+			# 영지민 1명당 1 (공포 보너스는 공포의 길 +10%로 바뀜, C-057 · residents.md 5장)
+			var total: float = float(book.people.size())
 			var star: float = 1.0  # 세금 일 영지민의 솜씨 「지능」 ★ (★1 ×1 · ★2 ×1.5 …, 2026-12-09)
 			for p in book.seated(b.uid, "day"):
 				star = maxf(star, book.star_speed(p, "int"))
 			var finch: float = 1.0 + rules.supervise_tax if special(b, "tax_officer") else 1.0  # 핀치 감독: 세금 +50% (C-052)
+			finch *= 1.0 + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 세금 +10% (C-057)
 			return {"gold": total * eff * labor * star * finch}
 	return {}
 
@@ -2208,12 +2235,13 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff))
 			var before: int = blood
 			var osric: bool = special(b, "alchemist")  # 오스릭 감독: 헌혈 피 +20% · 하급 회복약 1 (C-052)
-			blood = mini(blood + edict_blood(roundi(int(result.blood) * (1.0 + rules.supervise_donation if osric else 1.0))), blood_cap())
+			var fear_bonus: float = 1.0 + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 헌혈 +10% (C-057)
+			blood = mini(blood + edict_blood(roundi(int(result.blood) * (1.0 + rules.supervise_donation if osric else 1.0) * fear_bonus)), blood_cap())
 			report.append("병원: 영지민 %d명 헌혈, 피 +%d" % [result.count, blood - before])
 			if osric:
 				items["potion_small"] = int(items.get("potion_small", 0)) + 1
 				report.append("오스릭: 하급 회복약 1개를 달였습니다.")
-			secret.add(int(result.count) * rules.suspicion_donation)
+			secret.add(int(result.count) * rules.suspicion_donation, "헌혈")
 			if crit:
 				blood = mini(blood + 20, blood_cap())
 				report.append("대성공! 희귀 혈액형 (피 +20)")
@@ -2265,6 +2293,7 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 
 ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 공포
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
+	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
 	report.append("%s: %s" % [label, building_data(b.id).display_name])
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "gallows" and not fear_applied.has(b.uid):
@@ -2803,10 +2832,10 @@ func answer_hunger(choice: String) -> String:
 	hunger_event.choice = choice
 	var p: Dictionary = book.by_id(int(hunger_event.person))
 	if choice == "resist":
-		secret.add(rules.hunger_resist_suspicion)
+		secret.add(rules.hunger_resist_suspicion, "굶주림")
 		return "영주는 커튼을 닫았습니다. 오늘 밤은 몹시 굶주릴 것입니다. (그 밤 최대 HP −%d%% · 의심 +%d)" % [rules.lord_hunger_steps[-1], rules.hunger_resist_suspicion]
 	blood = mini(blood + rules.hunger_bite_blood, blood_cap())
-	secret.add(rules.hunger_bite_suspicion)
+	secret.add(rules.hunger_bite_suspicion, "굶주림")
 	if not p.is_empty():
 		p.fatigue = mini(int(p.fatigue) + rules.hunger_bite_fatigue, 100)
 		var hurt: Array = [p]

@@ -481,7 +481,7 @@ func is_sick(p: Dictionary) -> bool:
 func awake(p: Dictionary) -> bool:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
-	if p.get("down", false) or t.holiday_day == t.day:  # 사냥꾼의 밤 「영지민을 숨긴다」 다음 날 (C-050)
+	if p.get("down", false) or t.holiday_day == t.day:  # 교단의 진격 「영지민을 숨긴다」 다음 날 (C-050)
 		return false
 	if String(p.get("shift", "day")) == "night" and t.minute < r.night_hours * 60:
 		return false
@@ -816,7 +816,7 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		total += r.donation_blood * taste * (1.0 + fear_of(p) / 100.0) * (1.0 + bath) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -826,7 +826,8 @@ func donate(slots: int) -> Dictionary:
 			p.loyalty = clampi(p.loyalty + 2, 0, 100)
 			_write_log(p, "worshipper_donated")
 		else:
-			add_memory(p, "donated")
+			if not t.secret.kind_path():  # 자애의 길: 헌혈해도 기분 안 상함 (C-057)
+				add_memory(p, "donated")
 			_write_log(p, "donated")
 		if policy == "squeeze":
 			add_fear(p, r.squeeze_fear)

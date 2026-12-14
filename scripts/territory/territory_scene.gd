@@ -1083,7 +1083,7 @@ func _portal_go() -> void:
 		get_tree().change_scene_to_file(MENU_SCENE)
 		return
 	var region: Dictionary = _run.departure_region(_run.current_day())
-	if region.is_empty() or _run.hunters_due():  # 갈 곳이 없거나 사냥꾼의 밤이면 (C-050) 해 질 녘 준비에서 고르게
+	if region.is_empty() or _run.hunters_due():  # 갈 곳이 없거나 교단의 진격이면 (C-050) 해 질 녘 준비에서 고르게
 		get_tree().change_scene_to_file(GameState.DUSK_SCENE)
 		return
 	GameState.depart_to_field(region.id)

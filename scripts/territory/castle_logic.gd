@@ -215,7 +215,7 @@ func prisoner_action(id: int, action: String) -> String:
 		"execute":
 			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0))
 			_book().add_fear_all(r.execute_fear)
-			t.secret.add(r.suspicion_execution)  # 처형 의심 +10 (C-020 ⑧)
+			t.secret.add(r.suspicion_execution, "처형")  # 처형 의심 +10 (C-020 ⑧)
 			for person in _book().people:
 				_book().add_memory(person, "execution_seen", -2, 2)
 			prisoners.erase(p)
@@ -477,11 +477,13 @@ func price_mult() -> float:
 		mult *= 1.0 - r.haggle_finch
 	if t.fear >= r.haggle_fear_threshold:
 		mult *= 1.0 - r.haggle_fear
+	if t.secret.stage() >= 1:  # 소문 이상: 장날 +10% (C-057)
+		mult *= 1.0 + r.market_rumor_markup
 	return mult
 
 
 func price_of(entry: Dictionary) -> int:
-	return ceili(entry.price * price_mult())
+	return ceili(entry.price * price_mult() - 0.0001)
 
 
 ## 장날 새벽: 물건 늘어놓기 (그날만)

@@ -41,9 +41,13 @@ var _pending_card: SkillData = null
 var _pending_left: float = 0.0
 ## 일시정지 중 예약한 카드 (풀리면 바로 나감, 카드마다 하나)
 var _reserved: Array[SkillData] = []
-## 사냥꾼의 밤: 이 전투가 시작한 웨이브 (중단 뒤 이어 하기) · 지금까지 저장한 웨이브
+## 교단의 진격: 이 전투가 시작한 웨이브 (중단 뒤 이어 하기) · 지금까지 저장한 웨이브
 var _hunters_start: int = 0
 var _hunters_saved: int = 0
+## 교단의 진격 연출 (C-057 ⑥): 영지 앞마당 배경 · 처음 5초 횃불 행렬 (그동안 전투 시계 멈춤, 클릭하면 넘김)
+var _backdrop: CrusadeBackdrop
+var _intro_left: float = 0.0
+const CRUSADE_INTRO_SEC: float = 5.0
 ## 튜토리얼: 이미 띄운 순간 안내
 var _lesson_shown: Dictionary = {}
 
@@ -69,7 +73,7 @@ var _log: RichTextLabel
 func _ready() -> void:
 	var run: RunState = GameState.run
 	if run != null and GameState.field_encounter != null:
-		encounter = GameState.field_encounter  # 밤 지도 · 영지 사건 · 사냥꾼의 밤
+		encounter = GameState.field_encounter  # 밤 지도 · 영지 사건 · 교단의 진격
 	elif run != null:
 		encounter = run.current_encounter()
 	elif GameState.selected_encounter != null:
@@ -80,8 +84,15 @@ func _ready() -> void:
 	_logic.changed.connect(_refresh)
 	if GameState.hunters_battle and run != null:
 		_queue_hunter_waves(run)
+		_logic.defense = run.hunters.get("defense", {}).duplicate()  # 방어 시설 · 함정 (C-057)
+		if bool(run.hunters.get("prep", {}).get("trap", false)):
+			_logic.defense["trap"] = true
+		for unit_id: String in run.hunters.get("reserves", []):  # 예비 칸 → 민병 (C-057)
+			if ResourceLoader.exists("res://data/units/%s.tres" % unit_id):
+				var base: UnitData = load("res://data/units/%s.tres" % unit_id)
+				_logic.reserves.append(base.at_level(run.levels.get(unit_id, 1)) if unit_id != "militia" else base)
 	_build_ui()
-	# 보스 · 정예 전투 · 사냥꾼의 밤은 [자동]이 꺼진 채 시작 (C-051 3-3)
+	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
 	_set_auto(GameState.battle_auto and not tough and not GameState.hunters_battle)
 	_set_speed(mini(GameState.battle_speed, 2))
@@ -90,10 +101,13 @@ func _ready() -> void:
 			_set_auto(false)  # 첫 전투는 카드를 직접 눌러 보게
 		_notice("📖 " + LESSONS[encounter.lesson])
 	_logic.start()
+	if _backdrop != null and _hunters_start == 0:  # 연출 5초: 숲 쪽 도로에서 횃불 행렬 · 영지민 문이 닫힘
+		_intro_left = CRUSADE_INTRO_SEC
+		_notice("숲 쪽 도로에서 횃불 행렬이 다가온다. 영지민들의 집집마다 문이 닫힌다… (클릭하면 넘김)")
 	_refresh()
 
 
-## 사냥꾼의 밤 (C-051 10장): 한 화면에서 남은 웨이브를 이어서
+## 교단의 진격 (C-051 10장): 한 화면에서 남은 웨이브를 이어서
 func _queue_hunter_waves(run: RunState) -> void:
 	_hunters_start = int(run.hunters.wave)
 	_hunters_saved = _hunters_start
@@ -112,7 +126,11 @@ func _process(delta: float) -> void:
 		_pending_left -= delta
 		if _pending_left <= 0.0:
 			_fire_card(_pending_card, null)  # 0.5초 안에 안 고르면 집중 공격 대상 → HP가 가장 적은 적
-	if not _paused:
+	if _intro_left > 0.0:
+		_intro_left -= delta
+		if _intro_left <= 0.0:
+			_notice("── 1웨이브: 횃불 든 자경단이 앞마당으로 들이닥친다! ──")
+	elif not _paused:
 		_acc += delta * GameState.battle_speed
 		var steps: int = 0
 		while _acc >= _logic.rules.tick and steps < 40:
@@ -174,7 +192,7 @@ func _after_steps() -> void:
 		_finish()
 
 
-## 사냥꾼의 밤: 웨이브를 넘길 때마다 저장 (중단하면 그 웨이브 처음부터, C-051 10장)
+## 교단의 진격: 웨이브를 넘길 때마다 저장 (중단하면 그 웨이브 처음부터, C-051 10장)
 func _save_hunter_progress() -> void:
 	var cleared: int = _hunters_start + _logic.wave_index
 	while _hunters_saved < cleared:
@@ -341,6 +359,10 @@ func _set_auto(on: bool) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
 		return
+	if _intro_left > 0.0:  # 교단의 진격 연출 넘기기
+		_intro_left = 0.001
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action("battle_pause"):
 		_toggle_pause()
 	elif event.is_action("battle_speed"):
@@ -469,14 +491,14 @@ func _show_run_result(lines: PackedStringArray) -> void:
 	_add_button("메뉴로", "", "진행은 밤 출발 때 자동 저장된다", _go_to_select)
 
 
-## 사냥꾼의 밤 (C-051 10장): 한 화면에서 3웨이브가 끝났거나 영주가 쓰러짐 → 결과 → 새벽.
+## 교단의 진격 (C-051 10장): 한 화면에서 3웨이브가 끝났거나 영주가 쓰러짐 → 결과 → 새벽.
 ## 영주가 쓰러져도 게임 오버가 아님 (관으로 도망 = 그 웨이브 패배)
 func _show_hunters_result(lines: PackedStringArray) -> void:
 	var run: RunState = GameState.run
 	var result: BattleLogic.Result = _logic.get_result()
 	_save_hunter_progress()
 	if result == BattleLogic.Result.DEFEAT:
-		lines = PackedStringArray(["영주님이 관으로 몸을 피했습니다. 사냥꾼들이 문을 두드립니다… (사냥꾼의 밤엔 게임 오버가 아님)"])
+		lines = PackedStringArray(["영주님이 관으로 몸을 피했습니다. 심판관들이 문을 두드립니다… (교단의 진격엔 게임 오버가 아님)"])
 	else:
 		run.record_battle(_logic, encounter)
 		while int(run.hunters.wave) < run.hunters.waves.size():
@@ -484,6 +506,9 @@ func _show_hunters_result(lines: PackedStringArray) -> void:
 	GameState.field_encounter = null
 	GameState.hunters_battle = false
 	lines.append_array(run.finish_hunters())
+	if _backdrop != null:  # 연출: 부서진 시설 · 건물에 연기 (C-057 ⑥)
+		_backdrop.aftermath = true
+		_backdrop.queue_redraw()
 	GameState.save_dawn()
 	_clear_menu("\n".join(lines))
 	_add_button("새벽으로 ▶", "", "남은 밤은 빨리 감기 (밤 근무 영지민은 그대로)", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
@@ -657,6 +682,13 @@ func _build_ui() -> void:
 	background.color = Color(0.07, 0.06, 0.1)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+	if GameState.hunters_battle and GameState.run != null and GameState.run.territory != null:
+		_backdrop = CrusadeBackdrop.new()  # 교단의 진격: 내 영지 앞마당 위에서 싸움 (C-057 ⑥)
+		_backdrop.name = "CrusadeBackdrop"
+		_backdrop.territory = GameState.run.territory
+		_backdrop.modulate = Color(1, 1, 1, 0.6)
+		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(_backdrop)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

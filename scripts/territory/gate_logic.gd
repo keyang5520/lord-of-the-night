@@ -61,6 +61,8 @@ func applicant_count(day: int) -> int:
 	if t.yesterday_satiety >= r.gate_fed_at:
 		n += r.gate_fed_bonus
 	n += t.secret.applicant_change(day)
+	if day > r.inspection_day:  # 의심 단계 (C-057): 평온 +1 · 수배 −1 (처음 3일 튜토리얼 인원은 그대로)
+		n += {0: 1, 3: -1}.get(t.secret.stage(), 0)
 	return maxi(n, 0)
 
 
@@ -335,7 +337,7 @@ func accept(index: int, job: String, home_uid: int) -> String:
 		t.book.set_job(q, their, seat_for(their))
 		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
 	if int(a.suspicion) > 0:
-		t.secret.add(int(a.suspicion))
+		t.secret.add(int(a.suspicion), "수상한 지원자")
 		line += " 의심 +%d" % int(a.suspicion)
 	if a.sus_id == "clerk":
 		line += " — " + t.secret.give_clerk_hint()

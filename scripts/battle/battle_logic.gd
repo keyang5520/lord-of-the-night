@@ -65,10 +65,15 @@ var auto_stop_reason: String = ""
 ## 「이긴 이유」 (battle.md): "이름|종류" → 수치. 종류 cover · block · heal · kill
 var stats: Dictionary = {}
 
-## 사냥꾼의 밤 (C-051 10장): 다음 웨이브들. 각 웨이브 = {"enemies": Array[UnitData], "slots": PackedInt32Array}
+## 교단의 진격 (C-051 10장): 다음 웨이브들. 각 웨이브 = {"enemies": Array[UnitData], "slots": PackedInt32Array}
 var waves: Array[Dictionary] = []
 ## 지금 싸우는 웨이브 (0부터). 웨이브 없는 전투는 0
 var wave_index: int = 0
+## 교단의 진격 방어 시설 (C-057): {fence, tower, crossbow, torch, trap} 방어선 안에 멀쩡한 수 · 함정
+var defense: Dictionary = {}
+## 교단의 진격 예비 칸 (C-057): 앞에서 쓰러지면 빈자리에 2초 뒤 들어오는 동료 → 민병 순서 (UnitData, 레벨은 데이터 그대로)
+var reserves: Array[UnitData] = []
+var _reserve_wait: float = 0.0
 ## 숨 고르기 남은 초 (0이면 아님)
 var wave_break_left: float = 0.0
 ## 화면 · 로그의 웨이브 번호 시작 (중단 뒤 2웨이브부터 이어 하면 1)
@@ -171,7 +176,7 @@ func add_item(item: ItemData, count: int) -> void:
 	item_counts[item] += count
 
 
-## 사냥꾼의 밤: 지금 웨이브 다음에 올 웨이브를 더한다 (HP · 상태 · 대기 이어짐, C-051 10장). level -1이면 이 전투의 적 레벨
+## 교단의 진격: 지금 웨이브 다음에 올 웨이브를 더한다 (HP · 상태 · 대기 이어짐, C-051 10장). level -1이면 이 전투의 적 레벨
 func add_wave(enemies: Array[UnitData], slots: PackedInt32Array, level: int = -1) -> void:
 	waves.append({"enemies": enemies, "slots": slots, "level": level if level > 0 else enemy_level})
 
@@ -209,6 +214,8 @@ func start() -> void:
 		var gazed: BattleUnit = _pick(foes)
 		_add_status(gazed, BattleTypes.Status.WEAKEN, SkillEffect.make(BattleTypes.Effect.WEAKEN, 0, float(edicts.cold_gaze)))
 		message.emit("영주의 차가운 눈빛에 %s 얼어붙는다 (약화 %s초)" % [BattleTypes.josa(gazed.get_display_name(), "이", "가"), _sec_text(float(edicts.cold_gaze))])
+	if not defense.is_empty():
+		_defense_wave(foes)
 	if ambush:
 		message.emit("적은 등 뒤를 찔려 아직 정신을 못 차린다! (처음 %d초 행동 없음)" % roundi(rules.ambush_enemy_wait))
 	elif enemy_first:
@@ -264,6 +271,7 @@ func step() -> void:
 	for team: BattleUnit.Team in [BattleUnit.Team.PLAYER, BattleUnit.Team.ENEMY]:
 		_check_front(team, dt)
 	_long_fight()
+	_reserve_tick(dt)
 	if auto_lord:
 		_lord_auto_tick()
 	_check_wave_clear()
@@ -502,6 +510,63 @@ func is_dawn() -> bool:
 	return time + 0.0001 >= rules.dawn_from
 
 
+## 예비 칸 (C-057): 우리 편 자리(0~4)가 비면 reserve_delay초 뒤 예비 → 민병 순서로 채움
+func _reserve_tick(dt: float) -> void:
+	if reserves.is_empty():
+		return
+	var taken: Dictionary = {}
+	for u in units:
+		if u.team == BattleUnit.Team.PLAYER and u.is_active():
+			taken[u.slot] = true
+	var free: int = -1
+	for s in BattleTypes.FRONT_SLOTS + 2:
+		if not taken.has(s):
+			free = s
+			break
+	if free < 0:
+		_reserve_wait = 0.0
+		return
+	_reserve_wait += dt
+	if _reserve_wait < rules.reserve_delay:
+		return
+	_reserve_wait = 0.0
+	var data: UnitData = reserves.pop_front()
+	var unit := BattleUnit.new(data, BattleUnit.Team.PLAYER, free)
+	unit.beat_timer = unit.data.beat
+	units.append(unit)
+	message.emit("%s 빈자리로 뛰어든다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+	changed.emit()
+
+
+## 웨이브가 들어올 때 방어 시설 (C-057): 울타리 → 앞줄 3초 묶임 · 망루 → 적 하나 큰 피해 (뒷줄 먼저) · 석궁 망대 → 적 전원 피해
+func _defense_wave(foes: Array[BattleUnit]) -> void:
+	if foes.is_empty():
+		return
+	if int(defense.get("fence", 0)) > 0:
+		for foe in foes:
+			if foe.slot < BattleTypes.FRONT_SLOTS:
+				foe.beat_timer += rules.fence_hold
+		message.emit("나무 울타리에 막혀 앞줄 적이 %d초 동안 다가오지 못한다" % roundi(rules.fence_hold))
+	for i in int(defense.get("tower", 0)):
+		var back: Array[BattleUnit] = foes.filter(func(u: BattleUnit) -> bool: return u.is_active() and u.slot >= BattleTypes.FRONT_SLOTS)
+		var pool: Array[BattleUnit] = back if not back.is_empty() else foes.filter(func(u: BattleUnit) -> bool: return u.is_active())
+		if pool.is_empty():
+			break
+		var target: BattleUnit = pool[rng.randi_range(0, pool.size() - 1)]
+		target.take_damage(maxi(roundi(target.data.max_hp * rules.tower_damage_pct), 1))
+		message.emit("망루의 화살이 %s 꿰뚫는다" % BattleTypes.josa(target.get_display_name(), "을", "를"))
+	if bool(defense.get("trap", false)):
+		for foe in foes:
+			if foe.is_active() and foe.slot < BattleTypes.FRONT_SLOTS:
+				_add_status(foe, BattleTypes.Status.BLEED, SkillEffect.make(BattleTypes.Effect.BLEED, rules.trap_bleed, rules.trap_seconds))
+		message.emit("앞줄 적이 함정에 걸려 피를 흘린다")
+	if int(defense.get("crossbow", 0)) > 0:
+		for foe in foes:
+			if foe.is_active():
+				foe.take_damage(maxi(roundi(foe.data.max_hp * rules.crossbow_damage_pct), 1))
+		message.emit("석궁 망대가 적 모두에게 볼트를 퍼붓는다")
+
+
 ## 웨이브를 다 쓰러뜨렸고 다음 웨이브가 남았으면 숨 고르기 시작
 func _check_wave_clear() -> void:
 	if wave_break_left > 0.0 or wave_index >= waves.size():
@@ -531,6 +596,8 @@ func _spawn_next_wave() -> void:
 		added.append(unit)
 	_name_duplicates(added)
 	message.emit("── %d웨이브가 오른쪽에서 걸어 들어온다! ──" % (wave_offset + wave_index + 1))
+	if not defense.is_empty():
+		_defense_wave(added)
 	for unit in added:
 		for p in unit.get_passives():
 			if p.trigger == BattleTypes.Trigger.BATTLE_START:
@@ -1340,6 +1407,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if thirst > 0.0:
 		attack *= 1.0 + thirst
 		notes.append("갈증 +%d%%" % roundi(thirst * 100))
+	if attacker.team == BattleUnit.Team.PLAYER and int(defense.get("torch", 0)) > 0:  # 횃불 기둥 (C-057)
+		attack *= 1.0 + rules.torch_attack * mini(int(defense.torch), rules.torch_max)
 	if attacker.data.is_lord and ambush and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 기습 전투
 		attack *= 1.0 + float(edicts.shadow_back) / 100.0
 	# ① 기본 피해 (battle.md 2장)
@@ -1354,12 +1423,12 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
 	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
-	var defense: float = defense_of(victim)
+	var armor: float = defense_of(victim)
 	var pierce: SkillEffect = skill.get_effect(BattleTypes.Effect.PIERCE)
-	if pierce != null and defense > 0:
-		defense *= 1.0 - pierce.value / 100.0
+	if pierce != null and armor > 0:
+		armor *= 1.0 - pierce.value / 100.0
 		notes.append("방어 %d%% 무시" % pierce.value)
-	raw = maxf(raw - defense, raw * rules.min_damage_ratio)
+	raw = maxf(raw - armor, raw * rules.min_damage_ratio)
 	if attacker.data.is_lord and skill.is_basic_attack and cycle_pending > 0.0:  # 칙령 「피의 순환」
 		raw += cycle_pending
 		notes.append("피의 순환 +%d" % roundi(cycle_pending))

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_0jfdv"]
+
+[resource]
+script = ExtResource("1_0jfdv")
+id = "crossbow_tower"
+display_name = "석궁 망대"
+size = Vector2i(2, 2)
+cost_wood = 12
+cost_iron = 6
+effect_text = "교단의 진격 · 초소 방어: 매 웨이브 적 전원 피해. 설계도 (C-054 · C-057)"
+proto = true
+category = "defense"
+tooltip = PackedStringArray("매 웨이브 적 전원 최대 HP 12%", "설계도가 있어야 지을 수 있음")
+max_count = 1
+blueprint = true
+night_bonuses = PackedStringArray()

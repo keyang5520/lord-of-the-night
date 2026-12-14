@@ -69,6 +69,8 @@ extends Resource
 @export var same_kind_max: int = 2
 ## 나그네: N일 밤부터 밤마다 이 확률로 1명
 @export var traveler_from_day: int = 4
+## 가짜 뱀파이어 사냥 (C-057): 시체를 꾸미는 데 쓰는 밤 시간 (분)
+@export var fake_hunt_minutes: int = 60
 @export var traveler_chance: float = 0.5
 ## 안개 핀 수 (최소~최대)
 @export var fog_min: int = 1

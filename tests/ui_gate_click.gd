@@ -121,8 +121,9 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(box.visible and _has_text(box, "창백한 얼굴"), "시각이 되면 낮 사건 창 (창문의 그림자)")
-	await _press(_find_button(box, "세바스에게 맡긴다"))
-	_check(t.suspicion == 5 and not box.visible, "세바스에게 맡긴다 → 의심 +5, 창 닫힘")
+	_check(_find_button(box, "둘러댄다") != null and _find_button(box, "입을 막는다") != null, "세바스 핑계 3선택: 둘러댄다 · 못 본 척 · 입을 막는다 (C-057)")
+	await _press(_find_button(box, "못 본 척한다"))
+	_check(t.suspicion == int(t.rules.secret_event_base.window) and not box.visible, "못 본 척한다 → 원래 값 의심 +%d, 창 닫힘" % int(t.rules.secret_event_base.window))
 
 	print("[18:00 오늘 밤 모닥불 (C-034 ①)]")
 	t.work_until(t.rules.bonfire_minute - 10)

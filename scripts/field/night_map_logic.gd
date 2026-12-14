@@ -94,6 +94,12 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 ## 리라가 사냥막을 감독하면 1 (보통 밤 전투 핀 +1, C-052)
 var extra_battle_pins: int = 0
+## 영지 의심 단계 (C-057, SecretLogic.stage): 2 감시 → 교회 핀 최소 1, 3 수배 → 그 교회 핀이 순찰대 (레벨 +2, 전투 2)
+var suspicion_stage: int = 0
+## 가짜 뱀파이어 사냥 (C-057): 오늘 밤 할 수 있나 (영지가 정함) · 할 수 있는 자리 (짐승 핀을 막 이긴 곳) · 했나
+var fake_hunt_allowed: bool = false
+var fake_hunt_site: String = ""
+var fake_hunt_done: bool = false
 
 
 func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_moon: String = "", p_start_clock: int = -1) -> void:
@@ -378,6 +384,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		var at: String = _pick_site(kind)
 		if at != "":
 			pins[at] = _make_pin(kind, at, events)
+	_church_watch()
 	_place_fog()
 	_mark_recruits()
 
@@ -411,6 +418,38 @@ func _make_pin(kind: String, at: String, events: Array[NightEventData]) -> Dicti
 
 
 ## 전투 핀 종류 하나: 그 종류를 놓을 빈 자리가 있고 같은 종류가 최대 수 미만인 것 중에서
+## 의심 감시 · 수배 (C-057): 교회 핀이 없으면 하나 놓고, 수배면 순찰대로
+func _church_watch() -> void:
+	if suspicion_stage < 2:
+		return
+	if _count_kind("church") == 0:
+		var at: String = _pick_site("church")
+		if at == "":
+			return
+		var no_events: Array[NightEventData] = []
+		pins[at] = _make_pin("church", at, no_events)
+	if suspicion_stage >= 3:
+		for pin: Dictionary in pins.values():
+			if pin.kind == "church" and not pin.get("patrol", false):
+				pin.patrol = true
+				pin.level = int(pin.level) + 2
+				if pin.battles.size() < 2:
+					pin.battles.append(pin.battles[0] if not pin.battles.is_empty() else "priest|silver_monk")
+				break
+
+
+## 가짜 뱀파이어 사냥: 짐승 핀을 이긴 자리에서 [시체를 꾸민다] (+60분). 했으면 true
+func fake_hunt() -> bool:
+	if fake_hunt_site == "" or fake_hunt_done:
+		return false
+	_spend(rules.fake_hunt_minutes)
+	fake_hunt_done = true
+	fake_hunt_site = ""
+	notes.append("늑대 시체에 송곳니 자국을 내고 마을 어귀에 걸어 두었다. 「뱀파이어를 잡았다」")
+	changed.emit()
+	return true
+
+
 func _pick_battle_kind() -> String:
 	var options: Array[String] = []
 	for kind in ["beast", "bandit", "ruin", "church"]:
@@ -883,6 +922,9 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				recruited.emit(unit_id)
 				message.emit("%s 합류했다!" % BattleTypes.josa(_unit_name(unit_id), "이", "가"))
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
+				if pin.kind == "beast" and fake_hunt_allowed and not fake_hunt_done:  # C-057
+					fake_hunt_site = at
+					message.emit("늑대 시체를 꾸밀 수 있다. (가짜 뱀파이어 사냥: +1시간 → 내일 의심 −)")
 				match String(pin.kind):
 					"bandit":
 						if pin.battles.size() > 1:
@@ -1020,13 +1062,18 @@ func to_dict() -> Dictionary:
 		"recruit_points": recruit_points.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
-		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power}
+		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
+		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	var night := NightMapLogic.new(load(String(d.map)), p_rules, int(d.day), String(d.moon), int(d.start_clock))
 	night.boss_night = bool(d.get("boss_night", false))
 	night.boss_override = d.get("boss_override", {})
+	night.suspicion_stage = int(d.get("suspicion_stage", 0))
+	night.fake_hunt_allowed = bool(d.get("fake_hunt_allowed", false))
+	night.fake_hunt_site = String(d.get("fake_hunt_site", ""))
+	night.fake_hunt_done = bool(d.get("fake_hunt_done", false))
 	night.minutes = int(d.minutes)
 	night.site = String(d.site)
 	for at: String in d.pins:  # JSON은 숫자를 실수로 돌려줌 → 정수로

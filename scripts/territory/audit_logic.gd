@@ -292,7 +292,7 @@ func choose_night(choice: String) -> String:
 			if t.rng.randf() < r.audit_sneak_caught:
 				result.caught = true
 				result.night_score = 0
-				t.secret.add(r.audit_sneak_suspicion)
+				t.secret.add(r.audit_sneak_suspicion, "감찰")
 				return "몰래 나가다… 복도에서 오토와 마주쳤습니다. \"산책이십니까, 이 시간에?\" (밤 0점 · 의심 +%d)" % r.audit_sneak_suspicion
 			result.night_score = r.audit_rest_score
 			return "오토는 코를 골며 잤습니다. 아무도 모릅니다. (밤 %d점)" % result.night_score
@@ -336,10 +336,10 @@ func breakfast(yes: bool) -> String:
 	result.dine = "yes" if yes else "no"
 	if yes:
 		t.blood = mini(t.blood + r.dine_blood, t.blood_cap())
-		t.secret.add(r.dine_suspicion)
+		t.secret.add(r.dine_suspicion, "감찰")
 		t._day_report.append("감찰관 오토를 아침 식사에 모심 (피 +%d · 의심 +%d). 제국 장부에 「행방불명」이 한 줄 늘었습니다." % [r.dine_blood, r.dine_suspicion])
 		return t.secret.table.dine_yes_line
-	t.secret.add(r.refuse_suspicion)
+	t.secret.add(r.refuse_suspicion, "감찰")
 	t._day_report.append("감찰 C등급 → 영지 등록 보류 (의심 +%d)" % r.refuse_suspicion)
 	return t.secret.table.dine_no_line
 

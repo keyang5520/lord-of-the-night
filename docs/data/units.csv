@@ -4,3 +4,4 @@ blacksmith,대장장이,companion,front,140,14,6,2,,guard_ally,hammer_stun|provo
 hunter,사냥꾼,companion,back,80,16,1,2,,aimed_shot,bleed_arrow|mark_prey|piercing_arrow|arrow_rain|leg_shot,뒷줄 원거리
 tax_officer,핀치,companion,back,75,10,1,2,,ap_loan,encourage|guarantee|command|rally_all,뒷줄 버퍼. HP·공격은 2026-12-03 확정
 cook,마르타,companion,front,95,17,2,2,,cleaver_frenzy,flank|mince,앞줄 암살자. HP·공격은 2026-12-03 확정
+militia,민병,ally,front,70,9,2,2,,,,"자애의 길 민병: 교단의 진격 예비 칸 뒤에 2명 (C-057)"

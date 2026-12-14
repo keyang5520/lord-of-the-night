@@ -18,6 +18,7 @@ const CHIPS: Array[Array] = [
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],
+	["defense", "방어", ["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],
 	["monument", "기념물", ["lord_statue"]],
 	["ruin", "잔해", []],
 ]
@@ -580,6 +581,7 @@ func _fill_crushes(box: VBoxContainer) -> void:
 func _fill_library(box: VBoxContainer) -> void:
 	var life: VillageLife = _t.life
 	life.unread = false
+	_fill_suspicion(box)
 	hud._popup_title(box, "영주의 일기")
 	if life.diary.is_empty():
 		hud._popup_line(box, "아직 비어 있다. 밤이 지나면 한 장씩.", hud.DIM)
@@ -593,6 +595,43 @@ func _fill_library(box: VBoxContainer) -> void:
 		hud._popup_line(box, String(page.get("text", "")))
 
 
+## 서재 맨 위: 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
+func _fill_suspicion(box: VBoxContainer) -> void:
+	var sec: SecretLogic = _t.secret
+	hud._popup_title(box, "%s %d · %s%s" % [sec.gauge_name(), _t.suspicion, sec.stage_name(), " · " + sec.path_name() if sec.path_name() != "" else ""])
+	var reason: String = sec.tithe_block_reason()
+	var tithe: Button = hud._popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
+		var line: String = sec.pay_tithe()
+		if line != "":
+			scene._log(line)
+			scene._prompt.text = line
+		scene._refresh()
+		refresh(), reason != "" or scene._day_done, reason)
+	tithe.name = "TitheButton"
+	if not sec.trial.is_empty():
+		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
+		hud._popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
+	elif sec.trial_open():
+		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d)" % [_t.rules.trial_value, _t.rules.trial_value_gossip], hud.WARN)
+		var pick := OptionButton.new()
+		pick.name = "TrialPick"
+		pick.focus_mode = Control.FOCUS_NONE
+		var ids: Array[int] = []
+		for p in _t.book.people:
+			var tag: String = " · 수다쟁이" if _t.book.has_trait(p, "gossip") else (" · 신앙심" if _t.book.has_trait(p, "pious") else "")
+			pick.add_item("%s (기분 %d%s)" % [p.name, _t.book.mood(p), tag])
+			ids.append(int(p.id))
+		box.add_child(pick)
+		var go: Button = hud._popup_button(box, "이 사람을 재판에 세운다", func() -> void:
+			if pick.selected >= 0:
+				var line: String = sec.schedule_trial(ids[pick.selected])
+				scene._log(line)
+				scene._prompt.text = line
+			scene._refresh()
+			refresh(), scene._day_done)
+		go.name = "TrialButton"
+
+
 ## 계획: 맨 위에 최근 사건 3줄 (할 일 칸 · 경고 묶음은 옮겨 온 그대로 아래에)
 # ── 「지금 가장 급한 일」 ─────────────────────────────
 
@@ -603,6 +642,9 @@ func urgent_items() -> Array[Dictionary]:
 	var starving: int = book.people.filter(func(p: Dictionary) -> bool: return _t.hunger_stage(p) == 2).size()
 	if starving > 0 or _t.food_short():
 		list.append({"text": "음식이 모자랍니다 (음식 %d인분%s)" % [_t.food, " · 굶주림 %d명" % starving if starving > 0 else ""], "tab": "canteen"})
+	var left: int = _t.secret.crusade_minutes_left()
+	if left >= 0:  # 교단의 진격 예고 (C-057)
+		list.append({"text": "교단 도착까지 %d시간 · 울타리 · 망루를 손보세요" % ceili(left / 60.0), "tab": "build"})
 	var homeless: int = book.homeless().size()
 	if homeless > 0 and _t.minute >= 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})

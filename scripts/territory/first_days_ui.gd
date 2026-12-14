@@ -368,9 +368,14 @@ func show_secret_event(e: Dictionary) -> void:
 	if String(e.get("person_name", "")) != "" and String(e.id) in ["wine", "garlic_soup"]:
 		text += " (%s)" % e.person_name
 	_label(box, text)
-	for choice: String in ["a", "b"]:
-		var reason: String = _t.secret.choice_block_reason(choice)
-		var b: Button = _button(box, "%s  (%s)" % [e.get(choice, ""), e.get(choice + "_tip", "")], func() -> void:
+	var sec: SecretLogic = _t.secret
+	var base: int = sec.event_base(String(e.id))
+	var labels: Dictionary = {"excuse": "둘러댄다: %s  (성공 %d%% → 의심 −%d / 실패 +%d)" % [e.get("a", "세바스에게 맡긴다"), roundi(sec.excuse_chance() * 100), _t.rules.excuse_success_value, roundi(base * _t.rules.excuse_fail_mult)],
+		"ignore": "못 본 척한다  (의심 +%d)" % base,
+		"hush": "입을 막는다%s  (의심 그대로, 그 사람 공포 +%d · 기분 −%d)" % [" (%s)" % e.person_name if String(e.get("person_name", "")) != "" else "", _t.rules.hush_fear, _t.rules.hush_mood]}
+	for choice: String in ["excuse", "ignore", "hush"]:
+		var reason: String = sec.choice_block_reason(choice)
+		var b: Button = _button(box, String(labels[choice]), func() -> void:
 			_said(_t.secret.answer_event(choice))
 			box.visible = false
 			scene._refresh())

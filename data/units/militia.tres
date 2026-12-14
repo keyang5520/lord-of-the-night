@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_h73mq"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_8y6fq"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_owiyn"]
+
+[resource]
+script = ExtResource("3_owiyn")
+id = "militia"
+display_name = "민병"
+max_hp = 70
+attack = 9
+defense = 2
+gear_options = PackedStringArray()
+basic_attack = ExtResource("1_h73mq")
+levelup_skills = PackedStringArray()
+reward_items = PackedStringArray()

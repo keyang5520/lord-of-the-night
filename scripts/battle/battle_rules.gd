@@ -131,6 +131,17 @@ extends Resource
 @export_group("제압")
 @export var subdue_hp_ratio: float = 0.2
 
-@export_group("사냥꾼의 밤 (C-051 10장)")
+@export_group("교단의 진격 · 방어 시설 (C-057)")
+## 나무 울타리: 웨이브마다 앞줄 적이 처음 이만큼(초) 못 다가옴 · 망루: 웨이브마다 적 하나 (뒷줄 먼저) 최대 HP의 % · 석궁 망대: 적 전원 % · 횃불 기둥: 우리 편 공격 +% (2개까지)
+@export var fence_hold: float = 3.0
+@export var tower_damage_pct: float = 0.35
+@export var crossbow_damage_pct: float = 0.12
+@export var torch_attack: float = 0.05
+@export var torch_max: int = 2
+## 함정: 웨이브마다 앞줄 적 출혈 (값 · 초) · 예비 칸 · 민병이 빈자리에 들어오는 데 걸리는 초
+@export var trap_bleed: int = 6
+@export var trap_seconds: float = 10.0
+@export var reserve_delay: float = 2.0
+@export_group("교단의 진격 (C-051 10장)")
 ## 웨이브를 다 쓰러뜨리면 다음 웨이브까지 숨 고르기
 @export var wave_break: float = 5.0

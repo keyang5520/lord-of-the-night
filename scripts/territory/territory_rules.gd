@@ -271,7 +271,7 @@ extends Resource
 @export var slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
 @export var slave_stage: Dictionary = {"human": 1, "dwarf": 2, "werewolf": 3}
 ## 포로를 팔면 (금화)
-@export var prisoner_sale: Dictionary = {"bandit": 25, "bandit_archer": 25, "priest": 45, "silver_monk": 55, "dwarf": 100}
+@export var prisoner_sale: Dictionary = {"bandit": 25, "bandit_archer": 25, "priest": 45, "silver_monk": 55, "dwarf": 100, "hunter_knight": 150}
 ## 장비 2개 (그 단계 + 1등급) 값 80~200
 @export var market_gear_price: Vector2i = Vector2i(80, 200)
 ## 귀중품은 정가 +20%, 남는 밤 재료는 정가 50%
@@ -476,8 +476,8 @@ extends Resource
 @export var suspicious_from_day: int = 2
 @export var suspicious_chance: float = 0.5
 
-@export_group("사냥꾼의 밤 (hunters-night.md, C-050)")
-## 의심 100: 이 날 전엔 처음 한 번 「공공연한 비밀」 → open_secret_reset, 그 뒤 99에서 멈춤. 이 날부터는 그날 밤 사냥꾼의 밤
+@export_group("교단의 진격 (crusade.md, C-050)")
+## 의심 100: 이 날 전엔 처음 한 번 「공공연한 비밀」 → open_secret_reset, 그 뒤 99에서 멈춤. 이 날부터는 그날 밤 교단의 진격
 @export var hunters_from_day: int = 8
 ## 칙령 태그 보너스 · 칙령 수치 (C-055, C-004 임시): 피 2장 피 +15% · 번영 2장 생산 +10% · 그림자 6장 하루 의심 −5 · 피의 연회 영지 피 50↑
 @export var edict_blood2_pct: float = 0.15
@@ -491,7 +491,13 @@ extends Resource
 ## 준비: 피의 결계 (1웨이브 −1명) · 교회에 헌금 (2웨이브 사제 없음)
 @export var hunters_barrier_blood: int = 20
 @export var hunters_donation_gold: int = 100
-## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 사냥꾼 기사 최대 수
+## 준비 (C-057): 함정 판자 20 · 철 10 (웨이브마다 앞줄 출혈) · 동료 모두 부르기 (감독 멈춤 → 예비 칸) · 자애의 길 민병 2칸
+@export var hunters_trap_plank: int = 20
+@export var hunters_trap_iron: int = 10
+@export var militia_count: int = 2
+## 방어선 = 영주 집 가운데에서 이 반경(칸) 안의 방어 시설만 싸움에 들어옴
+@export var defense_radius: float = 12.0
+## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 교단 심판관 최대 수
 @export var hunters_enemy_level: PackedInt32Array = PackedInt32Array([3, 5, 8])
 @export var hunters_knight_max: int = 3
 ## 결과 (막은 웨이브 0 · 1 · 2 · 3): 의심 → · 반파 · 전소 · 떠나는 영지민 (2 = 2명, 1 = 5% 최소 3, 0 = 10%) · 영지 공포
@@ -512,6 +518,8 @@ extends Resource
 @export var hunters_radius: float = 10.0
 @export var hunters_store_loss: float = 0.3
 @export var hunters_rebuild_ratio: float = 0.5
+## 정비 (C-057): 반파 건물 · 부서진 시설은 원래 재료의 이만큼으로 고치는 공사 (그동안 일 멈춤)
+@export var hunters_repair_ratio: float = 0.3
 ## 1레벨 건물 반파 = 일 멈춤: 고치는 공사 (1명 기준 분, C-004 임시)
 @export var hunters_repair_minutes: float = 240.0
 
@@ -530,10 +538,57 @@ extends Resource
 ## 의심 사건 (day-events.md 8장): 창문의 그림자는 이 날 고정, 그다음 날부터 하루 이 확률로 하나. 이 사이(06:00부터 분) 무작위 시각에 뜸
 @export var secret_window_day: int = 2
 @export var secret_event_chance: float = 0.5
-@export var secret_event_from: int = 120
-@export var secret_event_to: int = 600
+@export var secret_event_from: int = 60
+@export var secret_event_to: int = 660
 @export var secret_mirror_population: int = 15
 @export var secret_mirror_gold: int = 20
+
+@export_group("의심 · 통치 (C-057)")
+## 단계 경계: 평온 0~29 · 소문 30~59 · 감시 60~79 · 수배 80~99 · 발각 100
+@export var suspicion_stages: PackedInt32Array = PackedInt32Array([30, 60, 80, 100])
+## 성장: 하루 영지민 수 ÷ 이 값 (내림)
+@export var suspicion_growth_per: int = 20
+## 의심 사건: 단계별 하루 확률 (평온 · 소문 · 감시 · 수배), 07:00 ~ 17:00 (06:00부터 분)
+@export var secret_event_chances: PackedFloat32Array = PackedFloat32Array([0.2, 0.35, 0.5, 0.65])
+## 의심 사건의 원래 값 (사건 id → 의심)
+@export var secret_event_base: Dictionary = {"window": 8, "noise": 4, "wine": 4, "garlic_soup": 4, "mirror": 5}
+## 세바스 핑계 [둘러댐] 성공 확률 (단계별) · 칙령 「세바스의 입담」 +20%p · 성공 −5 / 실패 원래 × 1.5 · [입막음] 그 영지민 공포 +5 · 기분 −10
+@export var excuse_success: PackedFloat32Array = PackedFloat32Array([0.8, 0.65, 0.5, 0.35])
+@export var excuse_wit_bonus: float = 0.2
+@export var excuse_success_value: int = 5
+@export var excuse_fail_mult: float = 1.5
+@export var hush_fear: int = 5
+@export var hush_mood: int = 10
+## 교회 헌금 (서재, 하루 1번, 2일부터): 단계별 금화 → 의심 −10
+@export var tithe_gold: PackedInt32Array = PackedInt32Array([50, 80, 120, 120])
+@export var tithe_value: int = 10
+@export var tithe_from_day: int = 2
+## 마녀 재판: 의심 60↑가 처음 된 다음 날 새벽 제안, 18:00 우물 앞, 7일에 1번. −30 (수다쟁이 · 신앙심 −40), 세 번째부터 절반. 공포 +10, 기분 −5 (3일)
+@export var trial_value: int = 30
+@export var trial_value_gossip: int = 40
+@export var trial_every: int = 7
+@export var trial_fear: int = 10
+@export var trial_mood: int = 5
+@export var trial_mood_days: int = 3
+@export var trial_minute: int = 720
+## 가짜 뱀파이어 사냥: 의심 50↑, 밤 ⚔ 짐승 핀 이긴 뒤 +60분 → 다음 날 −20 (수배 −10). 밤 1번 · 7일에 2번
+@export var fake_hunt_from: int = 50
+@export var fake_hunt_value: int = 20
+@export var fake_hunt_value_wanted: int = 10
+@export var fake_hunt_minutes: int = 60
+@export var fake_hunt_per_week: int = 2
+## 통치: 공포의 길 (공포 60↑) 의심 오름 ×0.7 · 세금 · 헌혈 · 효율 +10%, 밀고 (새벽, 기분 30↓ 영지민마다 5% → 의심 +10 · 그 사람 떠남)
+## 자애의 길 (기분 평균 70↑) 하루 감소 −8 · 기분 70↑는 의심 사건에 안 낌 · 헌혈해도 기분 안 상함
+@export var fear_path_at: int = 60
+@export var fear_path_gain: float = 0.7
+@export var fear_path_bonus: float = 0.1
+@export var informant_mood: int = 30
+@export var informant_chance: float = 0.05
+@export var informant_value: int = 10
+@export var kind_path_at: int = 70
+@export var kind_path_decay: int = 8
+## 면접 지원자: 평온 +1 · 수배 −1 · 장날 값: 소문 이상 +10%
+@export var market_rumor_markup: float = 0.1
 
 @export_group("아이 (residents.md 8장, C-020)")
 ## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25

@@ -41,6 +41,7 @@ var _log: RichTextLabel
 var _bat_button: Button
 var _dark_button: Button
 var _scent_button: Button
+var _fake_button: Button
 var _home_button: Button
 
 
@@ -441,6 +442,12 @@ func _build_ui() -> void:
 		_night.use_scent()
 		_after_action())
 	_home_button = _button(bar, "Home", _go_home)
+	_fake_button = _button(bar, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
+		if _night.fake_hunt():
+			_add_log("시체를 꾸몄다. 내일 마을에 「뱀파이어를 잡았다」는 소문이 돌 것이다.")
+		_after_action())
+	_fake_button.text = "시체를 꾸민다 (+1시간)"
+	_fake_button.tooltip_text = "가짜 뱀파이어 사냥: 내일 새벽 의심 −20 (수배면 −10). 밤 1번 · 7일에 2번"
 	_log = RichTextLabel.new()
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
@@ -512,6 +519,7 @@ func _refresh() -> void:
 	_scent_button.text = "3 피 냄새 (%d)" % _night.scent_left
 	_scent_button.disabled = _night.scent_left <= 0
 	_home_button.text = "귀환 (%s)" % NightMapLogic.duration_text(home)
+	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	queue_redraw()
 
 

@@ -115,7 +115,7 @@ var quiet_day: int = 1
 static var hunt_on: bool = true
 ## 영주 각성 횟수 0~3 (C-050, 영주 집 창): ① 최대 HP +20% ② 스킬 칸 +1 ③ 갈증 구간 +10%p
 var awakening: int = 0
-## 사냥꾼의 밤 (C-050): {done_days: 강제 판을 치른 날, active, wave, held, prep, forced, waves, skipped}
+## 교단의 진격 (C-050): {done_days: 강제 판을 치른 날, active, wave, held, prep, forced, waves, skipped}
 var hunters: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -1193,9 +1193,9 @@ func awaken() -> String:
 	return "영주 각성 %d: %s (피 −%d)" % [awakening, AWAKEN_TEXT[awakening - 1], cost]
 
 
-## ── 사냥꾼의 밤 (C-050, hunters-night.md) ──────────────
+## ── 교단의 진격 (C-050, crusade.md) ──────────────
 
-## 오늘이 줄거리 강제 사냥꾼의 밤인가 (아직 안 치른)
+## 오늘이 줄거리 강제 교단의 진격인가 (아직 안 치른)
 func hunters_forced() -> bool:
 	return territory != null and plan.forced_hunter_days.has(territory.day) and not Array(hunters.get("done_days", [])).has(territory.day)
 
@@ -1213,14 +1213,45 @@ func hunters_prep_block(key: String) -> String:
 			return "" if territory.blood >= r.hunters_barrier_blood else "피 %d 필요" % r.hunters_barrier_blood
 		"donation":
 			return "" if territory.gold >= r.hunters_donation_gold else "금화 %d 필요" % r.hunters_donation_gold
+		"trap":
+			return "" if territory.plank >= r.hunters_trap_plank and territory.iron >= r.hunters_trap_iron else "판자 %d · 철 %d 필요" % [r.hunters_trap_plank, r.hunters_trap_iron]
+		"call_all":
+			return "" if not _reserve_companions().is_empty() else "부를 동료가 없음"
 	return ""
+
+
+## 해 질 녘 한 줄 (C-057): 방어선 안 시설 · 예비 · 민병 · 밀고자
+func defense_summary() -> String:
+	var counts: Dictionary = territory.defense_counts()
+	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "성문", "crossbow": "석궁 망대", "torch": "횃불 기둥"}
+	var parts: PackedStringArray = []
+	for key: String in names:
+		if int(counts.get(key, 0)) > 0:
+			parts.append("%s %d" % [names[key], int(counts[key])])
+	var text: String = "방어선 (영주 집 반경 %d칸): %s" % [roundi(territory.rules.defense_radius), " · ".join(parts) if not parts.is_empty() else "시설 없음"]
+	text += " · 예비 칸 %d" % _reserve_companions().size()
+	if territory.secret.kind_path():
+		text += " · 자애의 길 민병 %d" % _territory_rules().militia_count
+	if territory.secret.informant_at_gate():
+		text += " · ⚠ 공포의 길: 밀고자가 문을 열 것 (1웨이브 적 +1)"
+	return text
+
+
+## 파티 밖에서 예비 칸으로 부를 수 있는 동료 (합류 · 부상 없음 · 피로 80 아래)
+func _reserve_companions() -> Array[String]:
+	var party: Array[String] = tonight_party_ids()
+	var list: Array[String] = []
+	for unit_id: String in recruited:
+		if not party.has(unit_id) and not injured.has(unit_id) and not too_tired(unit_id) and ResourceLoader.exists("res://data/units/%s.tres" % unit_id):
+			list.append(unit_id)
+	return list
 
 
 ## [성을 지킨다]: 준비 비용을 내고 3웨이브 방어 시작. 식사 · HP 가득 · 사냥 없음
 func start_hunters(prep: Dictionary) -> void:
 	var r: TerritoryRules = _territory_rules()
 	var paid: Dictionary = {}
-	for key: String in ["barrier", "donation", "hide"]:
+	for key: String in ["barrier", "donation", "hide", "trap", "call_all"]:
 		if bool(prep.get(key, false)) and hunters_prep_block(key) == "":
 			paid[key] = true
 	if paid.has("barrier"):
@@ -1229,13 +1260,29 @@ func start_hunters(prep: Dictionary) -> void:
 		territory.holiday_day = territory.day + 1
 	if paid.has("donation"):
 		territory.gold -= r.hunters_donation_gold
+	if paid.has("trap"):
+		territory.plank -= r.hunters_trap_plank
+		territory.iron -= r.hunters_trap_iron
+	var reserves: Array[String] = []
+	if paid.has("call_all"):  # 동료 모두 부르기: 감독을 멈추고 예비 칸으로 (C-057)
+		reserves = _reserve_companions()
+		for unit_id in reserves:
+			territory.unassign(unit_id)
+	if territory.secret.kind_path():  # 자애의 길: 민병 2칸 (예비 뒤)
+		for i in r.militia_count:
+			reserves.append("militia")
+	var defense: Dictionary = territory.defense_counts()
+	if int(defense.get("gate", 0)) > 0:
+		paid["gate"] = true
+	if territory.secret.informant_at_gate():  # 공포의 길: 밀고자가 문을 엶 → 1웨이브 적 +1
+		paid["informant"] = true
 	eat_meal()
 	departed = true
 	hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
 	injured.clear()
 	var forced: bool = hunters_forced()
 	var done: Array = hunters.get("done_days", [])
-	hunters = {"done_days": done, "active": true, "wave": 0, "held": 0, "prep": paid, "forced": forced,
+	hunters = {"done_days": done, "active": true, "wave": 0, "held": 0, "prep": paid, "forced": forced, "defense": defense, "reserves": reserves,
 		"waves": HuntersLogic.waves(r, territory.stage, territory.secret.hunters_count, forced, paid)}
 
 
@@ -1245,7 +1292,7 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	var w: Dictionary = hunters.waves[index]
 	var enemies: Array = w.enemies
 	var encounter: EncounterData = make_field_encounter(enemies, int(w.level), FieldLogic.Initiative.PLAYER_FIRST)
-	encounter.title = "%d일 밤 · 사냥꾼의 밤 (%d / %d웨이브)" % [current_day(), index + 1, hunters.waves.size()]
+	encounter.title = "%d일 밤 · 교단의 진격 (%d / %d웨이브)" % [current_day(), index + 1, hunters.waves.size()]
 	return encounter
 
 
@@ -1258,7 +1305,7 @@ func hunters_battle_done(result: BattleLogic.Result) -> bool:
 	return false
 
 
-## 사냥꾼의 밤 끝: 결과 적용 → 남은 밤 빨리 감기 → 새벽 (귀환 보상 없음). 새벽 보고 문장
+## 교단의 진격 끝: 결과 적용 → 남은 밤 빨리 감기 → 새벽 (귀환 보상 없음). 새벽 보고 문장
 func finish_hunters() -> Array[String]:
 	var res: Dictionary = HuntersLogic.apply_result(territory, int(hunters.get("held", 0)), hunters.get("prep", {}))
 	pending_hp_penalty += int(res.lord_hp_penalty)
@@ -1391,6 +1438,9 @@ func make_night_map() -> NightMapLogic:
 	night.stage = territory.stage if territory != null else 1
 	if territory != null and territory.special_on("hunting_lodge", "hunter"):  # 리라 감독: 다음 밤 사냥 핀 +1 (C-052)
 		night.extra_battle_pins = 1
+	if territory != null:  # 의심 단계 · 가짜 뱀파이어 사냥 (C-057)
+		night.suspicion_stage = territory.secret.stage()
+		night.fake_hunt_allowed = territory.secret.fake_hunt_open()
 	_apply_night_edicts(night)
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
@@ -1453,19 +1503,21 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		field_flags[flag] = true
 	captives.append_array(night.captives)
 	night_wins = night.wins
+	if night.fake_hunt_done and territory != null:  # 가짜 뱀파이어 사냥 → 내일 새벽 의심 − (C-057)
+		territory.secret.fake_hunt()
 	if night.suspicion > 0 and territory != null:
-		territory.secret.add(night.suspicion)
+		territory.secret.add(night.suspicion, "밤 (나그네 · 사냥)")
 	if night.loyalty_change != 0:
 		for unit_id in night.party_ids:
 			if unit_id != "lord":
 				loyalty[unit_id] = clampi(int(loyalty.get(unit_id, 50)) + night.loyalty_change, 0, 100)
 		sync_companions_to_territory()
 	var notes: Array[String] = night.notes.duplicate()
-	if bool(hunters.get("skipped", false)) and territory != null:  # 사냥꾼의 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050)
+	if bool(hunters.get("skipped", false)) and territory != null:  # 교단의 진격에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050)
 		var res: Dictionary = HuntersLogic.apply_result(territory, 0, {})
 		pending_hp_penalty += int(res.lord_hp_penalty)
 		_mark_forced_done()
-		notes.append("주인님이 사냥을 나간 사이 사냥꾼들이 영주 집 앞에 왔습니다.")
+		notes.append("주인님이 사냥을 나간 사이 교단이 영주 집 앞에 왔습니다.")
 		notes.append_array(res.lines)
 		hunters = {"done_days": hunters.get("done_days", [])}
 	if night.suspicion > 0:
@@ -1849,7 +1901,7 @@ func use_decree(decree_id: String) -> String:
 		if decree.has(res):
 			territory.set(res, int(territory.get(res)) + int(decree[res]))
 	if decree.has("suspicion"):
-		territory.secret.add(int(decree.suspicion))
+		territory.secret.add(int(decree.suspicion), "포고")
 	if decree.has("night_minutes"):
 		decree_night_minutes += int(decree.night_minutes)
 	return "%s: %s" % [decree.name, decree.text]

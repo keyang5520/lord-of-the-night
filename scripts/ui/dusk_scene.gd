@@ -8,7 +8,7 @@ const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 var _run: RunState
 var _region: String = ""
 var _box: VBoxContainer
-## 사냥꾼의 밤 준비 (C-050): barrier · donation · hide → 고름
+## 교단의 진격 준비 (C-057): barrier · donation · hide · trap · call_all → 고름
 var _prep: Dictionary = {}
 ## 칸이 찼을 때 장착하려고 고른 서랍 칙령 (다음에 누른 장착 칙령과 자리를 바꿈)
 var _swap_pick: String = ""
@@ -29,14 +29,17 @@ func _depart() -> void:
 	GameState.depart_to_field(_region)
 
 
-## 사냥꾼의 밤 (C-050): 세바스 한 줄 · 준비 3개 (여러 개 가능)
+## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run._territory_rules()
-	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (제국 사냥꾼 선발대 — 가장 센 판)" if _run.hunters_forced() else ""), 16, Color(1.0, 0.45, 0.4))
-	_label("사냥꾼의 밤: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
+	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (제국 토벌대 — 가장 센 판)" if _run.hunters_forced() else ""), 16, Color(1.0, 0.45, 0.4))
+	_label("교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
-		["donation", "교회에 헌금 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
-		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"]]
+		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
+		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
+		["trap", "함정 (판자 %d · 철 %d): 웨이브마다 앞줄 적 출혈" % [r.hunters_trap_plank, r.hunters_trap_iron]],
+		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
+	_label(_run.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
 		var key: String = option[0]
 		var check := CheckBox.new()
@@ -153,7 +156,7 @@ func _refresh() -> void:
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
-	if hunters:  # 사냥꾼의 밤: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
+	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
 		var defend := Button.new()
 		defend.name = "Defend"
 		defend.text = "성을 지킨다 ▶ (영주 집 앞 3웨이브)"
