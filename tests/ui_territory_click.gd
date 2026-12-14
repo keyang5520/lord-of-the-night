@@ -1096,24 +1096,26 @@ func _test_fell(scene: Control) -> void:
 	_check(road_at.x >= 0, "화면 안에 빈 땅 3칸 줄 (%s)" % road_at)
 	if road_at.x >= 0:
 		await _press(scene._hud._tool_buttons["road"])
-		_check(scene._mode == scene.Mode.ROAD and (scene._hud._tool_buttons["road"] as Button).button_pressed and scene._prompt.text.begins_with("도로"), "「도로」 누름 → 도로 도구")
+		_check(scene._mode == scene.Mode.ROAD and (scene._hud._tool_buttons["road"] as Button).button_pressed and scene._prompt.text == "", "「도로」 누름 → 도로 도구 · 안내 글 없음 (C-089)")
 		var gold_was: int = t.gold
 		var ra: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(0.5, 0.5))
 		var rb: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(2.5, 0.6))
 		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
-		_check([0, 1, 2].all(func(i: int) -> bool: return t.is_road(road_at + Vector2i(i, 0))) and t.gold == gold_was, "끌기 → 도로 3칸, 무료 · 바로 (%s)" % scene._prompt.text)
+		_check([0, 1, 2].all(func(i: int) -> bool: return t.is_road(road_at + Vector2i(i, 0))) and t.gold == gold_was and scene._prompt.text == "", "끌기 → 도로 3칸, 무료 · 바로 · 글 없음")
 		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)), MOUSE_BUTTON_RIGHT)
 		_check(not t.is_road(road_at + Vector2i(1, 0)) and scene._mode == scene.Mode.ROAD, "도로 칸 오른쪽 클릭 → 그 칸만 지움, 도구는 그대로")
 		await _click(grid.global_position + grid.cell_to_screen(Vector2(road_at) + Vector2(1.5, 0.5)))
 		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
 		_check([0, 1, 2].all(func(i: int) -> bool: return not t.is_road(road_at + Vector2i(i, 0))), "다 깔린 줄을 다시 끌면 지움 (%s)" % scene._prompt.text)
-		# C-083: 도로 도구 → 위에 흙 · 나무 · 돌 칩. 나무길 3칸 → 나무 −3, 그 위를 돌길로 → 나무 +3 · 돌 −3
+		# C-083 · C-089: 도로 도구 → 위에 흙 · 나무 · 돌 그림 카드. 나무길 3칸 → 나무 −3, 그 위를 돌길로 → 나무 +3 · 돌 −3
 		var tabs = scene._tabs
-		_check(tabs.road_bar.visible and tabs.road_buttons.size() == 3 and (tabs.road_buttons.dirt as Button).button_pressed, "도로 도구 → 칩 3개 (흙길 눌림)")
+		_check(tabs.road_bar.visible and tabs.road_buttons.size() == 3 and (tabs.road_buttons.dirt as Button).button_pressed and (tabs.road_buttons.wood as Button).icon != null
+		and (tabs.road_buttons.wood as Button).custom_minimum_size == TerritoryTabs.CARD_SIZE, "도로 도구 → 그림 카드 3장, 건설 카드 크기 (흙길 고름)")
+		_check(tabs._road_tip("dirt") == "흙길 · 무료", "툴팁 한 줄: %s" % tabs._road_tip("dirt"))
 		var bar_r: Rect2 = _rect(tabs.road_bar)
-		_check(bar_r.end.y <= _rect(tabs.dock).position.y, "칩 줄은 아이콘 줄 위")
+		_check(bar_r.end.y <= _rect(tabs.dock).position.y, "카드 줄은 아이콘 줄 위")
 		await _click(_rect(tabs.road_buttons.wood).get_center())
-		_check(TerritoryTabs.road_kind == "wood" and (tabs.road_buttons.wood as Button).button_pressed, "나무 칩 누름 → 나무길")
+		_check(TerritoryTabs.road_kind == "wood" and (tabs.road_buttons.wood as Button).button_pressed, "나무길 카드 누름 → 고름 (금색 테두리)")
 		t.wood = 50
 		t.stone = 50
 		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
@@ -1123,7 +1125,12 @@ func _test_fell(scene: Control) -> void:
 		_check(t.road_kind(road_at) == "stone" and t.wood == 50 and t.stone == 47, "돌길로 바꿔 깔기 → 나무 +3 · 돌 −3")
 		t.stone = 0
 		scene._refresh()
-		_check((tabs._road_short as Label).text.contains("돌 모자람"), "돌이 없으면 「돌 모자람」")
+		await process_frame
+		_check((tabs.road_buttons.stone as Button).disabled and tabs._road_tip("stone").contains("[color=") and tabs._road_tip("stone").begins_with("돌길 · ") and tabs._road_tip("stone").contains("칸마다 돌 1"), "돌이 없으면 돌길 카드 흐림 · 툴팁 비용 빨강 (%s)" % tabs._road_tip("stone"))
+		var plan: Dictionary = t.road_preview(TerritoryLogic.road_line(road_at + Vector2i(0, 1), road_at + Vector2i(2, 1)), "stone")
+		_check(plan.values().all(func(v: String) -> bool: return v == "short" or v == "blocked"), "그림자: 돌이 없으면 빨강 (%s)" % [plan.values()])
+		var lay: Dictionary = t.road_preview(TerritoryLogic.road_line(road_at, road_at + Vector2i(2, 0)), "stone")
+		_check(lay.values().all(func(v: String) -> bool: return v == "remove"), "그림자: 다 깔린 돌길을 다시 끌면 지울 칸 (%s)" % [lay.values()])
 		t.stone = 47
 		await _drag(ra, rb, MOUSE_BUTTON_LEFT)
 		_check(not t.is_road(road_at) and t.stone == 50, "다 깔린 돌길을 다시 끌면 지움 → 돌 +3")

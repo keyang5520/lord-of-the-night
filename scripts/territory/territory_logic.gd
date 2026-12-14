@@ -1693,6 +1693,42 @@ func lay_roads(cells: Array[Vector2i], kind: String = "dirt") -> Dictionary:
 	return out
 
 
+## 끄는 동안 그림자 (C-089): lay_roads와 같은 셈을 하되 바꾸지 않음. {칸: "lay" · "remove" · "blocked" · "short"}
+func road_preview(cells: Array[Vector2i], kind: String) -> Dictionary:
+	var out: Dictionary = {}
+	var ok: Array[Vector2i] = cells.filter(func(c: Vector2i) -> bool: return can_road(c))
+	for c in cells:
+		out[c] = "blocked"
+	if ok.is_empty():
+		return out
+	if ok.all(func(c: Vector2i) -> bool: return road_kind(c) == kind):
+		for c in ok:
+			out[c] = "remove"
+		return out
+	var cost: Dictionary = road_cost(kind)
+	var left: Dictionary = {}
+	for key: String in cost:
+		left[key] = available(key)
+	var stop: bool = false
+	for c in ok:
+		var old: String = road_kind(c)
+		if old == kind:
+			out[c] = "lay"
+			continue
+		if not stop:
+			for key: String in cost:
+				if int(left[key]) < int(cost[key]):
+					stop = true
+		if stop:
+			out[c] = "short"
+			continue
+		var back: Dictionary = road_cost(old) if old != "" else {}
+		for key: String in cost:
+			left[key] = int(left[key]) - int(cost[key]) + int(back.get(key, 0))
+		out[c] = "lay"
+	return out
+
+
 ## 한 칸 지우기 (비용 전부 돌려받음). 지웠으면 true
 func remove_road(cell: Vector2i) -> bool:
 	var kind: String = road_kind(cell)

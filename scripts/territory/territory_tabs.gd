@@ -130,7 +130,7 @@ const DOCK_TOOLS: Array[Array] = [
 	["select", "pointer", "선택", "건물 · 영지민 · 영주 집 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 	["build", "hammer", "건설", "건설 (1): 집 · 먹거리 · 재료 · 마을 건물 카드"],
 	["demolish", "bulldozer", "철거", "철거: 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 뒤진 보상, 바로 빈 땅. 건물 → 비용 50% (덜 지은 현장은 전부) 돌려받음"],
-	["road", "route", "도로", "도로 (흙길 무료 · 나무길 나무 1 · 돌길 돌 1, 바로): 지도를 끌면 가로 · 세로로 곧게 깔림, 빈 땅만. 다 깔린 줄을 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움. 도로 위 걷기 ×1.5, 건물은 영주 집에서 이어진 도로 옆에만"],
+	["road", "route", "도로", "도로"],  # C-089: 설명 글 없음
 ]
 const DOCK_SIZE: float = 44.0
 const DOCK_BIG: float = 58.0
@@ -147,11 +147,8 @@ var _cards_scroll: ScrollContainer
 ## 도로 도구 칩 줄 (C-083): 흙 · 나무 · 돌 + 「나무 모자람」. 도로 도구를 쥐었을 때만 아이콘 줄 위에
 var road_bar: PanelContainer
 var road_buttons: Dictionary = {}
-var _road_short: Label
 ## 마지막에 고른 도로 종류 (저장 안 함, 켤 때마다 흙길)
 static var road_kind: String = "dirt"
-## 칩 아이콘 색 (타일 대신 작은 네모)
-const ROAD_SWATCH: Dictionary = {"dirt": Color(0.58, 0.48, 0.34), "wood": Color(0.6, 0.42, 0.24), "stone": Color(0.55, 0.56, 0.58)}
 
 
 func build_dock(parent: Control) -> void:
@@ -258,36 +255,27 @@ func build_dock(parent: Control) -> void:
 	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	build_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 도로 칩 줄 (C-083): 흙길 · 나무길 · 돌길, 도로 도구일 때만
+	# 도로 카드 3장 (C-083 · C-089): 흙길 · 나무길 · 돌길, 건설 카드와 같은 틀 · 그림, 도로 도구를 든 동안만
 	road_bar = PanelContainer.new()
 	road_bar.name = "RoadBar"
 	road_bar.visible = false
-	road_bar.add_theme_stylebox_override("panel", _box(TerritoryHud.CLOCK_BG, TerritoryHud.CLOCK_GOLD, 2, 8, 6))
+	road_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도로 그림은 도트 그대로
+	road_bar.add_theme_stylebox_override("panel", _box(TerritoryHud.CLOCK_BG, TerritoryHud.CLOCK_GOLD, 2, 8, 10))
 	parent.add_child(road_bar)
 	var road_row := HBoxContainer.new()
-	road_row.add_theme_constant_override("separation", 4)
+	road_row.add_theme_constant_override("separation", 6)
 	road_bar.add_child(road_row)
 	for kind: String in scene._t.rules.road_kinds:
-		var chip_button := Button.new()
-		chip_button.name = "RoadChip_" + kind
-		var cost: Dictionary = scene._t.road_cost(kind)
-		chip_button.text = String(scene._t.rules.road_kind_names.get(kind, kind))
-		chip_button.tooltip_text = "%s: %s (모양만 다름, 걷기 ×%.1f는 같음)" % [chip_button.text, "칸마다 " + TerritoryLogic.cost_text(cost) if not cost.is_empty() else "무료", scene._t.rules.road_speed]
-		chip_button.icon = _swatch(ROAD_SWATCH.get(kind, Color.GRAY))
-		chip_button.toggle_mode = true
-		chip_button.focus_mode = Control.FOCUS_NONE
-		chip_button.add_theme_font_size_override("font_size", 13)
-		_chip_style(chip_button)
-		chip_button.pressed.connect(func() -> void:
+		var card: Button = _card(road_row, String(scene._t.rules.road_kind_names.get(kind, kind)), RoadArt.card_texture(kind), "route", false, false, func() -> void:
 			road_kind = kind
 			_sync_road_bar())
-		road_row.add_child(chip_button)
-		road_buttons[kind] = chip_button
-	_road_short = Label.new()
-	_road_short.name = "RoadShort"
-	_road_short.add_theme_font_size_override("font_size", 12)
-	_road_short.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
-	road_row.add_child(_road_short)
+		card.name = "RoadCard_" + kind
+		card.toggle_mode = true
+		var bg := Color(0.24, 0.15, 0.22, 0.95)
+		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 금색 테두리 (건물 카드 고름과 같게)
+			card.add_theme_stylebox_override(state, _box(bg.lightened(0.15), TerritoryHud.CLOCK_GOLD, 3, 6, 8))
+		scene.tip_on(card, "road:" + kind, _road_tip.bind(kind))
+		road_buttons[kind] = card
 	road_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
 	road_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	road_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -339,30 +327,34 @@ func _layout_bottom() -> void:
 	road_bar.offset_top = road_bar.offset_bottom - bar_h
 
 
-## 도로 칩 줄: 도로 도구일 때만 보임, 고른 칩 눌림, 고른 종류 비용이 모자라면 「나무 모자람」 (C-083)
+## 도로 카드: 도로 도구일 때만 보임, 고른 카드 금색 테두리, 한 칸 값이 모자라면 흐리게 (글 없음, C-089)
 func _sync_road_bar() -> void:
 	if road_bar == null:
 		return
 	road_bar.visible = scene._mode == scene.Mode.ROAD
 	for kind: String in road_buttons:
-		(road_buttons[kind] as Button).set_pressed_no_signal(kind == road_kind)
-	var short: String = ""
-	var cost: Dictionary = scene._t.road_cost(road_kind)
-	for key: String in cost:
-		if scene._t.available(key) < int(cost[key]):
-			short = TerritoryLogic.resource_name(key)
-	_road_short.text = "  %s 모자람" % short if short != "" else ""
+		var card: Button = road_buttons[kind]
+		card.set_pressed_no_signal(kind == road_kind)
+		card.disabled = road_short(kind)
 	road_bar.reset_size()
 
 
-## 칩 아이콘: 도로 색 작은 네모 (타일 그림 대신)
-static func _swatch(color: Color) -> Texture2D:
-	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	img.fill(color)
-	for i in 12:
-		for e: Vector2i in [Vector2i(i, 0), Vector2i(i, 11), Vector2i(0, i), Vector2i(11, i)]:
-			img.set_pixelv(e, color.darkened(0.4))
-	return ImageTexture.create_from_image(img)
+## 이 도로 한 칸 값이 모자란가
+func road_short(kind: String) -> bool:
+	var cost: Dictionary = scene._t.road_cost(kind)
+	for key: String in cost:
+		if scene._t.available(key) < int(cost[key]):
+			return true
+	return false
+
+
+## 도로 카드 툴팁 한 줄 (C-089): 「나무길 · 칸마다 나무 1」, 모자라면 비용 빨강
+func _road_tip(kind: String) -> String:
+	var cost: Dictionary = scene._t.road_cost(kind)
+	var price: String = "칸마다 " + TerritoryLogic.cost_text(cost) if not cost.is_empty() else "무료"
+	if road_short(kind):
+		price = "[color=#ff7060]%s[/color]" % price
+	return "%s · %s" % [String(scene._t.rules.road_kind_names.get(kind, kind)), price]
 
 
 ## 아래에서 비워 둘 높이 (안내 한 줄 · 급한 일 한 줄이 아이콘 줄 · 카드 창 위에 뜨게)
