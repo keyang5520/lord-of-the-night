@@ -613,6 +613,17 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
 	_check(_find_button(scene._side, "잔해 치우기") == null, "영주 집 창: 지하실 잔해 없음")
+	# C-082: 건설 카드 창에 잔해 칩 없음 · 철거 도구로 잔해 클릭 → 보상 + 빈 땅
+	_check(scene._tabs.chip_buttons.size() == 7 and not scene._tabs.chip_buttons.has("ruin") and scene._tabs.build_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 7개 (잔해 없음, C-082)")
+	var ruin_b: Dictionary = scene._t.map.ruin("ruin_house_b")
+	if not ruin_b.is_empty() and not scene._t.cleared_ruins.has("ruin_house_b"):
+		var wood_before: int = scene._t.wood
+		scene._pick_tool("demolish")
+		await process_frame
+		await _click(_cell(grid, Vector2(int(ruin_b.x), int(ruin_b.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
+		await process_frame
+		_check(scene._t.cleared_ruins.has("ruin_house_b") and scene._t.wood > wood_before, "철거 도구로 잔해 클릭 → 보상 + 빈 땅 (나무 %d → %d)" % [wood_before, scene._t.wood])
+		scene._set_mode(scene.Mode.SELECT)
 
 	# 영지민 (residents.md): 성 → 영지민 목록 → 한 명 → 상태창 → 헌혈 빼기
 	await _press(_find_button(scene._side, "영지민 목록"))

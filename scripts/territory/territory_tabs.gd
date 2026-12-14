@@ -10,7 +10,7 @@ const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
 	["companions", "동료", "sword", "tab_companions"],
 ]
-## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
+## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
@@ -19,7 +19,6 @@ const CHIPS: Array[Array] = [
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],
 	["monument", "기념물", ["lord_statue"]],
-	["ruin", "잔해", []],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
 const LOCKED_SHOWN: int = 2
@@ -180,7 +179,7 @@ func build_dock(parent: Control) -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 잔해 | 범위 보기 · ✕) + 카드 한 줄 (가로 스크롤, C-080)
+	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 복지 · 장식 · 기념물 | 범위 보기 · ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
@@ -560,28 +559,12 @@ func _badge(id: String) -> String:
 	return ""
 
 
-## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만) 또는 남은 폐허
+## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만)
 func _fill_build(box: Container) -> void:
 	for entry: Array in CHIPS:
 		var id: String = entry[0]
 		var button: Button = chip_buttons[id]
 		button.set_pressed_no_signal(id == chip)
-		if id == "ruin":
-			var left: int = hud._ruins_left().size()
-			button.text = "잔해 %d" % left
-			button.visible = left > 0
-	if chip == "ruin":
-		if hud._ruins_left().is_empty():
-			chip = "house"
-		else:
-			for r in hud._ruins_left():
-				var ruin_id: String = r.id
-				var b := _card(box, String(r.name), PixelArt.td_building("ruin"), "shovel", false, scene._day_done, func() -> void:
-					toggle("")  # 고르면 카드 창은 접힘 (C-070)
-					scene._select_ruin(ruin_id))
-				b.tooltip_text = "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)"
-				b.name = "BuildItem_ruin_" + ruin_id
-			return
 	var ids: Array = []
 	for entry: Array in CHIPS:
 		if entry[0] == chip:
