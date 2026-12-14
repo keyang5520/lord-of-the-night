@@ -58,6 +58,8 @@ var _boss_bar: BossBar
 var _notice_label: Label
 var _center_panel: PanelContainer
 var _result_head: VBoxContainer
+var _center_scroll: ScrollContainer  # 가운데 창 안: 화면보다 길면 스크롤
+var _center_box: VBoxContainer
 var _menu_panel: PanelContainer
 var _time_label: Label
 var _banner_label: Label
@@ -902,15 +904,23 @@ func _build_ui() -> void:
 	_center_panel.add_theme_stylebox_override("panel", style)
 	_center_panel.visible = false
 	add_child(_center_panel)
+	# 창 → 스크롤 → 내용. 스크롤 높이는 _layout_center()가 내용 높이와 화면 높이 중 작은 쪽으로 정함
+	_center_scroll = ScrollContainer.new()
+	_center_scroll.name = "CenterScroll"
+	_center_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_center_panel.add_child(_center_scroll)
 	var center_box := VBoxContainer.new()
-	center_box.custom_minimum_size = Vector2(540, 0)
+	_center_box = center_box
+	center_box.custom_minimum_size = Vector2(CENTER_WIDTH, 0)
+	center_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center_box.add_theme_constant_override("separation", 8)
-	_center_panel.add_child(center_box)
+	_center_scroll.add_child(center_box)
 	_result_head = VBoxContainer.new()
 	_result_head.name = "ResultHead"
 	center_box.add_child(_result_head)
 	_prompt_label = Label.new()
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_label.custom_minimum_size = Vector2(CENTER_WIDTH, 0)  # 줄바꿈 글 칸은 너비가 정해져야 높이가 맞음
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
 	center_box.add_child(_prompt_label)
 	_menu = HFlowContainer.new()
@@ -946,24 +956,58 @@ func _build_ui() -> void:
 	_layout_stage.call_deferred()
 
 
-## 화면 크기에 맞춰 무대 자리: 앞줄이 가운데 쪽 (비스듬히), 뒷줄은 바깥쪽 · 조금 위 (C-094)
+## 화면 크기에 맞춰 무대 자리 (C-094 · C-096): 앞줄이 가운데 쪽, 아래 줄일수록 바깥쪽으로 비스듬히.
+## 칸끼리 안 겹치게 (C-096): 줄 간격 STAGE_ROW_GAP > 캐릭터 키 92, 옆으로 STAGE_ROW_STEP씩 비켜 서서
+## 위 사람 발밑 HP 바 · 이름이 아래 사람 몸 옆으로 빠짐. 뒷줄 2명은 앞줄 사이 높이 · 더 바깥쪽.
+## 1152×648에서 맨 아래 줄 글자는 영주 카드 위 끝(452)을 안 넘고, 비어 있는 아이템 칸 위에 걸림.
+const STAGE_FRONT_X: float = 0.382  # 앞줄 첫 칸의 발 가운데 = 무대 너비 × 이 값
+const STAGE_ROW_STEP: float = 116.0  # 아래 줄로 갈 때 바깥쪽으로 비켜 서는 폭
+const STAGE_ROW_GAP: float = 120.0  # 줄 간격 (캐릭터 키 92 + 발밑 HP 바 · 이름)
+const STAGE_BACK_OFFSET: float = 247.0  # 뒷줄 첫 칸이 앞줄 첫 칸보다 바깥쪽인 거리
+const STAGE_FRONT_TOP: float = 104.0  # 앞줄 첫 칸 위 끝 (위 알림 줄 아래)
+
 func _layout_stage() -> void:
 	if _stage == null:
 		return
 	var w: float = _stage.size.x
 	var top: float = maxf((_stage.size.y - 648.0) / 2.0, 0.0)
-	var view_w: float = SlotView.VIEW_SIZE.x
+	var half_w: float = SlotView.VIEW_SIZE.x / 2.0
+	var front_cx: float = w * STAGE_FRONT_X
 	for view in _slot_views:
 		var front: bool = view.slot < 3
 		var row: int = view.slot if front else view.slot - 3
-		var x: float = (w * 0.295 - row * 22.0) if front else (w * 0.14 - row * 22.0)
-		var y: float = (112.0 + row * 92.0) if front else (150.0 + row * 96.0)
-		if view.team == BattleUnit.Team.ENEMY:  # 적은 오른쪽 (앞줄이 가운데 쪽)
-			x = w - x - view_w
-		view.position = Vector2(x, y + top)
-	if _center_panel != null:
-		_center_panel.reset_size()
-		_center_panel.position = ((size - _center_panel.size) / 2.0 - Vector2(0, 40)).round()
+		var cx: float = front_cx - row * STAGE_ROW_STEP
+		var y: float = STAGE_FRONT_TOP + row * STAGE_ROW_GAP
+		if not front:
+			cx -= STAGE_BACK_OFFSET
+			y += STAGE_ROW_GAP / 2.0
+		if view.team == BattleUnit.Team.ENEMY:  # 적은 오른쪽 (좌우 거울, 앞줄이 가운데 쪽)
+			cx = w - cx
+		view.position = Vector2(roundf(cx - half_w), y + top)
+	_layout_center.call_deferred()  # 무대 자리 · 창 내용이 다 정해진 다음 프레임에 가운데 맞춤
+
+
+## 가운데 창 (전투 결과 등): 너비 고정 CENTER_WIDTH, 높이는 화면 안으로 (넘치면 스크롤), 화면 가운데
+const CENTER_WIDTH: float = 540.0
+const CENTER_SCREEN_MARGIN: float = 40.0  # 화면 위아래로 남길 틈
+
+func _layout_center(again: bool = true) -> void:
+	if _center_panel == null:
+		return
+	if again:  # 전리품 칸 · 버튼 줄(HFlow)도 너비가 정해진 뒤에야 높이가 맞음 → 자리 잡힌 다음 한 번 더 잼
+		_layout_center.call_deferred(false)
+	# 줄바꿈 글 칸 너비를 먼저 정해 둬야 최소 높이가 한 글자씩 줄바꿈한 값으로 커지지 않음
+	_prompt_label.size = Vector2(CENTER_WIDTH, _prompt_label.size.y)
+	_center_box.size = Vector2(CENTER_WIDTH, _center_box.size.y)
+	var content_h: float = _center_box.get_combined_minimum_size().y
+	var style: StyleBox = _center_panel.get_theme_stylebox("panel")
+	var pad: Vector2 = style.get_minimum_size() if style != null else Vector2.ZERO
+	var max_h: float = maxf(size.y - CENTER_SCREEN_MARGIN * 2.0 - pad.y, 80.0)
+	_center_scroll.custom_minimum_size = Vector2(CENTER_WIDTH, minf(content_h, max_h))
+	_center_panel.reset_size()
+	var pos: Vector2 = (size - _center_panel.size) / 2.0 - Vector2(0, 40)
+	pos.y = clampf(pos.y, CENTER_SCREEN_MARGIN / 2.0, maxf(size.y - _center_panel.size.y - CENTER_SCREEN_MARGIN / 2.0, CENTER_SCREEN_MARGIN / 2.0))
+	_center_panel.position = pos.round()
 
 
 ## 앵커 기준 자리 (웹의 position: absolute; right: … 같은 것). rect.position = 앵커에서 떨어진 거리

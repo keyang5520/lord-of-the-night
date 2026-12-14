@@ -99,6 +99,22 @@ func _run() -> void:
 			else:
 				ally_x = view.global_position.x
 	_check(ally_x < 576.0 and enemy_x > 576.0, "옆 모양: 아군 왼쪽 (%d) · 적 오른쪽 (%d)" % [ally_x, enemy_x])
+	# C-096: 같은 편 칸의 몸 네모 (누르는 곳 = 몸 둘레 + 10)끼리 겹침 0, 5칸 모두 (빈 칸 자리도)
+	var overlaps: int = 0
+	var bodies: Array = []
+	for view: SlotView in scene._slot_views:
+		var r := Rect2(view.global_position + Vector2(view.size.x / 2.0 - SlotView.BODY_H * 0.5, SlotView.FOOT_Y - SlotView.BODY_H), Vector2(SlotView.BODY_H, SlotView.BODY_H)).grow(10.0)
+		for other: Array in bodies:
+			if other[0] == view.team and (other[1] as Rect2).intersects(r):
+				overlaps += 1
+		bodies.append([view.team, r])
+	_check(bodies.size() == 10 and overlaps == 0, "칸끼리 안 겹침 (C-096): 몸 네모 %d개 · 같은 편 겹침 %d" % [bodies.size(), overlaps])
+	var on_cards: int = 0
+	for card: Control in scene._cards:
+		for b: Array in bodies:
+			if card.get_global_rect().intersects((b[1] as Rect2).grow(-10.0)):
+				on_cards += 1
+	_check(on_cards == 0, "칸 몸이 영주 카드와 안 겹침 (카드 %d장)" % scene._cards.size())
 	var first_bar: BattleUnit = scene._boss_bar.unit
 	_check(first_bar != null and first_bar.team == BattleUnit.Team.ENEMY, "맨 위 큰 HP 바: 시작은 맨 앞 적 (%s)" % (first_bar.get_display_name() if first_bar != null else "없음"))
 	var flowed: bool = await _wait_until(func() -> bool: return logic.time >= 1.0, 5.0)

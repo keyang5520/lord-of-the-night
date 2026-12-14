@@ -16,6 +16,10 @@ const FOOT_Y: float = 118.0
 const BODY_H: float = 92.0
 const BOSS_H: float = 116.0
 const BAR_W: float = 96.0
+## 발밑 글자 (C-096): 이름 줄 · 한 줄(성향 · 반격 · 노리는 적)의 글자 바닥 = 발 + 이 값. 아군 글자는 가운데 쪽으로 비킴
+const NAME_Y: float = 23.0
+const SUB_Y: float = 35.0
+const TEXT_SHIFT: float = 20.0
 ## 행동하면 앞으로 튀어 나갔다 돌아오는 시간 (C-051 2장)
 const LUNGE_SECONDS: float = 0.3
 
@@ -52,6 +56,12 @@ func show_unit(p_unit: BattleUnit) -> void:
 	unit = p_unit
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if targetable or subduable else Control.CURSOR_ARROW
 	queue_redraw()
+
+
+## 누를 수 있는 곳 = 몸 둘레만 (C-096). 칸 네모(150×150)끼리는 비스듬히 조금 겹쳐서, 빈 귀퉁이를 누르면 옆 칸이 눌리지 않게
+func _has_point(point: Vector2) -> bool:
+	var body_h: float = BOSS_H if unit != null and unit.data.tier == BattleTypes.Tier.BOSS else BODY_H
+	return Rect2(size.x / 2.0 - body_h * 0.5, FOOT_Y - body_h, body_h, body_h).grow(10.0).has_point(point)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -157,9 +167,12 @@ func _draw() -> void:
 		sub = ally_info
 	if threat_count > 0:
 		sub += ("  " if sub != "" else "") + "노리는 적 %d" % threat_count
-	_text_center(Vector2(cx, FOOT_Y + 26), title, 11, Color(1, 1, 1, 0.85))
+	# 이름 · 한 줄 (C-096): 두 줄로 나눠 겹치지 않게. 아군 글자는 가운데 쪽(오른쪽)으로 TEXT_SHIFT 비켜
+	# 아래 줄 동료(왼쪽 아래에 섬)의 머리에 안 걸림. 칸(150) 밖으로 조금 나가도 그려짐
+	var text_x: float = cx if enemy else cx + TEXT_SHIFT
+	_text_center(Vector2(text_x, FOOT_Y + NAME_Y), title, 11, Color(1, 1, 1, 0.85))
 	if sub != "":
-		_text_center(Vector2(cx, FOOT_Y + 38 if size.y > FOOT_Y + 38 else FOOT_Y + 26), sub, 10, Color(0.7, 0.85, 1.0, 0.85) if threat_count == 0 else Color(1.0, 0.55, 0.35))
+		_text_center(Vector2(text_x, FOOT_Y + SUB_Y), sub, 10, Color(0.7, 0.85, 1.0, 0.85) if threat_count == 0 else Color(1.0, 0.55, 0.35))
 	if focused:
 		_text(Vector2(4, 12), "◎ 집중", 11, Color(1.0, 0.4, 0.3))
 

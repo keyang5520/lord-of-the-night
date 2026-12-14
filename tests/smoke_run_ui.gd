@@ -12,6 +12,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var game_state: Node = root.get_node("GameState")
+	root.size = Vector2i(1152, 648)  # headless 기본 창은 64×64 (expand면 1152×1152로 잡힘) → 기본 창 크기로
 	change_scene_to_file("res://scenes/battle/battle_select.tscn")
 	await _frames(5)
 	print("메뉴 열림")
@@ -52,13 +53,25 @@ func _run() -> void:
 	await _frames(10)
 	print("전투 화면: ", current_scene.name, " 적 ", game_state.field_encounter.enemies if game_state.field_encounter else "?")
 
-	# 전투를 이긴 것으로 치고 지도로
-	game_state.run.record_battle(BattleLogic.from_encounter(game_state.field_encounter, game_state.run), game_state.field_encounter)
-	night.resolve_battle(BattleLogic.Result.VICTORY)
-	game_state.field_encounter = null
-	change_scene_to_file(game_state.field_scene())
+	# 늑대를 다 쓰러뜨려 이김 → 결과 창이 화면 가운데에 「전투 승리」 · 전리품 칸 · 「지도로 ▶」를 보이는지
+	var battle: Node = current_scene
+	for unit: BattleUnit in battle._logic.units:
+		if unit.team == BattleUnit.Team.ENEMY:
+			unit.hp = 0
 	await _frames(10)
-	print("지도로 돌아옴: ", night.clock_text())
+	_check_result_panel(battle)
+	await _check_long_result(battle)
+	var to_map: Button = null
+	for child in battle._menu.get_children():
+		if child is Button and (child as Button).text == "지도로 ▶":
+			to_map = child
+	if to_map == null:
+		print("오류: 「지도로 ▶」 버튼이 없음")
+		quit(1)
+		return
+	to_map.pressed.emit()
+	await _frames(10)
+	print("지도로 돌아옴: ", current_scene.name, " ", night.clock_text())
 
 	# 귀환 → 보상 화면
 	night.go_home()
@@ -94,6 +107,54 @@ func _run() -> void:
 	print("전투만 런 열림: ", game_state.run.progress_text())
 	game_state.delete_save()
 	quit(0)
+
+
+## 결과 창이 화면 안에 다 들어오고, 제목 · 전리품 칸 · 버튼이 화면 안에 보이는지
+func _check_result_panel(battle: Node) -> void:
+	var screen: Rect2 = Rect2(Vector2.ZERO, battle.size)
+	var panel: Control = battle._center_panel
+	var scroll: ScrollContainer = battle._center_scroll
+	var view: Rect2 = scroll.get_global_rect()
+	var title: Label = battle._result_head.get_node_or_null("ResultTitle")
+	var grid: Control = null
+	for child in battle._result_head.get_children():
+		if child is HFlowContainer:
+			grid = child
+	var button: Control = battle._menu.get_child(0) if battle._menu.get_child_count() > 0 else null
+	print("결과 창: 보임 %s · %s (화면 %s) · 스크롤 높이 %d / 내용 %d" % [panel.visible, panel.get_global_rect(), screen.size, scroll.size.y, battle._center_box.size.y])
+	var ok: bool = panel.visible and screen.encloses(panel.get_global_rect())
+	for pair: Array in [["「전투 승리」", title], ["전리품 칸", grid], ["「지도로 ▶」", button]]:
+		var node: Control = pair[1]
+		var inside: bool = node != null and node.is_visible_in_tree() and view.encloses(node.get_global_rect())
+		print("  %s: %s" % [pair[0], ("보임 " + str(node.get_global_rect())) if inside else "안 보임"])
+		ok = ok and inside
+	print("  창 가운데: 가로 %d (화면 가운데 %d)" % [panel.get_global_rect().get_center().x, screen.get_center().x])
+	print("결과 창 확인: ", "통과" if ok else "실패")
+
+
+## 결과 글이 아주 길 때: 창은 화면 안에 머물고, 안이 스크롤되며, 끝까지 내리면 버튼이 보이는지
+func _check_long_result(battle: Node) -> void:
+	var lines: PackedStringArray = []
+	for i in 40:
+		lines.append("레벨 업! 긴 결과 시험 줄 %d — 줄바꿈이 되도록 조금 더 길게 써 둔 문장입니다. 영주님은 아침잠이 많으시대." % (i + 1))
+	battle._prompt_label.text = "\n".join(lines)
+	battle._layout_center()
+	await _frames(5)
+	var screen: Rect2 = Rect2(Vector2.ZERO, battle.size)
+	var panel: Control = battle._center_panel
+	var scroll: ScrollContainer = battle._center_scroll
+	var button: Control = battle._menu.get_child(0)
+	var view: Rect2 = scroll.get_global_rect()
+	print("긴 결과 창: %s (화면 %s) · 스크롤 높이 %d / 내용 %d" % [panel.get_global_rect(), screen.size, scroll.size.y, battle._center_box.size.y])
+	var in_screen: bool = screen.encloses(panel.get_global_rect())
+	var scrolls: bool = battle._center_box.size.y > scroll.size.y
+	var hidden_before: bool = not view.encloses(button.get_global_rect())
+	print("  창이 화면 안: %s · 내용이 창보다 길어 스크롤: %s · 처음엔 버튼이 아래에 숨음: %s" % [in_screen, scrolls, hidden_before])
+	scroll.scroll_vertical = int(battle._center_box.size.y)
+	await _frames(3)
+	var shown_after: bool = view.encloses(button.get_global_rect())
+	print("  끝까지 내리면 「%s」 보임: %s (스크롤 %d)" % [(button as Button).text, shown_after, scroll.scroll_vertical])
+	print("긴 결과 스크롤 확인: ", "통과" if in_screen and scrolls and hidden_before and shown_after else "실패")
 
 
 func _frames(count: int) -> void:
