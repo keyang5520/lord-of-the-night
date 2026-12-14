@@ -7,8 +7,8 @@ script = ExtResource("1_be5pt")
 id = "frontier"
 display_name = "밤의 땅"
 zones = Array[Dictionary]([{
-"encounters": "wolf;wolf|wolf;wolf|wolf",
-"enemy_level": 1,
+"encounters": "wolf|wolf;wolf|wolf|wolf;wolf|wolf|wolf",
+"enemy_level": 2,
 "id": "forest_road",
 "name": "숲길"
 }, {
@@ -127,7 +127,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 180,
 "branch": "west",
-"enemy_level": 1,
+"enemy_level": 2,
 "id": "forest_path",
 "name": "숲길",
 "pins": "beast|gather|traveler|event",
@@ -139,7 +139,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 208,
 "branch": "west",
-"enemy_level": 1,
+"enemy_level": 2,
 "id": "thicket",
 "name": "덤불길",
 "pins": "beast|gather|event",
@@ -151,7 +151,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 152,
 "branch": "west",
-"enemy_level": 1,
+"enemy_level": 2,
 "id": "fallen_oak",
 "name": "쓰러진 고목",
 "pins": "beast|treasure|event",
@@ -163,7 +163,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 195,
 "branch": "west",
-"enemy_level": 2,
+"enemy_level": 3,
 "id": "herb_grove",
 "name": "약초 숲",
 "pins": "gather|beast|treasure|event",
@@ -327,7 +327,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 28,
 "branch": "east",
-"enemy_level": 1,
+"enemy_level": 2,
 "id": "bandit_camp",
 "name": "도적 야영지",
 "pins": "bandit",
@@ -470,7 +470,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 270,
 "branch": "south",
-"enemy_level": 3,
+"enemy_level": 4,
 "id": "chapel",
 "name": "무너진 예배당",
 "pins": "ruin|treasure",
@@ -1089,23 +1089,25 @@ bosses = Array[Dictionary]([{
 }])
 tutorial = {
 1: [{
-"battles": ["wolf"],
-"kind": "beast",
-"lessons": [1],
-"level": 1,
-"site": "forest_path"
-}, {
 "battles": ["wolf|wolf"],
 "kind": "beast",
+"lessons": [1],
+"level": 2,
+"site": "forest_path"
+}, {
+"battles": ["wolf_alpha"],
+"kind": "beast",
 "lessons": [2],
-"level": 1,
-"site": "herb_grove"
+"level": 2,
+"site": "herb_grove",
+"title": "늑대 우두머리의 무리",
+"trinket": "wolf_tooth"
 }],
 2: [{
-"battles": ["bandit|wolf", "bandit|bandit_archer"],
+"battles": ["bandit|wolf|wolf", "bandit|bandit_archer|wolf|wolf"],
 "kind": "bandit",
 "lessons": [3, 4],
-"level": 1,
+"level": 3,
 "site": "bandit_camp"
 }, {
 "kind": "gather",
@@ -1120,7 +1122,7 @@ tutorial = {
 "enemy_first": [false, true],
 "kind": "ruin",
 "lessons": [5, 6],
-"level": 1,
+"level": 5,
 "site": "chapel"
 }, {
 "kind": "traveler",

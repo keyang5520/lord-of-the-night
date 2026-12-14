@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_hqmr5"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_tkbf7"]
+
+[sub_resource type="Resource" id="Resource_m0kfs"]
+script = ExtResource("1_hqmr5")
+effect = 6
+seconds = 15.0
+
+[resource]
+script = ExtResource("2_tkbf7")
+id = "alpha_bite"
+display_name = "물어뜯기"
+description = "적 1명 물리 근접 공격 (배율 1.6) → 출혈 15초 (3초마다 최대 HP 3%)"
+owner = "enemy"
+weight = 2
+usable_row = 1
+power = 1.6
+effects = Array[ExtResource("1_hqmr5")]([SubResource("Resource_m0kfs")])

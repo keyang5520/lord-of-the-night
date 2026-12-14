@@ -53,6 +53,9 @@ var enemy_level: int = 1
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
 var gold_mult: float = 1.0
 var blood_mult: float = 1.0
+## 뒷줄 노림 (C-098, EncounterData)
+var back_bite_chance: float = 0.0
+var back_bite_enemies: PackedStringArray = []
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0
 ## 영주 각성 3번째 (C-050): 갈증 구간 +N (50% → 60% · 30% → 40%)
@@ -119,6 +122,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.enemy_level = encounter.enemy_level
 	logic.gold_mult = encounter.gold_mult
 	logic.blood_mult = encounter.blood_mult
+	logic.back_bite_chance = encounter.back_bite_chance
+	logic.back_bite_enemies = encounter.back_bite_enemies
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
 		logic.blood_stage = run.territory.stage
@@ -1102,6 +1107,13 @@ func _has_all_statuses(unit: BattleUnit, skill: SkillData) -> bool:
 func _ai_pick_target(actor: BattleUnit, ai: BattleTypes.Ai, targets: Array[BattleUnit], skill: SkillData) -> BattleUnit:
 	if targets.is_empty():
 		return null
+	# 뒷줄 노림 (C-098 1~3일 늑대): 앞줄을 뛰어넘어 뒷줄을 문다 (도발이 있으면 안 함)
+	if back_bite_chance > 0.0 and actor.team == BattleUnit.Team.ENEMY and back_bite_enemies.has(actor.data.id) and not actor.has_status(BattleTypes.Status.CHARM) \
+			and skill.deals_damage() and skill.target == BattleTypes.Target.ENEMY_ONE \
+			and not targets.any(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.TAUNT)):
+		var back_row: Array[BattleUnit] = _filter(foes_of(actor), func(u: BattleUnit) -> bool: return not u.is_front())
+		if not back_row.is_empty() and rng.randf() < back_bite_chance:
+			return _pick(back_row)
 	# 인간형은 근접 공격 대상에서 반격 패시브가 있는 앞줄 아군을 뺀다 (다른 대상이 있을 때)
 	if actor.data.humanoid and skill.reach == BattleTypes.Reach.MELEE:
 		var safe: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return not has_counter(u))

@@ -28,6 +28,7 @@ const COLORS: Dictionary = {
 	"silver_monk": Color(0.75, 0.78, 0.85),
 	"sigil_wolf": Color(0.55, 0.5, 0.65),
 	"ash_fang": Color(0.35, 0.33, 0.35),
+	"wolf_alpha": Color(0.62, 0.62, 0.66),  # 회색 갈기 (C-098)
 	"vigilante": Color(0.6, 0.45, 0.3),
 	"crossbowman": Color(0.55, 0.55, 0.6),
 	"hunter_knight": Color(0.85, 0.85, 0.95),

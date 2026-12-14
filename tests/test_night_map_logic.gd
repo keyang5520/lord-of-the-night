@@ -29,6 +29,7 @@ func _init() -> void:
 	_run("C-064: 쉰 밤 뒤 튜토리얼 밤 밀림", _test_tutorial_slide)
 	_run("글 이벤트 데이터 (CSV → tres)", _test_event_data)
 	_run("C-097: 방향마다 다른 얼굴 (모양 · 이동 시간 · 짙은 숲 · 눈에 띔 · 아래로 · 경보)", _test_faces)
+	_run("C-098: 늑대 뒷줄 노림 · 늑대 우두머리", _test_back_bite)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -78,7 +79,7 @@ func _test_map() -> void:
 		_check(not map.site(road.a).is_empty() and not map.site(road.b).is_empty(), "길 %s—%s: 양 끝 자리가 있음" % [road.a, road.b])
 	_check(map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("bat", false))).size() == 3 and map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("side", false))).size() == 4, "박쥐 지름길 3 · 곁길 4 (볼크 2)")
 	_check(map.pin_kinds("bandit_camp")[0] == "bandit" and map.pin_kinds("herb_grove")[0] == "gather", "자리마다 놓일 핀 (첫 번째 = 자주 나오는 종류)")
-	_check(int(map.site("wild_edge").enemy_level) == 9 and int(map.site("forest_path").enemy_level) == 1 and int(map.site("border_keep").unlock_day) == 19, "적 레벨 · 열리는 날은 자리마다")
+	_check(int(map.site("wild_edge").enemy_level) == 9 and int(map.site("forest_path").enemy_level) == 2 and int(map.site("herb_grove").enemy_level) == 3 and int(map.site("bandit_camp").enemy_level) == 2 and int(map.site("chapel").enemy_level) == 4 and int(map.site("border_keep").unlock_day) == 19, "적 레벨 · 열리는 날은 자리마다 (C-098: 서 1고리 Lv2 · 약초 숲 3 · 도적 야영지 2 · 예배당 4)")
 	_check(map.tutorial.has(1) and map.tutorial.has(2) and map.tutorial.has(3), "튜토리얼 밤 1 · 2 · 3 고정 핀 (C-064)")
 
 
@@ -125,20 +126,21 @@ func _test_route() -> void:
 func _test_tutorial_day3() -> void:
 	var night: NightMapLogic = _night(1, ["lord", "blacksmith", "cook"], "", 22 * 60)
 	night.place_pins()
-	_check(night.pins.size() == 2 and night.pins.forest_path.battles == ["wolf"] and night.pins.herb_grove.battles == ["wolf|wolf"], "고정 핀 2개: 숲길 늑대 1 · 약초 숲 늑대 2")
+	_check(night.pins.size() == 2 and night.pins.forest_path.battles == ["wolf|wolf"] and night.pins.herb_grove.battles == ["wolf_alpha"] and String(night.pins.herb_grove.get("trinket", "")) == "wolf_tooth" and String(night.pins.herb_grove.get("title", "")).contains("우두머리"), "고정 핀 2개 (C-098): 숲길 늑대 2 · 약초 숲 늑대 우두머리 (이기면 늑대 이빨 목걸이)")
 	_check(night.site_visible("forest_path") and not night.site_visible("herb_grove"), "처음엔 성과 성 바로 옆 칸만 보임 (약초 숲은 안 보임)")
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.move_to("forest_path")
-	_check(requests.size() == 1 and requests[0].enemies == ["wolf"] and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST and requests[0].lesson == 1, "도착하면 바로 전투 (확인 창 없음): 늑대 1, 아군 선제, 튜토리얼 1")
+	_check(requests.size() == 1 and requests[0].enemies == ["wolf", "wolf"] and int(requests[0].enemy_level) == 2 and is_equal_approx(float(requests[0].back_bite), 0.3) and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST and requests[0].lesson == 1, "도착하면 바로 전투 (확인 창 없음): 늑대 2 (Lv2), 아군 선제, 튜토리얼 1, 1~3일 늑대 뒷줄 노림 30%")
 	_check(night.is_waiting_battle() and not night.can_move("herb_grove"), "전투 중엔 이동 못 함")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.pin_at("forest_path").is_empty() and night.minutes == 60, "이기면 핀이 사라지고 +30분 (이동 30 + 전투 30)")
 	_check(night.site_visible("herb_grove") and night.can_move("herb_grove"), "숲길에 오면 약초 숲이 드러남")
 	night.move_to("herb_grove")
-	_check(requests.size() == 2 and requests[1].enemies == ["wolf", "wolf"], "약초 숲 도착 → 바로 늑대 2 전투")
+	_check(requests.size() == 2 and requests[1].enemies == ["wolf_alpha"] and requests[1].initiative == FieldLogic.Initiative.ENEMY_FIRST, "약초 숲 도착 → 바로 늑대 우두머리 (정예라 적 선제)")
 	night.resolve_battle(BattleLogic.Result.VICTORY, 10)
 	_check(night.pin_at("herb_grove").is_empty() and night.minutes == 130, "장기전 「동이 터온다」 +10분도 밤 시간에 (60 + 이동 30 + 전투 30 + 10)")
+	_check(night.specials.any(func(sp: Dictionary) -> bool: return sp.type == "trinket" and String(sp.get("id", "")) == "wolf_tooth"), "우두머리를 이기면 늑대 이빨 목걸이 (새벽에 받음)")
 	_check(night.wins == 2 and NightMapLogic.from_dict(night.to_dict(), night.rules).wins == 2, "이긴 전투 수 2, 중단 저장에도")
 	_check(night.home_minutes() == 60 and night.clock_text(night.minutes + night.home_minutes()) == "01:10", "성까지 1시간 → 01:10 도착")
 	night.go_home()
@@ -302,7 +304,7 @@ func _test_events() -> void:
 	patrol.move_to("forest_path")
 	_check(not patrol.pin_options()[2].enabled, "매혹으로 돌려보내기 (피 −5): 오늘 모은 피가 모자라면 못 고름")
 	patrol.act("choice:1")
-	_check(requests.size() == 1 and requests[0].enemies == ["silver_monk", "priest"] and requests[0].enemy_level == 1 and patrol.suspicion == 3, "싸운다: 교회 전투 (자리 레벨) + 의심 +3")
+	_check(requests.size() == 1 and requests[0].enemies == ["silver_monk", "priest"] and requests[0].enemy_level == 2 and patrol.suspicion == 3, "싸운다: 교회 전투 (자리 레벨) + 의심 +3")
 	patrol.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(patrol.pin_at("forest_path").is_empty() and patrol.suspicion == 3, "전투가 끝나면 이벤트 핀 끝 (의심은 한 번만)")
 	var wagon_battles: Array[int] = [0]
@@ -689,3 +691,44 @@ func _test_faces() -> void:
 	_check(int(ore.loot.get("steel", 0)) == 8 and ore.alarm == 0, "갱도 채집: 철광석 4 × 2 · 경보 없음")
 	for b: String in ["west", "east", "south", "north"]:
 		_check(String(NightMapData.BRANCH_RULES.get(b, "")) != "", "%s 규칙 한 줄: %s" % [NightMapData.BRANCHES[b], NightMapData.BRANCH_RULES.get(b, "")])
+
+
+## C-098: 1~3일 늑대는 대상을 고를 때 30% 확률로 앞줄을 뛰어넘어 뒷줄을 문다. 4일부터는 안 함
+func _test_back_bite() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.night_index = 2
+	run.recruited.append_array(["blacksmith", "cook", "hunter"])
+	var counts: Array[int] = []
+	for chance: float in [0.0, 0.3]:
+		var back: int = 0
+		var all: int = 0
+		for seed_value in 30:
+			var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+			enc.back_bite_chance = chance
+			enc.back_bite_enemies = PackedStringArray(["wolf", "wolf_alpha"])
+			var logic := BattleLogic.from_encounter(enc)
+			logic.rng.seed = seed_value
+			var wolf: BattleUnit = null
+			for unit in logic.units:
+				if unit.team == BattleUnit.Team.ENEMY:
+					wolf = unit
+			for i in 20:
+				var target: BattleUnit = logic._ai_pick_target(wolf, wolf.data.ai, logic.get_skill_targets(wolf, wolf.data.basic_attack), wolf.data.basic_attack)
+				all += 1
+				if target != null and not target.is_front():
+					back += 1
+		counts.append(back * 100 / maxi(all, 1))
+	_check(counts[0] == 0 and counts[1] >= 20 and counts[1] <= 40, "늑대 뒷줄 노림: 끄면 0%% · 30%%로 켜면 %d%% (근접인데 뒷줄)" % counts[1])
+	var rules: FieldRules = load("res://data/field/rules.tres")
+	var day3: NightMapLogic = _night(3, ["lord"], "", 22 * 60)
+	var day4: NightMapLogic = _night(4)
+	var asks: Array[Dictionary] = []
+	for n: NightMapLogic in [day3, day4]:
+		n.pins = {"forest_path": {"kind": "beast", "site": "forest_path", "battles": ["wolf|wolf"], "level": 2, "enemy_first": [], "index": 0, "event": "", "done": false}}
+		n.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+		n.move_to("forest_path")
+	_check(asks.size() == 2 and is_equal_approx(float(asks[0].back_bite), rules.back_bite_chance) and float(asks[1].back_bite) == 0.0, "3일까지만 (4일부터는 0)")
+	var alpha: UnitData = load("res://data/enemies/wolf_alpha.tres")
+	var wolf_data: UnitData = load("res://data/enemies/wolf.tres")
+	_check(alpha.tier == BattleTypes.Tier.ELITE and alpha.skills.any(func(s: SkillData) -> bool: return s.id == "alpha_bite" and s.weight >= 2 and s.has_effect(BattleTypes.Effect.BLEED)) and alpha.max_hp > wolf_data.max_hp * 1.5, "늑대 우두머리: 정예 · 「물어뜯기」 무게 2 (예고 바) · 출혈 · HP 늑대 ×1.75")

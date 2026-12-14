@@ -599,6 +599,10 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 				pin.enemy_first = (entry.enemy_first as Array).duplicate()
 			if entry.has("lessons"):  # 튜토리얼 전투 번호 1~6 (C-051 9장)
 				pin.lessons = (entry.lessons as Array).duplicate()
+			if entry.has("title"):  # 이름 붙은 무리 (C-098 늑대 우두머리)
+				pin.title = String(entry.title)
+			if entry.has("trinket"):  # 이기면 이 장신구 (C-098)
+				pin.trinket = String(entry.trinket)
 			if entry.has("event"):
 				pin.event = String(entry.event)
 			pins[entry.site] = pin
@@ -1595,7 +1599,8 @@ func _request_pin_battle(pin: Dictionary) -> void:
 	_battle = {"enemies": enemies, "enemy_level": int(pin.level), "initiative": initiative, "site": site,
 		"lesson": int(lessons[index]) if index < lessons.size() else 0,
 		"gold_mult": rules.road_gold_mult if bool(here.get("road", false)) else 1.0,  # 동 큰길 (C-097)
-		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0))}  # 남 지하 층 (C-097)
+		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)),  # 남 지하 층 (C-097)
+		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day else 0.0, "back_bite_enemies": rules.back_bite_enemies}  # 1~3일 늑대 뒷줄 (C-098)
 	if bool(here.get("dwarf", false)):  # 북 드워프 칸 (C-097): 싸울 때마다 경보 +1
 		_sound_alarm()
 	message.emit({FieldLogic.Initiative.AMBUSH: "그림자 속에서 덮쳤다!", FieldLogic.Initiative.PLAYER_FIRST: "먼저 공격했다!",
@@ -1656,6 +1661,9 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					_blueprint("bat_nest")
 				if pin.kind == "boss":
 					specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
+				if pin.has("trinket"):  # 정해진 장신구 (C-098 늑대 우두머리 → 늑대 이빨 목걸이)
+					specials.append({"type": "trinket", "id": String(pin.trinket)})
+					message.emit("우두머리의 송곳니를 뽑았다. (장신구: 늑대 이빨 목걸이)")
 				_pin_won(pin)
 	changed.emit()
 

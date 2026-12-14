@@ -176,6 +176,14 @@ extends Resource
 ## 갱도 칸 (ore) 채집: 철광석 × 배율
 @export var ore_gather_mult: int = 2
 
+@export_group("1~3일 밤 (C-098)")
+## 이 날까지 (1~3일 밤) 늑대가 뒷줄을 노림 (앞줄을 뛰어넘어 물어뜯음, 동료가 쓰러질 수 있게)
+@export var back_bite_until_day: int = 3
+## 그 확률 (늑대가 대상을 고를 때마다)
+@export var back_bite_chance: float = 0.3
+## 뒷줄을 노리는 적 id ("|")
+@export var back_bite_enemies: String = "wolf|wolf_alpha"
+
 @export_group("이동")
 ## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
 ## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로

@@ -60,3 +60,4 @@ bat_bite,피 빠는 이빨,enemy,,active,,,,enemy_one,any,ranged,1,none,0,0,,,0.
 ghoul_claw,썩은 손톱,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.0,physical,bleed,,40,,,,,,구울. 출혈 40% (C-097 임시)
 wraith_wail,망령의 울음,enemy,,active,,,,enemy_one,back,ranged,2,none,0,0,,,1.4,dark,weaken,,50,8,,,,,망령. 예고 · 약화 50% (C-097 임시)
 patrol_spear,창 찌르기,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.2,physical,,,,,,,,,순찰병 (C-097 임시)
+alpha_bite,물어뜯기,enemy,,active,,,,enemy_one,front,melee,2,none,0,0,,,1.6,physical,bleed,,100,,,,,,늑대 우두머리. 예고 바 · 출혈 (C-098 임시)

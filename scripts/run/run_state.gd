@@ -1835,7 +1835,7 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 						territory.book.people[i].race = "dwarf"
 					notes.append("드워프 %d명이 영지에 왔습니다. 「여긴 맥주가 없소?」" % int(sp.n))
 			"trinket":  # 장신구 (C-056): 보물 · 보스
-				var tid: String = random_trinket(String(sp.get("source", "")))
+				var tid: String = String(sp.id) if sp.has("id") else random_trinket(String(sp.get("source", "")))
 				if tid != "":
 					notes.append(add_trinket(tid))
 			"artisan":  # 장인 (C-054): 지하 감옥에 「?」 손님

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_e2wj3"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_dm842"]
+[ext_resource type="Resource" path="res://data/skills/pack_hunt.tres" id="3_ly15s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_m712w"]
+[ext_resource type="Resource" path="res://data/skills/alpha_bite.tres" id="5_eofcm"]
+
+[resource]
+script = ExtResource("4_m712w")
+id = "wolf_alpha"
+display_name = "늑대 우두머리"
+color = Color(0.62, 0.62, 0.66, 1)
+max_hp = 158
+attack = 18
+defense = 1
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_e2wj3")
+skills = Array[ExtResource("2_dm842")]([ExtResource("5_eofcm")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+passives = Array[ExtResource("2_dm842")]([ExtResource("3_ly15s")])
+ai = 1
+tier = 1
+faction = "beast"
+region = "black_forest"
+reward_blood = 10
+reward_exp = 20
+reward_items = PackedStringArray("가죽 2", "고기 2", "늑대 송곳니 1")

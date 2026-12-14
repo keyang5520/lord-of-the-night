@@ -19,6 +19,9 @@ extends Resource
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)
 @export var gold_mult: float = 1.0
 @export var blood_mult: float = 1.0
+## 뒷줄 노림 (C-098 1~3일 늑대): 이 적들은 대상을 고를 때 이 확률로 뒷줄 (앞줄을 뛰어넘음)
+@export var back_bite_chance: float = 0.0
+@export var back_bite_enemies: PackedStringArray = []
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
 ## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨

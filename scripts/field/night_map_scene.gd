@@ -322,6 +322,8 @@ func _on_battle_requested(request: Dictionary) -> void:
 	GameState.field_encounter = _run.make_field_encounter(request.enemies, request.enemy_level, request.initiative)
 	GameState.field_encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
 	GameState.field_encounter.blood_mult = float(request.get("blood_mult", 1.0))
+	GameState.field_encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
+	GameState.field_encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
 	await get_tree().create_timer(0.4).timeout

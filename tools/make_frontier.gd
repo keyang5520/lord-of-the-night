@@ -8,7 +8,7 @@ const OUT: String = "res://data/field/maps/frontier.tres"
 
 ## 구역 (적 무리 목록): [id, 이름, 기준 레벨 (자리에 enemy_level이 있으면 그 값), 무리 (";" 후보, "|" 한 무리)]
 const ZONES: Array = [
-	["forest_road", "숲길", 1, "wolf;wolf|wolf;wolf|wolf"],
+	["forest_road", "숲길", 2, "wolf|wolf;wolf|wolf|wolf;wolf|wolf|wolf"],  # C-098: 늑대 2 / 3 / 3
 	["dark_wood", "짙은 숲", 4, "wolf|spider;spider|spider|wolf;bat_swarm|wolf|wolf"],
 	["bat_cave", "박쥐 동굴", 6, "bat_swarm|bat_swarm;bat_swarm|spider|bat_swarm"],
 	["wolf_den", "늑대 굴", 4, "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf"],
@@ -37,10 +37,10 @@ const ZONES: Array = [
 const SITES: Array = [
 	["castle", "영지 · 성", "", 0, 0, "forest_road", "", 1, 0, "castle", ""],
 	# 서 · 검은 숲 (15): 얽힌 미로, 길은 모두 30분
-	["forest_path", "숲길", "west", 1, 180, "forest_road", "beast|gather|traveler|event", 1, 1, "", ""],
-	["thicket", "덤불길", "west", 1, 208, "forest_road", "beast|gather|event", 1, 1, "", ""],
-	["fallen_oak", "쓰러진 고목", "west", 1, 152, "forest_road", "beast|treasure|event", 1, 1, "", ""],
-	["herb_grove", "약초 숲", "west", 2, 195, "forest_road", "gather|beast|treasure|event", 2, 1, "", ""],
+	["forest_path", "숲길", "west", 1, 180, "forest_road", "beast|gather|traveler|event", 2, 1, "", ""],
+	["thicket", "덤불길", "west", 1, 208, "forest_road", "beast|gather|event", 2, 1, "", ""],
+	["fallen_oak", "쓰러진 고목", "west", 1, 152, "forest_road", "beast|treasure|event", 2, 1, "", ""],
+	["herb_grove", "약초 숲", "west", 2, 195, "forest_road", "gather|beast|treasure|event", 3, 1, "", ""],
 	["wolf_den", "늑대 굴", "west", 2, 165, "wolf_den", "beast|boss", 4, 4, "", ""],
 	["spider_nest", "거미 둥지", "west", 2, 220, "dark_wood", "beast|treasure", 4, 4, "", ""],
 	["mushroom_marsh", "버섯 습지", "west", 2, 140, "dark_wood", "gather|event|beast", 4, 4, "", ""],
@@ -54,7 +54,7 @@ const SITES: Array = [
 	["beast_grave", "짐승 무덤", "west", 4, 223, "wild_edge", "beast|grave|treasure", 9, 16, "", ""],
 	# 동 · 들판과 큰길 (12): 곧은 큰길 (30분, road) + 양옆 갈래 (1시간)
 	["signpost", "이정표", "east", 1, 0, "highway", "patrol|traveler|event", 1, 2, "", "road"],
-	["bandit_camp", "도적 야영지", "east", 1, 28, "bandit_camp", "bandit", 1, 2, "", ""],
+	["bandit_camp", "도적 야영지", "east", 1, 28, "bandit_camp", "bandit", 2, 2, "", ""],
 	["crossroads", "갈림길", "east", 2, 0, "highway", "traveler|patrol|event|lost", 4, 4, "", "road"],
 	["lone_farm", "외딴 농가", "east", 2, 24, "plains", "event|gather|beast|lost", 4, 4, "", ""],
 	["plains_gate", "들판 어귀", "east", 2, -20, "plains", "beast|caravan|traveler", 4, 4, "", ""],
@@ -66,7 +66,7 @@ const SITES: Array = [
 	["trade_road", "상단 큰길", "east", 4, 4, "checkpoint", "caravan|traveler|wanted", 9, 16, "", "road"],
 	["post_station", "역참", "east", 4, -16, "highway", "traveler|patrol|peddler|event", 9, 16, "", "road"],
 	# 남 · 교회와 무덤 (10): 한 줄 순례길 (1시간) + 지하 묘소 1 · 2 · 3층 (층마다 30분, 차례로만)
-	["chapel", "무너진 예배당", "south", 1, 270, "chapel", "ruin|treasure", 3, 3, "", ""],
+	["chapel", "무너진 예배당", "south", 1, 270, "chapel", "ruin|treasure", 4, 3, "", ""],
 	["pilgrim_rest", "순례자 쉼터", "south", 1, 246, "graveyard", "event|church|traveler", 3, 3, "", ""],
 	["graveyard", "묘지 야영지", "south", 2, 262, "graveyard", "church|event|grave", 5, 4, "", ""],
 	["old_village", "마을 유적", "south", 2, 288, "ruins", "ruin|treasure|convoy", 5, 4, "", ""],
@@ -136,18 +136,20 @@ const OUTPOSTS: Dictionary = {
 }
 
 ## 튜토리얼 밤 1~3 (C-064 · C-085 하루에 한 방향): 밤 → 고정 핀
+## 튜토리얼 밤 1~3 (C-098: 단순 AI로 밤마다 65~75%, tests/balance_night_map.gd — 1일 숲길 Lv2 → 우두머리 Lv2 · 2일 Lv3 · 3일 Lv5)
 const TUTORIAL: Dictionary = {
 	1: [
-		{"site": "forest_path", "kind": "beast", "battles": ["wolf"], "level": 1, "lessons": [1]},
-		{"site": "herb_grove", "kind": "beast", "battles": ["wolf|wolf"], "level": 1, "lessons": [2]},
+		{"site": "forest_path", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [1]},
+		# 첫 정예 (C-098): 늑대 우두머리 혼자 (1일 밤은 영주 혼자), 이기면 늑대 이빨 목걸이
+		{"site": "herb_grove", "kind": "beast", "battles": ["wolf_alpha"], "level": 2, "lessons": [2], "title": "늑대 우두머리의 무리", "trinket": "wolf_tooth"},
 	],
 	2: [
-		{"site": "bandit_camp", "kind": "bandit", "battles": ["bandit|wolf", "bandit|bandit_archer"], "level": 1, "lessons": [3, 4]},
+		{"site": "bandit_camp", "kind": "bandit", "battles": ["bandit|wolf|wolf", "bandit|bandit_archer|wolf|wolf"], "level": 3, "lessons": [3, 4]},
 		{"site": "herb_grove", "kind": "gather"},
 		{"site": "forest_path", "kind": "event", "event": "lost_person"},
 	],
 	3: [
-		{"site": "chapel", "kind": "ruin", "battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"], "level": 1, "lessons": [5, 6], "enemy_first": [false, true]},
+		{"site": "chapel", "kind": "ruin", "battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"], "level": 5, "lessons": [5, 6], "enemy_first": [false, true]},
 		{"site": "forest_path", "kind": "traveler"},
 		{"site": "herb_grove", "kind": "treasure"},
 	],
