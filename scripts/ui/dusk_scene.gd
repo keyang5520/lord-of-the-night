@@ -125,6 +125,7 @@ func _refresh() -> void:
 		_box.add_child(flow)
 	if _run.dwarf_rage > 0 or not _run.siege.is_empty():
 		_label("드워프의 분노 %d%s" % [_run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(_run.siege.day) if not _run.siege.is_empty() else ""], 13, Color(1.0, 0.6, 0.4))
+	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
 
 	var party: Array[UnitData] = _party()
 	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)

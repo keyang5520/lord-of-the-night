@@ -190,3 +190,28 @@ extends Resource
 @export var player_step_seconds: float = 0.18
 ## 카메라가 보이는 영주 자리를 따라가는 늦음 (초, C-012)
 @export var camera_follow_seconds: float = 0.1
+
+## 드워프 호감 (C-099 8장, 분노와 따로, 값은 임시 C-004)
+@export var favor_start: int = 20
+## 드워프 마을 [거래] 선물: 그 밤 모은 금화 · 강철로, 밤마다 1번
+@export var favor_gift: int = 10
+@export var favor_gift_gold: int = 50
+@export var favor_gift_steel: int = 10
+## 드워프 의뢰 (호감 30↑, 깊은 갱도, 3일마다): 정예 광물 짐승
+@export var favor_quest: int = 20
+@export var favor_quest_from: int = 30
+@export var favor_quest_every: int = 3
+@export var favor_quest_site: String = "deep_mine"
+@export var favor_quest_group: String = "ore_beast|ore_beast|ore_beast"
+## 드워프 포로 돌려보내기 · 기분 70↑ 드워프 영지민 1명당 하루
+@export var favor_prisoner: int = 15
+@export var favor_happy_mood: int = 70
+## 약탈 (보급 창고 · 마을 빼 오기 · 공방 · 드워프 초소) · 정찰 들킴
+@export var favor_loot: int = -30
+@export var favor_scout_caught: int = -10
+## 호감 30: 드워프 마을에서 강철 사기 (금화 / 개, 밤마다 상한)
+@export var favor_steel_at: int = 30
+@export var favor_steel_price: int = 8
+@export var favor_steel_max: int = 10
+## 호감 60 · 100: ★5 감독 (드워프 갱도장 · 화덕장)
+@export var favor_sup_steps: Array[Dictionary] = [{"at": 60, "name": "드워프 갱도장", "fit": "mine"}, {"at": 100, "name": "드워프 화덕장", "fit": "smelter"}]

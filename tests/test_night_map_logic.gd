@@ -30,6 +30,7 @@ func _init() -> void:
 	_run("글 이벤트 데이터 (CSV → tres)", _test_event_data)
 	_run("C-097: 방향마다 다른 얼굴 (모양 · 이동 시간 · 짙은 숲 · 눈에 띔 · 아래로 · 경보)", _test_faces)
 	_run("C-098: 늑대 뒷줄 노림 · 늑대 우두머리", _test_back_bite)
+	_run("C-099: 드워프 호감 (선물 · 강철 사기 · 약탈 −30 · 분노 60↑ 멈춤 · 의뢰 · 60/100 보상)", _test_dwarf_favor)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -744,3 +745,48 @@ func _give_hunters(run: RunState, jobs: Array, level: int = 0) -> Array[String]:
 	for job: String in jobs:
 		ids.append(run.add_hunter(3, job))
 	return ids
+
+
+func _test_dwarf_favor() -> void:
+	var night: NightMapLogic = _night(16)
+	night.dwarf_favor = 20
+	night.pins["dwarf_village"] = night._make_pin("abduct", "dwarf_village", [])
+	night.site = "dwarf_village"
+	night.loot = {"gold": 60}
+	var ids: Array = night.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+	var steel_gift: Dictionary = night.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "gift_steel")[0]
+	_check(ids.has("gift_gold") and not steel_gift.enabled and not ids.has("buy_steel") and ids.has("charm"), "드워프 마을 [거래]: 선물 (강철이 없으면 잠김) · 호감 30 전엔 강철 사기 없음")
+	night.act("gift_gold")
+	_check(night.favor_now() == 30 and int(night.loot.gold) == 10, "선물 금화 50 → 호감 20 → 30")
+	ids = night.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+	_check(not ids.has("gift_gold") and ids.has("buy_steel"), "선물은 밤마다 1번 · 호감 30이면 강철 사기")
+	night.act("buy_steel")
+	_check(int(night.loot.get("steel", 0)) == 1 and int(night.loot.gold) == 2 and night.steel_bought == 1, "강철 1 = 금화 8")
+	night.act("charm")
+	_check(night.favor_now() == 0 and night.rage_gain > 0, "마을 빼 오기 = 약탈: 호감 −30")
+	var angry: NightMapLogic = _night(16)
+	angry.dwarf_rage = 60
+	angry._add_favor(10, "테스트")
+	_check(angry.favor_now() == 20, "분노 60↑인 동안 호감이 오르지 않음")
+	var quest: NightMapLogic = _night(16)
+	quest.favor_quest_open = true
+	quest.place_pins()
+	_check(quest.pins.has("deep_mine") and quest.pins.deep_mine.kind == "dwarf_quest" and quest.is_battle_pin(quest.pins.deep_mine), "호감 30↑: 깊은 갱도에 드워프 의뢰 핀 (정예 광물 짐승)")
+	# 런: 호감 60 → ★5 드워프 갱도장 (광산만)
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	_check(run.dwarf_favor == 20, "호감 20에서 시작")
+	run.dwarf_favor = 55
+	var done: NightMapLogic = _night(16)
+	done.favor_gain = 5
+	done.favor_quest_done = true
+	var notes: Array[String] = []
+	run._dwarf_dawn(done, notes)
+	var sup: Dictionary = run.sup_list[-1] if not run.sup_list.is_empty() else {}
+	_check(run.dwarf_favor == 60 and int(sup.get("star", 0)) == 5 and Array(sup.get("fit", [])) == ["mine"] and notes.any(func(l: String) -> bool: return l.contains("드워프 갱도장")), "호감 60 → ★5 드워프 갱도장 (%s)" % [notes])
+	_check(run.favor_quest_day == 16, "의뢰를 마친 날 → 3일 뒤 다시")
+	run._dwarf_dawn(done, notes)
+	_check(run.sup_list.size() == 1, "보상은 한 번만")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.dwarf_favor == run.dwarf_favor and copy.favor_rewards == [60], "호감 저장")

@@ -130,6 +130,10 @@ var region: String = ""
 var deploy_site: String = "castle"
 ## 드워프의 분노 0~100 (C-053 ⑥) · 예고된 보복 {day, site}
 var dwarf_rage: int = 0
+## 드워프 호감 (C-099 8장, 0~100, 분노와 따로) · 드워프 의뢰를 마친 날 · 받은 ★5 감독 단계 (호감 값)
+var dwarf_favor: int = 20
+var favor_quest_day: int = -99
+var favor_rewards: Array[int] = []
 var siege: Dictionary = {}
 const FRONTIER_MAP: String = "res://data/field/maps/frontier.tres"
 ## 혈족이 된 동료 id (thralls.md 5장): 전투 HP +20%·공격 +15%·흡혈 10%, 출정 피로 없음, 피 5/일
@@ -177,6 +181,7 @@ func _init(p_plan: RunPlan) -> void:
 func start() -> void:
 	night_index = 0
 	_refresh_hunter_units()  # 지난 런의 사냥꾼을 지움 (C-099)
+	dwarf_favor = (load("res://data/field/rules.tres") as FieldRules).favor_start  # 드워프 호감 (C-099)
 	inventory.clear()
 	for entry in plan.start_items.split("|", false):
 		inventory[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))
@@ -986,7 +991,7 @@ static func roll_hunter_traits(r: TerritoryRules, star: int, roll: RandomNumberG
 
 
 ## 무작위 감독 ★1~3 (C-099 2장): 맞는 건물은 일하는 칸이 있는 건물 중 무작위 1개. 새 id
-func add_supervisor(star: int, sup_name: String = "") -> String:
+func add_supervisor(star: int, sup_name: String = "", fit_id: String = "") -> String:
 	var r: TerritoryRules = _territory_rules()
 	var options: Array[String] = []
 	for data: BuildingData in TerritoryLogic.buildable_list(9):
@@ -997,7 +1002,7 @@ func add_supervisor(star: int, sup_name: String = "") -> String:
 		sup_name = table.pick_name("m" if rng.randf() < 0.5 else "f", rng)
 	var id: String = "s%d" % sup_seq
 	sup_seq += 1
-	var fit: Array = [options[rng.randi_range(0, options.size() - 1)]] if not options.is_empty() else []
+	var fit: Array = [fit_id] if fit_id != "" else ([options[rng.randi_range(0, options.size() - 1)]] if not options.is_empty() else [])
 	sup_list.append({"id": id, "name": sup_name, "star": clampi(star, 1, 5), "fit": fit, "traits": TerritoryLogic.roll_sup_traits(r, star, rng)})
 	levels[id] = 1
 	sync_companions_to_territory()
@@ -1470,6 +1475,7 @@ func run_day() -> Array[String]:
 	sync_companions_to_territory()
 	last_report = territory.advance_day()
 	_hunter_daytime(last_report)  # 사냥꾼 치료 · 훈련 · 쉼 (C-099)
+	_favor_daily()  # 드워프 호감 (C-099)
 
 	for made: Dictionary in territory.finished_gear:
 		add_gear(made.id, made.grade, made.label)
@@ -2068,6 +2074,33 @@ func pay_tribute(kind: String) -> String:
 	return "드워프 국경에 공물을 보냈습니다. (드워프의 분노 %d → %d)" % [before, dwarf_rage]
 
 
+## 드워프 호감 보상 (C-099 8장): 60 · 100이 되면 ★5 감독 (그 건물만), 한 번씩
+func _favor_rewards(notes: Array[String]) -> void:
+	if territory == null:
+		return
+	var r: FieldRules = load("res://data/field/rules.tres")
+	for step: Dictionary in r.favor_sup_steps:
+		var at: int = int(step.at)
+		if dwarf_favor >= at and not favor_rewards.has(at):
+			favor_rewards.append(at)
+			add_supervisor(5, String(step.name), String(step.fit))
+			notes.append("드워프 호감 %d: %s ★★★★★가 성에 왔습니다. (%s만 감독)" % [at, String(step.name), TerritoryLogic.building_data(String(step.fit)).display_name])
+
+
+## 기분 70↑ 드워프 영지민 1명당 하루 호감 +1 (분노 60↑이면 안 오름)
+func _favor_daily() -> void:
+	if territory == null:
+		return
+	var r: FieldRules = load("res://data/field/rules.tres")
+	if dwarf_rage >= r.rage_retaliate:
+		return
+	var n: int = 0
+	for p: Dictionary in territory.book.people:
+		if String(p.get("race", "")) == "dwarf" and territory.book.mood(p) >= r.favor_happy_mood:
+			n += 1
+	dwarf_favor = mini(dwarf_favor + n, 100)
+
+
 ## 새벽 (C-053 ⑥): 분노 자연 감소 (드워프 핀을 안 건드린 밤 −10, 아니면 −5) · 보복 결과 · 60↑이면 이틀 뒤 밤 보복 예고
 func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 	var r: FieldRules = night.rules
@@ -2081,6 +2114,10 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 		siege = {}
 	var touched: bool = night.rage_gain != 0
 	dwarf_rage = clampi(dwarf_rage + night.rage_gain - (r.rage_decay if touched else r.rage_decay_quiet), 0, 100)
+	dwarf_favor = clampi(dwarf_favor + night.favor_gain, 0, 100)  # 드워프 호감 (C-099)
+	if night.favor_quest_done:
+		favor_quest_day = night.day
+	_favor_rewards(notes)
 	if siege.is_empty() and dwarf_rage >= r.rage_retaliate:
 		var target: String = ""
 		for site_id in ["border_post", "dwarf_barracks"]:  # 드워프 쪽 초소부터
@@ -2143,8 +2180,12 @@ func make_night_map() -> NightMapLogic:
 	night.blood_pool = territory.blood if territory != null else blood
 	if territory != null and territory.castle.dwarf_returned > 0:  # 드워프 포로 돌려보내기 −20씩 (C-053 ⑥)
 		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, 0)
+		if dwarf_rage < night.rules.rage_retaliate:  # 드워프 호감 +15씩 (C-099, 분노 60↑이면 안 오름)
+			dwarf_favor = mini(dwarf_favor + territory.castle.dwarf_returned * night.rules.favor_prisoner, 100)
 		territory.castle.dwarf_returned = 0
 	night.dwarf_rage = dwarf_rage
+	night.dwarf_favor = dwarf_favor
+	night.favor_quest_open = dwarf_favor >= night.rules.favor_quest_from and day - favor_quest_day >= night.rules.favor_quest_every
 	if territory != null:
 		night.artisans_owned = territory.artisan_kinds()
 		if territory.count_built("bat_nest") > 0:  # 박쥐 둥지 (설계도, C-054): 박쥐 변신 +1 · 피 냄새 피 0
@@ -3020,7 +3061,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "rescue_missed": rescue_missed.duplicate(), "rescue_hinted": rescue_hinted.duplicate(), "rescue_opened": rescue_opened.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "dwarf_rage": dwarf_rage, "siege": siege.duplicate(), "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "dwarf_rage": dwarf_rage, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3098,6 +3139,10 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.region = String(d.get("region", ""))
 	run.deploy_site = String(d.get("deploy_site", "castle"))
 	run.dwarf_rage = int(d.get("dwarf_rage", 0))
+	run.dwarf_favor = int(d.get("dwarf_favor", 20))
+	run.favor_quest_day = int(d.get("favor_quest_day", -99))
+	for v in d.get("favor_rewards", []):
+		run.favor_rewards.append(int(v))
 	var sg: Dictionary = d.get("siege", {})
 	run.siege = {} if sg.is_empty() else {"day": int(sg.day), "site": String(sg.site)}
 	run.tribute_day = int(d.get("tribute_day", -1))

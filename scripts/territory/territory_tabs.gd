@@ -706,6 +706,8 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		refresh(), reason != "" or scene._day_done, reason)
 	tithe.name = "TitheButton"
 	var run: RunState = scene._run
+	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
+		hud._popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
 	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 분노 −15, 하루 1번
 		var fr: FieldRules = load("res://data/field/rules.tres")
 		hud._popup_line(box, "드워프의 분노 %d%s" % [run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(run.siege.day) if not run.siege.is_empty() else ""], hud.WARN)

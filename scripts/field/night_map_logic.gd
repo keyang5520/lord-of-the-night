@@ -22,16 +22,16 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue", "dwarf_quest"]
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스",
 	"outpost": "초소", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
-	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대",
+	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰",
 	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
-	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people",
+	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "dwarf_quest": "elite",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
 	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest",
 	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "boss": "boss"}
@@ -87,6 +87,13 @@ var blood_spent: int = 0
 ## 드워프의 분노 (RunState가 넣음) · 이 밤에 더한 분노 · 드워프 핀을 건드렸나 (C-053 ⑥)
 var dwarf_rage: int = 0
 var rage_gain: int = 0
+## 드워프 호감 (C-099 8장): 밤이 시작할 때 값 · 이 밤에 바뀐 값 · 선물 했나 · 산 강철 · 의뢰 핀을 놓나 (런이 정함)
+var dwarf_favor: int = 20
+var favor_gain: int = 0
+var favor_gifted: bool = false
+var steel_bought: int = 0
+var favor_quest_open: bool = false
+var favor_quest_done: bool = false
 ## 이 밤 파티 HP 회복 % (피의 샘 · 오스릭 야영, 런이 적용하고 0으로)
 var party_heal_pct: int = 0
 var camp_used: bool = false
@@ -545,6 +552,8 @@ func pin_tooltip(site_id: String) -> String:
 			lines.append("피 냄새: 피 약 %d" % pin_blood(pin))
 		if rage_of(pin) > 0:  # 드워프 핀 (C-053 ⑥): 분노 미리 알림
 			lines.append("드워프의 분노 %d → %d (60을 넘으면 장악한 초소에 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)])
+		if rage_of(pin) > 0 or String(pin.kind) == "dwarf_quest":  # 드워프 호감 (C-099)
+			lines.append("드워프 호감 %d%s" % [favor_now(), "" if String(pin.kind) in ["scout", "dwarf_quest"] else " → %d (약탈)" % clampi(favor_now() + rules.favor_loot, 0, 100)])
 		if is_battle_pin(pin) and in_party(LIRA):
 			lines.append("적 (리라의 멀리 보기): " + _group_text(pin_enemies(pin)) + (" 외 %d번 더" % (pin.battles.size() - int(pin.index) - 1) if pin.battles.size() - int(pin.index) > 1 else ""))
 	elif String(s.get("role", "")) == "outpost":
@@ -650,6 +659,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_frontier(events)
 	_place_wolfpack(events)
 	_place_rescues(events)
+	_place_dwarf_quest(events)
 
 
 ## ★4 기한 구출 (C-099 4 · 5장): 열린 자리에 ☠ 구출 핀 (지키는 적, 자리 레벨 +1), 조건이 모자라면 「?」 핀 (모자란 것만 보임)
@@ -880,6 +890,59 @@ func rage_of(pin: Dictionary) -> int:
 		"outpost":
 			return int(map.site(_pin_site(pin)).get("outpost", {}).get("rage", 0))
 	return 0
+
+
+## 드워프 마을 [거래] (C-099 8장): 선물 (밤마다 1번, 그 밤 모은 금화 · 강철) · 호감 30↑이면 강철 사기
+func _trade_options(options: Array[Dictionary]) -> void:
+	if not favor_gifted:
+		for kind: String in ["gold", "steel"]:
+			var cost: int = rules.favor_gift_gold if kind == "gold" else rules.favor_gift_steel
+			var gift: Dictionary = _option("gift_" + kind, "[거래] 선물: %s %d (호감 +%d)" % ["금화" if kind == "gold" else "강철", cost, rules.favor_gift])
+			if int(loot.get(kind, 0)) < cost:
+				gift.enabled = false
+				gift.reason = "오늘 밤 모은 %s %d 필요" % ["금화" if kind == "gold" else "강철", cost]
+			options.append(gift)
+	if favor_now() >= rules.favor_steel_at and steel_bought < rules.favor_steel_max:
+		var buy: Dictionary = _option("buy_steel", "[거래] 강철 1 사기 (금화 %d · 오늘 %d/%d)" % [rules.favor_steel_price, steel_bought, rules.favor_steel_max])
+		if int(loot.get("gold", 0)) < rules.favor_steel_price:
+			buy.enabled = false
+			buy.reason = "오늘 밤 모은 금화 %d 필요" % rules.favor_steel_price
+		options.append(buy)
+
+
+## 드워프 의뢰 핀 (호감 30↑, 3일마다, 런이 favor_quest_open으로 정함): 깊은 갱도에 정예 광물 짐승
+func _place_dwarf_quest(events: Array[NightEventData]) -> void:
+	var at: String = rules.favor_quest_site
+	if not favor_quest_open or not site_open(at):
+		return
+	var pin: Dictionary = _make_pin("dwarf_quest", at, events)
+	pin.battles = [rules.favor_quest_group]
+	pin.level = int(pin.level) + 1
+	pin.title = "드워프 의뢰 · 호감 +%d" % rules.favor_quest
+	pins[at] = pin
+
+
+## 지금 드워프 호감 (이 밤 바뀐 것까지)
+func favor_now() -> int:
+	return clampi(dwarf_favor + favor_gain, 0, 100)
+
+
+## 드워프 호감 (C-099 8장): 분노 60↑인 동안은 오르지 않음
+func _add_favor(amount: int, why: String) -> void:
+	if amount == 0:
+		return
+	if amount > 0 and dwarf_rage + rage_gain >= rules.rage_retaliate:
+		message.emit("드워프가 너무 화나 있어 호감이 오르지 않는다 (분노 %d)" % (dwarf_rage + rage_gain))
+		return
+	var before: int = favor_now()
+	favor_gain += amount
+	message.emit("드워프 호감 %d → %d — %s" % [before, favor_now(), why])
+
+
+## 드워프 약탈이면 호감 −30 (보급 창고 · 마을 빼 오기 · 공방 · 드워프 초소)
+func _loot_favor(pin: Dictionary) -> void:
+	if String(pin.kind) in ["depot", "abduct", "workshop"] or (String(pin.kind) == "outpost" and rage_of(pin) > 0):
+		_add_favor(rules.favor_loot, "약탈 (%s)" % KIND_NAMES.get(pin.kind, ""))
 
 
 func _add_rage(amount: int, why: String) -> void:
@@ -1252,6 +1315,7 @@ func pin_options() -> Array[Dictionary]:
 			options.append(_option("scout", "몰래 정찰한다 (+%d분, %d%% 들킴 · 분노 +%d)" % [rules.scout_minutes, roundi(rules.scout_caught * 100), rules.rage_scout]))
 			options.append(_option("leave", "떠나기"))
 		"abduct":
+			_trade_options(options)  # [거래] 선물 · 강철 사기 (C-099 드워프 호감)
 			options.append(_option("charm", "매혹해 데려온다 (드워프 %d명 · 영주 HP %d%% · 분노 +%d)" % [rules.abduct_charm, rules.abduct_hp_pct, rules.rage_abduct]))
 			options.append(_option("force", "힘으로 끌고 온다 (전투 · 드워프 %d명 · 분노 +%d)" % [rules.abduct_force, rules.rage_abduct]))
 			options.append(_option("leave", "떠나기"))
@@ -1311,6 +1375,7 @@ func act(option: String) -> String:
 		if int(pin.index) == 0 and rage_of(pin) > 0 and not bool(pin.get("raged", false)):
 			pin.raged = true
 			_add_rage(rage_of(pin), KIND_NAMES.get(pin.kind, ""))
+			_loot_favor(pin)
 			if pin.kind in DWARF_KINDS:
 				flags["looted:" + site] = day
 		_request_pin_battle(pin)
@@ -1359,6 +1424,7 @@ func act(option: String) -> String:
 		flags["looted:" + site] = day
 		if rng.randf() < rules.scout_caught:
 			_add_rage(rules.rage_scout_caught, "정찰하다 들킴")
+			_add_favor(rules.favor_scout_caught, "정찰하다 들킴")
 			pin.battles = [String(map.zone(String(map.site(site).get("zone", ""))).get("encounters", "dwarf_shield|dwarf_gunner")).split(";", false)[0]]
 			pin.event_battle = true
 			_request_pin_battle(pin)
@@ -1371,6 +1437,7 @@ func act(option: String) -> String:
 		lord_hp_cost_pct += rules.abduct_hp_pct
 		_spend(rules.abduct_minutes)
 		_add_rage(rules.rage_abduct, "마을 빼 오기")
+		_add_favor(rules.favor_loot, "약탈 (마을 빼 오기)")
 		flags["looted:" + site] = day
 		specials.append({"type": "dwarf_residents", "n": rules.abduct_charm})
 		_maybe_artisan("forge_master", rules.artisan_chance_high)
@@ -1378,11 +1445,23 @@ func act(option: String) -> String:
 		_finish_pin(pin)
 	elif option == "force":
 		_add_rage(rules.rage_abduct, "마을 빼 오기")
+		_add_favor(rules.favor_loot, "약탈 (마을 빼 오기)")
 		flags["looted:" + site] = day
 		pin.battles = ["dwarf_shield|dwarf_gunner|dwarf_shield"]
 		pin.abduct_force = true
 		_request_pin_battle(pin)
 		return "전투!"
+	elif option.begins_with("gift_"):  # 드워프 마을 선물 (C-099)
+		var kind: String = option.trim_prefix("gift_")
+		_add_loot(kind, -(rules.favor_gift_gold if kind == "gold" else rules.favor_gift_steel))
+		favor_gifted = true
+		_add_favor(rules.favor_gift, "선물")
+		text = "드워프 장로가 선물을 받아 들고 코를 킁 울렸다. 「…맥주는 없소?」"
+	elif option == "buy_steel":
+		_add_loot("gold", -rules.favor_steel_price)
+		_add_loot("steel", 1)
+		steel_bought += 1
+		text = "드워프 대장장이가 강철 한 덩이를 내민다. (강철 +1 · 금화 −%d)" % rules.favor_steel_price
 	elif option == "leave":
 		text = "자리를 떴다."
 		_finish_pin(pin)
@@ -1673,6 +1752,9 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					fake_hunt_site = at
 					message.emit("늑대 시체를 꾸밀 수 있다. (가짜 뱀파이어 사냥: +1시간 → 내일 의심 −)")
 				match String(pin.kind):
+					"dwarf_quest":  # 드워프 의뢰 (C-099)
+						favor_quest_done = true
+						_add_favor(rules.favor_quest, "드워프 의뢰")
 					"bandit":
 						if pin.battles.size() > 1:
 							_add_loot("gold", rules.bandit_vault_gold)
@@ -1855,7 +1937,7 @@ func to_dict() -> Dictionary:
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
-		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
+		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
 		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
@@ -1872,6 +1954,12 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.blood_spent = int(d.get("blood_spent", 0))
 	night.dwarf_rage = int(d.get("dwarf_rage", 0))
 	night.rage_gain = int(d.get("rage_gain", 0))
+	night.dwarf_favor = int(d.get("dwarf_favor", 20))
+	night.favor_gain = int(d.get("favor_gain", 0))
+	night.favor_gifted = bool(d.get("favor_gifted", false))
+	night.steel_bought = int(d.get("steel_bought", 0))
+	night.favor_quest_open = bool(d.get("favor_quest_open", false))
+	night.favor_quest_done = bool(d.get("favor_quest_done", false))
 	night.party_heal_pct = int(d.get("party_heal_pct", 0))
 	night.camp_used = bool(d.get("camp_used", false))
 	night.specials.assign(d.get("specials", []))
