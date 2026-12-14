@@ -401,6 +401,9 @@ func _update_tip(delta: float) -> void:
 			key = "b:%d" % b.uid
 			uid = b.uid
 			make = BuildingTip.for_building.bind(_t, b)
+		elif _t.map.castle_rect().has_point(_hover):  # 영주 집 (C-088)
+			key = "castle"
+			make = _castle_tip
 		# C-019: 마녀의 집 꺼 둠
 		#elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
 		#	key = "witch"
@@ -2368,32 +2371,71 @@ func _workshop_view() -> void:
 
 ## 성 패널: 성의 일로 들어가는 문
 func _castle_view() -> void:
+	# C-088: 영주 집에서만 하는 일만 버튼으로 (세로 한 줄 · 같은 너비), 설명은 툴팁
 	var castle: CastleLogic = _t.castle
 	_side_label("영주 집", 20)
 	_side_label("아가씨의 집. 피 · 금고 · 승급", 12)  # 용도 한 줄 (C-061)
 	_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
-	_side_label("옛 마을에 자리 잡은 영주의 집 (3×3). 영지민은 영주 집에서 자지 않아요 — 집이 없으면 노숙.", 13)
-	var library := Button.new()
+	var row1 := HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 12)
+	_side.add_child(row1)
+	var library := _castle_button("서재%s" % (" ●" if _t.life.unread else ""), "영주의 일기 · 책장")
 	library.name = "LibraryButton"
-	library.text = "서재 (영주의 일기 · 책장)%s" % (" ●" if _t.life.unread else "")
 	library.pressed.connect(func() -> void: _tabs.open("library"))
-	_side.add_child(library)
-	_side_label("창가의 눈빛: 오늘 %d/%d번 — 영주 집 %d칸 안 영지민 상태창에서" % [_t.life.gaze_left(), _t.rules.gaze_per_day, int(_t.rules.gaze_radius)], 12)
-	var kin_count: int = _run.kin.size()
-	_side_label("해 질 녘 식사: 영주 피 %d. 모자라면 영주 최대 HP −%d%%" % [castle.meal_cost(kin_count), _t.rules.lord_hunger_hp_pct], 13)
-	_view_button("영지민 목록 (%d명)" % _t.residents, "residents")
-	_view_button("영주 · 동료 장비 창", "companions")
-	_view_button("지하 감옥 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], "prison")
-	# C-022: 피의 서약 (구울 · 혈족) 꺼 둠 — 영지의 뱀파이어는 영주 하나
-	if castle.is_market_day():
-		_view_button("장터 (오늘은 장날, 해 질 녘에 떠남)", "market")
-	else:
-		var next: Array = Array(_t.rules.market_days).filter(func(d: int) -> bool: return d > _t.day)
-		_side_label("장날: %s" % ("%d일" % next[0] if not next.is_empty() else "이번 막엔 더 없음"), 12)
+	row1.add_child(library)
+	var gaze := Label.new()
+	gaze.name = "GazeLabel"
+	gaze.text = "눈빛 %d/%d" % [_t.life.gaze_left(), _t.rules.gaze_per_day]
+	gaze.mouse_filter = Control.MOUSE_FILTER_STOP
+	gaze.tooltip_text = "창가의 눈빛 — 영주 집 %d칸 안 영지민 상태창에서, 하루 %d번" % [int(_t.rules.gaze_radius), _t.rules.gaze_per_day]
+	row1.add_child(gaze)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 12)
+	_side.add_child(row2)
+	var prison := _castle_button("지하 감옥 %d/%d" % [castle.prisoners.size(), castle.prison_cells()], "포로 %d명 · 칸 %d" % [castle.prisoners.size(), castle.prison_cells()])
+	prison.name = "PrisonButton"
+	prison.pressed.connect(func() -> void: _open_view("prison"))  # 영주 집 선택을 풂
+	row2.add_child(prison)
 	if castle.intel > 0:
-		_side_label("심문으로 얻은 정보 %d개: 다음 밤 필드에서 숨은 곳이 보여요." % castle.intel, 12)
-	_side_label("승급 의식 (아직 없음) %s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood], 12)
-	_side_label("아직 없는 것 (연결 단계)\n· 세바스의 찬장 (하급 회복약 하루 2개)\n· 의뢰 게시판 · 카드 장착 · 수동 저장", 12)
+		var intel := Label.new()
+		intel.text = "정보 %d개" % castle.intel
+		intel.mouse_filter = Control.MOUSE_FILTER_STOP
+		intel.tooltip_text = "심문으로 얻은 정보 %d개: 다음 밤 지도에서 숨은 곳이 보여요." % castle.intel
+		row2.add_child(intel)
+	if _run != null and _run.awaken_cost() > 0:  # 영주 각성 (C-050): 피 60 → 100 → 150, 3번 다 하면 사라짐
+		var reason: String = _run.awaken_block_reason()
+		var awaken := _castle_button("영주 각성 %d/3 — 피 %d" % [_run.awakening, _run.awaken_cost()],
+			(reason + "\n" if reason != "" else "") + "다음: %s (되돌릴 수 없음)" % RunState.AWAKEN_TEXT[_run.awakening])
+		awaken.name = "AwakenButton"
+		awaken.disabled = reason != ""
+		awaken.pressed.connect(func() -> void:
+			_log(_run.awaken())
+			_refresh())
+		_side.add_child(awaken)
+	var ritual_block: String = _t.stage_up_block_reason()
+	var ritual := _castle_button("승급 의식", (ritual_block + "\n" if ritual_block != "" else "") + "%s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood])
+	ritual.name = "StageUpButton"
+	ritual.disabled = ritual_block != ""
+	ritual.pressed.connect(func() -> void:
+		_log(_t.stage_up())
+		_refresh())
+	_side.add_child(ritual)
+
+
+## 영주 집 창 버튼 (C-088): 같은 너비, 흐려도 툴팁은 뜸
+func _castle_button(text: String, tip: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.tooltip_text = tip
+	button.custom_minimum_size = Vector2(170, 0)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return button
+
+
+## 지도에서 영주 집에 마우스 (C-088, C-011 규칙)
+func _castle_tip() -> String:
+	return "영주 집\n영지민은 영주 집에서 자지 않음 (집이 없으면 노숙)\n해 질 녘 식사: 영주 피 %d (모자라면 영주 최대 HP −%d%%)\n피 상한 %d" % [
+		_t.castle.meal_cost(_run.kin.size() if _run != null else 0), _t.rules.lord_hunger_hp_pct, _t.blood_cap()]
 
 
 func _view_button(text: String, view: String) -> void:

@@ -428,7 +428,27 @@ func _run() -> void:
 	_check(not scene.storage_overlay_on(), "토글 설정: Tab 다시 → 꺼짐")
 	scene._set_pref("storage_toggle", false)
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
-	_check(scene._castle_selected and scene._side.get_child_count() > 0 and _find_button(scene._side, "지하 감옥") != null and _find_button(scene._side, "영주 · 동료 장비 창") != null, "영주 집 클릭 → 영주 집 창 (지하 감옥 · 장비 창 …)")
+	_check(scene._castle_selected and _find_button(scene._side, "서재") != null and _find_button(scene._side, "지하 감옥") != null and _find_button(scene._side, "승급 의식") != null
+		and _find_button(scene._side, "영지민 목록") == null and _find_button(scene._side, "영주 · 동료 장비") == null and _find_button(scene._side, "장터") == null and not _has_text(scene._side, "아직 없는 것"),
+		"영주 집 클릭 → 서재 · 지하 감옥 · (영주 각성) · 승급 의식만, 영지민 목록 · 장비 창 · 장터 · 개발 메모 없음 (C-088)")
+	# C-088 영주 각성: 피 60이 있으면 눌림 → 다음은 피 100 / 없으면 흐림
+	var blood_before: int = scene._t.blood
+	scene._t.blood = 0
+	scene._refresh()
+	await process_frame
+	var awaken: Button = _find_button(scene._side, "영주 각성")
+	_check(awaken != null and awaken.disabled and awaken.tooltip_text.contains("피 60 필요"), "피가 모자라면 [영주 각성] 흐림 + 툴팁 「피 60 필요」")
+	scene._t.blood = 60
+	scene._refresh()
+	await process_frame
+	await _press(_find_button(scene._side, "영주 각성"))
+	await process_frame
+	_check(gs.run.awakening == 1 and scene._t.blood == 0 and _find_button(scene._side, "영주 각성 1/3 — 피 100") != null, "피 60 → [영주 각성] → 1번 (최대 HP +20%) · 다음은 피 100")
+	gs.run.awakening = 0
+	scene._t.blood = blood_before
+	_check(scene._castle_tip().contains("해 질 녘 식사") and scene._castle_tip().contains("피 상한"), "영주 집 툴팁: 해 질 녘 식사 · 피 상한")
+	scene._refresh()
+	await process_frame
 	await _press(_find_button(scene._side, "지하 감옥"))
 	_check(scene._side_view == "prison", "영주 집 창 「지하 감옥」")
 	scene._open_view("")
@@ -587,12 +607,9 @@ func _run() -> void:
 	scene._day_done = false
 	scene._selected_uid = 0
 	scene._refresh()
-	scene._castle_selected = true  # 동료가 아직 없으면 동료 탭이 없음 → 영주 집 창의 「영주 · 동료 장비 창」
-	scene._refresh()
+	scene._open_view("companions")  # C-088: 영주 집 창엔 장비 창 버튼 없음 (동료 탭 · ≡)
 	await process_frame
-	await _press(_find_button(scene._side, "영주 · 동료 장비 창"))
-	await process_frame
-	_check(scene._side_view == "companions" and scene._select_panel.visible, "영주 집 창 「영주 · 동료 장비 창」 → 동료 · 장비 창")
+	_check(scene._side_view == "companions" and scene._select_panel.visible, "동료 · 장비 창")
 	await process_frame
 	var lord_gear: Button = _find_button(scene._side, "미라벨 장비")
 	await _press(lord_gear)
@@ -625,10 +642,10 @@ func _run() -> void:
 		_check(scene._t.cleared_ruins.has("ruin_house_b") and scene._t.wood > wood_before, "철거 도구로 잔해 클릭 → 보상 + 빈 땅 (나무 %d → %d)" % [wood_before, scene._t.wood])
 		scene._set_mode(scene.Mode.SELECT)
 
-	# 영지민 (residents.md): 성 → 영지민 목록 → 한 명 → 상태창 → 헌혈 빼기
-	await _press(_find_button(scene._side, "영지민 목록"))
+	# 영지민 (residents.md): 「영지민」 버튼 → 한 명 → 상태창 → 헌혈 빼기 (C-088: 영주 집 창엔 영지민 목록 버튼 없음)
+	scene._open_residents("")  # 위 도구 줄 「영지민」 버튼과 같음
 	await process_frame
-	_check(scene._side_view == "residents", "성 → 「영지민 목록」")
+	_check(scene._side_view == "residents", "「영지민」 버튼 → 영지민 목록")
 	var first: Dictionary = scene._t.book.people[0]
 	first.name = "시험영지민"  # 무작위 이름이 겹치면 다른 영지민을 누르게 됨
 	scene._refresh()
@@ -750,8 +767,21 @@ func _find_exact(parent: Node, text: String) -> Button:
 	return null
 
 
+func _has_text(parent: Node, part: String) -> bool:
+	for child in parent.get_children():
+		if child.is_queued_for_deletion():
+			continue
+		if (child is Label and (child as Label).text.contains(part)) or (child is Button and (child as Button).text.contains(part)):
+			return true
+		if _has_text(child, part):
+			return true
+	return false
+
+
 func _find_button(parent: Node, prefix: String) -> Button:
 	for child in parent.get_children():
+		if child.is_queued_for_deletion():
+			continue
 		if child is Button and (child as Button).text.begins_with(prefix):
 			return child
 		var found: Button = _find_button(child, prefix)
