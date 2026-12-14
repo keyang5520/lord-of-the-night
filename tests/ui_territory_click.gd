@@ -224,7 +224,14 @@ func _run() -> void:
 	var card_r: Rect2 = _rect(tabs.build_panel)
 	_check(tabs.active == "build" and tabs.build_panel.visible and not tabs.panel.visible and card_r.end.y <= dock_r.position.y and dock_r.end.y <= 648
 		and absf(dock_r.get_center().x - 576.0) < 2.0, "아래 가운데 「건설」 → 아이콘 줄 위에 카드 창 (카드 %s, 줄 %s)" % [card_r, dock_r])
-	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘 (글자 없이), 벌목 · 채석 · 채집 구역 없음 (C-059)")
+	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent().get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘, 벌목 · 채석 · 채집 구역 없음 (C-059)")
+	var dock_names: Array[String] = []
+	for id: String in ["select", "build", "demolish", "road"]:
+		var lab: Label = tabs.dock_labels.get(id)
+		if lab != null and lab.visible:
+			dock_names.append(lab.text)
+	_check(dock_names == ["선택", "건설", "철거", "도로"] and [hud._tool_buttons.select, tabs.tab_buttons.build, hud._tool_buttons.demolish, hud._tool_buttons.road].all(func(b: Button) -> bool: return b.tooltip_text == ""),
+		"아이콘 아래 글자 4개 · 툴팁 없음 (C-090, %s)" % [dock_names])
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
 	_check(card_r.size.y < 648.0 * 0.30, "카드 창 높이 = 카드 한 줄 (화면 30%%보다 얇음, C-080, %.0f)" % card_r.size.y)
@@ -461,7 +468,10 @@ func _run() -> void:
 	await _press(tabs.chip_buttons.house)
 	await process_frame
 	var house_button: Button = _find_button(tabs.build_panel, "오두막")
-	_check(house_button != null and house_button.name == "BuildItem_house" and house_button.icon != null and house_button.size.x < 120.0, "건설 → 「집」 칩 → 오두막 카드 (그림 + 이름)")
+	_check(house_button != null and house_button.name == "BuildItem_house" and house_button.icon != null and house_button.size.x < 120.0 and house_button.find_child("Purpose", true, false) == null
+		and house_button.custom_minimum_size == TerritoryTabs.CARD_SIZE, "건설 → 「집」 칩 → 오두막 카드 (그림 + 이름만, 용도 줄 없음, C-090)")
+	house_button.mouse_entered.emit()
+	_check(String(scene._tip_ui.get("key", "")) == "build:house", "카드에 마우스 → 비용 툴팁은 그대로")
 	await _press(house_button)
 	_check(scene._mode == 1 and scene._build_id == "house" and not tabs.build_panel.visible and tabs.active == "" and not tabs.tab_buttons.build.button_pressed, "「오두막」 → 짓기 모드 · 카드 창은 접힘 (C-070)")
 	_check(scene._t.is_road(_o + Vector2i(11, 8)), "새 게임: 영주 집 둘레 도로 (C-052)")
@@ -1019,6 +1029,7 @@ func _test_fell(scene: Control) -> void:
 	await process_frame
 	_check(not scene._hud._tool_buttons.has("fell") and not scene._hud._tool_buttons.has("mine"), "벌목 · 채석 도구 없음 (C-059)")
 	await _press(scene._hud._tool_buttons["demolish"])
+	_check((scene._tabs.dock_labels.demolish as Label).get_theme_color("font_color") == TerritoryHud.CLOCK_GOLD and (scene._tabs.dock_labels.select as Label).get_theme_color("font_color") != TerritoryHud.CLOCK_GOLD, "철거를 고르면 「철거」 글자만 금색 (C-090)")
 	_check(scene._mode == scene.Mode.DEMOLISH and (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "「철거」 누름 → 철거 도구")
 	var wood_was: int = t.wood
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
