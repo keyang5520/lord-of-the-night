@@ -339,6 +339,8 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 	var worn_here: bool = wearer == unit_id
 	var me: String = "gear:%d" % uid
 	_cell_style(cell, _gear_color(g), GOLD if picked == me else (RED if worn_here else Color(1, 1, 1, 0.15)), 3 if picked == me or worn_here else 1)
+	if RunState.gear_data(g).slot == EquipmentData.Slot.ACCESSORY:  # 장신구 공통 그림 (C-095)
+		LootGrid.put_icon(cell, "", "accessory")
 	_corner(cell, "+%d" % int(g.plus), Vector2(4, 2), Color.WHITE)
 	if String(g.element) != "":
 		_corner(cell, BattleTypes.element_name(BattleTypes.ELEMENT_IDS[g.element]), Vector2(CELL - 30, 2), Color(1.0, 0.7, 0.4))

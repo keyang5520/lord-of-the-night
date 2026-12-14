@@ -98,7 +98,7 @@ func _run() -> void:
 				enemy_x = view.global_position.x
 			else:
 				ally_x = view.global_position.x
-	_check(enemy_x < 576.0 and ally_x > 576.0, "옆 모양: 적 왼쪽 (%d) · 아군 오른쪽 (%d)" % [enemy_x, ally_x])
+	_check(ally_x < 576.0 and enemy_x > 576.0, "옆 모양: 아군 왼쪽 (%d) · 적 오른쪽 (%d)" % [ally_x, enemy_x])
 	var first_bar: BattleUnit = scene._boss_bar.unit
 	_check(first_bar != null and first_bar.team == BattleUnit.Team.ENEMY, "맨 위 큰 HP 바: 시작은 맨 앞 적 (%s)" % (first_bar.get_display_name() if first_bar != null else "없음"))
 	var flowed: bool = await _wait_until(func() -> bool: return logic.time >= 1.0, 5.0)
@@ -149,6 +149,12 @@ func _run() -> void:
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	_check(title != null and title.text == "전투 승리", "결과 머리 = 「전투 승리」")
 	_check(scene.find_child("Loot_blood", true, false) != null, "전리품 = 그림 칸 (피 칸)")
+	var cells: Array[Node] = scene.find_children("Loot_*", "", true, false)
+	var blank: PackedStringArray = []
+	for c: Node in cells:
+		if c.get("icon") == null:
+			blank.append(c.name)
+	_check(cells.size() >= 3 and blank.is_empty(), "전리품 칸 %d개 모두 그림 (C-095)%s" % [cells.size(), "" if blank.is_empty() else " — 없음: " + ", ".join(blank)])
 
 	print("[보스 전투는 자동이 꺼진 채]")
 	scene = await _open("res://data/encounters/stage1_10.tres")

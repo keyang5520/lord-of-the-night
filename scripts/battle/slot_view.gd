@@ -72,17 +72,17 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## 옆 모양 (C-094): 적은 왼쪽에서 오른쪽을, 아군은 오른쪽에서 왼쪽을 봄. 도트 그림을 크게 · 발밑 HP 바 · 머리 위 상태 마름모 · 예고 바
+## 옆 모양 (C-094 · C-095): 아군은 왼쪽에서 오른쪽을, 적은 오른쪽에서 왼쪽을 봄. 도트 그림을 크게 · 발밑 HP 바 · 머리 위 상태 마름모 · 예고 바
 func _draw() -> void:
 	var cx: float = size.x / 2.0
 	if unit == null:
 		return
 	var enemy: bool = team == BattleUnit.Team.ENEMY
-	# 행동하면 0.3초 동안 상대 쪽으로 튀어 나감 (적 → 오른쪽, 아군 → 왼쪽)
+	# 행동하면 0.3초 동안 상대 쪽으로 튀어 나감 (아군 → 오른쪽, 적 → 왼쪽, C-095)
 	var lunge: float = 0.0
 	var since: float = now - unit.acted_at
 	if since >= 0.0 and since < LUNGE_SECONDS:
-		lunge = sin(since / LUNGE_SECONDS * PI) * 16.0 * (1.0 if enemy else -1.0)
+		lunge = sin(since / LUNGE_SECONDS * PI) * 16.0 * (-1.0 if enemy else 1.0)
 	var boss: bool = unit.data.tier == BattleTypes.Tier.BOSS
 	var body_h: float = BOSS_H if boss else BODY_H
 	var box := Rect2(cx - body_h * 0.5 + lunge, FOOT_Y - body_h, body_h, body_h)
@@ -102,7 +102,7 @@ func _draw() -> void:
 	var tex: Texture2D = PixelArt.unit(unit.data.id, unit.data.is_lord)
 	if tex != null:
 		var at: Rect2 = PixelArt.fit_bottom(tex, box)
-		if not enemy:  # 그림은 오른쪽을 봄 → 아군(오른쪽에 섬)은 왼쪽을 보게 뒤집기
+		if enemy:  # 그림은 오른쪽을 봄 → 적(오른쪽에 섬)은 왼쪽을 보게 뒤집기 (C-095)
 			at = Rect2(at.position.x + at.size.x, at.position.y, -at.size.x, at.size.y)
 		draw_texture_rect(tex, at, false, tint)
 	elif enemy:

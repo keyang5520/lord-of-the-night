@@ -49,9 +49,24 @@ func _init() -> void:
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
+	_run("아이템 아이콘 (C-095)", _test_item_icons)
 	_run("실제 데이터로 자동 전투 (밤별 전투 10개)", _test_auto_battle_with_real_data)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## data/items/ 아이템마다 assets/pixel/icons/<id>.png 그림이 있음 + 장신구 · 칙령 공통 그림
+func _test_item_icons() -> void:
+	var missing: PackedStringArray = []
+	var count: int = 0
+	for file: String in DirAccess.get_files_at("res://data/items"):
+		if not file.ends_with(".tres"):
+			continue
+		count += 1
+		if PixelArt.icon(file.get_basename()) == null:
+			missing.append(file.get_basename())
+	_check(count > 0 and missing.is_empty(), "아이템 %d개 모두 그림 있음%s" % [count, "" if missing.is_empty() else " (없음: %s)" % ", ".join(missing)])
+	_check(PixelArt.icon(LootGrid.icon_id("ring_x", "accessory")) != null and PixelArt.icon(LootGrid.icon_id("x", "edict")) != null, "장신구 · 칙령 공통 그림")
 
 
 # ── 도우미 ────────────────────────────────────────────

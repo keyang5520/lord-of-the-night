@@ -28,7 +28,7 @@ static func cell(entry: Dictionary) -> Control:
 	var box := LootCell.new()
 	box.name = "Loot_" + id
 	box.custom_minimum_size = Vector2(CELL, CELL)
-	box.icon = PixelArt.icon(id)
+	box.icon = PixelArt.icon(icon_id(id, String(entry.get("kind", ""))))
 	box.kind = item.kind if item != null else -1
 	box.color = _color(id)
 	box.grade = grade
@@ -39,6 +39,27 @@ static func cell(entry: Dictionary) -> Control:
 		("\n새벽 손실: %d → %d" % [int(entry.before), int(entry.count)] if entry.has("before") else "")
 	box.lost = entry.has("before")
 	return box
+
+
+## 그림 파일 이름: 장신구 · 칙령은 공통 그림 (C-095), 그 밖엔 id 그대로 (assets/pixel/icons/<id>.png)
+static func icon_id(id: String, kind: String = "") -> String:
+	if kind == "accessory" or kind == "edict":
+		return kind
+	return id
+
+
+## 버튼 칸에 그림 올리기 (인벤토리 · 장비 격자): 위에 그림 (px, Nearest), 아래 글자. 그림이 없으면 아무것도 안 함 → false
+static func put_icon(button: Button, id: String, kind: String = "", px: int = 32) -> bool:
+	var tex: Texture2D = PixelArt.icon(icon_id(id, kind))
+	if tex == null:
+		return false
+	button.icon = tex
+	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", px)
+	return true
 
 
 static func _item(id: String) -> ItemData:

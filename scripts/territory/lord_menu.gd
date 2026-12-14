@@ -268,7 +268,7 @@ func _fill_inventory() -> void:
 	for item_id: String in counts:
 		var path: String = "res://data/items/%s.tres" % item_id
 		var item: ItemData = load(path) if ResourceLoader.exists(path) else null
-		var cell: Dictionary = {"key": "item:" + item_id, "name": item.display_name if item != null else t.resource_name(item_id), "count": int(counts[item_id]),
+		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else t.resource_name(item_id), "count": int(counts[item_id]),
 			"tip": item.description if item != null else ""}
 		if item != null and item.kind == ItemData.Kind.VALUABLE:
 			cell.tip = "%s\n[color=#c8b88a]팔면 금화 %d[/color]" % [cell.tip, item.price] if item.price > 0 else cell.tip
@@ -286,7 +286,7 @@ func _fill_inventory() -> void:
 		var tip: String = SLOT_NAMES.get(RunState.slot_key(data), "")
 		if data.slot == EquipmentData.Slot.ACCESSORY:
 			tip += "\n" + String(RunState.TRINKET_TEXT.get(data.option, ""))
-		spare.append({"key": "gear:%d" % int(g.uid), "name": run.gear_name(g), "count": 1, "tip": tip})
+		spare.append({"key": "gear:%d" % int(g.uid), "icon": "accessory" if data.slot == EquipmentData.Slot.ACCESSORY else "", "name": run.gear_name(g), "count": 1, "tip": tip})
 	var plans: Array[Dictionary] = []
 	for building_id: String in t.blueprints:
 		var b: BuildingData = TerritoryLogic.building_data(building_id)
@@ -319,6 +319,8 @@ func _cell(cell: Dictionary) -> Button:
 	button.clip_text = true
 	button.add_theme_font_size_override("font_size", 11)
 	button.text = "%s%s" % [cell.name, "\n×%d" % int(cell.count) if int(cell.count) > 1 else ""]
+	if LootGrid.put_icon(button, String(cell.get("icon", ""))):  # 아이템 그림 (C-095): 위에 그림, 아래 이름
+		button.custom_minimum_size = Vector2(76, 76)
 	var tip: String = "[b]%s[/b]%s" % [cell.name, "\n" + String(cell.tip) if String(cell.tip) != "" else ""]
 	scene.tip_on(button, String(cell.key), func() -> String: return tip)
 	return button

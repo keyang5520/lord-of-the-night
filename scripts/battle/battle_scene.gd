@@ -785,7 +785,7 @@ func _build_ui() -> void:
 		scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(scenery)
 
-	# 무대: 적 왼쪽 · 아군 오른쪽 (옆에서, C-094). 자리는 _layout_stage가 화면 크기에 맞춰
+	# 무대: 아군 왼쪽 · 적 오른쪽 (옆에서, C-094 · C-095). 자리는 _layout_stage가 화면 크기에 맞춰
 	_stage = Control.new()
 	_stage.name = "Stage"
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -958,7 +958,7 @@ func _layout_stage() -> void:
 		var row: int = view.slot if front else view.slot - 3
 		var x: float = (w * 0.295 - row * 22.0) if front else (w * 0.14 - row * 22.0)
 		var y: float = (112.0 + row * 92.0) if front else (150.0 + row * 96.0)
-		if view.team == BattleUnit.Team.PLAYER:
+		if view.team == BattleUnit.Team.ENEMY:  # 적은 오른쪽 (앞줄이 가운데 쪽)
 			x = w - x - view_w
 		view.position = Vector2(x, y + top)
 	if _center_panel != null:
