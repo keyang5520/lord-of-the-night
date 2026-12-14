@@ -511,7 +511,7 @@ func _check_firsts() -> void:
 		_first("first_suspicion_high")
 	if _t.secret.hunters_warned_day == _t.day:  # 교회 예고 (지금은 사냥꾼 예고 C-050, C-057 교단의 진격이 생기면 그 예고로)
 		_first("first_crusade_notice")
-	if _t.first_days and _t.day == _t.rules.inspection_day:
+	if _t.first_days and _t.day == _t.rules.audit_day:
 		_first("first_inspection")
 
 

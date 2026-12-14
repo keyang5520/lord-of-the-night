@@ -1,6 +1,6 @@
 class_name FirstDaysUi
 extends RefCounted
-## 영지 화면의 창 셋 (C-020): ⑲ 성문 면접 · 의심 사건 · ⑳ 제국 감찰 + 할 일 칸 맨 위 감찰 체크리스트.
+## 영지 화면의 창 셋 (C-020): ⑲ 성문 면접 · 의심 사건 · ⑳ 제국 감찰 + 할 일 칸 맨 위 감찰 장부 (4~7일).
 ## 규칙은 GateLogic · SecretLogic, 창은 영지 화면의 보고 창(_report_box)을 빌려 씀 (떠 있는 동안 시계가 멈춤).
 
 const SEBAS: Color = Color(0.85, 0.8, 1.0)
@@ -363,26 +363,6 @@ func show_secret_event(e: Dictionary) -> void:
 
 # ── ⑳ 제국 감찰 (day-play.md 12장) ───────────────────
 
-## 3일 18:00: 도착 → 질문 3개 → 결과 (통과: 영지 이름 / 실패: 저녁 식사?)
-func show_inspection() -> void:
-	var insp: Dictionary = _t.secret.inspect()
-	var box: VBoxContainer = _box()
-	_label(box, "예비 점검 · 견습 서기 루카", 20, GOLD)
-	_label(box, "「저… 오늘은 연습입니다. 점수는 안 매겨요. 사실 저도 처음이라서요.」")
-	for row: Dictionary in _t.secret.checklist():
-		var ok: bool = bool(insp.results.get(row.id, false))
-		var tail: String = ("→ " + String(insp.rewards.get(row.id, ""))) if ok else "→ 주의 항목 (7일 감찰에서 ×2)"
-		_label(box, "%s %s — %s  %s" % ["✔" if ok else "✖", row.text, row.value, tail], 13, TerritoryHud.GOOD if ok else TerritoryHud.BAD)
-	if bool(insp.perfect):
-		_label(box, "루카: 「모범 영지네요! …%s」" % _t.audit.taste_hint(), 14, SEBAS)
-	else:
-		_label(box, "루카: 「적어 둘게요. 오토 선생님은 제 보고서부터 보세요.」", 14, SEBAS)
-	_label(box, "17:30 루카가 떠납니다: 「밤길은 위험하다던데… 이 동네엔 늑대가 많나요?」", 12, SEBAS)
-	_button(box, "닫기", func() -> void:
-		box.visible = false
-		scene._refresh())
-
-
 # ── 7일 감찰 (C-030): 장부 · 길 → 밤 선택 → (저녁 식사면 질문) → 하루 보고 ──
 
 func show_audit(then: Callable) -> void:
@@ -390,6 +370,7 @@ func show_audit(then: Callable) -> void:
 	var res: Dictionary = audit.start()
 	var box: VBoxContainer = _box()
 	_label(box, "제국 감찰 · 감찰관 오토 (7일 18:00)", 20, GOLD)
+	_label(box, "오토 뒤로 견습 서기 루카가 장부 뭉치를 안고 따라옵니다.\n루카: 「저… 저는 적기만 해요. 신경 쓰지 마세요.」", 13, SEBAS)
 	_label(box, "오토가 장부를 넘기고, 점선 길을 따라 마을을 한 바퀴 돕니다.", 13, SEBAS)
 	_label(box, "A 장부 %d / 40" % int(res.ledger_score), 15, GOLD)
 	for row: Dictionary in audit.ledger():
@@ -484,38 +465,9 @@ func _after_inspection() -> void:
 		scene._refresh())
 
 
-# ── 할 일 칸 맨 위: 감찰 체크리스트 (screens.md ⑧-1, 12-1) ──
+# ── 할 일 칸 맨 위: 4~7일 7일 감찰 장부 (C-030 3장 A) + [납부] (1~3일엔 없음, C-087) ──
 
-func add_checklist(parent: Container) -> void:
-	var secret: SecretLogic = _t.secret
-	if not secret.checklist_shown():
-		_add_ledger(parent)
-		return
-	var list: Array[Dictionary] = secret.checklist()
-	var ok: int = list.filter(func(r: Dictionary) -> bool: return r.ok).size()
-	var days: int = _t.rules.inspection_day - _t.day
-	var head := Label.new()
-	head.text = "예비 점검 (견습 서기 루카) %s · %d/%d칸 — ✖는 7일 감찰의 주의 항목" % ["오늘 16:00" if days <= 0 else "D-%d" % days, ok, list.size()]
-	head.add_theme_font_size_override("font_size", 14)
-	head.add_theme_color_override("font_color", GOLD)
-	parent.add_child(head)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 0)
-	parent.add_child(grid)
-	for r: Dictionary in list:
-		var label := Label.new()
-		label.text = "%s %s" % ["✔" if r.ok else "✖", r.text]
-		label.add_theme_font_size_override("font_size", 12)
-		label.add_theme_color_override("font_color", TerritoryHud.GOOD if r.ok else TerritoryHud.BAD)
-		label.mouse_filter = Control.MOUSE_FILTER_STOP
-		label.tooltip_text = "지금 " + String(r.value)
-		grid.add_child(label)
-
-
-## 4~7일: 7일 감찰 장부 (C-030 3장 A) + [납부]
-func _add_ledger(parent: Container) -> void:
+func add_ledger(parent: Container) -> void:
 	var audit: AuditLogic = _t.audit
 	var left: int = audit.days_left()
 	if left < 0 or _t.day <= _t.rules.inspection_day:

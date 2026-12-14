@@ -279,22 +279,15 @@ func _ring(center: Vector2i, r: int) -> Array[Vector2i]:
 ## 처음 3일 인구 곡선: 잘했을 때(짝 맞춘 오두막 · 수상한 지원자 거름 · 성문 수리) vs 대충(받기만 하고 공동 숙소)
 func _first_three_report() -> void:
 	print("")
-	print("처음 3일 (실제 로직, %d판). 영지민 = 어른 + 아이, 감찰 = 3일 18:00 체크리스트" % SEEDS)
-	print("  방식   1일 아침  2일 아침  3일 아침  3일 18:00   감찰 칸  못 채운 칸")
+	print("처음 3일 (실제 로직, %d판). 영지민 = 어른 + 아이, 3일 18:00 인구" % SEEDS)
+	print("  방식   1일 아침  2일 아침  3일 아침  3일 18:00")
 	for careful: bool in [true, false]:
-		var sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
-		var misses: Dictionary = {}
+		var sums: Array[float] = [0.0, 0.0, 0.0, 0.0]
 		for s in SEEDS:
 			var r: Dictionary = _first_three(s, careful)
-			for i in 5:
+			for i in 4:
 				sums[i] += float(r.values[i])
-			for id: String in r.missed:
-				misses[id] = int(misses.get(id, 0)) + 1
-		var miss_text: PackedStringArray = []
-		for id: String in misses:
-			miss_text.append("%s %d판" % [id, misses[id]])
-		print("  %s  %6.1f    %6.1f    %6.1f    %6.1f      %4.1f/6   %s" % ["잘함" if careful else "대충", sums[0] / SEEDS, sums[1] / SEEDS, sums[2] / SEEDS,
-			sums[3] / SEEDS, sums[4] / SEEDS, ", ".join(miss_text) if not miss_text.is_empty() else "없음"])
+		print("  %s  %6.1f    %6.1f    %6.1f    %6.1f" % ["잘함" if careful else "대충", sums[0] / SEEDS, sums[1] / SEEDS, sums[2] / SEEDS, sums[3] / SEEDS])
 	print("  목표: 잘하면 3일 26~30명 · 대충 해도 20명 근처 (day-play.md 12-4)")
 
 
@@ -321,13 +314,7 @@ func _first_three(seed_value: int, careful: bool) -> Dictionary:
 		if d == 3:
 			t.work_until(t.rules.inspection_minute)
 			values.append(t.book.population())
-			var result: Dictionary = t.secret.inspect()
-			values.append(int(result.score))
-			var missed: Array[String] = []
-			for id: String in result.results:
-				if not result.results[id]:
-					missed.append(id)
-			return {"values": values, "missed": missed}
+			return {"values": values}
 		t.work_until(t.rules.work_end_minute / 2)
 		_first_design(t, careful)  # 낮 중간에 한 번 더 (재료가 들어온 만큼)
 		t.advance_day()

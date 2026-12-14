@@ -3279,8 +3279,6 @@ func _close_life() -> void:
 	if life.festival_today() and not life.confess_seen:  # 영주가 없던 광장 축제 (C-068): 아침 보고에 한 줄
 		_day_report.append("어젯밤 광장 축제 · 고백 %d쌍 — 「같은 방」 바람을 들어주면 짝이 됩니다." % life.confessed.size())
 	life.write_diary()
-	if not secret.inspection.is_empty():
-		life.unlock_pages("review")
 	if bool(audit.result.get("done", false)):
 		life.unlock_pages("audit")
 

@@ -10,8 +10,6 @@ extends Resource
 ## 「공공연한 비밀」이 된 날의 영지민 회의 · 그 뒤 일지 줄
 @export var open_secret_lines: PackedStringArray = []
 @export var open_secret_log: String = ""
-## 감찰 체크리스트 6칸 [{id, text}] (id: population · housed · gate · suspicion · fatigue · satiety)
-@export var checklist: Array[Dictionary] = []
 ## 감찰관 이름과 장면 줄
 @export var inspector: String = ""
 @export var arrival_lines: PackedStringArray = []

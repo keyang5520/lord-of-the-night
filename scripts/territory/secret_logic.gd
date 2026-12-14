@@ -26,8 +26,6 @@ var event_day: int = -1
 var last_event: String = ""
 ## 제국 서기 출신이 알려 준 질문 ("" = 없음)
 var clerk_hint: String = ""
-## 감찰 결과 {day, results: {체크 id: bool}, score, passed, perfect, dine: "" · "pending" · "yes" · "no"}. 아직이면 {}
-var inspection: Dictionary = {}
 ## 감찰 통과 뒤 정한 영지 이름
 var estate_name: String = ""
 ## 3일 아침 30명 칭찬을 받았나
@@ -510,127 +508,19 @@ func answer_event(choice: String) -> String:
 
 # ── 감찰 (day-play.md 12장) ──────────────────────────
 
-## 체크리스트 6칸: [{id, text, ok, value}] — value = "18 / 20명" 같은 지금 값
-func checklist() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	var book: ResidentBook = t.book
-	var list: Array[Dictionary] = []
-	for row: Dictionary in table.checklist:
-		if String(row.id) == "population":  # C-030: 예비 점검엔 영지민 수 항목 없음 (7일 장부에)
-			continue
-		var ok: bool = false
-		var value: String = ""
-		match String(row.id):
-			"population":
-				ok = book.population() >= r.inspection_population
-				value = "영지민 %d / %d명" % [book.population(), r.inspection_population]
-			"housed":
-				var housed: int = housed_count()
-				var total: int = book.population()
-				ok = total > 0 and float(housed) / total >= r.inspection_housed
-				value = "집 있는 영지민 %d / %d명 (%d%%, %d%% 필요)" % [housed, total, roundi(100.0 * housed / maxi(total, 1)), roundi(r.inspection_housed * 100)]
-			"craft":  # 가공 시작 (C-021: 성문 수리 대신)
-				ok = t.plank >= r.inspection_plank and t.brick >= r.inspection_brick
-				value = "판자 %d / %d · 벽돌 %d / %d" % [t.plank, r.inspection_plank, t.brick, r.inspection_brick]
-			"suspicion":
-				ok = t.suspicion <= r.inspection_suspicion
-				value = "%s %d / %d 이하" % [gauge_name(), t.suspicion, r.inspection_suspicion]
-			"fatigue":
-				ok = book.average_fatigue() < r.inspection_fatigue
-				value = "피로도 평균 %d / %d 미만" % [book.average_fatigue(), r.inspection_fatigue]
-			"satiety":
-				ok = book.average_satiety() >= r.inspection_satiety
-				value = "포만감 평균 %d / %d 이상" % [book.average_satiety(), r.inspection_satiety]
-		list.append({"id": String(row.id), "text": String(row.text), "ok": ok, "value": value})
-	return list
-
-
 ## 집이 있는 영지민
 func housed_count() -> int:
 	var book: ResidentBook = _terr().book
 	return book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
 
 
-## 체크리스트를 보여 줄 때 (처음 3일, 감찰 전)
-func checklist_shown() -> bool:
-	var t: TerritoryLogic = _terr()
-	return t.first_days and t.day <= t.rules.inspection_day and inspection.is_empty()
-
-
-## 견습 서기 루카가 올 때 (3일 16:00, 아직 안 함, C-030)
-func inspection_due() -> bool:
-	var t: TerritoryLogic = _terr()
-	return t.first_days and t.day == t.rules.inspection_day and t.minute >= t.rules.review_minute and inspection.is_empty()
-
-
-## 예비 점검 (C-030): 5칸을 보고 ✔면 바로 보상, ✖는 「주의 항목」 (7일 장부에서 ×2). 5칸 다면 감찰관 취향 힌트.
-## 결과 {day, results, score, perfect, watch, rewards: {id: 글}}
-func inspect() -> Dictionary:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	var results: Dictionary = {}
-	var rewards: Dictionary = {}
-	var watch: Array = []
-	var score: int = 0
-	for row: Dictionary in checklist():
-		results[row.id] = row.ok
-		if not row.ok:
-			watch.append(row.id)
-			continue
-		score += 1
-		var gift: Dictionary = r.review_rewards.get(row.id, {})
-		var parts: Array[String] = []
-		for key: String in gift:
-			t.gain(key, int(gift[key]))
-			parts.append("%s +%d%s" % [TerritoryLogic.resource_name(key) if key != "food" else "빵", int(gift[key]), "인분" if key == "food" else ""])
-		if row.id == "fatigue":
-			parts.append("내일 면접 지원자 +%d" % r.review_rest_applicants)
-		rewards[row.id] = ", ".join(parts)
-	var perfect: bool = watch.is_empty()
-	inspection = {"day": t.day, "results": results, "score": score, "perfect": perfect, "watch": watch, "rewards": rewards, "passed": true, "dine": ""}
-	t._day_report.append("견습 서기 루카의 예비 점검: %d/%d칸%s" % [score, results.size(), " — 모범 영지!" if perfect else " — 주의 항목 %d개 (7일 감찰에서 ×2)" % watch.size()])
-	return inspection
-
-
-## 질문 3개와 고를 수 있는 답: [{q, answer, ok}] (체크리스트 ✔면 좋은 답, ✖면 궁색한 답)
-func questions() -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	var results: Dictionary = inspection.get("results", {})
-	for q: Dictionary in table.questions:
-		var ok: bool = bool(results.get(q.check, false))
-		list.append({"q": String(q.q), "answer": String(q.ok if ok else q.bad), "ok": ok})
-	return list
-
-
-## 실패 뒤 「저녁 식사에 모실까요?」: 예 = 피 +20 · 의심 +30 · 5일 동안 면접 −2 / 아니오 = 의심 +15. 결과 문장
-func dine(yes: bool) -> String:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	if String(inspection.get("dine", "")) != "pending":
-		return ""
-	inspection.dine = "yes" if yes else "no"
-	if yes:
-		t.blood = mini(t.blood + r.dine_blood, t.blood_cap())
-		add(r.dine_suspicion)
-		t._day_report.append("제국 감찰 실패 → 감찰관을 저녁 식사에 모심 (피 +%d · 의심 +%d)" % [r.dine_blood, r.dine_suspicion])
-		return table.dine_yes_line
-	add(r.refuse_suspicion)
-	t._day_report.append("제국 감찰 실패 → 영지 등록 보류 (의심 +%d)" % r.refuse_suspicion)
-	return table.dine_no_line
-
-
 func set_estate_name(text: String) -> void:
 	estate_name = text.strip_edges().left(16)
 
 
-## 면접 지원자 수 변화: 예비 점검 「쉬는 영지」 ✔면 다음 날 +1 (C-030) + 7일 감찰 결과 (AuditLogic)
+## 면접 지원자 수 변화: 7일 감찰 결과 (AuditLogic)
 func applicant_change(day: int) -> int:
-	var t: TerritoryLogic = _terr()
-	var n: int = t.audit.applicant_change(day)
-	if not inspection.is_empty() and day == int(inspection.day) + 1 and bool(inspection.get("results", {}).get("fatigue", false)):
-		n += t.rules.review_rest_applicants
-	return n
+	return _terr().audit.applicant_change(day)
 
 
 ## 제국 서기 출신을 받음: 질문 하나를 미리 알려 줌. 문장
@@ -648,7 +538,7 @@ func to_dict() -> Dictionary:
 	return {"ledger": ledger.duplicate(), "ledger_from": ledger_from, "crusade_day": crusade_day, "tithe_day": tithe_day, "trial": trial.duplicate(), "trials_done": trials_done, "last_trial_day": last_trial_day,
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
 		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
-		"last_event": last_event, "clerk_hint": clerk_hint, "inspection": inspection.duplicate(true), "estate_name": estate_name, "crowd_paid": crowd_paid}
+		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -679,12 +569,6 @@ func load_dict(d: Dictionary) -> void:
 	event_day = int(d.get("event_day", -1))
 	last_event = String(d.get("last_event", ""))
 	clerk_hint = String(d.get("clerk_hint", ""))
-	var i: Dictionary = d.get("inspection", {})
-	if not i.is_empty():
-		var results: Dictionary = {}
-		for key: String in i.get("results", {}):
-			results[key] = bool(i.results[key])
-		inspection = {"day": int(i.day), "results": results, "score": int(i.score), "passed": bool(i.get("passed", true)), "perfect": bool(i.get("perfect", false)),
-			"dine": String(i.get("dine", "")), "watch": Array(i.get("watch", [])).map(func(x: Variant) -> String: return String(x)), "rewards": (i.get("rewards", {}) as Dictionary).duplicate()}
+	# 옛 저장의 "inspection" (3일 예비 점검, C-087에서 없앰)은 무시
 	estate_name = String(d.get("estate_name", ""))
 	crowd_paid = bool(d.get("crowd_paid", false))

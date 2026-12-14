@@ -1,5 +1,5 @@
 extends SceneTree
-## 처음 3일 창 (C-020): 오프닝 → ⑲ 성문 면접 → 첫 결정 / 감찰 체크리스트 / 의심 사건 / ⑳ 감찰. 실제 클릭 (기본 창 1152×648).
+## 처음 3일 창 (C-020): 오프닝 → ⑲ 성문 면접 → 첫 결정 / 감찰 D-n · 장부 / 의심 사건 / ⑳ 감찰. 실제 클릭 (기본 창 1152×648).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_gate_click.gd
 ## 주의: user://save.json을 새로 만든다 (새 게임).
 
@@ -84,7 +84,7 @@ func _run() -> void:
 	_check(is_instance_valid(talk) and scene.SEBAS_OPENING.any(func(l: String) -> bool: return l.contains("감찰관")), "1일 오프닝: 세바스 대화창 · 감찰 소식")
 	talk.skip_to_end()
 	await process_frame
-	_check(_has_text(scene._todo_box, "예비 점검") and _has_text(scene._todo_box, "D-2") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 상자 맨 위에 예비 점검표 (D-2 · 5칸, C-030)")
+	_check(scene._todo_toggle.text.contains("감찰 D-6") and not _has_text(scene._todo_box, "예비 점검") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 머리 「감찰 D-6」 · 점검표 · 장부 없음 (C-087)")
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 바로 영지 (C-076: 떠돌이는 첫 완공 또는 10:00)
 	await process_frame
@@ -162,16 +162,13 @@ func _run() -> void:
 	t.life.wish = {}
 	t.life.festival_day = -1
 
-	print("[3일 16:00 예비 점검 · 7일 감찰 (C-030)]")
+	print("[3일 16:00 예비 점검 없음 · 7일 감찰 (C-030 · C-087)]")
 	t.day = 3
-	t.minute = t.rules.review_minute
+	t.minute = 600
 	scene._minute = TerritoryHud.DAY_START + t.minute
 	for i in 3:
 		await process_frame
-	_check(box.visible and _has_text(box, "견습 서기 루카") and not t.secret.inspection.is_empty(), "3일 16:00: 루카의 예비 점검 창")
-	_check(_has_text(box, "주의 항목") or bool(t.secret.inspection.perfect), "✖ 항목은 「주의 항목 (7일 감찰에서 ×2)」")
-	await _press(_find_button(box, "닫기"))
-	_check(not box.visible and not _has_text(scene._todo_box, "예비 점검 (견습 서기"), "창 닫힘 · 점검표 사라짐")
+	_check(not (box.visible and _has_text(box, "예비 점검")), "3일 16:00: 루카 창이 안 뜸 (C-087)")
 	t.day = 4
 	scene._refresh()
 	await process_frame

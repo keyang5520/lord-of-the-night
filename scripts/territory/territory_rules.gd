@@ -398,8 +398,9 @@ extends Resource
 @export var hunger_satiety_starving: int = 10
 
 @export_group("처음 3일 (day-play.md 12장, C-020)")
-## 처음 3일 잠금이 끝나는 날 (C-030부터 이 날은 감찰이 아니라 16:00 견습 서기 루카의 예비 점검). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
+## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
 @export var inspection_day: int = 3
+## 처음 3일 경제 리포트가 3일 인구를 재는 때 (06:00부터 분, economy_report.gd)
 @export var inspection_minute: int = 720
 ## 처음 일을 저절로 줄까 (2026-12-09: false = 시작 5명 · 새로 온 사람 모두 일 없음, 영주가 정해야 일함).
 ## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
@@ -408,27 +409,11 @@ extends Resource
 	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed", "fountain"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
-## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 가공 시작: 판자 · 벽돌, C-021)
-@export var inspection_population: int = 20
-@export var inspection_housed: float = 0.5
-@export var inspection_suspicion: int = 50
-@export var inspection_fatigue: int = 50
-## 감찰 「가공 시작」 (C-021: 성문 수리 대신): 창고에 판자 · 벽돌이 이만큼
-@export var inspection_plank: int = 10
-@export var inspection_brick: int = 5
-@export var inspection_satiety: int = 50
-## 통과 = 6칸 중 이만큼↑. 통과 금화 +100, 6칸 전부 +50 더. 3일 아침 영지민 30명↑ 금화 +50
-@export var inspection_pass: int = 5
-@export var inspection_gold: int = 100
-@export var inspection_perfect_gold: int = 50
+## 3일 아침 영지민 30명↑ 금화 +50
 @export var crowd_population: int = 30
 @export var crowd_gold: int = 50
 ## 실패: 저녁 식사 예 = 피 +20 · 의심 +30 / 아니오 = 의심 +15
 @export var dine_blood: int = 20
-## C-030: 3일 16:00 예비 점검 (06:00부터 분) · 항목마다 ✔ 보상 (쉬는 영지 = 다음 날 면접 +1)
-@export var review_minute: int = 600
-@export var review_rewards: Dictionary = {"housed": {"wood": 10}, "craft": {"plank": 5}, "suspicion": {"gold": 20}, "fatigue": {}, "satiety": {"food": 10}}
-@export var review_rest_applicants: int = 1
 ## C-030: 7일 18:00 감찰 (장부 40 · 길 40 · 밤 20). 장부 기준
 @export var audit_day: int = 7
 @export var audit_minute: int = 720

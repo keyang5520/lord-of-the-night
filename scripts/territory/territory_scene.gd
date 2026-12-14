@@ -63,7 +63,7 @@ const DAYLIGHT: Array = [[360, Color(0.72, 0.76, 0.95)], [450, Color.WHITE], [96
 const DUSK_AFTER_DAY: int = 1140
 const DUSK_MINUTES_PER_SEC: float = 12.0
 var _sky_minute: float = -1.0  # -1 = 아직 안 그림 (화면을 열자마자 그 시각 색으로)
-var _checklist_pinned: bool = false
+var _audit_pinned: bool = false
 ## 새 게임 오프닝 컷씬 · 그 뒤 글 장면 (C-075). 떠 있는 동안 시계 멈춤 (OpeningCutscene 또는 StoryScene)
 var _cutscene: Control
 var _grade_shown: bool = false
@@ -264,13 +264,10 @@ func _process(delta: float) -> void:
 		_run_hours()
 		_check_skip()
 		_first_day_moments()
-		if not _report_box.visible:  # 3일 18:00 감찰 · 낮 의심 사건 (C-020 ⑩ ⑧) — 창이 뜨면 시계가 멈춤
-			if _t.secret.inspection_due():
-				_first_ui.show_inspection()
-			else:
-				var due: Dictionary = _t.secret.due_event()
-				if not due.is_empty():
-					_first_ui.show_secret_event(due)
+		if not _report_box.visible:  # 낮 의심 사건 (C-020 ⑧) — 창이 뜨면 시계가 멈춤
+			var due: Dictionary = _t.secret.due_event()
+			if not due.is_empty():
+				_first_ui.show_secret_event(due)
 		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 근무가 끝나면 자동으로 잠 (C-039, residents.md 7-2)
 			if _minute >= bed_minute():
 				_minute = bed_minute()
@@ -345,9 +342,9 @@ func _check_wanderers() -> void:
 
 ## C-027 1일 낮 장면 (새 게임 1일): 09:00 2배속 안내 · 10:00 「지붕」 카드 · 14:00 늦은 지원자 면접
 func _first_day_moments() -> void:
-	# C-028 ⑥: 감찰 날 12시부터는 감찰 체크리스트가 있는 할 일 상자를 펼쳐 둠 (한 번)
-	if _t.first_days and _t.day == _t.rules.inspection_day and _t.minute >= 360 and not _checklist_pinned:
-		_checklist_pinned = true
+	# C-087: 감찰 날(7일) 12시부터는 장부가 있는 할 일 상자를 펼쳐 둠 (한 번)
+	if _t.first_days and _t.day == _t.rules.audit_day and _t.minute >= 360 and not _audit_pinned:
+		_audit_pinned = true
 		open_todos()
 	if not _report_box.visible and bool(_t.audit.result.get("done", false)) and not _grade_shown and int(_t.audit.result.day) + 1 == _t.day:
 		_grade_shown = true  # 8일 아침: 감찰 등급 · 영지 이름 / 아침 식사 (C-030)
@@ -1569,12 +1566,9 @@ func _focus_building(uid: int) -> void:
 
 
 ## 세바스의 할 일 3개 (0~4일) + 집사 지침 버튼
-## 할 일 제목 옆 (예전 계획 탭 배지): 예비 점검 n/5 · 감찰 D-n · 남은 할 일 수
+## 할 일 제목 옆 (예전 계획 탭 배지): 1~7일 감찰 D-n (C-087) · 그 뒤 남은 할 일 수
 func todo_badge() -> String:
-	if _t.first_days and _t.day <= _t.rules.inspection_day and _t.secret.inspection.is_empty():  # C-030: 예비 점검 n/5
-		var list: Array[Dictionary] = _t.secret.checklist()
-		return "점검 %d/%d" % [list.filter(func(r: Dictionary) -> bool: return r.ok).size(), list.size()]
-	if _t.audit.days_left() >= 0 and _t.day > _t.rules.inspection_day:
+	if _t.audit.days_left() >= 0:
 		return "감찰 D-%d" % _t.audit.days_left()
 	var left: int = _t.todos_left()
 	return "(%d)" % left if left > 0 else ""
@@ -1593,8 +1587,8 @@ func _refresh_todos() -> void:
 	var left: int = _t.todos_left()
 	_todo_toggle.text = "%s 할 일%s" % ["▾" if open else "▸", "  " + todo_badge() if todo_badge() != "" and not _day_done else ""]
 	_todo_box.visible = open
-	if _first_ui != null and not _day_done:  # 감찰 체크리스트 (처음 3일, day-play.md 12-1)
-		_first_ui.add_checklist(_todo_box)
+	if _first_ui != null and not _day_done:  # 4~7일 감찰 장부 (day-play.md 12-1)
+		_first_ui.add_ledger(_todo_box)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""
 	if hint != "":  # 0일 세바스 안내 (act1-tutorial.md)
 		var guide := Label.new()

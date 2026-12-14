@@ -1,18 +1,12 @@
 class_name AuditLogic
 extends RefCounted
 ## 7일 제국 감찰 (day-play.md 12장, C-030). 세 겹: A 장부 (숫자) 40 · B 감찰관이 걷는 길 40 · C 7일 밤 20 → 8일 06:00 등급 S~C.
-## 감찰관 취향 (새 게임 때 무작위) · 3일 예비 점검의 주의 항목 (SecretLogic.inspection.watch)이 장부 점수를 ×2 · ×3.
+## 감찰관 취향 (새 게임 때 무작위)이 장부 점수의 한 칸을 ×2 (C-087).
 
 const LEDGER: Array[String] = ["population", "housed", "fed_rest", "suspicion", "tax"]
 const LEDGER_TEXT: Dictionary = {"population": "사람이 사는 영지", "housed": "집이 있는 영지", "fed_rest": "먹고 쉬는 영지", "suspicion": "수상하지 않은 영지", "tax": "제국 세금"}
 const TASTES: Array[String] = ["clean", "plenty", "diligent", "tax"]
 const TASTE_TEXT: Dictionary = {"clean": "깔끔함", "plenty": "풍요", "diligent": "근면", "tax": "세금"}
-const TASTE_HINT: Dictionary = {"clean": "오토 선생님은 꽃을 좋아하세요… 길가가 깨끗한 걸요. 아, 이거 말하면 안 되는데.",
-	"plenty": "오토 선생님은 배부른 마을을 좋아하세요… 식당에 음식이 쌓여 있으면요. 아, 이거 말하면 안 되는데.",
-	"diligent": "오토 선생님은 노는 사람을 싫어하세요… 아, 이거 말하면 안 되는데.",
-	"tax": "오토 선생님은 세금을 두 배로 받아 가시는 걸 좋아하세요… 아, 이거 말하면 안 되는데."}
-## 예비 점검 항목 → 장부 항목 (주의 항목 ×2)
-const WATCH_TO_LEDGER: Dictionary = {"housed": "housed", "satiety": "fed_rest", "fatigue": "fed_rest", "suspicion": "suspicion"}
 
 var _t: WeakRef
 ## 감찰관 취향 (TASTES 중 하나)
@@ -42,10 +36,6 @@ func _rules() -> TerritoryRules:
 ## 새 게임: 취향 무작위
 func pick_taste() -> void:
 	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - 1)]
-
-
-func taste_hint() -> String:
-	return String(TASTE_HINT.get(taste, ""))
 
 
 ## 감찰 날짜까지 남은 날 (계획 탭 「감찰 D-n」). 감찰이 끝났으면 -1
@@ -100,7 +90,6 @@ func ledger() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var book: ResidentBook = t.book
-	var watch: Array = t.secret.inspection.get("watch", [])
 	var fatigue_max: int = r.audit_fatigue - (5 if taste == "diligent" else 0)
 	var list: Array[Dictionary] = []
 	for id: String in LEDGER:
@@ -125,17 +114,12 @@ func ledger() -> Array[Dictionary]:
 				ok = tax_paid
 				value = "영지민 %d × %d = 금화 %d · %s" % [tax_amount() / tax_rate(), tax_rate(), tax_amount(),
 					"납부 ✔" if tax_paid else ("%d 더 내야 함" % tax_due() if tax_paid_gold > 0 else "미납")]
-		var mult: int = 1
-		for w: String in watch:
-			if String(WATCH_TO_LEDGER.get(w, "")) == id:
-				mult = 2
-		if (taste == "plenty" and id == "fed_rest") or (taste == "tax" and id == "tax"):
-			mult += 1 if mult == 2 else 1
+		var mult: int = 2 if (taste == "plenty" and id == "fed_rest") or (taste == "tax" and id == "tax") else 1
 		list.append({"id": id, "text": LEDGER_TEXT[id], "ok": ok, "value": value, "mult": mult})
 	return list
 
 
-## 장부 점수 (0~40): ×2 · ×3 항목이 있으면 비례로 다시 나눔. 취향 보너스 (풍요 음식 50인분↑ +4 · 근면 쉬는 중 0명 +8)
+## 장부 점수 (0~40): 취향 ×2 항목이 있으면 비례로 다시 나눔. 취향 보너스 (풍요 음식 50인분↑ +4 · 근면 쉬는 중 0명 +8)
 func ledger_score(list: Array[Dictionary]) -> int:
 	var got: float = 0.0
 	var full: float = 0.0
