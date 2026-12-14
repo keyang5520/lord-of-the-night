@@ -22,5 +22,5 @@ atk_per_level = 1
 def_per_level = 0.3333333333333333
 basic_attack = ExtResource("1_j5tbo")
 skills = Array[ExtResource("2_1d6jm")]([ExtResource("4_fv5r6")])
-levelup_skills = PackedStringArray("flank", "mince")
+levelup_skills = PackedStringArray("mince", "butcher_chop", "final_cut", "flank", "back_stab", "kitchen_raid")
 reward_items = PackedStringArray()

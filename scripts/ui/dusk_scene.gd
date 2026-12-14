@@ -146,6 +146,7 @@ func _refresh() -> void:
 			if MAP_ABILITIES.has(unit.id):
 				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 12, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
+		_trinket_button(unit.id)
 	_lord_skills_panel()
 	_edict_panel()
 	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
@@ -322,6 +323,32 @@ func _edict_panel() -> void:
 func _edict_name(card_id: String) -> String:
 	var card: CardData = RunState.load_edict(card_id)
 	return (card.display_name if card != null else card_id) + (" +" if _run.edict_set.is_plus(card_id) else "")
+
+
+## 장신구 끼우기 (C-056): 누를 때마다 가진 장신구를 차례로 (없음 → 하나씩)
+func _trinket_button(unit_id: String) -> void:
+	var owned: Array = _run.gear.filter(func(g: Dictionary) -> bool: return RunState.gear_data(g).slot == EquipmentData.Slot.ACCESSORY)
+	if owned.is_empty():
+		return
+	var button := Button.new()
+	button.name = "Trinket_" + unit_id
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var current: Dictionary = _run.equipped_gear(unit_id, "accessory")
+	button.text = "    장신구: %s ▸" % (_run.gear_name(current) if not current.is_empty() else "없음")
+	if not current.is_empty():
+		button.tooltip_text = String(RunState.TRINKET_TEXT.get(RunState.gear_data(current).option, ""))
+	button.pressed.connect(func() -> void:
+		var at: int = owned.find(current)
+		var next: int = at + 1
+		while next < owned.size() and _run.equip_block_reason(unit_id, owned[next]) != "":
+			next += 1
+		if next >= owned.size():
+			_run.unequip(unit_id, "accessory")
+		else:
+			_run.equip(unit_id, int(owned[next].uid))
+		_refresh())
+	_box.add_child(button)
 
 
 ## 동료 전투 성향 (battle.md 0장): 누를 때마다 공격 → 균형 → 보호. 전투 중에도 동료 칸을 눌러 바꿀 수 있다

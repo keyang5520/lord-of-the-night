@@ -37,6 +37,7 @@ func _init() -> void:
 	_run("밤 보너스 → 전투·런", _test_night_bonuses)
 	_run("장비: 장착·능력치", _test_gear_equip)
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
+	_run("C-056: 동료 방향 · 완성 보너스 · 특기 · 영주 카드 다듬기 · 장신구", _test_growth_paths)
 	_run("폐허: 잔해 뒤지기 → 치움 · 우물 (C-038)", _test_ruins)
 	_run("세바스의 할 일·지침·충성", _test_todos)
 	_run("하루 흐름: 새벽 보고·쉬기", _test_day_flow)
@@ -1378,6 +1379,51 @@ func _test_road_network() -> void:
 	t.rules.build_needs_road = false
 
 
+func _test_growth_paths() -> void:
+	var run := _field_run()
+	run.levels["blacksmith"] = 3
+	var pick: Dictionary = run.next_skill_pick()
+	_check(pick.get("unit_id", "") == "blacksmith" and Array(pick.ids) == ["brace", "shield_bash"], "볼크 3레벨: ① 수호 탱커 vs ② 반격 전사 두 장 (%s)" % [pick.get("ids", [])])
+	_check(String(run.pick_text("blacksmith", "brace").path).begins_with("① 수호 탱커"), "고를 때 방향 이름이 보임")
+	run.choose_skill("brace")
+	run.levels["blacksmith"] = 5
+	pick = run.next_skill_pick()
+	_check(Array(pick.ids).size() == 2 and String(pick.ids[0]).begins_with("perk:"), "5레벨: 특기 2장 중 1장")
+	run.choose_skill(String(pick.ids[0]))
+	_check(Array(run.perks.blacksmith).size() == 1, "특기를 고름")
+	for lv in [6, 9]:
+		run.levels["blacksmith"] = lv
+		pick = run.next_skill_pick()
+		var first: String = String(pick.ids[0])
+		_check(run.choose_skill(first, run.cards_of("blacksmith")[0]) or run.choose_skill(first), "%d레벨: ① 고름" % lv)
+	_check(run.path_complete("blacksmith") == 0, "같은 방향 세 번 → 완성 보너스 ①")
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var base: UnitData = load("res://data/units/blacksmith.tres")
+	var volk: UnitData = run.party_member(encounter, encounter.party.find(base))
+	_check(volk.max_hp >= roundi(base.at_level(9).max_hp * 1.2), "완성 보너스 ①: 최대 HP +20%% (%d)" % volk.max_hp)
+	# 영주: 다 배우면 카드 다듬기
+	var lord: UnitData = load("res://data/units/lord.tres")
+	for sid in lord.levelup_skills:
+		run.learn("lord", sid)
+	run.levels["lord"] = 2
+	run.skill_done["lord"] = 1
+	pick = run.next_skill_pick()
+	_check(pick.get("unit_id", "") == "lord" and String(pick.ids[0]).begins_with("refine_cd:") and String(pick.ids[1]).begins_with("refine_pow:"), "영주가 다 배우면 카드 다듬기: 재사용 −15% / 효과 +20%")
+	var card_id: String = String(pick.ids[1]).get_slice(":", 1)
+	run.choose_skill(String(pick.ids[1]))
+	var plain: SkillData = RunState.load_card(card_id)
+	_check(is_equal_approx(run._refined(lord, plain).power, plain.power * 1.2), "다듬은 카드: 효과(배율) +20%")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.path_complete("blacksmith") == 0 and Array(copy.perks.blacksmith).size() == 1 and int(copy.lord_refines[card_id].pow) == 1, "방향 · 특기 · 다듬기 저장")
+	# 장신구 효과 (C-056)
+	var plug: Dictionary = run.add_gear("dwarf_earplug")
+	run.equip("lord", int(plug.uid))
+	var logic := BattleLogic.from_encounter(encounter, run)
+	var lord_unit: BattleUnit = logic.get_lord()
+	_check(logic.is_immune(lord_unit, BattleTypes.Status.STUN), "드워프 귀마개: 기절 면역")
+	_check(run.random_trinket("boss") != "" and run.spoil_info("trinket:iron_ring").text.contains("방어력 +3"), "장신구 무작위 · 전리품 글")
+
+
 func _test_gear_equip() -> void:
 	var run := _field_run()
 	var blade := run.add_gear("iron_blade")
@@ -1385,18 +1431,22 @@ func _test_gear_equip() -> void:
 	var plate := run.add_gear("iron_plate")
 	var leather := run.add_gear("leather_armor")
 	_check(run.equip_block_reason("lord", blade) == "" and run.equip_block_reason("hunter", blade) == "무기군이 다름", "철 칼: 영주는 됨, 리라(궁수)는 무기군이 다름")
-	_check(run.equip_block_reason("hunter", bow) == "" and run.equip_block_reason("hunter", plate) != "", "리라: 활은 됨, 무거운 갑옷은 안 됨")
-	_check(run.equip("lord", blade.uid) and run.equip("lord", plate.uid) and run.equip("blacksmith", leather.uid), "영주 칼·판갑, 볼크 가죽 갑옷")
+	_check(run.equip_block_reason("hunter", bow) == "" and run.equip_block_reason("lord", plate).begins_with("갑옷 없음"), "리라: 활은 됨 · 갑옷은 아무도 못 낌 (C-056)")
+	var ring: Dictionary = run.add_gear("iron_ring")
+	_check(run.equip("lord", blade.uid) and not run.equip("lord", plate.uid) and run.equip("lord", ring.uid), "영주 칼 + 장신구 (쇠 반지)")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	var lord: UnitData = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
 	var base: UnitData = load("res://data/units/lord.tres")
-	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp + 10 and lord.defense == base.defense + 2, "영주: 공격 +3, HP +10, 방어 +2")
-	run.equip("blacksmith", plate.uid)
-	_check(run.equipped_gear("lord", "armor").is_empty() and run.equipped_gear("blacksmith", "armor").uid == plate.uid, "다른 사람이 끼면 원래 주인에게서 벗겨짐")
+	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp and lord.defense == base.defense + 3, "영주: 철 칼 공격 +3 · 쇠 반지 방어 +3")
+	run.equip("blacksmith", ring.uid)
+	_check(run.equipped_gear("lord", "accessory").is_empty() and run.equipped_gear("blacksmith", "accessory").uid == ring.uid, "다른 사람이 끼면 원래 주인에게서 벗겨짐")
+	_check(run.add_trinket("iron_ring").contains("+1") and int(ring.plus) == 1, "같은 장신구를 또 얻으면 「+」 (C-056)")
 	blade.plus = 3
-	blade.element = "silver"
+	blade.element = "fire"
 	lord = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
-	_check(lord.attack == base.attack + 6 and lord.basic_attack.element == BattleTypes.Element.SILVER and lord.self_damage_pct == 2, "+3 은 칼: 공격 +6, 기본 공격 은 속성, 영주는 매 턴 HP 2%")
+	_check(lord.attack == base.attack + 6 and lord.basic_attack.element == BattleTypes.Element.FIRE, "+3 화염 칼: 공격 +6, 기본 공격 화염")
+	blade.element = "silver"
+	_check(run.equip_block_reason("lord", blade) == "은 무기는 영주가 못 쥠", "은 무기는 영주 불가 (C-056)")
 	var logic := BattleLogic.from_encounter(encounter, run)
 	var lord_unit: BattleUnit = logic.get_lord()
 	logic.start()
@@ -1419,7 +1469,10 @@ func _test_gear_smithy() -> void:
 	t.iron = 4
 	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(12, 7), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
-	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 5, "철광석 아이템 없음 (자원 철), 1단계 제작 목록 5종 (철 무기 3·갑옷 2)")
+	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 3, "1단계 제작 목록: 철 무기 3 (갑옷 없음, C-056)")
+	_put_building(t, "smelter", Vector2i(2, 12))
+	_check(t.craft_recipes().size() == 6 and not t.material_open(3), "제련소가 있으면 강철 무기 · 드워프강은 화덕장이 · 용광로가 있어야")
+	t.buildings.pop_back()
 	_check(t.order_craft(blade) and t.iron == 4 and t.available("iron") == 2 and t.orders[0].need == {"iron": 2} and t.gold == t.rules.start_gold + 200 - 40,
 		"철 칼 주문: 금화 40은 바로, 철 2는 일꾼이 대장간으로 날라 옴 (C-009)")
 	_check(t.craft_block_reason(load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
@@ -1466,21 +1519,15 @@ func _test_gear_smithy() -> void:
 	t.unassign("blacksmith")
 	run.enhance(g.uid)
 	_check(g.plus == 1 and t.items.temper_stone == 9, "+0 → +1 (강화석 1, 금화 0)")
-	g.plus = 4
-	var fails: int = 0
-	for i in 8:
-		var result: String = run.enhance(g.uid)
-		if result.begins_with("강화 실패"):
-			fails += 1
-		if g.plus == 5:
-			break
-	_check(g.plus == 5, "+4 → +5 (55%%, 실패 보정으로 결국 성공, 실패 %d번)" % fails)
-	_check(run.enhance_block_reason(g) == "최대 +5", "최대 +5")
+	run.enhance(g.uid)
+	run.enhance(g.uid)
+	_check(g.plus == 3 and is_equal_approx(run.enhance_chance(g), 0.0), "+1 → +3 실패 없음 (C-056)")
+	_check(run.enhance_block_reason(g) == "최대 +3", "최대 +3")
 	_check(run.element_block_reason(g, "dark") == "피 30 필요", "어둠 속성: 피 30 필요 (피 %d)" % t.blood)
 	t.blood = 50
 	_check(run.element_block_reason(g, "dark") == "" and run.add_element(g.uid, "dark") and g.element == "dark", "+3 이상: 어둠 속성 (피 30)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.gear[0].plus == 5 and copy.gear[0].element == "dark", "저장 → 불러오기: 장비")
+	_check(copy.gear[0].plus == 3 and copy.gear[0].element == "dark", "저장 → 불러오기: 장비")
 
 
 func _test_ruins() -> void:

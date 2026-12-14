@@ -307,7 +307,7 @@ extends Resource
 ## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p
 @export var enhance_chance: Array[float] = [0.95, 0.85, 0.75, 0.65, 0.55]
 @export var enhance_fail_bonus: float = 0.1
-@export var enhance_max: int = 5
+@export var enhance_max: int = 3
 ## 강화 금화 = 현재 강화 × N, 강화석 1
 @export var enhance_gold_per_plus: int = 20
 ## 대장간 효율 120%↑ +5%p, 150%↑ +10%p / 150%↑ 하루 주문 2개·재료 -10%

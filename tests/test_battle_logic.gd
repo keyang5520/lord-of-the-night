@@ -1182,7 +1182,7 @@ func _test_edicts() -> void:
 		var k: String = run._pick_spoil_kind([] as Array[String])
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
-	_check(edict_share > 0.6 and edict_share < 0.78 and float(kinds.get("decree", 0)) / 2000.0 > 0.15, "전리품 종류: 칙령 50 + 아직 없는 장신구 · 설계도 · 찾아온 사람 몫 20 → 약 70%%, 포고 약 20%% (%s)" % [kinds])
+	_check(edict_share > 0.48 and edict_share < 0.63 and float(kinds.get("decree", 0)) / 2000.0 > 0.15 and kinds.has("trinket") and kinds.has("blueprint") and kinds.has("visitor"), "전리품 종류: 칙령 약 55%% (다듬기 대상이 없으면) · 포고 약 20%% · 장신구 · 설계도 · 찾아온 사람 모두 나옴 (%s)" % [kinds])
 	run.night_wins = 0
 	_check(run._picks_for_night(true) == 0 and run._picks_for_night(false) == 0, "이긴 전투 0 → 보상 없음")
 	run.night_wins = 1
@@ -1210,11 +1210,14 @@ func _test_levelup_skills() -> void:
 	run.levels["blacksmith"] = 3
 	var pick: Dictionary = run.next_skill_pick()
 	var volk: UnitData = load("res://data/units/blacksmith.tres")
-	_check(pick.unit_id == "blacksmith" and pick.level == 3 and pick.ids.size() == 2 and Array(pick.ids).all(func(id: String) -> bool: return volk.levelup_skills.has(id)), "동료 3레벨: 후보 5개 중 2개")
+	_check(pick.unit_id == "blacksmith" and pick.level == 3 and Array(pick.ids) == [volk.levelup_skills[0], volk.levelup_skills[3]], "동료 3레벨: 방향 ① vs ② 두 장 (C-056)")
 	_check(run.next_skill_pick() == pick, "다시 열어도 같은 2개")
 	_check(run.choose_skill(pick.ids[0]) and run.cards_of("blacksmith") == [pick.ids[0]] and run.next_skill_pick().is_empty(), "1개 고르면 끝")
 	# 6레벨: 칸 1이 차 있으면 잊고 배우기
 	run.levels["blacksmith"] = 6
+	pick = run.next_skill_pick()
+	_check(pick.level == 5 and String(pick.ids[0]).begins_with("perk:"), "5레벨: 특기 먼저 (C-056)")
+	run.choose_skill(String(pick.ids[0]))
 	pick = run.next_skill_pick()
 	var first: String = run.cards_of("blacksmith")[0]
 	_check(pick.level == 6 and not Array(pick.ids).has(first), "6레벨 고비, 배운 건 안 나옴")
@@ -1226,9 +1229,13 @@ func _test_levelup_skills() -> void:
 	pick = run.next_skill_pick()
 	_check(pick.level == 9 and run.choose_skill(pick.ids[0]) and run.cards_of("blacksmith").size() == 2, "9레벨: 빈 칸에 바로 배움")
 	run.levels["blacksmith"] = 12
-	_check(run.next_skill_pick().is_empty(), "9레벨 뒤 동료는 고비 없음")
+	pick = run.next_skill_pick()
+	_check(pick.level == 10 and String(pick.ids[0]).begins_with("perk:"), "10레벨: 특기 (C-056)")
+	run.choose_skill(String(pick.ids[0]))
+	_check(run.next_skill_pick().is_empty(), "10레벨 뒤 동료는 고비 없음")
 	run.skill_done["blacksmith"] = 5
 	run.levels["blacksmith"] = 6
+	run.cards["blacksmith"] = [volk.levelup_skills[0]]
 	pick = run.next_skill_pick()
 	var kept: Array = run.cards_of("blacksmith").duplicate()
 	run.discard_skill_pick()
@@ -1254,23 +1261,24 @@ func _test_levelup_skills() -> void:
 	var lord: BattleUnit = BattleLogic.from_encounter(encounter, run).get_lord()
 	var ids: Array = lord.data.skills.map(func(s: SkillData) -> String: return s.id)
 	_check(ids.size() == 4 and not ids.has("blood_armor"), "전투에는 장착한 4개만 (%s)" % ", ".join(ids))
-	# 후보가 다 떨어지면 최대 HP +5
+	# 후보가 다 떨어지면 카드 다듬기 (C-056)
 	var lord_data: UnitData = load("res://data/units/lord.tres")
 	run.levels["lord"] = 20
 	var guard: int = 0
-	while not run.next_skill_pick().is_empty() and guard < 30:
+	var refined: int = 0
+	while not run.next_skill_pick().is_empty() and guard < 40:
 		guard += 1
+		if String(run.skill_offer.ids[0]).begins_with("refine_"):
+			refined += 1
 		run.choose_skill(run.skill_offer.ids[0])
 	_check(run.cards_of("lord").size() == lord_data.levelup_skills.size(), "영주 후보를 다 배움 (마지막 1개는 바로)")
-	_check(run.lord_bonus_hp > 0 and run.lord_bonus_hp % 5 == 0, "다 배운 뒤 레벨업은 최대 HP +5 (%d)" % run.lord_bonus_hp)
-	lord = BattleLogic.from_encounter(encounter, run).get_lord()
-	_check(lord.data.max_hp >= lord_data.at_level(run.level_for(encounter, 0)).max_hp + run.lord_bonus_hp, "최대 HP 보너스가 전투에")
+	_check(refined > 0 and not run.lord_refines.is_empty(), "다 배운 뒤 레벨업은 카드 다듬기 (%d번)" % refined)
 	# 저장 왕복
 	run.skill_done["blacksmith"] = 5
 	run.levels["blacksmith"] = 6
 	var open: Dictionary = run.next_skill_pick()
 	var loaded := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(loaded.skill_offer.ids == open.ids and loaded.lord_equipped() == run.lord_equipped() and loaded.lord_bonus_hp == run.lord_bonus_hp and loaded.skill_done.get("lord") == 20 and not open.is_empty(), "레벨업 스킬 저장 → 불러오기")
+	_check(loaded.skill_offer.ids == open.ids and loaded.lord_equipped() == run.lord_equipped() and loaded.lord_refines == run.lord_refines and loaded.skill_done.get("lord") == 20 and not open.is_empty(), "레벨업 스킬 저장 → 불러오기")
 
 
 func _test_other_data() -> void:

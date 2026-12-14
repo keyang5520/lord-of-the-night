@@ -1191,6 +1191,9 @@ func _pin_won(pin: Dictionary) -> void:
 
 
 func _open_treasure(scale: float) -> String:
+	if rng.randf() < rules.trinket_chest_chance:  # 장신구 (C-056)
+		specials.append({"type": "trinket", "source": "chest"})
+		message.emit("상자 바닥에 장신구가 하나 있다!")
 	var gold: int = roundi(rng.randi_range(rules.treasure_gold_min, rules.treasure_gold_max) * scale)
 	if not in_party(MARTHA):
 		gold = gold / 2
@@ -1426,6 +1429,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					_blueprint("donor_fountain")
 				if pin.kind == "boss" and at == "wolf_den":
 					_blueprint("bat_nest")
+				if pin.kind == "boss":
+					specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
 				_pin_won(pin)
 	changed.emit()
 

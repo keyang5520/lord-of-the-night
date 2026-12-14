@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_fi2la"]
+
+[resource]
+script = ExtResource("1_fi2la")
+id = "dwarf_earplug"
+display_name = "드워프 귀마개"
+slot = 2
+grade = 3
+option = "stun_immune"
+source = "chest"

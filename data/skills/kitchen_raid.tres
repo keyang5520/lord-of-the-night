@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_htnde"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_f61k8"]
+
+[resource]
+script = ExtResource("2_f61k8")
+id = "kitchen_raid"
+display_name = "부엌 습격"
+description = "적 전체 물리 원거리 공격 (배율 0.6). 적 전체 배율 0.6 (C-056 마르타 ② 뒷줄 사냥꾼, 임시)"
+owner = "assassin"
+grade = 3
+weight = 2
+cooldown_sec = 18.0
+usable_row = 1
+target = 1
+reach = 1
+power = 0.6

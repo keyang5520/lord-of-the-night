@@ -26,3 +26,11 @@ gold_tooth,금니,accessory,,0,rare,0,0,0,counter_damage_30,boss,,,바르그 보
 blood_ring,피 맺힌 반지,accessory,,0,rare,0,0,0,drain_plus_15,chest,,,
 ashen_fang_tooth,잿빛 송곳니의 이빨,accessory,,0,unique,0,0,0,basic_attack_bleed_50,boss,,,잿빛 송곳니 보상
 bron_seal,강철수염의 인장,accessory,,0,unique,0,0,0,battle_start_def_5_no_counter,boss,,,브론 보상
+fang_necklace,늑대 송곳니 목걸이,accessory,,0,uncommon,0,0,0,kill_haste,chest,0,,처치하면 다음 행동이 0.5초 빨라짐 (C-056)
+broken_vial,깨진 성수병,accessory,,0,uncommon,0,0,0,silver_damage_cut_30,chest,0,,받는 은 피해 −30% (C-056)
+powder_pouch,화약 주머니,accessory,,0,rare,0,0,0,basic_boom_5,chest,0,,기본 공격 5번마다 적 전체 화염 배율 0.5 (C-056)
+dwarf_earplug,드워프 귀마개,accessory,,0,rare,0,0,0,stun_immune,chest,0,,기절 면역 (C-056)
+bloody_ribbon,피 묻은 리본,accessory,,0,uncommon,0,0,0,fallen_lord_heal_20,chest,0,,끼운 동료가 쓰러지면 영주 HP 20% 회복 (C-056)
+silvermane_fur,은갈기 털,accessory,,0,rare,0,0,0,full_moon_atk_25,boss,0,,보름 밤 공격력 +25% (C-056)
+night_cloak,밤 망토,accessory,,0,common,0,0,0,max_hp_15,chest,0,,최대 HP +15% (C-056 임시)
+iron_ring,쇠 반지,accessory,,0,common,0,0,0,def_3,chest,0,,방어력 +3 (C-056 임시)

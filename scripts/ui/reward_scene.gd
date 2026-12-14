@@ -83,6 +83,8 @@ func spoil_text(info: Dictionary) -> String:
 			return "🔨 %s\n%s" % [info.name, info.text]
 		"blueprint":
 			return "📐 설계도 「%s」  (그 건물을 지을 수 있음, 영지에 하나)\n%s" % [info.name, info.text]
+		"trinket":
+			return "💍 장신구 「%s」%s\n%s" % [info.name, " → 「+」" if info.plus else "", info.text]
 		"visitor":
 			return "👤 찾아온 사람: %s\n%s" % [info.name, info.text]
 	return String(info.name)
@@ -214,10 +216,18 @@ func _show_skill_pick(note: String) -> bool:
 
 레벨업! %s Lv%d — 스킬 %d개 중 1개를 배운다. (%s)" % [note, who, int(pick.level), pick.ids.size(), room])
 	for skill_id: String in pick.ids:
-		var skill: SkillData = RunState.load_card(skill_id)
-		var button: Button = _add_choice(_skill_text(skill), skill.description, _choose_skill.bind(skill))
-		button.name = "Skill_" + skill_id
-		button.add_theme_color_override("font_color", GRADE_COLORS.get(skill.grade, Color.WHITE))
+		if not skill_id.begins_with("perk:") and not skill_id.begins_with("refine_"):
+			var skill: SkillData = RunState.load_card(skill_id)
+			var path: String = String(_run.pick_text(unit_id, skill_id).path)
+			var button: Button = _add_choice(("[%s] " % path if path != "" else "") + _skill_text(skill), skill.description, _choose_skill.bind(skill))
+			button.name = "Skill_" + skill_id
+			button.add_theme_color_override("font_color", GRADE_COLORS.get(skill.grade, Color.WHITE))
+			continue
+		var info: Dictionary = _run.pick_text(unit_id, skill_id)  # 특기 · 카드 다듬기 (C-056)
+		var b: Button = _add_choice("%s — %s" % [info.name, info.text], "", func() -> void:
+			_run.choose_skill(skill_id)
+			_after_pick("%s: %s (%s)" % [who, info.name, info.text]))
+		b.name = "Skill_" + skill_id.replace(":", "_")
 	return true
 
 

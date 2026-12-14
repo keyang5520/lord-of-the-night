@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_ve3p5"]
+
+[resource]
+script = ExtResource("1_ve3p5")
+id = "iron_ring"
+display_name = "쇠 반지"
+slot = 2
+option = "def_3"
+source = "chest"

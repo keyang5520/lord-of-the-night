@@ -1289,13 +1289,25 @@ func smithy_efficiency() -> float:
 
 
 ## 지금 만들 수 있는 장비 (대장간 제작, 재질 단계 ≤ 영지 단계)
+## 무기 재질 (C-056): 1 철 · 2 강철 = 제련소가 있어야 · 3 드워프강 = 화덕장이 명품 또는 드워프식 용광로
+func material_open(tier: int) -> bool:
+	match tier:
+		1:
+			return true
+		2:
+			return count_built("smelter") > 0
+		3:
+			return masterwork_of("smelter") >= 1.0 or count_built("blast_furnace") > 0
+	return false
+
+
 func craft_recipes() -> Array[EquipmentData]:
 	var list: Array[EquipmentData] = []
 	for file_name in DirAccess.get_files_at("res://data/equipment/"):
 		var path: String = "res://data/equipment/" + file_name.trim_suffix(".remap")
 		if path.ends_with(".tres"):
 			var data: EquipmentData = load(path)
-			if data.source == "smithy" and data.tier <= stage:
+			if data.source == "smithy" and data.slot == EquipmentData.Slot.WEAPON and material_open(data.tier):  # 무기만 (갑옷 없음, C-056)
 				list.append(data)
 	list.sort_custom(func(a: EquipmentData, b: EquipmentData) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.id < b.id))
 	return list

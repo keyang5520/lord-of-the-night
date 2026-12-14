@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_ur37y"]
+
+[resource]
+script = ExtResource("1_ur37y")
+id = "silvermane_fur"
+display_name = "은갈기 털"
+slot = 2
+grade = 3
+option = "full_moon_atk_25"
+source = "boss"

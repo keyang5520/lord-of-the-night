@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_fbqn0"]
+
+[resource]
+script = ExtResource("1_fbqn0")
+id = "night_cloak"
+display_name = "밤 망토"
+slot = 2
+option = "max_hp_15"
+source = "chest"

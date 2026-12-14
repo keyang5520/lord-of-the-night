@@ -16,6 +16,20 @@ var night_index: int = 0
 var battle_index: int = 0
 ## 유닛 id → 레벨업으로 배운 스킬 id 목록 (고유 스킬은 UnitData에 있어서 여기 없음)
 var cards: Dictionary = {}
+## 동료 레벨업 방향 (C-056): 유닛 id → [0 · 1 …] (3 · 6 · 9레벨에 고른 방향 ① = 0 · ② = 1). 같은 방향 3번 = 완성 보너스
+var path_choices: Dictionary = {}
+## 동료 특기 (C-056, 5 · 10레벨 2장 중 1장): 유닛 id → ["hp", "atk" …]
+var perks: Dictionary = {}
+## 영주 카드 다듬기 (C-056, 다 배운 뒤): 스킬 id → {cd: 재사용 −15% 횟수, pow: 효과 +20% 횟수}
+var lord_refines: Dictionary = {}
+## 동료 방향 이름 (C-056 표, 임시): ① · ②
+const COMPANION_PATHS: Dictionary = {"blacksmith": ["수호 탱커", "반격 전사"], "hunter": ["표식 저격", "출혈 화살비"], "tax_officer": ["시간 버퍼", "금화 버퍼"],
+	"cook": ["처형자", "뒷줄 사냥꾼"], "wolf_child": ["연타 광전사", "늑대 무리"], "alchemist": ["치유사", "독 연금술사"]}
+## 특기 (C-056, 임시): id → [이름, 설명]
+const PERKS: Dictionary = {"hp": ["강인함", "최대 HP +15%"], "atk": ["날 선 손", "공격력 +15%"], "def": ["굳은살", "방어력 +3"],
+	"beat": ["재빠름", "박자 −0.2초"], "cd": ["손에 익음", "스킬 대기 −15%"]}
+## 완성 보너스 (같은 방향 3번, C-056 임시): ① 최대 HP +20% · ② 공격력 +20%
+const PATH_BONUS_TEXT: Array[String] = ["최대 HP +20%", "공격력 +20%"]
 ## 레벨업 스킬 (skill-cards.md 4장): 유닛 id → 스킬 고르기를 끝낸 레벨 (없으면 1)
 var skill_done: Dictionary = {}
 ## 지금 고르는 레벨업 스킬 {unit_id, level, ids: [2개]} (비면 없음, 저장됨)
@@ -327,11 +341,43 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 		_apply_gear(data)
 	var list: Array[SkillData] = []
 	for skill in battle_skills(base):
-		list.append(skill.upgraded_for(level))
+		list.append(_refined(base, skill.upgraded_for(level)))
 	data.skills = list
 	if base.is_lord:
 		data.max_hp += lord_bonus_hp
+	_apply_growth(data)
 	return data
+
+
+## 특기 · 완성 보너스 (C-056)
+func _apply_growth(data: UnitData) -> void:
+	for perk: String in perks.get(data.id, []):
+		match perk:
+			"hp":
+				data.max_hp = roundi(data.max_hp * 1.15)
+			"atk":
+				data.attack = roundi(data.attack * 1.15)
+			"def":
+				data.defense += 3
+			"beat":
+				data.beat = maxf(data.beat - 0.2, 0.8)
+	match path_complete(data.id):
+		0:
+			data.max_hp = roundi(data.max_hp * 1.2)
+		1:
+			data.attack = roundi(data.attack * 1.2)
+
+
+## 카드 다듬기 · 특기 「손에 익음」을 스킬에 (C-056): 재사용 −15%씩 · 효과(배율) +20%씩
+func _refined(base: UnitData, skill: SkillData) -> SkillData:
+	var r: Dictionary = lord_refines.get(skill.id, {}) if base.is_lord else {}
+	var cd_cut: int = int(r.get("cd", 0)) + (1 if Array(perks.get(base.id, [])).has("cd") else 0)
+	if cd_cut == 0 and int(r.get("pow", 0)) == 0:
+		return skill
+	var copy: SkillData = skill.duplicate()
+	copy.cooldown_sec = skill.cooldown_sec * pow(0.85, cd_cut)
+	copy.power = skill.power * pow(1.2, int(r.get("pow", 0)))
+	return copy
 
 
 ## 전투에 들고 가는 스킬 (레벨 강화 전): 동료 = 고유 + 배운 것, 영주 = 장착한 것 (skill-cards.md 6장)
@@ -763,12 +809,41 @@ func pull_companions_from_territory() -> void:
 # ── 장비 (equipment.md) ───────────────────────────────
 
 const SLOT_KEYS: Array[String] = ["weapon", "armor", "accessory"]
+## 장신구 효과 글 (C-056, equipment.csv option → 화면)
+const TRINKET_TEXT: Dictionary = {"holy_damage_cut_20": "교회 · 은 피해 −20%", "bleed_target_damage_10": "출혈 중인 적에게 피해 +10%", "loot_gold_10": "전투 금화 +10%",
+	"card_cd_10": "영주 카드 재사용 −10%", "loan_interest_2": "시간 대출 이자 없음 (핀치)", "bleed_minus_5s": "받는 출혈 −5초", "survive_once": "한 번은 HP 1로 버팀",
+	"fire_damage_cut_30": "화염 피해 −30%", "counter_damage_30": "반격 피해 +30%", "drain_plus_15": "영주 흡혈 +15%p", "basic_attack_bleed_50": "기본 공격 출혈 50%",
+	"battle_start_def_5_no_counter": "방어력 +5 · 반격 안 함", "kill_haste": "처치하면 다음 행동 0.5초 빨리", "silver_damage_cut_30": "은 피해 −30%",
+	"basic_boom_5": "기본 공격 5번마다 적 전체 화염 배율 0.5", "stun_immune": "기절 면역", "fallen_lord_heal_20": "끼운 동료가 쓰러지면 영주 HP 20%",
+	"full_moon_atk_25": "보름 밤 공격력 +25%", "max_hp_15": "최대 HP +15%", "def_3": "방어력 +3"}
 ## 무기군 (equipment.md 2장): 직업 → 무기군. 영주는 근접
 const WEAPON_GROUPS: Dictionary = {"warrior": "melee", "berserker": "melee", "assassin": "melee", "beast": "melee",
 	"archer": "ranged", "mage": "magic", "healer": "magic", "debuffer": "magic", "buffer": "magic"}
 const HEAVY_ARMOR_JOBS: Array[String] = ["warrior", "berserker"]
 ## 고급·희귀 제작 장비의 옵션 (equipment.md 4장 "정해진 값", 임시값): 무기 출혈 10%, 갑옷 HP +5%
 const GRADE_OPTIONS: Dictionary = {"weapon": "bleed_10", "armor": "hp_pct_5"}
+
+
+## 장신구 얻기 (C-056, 밤에서만): 같은 것을 또 얻으면 「+」. 결과 문장
+func add_trinket(id: String) -> String:
+	for g in gear:
+		if g.id == id:
+			g.plus = int(g.plus) + 1
+			return "장신구 「%s」 +%d" % [gear_data(g).display_name, int(g.plus)]
+	var made: Dictionary = add_gear(id)
+	return "장신구 「%s」를 얻었다 (해 질 녘에 끼움)" % gear_data(made).display_name
+
+
+## 장신구 하나 무작위 (source: chest 보물 · boss 보스). 없으면 ""
+func random_trinket(source: String = "") -> String:
+	var list: Array[String] = []
+	for file_name in DirAccess.get_files_at("res://data/equipment/"):
+		var path: String = "res://data/equipment/" + file_name.trim_suffix(".remap")
+		if path.ends_with(".tres"):
+			var data: EquipmentData = load(path)
+			if data.slot == EquipmentData.Slot.ACCESSORY and (source == "" or data.source == source):
+				list.append(data.id)
+	return list[rng.randi_range(0, list.size() - 1)] if not list.is_empty() else ""
 
 
 func add_gear(id: String, grade: int = BattleTypes.Grade.COMMON, label: String = "") -> Dictionary:
@@ -814,9 +889,10 @@ func equip_block_reason(unit_id: String, g: Dictionary) -> String:
 			var group: String = "melee" if unit.is_lord else WEAPON_GROUPS.get(job, "melee")
 			if data.group != group:
 				return "무기군이 다름"
+			if unit.is_lord and String(g.element) == "silver":
+				return "은 무기는 영주가 못 쥠"
 		EquipmentData.Slot.ARMOR:
-			if data.group == "heavy" and not (unit.is_lord or HEAVY_ARMOR_JOBS.has(job)):
-				return "무거운 갑옷은 영주·전사·버서커만"
+			return "갑옷 없음 (장비는 무기 1 + 장신구 1, C-056)"
 		EquipmentData.Slot.ACCESSORY:
 			if data.id == "tax_abacus" and job != "buffer":
 				return "버퍼 전용"
@@ -863,7 +939,7 @@ func _apply_gear(data: UnitData) -> void:
 			effects.append(SkillEffect.make(BattleTypes.Effect.BLEED, 0, 3, 0.1))
 			basic.effects = effects
 		data.basic_attack = basic
-	var armor: Dictionary = equipped_gear(data.id, "armor")
+	var armor: Dictionary = {}  # 갑옷 없음 (C-056): 옛 저장의 갑옷은 무시
 	if not armor.is_empty():
 		var a: EquipmentData = gear_data(armor)
 		data.max_hp += a.hp + 5 * armor.plus
@@ -872,21 +948,30 @@ func _apply_gear(data: UnitData) -> void:
 			data.max_hp = roundi(data.max_hp * 1.05)
 	var accessory: Dictionary = equipped_gear(data.id, "accessory")
 	if not accessory.is_empty():
-		data.gear_options = PackedStringArray([gear_data(accessory).option])
+		var option: String = gear_data(accessory).option
+		data.gear_options = PackedStringArray([option])
+		data.max_hp = roundi(data.max_hp * (1.0 + 0.05 * int(accessory.plus)))  # 장신구 「+」: 최대 HP +5%씩 (C-056 임시)
+		match option:  # 능력치 장신구 (C-056)
+			"max_hp_15":
+				data.max_hp = roundi(data.max_hp * 1.15)
+			"def_3":
+				data.defense += 3
+			"full_moon_atk_25":
+				if moon_phase(current_day()) == "full":
+					data.attack = roundi(data.attack * 1.25)
+			"basic_attack_bleed_50":
+				var b2: SkillData = data.basic_attack.duplicate()
+				var fx: Array[SkillEffect] = b2.effects.duplicate()
+				fx.append(SkillEffect.make(BattleTypes.Effect.BLEED, 0, 15, 0.5))
+				b2.effects = fx
+				data.basic_attack = b2
+			"battle_start_def_5_no_counter":
+				data.defense += 5
 
 
-## 강화 성공 확률: 표 + 실패 보정 + 대장간 효율 보너스
+## 강화 성공 확률 (C-056: +1~+3 실패 없음)
 func enhance_chance(g: Dictionary) -> float:
-	var rules: TerritoryRules = _territory_rules()
-	if g.plus >= rules.enhance_max:
-		return 0.0
-	var chance: float = rules.enhance_chance[g.plus] + g.fails * rules.enhance_fail_bonus
-	var eff: float = territory.smithy_efficiency() if territory != null else 0.0
-	if eff >= rules.smithy_bonus_eff[1]:
-		chance += rules.smithy_bonus_chance[1]
-	elif eff >= rules.smithy_bonus_eff[0]:
-		chance += rules.smithy_bonus_chance[0]
-	return minf(chance, 1.0)
+	return 0.0 if int(g.plus) >= _territory_rules().enhance_max else 1.0
 
 
 ## 강화 금화: +n마다 20, 드워프식 용광로 (설계도, C-054)가 있으면 −30%
@@ -1119,7 +1204,27 @@ func next_skill_pick() -> Dictionary:
 		var data: UnitData = team[unit_id]
 		var level: int = int(levels.get(unit_id, 1))
 		for lv in range(int(skill_done.get(unit_id, 1)) + 1, level + 1):
+			if not data.is_lord and plan.companion_perk_levels.has(lv):  # 특기 (C-056): 2장 중 1장
+				var options: Array = PERKS.keys().filter(func(k: String) -> bool: return not Array(perks.get(unit_id, [])).has(k))
+				_shuffle(options)
+				if options.size() >= 1:
+					skill_offer = {"unit_id": unit_id, "level": lv, "ids": options.slice(0, 2).map(func(k: String) -> String: return "perk:" + k)}
+					return skill_offer
+				skill_done[unit_id] = lv
+				continue
 			if not data.is_lord and not plan.companion_pick_levels.has(lv):
+				skill_done[unit_id] = lv
+				continue
+			if not data.is_lord and data.levelup_skills.size() >= 6:  # 방향 ① vs ② (C-056): 그 단계의 두 장
+				var tier: int = plan.companion_pick_levels.find(lv)
+				var pair: Array[String] = []
+				for path in 2:
+					var sid: String = data.levelup_skills[path * 3 + tier]
+					if not cards_of(unit_id).has(sid):
+						pair.append(sid)
+				if not pair.is_empty():
+					skill_offer = {"unit_id": unit_id, "level": lv, "ids": pair}
+					return skill_offer
 				skill_done[unit_id] = lv
 				continue
 			var candidates: Array[String] = []
@@ -1135,9 +1240,12 @@ func next_skill_pick() -> Dictionary:
 				learn(unit_id, candidates[0])
 				_auto_equip(unit_id, candidates[0])
 				skill_notes.append("%s Lv%d: 「%s」를 배웠다." % [data.display_name, lv, load_card(candidates[0]).display_name])
-			elif data.is_lord:  # 다 배웠으면 최대 HP
-				lord_bonus_hp += plan.lord_exhausted_hp
-				skill_notes.append("%s Lv%d: 더 배울 스킬이 없다 — 최대 HP +%d" % [data.display_name, lv, plan.lord_exhausted_hp])
+			elif data.is_lord:  # 다 배웠으면 카드 다듬기 (C-056): 아는 카드 하나 — 재사용 −15% 또는 효과 +20%
+				var known: Array[SkillData] = lord_known()
+				if not known.is_empty():
+					var card: SkillData = known[rng.randi_range(0, known.size() - 1)]
+					skill_offer = {"unit_id": unit_id, "level": lv, "ids": ["refine_cd:" + card.id, "refine_pow:" + card.id]}
+					return skill_offer
 	return {}
 
 
@@ -1146,11 +1254,55 @@ func choose_skill(skill_id: String, forget_id: String = "") -> bool:
 	if skill_offer.is_empty() or not Array(skill_offer.ids).has(skill_id):
 		return false
 	var unit_id: String = skill_offer.unit_id
+	if skill_id.begins_with("perk:"):  # 특기 (C-056)
+		var got: Array = perks.get(unit_id, [])
+		got.append(skill_id.trim_prefix("perk:"))
+		perks[unit_id] = got
+		_close_skill_pick()
+		return true
+	if skill_id.begins_with("refine_"):  # 영주 카드 다듬기 (C-056)
+		var card_id: String = skill_id.get_slice(":", 1)
+		var r: Dictionary = lord_refines.get(card_id, {"cd": 0, "pow": 0})
+		r["cd" if skill_id.begins_with("refine_cd") else "pow"] = int(r.get("cd" if skill_id.begins_with("refine_cd") else "pow", 0)) + 1
+		lord_refines[card_id] = r
+		_close_skill_pick()
+		return true
 	if not learn(unit_id, skill_id, forget_id):
 		return false
+	var data: UnitData = roster().get(unit_id)
+	if data != null and not data.is_lord and data.levelup_skills.has(skill_id):  # 방향 기록 (C-056)
+		var picks: Array = path_choices.get(unit_id, [])
+		picks.append(data.levelup_skills.find(skill_id) / 3)
+		path_choices[unit_id] = picks
 	_auto_equip(unit_id, skill_id)
 	_close_skill_pick()
 	return true
+
+
+## 완성 보너스 방향 (같은 방향 3번, C-056): 0 · 1, 없으면 -1
+func path_complete(unit_id: String) -> int:
+	var picks: Array = path_choices.get(unit_id, [])
+	for path in 2:
+		if picks.count(path) >= 3:
+			return path
+	return -1
+
+
+## 고를 거리 글 (보상 화면): 스킬 · 특기 · 카드 다듬기. {name, text, path}
+func pick_text(unit_id: String, id: String) -> Dictionary:
+	if id.begins_with("perk:"):
+		var perk: Array = PERKS.get(id.trim_prefix("perk:"), ["?", ""])
+		return {"name": "특기 「%s」" % perk[0], "text": perk[1], "path": ""}
+	if id.begins_with("refine_"):
+		var card: SkillData = load_card(id.get_slice(":", 1))
+		return {"name": "카드 다듬기 「%s」" % card.display_name, "text": "재사용 −15%" if id.begins_with("refine_cd") else "효과 +20%", "path": ""}
+	var skill: SkillData = load_card(id)
+	var data: UnitData = roster().get(unit_id)
+	var path: String = ""
+	if data != null and not data.is_lord and data.levelup_skills.has(id):
+		var names: Array = COMPANION_PATHS.get(unit_id, ["①", "②"])
+		path = "%s %s" % ["①" if data.levelup_skills.find(id) < 3 else "②", names[0 if data.levelup_skills.find(id) < 3 else 1]]
+	return {"name": skill.display_name, "text": skill.description, "path": path}
 
 
 ## 새 스킬을 버림 (지금 칸 그대로)
@@ -1525,6 +1677,10 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 					for i in range(before, territory.book.people.size()):
 						territory.book.people[i].race = "dwarf"
 					notes.append("드워프 %d명이 영지에 왔습니다. 「여긴 맥주가 없소?」" % int(sp.n))
+			"trinket":  # 장신구 (C-056): 보물 · 보스
+				var tid: String = random_trinket(String(sp.get("source", "")))
+				if tid != "":
+					notes.append(add_trinket(tid))
 			"artisan":  # 장인 (C-054): 지하 감옥에 「?」 손님
 				if territory != null:
 					notes.append(territory.castle.add_artisan_prisoner(String(sp.kind)))
@@ -1888,6 +2044,11 @@ func spoil_info(entry: String) -> Dictionary:
 		"refine":
 			info.name = "칙령 다듬기"
 			info.text = "장착한 칙령 하나를 「+」로 (효과 ×%s)" % str(plan.edict_plus_mult)
+		"trinket":  # 장신구 (C-056)
+			var tdata: EquipmentData = load("res://data/equipment/%s.tres" % id)
+			info.name = tdata.display_name
+			info.text = String(TRINKET_TEXT.get(tdata.option, tdata.option)) + " · 같은 것을 또 얻으면 「+」 (최대 HP +5%씩)"
+			info.plus = gear.any(func(g: Dictionary) -> bool: return g.id == id)
 		"blueprint":  # 설계도 (C-054)
 			var data: BuildingData = TerritoryLogic.building_data(id)
 			info.name = data.display_name if data != null else id
@@ -1943,6 +2104,8 @@ func pick_spoil(entry: String, target: String = "") -> bool:
 		"blueprint":
 			if territory == null or territory.grant_blueprint(rng, id) == "":
 				return false
+		"trinket":
+			add_trinket(id)
 		"visitor":
 			if territory == null:
 				return false
@@ -2164,6 +2327,9 @@ func _draw_spoils() -> PackedStringArray:
 					out.append("decree:" + String(decrees.pop_back()) if not decrees.is_empty() else "refine")
 			"visitor":
 				out.append(_random_visitor())
+			"trinket":  # 장신구 (C-056)
+				var tid: String = random_trinket()
+				out.append("trinket:" + tid if tid != "" else "refine")
 	return out
 
 
@@ -2375,7 +2541,7 @@ func to_dict() -> Dictionary:
 		"night_index": night_index,
 		"battle_index": battle_index,
 		"cards": cards.duplicate(true),
-		"skill_done": skill_done.duplicate(), "skill_offer": skill_offer.duplicate(true), "lord_loadout": lord_loadout.duplicate(), "lord_bonus_hp": lord_bonus_hp,
+		"skill_done": skill_done.duplicate(), "skill_offer": skill_offer.duplicate(true), "path_choices": path_choices.duplicate(true), "perks": perks.duplicate(true), "lord_refines": lord_refines.duplicate(true), "lord_loadout": lord_loadout.duplicate(), "lord_bonus_hp": lord_bonus_hp,
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
@@ -2494,6 +2660,12 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.skill_offer = {"unit_id": String(offer.unit_id), "level": int(offer.level), "ids": Array(offer.ids).map(func(x: Variant) -> String: return String(x))}
 	run.lord_loadout.assign(Array(d.get("lord_loadout", [])).map(func(x: Variant) -> String: return String(x)))
 	run.lord_bonus_hp = int(d.get("lord_bonus_hp", 0))
+	for unit_id: String in d.get("path_choices", {}):
+		run.path_choices[unit_id] = Array(d.path_choices[unit_id]).map(func(x: Variant) -> int: return int(x))
+	for unit_id: String in d.get("perks", {}):
+		run.perks[unit_id] = Array(d.perks[unit_id]).map(func(x: Variant) -> String: return String(x))
+	for card_id: String in d.get("lord_refines", {}):
+		run.lord_refines[card_id] = {"cd": int(d.lord_refines[card_id].get("cd", 0)), "pow": int(d.lord_refines[card_id].get("pow", 0))}
 	var saved_cards: Dictionary = d.get("cards", {})
 	for unit_id: String in saved_cards:
 		var list: Array = []

@@ -1882,6 +1882,8 @@ func _gear_view(unit_id: String) -> void:
 	var unit: UnitData = _run.roster()[unit_id]
 	_side_label("%s의 장비" % unit.display_name, 20)
 	for key in RunState.SLOT_KEYS:
+		if key == "armor":
+			continue  # 갑옷 없음 (C-056)
 		var current: Dictionary = _run.equipped_gear(unit_id, key)
 		_side_label("%s: %s" % [{"weapon": "무기", "armor": "갑옷", "accessory": "장신구"}[key], _run.gear_name(current) if not current.is_empty() else "없음"], 14)
 		if not current.is_empty():

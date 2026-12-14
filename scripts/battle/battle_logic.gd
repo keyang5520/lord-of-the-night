@@ -681,6 +681,8 @@ func get_reward_gold() -> int:
 	var total: int = 0
 	for unit in get_looted_enemies():
 		total += unit.data.reward_gold
+	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "loot_gold_10")):  # 도적의 장갑 (C-056)
+		total = roundi(total * 1.1)
 	return total
 
 
@@ -833,7 +835,7 @@ func get_skill_targets(actor: BattleUnit, skill: SkillData) -> Array[BattleUnit]
 
 ## 반격 패시브 (C-051 4-2): 볼크 · 가렛 · 루, 앞줄에 있을 때 늘 켜져 있다
 func has_counter(unit: BattleUnit) -> bool:
-	return rules.counter_jobs.has(unit.data.job) and unit.is_front() and unit.is_active()
+	return rules.counter_jobs.has(unit.data.job) and unit.is_front() and unit.is_active() and not _opt(unit, "battle_start_def_5_no_counter")
 
 
 # ── 영주 (C-051 3장) ──────────────────────────────────
@@ -1364,6 +1366,20 @@ func lord_auto_choice() -> SkillData:
 # ── 내부: 전투 시작 효과 ──────────────────────────────
 
 ## 칙령 「불사의 관」 (C-055): 밤에 한 번, 영주가 쓰러지면 HP N%로 일어남 (그 밤엔 RunState가 다시 안 넘김)
+## 장신구 효과가 있나 (C-056, UnitData.gear_options)
+func _opt(unit: BattleUnit, id: String) -> bool:
+	return unit != null and unit.data.gear_options.has(id)
+
+
+## 해골 반지: 한 번은 HP 1로 버팀 (C-056)
+func _skull_ring(unit: BattleUnit) -> void:
+	if unit.hp > 0 or not _opt(unit, "survive_once") or bool(unit.get_meta("survived", false)):
+		return
+	unit.hp = 1
+	unit.set_meta("survived", true)
+	message.emit("%s: 해골 반지가 부서지며 버텼다! (HP 1)" % unit.get_display_name())
+
+
 func _undying_coffin(unit: BattleUnit) -> void:
 	if unit.hp > 0 or not unit.data.is_lord or coffin_used or not edicts.has("undying_coffin"):
 		return
@@ -1411,6 +1427,10 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		attack *= 1.0 + rules.torch_attack * mini(int(defense.torch), rules.torch_max)
 	if attacker.data.is_lord and ambush and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 기습 전투
 		attack *= 1.0 + float(edicts.shadow_back) / 100.0
+	if _opt(attacker, "bleed_target_damage_10") and victim.has_status(BattleTypes.Status.BLEED):  # 늑대 이빨 목걸이 (C-056)
+		attack *= 1.1
+	if is_counter and _opt(attacker, "counter_damage_30"):  # 금니
+		attack *= 1.3
 	# ① 기본 피해 (battle.md 2장)
 	var raw: float = attack * skill.power
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
@@ -1448,6 +1468,13 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if silver_guard_pct > 0 and victim.team == BattleUnit.Team.PLAYER and attacker.data.faction == "church":
 		raw *= 1.0 - silver_guard_pct / 100.0
 		notes.append("은 해독약 -%d%%" % silver_guard_pct)
+	if _opt(victim, "holy_damage_cut_20") and (attacker.data.faction == "church" or element == BattleTypes.Element.SILVER):  # 낡은 묵주 (C-056)
+		raw *= 0.8
+	if _opt(victim, "silver_damage_cut_30") and element == BattleTypes.Element.SILVER:  # 깨진 성수병
+		raw *= 0.7
+		notes.append("깨진 성수병")
+	if _opt(victim, "fire_damage_cut_30") and element == BattleTypes.Element.FIRE:  # 화약 냄새 스카프
+		raw *= 0.7
 	if victim.has_status(BattleTypes.Status.VULNERABLE):
 		var vulnerable: int = victim.status_value(BattleTypes.Status.VULNERABLE)
 		raw *= 1.0 + vulnerable / 100.0
@@ -1455,6 +1482,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
 	_undying_coffin(victim)
+	_skull_ring(victim)
 	if victim.team == BattleUnit.Team.PLAYER:
 		if covered:
 			_stat(victim, "cover", damage)
@@ -1488,6 +1516,18 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		return
 
 	_apply_on_hit_status(skill, victim)
+	if skill.is_basic_attack and not is_counter and _opt(attacker, "basic_boom_5"):  # 화약 주머니 (C-056): 기본 공격 5번마다 폭발
+		var n: int = int(attacker.get_meta("booms", 0)) + 1
+		attacker.set_meta("booms", n % 5)
+		if n >= 5:
+			message.emit("%s의 화약 주머니가 터진다!" % attacker.get_display_name())
+			for foe in foes_of(attacker):
+				if foe.is_active():
+					foe.take_damage(maxi(roundi(attacker.data.attack * 0.5 * (rules.weakness_multiplier if foe.data.weaknesses.has(BattleTypes.Element.FIRE) else 1.0)), 1))
+					if not foe.is_active():
+						_knock_out(foe)
+			if not victim.is_active():
+				return
 
 	# 반격 패시브 (C-051 4-2): 맞으면 그 적에게 바로 기본 공격 1번, 그 뒤 4초는 다시 반격 안 함. 기절 중엔 안 함
 	if not is_counter and victim.team != attacker.team and victim.counter_cd <= 0.0 \
@@ -1554,6 +1594,8 @@ func _add_status(unit: BattleUnit, status: BattleTypes.Status, e: SkillEffect) -
 		message.emit("%s: %s 면역" % [unit.get_display_name(), BattleTypes.STATUS_NAMES[status]])
 		return
 	var seconds: float = e.seconds if e.seconds > 0.0 else DEFAULT_SECONDS.get(status, 5.0)
+	if status == BattleTypes.Status.BLEED and _opt(unit, "bleed_minus_5s"):  # 사제의 성수병 (C-056)
+		seconds = maxf(seconds - 5.0, 1.0)
 	if status == BattleTypes.Status.STUN and unit.data.is_boss:
 		# 보스는 기절 대신 다음 행동 +2초, 예고 중이면 예고 바 +2초 (끊기지 않음)
 		if unit.is_casting():
@@ -1640,7 +1682,7 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 				message.emit("영주 카드 재사용 %s" % ("모두 0!" if e.param == "all" else "−%d초" % e.value))
 		BattleTypes.Effect.REST:
 			# 시간 대출의 이자: N초 동안 행동 안 함 (세무관의 주판이면 2초)
-			var rest: int = 2 if target.data.gear_options.has("loan_interest_2") else e.value
+			var rest: int = 0 if target.data.gear_options.has("loan_interest_2") else e.value  # 세무관의 주판: 이자 없음 (C-056)
 			target.beat_timer = maxf(target.beat_timer, 0.0) + rest
 			message.emit("%s: %d초 동안 쉰다 (이자)" % [target.get_display_name(), rest])
 		BattleTypes.Effect.DELAY:
@@ -1697,6 +1739,8 @@ func _passive_effects(unit: BattleUnit, kind_of: BattleTypes.Effect, target: Bat
 
 
 func is_immune(unit: BattleUnit, status: BattleTypes.Status) -> bool:
+	if status == BattleTypes.Status.STUN and _opt(unit, "stun_immune"):  # 드워프 귀마개 (C-056)
+		return true
 	for e in _passive_effects(unit, BattleTypes.Effect.IMMUNE):
 		if BattleTypes.STATUS_IDS.get(e.param, -1) == status:
 			return true
@@ -1782,6 +1826,8 @@ func _pay_cost(actor: BattleUnit, skill: SkillData) -> void:
 func _on_kill(attacker: BattleUnit, skill: SkillData) -> void:
 	if not attacker.is_active():
 		return
+	if _opt(attacker, "kill_haste"):  # 늑대 송곳니 목걸이 (C-056): 다음 행동 0.5초 빨리
+		attacker.beat_timer = maxf(attacker.beat_timer - 0.5, 0.0)
 	if attacker.team == BattleUnit.Team.PLAYER:
 		_stat(attacker, "kill", 1)
 	if attacker.data.is_lord:  # 칙령 피 태그 4장: 처치 회복 ×2 (C-055)
@@ -1801,6 +1847,10 @@ func _heal_note(unit: BattleUnit, amount: int, reason: String) -> void:
 
 func _knock_out(unit: BattleUnit) -> void:
 	unit.leave_field()
+	if unit.team == BattleUnit.Team.PLAYER and _opt(unit, "fallen_lord_heal_20"):  # 피 묻은 리본 (C-056)
+		var lord: BattleUnit = get_lord()
+		if lord != null and lord.is_active():
+			_heal_note(lord, roundi(lord.data.max_hp * 0.2), "피 묻은 리본")
 	if focus_target == unit:
 		focus_target = null
 	if unit.team == BattleUnit.Team.ENEMY:

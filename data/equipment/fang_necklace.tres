@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/equipment_data.gd" id="1_jernh"]
+
+[resource]
+script = ExtResource("1_jernh")
+id = "fang_necklace"
+display_name = "늑대 송곳니 목걸이"
+slot = 2
+grade = 2
+option = "kill_haste"
+source = "chest"

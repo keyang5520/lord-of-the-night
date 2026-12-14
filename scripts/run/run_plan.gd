@@ -38,6 +38,8 @@ extends Resource
 @export var companion_extra_slot_level: int = 8
 ## 동료가 스킬을 고르는 레벨 (영주는 매 레벨)
 @export var companion_pick_levels: PackedInt32Array = [3, 6, 9]
+## 동료 특기 고르는 레벨 (C-056): 5 · 10
+@export var companion_perk_levels: PackedInt32Array = [5, 10]
 ## 후보 중 보여 주는 수
 @export var skill_offer_size: int = 2
 ## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP
@@ -68,7 +70,7 @@ extends Resource
 @export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}
 ## 찾아온 사람이 장인일 확률 (C-054)
 @export var visitor_artisan_chance: float = 0.2
-@export var spoils_ready: PackedStringArray = PackedStringArray(["edict", "decree", "refine", "blueprint", "visitor"])
+@export var spoils_ready: PackedStringArray = PackedStringArray(["edict", "decree", "refine", "blueprint", "visitor", "trinket"])
 ## 포고 (한 번 쓰는 즉시 효과, 서랍 차지): id → {name, text, mood · wood · stone · plank · brick · suspicion · night_minutes}
 @export var decrees: Dictionary = {
 	"festival": {"name": "축제 선포", "text": "영지민 기분 +15", "mood": 15},
