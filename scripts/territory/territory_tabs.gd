@@ -17,7 +17,7 @@ const CHIPS: Array[Array] = [
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
-	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],
+	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
 	["defense", "방어", ["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],
 	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall"]],
 	["monument", "기념물", ["lord_statue"]],

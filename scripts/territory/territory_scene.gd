@@ -4456,6 +4456,10 @@ class GridView extends Control:
 						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
 					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha))  # 예비 현장은 더 흐리게 (C-081)
 					var rect: Rect2 = it.rect
+					if b.id == "fountain" and it.tex == null:  # 분수대 (C-084, 도형): 회색 돌 네모 + 가운데 파란 물 (솟는 물은 사람 층 _draw_props)
+						draw_rect(rect, Color(0.5, 0.5, 0.52, alpha))
+						draw_rect(rect.grow(-rect.size.x * 0.12), Color(0.62, 0.62, 0.64, alpha))
+						draw_circle(rect.get_center(), rect.size.x * 0.28, Color(0.25, 0.5, 0.9, alpha))
 					if b.days_left > 0 and not t.is_pending_site(b):  # 짓는 중: 비계 줄 (예비 현장은 점선만, C-081)
 						for k in 3:
 							var x: float = rect.position.x + rect.size.x * (0.2 + 0.3 * k)
@@ -5413,8 +5417,18 @@ class PeopleLayer extends Control:
 		draw_rect(Rect2(top - Vector2(-w * 0.05, w * 0.5), Vector2(w * 0.85, w)), Color(0.95, 0.9, 0.75))
 
 	## 지도 위 꾸밈 (C-059: 텃밭 싹은 없앰). 남겨 둔 자리
-	func _draw_props(_t: TerritoryLogic, _grid: GridView, _cs: float) -> void:
-		pass
+	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		for b in t.buildings:
+			if b.id != "fountain" or b.days_left != 0 or t.is_pending_site(b):
+				continue
+			# 분수대 (C-084): 가운데 물이 천천히 커졌다 작아지고, 물방울이 솟음
+			var c: Vector2 = grid.cell_to_screen(t.center_of(b))
+			var pulse: float = 0.5 + 0.5 * sin(_time * 2.0 + float(b.uid))
+			draw_circle(c, cs * (0.35 + 0.15 * pulse), Color(0.45, 0.7, 1.0, 0.35))
+			for k in 4:
+				var ph: float = fmod(_time * 0.9 + k * 0.25, 1.0)
+				var side: float = (float(k % 2) * 2.0 - 1.0) * cs * 0.18 * ph
+				draw_circle(c + Vector2(side, -cs * 0.9 * sin(ph * PI)), maxf(cs * 0.06, 1.5), Color(0.7, 0.85, 1.0, 0.9 * (1.0 - ph)))
 
 
 	func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:

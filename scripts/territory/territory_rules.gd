@@ -405,7 +405,7 @@ extends Resource
 ## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
 @export var auto_jobs: bool = false
 @export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed"])
+	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed", "fountain"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
 ## 감찰 체크리스트 (day-play.md 12-1): 영지민 20명↑ · 집 있는 영지민 50%↑ · 의심 50↓ · 피로 평균 50 미만 · 포만감 평균 50↑ (+ 가공 시작: 판자 · 벽돌, C-021)

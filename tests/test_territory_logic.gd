@@ -238,7 +238,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 33, "1단계에 지을 수 있는 건물 33종 (+ C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 34, "1단계에 지을 수 있는 건물 34종 (+ C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -3552,6 +3552,15 @@ func _test_welfare() -> void:
 	_put_building(t, "flowerbed", Vector2i(5, 1))
 	var decor: Array = t.book.mood_reasons(p).filter(func(r: Dictionary) -> bool: return String(r.text).contains("조각상이 보임"))
 	_check(decor.size() == 1 and int(decor[0].value) == 6 and t.book.mood(p) == base + 6, "장식은 겹치면 더하되 최대 +6 (1 + 3 + 3 + 2 → 6)")
+	# 분수대 (C-084): 효과 없는 장식 — 기분 · 공포 · 의심 그대로
+	var fd: BuildingData = TerritoryLogic.building_data("fountain")
+	_check(fd != null and fd.category == "decor" and fd.size == Vector2i(2, 2) and fd.cost_stone == 8 and fd.cost_brick == 4 and fd.unlock_stage == 1 and (TerritoryTabs.CHIPS[5][2] as Array).has("fountain"), "분수대: 장식 칩 · 2×2 · 돌 8 · 벽돌 4 · 1단계")
+	var mood_before: int = t.book.mood(p)
+	var fear_before: int = t.fear
+	var sus_before: int = t.suspicion
+	var fountain: Dictionary = _put_building(t, "fountain", Vector2i(5, 3))
+	t.secret.on_built(fountain, [] as Array[String])
+	_check(t.book.mood(p) == mood_before and t.fear == fear_before and t.suspicion == sus_before, "분수대는 기분 · 공포 · 의심을 안 바꿈")
 	t.secret.add(30)
 	var sus: int = t.suspicion
 	var statue: Dictionary = _put_building(t, "lord_statue", Vector2i(14, 14))
