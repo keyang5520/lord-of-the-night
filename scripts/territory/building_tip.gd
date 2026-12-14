@@ -88,6 +88,8 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 
 ## 지금 상태 한 줄: 공사 (건축공을 기다림) · 효율 · 칸 · 배치 동료 · 창고 상한 · 멈춘 이유 · 피 부족
 static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> String:
+	if t.is_blueprint(b):  # 예비 현장 (C-081)
+		return "지금: 예비 현장 · %s · %d번째" % [t.blueprint_text(b), t.blueprint_rank(b)]
 	if t.waiting_carpenter(b):
 		return "지금: 공사 현장 · 건축공을 기다림"
 	if b.days_left > 0:

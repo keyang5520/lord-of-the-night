@@ -463,6 +463,9 @@ func _check_firsts() -> void:
 	var builders: int = _t.book.builders().size()
 	if not sites.is_empty() and builders == 0 and not shop.is_empty():
 		_first("first_carpenter", ring_seat(int(shop.uid), "SeatSlot"))
+	for b in _t.blueprints():  # 처음 예비 현장 (C-081, 임시 대사)
+		_first("first_blueprint", ring_building(int(b.uid)))
+		break
 	if builders > 0 and sites.any(func(b: Dictionary) -> bool: return _t.waiting_carpenter(b)) and not shop.is_empty():
 		_first("first_build_wait", ring_building(int(shop.uid)))
 	for b in _t.buildings:

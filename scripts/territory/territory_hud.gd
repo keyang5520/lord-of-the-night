@@ -414,7 +414,7 @@ func _refresh_resources() -> void:
 	(blood.sub as ProgressBar).value = _t.blood
 	blood.panel.tooltip_text = "피 %d / %d" % [_t.blood, cap]  # 툴팁은 「있는 것 / 넣을 수 있는 것」만 (2026-12-08), 자세한 건 누르면
 	_cells.gold.value.text = str(_t.gold)
-	_cells.gold.panel.tooltip_text = "금화 %d" % _t.gold
+	_cells.gold.panel.tooltip_text = "금화 %d" % _t.gold + _t.logistics.bound_line("gold")
 	var lg: Logistics = _t.logistics
 	for group: String in ["wood", "stone", "metal"]:  # 묶음 합계 (C-079), 안이 하나라도 가득이면 주황, 다 숨김이면 흐림
 		var cell: Dictionary = _cells[group]
@@ -426,6 +426,11 @@ func _refresh_resources() -> void:
 		for res: String in lg.group_rows(group):
 			parts.append("%s %d" % [TerritoryLogic.resource_name(res), lg.stock(res)])
 		cell.panel.tooltip_text = "%s %d%s — 누르면 펼침" % [Logistics.GROUP_NAMES[group], lg.group_total(group), " (%s)" % " · ".join(parts) if not parts.is_empty() else " (아직 없음)"]
+		var tied: int = 0
+		for res: String in lg.group_items(group):
+			tied += _t.bound_total(res)
+		if tied > 0:  # 예비 현장에 묶인 양 (C-081)
+			cell.panel.tooltip_text += "\n현장에 묶임 %d" % tied
 	var edible: int = _t.edible()
 	_cells.food.value.text = str(edible)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
@@ -1124,7 +1129,8 @@ func _refresh_status() -> void:
 		button.tooltip_text = {"idle": "건물 칸에 앉지 않은 영지민 (반경에 할 일이 떨어진 채집 칸 포함) → 누르면 빈 칸이 있는 건물로 차례로",
 			"no_builder": "짓는 사람이 없음 (건축공 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 건축소를 짓거나 칸을 비우기",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
-			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 안 온 현장 (건축공이 창고에서 날라 옴) → 누르면 차례로"}.get(w.id, "")
+			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 모였는데 건축공을 기다리는 현장 → 누르면 차례로",
+			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (들어오는 대로 놓은 순서대로 묶임) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene._on_warning.bind(w))
 		line.add_child(button)
 		_status_box.add_child(line)

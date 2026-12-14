@@ -700,6 +700,7 @@ func _run() -> void:
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
 	await _test_craft_ui(scene)
+	await _test_blueprint_ui(scene)
 	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#await _test_witch_hut(scene)
@@ -1349,4 +1350,63 @@ func _test_craft_ui(scene: Control) -> void:
 	t.buildings.erase(saw)
 	lg.dirty = true
 	scene._selected_uid = 0
+	scene._refresh()
+
+
+## C-081: 나무가 모자라도 오두막을 놓음 → 예비 현장 (그림자 초록 · 안내 「예비 현장」 · 현장 창 모인 / 필요 · 먼저 ▲) · 일 현황 「재료 기다림」
+func _test_blueprint_ui(scene: Control) -> void:
+	print("[C-081 예비 현장 화면]")
+	var t: TerritoryLogic = scene._t
+	var grid = scene._grid
+	scene._set_mode(scene.Mode.SELECT)
+	scene._tabs.toggle("")
+	var spot := Vector2i(-1, -1)
+	var c: Vector2 = t.castle_center()
+	for r in range(3, 20):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var p := Vector2i(int(c.x) + dx, int(c.y) + dy)
+				if spot.x < 0 and t.place_block_reason("house", p) == "":
+					spot = p
+	_check(spot.x >= 0, "오두막 놓을 빈 땅 찾음 %s" % spot)
+	if spot.x < 0:
+		return
+	var keep: Dictionary = {"wood": t.wood, "stone": t.stone}
+	t.wood = 0
+	t.stone = 0
+	grid.focus_cell(Vector2(spot) + Vector2(1, 1))
+	scene._start_build("house")
+	await process_frame
+	_check(t.place_block_reason("house", spot) == "", "나무 0이어도 그림자 초록 (놓을 수 있음)")
+	var count: int = t.buildings.size()
+	await _click(grid.global_position + grid.cell_to_screen(Vector2(spot) + Vector2(0.5, 0.5)))
+	_check(t.buildings.size() == count + 1 and t.is_blueprint(t.buildings[-1]), "땅 클릭 → 예비 현장")
+	if t.buildings.size() == count:
+		t.wood = keep.wood
+		t.stone = keep.stone
+		return
+	var b: Dictionary = t.buildings[-1]
+	_check(scene._prompt.text.contains("예비 현장") and scene._prompt.text.contains("나무 0 / 6"), "안내: 예비 현장 (나무 0 / 6) (%s)" % scene._prompt.text)
+	_check(t.work_status().any(func(w: Dictionary) -> bool: return w.id == "blueprint" and int(w.count) >= 1), "일 현황 「재료 기다림」")
+	scene._set_mode(scene.Mode.SELECT)
+	scene._selected_uid = int(b.uid)
+	scene._side_view = ""
+	scene._refresh()
+	await process_frame
+	var cost_box: Node = scene._side.find_child("BlueprintCost", true, false)
+	var wood_line: Label = scene._side.find_child("Need_wood", true, false)
+	_check(cost_box != null and wood_line != null and wood_line.text == "나무 0 / 6", "현장 창: 비용 줄 「나무 0 / 6」")
+	_check(scene._side.find_child("BlueprintFirst", true, false) != null, "현장 창: 「먼저 ▲」")
+	t.logistics.add("wood", 2)
+	scene._refresh()
+	await process_frame
+	wood_line = scene._side.find_child("Need_wood", true, false)
+	_check(wood_line != null and wood_line.text == "나무 2 / 6" and t.wood == 0, "나무 2가 들어오면 현장에 묶임 (자원 바 나무는 그대로 0)")
+	var tied: int = t.bound_total("wood") + t.bound_total("plank")
+	_check(String(scene._hud._cells.wood.panel.tooltip_text).ends_with("\n현장에 묶임 %d" % tied) and tied >= 2, "나무류 툴팁 「현장에 묶임 %d」 (나무 · 판자 합)" % tied)
+	t.demolish(int(b.uid))
+	_check(t.wood == 2, "예비 현장 철거 → 묶인 나무 2 돌려받음")
+	scene._selected_uid = 0
+	t.wood = keep.wood
+	t.stone = keep.stone
 	scene._refresh()

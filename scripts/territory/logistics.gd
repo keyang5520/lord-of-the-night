@@ -111,16 +111,20 @@ func _put(res: String, n: int) -> void:
 func add(res: String, n: int) -> void:
 	if n <= 0:
 		return
+	n = _terr().feed_blueprints(res, n)  # 예비 현장이 먼저 가져감, 남은 것만 창고 · 넘침 계산 (C-081)
+	if n <= 0:
+		return
 	_put(res, n)
 	if STORED.has(res) and stock(res) > capacity(res):
 		incoming[res] = int(incoming.get(res, 0)) + n
 
 
-## 생산 (건물 작업): 상한까지만 들어감. 들어간 수
+## 생산 (건물 작업): 예비 현장이 먼저 가져가고 (C-081), 남은 것은 상한까지만 들어감. 들어간 수 (현장 몫 포함)
 func produce(res: String, n: int) -> int:
-	var put: int = mini(n, room(res))
+	var rest: int = _terr().feed_blueprints(res, n) if n > 0 else n
+	var put: int = mini(rest, room(res))
 	_put(res, put)
-	return put
+	return n - rest + put
 
 
 ## 바로 빠짐 (비용 · 사건 · 테스트)
@@ -204,7 +208,13 @@ func group_empty(group: String) -> bool:
 func row_tip(res: String) -> String:
 	var cap: int = capacity(res)
 	return "%s %d%s · 오늘 +%d · −%d" % [TerritoryLogic.resource_name(res), stock(res), " / %d" % cap if cap >= 0 else "",
-		int(today_in.get(res, 0)), int(today_out.get(res, 0))]
+		int(today_in.get(res, 0)), int(today_out.get(res, 0))] + bound_line(res)
+
+
+## 예비 현장에 묶인 양 한 줄 (C-081): 「\n현장에 묶임 3」, 없으면 ""
+func bound_line(res: String) -> String:
+	var n: int = _terr().bound_total(res)
+	return "\n현장에 묶임 %d" % n if n > 0 else ""
 
 
 ## 이 자원을 만드는 다 지은 건물 uid (줄을 누르면 카메라가 차례로, C-079). 식당 요리 "dishes" = 식당 · 빵 "bread" = 빵집

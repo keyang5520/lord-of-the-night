@@ -62,6 +62,7 @@ func _init() -> void:
 	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
 	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
 	_run("C-079: 자원 바 묶음 칸 · 숨김 · 오늘 + / −", _test_resource_bar_groups)
+	_run("C-081: 예비 현장 (모자라도 놓고 들어오는 대로 묶임)", _test_blueprint)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-010: 256×256 한 장 · 구역 · 옛 저장", _test_big_map)
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
@@ -3758,3 +3759,65 @@ func _test_resource_bar_groups() -> void:
 	lg.start_day()
 	_check(lg.row_tip("wood").ends_with("오늘 +0 · −0"), "06:00이면 오늘 + / − 다시 0")
 	_check(lg.producers("wood") == [] or lg.producers("wood").all(func(uid: int) -> bool: return t.by_uid(uid).id == "lumber_yard"), "나무를 만드는 건물 = 벌목장")
+
+
+## C-081: 재료가 모자라도 놓음 → 예비 현장. 들어오는 자원이 놓은 순서대로 묶임 (필요 없는 자원은 다음 현장), 다 모이면 건축공.
+## 먼저 ▲ · 철거 = 묶인 것 전부 · 가공 건물은 창고 자원 그대로 · 금화도 · 저장
+func _test_blueprint() -> void:
+	var t := _flat()
+	t.food = 999
+	t.rules.migrate_per_day = 0
+	t.book.set_job(t.book.people[0], "build")
+	var cost: Dictionary = t.build_cost("house")
+	_check(int(cost.get("wood", 0)) == 6 and int(cost.get("stone", 0)) == 2, "오두막 = 나무 6 · 돌 2 (%s)" % [cost])
+	t.wood = 0
+	t.stone = 0
+	t.gold = 0
+	_check(t.place_block_reason("house", Vector2i(0, 0)) == "", "나무 0이어도 놓을 수 있음")
+	_check(t.place("house", Vector2i(0, 0)), "놓음")
+	var a: Dictionary = t.buildings[-1]
+	_check(t.is_blueprint(a) and a.need == {"wood": 6, "stone": 2}, "예비 현장: 나무 6 · 돌 2 모자람 (%s)" % [a.get("need")])
+	_check(t.build_queue().is_empty() and not t.waiting_carpenter(a), "건축공은 예비 현장을 건너뜀")
+	t.work_until(t.minute + 30)
+	_check(float(a.get("work_min", 0.0)) == 0.0, "30분 지나도 안 지어짐")
+	# 둘째: 돌 · 금화만 필요하게 꾸밈 / 셋째: 오두막 그대로
+	t.place("house", Vector2i(3, 0))
+	var b: Dictionary = t.buildings[-1]
+	b.cost = {"stone": 4, "gold": 3}
+	b.need = {"stone": 4, "gold": 3}
+	t.place("house", Vector2i(6, 0))
+	var c: Dictionary = t.buildings[-1]
+	_check(t.blueprints().size() == 3 and t.blueprint_rank(c) == 3, "예비 현장 3개, 셋째 = 3번째")
+	t.logistics.add("wood", 1)
+	_check(t.wood == 0 and int(t.bound(a).get("wood", 0)) == 1 and t.bound_total("wood") == 1, "들어온 나무 1 → 첫 현장에 묶임 (창고 0)")
+	_check(t.blueprint_text(a) == "나무 1 / 6 · 돌 0 / 2", "머리 글자 (%s)" % t.blueprint_text(a))
+	t.logistics.add("stone", 10)
+	_check(not a.need.has("stone") and not b.need.has("stone") and not c.need.has("stone") and t.stone == 2, "돌 10 → 첫째 2 · 둘째 4 · 셋째 2, 남은 2만 창고 (%d)" % t.stone)
+	t.gold += 1
+	_check(t.gold == 0 and int(t.bound(b).get("gold", 0)) == 1, "금화도 들어오는 대로 묶임 (첫째는 금화가 필요 없어 둘째로)")
+	t.blueprint_first(int(c.uid))
+	_check(t.blueprint_rank(c) == 1, "먼저 ▲ → 1번째")
+	t.logistics.add("wood", 1)
+	_check(int(t.bound(c).get("wood", 0)) == 1 and int(t.bound(a).get("wood", 0)) == 1, "먼저 ▲ 한 현장부터 참")
+	# 철거 = 묶인 것 전부 (돌려받은 것은 남은 예비 현장이 먼저 가져감)
+	var stone_before: int = t.stone
+	t.demolish(int(c.uid))
+	_check(int(t.bound(a).get("wood", 0)) == 2 and t.stone == stone_before + 2, "예비 현장 철거 → 나무 1은 첫째로, 돌 2는 창고로")
+	# 이미 창고에 있는 자원은 안 가져감 (가공 건물 · 요리가 씀)
+	t.logistics.stock_of["wood"] = 5
+	_check(int(t.bound(a).get("wood", 0)) == 2 and t.wood == 5, "창고 나무는 현장이 안 가져감")
+	t.logistics.stock_of.erase("wood")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var u: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, saved)
+	var ua: Dictionary = u.by_uid(int(a.uid))
+	_check(u.is_blueprint(ua) and ua.need == a.need and int(ua.order) == int(a.order), "저장 · 불러오기: 모자란 것 · 순서 (%s)" % [ua.get("need")])
+	t.logistics.add("wood", 999)
+	t.gold += 999
+	_check(t.blueprints().is_empty() and t.build_queue().size() == 2, "다 모이면 보통 현장 2곳")
+	for i in 600:
+		t.work_until(t.minute + 1)
+		if t.under_construction() == 0:
+			break
+	_check(t.under_construction() == 0, "건축공이 현장을 다 지음")
+	t.place("house", Vector2i(12, 0))
+	_check(not t.is_blueprint(t.buildings[-1]), "비용이 다 있으면 바로 보통 현장")

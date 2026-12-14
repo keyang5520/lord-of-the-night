@@ -740,9 +740,14 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_t.place(_build_id, cell)
 			var data: BuildingData = TerritoryLogic.building_data(_build_id)
 			var placed: Dictionary = _t.buildings[-1]
-			_prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
-				data.display_name, _t.build_minutes_left(placed)]
-			_log("%s 주문" % data.display_name)
+			if _t.is_blueprint(placed):  # 예비 현장 (C-081)
+				_prompt.text = "%s 예비 현장 (%s) — 재료가 들어오는 대로 묶이고, 다 모이면 건축공이 와서 지어요. (오른쪽 클릭: 그만 짓기)" % [
+					data.display_name, _t.blueprint_text(placed)]
+				_log("%s 예비 현장 (%s)" % [data.display_name, _t.blueprint_text(placed)])
+			else:
+				_prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
+					data.display_name, _t.build_minutes_left(placed)]
+				_log("%s 주문" % data.display_name)
 			_after_instant()
 		Mode.ROAD:  # 그냥 클릭 = 한 칸
 			_finish_road(cell, cell)
@@ -1714,7 +1719,9 @@ func _refresh_side() -> void:
 		if data.purpose != "":  # 용도 한 줄 (C-061)
 			_side_label(data.purpose, 12)
 			_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
-		if _t.waiting_carpenter(b):
+		if _t.is_blueprint(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 먼저 ▲
+			_blueprint_section(b)
+		elif _t.waiting_carpenter(b):
 			_side_label("%s: 건축공을 기다림 (주문 순서대로, 건축소 칸을 채우면 더 빨리)" % ("올리는 중" if b.get("upgrading", false) else "짓는 중"), 13)
 		elif b.days_left > 0 or b.get("upgrading", false):
 			_side_label("%s: %d분 남음 (건축 ★1 건축공 기준)" % ["올리는 중" if b.get("upgrading", false) else "짓는 중", _t.build_minutes_left(b)], 13)
@@ -1773,7 +1780,7 @@ func _refresh_side() -> void:
 		var remove := Button.new()
 		remove.name = "DemolishButton"
 		remove.text = "철거"
-		remove.tooltip_text = "덜 지은 현장은 낸 비용 전부, 다 지은 건물은 50%를 바로 돌려받음"
+		remove.tooltip_text = "예비 현장은 묶인 것 전부 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
 		remove.disabled = _day_done
 		remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		remove.pressed.connect(func() -> void: _ask_demolish(b))  # 확인 창 (C-071)
@@ -3286,6 +3293,34 @@ func _action_button(text: String, disabled: bool, on_press: Callable) -> Button:
 	return button
 
 
+## 예비 현장 창 (C-081): 「예비 현장 · 3번째」 · 비용 줄마다 모인 / 필요 (모자란 줄은 빨강) · 「먼저 ▲」
+func _blueprint_section(b: Dictionary) -> void:
+	var rank: int = _t.blueprint_rank(b)
+	_side_label("예비 현장 · %d번째 — 재료가 들어오는 대로 놓은 순서대로 묶이고, 다 모이면 건축공이 와서 지어요" % rank, 13)
+	var got: Dictionary = _t.bound(b)
+	var need: Dictionary = b.get("need", {})
+	var box := VBoxContainer.new()
+	box.name = "BlueprintCost"
+	box.add_theme_constant_override("separation", 0)
+	for key: String in b.get("cost", {}):
+		var label := Label.new()
+		label.name = "Need_" + key
+		label.text = "%s %d / %d" % [TerritoryLogic.resource_name(key), int(got.get(key, 0)), int(b.cost[key])]
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if need.has(key) else Color(0.6, 0.9, 0.6))
+		box.add_child(label)
+	_side.add_child(box)
+	var first := Button.new()
+	first.name = "BlueprintFirst"
+	first.text = "먼저 ▲"
+	first.tooltip_text = "이 현장이 들어오는 재료를 가장 먼저 받음"
+	first.disabled = rank <= 1
+	first.pressed.connect(func() -> void:
+		_t.blueprint_first(int(b.uid))
+		_refresh())
+	_side.add_child(first)
+
+
 func _side_label(text: String, font_size: int) -> void:
 	var label := Label.new()
 	label.text = text
@@ -4002,6 +4037,38 @@ class GridView extends Control:
 	func cell_center(cell: Vector2) -> Vector2:
 		return cell_to_screen(cell + Vector2(0.5, 0.5))
 
+	## 짓기 그림자 아래 비용 줄 (C-081): 「나무 6 · 돌 2」, 모자란 것만 빨강, 하나라도 모자라면 끝에 「· 예비로 놓기」
+	func _draw_cost_line(t: TerritoryLogic, data: BuildingData, foot: Rect2) -> void:
+		var font: Font = ThemeDB.fallback_font
+		var cost: Dictionary = t.build_cost(data.id)
+		var parts: Array[Array] = []
+		var short: bool = false
+		for key: String in cost:
+			if int(cost[key]) <= 0:
+				continue
+			var lack: bool = t.available(key) < int(cost[key])
+			short = short or lack
+			parts.append(["%s %d" % [TerritoryLogic.resource_name(key), int(cost[key])], Color(1.0, 0.45, 0.4) if lack else Color(0.95, 0.92, 0.8)])
+		if parts.is_empty():
+			parts.append(["무료", Color(0.95, 0.92, 0.8)])
+		if short:
+			parts.append(["예비로 놓기", Color(1.0, 0.85, 0.45)])
+		var gap: String = " · "
+		var width: float = 0.0
+		for i in parts.size():
+			width += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			if i > 0:
+				width += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var at := Vector2(foot.get_center().x - width / 2.0, foot.end.y + 14.0)
+		draw_rect(Rect2(at - Vector2(4, 12), Vector2(width + 8, 16)), Color(0.06, 0.05, 0.08, 0.8))
+		for i in parts.size():
+			if i > 0:
+				draw_string(font, at, gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.7, 0.7, 0.7))
+				at.x += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			draw_string(font, at, String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, parts[i][1])
+			at.x += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+
+
 	## 바닥 사각형 (칸 pos부터 cells칸)
 	func cell_rect(pos: Vector2, cells: Vector2 = Vector2.ONE) -> Rect2:
 		return Rect2(cell_to_screen(pos), cells * zoom_px)
@@ -4326,16 +4393,16 @@ class GridView extends Control:
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
 					if not moving.is_empty() and b.uid == moving.uid:
 						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
-					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else 0.5) * alpha))
+					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else (0.3 if t.is_blueprint(b) else 0.5)) * alpha))  # 예비 현장은 더 흐리게 (C-081)
 					var rect: Rect2 = it.rect
-					if b.days_left > 0:  # 짓는 중: 비계 줄
+					if b.days_left > 0 and not t.is_blueprint(b):  # 짓는 중: 비계 줄 (예비 현장은 점선만, C-081)
 						for k in 3:
 							var x: float = rect.position.x + rect.size.x * (0.2 + 0.3 * k)
 							draw_line(Vector2(x, rect.position.y + 2), Vector2(x, rect.end.y - 2), Color(0.8, 0.6, 0.3, 0.85 * alpha), maxf(1.0, s))
 					var selected: bool = b.uid == scene._selected_uid
 					var hovered: bool = Rect2i(b.pos, data.size).has_point(scene._hover)
 					var label: String = data.display_name if selected or hovered or it.tex == null else ""
-					var badge: String = " (%d초)" % t.build_minutes_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
+					var badge: String = " (예비)" if t.is_blueprint(b) else " (%d초)" % t.build_minutes_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
 					if label + badge != "":
 						tags.append([rect.position + Vector2(1, 1), (label + badge).strip_edges(), Color.WHITE])
 					if b.assigned != "":
@@ -4380,6 +4447,8 @@ class GridView extends Control:
 			var tex: Texture2D = PixelArt.td_building(data.id)
 			if tex != null:
 				draw_texture_rect(tex, sprite_rect(tex, Vector2(scene._hover), Vector2(data.size)), false, Color(1, 1, 1, 0.55))
+			if ok:
+				_draw_cost_line(t, data, cell_rect(Vector2(scene._hover), Vector2(data.size)))
 			var info: Array = radius_info(t, data.id)
 			if not info.is_empty():  # 지을 자리 미리 보기에도 반경 (C-011: 뱀파이어 건물 포함)
 				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), float(info[0]) * zoom_px, Color(info[1], 0.6), false, 1.5)
@@ -5276,6 +5345,14 @@ class PeopleLayer extends Control:
 			if chair != "":  # 빈 의자 (screens.md ⑧-1): 주인 없음 빨강 · 칸이 덜 참 노랑
 				_chair(grid.cell_to_screen(Vector2(b.pos) + Vector2(data.size.x, 0.0)) + Vector2(-cs * 0.35, cs * 0.05), cs,
 					Color(1.0, 0.35, 0.3) if chair == "red" else Color(1.0, 0.85, 0.3))
+			if t.is_blueprint(b):  # 예비 현장 (C-081): 점선 테두리 + 머리 위 모자란 것 「나무 3 / 6 · 돌 0 / 2」
+				var foot: Rect2 = grid.cell_rect(Vector2(b.pos), Vector2(data.size))
+				_dashed_rect(foot.grow(-1), Color(1.0, 0.85, 0.45, 0.9), maxf(cs * 0.25, 4.0))
+				var need: String = t.blueprint_text(b)
+				var nw: float = font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				draw_rect(Rect2(top - Vector2(nw / 2.0 + 3, 21), Vector2(nw + 6, 14)), Color(0.06, 0.05, 0.08, 0.75))
+				draw_string(font, top - Vector2(nw / 2.0, 10), need, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.6, 0.5))
+				continue
 			if t.is_build_site(b):
 				var bar := Rect2(top - Vector2(cs * 0.9, 10), Vector2(cs * 1.8, 7))
 				draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
@@ -5303,6 +5380,13 @@ class PeopleLayer extends Control:
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 			draw_rect(Rect2(top - Vector2(w / 2.0 + 3, 12), Vector2(w + 6, 15)), Color(0, 0, 0, 0.6))
 			draw_string(font, top - Vector2(w / 2.0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.6))
+
+	## 점선 네모 (예비 현장 테두리, C-081)
+	func _dashed_rect(r: Rect2, color: Color, dash: float) -> void:
+		var corners: Array[Vector2] = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for i in 4:
+			draw_dashed_line(corners[i], corners[(i + 1) % 4], color, 2.0, dash)
+
 
 	## 빈 의자 하나 (pos = 의자 아래 가운데): 등받이 · 앉는 판 · 다리 두 개, 검은 테두리
 	func _chair(pos: Vector2, cs: float, color: Color) -> void:

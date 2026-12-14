@@ -55,7 +55,15 @@ var day: int = 1
 ## 영지 단계 (1~3): 지을 수 있는 건물 (buildings.md 1장)
 var stage: int = 1
 
-var gold: int = 0
+## 금화. 늘어나는 금화는 예비 현장이 먼저 가져감 (C-081, 나무 · 돌과 같게)
+var _gold: int = 0
+var gold: int:
+	get:
+		return _gold
+	set(value):
+		if value > _gold:
+			value = _gold + feed_blueprints("gold", value - _gold)
+		_gold = value
 ## 자원 · 상한 · 생산 · 건설 (logistics.md, C-059): 자원 한 수 · 창고 상한 · 넘침 · 지도 위 영지민
 var logistics: Logistics
 ## 나무 · 돌 · 판자 · 벽돌 · 철광석 · 강철 = 영지 자원 (C-059: 위치 없이 하나의 수). 대입하면 넣거나 뺌 (상한을 넘으면 넘침 창)
@@ -432,16 +440,16 @@ func under_construction() -> int:
 	return buildings.filter(func(b: Dictionary) -> bool: return b.days_left > 0 or b.get("upgrading", false)).size()
 
 
-## 건축공이 지을 현장 (주문 순서대로, C-059 4장)
-func build_queue() -> Array[Dictionary]:
-	var list: Array[Dictionary] = buildings.filter(func(b: Dictionary) -> bool: return is_build_site(b))
+## 건축공이 지을 현장 (주문 순서대로, C-059 4장). 예비 현장 (비용이 덜 모임, C-081)은 빼고, all이면 넣음
+func build_queue(all: bool = false) -> Array[Dictionary]:
+	var list: Array[Dictionary] = buildings.filter(func(b: Dictionary) -> bool: return is_build_site(b) and (all or not is_blueprint(b)))
 	list.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return int(a.get("order", 0)) < int(c.get("order", 0)) if int(a.get("order", 0)) != int(c.get("order", 0)) else int(a.uid) < int(c.uid))
 	return list
 
 
 ## 건축공을 기다리는 현장인가 (맡은 건축공이 없음)
 func waiting_carpenter(b: Dictionary) -> bool:
-	return is_build_site(b) and logistics.crew_on(int(b.uid)) == 0 and not (b.id == "carpenter" and count_built("carpenter") == 0)
+	return is_build_site(b) and not is_blueprint(b) and logistics.crew_on(int(b.uid)) == 0 and not (b.id == "carpenter" and count_built("carpenter") == 0)
 
 
 func count_built(id: String) -> int:
@@ -636,19 +644,119 @@ func _clear_ruin(r: Dictionary) -> String:
 	return "잔해를 치웠습니다: %s" % (loot_text(got) if not got.is_empty() else "나온 것 없음")
 
 
-## 공사 현장 열기 (C-059 4장): 비용을 그 자리에서 다 냄 (모자라면 place · upgrade가 막음). 주문 순서를 적음
+## 공사 현장 열기 (C-059 4장 · C-081): 창고에 있는 만큼 그 자리에서 묶고, 모자란 것은 need에 (= 예비 현장, 들어오는 대로 묶임).
+## 업그레이드는 upgrade가 다 있을 때만 부름. 주문 순서를 적음
 func _open_site(b: Dictionary, cost: Dictionary) -> void:
-	pay(cost)
+	var now: Dictionary = {}
+	var need: Dictionary = {}
+	for key: String in cost:
+		var want: int = int(cost[key])
+		var take: int = clampi(available(key), 0, want)
+		if take > 0:
+			now[key] = take
+		if want - take > 0:
+			need[key] = want - take
+	pay(now)
 	b.cost = cost.duplicate()
+	if not need.is_empty():
+		b.need = need
 	b.work_min = 0.0
 	b.order = site_seq
 	site_seq += 1
 	logistics.dirty = true
 
 
-## 건축공이 붙을 수 있는 현장인가: 새로 짓기 · 업그레이드 중
+## 건축공이 붙을 수 있는 현장인가: 새로 짓기 · 업그레이드 중 (예비 현장 포함, 건축공은 build_queue에서 거름)
 func is_build_site(b: Dictionary) -> bool:
 	return b.days_left > 0 or b.get("upgrading", false)
+
+
+# ── 예비 현장 (C-081): 비용이 모자라도 놓고, 들어오는 자원이 놓은 순서대로 묶임 ──
+
+## 아직 모자란 것이 있는 현장인가
+func is_blueprint(b: Dictionary) -> bool:
+	return not (b.get("need", {}) as Dictionary).is_empty()
+
+
+## 예비 현장 목록 (놓은 순서 = order)
+func blueprints() -> Array[Dictionary]:
+	return build_queue(true).filter(func(b: Dictionary) -> bool: return is_blueprint(b))
+
+
+## 이 현장에 묶인 것 (비용 − 모자란 것)
+func bound(b: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var need: Dictionary = b.get("need", {})
+	for key: String in b.get("cost", {}):
+		var n: int = int(b.cost[key]) - int(need.get(key, 0))
+		if n > 0:
+			out[key] = n
+	return out
+
+
+## 예비 현장에 묶여 있는 이 자원의 합 (자원 바 툴팁 「현장에 묶임 n」)
+func bound_total(key: String) -> int:
+	var n: int = 0
+	for b in buildings:
+		if is_blueprint(b):
+			n += int(bound(b).get(key, 0))
+	return n
+
+
+## 들어오는 자원 n개를 예비 현장이 놓은 순서대로 가져감. 앞 현장에 필요 없으면 다음 현장. 남은 수를 돌려줌 (창고로)
+func feed_blueprints(key: String, n: int) -> int:
+	if n <= 0 or buildings.is_empty():
+		return n
+	for b in blueprints():
+		var need: Dictionary = b.need
+		var want: int = int(need.get(key, 0))
+		if want <= 0:
+			continue
+		var take: int = mini(want, n)
+		n -= take
+		if want - take > 0:
+			need[key] = want - take
+		else:
+			need.erase(key)
+		if need.is_empty():
+			b.erase("need")
+			var line: String = "%s 현장에 재료가 다 모였습니다. 건축공이 갑니다." % building_data(b.id).display_name
+			events.append(line)
+			if logistics != null:
+				logistics.dirty = true
+		if n <= 0:
+			break
+	return n
+
+
+## 현장 창 「먼저 ▲」: 이 예비 현장을 맨 앞으로
+func blueprint_first(uid: int) -> void:
+	var b: Dictionary = by_uid(uid)
+	if b.is_empty():
+		return
+	var lowest: int = int(b.get("order", 0))
+	for other in buildings:
+		if is_build_site(other):
+			lowest = mini(lowest, int(other.get("order", 0)))
+	b.order = lowest - 1
+
+
+## 예비 현장 중 몇 번째인가 (1부터, 아니면 0)
+func blueprint_rank(b: Dictionary) -> int:
+	var list: Array[Dictionary] = blueprints()
+	for i in list.size():
+		if int(list[i].uid) == int(b.uid):
+			return i + 1
+	return 0
+
+
+## 「나무 3 / 6 · 돌 0 / 2」 (모자란 것만, 금화 포함)
+func blueprint_text(b: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var got: Dictionary = bound(b)
+	for key: String in b.get("need", {}):
+		parts.append("%s %d / %d" % [resource_name(key), int(got.get(key, 0)), int(b.cost[key])])
+	return " · ".join(parts)
 
 
 ## 이 현장의 공사 시간 (건축 ★1 건축공 기준 분). 예전 저장이면 건물 데이터로 다시 셈
@@ -679,7 +787,7 @@ func build_progress(b: Dictionary) -> float:
 
 ## 공사를 amount분(건축 ★1 기준) 진행. 다 차면 완공 · 레벨 업 → true
 func add_build_work(b: Dictionary, amount: float) -> bool:
-	if not is_build_site(b):
+	if not is_build_site(b) or is_blueprint(b):  # 예비 현장은 아직 못 지음 (C-081)
 		return false
 	b.work_min = float(b.get("work_min", 0.0)) + amount
 	if float(b.work_min) + 0.0001 < build_minutes(b):
@@ -967,8 +1075,6 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "영지에 %d채만" % data.max_count
 	if id != "carpenter" and not buildings.any(func(b: Dictionary) -> bool: return b.id == "carpenter"):
 		return "건축소가 필요해요"
-	if not can_pay(build_cost(id)):
-		return "비용 부족 (%s)" % cost_text(build_cost(id))
 	for y in data.size.y:
 		for x in data.size.x:
 			if ground(pos + Vector2i(x, y)) != ".":  # 나무 · 돌 · 잔해 위에는 못 지음 (철거 도구로 먼저, C-059)
@@ -1032,7 +1138,7 @@ func lay_start_roads() -> void:
 	logistics.dirty = true
 
 
-## 건설 주문: 비용을 바로 내고 현장을 연다. 건축공이 와서 build_seconds분 (buildings.md 2-0, C-059: 동시 공사 = 건축공 수)
+## 건설 주문: 있는 만큼 비용을 묶고 현장을 연다 (모자라면 예비 현장, C-081). 다 모이면 건축공이 와서 build_seconds분 (buildings.md 2-0, C-059: 동시 공사 = 건축공 수)
 func place(id: String, pos: Vector2i) -> bool:
 	if place_block_reason(id, pos) != "":
 		return false
@@ -1105,7 +1211,7 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 	var back: Dictionary = {}
 	var parts: Array = []
 	if b.days_left > 0:
-		parts.append([b.get("cost", {}), 1.0])
+		parts.append([bound(b), 1.0])  # 덜 지은 현장 = 낸 것 · 예비 현장 = 묶인 것 전부 (C-081)
 	else:
 		parts.append([building_data(b.id).cost(), rules.demolish_refund])
 		if b.get("upgrading", false):
@@ -1123,15 +1229,12 @@ func demolish(uid: int) -> bool:
 	var b: Dictionary = by_uid(uid)
 	if b.is_empty():
 		return false
-	if b.days_left > 0:
-		refund(b.get("cost", {}), 1.0)
-	else:
-		refund(building_data(b.id).cost(), rules.demolish_refund)
-		if b.get("upgrading", false):
-			refund(b.get("cost", {}), 1.0)
+	var back: Dictionary = demolish_refund(b)
 	if b.id == "gallows" and fear_applied.has(uid):
 		_on_gallows_removed()
-	buildings.erase(b)
+	buildings.erase(b)  # 먼저 빼고 돌려줌: 돌려받은 것은 다른 예비 현장이 먼저 가져갈 수 있음 (C-081)
+	for key: String in back:
+		gain(key, int(back[key]))
 	logistics.dirty = true
 	book.assign_jobs()
 	return true
@@ -1896,6 +1999,8 @@ func to_dict() -> Dictionary:
 			list[-1]["cooking"] = b.cooking.duplicate()
 		if b.has("craft"):  # 가공 주문 (C-077)
 			list[-1]["craft"] = b.craft.duplicate()
+		if is_blueprint(b):  # 예비 현장: 아직 모자란 것 (C-081)
+			list[-1]["need"] = (b.need as Dictionary).duplicate()
 		if b.days_left > 0 or b.get("upgrading", false):
 			list[-1]["build_min"] = build_minutes(b)
 	return {
@@ -1970,6 +2075,13 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		if b.has("craft"):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」
 			t.buildings[-1]["craft"] = {"mode": "loop" if String(b.craft.get("mode", "loop")) == "loop" else "count", "goal": int(b.craft.get("goal", 0)),
 				"done": int(b.craft.get("done", 0)), "told": bool(b.craft.get("told", true))}
+		if b.has("need"):  # 예비 현장 (C-081)
+			var need: Dictionary = {}
+			for res: String in _int_dict(b.need):
+				if int(b.need[res]) > 0:
+					need[res] = int(b.need[res])
+			if not need.is_empty():
+				t.buildings[-1]["need"] = need
 	for p: Dictionary in t.book.people:  # 예전 저장 ("worker" · "hand") → 일 4종 (C-020)
 		t.book.upgrade_old_job(p)
 	for key in d.get("cleared", []):
@@ -2480,6 +2592,9 @@ func work_status() -> Array[Dictionary]:
 		list.append({"id": "empty_gather", "icon": "axe", "text": "채집 칸 빔", "count": empty_count.gather, "red": false, "targets": empty.gather})
 	if not empty.food.is_empty():
 		list.append({"id": "empty_food", "icon": "meat", "text": "식량 칸 빔", "count": empty_count.food, "red": false, "targets": empty.food})
+	var plans: Array = blueprints().map(func(b: Dictionary) -> Dictionary: return {"kind": "building", "uid": b.uid})
+	if not plans.is_empty():  # 예비 현장 (C-081): 누르면 차례로
+		list.append({"id": "blueprint", "icon": "hammer", "text": "재료 기다림", "count": plans.size(), "red": false, "targets": plans})
 	if not waiting.is_empty():
 		var seat_free: bool = buildings.any(func(b: Dictionary) -> bool: return b.id == "carpenter" and b.days_left == 0 and book.free_seats(b) > 0)
 		list.append({"id": "waiting", "icon": "hammer", "text": "건축공을 기다림", "count": waiting.size(), "red": builders() == 0, "targets": waiting,
