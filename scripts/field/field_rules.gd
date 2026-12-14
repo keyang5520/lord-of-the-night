@@ -215,3 +215,6 @@ extends Resource
 @export var favor_steel_max: int = 10
 ## 호감 60 · 100: ★5 감독 (드워프 갱도장 · 화덕장)
 @export var favor_sup_steps: Array[Dictionary] = [{"at": 60, "name": "드워프 갱도장", "fit": "mine"}, {"at": 100, "name": "드워프 화덕장", "fit": "smelter"}]
+
+## 어둠의 상인에 들르면 (C-099 9장, 한 번만)
+@export var dark_visit_minutes: int = 30

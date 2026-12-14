@@ -17,6 +17,8 @@ extends RefCounted
 
 signal message(text: String)
 signal changed
+## 어둠의 상인 마차에 들름 → 화면이 상점 화면 (어두운 색)을 엶 (C-099)
+signal cart_opened
 ## {enemies: Array[String], enemy_level: int, initiative: FieldLogic.Initiative}
 signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
@@ -27,11 +29,11 @@ const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야�
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스",
 	"outpost": "초소", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
-	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰",
+	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
 	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
-	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "dwarf_quest": "elite",
+	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "dwarf_quest": "elite", "black_cart": "rest",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
 	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest",
 	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "boss": "boss"}
@@ -94,6 +96,9 @@ var favor_gifted: bool = false
 var steel_bought: int = 0
 var favor_quest_open: bool = false
 var favor_quest_done: bool = false
+## 어둠의 상인 「검은 마차」 (C-099 9장): 이 밤 성 칸에 오나 (런이 정함) · 들렀나
+var cart: bool = false
+var cart_visited: bool = false
 ## 이 밤 파티 HP 회복 % (피의 샘 · 오스릭 야영, 런이 적용하고 0으로)
 var party_heal_pct: int = 0
 var camp_used: bool = false
@@ -660,6 +665,8 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_wolfpack(events)
 	_place_rescues(events)
 	_place_dwarf_quest(events)
+	if cart:  # 검은 마차는 성 칸에 (C-099)
+		pins[_castle()] = _make_pin("black_cart", _castle(), events)
 
 
 ## ★4 기한 구출 (C-099 4 · 5장): 열린 자리에 ☠ 구출 핀 (지키는 적, 자리 레벨 +1), 조건이 모자라면 「?」 핀 (모자란 것만 보임)
@@ -1266,6 +1273,9 @@ func pin_options() -> Array[Dictionary]:
 		options.append(_option("leave", "떠나기"))
 		return options
 	match String(pin.kind):
+		"black_cart":  # 어둠의 상인 (C-099)
+			options.append(_option("cart", "마차에 들른다 (+%d분)" % rules.dark_visit_minutes if not cart_visited else "마차를 다시 본다"))
+			options.append(_option("leave", "떠나기"))
 		"rescue_wait":  # 구출 조건이 모자람 (C-099)
 			options.append({"id": "wait", "label": "모자람: " + String(pin.get("need", "")), "enabled": false, "reason": String(pin.get("need", ""))})
 			options.append(_option("leave", "떠나기"))
@@ -1451,6 +1461,12 @@ func act(option: String) -> String:
 		pin.abduct_force = true
 		_request_pin_battle(pin)
 		return "전투!"
+	elif option == "cart":  # 어둠의 상인 (C-099): 처음 들를 때만 +30분, 화면이 상점을 엶
+		if not cart_visited:
+			_spend(rules.dark_visit_minutes)
+			cart_visited = true
+		cart_opened.emit()
+		text = "검은 천을 두른 마차의 문이 소리 없이 열린다."
 	elif option.begins_with("gift_"):  # 드워프 마을 선물 (C-099)
 		var kind: String = option.trim_prefix("gift_")
 		_add_loot(kind, -(rules.favor_gift_gold if kind == "gold" else rules.favor_gift_steel))
@@ -1937,7 +1953,7 @@ func to_dict() -> Dictionary:
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
-		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
+		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
 		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
@@ -1960,6 +1976,8 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.steel_bought = int(d.get("steel_bought", 0))
 	night.favor_quest_open = bool(d.get("favor_quest_open", false))
 	night.favor_quest_done = bool(d.get("favor_quest_done", false))
+	night.cart = bool(d.get("cart", false))
+	night.cart_visited = bool(d.get("cart_visited", false))
 	night.party_heal_pct = int(d.get("party_heal_pct", 0))
 	night.camp_used = bool(d.get("camp_used", false))
 	night.specials.assign(d.get("specials", []))

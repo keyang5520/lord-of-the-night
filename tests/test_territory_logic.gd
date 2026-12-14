@@ -54,6 +54,7 @@ func _init() -> void:
 	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 훈련", _test_hunters)
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
+	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -4274,3 +4275,50 @@ func _test_rescues() -> void:
 	_check(String(run.rescue_pins(13).wolf_den.need).contains("보름") and String(run.rescue_pins(14).wolf_den.need) == "", "루: 늑대 굴 2번 + 보름 밤 (14일)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.rescue_done == run.rescue_done and copy.rescue_missed == run.rescue_missed and copy.rescue_missed.has("hunter") and int(copy.site_wins.bandit_camp) == 2 and int(copy.site_visits.wolf_den) == 2, "구출 기록 저장")
+
+
+func _test_dark_merchant() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var dm: DarkMerchantLogic = t.dark_merchant
+	_check(not dm.cart_due(7, true, 0.0) and dm.cart_due(8, true, 0.0) and not dm.cart_due(8, false, 0.0) and not dm.cart_due(8, true, 0.5), "8일 전엔 안 옴 · 초소 출전 밤엔 안 옴 · 30%")
+	dm.last_visit_day = 8
+	_check(not dm.cart_due(10, true, 0.0) and dm.cart_due(11, true, 0.0), "들른 뒤 2밤은 안 옴")
+	t.rng.seed = 7
+	dm.fill(9, t.rng)
+	var kinds: Array = dm.buy_entries().map(func(e: Dictionary) -> String: return String(e.kind))
+	_check(kinds.count("slave") >= 1 and kinds.count("person") == 1 and kinds.count("gear") == 2 and kinds.count("item") == 2, "칸: 노예 1~2 · 사람 1 · 장비 2 · 밤 재료 · 수상한 소모품 (%s)" % [kinds])
+	var first: Array = dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e))
+	dm.fill(12, t.rng)
+	_check(dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e)) != first, "올 때마다 칸을 새로 채움")
+	_check(not dm.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "person" and int(e.star) == 3), "15일 전엔 ★3 사람 없음")
+	t.gold = 500
+	t.blood = 50
+	var people: int = t.book.people.size()
+	var sus: int = t.suspicion
+	var slave: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "slave")[0]
+	dm.buy(slave)
+	var bought: Dictionary = t.book.people[-1]
+	_check(t.book.people.size() == people + 1 and bought.origin == "slave" and int(bought.fear) == 60 and (bought.skills as Dictionary).values() == [2] and t.suspicion == sus + 3,
+		"노예: 영지민 (공포 60 · 솜씨 ★★ 하나) · 의심 +3")
+	var person: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
+	t.hunter_beds_free = 0
+	if String(person.id) == "hunter":
+		_check(dm.buy_block(person).contains("침대"), "사냥꾼감은 빈 침대가 있어야")
+		t.hunter_beds_free = 1
+	dm.buy(person)
+	_check(t.arrivals.size() == 1 and int(t.arrivals[0].star) == 2 and t.blood == 40 and t.gold == 500 - int(slave.price) - 80, "사람 ★2: 금화 80 · 피 10 → 새벽에 성으로")
+	_check(dm.buy_block(person) == "다 팔림", "한 칸 = 한 명")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.dark_merchant.buy_entries().size() == dm.buy_entries().size() and copy.dark_merchant.last_visit_day == 8, "어둠의 상인 저장 (칸 · 들른 날)")
+	# 밤 지도: 성 칸에 마차 → 들르면 +30분 · 화면 신호
+	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9, "")
+	night.cart = true
+	night.place_pins()
+	var opened: Array[bool] = []
+	night.cart_opened.connect(func() -> void: opened.append(true))
+	var before: int = night.minutes
+	_check(night.pin_here().kind == "black_cart" and night.pin_options()[0].id == "cart", "성 칸에 검은 마차 핀 (출발 직후 들를 수 있음)")
+	night.act("cart")
+	night.act("cart")
+	_check(opened.size() == 2 and night.minutes == before + 30 and night.cart_visited, "들르면 +30분은 한 번만 · 상점 화면 신호")

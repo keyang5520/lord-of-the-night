@@ -731,6 +731,7 @@ func _run() -> void:
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	await _test_shop(scene)
 	await _test_hunter_gate(scene)
+	await _test_dark_cart(scene)
 	# 지도 위 영지민 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
@@ -1770,3 +1771,39 @@ func _test_hunter_gate(scene: Control) -> void:
 		await _press(take)
 	_check(run.hunter_list.size() == before + 1, "받으면 사냥꾼이 하나 늚")
 	scene._report_box.visible = false
+
+
+## C-099: 어둠의 상인 화면 = 상점 화면 (사기만 · 어두운 색) · 노예는 확인 창
+func _test_dark_cart(scene: Control) -> void:
+	print("[어둠의 상인 C-099]")
+	var t: TerritoryLogic = scene._t
+	t.dark_merchant.fill(9, t.rng)
+	t.gold = 999
+	t.blood = 99
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	scene.add_child(layer)
+	var screen := ShopScreen.new()
+	screen.setup(t, "buy", t.dark_merchant)
+	layer.add_child(screen)
+	await process_frame
+	var sell: Button = screen.find_child("ShopSellTab", true, false)
+	_check(screen.dark and sell != null and not sell.visible and _has_text(screen, "검은 마차"), "어둠의 상인: 팔기 탭 없음 · 제목")
+	screen.index = screen.entries().find_custom(func(e: Dictionary) -> bool: return e.kind == "slave")
+	screen.refresh()
+	var people: int = t.book.people.size()
+	await _press(screen.find_child("ShopAction", true, false))
+	await process_frame
+	_check(ConfirmBox.is_open() and ConfirmBox.current != null, "노예를 사려면 확인 창")
+	if ConfirmBox.is_open():
+		await _press(ConfirmBox.current.yes_button)
+	await process_frame
+	_check(t.book.people.size() == people + 1, "[예] → 영지민 +1")
+	screen.index = screen.entries().find_custom(func(e: Dictionary) -> bool: return e.kind == "gear")
+	screen.refresh()
+	var gold: int = t.gold
+	await _press(screen.find_child("ShopAction", true, false))
+	_check(t.gold < gold and not ConfirmBox.is_open(), "장비는 바로 삼")
+	screen.close()
+	layer.queue_free()
+	await process_frame

@@ -75,6 +75,7 @@ func _ready() -> void:
 	_night.party_level = _run.party_level()
 	_sun_applied = _night.sun_hits
 	_night.message.connect(_add_log)
+	_night.cart_opened.connect(_open_cart)  # 어둠의 상인 (C-099)
 	_night.battle_requested.connect(_on_battle_requested)
 	_night.recruited.connect(func(unit_id: String) -> void:
 		_run.recruit(unit_id)
@@ -316,6 +317,24 @@ func _act(option: String) -> void:
 	_night.act(option)
 	_after_action()
 
+
+## 어둠의 상인 「검은 마차」 (C-099): 상점 화면을 어두운 색 · 사기만으로. 산 장비는 런 가방으로, 사람 · 노예는 새벽에
+var _cart_screen: ShopScreen
+
+
+func _open_cart() -> void:
+	if is_instance_valid(_cart_screen) or _run.territory == null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_cart_screen = ShopScreen.new()
+	_cart_screen.setup(_run.territory, "buy", _run.territory.dark_merchant)
+	_cart_screen.traded.connect(func() -> void: _run.collect_bought_gear())
+	_cart_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_refresh())
+	layer.add_child(_cart_screen)
 
 func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)

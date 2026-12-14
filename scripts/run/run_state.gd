@@ -2186,6 +2186,9 @@ func make_night_map() -> NightMapLogic:
 	night.dwarf_rage = dwarf_rage
 	night.dwarf_favor = dwarf_favor
 	night.favor_quest_open = dwarf_favor >= night.rules.favor_quest_from and day - favor_quest_day >= night.rules.favor_quest_every
+	if territory != null and day >= territory.rules.dark_from_day and night.home_site == "castle" and territory.dark_merchant.cart_due(day, true, rng.randf()):  # 어둠의 상인 (C-099, 8일 전엔 주사위도 안 굴림)
+		territory.dark_merchant.fill(day, rng)
+		night.cart = true
 	if territory != null:
 		night.artisans_owned = territory.artisan_kinds()
 		if territory.count_built("bat_nest") > 0:  # 박쥐 둥지 (설계도, C-054): 박쥐 변신 +1 · 피 냄새 피 0
@@ -2286,6 +2289,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	_night_specials(night, notes)
 	_take_arrivals(notes)  # 길 잃은 사람 · 낮에 설득한 포로 → 새벽에 성으로 (C-099)
 	_count_sites(night)
+	if night.cart_visited and territory != null:  # 어둠의 상인: 들른 뒤 2밤은 안 옴
+		territory.dark_merchant.last_visit_day = night.day
 	_rescue_news(night.day + 1, notes)  # 구출 복선 · 기한 · 놓침 (C-099)
 	_dwarf_dawn(night, notes)
 	if bool(hunters.get("skipped", false)) and territory != null:  # 교단의 진격에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050)

@@ -419,6 +419,22 @@ extends Resource
 @export var visitor_sup_chance: float = 0.2
 @export var visitor_hunter_chance: float = 0.2
 @export var visitor_star3_day: int = 8
+## 어둠의 상인 「검은 마차」 (C-099 9장, 값 임시 C-004): 8일부터 · 성에서 출전한 밤 30% · 들른 뒤 2밤은 안 옴
+@export var dark_from_day: int = 8
+@export var dark_chance: float = 0.3
+@export var dark_rest_nights: int = 2
+## 노예 종족이 열리는 날 · 값 (금화)
+@export var dark_dwarf_day: int = 8
+@export var dark_were_day: int = 15
+@export var dark_slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
+## 사람 (★2 · ★3 감독 · 사냥꾼): ★3은 15일부터, 값 금화 · 피 [★2, ★3]
+@export var dark_star3_day: int = 15
+@export var dark_person_gold: Array[int] = [80, 150]
+@export var dark_person_blood: Array[int] = [10, 20]
+## 장비 · 밤 재료 값 배율 · 수상한 소모품 · 사람 · 노예를 사면 의심
+@export var dark_markup: float = 1.3
+@export var dark_consumables: Array[Dictionary] = [{"id": "stimulant", "price": 30}, {"id": "poison_flask", "price": 35}, {"id": "revive_incense", "price": 60}, {"id": "bat_whistle", "price": 40}]
+@export var dark_people_suspicion: int = 3
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
 	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],

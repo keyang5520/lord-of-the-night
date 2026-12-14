@@ -22,9 +22,13 @@ const LINES: Dictionary = {
 	"poor": "외상은 안 받습니다, 영주님.",
 	"empty": "팔 물건이 없으시군요.",
 	"silver": "……손대지 않고 보기만 하겠어.",
+	"dark_hello": "……어서 오시지요, 밤의 영애. 오늘 밤만 파는 물건입니다.",
+	"dark_bought": "현명하십니다. 이 거래는 없던 일로 하지요.",
 }
 
 var tab: String = "buy"
+## 어둠의 상인 화면 (C-099 9장)
+var dark: bool = false
 var index: int = 0
 var _t: TerritoryLogic
 var _shop: ShopLogic
@@ -48,9 +52,11 @@ var _bubble_lord: bool = false
 var _slide: float = 0.0
 
 
-func setup(territory: TerritoryLogic, start_tab: String = "buy") -> void:
+## dark_shop: 어둠의 상인 (C-099) — 사기만 · 어두운 색 · 사람 · 노예는 확인 창
+func setup(territory: TerritoryLogic, start_tab: String = "buy", dark_shop: ShopLogic = null) -> void:
 	_t = territory
-	_shop = territory.shop
+	_shop = dark_shop if dark_shop != null else territory.shop
+	dark = dark_shop != null
 	tab = start_tab
 
 
@@ -60,7 +66,7 @@ func _ready() -> void:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
+	dim.color = Color(0.06, 0.0, 0.09, 0.88) if dark else Color(0, 0, 0, 0.7)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -107,7 +113,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 6)
 	side.add_child(box)
 	var title := Label.new()
-	title.text = "상점" + ("  ·  장날" if _shop.festival_today() else "")
+	title.text = "어둠의 상인 「검은 마차」" if dark else "상점" + ("  ·  장날" if _shop.festival_today() else "")
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)
 	var tabs := HBoxContainer.new()
@@ -149,7 +155,11 @@ func _ready() -> void:
 	var leave := _button("ShopExit", "나가기 (Esc)", close)
 	leave.custom_minimum_size = Vector2(160, 40)
 	row.add_child(leave)
-	_bubble = LINES.festival if _shop.festival_today() else LINES.hello
+	_bubble = LINES.dark_hello if dark else (LINES.festival if _shop.festival_today() else LINES.hello)
+	if dark:  # 사기만 (팔기 없음) · 보라빛
+		_sell_tab.visible = false
+		_swap.visible = false
+		_stage.modulate = Color(0.75, 0.6, 0.9)
 	refresh()
 
 
@@ -219,12 +229,11 @@ func act() -> void:
 			_bubble_lord = false
 			refresh()
 			return
-		_shop.buy(e)
-		_bubble = LINES.bought
-		_bubble_lord = false
-		_flash_gold()
-		traded.emit()
-		refresh()
+		if bool(e.get("confirm", false)):  # 사람 · 노예 (어둠의 상인, C-071 확인 창)
+			var what: String = _shop.entry_name(e)
+			ConfirmBox.ask("%s%s 사시겠습니까?" % [what, ConfirmBox.obj(what)], ["금화 %d%s" % [_shop.price_of(e), " · 피 %d" % int(e.blood) if int(e.get("blood", 0)) > 0 else ""], "의심 +3"], func() -> void: buy_now(e))
+			return
+		buy_now(e)
 		return
 	if not bool(e.enabled):
 		_bubble = "%d개부터 받습니다." % int(e.amount)
@@ -234,6 +243,15 @@ func act() -> void:
 	ConfirmBox.ask("%s%s 금화 %d에 파시겠습니까?" % [what, ConfirmBox.obj(what), int(e.price)], [], func() -> void:
 		sell_now(String(e.kind), String(e.id)))
 
+
+## 사기 (확인 창 [예] 다음 · 테스트도 씀)
+func buy_now(e: Dictionary) -> void:
+	_shop.buy(e)
+	_bubble = LINES.dark_bought if dark else LINES.bought
+	_bubble_lord = false
+	_flash_gold()
+	traded.emit()
+	refresh()
 
 ## 확인 창 [예] 다음 (테스트도 씀)
 func sell_now(kind: String, id: String) -> void:
@@ -291,7 +309,7 @@ func refresh() -> void:
 	if tab == "buy":
 		var price: int = _shop.price_of(e)
 		var why: Array[String] = _shop.price_reasons()
-		_price.text = "값            금화 %d%s" % [price, ("  (" + " · ".join(why) + ")") if not why.is_empty() else ""]
+		_price.text = "값            금화 %d%s%s" % [price, " · 피 %d" % int(e.blood) if int(e.get("blood", 0)) > 0 else "", ("  (" + " · ".join(why) + ")") if not why.is_empty() else ""]
 		_left.text = "남은 수        %d / %d" % [int(e.left), int(e.count)]
 		var block: String = _shop.buy_block(e)
 		_warn.text = block if block != "" and block != "다 팔림" else ""
@@ -325,6 +343,10 @@ func refresh() -> void:
 
 func _effect_text(e: Dictionary) -> String:
 	match String(e.kind):
+		"slave":
+			return "영지민 (공포 60 · 기분 30에서 시작)"
+		"person":
+			return "새벽에 성으로 옴 (%s)" % ("건물 하나를 감독" if String(e.id) == "sup" else "밤 사냥에 데려감 · 사냥꾼 숙소 침대 1")
 		"gear":
 			return "장비 (산 것은 가방으로)"
 		"bundle", "resource":
@@ -381,7 +403,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		close()
-	elif event.is_action_pressed("shop_tab"):
+	elif event.is_action_pressed("shop_tab") and not dark:
 		set_tab("sell" if tab == "buy" else "buy")
 	elif event.is_action_pressed("ui_left"):
 		step(-1)
