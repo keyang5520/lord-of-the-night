@@ -283,17 +283,21 @@ func _test_dawn() -> void:
 func _test_field_run() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
-	_check(run.is_field() and run.tonight_party().size() == 1 and run.inventory.get("potion_small") == 3, "면접에서 동료를 안 받았으면 첫 밤은 영주 혼자, 포션 3")
+	_check(run.is_field() and run.tonight_party().size() == 1 and run.inventory.get("potion_small") == 3, "사냥 길드가 없으면 영주 혼자, 포션 3")
 	run.night_index = 3
-	run.recruit("blacksmith")  # 2 · 3일 성문 면접에서 받았다고 침 (C-020 ⑥)
-	run.recruit("cook")
+	var t0: TerritoryLogic = run.territory  # 사냥 길드 4레벨 + 사냥꾼 4명 (C-099)
+	t0.buildings.append({"uid": t0.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 4, "upgrading": false})
+	t0.next_uid += 1
+	var ids: Dictionary = {}
+	for job: String in ["warrior", "assassin", "archer", "buffer"]:
+		ids[job] = run.add_hunter(3, job)
 	var party: Array[UnitData] = run.tonight_party()
-	_check(party.size() == 5, "4일 밤: 5인 파티")
+	_check(party.size() == 5, "길드 4레벨: 영주 + 사냥꾼 4 = 5인 파티")
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "bandit_archer", "wolf"], 6, FieldLogic.Initiative.AMBUSH)
 	var slots: Dictionary = {}
 	for i in encounter.party.size():
 		slots[encounter.party[i].id] = encounter.party_slots[i]
-	_check(slots.lord == 1 and slots.blacksmith == 0 and slots.cook == 2 and slots.hunter == 3 and slots.tax_officer == 4, "파티 자리: 앞줄 볼크·영주·마르타, 뒷줄 리라·핀치")
+	_check(slots.lord == 1 and slots[ids.warrior] == 0 and slots[ids.assassin] == 2 and slots[ids.archer] == 3 and slots[ids.buffer] == 4, "파티 자리: 앞줄 전사 · 영주 · 암살자, 뒷줄 궁수 · 버퍼 (%s)" % slots)
 	var enemy_slots: Array = Array(encounter.enemy_slots)
 	_check(enemy_slots == [1, 3, 0] and encounter.enemy_level == 6 and encounter.ambush, "적: 늑대 앞줄, 궁수 뒷줄, 적 레벨 6, 기습")
 	_check(encounter.items.size() == 2, "소지품이 전투 아이템으로")

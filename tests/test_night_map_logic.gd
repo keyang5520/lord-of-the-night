@@ -187,7 +187,7 @@ func _test_tutorial_day5() -> void:
 	var night: NightMapLogic = _night(3, ["lord", "blacksmith", "cook", "hunter"])
 	night.recruit_points = {"chapel": "tax_officer"}
 	night.place_pins()
-	_check(night.pins.chapel.battles.size() == 2 and night.pins.chapel.enemy_first == [false, true], "예배당: 연속 전투 2번 (두 번째는 매복)")
+	_check(night.pins.chapel.battles.size() == 2 and night.pins.chapel.enemy_first == [true, true], "예배당: 연속 전투 2번 (둘 다 매복, C-099 영주 + 사냥꾼 1명 기준)")
 	_check(night.pins.herb_grove.kind == "treasure" and not night.pins.herb_grove.has("fog"), "약초 숲의 보물 (숨는 핀 없음)")
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))

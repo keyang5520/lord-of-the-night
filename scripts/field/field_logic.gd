@@ -343,7 +343,7 @@ func interact(option: String = "") -> String:
 				if not party_ids.has(unit_id):
 					party_ids.append(unit_id)
 				recruited.emit(unit_id)
-				text = "모닥불 곁에 숨어 있던 %s 합류했다" % BattleTypes.josa((load("res://data/units/%s.tres" % unit_id) as UnitData).display_name, "이", "가")
+				text = "모닥불 곁에 숨어 있던 %s 합류했다" % BattleTypes.josa((Units.of(unit_id) as UnitData).display_name, "이", "가")
 			else:
 				_add_loot("residents", point.amount)
 				text = "길 잃은 사람을 성으로 보냈다 (내일 영지민 +%d)" % point.amount

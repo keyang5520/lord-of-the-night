@@ -1104,10 +1104,11 @@ tutorial = {
 "trinket": "wolf_tooth"
 }],
 2: [{
-"battles": ["bandit|wolf|wolf", "bandit|bandit_archer|wolf|wolf"],
+"battles": ["bandit|wolf", "bandit|bandit_archer"],
+"enemy_first": [true, true],
 "kind": "bandit",
 "lessons": [3, 4],
-"level": 3,
+"level": 2,
 "site": "bandit_camp"
 }, {
 "kind": "gather",
@@ -1118,11 +1119,11 @@ tutorial = {
 "site": "forest_path"
 }],
 3: [{
-"battles": ["bandit|priest|bandit_accountant", "wolf|wolf|bandit|priest"],
-"enemy_first": [false, true],
+"battles": ["bandit|priest", "wolf|wolf|priest"],
+"enemy_first": [true, true],
 "kind": "ruin",
 "lessons": [5, 6],
-"level": 5,
+"level": 2,
 "site": "chapel"
 }, {
 "kind": "traveler",

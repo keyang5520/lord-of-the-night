@@ -3,8 +3,8 @@ extends SceneTree
 ## 그 밤 실제 파티로 여러 번 돌린다. 목표: 단순 AI 승률 65~75% (enemies.md 2-2).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/balance_night_map.gd
 ##
-## 파티 (stage1_field): 1일 영주 혼자 · 2일 대장장이 · 요리사 (성문 면접) + 리라 (첫 전투 뒤 구출) ·
-## 3일 + 세금 징수원 (첫 전투 뒤). 레벨은 아래 LEVELS (경험치 = 레벨 × 150이라 3일까지 1~2레벨).
+## 파티 (C-099): 1일 영주 혼자 · 2 · 3일 영주 + 사냥꾼 1명 (★1~2, 직업은 판마다 돌아가며: 전사 · 궁수 · 버퍼 · 암살자).
+## 레벨은 아래 LEVELS (경험치 = 레벨 × 150이라 3일까지 1~2레벨).
 ## 전투 하나씩은 가득 찬 HP로, 「밤」 줄은 그 밤 전투를 HP를 이어서.
 
 const RUNS: int = 150
@@ -12,11 +12,11 @@ const P := BattleUnit.Team.PLAYER
 const PLAN: String = "res://data/run/stage1_field.tres"
 ## 밤마다 파티 레벨 (임시 추정: 1일 1 · 2일 1 · 3일 2)
 const LEVELS: Dictionary = {1: 1, 2: 1, 3: 2}  # 파티 레벨
-## 밤마다 [전투 번호 → 그 전투에 있는 동료] (구출은 첫 전투를 이긴 뒤)
+## 밤마다 [전투 번호 → 그 전투에 있는 사람] ("hunter1" = 사냥꾼 1명, 사냥 길드 1레벨)
 const PARTY: Dictionary = {
 	1: [["lord"], ["lord"]],
-	2: [["lord", "blacksmith", "cook"], ["lord", "blacksmith", "cook", "hunter"]],
-	3: [["lord", "blacksmith", "cook", "hunter"], ["lord", "blacksmith", "cook", "hunter", "tax_officer"]],
+	2: [["lord", "hunter1"]],
+	3: [["lord", "hunter1"]],
 }
 
 
@@ -89,11 +89,17 @@ func _logic(day: int, b: Array, rules: FieldRules, seed_value: int) -> BattleLog
 	var run := RunState.new(load(PLAN))
 	run.start()
 	run.night_index = day - 1
-	for unit_id: String in ["blacksmith", "cook", "hunter", "tax_officer"]:
-		if (b[3] as Array).has(unit_id):
-			run.recruited.append(unit_id)
-	var party: Array = b[3]
-	for unit_id: String in ["lord", "blacksmith", "cook", "hunter", "tax_officer"]:
+	var party: Array = []
+	for unit_id: String in b[3]:
+		if unit_id == "hunter1":  # 사냥꾼 1명 (C-099): 길드 1레벨 · ★1~2 · 직업 돌아가며
+			var t: TerritoryLogic = run.territory
+			t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+			t.next_uid += 1
+			var jobs: Array[String] = ["warrior", "archer", "buffer", "assassin"]
+			party.append(run.add_hunter(1 + seed_value % 2, jobs[(seed_value / 2) % jobs.size()]))
+		else:
+			party.append(unit_id)
+	for unit_id: String in party:
 		run.levels[unit_id] = int(LEVELS[day])
 	var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), FieldLogic.Initiative.ENEMY_FIRST if b[2] else FieldLogic.Initiative.PLAYER_FIRST)
 	# 파티를 이 전투의 동료로 (구출 전 · 후)
