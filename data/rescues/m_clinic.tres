@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_iotdc"]
+
+[resource]
+script = ExtResource("1_iotdc")
+id = "m_clinic"
+display_name = "약초 수녀"
+star = 5
+site = "ossuary"
+day_from = 15
+guard = "ghoul|wraith|ghoul"
+hint_when = "day:15"
+hint = "납골 탑에 약초 수녀가 갇혀 있답니다."
+quote = "뼈 사이에서도 약초는 자라요."
+fit = "herb_hut"
+effect_kind = "text"
+effect_text = "검진 피 +1/명"

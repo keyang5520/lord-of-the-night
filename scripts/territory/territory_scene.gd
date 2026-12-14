@@ -1870,7 +1870,8 @@ func _refresh_side() -> void:
 		var unit_name: String = _t.companion_name(unit_id)  # 무작위 감독 (s1 …)은 유닛 데이터가 없음 (C-099)
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = "👁 감독: " + TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "💤 휴식"
-		_portrait_row(PixelArt.unit(unit_id), "%s %s Lv%d · 피로 %d%s\n   %s" % [unit_name, "★".repeat(_t.sup_star(unit_id)), info.level, info.fatigue, ("  ·  " + _t.sup_trait_names(unit_id)) if _t.sup_trait_names(unit_id) != "" else "", where])  # 감독 ★ · 특성 (C-099)
+		var effect5: String = _t.sup_effect_text(unit_id)
+		_portrait_row(PixelArt.unit(unit_id), "%s %s Lv%d · 피로 %d%s\n   %s" % [("명인 " if _t.sup_star(unit_id) >= 5 else "") + unit_name + (" (" + effect5 + ")" if effect5 != "" else ""), "★".repeat(_t.sup_star(unit_id)), info.level, info.fatigue, ("  ·  " + _t.sup_trait_names(unit_id)) if _t.sup_trait_names(unit_id) != "" else "", where])  # 감독 ★ · 특성 (C-099)
 		var hunger: int = _t.companion_hunger_stage(unit_id)
 		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
 			_portrait_row(HungerFace.face(hunger, info.get("kin", false)), "   " + (_t.kin_thirst_tip(unit_id) if info.get("kin", false)

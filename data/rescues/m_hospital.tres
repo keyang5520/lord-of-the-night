@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_rhjth"]
+
+[resource]
+script = ExtResource("1_rhjth")
+id = "m_hospital"
+display_name = "탈주 수녀원장"
+star = 5
+site = "pilgrim_rest"
+day_from = 15
+need = "visits:pilgrim_rest:2"
+guard = "silver_monk|priest|silver_monk"
+hint_when = "day:15"
+hint = "순례자 쉼터에 교회를 등진 수녀원장이 머문답니다. 수도사들이 뒤를 쫓는다는군요."
+quote = "상처에 종교는 필요 없어요."
+fit = "hospital"
+effect_kind = "text"
+effect_text = "부상 치료 반나절"

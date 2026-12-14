@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_hiw2t"]
+
+[resource]
+script = ExtResource("1_hiw2t")
+id = "h_cecil"
+kind = "hunter"
+display_name = "세실"
+job = "healer"
+star = 5
+site = "crypt_3"
+day_from = 15
+need = "wins:crypt_3:1"
+guard = "wraith|wraith|ghoul"
+hint_when = "day:15"
+hint = "지하 묘소 3층에 봉인된 관이 있답니다. 뼈 수도원장을 쓰러뜨리면 열릴지도요."
+quote = "…몇 년이나 잤나요? 피 냄새가 나는군요."

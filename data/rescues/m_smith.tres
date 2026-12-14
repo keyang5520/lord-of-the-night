@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_tpk6n"]
+
+[resource]
+script = ExtResource("1_tpk6n")
+id = "m_smith"
+display_name = "드워프 공방장"
+star = 5
+site = "dwarf_workshop"
+day_from = 16
+guard = "dwarf_shield|dwarf_shield|dwarf_gunner"
+hint_when = "day:16"
+hint = "드워프 공방에 늙은 공방장이 있답니다. 끌고 오면 드워프들이 가만있지 않겠지요."
+quote = "망치는 내 것이오. 손은… 빌려 드리지."
+fit = "smithy"
+effect_kind = "text"
+effect_text = "강화 비용 절반"

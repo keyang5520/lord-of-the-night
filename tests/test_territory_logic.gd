@@ -55,6 +55,7 @@ func _init() -> void:
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
+	_run("★5 (C-099 6 · 7장): 15일부터 · 그 건물만 · ★5 효과 · 명인 계약서 · 전설 사냥꾼", _test_star5)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -4225,7 +4226,7 @@ func _test_rescues() -> void:
 	run.recruited.clear()
 	run.rescue_done.clear()
 	run.sync_companions_to_territory()
-	_check(RunState.rescues().size() == 12 and run.companion_roster().keys() == ["lord"], "구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독 동료 없음")
+	_check(RunState.rescues().filter(func(r: RescueData) -> bool: return r.star == 4 or r.id in ["hunter", "wolf_child"]).size() == 12 and run.companion_roster().keys() == ["lord"], "★4 구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독 동료 없음")
 	_check(run.rescue_usable(RunState.rescue_data("h_brann")) and not run.rescue_usable(RunState.rescue_data("h_grey")), "수인 · 힐러 사냥꾼은 직업 데이터가 없어 아직 안 나옴")
 	# 볼크: 1일 복선 → 9일 기한 첫날 → 대장간 2레벨이면 갈림길에 ☠ 구출 핀
 	var notes: Array[String] = []
@@ -4250,7 +4251,8 @@ func _test_rescues() -> void:
 	locked.crossroads.need = "금화 300"
 	var night2 := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 10, "")
 	night2.rescue_pins = locked
-	night2.place_pins()
+	night2.pins.clear()  # 「?」는 빈 자리에만 놓임
+	night2._place_rescues([])
 
 	_check(night2.pins.crossroads.kind == "rescue_wait" and night2.recruit_points.is_empty(), "조건이 모자라면 「?」 핀 (싸움 없음)")
 	run.recruit("blacksmith")
@@ -4322,3 +4324,58 @@ func _test_dark_merchant() -> void:
 	night.act("cart")
 	night.act("cart")
 	_check(opened.size() == 2 and night.minutes == before + 30 and night.cart_visited, "들르면 +30분은 한 번만 · 상점 화면 신호")
+
+
+func _test_star5() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var masters: Array = RunState.rescues().filter(func(r: RescueData) -> bool: return r.fit != "")
+	_check(masters.size() == 21 and masters.filter(func(r: RescueData) -> bool: return r.source == "contract").size() == 9, "★5 감독 21 (밤 핀 12 · 명인 계약서 9) + 드워프 호감 2")
+	_check(not run.rescue_pins(14).has("beast_grave") and run.rescue_pins(15).has("beast_grave"), "15일 전엔 ★5 없음")
+	run.recruit("m_lodge")
+	var sid: String = String(run.sup_list[-1].id)
+	var lodge := _hut(t, "hunting_lodge", Vector2i(0, 0))
+	var smithy := _hut(t, "smithy", Vector2i(4, 0))
+	_check(t.sup_star(sid) == 5 and t.companion_name(sid) == "짐승 무덤지기" and t.assign_block_reason(sid, lodge.uid) == "" and t.assign_block_reason(sid, smithy.uid) != "",
+		"★5 짐승 무덤지기: 사냥막만 감독")
+	_check(t.sup_effect_text(sid).contains("적 1마리"), "★5 효과 글")
+	run.recruit("m_mill")
+	var mid: String = String(run.sup_list[-1].id)
+	var mill := _hut(t, "mill", Vector2i(8, 0))
+	t.companions[mid].effect_kind = ""
+	var base: float = t.sup_bonus(mid, mill)
+	run.sync_companions_to_territory()
+	_check(is_equal_approx(t.sup_bonus(mid, mill) - base, 1.0 * t.rules.fatigue_supervise_mult[0]), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, t.sup_bonus(mid, mill)])
+	run.recruit("m_training")
+	var tid: String = String(run.sup_list[-1].id)
+	var yard := _hut(t, "training_yard", Vector2i(12, 0))
+	t.assign(tid, yard.uid)
+	_check(is_equal_approx(run._training_mult(), 2.0), "★5 뼈 교관: 훈련 경험 ×2")
+	_check(String(run.rescue_pins(16).dwarf_barracks.need).contains("장악"), "탈영 기사: 드워프 초병 막사 장악이 먼저")
+	run.field_flags["outpost:dwarf_barracks"] = true
+	_check(String(run.rescue_pins(16).dwarf_barracks.need) == "", "막사를 장악하면 열림")
+	run.dwarf_favor = 40
+	run.recruit("m_smith")
+	_check(run.dwarf_favor == 10, "드워프 공방장을 끌고 오면 호감 −30")
+	# 명인 계약서
+	t.rules.dark_contract_chance = 1.0
+	t.dark_merchant.fill(15, t.rng)
+	var contract: Array = t.dark_merchant.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "contract")
+	_check(contract.size() == 1 and RunState.rescue_data(String(contract[0].id)).source == "contract", "15일부터 어둠의 상인에 명인 계약서")
+	t.gold = 999
+	t.blood = 99
+	t.dark_merchant.buy(contract[0])
+	var notes: Array[String] = []
+	run._take_arrivals(notes)
+	_check(int(run.sup_list[-1].star) == 5 and String(run.sup_list[-1].master) == String(contract[0].id) and t.blood == 39 and notes[0].contains("계약서"), "계약서 → 새벽에 ★5 (금화 300 · 피 60)")
+	t.dark_merchant.fill(16, t.rng)
+	_check(not t.dark_merchant.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "contract" and e.id == contract[0].id), "이미 있는 ★5는 계약서에 안 나옴")
+	# 전설 사냥꾼
+	_hut(t, "hunters_quarters", Vector2i(16, 0)).level = 3
+	_check(not run.rescue_pins(20).has("border_keep") and run.rescue_pins(21).has("border_keep"), "하르간 (전사 ★5)은 21일부터")
+	run.recruit("h_nia")
+	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_nia" and int(h.star) == 5 and h.job == "archer"), "구하면 ★5 궁수 니아")
+	_check(not run.rescue_usable(RunState.rescue_data("h_ironclaw")) and not run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5는 직업 데이터가 생기면")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	copy.sync_companions_to_territory()
+	_check(copy.territory.sup_effect_text(tid).contains("훈련") and copy.territory.sup_star(mid) == 5, "★5 감독 저장")

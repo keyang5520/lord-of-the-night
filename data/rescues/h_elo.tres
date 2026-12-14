@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_p82e6"]
+
+[resource]
+script = ExtResource("1_p82e6")
+id = "h_elo"
+kind = "hunter"
+display_name = "엘로"
+job = "buffer"
+star = 5
+site = "crystal_cave"
+day_from = 16
+guard = "ore_beast|ore_beast|bat_swarm"
+hint_when = "day:16"
+hint = "수정 동굴에서 노래가 들린답니다. 노래를 들은 광부들은 지치지 않는다는군요."
+quote = "제 노래가 끝나기 전엔 아무도 안 쓰러져요."

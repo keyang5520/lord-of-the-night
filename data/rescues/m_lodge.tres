@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_h4qob"]
+
+[resource]
+script = ExtResource("1_h4qob")
+id = "m_lodge"
+display_name = "짐승 무덤지기"
+star = 5
+site = "beast_grave"
+day_from = 15
+guard = "wolf_alpha|ash_fang|wolf"
+hint_when = "day:15"
+hint = "서쪽 짐승 무덤을 지키는 노인이 있답니다. 늑대들이 그를 왕처럼 따른다는군요."
+quote = "짐승은 무덤에서도 사냥을 기억하지."
+fit = "hunting_lodge"
+effect_kind = "text"
+effect_text = "다음 밤 전투 핀 적 1마리 적게"

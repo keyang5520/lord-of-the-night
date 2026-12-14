@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_qvgv8"]
+
+[resource]
+script = ExtResource("1_qvgv8")
+id = "m_training"
+display_name = "뼈 교관"
+star = 5
+site = "moon_altar"
+day_from = 15
+guard = "ruin_skeleton|ruin_skeleton|wraith"
+hint_when = "day:15"
+hint = "달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요."
+quote = "살은 약하다. 뼈부터 단련해라."
+fit = "training_yard"
+effect_kind = "training_x2"
+effect_text = "훈련 경험 ×2"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_s2d8i"]
+
+[resource]
+script = ExtResource("1_s2d8i")
+id = "m_bath"
+display_name = "때밀이 장인"
+star = 5
+day_from = 15
+fit = "bathhouse"
+source = "contract"
+effect_kind = "text"
+effect_text = "피로 회복 +50%"

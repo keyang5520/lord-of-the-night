@@ -10,6 +10,7 @@ size = Vector2i(3, 2)
 cost_wood = 20
 cost_stone = 15
 cost_plank = 5
+talent_slot = true
 effect_text = "사냥꾼 경험 +50/일 · 피로 +15 (C-099)"
 proto = true
 category = "support"

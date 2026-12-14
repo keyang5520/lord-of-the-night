@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_6epcd"]
+
+[resource]
+script = ExtResource("1_6epcd")
+id = "m_tax"
+display_name = "은퇴한 징세관"
+star = 5
+site = "post_station"
+day_from = 16
+guard = "road_patrol|crossbowman|road_patrol"
+hint_when = "day:16"
+hint = "역참에 은퇴한 징세관이 숨어 산답니다. 제국이 그를 다시 부르려 한다는군요."
+quote = "세금은 웃으며 걷는 겁니다."
+fit = "tax_office"
+effect_kind = "text"
+effect_text = "세금 걷는 날 의심 −1"

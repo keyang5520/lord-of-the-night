@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_up8yb"]
+
+[resource]
+script = ExtResource("1_up8yb")
+id = "h_ironclaw"
+kind = "hunter"
+display_name = "쇠발톱"
+job = "beast"
+star = 5
+site = "wild_edge"
+day_from = 15
+guard = "were_scout|were_scout|ash_fang"
+hint_when = "day:15"
+hint = "늑대인간 숲 깊은 곳에 쇠 발톱을 단 짐승 사람이 있답니다."
+quote = "(쇠 발톱으로 땅을 긁는다)"

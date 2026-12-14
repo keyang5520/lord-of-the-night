@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_dr2oh"]
+
+[resource]
+script = ExtResource("1_dr2oh")
+id = "m_kiln"
+display_name = "가마장이"
+star = 5
+day_from = 15
+fit = "brick_kiln"
+source = "contract"
+effect_kind = "eff"
+effect_value = 0.5
+effect_text = "벽돌 ×1.5 (효율 +50%)"

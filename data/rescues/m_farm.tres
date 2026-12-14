@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_7qcil"]
+
+[resource]
+script = ExtResource("1_7qcil")
+id = "m_farm"
+display_name = "도망친 농장 관리인"
+star = 5
+site = "plains_gate"
+day_from = 15
+need = "visits:signpost:1;wins:crossroads:1"
+guard = "road_patrol|crossbowman|road_patrol"
+hint_when = "day:15"
+hint = "현상금 붙은 농장 관리인이 들판 어귀에 숨었답니다. 큰길 사냥꾼들이 먼저 찾겠지요."
+quote = "곡식은 거짓말을 안 합니다. 장부는 하지만."
+fit = "farm"
+effect_kind = "eff"
+effect_value = 0.5
+effect_text = "곡식 ×1.5 (효율 +50%)"

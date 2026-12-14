@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_aa0d8"]
+
+[resource]
+script = ExtResource("1_aa0d8")
+id = "m_quarry"
+display_name = "절벽 석공"
+star = 5
+site = "quarry_cliff"
+day_from = 15
+guard = "dwarf_shield|dwarf_gunner|dwarf_shield"
+hint_when = "day:15"
+hint = "채석 절벽에 혼자 돌을 쪼는 석공이 산답니다. 드워프 순찰이 붙어 있다는군요."
+quote = "돌은 말을 안 하지. 그래서 좋아."
+fit = "quarry"
+effect_kind = "eff"
+effect_value = 0.2
+effect_text = "돌 작업마다 20% 벽돌 1 (지금은 효율 +20%)"

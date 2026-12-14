@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_ko1oa"]
+
+[resource]
+script = ExtResource("1_ko1oa")
+id = "m_canteen"
+display_name = "궁정 요리사"
+star = 5
+day_from = 15
+fit = "canteen"
+source = "contract"
+effect_kind = "text"
+effect_text = "포만 +50%"

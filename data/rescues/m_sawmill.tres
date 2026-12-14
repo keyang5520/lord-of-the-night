@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_udh5t"]
+
+[resource]
+script = ExtResource("1_udh5t")
+id = "m_sawmill"
+display_name = "톱장이"
+star = 5
+day_from = 15
+fit = "sawmill"
+source = "contract"
+effect_kind = "eff"
+effect_value = 0.5
+effect_text = "판자 ×1.5 (효율 +50%)"

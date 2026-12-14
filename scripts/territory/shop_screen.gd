@@ -345,6 +345,8 @@ func _effect_text(e: Dictionary) -> String:
 	match String(e.kind):
 		"slave":
 			return "영지민 (공포 60 · 기분 30에서 시작)"
+		"contract":
+			return "★5 감독이 새벽에 성으로 (그 건물만 감독)"
 		"person":
 			return "새벽에 성으로 옴 (%s)" % ("건물 하나를 감독" if String(e.id) == "sup" else "밤 사냥에 데려감 · 사냥꾼 숙소 침대 1")
 		"gear":

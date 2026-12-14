@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_a05am"]
+
+[resource]
+script = ExtResource("1_a05am")
+id = "m_mill"
+display_name = "풍차 주인"
+star = 5
+site = "granary"
+day_from = 15
+guard = "bandit_raider|bandit|bandit_archer"
+hint_when = "day:15"
+hint = "곡물 창고를 도적이 차지했답니다. 풍차 주인이 창고 안에 묶여 있다는군요."
+quote = "바람만 불면 밀가루는 내가 만들지."
+fit = "mill"
+effect_kind = "eff"
+effect_value = 1.0
+effect_text = "밀가루 작업 시간 절반 (효율 +100%)"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_ywgk1"]
+
+[resource]
+script = ExtResource("1_ywgk1")
+id = "m_mana"
+display_name = "떠돌이 마도사"
+star = 5
+day_from = 15
+fit = "mana_plant"
+source = "contract"
+effect_kind = "eff"
+effect_value = 0.2
+effect_text = "마력 +20%"

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_fgpqy"]
+
+[resource]
+script = ExtResource("1_fgpqy")
+id = "h_hargan"
+kind = "hunter"
+display_name = "하르간"
+job = "warrior"
+star = 5
+site = "border_keep"
+day_from = 21
+guard = "dwarf_commander|dwarf_shield|dwarf_shield"
+hint_when = "day:20"
+hint = "국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요."
+quote = "감옥에서 나가게 해 주면 칼을 빌려 드리지."

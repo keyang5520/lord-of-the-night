@@ -260,6 +260,8 @@ func _build_all() -> void:
 		_make_card(row)
 	for row in _read_csv("equipment.csv"):
 		_make_equipment(row)
+	for row in _read_csv("masters.csv"):  # ★5 감독 (C-099 6장)
+		_make_master(row)
 	for row in _read_csv("hunters.csv"):  # 이름 있는 사냥꾼 ★4 (C-099 5장)
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("night_events.csv"):
@@ -578,7 +580,8 @@ func _make_night_event(row: Dictionary) -> void:
 
 
 ## ★4 기한 구출 (C-099): 감독 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) → data/rescues/<id>.tres
-const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "moon", "bed", "day"]
+const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "moon", "bed", "day", "flag"]
+const MASTER_EFFECTS: Array[String] = ["eff", "training_x2", "text"]
 const HUNTER_JOBS: Array[String] = ["warrior", "archer", "buffer", "assassin", "beast", "healer"]
 
 
@@ -609,6 +612,34 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 		if not FileAccess.file_exists("res://data/enemies/%s.tres" % enemy) and not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/%s.tres" % enemy)):
 			_error("구출 %s: 모르는 적 '%s'" % [id, enemy])
 	_save(r, "res://data/rescues/%s.tres" % id)
+
+
+## ★5 감독 (masters.csv): 밤 핀 (source pin)은 구출과 같은 흐름, 계약서 (contract)는 어둠의 상인에서
+func _make_master(row: Dictionary) -> void:
+	var source: String = row.source
+	if source == "pin":
+		_make_rescue("sup", row.id, row.name, "", 5, row, "")
+	else:
+		var m := RescueData.new()
+		m.id = row.id
+		m.kind = "sup"
+		m.display_name = row.name
+		m.star = 5
+		m.day_from = int(row.day_from)
+		m.day_to = int(row.day_to)
+		_save(m, "res://data/rescues/%s.tres" % m.id)
+	var r: RescueData = _pending[-1].resource
+	r.fit = row.fit
+	r.source = source
+	r.effect_kind = row.effect_kind
+	r.effect_value = float(row.effect_value)
+	r.effect_text = row.effect_text
+	if not source in ["pin", "contract"]:
+		_error("★5 감독 %s: 모르는 출처 '%s'" % [row.id, source])
+	if not r.effect_kind in MASTER_EFFECTS:
+		_error("★5 감독 %s: 모르는 효과 '%s'" % [row.id, r.effect_kind])
+	if not FileAccess.file_exists("res://data/buildings/%s.tres" % r.fit):
+		_error("★5 감독 %s: 모르는 건물 '%s'" % [row.id, r.fit])
 
 
 func _make_card(row: Dictionary) -> void:

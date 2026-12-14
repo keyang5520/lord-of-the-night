@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_jah2v"]
+
+[resource]
+script = ExtResource("1_jah2v")
+id = "m_fishing"
+display_name = "늙은 어부"
+star = 5
+day_from = 15
+fit = "fishing_hut"
+source = "contract"
+effect_kind = "eff"
+effect_value = 0.5
+effect_text = "생선 ×1.5 (효율 +50%)"

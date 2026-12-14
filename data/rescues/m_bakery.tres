@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_yafsd"]
+
+[resource]
+script = ExtResource("1_yafsd")
+id = "m_bakery"
+display_name = "새벽 제빵사"
+star = 5
+day_from = 15
+fit = "bakery"
+source = "contract"
+effect_kind = "eff"
+effect_value = 0.5
+effect_text = "빵 ×1.5 (효율 +50%)"

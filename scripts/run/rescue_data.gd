@@ -27,3 +27,10 @@ extends Resource
 @export var miss: String = ""
 ## 합류할 때 한마디
 @export var quote: String = ""
+## ★5 감독 (masters.csv): 그 건물만 감독 · 어디서 오나 (pin 밤 핀 · contract 어둠의 상인 명인 계약서) · ★5 효과
+@export var fit: String = ""
+@export var source: String = "pin"
+## "eff" 맞는 건물 효율 + effect_value · "training_x2" 훈련 경험 ×2 · "text" 글만 (아직 효과 없음)
+@export var effect_kind: String = ""
+@export var effect_value: float = 0.0
+@export var effect_text: String = ""

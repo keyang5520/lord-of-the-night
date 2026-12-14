@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_ifn6i"]
+
+[resource]
+script = ExtResource("1_ifn6i")
+id = "h_rhea"
+kind = "hunter"
+display_name = "레아"
+job = "assassin"
+star = 5
+site = "trade_road"
+day_from = 16
+need = "wins:trade_road:1"
+guard = "powder_bandit|bandit_raider|crossbowman"
+hint_when = "day:16"
+hint = "상단 큰길 현상수배범 뒤에 진짜 암살자가 있답니다. 현상범부터 잡으면 나타나겠지요."
+quote = "현상금은 반씩 나누죠. 제 목에 붙은 것도."

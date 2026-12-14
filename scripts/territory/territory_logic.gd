@@ -1622,6 +1622,8 @@ func sup_bonus(unit_id: String, b: Dictionary) -> float:
 	var star: int = clampi(sup_star(unit_id), 1, 5)
 	var bonus: float = rules.sup_fit_bonus[star - 1] if sup_fits(unit_id, String(b.id)) else rules.sup_other_bonus[star - 1]
 	bonus += rules.eff_per_level * (int(info.get("level", 1)) - 1)
+	if String(info.get("effect_kind", "")) == "eff" and sup_fits(unit_id, String(b.id)):  # ★5 효과 (C-099 6장)
+		bonus += float(info.get("effect_value", 0.0))
 	if sup_traits(unit_id).has("workaholic"):
 		bonus += rules.sup_workaholic
 	if sup_traits(unit_id).has("legend_hand"):
@@ -1649,6 +1651,12 @@ func _two_buildings_bonus(b: Dictionary) -> float:
 func sup_star(unit_id: String) -> int:
 	return int(companions.get(unit_id, {}).get("star", 1))
 
+
+## ★5 효과 글 (C-099 6장, 없으면 "")
+func sup_effect_text(unit_id: String) -> String:
+	var master: String = String(companions.get(unit_id, {}).get("master", ""))
+	var r: RescueData = RunState.rescue_data(master) if master != "" else null
+	return r.effect_text if r != null else ""
 
 func sup_traits(unit_id: String) -> Array:
 	return companions.get(unit_id, {}).get("traits", [])

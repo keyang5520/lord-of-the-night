@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_4l34l"]
+
+[resource]
+script = ExtResource("1_4l34l")
+id = "m_military"
+display_name = "탈영 기사"
+star = 5
+site = "dwarf_barracks"
+day_from = 16
+need = "flag:outpost:dwarf_barracks"
+guard = "dwarf_shield|dwarf_shield|turret"
+hint_when = "day:16"
+hint = "드워프 초병 막사 지하에 제국 탈영 기사가 갇혀 있답니다. 막사를 먼저 차지해야겠지요."
+quote = "교단의 칼끝이 어디로 오는지 압니다."
+fit = "military"
+effect_kind = "text"
+effect_text = "교단의 진격 방어선 +1칸"

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_a6s3w"]
+
+[resource]
+script = ExtResource("1_a6s3w")
+id = "m_forager"
+display_name = "습지 은자"
+star = 5
+site = "mushroom_marsh"
+day_from = 15
+need = "visits:mushroom_marsh:2"
+guard = "spider|spider|spider"
+hint_when = "day:15"
+hint = "버섯 습지에 사는 은자가 낯선 사람을 시험한답니다. 몇 번은 찾아가야 얼굴을 보인다는군요."
+quote = "버섯은 독도 되고 약도 되지. 당신처럼."
+fit = "forager_hut"
+effect_kind = "text"
+effect_text = "과일 작업마다 약초 1"

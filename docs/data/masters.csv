@@ -1,0 +1,22 @@
+id,name,fit,source,site,day_from,day_to,need,guard,hint_when,hint,miss,quote,effect_kind,effect_value,effect_text
+m_smith,드워프 공방장,smithy,pin,dwarf_workshop,16,28,,dwarf_shield|dwarf_shield|dwarf_gunner,day:16,드워프 공방에 늙은 공방장이 있답니다. 끌고 오면 드워프들이 가만있지 않겠지요.,,망치는 내 것이오. 손은… 빌려 드리지.,text,0,강화 비용 절반
+m_quarry,절벽 석공,quarry,pin,quarry_cliff,15,28,,dwarf_shield|dwarf_gunner|dwarf_shield,day:15,채석 절벽에 혼자 돌을 쪼는 석공이 산답니다. 드워프 순찰이 붙어 있다는군요.,,돌은 말을 안 하지. 그래서 좋아.,eff,0.2,돌 작업마다 20% 벽돌 1 (지금은 효율 +20%)
+m_military,탈영 기사,military,pin,dwarf_barracks,16,28,flag:outpost:dwarf_barracks,dwarf_shield|dwarf_shield|turret,day:16,드워프 초병 막사 지하에 제국 탈영 기사가 갇혀 있답니다. 막사를 먼저 차지해야겠지요.,,교단의 칼끝이 어디로 오는지 압니다.,text,0,교단의 진격 방어선 +1칸
+m_lodge,짐승 무덤지기,hunting_lodge,pin,beast_grave,15,28,,wolf_alpha|ash_fang|wolf,day:15,서쪽 짐승 무덤을 지키는 노인이 있답니다. 늑대들이 그를 왕처럼 따른다는군요.,,짐승은 무덤에서도 사냥을 기억하지.,text,0,다음 밤 전투 핀 적 1마리 적게
+m_lumber,늙은 나무지기,lumber_yard,pin,heart_tree,15,28,,were_scout|wolf|wolf,day:15,늙은 나무의 심장에 나무와 이야기하는 사람이 산답니다.,,베어도 되는 나무를 알려 드리지.,eff,0.43,나무 작업 시간 −30% (효율 +43%)
+m_forager,습지 은자,forager_hut,pin,mushroom_marsh,15,28,visits:mushroom_marsh:2,spider|spider|spider,day:15,버섯 습지에 사는 은자가 낯선 사람을 시험한답니다. 몇 번은 찾아가야 얼굴을 보인다는군요.,,버섯은 독도 되고 약도 되지. 당신처럼.,text,0,과일 작업마다 약초 1
+m_farm,도망친 농장 관리인,farm,pin,plains_gate,15,28,visits:signpost:1;wins:crossroads:1,road_patrol|crossbowman|road_patrol,day:15,현상금 붙은 농장 관리인이 들판 어귀에 숨었답니다. 큰길 사냥꾼들이 먼저 찾겠지요.,,곡식은 거짓말을 안 합니다. 장부는 하지만.,eff,0.5,곡식 ×1.5 (효율 +50%)
+m_mill,풍차 주인,mill,pin,granary,15,28,,bandit_raider|bandit|bandit_archer,day:15,곡물 창고를 도적이 차지했답니다. 풍차 주인이 창고 안에 묶여 있다는군요.,,바람만 불면 밀가루는 내가 만들지.,eff,1.0,밀가루 작업 시간 절반 (효율 +100%)
+m_tax,은퇴한 징세관,tax_office,pin,post_station,16,28,,road_patrol|crossbowman|road_patrol,day:16,역참에 은퇴한 징세관이 숨어 산답니다. 제국이 그를 다시 부르려 한다는군요.,,세금은 웃으며 걷는 겁니다.,text,0,세금 걷는 날 의심 −1
+m_hospital,탈주 수녀원장,hospital,pin,pilgrim_rest,15,28,visits:pilgrim_rest:2,silver_monk|priest|silver_monk,day:15,순례자 쉼터에 교회를 등진 수녀원장이 머문답니다. 수도사들이 뒤를 쫓는다는군요.,,상처에 종교는 필요 없어요.,text,0,부상 치료 반나절
+m_clinic,약초 수녀,herb_hut,pin,ossuary,15,28,,ghoul|wraith|ghoul,day:15,납골 탑에 약초 수녀가 갇혀 있답니다.,,뼈 사이에서도 약초는 자라요.,text,0,검진 피 +1/명
+m_training,뼈 교관,training_yard,pin,moon_altar,15,28,,ruin_skeleton|ruin_skeleton|wraith,day:15,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,,살은 약하다. 뼈부터 단련해라.,training_x2,0,훈련 경험 ×2
+m_carpenter,떠돌이 대목수,carpenter,contract,,15,28,,,,,,,text,0,동시 공사 +1
+m_canteen,궁정 요리사,canteen,contract,,15,28,,,,,,,text,0,포만 +50%
+m_bakery,새벽 제빵사,bakery,contract,,15,28,,,,,,,eff,0.5,빵 ×1.5 (효율 +50%)
+m_smokehouse,연기 장인,smokehouse,contract,,15,28,,,,,,,text,0,훈제 고기 안 상함
+m_fishing,늙은 어부,fishing_hut,contract,,15,28,,,,,,,eff,0.5,생선 ×1.5 (효율 +50%)
+m_sawmill,톱장이,sawmill,contract,,15,28,,,,,,,eff,0.5,판자 ×1.5 (효율 +50%)
+m_kiln,가마장이,brick_kiln,contract,,15,28,,,,,,,eff,0.5,벽돌 ×1.5 (효율 +50%)
+m_mana,떠돌이 마도사,mana_plant,contract,,15,28,,,,,,,eff,0.2,마력 +20%
+m_bath,때밀이 장인,bathhouse,contract,,15,28,,,,,,,text,0,피로 회복 +50%

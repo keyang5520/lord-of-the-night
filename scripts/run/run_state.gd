@@ -742,10 +742,16 @@ func training_seats() -> int:
 func _training_mult() -> float:
 	if territory == null:
 		return 1.0
+	var mult: float = 1.0
 	for b: Dictionary in territory.buildings:
-		if b.id == "training_yard" and int(b.days_left) == 0 and int(b.get("level", 1)) >= 2:
-			return _territory_rules().training_exp_mult_2
-	return 1.0
+		if b.id != "training_yard" or int(b.days_left) != 0:
+			continue
+		if int(b.get("level", 1)) >= 2:
+			mult = maxf(mult, _territory_rules().training_exp_mult_2)
+		var who: String = String(b.get("assigned", ""))
+		if who != "" and String(territory.companions.get(who, {}).get("effect_kind", "")) == "training_x2":  # ★5 뼈 교관 (C-099)
+			mult *= 2.0
+	return mult
 
 
 ## 사냥꾼의 낮 (C-099 10장): 다쳤으면 치료 (하루씩 줄어듦) / 훈련장 (경험 +50 · 피로 +15) / 숙소 쉼 (피로 −60)
@@ -1017,6 +1023,10 @@ func _take_arrivals(report: Array[String]) -> void:
 	territory.arrivals.clear()
 	for a: Dictionary in list:
 		var why: String = String(a.get("why", ""))
+		if String(a.type) == "master":  # 명인 계약서 (어둠의 상인, C-099)
+			recruit(String(a.id))
+			report.append("%s ★★★★★가 계약서를 들고 성에 왔습니다. (%s만 감독)" % [rescue_data(String(a.id)).display_name, TerritoryLogic.building_data(rescue_data(String(a.id)).fit).display_name])
+			continue
 		if String(a.type) == "sup":
 			add_supervisor(int(a.star))
 			var s: Dictionary = sup_list[-1]
@@ -1204,6 +1214,7 @@ func sync_companions_to_territory() -> void:
 	for s: Dictionary in sup_list:  # 무작위 감독 ★1~3 (C-099)
 		var sid: String = String(s.id)
 		info[sid] = {"name": s.name, "star": int(s.star), "fit": Array(s.fit), "traits": Array(s.traits), "level": levels.get(sid, 1), "exp": int(sup_exp.get(sid, 0)),
+			"master": String(s.get("master", "")), "effect_kind": rescue_data(String(s.master)).effect_kind if s.has("master") else "", "effect_value": rescue_data(String(s.master)).effect_value if s.has("master") else 0.0,
 			"kin": false, "fatigue": fatigue.get(sid, 0), "injured": false, "loyalty": 100}
 	territory.companions = info
 	territory.hunter_beds_free = maxi(hunter_beds() - hunter_list.size(), 0)
@@ -3272,6 +3283,8 @@ static func rescue_data(id: String) -> RescueData:
 
 ## 이 판에서 쓸 수 있는 구출인가 (사냥꾼은 그 직업의 틀 유닛이 있어야, 수인 · 힐러는 아직 없음)
 func rescue_usable(r: RescueData) -> bool:
+	if r.site == "":  # 명인 계약서 ★5는 핀이 아님 (어둠의 상인)
+		return false
 	if r.kind == "sup":  # 감독은 전투 데이터가 없어도 됨 (루 · 오스릭)
 		return true
 	return Units.exists(String(_territory_rules().hunter_jobs.get(r.job, "")))
@@ -3312,6 +3325,9 @@ func _need_gap(part: String, day: int) -> String:
 			return "" if v >= n else "%s에 %d번 가 보기 (지금 %d)" % [_site_name(arg), n, v]
 		"moon":
 			return "" if moon_phase(day) == arg else "보름 밤에만"
+		"flag":  # 런 깃발 (예: 초소 장악 "outpost:dwarf_barracks")
+			var flag: String = part.substr(5)
+			return "" if field_flags.has(flag) else ("%s 장악 필요" % _site_name(flag.get_slice(":", 1)) if flag.begins_with("outpost:") else flag)
 		"bed":
 			return "" if hunter_room() else "사냥꾼 숙소에 빈 침대"
 	return part
@@ -3389,6 +3405,13 @@ func recruit(unit_id: String) -> void:
 		if rescue_done.has(r.id):
 			return
 		rescue_done.append(r.id)
+		if r.fit != "":  # ★5 감독: 그 건물만 (C-099 6장)
+			add_supervisor(5, r.display_name, r.fit)
+			sup_list[-1].master = r.id
+			if r.id == "m_smith":  # 드워프 공방장을 끌고 옴 = 호감 길과 반대
+				dwarf_favor = maxi(dwarf_favor + (load("res://data/field/rules.tres") as FieldRules).favor_loot, 0)
+			sync_companions_to_territory()
+			return
 		if r.kind == "hunter":
 			add_hunter(r.star, r.job, r.display_name, r.id)
 			return

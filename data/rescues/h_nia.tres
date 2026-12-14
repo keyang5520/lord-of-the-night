@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_iil55"]
+
+[resource]
+script = ExtResource("1_iil55")
+id = "h_nia"
+kind = "hunter"
+display_name = "니아"
+job = "archer"
+star = 5
+site = "moon_glade"
+day_from = 15
+guard = "were_scout|were_scout|wolf"
+hint_when = "day:15"
+hint = "달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다."
+quote = "달이 보는 건 저도 봐요."

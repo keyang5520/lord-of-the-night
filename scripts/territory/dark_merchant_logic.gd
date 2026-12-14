@@ -72,6 +72,15 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 	stock.append(_entry("item", night_item, 1, roundi(50 * r.dark_markup), 1, false))
 	var odd: Dictionary = r.dark_consumables[rng.randi_range(0, r.dark_consumables.size() - 1)]  # 수상한 소모품 1
 	stock.append(_entry("item", String(odd.id), 1, int(odd.price), 1, false))
+	if day >= r.dark_contract_day and rng.randf() < r.dark_contract_chance:  # 명인 계약서 (C-099 6장): 아직 없는 ★5 하나
+		var owned: Array = _terr().companions.values().map(func(i: Dictionary) -> String: return String(i.get("master", "")))
+		var left: Array = RunState.rescues().filter(func(m: RescueData) -> bool: return m.source == "contract" and m.star == 5 and not owned.has(m.id))
+		if not left.is_empty():
+			var m: RescueData = left[rng.randi_range(0, left.size() - 1)]
+			var c: Dictionary = _entry("contract", m.id, 1, r.dark_contract_gold, 1, false)
+			c.blood = r.dark_contract_blood
+			c.confirm = true
+			stock.append(c)
 
 
 ## 장비: 그 단계 대장간 무기 + 상자 장신구 (고급 · 희귀)
@@ -132,6 +141,12 @@ func buy(entry: Dictionary) -> String:
 			var p: Dictionary = t.book.add((own.person as Dictionary).duplicate(true))
 			t.secret.add(r.dark_people_suspicion, "어둠의 상인")
 			return _note("노예 %s%s 금화 %d에 샀습니다. (의심 +%d)" % [p.name, ConfirmBox.obj(String(p.name)), price_of(own), r.dark_people_suspicion])
+		"contract":  # 명인 계약서: ★5 감독이 새벽에 성으로
+			t.gold -= price_of(own)
+			t.blood -= int(own.get("blood", 0))
+			own.left = 0
+			t.arrivals.append({"type": "master", "id": String(own.id), "why": "명인 계약서"})
+			return _note("%s%s 샀습니다. 새벽에 성으로 옵니다." % [entry_name(own), ConfirmBox.obj(entry_name(own))])
 		"person":
 			t.gold -= price_of(own)
 			t.blood -= int(own.get("blood", 0))
@@ -158,6 +173,9 @@ func entry_name(entry: Dictionary) -> String:
 			var race: String = {"human": "인간", "dwarf": "드워프", "werewolf": "늑대인간"}.get(String(p.race), String(p.race))
 			var skill: String = String(p.skills.keys()[0]) if not (p.skills as Dictionary).is_empty() else ""
 			return "노예 %s (%s · %s ★★)" % [p.name, race, _terr().book.table.skills.get(skill, skill)]
+		"contract":
+			var m: RescueData = RunState.rescue_data(String(entry.id))
+			return "명인 계약서: %s ★★★★★ (%s)" % [m.display_name, TerritoryLogic.building_data(m.fit).display_name] if m != null else "명인 계약서"
 		"person":
 			return "%s %s" % ["감독감" if String(entry.id) == "sup" else "사냥꾼감", "★".repeat(int(entry.star))]
 	return super.entry_name(entry)

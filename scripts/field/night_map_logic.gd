@@ -675,6 +675,8 @@ func _place_rescues(events: Array[NightEventData]) -> void:
 		if not site_open(at):
 			continue
 		var info: Dictionary = rescue_pins[at]
+		if String(info.need) != "" and pins.has(at):  # 「?」는 빈 자리에만 (현상수배 · 보스처럼 먼저 이겨야 하는 핀을 덮지 않음)
+			continue
 		var pin: Dictionary
 		if String(info.need) == "":
 			pin = _make_pin("rescue", at, events)

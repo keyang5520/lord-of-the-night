@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_ke855"]
+
+[resource]
+script = ExtResource("1_ke855")
+id = "m_lumber"
+display_name = "늙은 나무지기"
+star = 5
+site = "heart_tree"
+day_from = 15
+guard = "were_scout|wolf|wolf"
+hint_when = "day:15"
+hint = "늙은 나무의 심장에 나무와 이야기하는 사람이 산답니다."
+quote = "베어도 되는 나무를 알려 드리지."
+fit = "lumber_yard"
+effect_kind = "eff"
+effect_value = 0.43
+effect_text = "나무 작업 시간 −30% (효율 +43%)"

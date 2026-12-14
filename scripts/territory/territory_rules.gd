@@ -435,6 +435,11 @@ extends Resource
 @export var dark_markup: float = 1.3
 @export var dark_consumables: Array[Dictionary] = [{"id": "stimulant", "price": 30}, {"id": "poison_flask", "price": 35}, {"id": "revive_incense", "price": 60}, {"id": "bat_whistle", "price": 40}]
 @export var dark_people_suspicion: int = 3
+## 명인 계약서 (C-099 6장): 15일부터 10% · 금화 · 피
+@export var dark_contract_day: int = 15
+@export var dark_contract_chance: float = 0.1
+@export var dark_contract_gold: int = 300
+@export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
 	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],
