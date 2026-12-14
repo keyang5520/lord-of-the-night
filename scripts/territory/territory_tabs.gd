@@ -141,10 +141,8 @@ const DOCK_MARGIN: float = 8.0
 ## 아래 둥근 아이콘 줄 · 건설 카드 창 (이름 BuildPanel)
 var dock: HBoxContainer
 var build_panel: PanelContainer
-var _cards: HFlowContainer
+var _cards: HBoxContainer
 var _cards_scroll: ScrollContainer
-## 카드 창 높이 = 창(뷰포트) 높이의 30% (C-070, 칩 줄 · 테두리 포함)
-const BUILD_PANEL_RATIO: float = 0.30
 
 
 func build_dock(parent: Control) -> void:
@@ -182,7 +180,7 @@ func build_dock(parent: Control) -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 잔해 | 범위 보기 · ✕) + 줄 바꿈 카드 (세로 스크롤, C-069)
+	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 잔해 | 범위 보기 · ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
@@ -207,7 +205,7 @@ func build_dock(parent: Control) -> void:
 		button.pressed.connect(func() -> void:
 			chip = id
 			refresh()
-			_cards_scroll.scroll_vertical = 0)  # 칩을 바꾸면 맨 위로
+			_cards_scroll.scroll_horizontal = 0)  # 칩을 바꾸면 맨 왼쪽부터 (C-080)
 		head.add_child(button)
 		chip_buttons[id] = button
 	var gap := Control.new()
@@ -237,20 +235,43 @@ func build_dock(parent: Control) -> void:
 	inner.add_child(line)
 	_cards_scroll = ScrollContainer.new()
 	_cards_scroll.name = "BuildCardsScroll"
-	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_cards_scroll.custom_minimum_size = Vector2(0, CARD_SIZE.y + 6)  # 높이는 _layout_bottom이 40%에 맞춤
+	_cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO  # 가로만, 넘칠 때 스크롤바 (C-080)
+	_cards_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_cards_scroll.custom_minimum_size = Vector2(0, card_row_height())  # 카드 한 줄 높이
+	_cards_scroll.gui_input.connect(_on_cards_wheel)
 	inner.add_child(_cards_scroll)
-	_cards = HFlowContainer.new()
+	_cards = HBoxContainer.new()
 	_cards.name = "BuildCards"
-	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards.add_theme_constant_override("h_separation", 8)
-	_cards.add_theme_constant_override("v_separation", 8)
+	_cards.add_theme_constant_override("separation", 8)
 	_cards.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 건물 그림은 도트 그대로
 	_cards_scroll.add_child(_cards)
 	_dynamic["build"] = _cards
 	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	build_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+
+## 카드 창 높이 = 가장 큰 카드 (아래 줄 있는 카드) + 가로 스크롤바 + 여백 (C-080, 화면 크기와 상관없음)
+func card_row_height() -> float:
+	var bar_h: float = 0.0
+	if _cards_scroll != null:
+		bar_h = _cards_scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	return CARD_SIZE.y + SUB_HEIGHT + maxf(bar_h, 8.0) + 4.0
+
+
+## 카드 창 위 휠: 위 = 왼쪽, 아래 = 오른쪽 (카드 약 1장씩). 지도 확대/축소로 새지 않게 여기서 처리 (C-080)
+const WHEEL_STEP: float = 100.0
+
+
+func _on_cards_wheel(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed:
+		return
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		var dir: float = -1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+		_cards_scroll.scroll_horizontal = int(_cards_scroll.scroll_horizontal + dir * WHEEL_STEP)
+		_cards_scroll.accept_event()
 
 
 ## 아래 줄 · 카드 창 자리: 화면 크기에 맞춰 (카드 창은 아이콘 줄 바로 위, 가로는 화면 − 양옆 200까지)
@@ -265,9 +286,7 @@ func _layout_bottom() -> void:
 	build_panel.custom_minimum_size.x = width
 	build_panel.offset_left = -width / 2.0
 	build_panel.offset_right = width / 2.0
-	# 높이 = 창의 40%: 칩 줄 · 선 · 테두리를 뺀 나머지를 카드 스크롤에 (C-069)
-	var overhead: float = build_panel.get_combined_minimum_size().y - _cards_scroll.custom_minimum_size.y
-	_cards_scroll.custom_minimum_size.y = maxf(view.y * BUILD_PANEL_RATIO - overhead, CARD_SIZE.y + 6.0)
+	_cards_scroll.custom_minimum_size.y = card_row_height()  # 카드 한 줄 높이 (C-080)
 	var panel_h: float = build_panel.get_combined_minimum_size().y
 	build_panel.offset_bottom = -DOCK_MARGIN - dock_h - 8.0
 	build_panel.offset_top = build_panel.offset_bottom - panel_h

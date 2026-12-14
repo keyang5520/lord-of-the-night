@@ -227,9 +227,28 @@ func _run() -> void:
 	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘 (글자 없이), 벌목 · 채석 · 채집 구역 없음 (C-059)")
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
-	_check(absf(card_r.size.y - 648.0 * TerritoryTabs.BUILD_PANEL_RATIO) < 4.0, "카드 창 높이 = 화면의 30%% (C-070, %.0f)" % card_r.size.y)
+	_check(card_r.size.y < 648.0 * 0.30, "카드 창 높이 = 카드 한 줄 (화면 30%%보다 얇음, C-080, %.0f)" % card_r.size.y)
 	var flow: Node = tabs.build_panel.find_child("BuildCards", true, false)
-	_check(flow is HFlowContainer and (tabs.build_panel.find_child("BuildCardsScroll", true, false) as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "카드는 줄 바꿈 · 세로 스크롤")
+	var cards_scroll: ScrollContainer = tabs.build_panel.find_child("BuildCardsScroll", true, false)
+	_check(flow is HBoxContainer and cards_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO and cards_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "카드는 한 줄 · 가로 스크롤 (세로 꺼짐, C-080)")
+	# 가장 카드가 많은 칩에서 휠 아래 → 옆으로 (지도 확대는 그대로)
+	var most: String = ""
+	var most_n: int = -1
+	for chip_id: String in tabs.chip_buttons:
+		await _press(tabs.chip_buttons[chip_id])
+		if flow.get_child_count() > most_n:
+			most_n = flow.get_child_count()
+			most = chip_id
+	await _press(tabs.chip_buttons[most])
+	await process_frame
+	var zoom_before: float = scene._grid.zoom_px
+	var over_x: bool = (flow as Control).size.x > cards_scroll.size.x
+	await _click(_rect(cards_scroll).get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	_check(not over_x or cards_scroll.scroll_horizontal > 0, "휠 아래 → 옆으로 넘김 (%s 칩 카드 %d장, %d)" % [most, most_n, cards_scroll.scroll_horizontal])
+	_check(scene._grid.zoom_px == zoom_before, "카드 창 위 휠은 지도 확대/축소로 안 샘")
+	_check(flow.get_child(0).size.y >= TerritoryTabs.CARD_SIZE.y and flow.get_child(0).size.y <= cards_scroll.size.y, "카드가 창 높이 안에 다 보임 (세로로 잘리지 않음)")
+	await _press(tabs.chip_buttons.house)
+	_check(cards_scroll.scroll_horizontal == 0, "칩을 바꾸면 맨 왼쪽부터")
 	await _press(tabs.chip_buttons.welfare)
 	var clinic_card: Button = tabs.build_panel.find_child("BuildItem_herb_hut", true, false)
 	_check(clinic_card != null and _find_button(tabs.build_panel, "약초방") == null, "복지 칩에 「치료소」 카드 (약초방 없음)")
