@@ -81,6 +81,10 @@ func spoil_text(info: Dictionary) -> String:
 			return "📢 포고 「%s」  (한 번 쓰는 즉시 효과, 서랍 차지)\n%s" % [info.name, info.text]
 		"refine":
 			return "🔨 %s\n%s" % [info.name, info.text]
+		"blueprint":
+			return "📐 설계도 「%s」  (그 건물을 지을 수 있음, 영지에 하나)\n%s" % [info.name, info.text]
+		"visitor":
+			return "👤 찾아온 사람: %s\n%s" % [info.name, info.text]
 	return String(info.name)
 
 

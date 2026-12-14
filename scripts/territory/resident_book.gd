@@ -440,6 +440,81 @@ func idle_reason(p: Dictionary) -> String:
 
 
 ## 이 건물 칸에 앉아 일하는 영지민. phase "" 전부 · "day" 낮에 일하는 · "night" 밤에 일하는 (residents.md 7-4)
+# ── 영지민 성장 · 장인 (C-054) ────────────────────────────
+
+## 이 건물에 앉은 장인 (그 건물이 맞는 건물인 장인). 없으면 {}
+func master_of(b: Dictionary) -> Dictionary:
+	for q in seated(int(b.uid)):
+		var kind: String = String(q.get("artisan", ""))
+		if kind != "" and String(_rules().artisans.get(kind, ["", ""])[1]) == String(b.id):
+			return q
+	return {}
+
+
+## 하루 끝 (advance_day): 칸에서 일한 사람마다 그 일의 경험 +10 → ★ 오름 · ★3 숙련 (특성 2개 중 1개 · 직함) · ★5 후계자 (장인 밑에서만)
+func daily_growth(report: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var mult: float = r.workshop_exp_mult if t.count_built("artisan_workshop") > 0 else 1.0
+	for p in people:
+		var b: Dictionary = t.by_uid(int(p.get("work", 0)))
+		if b.is_empty() or int(b.days_left) > 0:
+			continue
+		var skill: String = SKILL_FOR.get(String(b.id), "")
+		if skill == "":
+			continue
+		var master: Dictionary = master_of(b)
+		var under: bool = not master.is_empty() and int(master.id) != int(p.id)
+		var gain: int = roundi(r.exp_per_day * mult * (r.artisan_exp_mult if under else 1.0))
+		if not p.has("exp"):
+			p.exp = {}
+		p.exp[skill] = int(p.exp.get(skill, 0)) + gain
+		var star: int = maxi(int(p.skills.get(skill, 0)), 1)
+		while star < r.skill_star_max and int(p.exp[skill]) >= r.exp_thresholds[mini(star - 1, r.exp_thresholds.size() - 1)]:
+			if star >= 4 and not under:
+				break  # ★5는 장인 밑에서만
+			star += 1
+			p.skills[skill] = star
+			var label: String = String(table.skills.get(skill, skill))
+			if star == 3 and String(p.get("grade", "")) == "":
+				p.grade = "skilled"
+				p.title = "%s %s" % [TerritoryLogic.building_data(String(b.id)).worker if TerritoryLogic.building_data(String(b.id)).worker != "" else label, p.name]
+				var pool: Array = Array(r.skilled_traits).filter(func(id: String) -> bool: return not p.traits.has(id))
+				var offer: Array = []
+				while offer.size() < 2 and not pool.is_empty():
+					offer.append(pool.pop_at(_rng().randi_range(0, pool.size() - 1)))
+				p.trait_offer = offer
+				report.append("%s: %s ★3 — 숙련! 「%s」. 특성 하나를 골라 주세요 (영지민 창)." % [p.name, label, p.title])
+			elif star == 5 and under:
+				p.heir = String(master.artisan)
+				report.append("%s: %s ★5 — %s의 후계자가 됐습니다 (스승 효과 절반)." % [p.name, label, master.name])
+			else:
+				report.append("%s: %s ★%d" % [p.name, label, star])
+
+
+## 숙련 특성 고르기 (C-054): 제안된 2개 중 하나
+func choose_trait(p: Dictionary, trait_id: String) -> bool:
+	if not (p.get("trait_offer", []) as Array).has(trait_id):
+		return false
+	p.traits.append(trait_id)
+	p.trait_offer = []
+	if trait_id == "handy" and not p.skills.is_empty():
+		var first: String = p.skills.keys()[0]
+		p.skills[first] = mini(int(p.skills[first]) + 1, _rules().skill_star_max)
+	return true
+
+
+## 장인 종류 이름 (「?」면 아직 모름)
+func grade_text(p: Dictionary) -> String:
+	if String(p.get("artisan", "")) != "":
+		return "장인 · " + String(_rules().artisans.get(p.artisan, [p.artisan])[0])
+	if String(p.get("heir", "")) != "":
+		return "후계자 (%s)" % String(_rules().artisans.get(p.heir, [p.heir])[0])
+	if String(p.get("grade", "")) == "skilled":
+		return "숙련"
+	return "보통"
+
+
 func seated(uid: int, phase: String = "") -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.job != "idle" and p.work == uid and (phase == "" or works_in(p, phase)))
 
@@ -816,7 +891,8 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
+		var fountain: float = r.fountain_donation if t.buildings.any(func(fb: Dictionary) -> bool: return fb.id == "donor_fountain" and int(fb.days_left) == 0 and t.center_of(fb).distance_to(home_center(p)) <= r.fountain_radius) else 0.0  # 피의 분수 (설계도, C-054)
+		total += r.donation_blood * taste * (1.0 + bath + fountain) * t.edict_donation_mult()
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -1032,6 +1108,10 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key: String in p.get("skills", {}):
 		skills[key] = int(p.skills[key])
 	p.skills = skills
+	var exp: Dictionary = {}  # 일 경험 (C-054)
+	for key: String in p.get("exp", {}):
+		exp[key] = int(p.exp[key])
+	p.exp = exp
 	var memories: Array = []
 	for m: Dictionary in p.get("memories", []):
 		memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})

@@ -1923,7 +1923,7 @@ func _workshop_view() -> void:
 		var reason: String = _run.enhance_block_reason(g)
 		var up := Button.new()
 		up.text = "  강화 +%d → +%d (확률 %d%%, 강화석 1 · 금화 %d)%s" % [g.plus, g.plus + 1, roundi(_run.enhance_chance(g) * 100),
-			g.plus * _t.rules.enhance_gold_per_plus, " (%s)" % reason if reason != "" else ""]
+			_run.enhance_gold(g), " (%s)" % reason if reason != "" else ""]
 		up.disabled = reason != ""
 		up.pressed.connect(func() -> void:
 			_last_result = _run.enhance(g.uid)
@@ -2513,6 +2513,18 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 		_side.add_child(row)
 	_side.add_child(HSeparator.new())
 	_side_label("공포 %d · 충성 %d · 헌혈 %d번 · 피 맛 %s" % [book.fear_of(p), p.loyalty, p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
+	var exp_parts: PackedStringArray = []  # 등급 · 일 경험 (C-054)
+	for skill: String in p.get("exp", {}):
+		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
+	_side_label("%s%s%s" % [book.grade_text(p), " · " + String(p.title) if String(p.get("title", "")) != "" else "", " · 경험 " + " · ".join(exp_parts) if not exp_parts.is_empty() else ""], 13)
+	for trait_id: String in p.get("trait_offer", []):  # 숙련 특성 고르기 (C-054)
+		var pick := Button.new()
+		pick.name = "Trait_" + trait_id
+		pick.text = "숙련 특성: %s — %s" % [book.table.trait_name(trait_id), book.table.trait_desc(trait_id)]
+		pick.pressed.connect(func() -> void:
+			book.choose_trait(p, trait_id)
+			_refresh())
+		_side.add_child(pick)
 
 
 ## 「사람」 탭: 관계 (가족 · 친구 · 앙숙, 누르면 그 사람) · 일지

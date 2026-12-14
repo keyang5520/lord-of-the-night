@@ -66,7 +66,9 @@ extends Resource
 ## 밤의 전리품 종류별 확률 (C-059): 칙령 50 · 장신구 5 · 포고 20 · 설계도 10 · 칙령 다듬기 10 · 찾아온 사람 5.
 ## 아직 없는 종류(spoils_ready에 없는 것)의 몫은 칙령으로
 @export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}
-@export var spoils_ready: PackedStringArray = PackedStringArray(["edict", "decree", "refine"])
+## 찾아온 사람이 장인일 확률 (C-054)
+@export var visitor_artisan_chance: float = 0.2
+@export var spoils_ready: PackedStringArray = PackedStringArray(["edict", "decree", "refine", "blueprint", "visitor"])
 ## 포고 (한 번 쓰는 즉시 효과, 서랍 차지): id → {name, text, mood · wood · stone · plank · brick · suspicion · night_minutes}
 @export var decrees: Dictionary = {
 	"festival": {"name": "축제 선포", "text": "영지민 기분 +15", "mood": 15},

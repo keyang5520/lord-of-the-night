@@ -1188,7 +1188,9 @@ func _do_build(a: Dictionary) -> void:
 		return
 	var mult: PackedFloat32Array = _rules().crew_time
 	var n: int = clampi(crew_on(b.uid, false), 1, mult.size())
-	if t.add_build_work(b, 1.0 / (n * mult[n - 1])):
+	var home: Dictionary = t.by_uid(int(a.get("home", 0)))
+	var fast: float = 1.0 + (t.masterwork(home) if not home.is_empty() and home.id == "carpenter" else 0.0)  # 떠돌이 건축가 (C-054): 건설 ×2
+	if t.add_build_work(b, fast / (n * mult[n - 1])):
 		dirty = true
 		_clear_task(a)
 
@@ -1292,6 +1294,15 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 		b.vein_left = maxi(int(b.vein_left) - 1, 0)  # 광산: 철광맥이 줄어듦 (C-043)
 	var key: String = "b:%d:%s:" % [b.uid, phase]
 	t._got[key + res] = int(t._got.get(key + res, 0)) + 1
+	var master: float = t.masterwork(b)  # 명품 (C-054): 화덕장이 철 · 제분 장인 밀가루 · 늑대인간 사냥꾼 고기 ×2 (후계자 50%)
+	var bonus: float = master if b.id in ["smelter", "mill", "hunting_lodge"] else 0.0
+	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
+		bonus += _rules().furnace_iron  # 드워프식 용광로 (설계도): 철 ×1.5
+	while bonus > 0.0:
+		if bonus >= 1.0 or t.rng.randf() < bonus:
+			put_output(b, res, 1)
+			t._got[key + res] = int(t._got.get(key + res, 0)) + 1
+		bonus -= 1.0
 	var extra: Array = _rules().produce_extra.get(b.id, [])
 	if not extra.is_empty() and t.rng.randf() < float(extra[1]):
 		put_output(b, String(extra[0]), 1)

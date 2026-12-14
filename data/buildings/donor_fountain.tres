@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_48pbu"]
+
+[resource]
+script = ExtResource("1_48pbu")
+id = "donor_fountain"
+display_name = "피의 분수"
+cost_gold = 20
+cost_stone = 15
+cost_brick = 5
+effect_text = "반경 8칸에 사는 영지민 헌혈 피 +30%. 설계도 (예배당 보물, C-054)"
+proto = true
+category = "welfare"
+tooltip = PackedStringArray("반경 8칸에 사는 영지민 헌혈 피 +30%", "설계도가 있어야 · 영지에 하나")
+max_count = 1
+blueprint = true
+night_bonuses = PackedStringArray()

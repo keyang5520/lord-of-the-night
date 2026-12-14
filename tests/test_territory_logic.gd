@@ -33,6 +33,7 @@ func _init() -> void:
 	_run("업그레이드·생산 증가", _test_upgrade)
 	_run("채집 구역·일꾼 나눔", _test_gather)
 	_run("C-052: 농가 밭 · 젖은 땅", _test_fields)
+	_run("C-054: 영지민 성장 · 장인 · 명품 · 설계도", _test_artisans)
 	_run("밤 보너스 → 전투·런", _test_night_bonuses)
 	_run("장비: 장착·능력치", _test_gear_equip)
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
@@ -203,7 +204,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 32, "1단계에 지을 수 있는 건물 32종 (+ C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-052 빵집) (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · C-052 목수 작업장 · 채집꾼 · 숲지기 · 제재소 · 벽돌 가마, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 36, "1단계에 지을 수 있는 건물 36종 (+ C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-052 빵집 · C-054 설계도 4) (C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · C-052 목수 작업장 · 채집꾼 · 숲지기 · 제재소 · 벽돌 가마, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d/%d" % [d.display_name, d.beds, d.cribs, d.rooms])
@@ -955,6 +956,67 @@ func _test_upgrade() -> void:
 	_check(t.night_bonuses() == ["sight_minus_10", "cards_ready"] and t.upgrade_block_reason(lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
 	var tax := _built(t, "tax_office", Vector2i(4, 0))
 	_check(t.upgrade_block_reason(tax.uid) == "업그레이드 없음", "징세소는 업그레이드 없음 (주요 건물 12개만)")
+
+
+func _test_artisans() -> void:
+	var t := _flat()
+	t.rules = t.rules.duplicate()
+	t.book.add_new(3, "migrant")
+	var p: Dictionary = t.book.people[0]
+	p.skills = {"smith": 1}
+	p.traits = []
+	var smelter: Dictionary = _hut(t, "smelter", Vector2i(1, 1), [p])
+	var report: Array[String] = []
+	for i in 3:
+		t.book.daily_growth(report)
+	_check(int(p.skills.smith) == 2 and int(p.exp.smith) == 30, "칸에서 3일: 경험 30 → ★2")
+	for i in 5:
+		t.book.daily_growth(report)
+	_check(int(p.skills.smith) == 3 and p.grade == "skilled" and (p.trait_offer as Array).size() == 2 and String(p.title).begins_with("제련공"), "8일: ★3 숙련 · 특성 2개 제안 · 직함 「%s」" % p.get("title", ""))
+	var pick: String = p.trait_offer[0]
+	_check(t.book.choose_trait(p, pick) and p.traits.has(pick) and (p.trait_offer as Array).is_empty(), "특성 하나 고름")
+	for i in 30:
+		t.book.daily_growth(report)
+	_check(int(p.skills.smith) == 4 and int(p.exp.smith) >= 300, "★4에서 멈춤: ★5는 장인 밑에서만 (경험 %d)" % int(p.exp.smith))
+	# 장인 포로: 「?」 → 다음 날 공개 → 설득 → 영지민 장인
+	t.castle.add_artisan_prisoner("forge_master")
+	var q: Dictionary = t.castle.prisoners[-1]
+	_check(String(q.name).ends_with("「?」") and t.artisan_kinds().has("forge_master"), "장인 포로는 「?」, 한 종류 한 명 (이미 있음으로 셈)")
+	t.day += 1
+	t.castle.reveal_artisans()
+	_check(String(q.name) == "드워프 화덕장이", "하루 지나면 정체 공개")
+	t.rules.persuade_base = 1.0
+	t.castle.prisoner_action(int(q.id), "persuade")
+	var master: Dictionary = t.book.people[-1]
+	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 4 and master.race == "dwarf", "설득 → 영지민 장인 (드워프 · 대장일 ★4)")
+	t.book.seat(master, int(smelter.uid))
+	_check(is_equal_approx(t.masterwork(smelter), 1.0) and t.book.master_of(smelter) == master, "맞는 건물(제련소)에 앉으면 명품")
+	smelter.input = {"ore": 5}
+	t.logistics._produce_one(smelter, "day")
+	_check(int(smelter.output.get("iron", 0)) == 2, "명품 제련소: 철 ×2")
+	t.book.daily_growth(report)
+	_check(int(p.skills.smith) == 5 and p.heir == "forge_master", "장인 밑에서 ★5 → 후계자")
+	t.book.set_job(master, "")
+	_check(is_equal_approx(t.masterwork(smelter), 0.5), "장인이 없어도 후계자가 있으면 명품 절반")
+	# 설계도
+	_check(t.build_lock("bat_nest").contains("설계도") and t.grant_blueprint(t.rng, "bat_nest") == "bat_nest" and t.build_lock("bat_nest") == "", "설계도를 얻으면 그 건물이 열림 (영지에 하나)")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	var cp: Dictionary = copy.book.by_id(int(p.id))
+	_check(int(cp.exp.smith) == int(p.exp.smith) and cp.heir == "forge_master" and copy.blueprints.has("bat_nest"), "경험 · 후계자 · 설계도 저장")
+	# 밤의 전리품 (C-054): 📐 설계도 · 👤 찾아온 사람
+	var run := _field_run()
+	run.edict_offer = PackedStringArray(["blueprint:lord_hall", "visitor:farm", "visitor:wood:crone"])
+	_check(run.spoil_info("blueprint:lord_hall").name == "영주의 연회장" and run.spoil_info("visitor:wood:crone").name == "숲의 노파", "전리품 글: 설계도 · 찾아온 장인")
+	var before: int = run.territory.book.people.size()
+	_check(run.pick_spoil("blueprint:lord_hall") and run.territory.blueprints.has("lord_hall"), "설계도 전리품 → 그 건물 열림")
+	run.edict_offer = PackedStringArray(["visitor:wood:crone"])
+	_check(run.pick_spoil("visitor:wood:crone") and run.territory.book.people.size() == before + 1 and run.territory.book.people[-1].artisan == "crone", "찾아온 장인이 바로 영지민으로")
+	var drawn: int = 0
+	for i in 40:
+		run.rng.seed = i
+		var v: String = run._random_visitor()
+		drawn += 1 if v.get_slice_count(":") > 2 else 0
+	_check(drawn > 0 and drawn < 20, "찾아온 사람은 가끔 장인 (%d/40)" % drawn)
 
 
 func _test_fields() -> void:  # C-052: 농가 반경 · 밭 구역 드래그 · 젖은 땅 · 씨 뿌림 → 다음 날 익음 → 거둠

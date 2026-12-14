@@ -384,8 +384,16 @@ func _test_frontier_pins() -> void:
 	convoy.loot["gold"] = 40
 	convoy.act("bribe")
 	_check(convoy.pin_options().map(func(o: Dictionary) -> String: return o.id) == ["free", "drink"] and int(convoy.loot.gold) == 10, "뇌물로 경비 통과 → 풀어 준다 / 피를 마신다")
+	convoy.rules = convoy.rules.duplicate()
+	convoy.rules.artisan_chance_high = 1.0
 	convoy.act("free")
 	_check(int(convoy.loot.get("residents", 0)) == convoy.rules.convoy_residents and convoy.pin_at("path_a").is_empty(), "풀어 주면 내일 영지민 +2")
+	_check(convoy.specials.any(func(sp: Dictionary) -> bool: return sp.type == "artisan" and sp.kind in ["builder", "nun"]), "호송대에서 장인 (건축가 · 수녀, C-054)")
+	var owned: NightMapLogic = _night(9)
+	owned.rules = convoy.rules
+	owned.artisans_owned = ["miller"]
+	owned._maybe_artisan("miller", 1.0)
+	_check(owned.specials.is_empty(), "이미 있는 종류의 장인은 안 나옴")
 	# 드워프 침투 (16일부터 3지대)
 	var dw: NightMapLogic = _night(18, ["lord"])
 	dw.dwarf_rage = 50

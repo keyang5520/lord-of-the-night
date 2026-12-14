@@ -139,6 +139,26 @@ func add_prisoner(enemy_id: String) -> String:
 	return "%s를 지하 감옥에 가뒀습니다." % p.name
 
 
+## 장인 포로 (C-054): 밤에서 데려옴. 정체는 「?」 → 설득하거나 하루 지나면 공개. 감옥이 꽉 차도 들어옴 (장인은 귀함)
+func add_artisan_prisoner(kind: String) -> String:
+	var t: TerritoryLogic = _terr()
+	var p: Dictionary = {"id": next_id, "name": "낯선 손님 「?」", "enemy": "artisan", "artisan": kind, "reveal_day": t.day + 1,
+		"health": 100, "interrogations": 0, "acted_day": -1, "escape_mult": 1.0}
+	next_id += 1
+	prisoners.append(p)
+	return "솜씨 좋아 보이는 낯선 손님을 지하 감옥에 모셨습니다. 무엇을 하던 사람인지는 내일이면 알 수 있겠지요. (장인 「?」)"
+
+
+## 새벽 (start_day): 하루 지난 장인 포로의 정체 공개
+func reveal_artisans() -> Array[String]:
+	var lines_out: Array[String] = []
+	for p in prisoners:
+		if String(p.get("artisan", "")) != "" and String(p.name).ends_with("「?」") and _terr().day >= int(p.get("reveal_day", 0)):
+			p.name = String(_rules().artisans.get(p.artisan, ["장인"])[0])
+			lines_out.append("지하 감옥의 낯선 손님은 %s였습니다. 설득하면 %s에서 「명품」을 만듭니다." % [p.name, TerritoryLogic.building_data(String(_rules().artisans[p.artisan][1])).display_name])
+	return lines_out
+
+
 func prisoner_by_id(id: int) -> Dictionary:
 	for p in prisoners:
 		if p.id == id:
@@ -202,7 +222,17 @@ func prisoner_action(id: int, action: String) -> String:
 				text += " 드워프들이 조금 누그러졌습니다. (드워프의 분노 −20)"
 		"persuade":
 			var chance: float = persuade_chance(p)
-			if t.rng.randf() < chance:
+			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★4
+				prisoners.erase(p)
+				var info: Array = r.artisans.get(p.artisan, ["장인", "", "smith"])
+				var made: Dictionary = _book().make("prisoner", "dwarf" if p.artisan == "forge_master" else ("werewolf" if p.artisan == "were_hunter" else "human"))
+				made.skills = {String(info[2]): 4}
+				made.artisan = String(p.artisan)
+				made.grade = "artisan"
+				made.loyalty = 40
+				var artisan_person: Dictionary = _book().add(made)
+				text = "%s를 설득했습니다. 이제 영지민 %s · %s입니다. %s에 앉히면 「명품」. (확률 %d%%)" % [String(info[0]), artisan_person.name, String(info[0]), TerritoryLogic.building_data(String(info[1])).display_name, roundi(chance * 100)]
+			elif t.rng.randf() < chance:
 				prisoners.erase(p)
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
@@ -218,7 +248,7 @@ func prisoner_action(id: int, action: String) -> String:
 			prisoners.erase(p)
 			text = "떠돌이 상인이 %s를 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [p.name, price]
 		"execute":
-			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0))
+			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0) + (r.artisan_blood if String(p.get("artisan", "")) != "" else 0))
 			_book().add_fear_all(r.execute_fear)
 			t.secret.add(r.suspicion_execution, "처형")  # 처형 의심 +10 (C-020 ⑧)
 			for person in _book().people:
@@ -646,6 +676,8 @@ func persuade_chance(p: Dictionary) -> float:
 		chance += r.interrogation_persuade
 	if ["priest", "silver_monk"].has(p.enemy) and _terr().count_on("blood_chapel") > 0:
 		chance += r.chapel_persuade
+	if String(p.get("artisan", "")) != "":
+		chance += r.artisan_persuade_bonus  # 장인은 설득이 쉬움 (C-054)
 	return minf(chance, 1.0)
 
 
@@ -761,6 +793,9 @@ func load_dict(d: Dictionary) -> void:
 	for p: Dictionary in d.get("prisoners", []):
 		prisoners.append({"id": int(p.id), "name": String(p.name), "enemy": String(p.enemy), "health": int(p.health),
 			"interrogations": int(p.interrogations), "acted_day": int(p.acted_day), "escape_mult": float(p.get("escape_mult", 1.0))})
+		if String(p.get("artisan", "")) != "":  # 장인 포로 (C-054)
+			prisoners[-1].artisan = String(p.artisan)
+			prisoners[-1].reveal_day = int(p.get("reveal_day", 0))
 	intel = int(d.get("intel", 0))
 	parts.clear()
 	var saved_parts: Dictionary = d.get("parts", {})

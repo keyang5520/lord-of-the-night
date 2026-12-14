@@ -502,8 +502,45 @@ func build_lock(id: String) -> String:
 	return ""
 
 
-## 설계도 하나 주기 (밤 공방 · 국경 초소, C-053): 아직 없는 설계도 건물 중 무작위. 다 있으면 ""
-func grant_blueprint(roll: RandomNumberGenerator) -> String:
+## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인의 후계자면 0.5, 아니면 0
+func masterwork(b: Dictionary) -> float:
+	if b.is_empty() or int(b.get("days_left", 0)) > 0:
+		return 0.0
+	if not book.master_of(b).is_empty():
+		return 1.0
+	for q in book.seated(int(b.uid)):
+		var kind: String = String(q.get("heir", ""))
+		if kind != "" and String(rules.artisans.get(kind, ["", ""])[1]) == String(b.id):
+			return 0.5
+	return 0.0
+
+
+## 그 종류 건물 중 가장 큰 명품 값
+func masterwork_of(id: String) -> float:
+	var best: float = 0.0
+	for b in buildings:
+		if b.id == id:
+			best = maxf(best, masterwork(b))
+	return best
+
+
+## 영지에 있는 장인 종류 (영지민 · 지하 감옥 포로)
+func artisan_kinds() -> Array[String]:
+	var list: Array[String] = []
+	for p in book.people:
+		if String(p.get("artisan", "")) != "":
+			list.append(String(p.artisan))
+	for q in castle.prisoners:
+		if String(q.get("artisan", "")) != "":
+			list.append(String(q.artisan))
+	return list
+
+
+## 설계도 하나 주기 (C-053 · C-054): want가 있고 아직 없으면 그것, 아니면 아직 없는 설계도 건물 중 무작위. 다 있으면 ""
+func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
+	if want != "" and not blueprints.has(want) and building_data(want) != null:
+		blueprints.append(want)
+		return want
 	var options: Array[String] = []
 	for file_name in DirAccess.get_files_at("res://data/buildings/"):
 		var id: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
@@ -1368,6 +1405,10 @@ func plant_sapling(cell: Vector2i) -> void:
 	var days: int = rules.sapling_days
 	if buildings.any(func(b: Dictionary) -> bool: return b.id in ["forester", "lumber_yard"] and special(b, "wolf_child") and logistics.in_range(b, cell)):
 		days = ceili(days * rules.supervise_sapling)  # 루 감독: 나무 자람 ×2 (C-052)
+	for fb in buildings:  # 숲의 노파 (C-054): 나무 자람 ×3 (후계자 ×2)
+		if fb.id == "forester" and masterwork(fb) > 0.0 and logistics.in_range(fb, cell):
+			days = maxi(ceili(days / (1.0 + (rules.crone_sapling - 1.0) * masterwork(fb))), 1)
+			break
 	saplings[_key(cell)] = day + days
 	mark_ground(cell)
 
@@ -1733,6 +1774,15 @@ func advance_day() -> Array[String]:
 	var idle_n: int = idle_people().size()
 	if idle_n > 0:  # C-052: 노는 영지민 한 줄
 		report.append("노는 영지민 %d명 (빈 칸이 있는 건물에 앉히거나, 목수가 없으면 공사를 돕습니다)" % idle_n)
+	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련 · 후계자
+	book.daily_growth(report)
+	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (후계자 절반)
+		secret.add(-roundi(rules.nun_suspicion * masterwork_of("hospital")), "수녀")
+	if count_built("lord_hall") > 0 and day % rules.feast_every == 0:  # 영주의 연회장 (설계도): 7일마다 연회
+		for p in book.people:
+			book.add_memory_text(p, "lord_feast", "영주님의 연회", rules.feast_mood, 3)
+		secret.add(-rules.feast_suspicion, "연회")
+		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood, rules.feast_suspicion])
 	# 6. 피로
 	# 동료 (C-052): 감독 하루 +15 · 쉬면 숙소 −60 (침대가 모자라면 영주 집 바닥 −30)
 	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
@@ -1988,6 +2038,8 @@ func start_day() -> Array[String]:
 	var grown: int = grow_saplings()
 	if grown > 0:
 		lines.append("숲지기: 묘목 %d그루가 숲이 됐습니다." % grown)
+	for said in castle.reveal_artisans():  # 장인 포로 정체 공개 (C-054)
+		lines.append(said)
 	var ripe: int = grow_fields()
 	if ripe > 0:
 		lines.append("농가: 밭 %d칸이 익었습니다." % ripe)
@@ -2325,6 +2377,7 @@ func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 				star = maxf(star, book.star_speed(p, "int"))
 			var finch: float = 1.0 + rules.supervise_tax if special(b, "tax_officer") else 1.0  # 핀치 감독: 세금 +50% (C-052)
 			finch *= 1.0 + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 세금 +10% (C-057)
+			finch *= 1.0 + rules.masterwork_tax * masterwork(b)  # 몰락한 귀족 서기 (C-054)
 			return {"gold": total * eff * labor * star * finch}
 	return {}
 
@@ -3264,9 +3317,10 @@ func _make_battle_event(kind: String) -> Dictionary:
 			e.cell = gate_cell + Vector2i(3, 2)
 			e.text = "굶주린 구울 %s 날뛴다! (성문 옆)" % BattleTypes.josa(String(mad[0].name), "이", "가")
 		"jailbreak":
-			if castle.prisoners.is_empty():
+			var breakers: Array = castle.prisoners.filter(func(q: Dictionary) -> bool: return String(q.get("artisan", "")) == "")  # 장인은 탈옥 안 함 (C-054)
+			if breakers.is_empty():
 				return {}
-			var p: Dictionary = castle.prisoners[rng.randi_range(0, castle.prisoners.size() - 1)]
+			var p: Dictionary = breakers[rng.randi_range(0, breakers.size() - 1)]
 			e.prisoner = int(p.id)
 			e.enemies.append(String(p.enemy))
 			if not book.people.is_empty() and rng.randf() < rules.jailbreak_helper_chance:

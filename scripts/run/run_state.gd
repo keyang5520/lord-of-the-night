@@ -889,6 +889,14 @@ func enhance_chance(g: Dictionary) -> float:
 	return minf(chance, 1.0)
 
 
+## 강화 금화: +n마다 20, 드워프식 용광로 (설계도, C-054)가 있으면 −30%
+func enhance_gold(g: Dictionary) -> int:
+	var cost: int = int(g.plus) * _territory_rules().enhance_gold_per_plus
+	if territory != null and territory.count_built("blast_furnace") > 0:
+		cost = ceili(cost * (1.0 - _territory_rules().furnace_enhance_cut))
+	return cost
+
+
 func enhance_block_reason(g: Dictionary) -> String:
 	var rules: TerritoryRules = _territory_rules()
 	if territory == null or territory.smithy().is_empty():
@@ -899,7 +907,7 @@ func enhance_block_reason(g: Dictionary) -> String:
 		return "최대 +%d" % rules.enhance_max
 	if territory.items.get("temper_stone", 0) < 1:
 		return "강화석 부족"
-	if territory.gold < g.plus * rules.enhance_gold_per_plus:
+	if territory.gold < enhance_gold(g):
 		return "금화 부족"
 	return ""
 
@@ -912,7 +920,7 @@ func enhance(uid: int) -> String:
 		return reason
 	var chance: float = enhance_chance(g)
 	territory.items["temper_stone"] -= 1
-	territory.gold -= g.plus * _territory_rules().enhance_gold_per_plus
+	territory.gold -= enhance_gold(g)
 	if rng.randf() < chance:
 		g.plus += 1
 		g.fails = 0
@@ -1282,6 +1290,8 @@ func start_hunters(prep: Dictionary) -> void:
 		paid["gate"] = true
 	if territory.secret.informant_at_gate():  # 공포의 길: 밀고자가 문을 엶 → 1웨이브 적 +1
 		paid["informant"] = true
+	if territory.masterwork_of("hunting_lodge") >= 1.0:  # 늑대인간 사냥꾼 (C-054): 1웨이브 적 −1
+		paid["lodge_master"] = true
 	eat_meal()
 	departed = true
 	hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
@@ -1515,9 +1525,12 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 					for i in range(before, territory.book.people.size()):
 						territory.book.people[i].race = "dwarf"
 					notes.append("드워프 %d명이 영지에 왔습니다. 「여긴 맥주가 없소?」" % int(sp.n))
+			"artisan":  # 장인 (C-054): 지하 감옥에 「?」 손님
+				if territory != null:
+					notes.append(territory.castle.add_artisan_prisoner(String(sp.kind)))
 			"blueprint":
 				if territory != null:
-					var got: String = territory.grant_blueprint(rng)
+					var got: String = territory.grant_blueprint(rng, String(sp.get("id", "")))
 					notes.append("설계도를 얻었습니다: %s" % (TerritoryLogic.building_data(got).display_name if got != "" else "(더 얻을 설계도 없음 — 금화 50으로)"))
 					if got == "":
 						territory.gold += 50
@@ -1543,6 +1556,11 @@ func make_night_map() -> NightMapLogic:
 		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, 0)
 		territory.castle.dwarf_returned = 0
 	night.dwarf_rage = dwarf_rage
+	if territory != null:
+		night.artisans_owned = territory.artisan_kinds()
+		if territory.count_built("bat_nest") > 0:  # 박쥐 둥지 (설계도, C-054): 박쥐 변신 +1 · 피 냄새 피 0
+			night.bat_left += 1
+			night.scent_blood_free = true
 	if not siege.is_empty() and int(siege.day) == day:
 		night.siege_site = String(siege.site)
 	night.witch = witch
@@ -1870,7 +1888,22 @@ func spoil_info(entry: String) -> Dictionary:
 		"refine":
 			info.name = "칙령 다듬기"
 			info.text = "장착한 칙령 하나를 「+」로 (효과 ×%s)" % str(plan.edict_plus_mult)
+		"blueprint":  # 설계도 (C-054)
+			var data: BuildingData = TerritoryLogic.building_data(id)
+			info.name = data.display_name if data != null else id
+			info.text = " · ".join(data.tooltip) if data != null else ""
+		"visitor":  # 찾아온 사람 (C-054): 숙련 ★3, 드물게 장인
+			var artisan: String = entry.get_slice(":", 2) if entry.get_slice_count(":") > 2 else ""
+			var r: TerritoryRules = _territory_rules()
+			info.name = String(r.artisans[artisan][0]) if artisan != "" else "숙련 일꾼 (%s ★3)" % id_skill_name(id)
+			info.text = ("장인 — %s에 앉히면 「명품」" % TerritoryLogic.building_data(String(r.artisans[artisan][1])).display_name) if artisan != "" else "성문에 숙련 일꾼이 찾아왔습니다. 바로 영지민으로."
 	return info
+
+
+func id_skill_name(skill: String) -> String:
+	if territory != null:
+		return String(territory.book.table.skills.get(skill, skill))
+	return skill
 
 
 ## 이 전리품을 고르려면 대상을 골라야 하나: 칙령 다듬기 · 칸과 서랍이 다 찬 새 칙령 · 서랍이 찬 포고 (→ 불태울 것)
@@ -1907,6 +1940,13 @@ func pick_spoil(entry: String, target: String = "") -> bool:
 			if not edicts.has(target) or edict_set.is_plus(target) or target == EdictSet.MIRROR:
 				return false
 			edict_set.plus.append(target)
+		"blueprint":
+			if territory == null or territory.grant_blueprint(rng, id) == "":
+				return false
+		"visitor":
+			if territory == null:
+				return false
+			_welcome_visitor(id, String(entry.get_slice(":", 2)) if entry.get_slice_count(":") > 2 else "")
 		_:
 			return false
 	_end_pick()
@@ -2116,7 +2156,51 @@ func _draw_spoils() -> PackedStringArray:
 					out.append("decree:" + String(decrees.pop_back()))
 			"refine":
 				out.append("refine")
+			"blueprint":
+				var bp: String = _random_blueprint(out)
+				if bp != "":
+					out.append("blueprint:" + bp)
+				else:  # 더 얻을 설계도가 없음 → 포고로
+					out.append("decree:" + String(decrees.pop_back()) if not decrees.is_empty() else "refine")
+			"visitor":
+				out.append(_random_visitor())
 	return out
+
+
+## 아직 없는 설계도 건물 하나 (전리품에 이미 나온 것 빼고). 없으면 ""
+func _random_blueprint(already: PackedStringArray) -> String:
+	if territory == null:
+		return ""
+	var options: Array[String] = []
+	for file_name in DirAccess.get_files_at("res://data/buildings/"):
+		var bid: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
+		var data: BuildingData = TerritoryLogic.building_data(bid)
+		if data != null and data.blueprint and not territory.blueprints.has(bid) and not already.has("blueprint:" + bid):
+			options.append(bid)
+	return options[rng.randi_range(0, options.size() - 1)] if not options.is_empty() else ""
+
+
+## 찾아온 사람 (C-054): 20%는 아직 없는 종류의 장인, 아니면 숙련 일꾼 (솜씨 무작위). "visitor:<솜씨>" / "visitor:<솜씨>:<장인>"
+func _random_visitor() -> String:
+	var r: TerritoryRules = _territory_rules()
+	if territory != null and rng.randf() < plan.visitor_artisan_chance:
+		var kinds: Array = r.artisans.keys().filter(func(k: String) -> bool: return not territory.artisan_kinds().has(k))
+		if not kinds.is_empty():
+			var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+			return "visitor:%s:%s" % [String(r.artisans[kind][2]), kind]
+	var skills: Array = ["wood", "stone", "smith", "cook", "hunt", "farm", "int"]
+	return "visitor:" + String(skills[rng.randi_range(0, skills.size() - 1)])
+
+
+func _welcome_visitor(skill: String, artisan: String) -> void:
+	var p: Dictionary = territory.book.make("migrant")
+	p.skills = {skill: 4 if artisan != "" else 3}
+	if artisan != "":
+		p.artisan = artisan
+		p.grade = "artisan"
+	else:
+		p.grade = "skilled"
+	territory.book.add(p)
 
 
 func _pick_spoil_kind(already: Array[String]) -> String:

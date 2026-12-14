@@ -89,6 +89,10 @@ var specials: Array[Dictionary] = []
 ## 오늘 밤 보복으로 포위된 초소 (RunState가 넣음, C-053 ⑥). 막으면 분노 −30
 var siege_site: String = ""
 var siege_result: String = ""
+## 영지에 이미 있는 장인 종류 (RunState가 넣음, C-054: 한 종류 한 명 · 잃으면 다시 나옴)
+var artisans_owned: Array[String] = []
+## 박쥐 둥지 (설계도): 피 냄새 비용 0
+var scent_blood_free: bool = false
 ## 자리 id → 핀 {kind, fog, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, choices_done}
 var pins: Dictionary = {}
 ## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·iron·gold·blood·residents·exp) → 수
@@ -637,6 +641,21 @@ func _add_rage(amount: int, why: String) -> void:
 	message.emit("드워프의 분노 +%d (%d)%s — %s" % [amount, now, " · 60을 넘으면 장악한 초소에 보복" if now >= rules.rage_retaliate else "", why])
 
 
+## 장인 (C-054): 아직 없는 종류면 확률로 → 귀환하면 지하 감옥에 「?」 손님
+func _maybe_artisan(kind: String, chance: float) -> void:
+	if artisans_owned.has(kind) or specials.any(func(sp: Dictionary) -> bool: return String(sp.get("kind", "")) == kind):
+		return
+	if rng.randf() < chance:
+		specials.append({"type": "artisan", "kind": kind})
+		message.emit("솜씨 좋아 보이는 사람이 있다. 데려가자. (장인 「?」 — 귀환하면 지하 감옥)")
+
+
+## 설계도 (C-054): 그 장소의 설계도 (이미 받은 건 RunState가 무작위로 바꿈)
+func _blueprint(id: String) -> void:
+	specials.append({"type": "blueprint", "id": id})
+	message.emit("설계도를 찾았다!")
+
+
 ## 상단 행렬 (C-053 ④): 영주가 움직일 때마다 길 하나만큼 옮겨 감 (앞질러 가서 기다리면 기습)
 func _move_caravans() -> void:
 	for at: String in pins.keys():
@@ -963,6 +982,11 @@ func pin_options() -> Array[Dictionary]:
 				buy.enabled = false
 				buy.reason = "오늘 밤 모은 금화 %d 필요" % rules.peddler_gold
 			options.append(buy)
+			var plan: Dictionary = _option("plan", "설계도를 산다 — 장인의 공방 (금화 %d)" % rules.peddler_blueprint_gold)
+			if int(loot.get("gold", 0)) < rules.peddler_blueprint_gold:
+				plan.enabled = false
+				plan.reason = "오늘 밤 모은 금화 %d 필요" % rules.peddler_blueprint_gold
+			options.append(plan)
 			options.append(_option("leave", "지나간다"))
 		"scout":
 			options.append(_option("scout", "몰래 정찰한다 (+%d분, %d%% 들킴 · 분노 +%d)" % [rules.scout_minutes, roundi(rules.scout_caught * 100), rules.rage_scout]))
@@ -1033,6 +1057,9 @@ func act(option: String) -> String:
 		_pin_won(pin)
 	elif option == "free":
 		_add_loot("residents", rules.convoy_residents)
+		_maybe_artisan("builder" if rng.randf() < 0.5 else "nun", rules.artisan_chance_high)
+		if rng.randf() < rules.blueprint_chance:  # 호송대에 끌려가던 귀족 (C-054)
+			_blueprint("lord_hall")
 		text = "사슬을 끊어 줬다. 포로들이 영주님을 따라온다. (내일 영지민 +%d)" % rules.convoy_residents
 		_finish_pin(pin)
 	elif option == "drink":
@@ -1055,6 +1082,11 @@ func act(option: String) -> String:
 		_add_loot("potion_small", 1)
 		text = "행상: 「밤길엔 이게 최고죠.」 하급 회복약 +1"
 		_finish_pin(pin)
+	elif option == "plan":
+		_add_loot("gold", -rules.peddler_blueprint_gold)
+		_blueprint("artisan_workshop")
+		text = "행상: 「장인들이 탐내는 물건이죠.」 설계도 — 장인의 공방"
+		_finish_pin(pin)
 	elif option == "scout":
 		_spend(rules.scout_minutes)
 		flags["looted:" + site] = day
@@ -1074,6 +1106,7 @@ func act(option: String) -> String:
 		_add_rage(rules.rage_abduct, "마을 빼 오기")
 		flags["looted:" + site] = day
 		specials.append({"type": "dwarf_residents", "n": rules.abduct_charm})
+		_maybe_artisan("forge_master", rules.artisan_chance_high)
 		text = "영주의 눈이 붉게 빛났다. 드워프 %d명이 짐을 싸서 따라온다. (영주 HP −%d%%)" % [rules.abduct_charm, rules.abduct_hp_pct]
 		_finish_pin(pin)
 	elif option == "force":
@@ -1129,11 +1162,13 @@ func _pin_won(pin: Dictionary) -> void:
 			message.emit("%s 장악! 다음 밤부터 여기서 출전할 수 있다. (해 질 녘에 출전 위치)" % String(map.site(at).name))
 		"wanted":
 			flags["wanted:" + String(pin.get("wanted", ""))] = true
+			_blueprint("crossbow_tower")
 			_add_loot("gold", int(pin.get("gold", 50)))
 			message.emit("현상수배 %s 처치! 현상금 금화 +%d" % [String(pin.get("wanted_name", "")), int(pin.get("gold", 50))])
 		"caravan":
 			_add_loot("gold", rules.caravan_gold)
 			_add_loot("plank", rules.caravan_goods)
+			_maybe_artisan("miller", rules.artisan_chance_high)
 			message.emit("상단의 짐: 금화 +%d · 판자 +%d" % [rules.caravan_gold, rules.caravan_goods])
 		"convoy":
 			pin.freed = true
@@ -1145,7 +1180,7 @@ func _pin_won(pin: Dictionary) -> void:
 			_add_loot("meat", rules.depot_food)
 			message.emit("보급 창고: 판자 +%d · 철 +%d · 고기 +%d" % [rules.depot_plank, rules.depot_iron, rules.depot_food])
 		"workshop":
-			specials.append({"type": "blueprint"})
+			specials.append({"type": "blueprint", "id": "blast_furnace"})
 			_add_loot("iron", rules.workshop_iron)
 			message.emit("공방: 설계도 1 · 철 +%d" % rules.workshop_iron)
 		"siege":
@@ -1228,6 +1263,8 @@ func _choose(pin: Dictionary, i: int) -> String:
 	if fx.has("report"):
 		notes.append("세바스: " + String(fx.report))
 	var text: String = String(c.text) + (" — " + ", ".join(parts) if not parts.is_empty() else "")
+	if pin.kind in ["event", "grave", "trap"]:
+		_maybe_artisan("crone", rules.artisan_chance_rare)  # 수수께끼 핀의 숲의 노파 (C-054)
 	if fx.has("battle"):
 		pin.battles = [String(fx.battle)]
 		pin.level = int(zone.get("enemy_level", 1))
@@ -1295,7 +1332,7 @@ func use_scent() -> String:
 		return ""
 	if scent_left <= 0:
 		return _say("피 냄새: 오늘 밤엔 더 못 쓴다")
-	if not _pay_blood(rules.scent_blood):
+	if not scent_blood_free and not _pay_blood(rules.scent_blood):
 		return _say("피 냄새: 영지 피가 모자란다 (피 %d)" % rules.scent_blood)
 	scent_left -= 1
 	scent_used = true
@@ -1380,6 +1417,15 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				if pin.kind == "abduct" and bool(pin.get("abduct_force", false)):
 					specials.append({"type": "dwarf_residents", "n": rules.abduct_force})
 					message.emit("드워프 %d명을 끌고 간다." % rules.abduct_force)
+					_maybe_artisan("forge_master", rules.artisan_chance_high)
+				if pin.kind == "bandit":
+					_maybe_artisan("clerk", rules.artisan_chance_low)
+				if pin.kind == "beast" and String(map.site(at).get("zone", "")) == "wild_edge":
+					_maybe_artisan("were_hunter", rules.artisan_chance_mid)
+				if pin.kind == "ruin" and at == "chapel" and rng.randf() < rules.blueprint_chance:
+					_blueprint("donor_fountain")
+				if pin.kind == "boss" and at == "wolf_den":
+					_blueprint("bat_nest")
 				_pin_won(pin)
 	changed.emit()
 
@@ -1539,7 +1585,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_rage": dwarf_rage, "rage_gain": rage_gain,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -1560,6 +1606,8 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.specials.assign(d.get("specials", []))
 	night.siege_site = String(d.get("siege_site", ""))
 	night.siege_result = String(d.get("siege_result", ""))
+	night.artisans_owned.assign(d.get("artisans_owned", []))
+	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.minutes = int(d.minutes)
 	night.site = String(d.site)
 	for at: String in d.pins:  # JSON은 숫자를 실수로 돌려줌 → 정수로

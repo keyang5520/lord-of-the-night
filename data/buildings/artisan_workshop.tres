@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_btmcm"]
+
+[resource]
+script = ExtResource("1_btmcm")
+id = "artisan_workshop"
+display_name = "장인의 공방"
+size = Vector2i(2, 2)
+cost_gold = 30
+cost_wood = 10
+cost_plank = 10
+cost_brick = 5
+effect_text = "영지민 일 경험 ×1.5. 설계도 (떠돌이 행상, C-054)"
+proto = true
+category = "village"
+tooltip = PackedStringArray("영지민 일 경험 ×1.5 (★가 빨리 오름)", "설계도가 있어야 · 영지에 하나")
+max_count = 1
+blueprint = true
+night_bonuses = PackedStringArray()

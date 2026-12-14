@@ -551,6 +551,35 @@ extends Resource
 @export var secret_mirror_population: int = 15
 @export var secret_mirror_gold: int = 20
 
+@export_group("사람 · 장인 · 설계도 (C-054)")
+## 영지민 성장: 칸에서 일한 날마다 그 일(솜씨)의 경험 +10. ★2 30 · ★3 80 · ★4 160 · ★5 300 (★5는 장인 밑에서만, 장인과 같은 건물이면 경험 ×2)
+@export var exp_per_day: int = 10
+@export var exp_thresholds: PackedInt32Array = PackedInt32Array([30, 80, 160, 300])
+@export var artisan_exp_mult: float = 2.0
+## 장인의 공방 (설계도): 영지민 경험 ×1.5
+@export var workshop_exp_mult: float = 1.5
+## ★3 숙련이 되면 고르는 특성 후보 (2개를 보여 줌)
+@export var skilled_traits: PackedStringArray = PackedStringArray(["diligent", "sturdy", "handy", "chatty"])
+## 장인 (밤에서만, 한 종류 한 명): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
+@export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
+	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 사냥꾼", "hunting_lodge", "hunt"],
+	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "forester", "wood"]}
+## 장인 포로: 설득 +30%p · 마시면 피 +40 · 하루 지나면 정체 공개
+@export var artisan_persuade_bonus: float = 0.3
+@export var artisan_blood: int = 40
+## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3 (후계자는 절반)
+@export var masterwork_tax: float = 0.5
+@export var nun_suspicion: int = 3
+@export var crone_sapling: float = 3.0
+## 설계도 건물: 용광로 철 ×1.5 · 강화 비용 −30% / 피의 분수 반경 헌혈 +30% / 영주의 연회장 7일마다 기분 +10 · 의심 −10
+@export var furnace_iron: float = 0.5
+@export var furnace_enhance_cut: float = 0.3
+@export var fountain_donation: float = 0.3
+@export var fountain_radius: float = 8.0
+@export var feast_every: int = 7
+@export var feast_mood: int = 10
+@export var feast_suspicion: int = 10
+
 @export_group("의심 · 통치 (C-057)")
 ## 단계 경계: 평온 0~29 · 소문 30~59 · 감시 60~79 · 수배 80~99 · 발각 100
 @export var suspicion_stages: PackedInt32Array = PackedInt32Array([30, 60, 80, 100])

@@ -18,6 +18,8 @@ static func waves(r: TerritoryRules, stage: int, count: int, forced: bool, prep:
 		w1.pop_back()
 	if bool(prep.get("informant", false)):  # 공포의 길 밀고자 (C-057): 1웨이브 적 +1
 		w1.append("vigilante")
+	if bool(prep.get("lodge_master", false)) and w1.size() > 1:  # 늑대인간 사냥꾼 명품 (C-054): 1웨이브 적 −1
+		w1.pop_back()
 	var w2: Array[String] = ["silver_monk", "silver_monk"]
 	if not bool(prep.get("donation", false)):
 		w2.append("priest")
