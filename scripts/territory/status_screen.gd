@@ -181,7 +181,7 @@ func _circle_skills() -> Array:
 		for skill_id: String in run.lord_equipped():
 			list.append(_known(skill_id))
 		return list
-	var data: UnitData = load("res://data/units/%s.tres" % unit_id)
+	var data: UnitData = Units.of(unit_id)
 	var list2: Array = run.battle_skills(data)
 	return list2
 
@@ -198,7 +198,7 @@ func _locked_circle_index() -> int:
 
 
 func _base_skill_count() -> int:
-	var data: UnitData = load("res://data/units/%s.tres" % unit_id)
+	var data: UnitData = Units.of(unit_id)
 	return data.skills.size()
 
 

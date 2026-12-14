@@ -504,7 +504,7 @@ func _party_power() -> float:
 		return party_power
 	var total: float = 0.0
 	for id in party_ids:
-		var data: UnitData = load("res://data/units/%s.tres" % id)
+		var data: UnitData = Units.of(id)
 		if data != null:
 			total += BattleLogic.unit_power(data.at_level(roundi(party_level)), false, BattleRules.new())
 	return total
@@ -1810,8 +1810,7 @@ func _item_name(item: String) -> String:
 
 
 func _unit_name(unit_id: String) -> String:
-	var path: String = "res://data/units/%s.tres" % unit_id
-	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id
+	return Units.of(unit_id).display_name if Units.exists(unit_id) else unit_id
 
 
 # ── 중단 저장 (field-play.md 8장: 핀 하나를 끝낼 때마다) ──────────

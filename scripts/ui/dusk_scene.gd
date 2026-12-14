@@ -131,7 +131,7 @@ func _refresh() -> void:
 	var tired: PackedStringArray = []
 	for unit_id: String in _run.recruited:
 		if _run.too_tired(unit_id):
-			tired.append(load("res://data/units/%s.tres" % unit_id).display_name)
+			tired.append(Units.of(unit_id).display_name)
 	if not tired.is_empty():  # 피로 80↑ (C-052)
 		_label("쓰러지기 직전이라 오늘 밤 못 나감: %s (숙소에서 쉬면 하루 −60)" % ", ".join(tired), 13, Color(1.0, 0.55, 0.45))
 	for unit in party:

@@ -330,7 +330,7 @@ func _cell(cell: Dictionary) -> Button:
 func _fill_companions() -> void:
 	var run: RunState = scene._run
 	for unit_id: String in run.recruited:
-		var data: UnitData = load("res://data/units/%s.tres" % unit_id)
+		var data: UnitData = Units.of(unit_id)
 		var info: Dictionary = scene._t.companions.get(unit_id, {})
 		var row := Button.new()  # 이름을 누르면 같은 모양 상태창 (C-093)
 		row.name = "Companion_" + unit_id

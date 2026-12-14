@@ -51,6 +51,7 @@ func _init() -> void:
 	_run("지하 감옥: 포로·심문·몸값·처형·탈옥", _test_prison)
 	_run("알현: 청원·답", _test_audience)
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
+	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 훈련", _test_hunters)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -238,7 +239,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 35, "1단계에 지을 수 있는 건물 35종 (+ C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 38, "1단계에 지을 수 있는 건물 38종 (+ C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -816,7 +817,7 @@ func _test_run_link() -> void:
 	_check(volk >= 0 and list[volk].person.name == "볼크" and int(list[volk].person.skills.get("smith", 0)) == 3 and t.gate.recommended_job(list[volk]) == "build",
 		"2일 면접에 볼크 — 보통 지원자 모양 (C-026: 대장일 ★3 → 추천 건축)")
 	t.gate.accept(volk, "build", 0)
-	_check(t.gate.take_joined().is_empty() and t.residents == 4 and String(t.book.people[-1].get("companion_id", "")) == "blacksmith" and not run.roster().has("blacksmith"),
+	_check(t.gate.take_joined().is_empty() and t.residents == 4 and String(t.book.people[-1].get("companion_id", "")) == "blacksmith" and not run.companion_roster().has("blacksmith"),
 		"받으면 영지민 (영지민 4명 · 감찰에 셈, 아직 동료 아님)")
 	var hall := _put_building(t, "canteen", Vector2i(130, 120))
 	var marta: Dictionary = t.book.add(t.book.make("migrant", "human", {"name": "마르타", "gender": "f", "skills": {"cook": 3}}))
@@ -827,12 +828,12 @@ func _test_run_link() -> void:
 	_check(run._reveal_companions().is_empty(), "받은 날 저녁엔 안 드러남 (C-064)")
 	t.day = 4  # 3일 18:00 하루 진행 뒤
 	var shown: Array[String] = run._reveal_companions()
-	_check(run.roster().has("blacksmith") and run.roster().has("cook") and t.residents == 3 and t.companions_revealed and shown.size() == 3,
+	_check(run.companion_roster().has("blacksmith") and run.companion_roster().has("cook") and t.residents == 3 and t.companions_revealed and shown.size() == 3,
 		"받은 다음 날 18:00에 동료로 드러남 (영지민 5 → 3, %s)" % [shown])
 	_check(hall.assigned == "cook" and shown.any(func(l: String) -> bool: return l.contains("식당 주인은 그대로")), "마르타는 식당 주인 그대로 (동료로 앉음)")
 	_check(shown.any(func(l: String) -> bool: return l.begins_with("볼크") and l.contains("하던 일 자리가 비었습니다")), "볼크가 하던 건축 자리는 빔")
 	t.day = 1
-	_check(run.tonight_party_ids() == ["lord", "blacksmith", "cook"] or run.tonight_party_ids().has("blacksmith"), "이 밤 파티에 볼크 (%s)" % [run.tonight_party_ids()])
+	_check(run.tonight_party_ids() == ["lord"], "C-099: 감독은 전투에 안 나감 · 사냥 길드가 없으면 영주 혼자 (%s)" % [run.tonight_party_ids()])
 	field.party_ids = run.tonight_party_ids()
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.territory.companions_revealed, "저장: 합류한 동료 · 드러남 표시")
@@ -999,7 +1000,7 @@ func _test_night_bonuses() -> void:
 	_check(lord.cooldowns.is_empty(), "사냥막 3레벨: 전투 시작 때 영주 카드가 모두 차 있음")
 	_check(logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.has_status(BattleTypes.Status.WEAKEN)), "교수대 3레벨: 적 전원 약화")
 	run.depart()
-	_check(run.fatigue.blacksmith == 0, "출정 피로 0 (C-052, 숙소 2레벨 보너스도 0)")
+	_check(int(run.fatigue.get("blacksmith", 0)) == 0, "출정 피로 0 (C-052, 숙소 2레벨 보너스도 0)")
 	_check(is_equal_approx(run.enemy_sight_scale(), 0.9), "사냥막 2레벨: 적 시야 ×0.9")
 
 
@@ -1214,25 +1215,27 @@ func _test_road_network() -> void:
 
 func _test_growth_paths() -> void:
 	var run := _field_run()
-	run.levels["blacksmith"] = 3
+	_hut(run.territory, "hunters_guild", Vector2i(0, 0))  # C-099: 사냥꾼 칸 1
+	var hb: String = run.add_hunter(3, "warrior")  # 레벨업 스킬 · 방향은 사냥꾼 (전사 = 볼크 틀)
+	run.levels[hb] = 3
 	var pick: Dictionary = run.next_skill_pick()
-	_check(pick.get("unit_id", "") == "blacksmith" and Array(pick.ids) == ["brace", "shield_bash"], "볼크 3레벨: ① 수호 탱커 vs ② 반격 전사 두 장 (%s)" % [pick.get("ids", [])])
-	_check(String(run.pick_text("blacksmith", "brace").path).begins_with("① 수호 탱커"), "고를 때 방향 이름이 보임")
+	_check(pick.get("unit_id", "") == hb and Array(pick.ids) == ["brace", "shield_bash"], "볼크 3레벨: ① 수호 탱커 vs ② 반격 전사 두 장 (%s)" % [pick.get("ids", [])])
+	_check(String(run.pick_text(hb, "brace").path).begins_with("① 수호 탱커"), "고를 때 방향 이름이 보임")
 	run.choose_skill("brace")
-	run.levels["blacksmith"] = 5
+	run.levels[hb] = 5
 	pick = run.next_skill_pick()
 	_check(Array(pick.ids).size() == 2 and String(pick.ids[0]).begins_with("perk:"), "5레벨: 특기 2장 중 1장")
 	run.choose_skill(String(pick.ids[0]))
-	_check(Array(run.perks.blacksmith).size() == 1, "특기를 고름")
+	_check(Array(run.perks[hb]).size() == 1, "특기를 고름")
 	for lv in [6, 9]:
-		run.levels["blacksmith"] = lv
+		run.levels[hb] = lv
 		pick = run.next_skill_pick()
 		var first: String = String(pick.ids[0])
-		_check(run.choose_skill(first, run.cards_of("blacksmith")[0]) or run.choose_skill(first), "%d레벨: ① 고름" % lv)
-	_check(run.path_complete("blacksmith") == 0, "같은 방향 세 번 → 완성 보너스 ①")
+		_check(run.choose_skill(first, run.cards_of(hb)[0]) or run.choose_skill(first), "%d레벨: ① 고름" % lv)
+	_check(run.path_complete(hb) == 0, "같은 방향 세 번 → 완성 보너스 ①")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	var base: UnitData = load("res://data/units/blacksmith.tres")
-	var volk: UnitData = run.party_member(encounter, encounter.party.find(base))
+	var volk: UnitData = run.party_member(encounter, encounter.party.find(Units.of(hb)))
 	_check(volk.max_hp >= roundi(base.at_level(9).max_hp * 1.2), "완성 보너스 ①: 최대 HP +20%% (%d)" % volk.max_hp)
 	# 영주: 다 배우면 카드 다듬기
 	var lord: UnitData = load("res://data/units/lord.tres")
@@ -1247,7 +1250,7 @@ func _test_growth_paths() -> void:
 	var plain: SkillData = RunState.load_card(card_id)
 	_check(is_equal_approx(run._refined(lord, plain).power, plain.power * 1.2), "다듬은 카드: 효과(배율) +20%")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.path_complete("blacksmith") == 0 and Array(copy.perks.blacksmith).size() == 1 and int(copy.lord_refines[card_id].pow) == 1, "방향 · 특기 · 다듬기 저장")
+	_check(copy.path_complete(hb) == 0 and Array(copy.perks[hb]).size() == 1 and int(copy.lord_refines[card_id].pow) == 1, "방향 · 특기 · 다듬기 저장")
 	# 장신구 효과 (C-056)
 	var plug: Dictionary = run.add_gear("dwarf_earplug")
 	run.equip("lord", int(plug.uid))
@@ -4136,3 +4139,45 @@ func _test_road_kinds() -> void:
 	var stone_line: Array[Vector2i] = TerritoryLogic.road_line(Vector2i(0, 5), Vector2i(2, 5))
 	r = t.lay_roads(stone_line, "stone")
 	_check(int(r.removed) == 3 and t.stone == 3, "다 깔린 돌길 줄을 다시 끌면 지움 → 돌 +3")
+
+
+func _test_hunters() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "hospital" and b.id != "herb_hut")
+	var a: String = run.add_hunter(1)
+	var b: String = run.add_hunter(5, "archer")
+	_check(run.tonight_party_ids() == ["lord"], "사냥 길드가 없으면 영주 혼자")
+	var guild := _hut(t, "hunters_guild", Vector2i(0, 0))
+	_check(run.tonight_party_ids() == ["lord", a], "길드 1레벨 → 사냥꾼 1명 (%s)" % [run.tonight_party_ids()])
+	guild.level = 2
+	_check(run.tonight_party_ids() == ["lord", a, b], "길드 2레벨 → 2명")
+	_check(Units.of(b).max_hp >= roundi((load("res://data/units/hunter.tres") as UnitData).max_hp * 1.25) and Units.of(b).display_name == run.hunter(b).name, "★5 궁수: 궁수 틀 × 1.25 · 이름")
+	_check(Array(run.hunter(b).traits).size() == 3 and Array(run.hunter(a).traits).size() == 1, "특성 수: ★5 = 3개 · ★1 = 1개")
+	_check(not run.hunter_room(), "숙소가 없으면 사냥꾼 침대 0")
+	var quarters := _hut(t, "hunters_quarters", Vector2i(4, 0))
+	_check(run.hunter_beds() == 2 and not run.hunter_room(), "숙소 1레벨 = 침대 2 (2명 있음 → 꽉 참)")
+	quarters.level = 2
+	_check(run.hunter_beds() == 4 and run.hunter_room(), "숙소 2레벨 = 침대 4")
+	run.hunter(a).traits = []
+	_check(run.injury_length(a) == 4, "병원 · 치료소가 없으면 부상 4일")
+	_hut(t, "herb_hut", Vector2i(8, 0))
+	_check(run.injury_length(a) == 2, "치료소 2일")
+	_hut(t, "hospital", Vector2i(12, 0))
+	_check(run.injury_length(a) == 1, "병원 1일")
+	run.injury_days[a] = 1
+	run._carry_injuries()
+	_check(run.tonight_party_ids() == ["lord", b], "다친 사냥꾼은 출정 못 함")
+	var report: Array[String] = []
+	run._hunter_daytime(report)
+	_check(not run.injury_days.has(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("부상이 나았습니다")), "하루 지나면 나음")
+	_hut(t, "training_yard", Vector2i(16, 0))
+	run.hunter(b).duty = "train"
+	run.fatigue[b] = 0
+	run._hunter_daytime(report)
+	_check(int(run.exp.get(b, 0)) == 50 and int(run.fatigue[b]) == 15, "훈련장: 경험 +50 · 피로 +15")
+	run.fatigue[a] = 70
+	run._hunter_daytime(report)
+	_check(int(run.fatigue[a]) == 10, "숙소에서 쉬면 피로 −60")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.hunter_list.size() == 2 and copy.hunter(b).job == "archer" and int(copy.hunter(b).star) == 5 and Units.exists(b), "사냥꾼 저장 · 불러오기")

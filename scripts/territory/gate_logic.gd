@@ -238,7 +238,7 @@ func _make_companion(unit_id: String) -> Dictionary:
 		p.companion_since = t.day
 		return {"kind": "hidden", "person": p, "unit": unit_id, "sus_id": "", "title": "", "quote": String(hidden.get("quote", "")),
 			"whisper": String(hidden.get("whisper", "")), "tip": "", "suspicion": 0}
-	var unit: UnitData = load("res://data/units/%s.tres" % unit_id)
+	var unit: UnitData = Units.of(unit_id)
 	return {"kind": "companion", "person": {}, "unit": unit_id, "sus_id": "", "title": String(data.get("name", unit.display_name if unit != null else unit_id)),
 		"quote": String(data.get("quote", "")), "whisper": String(data.get("whisper", "")), "tip": String(data.get("tip", "동료로 합류")), "suspicion": 0}
 

@@ -506,7 +506,7 @@ func _test_run() -> void:
 	run.prologue = false
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.day == 1 and night.clock_text() == "18:00" and night.night_length == 720 and night.pins.size() == 2, "1일 첫 밤: 18:00 (12시간), 고정 핀 2개 (C-064)")
-	_check(night.party_ids == ["lord", "blacksmith", "cook"], "파티: 영주 + 볼크 + 마르타")
+	_check(night.party_ids == ["lord"], "파티: 1일 밤은 영주 혼자 (C-099, 사냥 길드 없음)")
 	_check(run.moon_phase(7) == "full" and run.moon_phase(6) == "" and run.moon_phase(14) == "full" and run.moon_phase(8) == "new" and run.moon_phase(28) == "full" and run.is_boss_night() == false, "달 7일 (C-058): 7 · 14 · 28일 보름 · 8일 그믐")
 	var bn := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 14, "full")
 	bn.boss_night = true
@@ -698,7 +698,7 @@ func _test_back_bite() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.night_index = 2
-	run.recruited.append_array(["blacksmith", "cook", "hunter"])
+	_give_hunters(run, ["warrior", "assassin", "archer"])  # C-099: 뒷줄 궁수가 있는 파티
 	var counts: Array[int] = []
 	for chance: float in [0.0, 0.3]:
 		var back: int = 0
@@ -732,3 +732,14 @@ func _test_back_bite() -> void:
 	var alpha: UnitData = load("res://data/enemies/wolf_alpha.tres")
 	var wolf_data: UnitData = load("res://data/enemies/wolf.tres")
 	_check(alpha.tier == BattleTypes.Tier.ELITE and alpha.skills.any(func(s: SkillData) -> bool: return s.id == "alpha_bite" and s.weight >= 2 and s.has_effect(BattleTypes.Effect.BLEED)) and alpha.max_hp > wolf_data.max_hp * 1.5, "늑대 우두머리: 정예 · 「물어뜯기」 무게 2 (예고 바) · 출혈 · HP 늑대 ×1.75")
+
+
+## 사냥 길드 + 사냥꾼 (C-099): 밤 파티 = 영주 + 사냥꾼 (칸 = 길드 레벨). 새 사냥꾼 id
+func _give_hunters(run: RunState, jobs: Array, level: int = 0) -> Array[String]:
+	var t: TerritoryLogic = run.territory
+	t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": level if level > 0 else jobs.size(), "upgrading": false})
+	t.next_uid += 1
+	var ids: Array[String] = []
+	for job: String in jobs:
+		ids.append(run.add_hunter(3, job))
+	return ids

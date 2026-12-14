@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_3rx0k"]
+
+[resource]
+script = ExtResource("1_3rx0k")
+id = "hunters_quarters"
+display_name = "사냥꾼 숙소"
+size = Vector2i(2, 2)
+cost_wood = 20
+cost_stone = 5
+effect_text = "침대 2 / 4 / 6 · 쉬면 피로 하루 −60 (C-099)"
+proto = true
+category = "support"
+purpose = "사냥꾼이 쉬는 곳 · 침대 수 = 둘 수 있는 사냥꾼 수"
+tooltip = PackedStringArray("사냥꾼 침대 2 · 4 · 6 (레벨)", "침대 수만큼 사냥꾼을 둘 수 있음", "쉬는 사냥꾼 피로 하루 −60")
+max_level = 3
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

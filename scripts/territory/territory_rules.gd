@@ -374,6 +374,48 @@ extends Resource
 ## 대성공 확률 = 효율 × N (효율 100% → 5%)
 @export var critical_per_efficiency: float = 0.05
 
+@export_group("사냥꾼 (C-099)")
+## 직업 → 능력치 · 스킬 · 반격 틀이 되는 유닛 (전사 = 볼크 데이터 …). 사냥꾼은 이 사본 + ★ 배율
+@export var hunter_jobs: Dictionary = {"warrior": "blacksmith", "archer": "hunter", "buffer": "tax_officer", "assassin": "cook", "beast": "wolf_child", "healer": "alchemist"}
+@export var hunter_job_names: Dictionary = {"warrior": "전사", "archer": "궁수", "buffer": "버퍼", "assassin": "암살자", "beast": "수인", "healer": "힐러"}
+## ★1~5 시작 능력치 배율 (HP · 공격력)
+@export var hunter_star_mult: PackedFloat32Array = [0.8, 0.9, 1.0, 1.1, 1.25]
+## 사냥꾼 특성 (이름 · 수치 임시 C-004): id → {name, tier, text}. 효과가 있는 것: 튼튼함 · 날쌘 · 굼뜸 · 회복 빠름
+@export var hunter_traits: Dictionary = {
+	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 웅크림만 (아직 효과 없음)"},
+	"h_slow": {"name": "굼뜸", "tier": "bad", "text": "박자 +0.3초"},
+	"h_glutton": {"name": "먹보", "tier": "bad", "text": "식량 ×2 (아직 효과 없음)"},
+	"h_sturdy": {"name": "튼튼함", "tier": "normal", "text": "HP +10%"},
+	"h_calm": {"name": "침착함", "tier": "normal", "text": "예고 바 끊기 +1초 여유 (아직 효과 없음)"},
+	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 반나절)"},
+	"h_nimble": {"name": "날쌘", "tier": "good", "text": "박자 −0.2초"},
+	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복 (아직 효과 없음)"},
+	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10% (아직 효과 없음)"},
+	"h_undying": {"name": "불사", "tier": "best", "text": "전투마다 한 번 HP 1로 버팀 (아직 효과 없음)"},
+	"h_gale": {"name": "질풍", "tier": "best", "text": "전투 시작 스킬 대기 0 (아직 효과 없음)"},
+	"h_blood_oath": {"name": "피의 맹세", "tier": "best", "text": "영주 HP 50%↓면 공격 +30% (아직 효과 없음)"},
+}
+@export var hunter_sturdy_hp: float = 0.1
+@export var hunter_nimble_beat: float = -0.2
+@export var hunter_slow_beat: float = 0.3
+## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 훈련장
+@export var guild_slots: PackedInt32Array = [1, 2, 3, 4]
+@export var quarters_beds: PackedInt32Array = [2, 4, 6]
+@export var training_seats: PackedInt32Array = [2, 3]
+@export var training_exp: int = 50
+@export var training_exp_mult_2: float = 1.5
+@export var training_fatigue: int = 15
+## 부상 (사망 없음): 낫는 날 — 병원 침대 · 치료소 · 숙소 (둘 다 없으면)
+@export var injury_days_hospital: int = 1
+@export var injury_days_clinic: int = 2
+@export var injury_days_rest: int = 4
+## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
+@export var upgrade_costs: Dictionary = {
+	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],
+	"hunters_quarters": [{"plank": 10, "stone": 15}, {"plank": 20, "brick": 15}],
+	"training_yard": [{"plank": 20, "brick": 10, "gold": 60}],
+}
+
 @export_group("피로 (companions.md 2장, C-052)")
 ## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 영주 집 바닥, 절반)
 @export var fatigue_departure: int = 0
@@ -446,7 +488,7 @@ extends Resource
 ## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
 @export var auto_jobs: bool = false
 @export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed", "fountain"])
+	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed", "fountain", "hunters_guild", "hunters_quarters"])
 ## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
 @export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
 ## 3일 아침 영지민 30명↑ 금화 +50

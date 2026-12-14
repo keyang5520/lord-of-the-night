@@ -103,8 +103,7 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 	if kind != "":
 		parts.append("%s %d/%d" % [ResidentBook.JOB_TEXT[kind], t.book.seated(b.uid).size(), t.book.seats_of(b, kind)])
 	if data.talent_slot:
-		var path: String = "res://data/units/%s.tres" % b.assigned
-		var who: String = (load(path) as UnitData).display_name if b.assigned != "" and ResourceLoader.exists(path) else "없음"
+		var who: String = t.companion_name(b.assigned) if b.assigned != "" else "없음"
 		parts.append("동료 %s" % who)
 	if b.id == "storehouse":
 		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))

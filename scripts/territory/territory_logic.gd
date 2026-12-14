@@ -348,7 +348,7 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
-		if data.id == "veil_tower":  # C-019: 검은 장막탑 꺼 둠 (낮 영주 걷기와 함께). 다시 켤 때 이 두 줄 지우기
+		if data.id == "veil_tower" or data.id == "school":  # C-019: 검은 장막탑 꺼 둠 · C-099: 교리당은 1막에서 뺌 (훈련장이 대신)
 			continue
 		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
 			list.append(data)
@@ -1335,6 +1335,9 @@ func upgrade_cost(b: Dictionary) -> Dictionary:
 	var level: int = b.get("level", 1)
 	if level >= data.max_level:
 		return {}
+	if rules.upgrade_costs.has(String(b.id)):  # 레벨별 비용을 따로 정한 건물 (C-099)
+		var fixed: Array = rules.upgrade_costs[String(b.id)]
+		return (fixed[mini(level - 1, fixed.size() - 1)] as Dictionary).duplicate()
 	var mult: float = rules.upgrade_cost_mult[level - 1]
 	var cost: Dictionary = {}
 	var base: Dictionary = data.cost()
@@ -1394,6 +1397,8 @@ func night_bonuses() -> Array[String]:
 		if data.night_bonuses.is_empty():
 			continue
 		for lv in range(2, b.get("level", 1) + 1):
+			if lv - 2 >= data.night_bonuses.size():  # 4레벨 건물 (사냥 길드, C-099)
+				break
 			var id: String = data.night_bonuses[lv - 2]
 			if id != "" and not list.has(id):
 				list.append(id)
@@ -3282,8 +3287,7 @@ func _kin_baths(lines: Array[String]) -> void:
 
 
 func _unit_name(unit_id: String) -> String:
-	var path: String = "res://data/units/%s.tres" % unit_id
-	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id
+	return Units.of(unit_id).display_name if Units.exists(unit_id) else unit_id
 
 
 # ── 배고픔 표정 (C-015) ────────────────────────────────
@@ -3838,8 +3842,7 @@ func companion_name(unit_id: String) -> String:
 	var custom: String = String(companions.get(unit_id, {}).get("name", ""))
 	if custom != "":
 		return custom
-	var path: String = "res://data/units/%s.tres" % unit_id
-	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id
+	return Units.of(unit_id).display_name if Units.exists(unit_id) else unit_id
 
 
 ## 감독 피로 배율 (C-099 특성): 게으름 ×1.5 · 부지런함 ×0.8 · 철인 ×0.5

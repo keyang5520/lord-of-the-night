@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_1fj27"]
+
+[resource]
+script = ExtResource("1_1fj27")
+id = "training_yard"
+display_name = "훈련장"
+size = Vector2i(3, 2)
+cost_wood = 20
+cost_stone = 15
+cost_plank = 5
+effect_text = "사냥꾼 경험 +50/일 · 피로 +15 (C-099)"
+proto = true
+category = "support"
+purpose = "낮에 사냥꾼을 훈련시킴"
+tooltip = PackedStringArray("훈련하는 사냥꾼 경험 하루 +50 · 피로 +15", "자리 2 · 2레벨 3 (경험 ×1.5)")
+max_count = 1
+max_level = 2
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

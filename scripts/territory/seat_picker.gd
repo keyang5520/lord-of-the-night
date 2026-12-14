@@ -151,7 +151,7 @@ func _fill_hands(b: Dictionary) -> void:
 func _fill_supervise(b: Dictionary) -> void:
 	var t: TerritoryLogic = scene._t
 	_title.text = "누가 감독할까요?"
-	var roster: Dictionary = scene._run.roster()
+	var roster: Dictionary = scene._run.companion_roster()
 	var names: Dictionary = {}
 	for unit_id: String in t.companions:
 		names[unit_id] = roster[unit_id].display_name if roster.has(unit_id) else unit_id

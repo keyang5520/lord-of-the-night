@@ -1729,7 +1729,7 @@ func _reward_text(reward: Dictionary) -> String:
 		var label: String = {"happiness": "행복", "fear": "공포"}.get(key, "")
 		if key.begins_with("loyalty:"):
 			var unit_id: String = key.get_slice(":", 1)
-			label = "%s 충성" % _run.roster()[unit_id].display_name if _run.roster().has(unit_id) else "충성"
+			label = "%s 충성" % _t.companion_name(unit_id)
 		if label == "":
 			parts.append(_t.loot_text({key: reward[key]}))
 		else:
@@ -1864,10 +1864,10 @@ func _refresh_side() -> void:
 			_refresh())
 		gear_row.add_child(button)
 	_side.add_child(gear_row)
-	_side_label("동료", 20)
+	_side_label("감독 (낮에 건물 감독만, C-099)", 20)
 	for unit_id: String in _t.companions:
 		var info: Dictionary = _t.companions[unit_id]
-		var unit: UnitData = _run.roster()[unit_id]
+		var unit: UnitData = Units.of(unit_id)
 		var place: Dictionary = _t.assigned_building(unit_id)
 		var where: String = "👁 감독: " + TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "💤 휴식"
 		_portrait_row(PixelArt.unit(unit_id), "%s %s Lv%d · 피로 %d%s\n   %s" % [unit.display_name, "★".repeat(_t.sup_star(unit_id)), info.level, info.fatigue, ("  ·  " + _t.sup_trait_names(unit_id)) if _t.sup_trait_names(unit_id) != "" else "", where])  # 감독 ★ · 특성 (C-099)
@@ -1881,9 +1881,44 @@ func _refresh_side() -> void:
 			for r in _t.kin_mood_reasons(unit_id):
 				reasons.append("  %s %+d" % [r.text, r.value])
 			_side_label("   %s혈족 기분 %d (기본 %d)\n%s" % [_mood_face(mood), mood, _t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "  특별한 일 없음"], 12)
+	_hunters_section()
 	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
 	var bonuses: Array[String] = _t.night_bonuses()
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
+
+
+## 사냥꾼 (C-099): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 훈련]
+func _hunters_section() -> void:
+	var r: TerritoryRules = _t.rules
+	_side_label("사냥꾼 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
+	if _run.hunter_list.is_empty():
+		_side_label("아직 사냥꾼이 없어요. 성문 면접의 「사냥꾼 지원자」를 받으면 밤에 데려갈 수 있어요 (침대가 있어야 함).", 12)
+		return
+	var going: Array[String] = _run.hunter_party_ids()
+	for h: Dictionary in _run.hunter_list:
+		var id: String = String(h.id)
+		var state: String = "부상 (%d일)" % int(_run.injury_days[id]) if _run.injury_days.has(id) else "피로 %d" % int(_run.fatigue.get(id, 0))
+		var traits: String = _run.hunter_trait_names(id)
+		_portrait_row(PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
+			int(_run.levels.get(id, 1)), state, ("  ·  " + traits) if traits != "" else "", "  · 오늘 밤 출정" if going.has(id) else ""])
+		var row := HBoxContainer.new()
+		var out := Button.new()
+		out.name = "HunterOut_" + id
+		out.text = "출정 ✓" if bool(h.get("out", true)) else "출정 ✗"
+		out.tooltip_text = "밤에 데려갈지 (칸은 사냥 길드 레벨만큼, 목록 위부터)"
+		out.pressed.connect(func() -> void:
+			h.out = not bool(h.get("out", true))
+			_refresh())
+		row.add_child(out)
+		var duty := Button.new()
+		duty.name = "HunterDuty_" + id
+		duty.text = "낮: 훈련장" if String(h.get("duty", "rest")) == "train" else "낮: 숙소에서 쉬기"
+		duty.tooltip_text = "훈련장: 경험 +%d · 피로 +%d / 쉬기: 피로 %d" % [r.training_exp, r.training_fatigue, r.fatigue_lodging]
+		duty.pressed.connect(func() -> void:
+			h.duty = "rest" if String(h.get("duty", "rest")) == "train" else "train"
+			_refresh())
+		row.add_child(duty)
+		_side.add_child(row)
 
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
@@ -2092,7 +2127,7 @@ func _supervise_section(b: Dictionary, data: BuildingData, parent: Control) -> v
 		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		who.alignment = BoxContainer.ALIGNMENT_CENTER
 		who.add_theme_constant_override("separation", 0)
-		who.add_child(_box_text(_run.roster()[b.assigned].display_name if _run.roster().has(b.assigned) else String(b.assigned), 13, Color.WHITE))
+		who.add_child(_box_text(_t.companion_name(String(b.assigned)), 13, Color.WHITE))
 		who.add_child(_box_text("◎ +50%" if fit else "+20%", 11, GOLD))
 		row.add_child(who)
 		var out := Button.new()
@@ -3232,7 +3267,7 @@ func _oath_view() -> void:
 	_side.add_child(all)
 	_side_label("혈족으로 만들기 (동료, %d/%d명)" % [_run.kin.size(), _t.stage], 16)
 	for unit_id: String in _t.companions:
-		var unit: UnitData = _run.roster()[unit_id]
+		var unit: UnitData = Units.of(unit_id)
 		var why: String = _run.kin_block_reason(unit_id)
 		var forced: bool = why.begins_with("충성") and _run.kin_block_reason(unit_id, true) == ""
 		var button := Button.new()
@@ -4512,7 +4547,7 @@ class GridView extends Control:
 							var fs: Vector2 = Vector2(face.get_size()) * s
 							draw_texture_rect(face, Rect2(Vector2(rect.end.x - fs.x, rect.end.y - fs.y), fs), false, Color(1, 1, 1, alpha))
 						else:
-							tags.append([rect.position + Vector2(1, 16), "★" + scene._run.roster()[b.assigned].display_name, Color(1.0, 0.9, 0.5)])
+							tags.append([rect.position + Vector2(1, 16), "★" + t.companion_name(String(b.assigned)), Color(1.0, 0.9, 0.5)])
 				"ruin":
 					var r: Dictionary = it.ruin
 					_draw_item(it, Color(1, 1, 1, alpha))

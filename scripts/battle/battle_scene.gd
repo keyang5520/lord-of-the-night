@@ -94,8 +94,8 @@ func _ready() -> void:
 		if bool(run.hunters.get("prep", {}).get("trap", false)):
 			_logic.defense["trap"] = true
 		for unit_id: String in run.hunters.get("reserves", []):  # 예비 칸 → 민병 (C-057)
-			if ResourceLoader.exists("res://data/units/%s.tres" % unit_id):
-				var base: UnitData = load("res://data/units/%s.tres" % unit_id)
+			if Units.exists(unit_id):
+				var base: UnitData = Units.of(unit_id)
 				_logic.reserves.append(base.at_level(run.levels.get(unit_id, 1)) if unit_id != "militia" else base)
 	_build_ui()
 	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
