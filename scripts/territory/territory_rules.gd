@@ -266,13 +266,23 @@ extends Resource
 ## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 영지민 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 영지민 30 → 20, 100 → 70
 @export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "gold": 0, "boss": true}, {"residents": 70, "blood": 200, "gold": 300, "boss": true}]
 
-@export_group("장날 (merchant.md)")
+@export_group("상점 · 장날 (merchant.md, C-086)")
+## 상인 방문: 처음 3일이 끝난 뒤 (inspection_day 다음 날부터) 다 지은 건물이 이만큼이면 · 「나중에」면 며칠 뒤 다시
+@export var shop_visit_buildings: int = 8
+@export var shop_revisit_days: int = 3
+## 상점 문 닫는 때 (06:00부터 분, 960 = 22:00)
+@export var shop_close_minute: int = 960
+## 기본 칸 (아침마다 다시 채움): kind item · bundle, amount 한 번에, count 하루 수, price 금화. 정화약 · 숫돌은 전투 효과가 없어 뺌 (C-004)
+@export var shop_stock: Array[Dictionary] = [{"kind": "item", "id": "potion_small", "amount": 1, "count": 3, "price": 15}, {"kind": "bundle", "id": "wood", "amount": 20, "count": 2, "price": 30}, {"kind": "bundle", "id": "stone", "amount": 20, "count": 2, "price": 40}]
+## 장날 칸 묶음 (장비 2 · 밤 재료 2개와 함께)
+@export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}]
+## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)
+@export var shop_sell_bundle: int = 10
+@export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 12, "brick": 12, "ore": 10, "steel": 25, "grain": 4, "fish": 4, "fruit": 4}
 @export var market_days: PackedInt32Array = [4, 11, 18, 25]  # C-058
-## 건설 재료 묶음: 나무 20 (30) · 돌 20 (40) · 철 5 (50)
-@export var market_bundles: Array[Dictionary] = [{"key": "wood", "amount": 20, "price": 30}, {"key": "stone", "amount": 20, "price": 40}, {"key": "steel", "amount": 5, "price": 50}]
 ## 밤 재료 1종 2개 (40~60)
 @export var market_night_items: PackedStringArray = ["silver_shard", "powder"]
-## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3)
+## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3). 1막엔 안 나옴 (C-086, 데이터만 남김)
 @export var slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
 @export var slave_stage: Dictionary = {"human": 1, "dwarf": 2, "werewolf": 3}
 ## 포로를 팔면 (금화)

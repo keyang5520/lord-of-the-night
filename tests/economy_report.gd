@@ -159,12 +159,6 @@ func _design(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
 	if t.directive == "" and t.day >= 4:
 		t.set_directive("strict")
-	# 장날: 노예 (금화가 넉넉하고 살 곳이 있으면)
-	if t.castle.is_market_day():
-		var market: Array[Dictionary] = t.castle.open_market()
-		for i in market.size():
-			if market[i].kind == "slave" and not market[i].sold and t.residents < t.housing() and t.gold >= t.castle.price_of(market[i]) + 40:
-				t.castle.buy(i)
 	# 돌 · 나무가 모자라면 나무 · 돌 칸 철거 클릭 (C-059 3장: 바로 나무 2 · 돌 2, 무료). 하루 CLICKS_PER_DAY칸까지
 	for kind: Array in [["stone", "R"], ["wood", "F"]]:
 		while t.amount_of(kind[0]) < CLICK_BELOW and t.clears_today < CLICKS_PER_DAY:

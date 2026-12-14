@@ -729,16 +729,7 @@ func _run() -> void:
 	_check(_find_button(scene._side, "심문실 짓기") == null, "감옥 창에 「심문실 짓기」 없음 (C-022)")
 	await _press(_find_exact(scene._side, "심문"))
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
-	# 장날: 나무 묶음 사기
-	scene._t.day = 4
-	scene._t.castle.open_market()
-	scene._t.gold = 500
-	scene._side_view = "market"
-	scene._refresh()
-	await process_frame
-	var wood: int = scene._t.wood
-	await _press(_find_button(scene._side, "나무 20"))
-	_check(scene._t.wood == wood + 20, "장터 「나무 20」 사기 → 바로 자원 (C-059)")
+	await _test_shop(scene)
 	# 지도 위 영지민 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
@@ -1677,3 +1668,78 @@ func _test_blueprint_ui(scene: Control) -> void:
 	t.wood = keep.wood
 	t.stone = keep.stone
 	scene._refresh()
+
+
+## 상점 (C-086): 상인 방문 [좋다] → 상점 클릭 → ▶ → 사기 → Tab → 팔기 → 확인 창 예 → Esc
+func _test_shop(scene: Control) -> void:
+	print("[상점 C-086]")
+	var t: TerritoryLogic = scene._t
+	t.shop.state = "later"
+	t.shop.visit_day = t.day
+	scene._merchant_day = -1
+	var keep_minute: float = scene._minute
+	scene._minute = TerritoryHud.DAY_START + 10.0
+	scene._check_merchant()
+	await process_frame
+	_check(is_instance_valid(scene._talk), "아침에 상인 대화창")
+	if is_instance_valid(scene._talk):
+		scene._talk.chosen.emit("ShopYes")
+	await process_frame
+	_check(t.blueprints.has("shop"), "[좋다] → 상점 설계도")
+	t.buildings.append({"uid": t.next_uid, "id": "shop", "pos": Vector2i(1, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.next_uid += 1
+	t.gold = 500
+	scene._refresh()
+	scene.open_shop()
+	await process_frame
+	await process_frame
+	var screen: ShopScreen = scene._shop_screen
+	_check(is_instance_valid(screen), "상점 화면이 열림")
+	if not is_instance_valid(screen):
+		scene._minute = keep_minute
+		return
+	var minute: float = scene._minute
+	await process_frame
+	_check(scene._minute == minute, "상점 화면이 열려 있는 동안 시계 멈춤")
+	var first: int = screen.index
+	await _press(screen.find_child("ShopNext", true, false))
+	_check(screen.index == (first + 1) % screen.entries().size(), "▶ → 다음 물건")
+	var potion: int = screen.entries().find(screen.entries().filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0])
+	screen.index = potion
+	screen.refresh()
+	var gold: int = t.gold
+	await _press(screen.find_child("ShopAction", true, false))
+	_check(t.gold == gold - t.shop.price_of(screen.current()) and int(screen.current().left) == 2, "회복약 사기 → 금화 줄고 남은 수 2 / 3")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.physical_keycode = KEY_TAB
+	tab.pressed = true
+	Input.parse_input_event(tab)
+	await process_frame
+	tab = tab.duplicate()
+	tab.pressed = false
+	Input.parse_input_event(tab)
+	await process_frame
+	_check(screen.tab == "sell", "Tab → 팔기 탭")
+	t.wood = maxi(t.wood, 30)
+	var wood: int = t.wood
+	screen.index = screen.entries().find(screen.entries().filter(func(e: Dictionary) -> bool: return e.kind == "resource" and e.id == "wood")[0])
+	screen.refresh()
+	gold = t.gold
+	await _press(screen.find_child("ShopAction", true, false))
+	await process_frame
+	_check(ConfirmBox.is_open(), "팔기는 확인 창")
+	if ConfirmBox.is_open():
+		await _press(ConfirmBox.current.yes_button)
+	await process_frame
+	_check(t.wood == wood - 10 and t.gold == gold + 5, "나무 10 팔기 → 금화 +5")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await process_frame
+	await process_frame
+	_check(not is_instance_valid(scene._shop_screen), "Esc → 상점 화면 닫힘")
+	scene._minute = keep_minute

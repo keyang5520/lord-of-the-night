@@ -50,7 +50,7 @@ func _init() -> void:
 	_run("영지민: 헌혈 정책·빼기·우선", _test_donation)
 	_run("지하 감옥: 포로·심문·몸값·처형·탈옥", _test_prison)
 	_run("알현: 청원·답", _test_audience)
-	_run("장날: 사기·팔기·노예", _test_market)
+	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -238,7 +238,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 34, "1단계에 지을 수 있는 건물 34종 (+ C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 35, "1단계에 지을 수 있는 건물 35종 (+ C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -1680,36 +1680,80 @@ func _test_audience() -> void:
 func _test_market() -> void:
 	var t := _flat()
 	t.rng.seed = 8
-	t.day = 3
-	_check(t.castle.open_market().is_empty(), "장날이 아니면 상인 없음")
+	# ① 상인 방문: 4일 이후 · 다 지은 건물 8채 (시작 건물 · 공사 중은 안 셈)
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return bool(b.get("start", false)))
 	t.day = 4
-	var market: Array[Dictionary] = t.castle.open_market()
-	_check(market.filter(func(e: Dictionary) -> bool: return e.kind == "gear").size() == 2 and market.any(func(e: Dictionary) -> bool: return e.kind == "slave"),
-		"4일 장날: 장비 2 · 재료 묶음 · 밤 재료 · 노예")
-	_check(market.filter(func(e: Dictionary) -> bool: return e.kind == "slave").all(func(e: Dictionary) -> bool: return e.id == "human"), "1단계 노예는 인간만")
+	for i in 7:
+		_hut(t, "fountain", Vector2i(i, 0))
+	_hut(t, "fountain", Vector2i(0, 2)).days_left = 1
+	_check(t.shop.counted_buildings() == 7 and not t.shop.visit_due(), "4일 · 다 지은 건물 7채면 상인 안 옴")
+	_hut(t, "fountain", Vector2i(1, 2))
+	_check(t.shop.visit_due(), "8채면 상인이 옴")
+	t.day = 3
+	_check(not t.shop.visit_due(), "처음 3일엔 안 옴")
+	t.day = 4
+	# ② [나중에] → 3일 뒤 다시
+	t.shop.postpone_visit()
+	t.day = 6
+	_check(not t.shop.visit_due(), "[나중에] 다음 날 · 이틀 뒤엔 안 옴")
+	t.day = 7
+	_check(t.shop.visit_due(), "[나중에] 3일 뒤 아침에 다시 옴")
+	t.shop.accept_visit()
+	_check(t.blueprints.has("shop") and not t.shop.visit_due(), "[좋다] → 상점 설계도, 다시 안 옴")
+	_check(t.build_cost("shop") == {"wood": 10, "plank": 3, "stone": 5}, "첫 상점은 재료 절반 (나무 10 · 판자 3 · 돌 5): %s" % t.build_cost("shop"))
+	# ③ 상점이 없으면 장날 칸 · 장날 없음
+	t.day = 11
+	_check(not t.castle.is_market_day() and t.shop.buy_entries().is_empty(), "상점이 없으면 장날도 물건도 없음")
+	_check(not t.upcoming_events().any(func(e: Dictionary) -> bool: return String(e.get("text", "")) == "장날"), "상점이 없으면 카운트다운에 장날 없음")
+	var shop := _hut(t, "shop", _spot_near(t, "shop", Vector2i.ZERO))
+	_check(t.castle.is_market_day(), "상점이 있으면 11일은 장날")
+	var list: Array[Dictionary] = t.shop.buy_entries()
+	_check(list[0].festival and list.filter(func(e: Dictionary) -> bool: return e.festival and e.kind == "gear").size() == 2
+		and list.any(func(e: Dictionary) -> bool: return e.festival and e.kind == "bundle" and e.id == "ore" and e.amount == 10),
+		"장날 칸이 맨 앞: 장비 2 · 밤 재료 · 철광석 10")
+	# ⑦ 노예 · 강철 묶음은 안 나옴
+	_check(not list.any(func(e: Dictionary) -> bool: return e.kind == "slave" or e.id == "steel"), "노예 · 강철 묶음 없음 (1막)")
+	# ④ 기본 칸: 사면 줄고, 다음 날 다시 채워짐
 	t.gold = 500
+	var potion: Dictionary = list.filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0]
+	t.shop.buy(potion)
+	_check(t.gold == 485 and int(t.items.get("potion_small", 0)) == 1, "회복약 사기: 금화 −15")
+	_check(t.shop.buy_entries().filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0].left == 2, "남은 수 2 / 3")
+	t.minute = 960
+	_check(t.shop.buy_block(potion) == "문이 닫혔습니다", "22:00 뒤엔 문이 닫힘")
+	t.minute = 0
+	t.day = 12
+	var next_day: Array[Dictionary] = t.shop.buy_entries()
+	_check(next_day.filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0].left == 3 and not next_day.any(func(e: Dictionary) -> bool: return e.festival),
+		"다음 날: 기본 칸 다시 3개 · 장날 칸 사라짐")
+	_check(next_day.any(func(e: Dictionary) -> bool: return e.kind == "gear"), "기본 칸에 그 단계 무기 1개")
 	var wood: int = t.wood
-	var index: int = market.find(market.filter(func(e: Dictionary) -> bool: return e.kind == "bundle" and e.id == "wood")[0])
-	t.castle.buy(index)
-	_check(t.wood == wood + 20 and t.gold == 470, "나무 20 묶음: 금화 30")
-	_check(t.castle.buy(index) == "이미 팔렸습니다.", "같은 칸은 한 번만")
-	var residents: int = t.residents
-	t.castle.buy(market.find(market.filter(func(e: Dictionary) -> bool: return e.kind == "slave")[0]))
-	var slave: Dictionary = t.book.people[-1]
-	_check(t.residents == residents + 1 and slave.origin == "slave" and slave.fear >= 60 and slave.ghoul_candidate, "노예 → 영지민 (공포 60, 구울 후보)")
-	t.castle.buy(market.find(market.filter(func(e: Dictionary) -> bool: return e.kind == "gear")[0]))
-	_check(t.castle.bought_gear.size() == 1, "장비는 런이 가져감")
-	t.items["gold_ring"] = 1
+	t.shop.buy(next_day.filter(func(e: Dictionary) -> bool: return e.id == "wood")[0])
+	_check(t.wood == wood + 20, "나무 20 묶음 사기 → 바로 자원")
+	# ⑤ 자원 10개 팔기
+	t.wood = 15
 	var gold: int = t.gold
-	t.castle.sell_item("gold_ring")
+	t.shop.sell("resource", "wood")
+	_check(t.wood == 5 and t.gold == gold + 5, "나무 10 팔기: 나무 −10 · 금화 +5")
+	_check(t.shop.sell("resource", "wood") == "10개부터 팔 수 있습니다." and t.wood == 5, "10개가 안 되면 못 팖")
+	t.items["gold_ring"] = 1
+	gold = t.gold
+	t.shop.sell("valuable", "gold_ring")
 	_check(t.gold == gold + 48 and not t.items.has("gold_ring"), "귀중품 팔기: 정가 40 × 1.2 = 48")
-	t.companions = {"tax_officer": {}}
-	_check(t.castle.price_of({"price": 100}) == 100, "핀치가 영지에 있기만 하면 그대로 (C-052)")
+	# ⑥ 핀치 감독: 사기 값 −20%, 파는 값은 그대로
 	t.companions = {"tax_officer": {"fatigue": 0, "level": 1, "aptitude": "C"}}
 	var office := _hut(t, "tax_office", _spot_near(t, "tax_office", Vector2i.ZERO))
 	t.assign("tax_officer", office.uid)
-	_check(t.castle.price_of({"price": 100}) == 80, "핀치가 징세소를 감독하면 장날 −20% (C-052)")
+	_check(t.shop.price_of(potion) == 12, "핀치가 징세소를 감독하면 사기 값 −20% (15 → 12)")
+	var stone_sell: Dictionary = t.shop.sell_entries().filter(func(e: Dictionary) -> bool: return e.id == "stone")[0]
+	_check(int(stone_sell.price) == 5, "파는 값은 그대로")
 	t.unassign("tax_officer")
+	# 저장 · 불러오기
+	var saved: Dictionary = t.shop.to_dict()
+	var copy := ShopLogic.new(t)
+	copy.load_dict(saved)
+	_check(copy.state == "unlocked" and copy.discount_used == t.shop.discount_used and copy.stock.size() == t.shop.stock.size(), "상점 저장 · 불러오기")
+	_check(shop.id == "shop", "상점 건물")
 
 
 func _test_oath() -> void:

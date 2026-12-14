@@ -1,6 +1,6 @@
 class_name CastleLogic
 extends RefCounted
-## 성의 일 (buildings.md 3장): 지하 감옥(dungeon.md) · 알현(audience.md) · 장날(merchant.md) · 피의 서약 구울(thralls.md) · 뱀파이어 식사(resources.md 2-3).
+## 성의 일 (buildings.md 3장): 지하 감옥(dungeon.md) · 알현(audience.md) · 흥정 배율 (상점은 ShopLogic, merchant.md) · 피의 서약 구울(thralls.md) · 뱀파이어 식사(resources.md 2-3).
 ## TerritoryLogic이 들고 있고, 화면을 모른다. 동료(혈족)·장비처럼 런이 가진 것은 RunState가 이어서 처리한다.
 
 const PETITION_PATH: String = "res://data/territory/petitions.tres"
@@ -24,10 +24,10 @@ var petitions: Array[Dictionary] = []
 var petitions_day: int = -1
 ## 상태창 "알현에 부르기"를 쓴 날 (하루 1명)
 var summon_day: int = -1
-## 장날 물건: [{kind: gear·bundle·item·slave, id, amount, price, grade, race, sold}]
-var market: Array[Dictionary] = []
-var market_day: int = -1
-## 장터에서 산 장비 (런이 가져감): [{id, grade}]
+
+
+
+## 상점에서 산 장비 (런이 가져감): [{id, grade}]
 var bought_gear: Array[Dictionary] = []
 ## 피의 서약: 이번 보름에 한 것 ("" · "ghoul" · "kin")과 만든 구울 수, 그날
 var oath_kind: String = ""
@@ -495,8 +495,9 @@ func summon(resident_id: int, praise: bool) -> String:
 
 # ── 장날 (merchant.md) ────────────────────────────────
 
+## 장날 (C-086): 상점이 있을 때만 (상점에 금색 장날 칸 · 포로 팔기)
 func is_market_day() -> bool:
-	return _rules().market_days.has(_terr().day)
+	return _terr().shop.festival_today()
 
 
 ## 흥정 배율: 핀치가 징세소를 감독하면 −20% (C-052), 영지 공포 60↑ −20%
@@ -516,106 +517,6 @@ func price_mult() -> float:
 func price_of(entry: Dictionary) -> int:
 	return ceili(entry.price * price_mult() - 0.0001)
 
-
-## 장날 새벽: 물건 늘어놓기 (그날만)
-func open_market() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = _rules()
-	if not is_market_day() or market_day == t.day:
-		return market
-	market_day = t.day
-	market.clear()
-	var rng: RandomNumberGenerator = t.rng
-	# 장비 2개: 그 단계 무기 (+1등급) 또는 고급·희귀 장신구
-	var gear: Array[EquipmentData] = []
-	for file_name in DirAccess.get_files_at("res://data/equipment/"):
-		var path: String = "res://data/equipment/" + file_name.trim_suffix(".remap")
-		if path.ends_with(".tres"):
-			var data: EquipmentData = load(path)
-			var accessory: bool = data.slot == EquipmentData.Slot.ACCESSORY and data.source == "chest" and data.grade <= BattleTypes.Grade.RARE
-			if accessory or (data.source == "smithy" and data.tier == t.stage and data.slot == EquipmentData.Slot.WEAPON):
-				gear.append(data)
-	gear.sort_custom(func(a: EquipmentData, b: EquipmentData) -> bool: return a.id < b.id)
-	for k in mini(2, gear.size()):
-		var data: EquipmentData = gear.pop_at(rng.randi_range(0, gear.size() - 1))
-		var grade: int = data.grade if data.slot == EquipmentData.Slot.ACCESSORY else mini(data.grade + 1, BattleTypes.Grade.RARE)
-		market.append({"kind": "gear", "id": data.id, "amount": 1, "grade": grade, "price": rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), "sold": false})
-	for bundle: Dictionary in r.market_bundles:
-		market.append({"kind": "bundle", "id": bundle.key, "amount": int(bundle.amount), "price": int(bundle.price), "sold": false})
-	var night_item: String = r.market_night_items[rng.randi_range(0, r.market_night_items.size() - 1)]
-	market.append({"kind": "item", "id": night_item, "amount": 2, "price": rng.randi_range(40, 60), "sold": false})
-	var races: Array[String] = []
-	for race: String in r.slave_stage:
-		if int(r.slave_stage[race]) <= t.stage:
-			races.append(race)
-	for k in rng.randi_range(1, 2):
-		var race: String = races[rng.randi_range(0, races.size() - 1)]
-		market.append({"kind": "slave", "id": race, "amount": 1, "price": int(r.slave_prices[race]), "sold": false})
-	lines.append("상인 행렬이 영주 집 앞에 진을 쳤습니다. 해 질 녘에 떠난답니다.")
-	return market
-
-
-## 사기. 결과 문장
-func buy(index: int) -> String:
-	var t: TerritoryLogic = _terr()
-	if index < 0 or index >= market.size() or market[index].sold:
-		return "이미 팔렸습니다."
-	var entry: Dictionary = market[index]
-	var price: int = price_of(entry)
-	if t.gold < price:
-		return "금화가 모자랍니다 (%d)." % price
-	t.gold -= price
-	entry.sold = true
-	match String(entry.kind):
-		"gear":
-			bought_gear.append({"id": entry.id, "grade": entry.grade})
-			return _note_market("%s를 금화 %d에 샀습니다." % [(load("res://data/equipment/%s.tres" % entry.id) as EquipmentData).display_name, price])
-		"bundle", "item":
-			t.gain(entry.id, entry.amount)
-			return _note_market("%s %d를 금화 %d에 샀습니다." % [TerritoryLogic.resource_name(entry.id), entry.amount, price])
-		"slave":
-			var p: Dictionary = _book().make("slave", entry.id)
-			var sure: Array = ResidentBook.RACE_SKILLS.get(entry.id, ["wood"])
-			p.skills[sure[0]] = maxi(int(p.skills.get(sure[0], 0)), 2)
-			p.ghoul_candidate = true
-			_book().add(p)
-			return _note_market("노예 %s (%s)를 금화 %d에 샀습니다. 이제 영지민입니다." % [p.name, _book().table.races.get(entry.id, entry.id), price])
-	return ""
-
-
-## 팔 수 있는 것: 귀중품 (정가 +20%), 남는 밤 재료 (정가 50%). [{id, count, price}]
-func sellables() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var list: Array[Dictionary] = []
-	for key: String in t.items:
-		var path: String = "res://data/items/%s.tres" % key
-		if t.items[key] <= 0 or not ResourceLoader.exists(path):
-			continue
-		var item: ItemData = load(path)
-		if item.price <= 0:
-			continue
-		if item.kind == ItemData.Kind.VALUABLE:
-			list.append({"id": key, "count": t.items[key], "price": ceili(item.price * _rules().valuable_sell_mult)})
-		elif item.kind == ItemData.Kind.MATERIAL:
-			list.append({"id": key, "count": t.items[key], "price": maxi(floori(item.price * _rules().material_sell_mult), 1)})
-	return list
-
-
-func sell_item(id: String) -> String:
-	var t: TerritoryLogic = _terr()
-	for entry in sellables():
-		if entry.id == id:
-			t.items[id] -= 1
-			if t.items[id] <= 0:
-				t.items.erase(id)
-			t.gold += entry.price
-			return _note_market("%s를 금화 %d에 팔았습니다." % [TerritoryLogic.resource_name(id), entry.price])
-	return "팔 수 없습니다."
-
-
-func _note_market(text: String) -> String:
-	lines.append("장터: " + text)
-	return text
 
 
 # ── 피의 서약: 구울 (thralls.md 2~4장) ─────────────────
@@ -779,7 +680,7 @@ func _note_oath(text: String) -> String:
 func to_dict() -> Dictionary:
 	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed, "dwarf_returned": dwarf_returned,
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
-		"market": market.duplicate(true), "market_day": market_day, "bought_gear": bought_gear.duplicate(true),
+		"bought_gear": bought_gear.duplicate(true),
 		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
 		"parts": parts.duplicate()}
 
@@ -806,11 +707,6 @@ func load_dict(d: Dictionary) -> void:
 		petitions.append({"petition": String(e.petition), "resident": int(e.resident)})
 	petitions_day = int(d.get("petitions_day", -1))
 	summon_day = int(d.get("summon_day", -1))
-	market.clear()
-	for e: Dictionary in d.get("market", []):
-		market.append({"kind": String(e.kind), "id": String(e.id), "amount": int(e.amount), "grade": int(e.get("grade", 0)),
-			"price": int(e.price), "sold": bool(e.sold)})
-	market_day = int(d.get("market_day", -1))
 	bought_gear.clear()
 	for g: Dictionary in d.get("bought_gear", []):
 		bought_gear.append({"id": String(g.id), "grade": int(g.grade)})

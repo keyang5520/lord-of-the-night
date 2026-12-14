@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_s5lwo"]
+
+[resource]
+script = ExtResource("1_s5lwo")
+id = "shop"
+display_name = "상점"
+size = Vector2i(2, 2)
+cost_wood = 20
+cost_stone = 10
+cost_plank = 6
+effect_text = "물건을 사고팜 · 장날 특별 물건 (C-086)"
+proto = true
+category = "gold"
+purpose = "떠돌이 상인이 차린 가게. 물건을 사고팜"
+tooltip = PackedStringArray("물건을 사고팜", "장날(4 · 11 · 18 · 25일)엔 특별 물건", "06:00~22:00")
+max_count = 1
+blueprint = true
+night_bonuses = PackedStringArray()

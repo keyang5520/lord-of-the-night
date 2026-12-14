@@ -159,6 +159,8 @@ var masterwork_day: int = -1
 var book: ResidentBook
 ## 성의 일: 지하 감옥 · 알현 · 장날 · 피의 서약 (dungeon.md, audience.md, merchant.md, thralls.md)
 var castle: CastleLogic
+## 상점 (C-086): 상인 방문 · 사고팔기
+var shop: ShopLogic
 ## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 성문 면접 (C-020 ⑥)
 var secret: SecretLogic
 var gate: GateLogic
@@ -273,6 +275,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	items = rules.start_items.duplicate()
 	book = ResidentBook.new(self)
 	castle = CastleLogic.new(self)
+	shop = ShopLogic.new(self)
 	secret = SecretLogic.new(self)
 	gate = GateLogic.new(self)
 	book.start_population(rules.start_residents)
@@ -581,7 +584,7 @@ func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
 	var options: Array[String] = []
 	for file_name in DirAccess.get_files_at("res://data/buildings/"):
 		var id: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
-		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id):
+		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id) and id != "shop":  # 상점은 상인 방문으로만 (C-086)
 			var data: BuildingData = building_data(id)
 			if data != null and data.blueprint:
 				options.append(id)
@@ -1223,6 +1226,8 @@ func place(id: String, pos: Vector2i) -> bool:
 		return false
 	var data: BuildingData = building_data(id)
 	var cost: Dictionary = build_cost(id)
+	if id == "shop":
+		shop.discount_used = true
 	if id == "veil_tower" and cost.is_empty():
 		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
 	for y in data.size.y:  # 도로 위에 지으면 그 밑 도로는 없어짐 (C-040)
@@ -1977,7 +1982,7 @@ func upcoming_events() -> Array[Dictionary]:
 	var every: int = rules.full_moon_every
 	var moon: int = 0 if is_full_moon() else every - day % every
 	list.append({"text": "보름", "days": moon})
-	for d in rules.market_days:
+	for d in (rules.market_days if shop.built() else PackedInt32Array()):  # 장날은 상점이 있을 때만 (C-086)
 		if d >= day:
 			list.append({"text": "장날", "days": d - day})
 			break
@@ -2234,7 +2239,7 @@ func to_dict() -> Dictionary:
 	return {
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
-		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
+		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
@@ -2270,6 +2275,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.book.people.clear()
 		t.book.start_population(int(d.get("residents", t.rules.start_residents)))
 	t.castle.load_dict(d.get("castle", {}))
+	t.shop.load_dict(d.get("shop", {}))
 	t.secret.load_dict(d.get("secret", {}))
 	t.gate.load_dict(d.get("gate", {}))
 	for b: Dictionary in d.get("buildings", []):
@@ -2461,14 +2467,14 @@ func _migrate_c059() -> void:
 			buildings.append({"uid": next_uid, "id": "carpenter", "pos": spot, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 				"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true})
 			next_uid += 1
-	var shop: Dictionary = {}
+	var workshop: Dictionary = {}
 	for b in buildings:
 		if b.id == "carpenter" and b.days_left == 0:
-			shop = b
+			workshop = b
 	for p in book.people:
 		if String(p.get("job_pref", "")) in ["build", "gather", "food"] and int(p.get("work_pref", 0)) == 0:
-			if String(p.job_pref) == "build" and not shop.is_empty() and book.free_seats(shop) > 0:
-				p.work_pref = int(shop.uid)
+			if String(p.job_pref) == "build" and not workshop.is_empty() and book.free_seats(workshop) > 0:
+				p.work_pref = int(workshop.uid)
 			else:
 				p.job_pref = ""  # 칸 없는 채집 · 식량 → 노는 영지민 (C-059)
 	book.assign_jobs()
@@ -3412,6 +3418,13 @@ func lord_at() -> Vector2i:
 
 ## 짓는 비용: 첫 검은 장막탑은 무료
 func build_cost(id: String) -> Dictionary:
+	if id == "shop" and not shop.discount_used:  # 첫 상점은 상인이 재료 절반 (C-086)
+		var half: Dictionary = {}
+		var full: Dictionary = building_data(id).cost()
+		for key: String in full:
+			if int(full[key]) > 0:
+				half[key] = ceili(int(full[key]) / 2.0)
+		return half
 	if id == "veil_tower" and rules.first_veil_free and not veil_freebie_used and count_built("veil_tower") == 0:
 		return {}
 	return building_data(id).cost()

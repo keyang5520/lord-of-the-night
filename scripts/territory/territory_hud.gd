@@ -243,7 +243,7 @@ func build_top(parent: Container) -> void:
 	# ⑤
 	crest = Button.new()
 	crest.icon = icon("building-castle")
-	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 장터 · 라이벌 · 카드 · 승급 의식 · 저장"
+	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 라이벌 · 카드 · 승급 의식 · 저장"
 	crest.custom_minimum_size = Vector2(44, 44)
 	crest.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	crest.focus_mode = Control.FOCUS_NONE
@@ -1001,10 +1001,6 @@ func _castle_popup(box: VBoxContainer) -> void:
 		close_popup()
 		scene._open_view("prison"), lock != "")
 	# C-022: 피의 서약 버튼 없앰 (구울 · 혈족 없음)
-	var market := func() -> void:
-		close_popup()
-		scene._open_view("market")
-	_popup_button(box, "장터" + ("" if castle.is_market_day() else " (장날에만)"), market, not castle.is_market_day() or lock != "")
 	_awaken_button(box)
 	_popup_off(box, "라이벌 정보판 (아직 없음)")
 	_popup_off(box, "카드 보관함 (아직 없음)")

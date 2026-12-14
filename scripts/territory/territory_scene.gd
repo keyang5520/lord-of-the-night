@@ -71,6 +71,9 @@ var _grade_shown: bool = false
 var _wish_shown: Dictionary = {}
 ## 새 게임 세바스 대화창 (2026-12-09, 떠 있는 동안 시계 멈춤) · 대사
 var _talk: SebasDialog
+## 상점 화면 (C-086, 열려 있는 동안 시계 멈춤) · 상인 방문을 물은 날
+var _shop_screen: ShopScreen
+var _merchant_day: int = -1
 const SEBAS_OPENING: Array[String] = [
 	"아가씨, 일어나셨군요.",
 	"여긴 버려진 옛 마을입니다. 남은 건 아가씨 집과 창고뿐이지요.",
@@ -113,7 +116,7 @@ var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
 ## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성 / "residents" 영지민 목록 / "resident:<id>" 영지민 상태창
-## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 / "market" 장터 (screens.md ⑮⑰)
+## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
 ## 영지민 목록 정렬 (mood 기분 나쁜 순 · blood 혈액량 · fear 공포)과 거르기 (job·race, "" 전부)
 var _resident_sort: String = "mood"
@@ -127,6 +130,8 @@ var _storage_on: bool = false
 
 ## 저장소 현황 오버레이를 그리나: 기본은 Tab을 누르는 동안, ≡ 설정 「토글」이면 한 번 눌러 켜고 끔
 func storage_overlay_on() -> bool:
+	if is_instance_valid(_shop_screen):  # 상점 화면에선 Tab = 사기 ↔ 팔기 (C-086)
+		return false
 	return _storage_on if bool(_pref("storage_toggle", false)) else Input.is_action_pressed("storage_overlay")
 
 
@@ -203,7 +208,7 @@ func _ready() -> void:
 	_t.gate.offers = _run.plan.interview_offers()  # 성문 면접으로 오는 동료 (볼크 2일 · 마르타 3일, C-020 ⑥)
 	_run.sync_companions_to_territory()
 	if not _run.prologue:
-		_t.castle.open_market()  # 장날이면 상인 행렬 (merchant.md)
+		_t.shop.restock()  # 상점 아침 물건 (장날이면 금색 칸, C-086)
 	_t.book.assign_homes()
 	_t.book.assign_jobs()
 	_lord_draw = Vector2(_t.lord_at()) + Vector2(0.5, 0.5)
@@ -258,8 +263,9 @@ func _process(delta: float) -> void:
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
+	_check_merchant()
 	_check_wanderers()
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
 		_run_hours()
 		_check_skip()
@@ -542,6 +548,8 @@ func _input(event: InputEvent) -> void:
 			_witch.close()
 			get_viewport().set_input_as_handled()
 		return
+	if is_instance_valid(_shop_screen):  # 상점 화면이 키를 받음 (C-086)
+		return
 	if ConfirmBox.is_open():  # 공용 확인 창 (C-071)이 Enter · Esc를 먼저 받음
 		return
 	if _portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 성문 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
@@ -660,7 +668,7 @@ func _start_build(id: String) -> void:
 func _open_view(view: String) -> void:
 	_hud.close_popup()
 	_selected_uid = 0
-	_castle_selected = view in ["prison", "oath", "market"]
+	_castle_selected = view in ["prison", "oath"]
 	_selected_ruin = ""
 	_side_view = view
 	_last_result = ""
@@ -789,6 +797,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_castle_selected = b.is_empty() and _t.ground(cell) == "C"
 			var ruin: Dictionary = _t.ruin_at(cell)
 			_selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
+			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
+				open_shop.call_deferred()
 			_side_view = ""
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
@@ -1024,6 +1034,63 @@ func _ask_festival() -> void:
 			_log("세바스: " + table.no_line)
 			_play_fx(func(fx: FestivalFx) -> void: fx.play_fall(_plaza_screen(), table.lanterns), _open_gate))
 	layer.add_child(_talk)
+
+
+## 상인 방문 (C-086 1장): 아침 (새벽 보고 · 면접 · 알현 창이 다 닫힌 뒤, 07:00 전) 조건이 맞으면 하루 한 번
+func _check_merchant() -> void:
+	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
+		return
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen):
+		return
+	_merchant_day = _t.day
+	if _t.shop.visit_due():
+		_ask_merchant()
+
+
+## 상인 대화창 (세바스 대화창 틀, 이름 줄 [상인]): [좋다] → 상점 설계도 / [나중에] → 3일 뒤 다시
+func _ask_merchant() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_talk = SebasDialog.new()
+	var lines: Array[String] = ["영주님, 성문에 짐 보따리를 진 상인이 찾아왔습니다.",
+		"[상인] 이 영지, 사람 냄새가 제법 나는군요. 장사가 되겠습니다. 영주님, 작은 가게 하나만 지어 주시면 안 되겠습니까? 재료 절반은 제가 대지요."]
+	_talk.setup(lines, [{"name": "ShopYes", "text": "좋다", "main": true}, {"name": "ShopLater", "text": "나중에", "main": false}])
+	_talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		_talk = null
+		if choice == "ShopYes":
+			_log(_t.shop.accept_visit())
+			_log("상인: 현명하십니다. 다 지어지면 바로 문을 열지요.")
+		else:
+			_log(_t.shop.postpone_visit())
+		_refresh())
+	layer.add_child(_talk)
+
+
+## 상점 화면 (C-086 5장). 문 닫은 시간엔 한 줄만. tab "sell"이면 팔기 탭으로 (넘친 물건 창에서)
+func open_shop(tab: String = "buy") -> void:
+	if is_instance_valid(_shop_screen):
+		return
+	if not _t.shop.is_open():
+		_prompt.text = "문이 닫혔습니다. 내일 아침에 오시지요."
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30  # 넘친 물건 창 · 안내 고리보다 위, 확인 창(90)보다 아래
+	add_child(layer)
+	_shop_screen = ShopScreen.new()
+	_shop_screen.setup(_t, tab)
+	_shop_screen.traded.connect(func() -> void:
+		_run.collect_bought_gear()
+		_refresh())
+	_shop_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_shop_screen = null
+		if _modal_kind == "overflow":
+			_show_overflow()
+		_refresh())
+	layer.add_child(_shop_screen)
 
 
 ## 20:00 고백 컷인 (영주가 영지에 있을 때): 쌍마다 하나씩, 두 번째부터 짧게
@@ -1394,7 +1461,7 @@ func _show_dawn_report() -> void:
 	if not meal.is_empty() and not meal.get("lord_fed", true):
 		lines.append("어젯밤 영주님은 피가 모자라 굶으셨습니다 (최대 HP −%d%%)." % _t.rules.lord_hunger_hp_pct)
 	if _t.castle.is_market_day():
-		lines.append("오늘은 장날입니다. 상인 행렬이 영주 집 앞에 있습니다 (영주 집 → 장터, 해 질 녘에 떠남).")
+		lines.append("오늘은 장날입니다. 상점에 금색 특별 물건이 들어왔습니다 (22:00까지).")
 	if _t.castle.is_oath_day():
 		lines.append("오늘은 보름입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
 	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 건축공 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
@@ -1698,9 +1765,6 @@ func _refresh_side() -> void:
 		return
 	if _side_view == "oath":
 		_oath_view()
-		return
-	if _side_view == "market":
-		_market_view()
 		return
 	if _selected_ruin != "" and _t.cleared_ruins.has(_selected_ruin):
 		_selected_ruin = ""  # 뒤지기가 끝나 치워진 폐허는 창을 닫음
@@ -2354,7 +2418,7 @@ func _workshop_view() -> void:
 	_back_button()
 
 
-# ── 성 · 영지민 · 감옥 · 서약 · 장터 (residents.md · dungeon.md · thralls.md · merchant.md) ──
+# ── 성 · 영지민 · 감옥 · 서약 (residents.md · dungeon.md · thralls.md) ──
 
 ## 성 패널: 성의 일로 들어가는 문
 func _castle_view() -> void:
@@ -2431,7 +2495,7 @@ func _view_button(text: String, view: String) -> void:
 	button.pressed.connect(func() -> void:
 		if view == "residents":  # 성 → 영지민 목록은 늘 전부
 			_resident_filter = ""
-		_open_view(view))  # 영주 집 창에서 다른 창으로 (영주 집 선택을 풂, 감옥 · 장터는 그대로)
+		_open_view(view))  # 영주 집 창에서 다른 창으로 (영주 집 선택을 풂, 감옥은 그대로)
 	_side.add_child(button)
 
 
@@ -3131,7 +3195,7 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
 		"sell":
-			return "장날에 상인에게 팖"
+			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":
 			return "피 +%d, 영지민 공포 +%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.execute_fear, r.faith_execute_loyalty]
 	return ""
@@ -3180,59 +3244,6 @@ func _oath_view() -> void:
 			_last_result = _run.make_kin(unit_id, forced)
 			_refresh())
 		_side.add_child(button)
-	_back_to_castle()
-
-
-## 장터 (merchant.md): 장날 하루만. 사기·팔기
-func _market_view() -> void:
-	var castle: CastleLogic = _t.castle
-	_side_label("장터 · 금화 %d" % _t.gold, 20)
-	var mult: float = castle.price_mult()
-	if mult < 1.0:
-		_side_label("흥정: 값 −%d%% (핀치·공포)" % roundi((1.0 - mult) * 100), 12)
-	if _last_result != "":
-		_side_label(_last_result, 13)
-	for i in castle.market.size():
-		var entry: Dictionary = castle.market[i]
-		var label: String = ""
-		match String(entry.kind):
-			"gear":
-				label = _run.gear_name({"id": entry.id, "grade": entry.grade, "label": "", "plus": 0, "element": ""})
-			"bundle", "item":
-				label = "%s %d" % [TerritoryLogic.resource_name(entry.id) if TerritoryLogic.RESOURCE_NAMES.has(entry.id) else _item_name(entry.id), entry.amount]
-			"slave":
-				label = "노예 (%s) → 영지민" % _t.book.table.races.get(entry.id, entry.id)
-		var button := Button.new()
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s — 금화 %d%s" % [label, castle.price_of(entry), " (팔림)" if entry.sold else ""]
-		button.disabled = entry.sold or _t.gold < castle.price_of(entry) or _day_done
-		var index: int = i
-		var buy_it: Callable = func() -> void:
-			_last_result = castle.buy(index)
-			_run.collect_bought_gear()
-			_refresh()
-		if String(entry.kind) == "slave":  # 노예 사기는 확인 창 (C-071 ⑥), 일반 물건은 바로
-			var slave_text: String = "%s%s 금화 %d에 사시겠습니까?" % [label, ConfirmBox.obj(label), castle.price_of(entry)]
-			button.pressed.connect(func() -> void: ConfirmBox.ask(slave_text, ["영지민이 1명 늘어납니다 (집 필요)"], buy_it))
-		else:
-			button.pressed.connect(buy_it)
-		_side.add_child(button)
-	var sell: Array[Dictionary] = castle.sellables()
-	if not sell.is_empty():
-		_side_label("팔기", 16)
-		for s in sell:
-			var button := Button.new()
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.text = "%s 1개 팔기 (가진 것 %d) — 금화 %d" % [_item_name(s.id), s.count, s.price]
-			button.disabled = _day_done
-			var item_id: String = s.id
-			var sell_text: String = "%s 1개를 금화 %d에 파시겠습니까?" % [_item_name(s.id), s.price]
-			button.pressed.connect(func() -> void:  # 팔기는 확인 창 (C-071 ⑥)
-				ConfirmBox.ask(sell_text, [], func() -> void:
-					_last_result = castle.sell_item(item_id)
-					_refresh()))
-			_side.add_child(button)
-	_side_label("포로는 지하 감옥에서 「팔기」로 팔 수 있어요.", 12)
 	_back_to_castle()
 
 
@@ -3879,6 +3890,15 @@ func _show_overflow() -> void:
 				lg.discard(res, n)
 				_show_overflow()))
 		line.add_child(drop)
+	if _t.shop.built():  # 상점이 있으면 넘친 자원을 팔 수 있음 (C-086 4장)
+		var sell := Button.new()
+		sell.name = "OverflowShop"
+		sell.text = "상점에 팔기"
+		sell.focus_mode = Control.FOCUS_NONE
+		sell.disabled = not _t.shop.is_open()
+		sell.tooltip_text = "상점 문이 닫혔습니다 (06:00~22:00)" if sell.disabled else "상점 화면이 팔기 탭으로 열립니다"
+		sell.pressed.connect(func() -> void: open_shop("sell"))
+		box.add_child(sell)
 	var ok := Button.new()
 	ok.name = "OverflowOk"
 	ok.text = "확인"
@@ -4465,6 +4485,17 @@ class GridView extends Control:
 						draw_rect(rect, Color(0.5, 0.5, 0.52, alpha))
 						draw_rect(rect.grow(-rect.size.x * 0.12), Color(0.62, 0.62, 0.64, alpha))
 						draw_circle(rect.get_center(), rect.size.x * 0.28, Color(0.25, 0.5, 0.9, alpha))
+					if b.id == "shop" and it.tex == null and b.days_left == 0:  # 상점 (C-086, 도형): 갈색 네모 + 빨강 · 크림 차양 + 금화 간판, 장날엔 금색 깃발
+						draw_rect(rect, Color(0.36, 0.22, 0.12, alpha))
+						if t.shop.is_open():
+							draw_rect(Rect2(rect.position + rect.size * Vector2(0.3, 0.55), rect.size * Vector2(0.4, 0.2)), Color(1.0, 0.85, 0.4, alpha))
+						for k in 6:
+							draw_rect(Rect2(rect.position + Vector2(rect.size.x * k / 6.0, rect.size.y * 0.3), Vector2(rect.size.x / 6.0, rect.size.y * 0.15)), Color(0.8, 0.2, 0.2, alpha) if k % 2 == 0 else Color(0.95, 0.9, 0.75, alpha))
+						draw_circle(rect.position + rect.size * Vector2(0.5, 0.15), rect.size.x * 0.1, Color(1.0, 0.82, 0.3, alpha))
+						if t.shop.festival_today():
+							var pole: Vector2 = rect.position + rect.size * Vector2(0.85, 0.05)
+							draw_line(pole, pole + Vector2(0, rect.size.y * 0.3), Color(0.3, 0.2, 0.1, alpha), maxf(1.0, s))
+							draw_colored_polygon(PackedVector2Array([pole, pole + Vector2(rect.size.x * 0.12, rect.size.y * 0.06), pole + Vector2(0, rect.size.y * 0.12)]), Color(1.0, 0.82, 0.3, alpha))
 					if b.days_left > 0 and not t.is_pending_site(b):  # 짓는 중: 비계 줄 (예비 현장은 점선만, C-081)
 						for k in 3:
 							var x: float = rect.position.x + rect.size.x * (0.2 + 0.3 * k)
@@ -4867,11 +4898,6 @@ class PeopleLayer extends Control:
 		#var sebas: Vector2 = gate + Vector2(0.9, 0.3)
 		#_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
 		#_draw_lord(t, grid, cs)  # C-019: 낮 영주 걷기 꺼 둠
-		# 장날: 성문 앞 천막
-		if t.castle.is_market_day():
-			var tent: Vector2 = grid.cell_to_screen(t.castle_center() + Vector2(2.6, 2.4))
-			draw_colored_polygon(PackedVector2Array([tent + Vector2(0, -cs * 0.5), tent + Vector2(cs * 0.45, cs * 0.3), tent + Vector2(-cs * 0.45, cs * 0.3)]), Color(0.8, 0.3, 0.25))
-			draw_string(ThemeDB.fallback_font, tent + Vector2(-cs * 0.45, cs * 0.75), "장터", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.6))
 
 	## 광장 축제 자리 (C-068): 모인 사람이 18:00부터 30분 동안 집 앞 → 광장 둘레로 걸어가고, 22:00부터 30분 동안 돌아감. 아니면 (-9999, -9999)
 	func _festival_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
