@@ -33,7 +33,8 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
 var _edict_state: Dictionary = {}
-var _open_slot: String = ""
+## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
+var status: StatusScreen
 
 
 func _init(p_scene: Node) -> void:
@@ -88,6 +89,8 @@ func _init(p_scene: Node) -> void:
 	caption.custom_minimum_size.x = BIG
 	lord_column.add_child(caption)
 	_build_window()
+	status = StatusScreen.new(scene)
+	add_child(status)
 
 
 func _ready() -> void:
@@ -107,7 +110,7 @@ func expanded() -> bool:
 
 
 func is_open() -> bool:
-	return expanded() or window.visible
+	return expanded() or window.visible or status.visible
 
 
 ## 영주 동그라미: 펼침 ↔ 접힘 (창도 닫음)
@@ -141,8 +144,8 @@ func expand() -> void:
 func close() -> void:
 	_items_box.visible = false
 	window.visible = false
+	status.visible = false
 	current = ""
-	_open_slot = ""
 	_edict_state.clear()
 	lord_button.set_pressed_no_signal(false)
 	_place_bar.call_deferred()
@@ -153,19 +156,38 @@ func open(id: String) -> void:
 	if id == "companions" and _locked_companions():
 		scene._prompt.text = "동료 — 아직 동료가 없습니다"
 		return
-	if window.visible and current == id:
+	if (window.visible or status.visible) and current == id and (id != "status" or status.unit_id == "lord"):
 		window.visible = false
+		status.visible = false
 		current = ""
 		refresh()
 		return
 	if not expanded():
 		expand()
 	current = id
-	_open_slot = ""
 	_edict_state.clear()
 	scene._run.see_menu(id)
+	if id == "status":
+		window.visible = false
+		show_status("lord")
+		return
+	status.visible = false
 	window.visible = true
 	refresh()
+
+
+## 상태창 (C-093): 영주 · 동료 (동료 목록에서 이름을 누르면)
+func show_status(unit_id: String) -> void:
+	current = "status" if unit_id == "lord" else "companions"
+	window.visible = false
+	status.show_unit(unit_id)
+	_place_status.call_deferred()
+	refresh()
+
+
+func _place_status() -> void:
+	status.reset_size()
+	status.position = ((size - status.size) / 2.0).round()
 
 
 func _locked_companions() -> bool:
@@ -177,12 +199,14 @@ func _input(event: InputEvent) -> void:
 	if not is_open() or ConfirmBox.is_open():
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
-		close()
+		if not (status.visible and status.back()):  # 격자면 정보로, 아니면 다 접힘
+			close()
 		get_viewport().set_input_as_handled()
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		var inside: bool = _bar.get_global_rect().has_point(click.position) or (window.visible and window.get_global_rect().has_point(click.position))
+		var inside: bool = _bar.get_global_rect().has_point(click.position) or (window.visible and window.get_global_rect().has_point(click.position)) \
+			or (status.visible and status.get_global_rect().has_point(click.position))
 		if not inside:
 			close()
 
@@ -197,14 +221,16 @@ func refresh() -> void:
 		news.erase("companions")
 	for id: String in item_buttons:
 		(_dots[id] as Control).visible = news.has(id) and current != id
-		(item_buttons[id] as Button).set_pressed_no_signal(window.visible and current == id)
-	(_dots["lord"] as Control).visible = not news.is_empty() and not window.visible
+		(item_buttons[id] as Button).set_pressed_no_signal((window.visible or status.visible) and current == id)
+	(_dots["lord"] as Control).visible = not news.is_empty() and not window.visible and not status.visible
+	if status.visible:
+		status.refresh()
 	if not window.visible:
 		return
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "칙령", "status": "상태창", "companions": "동료"}.get(current, "")
+	_title.text = {"inventory": "인벤토리", "edicts": "칙령", "companions": "동료"}.get(current, "")
 	match current:
 		"inventory":
 			_fill_inventory()
@@ -212,8 +238,6 @@ func refresh() -> void:
 			EdictPanel.build(_content, run, _edict_state, func() -> void:
 				run.see_menu("edicts")
 				scene._refresh())
-		"status":
-			_fill_status()
 		"companions":
 			_fill_companions()
 	_fit_window.call_deferred()
@@ -300,104 +324,20 @@ func _cell(cell: Dictionary) -> Button:
 	return button
 
 
-## 상태창: 그림 · 레벨 · 경험치 · HP · 공격 · 방어 · 갈증 · 각성 · 장착 스킬 · 장비 칸 (무기 · 방어구 · 장신구) · 의심
-func _fill_status() -> void:
-	var run: RunState = scene._run
-	var lord: UnitData = run.lord_view()
-	var level: int = int(run.levels.get("lord", 1))
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	var face := TextureRect.new()
-	face.texture = PixelArt.unit("lord")
-	face.custom_minimum_size = Vector2(56, 56)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	head.add_child(face)
-	var name_box := VBoxContainer.new()
-	head.add_child(name_box)
-	_content.add_child(head)
-	_label_in(name_box, "%s  Lv %d" % [lord.display_name, level], 16, Color(1.0, 0.85, 0.5))
-	_label_in(name_box, "경험치 %d / %d" % [int(run.exp.get("lord", 0)), run.exp_to_next(level)], 12, Color(1, 1, 1, 0.8))
-	var stats: Label = _label("HP %d / %d · 공격 %d · 방어 %d" % [run.carried_hp(lord), lord.max_hp, lord.attack, lord.defense], 13, Color.WHITE)
-	stats.name = "LordStats"
-	var rules: BattleRules = load("res://data/battle/rules.tres")
-	var shift: float = run.awakening_thirst_shift()
-	_label("갈증: HP %d%% 이하 공격 +%d%% · %d%% 이하 +%d%%" % [roundi((rules.thirst_ratio_1 + shift) * 100), roundi(rules.thirst_bonus_1 * 100),
-		roundi((rules.thirst_ratio_2 + shift) * 100), roundi(rules.thirst_bonus_2 * 100)], 12, Color(1.0, 0.6, 0.6))
-	_label("영주 각성 %d / 3" % run.awakening, 12, Color(0.85, 0.7, 1.0))
-	var names: PackedStringArray = []
-	for skill_id: String in run.lord_equipped():
-		for skill: SkillData in run.lord_known():
-			if skill.id == skill_id:
-				names.append(skill.display_name)
-	_label("장착 스킬: %s" % (" · ".join(names) if not names.is_empty() else "없음"), 12, Color(1, 1, 1, 0.85))
-	_label("장비", 14, Color(1.0, 0.85, 0.5))
-	for key: String in RunState.SLOT_KEYS:
-		_slot_row(key)
-	_label("의심 %d" % scene._t.suspicion, 12, Color(1.0, 0.75, 0.4))
-
-
-## 장비 칸 하나: 누르면 아래에 낄 수 있는 것 (벗기 · 끼기). 끌어 오기는 없음 (C-092)
-func _slot_row(key: String) -> void:
-	var run: RunState = scene._run
-	var now: Dictionary = run.equipped_gear("lord", key)
-	var slot := Button.new()
-	slot.name = "LordSlot_" + key
-	slot.focus_mode = Control.FOCUS_NONE
-	slot.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	slot.toggle_mode = true
-	slot.button_pressed = _open_slot == key
-	slot.text = "%s: %s %s" % [SLOT_NAMES[key], run.gear_name(now) if not now.is_empty() else "없음", "▴" if _open_slot == key else "▾"]
-	slot.pressed.connect(func() -> void:
-		_open_slot = "" if _open_slot == key else key
-		refresh())
-	_content.add_child(slot)
-	if _open_slot != key:
-		return
-	var list := VBoxContainer.new()
-	list.name = "LordSlotList"
-	_content.add_child(list)
-	if not now.is_empty():
-		var off := Button.new()
-		off.name = "Unequip_" + key
-		off.text = "    벗기"
-		off.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		off.focus_mode = Control.FOCUS_NONE
-		off.pressed.connect(func() -> void:
-			run.unequip("lord", key)
-			scene._refresh())
-		list.add_child(off)
-	var shown: int = 0
-	for g: Dictionary in run.gear:
-		if RunState.slot_key(RunState.gear_data(g)) != key or g == now:
-			continue
-		var reason: String = run.equip_block_reason("lord", g)
-		if reason == "무기군이 다름":
-			continue
-		var button := Button.new()
-		button.name = "Equip_%d" % int(g.uid)
-		button.text = "    ▸ %s 끼기%s" % [run.gear_name(g), " (%s)" % reason if reason != "" else ""]
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.focus_mode = Control.FOCUS_NONE
-		button.disabled = reason != ""
-		var uid: int = int(g.uid)
-		button.pressed.connect(func() -> void:
-			run.equip("lord", uid)
-			scene._refresh())
-		list.add_child(button)
-		shown += 1
-	if shown == 0 and now.is_empty():
-		_label_in(list, "    낄 %s가 없어요" % SLOT_NAMES[key], 12, Color(1, 1, 1, 0.55))
-
-
 ## 동료: 예전 왼쪽 위 동료 탭 내용 그대로 (목록 · 피로 · 「동료 · 장비 창」)
 func _fill_companions() -> void:
 	var run: RunState = scene._run
 	for unit_id: String in run.recruited:
 		var data: UnitData = load("res://data/units/%s.tres" % unit_id)
 		var info: Dictionary = scene._t.companions.get(unit_id, {})
-		_label("%s Lv %d · 피로 %d" % [data.display_name if data != null else unit_id, int(run.levels.get(unit_id, 1)), int(info.get("fatigue", 0))], 13, Color.WHITE)
+		var row := Button.new()  # 이름을 누르면 같은 모양 상태창 (C-093)
+		row.name = "Companion_" + unit_id
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.focus_mode = Control.FOCUS_NONE
+		row.text = "%s Lv %d · 피로 %d  ▸" % [data.display_name if data != null else unit_id, int(run.levels.get(unit_id, 1)), int(info.get("fatigue", 0))]
+		var id: String = unit_id
+		row.pressed.connect(func() -> void: show_status(id))
+		_content.add_child(row)
 	var button := Button.new()
 	button.name = "CompanionsGear"
 	button.text = "동료 · 장비 창"

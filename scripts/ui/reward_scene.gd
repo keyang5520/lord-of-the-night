@@ -268,7 +268,7 @@ func _choose_skill_now(skill: SkillData) -> void:
 		_add_choice("◂ 다시 보기", "", func() -> void: _show_skill_pick(""))
 		return
 	_run.choose_skill(skill.id)
-	var equipped: String = " (장착)" if unit_id == "lord" and _run.lord_equipped().has(skill.id) else (" (장착 칸이 차서 해 질 녘에 바꿀 수 있음)" if unit_id == "lord" else "")
+	var equipped: String = " (장착)" if unit_id == "lord" and _run.lord_equipped().has(skill.id) else (" (장착 칸이 차서 낮 상태창에서 바꿀 수 있음)" if unit_id == "lord" else "")
 	_after_pick("%s 새로 배움: 「%s」%s" % [who, skill.display_name, equipped])
 
 

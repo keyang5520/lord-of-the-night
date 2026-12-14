@@ -828,26 +828,19 @@ func _test_lord_menu(scene: Control) -> void:
 	await _press(drawer_button)
 	await process_frame
 	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "낮에 서랍 칙령 장착 → 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
-	# 상태창: 장비 끼기 → 공격 바뀜
-	run.unequip("lord", "weapon")
-	await _press(menu.item_buttons.status)
-	await process_frame
-	var attack: int = run.lord_view().attack
-	_check(menu._title.text == "상태창" and menu.window.find_child("LordStats", true, false) != null and menu.window.find_child("LordSlot_armor", true, false) != null,
-		"상태창: 능력치 · 장비 칸 (무기 · 방어구 · 장신구)")
-	await _press(menu.window.find_child("LordSlot_weapon", true, false))
-	await process_frame
-	var equip: Button = menu.window.find_child("Equip_%d" % int(spare.uid), true, false)
-	_check(equip != null and not equip.disabled, "무기 칸을 누르면 낄 수 있는 무기")
-	if equip != null:
-		await _press(equip)
-		await process_frame
-	_check(run.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and _has_text(menu.window, "무기: " + run.gear_name(spare)),
-		"상태창에서 무기를 끼면 공격이 바뀜 (%d → %d)" % [attack, run.lord_view().attack])
+	await _test_status_screen(scene, spare)
 	# 동료 창 → 동료 · 장비 창
 	await _press(menu.item_buttons.companions)
 	await process_frame
 	_check(menu._title.text == "동료" and menu.window.find_child("CompanionsGear", true, false) != null, "동료 창: 목록 · 「동료 · 장비 창」")
+	var mate: String = run.recruited[0]
+	await _press(menu.window.find_child("Companion_" + mate, true, false))
+	await process_frame
+	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not menu.window.visible,
+		"동료 이름 → 같은 모양 상태창 (각성 버튼 없음, C-093)")
+	await _key(KEY_ESCAPE)
+	await _press(menu.item_buttons.companions)
+	await process_frame
 	# 바깥 (지도 빈 곳) 누르면 접힘
 	await _click(Vector2(1000, 470))  # 가운데 창 · 오른쪽 위 할 일 상자 밖
 	_check(not menu.is_open(), "지도 빈 곳 누르기 → 접힘")
@@ -855,6 +848,92 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(menu.window.visible and menu.current == "companions", "6 → 영주 메뉴의 동료 창 바로")
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 창 · 동그라미 접힘")
+
+
+## 상태창 (C-093): 무대 · 정보 · 장비 격자 (누르기 [장착] · 더블클릭 해제 · 은 무기) · 스킬 격자 (바꾸기 · 끌어 놓기 · 밤엔 막힘)
+func _test_status_screen(scene: Control, spare: Dictionary) -> void:
+	print("[상태창 C-093]")
+	var menu: LordMenu = scene._lord_menu
+	var run: RunState = scene._run
+	var screen: StatusScreen = menu.status
+	run.unequip("lord", "weapon")
+	run.cards["lord"] = ["charm_eye", "blood_stab", "fang_bite", "blood_storm"]
+	var known: Array[String] = []
+	for skill: SkillData in run.lord_known():
+		known.append(skill.id)
+	run.lord_loadout.assign(known.slice(0, 3))  # 4칸 중 3칸만
+	await _press(menu.item_buttons.status)
+	await process_frame
+	await process_frame
+	var r: Rect2 = _rect(screen)
+	_check(screen.visible and not menu.window.visible and r.size.x > r.size.y * 1.6 and r.position.x >= 0 and r.end.x <= 1152 and r.end.y <= 648,
+		"영주 → 상태창: 가로 큰 창이 화면 안 (%s)" % r)
+	_check(screen.find_child("StatusName", true, false) != null and screen.find_child("AwakenBig", true, false) != null and screen.find_child("StatusStats", true, false) != null
+		and screen.find_child("ExpBar", true, false) != null, "오른쪽 정보: 이름 · 능력치 · 경험치 · [영주 각성]")
+	var shown: int = screen.circles.filter(func(c: Button) -> bool: return c.visible).size()
+	_check(shown == 5 and screen.circles[4].disabled and screen.circles[3].text == "+" and (screen.slot_buttons.weapon as Button).text == "+",
+		"무대: 스킬 동그라미 4개 + 5번째 자물쇠, 빈 칸 「+」, 빈 무기 칸 「+」")
+	# 장비 격자
+	var attack: int = run.lord_view().attack
+	await _press(screen.slot_buttons.weapon)
+	await process_frame
+	var cell: Button = screen.find_child("Gear_%d" % int(spare.uid), true, false)
+	_check(screen.mode == "weapon" and screen.find_child("GearGrid", true, false) != null and cell != null, "무기 칸 → 오른쪽이 무기 격자")
+	await _press(cell)
+	await process_frame
+	var act: Button = screen.find_child("GridAction", true, false)
+	var compare: RichTextLabel = screen.find_child("CompareText", true, false)
+	_check(act != null and act.text == "장착" and compare != null and compare.text.contains("공격 %d →" % attack), "한 번 누르기 → 비교 상자 「공격 %d → …」 + [장착]" % attack)
+	await _press(act)
+	await process_frame
+	_check(run.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and (screen.slot_buttons.weapon as Button).text != "+", "[장착] → 낌, 공격 %d → %d" % [attack, run.lord_view().attack])
+	var dbl := InputEventMouseButton.new()
+	dbl.button_index = MOUSE_BUTTON_LEFT
+	dbl.pressed = true
+	dbl.double_click = true
+	(screen.find_child("Gear_%d" % int(spare.uid), true, false) as Button).gui_input.emit(dbl)
+	await process_frame
+	_check(run.equipped_gear("lord", "weapon").is_empty() and (screen.slot_buttons.weapon as Button).text == "+", "낀 무기 더블클릭 → 해제, 무기 칸 「+」")
+	var silver: Dictionary = run.add_gear("iron_blade")
+	silver.element = "silver"
+	screen.refresh()
+	await process_frame
+	var silver_cell: Button = screen.find_child("Gear_%d" % int(silver.uid), true, false)
+	_check(silver_cell != null and silver_cell.modulate.a < 1.0 and silver_cell.tooltip_text.contains("은 무기") and not run.equip("lord", int(silver.uid)), "은 무기: 영주 창에선 흐림 + 못 낌")
+	await _key(KEY_ESCAPE)
+	_check(screen.visible and screen.mode == "info", "Esc → 격자에서 정보로 (창은 그대로)")
+	# 스킬 격자
+	await _press(screen.circles[0])
+	await process_frame
+	var off_id: String = known[4]
+	var old0: String = run.lord_equipped()[0]
+	_check(screen.mode == "skill" and screen.find_child("SkillGrid", true, false) != null and screen.find_child("Skill_" + off_id, true, false) != null, "찬 스킬 동그라미 → 배운 스킬 격자")
+	await _press(screen.find_child("Skill_" + off_id, true, false))
+	await process_frame
+	act = screen.find_child("GridAction", true, false)
+	_check(act != null and act.text == "장착", "안 낀 스킬 → [장착]")
+	await _press(act)
+	await process_frame
+	_check(run.lord_equipped()[0] == off_id and not run.lord_equipped().has(old0), "[장착] → 누른 동그라미의 스킬과 바뀜 (%s → %s)" % [old0, off_id])
+	var battle_ids: Array = run.battle_skills(load("res://data/units/lord.tres")).map(func(s: SkillData) -> String: return s.id)
+	_check(battle_ids.has(off_id) and not battle_ids.has(old0), "낮에 바꾼 스킬이 다음 전투 스킬에 그대로")
+	var drop_id: String = known[5]
+	screen.circle_drop(3, {"skill": drop_id})
+	_check(run.lord_equipped().size() == 4 and run.lord_equipped()[3] == drop_id, "격자 스킬을 빈 동그라미로 끌어 놓기 → 들어감")
+	var second: String = run.lord_equipped()[1]
+	screen.circle_drop(3, {"skill": second})
+	_check(run.lord_equipped()[3] == second and run.lord_equipped()[1] == drop_id, "동그라미끼리 끌기 → 자리 바꿈")
+	(screen.find_child("Skill_" + drop_id, true, false) as Button).gui_input.emit(dbl)
+	await process_frame
+	_check(not run.lord_equipped().has(drop_id), "낀 스킬 더블클릭 → 해제")
+	run.departed = true
+	run.night_done = false
+	_check(not run.place_lord_skill(drop_id, 0) and not run.set_lord_equip(drop_id, true), "밤 사냥 중엔 스킬을 못 바꿈")
+	run.departed = false
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	_check(not menu.is_open(), "Esc 두 번 → 정보 → 다 접힘")
+	await _key(KEY_C)
 
 
 ## 버튼을 실제로 클릭 (스크롤 안에 있으면 먼저 보이게 굴림)

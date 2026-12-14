@@ -368,13 +368,39 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 
 ## 상태창용 영주 (C-092): 지금 레벨 · 능력치 보너스 · 장비 · 늘어난 HP · 특기를 넣은 데이터 (전투에 나가는 영주와 같은 셈)
 func lord_view() -> UnitData:
-	var base: UnitData = load("res://data/units/lord.tres")
+	return unit_view("lord")
+
+
+## 상태창용 캐릭터 (C-093): 영주 · 동료 같은 셈
+func unit_view(unit_id: String) -> UnitData:
+	var base: UnitData = load("res://data/units/%s.tres" % unit_id)
 	var data: UnitData = base.at_level(levels.get(base.id, 1))
 	_apply_stat_bonuses(data)
 	_apply_gear(data)
-	data.max_hp += lord_bonus_hp
+	if base.is_lord:
+		data.max_hp += lord_bonus_hp
 	_apply_growth(data)
 	return data
+
+
+## 장비 비교 상자 (C-093): 이 장비를 끼면 (uid) · 이 칸을 비우면 (uid 0 + key) 능력치. 실제 장착은 바꾸지 않음
+func preview_gear(unit_id: String, uid: int, key: String = "") -> UnitData:
+	var saved: Dictionary = equipped.duplicate(true)
+	if uid > 0:
+		equip(unit_id, uid)
+	elif key != "":
+		unequip(unit_id, key)
+	var data: UnitData = unit_view(unit_id)
+	equipped = saved
+	return data
+
+
+## 이 장비를 끼고 있는 캐릭터 id ("" = 아무도)
+func gear_wearer(uid: int) -> String:
+	for unit_id: String in equipped:
+		if Dictionary(equipped[unit_id]).values().has(uid):
+			return unit_id
+	return ""
 
 
 ## 영주 메뉴 ● (C-092): 아직 안 본 것이 있는 창 id 목록 ("edicts" · "status" · "companions")
@@ -1267,8 +1293,10 @@ func lord_equipped(lord: UnitData = null) -> Array[String]:
 	return result
 
 
-## 해 질 녘: 영주 스킬 장착 켜기 · 끄기. 칸이 차 있으면 못 켬. 성공하면 true
+## 영주 스킬 장착 켜기 · 끄기 (낮 상태창 · 해 질 녘, C-093). 칸이 차 있으면 못 켬. 밤 사냥 중엔 못 바꿈. 성공하면 true
 func set_lord_equip(skill_id: String, on: bool) -> bool:
+	if loadout_locked():
+		return false
 	var equipped: Array[String] = lord_equipped()
 	if on:
 		if equipped.has(skill_id) or equipped.size() >= lord_equip_slots():
@@ -1281,6 +1309,32 @@ func set_lord_equip(skill_id: String, on: bool) -> bool:
 			return false
 		equipped.erase(skill_id)
 	lord_loadout = equipped
+	return true
+
+
+## 밤 사냥 중 (출발 ~ 귀환): 영주 스킬을 못 바꿈 (C-093)
+func loadout_locked() -> bool:
+	return departed and not night_done
+
+
+## 상태창 스킬 동그라미 (C-093): 이 스킬을 칸 at에 — 빈 칸(at ≥ 장착 수)이면 뒤에 붙이고, 찬 칸이면 그 스킬과 바꿈 (이미 낀 스킬이면 두 칸 자리 바꿈). 성공하면 true
+func place_lord_skill(skill_id: String, at: int) -> bool:
+	if loadout_locked() or at < 0 or at >= lord_equip_slots():
+		return false
+	if not lord_known().any(func(s: SkillData) -> bool: return s.id == skill_id):
+		return false
+	var list: Array[String] = lord_equipped()
+	var from: int = list.find(skill_id)
+	if at >= list.size():
+		if from >= 0:
+			return false  # 이미 끼고 있음
+		list.append(skill_id)
+	elif from >= 0:
+		list[from] = list[at]
+		list[at] = skill_id
+	else:
+		list[at] = skill_id
+	lord_loadout = list
 	return true
 
 
