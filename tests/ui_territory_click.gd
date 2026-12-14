@@ -210,10 +210,15 @@ func _run() -> void:
 	var lord_px: Vector2 = grid.cell_to_screen(scene._lord_draw)
 	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 48.0 and lord_px.distance_to(grid.size / 2.0) < 2.0 and castle_px.distance_to(grid.size / 2.0) < 200.0,
 		"처음엔 256 지도, 3배 (C-073), 성문 앞 영주가 가운데 (C-017: 칸 %d, 영주 %s)" % [grid.cell_size(), lord_px])
+	# C-091: 영지 미니맵 · 큰 지도(M) 없음
+	var ui_count: int = scene._ui_root.get_child_count()
+	var origin_was: Vector2 = grid.origin
 	await _key(KEY_M)
-	_check(scene._minimap.big, "M → 큰 지도")
-	await _key(KEY_M)
-	_check(not scene._minimap.big, "M 다시 → 닫힘")
+	_check(scene._ui_root.find_child("Minimap*", true, false) == null and scene._ui_root.get_child_count() == ui_count and grid.origin == origin_was and not hud.popup.visible,
+		"미니맵 없음 · M을 눌러도 아무 일 없음 (C-091)")
+	grid.set_origin(grid.origin + Vector2(300, 200))
+	await _key(KEY_HOME)
+	_check(grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0, "Home → 영주 · 영주 집 쪽으로 (C-091 그대로)")
 	_view16(grid)  # 아래 테스트는 옛 분지 20×20이 가운데에 다 보이는 16픽셀로
 	var step_x: Vector2 = grid.cell_to_screen(Vector2(1, 0)) - grid.cell_to_screen(Vector2.ZERO)
 	var step_y: Vector2 = grid.cell_to_screen(Vector2(0, 1)) - grid.cell_to_screen(Vector2.ZERO)
@@ -873,7 +878,7 @@ func _test_lord_walk(scene: Control) -> void:
 	scene._lord_draw = Vector2(gate) + Vector2(0.5, 0.5)
 	scene._lord_path.clear()
 	scene._grid.focus_cell(Vector2(0, 0))
-	_check(scene._look_free, "미니맵·경고로 다른 데를 보면 따라가기 멈춤")
+	_check(scene._look_free, "경고로 다른 데를 보면 따라가기 멈춤")
 	Input.action_press("move_down")
 	await create_timer(0.6).timeout
 	Input.action_release("move_down")
