@@ -1393,6 +1393,7 @@ func _undying_coffin(unit: BattleUnit) -> void:
 ## is_counter: 반격으로 때리는 중 (수호에 막히지 않고, 반격을 다시 부르지 않는다)
 func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter: bool = false) -> void:
 	var victim: BattleUnit = target if is_counter else _cover_for(target)
+	victim.hit_at = time  # 화면용 (C-094 큰 HP 바)
 	var covered: bool = victim != target
 	if covered:
 		message.emit("%s %s 대신 막아섰다!" % [BattleTypes.josa(victim.get_display_name(), "이", "가"), target.get_display_name()])

@@ -1915,13 +1915,18 @@ func _apply_night_edicts(night: NightMapLogic) -> void:
 func end_night_map(night: NightMapLogic) -> Dictionary:
 	var lost_ratio: float = night.rules.dawn_loss_ratio if night.is_dawn() else 0.0
 	var gained: Dictionary = {}
+	var before_loss: Dictionary = {}  # 귀환 정산 그림 칸: 새벽 손실 전 수 (빨갛게 줄어드는 연출, C-094)
 	edict_set.grow("night_atlas", night.revealed)  # 칙령 「밤의 지도책」
 	for key: String in night.loot:
 		var amount: int = night.loot[key]
+		var full: int = amount
 		if key != "exp" and key != "residents" and amount > 0:
 			amount -= floori(amount * lost_ratio)
 		if amount > 0 and SUPPLY_KEYS.has(key) and has_edict("supply_line"):  # 칙령 「보급선」: 자원 +30%
 			amount = roundi(amount * (1.0 + edict_value("supply_line") / 100.0))
+			full = roundi(full * (1.0 + edict_value("supply_line") / 100.0))
+		if full > amount:
+			before_loss[key] = full
 		gained[key] = amount
 		if key == "blood" and amount < 0:  # 이벤트로 쓴 피 (매혹으로 돌려보내기 등)
 			if territory != null:
@@ -1977,7 +1982,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
 	picks_left = _picks_for_night(boss_killed)
-	last_night = {"rested": false, "gained": gained.duplicate(), "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": _late_recruits(), "night_work": _night_work()}
+	last_night = {"rested": false, "gained": gained.duplicate(), "before_loss": before_loss, "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": _late_recruits(), "night_work": _night_work()}
 	dawn_pending = true
 	return gained
 

@@ -52,16 +52,20 @@ const CRUSADE_INTRO_SEC: float = 5.0
 var _lesson_shown: Dictionary = {}
 
 var _slot_views: Array[SlotView] = []
+## 옆에서 보는 무대 (C-094) · 맨 위 큰 HP 바 · 알림 한 줄 · 가운데 창 (성향 · 결과) · [메뉴] 창
+var _stage: Control
+var _boss_bar: BossBar
+var _notice_label: Label
+var _center_panel: PanelContainer
+var _result_head: VBoxContainer
+var _menu_panel: PanelContainer
 var _time_label: Label
 var _banner_label: Label
 var _title_label: Label
 var _pause_button: Button
 var _speed_button: Button
 var _auto_button: Button
-var _chip_box: HBoxContainer
-var _chips: Array[CompanionChip] = []
 var _lord_label: Label
-var _lord_bar: ProgressBar
 var _card_box: HBoxContainer
 var _cards: Array[CardView] = []
 var _item_button: Button
@@ -335,7 +339,8 @@ func _toggle_pause() -> void:
 	if _over:
 		return
 	_paused = not _paused
-	_pause_button.text = "▶ 계속" if _paused else "⏸"
+	_pause_button.text = "▶ 계속" if _paused else "메뉴"
+	_menu_panel.visible = _paused  # [메뉴] = 일시정지 + 메뉴 (C-094)
 	if not _paused:
 		# 예약한 카드는 풀리면 바로 (대상은 집중 공격 → HP가 가장 적은 적)
 		var list: Array[SkillData] = _reserved.duplicate()
@@ -351,7 +356,7 @@ func _toggle_speed() -> void:
 
 func _set_speed(speed: int) -> void:
 	GameState.battle_speed = clampi(speed, 1, 2)
-	_speed_button.text = "%dx" % GameState.battle_speed
+	_speed_button.text = "▶▶ 2배" if GameState.battle_speed >= 2 else "▶ 1배"
 
 
 func _toggle_auto() -> void:
@@ -409,14 +414,12 @@ func _show_result() -> void:
 	var lines: PackedStringArray = []
 	match _logic.get_result():
 		BattleLogic.Result.VICTORY:
-			_banner_label.text = "승리!"
+			_banner_label.text = ""
+			_result_header(true)
+			lines.append("경험치 %d (참가자 전원) · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
 			var reason: String = _logic.get_win_reason()
 			if reason != "":
 				lines.append("이긴 이유: " + reason)
-			lines.append("전리품: 피 %d, 금화 %d · 경험치 %d (참가자 전원) · 전투 %s" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), _logic.get_reward_exp(), _logic.time_text()])
-			var loot: PackedStringArray = _logic.get_reward_items()
-			if not loot.is_empty():
-				lines.append("획득: %s" % ", ".join(loot))
 			var subdued: PackedStringArray = _names(_logic.get_subdued_enemies())
 			if not subdued.is_empty():
 				lines.append("제압: %s (인간형은 포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(subdued))
@@ -424,7 +427,8 @@ func _show_result() -> void:
 			if not escaped.is_empty():
 				lines.append("도망친 적: %s (전리품 없음)" % ", ".join(escaped))
 		_:
-			_banner_label.text = "패배 — 게임 오버" if not GameState.hunters_battle else "패배"
+			_banner_label.text = ""
+			_result_header(false)
 			lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
 	var injured: PackedStringArray = _names(_logic.get_injured_companions())
 	if not injured.is_empty() and _logic.get_result() != BattleLogic.Result.DEFEAT:
@@ -438,6 +442,44 @@ func _show_result() -> void:
 		_add_button("다음 전투 ▶", "", next.title, _start_encounter.bind(next))
 	_add_button("다시 하기", "", "", _start_encounter.bind(encounter))
 	_add_button("전투 선택으로", "", "", _go_to_select)
+
+
+## 전투 결과 머리 (C-094, screens.md ④): 작은 금색 「무리 · 지역」 + 가는 금선 + 큰 「전투 승리」 + 전리품 그림 칸 줄
+func _result_header(victory: bool) -> void:
+	var where: String = encounter.title
+	if GameState.night_map != null:
+		var zone: Dictionary = GameState.night_map.map.zone(_zone_id())
+		if zone.has("name"):
+			where += " · " + String(zone.name)
+	var small := Label.new()
+	small.text = where
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	small.add_theme_font_size_override("font_size", 13)
+	small.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_result_head.add_child(small)
+	var line := ColorRect.new()
+	line.color = Color(1.0, 0.8, 0.4, 0.7)
+	line.custom_minimum_size = Vector2(0, 1)
+	_result_head.add_child(line)
+	var big := Label.new()
+	big.name = "ResultTitle"
+	big.text = "전투 승리" if victory else ("패배 — 게임 오버" if not GameState.hunters_battle else "패배")
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.add_theme_font_size_override("font_size", 34)
+	big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6) if victory else Color(1.0, 0.4, 0.4))
+	big.add_theme_color_override("font_outline_color", Color(0.3, 0.05, 0.05))
+	big.add_theme_constant_override("outline_size", 6)
+	_result_head.add_child(big)
+	if not victory:
+		return
+	var entries: Array[Dictionary] = [{"id": "blood", "count": _logic.get_blood_to_storage()}, {"id": "gold", "count": _logic.get_reward_gold()}]
+	for entry: String in _logic.get_reward_items():
+		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
+		var item_id: String = FieldLogic._item_id_by_name(parts[0])
+		entries.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
+	var grid: HFlowContainer = LootGrid.build(entries)
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	_result_head.add_child(grid)
 
 
 ## 런: 이기면 다음 전투(또는 귀환 보상), 지면 이 밤 처음(자동 저장)으로
@@ -560,10 +602,12 @@ func _refresh() -> void:
 	var lord: BattleUnit = _logic.get_lord()
 	var alarm: bool = _logic.lord_targeted()
 	var subduable: Array[BattleUnit] = _logic.get_subdue_targets()
+	_refresh_boss_bar()
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.now = _logic.time
 		view.focused = unit != null and unit == _logic.focus_target
+		view.bar_target = unit != null and unit == _boss_bar.unit and unit.data.tier != BattleTypes.Tier.BOSS
 		view.subduable = unit != null and subduable.has(unit)
 		view.lord_alarm = unit != null and unit == lord and alarm
 		view.cast_text = ""
@@ -581,11 +625,7 @@ func _refresh() -> void:
 	_time_label.text = _logic.time_text()
 	if not _over:
 		_banner_label.text = _banner_text()
-	for chip in _chips:
-		chip.now = _logic.time
-		chip.queue_redraw()
 	if lord != null:
-		_lord_bar.value = lord.hp_ratio() * 100.0
 		var text: String = "영주 HP %d/%d" % [maxi(lord.hp, 0), lord.data.max_hp]
 		var thirst: float = _logic.thirst_bonus(lord)
 		if thirst > 0.0:
@@ -596,12 +636,51 @@ func _refresh() -> void:
 	for card in _cards:
 		card.block = _logic.card_block_reason(card.skill)
 		card.ready_ratio = _logic.card_ready_ratio(card.skill)
+		card.wait_left = float(lord.cooldowns.get(card.skill, 0.0)) if lord != null else 0.0
 		card.hp_cost = _logic.hp_cost(lord, card.skill) if lord != null and card.skill.cost_type == BattleTypes.Cost.HP_PCT else 0
 		card.reserved = _reserved.has(card.skill)
 		card.aiming = _pending_card == card.skill
 		card.queue_redraw()
 	_item_button.text = _item_text()
 	_item_button.disabled = _over or not _logic.items.any(func(i: ItemData) -> bool: return _logic.item_block_reason(i) == "")
+	var menu_open: bool = _prompt_label.text != "" or _menu.get_children().any(func(n: Node) -> bool: return not n.is_queued_for_deletion()) or _result_head.get_child_count() > 0
+	if _center_panel.visible != menu_open:
+		_center_panel.visible = menu_open
+		_layout_stage.call_deferred()
+
+
+## 맨 위 큰 HP 바의 적 (C-094): 보스전 = 보스 · 집중 공격이면 그 적 · 아니면 가장 최근에 맞은 적 (쓰러졌으면 0까지 보이다 다음에 맞는 적으로) · 시작은 맨 앞 적
+func _bar_unit() -> BattleUnit:
+	var enemies: Array[BattleUnit] = []
+	for unit in _logic.units:
+		if unit.team == BattleUnit.Team.ENEMY:
+			enemies.append(unit)
+	for unit in enemies:
+		if unit.data.tier == BattleTypes.Tier.BOSS and unit.is_active():
+			return unit
+	if _logic.focus_target != null and _logic.focus_target.is_active():
+		return _logic.focus_target
+	var best: BattleUnit = null
+	for unit in enemies:
+		if unit.hit_at > -1.0 and (best == null or unit.hit_at > best.hit_at):
+			best = unit
+	if best != null:
+		return best
+	for slot in 5:
+		var front: BattleUnit = _logic.unit_at(BattleUnit.Team.ENEMY, slot)
+		if front != null:
+			return front
+	return null
+
+
+func _refresh_boss_bar() -> void:
+	var unit: BattleUnit = _bar_unit()
+	if unit != _boss_bar.unit:
+		_boss_bar.unit = unit
+		_boss_bar.shown = unit.hp_ratio() if unit != null else 0.0
+	elif unit != null:
+		_boss_bar.shown = move_toward(_boss_bar.shown, unit.hp_ratio(), get_process_delta_time() * 1.5)
+	_boss_bar.queue_redraw()
 
 
 ## 화면 위 띠: 일시정지 · 숨 고르기 · 광폭화 · 동이 터온다
@@ -645,7 +724,7 @@ func _ally_info(unit: BattleUnit) -> String:
 
 
 func _notice(text: String) -> void:
-	_prompt_label.text = text
+	_notice_label.text = text
 	_add_log(text)
 
 
@@ -688,139 +767,233 @@ func _names(list: Array[BattleUnit]) -> PackedStringArray:
 # ── UI 만들기 ─────────────────────────────────────────
 
 func _build_ui() -> void:
-	var background := ColorRect.new()
-	background.color = Color(0.07, 0.06, 0.1)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
 	if GameState.hunters_battle and GameState.run != null and GameState.run.territory != null:
+		var plain := ColorRect.new()
+		plain.color = Color(0.07, 0.06, 0.1)
+		plain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(plain)
 		_backdrop = CrusadeBackdrop.new()  # 교단의 진격: 내 영지 앞마당 위에서 싸움 (C-057 ⑥)
 		_backdrop.name = "CrusadeBackdrop"
 		_backdrop.territory = GameState.run.territory
 		_backdrop.modulate = Color(1, 1, 1, 0.6)
 		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(_backdrop)
+	else:
+		var scenery := BattleBackdrop.new()  # 지역 배경 (밤, C-094)
+		scenery.name = "BattleBackdrop"
+		scenery.kind = BattleBackdrop.kind_for(_zone_id())
+		scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(scenery)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 12)
-	add_child(margin)
+	# 무대: 적 왼쪽 · 아군 오른쪽 (옆에서, C-094). 자리는 _layout_stage가 화면 크기에 맞춰
+	_stage = Control.new()
+	_stage.name = "Stage"
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_stage)
+	for slot: int in [3, 4, 0, 1, 2]:  # 뒷줄 먼저 그려 앞줄이 위에
+		for team: BattleUnit.Team in [BattleUnit.Team.ENEMY, BattleUnit.Team.PLAYER]:
+			var view := SlotView.new(team, slot)
+			view.name = "%s_%d" % ["Enemy" if team == BattleUnit.Team.ENEMY else "Ally", slot]
+			view.pressed.connect(_on_slot_pressed)
+			view.inspected.connect(_on_slot_inspected)
+			view.focus_requested.connect(_on_focus_requested)
+			view.stance_requested.connect(_on_stance_requested)
+			_stage.add_child(view)
+			_slot_views.append(view)
+	_stage.resized.connect(_layout_stage)
 
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
-	margin.add_child(root)
+	# 맨 위 가운데: 적 이름 + 큰 HP 바 + 약화 마름모 → 띠 한 줄 → 알림 한 줄
+	_boss_bar = BossBar.new()
+	_boss_bar.name = "BossBar"
+	_boss_bar.custom_minimum_size = Vector2(560, 66)
+	_pin(_boss_bar, Control.PRESET_CENTER_TOP, Rect2(-280, 10, 560, 66))
+	add_child(_boss_bar)
+	_banner_label = _centered_label(Vector2(-350, 80), 700, 15, Color(1.0, 0.7, 0.4))
+	_banner_label.name = "Banner"
+	_notice_label = _centered_label(Vector2(-350, 102), 700, 13, Color(1.0, 0.9, 0.6))
+	_notice_label.name = "Notice"
+	_notice_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
-	# 위: 전투 시간 · 띠 · [⏸][1x][자동]
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	root.add_child(top)
-	_time_label = Label.new()
-	_time_label.add_theme_font_size_override("font_size", 24)
-	_time_label.custom_minimum_size = Vector2(70, 0)
-	top.add_child(_time_label)
-	_banner_label = Label.new()
-	_banner_label.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4))
-	_banner_label.add_theme_font_size_override("font_size", 16)
-	top.add_child(_banner_label)
+	# 왼쪽 위: 어디서 · 무엇과
 	_title_label = Label.new()
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_title_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	_title_label.position = Vector2(14, 10)
+	_title_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_title_label.add_theme_font_size_override("font_size", 13)
 	_title_label.text = encounter.title if GameState.run == null else "%s · %s" % [GameState.run.progress_text(), encounter.title]
-	top.add_child(_title_label)
-	_pause_button = _top_button("⏸", "일시정지 · 멈춘 채 카드 예약 [Space]", _toggle_pause)
-	top.add_child(_pause_button)
-	_speed_button = _top_button("1x", "속도 1 · 2배 [Tab]", _toggle_speed)
-	top.add_child(_speed_button)
+	add_child(_title_label)
+
+	# 오른쪽 위: 전투 시간 · [메뉴] (누르면 일시정지 + 메뉴)
+	var top_right := HBoxContainer.new()
+	top_right.add_theme_constant_override("separation", 10)
+	_pin(top_right, Control.PRESET_TOP_RIGHT, Rect2(-190, 10, 176, 40))
+	add_child(top_right)
+	_time_label = Label.new()
+	_time_label.name = "Time"
+	_time_label.add_theme_font_size_override("font_size", 24)
+	_time_label.custom_minimum_size = Vector2(80, 0)
+	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_right.add_child(_time_label)
+	_pause_button = _top_button("메뉴", "일시정지 + 메뉴 (멈춘 채 카드 예약) [Space]", _toggle_pause)
+	_pause_button.name = "MenuButton"
+	_pause_button.custom_minimum_size = Vector2(80, 36)
+	top_right.add_child(_pause_button)
+
+	# 오른쪽 아래: [자동] · [▶▶]
+	var bottom_right := VBoxContainer.new()
+	bottom_right.add_theme_constant_override("separation", 8)
+	_pin(bottom_right, Control.PRESET_BOTTOM_RIGHT, Rect2(-140, -112, 124, 100))
+	add_child(bottom_right)
 	_auto_button = _top_button("[자동]", "켜면 영주 카드도 AI가 (「갈증 유지」: HP 50~70%를 지키며). 다음 전투에도 이어짐. 보스 · 정예는 꺼진 채 시작 [A]", _toggle_auto)
 	_auto_button.toggle_mode = true
 	_auto_button.name = "AutoButton"
-	_auto_button.custom_minimum_size = Vector2(100, 0)
-	top.add_child(_auto_button)
+	_auto_button.custom_minimum_size = Vector2(124, 44)
+	bottom_right.add_child(_auto_button)
+	_speed_button = _top_button("▶▶", "속도 1 ↔ 2배 [Tab]", _toggle_speed)
+	_speed_button.name = "SpeedButton"
+	_speed_button.custom_minimum_size = Vector2(124, 44)
+	bottom_right.add_child(_speed_button)
 
-	# 가운데: 아군 [뒷줄][앞줄]  vs  적 [앞줄][뒷줄]
-	var field := HBoxContainer.new()
-	field.alignment = BoxContainer.ALIGNMENT_CENTER
-	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.add_theme_constant_override("separation", 10)
-	root.add_child(field)
-	field.add_child(_make_column(BattleUnit.Team.PLAYER, [3, 4], "뒷줄"))
-	field.add_child(_make_column(BattleUnit.Team.PLAYER, [0, 1, 2], "앞줄"))
-	var versus := Label.new()
-	versus.text = " VS "
-	versus.add_theme_color_override("font_color", Color(1, 1, 1, 0.3))
-	field.add_child(versus)
-	field.add_child(_make_column(BattleUnit.Team.ENEMY, [0, 1, 2], "앞줄"))
-	field.add_child(_make_column(BattleUnit.Team.ENEMY, [3, 4], "뒷줄"))
-
-	# 아래: 동료 대기 원 (보기만) · 영주 HP · 카드 4장 + 아이템 · 알림/메뉴 · 기록
-	var bottom := HBoxContainer.new()
-	bottom.custom_minimum_size = Vector2(0, 170)
-	bottom.add_theme_constant_override("separation", 14)
-	root.add_child(bottom)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 4)
-	bottom.add_child(left)
-
-	_chip_box = HBoxContainer.new()
-	_chip_box.name = "Companions"
-	_chip_box.add_theme_constant_override("separation", 6)
-	left.add_child(_chip_box)
-	for unit in _logic.units:
-		if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
-			var chip := CompanionChip.new(unit)
-			chip.stance_requested.connect(_open_stance_menu)
-			_chip_box.add_child(chip)
-			_chips.append(chip)
-
-	var lord_row := HBoxContainer.new()
-	lord_row.add_theme_constant_override("separation", 8)
-	left.add_child(lord_row)
-	_lord_bar = ProgressBar.new()
-	_lord_bar.custom_minimum_size = Vector2(220, 14)
-	_lord_bar.show_percentage = false
-	_lord_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.8, 0.15, 0.2)
-	_lord_bar.add_theme_stylebox_override("fill", fill)
-	lord_row.add_child(_lord_bar)
-	_lord_label = Label.new()
-	lord_row.add_child(_lord_label)
-
+	# 아래 가운데: 아이템 칸 + 큰 기울어진 카드 4장 (재사용 중이면 어둡게 + 아래 남은 초)
 	_card_box = HBoxContainer.new()
 	_card_box.name = "Cards"
-	_card_box.add_theme_constant_override("separation", 6)
-	left.add_child(_card_box)
-	var cards: Array[SkillData] = _logic.get_cards()
-	for i in mini(cards.size(), 4):
-		var card := CardView.new(cards[i], i + 1)
-		card.name = "Card_%s" % cards[i].id
-		card.card_pressed.connect(_press_card)
-		_card_box.add_child(card)
-		_cards.append(card)
+	_card_box.add_theme_constant_override("separation", 14)
+	_card_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pin(_card_box, Control.PRESET_CENTER_BOTTOM, Rect2(-330, -196, 660, 170))
+	add_child(_card_box)
+	var item_column := VBoxContainer.new()
+	item_column.alignment = BoxContainer.ALIGNMENT_END
+	_card_box.add_child(item_column)
+	_lord_label = Label.new()
+	_lord_label.name = "LordLine"
+	_lord_label.add_theme_font_size_override("font_size", 11)
+	_lord_label.custom_minimum_size = Vector2(110, 0)
+	_lord_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_column.add_child(_lord_label)
 	_item_button = Button.new()
 	_item_button.name = "Item"
 	_item_button.focus_mode = Control.FOCUS_NONE
-	_item_button.custom_minimum_size = Vector2(120, 58)
+	_item_button.custom_minimum_size = Vector2(110, 54)
+	_item_button.clip_text = true
+	_item_button.add_theme_font_size_override("font_size", 11)
 	_item_button.tooltip_text = "아이템 (영주만, 아이템끼리 재사용 5초). 대상은 가장 다친 아군 [Q]"
 	_item_button.pressed.connect(_use_item)
-	_card_box.add_child(_item_button)
+	item_column.add_child(_item_button)
+	var cards: Array[SkillData] = _logic.get_cards()
+	var tilt: Array[float] = [-5.0, -1.7, 1.7, 5.0]
+	for i in mini(cards.size(), 4):
+		var card := CardView.new(cards[i], i + 1)
+		card.name = "Card_%s" % cards[i].id
+		card.pivot_offset = card.custom_minimum_size / 2.0
+		card.rotation_degrees = tilt[i]
+		card.card_pressed.connect(_press_card)
+		_card_box.add_child(card)
+		_cards.append(card)
 
+	# 가운데 창: 동료 성향 · 전투 결과 (「전투 승리」 · 전리품 그림 칸 · 버튼)
+	_center_panel = PanelContainer.new()
+	_center_panel.name = "CenterPanel"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.03, 0.06, 0.92)
+	style.border_color = Color(1.0, 0.8, 0.4, 0.6)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(14)
+	_center_panel.add_theme_stylebox_override("panel", style)
+	_center_panel.visible = false
+	add_child(_center_panel)
+	var center_box := VBoxContainer.new()
+	center_box.custom_minimum_size = Vector2(540, 0)
+	center_box.add_theme_constant_override("separation", 8)
+	_center_panel.add_child(center_box)
+	_result_head = VBoxContainer.new()
+	_result_head.name = "ResultHead"
+	center_box.add_child(_result_head)
 	_prompt_label = Label.new()
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
-	left.add_child(_prompt_label)
+	center_box.add_child(_prompt_label)
 	_menu = HFlowContainer.new()
 	_menu.add_theme_constant_override("h_separation", 6)
 	_menu.add_theme_constant_override("v_separation", 6)
-	left.add_child(_menu)
+	center_box.add_child(_menu)
 
+	# [메뉴] 창: 계속 · 전투 기록
+	_menu_panel = PanelContainer.new()
+	_menu_panel.name = "MenuPanel"
+	_menu_panel.add_theme_stylebox_override("panel", style)
+	_menu_panel.visible = false
+	_pin(_menu_panel, Control.PRESET_TOP_RIGHT, Rect2(-420, 56, 400, 0))
+	add_child(_menu_panel)
+	var menu_box := VBoxContainer.new()
+	menu_box.custom_minimum_size = Vector2(400, 0)
+	_menu_panel.add_child(menu_box)
+	var resume := Button.new()
+	resume.name = "Resume"
+	resume.text = "▶ 계속 [Space]"
+	resume.focus_mode = Control.FOCUS_NONE
+	resume.pressed.connect(_toggle_pause)
+	menu_box.add_child(resume)
+	var log_title := Label.new()
+	log_title.text = "전투 기록"
+	log_title.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	menu_box.add_child(log_title)
 	_log = RichTextLabel.new()
-	_log.custom_minimum_size = Vector2(380, 0)
+	_log.custom_minimum_size = Vector2(400, 240)
 	_log.scroll_following = true
 	_log.add_theme_font_size_override("normal_font_size", 12)
-	bottom.add_child(_log)
+	menu_box.add_child(_log)
+	_layout_stage.call_deferred()
+
+
+## 화면 크기에 맞춰 무대 자리: 앞줄이 가운데 쪽 (비스듬히), 뒷줄은 바깥쪽 · 조금 위 (C-094)
+func _layout_stage() -> void:
+	if _stage == null:
+		return
+	var w: float = _stage.size.x
+	var top: float = maxf((_stage.size.y - 648.0) / 2.0, 0.0)
+	var view_w: float = SlotView.VIEW_SIZE.x
+	for view in _slot_views:
+		var front: bool = view.slot < 3
+		var row: int = view.slot if front else view.slot - 3
+		var x: float = (w * 0.295 - row * 22.0) if front else (w * 0.14 - row * 22.0)
+		var y: float = (112.0 + row * 92.0) if front else (150.0 + row * 96.0)
+		if view.team == BattleUnit.Team.PLAYER:
+			x = w - x - view_w
+		view.position = Vector2(x, y + top)
+	if _center_panel != null:
+		_center_panel.reset_size()
+		_center_panel.position = ((size - _center_panel.size) / 2.0 - Vector2(0, 40)).round()
+
+
+## 앵커 기준 자리 (웹의 position: absolute; right: … 같은 것). rect.position = 앵커에서 떨어진 거리
+func _pin(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
+	control.set_anchors_preset(preset)
+	control.offset_left = rect.position.x
+	control.offset_top = rect.position.y
+	control.offset_right = rect.position.x + rect.size.x
+	control.offset_bottom = rect.position.y + rect.size.y
+
+
+func _centered_label(at: Vector2, width: float, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	_pin(label, Control.PRESET_CENTER_TOP, Rect2(at.x, at.y, width, 20))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	return label
+
+
+## 지금 밤 지도에서 서 있는 지대 id (배경 고르기). 없으면 ""
+func _zone_id() -> String:
+	if GameState.night_map == null:
+		return ""
+	var night: NightMapLogic = GameState.night_map
+	return String(night.map.site(night.site).get("zone", ""))
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:
@@ -833,29 +1006,10 @@ func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:
 	return button
 
 
-func _make_column(team: BattleUnit.Team, slots: Array, title: String) -> VBoxContainer:
-	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
-	column.add_theme_constant_override("separation", 5)
-	var header := Label.new()
-	header.text = title
-	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header.add_theme_color_override("font_color", Color(1, 1, 1, 0.35))
-	column.add_child(header)
-	for slot: int in slots:
-		var view := SlotView.new(team, slot)
-		view.pressed.connect(_on_slot_pressed)
-		view.inspected.connect(_on_slot_inspected)
-		view.focus_requested.connect(_on_focus_requested)
-		view.stance_requested.connect(_on_stance_requested)
-		column.add_child(view)
-		_slot_views.append(view)
-	return column
+# ── 카드 · 큰 HP 바 (코드로 그리는 작은 컨트롤) ──────────
 
-
-# ── 카드 · 동료 칩 (코드로 그리는 작은 컨트롤) ────────────
-
-## 영주 스킬 카드 하나: 재사용이 차는 걸 테두리로, HP 비용은 아래 숫자, 모자라면 어둡게, 다 차면 빛남
+## 영주 스킬 카드 하나 (C-094): 크게 · 살짝 기울게. 가운데 스킬 그림 (그림이 없으면 핏빛 문양 + 첫 글자),
+## 재사용 중이면 어둡게 + 카드 아래 큰 숫자 「6.2s」, HP 비용 · 예약은 모서리
 class CardView extends Control:
 	signal card_pressed(skill: SkillData)
 
@@ -863,6 +1017,8 @@ class CardView extends Control:
 	var key: int
 	var block: String = ""
 	var ready_ratio: float = 1.0
+	## 남은 재사용 초 (0 = 쓸 수 있음)
+	var wait_left: float = 0.0
 	var hp_cost: int = 0
 	var reserved: bool = false
 	var aiming: bool = false
@@ -870,7 +1026,7 @@ class CardView extends Control:
 	func _init(p_skill: SkillData, p_key: int) -> void:
 		skill = p_skill
 		key = p_key
-		custom_minimum_size = Vector2(118, 58)
+		custom_minimum_size = Vector2(112, 148)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		tooltip_text = "%s\n무게 %d · 재사용 %s초%s\n%s" % [skill.display_name, skill.weight, BattleLogic._sec(skill.cooldown_sec),
@@ -884,65 +1040,89 @@ class CardView extends Control:
 
 	func _draw() -> void:
 		var rect := Rect2(Vector2.ZERO, size)
-		var ready: bool = block == ""
-		draw_rect(rect, Color(0.25, 0.08, 0.12) if ready else Color(0.12, 0.1, 0.12))
-		# 재사용 테두리: 차는 만큼 아래에서 위로
-		draw_rect(Rect2(0, size.y * (1.0 - ready_ratio), 4, size.y * ready_ratio), Color(1.0, 0.4, 0.4))
-		if ready:
-			draw_rect(rect.grow(-1), Color(1.0, 0.45, 0.45), false, 2.0)  # 빛남
-		if aiming:
-			draw_rect(rect.grow(-3), Color(1.0, 0.85, 0.2), false, 2.0)
+		var usable: bool = block == ""
+		draw_rect(rect, Color(0.3, 0.07, 0.1))
+		draw_rect(rect.grow(-5), Color(0.14, 0.05, 0.08))
 		var font: Font = get_theme_default_font()
-		var color := Color.WHITE if ready else Color(1, 1, 1, 0.4)
-		draw_string(font, Vector2(8, 18), "%d %s" % [key, skill.display_name], HORIZONTAL_ALIGNMENT_LEFT, size.x - 10, 13, color)
-		var sub: String = "HP %d" % hp_cost if hp_cost > 0 else "HP 없음"
-		if block != "" and block.ends_with("초"):
-			sub += " · " + block
-		elif block != "":
-			sub += " · " + block
-		draw_string(font, Vector2(8, 36), sub, HORIZONTAL_ALIGNMENT_LEFT, size.x - 10, 11, Color(1.0, 0.75, 0.75, 0.9 if ready else 0.5))
+		var art := Rect2(10, 28, size.x - 20, size.y - 70)
+		draw_rect(art, Color(0.42, 0.08, 0.13))
+		var c: Vector2 = art.get_center()
+		for i in 6:  # 핏빛 문양
+			var a: float = i * TAU / 6.0
+			draw_line(c, c + Vector2(cos(a), sin(a)) * 30.0, Color(0.85, 0.25, 0.3, 0.6), 2.0)
+		draw_circle(c, 18.0, Color(0.6, 0.1, 0.15))
+		var glyph: String = skill.display_name.substr(0, 1)
+		var gw: float = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		draw_string(font, c + Vector2(-gw / 2.0, 9), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.8))
+		draw_string(font, Vector2(8, 20), "%d" % key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.6))
+		draw_string(font, Vector2(22, 20), skill.display_name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 28, 13, Color.WHITE)
+		if hp_cost > 0:
+			draw_string(font, Vector2(8, size.y - 10), "HP %d" % hp_cost, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.6, 0.6))
 		if reserved:
-			draw_string(font, Vector2(8, 52), "예약", HORIZONTAL_ALIGNMENT_LEFT, size.x - 10, 11, Color(1.0, 0.85, 0.3))
+			draw_string(font, Vector2(size.x - 36, size.y - 10), "예약", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.3))
+		if usable:
+			draw_rect(rect.grow(-1), Color(1.0, 0.5, 0.45), false, 2.0)  # 빛남
+		else:
+			draw_rect(rect, Color(0, 0, 0, 0.55))  # 어둡게
+			draw_rect(Rect2(0, size.y * (1.0 - ready_ratio), 4, size.y * ready_ratio), Color(1.0, 0.4, 0.4))
+			if block != "" and wait_left <= 0.0:
+				draw_string(font, Vector2(8, size.y / 2.0 + 30), block, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 11, Color(1.0, 0.7, 0.7))
+		if aiming:
+			draw_rect(rect.grow(-3), Color(1.0, 0.85, 0.2), false, 3.0)
+		if wait_left > 0.0:  # 카드 아래 큰 숫자
+			var text: String = "%.1fs" % wait_left
+			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			draw_string_outline(font, Vector2((size.x - w) / 2.0, size.y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color.BLACK)
+			draw_string(font, Vector2((size.x - w) / 2.0, size.y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
 
 
-## 동료 초상화 + 스킬 대기 원 (보기만). 오른쪽 클릭 = 성향 바꾸기
-class CompanionChip extends Control:
-	signal stance_requested(unit: BattleUnit)
+## 맨 위 가운데 큰 HP 바 (C-094): 적 이름 · 막대 · 「1,020 / 1,500」 · 아래 약화 마름모 (이름). 보스전 = 보스, 일반 = 지금 공격당하는 적
+class BossBar extends Control:
+	var unit: BattleUnit = null
+	## 보이는 비율 (대상이 바뀌거나 줄면 0.2초쯤 따라감)
+	var shown: float = 1.0
 
-	var unit: BattleUnit
-	var now: float = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func _init(p_unit: BattleUnit) -> void:
-		unit = p_unit
-		custom_minimum_size = Vector2(130, 34)
-		mouse_filter = Control.MOUSE_FILTER_STOP
-		tooltip_text = "%s — 오른쪽 클릭: 성향 바꾸기 (무료). 스킬 대기는 보기만" % unit.get_display_name()
-
-	func _gui_input(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
-			stance_requested.emit(unit)
-			accept_event()
+	## 1500 → "1,500"
+	static func comma(n: int) -> String:
+		var text: String = str(absi(n))
+		var out: String = ""
+		while text.length() > 3:
+			out = "," + text.substr(text.length() - 3) + out
+			text = text.substr(0, text.length() - 3)
+		return ("-" if n < 0 else "") + text + out
 
 	func _draw() -> void:
-		var active: bool = unit.is_active()
-		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.06))
-		draw_rect(Rect2(2, 2, 8, size.y - 4), unit.data.color if active else Color(0.3, 0.3, 0.3))
+		if unit == null:
+			return
 		var font: Font = get_theme_default_font()
-		var stance: String = BattleTypes.STANCE_NAMES[unit.stance]
-		draw_string(font, Vector2(14, 14), "%s · %s" % [unit.data.display_name, stance], HORIZONTAL_ALIGNMENT_LEFT, size.x - 16, 11,
-			Color.WHITE if active else Color(1, 1, 1, 0.35))
-		var x: float = 22.0
-		for skill in unit.get_skills():
-			var total: float = maxf(skill.cooldown_sec, 0.01)
-			var left: float = unit.cooldowns.get(skill, 0.0)
-			var ratio: float = clampf(1.0 - left / total, 0.0, 1.0)
-			var center := Vector2(x, 25)
-			draw_circle(center, 7.0, Color(0, 0, 0, 0.5))
-			if ratio >= 1.0:
-				draw_circle(center, 7.0, Color(0.5, 0.8, 1.0))
-			elif ratio > 0.0:
-				draw_arc(center, 4.5, -PI / 2, -PI / 2 + TAU * ratio, 16, Color(0.5, 0.8, 1.0), 4.0)
-			x += 18.0
-		if not active:
-			draw_string(font, Vector2(x + 4, 30), "부상", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.5, 0.5))
+		var boss: bool = unit.data.tier == BattleTypes.Tier.BOSS
+		var title: String = unit.get_display_name() + (" · 보스" if boss else (" · 정예" if unit.data.tier == BattleTypes.Tier.ELITE else ""))
+		var tw: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_string_outline(font, Vector2((size.x - tw) / 2.0, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 4, Color.BLACK)
+		draw_string(font, Vector2((size.x - tw) / 2.0, 16), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.6) if boss else Color.WHITE)
+		var bar := Rect2(0, 22, size.x, 18)
+		draw_rect(bar.grow(2), Color(0, 0, 0, 0.75))
+		draw_rect(bar, Color(0.2, 0.05, 0.06))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(shown, 0.0, 1.0), bar.size.y)), Color(0.85, 0.12, 0.15))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(unit.hp_ratio(), 0.0, 1.0), bar.size.y)), Color(0.75, 0.1, 0.12) if shown > unit.hp_ratio() else Color(0, 0, 0, 0))
+		var numbers: String = "%s / %s" % [comma(maxi(unit.hp, 0)), comma(unit.data.max_hp)]
+		var nw: float = font.get_string_size(numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string_outline(font, Vector2((size.x - nw) / 2.0, 36), numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, Color.BLACK)
+		draw_string(font, Vector2((size.x - nw) / 2.0, 36), numbers, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		var x: float = size.x / 2.0
+		var names: PackedStringArray = []
+		for status: BattleTypes.Status in unit.statuses:
+			if BattleTypes.ICON_STATUSES.has(status) and not status in [BattleTypes.Status.ATK_UP, BattleTypes.Status.DEF_UP, BattleTypes.Status.TAUNT]:
+				names.append(BattleTypes.STATUS_NAMES[status])
+		var total: float = 0.0
+		for n in names:
+			total += font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
+		x -= total / 2.0
+		for n in names:
+			var p := Vector2(x + 6, 54)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), Color(0.9, 0.2, 0.2))
+			draw_string(font, Vector2(x + 15, 58), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.75, 0.7))
+			x += font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0

@@ -1,8 +1,7 @@
 class_name SlotView
 extends Control
-## 전열·후열의 칸 하나. 칸에 선 유닛을 도형(아군 네모, 적 동그라미)과 바로 그린다 (C-051 실시간).
-## 머리 위 HP 바 + 상태 아이콘(남은 초), 적은 예고 바 · 「도망칠 셈이다!」 바 · 제압 손 아이콘.
-## 카드 대상 고르기 중이면 노란 테두리가 생기고 클릭할 수 있다.
+## 전열·후열의 칸 하나 = 옆에서 보는 무대에 서 있는 캐릭터 한 명 (C-094). 도트 그림을 크게, 발밑 HP 바, 머리 위 상태 마름모 · 예고 바,
+## 적은 「도망칠 셈이다!」 바 · 제압 손 아이콘. 카드 대상 고르기 중이면 노란 테두리가 생기고 클릭할 수 있다.
 
 signal pressed(view: SlotView)
 ## 대상 고르기가 아닐 때 왼쪽 클릭 (제압 손 아이콘이 있으면 제압)
@@ -11,8 +10,12 @@ signal inspected(view: SlotView)
 signal focus_requested(view: SlotView)
 signal stance_requested(view: SlotView)
 
-const SHAPE_SIZE: float = 46.0
-const PAD: float = 8.0
+## 옆에서 보는 무대 (C-094): 칸 하나 = 서 있는 캐릭터 한 명. 크기 · 발 위치
+const VIEW_SIZE: Vector2 = Vector2(150, 150)
+const FOOT_Y: float = 118.0
+const BODY_H: float = 92.0
+const BOSS_H: float = 116.0
+const BAR_W: float = 96.0
 ## 행동하면 앞으로 튀어 나갔다 돌아오는 시간 (C-051 2장)
 const LUNGE_SECONDS: float = 0.3
 
@@ -28,6 +31,8 @@ var subduable: bool = false
 var lord_alarm: bool = false
 ## 집중 공격으로 표시한 적
 var focused: bool = false
+## 맨 위 큰 HP 바가 보여 주는 적 (발밑 흰 화살표, C-094)
+var bar_target: bool = false
 var targetable: bool = false:
 	set(value):
 		targetable = value
@@ -38,7 +43,8 @@ var targetable: bool = false:
 func _init(p_team: BattleUnit.Team, p_slot: int) -> void:
 	team = p_team
 	slot = p_slot
-	custom_minimum_size = Vector2(240, 108)
+	custom_minimum_size = VIEW_SIZE
+	size = VIEW_SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
@@ -66,94 +72,136 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## 옆 모양 (C-094): 적은 왼쪽에서 오른쪽을, 아군은 오른쪽에서 왼쪽을 봄. 도트 그림을 크게 · 발밑 HP 바 · 머리 위 상태 마름모 · 예고 바
 func _draw() -> void:
-	var rect := Rect2(Vector2.ZERO, size)
-	draw_rect(rect, Color(1, 1, 1, 0.05))
-	if targetable:
-		draw_rect(rect, Color(1.0, 0.85, 0.2, 0.18))
-		draw_rect(rect.grow(-1), Color(1.0, 0.85, 0.2), false, 2.0)
-	if lord_alarm and unit != null and fmod(now, 0.5) < 0.25:
-		draw_rect(rect.grow(-1), Color(1.0, 0.2, 0.2), false, 3.0)  # 영주를 노리는 예고 바: 붉게 깜빡임
-	if focused and unit != null:
-		draw_rect(rect.grow(-4), Color(1.0, 0.3, 0.25), false, 3.0)
-		_text(Vector2(size.x - 64, size.y - 8), "◎ 집중", 12, Color(1.0, 0.4, 0.3))
-
+	var cx: float = size.x / 2.0
 	if unit == null:
-		_text(Vector2(PAD, size.y / 2 + 5), "빈 칸", 13, Color(1, 1, 1, 0.25))
 		return
-
-	# 행동하면 0.3초 동안 상대 쪽으로 튀어 나감 (근접 · 원거리 같은 연출, 자리는 안 바뀜)
+	var enemy: bool = team == BattleUnit.Team.ENEMY
+	# 행동하면 0.3초 동안 상대 쪽으로 튀어 나감 (적 → 오른쪽, 아군 → 왼쪽)
 	var lunge: float = 0.0
 	var since: float = now - unit.acted_at
 	if since >= 0.0 and since < LUNGE_SECONDS:
-		lunge = sin(since / LUNGE_SECONDS * PI) * 10.0 * (1.0 if team == BattleUnit.Team.PLAYER else -1.0)
-	var shape_center := Vector2(PAD + SHAPE_SIZE / 2 + lunge, size.y / 2 - 4)
-	var body_color: Color = unit.data.color
+		lunge = sin(since / LUNGE_SECONDS * PI) * 16.0 * (1.0 if enemy else -1.0)
+	var boss: bool = unit.data.tier == BattleTypes.Tier.BOSS
+	var body_h: float = BOSS_H if boss else BODY_H
+	var box := Rect2(cx - body_h * 0.5 + lunge, FOOT_Y - body_h, body_h, body_h)
+	_ellipse(Vector2(cx + lunge, FOOT_Y), body_h * 0.32, 6.0, Color(0, 0, 0, 0.45))  # 발밑 그림자
+	if focused:
+		_ellipse_line(Vector2(cx, FOOT_Y), body_h * 0.4, 9.0, Color(1.0, 0.3, 0.25))
+	if targetable:
+		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2, 0.14))
+		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2), false, 2.0)
+	if lord_alarm and fmod(now, 0.5) < 0.25:
+		draw_rect(box.grow(2), Color(1.0, 0.2, 0.2), false, 3.0)  # 영주를 노리는 예고 바: 붉게 깜빡임
+	var tint := Color.WHITE
 	if unit.has_status(BattleTypes.Status.CHARM):
-		body_color = body_color.lerp(Color.HOT_PINK, 0.5)
+		tint = tint.lerp(Color.HOT_PINK, 0.5)
 	if unit.has_status(BattleTypes.Status.STUN):
-		body_color = body_color.darkened(0.5)
-	# 도트 그림이 있으면 그림 (R-11, 16×24 → 2배 32×48). 매혹 분홍 · 기절 어둡게 · 정예/보스 테두리는 그대로
+		tint = tint.darkened(0.5)
 	var tex: Texture2D = PixelArt.unit(unit.data.id, unit.data.is_lord)
 	if tex != null:
-		var tint := Color.WHITE
-		if unit.has_status(BattleTypes.Status.CHARM):
-			tint = tint.lerp(Color.HOT_PINK, 0.5)
-		if unit.has_status(BattleTypes.Status.STUN):
-			tint = tint.darkened(0.5)
-		var box := Rect2(shape_center - Vector2.ONE * 24.0, Vector2.ONE * 48.0)
-		draw_rect(Rect2(box.position.x + 4, box.end.y - 5, 40, 6), Color(0, 0, 0, 0.35))  # 발밑 그림자
 		var at: Rect2 = PixelArt.fit_bottom(tex, box)
-		if team == BattleUnit.Team.ENEMY:  # 적은 왼쪽(아군)을 보게 좌우 뒤집기
+		if not enemy:  # 그림은 오른쪽을 봄 → 아군(오른쪽에 섬)은 왼쪽을 보게 뒤집기
 			at = Rect2(at.position.x + at.size.x, at.position.y, -at.size.x, at.size.y)
 		draw_texture_rect(tex, at, false, tint)
-		if team == BattleUnit.Team.ENEMY:
-			_tier_box(box)
-	elif team == BattleUnit.Team.PLAYER:
-		var shape_rect := Rect2(shape_center - Vector2.ONE * SHAPE_SIZE / 2, Vector2.ONE * SHAPE_SIZE)
-		draw_rect(shape_rect, body_color)
-		if unit.data.is_lord:
-			draw_rect(shape_rect.grow(-6), Color(0, 0, 0, 0.35), false, 2.0)
+	elif enemy:
+		draw_circle(box.get_center() + Vector2(0, body_h * 0.15), body_h * 0.32, unit.data.color * tint)
 	else:
-		draw_circle(shape_center, SHAPE_SIZE / 2, body_color)
-		# 정예는 금색 테두리, 보스는 붉은 이중 테두리 (enemies.md 1장)
-		match unit.data.tier:
-			BattleTypes.Tier.ELITE:
-				draw_circle(shape_center, SHAPE_SIZE / 2, Color(1.0, 0.8, 0.25), false, 3.0)
-			BattleTypes.Tier.BOSS:
-				draw_circle(shape_center, SHAPE_SIZE / 2, Color(0.9, 0.15, 0.15), false, 3.0)
-				draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.9, 0.15, 0.15, 0.6), false, 2.0)
+		draw_rect(Rect2(box.position + Vector2(body_h * 0.2, body_h * 0.2), box.size * 0.6), unit.data.color * tint)
+	if enemy:
+		_tier_box(box)
 	if unit.evade_charges > 0:
-		draw_circle(shape_center, SHAPE_SIZE / 2 + 4, Color(0.7, 0.7, 1.0, 0.6), false, 2.0)
-	if unit.crouching:
-		_text(shape_center + Vector2(-SHAPE_SIZE / 2, SHAPE_SIZE / 2 + 12), "웅크림", 11, Color(0.7, 0.85, 1.0))
+		draw_arc(box.get_center(), body_h * 0.45, 0, TAU, 32, Color(0.7, 0.7, 1.0, 0.6), 2.0)
 	if subduable:
-		draw_circle(shape_center + Vector2(SHAPE_SIZE / 2, -SHAPE_SIZE / 2), 11.0, Color(1.0, 0.85, 0.3))
-		_text(shape_center + Vector2(SHAPE_SIZE / 2 - 7, -SHAPE_SIZE / 2 + 5), "✋", 13, Color.BLACK)
-
-	var x: float = PAD * 2 + SHAPE_SIZE
-	var width: float = size.x - x - PAD
+		draw_circle(Vector2(box.end.x - 4, box.position.y + 10), 12.0, Color(1.0, 0.85, 0.3))
+		_text(Vector2(box.end.x - 12, box.position.y + 15), "✋", 13, Color.BLACK)
+	# 머리 위: 상태 마름모 (빨강 = 나쁜 것 · 파랑 = 좋은 것) · 예고 바 · 도망 바
+	var head_y: float = box.position.y - 4.0
+	var marks: Array[Array] = _marks()
+	var mx: float = cx - marks.size() * 7.0
+	for m: Array in marks:
+		var p := Vector2(mx + 7.0, head_y)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), m[1])
+		mx += 14.0
+	if enemy and unit.is_casting():
+		var fill: float = 1.0 - unit.cast_left / maxf(unit.cast_total, 0.01)
+		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), fill, Color(1.0, 0.35, 0.2))
+		_text_center(Vector2(cx, head_y - 22), cast_text, 11, Color(1.0, 0.6, 0.4))
+	elif enemy and unit.flee_left > 0.0:
+		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), 1.0 - unit.flee_left / 4.0, Color(1.0, 0.85, 0.3))
+		_text_center(Vector2(cx, head_y - 22), "도망칠 셈이다! — 제압", 11, Color(1.0, 0.85, 0.3))
+	# 발밑: HP 바 (아군 초록 · 적 빨강) · 동료 스킬 대기 원 · 이름
+	var bar := Rect2(cx - BAR_W / 2, FOOT_Y + 6, BAR_W, 6)
+	_bar(bar, unit.hp_ratio(), Color(0.85, 0.2, 0.2) if enemy else Color(0.3, 0.8, 0.35))
+	if not enemy and not unit.data.is_lord:
+		var x: float = bar.end.x + 8.0
+		for skill in unit.get_skills():
+			var total: float = maxf(skill.cooldown_sec, 0.01)
+			var ratio: float = clampf(1.0 - unit.cooldowns.get(skill, 0.0) / total, 0.0, 1.0)
+			var center := Vector2(x, bar.get_center().y)
+			draw_circle(center, 5.0, Color(0, 0, 0, 0.5))
+			if ratio >= 1.0:
+				draw_circle(center, 5.0, Color(0.5, 0.8, 1.0))
+			elif ratio > 0.0:
+				draw_arc(center, 3.0, -PI / 2, -PI / 2 + TAU * ratio, 12, Color(0.5, 0.8, 1.0), 3.0)
+			x += 12.0
+	if bar_target:
+		var t := Vector2(cx, bar.end.y + 3)
+		draw_colored_polygon(PackedVector2Array([t, t + Vector2(-5, 7), t + Vector2(5, 7)]), Color.WHITE)
 	var title: String = unit.get_display_name() + (" Lv%d" % unit.data.level if unit.data.level > 1 else "")
-	_text(Vector2(x, 16), title, 15, Color.WHITE)
-	_bar(Rect2(x, 22, width, 8), unit.hp_ratio(), Color(0.8, 0.2, 0.2))
-	_text(Vector2(x, 46), "HP %d/%d" % [unit.hp, unit.data.max_hp], 12, Color(1, 1, 1, 0.8))
-	_text(Vector2(x, 62), _status_line(), 12, Color(1.0, 0.85, 0.45))
-	if team == BattleUnit.Team.ENEMY:
-		if unit.is_casting():
-			# 예고 바 (C-051 5장): 머리 위 붉은 막대 + 스킬 이름 + 대상
-			var fill: float = 1.0 - unit.cast_left / maxf(unit.cast_total, 0.01)
-			_bar(Rect2(x, 70, width, 7), fill, Color(1.0, 0.35, 0.2))
-			_text(Vector2(x, 92), cast_text, 12, Color(1.0, 0.55, 0.35))
-		elif unit.flee_left > 0.0:
-			_bar(Rect2(x, 70, width, 7), 1.0 - unit.flee_left / 4.0, Color(1.0, 0.85, 0.3))
-			_text(Vector2(x, 92), "도망칠 셈이다! — 제압하세요", 12, Color(1.0, 0.85, 0.3))
-		else:
-			_text(Vector2(x, 86), _enemy_info_line(), 11, Color(1, 1, 1, 0.45))
-	else:
-		if ally_info != "":
-			_text(Vector2(x, 80), ally_info, 11, Color(0.7, 0.85, 1.0, 0.8))
-		if threat_count > 0:
-			_text(Vector2(PAD, 103), "노리는 적 %d" % threat_count, 12, Color(1.0, 0.55, 0.35))
+	var sub: String = ""
+	if unit.crouching:
+		sub = "웅크림"
+	elif not enemy and ally_info != "":
+		sub = ally_info
+	if threat_count > 0:
+		sub += ("  " if sub != "" else "") + "노리는 적 %d" % threat_count
+	_text_center(Vector2(cx, FOOT_Y + 26), title, 11, Color(1, 1, 1, 0.85))
+	if sub != "":
+		_text_center(Vector2(cx, FOOT_Y + 38 if size.y > FOOT_Y + 38 else FOOT_Y + 26), sub, 10, Color(0.7, 0.85, 1.0, 0.85) if threat_count == 0 else Color(1.0, 0.55, 0.35))
+	if focused:
+		_text(Vector2(4, 12), "◎ 집중", 11, Color(1.0, 0.4, 0.3))
+
+
+## 머리 위 마름모: [이름, 색]. 빨강 = 나쁜 것 (출혈 · 기절 · 약화 · 매혹 · 취약) · 파랑 = 좋은 것 (공격↑ · 방어↑ · 피의 갑옷 · 회피 · 수호)
+func _marks() -> Array[Array]:
+	var list: Array[Array] = []
+	var bad: Color = Color(0.9, 0.2, 0.2)
+	var good: Color = Color(0.3, 0.55, 1.0)
+	for status: BattleTypes.Status in unit.statuses:
+		if BattleTypes.ICON_STATUSES.has(status):
+			list.append([BattleTypes.STATUS_NAMES[status], good if status in [BattleTypes.Status.ATK_UP, BattleTypes.Status.DEF_UP, BattleTypes.Status.TAUNT] else bad])
+	if unit.damage_cut > 0:
+		list.append(["피의 갑옷", good])
+	if unit.evade_charges > 0:
+		list.append(["회피", good])
+	if unit.covering != null:
+		list.append(["수호", good])
+	return list
+
+
+func _ellipse(c: Vector2, rx: float, ry: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 20:
+		var a: float = i * TAU / 20.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, color)
+
+
+func _ellipse_line(c: Vector2, rx: float, ry: float, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 21:
+		var a: float = i * TAU / 20.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_polyline(pts, color, 2.5)
+
+
+func _text_center(pos: Vector2, text: String, font_size: int, color: Color) -> void:
+	var font: Font = get_theme_default_font()
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	draw_string_outline(font, Vector2(pos.x - w / 2.0, pos.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.8))
+	draw_string(font, Vector2(pos.x - w / 2.0, pos.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _tier_box(box: Rect2) -> void:

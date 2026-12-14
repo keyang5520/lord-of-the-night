@@ -60,6 +60,8 @@ var periodic_tick: float = 0.0
 var last_target: BattleUnit = null
 ## 방금 행동한 시각 (화면 연출: 0.3초 튀어 나감)
 var acted_at: float = -10.0
+## 마지막으로 맞은 시각 (화면: 맨 위 큰 HP 바 = 지금 공격당하는 적, C-094). 규칙에는 안 씀
+var hit_at: float = -10.0
 
 
 func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:

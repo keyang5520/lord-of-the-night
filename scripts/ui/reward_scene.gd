@@ -24,6 +24,8 @@ const GOLD_BORDER: Color = Color(1.0, 0.8, 0.3)
 var _run: RunState
 
 var _title: Label
+## 그날 밤 전리품 그림 칸 줄 (C-094)
+var _loot_row: VBoxContainer
 var _party_box: VBoxContainer
 var _prompt: Label
 var _choices: VBoxContainer
@@ -37,6 +39,7 @@ func _ready() -> void:
 		_add_choice("메뉴로", "", _go_menu)
 		return
 	_refresh_title()
+	_refresh_loot()
 	_refresh_party()
 	if _run.picks_left <= 0:
 		_after_pick("이긴 전투가 없어 칙령을 내릴 거리가 없다.")
@@ -323,6 +326,29 @@ func _refresh_title() -> void:
 	_title.text = "%d일 밤 귀환 — 이긴 전투 %d · 피 %d · 금화 %d" % [_run.current_day(), _run.night_wins, blood, gold]
 
 
+## 그날 밤 전리품 합계 = 그림 칸 줄 (C-094). 새벽 손실이 있으면 손실 전 수에서 빨갛게 줄어듦
+func _refresh_loot() -> void:
+	for child in _loot_row.get_children():
+		child.queue_free()
+	var gained: Dictionary = _run.last_night.get("gained", {})
+	var before: Dictionary = _run.last_night.get("before_loss", {})
+	var entries: Array[Dictionary] = []
+	for key: String in gained:
+		if key in ["exp", "residents"] or int(gained[key]) <= 0:
+			continue
+		var entry: Dictionary = {"id": key, "count": int(gained[key])}
+		if before.has(key):
+			entry["before"] = int(before[key])
+		entries.append(entry)
+	if entries.is_empty():
+		return
+	var head := Label.new()
+	head.text = "오늘 밤 얻은 것" + ("  — 해가 뜬 뒤라 짐의 일부를 잃었다" if _run.last_night.get("dawn_loss", false) else "")
+	head.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_loot_row.add_child(head)
+	_loot_row.add_child(LootGrid.build(entries))
+
+
 func _refresh_party() -> void:
 	for child in _party_box.get_children():
 		child.queue_free()
@@ -429,6 +455,9 @@ func _build_ui() -> void:
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 26)
 	root.add_child(_title)
+	_loot_row = VBoxContainer.new()  # ⑤ 귀환 정산 1: 그날 밤 전리품 그림 칸 (C-094)
+	_loot_row.name = "NightLoot"
+	root.add_child(_loot_row)
 
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 32)

@@ -80,6 +80,7 @@ func _texts(node: Node) -> PackedStringArray:
 
 
 func _run() -> void:
+	root.size = Vector2i(1152, 648)  # headless 기본 창은 64×64라 그 밖 클릭이 버려짐
 	var game_state: Node = root.get_node("GameState")
 	game_state.battle_auto = false
 	game_state.battle_speed = 2
@@ -87,9 +88,29 @@ func _run() -> void:
 	print("[시간이 흐름 · 집중 공격]")
 	var scene: Node = await _open("res://data/encounters/stage1_06.tres")
 	var logic: BattleLogic = scene._logic
-	_check(scene._cards.size() >= 2 and scene._chips.size() >= 1, "아래: 영주 카드 %d장 · 동료 대기 원 %d명" % [scene._cards.size(), scene._chips.size()])
+	_check(scene._cards.size() >= 2, "아래: 영주 카드 %d장 (크게 · 기울게)" % scene._cards.size())
+	_check(scene.find_child("CompanionChip*", true, false) == null, "아래 동료 초상화 줄 없음 (대기 원은 발밑, C-094)")
+	var enemy_x: float = 0.0
+	var ally_x: float = 0.0
+	for view: SlotView in scene._slot_views:
+		if view.slot == 0:
+			if view.team == BattleUnit.Team.ENEMY:
+				enemy_x = view.global_position.x
+			else:
+				ally_x = view.global_position.x
+	_check(enemy_x < 576.0 and ally_x > 576.0, "옆 모양: 적 왼쪽 (%d) · 아군 오른쪽 (%d)" % [enemy_x, ally_x])
+	var first_bar: BattleUnit = scene._boss_bar.unit
+	_check(first_bar != null and first_bar.team == BattleUnit.Team.ENEMY, "맨 위 큰 HP 바: 시작은 맨 앞 적 (%s)" % (first_bar.get_display_name() if first_bar != null else "없음"))
 	var flowed: bool = await _wait_until(func() -> bool: return logic.time >= 1.0, 5.0)
 	_check(flowed, "시간이 흐름 (%.1f초)" % logic.time)
+	var hit: bool = await _wait_until(func() -> bool: return logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.hit_at > -1.0), 8.0)
+	if hit:
+		var last: BattleUnit = null
+		for u: BattleUnit in logic.units:
+			if u.team == BattleUnit.Team.ENEMY and (last == null or u.hit_at > last.hit_at):
+				last = u
+		await _wait_until(func() -> bool: return false, 0.1)
+		_check(scene._boss_bar.unit == last or logic.focus_target != null, "큰 HP 바 = 가장 최근에 맞은 적 (%s)" % last.get_display_name())
 	var enemy_view: SlotView = null
 	for view: SlotView in scene._slot_views:
 		if view.team == BattleUnit.Team.ENEMY and view.unit != null and view.unit.is_active():
@@ -125,9 +146,18 @@ func _run() -> void:
 	_check(over and logic.get_result() == BattleLogic.Result.VICTORY, "[자동]으로 끝까지 → 승리 (%s)" % logic.time_text())
 	_check(scene._prompt_label.text.contains("이긴 이유"), "결과에 「이긴 이유」 (%s)" % scene._prompt_label.text.get_slice("\n", 0))
 
+	var title: Label = scene.find_child("ResultTitle", true, false)
+	_check(title != null and title.text == "전투 승리", "결과 머리 = 「전투 승리」")
+	_check(scene.find_child("Loot_blood", true, false) != null, "전리품 = 그림 칸 (피 칸)")
+
 	print("[보스 전투는 자동이 꺼진 채]")
 	scene = await _open("res://data/encounters/stage1_10.tres")
 	_check(not scene._logic.auto_lord, "보스전: [자동] 꺼진 채 시작")
+	var boss_unit: BattleUnit = scene._boss_bar.unit
+	_check(boss_unit != null and boss_unit.data.tier == BattleTypes.Tier.BOSS, "보스전: 큰 HP 바 = 보스 고정")
+	await _click(scene._pause_button, MOUSE_BUTTON_LEFT)
+	_check(scene._paused and scene._menu_panel.visible, "[메뉴] = 일시정지 + 메뉴 창")
+	await _click(scene._pause_button, MOUSE_BUTTON_LEFT)
 	game_state.battle_auto = false
 	game_state.battle_speed = 1
 
