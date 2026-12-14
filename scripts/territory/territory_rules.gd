@@ -409,6 +409,16 @@ extends Resource
 @export var injury_days_hospital: int = 1
 @export var injury_days_clinic: int = 2
 @export var injury_days_rest: int = 4
+## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 성문 면접 사냥꾼 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
+@export var gate_hunter_day: int = 2
+@export var gate_hunter_chance: float = 0.2
+@export var lost_sup_chance: float = 0.2
+@export var lost_hunter_chance: float = 0.1
+@export var persuade_sup_chance: float = 0.2
+@export var persuade_hunter_chance: float = 0.1
+@export var visitor_sup_chance: float = 0.2
+@export var visitor_hunter_chance: float = 0.2
+@export var visitor_star3_day: int = 8
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
 	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],

@@ -730,6 +730,7 @@ func _run() -> void:
 	await _press(_find_exact(scene._side, "심문"))
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	await _test_shop(scene)
+	await _test_hunter_gate(scene)
 	# 지도 위 영지민 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
@@ -1743,3 +1744,29 @@ func _test_shop(scene: Control) -> void:
 	await process_frame
 	_check(not is_instance_valid(scene._shop_screen), "Esc → 상점 화면 닫힘")
 	scene._minute = keep_minute
+
+
+## C-099: 성문 면접 「사냥꾼 지원자」 카드 → [사냥꾼으로 받기] (빈 침대가 있을 때만) → 사냥꾼 목록
+func _test_hunter_gate(scene: Control) -> void:
+	print("[사냥꾼 지원자 C-099]")
+	var t: TerritoryLogic = scene._t
+	var run: RunState = scene._run
+	var before: int = run.hunter_list.size()
+	t.gate.gate_day = t.day
+	t.gate.applicants = [t.gate._make_hunter()]
+	t.gate.total_today = 1
+	t.hunter_beds_free = 0
+	scene._first_ui.show_gate(func() -> void: pass)
+	await process_frame
+	var take: Button = _find_button(scene._report_box, "침대가 없어요")
+	_check(take != null and take.disabled, "침대가 없으면 [받기] 잠김")
+	t.hunter_beds_free = 1
+	scene._first_ui.show_gate(func() -> void: pass)
+	await process_frame
+	await process_frame
+	take = _find_button(scene._report_box, "사냥꾼으로 받기")
+	_check(take != null and not take.disabled and _has_text(scene._report_box, "사냥꾼 지원자"), "사냥꾼 지원자 카드 · [사냥꾼으로 받기]")
+	if take != null:
+		await _press(take)
+	_check(run.hunter_list.size() == before + 1, "받으면 사냥꾼이 하나 늚")
+	scene._report_box.visible = false

@@ -161,6 +161,10 @@ var book: ResidentBook
 var castle: CastleLogic
 ## 상점 (C-086): 상인 방문 · 사고팔기
 var shop: ShopLogic
+## 다음 아침 성에 오는 감독 · 사냥꾼 (C-099): [{type: sup · hunter, star, why}] — 런이 run_day에서 받음
+var arrivals: Array[Dictionary] = []
+## 사냥꾼 빈 침대 (런이 넘겨줌, 성문 면접 「사냥꾼 지원자」 받기에 씀)
+var hunter_beds_free: int = 0
 ## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 성문 면접 (C-020 ⑥)
 var secret: SecretLogic
 var gate: GateLogic
@@ -2335,7 +2339,7 @@ func to_dict() -> Dictionary:
 	return {
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
-		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
+		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
@@ -2372,6 +2376,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.book.start_population(int(d.get("residents", t.rules.start_residents)))
 	t.castle.load_dict(d.get("castle", {}))
 	t.shop.load_dict(d.get("shop", {}))
+	for a in d.get("arrivals", []):
+		t.arrivals.append(a)
 	t.secret.load_dict(d.get("secret", {}))
 	t.gate.load_dict(d.get("gate", {}))
 	for b: Dictionary in d.get("buildings", []):

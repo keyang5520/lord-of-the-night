@@ -153,6 +153,15 @@ func show_gate(then: Callable) -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		return
+	if a.kind == "hunter":  # 사냥꾼 지원자 (C-099): 사냥꾼 숙소에 빈 침대가 있어야 받음
+		var take: Button = _button(buttons, "사냥꾼으로 받기" if gate.hunter_bed_free() else "침대가 없어요 (사냥꾼 숙소)", func() -> void: _accept(then, "", 0))
+		take.name = "GateHunterAccept"
+		take.disabled = not gate.hunter_bed_free()
+		var away: Button = _button(buttons, "돌려보내기", func() -> void:
+			_said(gate.reject(0))
+			show_gate(then))
+		away.name = "GateReject"
+		return
 	# 일 · 집은 고르지 않음: 추천 일 · 추천 집 (잠 회복이 좋은 빈 침대, 없으면 노숙). 바꾸려면 영지민 상태창에서
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
 		_accept(then, gate.recommended_job(a), gate.default_home(a)))
@@ -185,7 +194,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.12, 0.1, 0.15)
-	style.border_color = {"suspicious": PURPLE, "companion": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
+	style.border_color = {"suspicious": PURPLE, "companion": GOLD, "hunter": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
 	style.set_border_width_all(2 if a.kind != "normal" else 1)
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(12)
@@ -212,7 +221,11 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	inner.add_child(face)
-	if a.kind != "companion":
+	if a.kind == "hunter":
+		_card_line(inner, "사냥꾼 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
+		_card_line(inner, "직업: %s" % _t.rules.hunter_job_names.get(a.job, a.job), 15)
+		_card_line(inner, "밤 사냥에 데려갈 수 있어요", 13, Color(1, 1, 1, 0.6))
+	elif a.kind != "companion":
 		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
 		for key: String in p.skills:
 			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
@@ -317,6 +330,8 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 
 func _accept(then: Callable, job: String, home: int) -> void:
 	_said(_t.gate.accept(0, job, home))
+	for h: Dictionary in _t.gate.take_hunters():  # 사냥꾼 지원자 (C-099)
+		scene._run.add_hunter(int(h.star), String(h.job), String(h.name))
 	for unit_id: String in _t.gate.take_joined():
 		scene._run.recruit(unit_id)
 		if unit_id == "cook":  # 마르타: 주인 없는 식당이 있으면 바로 주인 (★)

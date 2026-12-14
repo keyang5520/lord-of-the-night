@@ -121,6 +121,8 @@ func _run() -> void:
 	print("[의심 사건]")
 	t.day = 2
 	t.gate.offers = {}  # 날을 건너뛰어 낮에 면접이 열리면 볼크 카드가 뜸 → 이 테스트에선 동료 없이
+	t.rules.gate_hunter_day = -1  # 사냥꾼 지원자 (C-099)도 이 테스트에선 끔 (ui_territory_click에서 따로)
+	t.rules.gate_hunter_chance = 0.0
 	t.secret.event = {"id": "window", "minute": t.minute, "person": 0, "done": false}
 	t.secret.event_day = 2
 	t.suspicion = 0

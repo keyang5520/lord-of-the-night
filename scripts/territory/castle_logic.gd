@@ -237,6 +237,13 @@ func prisoner_action(id: int, action: String) -> String:
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
 				text = "%s가 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [p.name, person.name, roundi(chance * 100)]
+				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 사냥꾼 ★2감 (C-099 3장): 다음 아침 성에
+				if roll < r.persuade_sup_chance:
+					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
+					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
+				elif roll < r.persuade_sup_chance + r.persuade_hunter_chance:
+					t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
+					text += " 칼을 다룰 줄 알아 사냥꾼으로 쓸 수 있겠습니다 (내일 아침)."
 			else:
 				p.escape_mult = 2.0
 				text = "%s는 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [p.name, roundi(chance * 100)]

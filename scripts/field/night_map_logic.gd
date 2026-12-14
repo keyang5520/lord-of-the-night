@@ -1475,6 +1475,8 @@ func _choose(pin: Dictionary, i: int) -> String:
 		var n: int = rng.randi_range(int(fx.residents[0]), int(fx.residents[1]))
 		_add_loot("residents", n)
 		parts.append("내일 영지민 +%d" % n)
+		if String(pin.get("event", "")) == "lost_person":  # 길 잃은 사람 중 감독 · 사냥꾼감 (C-099 3장)
+			specials.append({"type": "lost_recruit"})
 	if fx.has("captive"):
 		captives.append(String(fx.captive))
 		parts.append("포로 1 (지하 감옥으로)")
