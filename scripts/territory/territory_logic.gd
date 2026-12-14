@@ -1033,6 +1033,7 @@ func place(id: String, pos: Vector2i) -> bool:
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": float(data.build_seconds) * edict_build_mult(), "work_min": 0.0})
 	next_uid += 1
+	logistics.new_craft(buildings[-1])  # 가공 건물은 0개로 시작 (C-077)
 	_open_site(buildings[-1], cost)
 	return true
 
@@ -1879,6 +1880,8 @@ func to_dict() -> Dictionary:
 			"start": b.get("start", false), "off_day": int(b.get("off_day", -1))})
 		if b.has("cooking"):
 			list[-1]["cooking"] = b.cooking.duplicate()
+		if b.has("craft"):  # 가공 주문 (C-077)
+			list[-1]["craft"] = b.craft.duplicate()
 		if b.days_left > 0 or b.get("upgrading", false):
 			list[-1]["build_min"] = build_minutes(b)
 	return {
@@ -1950,6 +1953,9 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			t.buildings[-1]["build_min"] = float(b.build_min)
 		if b.has("cooking"):  # 식당 조리 중 (C-024)
 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
+		if b.has("craft"):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」
+			t.buildings[-1]["craft"] = {"mode": "loop" if String(b.craft.get("mode", "loop")) == "loop" else "count", "goal": int(b.craft.get("goal", 0)),
+				"done": int(b.craft.get("done", 0)), "told": bool(b.craft.get("told", true))}
 	for p: Dictionary in t.book.people:  # 예전 저장 ("worker" · "hand") → 일 4종 (C-020)
 		t.book.upgrade_old_job(p)
 	for key in d.get("cleared", []):
@@ -2256,7 +2262,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 				parts.append("%s +%d" % [resource_name(r), int(_got[key + r])])
 		var stop: String = logistics.stop_reason(b)
 		report.append("%s%s: %s%s" % [tag, name, ", ".join(parts) if not parts.is_empty() else "%s +0" % resource_name(res),
-			" (창고가 가득 차 쉼)" if stop == "full" else (" (원료가 없어 쉼)" if stop == "input" else "")])
+			{"full": " (창고가 가득 차 쉼)", "input": " (원료가 없어 쉼)", "order": " (주문 끝 · 만들 수를 정하면 다시)"}.get(stop, "")])
 		if crit and phase == "day":
 			_produce_crit(b, report)
 		return
@@ -2514,7 +2520,18 @@ func warnings() -> Array[Dictionary]:
 			"count": 0, "targets": [{"kind": "build", "id": "canteen"}]})
 	if blood >= blood_cap() * 0.9:  # C-022: 영주 집 피 보관이 거의 참 (승급하면 늘어남)
 		list.append({"id": "blood_full", "text": "영주 집 피 보관이 거의 찼습니다 (피 %d/%d, 승급하면 늘어요)" % [blood, blood_cap()], "count": 0, "targets": []})
+	list.append_array(craft_notices())
 	return list.slice(0, 5)
+
+
+## 가공 주문을 다 채운 건물 알림 (C-077, notice): 「제재소: 판자 10개를 다 만들었습니다」, 누르면 그 건물로, 건물 창을 열면 사라짐
+func craft_notices() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for b in buildings:
+		var c: Dictionary = logistics.craft(b)
+		if not c.is_empty() and not c.told:
+			list.append({"id": "craft_done:%d" % b.uid, "text": logistics.craft_done_text(b), "count": 0, "notice": true, "targets": [{"kind": "building", "uid": int(b.uid)}]})
+	return list
 
 
 ## 이 영지민이 경고 필터에 맞나 (영지민 목록 거르기: hungry · anemia · tired)

@@ -1269,7 +1269,7 @@ func fatigue_hour(h: int) -> void:
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
 		var asleep: bool = false
 		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
-			if not t.life.charmed(p) and not t.life.evening():  # 눈빛 받은 사람 · 광장 축제 중엔 안 지침 (C-031 · C-068)
+			if not t.life.charmed(p) and not t.life.evening() and not t.logistics.order_rest(int(p.work)):  # 눈빛 받은 사람 · 광장 축제 중 · 가공 주문 끝 · 0개로 앉아 쉬는 사람은 안 지침 (C-031 · C-068 · C-077)
 				p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:
 				collapse(p)
@@ -1315,7 +1315,8 @@ func night_sleep(bed: int) -> Dictionary:
 		p.bed_fatigue = int(p.fatigue)
 		if works_in(p, "night"):
 			p.satiety = maxi(int(p.satiety) - roundi(r.satiety_awake_hour * hours), 0)
-			p.fatigue = int(p.fatigue) + r.rest_work_hour * r.night_hours
+			if not _terr().logistics.order_rest(int(p.work)):  # 가공 0개 · 주문 끝이면 앉아 쉼 (C-077)
+				p.fatigue = int(p.fatigue) + r.rest_work_hour * r.night_hours
 			if p.fatigue >= 100:
 				p.fatigue = 100
 				p.late_day = _terr().day  # 밤이 지나 이미 다음 날

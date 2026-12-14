@@ -394,7 +394,7 @@ func action(a: Dictionary) -> Dictionary:
 			if task.get("stage", "") != "work":
 				return {}
 			var b: Dictionary = t.by_uid(int(a.home))
-			if b.is_empty() or stop_reason(b) != "":
+			if b.is_empty() or stop_reason(b) != "" or not (task.get("claim", false) or craft_free(b, a)):
 				return {}
 			return {"act": "craft", "b": String(b.id), "at": t.center_of(b)}
 	return {}
@@ -579,10 +579,12 @@ func use_input(b: Dictionary) -> void:
 		remove(res, int(need[res]))
 
 
-## 생산 건물이 멈춘 이유: "full" 창고 가득 · "input" 원료 없음 · "" 일함 (생산 건물이 아니면 "")
+## 생산 건물이 멈춘 이유: "order" 주문 끝 · 0개 (C-077) · "full" 창고 가득 · "input" 원료 없음 · "" 일함 (생산 건물이 아니면 "")
 func stop_reason(b: Dictionary) -> String:
 	if produce_res(b) == "" or b.days_left > 0:
 		return ""
+	if craft_left(b) == 0:
+		return "order"
 	if room_for(b) <= 0:
 		return "full"
 	if not has_input(b):
@@ -590,10 +592,11 @@ func stop_reason(b: Dictionary) -> String:
 	return ""
 
 
-## 작업 1번이 끝남: 결과 1개(빵집은 빵 n인분)를 바로 자원에 + 덤 (사냥막 가죽 10%). 「+1 나무」 알림
+## 작업 1번이 끝남: 결과 1개(빵집은 빵 n인분)를 바로 자원에 + 덤 (사냥막 가죽 10%). 「+1 나무」 알림. 가공 주문은 1개 채움 (C-077)
 func _produce_one(b: Dictionary, phase: String) -> void:
 	var t: TerritoryLogic = _terr()
 	var res: String = produce_res(b)
+	_craft_made(b)
 	var n: int = 1
 	if res == "bread":
 		n = mini(_rules().bakery_bread, room_for(b))
@@ -614,6 +617,142 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	if not extra.is_empty() and t.rng.randf() < float(extra[1]):
 		var got: int = produce(String(extra[0]), 1)
 		t._got[key + String(extra[0])] = int(t._got.get(key + String(extra[0]), 0)) + got
+
+
+# ── 가공 주문 (C-077): 「n개 만들기」 · 「∞ 계속」, 건물 하나에 주문 하나 ─────────────
+
+## 주문을 받는 가공 건물인가 (제재소 · 벽돌 가마 · 제련소 · 방앗간 · 빵집 · 훈제막, rules.craft_order)
+func is_craft(b: Dictionary) -> bool:
+	return not b.is_empty() and _rules().craft_order.has(String(b.id))
+
+
+## 이 건물의 주문 {mode: "count" · "loop", goal: 만들 수, done: 만든 수, told: 「다 만들었습니다」 알림을 봤나}.
+## 주문 칸이 없는 옛 건물 (C-077 전 저장 · 시작 마을)은 「∞ 계속」 (지금 동작 그대로). 가공 건물이 아니면 {}
+func craft(b: Dictionary) -> Dictionary:
+	if not is_craft(b):
+		return {}
+	if not b.has("craft"):
+		b["craft"] = {"mode": "loop", "goal": 0, "done": 0, "told": true}
+	return b.craft
+
+
+## 새로 지은 가공 건물: 0개 (플레이어가 수를 정해야 시작)
+func new_craft(b: Dictionary) -> void:
+	if is_craft(b):
+		b["craft"] = {"mode": "count", "goal": 0, "done": 0, "told": true}
+
+
+## 남은 수. -1 = 「∞ 계속」 (또는 가공 건물이 아님)
+func craft_left(b: Dictionary) -> int:
+	var c: Dictionary = craft(b)
+	if c.is_empty() or c.mode == "loop":
+		return -1
+	return maxi(int(c.goal) - int(c.done), 0)
+
+
+## 만들 수를 정함 (0 ~ craft_max, 「n개 만들기」로). 이미 만든 수보다 낮추면 만든 수도 거기까지 (진행 막대 n / n)
+func set_craft_goal(b: Dictionary, n: int) -> void:
+	var c: Dictionary = craft(b)
+	if c.is_empty():
+		return
+	if c.mode == "loop":
+		c.done = 0
+	c.mode = "count"
+	c.goal = clampi(n, 0, _rules().craft_max)
+	c.done = mini(int(c.done), int(c.goal))
+	c.told = true
+
+
+## 「∞ 계속」 켜기 · 끄기. 끄면 「n개 만들기」(마지막 수)로 새 주문
+func set_craft_loop(b: Dictionary, on: bool) -> void:
+	var c: Dictionary = craft(b)
+	if c.is_empty():
+		return
+	c.mode = "loop" if on else "count"
+	c.done = 0
+	c.told = true
+
+
+## 이 건물에서 하나를 맡아 만드는 중인 사람 수 (칸이 여럿이어도 주문보다 많이 만들지 않게)
+func craft_claims(b: Dictionary, but: Dictionary = {}) -> int:
+	var n: int = 0
+	for a: Dictionary in agents.values():
+		if String(a.key) != String(but.get("key", "")) and int(a.home) == int(b.uid) and a.task.get("claim", false):
+			n += 1
+	return n
+
+
+## 이 사람이 하나를 더 맡을 수 있나 (주문이 남았고, 다른 칸 사람이 다 맡지 않았음)
+func craft_free(b: Dictionary, a: Dictionary = {}) -> bool:
+	var left: int = craft_left(b)
+	return left < 0 or left - craft_claims(b, a) > 0
+
+
+## 하나 다 만듦: 만든 수 +1, 주문을 다 채우면 알림 한 줄 (지도 머리 ✓ · 경고 묶음 「다 만들었습니다」)
+func _craft_made(b: Dictionary) -> void:
+	var c: Dictionary = craft(b)
+	if c.is_empty():
+		return
+	c.done = int(c.done) + 1
+	if c.mode == "loop":
+		return
+	c.goal = maxi(int(c.goal), int(c.done))  # 줄인 뒤 이미 시작한 하나가 끝나도 n / n
+	if int(c.done) >= int(c.goal):
+		c.told = false
+		lines.append(craft_done_text(b))
+
+
+## 「제재소: 판자 10개를 다 만들었습니다」 (빵집은 굽기 n번 = 빵 n × 3인분)
+func craft_done_text(b: Dictionary) -> String:
+	var c: Dictionary = craft(b)
+	var name: String = TerritoryLogic.building_data(b.id).display_name
+	if produce_res(b) == "bread":
+		return "%s: 빵 %d번 굽기를 다 마쳤습니다 (빵 %d인분)" % [name, int(c.goal), int(c.goal) * _rules().bakery_bread]
+	return "%s: %s %d개를 다 만들었습니다" % [name, TerritoryLogic.resource_name(produce_res(b)), int(c.goal)]
+
+
+## 지도 위 건물 머리 (C-077): 남은 수 "7" · 계속 "∞" · 다 만듦 "✓" · 0개 "0" (가공 건물이 아니거나 짓는 중이면 "")
+func craft_badge(b: Dictionary) -> String:
+	var c: Dictionary = craft(b)
+	if c.is_empty() or int(b.days_left) > 0:
+		return ""
+	if c.mode == "loop":
+		return "∞"
+	if int(c.goal) == 0:
+		return "0"
+	var left: int = craft_left(b)
+	return "✓" if left == 0 else str(left)
+
+
+## 진행 한 줄 (건물 창 막대 · 툴팁): 「판자 3 / 10」 · 「∞ 계속 · 오늘 판자 4개」 · 「만들 수 0개」 + 「 · 나무 모자람」
+func craft_status(b: Dictionary) -> String:
+	var c: Dictionary = craft(b)
+	if c.is_empty():
+		return ""
+	var res: String = produce_res(b)
+	var name: String = "빵 굽기" if res == "bread" else TerritoryLogic.resource_name(res)
+	var text: String = ""
+	if c.mode == "loop":
+		var today: int = int(_terr()._got.get("b:%d:day:%s" % [b.uid, res], 0))
+		text = "∞ 계속 · 오늘 %s %d%s" % [TerritoryLogic.resource_name(res), today, "인분" if res == "bread" else "개"]
+	elif int(c.goal) == 0:
+		text = "만들 수 0개 — 정해야 일합니다"
+	else:
+		text = "%s %d / %d" % [name, int(c.done), int(c.goal)]
+	if stop_reason(b) == "input":
+		var short: PackedStringArray = []
+		var need: Dictionary = _rules().produce_input.get(b.id, {})
+		for r: String in need:
+			if stock(r) < int(need[r]):
+				short.append(TerritoryLogic.resource_name(r))
+		text += " · %s 모자람" % ", ".join(short)
+	return text
+
+
+## 주문 때문에 쉬는 건물인가 (주문 끝 · 0개): 칸 사람은 앉은 채 쉬고 피로가 안 쌓임
+func order_rest(uid: int) -> bool:
+	var b: Dictionary = _terr().by_uid(uid)
+	return not b.is_empty() and stop_reason(b) == "order"
 
 
 func _notify(b: Dictionary, res: String, n: int) -> void:
@@ -647,9 +786,14 @@ func _seat(a: Dictionary) -> void:
 			if _hungry(a) and _start_eat(a):
 				return
 			if stop_reason(b) != "":
-				return  # 창고 가득 · 원료 없음: 그 자리에서 쉼 (자리가 나면 바로 다시)
+				return  # 주문 끝 · 0개 · 창고 가득 · 원료 없음: 그 자리에서 쉼 (자리가 나면 바로 다시)
+			if not task.get("claim", false):
+				if not craft_free(b, a):
+					return  # 남은 주문을 다른 칸 사람이 다 맡음 (C-077: 건물 하나에 주문 하나)
+				task.claim = is_craft(b)
 			a.work -= a.eff * _star(a, ResidentBook.SKILL_FOR.get(b.id, ""))
 			if a.work <= 0.0:
+				task.claim = false
 				use_input(b)
 				_produce_one(b, "day")
 				a.work = produce_minutes(b)

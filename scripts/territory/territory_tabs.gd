@@ -644,6 +644,8 @@ func urgent_items() -> Array[Dictionary]:
 	for w: Dictionary in _t.warnings():
 		if String(w.id).begins_with("full_"):
 			list.append({"text": String(w.text), "tab": "build", "warning": w})
+	for w: Dictionary in _t.craft_notices():  # 가공 주문 끝 알림 (C-077): ✓, 누르면 그 건물
+		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
 	for todo: Dictionary in _t.todos_today():
@@ -662,7 +664,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "⚠ %s%s" % [list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else "⚠", list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
 	var size: Vector2 = urgent.get_combined_minimum_size()
 	var view: Vector2 = scene.get_viewport_rect().size
 	urgent.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - bottom_space())

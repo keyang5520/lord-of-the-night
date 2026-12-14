@@ -106,7 +106,12 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 		parts.append("동료 %s" % who)
 	if b.id == "storehouse":
 		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))
+	if t.logistics.is_craft(b):  # 가공 주문 (C-077): 「판자 3 / 10 · 나무 모자람」
+		parts.append(t.logistics.craft_status(b))
 	match t.logistics.stop_reason(b):
+		"order":
+			if int(t.logistics.craft(b).goal) > 0 and t.logistics.craft(b).mode == "count":
+				parts.append("주문 끝 — 쉼")
 		"full":
 			parts.append("[color=%s]창고 가득 — 쉼[/color]" % RED)
 		"input":

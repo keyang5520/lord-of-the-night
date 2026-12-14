@@ -202,6 +202,9 @@ func _design(t: TerritoryLogic) -> void:
 ## 일 나누기: 건축소 칸을 먼저 (건축공만 지음, C-059), 나머지 노는 영지민으로 건물 칸을 채움 (식당 · 식량 먼저)
 func _staff(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
+	for b in t.buildings:  # 가공 건물 (C-077): 설계 규칙은 「∞ 계속」 (새로 지으면 0개라 안 돌아감)
+		if t.logistics.is_craft(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
+			t.logistics.set_craft_loop(b, true)
 	while book.builders().size() < maxi(t.under_construction(), 1) and book.add_builder():
 		pass
 	var order: Array[String] = ["canteen", "bakery", "hunting_lodge", "fishing_hut", "farm", "tax_office", "lumber_yard", "quarry"]

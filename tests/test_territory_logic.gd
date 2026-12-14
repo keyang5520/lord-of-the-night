@@ -59,6 +59,7 @@ func _init() -> void:
 	_run("C-059: 생산 바로 자원 · 상한 멈춤 · 넘침 · 저장 · 옛 저장", _test_logistics)
 	_run("C-059: 건축공 동시 공사 (현장 하나에 한 명)", _test_hauling_hands)
 	_run("C-059: 광산 → 제련소", _test_mine)
+	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-010: 256×256 한 장 · 구역 · 옛 저장", _test_big_map)
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
@@ -2032,6 +2033,73 @@ func _test_mine() -> void:
 	t.book.set_job(t.book.people[1], "gather", smelter.uid)
 	_hours(t, 8)
 	_check(t.steel >= 1, "8시간: 광산 철광석 → 제련소 강철 %d (철광석 %d)" % [t.steel, t.ore])
+
+
+## C-077: 가공 건물은 정한 수만큼만 (새로 지으면 0개 · n개 만들기 · ∞ 계속 · 원료 모자라면 쉬고 이어짐 · 칸 2 · 저장 · 옛 저장)
+func _test_craft_count() -> void:
+	var t := _flat()
+	t.rules.critical_per_efficiency = 0.0
+	t.rules.migrate_per_day = 0
+	var saw := _built(t, "sawmill", Vector2i(4, 0))
+	t.food = 999
+	var lg: Logistics = t.logistics
+	var p: Dictionary = t.book.people[0]
+	t.book.set_job(p, "gather", saw.uid)
+	_check(lg.is_craft(saw) and lg.craft(saw).mode == "count" and int(lg.craft(saw).goal) == 0 and lg.stop_reason(saw) == "order", "새로 지은 제재소: 0개 · 「주문 끝」으로 쉼")
+	_check(lg.is_craft(_put_building(t, "smokehouse", Vector2i(14, 0))) and not lg.is_craft(_put_building(t, "lumber_yard", Vector2i(14, 4))), "훈제막도 주문 · 벌목장은 그대로")
+	var wood: int = t.wood
+	var plank: int = t.plank
+	p.fatigue = 10
+	_hours(t, 2)
+	_check(t.wood == wood and t.plank == plank and int(p.fatigue) <= 10, "0개: 앉아도 나무가 안 줄고 피로도 안 쌓임 (피로 %d)" % int(p.fatigue))
+	lg.set_craft_goal(saw, 3)
+	_hours(t, 4)
+	_check(t.plank == plank + 3 and t.wood == wood - 6 and lg.stop_reason(saw) == "order", "3개 주문 → 판자 3 (나무 −6) 뒤 멈춤 (판자 +%d)" % (t.plank - plank))
+	_check(t.warnings().any(func(w: Dictionary) -> bool: return String(w.id) == "craft_done:%d" % saw.uid and String(w.text) == "제재소: 판자 3개를 다 만들었습니다"), "다 만들면 알림 「제재소: 판자 3개를 다 만들었습니다」")
+	lg.set_craft_goal(saw, 5)
+	_check(not t.warnings().any(func(w: Dictionary) -> bool: return String(w.id).begins_with("craft_done")) and lg.craft_left(saw) == 2, "수를 올리면 알림이 지워지고 남은 2개")
+	_hours(t, 3)
+	_check(t.plank == plank + 5 and lg.craft_left(saw) == 0, "이어서 2개 더 → 판자 +5")
+	lg.set_craft_loop(saw, true)
+	_hours(t, 2)
+	_check(t.plank > plank + 5 and lg.craft_left(saw) == -1, "∞ 계속: 원료가 있는 한 (판자 +%d)" % (t.plank - plank))
+	lg.set_craft_loop(saw, false)
+	_check(lg.craft(saw).mode == "count" and int(lg.craft(saw).goal) == 5 and lg.craft_left(saw) == 5, "∞를 끄면 마지막 수 5로 새 주문")
+	# 원료가 모자라면 쉬고 (주문은 그대로) 원료가 오면 이어짐
+	lg.set_craft_goal(saw, 4)
+	lg.craft(saw).done = 0
+	t.wood = 2
+	plank = t.plank
+	_hours(t, 2)
+	_check(t.plank == plank + 1 and lg.stop_reason(saw) == "input" and lg.craft_left(saw) == 3, "나무 2뿐: 1개 만들고 「원료 없음」, 남은 3")
+	t.wood = 100
+	_hours(t, 3)
+	_check(t.plank == plank + 4 and lg.craft_left(saw) == 0, "나무가 오면 이어서 4개까지")
+	# 빵집 (칸 2): 3번 굽기 = 빵 9인분, 두 사람이 같은 주문을 나눔
+	var f := _flat()
+	f.rules.critical_per_efficiency = 0.0
+	f.rules.migrate_per_day = 0
+	f.food = 999
+	var bakery := _put_building(f, "bakery", Vector2i(0, 4))
+	f.logistics.new_craft(bakery)
+	f.book.set_job(f.book.people[0], "food", bakery.uid)
+	f.book.set_job(f.book.people[1], "food", bakery.uid)
+	f.logistics._put("flour", 20)
+	f.logistics.set_craft_goal(bakery, 3)
+	var flour: int = f.logistics.stock("flour")
+	_hours(f, 4)
+	_check(int(f.logistics.craft(bakery).done) == 3 and flour - f.logistics.stock("flour") == 3 and f.logistics.stop_reason(bakery) == "order",
+		"빵집 3 (칸 2명) → 밀가루 3 · 3번 굽기 (빵 9인분) 뒤 멈춤 (밀가루 −%d · 사람 %d명)" % [flour - f.logistics.stock("flour"), f.book.seated(bakery.uid).size()])
+	# 저장 · 옛 저장
+	lg.set_craft_goal(saw, 7)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, d)
+	var saw2: Dictionary = copy.by_uid(saw.uid)
+	_check(copy.logistics.craft(saw2).mode == "count" and int(copy.logistics.craft(saw2).goal) == 7, "저장 → 불러오기: 모드 · 만들 수")
+	for b: Dictionary in d.buildings:
+		b.erase("craft")
+	var old := TerritoryLogic.from_dict(t.map, t.rules, d)
+	_check(old.logistics.craft_left(old.by_uid(saw.uid)) == -1 and old.logistics.craft_left(old.by_uid(saw.uid + 1)) == -1, "옛 저장: 가공 건물은 「∞ 계속」")
 
 
 ## C-010: 256×256 한 장 · 구역 · 철광맥 · 옛 저장 옮기기

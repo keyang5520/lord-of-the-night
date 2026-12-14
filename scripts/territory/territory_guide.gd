@@ -473,6 +473,8 @@ func _check_firsts() -> void:
 			_first("first_slot", ring_seat(int(b.uid), "OwnerSlot" if data.slots_owner > 0 else "SeatSlot"))
 		if FIRST_BUILT.has(b.id):
 			_first(String(FIRST_BUILT[b.id]), ring_building(int(b.uid)))
+		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함
+			_first("first_craft", ring_building(int(b.uid)))
 		match _t.logistics.stop_reason(b):
 			"full":
 				_first("first_cap", "Tab_build")

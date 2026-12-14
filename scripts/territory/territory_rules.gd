@@ -45,8 +45,13 @@ extends Resource
 	"farm": "grain", "mill": "flour", "bakery": "bread", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit"}
 ## 작업 1번에 나오는 양 (없으면 1). 채집꾼 오두막 과일 3 (C-052 · C-059: 반경 · 덤불 없이 건물 안에서)
 @export var produce_amount: Dictionary = {"forager_hut": 3}
-## 가공: 작업 1번에 드는 원료 (자원에서 바로 빠짐, 없으면 쉼)
+## 가공: 작업 1번에 드는 원료 (주문 수만큼, 원료는 자원에서 바로, 없으면 쉼)
 @export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "bakery": {"flour": 1}, "smokehouse": {"meat": 1}}
+## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
+@export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "bakery", "smokehouse"]
+## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
+@export var craft_max: int = 99
+@export var craft_step_big: int = 5
 ## 빵집 작업 1번 = 빵 n인분 (빵집 안에 쌓임, 상한 = buildings.csv storage dish)
 @export var bakery_bread: int = 3
 ## 작업 1번마다 덤 (사냥막 가죽 10%)

@@ -680,6 +680,7 @@ func _run() -> void:
 	# 지도 위 영지민 동그라미가 그려짐
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
+	await _test_craft_ui(scene)
 	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#await _test_witch_hut(scene)
@@ -1222,4 +1223,74 @@ func _test_stock_groups(scene: Control) -> void:
 	var steel_panel: Control = hud._cells.steel.panel
 	_check(ore != null and absf(ore.global_position.x + 20 - (steel_panel.global_position.x + steel_panel.size.x * 0.5)) <= 13, "「+1 철광석」이 강철 칸 아래")
 	t.logistics.stock_of["fruit"] = 0
+	scene._refresh()
+
+
+## C-077: 가공 건물 창 「만들 수 [−] n [+] [∞ 계속]」 · Shift 5씩 · 직접 입력 · 다 만들면 알림 (누르면 그 건물)
+func _test_craft_ui(scene: Control) -> void:
+	var t: TerritoryLogic = scene._t
+	var lg: Logistics = t.logistics
+	scene._set_mode(scene.Mode.SELECT)
+	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": t.map.castle_rect().position + Vector2i(-6, 6), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.next_uid += 1
+	var saw: Dictionary = t.buildings[-1]
+	lg.new_craft(saw)
+	lg.dirty = true
+	scene._selected_uid = int(saw.uid)
+	scene._side_view = ""
+	scene._refresh()
+	await process_frame
+	var plus: Button = scene._side.find_child("CraftPlus", true, false)
+	var amount: LineEdit = scene._side.find_child("CraftAmount", true, false)
+	_check(plus != null and amount != null and amount.text == "0" and lg.craft_badge(saw) == "0", "새 제재소 창: 「만들 수 0」 · 지도 머리 0")
+	if plus == null:
+		return
+	await _press(plus)
+	await _press(scene._side.find_child("CraftPlus", true, false))
+	_check(int(lg.craft(saw).goal) == 2 and (scene._side.find_child("CraftAmount", true, false) as LineEdit).text == "2", "「+」 두 번 → 2")
+	var shift_plus: Button = scene._side.find_child("CraftPlus", true, false)
+	var pos: Vector2 = shift_plus.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.shift_pressed = true
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+	_check(int(lg.craft(saw).goal) == 7, "Shift + 「+」 → 5씩 (7, 지금 %d)" % int(lg.craft(saw).goal))
+	await _press(scene._side.find_child("CraftMinus", true, false))
+	_check(int(lg.craft(saw).goal) == 6, "「−」 → 6")
+	amount = scene._side.find_child("CraftAmount", true, false)
+	amount.text = "12"
+	amount.text_submitted.emit("12")
+	await process_frame
+	_check(int(lg.craft(saw).goal) == 12, "숫자 직접 입력 12 → Enter")
+	await _press(scene._side.find_child("CraftLoop", true, false))
+	_check(lg.craft(saw).mode == "loop" and (scene._side.find_child("CraftAmount", true, false) as LineEdit).text == "∞" and lg.craft_badge(saw) == "∞", "「∞ 계속」 → ∞")
+	await _press(scene._side.find_child("CraftLoop", true, false))
+	_check(lg.craft(saw).mode == "count" and int(lg.craft(saw).goal) == 12, "다시 누르면 마지막 수 12")
+	# 다 만들면 금색 알림 → 누르면 그 건물 창
+	lg.craft(saw).done = 11
+	lg._craft_made(saw)
+	scene._selected_uid = 0
+	scene._refresh()
+	await process_frame
+	# 알림은 아래 「지금 가장 급한 일」 줄 (✓, 더 급한 일이 있으면 「+n」 뒤에). 그 줄을 이 알림으로 맞추고 클릭
+	var tabs: RefCounted = scene._tabs
+	var items: Array = tabs.urgent_items().filter(func(it: Dictionary) -> bool: return it.get("notice", false))
+	_check(items.size() == 1 and String(items[0].text) == "제재소: 판자 12개를 다 만들었습니다" and lg.craft_badge(saw) == "✓", "다 만들면 알림 「제재소: 판자 12개를 다 만들었습니다」 · 머리 ✓")
+	if items.size() == 1:
+		tabs._urgent_item = items[0]
+		tabs.urgent.text = "✓ " + String(items[0].text)
+		tabs.urgent.visible = true
+		await process_frame
+		await _click(tabs.urgent.get_global_rect().get_center())
+		await process_frame
+		_check(scene._selected_uid == int(saw.uid) and bool(lg.craft(saw).told) and tabs.urgent_items().filter(func(it: Dictionary) -> bool: return it.get("notice", false)).is_empty(),
+			"알림 줄을 누르면 제재소 창 → 알림 사라짐")
+	t.buildings.erase(saw)
+	lg.dirty = true
+	scene._selected_uid = 0
 	scene._refresh()

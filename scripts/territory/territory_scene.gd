@@ -1727,6 +1727,8 @@ func _refresh_side() -> void:
 			_side.add_child(boxes)
 		else:
 			boxes.free()
+		if b.days_left == 0 and _t.logistics.is_craft(b):  # 가공 주문 (C-077)
+			_craft_section(b)
 		if data.max_level > 1:
 			var level: int = b.get("level", 1)
 			var cost: Dictionary = _t.upgrade_cost(b)
@@ -2135,6 +2137,91 @@ func _ruin_view(ruin_id: String) -> void:
 
 ## 대장간 패널: 제작 주문 (equipment.md 6장)
 ## 창고: 늘려 주는 상한 · 생산 건물: 멈춘 이유 (C-059)
+## 가공 주문 (C-077): 「나무 2 → 판자 1 · 30분」 · 「만들 수 [−] n [+] [∞ 계속]」 · 진행 막대. 0개면 「만들 수」 줄이 깜빡.
+## − / + 는 1씩, Shift + 누르기 = 5씩 (rules.craft_step_big). 숫자 칸을 눌러 직접 입력 (0 ~ 99, Enter로 적용)
+func _craft_section(b: Dictionary) -> void:
+	var lg: Logistics = _t.logistics
+	var c: Dictionary = lg.craft(b)
+	c.told = true  # 건물 창을 열면 「다 만들었습니다」 알림은 봄
+	var need: Dictionary = _t.rules.produce_input.get(b.id, {})
+	var ins: PackedStringArray = []
+	for res: String in need:
+		ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(need[res])])
+	var out: String = "빵 %d인분" % _t.rules.bakery_bread if lg.produce_res(b) == "bread" else "%s 1" % TerritoryLogic.resource_name(lg.produce_res(b))
+	_side_label("%s → %s · %d분" % [" · ".join(ins), out, int(_t.rules.produce_minutes.get(b.id, 0))], 13)
+	var loop: bool = c.mode == "loop"
+	var row := HBoxContainer.new()
+	row.name = "CraftRow"
+	row.add_theme_constant_override("separation", 4)
+	var title := Label.new()
+	title.text = "만들 수"
+	title.add_theme_font_size_override("font_size", 13)
+	row.add_child(title)
+	var big: int = _t.rules.craft_step_big
+	var minus := Button.new()
+	minus.name = "CraftMinus"
+	minus.text = "−"
+	minus.tooltip_text = "1개 줄이기 (Shift + 누르기 = %d개)" % big
+	minus.focus_mode = Control.FOCUS_NONE
+	minus.disabled = loop
+	row.add_child(minus)
+	var amount := LineEdit.new()
+	amount.name = "CraftAmount"
+	amount.text = "∞" if loop else str(int(c.goal))
+	amount.editable = not loop
+	amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.custom_minimum_size = Vector2(44, 0)
+	amount.max_length = 2
+	amount.tooltip_text = "눌러서 직접 입력 (0 ~ %d) → Enter" % _t.rules.craft_max
+	row.add_child(amount)
+	var plus := Button.new()
+	plus.name = "CraftPlus"
+	plus.text = "+"
+	plus.tooltip_text = "1개 늘리기 (Shift + 누르기 = %d개)" % big
+	plus.focus_mode = Control.FOCUS_NONE
+	plus.disabled = loop
+	row.add_child(plus)
+	var inf := Button.new()
+	inf.name = "CraftLoop"
+	inf.text = "∞ 계속"
+	inf.toggle_mode = true
+	inf.button_pressed = loop
+	inf.tooltip_text = "원료가 있는 한 계속 만듦. 다시 누르면 「n개 만들기」(마지막 수)로"
+	inf.focus_mode = Control.FOCUS_NONE
+	row.add_child(inf)
+	_side.add_child(row)
+	for pair: Array in [[minus, -1], [plus, 1]]:
+		var button: Button = pair[0]
+		var dir: int = pair[1]
+		button.gui_input.connect(func(event: InputEvent) -> void:  # Shift는 누른 마우스 이벤트에서 읽음 (키를 코드에 안 씀)
+			if event is InputEventMouseButton and event.pressed:
+				button.set_meta("shift", (event as InputEventMouseButton).shift_pressed))
+		button.pressed.connect(func() -> void:
+			var step: int = big if button.get_meta("shift", false) else 1
+			lg.set_craft_goal(b, int(lg.craft(b).goal) + dir * step)
+			_refresh())
+	amount.text_submitted.connect(func(text: String) -> void:  # 칸을 떠날 때는 적용 안 함 (창을 다시 그릴 때 빠지는 칸이 _refresh를 또 부르지 않게)
+		if text.strip_edges().is_valid_int():
+			lg.set_craft_goal(b, int(text.strip_edges()))
+		_refresh())
+	inf.toggled.connect(func(on: bool) -> void:
+		lg.set_craft_loop(b, on)
+		_refresh())
+	if not loop and int(c.goal) > 0:
+		var bar := ProgressBar.new()
+		bar.name = "CraftBar"
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
+		bar.max_value = int(c.goal)
+		bar.value = int(c.done)
+		_side.add_child(bar)
+	_side_label(lg.craft_status(b), 12)
+	if not loop and int(c.goal) == 0:  # 0개: 「만들 수」 줄이 깜빡
+		var blink: Tween = row.create_tween().set_loops()
+		blink.tween_property(row, "modulate:a", 0.35, 0.45)
+		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+
+
 func _storage_section(b: Dictionary) -> void:
 	var lg: Logistics = _t.logistics
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
@@ -2146,6 +2233,8 @@ func _storage_section(b: Dictionary) -> void:
 				parts.append("%s +%d" % [TerritoryLogic.resource_name(res), data.storage_cap(res, int(b.get("level", 1)))])
 		_side_label("영지 상한 " + " · ".join(parts) + " (같은 묶음도 같이)", 13)
 	match lg.stop_reason(b):
+		"order":
+			_side_label("주문 끝 — 일꾼은 자리에 앉아 쉬는 중 (만들 수를 올리면 바로)" if int(lg.craft(b).goal) > 0 else "만들 수가 0개라 쉬는 중", 13)
 		"full":
 			_side_label("창고가 가득 차 쉬는 중 — 창고를 짓거나 올리세요", 13)
 		"input":
@@ -4392,7 +4481,7 @@ class GridView extends Control:
 			var out_res: String = lg.produce_res(b)
 			if out_res != "" and b.id != "bakery":
 				var stop: String = lg.stop_reason(b)
-				var text: String = {"full": "창고 가득", "input": "원료 없음"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
+				var text: String = {"full": "창고 가득", "input": "원료 없음", "order": "주문 끝"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
 				lines.append([out_res, text, Color(1.0, 0.65, 0.3) if stop != "" else Color.WHITE])
 			if lines.is_empty():
 				continue
@@ -5196,6 +5285,14 @@ class PeopleLayer extends Control:
 				elif t.waiting_carpenter(b):
 					draw_string(font, top - Vector2(24, 13), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.75, 0.5))
 				continue
+			var badge: String = lg.craft_badge(b)
+			if badge != "":  # 가공 주문 (C-077): 건물 머리 왼쪽 위에 남은 수 · ∞ · ✓ · 0 (흐린 빨강)
+				var bc: Color = {"∞": Color(1.0, 0.85, 0.45), "✓": Color(0.55, 0.95, 0.55), "0": Color(0.9, 0.4, 0.4, 0.75)}.get(badge, Color.WHITE)
+				var at: Vector2 = grid.cell_to_screen(Vector2(b.pos)) + Vector2(cs * 0.15, -cs * 0.15)
+				var bw: float = maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 6.0, 15.0)
+				draw_rect(Rect2(at - Vector2(bw / 2.0, 8), Vector2(bw, 15)), Color(0.06, 0.05, 0.08, 0.8))
+				draw_rect(Rect2(at - Vector2(bw / 2.0, 8), Vector2(bw, 15)), Color(bc, 0.8), false, 1.0)
+				draw_string(font, at + Vector2(-bw / 2.0 + 3.0, 4), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bc)
 			var text: String = ""
 			if not t.book.seated(b.uid, "day").is_empty() or not t.book.seated(b.uid, "night").is_empty():
 				text = {"full": "창고 가득", "input": "원료 없음"}.get(lg.stop_reason(b), "")
