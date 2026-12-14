@@ -67,30 +67,20 @@ func _run() -> void:
 	_check(inside, "시계 · 성까지 · 얻은 것 · 핀 창 · 능력 버튼 · 기록이 모두 화면 안")
 	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
 
-	# 자리 클릭 = 고르기 (정보 + 「여기로 이동」) → 한 번 더 = 1.5초 날아감 → 도착하면 핀 창
-	await _click(scene._site_pos("path_a"))
-	var move_here: Button = _button(scene._pin_box, "MoveHere")
-	_check(scene._fly_to == "" and scene._selected == "path_a" and move_here != null and move_here.text.contains("30분"), "숲길 A 한 번 클릭 → 고르기만 (%s)" % (move_here.text if move_here else "?"))
-	_check(night.minutes == 0, "고르는 동안 시계 멈춤")
-	await _click(scene._site_pos("path_a"))
-	_check(scene._fly_to == "path_a", "한 번 더 클릭 → 날아가기 시작")
+	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 1.5초 날아감 → 도착하면 바로 전투 화면
+	_check(night.site_visible("forest_path") and not night.site_visible("herb_grove") and scene.get_node_or_null("MapView") != null, "성 옆 숲길만 보임 (약초 숲은 안개)")
+	await _click(scene._site_pos("herb_grove"))
+	_check(scene._fly_to == "" and night.site == "castle", "안 보이는 자리를 눌러도 안 감")
+	await _click(scene._site_pos("forest_path"))
+	_check(scene._fly_to == "forest_path" and night.minutes == 0, "숲길 한 번 클릭 → 바로 날아가기 시작 (시계는 도착할 때)")
 	await create_timer(1.0).timeout
 	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
 	await create_timer(0.8).timeout
-	_check(night.site == "path_a" and night.clock_text() == "18:30", "도착: 숲길 A · 18:30 (이동 30분)")
-	var fight: Button = _button(scene._pin_box, "Pin_fight")
-	_check(fight != null and _button(scene._pin_box, "Pin_leave") != null, "핀 창: 싸운다 · 그냥 지나간다")
-	_check(FileAccess.file_exists(gs.SUSPEND_PATH), "도착하면 중단 저장")
-
-	# 귀환 버튼
-	var home: Button = _button(scene, "Home")
-	_check(home != null and home.text.contains("30분"), "귀환 버튼에 성까지 시간 (%s)" % (home.text if home else "?"))
-
-	# 싸운다 → 전투 화면
-	await _click(fight.get_global_rect().get_center())
+	_check(night.site == "forest_path" and night.clock_text() == "18:30" and night.is_waiting_battle(), "도착: 숲길 · 18:30 (이동 30분) · 바로 전투")
+	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.6).timeout
 	await _frames(5)
-	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "싸운다 → 전투 화면 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "도착 → 확인 창 없이 전투 화면 (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
 	gs.run.record_battle(BattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
 	night.resolve_battle(BattleLogic.Result.VICTORY)
@@ -98,11 +88,14 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	scene = current_scene
-	_check(night.pin_at("path_a").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
+	_check(night.pin_at("forest_path").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
+	_check(night.site_visible("herb_grove") and night.movable_neighbors().has("herb_grove") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
+	var home: Button = _button(scene, "Home")
+	_check(home != null and home.text.contains("30분"), "귀환 버튼에 성까지 시간 (%s)" % (home.text if home else "?"))
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()
-	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "path_a" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
+	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "forest_path" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
 	_check(not FileAccess.file_exists(gs.SUSPEND_PATH), "불러오면 중단 저장은 지워짐 (전투 되돌리기 방지)")
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)

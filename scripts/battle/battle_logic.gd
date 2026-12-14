@@ -1964,7 +1964,7 @@ func blood_of(data: UnitData) -> int:
 	return stage_blood(data, blood_stage, rules)
 
 
-## 단계 표로 본 적 하나의 피 (화면 없는 곳에서도: 밤 지도 쓸어버리기). stage 0이면 데이터 값
+## 단계 표로 본 적 하나의 피 (화면 없는 곳에서도: 밤 지도 피 냄새). stage 0이면 데이터 값
 static func stage_blood(data: UnitData, stage: int, p_rules: BattleRules) -> int:
 	if stage <= 0 or p_rules == null:
 		return data.reward_blood

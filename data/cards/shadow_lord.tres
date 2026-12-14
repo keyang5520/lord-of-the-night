@@ -10,4 +10,4 @@ when = 1
 grade = 4
 tags = PackedStringArray("shadow")
 value = 60.0
-effect_text = "밤 +1시간. 안개 핀이 처음부터 보임"
+effect_text = "밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임)"

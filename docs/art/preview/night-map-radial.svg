@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1000" viewBox="0 0 1560 1000" font-family="Malgun Gothic, Noto Sans CJK KR, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<rect width="100%" height="100%" fill="#14121c"/>
+<ellipse cx="780" cy="500" rx="595" ry="408" fill="#301c22" stroke="#444" stroke-dasharray="4 6"/>
+<ellipse cx="780" cy="500" rx="475" ry="328" fill="#2a2030" stroke="#444" stroke-dasharray="4 6"/>
+<ellipse cx="780" cy="500" rx="345" ry="238" fill="#232233" stroke="#444" stroke-dasharray="4 6"/>
+<ellipse cx="780" cy="500" rx="205" ry="143" fill="#1f2a22" stroke="#444" stroke-dasharray="4 6"/>
+<rect x="1260" y="870" width="18" height="18" fill="#1f2a22" stroke="#666"/><text x="1286" y="884" fill="#bbb" font-size="14">1고리 · 1~4일 · Lv1~3</text>
+<rect x="1260" y="896" width="18" height="18" fill="#232233" stroke="#666"/><text x="1286" y="910" fill="#bbb" font-size="14">2고리 · 4일~ · Lv2~5</text>
+<rect x="1260" y="922" width="18" height="18" fill="#2a2030" stroke="#666"/><text x="1286" y="936" fill="#bbb" font-size="14">3고리 · 9일~ (북 16일) · Lv6~10</text>
+<rect x="1260" y="948" width="18" height="18" fill="#301c22" stroke="#666"/><text x="1286" y="962" fill="#bbb" font-size="14">4고리 · 16일~ · Lv9~12</text>
+<ellipse cx="780" cy="500" rx="310" ry="214" fill="none" stroke="#ff9a3c" stroke-width="2.5" stroke-dasharray="10 6"/>
+<line x1="780" y1="500" x2="630" y2="500" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="630" y1="500" x2="500" y2="552" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="630" y1="500" x2="500" y2="448" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="500" y1="552" x2="385" y2="599" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="500" y1="448" x2="385" y2="401" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="385" y1="401" x2="240" y2="500" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="385" y1="599" x2="240" y2="500" stroke="#4caf50" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="500" x2="930" y2="500" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="930" y1="500" x2="1060" y2="448" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="930" y1="500" x2="1060" y2="552" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="1060" y1="448" x2="1175" y2="401" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="1060" y1="552" x2="1194" y2="550" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="1194" y1="550" x2="1320" y2="500" stroke="#e0a030" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="500" x2="780" y2="605" stroke="#c05070" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="605" x2="705" y2="693" stroke="#c05070" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="605" x2="855" y2="693" stroke="#c05070" stroke-width="4"  stroke-linecap="round"/>
+<line x1="705" y1="693" x2="722" y2="787" stroke="#c05070" stroke-width="4"  stroke-linecap="round"/>
+<line x1="855" y1="693" x2="924" y2="773" stroke="#c05070" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="500" x2="780" y2="395" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="395" x2="855" y2="307" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="780" y1="395" x2="705" y2="307" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="855" y1="307" x2="924" y2="227" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="705" y1="307" x2="707" y2="214" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="924" y1="227" x2="707" y2="214" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="924" y1="227" x2="982" y2="157" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="982" y1="157" x2="1127" y2="217" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="924" y1="227" x2="789" y2="130" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="707" y1="214" x2="595" y2="152" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="789" y1="130" x2="595" y2="152" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="595" y1="152" x2="448" y2="208" stroke="#8fa8c8" stroke-width="4"  stroke-linecap="round"/>
+<line x1="500" y1="448" x2="705" y2="693" stroke="#bbb" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="602" y="567" fill="#ccc" font-size="12" text-anchor="middle">볼크</text>
+<line x1="1060" y1="448" x2="855" y2="307" stroke="#bbb" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="958" y="374" fill="#ccc" font-size="12" text-anchor="middle">곁길</text>
+<line x1="924" y1="773" x2="1194" y2="550" stroke="#bbb" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="1059" y="657" fill="#ccc" font-size="12" text-anchor="middle">곁길</text>
+<line x1="705" y1="307" x2="385" y2="401" stroke="#bbb" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>
+<text x="545" y="350" fill="#ccc" font-size="12" text-anchor="middle">볼크</text>
+<line x1="780" y1="500" x2="500" y2="448" stroke="#b07cff" stroke-width="2" stroke-dasharray="8 6" stroke-linecap="round"/>
+<line x1="780" y1="500" x2="855" y2="693" stroke="#b07cff" stroke-width="2" stroke-dasharray="8 6" stroke-linecap="round"/>
+<line x1="1175" y1="401" x2="924" y2="227" stroke="#b07cff" stroke-width="2" stroke-dasharray="8 6" stroke-linecap="round"/>
+<circle cx="780.0" cy="500.0" r="38" fill="#5a1020" stroke="#ffd36b" stroke-width="3"/><text x="780.0" y="506.0" fill="#ffe9b0" font-size="17" text-anchor="middle" font-weight="bold">영지 (성)</text>
+<circle cx="630" cy="500" r="22" fill="#1a1a1a" stroke="#4caf50" stroke-width="3"/>
+<text x="630" y="507" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="630" y="540" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">숲길</text>
+<circle cx="500" cy="552" r="22" fill="#1a1a1a" stroke="#4caf50" stroke-width="3"/>
+<text x="500" y="559" fill="#fff" font-size="19" text-anchor="middle">✦</text>
+<text x="500" y="592" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">약초 숲</text>
+<circle cx="500" cy="448" r="22" fill="#1a1a1a" stroke="#4caf50" stroke-width="3"/>
+<text x="500" y="455" fill="#fff" font-size="19" text-anchor="middle">♛</text>
+<text x="500" y="488" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">늑대 굴</text>
+<circle cx="385" cy="599" r="22" fill="#1a1a1a" stroke="#4caf50" stroke-width="3"/>
+<text x="385" y="606" fill="#fff" font-size="19" text-anchor="middle">✦</text>
+<text x="385" y="639" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">피의 샘</text>
+<rect x="363.3290992699185" y="378.814158435556" width="44" height="44" rx="6" fill="#1a1a1a" stroke="#ffd36b" stroke-width="3"/>
+<text x="385" y="408" fill="#fff" font-size="19" text-anchor="middle">⚑</text>
+<text x="385" y="441" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">버려진 망루</text>
+<circle cx="240" cy="500" r="22" fill="#1a1a1a" stroke="#4caf50" stroke-width="3"/>
+<text x="240" y="507" fill="#fff" font-size="19" text-anchor="middle">☠</text>
+<text x="240" y="540" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">늑대인간 숲</text>
+<circle cx="930" cy="500" r="22" fill="#1a1a1a" stroke="#e0a030" stroke-width="3"/>
+<text x="930" y="507" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="930" y="540" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">도적 야영지</text>
+<circle cx="1060" cy="448" r="22" fill="#1a1a1a" stroke="#e0a030" stroke-width="3"/>
+<text x="1060" y="455" fill="#fff" font-size="19" text-anchor="middle">👤</text>
+<text x="1060" y="488" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">갈림길</text>
+<circle cx="1060" cy="552" r="22" fill="#1a1a1a" stroke="#e0a030" stroke-width="3"/>
+<text x="1060" y="559" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="1060" y="592" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">들판 어귀</text>
+<circle cx="1175" cy="401" r="22" fill="#1a1a1a" stroke="#e0a030" stroke-width="3"/>
+<text x="1175" y="408" fill="#fff" font-size="19" text-anchor="middle">?</text>
+<text x="1175" y="441" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">부서진 풍차</text>
+<rect x="1171.6192562651274" y="528.3579715234098" width="44" height="44" rx="6" fill="#1a1a1a" stroke="#ffd36b" stroke-width="3"/>
+<text x="1194" y="557" fill="#fff" font-size="19" text-anchor="middle">⚑</text>
+<text x="1194" y="590" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">도적 초소</text>
+<circle cx="1320" cy="500" r="22" fill="#1a1a1a" stroke="#e0a030" stroke-width="3"/>
+<text x="1320" y="507" fill="#fff" font-size="19" text-anchor="middle">👤</text>
+<text x="1320" y="540" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">상단 큰길</text>
+<circle cx="780" cy="605" r="22" fill="#1a1a1a" stroke="#c05070" stroke-width="3"/>
+<text x="780" y="612" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="780" y="645" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">무너진 예배당</text>
+<circle cx="705" cy="693" r="22" fill="#1a1a1a" stroke="#c05070" stroke-width="3"/>
+<text x="705" y="700" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="705" y="733" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">묘지 야영지</text>
+<circle cx="855" cy="693" r="22" fill="#1a1a1a" stroke="#c05070" stroke-width="3"/>
+<text x="855" y="700" fill="#fff" font-size="19" text-anchor="middle">?</text>
+<text x="855" y="733" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">마을 유적</text>
+<circle cx="722" cy="787" r="22" fill="#1a1a1a" stroke="#c05070" stroke-width="3"/>
+<text x="722" y="794" fill="#fff" font-size="19" text-anchor="middle">☠</text>
+<text x="722" y="827" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">지하 묘소</text>
+<circle cx="924" cy="773" r="22" fill="#1a1a1a" stroke="#c05070" stroke-width="3"/>
+<text x="924" y="780" fill="#fff" font-size="19" text-anchor="middle">✦</text>
+<text x="924" y="813" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">달빛 제단</text>
+<circle cx="780" cy="395" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="780" y="402" fill="#fff" font-size="19" text-anchor="middle">✦</text>
+<text x="780" y="435" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">바위 고개</text>
+<circle cx="855" cy="307" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="855" y="314" fill="#fff" font-size="19" text-anchor="middle">⚔</text>
+<text x="855" y="347" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">광산 입구</text>
+<circle cx="705" cy="307" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="705" y="314" fill="#fff" font-size="19" text-anchor="middle">?</text>
+<text x="705" y="347" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">깊은 갱도</text>
+<rect x="901.6484601967809" y="205.4891399720866" width="44" height="44" rx="6" fill="#1a1a1a" stroke="#ffd36b" stroke-width="3"/>
+<text x="924" y="234" fill="#fff" font-size="19" text-anchor="middle">⚑</text>
+<text x="924" y="267" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">드워프 초병 막사</text>
+<circle cx="707" cy="214" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="707" y="221" fill="#fff" font-size="19" text-anchor="middle">?</text>
+<text x="707" y="254" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">국경 능선</text>
+<circle cx="982" cy="157" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="982" y="164" fill="#fff" font-size="19" text-anchor="middle">☠</text>
+<text x="982" y="197" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">보급 창고</text>
+<circle cx="1127" cy="217" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="1127" y="224" fill="#fff" font-size="19" text-anchor="middle">👤</text>
+<text x="1127" y="257" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">드워프 마을</text>
+<rect x="767.4242994761331" y="108.05635279213521" width="44" height="44" rx="6" fill="#1a1a1a" stroke="#ffd36b" stroke-width="3"/>
+<text x="789" y="137" fill="#fff" font-size="19" text-anchor="middle">⚑</text>
+<text x="789" y="170" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">드워프 국경 초소</text>
+<circle cx="595" cy="152" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="595" y="159" fill="#fff" font-size="19" text-anchor="middle">☠</text>
+<text x="595" y="192" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">드워프 공방</text>
+<circle cx="448" cy="208" r="22" fill="#1a1a1a" stroke="#8fa8c8" stroke-width="3"/>
+<text x="448" y="215" fill="#fff" font-size="19" text-anchor="middle">♛</text>
+<text x="448" y="248" fill="#eee" font-size="13" text-anchor="middle" stroke="#14121c" stroke-width="4" paint-order="stroke">사령관 요새</text>
+<text x="30" y="130" fill="#4caf50" font-size="18" font-weight="bold" text-anchor="start">서 · 검은 숲 (짐승 · 가죽 · 고기)</text>
+<text x="1530" y="130" fill="#e0a030" font-size="18" font-weight="bold" text-anchor="end">동 · 들판 · 도적 (금화 · 상단)</text>
+<text x="780" y="32" fill="#8fa8c8" font-size="18" font-weight="bold" text-anchor="middle">북 · 광산 · 드워프 국경 (철 · 강철 · 분노)</text>
+<text x="780" y="932" fill="#c05070" font-size="18" font-weight="bold" text-anchor="middle">남 · 교회 · 죽은 자의 땅 (피 많음 · 의심 +)</text>
+<text x="20" y="966" fill="#aaa" font-size="13">⚔ 사냥  ☠ 강적  👤 사람  ✦ 쉼터  ? 수수께끼  ♛ 보름 보스  ⚑ 초소(장악하면 출전 위치)</text>
+<text x="20" y="986" fill="#aaa" font-size="13">굵은 선 = 가지(나무 줄기)   회색 점선 = 곁길(이웃 가지 잇기)   보라 점선 = 박쥐 지름길   주황 점선 = 오늘 밤 돌아올 수 있는 범위</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTplNzI4NjQ2Ni1mY2E2LTRjZWItYjVhYi0yOTQwYzQ0NTY4ZGEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaJLq/ARRKJlvD/x6dVUGYdAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo4N2ZlNzA3ZS1hODYxLTRkY2MtYjUxZC0xMDM4Zjk1MDViMzVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoUYoMQjokWSfdYv0EnXih7gAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggn1Etqbor7KPyE0C8eKx5VvN3jov8lAffEN1GWPmkXU2kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaEPK+NcnF30R/AjHHOjvMpUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIE6WRuqwPgvMY0iJklDAc6FQLsH/nxPqXf3dGfqo8zMtZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTyuZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmU3Mjg2NDY2LWZjYTYtNGNlYi1iNWFiLTI5NDBjNDQ1NjhkYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjg2YWQ5YTU5LWQwYjYtNDE3Ni05N2E4LTY4NjE5OTc0ZWJlYnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCfUS2puivso/ITQLx4rHlW83eOi/yUB98Q3UZY+aRdTaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggCIdM74+MbDLo/Vjp7qVXnx17VMJoqoYITB21SN7K3ZyiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggvoSLdojWxvOXOqNMa+AEjvLdJXPHBK7c73ELzrvyz/Z0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQPjNycSkFCauFSk+rYZrRQOHaw/YoWQscoMsNEe8GoaQizfJUkKTbkCKZ9FXwYbyOhOKfUlwerJu3nBC7Pa0cCw=</c2pa:manifest></metadata></svg>

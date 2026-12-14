@@ -28,7 +28,7 @@ bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 변신 +1번,
 quiet_hand,조용한 손,night,uncommon,shadow,,40,,드워프의 분노 오름 −40%,C-053 분노 전엔 효과 없음
 night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
 accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,
-shadow_lord,그림자 군주,night,unique,shadow,,60,,밤 +1시간. 안개 핀이 처음부터 보임,
+shadow_lord,그림자 군주,night,unique,shadow,,60,,밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임),
 iron_curfew,철의 통금,day,common,dominion,,10,50,공포 +10. 떠나는 영지민 −50%,
 bonfire_festival,광장 축제,day,common,dominion,,3,,광장 축제 기분 +3 더,
 cold_gaze,차가운 눈빛,night,common,dominion,,5,,전투 시작 때 영주를 노리는 적 1명 약화 5초,

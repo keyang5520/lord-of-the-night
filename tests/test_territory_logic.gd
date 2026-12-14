@@ -1051,7 +1051,7 @@ func _test_edict_effects() -> void:
 	run.edicts.assign(["bat_swarm", "shadow_lord", "late_return", "blood_hound"])
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.bat_left == base_night.bat_left + 1, "박쥐 떼: 박쥐 변신 +1")
-	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.pins.values().all(func(p: Dictionary) -> bool: return not p.fog), "그림자 군주: 밤 +1시간 · 안개 없음")
+	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == night.site_open(String(s.id))), "그림자 군주: 밤 +1시간 · 안개 없음")
 	_check(night.sun_grace == 30 and night.scent_free, "새벽 지각생 30분 · 피 냄새 비용 0")
 	run.edicts.assign(["outside_dawn", "bat_swarm", "sebas_wit", "night_atlas"])
 	night = run.make_night_map()
@@ -3622,8 +3622,8 @@ func _test_c050() -> void:
 	# 나그네 피는 단계별 (15 / 25 / 40)
 	var night := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 9)
 	night.stage = 2
-	night.pins = {"path_a": {"kind": "traveler", "site": "path_a", "fog": false, "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
-	night.move_to("path_a")
+	night.pins = {"forest_path": {"kind": "traveler", "site": "forest_path", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
+	night.move_to("forest_path")
 	night.act("choice:0")
 	_check(int(night.loot.get("blood", 0)) == 25, "2단계 나그네 피 +25")
 

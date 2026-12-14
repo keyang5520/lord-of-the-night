@@ -31,7 +31,7 @@ extends Resource
 @export var tutorial_night: int = 1
 ## 약한 적 즉시 처치 (걷는 필드, 꺼 둠): 적 레벨이 파티 평균보다 N 이상 낮으면
 @export var instant_kill_level_gap: int = 5
-## 위험도 해골 (C-051 10장): 적 전투력 ÷ 파티 전투력이 이 값 이하면 해골 0 (쓸어버리기) · 1 · 2, 그 위 3. 임시 (C-004)
+## 위험도 해골 (C-051 10장): 적 전투력 ÷ 파티 전투력이 이 값 이하면 해골 0 (아주 쉬움) · 1 · 2, 그 위 3. 임시 (C-004)
 @export var danger_ratios: PackedFloat32Array = PackedFloat32Array([0.3, 0.6, 1.0])
 
 @export_group("영주 능력 (field-play.md 5장)")
@@ -58,10 +58,11 @@ extends Resource
 @export var new_moon_cut_minutes: int = 120
 ## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 그믐 03:00 출발 같은 때)
 @export var min_night_minutes: int = 60
-## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 쓸어버리기 · 피 냄새 (전투는 minutes_battle, 박쥐 탑은 tower_minutes)
+## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 피 냄새 (전투는 minutes_battle)
 @export var gather_minutes: int = 20
-@export var sweep_minutes: int = 10
 @export var scent_map_minutes: int = 10
+## 피 냄새가 드러내는 거리 (지금 자리에서 길 n칸 안, C-085)
+@export var scent_steps: int = 2
 ## 보통 밤 핀 수 (최소~최대) · 보름 (보스 말고) · 그믐
 @export var pins_min: int = 4
 @export var pins_max: int = 5
@@ -74,9 +75,6 @@ extends Resource
 ## 가짜 뱀파이어 사냥 (C-057): 시체를 꾸미는 데 쓰는 밤 시간 (분)
 @export var fake_hunt_minutes: int = 60
 @export var traveler_chance: float = 0.5
-## 안개 핀 수 (최소~최대)
-@export var fog_min: int = 1
-@export var fog_max: int = 2
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
 ## 영주 지도 능력 횟수 (밤마다): 박쥐 변신 · 어둠 걸음 · 피 냄새. HP 비용은 dark_walk_hp_pct
