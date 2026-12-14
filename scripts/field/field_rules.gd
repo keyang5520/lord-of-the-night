@@ -158,6 +158,24 @@ extends Resource
 ## 교회 야영지와 싸우면 다음 날 의심 +N
 @export var church_suspicion: int = 3
 
+@export_group("방향 규칙 (C-097)")
+## 안개: 가 본 자리에서 몇 칸까지 보이나 (서 · 짙은 숲만 west_sight_steps)
+@export var sight_steps: int = 2
+@export var west_sight_steps: int = 1
+## 서 · 늑대 무리 (움직이는 핀): 이 날부터 (튜토리얼 밤엔 없음). 영주가 서쪽에서 움직일 때마다 한 칸씩 다가옴
+@export var wolfpack_from_day: int = 4
+## 동 · 눈에 띔: 큰길 칸에서 싸우면 전투마다 내일 의심 +N · 금화 ×배율
+@export var road_suspicion: int = 1
+@export var road_gold_mult: float = 1.5
+## 남 · 아래로: 지하 묘소 한 층 내려갈수록 피 ×배율 (1층 ×1 · 2층 ×1.5 · 3층 ×2.25). 적 레벨은 자리 값 (7 · 8 · 9)
+@export var depth_blood_mult: float = 1.5
+## 북 · 경보: 드워프 칸 전투마다 +1, 이 값이 되면 그 밤 남은 북쪽 핀 적 +alarm_level_up · 드워프 순찰대 핀
+@export var alarm_max: int = 3
+@export var alarm_level_up: int = 1
+@export var alarm_patrol: String = "dwarf_shield|dwarf_shield|dwarf_gunner"
+## 갱도 칸 (ore) 채집: 철광석 × 배율
+@export var ore_gather_mult: int = 2
+
 @export_group("이동")
 ## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
 ## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로

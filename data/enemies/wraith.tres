@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_fvq15"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_stkcg"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_tf0j3"]
+[ext_resource type="Resource" path="res://data/skills/wraith_wail.tres" id="4_c8chv"]
+
+[resource]
+script = ExtResource("3_tf0j3")
+id = "wraith"
+display_name = "망령"
+max_hp = 120
+attack = 20
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_fvq15")
+skills = Array[ExtResource("2_stkcg")]([ExtResource("4_c8chv")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+ai = 4
+faction = "undead"
+region = "frontier"
+reward_blood = 5
+reward_gold = 2
+reward_exp = 15
+reward_items = PackedStringArray()

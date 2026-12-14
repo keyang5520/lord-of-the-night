@@ -28,6 +28,7 @@ func _init() -> void:
 	_run("중단 저장: to_dict → from_dict", _test_suspend)
 	_run("C-064: 쉰 밤 뒤 튜토리얼 밤 밀림", _test_tutorial_slide)
 	_run("글 이벤트 데이터 (CSV → tres)", _test_event_data)
+	_run("C-097: 방향마다 다른 얼굴 (모양 · 이동 시간 · 짙은 숲 · 눈에 띔 · 아래로 · 경보)", _test_faces)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -62,12 +63,12 @@ func _test_map() -> void:
 		rings[int(s.ring)] += 1
 		if String(s.branch) != "":
 			branches[s.branch] = int(branches.get(s.branch, 0)) + 1
-	_check(map.sites.size() == 28 and rings == [1, 4, 8, 8, 7], "자리 27 + 성 (고리 1 · 2 · 3 · 4 = 4 · 8 · 8 · 7) (%s)" % [rings])
-	_check(branches == {"west": 6, "east": 6, "south": 5, "north": 10}, "가지 4개: 서 6 · 동 6 · 남 5 · 북 10 (%s)" % branches)
+	_check(map.sites.size() == 51 and rings == [1, 9, 14, 16, 11], "자리 50 + 성 (고리 1 · 2 · 3 · 4 = 9 · 14 · 16 · 11) (%s)" % [rings])
+	_check(branches == {"west": 15, "east": 12, "south": 10, "north": 13}, "가지 4개 (C-097): 서 15 · 동 12 · 남 10 · 북 8 + 4고리 5 (%s)" % branches)
 	var castle: Dictionary = map.site_by_role("castle")
 	_check(castle.id == "castle" and castle.pos == Vector2(0.5, 0.5), "성은 가운데")
 	var fp: Vector2 = map.site("forest_path").pos
-	var bc: Vector2 = map.site("bandit_camp").pos
+	var bc: Vector2 = map.site("signpost").pos
 	var ch: Vector2 = map.site("chapel").pos
 	var rp: Vector2 = map.site("rock_pass").pos
 	_check(fp.x < 0.5 and bc.x > 0.5 and ch.y > 0.5 and rp.y < 0.5, "서 · 동 · 남 · 북 방향 (화면: 왼 · 오른 · 아래 · 위)")
@@ -102,22 +103,22 @@ func _test_route() -> void:
 	var night: NightMapLogic = _night(6)
 	night.flags["seen:forest_path"] = true
 	_check(night.site_visible("herb_grove") and not night.can_move("herb_grove") and night.move_block_reason("herb_grove").begins_with("한 칸씩"), "이웃이 아닌 자리는 보여도 못 감 (%s)" % night.move_block_reason("herb_grove"))
-	_check(night.movable_neighbors().size() == 4 and night.can_move("rock_pass"), "성 이웃 4곳 (6일: 숲길 · 도적 야영지 · 예배당 · 바위 고개)")
+	_check(night.movable_neighbors().size() == 4 and night.can_move("rock_pass"), "성 이웃 4곳 (6일: 숲길 · 이정표 · 예배당 · 바위 고개)")
 	_check(not night.can_move("wolf_den") and night.move_block_reason("wolf_den").begins_with("박쥐"), "성 ↔ 늑대 굴은 박쥐 변신으로만")
 	night.bat_next = true
 	_check(night.can_move("wolf_den") and night.step_minutes("wolf_den") == 45, "박쥐: 성 → 늑대 굴 1시간 30분 → 45분")
 	night.bat_next = false
-	_check(night.route("castle", "wolf_den").minutes == 90, "가장 빠른 길 (귀환 · 범위용): 성 → 숲길 → 늑대 굴 1시간 30분")
+	_check(night.route("castle", "wolf_den").minutes == 60, "가장 빠른 길 (귀환 · 범위용): 성 → 숲길 → 늑대 굴 1시간 (서는 30분씩)")
 	var day10: NightMapLogic = _night(10)
 	var volk: NightMapLogic = _night(10, ["lord", "blacksmith"])
-	_check(day10.route("rock_pass", "bat_tower").minutes == 180 and volk.route("rock_pass", "bat_tower").minutes == 120, "볼크 곁길: 깊은 갱도 ↔ 버려진 망루 (3시간 → 2시간)")
+	_check(day10.route("deep_mine", "bat_tower").minutes == 360 and volk.route("deep_mine", "bat_tower").minutes == 60, "볼크 곁길: 깊은 갱도 ↔ 버려진 망루 (6시간 → 1시간)")
 	volk.site = "wolf_den"
 	day10.site = "wolf_den"
 	day10.flags["seen:wolf_den"] = true
 	volk.flags["seen:wolf_den"] = true
 	_check(not day10.can_move("graveyard") and day10.move_block_reason("graveyard").contains("볼크") and volk.can_move("graveyard"), "바위로 막힌 곁길: 볼크가 있어야 (늑대 굴 ↔ 묘지 야영지)")
 	var early: NightMapLogic = _night(1)
-	_check(not early.can_move("bandit_camp") and early.movable_neighbors() == ["forest_path"], "1일엔 숲길만 (도적 야영지 2일 · 예배당 3일 · 바위 고개 4일)")
+	_check(not early.can_move("signpost") and early.movable_neighbors() == ["forest_path"], "1일엔 숲길만 (이정표 2일 · 예배당 3일 · 바위 고개 4일)")
 	_check(not early.can_move("castle"), "성에 있으면 성으로는 이동 없음")
 
 
@@ -137,11 +138,11 @@ func _test_tutorial_day3() -> void:
 	night.move_to("herb_grove")
 	_check(requests.size() == 2 and requests[1].enemies == ["wolf", "wolf"], "약초 숲 도착 → 바로 늑대 2 전투")
 	night.resolve_battle(BattleLogic.Result.VICTORY, 10)
-	_check(night.pin_at("herb_grove").is_empty() and night.minutes == 160, "장기전 「동이 터온다」 +10분도 밤 시간에 (60 + 이동 60 + 전투 30 + 10)")
+	_check(night.pin_at("herb_grove").is_empty() and night.minutes == 130, "장기전 「동이 터온다」 +10분도 밤 시간에 (60 + 이동 30 + 전투 30 + 10)")
 	_check(night.wins == 2 and NightMapLogic.from_dict(night.to_dict(), night.rules).wins == 2, "이긴 전투 수 2, 중단 저장에도")
-	_check(night.home_minutes() == 90 and night.clock_text(night.minutes + night.home_minutes()) == "02:10", "성까지 1시간 30분 → 02:10 도착")
+	_check(night.home_minutes() == 60 and night.clock_text(night.minutes + night.home_minutes()) == "01:10", "성까지 1시간 → 01:10 도착")
 	night.go_home()
-	_check(night.returned and night.site == "castle" and not night.is_dawn() and night.minutes == 250, "[귀환] 한 번에 성 (가장 빠른 길), 밤 끝")
+	_check(night.returned and night.site == "castle" and not night.is_dawn() and night.minutes == 190, "[귀환] 한 번에 성 (가장 빠른 길), 밤 끝")
 
 
 func _test_tutorial_day4() -> void:
@@ -152,8 +153,9 @@ func _test_tutorial_day4() -> void:
 	var joined: Array[String] = []
 	night.recruited.connect(func(id: String) -> void: joined.append(id))
 	night.battle_requested.connect(func(_r: Dictionary) -> void: pass)
+	night.move_to("signpost")
 	night.move_to("bandit_camp")
-	_check(night.minutes == 30 and night.is_waiting_battle(), "도적 야영지 30분, 도착하면 바로 전투")
+	_check(night.minutes == 90 and night.is_waiting_battle(), "이정표 (큰길 30분) → 도적 야영지 (갈래 1시간), 도착하면 바로 전투")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(joined == ["hunter"] and night.party_ids.has("hunter"), "첫 전투를 이기면 리라 구출 (그 밤 파티에)")
 	var options: Array[Dictionary] = night.pin_options()
@@ -162,6 +164,7 @@ func _test_tutorial_day4() -> void:
 	night.act("fight")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.pin_at("bandit_camp").is_empty() and night.loot.get("gold", 0) == night.rules.bandit_vault_gold, "더 털기를 이기면 금고 금화, 핀 끝")
+	night.move_to("signpost")
 	night.move_to("castle")
 	_check(not night.returned and night.site == "castle", "성은 그냥 지나가는 자리 (밤은 [귀환]으로만 끝남)")
 	night.move_to("forest_path")
@@ -185,7 +188,7 @@ func _test_tutorial_day5() -> void:
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.move_to("chapel")
-	_check(night.minutes == 30 and requests.size() == 1, "예배당 30분 → 바로 전투")
+	_check(night.minutes == 60 and requests.size() == 1, "예배당 (순례길 1시간) → 바로 전투")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.party_ids.has("tax_officer"), "첫 전투 뒤 핀치 합류")
 	night.act("fight")
@@ -348,12 +351,12 @@ func _test_dawn_reach() -> void:
 	var night: NightMapLogic = _night(6, ["lord", "blacksmith"])
 	night.move_to("forest_path")
 	night.move_to("wolf_den")
-	_check(night.home_minutes() == 90, "늑대 굴에서 성까지 1시간 30분")
+	_check(night.home_minutes() == 60, "늑대 굴에서 성까지 1시간")
 	night.minutes = night.night_length - 20
-	_check(night.home_late() and night.is_warning(), "05:40에 성까지 1시간 30분 → 빨강 (06:00 넘김)")
+	_check(night.home_late() and night.is_warning(), "05:40에 성까지 1시간 → 빨강 (06:00 넘김)")
 	_check(night.site_visible("graveyard") and not night.can_move("graveyard") and night.move_block_reason("graveyard").begins_with("🌅"), "해 뜨기 전 돌아올 수 없는 이웃은 🌅 너무 멂 (%s)" % night.move_block_reason("graveyard"))
 	night.go_home()
-	_check(night.returned and night.is_dawn() and night.sun_hits == 8, "07:10 도착: 햇빛 8번 (06:00부터 10분마다) · 새벽 손실 (%d)" % night.sun_hits)
+	_check(night.returned and night.is_dawn() and night.sun_hits == 5, "06:40 도착: 햇빛 5번 (06:00부터 10분마다) · 새벽 손실 (%d)" % night.sun_hits)
 	var walk: NightMapLogic = _night(6)
 	walk.move_to("forest_path")
 	walk.minutes = walk.night_length - 5
@@ -443,7 +446,7 @@ func _test_frontier_pins() -> void:
 	_check(owned.specials.is_empty(), "이미 있는 종류의 장인은 안 나옴")
 	# 현상수배 (C-085: 자리마다)
 	var wanted: NightMapLogic = _night(9)
-	_check(String(wanted._next_wanted().get("id", "")) == "bone_abbot" and wanted._pick_site("wanted", true) == "crypt", "현상수배: 9일엔 지하 묘소의 뼈 수도원장")
+	_check(String(wanted._next_wanted().get("id", "")) == "bone_abbot" and wanted._pick_site("wanted", true) == "crypt_3", "현상수배: 9일엔 지하 묘소 3층의 뼈 수도원장 (C-097)")
 	wanted.flags["wanted:bone_abbot"] = true
 	wanted.day = 16
 	_check(String(wanted._next_wanted().get("id", "")) == "black_powder" and wanted._pick_site("wanted", true) == "trade_road", "잡으면 다음: 상단 큰길의 검은 화약 (16일)")
@@ -570,3 +573,119 @@ func _test_tutorial_slide() -> void:
 	_check(run.current_day() == 3 and run.tutorial_step() == 2 and run.recruit_points().get("bandit_camp", "") == "hunter", "3일 밤 = 튜토리얼 밤 2 (도적 야영지 리라)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.rested_days == [1] and copy.tutorial_step() == 2, "저장: 쉰 밤")
+
+
+## C-097: 서 미로 30분 · 짙은 숲 시야 1 · 늑대 무리가 다가옴 / 동 큰길 30분 · 의심 +1 · 금화 ×1.5 /
+## 남 순례길 1시간 · 지하 1 → 2 → 3층 (적 +1 · 피 ×1.5) / 북 산길 1시간 30분 · 경보 3 → 남은 북쪽 +1 · 순찰대 · 갱도 철광석 ×2
+func _test_faces() -> void:
+	var map: NightMapData = load(MAP)
+	var minutes_by: Dictionary = {}
+	for road in map.roads:
+		if bool(road.get("bat", false)) or bool(road.get("side", false)):
+			continue
+		var branch: String = String(map.site(road.b).branch) if String(road.a) == "castle" else String(map.site(road.a).branch)
+		var both: bool = String(road.a) == "castle" or String(map.site(road.a).branch) == String(map.site(road.b).branch)
+		if both:
+			var list: Array = minutes_by.get(branch, [])
+			list.append(int(road.minutes))
+			minutes_by[branch] = list
+	_check((minutes_by.west as Array).all(func(m: int) -> bool: return m == 30), "서: 길은 모두 30분 (미로)")
+	_check(map.roads.filter(func(r: Dictionary) -> bool: return not bool(r.get("bat", false)) and (r.a in ["forest_path", "herb_grove", "wolf_den"] or r.b in ["forest_path", "herb_grove", "wolf_den"]) and String(map.site(r.a).branch) == "west" and String(map.site(r.b).branch) == "west").size() >= 8, "서: 갈림 · 되돌아오는 고리가 많음")
+	_check(bool(map.site("signpost").get("road", false)) and bool(map.site("checkpoint").get("road", false)) and not map.site("bandit_camp").has("road") and int(map.site("crypt_3").depth) == 3 and bool(map.site("scout_ridge").get("dwarf", false)) and bool(map.site("deep_mine").get("ore", false)), "꼬리표: 큰길 · 지하 층 · 드워프 칸 · 갱도")
+	var probe: NightMapLogic = _night(9)
+	_check(probe.route("castle", "checkpoint").minutes == 90 and probe.route("castle", "bandit_camp").minutes == 90, "동: 큰길 30분씩 (성 → 검문소 1시간 30분) · 갈래 1시간")
+	_check(probe.route("castle", "graveyard").minutes == 120 and probe.route("graveyard", "crypt_3").path == ["graveyard", "crypt", "crypt_2", "crypt_3"] and probe.route("graveyard", "crypt_3").minutes == 90, "남: 순례길 1시간 · 지하는 1 → 2 → 3층 차례로 30분씩")
+	_check(probe.route("castle", "mine_gate").minutes == 180 and int(map.site("crypt").enemy_level) + 2 == int(map.site("crypt_3").enemy_level), "북: 산길 1시간 30분씩 · 지하 3층은 1층보다 적 +2레벨")
+	# 짙은 숲 시야
+	var fog: NightMapLogic = _night(9)
+	_check(fog.site_visible("forest_path") and not fog.site_visible("herb_grove") and fog.site_visible("crossroads") and fog.site_visible("graveyard") and not fog.site_visible("checkpoint"), "안개: 서는 바로 옆 칸만, 다른 방향은 2칸 (갈림길 · 묘지 야영지 보임, 검문소는 3칸)")
+	# 늑대 무리가 다가옴
+	var wolves: NightMapLogic = _night(6)
+	wolves.place_pins()
+	var packs: Array = wolves.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "wolfpack" and bool(p.get("moving", false)))
+	_check(packs.size() == 1 and wolves.site_branch(String(packs[0].site)) == "west", "4일부터 서쪽에 움직이는 늑대 무리 하나")
+	var tut: NightMapLogic = _night(1, ["lord"], "", 22 * 60)
+	tut.place_pins()
+	_check(not tut.pins.values().any(func(p: Dictionary) -> bool: return p.kind == "wolfpack"), "튜토리얼 밤 (1~3일)엔 늑대 무리 없음")
+	var hunt: NightMapLogic = _night(9)
+	var no_events: Array[NightEventData] = []
+	var pack: Dictionary = hunt._make_pin("wolfpack", "bat_cave", no_events)
+	pack.moving = true
+	hunt.pins = {"bat_cave": pack}
+	var requests: Array[Dictionary] = []
+	hunt.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
+	hunt.move_to("forest_path")
+	_check(hunt.pins.has("herb_grove") and hunt.pins.herb_grove.kind == "wolfpack" and requests.is_empty(), "영주가 서쪽에서 움직이면 늑대 무리가 한 칸 다가옴 (박쥐 동굴 → 약초 숲)")
+	hunt.move_to("thicket")
+	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST and hunt.pins.has("thicket") and hunt.pins.thicket.kind == "wolfpack", "영주 자리로 들어오면 덮침 (적 선제)")
+	hunt.resolve_battle(BattleLogic.Result.VICTORY)
+	var calm: NightMapLogic = _night(6)
+	var pack2: Dictionary = calm._make_pin("wolfpack", "herb_grove", no_events)
+	pack2.moving = true
+	calm.pins = {"herb_grove": pack2}
+	calm.move_to("signpost")
+	_check(calm.pins.has("herb_grove"), "영주가 서쪽이 아니면 늑대 무리는 그 자리")
+	# 동 · 눈에 띔
+	var road: NightMapLogic = _night(6)
+	road.pins = {"signpost": {"kind": "patrol", "site": "signpost", "battles": ["road_patrol|road_patrol"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false},
+		"bandit_camp": {"kind": "beast", "site": "bandit_camp", "battles": ["bandit"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}
+	var asks: Array[Dictionary] = []
+	road.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	road.move_to("signpost")
+	_check(asks.size() == 1 and is_equal_approx(float(asks[0].gold_mult), 1.5) and is_equal_approx(float(asks[0].blood_mult), 1.0), "큰길 전투: 금화 ×1.5")
+	road.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(road.suspicion == 1, "큰길에서 싸우면 내일 의심 +1")
+	road.move_to("bandit_camp")
+	road.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(is_equal_approx(float(asks[1].gold_mult), 1.0) and road.suspicion == 1, "갈래 칸 (도적 야영지)은 의심 없음 · 금화 그대로")
+	# 남 · 아래로
+	var deep: NightMapLogic = _night(9)
+	deep.site = "crypt_2"
+	deep.flags["seen:crypt_2"] = true
+	deep.pins = {"crypt_3": {"kind": "ruin", "site": "crypt_3", "battles": ["ghoul"], "level": 9, "enemy_first": [], "index": 0, "event": "", "done": false}}
+	var down: Array[Dictionary] = []
+	deep.battle_requested.connect(func(r: Dictionary) -> void: down.append(r))
+	_check(not deep.can_move("graveyard") and deep.can_move("crypt_3") and deep.step_minutes("crypt_3") == 30, "지하는 한 층씩 (2층에서 묘지로 바로 못 감)")
+	deep.move_to("crypt_3")
+	_check(down.size() == 1 and is_equal_approx(float(down[0].blood_mult), 2.25) and int(down[0].enemy_level) == 9, "지하 3층: 피 ×2.25 · 적 Lv9")
+	# 전투 보상 배율 (EncounterData → BattleLogic)
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var enc: EncounterData = run.make_field_encounter(["bandit", "bandit"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var plain: BattleLogic = BattleLogic.from_encounter(enc, run)
+	enc.gold_mult = 1.5
+	enc.blood_mult = 2.25
+	var rich: BattleLogic = BattleLogic.from_encounter(enc, run)
+	for logic: BattleLogic in [plain, rich]:
+		for unit in logic.units:
+			if unit.team == BattleUnit.Team.ENEMY:
+				unit.hp = 0
+	_check(rich.get_reward_gold() == roundi(plain.get_reward_gold() * 1.5) and rich.get_reward_blood() == roundi(plain.get_reward_blood() * 2.25) and plain.get_reward_gold() > 0, "보상 배율: 금화 %d → %d · 피 %d → %d" % [plain.get_reward_gold(), rich.get_reward_gold(), plain.get_reward_blood(), rich.get_reward_blood()])
+	# 북 · 경보
+	var bell: NightMapLogic = _night(18)
+	bell.night_length = 99999
+	bell.site = "dwarf_barracks"
+	bell.flags["seen:dwarf_barracks"] = true
+	bell.pins = {"dwarf_depot": bell._make_pin("depot", "dwarf_depot", no_events), "dwarf_workshop": bell._make_pin("workshop", "dwarf_workshop", no_events),
+		"quarry_cliff": bell._make_pin("beast", "quarry_cliff", no_events), "dwarf_barracks": bell._make_pin("outpost", "dwarf_barracks", no_events)}
+	var workshop_level: int = int(bell.pins.dwarf_workshop.level)
+	bell.battle_requested.connect(func(_r: Dictionary) -> void: pass)
+	bell.move_to("dwarf_depot")
+	_check(bell.alarm == 1, "드워프 칸에서 싸우면 경보 +1")
+	bell.resolve_battle(BattleLogic.Result.VICTORY)
+	bell.act("fight")
+	bell.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(bell.alarm == 2 and int(bell.pins.dwarf_workshop.level) == workshop_level, "더 털기도 한 번 (경보 2) · 아직 레벨 그대로")
+	bell.move_to("dwarf_barracks")
+	bell.resolve_battle(BattleLogic.Result.VICTORY)
+	var patrols: Array = bell.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "patrol" and p.has("title"))
+	_check(bell.alarm == 3 and int(bell.pins.dwarf_workshop.level) == workshop_level + 1 and patrols.size() == 1 and int(patrols[0].level) == bell.site_level(String(patrols[0].site)) + 1, "경보 3: 남은 북쪽 핀 적 +1레벨 · 드워프 순찰대 핀 (%s)" % (patrols[0].site if not patrols.is_empty() else "없음"))
+	_check(bell.pin_tooltip("dwarf_workshop").contains("경보") and NightMapLogic.from_dict(bell.to_dict(), bell.rules).alarm == 3, "살펴보기에 경보 · 중단 저장에도")
+	var ore: NightMapLogic = _night(6)
+	ore.site = "quarry_cliff"
+	ore.flags["seen:quarry_cliff"] = true
+	ore.pins = {"quarry_cliff": ore._make_pin("gather", "quarry_cliff", no_events)}
+	ore.act("gather:steel")
+	_check(int(ore.loot.get("steel", 0)) == 8 and ore.alarm == 0, "갱도 채집: 철광석 4 × 2 · 경보 없음")
+	for b: String in ["west", "east", "south", "north"]:
+		_check(String(NightMapData.BRANCH_RULES.get(b, "")) != "", "%s 규칙 한 줄: %s" % [NightMapData.BRANCHES[b], NightMapData.BRANCH_RULES.get(b, "")])

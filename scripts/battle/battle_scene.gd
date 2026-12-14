@@ -781,7 +781,7 @@ func _build_ui() -> void:
 	else:
 		var scenery := BattleBackdrop.new()  # 지역 배경 (밤, C-094)
 		scenery.name = "BattleBackdrop"
-		scenery.kind = BattleBackdrop.kind_for(_zone_id())
+		scenery.kind = BattleBackdrop.kind_for(_zone_id(), GameState.night_map.site_branch(GameState.night_map.site) if GameState.night_map != null else "")
 		scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(scenery)
 

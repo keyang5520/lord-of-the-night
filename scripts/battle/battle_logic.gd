@@ -50,6 +50,9 @@ var silver_guard_pct: int = 0
 
 ## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
 var enemy_level: int = 1
+## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
+var gold_mult: float = 1.0
+var blood_mult: float = 1.0
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0
 ## 영주 각성 3번째 (C-050): 갈증 구간 +N (50% → 60% · 30% → 40%)
@@ -114,6 +117,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.bonuses = encounter.bonuses
 	logic.edicts = encounter.edicts
 	logic.enemy_level = encounter.enemy_level
+	logic.gold_mult = encounter.gold_mult
+	logic.blood_mult = encounter.blood_mult
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
 		logic.blood_stage = run.territory.stage
@@ -656,6 +661,8 @@ func get_reward_blood() -> int:
 	var total: int = 0
 	for unit in get_looted_enemies():
 		total += blood_of(unit.data)
+	if blood_mult != 1.0:  # 남 지하 층 (C-097)
+		total = roundi(total * blood_mult)
 	return total
 
 
@@ -683,6 +690,8 @@ func get_reward_gold() -> int:
 		total += unit.data.reward_gold
 	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "loot_gold_10")):  # 도적의 장갑 (C-056)
 		total = roundi(total * 1.1)
+	if gold_mult != 1.0:  # 동 큰길 (C-097)
+		total = roundi(total * gold_mult)
 	return total
 
 

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_m6usc"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_3o5ed"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_7et4y"]
+[ext_resource type="Resource" path="res://data/skills/spider_web.tres" id="4_j3rxk"]
+
+[resource]
+script = ExtResource("3_7et4y")
+id = "spider"
+display_name = "거미"
+max_hp = 100
+attack = 14
+defense = 1
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_m6usc")
+skills = Array[ExtResource("2_3o5ed")]([ExtResource("4_j3rxk")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+ai = 1
+faction = "beast"
+region = "frontier"
+reward_blood = 3
+reward_exp = 9
+reward_items = PackedStringArray()

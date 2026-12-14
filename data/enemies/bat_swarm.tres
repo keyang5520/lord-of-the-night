@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_si5eo"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_nc4s2"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_73pbs"]
+[ext_resource type="Resource" path="res://data/skills/bat_bite.tres" id="4_6d372"]
+
+[resource]
+script = ExtResource("3_73pbs")
+id = "bat_swarm"
+display_name = "박쥐 떼"
+max_hp = 80
+attack = 12
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_si5eo")
+skills = Array[ExtResource("2_nc4s2")]([ExtResource("4_6d372")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+faction = "beast"
+region = "frontier"
+reward_blood = 4
+reward_exp = 8
+reward_items = PackedStringArray()

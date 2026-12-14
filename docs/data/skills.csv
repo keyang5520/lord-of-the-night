@@ -55,3 +55,8 @@ butcher_chop,정육 내려치기,assassin,uncommon,active,,,,enemy_one,front,mel
 final_cut,마지막 칼질,assassin,rare,active,,,,enemy_one,front,melee,3,none,0,20,,,2.2,physical,pierce,50,,,,,,,"적 1명 배율 2.2 · 방어 50% 무시 (C-056 마르타 ① 처형자, 임시)"
 back_stab,등 뒤 찌르기,assassin,uncommon,active,,,,enemy_one,front,ranged,1,none,0,12,,,1.0,physical,bleed,,50,15,,,,,"뒷줄 적도 · 배율 1.0 · 출혈 50% (C-056 마르타 ② 뒷줄 사냥꾼, 임시)"
 kitchen_raid,부엌 습격,assassin,rare,active,,,,enemy_all,front,ranged,2,none,0,18,,,0.6,physical,,,,,,,,,"적 전체 배율 0.6 (C-056 마르타 ② 뒷줄 사냥꾼, 임시)"
+spider_web,거미줄,enemy,,active,,,,enemy_one,any,ranged,1,none,0,0,,,0.6,physical,weaken,,60,8,,,,,거미. 맞은 대상 약화 (C-097 임시)
+bat_bite,피 빠는 이빨,enemy,,active,,,,enemy_one,any,ranged,1,none,0,0,,,0.7,physical,drain,50,,,,,,,박쥐 떼. 준 피해 50% 흡혈 (C-097 임시)
+ghoul_claw,썩은 손톱,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.0,physical,bleed,,40,,,,,,구울. 출혈 40% (C-097 임시)
+wraith_wail,망령의 울음,enemy,,active,,,,enemy_one,back,ranged,2,none,0,0,,,1.4,dark,weaken,,50,8,,,,,망령. 예고 · 약화 50% (C-097 임시)
+patrol_spear,창 찌르기,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.2,physical,,,,,,,,,순찰병 (C-097 임시)

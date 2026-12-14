@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_dpojw"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_85r52"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_0y4og"]
+[ext_resource type="Resource" path="res://data/skills/patrol_spear.tres" id="4_18t3f"]
+
+[resource]
+script = ExtResource("3_0y4og")
+id = "road_patrol"
+display_name = "순찰병"
+max_hp = 150
+attack = 17
+defense = 3
+gear_options = PackedStringArray()
+beat = 3.0
+humanoid = true
+basic_attack = ExtResource("1_dpojw")
+skills = Array[ExtResource("2_85r52")]([ExtResource("4_18t3f")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+ai = 2
+faction = "empire"
+region = "frontier"
+reward_blood = 3
+reward_gold = 5
+reward_exp = 12
+reward_items = PackedStringArray()

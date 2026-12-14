@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_rbvoe"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_4tq0p"]
+
+[sub_resource type="Resource" id="Resource_nc78x"]
+script = ExtResource("1_rbvoe")
+effect = 7
+chance = 0.6
+seconds = 8.0
+
+[resource]
+script = ExtResource("2_4tq0p")
+id = "spider_web"
+display_name = "거미줄"
+description = "적 1명 물리 원거리 공격 (배율 0.6) → 약화 8초 (확률 60%)"
+owner = "enemy"
+reach = 1
+power = 0.6
+effects = Array[ExtResource("1_rbvoe")]([SubResource("Resource_nc78x")])

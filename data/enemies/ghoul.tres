@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_rvj5m"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_8epti"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_7ln5y"]
+[ext_resource type="Resource" path="res://data/skills/ghoul_claw.tres" id="4_fjh0a"]
+
+[resource]
+script = ExtResource("3_7ln5y")
+id = "ghoul"
+display_name = "구울"
+max_hp = 170
+attack = 18
+defense = 3
+gear_options = PackedStringArray()
+beat = 3.0
+basic_attack = ExtResource("1_rvj5m")
+skills = Array[ExtResource("2_8epti")]([ExtResource("4_fjh0a")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+ai = 1
+faction = "undead"
+region = "frontier"
+reward_blood = 4
+reward_gold = 2
+reward_exp = 14
+reward_items = PackedStringArray("뼈 1")

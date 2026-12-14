@@ -16,7 +16,11 @@ const SITE_RADIUS: float = 13.0
 ## 평소 지도 확대 (지금 자리를 가운데로). M = 전체 지도 (1배)
 const ZOOM: float = 1.45
 ## 가지 색 (서 · 동 · 남 · 북) · 고리 띠 색 (1 → 4) · 곁길 · 박쥐 지름길 (그림 art/preview/night-map-radial.svg)
-const BRANCH_COLORS: Dictionary = {"west": Color("4caf50"), "east": Color("e0a030"), "south": Color("c05070"), "north": Color("8fa8c8")}
+const BRANCH_COLORS: Dictionary = {"west": Color("4caf50"), "east": Color("e0a030"), "south": Color("a8c8b4"), "north": Color("8fa8c8")}
+## 방향마다 바탕 (C-097): 서 짙은 초록 + 보라 안개 · 동 누런 밀밭 · 남 회색 묘비 + 창백한 녹색 빛 · 북 회청 바위 + 주황 횃불
+const BRANCH_TINTS: Dictionary = {"west": Color(0.1, 0.24, 0.12, 0.55), "east": Color(0.36, 0.3, 0.1, 0.4),
+	"south": Color(0.26, 0.3, 0.28, 0.45), "north": Color(0.2, 0.26, 0.36, 0.5)}
+const BRANCH_ANGLES: Dictionary = {"west": 180.0, "east": 0.0, "south": 270.0, "north": 90.0}
 const RING_COLORS: Array[Color] = [Color("1f2a22"), Color("232233"), Color("2a2030"), Color("301c22")]
 const SIDE_ROAD_COLOR: Color = Color(0.73, 0.73, 0.73, 0.8)
 const BAT_ROAD_COLOR: Color = Color("b07cff")
@@ -316,6 +320,8 @@ func _act(option: String) -> void:
 func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
 	GameState.field_encounter = _run.make_field_encounter(request.enemies, request.enemy_level, request.initiative)
+	GameState.field_encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
+	GameState.field_encounter.blood_mult = float(request.get("blood_mult", 1.0))
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
 	await get_tree().create_timer(0.4).timeout
@@ -450,6 +456,7 @@ func _draw_map(c: Control) -> void:
 	c.draw_rect(MAP_RECT, Color(0.08, 0.07, 0.1))
 	for i in range(3, -1, -1):  # 고리 띠 (바깥부터)
 		c.draw_colored_polygon(_ellipse(NightMapData.BAND_RX[i], NightMapData.BAND_RY[i]), RING_COLORS[i])
+	_draw_faces(c)
 	for i in 4:
 		var line: PackedVector2Array = _ellipse(NightMapData.BAND_RX[i], NightMapData.BAND_RY[i])
 		line.append(line[0])
@@ -461,6 +468,12 @@ func _draw_map(c: Control) -> void:
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
 	c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(8, 20), _night.map.display_name + ("  (전체 지도 · M)" if _full_map else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.5))
+	var rule_branch: String = rule_branch()
+	if rule_branch != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 방향
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(8, 40), "%s · %s" % [NightMapData.BRANCHES[rule_branch], NightMapData.BRANCH_RULES[rule_branch]], HORIZONTAL_ALIGNMENT_LEFT, MAP_RECT.size.x - 140, 12, Color(BRANCH_COLORS[rule_branch].lightened(0.3), 0.95))
+	if _night.alarm > 0 or rule_branch == "north":  # 북 경보 종 (C-097)
+		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(MAP_RECT.size.x - 120, 22), bell, HORIZONTAL_ALIGNMENT_RIGHT, 110, 14, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = _night.movable_neighbors() if _fly_to == "" and not _night.returned else ([] as Array[String])
 	for road in _night.map.roads:
@@ -478,7 +491,15 @@ func _draw_map(c: Control) -> void:
 		else:
 			var far: String = road.b if String(road.a) == _night._castle() else road.a
 			var color: Color = BRANCH_COLORS.get(_night.site_branch(far), Color(0.55, 0.5, 0.4))
-			c.draw_line(a, b, Color(color, 1.0 if mine else 0.55) if open else Color(0.3, 0.3, 0.3), 4.0 if mine else 3.0)
+			var sa: Dictionary = _night.map.site(road.a)
+			var sb: Dictionary = _night.map.site(road.b)
+			if sa.has("depth") and sb.has("depth") or (sa.has("depth") or sb.has("depth")) and int(road.minutes) <= 30:  # 지하 계단 (C-097)
+				c.draw_dashed_line(a, b, Color(color, 1.0 if mine else 0.6), 4.0 if mine else 3.0, 4.0)
+			else:
+				var highway: bool = bool(sb.get("road", false)) and (bool(sa.get("road", false)) or String(sa.get("role", "")) == "castle") \
+					or bool(sa.get("road", false)) and String(sb.get("role", "")) == "castle"  # 동 큰길 (C-097): 굵게
+				var width: float = (4.0 if mine else 3.0) + (2.0 if highway else 0.0)
+				c.draw_line(a, b, Color(color, 1.0 if mine else 0.55) if open else Color(0.3, 0.3, 0.3), width)
 		if String(road.get("block", "")) == "volk" and not open:
 			var mid: Vector2 = (a + b) / 2.0
 			c.draw_line(mid + Vector2(-6, -6), mid + Vector2(6, 6), Color(0.8, 0.3, 0.3), 2.0)
@@ -489,6 +510,49 @@ func _draw_map(c: Control) -> void:
 		if _shown(String(s.id)):
 			_draw_site(c, s, near)
 	_draw_lord(c)
+
+
+## 규칙 한 줄을 보여 줄 방향: 마우스를 올린 자리, 아니면 지금 자리 (성이면 없음)
+func rule_branch() -> String:
+	if _hover != "" and _night.site_branch(_hover) != "":
+		return _night.site_branch(_hover)
+	return _night.site_branch(_night.site)
+
+
+## 방향마다 다른 바탕 (C-097, 도형 단계): 바깥 고리까지 부채꼴 색 + 방향마다 작은 무늬
+func _draw_faces(c: Control) -> void:
+	for b: String in BRANCH_TINTS:
+		var mid: float = BRANCH_ANGLES[b]
+		var points := PackedVector2Array([_map_to_screen(Vector2(0.5, 0.5))])
+		for i in 25:
+			var ang: float = mid - 44.0 + 88.0 * i / 24.0
+			points.append(_map_to_screen(_oval_pos(NightMapData.BAND_RX[3], NightMapData.BAND_RY[3], ang)))
+		c.draw_colored_polygon(points, BRANCH_TINTS[b])
+	for i in 14:  # 무늬: 자리 고리 사이 틈 위 (자리와 안 겹치게), 각도는 고정 무작위
+		var gap: Vector2 = DECOR_GAPS[i % DECOR_GAPS.size()]
+		var off: float = fmod(i * 37.0, 70.0) - 35.0
+		var west: Vector2 = _map_to_screen(_oval_pos(gap.x, gap.y, 180.0 + off))  # 서: 보라 안개
+		c.draw_circle(west, 16.0 + fmod(i * 5.0, 10.0), Color(0.45, 0.3, 0.6, 0.12))
+		var east: Vector2 = _map_to_screen(_oval_pos(gap.x, gap.y, off))  # 동: 밀밭 줄
+		for k in 3:
+			c.draw_line(east + Vector2(-9, -5 + k * 5), east + Vector2(9, -7 + k * 5), Color(0.85, 0.7, 0.3, 0.22), 1.5)
+		var south: Vector2 = _map_to_screen(_oval_pos(gap.x, gap.y, 270.0 + off))  # 남: 묘비 + 창백한 빛
+		c.draw_circle(south, 9.0, Color(0.6, 0.95, 0.7, 0.07))
+		c.draw_rect(Rect2(south + Vector2(-3, -6), Vector2(6, 9)), Color(0.55, 0.58, 0.58, 0.35))
+		var north: Vector2 = _map_to_screen(_oval_pos(gap.x, gap.y, 90.0 + off))  # 북: 바위 + 횃불
+		c.draw_colored_polygon(PackedVector2Array([north + Vector2(-9, 5), north + Vector2(0, -8), north + Vector2(9, 5)]), Color(0.4, 0.48, 0.58, 0.3))
+		if i % 3 == 0:
+			c.draw_circle(north + Vector2(10, -6), 2.5, Color(1.0, 0.6, 0.2, 0.6))
+
+
+## 무늬를 놓는 타원 (그림 px): 자리 고리 1 · 2 · 3 · 4 사이와 바깥
+const DECOR_GAPS: Array[Vector2] = [Vector2(220, 152), Vector2(355, 245), Vector2(480, 330), Vector2(605, 412)]
+
+
+## 성 가운데 타원 위 한 점 (지도 안 0~1), 반지름은 그림 px · 각도 0° = 오른쪽, 90° = 위
+func _oval_pos(rx: float, ry: float, angle: float) -> Vector2:
+	var rad: float = deg_to_rad(angle)
+	return Vector2(0.5, 0.5) + Vector2(rx * cos(rad) / NightMapData.SPAN.x, -ry * sin(rad) / NightMapData.SPAN.y)
 
 
 ## 지도 안 0~1 좌표의 타원 (성 가운데, 반지름은 그림 px)
@@ -543,8 +607,11 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		c.draw_rect(Rect2(pos - Vector2(10, 10), Vector2(20, 20)), Color(Color(0.75, 0.6, 0.95) if taken else Color(0.35, 0.3, 0.45), fade))
 		if id == _night.home_site and _night.home_site != _night._castle():
 			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-14, -SITE_RADIUS - 2), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.5))
-	else:
-		c.draw_circle(pos, SITE_RADIUS - 8, Color(0.25, 0.25, 0.22, fade))
+	else:  # 방향마다 바탕 색 (C-097)
+		var base: Color = BRANCH_COLORS.get(String(s.get("branch", "")), Color(0.5, 0.5, 0.45)).darkened(0.45)
+		c.draw_circle(pos, SITE_RADIUS - 5, Color(base, fade))
+		if s.has("depth"):  # 지하 층 수
+			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-SITE_RADIUS - 16, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.95, 0.8, 0.9 * maxf(fade, 0.6)))
 	c.draw_arc(pos, SITE_RADIUS, 0, TAU, 24, ring, 2.0 if near.has(id) else 1.5)
 	c.draw_string(ThemeDB.fallback_font, pos + Vector2(-40, SITE_RADIUS + 12), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 10, Color(1, 1, 1, 0.8 * fade))
 	var roads_here: bool = not _night._roads_between(_night.site, id).is_empty()

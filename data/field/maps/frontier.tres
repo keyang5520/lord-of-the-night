@@ -12,10 +12,50 @@ zones = Array[Dictionary]([{
 "id": "forest_road",
 "name": "숲길"
 }, {
+"encounters": "wolf|spider;spider|spider|wolf;bat_swarm|wolf|wolf",
+"enemy_level": 4,
+"id": "dark_wood",
+"name": "짙은 숲"
+}, {
+"encounters": "bat_swarm|bat_swarm;bat_swarm|spider|bat_swarm",
+"enemy_level": 6,
+"id": "bat_cave",
+"name": "박쥐 동굴"
+}, {
+"encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf",
+"enemy_level": 4,
+"id": "wolf_den",
+"name": "늑대 굴"
+}, {
+"encounters": "were_scout|wolf;were_scout|wolf|wolf",
+"enemy_level": 9,
+"id": "wild_edge",
+"name": "늑대인간 숲"
+}, {
 "encounters": "bandit|bandit_archer;bandit|bandit",
 "enemy_level": 1,
 "id": "bandit_camp",
 "name": "도적 야영지"
+}, {
+"encounters": "road_patrol|road_patrol;bandit|road_patrol;bandit|bandit_archer",
+"enemy_level": 1,
+"id": "highway",
+"name": "큰길"
+}, {
+"encounters": "wolf|wolf|wolf;bandit_raider|bandit_archer|bandit",
+"enemy_level": 4,
+"id": "plains",
+"name": "들판"
+}, {
+"encounters": "road_patrol|road_patrol|bandit_archer;road_patrol|bandit_raider|road_patrol",
+"enemy_level": 7,
+"id": "checkpoint",
+"name": "검문소"
+}, {
+"encounters": "bandit_raider|powder_bandit|bandit;bandit|bandit_archer|powder_bandit",
+"enemy_level": 7,
+"id": "bandit_fort",
+"name": "도적 초소"
 }, {
 "encounters": "bandit|priest",
 "enemy_level": 3,
@@ -27,35 +67,35 @@ zones = Array[Dictionary]([{
 "id": "graveyard",
 "name": "묘지 야영지"
 }, {
-"encounters": "wolf|wolf;wolf|wolf|wolf;wolf|sigil_wolf",
-"enemy_level": 4,
-"id": "wolf_den",
-"name": "늑대 굴"
-}, {
-"encounters": "wolf|wolf|wolf;bandit_raider|bandit_archer|bandit",
-"enemy_level": 4,
-"id": "plains",
-"name": "들판"
-}, {
 "encounters": "ruin_skeleton|ruin_skeleton;ruin_skeleton|ruin_golem;bandit|priest|bandit",
 "enemy_level": 5,
 "id": "ruins",
 "name": "마을 유적"
 }, {
-"encounters": "ruin_skeleton|ruin_skeleton|ruin_skeleton;ruin_golem|ruin_skeleton",
+"encounters": "ruin_skeleton|wraith;ghoul|ruin_skeleton",
+"enemy_level": 5,
+"id": "ossuary",
+"name": "납골 탑"
+}, {
+"encounters": "ruin_skeleton|ghoul;ghoul|ghoul|wraith;ruin_golem|ruin_skeleton|wraith",
 "enemy_level": 7,
 "id": "crypt",
 "name": "지하 묘소"
 }, {
-"encounters": "bandit_raider|powder_bandit|bandit;bandit|bandit_archer|powder_bandit",
+"encounters": "silver_monk|wraith;priest|ghoul|silver_monk",
 "enemy_level": 7,
-"id": "bandit_fort",
-"name": "도적 초소"
+"id": "monastery",
+"name": "수도원 폐허"
 }, {
-"encounters": "were_scout|wolf;were_scout|wolf|wolf",
-"enemy_level": 9,
-"id": "wild_edge",
-"name": "늑대인간 숲"
+"encounters": "ore_beast|wolf;ore_beast;wolf|wolf|ore_beast",
+"enemy_level": 3,
+"id": "mountain",
+"name": "산길"
+}, {
+"encounters": "ore_beast|bat_swarm;ore_beast|ore_beast;bat_swarm|bat_swarm|ore_beast",
+"enemy_level": 5,
+"id": "tunnel",
+"name": "갱도"
 }, {
 "encounters": "dwarf_shield|dwarf_gunner;turret|dwarf_shield",
 "enemy_level": 9,
@@ -79,7 +119,7 @@ sites = Array[Dictionary]([{
 "id": "castle",
 "name": "영지 · 성",
 "pins": "",
-"pos": Vector2(0.5, 0.5),
+&"pos": Vector2(0.5, 0.5),
 "ring": 0,
 "role": "castle",
 "unlock_day": 0,
@@ -91,7 +131,31 @@ sites = Array[Dictionary]([{
 "id": "forest_path",
 "name": "숲길",
 "pins": "beast|gather|traveler|event",
-"pos": Vector2(0.379, 0.5),
+&"pos": Vector2(0.379, 0.5),
+"ring": 1,
+"role": "",
+"unlock_day": 1,
+"zone": "forest_road"
+}, {
+"angle": 208,
+"branch": "west",
+"enemy_level": 1,
+"id": "thicket",
+"name": "덤불길",
+"pins": "beast|gather|event",
+&"pos": Vector2(0.393, 0.55700004),
+"ring": 1,
+"role": "",
+"unlock_day": 1,
+"zone": "forest_road"
+}, {
+"angle": 152,
+"branch": "west",
+"enemy_level": 1,
+"id": "fallen_oak",
+"name": "쓰러진 고목",
+"pins": "beast|treasure|event",
+&"pos": Vector2(0.393, 0.44300002),
 "ring": 1,
 "role": "",
 "unlock_day": 1,
@@ -103,7 +167,7 @@ sites = Array[Dictionary]([{
 "id": "herb_grove",
 "name": "약초 숲",
 "pins": "gather|beast|treasure|event",
-"pos": Vector2(0.27400002, 0.56),
+&"pos": Vector2(0.27400002, 0.56),
 "ring": 2,
 "role": "",
 "unlock_day": 1,
@@ -115,25 +179,49 @@ sites = Array[Dictionary]([{
 "id": "wolf_den",
 "name": "늑대 굴",
 "pins": "beast|boss",
-"pos": Vector2(0.27400002, 0.44000003),
+&"pos": Vector2(0.27400002, 0.44000003),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
 "zone": "wolf_den"
 }, {
-"angle": 200,
+"angle": 220,
+"branch": "west",
+"enemy_level": 4,
+"id": "spider_nest",
+"name": "거미 둥지",
+"pins": "beast|treasure",
+&"pos": Vector2(0.321, 0.64900005),
+"ring": 2,
+"role": "",
+"unlock_day": 4,
+"zone": "dark_wood"
+}, {
+"angle": 140,
+"branch": "west",
+"enemy_level": 4,
+"id": "mushroom_marsh",
+"name": "버섯 습지",
+"pins": "gather|event|beast",
+&"pos": Vector2(0.321, 0.351),
+"ring": 2,
+"role": "",
+"unlock_day": 4,
+"zone": "dark_wood"
+}, {
+"angle": 212,
 "branch": "west",
 "enemy_level": 6,
 "id": "blood_spring",
 "name": "피의 샘",
 "pins": "spring|event|peddler",
-"pos": Vector2(0.18200001, 0.615),
+&"pos": Vector2(0.21300001, 0.679),
 "ring": 3,
 "role": "",
 "unlock_day": 9,
 "zone": "forest_road"
 }, {
-"angle": 160,
+"angle": 165,
 "branch": "west",
 "enemy_level": 6,
 "id": "bat_tower",
@@ -146,19 +234,79 @@ sites = Array[Dictionary]([{
 "reward": "gold:20"
 },
 "pins": "",
-"pos": Vector2(0.18200001, 0.38500002),
+&"pos": Vector2(0.17300001, 0.41300002),
 "ring": 3,
 "role": "outpost",
 "unlock_day": 9,
 "zone": "wolf_den"
 }, {
-"angle": 180,
+"angle": 188,
+"branch": "west",
+"enemy_level": 6,
+"id": "bat_cave",
+"name": "박쥐 동굴",
+"pins": "beast|treasure",
+&"pos": Vector2(0.165, 0.54700005),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "bat_cave"
+}, {
+"angle": 142,
+"branch": "west",
+"enemy_level": 6,
+"id": "hunter_lodge",
+"name": "사냥꾼 오두막",
+"pins": "trap|event|gather",
+&"pos": Vector2(0.23300001, 0.29200003),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "dark_wood"
+}, {
+"angle": 177,
 "branch": "west",
 "enemy_level": 9,
 "id": "wild_edge",
 "name": "늑대인간 숲",
 "pins": "beast|trap|wanted",
-"pos": Vector2(0.065000005, 0.5),
+&"pos": Vector2(0.065000005, 0.47700003),
+"ring": 4,
+"role": "",
+"unlock_day": 16,
+"zone": "wild_edge"
+}, {
+"angle": 200,
+"branch": "west",
+"enemy_level": 9,
+"id": "moon_glade",
+"name": "달그림자 빈터",
+"pins": "beast|event",
+&"pos": Vector2(0.091000006, 0.647),
+"ring": 4,
+"role": "",
+"unlock_day": 16,
+"zone": "wild_edge"
+}, {
+"angle": 155,
+"branch": "west",
+"enemy_level": 9,
+"id": "heart_tree",
+"name": "늙은 나무의 심장",
+"pins": "treasure|gather|event",
+&"pos": Vector2(0.105000004, 0.31800002),
+"ring": 4,
+"role": "",
+"unlock_day": 16,
+"zone": "dark_wood"
+}, {
+"angle": 223,
+"branch": "west",
+"enemy_level": 9,
+"id": "beast_grave",
+"name": "짐승 무덤",
+"pins": "beast|grave|treasure",
+&"pos": Vector2(0.18200001, 0.79300004),
 "ring": 4,
 "role": "",
 "unlock_day": 16,
@@ -167,52 +315,115 @@ sites = Array[Dictionary]([{
 "angle": 0,
 "branch": "east",
 "enemy_level": 1,
+"id": "signpost",
+"name": "이정표",
+"pins": "patrol|traveler|event",
+&"pos": Vector2(0.62100005, 0.5),
+"ring": 1,
+"road": true,
+"role": "",
+"unlock_day": 2,
+"zone": "highway"
+}, {
+"angle": 28,
+"branch": "east",
+"enemy_level": 1,
 "id": "bandit_camp",
 "name": "도적 야영지",
 "pins": "bandit",
-"pos": Vector2(0.62100005, 0.5),
+&"pos": Vector2(0.60700005, 0.44300002),
 "ring": 1,
 "role": "",
 "unlock_day": 2,
 "zone": "bandit_camp"
 }, {
-"angle": 15,
+"angle": 0,
 "branch": "east",
 "enemy_level": 4,
 "id": "crossroads",
 "name": "갈림길",
-"pins": "traveler|event|lost",
-"pos": Vector2(0.726, 0.44000003),
+"pins": "traveler|patrol|event|lost",
+&"pos": Vector2(0.734, 0.5),
+"ring": 2,
+"road": true,
+"role": "",
+"unlock_day": 4,
+"zone": "highway"
+}, {
+"angle": 24,
+"branch": "east",
+"enemy_level": 4,
+"id": "lone_farm",
+"name": "외딴 농가",
+"pins": "event|gather|beast|lost",
+&"pos": Vector2(0.71400005, 0.40500003),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
 "zone": "plains"
 }, {
-"angle": -15,
+"angle": -20,
 "branch": "east",
 "enemy_level": 4,
 "id": "plains_gate",
 "name": "들판 어귀",
 "pins": "beast|caravan|traveler",
-"pos": Vector2(0.726, 0.56),
+&"pos": Vector2(0.72, 0.58000004),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
 "zone": "plains"
 }, {
-"angle": 20,
+"angle": -40,
+"branch": "east",
+"enemy_level": 4,
+"id": "watermill",
+"name": "물레방아",
+"pins": "gather|event|treasure",
+&"pos": Vector2(0.679, 0.64900005),
+"ring": 2,
+"role": "",
+"unlock_day": 4,
+"zone": "plains"
+}, {
+"angle": 0,
+"branch": "east",
+"enemy_level": 7,
+"id": "checkpoint",
+"name": "검문소",
+"pins": "patrol|caravan|convoy",
+&"pos": Vector2(0.83900005, 0.5),
+"ring": 3,
+"road": true,
+"role": "",
+"unlock_day": 9,
+"zone": "checkpoint"
+}, {
+"angle": 22,
 "branch": "east",
 "enemy_level": 6,
 "id": "windmill",
 "name": "부서진 풍차",
-"pins": "gather|event|wolfpack",
-"pos": Vector2(0.818, 0.38500002),
+"pins": "gather|event",
+&"pos": Vector2(0.814, 0.374),
 "ring": 3,
 "role": "",
 "unlock_day": 9,
 "zone": "plains"
 }, {
-"angle": -10,
+"angle": -20,
+"branch": "east",
+"enemy_level": 6,
+"id": "granary",
+"name": "곡물 창고",
+"pins": "bandit|treasure|event",
+&"pos": Vector2(0.818, 0.615),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "bandit_camp"
+}, {
+"angle": -40,
 "branch": "east",
 "enemy_level": 7,
 "id": "bandit_fort",
@@ -225,23 +436,37 @@ sites = Array[Dictionary]([{
 "reward": "gold:60"
 },
 "pins": "",
-"pos": Vector2(0.83400005, 0.559),
+&"pos": Vector2(0.75900006, 0.717),
 "ring": 3,
 "role": "outpost",
 "unlock_day": 9,
 "zone": "bandit_fort"
 }, {
-"angle": 0,
+"angle": 4,
 "branch": "east",
 "enemy_level": 9,
 "id": "trade_road",
 "name": "상단 큰길",
 "pins": "caravan|traveler|wanted",
-"pos": Vector2(0.93500006, 0.5),
+&"pos": Vector2(0.934, 0.47000003),
 "ring": 4,
+"road": true,
 "role": "",
 "unlock_day": 16,
-"zone": "plains"
+"zone": "checkpoint"
+}, {
+"angle": -16,
+"branch": "east",
+"enemy_level": 9,
+"id": "post_station",
+"name": "역참",
+"pins": "traveler|patrol|peddler|event",
+&"pos": Vector2(0.919, 0.619),
+"ring": 4,
+"road": true,
+"role": "",
+"unlock_day": 16,
+"zone": "highway"
 }, {
 "angle": 270,
 "branch": "south",
@@ -249,59 +474,122 @@ sites = Array[Dictionary]([{
 "id": "chapel",
 "name": "무너진 예배당",
 "pins": "ruin|treasure",
-"pos": Vector2(0.5, 0.62200004),
+&"pos": Vector2(0.5, 0.62200004),
 "ring": 1,
 "role": "",
 "unlock_day": 3,
 "zone": "chapel"
 }, {
-"angle": 255,
+"angle": 246,
+"branch": "south",
+"enemy_level": 3,
+"id": "pilgrim_rest",
+"name": "순례자 쉼터",
+"pins": "event|church|traveler",
+&"pos": Vector2(0.45100003, 0.61200005),
+"ring": 1,
+"role": "",
+"unlock_day": 3,
+"zone": "graveyard"
+}, {
+"angle": 262,
 "branch": "south",
 "enemy_level": 5,
 "id": "graveyard",
 "name": "묘지 야영지",
 "pins": "church|event|grave",
-"pos": Vector2(0.439, 0.725),
+&"pos": Vector2(0.467, 0.73),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
 "zone": "graveyard"
 }, {
-"angle": 285,
+"angle": 288,
 "branch": "south",
 "enemy_level": 5,
 "id": "old_village",
 "name": "마을 유적",
 "pins": "ruin|treasure|convoy",
-"pos": Vector2(0.56100005, 0.725),
+&"pos": Vector2(0.572, 0.721),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
 "zone": "ruins"
 }, {
+"angle": 236,
+"branch": "south",
+"enemy_level": 5,
+"id": "ossuary",
+"name": "납골 탑",
+"pins": "ruin|treasure|grave",
+&"pos": Vector2(0.36900002, 0.693),
+"ring": 2,
+"role": "",
+"unlock_day": 4,
+"zone": "ossuary"
+}, {
 "angle": 262,
 "branch": "south",
+&"depth": 1,
 "enemy_level": 7,
 "id": "crypt",
-"name": "지하 묘소",
-"pins": "ruin|grave|wanted",
-"pos": Vector2(0.453, 0.83400005),
+"name": "지하 묘소 1층",
+"pins": "ruin|grave",
+&"pos": Vector2(0.453, 0.83400005),
 "ring": 3,
 "role": "",
 "unlock_day": 9,
 "zone": "crypt"
 }, {
-"angle": 290,
+"angle": 265,
+"branch": "south",
+&"depth": 2,
+"enemy_level": 8,
+"id": "crypt_2",
+"name": "지하 묘소 2층",
+"pins": "ruin|treasure",
+&"pos": Vector2(0.467, 0.878),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "crypt"
+}, {
+"angle": 268,
+"branch": "south",
+&"depth": 3,
+"enemy_level": 9,
+"id": "crypt_3",
+"name": "지하 묘소 3층",
+"pins": "ruin|wanted|treasure",
+&"pos": Vector2(0.485, 0.92100006),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "crypt"
+}, {
+"angle": 292,
 "branch": "south",
 "enemy_level": 7,
 "id": "moon_altar",
 "name": "달빛 제단",
 "pins": "altar|event",
-"pos": Vector2(0.61600006, 0.81700003),
+&"pos": Vector2(0.62700003, 0.813),
 "ring": 3,
 "role": "",
 "unlock_day": 9,
 "zone": "ruins"
+}, {
+"angle": 236,
+"branch": "south",
+"enemy_level": 7,
+"id": "monastery",
+"name": "수도원 폐허",
+"pins": "church|ruin|event",
+&"pos": Vector2(0.31100002, 0.78000003),
+"ring": 3,
+"role": "",
+"unlock_day": 9,
+"zone": "monastery"
 }, {
 "angle": 90,
 "branch": "north",
@@ -309,11 +597,24 @@ sites = Array[Dictionary]([{
 "id": "rock_pass",
 "name": "바위 고개",
 "pins": "gather|beast|event",
-"pos": Vector2(0.5, 0.37800002),
+&"pos": Vector2(0.5, 0.37800002),
 "ring": 1,
 "role": "",
 "unlock_day": 4,
-"zone": "forest_road"
+"zone": "mountain"
+}, {
+"angle": 115,
+"branch": "north",
+"enemy_level": 3,
+"id": "quarry_cliff",
+"name": "채석 절벽",
+"ore": true,
+"pins": "gather|treasure",
+&"pos": Vector2(0.44900003, 0.38900003),
+"ring": 1,
+"role": "",
+"unlock_day": 4,
+"zone": "mountain"
 }, {
 "angle": 75,
 "branch": "north",
@@ -321,26 +622,41 @@ sites = Array[Dictionary]([{
 "id": "mine_gate",
 "name": "광산 입구",
 "pins": "gather|beast",
-"pos": Vector2(0.56100005, 0.275),
+&"pos": Vector2(0.56100005, 0.275),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
-"zone": "forest_road"
+"zone": "mountain"
 }, {
-"angle": 105,
+"angle": 100,
 "branch": "north",
 "enemy_level": 5,
 "id": "deep_mine",
 "name": "깊은 갱도",
-"pins": "ruin|treasure",
-"pos": Vector2(0.439, 0.275),
+"ore": true,
+"pins": "gather|ruin|treasure",
+&"pos": Vector2(0.45900002, 0.27100003),
 "ring": 2,
 "role": "",
 "unlock_day": 4,
-"zone": "crypt"
+"zone": "tunnel"
+}, {
+"angle": 124,
+"branch": "north",
+"enemy_level": 5,
+"id": "collapsed_mine",
+"name": "무너진 갱도",
+"ore": true,
+"pins": "gather|treasure|beast",
+&"pos": Vector2(0.36900002, 0.307),
+"ring": 2,
+"role": "",
+"unlock_day": 4,
+"zone": "tunnel"
 }, {
 "angle": 70,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 9,
 "id": "dwarf_barracks",
 "name": "드워프 초병 막사",
@@ -352,31 +668,46 @@ sites = Array[Dictionary]([{
 "reward": "steel:15"
 },
 "pins": "",
-"pos": Vector2(0.61600006, 0.18300001),
+&"pos": Vector2(0.61600006, 0.18300001),
 "ring": 3,
 "role": "outpost",
 "unlock_day": 16,
 "zone": "mine"
 }, {
-"angle": 100,
+"angle": 98,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 10,
 "id": "scout_ridge",
 "name": "국경 능선",
 "pins": "scout",
-"pos": Vector2(0.441, 0.16800001),
+&"pos": Vector2(0.453, 0.16600001),
 "ring": 3,
 "role": "",
 "unlock_day": 16,
 "zone": "dwarf_border"
 }, {
+"angle": 122,
+"branch": "north",
+"enemy_level": 9,
+"id": "crystal_cave",
+"name": "수정 동굴",
+"ore": true,
+"pins": "gather|treasure|beast",
+&"pos": Vector2(0.321, 0.21400002),
+"ring": 3,
+"role": "",
+"unlock_day": 16,
+"zone": "tunnel"
+}, {
 "angle": 68,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 10,
 "id": "dwarf_depot",
 "name": "보급 창고",
 "pins": "depot",
-"pos": Vector2(0.66300005, 0.101),
+&"pos": Vector2(0.66300005, 0.101),
 "ring": 4,
 "role": "",
 "unlock_day": 16,
@@ -384,11 +715,12 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 50,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 10,
 "id": "dwarf_village",
 "name": "드워프 마을",
 "pins": "abduct",
-"pos": Vector2(0.78000003, 0.17),
+&"pos": Vector2(0.78000003, 0.17),
 "ring": 4,
 "role": "",
 "unlock_day": 17,
@@ -396,6 +728,7 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 89,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 11,
 "id": "border_post",
 "name": "드워프 국경 초소",
@@ -407,7 +740,7 @@ sites = Array[Dictionary]([{
 "reward": "blueprint:1"
 },
 "pins": "",
-"pos": Vector2(0.508, 0.07),
+&"pos": Vector2(0.508, 0.07),
 "ring": 4,
 "role": "outpost",
 "unlock_day": 18,
@@ -415,11 +748,12 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 110,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 11,
 "id": "dwarf_workshop",
 "name": "드워프 공방",
 "pins": "workshop",
-"pos": Vector2(0.351, 0.096),
+&"pos": Vector2(0.351, 0.096),
 "ring": 4,
 "role": "",
 "unlock_day": 18,
@@ -427,11 +761,12 @@ sites = Array[Dictionary]([{
 }, {
 "angle": 128,
 "branch": "north",
+"dwarf": true,
 "enemy_level": 12,
 "id": "border_keep",
 "name": "국경 사령관 요새",
 "pins": "boss",
-"pos": Vector2(0.23200001, 0.16100001),
+&"pos": Vector2(0.23200001, 0.16100001),
 "ring": 4,
 "role": "",
 "unlock_day": 19,
@@ -443,59 +778,179 @@ roads = Array[Dictionary]([{
 "minutes": 30
 }, {
 "a": "castle",
-"b": "bandit_camp",
+"b": "signpost",
 "minutes": 30
 }, {
 "a": "castle",
 "b": "chapel",
-"minutes": 30
+"minutes": 60
 }, {
 "a": "castle",
 "b": "rock_pass",
+"minutes": 90
+}, {
+"a": "forest_path",
+"b": "thicket",
+"minutes": 30
+}, {
+"a": "forest_path",
+"b": "fallen_oak",
 "minutes": 30
 }, {
 "a": "forest_path",
 "b": "herb_grove",
-"minutes": 60
+"minutes": 30
 }, {
 "a": "forest_path",
 "b": "wolf_den",
-"minutes": 60
+"minutes": 30
+}, {
+"a": "thicket",
+"b": "herb_grove",
+"minutes": 30
+}, {
+"a": "thicket",
+"b": "spider_nest",
+"minutes": 30
+}, {
+"a": "fallen_oak",
+"b": "wolf_den",
+"minutes": 30
+}, {
+"a": "fallen_oak",
+"b": "mushroom_marsh",
+"minutes": 30
+}, {
+"a": "herb_grove",
+"b": "spider_nest",
+"minutes": 30
 }, {
 "a": "herb_grove",
 "b": "blood_spring",
-"minutes": 60
+"minutes": 30
+}, {
+"a": "herb_grove",
+"b": "bat_cave",
+"minutes": 30
+}, {
+"a": "spider_nest",
+"b": "blood_spring",
+"minutes": 30
 }, {
 "a": "wolf_den",
 "b": "bat_tower",
-"minutes": 60
+"minutes": 30
+}, {
+"a": "wolf_den",
+"b": "bat_cave",
+"minutes": 30
+}, {
+"a": "mushroom_marsh",
+"b": "hunter_lodge",
+"minutes": 30
+}, {
+"a": "hunter_lodge",
+"b": "bat_tower",
+"minutes": 30
 }, {
 "a": "blood_spring",
+"b": "beast_grave",
+"minutes": 30
+}, {
+"a": "blood_spring",
+"b": "moon_glade",
+"minutes": 30
+}, {
+"a": "bat_cave",
+"b": "moon_glade",
+"minutes": 30
+}, {
+"a": "bat_cave",
 "b": "wild_edge",
-"minutes": 60
+"minutes": 30
 }, {
 "a": "bat_tower",
 "b": "wild_edge",
-"minutes": 60
+"minutes": 30
 }, {
-"a": "bandit_camp",
+"a": "bat_tower",
+"b": "heart_tree",
+"minutes": 30
+}, {
+"a": "hunter_lodge",
+"b": "heart_tree",
+"minutes": 30
+}, {
+"a": "heart_tree",
+"b": "wild_edge",
+"minutes": 30
+}, {
+"a": "wild_edge",
+"b": "moon_glade",
+"minutes": 30
+}, {
+"a": "moon_glade",
+"b": "beast_grave",
+"minutes": 30
+}, {
+"a": "signpost",
 "b": "crossroads",
+"minutes": 30
+}, {
+"a": "crossroads",
+"b": "checkpoint",
+"minutes": 30
+}, {
+"a": "checkpoint",
+"b": "trade_road",
+"minutes": 30
+}, {
+"a": "trade_road",
+"b": "post_station",
+"minutes": 30
+}, {
+"a": "signpost",
+"b": "bandit_camp",
 "minutes": 60
 }, {
 "a": "bandit_camp",
-"b": "plains_gate",
+"b": "lone_farm",
 "minutes": 60
 }, {
 "a": "crossroads",
+"b": "lone_farm",
+"minutes": 60
+}, {
+"a": "crossroads",
+"b": "plains_gate",
+"minutes": 60
+}, {
+"a": "plains_gate",
+"b": "watermill",
+"minutes": 60
+}, {
+"a": "checkpoint",
 "b": "windmill",
+"minutes": 60
+}, {
+"a": "lone_farm",
+"b": "windmill",
+"minutes": 60
+}, {
+"a": "checkpoint",
+"b": "granary",
 "minutes": 60
 }, {
 "a": "plains_gate",
 "b": "bandit_fort",
 "minutes": 60
 }, {
+"a": "granary",
+"b": "bandit_fort",
+"minutes": 60
+}, {
 "a": "bandit_fort",
-"b": "trade_road",
+"b": "post_station",
 "minutes": 60
 }, {
 "a": "chapel",
@@ -506,33 +961,65 @@ roads = Array[Dictionary]([{
 "b": "old_village",
 "minutes": 60
 }, {
+"a": "chapel",
+"b": "pilgrim_rest",
+"minutes": 60
+}, {
+"a": "pilgrim_rest",
+"b": "ossuary",
+"minutes": 60
+}, {
 "a": "graveyard",
-"b": "crypt",
+"b": "ossuary",
+"minutes": 60
+}, {
+"a": "ossuary",
+"b": "monastery",
 "minutes": 60
 }, {
 "a": "old_village",
 "b": "moon_altar",
 "minutes": 60
 }, {
-"a": "rock_pass",
-"b": "mine_gate",
-"minutes": 60
+"a": "graveyard",
+"b": "crypt",
+"minutes": 30
+}, {
+"a": "crypt",
+"b": "crypt_2",
+"minutes": 30
+}, {
+"a": "crypt_2",
+"b": "crypt_3",
+"minutes": 30
 }, {
 "a": "rock_pass",
+"b": "mine_gate",
+"minutes": 90
+}, {
+"a": "rock_pass",
+"b": "quarry_cliff",
+"minutes": 90
+}, {
+"a": "mine_gate",
 "b": "deep_mine",
-"minutes": 60
+"minutes": 90
+}, {
+"a": "deep_mine",
+"b": "collapsed_mine",
+"minutes": 90
 }, {
 "a": "mine_gate",
 "b": "dwarf_barracks",
-"minutes": 60
-}, {
-"a": "deep_mine",
-"b": "scout_ridge",
-"minutes": 60
+"minutes": 90
 }, {
 "a": "dwarf_barracks",
 "b": "scout_ridge",
 "minutes": 30
+}, {
+"a": "scout_ridge",
+"b": "crystal_cave",
+"minutes": 90
 }, {
 "a": "dwarf_barracks",
 "b": "dwarf_depot",
@@ -570,7 +1057,7 @@ roads = Array[Dictionary]([{
 "minutes": 60,
 &"side": true
 }, {
-"a": "crossroads",
+"a": "lone_farm",
 "b": "mine_gate",
 "minutes": 90,
 &"side": true
