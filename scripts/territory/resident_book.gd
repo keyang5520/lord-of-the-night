@@ -651,7 +651,7 @@ func daily_growth(report: Array[String]) -> void:
 			continue
 		var master: Dictionary = master_of(b)
 		var under: bool = not master.is_empty() and int(master.id) != int(p.id)
-		var gain: int = roundi(r.exp_per_day * mult * (r.artisan_exp_mult if under else 1.0))
+		var gain: int = roundi(r.exp_per_day * mult * (r.artisan_exp_mult if under else 1.0) * (r.sup_mentor_exp if t.sup_trait_on(b, "mentor") else 1.0))  # 스승 감독 ×1.5 (C-099)
 		if not p.has("exp"):
 			p.exp = {}
 		p.exp[skill] = int(p.exp.get(skill, 0)) + gain

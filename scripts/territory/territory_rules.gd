@@ -336,11 +336,41 @@ extends Resource
 @export var supervise_wood: int = 2
 @export var supervise_cook: float = 2.0
 @export var supervise_meal_mood: int = 3
-@export var eff_any_talent: float = 0.2
-@export var eff_fit_job: float = 0.5
+## 감독 ★1~5 (C-099 2장): 맞는 건물 (◎) · 다른 건물 보너스. ★5는 맞는 건물만 (다른 건물 0 = 감독 못 함)
+@export var sup_fit_bonus: PackedFloat32Array = [0.1, 0.2, 0.4, 0.6, 1.0]
+@export var sup_other_bonus: PackedFloat32Array = [0.05, 0.1, 0.2, 0.3, 0.0]
 @export var eff_per_level: float = 0.02
-## 영지 적성 (맞는 건물에 배치할 때): S, A, B, C
-@export var eff_aptitude: Dictionary = {"S": 0.6, "A": 0.4, "B": 0.2, "C": 0.1}
+## 감독 경험: 감독한 날마다 (레벨 × 150이면 레벨업, progression.md)
+@export var sup_exp_per_day: int = 50
+@export var sup_exp_per_level: int = 150
+## 감독 특성 (C-099 2장, 이름 · 수치 임시 C-004): id → {name, tier (bad · normal · good · best), text}
+@export var sup_traits: Dictionary = {
+	"lazy": {"name": "게으름", "tier": "bad", "text": "감독 피로 +50%"},
+	"greedy": {"name": "욕심쟁이", "tier": "bad", "text": "하루 금화 −5"},
+	"coward": {"name": "겁쟁이", "tier": "bad", "text": "의심 60↑이면 감독 안 함"},
+	"diligent": {"name": "부지런함", "tier": "normal", "text": "감독 피로 −20%"},
+	"careful": {"name": "꼼꼼함", "tier": "normal", "text": "그 건물 대성공 +5%"},
+	"kind": {"name": "친절함", "tier": "normal", "text": "그 건물 일꾼 기분 +2"},
+	"workaholic": {"name": "일벌레", "tier": "good", "text": "그 건물 효율 +15%"},
+	"mentor": {"name": "스승", "tier": "good", "text": "그 건물 일꾼 솜씨 경험 ×1.5"},
+	"ironman": {"name": "철인", "tier": "good", "text": "감독 피로 −50%"},
+	"two_buildings": {"name": "두 건물", "tier": "best", "text": "맞닿은 건물도 감독 보너스 절반"},
+	"legend_hand": {"name": "전설의 손", "tier": "best", "text": "감독 보너스 ×2"},
+	"charisma": {"name": "카리스마", "tier": "best", "text": "영지 전체 기분 +3"},
+}
+## ★별 특성 뽑기: 칸마다 tier (★1은 bad_chance로 나쁜 특성)
+@export var sup_trait_slots: Array = [["normal"], ["normal"], ["normal", "good"], ["good", "good"], ["best", "good", "good"]]
+@export var sup_bad_chance: float = 0.3
+@export var sup_lazy_fatigue: float = 1.5
+@export var sup_diligent_fatigue: float = 0.8
+@export var sup_ironman_fatigue: float = 0.5
+@export var sup_greedy_gold: int = 5
+@export var sup_coward_suspicion: int = 60
+@export var sup_careful_crit: float = 0.05
+@export var sup_kind_mood: int = 2
+@export var sup_workaholic: float = 0.15
+@export var sup_mentor_exp: float = 1.5
+@export var sup_charisma_mood: int = 3
 ## 대성공 확률 = 효율 × N (효율 100% → 5%)
 @export var critical_per_efficiency: float = 0.05
 

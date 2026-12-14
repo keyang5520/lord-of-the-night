@@ -15,8 +15,8 @@ extends Resource
 @export var self_damage_pct: int = 0
 ## 장신구 효과 id (equipment.csv의 option): holy_damage_cut_20 …
 @export var gear_options: PackedStringArray = []
-## 영지 적성 S~C (companions.csv, 맞는 건물에 배치할 때 효율 보너스). 영주·적은 빈 값
-@export var territory_aptitude: String = ""
+## 감독 ★1~5 (companions.csv star, C-099: 맞는 건물 · 다른 건물 보너스). 영주·적은 0
+@export var star: int = 0
 ## 시작 충성도 0~100 (companions.csv, companion-roster.md 5-1: 시작 50 · 구출 60 · 설득 40 · 방문 50)
 @export var start_loyalty: int = 50
 ## 충성 성향 (companion-roster.md 5장): fear 두려움 · loyal 의리 · ambition 야심 · faith 신앙 · contract 계약. 혈족 반응에 씀

@@ -500,19 +500,41 @@ func _test_production() -> void:
 func _test_efficiency() -> void:
 	var t := _flat()
 	var b := _built(t, "tax_office", Vector2i(0, 0))
-	t.companions = {"tax_officer": {"aptitude": "S", "level": 1, "fatigue": 0}, "blacksmith": {"aptitude": "S", "level": 3, "fatigue": 0}}
+	t.companions = {"tax_officer": {"star": 4, "level": 1, "fatigue": 0}, "blacksmith": {"star": 4, "level": 3, "fatigue": 0}}
 	_check(t.efficiency(b) == 0.0, "주인도 동료도 없음: 멈춤")
 	t.book.set_job(t.book.people[0], "owner", b.uid)
 	_check(is_equal_approx(t.efficiency(b), 1.0), "영지민 주인만: 100%")
 	t.assign("blacksmith", b.uid)
-	_check(is_equal_approx(t.efficiency(b), 1.24), "아무나(볼크 3레벨): +20%% + 레벨 4%% = 124%% (%.2f)" % t.efficiency(b))
+	_check(is_equal_approx(t.efficiency(b), 1.34), "★4 볼크 (3레벨) 다른 건물: +30%% + 레벨 4%% = 134%% (%.2f)" % t.efficiency(b))
 	t.assign("tax_officer", b.uid)
-	_check(is_equal_approx(t.efficiency(b), 2.1) and b.assigned == "tax_officer", "맞는 동료 핀치(영지 S): +50% + 60% = 210%")
+	_check(is_equal_approx(t.efficiency(b), 1.6) and b.assigned == "tax_officer", "★4 핀치 맞는 건물 ◎: +60%% = 160%% (%.2f)" % t.efficiency(b))
 	t.book.seat(t.book.people[0], 0)
 	_check(not t.has_owner(b) and t.efficiency(b) == 0.0, "감독 칸은 일꾼 칸과 따로: 동료만 있고 주인이 없으면 멈춤 (C-052)")
 	t.book.seat(t.book.people[0], b.uid)
 	t.companions.tax_officer.fatigue = 40
-	_check(is_equal_approx(t.efficiency(b), 1.77), "피로 40: 더한 몫 × 70%% → 177%% (%.2f)" % t.efficiency(b))
+	_check(is_equal_approx(t.efficiency(b), 1.42), "피로 40: 더한 몫 × 70%% → 142%% (%.2f)" % t.efficiency(b))
+	t.companions.tax_officer.fatigue = 0
+	# ★ 표 (C-099 2장)
+	t.companions["sup1"] = {"star": 1, "level": 1, "fatigue": 0, "fit": ["tax_office"]}
+	t.assign("sup1", b.uid)
+	_check(is_equal_approx(t.efficiency(b), 1.1), "★1 맞는 건물: +10%% (%.2f)" % t.efficiency(b))
+	t.companions.sup1.fit = []
+	_check(is_equal_approx(t.efficiency(b), 1.05), "★1 다른 건물: +5%% (%.2f)" % t.efficiency(b))
+	t.companions["sup5"] = {"star": 5, "level": 1, "fatigue": 0, "fit": ["farm"]}
+	_check(t.assign_block_reason("sup5", b.uid) == "★5 감독은 맞는 건물만", "★5는 다른 건물 감독 못 함")
+	t.companions.sup1.traits = ["workaholic"]
+	_check(is_equal_approx(t.efficiency(b), 1.2), "일벌레: +15%% (%.2f)" % t.efficiency(b))
+	t.companions.sup1.traits = ["legend_hand"]
+	_check(is_equal_approx(t.efficiency(b), 1.1), "전설의 손: 감독 보너스 ×2 (%.2f)" % t.efficiency(b))
+	t.companions.sup1.traits = ["coward"]
+	t.suspicion = 60
+	_check(is_equal_approx(t.efficiency(b), 1.0), "겁쟁이: 의심 60↑이면 감독 안 함")
+	t.suspicion = 0
+	var lazy: Array[String] = TerritoryLogic.roll_sup_traits(t.rules, 4, t.rng)
+	_check(lazy.size() == 2 and lazy.all(func(id: String) -> bool: return t.rules.sup_traits[id].tier == "good"), "★4 특성 = 좋은 2개 (%s)" % [lazy])
+	var best: Array[String] = TerritoryLogic.roll_sup_traits(t.rules, 5, t.rng)
+	_check(best.size() == 3 and t.rules.sup_traits[best[0]].tier == "best", "★5 특성 = 최상 1 + 좋은 2 (%s)" % [best])
+	t.assign("tax_officer", b.uid)
 	t.companions.tax_officer.fatigue = 85
 	var house := _built(t, "house", Vector2i(5, 0))
 	_check(t.assign_block_reason("tax_officer", house.uid) == "감독 칸이 없는 건물", "주거지엔 감독 칸 없음")
@@ -755,7 +777,7 @@ func _test_fatigue() -> void:
 	t.food = 999
 	var b := _built(t, "tax_office", Vector2i(0, 0))
 	_built(t, "barracks_rest", Vector2i(4, 0))
-	t.companions = {"tax_officer": {"aptitude": "S", "level": 1, "fatigue": 50}, "hunter": {"aptitude": "B", "level": 1, "fatigue": 50}}
+	t.companions = {"tax_officer": {"level": 1, "fatigue": 50}, "hunter": {"level": 1, "fatigue": 50}}
 	t.assign("tax_officer", b.uid)
 	t.advance_day()
 	_check(t.companions.tax_officer.fatigue == 65 and t.companions.hunter.fatigue == 0, "감독하면 피로 +15, 숙소에서 쉬면 −60 (C-052)")
@@ -827,6 +849,8 @@ func _test_run_link() -> void:
 	_check(t.residents == 6 and t.items.get("hide") == 1 and run.inventory.potion_small == 4, "길 잃은 사람 → 영지민 +3 (3 → 6), 가죽 → 영지 재료, 포션 → 소지품")
 
 	run.night_index = 3
+	for unit_id: String in ["tax_officer", "hunter", "blacksmith", "cook"]:
+		run.sup_traits[unit_id] = []  # 무작위 감독 특성 (C-099)이 피로 · 효율을 바꾸지 않게
 	run.sync_companions_to_territory()
 	t.day = 7  # 감찰 뒤 (처음 3일 잠금이 풀림)
 	_rich(t)
@@ -1741,7 +1765,7 @@ func _test_market() -> void:
 	t.shop.sell("valuable", "gold_ring")
 	_check(t.gold == gold + 48 and not t.items.has("gold_ring"), "귀중품 팔기: 정가 40 × 1.2 = 48")
 	# ⑥ 핀치 감독: 사기 값 −20%, 파는 값은 그대로
-	t.companions = {"tax_officer": {"fatigue": 0, "level": 1, "aptitude": "C"}}
+	t.companions = {"tax_officer": {"fatigue": 0, "level": 1}}
 	var office := _hut(t, "tax_office", _spot_near(t, "tax_office", Vector2i.ZERO))
 	t.assign("tax_officer", office.uid)
 	_check(t.shop.price_of(potion) == 12, "핀치가 징세소를 감독하면 사기 값 −20% (15 → 12)")
@@ -3820,7 +3844,7 @@ func _test_supervise() -> void:
 	var t := _flat()
 	_rich(t)
 	t.food = 999
-	var info := func() -> Dictionary: return {"fatigue": 0, "level": 1, "aptitude": "B"}
+	var info := func() -> Dictionary: return {"fatigue": 0, "level": 1}
 	t.companions = {"hunter": info.call(), "alchemist": info.call(), "wolf_child": info.call(), "cook": info.call()}
 	var lodge: Dictionary = _hut(t, "hunting_lodge", Vector2i(0, 0), [t.book.people[0]])
 	_check(t.assign("hunter", lodge.uid) and t.special(lodge, "hunter"), "리라 → 사냥막 감독: 맞는 건물 (특수 효과)")

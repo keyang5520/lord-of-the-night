@@ -159,15 +159,21 @@ func _fill_supervise(b: Dictionary) -> void:
 	if ids.is_empty():
 		_empty("감독할 동료가 없어요")
 		return
-	var fit_id: String = TerritoryLogic.building_data(b.id).fit_job
 	for unit_id in ids:
 		var info: Dictionary = t.companions[unit_id]
+		if t.sup_star(unit_id) >= 5 and not t.sup_fits(unit_id, String(b.id)):
+			continue  # ★5는 그 건물 전용: 다른 건물 목록엔 안 뜸 (C-099)
 		var at: Dictionary = t.supervising(unit_id)
 		var reason: String = t.assign_block_reason(unit_id, int(b.uid))
 		var fatigue: int = int(info.get("fatigue", 0))
-		var tip: String = "피로 %d (%s) · %s" % [fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: 효율 +50%" if unit_id == fit_id else "효율 +20%"]
-		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
-			"◎" if unit_id == fit_id else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
+		var fits: bool = t.sup_fits(unit_id, String(b.id))
+		var star: int = clampi(t.sup_star(unit_id), 1, 5)
+		var bonus: float = t.rules.sup_fit_bonus[star - 1] if fits else t.rules.sup_other_bonus[star - 1]
+		var traits: String = t.sup_trait_names(unit_id)
+		var tip: String = "★%d · 피로 %d (%s) · %s효율 +%d%%%s" % [star, fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: " if fits else "",
+			roundi(bonus * 100), ("\n특성: " + traits) if traits != "" else ""]
+		var row: Button = _row("Sup_" + unit_id, "%s %s" % [names[unit_id], "★".repeat(star)], "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
+			"◎" if fits else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
 		row.pressed.connect(func() -> void:
 			if t.assign_block_reason(unit_id, int(b.uid)) == "":
 				var from: Dictionary = t.supervising(unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)

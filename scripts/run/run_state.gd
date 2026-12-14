@@ -93,6 +93,9 @@ var fatigue: Dictionary = {}
 var stances: Dictionary = {}
 ## 동료 충성도 (companion-roster.md 5-1): 유닛 id → 0~100. 없으면 UnitData.start_loyalty
 var loyalty: Dictionary = {}
+## 감독 특성 (C-099, 얻을 때 ★별로 한 번 뽑음): 동료 id → [특성 id] · 감독 경험 (레벨은 levels)
+var sup_traits: Dictionary = {}
+var sup_exp: Dictionary = {}
 ## 이번 밤에 출정 피로를 이미 더했나
 var departed: bool = false
 ## 마지막 낮의 집사 보고
@@ -895,7 +898,7 @@ func meal_cost() -> int:
 	return territory.castle.meal_cost(kin.size()) if territory != null else 0
 
 
-## 영지에 넘길 동료 상태: 동료 id → {aptitude, level, fatigue, injured}
+## 영지에 넘길 감독 상태 (C-099): 동료 id → {star, traits, level, exp, fatigue, injured, loyalty}. 특성은 처음 넘길 때 ★별로 한 번 뽑음
 func sync_companions_to_territory() -> void:
 	if territory == null:
 		return
@@ -904,13 +907,11 @@ func sync_companions_to_territory() -> void:
 		var unit: UnitData = roster()[unit_id]
 		if unit.is_lord:
 			continue
-		var is_kin: bool = kin.has(unit_id)
-		# 혈족: 영지 적성 한 단계 ↓, 충성 100 고정, 식량 안 먹음 (thralls.md 5장)
-		var aptitude: String = unit.territory_aptitude
-		if is_kin:
-			aptitude = {"S": "A", "A": "B", "B": "C", "C": "C"}.get(aptitude, "C")
-		info[unit_id] = {"aptitude": aptitude, "level": levels.get(unit_id, 1), "kin": is_kin,
-			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": 100 if is_kin else loyalty.get(unit_id, unit.start_loyalty)}
+		var star: int = maxi(unit.star, 1)
+		if not sup_traits.has(unit_id):
+			sup_traits[unit_id] = TerritoryLogic.roll_sup_traits(territory.rules, star, rng)
+		info[unit_id] = {"star": star, "traits": sup_traits[unit_id].duplicate(), "level": levels.get(unit_id, 1), "exp": int(sup_exp.get(unit_id, 0)),
+			"kin": kin.has(unit_id), "fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": 100 if kin.has(unit_id) else loyalty.get(unit_id, unit.start_loyalty)}
 	territory.companions = info
 
 
@@ -922,6 +923,8 @@ func pull_companions_from_territory() -> void:
 		var info: Dictionary = territory.companions[unit_id]
 		fatigue[unit_id] = info.get("fatigue", 0)
 		loyalty[unit_id] = info.get("loyalty", 50)
+		sup_exp[unit_id] = int(info.get("exp", 0))  # 감독 경험 · 레벨 (C-099)
+		levels[unit_id] = maxi(int(levels.get(unit_id, 1)), int(info.get("level", 1)))
 
 
 # ── 장비 (equipment.md) ───────────────────────────────
@@ -2721,7 +2724,7 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
-		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(),
+		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "dwarf_rage": dwarf_rage, "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
@@ -2765,6 +2768,10 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.fatigue[key] = int(d.fatigue[key])
 	for key: String in d.get("stances", {}):
 		run.stances[key] = int(d.stances[key])
+	for key: String in d.get("sup_traits", {}):
+		run.sup_traits[key] = Array(d.sup_traits[key])
+	for key: String in d.get("sup_exp", {}):
+		run.sup_exp[key] = int(d.sup_exp[key])
 	for key: String in d.get("loyalty", {}):
 		run.loyalty[key] = int(d.loyalty[key])
 	run.prologue = bool(d.get("prologue", false))

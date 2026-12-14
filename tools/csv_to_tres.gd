@@ -203,8 +203,8 @@ var _jobs: Dictionary = {}
 var _enemies: Dictionary = {}
 ## companions.csv의 id → 전투 적성 (S~C)
 var _aptitudes: Dictionary = {}
-## companions.csv의 id → 영지 적성 (S~C)
-var _territory_aptitudes: Dictionary = {}
+## companions.csv의 id → 감독 ★ (C-099)
+var _stars: Dictionary = {}
 var _start_loyalty: Dictionary = {}
 ## companions.csv의 id → 충성 성향 (fear·loyal·ambition·faith·contract)
 var _loyalty_types: Dictionary = {}
@@ -242,7 +242,7 @@ func _build_all() -> void:
 	for row in _read_csv("companions.csv"):
 		_jobs[row.id] = row.job
 		_aptitudes[row.id] = row.battle_aptitude
-		_territory_aptitudes[row.id] = row.territory_aptitude
+		_stars[row.id] = int(row.star)
 		_start_loyalty[row.id] = int(row.start_loyalty)
 		_loyalty_types[row.id] = row.loyalty_type
 	for row in _read_csv("units.csv"):
@@ -773,7 +773,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 				unit.hp_per_level = growth[0]
 				unit.atk_per_level = growth[1]
 				unit.def_per_level = DEF_GROWTH_BY_JOB.get(unit.job, DEFAULT_DEF_GROWTH)
-				unit.territory_aptitude = _territory_aptitudes.get(row.id, "")
+				unit.star = int(_stars.get(row.id, 0))
 				unit.start_loyalty = _start_loyalty.get(row.id, 50)
 				unit.loyalty_type = _loyalty_types.get(row.id, "")
 			else:

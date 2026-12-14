@@ -227,7 +227,7 @@ var holiday_day: int = -1
 var boss_stage: int = 0
 var hunger_days: int = 0
 var next_uid: int = 1
-## 동료 상태 (런이 넘겨줌): 동료 id → {aptitude, level, fatigue, injured}
+## 감독 상태 (런이 넘겨줌, C-099): 동료 id → {star, traits, fit, level, exp, fatigue, injured, name}
 var companions: Dictionary = {}
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _castle_center: Vector2 = Vector2(-1, -1)
@@ -1541,6 +1541,8 @@ func assign_block_reason(unit_id: String, uid: int) -> String:
 		return "부상"
 	if info.get("fatigue", 0) >= rules.fatigue_no_work:
 		return "쓰러지기 직전 (피로 %d)" % info.fatigue
+	if sup_star(unit_id) >= 5 and not sup_fits(unit_id, String(b.id)):  # ★5는 그 건물 전용 (C-099 2장)
+		return "★5 감독은 맞는 건물만"
 	return ""
 
 
@@ -1548,7 +1550,7 @@ func assign_block_reason(unit_id: String, uid: int) -> String:
 func special(b: Dictionary, unit_id: String) -> bool:
 	if b.is_empty() or b.days_left > 0 or String(b.get("assigned", "")) != unit_id or building_data(b.id).fit_job != unit_id:
 		return false
-	return int(companions.get(unit_id, {}).get("fatigue", 0)) < rules.fatigue_no_work
+	return sup_working(unit_id)
 
 
 ## 이 종류 건물 중 하나라도 맞는 동료가 감독 중인가
@@ -1578,7 +1580,7 @@ func assigned_building(unit_id: String) -> Dictionary:
 	return {}
 
 
-## 건물 효율 (territory.md 4장): 100% + 아무나 20% / 맞는 동료 50% + 적성 + 레벨당 2%, × 피로
+## 건물 효율 (territory.md 4장): 100% + 감독 ★ 보너스 (◎ 맞는 건물 · 다른 건물) + 레벨당 2% + 특성, × 피로 (C-099)
 func efficiency(b: Dictionary) -> float:
 	if not is_on(b):
 		return 0.0
@@ -1595,20 +1597,93 @@ func _efficiency_raw(b: Dictionary) -> float:
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
-	var eff: float = 1.0
+	base += _two_buildings_bonus(b)  # 맞닿은 건물의 「두 건물」 감독 (C-099)
 	var unit_id: String = b.assigned
-	if unit_id == "":
+	if unit_id == "" or not sup_working(unit_id):
 		return base
-	var data: BuildingData = building_data(b.id)
+	return base + sup_bonus(unit_id, b)
+
+
+## 감독이 더해 주는 효율 (C-099 2장): ★ 표 (맞는 건물 ◎ · 다른 건물) + 레벨당 2% + 특성, × 피로
+func sup_bonus(unit_id: String, b: Dictionary) -> float:
 	var info: Dictionary = companions.get(unit_id, {})
-	var fit: bool = data.fit_job == unit_id
-	eff += rules.eff_fit_job if fit else rules.eff_any_talent
-	if fit:
-		eff += rules.eff_aptitude.get(info.get("aptitude", "C"), 0.0)
-	eff += rules.eff_per_level * (info.get("level", 1) - 1)
+	var star: int = clampi(sup_star(unit_id), 1, 5)
+	var bonus: float = rules.sup_fit_bonus[star - 1] if sup_fits(unit_id, String(b.id)) else rules.sup_other_bonus[star - 1]
+	bonus += rules.eff_per_level * (int(info.get("level", 1)) - 1)
+	if sup_traits(unit_id).has("workaholic"):
+		bonus += rules.sup_workaholic
+	if sup_traits(unit_id).has("legend_hand"):
+		bonus *= 2.0
 	var tired_mult: float = rules.fatigue_supervise_mult[mini(rules.fatigue_stage(int(info.get("fatigue", 0))), 2)]  # 감독 ×1 · 0.7 · 0.4 (C-052)
-	# 피로는 동료가 더해 준 몫에만 (주민만으로도 100%는 돌아감)
-	return base + (eff - 1.0) * tired_mult
+	return bonus * tired_mult  # 피로는 감독이 더해 준 몫에만 (주민만으로도 100%는 돌아감)
+
+
+## 「두 건물」 특성 감독이 맞닿은 건물에 감독 보너스 절반 (감독이 없는 건물만)
+func _two_buildings_bonus(b: Dictionary) -> float:
+	if String(b.assigned) != "":
+		return 0.0
+	var area: Rect2i = Rect2i(b.pos, building_data(b.id).size).grow(1)
+	for other: Dictionary in buildings:
+		var who: String = String(other.get("assigned", ""))
+		if who == "" or other.uid == b.uid or not sup_traits(who).has("two_buildings") or not sup_working(who) or int(other.days_left) > 0:
+			continue
+		if area.intersects(Rect2i(other.pos, building_data(other.id).size)):
+			return sup_bonus(who, b) * 0.5
+	return 0.0
+
+
+# ── 감독 ★ · 특성 (C-099) ────────────────────────────
+
+func sup_star(unit_id: String) -> int:
+	return int(companions.get(unit_id, {}).get("star", 1))
+
+
+func sup_traits(unit_id: String) -> Array:
+	return companions.get(unit_id, {}).get("traits", [])
+
+
+## 맞는 건물 (◎): 건물 데이터의 맞는 동료 · 감독마다 정해진 건물 (★1~3 무작위, C-099)
+func sup_fits(unit_id: String, building_id: String) -> bool:
+	return building_data(building_id).fit_job == unit_id or Array(companions.get(unit_id, {}).get("fit", [])).has(building_id)
+
+
+## 지금 감독하고 있나: 피로 80 아래 · 겁쟁이는 의심 60↑이면 안 함
+func sup_working(unit_id: String) -> bool:
+	var info: Dictionary = companions.get(unit_id, {})
+	if int(info.get("fatigue", 0)) >= rules.fatigue_no_work:
+		return false
+	return not (sup_traits(unit_id).has("coward") and suspicion >= rules.sup_coward_suspicion)
+
+
+## 이 건물 감독이 이 특성으로 일하고 있나
+func sup_trait_on(b: Dictionary, trait_id: String) -> bool:
+	var who: String = String(b.get("assigned", ""))
+	return who != "" and int(b.days_left) == 0 and sup_traits(who).has(trait_id) and sup_working(who)
+
+
+## 특성 이름 줄 (「일벌레 · 스승」)
+func sup_trait_names(unit_id: String) -> String:
+	var names: Array[String] = []
+	for id: String in sup_traits(unit_id):
+		names.append(String(rules.sup_traits.get(id, {}).get("name", id)))
+	return " · ".join(names)
+
+
+## ★별 특성 뽑기 (얻을 때 한 번, 바뀌지 않음)
+static func roll_sup_traits(r: TerritoryRules, star: int, roll: RandomNumberGenerator) -> Array[String]:
+	var list: Array[String] = []
+	var slots: Array = r.sup_trait_slots[clampi(star, 1, 5) - 1]
+	for tier_name: String in slots:
+		var tier: String = tier_name
+		if star == 1 and roll.randf() < r.sup_bad_chance:
+			tier = "bad"
+		var pool: Array[String] = []
+		for id: String in r.sup_traits:
+			if String(r.sup_traits[id].tier) == tier and not list.has(id):
+				pool.append(id)
+		if not pool.is_empty():
+			list.append(pool[roll.randi_range(0, pool.size() - 1)])
+	return list
 
 
 ## 우물 반경 안의 식당 효율 +10% · 농장 +10% (buildings.md 2-2, C-059)
@@ -1901,15 +1976,31 @@ func advance_day() -> Array[String]:
 	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
 	for unit_id: String in companions:
 		var info: Dictionary = companions[unit_id]
-		var change: int = rules.fatigue_work
-		if assigned_building(unit_id).is_empty():
+		var change: int = roundi(rules.fatigue_work * _sup_fatigue_mult(unit_id))
+		var at: Dictionary = assigned_building(unit_id)
+		if not at.is_empty() and int(at.days_left) == 0 and sup_working(unit_id):  # 감독 경험 (C-099): 감독한 날마다 +50, 레벨 × 150
+			info.exp = int(info.get("exp", 0)) + rules.sup_exp_per_day
+			while int(info.exp) >= int(info.get("level", 1)) * rules.sup_exp_per_level:
+				info.exp = int(info.exp) - int(info.get("level", 1)) * rules.sup_exp_per_level
+				info.level = int(info.get("level", 1)) + 1
+				report.append("%s: 감독 레벨 %d (효율 +%d%%)" % [companion_name(unit_id), int(info.level), roundi(rules.eff_per_level * 100 * (int(info.level) - 1))])
+		if sup_traits(unit_id).has("greedy"):  # 욕심쟁이: 하루 금화 −5
+			gold = maxi(gold - rules.sup_greedy_gold, 0)
+		if at.is_empty():
 			change = rules.fatigue_lodging if lodging_left > 0 else rules.fatigue_floor
 			lodging_left -= 1
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
 		if info.fatigue >= rules.fatigue_no_work and not assigned_building(unit_id).is_empty():  # 쓰러지기 직전: 감독 못 함 → 숙소로 (C-052)
 			unassign(unit_id)
-			var who_path: String = "res://data/units/%s.tres" % unit_id
-			report.append("%s: 너무 지쳐 감독을 그만두고 쉬러 갔습니다. (피로 %d)" % [(load(who_path) as UnitData).display_name if ResourceLoader.exists(who_path) else unit_id, info.fatigue])
+			report.append("%s: 너무 지쳐 감독을 그만두고 쉬러 갔습니다. (피로 %d)" % [companion_name(unit_id), info.fatigue])
+	# 감독 특성 기분 (C-099): 친절함 = 그 건물 일꾼 +2 · 카리스마 = 영지 전체 +3 (하루)
+	for b: Dictionary in buildings:
+		if sup_trait_on(b, "kind"):
+			for p: Dictionary in book.seated(int(b.uid)):
+				book.add_memory_text(p, "sup_kind", "친절한 감독", rules.sup_kind_mood, 1)
+		if sup_trait_on(b, "charisma"):
+			for p: Dictionary in book.people:
+				book.add_memory_text(p, "sup_charisma", "감독의 카리스마", rules.sup_charisma_mood, 1)
 	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
 	var smithy_eff: float = smithy_efficiency()
 	var waiting: Array[Dictionary] = []
@@ -2083,7 +2174,7 @@ func _close_work_day() -> void:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
 			continue
-		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency
+		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency + (rules.sup_careful_crit if sup_trait_on(b, "careful") else 0.0)  # 꼼꼼함 +5%p (C-099)
 		_produce(b, eff, "day", crit, lines, 0.0, true)
 	logistics.end_day()
 	_day_report.append_array(lines)
@@ -3740,3 +3831,25 @@ func supervising(unit_id: String) -> Dictionary:
 		if String(b.get("assigned", "")) == unit_id:
 			return b
 	return {}
+
+
+## 동료 · 감독 이름 (데이터가 없으면 id)
+func companion_name(unit_id: String) -> String:
+	var custom: String = String(companions.get(unit_id, {}).get("name", ""))
+	if custom != "":
+		return custom
+	var path: String = "res://data/units/%s.tres" % unit_id
+	return (load(path) as UnitData).display_name if ResourceLoader.exists(path) else unit_id
+
+
+## 감독 피로 배율 (C-099 특성): 게으름 ×1.5 · 부지런함 ×0.8 · 철인 ×0.5
+func _sup_fatigue_mult(unit_id: String) -> float:
+	var mult: float = 1.0
+	var traits: Array = sup_traits(unit_id)
+	if traits.has("lazy"):
+		mult *= rules.sup_lazy_fatigue
+	if traits.has("diligent"):
+		mult *= rules.sup_diligent_fatigue
+	if traits.has("ironman"):
+		mult *= rules.sup_ironman_fatigue
+	return mult
