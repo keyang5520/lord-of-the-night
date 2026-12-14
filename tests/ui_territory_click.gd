@@ -444,7 +444,7 @@ func _run() -> void:
 	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059)")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
-	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.contains("누굴 들일까요"), "오두막 창이 바로 열림 (세바스: 누굴 들일까요?)")
+	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.begins_with("오두막 완공: ") and scene._prompt.text.ends_with("들어가 삽니다"), "오두막 창이 바로 열림 + 「오두막 완공: … 들어가 삽니다」 (C-078: %s)" % scene._prompt.text)
 	var movers: Array = scene._t.book.people.filter(func(q: Dictionary) -> bool: return int(q.home) == int(built.uid))  # 자동으로 들어온 사람 (C-063: 토빈이 있어 누가 들어올지는 집 배정 규칙대로)
 	var greta: Dictionary = movers[-1] if not movers.is_empty() else scene._t.book.people[1]
 	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)

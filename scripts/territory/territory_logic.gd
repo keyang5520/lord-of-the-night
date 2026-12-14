@@ -238,6 +238,8 @@ var _day_report: Array[String] = []
 ## 화면 사건 기록에 아직 안 옮긴 문장 (바로 완공) · 방금 바로 완공된 건물 uid (화면이 그 건물 창을 엶, 0 = 없음)
 var events: Array[String] = []
 var just_completed: int = 0
+## 방금 완공된 집에 들어간 사람 한 줄 (C-078 「움막 완공: 토빈이 들어가 삽니다」, 화면이 안내 줄에 띄움)
+var move_in_text: String = ""
 var _acc: Dictionary = {}
 var _got: Dictionary = {}
 
@@ -703,9 +705,20 @@ func add_build_work(b: Dictionary, amount: float) -> bool:
 func _complete_now(b: Dictionary, label: String) -> void:
 	var lines: Array[String] = []
 	_on_completed(b, label, lines)
+	var moved: Array[Dictionary] = book.assign_homes(int(b.uid))  # 집이면 노숙하던 사람이 바로 들어감 (C-078)
+	move_in_text = ""
+	if is_home(b):
+		var names: Array[String] = []
+		for m: Dictionary in moved:
+			if int(m.uid) == int(b.uid):
+				names.append(String(m.person.name))
+				logistics.walk_home(m.person)  # 놀고 있으면 바로 걸어감 (일하는 중이면 근무가 끝난 뒤)
+		if not names.is_empty():
+			move_in_text = "%s 완공: %s 들어가 삽니다" % [building_data(b.id).display_name,
+				BattleTypes.josa(names[0], "이", "가") if names.size() == 1 else "%s 외 %d명이" % [names[0], names.size() - 1]]
+			lines.append(move_in_text)
 	_day_report.append_array(lines)
 	events.append_array(lines)
-	book.assign_homes()
 	book.assign_jobs()
 	just_completed = b.uid
 
@@ -1698,9 +1711,9 @@ func work_until(m: int) -> Array[String]:
 ## 근무가 끝난 뒤 ~ 다음 날 06:00 (C-068): 영지민은 집에서 잠 (광장 축제 날은 22:00까지 광장). 10분마다 축제 · 고백만
 func _evening_until(m: int) -> Array[String]:
 	var lines: Array[String] = []
-	if not logistics.agents.is_empty():
-		logistics.end_day()  # 일하던 사람은 집으로
+	logistics.end_day()  # 일하던 사람은 집으로 걸어감 (C-078)
 	while minute < m:
+		logistics.walk_tick()
 		minute += 1
 		if minute % 10 == 0:
 			var life_lines: Array[String] = []

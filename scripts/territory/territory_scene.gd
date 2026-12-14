@@ -1902,8 +1902,8 @@ func _after_instant() -> void:
 	_set_mode(Mode.SELECT)
 	_open_view("")
 	_selected_uid = uid
-	if _t.is_home(b):
-		_prompt.text = "세바스: 새 집입니다. 누굴 들일까요?"
+	if _t.is_home(b):  # 노숙하던 사람이 바로 들어감 (C-078): 「움막 완공: 토빈이 들어가 삽니다」, 빈자리가 남으면 들이기
+		_prompt.text = _t.move_in_text if _t.move_in_text != "" else "세바스: 새 집입니다. 들어올 사람이 생기면 알아서 들어갑니다."
 	else:
 		_flash_uid = uid
 		_prompt.text = "%s 완공! 누가 일할까요? (빈 칸 「+」)" % TerritoryLogic.building_data(b.id).display_name
@@ -1943,7 +1943,7 @@ func _house_section(b: Dictionary) -> void:
 		circles.add_child(slot)
 	_side.add_child(circles)
 	if living.is_empty():
-		_side_label("세바스: 새 집입니다. 누굴 들일까요?", 12)
+		_side_label("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.", 12)
 	var row := HFlowContainer.new()
 	for p in living:
 		var out := Button.new()

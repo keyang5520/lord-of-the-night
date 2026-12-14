@@ -10,7 +10,7 @@ extends RefCounted
 ##   overflowing()이 true → 화면이 게임 시계를 멈추고 「넘친 물건」 창 (discard로 버려 맞춤).
 ## - 건설: 건축소 칸에 앉은 영지민(건축공)이 현장까지 걸어가 혼자 지음 (현장 하나에 한 명, 주문 순서대로).
 ## - 영지민 걷기 (residents.md 7-1): 칸 영지민은 근무 시작에 집 → 건물로, 배고프면 먹을 곳으로. 길은 AStarGrid2D.
-## 1분 = tick(). 근무가 끝나면 end_day()가 영지민을 집으로 보냄 (지도에서 사라짐).
+## 1분 = tick(). 근무가 끝나면 end_day()가 영지민을 집 문까지 걸려 보냄 (C-078 퇴근 걷기, 저녁엔 walk_tick). 새 집에 들어간 노는 사람도 walk_home으로 걸어감.
 
 ## 영주 집 (문 열쇠)
 const CASTLE: int = 0
@@ -416,8 +416,14 @@ func _sync_agents() -> void:
 		var sb: Dictionary = t.assigned_building(unit_id)
 		if not evening and not sb.is_empty() and sb.days_left == 0:
 			want["c:" + unit_id] = [t.companions[unit_id], int(sb.uid)]
+	var walk_from: Dictionary = {}
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
+		if a.kind == "home":  # 집으로 걷는 중 (C-078): 일하러 가야 하면 그 자리에서 바로 일꾼으로, 아니면 계속 걸음
+			if want.has(key):
+				walk_from[key] = a.cell
+				agents.erase(key)
+			continue
 		if a.task.get("type", "") == "eat" and want.has(key):
 			continue  # 밥 먹는 중엔 일자리가 바뀌어도 다 먹고 바꿈
 		if not want.has(key) or want[key][1] != a.home:
@@ -427,8 +433,8 @@ func _sync_agents() -> void:
 			continue
 		var who: Dictionary = want[key][0]
 		var start: Vector2i = door(CASTLE)
-		if key.begins_with("p:") and int(who.get("home", 0)) != 0:
-			start = door(int(who.home))
+		if key.begins_with("p:"):
+			start = Vector2i(walk_from.get(key, rest_door(who)))  # 걷던 사람은 걷던 자리에서 (C-078)
 		agents[key] = {"key": key, "kind": "seat" if key.begins_with("p:") else "super", "who": who, "home": want[key][1], "cell": start, "path": [] as Array[Vector2i],
 			"step": 0.0, "step_cost": 0.0, "task": {}, "work": 0.0, "wait": 0, "eff": _eff(key, who)}
 
@@ -454,10 +460,14 @@ func tick() -> void:
 		_rebuild()
 	_sync_agents()
 	_lord_builds()
+	var arrived: Array[String] = []
 	for a: Dictionary in agents.values():
 		if int(a.get("eat_wait", 0)) > 0:
 			a.eat_wait = int(a.eat_wait) - 1
 		if not a.path.is_empty() and not _move(a):
+			continue
+		if a.kind == "home":
+			arrived.append(String(a.key))  # 집 문에 닿음 → 들어감 (그림은 집 앞, C-078)
 			continue
 		if a.task.get("type", "") == "eat":
 			_do_eat(a)
@@ -466,6 +476,8 @@ func tick() -> void:
 			_supervise(a)
 		else:
 			_seat(a)
+	for key: String in arrived:
+		agents.erase(key)
 
 
 ## 감독 동료 (C-052 ⑥): 건물 문 앞까지 걸어가서 감독 (효과는 TerritoryLogic.efficiency · special)
@@ -866,7 +878,62 @@ func _cook(a: Dictionary, b: Dictionary) -> void:
 
 ## 근무 끝: 영지민은 집으로 (짓던 현장은 진행 막대를 남기고 멈춤)
 func end_day() -> void:
-	agents.clear()
+	for key: String in agents.keys():
+		var a: Dictionary = agents[key]
+		if a.kind == "home":
+			continue
+		if not key.begins_with("p:"):
+			agents.erase(key)  # 감독 동료는 성으로 (그리지 않음)
+			continue
+		_to_home(a)  # 퇴근 (C-078): 일하던 자리에서 집 문까지 걸어감 (집이 없으면 성문 앞)
+
+
+## 이 영지민이 쉬는 자리 (집 문 · 집이 없으면 성문 앞 · 첫 건축공 토빈은 건축소 앞, C-076)
+func rest_door(p: Dictionary) -> Vector2i:
+	var t: TerritoryLogic = _terr()
+	if int(p.home) != 0 and not t.by_uid(int(p.home)).is_empty():
+		return door(int(p.home))
+	if int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():
+		return door(int(p.stand))
+	return door(CASTLE)
+
+
+## 집으로 걷기 (C-078): 새 집에 들어간 노는 사람은 성문 앞(또는 서 있던 자리)에서 새 집 문까지. 일하는 중이면 아무것도 안 함 (퇴근 때 걸어감)
+func walk_home(p: Dictionary) -> void:
+	var key: String = "p:%d" % int(p.id)
+	if agents.has(key):
+		return
+	if dirty:
+		_rebuild()
+	var from: Vector2i = door(CASTLE)
+	if int(p.get("stand", 0)) != 0 and not _terr().by_uid(int(p.stand)).is_empty():
+		from = door(int(p.stand))
+	var a: Dictionary = {"key": key, "kind": "home", "who": p, "home": int(p.home), "cell": from, "path": [] as Array[Vector2i],
+		"step": 0.0, "step_cost": 0.0, "task": {"type": "home"}, "work": 0.0, "wait": 0, "eff": 1.0}
+	agents[key] = a
+	_to_home(a)
+
+
+func _to_home(a: Dictionary) -> void:
+	a.kind = "home"
+	a.task = {"type": "home"}
+	a.work = 0.0
+	if not _go(a, rest_door(a.who)) or a.path.is_empty():
+		agents.erase(String(a.key))
+
+
+## 근무가 끝난 뒤 1분 (저녁 · 밤, C-078): 집으로 걷는 사람만 움직임. 광장 축제에 모인 사람은 광장에 (걷기 끝)
+func walk_tick() -> void:
+	var t: TerritoryLogic = _terr()
+	for key: String in agents.keys():
+		var a: Dictionary = agents[key]
+		if a.kind != "home" or (t.life != null and t.life.attending(a.who)) or _move(a):
+			agents.erase(key)
+
+
+## 걷는 중인 사람이 있나 (화면이 저녁에도 다시 그림)
+func walking_home() -> bool:
+	return agents.values().any(func(a: Dictionary) -> bool: return a.kind == "home")
 
 
 func to_dict() -> Dictionary:

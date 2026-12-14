@@ -238,16 +238,27 @@ func _pick_weighted(weights: Dictionary) -> String:
 
 # ── 집·일자리 (residents.md 7장) ──────────────────────
 
-## 집 빈자리 (residents.md 8장, C-020): 집이 없거나 무너진 영지민을 빈자리로 (어른 정원만큼). 자리가 없으면 집 없음 → 노숙.
-## 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장). 그 집이 없어지면(철거) 다시 자동. home_pref −1 = 「내보내기」 (집 없이)
-func assign_homes() -> void:
+## 집 빈자리 (residents.md 8장, C-020 · C-078): **노숙하는 영지민만** 빈자리로 (어른 정원만큼). 집이 있는 사람은 자동으로 절대 안 옮김.
+## 들어가는 순서 (C-078): ♥? 둘 (같은 집, 둘 다 기분 +5) → 남녀 한 쌍 → 피로 높은 사람. 공동 숙소는 이 순서로 앞에서부터.
+## first_uid를 주면 그 집부터 채움 (완공 순간). 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장), 그 집이 없어지면(철거) 다시 자동.
+## home_pref −1 = 「내보내기」 (집 없이): 내보낸 그날(out_day)만 자동에서 빠지고, 다음 날부터 다시 자동 대상.
+## 돌려줌: 새로 들어간 사람들 [{person, uid}]
+func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var free: Dictionary = {}
+	var order: Array[int] = []
+	if first_uid != 0 and t.is_home(t.by_uid(first_uid)):
+		order.append(first_uid)
 	for b in t.buildings:
 		if t.is_home(b):
 			free[b.uid] = TerritoryLogic.building_data(b.id).beds
+			if not order.has(int(b.uid)):
+				order.append(int(b.uid))
 	for p in people:
 		var pref: int = int(p.get("home_pref", 0))
+		if pref < 0 and int(p.get("out_day", -1)) != t.day:
+			p.home_pref = 0  # 내보낸 다음 날부터 다시 자동 (C-078)
+			pref = 0
 		if pref > 0 and not free.has(pref):
 			p.home_pref = 0
 		elif pref > 0:
@@ -259,14 +270,74 @@ func assign_homes() -> void:
 			free[p.home] -= 1
 		elif p.home != 0:
 			p.home = 0
-	for p in people:
-		if p.home != 0 or int(p.get("home_pref", 0)) < 0:
+	var moved: Array[Dictionary] = []
+	var waiting: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return int(p.home) == 0 and int(p.get("home_pref", 0)) == 0)
+	if waiting.is_empty():
+		return moved
+	for uid: int in order:
+		if int(free[uid]) <= 0 or waiting.is_empty():
 			continue
-		for uid: int in free:
-			if free[uid] > 0:
+		for group: Array in _move_in_groups(waiting):
+			if group.size() > int(free[uid]):
+				continue  # 짝은 둘이 같이 들어갈 자리가 있을 때만 (안 되면 다음 묶음)
+			for p: Dictionary in group:
 				p.home = uid
-				free[uid] -= 1
+				waiting.erase(p)
+				moved.append({"person": p, "uid": uid})
+				_write_log(p, "moved")
+			free[uid] = int(free[uid]) - group.size()
+			if group.size() == 2 and _crush_pair(group):
+				for p: Dictionary in group:
+					add_memory_text(p, "together", "같은 집에 삶 ♥", 5, 3)
+			if int(free[uid]) <= 0:
 				break
+		while int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
+			var p: Dictionary = waiting.pop_front()
+			p.home = uid
+			moved.append({"person": p, "uid": uid})
+			_write_log(p, "moved")
+			free[uid] = int(free[uid]) - 1
+	return moved
+
+
+## 들어갈 묶음 (C-078 순서): ♥? 둘 → 남녀 한 쌍 (피로 높은 쪽부터) → 한 사람씩 (피로 높은 순). waiting은 피로 높은 순으로 정렬해 둠
+func _move_in_groups(waiting: Array[Dictionary]) -> Array:
+	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.fatigue) > int(b.fatigue) if int(a.fatigue) != int(b.fatigue) else int(a.id) < int(b.id))
+	var groups: Array = []
+	var used: Dictionary = {}
+	var t: TerritoryLogic = _terr()
+	if t.life != null:
+		for pair: Array in t.life.crushes:
+			var a: Dictionary = by_id(int(pair[0]))
+			var b: Dictionary = by_id(int(pair[1]))
+			if waiting.has(a) and waiting.has(b):
+				groups.append([a, b])
+				used[int(a.id)] = true
+				used[int(b.id)] = true
+	var men: Array = waiting.filter(func(p: Dictionary) -> bool: return not used.has(int(p.id)) and String(p.get("gender", "")) == "m")
+	var women: Array = waiting.filter(func(p: Dictionary) -> bool: return not used.has(int(p.id)) and String(p.get("gender", "")) == "f")
+	for i in mini(men.size(), women.size()):
+		groups.append([men[i], women[i]])
+		used[int(men[i].id)] = true
+		used[int(women[i].id)] = true
+	for p: Dictionary in waiting:
+		if not used.has(int(p.id)):
+			groups.append([p])
+	return groups
+
+
+## ♥? 둘 (고백한 사이, village_life crushes)이면 같이 들어갔으니 목록에서 뺌. 그 둘이었나
+func _crush_pair(group: Array) -> bool:
+	var t: TerritoryLogic = _terr()
+	if t.life == null:
+		return false
+	for i in t.life.crushes.size():
+		var pair: Array = t.life.crushes[i]
+		if [int(pair[0]), int(pair[1])].has(int(group[0].id)) and [int(pair[0]), int(pair[1])].has(int(group[1].id)):
+			t.life.crushes.remove_at(i)
+			return true
+	return false
 
 
 ## 집 없는 영지민 (screens.md ⑧-1 ①): 성문 앞에서 노숙 (C-020: 예전 성 아랫마을 움막 20자리는 없앰)
@@ -297,11 +368,13 @@ func residents_of(uid: int) -> Array[Dictionary]:
 	return people.filter(func(o: Dictionary) -> bool: return o.home == uid)
 
 
-## 집을 직접 정함 (C-005 4장): 집 uid 또는 0 = 집 없이 (노숙). 새벽 자동 배정이 덮어쓰지 않음. 자리가 없으면 false
+## 집을 직접 정함 (C-005 4장): 집 uid 또는 0 = 집 없이 (노숙). 고른 집은 자동이 안 바꿈, 「집 없이」는 그날만 (C-078). 자리가 없으면 false
 func set_home(p: Dictionary, uid: int) -> bool:
 	if uid != 0 and not home_options(p).has(uid):
 		return false
 	p.home_pref = uid if uid != 0 else -1
+	if uid == 0:
+		p.out_day = _terr().day  # 「내보내기」 · 집 없이: 그날만 자동에서 빠짐 (C-078)
 	if p.home != uid:
 		p.home = uid
 		_write_log(p, "moved")
@@ -1161,6 +1234,7 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "fear", "loyalty", "donations", "low_days", "petition_day", "rest_until", "stand"]:
 		p[key] = int(p.get(key, 0))
 	p.sick_until = int(p.get("sick_until", -1))
+	p.out_day = int(p.get("out_day", -1))  # 「내보내기」 한 날 (C-078)
 	p.last_meals = Array(p.get("last_meals", [])).map(func(x: Variant) -> String: return String(x))
 	for key in []:
 		p[key] = int(p.get(key, 0))

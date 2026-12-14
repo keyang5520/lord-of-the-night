@@ -60,6 +60,7 @@ func _init() -> void:
 	_run("C-059: 건축공 동시 공사 (현장 하나에 한 명)", _test_hauling_hands)
 	_run("C-059: 광산 → 제련소", _test_mine)
 	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
+	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-010: 256×256 한 장 · 구역 · 옛 저장", _test_big_map)
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
@@ -2035,6 +2036,69 @@ func _test_mine() -> void:
 	_check(t.steel >= 1, "8시간: 광산 철광석 → 제련소 강철 %d (철광석 %d)" % [t.steel, t.ore])
 
 
+## C-078: 집이 완공되면 노숙하던 사람이 바로 들어감 (♥? → 남녀 쌍 → 피로 순) · 자동 이사 없음 · 내보낸 날만 제외 · 걸어가기 · 퇴근 걷기
+func _test_auto_move_in() -> void:
+	var t := _flat()
+	t.rules.migrate_per_day = 0
+	t.book.people.clear()
+	var mk := func(gender: String, fatigue: int) -> Dictionary:
+		var p: Dictionary = t.book.make("migrant", "human", {"gender": gender})
+		t.book.next_id += 1
+		p.fatigue = fatigue
+		t.book.people.append(p)
+		return p
+	var a: Dictionary = mk.call("m", 60)
+	var b: Dictionary = mk.call("f", 20)
+	var c: Dictionary = mk.call("m", 90)
+	var d: Dictionary = mk.call("f", 10)
+	t.life.crushes = [[int(a.id), int(d.id)]]
+	var build := func(id: String, pos: Vector2i) -> Dictionary:
+		t.buildings.append({"uid": t.next_uid, "id": id, "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+		t.next_uid += 1
+		t.logistics.dirty = true
+		t._complete_now(t.buildings[-1], "완공")
+		return t.buildings[-1]
+	var hovel: Dictionary = build.call("hovel", Vector2i(2, 2))
+	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.is_empty() and a.memories.any(func(m: Dictionary) -> bool: return m.key == "together"),
+		"움막 완공 → ♥? 둘(피로와 상관없이)이 먼저 같이 들어감 · 기분 +5 「같은 집에 삶 ♥」")
+	_check(t.move_in_text == "움막 완공: %s 외 1명이 들어가 삽니다" % [a.name if t.book.people.find(a) < t.book.people.find(d) else d.name] or t.move_in_text.begins_with("움막 완공: ") and t.move_in_text.ends_with("외 1명이 들어가 삽니다"),
+		"알림 한 줄 (%s)" % t.move_in_text)
+	var e: Dictionary = mk.call("m", 95)
+	var house: Dictionary = build.call("house", Vector2i(4, 2))
+	_check(int(e.home) == int(house.uid) and int(b.home) == int(house.uid) and int(c.home) == 0 and t.book.pairs_in(house) == 1,
+		"오두막 완공 → 남녀 한 쌍 (남자는 피로 높은 %s) · ♥ 짝, 혼자 남은 %s는 노숙" % [e.name, c.name])
+	_check(t.logistics.agents.has("p:%d" % int(e.id)) and t.logistics.agents["p:%d" % int(e.id)].kind == "home", "노는 사람은 성문 앞에서 새 집으로 걸어감")
+	for i in 60:
+		t.logistics.tick()
+	_check(not t.logistics.agents.has("p:%d" % int(e.id)), "집 문에 닿으면 들어감 (걷기 끝)")
+	var dorm: Dictionary = build.call("dormitory", Vector2i(2, 12))
+	_check(int(c.home) == int(dorm.uid) and int(a.home) == int(hovel.uid) and int(e.home) == int(house.uid), "공동 숙소 완공: 노숙하던 사람만 · 집이 있는 사람은 안 옮김")
+	t.book.assign_homes()
+	_check(int(a.home) == int(hovel.uid) and int(b.home) == int(house.uid), "새벽 정리에도 안 옮김")
+	# 내보내기: 그날만 빠짐 → 다음 날 다시 자동
+	t.book.set_home(c, 0)
+	t.book.assign_homes()
+	_check(int(c.home) == 0 and int(c.home_pref) == -1, "내보낸 날: 빈자리가 있어도 노숙")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	var c2: Dictionary = copy.book.by_id(int(c.id))
+	_check(int(c2.home) == 0 and int(c2.out_day) == t.day, "저장 → 불러오기: 내보낸 날")
+	t.day += 1
+	t.book.assign_homes()
+	_check(int(c.home) != 0 and int(c.home_pref) == 0, "다음 날 아침: 다시 자동으로 빈자리에 (%d)" % int(c.home))
+	# 퇴근 걷기: 일하던 사람은 근무가 끝나면 일터에서 집 문까지 걸어감
+	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(14, 2))
+	t.book.set_job(b, "gather", yard.uid)
+	for i in 30:
+		t.logistics.tick()
+	var key: String = "p:%d" % int(b.id)
+	_check(t.logistics.agents.has(key) and t.logistics.agents[key].kind == "seat", "근무 중: 벌목장 칸에서 일함")
+	t.logistics.end_day()
+	_check(t.logistics.agents.has(key) and t.logistics.agents[key].kind == "home" and not t.logistics.agents[key].path.is_empty(), "근무 끝 → 집으로 걷기 시작")
+	for i in 60:
+		t.logistics.walk_tick()
+	_check(not t.logistics.agents.has(key), "저녁 동안 걸어 집에 들어감")
+
+
 ## C-077: 가공 건물은 정한 수만큼만 (새로 지으면 0개 · n개 만들기 · ∞ 계속 · 원료 모자라면 쉬고 이어짐 · 칸 2 · 저장 · 옛 저장)
 func _test_craft_count() -> void:
 	var t := _flat()
@@ -3122,14 +3186,18 @@ func _test_life() -> void:
 	# ④ 다음 날 07:00 첫 바람 = 「같은 방을 쓰고 싶어요」 → 같은 집 → ♥
 	t.work_until(t.rules.together_wish_minute)
 	_check(life.wish.get("kind", "") == "together" and life.wish_text().contains("같은 방을 쓰고 싶어요"), "07:00 첫 바람: 「%s」" % life.wish_text())
-	_put_building(t, "house", Vector2i(0, 0))
-	for p in t.book.people:
-		p.home = 0
 	var pair: Array = life.crushes[0]
-	var said: String = life.place_together(0)
-	_check(said.contains("♥") and int(t.book.by_id(int(pair[0])).home) == int(t.book.by_id(int(pair[1])).home) and life.crushes.size() == 1, "♥? 한 쌍을 같은 집에 → ♥")
+	_put_building(t, "house", Vector2i(0, 0))
+	for p in t.book.people:  # C-078: 노숙하는 사람이 생기면 ♥? 둘이 먼저 같은 집에 (place_together 없이)
+		p.home = 0
+		p.home_pref = 0
+	life.crushes = [pair, life.confessed[1]]
+	t.book.assign_homes()
+	var lovers: Dictionary = t.book.by_id(int(pair[0]))
+	_check(int(lovers.home) != 0 and int(lovers.home) == int(t.book.by_id(int(pair[1])).home) and not life.crushes.has(pair)
+		and lovers.memories.any(func(m: Dictionary) -> bool: return m.key == "together"), "♥? 한 쌍은 빈 집에 먼저 같이 들어감 → ♥ (C-078)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
-	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == 1 and copy.dusk_day == t.dusk_day, "축제 · ♥? 저장")
+	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == life.crushes.size() and copy.dusk_day == t.dusk_day, "축제 · ♥? 저장")
 	# 감찰 날 · 28일은 굴리지 않음
 	t.day = t.rules.audit_day
 	_check(not life.roll_festival(), "감찰 날은 축제 없음")
