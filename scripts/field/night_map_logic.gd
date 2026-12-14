@@ -22,15 +22,16 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue"]
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스",
 	"outpost": "초소", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
-	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대"}
+	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대",
+	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
-	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite",
+	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
 	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest",
 	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "boss": "boss"}
@@ -109,8 +110,12 @@ var party_ids: Array[String] = []
 var party_level: float = 1.0
 ## 파티 전투력 (RunState.party_power, 위험도 해골용). 0이면 party_ids · party_level로 어림
 var party_power: float = 0.0
-## 이 밤 핀에 숨어 있는 동료: 자리 id → 유닛 id (RunPlan.recruits)
+## 이 밤 핀에 숨어 있는 사람: 자리 id → 구출 id (C-099 ★4 기한 구출, 이기면 합류)
 var recruit_points: Dictionary = {}
+## ★4 기한 구출 (C-099): 자리 id → {id, name, guard, need (모자란 것, "" = 열림), left (남은 날)} — 런이 넣음
+var rescue_pins: Dictionary = {}
+## 이 밤에 가 본 자리 (런이 자리별 횟수로 셈)
+var visited: Array[String] = []
 ## 영주 지도 능력 남은 횟수 · 다음 이동은 박쥐로 · 다음 전투는 기습 · 피 냄새를 썼나
 var bat_left: int = 2
 var dark_left: int = 2
@@ -362,8 +367,9 @@ func _scaled(total: int, bat: bool) -> int:
 	return total
 
 
+## 파티에 그 능력이 있나: 그 유닛 또는 그 직업의 사냥꾼
 func in_party(unit_id: String) -> bool:
-	return party_ids.has(unit_id)
+	return party_ids.any(func(id: String) -> bool: return id == unit_id or Units.template_of(id) == unit_id)  # 사냥꾼은 직업 틀로 (전사 = 볼크의 능력, C-099)
 
 
 ## 이 길로 갈 수 있나: 양 끝이 열려 있고, 박쥐 지름길은 박쥐로만, 바위로 막힌 길은 볼크가 있어야
@@ -643,6 +649,27 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_specials(events)
 	_place_frontier(events)
 	_place_wolfpack(events)
+	_place_rescues(events)
+
+
+## ★4 기한 구출 (C-099 4 · 5장): 열린 자리에 ☠ 구출 핀 (지키는 적, 자리 레벨 +1), 조건이 모자라면 「?」 핀 (모자란 것만 보임)
+func _place_rescues(events: Array[NightEventData]) -> void:
+	for at: String in rescue_pins:
+		if not site_open(at):
+			continue
+		var info: Dictionary = rescue_pins[at]
+		var pin: Dictionary
+		if String(info.need) == "":
+			pin = _make_pin("rescue", at, events)
+			pin.battles = [String(info.guard)]
+			pin.level = int(pin.level) + 1
+			pin.rescue_name = String(info.name)
+			recruit_points[at] = String(info.id)
+		else:
+			pin = _make_pin("rescue_wait", at, events)
+			pin.need = String(info.need)
+		pin.title = "%s · D-%d" % [String(info.name) if String(info.need) == "" else "붙잡힌 사람", int(info.left)]
+		pins[at] = pin
 
 
 ## 서 · 늑대 무리 (C-097 짙은 숲, wolfpack_from_day부터): 서쪽 열린 빈 자리 하나 (2고리부터, 없으면 1고리)에 움직이는 핀
@@ -1065,6 +1092,8 @@ func move_to(to: String, plan: String = "") -> String:
 func _arrive(to: String, m: int, text: String, home: bool = false) -> String:
 	var before: int = _visible_count()
 	site = to
+	if not visited.has(to):  # 가 본 자리 (C-099 루: 늑대 굴 그림자)
+		visited.append(to)
 	_spend(m)
 	flags["seen:" + to] = true
 	revealed += maxi(_visible_count() - before, 0)
@@ -1174,6 +1203,9 @@ func pin_options() -> Array[Dictionary]:
 		options.append(_option("leave", "떠나기"))
 		return options
 	match String(pin.kind):
+		"rescue_wait":  # 구출 조건이 모자람 (C-099)
+			options.append({"id": "wait", "label": "모자람: " + String(pin.get("need", "")), "enabled": false, "reason": String(pin.get("need", ""))})
+			options.append(_option("leave", "떠나기"))
 		"traveler", "event", "lost", "grave", "trap":
 			var ev: NightEventData = _event(pin.event)
 			if ev == null:
@@ -1634,10 +1666,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 			if recruit_points.has(at) and int(pin.index) == 1:
 				var unit_id: String = recruit_points[at]
 				recruit_points.erase(at)
-				if not party_ids.has(unit_id):
-					party_ids.append(unit_id)
 				recruited.emit(unit_id)
-				message.emit("%s 합류했다!" % BattleTypes.josa(_unit_name(unit_id), "이", "가"))
+				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "감독으로 영지에" if Units.exists(unit_id) else "사냥꾼으로"])
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
 				if pin.kind == "beast" and fake_hunt_allowed and not fake_hunt_done:  # C-057
 					fake_hunt_site = at
@@ -1820,7 +1850,7 @@ func _unit_name(unit_id: String) -> String:
 func to_dict() -> Dictionary:
 	return {"map": map.resource_path, "day": day, "moon": moon, "boss_night": boss_night, "boss_override": boss_override.duplicate(), "start_clock": start_clock,
 		"minutes": minutes, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
-		"recruit_points": recruit_points.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
+		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
@@ -1861,6 +1891,9 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		night.loot[key] = int(d.loot[key])
 	night.flags = d.get("flags", {})
 	night.recruit_points = d.get("recruit_points", {})
+	night.rescue_pins = d.get("rescue_pins", {})
+	for v in d.get("visited", []):
+		night.visited.append(String(v))
 	night.bat_left = int(d.bat_left)
 	night.dark_left = int(d.dark_left)
 	night.scent_left = int(d.scent_left)

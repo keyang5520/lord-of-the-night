@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_ha4mn"]
+
+[resource]
+script = ExtResource("1_ha4mn")
+id = "h_elin"
+kind = "hunter"
+display_name = "엘린"
+job = "healer"
+site = "graveyard"
+day_from = 7
+day_to = 13
+need = "bed"
+guard = "ghoul|wraith|ghoul"
+hint_when = "day:6"
+hint = "남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다."
+miss = "묘지 야영지의 수녀 소식이 끊겼습니다."
+quote = "살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?"

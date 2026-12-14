@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_2eisu"]
+
+[resource]
+script = ExtResource("1_2eisu")
+id = "h_grey"
+kind = "hunter"
+display_name = "그레이"
+job = "beast"
+site = "bat_cave"
+day_from = 11
+day_to = 18
+need = "bed"
+guard = "bat_swarm|bat_swarm|ghoul"
+hint_when = "day:10"
+hint = "서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다."
+miss = "박쥐 동굴이 조용해졌답니다."
+quote = "(코를 킁킁) …피 냄새. 같은 편이군."

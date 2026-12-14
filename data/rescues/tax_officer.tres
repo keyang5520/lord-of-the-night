@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_j0geh"]
+
+[resource]
+script = ExtResource("1_j0geh")
+id = "tax_officer"
+display_name = "핀치"
+site = "bandit_fort"
+day_from = 10
+day_to = 16
+need = "level:tax_office:2;gold:300"
+guard = "bandit_accountant|bandit_raider|powder_bandit"
+hint_when = "wins:bandit_camp:1"
+hint = "도적 야영지에서 도적단 장부를 주웠습니다. 글씨가 지나치게 반듯하군요."
+miss = "도적단 회계가 장부를 들고 국경을 넘었답니다."
+quote = "마침 세금 걷을 사람이 필요하셨다고요?"

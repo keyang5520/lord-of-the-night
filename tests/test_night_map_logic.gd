@@ -159,7 +159,8 @@ func _test_tutorial_day4() -> void:
 	night.move_to("bandit_camp")
 	_check(night.minutes == 90 and night.is_waiting_battle(), "이정표 (큰길 30분) → 도적 야영지 (갈래 1시간), 도착하면 바로 전투")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(joined == ["hunter"] and night.party_ids.has("hunter"), "첫 전투를 이기면 리라 구출 (그 밤 파티에)")
+	_check(joined == ["hunter"] and night.recruit_points.is_empty(), "구출 자리 첫 전투를 이기면 구함 신호 (C-099: 파티엔 런이 넣음)")
+	night.party_ids.append("hunter")  # 궁수 (리라 틀)가 있으면
 	var options: Array[Dictionary] = night.pin_options()
 	_check(options.size() == 2 and options[0].id == "fight" and options[0].label.begins_with("더 털기") and options[1].id == "leave" and options[1].label == "떠나기", "더 털기 / 떠나기")
 	_check(night.pin_title().contains("적:"), "리라가 있으면 적 구성이 보임 (멀리 보기)")
@@ -192,7 +193,7 @@ func _test_tutorial_day5() -> void:
 	night.move_to("chapel")
 	_check(night.minutes == 60 and requests.size() == 1, "예배당 (순례길 1시간) → 바로 전투")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(night.party_ids.has("tax_officer"), "첫 전투 뒤 핀치 합류")
+	_check(night.recruit_points.is_empty(), "첫 전투 뒤 구함 (구출 지점이 비워짐)")
 	night.act("fight")
 	_check(requests[1].initiative == FieldLogic.Initiative.ENEMY_FIRST, "두 번째 전투: 적 선제 (숲의 매복)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
@@ -529,9 +530,9 @@ func _test_run() -> void:
 	_check(notes.size() == 2 and String(notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
 	_check(run.night_done and run.picks_left == 1 and run.night_wins == 2, "밤 끝 → 칙령 보상 1번 (이긴 전투 2)")
 	run.finish_return()
-	_check(not run.has_joined("hunter") and run.current_day() == 2, "2일 밤: 리라는 아직 (도적 야영지에서 구출)")
+	_check(run.current_day() == 2, "2일 밤")
 	var day2: NightMapLogic = run.make_night_map()
-	_check(day2.recruit_points.get("bandit_camp", "") == "hunter" and day2.pins.has("bandit_camp"), "2일 밤 지도: 도적 야영지에 리라")
+	_check(day2.recruit_points.is_empty() and day2.pins.has("bandit_camp"), "2일 밤 지도: 도적 야영지 (튜토리얼 밤 구출은 없음, C-099)")
 
 
 func _test_suspend() -> void:
@@ -572,7 +573,7 @@ func _test_tutorial_slide() -> void:
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.pins.size() == 2 and night.pins.has("forest_path") and night.pins.has("herb_grove"), "2일 밤에 첫 밤 핀 (숲길 · 약초 숲 늑대)")
 	run.night_index += 1
-	_check(run.current_day() == 3 and run.tutorial_step() == 2 and run.recruit_points().get("bandit_camp", "") == "hunter", "3일 밤 = 튜토리얼 밤 2 (도적 야영지 리라)")
+	_check(run.current_day() == 3 and run.tutorial_step() == 2 and run.recruit_points().is_empty(), "3일 밤 = 튜토리얼 밤 2 (구출 없음)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.rested_days == [1] and copy.tutorial_step() == 2, "저장: 쉰 밤")
 

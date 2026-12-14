@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_sdtxs"]
+
+[resource]
+script = ExtResource("1_sdtxs")
+id = "h_odo"
+kind = "hunter"
+display_name = "오도"
+job = "buffer"
+site = "watermill"
+day_from = 6
+day_to = 12
+need = "bed"
+guard = "bandit_raider|bandit_archer|bandit"
+hint_when = "day:5"
+hint = "동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요."
+miss = "물레방아의 악사가 팔려 갔답니다."
+quote = "북은 제가 칠 테니 싸움은 나리들이."

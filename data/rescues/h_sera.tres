@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_l4n5p"]
+
+[resource]
+script = ExtResource("1_l4n5p")
+id = "h_sera"
+kind = "hunter"
+display_name = "세라"
+job = "archer"
+site = "hunter_lodge"
+day_from = 9
+day_to = 15
+need = "bed"
+guard = "were_scout|wolf|wolf"
+hint_when = "day:8"
+hint = "서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요."
+miss = "사냥꾼 오두막이 불탔답니다."
+quote = "화살 열 대면 늑대인간 하나. 셈은 정확해요."

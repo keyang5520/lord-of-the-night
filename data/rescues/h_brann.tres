@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_6hgd1"]
+
+[resource]
+script = ExtResource("1_6hgd1")
+id = "h_brann"
+kind = "hunter"
+display_name = "브란"
+job = "warrior"
+site = "spider_nest"
+day_from = 5
+day_to = 10
+need = "bed"
+guard = "spider|spider|spider"
+hint_when = "day:4"
+hint = "서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다."
+miss = "거미 둥지의 용병 소식이 끊겼습니다."
+quote = "내려 주면 칼값은 하지."

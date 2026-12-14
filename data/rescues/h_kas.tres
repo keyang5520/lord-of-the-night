@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_nyx7t"]
+
+[resource]
+script = ExtResource("1_nyx7t")
+id = "h_kas"
+kind = "hunter"
+display_name = "카스"
+job = "assassin"
+site = "checkpoint"
+day_from = 10
+day_to = 16
+need = "bed"
+guard = "road_patrol|crossbowman|road_patrol"
+hint_when = "day:9"
+hint = "동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요."
+miss = "검문소 교수대에 사람이 걸렸답니다."
+quote = "빚은 목으로 갚지. 남의 목으로."

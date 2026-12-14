@@ -1,0 +1,7 @@
+id,name,job,star,site,day_from,day_to,need,guard,hint_when,hint,miss,quote
+h_brann,브란,warrior,4,spider_nest,5,10,bed,spider|spider|spider,day:4,서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다.,거미 둥지의 용병 소식이 끊겼습니다.,내려 주면 칼값은 하지.
+h_sera,세라,archer,4,hunter_lodge,9,15,bed,were_scout|wolf|wolf,day:8,서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요.,사냥꾼 오두막이 불탔답니다.,화살 열 대면 늑대인간 하나. 셈은 정확해요.
+h_odo,오도,buffer,4,watermill,6,12,bed,bandit_raider|bandit_archer|bandit,day:5,동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요.,물레방아의 악사가 팔려 갔답니다.,북은 제가 칠 테니 싸움은 나리들이.
+h_kas,카스,assassin,4,checkpoint,10,16,bed,road_patrol|crossbowman|road_patrol,day:9,동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요.,검문소 교수대에 사람이 걸렸답니다.,빚은 목으로 갚지. 남의 목으로.
+h_grey,그레이,beast,4,bat_cave,11,18,bed,bat_swarm|bat_swarm|ghoul,day:10,서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다.,박쥐 동굴이 조용해졌답니다.,(코를 킁킁) …피 냄새. 같은 편이군.
+h_elin,엘린,healer,4,graveyard,7,13,bed,ghoul|wraith|ghoul,day:6,남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다.,묘지 야영지의 수녀 소식이 끊겼습니다.,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?

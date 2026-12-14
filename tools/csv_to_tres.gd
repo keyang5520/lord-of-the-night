@@ -164,7 +164,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -245,6 +245,8 @@ func _build_all() -> void:
 		_stars[row.id] = int(row.star)
 		_start_loyalty[row.id] = int(row.start_loyalty)
 		_loyalty_types[row.id] = row.loyalty_type
+		if String(row.get("rescue_site", "")) != "":  # ★4 기한 구출 (C-099 4장)
+			_make_rescue("sup", row.id, row.name, "", int(row.star), row, "rescue_")
 	for row in _read_csv("units.csv"):
 		_make_unit(row, false)
 	for row in _read_csv("enemies.csv"):
@@ -258,6 +260,8 @@ func _build_all() -> void:
 		_make_card(row)
 	for row in _read_csv("equipment.csv"):
 		_make_equipment(row)
+	for row in _read_csv("hunters.csv"):  # 이름 있는 사냥꾼 ★4 (C-099 5장)
+		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 
@@ -571,6 +575,40 @@ func _make_night_event(row: Dictionary) -> void:
 		_error("글 이벤트 %s: 선택지가 없음" % row.id)
 	ev.choices = choices
 	_save(ev, "res://data/night_events/%s.tres" % ev.id)
+
+
+## ★4 기한 구출 (C-099): 감독 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) → data/rescues/<id>.tres
+const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "moon", "bed", "day"]
+const HUNTER_JOBS: Array[String] = ["warrior", "archer", "buffer", "assassin", "beast", "healer"]
+
+
+func _make_rescue(kind: String, id: String, display_name: String, job: String, star: int, row: Dictionary, prefix: String) -> void:
+	var r := RescueData.new()
+	r.id = id
+	r.kind = kind
+	r.display_name = display_name
+	r.job = job
+	r.star = star
+	r.site = row[prefix + "site"]
+	r.day_from = int(row[prefix + ("from" if prefix != "" else "day_from")])
+	r.day_to = int(row[prefix + ("to" if prefix != "" else "day_to")])
+	r.need = row[prefix + "need"]
+	r.guard = row[prefix + "guard"]
+	r.hint_when = row[prefix + "hint_when"]
+	r.hint = row[prefix + "hint"]
+	r.miss = row[prefix + "miss"]
+	r.quote = row[prefix + "quote"]
+	if kind == "hunter" and not job in HUNTER_JOBS:
+		_error("사냥꾼 %s: 모르는 직업 '%s'" % [id, job])
+	if r.day_from > r.day_to:
+		_error("구출 %s: 기한이 거꾸로 (%d~%d)" % [id, r.day_from, r.day_to])
+	for part in (r.need + ";" + r.hint_when).split(";", false):
+		if not part.get_slice(":", 0) in RESCUE_NEEDS:
+			_error("구출 %s: 모르는 조건 '%s'" % [id, part])
+	for enemy in r.guard.split("|", false):
+		if not FileAccess.file_exists("res://data/enemies/%s.tres" % enemy) and not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/%s.tres" % enemy)):
+			_error("구출 %s: 모르는 적 '%s'" % [id, enemy])
+	_save(r, "res://data/rescues/%s.tres" % id)
 
 
 func _make_card(row: Dictionary) -> void:

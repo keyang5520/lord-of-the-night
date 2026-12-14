@@ -53,6 +53,7 @@ func _init() -> void:
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
 	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 훈련", _test_hunters)
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
+	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -811,33 +812,13 @@ func _test_run_link() -> void:
 	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 3)
 	field.recruit_points = run.recruit_points()
 	_check(field.recruit_points.is_empty(), "필드 모닥불에 숨은 동료 없음 (볼크는 2일 성문 면접)")
-	t.gate.offers = run.plan.interview_offers()
-	t.day = 2
-	var list: Array[Dictionary] = t.gate.open_today()
-	var volk: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "hidden" and a.unit == "blacksmith")
-	_check(volk >= 0 and list[volk].person.name == "볼크" and int(list[volk].person.skills.get("smith", 0)) == 3 and t.gate.recommended_job(list[volk]) == "build",
-		"2일 면접에 볼크 — 보통 지원자 모양 (C-026: 대장일 ★3 → 추천 건축)")
-	t.gate.accept(volk, "build", 0)
-	_check(t.gate.take_joined().is_empty() and t.residents == 4 and String(t.book.people[-1].get("companion_id", "")) == "blacksmith" and not run.companion_roster().has("blacksmith"),
-		"받으면 영지민 (영지민 4명 · 감찰에 셈, 아직 동료 아님)")
-	var hall := _put_building(t, "canteen", Vector2i(130, 120))
-	var marta: Dictionary = t.book.add(t.book.make("migrant", "human", {"name": "마르타", "gender": "f", "skills": {"cook": 3}}))
-	marta.companion_id = "cook"
-	marta.companion_since = 2
-	t.book.set_job(marta, "owner", hall.uid)
-	t.day = 3  # 2일 18:00 하루 진행 뒤: 2일에 받은 볼크는 아직
-	_check(run._reveal_companions().is_empty(), "받은 날 저녁엔 안 드러남 (C-064)")
-	t.day = 4  # 3일 18:00 하루 진행 뒤
-	var shown: Array[String] = run._reveal_companions()
-	_check(run.companion_roster().has("blacksmith") and run.companion_roster().has("cook") and t.residents == 3 and t.companions_revealed and shown.size() == 3,
-		"받은 다음 날 18:00에 동료로 드러남 (영지민 5 → 3, %s)" % [shown])
-	_check(hall.assigned == "cook" and shown.any(func(l: String) -> bool: return l.contains("식당 주인은 그대로")), "마르타는 식당 주인 그대로 (동료로 앉음)")
-	_check(shown.any(func(l: String) -> bool: return l.begins_with("볼크") and l.contains("하던 일 자리가 비었습니다")), "볼크가 하던 건축 자리는 빔")
+	run.recruit("blacksmith")  # 감독 동료는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
+	run.recruit("cook")
 	t.day = 1
 	_check(run.tonight_party_ids() == ["lord"], "C-099: 감독은 전투에 안 나감 · 사냥 길드가 없으면 영주 혼자 (%s)" % [run.tonight_party_ids()])
 	field.party_ids = run.tonight_party_ids()
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.territory.companions_revealed, "저장: 합류한 동료 · 드러남 표시")
+	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.companion_roster().has("cook"), "저장: 합류한 감독 동료")
 	var lonely := RunState.new(load("res://data/run/stage1_field.tres"))
 	lonely.start()
 	lonely.leave_territory()
@@ -851,6 +832,8 @@ func _test_run_link() -> void:
 	_check(t.residents == 6 and t.items.get("hide") == 1 and run.inventory.potion_small == 4, "길 잃은 사람 → 영지민 +3 (3 → 6), 가죽 → 영지 재료, 포션 → 소지품")
 
 	run.night_index = 3
+	run.recruit("hunter")  # 리라 · 핀치 = 구해 온 감독 (C-099 ⑤)
+	run.recruit("tax_officer")
 	for unit_id: String in ["tax_officer", "hunter", "blacksmith", "cook"]:
 		run.sup_traits[unit_id] = []  # 무작위 감독 특성 (C-099)이 피로 · 효율을 바꾸지 않게
 	run.sync_companions_to_territory()
@@ -4233,3 +4216,61 @@ func _test_star_sources() -> void:
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
 	_check(copy.sup_list.size() == 1 and copy.territory.companions.has(sid) and copy.territory.sup_fits(sid, farm.id), "무작위 감독 저장 · 불러오기")
+
+
+func _test_rescues() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	run.recruited.clear()
+	run.rescue_done.clear()
+	run.sync_companions_to_territory()
+	_check(RunState.rescues().size() == 12 and run.companion_roster().keys() == ["lord"], "구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독 동료 없음")
+	_check(run.rescue_usable(RunState.rescue_data("h_brann")) and not run.rescue_usable(RunState.rescue_data("h_grey")), "수인 · 힐러 사냥꾼은 직업 데이터가 없어 아직 안 나옴")
+	# 볼크: 1일 복선 → 9일 기한 첫날 → 대장간 2레벨이면 갈림길에 ☠ 구출 핀
+	var notes: Array[String] = []
+	run._rescue_news(2, notes)
+	_check(notes.any(func(l: String) -> bool: return l.contains("대장장이들을 징집")), "복선: 볼크 (1일부터)")
+	notes.clear()
+	run._rescue_news(9, notes)
+	_check(notes.any(func(l: String) -> bool: return l.contains("갈림길") and l.contains("14일까지") and l.contains("대장간 2레벨 필요")), "기한 첫날 알림 + 모자란 것 (%s)" % [notes])
+	var pins: Dictionary = run.rescue_pins(9)
+	_check(pins.has("crossroads") and String(pins.crossroads.need).contains("대장간 2레벨") and int(pins.crossroads.left) == 5, "조건이 안 되면 「?」 (모자람: 대장간 2레벨) · D-5")
+	var smithy := _hut(t, "smithy", Vector2i(0, 0))
+	smithy.level = 2
+	pins = run.rescue_pins(9)
+	_check(String(pins.crossroads.need) == "", "대장간 2레벨 → 구출 핀 열림")
+	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9, "")
+	night.party_ids = ["lord"]
+	night.rescue_pins = pins
+	night.place_pins()
+	_check(night.pins.has("crossroads") and night.pins.crossroads.kind == "rescue" and night.recruit_points.get("crossroads", "") == "blacksmith" and String(night.pins.crossroads.title).contains("D-5"),
+		"밤 지도: 갈림길에 ☠ 구출 핀 (D-5)")
+	var locked: Dictionary = run.rescue_pins(10)
+	locked.crossroads.need = "금화 300"
+	var night2 := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 10, "")
+	night2.rescue_pins = locked
+	night2.place_pins()
+
+	_check(night2.pins.crossroads.kind == "rescue_wait" and night2.recruit_points.is_empty(), "조건이 모자라면 「?」 핀 (싸움 없음)")
+	run.recruit("blacksmith")
+	_check(run.companion_roster().has("blacksmith") and run.rescue_done.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"),
+		"구하면 감독 동료 (영지에, 밤 파티엔 없음)")
+	_check(not run.rescue_pins(10).has("crossroads"), "구한 뒤엔 핀 없음")
+	# 이름 있는 사냥꾼: 침대가 있어야
+	_check(String(run.rescue_pins(5).spider_nest.need).contains("침대"), "브란 (거미 둥지): 침대가 없으면 「?」")
+	_hut(t, "hunters_quarters", Vector2i(4, 0))
+	_check(String(run.rescue_pins(5).spider_nest.need) == "", "숙소를 지으면 열림")
+	run.recruit("h_brann")
+	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_brann" and int(h.star) == 4 and h.job == "warrior" and h.name == "브란"), "구하면 ★4 사냥꾼 브란 (전사)")
+	# 리라: 도적 야영지를 2번 이겨야 / 놓치면 끝
+	_check(String(run.rescue_pins(6).lone_farm.need).contains("도적 야영지에서 2번"), "리라: 도적 야영지 2번 (지금 0)")
+	run.site_wins["bandit_camp"] = 2
+	_check(String(run.rescue_pins(6).lone_farm.need) == "", "2번 이기면 외딴 농가에 구출 핀")
+	notes.clear()
+	run._rescue_news(13, notes)
+	_check(run.rescue_missed.has("hunter") and notes.any(func(l: String) -> bool: return l.contains("노예 상인")) and not run.rescue_pins(13).has("lone_farm"), "기한이 지나면 놓침 보고 · 핀 사라짐")
+	# 루: 늑대 굴 2번 + 보름
+	run.site_visits["wolf_den"] = 2
+	_check(String(run.rescue_pins(13).wolf_den.need).contains("보름") and String(run.rescue_pins(14).wolf_den.need) == "", "루: 늑대 굴 2번 + 보름 밤 (14일)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.rescue_done == run.rescue_done and copy.rescue_missed == run.rescue_missed and copy.rescue_missed.has("hunter") and int(copy.site_wins.bandit_camp) == 2 and int(copy.site_visits.wolf_den) == 2, "구출 기록 저장")

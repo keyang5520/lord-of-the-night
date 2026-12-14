@@ -17,3 +17,12 @@ static func of(id: String) -> UnitData:
 		return extra[id]
 	var path: String = "res://data/units/%s.tres" % id
 	return load(path) if ResourceLoader.exists(path) else null
+
+
+## 사냥꾼: id → 직업 틀 유닛 id (전사 → blacksmith …). 밤 지도 능력 · 방향 이름처럼 「그 직업이면」을 볼 때
+static var templates: Dictionary = {}
+
+
+## 직업 틀 id (사냥꾼이 아니면 그대로)
+static func template_of(id: String) -> String:
+	return String(templates.get(id, id))

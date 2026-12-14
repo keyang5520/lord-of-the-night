@@ -205,7 +205,7 @@ func _ready() -> void:
 	_t = _run.territory
 	_minute = TerritoryHud.DAY_START + _t.minute
 	_t.day = _run.territory_day()
-	_t.gate.offers = _run.plan.interview_offers()  # 성문 면접으로 오는 동료 (볼크 2일 · 마르타 3일, C-020 ⑥)
+	_t.gate.offers = {}  # 동료는 면접으로 안 옴 (C-099: 감독 ★4는 밤 기한 구출)
 	_run.sync_companions_to_territory()
 	if not _run.prologue:
 		_t.shop.restock()  # 상점 아침 물건 (장날이면 금색 칸, C-086)
