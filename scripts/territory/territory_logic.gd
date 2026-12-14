@@ -1823,6 +1823,7 @@ func start_day() -> Array[String]:
 	_acc.clear()
 	_got.clear()
 	kitchen.start_day()
+	logistics.start_day()  # 오늘 들어온 · 나간 양 0으로 (C-079)
 	if lord_hunger_days >= 2:  # 목마른 영주 (C-032)
 		lines.append("세바스: 아가씨, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
 	life.start_day()

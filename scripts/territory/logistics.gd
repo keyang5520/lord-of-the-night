@@ -32,6 +32,11 @@ var stock_of: Dictionary = {}
 var incoming: Dictionary = {}
 ## 지도 위에서 일하는 영지민: "p:<id>" → {key, kind ("seat"), who, home (앉은 건물 uid), cell, path, step, step_cost, task, work, wait, eff}
 var agents: Dictionary = {}
+## 한 번이라도 생긴 재고 자원 (자원 바 펼침 목록은 이것만 보임, C-079): 자원 → true
+var seen: Dictionary = {}
+## 오늘 06:00부터 들어온 양 · 나간 양 (펼침 목록 줄 툴팁 「오늘 +14 · −6」, C-079): 자원 → 수
+var today_in: Dictionary = {}
+var today_out: Dictionary = {}
 ## 입고 알림 (화면이 건물 위에 "+1 나무"로 띄우고 비움): [{res, n, pos: Vector2}]
 var deposits: Array[Dictionary] = []
 ## 이번 분에 생긴 보고 문장. TerritoryLogic.work_hour가 가져감
@@ -90,7 +95,14 @@ func _put(res: String, n: int) -> void:
 		if int(_terr().items[res]) == 0:
 			_terr().items.erase(res)
 		return
-	stock_of[res] = maxi(int(stock_of.get(res, 0)) + n, 0)
+	var before: int = int(stock_of.get(res, 0))
+	stock_of[res] = maxi(before + n, 0)
+	var moved: int = int(stock_of[res]) - before
+	if moved > 0:
+		today_in[res] = int(today_in.get(res, 0)) + moved
+		seen[res] = true
+	elif moved < 0:
+		today_out[res] = int(today_out.get(res, 0)) - moved
 	if int(stock_of[res]) == 0:
 		stock_of.erase(res)
 
@@ -124,6 +136,92 @@ func set_total(res: String, value: int) -> void:
 		add(res, value - now)
 	elif value < now:
 		remove(res, now - value)
+
+
+# ── 자원 바 묶음 (C-079) ───────────────────────────────
+
+## 자원 바 묶음 칸 순서: 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량 (+ 묶음에 없는 재고가 있으면 「그 밖」)
+const BAR_GROUPS: Array[String] = ["blood", "gold", "wood", "stone", "metal", "food"]
+const GROUP_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "식량", "other": "그 밖"}
+
+
+## 이 자원의 묶음 칸 (피 · 금화는 자기 칸, 음식 · 빵은 식량, 묶음에 없으면 "other")
+func group_of(res: String) -> String:
+	if res in ["blood", "gold"]:
+		return res
+	if res in ["food", "bread", "dishes"]:
+		return "food"
+	for g: String in _rules().resource_groups:
+		if (_rules().resource_groups[g] as Array).has(res):
+			return g
+	return "other"
+
+
+## 묶음 안의 재고 자원 (줄 순서). "other" = 어느 묶음에도 없는 재고 자원
+func group_items(group: String) -> Array[String]:
+	var list: Array[String] = []
+	if group == "other":
+		for res: String in STORED:
+			if group_of(res) == "other":
+				list.append(res)
+		return list
+	for res in _rules().resource_groups.get(group, []):
+		list.append(String(res))
+	return list
+
+
+## 묶음 칸 숫자: 묶음 합계 (식량 = 음식 인분 + 과일, 피 · 금화는 그대로)
+func group_total(group: String) -> int:
+	var t: TerritoryLogic = _terr()
+	match group:
+		"blood":
+			return t.blood
+		"gold":
+			return t.gold
+		"food":
+			return t.edible()
+	var n: int = 0
+	for res: String in group_items(group):
+		n += stock(res)
+	return n
+
+
+## 펼침 목록에 보일 줄 (한 번도 생긴 적 없는 자원은 숨김)
+func group_rows(group: String) -> Array[String]:
+	return group_items(group).filter(func(res: String) -> bool: return seen.has(res) or stock(res) > 0)
+
+
+## 묶음 안이 전부 숨김인가 (칸이 흐림). 식량은 음식이 있으면 늘 보임
+func group_empty(group: String) -> bool:
+	if group in ["blood", "gold"]:
+		return false
+	if group == "food" and _terr().edible() > 0:
+		return false
+	return group_rows(group).is_empty()
+
+
+## 줄 툴팁: 「나무 22 / 100 · 오늘 +14 · −6」
+func row_tip(res: String) -> String:
+	var cap: int = capacity(res)
+	return "%s %d%s · 오늘 +%d · −%d" % [TerritoryLogic.resource_name(res), stock(res), " / %d" % cap if cap >= 0 else "",
+		int(today_in.get(res, 0)), int(today_out.get(res, 0))]
+
+
+## 이 자원을 만드는 다 지은 건물 uid (줄을 누르면 카메라가 차례로, C-079). 식당 요리 "dishes" = 식당 · 빵 "bread" = 빵집
+func producers(res: String) -> Array[int]:
+	var list: Array[int] = []
+	for b in _terr().buildings:
+		if int(b.days_left) != 0:
+			continue
+		if produce_res(b) == res or (res == "dishes" and b.id == "canteen"):
+			list.append(int(b.uid))
+	return list
+
+
+## 06:00: 오늘 들어온 · 나간 양을 0으로
+func start_day() -> void:
+	today_in.clear()
+	today_out.clear()
 
 
 # ── 넘침 (C-059 1장) ───────────────────────────────────
@@ -937,7 +1035,7 @@ func walking_home() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate()}
+	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate(), "seen": seen.keys(), "today_in": today_in.duplicate(), "today_out": today_out.duplicate()}
 
 
 ## 저장 읽기. C-059 전 저장 (보관 건물 칸 stores · 땅 더미 piles)은 자원 하나로 합침 (철 → 강철, 식량 → 곡식)
@@ -957,6 +1055,17 @@ func load_dict(d: Dictionary) -> void:
 		for res: String in STORED:
 			if stock(res) > capacity(res) and not incoming.has(res):
 				incoming[res] = stock(res) - capacity(res)
+	seen.clear()  # 생긴 적 있는 자원 (C-079): 옛 저장은 지금 가진 것만
+	for res in d.get("seen", []):
+		seen[String(res)] = true
+	for res: String in stock_of:
+		seen[res] = true
+	today_in.clear()
+	today_out.clear()
+	for res: String in d.get("today_in", {}):
+		today_in[res] = int(d.today_in[res])
+	for res: String in d.get("today_out", {}):
+		today_out[res] = int(d.today_out[res])
 	dirty = true
 
 

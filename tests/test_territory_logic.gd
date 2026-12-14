@@ -61,6 +61,7 @@ func _init() -> void:
 	_run("C-059: 광산 → 제련소", _test_mine)
 	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
 	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
+	_run("C-079: 자원 바 묶음 칸 · 숨김 · 오늘 + / −", _test_resource_bar_groups)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-010: 256×256 한 장 · 구역 · 옛 저장", _test_big_map)
 	#_run("C-011: 뱀파이어 건물 · 유지비 · 이름 바꾸기", _test_vampire_buildings)  # C-022: 뱀파이어 건물 없앰
@@ -3726,3 +3727,34 @@ func _test_edible() -> void:
 	p.satiety = 100
 	t.work_until(t.minute + 41)
 	_check(t.logistics.stock("fruit") == cap, "과일이 상한이면 오두막은 쉼 (%d / %d)" % [t.logistics.stock("fruit"), cap])
+
+
+## C-079: 묶음 합계 (나무류 = 나무 + 판자 …) · 한 번도 생긴 적 없는 자원은 숨김 · 오늘 들어온 / 나간 양 (06:00에 0) · 저장
+func _test_resource_bar_groups() -> void:
+	var t := _flat()
+	var lg: Logistics = t.logistics
+	_check(Logistics.BAR_GROUPS == ["blood", "gold", "wood", "stone", "metal", "food"], "묶음 칸 6개 순서")
+	_check(lg.group_of("plank") == "wood" and lg.group_of("brick") == "stone" and lg.group_of("ore") == "metal" and lg.group_of("grain") == "food" and lg.group_of("fruit") == "food", "판자 → 나무류 · 벽돌 → 돌류 · 철광석 → 금속류 · 곡식 · 과일 → 식량")
+	lg.stock_of.clear()
+	lg.seen.clear()
+	lg.add("wood", 22)
+	lg.add("plank", 5)
+	lg.add("stone", 3)
+	_check(lg.group_total("wood") == 27 and lg.group_total("stone") == 3, "묶음 합계: 나무류 27 · 돌류 3 (%d · %d)" % [lg.group_total("wood"), lg.group_total("stone")])
+	_check(lg.group_total("blood") == t.blood and lg.group_total("gold") == t.gold and lg.group_total("food") == t.edible(), "피 · 금화 · 식량 칸은 그대로")
+	_check(lg.group_rows("stone") == ["stone"], "벽돌은 한 번도 없어서 숨김 (%s)" % [lg.group_rows("stone")])
+	_check(lg.group_empty("metal") and not lg.group_empty("wood"), "금속류는 전부 숨김 → 흐린 칸")
+	lg.add("ore", 1)
+	lg.remove("ore", 1)
+	_check(lg.group_rows("metal") == ["ore"] and not lg.group_empty("metal"), "한 번 생겼던 철광석은 0이어도 줄이 남음")
+	lg.start_day()
+	lg.add("wood", 14)
+	lg.remove("wood", 6)
+	_check(lg.row_tip("wood") == "나무 30 / %d · 오늘 +14 · −6" % lg.capacity("wood"), "줄 툴팁 (%s)" % lg.row_tip("wood"))
+	var d: Dictionary = lg.to_dict()
+	var u := _flat()
+	u.logistics.load_dict(JSON.parse_string(JSON.stringify(d)))
+	_check(u.logistics.row_tip("wood") == lg.row_tip("wood") and u.logistics.seen.has("ore"), "저장 · 불러오기: 오늘 + / − · 생긴 적 있는 자원")
+	lg.start_day()
+	_check(lg.row_tip("wood").ends_with("오늘 +0 · −0"), "06:00이면 오늘 + / − 다시 0")
+	_check(lg.producers("wood") == [] or lg.producers("wood").all(func(uid: int) -> bool: return t.by_uid(uid).id == "lumber_yard"), "나무를 만드는 건물 = 벌목장")

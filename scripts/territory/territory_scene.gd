@@ -597,6 +597,8 @@ func _input(event: InputEvent) -> void:
 			_picker.hide_list()
 		elif _hud.popup.visible:
 			_hud.close_popup()
+		elif _hud.drops_open():  # 자원 바 펼친 묶음 모두 접기 (C-079)
+			_hud.close_drops()
 		elif _mode != Mode.SELECT:
 			_set_mode(Mode.SELECT)
 		elif _selection_open():

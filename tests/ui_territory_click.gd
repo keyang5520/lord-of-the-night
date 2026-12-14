@@ -357,14 +357,14 @@ func _run() -> void:
 	Input.action_release("camera_down")
 	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
-	# ② 자원 바 펼치기 (C-059 1장): 자원 칸을 누르면 모든 자원 목록, 다시 누르면 접힘. 툴팁은 「있는 수 / 상한」
-	_check(not hud._cells.has("ore") and hud._cells.has("steel"), "자원 바: 강철 칸 · 철광석 칸 없음 (펼침 목록에만)")
-	await _click(_rect(hud._cells.food.panel).get_center())
-	await process_frame
-	_check(hud.popup.visible and hud.popup_key == "stock" and _find_label(hud.popup, "철광석") != null and _find_label(hud.popup, "빵") != null, "자원 칸 클릭 → 모든 자원 목록 (철광석 · 빵 …)")
+	# ② 자원 바 묶음 칸 (C-079): 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량, 누른 묶음만 그 칸 아래로 (자세한 건 _test_stock_groups)
+	_check(hud._cells.keys() == ["blood", "gold", "wood", "stone", "metal", "food"], "자원 바: 묶음 칸 6개 (%s)" % [hud._cells.keys()])
 	await _click(_rect(hud._cells.wood.panel).get_center())
 	await process_frame
-	_check(not hud.popup.visible, "다시 클릭 → 접힘")
+	_check(hud._drops.has("wood") and not hud.popup.visible, "나무류 칸 클릭 → 나무류 목록")
+	await _click(_rect(hud._cells.wood.panel).get_center())
+	await process_frame
+	_check(not hud.drops_open(), "다시 클릭 → 접힘")
 	# 넘침 (C-059 1장): 상한을 넘게 한꺼번에 들어오면 시계가 멈추고 「넘친 물건」 창, 버려서 맞춰야 「확인」
 	print("[넘침 창]")
 	var wood_cap: int = scene._t.logistics.capacity("wood")
@@ -389,8 +389,8 @@ func _run() -> void:
 	for res: String in Logistics.STORED:
 		scene._t.rules.cellar_storage[res] = 99999
 	scene._refresh()
-	_check(hud._cells.wood.panel.tooltip_text == "나무 %d / %d" % [scene._t.amount_of("wood"), scene._t.logistics.capacity("wood")] and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
-		"툴팁은 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
+	_check(hud._cells.wood.panel.tooltip_text.begins_with("나무류 %d" % scene._t.logistics.group_total("wood")) and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
+		"툴팁: 묶음 합계 · 금화는 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
 	_check(hud._cells.food.panel.tooltip_text.begins_with("식량 %d — 바로 먹을 수 있는 것\n" % scene._t.edible()) and hud._cells.food.panel.tooltip_text.contains("세바스의 빵") and hud._cells.food.panel.tooltip_text.contains("하루에 먹는 양"),
 		"식량 툴팁: 합계 + 어디에 있는지 + 하루에 먹는 양 (C-067) (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
 	# Tab 저장소 현황 (C-042): 누르는 동안 / ≡ 설정에서 토글
@@ -1183,33 +1183,63 @@ func _test_seat_picker(scene: Control) -> void:
 	scene._close_selection()
 
 
-## C-067: 자원 바 칸 클릭 → 묶음 목록 (피 · 금화 / 나무류 / 돌류 / 금속류 / 음식류), 「+3 과일」은 식량 칸 아래, 식량 = 음식 + 과일
+## C-079 (C-067 이어서): 묶음 칸 클릭 → 그 묶음만 칸 바로 아래로 (여러 개 동시에) · ▲ 하나만 접기 · Esc 전부 · 줄 툴팁 · 「+n」은 묶음 칸 아래, 식량 = 음식 + 과일
 func _test_stock_groups(scene: Control) -> void:
-	print("[C-067 자원 바 묶음 · 식량 = 음식 + 과일]")
+	print("[C-079 자원 바 묶음 칸 · 펼침]")
 	var t: TerritoryLogic = scene._t
+	var lg: Logistics = t.logistics
 	var hud: TerritoryHud = scene._hud
 	hud.close_popup()
-	t.logistics.stock_of["fruit"] = 4
+	hud.close_drops()
+	lg.stock_of["fruit"] = 4
+	lg.seen["plank"] = true
+	lg.seen["grain"] = true
+	lg.seen.erase("ore")
+	lg.seen.erase("steel")
+	lg.stock_of.erase("ore")
+	lg.stock_of.erase("steel")
 	scene._refresh()
 	await process_frame
 	var food_cell: Dictionary = hud._cells.food
 	_check((food_cell.value as Label).text == str(t.kitchen.total() + 4), "식량 칸 숫자 = 음식 인분 + 과일 (%s)" % (food_cell.value as Label).text)
 	_check(String(food_cell.panel.tooltip_text).begins_with("식량 %d — 바로 먹을 수 있는 것" % t.edible()) and String(food_cell.panel.tooltip_text).contains("과일 4 / "), "식량 툴팁: 첫 줄 · 과일 줄")
+	_check((hud._cells.wood.value as Label).text == str(lg.stock("wood") + lg.stock("plank")), "나무류 칸 숫자 = 나무 + 판자")
+	_check(hud._cells.metal.panel.modulate.a < 0.9, "금속류는 한 번도 없어서 흐림")
+	# 나무류 → 나무 · 판자 두 줄만, 칸 바로 아래
 	await _click(_rect(hud._cells.wood.panel).get_center())
 	await process_frame
-	_check(hud.popup.visible and hud.popup_key == "stock", "나무 칸 클릭 → 펼침 목록")
-	var groups: Array[String] = []
-	var fruit_after_food: bool = false
-	for label in hud.popup.find_children("*", "Label", true, false):
-		if label.has_meta("stock_group"):
-			groups.append((label as Label).text.split(" ")[0] if (label as Label).text.begins_with("음식류") else (label as Label).text)
-		elif (label as Label).text.begins_with("과일 ") and not groups.is_empty() and groups[-1] == "음식류":
-			fruit_after_food = true
-	_check(groups == ["피 · 금화", "나무류", "돌류", "금속류", "음식류"], "묶음 제목 5개가 이 순서 (%s)" % [groups])
-	_check(fruit_after_food, "과일 줄이 음식류 안에")
-	await _key(KEY_ESCAPE)
-	_check(not hud.popup.visible, "Esc로 접힘")
+	await process_frame
+	var wood_drop: Control = hud._drops.get("wood")
+	var rows: Array[String] = []
+	if wood_drop != null:
+		for row in wood_drop.find_children("Row_*", "HBoxContainer", true, false):
+			rows.append(row.name)
+	_check(rows == ["Row_wood", "Row_plank"], "나무류 펼침 = 나무 · 판자 두 줄 (%s)" % [rows])
+	var cell: Control = hud._cells.wood.panel
+	_check(wood_drop != null and absf(wood_drop.global_position.x - cell.global_position.x) < 2 and wood_drop.global_position.y > cell.global_position.y + cell.size.y - 1, "목록이 나무류 칸 바로 아래")
+	var wood_row: Control = wood_drop.find_child("Row_wood", true, false) if wood_drop != null else null
+	_check(wood_row != null and wood_row.tooltip_text == lg.row_tip("wood") and wood_row.tooltip_text.contains(" · 오늘 +"), "줄 툴팁 「나무 n / 상한 · 오늘 + · −」 (%s)" % (wood_row.tooltip_text if wood_row != null else "-"))
+	_check(wood_row != null and wood_row.find_child("Fill", true, false) != null, "줄 오른쪽 세로 막대")
+	# 식량도 같이 열기 → 먹을 것 / 재료
+	await _click(_rect(food_cell.panel).get_center())
+	await process_frame
+	_check(hud._drops.has("wood") and hud._drops.has("food"), "식량도 누르면 두 목록이 같이 열림")
+	var food_drop: Control = hud._drops.get("food")
+	_check(food_drop != null and food_drop.find_child("Row_fruit", true, false) != null and food_drop.find_child("Ingredients", true, false) != null, "식량 목록: 과일 줄 · 재료 구분 줄")
+	# 금속류 (흐림) → 「아직 없음」
+	await _click(_rect(hud._cells.metal.panel).get_center())
+	await process_frame
+	_check(hud._drops.has("metal") and _find_label(hud._drops.metal, "아직 없음") != null, "흐린 금속류 누르면 「아직 없음」")
+	# 숫자가 바뀌면 그 자리에서 새로 (목록 노드는 그대로)
+	var row_before: Control = hud._drops.wood.find_child("Row_wood", true, false)
+	lg.add("wood", 3)
+	scene._refresh()
+	await process_frame
+	_check(hud._drops.wood.find_child("Row_wood", true, false) == row_before and (row_before.get_node("Text") as Label).text == "나무 %d" % lg.stock("wood"), "숫자가 바뀌어도 줄은 그대로 · 글만 새로")
+	# 「+3 과일」은 펼친 식량의 과일 줄 옆, 「+1 철광석」은 금속류 칸 아래
 	var before: int = scene.get_children().size()
+	hud.close_drop("metal")
+	await process_frame
 	hud.show_gains([{"res": "fruit", "n": 3}, {"res": "ore", "n": 1}])
 	var gain: Label = null
 	var ore: Label = null
@@ -1218,11 +1248,18 @@ func _test_stock_groups(scene: Control) -> void:
 			gain = child
 		if child is Label and (child as Label).text == "+1 철광석":
 			ore = child
-	var food_panel: Control = food_cell.panel
-	_check(gain != null and absf(gain.global_position.x + 20 - (food_panel.global_position.x + food_panel.size.x * 0.5)) <= 13, "「+3 과일」이 식량 칸 아래")
-	var steel_panel: Control = hud._cells.steel.panel
-	_check(ore != null and absf(ore.global_position.x + 20 - (steel_panel.global_position.x + steel_panel.size.x * 0.5)) <= 13, "「+1 철광석」이 강철 칸 아래")
-	t.logistics.stock_of["fruit"] = 0
+	var fruit_row: Control = hud._drops.food.find_child("Row_fruit", true, false)
+	_check(gain != null and fruit_row != null and absf(gain.global_position.y + 2 - fruit_row.global_position.y) < 2, "「+3 과일」이 펼친 과일 줄 옆")
+	var metal_panel: Control = hud._cells.metal.panel
+	_check(ore != null and absf(ore.global_position.x + 20 - (metal_panel.global_position.x + metal_panel.size.x * 0.5)) <= 13, "「+1 철광석」이 금속류 칸 아래")
+	# ▲ 손잡이: 나무류만 접힘
+	var fold: Button = hud._drops.wood.find_child("DropFold", true, false)
+	await _click(_rect(fold).get_center())
+	await process_frame
+	_check(not hud._drops.has("wood") and hud._drops.has("food"), "나무류 ▲ → 나무류만 접힘")
+	await _key(KEY_ESCAPE)
+	_check(not hud.drops_open(), "Esc → 열린 묶음 모두 접힘")
+	lg.stock_of["fruit"] = 0
 	scene._refresh()
 
 
