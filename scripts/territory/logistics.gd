@@ -12,7 +12,7 @@ extends RefCounted
 ## 성 지하 창고 (stores 열쇠)
 const CASTLE: int = 0
 ## 칸이 있는 자원 (나머지 재료 아이템은 성에 칸 없이)
-const STORED: Array[String] = ["wood", "stone", "iron", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked"]
+const STORED: Array[String] = ["wood", "stone", "iron", "ore", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked"]
 ## 운반 없이 바로 들어오고 바로 빠지는 것
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 (건물·폐허는 따로, C-010) + 보라 늪 전부 (영지민·구울은 안 들어감, C-018)
@@ -517,6 +517,8 @@ func action(a: Dictionary) -> Dictionary:
 			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "at": t.center_of(sb)}
 		"plant":  # 숲지기 묘목 (C-052)
 			return {"act": "dig", "at": Vector2(TerritoryLogic.cell_of(task.cell)) + Vector2(0.5, 0.5)}
+		"field":  # 농가 밭 (C-052)
+			return {"act": "reap" if bool(task.get("harvest", false)) else "dig", "at": Vector2(TerritoryLogic.cell_of(task.cell)) + Vector2(0.5, 0.5)}
 		"build":
 			var b: Dictionary = t.by_uid(int(task.uid))
 			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
@@ -592,6 +594,11 @@ func _eff(key: String, who: Dictionary) -> float:
 ## 솜씨 ★ 속도 배수 (영지민만, residents.md 7장)
 func _star(a: Dictionary, skill: String) -> float:
 	return _terr().book.star_speed(a.who, skill) if String(a.key).begins_with("p:") else 1.0
+
+
+## 도구 (C-052): 채집 칸에 앉아 도구를 받은 영지민은 채집 +50%
+func _tool(a: Dictionary) -> float:
+	return 1.0 + _rules().tool_gather_bonus if String(a.key).begins_with("p:") and _terr().has_tool(a.who) else 1.0
 
 
 ## 한 시간마다 개인 효율 다시 (기분·빈혈·수면이 바뀜)
@@ -763,6 +770,8 @@ func _worker(a: Dictionary) -> void:
 			_do_pick(a)
 		"plant":
 			_do_plant(a)
+		"field":
+			_do_field(a)
 		_:
 			if _hungry(a) and _start_eat(a):
 				return
@@ -802,6 +811,8 @@ func _pick_range(a: Dictionary) -> bool:
 			return _pick_haul(a, true, true, b) or _pick_bush(a, b) or _pick_mine_in(a, b, ["H", "M"], false)
 		"forester":
 			return _pick_plant(a, b)
+		"farm":  # 농가 (C-052): 거둔 곡식 나르기 → 익은 밭 거두기 → 빈 밭 씨 뿌리기
+			return _pick_haul(a, true, true, b) or _pick_field(a, b)
 	return false
 
 
@@ -834,6 +845,11 @@ func range_targets(b: Dictionary) -> Array[String]:
 			for c in _cells_in_range(b):
 				if t.can_plant(c):
 					list.append("%d,%d" % [c.x, c.y])
+		"farm":  # 익은 밭 · 빈 밭 (젖은 땅만, 자라는 중은 할 일 없음)
+			for key: String in t.fields:
+				var stage: String = String(t.fields[key].stage)
+				if (stage == "ripe" or (stage == "empty" and t.is_wet(TerritoryLogic.cell_of(key)))) and in_range(b, TerritoryLogic.cell_of(key)):
+					list.append(key)
 	var center: Vector2 = t.center_of(b)
 	list.sort_custom(func(p: String, q: String) -> bool: return Vector2(TerritoryLogic.cell_of(p)).distance_to(center) < Vector2(TerritoryLogic.cell_of(q)).distance_to(center))
 	return list
@@ -865,6 +881,44 @@ func _pick_mine_in(a: Dictionary, b: Dictionary, grounds: Array, ordered: bool) 
 	return false
 
 
+## 농가: 반경 안 밭 한 칸 — 익었으면 거두고, 비었으면 씨 뿌림 (익은 것 먼저, C-052)
+func _pick_field(a: Dictionary, b: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	var targets: Array[String] = range_targets(b)
+	targets.sort_custom(func(p: String, q: String) -> bool: return String(t.fields[p].stage) == "ripe" and String(t.fields[q].stage) != "ripe")
+	for key in targets:
+		if _claimed("field", "cell", key):
+			continue
+		var ripe: bool = String(t.fields[key].stage) == "ripe"
+		if _go(a, mine_spot(TerritoryLogic.cell_of(key))):
+			a.task = {"type": "field", "cell": key, "harvest": ripe}
+			a.work = float(_rules().field_harvest_minutes if ripe else _rules().field_sow_minutes)
+			return true
+	return false
+
+
+func _do_field(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var key: String = a.task.cell
+	var f: Dictionary = t.fields.get(key, {})
+	var harvest: bool = bool(a.task.harvest)
+	if f.is_empty() or String(f.stage) != ("ripe" if harvest else "empty"):
+		_clear_task(a)
+		return
+	a.work -= a.eff * _star(a, "farm")
+	if a.work > 0.0:
+		return
+	if harvest:
+		add_pile(TerritoryLogic.cell_of(key), "grain", _rules().field_yield)
+		var got_key: String = "b:%d:day:grain" % int(a.home)
+		t._got[got_key] = int(t._got.get(got_key, 0)) + _rules().field_yield
+		f.stage = "empty"
+	else:
+		f.stage = "growing"
+		f.sown_day = t.day
+	_clear_task(a)
+
+
 ## 숲지기: 반경 안 베어 낸 숲 자리 하나에 묘목 (C-052)
 func _pick_plant(a: Dictionary, b: Dictionary) -> bool:
 	for key in range_targets(b):
@@ -883,7 +937,7 @@ func _do_plant(a: Dictionary) -> void:
 	if not t.can_plant(cell):
 		_clear_task(a)
 		return
-	a.work -= a.eff * _star(a, "wood")
+	a.work -= a.eff * _star(a, "wood") * _tool(a)
 	if a.work > 0.0:
 		return
 	t.plant_sapling(cell)
@@ -992,7 +1046,7 @@ func _do_pick(a: Dictionary) -> void:
 	if not t.ripe_bushes().has(key):
 		_clear_task(a)
 		return
-	a.work -= a.eff
+	a.work -= a.eff * _tool(a)
 	if a.work > 0.0:
 		return
 	t.bush_ripe_day[key] = t.day + _rules().bush_regrow_days
@@ -1147,7 +1201,7 @@ func _do_mine(a: Dictionary) -> void:
 	if not g in ["F", "R", "H", "M"] or (not a.task.get("free", false) and not mine_targets().has(key)):
 		_clear_task(a)
 		return
-	a.work -= a.eff * _star(a, "wood" if g == "F" else "stone")
+	a.work -= a.eff * _star(a, "wood" if g == "F" else "stone") * _tool(a)
 	if a.work > 0.0:
 		return
 	mine_cell(key, a.cell)
@@ -1296,7 +1350,7 @@ func _seat(a: Dictionary) -> void:
 			a.task = {"type": "produce", "stage": "work"}
 			a.work = produce_minutes(b)
 		"work":
-			if b.id == "canteen":
+			if b.id == "canteen" or b.id == "bakery":  # 빵집 = 빵만 굽는 부엌 (C-052)
 				_cook(a, b)
 				return
 			if produce_res(b) == "":
@@ -1331,7 +1385,7 @@ func _seat(a: Dictionary) -> void:
 			if not has_input(b):
 				_fetch_input(a, b)  # 원료가 모자람: 창고로 가지러 (없으면 쉼)
 				return
-			a.work -= a.eff * _star(a, ResidentBook.SKILL_FOR.get(b.id, ""))
+			a.work -= a.eff * _star(a, ResidentBook.SKILL_FOR.get(b.id, "")) * _tool(a)
 			if a.work <= 0.0:
 				use_input(b)
 				_produce_one(b, "day")

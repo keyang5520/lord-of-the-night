@@ -276,7 +276,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
 			["demolish", "bulldozer", "철거", "건물 철거: 비용 50% 돌려받음"],
 			["fell", "axe", "벌목", "벌목 표시: 지도를 드래그하면 네모 안의 숲에 표시 → 벌목장 반경 안이면 그 칸 영지민이 벰. 표시된 칸만 다시 드래그 = 취소"],
-			["mine", "pick", "채석", "채석 표시: 지도를 드래그하면 네모 안의 바위에 표시 → 채석장 반경 안이면 그 칸 영지민이 캠. 표시된 칸만 다시 드래그 = 취소"]]:
+			["mine", "pick", "채석", "채석 표시: 지도를 드래그하면 네모 안의 바위에 표시 → 채석장 반경 안이면 그 칸 영지민이 캠. 표시된 칸만 다시 드래그 = 취소"],
+			["field", "shovel", "밭", "밭 구역 (C-052): 농가 반경 안 · 젖은 땅(물가 3칸 · 우물 반경)에 드래그 → 농부가 씨 뿌리고 다음 날 익으면 거둠. 밭만 다시 드래그 = 지움"]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -467,8 +468,9 @@ func _refresh_time() -> void:
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "fell" if scene._clear_kind == "F" else "mine", "gather", "demolish", "road"][scene._mode]
-	for id: String in ["select", "demolish", "fell", "mine", "road"]:
+	var clear_tool: String = {"F": "fell", "R": "mine", "field": "field"}.get(scene._clear_kind, "fell")
+	var mode_tool: String = ["select", "build", clear_tool, "gather", "demolish", "road"][scene._mode]
+	for id: String in ["select", "demolish", "fell", "mine", "field", "road"]:
 		if not _tool_buttons.has(id):
 			continue
 		var button: Button = _tool_buttons[id]

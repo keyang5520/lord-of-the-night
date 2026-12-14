@@ -9,7 +9,7 @@ display_name = "창고"
 size = Vector2i(2, 2)
 cost_wood = 15
 cost_stone = 5
-effect_text = "나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 보관. 칸 없음 (C-021)"
+effect_text = "나무 60 · 돌 60 · 판자 30 · 벽돌 30 · 철 20 · 광석 30 보관. 칸 없음 (C-021)"
 category = "material"
 storage = {
 "brick": [30, 60, 90],
@@ -19,6 +19,7 @@ storage = {
 "grain": [30, 60, 90],
 "iron": [20, 40, 60],
 "meat": [30, 60, 90],
+"ore": [30, 60, 90],
 "plank": [30, 60, 90],
 "smoked": [30, 60, 90],
 "stone": [60, 120, 180],

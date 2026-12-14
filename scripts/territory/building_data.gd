@@ -95,7 +95,7 @@ func storage_cap(res: String, level: int = 1) -> int:
 
 
 ## 주인 칸의 일 (2026-12-09: 건물마다 따로 — 식당 = 요리, 징세소 = 세금, 나머지는 따로 정할 때까지 주인)
-const OWNER_JOB: Dictionary = {"canteen": "cook", "tax_office": "tax"}
+const OWNER_JOB: Dictionary = {"canteen": "cook", "bakery": "cook", "tax_office": "tax"}
 
 
 func owner_job() -> String:

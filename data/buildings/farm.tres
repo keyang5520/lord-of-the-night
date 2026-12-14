@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_tbikg")
 id = "farm"
-display_name = "농장"
+display_name = "농가"
 size = Vector2i(3, 3)
 cost_plank = 8
 cost_brick = 3
@@ -13,9 +13,10 @@ build_seconds = 20
 unlock_stage = 2
 talent_slot = true
 fit_job = "farmer"
-effect_text = "곡식 1 / 60분 (강가 지대 +20%)"
+effect_text = "반경 6칸 안에 밭 구역을 드래그 → 농부가 씨 뿌림 → 다음 날 아침 익음 → 거두면 곡식 3. 젖은 땅(물가 3칸 · 우물 반경)만 (C-052)"
 category = "food"
 slots_food = 3
+work_radius = 6
 worker = "농부"
-tooltip = PackedStringArray("식량 칸 1명: 60분 → 곡식 1", "강가 지대에 지으면 효율 +20%")
+tooltip = PackedStringArray("식량 칸 3명: 반경 6칸 밭에 씨 뿌리기 · 거두기", "밭은 도구 바 「밭」으로 드래그 (물가 3칸 · 우물 반경만)", "심은 다음 날 아침 익음 → 한 칸 곡식 3", "강가 지대에 지으면 효율 +20%")
 night_bonuses = PackedStringArray()

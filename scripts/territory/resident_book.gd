@@ -23,8 +23,8 @@ const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt", "wood"]}
 ## 건물 → 맞는 솜씨 (빈 칸 「+」 고르기)
 ## 칸 건물 → 맞는 솜씨 (빈 칸 「+」 순서 · ★ 속도). 낚시터는 낚시 솜씨가 없어 사냥 (임시, C-004)
-const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "mine": "stone", "lumber_yard": "wood", "farm": "farm",
-	"sawmill": "wood", "brick_kiln": "stone", "forester": "wood", "forager_hut": "farm", "carpenter": "smith",
+const SKILL_FOR: Dictionary = {"canteen": "cook", "bakery": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "mine": "stone", "lumber_yard": "wood", "farm": "farm",
+	"sawmill": "wood", "brick_kiln": "stone", "smelter": "smith", "forester": "wood", "forager_hut": "farm", "carpenter": "smith",
 	"garden": "farm", "mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt", "tax_office": "int"}
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "family_donated": "가족이 헌혈을 너무 자주 함",

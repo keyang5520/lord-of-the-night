@@ -212,7 +212,7 @@ var _items: Dictionary = {}
 ## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md: 철은 2026-12-04 아이템 → 자원)
 const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "iron", "food", "plank", "brick"]
 ## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
-const STORAGE_KEYS: Array[String] = ["wood", "stone", "iron", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
+const STORAGE_KEYS: Array[String] = ["wood", "stone", "iron", "ore", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 

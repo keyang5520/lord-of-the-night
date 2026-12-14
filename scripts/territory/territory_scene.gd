@@ -615,13 +615,24 @@ func _log(text: String) -> void:
 ## 도구 바 「도구」: select · demolish · fell (벌목) · mine (채석) · gather · road (도로, C-040)
 func _pick_tool(tool: String) -> void:
 	_hud.close_popup()
-	if tool in ["fell", "mine"]:
-		_clear_kind = "F" if tool == "fell" else "R"
-	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "fell": Mode.CLEAR, "mine": Mode.CLEAR, "gather": Mode.GATHER, "road": Mode.ROAD}[tool])
+	if tool in ["fell", "mine", "field"]:
+		_clear_kind = {"fell": "F", "mine": "R", "field": "field"}[tool]
+	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "fell": Mode.CLEAR, "mine": Mode.CLEAR, "field": Mode.CLEAR, "gather": Mode.GATHER, "road": Mode.ROAD}[tool])
 
 
 ## 벌목 · 채석 네모 하나를 놓음 (드래그를 뗐을 때 · 그냥 클릭 = 1×1)
 func _finish_box(rect: Rect2i) -> void:
+	if _clear_kind == "field":  # 밭 구역 (C-052)
+		var f: Dictionary = _t.field_box(rect)
+		if int(f.added) > 0:
+			_prompt.text = "밭 %d칸: 농가 칸에 앉은 농부가 씨를 뿌리고, 다음 날 아침 익으면 거둡니다 (한 칸 곡식 %d)%s" % [f.added, _t.rules.field_yield, " · 마른 땅 %d칸은 뺌" % f.dry if int(f.dry) > 0 else ""]
+			_log("밭 %d칸" % f.added)
+		elif int(f.removed) > 0:
+			_prompt.text = "밭 %d칸을 지움" % f.removed
+		else:
+			_prompt.text = "밭을 둘 칸이 없어요 (농가 반경 안 · 빈 땅 · 물가 3칸이나 우물 반경만%s)" % (" — 마른 땅 %d칸" % f.dry if int(f.dry) > 0 else "")
+		_refresh()
+		return
 	var what: String = "벌목" if _clear_kind == "F" else "채석"
 	var r: Dictionary = _t.clear_box(rect, _clear_kind)
 	if int(r.added) > 0:
@@ -778,6 +789,8 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 		Mode.BUILD:
 			var data: BuildingData = TerritoryLogic.building_data(build_id)
 			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
+		Mode.CLEAR when _clear_kind == "field":
+			_prompt.text = "밭 구역: 농가 반경 안 젖은 땅(물가 3칸 · 우물 반경)을 왼쪽 드래그 → 밭. 밭만 다시 드래그 = 지움. 오른쪽 클릭 = 도구 내려놓기"
 		Mode.CLEAR:
 			_prompt.text = "%s: 지도를 왼쪽 드래그하면 네모 안의 %s 칸을 채집 영지민이 가서 캠 (이미 주문된 칸만 있으면 취소). 오른쪽 클릭 = 도구 내려놓기" % (["벌목", "숲"] if _clear_kind == "F" else ["채석", "바위"])
 		Mode.GATHER:
@@ -1495,6 +1508,9 @@ func _refresh_side() -> void:
 			_supervise_section(b, data)
 		if b.days_left == 0 and b.id != "canteen":  # 창고 보관 n/n (식당 음식 보관은 먹거리 탭)
 			_storage_section(b)
+		if b.days_left == 0 and b.id == "bakery":  # 빵집 (C-052): 빵 보관 · 굽는 중 · 밀가루
+			for line in _t.kitchen.canteen_lines(b):
+				_side_label(line, 13)
 		if b.has("vein_left"):  # 광산 (C-043)
 			_side_label("철광맥: 고갈 (철거해서 다른 철광맥으로)" if _t.logistics.vein_empty(b) else "철광맥: 철 %d/%d 남음" % [int(b.vein_left), _t.rules.mine_vein], 14)
 		if b.id == "smithy" and b.days_left == 0:
@@ -1831,7 +1847,7 @@ func _smithy_section() -> void:
 	_side_label("제작 — 오늘 주문 %d/%d · 만들어질 등급: %s%s" % [_t.orders.size(), _t.max_orders(),
 		["", "일반", "고급", "희귀", "유니크"][grade], "" if grade > BattleTypes.Grade.COMMON else " (볼크를 배치하면 고급)"], 14)
 	for order in _t.orders:
-		_side_label("  · 주문: %s (낮이 끝나면 완성)" % (load("res://data/equipment/%s.tres" % order.id) as EquipmentData).display_name, 12)
+		_side_label("  · 주문: %s (낮이 끝나면 완성)" % ("도구" if String(order.id) == "tool" else (load("res://data/equipment/%s.tres" % order.id) as EquipmentData).display_name), 12)
 	for data in _t.craft_recipes():
 		var cost: Dictionary = _t.craft_cost(data)
 		var parts: PackedStringArray = [TerritoryLogic.cost_text(cost)]
@@ -1844,6 +1860,15 @@ func _smithy_section() -> void:
 			_t.order_craft(data)
 			_refresh())
 		_side.add_child(button)
+	var tool_reason: String = _t.tool_block_reason()
+	var tool_button := Button.new()
+	tool_button.name = "ToolOrder"
+	tool_button.text = "도구 (채집 +%d%%, 지금 %d개) — %s%s" % [roundi(_t.rules.tool_gather_bonus * 100), int(_t.items.get("tool", 0)), TerritoryLogic.cost_text(_t.tool_cost()), " (%s)" % tool_reason if tool_reason != "" else ""]
+	tool_button.disabled = tool_reason != "" or _day_done
+	tool_button.pressed.connect(func() -> void:
+		_t.order_tool()
+		_refresh())
+	_side.add_child(tool_button)
 	var workshop := Button.new()
 	workshop.text = "장비 강화 · 속성 부여 ▸"
 	workshop.pressed.connect(func() -> void:
@@ -3728,6 +3753,17 @@ class GridView extends Control:
 			var sc: Vector2 = Vector2(TerritoryLogic.cell_of(key))
 			if Rect2(Vector2(view.position), Vector2(view.size)).has_point(sc):
 				draw_circle(cell_rect(sc).get_center(), cell_size() * 0.15, Color(0.45, 0.85, 0.35))
+		for key: String in t.fields:  # 밭 (C-052): 갈색 흙 + 자라면 싹 · 익으면 금빛
+			var fc: Vector2 = Vector2(TerritoryLogic.cell_of(key))
+			if not Rect2(Vector2(view.position), Vector2(view.size)).has_point(fc):
+				continue
+			var fr: Rect2 = cell_rect(fc).grow(-1.0)
+			draw_rect(fr, Color(0.42, 0.3, 0.18, 0.85))
+			match String(t.fields[key].stage):
+				"growing":
+					draw_circle(fr.get_center(), cell_size() * 0.14, Color(0.5, 0.85, 0.35))
+				"ripe":
+					draw_rect(fr.grow(-cell_size() * 0.2), Color(0.95, 0.8, 0.3))
 		_draw_work_radius(t)
 		_draw_floor_overlays(t)
 		# 3. 솟는 것 목록 (아래 줄일수록 나중에)
@@ -3845,7 +3881,13 @@ class GridView extends Control:
 			var lit: Color = Color(0.55, 1.0, 0.45, 0.45) if scene._clear_kind == "F" else Color(1.0, 0.85, 0.45, 0.45)
 			for y in range(box.position.y, box.end.y):
 				for x in range(box.position.x, box.end.x):
-					if t.ground(Vector2i(x, y)) == scene._clear_kind:
+					if scene._clear_kind == "field":  # 밭: 둘 수 있는 칸 초록 · 마른 땅 빨강 (C-052)
+						var why: String = t.field_block_reason(Vector2i(x, y))
+						if why == "" or t.fields.has("%d,%d" % [x, y]):
+							draw_rect(cell_rect(Vector2(x, y), Vector2.ONE), Color(0.6, 0.85, 0.35, 0.45))
+						elif why.begins_with("마른"):
+							draw_rect(cell_rect(Vector2(x, y), Vector2.ONE), Color(1.0, 0.35, 0.3, 0.3))
+					elif t.ground(Vector2i(x, y)) == scene._clear_kind:
 						draw_rect(cell_rect(Vector2(x, y), Vector2.ONE), lit)
 			draw_rect(cell_rect(Vector2(box.position), Vector2(box.size)), Color(1, 1, 1, 0.9), false, 2.0)
 		# 5-2. 도로 줄 미리 보기 (C-040): 깔릴 칸 밝게 · 못 까는 칸 빨갛게
@@ -4298,6 +4340,7 @@ class PeopleLayer extends Control:
 				draw_circle(pos - Vector2(0, cs * 0.4), cs * 0.3, Color(1.0, 0.85, 0.4))
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "🔨", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.9, 0.5))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
+		_draw_resting_companions(t, grid, cs)
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
 		_draw_library_dot(t, grid, cs)
@@ -4512,6 +4555,27 @@ class PeopleLayer extends Control:
 			_person(tex, grid.cell_to_screen(e.at), cs, Color(1.0, 0.85, 0.85), e.at)
 			_hunger_mark(grid.cell_to_screen(e.at), cs, t.kin_thirst_stage(String(e.id)), true, String(e.id).hash())
 			_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
+
+
+	## 쉬는 동료 (C-052): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
+	func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var lodges: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest" and int(b.days_left) == 0)
+		var home: Vector2 = t.center_of(lodges[0]) + Vector2(0, 1.2) if not lodges.is_empty() else t.castle_center() + Vector2(0, 2.2)
+		var i: int = 0
+		for unit_id: String in t.companions:
+			if not t.assigned_building(unit_id).is_empty():
+				continue
+			var at: Vector2 = home + Vector2((i % 4) * 0.8 - 1.2, (i / 4) * 0.8)
+			i += 1
+			var pos: Vector2 = grid.cell_to_screen(at)
+			var face: Texture2D = PixelArt.unit(unit_id)
+			if face != null:
+				var fs: Vector2 = Vector2(face.get_size()) * cs / 16.0
+				draw_texture_rect(face, Rect2(pos - Vector2(fs.x / 2.0, fs.y), fs), false, Color(1, 1, 1, 0.85))
+			else:
+				draw_circle(pos - Vector2(0, cs * 0.4), cs * 0.3, Color(0.8, 0.75, 0.6))
+			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "💤", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.85, 1.0))
+			_spots["c:" + unit_id] = pos - Vector2(0, cs * 0.75)
 
 
 	## 머리 위 배고픔 표시 (C-015): 작은 표정 + 아이콘 (빈 그릇 · 핏방울). 2단계는 깜빡, 인간은 가끔 "꼬르륵"

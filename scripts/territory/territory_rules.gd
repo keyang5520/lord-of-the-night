@@ -31,7 +31,7 @@ extends Resource
 ## C-033: 시작 집은 오두막 (한스 · 그레타 첫 아기 그대로)
 @export var start_village: Array[Dictionary] = [{"id": "storehouse", "x": 4, "y": 1}]  # 2026-12-09: 영주 집 + 창고(시작 재료) + 폐허만 (집 · 우물 없음)
 ## 한 번에 나르는 양 (없는 것 = carry_default: 약초·버섯·가죽 …)
-@export var carry: Dictionary = {"wood": 3, "stone": 3, "iron": 1, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
+@export var carry: Dictionary = {"wood": 3, "stone": 3, "iron": 1, "ore": 2, "plank": 2, "brick": 2, "grain": 4, "fish": 4, "meat": 4, "fruit": 4, "flour": 4, "smoked": 4}
 @export var carry_default: int = 4
 ## 걷기 1칸 = 1분, 짐을 들면 1.5분
 @export var walk_minutes: float = 1.0
@@ -51,10 +51,13 @@ extends Resource
 @export var node_near: float = 28.0
 ## 생산 건물: 칸에 앉은 영지민 한 명이 작업 1번 (분) → 1개를 출고 칸에. 제재소 · 벽돌 가마는 가공 (C-021 · C-052: 나무 2 → 판자 1 · 돌 2 → 벽돌 1)
 ## C-024: 낚시터 90 · 사냥막 100 · 농장 60 · 방앗간 (곡식 2 → 밀가루 1) 30 · 훈제막 (고기 1 → 훈제 고기 1) 40
-@export var produce_minutes: Dictionary = {"sawmill": 30, "brick_kiln": 40, "hunting_lodge": 100, "farm": 60, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40, "mine": 240}
-@export var produce_res: Dictionary = {"sawmill": "plank", "brick_kiln": "brick", "hunting_lodge": "meat", "farm": "grain", "fishing_hut": "fish", "garden": "grain", "mill": "flour", "smokehouse": "smoked", "mine": "iron"}
+@export var produce_minutes: Dictionary = {"sawmill": 30, "brick_kiln": 40, "hunting_lodge": 100, "fishing_hut": 90, "garden": 195, "mill": 30, "smokehouse": 40, "mine": 240, "smelter": 60}
+@export var produce_res: Dictionary = {"sawmill": "plank", "brick_kiln": "brick", "hunting_lodge": "meat", "fishing_hut": "fish", "garden": "grain", "mill": "flour", "smokehouse": "smoked", "mine": "ore", "smelter": "iron"}
 ## 가공 (C-021): 작업 1번에 드는 원료. 칸 영지민이 창고에서 가져옴 (한 번에 fetch_batches번 치), 창고에 없으면 쉼
-@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1}}
+## 도구 (C-052): 대장간 주문 비용 · 채집 속도 보너스
+@export var tool_cost: Dictionary = {"iron": 2, "plank": 1}
+@export var tool_gather_bonus: float = 0.5
+@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 1}, "mill": {"grain": 2}, "smokehouse": {"meat": 1}}
 @export var fetch_batches: int = 2
 ## 텃밭 (buildings.md 2장, C-020 · C-024): 씨 뿌리기 30분 → 12시간 자람 (앉은 사람이 있어야, 우물 반경 6칸이면 +20%) → 수확 30분 → 곡식 = 씨 뿌릴 때 앉은 사람 수 × garden_yield_per_worker.
 ## produce_minutes의 텃밭 195분은 하루 산출 예상 · 밤 근무용 평균 ((30 + 720 + 30) ÷ 4)
@@ -80,6 +83,11 @@ extends Resource
 ## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10%
 @export var well_happiness: int = 5
 @export var well_radius: float = 6.0
+## 밭 (C-052): 물(W)에서 이 반경까지 젖은 땅 · 씨 뿌리기 · 거두기 분 · 한 칸 수확 곡식
+@export var wet_water_radius: float = 3.0
+@export var field_sow_minutes: int = 20
+@export var field_harvest_minutes: int = 20
+@export var field_yield: int = 3
 @export var well_canteen_bonus: float = 0.1
 ## 철거하면 돌려받는 비율
 @export var demolish_refund: float = 0.5
@@ -335,7 +343,7 @@ extends Resource
 @export var fatigue_work: int = 15
 @export var fatigue_lodging: int = -60
 @export var fatigue_floor: int = -30
-@export var lodging_capacity: int = 6
+@export var lodging_capacity: int = 4
 ## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 · 감독 불가)
 @export var fatigue_tired: int = 30
 @export var fatigue_exhausted: int = 60
@@ -642,12 +650,12 @@ extends Resource
 @export var tavern_mood_days: int = 2
 ## 장식 (buildings.csv category decor: 화단 · 가로등 · 조각상): 반경 기분이 겹치면 더하되 이만큼까지
 @export var decor_mood_cap: int = 6
-## 레시피 (식당 레벨 = 단계). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
+## 레시피 (식당 레벨 = 단계, kitchen = 만드는 건물: 없으면 식당 · "bakery" 빵집 C-052). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
 @export var recipes: Array[Dictionary] = [
 	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},
 	{"id": "grilled_fish", "name": "구운 생선", "level": 1, "input": {"fish": 1}, "out": 1, "satiety": 25, "mood": 0, "minutes": 30},
 	{"id": "roast", "name": "고기 구이", "level": 1, "input": {"meat": 1}, "out": 1, "satiety": 30, "mood": 0, "minutes": 30},
-	{"id": "bread", "name": "빵", "level": 2, "input": {"flour": 1}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "갓 구운 빵", "minutes": 45},
+	{"id": "bread", "name": "빵", "level": 1, "kitchen": "bakery", "input": {"flour": 1}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "갓 구운 빵", "minutes": 45},
 	{"id": "fish_stew", "name": "생선 스튜", "level": 2, "input": {"fish": 1, "grain": 1}, "out": 3, "satiety": 35, "mood": 3, "mood_text": "따뜻한 스튜", "minutes": 45},
 	{"id": "smoked_dish", "name": "훈제 고기 요리", "level": 2, "input": {"smoked": 1}, "out": 2, "satiety": 35, "mood": 1, "mood_text": "훈제 고기 요리", "minutes": 45},
 ]

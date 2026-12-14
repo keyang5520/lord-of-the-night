@@ -13,8 +13,8 @@ const TABS: Array[Array] = [
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. "ruin" = 남은 폐허 (잔해 뒤지기, C-038)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
-	["food", "먹거리", ["canteen", "forager_hut", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "smokehouse", "farm"]],
-	["material", "재료", ["carpenter", "lumber_yard", "quarry", "forester", "sawmill", "brick_kiln", "mine", "storehouse"]],
+	["food", "먹거리", ["canteen", "forager_hut", "garden", "fishing_hut", "hunting_lodge", "pantry", "mill", "bakery", "smokehouse", "farm"]],
+	["material", "재료", ["carpenter", "lumber_yard", "quarry", "forester", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "plaza"]],

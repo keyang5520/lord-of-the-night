@@ -336,7 +336,7 @@ func use_inputs(b: Dictionary, rec: Dictionary) -> void:
 func unlocked(b: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for rec: Dictionary in _rules().recipes:
-		if int(rec.level) <= int(b.get("level", 1)):
+		if String(rec.get("kitchen", "canteen")) == String(b.id) and int(rec.level) <= int(b.get("level", 1)):
 			list.append(rec)
 	return list
 
@@ -386,6 +386,8 @@ func canteen_lines(b: Dictionary) -> Array[String]:
 		lines.append("요리사가 쉼: 음식이 넉넉함 (영지민 × %.1f = %d인분)" % [_rules().cook_target_per_person, cook_target()])
 	var recs: Array[String] = []
 	for rec: Dictionary in _rules().recipes:
+		if String(rec.get("kitchen", "canteen")) != String(b.id):
+			continue  # 다른 부엌 것 (빵은 빵집, C-052)
 		var why: String = ""
 		if int(rec.level) > int(b.get("level", 1)):
 			why = "%d레벨부터" % int(rec.level)

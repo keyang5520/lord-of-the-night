@@ -45,7 +45,7 @@ const BONUS_TEXT: Dictionary = {
 const DIRECTIVES: Dictionary = {"mercy": "자비롭게", "strict": "엄격하게", "practical": "실리 우선", "defense": "방어 우선"}
 const TODO_PATH: String = "res://data/territory/todos.tres"
 ## 영지 자원 6종 (resources.md 1장, 2026-12-04): 변수 이름 → 화면 이름
-const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "iron": "철", "food": "음식", "plank": "판자", "brick": "벽돌"}
+const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "iron": "철", "ore": "광석", "tool": "도구", "food": "음식", "plank": "판자", "brick": "벽돌"}
 
 ## 성이 처음부터 품는 영지민 수 (주거지가 없을 때도 시작 영지민이 살 곳, 임시값). 주거지 1채 10명
 
@@ -130,6 +130,8 @@ var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
 ## 숲지기 묘목 (C-052): 베어 낸 숲 칸 "x,y" → 숲이 되는 날
 var saplings: Dictionary = {}
+## 밭 (C-052 팀버본식 농사): "x,y" → {stage: "empty" 빈 밭 · "growing" 자라는 중 · "ripe" 익음, crop, sown_day}. 농가 반경 · 젖은 땅에만
+var fields: Dictionary = {}
 ## 가진 설계도 (C-054): 건물 id. 있어야 그 설계도 건물을 지음 (영지에 하나씩)
 var blueprints: Array[String] = []
 ## 볼크 걸작 (C-052): 무기 강화 +1 더를 쓴 날
@@ -1294,6 +1296,52 @@ func order_craft(data: EquipmentData) -> bool:
 	return true
 
 
+## 도구 (C-052 생산 사슬 ③): 대장간에서 철 · 판자로 주문 → 낮이 끝나면 items["tool"] +1.
+## 채집 칸(벌목장 · 채석장 · 광산 · 채집꾼 · 숲지기)에 앉은 사람 중 앞에서부터 도구 수만큼 채집 +50%
+func tool_cost() -> Dictionary:
+	return rules.tool_cost.duplicate()
+
+
+func tool_block_reason() -> String:
+	if smithy().is_empty():
+		return "대장간이 필요"
+	if orders.size() >= max_orders():
+		return "오늘 주문은 %d개까지" % max_orders()
+	for key: String in rules.tool_cost:
+		if available(key) < int(rules.tool_cost[key]):
+			return "%s 부족" % resource_name(key)
+	return ""
+
+
+func order_tool() -> bool:
+	if tool_block_reason() != "":
+		return false
+	var need: Dictionary = {}
+	for key: String in rules.tool_cost:
+		var n: int = int(rules.tool_cost[key])
+		if Logistics.IMMEDIATE.has(key):
+			pay({key: n})
+		elif n > 0:
+			need[key] = n
+	orders.append({"id": "tool", "grade": 0, "need": need})
+	return true
+
+
+## 이 영지민이 도구를 들고 채집하나: 채집 칸에 앉은 사람을 uid · id 순으로 줄 세워 앞에서 도구 수만큼
+func has_tool(p: Dictionary) -> bool:
+	var n: int = int(items.get("tool", 0))
+	if n <= 0:
+		return false
+	var line: Array = []
+	for b in buildings:
+		if int(b.days_left) == 0 and TerritoryLogic.building_data(String(b.id)).slots_gather > 0:
+			for q in book.seated(b.uid, "day"):
+				line.append(int(q.id))
+	line.sort()
+	var at: int = line.find(int(p.id))
+	return at >= 0 and at < n
+
+
 ## 숲지기가 묘목을 심을 수 있는 칸 (C-052): 베어 낸 숲 자리 (지도엔 숲인데 지금 빈 땅) · 도로 · 묘목 · 더미가 없음
 func can_plant(cell: Vector2i) -> bool:
 	var key: String = _key(cell)
@@ -1306,6 +1354,71 @@ func plant_sapling(cell: Vector2i) -> void:
 		days = ceili(days * rules.supervise_sapling)  # 루 감독: 나무 자람 ×2 (C-052)
 	saplings[_key(cell)] = day + days
 	mark_ground(cell)
+
+
+# ── 밭 (C-052) ────────────────────────────────────────
+
+## 젖은 땅: 물(W)에서 wet_water_radius칸 안 · 다 지은 우물 반경 안
+func is_wet(cell: Vector2i) -> bool:
+	var r: int = ceili(rules.wet_water_radius)
+	for y in range(cell.y - r, cell.y + r + 1):
+		for x in range(cell.x - r, cell.x + r + 1):
+			if map.tile(Vector2i(x, y)) == "W" and Vector2(x, y).distance_to(Vector2(cell)) <= rules.wet_water_radius:
+				return true
+	var at: Vector2 = Vector2(cell) + Vector2(0.5, 0.5)
+	return buildings.any(func(b: Dictionary) -> bool: return b.id == "well" and int(b.days_left) == 0 and center_of(b).distance_to(at) <= rules.well_radius)
+
+
+## 이 칸에 밭을 못 두는 이유 ("" = 됨)
+func field_block_reason(cell: Vector2i) -> String:
+	if ground(cell) != "." or is_road(cell) or not building_at(cell).is_empty() or map.portal_rect().has_point(cell) or is_swamp_cell(cell):
+		return "빈 땅이 아님"
+	if not buildings.any(func(b: Dictionary) -> bool: return b.id == "farm" and logistics.in_range(b, cell)):
+		return "농가 반경 밖"
+	if not is_wet(cell):
+		return "마른 땅 (물가 · 우물 근처만)"
+	return ""
+
+
+## 밭 구역 네모 (드래그): 둘 수 있는 칸에 빈 밭. 새로 둘 칸이 없고 이미 밭만 있으면 지움. {added, removed, dry}
+func field_box(rect: Rect2i, crop: String = "grain") -> Dictionary:
+	var fresh: Array[String] = []
+	var have: Array[String] = []
+	var dry: int = 0
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c := Vector2i(x, y)
+			var key: String = _key(c)
+			if fields.has(key):
+				have.append(key)
+			else:
+				var why: String = field_block_reason(c)
+				if why == "":
+					fresh.append(key)
+				elif why.begins_with("마른"):
+					dry += 1
+	if fresh.is_empty():
+		for key in have:
+			fields.erase(key)
+		return {"added": 0, "removed": have.size(), "dry": dry}
+	for key in fresh:
+		fields[key] = {"stage": "empty", "crop": crop, "sown_day": -1}
+	return {"added": fresh.size(), "removed": 0, "dry": dry}
+
+
+## 새벽: 어제 씨 뿌린 밭 → 익음 (젖은 땅일 때만). 그새 건물 · 도로가 선 칸은 밭이 없어짐. 익은 칸 수
+func grow_fields() -> int:
+	var ripe: int = 0
+	for key: String in fields.keys():
+		var c: Vector2i = cell_of(key)
+		if ground(c) != "." or is_road(c) or not building_at(c).is_empty():
+			fields.erase(key)
+			continue
+		var f: Dictionary = fields[key]
+		if String(f.stage) == "growing" and int(f.sown_day) < day and is_wet(c):
+			f.stage = "ripe"
+			ripe += 1
+	return ripe
 
 
 ## 새벽: 다 자란 묘목 → 숲 (남은 양은 처음 그대로). 그새 건물 · 도로가 섰으면 묘목은 없어짐
@@ -1625,6 +1738,10 @@ func advance_day() -> Array[String]:
 		if not order.get("need", {}).is_empty():  # 재료가 아직 대장간에 다 안 옴 → 내일
 			waiting.append(order)
 			continue
+		if String(order.id) == "tool":  # 도구 (C-052)
+			items["tool"] = int(items.get("tool", 0)) + 1
+			report.append("대장간: 도구 1개 완성 (채집 +%d%%, 지금 %d개)" % [roundi(rules.tool_gather_bonus * 100), int(items.tool)])
+			continue
 		var grade: int = order.grade
 		var label: String = ""
 		if rng.randf() < smithy_eff * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
@@ -1855,6 +1972,9 @@ func start_day() -> Array[String]:
 	var grown: int = grow_saplings()
 	if grown > 0:
 		lines.append("숲지기: 묘목 %d그루가 숲이 됐습니다." % grown)
+	var ripe: int = grow_fields()
+	if ripe > 0:
+		lines.append("농가: 밭 %d칸이 익었습니다." % ripe)
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")
@@ -1909,7 +2029,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "clear_orders": clear_orders.duplicate(), "node_left": node_left.duplicate(), "minute": minute,
 		"book": book.to_dict(), "castle": castle.to_dict(), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "saplings": saplings.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "bonfire_night_day": bonfire_night_day, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "saplings": saplings.duplicate(), "fields": fields.duplicate(true), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -2024,6 +2144,9 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.speed_hint_done = bool(fd.get("speed", t.day > 1))
 	for key: String in d.get("bush_ripe_day", {}):
 		t.bush_ripe_day[key] = int(d.bush_ripe_day[key])
+	for key: String in d.get("fields", {}):  # 밭 (C-052)
+		var f: Dictionary = d.fields[key]
+		t.fields[key] = {"stage": String(f.get("stage", "empty")), "crop": String(f.get("crop", "grain")), "sown_day": int(f.get("sown_day", -1))}
 	for key: String in d.get("saplings", {}):
 		t.saplings[key] = int(d.saplings[key])
 	t.masterwork_day = int(d.get("masterwork_day", -1))
@@ -2364,8 +2487,9 @@ func tutorial_hint() -> String:
 const SOURCES: Dictionary = {
 	"wood": "숲 벌목 · 숲 채집 구역 (채집 영지민이 캐서 나름)",
 	"stone": "바위 채석 · 바위 채집 구역 (채집 영지민이 캐서 나름)",
-	"plank": "벌목장 (나무 2 → 판자 1)",
-	"brick": "채석장 (돌 2 → 벽돌 1)",
+	"plank": "제재소 (나무 2 → 판자 1)",
+	"brick": "벽돌 가마 (돌 2 → 벽돌 1)",
+	"iron": "광산 (광석) → 제련소 (광석 1 → 철 1)",
 	"gold": "잔해 뒤지기 · 징세소",
 }
 
