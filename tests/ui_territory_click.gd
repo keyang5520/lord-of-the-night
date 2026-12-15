@@ -285,6 +285,7 @@ func _run() -> void:
 	tabs.toggle("")
 	scene._open_view("")
 	await _test_dock_stack(scene)
+	await _test_dock_one_tool(scene)
 
 	# 낮 시계: 1배로 흐름 → Space 일시정지 → F 2배
 	print("[낮 시계]")
@@ -2160,3 +2161,33 @@ func _test_quest_board(scene: Control) -> void:
 	qb.offers.clear()
 	qb.active.clear()
 	scene._refresh()
+
+
+## 아래 아이콘 줄: 건설 · 선택 · 철거 · 도로 중 한 번에 하나만 (도구를 쥔 채 「건설」 → 도구를 놓음)
+func _test_dock_one_tool(scene: Control) -> void:
+	print("[아이콘 줄 한 번에 하나]")
+	var tabs: TerritoryTabs = scene._tabs
+	var build: Button = tabs.tab_buttons["build"]
+	tabs.toggle("")
+	scene._pick_tool("road")
+	await process_frame
+	await _press(build)
+	await process_frame
+	_check(tabs.build_panel.visible and scene._mode == scene.Mode.SELECT and not tabs.road_bar.visible, "도로 → 건설 = 건물 카드만 (도로 카드 줄 없음)")
+	tabs.toggle("")
+	scene._pick_tool("demolish")
+	await process_frame
+	await _press(build)
+	await process_frame
+	_check(tabs.build_panel.visible and scene._mode == scene.Mode.SELECT and not (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "철거 → 건설 = 건물 카드만, 철거 도구 풀림")
+	await _press(scene._hud._tool_buttons["road"])
+	await process_frame
+	_check(not tabs.build_panel.visible and scene._mode == scene.Mode.ROAD and tabs.road_bar.visible, "건설 → 도로 = 도로 카드만")
+	await _press(build)
+	await process_frame
+	await _press(scene._hud._tool_buttons["demolish"])
+	await process_frame
+	_check(not tabs.build_panel.visible and scene._mode == scene.Mode.DEMOLISH, "건설 → 철거 = 카드 창 접히고 철거만")
+	scene._pick_tool("select")
+	tabs.toggle("")
+	await process_frame

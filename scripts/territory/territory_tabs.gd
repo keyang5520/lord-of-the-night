@@ -537,6 +537,8 @@ func toggle(id: String) -> void:
 		return
 	active = id
 	if id == "build":
+		if scene._mode != scene.Mode.SELECT and scene._mode != scene.Mode.BUILD:
+			scene._pick_tool("select")  # 도로 · 철거 도구를 쥔 채 건설 → 도구를 놓음 (아래 줄은 한 번에 하나만)
 		scene.call_deferred("guide_first", "first_build")  # 처음 건설 (C-061)
 	hud.close_popup()
 	refresh()
