@@ -24,6 +24,21 @@ const PAL: Dictionary = {
 }
 
 const ICONS: Dictionary = {
+	# ── 마석 등불 (C-112) ──
+	"mana_lantern": [
+		"......dddd",
+		".....d....d",
+		"......dddd",
+		".....mmmmmm",
+		"....mUUUUUUm",
+		"....mUuPPuUm",
+		"....mUPppPUm",
+		"....mUPppPUm",
+		"....mUuPPuUm",
+		"....mUUUUUUm",
+		".....mmmmmm",
+		"....dddddddd",
+	],
 	# ── 짐승 재료 ──
 	"hide": [
 		"", "",

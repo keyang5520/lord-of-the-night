@@ -1161,6 +1161,11 @@ func _test_edicts() -> void:
 	_check(run.move_edict("mirror_edict", 1) and is_equal_approx(run.edict_value("dread_aura"), 10.0) and is_equal_approx(run.edict_value("sharp_fangs"), 10.0), "자리를 옮기면 다른 칙령을 복사")
 	run.edicts.assign(["mirror_edict", "sharp_fangs"])
 	_check(run.edict_set.effective() == ["sharp_fangs"], "맨 왼쪽 거울은 쉼")
+	# 제단 칸 (C-113): 칙령끼리 자리 바꿈 · 빈 칸이면 맨 뒤로
+	run.edicts.assign(["sharp_fangs", "dread_aura", "mirror_edict"])
+	_check(run.place_edict("mirror_edict", 0) and run.edicts == ["mirror_edict", "dread_aura", "sharp_fangs"], "제단: 다른 칙령 칸에 놓으면 자리 바꿈")
+	_check(run.edict_slots() <= 3 or (run.place_edict("mirror_edict", run.edict_slots() - 1) and run.edicts[-1] == "mirror_edict"), "제단: 빈 칸에 놓으면 맨 뒤 칸")
+	_check(not run.place_edict("dread_aura", 6), "제단: 안 열린 칸엔 못 놓음")
 	# 성장: 사냥 일지 정예 · 보스마다 +2% (최대 20%)
 	run.edicts.assign(["hunt_journal"])
 	run.edict_set.grow("hunt_journal", 3)

@@ -14,7 +14,7 @@ var _region: String = ""
 var _box: VBoxContainer
 ## 교단의 진격 준비 (C-057): barrier · donation · hide · trap · call_all → 고름
 var _prep: Dictionary = {}
-## 칙령 창 상태 {"swap": 칸이 찼을 때 장착하려고 고른 서랍 칙령} (EdictPanel)
+## 칙령 제단 상태 {"pick": 고른 카드, "from": "altar" · "drawer"} (EdictPanel, C-113)
 var _edict_state: Dictionary = {}
 ## 영지 성문에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
 var _from_territory: bool = false

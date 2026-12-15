@@ -2795,6 +2795,20 @@ func move_edict(card_id: String, step: int) -> bool:
 	return true
 
 
+## 장착 칙령을 제단 칸 index로 (C-113): 다른 칙령이 있으면 자리 바꿈, 빈 칸이면 맨 뒤 칸으로
+func place_edict(card_id: String, index: int) -> bool:
+	var from: int = edicts.find(card_id)
+	if from < 0 or index < 0 or index >= edict_slots() or index == from:
+		return false
+	if index < edicts.size():
+		edicts[from] = edicts[index]
+		edicts[index] = card_id
+	else:
+		edicts.remove_at(from)
+		edicts.append(card_id)
+	return true
+
+
 ## 서랍의 포고를 쓴다 (한 번 쓰면 사라짐). 결과 문장 ("" = 못 씀)
 func use_decree(decree_id: String) -> String:
 	var entry: String = EdictSet.DECREE_PREFIX + decree_id

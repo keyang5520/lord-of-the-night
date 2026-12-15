@@ -868,18 +868,58 @@ func _test_lord_menu(scene: Control) -> void:
 	_check((menu._dots.edicts as Control).visible and not (menu._dots.lord as Control).visible, "새 칙령 → 칙령 ● (창이 열려 있으면 영주 ●는 숨김)")
 	await _press(menu.item_buttons.edicts)
 	await process_frame
-	_check(not (menu._dots.edicts as Control).visible and menu._title.text == "칙령", "칙령 창을 열면 ● 사라짐")
+	var altar_title: Label = menu.window.find_child("AltarTitle", true, false)
+	_check(not (menu._dots.edicts as Control).visible and altar_title != null and altar_title.text == "칙령 제단", "칙령 창을 열면 ● 사라짐 · 「칙령 제단」 제목 (C-113)")
 	var speed: float = t.road_speed()
-	var drawer_button: Button = menu.window.find_child("Drawer_stone_roads", true, false)
-	_check(drawer_button != null and menu.window.find_child("EdictSlots", true, false) != null, "칙령 창 = 해 질 녘과 같은 모양 (칸 · 서랍)")
 	if run.edicts.size() >= run.edict_slots():
 		run.edict_set.equipped.pop_back()
 		scene._refresh()
 		await process_frame
-		drawer_button = menu.window.find_child("Drawer_stone_roads", true, false)
+	var altar: Control = menu.window.find_child("EdictSlots", true, false)
+	var drawer_button: Button = menu.window.find_child("Drawer_stone_roads", true, false)
+	_check(drawer_button != null and altar != null, "칙령 창 = 해 질 녘과 같은 제단 (칸 · 서랍)")
+	var locked: int = 0
+	for i in 6:
+		if altar.find_child("SlotLocked_%d" % i, false, false) != null:
+			locked += 1
+	_check(locked == 6 - run.edict_slots() and menu.window.find_child("EdictTags", true, false).get_child_count() == 4
+		and not menu.window.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.begins_with("1.")),
+		"칸 6개 중 안 열린 %d칸은 자물쇠 · 태그 칩 4개 · 칸 번호 없음" % locked)
 	await _press(drawer_button)
 	await process_frame
-	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "낮에 서랍 칙령 장착 → 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
+	var info: Control = menu.window.find_child("EdictInfo", true, false)
+	_check(info != null and not run.edicts.has("stone_roads"), "서랍 카드 → 설명 칸 (아직 장착 안 됨)")
+	altar = menu.window.find_child("EdictSlots", true, false)
+	await _press(altar.find_child("Slot_%d" % run.edicts.size(), false, false))
+	await process_frame
+	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "빈 칸 누르기 → 장착, 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
+	if run.edicts.size() >= 2:
+		var first: String = run.edicts[0]
+		var second: String = run.edicts[1]
+		await _press(menu.window.find_child("Edict_" + first, true, false))
+		await process_frame
+		_check(menu.window.find_child("EdictUnequip", true, false) != null, "제단 카드 → 설명 칸 + 「장착 해제」")
+		await _press(menu.window.find_child("Edict_" + second, true, false))
+		await process_frame
+		_check(run.edicts[0] == second and run.edicts[1] == first, "제단 카드끼리 누르기 → 자리 바꿈")
+	# 그림 자리: assets/ui/edicts/<id>.png를 넣으면 코드 수정 없이 그 그림
+	var art_path: String = "res://assets/ui/edicts/stone_roads.png"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui/edicts"))
+	var img: Image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	img.fill(Color.RED)
+	img.save_png(ProjectSettings.globalize_path(art_path))
+	CardTile._art_cache.clear()
+	scene._refresh()
+	await process_frame
+	var art_card: Control = menu.window.find_child("Edict_stone_roads", true, false)
+	_check(art_card != null and art_card.find_child("Art", true, false) != null, "edicts/<id>.png → 카드 그림")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(art_path))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("res://assets/ui/edicts"))
+	CardTile._art_cache.clear()
+	scene._refresh()
+	await process_frame
+	art_card = menu.window.find_child("Edict_stone_roads", true, false)
+	_check(art_card != null and art_card.find_child("Art", true, false) == null and art_card.find_child("ArtText", true, false) != null, "그림을 빼면 다시 태그 아이콘")
 	await _test_status_screen(scene, spare)
 	# 동료 창 = 감독 / 사냥꾼 탭 + 별 등급 카드 (C-112)
 	run.add_hunter(5, "archer")
@@ -894,9 +934,9 @@ func _test_lord_menu(scene: Control) -> void:
 		"동료 창: 「감독」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
 	var hunter_id: String = String(run.hunter_list[-1].id)
 	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 사냥꾼 카드 없음")
-	var face: TextureRect = mate_card.find_child("Face", true, false)
+	var face: TextureRect = mate_card.find_child("Art", true, false)
 	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
-		and mate_card.find_child("Effect0", true, false) != null and not (mate_card.find_child("Role", true, false) as Label).text.contains("피로"),
+		and mate_card.find_child("Foot0", true, false) != null and not (mate_card.find_child("Sub0", true, false) as Label).text.contains("피로"),
 		"감독 카드: ★ · 얼굴 · 역할 · 효과, 피로 없음")
 	var sup_ids: Array[String] = CompanionCards.supervisor_ids(run, t)
 	_check(t.sup_star(sup_ids[0]) >= t.sup_star(sup_ids[-1]), "정렬: ★ 높은 순")
@@ -905,8 +945,8 @@ func _test_lord_menu(scene: Control) -> void:
 	var hunter_card: Button = menu.window.find_child("Card_" + hunter_id, true, false)
 	_check(hunter_card != null and menu.window.find_child("Card_" + mate, true, false) == null
 		and (hunter_card.find_child("Name", true, false) as Label).text.begins_with("전설 ")
-		and (hunter_card.find_child("Effect0", true, false) as Label).text.begins_with("고유:")
-		and (hunter_card.find_child("Effect1", true, false) as Label).text.contains("적 구성"),
+		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
+		and (hunter_card.find_child("Foot1", true, false) as Label).text.contains("적 구성"),
 		"사냥꾼 탭: 사냥꾼 카드만 · ★5 「전설」 · 고유 스킬 · 지도 능력")
 	await _press(hunter_card)
 	await process_frame

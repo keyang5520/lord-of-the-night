@@ -1,0 +1,207 @@
+class_name CardTile
+extends Button
+## 카드 한 장 (C-113, 웹의 카드 컴포넌트): 칙령 제단 · 서랍 · 동료 카드 (C-112)가 같이 씀.
+## ★ 수 · 색 · 그림 · 이름 · 가운데 줄 · 칩 · 아래 줄 · 맨 아래 두 칸을 받아 그림.
+## 그림은 정해진 경로에서 불러오고 (screens.md 「그림 자리」), 없으면 도형 · 아이콘 · 글자로.
+
+const SCENE: String = "res://scenes/ui/card_tile.tscn"
+## ★ 수 → 테두리 · 바탕 색 (★1 초록 · ★2 파랑 · ★3 보라 · ★4 주황 · ★5 빨강). 0 = 등급 없음 (금갈색)
+const STAR_COLORS: Array[Color] = [Color(0.62, 0.5, 0.3), Color(0.36, 0.72, 0.38), Color(0.32, 0.55, 0.92), Color(0.62, 0.38, 0.88), Color(0.95, 0.56, 0.16), Color(0.9, 0.22, 0.22)]
+const STAR_GOLD: Color = Color(1.0, 0.82, 0.3)
+## 등급별 카드 틀 (9-slice). 없으면 단색 테두리
+const FRAME_PATH: String = "res://assets/ui/card/frame_%d.png"
+const FRAME_MARGIN: int = 8
+
+var star: int = 1
+
+
+static func create() -> CardTile:
+	return (load(SCENE) as PackedScene).instantiate()
+
+
+## 그림 파일 (없으면 null). import 전이라도 png가 있으면 바로 읽음 → 파일만 넣으면 화면이 바뀜
+static var _art_cache: Dictionary = {}
+
+
+static func art(path: String) -> Texture2D:
+	if _art_cache.has(path):
+		return _art_cache[path]
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path)
+	elif FileAccess.file_exists(path):
+		var img: Image = Image.load_from_file(ProjectSettings.globalize_path(path))
+		if img != null and not img.is_empty():
+			tex = ImageTexture.create_from_image(img)
+	_art_cache[path] = tex
+	return tex
+
+
+## d: {id, star, size, art (Texture2D), art_text (그림이 없을 때 큰 글자), art_height, name, plus (금색 +),
+##     subs [줄], chips [{text, color}], foots [줄], bottom_left, bottom_right, glow (장착 = 붉은 빛)}
+func setup(d: Dictionary) -> CardTile:
+	star = clampi(int(d.get("star", 1)), 0, STAR_COLORS.size() - 1)
+	var size_v: Vector2 = d.get("size", Vector2(124, 222))
+	var color: Color = STAR_COLORS[star]
+	name = String(d.get("name_prefix", "Card_")) + String(d.get("id", ""))
+	focus_mode = Control.FOCUS_NONE
+	custom_minimum_size = size_v
+	toggle_mode = d.has("pressed")  # 고른 카드 = 금색 테두리
+	button_pressed = bool(d.get("pressed", false))
+	var glow: bool = bool(d.get("glow", false))
+	var frame_tex: Texture2D = art(FRAME_PATH % star) if star > 0 else null
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = color.darkened(0.68 if state in ["hover", "pressed", "hover_pressed"] else 0.78)
+		style.border_color = color.lightened(0.15) if state == "hover" else (STAR_GOLD if state in ["pressed", "hover_pressed"] else color)
+		style.set_border_width_all(0 if frame_tex != null else 3)
+		style.set_corner_radius_all(8)
+		if glow:
+			style.shadow_color = Color(0.95, 0.12, 0.12, 0.7)
+			style.shadow_size = 6
+		add_theme_stylebox_override(state, style)
+	if frame_tex != null:
+		var frame := NinePatchRect.new()
+		frame.name = "Frame"
+		frame.texture = frame_tex
+		frame.patch_margin_left = FRAME_MARGIN
+		frame.patch_margin_right = FRAME_MARGIN
+		frame.patch_margin_top = FRAME_MARGIN
+		frame.patch_margin_bottom = FRAME_MARGIN
+		frame.size = size_v
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(frame)
+	var compact: bool = size_v.x < 110
+	var box := VBoxContainer.new()
+	box.name = "Body"
+	box.position = Vector2(5, 10 if star > 0 else 6)
+	box.size = size_v - Vector2(10, 14)
+	box.add_theme_constant_override("separation", 2 if compact else 3)
+	add_child(box)
+	if star > 0:  # ★ (카드 위 가장자리에 걸침)
+		var stars := Label.new()
+		stars.name = "Stars"
+		stars.text = "★".repeat(star)
+		stars.add_theme_font_size_override("font_size", 12 if compact else 15)
+		stars.add_theme_color_override("font_color", STAR_GOLD)
+		stars.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.02))
+		stars.add_theme_constant_override("outline_size", 4)
+		stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stars.position = Vector2(0, -11)
+		stars.size = Vector2(size_v.x, 18)
+		stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(stars)
+	# 그림 칸 (그림이 없으면 큰 글자 · 아이콘)
+	var holder := PanelContainer.new()
+	var holder_style := StyleBoxFlat.new()
+	holder_style.bg_color = color.darkened(0.55)
+	holder_style.set_corner_radius_all(6)
+	holder.add_theme_stylebox_override("panel", holder_style)
+	holder.custom_minimum_size = Vector2(0, float(d.get("art_height", 76)))
+	var tex: Texture2D = d.get("art", null)
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.name = "Art"
+		pic.texture = tex
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		holder.add_child(pic)
+	else:
+		var glyph := Label.new()
+		glyph.name = "ArtText"
+		glyph.text = String(d.get("art_text", "?"))
+		glyph.add_theme_font_size_override("font_size", 26 if compact else 32)
+		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		holder.add_child(glyph)
+	box.add_child(holder)
+	# 이름 (+ 금색 「+」)
+	var name_row := HBoxContainer.new()
+	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_row.add_theme_constant_override("separation", 2)
+	var title := _text(String(d.get("name", "")), 11 if compact else 14, STAR_GOLD if star >= 5 else Color.WHITE, size_v.x - 12 - (12 if bool(d.get("plus", false)) else 0))
+	title.name = "Name"
+	name_row.add_child(title)
+	if bool(d.get("plus", false)):
+		var plus := Label.new()
+		plus.name = "Plus"
+		plus.text = "+"
+		plus.add_theme_font_size_override("font_size", 14)
+		plus.add_theme_color_override("font_color", STAR_GOLD)
+		name_row.add_child(plus)
+	box.add_child(name_row)
+	var subs: Array = d.get("subs", [])
+	for i in subs.size():
+		var sub := _text(String(subs[i]), 11, Color(0.82, 0.8, 0.75), size_v.x - 12)
+		sub.name = "Sub%d" % i
+		box.add_child(sub)
+	var chip_list: Array = d.get("chips", [])
+	if not chip_list.is_empty():
+		var chips := HFlowContainer.new()
+		chips.name = "Chips"
+		chips.add_theme_constant_override("h_separation", 3)
+		chips.add_theme_constant_override("v_separation", 3)
+		for c: Dictionary in chip_list:
+			chips.add_child(chip(String(c.text), c.color))
+		box.add_child(chips)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(gap)
+	var foots: Array = d.get("foots", [])
+	for i in foots.size():
+		if String(foots[i]) == "":
+			continue
+		var foot := _text(String(foots[i]), 11, Color(1.0, 0.85, 0.5) if i == 0 else Color(0.85, 0.85, 0.9), size_v.x - 12)
+		foot.name = "Foot%d" % i
+		box.add_child(foot)
+	if d.has("bottom_left") or d.has("bottom_right"):
+		var bottom := HBoxContainer.new()
+		bottom.name = "Bottom"
+		var left := _text(String(d.get("bottom_left", "")), 12, Color(0.9, 0.85, 0.8), 0)
+		left.name = "BottomLeft"
+		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom.add_child(left)
+		var right := _text(String(d.get("bottom_right", "")), 12, Color(1.0, 0.9, 0.6), 0)
+		right.name = "BottomRight"
+		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bottom.add_child(right)
+		box.add_child(bottom)
+	_ignore_mouse(box)
+	return self
+
+
+## 작은 색 칩 (특성 · 태그)
+static func chip(text: String, color: Color, font_size: int = 10) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	panel.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	panel.add_child(label)
+	return panel
+
+
+func _text(text: String, font_size: int, color: Color, width: float) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if width > 0:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(width, 0)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+static func _ignore_mouse(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_mouse(child)

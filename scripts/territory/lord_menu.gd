@@ -233,7 +233,7 @@ func refresh() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "칙령", "companions": "동료"}.get(current, "")
+	_title.text = {"inventory": "인벤토리", "edicts": "", "companions": "동료"}.get(current, "")  # 칙령은 제단 안 「칙령 제단」 제목 (C-113)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current == "companions" else HORIZONTAL_ALIGNMENT_LEFT  # 동료 창은 제목 가운데 (C-112)
 	match current:
 		"inventory":

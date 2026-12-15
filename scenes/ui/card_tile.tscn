@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/card_tile.gd" id="1"]
+
+[node name="CardTile" type="Button"]
+custom_minimum_size = Vector2(124, 222)
+focus_mode = 0
+script = ExtResource("1")
