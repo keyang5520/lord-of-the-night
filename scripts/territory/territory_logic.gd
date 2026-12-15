@@ -172,6 +172,8 @@ var arrivals: Array[Dictionary] = []
 var hunter_beds_free: int = 0
 ## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 성문 면접 (C-020 ⑥)
 var secret: SecretLogic
+## 의뢰 게시판 (C-114)
+var quest_board: QuestBoard
 var gate: GateLogic
 ## 영지민 수 (설정하면 이주민을 만들거나 기분 나쁜 순으로 내보냄 — 테스트·밤 구출용)
 var residents: int:
@@ -287,6 +289,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	shop = ShopLogic.new(self)
 	dark_merchant = DarkMerchantLogic.new(self)
 	secret = SecretLogic.new(self)
+	quest_board = QuestBoard.new(self)
 	gate = GateLogic.new(self)
 	book.start_population(rules.start_residents)
 	var hut: Dictionary = buildings.filter(func(b: Dictionary) -> bool: return b.id == "hovel").front() if buildings.any(func(b: Dictionary) -> bool: return b.id == "hovel") else {}
@@ -1367,6 +1370,10 @@ func upgrade_cost(b: Dictionary) -> Dictionary:
 	var extra: Dictionary = data.upgrade_items[level - 1]
 	for key: String in extra:
 		cost[key] = cost.get(key, 0) + int(extra[key])
+	var off: int = int(quest_board.discounts.get(String(b.id), 0))  # 의뢰 보상 「업그레이드 할인」 (C-114)
+	if off > 0:
+		for key: String in cost:
+			cost[key] = ceili(int(cost[key]) * (100 - off) / 100.0)
 	return cost
 
 
@@ -1397,6 +1404,7 @@ func upgrade(uid: int) -> bool:
 	b.upgrading = true
 	b.build_min = float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
 	_open_site(b, upgrade_cost(b))
+	quest_board.discounts.erase(String(b.id))  # 할인은 한 번만
 	return true
 
 
@@ -2317,6 +2325,7 @@ func start_day() -> Array[String]:
 			lines.append("(임시) 리라: 영지 북서쪽 보라 늪에 늙은 마녀가 산대요. 등불이 켜져 있으면 손님을 받는다나.")
 	for said in castle.reveal_artisans():  # 장인 포로 정체 공개 (C-054)
 		lines.append(said)
+	quest_board.start_day(lines, rng)  # 의뢰 게시판: 빈 자리 채우기 · 영지 일 완료 · 의뢰한 사람이 떠났으면 실패 (C-114)
 	book.assign_homes()
 	book.assign_jobs()
 	book.start_shift("day")
@@ -2383,6 +2392,7 @@ func to_dict() -> Dictionary:
 		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, "kin_state": kin_state.duplicate(true), "kin_unfed": kin_unfed.duplicate(),
 		"lord_cell": [lord_cell.x, lord_cell.y], "battle_day": battle_day, "battle_plan": battle_plan.duplicate(true), "battle_event": battle_event.duplicate(true),
 		"raid_bonus_pct": raid_bonus_pct, "veil_freebie_used": veil_freebie_used,
+		"quests": quest_board.to_dict(),
 	}
 
 
@@ -2412,6 +2422,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for a in d.get("arrivals", []):
 		t.arrivals.append(a)
 	t.secret.load_dict(d.get("secret", {}))
+	t.quest_board.load_dict(d.get("quests", {}))
 	t.gate.load_dict(d.get("gate", {}))
 	for b: Dictionary in d.get("buildings", []):
 		if String(b.id) == "castle_gate":  # C-021: 성문 없앰 (옛 저장)

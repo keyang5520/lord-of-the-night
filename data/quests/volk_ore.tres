@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_i3bph"]
+
+[resource]
+script = ExtResource("1_i3bph")
+id = "volk_ore"
+title = "볼크의 부탁"
+requester = "companion:blacksmith"
+need = {
+"ore": 4
+}
+reward = {
+"gold": 20,
+"loyalty": 5
+}
+weight = 8
+text = "좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다."

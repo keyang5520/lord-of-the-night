@@ -57,6 +57,7 @@ func _init() -> void:
 	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
 	_run("★5 (C-099 6 · 7장): 15일부터 · 그 건물만 · ★5 효과 · 명인 계약서 · 전설 사냥꾼", _test_star5)
+	_run("의뢰 게시판 (C-114): 쪽지 · 받기 · 넘기기 · 자동 완료 · 포기 · 지킬 조건 · 기한 없음", _test_quest_board)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
@@ -274,7 +275,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 39, "1단계에 지을 수 있는 건물 39종 (+ C-112 마구간 + C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 40, "1단계에 지을 수 있는 건물 40종 (+ C-114 의뢰 게시판 + C-112 마구간 + C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -4507,3 +4508,88 @@ func _test_star5() -> void:
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
 	_check(copy.territory.sup_effect_text(tid).contains("훈련") and copy.territory.sup_star(mid) == 5, "★5 감독 저장")
+
+
+## 의뢰 게시판 (C-114): 4일부터 · 쪽지 3장 · 받기 2개 · 넘기기 · 자동 완료 · 포기 벌칙 · 지킬 조건 · 기한 없음
+func _test_quest_board() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var qb: QuestBoard = t.quest_board
+	t.day = 3
+	_check(t.build_lock("quest_board").contains("4일"), "게시판은 4일부터 (%s)" % t.build_lock("quest_board"))
+	t.day = 4
+	_check(qb.level() == 0 and qb.offer_slots() == 0, "게시판이 없으면 쪽지 없음")
+	var board: Dictionary = {}
+	for y in range(8, 40):
+		for x in range(8, 40):
+			if board.is_empty() and t.place_block_reason("quest_board", Vector2i(x, y)) == "" and t.place("quest_board", Vector2i(x, y)):
+				board = t.buildings[-1]
+	_check(not board.is_empty(), "게시판 짓기 (1×1)")
+	board.days_left = 0
+	qb.fill(t.rng)
+	_check(qb.offers.size() == 3 and qb.active_slots() == 2, "쪽지 3장 · 받기 2개 (%d)" % qb.offers.size())
+	# 가져오기: 가죽 5 → 넘기기 → 보상
+	qb.offers.clear()
+	qb.offers.append(qb._make(QuestBoard.data("lodge_hide"), t.rng))
+	qb.offers.append(qb._make(QuestBoard.data("wolf_quiet"), t.rng))
+	qb.offers.append(qb._make(QuestBoard.data("lost_family"), t.rng))
+	var hide_uid: int = int(qb.offers[0].uid)
+	var wolf_uid: int = int(qb.offers[1].uid)
+	var lost_uid: int = int(qb.offers[2].uid)
+	_check(qb.accept(hide_uid) and qb.accept(wolf_uid) and not qb.accept(lost_uid) and qb.accept_block(lost_uid).contains("가득"), "받기 2개까지, 3개째는 못 받음")
+	t.items["hide"] = 3
+	_check(qb.turn_in_block(hide_uid).contains("모자람") and qb.progress_text(QuestBoard.find(qb.active, hide_uid)).contains("3 / 5"), "가죽 3 / 5 → 아직 못 넘김")
+	t.items["hide"] = 6
+	var gold: int = t.gold
+	var said: String = qb.turn_in(hide_uid)
+	_check(said.begins_with("의뢰 끝") and t.items.hide == 1 and t.gold == gold + 10 and int(qb.discounts.get("hunting_lodge", 0)) == 30, "넘기기 → 가죽 −5 · 금화 +10 · 사냥막 할인 (%s)" % said)
+	# 처치: 늑대 2 → 다음 새벽 자동 완료 → 보상 받기
+	var lines: Array[String] = qb.on_night({"wolf": 1, "wolf_alpha": 1}, 0, 0, 0, 0)
+	var wolf: Dictionary = QuestBoard.find(qb.active, wolf_uid)
+	_check(bool(wolf.ready) and lines.size() == 1, "늑대 2 처치 → 자동 완료 (보상 받기)")
+	_check(qb.claim(wolf_uid).begins_with("의뢰 끝") and qb.active.is_empty(), "보상 받기")
+	# 지킬 조건: 「인간은 죽이지 말 것」 중 인간을 죽이면 실패 · 의심 +5
+	qb.offers.append(qb._make(QuestBoard.data("wolf_quiet"), t.rng))
+	var quiet_uid: int = int(qb.offers[-1].uid)
+	qb.accept(quiet_uid)
+	var before: int = t.suspicion
+	lines = qb.on_night({"bandit": 1}, 1, 0, 0, 0)
+	_check(lines.size() == 1 and lines[0].contains("약속을 어겼") and qb.active.is_empty() and t.suspicion > before, "인간을 죽이면 실패 · 의심 %d → %d (%s)" % [before, t.suspicion, lines])
+	# 포기: 의뢰한 사람 기분 −5 · 👁 의심 +3
+	var lost: Dictionary = QuestBoard.find(qb.offers, lost_uid)
+	lost.who = "resident"
+	lost.who_id = int(t.book.people[0].id)
+	qb.accept(lost_uid)
+	var p: Dictionary = t.book.people[0]
+	said = qb.give_up(lost_uid)
+	_check(said.contains("기분 -5") and said.contains("의심 +3") and p.memories.any(func(m: Dictionary) -> bool: return m.key == "quest_failed" and int(m.value) == -5), "포기 → 기분 −5 · 👁 의심 +3 (%s)" % said)
+	# 기한 없음: 며칠이 지나도 그대로, 빈 자리만 채움
+	qb.offers.clear()
+	qb.fill(t.rng)
+	var keep: Array = qb.offers.map(func(q: Dictionary) -> int: return int(q.uid))
+	qb.accept(int(qb.offers[0].uid))
+	for i in 5:
+		var out: Array[String] = []
+		qb.start_day(out, t.rng)
+	_check(qb.active.size() == 1 and int(qb.active[0].uid) == keep[0] and qb.offers.size() == 3 and qb.offers.any(func(q: Dictionary) -> bool: return int(q.uid) == keep[1]), "받은 의뢰 · 걸린 쪽지는 며칠 지나도 그대로 · 빈 자리만 새로")
+	# 영지 일: 빵집이 되면 자동 완료
+	qb.active.clear()
+	qb.offers.clear()
+	qb.offers.append(qb._make(QuestBoard.data("bakery_build"), t.rng))
+	qb.accept(int(qb.offers[0].uid))
+	var bakery: Dictionary = {}
+	t.stage = 2  # 빵집은 2단계부터
+	_rich(t)
+	t.blood += 999
+	for y in range(8, 40):
+		for x in range(8, 40):
+			if bakery.is_empty() and t.place_block_reason("bakery", Vector2i(x, y)) == "" and t.place("bakery", Vector2i(x, y)):
+				bakery = t.buildings[-1]
+	bakery.days_left = 0
+	lines.clear()
+	qb.check_build(lines)
+	_check(not bakery.is_empty() and bool(qb.active[0].ready), "빵집을 지으면 「빵집을 지어 주세요」 완료")
+	# 저장
+	var copy := QuestBoard.new(t)
+	copy.load_dict(qb.to_dict())
+	_check(copy.active.size() == 1 and copy.offers.size() == qb.offers.size() and copy.seq == qb.seq, "저장 · 불러오기")

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_hmqn5"]
+
+[resource]
+script = ExtResource("1_hmqn5")
+id = "bakery_build"
+title = "빵집을 지어 주세요"
+kind = "build"
+need = {
+"bakery": 1
+}
+reward = {
+"gold": 20,
+"happy": 3
+}
+weight = 8
+text = "갓 구운 빵 냄새가 나는 마을에서 살고 싶어요."

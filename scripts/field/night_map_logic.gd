@@ -56,6 +56,8 @@ const WANTED: Array[Dictionary] = [
 	{"id": "red_ledger", "name": "(임시) 붉은 장부", "site": "", "group": "bandit|bandit_accountant|bandit_archer", "level": 4, "gold": 80},
 ]
 ## 특별 핀 (C-053 ④): 밤마다 1~2개, 자리 목록에 그 종류가 있어야
+## 의뢰 「인간은 죽이지 말 것」의 인간 (C-114)
+const QUEST_HUMAN_FACTIONS: Array[String] = ["bandit", "church", "empire", "hunter"]
 const SPECIAL_KINDS: Array[String] = ["spring", "peddler", "lost", "grave", "trap", "caravan", "convoy", "wolfpack", "wanted", "altar"]
 ## 지도 능력이 있는 동료 (field-play.md 7장): 볼크(대장장이) 길 뚫기 · 리라(사냥꾼) 멀리 보기 · 마르타(요리사) 자물쇠 따기
 const VOLK: String = "blacksmith"
@@ -158,6 +160,11 @@ var returned: bool = false
 var suspicion: int = 0
 ## 망령의 종 (C-112 ⑥): 다음 날 의심 −
 var suspicion_cut: int = 0
+## 의뢰 게시판 (C-114): 이 밤에 잡은 적 {적 id: 수} · 죽인 인간 · 교회와 싸운 수 · 데려온 길 잃은 사람
+var quest_kills: Dictionary = {}
+var quest_humans: int = 0
+var quest_church: int = 0
+var quest_rescued: int = 0
 var notes: Array[String] = []
 var captives: Array[String] = []
 var loyalty_change: int = 0
@@ -1941,6 +1948,8 @@ func _choose(pin: Dictionary, i: int) -> String:
 		parts.append("내일 영지민 +%d" % n)
 		if String(pin.get("event", "")) == "lost_person":  # 길 잃은 사람 중 감독 · 사냥꾼감 (C-099 3장)
 			specials.append({"type": "lost_recruit"})
+		if String(pin.get("event", "")) == "lost_person":
+			quest_rescued += 1  # 의뢰 「길 잃은 가족」 (C-114)
 	if fx.has("captive"):
 		captives.append(String(fx.captive))
 		parts.append("포로 1 (지하 감옥으로)")
@@ -2207,6 +2216,12 @@ func add_battle_loot(logic: BattleLogic) -> void:
 		if item_id != "":
 			_add_loot(item_id, int(parts[1]) if parts.size() == 2 else 1)
 	add_magic_loot(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
+	for u: BattleUnit in logic.get_defeated_enemies():  # 의뢰 게시판 (C-114): 처치 · 지킬 조건
+		quest_kills[u.data.id] = int(quest_kills.get(u.data.id, 0)) + 1
+		if u.data.faction in QUEST_HUMAN_FACTIONS:
+			quest_humans += 1
+		if u.data.faction == "church":
+			quest_church += 1
 	_village_fight_favor(pin_here())
 
 
@@ -2472,7 +2487,7 @@ func _small_ambush() -> String:
 func to_dict() -> Dictionary:
 	return {"map": map.resource_path, "day": day, "moon": moon, "boss_night": boss_night, "boss_override": boss_override.duplicate(), "start_clock": start_clock,
 		"minutes": minutes, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
-		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "keep_guide": keep_guide, "has_lantern": has_lantern, "wagon": wagon, "portal_level": portal_level, "waystones": waystones.duplicate(), "mana_stones": mana_stones, "mana_used": mana_used, "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
+		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "keep_guide": keep_guide, "has_lantern": has_lantern, "wagon": wagon, "portal_level": portal_level, "waystones": waystones.duplicate(), "mana_stones": mana_stones, "mana_used": mana_used, "bat_left": bat_left, "dark_left": dark_left, "scent_left": scent_left,
 		"bat_next": bat_next, "dark_ready": dark_ready, "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
@@ -2527,6 +2542,10 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.bat_left = int(d.bat_left)
 	night.wagon = bool(d.get("wagon", false))
 	night.suspicion_cut = int(d.get("suspicion_cut", 0))
+	night.quest_kills = d.get("quest_kills", {}).duplicate()
+	night.quest_humans = int(d.get("quest_humans", 0))
+	night.quest_church = int(d.get("quest_church", 0))
+	night.quest_rescued = int(d.get("quest_rescued", 0))
 	night.keep_guide = bool(d.get("keep_guide", false))
 	night.has_lantern = bool(d.get("has_lantern", false))
 	night.portal_level = int(d.get("portal_level", 0))
@@ -2662,3 +2681,13 @@ func _hidden_reward(id: String) -> void:
 	if bool(h.get("trinket", false)):
 		specials.append({"type": "trinket", "source": "boss"})
 	message.emit(String(h.text))
+
+
+## 의뢰 「길 잃은 가족」 (C-114): 가 본 자리의 길 잃은 사람 핀을 데려오지 못했으면 수
+func quest_missed_lost() -> int:
+	var n: int = 0
+	for at in pins:
+		var pin: Variant = pins[at]
+		if pin is Dictionary and String(pin.get("kind", "")) == "lost" and not bool(pin.get("done", false)) and visited.has(String(at)):
+			n += 1
+	return n

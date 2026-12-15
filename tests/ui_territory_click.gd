@@ -783,6 +783,7 @@ func _run() -> void:
 	await _press(_find_exact(scene._side, "심문"))
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	await _test_shop(scene)
+	await _test_quest_board(scene)
 	await _test_hunter_gate(scene)
 	await _test_dark_cart(scene)
 	# 지도 위 영지민 동그라미가 그려짐
@@ -2087,3 +2088,75 @@ func _test_dark_cart(scene: Control) -> void:
 	screen.close()
 	layer.queue_free()
 	await process_frame
+
+
+## 의뢰 게시판 창 (C-114): 클릭 → 창 · 쪽지 받기 · 넘기기 · 포기 · 시계 멈춤 · Esc로 닫기
+func _test_quest_board(scene: Control) -> void:
+	print("[의뢰 게시판 C-114]")
+	var t: TerritoryLogic = scene._t
+	var keep_day: int = t.day
+	t.day = maxi(t.day, 4)  # 의뢰는 4일부터
+	var qb: QuestBoard = t.quest_board
+	t.buildings.append({"uid": t.next_uid, "id": "quest_board", "pos": Vector2i(2, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.next_uid += 1
+	qb.offers.clear()
+	qb.active.clear()
+	qb.first_filled = false
+	scene._refresh()
+	scene.open_quests()
+	await process_frame
+	await process_frame
+	var screen: QuestScreen = scene._quest_screen
+	_check(is_instance_valid(screen) and qb.offers.size() == 3, "게시판 클릭 → 창 · 처음 열면 쪽지 3장 (%d)" % qb.offers.size())
+	if not is_instance_valid(screen) or qb.offers.is_empty():
+		t.day = keep_day
+		if is_instance_valid(screen):
+			screen.close()
+		return
+	var minute: float = scene._minute
+	await process_frame
+	_check(scene._minute == minute, "창이 열려 있는 동안 시계 멈춤")
+	# 가져오기 쪽지를 하나 걸고 받기
+	qb.offers[0] = qb._make(QuestBoard.data("lodge_hide"), t.rng)
+	screen.refresh()
+	await process_frame
+	await process_frame
+	var uid: int = int(qb.offers[0].uid)
+	await _press(screen.find_child("Accept_%d" % uid, true, false))
+	_check(qb.active.size() == 1 and screen.find_child("Active_%d" % uid, true, false) != null, "[받기] → 받은 의뢰 줄 (%d)" % qb.active.size())
+	var count: Label = screen.find_child("QuestCount", true, false)
+	_check(count != null and count.text == "받은 의뢰 1 / 2", "받은 의뢰 1 / 2 (%s)" % (count.text if count != null else "-"))
+	t.items["hide"] = 0
+	screen.refresh()
+	await process_frame
+	var give: Button = screen.find_child("TurnIn_%d" % uid, true, false)
+	_check(give != null and give.disabled, "가죽이 없으면 [넘기기] 꺼짐")
+	t.items["hide"] = 5
+	screen.refresh()
+	await process_frame
+	await process_frame
+	var gold: int = t.gold
+	await _press(screen.find_child("TurnIn_%d" % uid, true, false))
+	_check(qb.active.is_empty() and t.gold == gold + 10 and int(t.items.get("hide", 0)) == 0, "[넘기기] → 가죽 −5 · 금화 +10")
+	# 받고 포기
+	var other: int = int(qb.offers[0].uid)
+	await process_frame
+	await process_frame
+	await _press(screen.find_child("Accept_%d" % other, true, false))
+	await process_frame
+	await process_frame
+	await _press(screen.find_child("GiveUp_%d" % other, true, false))
+	_check(qb.active.is_empty() and qb.failed_count >= 1, "[포기] → 받은 의뢰에서 빠짐")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await process_frame
+	await process_frame
+	_check(not is_instance_valid(scene._quest_screen), "Esc → 창 닫힘")
+	t.day = keep_day
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "quest_board")
+	qb.offers.clear()
+	qb.active.clear()
+	scene._refresh()

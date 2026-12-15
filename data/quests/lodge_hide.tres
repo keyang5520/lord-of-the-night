@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_pbnqn"]
+
+[resource]
+script = ExtResource("1_pbnqn")
+id = "lodge_hide"
+title = "사냥막 주인의 부탁"
+requester = "owner:hunting_lodge"
+need = {
+"hide": 5
+}
+reward = {
+"discount:hunting_lodge": 30,
+"gold": 10
+}
+text = "가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데."

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_owf4y"]
+
+[resource]
+script = ExtResource("1_owf4y")
+id = "wolf_pack"
+title = "늑대를 치워 주세요"
+kind = "kill"
+need = {
+"wolf|wolf_alpha|sigil_wolf": 3
+}
+reward = {
+"gold": 30,
+"mood": 5
+}
+text = "밤마다 울타리 밖에서 늑대가 울어요. 세 마리만 잡아 주시면 잠을 잘 것 같아요."

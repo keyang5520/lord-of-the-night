@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_kd57x"]
+
+[resource]
+script = ExtResource("1_kd57x")
+id = "niel_core"
+title = "니엘의 부탁"
+requester = "companion:mage"
+need = {
+"bone": 2,
+"ember_core": 1
+}
+reward = {
+"gold": 30,
+"loyalty": 5
+}
+weight = 6
+text = "잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠."

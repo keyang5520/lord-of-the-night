@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_ptjuy"]
+
+[resource]
+script = ExtResource("1_ptjuy")
+id = "abel_silver"
+title = "아벨의 부탁"
+requester = "companion:priest"
+need = {
+"silver_shard": 2
+}
+reward = {
+"holy_water": 3,
+"loyalty": 8
+}
+suspicion = true
+weight = 6
+text = "은 조각 둘만 구해 주십시오. 축성할 데가 있습니다."

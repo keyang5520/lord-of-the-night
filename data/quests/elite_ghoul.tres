@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_0annv"]
+
+[resource]
+script = ExtResource("1_0annv")
+id = "elite_ghoul"
+title = "무덤의 그것"
+kind = "kill"
+need = {
+"starving_ghoul|ghoul": 2
+}
+reward = {
+"card:hunt_journal": 1,
+"gold": 60
+}
+suspicion = true
+weight = 4
+day_from = 8
+rare = true
+text = "묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요."

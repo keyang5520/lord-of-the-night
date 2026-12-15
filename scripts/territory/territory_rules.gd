@@ -857,7 +857,7 @@ extends Resource
 ## C-031 ⑦ 다음 일까지 넘기기 배속
 @export var skip_speed: float = 10.0
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
-@export var open_day: Dictionary = {"flowerbed": 2, "stable": 5}  # 마구간 = 감찰 뒤 5일 (C-112, 임시)
+@export var open_day: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4}  # 마구간 = 감찰 뒤 5일 (C-112, 임시)
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

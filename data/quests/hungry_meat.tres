@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_co5ii"]
+
+[resource]
+script = ExtResource("1_co5ii")
+id = "hungry_meat"
+title = "배고픈 이웃"
+need = {
+"meat": 6
+}
+reward = {
+"happy": 5
+}
+suspicion = true
+text = "애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요."

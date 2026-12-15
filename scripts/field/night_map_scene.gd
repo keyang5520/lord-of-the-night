@@ -51,6 +51,8 @@ var _clock: Label
 var _home: Label
 var _info: Label
 var _loot: Label
+## 받은 의뢰 한 줄씩 (C-114, 오른쪽 위 · 의뢰 게시판)
+var _quests: Label
 var _party: Label
 var _pin_box: VBoxContainer
 var _hover_label: Label
@@ -736,6 +738,15 @@ func _build_ui() -> void:
 	side.custom_minimum_size = Vector2(304, 0)
 	side.add_theme_constant_override("separation", 6)
 	add_child(side)
+	_quests = Label.new()
+	_quests.name = "NightQuests"
+	_quests.custom_minimum_size = Vector2(304, 0)
+	_quests.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quests.add_theme_font_size_override("font_size", 12)
+	_quests.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
+	_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quests.visible = false
+	side.add_child(_quests)
 	_pin_box = VBoxContainer.new()
 	_pin_box.name = "PinBox"
 	_pin_box.custom_minimum_size = Vector2(304, 150)
@@ -842,6 +853,8 @@ func _refresh() -> void:
 	if _night.suspicion > 0:
 		parts.append("내일 의심 +%d" % _night.suspicion)
 	_loot.text = "오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")
+	_quests.text = quest_lines()
+	_quests.visible = _quests.text != ""
 	var lines: PackedStringArray = []
 	for unit in _run.tonight_party():
 		var data: UnitData = unit.at_level(_run.levels.get(unit.id, 1))
@@ -886,3 +899,28 @@ func _mark_waystone() -> void:
 		ConfirmBox.ask("가장 오래된 표석 (%s)을 지울까요?" % String(_night.map.site(_night.waystones[0]).name), ["표석은 %d개까지예요." % _night.rules.waystone_max], go, Callable())
 		return
 	go.call()
+
+
+## 받은 의뢰 (C-114): 「📜 늑대를 치워 주세요 · 1 / 3」 한 줄씩. 새벽에 반영되는 처치 · 구출은 오늘 밤 잡은 수를 더해 보여 줌
+func quest_lines() -> String:
+	if _run == null or _run.territory == null:
+		return ""
+	var board: QuestBoard = _run.territory.quest_board
+	var lines: PackedStringArray = []
+	for q: Dictionary in board.active:
+		var qd: QuestData = QuestBoard.data(String(q.id))
+		if qd == null:
+			continue
+		var text: String = board.progress_text(q)
+		if qd.kind == "kill" and not bool(q.ready):
+			var now: int = int(q.progress)
+			var total: int = 0
+			for key: String in qd.need:
+				total += int(qd.need[key])
+				for enemy: String in key.split("|", false):
+					now += int(_night.quest_kills.get(enemy, 0))
+			text = "%d / %d" % [mini(now, total), total]
+		elif qd.kind == "rescue" and not bool(q.ready):
+			text = "%d / %d" % [mini(int(q.progress) + _night.quest_rescued, int(qd.need.get("lost", 1))), int(qd.need.get("lost", 1))]
+		lines.append("📜 %s%s · %s" % ["👁 " if qd.suspicion else "", qd.title, text])
+	return "\n".join(lines)

@@ -164,7 +164,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -265,6 +265,8 @@ func _build_all() -> void:
 		_make_master(row)
 	for row in _read_csv("hunters.csv"):  # 이름 있는 사냥꾼 ★4 (C-099 5장)
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
+	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
+		_make_quest(row)
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 
@@ -1028,3 +1030,46 @@ func _save(resource: Resource, path: String) -> void:
 func _error(text: String) -> void:
 	_errors += 1
 	printerr("  ✗ ", text)
+
+
+## 의뢰 게시판 (C-114): quests.csv → data/quests/<id>.tres
+const QUEST_KINDS: Array[String] = ["fetch", "kill", "rescue", "build"]
+const QUEST_KEEPS: Array[String] = ["", "no_human", "no_church"]
+func _make_quest(row: Dictionary) -> void:
+	var q := QuestData.new()
+	q.id = row.id
+	q.title = row.title
+	q.kind = row.kind
+	if not q.kind in QUEST_KINDS:
+		_error("의뢰 %s: 모르는 종류 '%s'" % [row.id, row.kind])
+	q.requester = row.requester
+	if not (q.requester in ["resident", "wanderer"] or q.requester.begins_with("companion:") or q.requester.begins_with("owner:")):
+		_error("의뢰 %s: 모르는 의뢰한 사람 '%s'" % [row.id, row.requester])
+	q.need = _quest_pairs(row.id, row.need)
+	if q.need.is_empty():
+		_error("의뢰 %s: need가 비었음" % row.id)
+	q.keep = row.keep
+	if not q.keep in QUEST_KEEPS:
+		_error("의뢰 %s: 모르는 지킬 조건 '%s'" % [row.id, row.keep])
+	q.reward = _quest_pairs(row.id, row.reward)
+	q.suspicion = row.suspicion == "true"
+	q.weight = int(row.weight)
+	q.day_from = int(row.day_from)
+	q.rare = row.rare == "true"
+	q.text = row.text
+	_save(q, "res://data/quests/%s.tres" % q.id)
+
+
+## "a:1;b|c:2;discount:x:30" → {a: 1, "b|c": 2, "discount:x": 30} (마지막 : 뒤가 수)
+func _quest_pairs(id: String, text: String) -> Dictionary:
+	var d: Dictionary = {}
+	for part in text.split(";", false):
+		var at: int = part.rfind(":")
+		if at > 0 and not part.substr(at + 1).strip_edges().is_valid_int():  # 「card:hunt_journal」처럼 수가 없으면 1
+			d[part.strip_edges()] = 1
+			continue
+		if at <= 0:
+			_error("의뢰 %s: '%s'에 수가 없음" % [id, part])
+			continue
+		d[part.substr(0, at).strip_edges()] = int(part.substr(at + 1))
+	return d

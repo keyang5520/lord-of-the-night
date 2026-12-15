@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_xuh5a"]
+
+[resource]
+script = ExtResource("1_xuh5a")
+id = "bandit_toll"
+title = "도적 혼내 주기"
+kind = "kill"
+requester = "wanderer"
+need = {
+"bandit|bandit_archer|bandit_raider|powder_bandit": 3
+}
+keep = "no_church"
+reward = {
+"gold": 50
+}
+suspicion = true
+weight = 8
+day_from = 6
+text = "큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오."

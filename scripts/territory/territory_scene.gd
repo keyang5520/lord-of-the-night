@@ -73,6 +73,8 @@ var _wish_shown: Dictionary = {}
 var _talk: SebasDialog
 ## 상점 화면 (C-086, 열려 있는 동안 시계 멈춤) · 상인 방문을 물은 날
 var _shop_screen: ShopScreen
+## 의뢰 게시판 창 (C-114)
+var _quest_screen: QuestScreen
 var _merchant_day: int = -1
 const SEBAS_OPENING: Array[String] = [
 	"아가씨, 일어나셨군요.",
@@ -265,7 +267,7 @@ func _process(delta: float) -> void:
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	_check_merchant()
 	_check_wanderers()
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not is_instance_valid(_quest_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
 		_run_hours()
 		_check_skip()
@@ -578,7 +580,7 @@ func _input(event: InputEvent) -> void:
 			_witch.close()
 			get_viewport().set_input_as_handled()
 		return
-	if is_instance_valid(_shop_screen):  # 상점 화면이 키를 받음 (C-086)
+	if is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
 		return
@@ -833,6 +835,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				open_shop.call_deferred()
 			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
 				_show_portal_pick.call_deferred()
+			if not b.is_empty() and b.id == "quest_board" and int(b.days_left) == 0:  # 의뢰 게시판 클릭 → 의뢰 창 (C-114)
+				open_quests.call_deferred()
 			_side_view = ""
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
@@ -1074,7 +1078,7 @@ func _ask_festival() -> void:
 func _check_merchant() -> void:
 	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen):
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):
 		return
 	_merchant_day = _t.day
 	if _t.shop.visit_due():
@@ -1126,6 +1130,27 @@ func open_shop(tab: String = "buy") -> void:
 		_refresh())
 	layer.add_child(_shop_screen)
 
+
+
+## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
+func open_quests() -> void:
+	if is_instance_valid(_quest_screen):
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_quest_screen = QuestScreen.new()
+	_t.quest_board.ensure_first(_t.rng)
+	_quest_screen.setup(_t)
+	_quest_screen.acted.connect(func(text: String) -> void:
+		_log(text)
+		_refresh())
+	_quest_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_quest_screen = null
+		_refresh())
+	layer.add_child(_quest_screen)
 
 ## 20:00 고백 컷인 (영주가 영지에 있을 때): 쌍마다 하나씩, 두 번째부터 짧게
 func _play_confessions(pairs: Array, i: int) -> void:

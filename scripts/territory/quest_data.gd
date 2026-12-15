@@ -1,0 +1,24 @@
+class_name QuestData
+extends Resource
+## 의뢰 게시판의 의뢰 하나 (C-114, docs/data/quests.csv → data/quests/<id>.tres)
+
+@export var id: String = ""
+@export var title: String = ""
+## fetch 가져오기 · kill 처치 · rescue 구출 · build 영지 일
+@export var kind: String = "fetch"
+## resident 영지민 · wanderer 떠돌이 · companion:<id> 감독 동료 · owner:<건물> 그 건물이 있을 때 영지민
+@export var requester: String = "resident"
+## fetch {자원 · 아이템 id: 수} · kill {적 id: 수} (적 id 여러 개는 "a|b") · rescue {"lost": 수} · build {건물 id: 레벨}
+@export var need: Dictionary = {}
+## 지킬 조건: "" · no_human (인간을 죽이지 말 것) · no_church (교회 쪽과 싸우지 말 것)
+@export var keep: String = ""
+## 보상 {gold · 자원 · 아이템: 수, mood: 의뢰한 사람 기분, happy: 영지민 모두 기분, loyalty: 동료 충성, discount:<건물>: %, card:<칙령>: 1}
+@export var reward: Dictionary = {}
+## 👁 의뢰: 실패 · 포기하면 의심 +3 (조건을 어기면 +5)
+@export var suspicion: bool = false
+@export var weight: int = 10
+@export var day_from: int = 4
+## 희귀 의뢰 (게시판 2레벨부터)
+@export var rare: bool = false
+## 쪽지 글 (의뢰한 사람 말)
+@export var text: String = ""

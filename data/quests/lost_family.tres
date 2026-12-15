@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_jjhgw"]
+
+[resource]
+script = ExtResource("1_jjhgw")
+id = "lost_family"
+title = "길 잃은 가족 찾기"
+kind = "rescue"
+requester = "wanderer"
+need = {
+"lost": 1
+}
+reward = {
+"gold": 20,
+"happy": 3
+}
+suspicion = true
+text = "숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요."

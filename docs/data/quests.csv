@@ -1,0 +1,14 @@
+id,title,kind,requester,need,keep,reward,suspicion,weight,day_from,rare,text
+lodge_hide,사냥막 주인의 부탁,fetch,owner:hunting_lodge,hide:5,,gold:10;discount:hunting_lodge:30,false,10,4,false,가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데.
+hungry_meat,배고픈 이웃,fetch,resident,meat:6,,happy:5,true,10,4,false,애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요.
+volk_ore,볼크의 부탁,fetch,companion:blacksmith,ore:4,,loyalty:5;gold:20,false,8,4,false,좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다.
+abel_silver,아벨의 부탁,fetch,companion:priest,silver_shard:2,,loyalty:8;holy_water:3,true,6,4,false,은 조각 둘만 구해 주십시오. 축성할 데가 있습니다.
+niel_core,니엘의 부탁,fetch,companion:mage,ember_core:1;bone:2,,loyalty:5;gold:30,false,6,4,false,잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠.
+lost_family,길 잃은 가족 찾기,rescue,wanderer,lost:1,,gold:20;happy:3,true,10,4,false,숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요.
+finch_valuable,핀치의 부탁,fetch,companion:tax_officer,gold_tooth_shard:1,,loyalty:5;gold:40,false,6,4,false,금니 조각 하나만요. 장부에 구멍이 났거든요.
+wolf_pack,늑대를 치워 주세요,kill,resident,wolf|wolf_alpha|sigil_wolf:3,,gold:30;mood:5,false,10,4,false,밤마다 울타리 밖에서 늑대가 울어요. 세 마리만 잡아 주시면 잠을 잘 것 같아요.
+wolf_quiet,늑대만 조용히,kill,resident,wolf|wolf_alpha|sigil_wolf:2,no_human,gold:40;mood:5,true,6,4,false,늑대 두 마리만요. 그리고… 사람은 다치게 하지 말아 주세요. 소문이 무서워서요.
+bandit_toll,도적 혼내 주기,kill,wanderer,bandit|bandit_archer|bandit_raider|powder_bandit:3,no_church,gold:50,true,8,6,false,큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오.
+bakery_build,빵집을 지어 주세요,build,resident,bakery:1,,happy:3;gold:20,false,8,4,false,갓 구운 빵 냄새가 나는 마을에서 살고 싶어요.
+lodge_level,사냥막 넓히기,build,owner:hunting_lodge,hunting_lodge:2,,gold:30;mood:5,false,6,6,false,사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요.
+elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,gold:60;card:hunt_journal,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.
