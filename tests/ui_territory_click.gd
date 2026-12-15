@@ -284,6 +284,7 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 	tabs.toggle("")
 	scene._open_view("")
+	await _test_dock_stack(scene)
 
 	# 낮 시계: 1배로 흐름 → Space 일시정지 → F 2배
 	print("[낮 시계]")
@@ -1382,6 +1383,36 @@ func _test_fell(scene: Control) -> void:
 		_check(scene._mode == scene.Mode.SELECT, "빈 곳 오른쪽 클릭 → 도구 내려놓기")
 
 
+## C-102 아이콘 줄 위 쌓기 줄: 급한 일 알약 1층 · 안내 2층 (안 겹침), 알약이 없으면 안내가 1층, 카드 창이 열리면 둘 다 그 위
+func _test_dock_stack(scene: Control) -> void:
+	print("[쌓기 줄 C-102]")
+	var tabs: TerritoryTabs = scene._tabs
+	scene._refresh()
+	await process_frame
+	_check(tabs.urgent.visible, "급한 일 알약이 떠 있음 (%s)" % tabs.urgent.text)
+	scene._prompt.text = "움막 완공: 토빈이 들어가 삽니다"
+	await process_frame
+	await process_frame
+	var pill: Rect2 = _rect(tabs.urgent)
+	var note: Rect2 = _rect(scene._prompt_panel)
+	_check(tabs.urgent.visible and scene._prompt_panel.visible and not pill.intersects(note) and note.end.y <= pill.position.y - 5.0
+		and absf(pill.get_center().x - note.get_center().x) <= 1.0 and pill.end.y < _rect(tabs.dock).position.y,
+		"알약 1층 · 안내 2층: 둘 다 보이고 안 겹침, 사이 6px (알약 %s · 안내 %s)" % [pill, note])
+	tabs.toggle("build")
+	await process_frame
+	await process_frame
+	var cards: Rect2 = _rect(tabs.build_panel)
+	_check(tabs.build_panel.visible and _rect(tabs.urgent).end.y <= cards.position.y and _rect(scene._prompt_panel).end.y <= _rect(tabs.urgent).position.y,
+		"건설 카드 창을 열면 알약 · 안내가 둘 다 카드 창 위로")
+	tabs.toggle("")
+	tabs.urgent.visible = false  # 알약이 없을 때: 안내가 1층으로
+	scene._layout_dock_stack()
+	_check(absf(_rect(scene._prompt_panel).position.y - pill.position.y - (pill.size.y - _rect(scene._prompt_panel).size.y)) <= 1.0, "알약이 없으면 안내가 1층으로 내려옴")
+	scene._prompt.text = ""
+	scene._refresh()
+	await process_frame
+
+
 ## C-107 영지민 관리창: 제목 · 표 칸 맞춤 · 솜씨순 · 노는 사람 맨 위 · ★ 추천 · 찾기 · 여러 명 · ◎ · 기분 지도 없음
 func _test_resident_manager(scene: Control) -> void:
 	print("[영지민 관리창 C-107]")
@@ -1391,7 +1422,8 @@ func _test_resident_manager(scene: Control) -> void:
 	_check(title.text == "영지민" and title.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and absf(_rect(title).get_center().x - _rect(manager).get_center().x) < 24.0,
 		"제목 「영지민」 가운데 · 숫자 없음")
 	_check(manager.find_child("MoodMapToggle", true, false) == null and not scene._hud._overlay_buttons.has("mood"), "기분 지도 버튼 없음 (관리창 · 시계 아래)")
-	_check(not scene._hud._overlay_buttons.has("lodging") and scene._hud._overlay_buttons.has("range"), "시계 아래 「숙소 거리」 버튼 없음 (C-108)")
+	_check(not scene._hud._overlay_buttons.has("lodging") and not scene._hud._overlay_buttons.has("range") and scene._hud._overlay_buttons.has("mana"), "시계 아래 「숙소 거리」 · 「범위」 버튼 없음, 마력선만 (C-108 · C-109)")
+	_check(scene._tabs.build_panel.find_children("*", "CheckButton", true, false).is_empty(), "건설 창에 「범위 보기」 없음 (C-109)")
 	# 솜씨를 섞어 둠 (끝나면 되돌림): 두 종류 · 별 1~3 · 넷 중 하나는 솜씨 없음, 맨 끝 사람은 노는 사람
 	var saved: Dictionary = {}
 	var kinds: Array = book.table.skills.keys()

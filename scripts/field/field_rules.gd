@@ -63,13 +63,24 @@ extends Resource
 @export var scent_map_minutes: int = 10
 ## 피 냄새가 드러내는 거리 (지금 자리에서 길 n칸 안, C-085)
 @export var scent_steps: int = 2
-## 보통 밤 핀 수 (최소~최대) · 보름 (보스 말고) · 그믐
-@export var pins_min: int = 4
-@export var pins_max: int = 5
-@export var pins_full_moon: int = 3
-@export var pins_new_moon: int = 3
-## 같은 종류 핀 최대 수
+## 열린 칸 전부에 핀 (C-110): 묶음 비율 (전투 · 글 이벤트 · 채집 · 보물) 보통 · 보름 (전투 −10%p) · 그믐 (보물 · 채집 +15%p). C-004 임시
+@export var pin_ratio: String = "battle:40|event:25|gather:25|treasure:10"
+@export var pin_ratio_full_moon: String = "battle:30|event:25|gather:25|treasure:10"
+@export var pin_ratio_new_moon: String = "battle:40|event:25|gather:40|treasure:25"
+## 같은 묶음이 길로 이어지는 칸 수 최대 (C-110)
+@export var pin_run_max: int = 3
+## 감독 리라 (사냥막): 다음 밤 전투 비율 + (C-052 「사냥 핀 +1」 → C-110 비율)
+@export var hunter_battle_bonus: float = 10.0
+## 특별 핀 같은 종류 최대 수 (특별 · 교회 감시 핀을 놓을 때)
 @export var same_kind_max: int = 2
+## 빈 칸 작은 일 (C-110): 핀 없는 칸 · 끝낸 핀 칸에 들어올 때마다 하나. 확률 · 1~3일 기습 없음 · 작은 채집 (방향:자원,자원) · 기습 적 수
+@export var small_chance: String = "gather:40|chatter:30|trace:20|ambush:10"
+@export var small_ambush_until_day: int = 3
+@export var small_gather: String = "west:herb,wood|east:food,wood|south:blood,herb|north:steel,stone"
+@export var small_gather_min: int = 1
+@export var small_gather_max: int = 2
+@export var small_ambush_min: int = 1
+@export var small_ambush_max: int = 2
 ## 나그네: N일 밤부터 밤마다 이 확률로 1명
 @export var traveler_from_day: int = 4
 ## 가짜 뱀파이어 사냥 (C-057): 시체를 꾸미는 데 쓰는 밤 시간 (분)

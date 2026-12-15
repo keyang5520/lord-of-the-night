@@ -205,7 +205,7 @@ func build_dock(parent: Control) -> void:
 	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
 	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 복지 · 장식 · 기념물 | 범위 보기 · ✕) + 카드 한 줄 (가로 스크롤, C-080)
+	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 복지 · 장식 · 기념물 | ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
@@ -236,16 +236,6 @@ func build_dock(parent: Control) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
-	var range := CheckButton.new()
-	range.text = "범위 보기"
-	range.tooltip_text = "식당 · 광장 · 교수대 · 우물의 반경을 지도에 표시"
-	range.focus_mode = Control.FOCUS_NONE
-	range.add_theme_font_size_override("font_size", 11)
-	range.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
-	range.toggled.connect(func(on: bool) -> void:
-		scene._overlays["range"] = on
-		scene._grid.queue_redraw())
-	head.add_child(range)
 	var close := Button.new()
 	close.text = "✕"
 	close.flat = true
@@ -784,16 +774,14 @@ func _refresh_urgent() -> void:
 	if urgent == null:
 		return
 	var list: Array[Dictionary] = urgent_items()
-	urgent.visible = not list.is_empty() and not scene._day_done and not scene._prompt_panel.visible
+	urgent.visible = not list.is_empty() and not scene._day_done  # 안내 한 줄과 같이 떠도 쌓기 줄에서 따로 (C-102)
 	if list.is_empty():
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
 	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else "⚠", list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
-	var size: Vector2 = urgent.get_combined_minimum_size()
-	var view: Vector2 = scene.get_viewport_rect().size
-	urgent.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - bottom_space())
-	urgent.size = size
+	scene._layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
+
 
 
 ## 급한 일을 누름: 관련 탭을 열고 그곳으로 (경고와 같은 바로 가기)

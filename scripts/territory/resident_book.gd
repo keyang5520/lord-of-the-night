@@ -835,69 +835,39 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	return list
 
 
-## 사는 자리 때문에 생기는 기분 이유 (residents.md 4장 반경 효과): 식당·우물·광장·교수대·성 이웃·사냥막(늑대인간)
+## 사는 자리 때문에 생기는 기분 이유: 집 종류 · 영지 전체 효과 (영주의 동상) · 늪 냄새. 건물 둘레 반경 기분은 없음 (C-109)
 func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var v: Dictionary = r.mood_values
 	var list: Array[Dictionary] = []
 	var home: Vector2 = home_center(p)
-	var canteen: Dictionary = t.nearest_built("canteen", home, r.canteen_radius)
-	if not canteen.is_empty():
-		list.append({"text": "식당이 가까움", "value": v.canteen_good if t.efficiency(canteen) >= 1.5 else v.canteen})
-	if not t.nearest_built("well", home, t.rules.well_radius).is_empty():
-		list.append({"text": "우물이 가까움", "value": v.well})
-	if not t.nearest_built("plaza", home, r.plaza_radius).is_empty():
-		list.append({"text": "광장이 가까움", "value": v.plaza})
-	if not t.nearest_built("gallows", home, r.gallows_radius).is_empty():
-		list.append({"text": "교수대가 보임", "value": v.gallows})
 	if p.home != 0:  # 집 종류 (C-020): 움막 「비가 샘」 · 공동 숙소 「코 고는 소리」
 		var kind: Array = r.home_mood.get(String(t.by_uid(p.home).get("id", "")), [])
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
-	# C-022: 영주 집 가까이 산다고 기분이 떨어지는 규칙 (예전 「뱀파이어 이웃」 −3 · 신자 −5)은 없앰
-	if p.race == "werewolf" and not t.nearest_built("hunting_lodge", home, 6.0).is_empty():
-		list.append({"text": "사냥막 근처 집", "value": v.lodge_wolf})
-	# 뱀파이어 건물 (C-011): 박쥐 똥 · 섬뜩하게 아름다움 · 구울 이웃 · 피의 분수 · 축축함 (같은 건물은 한 번만)
 	var seen: Dictionary = {}
-	var decor: int = 0
-	var decor_names: PackedStringArray = []
-	for src: Dictionary in t.aura_sources():
+	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)
 		var data: BuildingData = src.data
-		if data.aura_mood == 0 or not (src.global or home.distance_to(src.center) <= data.aura_radius):
-			continue
-		if data.category == "decor":  # 장식 (C-044): 화단 · 가로등 · 조각상은 겹치면 더함, 최대 +6
-			decor += data.aura_mood
-			if not decor_names.has(data.aura_text):
-				decor_names.append(data.aura_text)
-			continue
-		if seen.has(src.id):
+		if data.aura_mood == 0 or not src.global or seen.has(src.id):
 			continue
 		seen[src.id] = true
-		if src.id == "blood_fountain" and has_trait(p, "worshipper"):
-			list.append({"text": "피의 분수 (숭배자)", "value": r.fountain_worship_mood})
-		else:
-			list.append({"text": data.aura_text, "value": data.aura_mood})
-	if decor != 0:
-		list.append({"text": " · ".join(decor_names), "value": mini(decor, r.decor_mood_cap)})
+		list.append({"text": data.aura_text, "value": data.aura_mood})
 	if t.smells_swamp(home):  # 보라 늪 가장자리 (C-018)
 		list.append({"text": "늪 냄새", "value": r.swamp_smell_mood})
 	return list
 
 
-## 뱀파이어 건물 때문에 더해지는 공포 (구울 우리 · 피의 분수 · 심문실, C-011)
-func aura_fear(p: Dictionary) -> int:
+## 건물 때문에 더해지는 공포: 영지 전체 효과만 (심문실 등, C-109: 반경 효과 없음)
+func aura_fear(_p: Dictionary) -> int:
 	var total: int = 0
 	var seen: Dictionary = {}
-	var home: Vector2 = home_center(p)
 	for src: Dictionary in _terr().aura_sources():
 		var data: BuildingData = src.data
-		if data.aura_fear == 0 or seen.has(src.id) or not (src.global or home.distance_to(src.center) <= data.aura_radius):
+		if data.aura_fear == 0 or not src.global or seen.has(src.id):
 			continue
 		seen[src.id] = true
 		total += data.aura_fear
 	return total
-
 
 func mood(p: Dictionary) -> int:
 	var total: int = _rules().mood_base
@@ -1055,8 +1025,7 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		var fountain: float = r.fountain_donation if t.buildings.any(func(fb: Dictionary) -> bool: return fb.id == "donor_fountain" and int(fb.days_left) == 0 and t.center_of(fb).distance_to(home_center(p)) <= r.fountain_radius) else 0.0  # 피의 분수 (설계도, C-054)
-		total += r.donation_blood * taste * (1.0 + bath + fountain) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -1113,8 +1082,7 @@ func daily_needs(fed: bool) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	for p in people:
-		var near_canteen: bool = not t.nearest_built("canteen", home_center(p), r.canteen_radius).is_empty()
-		var regen: int = r.blood_regen_canteen if fed and near_canteen else r.blood_regen
+		var regen: int = r.blood_regen  # C-109: 식당 가까운 집 보너스 없음
 		if p.blood_vol <= r.anemia_threshold and t.clinic_staffed():  # 치료소 빈혈 치료 (C-069)
 			regen = roundi(regen * r.anemia_heal_mult)
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)

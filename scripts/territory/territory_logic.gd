@@ -1607,7 +1607,7 @@ func efficiency(b: Dictionary) -> float:
 
 
 func _efficiency_raw(b: Dictionary) -> float:
-	var base: float = 1.0 + _well_bonus(b) + zone_bonus(b) + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 효율 +10% (C-057)
+	var base: float = 1.0 + zone_bonus(b) + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 효율 +10% (C-057)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
@@ -1707,16 +1707,6 @@ static func roll_sup_traits(r: TerritoryRules, star: int, roll: RandomNumberGene
 		if not pool.is_empty():
 			list.append(pool[roll.randi_range(0, pool.size() - 1)])
 	return list
-
-
-## 우물 반경 안의 식당 효율 +10% · 농장 +10% (buildings.md 2-2, C-059)
-func _well_bonus(b: Dictionary) -> float:
-	if b.id != "canteen" and b.id != "farm":
-		return 0.0
-	for other in buildings:
-		if other.id == "well" and other.days_left == 0 and center_of(other).distance_to(center_of(b)) <= rules.well_radius:
-			return rules.well_canteen_bonus if b.id == "canteen" else rules.well_farm_bonus
-	return 0.0
 
 
 # ── 낮 진행 ───────────────────────────────────────────

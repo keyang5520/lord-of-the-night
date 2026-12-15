@@ -56,7 +56,7 @@ func _run() -> void:
 	print("[밤 지도 화면 · 1일 첫 밤]")
 	_check(scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.night_map != null, "밤 지도가 열림 (걷는 필드는 꺼 둠)")
 	var night: NightMapLogic = gs.night_map
-	_check(night.clock_text() == "18:00" and night.pins.size() == 2, "18:00 · 고정 핀 2개 (숲길 늑대)")
+	_check(night.clock_text() == "18:00" and night.pins.has("forest_path") and night.pins.herb_grove.battles == ["wolf_alpha"], "18:00 · 고정 핀 2개 그대로 (숲길 늑대 · 나머지 열린 칸도 채움, C-110)")
 	var inside: bool = true
 	for child in scene.get_children():
 		if child is Control and child.visible and child.size != Vector2.ZERO:

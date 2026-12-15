@@ -47,9 +47,8 @@ const GROUPS: Array[Dictionary] = [
 	{"id": "special", "label": "특수", "icon": "sparkles"},
 	{"id": "ruin", "label": "잔해", "icon": "tool"},
 ]
-## 오버레이 2개 (③ 3줄): id → [아이콘, 툴팁]
+## 오버레이 1개 (③ 3줄, 마력선): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
-	"range": ["circle-dashed", "범위: 식당·광장 (기분 +), 교수대 (기분 −), 우물"],
 	"mana": ["bolt", "마력선 (영지 2단계부터)"],
 }
 

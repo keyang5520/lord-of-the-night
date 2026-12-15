@@ -94,7 +94,7 @@ var _skip_events: int = 0
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
-## 지도 오버레이: range · mana → 켜짐
+## 지도 오버레이: mana → 켜짐
 var _overlays: Dictionary = {}
 ## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (18:00 순서 다음 바로 사냥 맵, C-068)
 var _portal_box: PanelContainer
@@ -172,7 +172,7 @@ var _tip_wait: float = 0.0
 var _tip_shown: float = 0.0
 ## UI 쪽(짓기 목록 등)에서 올린 것: 컨트롤 · 키 · 글 만드는 함수
 var _tip_ui: Dictionary = {}
-## 툴팁이 떠 있는 지도 위 건물 (반경을 같이 그림)
+## 툴팁이 떠 있는 지도 위 건물
 var tip_uid: int = 0
 
 ## 영주 걷기 (C-017): 로직 칸(_t.lord_cell)은 다음 칸에 닿는 순간 바뀌고, 그 사이는 그림만 미끄러짐 (필드 C-012와 같음)
@@ -490,11 +490,41 @@ func _update_prompt(delta: float) -> void:
 		_prompt_time = 4.0
 	_prompt_time -= delta
 	_prompt_panel.visible = _prompt.text != "" and (_prompt_time > 0.0 or _mode != Mode.SELECT)
+	_layout_dock_stack()
+
+
+## 아이콘 줄 위 쌓기 줄 (C-102): 아래에서 위로 「가장 급한 일」 알약 1층 → 안내 한 줄 2층 → 그 밖 (dock_extras), 사이 6px, 가운데.
+## 알약이 없으면 안내가 1층. 건설 · 도로 카드 창이 열리면 bottom_space()가 카드 창 위로 올려 줌. 3줄까지 (알약은 늘, 넘치면 오래된 것부터 숨김)
+const DOCK_GAP: float = 6.0
+const DOCK_MAX: int = 3
+## 쌓기 줄에 더 올릴 글 (먼저 넣은 것 = 오래된 것). 보일 때만 자리를 차지함
+var dock_extras: Array[Control] = []
+
+
+func _layout_dock_stack() -> void:
+	if _tabs == null:
+		return
+	var stack: Array[Control] = []
+	if _tabs.urgent != null and _tabs.urgent.visible:
+		stack.append(_tabs.urgent)
 	if _prompt_panel.visible:
-		var size: Vector2 = _prompt_panel.get_combined_minimum_size()
-		var view: Vector2 = get_viewport_rect().size  # C-028: 아래 가운데 「가장 급한 일」 자리에 잠깐 대신 뜸
-		_prompt_panel.position = Vector2((view.x - size.x) / 2.0, view.y - size.y - _tabs.bottom_space())
-		_prompt_panel.size = size
+		stack.append(_prompt_panel)
+	var extras: Array[Control] = []
+	for extra in dock_extras:
+		if is_instance_valid(extra) and extra.visible:
+			extras.append(extra)
+	while stack.size() + extras.size() > DOCK_MAX and not extras.is_empty():
+		extras.pop_front().visible = false  # 오래된 것부터 숨김
+	if stack.size() > DOCK_MAX:  # 알약 + 안내뿐이면 넘칠 일은 없음 (지켜 둠)
+		stack.resize(DOCK_MAX)
+	stack.append_array(extras)
+	var view: Vector2 = get_viewport_rect().size
+	var bottom: float = view.y - _tabs.bottom_space()
+	for item in stack:
+		var box: Vector2 = item.get_combined_minimum_size()
+		item.size = box
+		item.position = Vector2((view.x - box.x) / 2.0, bottom - box.y).round()
+		bottom -= box.y + DOCK_GAP
 
 
 ## 근무가 끝나 자는 시각 (화면 시계 분, 06:00 = 360, C-039: 근무 시간 −/+)
@@ -4334,7 +4364,6 @@ class GridView extends Control:
 			var r: Dictionary = t.map.ruin(scene._selected_ruin)
 			if not r.is_empty():
 				draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(TerritoryLogic.building_data(r.building).size)), gold, false, 3.0)
-		_draw_range_overlays(t)
 		if scene.storage_overlay_on():
 			_draw_storage_overlay(t)
 		# 5. 지을 자리 미리 보기: 바닥 (초록·빨강) + 반투명 건물
@@ -4347,10 +4376,7 @@ class GridView extends Control:
 				draw_texture_rect(tex, sprite_rect(tex, Vector2(scene._hover), Vector2(data.size)), false, Color(1, 1, 1, 0.55))
 			if ok:
 				_draw_cost_line(t, data, cell_rect(Vector2(scene._hover), Vector2(data.size)))
-			var info: Array = radius_info(t, data.id)
-			if not info.is_empty():  # 지을 자리 미리 보기에도 반경 (C-011: 뱀파이어 건물 포함)
-				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(data.size) / 2.0), float(info[0]) * zoom_px, Color(info[1], 0.6), false, 1.5)
-		# 5-0. 옮길 자리 미리 보기 (C-072): 짓기와 같은 그림자 (초록 · 빨강) + 반경
+		# 5-0. 옮길 자리 미리 보기 (C-072): 짓기와 같은 그림자 (초록 · 빨강)
 		if not moving.is_empty() and scene._hover.x >= 0:
 			var mdata: BuildingData = TerritoryLogic.building_data(moving.id)
 			var mok: bool = t.move_block_reason(int(moving.uid), scene._hover) == ""
@@ -4358,9 +4384,6 @@ class GridView extends Control:
 			var mtex: Texture2D = PixelArt.td_building(mdata.id)
 			if mtex != null:
 				draw_texture_rect(mtex, sprite_rect(mtex, Vector2(scene._hover), Vector2(mdata.size)), false, Color(1, 1, 1, 0.55))
-			var minfo: Array = radius_info(t, mdata.id)
-			if not minfo.is_empty():
-				draw_circle(cell_to_screen(Vector2(scene._hover) + Vector2(mdata.size) / 2.0), float(minfo[0]) * zoom_px, Color(minfo[1], 0.6), false, 1.5)
 		# 5-1. 철거 (C-059): 커서 아래 나무 · 돌 칸 · 잔해를 밝게 (누르면 바로 치움)
 		if scene._mode == Mode.DEMOLISH and scene._hover.x >= 0 and t.building_at(scene._hover).is_empty():
 			var ruin: Dictionary = t.ruin_at(scene._hover)
@@ -4446,45 +4469,6 @@ class GridView extends Control:
 				if tex != null:
 					draw_texture_rect(tex, Rect2(box.position.x + 3.0, y, 14.0, 14.0), false)
 				draw_string(font, Vector2(box.position.x + 20.0, y + 12.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lines[i][2])
-
-	## 반경 효과가 있는 건물: [반경(칸), 색] (없으면 []). 뱀파이어 건물은 aura_radius, 기분 + 초록 / − 빨강 (C-011)
-	static func radius_info(t: TerritoryLogic, id: String) -> Array:
-		var r: TerritoryRules = t.rules
-		match id:
-			"canteen":
-				return [r.canteen_radius, Color(0.4, 1.0, 0.5)]
-			"plaza":
-				return [r.plaza_radius, Color(0.4, 1.0, 0.5)]
-			"gallows":
-				return [r.gallows_radius, Color(1.0, 0.35, 0.35)]
-			"well":
-				return [r.well_radius, Color(0.5, 0.8, 1.0)]
-		var data: BuildingData = TerritoryLogic.building_data(id)
-		if data != null and data.has_aura() and data.aura_radius > 0.0:
-			return [data.aura_radius, Color(0.4, 1.0, 0.5) if data.aura_mood > 0 else Color(1.0, 0.35, 0.35)]
-		return []
-
-	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경
-	func _draw_range_overlays(t: TerritoryLogic) -> void:
-		var overlays: Dictionary = scene._overlays
-		var cs: float = zoom_px
-		if overlays.get("range", false):
-			var r: TerritoryRules = t.rules
-			for b in t.buildings:
-				var info: Array = radius_info(t, b.id)
-				if not info.is_empty() and b.days_left == 0:
-					var center: Vector2 = cell_to_screen(t.center_of(b))
-					draw_circle(center, float(info[0]) * cs, Color(info[1], 0.08))
-					draw_arc(center, float(info[0]) * cs, 0, TAU, 48, info[1], 1.5)
-			draw_arc(cell_to_screen(t.castle_center()), r.castle_radius * cs, 0, TAU, 48, Color(0.8, 0.4, 1.0, 0.7), 1.0)
-		# 툴팁이 떠 있는 건물의 반경 (C-011)
-		var tipped: Dictionary = t.by_uid(scene.tip_uid) if scene.tip_uid != 0 else {}
-		if not tipped.is_empty():
-			var info: Array = radius_info(t, tipped.id)
-			if not info.is_empty():
-				var center: Vector2 = cell_to_screen(t.center_of(tipped))
-				draw_circle(center, float(info[0]) * cs, Color(info[1], 0.12))
-				draw_arc(center, float(info[0]) * cs, 0, TAU, 48, info[1], 2.0)
 
 
 class PeopleLayer extends Control:

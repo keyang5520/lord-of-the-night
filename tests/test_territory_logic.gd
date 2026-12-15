@@ -788,7 +788,7 @@ func _test_ranges() -> void:
 	t.book.assign_homes()
 	var p: Dictionary = t.book.people[0]
 	_check(p.home == house.uid, "주거지가 생기면 성에서 주거지로 이사")
-	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "식당이 가까움" and r.value == 5), "식당 반경 8칸 안의 집: 기분 +5")
+	_check(not t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return String(r.text).contains("식당")), "식당 옆 집도 기분 이유에 식당 줄 없음 (C-109)")
 	_check(not t.book.near_castle(p) and t.book.fear_of(p) == 0, "성에서 먼 집: 뱀파이어 이웃 아님, 공포 0")
 	var g := _flat()
 	g.food = 999
@@ -799,8 +799,8 @@ func _test_ranges() -> void:
 	g.place("gallows", Vector2i(3, 0))
 	g.advance_day()
 	var q: Dictionary = g.book.people[0]
-	_check(q.fear == 10 and g.book.mood_reasons(q).any(func(r: Dictionary) -> bool: return r.text == "교수대가 보임" and r.value == -5),
-		"교수대 완공: 영지민 공포 +10 (한 번), 반경 6칸 집 기분 −5")
+	_check(q.fear == 10 and not g.book.mood_reasons(q).any(func(r: Dictionary) -> bool: return String(r.text).contains("교수대")),
+		"교수대 완공: 영지민 공포 +10 (한 번), 옆 집 기분은 그대로 (C-109)")
 	g.advance_day()
 	_check(q.fear == 10, "공포는 한 번만")
 	g.demolish(g.buildings[-1].uid)
@@ -1389,19 +1389,19 @@ func _test_ruins() -> void:
 	var gold2: int = t.gold
 	t.demolish_cell(Vector2i(4, 9))
 	_check(t.gold >= gold2 + 10 and t.available("steel") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 잔해: 금화 10 · 강철 2, 치워짐 (%d → %d, 강철 %d)" % [gold2, t.gold, t.available("steel")])
-	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5, 반경 6칸 식당 +10%
+	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5 (C-109: 둘레 효과 없음)
 	_rich(t)
 	_check(t.place("well", Vector2i(12, 11)), "우물 새로 짓기")
 	_deliver(t)
 	t.advance_day()
-	_check(not t.nearest_built("well", Vector2(11, 12), t.rules.well_radius).is_empty() and t.rules.mood_values.well == 3, "우물: 반경 6칸 안의 집 기분 +3 (residents.md 4장)")
+	_check(t.count_built("well") == 1 and not t.rules.mood_values.has("well"), "우물 완공 (둘레 집 기분 규칙 없음, C-109)")
 	_check(t.place("canteen", Vector2i(11, 15)), "식당 주문 (우물 옆)")
 	_deliver(t)
 	t.advance_day()
 	var canteen: Dictionary = t.buildings[-1]
-	t.book.people[0].fatigue = 0  # 시작 집이 없어 (2026-12-09) 며칠 노숙하며 지침 → 이 테스트는 우물 보너스만 봄
+	t.book.people[0].fatigue = 0  # 시작 집이 없어 (2026-12-09) 며칠 노숙하며 지침 → 이 테스트는 우물 옆 효율만 봄
 	t.book.set_job(t.book.people[0], "owner", canteen.uid)
-	_check(is_equal_approx(t.efficiency(canteen), 1.1), "우물 근처 식당 효율 110%% (%.2f)" % t.efficiency(canteen))
+	_check(is_equal_approx(t.efficiency(canteen), 1.0), "우물 옆 식당도 효율 100%% (C-109, %.2f)" % t.efficiency(canteen))
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
 	_check(t2.cleared_ruins.has("ruin_house_b") and t2.ground(Vector2i(13, 13)) != "X", "저장: 치운 폐허")
@@ -3681,14 +3681,13 @@ func _test_welfare() -> void:
 	var base: int = t.book.mood(p)
 	_put_building(t, "streetlamp", Vector2i(4, 1))
 	_put_building(t, "statue", Vector2i(4, 2))
-	_check(t.book.mood(p) == base + 4, "가로등 +1 · 조각상 +3 (%d → %d)" % [base, t.book.mood(p)])
+	_check(t.book.mood(p) == base, "가로등 · 조각상은 꾸미기: 기분 그대로 (C-109, %d → %d)" % [base, t.book.mood(p)])
 	_put_building(t, "statue", Vector2i(4, 3))
 	_put_building(t, "flowerbed", Vector2i(5, 1))
-	var decor: Array = t.book.mood_reasons(p).filter(func(r: Dictionary) -> bool: return String(r.text).contains("조각상이 보임"))
-	_check(decor.size() == 1 and int(decor[0].value) == 6 and t.book.mood(p) == base + 6, "장식은 겹치면 더하되 최대 +6 (1 + 3 + 3 + 2 → 6)")
+	_check(t.book.mood(p) == base and not TerritoryLogic.building_data("flowerbed").has_aura() and TerritoryLogic.building_data("statue").aura_radius == 0.0, "화단 · 조각상 여럿도 기분 그대로 · 반경 데이터 없음 (C-109)")
 	# 분수대 (C-084): 효과 없는 장식 — 기분 · 공포 · 의심 그대로
 	var fd: BuildingData = TerritoryLogic.building_data("fountain")
-	_check(fd != null and fd.category == "decor" and fd.size == Vector2i(2, 2) and fd.cost_stone == 8 and fd.cost_brick == 4 and fd.unlock_stage == 1 and (TerritoryTabs.CHIPS[5][2] as Array).has("fountain"), "분수대: 장식 칩 · 2×2 · 돌 8 · 벽돌 4 · 1단계")
+	_check(fd != null and fd.category == "decor" and fd.size == Vector2i(2, 2) and fd.cost_stone == 8 and fd.cost_brick == 4 and fd.unlock_stage == 1 and (TerritoryTabs.CHIPS.filter(func(ch: Array) -> bool: return ch[0] == "decor")[0][2] as Array).has("fountain"), "분수대: 장식 칩 · 2×2 · 돌 8 · 벽돌 4 · 1단계")
 	var mood_before: int = t.book.mood(p)
 	var fear_before: int = t.fear
 	var sus_before: int = t.suspicion
@@ -3701,7 +3700,7 @@ func _test_welfare() -> void:
 	var report: Array[String] = []
 	t.secret.on_built(statue, report)
 	t.secret.on_built(statue, report)
-	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 14, "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8")
+	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 8, "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8 (반경 아님, C-109에도 그대로)")
 	t.stage = 2
 	_check(t.place_block_reason("lord_statue", Vector2i(14, 1)).contains("1채만"), "동상은 1채만")
 

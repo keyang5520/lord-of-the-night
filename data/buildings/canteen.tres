@@ -12,7 +12,7 @@ cost_wood = 30
 talent_slot = true
 fit_job = "cook"
 fit_companion = "마르타"
-effect_text = "요리사(주인)가 재료로 음식을 조리 (1레벨 귀리죽 · 구운 생선 · 고기 구이, 2레벨 빵 · 생선 스튜 · 훈제 고기 요리). 배고픈 영지민이 와서 먹음. 반경 8칸 집 기분 +5"
+effect_text = "요리사(주인)가 재료로 음식을 조리 (1레벨 귀리죽 · 구운 생선 · 고기 구이, 2레벨 빵 · 생선 스튜 · 훈제 고기 요리). 배고픈 영지민이 와서 먹음"
 proto = true
 category = "food"
 storage = {
@@ -21,7 +21,7 @@ storage = {
 slots_owner = 3
 worker = "요리사"
 purpose = "재료로 음식을 만들어 먹임"
-tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분", "레벨 = 메뉴 단계 (2레벨: 빵 · 스튜 · 훈제)", "반경 8칸 집 기분 +5")
+tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분", "레벨 = 메뉴 단계 (2레벨: 빵 · 스튜 · 훈제)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 2,

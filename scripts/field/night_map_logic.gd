@@ -24,16 +24,16 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue", "dwarf_quest"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "outpost", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue", "dwarf_quest", "ambush"]
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "보스",
 	"outpost": "초소", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
 	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "드워프 마을", "workshop": "드워프 공방", "siege": "포위된 초소", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
-	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)"}
+	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
-	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "dwarf_quest": "elite", "black_cart": "rest",
+	"wanted": "elite", "outpost": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "ambush": "hunt", "dwarf_quest": "elite", "black_cart": "rest",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
 	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest",
 	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "boss": "boss"}
@@ -62,6 +62,8 @@ const FINCH: String = "tax_officer"
 const LU: String = "wolf_child"
 const OSRIC: String = "alchemist"
 const EVENT_DIR: String = "res://data/night_events/"
+## 빈 칸 혼잣말 글 (C-110, 방향마다 · 새벽)
+const CHATTER_PATH: String = "res://data/field/night_chatter.json"
 
 var map: NightMapData
 var rules: FieldRules
@@ -626,9 +628,8 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 			if entry.has("event"):
 				pin.event = String(entry.event)
 			pins[entry.site] = pin
+		_fill_open_sites(events)  # C-110: 고정 핀 그대로 + 나머지 열린 칸 채움
 		return
-	var kinds: Array[String] = []
-	var battle_count: int = 0
 	var boss_entry: Dictionary = boss_override if not boss_override.is_empty() else (map.bosses[0] if not map.bosses.is_empty() else {})
 	if boss_night and not boss_entry.is_empty() and site_open(String(boss_entry.site)):
 		var boss: Dictionary = boss_entry
@@ -636,27 +637,6 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		pin.battles = [String(boss.group)]
 		pin.level = int(boss.get("level", pin.level))
 		pins[boss.site] = pin
-		kinds = ["event", "gather"]
-		battle_count = maxi(rules.pins_full_moon - kinds.size(), 0)
-	elif moon == "new":
-		kinds = ["treasure", "event" if rng.randf() < 0.5 else "gather"]
-		battle_count = maxi(rules.pins_new_moon - kinds.size(), 0)
-	else:
-		kinds = ["event", "gather"]
-		if day >= rules.traveler_from_day and rng.randf() < rules.traveler_chance:
-			kinds.append("traveler")
-		var total: int = rng.randi_range(rules.pins_min, rules.pins_max)
-		battle_count = clampi(total - kinds.size(), 2, 3) + extra_battle_pins
-	# 전투 핀부터 (놓을 자리가 적음): 종류를 고르면 바로 자리까지. 그다음 이벤트 · 채집 · 나그네 · 보물
-	for i in battle_count:
-		var kind: String = _pick_battle_kind()
-		var at: String = _pick_site(kind) if kind != "" else ""
-		if at != "":
-			pins[at] = _make_pin(kind, at, events)
-	for kind in kinds:
-		var at: String = _pick_site(kind)
-		if at != "":
-			pins[at] = _make_pin(kind, at, events)
 	_church_watch()
 	if siege_site != "" and site_open(siege_site):  # 보복: 포위된 초소 (C-053 ⑥)
 		pins[siege_site] = _make_pin("siege", siege_site, events)
@@ -667,6 +647,140 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_dwarf_quest(events)
 	if cart:  # 검은 마차는 성 칸에 (C-099)
 		pins[_castle()] = _make_pin("black_cart", _castle(), events)
+	_fill_open_sites(events)
+
+
+## 핀 종류 → 비율 묶음 (C-110): 전투 · 글 이벤트 · 채집 · 보물. 그 밖 (샘 · 행상 · 정찰 …) = 특별
+const FILL_KINDS: Dictionary = {"battle": ["beast", "bandit", "ruin", "church", "patrol"], "event": ["event", "traveler"], "gather": ["gather"], "treasure": ["treasure"]}
+
+
+func _pin_category(kind: String) -> String:
+	if BATTLE_KINDS.has(kind):
+		return "battle"
+	if kind in ["event", "traveler", "lost", "grave", "trap"]:
+		return "event"
+	if kind == "gather" or kind == "treasure":
+		return kind
+	return "special"
+
+
+## 이 밤의 비율 (C-110): 보통 · 보름 (전투 −10%p) · 그믐 (보물 · 채집 +15%p). 감독 리라: 전투 + hunter_battle_bonus
+func fill_ratio() -> Dictionary:
+	var text: String = rules.pin_ratio
+	if boss_night or moon == "full":
+		text = rules.pin_ratio_full_moon
+	elif moon == "new":
+		text = rules.pin_ratio_new_moon
+	var ratio: Dictionary = {}
+	for entry in text.split("|", false):
+		ratio[entry.get_slice(":", 0)] = float(entry.get_slice(":", 1))
+	if extra_battle_pins > 0:  # 리라가 사냥막 감독 (C-052): 전투 비율 ↑ (C-110)
+		ratio["battle"] = float(ratio.get("battle", 0.0)) + rules.hunter_battle_bonus * extra_battle_pins
+	return ratio
+
+
+## 열린 칸 전부에 핀 (C-110): 비율로 묶음을 고르고 (자리가 받는 종류만, 자주 나오는 종류 가중치), 같은 묶음이 길로 pin_run_max칸 넘게 이어지지 않게.
+## 글 이벤트는 한 밤에 한 번씩이라 다 쓰면 그 자리 다른 종류로. 나그네는 글 이벤트 몫 안에서 (traveler_from_day부터 밤에 traveler_chance로 1명)
+func _fill_open_sites(events: Array[NightEventData]) -> void:
+	var ratio: Dictionary = fill_ratio()
+	var open: Array[String] = []
+	for s in map.sites:
+		var sid: String = String(s.id)
+		if not pins.has(sid) and String(s.get("role", "")) == "" and site_open(sid):
+			open.append(sid)
+	_shuffle(open)
+	# 고를 묶음이 적은 칸부터 (그 칸은 어쩔 수 없으니 먼저 놓고, 고를 게 많은 칸이 줄을 피해 감)
+	var choice_count: Dictionary = {}
+	for at in open:
+		var n: int = 0
+		for cat: String in FILL_KINDS:
+			if (FILL_KINDS[cat] as Array).any(func(k: String) -> bool: return map.pin_kinds(at).has(k)):
+				n += 1
+		choice_count[at] = n
+	var order: Array[String] = []
+	for n in range(0, FILL_KINDS.size() + 1):
+		for at in open:
+			if int(choice_count[at]) == n:
+				order.append(at)
+	open = order
+	var traveler_done: bool = _count_kind("traveler") > 0
+	for at in open:
+		var kinds: PackedStringArray = map.pin_kinds(at)
+		var options: Array[String] = []
+		var weights: Array[float] = []
+		for cat: String in FILL_KINDS:
+			var allowed: Array[String] = []
+			for kind: String in FILL_KINDS[cat]:
+				if kinds.has(kind):
+					allowed.append(kind)
+			if allowed.is_empty() or float(ratio.get(cat, 0.0)) <= 0.0:
+				continue
+			if cat == "event" and _pick_event(events) == "" and (traveler_done or not allowed.has("traveler")):
+				continue  # 글 이벤트를 다 씀 → 다른 종류로
+			options.append(cat)
+			weights.append(float(ratio[cat]) * (rules.favored_weight if not kinds.is_empty() and (FILL_KINDS[cat] as Array).has(kinds[0]) else 1))
+		if options.is_empty():
+			continue
+		var ok: Array[int] = []
+		for i in options.size():
+			if _run_length(at, options[i]) <= rules.pin_run_max:
+				ok.append(i)
+		if ok.is_empty():  # 어느 묶음을 놓아도 이어지면 그냥 고름
+			for i in options.size():
+				ok.append(i)
+		var total: float = 0.0
+		for i in ok:
+			total += weights[i]
+		var roll: float = rng.randf() * total
+		var cat: String = options[ok[-1]]
+		for i in ok:
+			roll -= weights[i]
+			if roll <= 0.0:
+				cat = options[i]
+				break
+		var kind: String = _fill_kind(cat, kinds, traveler_done)
+		if kind == "traveler":
+			traveler_done = true
+		pins[at] = _make_pin(kind, at, events)
+		if kind == "event" and String(pins[at].event) == "":
+			pins.erase(at)
+
+
+## 묶음 안에서 종류 하나 (자주 나오는 종류 가중치). 나그네는 밤에 한 명까지
+func _fill_kind(cat: String, kinds: PackedStringArray, traveler_done: bool) -> String:
+	if cat == "event":
+		if kinds.has("traveler") and not traveler_done and day >= rules.traveler_from_day and rng.randf() < rules.traveler_chance:
+			return "traveler"
+		return "event" if kinds.has("event") else "traveler"
+	var allowed: Array[String] = []
+	var weights: Array[int] = []
+	for kind: String in FILL_KINDS[cat]:
+		if kinds.has(kind):
+			allowed.append(kind)
+			weights.append(rules.favored_weight if kinds[0] == kind else 1)
+	var total: int = 0
+	for w in weights:
+		total += w
+	var roll: int = rng.randi_range(1, total)
+	for i in allowed.size():
+		roll -= weights[i]
+		if roll <= 0:
+			return allowed[i]
+	return allowed[-1]
+
+
+## at에 묶음 cat을 놓으면 길로 이어진 같은 묶음 칸이 몇 칸이 되나 (at 포함, 박쥐 지름길 빼고)
+func _run_length(at: String, cat: String) -> int:
+	var seen: Dictionary = {at: true}
+	var frontier: Array[String] = [at]
+	while not frontier.is_empty():
+		var cur: String = frontier.pop_back()
+		for other in _road_neighbors(cur):
+			if seen.has(other) or not pins.has(other) or _pin_category(String(pins[other].kind)) != cat:
+				continue
+			seen[other] = true
+			frontier.append(other)
+	return seen.size()
 
 
 ## ★4 기한 구출 (C-099 4 · 5장): 열린 자리에 ☠ 구출 핀 (지키는 적, 자리 레벨 +1), 조건이 모자라면 「?」 핀 (모자란 것만 보임)
@@ -1068,15 +1182,6 @@ func fake_hunt() -> bool:
 	return true
 
 
-func _pick_battle_kind() -> String:
-	var options: Array[String] = []
-	for kind in ["beast", "bandit", "ruin", "church", "patrol"]:
-		if _count_kind(kind) < rules.same_kind_max and _pick_site(kind, true) != "":
-			options.append(kind)
-	if options.is_empty():
-		return ""
-	return options[rng.randi_range(0, options.size() - 1)]
-
 
 func _count_kind(kind: String) -> int:
 	return pins.values().filter(func(p: Dictionary) -> bool: return p.kind == kind).size()
@@ -1184,6 +1289,8 @@ func _arrive(to: String, m: int, text: String, home: bool = false) -> String:
 func _arrive_pin(plan: String = "") -> void:
 	var pin: Dictionary = pin_here()
 	if pin.is_empty():
+		if String(map.site(site).get("role", "")) == "":  # 핀 없음 · 끝낸 핀 = 빈 칸 작은 일 (C-110)
+			small_event()
 		return
 	if is_battle_pin(pin) and int(pin.index) == 0 and not bool(pin.get("freed", false)):
 		act("bribe" if plan == "bribe" and can_bribe(pin) else "fight")
@@ -1294,11 +1401,13 @@ func pin_options() -> Array[Dictionary]:
 				if blood_cost > 0 and int(loot.get("blood", 0)) < blood_cost:
 					reason = "오늘 밤 모은 피가 %d 모자람" % (blood_cost - int(loot.get("blood", 0)))
 				options.append({"id": "choice:%d" % i, "label": label, "enabled": reason == "", "reason": reason})
+			if not ev.choices.any(func(ch: Dictionary) -> bool: return String(ch.text).contains("지나간다")):
+				options.append(_option("pass", "지나간다"))  # 시간 안 듦 · 핀 끝 (C-110)
 		"gather":
 			for entry in rules.gather_options.split("|", false):
 				var item: String = entry.get_slice(":", 0)
 				options.append(_option("gather:" + item, "%s × %d (+%d분)" % [_item_name(item), gather_amount(item, int(entry.get_slice(":", 1))), rules.gather_minutes]))
-			options.append(_option("leave", "떠나기"))
+			options.append(_option("pass", "지나간다"))  # C-110
 		"treasure":
 			options.append(_option("open", "상자를 연다" + (" (마르타: 금고까지)" if in_party(MARTHA) else "")))
 		"spring":
@@ -1482,6 +1591,9 @@ func act(option: String) -> String:
 		text = "드워프 대장장이가 강철 한 덩이를 내민다. (강철 +1 · 금화 −%d)" % rules.favor_steel_price
 	elif option == "leave":
 		text = "자리를 떴다."
+		_finish_pin(pin)
+	elif option == "pass":  # C-110: 시간 안 듦, 핀은 끝 (다시 지나가면 빈 칸 작은 일)
+		text = "그냥 지나갔다."
 		_finish_pin(pin)
 	elif option.begins_with("choice:"):
 		text = _choose(pin, int(option.get_slice(":", 1)))
@@ -1944,6 +2056,118 @@ func _item_name(item: String) -> String:
 func _unit_name(unit_id: String) -> String:
 	return Units.of(unit_id).display_name if Units.exists(unit_id) else unit_id
 
+
+# ── 빈 칸 작은 일 (C-110) ─────────────────────────────
+
+## 핀 없는 칸 · 끝낸 핀 칸에 들어올 때마다 하나: 작은 채집 · 혼잣말 · 흔적 · 기습 (확률은 rules.small_chance, 1~3일 기습 없음). 한 일을 문장으로
+func small_event() -> String:
+	var table: Dictionary = {}
+	for entry in rules.small_chance.split("|", false):
+		table[entry.get_slice(":", 0)] = float(entry.get_slice(":", 1))
+	if day <= rules.small_ambush_until_day:
+		table.erase("ambush")
+	var total: float = 0.0
+	for w: float in table.values():
+		total += w
+	var roll: float = rng.randf() * total
+	var pick: String = "chatter"
+	for key: String in table:
+		roll -= float(table[key])
+		if roll <= 0.0:
+			pick = key
+			break
+	var text: String = ""
+	match pick:
+		"gather":
+			text = _small_gather()
+		"trace":
+			text = _small_trace()
+		"ambush":
+			text = _small_ambush()
+	if text == "":
+		text = _small_chatter()
+	if text != "기습!":  # 기습은 전투 요청이 알림을 냄
+		message.emit(text)
+		changed.emit()
+	return text
+
+
+## 작은 채집: 그 방향 자원 중 하나 +small_gather_min~max (0분)
+func _small_gather() -> String:
+	var items: PackedStringArray = []
+	for entry in rules.small_gather.split("|", false):
+		if entry.get_slice(":", 0) == site_branch(site):
+			items = entry.get_slice(":", 1).split(",", false)
+	if items.is_empty():
+		return ""
+	var item: String = items[rng.randi_range(0, items.size() - 1)]
+	var amount: int = rng.randi_range(rules.small_gather_min, rules.small_gather_max)
+	_add_loot(item, amount)
+	return "길가에서 주웠다: %s +%d" % [_item_name(item), amount]
+
+
+## 혼잣말: 파티 동료 한 줄 (없으면 영주). 새벽이 가까우면 새벽 줄, 아니면 그 방향 줄 (글은 data/field/night_chatter.json, writer 몫)
+func _small_chatter() -> String:
+	var lines: Dictionary = _chatter_lines()
+	var key: String = "dawn" if is_warning() and lines.has("dawn") else site_branch(site)
+	var list: Array = lines.get(key, lines.get("any", []))
+	if list.is_empty():
+		return "바람 소리뿐이다."
+	var speakers: Array[String] = []
+	for id in party_ids:
+		if id != "lord" and Units.exists(id):
+			speakers.append(_unit_name(id))
+	var who: String = speakers[rng.randi_range(0, speakers.size() - 1)] if not speakers.is_empty() else "미라벨"
+	return "%s: 「%s」" % [who, String(list[rng.randi_range(0, list.size() - 1)])]
+
+
+static var _chatter_cache: Dictionary = {}
+
+
+static func _chatter_lines() -> Dictionary:
+	if _chatter_cache.is_empty() and FileAccess.file_exists(CHATTER_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHATTER_PATH))
+		if parsed is Dictionary:
+			_chatter_cache = parsed
+	return _chatter_cache
+
+
+## 흔적: 아직 안 보이는 핀 칸 중 길로 가장 가까운 곳 하나를 드러냄 (1막 동안 보임). 없으면 "" (→ 혼잣말)
+func _small_trace() -> String:
+	var seen: Dictionary = {site: true}
+	var frontier: Array[String] = [site]
+	while not frontier.is_empty():
+		var next: Array[String] = []
+		for cur in frontier:
+			for other in _road_neighbors(cur):
+				if seen.has(other) or not site_open(other):
+					continue
+				seen[other] = true
+				if not site_visible(other) and not pin_at(other).is_empty():
+					flags["shown:" + other] = true
+					var pin: Dictionary = pin_at(other)
+					return "흔적을 찾았다. %s 쪽에 %s %s이(가) 있다." % [String(map.site(other).name), GROUP_ICONS.get(PIN_GROUPS.get(pin.kind, "mystery"), "?"), KIND_NAMES.get(pin.kind, pin.kind)]
+				next.append(other)
+		frontier = next
+	return ""
+
+
+## 기습: 그 구역 무리에서 약한 적 1~2마리, 적 선제 (기습 규칙 그대로). 그 칸에 잠깐 기습 핀을 둠
+func _small_ambush() -> String:
+	var table: PackedStringArray = String(map.zone(String(map.site(site).get("zone", ""))).get("encounters", "")).split(";", false)
+	if table.is_empty():
+		return ""
+	var group: PackedStringArray = table[rng.randi_range(0, table.size() - 1)].split("|", false)
+	var count: int = mini(rng.randi_range(rules.small_ambush_min, rules.small_ambush_max), group.size())
+	var no_events: Array[NightEventData] = []
+	var pin: Dictionary = _make_pin("ambush", site, no_events)
+	pin.battles = ["|".join(group.slice(0, count))]
+	pin.enemy_first = [true]
+	pin.event_battle = true
+	pins[site] = pin
+	message.emit("어둠 속에서 무언가 덮쳐 왔다!")
+	_request_pin_battle(pin)
+	return "기습!"
 
 # ── 중단 저장 (field-play.md 8장: 핀 하나를 끝낼 때마다) ──────────
 

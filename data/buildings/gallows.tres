@@ -8,10 +8,10 @@ id = "gallows"
 display_name = "교수대"
 cost_gold = 5
 cost_plank = 5
-effect_text = "공포 +10 (한 번만). 반경 6칸 집 기분 -5"
+effect_text = "공포 +10 (한 번만)"
 category = "fear"
-purpose = "공포를 올리지만 둘레 기분이 나빠짐"
-tooltip = PackedStringArray("공포 +10 (한 번만)", "반경 6칸 집 기분 −5")
+purpose = "공포를 올림"
+tooltip = PackedStringArray("공포 +10 (한 번만)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 3

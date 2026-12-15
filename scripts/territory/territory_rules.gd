@@ -74,16 +74,13 @@ extends Resource
 @export var first_farm_grain: int = 3
 
 @export_group("땅")
-## 우물 (buildings.md 2-2): 행복 +5, 반경 6칸 식당 효율 +10% · 농장 +10% (C-059)
+## 우물 (buildings.md 2-2): 행복 +5 (C-109: 반경 효과 없음)
 @export var well_happiness: int = 5
-@export var well_radius: float = 6.0
 ## 밭 (C-052): 물(W)에서 이 반경까지 젖은 땅 · 씨 뿌리기 · 거두기 분 · 한 칸 수확 곡식
 @export var wet_water_radius: float = 3.0
 @export var field_sow_minutes: int = 20
 @export var field_harvest_minutes: int = 20
 @export var field_yield: int = 3
-@export var well_canteen_bonus: float = 0.1
-@export var well_farm_bonus: float = 0.1
 ## 철거하면 돌려받는 비율
 @export var demolish_refund: float = 0.5
 
@@ -109,20 +106,17 @@ extends Resource
 @export var leave_blocked_fear: int = 60
 ## 기분 이유 값 (residents.md 4장 표)
 @export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
-	"donated": -3, "worship_donated": 3, "canteen": 5, "canteen_good": 8, "plaza": 5, "well": 3, "gallows": -5, "castle": -3, "pious_castle": -5,
+	"donated": -3, "worship_donated": 3, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
-	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "lodge_wolf": 5, "todo": 3,
+	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "todo": 3,
 	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "checkup": 2}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
-## 반경 (칸): 영주 집 6 (C-022: 기분 · 공포는 없앰, 의심만), 식당 8, 교수대 6, 광장 8, 우물 6, 사냥막 6 (늑대인간)
+## 영주 집 둘레 (칸): 의심만 (C-022: 기분 · 공포는 없앰). 다른 건물 반경 효과는 없음 (C-109)
 @export var castle_radius: float = 6.0
 @export var castle_fear: int = 5
-@export var canteen_radius: float = 8.0
-@export var gallows_radius: float = 6.0
-@export var plaza_radius: float = 8.0
 ## 기분·공포·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 공포 80↑ −10%, 부지런함 ±10%
 @export var mood_high: int = 80
 @export var mood_low: int = 30
@@ -178,9 +172,8 @@ extends Resource
 ## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 @export var squeeze_fear: int = 2
-## 혈액량 회복 하루 +10 (식당에서 배부르면 +15), 튼튼함 +5 / 허약함 −5
+## 혈액량 회복 하루 +10 (C-109: 식당 근처 보너스 없음), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
-@export var blood_regen_canteen: int = 15
 @export var blood_regen_trait: int = 5
 ## 피 맛 배율과 나올 확률 (%) — 귀한 피 약 5%
 @export var taste_mult: Dictionary = {"thin": 0.7, "normal": 1.0, "rich": 1.3, "rare": 1.5}
@@ -480,8 +473,6 @@ extends Resource
 @export var interrogation_intel: int = 2
 @export var interrogation_persuade: float = 0.2
 @export var interrogation_execute_blood: int = 5
-## 피의 분수: 반경 안 숭배자 영지민 기분 +10 (기분 −3 대신)
-@export var fountain_worship_mood: int = 10
 ## 핏빛 예배당: 매일 영지민 2명 숭배자로, 영지민 공포의 10% → 충성, 교회 포로 설득 +30%, 아벨 충성 −5/일
 @export var chapel_converts: int = 2
 @export var chapel_fear_to_loyalty: float = 0.1
@@ -672,11 +663,9 @@ extends Resource
 @export var masterwork_tax: float = 0.5
 @export var nun_suspicion: int = 3
 @export var crone_sapling: float = 3.0
-## 설계도 건물: 용광로 철 ×1.5 · 강화 비용 −30% / 피의 분수 반경 헌혈 +30% / 영주의 연회장 7일마다 기분 +10 · 의심 −10
+## 설계도 건물: 용광로 철 ×1.5 · 강화 비용 −30% / 피의 분수는 효과 없음 (C-109) / 영주의 연회장 7일마다 기분 +10 · 의심 −10
 @export var furnace_iron: float = 0.5
 @export var furnace_enhance_cut: float = 0.3
-@export var fountain_donation: float = 0.3
-@export var fountain_radius: float = 5.0
 @export var feast_every: int = 7
 @export var feast_mood: int = 10
 @export var feast_suspicion: int = 10
@@ -780,8 +769,6 @@ extends Resource
 @export var tavern_visitors: int = 10
 @export var tavern_mood: int = 4
 @export var tavern_mood_days: int = 2
-## 장식 (buildings.csv category decor: 화단 · 가로등 · 조각상): 반경 기분이 겹치면 더하되 이만큼까지
-@export var decor_mood_cap: int = 6
 ## 레시피 (식당 레벨 = 단계, kitchen = 만드는 건물: 없으면 식당 · "bakery" 빵집 C-052). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
 @export var recipes: Array[Dictionary] = [
 	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},
