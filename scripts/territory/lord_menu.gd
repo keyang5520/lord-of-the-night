@@ -33,6 +33,8 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
 var _edict_state: Dictionary = {}
+## 동료 창 탭 (C-112): "sup" 감독 · "hunter" 사냥꾼 ("" = 처음 열 때 고름)
+var _comp_tab: String = ""
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
 
@@ -191,7 +193,8 @@ func _place_status() -> void:
 
 
 func _locked_companions() -> bool:
-	return scene._run.recruited.is_empty()
+	var run: RunState = scene._run
+	return run.recruited.is_empty() and run.sup_list.is_empty() and run.hunter_list.is_empty()  # 감독도 사냥꾼도 없으면 (C-112)
 
 
 ## 바깥을 누르면 접힘 (지도 빈 곳 · 다른 버튼). 누름은 그대로 아래로 (먹지 않음). Esc = 접힘
@@ -231,6 +234,7 @@ func refresh() -> void:
 		_content.remove_child(child)
 		child.queue_free()
 	_title.text = {"inventory": "인벤토리", "edicts": "칙령", "companions": "동료"}.get(current, "")
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current == "companions" else HORIZONTAL_ALIGNMENT_LEFT  # 동료 창은 제목 가운데 (C-112)
 	match current:
 		"inventory":
 			_fill_inventory()
@@ -326,28 +330,56 @@ func _cell(cell: Dictionary) -> Button:
 	return button
 
 
-## 동료: 예전 왼쪽 위 동료 탭 내용 그대로 (목록 · 피로 · 「동료 · 장비 창」)
+## 동료: 맨 위 탭 「감독 n」 · 「사냥꾼 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
 func _fill_companions() -> void:
 	var run: RunState = scene._run
-	for unit_id: String in run.recruited:
-		var data: UnitData = Units.of(unit_id)
-		var info: Dictionary = scene._t.companions.get(unit_id, {})
-		var row := Button.new()  # 이름을 누르면 같은 모양 상태창 (C-093)
-		row.name = "Companion_" + unit_id
-		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		row.focus_mode = Control.FOCUS_NONE
-		row.text = "%s Lv %d · 피로 %d  ▸" % [data.display_name if data != null else unit_id, int(run.levels.get(unit_id, 1)), int(info.get("fatigue", 0))]
-		var id: String = unit_id
-		row.pressed.connect(func() -> void: show_status(id))
-		_content.add_child(row)
-	var button := Button.new()
-	button.name = "CompanionsGear"
-	button.text = "동료 · 장비 창"
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(func() -> void:
-		close()
-		scene._open_view("companions"))
-	_content.add_child(button)
+	var t: TerritoryLogic = scene._t
+	var sups: Array[String] = CompanionCards.supervisor_ids(run, t)
+	var hunters: Array[String] = CompanionCards.hunter_ids(run)
+	if _comp_tab == "" or (_comp_tab == "sup" and sups.is_empty() and not hunters.is_empty()):
+		_comp_tab = "sup" if not sups.is_empty() or hunters.is_empty() else "hunter"
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 6)
+	for entry: Array in [["sup", "감독 %d" % sups.size()], ["hunter", "사냥꾼 %d" % hunters.size()]]:
+		var tab := Button.new()
+		tab.name = "CompTab_" + String(entry[0])
+		tab.text = String(entry[1])
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(110, 30)
+		tab.set_pressed_no_signal(_comp_tab == entry[0])
+		var key: String = entry[0]
+		tab.pressed.connect(func() -> void:
+			_comp_tab = key
+			refresh())
+		tabs.add_child(tab)
+	_content.add_child(tabs)
+	var ids: Array[String] = sups if _comp_tab == "sup" else hunters
+	if ids.is_empty():
+		_label("아직 %s이 없어요." % ("감독" if _comp_tab == "sup" else "사냥꾼"), 12, Color(1, 1, 1, 0.6))
+	else:
+		var grid := GridContainer.new()
+		grid.name = "CompanionCards"
+		grid.columns = 5
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 16)
+		var pad := MarginContainer.new()  # ★이 카드 위에 걸쳐서 위 여백
+		pad.add_theme_constant_override("margin_top", 10)
+		pad.add_child(grid)
+		for id: String in ids:
+			var info: Dictionary = CompanionCards.info_supervisor(t, id) if _comp_tab == "sup" else CompanionCards.info_hunter(run, t.rules, id)
+			var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if _comp_tab == "sup" \
+				else PortraitArt.hunter(id, String(info.named), String(info.job))
+			var card: Button = CompanionCards.make_card(info, face)
+			var tip: String = CompanionCards.tip(info)
+			scene.tip_on(card, "card:" + id, func() -> String: return tip)
+			if Units.exists(id):  # 유닛 데이터가 있는 동료만 상태창 (무작위 감독 · 루 · 오스릭은 전투 유닛이 없음)
+				var unit_id: String = id
+				card.pressed.connect(func() -> void: show_status(unit_id))
+			grid.add_child(card)
+		_content.add_child(pad)
+	_content.add_child(CompanionCards.legend())
 
 
 # ── 만들기 도우미 ─────────────────────────────────────

@@ -822,6 +822,10 @@ func _test_lord_menu(scene: Control) -> void:
 	# 동료 없음 → 작은 동그라미 3개
 	var saved_recruits: Array[String] = run.recruited.duplicate()
 	run.recruited.clear()
+	var saved_hunters: Array[Dictionary] = run.hunter_list.duplicate()
+	var saved_sups: Array[Dictionary] = run.sup_list.duplicate()
+	run.hunter_list.clear()
+	run.sup_list.clear()
 	await _press(menu.lord_button)
 	await process_frame
 	var shown: Array[String] = []
@@ -834,6 +838,8 @@ func _test_lord_menu(scene: Control) -> void:
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 접힘")
 	run.recruited.assign(saved_recruits)
+	run.hunter_list.assign(saved_hunters)
+	run.sup_list.assign(saved_sups)
 	if run.recruited.is_empty():
 		run.recruited.append("hunter")
 	await _key(KEY_C)
@@ -875,15 +881,46 @@ func _test_lord_menu(scene: Control) -> void:
 	await process_frame
 	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "낮에 서랍 칙령 장착 → 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
 	await _test_status_screen(scene, spare)
-	# 동료 창 → 동료 · 장비 창
+	# 동료 창 = 감독 / 사냥꾼 탭 + 별 등급 카드 (C-112)
+	run.add_hunter(5, "archer")
+	run.add_supervisor(2)
+	scene._refresh()
 	await _press(menu.item_buttons.companions)
 	await process_frame
-	_check(menu._title.text == "동료" and menu.window.find_child("CompanionsGear", true, false) != null, "동료 창: 목록 · 「동료 · 장비 창」")
 	var mate: String = run.recruited[0]
-	await _press(menu.window.find_child("Companion_" + mate, true, false))
+	var sup_tab: Button = menu.window.find_child("CompTab_sup", true, false)
+	var mate_card: Button = menu.window.find_child("Card_" + mate, true, false)
+	_check(menu._title.text == "동료" and sup_tab != null and sup_tab.button_pressed and mate_card != null and menu.window.find_child("CompanionsGear", true, false) == null,
+		"동료 창: 「감독」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
+	var hunter_id: String = String(run.hunter_list[-1].id)
+	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 사냥꾼 카드 없음")
+	var face: TextureRect = mate_card.find_child("Face", true, false)
+	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
+		and mate_card.find_child("Effect0", true, false) != null and not (mate_card.find_child("Role", true, false) as Label).text.contains("피로"),
+		"감독 카드: ★ · 얼굴 · 역할 · 효과, 피로 없음")
+	var sup_ids: Array[String] = CompanionCards.supervisor_ids(run, t)
+	_check(t.sup_star(sup_ids[0]) >= t.sup_star(sup_ids[-1]), "정렬: ★ 높은 순")
+	await _press(menu.window.find_child("CompTab_hunter", true, false))
 	await process_frame
-	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not menu.window.visible,
-		"동료 이름 → 같은 모양 상태창 (각성 버튼 없음, C-093)")
+	var hunter_card: Button = menu.window.find_child("Card_" + hunter_id, true, false)
+	_check(hunter_card != null and menu.window.find_child("Card_" + mate, true, false) == null
+		and (hunter_card.find_child("Name", true, false) as Label).text.begins_with("전설 ")
+		and (hunter_card.find_child("Effect0", true, false) as Label).text.begins_with("고유:")
+		and (hunter_card.find_child("Effect1", true, false) as Label).text.contains("적 구성"),
+		"사냥꾼 탭: 사냥꾼 카드만 · ★5 「전설」 · 고유 스킬 · 지도 능력")
+	await _press(hunter_card)
+	await process_frame
+	_check(menu.status.visible and menu.status.unit_id == hunter_id and not menu.window.visible, "사냥꾼 카드 → 상태창")
+	await _key(KEY_ESCAPE)
+	menu.open("companions")
+	await process_frame
+	await _press(menu.window.find_child("CompTab_sup", true, false))
+	await process_frame
+	await _press(menu.window.find_child("Card_" + mate, true, false))
+	await process_frame
+	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not menu.window.visible
+		and menu.status.find_child("CompanionsGear", true, false) != null,
+		"감독 카드 → 같은 모양 상태창 (각성 버튼 없음 · 「동료 · 장비 창」 버튼)")
 	await _key(KEY_ESCAPE)
 	await _press(menu.item_buttons.companions)
 	await process_frame

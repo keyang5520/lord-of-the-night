@@ -256,6 +256,16 @@ func _fill_info() -> void:
 	scene.tip_on(info, "status_info:" + unit_id, _info_tip)
 	exp_row.add_child(info)
 	_right.add_child(exp_row)
+	if not is_lord():  # 「동료 · 장비 창」은 동료 상태창에 (C-112, 동료 창은 카드만)
+		var gear_view := Button.new()
+		gear_view.name = "CompanionsGear"
+		gear_view.text = "동료 · 장비 창"
+		gear_view.focus_mode = Control.FOCUS_NONE
+		gear_view.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		gear_view.pressed.connect(func() -> void:
+			scene._lord_menu.close()
+			scene._open_view("companions"))
+		_right.add_child(gear_view)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_right.add_child(spacer)
