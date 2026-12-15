@@ -22,6 +22,10 @@ var table: GuideTable
 ## 지금 단계 ({} = 없음) · 고리 자리 (화면 좌표, 크기 0 = 지도 아무 데나)
 var step: Dictionary = {}
 var target: Rect2 = Rect2()
+## 어두운 판에 뚫을 구멍: 보통 고리 자리, 칸 「+」 목록이 열렸으면 목록 창 전체 (다른 줄 · 정렬 · 닫기도 눌림, C-101)
+var _hole: Rect2 = Rect2()
+## 이번 고리가 칸 「+」 목록의 줄들인가 (C-101: 네모 고리 · 목록 창을 피하는 말풍선 · text_pick)
+var _in_picker: bool = false
 var _shades: Array[ColorRect] = []
 var _say: PanelContainer
 var _say_label: Label
@@ -149,7 +153,9 @@ func _refresh() -> void:
 	if String(step.id) != _last_id:
 		_last_id = String(step.id)
 		_on_new_step(step)
+	_in_picker = false
 	target = _target_rect(String(step.id))
+	_hole = scene._picker.get_global_rect() if _in_picker else target
 	var dark: bool = target.size != Vector2.ZERO and holds_clock()
 	if step.id == "h_place":
 		dark = false  # 움막 자리 고르기: 지도 아무 데나 (C-061 ③)
@@ -157,19 +163,49 @@ func _refresh() -> void:
 		dark = false  # 가운데 창이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark and not _gs().guide_busy())
 	var text: String = String(step.text)
-	if _second_look(String(step.id)) and String(step.get("text2", "")) != "":
+	if _in_picker and String(step.get("text_pick", "")) != "":
+		text = String(step.text_pick)  # 칸 「+」 목록이 열린 뒤 (C-101)
+	elif _second_look(String(step.id)) and String(step.get("text2", "")) != "":
 		text = String(step.text2)
 	_say_label.text = "세바스: " + text
 	_say.visible = not _gs().guide_busy()
 	_say.reset_size()
+	_say.position = _say_pos(_say.get_combined_minimum_size())
+
+
+## 말풍선 자리 (C-101): 고리 · 그 창(건물 창 · 칸 목록)을 가리지 않는 곳, 왼쪽 → 위 → 오른쪽 → 아래 순. 고리가 없으면 아래 가운데
+func _say_pos(box: Vector2) -> Vector2:
 	var view: Vector2 = get_viewport_rect().size
-	var size: Vector2 = _say.get_combined_minimum_size()
-	var pos := Vector2((view.x - size.x) / 2.0, view.y - size.y - 60.0)
-	if target.size != Vector2.ZERO:
-		pos = Vector2(clampf(target.get_center().x - size.x / 2.0, 8.0, view.x - size.x - 8.0), target.end.y + 14.0)
-		if pos.y + size.y > view.y - 8.0:
-			pos.y = target.position.y - size.y - 14.0
-	_say.position = pos
+	if target.size == Vector2.ZERO:
+		return Vector2((view.x - box.x) / 2.0, view.y - box.y - 60.0)
+	var avoid: Rect2 = ring_bounds()
+	for window: Control in [scene._picker, scene._select_panel]:
+		if window != null and window.is_visible_in_tree() and window.get_global_rect().intersects(target.grow(2.0)):
+			avoid = avoid.merge(window.get_global_rect())
+	if _in_picker and scene._select_panel.is_visible_in_tree():
+		avoid = avoid.merge(scene._select_panel.get_global_rect())  # 목록은 건물 창 옆에 붙음: 둘 다 피함
+	var gap: float = 14.0
+	var cx: float = clampf(target.get_center().x - box.x / 2.0, 8.0, view.x - box.x - 8.0)
+	var cy: float = clampf(target.get_center().y - box.y / 2.0, 8.0, view.y - box.y - 8.0)
+	var candidates: Array[Vector2] = [Vector2(avoid.position.x - gap - box.x, cy), Vector2(cx, avoid.position.y - gap - box.y),
+		Vector2(avoid.end.x + gap, cy), Vector2(cx, avoid.end.y + gap)]
+	var screen := Rect2(Vector2(8, 8), view - Vector2(16, 16))
+	for pos in candidates:
+		var r := Rect2(pos, box)
+		if screen.encloses(r) and not r.intersects(avoid):
+			return pos
+	var below := Vector2(cx, target.end.y + gap)  # 자리가 없으면 예전처럼 고리 아래 (아래도 없으면 위)
+	return below if below.y + box.y <= view.y - 8.0 else Vector2(cx, target.position.y - box.y - gap)
+
+
+## 고리가 그려지는 넓이 (동그라미는 감싸는 네모, 목록은 네모 고리)
+func ring_bounds() -> Rect2:
+	if target.size == Vector2.ZERO:
+		return Rect2()
+	if _in_picker:
+		return target.grow(12.0)
+	var r: float = maxf(target.size.x, target.size.y) / 2.0 + 14.0
+	return Rect2(target.get_center() - Vector2(r, r), Vector2(r, r) * 2.0)
 
 
 ## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
@@ -258,12 +294,14 @@ func _hide_all() -> void:
 	if _say != null:
 		_say.visible = false
 	target = Rect2()
+	_hole = Rect2()
+	_in_picker = false
 
 
-## 어두운 판 4장 (위 · 아래 · 왼쪽 · 오른쪽)으로 고리 자리만 뚫음
+## 어두운 판 4장 (위 · 아래 · 왼쪽 · 오른쪽)으로 고리 자리만 뚫음 (칸 목록이 열렸으면 목록 창 전체, C-101)
 func _layout_shades(on: bool) -> void:
 	var view: Vector2 = get_viewport_rect().size
-	var hole: Rect2 = target.grow(6.0)
+	var hole: Rect2 = _hole.grow(6.0)
 	var rects: Array[Rect2] = [Rect2(0, 0, view.x, hole.position.y), Rect2(0, hole.end.y, view.x, view.y - hole.end.y),
 		Rect2(0, hole.position.y, hole.position.x, hole.size.y), Rect2(hole.end.x, hole.position.y, view.x - hole.end.x, hole.size.y)]
 	for i in 4:
@@ -274,6 +312,9 @@ func _layout_shades(on: bool) -> void:
 
 func _draw() -> void:
 	if step.is_empty() or target.size == Vector2.ZERO or _gs().guide_busy():
+		return
+	if _in_picker:  # 목록의 줄 전체: 길쭉하니 네모 고리 (C-101)
+		draw_rect(target.grow(8.0 + 3.0 * sin(_pulse * 5.0)), GOLD, false, 4.0)
 		return
 	var radius: float = maxf(target.size.x, target.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0)
 	draw_arc(target.get_center(), radius, 0, TAU, 48, GOLD, 4.0)
@@ -372,12 +413,13 @@ func _target_rect(id: String) -> Rect2:
 	return Rect2()
 
 
-## 건물 → (창이 열리면) 빈 칸 「+」 → (목록이 열리면) 첫 줄 (C-065)
+## 건물 → (창이 열리면) 빈 칸 「+」 → (목록이 열리면) 고를 수 있는 줄 전체 (C-065 · C-101: 누구든 앉히면 넘어감)
 func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
 	if b.is_empty():
 		return Rect2()
-	if scene._picker.visible and scene._picker.uid == int(b.uid):  # 칸 「+」 목록이 열렸으면 맨 위 고를 수 있는 줄 (C-065)
-		return _first_pick_row()
+	if scene._picker.visible and scene._picker.uid == int(b.uid):
+		_in_picker = true
+		return pick_rows_rect()
 	if scene._selected_uid == int(b.uid):
 		return _node_rect(slot_name)
 	return building_rect(b)
@@ -433,13 +475,13 @@ func ring_building(uid: int) -> Callable:
 		return Rect2()
 
 
-## 그 건물 창이 열려 있으면 칸 「+」, 아니면 건물 · 목록이 열렸으면 첫 줄 (C-065)
+## 그 건물 창이 열려 있으면 칸 「+」, 아니면 건물 · 목록이 열렸으면 고를 수 있는 줄 전체 (C-065 · C-101)
 func ring_seat(uid: int, slot_name: String) -> Callable:
 	return func() -> Rect2:
 		if not is_instance_valid(self):
 			return Rect2()
-		if scene._picker.visible and scene._picker.uid == uid:  # 목록이 열렸으면 첫 줄 (C-065)
-			return _first_pick_row()
+		if scene._picker.visible and scene._picker.uid == uid:
+			return pick_rows_rect()
 		if scene._selected_uid == uid and find_target(slot_name) != null:
 			return _node_rect(slot_name)
 		return ring_building(uid).call()
@@ -526,11 +568,16 @@ func _gs() -> Node:
 	return get_node("/root/GameState")
 
 
-## 칸 「+」 목록 맨 위의 고를 수 있는 줄 (C-065). 없으면 목록 전체
-func _first_pick_row() -> Rect2:
+## 칸 「+」 목록의 고를 수 있는 줄 전체를 합친 네모 (C-101, 스크롤 밖으로 나간 부분은 잘라냄). 없으면 목록 창 전체
+func pick_rows_rect() -> Rect2:
 	var rows: Node = scene._picker.find_child("PickerRows", true, false)
+	var out := Rect2()
 	if rows != null:
 		for row: Node in rows.get_children():
-			if row is Button and not (row as Button).disabled:
-				return (row as Button).get_global_rect()
-	return scene._picker.get_global_rect()
+			if row is Button and not (row as Button).disabled and (row as Button).is_visible_in_tree():
+				var r: Rect2 = (row as Button).get_global_rect()
+				out = r if out.size == Vector2.ZERO else out.merge(r)
+		var view: Node = rows.get_parent()
+		if out.size != Vector2.ZERO and view is ScrollContainer:
+			out = out.intersection((view as Control).get_global_rect())
+	return out if out.size != Vector2.ZERO else scene._picker.get_global_rect()

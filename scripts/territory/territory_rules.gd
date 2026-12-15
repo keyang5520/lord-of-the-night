@@ -40,6 +40,8 @@ extends Resource
 @export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": -2, "y": 1}]
 ## 걷기 1칸 = 1분
 @export var walk_minutes: float = 1.0
+## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
+@export var builder_recheck_min: int = 1
 ## 철거 클릭 (C-059 3장): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
 @export var clear_yield: Dictionary = {"F": {"wood": 2}, "R": {"stone": 2}}
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에

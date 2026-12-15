@@ -753,6 +753,8 @@ func _open_site(b: Dictionary, cost: Dictionary) -> void:
 	b.order = site_seq
 	site_seq += 1
 	logistics.dirty = true
+	if need.is_empty():
+		logistics.wake_builders()  # C-100: 노는 건축공이 그 순간 출발
 
 
 ## 건축공이 붙을 수 있는 현장인가: 새로 짓기 · 업그레이드 중 (예비 현장 포함, 건축공은 build_queue에서 거름)
@@ -813,6 +815,7 @@ func feed_pending_sites(key: String, n: int) -> int:
 			events.append(line)
 			if logistics != null:
 				logistics.dirty = true
+				logistics.wake_builders()  # C-100: 마지막 재료가 들어온 순간 출발
 		if n <= 0:
 			break
 	return n

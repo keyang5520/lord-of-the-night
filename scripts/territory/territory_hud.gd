@@ -47,11 +47,9 @@ const GROUPS: Array[Dictionary] = [
 	{"id": "special", "label": "특수", "icon": "sparkles"},
 	{"id": "ruin", "label": "잔해", "icon": "tool"},
 ]
-## 오버레이 4개 (③ 3줄): id → [아이콘, 툴팁]
+## 오버레이 2개 (③ 3줄): id → [아이콘, 툴팁]
 const OVERLAYS: Dictionary = {
 	"range": ["circle-dashed", "범위: 식당·광장 (기분 +), 교수대 (기분 −), 우물"],
-	"mood": ["map-2", "기분 지도: 집마다 사는 영지민의 기분 평균 (초록 좋음 · 빨강 나쁨)"],
-	"lodging": ["ruler-measure", "숙소 거리: 숙소에서 10칸 넘게 떨어진 건물은 효율 −10%"],
 	"mana": ["bolt", "마력선 (영지 2단계부터)"],
 }
 

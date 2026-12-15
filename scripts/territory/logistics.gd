@@ -22,8 +22,6 @@ const IMMEDIATE: Array[String] = ["gold", "blood"]
 const SOLID: Array[String] = ["C", "P", "M", "I", "W", "#", "B", "X", "V", "U", "K", "D", "T", "J", "Y", "L", "F", "R"]
 ## 영주 진흙 걸음 (C-018): 이만큼 느림
 const MUD_SLOW: float = 1.5
-## 일거리가 없을 때 다시 찾기까지 (분)
-const IDLE_RETRY: int = 5
 
 var _t: WeakRef
 ## 자원 → 가진 수 (상한을 넘을 수 있음 = 넘침)
@@ -577,6 +575,8 @@ func tick() -> void:
 	for a: Dictionary in agents.values():
 		if int(a.get("eat_wait", 0)) > 0:
 			a.eat_wait = int(a.eat_wait) - 1
+		if not a.path.is_empty() and _idle_builder(a):
+			_find_site(a)  # 건축소로 돌아가던 건축공: 현장이 있으면 걷던 자리에서 방향을 바꿈 (C-100)
 		if not a.path.is_empty() and not _move(a):
 			continue
 		if a.kind == "home":
@@ -656,13 +656,40 @@ func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 	if a.wait > 0:
 		a.wait -= 1
 		return
-	var site: Dictionary = next_site(a)
-	if not site.is_empty() and _go(a, door(int(site.uid))):
-		a.task = {"type": "build", "uid": int(site.uid)}
+	if _find_site(a):
 		return
-	a.wait = IDLE_RETRY
+	a.wait = maxi(_rules().builder_recheck_min - 1, 0)  # 안전장치 (C-100): 현장이 생기면 wake_builders가 바로 깨움
 	if a.cell != door(int(shop.uid)):
 		_go(a, door(int(shop.uid)))
+
+
+## 건축소 칸에 앉아 노는 건축공인가 (맡은 현장 없음 · 밥 먹으러 가는 중 · 배고픔 아님 — 배고프면 건축소에서 먹으러 감)
+func _idle_builder(a: Dictionary) -> bool:
+	if a.kind != "seat" or a.task.get("type", "") in ["build", "eat"] or _hungry(a):
+		return false
+	var shop: Dictionary = _terr().by_uid(int(a.home))
+	return not shop.is_empty() and shop.id == "carpenter" and int(shop.days_left) == 0
+
+
+## 다음 현장을 맡아 그 자리에서 걸어감. 맡았으면 true
+func _find_site(a: Dictionary) -> bool:
+	var site: Dictionary = next_site(a)
+	if site.is_empty() or not _go(a, door(int(site.uid))):
+		return false
+	a.task = {"type": "build", "uid": int(site.uid)}
+	a.wait = 0
+	return true
+
+
+## 현장이 생김 (놓기 · 업그레이드 시작 · 예비 현장이 다 참, C-100): 노는 건축공이 그 순간 바로 출발 (쉬던 곳 · 돌아가던 길 그대로에서)
+func wake_builders() -> void:
+	var idle: Array = agents.values().filter(_idle_builder)
+	if idle.is_empty():
+		return
+	if dirty:
+		_rebuild()  # 새 현장 칸이 막힌 길 · 문 자리
+	for a: Dictionary in idle:
+		_find_site(a)
 
 
 # ── 칸에 앉은 영지민: 생산 (C-059 2장) ─────────────────────────

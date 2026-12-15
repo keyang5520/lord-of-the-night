@@ -132,6 +132,7 @@ func _run() -> void:
 	var gate_clicked: bool = false
 	var gate_off_screen: bool = false
 	var yard_minute: float = -1.0
+	var picked_other: bool = false
 	for i in 400:
 		await process_frame
 		if gs.guide_busy():  # 단계마다 세바스 대화창
@@ -152,8 +153,11 @@ func _run() -> void:
 			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
 				await _click(guide.target.get_center())
 				await create_timer(0.4).timeout  # 뒤집는 연출
-			"h_builder", "h_owner":  # 건축소 · 식당 → 빈 칸 「+」
-				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
+			"h_builder", "h_owner":  # 건축소 · 식당 → 빈 칸 「+」 → 목록이 열리면 마지막 줄 (C-101: 고리는 줄 전체, 아무나)
+				var last: Button = _last_pick_row(scene)
+				if last != null:
+					await _click(last.get_global_rect().get_center())
+				elif guide.holds_clock() and guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
@@ -167,6 +171,31 @@ func _run() -> void:
 					scene._on_cell_clicked(t.map.portal_rect().position, MOUSE_BUTTON_LEFT)
 				await process_frame
 			"h_lumber":  # 벌목장 공사 중엔 시간을 흘리고, 다 지어지면 빈 칸 「+」
+				if scene._picker.visible and not picked_other:  # C-101: 목록이 열리면 고리 = 줄 전체 · 말풍선은 목록 밖 · 둘째 줄을 골라도 넘어감
+					picked_other = true
+					var rows: Array[Button] = []
+					for row in scene._picker.find_child("PickerRows", true, false).get_children():
+						if row is Button and not (row as Button).disabled:
+							rows.append(row)
+					var say_rect: Rect2 = guide._say.get_global_rect()
+					var list_rect: Rect2 = scene._picker.get_global_rect()
+					_check(rows.size() >= 2 and guide.target.encloses(rows[0].get_global_rect()) and guide.target.encloses(rows[1].get_global_rect()),
+						"⑥ 목록이 열리면 고리가 고를 수 있는 줄 전체를 감쌈 (%d줄)" % rows.size())
+					_check(guide._say.visible and not say_rect.intersects(list_rect) and not say_rect.intersects(guide.ring_bounds()),
+						"⑥ 말풍선이 목록 · 고리와 안 겹침 (말풍선 %s · 목록 %s)" % [say_rect, list_rect])
+					_check(not say_rect.intersects(scene._select_panel.get_global_rect()), "⑥ 말풍선이 건물 창과도 안 겹침 (건물 창 %s)" % scene._select_panel.get_global_rect())
+					_check(guide._say_label.text.contains("누구든"), "⑥ 목록이 열린 뒤 대사: 「누구든 한 사람 골라 앉히시죠」")
+					var close: Control = scene._picker.find_child("PickerClose", true, false)
+					_check(close != null and guide._hole.encloses(close.get_global_rect()), "⑥ 닫기(✕) · 정렬도 어두운 판 구멍 안 (눌림)")
+					if rows.size() >= 2:
+						var other: String = rows[1].name
+						await _click(rows[1].get_global_rect().get_center())
+						for k in 3:
+							await process_frame
+						var yard: Dictionary = guide._first_of("lumber_yard")
+						var sat: Array = t.book.sent_to(int(yard.uid)).map(func(q: Dictionary) -> String: return "Pick_%d" % int(q.id))
+						_check(sat.has(other) and guide.is_done("h_lumber"), "⑥ 둘째 줄 사람을 앉혀도 다음 단계로 (%s)" % [sat])
+					continue
 				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
 				else:
@@ -183,6 +212,7 @@ func _run() -> void:
 					_pass_time(scene)
 			"h_site":
 				_pass_time(scene)
+	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
 	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
 		"7단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
 	_check(seen == ["h_builder", "h_place", "h_site", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
@@ -245,6 +275,17 @@ func _run() -> void:
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 칸 「+」 목록이 열려 있으면 고를 수 있는 마지막 줄 (없으면 null)
+func _last_pick_row(scene: Node) -> Button:
+	if not scene._picker.visible:
+		return null
+	var last: Button = null
+	for row in scene._picker.find_child("PickerRows", true, false).get_children():
+		if row is Button and not (row as Button).disabled and not row.is_queued_for_deletion():
+			last = row
+	return last
 
 
 func _pass_time(scene: Node) -> void:

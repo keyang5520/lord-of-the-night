@@ -94,7 +94,7 @@ var _skip_events: int = 0
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
-## 지도 오버레이: range · mood · lodging · mana → 켜짐
+## 지도 오버레이: range · mana → 켜짐
 var _overlays: Dictionary = {}
 ## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (18:00 순서 다음 바로 사냥 맵, C-068)
 var _portal_box: PanelContainer
@@ -115,11 +115,11 @@ var _day_done: bool = false
 var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
-## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성 / "residents" 영지민 목록 / "resident:<id>" 영지민 상태창
+## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성 / "residents" 영지민 관리창 (가운데 큰 창, C-107) / "resident:<id>" 영지민 상태창
 ## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
-## 영지민 목록 정렬 (mood 기분 나쁜 순 · blood 혈액량 · fear 공포)과 거르기 (job·race, "" 전부)
-var _resident_sort: String = "mood"
+## 영지민 관리창 (C-107): _side_view == "residents"일 때 보임. 거르기는 아래 _resident_filter
+var _manager: ResidentManager
 ## 영지민 상태창 탭 (work 일 · 집 · mood 기분 · people 사람, 2026-12-09)
 var _resident_tab: String = "work"
 ## 예전 영지민 패널 (3줄 · 일 현황): 영지민 명단 맨 위에 붙였다 뗐다 함 (창을 다시 그려도 안 버림)
@@ -550,6 +550,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if is_instance_valid(_shop_screen):  # 상점 화면이 키를 받음 (C-086)
 		return
+	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
+		return
 	if ConfirmBox.is_open():  # 공용 확인 창 (C-071)이 Enter · Esc를 먼저 받음
 		return
 	if _portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 성문 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
@@ -675,11 +677,11 @@ func _open_view(view: String) -> void:
 	_refresh()
 
 
-## 영지민 목록: filter "" 전부 · "homeless" 집 없음 · "job" 일 순 · hungry·anemia·tired (경고 묶음)
-## "fatigue" 피로 높은 순 · "satiety" 포만감 낮은 순 (화면 위 영지 상태 칸) · "free" 쉬는 중 (「일 현황」)
+## 영지민 관리창 (C-107): filter "" 전부 · "homeless" 노숙 · "free" 노는 · hungry·tired → 「지침·배고픔」 · anemia 빈혈 (경고 묶음)
+## "job" 일터 순 · "fatigue" 피로 높은 순 · "satiety" 배고픈 순 (정렬로 엶)
 func _open_residents(filter: String) -> void:
-	_resident_filter = filter if filter in ["homeless", "hungry", "anemia", "tired", "free"] else ""
-	_resident_sort = filter if filter in ["job", "fatigue", "satiety"] else "mood"
+	_resident_filter = {"hungry": "worn", "tired": "worn"}.get(filter, filter if filter in ["homeless", "anemia", "free"] else "")
+	_manager.open_with({"job": "work", "fatigue": "fatigue", "satiety": "hunger"}.get(filter, "name"))
 	_open_view("residents")
 
 
@@ -1512,7 +1514,9 @@ func _refresh() -> void:
 	_refresh_warnings()
 	_refresh_side()
 	_wrap_buttons(_side)
-	_select_panel.visible = _selection_open()
+	_select_panel.visible = _selection_open() and _side_view != "residents"
+	if _manager != null:
+		_manager.sync()
 	_fit_select_panel.call_deferred()
 	if _picker != null and _picker.visible:
 		_picker.rebuild()
@@ -1751,8 +1755,7 @@ func _refresh_side() -> void:
 	if _side_view == "workshop":
 		_workshop_view()
 		return
-	if _side_view == "residents":
-		_residents_view()
+	if _side_view == "residents":  # 가운데 관리창 (C-107)이 보여 줌: 오른쪽 창은 비움
 		return
 	if _side_view.begins_with("resident:"):
 		_resident_view(int(_side_view.get_slice(":", 1)))
@@ -2547,261 +2550,12 @@ func _select_person(key: String) -> void:
 	_refresh()
 
 
-## 영지민 목록 (residents.md 7장): 정렬·거르기, 누르면 상태창
-func _residents_view() -> void:
-	var book: ResidentBook = _t.book
-	_residents_header(book)
-	# 정렬: 버튼 하나 (누르면 펼쳐지는 목록, 웹의 <select>)
-	var sort_keys: Array[String] = ["mood", "fatigue", "satiety", "blood", "fear", "job"]
-	var sort_names: Dictionary = {"mood": "기분 나쁜 순", "fatigue": "피로 높은 순", "satiety": "포만감 낮은 순", "blood": "혈액량 낮은 순", "fear": "공포 높은 순", "job": "일 순"}
-	var sort_pick := OptionButton.new()
-	sort_pick.name = "ResidentSort"
-	sort_pick.focus_mode = Control.FOCUS_NONE
-	sort_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for key: String in sort_keys:
-		sort_pick.add_item(sort_names[key])
-	sort_pick.select(maxi(sort_keys.find(_resident_sort), 0))
-	sort_pick.item_selected.connect(func(index: int) -> void:
-		_resident_sort = sort_keys[index]
-		_refresh())
-	# 거르기: 버튼 하나 (일 4종 · 집 없음). 경고에서 온 거르기(굶주림 · 빈혈 · 지침 · 쉬는 중)는 그때만 목록에 한 줄 더
-	var filter_keys: Array[String] = ["", "free", "build", "gather", "food", "cook", "tax", "owner", "homeless"]
-	var filter_names: Dictionary = {"": "전부", "build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "homeless": "집 없음",
-		"hungry": "굶주림", "anemia": "빈혈", "tired": "지쳐서 못 일함", "free": "노는 영지민"}
-	if not filter_keys.has(_resident_filter) and filter_names.has(_resident_filter):
-		filter_keys.append(_resident_filter)
-	var filter_pick := OptionButton.new()
-	filter_pick.name = "ResidentFilter"
-	filter_pick.focus_mode = Control.FOCUS_NONE
-	filter_pick.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	for key: String in filter_keys:
-		filter_pick.add_item(filter_names[key] + _filter_count(key))
-	filter_pick.select(maxi(filter_keys.find(_resident_filter), 0))
-	filter_pick.item_selected.connect(func(index: int) -> void:
-		_resident_filter = filter_keys[index]
-		_refresh())
-	var pick_row := HBoxContainer.new()  # 정렬 · 거르기 나란히
-	pick_row.add_child(sort_pick)
-	pick_row.add_child(filter_pick)
-	_side.add_child(pick_row)
-	var homeless: Array[Dictionary] = book.homeless()
-	var list: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool:
-		if _resident_filter == "homeless":
-			return homeless.has(p)
-		if _resident_filter in ["hungry", "anemia", "tired", "free"]:
-			return _t.resident_matches(p, _resident_filter)
-		return _resident_filter == "" or p.job == _resident_filter)
-	var moods: Dictionary = {}
-	var fears: Dictionary = {}
-	for p in list:
-		moods[p.id] = book.mood(p)
-		fears[p.id] = book.fear_of(p)
-	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ka: int = moods[a.id]
-		var kb: int = moods[b.id]
-		match _resident_sort:
-			"blood":
-				ka = a.blood_vol
-				kb = b.blood_vol
-			"fear":
-				ka = -fears[a.id]
-				kb = -fears[b.id]
-			"fatigue":
-				ka = -int(a.fatigue)
-				kb = -int(b.fatigue)
-			"satiety":
-				ka = int(a.satiety)
-				kb = int(b.satiety)
-			"job":
-				ka = (ResidentBook.JOBS.find(a.job) if a.job != "idle" else 9) * 100000 + int(a.work)
-				kb = (ResidentBook.JOBS.find(b.job) if b.job != "idle" else 9) * 100000 + int(b.work)
-		return ka < kb if ka != kb else a.id < b.id)
-	_residents_columns()
-	for p in list:
-		_side.add_child(_resident_row(p, int(moods[p.id]), int(fears[p.id])))
-	if not book.ghouls.is_empty():
-		_side_label("구울 %d명 (건축 · 채집, 영지민 수에는 안 셈)" % book.ghouls.size(), 14)
-		for g in book.ghouls:
-			var button := Button.new()
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.text = "· %s%s" % [g.name, "" if g.fed else " (굶음 %d일)" % g.hungry_days]
-			var id: int = g.id
-			button.pressed.connect(func() -> void: _select_person("g:%d" % id))
-			button.icon = PixelArt.character("ghoul")
-			_side.add_child(button)
-	_back_to_castle()
-
-
-## 명단 맨 위 한 줄 (2026-12-09): 영지민 수 + 아이콘 숫자 칸 (행복 · 공포 · 집 없음 · 노는 영지민 · ♥?) + 기분 지도 켜기
-func _residents_header(book: ResidentBook) -> void:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 10)
-	var title := Label.new()
-	title.text = "영지민 %d" % _t.residents
-	title.add_theme_font_size_override("font_size", 20)
-	row.add_child(title)
-	var homeless: int = book.homeless().size()
-	var free: int = book.people.filter(func(p: Dictionary) -> bool: return _t.resident_matches(p, "free")).size()
-	_header_chip(row, "mood-smile", str(_t.happiness), "행복 (영지민 기분 평균)", Color.WHITE, "")
-	_header_chip(row, "skull", str(_t.fear), "공포", Color.WHITE, "")
-	_header_chip(row, "home", str(homeless), "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
-	_header_chip(row, "player-pause", str(free), "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
-	if not _t.life.crushes.is_empty():
-		_header_chip(row, "", "♥? %d쌍" % _t.life.crushes.size(), "썸 타는 쌍 — 영지민을 눌러 상태창에서 「같은 집에」", Color(1.0, 0.55, 0.7), "")
-	var map := Button.new()
-	map.name = "MoodMapToggle"
-	map.toggle_mode = true
-	map.flat = true
-	map.focus_mode = Control.FOCUS_NONE
-	map.icon = TerritoryHud.icon("map-2")
-	map.expand_icon = false
-	map.tooltip_text = "기분 지도 (집마다 사는 영지민의 기분 평균)"
-	map.button_pressed = bool(_overlays.get("mood", false))
-	map.toggled.connect(func(on: bool) -> void:
-		_overlays["mood"] = on
-		_grid.queue_redraw())
-	row.add_child(map)
-	_side.add_child(row)
-
-
-## 아이콘 + 숫자 칸 하나. filter가 있으면 누르면 그 거르기로
-func _header_chip(row: Container, icon: String, text: String, tip: String, color: Color, filter: String) -> void:
-	var chip := Button.new()
-	chip.flat = true
-	chip.focus_mode = Control.FOCUS_NONE
-	chip.text = text
-	chip.tooltip_text = tip
-	if icon != "":
-		chip.icon = TerritoryHud.icon(icon)
-	chip.add_theme_color_override("font_color", color)
-	chip.add_theme_color_override("icon_normal_color", color)
-	chip.add_theme_font_size_override("font_size", 15)
-	if filter == "":
-		chip.mouse_filter = Control.MOUSE_FILTER_PASS
-		chip.mouse_default_cursor_shape = Control.CURSOR_ARROW
-	else:
-		chip.name = "HeaderChip_" + filter
-		chip.pressed.connect(func() -> void:
-			_resident_filter = filter
-			_refresh())
-	row.add_child(chip)
-
-
-## 거르기 목록 옆 사람 수 (「건축 2」)
-func _filter_count(key: String) -> String:
-	var book: ResidentBook = _t.book
-	match key:
-		"":
-			return " %d" % book.people.size()
-		"homeless":
-			return " %d" % book.homeless().size()
-		"free":
-			return " %d" % _t.idle_people().size()
-		"build", "gather", "food", "cook", "tax", "owner":
-			return " %d" % book.people.filter(func(p: Dictionary) -> bool: return p.job == key).size()
-	return ""
-
-
 const RES_BAR_W: float = 34.0
 
 
-## 막대 머리글 (기분 · 피로 · 배): 줄의 막대와 같은 자리
-func _residents_columns() -> void:
-	var head := HBoxContainer.new()
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(gap)
-	for text: String in ["기분", "피로", "배"]:
-		var l := Label.new()
-		l.text = text
-		l.custom_minimum_size.x = RES_BAR_W
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 11)
-		l.add_theme_color_override("font_color", TerritoryHud.DIM)
-		head.add_child(l)
-	var pad := Control.new()
-	pad.custom_minimum_size.x = 6
-	head.add_child(pad)
-	_side.add_child(head)
-
-
-## 영지민 한 줄: 얼굴 · 이름 ♂/♀ · 일 (+ ⏸ · 배고픔 · ♥?) · 막대 3개 (기분 · 피로 · 포만감). 숫자는 툴팁, 누르면 상태창
-func _resident_row(p: Dictionary, mood: int, fear: int) -> Button:
-	var book: ResidentBook = _t.book
-	var button := Button.new()
-	button.name = "ResidentRow_%d" % int(p.id)
-	button.custom_minimum_size.y = 30
-	button.focus_mode = Control.FOCUS_NONE
-	var job: String = book.job_text(p) + ("" if p.get("shift", "day") == "day" else " (" + ResidentBook.SHIFT_TEXT.get(p.shift, "") + ")")
-	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d · 공포 %d\n%s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
-		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), fear, job]
-	var id: int = p.id
-	button.pressed.connect(func() -> void: _select_person("p:%d" % id))
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 4
-	row.offset_right = -6
-	row.add_theme_constant_override("separation", 6)
-	button.add_child(row)
-	var face := TextureRect.new()
-	face.texture = PixelArt.servant(p.id)
-	face.custom_minimum_size = Vector2(22, 22)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(face)
-	var name_label := Label.new()
-	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
-	name_label.custom_minimum_size.x = 92
-	name_label.clip_text = true
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # 줄을 누르면 (이름 쪽) 상태창, 일터 고르기는 오른쪽 작은 칸
-	name_label.add_theme_font_size_override("font_size", 14)
-	row.add_child(name_label)
-	var job_pick := OptionButton.new()  # 일터(건물 칸)를 여기서 바로 고름 (C-052: 일 = 건물 칸)
-	job_pick.name = "RowJob_%d" % int(p.id)
-	job_pick.flat = true
-	job_pick.focus_mode = Control.FOCUS_NONE
-	job_pick.clip_text = true
-	job_pick.custom_minimum_size.x = 70
-	job_pick.add_theme_font_size_override("font_size", 12)
-	job_pick.tooltip_text = book.job_text(p)
-	job_pick.disabled = _day_done
-	var places: Array = _workplace_items(p)
-	var job_keys: Array = []
-	for i in places.size():
-		job_keys.append(places[i][0])
-		job_pick.add_item(String(places[i][1]))
-		job_pick.set_item_disabled(i, bool(places[i][3]))
-	job_pick.select(maxi(job_keys.find(int(p.work_pref)), 0))
-	if p.job == "idle":
-		job_pick.add_theme_color_override("font_color", TerritoryHud.DIM)
-	job_pick.item_selected.connect(func(index: int) -> void:
-		book.seat(p, int(job_keys[index]))
-		_refresh())
-	row.add_child(job_pick)
-	if p.job == "idle":  # 노는 영지민 · 휴식
-		row.add_child(_row_icon(TerritoryHud.icon("player-pause"), TerritoryHud.WARN, "RestIcon"))
-	var hunger: int = _t.hunger_stage(p)
-	if hunger > 0:  # 배고픔 표정 (C-015)
-		row.add_child(_row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon"))
-	if _t.life.crush_of(int(p.id)) >= 0:
-		var heart := Label.new()
-		heart.text = "♥"
-		heart.add_theme_color_override("font_color", Color(1.0, 0.55, 0.7))
-		row.add_child(heart)
-	row.add_child(_mini_bar(mood, true))
-	row.add_child(_mini_bar(int(p.fatigue), false))
-	row.add_child(_mini_bar(int(p.satiety), true))
-	for child in row.get_children():
-		if child != job_pick:
-			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return button
-
-
-## 일터 고르기 목록 (명단 줄 · 상태창, C-052): [uid, 글, 툴팁, 못 고름]. 맨 위 「노는 중」(0), 그다음 칸 있는 건물 (일 이름 · 앉은 수/칸)
-func _workplace_items(p: Dictionary) -> Array:
+## 일터 고르기 목록 (관리창 줄 · 상태창, C-052): [uid, 글, 툴팁, 못 고름]. 맨 위 「노는 중」(0), 그다음 칸 있는 건물 (일 이름 · 앉은 수/칸)
+## recommend: 그 사람의 솜씨가 맞는 건물 글 끝에 「★ 추천」 (관리창, C-107)
+func _workplace_items(p: Dictionary, recommend: bool = false) -> Array:
 	var book: ResidentBook = _t.book
 	var items: Array = [[0, "노는 중", "칸에서 빼기 (건축공이 없으면 공사를 도움)", false]]
 	for b in _t.buildings:
@@ -2811,6 +2565,9 @@ func _workplace_items(p: Dictionary) -> Array:
 			continue
 		var cap: int = data.slots(kind)
 		var label: String = "%s %d/%d%s" % [data.display_name, book.sent_to(b.uid).size(), cap, " (짓는 중)" if b.days_left > 0 else ""]
+		var skill: String = String(ResidentBook.SKILL_FOR.get(b.id, ""))
+		if recommend and skill != "" and int(p.get("skills", {}).get(skill, 0)) > 0:
+			label += " ★ 추천"
 		items.append([int(b.uid), label, "%s · %s" % [ResidentBook.JOB_TEXT[kind], data.worker if data.worker != "" else data.display_name],
 			book.free_seats(b) <= 0 and int(p.work_pref) != int(b.uid)])
 	return items
@@ -3623,6 +3380,8 @@ func _build_ui() -> void:
 			_log(text)
 			_hud.refresh())
 	_ui_root.add_child(_witch)
+	_manager = ResidentManager.new(self)  # 영지민 관리창 (C-107): 가운데 큰 창
+	_ui_root.add_child(_manager)
 	# 건물 툴팁 (C-011): 맨 위, 마우스를 막지 않음
 	_tip = overlay_panel(0.94)
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4460,7 +4219,7 @@ class GridView extends Control:
 		# 1-1. 도로 (C-040): 흙길 + 이웃 도로 쪽은 테두리 없이 이어짐
 		if not far:
 			_draw_roads(t, view)
-		# 2. 바닥 표시: 기분 지도
+		# 2. 바닥 표시: 감찰관 길
 		_draw_floor_overlays(t)
 		# 3. 솟는 것 목록 (아래 줄일수록 나중에)
 		var items: Array[Dictionary] = []
@@ -4643,7 +4402,7 @@ class GridView extends Control:
 		draw_rect(Rect2(pos, Vector2(w + 4, 14)), Color(0, 0, 0, 0.6))
 		draw_string(font, pos + Vector2(2, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
-	## 바닥에 깔리는 오버레이: 기분 지도 (집마다 색)
+	## 바닥에 깔리는 오버레이: 감찰관이 걷는 길
 
 	func _draw_floor_overlays(t: TerritoryLogic) -> void:
 		# 감찰관이 걷는 길 (C-030): 4일부터 7일 감찰까지 점선
@@ -4652,27 +4411,7 @@ class GridView extends Control:
 			for i in path.size():
 				if i % 2 == 0:
 					draw_rect(cell_rect(Vector2(path[i]) + Vector2(0.3, 0.3), Vector2(0.4, 0.4)), Color(1.0, 0.85, 0.4, 0.75))
-		if not scene._overlays.get("mood", false):
-			return
-		var book: ResidentBook = t.book
-		var homes: Dictionary = {}
-		for p in book.people:
-			var list: Array = homes.get(p.home, [])
-			list.append(book.mood(p))
-			homes[p.home] = list
-		for uid: int in homes:
-			var moods: Array = homes[uid]
-			var avg: float = moods.reduce(func(a: int, m: int) -> int: return a + m, 0) / float(moods.size())
-			var color: Color = Color(1.0, 0.3, 0.3).lerp(Color(0.3, 1.0, 0.4), clampf((avg - 30.0) / 50.0, 0.0, 1.0))
-			var rect: Rect2
-			if uid == 0:
-				var castle: Rect2i = t.map.castle_rect()
-				rect = cell_rect(Vector2(castle.position), Vector2(castle.size))
-			else:
-				var b: Dictionary = t.by_uid(uid)
-				rect = cell_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
-			draw_rect(rect, Color(color, 0.4))
-			draw_string(ThemeDB.fallback_font, rect.position + Vector2(3, rect.size.y - 4), "기분 %d" % roundi(avg), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
 
 	## Tab 현황 (C-042 · C-059): 생산 건물은 만드는 것 + 「창고 가득」 · 「원료 없음」(주황), 식당 · 빵집은 음식 n/n
 	func _draw_storage_overlay(t: TerritoryLogic) -> void:
@@ -4725,7 +4464,7 @@ class GridView extends Control:
 			return [data.aura_radius, Color(0.4, 1.0, 0.5) if data.aura_mood > 0 else Color(1.0, 0.35, 0.35)]
 		return []
 
-	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경 · 숙소 거리
+	## 범위 오버레이 (screens.md ⑧-1 ③): 식당·광장·교수대·우물 반경 · 성 반경
 	func _draw_range_overlays(t: TerritoryLogic) -> void:
 		var overlays: Dictionary = scene._overlays
 		var cs: float = zoom_px
@@ -4746,14 +4485,6 @@ class GridView extends Control:
 				var center: Vector2 = cell_to_screen(t.center_of(tipped))
 				draw_circle(center, float(info[0]) * cs, Color(info[1], 0.12))
 				draw_arc(center, float(info[0]) * cs, 0, TAU, 48, info[1], 2.0)
-		if overlays.get("lodging", false):
-			var any: bool = false
-			for b in t.buildings:
-				if b.id == "barracks_rest" and b.days_left == 0:
-					any = true
-					draw_arc(cell_to_screen(t.center_of(b)), 10.0 * cs, 0, TAU, 48, Color(1.0, 0.85, 0.4), 1.5)
-			if not any:
-				draw_string(ThemeDB.fallback_font, Vector2(size.x / 2.0 - 90, size.y / 2.0), "숙소가 없어요 (숙소 거리 10칸)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.4))
 
 
 class PeopleLayer extends Control:
@@ -4924,7 +4655,6 @@ class PeopleLayer extends Control:
 		_draw_resting_companions(t, grid, cs)
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
-		_draw_library_dot(t, grid, cs)
 		_draw_festival_lanterns(t, grid, cs)
 		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
 		var portal: Rect2i = t.map.portal_rect()
@@ -5355,16 +5085,6 @@ class PeopleLayer extends Control:
 		var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(0, cs * 4.2)
 		var s: float = maxf(cs * 0.7, 12.0)
 		draw_texture_rect(HungerFace.icon(2, true), Rect2(top - Vector2(s / 2.0, s / 2.0), Vector2(s, s)), false)
-
-	## 서재에 안 읽은 새 쪽 (C-034 ⑧): 영주 집 위 작은 책 (네모 둘 + 가운데 줄). 읽으면 사라짐
-	func _draw_library_dot(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-		if not t.life.unread:
-			return
-		var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(-cs * 1.2, cs * 3.6 + sin(_time * 2.0) * cs * 0.15)
-		var w: float = maxf(cs * 0.5, 8.0)
-		draw_rect(Rect2(top - Vector2(w, w * 0.6), Vector2(w * 2.0, w * 1.2)), Color(0.12, 0.08, 0.06))
-		draw_rect(Rect2(top - Vector2(w * 0.9, w * 0.5), Vector2(w * 0.85, w)), Color(0.95, 0.9, 0.75))
-		draw_rect(Rect2(top - Vector2(-w * 0.05, w * 0.5), Vector2(w * 0.85, w)), Color(0.95, 0.9, 0.75))
 
 	## 지도 위 꾸밈 (C-059: 텃밭 싹은 없앰). 남겨 둔 자리
 	func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:

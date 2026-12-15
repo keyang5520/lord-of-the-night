@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실시간 전투 화면 (C-051): 시간이 흐름 → 적 칸 오른쪽 클릭 = 집중 공격 → Space 일시정지 + 카드 예약 →
-## 풀리면 바로 나감 → Tab 1 · 2배 → A [자동]으로 끝까지 → 결과에 「이긴 이유」. 보스 전투는 [자동]이 꺼진 채 시작.
+## 풀리면 바로 나감 → Tab 1 · 2배 → A [자동]으로 끝까지 → 「이긴 이유」는 전투 기록에만 (C-103). 보스 전투는 [자동]이 꺼진 채 시작.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/ui_battle_click.gd
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
@@ -160,7 +160,8 @@ func _run() -> void:
 	_check(logic.auto_lord and game_state.battle_auto, "A = [자동] 켬")
 	var over: bool = await _wait_until(func() -> bool: return scene._over, 90.0)
 	_check(over and logic.get_result() == BattleLogic.Result.VICTORY, "[자동]으로 끝까지 → 승리 (%s)" % logic.time_text())
-	_check(scene._prompt_label.text.contains("이긴 이유"), "결과에 「이긴 이유」 (%s)" % scene._prompt_label.text.get_slice("\n", 0))
+	_check(not scene._prompt_label.text.contains("이긴 이유") and not scene._prompt_label.text.contains("참가자 전원") and scene._log.get_parsed_text().contains("이긴 이유"),
+		"결과 창엔 「이긴 이유」 · 「(참가자 전원)」 없음, [메뉴] 전투 기록에만 (C-103) (%s)" % scene._prompt_label.text.get_slice("\n", 0))
 
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	_check(title != null and title.text == "전투 승리", "결과 머리 = 「전투 승리」")

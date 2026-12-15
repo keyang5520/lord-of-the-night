@@ -380,6 +380,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_intro_left = 0.001
 		get_viewport().set_input_as_handled()
 		return
+	if _over and event.is_action("ui_accept"):  # C-103: 결과 창 「확인」 = Enter · 패드 A
+		var ok: Button = _menu.get_node_or_null("ResultOk")
+		if ok != null and not ok.is_queued_for_deletion():
+			get_viewport().set_input_as_handled()  # 누르면 화면이 바뀌므로 먼저
+			ok.pressed.emit()
+			return
 	if event.is_action("battle_pause"):
 		_toggle_pause()
 	elif event.is_action("battle_speed"):
@@ -413,15 +419,17 @@ func _finish() -> void:
 
 func _show_result() -> void:
 	_set_targeting([])
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER  # C-103: 결과 창은 줄 · 버튼 모두 가운데
+	_menu.alignment = FlowContainer.ALIGNMENT_CENTER
 	var lines: PackedStringArray = []
 	match _logic.get_result():
 		BattleLogic.Result.VICTORY:
 			_banner_label.text = ""
 			_result_header(true)
-			lines.append("경험치 %d (참가자 전원) · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
+			lines.append("경험치 %d · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
 			var reason: String = _logic.get_win_reason()
 			if reason != "":
-				lines.append("이긴 이유: " + reason)
+				_add_log("이긴 이유: " + reason)  # C-103: 결과 창엔 안 보이고 [메뉴] 전투 기록에만
 			var subdued: PackedStringArray = _names(_logic.get_subdued_enemies())
 			if not subdued.is_empty():
 				lines.append("제압: %s (인간형은 포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(subdued))
@@ -487,6 +495,8 @@ func _result_header(victory: bool) -> void:
 ## 런: 이기면 다음 전투(또는 귀환 보상), 지면 이 밤 처음(자동 저장)으로
 func _show_run_result(lines: PackedStringArray) -> void:
 	var run: RunState = GameState.run
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER  # C-103 (영지 사건 전투 등 여기로 바로 오는 결과도)
+	_menu.alignment = FlowContainer.ALIGNMENT_CENTER
 	if GameState.hunters_battle:
 		_show_hunters_result(lines)
 		return
@@ -515,7 +525,7 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		lines.append_array(run.finish_territory_battle(_logic))
 		lines.append("HP는 이어진다 (그 밤 사냥까지). 동료 피로 +%d." % run._territory_rules().fatigue_battle)
 		_clear_menu("\n".join(lines))
-		_add_button("영지로 ▶", "", "", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+		_add_ok("영지로 돌아갑니다", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
 		return
 	if GameState.field_encounter != null:
 		# 밤 지도로 돌아간다: 이긴 무리는 사라지고 시간이 흐른다 (장기전으로 더 쓴 시간 포함)
@@ -532,7 +542,7 @@ func _show_run_result(lines: PackedStringArray) -> void:
 			GameState.field.resolve_battle(_logic.get_result())
 		GameState.field_encounter = null
 		_clear_menu("\n".join(lines))
-		_add_button("지도로 ▶" if GameState.night_map != null else "필드로 ▶", "", "", _back_to_field)
+		_add_ok("밤 지도로 돌아갑니다" if GameState.night_map != null else "필드로 돌아갑니다", _back_to_field)
 		return
 	if run.is_night_over():
 		lines.append("이번 밤 전투 끝 — 성으로 귀환한다. (모은 피 %d)" % run.blood)
@@ -565,7 +575,7 @@ func _show_hunters_result(lines: PackedStringArray) -> void:
 		_backdrop.queue_redraw()
 	GameState.save_dawn()
 	_clear_menu("\n".join(lines))
-	_add_button("새벽으로 ▶", "", "남은 밤은 빨리 감기 (밤 근무 영지민은 그대로)", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+	_add_ok("새벽으로: 남은 밤은 빨리 감기 (밤 근무 영지민은 그대로)", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
 
 
 func _back_to_field() -> void:
@@ -745,6 +755,14 @@ func _clear_menu(prompt: String) -> void:
 	_prompt_label.text = prompt
 	for child in _menu.get_children():
 		child.queue_free()
+
+
+## 결과 창에서 다음 화면으로 넘기는 버튼 하나 (C-103): 「확인」 · 가운데 · 너비 160 · Enter (ui_accept)
+func _add_ok(tooltip: String, on_press: Callable) -> void:
+	_add_button("확인", "", tooltip, on_press)
+	var button: Button = _menu.get_child(_menu.get_child_count() - 1)
+	button.name = "ResultOk"
+	button.custom_minimum_size = Vector2(160, 34)
 
 
 ## block_reason이 비어 있지 않으면 버튼을 끄고 이유를 붙인다

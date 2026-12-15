@@ -19,6 +19,7 @@ func _init() -> void:
 	_run("영지민 혼잣말 말풍선", _test_chatter)
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
+	_run("1일: 움막 완공 → 떠돌이 받기 = 빈 침대에 바로 (「집 없이」만 노숙)", _test_wanderers_home)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
 	_run("생산: 징세소·사냥막·병원", _test_production)
@@ -65,6 +66,7 @@ func _init() -> void:
 	_run("C-020: 1~3일 할 일을 모두 끝낼 수 있음", _test_early_days)
 	_run("C-059: 생산 바로 자원 · 상한 멈춤 · 넘침 · 저장 · 옛 저장", _test_logistics)
 	_run("C-059: 건축공 동시 공사 (현장 하나에 한 명)", _test_hauling_hands)
+	_run("C-100: 건축공이 현장으로 바로 출발 (쉬다가 · 돌아가던 길 · 예비 현장)", _test_builder_react)
 	_run("C-059: 광산 → 제련소", _test_mine)
 	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
 	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
@@ -206,6 +208,34 @@ func _test_move() -> void:
 	var site: Dictionary = t.buildings[-1]
 	site.work_min = 3.0
 	_check(t.move_building(int(site.uid), Vector2i(0, 9)) and site.work_min == 3.0 and site.days_left > 0 and t.is_build_site(site), "짓는 중 현장도 옮김 · 진행도 그대로")
+
+
+## 1일 [혼자 하기]: 움막이 완공되면 떠돌이 셋이 성문에 옴 → 받으면 움막 빈자리 2개에 한스 · 그레타 (부부), 엘시는 노숙이지만 자동 대상
+func _test_wanderers_home() -> void:
+	var t := TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres"))
+	t.guide_on = false
+	var hut: Dictionary = _put_building(t, "hovel", Vector2i(0, 4))  # 움막 완공
+	_check(t.wanderers_ready() and t.gate.arrive_wanderers(), "움막 완공 → 떠돌이가 성문에 옴")
+	t.gate.accept_wanderers()
+	var hans: Dictionary = t.book.people[0]
+	var greta: Dictionary = t.book.people[1]
+	var elsie: Dictionary = t.book.people[2]
+	_check(int(hans.home) == int(hut.uid) and int(greta.home) == int(hut.uid), "한스 · 그레타는 움막 빈자리에 바로 (%d, %d)" % [hans.home, greta.home])
+	_check(int(elsie.home) == 0 and int(elsie.get("home_pref", 0)) == 0, "엘시는 빈 침대가 없어 노숙 · 「집 없이」가 아니라 자동 대상 (pref %d)" % int(elsie.get("home_pref", 0)))
+	var hut2: Dictionary = _put_building(t, "hovel", Vector2i(2, 4))  # 다음 움막
+	_check(int(elsie.home) == int(hut2.uid), "다음 움막이 생기면 엘시가 그날 바로 들어감 (%d)" % int(elsie.home))
+	# 1일 면접 한 명씩: 기본값(AUTO_HOME)은 빈 침대, 직접 「집 없이」(0)만 그날 자동에서 빠짐
+	_put_building(t, "hovel", Vector2i(4, 4))
+	t.gate.applicants.append(t.gate._make_normal("m"))
+	t.gate.applicants.append(t.gate._make_normal("f"))
+	var expect: int = t.gate.default_home(t.gate.applicants[0])
+	t.gate.accept(0, "")
+	var a: Dictionary = t.book.people[-1]
+	_check(expect != 0 and int(a.home) == expect, "한 명씩 받기 기본값 → default_home 빈 침대 (%d)" % int(a.home))
+	t.gate.accept(0, "", 0)
+	var b: Dictionary = t.book.people[-1]
+	t.book.assign_homes()
+	_check(int(b.home) == 0 and int(b.home_pref) == -1, "직접 「집 없이」 → 빈자리가 있어도 그날은 노숙")
 
 
 func _hours(t: TerritoryLogic, h: int) -> void:
@@ -2275,6 +2305,65 @@ func _test_hauling_hands() -> void:
 		most = maxi(most, busy)
 	_check(most == 2 and not double, "건축공 2명: 현장 둘을 동시에, 한 현장엔 한 명만 (가장 많을 때 %d곳)" % most)
 	_check(t.under_construction() == 0, "현장 셋을 다 지음")
+
+
+## C-100: 건축공이 현장으로 바로 출발 — 쉬다가 · 돌아가던 길에서 · 예비 현장이 다 찬 순간
+func _test_builder_react() -> void:
+	var t := _flat()
+	_rich(t)
+	t.food = 999
+	t.rules.migrate_per_day = 0
+	var p: Dictionary = t.book.people[0]
+	t.book.set_job(p, "build")
+	var lg: Logistics = t.logistics
+	var shop_door: Vector2i = Vector2i.ZERO
+	for b in t.buildings:
+		if b.id == "carpenter":
+			shop_door = lg.door(int(b.uid))
+	var key: String = "p:%d" % p.id
+	for i in 30:  # 건축소 앞에 와서 쉼
+		p.satiety = 100
+		t.work_until(t.minute + 1)
+	var a: Dictionary = lg.agents.get(key, {})
+	_check(not a.is_empty() and a.cell == shop_door and a.path.is_empty() and a.task.is_empty(), "건축공이 건축소 앞에서 쉼")
+	# ① 쉬던 건축공: 놓는 순간 출발 (시계를 안 돌려도)
+	t.place("house", Vector2i(0, 0))
+	var first: Dictionary = t.buildings[-1]
+	_check(a.task.get("type", "") == "build" and int(a.task.uid) == int(first.uid) and not a.path.is_empty(), "놓자마자 바로 현장으로 걸음 (5분 멍 없음)")
+	for i in 200:  # 다 지음 → 건축소로 돌아가기 시작
+		p.satiety = 100
+		t.work_until(t.minute + 1)
+		if t.under_construction() == 0 and not a.path.is_empty():
+			break
+	_check(t.under_construction() == 0 and a.task.is_empty() and not a.path.is_empty() and (a.path as Array)[-1] == shop_door, "다 지었고 다른 현장이 없으면 건축소로 돌아감")
+	for i in 2:
+		p.satiety = 100
+		t.work_until(t.minute + 1)
+	var mid: Vector2i = a.cell
+	_check(mid != shop_door and not a.path.is_empty(), "돌아가는 중 (%s)" % [mid])
+	# ② 돌아가던 길: 놓는 순간 그 자리에서 방향을 바꿈
+	t.place("house", Vector2i(0, 4))
+	var second: Dictionary = t.buildings[-1]
+	_check(a.task.get("type", "") == "build" and int(a.task.uid) == int(second.uid) and (a.path as Array)[-1] == lg.door(int(second.uid)) and a.cell == mid,
+		"돌아가던 건축공이 걷던 자리에서 바로 현장으로 방향을 바꿈")
+	# ②' 알림 없이 생긴 현장도 걷는 중에 1분 안에 봄 (안전장치)
+	a.task = {}
+	lg._go(a, shop_door)
+	second.order = -99
+	t.work_until(t.minute + 1)
+	_check(a.task.get("type", "") == "build" and (a.path.is_empty() or (a.path as Array)[-1] == lg.door(int(second.uid))), "걷는 중에도 다음 1분에 현장을 다시 봄")
+	for i in 200:
+		p.satiety = 100
+		t.work_until(t.minute + 1)
+		if t.under_construction() == 0:
+			break
+	# ③ 예비 현장: 마지막 재료가 들어온 순간 출발
+	t.wood = 0
+	t.place("house", Vector2i(4, 0))
+	var third: Dictionary = t.buildings[-1]
+	_check(t.is_pending_site(third) and a.task.get("type", "") != "build", "나무가 없으면 예비 현장 · 건축공은 안 감")
+	lg.add("wood", 99)
+	_check(not t.is_pending_site(third) and a.task.get("type", "") == "build" and int(a.task.uid) == int(third.uid), "예비 현장에 재료가 다 찬 순간 출발")
 
 
 ## C-059 5장: 광산 → 제련소 (철광석 2 → 강철 1), 1단계부터 아무 데나

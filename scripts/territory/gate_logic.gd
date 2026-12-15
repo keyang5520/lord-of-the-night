@@ -184,7 +184,7 @@ func _make_normal(gender: String) -> Dictionary:
 		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0}
 
 
-## 1일 아침 떠돌이 (residents.tres special): 솜씨 · 특성 · 나이 · 피 맛이 늘 같음. 받으면 일 없음 · 노숙
+## 1일 아침 떠돌이 (residents.tres special): 솜씨 · 특성 · 나이 · 피 맛이 늘 같음. 받으면 일 없음 · 기본 집 (빈 침대 없으면 노숙)
 func _make_wanderer(special: Dictionary) -> Dictionary:
 	var p: Dictionary = _terr().book.make(String(special.get("origin", "native")), "human", special)
 	p.satiety = 70
@@ -204,7 +204,11 @@ func accept_wanderers() -> Array[String]:
 			i += 1
 			continue
 		var p: Dictionary = a.person
-		lines.append(accept(i, "", 0))
+		var home: int = AUTO_HOME
+		for partner: Dictionary in couples.get(String(a.get("couple", "")), []):  # 부부는 먼저 들어간 짝의 집에 자리가 있으면 그 집
+			if int(partner.home) != 0 and home_choices(a).any(func(c: Dictionary) -> bool: return int(c.uid) == int(partner.home)):
+				home = int(partner.home)
+		lines.append(accept(i, "", home))  # 그 밖엔 기본 집: 빈 침대가 있으면 바로 그 집, 없으면 노숙 (자동 대상)
 		if String(a.get("couple", "")) != "":
 			couples[a.couple] = couples.get(a.couple, []) + [p]
 	for key: String in couples:
@@ -362,8 +366,12 @@ func add_late() -> void:
 	total_today += 1
 
 
-## index번째 지원자를 받음: 일 (JOBS 중 하나 또는 "") · 집 uid (0 = 집 없이). 결과 문장
-func accept(index: int, job: String, home_uid: int) -> String:
+## accept()의 집: 기본 집 (default_home — 잠 회복이 좋은 빈 침대 먼저, 없으면 노숙 · 자동 대상)
+const AUTO_HOME: int = -1
+
+
+## index번째 지원자를 받음: 일 (JOBS 중 하나 또는 "") · 집 uid (AUTO_HOME = 기본 집, 0 = 플레이어가 고른 「집 없이」). 결과 문장
+func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 	var t: TerritoryLogic = _terr()
 	if index < 0 or index >= applicants.size():
 		return ""
@@ -378,8 +386,11 @@ func accept(index: int, job: String, home_uid: int) -> String:
 		joined_hunters.append({"star": int(a.star), "job": String(a.job), "name": String(a.person.name)})
 		return "%s 사냥꾼으로 받았습니다. (사냥꾼 숙소)" % BattleTypes.josa(String(a.person.name), "을", "를")
 	var had_room: bool = not home_choices(a).is_empty()
+	if home_uid == AUTO_HOME:
+		home_uid = default_home(a)
+		had_room = false  # 빈 침대가 없어 노숙이면 자동 대상으로 둠 (집이 생기면 들어감)
 	var p: Dictionary = t.book.add(a.person)
-	if home_uid != 0 or had_room:  # 빈자리가 있는데 「집 없이」를 골랐으면 그대로 노숙 (집을 지어도 안 옮김, 상태창에서 바꿈)
+	if home_uid != 0 or had_room:  # 빈자리가 있는데 플레이어가 「집 없이」를 골랐을 때만 그날 자동에서 빠짐 (C-078)
 		t.book.set_home(p, home_uid)
 	t.book.set_job(p, job, seat_for(job))
 	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), t.book.job_text(p),
@@ -424,7 +435,7 @@ func accept_all() -> int:
 			i += 1
 			continue
 		n += card_people(a)
-		accept(i, recommended_job(a), default_home(a))
+		accept(i, recommended_job(a), AUTO_HOME)
 	return n
 
 

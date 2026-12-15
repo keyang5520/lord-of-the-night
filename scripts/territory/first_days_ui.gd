@@ -164,7 +164,7 @@ func show_gate(then: Callable) -> void:
 		return
 	# 일 · 집은 고르지 않음: 추천 일 · 추천 집 (잠 회복이 좋은 빈 침대, 없으면 노숙). 바꾸려면 영지민 상태창에서
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
-		_accept(then, gate.recommended_job(a), gate.default_home(a)))
+		_accept(then, gate.recommended_job(a), GateLogic.AUTO_HOME))
 	yes.custom_minimum_size = Vector2(120, 34)
 	yes.name = "GateAccept"
 	var no: Button = _button(buttons, "돌려보내기", func() -> void:

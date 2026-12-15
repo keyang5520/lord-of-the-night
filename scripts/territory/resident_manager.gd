@@ -1,0 +1,823 @@
+class_name ResidentManager
+extends PanelContainer
+## 영지민 관리창 (C-107, screens.md ⑮): 화면 가운데 큰 창. 위 = 제목 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
+## 왼쪽 70% = 표 (모든 줄 같은 칸 폭, 머리줄을 눌러 정렬), 오른쪽 30% = 고른 사람 상세.
+## 웹으로 치면 관리자 페이지의 「데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정함
+## (상태창 「◂ 목록으로」 · 경고 · 2 키 · 자원 바 사람 칸이 모두 그 값을 바꿈).
+
+const SIZE: Vector2 = Vector2(1100, 590)
+const GOLD: Color = Color(1.0, 0.85, 0.4)
+const IDLE_BG: Color = Color(0.55, 0.45, 0.08, 0.38)
+const PICK_BORDER: Color = Color(0.35, 0.9, 0.45)
+const HEART: Color = Color(1.0, 0.55, 0.7)
+const BAR_W: float = 44.0
+## 표 칸: [key, 머리글, 폭, 정렬 가능]
+const COLUMNS: Array = [
+	["check", "", 24.0, false],
+	["name", "이름", 116.0, true],
+	["state", "상태", 32.0, false],
+	["work", "일터", 124.0, true],
+	["skill", "솜씨", 82.0, true],
+	["mood", "기분", 54.0, true],
+	["fatigue", "피로", 54.0, true],
+	["hunger", "배고픔", 54.0, true],
+	["home", "집", 88.0, true],
+	["go", "", 30.0, false],
+]
+const GAP: int = 4
+## 처음 누를 때 방향: true = 큰 값(또는 나쁜 쪽)이 위. 다시 누르면 반대
+const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mood": false, "fatigue": true, "hunger": false, "home": false}
+## 거르기 버튼 줄: [key, 글]. "anemia"(빈혈)는 경고에서 왔을 때만 한 칸 더
+const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"]]
+
+var scene: Node
+## 정렬 칸 · 반대로 · 이름 찾기 · 상세에 보이는 사람 · 체크한 사람 {id: true}
+var sort_key: String = "name"
+var sort_rev: bool = false
+var search: String = ""
+var pick: int = 0
+var checked: Dictionary = {}
+
+var _title: Label
+var _chips: HBoxContainer
+var _search_box: LineEdit
+var _filter_row: HBoxContainer
+var _head: HBoxContainer
+var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _multi: HBoxContainer
+var _ghouls: VBoxContainer
+var _detail: VBoxContainer
+
+
+func _init(p_scene: Node) -> void:
+	scene = p_scene
+	name = "ResidentManager"
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.04, 0.07, 0.97)
+	style.border_color = Color(1, 1, 1, 0.22)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(10)
+	add_theme_stylebox_override("panel", style)
+	custom_minimum_size = SIZE
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 6)
+	add_child(outer)
+	# 제목 줄: 가운데 「영지민」 (숫자 없음) + 오른쪽 ✕
+	var title_row := HBoxContainer.new()
+	var left_pad := Control.new()
+	left_pad.custom_minimum_size.x = 32
+	title_row.add_child(left_pad)
+	_title = Label.new()
+	_title.name = "ManagerTitle"
+	_title.text = "영지민"
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.add_theme_font_size_override("font_size", 20)
+	title_row.add_child(_title)
+	var close := Button.new()
+	close.name = "ManagerClose"
+	close.text = "✕"
+	close.flat = true
+	close.focus_mode = Control.FOCUS_NONE
+	close.custom_minimum_size.x = 32
+	close.tooltip_text = "닫기 (Esc)"
+	close.pressed.connect(func() -> void: scene._close_selection())
+	title_row.add_child(close)
+	outer.add_child(title_row)
+	# 위 줄: 요약 칩 · 이름 찾기
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_chips = HBoxContainer.new()
+	_chips.add_theme_constant_override("separation", 6)
+	_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_chips)
+	_search_box = LineEdit.new()
+	_search_box.name = "ResidentSearch"
+	_search_box.placeholder_text = "이름 찾기"
+	_search_box.clear_button_enabled = true
+	_search_box.custom_minimum_size.x = 200
+	_search_box.text_changed.connect(func(text: String) -> void:
+		search = text.strip_edges()
+		refresh())
+	top.add_child(_search_box)
+	outer.add_child(top)
+	_filter_row = HBoxContainer.new()
+	_filter_row.add_theme_constant_override("separation", 4)
+	outer.add_child(_filter_row)
+	# 아래: 왼쪽 표 70% · 오른쪽 상세 30%
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	outer.add_child(body)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 7.0
+	left.add_theme_constant_override("separation", 4)
+	body.add_child(left)
+	var head_margin := MarginContainer.new()  # 머리줄을 줄 안 칸과 같은 자리로 (줄 HBox는 왼쪽 4 · 오른쪽 6 안쪽)
+	head_margin.add_theme_constant_override("margin_left", 4)
+	head_margin.add_theme_constant_override("margin_right", 6)
+	_head = HBoxContainer.new()
+	_head.name = "ResidentHead"
+	_head.add_theme_constant_override("separation", GAP)
+	head_margin.add_child(_head)
+	left.add_child(head_margin)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "ResidentScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(_scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 2)
+	_scroll.add_child(list)
+	_rows = VBoxContainer.new()
+	_rows.name = "ResidentRows"
+	_rows.add_theme_constant_override("separation", 2)
+	list.add_child(_rows)
+	_ghouls = VBoxContainer.new()
+	list.add_child(_ghouls)
+	_multi = HBoxContainer.new()
+	_multi.name = "MultiBar"
+	_multi.add_theme_constant_override("separation", 8)
+	left.add_child(_multi)
+	var right_panel := PanelContainer.new()
+	var right_style := StyleBoxFlat.new()
+	right_style.bg_color = Color(1, 1, 1, 0.04)
+	right_style.set_corner_radius_all(4)
+	right_style.set_content_margin_all(8)
+	right_panel.add_theme_stylebox_override("panel", right_style)
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.size_flags_stretch_ratio = 3.0
+	body.add_child(right_panel)
+	var detail_scroll := ScrollContainer.new()
+	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(detail_scroll)
+	_detail = VBoxContainer.new()
+	_detail.name = "ResidentDetail"
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail.add_theme_constant_override("separation", 4)
+	detail_scroll.add_child(_detail)
+
+
+## 씬이 _refresh 때 부름: 열려 있어야 하면 다시 그리고 가운데에 둠
+func sync() -> void:
+	var want: bool = scene._side_view == "residents"
+	if not want:
+		if visible:
+			visible = false
+			if _search_box.has_focus():
+				_search_box.release_focus()
+		return
+	visible = true
+	refresh()
+	_place.call_deferred()
+
+
+func _place() -> void:
+	var view: Vector2 = get_viewport_rect().size
+	custom_minimum_size = Vector2(minf(SIZE.x, view.x - 20.0), minf(SIZE.y, view.y - 20.0))
+	reset_size()
+	position = ((view - size) / 2.0).round()
+
+
+## 경고 · 사람 칸에서 열 때 (scene._open_residents)
+func open_with(sort: String) -> void:
+	sort_key = sort if FIRST_DESC.has(sort) else "name"
+	sort_rev = false
+	checked.clear()
+
+
+func refresh() -> void:
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var list: Array[Dictionary] = _visible_people()
+	var moods: Dictionary = {}
+	for p in book.people:
+		moods[p.id] = book.mood(p)
+	_sort(list, moods)
+	if pick != 0 and book.by_id(pick).is_empty():
+		pick = 0
+	for id: int in checked.keys():
+		if book.by_id(id).is_empty():
+			checked.erase(id)
+	if pick == 0 and not list.is_empty():
+		pick = int(list[0].id)
+	_fill_chips()
+	_fill_filters()
+	_fill_head()
+	_clear(_rows)
+	for p in list:
+		_rows.add_child(_row(p, int(moods[p.id])))
+	if list.is_empty():
+		var none := Label.new()
+		none.text = "  맞는 영지민이 없어요."
+		none.add_theme_color_override("font_color", TerritoryHud.DIM)
+		_rows.add_child(none)
+	_fill_ghouls()
+	_fill_multi()
+	_fill_detail(int(moods.get(pick, 0)))
+
+
+static func _clear(box: Node) -> void:
+	for child in box.get_children():
+		box.remove_child(child)  # 새 줄이 같은 이름을 쓰게 바로 뺌
+		child.queue_free()
+
+
+# ── 거르기 · 정렬 ─────────────────────────────────────
+
+func _visible_people() -> Array[Dictionary]:
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var homeless: Array[Dictionary] = book.homeless()
+	var filter: String = scene._resident_filter
+	var needle: String = search.to_lower()
+	return book.people.filter(func(p: Dictionary) -> bool:
+		if needle != "" and not String(p.name).to_lower().contains(needle):
+			return false
+		return matches(p, filter, homeless))
+
+
+func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool:
+	var t: TerritoryLogic = scene._t
+	match filter:
+		"":
+			return true
+		"homeless":
+			return homeless.has(p)
+		"free", "anemia":
+			return t.resident_matches(p, filter)
+		"worn":  # 지침 · 배고픔
+			return t.resident_matches(p, "tired") or t.hunger_stage(p) > 0
+	return p.job == filter
+
+
+## 노는 사람은 늘 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순
+func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
+	var t: TerritoryLogic = scene._t
+	var idle: Dictionary = {}
+	for p in t.idle_people():
+		idle[p.id] = true
+	var desc: bool = bool(FIRST_DESC.get(sort_key, false)) != sort_rev
+	var skill_order: Array = t.book.table.skills.keys()
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var ia: bool = idle.has(a.id)
+		var ib: bool = idle.has(b.id)
+		if ia != ib:
+			return ia
+		if sort_key == "skill":
+			return _skill_less(a, b, desc, skill_order)
+		var ka: Variant = _key(a, moods)
+		var kb: Variant = _key(b, moods)
+		if ka != kb:
+			return (ka > kb) if desc else (ka < kb)
+		return _name_less(a, b))
+
+
+func _key(p: Dictionary, moods: Dictionary) -> Variant:
+	match sort_key:
+		"work":
+			return scene._t.book.job_text(p)
+		"mood":
+			return int(moods[p.id])
+		"fatigue":
+			return int(p.fatigue)
+		"hunger":
+			return int(p.satiety)
+		"home":
+			return scene._home_name(int(p.home))
+	return String(p.name)
+
+
+static func _name_less(a: Dictionary, b: Dictionary) -> bool:
+	return String(a.name) < String(b.name) if String(a.name) != String(b.name) else int(a.id) < int(b.id)
+
+
+## 솜씨순 (C-107): 가장 높은 솜씨의 별 많은 순 → 별이 같으면 솜씨 종류끼리 (솜씨 표 순서) → 이름순. 솜씨 없는 사람은 늘 맨 아래.
+## 다시 누르면 (desc = false) 별 적은 순, 「—」는 그래도 맨 아래
+static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array) -> bool:
+	var sa: String = GateLogic.top_skill(a)
+	var sb: String = GateLogic.top_skill(b)
+	var na: int = int(a.skills.get(sa, 0)) if sa != "" else 0
+	var nb: int = int(b.skills.get(sb, 0)) if sb != "" else 0
+	if (na == 0) != (nb == 0):
+		return nb == 0
+	if na != nb:
+		return (na > nb) if desc else (na < nb)
+	var oa: int = order.find(sa)
+	var ob: int = order.find(sb)
+	if oa != ob:
+		return oa < ob
+	return _name_less(a, b)
+
+
+## 머리줄 칸 이름을 누름: 같은 칸이면 반대로
+func sort_by(key: String) -> void:
+	if sort_key == key:
+		sort_rev = not sort_rev
+	else:
+		sort_key = key
+		sort_rev = false
+	refresh()
+
+
+# ── 위 줄 ─────────────────────────────────────────────
+
+func _fill_chips() -> void:
+	_clear(_chips)
+	var t: TerritoryLogic = scene._t
+	var homeless: int = t.book.homeless().size()
+	var free: int = t.idle_people().size()
+	_chip("users", "인구 %d" % t.book.people.size(), "영지민 수", Color.WHITE, "")
+	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
+	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
+	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", Color.WHITE, "")
+	_chip("skull", "공포 %d" % t.fear, "공포", Color.WHITE, "")
+	if not t.life.crushes.is_empty():
+		_chip("", "♥? %d쌍" % t.life.crushes.size(), "썸 타는 쌍 — 사람을 골라 「상태창 ▸」에서 「같은 집에」", HEART, "")
+
+
+func _chip(icon: String, text: String, tip: String, color: Color, filter: String) -> void:
+	var chip := Button.new()
+	chip.flat = true
+	chip.focus_mode = Control.FOCUS_NONE
+	chip.text = text
+	chip.tooltip_text = tip
+	if icon != "":
+		chip.icon = TerritoryHud.icon(icon)
+	chip.add_theme_color_override("font_color", color)
+	chip.add_theme_color_override("icon_normal_color", color)
+	chip.add_theme_font_size_override("font_size", 15)
+	if filter == "":
+		chip.mouse_filter = Control.MOUSE_FILTER_PASS
+		chip.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	else:
+		chip.name = "HeaderChip_" + filter
+		chip.pressed.connect(func() -> void: set_filter("" if scene._resident_filter == filter else filter))
+	_chips.add_child(chip)
+
+
+func _fill_filters() -> void:
+	_clear(_filter_row)
+	var filters: Array = FILTERS.duplicate()
+	if scene._resident_filter == "anemia":
+		filters.append(["anemia", "빈혈"])
+	var homeless: Array[Dictionary] = scene._t.book.homeless()
+	for entry: Array in filters:
+		var key: String = entry[0]
+		var button := Button.new()
+		button.name = "Filter_" + (key if key != "" else "all")
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		var count: int = scene._t.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, homeless)).size()
+		button.text = "%s %d" % [entry[1], count]
+		button.add_theme_font_size_override("font_size", 13)
+		button.set_pressed_no_signal(scene._resident_filter == key)
+		button.pressed.connect(func() -> void: set_filter(key))
+		_filter_row.add_child(button)
+
+
+func set_filter(key: String) -> void:
+	scene._resident_filter = key
+	checked.clear()
+	refresh()
+
+
+func _fill_head() -> void:
+	_clear(_head)
+	for col: Array in COLUMNS:
+		var key: String = col[0]
+		var width: float = col[2]
+		if not bool(col[3]):
+			var label := Label.new()
+			label.text = String(col[1])
+			label.custom_minimum_size.x = width
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.add_theme_font_size_override("font_size", 12)
+			label.add_theme_color_override("font_color", TerritoryHud.DIM)
+			_head.add_child(label)
+			continue
+		var button := Button.new()
+		button.name = "SortHead_" + key
+		button.flat = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size.x = width
+		button.clip_text = true
+		var arrow: String = ""
+		if sort_key == key:
+			arrow = " ▼" if (bool(FIRST_DESC.get(key, false)) != sort_rev) else " ▲"
+		button.text = String(col[1]) + arrow
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if key in ["mood", "fatigue", "hunger"] else HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_font_size_override("font_size", 12)
+		button.add_theme_color_override("font_color", GOLD if sort_key == key else TerritoryHud.DIM)
+		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
+		button.pressed.connect(sort_by.bind(key))
+		_head.add_child(button)
+
+
+# ── 표 한 줄 ──────────────────────────────────────────
+
+func _row(p: Dictionary, mood: int) -> Button:
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var id: int = int(p.id)
+	var idle: bool = t.resident_matches(p, "free")
+	var button := Button.new()
+	button.name = "ResidentRow_%d" % id
+	button.custom_minimum_size.y = 30
+	button.focus_mode = Control.FOCUS_NONE
+	_row_style(button, idle, id == pick)
+	var skills: PackedStringArray = []
+	for key: String in p.get("skills", {}):
+		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
+	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d · 공포 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.fear_of(p), book.activity(p),
+		", ".join(skills) if not skills.is_empty() else "없음"]
+	button.pressed.connect(func() -> void:
+		pick = id
+		refresh())
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 4
+	row.offset_right = -6
+	row.add_theme_constant_override("separation", GAP)
+	button.add_child(row)
+	var interactive: Array[Control] = []
+	# ☐
+	var check := CheckBox.new()
+	check.name = "RowCheck_%d" % id
+	check.focus_mode = Control.FOCUS_NONE
+	check.custom_minimum_size.x = _width("check")
+	check.button_pressed = checked.has(id)
+	check.toggled.connect(func(on: bool) -> void:
+		if on:
+			checked[id] = true
+		else:
+			checked.erase(id)
+		_fill_multi())
+	row.add_child(check)
+	interactive.append(check)
+	# 이름: 얼굴 + 이름 ♂/♀
+	var name_cell := HBoxContainer.new()
+	name_cell.custom_minimum_size.x = _width("name")
+	name_cell.add_theme_constant_override("separation", 4)
+	var face := TextureRect.new()
+	face.texture = PixelArt.servant(id)
+	face.custom_minimum_size = Vector2(22, 22)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	name_cell.add_child(face)
+	var name_label := Label.new()
+	name_label.name = "RowName_%d" % id
+	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_size_override("font_size", 14)
+	name_cell.add_child(name_label)
+	row.add_child(name_cell)
+	# 상태: 아이콘 하나
+	var state := CenterContainer.new()
+	state.name = "RowState_%d" % id
+	state.custom_minimum_size.x = _width("state")
+	state.add_child(_state_icon(p))
+	row.add_child(state)
+	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
+	var job_pick := OptionButton.new()
+	job_pick.name = "RowJob_%d" % id
+	job_pick.flat = true
+	job_pick.focus_mode = Control.FOCUS_NONE
+	job_pick.clip_text = true
+	job_pick.custom_minimum_size.x = _width("work")
+	job_pick.add_theme_font_size_override("font_size", 12)
+	job_pick.tooltip_text = book.job_text(p)
+	job_pick.disabled = scene._day_done
+	var places: Array = scene._workplace_items(p, true)
+	var job_keys: Array = []
+	for i in places.size():
+		job_keys.append(places[i][0])
+		job_pick.add_item(String(places[i][1]))
+		job_pick.set_item_disabled(i, bool(places[i][3]))
+	var at: int = maxi(job_keys.find(int(p.work_pref)), 0)
+	job_pick.select(at)
+	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천")  # 닫혀 있을 땐 추천 표시 없이
+	if p.job == "idle":
+		job_pick.add_theme_color_override("font_color", TerritoryHud.DIM)
+	job_pick.item_selected.connect(func(index: int) -> void:
+		book.seat(p, int(job_keys[index]))
+		scene._refresh())
+	row.add_child(job_pick)
+	interactive.append(job_pick)
+	# 솜씨: 가장 높은 1개 (C-106)
+	var top: String = GateLogic.top_skill(p)
+	var skill_label := Label.new()
+	skill_label.name = "RowSkill_%d" % id
+	skill_label.custom_minimum_size.x = _width("skill")
+	skill_label.clip_text = true
+	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
+	skill_label.add_theme_font_size_override("font_size", 12)
+	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else TerritoryHud.DIM)
+	row.add_child(skill_label)
+	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
+	for entry: Array in [["mood", mood, true], ["fatigue", int(p.fatigue), false], ["hunger", int(p.satiety), true]]:
+		var cell := CenterContainer.new()
+		cell.name = "RowBar_%s_%d" % [entry[0], id]
+		cell.custom_minimum_size.x = _width(entry[0])
+		cell.add_child(scene._mini_bar(int(entry[1]), bool(entry[2]), BAR_W))
+		row.add_child(cell)
+	# 집
+	var home := Label.new()
+	home.name = "RowHome_%d" % id
+	home.custom_minimum_size.x = _width("home")
+	home.clip_text = true
+	home.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var homeless: bool = book.homeless().has(p)
+	home.text = "노숙" if homeless else scene._home_name(int(p.home))
+	home.add_theme_font_size_override("font_size", 12)
+	home.add_theme_color_override("font_color", TerritoryHud.BAD if homeless else Color(1, 1, 1, 0.85))
+	row.add_child(home)
+	# ◎ 위치
+	var go := Button.new()
+	go.name = "RowGo_%d" % id
+	go.text = "◎"
+	go.flat = true
+	go.focus_mode = Control.FOCUS_NONE
+	go.custom_minimum_size.x = _width("go")
+	go.tooltip_text = "창을 닫고 이 사람에게로"
+	go.pressed.connect(look_at_person.bind(id))
+	row.add_child(go)
+	interactive.append(go)
+	_ignore_mouse(row, interactive)
+	return button
+
+
+func _ignore_mouse(node: Node, keep: Array[Control]) -> void:
+	for child in node.get_children():
+		if child is Control and not keep.has(child):
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_ignore_mouse(child, keep)
+
+
+static func _width(key: String) -> float:
+	for col: Array in COLUMNS:
+		if col[0] == key:
+			return col[2]
+	return 40.0
+
+
+## 줄 바탕: 노는 사람 노랑, 고른 사람 초록 테두리
+static func _row_style(button: Button, idle: bool, picked: bool) -> void:
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = IDLE_BG if idle else Color(1, 1, 1, 0.04)
+		if state == "hover" or state == "pressed":
+			style.bg_color = style.bg_color.lightened(0.12)
+			style.bg_color.a = maxf(style.bg_color.a, 0.1)
+		if picked:
+			style.border_color = PICK_BORDER
+			style.set_border_width_all(2)
+		elif state == "focus":
+			style.draw_center = false
+		style.set_corner_radius_all(3)
+		button.add_theme_stylebox_override(state, style)
+
+
+## 상태 칸 아이콘 하나 (앞이 먼저): 배고픔 표정 · 지쳐 쉼(빨강) · 노는 중(⏸ 노랑) · ♥ · 걷는 중 · 일하는 중
+func _state_icon(p: Dictionary) -> Control:
+	var t: TerritoryLogic = scene._t
+	var tips: PackedStringArray = [t.book.activity(p)]
+	var hunger: int = t.hunger_stage(p)
+	var icon: Control = null
+	if hunger > 0:
+		icon = scene._row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
+		tips.append(t.hunger_tip(p))
+	elif bool(p.get("down", false)) or t.resident_matches(p, "tired"):
+		icon = scene._row_icon(TerritoryHud.icon("moon"), TerritoryHud.BAD, "TiredIcon")
+	elif t.resident_matches(p, "free"):
+		icon = scene._row_icon(TerritoryHud.icon("player-pause"), TerritoryHud.WARN, "RestIcon")
+	elif t.life.crush_of(int(p.id)) >= 0:
+		var heart := Label.new()
+		heart.name = "HeartIcon"
+		heart.text = "♥"
+		heart.add_theme_color_override("font_color", HEART)
+		icon = heart
+	else:
+		var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
+		var walking: bool = not a.is_empty() and not Array(a.get("path", [])).is_empty()
+		icon = scene._row_icon(TerritoryHud.icon("route" if walking else "hammer"), Color(1, 1, 1, 0.7), "WalkIcon" if walking else "WorkIcon")
+	if t.life.crush_of(int(p.id)) >= 0:
+		tips.append("♥? 썸 타는 중")
+	icon.tooltip_text = "\n".join(tips)
+	return icon
+
+
+# ── 아래: 구울 · 여러 명 고르기 ────────────────────────
+
+func _fill_ghouls() -> void:
+	_clear(_ghouls)
+	var book: ResidentBook = scene._t.book
+	if book.ghouls.is_empty():
+		return
+	var title := Label.new()
+	title.text = "구울 %d명 (건축 · 채집, 영지민 수에는 안 셈)" % book.ghouls.size()
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", TerritoryHud.DIM)
+	_ghouls.add_child(title)
+	for g in book.ghouls:
+		var button := Button.new()
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text = "· %s%s" % [g.name, "" if g.fed else " (굶음 %d일)" % g.hungry_days]
+		button.icon = PixelArt.character("ghoul")
+		var gid: int = g.id
+		button.pressed.connect(func() -> void: scene._select_person("g:%d" % gid))
+		_ghouls.add_child(button)
+
+
+func _fill_multi() -> void:
+	_clear(_multi)
+	_multi.visible = not checked.is_empty()
+	if checked.is_empty():
+		return
+	var count := Label.new()
+	count.name = "MultiCount"
+	count.text = "%d명 고름" % checked.size()
+	_multi.add_child(count)
+	var work := OptionButton.new()
+	work.name = "MultiWork"
+	work.focus_mode = Control.FOCUS_NONE
+	work.disabled = scene._day_done
+	var places: Array = scene._workplace_items({"work_pref": -1})
+	work.add_item("일터 한꺼번에 ▾")
+	work.set_item_disabled(0, true)
+	for entry: Array in places:
+		work.add_item(String(entry[1]))
+	work.select(0)
+	work.item_selected.connect(func(index: int) -> void:
+		if index > 0:
+			seat_checked(int(places[index - 1][0])))
+	_multi.add_child(work)
+	var rest := Button.new()
+	rest.name = "MultiRest"
+	rest.text = "쉬게 하기"
+	rest.focus_mode = Control.FOCUS_NONE
+	rest.disabled = scene._day_done
+	rest.tooltip_text = "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)"
+	rest.pressed.connect(rest_checked)
+	_multi.add_child(rest)
+	var clear := Button.new()
+	clear.text = "고르기 풀기"
+	clear.flat = true
+	clear.focus_mode = Control.FOCUS_NONE
+	clear.pressed.connect(func() -> void:
+		checked.clear()
+		refresh())
+	_multi.add_child(clear)
+
+
+## 고른 사람을 이 일터로 (빈 칸이 다 차면 거기서 멈춤). uid 0 = 노는 중
+func seat_checked(uid: int) -> void:
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var moved: int = 0
+	for id: int in checked.keys():
+		var p: Dictionary = book.by_id(id)
+		if p.is_empty():
+			continue
+		if uid != 0 and int(p.work_pref) != uid and book.free_seats(t.by_uid(uid)) <= 0:
+			break
+		if book.seat(p, uid):
+			moved += 1
+	scene._prompt.text = "%d명을 옮겼어요." % moved if moved == checked.size() else "%d명만 옮겼어요 (칸이 모자람)." % moved
+	checked.clear()
+	scene._refresh()
+
+
+func rest_checked() -> void:
+	var book: ResidentBook = scene._t.book
+	for id: int in checked.keys():
+		var p: Dictionary = book.by_id(id)
+		if not p.is_empty():
+			p.shift = "rest"
+	book.assign_jobs()
+	scene._prompt.text = "%d명을 쉬게 했어요." % checked.size()
+	checked.clear()
+	scene._refresh()
+
+
+## ◎: 창을 닫고 카메라를 그 사람에게
+func look_at_person(id: int) -> void:
+	var t: TerritoryLogic = scene._t
+	var p: Dictionary = t.book.by_id(id)
+	if p.is_empty():
+		return
+	scene._close_selection()
+	scene._grid.focus_cell(t.life.person_cell(p) + Vector2(0.5, 0.5))
+
+
+# ── 오른쪽 상세 ───────────────────────────────────────
+
+func _fill_detail(mood: int) -> void:
+	_clear(_detail)
+	var t: TerritoryLogic = scene._t
+	var book: ResidentBook = t.book
+	var p: Dictionary = book.by_id(pick)
+	if p.is_empty():
+		_detail_label("사람을 고르면 여기에 자세히 나와요.", 13, TerritoryHud.DIM)
+		return
+	var table: ResidentTable = book.table
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	var face := TextureRect.new()
+	face.texture = PixelArt.servant(int(p.id))
+	face.custom_minimum_size = Vector2(44, 44)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head.add_child(face)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 0)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label := Label.new()
+	name_label.name = "DetailName"
+	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
+	name_label.add_theme_font_size_override("font_size", 18)
+	info.add_child(name_label)
+	var sub := Label.new()
+	sub.text = "%s · %s" % [table.ages.get(p.age, p.age), table.races.get(p.race, p.race)]
+	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_color_override("font_color", TerritoryHud.DIM)
+	info.add_child(sub)
+	var job := Label.new()
+	job.text = book.job_text(p)
+	job.add_theme_font_size_override("font_size", 12)
+	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(job)
+	head.add_child(info)
+	_detail.add_child(head)
+	var traits: PackedStringArray = []
+	for id: String in p.get("traits", []):
+		traits.append(table.trait_name(id))
+	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 12, Color.WHITE)
+	var skills: PackedStringArray = []
+	for key: String in p.get("skills", {}):
+		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
+	_detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else TerritoryHud.DIM).name = "DetailSkills"
+	var bars := GridContainer.new()
+	bars.columns = 3
+	bars.add_theme_constant_override("h_separation", 6)
+	bars.add_theme_constant_override("v_separation", 2)
+	for stat: Array in [["포만감", int(p.satiety), true], ["피로", int(p.fatigue), false], ["혈액량", int(p.blood_vol), true], ["건강", int(p.health), true]]:
+		var key := Label.new()
+		key.text = String(stat[0])
+		key.custom_minimum_size.x = 44
+		key.add_theme_font_size_override("font_size", 12)
+		key.add_theme_color_override("font_color", TerritoryHud.DIM)
+		bars.add_child(key)
+		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 150.0))
+		var num := Label.new()
+		num.text = str(int(stat[1]))
+		num.add_theme_font_size_override("font_size", 12)
+		bars.add_child(num)
+	_detail.add_child(bars)
+	_detail_label("기분 %d" % mood, 14, Color.WHITE)
+	var reasons: Array[Dictionary] = book.mood_reasons(p)
+	for r in reasons.slice(0, 6):
+		_detail_label("· %s %+d" % [r.text, r.value], 12, TerritoryHud.GOOD if int(r.value) > 0 else (TerritoryHud.BAD if int(r.value) < 0 else TerritoryHud.DIM))
+	var memories: Array = p.get("memories", [])
+	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
+		_detail_label("「%s」" % String(memories[-1].get("text", "")), 12, Color(1, 1, 1, 0.75)).name = "DetailThought"
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 6)
+	var go := Button.new()
+	go.name = "DetailGo"
+	go.text = "◎ 위치"
+	go.focus_mode = Control.FOCUS_NONE
+	go.pressed.connect(look_at_person.bind(int(p.id)))
+	buttons.add_child(go)
+	var status := Button.new()
+	status.name = "DetailStatus"
+	status.text = "상태창 ▸"
+	status.focus_mode = Control.FOCUS_NONE
+	status.tooltip_text = "일 · 집 / 기분 / 사람 탭"
+	var pid: int = int(p.id)
+	status.pressed.connect(func() -> void: scene._select_person("p:%d" % pid))
+	buttons.add_child(status)
+	_detail.add_child(buttons)
+
+
+func _detail_label(text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 200
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	_detail.add_child(label)
+	return label

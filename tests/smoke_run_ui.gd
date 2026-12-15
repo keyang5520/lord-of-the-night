@@ -1,7 +1,7 @@
 extends SceneTree
 ## 화면이 런 모드에서 오류 없이 열리는지만 보는 연기 테스트 (클릭은 못 함).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/smoke_run_ui.gd
-## 흐름: 메뉴 → 1~3일 낮 → 3일 밤 지도 → 숲길 핀 전투 → 지도로 → 귀환 → 보상 화면, 그리고 전투만 런
+## 흐름: 메뉴 → 1~3일 낮 → 3일 밤 지도 → 숲길 핀 전투 → 결과 「확인」(Enter) → 지도 → 귀환 → 보상 화면, 그리고 전투만 런
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
 
@@ -61,17 +61,23 @@ func _run() -> void:
 	await _frames(10)
 	_check_result_panel(battle)
 	await _check_long_result(battle)
-	var to_map: Button = null
-	for child in battle._menu.get_children():
-		if child is Button and (child as Button).text == "지도로 ▶":
-			to_map = child
-	if to_map == null:
-		print("오류: 「지도로 ▶」 버튼이 없음")
+	var ok_button: Button = battle._menu.get_node_or_null("ResultOk")
+	if ok_button == null or ok_button.text != "확인":
+		print("오류: 결과 창에 「확인」 버튼이 없음")
 		quit(1)
 		return
-	to_map.pressed.emit()
+	# C-103: 「확인」 하나 · 가운데 (너비 160) · 결과 글도 가운데 · 「이긴 이유」 · 「(참가자 전원)」 없음
+	var text: String = battle._prompt_label.text
+	var centered: bool = absf(ok_button.get_global_rect().get_center().x - battle._menu.get_global_rect().get_center().x) < 2.0
+	print("C-103 결과 창: 버튼 「%s」 너비 %d · 가운데 %s · 글 가운데 %s · 이긴 이유 없음 %s · 참가자 전원 없음 %s" % [ok_button.text, ok_button.size.x,
+		centered, battle._prompt_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER, not text.contains("이긴 이유"), not text.contains("참가자 전원")])
+	var enter := InputEventKey.new()  # 「확인」 = Enter
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	root.push_input(enter)
 	await _frames(10)
-	print("지도로 돌아옴: ", current_scene.name, " ", night.clock_text())
+	print("C-103 Enter → 지도로 돌아옴: ", current_scene.name, " ", night.clock_text(), " · ", "통과" if current_scene != battle else "실패")
 
 	# 귀환 → 보상 화면
 	night.go_home()
@@ -123,7 +129,7 @@ func _check_result_panel(battle: Node) -> void:
 	var button: Control = battle._menu.get_child(0) if battle._menu.get_child_count() > 0 else null
 	print("결과 창: 보임 %s · %s (화면 %s) · 스크롤 높이 %d / 내용 %d" % [panel.visible, panel.get_global_rect(), screen.size, scroll.size.y, battle._center_box.size.y])
 	var ok: bool = panel.visible and screen.encloses(panel.get_global_rect())
-	for pair: Array in [["「전투 승리」", title], ["전리품 칸", grid], ["「지도로 ▶」", button]]:
+	for pair: Array in [["「전투 승리」", title], ["전리품 칸", grid], ["「확인」", button]]:
 		var node: Control = pair[1]
 		var inside: bool = node != null and node.is_visible_in_tree() and view.encloses(node.get_global_rect())
 		print("  %s: %s" % [pair[0], ("보임 " + str(node.get_global_rect())) if inside else "안 보임"])
