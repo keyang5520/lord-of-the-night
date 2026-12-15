@@ -25,7 +25,7 @@ const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["hunt
 ## 칸 건물 → 맞는 솜씨 (빈 칸 「+」 순서 · ★ 속도). 낚시터는 낚시 솜씨가 없어 사냥 (임시, C-004)
 const SKILL_FOR: Dictionary = {"canteen": "cook", "hunting_lodge": "hunt", "smithy": "smith", "quarry": "stone", "mine": "stone", "lumber_yard": "wood", "farm": "farm",
 	"sawmill": "wood", "brick_kiln": "stone", "smelter": "smith", "bakery": "cook", "carpenter": "build",
-	"mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt", "tax_office": "int"}
+	"mill": "farm", "smokehouse": "cook", "fishing_hut": "hunt", "tax_office": "int", "mana_grinder": "smith", "alchemy_lab": "int"}  # C-112
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 헌혈을 너무 자주 함",
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",

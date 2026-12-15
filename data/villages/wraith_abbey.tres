@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="VillageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/village/village_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wraith_abbey"
+display_name = "망령 수도원"
+race = "wraith"
+size = Vector2i(18, 18)
+ground_color = Color(0.2, 0.21, 0.26, 1)
+buildings = Array[Dictionary]([{
+"id": "confession",
+"name": "고해소",
+"cell": Vector2i(2, 2),
+"size": Vector2i(4, 3),
+"favor": 0,
+"color": Color(0.4, 0.35, 0.45, 1),
+"tip": "죽은 자의 소원 · 대화"
+}, {
+"id": "ossuary_market",
+"name": "납골당 시장",
+"cell": Vector2i(12, 2),
+"size": Vector2i(4, 3),
+"favor": 30,
+"color": Color(0.55, 0.52, 0.45, 1),
+"tip": "영혼 재 · 봉헌 촛농"
+}, {
+"id": "bell_tower",
+"name": "종탑",
+"cell": Vector2i(7, 7),
+"size": Vector2i(3, 4),
+"favor": 50,
+"color": Color(0.45, 0.45, 0.55, 1),
+"tip": "망령의 종 (하룻밤 1번)"
+}, {
+"id": "abbot_room",
+"name": "수도원장실",
+"cell": Vector2i(12, 11),
+"size": Vector2i(4, 4),
+"favor": 70,
+"color": Color(0.35, 0.3, 0.5, 1),
+"tip": "수도원장의 오래된 설계도"
+}])
+people = 7
+people_color = Color(0.75, 0.8, 0.95, 0.7)
+entry = Vector2i(9, 17)
+occupy_battles = Array[String](["wraith|ruin_skeleton|wraith", "wraith|wraith|ghoul", "wraith|silver_monk|ruin_golem"])
+raid_battle = "wraith|ruin_skeleton|wraith"
+tribute = {
+"soul_ash": 3,
+"votive_wax": 2
+}
+rumors = Array[String](["「지하 묘소 셋째 층 밑에 성자가 잠들어 있소. 등불 없이는 아무도 내려가지 못했지.」", "「남과 서 사이, 이름 없는 길 끝에 무너진 성이 있다 하오. 당신 같은 자들의 성이었지.」"])
+market = {
+"soul_ash": [15, 7],
+"votive_wax": [15, 7]
+}
+gifts = {
+"votive_wax": 1
+}
+quest = {
+"site": "graveyard",
+"kind": "church",
+"group": "priest|vigilante|priest",
+"title": "죽은 자의 소원 · 무덤을 지키는 자들"
+}
+raid_loot = {
+"soul_ash": 3,
+"votive_wax": 2
+}

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_qju0p"]
+
+[resource]
+script = ExtResource("1_qju0p")
+id = "portal"
+display_name = "포탈"
+size = Vector2i(3, 3)
+cost_stone = 20
+cost_steel = 6
+cost_magic = {
+"mana_stone": 5,
+"rune_stone": 3
+}
+unlock_stage = 2
+effect_text = "1레벨 불안정한 포탈: 성 · 초소 · 표석 · 우호 마을에서 출전 (10% 옆 자리로 빗나감) / 2레벨 포탈: + 가 본 자리 어디든 (C-112)"
+category = "special"
+purpose = "밤 사냥 출전 위치를 고름 (표석 · 마을 · 가 본 자리)"
+tooltip = PackedStringArray("18:00 ~ 04:00에 누르면 출전 위치 고르기", "1레벨은 10%로 옆 자리로 빗나감", "밤 지도 [표시]로 표석 (3개까지)")
+max_count = 1
+blueprint = true
+max_level = 2
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

@@ -122,7 +122,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.5, 0.5),
 "ring": 0,
 "role": "castle",
-"unlock_day": 0,
 "zone": "forest_road"
 }, {
 "angle": 180,
@@ -134,7 +133,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.379, 0.5),
 "ring": 1,
 "role": "",
-"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "angle": 208,
@@ -146,7 +144,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.393, 0.55700004),
 "ring": 1,
 "role": "",
-"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "angle": 152,
@@ -158,7 +155,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.393, 0.44300002),
 "ring": 1,
 "role": "",
-"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "angle": 195,
@@ -170,7 +166,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.27400002, 0.56),
 "ring": 2,
 "role": "",
-"unlock_day": 1,
 "zone": "forest_road"
 }, {
 "angle": 165,
@@ -182,7 +177,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.27400002, 0.44000003),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "wolf_den"
 }, {
 "angle": 220,
@@ -194,7 +188,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.321, 0.64900005),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "dark_wood"
 }, {
 "angle": 140,
@@ -206,7 +199,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.321, 0.351),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "dark_wood"
 }, {
 "angle": 212,
@@ -218,7 +210,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.21300001, 0.679),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "forest_road"
 }, {
 "angle": 165,
@@ -237,7 +228,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.17300001, 0.41300002),
 "ring": 3,
 "role": "outpost",
-"unlock_day": 9,
 "zone": "wolf_den"
 }, {
 "angle": 188,
@@ -249,7 +239,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.165, 0.54700005),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "bat_cave"
 }, {
 "angle": 142,
@@ -261,7 +250,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.23300001, 0.29200003),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "dark_wood"
 }, {
 "angle": 177,
@@ -273,7 +261,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.065000005, 0.47700003),
 "ring": 4,
 "role": "",
-"unlock_day": 16,
 "zone": "wild_edge"
 }, {
 "angle": 200,
@@ -285,7 +272,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.091000006, 0.647),
 "ring": 4,
 "role": "",
-"unlock_day": 16,
 "zone": "wild_edge"
 }, {
 "angle": 155,
@@ -297,7 +283,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.105000004, 0.31800002),
 "ring": 4,
 "role": "",
-"unlock_day": 16,
 "zone": "dark_wood"
 }, {
 "angle": 223,
@@ -309,7 +294,18 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.18200001, 0.79300004),
 "ring": 4,
 "role": "",
-"unlock_day": 16,
+"zone": "wild_edge"
+}, {
+"angle": 211,
+"branch": "west",
+"enemy_level": 9,
+"id": "wolf_village",
+"name": "늑대인간 부락",
+"pins": "abduct",
+&"pos": Vector2(0.127, 0.72200006),
+"ring": 4,
+"role": "",
+"village": true,
 "zone": "wild_edge"
 }, {
 "angle": 0,
@@ -322,7 +318,6 @@ sites = Array[Dictionary]([{
 "ring": 1,
 "road": true,
 "role": "",
-"unlock_day": 2,
 "zone": "highway"
 }, {
 "angle": 28,
@@ -334,7 +329,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.60700005, 0.44300002),
 "ring": 1,
 "role": "",
-"unlock_day": 2,
 "zone": "bandit_camp"
 }, {
 "angle": 0,
@@ -347,7 +341,6 @@ sites = Array[Dictionary]([{
 "ring": 2,
 "road": true,
 "role": "",
-"unlock_day": 4,
 "zone": "highway"
 }, {
 "angle": 24,
@@ -359,7 +352,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.71400005, 0.40500003),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "plains"
 }, {
 "angle": -20,
@@ -371,7 +363,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.72, 0.58000004),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "plains"
 }, {
 "angle": -40,
@@ -383,7 +374,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.679, 0.64900005),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "plains"
 }, {
 "angle": 0,
@@ -396,7 +386,6 @@ sites = Array[Dictionary]([{
 "ring": 3,
 "road": true,
 "role": "",
-"unlock_day": 9,
 "zone": "checkpoint"
 }, {
 "angle": 22,
@@ -408,7 +397,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.814, 0.374),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "plains"
 }, {
 "angle": -20,
@@ -420,7 +408,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.818, 0.615),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "bandit_camp"
 }, {
 "angle": -40,
@@ -439,7 +426,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.75900006, 0.717),
 "ring": 3,
 "role": "outpost",
-"unlock_day": 9,
 "zone": "bandit_fort"
 }, {
 "angle": 4,
@@ -452,7 +438,6 @@ sites = Array[Dictionary]([{
 "ring": 4,
 "road": true,
 "role": "",
-"unlock_day": 16,
 "zone": "checkpoint"
 }, {
 "angle": -16,
@@ -465,8 +450,19 @@ sites = Array[Dictionary]([{
 "ring": 4,
 "road": true,
 "role": "",
-"unlock_day": 16,
 "zone": "highway"
+}, {
+"angle": 11,
+"branch": "east",
+"enemy_level": 7,
+"id": "goblin_market",
+"name": "고블린 땅굴 시장",
+"pins": "abduct",
+&"pos": Vector2(0.832, 0.43600002),
+"ring": 3,
+"role": "",
+"village": true,
+"zone": "plains"
 }, {
 "angle": 270,
 "branch": "south",
@@ -477,7 +473,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.5, 0.62200004),
 "ring": 1,
 "role": "",
-"unlock_day": 3,
 "zone": "chapel"
 }, {
 "angle": 246,
@@ -489,7 +484,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.45100003, 0.61200005),
 "ring": 1,
 "role": "",
-"unlock_day": 3,
 "zone": "graveyard"
 }, {
 "angle": 262,
@@ -501,7 +495,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.467, 0.73),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "graveyard"
 }, {
 "angle": 288,
@@ -513,7 +506,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.572, 0.721),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "ruins"
 }, {
 "angle": 236,
@@ -525,7 +517,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.36900002, 0.693),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "ossuary"
 }, {
 "angle": 262,
@@ -538,7 +529,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.453, 0.83400005),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "crypt"
 }, {
 "angle": 265,
@@ -551,7 +541,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.467, 0.878),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "crypt"
 }, {
 "angle": 268,
@@ -564,7 +553,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.485, 0.92100006),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "crypt"
 }, {
 "angle": 292,
@@ -576,7 +564,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.62700003, 0.813),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
 "zone": "ruins"
 }, {
 "angle": 236,
@@ -588,7 +575,18 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.31100002, 0.78000003),
 "ring": 3,
 "role": "",
-"unlock_day": 9,
+"zone": "monastery"
+}, {
+"angle": 249,
+"branch": "south",
+"enemy_level": 7,
+"id": "wraith_abbey",
+"name": "망령 수도원",
+"pins": "abduct",
+&"pos": Vector2(0.379, 0.81500006),
+"ring": 3,
+"role": "",
+"village": true,
 "zone": "monastery"
 }, {
 "angle": 90,
@@ -600,7 +598,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.5, 0.37800002),
 "ring": 1,
 "role": "",
-"unlock_day": 4,
 "zone": "mountain"
 }, {
 "angle": 115,
@@ -613,7 +610,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.44900003, 0.38900003),
 "ring": 1,
 "role": "",
-"unlock_day": 4,
 "zone": "mountain"
 }, {
 "angle": 75,
@@ -625,7 +621,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.56100005, 0.275),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "mountain"
 }, {
 "angle": 100,
@@ -638,7 +633,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.45900002, 0.27100003),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "tunnel"
 }, {
 "angle": 124,
@@ -651,7 +645,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.36900002, 0.307),
 "ring": 2,
 "role": "",
-"unlock_day": 4,
 "zone": "tunnel"
 }, {
 "angle": 70,
@@ -671,7 +664,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.61600006, 0.18300001),
 "ring": 3,
 "role": "outpost",
-"unlock_day": 16,
 "zone": "mine"
 }, {
 "angle": 98,
@@ -684,7 +676,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.453, 0.16600001),
 "ring": 3,
 "role": "",
-"unlock_day": 16,
 "zone": "dwarf_border"
 }, {
 "angle": 122,
@@ -697,7 +688,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.321, 0.21400002),
 "ring": 3,
 "role": "",
-"unlock_day": 16,
 "zone": "tunnel"
 }, {
 "angle": 68,
@@ -710,7 +700,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.66300005, 0.101),
 "ring": 4,
 "role": "",
-"unlock_day": 16,
 "zone": "dwarf_border"
 }, {
 "angle": 50,
@@ -723,7 +712,7 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.78000003, 0.17),
 "ring": 4,
 "role": "",
-"unlock_day": 17,
+"village": true,
 "zone": "dwarf_border"
 }, {
 "angle": 89,
@@ -743,7 +732,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.508, 0.07),
 "ring": 4,
 "role": "outpost",
-"unlock_day": 18,
 "zone": "dwarf_keep"
 }, {
 "angle": 110,
@@ -756,7 +744,6 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.351, 0.096),
 "ring": 4,
 "role": "",
-"unlock_day": 18,
 "zone": "dwarf_border"
 }, {
 "angle": 128,
@@ -769,8 +756,81 @@ sites = Array[Dictionary]([{
 &"pos": Vector2(0.23200001, 0.16100001),
 "ring": 4,
 "role": "",
-"unlock_day": 19,
 "zone": "dwarf_keep"
+}, {
+"angle": 146,
+"branch": "west",
+"enemy_level": 11,
+"hidden": true,
+"id": "fairy_ring",
+"name": "요정 고리",
+"pins": "",
+&"pos": Vector2(0.13900001, 0.259),
+"ring": 4,
+"role": "",
+"zone": "dark_wood"
+}, {
+"angle": 204,
+"branch": "west",
+"enemy_level": 11,
+"hidden": true,
+"id": "moon_gate",
+"name": "달의 문",
+"pins": "",
+&"pos": Vector2(0.102000006, 0.675),
+"ring": 4,
+"role": "",
+"zone": "wild_edge"
+}, {
+"angle": 271,
+"branch": "south",
+&"depth": 4,
+"enemy_level": 11,
+"hidden": true,
+"id": "saint_tomb",
+"name": "잠든 성자의 묘",
+"pins": "",
+&"pos": Vector2(0.508, 0.93000007),
+"ring": 3,
+"role": "",
+"zone": "crypt"
+}, {
+"angle": 134,
+"branch": "north",
+"enemy_level": 7,
+"hidden": true,
+"id": "forgotten_forge",
+"name": "잊힌 대장간",
+"ore": true,
+"pins": "",
+&"pos": Vector2(0.279, 0.272),
+"ring": 3,
+"role": "",
+"zone": "tunnel"
+}, {
+"angle": 12,
+"branch": "east",
+"enemy_level": 11,
+"hidden": true,
+"id": "goblin_den",
+"name": "고블린 비밀 굴",
+"pins": "",
+&"pos": Vector2(0.92600006, 0.411),
+"ring": 4,
+"role": "",
+"zone": "bandit_camp"
+}, {
+"angle": 230,
+"branch": "south",
+"enemy_level": 11,
+"hidden": true,
+"id": "vampire_keep",
+"name": "옛 뱀파이어 성터",
+"pins": "",
+&"pos": Vector2(0.22000001, 0.83000004),
+"ring": 4,
+"role": "",
+"zone": "ruins"
 }])
 roads = Array[Dictionary]([{
 "a": "castle",
@@ -893,6 +953,14 @@ roads = Array[Dictionary]([{
 "b": "beast_grave",
 "minutes": 30
 }, {
+"a": "moon_glade",
+"b": "wolf_village",
+"minutes": 30
+}, {
+"a": "beast_grave",
+"b": "wolf_village",
+"minutes": 30
+}, {
 "a": "signpost",
 "b": "crossroads",
 "minutes": 30
@@ -953,6 +1021,14 @@ roads = Array[Dictionary]([{
 "b": "post_station",
 "minutes": 60
 }, {
+"a": "checkpoint",
+"b": "goblin_market",
+"minutes": 60
+}, {
+"a": "trade_road",
+"b": "goblin_market",
+"minutes": 60
+}, {
 "a": "chapel",
 "b": "graveyard",
 "minutes": 60
@@ -979,6 +1055,10 @@ roads = Array[Dictionary]([{
 }, {
 "a": "old_village",
 "b": "moon_altar",
+"minutes": 60
+}, {
+"a": "monastery",
+"b": "wraith_abbey",
 "minutes": 60
 }, {
 "a": "graveyard",
@@ -1044,6 +1124,31 @@ roads = Array[Dictionary]([{
 "a": "dwarf_workshop",
 "b": "border_keep",
 "minutes": 60
+}, {
+"a": "heart_tree",
+"b": "fairy_ring",
+"minutes": 30
+}, {
+"a": "moon_glade",
+"b": "moon_gate",
+"minutes": 30
+}, {
+"a": "crypt_3",
+"b": "saint_tomb",
+"minutes": 30
+}, {
+"a": "collapsed_mine",
+"b": "forgotten_forge",
+"minutes": 90
+}, {
+"a": "trade_road",
+"b": "goblin_den",
+"minutes": 60
+}, {
+"a": "beast_grave",
+"b": "vampire_keep",
+"minutes": 60,
+&"side": true
 }, {
 "a": "wolf_den",
 "b": "graveyard",

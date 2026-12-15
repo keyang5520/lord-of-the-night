@@ -81,6 +81,25 @@ extends Resource
 @export var small_gather_max: int = 2
 @export var small_ambush_min: int = 1
 @export var small_ambush_max: int = 2
+
+@export_group("마법 재료 (C-112 ②, 임시)")
+## 작은 채집에 섞이는 그 방향 마법 재료 (%) · 방향 → 재료
+@export var small_magic_chance: int = 10
+@export var small_magic: String = "west:moon_herb|east:alch_oil|south:soul_ash|north:mana_ore"
+## 채집 핀에 더해지는 선택지: 서쪽 칸 = 월광초 (보름 ×2) · 갱도 칸 = 마석 원석 (갱도 ×2, 수정 동굴 ×3)
+@export var gather_moon_herb: int = 2
+@export var gather_mana_ore: int = 2
+@export var crystal_gather_mult: int = 3
+## 적을 쓰러뜨리면 (적 id → 재료, 한 마리에 1)
+@export var magic_kill: String = "spider:shadow_silk|bat_swarm:shadow_silk|were_scout:moon_fang|priest:votive_wax|silver_monk:votive_wax"
+## 지하 묘소 전투를 이기면 영혼 재 (층마다 ×1 · ×1.5 · ×2.25, 남 「아래로」와 같이) · 드워프 칸 전투를 이기면 룬 돌
+@export var crypt_soul_ash: int = 2
+@export var dwarf_rune_stone: int = 1
+## 핀을 끝내면 그 자리에서 더 (자리 → 재료:수): 박쥐 동굴 · 거미 둥지 보물 · 드워프 공방 · 보급 창고 · 달그림자 빈터
+@export var magic_site_bonus: String = "bat_cave:shadow_silk:2|spider_nest:shadow_silk:2|dwarf_workshop:rune_stone:2|dwarf_depot:rune_stone:2|moon_glade:moon_herb:2"
+## 상단 행렬 · 도적 금고 (더 털기) → 연금 기름
+@export var caravan_alch_oil: int = 2
+@export var vault_alch_oil: int = 1
 ## 나그네: N일 밤부터 밤마다 이 확률로 1명
 @export var traveler_from_day: int = 4
 ## 가짜 뱀파이어 사냥 (C-057): 시체를 꾸미는 데 쓰는 밤 시간 (분)
@@ -95,6 +114,47 @@ extends Resource
 @export var scent_blood: int = 3
 ## 초소에서 출전했으면 돌아와서 성으로 순간 이동하는 데 드는 분 (C-053)
 @export var outpost_home_minutes: int = 30
+## 포탈 (C-112 ④, 임시): 불안정한 포탈 (1레벨) 빗나감 · 표석 [표시] 비용 마석 · 시간 · 최대 수
+@export var portal_miss_chance: float = 0.1
+@export var waystone_mana: int = 1
+@export var waystone_minutes: int = 10
+@export var waystone_max: int = 3
+
+@export_group("종족 마을 (C-112 ⑤, 임시)")
+## 점령한 마을은 사는 값 ×1.5 (시장 값은 마을 데이터 market)
+@export var village_occupied_mult: float = 1.5
+## 대장장이 마석 가공 대행: 마석 원석 2 + 금화 → 마석 1
+@export var village_refine_gold: int = 10
+## 시간: 사고팔기 · 대화 0분 / 소문 · 의뢰 받기 +10분
+@export var village_rumor_minutes: int = 10
+@export var village_quest_minutes: int = 10
+## 적대 마을 습격 · 다시 털기는 n일마다
+@export var village_raid_every: int = 3
+## 드워프 마을 점령 = 분노 +40
+@export var rage_occupy: int = 40
+## 싸움에 따른 마을 호감 (C-112 ⑥): 늑대인간 숲 −5 · 교회 쪽 +2 (망령) · 지하 묘소 −2 (망령)
+@export var favor_were_fight: int = -5
+@export var favor_church_fight: int = 2
+@export var favor_crypt_fight: int = -2
+## 마을 의뢰는 n일마다
+@export var village_quest_every: int = 3
+## 고블린 (C-112 ⑥): 잡동사니 노점 물건 3개 · 값 범위 · 장물아비 +30% · 도박 판돈 · 지도 값
+@export var junk_count: int = 3
+@export var junk_price_min: int = 8
+@export var junk_price_max: int = 30
+@export var fence_bonus: float = 1.3
+@export var gamble_bet: int = 20
+@export var gamble_minutes: int = 10
+@export var map_price: int = 100
+## 늑대인간 보름 의식: 피 20 → 7일 동안 늑대 무리가 안 덮침
+@export var moon_rite_blood: int = 20
+@export var moon_rite_days: int = 7
+## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
+@export var bell_suspicion: int = 3
+@export var bell_minutes: int = 10
+## 숨은 자리 (C-112 ⑦): 잊힌 대장간 벽 살펴보기 +30분 · 옛 성터 길잡이 (★4 사냥꾼 구출 id)
+@export var forge_search_minutes: int = 30
+@export var keep_guide_named: String = "h_grey"
 
 @export_group("밤의 땅 (C-053)")
 ## 특별 핀 (피의 샘 · 행상 · 상단 · 호송대 · 현상수배 …) 밤마다 몇 개

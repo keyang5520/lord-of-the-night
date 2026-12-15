@@ -392,7 +392,7 @@ func _run() -> void:
 	_check(grid.origin.y < cam_before.y, "S(camera_down) → 카메라가 아래로 (C-019: 영주 걷기 대신)")
 	_view16(grid)
 	# ② 자원 바 묶음 칸 (C-079): 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량, 누른 묶음만 그 칸 아래로 (자세한 건 _test_stock_groups)
-	_check(hud._cells.keys() == ["blood", "gold", "wood", "stone", "metal", "food"], "자원 바: 묶음 칸 6개 (%s)" % [hud._cells.keys()])
+	_check(hud._cells.keys() == ["blood", "gold", "wood", "stone", "metal", "food", "magic"], "자원 바: 묶음 칸 7개 (C-112 마법) (%s)" % [hud._cells.keys()])
 	await _click(_rect(hud._cells.wood.panel).get_center())
 	await process_frame
 	_check(hud._drops.has("wood") and not hud.popup.visible, "나무류 칸 클릭 → 나무류 목록")

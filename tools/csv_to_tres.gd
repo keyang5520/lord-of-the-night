@@ -213,7 +213,8 @@ var _items: Dictionary = {}
 ## 재료 칸에 아이템 대신 쓸 수 있는 영지 자원 (resources.md, C-059: 철 → 강철 · 철광석)
 const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "steel", "ore", "food", "plank", "brick"]
 ## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
-const STORAGE_KEYS: Array[String] = ["wood", "stone", "ore", "steel", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish"]
+const STORAGE_KEYS: Array[String] = ["wood", "stone", "ore", "steel", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish",
+	"moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 마법 재료 (C-112)
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -462,6 +463,12 @@ func _make_building(row: Dictionary) -> void:
 	building.cost_plank = int(row.get("cost_plank", "0"))  # C-021
 	building.cost_brick = int(row.get("cost_brick", "0"))
 	building.cost_blood = int(row.cost_blood)
+	for entry in String(row.get("cost_magic", "")).split(";", false):  # 마법 재료 비용 (C-112): "mana_ore:1;soul_ash:2"
+		var parts: PackedStringArray = entry.split(":")
+		if parts.size() != 2 or not parts[1].is_valid_int() or not STORAGE_KEYS.has(parts[0]):
+			_error("건물 %s: cost_magic은 '재료:수;재료:수' 형식 ('%s')" % [row.id, entry])
+			continue
+		building.cost_magic[parts[0]] = int(parts[1])
 	building.build_seconds = int(row.build_seconds)
 	building.unlock_stage = int(row.unlock_stage)
 	if building.unlock_stage < 1 or building.unlock_stage > 3:

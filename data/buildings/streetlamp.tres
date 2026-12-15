@@ -8,6 +8,9 @@ id = "streetlamp"
 display_name = "가로등"
 cost_wood = 2
 cost_stone = 1
+cost_magic = {
+"mana_ore": 1
+}
 effect_text = "꾸미기 (효과 없음 · C-109)"
 proto = true
 category = "decor"

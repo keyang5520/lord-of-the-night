@@ -13,13 +13,13 @@ const TABS: Array[Array] = [
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
-	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "storehouse"]],
+	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
 	["village", "마을", ["well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
-	["hunt", "사냥", ["hunters_guild", "hunters_quarters", "training_yard"]],  # C-104: 사냥꾼 건물 (C-099). 사냥막은 먹거리
+	["hunt", "사냥", ["hunters_guild", "hunters_quarters", "training_yard", "stable"]],  # C-104: 사냥꾼 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
 	["defense", "방어", ["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],
-	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall"]],
+	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall", "portal"]],
 	["monument", "기념물", ["lord_statue"]],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)

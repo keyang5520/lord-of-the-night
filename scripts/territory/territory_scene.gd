@@ -831,6 +831,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			_selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
 			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
 				open_shop.call_deferred()
+			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
+				_show_portal_pick.call_deferred()
 			_side_view = ""
 			if b.is_empty() and not _castle_selected:
 				match _t.ground(cell):
@@ -1352,8 +1354,10 @@ func night_left() -> int:
 
 
 ## 성문 확인 창 (screens.md ⑱, C-068 · C-071 공용 확인 창): 낮 「아직 해가 떠 있습니다…」 / 18:00 ~ 04:00 「사냥 맵으로…」 / 04:00 ~ 06:00 「오늘 밤은 늦었습니다」
-func _show_portal() -> void:
+func _show_portal(from_portal: bool = false) -> void:
 	_hud.close_popup()
+	if not from_portal:  # 성문으로 나가면 포탈에서 고른 자리는 버림 (C-112 ④)
+		_run.portal_pick = ""
 	var evening: bool = _t.dusk_day == _t.day
 	var closed: String = ""
 	if _run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037)
@@ -1393,6 +1397,27 @@ func _show_portal() -> void:
 	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
 		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [info], "after": [link]})
 	box.yes_button.disabled = region.is_empty()
+
+
+## 포탈 건물 (C-112 ④, screens.md ⑱-2): 출전 위치 고르기 → 고르면 성문 확인 창과 같은 흐름 (그 밤만 거기서 출전)
+func _show_portal_pick() -> void:
+	_hud.close_popup()
+	var level: int = _run.portal_level()
+	var list := VBoxContainer.new()
+	list.name = "PortalPicks"
+	list.add_theme_constant_override("separation", 4)
+	for o in _run.portal_options():
+		var pick := Button.new()
+		pick.name = "Pick_" + String(o.id)
+		pick.text = String(o.name)
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.pressed.connect(func() -> void:
+			ConfirmBox.close_any()
+			_run.set_portal_pick(String(o.id))
+			_show_portal(true))
+		list.add_child(pick)
+	var note: String = "불안정한 포탈: 10%로 옆 자리에 떨어질 수 있어요. 밤 지도 [표시]로 표석을 세우면 여기에 나와요 (3개까지)." if level == 1 else "가 본 자리 어디서든 출전해요."
+	ConfirmBox.ask("%s — 어디서 출전할까요?" % ("불안정한 포탈" if level == 1 else "포탈"), [note], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "extra": [list]})
 
 
 ## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)
@@ -1843,7 +1868,7 @@ func _refresh_side() -> void:
 					if TerritoryLogic.RESOURCE_NAMES.has(key):
 						parts.append("%s %d" % [TerritoryLogic.resource_name(key), cost[key]])
 					else:
-						parts.append("%s %d (가진 것 %d)" % [_item_name(key), cost[key], _t.items.get(key, 0)])
+						parts.append("%s %d (가진 것 %d)" % [_item_name(key), cost[key], _t.available(key)])  # 재고 자원 (판자 · 마법 재료)도 (C-112)
 				var reason: String = _t.upgrade_block_reason(b.uid)
 				var up := Button.new()
 				up.name = "UpgradeButton"
@@ -1861,6 +1886,17 @@ func _refresh_side() -> void:
 			_donation_section()
 		if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 건강검진
 			_clinic_section(b)
+		if b.id == "alchemy_lab" and b.days_left == 0:  # C-112: 마석 등불
+			var lamp := Button.new()
+			lamp.name = "LanternButton"
+			lamp.text = "마석 등불 만들기 (마석 1 · 연금 기름 1)"
+			lamp.tooltip_text = "밤 가방에 넣고 지하 묘소 3층에 가면 쓰는 등불" + ("\n(%s)" % _t.lantern_block() if _t.lantern_block() != "" else "")
+			lamp.disabled = _t.lantern_block() != "" or _day_done
+			lamp.pressed.connect(func() -> void:
+				if _t.craft_lantern():
+					_log("마석 등불을 만들었다.")
+				_refresh())
+			_side.add_child(lamp)
 		if _t.is_home(b):
 			_house_section(b)
 		var tail := HBoxContainer.new()  # 「이동」 · 「철거」 (C-072)
@@ -3156,8 +3192,7 @@ func _back_button() -> void:
 
 
 func _item_name(item_id: String) -> String:
-	var path: String = "res://data/items/%s.tres" % item_id
-	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id
+	return TerritoryLogic.resource_name(item_id)  # 아이템 · 식량 · 마법 재료 (C-112)
 
 
 ## 그림(도트 초상, 32×48로 키움) + 글자 한 줄 (동료 창, R-11)

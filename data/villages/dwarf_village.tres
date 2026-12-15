@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="VillageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/village/village_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "dwarf_village"
+display_name = "드워프 마을"
+race = "dwarf"
+size = Vector2i(24, 16)
+ground_color = Color(0.27, 0.25, 0.24, 1)
+buildings = Array[Dictionary]([{
+"id": "elder_hall",
+"name": "장로 회관",
+"cell": Vector2i(10, 2),
+"size": Vector2i(5, 4),
+"favor": 0,
+"color": Color(0.55, 0.42, 0.3, 1),
+"tip": "대화 · 선물 · 의뢰"
+}, {
+"id": "tavern",
+"name": "주점",
+"cell": Vector2i(3, 9),
+"size": Vector2i(4, 3),
+"favor": 0,
+"color": Color(0.6, 0.35, 0.2, 1),
+"tip": "소문 · 드워프 사냥꾼"
+}, {
+"id": "market",
+"name": "시장",
+"cell": Vector2i(16, 9),
+"size": Vector2i(4, 3),
+"favor": 30,
+"color": Color(0.45, 0.5, 0.3, 1),
+"tip": "마석 원석 · 룬 돌 · 강철 사고팔기"
+}, {
+"id": "smith",
+"name": "대장장이",
+"cell": Vector2i(3, 3),
+"size": Vector2i(4, 3),
+"favor": 50,
+"color": Color(0.4, 0.38, 0.42, 1),
+"tip": "마석 가공 대행"
+}, {
+"id": "rune_room",
+"name": "룬 새김방",
+"cell": Vector2i(17, 2),
+"size": Vector2i(4, 3),
+"favor": 70,
+"color": Color(0.35, 0.4, 0.6, 1),
+"tip": "무기에 룬 새기기"
+}])
+people = 10
+people_color = Color(0.85, 0.65, 0.45, 1)
+entry = Vector2i(12, 15)
+occupy_battles = Array[String](["dwarf_shield|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_shield|dwarf_gunner|dwarf_gunner", "dwarf_commander|dwarf_shield|dwarf_gunner"])
+raid_battle = "dwarf_shield|dwarf_gunner|dwarf_shield"
+tribute = {
+"mana_ore": 2,
+"steel": 5
+}
+rumors = Array[String](["「북쪽 갱도 끝에 수정이 자라는 동굴이 있다더군. 마석 원석이 발에 채인대.」", "「장로님은 맥주 선물을 제일 좋아하셔. 금화도 싫어하진 않으시고.」", "「밤에 박쥐 떼가 동쪽으로 날아가는 걸 봤어. 거기 뭐가 있긴 있나 봐.」", "「룬 돌은 우리 갱도에서만 나. 인간들은 그게 그냥 돌인 줄 알지.」", "「무너진 갱도 안쪽 벽 너머에서 망치 소리가 들린대. 아무도 안 사는데.」"])
+rumor_flag = "heard:forgotten_forge"
+market = {
+"mana_ore": [10, 5],
+"rune_stone": [25, 12],
+"steel": [0, 4]
+}
+clue_rumor = "「무너진 갱도 안쪽 벽 너머에서 망치 소리가 들린대. 아무도 안 사는데.」"

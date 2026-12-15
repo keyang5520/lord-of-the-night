@@ -12,17 +12,27 @@ cost_stone = 5
 effect_text = "자원 상한 + (나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30). 칸 없음 (C-059)"
 category = "material"
 storage = {
+"alch_oil": [20, 40, 60],
+"arcane_ink": [20, 40, 60],
 "brick": [30, 60, 90],
 "fish": [30, 60, 90],
 "flour": [30, 60, 90],
 "fruit": [30, 60, 90],
 "grain": [30, 60, 90],
+"mana_ore": [20, 40, 60],
+"mana_stone": [20, 40, 60],
 "meat": [30, 60, 90],
+"moon_fang": [20, 40, 60],
+"moon_herb": [20, 40, 60],
 "ore": [20, 40, 60],
 "plank": [30, 60, 90],
+"rune_stone": [20, 40, 60],
+"shadow_silk": [20, 40, 60],
 "smoked": [30, 60, 90],
+"soul_ash": [20, 40, 60],
 "steel": [20, 40, 60],
 "stone": [60, 120, 180],
+"votive_wax": [20, 40, 60],
 "wood": [60, 120, 180]
 }
 purpose = "자원을 더 많이 담게 해 줌"

@@ -69,6 +69,7 @@ func _init() -> void:
 	_run("C-100: 건축공이 현장으로 바로 출발 (쉬다가 · 돌아가던 길 · 예비 현장)", _test_builder_react)
 	_run("C-059: 광산 → 제련소", _test_mine)
 	_run("C-077: 가공 건물은 정한 수만큼만", _test_craft_count)
+	_run("C-112 ②: 마법 재료 · 연마소 · 연금 공방 · 건물 재료", _test_magic_materials)
 	_run("C-078: 집이 완공되면 알아서 들어가 살기", _test_auto_move_in)
 	_run("C-079: 자원 바 묶음 칸 · 숨김 · 오늘 + / −", _test_resource_bar_groups)
 	_run("C-081: 예비 현장 (모자라도 놓고 들어오는 대로 묶임)", _test_blueprint)
@@ -273,7 +274,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 38, "1단계에 지을 수 있는 건물 38종 (+ C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 39, "1단계에 지을 수 있는 건물 39종 (+ C-112 마구간 + C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -2384,6 +2385,45 @@ func _test_mine() -> void:
 	_check(t.steel >= 1, "8시간: 광산 철광석 → 제련소 강철 %d (철광석 %d)" % [t.steel, t.ore])
 
 
+## C-112 ②: 마법 재료 8 + 가공 2 = 상한 있는 재고 자원 · 「마법」 묶음 · 연마소 · 연금 공방 · 건물 재료 · 상점
+func _test_magic_materials() -> void:
+	var t := _flat()
+	_real_cellar(t)
+	t.rules.critical_per_efficiency = 0.0
+	_check(t.logistics.capacity("mana_ore") == 10 and TerritoryLogic.resource_name("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 10 (영주 집) · 「마법」 묶음 · 이름")
+	_put_building(t, "storehouse", Vector2i(8, 0))
+	_check(t.logistics.capacity("moon_herb") == 30, "창고 1레벨: 마법 재료 상한 +20 (%d)" % t.logistics.capacity("moon_herb"))
+	t.gain("mana_ore", 6)
+	_check(t.logistics.stock("mana_ore") == 6 and t.items.get("mana_ore", 0) == 0 and t.logistics.group_rows("magic") == ["mana_ore"], "밤에 얻은 마석 원석은 창고로 (펼침 목록에 그 줄만)")
+	var grinder := _put_building(t, "mana_grinder", Vector2i(0, 0))
+	var lab := _put_building(t, "alchemy_lab", Vector2i(4, 0))
+	_check(t.logistics.produce_res(grinder) == "mana_stone" and t.logistics.produce_res(lab) == "arcane_ink" and t.logistics.is_craft(grinder), "연마소 = 마석 · 연금 공방 = 마법 잉크 (주문 수만큼)")
+	t.logistics.set_total("mana_ore", 6)
+	t.logistics.set_craft_goal(grinder, 1)
+	_check(t.logistics.has_input(grinder) and t.logistics.stop_reason(grinder) == "", "원석이 있으면 연마소가 일함")
+	t.logistics.use_input(grinder)
+	t.logistics._produce_one(grinder, "day")
+	_check(t.logistics.stock("mana_stone") == 1 and t.logistics.stock("mana_ore") == 4, "마석 원석 2 → 마석 1")
+	t.gain("moon_herb", 1)
+	t.gain("soul_ash", 1)
+	t.logistics.set_craft_goal(lab, 1)
+	t.logistics.use_input(lab)
+	t.logistics._produce_one(lab, "day")
+	_check(t.logistics.stock("arcane_ink") == 1 and t.logistics.stock("moon_herb") == 0 and t.logistics.stock("soul_ash") == 0, "월광초 1 + 영혼 재 1 → 마법 잉크 1")
+	var lamp: Dictionary = TerritoryLogic.building_data("streetlamp").cost()
+	_check(int(lamp.get("mana_ore", 0)) == 1 and int(TerritoryLogic.building_data("mana_plant").cost().get("mana_stone", 0)) == 3 and int(TerritoryLogic.building_data("mana_grinder").cost().get("mana_ore", 0)) == 4, "건물 재료: 가로등 마석 원석 1 · 마력 발전소 마석 3 · 연마소 마석 원석 4")
+	t.logistics.set_total("mana_ore", 0)
+	_check(not t.can_pay(lamp), "마석 원석이 없으면 가로등을 못 지음")
+	t.gain("mana_ore", 1)
+	_check(t.can_pay(lamp), "마석 원석 1이 있으면 지음")
+	_check(t.rules.shop_stock.any(func(s: Dictionary) -> bool: return s.id == "moon_herb") and t.rules.shop_stock.any(func(s: Dictionary) -> bool: return s.id == "alch_oil") and t.rules.shop_festival_bundles.any(func(s: Dictionary) -> bool: return s.key == "mana_ore"), "상점: 월광초 · 연금 기름 늘 · 장날 마석 원석 묶음")
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var before: int = run.territory.logistics.stock("soul_ash")
+	run._deposit("soul_ash", 3)
+	_check(run.territory.logistics.stock("soul_ash") == before + 3 and run.territory.items.get("soul_ash", 0) == 0, "밤 전리품 영혼 재 → 영지 창고 (아이템 칸이 아니라)")
+
+
 ## C-078: 집이 완공되면 노숙하던 사람이 바로 들어감 (♥? → 남녀 쌍 → 피로 순) · 자동 이사 없음 · 내보낸 날만 제외 · 걸어가기 · 퇴근 걷기
 func _test_auto_move_in() -> void:
 	var t := _flat()
@@ -4101,7 +4141,7 @@ func _test_edible() -> void:
 func _test_resource_bar_groups() -> void:
 	var t := _flat()
 	var lg: Logistics = t.logistics
-	_check(Logistics.BAR_GROUPS == ["blood", "gold", "wood", "stone", "metal", "food"], "묶음 칸 6개 순서")
+	_check(Logistics.BAR_GROUPS == ["blood", "gold", "wood", "stone", "metal", "food", "magic"], "묶음 칸 7개 순서 (C-112 마법)")
 	_check(lg.group_of("plank") == "wood" and lg.group_of("brick") == "stone" and lg.group_of("ore") == "metal" and lg.group_of("grain") == "food" and lg.group_of("fruit") == "food", "판자 → 나무류 · 벽돌 → 돌류 · 철광석 → 금속류 · 곡식 · 과일 → 식량")
 	lg.stock_of.clear()
 	lg.seen.clear()
@@ -4377,7 +4417,7 @@ func _test_dark_merchant() -> void:
 	t.rng.seed = 7
 	dm.fill(9, t.rng)
 	var kinds: Array = dm.buy_entries().map(func(e: Dictionary) -> String: return String(e.kind))
-	_check(kinds.count("slave") >= 1 and kinds.count("person") == 1 and kinds.count("gear") == 2 and kinds.count("item") == 2, "칸: 노예 1~2 · 사람 1 · 장비 2 · 밤 재료 · 수상한 소모품 (%s)" % [kinds])
+	_check(kinds.count("slave") >= 1 and kinds.count("person") == 1 and kinds.count("gear") == 2 and kinds.count("item") + kinds.count("bundle") == 2, "칸: 노예 1~2 · 사람 1 · 장비 2 · 밤 재료 (마법 재료 묶음일 수도, C-112) · 수상한 소모품 (%s)" % [kinds])
 	var first: Array = dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e))
 	dm.fill(12, t.rng)
 	_check(dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e)) != first, "올 때마다 칸을 새로 채움")

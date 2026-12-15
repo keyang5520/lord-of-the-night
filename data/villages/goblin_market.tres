@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="VillageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/village/village_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "goblin_market"
+display_name = "고블린 땅굴 시장"
+race = "goblin"
+size = Vector2i(16, 12)
+ground_color = Color(0.22, 0.19, 0.15, 1)
+buildings = Array[Dictionary]([{
+"id": "junk_stall",
+"name": "잡동사니 노점",
+"cell": Vector2i(1, 1),
+"size": Vector2i(4, 3),
+"favor": 0,
+"color": Color(0.5, 0.45, 0.2, 1),
+"tip": "올 때마다 바뀌는 물건"
+}, {
+"id": "boss_den",
+"name": "두목 굴",
+"cell": Vector2i(6, 1),
+"size": Vector2i(4, 3),
+"favor": 0,
+"color": Color(0.45, 0.3, 0.25, 1),
+"tip": "대화 · 선물 · 의뢰"
+}, {
+"id": "fence",
+"name": "장물아비",
+"cell": Vector2i(11, 1),
+"size": Vector2i(4, 3),
+"favor": 30,
+"color": Color(0.35, 0.35, 0.3, 1),
+"tip": "마법 재료를 비싸게 사 줌"
+}, {
+"id": "gamble_den",
+"name": "도박굴",
+"cell": Vector2i(1, 6),
+"size": Vector2i(4, 3),
+"favor": 30,
+"color": Color(0.55, 0.2, 0.25, 1),
+"tip": "금화 걸기"
+}, {
+"id": "map_seller",
+"name": "지도 장수",
+"cell": Vector2i(11, 6),
+"size": Vector2i(4, 3),
+"favor": 50,
+"color": Color(0.3, 0.45, 0.4, 1),
+"tip": "수상한 지도"
+}])
+people = 12
+people_color = Color(0.45, 0.65, 0.3, 1)
+entry = Vector2i(8, 11)
+occupy_battles = Array[String](["bandit|bandit_archer|bandit", "bandit_raider|powder_bandit|bandit_archer", "gold_tooth_varg|bandit_raider|powder_bandit"])
+raid_battle = "bandit|bandit_archer|bandit"
+tribute = {
+"gold": 30,
+"alch_oil": 2
+}
+rumors = Array[String](["「땅굴 밑에 땅굴이 있고, 그 밑에 또 있지. 지도 장수 말고는 아무도 몰라.」", "「상단 놈들 짐이 요즘 무거워. 무거운 건 털라고 있는 거야.」"])
+gifts = {
+"gold": 30
+}
+quest = {
+"site": "trade_road",
+"kind": "caravan",
+"group": "road_patrol|crossbowman|road_patrol",
+"title": "고블린 의뢰 · 상단 행렬 털기"
+}
+raid_loot = {
+"gold": 60,
+"alch_oil": 2
+}

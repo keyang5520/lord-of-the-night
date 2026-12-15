@@ -44,6 +44,7 @@ var _sun_applied: int = 0
 ## M = 전체 지도 (드러난 자리만 한눈에, 확대 없이)
 var _full_map: bool = false
 var _camp_button: Button
+var _waystone_button: Button
 var _map_view: MapView
 
 var _clock: Label
@@ -76,6 +77,7 @@ func _ready() -> void:
 	_sun_applied = _night.sun_hits
 	_night.message.connect(_add_log)
 	_night.cart_opened.connect(_open_cart)  # 어둠의 상인 (C-099)
+	_night.village_opened.connect(_open_village)  # 종족 마을 (C-112 ⑤)
 	_night.battle_requested.connect(_on_battle_requested)
 	_night.recruited.connect(func(unit_id: String) -> void:
 		_run.recruit(unit_id)
@@ -85,6 +87,8 @@ func _ready() -> void:
 	_build_ui()
 	if fresh:
 		_add_log("%d일 밤 · %s%s. 시계는 움직이거나 행동할 때만 흐릅니다." % [_night.day, _night.map.display_name, {"full": " · 보름", "new": " · 그믐"}.get(_night.moon, "")])
+		if _night.start_note != "":  # 불안정한 포탈 빗나감 (C-112 ④)
+			_add_log(_night.start_note)
 		if _run.night_index == 0:
 			_add_log("세바스: 빛나는 곳을 누르시면 그리로 갑니다. 해 뜨기(06:00) 전에 성으로 돌아오십시오. 위의 「성까지」를 보시면 됩니다.")
 		if not _night.recruit_points.is_empty():
@@ -229,7 +233,7 @@ func _select(at: String) -> void:
 	var go := Button.new()
 	go.name = "MoveHere"
 	go.focus_mode = Control.FOCUS_NONE
-	var m: int = _night.step_minutes(at)
+	var m: int = _night.step_minutes(at) if _night.step_minutes(at) >= 0 else _night.two_step_minutes(at)  # 마차 두 칸 (C-112 ③)
 	if _night.can_move(at):
 		go.text = "여기로 이동 (%s → %s 도착)" % [NightMapLogic.duration_text(m), _night.clock_text(_night.minutes + m)]
 		go.pressed.connect(_fly.bind(at))
@@ -258,7 +262,8 @@ func _fly(at: String, plan: String = "") -> void:
 		return
 	_selected = ""
 	_clear_pin_box()
-	_fly_points = PackedVector2Array([_site_pos(_night.site), _site_pos(at)])
+	var mid: String = _night.two_step_mid(at) if _night.step_minutes(at) < 0 else ""  # 마차: 가운데 칸을 지나 (C-112 ③)
+	_fly_points = PackedVector2Array([_site_pos(_night.site), _site_pos(at)]) if mid == "" else PackedVector2Array([_site_pos(_night.site), _site_pos(mid), _site_pos(at)])
 	_fly_t = 0.0
 	_fly_to = at
 	_fly_plan = plan
@@ -335,6 +340,25 @@ func _open_cart() -> void:
 		layer.queue_free()
 		_refresh())
 	layer.add_child(_cart_screen)
+
+
+## 종족 마을 (C-112 ⑤): 마을 지도를 덮어 띄움. 나가면 밤 지도 그 자리로 (중단 저장)
+var _village_screen: VillageScreen
+
+
+func _open_village(site_id: String) -> void:
+	var data: VillageData = _night.village_data(site_id)
+	if data == null or is_instance_valid(_village_screen):
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_village_screen = VillageScreen.new()
+	_village_screen.setup(_night, data)
+	_village_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_after_action())
+	layer.add_child(_village_screen)
 
 func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
@@ -496,7 +520,10 @@ func _draw_map(c: Control) -> void:
 		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
 		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(MAP_RECT.size.x - 120, 22), bell, HORIZONTAL_ALIGNMENT_RIGHT, 110, 14, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
-	var near: Array[String] = _night.movable_neighbors() if _fly_to == "" and not _night.returned else ([] as Array[String])
+	var near: Array[String] = []
+	if _fly_to == "" and not _night.returned:
+		near = _night.movable_neighbors()
+		near.append_array(_night.wagon_targets())  # 마차 두 칸도 밝게 (C-112 ③)
 	for road in _night.map.roads:
 		if not (_shown(road.a) and _shown(road.b)):
 			continue
@@ -634,6 +661,10 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		if s.has("depth"):  # 지하 층 수
 			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-SITE_RADIUS - 16, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.95, 0.8, 0.9 * maxf(fade, 0.6)))
 	c.draw_arc(pos, SITE_RADIUS, 0, TAU, 24, ring, 2.0 if near.has(id) else 1.5)
+	if _night.waystones.has(id):  # 표석 (C-112 ④)
+		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-SITE_RADIUS - 4, -SITE_RADIUS + 6), "◆", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.6, 0.85, 1.0))
+	if id == _night.home_site and role == "" :  # 포탈 출전 자리
+		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-14, -SITE_RADIUS - 2), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.5))
 	c.draw_string(ThemeDB.fallback_font, pos + Vector2(-40, SITE_RADIUS + 12), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 80, 10, Color(1, 1, 1, 0.8 * fade))
 	var roads_here: bool = not _night._roads_between(_night.site, id).is_empty()
 	if id != _night.site and roads_here and not _night.returned and _night.step_minutes(id) >= 0 and not _night.reachable(id):
@@ -737,6 +768,7 @@ func _build_ui() -> void:
 		_night.camp()
 		_after_action())
 	_camp_button.text = "오스릭 야영 (+1시간)"
+	_waystone_button = _button(bar, "Waystone", _mark_waystone)  # 표석 [표시] (C-112 ④)
 	_fake_button = _button(bar, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
 		if _night.fake_hunt():
 			_add_log("시체를 꾸몄다. 내일 마을에 「뱀파이어를 잡았다」는 소문이 돌 것이다.")
@@ -800,7 +832,7 @@ func _refresh() -> void:
 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if _night.is_warning() else Color.WHITE)
 	var home: int = _night.home_minutes()
 	var late: bool = _night.home_late()
-	_home.text = "%s까지 %s → %s 도착%s" % ["성" if _night.home_site == _night._castle() else "출전 초소", NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
+	_home.text = "%s까지 %s → %s 도착%s" % ["성" if _night.home_site == _night._castle() else ("출전 초소" if String(_night.map.site(_night.home_site).get("role", "")) == "outpost" else "출전 위치"), NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
 	_home.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3) if late else Color(0.8, 0.9, 1.0))
 	_info.text = "%d일 밤 · %s%s · 영지 피 %d" % [_night.day, _night.map.display_name, {"full": " · 보름", "new": " · 그믐"}.get(_night.moon, ""), _night.blood_left()]
 	var parts: PackedStringArray = []
@@ -825,6 +857,10 @@ func _refresh() -> void:
 	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
 	_camp_button.visible = _night.in_party(NightMapLogic.OSRIC)
 	_camp_button.disabled = not _night.can_camp()
+	_waystone_button.visible = _night.portal_level > 0
+	_waystone_button.text = "표시 마석%d (%d/%d)" % [_night.rules.waystone_mana, _night.waystones.size(), _night.rules.waystone_max]
+	_waystone_button.disabled = _night.waystone_block() != ""
+	_waystone_button.tooltip_text = "지금 자리에 표석: 다음 밤 포탈로 여기서 출전 (%d분, 넘으면 가장 오래된 표석이 사라짐)%s" % [_night.rules.waystone_minutes, "\n" + _night.waystone_block() if _night.waystone_block() != "" else ""]
 	_home_button.text = "귀환 (%s)" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	var now: int = (_night.start_clock + _night.minutes) % (24 * 60)
@@ -836,3 +872,17 @@ func _refresh() -> void:
 func _add_log(text: String) -> void:
 	if _log != null and text != "":
 		_log.append_text(text + "\n")
+
+
+## 표석 [표시] (C-112 ④): 넷째면 「가장 오래된 표석을 지울까요?」
+func _mark_waystone() -> void:
+	if _night.waystone_block() != "":
+		_night.mark_waystone()
+		return
+	var go := func() -> void:
+		_night.mark_waystone()
+		_after_action()
+	if _night.waystones.size() >= _night.rules.waystone_max:
+		ConfirmBox.ask("가장 오래된 표석 (%s)을 지울까요?" % String(_night.map.site(_night.waystones[0]).name), ["표석은 %d개까지예요." % _night.rules.waystone_max], go, Callable())
+		return
+	go.call()

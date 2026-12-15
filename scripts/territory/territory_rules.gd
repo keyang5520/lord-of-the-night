@@ -31,11 +31,13 @@ extends Resource
 @export_group("자원 · 생산 (logistics.md, C-059 운반 없는 생산)")
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
-	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30}
+	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30,
+	"moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10}  # 마법 재료 10 (C-112, 임시)
 ## 자원 바 묶음 칸 (C-079): 묶음 id → 그 안의 재고 자원 (펼침 목록 줄 순서). 피 · 금화는 칸 하나씩 (펼치지 않음).
 ## 식량 칸 숫자는 음식 인분 + 과일 (C-067), 목록은 먹을 것 (요리 · 빵 · 과일) + 재료. 새 자원은 여기 한 곳에 넣음 (없으면 「그 밖」)
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
-	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"]}
+	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"],
+	"magic": ["moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
 ## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 왼쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
 @export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": -2, "y": 1}]
 ## 걷기 1칸 = 1분
@@ -46,15 +48,18 @@ extends Resource
 @export var clear_yield: Dictionary = {"F": {"wood": 2}, "R": {"stone": 2}}
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에
 @export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
-	"farm": 40, "mill": 30, "bakery": 40, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20}
+	"farm": 40, "mill": 30, "bakery": 40, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20,
+	"mana_grinder": 60, "alchemy_lab": 60}  # 마석 연마소 · 연금 공방 (C-112, 임시)
 @export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "sawmill": "plank", "brick_kiln": "brick", "mine": "ore", "smelter": "steel",
-	"farm": "grain", "mill": "flour", "bakery": "bread", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit"}
+	"farm": "grain", "mill": "flour", "bakery": "bread", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit",
+	"mana_grinder": "mana_stone", "alchemy_lab": "arcane_ink"}
 ## 작업 1번에 나오는 양 (없으면 1). 채집꾼 오두막 과일 3 (C-052 · C-059: 반경 · 덤불 없이 건물 안에서)
 @export var produce_amount: Dictionary = {"forager_hut": 3}
 ## 가공: 작업 1번에 드는 원료 (주문 수만큼, 원료는 자원에서 바로, 없으면 쉼)
-@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "bakery": {"flour": 1}, "smokehouse": {"meat": 1}}
+@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "bakery": {"flour": 1}, "smokehouse": {"meat": 1},
+	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
-@export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "bakery", "smokehouse"]
+@export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "bakery", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
 @export var craft_max: int = 99
 @export var craft_step_big: int = 5
@@ -268,12 +273,14 @@ extends Resource
 ## 상점 문 닫는 때 (06:00부터 분, 960 = 22:00)
 @export var shop_close_minute: int = 960
 ## 기본 칸 (아침마다 다시 채움): kind item · bundle, amount 한 번에, count 하루 수, price 금화. 정화약 · 숫돌은 전투 효과가 없어 뺌 (C-004)
-@export var shop_stock: Array[Dictionary] = [{"kind": "item", "id": "potion_small", "amount": 1, "count": 3, "price": 15}, {"kind": "bundle", "id": "wood", "amount": 20, "count": 2, "price": 30}, {"kind": "bundle", "id": "stone", "amount": 20, "count": 2, "price": 40}]
+@export var shop_stock: Array[Dictionary] = [{"kind": "item", "id": "potion_small", "amount": 1, "count": 3, "price": 15}, {"kind": "bundle", "id": "wood", "amount": 20, "count": 2, "price": 30}, {"kind": "bundle", "id": "stone", "amount": 20, "count": 2, "price": 40},
+	{"kind": "bundle", "id": "moon_herb", "amount": 3, "count": 1, "price": 30}, {"kind": "bundle", "id": "alch_oil", "amount": 3, "count": 1, "price": 30}]  # 마법 재료 늘 (C-112, 임시)
 ## 장날 칸 묶음 (장비 2 · 밤 재료 2개와 함께)
-@export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}]
+@export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}, {"key": "mana_ore", "amount": 5, "price": 40, "count": 1}]  # 마석 원석 묶음 (C-112)
 ## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)
 @export var shop_sell_bundle: int = 10
-@export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 12, "brick": 12, "ore": 10, "steel": 25, "grain": 4, "fish": 4, "fruit": 4}
+@export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 12, "brick": 12, "ore": 10, "steel": 25, "grain": 4, "fish": 4, "fruit": 4,
+	"moon_herb": 50, "shadow_silk": 60, "moon_fang": 60, "soul_ash": 60, "votive_wax": 60, "mana_ore": 60, "rune_stone": 60, "alch_oil": 50, "mana_stone": 120, "arcane_ink": 120}  # 마법 재료 10개 = 정가 50% (C-112, 임시)
 @export var market_days: PackedInt32Array = [4, 11, 18, 25]  # C-058
 ## 밤 재료 1종 2개 (40~60)
 @export var market_night_items: PackedStringArray = ["silver_shard", "powder"]
@@ -428,6 +435,8 @@ extends Resource
 @export var dark_person_blood: Array[int] = [10, 20]
 ## 장비 · 밤 재료 값 배율 · 수상한 소모품 · 사람 · 노예를 사면 의심
 @export var dark_markup: float = 1.3
+## 밤 재료 칸이 마법 재료면 한 묶음 수 (정가 = 팔기 값 ×2, C-112 임시)
+@export var dark_magic_amount: int = 3
 @export var dark_consumables: Array[Dictionary] = [{"id": "stimulant", "price": 30}, {"id": "poison_flask", "price": 35}, {"id": "revive_incense", "price": 60}, {"id": "bat_whistle", "price": 40}]
 @export var dark_people_suspicion: int = 3
 ## 명인 계약서 (C-099 6장): 15일부터 10% · 금화 · 피
@@ -440,6 +449,7 @@ extends Resource
 	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],
 	"hunters_quarters": [{"plank": 10, "stone": 15}, {"plank": 20, "brick": 15}],
 	"training_yard": [{"plank": 20, "brick": 10, "gold": 60}],
+	"portal": [{"mana_stone": 10, "rune_stone": 5, "arcane_ink": 5, "moon_fang": 2}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
@@ -847,7 +857,7 @@ extends Resource
 ## C-031 ⑦ 다음 일까지 넘기기 배속
 @export var skip_speed: float = 10.0
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
-@export var open_day: Dictionary = {"flowerbed": 2}
+@export var open_day: Dictionary = {"flowerbed": 2, "stable": 5}  # 마구간 = 감찰 뒤 5일 (C-112, 임시)
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

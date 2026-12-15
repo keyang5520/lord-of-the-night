@@ -68,8 +68,13 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 		var data: EquipmentData = gear.pop_at(rng.randi_range(0, gear.size() - 1))
 		var grade: int = data.grade if data.slot == EquipmentData.Slot.ACCESSORY else mini(data.grade + rng.randi_range(1, 2), BattleTypes.Grade.RARE)
 		stock.append(_entry("gear", data.id, 1, roundi(rng.randi_range(r.market_gear_price.x, r.market_gear_price.y) * r.dark_markup), 1, false, grade))
-	var night_item: String = r.market_night_items[rng.randi_range(0, r.market_night_items.size() - 1)]  # 밤 재료 1
-	stock.append(_entry("item", night_item, 1, roundi(50 * r.dark_markup), 1, false))
+	var magic: Array = r.resource_groups.get("magic", [])  # 밤 재료 1: 밤 재료 아이템 · 마법 재료 · 가공품 중 하나 (C-112)
+	var pick: int = rng.randi_range(0, r.market_night_items.size() + magic.size() - 1)
+	if pick < r.market_night_items.size():
+		stock.append(_entry("item", r.market_night_items[pick], 1, roundi(50 * r.dark_markup), 1, false))
+	else:
+		var res: String = String(magic[pick - r.market_night_items.size()])
+		stock.append(_entry("bundle", res, r.dark_magic_amount, roundi(r.shop_sell_prices.get(res, 60) * 2 * r.dark_magic_amount / float(r.shop_sell_bundle) * r.dark_markup), 1, false))
 	var odd: Dictionary = r.dark_consumables[rng.randi_range(0, r.dark_consumables.size() - 1)]  # 수상한 소모품 1
 	stock.append(_entry("item", String(odd.id), 1, int(odd.price), 1, false))
 	if day >= r.dark_contract_day and rng.randf() < r.dark_contract_chance:  # 명인 계약서 (C-099 6장): 아직 없는 ★5 하나

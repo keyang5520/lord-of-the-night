@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_n3xbc"]
+
+[resource]
+script = ExtResource("1_n3xbc")
+id = "stable"
+display_name = "마구간"
+size = Vector2i(3, 2)
+cost_gold = 40
+cost_wood = 20
+cost_plank = 8
+effect_text = "밤 지도 마차: 이웃의 이웃 (두 칸)으로 한 번에 · 가운데 칸은 그냥 지나감 (C-112)"
+category = "hunt"
+purpose = "밤 지도에서 마차로 두 칸씩 이동"
+tooltip = PackedStringArray("밤 지도에서 두 칸 이동 (마차)", "가운데 칸의 핀 · 작은 일은 안 일어남", "시간 = 두 길을 더한 것")
+max_count = 1
+night_bonuses = PackedStringArray()

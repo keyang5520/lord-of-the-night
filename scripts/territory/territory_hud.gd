@@ -2,9 +2,10 @@ class_name TerritoryHud
 extends RefCounted
 ## 자원 바 묶음 칸 (C-079): 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량 (Logistics.BAR_GROUPS, 묶음 안 자원은 rules.resource_groups).
 ## 묶음 칸 아이콘 (도트 아이콘 id)
-const GROUP_ICONS: Dictionary = {"blood": "blood", "gold": "gold", "wood": "wood", "stone": "stone", "metal": "iron", "food": "food", "other": "material"}
+const GROUP_ICONS: Dictionary = {"blood": "blood", "gold": "gold", "wood": "wood", "stone": "stone", "metal": "iron", "food": "food", "magic": "material", "other": "material"}  # 마법 묶음 (C-112): 그림은 그래픽 단계에서
 ## 펼침 목록 줄 아이콘: 자기 그림이 없는 자원은 가까운 그림 (그래픽 단계에서 바꿈)
-const ROW_ICONS: Dictionary = {"ore": "iron", "steel": "iron", "fruit": "food", "grain": "food", "flour": "food", "fish": "food", "meat": "food", "smoked": "food"}
+const ROW_ICONS: Dictionary = {"ore": "iron", "steel": "iron", "fruit": "food", "grain": "food", "flour": "food", "fish": "food", "meat": "food", "smoked": "food",
+	"moon_herb": "material", "shadow_silk": "material", "moon_fang": "material", "soul_ash": "material", "votive_wax": "material", "mana_ore": "material", "rune_stone": "material", "alch_oil": "material", "mana_stone": "material", "arcane_ink": "material"}
 ## 식량 묶음 안의 재료 (요리사가 씀, 식량 숫자에 안 들어감)
 const FOOD_INGREDIENTS: Array[String] = ["grain", "flour", "fish", "meat", "smoked"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.

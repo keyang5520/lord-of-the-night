@@ -45,6 +45,9 @@ const BONUS_TEXT: Dictionary = {
 const DIRECTIVES: Dictionary = {"mercy": "자비롭게", "strict": "엄격하게", "practical": "실리 우선", "defense": "방어 우선"}
 const TODO_PATH: String = "res://data/territory/todos.tres"
 ## 영지 자원 6종 (resources.md 1장, 2026-12-04): 변수 이름 → 화면 이름
+## 마법 재료 8 + 가공 2 (C-112 ②, 상한 있는 재고 자원 · 자원 바 「마법」 묶음)
+const MAGIC_NAMES: Dictionary = {"moon_herb": "월광초", "shadow_silk": "그림자 비단", "moon_fang": "달의 송곳니", "soul_ash": "영혼 재",
+	"votive_wax": "봉헌 촛농", "mana_ore": "마석 원석", "rune_stone": "룬 돌", "alch_oil": "연금 기름", "mana_stone": "마석", "arcane_ink": "마법 잉크"}
 const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "steel": "강철", "tool": "도구", "ore": "철광석", "food": "음식", "plank": "판자", "brick": "벽돌"}
 
 ## 성이 처음부터 품는 영지민 수 (주거지가 없을 때도 시작 영지민이 살 곳, 임시값). 주거지 1채 10명
@@ -591,7 +594,7 @@ func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
 	var options: Array[String] = []
 	for file_name in DirAccess.get_files_at("res://data/buildings/"):
 		var id: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
-		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id) and id != "shop":  # 상점은 상인 방문으로만 (C-086)
+		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id) and id not in ["shop", "portal"]:  # 상점은 상인 방문으로만 (C-086) · 포탈은 2단계 승급 때 (C-112)
 			var data: BuildingData = building_data(id)
 			if data != null and data.blueprint:
 				options.append(id)
@@ -993,6 +996,8 @@ static func resource_name(key: String) -> String:
 	const INGREDIENT_NAMES: Dictionary = {"grain": "곡식", "fish": "생선", "meat": "고기", "fruit": "과일", "flour": "밀가루", "smoked": "훈제 고기", "bread": "빵"}
 	if INGREDIENT_NAMES.has(key):
 		return INGREDIENT_NAMES[key]
+	if MAGIC_NAMES.has(key):
+		return MAGIC_NAMES[key]
 	var path: String = "res://data/items/%s.tres" % key
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else key
 
@@ -1441,6 +1446,29 @@ func material_open(tier: int) -> bool:
 		3:
 			return masterwork_of("smelter") >= 1.0 or count_built("blast_furnace") > 0
 	return false
+
+
+## 마석 등불 (C-112 ⑦, items.md): 연금 공방에서 마석 1 + 연금 기름 1 → 아이템 (밤 가방으로). 못 만드는 이유 ("" = 됨)
+const LANTERN_COST: Dictionary = {"mana_stone": 1, "alch_oil": 1}
+
+
+func lantern_block() -> String:
+	if count_built("alchemy_lab") <= 0:
+		return "연금 공방이 있어야"
+	for key: String in LANTERN_COST:
+		if available(key) < int(LANTERN_COST[key]):
+			return "%s %d 필요" % [resource_name(key), int(LANTERN_COST[key])]
+	return ""
+
+
+func craft_lantern() -> bool:
+	if lantern_block() != "":
+		return false
+	for key: String in LANTERN_COST:
+		logistics.remove(key, int(LANTERN_COST[key]))
+	items["mana_lantern"] = int(items.get("mana_lantern", 0)) + 1
+	events.append("연금 공방: 마석 등불 하나가 푸르게 켜졌습니다.")
+	return true
 
 
 func craft_recipes() -> Array[EquipmentData]:
@@ -2647,6 +2675,9 @@ func stage_up() -> String:
 	stage += 1
 	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [stage, blood_cap(), lord_meal()]
 	events.append(line)
+	if stage == 2 and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
+		blueprints.append("portal")
+		events.append("세바스: 서재 구석에서 낡은 설계도를 찾았습니다. 「불안정한 포탈」 — 돌문 하나로 밤의 땅 어디로든. 이론상으로는요.")
 	return line
 
 
