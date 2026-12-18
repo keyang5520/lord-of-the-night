@@ -560,6 +560,11 @@ extends Resource
 @export var audit_note_gold: int = 20
 @export var audit_trap_day: int = 6
 @export var audit_trap_suspicion: int = 10
+## 영지를 키울 이유 (C-138, 임시): 6일 우물 옆 기침 (기분 ±3 · 치료소가 이미 있으면 +2, n일)
+@export var reason_cough_day: int = 6
+@export var reason_cough_mood: int = 3
+@export var reason_cough_had_mood: int = 2
+@export var reason_cough_days: int = 3
 @export var audit_sneak_caught: float = 0.3
 @export var audit_sneak_suspicion: int = 20
 ## 등급 (8일 06:00): S 90↑ · A 70↑ · B 50↑ · C 그 아래, 금화

@@ -24,6 +24,7 @@ func _init() -> void:
 	_run("C-134 남작군 ⚑: 나타남 · 다가옴 · 밀어내기 · 포위 · 반격 · 멈춤", _test_baron_march)
 	_run("C-135 영향력 → 서 · 남 · 북 분노 바닥", _test_influence_floor)
 	_run("C-137 6일 밤 남작의 덫 「수상한 상자」", _test_trap_box)
+	_run("C-138 큰길 열기 · 방어 권유 (새벽)", _test_road_open)
 	_run("핵심부 결전 (C-119): 확인 · 연속 전투 3 · 준비 효과 · 승리 = 1막 끝 · 패배 → 반격 → 게임 오버", _test_finale)
 	_run("밤의 전리품 맞추기 (C-129): 금색 보장 · 7승 / 1~3승 · 문지기 두 번 · 6번째 칸", _test_spoils_fit)
 	_run("사냥 연쇄 (C-118): 이동 0분 · 최대 3 · 끊김", _test_chain)
@@ -2034,3 +2035,19 @@ func _test_trap_box() -> void:
 	var other: RunState = _baron_run()
 	other.night_index = 3
 	_check(not other.make_night_map().trap_night, "다른 밤엔 없음")
+
+
+func _test_road_open() -> void:
+	var run: RunState = _baron_run()
+	run.night_index = 9
+	run.baron_flag = {"k": 6, "base": 8, "day": 8}
+	run.territory.reasons.blockade = "on"
+	var night: NightMapLogic = run.make_night_map()
+	night.checkpoint_slain = true
+	run.end_night_map(night)
+	_check(run.territory.reasons.baron_seen and run.territory.reasons.blockade == "open" and run.territory.reasons.temp_market_day == night.day + 1, "검문소 대장을 쓰러뜨림 → 다음 날 임시 장날")
+	var near: RunState = _baron_run()
+	near.night_index = 9
+	near.baron_flag = {"k": 4, "base": 8, "day": 8}
+	near.end_night_map(near.make_night_map())
+	_check(int(near.baron_flag.k) > 3 or near.territory.reasons.defense_advice == "due", "⚑ 3칸 이하 새벽 → 방어 권유 (k=%d)" % int(near.baron_flag.k))

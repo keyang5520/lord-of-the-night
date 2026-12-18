@@ -73,7 +73,12 @@ func is_open() -> bool:
 
 ## 오늘이 장날인가 (상점이 있을 때만 장날이 있음)
 func festival_today() -> bool:
-	return built() and _rules().market_days.has(_terr().day)
+	var t: TerritoryLogic = _terr()
+	if not built():
+		return false
+	if t.reasons.temp_market_day == t.day:  # 임시 장날 (C-138)
+		return true
+	return _rules().market_days.has(t.day) and not t.reasons.market_blocked(t.day)  # ⚑ 뒤 첫 장날은 큰길 봉쇄 (C-138)
 
 
 ## 아침마다 다시 채움 (남은 수는 다음 날로 안 쌓임). 장날이면 금색 칸을 앞에

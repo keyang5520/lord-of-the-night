@@ -123,6 +123,8 @@ var food: int:
 var kitchen: Kitchen
 ## 7일 제국 감찰 (C-030): 장부 · 길 · 밤 · 등급 · 취향
 var audit: AuditLogic
+## 영지를 키울 이유 사건 (C-138): 우물 옆 기침 · 큰길 봉쇄 · 유품 · 방어 권유
+var reasons: ReasonEvents
 ## 빈 시간 채우기 (C-031): 광장 축제 (C-068) · ♥? · 바람 · 눈빛 · 일기 · 서재
 var life: VillageLife
 var blood: int = 0
@@ -279,6 +281,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	logistics = Logistics.new(self)
 	kitchen = Kitchen.new(self)
 	audit = AuditLogic.new(self)
+	reasons = ReasonEvents.new(self)
 	life = VillageLife.new(self)
 	life.unlock_pages("start")
 	life.unread = false
@@ -2114,7 +2117,7 @@ func resident_warnings() -> Dictionary:
 func upcoming_events() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for d in (rules.market_days if shop.built() else PackedInt32Array()):  # 장날은 상점이 있을 때만 (C-086)
-		if d >= day:
+		if d >= day and not reasons.market_blocked(d):  # 큰길 봉쇄 (C-138)
 			list.append({"text": "장날", "days": d - day})
 			break
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.days < b.days)
@@ -2302,6 +2305,10 @@ func start_day() -> Array[String]:
 		var graded: Array[String] = audit.finish()
 		lines.append_array(graded)
 		_day_report.append_array(graded)
+	var reasons_lines: Array[String] = []  # 기침 · 큰길 봉쇄 (C-138)
+	reasons.start_day(day, reasons_lines)
+	lines.append_array(reasons_lines)
+	_day_report.append_array(reasons_lines)
 	var spoiled: Array[String] = kitchen.spoil_check()  # 식재창고 밖의 생선 · 고기 · 과일 (C-024)
 	lines.append_array(spoiled)
 	_day_report.append_array(spoiled)
@@ -2383,7 +2390,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -2519,6 +2526,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.companions_revealed = bool(d.get("companions_revealed", false))
 	t.pick_sort = String(d.get("pick_sort", "power"))
 	t.audit.load_dict(d.get("audit", {}))
+	t.reasons.load_dict(d.get("reasons", {}))
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
 	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
 	t.dusk_day = int(d.get("dusk_day", -1))
@@ -2693,6 +2701,7 @@ func stage_up() -> String:
 	blood -= int(cost.blood)
 	gold -= int(cost.get("gold", 0))
 	stage += 1
+	reasons.on_stage(stage)  # 영주 집 유품 (C-138)
 	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [stage, blood_cap(), lord_meal()]
 	events.append(line)
 	if stage == 2 and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)

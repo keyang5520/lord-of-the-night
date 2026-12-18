@@ -146,6 +146,8 @@ var rage_floor: int = 0
 ## 6일 밤 남작의 덫 (C-137, RunState가 넣음): 잿불 마을 둘레 잔가지 끝에 「수상한 상자」 · 치웠나
 var trap_night: bool = false
 var trap_cleared: bool = false
+## 이 밤 검문소 대장 (동 경계 강적)을 쓰러뜨렸나 (C-138 큰길 열기)
+var checkpoint_slain: bool = false
 ## 영지에 이미 있는 장인 종류 (RunState가 넣음, C-054: 한 종류 한 명 · 잃으면 다시 나옴)
 var artisans_owned: Array[String] = []
 ## 박쥐 둥지 (설계도): 피 냄새 비용 0
@@ -3082,6 +3084,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					return
 				if pin.kind == "boss" and map.strong.has(at):  # 강한 몹 처치 (C-119): 다시 안 나옴 · 그 영지 분노 +
 					flags["slain:" + at] = true
+					if site_realm(at) == "east" and site_role(at) == "elite":  # 검문소 대장 (C-138)
+						checkpoint_slain = true
 					if String(map.strong[at].unit) == "ash_fang":  # 은빛 인장 (C-120): 늑대인간 부족 떡밥 — 새벽 보고에 한 줄
 						notes.append("세바스: 잿빛 송곳니의 목에 은빛 인장이 걸려 있었습니다. 짐승이 스스로 찰 물건은 아닙니다. 숲 깊은 곳에 주인이 있습니다.")
 						message.emit("송곳니의 목에서 은빛 인장을 떼어 냈다.")
@@ -3556,7 +3560,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -3593,6 +3597,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.rage_floor = int(d.get("rage_floor", 0))
 	night.trap_night = bool(d.get("trap_night", false))
 	night.trap_cleared = bool(d.get("trap_cleared", false))
+	night.checkpoint_slain = bool(d.get("checkpoint_slain", false))
 	night.artisans_owned.assign(d.get("artisans_owned", []))
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.alarm = int(d.get("alarm", 0))

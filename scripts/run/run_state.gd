@@ -2308,6 +2308,8 @@ func finish_hunters() -> Array[String]:
 			act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
 	_baron_dawn(current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
+	if territory != null and not baron_flag.is_empty():  # C-138
+		territory.reasons.baron_seen = true
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # C-137
 		_trap_dawn(false, lines)
 	hunters = {}
@@ -2732,6 +2734,7 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		var base: int = int(baron_flag.get("base", r.baron_start_k))
 		baron_flag = {"k": 2, "base": base, "day": int(baron_flag.get("day", dawn_day)), "forced": true, "warned": true, "grew": bool(baron_flag.get("grew", false))}
 		notes.append("남작군 깃발이 성 앞 2칸에 꽂혔습니다.")
+		territory.reasons.advise_defense()  # 방어 권유 (C-138)
 		return
 	if field_flags.has("gate:east") and not bool(counter.get("finale", false)):
 		if not baron_flag.is_empty() and not bool(baron_flag.get("gone", false)):
@@ -2795,6 +2798,8 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 	if k_now <= r.baron_near and k_now > 0 and not bool(baron_flag.get("warned", false)):
 		baron_flag["warned"] = true
 		notes.append("세바스: 아가씨, 깃발이 보입니다. 성벽 쪽 준비를 권합니다.")
+		if territory != null:  # 방어 시설 짓기 창 (C-138)
+			territory.reasons.advise_defense()
 	if k_now == 0:
 		if counter.is_empty():
 			counter = {"day": dawn_day, "realm": "east", "finale": false}
@@ -3028,6 +3033,12 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 				act_over = "exposed"
 		hunters = {}
 	_baron_dawn(night.day + 1, expanded, notes, night.baron_pushed, night.finale_result == "lost")  # 남작군 ⚑ (C-134): 반격 결과 (사냥을 나간 밤) 뒤에
+	if territory != null:  # 큰길 봉쇄 (C-138): ⚑를 봤나 · 밀어냈거나 검문소 대장을 쓰러뜨리면 다음 날 임시 장날
+		territory.reasons.baron_seen = territory.reasons.baron_seen or not baron_flag.is_empty()
+		if night.baron_pushed or night.checkpoint_slain:
+			var road: String = territory.reasons.open_road(night.day + 1)
+			if road != "":
+				notes.append(road)
 	if night.trap_night:  # 남작의 덫 (C-137)
 		_trap_dawn(night.trap_cleared, notes)
 	if night.suspicion > 0:
@@ -3071,6 +3082,8 @@ func rest_night() -> void:
 	picks_left = 0
 	var notes: Array[String] = []
 	_baron_dawn(current_day() + 1, false, notes)  # 쉰 밤 = 넓힌 일 없음 (C-134)
+	if territory != null and not baron_flag.is_empty():  # C-138
+		territory.reasons.baron_seen = true
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # 6일 밤을 쉼 = 상자를 못 치움 (C-137)
 		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류

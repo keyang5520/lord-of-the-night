@@ -211,6 +211,14 @@ func _run() -> void:
 	await _press(box.find_child("Refugee_all", true, false))
 	await process_frame
 	_check(not box.visible and t.book.people.size() == before_people + 4 and t.audit.refugee_choice == "all", "모두 받는다 → 영지민 +4")
+	print("[C-138 우물 옆 기침]")
+	scene._first_ui.show_cough()
+	await process_frame
+	_check(box.visible and _has_text(box, "우물 옆 기침") and box.find_child("Cough_clinic", true, false) != null, "기침 창 (고르기 셋)")
+	await _press(box.find_child("Cough_clinic", true, false))
+	await process_frame
+	_check(not box.visible and t.reasons.cough == "clinic" and scene._tabs.active == "build" and scene._tabs.chip == "welfare", "치료소를 서두른다 → 건설 창 복지")
+	scene._tabs.toggle("")
 	scene._tabs.toggle("")
 
 	print("[낮 나그네 (2026-12-09: 성문은 확률로)]")

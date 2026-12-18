@@ -279,6 +279,7 @@ func _process(delta: float) -> void:
 		_run_hours()
 		_check_skip()
 		_first_day_moments()
+		_check_reasons()  # 기침 · 방어 권유 · 유품 (C-138)
 		if not _report_box.visible and _t.audit.refugee_due(_t.day) and _t.minute >= _t.rules.wanderers_minute:  # 5일 피난민 행렬 (C-137)
 			_first_ui.show_refugees()
 		if not _report_box.visible:  # 낮 의심 사건 (C-020 ⑧) — 창이 뜨면 시계가 멈춤
@@ -750,6 +751,40 @@ func _finish_road(from: Vector2i, to: Vector2i) -> void:
 	_t.lay_roads(TerritoryLogic.road_line(from, to), TerritoryTabs.road_kind)
 	_prompt.text = ""
 	_refresh()
+
+
+## 영지를 키울 이유 사건 (C-138): 6일 우물 옆 기침 · ⚑ 3칸 방어 권유 · 영주 집 유품 글 장면
+func _check_reasons() -> void:
+	if _report_box.visible or is_instance_valid(_cutscene):
+		return
+	var rs: ReasonEvents = _t.reasons
+	if not rs.relic_queue.is_empty():
+		var lv: int = rs.relic_queue.pop_front()
+		_log("영주 집 %d레벨: 지하 창고에서 붉은달 성의 유품 — %s" % [lv, String(ReasonEvents.RELIC_NAMES.get(lv, ""))])
+		_play_story(load("res://data/scenes/%s.tres" % String(ReasonEvents.RELICS[lv])) as StoryScript, func() -> void: _refresh())
+		return
+	if rs.defense_advice == "due":
+		rs.defense_advice = "done"
+		_log("세바스: 성벽 쪽 준비를 권합니다. 남작군 깃발이 성 가까이 왔습니다.")
+		_prompt.text = "세바스: 성벽 쪽 준비를 권합니다. (방어 시설)"
+		open_build_chip("defense")
+		return
+	if rs.cough_due(_t.day) and _t.minute >= _t.rules.wanderers_minute:
+		var auto: String = rs.cough_auto()
+		if auto != "":
+			_log(auto)
+			_prompt.text = auto
+		else:
+			_first_ui.show_cough()
+
+
+## 건설 창을 그 칩으로 열기 (C-138: 기침 → 복지 · 방어 권유 → 방어)
+func open_build_chip(chip_id: String) -> void:
+	_tabs.chip = chip_id
+	if _tabs.active != "build":
+		_tabs.toggle("build")
+	else:
+		_tabs.refresh()
 
 
 func _start_build(id: String) -> void:
@@ -1837,6 +1872,13 @@ func _refresh_todos() -> void:
 		mq.add_theme_font_size_override("font_size", 14)
 		mq.add_theme_color_override("font_color", Color("f1c40f"))
 		_todo_box.add_child(mq)
+	if _t.reasons.road_todo() != "":  # 큰길 봉쇄 (C-138)
+		var road := Label.new()
+		road.name = "RoadTodo"
+		road.text = "⚑ " + _t.reasons.road_todo()
+		road.add_theme_font_size_override("font_size", 13)
+		road.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
+		_todo_box.add_child(road)
 	var wanted: Array[Dictionary] = []
 	if _t.day == _t.rules.audit_day and _t.audit.result.is_empty() and not _day_done:
 		wanted = _t.audit.wanted_on_path()

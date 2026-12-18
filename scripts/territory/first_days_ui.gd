@@ -376,6 +376,24 @@ func show_secret_event(e: Dictionary) -> void:
 			b.tooltip_text = reason
 
 
+## 6일 낮 「우물 옆 기침」 (C-138): 치료소를 서두른다 · 세바스에게 맡긴다 · 무시한다
+func show_cough() -> void:
+	var box: VBoxContainer = _box()
+	var r: TerritoryRules = _t.rules
+	_label(box, "낮 사건 · 우물 옆 기침", 20, PURPLE)
+	_label(box, "우물가에서 마른기침 소리가 이어집니다. 「여기, 역병 마을이었다며…?」 소문에 영지민들이 불안해합니다.", 14)
+	var choices: Array = [["clinic", "치료소를 서두른다 (건설 창 · 지으면 기분 +%d)" % r.reason_cough_mood],
+		["sebas", "세바스에게 맡긴다"], ["ignore", "무시한다 (기분 −%d · %d일)" % [r.reason_cough_mood, r.reason_cough_days]]]
+	for c: Array in choices:
+		var b: Button = _button(box, String(c[1]), func() -> void:
+			_said(_t.reasons.choose_cough(String(c[0])))
+			box.visible = false
+			if String(c[0]) == "clinic":
+				scene.open_build_chip("welfare")
+			scene._refresh())
+		b.name = "Cough_" + String(c[0])
+
+
 ## 5일 낮 「피난민 행렬」 (C-137, 중대 사건 틀 · 성문): 모두 받음 · 사제만 빼고 · 돌려보냄
 func show_refugees() -> void:
 	var box: VBoxContainer = _box()

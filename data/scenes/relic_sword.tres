@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="StoryScript" format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/story_script.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "relic_sword"
+title = "붉은달 성의 유품 ② 어린 카시안의 목검 (C-138 영주 집 3레벨, 대사 임시 — writer가 다듬음)"
+pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "궤짝 밑바닥에서 작은 목검이 나온다. 손잡이에 서툰 글씨로 「C」."}, {"who": "mirabel", "kind": "thought", "text": "성 뜰에서 기사 흉내를 내던 꼬마… 은빛 갑옷을 입고 돌아와 성에 불을 질렀지."}, {"who": "sebas", "kind": "say", "text": "버릴까요, 아가씨?"}, {"who": "mirabel", "kind": "say", "text": "…아니. 두어. 칼끝이 어디를 향했었는지 잊지 않게."}]}])

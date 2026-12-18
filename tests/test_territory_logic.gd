@@ -88,6 +88,7 @@ func _init() -> void:
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
+	_run("C-138 영지를 키울 이유: 우물 옆 기침 · 큰길 봉쇄 · 유품 · 방어 권유", _test_territory_reasons)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
@@ -5011,3 +5012,49 @@ func _test_inspection_choices() -> void:
 	t.audit.trap = "cleared"
 	copy.load_dict(JSON.parse_string(JSON.stringify(t.audit.to_dict())))
 	_check(copy.refugee_choice == "all" and copy.sun_note and copy.trap == "cleared", "저장")
+
+
+func _test_territory_reasons() -> void:
+	var t := _flat()
+	t.day = t.rules.reason_cough_day
+	_check(t.reasons.cough_due(t.day) and not t.reasons.cough_due(t.day - 1), "우물 옆 기침은 6일")
+	_check(t.reasons.cough_auto() == "", "치료소가 없으면 고르기")
+	t.reasons.choose_cough("ignore")
+	_check(not t.reasons.cough_due(t.day) and t.book.people[0].memories.any(func(mm: Dictionary) -> bool: return int(mm.value) == -t.rules.reason_cough_mood), "무시한다: 기분 −3")
+	var c := _flat()
+	c.reasons.choose_cough("clinic")
+	c.buildings.append({"uid": 9901, "id": "herb_hut", "pos": Vector2i(40, 40), "level": 1, "days_left": 0})
+	var lines: Array[String] = []
+	c.reasons.check_clinic_built(lines)
+	_check(c.reasons.cough == "built" and lines.size() == 1 and c.book.people[0].memories.any(func(mm: Dictionary) -> bool: return String(mm.text) == "치료소가 생겼다"), "서두른 치료소가 완공되면 기분 +3")
+	var h := _flat()
+	h.buildings.append({"uid": 9902, "id": "herb_hut", "pos": Vector2i(40, 40), "level": 1, "days_left": 0})
+	_check(h.reasons.cough_auto().contains("다행히 치료소"), "이미 치료소가 있으면 기분 +2")
+	# 큰길 봉쇄
+	var mk := _flat()
+	_hut(mk, "shop", _spot_near(mk, "shop", Vector2i.ZERO))
+	var md: int = mk.rules.market_days[1]
+	mk.day = md
+	var ml: Array[String] = []
+	mk.reasons.start_day(md, ml)
+	_check(mk.shop.festival_today() and mk.reasons.blockade == "", "⚑ 전엔 장날 그대로")
+	mk.reasons.baron_seen = true
+	mk.reasons.start_day(md, ml)
+	_check(mk.reasons.blockade == "on" and not mk.shop.festival_today() and ml.any(func(l: String) -> bool: return l.contains("큰길을 막았")) and mk.reasons.road_todo().contains("검문소 대장"), "⚑ 뒤 첫 장날: 봉쇄 · 할 일 「큰길 열기」")
+	_check(mk.reasons.open_road(md + 3) != "" and mk.reasons.road_todo() == "", "남작군을 밀어냄 → 길 열림")
+	mk.day = md + 3
+	ml.clear()
+	mk.reasons.start_day(mk.day, ml)
+	_check(mk.shop.festival_today() and mk.reasons.blockade == "done" and ml.any(func(l: String) -> bool: return l.contains("임시 장날")), "다음 날 임시 장날")
+	mk.day = mk.rules.market_days[2]
+	_check(mk.shop.festival_today(), "다음 장날은 그대로")
+	# 유품
+	var s := _flat()
+	s.reasons.on_stage(2)
+	s.reasons.on_stage(2)
+	s.reasons.on_stage(5)
+	_check(s.reasons.relic_queue.size() == 1 and s.reasons.relic_queue[0] == 2 and ResourceLoader.exists("res://data/scenes/%s.tres" % ReasonEvents.RELICS[2]) and ResourceLoader.exists("res://data/scenes/relic_sword.tres") and ResourceLoader.exists("res://data/scenes/relic_diary_last.tres"), "영주 집 2레벨 → 어머니의 일기 (한 번)")
+	s.reasons.advise_defense()
+	var copy := ReasonEvents.new(s)
+	copy.load_dict(JSON.parse_string(JSON.stringify(mk.reasons.to_dict())))
+	_check(copy.blockade == "done" and copy.baron_seen and s.reasons.defense_advice == "due", "저장 · 방어 권유")
