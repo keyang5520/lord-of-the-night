@@ -14,8 +14,23 @@ extends RefCounted
 signal message(text: String)
 ## 플레이어 행동(카드 · 집중 · 제압 · 아이템) 뒤 화면을 바로 다시 그리라는 신호. 시간 흐름은 화면이 매 프레임 그린다
 signal changed
+## 연출용 사건 신호 (C-124). 화면이 번쩍 · 숫자 · 소리를 붙임. 로직 값 · 순서는 이 신호와 상관없음
+## info = {crit, weak, counter, blocked, skill_id, is_card, weight}
+signal hit(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary)
+signal drained(unit: BattleUnit, amount: int)
+signal dot(unit: BattleUnit, amount: int, kind: String)
+signal status_added(unit: BattleUnit, id: int)
+signal card_used(unit: BattleUnit, skill_id: String)
+signal cast_started(unit: BattleUnit, skill_id: String)
+signal cast_fired(unit: BattleUnit, skill_id: String)
+signal cast_interrupted(unit: BattleUnit, skill_id: String)
+## last_enemy = 이 쓰러짐으로 마지막 웨이브의 적이 모두 쓰러짐 (화면: 슬로모)
+signal knocked_out(unit: BattleUnit, last_enemy: bool)
 
 enum Result { ONGOING, VICTORY, DEFEAT }
+
+## 지금 영주 카드로 쓰는 중인가 (C-124 hit 신호의 is_card)
+var _card_in_use: bool = false
 
 var rules: BattleRules
 var units: Array[BattleUnit] = []
@@ -319,6 +334,7 @@ func _tick_unit(unit: BattleUnit, dt: float) -> void:
 			unit.bleed_tick += rules.bleed_interval
 			var damage: int = maxi(roundi(unit.data.max_hp * rules.bleed_hp_ratio), 1)
 			unit.take_damage(damage)
+			dot.emit(unit, damage, "bleed")
 			_undying_coffin(unit)
 			message.emit("%s: 출혈로 %d 피해" % [unit.get_display_name(), damage])
 			if not unit.is_active():
@@ -446,6 +462,7 @@ func _start_cast(unit: BattleUnit, skill: SkillData, target: BattleUnit) -> void
 	unit.last_target = unit.cast_target
 	var who: String = cast_target_text(unit)
 	message.emit("%s: 「%s」 준비%s" % [unit.get_display_name(), skill.display_name, " → " + who if who != "" else ""])
+	cast_started.emit(unit, skill.id)
 
 
 ## 예고 바가 다 찼다: 쏜다. 대상이 쓰러졌거나 도발이 생겼으면 지금 다시 고름
@@ -456,6 +473,7 @@ func _fire_cast(unit: BattleUnit) -> void:
 	unit.beat_timer = maxf(unit.data.beat * maxi(skill.weight, 1) - unit.cast_total, 0.0)
 	unit.cancel_cast()
 	unit.acted_at = time
+	cast_fired.emit(unit, skill.id)
 	if _needs_target(skill):
 		var targets: Array[BattleUnit] = get_skill_targets(unit, skill)
 		if not targets.has(target):
@@ -894,7 +912,10 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 		target = _lord_pick_target(targets)
 	if _needs_target(skill) and target == null:
 		return false
+	card_used.emit(lord, skill.id)
+	_card_in_use = true
 	use_skill(lord, skill, target)
+	_card_in_use = false
 	lord.acted_at = time
 	if skill.weight > 0:
 		lord.beat_timer = lord.data.beat * skill.weight  # 다음 기본 공격이 늦어짐
@@ -1512,6 +1533,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		notes.append("취약 +%d%%" % vulnerable)
 	var damage: int = maxi(roundi(raw), 1)
 	victim.take_damage(damage)
+	hit.emit(attacker, victim, damage, {"crit": crit, "weak": weak, "counter": is_counter, "blocked": before_cut > raw, "skill_id": skill.id, "is_card": _card_in_use and attacker.data.is_lord, "weight": skill.weight})
 	_undying_coffin(victim)
 	_skull_ring(victim)
 	if victim.team == BattleUnit.Team.PLAYER:
@@ -1538,8 +1560,11 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if drain_pct > 0 and attacker.data.is_lord and edicts.has("sharp_fangs"):
 		drain_pct += roundi(float(edicts.sharp_fangs))  # 칙령 「날카로운 송곳니」
 	if drain_pct > 0:
-		var drained: float = damage * drain_pct / 100.0
-		_heal_note(attacker, floori(drained), "흡혈")
+		var drained_hp: float = damage * drain_pct / 100.0
+		var before_hp: int = attacker.hp
+		_heal_note(attacker, floori(drained_hp), "흡혈")
+		if attacker.hp > before_hp:
+			drained.emit(attacker, attacker.hp - before_hp)
 	_check_phase(victim)
 
 	if not victim.is_active():
@@ -1643,6 +1668,7 @@ func _add_status(unit: BattleUnit, status: BattleTypes.Status, e: SkillEffect) -
 	if status == BattleTypes.Status.REGEN and not unit.has_status(status):
 		unit.regen_tick = rules.regen_interval
 	unit.add_status(status, seconds, e.value)
+	status_added.emit(unit, status)
 	if status == BattleTypes.Status.STUN:
 		_interrupt(unit)
 	var size: String = ""
@@ -1659,7 +1685,9 @@ func _interrupt(unit: BattleUnit) -> void:
 	if not unit.is_casting():
 		return
 	message.emit("%s의 「%s」 예고가 끊겼다!" % [unit.get_display_name(), unit.cast_skill.display_name])
+	var cut_id: String = unit.cast_skill.id
 	unit.cancel_cast()
+	cast_interrupted.emit(unit, cut_id)
 	unit.beat_timer = unit.data.beat
 
 
@@ -1892,6 +1920,7 @@ func _knock_out(unit: BattleUnit) -> void:
 		message.emit("%s 쓰러졌다…" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 	else:
 		message.emit("%s 부상으로 쓰러짐" % unit.get_display_name())
+	knocked_out.emit(unit, unit.team == BattleUnit.Team.ENEMY and not _team_active(BattleUnit.Team.ENEMY) and wave_index >= waves.size())
 
 
 # ── 이긴 이유 (battle.md) ─────────────────────────────

@@ -46,6 +46,11 @@ var prep_from_territory: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
 var battle_auto: bool = false
 var battle_speed: int = 1
+## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
+const SETTINGS_PATH: String = "user://settings.cfg"
+var fx_shake: bool = true
+var fx_numbers: bool = true
+var sfx_volume: float = 0.8
 ## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
 
 var first_guide: FirstGuide
@@ -55,6 +60,26 @@ func _ready() -> void:
 	first_guide = FirstGuide.new()
 	first_guide.state = self
 	add_child(first_guide)
+	load_settings()
+
+
+## 전투 연출 설정 불러오기 · 저장 (C-124)
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
+	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
+	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("battle", "shake", fx_shake)
+	cfg.set_value("battle", "numbers", fx_numbers)
+	cfg.set_value("audio", "sfx_volume", sfx_volume)
+	cfg.save(SETTINGS_PATH)
 
 
 # ── 처음 하는 일 안내 (C-061, screens.md ⑧-2) ──────────

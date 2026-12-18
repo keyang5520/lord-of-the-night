@@ -52,6 +52,26 @@ const CRUSADE_INTRO_SEC: float = 5.0
 var _lesson_shown: Dictionary = {}
 
 var _slot_views: Array[SlotView] = []
+## 전투 연출 (C-124): 숫자 · 점 · 카드 튀기 층 · 효과음 · 히트스톱 · 슬로모 · 흔들림 (실제 시간, 전투 로직과 상관없음)
+var _fx: BattleFx
+var _sfx: Sfx
+## 헤드리스 (테스트)에선 시간을 늦추는 연출 (히트스톱 · 슬로모 · 흔들림)을 끔 — 클릭 테스트의 시간 · 좌표가 그대로이게
+var _fx_timing: bool = DisplayServer.get_name() != "headless"
+var _stop_left: float = 0.0
+var _stop_log: Array[Vector2] = []  # [실제 시각 (초), 멈춘 초]
+var _slow_left: float = 0.0
+var _ending: bool = false
+var _shake_left: float = 0.0
+var _shake_amp: float = 0.0
+var _last_victim: BattleUnit = null
+var _fx_rng := RandomNumberGenerator.new()
+const HITSTOP_NORMAL: float = 0.04
+const HITSTOP_CRIT: float = 0.08
+const HITSTOP_HEAVY_CARD: float = 0.1
+const HITSTOP_BUDGET: float = 0.15  # 1초 안에 합
+const SLOW_SECONDS: float = 0.5
+const SLOW_SCALE: float = 0.25
+const SHAKE_SECONDS: float = 0.25
 ## 옆에서 보는 무대 (C-094) · 맨 위 큰 HP 바 · 알림 한 줄 · 가운데 창 (성향 · 결과) · [메뉴] 창
 var _stage: Control
 var _boss_bar: BossBar
@@ -102,6 +122,7 @@ func _ready() -> void:
 		if ResourceLoader.exists(path):
 			_logic.reserves.append((load(path) as UnitData).at_level(encounter.enemy_level))
 	_build_ui()
+	_connect_fx()
 	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
 	_set_auto(GameState.battle_auto and not tough and not GameState.hunters_battle)
@@ -121,6 +142,140 @@ func _ready() -> void:
 		GameState.first("first_elite", "AutoButton")
 
 
+# ── 연출 (C-124) ────────────────────────────────────
+
+func _connect_fx() -> void:
+	_fx = BattleFx.new()
+	_fx.name = "BattleFx"
+	add_child(_fx)
+	_sfx = Sfx.new()
+	_sfx.name = "Sfx"
+	add_child(_sfx)
+	_logic.hit.connect(_on_fx_hit)
+	_logic.drained.connect(_on_fx_drained)
+	_logic.dot.connect(_on_fx_dot)
+	_logic.status_added.connect(func(unit: BattleUnit, _id: int) -> void:
+		var view: SlotView = _view_of(unit)
+		if view != null:
+			view.status_fx())
+	_logic.card_used.connect(_on_fx_card)
+	_logic.cast_started.connect(func(_unit: BattleUnit, _id: String) -> void: _sfx.play("cast_warn"))
+	_logic.cast_interrupted.connect(func(unit: BattleUnit, _id: String) -> void:
+		_fx.word(_head_of(unit) + Vector2(0, -30), "끊었다!")
+		_sfx.play("break"))
+	_logic.knocked_out.connect(_on_fx_down)
+
+
+func _view_of(unit: BattleUnit) -> SlotView:
+	if unit == null:
+		return null
+	for view in _slot_views:
+		if view.team == unit.team and view.slot == unit.slot:
+			return view
+	return null
+
+
+## 그 유닛 머리 위 (화면 좌표)
+func _head_of(unit: BattleUnit) -> Vector2:
+	var view: SlotView = _view_of(unit)
+	if view == null:
+		return get_viewport_rect().size / 2.0
+	var body: float = SlotView.BOSS_H if unit.data.tier == BattleTypes.Tier.BOSS else SlotView.BODY_H
+	return view.global_position + Vector2(view.size.x / 2.0, SlotView.FOOT_Y - body)
+
+
+func _on_fx_hit(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary) -> void:
+	_last_victim = victim
+	var view: SlotView = _view_of(victim)
+	if view != null:
+		view.hit_fx()
+	var crit: bool = bool(info.get("crit", false))
+	var heavy_card: bool = bool(info.get("is_card", false)) and int(info.get("weight", 0)) >= 2
+	if GameState.fx_numbers:
+		var kind: String = "crit" if crit else ("weak" if bool(info.get("weak", false)) else ("blocked" if bool(info.get("blocked", false)) else "normal"))
+		_fx.number(_head_of(victim) + Vector2(0, 10), amount, kind)
+	_hitstop(HITSTOP_HEAVY_CARD if heavy_card else (HITSTOP_CRIT if crit else HITSTOP_NORMAL))
+	var amp: float = 0.0
+	if crit:
+		amp = 3.0
+	if heavy_card:
+		amp = maxf(amp, 4.0)
+	if victim.data.is_lord and amount >= victim.data.max_hp * 0.15:
+		amp = maxf(amp, 5.0)
+	if attacker.data.tier == BattleTypes.Tier.BOSS and attacker.data.basic_attack != null and String(info.get("skill_id", "")) != attacker.data.basic_attack.id:
+		amp = maxf(amp, 6.0)
+	_shake(amp)
+	_sfx.play("crit" if crit else ("slash" if attacker.team == BattleUnit.Team.PLAYER else "hit"))
+
+
+func _on_fx_drained(unit: BattleUnit, amount: int) -> void:
+	if GameState.fx_numbers:
+		_fx.number(_head_of(unit) + Vector2(0, 10), amount, "heal")
+	if _last_victim != null:
+		_fx.drain_dots(_head_of(_last_victim) + Vector2(0, 30), _head_of(unit) + Vector2(0, 40))
+	_sfx.play("drain")
+
+
+func _on_fx_dot(unit: BattleUnit, amount: int, _kind: String) -> void:
+	if GameState.fx_numbers:
+		_fx.number(_head_of(unit) + Vector2(0, 20), amount, "bleed")
+
+
+func _on_fx_card(unit: BattleUnit, skill_id: String) -> void:
+	var glyph: String = "✦"
+	for skill in _logic.get_cards():
+		if skill.id == skill_id and skill.display_name != "":
+			glyph = skill.display_name.substr(0, 1)
+	_fx.card_pop(_head_of(unit) + Vector2(0, -10), glyph)
+	if skill_id.contains("storm"):  # 피의 폭풍: 화면 가장자리 붉은 테
+		_fx.edge_flash()
+
+
+func _on_fx_down(unit: BattleUnit, last_enemy: bool) -> void:
+	var view: SlotView = _view_of(unit)
+	if view != null:
+		view.die_fx()
+	_sfx.play("down")
+	if last_enemy and _fx_timing:
+		_slow_left = SLOW_SECONDS
+
+
+## 히트스톱: 잠깐 전투 시간을 쌓지 않음. 1초 안에 합 HITSTOP_BUDGET까지
+func _hitstop(seconds: float) -> void:
+	if not _fx_timing:
+		return
+	var now: float = Time.get_ticks_msec() / 1000.0
+	_stop_log = _stop_log.filter(func(v: Vector2) -> bool: return now - v.x < 1.0)
+	var used: float = 0.0
+	for v in _stop_log:
+		used += v.y
+	var add: float = minf(seconds, HITSTOP_BUDGET - used)
+	if add <= 0.0:
+		return
+	_stop_log.append(Vector2(now, add))
+	_stop_left = maxf(_stop_left, add)
+
+
+func _shake(amp: float) -> void:
+	if amp <= 0.0 or not GameState.fx_shake or not _fx_timing:
+		return
+	if amp >= _shake_amp or _shake_left <= 0.0:
+		_shake_amp = amp
+		_shake_left = SHAKE_SECONDS
+
+
+func _shake_tick(delta: float) -> void:
+	if _stage == null:
+		return
+	if _shake_left > 0.0:
+		_shake_left -= delta
+		var a: float = _shake_amp * clampf(_shake_left / SHAKE_SECONDS, 0.0, 1.0)
+		_stage.position = Vector2(_fx_rng.randf_range(-a, a), _fx_rng.randf_range(-a, a))
+	elif _stage.position != Vector2.ZERO:
+		_stage.position = Vector2.ZERO
+		_shake_amp = 0.0
+
+
 ## 교단의 진격 (C-051 10장): 한 화면에서 남은 웨이브를 이어서
 func _queue_hunter_waves(run: RunState) -> void:
 	_hunters_start = int(run.hunters.wave)
@@ -134,6 +289,7 @@ func _queue_hunter_waves(run: RunState) -> void:
 # ── 시간 흐름 ─────────────────────────────────────────
 
 func _process(delta: float) -> void:
+	_shake_tick(delta)
 	if _over:
 		return
 	if _pending_card != null:
@@ -144,8 +300,18 @@ func _process(delta: float) -> void:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
 			_notice("── 1웨이브: 횃불 든 자경단이 앞마당으로 들이닥친다! ──")
+	elif _ending:  # 마지막 적: 슬로모가 끝나면 결과 (C-124)
+		_slow_left -= delta
+		if _slow_left <= 0.0:
+			_ending = false
+			_over = true
+			_finish()
 	elif not _paused:
-		_acc += delta * GameState.battle_speed
+		if _stop_left > 0.0:  # 히트스톱: 이 동안 전투 시간을 쌓지 않음 (C-124)
+			_stop_left -= delta
+		else:
+			_acc += delta * GameState.battle_speed * (SLOW_SCALE if _slow_left > 0.0 else 1.0)
+		_slow_left = maxf(_slow_left - delta, 0.0)
 		var steps: int = 0
 		while _acc >= _logic.rules.tick and steps < 40:
 			_acc -= _logic.rules.tick
@@ -207,7 +373,10 @@ func _after_steps() -> void:
 		_notice("✋ 제압할 수 있습니다 — [자동]을 껐어요. 손 아이콘을 누르세요")
 	if GameState.hunters_battle and GameState.run != null:
 		_save_hunter_progress()
-	if _logic.is_over():
+	if _logic.is_over() and not _ending:
+		if _slow_left > 0.0 and _fx_timing:  # 마지막 적이 쓰러지는 슬로모를 보여 준 뒤 결과
+			_ending = true
+			return
 		_over = true
 		_finish()
 
@@ -977,6 +1146,7 @@ func _build_ui() -> void:
 	resume.focus_mode = Control.FOCUS_NONE
 	resume.pressed.connect(_toggle_pause)
 	menu_box.add_child(resume)
+	_build_fx_settings(menu_box)
 	var log_title := Label.new()
 	log_title.text = "전투 기록"
 	log_title.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
@@ -1071,6 +1241,47 @@ func _zone_id() -> String:
 		return ""
 	var night: NightMapLogic = GameState.night_map
 	return String(night.map.site(night.site).get("zone", ""))
+
+
+## 전투 연출 설정 3개 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기. 바꾸면 바로 저장 (user://settings.cfg)
+func _build_fx_settings(box: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.name = "FxSettings"
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var shake := CheckBox.new()
+	shake.name = "FxShake"
+	shake.text = "화면 흔들림"
+	shake.focus_mode = Control.FOCUS_NONE
+	shake.button_pressed = GameState.fx_shake
+	shake.toggled.connect(func(on: bool) -> void:
+		GameState.fx_shake = on
+		GameState.save_settings())
+	row.add_child(shake)
+	var numbers := CheckBox.new()
+	numbers.name = "FxNumbers"
+	numbers.text = "피해 숫자"
+	numbers.focus_mode = Control.FOCUS_NONE
+	numbers.button_pressed = GameState.fx_numbers
+	numbers.toggled.connect(func(on: bool) -> void:
+		GameState.fx_numbers = on
+		GameState.save_settings())
+	row.add_child(numbers)
+	var vol_label := Label.new()
+	vol_label.text = "효과음"
+	row.add_child(vol_label)
+	var volume := HSlider.new()
+	volume.name = "FxVolume"
+	volume.min_value = 0.0
+	volume.max_value = 1.0
+	volume.step = 0.05
+	volume.value = GameState.sfx_volume
+	volume.custom_minimum_size = Vector2(90, 0)
+	volume.focus_mode = Control.FOCUS_NONE
+	volume.value_changed.connect(func(v: float) -> void:
+		GameState.sfx_volume = v
+		GameState.save_settings())
+	row.add_child(volume)
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:

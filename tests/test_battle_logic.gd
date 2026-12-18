@@ -9,6 +9,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	_run("연출 신호 (C-124): 치명 · 흡혈 · 예고 끊기 · 마지막 적", _test_fx_signals)
 	_run("박자 · 선제 · 기습당함", _test_beats)
 	_run("무게", _test_weight)
 	_run("피해 공식 · 웅크림", _test_damage_formula)
@@ -1508,3 +1509,52 @@ func _test_companion_traits() -> void:
 	caster.cast_left = 2.0
 	calm.cooldowns[cut] = 0.8
 	_check(caster.is_casting() and logic7._companion_choose(calm).skill == cut, "침착함: 예고 바가 뜨면 대기가 1초 남은 끊기 스킬도 바로 씀")
+
+
+## C-124: 화면 연출용 사건 신호. 값 · 순서는 안 바뀌고 신호만 나옴
+func _test_fx_signals() -> void:
+	var lord_data: UnitData = _data("영주", 200, 20, 0, {"is_lord": true})
+	var lord: BattleUnit = _unit(BattleUnit.Team.PLAYER, 1, lord_data)
+	var wolf: BattleUnit = _unit(BattleUnit.Team.ENEMY, 1, _data("늑대", 500, 10, 0))
+	var logic: BattleLogic = _logic([lord, wolf])
+	logic.start()
+	_freeze(lord)
+	_freeze(wolf)
+	var hits: Array[Dictionary] = []
+	logic.hit.connect(func(a: BattleUnit, v: BattleUnit, amount: int, info: Dictionary) -> void: hits.append({"a": a, "v": v, "amount": amount, "info": info}))
+	var hp_before: int = wolf.hp
+	logic.rules.crit_chance = 1.0
+	logic._hit(lord, lord.data.basic_attack, wolf)
+	logic.rules.crit_chance = 0.0
+	_check(hits.size() == 1 and hits[0].v == wolf and int(hits[0].amount) == hp_before - wolf.hp and bool(hits[0].info.crit) and not bool(hits[0].info.is_card) and not bool(hits[0].info.counter), "hit: 맞은 쪽 · 피해 (실제 깎인 HP와 같음) · 치명")
+	# 흡혈
+	var drains: Array[int] = []
+	logic.drained.connect(func(_u: BattleUnit, amount: int) -> void: drains.append(amount))
+	var bite: SkillData = _skill({"display_name": "흡혈 베기", "usable_row": BattleTypes.Row.FRONT, "effect": BattleTypes.Effect.DRAIN, "effect_value": 50})
+	lord.hp = 100
+	logic._hit(lord, bite, wolf)
+	_check(drains.size() == 1 and drains[0] == lord.hp - 100 and drains[0] > 0, "drained: 실제로 오른 HP만큼 (%s)" % [drains])
+	# 출혈 · 상태
+	var dots: Array[int] = []
+	var statuses: Array[int] = []
+	logic.dot.connect(func(_u: BattleUnit, amount: int, kind: String) -> void: dots.append(amount if kind == "bleed" else -1))
+	logic.status_added.connect(func(_u: BattleUnit, id: int) -> void: statuses.append(id))
+	logic._add_status(wolf, BattleTypes.Status.BLEED, SkillEffect.make(BattleTypes.Effect.BLEED, 0, 10.0))
+	logic.run_for(logic.rules.bleed_interval + 0.1)
+	_check(statuses == [BattleTypes.Status.BLEED] and dots.size() >= 1 and dots[0] > 0, "status_added · dot (출혈)")
+	# 예고 바 시작 · 끊김
+	var casts: Array[String] = []
+	logic.cast_started.connect(func(_u: BattleUnit, id: String) -> void: casts.append("start:" + id))
+	logic.cast_interrupted.connect(func(_u: BattleUnit, id: String) -> void: casts.append("cut:" + id))
+	var big: SkillData = _skill({"id": "big_bite", "display_name": "큰 물기", "weight": 2, "usable_row": BattleTypes.Row.FRONT})
+	logic._start_cast(wolf, big, lord)
+	logic._add_status(wolf, BattleTypes.Status.STUN, SkillEffect.make(BattleTypes.Effect.STUN, 0, 2.0))
+	_check(casts == ["start:big_bite", "cut:big_bite"] and not wolf.is_casting(), "cast_started · cast_interrupted (기절로 끊김)")
+	# 마지막 적
+	var downs: Array = []
+	logic.knocked_out.connect(func(u: BattleUnit, last: bool) -> void: downs.append([u, last]))
+	wolf.hp = 1
+	wolf.statuses.clear()
+	logic._hit(lord, lord.data.basic_attack, wolf)
+	logic.run_for(0.2)
+	_check(downs.size() == 1 and downs[0][0] == wolf and bool(downs[0][1]) and logic.get_result() == BattleLogic.Result.VICTORY, "knocked_out: 마지막 적이면 last_enemy = true")

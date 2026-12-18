@@ -22,6 +22,17 @@ const SUB_Y: float = 35.0
 const TEXT_SHIFT: float = 20.0
 ## 행동하면 앞으로 튀어 나갔다 돌아오는 시간 (C-051 2장)
 const LUNGE_SECONDS: float = 0.3
+## 연출 (C-124, 실제 시간): 맞으면 흰 번쩍 · 뒤로 밀림 / 상태가 붙으면 마름모가 톡 / 쓰러지면 가라앉으며 흐려짐
+const FLASH_SECONDS: float = 0.08
+const KNOCK_SECONDS: float = 0.12
+const KNOCK_PX: float = 6.0
+const POP_SECONDS: float = 0.25
+const DIE_SECONDS: float = 0.4
+var flash_left: float = 0.0
+var knock_left: float = 0.0
+var pop_left: float = 0.0
+var die_left: float = 0.0
+var ghost: BattleUnit = null
 
 var team: BattleUnit.Team
 var slot: int
@@ -52,7 +63,44 @@ func _init(p_team: BattleUnit.Team, p_slot: int) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
+## 맞음 (C-124): 흰 번쩍 + 뒤로 밀림
+func hit_fx() -> void:
+	flash_left = FLASH_SECONDS
+	knock_left = KNOCK_SECONDS
+	queue_redraw()
+
+
+## 상태 이상이 붙음: 머리 위 마름모가 톡 튀어나옴
+func status_fx() -> void:
+	pop_left = POP_SECONDS
+	queue_redraw()
+
+
+## 쓰러짐: 0.4초 동안 가라앉으며 흐려지는 그림자를 남김
+func die_fx() -> void:
+	if unit == null:
+		return
+	ghost = unit
+	die_left = DIE_SECONDS
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if flash_left <= 0.0 and knock_left <= 0.0 and pop_left <= 0.0 and die_left <= 0.0:
+		return
+	flash_left = maxf(flash_left - delta, 0.0)
+	knock_left = maxf(knock_left - delta, 0.0)
+	pop_left = maxf(pop_left - delta, 0.0)
+	die_left = maxf(die_left - delta, 0.0)
+	if die_left <= 0.0:
+		ghost = null
+	queue_redraw()
+
+
 func show_unit(p_unit: BattleUnit) -> void:
+	if p_unit != unit:
+		flash_left = 0.0
+		knock_left = 0.0
 	unit = p_unit
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if targetable or subduable else Control.CURSOR_ARROW
 	queue_redraw()
@@ -86,6 +134,7 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var cx: float = size.x / 2.0
 	if unit == null:
+		_draw_ghost(cx)
 		return
 	var enemy: bool = team == BattleUnit.Team.ENEMY
 	# 행동하면 0.3초 동안 상대 쪽으로 튀어 나감 (아군 → 오른쪽, 적 → 왼쪽, C-095)
@@ -93,6 +142,8 @@ func _draw() -> void:
 	var since: float = now - unit.acted_at
 	if since >= 0.0 and since < LUNGE_SECONDS:
 		lunge = sin(since / LUNGE_SECONDS * PI) * 16.0 * (-1.0 if enemy else 1.0)
+	if knock_left > 0.0:  # 맞으면 뒤로 밀림 (적 → 오른쪽, 아군 → 왼쪽)
+		lunge += sin((1.0 - knock_left / KNOCK_SECONDS) * PI) * KNOCK_PX * (1.0 if enemy else -1.0)
 	var boss: bool = unit.data.tier == BattleTypes.Tier.BOSS
 	var body_h: float = BOSS_H if boss else BODY_H
 	var box := Rect2(cx - body_h * 0.5 + lunge, FOOT_Y - body_h, body_h, body_h)
@@ -109,6 +160,8 @@ func _draw() -> void:
 		tint = tint.lerp(Color.HOT_PINK, 0.5)
 	if unit.has_status(BattleTypes.Status.STUN):
 		tint = tint.darkened(0.5)
+	if flash_left > 0.0:  # 흰 번쩍 (C-124)
+		tint = Color(4, 4, 4)
 	var tex: Texture2D = PixelArt.unit(unit.data.id, unit.data.is_lord)
 	if tex != null:
 		var at: Rect2 = PixelArt.fit_bottom(tex, box)
@@ -132,7 +185,8 @@ func _draw() -> void:
 	var mx: float = cx - marks.size() * 7.0
 	for m: Array in marks:
 		var p := Vector2(mx + 7.0, head_y)
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), m[1])
+		var r: float = 6.0 * (1.0 + 0.7 * sin(pop_left / POP_SECONDS * PI))  # 붙을 때 톡 (C-124)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), m[1])
 		mx += 14.0
 	if enemy and unit.is_casting():
 		var fill: float = 1.0 - unit.cast_left / maxf(unit.cast_total, 0.01)
@@ -175,6 +229,25 @@ func _draw() -> void:
 		_text_center(Vector2(text_x, FOOT_Y + SUB_Y), sub, 10, Color(0.7, 0.85, 1.0, 0.85) if threat_count == 0 else Color(1.0, 0.55, 0.35))
 	if focused:
 		_text(Vector2(4, 12), "◎ 집중", 11, Color(1.0, 0.4, 0.3))
+
+
+## 쓰러진 자리: 가라앉으며 흐려지는 그림자 (C-124)
+func _draw_ghost(cx: float) -> void:
+	if ghost == null or die_left <= 0.0:
+		return
+	var t: float = 1.0 - die_left / DIE_SECONDS
+	var enemy: bool = team == BattleUnit.Team.ENEMY
+	var body_h: float = BOSS_H if ghost.data.tier == BattleTypes.Tier.BOSS else BODY_H
+	var box := Rect2(cx - body_h * 0.5, FOOT_Y - body_h + t * 24.0, body_h, body_h)
+	var tint := Color(1, 1, 1, 1.0 - t)
+	var tex: Texture2D = PixelArt.unit(ghost.data.id, ghost.data.is_lord)
+	if tex != null:
+		var at: Rect2 = PixelArt.fit_bottom(tex, box)
+		if enemy:
+			at = Rect2(at.position.x + at.size.x, at.position.y, -at.size.x, at.size.y)
+		draw_texture_rect(tex, at, false, tint)
+	else:
+		draw_circle(box.get_center(), body_h * 0.32, Color(ghost.data.color, 1.0 - t))
 
 
 ## 머리 위 마름모: [이름, 색]. 빨강 = 나쁜 것 (출혈 · 기절 · 약화 · 매혹 · 취약) · 파랑 = 좋은 것 (공격↑ · 방어↑ · 피의 갑옷 · 회피 · 수호)
