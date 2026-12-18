@@ -41,6 +41,11 @@ extends Resource
 @export var skill_offer_size: int = 2
 ## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP
 @export var lord_equip_slots: int = 4
+## 영주가 뒷줄에 설 수 있는 레벨 (C-125, 임시) · 튜토리얼 첫 스킬 카드 (늑대 우두머리 전투 = 튜토리얼 전투 2를 이기면) · 그 카드를 끼울 칸 (0부터)
+@export var lord_back_level: int = 6
+@export var first_card: String = "charm_eye"
+@export var first_card_lesson: String = "tutorial_2"
+@export var first_card_slot: int = 2
 @export var lord_exhausted_hp: int = 5
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3

@@ -128,6 +128,10 @@ const EFFECTS: Dictionary = {
 	"immune": BattleTypes.Effect.IMMUNE,
 	"element": BattleTypes.Effect.ELEMENT,
 	"pierce": BattleTypes.Effect.PIERCE,
+	"execute": BattleTypes.Effect.EXECUTE,
+	"detonate": BattleTypes.Effect.DETONATE,
+	"cast_delay": BattleTypes.Effect.CAST_DELAY,
+	"armor_store": BattleTypes.Effect.ARMOR_STORE,
 }
 ## "부품:대상" 형식으로 param이 꼭 있어야 하는 부품 (summon:wolf, immune:bleed, element:silver)
 const PARAM_REQUIRED: Array[String] = ["summon", "immune", "element"]
@@ -140,11 +144,11 @@ const DEFAULT_SECONDS: Dictionary = {
 ## valueN이 꼭 있어야 하는 부품 (크기가 효과의 전부라서)
 const VALUE_REQUIRED: Array[String] = [
 	"drain", "heal", "damage_cut", "kill_heal", "vulnerable", "armor_break", "delay", "atk_up", "def_up", "regen",
-	"multi_hit", "summon", "rest", "pierce",
+	"multi_hit", "summon", "rest", "pierce", "execute", "cast_delay", "armor_store",
 ]
 ## 효과 사전에는 있지만 아직 코드가 없는 부품 (쓰면 오류로 알려준다)
 const PLANNED_EFFECTS: Array[String] = [
-	"damage", "execute", "revive", "poison", "surrender", "phase_hp",
+	"damage", "revive", "poison", "surrender", "phase_hp",
 	"counter", "counter_plus", "cleanse", "mp_up", "swap_ally", "pull",
 ]
 ## 효과 칸이 몇 묶음인가 (effect1~, effect2~)
@@ -371,6 +375,17 @@ func _make_basic_attacks() -> void:
 	ranged.is_basic_attack = true
 	_save(ranged, "res://data/skills/basic_ranged.tres")
 	_skills["basic_ranged"] = ranged
+
+	var drop := SkillData.new()  # C-125: 뒷줄 영주의 기본 공격
+	drop.id = "basic_blood_drop"
+	drop.display_name = "핏방울"
+	drop.description = "적 1명 원거리 어둠 공격 (배율 0.8) — 뒷줄에 선 영주의 기본 공격"
+	drop.reach = BattleTypes.Reach.RANGED
+	drop.power = 0.8
+	drop.element = BattleTypes.Element.DARK
+	drop.is_basic_attack = true
+	_save(drop, "res://data/skills/basic_blood_drop.tres")
+	_skills["basic_blood_drop"] = drop
 
 
 func _make_skill(row: Dictionary) -> void:

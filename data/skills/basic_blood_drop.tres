@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_3uvbg"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_6wupa"]
+
+[resource]
+script = ExtResource("2_6wupa")
+id = "basic_blood_drop"
+display_name = "핏방울"
+description = "적 1명 원거리 어둠 공격 (배율 0.8) — 뒷줄에 선 영주의 기본 공격"
+reach = 1
+element = 4
+power = 0.8
+is_basic_attack = true

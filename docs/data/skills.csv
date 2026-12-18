@@ -1,8 +1,8 @@
 id,name,owner,grade,kind,trigger,trigger_value,limit,target,use_row,range,weight,cost_type,cost,cooldown_sec,ai_condition,ai_value,power,element,effect1,value1,chance1,sec1,effect2,value2,chance2,sec2,note
-drain_slash,흡혈 베기,lord,,unique_skill,,,,enemy_one,front,melee,2,none,0,6,,,1.4,physical,drain,30,,,,,,,영주 시작 스킬. 준 피해 30%만큼 HP 회복
-blood_armor,피의 갑옷,lord,,unique_skill,,,,self,any,self,1,hp_pct,5,8,,,0,none,damage_cut,40,,5,,,,,영주 시작 스킬. 5초 동안 받는 피해 -40%
-charm_eye,매혹의 눈,lord,common,active,,,,enemy_one,any,ranged,2,hp_pct,10,12,,,0,dark,charm,,,4,,,,,보스에게는 실패
-blood_storm,피의 폭풍,lord,uncommon,active,,,,enemy_all,any,ranged,3,hp_pct,20,20,,,0.9,dark,kill_heal,5,,,,,,,쓰러뜨린 적마다 최대 HP 5% 추가 회복 (기본 처치 회복과 별도)
+drain_slash,흡혈 베기,lord,,unique_skill,,,,enemy_one,front,melee,2,none,0,6,,,1.4,physical,drain,30,,,,,,,영주 시작 카드 · 근접. 준 피해 30%만큼 HP 회복
+blood_armor,피의 갑옷,lord,,unique_skill,,,,self,front,self,1,hp_pct,5,8,,,0,none,damage_cut,40,,5,armor_store,50,,,"영주 시작 카드 · 근접 (앞줄 전용). 5초 동안 받는 피해 -40%, 막은 피해 1마다 다음 카드 위력 +1% (최대 +50%, C-125)"
+charm_eye,매혹의 눈,lord,common,active,,,,enemy_one,any,ranged,2,hp_pct,10,20,,,0,dark,charm,,,4,,,,,원거리. 튜토리얼 첫 스킬 카드 (C-125). 정예 성공 50% · 보스 면역 · 같은 적 15초 내성
+blood_storm,피의 폭풍,lord,uncommon,active,,,,enemy_all,any,ranged,3,hp_pct,20,20,,,0.9,dark,kill_heal,5,,,detonate,,,,원거리. 쓰러뜨린 적마다 최대 HP 5% 추가 회복 + 남은 출혈을 한 번에 터뜨림 (C-125)
 hammer_stun,망치 내려치기,warrior,common,active,,,,enemy_one,front,melee,2,none,0,18,enemy_casting,,1.2,physical,stun,,30,2.5,,,,,
 guard_ally,수호,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,none,0,12,lord_hp_below,60,0,none,cover,,,5,,,,,볼크 고유. 5초 동안 지정한 아군 대신 피해를 받음
 aimed_shot,조준 사격,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,none,0,12,,,1.8,physical,,,,,,,,,리라 고유
@@ -30,10 +30,11 @@ guard_ally_lv4,수호+,warrior,uncommon,unique_skill,,,,ally_one,front,self,1,no
 aimed_shot_lv4,조준 사격+,archer,rare,unique_skill,,,,enemy_one,back,ranged,2,none,0,12,,,1.8,physical,pierce,30,,,,,,,4레벨 강화: 방어 30% 무시
 ap_loan_lv4,시간 대출+,buffer,common,unique_skill,,,,ally_one,any,self,1,none,0,12,,,0,none,card_cut,4,,,rest:self,4,,,4레벨 강화판. 지금은 기본판과 같음 (C-004)
 cleaver_frenzy_lv4,식칼 난도질+,assassin,uncommon,unique_skill,,,,enemy_one,front,ranged,2,none,0,12,,,0.5,physical,multi_hit,3,,,bleed,,30,,4레벨 강화: 출혈 30%
-blood_stab,핏빛 찌르기,lord,common,active,,,,enemy_one,front,melee,1,hp_pct,3,6,,,1.0,physical,bleed,,30,,,,,,"적 1명 배율 1.0, 출혈 30%"
-fang_bite,송곳니,lord,common,active,,,,enemy_one,front,melee,1,none,0,6,,,0.8,physical,drain,50,,,,,,,"적 1명 배율 0.8, 흡혈 50%"
-blood_surge,혈액 역류,lord,uncommon,active,,,,self,any,self,1,hp_pct,10,15,,,0,none,atk_up,30,,5,,,,,5초 동안 공격력 +30%
-blood_chain,피의 사슬,lord,uncommon,active,,,,enemy_one,any,ranged,2,hp_pct,6,10,,,1.1,dark,delay,1,,,,,,,"적 1명 배율 1.1, 대상 다음 행동 +1박자"
+blood_stab,핏빛 찌르기,lord,common,active,,,,enemy_one,front,melee,1,hp_pct,3,6,,,0.7,physical,bleed,,100,,,,,,"근접. 적 1명 배율 0.7, 출혈 100%"
+fang_bite,송곳니,lord,common,active,,,,enemy_one,front,melee,1,none,0,6,,,0.8,physical,drain,50,,,execute,25,,,"근접. 적 1명 배율 0.8, 흡혈 50%. 보통 적 HP 25%↓면 목을 문다 (마무리 + 흡혈 +50%)"
+blood_surge,혈액 역류,lord,uncommon,active,,,,self,front,self,1,hp_pct,10,15,,,0,none,atk_up,30,,5,,,,,근접 (앞줄 전용). 5초 동안 공격력 +30%
+blood_chain,피의 사슬,lord,uncommon,active,,,,enemy_one,any,ranged,2,hp_pct,6,10,,,1.1,dark,delay,1,,,cast_delay,2,,,"원거리. 적 1명 배율 1.1, 대상 다음 행동 +1박자, 예고 바 +2초 (보스도, C-125)"
+blood_mist,핏빛 안개,lord,uncommon,active,,,,enemy_one,any,ranged,2,none,0,10,,,1.0,dark,drain,40,,,,,,,원거리 (C-125 새 카드). HP 비용 없음 · 흡혈 40%
 shield_bash,방패 치기,warrior,common,active,,,,enemy_one,front,melee,1,none,0,12,enemy_casting,,0.8,physical,stun,,20,,,,,,"적 1명 배율 0.8, 기절 20%"
 brace,버티기,warrior,common,active,,,,self,any,self,1,none,0,12,,,0,none,def_up,3,,10,,,,,자신 방어력 +3 (10초)
 smith_strike,대장장이의 일격,warrior,uncommon,active,,,,enemy_one,front,melee,2,none,0,12,,,1.4,physical,armor_break,4,,10,,,,,"적 1명 배율 1.4, 방어 깨기 4 (10초)"
@@ -48,7 +49,7 @@ command,작전 지시,buffer,common,active,,,,ally_one,any,self,2,none,0,12,,,0,
 rally_all,전원 격려,buffer,uncommon,active,,,,ally_all,any,self,2,none,0,12,,,0,none,atk_up,10,,10,,,,,아군 전체 공격력 +10% (10초)
 flank,뒤로 돌아가기,assassin,common,active,,,,enemy_one,front,ranged,1,none,0,12,,,0.9,physical,,,,,,,,,적 1명(뒷줄 가능) 배율 0.9
 mince,다지기,assassin,common,active,,,,enemy_one,front,melee,2,none,0,12,,,0.5,physical,multi_hit,3,,,,,,,적 1명 배율 0.5 × 3
-blood_frenzy,광란,lord,rare,active,,,,self,any,self,0,hp_pct,10,30,,,0,none,card_cut:all,,,,,,,,10레벨. 다른 카드 재사용을 모두 0으로
+blood_frenzy,광란,lord,rare,active,,,,self,any,self,0,hp_pct,10,30,,,0,none,card_cut:all,,,,,,,,원거리 (어느 줄). 다른 카드 재사용을 모두 0으로
 time_loan_all,시간 일괄 상환,buffer,rare,active,,,,ally_all,any,self,2,none,0,24,,,0,none,haste,,,,,,,,"아군 전체 박자 시계 즉시 0 (C-056 핀치 ① 시간 버퍼 9레벨, 임시)"
 golden_rally,금화의 힘,buffer,rare,active,,,,ally_all,any,self,2,none,0,20,,,0,none,atk_up,25,,10,,,,,"아군 전체 공격력 +25% (10초) (C-056 핀치 ② 금화 버퍼 9레벨, 임시)"
 butcher_chop,정육 내려치기,assassin,uncommon,active,,,,enemy_one,front,melee,2,none,0,12,,,1.5,physical,armor_break,4,,10,,,,,"적 1명 배율 1.5 · 방어 깨기 4 (C-056 마르타 ① 처형자, 임시)"

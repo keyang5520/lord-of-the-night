@@ -21,7 +21,8 @@ enum Cost { NONE, HP_PCT }
 ## ELEMENT 공격 속성 바꾸기(param=속성 id), PIERCE 방어력 N% 무시 (effects.md 3-1)
 enum Effect { NONE, DRAIN, EVADE, CHARM, STUN, COVER, BLEED, WEAKEN, HEAL, DAMAGE_CUT, KILL_HEAL,
 	VULNERABLE, ARMOR_BREAK, DELAY, HASTE, ATK_UP, DEF_UP, TAUNT, REGEN,
-	SUMMON, CARD_CUT, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT, PIERCE, REST }
+	SUMMON, CARD_CUT, FLEE_SELF, IMMUNE, MULTI_HIT, ELEMENT, PIERCE, REST,
+	EXECUTE, DETONATE, CAST_DELAY, ARMOR_STORE }  # C-125: 마무리 (보통 적 HP n%↓) · 출혈 터뜨리기 · 예고 바 +n초 · 막은 피해 모으기 (최대 +n%)
 ## 카드 등급 (skill-cards.md 2장). 적 스킬·영주 시작 스킬은 NONE
 enum Grade { NONE, COMMON, UNCOMMON, RARE, UNIQUE }
 ## active: 눌러서 쓰는 스킬, passive: 조건에 자동 발동, unique_skill: 캐릭터 고유 스킬 (풀 밖)

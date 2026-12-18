@@ -129,6 +129,9 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 			scaled[base] = scale_enemy(base, encounter.enemy_level, rules)
 		list.append(BattleUnit.new(scaled[base], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)
+	for unit in list:  # 뒷줄 영주 (C-125): 기본 공격 = 핏방울
+		if unit.data.is_lord and unit.team == BattleUnit.Team.PLAYER and not unit.is_front():
+			set_lord_back(unit)
 	var logic := BattleLogic.new(list, rules)
 	logic.enemy_first = encounter.enemy_first
 	logic.ambush = encounter.ambush
@@ -146,6 +149,30 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
 	return logic
+
+
+## 뒷줄에 선 영주 (C-125): 기본 공격을 핏방울 (원거리 0.8 어둠)로. 근접 카드는 usable_row 앞줄이라 저절로 잠김
+static func set_lord_back(unit: BattleUnit) -> void:
+	unit.set_meta("melee_basic", unit.data.basic_attack)
+	unit.data = unit.data.duplicate()
+	unit.data.basic_attack = load("res://data/skills/basic_blood_drop.tres")
+
+
+## 앞줄 아군이 다 쓰러지면 뒷줄 영주가 앞으로 걸어 나옴 (C-125): 빈 앞줄 칸 · 기본 공격 · 근접 카드가 돌아옴
+func _lord_step_forward() -> void:
+	var lord: BattleUnit = get_lord()
+	if lord == null or not lord.is_active() or lord.is_front():
+		return
+	if _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.is_front()).size() > 0:
+		return
+	for slot: int in [1, 0, 2]:
+		if unit_at(BattleUnit.Team.PLAYER, slot) == null:
+			lord.slot = slot
+			if lord.has_meta("melee_basic"):
+				lord.data.basic_attack = lord.get_meta("melee_basic")
+			message.emit("앞줄이 무너졌다 — %s 앞으로 나선다! (근접 카드 풀림)" % BattleTypes.josa(lord.get_display_name(), "이", "가"))
+			changed.emit()
+			return
 
 
 ## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨. 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
@@ -916,6 +943,8 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 	_card_in_use = true
 	use_skill(lord, skill, target)
 	_card_in_use = false
+	if skill.deals_damage() and lord.armor_charge > 0.0:  # 피의 갑옷이 모은 위력은 피해 카드 한 장에 다 씀 (C-125)
+		lord.armor_charge = 0.0
 	lord.acted_at = time
 	if skill.weight > 0:
 		lord.beat_timer = lord.data.beat * skill.weight  # 다음 기본 공격이 늦어짐
@@ -1485,6 +1514,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		notes.append("피의 맹세")
 	# ① 기본 피해 (battle.md 2장)
 	var raw: float = attack * skill.power
+	if attacker.data.is_lord and _card_in_use and attacker.armor_charge > 0.0:  # 피의 갑옷이 모은 위력 (C-125)
+		raw *= 1.0 + attacker.armor_charge / 100.0
+		notes.append("모은 피 +%d%%" % roundi(attacker.armor_charge))
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
 	var weak: bool = element != BattleTypes.Element.NONE and victim.data.weaknesses.has(element)
 	if weak:
@@ -1532,6 +1564,13 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		raw *= 1.0 + vulnerable / 100.0
 		notes.append("취약 +%d%%" % vulnerable)
 	var damage: int = maxi(roundi(raw), 1)
+	var execute: SkillEffect = skill.get_effect(BattleTypes.Effect.EXECUTE)
+	var executed: bool = execute != null and victim.data.tier == BattleTypes.Tier.NORMAL and not victim.data.is_boss and victim.hp <= victim.data.max_hp * execute.value / 100.0
+	if executed:  # 송곳니 「목을 문다」 (C-125): 보통 적 HP n%↓면 마무리 + 흡혈 +
+		damage = maxi(victim.hp, damage)
+		notes.append("목을 문다!")
+	if victim.team == BattleUnit.Team.PLAYER and victim.armor_store_max > 0 and victim.damage_cut > 0 and before_cut > raw:  # 피의 갑옷: 막은 피해를 모음 (C-125)
+		victim.armor_charge = minf(victim.armor_charge + (before_cut - raw), float(victim.armor_store_max))
 	victim.take_damage(damage)
 	hit.emit(attacker, victim, damage, {"crit": crit, "weak": weak, "counter": is_counter, "blocked": before_cut > raw, "skill_id": skill.id, "is_card": _card_in_use and attacker.data.is_lord, "weight": skill.weight})
 	_undying_coffin(victim)
@@ -1551,6 +1590,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	var drain_pct: int = passive_drain + (drain.value if drain != null else 0)
 	if _opt(attacker, "h_vampiric"):  # 흡혈 (C-121): 준 피해 10% 회복
 		drain_pct += rules.trait_vampiric_pct
+	if executed:
+		drain_pct += rules.execute_drain_bonus
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_10"):
 		drain_pct += 10  # 혈창고 2레벨
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_15"):
@@ -1565,6 +1606,13 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		_heal_note(attacker, floori(drained_hp), "흡혈")
 		if attacker.hp > before_hp:
 			drained.emit(attacker, attacker.hp - before_hp)
+	if skill.has_effect(BattleTypes.Effect.DETONATE) and victim.is_active() and victim.has_status(BattleTypes.Status.BLEED):  # 피의 폭풍 (C-125): 남은 출혈을 한 번에
+		var ticks: int = maxi(ceili(victim.statuses.get(BattleTypes.Status.BLEED, 0.0) / rules.bleed_interval), 1)
+		var burst: int = maxi(roundi(victim.data.max_hp * rules.bleed_hp_ratio), 1) * ticks
+		victim.remove_status(BattleTypes.Status.BLEED)
+		victim.take_damage(burst)
+		dot.emit(victim, burst, "burst")
+		message.emit("%s: 남은 출혈이 터졌다! %d 피해" % [victim.get_display_name(), burst])
 	_check_phase(victim)
 
 	if not victim.is_active():
@@ -1635,6 +1683,9 @@ func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:
 			_add_status(victim, HIT_STATUSES[e.effect], e)
 		elif e.effect == BattleTypes.Effect.DELAY and rng.randf() < e.chance:
 			_delay(victim, e.value)
+		elif e.effect == BattleTypes.Effect.CAST_DELAY and victim.is_casting():  # 피의 사슬 (C-125): 예고 바 +n초 (보스도)
+			victim.cast_left += e.value
+			message.emit("%s의 예고가 %d초 늦어진다" % [victim.get_display_name(), e.value])
 
 
 ## 다음 행동 +N박자 (C-051 6장: 피의 사슬 · 다리 쏘기 …). 예고 중이면 예고 바가 늘어남
@@ -1748,9 +1799,18 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 			message.emit("%s: %d초 동안 쉰다 (이자)" % [target.get_display_name(), rest])
 		BattleTypes.Effect.DELAY:
 			_delay(target, e.value)
+		BattleTypes.Effect.ARMOR_STORE:  # 피의 갑옷 (C-125): 이번 갑옷 동안 막은 피해를 모음 (최대 +n%)
+			target.armor_store_max = e.value
 		BattleTypes.Effect.CHARM:
 			if target != null and target.is_active():
 				var seconds: float = e.seconds if e.seconds > 0.0 else DEFAULT_SECONDS[BattleTypes.Status.CHARM]
+				if target.charm_resist_until > time:  # 같은 적은 내성 (C-125)
+					message.emit("%s: 매혹이 통하지 않는다 (내성 %s초)" % [target.get_display_name(), _sec(target.charm_resist_until - time)])
+					return
+				target.charm_resist_until = time + seconds + rules.charm_resist_seconds
+				if target.data.tier == BattleTypes.Tier.ELITE and rng.randf() >= rules.charm_elite_chance:  # 정예는 반반 (C-125)
+					message.emit("%s: 매혹을 떨쳐 냈다!" % target.get_display_name())
+					return
 				target.add_status(BattleTypes.Status.CHARM, seconds)
 				_interrupt(target)
 				message.emit("%s: 매혹되었다! %s초 동안 제 편을 공격한다" % [target.get_display_name(), _sec(seconds)])
@@ -1921,6 +1981,8 @@ func _knock_out(unit: BattleUnit) -> void:
 	else:
 		message.emit("%s 부상으로 쓰러짐" % unit.get_display_name())
 	knocked_out.emit(unit, unit.team == BattleUnit.Team.ENEMY and not _team_active(BattleUnit.Team.ENEMY) and wave_index >= waves.size())
+	if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
+		_lord_step_forward()
 
 
 # ── 이긴 이유 (battle.md) ─────────────────────────────

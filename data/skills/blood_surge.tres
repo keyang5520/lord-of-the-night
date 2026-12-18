@@ -19,6 +19,7 @@ grade = 2
 cost_type = 1
 cost = 10
 cooldown_sec = 15.0
+usable_row = 1
 target = 3
 reach = 2
 element = 0

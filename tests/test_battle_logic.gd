@@ -49,6 +49,7 @@ func _init() -> void:
 	_run("레벨업 스킬 (C-047)", _test_levelup_skills)
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
+	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
 	_run("아이템 아이콘 (C-095)", _test_item_icons)
@@ -1558,3 +1559,117 @@ func _test_fx_signals() -> void:
 	logic._hit(lord, lord.data.basic_attack, wolf)
 	logic.run_for(0.2)
 	_check(downs.size() == 1 and downs[0][0] == wolf and bool(downs[0][1]) and logic.get_result() == BattleLogic.Result.VICTORY, "knocked_out: 마지막 적이면 last_enemy = true")
+
+
+func _card(id: String) -> SkillData:
+	return load("res://data/skills/%s.tres" % id)
+
+
+func _test_lord_cards_c125() -> void:
+	# 카드 10장 = 시작 2 · 튜토리얼 1 (매혹) · 레벨업 7
+	var lord_data: UnitData = load("res://data/units/lord.tres")
+	var all: Array[String] = []
+	for s in lord_data.skills:
+		all.append(s.id)
+	all.append_array(Array(lord_data.levelup_skills))
+	var plan: RunPlan = load("res://data/run/stage1_field.tres")
+	all.append(plan.first_card)
+	var melee: Array = all.filter(func(id: String) -> bool: return _card(id).usable_row == BattleTypes.Row.FRONT)
+	_check(all.size() == 10 and not Array(lord_data.levelup_skills).has("charm_eye") and lord_data.levelup_skills.has("blood_mist") and melee.size() == 5 and plan.first_card == "charm_eye",
+		"영주 카드 10장 (근접 5: %s) · 레벨업 7에 매혹 없음 · 핏빛 안개 있음" % [melee])
+	var mist: SkillData = _card("blood_mist")
+	_check(mist.weight == 2 and mist.cooldown_sec == 10.0 and mist.cost_type == BattleTypes.Cost.NONE and mist.element == BattleTypes.Element.DARK and mist.get_effect(BattleTypes.Effect.DRAIN).value == 40 and mist.usable_row == BattleTypes.Row.ANY,
+		"핏빛 안개: 무게 2 · 재사용 10초 · HP 비용 없음 · 어둠 · 흡혈 40% · 어느 줄")
+	# 뒷줄 영주: 핏방울 · 근접 카드 잠김 · 앞줄이 다 쓰러지면 앞으로
+	var ally := _unit(P, 1, _data("볼크", 100, 5, 0))
+	var lord := _unit(P, 3, _data("영주", 200, 10, 0, {"is_lord": true}))
+	var foe := _unit(E, 0, _data("적", 500, 5, 0))
+	BattleLogic.set_lord_back(lord)
+	var logic := _logic([ally, lord, foe])
+	_check(lord.data.basic_attack.id == "basic_blood_drop" and lord.data.basic_attack.reach == BattleTypes.Reach.RANGED and is_equal_approx(lord.data.basic_attack.power, 0.8) and lord.data.basic_attack.element == BattleTypes.Element.DARK,
+		"뒷줄 영주의 기본 공격 = 핏방울 (원거리 0.8 어둠)")
+	_check(logic.skill_block_reason(lord, _card("drain_slash")) == "앞줄에서만" and logic.skill_block_reason(lord, _card("blood_armor")) == "앞줄에서만" and logic.skill_block_reason(lord, mist) == "",
+		"뒷줄이면 근접 카드 잠김 · 원거리 카드는 됨")
+	ally.hp = 0
+	logic._knock_out(ally)
+	_check(lord.is_front() and lord.data.basic_attack.id != "basic_blood_drop" and logic.skill_block_reason(lord, _card("drain_slash")) == "", "앞줄이 다 쓰러지면 영주가 앞으로 (기본 공격 · 근접 카드 돌아옴, 칸 %d)" % lord.slot)
+	# 매혹: 정예 50% · 보스 면역 · 같은 적 15초 내성
+	var charm: SkillData = _card("charm_eye")
+	_check(charm.cooldown_sec == 20.0, "매혹의 눈 재사용 20초")
+	var won: int = 0
+	for i in 200:
+		var me := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+		var elite := _unit(E, 0, _data("정예", 100, 10, 0, {"tier": BattleTypes.Tier.ELITE}))
+		var l := _logic([me, elite])
+		l.rng.seed = i
+		l.use_skill(me, charm, elite)
+		if elite.has_status(BattleTypes.Status.CHARM):
+			won += 1
+	_check(won > 70 and won < 130, "정예 매혹 성공 약 50%% (%d/200)" % won)
+	var me2 := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+	var plain := _unit(E, 0, _data("적", 100, 10, 0))
+	var boss := _unit(E, 1, _data("보스", 100, 10, 0, {"is_boss": true}))
+	var l2 := _logic([me2, plain, boss])
+	l2.use_skill(me2, charm, plain)
+	plain.remove_status(BattleTypes.Status.CHARM)
+	l2.use_skill(me2, charm, plain)
+	_check(not l2.get_skill_targets(me2, charm).has(boss) and not plain.has_status(BattleTypes.Status.CHARM) and plain.charm_resist_until > l2.time, "보스 면역 · 같은 적은 내성 (매혹 4초 + 15초)")
+	# 송곳니: 보통 적 HP 25%↓면 목을 문다 (정예는 아님)
+	var biter := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+	biter.hp = 100
+	var weak := _unit(E, 0, _data("적", 100, 10, 0))
+	weak.hp = 20
+	var tough := _unit(E, 1, _data("정예", 100, 10, 0, {"tier": BattleTypes.Tier.ELITE}))
+	tough.hp = 20
+	var l3 := _logic([biter, weak, tough])
+	l3.use_skill(biter, _card("fang_bite"), weak)
+	_check(not weak.is_active() and biter.hp >= 100 + 20, "송곳니: HP 20%% 보통 적 → 목을 문다 (20 피해 · 흡혈 100%% = +20 이상, HP %d)" % biter.hp)
+	l3.use_skill(biter, _card("fang_bite"), tough)
+	_check(tough.is_active() and tough.hp == 12, "정예에겐 마무리 없음 (8 피해)")
+	# 피의 폭풍: 남은 출혈을 한 번에
+	var stormer := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+	var bleeder := _unit(E, 0, _data("적", 1000, 10, 0))
+	var l4 := _logic([stormer, bleeder])
+	bleeder.add_status(BattleTypes.Status.BLEED, 15.0)
+	var before: int = bleeder.hp
+	l4.use_skill(stormer, _card("blood_storm"), null)
+	var per_tick: int = maxi(roundi(1000 * l4.rules.bleed_hp_ratio), 1)
+	var ticks: int = ceili(15.0 / l4.rules.bleed_interval)
+	_check(not bleeder.has_status(BattleTypes.Status.BLEED) and before - bleeder.hp == 9 + per_tick * ticks, "피의 폭풍: 출혈 터뜨림 (9 + %d × %d)" % [per_tick, ticks])
+	# 피의 갑옷: 막은 피해를 모아 다음 피해 카드 위력 + (최대 +50%)
+	var tank := _unit(P, 1, _data("영주", 500, 100, 0, {"is_lord": true}))
+	var smasher := _unit(E, 0, _data("적", 5000, 100, 0))
+	var l5 := _logic([tank, smasher])
+	l5.use_skill(tank, _card("blood_armor"))
+	l5.use_skill(smasher, smasher.data.basic_attack, tank)
+	_check(tank.armor_store_max == 50 and is_equal_approx(tank.armor_charge, 40.0), "갑옷: 100 피해 중 40 막음 → 다음 카드 +40%")
+	l5.use_skill(smasher, smasher.data.basic_attack, tank)
+	_check(is_equal_approx(tank.armor_charge, 50.0), "최대 +50%")
+	var hp0: int = smasher.hp
+	l5.use_card(_card("drain_slash"), smasher)
+	_check(hp0 - smasher.hp == roundi(100 * 1.4 * 1.5) and is_equal_approx(tank.armor_charge, 0.0), "흡혈 베기 위력 ×1.5 (%d) · 쓰면 0" % (hp0 - smasher.hp))
+	# 피의 사슬: 예고 바 +2초 (+ 다음 행동 +1박자)
+	var chainer := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+	var caster := _unit(E, 0, _data("적", 500, 10, 0))
+	var l6 := _logic([chainer, caster])
+	caster.cast_skill = _skill({"weight": 2})
+	caster.cast_left = 2.0
+	l6.use_skill(chainer, _card("blood_chain"), caster)
+	_check(caster.cast_left >= 2.0 + 2.0 + 1.9, "피의 사슬: 예고 바 +2초 + 1박자 (%.1f)" % caster.cast_left)
+	# 첫 스킬 카드 · 영주 자리 (런)
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	_check(run.grant_first_card() and run.cards_of("lord").has("charm_eye") and run.lord_equipped().find("charm_eye") == run.plan.first_card_slot and not run.grant_first_card(), "첫 스킬 카드: 매혹의 눈 → 3번 칸 (두 번은 안 줌, %s)" % [run.lord_equipped()])
+	run.lord_row = "back"
+	run.levels["lord"] = 5
+	var enc5: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	run.levels["lord"] = 6
+	var enc6: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var lord_slot: Callable = func(enc: EncounterData) -> int:
+		for i in enc.party.size():
+			if enc.party[i].is_lord:
+				return enc.party_slots[i]
+		return -1
+	_check(int(lord_slot.call(enc5)) < 3 and int(lord_slot.call(enc6)) >= 3 and not run.lord_back_open() == false, "영주 6레벨부터 뒷줄 (5레벨은 앞줄 그대로)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.lord_row == "back", "영주 자리 저장")

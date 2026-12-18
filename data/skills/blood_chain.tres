@@ -8,11 +8,16 @@ script = ExtResource("1_rpi10")
 effect = 13
 value = 1
 
+[sub_resource type="Resource" id="Resource_2ysvf"]
+script = ExtResource("1_rpi10")
+effect = 29
+value = 2
+
 [resource]
 script = ExtResource("2_rgrx6")
 id = "blood_chain"
 display_name = "피의 사슬"
-description = "적 1명 어둠 원거리 공격 (배율 1.1) → 대상의 다음 행동 +1박자"
+description = "적 1명 어둠 원거리 공격 (배율 1.1) → 대상의 다음 행동 +1박자 → "
 owner = "lord"
 grade = 2
 weight = 2
@@ -22,4 +27,4 @@ cooldown_sec = 10.0
 reach = 1
 element = 4
 power = 1.1
-effects = Array[ExtResource("1_rpi10")]([SubResource("Resource_8426l")])
+effects = Array[ExtResource("1_rpi10")]([SubResource("Resource_8426l"), SubResource("Resource_2ysvf")])

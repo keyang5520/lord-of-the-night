@@ -154,3 +154,7 @@ extends Resource
 ## 피의 맹세: 영주 HP 이 비율 아래면 공격 +
 @export var trait_oath_hp: float = 0.5
 @export var trait_oath_atk: float = 0.3
+## 영주 카드 (C-125, 임시): 매혹 정예 성공 확률 · 같은 적 매혹 내성 (초) · 송곳니 「목을 문다」 흡혈 + (%p)
+@export var charm_elite_chance: float = 0.5
+@export var charm_resist_seconds: float = 15.0
+@export var execute_drain_bonus: int = 50

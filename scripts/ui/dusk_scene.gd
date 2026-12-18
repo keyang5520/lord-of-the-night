@@ -235,6 +235,25 @@ func _refresh() -> void:
 func _lord_skills_panel() -> void:
 	var known: Array[SkillData] = _run.lord_known()
 	var equipped: Array[String] = _run.lord_equipped()
+	if _run.lord_back_open():  # 영주 자리 (C-125): 레벨 6부터 앞줄 · 뒷줄
+		_label("영주 자리", 16, Color(1.0, 0.75, 0.75))
+		var rows := HBoxContainer.new()
+		rows.name = "LordRow"
+		for entry: Array in [["front", "앞줄 (근접 카드 · 기본 공격)"], ["back", "뒷줄 (핏방울 · 근접 카드 잠김)"]]:
+			var b := Button.new()
+			b.name = "LordRow_" + String(entry[0])
+			b.toggle_mode = true
+			b.button_pressed = _run.lord_row == entry[0]
+			b.focus_mode = Control.FOCUS_NONE
+			b.text = String(entry[1])
+			b.tooltip_text = "뒷줄이면 기본 공격이 핏방울 (원거리 0.8 어둠)이 되고 근접 카드는 못 씀. 앞줄 아군이 다 쓰러지면 앞으로 나섬" if entry[0] == "back" else "앞줄 가운데: 근접 카드 · 기본 공격"
+			b.custom_minimum_size = Vector2(220, 32)
+			var row_id: String = entry[0]
+			b.pressed.connect(func() -> void:
+				_run.lord_row = row_id
+				_refresh())
+			rows.add_child(b)
+		_box.add_child(rows)
 	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
 	var flow := HFlowContainer.new()
 	flow.name = "LordSkills"
@@ -245,7 +264,7 @@ func _lord_skills_panel() -> void:
 		button.toggle_mode = true
 		button.button_pressed = on
 		button.focus_mode = Control.FOCUS_NONE
-		button.text = ("● " if on else "○ ") + skill.display_name + (" · HP %d%%" % skill.cost if skill.cost_type == BattleTypes.Cost.HP_PCT else "")
+		button.text = ("● " if on else "○ ") + skill.display_name + (" · HP %d%%" % skill.cost if skill.cost_type == BattleTypes.Cost.HP_PCT else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
 		button.tooltip_text = skill.description
 		button.disabled = not on and equipped.size() >= _run.lord_equip_slots()
 		button.custom_minimum_size = Vector2(150, 32)

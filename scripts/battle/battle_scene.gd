@@ -26,6 +26,7 @@ const LESSON_MOMENTS: Dictionary = {
 	"lord_targeted": "⚠ 붉은 예고 바가 영주를 노립니다 — 「피의 갑옷」으로 피해를 줄이세요 [2]",
 	"subdue": "✋ 손 아이콘을 눌러 제압하세요 (전투 뒤 설득)",
 	"flee": "「도망칠 셈이다!」 — 바가 차기 전에 HP를 20% 아래로 깎고 제압하세요",
+	"charm_cast": "⏸ 궁수가 「조준 사격」을 겨눕니다 — 「매혹의 눈」으로 그 궁수를 홀리면 예고가 끊깁니다. 카드를 누르고 [계속]",
 }
 
 ## 전투 선택 메뉴를 거치지 않고 이 씬을 바로 실행(F6)할 때 쓰는 기본 전투
@@ -342,7 +343,16 @@ func _lesson_moments() -> void:
 			if _logic.thirst_bonus(lord) > 0.0:
 				_moment("thirst")
 		"tutorial_4":
-			if _logic.lord_targeted():
+			var charm: SkillData = null
+			for card in cards:
+				if card.has_effect(BattleTypes.Effect.CHARM):
+					charm = card
+			var aiming: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_active() and u.is_casting() and u.cast_skill.id == "bandit_aimed_shot")
+			if charm != null and aiming and not _lesson_shown.has("charm_cast"):  # 매혹 안내 (C-125): 한 번만 자동 일시정지
+				_moment("charm_cast")
+				if not _paused:
+					_toggle_pause()
+			elif _logic.lord_targeted():
 				_moment("lord_targeted")
 		"tutorial_5":
 			if _logic.units.any(func(u: BattleUnit) -> bool: return u.flee_left > 0.0):
@@ -700,6 +710,10 @@ func _show_run_result(lines: PackedStringArray) -> void:
 	run.record_battle(_logic, encounter)
 	for unit_id: String in run.last_level_ups:
 		lines.append("레벨 업! %s Lv%d (HP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
+	if run.first_card_new != "":  # 튜토리얼 첫 스킬 카드 (C-125)
+		_show_first_card(run.first_card_new)
+		lines.append("첫 스킬 카드: 「%s」 — %d번 칸에 끼웠다." % [RunState.load_card(run.first_card_new).display_name, run.plan.first_card_slot + 1])
+		run.first_card_new = ""
 	if GameState.territory_battle:  # 영지 사건 전투 (C-017): 영지로 돌아감 (낮 시계는 전투 동안 멈춰 있었음)
 		GameState.territory_battle = false
 		GameState.field_encounter = null
@@ -933,6 +947,45 @@ func _set_targeting(units: Array[BattleUnit]) -> void:
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.targetable = unit != null and units.has(unit)
+
+
+## 「첫 스킬 카드」 창 (C-125): 카드 한 장 · 한 줄 · [받는다]. 결과 창 위에 뜸
+func _show_first_card(card_id: String) -> void:
+	var card: SkillData = RunState.load_card(card_id)
+	var shade := ColorRect.new()
+	shade.name = "FirstCard"
+	shade.color = Color(0, 0, 0, 0.7)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(shade)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.add_theme_constant_override("separation", 14)
+	shade.add_child(box)
+	var title := Label.new()
+	title.text = "첫 스킬 카드"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color("f1c40f"))
+	box.add_child(title)
+	var tile: CardTile = CardTile.create().setup({"id": card_id, "name_prefix": "FirstCard_", "star": clampi(int(card.grade), 1, 4), "size": Vector2(150, 240),
+		"art_text": card.display_name.left(1), "name": card.display_name, "subs": [card.description], "foots": ["원거리 · 어느 줄에서나"]})
+	tile.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(tile)
+	var note := Label.new()
+	note.text = "우두머리의 눈빛을 빼앗았다. 「%s」를 %d번 칸에 끼웠습니다.
+적이 큰 기술을 겨눌 때 (붉은 예고 바) 홀리면 끊을 수 있어요." % [card.display_name, GameState.run.plan.first_card_slot + 1]
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+	var ok := Button.new()
+	ok.name = "FirstCardOk"
+	ok.text = "받는다"
+	ok.custom_minimum_size = Vector2(160, 40)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(shade.queue_free)
+	box.add_child(ok)
 
 
 func _clear_menu(prompt: String) -> void:

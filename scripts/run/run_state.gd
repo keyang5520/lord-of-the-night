@@ -126,6 +126,10 @@ var dawn_pending: bool = false
 var region: String = ""
 ## 출전 위치 (C-117): "castle" 또는 열린 포탈 거점 자리 id (출발 준비 화면에서 고름)
 var deploy_site: String = "castle"
+## 영주 자리 (C-125): "front" 앞줄 · "back" 뒷줄 (영주 레벨 lord_back_level부터, 출발 준비 화면에서 고름)
+var lord_row: String = "front"
+## 방금 받은 첫 스킬 카드 id (전투 결과 화면이 「첫 스킬 카드」를 띄우고 비움)
+var first_card_new: String = ""
 ## 포탈 건물로 고른 이 밤의 출전 위치 ("" = 성문 · 출전 위치 그대로)
 var portal_pick: String = ""
 ## 영지 분노 0~100 (C-119): 영지 → 값. 북 영지 값의 옛 이름이 dwarf_rage (드워프 호감 · 공물 코드가 씀)
@@ -309,6 +313,8 @@ func progress_text() -> String:
 func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
+	if logic.get_result() == BattleLogic.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
+		grant_first_card()
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
@@ -927,6 +933,8 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 		members = territory_party_units(party_ids)
 	for unit in members:
 		var melee: bool = unit.basic_attack != null and unit.basic_attack.reach == BattleTypes.Reach.MELEE
+		if unit.is_lord and lord_back():  # 뒷줄 영주 (C-125): 기본 공격은 전투에서 핏방울로
+			melee = false
 		var slot: int = -1
 		if melee and not front_order.is_empty():
 			slot = front_order.pop_front()
@@ -1689,6 +1697,32 @@ func card_slots(unit_id: String) -> int:
 	if int(levels.get(unit_id, 1)) >= plan.companion_extra_slot_level:
 		extra += 1
 	return plan.companion_learned_slots + extra
+
+
+## 영주가 뒷줄에 서나 (C-125): 고른 자리가 뒷줄이고 레벨이 됨
+func lord_back() -> bool:
+	return lord_row == "back" and lord_back_open()
+
+
+func lord_back_open() -> bool:
+	return int(levels.get("lord", 1)) >= plan.lord_back_level
+
+
+## 튜토리얼 첫 스킬 카드 (C-125): 매혹의 눈을 배우고 3번 칸에 끼움 (밤 사냥 중이어도). 이미 알면 아무것도 안 함
+func grant_first_card() -> bool:
+	if plan.first_card == "" or cards_of("lord").has(plan.first_card) or load_card(plan.first_card) == null:
+		return false
+	var list: Array = cards.get("lord", [])
+	list.append(plan.first_card)
+	cards["lord"] = list
+	var equipped: Array[String] = lord_equipped()
+	equipped.erase(plan.first_card)
+	if equipped.size() >= lord_equip_slots():
+		equipped.resize(lord_equip_slots() - 1)
+	equipped.insert(mini(plan.first_card_slot, equipped.size()), plan.first_card)
+	lord_loadout = equipped
+	first_card_new = plan.first_card
+	return true
 
 
 ## 영주 스킬 장착 칸: 4, 영주 각성 ② (C-050) +1
@@ -3428,7 +3462,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3505,6 +3539,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.dawn_pending = bool(d.get("dawn_pending", false))
 	run.region = String(d.get("region", ""))
 	run.deploy_site = String(d.get("deploy_site", "castle"))
+	run.lord_row = String(d.get("lord_row", "front"))
 	run.portal_pick = String(d.get("portal_pick", ""))
 	run.dwarf_rage = int(d.get("dwarf_rage", 0))  # 옛 저장: 북 영지 분노만
 	var rr: Dictionary = d.get("realm_rage", {})

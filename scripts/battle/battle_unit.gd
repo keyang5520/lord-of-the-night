@@ -35,6 +35,11 @@ var crouching: bool = false
 var crouched_last: bool = false
 ## 받는 피해 -N% (피의 갑옷), 남은 초
 var damage_cut: int = 0
+## 피의 갑옷 (C-125): 막은 피해로 모은 다음 카드 위력 + (%) · 모을 수 있는 최대 (갑옷을 쓰면 정해짐)
+var armor_charge: float = 0.0
+var armor_store_max: int = 0
+## 매혹 내성 (C-125): 이 전투 시각까지 다시 매혹 안 됨
+var charm_resist_until: float = -1.0
 var damage_cut_left: float = 0.0
 ## 반격 패시브: 다시 반격할 수 있을 때까지 남은 초
 var counter_cd: float = 0.0

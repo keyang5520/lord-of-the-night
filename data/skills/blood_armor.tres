@@ -9,18 +9,24 @@ effect = 9
 value = 40
 seconds = 5.0
 
+[sub_resource type="Resource" id="Resource_y3u71"]
+script = ExtResource("1_4wlbm")
+effect = 30
+value = 50
+
 [resource]
 script = ExtResource("2_wa7wx")
 id = "blood_armor"
 display_name = "피의 갑옷"
-description = "자신 → 5초 동안 받는 피해 -40%"
+description = "자신 → 5초 동안 받는 피해 -40% → "
 owner = "lord"
 kind = 2
 cost_type = 1
 cost = 5
 cooldown_sec = 8.0
+usable_row = 1
 target = 3
 reach = 2
 element = 0
 power = 0.0
-effects = Array[ExtResource("1_4wlbm")]([SubResource("Resource_1u5qb")])
+effects = Array[ExtResource("1_4wlbm")]([SubResource("Resource_1u5qb"), SubResource("Resource_y3u71")])
