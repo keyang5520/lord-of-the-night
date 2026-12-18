@@ -26,6 +26,7 @@ func _init() -> void:
 
 	print("서장 1 · 2밤 전투 (각 %d판 · 목표 밤마다 버틴 비율 60~75%%)" % RUNS)
 	print("  전투                                        Lv  파티  승률   시간    남은HP(파티)  영주HP  쓰러진 동료")
+	var night_battles: Dictionary = {}
 	for day: int in [1, 2]:
 		var battles: Array = []  # [그룹, 레벨, 선제, 파티]
 		for entry: Dictionary in map.tutorial[day]:
@@ -59,30 +60,8 @@ func _init() -> void:
 				downs += stats[2]
 			print("  %d밤 %-12s %-26s %2d  %d명  %3d%%  %5.1f초     %4.0f%%       %4.0f%%     %.1f%s" % [day, b[4], String(b[0]).replace("|", "+"), b[1], (b[3] as Array).size(),
 				wins * 100 / RUNS, seconds / RUNS, party_hp / RUNS * 100, lord_hp / RUNS * 100, float(downs) / RUNS, "  (적 선제)" if b[2] else ""])
-		# 밤 전체: HP를 이어서
-		for seed_value in RUNS:
-			var hp: Dictionary = {}
-			var alive: bool = true
-			var last: BattleLogic = null
-			for b: Array in battles:
-				var logic: BattleLogic = _logic(day, b, rules, seed_value * 7 + 1)
-				for unit in logic.units:
-					if unit.team == P and hp.has(unit.data.id):
-						unit.hp = hp[unit.data.id]
-						if unit.hp <= 0:
-							unit.leave_field()
-				_fight(logic)
-				last = logic
-				if logic.get_result() != BattleLogic.Result.VICTORY:
-					alive = false
-					break
-				for unit in logic.units:
-					if unit.team == P:
-						hp[unit.data.id] = unit.hp
-			if alive:
-				night_wins += 1
-				night_hp += _party_stats(last)[0]
-		print("  → %d밤 전체 (HP 이어서): 버틴 비율 %3d%%, 버텼을 때 남은 파티 HP %3.0f%%" % [day, night_wins * 100 / RUNS, night_hp / maxi(night_wins, 1) * 100])
+		night_battles[day] = battles
+	_report_chain(night_battles, map, rules)
 	quit(0)
 
 
@@ -164,3 +143,58 @@ func _party_stats(logic: BattleLogic) -> Array:
 		elif unit.hp <= 0:
 			downs += 1
 	return [float(hp) / max_hp, lord, downs]
+
+
+## 실제 흐름으로 두 밤을 이어서 (C-139): 같은 런에서 make_field_encounter → from_encounter(run) → record_battle.
+## 이어지는 HP · 레벨업 HP 가득 · 첫 스킬 카드 · 1밤 경험치가 2밤으로. 1밤에 지면 그 밤 끝, 2밤은 그대로 나감.
+func _report_chain(night_battles: Dictionary, map: NightMapData, rules: FieldRules) -> void:
+	var lessons: Dictionary = {}  # 「그룹|자리」 → 전투 안내 번호
+	for day: int in [1, 2]:
+		for entry: Dictionary in map.tutorial[day]:
+			if entry.has("lessons") and entry.has("battles"):
+				lessons[String(entry.battles[0]) + "@" + String(entry.site)] = int(entry.lessons[0])
+	lessons[String(map.strong.w_t5.group) + "@w_t5"] = 5
+	var survived: Dictionary = {1: 0, 2: 0}
+	var left_hp: Dictionary = {1: 0.0, 2: 0.0}
+	var lord_level2: float = 0.0
+	var died_at: Dictionary = {}
+	for seed_value in RUNS:
+		var run := RunState.new(load(PLAN))
+		run.start()
+		for day: int in [1, 2]:
+			run.night_index = day - 1
+			run.hp.clear()
+			run.thirst_gauge = 0.0
+			if day == 2:
+				var t: TerritoryLogic = run.territory
+				t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+				t.next_uid += 1
+				run.add_hunter(2, "archer", "브람", "h_bram")
+				lord_level2 += int(run.levels.get("lord", 1))
+			var alive: bool = true
+			var last: BattleLogic = null
+			for b: Array in night_battles[day]:
+				var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), FieldLogic.Initiative.ENEMY_FIRST if b[2] else FieldLogic.Initiative.PLAYER_FIRST)
+				encounter.lesson = "tutorial_%d" % int(lessons.get(String(b[0]) + "@" + String(b[4]), 0))
+				if (b[3] as Array).has("bram_guest"):
+					run.add_guest_ally(encounter, "h_bram")
+				if day <= rules.back_bite_until_day:
+					encounter.back_bite_chance = rules.back_bite_chance
+					encounter.back_bite_enemies = rules.back_bite_enemies.split("|", false)
+				var logic := BattleLogic.from_encounter(encounter, run)
+				logic.rng.seed = seed_value * 7 + day
+				_fight(logic)
+				run.record_battle(logic, encounter)
+				last = logic
+				if logic.get_result() != BattleLogic.Result.VICTORY:
+					alive = false
+					var key: String = "%d밤 %s" % [day, b[4]]
+					died_at[key] = int(died_at.get(key, 0)) + 1
+					break
+			if alive:
+				survived[day] += 1
+				left_hp[day] += _party_stats(last)[0]
+	print("  [실제 흐름 · 레벨업 HP 가득 · 1밤 경험치 이어서]")
+	for day: int in [1, 2]:
+		print("  → %d밤 전체: 버틴 비율 %3d%%, 버텼을 때 남은 파티 HP %3.0f%%" % [day, survived[day] * 100 / RUNS, left_hp[day] / maxi(survived[day], 1) * 100])
+	print("  2밤 시작 영주 레벨 평균 %.2f · 진 자리 %s" % [lord_level2 / RUNS, str(died_at)])

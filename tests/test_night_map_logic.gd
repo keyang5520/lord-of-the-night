@@ -1492,7 +1492,7 @@ func _test_strong() -> void:
 	_check(strong.size() == 8 and cores.size() == 4 and clues.size() == 12 and night.map.strong.size() == 8 and night.map.finale.size() == 4, "밤마다 강한 몹 8 (경계 강적 4 · 문지기 4) · 핵심부 4 · 흔적 12 (영지마다 3)")
 	_check(night.strong_state("n_t5") == "open" and night.strong_lock_reason("n_t5") == "" and night.strong_state("n_t17") == "locked" and night.strong_lock_reason("n_t17").contains("흔적 0/3") and night.strong_state("n_t23") == "locked" and night.strong_lock_reason("n_t23").contains("2막") and night.strong_lock_reason("e_t23").contains("문지기"),
 		"경계 강적은 늘 열림 · 문지기는 잠김 (흔적 0/3) · 핵심부는 문지기를 쓰러뜨려야 (C-133: 서 · 남 · 북 핵심부는 1막 잠김)")
-	_check(night.pin_tooltip("n_t17").contains("잠김") and night.pin_tooltip("n_t5").contains("아무 밤에나") and String(night.pins.n_t17.title) == "국경 사령관" and int(night.pins.n_t17.level) == 10 and int(night.pins.n_t5.level) == 4 and int(night.pins.w_t5.level) == 2, "살펴보기: 잠김 · 여는 조건 / 열림 · 이름 · 레벨 (5칸 Lv4 · 17칸 Lv10)")
+	_check(night.pin_tooltip("n_t17").contains("잠김") and night.pin_tooltip("n_t5").contains("아무 밤에나") and String(night.pins.n_t17.title) == "국경 사령관" and int(night.pins.n_t17.level) == 10 and int(night.pins.n_t5.level) == 4 and int(night.pins.w_t5.level) == 1, "살펴보기: 잠김 · 여는 조건 / 열림 · 이름 · 레벨 (5칸 Lv4 · 17칸 Lv10 · 송곳니 Lv1, C-139)")
 	for realm in REALMS:
 		for i in range(1, 4):
 			var at: String = night.map.sites_by_role("clue%d" % i, realm)[0]

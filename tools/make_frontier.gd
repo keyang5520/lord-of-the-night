@@ -72,7 +72,7 @@ const FIXED: Dictionary = {
 
 ## 강한 몹 (C-119): 자리 (role elite 경계 강적 · gate 문지기) → [적 id, 이름, 무리, 레벨]. 늘 지도에 있고 날짜 마감 없음
 const STRONG: Dictionary = {
-	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 2],  # C-139: 서장 2밤 영주 + 브람이 이길 만하게 (혼자 나오고 늑대를 부름)
+	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 1],  # C-139: 서장 2밤 영주 + 브람이 이길 만하게 (Lv1, C-004 109) (혼자 나오고 늑대를 부름)
 	"e_t5": ["checkpoint_captain", "검문소 대장", "road_patrol|checkpoint_captain|road_patrol", 4],
 	"s_t5": ["axe_prior", "은도끼 수도사단", "silver_monk|axe_prior|silver_monk", 4],
 	"n_t5": ["mine_golem", "광산 골렘", "ore_beast|mine_golem|ore_beast", 4],
@@ -98,15 +98,15 @@ const FINALE: Dictionary = {
 ## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼). 균형 (밤마다 60~75%)은 tests/balance_night_map.gd
 const TUTORIAL: Dictionary = {
 	1: [
-		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [1], "ostep": "p_wolves"},
+		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 1, "lessons": [1], "ostep": "p_wolves"},
 		# 첫 정예 (C-098): 늑대 우두머리 혼자 (영주 혼자), 이기면 흔적 ① 잿빛 털 · 매혹의 눈 (C-125)
-		{"site": "w_tw2_1", "kind": "beast", "battles": ["wolf_alpha"], "level": 2, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1},
+		{"site": "w_tw2_1", "kind": "beast", "battles": ["wolf_alpha"], "level": 1, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1},
 		{"site": "w_t3", "kind": "clue", "tclue": 2},
-		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 2, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram",
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram",
 			"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.", "fight_label": "뛰어든다"},
 	],
 	2: [
-		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf"], "level": 3, "lessons": [4], "enemy_first": [true], "title": "되돌아온 무리", "ostep": "p_ambush"},
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [4], "enemy_first": [true], "title": "되돌아온 무리", "ostep": "p_ambush"},
 	],
 }
 

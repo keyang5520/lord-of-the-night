@@ -7620,7 +7620,7 @@ strong = {
 },
 "w_t5": {
 "group": "ash_fang",
-"level": 2,
+"level": 1,
 "name": "잿빛 송곳니",
 "unit": "ash_fang"
 }
@@ -7661,14 +7661,14 @@ tutorial = {
 "battles": ["wolf|wolf"],
 "kind": "beast",
 "lessons": [1],
-"level": 2,
+"level": 1,
 "ostep": "p_wolves",
 "site": "w_t1"
 }, {
 "battles": ["wolf_alpha"],
 "kind": "beast",
 "lessons": [2],
-"level": 2,
+"level": 1,
 "site": "w_tw2_1",
 "tclue": 1,
 "title": "늑대 우두머리의 무리"
@@ -7682,7 +7682,7 @@ tutorial = {
 "guest": "h_bram",
 "kind": "beast",
 "lessons": [3],
-"level": 2,
+"level": 1,
 "site": "w_t4",
 "story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.",
 "tclue": 3,
@@ -7693,7 +7693,7 @@ tutorial = {
 "enemy_first": [true],
 "kind": "beast",
 "lessons": [4],
-"level": 3,
+"level": 2,
 "ostep": "p_ambush",
 "site": "w_t4",
 "title": "되돌아온 무리"
