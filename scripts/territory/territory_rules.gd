@@ -404,12 +404,13 @@ extends Resource
 ## 2일 첫 동료 (C-121): ★ · 고를 직업 두 장
 @export var first_companion_star: int = 2
 @export var first_companion_jobs: PackedStringArray = ["warrior", "archer"]
-## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 훈련장
+## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 대련장
 @export var guild_slots: PackedInt32Array = [1, 2, 3]
 @export var quarters_beds: PackedInt32Array = [2, 4]
 @export var training_seats: PackedInt32Array = [2, 3]
-@export var training_exp: int = 50
-@export var training_exp_mult_2: float = 1.5
+## 대련장 (C-122): 낮에 둔 동료가 받는 경험 = 그날 밤 파티 한 명이 받은 경험 × 비율 (건물 레벨 1 · 2). 영주 레벨 − spar_level_gap까지만
+@export var spar_ratio: PackedFloat32Array = [0.6, 0.9]
+@export var spar_level_gap: int = 1
 @export var training_fatigue: int = 15
 ## 부상 (사망 없음): 낫는 날 — 병원 침대 · 치료소 · 숙소 (둘 다 없으면)
 @export var injury_days_hospital: int = 1

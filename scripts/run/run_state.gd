@@ -32,6 +32,8 @@ const PERKS: Dictionary = {"hp": ["강인함", "최대 HP +15%"], "atk": ["날 �
 const PATH_BONUS_TEXT: Array[String] = ["최대 HP +20%", "공격력 +20%"]
 ## 레벨업 스킬 (skill-cards.md 4장): 유닛 id → 스킬 고르기를 끝낸 레벨 (없으면 1)
 var skill_done: Dictionary = {}
+## 지난밤 파티 한 명 (영주)이 전투로 받은 경험 (C-122 대련장: 낮에 둔 동료가 이것의 60% · 90%)
+var night_exp: int = 0
 ## 지금 고르는 레벨업 스킬 {unit_id, level, ids: [2개]} (비면 없음, 저장됨)
 var skill_offer: Dictionary = {}
 ## 레벨업 스킬을 저절로 처리한 줄 (후보 1개 → 바로 배움 · 후보 없음 → 최대 HP) — 귀환 화면이 보여 주고 비움
@@ -405,7 +407,7 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 		_apply_gear(data)
 	var list: Array[SkillData] = []
 	for skill in battle_skills(base):
-		list.append(_refined(base, skill.upgraded_for(level)))
+		list.append(_refined(base, _unique_up(base, skill.upgraded_for(level), level)))
 	data.skills = list
 	if base.is_lord:
 		data.max_hp += lord_bonus_hp
@@ -525,6 +527,66 @@ func _refined(base: UnitData, skill: SkillData) -> SkillData:
 	return copy
 
 
+## 동료 고유 스킬 강화 단계 (C-122): 2 · 6레벨에 자동으로 한 단계씩
+func unique_stage(level: int) -> int:
+	var n: int = 0
+	for lv in plan.companion_unique_levels:
+		if level >= lv:
+			n += 1
+	return n
+
+
+## 고유 스킬에 강화 단계를 적용: 배율 + 0.1씩 (배율이 없는 스킬은 재사용 대기 −10%씩)
+func _unique_up(base: UnitData, skill: SkillData, level: int) -> SkillData:
+	var n: int = unique_stage(level)
+	if base.is_lord or n == 0 or not base.skills.any(func(s: SkillData) -> bool: return s.id == skill.id):
+		return skill
+	var copy: SkillData = skill.duplicate()
+	if skill.power > 0.0:
+		copy.power = skill.power + plan.companion_unique_step * n
+	else:
+		copy.cooldown_sec = skill.cooldown_sec * pow(1.0 - plan.companion_unique_step, n)
+	return copy
+
+
+## 새로 합류하는 동료 · 감독관의 레벨 (C-122): 영주 레벨 − 2, 최소 1. 경험은 그 레벨 0부터
+func join_level() -> int:
+	return maxi(int(levels.get("lord", 1)) - plan.join_level_gap, 1)
+
+
+## 그 동료가 아직 안 고른 고르기 (방향 · 특기) 수 — 늦게 합류하면 지나간 고르기가 한꺼번에 (C-122)
+func pending_picks(unit_id: String) -> int:
+	var n: int = 0
+	for lv in range(int(skill_done.get(unit_id, 1)) + 1, int(levels.get(unit_id, 1)) + 1):
+		if plan.companion_pick_levels.has(lv) or plan.companion_perk_levels.has(lv):
+			n += 1
+	return n
+
+
+## [사연대로 정하기] (C-122): 그 동료의 남은 고르기를 「어울리는 방향」 (동료의 path, 없으면 ①)으로 모두 자동. 칸이 차면 가장 먼저 배운 것을 잊음. 고른 것들의 글
+func auto_pick_by_story(unit_id: String) -> PackedStringArray:
+	var said: PackedStringArray = []
+	var path: int = clampi(int(hunter(unit_id).get("path", 0)), 0, 1)
+	var data: UnitData = roster().get(unit_id)
+	for i in 20:
+		var pick: Dictionary = next_skill_pick()
+		if pick.is_empty() or String(pick.unit_id) != unit_id:
+			break
+		var ids: Array = pick.ids
+		var choice: String = String(ids[0])
+		for id: String in ids:
+			if data != null and data.levelup_skills.has(id) and data.levelup_skills.find(id) / 3 == path:
+				choice = id
+		var forget: String = ""
+		if not choice.begins_with("perk:") and slots_full(unit_id) and not cards_of(unit_id).is_empty():
+			forget = cards_of(unit_id)[0]
+		if not choose_skill(choice, forget):
+			discard_skill_pick()
+			continue
+		said.append(String(pick_text(unit_id, choice).name))
+	return said
+
+
 ## 전투에 들고 가는 스킬 (레벨 강화 전): 동료 = 고유 + 배운 것, 영주 = 장착한 것 (skill-cards.md 6장)
 func battle_skills(base: UnitData) -> Array[SkillData]:
 	var list: Array[SkillData] = base.skills.duplicate()
@@ -637,6 +699,8 @@ func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 		if is_field():
 			var list: Array[String] = night_bonuses()
 			gained = roundi(gained * (1.2 if list.has("exp_20") else (1.1 if list.has("exp_10") else 1.0)))
+		if id == "lord":  # 대련장 (C-122): 그날 밤 파티 한 명 (영주)이 받은 경험
+			night_exp += gained
 		var total: int = exp.get(id, 0) + gained
 		while level < _rules().max_level and total >= exp_to_next(level):
 			total -= exp_to_next(level)
@@ -747,7 +811,7 @@ func _carry_injuries() -> void:
 			injured.append(id)
 
 
-## 훈련장 자리 · 경험 배율 (2레벨 ×1.5)
+## 대련장 자리 (C-122)
 func training_seats() -> int:
 	if territory == null:
 		return 0
@@ -759,22 +823,24 @@ func training_seats() -> int:
 	return seats
 
 
+## 대련 경험 비율 (C-122): 건물 레벨 1 = 0.6 · 2 = 0.9, ★5 뼈 교관이 감독하면 ×2. 대련장이 없으면 0
 func _training_mult() -> float:
 	if territory == null:
-		return 1.0
-	var mult: float = 1.0
+		return 0.0
+	var r: TerritoryRules = _territory_rules()
+	var best: float = 0.0
 	for b: Dictionary in territory.buildings:
 		if b.id != "training_yard" or int(b.days_left) != 0:
 			continue
-		if int(b.get("level", 1)) >= 2:
-			mult = maxf(mult, _territory_rules().training_exp_mult_2)
+		var ratio: float = r.spar_ratio[clampi(int(b.get("level", 1)), 1, r.spar_ratio.size()) - 1]
 		var who: String = String(b.get("assigned", ""))
 		if who != "" and String(territory.companions.get(who, {}).get("effect_kind", "")) == "training_x2":  # ★5 뼈 교관 (C-099)
-			mult *= 2.0
-	return mult
+			ratio *= 2.0
+		best = maxf(best, ratio)
+	return best
 
 
-## 사냥꾼의 낮 (C-099 10장): 다쳤으면 치료 (하루씩 줄어듦) / 훈련장 (경험 +50 · 피로 +15) / 숙소 쉼 (피로 −60)
+## 동료의 낮 (C-099 10장 · C-122): 다쳤으면 치료 (하루씩 줄어듦) / 대련장 (그날 밤 파티가 받은 경험의 60% · 피로 +15, 영주 레벨 −1까지) / 숙소 쉼 (피로 −60)
 func _hunter_daytime(report: Array[String]) -> void:
 	var r: TerritoryRules = _territory_rules()
 	var seats: int = training_seats()
@@ -790,20 +856,23 @@ func _hunter_daytime(report: Array[String]) -> void:
 		if String(h.get("duty", "rest")) == "train" and seats > 0:
 			seats -= 1
 			fatigue[id] = clampi(int(fatigue.get(id, 0)) + r.training_fatigue, 0, 100)
-			_hunter_exp(id, roundi(r.training_exp * _training_mult()), report)
+			_hunter_exp(id, roundi(night_exp * _training_mult()), report)
 		else:
 			fatigue[id] = maxi(int(fatigue.get(id, 0)) + r.fatigue_lodging, 0)
 
 
-## 사냥꾼 경험 (훈련): 전투 경험과 같은 표로 레벨업
+## 대련 경험: 전투 경험과 같은 표로 레벨업하되 영주 레벨 −1에서 멈춤 (C-122)
 func _hunter_exp(id: String, amount: int, report: Array[String]) -> void:
+	var cap: int = mini(_rules().max_level, int(levels.get("lord", 1)) - _territory_rules().spar_level_gap)
 	var level: int = int(levels.get(id, 1))
+	if amount <= 0 or level >= cap:
+		return
 	var total: int = int(exp.get(id, 0)) + amount
-	while level < _rules().max_level and total >= exp_to_next(level):
+	while level < cap and total >= exp_to_next(level):
 		total -= exp_to_next(level)
 		level += 1
-		report.append("%s: 훈련으로 레벨 %d" % [hunter(id).get("name", id), level])
-	exp[id] = total
+		report.append("%s: 대련으로 레벨 %d" % [hunter(id).get("name", id), level])
+	exp[id] = 0 if level >= cap else total
 	levels[id] = level
 
 
@@ -1044,7 +1113,7 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 	var id: String = "h%d" % hunter_seq
 	hunter_seq += 1
 	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": roll_hunter_traits(r, star, rng), "named": named, "out": true})
-	levels[id] = 1
+	levels[id] = join_level()  # C-122: 영주 레벨 − 2로 합류 (지나간 고르기는 귀환 정산에서)
 	_refresh_hunter_units()
 	return id
 
@@ -1078,7 +1147,7 @@ func add_supervisor(star: int, sup_name: String = "", fit_id: String = "") -> St
 	sup_seq += 1
 	var fit: Array = [fit_id] if fit_id != "" else ([options[rng.randi_range(0, options.size() - 1)]] if not options.is_empty() else [])
 	sup_list.append({"id": id, "name": sup_name, "star": clampi(star, 1, 5), "fit": fit, "traits": TerritoryLogic.roll_sup_traits(r, star, rng)})
-	levels[id] = 1
+	levels[id] = join_level()
 	sync_companions_to_territory()
 	return id
 
@@ -1614,7 +1683,7 @@ func _use_night_items() -> void:
 			hp.erase(unit_id)
 
 
-## 동료가 배운 스킬 칸 (skill-cards.md 6장): 1, 8레벨부터 2 (혈족 회랑이 있으면 혈족 +1, C-011). 영주는 배우는 수에 제한 없음 (장착 칸이 따로)
+## 동료가 배운 스킬 칸 (skill-cards.md 6장): 1, 4레벨부터 2 (C-122) (혈족 회랑이 있으면 혈족 +1, C-011). 영주는 배우는 수에 제한 없음 (장착 칸이 따로)
 func card_slots(unit_id: String) -> int:
 	if unit_id == "lord":
 		return 999
@@ -1701,7 +1770,7 @@ func place_lord_skill(skill_id: String, at: int) -> bool:
 
 # ── 레벨업 스킬 (skill-cards.md 4장, C-047) ───────────
 
-## 다음에 고를 레벨업 스킬 {unit_id, level, ids}. 없으면 {}. 동료는 3 · 6 · 9레벨, 영주는 매 레벨.
+## 다음에 고를 레벨업 스킬 {unit_id, level, ids}. 없으면 {}. 동료는 홀수 레벨 (3 · 5 · 7 방향, 8 특기 — C-122), 영주는 매 레벨.
 ## 후보가 없거나 1개뿐인 고비는 여기서 저절로 처리하고 skill_notes에 한 줄 (귀환 정산에서 모아서 부름)
 func next_skill_pick() -> Dictionary:
 	if not skill_offer.is_empty():
@@ -2400,6 +2469,7 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 
 ## 오늘 밤 지도를 새로 만듦: 첫 밤은 해 질 녘에서 first_night_late_minutes 뒤 (3일 22:00), 핀 놓기까지
 func make_night_map() -> NightMapLogic:
+	night_exp = 0  # 대련장 (C-122): 이 밤에 받는 경험을 새로 셈
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	var day: int = current_day()
 	var start: int = rules.night_start + plan.first_night_late_minutes if night_index == 0 and plan.first_night_late_minutes > 0 else -1
@@ -2580,6 +2650,7 @@ func _glutton_meal(notes: Array) -> void:
 ## 쉰 밤 (C-068: 성문으로 나가지 않고 새벽이 됨, day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
 ## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
 func rest_night() -> void:
+	night_exp = 0  # 아무도 안 나감 → 대련 경험 없음 (C-122)
 	if not rested_days.has(current_day()):
 		rested_days.append(current_day())
 	_dinner()
@@ -3354,7 +3425,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
-		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "rescue_missed": rescue_missed.duplicate(), "rescue_hinted": rescue_hinted.duplicate(), "rescue_opened": rescue_opened.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
+		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "rescue_missed": rescue_missed.duplicate(), "rescue_hinted": rescue_hinted.duplicate(), "rescue_opened": rescue_opened.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
@@ -3404,6 +3475,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for w: Dictionary in d.get("hunter_waiting", []):
 		run.hunter_waiting.append({"star": int(w.star), "job": String(w.job), "name": String(w.name), "named": String(w.get("named", "")), "why": String(w.get("why", ""))})
 	run.hunter_seq = int(d.get("hunter_seq", 1))
+	run.night_exp = int(d.get("night_exp", 0))
 	for s in d.get("sup_list", []):
 		var sup: Dictionary = s
 		sup.fit = Array(sup.get("fit", []))

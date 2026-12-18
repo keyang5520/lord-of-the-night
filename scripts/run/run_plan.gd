@@ -27,11 +27,16 @@ extends Resource
 @export var boss_nights: PackedInt32Array = []
 ## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
 @export var companion_learned_slots: int = 1
-@export var companion_extra_slot_level: int = 8
+@export var companion_extra_slot_level: int = 4
 ## 동료가 스킬을 고르는 레벨 (영주는 매 레벨)
-@export var companion_pick_levels: PackedInt32Array = [3, 6, 9]
+@export var companion_pick_levels: PackedInt32Array = [3, 5, 7]
 ## 동료 특기 고르는 레벨 (C-056): 5 · 10
-@export var companion_perk_levels: PackedInt32Array = [5, 10]
+@export var companion_perk_levels: PackedInt32Array = [8]
+## 동료 고유 스킬 강화 (C-122): 이 레벨마다 자동으로 한 단계 — 배율 + step (배율이 없는 스킬은 재사용 대기 × (1 − step))
+@export var companion_unique_levels: PackedInt32Array = [2, 6]
+@export var companion_unique_step: float = 0.1
+## 새 동료 · 감독관의 합류 레벨 = 영주 레벨 − 이 값 (최소 1, C-122)
+@export var join_level_gap: int = 2
 ## 후보 중 보여 주는 수
 @export var skill_offer_size: int = 2
 ## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP

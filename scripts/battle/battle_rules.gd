@@ -97,7 +97,7 @@ extends Resource
 @export_group("경험치 (progression.md 1장)")
 ## 다음 레벨까지 필요 경험치 = 현재 레벨 × N
 @export var exp_per_level: int = 150
-@export var max_level: int = 15
+@export var max_level: int = 8  # C-122: 1막 최대 레벨 (영주 · 동료)
 ## 쓰러진 동료가 받는 경험치 비율
 @export var exp_downed_ratio: float = 0.5
 ## 광폭화 시간 이후에 이기면 경험치 감소

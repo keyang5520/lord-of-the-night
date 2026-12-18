@@ -5,17 +5,17 @@
 [resource]
 script = ExtResource("1_1fj27")
 id = "training_yard"
-display_name = "훈련장"
+display_name = "대련장"
 size = Vector2i(3, 2)
 cost_wood = 20
 cost_stone = 15
 cost_plank = 5
 talent_slot = true
-effect_text = "사냥꾼 경험 +50/일 · 피로 +15 (C-099)"
+effect_text = "낮에 둔 동료: 지난밤 파티가 받은 경험의 60% (2레벨 90%) · 영주 레벨 −1까지 · 피로 +15 (C-122)"
 proto = true
 category = "support"
-purpose = "낮에 사냥꾼을 훈련시킴"
-tooltip = PackedStringArray("훈련하는 사냥꾼 경험 하루 +50 · 피로 +15", "자리 2 · 2레벨 3 (경험 ×1.5)")
+purpose = "낮에 둔 동료가 파티를 따라잡음"
+tooltip = PackedStringArray("낮에 둔 동료: 지난밤 파티가 받은 경험의 60% · 피로 +15", "영주 레벨 −1까지만 오름 · 아무도 안 나간 밤이면 0", "자리 2 · 2레벨 3 (경험 90%)")
 max_count = 1
 max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])

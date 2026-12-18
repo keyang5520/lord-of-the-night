@@ -283,6 +283,11 @@ func _show_skill_pick(note: String) -> bool:
 				_run.choose_skill(skill_id)
 				_after_pick("%s: %s (%s)" % [who, info.name, info.text])})
 	_card_row(cards)
+	if unit_id != "lord" and _run.pending_picks(unit_id) >= 2:  # 늦게 합류한 동료의 지나간 고르기 (C-122): 한 번에 넘기기
+		var story: Button = _add_choice("사연대로 정하기", "%s의 남은 고르기 %d개를 어울리는 방향으로 모두 자동으로 정합니다" % [who, _run.pending_picks(unit_id)], func() -> void:
+			var said: PackedStringArray = _run.auto_pick_by_story(unit_id)
+			_after_pick("%s: 사연대로 정했다 (%s)" % [who, " · ".join(said)]))
+		story.name = "StoryPick"
 	return true
 
 

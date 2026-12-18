@@ -54,7 +54,7 @@ func _init() -> void:
 	_run("지하 감옥: 포로·심문·몸값·처형·탈옥", _test_prison)
 	_run("알현: 청원·답", _test_audience)
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
-	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 훈련", _test_hunters)
+	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 대련장", _test_hunters)
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
@@ -1242,21 +1242,21 @@ func _test_growth_paths() -> void:
 	_check(pick.get("unit_id", "") == hb and Array(pick.ids) == ["brace", "shield_bash"], "볼크 3레벨: ① 수호 탱커 vs ② 반격 전사 두 장 (%s)" % [pick.get("ids", [])])
 	_check(String(run.pick_text(hb, "brace").path).begins_with("① 수호 탱커"), "고를 때 방향 이름이 보임")
 	run.choose_skill("brace")
-	run.levels[hb] = 5
-	pick = run.next_skill_pick()
-	_check(Array(pick.ids).size() == 2 and String(pick.ids[0]).begins_with("perk:"), "5레벨: 특기 2장 중 1장")
-	run.choose_skill(String(pick.ids[0]))
-	_check(Array(run.perks[hb]).size() == 1, "특기를 고름")
-	for lv in [6, 9]:
+	for lv in [5, 7]:
 		run.levels[hb] = lv
 		pick = run.next_skill_pick()
 		var first: String = String(pick.ids[0])
-		_check(run.choose_skill(first, run.cards_of(hb)[0]) or run.choose_skill(first), "%d레벨: ① 고름" % lv)
+		_check(int(pick.level) == lv and (run.choose_skill(first) or run.choose_skill(first, run.cards_of(hb)[0])), "%d레벨: ① 고름 (C-122: 3 · 5 · 7레벨 방향)" % lv)
 	_check(run.path_complete(hb) == 0, "같은 방향 세 번 → 완성 보너스 ①")
+	run.levels[hb] = 8
+	pick = run.next_skill_pick()
+	_check(Array(pick.ids).size() == 2 and String(pick.ids[0]).begins_with("perk:"), "8레벨: 특기 2장 중 1장")
+	run.choose_skill(String(pick.ids[0]))
+	_check(Array(run.perks[hb]).size() == 1, "특기를 고름")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	var base: UnitData = load("res://data/units/blacksmith.tres")
 	var volk: UnitData = run.party_member(encounter, encounter.party.find(Units.of(hb)))
-	_check(volk.max_hp >= roundi(base.at_level(9).max_hp * 1.2), "완성 보너스 ①: 최대 HP +20%% (%d)" % volk.max_hp)
+	_check(volk.max_hp >= roundi(base.at_level(8).max_hp * 1.2), "완성 보너스 ①: 최대 HP +20%% (%d)" % volk.max_hp)
 	# 영주: 다 배우면 카드 다듬기
 	var lord: UnitData = load("res://data/units/lord.tres")
 	for sid in lord.levelup_skills:
@@ -4430,8 +4430,21 @@ func _test_hunters() -> void:
 	_hut(t, "training_yard", Vector2i(16, 0))
 	run.hunter(b).duty = "train"
 	run.fatigue[b] = 0
+	run.levels["lord"] = 3
+	run.night_exp = 100
 	run._hunter_daytime(report)
-	_check(int(run.exp.get(b, 0)) == 50 and int(run.fatigue[b]) == 15, "훈련장: 경험 +50 · 피로 +15")
+	_check(int(run.exp.get(b, 0)) == 60 and int(run.fatigue[b]) == 15, "대련장 (C-122): 지난밤 파티가 받은 경험 100의 60% · 피로 +15")
+	run.night_exp = 0
+	run.fatigue[b] = 0
+	run._hunter_daytime(report)
+	_check(int(run.exp.get(b, 0)) == 60 and int(run.fatigue[b]) == 15, "아무도 안 나간 밤 뒤엔 경험 0 (피로는 그대로 +15)")
+	run.night_exp = 1000
+	run._hunter_daytime(report)
+	_check(int(run.levels[b]) == 2 and int(run.exp.get(b, 0)) == 0 and report.any(func(l: String) -> bool: return l.contains("대련으로 레벨 2")), "영주 레벨 −1 (2레벨)에서 멈춤")
+	run._hunter_daytime(report)
+	_check(int(run.levels[b]) == 2 and int(run.exp.get(b, 0)) == 0, "상한에 닿으면 더 안 오름")
+	run.night_exp = 0
+	run.levels["lord"] = 1
 	run.fatigue[a] = 70
 	run._hunter_daytime(report)
 	_check(int(run.fatigue[a]) == 10, "숙소에서 쉬면 피로 −60")
@@ -4642,7 +4655,7 @@ func _test_star5() -> void:
 	var tid: String = String(run.sup_list[-1].id)
 	var yard := _hut(t, "training_yard", Vector2i(12, 0))
 	t.assign(tid, yard.uid)
-	_check(is_equal_approx(run._training_mult(), 2.0), "★5 뼈 교관: 훈련 경험 ×2")
+	_check(is_equal_approx(run._training_mult(), t.rules.spar_ratio[0] * 2.0), "★5 뼈 교관: 대련 경험 ×2 (60% → 120%)")
 	_check(String(run.rescue_pins(16).n_b4_1.need).contains("포탈 열기"), "탈영 기사: 광산 야영지 (북 거점 ②) 포탈을 여는 것이 먼저")
 	run.field_flags["base_open:n_t14"] = true
 	_check(String(run.rescue_pins(16).n_b4_1.need) == "", "거점 포탈을 열면 열림")
@@ -4670,7 +4683,7 @@ func _test_star5() -> void:
 	_check(run.rescue_usable(RunState.rescue_data("h_ironclaw")) and run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5 (쇠발톱 · 세실)도 나옴 (C-121)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
-	_check(copy.territory.sup_effect_text(tid).contains("훈련") and copy.territory.sup_star(mid) == 5, "★5 감독 저장")
+	_check(copy.territory.sup_effect_text(tid).contains("대련") and copy.territory.sup_star(mid) == 5, "★5 감독 저장")
 
 
 ## 의뢰 게시판 (C-114): 4일부터 · 쪽지 3장 · 받기 2개 · 넘기기 · 자동 완료 · 포기 벌칙 · 지킬 조건 · 기한 없음

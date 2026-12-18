@@ -2035,7 +2035,7 @@ func _refresh_side() -> void:
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
 
 
-## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 훈련]
+## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 대련]
 func _hunters_section() -> void:
 	var r: TerritoryRules = _t.rules
 	_side_label("동료 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
@@ -2060,8 +2060,8 @@ func _hunters_section() -> void:
 		row.add_child(out)
 		var duty := Button.new()
 		duty.name = "HunterDuty_" + id
-		duty.text = "낮: 훈련장" if String(h.get("duty", "rest")) == "train" else "낮: 숙소에서 쉬기"
-		duty.tooltip_text = "훈련장: 경험 +%d · 피로 +%d / 쉬기: 피로 %d" % [r.training_exp, r.training_fatigue, r.fatigue_lodging]
+		duty.text = "낮: 대련장" if String(h.get("duty", "rest")) == "train" else "낮: 숙소에서 쉬기"
+		duty.tooltip_text = "대련장: 지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d / 쉬기: 피로 %d" % [roundi(r.spar_ratio[0] * 100), r.spar_level_gap, r.training_fatigue, r.fatigue_lodging]
 		duty.pressed.connect(func() -> void:
 			h.duty = "rest" if String(h.get("duty", "rest")) == "train" else "train"
 			_refresh())

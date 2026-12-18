@@ -368,7 +368,7 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
-		if data.id == "veil_tower" or data.id == "school":  # C-019: 검은 장막탑 꺼 둠 · C-099: 교리당은 1막에서 뺌 (훈련장이 대신)
+		if data.id == "veil_tower" or data.id == "school":  # C-019: 검은 장막탑 꺼 둠 · C-099: 교리당은 1막에서 뺌 (대련장이 대신)
 			continue
 		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
 			list.append(data)

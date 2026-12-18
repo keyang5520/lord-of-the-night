@@ -15,4 +15,4 @@ hint = "달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사�
 quote = "살은 약하다. 뼈부터 단련해라."
 fit = "training_yard"
 effect_kind = "training_x2"
-effect_text = "훈련 경험 ×2"
+effect_text = "대련 경험 ×2"

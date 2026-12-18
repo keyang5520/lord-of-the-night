@@ -10,7 +10,7 @@ m_mill,풍차 주인,mill,pin,e_b2_2,15,28,,bandit_raider|bandit|bandit_archer,d
 m_tax,은퇴한 징세관,tax_office,pin,e_b4_2,16,28,,road_patrol|crossbowman|road_patrol,day:16,역참에 은퇴한 징세관이 숨어 산답니다. 제국이 그를 다시 부르려 한다는군요.,,세금은 웃으며 걷는 겁니다.,text,0,세금 걷는 날 의심 −1
 m_hospital,탈주 수녀원장,hospital,pin,s_b0_2,15,28,visits:s_b0_2:2,silver_monk|priest|silver_monk,day:15,순례자 쉼터에 교회를 등진 수녀원장이 머문답니다. 수도사들이 뒤를 쫓는다는군요.,,상처에 종교는 필요 없어요.,text,0,부상 치료 반나절
 m_clinic,약초 수녀,herb_hut,pin,s_b2_2,15,28,,ghoul|wraith|ghoul,day:15,납골 탑에 약초 수녀가 갇혀 있답니다.,,뼈 사이에서도 약초는 자라요.,text,0,검진 피 +1/명
-m_training,뼈 교관,training_yard,pin,s_b3_1,15,28,,ruin_skeleton|ruin_skeleton|wraith,day:15,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,,살은 약하다. 뼈부터 단련해라.,training_x2,0,훈련 경험 ×2
+m_training,뼈 교관,training_yard,pin,s_b3_1,15,28,,ruin_skeleton|ruin_skeleton|wraith,day:15,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,,살은 약하다. 뼈부터 단련해라.,training_x2,0,대련 경험 ×2
 m_carpenter,떠돌이 대목수,carpenter,contract,,15,28,,,,,,,text,0,동시 공사 +1
 m_canteen,궁정 요리사,canteen,contract,,15,28,,,,,,,text,0,포만 +50%
 m_bakery,새벽 제빵사,bakery,contract,,15,28,,,,,,,eff,0.5,빵 ×1.5 (효율 +50%)

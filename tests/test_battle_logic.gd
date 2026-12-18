@@ -1230,7 +1230,7 @@ func _test_edicts() -> void:
 		and loaded.edict_offer == run.edict_offer and loaded.edict_tag_level("shadow") == 2 and is_equal_approx(loaded.edict_value("sebas_wit"), 4.0), "칙령 · 서랍 · 「+」 저장 → 불러오기")
 
 
-## 레벨업 스킬 (skill-cards.md 4 · 5 · 6장, C-047): 동료 3 · 6 · 9레벨 2개 중 1개, 영주 매 레벨, 장착 4, 8레벨 칸 +1
+## 레벨업 스킬 (skill-cards.md 4 · 5 · 6장, C-047 · C-122): 동료 3 · 5 · 7레벨 방향 2개 중 1개 · 8레벨 특기, 영주 매 레벨, 장착 4, 4레벨 칸 +1
 func _test_levelup_skills() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 11
@@ -1246,33 +1246,64 @@ func _test_levelup_skills() -> void:
 	_check(pick.unit_id == hb and pick.level == 3 and Array(pick.ids) == [volk.levelup_skills[0], volk.levelup_skills[3]], "동료 3레벨: 방향 ① vs ② 두 장 (C-056)")
 	_check(run.next_skill_pick() == pick, "다시 열어도 같은 2개")
 	_check(run.choose_skill(pick.ids[0]) and run.cards_of(hb) == [pick.ids[0]] and run.next_skill_pick().is_empty(), "1개 고르면 끝")
-	# 6레벨: 칸 1이 차 있으면 잊고 배우기
-	run.levels[hb] = 6
-	pick = run.next_skill_pick()
-	_check(pick.level == 5 and String(pick.ids[0]).begins_with("perk:"), "5레벨: 특기 먼저 (C-056)")
-	run.choose_skill(String(pick.ids[0]))
+	# C-122 사다리: 4레벨 칸 +1 (자동) · 5 · 7레벨 방향 · 8레벨 특기 · 2 · 6레벨 고유 강화 (자동)
+	run.levels[hb] = 4
+	_check(run.next_skill_pick().is_empty() and run.card_slots(hb) == 2, "4레벨: 고르기 없이 스킬 칸 +1 (배운 것 2)")
+	run.levels[hb] = 5
 	pick = run.next_skill_pick()
 	var first: String = run.cards_of(hb)[0]
-	_check(pick.level == 6 and not Array(pick.ids).has(first), "6레벨 고비, 배운 건 안 나옴")
-	_check(not run.choose_skill(pick.ids[0]), "칸 1개가 차면 그냥은 못 배움")
-	_check(run.choose_skill(pick.ids[0], first) and run.cards_of(hb) == [pick.ids[0]], "하나 잊고 배우기")
-	# 늦게 합류한 셈: 9레벨까지 한꺼번에 → 9레벨 고비, 8레벨부터 칸 2
-	run.levels[hb] = 9
-	_check(run.card_slots(hb) == 2, "8레벨부터 동료 스킬 칸 +1 (배운 것 2)")
-	pick = run.next_skill_pick()
-	_check(pick.level == 9 and run.choose_skill(pick.ids[0]) and run.cards_of(hb).size() == 2, "9레벨: 빈 칸에 바로 배움")
-	run.levels[hb] = 12
-	pick = run.next_skill_pick()
-	_check(pick.level == 10 and String(pick.ids[0]).begins_with("perk:"), "10레벨: 특기 (C-056)")
-	run.choose_skill(String(pick.ids[0]))
-	_check(run.next_skill_pick().is_empty(), "10레벨 뒤 동료는 고비 없음")
-	run.skill_done[hb] = 5
+	_check(pick.level == 5 and Array(pick.ids) == [volk.levelup_skills[1], volk.levelup_skills[4]], "5레벨: 방향 2단계 두 장 (특기가 아님)")
+	_check(run.choose_skill(pick.ids[0]) and run.cards_of(hb).size() == 2, "빈 칸에 바로 배움")
 	run.levels[hb] = 6
+	_check(run.next_skill_pick().is_empty() and run.unique_stage(1) == 0 and run.unique_stage(2) == 1 and run.unique_stage(5) == 1 and run.unique_stage(6) == 2, "6레벨: 고르기 없음 · 고유 스킬 강화 2단계 (2 · 6레벨)")
+	run.levels[hb] = 7
+	pick = run.next_skill_pick()
+	_check(pick.level == 7 and not Array(pick.ids).has(first), "7레벨: 방향 3단계, 배운 건 안 나옴")
+	_check(not run.choose_skill(pick.ids[0]), "칸 2개가 차면 그냥은 못 배움")
+	_check(run.choose_skill(pick.ids[0], first) and run.cards_of(hb).size() == 2 and not run.cards_of(hb).has(first), "하나 잊고 배우기")
+	run.levels[hb] = 8
+	pick = run.next_skill_pick()
+	_check(pick.level == 8 and String(pick.ids[0]).begins_with("perk:") and Array(pick.ids).size() == 2, "8레벨: 특기 2장 중 1장")
+	run.choose_skill(String(pick.ids[0]))
+	_check(run.next_skill_pick().is_empty() and load("res://data/battle/rules.tres").max_level == 8, "8레벨이 1막 최대 — 그 뒤 고르기 없음")
+	# 고유 스킬 강화: 배율 +0.1씩 (배율이 없으면 재사용 대기 −10%씩)
+	var strike := SkillData.new()
+	strike.id = "t_unique"
+	strike.power = 1.2
+	var t_guard_skill := SkillData.new()
+	t_guard_skill.id = "t_guard"
+	t_guard_skill.power = 0.0
+	t_guard_skill.cooldown_sec = 10.0
+	var fake := UnitData.new()
+	fake.id = "t_unit"
+	fake.skills = [strike, t_guard_skill]
+	_check(is_equal_approx(run._unique_up(fake, strike, 2).power, 1.3) and is_equal_approx(run._unique_up(fake, strike, 6).power, 1.4) and is_equal_approx(run._unique_up(fake, strike, 1).power, 1.2), "고유 스킬 강화: 2레벨 배율 +0.1 · 6레벨 +0.2")
+	_check(is_equal_approx(run._unique_up(fake, t_guard_skill, 6).cooldown_sec, 8.1) and is_equal_approx(run._unique_up(fake, load("res://data/skills/brace.tres"), 6).power, (load("res://data/skills/brace.tres") as SkillData).power), "배율 없는 고유 스킬은 재사용 대기 −10%씩 · 배운 스킬은 그대로")
+	# 합류 레벨 = 영주 −2 · 지나간 고르기 · [사연대로 정하기]
+	run.levels["lord"] = 2
+	var low: String = run.add_hunter(2, "archer")
+	_check(int(run.levels[low]) == 1 and run.join_level() == 1, "영주 2레벨: 새 동료는 1레벨 (최소 1)")
+	run.levels["lord"] = 8
+	var late: String = run.add_hunter(3, "warrior")
+	_check(int(run.levels[late]) == 6 and int(run.exp.get(late, 0)) == 0 and run.pending_picks(late) == 2 and run.card_slots(late) == 2, "영주 8레벨: 새 동료는 6레벨로 합류 · 지나간 고르기 2개 (3 · 5레벨) · 칸 2")
+	run.skill_done["lord"] = 8
+	pick = run.next_skill_pick()
+	_check(pick.unit_id == late and pick.level == 3, "귀환 정산에서 지나간 고르기가 차례로 (3레벨 몫부터)")
+	var said: PackedStringArray = run.auto_pick_by_story(late)
+	_check(said.size() == 2 and run.cards_of(late) == [volk.levelup_skills[0], volk.levelup_skills[1]] and run.pending_picks(late) == 0 and run.next_skill_pick().is_empty(), "[사연대로 정하기]: 남은 고르기를 어울리는 방향 (없으면 ①)으로 모두 (%s)" % [said])
+	var story: String = run.add_hunter(3, "warrior")
+	run.hunter(story)["path"] = 1
+	run.auto_pick_by_story(story)
+	_check(run.cards_of(story) == [volk.levelup_skills[3], volk.levelup_skills[4]], "path가 ②인 동료는 ② 방향으로")
+	run.levels["lord"] = 1
+	run.skill_done.erase("lord")
+	run.skill_done[hb] = 4
+	run.levels[hb] = 5
 	run.cards[hb] = [volk.levelup_skills[0]]
 	pick = run.next_skill_pick()
 	var kept: Array = run.cards_of(hb).duplicate()
 	run.discard_skill_pick()
-	_check(pick.level == 6 and run.cards_of(hb) == kept and run.next_skill_pick().is_empty(), "새 스킬 버리기: 칸 그대로")
+	_check(pick.level == 5 and run.cards_of(hb) == kept and run.next_skill_pick().is_empty(), "새 스킬 버리기: 칸 그대로")
 	run.levels[hb] = 9
 	run.skill_done[hb] = 9
 	# 영주: 매 레벨, 장착 4
@@ -1307,8 +1338,9 @@ func _test_levelup_skills() -> void:
 	_check(run.cards_of("lord").size() == lord_data.levelup_skills.size(), "영주 후보를 다 배움 (마지막 1개는 바로)")
 	_check(refined > 0 and not run.lord_refines.is_empty(), "다 배운 뒤 레벨업은 카드 다듬기 (%d번)" % refined)
 	# 저장 왕복
-	run.skill_done[hb] = 5
-	run.levels[hb] = 6
+	run.skill_done[hb] = 4
+	run.levels[hb] = 5
+	run.cards[hb] = []
 	var open: Dictionary = run.next_skill_pick()
 	var loaded := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(loaded.skill_offer.ids == open.ids and loaded.lord_equipped() == run.lord_equipped() and loaded.lord_refines == run.lord_refines and loaded.skill_done.get("lord") == 20 and not open.is_empty(), "레벨업 스킬 저장 → 불러오기")
