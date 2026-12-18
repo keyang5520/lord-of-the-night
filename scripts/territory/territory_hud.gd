@@ -297,7 +297,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	row.add_child(tools_panel)
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
 	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
-			["demolish", "bulldozer", "철거", "철거: 나무 · 돌 칸 · 잔해는 바로 치움, 건물은 비용 50% 돌려받음"]]:
+			["demolish", "bulldozer", "철거", ""]]:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true

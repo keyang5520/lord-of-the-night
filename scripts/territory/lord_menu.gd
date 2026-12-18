@@ -155,9 +155,6 @@ func close() -> void:
 
 ## 작은 동그라미 → 가운데 창 (같은 창이면 닫음). 연 창의 ●는 지움
 func open(id: String) -> void:
-	if id == "companions" and _locked_companions():
-		scene._prompt.text = "동료 — 아직 동료가 없습니다"
-		return
 	if (window.visible or status.visible) and current == id and (id != "status" or status.unit_id == "lord"):
 		window.visible = false
 		status.visible = false
@@ -192,11 +189,6 @@ func _place_status() -> void:
 	status.position = ((size - status.size) / 2.0).round()
 
 
-func _locked_companions() -> bool:
-	var run: RunState = scene._run
-	return run.recruited.is_empty() and run.sup_list.is_empty() and run.hunter_list.is_empty()  # 감독도 사냥꾼도 없으면 (C-112)
-
-
 ## 바깥을 누르면 접힘 (지도 빈 곳 · 다른 버튼). 누름은 그대로 아래로 (먹지 않음). Esc = 접힘
 func _input(event: InputEvent) -> void:
 	if not is_open() or ConfirmBox.is_open():
@@ -218,10 +210,7 @@ func _input(event: InputEvent) -> void:
 
 func refresh() -> void:
 	var run: RunState = scene._run
-	(_rows["companions"] as Control).visible = not _locked_companions()  # 동료가 생기기 전엔 없음 (C-026 · C-064)
 	var news: Array[String] = run.menu_news()
-	if _locked_companions():
-		news.erase("companions")
 	for id: String in item_buttons:
 		(_dots[id] as Control).visible = news.has(id) and current != id
 		(item_buttons[id] as Button).set_pressed_no_signal((window.visible or status.visible) and current == id)
@@ -357,7 +346,14 @@ func _fill_companions() -> void:
 	_content.add_child(tabs)
 	var ids: Array[String] = sups if _comp_tab == "sup" else hunters
 	if ids.is_empty():
-		_label("아직 %s이 없어요." % ("감독" if _comp_tab == "sup" else "사냥꾼"), 12, Color(1, 1, 1, 0.6))
+		var none: bool = sups.is_empty() and hunters.is_empty()  # 동료가 하나도 없어도 창은 열림 (C-115)
+		var empty: Label = _label("아직 동료가 없습니다" if none else "아직 %s이 없습니다" % ("감독" if _comp_tab == "sup" else "사냥꾼"), 14, Color(1, 1, 1, 0.8))
+		empty.name = "CompanionsEmpty"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var how: Label = _label("감독: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if _comp_tab == "sup" \
+			else "사냥꾼: 사냥꾼 숙소에 빈 침대가 있으면 성문 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
+		how.name = "CompanionsHow"
+		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
 		var grid := GridContainer.new()
 		grid.name = "CompanionCards"
@@ -379,7 +375,8 @@ func _fill_companions() -> void:
 				card.pressed.connect(func() -> void: show_status(unit_id))
 			grid.add_child(card)
 		_content.add_child(pad)
-	_content.add_child(CompanionCards.legend())
+	if not ids.is_empty():
+		_content.add_child(CompanionCards.legend())
 
 
 # ── 만들기 도우미 ─────────────────────────────────────

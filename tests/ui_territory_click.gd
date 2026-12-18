@@ -834,9 +834,17 @@ func _test_lord_menu(scene: Control) -> void:
 	for id: String in ["inventory", "edicts", "status", "companions"]:
 		if (menu.item_buttons[id] as Button).is_visible_in_tree():
 			shown.append(id)
-	_check(menu.expanded() and shown == ["inventory", "edicts", "status"], "영주 → 위로 인벤토리 · 칙령 · 상태창 (동료 없을 때 3개, %s)" % [shown])
+	_check(menu.expanded() and shown == ["inventory", "edicts", "status", "companions"], "영주 → 위로 인벤토리 · 칙령 · 상태창 · 동료 (동료가 없어도 4개, C-115, %s)" % [shown])
 	_check(_rect(menu.item_buttons.inventory).end.y <= lord_r.position.y and _rect(menu.item_buttons.status).end.y <= _rect(menu.item_buttons.inventory).position.y,
 		"작은 동그라미는 영주 위로 아래부터 차례로")
+	await _press(menu.item_buttons.companions)
+	await process_frame
+	var none_label: Label = menu.window.find_child("CompanionsEmpty", true, false) as Label
+	var none_sup: Button = menu.window.find_child("CompTab_sup", true, false) as Button
+	var none_hunter: Button = menu.window.find_child("CompTab_hunter", true, false) as Button
+	_check(menu.window.visible and menu.current == "companions" and none_label != null and none_label.text == "아직 동료가 없습니다" and menu.window.find_child("CompanionsHow", true, false) != null
+		and none_sup != null and none_sup.text == "감독 0" and none_hunter != null and none_hunter.text == "사냥꾼 0", "동료가 없어도 동료 창이 열림: 「감독 0」 · 「사냥꾼 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115)")
+	_check(scene._prompt.text == "", "동료 창을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 접힘")
 	run.recruited.assign(saved_recruits)
@@ -846,7 +854,7 @@ func _test_lord_menu(scene: Control) -> void:
 		run.recruited.append("hunter")
 	await _key(KEY_C)
 	await process_frame
-	_check(menu.expanded() and (menu.item_buttons.companions as Button).is_visible_in_tree(), "C → 펼침, 동료가 생기면 동료까지 4개")
+	_check(menu.expanded() and (menu.item_buttons.companions as Button).is_visible_in_tree(), "C → 펼침, 동료까지 4개")
 	await _key(KEY_C)
 	_check(not menu.is_open(), "C 다시 → 접힘")
 	# 인벤토리
@@ -1343,6 +1351,7 @@ func _test_fell(scene: Control) -> void:
 	await _press(scene._hud._tool_buttons["demolish"])
 	_check((scene._tabs.dock_labels.demolish as Label).get_theme_color("font_color") == TerritoryHud.CLOCK_GOLD and (scene._tabs.dock_labels.select as Label).get_theme_color("font_color") != TerritoryHud.CLOCK_GOLD, "철거를 고르면 「철거」 글자만 금색 (C-090)")
 	_check(scene._mode == scene.Mode.DEMOLISH and (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "「철거」 누름 → 철거 도구")
+	_check(scene._prompt.text == "" and (scene._hud._tool_buttons["demolish"] as Button).tooltip_text == "", "철거 도구를 쥐어도 안내 글 · 툴팁 없음 (C-115, %s)" % scene._prompt.text)
 	var wood_was: int = t.wood
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
 	_check(t.ground(corner) == "." and t.wood == wood_was + 2 and scene._prompt.text.contains("치웠습니다"), "나무 칸 클릭 → 바로 빈 땅 + 나무 2 (%s)" % scene._prompt.text)
