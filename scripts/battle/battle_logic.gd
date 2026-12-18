@@ -1661,14 +1661,16 @@ func _lord_auto_tick() -> void:
 func lord_auto_choice() -> SkillData:
 	var lord: BattleUnit = get_lord()
 	var ratio: float = lord.hp_ratio()
-	if not _witness_targets(foes_of(lord)).is_empty():  # 목격자 (C-127): 매혹을 먼저 (본 것을 잊게)
+	# 매혹은 HP를 쓰니 사람이 할 법한 때만 (밸런스 2026-12-18): 영주 HP가 넉넉할 때 (50%↑)
+	var can_charm: bool = ratio >= rules.lord_auto_low_ratio
+	if can_charm and not _witness_targets(foes_of(lord)).is_empty():  # 목격자 (C-127): 매혹을 먼저 (본 것을 잊게)
 		for skill in get_cards():
 			if skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
 				return skill
-	for skill in get_cards():  # 꼭두각시 (C-128): 피해 예고 중인 적을 매혹 → 그 기술을 제 편에
-		if skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
+	for skill in get_cards():  # 꼭두각시 (C-128): 큰 피해 예고 (무게 2↑)를 하는 적만 매혹 → 그 기술을 제 편에
+		if can_charm and skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
 			for u in get_skill_targets(lord, skill):
-				if u.is_casting() and u.cast_skill.deals_damage() and u.charm_resist_until <= time:
+				if u.is_casting() and u.cast_skill.deals_damage() and u.cast_skill.weight >= 2 and u.charm_resist_until <= time:
 					_auto_target = u
 					return skill
 	if ratio < rules.lord_auto_low_ratio and lord_targeted() and lord.damage_cut <= 0:
