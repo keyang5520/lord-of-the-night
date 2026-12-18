@@ -19,6 +19,7 @@
 - 안 돌림: ui_guide_click · ui_battle_click (오래 걸림), balance_report · economy_report
 
 ## 기획과 다르게 한 것 · 남은 일 · 주의
+- **다른 세션의 C-115 · C-116 (원격 `b2adead` · `05a26f2`)과 합침** (사용자: 능력은 C-118대로). C-115 (동료 동그라미 늘 보이기 · 철거 안내 글 빼기)는 그대로 옮김 (탭 이름만 「동료 0」 · 「감독관 0」). C-116의 능력 삭제 · 칙령 글 (박쥐 떼 이동 −15% 등)은 버리고 C-118을 따름. **C-116의 밤 지도 화면 개편은 빠짐** — 옛 지도 기준으로 `night_map_scene.gd`를 다시 쓴 것이라 지금 화면과 합칠 수 없었음 → `docs/changes/README.md` C-116 줄 🔨 (커밋 `05a26f2`의 화면 부분을 지금 화면에 다시 얹을 것). 같은 날짜의 `2026-12-18-c115-c116-night-map-clean.md` 기록 중 능력 삭제 · 칙령 줄은 지금 코드와 다름
 - **다음 할 일**: `docs/changes/README.md` 목록 위에서부터 — C-123 (영입 쪽지) → C-124 ~ C-129. C-055는 🔨 그대로
 - **튜토리얼 밸런스 다시 맞출 것** (`draft/boss-sites-act1-finale.md` 39번): C-121 뒤 버틴 비율 1일 72% · 2일 94% · 3일 99% (목표 60~75%). `tests/balance_night_map.gd` → `tools/make_frontier.gd` TUTORIAL · STRONG["w_t5"] · enemies.csv ash_fang
 - 재지 않은 목표값: 한 밤 전투 5~6 · 1막 약 12일 · 교단 승률 5% · 다른 경계 강적 셋 (Lv4 · HP 950~1300은 너무 셀 수 있음). economy.md는 ⚠ (다시 계산)

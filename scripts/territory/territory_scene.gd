@@ -735,8 +735,6 @@ func _log(text: String) -> void:
 func _pick_tool(tool: String) -> void:
 	_hud.close_popup()
 	_set_mode({"select": Mode.SELECT, "demolish": Mode.DEMOLISH, "road": Mode.ROAD}.get(tool, Mode.SELECT))
-	if tool == "demolish":
-		GameState.first("first_clear", null)  # 처음 철거 도구를 쥠 (C-061)
 
 
 ## 도로 줄 하나 (C-040 · C-083): 누른 칸 → 뗀 칸 직선, 고른 종류 (흙 · 나무 · 돌). 다 깔린 같은 종류 줄이면 지움 (비용 돌려받음).
@@ -827,9 +825,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var reason: String = _t.place_block_reason(_build_id, cell)
 			if reason != "":
 				_prompt.text = "못 지음: %s" % reason
-				if reason.begins_with("빈 땅이 아님"):  # 처음 안내 (C-061)
-					GameState.first("first_clear")
-				elif reason.begins_with("도로에 이어진"):
+				if reason.begins_with("도로에 이어진"):  # 처음 안내 (C-061)
 					GameState.first("first_road")
 				return
 			var over: Array = _t.over_capacity(_t.build_cost(_build_id))  # 비용 > 창고 상한이면 경고 (C-116)
@@ -875,7 +871,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			if b.is_empty():
 				var line: String = _t.demolish_cell(cell)  # 나무 · 돌 칸 · 잔해 (C-059 3장)
 				if line.begins_with("못 함"):
-					_prompt.text = "철거할 건물 · 나무 · 돌 · 잔해를 클릭하세요. (오른쪽 클릭: 그만)"
+					_prompt.text = ""  # C-115: 철거 안내 글 없음
 				else:
 					_prompt.text = line
 					_log(line)
@@ -897,14 +893,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				open_quests.call_deferred()
 			_side_view = ""
 			if b.is_empty() and not _castle_selected:
-				match _t.ground(cell):
-					"X":
-						_prompt.text = "옛 마을의 잔해예요. 「철거」로 누르면 바로 치워지고, 쓸 만한 것과 재료가 나와요."
-					"F", "R":
-						var forest: bool = _t.ground(cell) == "F"
-						_prompt.text = "%s 칸 — 「철거」로 누르면 바로 %s 2, 빈 땅이 되어 건물을 지을 수 있어요." % ["나무" if forest else "돌", "나무" if forest else "돌"]
-					_:
-						_prompt.text = "빈 땅이에요. 아래 가운데 「건설」(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
+				# 나무 · 돌 · 잔해 칸은 글 없음 (C-115)
+				_prompt.text = "" if _t.ground(cell) in ["X", "F", "R"] else "빈 땅이에요. 아래 가운데 「건설」(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
 	_refresh()
 
 
@@ -923,7 +913,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 		Mode.ROAD:
 			_prompt.text = ""  # C-089: 도로 안내 글 없음 (카드 · 그림자로)
 		Mode.DEMOLISH:
-			_prompt.text = "철거: 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 뒤진 보상, 바로 빈 땅. 건물은 비용 50% (덜 지은 현장은 전부) 돌려받음. 오른쪽 클릭 = 취소"
+			_prompt.text = ""  # C-115: 철거 안내 글 없음 (커서 아래 밝은 칸 · 확인 창 · 결과 한 줄만)
 		Mode.SELECT:
 			_prompt.text = ""  # 선택 도구는 안내 없음 (C-006: 도구를 고르거나 막혔을 때만)
 	_refresh()
