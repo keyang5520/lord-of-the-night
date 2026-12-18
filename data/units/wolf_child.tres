@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_nvffk"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_nrv42"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_ko5x5"]
+[ext_resource type="Resource" path="res://data/skills/maul_combo.tres" id="4_3ibtq"]
+
+[resource]
+script = ExtResource("3_ko5x5")
+id = "wolf_child"
+display_name = "루"
+max_hp = 110
+attack = 13
+defense = 3
+job = "beast"
+gear_options = PackedStringArray()
+star = 3
+start_loyalty = 60
+loyalty_type = "loyal"
+hp_per_level = 10
+atk_per_level = 2
+def_per_level = 0.3333333333333333
+beat = 1.6
+basic_attack = ExtResource("1_nvffk")
+skills = Array[ExtResource("2_nrv42")]([ExtResource("4_3ibtq")])
+levelup_skills = PackedStringArray("claw_flurry", "pounce", "throat_bite", "growl", "pack_frenzy", "wolf_howl")
+reward_items = PackedStringArray()

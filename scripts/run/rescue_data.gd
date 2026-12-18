@@ -1,6 +1,6 @@
 class_name RescueData
 extends Resource
-## ★4 기한 구출 하나 (C-099 4 · 5장): 감독 동료 6명 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 6명 (hunters.csv).
+## ★4 기한 구출 하나 (C-099 4 · 5장): 감독관 6명 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 6명 (hunters.csv).
 ## data/rescues/*.tres는 tools/csv_to_tres.gd가 만든다. 글은 가안 (writer 몫).
 ## 흐름: 복선 (hint_when이 되면 새벽 보고 한 줄) → 기한 (day_from~day_to) 안 밤에 조건 (need)이 맞으면 그 자리에 ☠ 구출 핀,
 ## 안 맞으면 「?」 핀 (모자란 것) → 지키는 적 (guard)을 이기면 합류. 기한이 지나면 miss 한 줄, 그 1막엔 끝

@@ -2950,7 +2950,7 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				var unit_id: String = recruit_points[at]
 				recruit_points.erase(at)
 				recruited.emit(unit_id)
-				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "감독으로 영지에" if Units.exists(unit_id) else "사냥꾼으로"])
+				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "감독관으로 영지에" if Units.exists(unit_id) else "동료로"])
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
 				if pin.kind == "core":  # 결전 승리 (C-119): 1막 끝
 					finale_result = "won"

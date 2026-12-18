@@ -126,7 +126,7 @@ func buy_block(entry: Dictionary) -> String:
 	if t.blood < int(entry.get("blood", 0)):
 		return "피가 모자랍니다 (피 %d)" % int(entry.blood)
 	if String(entry.kind) == "person" and String(entry.id) == "hunter" and t.hunter_beds_free <= 0:
-		return "사냥꾼 숙소에 빈 침대가 없습니다"
+		return "사냥꾼 숙소가 없습니다"
 	return ""
 
 
@@ -182,7 +182,7 @@ func entry_name(entry: Dictionary) -> String:
 			var m: RescueData = RunState.rescue_data(String(entry.id))
 			return "명인 계약서: %s ★★★★★ (%s)" % [m.display_name, TerritoryLogic.building_data(m.fit).display_name] if m != null else "명인 계약서"
 		"person":
-			return "%s %s" % ["감독감" if String(entry.id) == "sup" else "사냥꾼감", "★".repeat(int(entry.star))]
+			return "%s %s" % ["감독관감" if String(entry.id) == "sup" else "동료감", "★".repeat(int(entry.star))]
 	return super.entry_name(entry)
 
 

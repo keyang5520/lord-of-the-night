@@ -1,6 +1,6 @@
 class_name Units
 extends RefCounted
-## 유닛 찾기 (C-099): data/units/*.tres (영주 · 감독 동료) + 런이 만든 사냥꾼 (직업 틀 사본, RunState가 extra에 채움).
+## 유닛 찾기 (C-099): data/units/*.tres (영주 · 감독관) + 런이 만든 사냥꾼 (직업 틀 사본, RunState가 extra에 채움).
 ## 웹으로 치면 정적 데이터 + 런타임 캐시를 한 번에 찾는 조회 함수.
 
 ## 사냥꾼: id → UnitData (RunState._refresh_hunter_units)

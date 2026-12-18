@@ -490,7 +490,7 @@ func action(a: Dictionary) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var task: Dictionary = a.task
 	match String(task.get("type", "")):
-		"supervise":  # 감독 동료 (C-052): 건물 앞에서 망치질 몸짓
+		"supervise":  # 감독관 (C-052): 건물 앞에서 망치질 몸짓
 			var sb: Dictionary = t.by_uid(int(a.home))
 			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "at": t.center_of(sb)}
 		"build":
@@ -593,7 +593,7 @@ func tick() -> void:
 		agents.erase(key)
 
 
-## 감독 동료 (C-052 ⑥): 건물 문 앞까지 걸어가서 감독 (효과는 TerritoryLogic.efficiency · special)
+## 감독관 (C-052 ⑥): 건물 문 앞까지 걸어가서 감독 (효과는 TerritoryLogic.efficiency · special)
 func _supervise(a: Dictionary) -> void:
 	if a.task.is_empty():
 		if _go(a, door(int(a.home))):
@@ -1033,7 +1033,7 @@ func end_day() -> void:
 		if a.kind == "home":
 			continue
 		if not key.begins_with("p:"):
-			agents.erase(key)  # 감독 동료는 성으로 (그리지 않음)
+			agents.erase(key)  # 감독관는 성으로 (그리지 않음)
 			continue
 		_to_home(a)  # 퇴근 (C-078): 일하던 자리에서 집 문까지 걸어감 (집이 없으면 성문 앞)
 

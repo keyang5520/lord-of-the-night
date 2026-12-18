@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_koyri"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_id3r0"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_y3tkq"]
+[ext_resource type="Resource" path="res://data/skills/blood_salve.tres" id="4_6mfts"]
+
+[resource]
+script = ExtResource("3_y3tkq")
+id = "alchemist"
+display_name = "오스릭"
+max_hp = 85
+attack = 9
+defense = 2
+job = "healer"
+gear_options = PackedStringArray()
+star = 4
+start_loyalty = 60
+loyalty_type = "ambition"
+hp_per_level = 7
+atk_per_level = 1
+def_per_level = 0.3333333333333333
+basic_attack = ExtResource("1_koyri")
+skills = Array[ExtResource("2_id3r0")]([ExtResource("4_6mfts")])
+levelup_skills = PackedStringArray("first_aid", "regen_potion", "healing_mist", "poison_flask", "fire_flask", "poison_mist")
+reward_items = PackedStringArray()

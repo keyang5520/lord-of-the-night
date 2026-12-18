@@ -9,11 +9,11 @@ display_name = "사냥꾼 숙소"
 size = Vector2i(2, 2)
 cost_wood = 20
 cost_stone = 5
-effect_text = "침대 2 / 4 / 6 · 쉬면 피로 하루 −60 (C-099)"
+effect_text = "침대 2 / 4 · 쉬면 피로 하루 −60 (C-121)"
 proto = true
 category = "support"
-purpose = "사냥꾼이 쉬는 곳 · 침대 수 = 둘 수 있는 사냥꾼 수"
-tooltip = PackedStringArray("사냥꾼 침대 2 · 4 · 6 (레벨)", "침대 수만큼 사냥꾼을 둘 수 있음", "쉬는 사냥꾼 피로 하루 −60")
-max_level = 3
+purpose = "동료가 쉬는 곳 · 침대 수 = 둘 수 있는 동료 수"
+tooltip = PackedStringArray("동료 침대 2 · 4 (레벨)", "침대 수만큼 동료를 둘 수 있음 (차면 한 명을 내보내고 받음)", "쉬는 동료 피로 하루 −60")
+max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

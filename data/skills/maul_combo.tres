@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_murct"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_6i838"]
+
+[sub_resource type="Resource" id="Resource_xugfl"]
+script = ExtResource("1_murct")
+effect = 23
+value = 3
+
+[sub_resource type="Resource" id="Resource_my5ua"]
+script = ExtResource("1_murct")
+effect = 6
+chance = 0.3
+seconds = 15.0
+
+[resource]
+script = ExtResource("2_6i838")
+id = "maul_combo"
+display_name = "물어뜯기 연타"
+description = "적 1명 물리 근접 공격 (배율 0.5) → 3번 연타 → 출혈 15초 (3초마다 최대 HP 3%) (확률 30%)"
+owner = "beast"
+grade = 3
+kind = 2
+weight = 2
+cooldown_sec = 12.0
+usable_row = 1
+power = 0.5
+effects = Array[ExtResource("1_murct")]([SubResource("Resource_xugfl"), SubResource("Resource_my5ua")])

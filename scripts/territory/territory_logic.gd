@@ -169,7 +169,7 @@ var shop: ShopLogic
 var dark_merchant: DarkMerchantLogic
 ## 다음 아침 성에 오는 감독 · 사냥꾼 (C-099): [{type: sup · hunter, star, why}] — 런이 run_day에서 받음
 var arrivals: Array[Dictionary] = []
-## 사냥꾼 빈 침대 (런이 넘겨줌, 성문 면접 「사냥꾼 지원자」 받기에 씀)
+## 사냥꾼 숙소 침대 수 (런이 넘겨줌, 성문 면접 「사냥꾼 지원자」 받기에 씀 — 차 있어도 한 명을 내보내고 받음, C-121)
 var hunter_beds_free: int = 0
 ## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 성문 면접 (C-020 ⑥)
 var secret: SecretLogic
@@ -1620,7 +1620,7 @@ func assign_block_reason(unit_id: String, uid: int) -> String:
 	return ""
 
 
-## 이 건물을 맞는 동료가 감독하는 중인가 (C-052 특수 효과): 완공 · 감독 동료 = 그 건물의 맞는 동료 · 피로 80 아래
+## 이 건물을 맞는 동료가 감독하는 중인가 (C-052 특수 효과): 완공 · 감독관 = 그 건물의 맞는 동료 · 피로 80 아래
 func special(b: Dictionary, unit_id: String) -> bool:
 	if b.is_empty() or b.days_left > 0 or String(b.get("assigned", "")) != unit_id or building_data(b.id).fit_job != unit_id:
 		return false

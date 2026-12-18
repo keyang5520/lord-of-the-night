@@ -95,7 +95,12 @@ func open_today() -> Array[Dictionary]:
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
-	if t.day == t.rules.gate_hunter_day or (t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance):  # 사냥꾼 지원자 (C-099 3장)
+	if t.day == t.rules.gate_hunter_day:  # 첫 동료 (C-121): ★2 고정 · 전사 / 궁수 두 장 중 한 명
+		for job: String in t.rules.first_companion_jobs:
+			var first: Dictionary = _make_hunter(job, t.rules.first_companion_star)
+			first.first_pick = true
+			applicants.append(first)
+	elif t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 사냥꾼 지원자 (C-099 3장)
 		applicants.append(_make_hunter())
 	for unit_id: String in offers:
 		if companion_due(unit_id):
@@ -221,18 +226,20 @@ func accept_wanderers() -> Array[String]:
 	return lines
 
 
-## 사냥꾼 지원자 (C-099 3장): ★1, 드물게 ★2. 직업은 데이터가 있는 직업 중 무작위
-func _make_hunter() -> Dictionary:
+## 사냥꾼 지원자 (C-099 3장): ★1, 드물게 ★2. 직업은 데이터가 있는 직업 중 무작위 (같은 직업 여러 명 됨, C-121). want_job · want_star를 주면 그대로
+func _make_hunter(want_job: String = "", want_star: int = 0) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	var jobs: Array = r.hunter_jobs.keys().filter(func(j: String) -> bool: return Units.exists(String(r.hunter_jobs[j])))
 	var job: String = String(jobs[t.rng.randi_range(0, jobs.size() - 1)]) if not jobs.is_empty() else "warrior"
+	if want_job != "" and jobs.has(want_job):
+		job = want_job
 	var p: Dictionary = t.book.make("migrant", "human", {"skills": {}, "traits": []})
-	return {"kind": "hunter", "person": p, "unit": String(r.hunter_jobs.get(job, "blacksmith")), "job": job, "star": 2 if t.rng.randf() < 0.2 else 1,
+	return {"kind": "hunter", "person": p, "unit": String(r.hunter_jobs.get(job, "blacksmith")), "job": job, "star": want_star if want_star > 0 else (2 if t.rng.randf() < 0.2 else 1),
 		"sus_id": "", "title": "", "quote": "밤길이라면 자신 있습니다. 칼 한 자루만 쥐여 주십쇼.", "whisper": "", "tip": "", "suspicion": 0}
 
 
-## 사냥꾼 지원자를 받을 수 있나: 사냥꾼 숙소에 빈 침대 (C-099)
+## 사냥꾼 지원자를 받을 수 있나: 사냥꾼 숙소가 있으면 (침대가 차 있으면 한 명을 내보내고 받음, C-121)
 func hunter_bed_free() -> bool:
 	return _terr().hunter_beds_free > 0
 
@@ -384,7 +391,9 @@ func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 	if a.kind == "hunter":
 		t.hunter_beds_free -= 1
 		joined_hunters.append({"star": int(a.star), "job": String(a.job), "name": String(a.person.name)})
-		return "%s 사냥꾼으로 받았습니다. (사냥꾼 숙소)" % BattleTypes.josa(String(a.person.name), "을", "를")
+		if bool(a.get("first_pick", false)):  # 첫 동료 두 장 중 한 명만 (C-121): 다른 한 명은 돌아감
+			applicants = applicants.filter(func(o: Dictionary) -> bool: return not bool(o.get("first_pick", false)))
+		return "%s 동료로 받았습니다. (사냥꾼 숙소)" % BattleTypes.josa(String(a.person.name), "을", "를")
 	var had_room: bool = not home_choices(a).is_empty()
 	if home_uid == AUTO_HOME:
 		home_uid = default_home(a)

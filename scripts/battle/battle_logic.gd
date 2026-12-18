@@ -251,8 +251,8 @@ func _start_clock(unit: BattleUnit) -> void:
 		# 「카드가 모두 차 있음」 (사냥막 · 선제 보너스): 기습당한 전투에는 안 됨
 		# 칙령 「밤의 행군」: 선제 · 기습 전투 (C-055)
 		ratio = 0.0 if (bonuses.has("cards_ready") or (edicts.has("night_march") and ambush)) and not enemy_first else rules.card_start_ratio
-	elif bonuses.has("companion_ready"):
-		ratio = 0.0  # 마력 발전소 밤 보너스: 동료 스킬 대기 0으로 시작
+	elif bonuses.has("companion_ready") or _opt(unit, "h_gale"):
+		ratio = 0.0  # 마력 발전소 밤 보너스 · 동료 특성 「질풍」 (C-121): 스킬 대기 0으로 시작
 	for skill in unit.get_skills():
 		var wait: float = skill_cooldown(unit, skill) * ratio
 		if wait > 0.0:
@@ -1200,11 +1200,17 @@ func will_flee(unit: BattleUnit) -> bool:
 func _companion_choose(actor: BattleUnit) -> Dictionary:
 	if actor.stance == BattleTypes.Stance.PROTECT and actor.hp_ratio() <= rules.protect_defend_hp_ratio and not actor.crouched_last:
 		return {"skill": null, "target": actor}
+	if _opt(actor, "h_calm") and foes_of(actor).any(func(u: BattleUnit) -> bool: return u.is_casting()):  # 침착함 (C-121): 예고 바를 끊는 스킬이 1초 일찍 준비됨
+		for skill in actor.get_skills():
+			if skill.ai_condition == BattleTypes.AiCondition.ENEMY_CASTING and float(actor.cooldowns.get(skill, 0.0)) <= rules.trait_calm_sec:
+				actor.cooldowns.erase(skill)
 	for skill in _companion_skill_order(actor):
 		if not can_use_skill(actor, skill):
 			continue
 		var target: BattleUnit = _companion_skill_target(actor, skill)
 		if target != null:
+			if _opt(actor, "h_coward") and actor.hp_ratio() <= rules.trait_coward_hp and not actor.crouched_last:  # 겁쟁이 (C-121): 스킬 대신 웅크림
+				return {"skill": null, "target": actor}
 			return {"skill": skill, "target": target}
 	var basic: SkillData = actor.data.basic_attack
 	if can_use_skill(actor, basic):
@@ -1394,11 +1400,11 @@ func _opt(unit: BattleUnit, id: String) -> bool:
 
 ## 해골 반지: 한 번은 HP 1로 버팀 (C-056)
 func _skull_ring(unit: BattleUnit) -> void:
-	if unit.hp > 0 or not _opt(unit, "survive_once") or bool(unit.get_meta("survived", false)):
+	if unit.hp > 0 or bool(unit.get_meta("survived", false)) or not (_opt(unit, "survive_once") or _opt(unit, "h_undying")):
 		return
 	unit.hp = 1
 	unit.set_meta("survived", true)
-	message.emit("%s: 해골 반지가 부서지며 버텼다! (HP 1)" % unit.get_display_name())
+	message.emit("%s: %s (HP 1)" % [unit.get_display_name(), "해골 반지가 부서지며 버텼다!" if _opt(unit, "survive_once") else "쓰러지지 않는다! (불사)"])
 
 
 func _undying_coffin(unit: BattleUnit) -> void:
@@ -1453,6 +1459,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		attack *= 1.1
 	if is_counter and _opt(attacker, "counter_damage_30"):  # 금니
 		attack *= 1.3
+	if _opt(attacker, "h_blood_oath") and get_lord() != null and get_lord().is_active() and get_lord().hp_ratio() <= rules.trait_oath_hp:  # 피의 맹세 (C-121)
+		attack *= 1.0 + rules.trait_oath_atk
+		notes.append("피의 맹세")
 	# ① 기본 피해 (battle.md 2장)
 	var raw: float = attack * skill.power
 	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
@@ -1460,7 +1469,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if weak:
 		raw *= rules.weakness_multiplier
 		notes.append("약점 %s" % BattleTypes.element_name(element))
-	var crit: bool = rng.randf() < rules.crit_chance
+	var crit: bool = rng.randf() < rules.crit_chance + (rules.trait_vital_crit if _opt(attacker, "h_vital") else 0.0)  # 급소 (C-121)
 	if crit:
 		raw *= rules.crit_multiplier
 		notes.append("치명타")
@@ -1518,6 +1527,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 
 	var drain: SkillEffect = skill.get_effect(BattleTypes.Effect.DRAIN)
 	var drain_pct: int = passive_drain + (drain.value if drain != null else 0)
+	if _opt(attacker, "h_vampiric"):  # 흡혈 (C-121): 준 피해 10% 회복
+		drain_pct += rules.trait_vampiric_pct
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_10"):
 		drain_pct += 10  # 혈창고 2레벨
 	if drain_pct > 0 and attacker.data.is_lord and bonuses.has("drain_plus_15"):

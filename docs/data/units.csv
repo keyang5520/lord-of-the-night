@@ -5,3 +5,5 @@ hunter,사냥꾼,companion,back,80,16,1,2,,aimed_shot,mark_prey|leg_shot|piercin
 tax_officer,핀치,companion,back,75,10,1,2,,ap_loan,command|guarantee|time_loan_all|encourage|rally_all|golden_rally,뒷줄 버퍼. HP·공격은 2026-12-03 확정
 cook,마르타,companion,front,95,17,2,2,,cleaver_frenzy,mince|butcher_chop|final_cut|flank|back_stab|kitchen_raid,앞줄 암살자. HP·공격은 2026-12-03 확정
 militia,민병,ally,front,70,9,2,2,,,,자애의 길 민병: 교단의 진격 예비 칸 뒤에 2명 (C-057)
+wolf_child,루,companion,front,110,13,3,1.6,,maul_combo,claw_flurry|pounce|throat_bite|growl|pack_frenzy|wolf_howl,수인 직업 틀 (C-121 · 수치 가안). 감독관 루도 이 데이터
+alchemist,오스릭,companion,back,85,9,2,2,,blood_salve,first_aid|regen_potion|healing_mist|poison_flask|fire_flask|poison_mist,힐러 직업 틀 (C-121 · 수치 가안). 감독관 오스릭도 이 데이터

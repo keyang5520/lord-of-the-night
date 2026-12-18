@@ -6,7 +6,7 @@ extends Resource
 @export var title: String = ""
 ## fetch 가져오기 · kill 처치 · rescue 구출 · build 영지 일
 @export var kind: String = "fetch"
-## resident 영지민 · wanderer 떠돌이 · companion:<id> 감독 동료 · owner:<건물> 그 건물이 있을 때 영지민
+## resident 영지민 · wanderer 떠돌이 · companion:<id> 감독관 · owner:<건물> 그 건물이 있을 때 영지민
 @export var requester: String = "resident"
 ## fetch {자원 · 아이템 id: 수} · kill {적 id: 수} (적 id 여러 개는 "a|b") · rescue {"lost": 수} · build {건물 id: 레벨}
 @export var need: Dictionary = {}

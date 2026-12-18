@@ -93,12 +93,12 @@ func _logic(day: int, b: Array, rules: FieldRules, seed_value: int) -> BattleLog
 	run.night_index = day - 1
 	var party: Array = []
 	for unit_id: String in b[3]:
-		if unit_id == "hunter1":  # 사냥꾼 1명 (C-099): 길드 1레벨 · ★1~2 · 직업 돌아가며
+		if unit_id == "hunter1":  # 동료 1명 (C-099 · C-121): 길드 1레벨 · ★2 · 전사 / 궁수
 			var t: TerritoryLogic = run.territory
 			t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 			t.next_uid += 1
-			var jobs: Array[String] = ["warrior", "archer", "buffer", "assassin"]
-			party.append(run.add_hunter(1 + seed_value % 2, jobs[(seed_value / 2) % jobs.size()]))
+			var jobs: Array[String] = ["warrior", "archer"]  # 2일 첫 동료 (C-121): ★2 고정 · 전사 / 궁수
+			party.append(run.add_hunter(2, jobs[seed_value % jobs.size()]))
 		else:
 			party.append(unit_id)
 	for unit_id: String in party:

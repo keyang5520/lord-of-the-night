@@ -267,6 +267,8 @@ func _process(delta: float) -> void:
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	_check_merchant()
 	_check_wanderers()
+	if not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
+		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not is_instance_valid(_quest_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
@@ -298,6 +300,32 @@ func _process(delta: float) -> void:
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
+
+
+## 침대가 찼을 때 새 동료를 받으려면 (C-121): 한 명을 골라 내보냄 (영지민이 됨) 또는 새 사람을 돌려보냄
+func _ask_dismiss() -> void:
+	var w: Dictionary = _run.hunter_waiting[0]
+	var r: TerritoryRules = _t.rules
+	var picks: Array = []
+	var list := VBoxContainer.new()
+	list.name = "DismissList"
+	list.add_theme_constant_override("separation", 6)
+	for h: Dictionary in _run.hunter_list:
+		var id: String = String(h.id)
+		var b := Button.new()
+		b.name = "Dismiss_" + id
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = "%s %s %s Lv%d 내보내기" % [String(h.name), "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job), int(_run.levels.get(id, 1))]
+		b.pressed.connect(func() -> void:
+			picks.append(id)
+			ConfirmBox.close_any())
+		list.add_child(b)
+	ConfirmBox.ask("누구를 내보낼까요?", ["새 동료: %s %s %s (%s)" % [String(w.name), "★".repeat(int(w.star)), r.hunter_job_names.get(w.job, w.job), String(w.why)],
+		"사냥꾼 숙소 침대가 찼습니다 (%d/%d). 내보낸 동료는 영지민이 됩니다." % [_run.hunter_list.size(), _run.hunter_beds()]], Callable(), func() -> void:
+			var said: String = _run.resolve_waiting(String(picks[0]) if not picks.is_empty() else "")
+			_log(said)
+			_prompt.text = said
+			_refresh(), {"no_only": true, "no_text": "새 사람을 돌려보낸다", "no_name": "DismissNone", "extra": [list]})
 
 
 ## C-031 ⑦ 다음 일까지 빨리 감기 (C-118: 5배속): 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
@@ -2007,12 +2035,12 @@ func _refresh_side() -> void:
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
 
 
-## 사냥꾼 (C-099): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 훈련]
+## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 훈련]
 func _hunters_section() -> void:
 	var r: TerritoryRules = _t.rules
-	_side_label("사냥꾼 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
+	_side_label("동료 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
 	if _run.hunter_list.is_empty():
-		_side_label("아직 사냥꾼이 없어요. 성문 면접의 「사냥꾼 지원자」를 받으면 밤에 데려갈 수 있어요 (침대가 있어야 함).", 12)
+		_side_label("아직 동료가 없어요. 성문 면접의 「사냥꾼 지원자」를 받으면 밤에 데려갈 수 있어요 (사냥꾼 숙소가 있어야 함).", 12)
 		return
 	var going: Array[String] = _run.hunter_party_ids()
 	for h: Dictionary in _run.hunter_list:

@@ -47,6 +47,7 @@ func _init() -> void:
 	_run("칙령 카드 (C-047)", _test_edicts)
 	_run("레벨업 스킬 (C-047)", _test_levelup_skills)
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
+	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
 	_run("아이템 아이콘 (C-095)", _test_item_icons)
@@ -1405,3 +1406,73 @@ func _auto_fight(logic: BattleLogic) -> void:
 			for target in logic.get_subdue_targets():
 				logic.subdue(target)
 			logic.auto_lord = true
+
+
+## C-121 동료 특성: UnitData.gear_options의 h_* (RunState가 동료 특성을 실음)
+func _test_companion_traits() -> void:
+	var dummy := _unit(E, 0, _data("허수아비", 5000, 1, 0))
+	var vamp := _unit(P, 0, _data("흡혈", 100, 20, 0, {"gear_options": PackedStringArray(["h_vampiric"])}))
+	vamp.hp = 50
+	var logic := _logic([vamp, dummy])
+	logic.use_skill(vamp, vamp.data.basic_attack, dummy)
+	_check(dummy.hp == 4980 and vamp.hp == 52, "흡혈: 준 피해 20의 10%% 회복 (HP %d)" % vamp.hp)
+	var vital := _unit(P, 0, _data("급소", 100, 20, 0, {"gear_options": PackedStringArray(["h_vital"])}))
+	var plain := _unit(P, 1, _data("보통", 100, 20, 0))
+	var logic2 := _logic([vital, plain, dummy])
+	logic2.rules.trait_vital_crit = 1.0
+	var before: int = dummy.hp
+	logic2.use_skill(vital, vital.data.basic_attack, dummy)
+	var crit_damage: int = before - dummy.hp
+	before = dummy.hp
+	logic2.use_skill(plain, plain.data.basic_attack, dummy)
+	_check(crit_damage == 30 and before - dummy.hp == 20 and is_equal_approx(_rules().trait_vital_crit, 0.1), "급소: 치명타 확률 + (기본 +10%%) — 치명타 30 · 보통 20")
+	var lord := _unit(P, 0, _data("영주", 100, 10, 0, {"is_lord": true}))
+	var oath := _unit(P, 1, _data("맹세", 100, 20, 0, {"gear_options": PackedStringArray(["h_blood_oath"])}))
+	var logic3 := _logic([lord, oath, dummy])
+	before = dummy.hp
+	logic3.use_skill(oath, oath.data.basic_attack, dummy)
+	var normal: int = before - dummy.hp
+	lord.hp = 50
+	before = dummy.hp
+	logic3.use_skill(oath, oath.data.basic_attack, dummy)
+	_check(normal == 20 and before - dummy.hp == 26, "피의 맹세: 영주 HP 50%%↓면 공격 +30%% (20 → %d)" % (before - dummy.hp))
+	var hitter := _unit(E, 0, _data("망치", 500, 300, 0))
+	var undying := _unit(P, 0, _data("불사", 100, 10, 0, {"gear_options": PackedStringArray(["h_undying"])}))
+	var logic4 := _logic([undying, hitter])
+	logic4.use_skill(hitter, hitter.data.basic_attack, undying)
+	_check(undying.hp == 1 and undying.is_active(), "불사: 전투마다 한 번 HP 1로 버팀")
+	logic4.use_skill(hitter, hitter.data.basic_attack, undying)
+	_check(undying.hp <= 0, "두 번째는 쓰러짐")
+	var strike: SkillData = _skill({"display_name": "강타", "power": 1.5, "usable_row": BattleTypes.Row.FRONT})
+	var coward_data: UnitData = _data("겁쟁이", 100, 10, 0, {"gear_options": PackedStringArray(["h_coward"])})
+	var coward_skills: Array[SkillData] = [strike]
+	coward_data.skills = coward_skills
+	var coward := _unit(P, 0, coward_data)
+	var logic5 := _logic([coward, dummy])
+	coward.cooldowns.clear()
+	_check(logic5._companion_choose(coward).skill == strike, "겁쟁이: HP가 넉넉하면 스킬을 씀")
+	coward.hp = 30
+	_check(logic5._companion_choose(coward).skill == null, "겁쟁이: HP 30%↓면 스킬 대신 웅크림")
+	var gale_data: UnitData = _data("질풍", 100, 10, 0, {"gear_options": PackedStringArray(["h_gale"])})
+	var gale_skills: Array[SkillData] = [_skill({"display_name": "강타", "power": 1.5, "usable_row": BattleTypes.Row.FRONT, "cooldown_sec": 12.0})]
+	gale_data.skills = gale_skills
+	var slow_data: UnitData = _data("보통", 100, 10, 0)
+	var slow_skills: Array[SkillData] = [_skill({"display_name": "강타", "power": 1.5, "usable_row": BattleTypes.Row.FRONT, "cooldown_sec": 12.0})]
+	slow_data.skills = slow_skills
+	var gale := _unit(P, 0, gale_data)
+	var slow := _unit(P, 1, slow_data)
+	var logic6 := _logic([gale, slow, dummy])
+	logic6._start_clock(gale)
+	logic6._start_clock(slow)
+	_check(gale.cooldowns.is_empty() and not slow.cooldowns.is_empty(), "질풍: 전투 시작 때 스킬 대기 0 (보통 동료는 대기가 있음)")
+	var cut: SkillData = _skill({"display_name": "끊기", "power": 1.0, "usable_row": BattleTypes.Row.FRONT, "cooldown_sec": 12.0, "ai_condition": BattleTypes.AiCondition.ENEMY_CASTING})
+	var calm_data: UnitData = _data("침착", 100, 10, 0, {"gear_options": PackedStringArray(["h_calm"])})
+	var calm_skills: Array[SkillData] = [cut]
+	calm_data.skills = calm_skills
+	var calm := _unit(P, 0, calm_data)
+	var caster := _unit(E, 0, _data("시전자", 500, 1, 0))
+	var logic7 := _logic([calm, caster])
+	caster.cast_skill = caster.data.basic_attack
+	caster.cast_left = 2.0
+	calm.cooldowns[cut] = 0.8
+	_check(caster.is_casting() and logic7._companion_choose(calm).skill == cut, "침착함: 예고 바가 뜨면 대기가 1초 남은 끊기 스킬도 바로 씀")

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_s6tuv"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_2tv4x"]
+
+[sub_resource type="Resource" id="Resource_8214x"]
+script = ExtResource("1_s6tuv")
+effect = 4
+chance = 0.3
+seconds = 2.5
+
+[resource]
+script = ExtResource("2_2tv4x")
+id = "throat_bite"
+display_name = "목덜미 물기"
+description = "적 1명 물리 근접 공격 (배율 1.2) → 기절 2.5초 (보스는 다음 행동 +2초) (확률 30%)"
+owner = "beast"
+grade = 3
+weight = 2
+cooldown_sec = 15.0
+usable_row = 1
+power = 1.2
+effects = Array[ExtResource("1_s6tuv")]([SubResource("Resource_8214x")])

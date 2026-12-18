@@ -1,7 +1,7 @@
 class_name CompanionCards
 extends RefCounted
 ## 영주 메뉴 → 동료 창의 별 등급 카드 (C-112). 카드 내용(글)은 화면 없이 만들 수 있게 info_* 함수로 나눔.
-## 감독 카드엔 감독 정보만, 사냥꾼 카드엔 사냥꾼 정보만. 피로는 카드에 없음 (상태창에서).
+## 감독관 카드엔 감독관 정보만, 동료 카드엔 동료 정보만 (C-121: 밤 = 동료 · 낮 = 감독관). 피로는 카드에 없음 (상태창에서).
 
 const CARD_SIZE: Vector2 = Vector2(124, 222)
 ## 얼굴 그림 자리 (C-113 「그림 자리」, 없으면 PortraitArt 조합 도트). ★ 색은 CardTile.STAR_COLORS
@@ -9,7 +9,7 @@ const PORTRAIT_PATH: String = "res://assets/ui/portraits/%s.png"
 ## 특성 등급 → 칩 색 (좋은 초록 · 보통 회색 · 나쁜 빨강 · 최상 금갈색)
 const TIER_COLORS: Dictionary = {"good": Color(0.25, 0.55, 0.3), "normal": Color(0.4, 0.4, 0.43), "bad": Color(0.65, 0.22, 0.2), "best": Color(0.68, 0.5, 0.18)}
 const TIER_NAMES: Dictionary = {"good": "좋은", "normal": "보통", "bad": "나쁜", "best": "최상"}
-## 이름 있는 감독 동료의 맞는 건물 고유 효과 (territory.md 4장, 카드용 짧은 글)
+## 이름 있는 감독관의 맞는 건물 고유 효과 (territory.md 4장, 카드용 짧은 글)
 const UNIQUE_TEXT: Dictionary = {
 	"blacksmith": "걸작 (강화 +1 더)", "hunter": "고기 ×2", "tax_officer": "세금 +50%",
 	"cook": "조리 ×2 · 손맛", "alchemist": "헌혈 피 +20%", "wolf_child": "나무 ×2",
@@ -64,7 +64,7 @@ static func info_supervisor(t: TerritoryLogic, id: String) -> Dictionary:
 		var entry: Dictionary = t.rules.sup_traits.get(tid, {})
 		traits.append({"name": String(entry.get("name", tid)), "tier": String(entry.get("tier", "normal")), "text": String(entry.get("text", ""))})
 	return {"id": id, "star": star, "name": ("명인 " + name) if star >= 5 else name,
-		"role": "감독 · %s ◎" % fit_name if fit_name != "" else "감독", "traits": traits, "effect": effect,
+		"role": "감독관 · %s ◎" % fit_name if fit_name != "" else "감독관", "traits": traits, "effect": effect,
 		"fit": fits[0] if not fits.is_empty() else "", "master": String(t.companions.get(id, {}).get("master", "")),
 		"art_id": String(t.companions.get(id, {}).get("master", "")) if String(t.companions.get(id, {}).get("master", "")) != "" else id}
 
@@ -87,7 +87,7 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 		traits.append({"name": String(entry.get("name", tid)), "tier": String(entry.get("tier", "normal")), "text": String(entry.get("text", ""))})
 	var name: String = String(h.get("name", id))
 	return {"id": id, "star": star, "name": ("전설 " + name) if star >= 5 else name,
-		"role": "사냥꾼 · %s Lv%d" % [String(rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))],
+		"role": "동료 · %s Lv%d" % [String(rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))],
 		"traits": traits, "effect": effect, "job": job, "named": String(h.get("named", "")),
 		"art_id": String(h.get("named", "")) if String(h.get("named", "")) != "" else id}
 

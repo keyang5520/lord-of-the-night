@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_entl4"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_kjr2e"]
+
+[sub_resource type="Resource" id="Resource_g4l3t"]
+script = ExtResource("1_entl4")
+effect = 8
+value = 25
+
+[resource]
+script = ExtResource("2_kjr2e")
+id = "blood_salve"
+display_name = "피 연고"
+description = "아군 1명 → 최대 HP 25% 회복"
+owner = "healer"
+grade = 2
+kind = 2
+cooldown_sec = 12.0
+usable_row = 2
+target = 2
+reach = 1
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_entl4")]([SubResource("Resource_g4l3t")])

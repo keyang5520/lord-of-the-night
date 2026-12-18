@@ -151,7 +151,7 @@ var siege: Dictionary = {}
 const FRONTIER_MAP: String = "res://data/field/maps/frontier.tres"
 ## 혈족이 된 동료 id (thralls.md 5장): 전투 HP +20%·공격 +15%·흡혈 10%, 출정 피로 없음, 피 5/일
 var kin: Array[String] = []
-## 구해 온 감독 동료 (C-099 ★4 기한 구출)
+## 구해 온 감독관 (C-099 ★4 기한 구출)
 var recruited: Array[String] = []
 ## 이번 밤에 제압해서 잡은 포로 (적 id) → 귀환하면 지하 감옥으로 (dungeon.md 1장)
 var captives: Array[String] = []
@@ -672,7 +672,7 @@ func set_stance(unit_id: String, stance: BattleTypes.Stance) -> void:
 
 
 
-## 전투에 나가는 쪽 (C-099): 영주 + 사냥꾼. 유닛 id → UnitData. 감독 동료는 companion_roster()
+## 전투에 나가는 쪽 (C-099): 영주 + 사냥꾼. 유닛 id → UnitData. 감독관는 companion_roster()
 func roster() -> Dictionary:
 	var list: Dictionary = {}
 	if is_field():
@@ -690,10 +690,10 @@ func roster() -> Dictionary:
 	return list
 
 
-## 지금까지 합류한 감독 동료 (C-099: 전투에 안 나감, 영주 포함). 유닛 id → UnitData
+## 지금까지 합류한 감독관 (C-099: 전투에 안 나감, 영주 포함). 유닛 id → UnitData
 func companion_roster() -> Dictionary:
 	var list: Dictionary = {}
-	if is_field():  # 영주 + 구해 온 감독 동료 (C-099: 구출 · 테스트의 recruit)
+	if is_field():  # 영주 + 구해 온 감독관 (C-099: 구출 · 테스트의 recruit)
 		list["lord"] = Units.of("lord")
 		for unit_id: String in recruited:
 			if Units.exists(unit_id) and hunter(unit_id).is_empty():
@@ -970,9 +970,57 @@ func hunter_beds() -> int:
 	return beds
 
 
-## 새 사냥꾼을 받을 침대가 있나
+## 새 동료를 받을 침대가 있나
 func hunter_room() -> bool:
 	return hunter_list.size() < hunter_beds()
+
+
+## 침대가 차서 성문에서 기다리는 새 동료 (C-121): [{star, job, name, named, why}] — 한 명을 내보내거나 돌려보내야 함
+var hunter_waiting: Array[Dictionary] = []
+
+
+## 새 동료를 받음: 침대가 있으면 바로 (id), 차 있으면 기다리게 하고 "" (영지 화면이 「누구를 내보낼까요?」를 띄움)
+func add_or_wait_hunter(star: int, job: String = "", hunter_name: String = "", named: String = "", why: String = "") -> String:
+	if hunter_room():
+		return add_hunter(star, job, hunter_name, named)
+	if hunter_name == "":
+		var table: ResidentTable = load("res://data/territory/residents.tres")
+		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
+	var jobs: Array[String] = hunter_job_list()
+	if job == "" or not jobs.has(job):
+		job = jobs[rng.randi_range(0, jobs.size() - 1)]
+	hunter_waiting.append({"star": clampi(star, 1, 5), "job": job, "name": hunter_name, "named": named, "why": why})
+	return ""
+
+
+## 동료를 내보냄 (C-121): 동료 목록에서 빠지고 영지민이 됨. 결과 문장
+func dismiss_hunter(id: String) -> String:
+	var h: Dictionary = hunter(id)
+	if h.is_empty():
+		return ""
+	hunter_list.erase(h)
+	for table: Dictionary in [levels, exp, fatigue, injury_days, hp]:
+		table.erase(id)
+	injured.erase(id)
+	if territory != null:
+		var made: Array[Dictionary] = territory.book.add_new(1, "migrant")
+		if not made.is_empty():
+			made[0].name = String(h.name)
+	_refresh_hunter_units()
+	sync_companions_to_territory()
+	return "%s 칼을 내려놓고 영지민이 되었습니다." % BattleTypes.josa(String(h.name), "이", "가")
+
+
+## 기다리는 새 동료 처리 (C-121): dismiss_id를 내보내고 받음. ""이면 새 사람을 돌려보냄. 결과 문장
+func resolve_waiting(dismiss_id: String) -> String:
+	if hunter_waiting.is_empty():
+		return ""
+	var w: Dictionary = hunter_waiting.pop_front()
+	if dismiss_id == "" or hunter(dismiss_id).is_empty():
+		return "%s 돌려보냈습니다." % BattleTypes.josa(String(w.name), "을", "를")
+	var said: String = dismiss_hunter(dismiss_id)
+	add_hunter(int(w.star), String(w.job), String(w.name), String(w.named))
+	return "%s %s %s 새 동료가 되었습니다." % [said, String(w.name), "★".repeat(int(w.star))]
 
 
 ## 직업 틀이 있는 직업 (수인 · 힐러는 유닛 데이터가 생기면 열림, C-004)
@@ -1050,14 +1098,17 @@ func _take_arrivals(report: Array[String]) -> void:
 		if String(a.type) == "sup":
 			add_supervisor(int(a.star))
 			var s: Dictionary = sup_list[-1]
-			report.append("%s %s (%s) 감독이 되었습니다. 맞는 건물: %s" % [s.name, "★".repeat(int(s.star)), why, TerritoryLogic.building_data(String(s.fit[0])).display_name if not Array(s.fit).is_empty() else "없음"])
+			report.append("%s %s (%s) 감독관이 되었습니다. 맞는 건물: %s" % [s.name, "★".repeat(int(s.star)), why, TerritoryLogic.building_data(String(s.fit[0])).display_name if not Array(s.fit).is_empty() else "없음"])
 
-		elif hunter_room():
-			var hid: String = add_hunter(int(a.star))
-			var h: Dictionary = hunter(hid)
-			report.append("%s %s %s (%s) 사냥꾼이 되었습니다." % [h.name, "★".repeat(int(h.star)), _territory_rules().hunter_job_names.get(h.job, h.job), why])
+		elif hunter_beds() <= 0:
+			report.append("%s: 동료로 쓸 만했지만 사냥꾼 숙소가 없어 데려올 수 없었습니다." % why)
 		else:
-			report.append("%s: 사냥꾼으로 쓸 만했지만 사냥꾼 숙소가 차서 데려올 수 없었습니다." % why)
+			var hid: String = add_or_wait_hunter(int(a.star), "", "", "", why)
+			if hid != "":
+				var h: Dictionary = hunter(hid)
+				report.append("%s %s %s (%s) 동료가 되었습니다." % [h.name, "★".repeat(int(h.star)), _territory_rules().hunter_job_names.get(h.job, h.job), why])
+			else:
+				report.append("%s (%s): 동료가 되고 싶어 하지만 사냥꾼 숙소가 찼습니다. 한 명을 내보내야 받을 수 있습니다." % [String(hunter_waiting[-1].name), why])
 
 
 ## 밤의 「길 잃은 사람」 중 감독 ★1 · 사냥꾼 ★2감 (C-099 3장)
@@ -1106,6 +1157,7 @@ func _refresh_hunter_units() -> void:
 		unit.attack = roundi(base.attack * mult)
 		unit.beat = base.beat + (r.hunter_nimble_beat if Array(h.traits).has("h_nimble") else 0.0) + (r.hunter_slow_beat if Array(h.traits).has("h_slow") else 0.0)
 		unit.start_loyalty = 100
+		unit.gear_options = PackedStringArray(Array(h.traits))  # 동료 특성 (C-121): 전투가 장신구 효과처럼 읽음 (h_vampiric · h_undying …)
 		Units.extra[unit.id] = unit
 		Units.templates[unit.id] = base.id
 
@@ -1226,7 +1278,7 @@ func sync_companions_to_territory() -> void:
 			sup_traits[unit_id] = TerritoryLogic.roll_sup_traits(territory.rules, star, rng)
 		info[unit_id] = {"star": star, "traits": sup_traits[unit_id].duplicate(), "level": levels.get(unit_id, 1), "exp": int(sup_exp.get(unit_id, 0)),
 			"kin": kin.has(unit_id), "fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": 100 if kin.has(unit_id) else loyalty.get(unit_id, unit.start_loyalty)}
-	for unit_id: String in recruited:  # 유닛 데이터가 없는 감독 동료 (루 · 오스릭, C-099): 이름 · ★은 구출 데이터에서
+	for unit_id: String in recruited:  # 유닛 데이터가 없는 감독관 (루 · 오스릭, C-099): 이름 · ★은 구출 데이터에서
 		var rd: RescueData = rescue_data(unit_id)
 		if Units.exists(unit_id) or rd == null or rd.kind != "sup":
 			continue
@@ -1240,7 +1292,7 @@ func sync_companions_to_territory() -> void:
 			"master": String(s.get("master", "")), "effect_kind": rescue_data(String(s.master)).effect_kind if s.has("master") else "", "effect_value": rescue_data(String(s.master)).effect_value if s.has("master") else 0.0,
 			"kin": false, "fatigue": fatigue.get(sid, 0), "injured": false, "loyalty": 100}
 	territory.companions = info
-	territory.hunter_beds_free = maxi(hunter_beds() - hunter_list.size(), 0)
+	territory.hunter_beds_free = hunter_beds()  # 침대가 차 있어도 한 명을 내보내고 받을 수 있음 (C-121) → 숙소가 있기만 하면 됨
 
 
 ## 영지가 바꾼 동료 상태(피로·충성)를 런으로 다시 가져온다 (낮 진행 뒤, 영지를 떠날 때)
@@ -1398,7 +1450,9 @@ func _apply_gear(data: UnitData) -> void:
 	var accessory: Dictionary = equipped_gear(data.id, "accessory")
 	if not accessory.is_empty():
 		var option: String = gear_data(accessory).option
-		data.gear_options = PackedStringArray([option])
+		var options: PackedStringArray = data.gear_options.duplicate()  # 동료 특성 (h_*)은 그대로 두고 장신구 효과를 더함
+		options.append(option)
+		data.gear_options = options
 		data.max_hp = roundi(data.max_hp * (1.0 + 0.05 * int(accessory.plus)))  # 장신구 「+」: 최대 HP +5%씩 (C-056 임시)
 		match option:  # 능력치 장신구 (C-056)
 			"max_hp_15":
@@ -2484,6 +2538,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	_rescue_news(night.day + 1, notes)  # 구출 복선 · 기한 · 놓침 (C-099)
 	_dwarf_dawn(night, notes)
 	_village_tribute(notes)  # 점령한 마을 공물 (C-112 ⑤)
+	_glutton_meal(notes)  # 먹보 동료 (C-121)
 	if territory != null:  # 의뢰 게시판: 처치 · 구출 진행 · 지킬 조건 (C-114)
 		notes.append_array(territory.quest_board.on_night(night.quest_kills, night.quest_humans, night.quest_church, night.quest_rescued, night.quest_missed_lost()))
 	if bool(hunters.get("skipped", false)) and territory != null:  # 군대가 오는 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050 · C-119)
@@ -2505,6 +2560,21 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	last_night = {"rested": false, "gained": gained.duplicate(), "before_loss": before_loss, "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": [], "night_work": _night_work()}
 	dawn_pending = true
 	return gained
+
+
+## 먹보 동료 (C-121): 하루에 음식 1인분을 더 먹음. 없으면 피로 +
+func _glutton_meal(notes: Array) -> void:
+	if territory == null:
+		return
+	var r: TerritoryRules = _territory_rules()
+	for h: Dictionary in hunter_list:
+		if not Array(h.traits).has("h_glutton"):
+			continue
+		if territory.food >= r.hunter_glutton_food:
+			territory.food -= r.hunter_glutton_food
+		else:
+			fatigue[String(h.id)] = mini(int(fatigue.get(String(h.id), 0)) + r.hunter_glutton_fatigue, 100)
+			notes.append("%s (먹보): 먹을 게 모자라 기운이 없습니다. (피로 +%d)" % [String(h.name), r.hunter_glutton_fatigue])
 
 
 ## 쉰 밤 (C-068: 성문으로 나가지 않고 새벽이 됨, day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
@@ -2745,7 +2815,7 @@ func spoil_info(entry: String) -> Dictionary:
 		"visitor":  # 찾아온 사람 (C-054): 숙련 ★3, 드물게 장인
 			if id == "sup" or id == "hunter":  # 감독 ★2 · 사냥꾼 ★3 (C-099)
 				var star: int = int(entry.get_slice(":", 2))
-				info.name = "%s %s" % ["감독감" if id == "sup" else "사냥꾼감", "★".repeat(star)]
+				info.name = "%s %s" % ["감독관감" if id == "sup" else "동료감", "★".repeat(star)]
 				info.text = "내일 아침 성에 옵니다. " + ("건물 하나를 잘 감독합니다." if id == "sup" else "밤에 데려갈 수 있습니다 (사냥꾼 숙소 침대 1).")
 				return info
 			var artisan: String = entry.get_slice(":", 2) if entry.get_slice_count(":") > 2 else ""
@@ -3068,7 +3138,7 @@ func _random_visitor() -> String:
 		var roll: float = rng.randf()
 		if roll < tr.visitor_sup_chance:
 			return "visitor:sup:2"
-		if territory.day >= tr.visitor_star3_day and hunter_room() and roll < tr.visitor_sup_chance + tr.visitor_hunter_chance:
+		if territory.day >= tr.visitor_star3_day and hunter_beds() > 0 and roll < tr.visitor_sup_chance + tr.visitor_hunter_chance:
 			return "visitor:hunter:3"
 	var r: TerritoryRules = _territory_rules()
 	if territory != null and rng.randf() < plan.visitor_artisan_chance:
@@ -3284,7 +3354,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
-		"hunter_list": hunter_list.duplicate(true), "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "rescue_missed": rescue_missed.duplicate(), "rescue_hinted": rescue_hinted.duplicate(), "rescue_opened": rescue_opened.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
+		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "rescue_missed": rescue_missed.duplicate(), "rescue_hinted": rescue_hinted.duplicate(), "rescue_opened": rescue_opened.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
@@ -3331,6 +3401,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		var entry: Dictionary = h
 		entry.traits = Array(entry.get("traits", []))
 		run.hunter_list.append(entry)
+	for w: Dictionary in d.get("hunter_waiting", []):
+		run.hunter_waiting.append({"star": int(w.star), "job": String(w.job), "name": String(w.name), "named": String(w.get("named", "")), "why": String(w.get("why", ""))})
 	run.hunter_seq = int(d.get("hunter_seq", 1))
 	for s in d.get("sup_list", []):
 		var sup: Dictionary = s
@@ -3560,7 +3632,7 @@ func _need_gap(part: String, day: int) -> String:
 			var flag: String = part.substr(5)
 			return "" if field_flags.has(flag) else ("%s 포탈 열기" % _site_name(flag.get_slice(":", 1)) if flag.begins_with("base_open:") else flag)
 		"bed":
-			return "" if hunter_room() else "사냥꾼 숙소에 빈 침대"
+			return "" if hunter_beds() > 0 else "사냥꾼 숙소"
 	return part
 
 
@@ -3629,7 +3701,7 @@ func _count_sites(night: NightMapLogic) -> void:
 		site_visits[at] = int(site_visits.get(at, 0)) + 1
 
 
-## 구함 (밤 지도 · 테스트): 감독 동료는 합류 (영지에), 이름 있는 사냥꾼은 사냥꾼 목록에. 구출이 아닌 id는 예전처럼 동료 합류
+## 구함 (밤 지도 · 테스트): 감독관는 합류 (영지에), 이름 있는 사냥꾼은 사냥꾼 목록에. 구출이 아닌 id는 예전처럼 동료 합류
 func recruit(unit_id: String) -> void:
 	var r: RescueData = rescue_data(unit_id)
 	if r != null:
@@ -3644,7 +3716,7 @@ func recruit(unit_id: String) -> void:
 			sync_companions_to_territory()
 			return
 		if r.kind == "hunter":
-			add_hunter(r.star, r.job, r.display_name, r.id)
+			add_or_wait_hunter(r.star, r.job, r.display_name, r.id, "구출")
 			return
 	if recruited.has(unit_id):
 		return

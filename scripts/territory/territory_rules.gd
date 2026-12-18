@@ -382,25 +382,31 @@ extends Resource
 @export var hunter_star_mult: PackedFloat32Array = [0.8, 0.9, 1.0, 1.1, 1.25]
 ## 사냥꾼 특성 (이름 · 수치 임시 C-004): id → {name, tier, text}. 효과가 있는 것: 튼튼함 · 날쌘 · 굼뜸 · 회복 빠름
 @export var hunter_traits: Dictionary = {
-	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 웅크림만 (아직 효과 없음)"},
+	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 스킬 대신 웅크림"},
 	"h_slow": {"name": "굼뜸", "tier": "bad", "text": "박자 +0.3초"},
-	"h_glutton": {"name": "먹보", "tier": "bad", "text": "식량 ×2 (아직 효과 없음)"},
+	"h_glutton": {"name": "먹보", "tier": "bad", "text": "음식을 하루 1인분 더 먹음 (없으면 피로 +10)"},
 	"h_sturdy": {"name": "튼튼함", "tier": "normal", "text": "HP +10%"},
-	"h_calm": {"name": "침착함", "tier": "normal", "text": "예고 바 끊기 +1초 여유 (아직 효과 없음)"},
+	"h_calm": {"name": "침착함", "tier": "normal", "text": "예고 바를 끊는 스킬이 1초 일찍 준비됨"},
 	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 반나절)"},
 	"h_nimble": {"name": "날쌘", "tier": "good", "text": "박자 −0.2초"},
-	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복 (아직 효과 없음)"},
-	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10% (아직 효과 없음)"},
-	"h_undying": {"name": "불사", "tier": "best", "text": "전투마다 한 번 HP 1로 버팀 (아직 효과 없음)"},
-	"h_gale": {"name": "질풍", "tier": "best", "text": "전투 시작 스킬 대기 0 (아직 효과 없음)"},
-	"h_blood_oath": {"name": "피의 맹세", "tier": "best", "text": "영주 HP 50%↓면 공격 +30% (아직 효과 없음)"},
+	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복"},
+	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10%"},
+	"h_undying": {"name": "불사", "tier": "best", "text": "전투마다 한 번 HP 1로 버팀"},
+	"h_gale": {"name": "질풍", "tier": "best", "text": "전투 시작 때 스킬 대기 0"},
+	"h_blood_oath": {"name": "피의 맹세", "tier": "best", "text": "영주 HP 50%↓면 공격 +30%"},
 }
 @export var hunter_sturdy_hp: float = 0.1
 @export var hunter_nimble_beat: float = -0.2
 @export var hunter_slow_beat: float = 0.3
+## 먹보 (C-121): 하루에 더 먹는 음식 (인분) · 못 먹으면 피로 +
+@export var hunter_glutton_food: int = 1
+@export var hunter_glutton_fatigue: int = 10
+## 2일 첫 동료 (C-121): ★ · 고를 직업 두 장
+@export var first_companion_star: int = 2
+@export var first_companion_jobs: PackedStringArray = ["warrior", "archer"]
 ## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 훈련장
-@export var guild_slots: PackedInt32Array = [1, 2, 3, 4]
-@export var quarters_beds: PackedInt32Array = [2, 4, 6]
+@export var guild_slots: PackedInt32Array = [1, 2, 3]
+@export var quarters_beds: PackedInt32Array = [2, 4]
 @export var training_seats: PackedInt32Array = [2, 3]
 @export var training_exp: int = 50
 @export var training_exp_mult_2: float = 1.5
@@ -444,8 +450,8 @@ extends Resource
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}, {"plank": 30, "brick": 30, "steel": 15, "gold": 250}],
-	"hunters_quarters": [{"plank": 10, "stone": 15}, {"plank": 20, "brick": 15}],
+	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}],
+	"hunters_quarters": [{"plank": 10, "stone": 15}],
 	"training_yard": [{"plank": 20, "brick": 10, "gold": 60}],
 	"portal": [{"mana_stone": 10, "rune_stone": 5, "arcane_ink": 5, "moon_fang": 2}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }

@@ -848,13 +848,13 @@ func _test_run_link() -> void:
 	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 3)
 	field.recruit_points = run.recruit_points()
 	_check(field.recruit_points.is_empty(), "필드 모닥불에 숨은 동료 없음 (볼크는 2일 성문 면접)")
-	run.recruit("blacksmith")  # 감독 동료는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
+	run.recruit("blacksmith")  # 감독관는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
 	run.recruit("cook")
 	t.day = 1
 	_check(run.tonight_party_ids() == ["lord"], "C-099: 감독은 전투에 안 나감 · 사냥 길드가 없으면 영주 혼자 (%s)" % [run.tonight_party_ids()])
 	field.party_ids = run.tonight_party_ids()
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.companion_roster().has("cook"), "저장: 합류한 감독 동료")
+	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.companion_roster().has("cook"), "저장: 합류한 감독관")
 	var lonely := RunState.new(load("res://data/run/stage1_field.tres"))
 	lonely.start()
 	lonely.leave_territory()
@@ -3269,11 +3269,11 @@ func _test_gate() -> void:
 	t.day = 2
 	list = t.gate.open_today()
 	var volk: int = list.find_custom(func(x: Dictionary) -> bool: return x.kind == "companion")
-	_check(list.size() == 2 and list.any(func(x: Dictionary) -> bool: return x.kind == "hunter") and volk >= 0 and list[volk].unit == "blacksmith", "2일 아침: 볼크 + 사냥꾼 지원자 (보통 지원자는 낮에 확률로, C-099)")
+	_check(list.size() == 3 and list.filter(func(x: Dictionary) -> bool: return x.kind == "hunter").size() == 2 and volk >= 0 and list[volk].unit == "blacksmith", "2일 아침: 볼크 + 첫 동료 두 장 (보통 지원자는 낮에 확률로, C-099 · C-121)")
 	_check(t.gate.companion_due("cook") == false, "마르타는 3일 · 식당이 있어야 옴")
 	# 저장: 남은 지원자 (영지민 사전은 int로)
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.gate.applicants.size() == 2 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
+	_check(copy.gate.applicants.size() == 3 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
 		and copy.gate.applicants.all(func(x: Dictionary) -> bool: return x.person.is_empty() or typeof(x.person.id) == TYPE_INT), "저장 → 불러오기: 남은 지원자 그대로")
 	_check(t.gate.accept(volk, "", 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
 	t.first_days = true
@@ -4045,7 +4045,7 @@ func _test_supervise() -> void:
 	_check(t.assign("hunter", lodge.uid) and t.special(lodge, "hunter"), "리라 → 사냥막 감독: 맞는 건물 (특수 효과)")
 	t.work_until(t.minute + 40)
 	var walker: Dictionary = t.logistics.agents.get("c:hunter", {})
-	_check(not walker.is_empty() and walker.cell == t.logistics.door(lodge.uid), "감독 동료는 성에서 그 건물 문 앞으로 걸어감")
+	_check(not walker.is_empty() and walker.cell == t.logistics.door(lodge.uid), "감독관는 성에서 그 건물 문 앞으로 걸어감")
 	t.work_until(t.minute + 300)
 	var meat: int = int(t._got.get("b:%d:day:meat" % lodge.uid, 0))
 	_check(meat >= 2 and meat % 2 == 0, "리라 감독: 사냥막 고기 ×2 (만든 고기 %d)" % meat)
@@ -4388,6 +4388,33 @@ func _test_hunters() -> void:
 	_check(run.hunter_beds() == 2 and not run.hunter_room(), "숙소 1레벨 = 침대 2 (2명 있음 → 꽉 참)")
 	quarters.level = 2
 	_check(run.hunter_beds() == 4 and run.hunter_room(), "숙소 2레벨 = 침대 4")
+	quarters.level = 3
+	guild.level = 4
+	_check(run.hunter_beds() == 4 and run.hunter_slots() == 3 and t.rules.guild_slots == PackedInt32Array([1, 2, 3]) and t.rules.quarters_beds == PackedInt32Array([2, 4])
+		and TerritoryLogic.building_data("hunters_guild").max_level == 3 and TerritoryLogic.building_data("hunters_quarters").max_level == 2, "C-121: 데려가는 동료 최대 3 (영주 포함 4) · 가질 수 있는 동료 최대 4")
+	quarters.level = 2
+	guild.level = 2
+	var beast: String = run.add_hunter(2, "beast")
+	var healer: String = run.add_hunter(2, "healer")
+	_check(Units.template_of(beast) == "wolf_child" and Units.of(beast).max_hp == roundi(110 * 0.9) and is_equal_approx(Units.of(beast).beat, 1.6) and Units.template_of(healer) == "alchemist" and Units.of(healer).attack == roundi(9 * 0.9)
+		and Units.of(healer).skills.size() >= 1 and (load("res://data/units/alchemist.tres") as UnitData).levelup_skills.size() == 6, "C-121: 수인 (HP 110 · 박자 1.6) · 힐러 (공격 9) 직업 틀 · 레벨업 스킬 6")
+	run.hunter(beast).traits = ["h_vampiric", "h_undying"]
+	run._refresh_hunter_units()
+	_check(Units.of(beast).gear_options.has("h_vampiric") and Units.of(beast).gear_options.has("h_undying"), "동료 특성이 전투 유닛에 실림")
+	run.hunter(healer).traits = ["h_glutton"]
+	t.food = 0
+	var meal_notes: Array = []
+	run.fatigue[healer] = 0
+	run._glutton_meal(meal_notes)
+	_check(int(run.fatigue[healer]) == t.rules.hunter_glutton_fatigue and meal_notes.size() == 1, "먹보: 먹을 게 없으면 피로 +10")
+	t.food = 5
+	var food_before: int = t.food
+	run._glutton_meal(meal_notes)
+	_check(t.food == food_before - 1 and meal_notes.size() == 1, "먹보: 하루 음식 1인분을 더 먹음")
+	run.dismiss_hunter(beast)
+	run.dismiss_hunter(healer)
+	for id: String in t.rules.hunter_traits:
+		_check(not String(t.rules.hunter_traits[id].text).contains("아직"), "특성 %s: 효과 있음" % String(t.rules.hunter_traits[id].name))
 	run.hunter(a).traits = []
 	_check(run.injury_length(a) == 4, "병원 · 치료소가 없으면 부상 4일")
 	_hut(t, "herb_hut", Vector2i(8, 0))
@@ -4422,7 +4449,9 @@ func _test_star_sources() -> void:
 	run.sync_companions_to_territory()
 	var list: Array[Dictionary] = t.gate.open_today()
 	var i: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "hunter")
-	_check(i >= 0 and int(list[i].star) <= 2 and not t.gate.hunter_bed_free(), "2일 면접에 사냥꾼 지원자 (★1~2) · 숙소가 없으면 침대 없음")
+	var firsts: Array = list.filter(func(a: Dictionary) -> bool: return a.kind == "hunter" and bool(a.get("first_pick", false)))
+	_check(i >= 0 and firsts.size() == 2 and firsts.all(func(a: Dictionary) -> bool: return int(a.star) == 2) and firsts.map(func(a: Dictionary) -> String: return String(a.job)) == ["warrior", "archer"] and not t.gate.hunter_bed_free(),
+		"2일 면접: 첫 동료 ★2 고정 · 전사 / 궁수 두 장 (C-121) · 숙소가 없으면 못 받음")
 	_check(not list.any(func(a: Dictionary) -> bool: return a.kind == "companion"), "감독은 면접으로 안 옴")
 	_hut(t, "hunters_quarters", Vector2i(0, 0))
 	run.sync_companions_to_territory()
@@ -4431,7 +4460,8 @@ func _test_star_sources() -> void:
 	t.gate.accept(i, "", 0)
 	for h: Dictionary in t.gate.take_hunters():
 		run.add_hunter(int(h.star), String(h.job), String(h.name))
-	_check(run.hunter_list.size() == 1 and run.hunter_list[0].job == job, "받으면 사냥꾼 (%s)" % job)
+	_check(run.hunter_list.size() == 1 and run.hunter_list[0].job == job and int(run.hunter_list[0].star) == 2, "받으면 동료 ★2 (%s)" % job)
+	_check(not t.gate.applicants.any(func(a: Dictionary) -> bool: return a.kind == "hunter"), "첫 동료는 둘 중 한 명만 — 다른 한 장은 사라짐")
 	# 길 잃은 사람 → 다음 새벽에 감독 ★1
 	r.lost_sup_chance = 1.0
 	run._roll_lost_recruit()
@@ -4448,16 +4478,32 @@ func _test_star_sources() -> void:
 	run.add_hunter(1)
 	notes.clear()
 	run._take_arrivals(notes)
-	_check(run.hunter_list.size() == 2 and notes[0].contains("숙소가 차서"), "침대가 없으면 사냥꾼은 못 옴 (%s)" % [notes])
+	_check(run.hunter_list.size() == 2 and run.hunter_waiting.size() == 1 and notes[0].contains("한 명을 내보내야"), "침대가 차면 새 동료는 기다림 — 한 명을 내보내야 받음 (C-121) (%s)" % [notes])
+	var waiting_name: String = String(run.hunter_waiting[0].name)
+	var out_id: String = String(run.hunter_list[0].id)
+	var out_name: String = String(run.hunter_list[0].name)
+	var people: int = t.book.people.size()
+	var said: String = run.resolve_waiting(out_id)
+	_check(run.hunter_waiting.is_empty() and run.hunter_list.size() == 2 and run.hunter(out_id).is_empty() and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.name) == waiting_name and int(h.star) == 2)
+		and t.book.people.size() == people + 1 and t.book.people.any(func(q: Dictionary) -> bool: return String(q.name) == out_name) and said.contains("영지민"), "내보낸 동료는 영지민이 되고 새 동료가 들어옴 (%s)" % said)
+	t.arrivals.append({"type": "hunter", "star": 1, "why": "길 잃은 사람"})
+	run._take_arrivals(notes)
+	var before_ids: Array = run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id))
+	run.resolve_waiting("")
+	_check(run.hunter_waiting.is_empty() and run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id)) == before_ids, "새 사람을 돌려보내면 그대로")
+	var same: String = String(run.hunter_list[0].job)
+	run.dismiss_hunter(String(run.hunter_list[1].id))
+	run.add_hunter(1, same)
+	_check(run.hunter_list.size() == 2 and run.hunter_list.all(func(h: Dictionary) -> bool: return String(h.job) == same), "같은 직업 여러 명 됨 (%s 둘)" % same)
 	# 찾아온 사람 (전리품): 감독 ★2 · 8일부터 사냥꾼 ★3
 	r.visitor_sup_chance = 1.0
-	_check(run._random_visitor() == "visitor:sup:2" and run.spoil_info("visitor:sup:2").name.contains("감독감"), "찾아온 사람: 감독 ★2")
+	_check(run._random_visitor() == "visitor:sup:2" and run.spoil_info("visitor:sup:2").name.contains("감독관감"), "찾아온 사람: 감독관 ★2")
 	r.visitor_sup_chance = 0.0
 	r.visitor_hunter_chance = 1.0
 	t.day = 7
 	_check(not run._random_visitor().contains("hunter"), "7일엔 사냥꾼 ★3 없음")
 	t.day = 8
-	_check(run._random_visitor() == "" or not run._random_visitor().contains("hunter"), "침대가 없으면 사냥꾼 안 나옴")
+	_check(run._random_visitor() == "visitor:hunter:3" and run.spoil_info("visitor:hunter:3").name.contains("동료감"), "8일부터 동료 ★3 (침대가 차 있어도 — 한 명을 내보내고 받음)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
 	_check(copy.sup_list.size() == 1 and copy.territory.companions.has(sid) and copy.territory.sup_fits(sid, farm.id), "무작위 감독 저장 · 불러오기")
@@ -4469,8 +4515,9 @@ func _test_rescues() -> void:
 	run.recruited.clear()
 	run.rescue_done.clear()
 	run.sync_companions_to_territory()
-	_check(RunState.rescues().filter(func(r: RescueData) -> bool: return r.star == 4 or r.id in ["hunter", "wolf_child"]).size() == 12 and run.companion_roster().keys() == ["lord"], "★4 구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독 동료 없음")
-	_check(run.rescue_usable(RunState.rescue_data("h_brann")) and not run.rescue_usable(RunState.rescue_data("h_grey")), "수인 · 힐러 사냥꾼은 직업 데이터가 없어 아직 안 나옴")
+	_check(RunState.rescues().filter(func(r: RescueData) -> bool: return r.star == 4 or r.id in ["hunter", "wolf_child"]).size() == 12 and run.companion_roster().keys() == ["lord"], "★4 구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독관 없음")
+	_check(run.rescue_usable(RunState.rescue_data("h_brann")) and run.rescue_usable(RunState.rescue_data("h_grey")) and run.rescue_usable(RunState.rescue_data("h_elin")) and run.hunter_job_list().has("beast") and run.hunter_job_list().has("healer"),
+		"C-121: 수인 · 힐러 직업 데이터가 생겨 그레이 · 엘린도 나옴")
 	# 볼크: 1일 복선 → 9일 기한 첫날 → 대장간 2레벨이면 갈림길에 ☠ 구출 핀
 	var notes: Array[String] = []
 	run._rescue_news(2, notes)
@@ -4500,10 +4547,10 @@ func _test_rescues() -> void:
 	_check(night2.pins.e_t4.kind == "rescue_wait" and night2.recruit_points.is_empty(), "조건이 모자라면 「?」 핀 (싸움 없음)")
 	run.recruit("blacksmith")
 	_check(run.companion_roster().has("blacksmith") and run.rescue_done.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"),
-		"구하면 감독 동료 (영지에, 밤 파티엔 없음)")
+		"구하면 감독관 (영지에, 밤 파티엔 없음)")
 	_check(not run.rescue_pins(10).has("e_t4"), "구한 뒤엔 핀 없음")
 	# 이름 있는 사냥꾼: 침대가 있어야
-	_check(String(run.rescue_pins(5).w_b1_3.need).contains("침대"), "브란 (거미 둥지): 침대가 없으면 「?」")
+	_check(String(run.rescue_pins(5).w_b1_3.need).contains("사냥꾼 숙소"), "브란 (거미 둥지): 사냥꾼 숙소가 없으면 「?」")
 	_hut(t, "hunters_quarters", Vector2i(4, 0))
 	_check(String(run.rescue_pins(5).w_b1_3.need) == "", "숙소를 지으면 열림")
 	run.recruit("h_brann")
@@ -4620,7 +4667,7 @@ func _test_star5() -> void:
 	_check(not run.rescue_pins(20).has("n_b7_2") and run.rescue_pins(21).has("n_b7_2"), "하르간 (전사 ★5)은 21일부터")
 	run.recruit("h_nia")
 	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_nia" and int(h.star) == 5 and h.job == "archer"), "구하면 ★5 궁수 니아")
-	_check(not run.rescue_usable(RunState.rescue_data("h_ironclaw")) and not run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5는 직업 데이터가 생기면")
+	_check(run.rescue_usable(RunState.rescue_data("h_ironclaw")) and run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5 (쇠발톱 · 세실)도 나옴 (C-121)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
 	_check(copy.territory.sup_effect_text(tid).contains("훈련") and copy.territory.sup_star(mid) == 5, "★5 감독 저장")

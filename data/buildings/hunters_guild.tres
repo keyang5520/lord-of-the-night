@@ -9,12 +9,12 @@ display_name = "사냥 길드"
 size = Vector2i(2, 2)
 cost_wood = 15
 cost_stone = 5
-effect_text = "밤 사냥꾼 칸 = 길드 레벨 (1~4명, C-099)"
+effect_text = "밤 동료 칸 = 길드 레벨 (1~3명, C-121)"
 proto = true
 category = "support"
-purpose = "밤에 데려갈 사냥꾼 수를 정함"
-tooltip = PackedStringArray("밤에 데려갈 사냥꾼 수 = 길드 레벨", "1레벨 1명 · 4레벨 4명 (영주 포함 최대 5)")
+purpose = "밤에 데려갈 동료 수를 정함"
+tooltip = PackedStringArray("밤에 데려갈 동료 수 = 길드 레벨", "1레벨 1명 · 3레벨 3명 (영주 포함 최대 4)")
 max_count = 1
-max_level = 4
+max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

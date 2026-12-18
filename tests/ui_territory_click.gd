@@ -934,8 +934,9 @@ func _test_lord_menu(scene: Control) -> void:
 	var mate: String = run.recruited[0]
 	var sup_tab: Button = menu.window.find_child("CompTab_sup", true, false)
 	var mate_card: Button = menu.window.find_child("Card_" + mate, true, false)
+	_check(sup_tab.text.begins_with("감독관 ") and (menu.window.find_child("CompTab_hunter", true, false) as Button).text.begins_with("동료 "), "탭 이름: 「동료 n」 · 「감독관 n」 (C-121)")
 	_check(menu._title.text == "동료" and sup_tab != null and sup_tab.button_pressed and mate_card != null and menu.window.find_child("CompanionsGear", true, false) == null,
-		"동료 창: 「감독」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
+		"동료 창: 「감독관」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
 	var hunter_id: String = String(run.hunter_list[-1].id)
 	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 사냥꾼 카드 없음")
 	var face: TextureRect = mate_card.find_child("Art", true, false)
@@ -2099,18 +2100,39 @@ func _test_hunter_gate(scene: Control) -> void:
 	t.hunter_beds_free = 0
 	scene._first_ui.show_gate(func() -> void: pass)
 	await process_frame
-	var take: Button = _find_button(scene._report_box, "침대가 없어요")
-	_check(take != null and take.disabled, "침대가 없으면 [받기] 잠김")
+	var take: Button = _find_button(scene._report_box, "사냥꾼 숙소가 없어요")
+	_check(take != null and take.disabled, "사냥꾼 숙소가 없으면 [받기] 잠김")
 	t.hunter_beds_free = 1
 	scene._first_ui.show_gate(func() -> void: pass)
 	await process_frame
 	await process_frame
-	take = _find_button(scene._report_box, "사냥꾼으로 받기")
-	_check(take != null and not take.disabled and _has_text(scene._report_box, "사냥꾼 지원자"), "사냥꾼 지원자 카드 · [사냥꾼으로 받기]")
+	take = _find_button(scene._report_box, "동료로 받기")
+	_check(take != null and not take.disabled and _has_text(scene._report_box, "사냥꾼 지원자"), "사냥꾼 지원자 카드 · [동료로 받기] (C-121)")
+	var room: bool = run.hunter_room()
 	if take != null:
 		await _press(take)
-	_check(run.hunter_list.size() == before + 1, "받으면 사냥꾼이 하나 늚")
+	_check(run.hunter_list.size() == before + 1 if room else run.hunter_waiting.size() == 1, "받으면 동료가 하나 늚 (침대가 차 있으면 기다림)")
 	scene._report_box.visible = false
+	# 침대가 찼을 때 (C-121): 「누구를 내보낼까요?」 → 내보낸 동료는 영지민
+	if run.hunter_list.is_empty():
+		run.add_hunter(1, "warrior")
+	if run.hunter_waiting.is_empty():
+		run.hunter_waiting.append({"star": 2, "job": "archer", "name": "새동료", "named": "", "why": "성문 면접"})
+	var new_name: String = String(run.hunter_waiting[0].name)
+	var out_id: String = String(run.hunter_list[0].id)
+	var count: int = run.hunter_list.size()
+	var people: int = t.book.people.size()
+	for i in 6:
+		await process_frame
+	var question: Label = ConfirmBox.current.find_child("ConfirmQuestion", true, false) if ConfirmBox.is_open() else null
+	var out_button: Button = ConfirmBox.current.find_child("Dismiss_" + out_id, true, false) if ConfirmBox.is_open() else null
+	_check(question != null and question.text == "누구를 내보낼까요?" and out_button != null and ConfirmBox.current.find_child("DismissNone", true, false) != null, "침대가 차면 「누구를 내보낼까요?」 창 (동료마다 버튼 · 새 사람 돌려보내기)")
+	if out_button != null:
+		out_button.pressed.emit()
+	for i in 4:
+		await process_frame
+	_check(run.hunter_waiting.is_empty() and run.hunter_list.size() == count and run.hunter(out_id).is_empty() and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.name) == new_name) and t.book.people.size() == people + 1,
+		"고른 동료를 내보내고 (영지민 +1) 새 동료를 받음")
 
 
 ## C-099: 어둠의 상인 화면 = 상점 화면 (사기만 · 어두운 색) · 노예는 확인 창

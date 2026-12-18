@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_d5spr"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_8f0o5"]
+
+[sub_resource type="Resource" id="Resource_4ys6o"]
+script = ExtResource("1_d5spr")
+effect = 7
+seconds = 10.0
+
+[resource]
+script = ExtResource("2_8f0o5")
+id = "growl"
+display_name = "으르렁"
+description = "적 1명 → 약화 10초"
+owner = "beast"
+grade = 1
+cooldown_sec = 12.0
+usable_row = 1
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_d5spr")]([SubResource("Resource_4ys6o")])

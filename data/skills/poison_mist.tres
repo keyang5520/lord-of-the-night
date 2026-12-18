@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_pldd6"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_qe1pi"]
+
+[sub_resource type="Resource" id="Resource_y3k1l"]
+script = ExtResource("1_pldd6")
+effect = 6
+seconds = 20.0
+
+[resource]
+script = ExtResource("2_qe1pi")
+id = "poison_mist"
+display_name = "독안개"
+description = "적 전체 물리 원거리 공격 (배율 0.3) → 출혈 20초 (3초마다 최대 HP 3%)"
+owner = "healer"
+grade = 3
+weight = 2
+cooldown_sec = 20.0
+ai_condition = 3
+ai_value = "2"
+usable_row = 2
+target = 1
+reach = 1
+power = 0.3
+effects = Array[ExtResource("1_pldd6")]([SubResource("Resource_y3k1l")])

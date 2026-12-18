@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_xo1qi"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_gxits"]
+
+[sub_resource type="Resource" id="Resource_khqry"]
+script = ExtResource("1_xo1qi")
+effect = 18
+value = 8
+seconds = 15.0
+
+[resource]
+script = ExtResource("2_gxits")
+id = "regen_potion"
+display_name = "재생 물약"
+description = "아군 1명 → 재생 15초 (3초마다 최대 HP 8%)"
+owner = "healer"
+grade = 1
+cooldown_sec = 15.0
+usable_row = 2
+target = 2
+reach = 1
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_xo1qi")]([SubResource("Resource_khqry")])

@@ -61,3 +61,17 @@ ghoul_claw,썩은 손톱,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.0
 wraith_wail,망령의 울음,enemy,,active,,,,enemy_one,back,ranged,2,none,0,0,,,1.4,dark,weaken,,50,8,,,,,망령. 예고 · 약화 50% (C-097 임시)
 patrol_spear,창 찌르기,enemy,,active,,,,enemy_one,front,melee,1,none,0,0,,,1.2,physical,,,,,,,,,순찰병 (C-097 임시)
 alpha_bite,물어뜯기,enemy,,active,,,,enemy_one,front,melee,2,none,0,0,,,1.6,physical,bleed,,100,,,,,,늑대 우두머리. 예고 바 · 출혈 (C-098 임시)
+maul_combo,물어뜯기 연타,beast,rare,unique_skill,,,,enemy_one,front,melee,2,none,0,12,,,0.5,physical,multi_hit,3,,,bleed,,30,,수인 고유 (C-121 · 수치 임시). 적 1명 배율 0.5 × 3 · 출혈 30%
+claw_flurry,할퀴기,beast,common,active,,,,enemy_one,front,melee,1,none,0,10,,,0.5,physical,multi_hit,2,,,,,,,수인 ① 연타 광전사. 적 1명 배율 0.5 × 2
+pounce,덤벼들기,beast,common,active,,,,enemy_one,front,melee,2,none,0,12,,,1.3,physical,bleed,,30,,,,,,"수인 ①. 적 1명 배율 1.3, 출혈 30%"
+throat_bite,목덜미 물기,beast,rare,active,,,,enemy_one,front,melee,2,none,0,15,,,1.2,physical,stun,,30,,,,,,"수인 ①. 적 1명 배율 1.2, 기절 30% (출혈 걸린 적이면 확정은 아직)"
+growl,으르렁,beast,common,active,,,,enemy_one,front,melee,1,none,0,12,,,0,none,weaken,,,10,,,,,수인 ② 늑대 무리. 적 1명 약화 10초
+pack_frenzy,피의 광란,beast,uncommon,active,,,,enemy_all,front,melee,2,none,0,18,enemy_count_from,2,0.6,physical,,,,,,,,,수인 ②. 적 전체 배율 0.6 (출혈 걸린 적만은 아직)
+wolf_howl,사냥의 울음,beast,rare,active,,,,ally_all,any,self,2,none,0,18,,,0,none,atk_up,20,,10,,,,,수인 ②. 아군 전체 공격력 +20% (10초)
+blood_salve,피 연고,healer,uncommon,unique_skill,,,,ally_one,back,ranged,1,none,0,12,,,0,none,heal,25,,,,,,,힐러 고유 (C-121 · 수치 임시). 아군 1명 HP 25%
+first_aid,응급 처치,healer,common,active,,,,ally_one,back,ranged,1,none,0,10,,,0,none,heal,20,,,,,,,힐러 ① 치유사. 아군 1명 HP 20%
+regen_potion,재생 물약,healer,common,active,,,,ally_one,back,ranged,1,none,0,15,,,0,none,regen,8,,15,,,,,힐러 ①. 아군 1명 재생 15초 (3초마다 HP 8%)
+healing_mist,치유의 안개,healer,uncommon,active,,,,ally_all,back,ranged,2,none,0,20,,,0,none,heal,15,,,,,,,힐러 ①. 아군 전체 HP 15%
+poison_flask,독병 던지기,healer,common,active,,,,enemy_one,back,ranged,1,none,0,12,,,0.4,physical,bleed,,100,20,,,,,"힐러 ② 독 연금술사. 적 1명 배율 0.4, 독 20초 (독은 아직 없어 출혈로 대신, C-004)"
+fire_flask,화염 플라스크,healer,uncommon,active,,,,enemy_all,back,ranged,2,none,0,18,enemy_count_from,2,0.6,fire,bleed,,50,,,,,,"힐러 ②. 적 전체 화염 배율 0.6, 출혈 50% (앞줄만은 아직)"
+poison_mist,독안개,healer,rare,active,,,,enemy_all,back,ranged,2,none,0,20,enemy_count_from,2,0.3,physical,bleed,,100,20,,,,,"힐러 ②. 적 전체 배율 0.3, 독 20초 (출혈로 대신)"

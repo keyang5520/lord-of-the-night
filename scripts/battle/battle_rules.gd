@@ -145,3 +145,12 @@ extends Resource
 @export_group("교단의 진격 (C-051 10장)")
 ## 웨이브를 다 쓰러뜨리면 다음 웨이브까지 숨 고르기
 @export var wave_break: float = 5.0
+@export_group("동료 특성 (C-121, 임시)")
+## 겁쟁이: HP 이 비율 아래면 스킬 대신 웅크림 · 침착함: 예고 바를 끊는 스킬이 이만큼 (초) 일찍 준비됨 · 흡혈: 준 피해 % 회복 · 급소: 치명타 +
+@export var trait_coward_hp: float = 0.3
+@export var trait_calm_sec: float = 1.0
+@export var trait_vampiric_pct: int = 10
+@export var trait_vital_crit: float = 0.1
+## 피의 맹세: 영주 HP 이 비율 아래면 공격 +
+@export var trait_oath_hp: float = 0.5
+@export var trait_oath_atk: float = 0.3

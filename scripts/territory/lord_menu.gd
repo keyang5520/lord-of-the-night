@@ -33,7 +33,7 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
 var _edict_state: Dictionary = {}
-## 동료 창 탭 (C-112): "sup" 감독 · "hunter" 사냥꾼 ("" = 처음 열 때 고름)
+## 동료 창 탭 (C-112 · C-121): "sup" 감독관 · "hunter" 동료 ("" = 처음 열 때 고름)
 var _comp_tab: String = ""
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
@@ -330,7 +330,7 @@ func _cell(cell: Dictionary) -> Button:
 	return button
 
 
-## 동료: 맨 위 탭 「감독 n」 · 「사냥꾼 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
+## 동료 창: 맨 위 탭 「동료 n」 · 「감독관 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
 func _fill_companions() -> void:
 	var run: RunState = scene._run
 	var t: TerritoryLogic = scene._t
@@ -341,7 +341,7 @@ func _fill_companions() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 6)
-	for entry: Array in [["sup", "감독 %d" % sups.size()], ["hunter", "사냥꾼 %d" % hunters.size()]]:
+	for entry: Array in [["hunter", "동료 %d" % hunters.size()], ["sup", "감독관 %d" % sups.size()]]:
 		var tab := Button.new()
 		tab.name = "CompTab_" + String(entry[0])
 		tab.text = String(entry[1])
@@ -357,7 +357,7 @@ func _fill_companions() -> void:
 	_content.add_child(tabs)
 	var ids: Array[String] = sups if _comp_tab == "sup" else hunters
 	if ids.is_empty():
-		_label("아직 %s이 없어요." % ("감독" if _comp_tab == "sup" else "사냥꾼"), 12, Color(1, 1, 1, 0.6))
+		_label("아직 %s 없어요." % ("감독관이" if _comp_tab == "sup" else "동료가"), 12, Color(1, 1, 1, 0.6))
 	else:
 		var grid := GridContainer.new()
 		grid.name = "CompanionCards"
@@ -374,7 +374,7 @@ func _fill_companions() -> void:
 			var card: Button = CompanionCards.make_card(info, face)
 			var tip: String = CompanionCards.tip(info)
 			scene.tip_on(card, "card:" + id, func() -> String: return tip)
-			if Units.exists(id):  # 유닛 데이터가 있는 동료만 상태창 (무작위 감독 · 루 · 오스릭은 전투 유닛이 없음)
+			if Units.exists(id):  # 유닛 데이터가 있는 동료만 상태창 (무작위 감독관은 전투 유닛이 없음)
 				var unit_id: String = id
 				card.pressed.connect(func() -> void: show_status(unit_id))
 			grid.add_child(card)

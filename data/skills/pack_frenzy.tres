@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_18v8m"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_wvxbu"]
+
+[resource]
+script = ExtResource("2_wvxbu")
+id = "pack_frenzy"
+display_name = "피의 광란"
+description = "적 전체 물리 근접 공격 (배율 0.6). 수인 ②. 적 전체 배율 0.6 (출혈 걸린 적만은 아직)"
+owner = "beast"
+grade = 2
+weight = 2
+cooldown_sec = 18.0
+ai_condition = 3
+ai_value = "2"
+usable_row = 1
+target = 1
+power = 0.6

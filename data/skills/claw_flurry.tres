@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_dx703"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_63wvp"]
+
+[sub_resource type="Resource" id="Resource_mttp5"]
+script = ExtResource("1_dx703")
+effect = 23
+value = 2
+
+[resource]
+script = ExtResource("2_63wvp")
+id = "claw_flurry"
+display_name = "할퀴기"
+description = "적 1명 물리 근접 공격 (배율 0.5) → 2번 연타"
+owner = "beast"
+grade = 1
+cooldown_sec = 10.0
+usable_row = 1
+power = 0.5
+effects = Array[ExtResource("1_dx703")]([SubResource("Resource_mttp5")])

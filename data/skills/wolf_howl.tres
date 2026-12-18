@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_7urqv"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ehl4n"]
+
+[sub_resource type="Resource" id="Resource_abv7h"]
+script = ExtResource("1_7urqv")
+effect = 15
+value = 20
+seconds = 10.0
+
+[resource]
+script = ExtResource("2_ehl4n")
+id = "wolf_howl"
+display_name = "사냥의 울음"
+description = "→ 공격력 +20% 10초"
+owner = "beast"
+grade = 3
+weight = 2
+cooldown_sec = 18.0
+target = 4
+reach = 2
+element = 0
+power = 0.0
+effects = Array[ExtResource("1_7urqv")]([SubResource("Resource_abv7h")])
