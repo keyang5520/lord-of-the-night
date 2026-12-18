@@ -415,6 +415,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 	GameState.field_encounter.blood_mult = float(request.get("blood_mult", 1.0))
 	GameState.field_encounter.finale = bool(request.get("finale", false))  # 핵심부 결전 (C-119)
 	GameState.field_encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
+	GameState.field_encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
 	GameState.field_encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
 	GameState.field_encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
 	GameState.field_encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)

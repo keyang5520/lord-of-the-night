@@ -193,8 +193,12 @@ func _draw() -> void:
 		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), fill, Color(1.0, 0.35, 0.2))
 		_text_center(Vector2(cx, head_y - 22), cast_text, 11, Color(1.0, 0.6, 0.4))
 	elif enemy and unit.flee_left > 0.0:
-		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), 1.0 - unit.flee_left / 4.0, Color(1.0, 0.85, 0.3))
-		_text_center(Vector2(cx, head_y - 22), "도망칠 셈이다! — 제압", 11, Color(1.0, 0.85, 0.3))
+		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), 1.0 - unit.flee_left / maxf(unit.flee_total, 0.01), Color(1.0, 0.85, 0.3))
+		_text_center(Vector2(cx, head_y - 22), "목격자가 달아난다! — 막아라" if unit.witness_flee else "도망칠 셈이다! — 제압", 11, Color(1.0, 0.85, 0.3))
+	if enemy and unit.witness > 0:  # 목격자 (C-127): 👁 → 🔴
+		var eye := Vector2(box.position.x + 4, box.position.y + 4)
+		draw_circle(eye + Vector2(6, 6), 9.0 * (1.0 + 0.5 * sin(pop_left / POP_SECONDS * PI)), Color(0.85, 0.1, 0.1) if unit.witness == 2 else Color(0.15, 0.15, 0.2, 0.85))
+		_text(eye + Vector2(0, 11), "👁", 11, Color.WHITE)
 	# 발밑: HP 바 (아군 초록 · 적 빨강) · 동료 스킬 대기 원 · 이름
 	var bar := Rect2(cx - BAR_W / 2, FOOT_Y + 6, BAR_W, 6)
 	_bar(bar, unit.hp_ratio(), Color(0.85, 0.2, 0.2) if enemy else Color(0.3, 0.8, 0.35))

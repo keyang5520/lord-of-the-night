@@ -27,8 +27,12 @@ var cast_skill: SkillData = null
 var cast_target: BattleUnit = null
 var cast_left: float = 0.0
 var cast_total: float = 0.0
-## 「도망칠 셈이다!」 바 남은 초 (0이면 없음). 다 차면 전장에서 빠짐
+## 「도망칠 셈이다!」 바 남은 초 (0이면 없음) · 바 전체 길이. 다 차면 전장에서 빠짐
 var flee_left: float = 0.0
+var flee_total: float = 0.0
+## 목격자 (C-127): 0 아님 · 1 👁 (봤지만 아직 모름) · 2 🔴 (본색을 봄) · 목격자로서 도망 중인가
+var witness: int = 0
+var witness_flee: bool = false
 ## 웅크림: 다음 자기 행동까지 받는 피해 감소
 var crouching: bool = false
 ## 직전 행동이 웅크림이었나 (웅크림과 공격을 번갈아)

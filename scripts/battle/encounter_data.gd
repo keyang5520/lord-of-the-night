@@ -16,6 +16,8 @@ extends Resource
 @export var ambush: bool = false
 ## 핵심부 결전 (C-119): 져도 게임 오버가 아님 (성으로 끌려옴 → 반격 예고) · 원군으로 오는 유닛 (적 데이터 id, 아군 예비 칸)
 @export var finale: bool = false
+## 목격자 수 (C-127): 사람 적 중 👁 (0~2, 밤 지도가 영지마다 정함)
+@export var witnesses: int = 0
 ## 강한 몹 (C-119 · C-120): 져도 게임 오버가 아님 — 물러나고 핀은 그대로
 @export var retreat: bool = false
 @export var reserve_ids: PackedStringArray = []

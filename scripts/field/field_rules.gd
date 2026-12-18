@@ -150,6 +150,10 @@ extends Resource
 @export var finale_favor: int = 60
 @export var finale_calm_rage: int = 30
 
+@export_group("목격자 (C-127, 임시)")
+## 전투마다 목격자 수 0 · 1 · 2명 가중치 (영지마다). 동 · 남 (마을 근처)에 많고 서 · 북엔 거의 없음. 사람 적에게만 붙음
+@export var witness_weights: String = "west:90,10,0|east:20,50,30|south:20,50,30|north:85,15,0"
+
 @export_group("털기 위험 (C-118, 임시)")
 ## 더 털 수 있는 횟수 (도적 야영지 · 보급 창고) · 털 때마다 적 레벨 + · 보상 배율 (누적)
 @export var loot_more_max: int = 2

@@ -49,6 +49,7 @@ func _init() -> void:
 	_run("레벨업 스킬 (C-047)", _test_levelup_skills)
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
+	_run("목격자 (C-127): 👁 · 본색 → 🔴 · 도망 바 6초 · 의심 · 보조 장치 · 아군 집중", _test_witness)
 	_run("피의 기억 · 피의 도감 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸 · 도감 · 감옥", _test_blood_memory)
 	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
 	_run("조사", _test_josa)
@@ -1783,3 +1784,111 @@ func _test_blood_memory() -> void:
 	_check(run.territory.castle.prisoner_block_reason(sid, "memory") != "", "피 없는 포로 (해골)는 기억을 못 마심")
 	run.territory.castle.prisoner_action(pid, "memory")
 	_check(run.territory.castle.prisoner_by_id(pid).is_empty() and run.book_state("bandit_archer") == 2, "포로 기억 마시기: 포로가 사라지고 도감에 마심")
+
+
+## C-127 목격자: 사람 적에게 👁 → 흡혈 · 원거리 · 기억 카드를 쓰면 🔴 → HP 50%↓면 도망 바 6초 → 놓치면 의심 +5
+func _test_witness() -> void:
+	var r: BattleRules = _rules()
+	_check(r.witness_flee_seconds == 6.0 and r.witness_suspicion == 5 and is_equal_approx(r.witness_flee_damage, 1.5) and is_equal_approx(r.witness_subdue_hp, 0.3), "규칙 값: 도망 6초 · 의심 +5 · 피해 ×1.5 · 제압 30%")
+	var lord := _unit(P, 1, _data("영주", 500, 20, 0, {"is_lord": true}))
+	var b1 := _unit(E, 0, _enemy("bandit"))
+	var b2 := _unit(E, 1, _enemy("bandit"))
+	var wolf := _unit(E, 2, _enemy("wolf"))
+	var logic := _logic([lord, b1, b2, wolf])
+	logic.witness_count = 2
+	logic.start()
+	for u in [lord, b1, b2, wolf]:
+		_freeze(u)
+	_check(b1.witness == 1 and b2.witness == 1 and wolf.witness == 0, "목격자는 사람 적에게만 (👁 2명, 늑대 없음)")
+	var seen: Array = []
+	logic.witness_exposed.connect(func(list: Array) -> void: seen.append_array(list))
+	var stab: SkillData = _card("blood_stab")
+	var slash: SkillData = _card("drain_slash")
+	var chain: SkillData = _card("blood_chain")
+	_check(not logic.reveals(stab) and logic.reveals(slash) and logic.reveals(chain) and logic.reveals(_card("mem_bandit")) and logic.reveals(_card("blood_mist")),
+		"본색 카드: 흡혈 (흡혈 베기) · 원거리 (피의 사슬 · 핏빛 안개) · 기억 — 근접 비흡혈 (핏빛 찌르기)은 아님")
+	logic.use_card(stab, b1)
+	_check(b1.witness == 1 and not logic.exposed, "핏빛 찌르기만으로는 안 들킴")
+	logic.use_card(slash, b1)
+	_check(b1.witness == 2 and b2.witness == 2 and logic.exposed and seen.size() == 2, "흡혈 베기 → 👁 둘 다 🔴 (들킨 순간 신호)")
+	# 아군 집중: 동료 · [자동] 영주가 목격자 먼저
+	var mate := _unit(P, 0, _data("동료", 300, 10, 0))
+	var foe := _unit(E, 0, _enemy("bandit"))
+	var eye := _unit(E, 3, _enemy("bandit_archer"))
+	var l2 := _logic([mate, foe, eye])
+	eye.witness = 2
+	l2.exposed = true
+	var basic_targets: Array[BattleUnit] = [foe, eye]
+	_check(l2._companion_pick_target(mate, basic_targets) == eye, "들킨 뒤 동료는 목격자부터")
+	# 도망 바 6초 · 의심
+	var fled: Array = []
+	logic.witness_fled.connect(func(u: BattleUnit) -> void: fled.append(u))
+	b2.hp = int(b2.data.max_hp * 0.5)
+	logic.step()
+	_check(b2.flee_left > 5.8 and b2.witness_flee and is_equal_approx(b2.flee_total, 6.0), "🔴가 HP 50%%↓ → 도망 바 6초 (%.1f)" % b2.flee_left)
+	# 피해 +50%
+	var before: int = b2.hp
+	logic._hit(lord, lord.data.basic_attack, b2)
+	var fast_dmg: int = before - b2.hp
+	var b3 := _unit(E, 2, _enemy("bandit"))
+	var l3 := _logic([_unit(P, 1, _data("영주2", 500, 20, 0, {"is_lord": true})), b3])
+	var lord3: BattleUnit = l3.get_lord()
+	var before3: int = b3.hp
+	l3._hit(lord3, lord3.data.basic_attack, b3)
+	var plain_dmg: int = before3 - b3.hp
+	_check(fast_dmg >= roundi(plain_dmg * 1.4), "달아나는 목격자는 받는 피해 +50%% (%d vs %d)" % [fast_dmg, plain_dmg])
+	# 늦추기 +2초
+	var left: float = b2.flee_left
+	logic._apply_on_hit_status(chain, b2)
+	_check(b2.flee_left > left + 1.9, "피의 사슬: 도망 바 +2초 (%.1f → %.1f)" % [left, b2.flee_left])
+	# 30% 제압
+	b2.hp = int(b2.data.max_hp * 0.28)
+	_check(logic.get_subdue_targets().has(b2) and not logic._is_subduable(b1), "달아나는 목격자는 HP 30%%↓면 제압 가능 (보통 적은 20%%)")
+	# 놓침 → 의심
+	_freeze(lord)  # 카드를 쓰면 박자 시계가 다시 돎
+	logic.run_for(b2.flee_left + 0.2)
+	_check(b2.escaped and logic.witness_escaped == 1 and fled == [b2], "도망 바가 다 차면 빠져나감 (처치 아님) · 놓친 목격자 1")
+	# 매혹하면 🔴 → 👁 · 도망 멈춤
+	b1.hp = int(b1.data.max_hp * 0.4)
+	logic.step()
+	_check(b1.witness_flee, "다른 목격자도 HP 50%↓면 달아남")
+	logic.rng.seed = 3
+	logic._apply_effect(lord, _card("charm_eye").get_effect(BattleTypes.Effect.CHARM), b1)
+	_check(b1.witness == 1 and not b1.witness_flee and b1.flee_left == 0.0 and b1.has_status(BattleTypes.Status.CHARM), "매혹하면 본 것을 잊음 (🔴 → 👁, 도망 멈춤)")
+	# [자동] 영주: 목격자가 있으면 매혹을 먼저 · 목격자를 노림
+	var auto_lord := _unit(P, 1, _data("영주", 500, 20, 0, {"is_lord": true}))
+	var auto_cards: Array[SkillData] = [_card("charm_eye"), _card("drain_slash")]
+	auto_lord.data.skills = auto_cards
+	var t1 := _unit(E, 0, _enemy("bandit"))
+	var t2 := _unit(E, 1, _enemy("bandit"))
+	var l4 := _logic([auto_lord, t1, t2])
+	l4.start()
+	t2.witness = 2
+	t2.hp = t1.hp + 5
+	l4.auto_lord = true
+	auto_lord.cooldowns.clear()
+	var pair: Array[BattleUnit] = [t1, t2]
+	_check(l4.lord_auto_choice() != null and l4.lord_auto_choice().id == "charm_eye" and l4._lord_pick_target(pair) == t2, "[자동] 영주: 목격자가 있으면 매혹 먼저 · 목격자를 노림")
+	# 동료 조건 enemy_fleeing
+	_check(BattleTypes.AI_CONDITION_IDS.get("enemy_fleeing", -1) == BattleTypes.AiCondition.ENEMY_FLEEING, "동료 조건 enemy_fleeing")
+	# 밤 지도: 영지별 수 · 튜토리얼 · 강한 몹 없음 · 의심
+	var night := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 6)
+	var east_sum: int = 0
+	var west_sum: int = 0
+	var north_sum: int = 0
+	for i in 60:
+		night.minutes = i * 7
+		east_sum += night.witness_count("e_t3", {"kind": "bandit"})
+		west_sum += night.witness_count("w_t3", {"kind": "beast"})
+		north_sum += night.witness_count("n_t3", {"kind": "patrol"})
+	_check(east_sum > 45 and west_sum < 15 and north_sum < 20, "목격자: 동 많음 (%d) · 서 (%d) · 북 (%d) 거의 없음 (60전투)" % [east_sum, west_sum, north_sum])
+	_check(night.witness_count("e_t17", {"kind": "boss"}) == 0 and night.witness_count("e_t23", {"kind": "core"}) == 0, "강한 몹 · 결전엔 목격자 없음")
+	var tut := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 2)
+	_check(tut.witness_count("e_t1", {"kind": "bandit"}) == 0, "튜토리얼 밤엔 목격자 없음")
+	var won := _logic([_unit(P, 1, _data("영주", 500, 20, 0, {"is_lord": true})), _unit(E, 0, _enemy("bandit"))])
+	won.units[1].hp = 0
+	won.units[1].leave_field()
+	won.witness_escaped = 2
+	var night2 := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 6)
+	night2.add_battle_loot(won)
+	_check(night2.suspicion == 10, "놓친 목격자 2명 → 내일 의심 +10 (%d)" % night2.suspicion)

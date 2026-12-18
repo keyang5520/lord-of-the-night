@@ -709,7 +709,7 @@ func _make_equipment(row: Dictionary) -> void:
 ## 동료 AI 조건 값 검사 (effects.md 4장): % · 명 수는 숫자, target_has는 상태 id
 func _check_ai_condition(skill: SkillData) -> void:
 	match skill.ai_condition:
-		BattleTypes.AiCondition.ALWAYS, BattleTypes.AiCondition.ENEMY_CASTING, BattleTypes.AiCondition.LORD_TARGETED:
+		BattleTypes.AiCondition.ALWAYS, BattleTypes.AiCondition.ENEMY_CASTING, BattleTypes.AiCondition.LORD_TARGETED, BattleTypes.AiCondition.ENEMY_FLEEING:
 			pass
 		BattleTypes.AiCondition.TARGET_HAS:
 			if not BattleTypes.STATUS_IDS.has(skill.ai_value):

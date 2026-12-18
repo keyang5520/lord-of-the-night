@@ -158,3 +158,10 @@ extends Resource
 @export var charm_elite_chance: float = 0.5
 @export var charm_resist_seconds: float = 15.0
 @export var execute_drain_bonus: int = 50
+## 목격자 (C-127, 임시): 본색을 본 👁가 HP n% 이하면 도망 바 (초) · 도망 중 받는 피해 × · 늦추기 카드 도망 바 +초 · 도망 중 제압 HP · 놓치면 의심 +
+@export var witness_flee_hp: float = 0.5
+@export var witness_flee_seconds: float = 6.0
+@export var witness_flee_damage: float = 1.5
+@export var witness_slow_seconds: float = 2.0
+@export var witness_subdue_hp: float = 0.3
+@export var witness_suspicion: int = 5

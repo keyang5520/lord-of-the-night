@@ -2878,6 +2878,7 @@ func _request_pin_battle(pin: Dictionary) -> void:
 	var here: Dictionary = map.site(site)
 	_battle = {"enemies": enemies, "enemy_level": pin_level(pin), "initiative": initiative, "site": site,
 		"lesson": int(lessons[index]) if index < lessons.size() else 0,
+		"witnesses": witness_count(site, pin),  # 목격자 (C-127)
 		"finale": pin.kind == "core", "retreat": pin.kind == "boss", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"gold_mult": (rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
@@ -3021,6 +3022,10 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 func add_battle_loot(logic: BattleLogic) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
 		return
+	if logic.witness_escaped > 0:  # 목격자가 빠져나감 (C-127): 내일 의심 +
+		var seen: int = logic.witness_escaped * logic.rules.witness_suspicion
+		suspicion += seen
+		message.emit("목격자가 마을로 달아났다. (내일 의심 +%d)" % seen)
 	if witch != null:
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
 	var blood_gain: int = logic.get_blood_to_storage()
@@ -3303,6 +3308,26 @@ func small_event() -> String:
 		message.emit(text)
 		changed.emit()
 	return text
+
+
+## 목격자 수 (C-127): 영지 가중치표로 0~2명. 튜토리얼 밤 · 강한 몹 · 결전엔 없음. 핀 진행과 따로 굴림 (밤 rng를 안 씀)
+func witness_count(at: String, pin: Dictionary) -> int:
+	if in_tutorial() or String(pin.get("kind", "")) in ["boss", "core"]:
+		return 0
+	var weights: PackedStringArray = _realm_entry(rules.witness_weights, site_realm(at)).split(",", false)
+	if weights.is_empty():
+		return 0
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash("%s|%d|%d|%d" % [at, day, minutes, int(pin.get("index", 0))])
+	var total: int = 0
+	for w in weights:
+		total += int(w)
+	var pick: int = roll.randi_range(1, maxi(total, 1))
+	for i in weights.size():
+		pick -= int(weights[i])
+		if pick <= 0:
+			return i
+	return 0
 
 
 ## "west:herb,wood|east:…" 같은 표에서 그 영지 값 (없으면 "")

@@ -49,7 +49,7 @@ enum Stance { AGGRESSIVE, BALANCED, PROTECT }
 ## 동료 스킬의 켜지는 조건 (effects.md 4장 동료 AI용, skills.csv ai_condition). 값은 SkillData.ai_value
 ## ENEMY_CASTING: 예고 바를 띄운 적이 있음 (그 적이 대상), LORD_TARGETED: 예고 바가 영주를 노림 (C-051)
 enum AiCondition { ALWAYS, ALLY_HP_BELOW, LORD_HP_BELOW, ENEMY_COUNT_FROM, ENEMY_HP_BELOW, TARGET_HAS,
-	ENEMY_CASTING, LORD_TARGETED }
+	ENEMY_CASTING, LORD_TARGETED, ENEMY_FLEEING }  # C-127: 도망 바를 띄운 적 (목격자 · 도적 회계)
 ## 적 등급 (enemies.md 1장)
 enum Tier { NORMAL, ELITE, BOSS }
 
@@ -73,7 +73,7 @@ const AI_CONDITION_IDS: Dictionary = {
 	"always": AiCondition.ALWAYS, "ally_hp_below": AiCondition.ALLY_HP_BELOW,
 	"lord_hp_below": AiCondition.LORD_HP_BELOW, "enemy_count_from": AiCondition.ENEMY_COUNT_FROM,
 	"enemy_hp_below": AiCondition.ENEMY_HP_BELOW, "target_has": AiCondition.TARGET_HAS,
-	"enemy_casting": AiCondition.ENEMY_CASTING, "lord_targeted": AiCondition.LORD_TARGETED,
+	"enemy_casting": AiCondition.ENEMY_CASTING, "lord_targeted": AiCondition.LORD_TARGETED, "enemy_fleeing": AiCondition.ENEMY_FLEEING,
 }
 const STANCE_NAMES: Dictionary = {
 	Stance.AGGRESSIVE: "공격",

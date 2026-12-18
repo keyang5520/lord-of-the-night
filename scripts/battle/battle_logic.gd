@@ -26,6 +26,9 @@ signal cast_fired(unit: BattleUnit, skill_id: String)
 signal cast_interrupted(unit: BattleUnit, skill_id: String)
 ## last_enemy = 이 쓰러짐으로 마지막 웨이브의 적이 모두 쓰러짐 (화면: 슬로모)
 signal knocked_out(unit: BattleUnit, last_enemy: bool)
+## 목격자 (C-127): 본색을 들킴 (👁 → 🔴 된 적들) · 목격자가 빠져나감
+signal witness_exposed(witnesses: Array)
+signal witness_fled(unit: BattleUnit)
 ## 피의 기억을 얻음 (C-126): 그 적 종류 id
 signal memory_gained(enemy_id: String)
 
@@ -41,6 +44,10 @@ var memory_used: bool = false
 ## 보스 기억을 얻어도 되나 (밤마다 한 번, 런이 정함) · 이 전투에서 얻은 기억 (적 종류 id) · 영주가 적마다 빨아들인 HP
 var memory_boss_ok: bool = true
 var memories_gained: Array[String] = []
+## 목격자 (C-127): 이 전투의 👁 수 · 본색을 들켰나 · 빠져나간 목격자 수 (밤 지도가 의심 +)
+var witness_count: int = 0
+var exposed: bool = false
+var witness_escaped: int = 0
 var _lord_drank: Dictionary = {}
 ## 기억을 얻는 흡혈량: 그 적 최대 HP의 이 비율 이상 (C-126 · C-004)
 const MEMORY_DRAIN_RATIO: float = 0.35
@@ -158,6 +165,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	if encounter.memory_skill != "" and ResourceLoader.exists("res://data/skills/%s.tres" % encounter.memory_skill):  # 피의 기억 (C-126)
 		logic.memory_card = load("res://data/skills/%s.tres" % encounter.memory_skill)
 	logic.memory_boss_ok = encounter.memory_boss_ok
+	logic.witness_count = encounter.witnesses
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
 		logic.blood_stage = run.territory.stage
@@ -284,6 +292,7 @@ func start() -> void:
 		message.emit("영주의 차가운 눈빛에 %s 얼어붙는다 (약화 %s초)" % [BattleTypes.josa(gazed.get_display_name(), "이", "가"), _sec_text(float(edicts.cold_gaze))])
 	if not defense.is_empty():
 		_defense_wave(foes)
+	_place_witnesses(foes)
 	if ambush:
 		message.emit("적은 등 뒤를 찔려 아직 정신을 못 차린다! (처음 %d초 행동 없음)" % roundi(rules.ambush_enemy_wait))
 	elif enemy_first:
@@ -416,18 +425,29 @@ func _tick_unit(unit: BattleUnit, dt: float) -> void:
 	unit.counter_cd = maxf(unit.counter_cd - dt, 0.0)
 	unit.haste_cd = maxf(unit.haste_cd - dt, 0.0)
 
-	# 「도망칠 셈이다!」 바 (도적 회계 줄행랑, C-051 5장)
+	# 「도망칠 셈이다!」 바 (도적 회계 줄행랑, C-051 5장 · 목격자 C-127)
 	if unit.flee_left > 0.0:
 		unit.flee_left -= dt
 		if unit.flee_left <= 0.0001:
 			unit.escaped = true
 			unit.leave_field()
-			message.emit("%s 도망쳤다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+			if unit.witness_flee:  # 목격자가 빠져나감: 의심 + (밤 지도가 새벽에)
+				witness_escaped += 1
+				message.emit("목격자 %s 빠져나갔다… (내일 의심 +%d)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), rules.witness_suspicion])
+				witness_fled.emit(unit)
+			else:
+				message.emit("%s 도망쳤다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 			if focus_target == unit:
 				focus_target = null
 			return
+	elif unit.witness == 2 and unit.hp_ratio() <= rules.witness_flee_hp and not unit.has_status(BattleTypes.Status.CHARM):
+		unit.flee_left = rules.witness_flee_seconds
+		unit.flee_total = unit.flee_left
+		unit.witness_flee = true
+		message.emit("목격자 %s 달아난다! (%d초 안에 막아라)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), roundi(unit.flee_left)])
 	elif will_flee(unit):
 		unit.flee_left = rules.flee_bar_seconds
+		unit.flee_total = unit.flee_left
 		message.emit("%s: 도망칠 셈이다! (%d초 안에 제압하면 붙잡음)" % [unit.get_display_name(), roundi(rules.flee_bar_seconds)])
 
 	if unit.has_status(BattleTypes.Status.STUN):
@@ -1010,6 +1030,8 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 	if _needs_target(skill) and target == null:
 		return false
 	card_used.emit(lord, skill.id)
+	if reveals(skill):  # 목격자 (C-127): 흡혈 · 원거리 · 기억 카드 = 본색
+		_expose()
 	_card_in_use = true
 	use_skill(lord, skill, target)
 	_card_in_use = false
@@ -1041,7 +1063,58 @@ func get_subdue_targets() -> Array[BattleUnit]:
 
 
 func _is_subduable(u: BattleUnit) -> bool:
-	return u.team == BattleUnit.Team.ENEMY and u.data.humanoid and u.hp_ratio() <= rules.subdue_hp_ratio
+	var limit: float = rules.witness_subdue_hp if u.witness_flee and u.flee_left > 0.0 else rules.subdue_hp_ratio  # 달아나는 목격자는 HP 30%↓부터 (C-127)
+	return u.team == BattleUnit.Team.ENEMY and u.data.humanoid and u.hp_ratio() <= limit
+
+
+# ── 목격자 (C-127) ────────────────────────────────────
+
+## 사람 적 중 witness_count명에게 👁 (보스 빼고). 전투 시작 때
+func _place_witnesses(foes: Array[BattleUnit]) -> void:
+	if witness_count <= 0:
+		return
+	var humans: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.data.humanoid and not u.data.is_boss)
+	var placed: int = 0
+	while placed < witness_count and not humans.is_empty():
+		var u: BattleUnit = humans.pop_at(rng.randi_range(0, humans.size() - 1))
+		u.witness = 1
+		placed += 1
+	if placed > 0:
+		message.emit("👁 목격자 %d명 — 흡혈 · 원거리 · 기억 카드를 쓰면 정체를 들킨다" % placed)
+
+
+## 이 영주 카드가 본색을 드러내나: 흡혈 카드 · 원거리 카드 · 기억 카드
+func reveals(skill: SkillData) -> bool:
+	return skill != null and (skill.has_effect(BattleTypes.Effect.DRAIN) or skill.reach == BattleTypes.Reach.RANGED or skill.id.begins_with("mem_"))
+
+
+## 살아 있는 👁 → 🔴. 처음 들킨 순간 아군이 목격자를 먼저 노림
+func _expose() -> void:
+	var seen: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.witness == 1)
+	if seen.is_empty():
+		return
+	for u in seen:
+		u.witness = 2
+	exposed = true
+	message.emit("목격자가 봤다! 도망치기 전에 막아라 (%d명)" % seen.size())
+	witness_exposed.emit(seen)
+
+
+## 🔴 목격자 (달아나는 쪽 먼저). 없으면 []
+func _witness_targets(targets: Array[BattleUnit]) -> Array[BattleUnit]:
+	var red: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return u.witness == 2)
+	var running: Array[BattleUnit] = _filter(red, func(u: BattleUnit) -> bool: return u.flee_left > 0.0)
+	return running if not running.is_empty() else red
+
+
+## 늦추기 카드 (피의 사슬 등)가 달아나는 목격자에게: 도망 바 +초
+func _slow_flee(skill: SkillData, unit: BattleUnit) -> void:
+	if unit == null or not unit.witness_flee or unit.flee_left <= 0.0:
+		return
+	if skill.has_effect(BattleTypes.Effect.DELAY) or skill.has_effect(BattleTypes.Effect.CAST_DELAY):
+		unit.flee_left += rules.witness_slow_seconds
+		unit.flee_total += rules.witness_slow_seconds
+		message.emit("%s의 도망이 늦어진다 (+%d초)" % [unit.get_display_name(), roundi(rules.witness_slow_seconds)])
 
 
 ## 제압 (재사용 없음). 제압한 적은 포로 (전리품 없음, dungeon.md 1장)
@@ -1395,6 +1468,12 @@ func _companion_skill_target(actor: BattleUnit, skill: SkillData) -> BattleUnit:
 				return null
 			if skill.target == BattleTypes.Target.ALLY_ONE:
 				pool = _filter(targets, func(u: BattleUnit) -> bool: return u == lord)
+		BattleTypes.AiCondition.ENEMY_FLEEING:  # 도망 바를 띄운 적 (C-127)
+			var fleeing: Array[BattleUnit] = _filter(foes_of(actor), func(u: BattleUnit) -> bool: return u.flee_left > 0.0)
+			if fleeing.is_empty():
+				return null
+			if skill.target == BattleTypes.Target.ENEMY_ONE:
+				pool = _filter(targets, func(u: BattleUnit) -> bool: return fleeing.has(u))
 	if pool.is_empty():
 		return null
 	match skill.target:
@@ -1449,6 +1528,9 @@ func _companion_ally_target(actor: BattleUnit, skill: SkillData, pool: Array[Bat
 func _companion_pick_target(actor: BattleUnit, targets: Array[BattleUnit]) -> BattleUnit:
 	if targets.is_empty():
 		return null
+	var seen: Array[BattleUnit] = _witness_targets(targets)  # 들킨 뒤엔 목격자 먼저 (C-127)
+	if not seen.is_empty():
+		return _weakest(seen)
 	if focus_target != null and targets.has(focus_target):
 		return focus_target
 	if actor.stance == BattleTypes.Stance.AGGRESSIVE:
@@ -1466,6 +1548,10 @@ func _companion_pick_target(actor: BattleUnit, targets: Array[BattleUnit]) -> Ba
 func _lord_pick_target(targets: Array[BattleUnit]) -> BattleUnit:
 	if focus_target != null and targets.has(focus_target):
 		return focus_target
+	if auto_lord:  # [자동] 영주도 목격자 먼저 (C-127)
+		var seen: Array[BattleUnit] = _witness_targets(targets)
+		if not seen.is_empty():
+			return _weakest(seen)
 	return _weakest(targets)
 
 
@@ -1490,6 +1576,10 @@ func _lord_auto_tick() -> void:
 func lord_auto_choice() -> SkillData:
 	var lord: BattleUnit = get_lord()
 	var ratio: float = lord.hp_ratio()
+	if not _witness_targets(foes_of(lord)).is_empty():  # 목격자 (C-127): 매혹을 먼저 (본 것을 잊게)
+		for skill in get_cards():
+			if skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
+				return skill
 	if ratio < rules.lord_auto_low_ratio and lord_targeted() and lord.damage_cut <= 0:
 		for skill in get_cards():
 			if skill.has_effect(BattleTypes.Effect.DAMAGE_CUT) and card_block_reason(skill) == "":
@@ -1637,6 +1727,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		var vulnerable: int = victim.status_value(BattleTypes.Status.VULNERABLE)
 		raw *= 1.0 + vulnerable / 100.0
 		notes.append("취약 +%d%%" % vulnerable)
+	if victim.witness_flee and victim.flee_left > 0.0:  # 달아나는 목격자 (C-127): 받는 피해 +50%
+		raw *= rules.witness_flee_damage
+		notes.append("달아나는 등 +%d%%" % roundi((rules.witness_flee_damage - 1.0) * 100))
 	var damage: int = maxi(roundi(raw), 1)
 	var execute: SkillEffect = skill.get_effect(BattleTypes.Effect.EXECUTE)
 	var executed: bool = execute != null and victim.data.tier == BattleTypes.Tier.NORMAL and not victim.data.is_boss and victim.hp <= victim.data.max_hp * execute.value / 100.0
@@ -1768,6 +1861,7 @@ func _apply_on_hit_status(skill: SkillData, victim: BattleUnit) -> void:
 		elif e.effect == BattleTypes.Effect.CAST_DELAY and victim.is_casting():  # 피의 사슬 (C-125): 예고 바 +n초 (보스도)
 			victim.cast_left += e.value
 			message.emit("%s의 예고가 %d초 늦어진다" % [victim.get_display_name(), e.value])
+	_slow_flee(skill, victim)
 
 
 ## 다음 행동 +N박자 (C-051 6장: 피의 사슬 · 다리 쏘기 …). 예고 중이면 예고 바가 늘어남
@@ -1895,6 +1989,12 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 					return
 				target.add_status(BattleTypes.Status.CHARM, seconds)
 				_interrupt(target)
+				if target.witness == 2:  # 목격자 (C-127): 매혹하면 본 것을 잊음 (🔴 → 👁, 도망 멈춤)
+					target.witness = 1
+					if target.witness_flee:
+						target.witness_flee = false
+						target.flee_left = 0.0
+					message.emit("%s 본 것을 잊었다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
 				message.emit("%s: 매혹되었다! %s초 동안 제 편을 공격한다" % [target.get_display_name(), _sec(seconds)])
 		BattleTypes.Effect.SUMMON:
 			_summon(actor, e)

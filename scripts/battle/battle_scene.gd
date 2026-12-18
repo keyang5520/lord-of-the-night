@@ -72,6 +72,8 @@ const HITSTOP_HEAVY_CARD: float = 0.1
 const HITSTOP_BUDGET: float = 0.15  # 1초 안에 합
 const SLOW_SECONDS: float = 0.5
 const SLOW_SCALE: float = 0.25
+## 목격자에게 들킨 순간 느려짐 (C-127)
+const WITNESS_SLOW_SECONDS: float = 0.3
 const SHAKE_SECONDS: float = 0.25
 ## 옆에서 보는 무대 (C-094) · 맨 위 큰 HP 바 · 알림 한 줄 · 가운데 창 (성향 · 결과) · [메뉴] 창
 var _stage: Control
@@ -167,6 +169,9 @@ func _connect_fx() -> void:
 		_fx.word(_head_of(unit) + Vector2(0, -30), "끊었다!")
 		_sfx.play("break"))
 	_logic.knocked_out.connect(_on_fx_down)
+	_logic.witness_exposed.connect(_on_witness_exposed)
+	_logic.witness_fled.connect(func(unit: BattleUnit) -> void:
+		_fx.word(_head_of(unit) + Vector2(0, -30), "놓쳤다! 의심 +%d" % _logic.rules.witness_suspicion, Color(1.0, 0.4, 0.4)))
 
 
 func _view_of(unit: BattleUnit) -> SlotView:
@@ -232,6 +237,26 @@ func _on_fx_card(unit: BattleUnit, skill_id: String) -> void:
 	_fx.card_pop(_head_of(unit) + Vector2(0, -10), glyph)
 	if skill_id.contains("storm"):  # 피의 폭풍: 화면 가장자리 붉은 테
 		_fx.edge_flash()
+
+
+## 목격자에게 들킨 순간 (C-127): 눈 「쿵」 · 붉은 맥박 + 잠깐 느려짐 · 영주 · 동료 말풍선 (띠는 _banner_text)
+func _on_witness_exposed(seen: Array) -> void:
+	for unit: BattleUnit in seen:
+		var view: SlotView = _view_of(unit)
+		if view != null:
+			view.status_fx()
+		_fx.word(_head_of(unit) + Vector2(0, -34), "👁!", Color(1.0, 0.25, 0.25))
+	_fx.edge_flash()
+	if _fx_timing:
+		_slow_left = maxf(_slow_left, WITNESS_SLOW_SECONDS)
+	var lord: BattleUnit = _logic.get_lord()
+	if lord != null:
+		_fx.word(_head_of(lord) + Vector2(0, -56), "…봤구나. 살려 보낼 수는 없어.", Color(1.0, 0.75, 0.75))
+	for ally in _logic.units:
+		if ally.team == BattleUnit.Team.PLAYER and not ally.data.is_lord and ally.is_active():
+			_fx.word(_head_of(ally) + Vector2(0, -56), "저놈은 살려 두면 안 됩니다!", Color(0.85, 0.9, 1.0))
+			break
+	_sfx.play("cast_warn")
 
 
 func _on_fx_down(unit: BattleUnit, last_enemy: bool) -> void:
@@ -525,6 +550,8 @@ static func condition_text(skill: SkillData) -> String:
 			return "예고 바를 띄운 적"
 		BattleTypes.AiCondition.LORD_TARGETED:
 			return "예고 바가 영주를 노릴 때"
+		BattleTypes.AiCondition.ENEMY_FLEEING:
+			return "도망치는 적"
 	return "언제나"
 
 
@@ -631,6 +658,8 @@ func _show_result() -> void:
 			var escaped: PackedStringArray = _names(_logic.get_escaped_enemies())
 			if not escaped.is_empty():
 				lines.append("도망친 적: %s (전리품 없음)" % ", ".join(escaped))
+			if _logic.witness_escaped > 0:
+				lines.append("목격자가 달아났다 — 내일 의심 +%d" % (_logic.witness_escaped * _logic.rules.witness_suspicion))
 		_:
 			_banner_label.text = ""
 			_result_header(false)
@@ -921,6 +950,8 @@ func _banner_text() -> String:
 		parts.append("숨 고르기 %d초" % ceili(_logic.wave_break_left))
 	if not _logic.waves.is_empty():
 		parts.append("%d / %d웨이브" % [_logic.wave_offset + _logic.wave_index + 1, _logic.wave_offset + _logic.waves.size() + 1])
+	if _logic.exposed and _logic.units.any(func(u: BattleUnit) -> bool: return u.witness == 2 and u.is_active()):  # 목격자 띠 (C-127)
+		parts.append("👁 목격자 — 도망치기 전에 막아라")
 	var enrage: float = _logic.enrage_bonus()
 	if enrage > 0.0:
 		parts.append("광폭화 +%d%%" % roundi(enrage * 100))
