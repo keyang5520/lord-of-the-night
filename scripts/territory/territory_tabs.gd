@@ -701,6 +701,10 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	var run: RunState = scene._run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
 		hud._popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
+	if _t.audit.study_card() != "" and _t.day >= 2 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 2~6일 하루 한 번)
+		var study_why: String = _t.audit.study_block(_t.day)
+		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)
+		study.name = "StudyButton"
 	if run != null and run.is_field():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
 		hud._popup_line(box, "영향력 %d — 이웃 영지 분노 바닥 %d" % [run.influence(), run.rage_floor()])
 		var inf_label: Label = box.get_child(box.get_child_count() - 1)

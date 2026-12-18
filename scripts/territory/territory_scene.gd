@@ -79,9 +79,11 @@ var _shop_screen: ShopScreen
 var _quest_screen: QuestScreen
 var _merchant_day: int = -1
 const SEBAS_OPENING: Array[String] = [
-	"아가씨, 일어나셨군요.",
-	"여긴 버려진 옛 마을입니다. 남은 건 아가씨 집과 창고뿐이지요.",
-	"6일 후에 제국 감찰관이 온다고 합니다. 그때까지 평범한 영지처럼 보이게 하시죠.",
+	"아가씨, 일어나셨군요. 여긴 버려진 옛 마을입니다. 남은 건 아가씨 집과 창고뿐이지요.",
+	"굴뚝 연기는 숨길 수 없습니다. 남작령 순찰이 사나흘이면 봅니다. 장부에 없는 마을은 수색 대상이고, 장부에 있는 마을은 세금 대상이지요. 저는 세금 쪽이 낫다고 봅니다.",
+	"[미라벨] …제국에 돈을 내라고? 나를 불태운 그 제국에?",
+	"복수도 장부에 오른 다음에 하시는 겁니다. 에버른 가 증서와 개간 신청서를 케일 성읍 감찰청에 보내겠습니다. 법대로라면 7일 해 질 녘에 감찰관이 옵니다.",
+	"그때까지 아가씨는 이 마을의 마을 주인이십니다. 영주라는 말은 법이 7일에 따라올 겁니다.",
 	"안내를 받으시겠습니까? (메뉴 ≡ 에서 언제든 끄고 켤 수 있습니다)",
 ]
 ## 영지민 혼잣말 말풍선 (2026-12-09): 떠 있는 말 [{pid, text, left (초)}] · 다음 말까지 남은 초. 화면에 동시에 CHATTER_MAX개, 한 마디 CHATTER_SECONDS초
@@ -267,6 +269,7 @@ func _process(delta: float) -> void:
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
+	_check_baron_envoy()  # C-136: 4일 남작의 사자 (상인보다 먼저)
 	_check_merchant()
 	_check_wanderers()
 	if not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
@@ -1123,6 +1126,54 @@ func _ask_festival() -> void:
 	layer.add_child(_talk)
 
 
+## 에버른 가 공부 (C-136, 영주 집 창 → 세바스 대화창): 안 외운 장 하나를 묻고 보기 셋 → 맞히면 외움 ✓, 틀리면 내일 다시
+func open_study() -> void:
+	var card: String = _t.audit.study_card()
+	if card == "" or _t.audit.study_block(_t.day) != "" or is_instance_valid(_talk):
+		return
+	var s: Dictionary = AuditLogic.STUDY[card]
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_talk = SebasDialog.new()
+	var lines: Array[String] = ["에버른 가 공부입니다, 아가씨. 감찰관은 서류와 다른 말 한마디를 기다립니다. (%s · %d/3)" % [String(s.title), _t.audit.studied.size()], String(s.q)]
+	var choices: Array = []
+	for i in (s.options as Array).size():
+		choices.append({"name": "Study_%d" % i, "text": String(s.options[i]), "main": false})
+	_talk.setup(lines, choices)
+	_talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		_talk = null
+		var picked: String = String(s.options[int(choice.get_slice("_", 1))]) if choice.begins_with("Study_") else ""
+		for line in _t.audit.study(card, picked, _t.day):
+			_log(line)
+			_prompt.text = line
+		_refresh())
+	layer.add_child(_talk)
+
+
+## 4일 새벽 「남작의 사자」 (C-136): 새벽 보고 · 면접 · 알현 창이 다 닫힌 뒤 한 번. 세바스 대화창 (이름 줄 [사자])
+func _check_baron_envoy() -> void:
+	if _t.day != _t.rules.audit_envoy_day or _t.audit.envoy_choice != "" or _day_done or _leaving:
+		return
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_talk = SebasDialog.new()
+	var lines: Array[String] = ["아가씨, 동쪽에서 말 탄 사람이 왔습니다. 케일 남작의 문장을 달았군요.",
+		"[사자] 케일 남작님의 말씀이오. 이 마을은 본디 케일 남작령이다. 감찰청에 무단 정착과 도망 농노를 숨긴 죄로 고발했으니, 7일에 끝장날 줄 알라. 도망 농노도 돌려보내라."]
+	_talk.setup(lines, [{"name": "EnvoyPolite", "text": "정중히 돌려보낸다", "main": true}, {"name": "EnvoyBold", "text": "「병약한 영애」가 직접 나선다 (의심 +%d)" % _t.rules.audit_envoy_bold_suspicion, "main": false}])
+	_talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		_talk = null
+		for line in _t.audit.meet_envoy("bold" if choice == "EnvoyBold" else "polite"):
+			_log(line)
+		_refresh())
+	layer.add_child(_talk)
+
+
 ## 상인 방문 (C-086 1장): 아침 (새벽 보고 · 면접 · 알현 창이 다 닫힌 뒤, 07:00 전) 조건이 맞으면 하루 한 번
 func _check_merchant() -> void:
 	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
@@ -1360,7 +1411,7 @@ func _play_story(story: StoryScript, then: Callable) -> void:
 	layer.add_child(scene_ui)
 
 
-## 오프닝 창: 감찰 소식 → 안내를 받을지 → 성문 면접
+## 오프닝 창 (C-136 「장부에 오르기」): 개간 신청 · 7일 감찰 소식 → 안내를 받을지 → 성문 면접
 func _show_opening() -> void:
 	# 세바스 대화창 (2026-12-09): 화면 아래, 클릭하면 다음 말 → 마지막 말에서 안내를 받을지
 	var layer := CanvasLayer.new()
@@ -1393,6 +1444,8 @@ func _show_gate() -> void:
 
 ## 1일 첫 면접 뒤는 바로 영지 (꼭 따라가기가 이어서 안내, C-061). 다른 날은 알현
 func _after_gate() -> void:
+	if _t.day == 1:  # C-136: 떠돌이 셋이 온 뒤 개간 신청서를 한스에게 맡김
+		_log("세바스가 에버른 가 증서와 개간 신청서를 한스에게 맡겼습니다. 케일 성읍 감찰청으로 갑니다.")
 	if _run.prologue and _t.day == 1:  # C-076: 첫 면접은 움막 · 벌목장 뒤라 시작 마을만이 아님
 		_report_box.visible = false
 	else:
@@ -1782,6 +1835,13 @@ func _refresh_todos() -> void:
 		mq.add_theme_font_size_override("font_size", 14)
 		mq.add_theme_color_override("font_color", Color("f1c40f"))
 		_todo_box.add_child(mq)
+	if not _day_done and _t.day >= 2 and _t.day < _t.rules.audit_day and _t.audit.study_card() != "":  # 에버른 가 공부 n/3 (C-136)
+		var study := Label.new()
+		study.name = "StudyTodo"
+		study.text = "에버른 가 공부 %d/3 (영주 집 창 · 하루 한 번)%s" % [_t.audit.studied.size(), " ✓ 오늘" if _t.audit.study_day == _t.day else ""]
+		study.add_theme_font_size_override("font_size", 13)
+		study.add_theme_color_override("font_color", Color(0.85, 0.8, 0.65))
+		_todo_box.add_child(study)
 	if _first_ui != null and not _day_done:  # 4~7일 감찰 장부 (day-play.md 12-1)
 		_first_ui.add_ledger(_todo_box)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""

@@ -172,6 +172,7 @@ func _run() -> void:
 		await process_frame
 	_check(not (box.visible and _has_text(box, "예비 점검")), "3일 16:00: 루카 창이 안 뜸 (C-087)")
 	t.day = 4
+	t.audit.envoy_choice = "polite"  # C-136: 4일 남작의 사자는 따로 확인 (이 테스트는 감찰 장부)
 	scene._refresh()
 	await process_frame
 	_check(_has_text(scene._todo_box, "제국 감찰 D-3") and _find_button(scene._todo_box, "제국 세금 납부") != null, "4일: 할 일 상자에 장부 (D-3) · 세금 납부")
@@ -180,6 +181,28 @@ func _run() -> void:
 	await process_frame
 	await _press(_find_button(scene._todo_box, "제국 세금 납부"))
 	_check(t.audit.tax_paid, "[제국 세금 납부] → 냄")
+	print("[C-136 남작의 사자 · 에버른 가 공부]")
+	t.audit.envoy_choice = ""
+	for i in 3:
+		await process_frame
+	var envoy: SebasDialog = scene._talk
+	_check(is_instance_valid(envoy) and _find_button(envoy, "정중히 돌려보낸다") != null, "4일: 남작의 사자 (세바스 대화창 · 고르기 둘)")
+	if is_instance_valid(envoy):
+		envoy.skip_to_end()
+		await process_frame
+		await _press(_find_button(envoy, "정중히 돌려보낸다"))
+		await process_frame
+	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene._talk) and scene._events.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
+	_check(_has_text(scene._todo_box, "에버른 가 공부 0/3"), "할 일 상자: 에버른 가 공부 0/3")
+	scene.open_study()
+	await process_frame
+	var study: SebasDialog = scene._talk
+	study.skip_to_end()
+	await process_frame
+	await _press(_find_button(study, "은 백합과 물레방아"))
+	await process_frame
+	_check(t.audit.studied == ["crest"] and t.audit.study_block(t.day) != "" and _has_text(scene._todo_box, "에버른 가 공부 1/3"), "공부: 문장을 맞힘 → 1/3 · 오늘은 끝")
+	_check(scene._hud._day_label.text.begins_with("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene._hud._day_label.text)
 	scene._tabs.toggle("")
 
 	print("[낮 나그네 (2026-12-09: 성문은 확률로)]")

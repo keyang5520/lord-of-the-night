@@ -534,7 +534,7 @@ func _delta_text(key: String) -> String:
 
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
-	_day_label.text = "%s%d일 · %d단계 " % [_t.secret.estate_name + " · " if _t.secret.estate_name != "" else "", _t.day, _t.stage]
+	_day_label.text = "%s · %d일 · %d단계 " % [_t.audit.place_name(), _t.day, _t.stage]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
 	if scene._run != null and scene._run.counter_text() != "":  # 반격 예고 (C-119): 「○○ 진격까지 2일」
 		_day_label.text += "⚔ %s " % scene._run.counter_text()
 	for i in _speed_buttons.size():

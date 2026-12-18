@@ -104,6 +104,8 @@ func _refresh() -> void:
 		_hunters_panel()
 	else:
 		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
+		if _night_day() == 1 and _run.territory != null:  # C-136: 1일 해 질 녘, 개간 신청 접수
+			_label("한스: 「접수됐답니다. 7일에 온대요.」", 14, Color(0.85, 0.8, 0.65))
 
 	var deploys: Array[Dictionary] = _run.deploy_options()
 	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)

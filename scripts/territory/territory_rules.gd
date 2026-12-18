@@ -545,6 +545,12 @@ extends Resource
 ## 7일 밤: 저녁 식사 좋은 답 하나 +7 (최대 20) · 쉼 10 · 몰래 사냥 30% 들킴 (0점 · 의심 +20)
 @export var audit_dine_answer: int = 7
 @export var audit_rest_score: int = 10
+## 감찰 이야기 (C-136, 임시): 신분 확인을 틀림 · 붉은달 성 질문에 일부러 나쁜 답 · 남작의 사자에게 직접 나섬 → 의심 +
+@export var audit_identity_suspicion: int = 15
+@export var audit_castle_suspicion: int = 10
+@export var audit_envoy_bold_suspicion: int = 3
+## 남작의 사자가 오는 날 (새벽 보고 뒤)
+@export var audit_envoy_day: int = 4
 @export var audit_sneak_caught: float = 0.3
 @export var audit_sneak_suspicion: int = 20
 ## 등급 (8일 06:00): S 90↑ · A 70↑ · B 50↑ · C 그 아래, 금화

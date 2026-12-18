@@ -383,6 +383,22 @@ func show_secret_event(e: Dictionary) -> void:
 func show_audit(then: Callable) -> void:
 	var audit: AuditLogic = _t.audit
 	var res: Dictionary = audit.start()
+	var card: String = audit.identity_card()  # C-136 신분 확인 (장부 단계 끝, 점수 없음)
+	var s: Dictionary = AuditLogic.STUDY[card]
+	if audit.studied.has(card):  # 외웠으면 저절로 바르게 답함
+		_show_audit_main(then, res, ["오토: 「서류상 미라벨 에버른 아가씨… 확인 삼아 하나만 묻지요.」 " + String(s.ask)] + audit.answer_identity(""))
+		return
+	var box: VBoxContainer = _box()
+	_label(box, "제국 감찰 · 신분 확인", 20, GOLD)
+	_label(box, "오토: 「서류상 미라벨 에버른 아가씨… 확인 삼아 하나만 묻지요.」", 14, SEBAS)
+	_label(box, String(s.ask), 16)
+	for option: String in s.options:
+		var b: Button = _button(box, option, func() -> void: _show_audit_main(then, res, audit.answer_identity(option)))
+		b.name = "Identity_" + option
+
+
+func _show_audit_main(then: Callable, res: Dictionary, identity: Array) -> void:
+	var audit: AuditLogic = _t.audit
 	var box: VBoxContainer = _box()
 	_label(box, "제국 감찰 · 감찰관 오토 (7일 18:00)", 20, GOLD)
 	_label(box, "오토 뒤로 견습 서기 루카가 장부 뭉치를 안고 따라옵니다.\n루카: 「저… 저는 적기만 해요. 신경 쓰지 마세요.」", 13, SEBAS)
@@ -392,6 +408,8 @@ func show_audit(then: Callable) -> void:
 		_label(box, "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  (×%d)" % int(row.mult) if int(row.mult) > 1 else ""], 12, TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
 	if GameState.run != null and GameState.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
 		_label(box, "오토: 「대장장이는 어디 갔소? 징집 명부엔 있던데.」 세바스가 장부 한 장을 조용히 넘깁니다.", 13, SEBAS)
+	for line in identity:  # 신분 확인 (C-136)
+		_label(box, String(line), 13, SEBAS)
 	_label(box, "B 길 %d / 40 (기본 20)" % int(res.walk_score), 15, GOLD)
 	var walk: Dictionary = res.walk
 	var minus: Array[String] = []
@@ -422,6 +440,7 @@ func _audit_question(i: int, then: Callable) -> void:
 	var list: Array[Dictionary] = _t.audit.questions()
 	if i >= list.size():
 		_said("오토와 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
+		_said("식사 뒤 루카가 몰래 다가옵니다. 루카: 「감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요.」")  # C-136
 		then.call()
 		return
 	var q: Dictionary = list[i]
@@ -432,6 +451,11 @@ func _audit_question(i: int, then: Callable) -> void:
 	_label(box, "오토: 「%s」" % q.q, 16)
 	var b: Button = _button(box, String(q.answer) + ("" if q.ok else "  ✖"), func() -> void: _audit_question(i + 1, then))
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if i == 2 and q.ok and not _t.audit.result.has("castle_slip"):  # C-136: 붉은달 성 — 나쁜 답을 일부러 (0점 · 의심 +10)
+		var slip: Button = _button(box, "「…그 이야기는 하지 마시죠.」 (일부러 · 의심 +%d)" % _t.rules.audit_castle_suspicion, func() -> void:
+			_said(_t.audit.castle_slip())
+			_audit_question(i + 1, then))
+		slip.name = "CastleSlip"
 
 
 ## 8일 아침: 등급 → S · A · B는 영지 이름, C는 「아침 식사에 모실까요?」

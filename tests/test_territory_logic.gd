@@ -86,6 +86,7 @@ func _init() -> void:
 	_run("C-020 ⑥: 성문 면접 (지원자 수 · 일 · 집 · ♥ · 수상한 지원자 · 동료 · 저장)", _test_gate)
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
+	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
@@ -4895,3 +4896,62 @@ func _test_quest_board() -> void:
 	var copy := QuestBoard.new(t)
 	copy.load_dict(qb.to_dict())
 	_check(copy.active.size() == 1 and copy.offers.size() == qb.offers.size() and copy.seq == qb.seq, "저장 · 불러오기")
+
+
+func _test_inspection_story() -> void:
+	var t := _flat()
+	t.first_days = true
+	t.day = 1
+	_check(t.audit.place_name() == "잿불 마을" and t.audit.lord_title() == "마을 주인" and not t.audit.registered(), "1~7일: 「잿불 마을」 · 「마을 주인」")
+	# 남작의 사자 (4일)
+	var sus: int = t.suspicion
+	var said: Array[String] = t.audit.meet_envoy("bold")
+	_check(t.suspicion == sus + t.rules.audit_envoy_bold_suspicion and said.any(func(l: String) -> bool: return l.contains("맹랑하다")) and said[-1].contains("법은 우리 편") and t.audit.meet_envoy("polite").is_empty(), "남작의 사자: 직접 나서면 의심 +3 · 한 번만")
+	# 에버른 가 공부
+	_check(t.audit.study_block(1) != "" and t.audit.study_block(2) == "" and t.audit.study_card() == "crest", "공부는 2~6일, 첫 장은 문장")
+	var wrong: Array[String] = t.audit.study("crest", "붉은 달과 박쥐", 2)
+	_check(wrong[0].contains("아가씨 댁 문장") and t.audit.studied.is_empty() and t.audit.study_block(2).contains("내일"), "틀리면 세바스 한마디 · 내일 다시")
+	var right: Array[String] = t.audit.study("crest", "은 백합과 물레방아", 3)
+	_check(t.audit.studied == ["crest"] and right[0].contains("1/3") and t.audit.study_card() == "mother", "맞히면 외움 ✓ → 다음 장")
+	t.audit.study("mother", "엘레오노라 에버른", 4)
+	var last: Array[String] = t.audit.study("river", "은여울 강", 5)
+	_check(t.audit.studied.size() == 3 and last[-1].contains("죽은 사람들뿐") and t.audit.study_block(6) == "다 외움", "셋 다 외우면 세바스")
+	var copy := AuditLogic.new(t)
+	copy.load_dict(JSON.parse_string(JSON.stringify(t.audit.to_dict())))
+	_check(copy.studied.size() == 3 and copy.envoy_choice == "bold" and copy.study_day == 5, "저장: 공부 · 사자")
+	# 신분 확인: 외웠으면 저절로 맞음 / 안 외웠으면 틀리면 의심 +15
+	t.day = t.rules.audit_day
+	t.audit.start()
+	var ok_lines: Array[String] = t.audit.answer_identity("")
+	_check(bool(t.audit.result.identity_ok) and ok_lines[0].contains(String(AuditLogic.STUDY[t.audit.identity_card()].answer)), "외웠으면 신분 확인 저절로 통과")
+	t.audit.studied.clear()
+	t.audit.start()
+	sus = t.suspicion
+	var bad: Array[String] = t.audit.answer_identity("모름")
+	_check(not bool(t.audit.result.identity_ok) and t.suspicion == sus + t.rules.audit_identity_suspicion and bad.any(func(l: String) -> bool: return l.contains("열병")), "안 외우고 틀리면 의심 +15 · 세바스 둘러댐 (감찰은 계속)")
+	# 저녁 질문: 새 3개 · 셋째에 일부러 나쁜 답
+	var qs: Array[Dictionary] = t.audit.questions()
+	_check(qs.size() == 3 and String(qs[0].q).contains("낮에 한 번도") and String(qs[1].q).contains("마늘 수프") and String(qs[2].q).contains("붉은달 성"), "저녁 질문 3개 (수색 명령서)")
+	for key in ["population", "housed", "fed_rest", "suspicion", "tax"]:
+		t.audit.result.ledger[key] = true
+	t.audit.choose_night("dine")
+	var full: int = int(t.audit.result.night_score)
+	sus = t.suspicion
+	var slip: String = t.audit.castle_slip()
+	_check(full == 20 and int(t.audit.result.night_score) == 14 and t.suspicion == sus + t.rules.audit_castle_suspicion and slip.contains("하지 마시죠") and not t.audit.questions()[2].ok, "셋째 질문에 일부러 나쁜 답: 0점 (20 → 14) · 의심 +10")
+	_check(t._day_report.any(func(l: String) -> bool: return l.contains("연기를 망쳤다")), "다음 날 일기")
+	# 등급 → 호칭
+	t.audit.result.night = "dine"
+	t.audit.result.ledger_score = 40
+	t.audit.result.walk_score = 40
+	var lines: Array[String] = t.audit.finish()
+	_check(t.audit.registered() and t.audit.place_name() == "잿불령" and t.audit.lord_title() == "영주" and lines.any(func(l: String) -> bool: return l.contains("법은 끝났다")), "S · A: 오토 「법은 끝났다」 · 「잿불령」 · 「영주」")
+	t.secret.set_estate_name("안개골")
+	_check(t.audit.place_name() == "안개골", "정한 이름이 있으면 그 이름")
+	var c := _flat()
+	c.audit.start()
+	c.audit.result.night = "rest"
+	c.audit.result.ledger_score = 0
+	c.audit.result.walk_score = 0
+	var c_lines: Array[String] = c.audit.finish()
+	_check(String(c.audit.result.grade) == "C" and not c.audit.registered() and c.audit.place_name() == "잿불 마을" and c_lines.any(func(l: String) -> bool: return l.contains("등록 보류")), "C: 등록 보류 · 「잿불 마을」 그대로")

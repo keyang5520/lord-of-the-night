@@ -2253,6 +2253,7 @@ func _test_quest_board(scene: Control) -> void:
 	var t: TerritoryLogic = scene._t
 	var keep_day: int = t.day
 	t.day = maxi(t.day, 4)  # 의뢰는 4일부터
+	t.audit.envoy_choice = "polite"  # C-136: 4일 남작의 사자 창이 뜨지 않게
 	var qb: QuestBoard = t.quest_board
 	t.buildings.append({"uid": t.next_uid, "id": "quest_board", "pos": Vector2i(2, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})

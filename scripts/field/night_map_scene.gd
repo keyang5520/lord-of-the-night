@@ -714,7 +714,10 @@ func _draw_faces(c: Control) -> void:
 		var edge: float = deg_to_rad(mid)
 		var at: Vector2 = _map_to_screen(center + Vector2(cos(edge), -sin(edge)) * (FAN_RADIUS - 0.03))
 		var info: Dictionary = NightMapData.REALMS[realm]
-		c.draw_string(ThemeDB.fallback_font, at - Vector2(90, -4), String(info.name), HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(info.color as Color, 0.55))
+		var label: String = String(info.name)
+		if realm == "east" and _run != null and _run.territory != null and _run.territory.audit.envoy_choice != "":  # C-136: 남작의 사자 뒤 제국 태양 문장
+			label += " ☀"
+		c.draw_string(ThemeDB.fallback_font, at - Vector2(90, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(info.color as Color, 0.55))
 
 
 ## 이 자리를 그리나: 드러난 자리만 (안 보이는 자리 · 길은 아무것도 안 그림. 거점 · 강한 몹 · 핵심부 아이콘은 따로)

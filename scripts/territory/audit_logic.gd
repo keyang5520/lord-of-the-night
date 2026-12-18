@@ -249,6 +249,8 @@ func questions() -> Array[Dictionary]:
 	for q: Dictionary in _terr().secret.table.questions:
 		var check: String = {"population": "population", "housed": "housed", "satiety": "fed_rest", "fatigue": "fed_rest", "suspicion": "suspicion", "craft": "tax"}.get(String(q.check), "tax")
 		var ok: bool = bool(result.get("ledger", {}).get(check, false))
+		if list.size() == 2 and result.has("castle_slip"):  # 셋째 (붉은달 성)에 일부러 나쁜 답 (C-136)
+			ok = false
 		list.append({"q": String(q.q), "answer": String(q.ok if ok else q.bad), "ok": ok})
 	return list
 
@@ -301,7 +303,10 @@ func finish() -> Array[String]:
 			result.stamp = true
 		"C":
 			result.dine = "pending"
+			lines.append("등록 보류 — 이 마을은 아직 장부에 「잿불 마을」로만 남습니다. (다음 감찰은 2막)")
 			lines.append("오토가 고개를 젓습니다. 세바스: \"감찰관님을 아침 식사에 모실까요?\"")
+	if grade in ["S", "A"]:  # C-136: 남작의 고발은 끝
+		lines.append("오토 (떠나며): 「케일 남작에겐 내가 말해 두지. 법은 끝났다고.」")
 	return lines
 
 
@@ -337,14 +342,151 @@ func applicant_change(day: int) -> int:
 	return 0
 
 
+
+# ── 감찰 이야기 (C-136): 개간 신청 · 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 ──
+
+## 에버른 가 공부 3장 (2~6일, 하루 한 번): 정답 · 보기 · 틀렸을 때 · 맞혔을 때 · 7일 신분 확인 질문
+const STUDY: Dictionary = {
+	"crest": {"title": "가문 문장", "q": "에버른 가의 문장은?", "answer": "은 백합과 물레방아", "options": ["은 백합과 물레방아", "붉은 달과 박쥐", "황금 사자"],
+		"wrong": "세바스: 「…그건 아가씨 댁 문장입니다. 감찰관 앞에서 그러시면 둘 다 끝납니다.」", "right": "미라벨: 「흥, 물레방아라니. 시골 냄새가 나는군.」",
+		"ask": "오토: 「에버른 가 문장이 무엇이었지요? 서류 봉인이 번져서 말입니다.」"},
+	"mother": {"title": "어머니", "q": "어머니의 이름은? (자수를 좋아하셨음)", "answer": "엘레오노라 에버른", "options": ["엘레오노라 에버른", "이사벨라 에버른", "기억 안 남"],
+		"wrong": "미라벨: 「인간 어머니 이름은 다 비슷하게 생겼어.」", "right": "미라벨: 「…자수라. 나도 한 번 해 볼까.」",
+		"ask": "오토: 「어머님 성함이… 서류에 얼룩이 져서요.」"},
+	"river": {"title": "고향 강", "q": "고향 마을 옆을 흐르던 강은?", "answer": "은여울 강", "options": ["은여울 강", "피의 강", "강이 있었나?"],
+		"wrong": "세바스: 「강 이름에 피를 넣는 인간은 없습니다.」", "right": "미라벨의 일기: 「오늘 남의 고향을 외웠다. 내 고향보다 평화로워 보인다.」",
+		"ask": "오토: 「남쪽 어느 강가 출신이시라고요?」"},
+}
+const STUDY_ORDER: Array[String] = ["crest", "mother", "river"]
+## 외운 장 (STUDY 키) · 마지막으로 공부한 날 (하루 한 번)
+var studied: Array[String] = []
+var study_day: int = -1
+## 4일 남작의 사자를 만났나 (밤 지도 동 영지 옆 태양 문장) · 고른 것 ("polite" · "bold")
+var envoy_choice: String = ""
+
+
+## 감찰을 통과해 제국 장부에 오른 「개간 영지」인가 (B 이상). 아니면 1~7일 · C등급 = 「잿불 마을」 · 「마을 주인」
+func registered() -> bool:
+	return bool(result.get("done", false)) and String(result.get("grade", "")) in ["S", "A", "B"]
+
+
+## 영지 이름 칸: 등록 전 「잿불 마을」, 뒤 「잿불령」 (S · A · B 보상으로 정한 이름)
+func place_name() -> String:
+	if not registered():
+		return "잿불 마을"
+	var name: String = _terr().secret.estate_name
+	return name if name != "" else "잿불령"
+
+
+## 영주를 부르는 말 (할 일 상자 · 세바스): 「마을 주인」 → 등록 뒤 「영주」
+func lord_title() -> String:
+	return "영주" if registered() else "마을 주인"
+
+
+## [에버른 가 공부]를 못 하는 이유 ("" = 됨): 2~6일 · 하루 한 번 · 다 외움
+func study_block(day: int) -> String:
+	if studied.size() >= STUDY_ORDER.size():
+		return "다 외움"
+	if day < 2 or day > _rules().audit_day - 1:
+		return "2~6일에만"
+	if study_day == day:
+		return "오늘은 공부함 (내일 다시)"
+	return ""
+
+
+## 오늘 공부할 장 (아직 안 외운 것 중 첫째)
+func study_card() -> String:
+	for key: String in STUDY_ORDER:
+		if not studied.has(key):
+			return key
+	return ""
+
+
+## 공부 답: 맞히면 외움 ✓. 대사 목록 (틀린 줄 · 맞힌 줄 · 다 외웠을 때 세바스)
+func study(card: String, answer: String, day: int) -> Array[String]:
+	var lines: Array[String] = []
+	if not STUDY.has(card) or study_block(day) != "":
+		return lines
+	study_day = day
+	var s: Dictionary = STUDY[card]
+	if answer == String(s.answer):
+		studied.append(card)
+		lines.append("%s — 외움 ✓ (%d/3)" % [String(s.title), studied.size()])
+		lines.append(String(s.right))
+		if studied.size() >= STUDY_ORDER.size():
+			lines.append("세바스: 「이제 아가씨보다 에버른 가를 잘 아는 사람은 죽은 사람들뿐입니다.」")
+	else:
+		lines.append(String(s.wrong))
+		lines.append("(내일 다시 — %s)" % String(s.title))
+	return lines
+
+
+## 7일 신분 확인 (장부 단계 끝, 점수 없음): 셋 중 무작위 하나 (result.identity에 저장)
+func identity_card() -> String:
+	if String(result.get("identity", "")) == "":
+		result["identity"] = STUDY_ORDER[_terr().rng.randi_range(0, STUDY_ORDER.size() - 1)]
+	return String(result.identity)
+
+
+## 신분 확인 답: 외웠으면 저절로 맞음. 틀리면 의심 +15 · 오토 · 세바스 (감찰은 계속). 대사 목록
+func answer_identity(answer: String) -> Array[String]:
+	var card: String = identity_card()
+	var s: Dictionary = STUDY[card]
+	var lines: Array[String] = []
+	if result.has("identity_ok"):
+		return lines
+	var ok: bool = studied.has(card) or answer == String(s.answer)
+	result["identity_ok"] = ok
+	lines.append("미라벨: 「%s」" % String(s.answer if ok else answer))
+	if ok:
+		lines.append("오토가 고개를 끄덕이고 장부를 넘깁니다.")
+	else:
+		_terr().secret.add(_rules().audit_identity_suspicion, "감찰 (신분 확인)")
+		lines.append("오토: 「…서류엔 그렇게 안 적혀 있군요.」 (의심 +%d)" % _rules().audit_identity_suspicion)
+		lines.append("세바스: 「아가씨께서 열병 뒤로 기억이 흐려지셔서…」")
+	return lines
+
+
+## 7일 저녁 셋째 질문 (붉은달 성)에 일부러 나쁜 답: 0점 · 의심 +10 · 다음 날 일기
+func castle_slip() -> String:
+	if result.has("castle_slip"):
+		return ""
+	result["castle_slip"] = true
+	if String(result.get("night", "")) == "dine":
+		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
+	_terr().secret.add(_rules().audit_castle_suspicion, "감찰 (붉은달 성)")
+	_terr()._day_report.append("미라벨의 일기: 「오늘 처음으로 연기를 망쳤다. 그 이름을 들으니.」")
+	return "미라벨: 「…그 이야기는 하지 마시죠.」 오토의 펜이 잠깐 멈춥니다. (의심 +%d)" % _rules().audit_castle_suspicion
+
+
+## 4일 새벽 남작의 사자 (세바스 대화창): "polite" 정중히 돌려보냄 · "bold" 「병약한 영애」가 직접 나섬 (의심 +3 · 남작 일지). 대사 목록
+func meet_envoy(choice: String) -> Array[String]:
+	var lines: Array[String] = []
+	if envoy_choice != "":
+		return lines
+	envoy_choice = choice
+	if choice == "bold":
+		_terr().secret.add(_rules().audit_envoy_bold_suspicion, "남작의 사자")
+		lines.append("미라벨: 「콜록… 남작님께 전해 주세요. 도망 농노는 없고, 아픈 계집애 하나뿐이라고요. 그 계집애가 7일에 감찰관님께 차를 대접할 거라고요.」")
+		lines.append("사자가 얼굴을 붉히고 돌아갑니다. (의심 +%d) 케일 성읍 어딘가의 일지: 「계집이 맹랑하다.」" % _rules().audit_envoy_bold_suspicion)
+	else:
+		lines.append("세바스가 사자에게 물 한 잔을 내주고 정중히 돌려보냈습니다.")
+	lines.append("세바스: 「남작은 버린 땅이 아까워진 모양입니다. 감찰만 넘기면 법은 우리 편입니다.」")
+	return lines
+
 func to_dict() -> Dictionary:
-	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true)}
+	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice}
 
 
 func load_dict(d: Dictionary) -> void:
 	taste = String(d.get("taste", ""))
 	result = (d.get("result", {}) as Dictionary).duplicate(true)
 	tax_paid_gold = int(d.get("tax_paid_gold", 0))
+	studied.clear()
+	for key in d.get("studied", []):
+		studied.append(String(key))
+	study_day = int(d.get("study_day", -1))
+	envoy_choice = String(d.get("envoy_choice", ""))
 	if bool(d.get("tax_paid", false)) and tax_paid_gold == 0:  # 옛 저장 (금화 50 정액 시절): 다 낸 것으로
 		tax_paid_gold = tax_amount()
 	if not result.is_empty():
