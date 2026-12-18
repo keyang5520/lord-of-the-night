@@ -785,6 +785,7 @@ func _run() -> void:
 	_check(scene._t.castle.intel == 1, "지하 감옥 「심문」 → 정보 +1")
 	await _test_shop(scene)
 	await _test_quest_board(scene)
+	await _test_storage(scene)
 	await _test_hunter_gate(scene)
 	await _test_dark_cart(scene)
 	# 지도 위 영지민 동그라미가 그려짐
@@ -2348,3 +2349,64 @@ func _test_dock_one_tool(scene: Control) -> void:
 	scene._pick_tool("select")
 	tabs.toggle("")
 	await process_frame
+
+
+## C-140 창고 창: 창고 클릭 → 가운데 창 [보관] (시계 멈춤 · 건물 창 안 뜸) → 칸 → [버리기] 탭 → 확인 창 → 줄어듦 · Esc 닫힘 · 영주 집 「보관함」 · I 키
+func _test_storage(scene: Control) -> void:
+	print("[창고 창 C-140]")
+	var t: TerritoryLogic = scene._t
+	var pos := Vector2i(40, 40)
+	t.buildings.append({"uid": t.next_uid, "id": "storehouse", "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	var uid: int = t.next_uid
+	t.next_uid += 1
+	t.logistics.set_total("wood", 30)
+	scene._refresh()
+	scene._set_mode(scene.Mode.SELECT)
+	scene._on_cell_clicked(pos, MOUSE_BUTTON_LEFT)
+	for i in 3:
+		await process_frame
+	var w: StorageWindow = scene._storage_screen
+	_check(is_instance_valid(w) and w.tab == "keep" and scene._selected_uid == 0 and w.find_child("Cell_wood", true, false) != null, "창고 클릭 → 창고 창 [보관] · 나무 칸 (오른쪽 건물 창은 안 뜸)")
+	if not is_instance_valid(w):
+		return
+	var gs: Node = root.get_node("GameState")
+	if gs.guide_busy():
+		gs.first_guide.clear()
+	var minute: float = scene._minute
+	await process_frame
+	await process_frame
+	_check(scene._minute == minute, "창고 창이 열려 있는 동안 시계 멈춤")
+	_check(w.find_child("StorageTab_building", true, false) != null and (w.find_child("StorageTitle", true, false) as Label).text == "창고", "탭 셋 (보관 · 버리기 · 건물) · 머리 「창고」")
+	(w.find_child("Cell_wood", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(w.tab == "drop" and w.picked == "wood", "칸을 누르면 [버리기] 탭으로, 그 칸이 골라진 채")
+	(w.find_child("Drop10", true, false) as Button).pressed.emit()
+	await process_frame
+	(w.find_child("DropButton", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(ConfirmBox.is_open() and t.logistics.stock("wood") == 30, "[버리기] → 확인 창 (아직 안 줄어듦)")
+	if ConfirmBox.is_open():
+		ConfirmBox.current.close(true)
+	await process_frame
+	_check(t.logistics.stock("wood") == 20 and (w.find_child("StorageNote", true, false) as Label).text.contains("버렸습니다"), "[예] → 나무 10 줄어듦 + 안내 줄 (%d)" % t.logistics.stock("wood"))
+	w.drop("wood", 999)
+	_check(t.logistics.stock("wood") == 0, "전부보다 많이 버려도 0에서 멈춤")
+	await _key(KEY_ESCAPE)
+	await process_frame
+	_check(not is_instance_valid(scene._storage_screen), "Esc → 닫힘")
+	scene.open_storage(0)
+	await process_frame
+	w = scene._storage_screen
+	_check(is_instance_valid(w) and w.find_child("StorageTab_building", true, false) == null and w.tab == "drop", "보관함 · I 키로 열면 [건물] 탭 없음 · 마지막에 본 탭")
+	if is_instance_valid(w):
+		w.close()
+	await process_frame
+	await _key(KEY_I)
+	await process_frame
+	_check(is_instance_valid(scene._storage_screen), "I 키 → 창고 창")
+	if is_instance_valid(scene._storage_screen):
+		scene._storage_screen.close()
+	await process_frame
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) != uid)
+	scene._refresh()

@@ -75,6 +75,8 @@ var _wish_shown: Dictionary = {}
 var _talk: SebasDialog
 ## 상점 화면 (C-086, 열려 있는 동안 시계 멈춤) · 상인 방문을 물은 날
 var _shop_screen: ShopScreen
+## 창고 창 (C-140)
+var _storage_screen: StorageWindow
 ## 의뢰 게시판 창 (C-114)
 var _quest_screen: QuestScreen
 var _merchant_day: int = -1
@@ -274,7 +276,7 @@ func _process(delta: float) -> void:
 	_check_wanderers()
 	if not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not is_instance_valid(_quest_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
 		_check_skip()
@@ -641,7 +643,7 @@ func _input(event: InputEvent) -> void:
 			_witch.close()
 			get_viewport().set_input_as_handled()
 		return
-	if is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
+	if is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
 		return
@@ -684,6 +686,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("tab_people") and not _report_box.visible:  # 2: 영지민 명단 (자원 바 사람 칸과 같음)
 		_open_view("" if _side_view == "residents" else "residents")
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("open_storage") and not _report_box.visible and not _guide.hard_active():  # I: 창고 창 (C-140)
+		open_storage()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("tab_lord") and not _report_box.visible:  # C: 영주 메뉴 펼치기 · 접기 (C-092)
@@ -930,6 +936,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				open_shop.call_deferred()
 			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
 				_show_portal_pick.call_deferred()
+			if not b.is_empty() and b.id == "storehouse" and int(b.days_left) == 0:  # 창고 클릭 → 창고 창 [보관] (C-140), 오른쪽 건물 창은 안 뜸
+				open_storage.call_deferred(int(b.uid), "keep")
+				_selected_uid = 0
 			if not b.is_empty() and b.id == "quest_board" and int(b.days_left) == 0:  # 의뢰 게시판 클릭 → 의뢰 창 (C-114)
 				open_quests.call_deferred()
 			_side_view = ""
@@ -1193,7 +1202,7 @@ func open_study() -> void:
 func _check_baron_envoy() -> void:
 	if _t.day != _t.rules.audit_envoy_day or _t.audit.envoy_choice != "" or _day_done or _leaving:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -1215,7 +1224,7 @@ func _check_baron_envoy() -> void:
 func _check_merchant() -> void:
 	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or is_instance_valid(_quest_screen):
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
 		return
 	_merchant_day = _t.day
 	if _t.shop.visit_due():
@@ -1269,9 +1278,51 @@ func open_shop(tab: String = "buy") -> void:
 
 
 
+## 창고 창 (C-140): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. uid = 누른 창고 (0 = 영주 집 보관함 · 자원 바 · I 키)
+func open_storage(uid: int = 0, tab: String = "") -> void:
+	if is_instance_valid(_storage_screen):
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_storage_screen = StorageWindow.new()
+	_storage_screen.setup(_t, uid, tab)
+	_storage_screen.changed.connect(_refresh)
+	_storage_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_storage_screen = null
+		_refresh())
+	_storage_screen.shop_requested.connect(func() -> void:
+		_storage_screen.close()
+		open_shop("sell"))
+	_storage_screen.building_action.connect(_storage_building_action)
+	layer.add_child(_storage_screen)
+	GameState.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
+
+
+## 창고 창 [건물] 탭 버튼 (C-140): 창을 닫고 업그레이드 · 이동 · 철거 (확인 창 그대로) · 건물 창 (감독 칸 · 자세히)
+func _storage_building_action(action: String, at: int) -> void:
+	var b: Dictionary = _t.by_uid(at)
+	if is_instance_valid(_storage_screen):
+		_storage_screen.close()
+	match action:
+		"upgrade":
+			_ask_upgrade(b)
+		"move":
+			_start_move(at)
+		"demolish":
+			_ask_demolish(b)
+		"detail":
+			_selected_uid = at
+			_castle_selected = false
+			_side_view = ""
+			_refresh()
+
+
 ## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
 func open_quests() -> void:
-	if is_instance_valid(_quest_screen):
+	if (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
 		return
 	_hud.close_popup()
 	var layer := CanvasLayer.new()
@@ -2874,6 +2925,10 @@ func _castle_view() -> void:
 	prison.name = "PrisonButton"
 	prison.pressed.connect(func() -> void: _open_view("prison"))  # 영주 집 선택을 풂
 	row2.add_child(prison)
+	var keep := _castle_button("보관함", "창고 창 — 무엇이 얼마나 있는지 · 버리기 (I)")  # C-140
+	keep.name = "KeepButton"
+	keep.pressed.connect(func() -> void: open_storage(0, "keep"))
+	row2.add_child(keep)
 	if castle.intel > 0:
 		var intel := Label.new()
 		intel.text = "정보 %d개" % castle.intel

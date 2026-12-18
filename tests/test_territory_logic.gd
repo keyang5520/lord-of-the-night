@@ -89,6 +89,7 @@ func _init() -> void:
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
 	_run("C-138 영지를 키울 이유: 우물 옆 기침 · 큰길 봉쇄 · 유품 · 방어 권유", _test_territory_reasons)
+	_run("C-140 창고 창: 버리기 (넘친 물건 창과 같은 함수)", _test_storage_drop)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
@@ -5058,3 +5059,15 @@ func _test_territory_reasons() -> void:
 	var copy := ReasonEvents.new(s)
 	copy.load_dict(JSON.parse_string(JSON.stringify(mk.reasons.to_dict())))
 	_check(copy.blockade == "done" and copy.baron_seen and s.reasons.defense_advice == "due", "저장 · 방어 권유")
+
+
+## C-140: 창고 창 버리기 = Logistics.discard (넘친 물건 창과 같음) — 줄어듦 · 0 아래로 안 감 · 상한 표시는 그대로
+func _test_storage_drop() -> void:
+	var run := _field_run()
+	var lg: Logistics = run.territory.logistics
+	lg.set_total("stone", 25)
+	var cap: int = lg.capacity("stone")
+	lg.discard("stone", 10)
+	_check(lg.stock("stone") == 15 and lg.capacity("stone") == cap, "버리기 10 → 15 (상한 그대로)")
+	lg.discard("stone", 99)
+	_check(lg.stock("stone") == 0 and lg.seen.has("stone"), "많이 버려도 0에서 멈춤 · 얻은 적 있는 자원은 칸이 남음 (흐린 칸)")

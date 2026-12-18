@@ -848,6 +848,17 @@ func _fill_drop(group: String) -> void:
 	fold.add_theme_font_size_override("font_size", 10)
 	fold.tooltip_text = "접기"
 	fold.pressed.connect(func() -> void: close_drop(group))
+	var open_store := Button.new()  # 맨 아래 「창고 열기」 (C-140)
+	open_store.name = "DropStorage"
+	open_store.text = "창고 열기 (I)"
+	open_store.flat = true
+	open_store.focus_mode = Control.FOCUS_NONE
+	open_store.add_theme_font_size_override("font_size", 11)
+	open_store.pressed.connect(func() -> void:
+		close_drop(group)
+		scene.open_storage())
+	if not group in ["blood", "gold"]:
+		box.add_child(open_store)
 	box.add_child(fold)
 	_place_drop.call_deferred(group)
 
