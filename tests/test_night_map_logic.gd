@@ -175,7 +175,7 @@ func _test_map() -> void:
 				if not ResourceLoader.exists("res://data/enemies/%s.tres" % e):
 					_check(false, "%s: 적 %s 데이터 없음" % [z.id, e])
 	_check(map.pin_kinds("w_t5").is_empty() and map.pin_kinds("w_tw8_3").is_empty() and not map.pin_kinds("w_t1").is_empty(), "역할 자리 · 잔가지 끝엔 무작위 핀이 없음")
-	_check(map.tutorial.has(1) and map.tutorial.has(2) and not map.tutorial.has(3), "서장 튜토리얼 밤 1 · 2 고정 핀 (C-139)")
+	_check(map.tutorial.has(1) and not map.tutorial.has(2), "서장 튜토리얼 밤 1만 고정 핀 (C-143)")
 	for n: int in map.tutorial:
 		for e: Dictionary in map.tutorial[n]:
 			_check(not map.site(String(e.site)).is_empty(), "튜토리얼 밤 %d: 자리 %s" % [n, e.site])
@@ -261,15 +261,30 @@ func _test_tutorial_night1() -> void:
 	var lost: NightMapLogic = NightMapLogic.from_dict(save, night.rules)
 	lost.resolve_battle(BattleLogic.Result.DEFEAT)
 	_check(lost.returned and lost.site == "castle" and lost.tutorial_clue_count() == 2 and lost.west_only, "지면 성으로 물러나 그 밤 끝 (저장에 서장 표시)")
+	# C-143: 구출 뒤 브람 동행 (런이 넣음) → 숨 고르기 한 번 → 서 5칸 송곳니 (전투 4)
+	_check(not night.pin_options().any(func(o: Dictionary) -> bool: return String(o.id) == "breath"), "브람이 파티에 들기 전엔 숨 고르기 없음")
+	night.bram_id = "h1"
+	night.party_ids.append("h1")
+	var breath: Array = night.pin_options().filter(func(o: Dictionary) -> bool: return String(o.id) == "breath")
+	_check(breath.size() == 1, "구출에 이긴 자리: [숨 고르기] (%s)" % (breath[0].label if not breath.is_empty() else "없음"))
+	var before: int = night.minutes
+	night.act("breath")
+	_check(night.minutes == before + NightMapLogic.BREATH_MINUTES and night.party_floor_pct == NightMapLogic.BREATH_PCT and night.flags.has("opening:p_rest"), "숨 고르기: +10분 · 파티 HP 50%까지 · 서장 깃발")
+	_check(not night.breath_ready() and NightMapLogic.from_dict(night.to_dict(), night.rules).breath_used, "숨 고르기는 한 번 (중단 저장에도)")
+	night._place_strong(night.load_events())  # _fixed_only가 지운 강한 몹 핀을 되돌림
+	night.move_to("w_t5")
+	_check(requests.size() == 4 and int(requests[3].lesson) == 4 and bool(requests[3].retreat), "1밤 그대로 서 5칸 송곳니 (전투 4 · 져도 물러남)")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(night.flags.has("slain:w_t5") and night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "ashen_fang_tooth") and night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "bat_nest"), "송곳니: 잿빛 송곳니의 이빨 · 박쥐 둥지 설계도")
 
 
-## C-139 서장 2밤: 서 4칸 기습 (전투 4) → 서 5칸 잿빛 송곳니 (전투 5, 브람이 파티에 있어야). 1밤 흔적이 모자라면 그 핀부터 다시
+## C-143 송곳니에게 진 다음 밤: 1밤 흔적이 모자라면 그 핀부터 다시, 다 모았으면 서 4칸 숨 고르기 자리 (한 번 더) · 서 5칸 송곳니. 고정 2밤 핀은 없음
 func _test_tutorial_night2() -> void:
 	var redo: NightMapLogic = _night(2, ["lord"])
 	redo.west_only = true
 	redo.flags["clue:west_tutorial:1"] = true
 	redo.place_pins()
-	_check(redo.pins.has("w_t3") and String(redo.pins.w_t4.get("guest", "")) == "h_bram" and String(redo.pins.get("w_t1", {}).get("ostep", "")) == "" and (redo.pins.w_t4.enemy_first as Array).is_empty(), "1밤 흔적이 모자라면: 큰 발자국 · 몰린 사냥꾼부터 다시 (기습은 그다음)")
+	_check(redo.pins.has("w_t3") and String(redo.pins.w_t4.get("guest", "")) == "h_bram" and String(redo.pins.get("w_t1", {}).get("ostep", "")) == "", "1밤 흔적이 모자라면: 큰 발자국 · 몰린 사냥꾼부터 다시")
 	var night: NightMapLogic = _night(2, ["lord"])
 	night.west_only = true
 	night.bram_id = "h1"
@@ -277,20 +292,21 @@ func _test_tutorial_night2() -> void:
 	for i in range(1, 4):
 		night.flags["clue:west_tutorial:%d" % i] = true
 	night.place_pins()
-	_check(night.pins.w_t4.enemy_first == [true] and String(night.pins.w_t4.get("ostep", "")) == "p_ambush" and night.pins.w_t5.kind == "boss" and night.pins.w_t5.lessons == [5], "고정 핀: 서 4칸 되돌아온 무리 (적 선제) · 5칸 송곳니 (전투 5)")
+	_check(String(night.pins.w_t4.kind) == "breath" and not night.pins.w_t4.has("ostep") and night.pins.w_t5.kind == "boss" and night.pins.w_t5.lessons == [4], "서 4칸 숨 고르기 자리 · 5칸 송곳니 (전투 4), 기습 핀 없음")
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	_stand(night, "w_t3")
 	night.move_to("w_t4")
-	night.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(int(requests[0].lesson) == 4 and night.flags.has("opening:p_ambush"), "기습 (전투 4) → 서장 깃발")
-	_check(night.move_block_reason("w_t5").contains("브람 없이는"), "브람이 파티에 없으면 굴에 못 들어감")
+	_check(night.move_block_reason("w_t5").contains("브람 없이는") and night.pin_options().size() == 1, "브람이 파티에 없으면 굴에 못 들어감 · 숨 고르기도 없음")
 	night.party_ids.append("h1")
 	_check(night.move_block_reason("w_t5") == "", "브람이 있으면 들어감")
-	night.move_to("w_t5")
-	_check(requests.size() == 2 and int(requests[1].lesson) == 5 and bool(requests[1].retreat), "송곳니 (전투 5 · 져도 물러남)")
-	night.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(night.flags.has("slain:w_t5") and night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "ashen_fang_tooth") and night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "bat_nest"), "송곳니: 잿빛 송곳니의 이빨 · 박쥐 둥지 설계도")
+	_check(requests.is_empty() and night.pin_options()[0].id == "breath", "숨 고르기 자리: 전투 없이 [숨 고르기] · [지나간다]")
+	night.act("breath")
+	_check(night.breath_used and bool(night.pins.w_t4.get("done", false)), "숨 고르기 (다음 밤에 한 번 더)")
+	var wild: NightMapLogic = _night(3, ["lord"])
+	wild.flags["slain:w_t5"] = true
+	wild.place_pins()
+	_check(not wild.pins.values().any(func(p: Dictionary) -> bool: return String(p.kind) == "breath"), "송곳니를 잡은 뒤 (서쪽만 아님)엔 숨 고르기 자리 없음")
 
 
 ## C-139 7장: 서장 뒤 동쪽 들머리 1칸을 처음 밟으면 글 장면 「낙인 찍힌 말」 (전투 전), 한 번만
@@ -1221,7 +1237,7 @@ func _test_tutorial_slide() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5
 	run.start()
-	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/25"), "새 게임: 서장 1/25 (메인 퀘스트 줄)")
+	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/24"), "새 게임: 서장 1/24 (메인 퀘스트 줄)")
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_tw2_1.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")
@@ -1584,8 +1600,9 @@ func _test_realm_rage() -> void:
 		night.act("base_gift")
 		_check(night.rage_now("south") == 10, "거점 마을 선물: 그 영지 분노 −10")
 	var tut: NightMapLogic = _night(2)
+	tut.west_only = true
 	tut._add_rage(10, "테스트", "south")
-	_check(tut.rage_now("south") == 0, "튜토리얼 밤 (1~3일)엔 분노가 안 오름")
+	_check(tut.rage_now("south") == 0, "서장 (송곳니 전, 서쪽만)엔 분노가 안 오름 (C-143)")
 	# 30↑: 적 +1레벨 · 순찰대
 	var calm: NightMapLogic = _night(6)
 	var hot: NightMapLogic = _night(6)

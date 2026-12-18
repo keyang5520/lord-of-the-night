@@ -1,9 +1,9 @@
 class_name OpeningQuest
 extends RefCounted
-## 서장 퀘스트 (C-139, story/act1-tutorial.md): 잿빛 송곳니를 잡을 때까지 24단계 한 줄.
+## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 칙령 장착까지 24단계 한 줄.
 ## 단계 글 · 보상은 data/story/prologue.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
-## 브람 (C-139 5장): 서 4칸에서 구하면 손님방 → 사냥꾼 숙소 침대가 생기면 바로 정식 동료
+## 브람 (C-143): 서 4칸에서 구하면 바로 동료 목록에 (침대 없음 = 영주 집 앞) · 서장 동안 늘 동행 → 사냥꾼 숙소가 생기면 입주
 
 const TABLE_PATH: String = "res://data/story/prologue.tres"
 ## 브람 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
@@ -24,9 +24,9 @@ var done: Array[String] = []
 var notes: Dictionary = {}
 ## 장 제목을 띄운 마지막 장 (0 = 아직)
 var chapter_shown: int = 0
-## 브람: "" 아직 · "guest" 손님방 · "joined" 정식 동료
+## 브람: "" 아직 · "guest" 영주 집 앞 (동료지만 침대 없음) · "joined" 숙소에 입주
 var bram: String = ""
-## 서장 끝 → 다음 밤 지도를 처음 열 때 마커 공개 연출 (C-139 2장)
+## 송곳니 처치 → 다음 밤 지도를 처음 열 때 마커 공개 연출 (C-143 5장)
 var reveal_pending: bool = false
 ## 서장 끝 장면을 보여 줬나 (영지 화면)
 var end_shown: bool = false
@@ -71,6 +71,12 @@ static func chapter_title(n: int) -> String:
 ## 서장 중인가 (끝났거나 건너뛰면 false)
 func active() -> bool:
 	return not skipped and done.size() < steps().size()
+
+
+## 서쪽만 보는 때 (C-143 5장): 서장 중이고 아직 송곳니를 안 잡음. 영지 분노 · 남작군 ⚑ 멈춤 · 서쪽 안개 장벽
+func west_phase() -> bool:
+	var run: RunState = _r()
+	return active() and run != null and not run.field_flags.has("slain:" + FANG_SITE)
 
 
 ## 서장을 건너뜀 (옛 저장 · 중간부터 시작하는 테스트)
@@ -146,21 +152,24 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 		if s.is_empty() or not _met(String(s.id), ctx):
 			break
 		done.append(String(s.id))
-		_on_done(String(s.id))
+		_on_done(String(s.id), ctx)
 		finished.append(s)
 	return finished
 
 
-## 손님방의 브람: 사냥꾼 숙소 빈 침대가 생기면 바로 정식 동료 (확인 창 없음). 들어갔으면 문장
+## 영주 집 앞의 브람 (C-143): 사냥꾼 숙소 침대 수가 동료 수 이상이 되면 입주 (확인 창 없음). 들어갔으면 문장
 func settle_bram() -> String:
 	var run: RunState = _r()
-	if bram != "guest" or run == null or not run.hunter_room():
+	if bram != "guest" or run == null:
 		return ""
-	run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
+	if bram_id() == "":  # 옛 저장 (C-139 손님방): 동료 목록에 아직 없음
+		run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
+		run.sync_companions_to_territory()
+	if run.hunter_beds() < run.hunter_list.size():
+		return ""
 	bram = "joined"
-	messages.append("브람이 사냥꾼 숙소 침대에 짐을 풀었습니다. 이제 정식 동료입니다. 「약속은 지키는구려.」")
-	run.sync_companions_to_territory()
-	return "브람이 사냥꾼 숙소 침대에 짐을 풀었습니다. 이제 정식 동료입니다."
+	messages.append("사냥꾼 숙소 완공: 브람이 들어갑니다. 「잘 곳만 주면 활은 영주님 거요. …약속이니까.」")
+	return "사냥꾼 숙소 완공: 브람이 들어갑니다."
 
 
 ## 정식 동료가 된 브람의 사냥꾼 id ("" = 아직)
@@ -227,6 +236,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("clue:west_tutorial:2", ctx)
 		"p_rescue":
 			return _has_flag("clue:west_tutorial:3", ctx)
+		"p_rest":  # 숨 고르기를 했거나, 안 하고 송곳니 굴로 감 (C-143)
+			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
 		"p_return1":
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고 완공 + 창고 창 [버리기] 탭을 한 번 봄 (C-140)
@@ -242,10 +253,6 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_farm":
 			var farm: Dictionary = _built("farm")
 			return not farm.is_empty() and (not t.book.sent_to(int(farm.uid)).is_empty() or t.has_owner(farm))
-		"p_party":
-			return night != null and bram_id() != "" and night.party_ids.has(bram_id())
-		"p_ambush":
-			return _has_flag("opening:p_ambush", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
 		"p_fang":
 			return _has_flag("slain:" + FANG_SITE, ctx)
 		"p_spoils":
@@ -261,8 +268,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 	return false
 
 
-## 단계 완료: 보상 (자원은 바로, xp_bram = 브람 경험치) · 브람 손님방 · 서장 끝 표시
-func _on_done(id: String) -> void:
+## 단계 완료: 보상 (자원은 바로, xp_bram = 브람 경험치) · 브람 동행 · 지도 공개 표시
+func _on_done(id: String, ctx: Dictionary = {}) -> void:
 	var run: RunState = _r()
 	var s: Dictionary = step_of(id)
 	var reward: Dictionary = s.get("reward", {})
@@ -272,11 +279,16 @@ func _on_done(id: String) -> void:
 				run._hunter_exp(bram_id(), int(reward[key]), [] as Array[String])
 		elif run.territory != null:
 			run.territory.gain(key, int(reward[key]))
-	if id == "p_rescue" and bram == "":
+	if id == "p_rescue" and bram == "":  # C-143: 바로 동료 (침대 없음 = 영주 집 앞) · 이 밤부터 동행
+		var hid: String = run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
 		bram = "guest"
-		messages.append("브람이 손님방에 들었습니다. 사냥꾼 숙소가 생기면 정식 동료가 됩니다. (손님방: 하루 식량 1)")
-		settle_bram()
-	if not active():
+		run.sync_companions_to_territory()
+		var night: NightMapLogic = ctx.get("night")
+		if night != null and not night.party_ids.has(hid):
+			night.party_ids.append(hid)
+			night.bram_id = hid
+		messages.append("브람이 동행합니다. 서장 동안은 파티 칸 · 숙소와 상관없이 함께 갑니다.")
+	if id == "p_fang":
 		reveal_pending = true
 
 
@@ -289,7 +301,7 @@ func take_chapter(night: bool) -> int:
 	return chapter_shown
 
 
-## 손님방 브람의 하루 식량 (C-123 손님방 규칙). 새벽마다
+## 영주 집 앞 브람의 하루 식량 (C-123 손님방 규칙 그대로). 새벽마다
 func guest_meal() -> void:
 	var run: RunState = _r()
 	if bram == "guest" and run != null and run.territory != null:
@@ -308,7 +320,8 @@ func load_dict(d: Dictionary) -> void:
 		return
 	done.clear()
 	for id in d.get("done", []):
-		done.append(String(id))
+		if not step_of(String(id)).is_empty():  # 없어진 단계 (C-143 p_party · p_ambush)는 버림
+			done.append(String(id))
 	notes = (d.get("notes", {}) as Dictionary).duplicate()
 	chapter_shown = int(d.get("chapter_shown", 0))
 	bram = String(d.get("bram", ""))

@@ -9,13 +9,12 @@ extends Control
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
-## 튜토리얼 전투 6개 (C-051 9장): 시작 안내. 문장은 가안 (writer가 나중에)
+## 서장 전투 4개 (C-143, battle.md 12장): 시작 안내. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
 	"tutorial_1": "모두가 자기 박자마다 저절로 싸웁니다. 지켜보다가, 아래 「흡혈 베기」 카드가 빛나면 눌러 보세요 [1].",
 	"tutorial_2": "늑대 우두머리 — 정예입니다. 적을 오른쪽 클릭하면 집중 공격, [자동](A)을 켜면 영주 카드도 알아서. 머리 위 붉은 예고 바는 큰 기술이 온다는 뜻입니다.",
 	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 자동). 머리 위 붉은 예고 바가 영주를 노리면 「피의 갑옷」을!",
-	"tutorial_4": "기습당했습니다 — 적이 먼저 움직입니다. HP를 쓰는 카드는 최대 HP의 %를 씁니다. HP 50% 아래면 갈증 — 공격력이 오릅니다.",
-	"tutorial_5": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 예고 바가 뜬 적을 「매혹의 눈」으로 홀리면 꼭두각시가 되어 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
+	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. HP를 쓰는 카드는 최대 HP의 %를 씁니다. HP 50% 아래면 갈증 — 공격력이 오릅니다. 예고 바가 뜬 적을 「매혹의 눈」으로 홀리면 꼭두각시가 되어 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
 }
 ## 튜토리얼 중 그 순간에 한 번씩 띄우는 안내: 조건 id → 문장
 const LESSON_MOMENTS: Dictionary = {
@@ -146,6 +145,8 @@ func _ready() -> void:
 		GameState.first("first_elite", "AutoButton")
 	if encounter.witnesses > 0:  # 처음 목격자 (C-139)
 		GameState.first("first_witness")
+	if encounter.enemy_first:  # 처음 기습당함 (C-143)
+		GameState.first("first_ambush")
 
 
 # ── 연출 (C-124) ────────────────────────────────────
@@ -377,10 +378,9 @@ func _lesson_moments() -> void:
 		"tutorial_3":  # 서장 전투 3 (C-139): 브람과 함께 · 피의 갑옷
 			if _logic.lord_targeted():
 				_moment("lord_targeted")
-		"tutorial_4":  # 전투 4: 기습 · 갈증
+		"tutorial_4":  # 서장 전투 4 잿빛 송곳니 (C-143): 갈증 + 첫 예고에 한 번 자동 일시정지 + 꼭두각시 안내 (C-128)
 			if _logic.thirst_bonus(lord) > 0.0:
 				_moment("thirst")
-		"tutorial_5":  # 전투 5 잿빛 송곳니: 첫 예고에 한 번 자동 일시정지 + 꼭두각시 안내 (C-128)
 			var charm: SkillData = null
 			for card in cards:
 				if card.has_effect(BattleTypes.Effect.CHARM):

@@ -505,6 +505,8 @@ func _person_tip(who: String) -> String:
 			return "" if p.is_empty() else "%s\n%s" % [p.name, _t.hunger_tip(p)]
 		"k":
 			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
+		"bram":  # 영주 집 앞의 브람 (C-143)
+			return "브람 (사냥꾼 ★%d)\n잘 곳이 없어 영주 집 앞에 있음 — 사냥꾼 숙소를 지으면 들어갑니다" % OpeningQuest.BRAM_STAR
 	return "구울"
 
 
@@ -2093,10 +2095,10 @@ func _refresh_todos() -> void:
 				if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 					_opening_replay())
 		_todo_box.add_child(mq)
-	if _run != null and _run.opening.bram == "guest":  # 서장 13 (C-139): 손님방의 브람
+	if _run != null and _run.opening.bram == "guest" and String(_run.opening.current(false).get("id", "")) != "p_lodge":  # 영주 집 앞의 브람 (C-143, 서장 「잘 곳부터」 줄과 겹치면 서장 줄만)
 		var guest := Label.new()
 		guest.name = "BramGuestTodo"
-		guest.text = "브람 — 손님방 (사냥꾼 숙소가 있어야 동료가 됨)"
+		guest.text = "브람 — 영주 집 앞 (사냥꾼 숙소가 있어야 침대에 듦)"
 		guest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guest.add_theme_font_size_override("font_size", 12)
 		_todo_box.add_child(guest)
@@ -3105,6 +3107,9 @@ func _view_button(text: String, view: String) -> void:
 
 ## 지도의 동그라미를 눌렀을 때 ("p:<id>" 영지민 · "g:<id>" 구울)
 func _select_person(key: String) -> void:
+	if key.begins_with("bram:"):  # 영주 집 앞의 브람 (C-143): 동료 상태창
+		_lord_menu.show_status(key.get_slice(":", 1))
+		return
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
@@ -5038,6 +5043,8 @@ class GridView extends Control:
 
 class PeopleLayer extends Control:
 	const RACE_COLORS: Dictionary = {"human": Color(0.95, 0.85, 0.65), "dwarf": Color(0.85, 0.55, 0.3), "werewolf": Color(0.55, 0.7, 0.95)}
+	## 영주 집 앞 브람의 몸 색 (사냥꾼 초록, C-143)
+	const BRAM_COLOR: Color = Color(0.4, 0.68, 0.38)
 	## 짐·더미 색
 	const RES_COLORS: Dictionary = {"wood": Color(0.6, 0.4, 0.2), "stone": Color(0.62, 0.62, 0.66), "steel": Color(0.45, 0.55, 0.7), "ore": Color(0.5, 0.42, 0.4),
 		"food": Color(0.85, 0.75, 0.3), "herb": Color(0.4, 0.75, 0.35), "mushroom": Color(0.7, 0.45, 0.6), "hide": Color(0.7, 0.55, 0.4)}
@@ -5202,6 +5209,7 @@ class PeopleLayer extends Control:
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "👁", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.9, 0.5))
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 		_draw_resting_companions(t, grid, cs)
+		_draw_bram_guest(grid, cs, gate)
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
 		_draw_festival_lanterns(t, grid, cs)
@@ -5457,6 +5465,30 @@ class PeopleLayer extends Control:
 			_person(tex, grid.cell_to_screen(e.at), cs, Color(1.0, 0.85, 0.85), e.at)
 			_hunger_mark(grid.cell_to_screen(e.at), cs, t.kin_thirst_stage(String(e.id)), true, String(e.id).hash())
 			_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
+
+
+	## 영주 집 앞의 브람 (C-143): 사냥꾼 숙소에 들 때까지 성문 옆에 서 있음, 머리 위 「잘 곳이 없소」. 누르면 브람 상태창
+	func _draw_bram_guest(grid: GridView, cs: float, gate: Vector2) -> void:
+		var run: RunState = scene._run
+		if run == null or run.opening.bram != "guest" or run.opening.bram_id() == "":
+			return
+		var pos: Vector2 = grid.cell_to_screen(gate + Vector2(-1.2, 0.6))
+		draw_circle(pos - Vector2(0, cs * 0.45), cs * 0.32, BRAM_COLOR)
+		draw_circle(pos - Vector2(0, cs * 0.95), cs * 0.2, BRAM_COLOR.lightened(0.25))
+		draw_arc(pos + Vector2(cs * 0.32, -cs * 0.55), cs * 0.38, -PI * 0.45, PI * 0.45, 10, Color(0.6, 0.4, 0.2), 2.0)  # 활
+		var font: Font = ThemeDB.fallback_font
+		var text: String = "잘 곳이 없소"
+		var ts: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		var tip: Vector2 = pos - Vector2(0, cs * 1.3)
+		var box := Rect2(tip + Vector2(-ts.x / 2.0 - 7, -ts.y - 10), Vector2(ts.x + 14, ts.y + 6))
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(1.0, 0.98, 0.92, 0.95)
+		style.border_color = Color(0.2, 0.15, 0.1)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(6)
+		draw_style_box(style, box)
+		draw_string(font, Vector2(box.position.x + 7, box.end.y - 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.15, 0.1, 0.08))
+		_spots["bram:" + run.opening.bram_id()] = pos - Vector2(0, cs * 0.75)
 
 
 	## 쉬는 동료 (C-052): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤

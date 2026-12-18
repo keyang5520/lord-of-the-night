@@ -467,7 +467,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 			continue
 		hp[unit.data.id] = unit.hp
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
-			if not hunter(unit.data.id).is_empty():  # 사냥꾼 부상 (C-099): 며칠 못 나감
+			if not hunter(unit.data.id).is_empty() and not (opening.active() and unit.data.id == opening.bram_id()):  # 사냥꾼 부상 (C-099): 며칠 못 나감. 서장의 브람은 다음 밤에도 동행 (C-143)
 				injury_days[unit.data.id] = injury_length(unit.data.id)
 			injured.append(unit.data.id)
 	if not is_field():
@@ -1038,10 +1038,16 @@ func _hunter_exp(id: String, amount: int, report: Array[String]) -> void:
 func hunter_party_ids() -> Array[String]:
 	var ids: Array[String] = []
 	var slots: int = hunter_slots()
+	var bram: String = opening.bram_id() if opening != null and opening.active() else ""
+	if bram != "":  # 서장 동안 브람은 늘 동행 (C-143): 파티 칸 · 숙소 · 부상과 상관없이
+		ids.append(bram)
+		slots = maxi(slots, 1)
 	for h: Dictionary in hunter_list:
 		if ids.size() >= slots:
 			break
 		var id: String = String(h.id)
+		if id == bram:
+			continue
 		if bool(h.get("out", true)) and not injured.has(id) and not too_tired(id):
 			ids.append(id)
 	return ids
@@ -2511,6 +2517,13 @@ func heal_party_pct(pct: int) -> void:
 		hp[data.id] = mini(carried_hp(data) + ceili(data.max_hp * pct / 100.0), data.max_hp)
 
 
+## 파티 HP를 최대의 pct%까지 채움 (이미 넘으면 그대로). 서장 숨 고르기 (C-143)
+func heal_party_floor_pct(pct: int) -> void:
+	for unit in tonight_party():
+		var data: UnitData = unit.at_level(levels.get(unit.id, 1))
+		hp[data.id] = maxi(carried_hp(data), mini(ceili(data.max_hp * pct / 100.0), data.max_hp))
+
+
 ## 드워프 공물 (C-053 ⑥, 영주 집 창): 금화 50 또는 철 20 → 분노 −15, 하루 1번. 못 하는 이유 ("" = 됨)
 var tribute_day: int = -1
 
@@ -2742,7 +2755,7 @@ func _baron_reset() -> void:
 ## 새벽마다 (C-134): 나타남 (8일 06:00, 감찰 S · A면 10일 · C면 7칸) → 넓힌 일이 없으면 성 쪽으로 1칸 (감시면 2칸, 영지민 처음 50 넘으면 +1)
 ## → 열린 포탈 거점 칸이면 그날 밤 포위 · 성 (0칸)이면 그날 밤 반격 방어전. 동 문지기를 잡으면 그 자리에서 멈춤 (결전만 남음)
 func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bool = false, finale_lost: bool = false) -> void:
-	if not is_field() or territory == null or act_over != "" or opening.active():  # 서장 동안 ⚑ 멈춤 (C-139)
+	if not is_field() or territory == null or act_over != "" or opening.west_phase():  # 송곳니를 잡을 때까지 ⚑ 멈춤 (C-143)
 		return
 	var r: FieldRules = load("res://data/field/rules.tres")
 	if finale_lost:  # 결전 패배 (C-119 반격 예고는 _dwarf_dawn): ⚑를 성 앞 2칸에 → 새벽마다 넓히기와 상관없이 1칸
@@ -2913,7 +2926,7 @@ func make_night_map() -> NightMapLogic:
 	night.rage = realm_rage.duplicate()
 	night.rage_floor = rage_floor()  # C-135
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
-	night.west_only = opening.active()  # 서장 (C-139): 서쪽 줄기 · 가지만, 분노 · ⚑ 멈춤
+	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서쪽 줄기 · 가지만, 분노 · ⚑ 멈춤
 	night.bram_id = opening.bram_id()
 	night.side_state = quests.night_state() if is_field() and territory != null else {}  # 서브 퀘스트 (C-141)
 	night.baron = baron_flag.duplicate()
@@ -3063,7 +3076,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
 	picks_left = _picks_for_night(gatekeeper_tonight != "")
-	if opening.active():  # 서장 (C-139): 1 · 2밤은 자원 정산만, 송곳니 밤은 첫 전리품 (칙령 3장)
+	if opening.active():  # 서장 (C-139 · C-143): 송곳니를 잡은 밤은 첫 전리품 (칙령 3장), 아니면 자원 정산만
 		var fang: bool = night.flags.has("slain:" + OpeningQuest.FANG_SITE) and not opening.done.has("p_spoils")
 		picks_left = 1 if fang else 0
 		opening_spoils = fang
@@ -3115,7 +3128,7 @@ func rest_night() -> void:
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # 6일 밤을 쉼 = 상자를 못 치움 (C-137)
 		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류
-	opening.guest_meal()  # 손님방 브람 (C-139)
+	opening.guest_meal()  # 영주 집 앞 브람 (C-143)
 	if is_field() and territory != null:
 		quests.update(notes, true)  # 퀘스트 (C-141)
 	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work(), "notes": notes}

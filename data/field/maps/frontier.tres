@@ -7687,15 +7687,5 @@ tutorial = {
 "story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.",
 "tclue": 3,
 "title": "몰린 사냥꾼"
-}],
-2: [{
-"battles": ["wolf|wolf"],
-"enemy_first": [true],
-"kind": "beast",
-"lessons": [4],
-"level": 2,
-"ostep": "p_ambush",
-"site": "w_t4",
-"title": "되돌아온 무리"
 }]
 }

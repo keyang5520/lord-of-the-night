@@ -93,9 +93,9 @@ const FINALE: Dictionary = {
 		"battles": ["dwarf_shield|turret|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_gunner|turret", "dwarf_shield|bron|dwarf_gunner"]},
 }
 
-## 서장 튜토리얼 밤 1 · 2 (C-139): 1밤 서 1~4칸 (흔적 셋 · 브람 구출), 2밤 서 4칸 기습 → 서 5칸 잿빛 송곳니 (STRONG).
+## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 브람 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
 ## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 사냥꾼 (브람)
-## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼). 균형 (밤마다 60~75%)은 tests/balance_night_map.gd
+## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼). 균형 (1밤 하나로 60~75%)은 tests/balance_night_map.gd
 const TUTORIAL: Dictionary = {
 	1: [
 		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 1, "lessons": [1], "ostep": "p_wolves"},
@@ -104,9 +104,6 @@ const TUTORIAL: Dictionary = {
 		{"site": "w_t3", "kind": "clue", "tclue": 2},
 		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram",
 			"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.", "fight_label": "뛰어든다"},
-	],
-	2: [
-		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [4], "enemy_first": [true], "title": "되돌아온 무리", "ostep": "p_ambush"},
 	],
 }
 

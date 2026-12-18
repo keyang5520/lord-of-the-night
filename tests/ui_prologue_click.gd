@@ -1,6 +1,6 @@
 extends SceneTree
-## 서장 메인 퀘스트 화면 테스트 (C-139, 기본 창 1152×648): 영지 ★ 줄 「서장 n/25」 · 단계 완료 기록 · 장 제목 큰 글 (시계 멈춤) ·
-## ★ 줄을 누르면 세바스 한 줄 + 고리 · 밤 지도 서쪽만 (안개 장벽) · 몰린 사냥꾼 전투에 브람 손님 아군 · 서장 끝 장면.
+## 서장 메인 퀘스트 화면 테스트 (C-139, 기본 창 1152×648): 영지 ★ 줄 「서장 n/24」 · 단계 완료 기록 · 장 제목 큰 글 (시계 멈춤) ·
+## ★ 줄을 누르면 세바스 한 줄 + 고리 · 밤 지도 서쪽만 (안개 장벽) · 몰린 사냥꾼 전투에 브람 손님 아군 → 이기면 동행 · 숨 고르기 · 영주 집 앞 브람 (C-143) · 서장 끝 장면.
 ## 1장 (꼭 따라가기)은 ui_guide_click에서 봄 → 여기선 끝낸 것으로 두고 2장부터.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_prologue_click.gd
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
@@ -71,7 +71,7 @@ func _run() -> void:
 	await _frames(3)
 	print("[서장 1장 → ★ 줄]")
 	var mq: Label = scene.find_child("MainQuest", true, false) as Label
-	_check(op.active() and mq != null and mq.text.contains("서장 1/25") and mq.tooltip_text != "", "영지 ★ 줄: 「서장 1/25 · …」 · 툴팁 = 끝 조건 (%s)" % (mq.text if mq != null else "없음"))
+	_check(op.active() and mq != null and mq.text.contains("서장 1/24") and mq.tooltip_text != "", "영지 ★ 줄: 「서장 1/24 · …」 · 툴팁 = 끝 조건 (%s)" % (mq.text if mq != null else "없음"))
 	# 1장은 ui_guide_click이 봄: 꼭 따라가기를 끝낸 것으로
 	await _close_sebas(gs)
 	for id: String in DAY_ONE:
@@ -84,7 +84,7 @@ func _run() -> void:
 	scene._refresh()
 	await _frames(3)
 	mq = scene.find_child("MainQuest", true, false) as Label
-	_check(mq.text.contains("서장 8/25") and mq.text.contains("18:00"), "1장 끝 → 낮엔 「해 질 녘을 기다림 (18:00)」 (%s)" % mq.text)
+	_check(mq.text.contains("서장 8/24") and mq.text.contains("18:00"), "1장 끝 → 낮엔 「해 질 녘을 기다림 (18:00)」 (%s)" % mq.text)
 	print("[해 질 녘 → 장 제목 · 세바스 한 줄]")
 	t.minute = 18 * 60 + 1
 	t.dusk_day = t.day
@@ -116,7 +116,7 @@ func _run() -> void:
 	await _close_sebas(gs)
 	await _close_sebas(gs)
 	_check(night != null and night.west_only and night.move_block_reason("e_t1") == NightMapLogic.WEST_ONLY_LINE, "서장 밤: 서쪽만 (동 들머리는 세바스 한 줄로 막힘)")
-	_check(op.is_done("p_depart") and String(night_scene.quest_lines()).contains("서장 9/25"), "출발 → 「서장 9/25」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
+	_check(op.is_done("p_depart") and String(night_scene.quest_lines()).contains("서장 9/24"), "출발 → 「서장 9/24」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
 	# 흔적 둘까지 찾은 것으로 → 몰린 사냥꾼 전투에 브람이 손님 아군
 	night.flags["opening:p_wolves"] = true
 	night.flags["clue:west_tutorial:1"] = true
@@ -134,12 +134,19 @@ func _run() -> void:
 	_check(enc.party.size() == before + 1 and String(enc.party[-1].id) == RunState.GUEST_ID, "전투에 브람 (손님 아군)이 들어감")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	op.tick({"night": night})
-	_check(op.bram == "guest" and op.is_done("p_rescue"), "이기면 흔적 ③ → 브람 손님방")
-	print("[서장 끝]")
+	var bram: String = op.bram_id()
+	_check(op.bram == "guest" and op.is_done("p_rescue") and bram != "" and night.party_ids.has(bram) and gs.run.hunter_list.size() == 1, "이기면 흔적 ③ → 브람이 동료로 이 밤부터 동행 (침대 없음)")
+	var breath: Array = night.pin_options().filter(func(o: Dictionary) -> bool: return String(o.id) == "breath")
+	_check(not breath.is_empty() and String(night_scene.quest_lines()).contains("서장 13/24"), "구출 자리: [숨 고르기] · 「서장 13/24」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
+	night.act("breath")
+	op.tick({"night": night})
+	_check(op.is_done("p_rest") and night.party_floor_pct == NightMapLogic.BREATH_PCT, "숨 고르기 → 13단계 완료 (HP 50%까지)")
+	print("[2일 아침: 영주 집 앞의 브람]")
 	gs.night_map = null
-	for s: Dictionary in OpeningQuest.steps():
-		if not op.done.has(String(s.id)):
-			op.done.append(String(s.id))
+	for id: String in ["p_fang", "p_return1", "p_spoils"]:
+		op.done.append(id)
+	gs.run.field_flags["slain:" + NightMapLogic.FANG_SITE] = true
+	op.chapter_shown = 3
 	op.reveal_pending = true
 	change_scene_to_file(gs.TERRITORY_SCENE)  # 새벽 영지 (밤 끝 흐름은 ui_field_click이 봄)
 	await _frames(10)
@@ -149,13 +156,29 @@ func _run() -> void:
 		day._talk.queue_free()
 	if day._report_box.visible:
 		day._report_box.visible = false
+	await _frames(4)
+	_check(day._people._spots.has("bram:" + bram), "브람이 영주 집 앞에 서 있음 (지도 위 사람)")
+	_check(day.find_child("BramGuestTodo", true, false) != null, "할 일 상자: 「브람 — 영주 집 앞」")
+	await _close_sebas(gs)
+	day._select_person("bram:" + bram)
+	await _frames(3)
+	var home: Label = day.find_child("StatusBramHome", true, false) as Label
+	_check(day._lord_menu.status.visible and day._lord_menu.status.unit_id == bram and home != null and home.text.contains("사냥꾼 숙소"), "누르면 브람 상태창 + 「사냥꾼 숙소를 지으면 들어갑니다」")
+	day._lord_menu.close()
+	print("[서장 끝]")
+	for s: Dictionary in OpeningQuest.steps():
+		if not op.done.has(String(s.id)):
+			op.done.append(String(s.id))
+	day._refresh()
+	await _close_sebas(gs)
+	day._opening_wait = 0.0
 	for i in 8:  # 영지에 들어오며 뜬 처음 안내는 닫음 (서장 끝 장면은 그 뒤에)
 		await _frames(4)
 		if op.end_shown:
 			break
 		await _close_sebas(gs)
 	var end_banner: ChapterBanner = _banner(day)
-	_check(op.end_shown and end_banner != null and (end_banner.find_child("ChapterTitle", true, false) as Label).text.contains("서장 끝"), "25단계 끝 → 큰 글 「서장 끝 — 잿빛 송곳니」")
+	_check(op.end_shown and end_banner != null and (end_banner.find_child("ChapterTitle", true, false) as Label).text.contains("서장 끝"), "24단계 끝 → 큰 글 「서장 끝 — 잿빛 송곳니」")
 	_check(gs.first_guide.busy() and String(" ".join(gs.first_guide._dialog._lines)).contains("공식적으로 이 동네의 괴물"), "세바스 「이제 아가씨는 공식적으로 이 동네의 괴물이십니다」")
 	gs.first_guide.clear()
 	for path in ["user://save.json", "user://suspend.json", "user://dawn.json"]:

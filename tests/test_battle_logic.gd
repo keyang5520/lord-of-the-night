@@ -1884,7 +1884,7 @@ func _test_witness() -> void:
 		north_sum += night.witness_count("n_t3", {"kind": "patrol"})
 	_check(east_sum > 45 and west_sum < 15 and north_sum < 20, "목격자: 동 많음 (%d) · 서 (%d) · 북 (%d) 거의 없음 (60전투)" % [east_sum, west_sum, north_sum])
 	_check(night.witness_count("e_t17", {"kind": "boss"}) == 0 and night.witness_count("e_t23", {"kind": "core"}) == 0, "강한 몹 · 결전엔 목격자 없음")
-	var tut := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 2)
+	var tut := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 1)  # C-143: 서장 밤은 1밤만
 	_check(tut.witness_count("e_t1", {"kind": "bandit"}) == 0, "튜토리얼 밤엔 목격자 없음")
 	var won := _logic([_unit(P, 1, _data("영주", 500, 20, 0, {"is_lord": true})), _unit(E, 0, _enemy("bandit"))])
 	won.units[1].hp = 0

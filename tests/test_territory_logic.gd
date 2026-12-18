@@ -4997,19 +4997,20 @@ func _test_storage_drop() -> void:
 	lg.discard("stone", 99)
 	_check(lg.stock("stone") == 0 and lg.seen.has("stone"), "많이 버려도 0에서 멈춤 · 얻은 적 있는 자원은 칸이 남음 (흐린 칸)")
 
-## C-139: 서장 표 25단계 · 지금 단계 줄 · 밤 단계 · 브람 손님방 → 숙소 · 보상 · 저장 · 건너뛰기
+## C-139 · C-143: 서장 표 24단계 · 지금 단계 줄 · 밤 단계 · 구출 → 브람 동행 (영주 집 앞) · 숨 고르기 · 송곳니 → 서쪽만 끝 · 숙소 입주 · 보상 · 저장 · 건너뛰기
 func _test_opening_quest() -> void:
 	var table: OpeningTable = load(OpeningQuest.TABLE_PATH)
-	_check(table != null and table.steps.size() == 25 and String(table.steps[0].id) == "p_road" and String(table.steps[24].id) == "p_edict", "서장 표 25단계 (p_road → p_edict)")
-	_check(table.steps.filter(func(s: Dictionary) -> bool: return bool(s.night)).size() == 9, "밤 단계 9개 (2장 6 · 4장 3)")
+	_check(table != null and table.steps.size() == 24 and String(table.steps[0].id) == "p_road" and String(table.steps[23].id) == "p_edict", "서장 표 24단계 (p_road → p_edict)")
+	_check(table.steps.filter(func(s: Dictionary) -> bool: return bool(s.night)).size() == 8 and table.chapters.size() == 3, "밤 단계 8개 (2장만) · 장 3개")
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var op: OpeningQuest = run.opening
-	_check(op.active() and String(op.current(false).id) == "p_road" and op.line(false).begins_with("서장 1/25 · ") and op.line(false).contains("도로 0/3"), "새 게임: 서장 1/25 · 도로 0/3 (%s)" % op.line(false))
+	_check(op.active() and String(op.current(false).id) == "p_road" and op.line(false).begins_with("서장 1/24 · ") and op.line(false).contains("도로 0/3"), "새 게임: 서장 1/24 · 도로 0/3 (%s)" % op.line(false))
 	for id: String in ["p_road", "p_carpenter", "p_hut", "p_lumber", "p_interview", "p_worker", "p_canteen"]:
 		op.done.append(id)
 	_check(op.line(false).contains("18:00") and op.tick().is_empty(), "낮엔 밤 단계를 기다림 (해 질 녘)")
 	var night: NightMapLogic = run.make_night_map()
+	_check(night.west_only and op.west_phase() and night.party_ids == ["lord"], "1밤: 서쪽만 · 영주 혼자")
 	night.flags["opening:p_wolves"] = true
 	night.flags["clue:west_tutorial:1"] = true
 	var got: Array[Dictionary] = op.tick({"night": night})
@@ -5017,32 +5018,55 @@ func _test_opening_quest() -> void:
 	night.flags["clue:west_tutorial:2"] = true
 	night.flags["clue:west_tutorial:3"] = true
 	op.tick({"night": night})
-	_check(op.bram == "guest" and run.hunter_list.is_empty() and op.take_messages().any(func(l: String) -> bool: return l.contains("손님방")), "구출 → 브람은 손님방 (숙소가 없으면 아직 동료 아님)")
+	var bram: String = op.bram_id()
+	_check(op.bram == "guest" and bram != "" and run.hunter_slots() == 0 and run.hunter_beds() == 0 and run.hunter_party_ids() == [bram] and night.party_ids.has(bram) and night.bram_id == bram,
+		"구출 → 브람은 바로 동료 (침대 없음 = 영주 집 앞) · 길드가 없어도 이 밤부터 동행")
+	_check(op.take_messages().any(func(l: String) -> bool: return l.contains("동행")) and String(op.current(true).id) == "p_rest", "다음: 숨 고르기")
+	run.hp["lord"] = 10
+	run.heal_party_floor_pct(50)
+	var lord_max: int = Units.of("lord").at_level(run.levels.get("lord", 1)).max_hp
+	_check(int(run.hp["lord"]) == ceili(lord_max * 0.5), "숨 고르기: HP를 최대의 50%까지 (%d/%d)" % [int(run.hp["lord"]), lord_max])
+	run.heal_party_floor_pct(30)
+	_check(int(run.hp["lord"]) == ceili(lord_max * 0.5), "이미 넘으면 그대로")
+	night.site = NightMapLogic.FANG_SITE
+	op.tick({"night": night})
+	_check(op.is_done("p_rest") and not op.is_done("p_fang"), "숨 고르기를 안 하고 송곳니 굴로 가면 「숨 고르기」는 그냥 완료")
+	night.flags["slain:" + NightMapLogic.FANG_SITE] = true
+	op.tick({"night": night})
+	_check(op.is_done("p_fang") and op.reveal_pending, "송곳니 처치 → 지도 공개 표시")
 	var food: int = run.territory.food
 	op.guest_meal()
-	_check(run.territory.food == food - 1, "손님방 브람: 하루 식량 1")
+	_check(run.territory.food == food - 1, "영주 집 앞 브람: 하루 식량 1")
 	op.tick({"returned": true})
-	_check(op.is_done("p_return1") and String(op.current(false).id) == "p_storage", "돌아오면 3장 「쌓아 둘 곳」 (창고)")
+	run.field_flags["slain:" + NightMapLogic.FANG_SITE] = true
+	_check(op.is_done("p_return1") and String(op.current(false).id) == "p_spoils", "돌아오면 3장 「첫 전리품」")
+	_check(not op.west_phase() and op.active() and not run.make_night_map().west_only and run.hunter_party_ids() == [bram], "송곳니 뒤: 서쪽만 끝 (2일 밤 네 방향) · 서장 동안 브람은 계속 동행")
+	op.note("spoils")
+	op.tick()
+	_check(String(op.current(false).id) == "p_storage", "전리품 → 「쌓아 둘 곳」 (창고)")
 	_hut(run.territory, "storehouse", Vector2i(6, 0))
 	op.tick()
 	_check(not op.is_done("p_storage"), "창고만 지어선 아직 (창고 창 [버리기] 탭을 봐야)")
 	op.note("storage_drop")
 	op.tick()
-	_check(op.is_done("p_storage") and String(op.current(false).id) == "p_lodge", "창고 창 [버리기] 탭을 보면 → 「잘 곳부터」")
+	_check(op.is_done("p_storage") and String(op.current(false).id) == "p_farm", "창고 창 [버리기] 탭을 보면 → 「곡식은 자라야 한다」")
+	op.done.append("p_farm")
+	_check(String(op.current(false).id) == "p_lodge", "→ 「잘 곳부터」")
 	var wood: int = run.territory.available("wood")
 	_hut(run.territory, "hunters_quarters", Vector2i(0, 0))
-	run.sync_companions_to_territory()
 	op.tick()
-	_check(op.bram == "joined" and op.bram_id() != "" and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("name", "")) == "브람" and String(h.job) == "archer" and int(h.star) == 2) and op.is_done("p_lodge"),
-		"숙소가 생기면 브람 ★2 궁수 정식 동료 · 3장 1단계 끝")
+	_check(op.bram == "joined" and op.bram_id() == bram and run.hunter_list.size() == 1 and String(run.hunter_list[0].name) == "브람" and String(run.hunter_list[0].job) == "archer" and int(run.hunter_list[0].star) == 2 and op.is_done("p_lodge"),
+		"숙소가 생기면 브람이 입주 (★2 궁수, 같은 동료) · 「잘 곳부터」 끝")
+	_check(op.take_messages().any(func(l: String) -> bool: return l.contains("사냥꾼 숙소 완공: 브람이 들어갑니다")), "입주 안내 줄")
 	_check(run.territory.available("wood") >= wood, "단계 보상 (자원)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.opening.done == op.done and copy.opening.bram == "joined" and copy.opening.bram_id() == op.bram_id(), "저장 → 불러오기: 서장 진행 · 브람")
-	op.note("stance")
-	op.note("skill")
-	_check(op.number("p_storage") == 14 and op.number("p_fang") == 22 and op.number("p_edict") == 25, "단계 번호 (창고 14 · 송곳니 22 · 칙령 25)")
+	_check(op.number("p_rest") == 13 and op.number("p_fang") == 14 and op.number("p_storage") == 17 and op.number("p_edict") == 24, "단계 번호 (숨 고르기 13 · 송곳니 14 · 창고 17 · 칙령 24)")
 	op.done.assign(table.steps.map(func(s: Dictionary) -> String: return String(s.id)))
-	_check(not op.active() and run.main_quest_stage() == 2, "25단계 끝 → 메인 퀘스트 ② (서장 끝)")
+	_check(not op.active() and run.main_quest_stage() == 2, "24단계 끝 → 메인 퀘스트 ② (서장 끝)")
+	var old := OpeningQuest.new(run)
+	old.load_dict({"done": ["p_road", "p_party", "p_ambush"], "bram": ""})
+	_check(old.done.size() == 1 and old.done[0] == "p_road", "옛 저장 (C-139)의 없어진 단계는 버림")
 	var skip := RunState.new(load("res://data/run/stage1_field.tres"))
 	skip.start()
 	skip.opening.skip()

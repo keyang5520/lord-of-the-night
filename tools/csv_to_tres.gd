@@ -1123,6 +1123,7 @@ func _make_opening(rows: Array[Dictionary]) -> void:
 			_error("서장 %s: when '%s'" % [row.id, row.when])
 		table.steps.append({"id": row.id, "chapter": int(row.chapter), "night": String(row.when) == "night", "title": row.title, "goal": row.goal,
 			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring})
+	table.chapters = PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"])  # C-143: 3장
 	_save(table, "res://data/story/prologue.tres")
 
 

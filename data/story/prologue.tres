@@ -130,10 +130,30 @@ steps = Array[Dictionary]([{
 "id": "p_rescue",
 "night": true,
 "reward": {},
-"reward_text": "브람 (손님방)",
+"reward_text": "브람 (동행)",
 "ring": "",
 "sebas": "인간 하나가 늑대에게 몰렸군요. 구하시면 빚이 생기고, 빚진 인간은 쓸모가 있습니다.",
 "title": "몰린 사냥꾼"
+}, {
+"chapter": 2,
+"goal": "서 4칸에서 숨 고르기 (+10분) — 건너뛰어도 됨",
+"id": "p_rest",
+"night": true,
+"reward": {},
+"reward_text": "영주 · 브람 HP 가득",
+"ring": "",
+"sebas": "굴 앞에서 숨이 차면 곤란하지요.",
+"title": "숨 고르기"
+}, {
+"chapter": 2,
+"goal": "서 5칸 잿빛 송곳니 쓰러뜨리기 (브람과 함께)",
+"id": "p_fang",
+"night": true,
+"reward": {},
+"reward_text": "박쥐 둥지 설계도 · 잿빛 송곳니 이빨 · 은빛 인장",
+"ring": "",
+"sebas": "저것이 이 숲의 주인입니다. 무리를 부르니, 부른 놈부터 치우시지요.",
+"title": "잿빛 송곳니"
 }, {
 "chapter": 2,
 "goal": "성으로 귀환",
@@ -144,6 +164,16 @@ steps = Array[Dictionary]([{
 "ring": "",
 "sebas": "오늘은 여기까지. 해가 뜨면 아가씨는 바비큐가 되십니다.",
 "title": "해 뜨기 전에"
+}, {
+"chapter": 3,
+"goal": "밤의 전리품 1장 고르기 (이번만 칙령 3장)",
+"id": "p_spoils",
+"night": false,
+"reward": {},
+"reward_text": "고른 칙령",
+"ring": "",
+"sebas": "밤마다 하나씩 고르실 수 있습니다. 오늘은 특별히 칙령만 모아 왔습니다.",
+"title": "첫 전리품"
 }, {
 "chapter": 3,
 "goal": "창고 완공 → 창고 창을 열어 「버리기」 탭 보기",
@@ -158,6 +188,18 @@ steps = Array[Dictionary]([{
 "title": "쌓아 둘 곳"
 }, {
 "chapter": 3,
+"goal": "농장 완공 + 칸 1명",
+"id": "p_farm",
+"night": false,
+"reward": {
+"grain": 5
+},
+"reward_text": "곡식 5",
+"ring": "Tab_build",
+"sebas": "곡식 자루 바닥이 보입니다. 이제 땅에서 길러야지요.",
+"title": "곡식은 자라야 한다"
+}, {
+"chapter": 3,
 "goal": "사냥꾼 숙소 완공 → 브람 입주",
 "id": "p_lodge",
 "night": false,
@@ -166,7 +208,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "나무 10",
 "ring": "Tab_build",
-"sebas": "약속은 지키셔야지요. 사냥꾼 숙소를 지으시면 저자가 들어갑니다. 침대 수만큼 사냥꾼을 둘 수 있습니다.",
+"sebas": "약속은 지키셔야지요. 저자가 영주 집 앞에서 밤을 새웠습니다. 사냥꾼 숙소를 지으시면 들어갑니다.",
 "title": "잘 곳부터"
 }, {
 "chapter": 3,
@@ -178,7 +220,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "돌 10",
 "ring": "Tab_build",
-"sebas": "같이 나갈 자리는 사냥 길드가 정합니다. 길드가 없으면 아가씨 혼자입니다.",
+"sebas": "서장이 끝나면 같이 나갈 자리는 사냥 길드가 정합니다. 길드가 없으면 아가씨 혼자입니다.",
 "title": "함께 나갈 자리"
 }, {
 "chapter": 3,
@@ -204,58 +246,6 @@ steps = Array[Dictionary]([{
 "title": "브람의 기술"
 }, {
 "chapter": 3,
-"goal": "농장 완공 + 칸 1명",
-"id": "p_farm",
-"night": false,
-"reward": {
-"grain": 5
-},
-"reward_text": "곡식 5",
-"ring": "Tab_build",
-"sebas": "곡식 자루 바닥이 보입니다. 이제 땅에서 길러야지요.",
-"title": "곡식은 자라야 한다"
-}, {
-"chapter": 4,
-"goal": "브람을 파티에 넣고 출발",
-"id": "p_party",
-"night": true,
-"reward": {},
-"reward_text": "",
-"ring": "",
-"sebas": "혼자 다니시기엔 밤이 깁니다. 브람을 데려가시지요.",
-"title": "밤 채비"
-}, {
-"chapter": 4,
-"goal": "서 4칸 늑대 2 이기기 (기습)",
-"id": "p_ambush",
-"night": true,
-"reward": {},
-"reward_text": "",
-"ring": "",
-"sebas": "먼저 물렸군요. 숲은 공평하지 않습니다. 피가 줄면 아가씨는 더 사나워지십니다.",
-"title": "되돌아온 무리"
-}, {
-"chapter": 4,
-"goal": "서 5칸 잿빛 송곳니 쓰러뜨리기",
-"id": "p_fang",
-"night": true,
-"reward": {},
-"reward_text": "박쥐 둥지 설계도 · 잿빛 송곳니 이빨 · 은빛 인장",
-"ring": "",
-"sebas": "저것이 이 숲의 주인입니다. 무리를 부르니, 부른 놈부터 치우시지요.",
-"title": "잿빛 송곳니"
-}, {
-"chapter": 5,
-"goal": "밤의 전리품 1장 고르기 (이번만 칙령 3장)",
-"id": "p_spoils",
-"night": false,
-"reward": {},
-"reward_text": "고른 칙령",
-"ring": "",
-"sebas": "밤마다 하나씩 고르실 수 있습니다. 오늘은 특별히 칙령만 모아 왔습니다.",
-"title": "첫 전리품"
-}, {
-"chapter": 5,
 "goal": "송곳니 이빨을 영주나 브람의 장신구 칸에 장착",
 "id": "p_equip",
 "night": false,
@@ -265,7 +255,7 @@ steps = Array[Dictionary]([{
 "sebas": "전리품은 걸치라고 있는 겁니다. 아가씨든 브람이든.",
 "title": "장비 장착"
 }, {
-"chapter": 5,
+"chapter": 3,
 "goal": "칙령 1장을 제단 칸에 장착",
 "id": "p_edict",
 "night": false,
@@ -277,4 +267,4 @@ steps = Array[Dictionary]([{
 "sebas": "칙령은 영지의 법입니다. 낮 칙령은 바로, 밤 칙령은 다음 밤부터 듣습니다.",
 "title": "칙령 장착"
 }])
-chapters = PackedStringArray("빈 마을", "첫 사냥", "사냥꾼 브람", "잿빛 송곳니", "전리품")
+chapters = PackedStringArray("빈 마을", "첫 사냥", "돌아온 아침")

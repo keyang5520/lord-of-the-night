@@ -384,6 +384,9 @@ func _after_action() -> void:
 
 
 func _apply_costs() -> void:
+	if _night.party_floor_pct > 0:  # 서장 숨 고르기 (C-143): 최대의 n%까지
+		_run.heal_party_floor_pct(_night.party_floor_pct)
+		_night.party_floor_pct = 0
 	if _night.party_heal_pct > 0:  # 피의 샘 · 야영 · 달빛 제단 (C-053)
 		_run.heal_party_pct(_night.party_heal_pct)
 		_night.party_heal_pct = 0

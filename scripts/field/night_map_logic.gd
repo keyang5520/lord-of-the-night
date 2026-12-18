@@ -31,7 +31,7 @@ const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss"
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "강한 몹",
 	"elite": "강적 무리", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
-	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
+	"breath": "숨 고르기", "spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
 	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "종족 마을", "workshop": "드워프 공방", "siege": "포위된 거점", "baron": "남작군 ⚑", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
 	"rescue": "영입 쪽지 전투", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습",
 	"core": "핵심부 결전", "clue": "흔적", "trap_box": "수상한 상자", "side": "서브 퀘스트", "side_fight": "서브 퀘스트 전투",
@@ -40,7 +40,7 @@ const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야�
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
 	"wanted": "elite", "elite": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "baron": "elite", "rescue": "elite", "rescue_wait": "people", "ambush": "hunt", "dwarf_quest": "elite", "base_quest": "elite", "black_cart": "rest",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
-	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest", "base": "rest",
+	"breath": "rest", "spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest", "base": "rest",
 	"twig_small": "rest", "twig_good": "rest", "twig_great": "rest",
 	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "clue": "mystery", "trap_box": "side", "boss": "boss", "core": "boss", "side": "side", "side_fight": "side"}
 const GROUP_ICONS: Dictionary = {"hunt": "⚔", "elite": "☠", "people": "👤", "rest": "⛺", "mystery": "?", "boss": "♛", "side": "✦"}
@@ -135,6 +135,9 @@ var cart_visited: bool = false
 ## 이 밤 파티 HP 회복 % (피의 샘 · 오스릭 야영, 런이 적용하고 0으로)
 var party_heal_pct: int = 0
 var camp_used: bool = false
+## 이 밤 파티 HP를 최대의 n%까지 채움 (서장 숨 고르기 C-143, 이미 넘으면 그대로 · 런이 적용하고 0으로) · 숨 고르기를 했나
+var party_floor_pct: int = 0
+var breath_used: bool = false
 ## 설계도 · 드워프 영지민 등 밤의 특별 전리품 (RunState가 영지로)
 var specials: Array[Dictionary] = []
 ## 오늘 밤 보복으로 포위된 거점 (RunState가 넣음, C-053 ⑥). 막으면 분노 −30
@@ -1008,7 +1011,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 		_place_bases(events)
 		_place_twig_ends(events)
 		_fill_open_sites(events)  # C-110: 고정 핀 그대로 + 나머지 열린 칸 채움
-		_west_only_pins()
+		_west_only_pins(events)
 		return
 	_place_strong(events)
 	_place_clues(events)
@@ -1032,7 +1035,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_side_pins(events)  # 서브 퀘스트 (C-141): 🌙 조우 · 다음 단계 자리 (빈 칸 채우기 전에)
 	_place_twig_ends(events)
 	_fill_open_sites(events)
-	_west_only_pins()
+	_west_only_pins(events)
 
 
 ## 핀 종류 → 비율 묶음 (C-110 · C-117): 전투 (사냥) · 강적 · 글 이벤트 · 채집 · 보물. 그 밖 (샘 · 행상 · 정찰 …) = 특별
@@ -1739,8 +1742,8 @@ func _place_strong(events: Array[NightEventData]) -> void:
 		pin.battles = [String(st.group)]
 		pin.level = int(st.level)
 		pin.title = String(st.name)
-		if west_only and site_id == FANG_SITE:  # 서장 전투 5 (C-139): 큰 예고 바 · 꼭두각시 · 강한 몹
-			pin.lessons = [5]
+		if west_only and site_id == FANG_SITE:  # 서장 전투 4 (C-143): 큰 예고 바 · 꼭두각시 · HP 카드 · 갈증
+			pin.lessons = [4]
 		pins[site_id] = pin
 	if flags.has("act_won"):
 		return
@@ -1776,7 +1779,7 @@ func strong_state(site_id: String) -> String:
 	return "locked" if strong_lock_reason(site_id) != "" else "open"
 
 
-## 서장 고정 핀 밤인가 (C-139: 지도 tutorial 1 · 2밤)
+## 서장 고정 핀 밤인가 (C-139 · C-143: 지도 tutorial 1밤)
 func in_tutorial() -> bool:
 	return map.tutorial.has(tutorial_step if tutorial_step > 0 else day)
 
@@ -1785,8 +1788,35 @@ func in_tutorial() -> bool:
 const TUTORIAL_CLUES: Array[String] = [
 	"우두머리의 목덜미에 낯선 잿빛 털이 엉겨 있다. 이 숲엔 더 큰 것이 산다.",
 	"진흙에 찍힌 큰 발자국. 손바닥 둘을 합친 것보다 크다. 굴 쪽으로 이어진다.",
-	"브람: 「…고맙소. 개도, 동료도 저놈한테 다 잃었소. 저 너머 굴이 놈의 집이오. 놈은 무리를 불러요. 혼자선 못 이겨요. …나도 그랬으니까.」 「잘 곳만 주면 활은 영주님 거요.」",
+	"브람: 「…고맙소. 개도, 동료도 저놈한테 다 잃었소. 저 너머 굴이 놈의 집이오. 놈은 무리를 불러요. 혼자선 못 이겨요. …나도 그랬으니까.」 「…따라가겠소. 놈의 굴까지.」",
 ]
+
+
+## 서장 숨 고르기 (C-143): 구출 자리 (서 4칸)에서 한 번, +10분 · 영주 · 브람 HP 가득 (기획 50% → 균형 때 100%, C-004)
+const BREATH_SITE: String = "w_t4"
+const BREATH_MINUTES: int = 10
+const BREATH_PCT: int = 100
+
+
+## 숨 고르기를 할 수 있나: 서장 서쪽 밤 · 구출 자리 · 브람 동행 · 송곳니 전 · 이 밤 아직 안 함 · 그 자리 전투가 남아 있지 않음
+func breath_ready() -> bool:
+	if not west_only or breath_used or returned or site != BREATH_SITE or is_waiting_battle():
+		return false
+	if bram_id == "" or not party_ids.has(bram_id) or flags.has("slain:" + FANG_SITE):
+		return false
+	var pin: Dictionary = pin_here()
+	return pin.is_empty() or not is_battle_pin(pin) or int(pin.get("index", 0)) >= (pin.get("battles", []) as Array).size()
+
+
+func _breath_pin(events: Array[NightEventData]) -> Dictionary:
+	var rest: Dictionary = _make_pin("breath", BREATH_SITE, events)
+	rest.battles = []
+	rest.title = "숨 고르기"
+	return rest
+
+
+func _breath_option() -> Dictionary:
+	return _option("breath", "숨 고르기 (+%d분 · 영주 · 브람 HP 가득, 한 번)" % BREATH_MINUTES)
 
 
 func tutorial_clue_count() -> int:
@@ -1908,10 +1938,12 @@ func _tutorial_entries(tut: int) -> Array:
 	return map.tutorial.get(tut, [])
 
 
-## 서장 (C-139): 서쪽 줄기 · 가지 밖의 핀은 지움 (성 칸은 그대로)
-func _west_only_pins() -> void:
+## 서장 (C-139): 서쪽 줄기 · 가지 밖의 핀은 지움 (성 칸은 그대로). 구출 뒤 송곳니 전 밤엔 서 4칸에 숨 고르기 자리 (C-143)
+func _west_only_pins(events: Array[NightEventData]) -> void:
 	if not west_only:
 		return
+	if flags.has("clue:west_tutorial:3") and not flags.has("slain:" + FANG_SITE) and not (pins.get(BREATH_SITE, {}) as Dictionary).has("guest"):
+		pins[BREATH_SITE] = _breath_pin(events)
 	for at: String in pins.keys():
 		if String(map.site(at).get("kind", "")) != "castle" and site_realm(at) != "west":
 			pins.erase(at)
@@ -2503,9 +2535,15 @@ func pin_options() -> Array[Dictionary]:
 					options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, pin.battles.size()]))
 				_:
 					options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, pin.battles.size()]))
+		if breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
+			options.append(_breath_option())
 		options.append(_option("leave", "떠나기"))
 		return options
 	match String(pin.kind):
+		"breath":  # 서장 숨 고르기 자리 (C-143, 구출 다음 밤부터)
+			if breath_ready():
+				options.append(_breath_option())
+			options.append(_option("pass", "지나간다"))
 		"black_cart":  # 어둠의 상인 (C-099)
 			options.append(_option("cart", "마차에 들른다 (+%d분)" % rules.dark_visit_minutes if not cart_visited else "마차를 다시 본다"))
 			options.append(_option("leave", "떠나기"))
@@ -2842,6 +2880,16 @@ func act(option: String) -> String:
 		pin.event_battle = true
 		_request_pin_battle(pin)
 		return "전투!"
+	elif option == "breath":  # 서장 숨 고르기 (C-143)
+		if not breath_ready():
+			return ""
+		breath_used = true
+		party_floor_pct = maxi(party_floor_pct, BREATH_PCT)
+		_spend(BREATH_MINUTES)
+		flags["opening:p_rest"] = true
+		text = "브람: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 브람 HP 가득)"
+		if String(pin.kind) == "breath":
+			_finish_pin(pin)
 	elif option == "rest":
 		if base_rested or not base_open(site):
 			return ""
@@ -3283,6 +3331,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				flags["opening:" + String(pin.ostep)] = true
 			if pin.has("tclue") and int(pin.index) == 1 and not flags.has("clue:west_tutorial:%d" % int(pin.tclue)):  # 튜토리얼 송곳니 흔적 (C-120): 첫 전투를 이기면
 				message.emit(_take_tutorial_clue(pin))
+			if pin.has("guest") and west_only and at == BREATH_SITE:  # 서장 구출을 이김 (C-143): 그 자리는 숨 고르기 자리로 (끝난 구출 핀은 버림)
+				pins[at] = _breath_pin(load_events())
 			if LOOT_MORE_KINDS.has(String(pin.kind)) and int(pin.index) == 2 and not pin.get("event_battle", false):  # 첫 털기를 이김: 금고 · 창고 안쪽
 				_loot_inner(pin)
 			if pin.kind == "church" and not pin.get("event_battle", false):
@@ -3787,7 +3837,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -3815,6 +3865,8 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.cart_visited = bool(d.get("cart_visited", false))
 	night.party_heal_pct = int(d.get("party_heal_pct", 0))
 	night.camp_used = bool(d.get("camp_used", false))
+	night.party_floor_pct = int(d.get("party_floor_pct", 0))
+	night.breath_used = bool(d.get("breath_used", false))
 	night.specials.assign(d.get("specials", []))
 	night.siege_site = String(d.get("siege_site", ""))
 	night.siege_result = String(d.get("siege_result", ""))

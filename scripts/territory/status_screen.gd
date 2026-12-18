@@ -214,6 +214,9 @@ func _known(skill_id: String) -> SkillData:
 func _fill_info() -> void:
 	var data: UnitData = run.unit_view(unit_id)
 	var level: int = int(run.levels.get(unit_id, 1))
+	if not is_lord() and run.opening.bram == "guest" and unit_id == run.opening.bram_id():  # 영주 집 앞의 브람 (C-143)
+		var home: Label = _label("사냥꾼 숙소를 지으면 들어갑니다", 13, Color(1.0, 0.85, 0.3))
+		home.name = "StatusBramHome"
 	var gem := HBoxContainer.new()
 	var stone := ColorRect.new()
 	stone.color = Color(0.8, 0.08, 0.15) if is_lord() else Color(0.55, 0.55, 0.6)
