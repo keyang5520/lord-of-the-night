@@ -11,6 +11,8 @@ const SLOT: float = 64.0
 const CIRCLE: float = 46.0
 const CELL: float = 76.0
 const GRID_ROWS: int = 3
+## 격자 모드 맨 위 능력치 줄 글자 (정보 모드는 17)
+const GRID_STATS_FONT: int = 14
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
 ## 무대 장비 칸 자리 (무대 안 왼쪽 위 모서리): 무기는 왼쪽, 방어구 · 장신구는 오른쪽
 const SLOT_POS: Dictionary = {"weapon": Vector2(36, 150), "armor": Vector2(330, 110), "accessory": Vector2(330, 196)}
@@ -87,8 +89,7 @@ func _process(delta: float) -> void:
 		_flash_left -= delta
 		if _flash_left <= 0.0:
 			_flash.clear()
-			if mode == "info":
-				refresh()
+			refresh()  # 능력치 줄은 정보 · 격자 모드 모두에 (C-144)
 
 
 # ── 열기 · 돌아가기 ────────────────────────────────────
@@ -99,6 +100,8 @@ func show_unit(id: String) -> void:
 	mode = "info"
 	picked = ""
 	_flash.clear()
+	_flash_left = 0.0
+	_level_flash()
 	visible = true
 	refresh()
 	stage.opened()
@@ -213,7 +216,6 @@ func _known(skill_id: String) -> SkillData:
 
 func _fill_info() -> void:
 	var data: UnitData = run.unit_view(unit_id)
-	var level: int = int(run.levels.get(unit_id, 1))
 	if not is_lord() and run.opening.bram == "guest" and unit_id == run.opening.bram_id():  # 영주 집 앞의 브람 (C-143)
 		var home: Label = _label("사냥꾼 숙소를 지으면 들어갑니다", 13, Color(1.0, 0.85, 0.3))
 		home.name = "StatusBramHome"
@@ -229,28 +231,7 @@ func _fill_info() -> void:
 		_label("밤의 영애", 13, Color(0.85, 0.75, 0.6))  # 칭호 (동료는 보석 줄의 직업이 대신)
 	var title: Label = _label(data.display_name, 26, GOLD)
 	title.name = "StatusName"
-	var stats := GridContainer.new()
-	stats.name = "StatusStats"
-	stats.columns = 2
-	stats.add_theme_constant_override("h_separation", 28)
-	for entry: Array in [["Lv", level], ["HP", data.max_hp], ["공격", data.attack], ["방어", data.defense]]:
-		var delta: int = int(_flash.get(entry[0], 0))
-		var text: String = "%s %d" % [entry[0], entry[1]] + (" (%+d)" % delta if delta != 0 else "")
-		_label_in(stats, text, 17, (Color(0.5, 1.0, 0.5) if delta > 0 else Color(1.0, 0.45, 0.45)) if delta != 0 else Color.WHITE)
-	_right.add_child(stats)
-	var exp_row := HBoxContainer.new()
-	var bar := ProgressBar.new()
-	bar.name = "ExpBar"
-	bar.max_value = run.exp_to_next(level)
-	bar.value = int(run.exp.get(unit_id, 0))
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(240, 12)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.75, 0.15, 0.2)
-	bar.add_theme_stylebox_override("fill", fill)
-	exp_row.add_child(bar)
-	_label_in(exp_row, " 경험치 %d / %d" % [int(bar.value), int(bar.max_value)], 12, Color(1, 1, 1, 0.8))
+	var exp_row: HBoxContainer = _stats_block(17)
 	var info := Button.new()
 	info.name = "StatusInfo"
 	info.text = "ⓘ"
@@ -258,7 +239,6 @@ func _fill_info() -> void:
 	info.focus_mode = Control.FOCUS_NONE
 	scene.tip_on(info, "status_info:" + unit_id, _info_tip)
 	exp_row.add_child(info)
-	_right.add_child(exp_row)
 	if not is_lord():  # 「동료 · 장비 창」은 동료 상태창에 (C-112, 동료 창은 카드만)
 		var gear_view := Button.new()
 		gear_view.name = "CompanionsGear"
@@ -302,6 +282,51 @@ func _fill_info() -> void:
 		_right.add_child(awaken)
 
 
+## 능력치 줄 (Lv · HP · 공격 · 방어 2×2, 이름 StatusStats) + 경험치 막대 (ExpBar). 정보 · 격자 모드 같은 줄 (C-144).
+## 깜빡임 (_flash): 장착 직후 · 레벨업 뒤 처음 열 때 바뀐 양을 초록 (+n) / 빨강 (−n). 경험치 줄 (HBox)을 돌려줌
+func _stats_block(font_size: int) -> HBoxContainer:
+	var data: UnitData = run.unit_view(unit_id)
+	var level: int = int(run.levels.get(unit_id, 1))
+	var stats := GridContainer.new()
+	stats.name = "StatusStats"
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", 28)
+	stats.add_theme_constant_override("v_separation", 0)
+	for entry: Array in [["Lv", level], ["HP", data.max_hp], ["공격", data.attack], ["방어", data.defense]]:
+		var delta: int = int(_flash.get(entry[0], 0))
+		var text: String = "%s %d" % [entry[0], entry[1]] + (" (%+d)" % delta if delta != 0 else "")
+		_label_in(stats, text, font_size, (Color(0.5, 1.0, 0.5) if delta > 0 else Color(1.0, 0.45, 0.45)) if delta != 0 else Color.WHITE)
+	_right.add_child(stats)
+	var exp_row := HBoxContainer.new()
+	var bar := ProgressBar.new()
+	bar.name = "ExpBar"
+	bar.max_value = run.exp_to_next(level)
+	bar.value = int(run.exp.get(unit_id, 0))
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(240, 12)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.75, 0.15, 0.2)
+	bar.add_theme_stylebox_override("fill", fill)
+	exp_row.add_child(bar)
+	_label_in(exp_row, " 경험치 %d / %d" % [int(bar.value), int(bar.max_value)], 12, Color(1, 1, 1, 0.8))
+	_right.add_child(exp_row)
+	return exp_row
+
+
+## 레벨업 뒤 처음 여는 상태창 (C-144): 마지막으로 본 레벨과 다르면 그 차이만큼의 능력치 변화를 깜빡임에 넣고 본 레벨을 갱신
+func _level_flash() -> void:
+	var seen: int = run.see_level(unit_id)
+	var level: int = int(run.levels.get(unit_id, 1))
+	if seen <= 0 or seen >= level:
+		return
+	var base: UnitData = Units.of(unit_id)
+	var before: UnitData = base.at_level(seen)
+	var after: UnitData = base.at_level(level)
+	_flash = {"HP": after.max_hp - before.max_hp, "공격": after.attack - before.attack, "방어": after.defense - before.defense}
+	_flash_left = 1.2
+
+
 ## ⓘ 자세히: 갈증 구간 · 박자 · 각성 단계 · 의심
 func _info_tip() -> String:
 	var data: UnitData = run.unit_view(unit_id)
@@ -329,6 +354,7 @@ func _fill_gear_grid(key: String) -> void:
 		if run.equip_block_reason(unit_id, g) == "무기군이 다름":
 			continue
 		list.append(g)
+	_stats_block(GRID_STATS_FONT)  # 격자 위에도 능력치 줄 (C-144)
 	_grid_head("%s 고르기" % SLOT_NAMES[key])
 	var grid: GridContainer = _grid("GearGrid")
 	for g: Dictionary in list:
@@ -461,6 +487,7 @@ func _update_compare(key: String, uid: int) -> void:
 # ── 오른쪽: 스킬 격자 ─────────────────────────────────
 
 func _fill_skill_grid() -> void:
+	_stats_block(GRID_STATS_FONT)  # 격자 위에도 능력치 줄 (C-144)
 	_grid_head("배운 스킬" if is_lord() else "스킬 (보기만)")
 	var grid: GridContainer = _grid("SkillGrid")
 	var count: int = 0
@@ -689,7 +716,7 @@ func _grid_head(title: String) -> void:
 func _grid(grid_name: String) -> GridContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0, GRID_ROWS * (CELL + 4))
+	scroll.custom_minimum_size = Vector2(0, GRID_ROWS * (CELL + 4) - 28)  # 위 능력치 줄 (C-144) 몫만큼 줄임: 셋째 줄은 반쯤 보이고 굴리면 나옴
 	_right.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.name = grid_name

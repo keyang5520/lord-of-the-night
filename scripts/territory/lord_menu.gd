@@ -21,6 +21,8 @@ const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "acces
 var scene: Node
 ## 영주 동그라미 (이름 LordButton, 안내 고리 대상) · 작은 동그라미 id → Button (이름 LordItem_<id>)
 var lord_button: Button
+## 영주 레벨 패 (이름 LordLevel, C-144): 누르면 상태창
+var level_badge: LordLevel
 var item_buttons: Dictionary = {}
 var _items_box: VBoxContainer
 var _rows: Dictionary = {}
@@ -75,11 +77,23 @@ func _init(p_scene: Node) -> void:
 		item_buttons[id] = button
 		_rows[id] = row
 		_dots[id] = _dot(button, SMALL)
+	var lord_row := HBoxContainer.new()  # 영주 동그라미 + 오른쪽 레벨 패 (C-144)
+	lord_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lord_row.add_theme_constant_override("separation", 8)
+	lord_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_bar.add_child(lord_row)
 	var lord_column := VBoxContainer.new()
 	lord_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lord_column.add_theme_constant_override("separation", 0)
 	lord_column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_bar.add_child(lord_column)
+	lord_row.add_child(lord_column)
+	level_badge = LordLevel.new()
+	level_badge.custom_minimum_size.y = BIG  # 동그라미와 세로 가운데 (아래 「영주」 글자는 빼고)
+	level_badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	level_badge.pressed.connect(func() -> void:
+		if not (status.visible and status.unit_id == "lord"):
+			open("status"))
+	lord_row.add_child(level_badge)
 	lord_button = _round("", BIG)
 	lord_button.name = "LordButton"
 	var face: Texture2D = PixelArt.unit("lord")
@@ -99,6 +113,7 @@ func _init(p_scene: Node) -> void:
 func _ready() -> void:
 	_place_bar()
 	get_viewport().size_changed.connect(_place_bar)
+	(func() -> void: level_badge.show_run(scene._run)).call_deferred()  # 붙은 뒤 한 번 (오른 경험치는 차오름)
 
 
 func _place_bar() -> void:
@@ -211,6 +226,7 @@ func _input(event: InputEvent) -> void:
 
 func refresh() -> void:
 	var run: RunState = scene._run
+	level_badge.show_run(run)
 	var news: Array[String] = run.menu_news()
 	for id: String in item_buttons:
 		(_dots[id] as Control).visible = news.has(id) and current != id

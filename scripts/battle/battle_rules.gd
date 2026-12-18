@@ -115,6 +115,8 @@ extends Resource
 ## 적 레벨 1 위로 1마다 HP·공격력 +N (비율). 방어력은 그대로
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
+## 적 레벨 1 위로 1마다 경험치 +N (비율, C-144). 적 데이터의 reward_exp는 Lv1 기준
+@export var enemy_exp_per_level: float = 0.1
 
 @export_group("피 보상 (C-050, resources.md 2-1)")
 ## 적 1명당 피 = 분류 × 영지 단계 (1 · 2 · 3). 분류: 적 faction → beast · human(도적 · 제국 · 사냥꾼) · church. undead는 0

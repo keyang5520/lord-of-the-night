@@ -1000,6 +1000,39 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	for skill: SkillData in run.lord_known():
 		known.append(skill.id)
 	run.lord_loadout.assign(known.slice(0, 3))  # 4칸 중 3칸만
+	# 레벨 패 (C-144): 영주 동그라미 오른쪽, 늘 보임, 누르면 상태창
+	menu.close()
+	await process_frame
+	var badge: LordLevel = scene.find_child("LordLevel", true, false) as LordLevel
+	var badge_r: Rect2 = _rect(badge) if badge != null else Rect2()
+	var lord_r: Rect2 = _rect(menu.lord_button)
+	var lv: int = int(run.levels.get("lord", 1))
+	_check(badge != null and badge.is_visible_in_tree() and badge_r.position.x >= lord_r.end.x and absf(badge_r.get_center().y - lord_r.get_center().y) <= 2.0
+		and badge.level_label.text == "Lv %d" % lv, "영지 왼쪽 아래: 영주 동그라미 오른쪽에 레벨 패 「Lv %d」 (%s · 동그라미 %s)" % [lv, badge_r, lord_r])
+	_check(badge != null and badge.tooltip_text.contains("미라벨 Lv%d · 경험치 %d / %d" % [lv, int(run.exp.get("lord", 0)), run.exp_to_next(lv)]), "레벨 패 툴팁: %s" % (badge.tooltip_text if badge != null else "?"))
+	await _click(badge_r.get_center())
+	await process_frame
+	_check(screen.visible and screen.unit_id == "lord", "레벨 패 누르기 → 영주 상태창")
+	menu.close()
+	run.seen_levels["lord"] = lv
+	run.levels["lord"] = lv + 1  # 레벨업 뒤 처음 열기 → 오른 값 초록 깜빡임
+	menu.open("status")
+	await process_frame
+	var lord_data: UnitData = load("res://data/units/lord.tres")
+	var hp_up: int = lord_data.at_level(lv + 1).max_hp - lord_data.at_level(lv).max_hp
+	var stats_box: Node = screen.find_child("StatusStats", true, false)
+	_check(stats_box != null and _has_text(stats_box, "(+%d)" % hp_up) and int(run.seen_levels["lord"]) == lv + 1, "레벨업 뒤 처음 연 상태창: HP (+%d) 깜빡임 · 본 레벨 갱신" % hp_up)
+	menu.close()
+	menu.open("status")
+	await process_frame
+	stats_box = screen.find_child("StatusStats", true, false)
+	_check(stats_box != null and not _has_text(stats_box, "(+"), "두 번째로 열면 깜빡임 없음")
+	run.levels["lord"] = lv
+	run.seen_levels["lord"] = lv
+	menu.close()
+	menu.expand()
+	await process_frame
+	await process_frame
 	await _press(menu.item_buttons.status)
 	await process_frame
 	await process_frame
@@ -1017,11 +1050,17 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	await process_frame
 	var cell: Button = screen.find_child("Gear_%d" % int(spare.uid), true, false)
 	_check(screen.mode == "weapon" and screen.find_child("GearGrid", true, false) != null and cell != null, "무기 칸 → 오른쪽이 무기 격자")
+	var grid_r: Rect2 = _rect(screen)
+	_check(screen.find_child("StatusStats", true, false) != null and screen.find_child("ExpBar", true, false) != null and screen.find_child("StatusName", true, false) == null
+		and screen.find_child("AwakenBig", true, false) == null and grid_r.end.y <= 648 and grid_r.size.y <= r.size.y + 1.0,
+		"격자 모드에도 능력치 줄 · 경험치 막대 (이름 · 각성 버튼은 숨김), 창 크기 그대로 (%s → %s)" % [r, grid_r])
 	await _press(cell)
 	await process_frame
 	var act: Button = screen.find_child("GridAction", true, false)
 	var compare: RichTextLabel = screen.find_child("CompareText", true, false)
 	_check(act != null and act.text == "장착" and compare != null and compare.text.contains("공격 %d →" % attack), "한 번 누르기 → 비교 상자 「공격 %d → …」 + [장착]" % attack)
+	await process_frame
+	_check(_rect(screen).size.y <= r.size.y + 1.0 and _rect(act).end.y <= _rect(screen).end.y, "능력치 줄 + 격자 + 비교 상자가 창 안에 들어감 (C-144, %s)" % _rect(screen))
 	await _press(act)
 	await process_frame
 	_check(run.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and (screen.slot_buttons.weapon as Button).text != "+", "[장착] → 낌, 공격 %d → %d" % [attack, run.lord_view().attack])

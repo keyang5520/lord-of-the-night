@@ -78,6 +78,10 @@ func _run() -> void:
 	var log_panel: Control = scene.find_child("LogPanel", true, false)
 	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
 	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and (scene.find_child("QuestPanel", true, false) as Control).visible and String(scene.quest_lines()).begins_with("★ "), "핀 창은 필요할 때만 · 할 일 줄은 늘 보임 (맨 위 ★, C-141)")
+	var badge: LordLevel = scene.find_child("LordLevel", true, false) as LordLevel
+	var badge_r: Rect2 = badge.get_global_rect() if badge != null else Rect2()
+	_check(badge != null and badge.is_visible_in_tree() and badge_r.position.x < 40.0 and badge_r.end.y <= 648.0 and badge_r.end.y > 600.0
+		and badge.level_label.text == "Lv %d" % int(gs.run.levels.get("lord", 1)) and badge.tooltip_text.begins_with("미라벨 Lv"), "왼쪽 아래 구석에 영주 레벨 패 (C-144, %s · %s)" % [badge_r, badge.tooltip_text if badge != null else "?"])
 	var info_label: Label = scene.find_child("NightInfo", true, false) as Label
 	_check(info_label != null and info_label.text.begins_with("1일 밤") and info_label.tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
 	log_button.button_pressed = true

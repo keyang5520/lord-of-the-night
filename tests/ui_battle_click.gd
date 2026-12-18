@@ -108,6 +108,13 @@ func _run() -> void:
 			if other[0] == view.team and (other[1] as Rect2).intersects(r):
 				overlaps += 1
 		bodies.append([view.team, r])
+	var titles: PackedStringArray = []
+	var all_lv: bool = true
+	for view: SlotView in scene._slot_views:
+		if view.unit != null:
+			titles.append(view.title_text())
+			all_lv = all_lv and view.title_text().ends_with(" Lv%d" % view.unit.data.level)
+	_check(all_lv and Array(titles).any(func(t: String) -> bool: return t.ends_with(" Lv1")), "이름표에 늘 「Lv n」, Lv1 적도 「Lv1」 (C-144: %s)" % ", ".join(titles))
 	_check(bodies.size() == 10 and overlaps == 0, "칸끼리 안 겹침 (C-096): 몸 네모 %d개 · 같은 편 겹침 %d" % [bodies.size(), overlaps])
 	var on_cards: int = 0
 	for card: Control in scene._cards:

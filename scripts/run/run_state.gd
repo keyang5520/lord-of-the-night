@@ -76,6 +76,8 @@ var gold: int = 0
 ## 유닛 id → 경험치 (이번 레벨 안에서 쌓인 양) / 레벨
 var exp: Dictionary = {}
 var levels: Dictionary = {}
+## 유닛 id → 마지막으로 상태창에서 본 레벨 (C-144: 레벨업 뒤 처음 열면 오른 능력치 깜빡임)
+var seen_levels: Dictionary = {}
 ## 마지막 전투에서 오른 레벨 (화면용): 유닛 id → 새 레벨
 var last_level_ups: Dictionary = {}
 ## 소지품: 아이템 id → 개수 (파티 공용, 전투에서 쓴 만큼 줄어듦)
@@ -823,6 +825,19 @@ func exp_to_next(level: int) -> int:
 	return level * _rules().exp_per_level
 
 
+## 상태창을 열 때 (C-144): 지난번 본 레벨을 돌려주고 지금 레벨로 갱신. 처음 보는 캐릭터면 0 (깜빡임 없음)
+func see_level(unit_id: String) -> int:
+	var seen: int = int(seen_levels.get(unit_id, 0))
+	seen_levels[unit_id] = int(levels.get(unit_id, 1))
+	return seen
+
+
+## 경험치를 받기 전: 상태창을 한 번도 안 열었어도 레벨업 깜빡임이 나오게 지금 레벨을 「본 레벨」로 둠
+func _remember_level(unit_id: String) -> void:
+	if not seen_levels.has(unit_id):
+		seen_levels[unit_id] = int(levels.get(unit_id, 1))
+
+
 ## 전투 후 회복 (식당 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
 func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 	if logic.get_result() != BattleLogic.Result.VICTORY:
@@ -857,6 +872,7 @@ func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
 			gained = roundi(gained * (1.2 if list.has("exp_20") else (1.1 if list.has("exp_10") else 1.0)))
 		if id == "lord":  # 대련장 (C-122): 그날 밤 파티 한 명 (영주)이 받은 경험
 			night_exp += gained
+		_remember_level(id)
 		var total: int = exp.get(id, 0) + gained
 		while level < _rules().max_level and total >= exp_to_next(level):
 			total -= exp_to_next(level)
@@ -1025,6 +1041,7 @@ func _hunter_exp(id: String, amount: int, report: Array[String]) -> void:
 	var level: int = int(levels.get(id, 1))
 	if amount <= 0 or level >= cap:
 		return
+	_remember_level(id)
 	var total: int = int(exp.get(id, 0)) + amount
 	while level < cap and total >= exp_to_next(level):
 		total -= exp_to_next(level)
@@ -3936,7 +3953,7 @@ func to_dict() -> Dictionary:
 		"pending_hp_penalty": pending_hp_penalty, "meal_night": meal_night, "meal_penalty": meal_penalty, "depart_clock": depart_clock, "last_meal": last_meal.duplicate(), "night_items": night_items.duplicate(), "witch": witch.to_dict(),
 		"territory": territory.to_dict() if territory != null else {},
 		"exp": exp.duplicate(),
-		"levels": levels.duplicate(),
+		"levels": levels.duplicate(), "seen_levels": seen_levels.duplicate(),
 		"awakening": awakening, "hunters": hunters.duplicate(true), "rested_days": rested_days.duplicate(),
 	}
 
@@ -4090,6 +4107,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 			run.hunters[key] = int(run.hunters[key])
 	for key: String in d.get("levels", {}):
 		run.levels[key] = int(d.levels[key])
+	for key: String in d.get("seen_levels", {}):
+		run.seen_levels[key] = int(d.seen_levels[key])
 	for key: String in d.get("skill_done", {}):
 		run.skill_done[key] = int(d.skill_done[key])
 	var offer: Dictionary = d.get("skill_offer", {})
@@ -4878,6 +4897,7 @@ func grant_quest_exp(amount: int) -> void:
 	for unit in tonight_party():
 		var id: String = unit.id
 		var level: int = levels.get(id, 1)
+		_remember_level(id)
 		var total: int = int(exp.get(id, 0)) + amount
 		while level < _rules().max_level and total >= exp_to_next(level):
 			total -= exp_to_next(level)

@@ -81,6 +81,7 @@ var _pin_panel: PanelContainer
 var _pin_box: VBoxContainer
 ## 기록: 구석 ≡ 버튼 → 누르면 펼침. 새 줄은 아래 가운데 한 줄 알림으로 4초
 var _log_button: Button
+var _level_badge: LordLevel
 var _log_panel: PanelContainer
 var _log: RichTextLabel
 var _toast: Label
@@ -618,8 +619,8 @@ func _draw_map(c: Control) -> void:
 	_draw_faces(c)
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
-	if _zoom_step > 0:  # 확대 단계 (C-116: 지도 이름은 왼쪽 위 작은 줄 툴팁으로)
-		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 16), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
+	if _zoom_step > 0:  # 확대 단계, 왼쪽 아래 레벨 패 (C-144) 바로 위 (C-116: 지도 이름은 왼쪽 위 작은 줄 툴팁으로)
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 56), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
 	var realm: String = rule_realm()
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
@@ -1102,6 +1103,12 @@ func _build_ui() -> void:
 		_log_panel.visible = on
 		_toast.visible = not on)  # 기록 창이 열려 있으면 한 줄 알림은 숨김
 	add_child(_log_button)
+	# 왼쪽 아래 구석 (늘): 영주 레벨 패 (C-144). 밤엔 상태창이 없어 누르면 아무것도 안 함
+	_level_badge = LordLevel.new()
+	_level_badge.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	_level_badge.position = Vector2(16, MAP_RECT.end.y - 8 - 40)
+	_level_badge.size = _level_badge.custom_minimum_size
+	add_child(_level_badge)
 
 
 ## 둥근 어두운 판 (알약 · 창)
@@ -1212,6 +1219,7 @@ func _refresh() -> void:
 		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
 		tip.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
 	_info.tooltip_text = "\n".join(tip)
+	_level_badge.show_run(_run)
 	# 할 일 줄 (C-141): ★ → 고정 ✦ → ⚠ 늘 보임, 「✦ n」 = 고정하지 않은 진행 중 서브를 펼침
 	var unpinned: int = _run.quests.active_ids().size() - _run.quests.pinned_ids().size() if _run != null and _run.quests != null else 0
 	_quest_button.visible = unpinned > 0

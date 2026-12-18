@@ -210,7 +210,7 @@ func _lord_step_forward() -> void:
 			return
 
 
-## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨. 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
+## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
 static func scale_enemy(base: UnitData, level: int, rules: BattleRules) -> UnitData:
 	var lv: int = maxi(level, 1)
 	if lv <= 1 and is_equal_approx(rules.enemy_hp_mult, 1.0):
@@ -219,6 +219,7 @@ static func scale_enemy(base: UnitData, level: int, rules: BattleRules) -> UnitD
 	copy.level = lv
 	copy.max_hp = roundi(base.max_hp * rules.enemy_hp_mult * (1.0 + rules.enemy_hp_per_level * (lv - 1)))
 	copy.attack = roundi(base.attack * (1.0 + rules.enemy_atk_per_level * (lv - 1)))
+	copy.reward_exp = roundi(base.reward_exp * (1.0 + rules.enemy_exp_per_level * (lv - 1)))  # C-144
 	return copy
 
 

@@ -131,6 +131,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## 옆 모양 (C-094 · C-095): 아군은 왼쪽에서 오른쪽을, 적은 오른쪽에서 왼쪽을 봄. 도트 그림을 크게 · 발밑 HP 바 · 머리 위 상태 마름모 · 예고 바
+## 발밑 이름 줄: 아군 · 적 모두 늘 「이름 Lvn」 (Lv1도, C-144). 빈 칸이면 ""
+func title_text() -> String:
+	return unit.get_display_name() + " Lv%d" % unit.data.level if unit != null else ""
+
+
 func _draw() -> void:
 	var cx: float = size.x / 2.0
 	if unit == null:
@@ -217,7 +222,7 @@ func _draw() -> void:
 	if bar_target:
 		var t := Vector2(cx, bar.end.y + 3)
 		draw_colored_polygon(PackedVector2Array([t, t + Vector2(-5, 7), t + Vector2(5, 7)]), Color.WHITE)
-	var title: String = unit.get_display_name() + (" Lv%d" % unit.data.level if unit.data.level > 1 else "")
+	var title: String = title_text()
 	var sub: String = ""
 	if unit.crouching:
 		sub = "웅크림"
