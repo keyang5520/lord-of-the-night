@@ -47,6 +47,7 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
+	gs.run.opening.skip()  # 서장 (C-139)은 ui_prologue_click에서 — 여기선 보통 밤 (전리품 포함)
 	gs.run.prologue = false
 	gs.run.recruit("blacksmith")
 	gs.run.recruit("cook")
@@ -76,7 +77,7 @@ func _run() -> void:
 	var log_button: Button = _button(scene, "LogButton")
 	var log_panel: Control = scene.find_child("LogPanel", true, false)
 	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
-	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and _button(scene, "QuestButton").visible and String(scene.quest_lines()).begins_with("★ 살아남기"), "핀 창은 필요할 때만 · 「📜 n」은 메인퀘스트 줄이 늘 있어 보임 (C-133: 맨 위 ★ 살아남기)")
+	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and _button(scene, "QuestButton").visible and String(scene.quest_lines()).begins_with("★ "), "핀 창은 필요할 때만 · 「📜 n」은 메인퀘스트 줄이 늘 있어 보임 (C-133: 맨 위 ★)")
 	var info_label: Label = scene.find_child("NightInfo", true, false) as Label
 	_check(info_label != null and info_label.text.begins_with("1일 밤") and info_label.tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
 	log_button.button_pressed = true

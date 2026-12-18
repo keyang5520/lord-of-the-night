@@ -137,7 +137,8 @@ func _ready() -> void:
 	GameState.first("first_map_ability", "Abilities")
 	if _night.flags.has("clue:west_tutorial:1"):  # 첫 흔적 뒤 (C-120): 강한 몹 아이콘 설명
 		GameState.first("first_strong", func() -> Rect2: return _site_rect("w_t5"))
-	if not _night.in_tutorial():  # 튜토리얼이 끝난 첫 밤: 주인 넷 · 포탈 거점 · 문지기 · 핵심부
+	if not _night.west_only:  # 서장이 끝난 첫 밤 (C-139): 네 영지 마커가 다 보임 → 주인 넷 · 포탈 거점 · 문지기 · 핵심부
+		_run.opening.reveal_pending = false
 		GameState.first("first_realms")
 
 
@@ -355,6 +356,7 @@ func _after_action() -> void:
 	if _night.is_waiting_battle():
 		return
 	_show_pin()
+	_play_pending_story()  # 낙인 찍힌 말 (C-139): 도착하면 장면부터
 	GameState.save_suspend()
 	_refresh()
 
@@ -440,6 +442,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 	GameState.field_encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
 	GameState.field_encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
 	GameState.field_encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
+	_run.add_guest_ally(GameState.field_encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
 	await get_tree().create_timer(0.4).timeout
@@ -488,6 +491,8 @@ func _show_game_over() -> void:
 func _show_pin() -> void:
 	_clear_pin_box()
 	var options: Array[Dictionary] = _night.pin_options()
+	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
+		GameState.first("first_raid_more")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
 	_pin_panel.visible = true
@@ -634,8 +639,9 @@ func _draw_map(c: Control) -> void:
 		var id: String = String(s.id)
 		if _shown(id):
 			_draw_site(c, s, near)
-		elif _night.site_marked(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부
+		elif _night.site_marked(id) and not (_night.west_only and _night.site_realm(id) != "west"):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서쪽만 (C-139)
 			_draw_mark(c, s, 0.55)
+	_draw_fog_walls(c)
 	_draw_footprints(c)
 	_draw_baron_flag(c)
 	_draw_lord(c)
@@ -1145,6 +1151,7 @@ func _button(parent: Node, node_name: String, on_press: Callable) -> Button:
 func _refresh() -> void:
 	if _night == null or _clock == null:
 		return
+	_opening_tick()  # 서장 (C-139)
 	_update_visible()
 	_clock.text = _night.clock_text()
 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if _night.is_warning() else Color.WHITE)
@@ -1248,8 +1255,8 @@ func quest_lines() -> String:
 		elif qd.kind == "rescue" and not bool(q.ready):
 			text = "%d / %d" % [mini(int(q.progress) + _night.quest_rescued, int(qd.need.get("lost", 1))), int(qd.need.get("lost", 1))]
 		lines.append("📜 %s%s · %s" % ["👁 " if qd.suspicion else "", qd.title, text])
-	if _run.main_quest_line(_night.flags) != "":  # 1막 메인퀘스트 (C-133): ♛ 줄 위에 금색 한 줄
-		lines.insert(0, "★ " + _run.main_quest_line(_night.flags))
+	if _run.main_quest_line(_night.flags, true) != "":  # 1막 메인퀘스트 (C-133): ♛ 줄 위에 금색 한 줄 (서장이면 지금 밤 단계, C-139)
+		lines.insert(0, "★ " + _run.main_quest_line(_night.flags, true))
 	for line in _night.strong_todos():  # 강한 몹 · 흔적 (C-119)
 		lines.append("♛ " + line)
 	if _run.baron_text() != "":  # 남작군 ⚑ (C-134)
@@ -1273,3 +1280,42 @@ func _play_pending_story() -> void:
 	story.setup(load(path))
 	story.finished.connect(layer.queue_free)
 	layer.add_child(story)
+
+
+## 서장 (C-139): 해낸 단계는 기록 한 줄 (보상은 바로), [안내 받기]면 장 제목 · 다음 단계의 세바스 한 줄
+func _opening_tick() -> void:
+	if _run == null or not _run.opening.active():
+		return
+	var done: Array[Dictionary] = _run.opening.tick({"night": _night})
+	for line: String in _run.opening.take_messages():
+		_add_log(line)
+	for s: Dictionary in done:
+		_add_log("★ 서장 %d/%d 완료 · %s%s" % [_run.opening.number(String(s.id)), OpeningQuest.steps().size(), String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""])
+	var chapter: int = _run.opening.take_chapter(true)
+	if not GameState.guide_is_on():
+		return
+	if chapter > 0:
+		var layer := CanvasLayer.new()
+		layer.layer = 45
+		add_child(layer)
+		var banner := ChapterBanner.new()
+		banner.setup(OpeningQuest.chapter_title(chapter))
+		banner.finished.connect(layer.queue_free)
+		layer.add_child(banner)
+	if not done.is_empty() or chapter > 0:
+		var cur: Dictionary = _run.opening.current(true)
+		if not cur.is_empty() and String(cur.sebas) != "":
+			GameState.first_guide.say([String(cur.sebas)] as Array[String])
+
+
+## 서장 (C-139): 동 · 남 · 북 들머리 (줄기 1칸)에 회색 안개 장벽 — 누르면 세바스 한 줄, 이동 안 됨
+func _draw_fog_walls(c: Control) -> void:
+	if not _night.west_only:
+		return
+	for s in _night.map.sites:
+		if String(s.get("kind", "")) != "trunk" or int(s.get("trunk_k", 0)) != 1 or String(s.get("realm", "")) == "west":
+			continue
+		var pos: Vector2 = _site_pos(String(s.id))
+		for i in 3:
+			c.draw_circle(pos + Vector2((i - 1) * 9.0, sin(i * 2.0) * 4.0), SITE_RADIUS * 1.6, Color(0.55, 0.55, 0.6, 0.5))
+		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-30, 5), "안개", HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color(0.95, 0.95, 1.0, 0.9))

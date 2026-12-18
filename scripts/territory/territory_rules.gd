@@ -394,9 +394,6 @@ extends Resource
 ## 먹보 (C-121): 하루에 더 먹는 음식 (인분) · 못 먹으면 피로 +
 @export var hunter_glutton_food: int = 1
 @export var hunter_glutton_fatigue: int = 10
-## 2일 첫 동료 (C-121): ★ · 고를 직업 두 장
-@export var first_companion_star: int = 2
-@export var first_companion_jobs: PackedStringArray = ["warrior", "archer"]
 ## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 대련장
 @export var guild_slots: PackedInt32Array = [1, 2, 3]
 @export var quarters_beds: PackedInt32Array = [2, 4]

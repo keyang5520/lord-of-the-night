@@ -75,6 +75,11 @@ func request(id: String, ring: Variant = null, then: Callable = Callable(), stil
 
 
 ## 안내가 아닌 세바스 말 (1일 꼭 따라가기 단계): 본 것 표시 없이 대화창만
+## 서장 단계 줄을 눌렀을 때 (C-139): 대화창 → 닫히면 고리 15초
+func say_ring(lines: Array[String], ring: Variant) -> void:
+	_open(lines, ring, Callable())
+
+
 func say(lines: Array[String], then: Callable = Callable()) -> void:
 	_open(lines, null, then)
 

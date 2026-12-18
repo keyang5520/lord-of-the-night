@@ -12,6 +12,8 @@ signal changed
 signal building_action(action: String, uid: int)
 ## 상점 링크
 signal shop_requested
+## [버리기] 탭을 그렸을 때 (서장 14단계 「쌓아 둘 곳」, C-139)
+signal drop_tab_shown
 
 const GOLD: Color = Color(1.0, 0.82, 0.3)
 const CELL: Vector2 = Vector2(56, 56)
@@ -158,6 +160,7 @@ func rebuild() -> void:
 		_grid_tab()
 	if tab == "drop":
 		_drop_line(root)
+		drop_tab_shown.emit()
 	_note = Label.new()
 	_note.name = "StorageNote"
 	_note.text = "상한을 넘게 들어오면 넘친 물건 창이 뜹니다. 창고를 더 짓거나 올리면 상한이 늘어납니다."

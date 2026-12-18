@@ -72,7 +72,7 @@ const FIXED: Dictionary = {
 
 ## 강한 몹 (C-119): 자리 (role elite 경계 강적 · gate 문지기) → [적 id, 이름, 무리, 레벨]. 늘 지도에 있고 날짜 마감 없음
 const STRONG: Dictionary = {
-	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 2],  # C-120: 3일째 영주 + 동료 1명이 이길 만하게 (혼자 나오고 늑대를 부름)
+	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 2],  # C-139: 서장 2밤 영주 + 브람이 이길 만하게 (혼자 나오고 늑대를 부름)
 	"e_t5": ["checkpoint_captain", "검문소 대장", "road_patrol|checkpoint_captain|road_patrol", 4],
 	"s_t5": ["axe_prior", "은도끼 수도사단", "silver_monk|axe_prior|silver_monk", 4],
 	"n_t5": ["mine_golem", "광산 골렘", "ore_beast|mine_golem|ore_beast", 4],
@@ -93,24 +93,20 @@ const FINALE: Dictionary = {
 		"battles": ["dwarf_shield|turret|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_gunner|turret", "dwarf_shield|bron|dwarf_gunner"]},
 }
 
-## 튜토리얼 밤 1~3 (C-098 · C-120): 흔적 셋을 따라 3일째 서 5칸 잿빛 송곳니까지. 단순 AI로 밤마다 60~75% (tests/balance_night_map.gd).
-## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · safe_loot = 더 털기 연습 (위험 없음, 미리 보기만)
+## 서장 튜토리얼 밤 1 · 2 (C-139): 1밤 서 1~4칸 (흔적 셋 · 브람 구출), 2밤 서 4칸 기습 → 서 5칸 잿빛 송곳니 (STRONG).
+## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 사냥꾼 (브람)
+## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼). 균형 (밤마다 60~75%)은 tests/balance_night_map.gd
 const TUTORIAL: Dictionary = {
 	1: [
-		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [1]},
-		# 첫 정예 (C-098): 늑대 우두머리 혼자 (1일 밤은 영주 혼자), 이기면 늑대 이빨 목걸이 · 흔적 ① 잿빛 털
-		{"site": "w_tw2_1", "kind": "beast", "battles": ["wolf_alpha"], "level": 2, "lessons": [2], "title": "늑대 우두머리의 무리", "trinket": "wolf_tooth", "tclue": 1},
+		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [1], "ostep": "p_wolves"},
+		# 첫 정예 (C-098): 늑대 우두머리 혼자 (영주 혼자), 이기면 흔적 ① 잿빛 털 · 매혹의 눈 (C-125)
+		{"site": "w_tw2_1", "kind": "beast", "battles": ["wolf_alpha"], "level": 2, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1},
+		{"site": "w_t3", "kind": "clue", "tclue": 2},
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 2, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram",
+			"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.", "fight_label": "뛰어든다"},
 	],
 	2: [
-		# 동 들머리 도적 야영지: 더 털기 연습 · 흔적 ② 도적의 말
-		{"site": "e_t1", "kind": "bandit", "battles": ["bandit|wolf", "bandit|bandit_archer"], "level": 2, "lessons": [3, 4], "enemy_first": [true, true], "tclue": 2, "safe_loot": true},
-		{"site": "w_t2", "kind": "gather"},
-		{"site": "w_t1", "kind": "event", "event": "lost_person"},
-	],
-	3: [
-		# 서 3칸 늑대 → 4칸 흔적 ③ 발자국 → 5칸 잿빛 송곳니 (강한 몹, STRONG)
-		{"site": "w_t3", "kind": "beast", "battles": ["wolf|wolf"], "level": 2, "lessons": [6], "enemy_first": [true]},
-		{"site": "w_t4", "kind": "clue", "tclue": 3},
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf"], "level": 3, "lessons": [4], "enemy_first": [true], "title": "되돌아온 무리", "ostep": "p_ambush"},
 	],
 }
 

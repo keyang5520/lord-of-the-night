@@ -168,7 +168,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests", "res://data/story"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -271,6 +271,7 @@ func _build_all() -> void:
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
+	_make_opening(_read_csv("prologue.csv"))  # 서장 퀘스트 (C-139)
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 
@@ -1098,3 +1099,25 @@ func _quest_pairs(id: String, text: String) -> Dictionary:
 			continue
 		d[part.substr(0, at).strip_edges()] = int(part.substr(at + 1))
 	return d
+
+
+## 서장 퀘스트 단계표 (C-139): prologue.csv → data/story/prologue.tres. reward = "wood:5;gold:10" (xp_bram = 브람 경험치)
+func _make_opening(rows: Array[Dictionary]) -> void:
+	var table := OpeningTable.new()
+	var seen: Dictionary = {}
+	for row in rows:
+		if seen.has(row.id):
+			_error("서장 %s: id 겹침" % row.id)
+		seen[row.id] = true
+		var reward: Dictionary = {}
+		for part in String(row.reward).split(";", false):
+			var kv: PackedStringArray = part.split(":")
+			if kv.size() != 2 or int(kv[1]) <= 0:
+				_error("서장 %s: 보상 '%s'" % [row.id, part])
+				continue
+			reward[kv[0]] = int(kv[1])
+		if not String(row.when) in ["day", "night"]:
+			_error("서장 %s: when '%s'" % [row.id, row.when])
+		table.steps.append({"id": row.id, "chapter": int(row.chapter), "night": String(row.when) == "night", "title": row.title, "goal": row.goal,
+			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring})
+	_save(table, "res://data/story/prologue.tres")

@@ -95,12 +95,7 @@ func open_today() -> Array[Dictionary]:
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
-	if t.day == t.rules.gate_hunter_day:  # 첫 동료 (C-121): ★2 고정 · 전사 / 궁수 두 장 중 한 명
-		for job: String in t.rules.first_companion_jobs:
-			var first: Dictionary = _make_hunter(job, t.rules.first_companion_star)
-			first.first_pick = true
-			applicants.append(first)
-	elif t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 사냥꾼 지원자 (C-099 3장)
+	if t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 사냥꾼 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
 		applicants.append(_make_hunter())
 	for unit_id: String in offers:
 		if companion_due(unit_id):
@@ -391,8 +386,6 @@ func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 	if a.kind == "hunter":
 		t.hunter_beds_free -= 1
 		joined_hunters.append({"star": int(a.star), "job": String(a.job), "name": String(a.person.name)})
-		if bool(a.get("first_pick", false)):  # 첫 동료 두 장 중 한 명만 (C-121): 다른 한 명은 돌아감
-			applicants = applicants.filter(func(o: Dictionary) -> bool: return not bool(o.get("first_pick", false)))
 		return "%s 동료로 받았습니다. (사냥꾼 숙소)" % BattleTypes.josa(String(a.person.name), "을", "를")
 	var had_room: bool = not home_choices(a).is_empty()
 	if home_uid == AUTO_HOME:

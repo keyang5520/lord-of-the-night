@@ -494,6 +494,8 @@ func _fill_skill_grid() -> void:
 		var skill_id: String = skill.id
 		cell.pressed.connect(func() -> void:
 			picked = me
+			if run.opening != null and unit_id == run.opening.bram_id():  # 서장 「브람의 기술」 (C-139)
+				run.opening.note("skill")
 			refresh())
 		if is_lord():
 			cell.gui_input.connect(func(event: InputEvent) -> void:

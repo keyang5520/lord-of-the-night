@@ -141,7 +141,7 @@ func _refresh() -> void:
 		if _done(id):
 			_t.guide_done.append(id)
 			if id == "h_owner":
-				scene._log("세바스: 이제부터는 맡기겠습니다.")
+				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 해가 지면 성문으로 오시지요.")  # 서장 7단계 끝 (C-139)
 			_pending_say.append_array(_on_step_done(s))
 			continue
 		step = s

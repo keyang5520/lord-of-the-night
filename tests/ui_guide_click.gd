@@ -295,8 +295,8 @@ func _run() -> void:
 			"h_site":
 				_pass_time(scene)
 	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
-	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("맡기겠습니다")),
-		"7단계 끝: 식당에 요리사 → 「이제부터는 맡기겠습니다」 (지나간 단계 %s)" % [seen])
+	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("해가 지면 성문으로")),
+		"7단계 끝: 식당에 요리사 → 「해가 지면 성문으로 오시지요」 (지나간 단계 %s)" % [seen])
 	_check(seen == ["h_builder", "h_place", "h_site", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
 		"토빈을 건축소에 → 움막 → 현장 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
 	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)

@@ -90,6 +90,7 @@ func _init() -> void:
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
 	_run("C-138 영지를 키울 이유: 우물 옆 기침 · 큰길 봉쇄 · 유품 · 방어 권유", _test_territory_reasons)
 	_run("C-140 창고 창: 버리기 (넘친 물건 창과 같은 함수)", _test_storage_drop)
+	_run("C-139 서장 메인 퀘스트: 25단계 · 브람 손님방 → 숙소 · 보상 · 저장", _test_opening_quest)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
@@ -1092,6 +1093,7 @@ func _test_night_bonuses() -> void:
 func _field_run() -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
+	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터
 	run.territory.gate.arrive_wanderers()  # 1일 떠돌이는 불러야 옴 (C-076)
 	run.territory.gate.accept_wanderers()  # 1일 아침 떠돌이 3명
 	run.recruit("blacksmith")
@@ -3335,11 +3337,11 @@ func _test_gate() -> void:
 	t.day = 2
 	list = t.gate.open_today()
 	var volk: int = list.find_custom(func(x: Dictionary) -> bool: return x.kind == "companion")
-	_check(list.size() == 3 and list.filter(func(x: Dictionary) -> bool: return x.kind == "hunter").size() == 2 and volk >= 0 and list[volk].unit == "blacksmith", "2일 아침: 볼크 + 첫 동료 두 장 (보통 지원자는 낮에 확률로, C-099 · C-121)")
+	_check(list.size() == 1 and volk >= 0 and list[volk].unit == "blacksmith" and not list.any(func(x: Dictionary) -> bool: return x.kind == "hunter"), "2일 아침: 볼크 (첫 동료 두 장은 없음 — 첫 동료는 서장 브람, C-139)")
 	_check(t.gate.companion_due("cook") == false, "마르타는 3일 · 식당이 있어야 옴")
 	# 저장: 남은 지원자 (영지민 사전은 int로)
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.gate.applicants.size() == 3 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
+	_check(copy.gate.applicants.size() == 1 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
 		and copy.gate.applicants.all(func(x: Dictionary) -> bool: return x.person.is_empty() or typeof(x.person.id) == TYPE_INT), "저장 → 불러오기: 남은 지원자 그대로")
 	_check(t.gate.accept(volk, "", 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
 	t.first_days = true
@@ -3358,6 +3360,7 @@ func _test_gate() -> void:
 	# 3일: 8명 + 마르타 + 수상한 지원자 (마늘 목걸이)
 	_put_building(t, "canteen", Vector2i(13, 0))
 	t.rules.suspicious_chance = 1.0
+	t.rules.gate_hunter_chance = 0.0  # 3일부터 확률 사냥꾼 지원자는 여기선 빼고
 	t.gate.table = t.gate.table.duplicate()
 	t.gate.table.suspicious = [t.gate.table.suspicious[0]]
 	t.day = 3
@@ -4527,15 +4530,14 @@ func _test_star_sources() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
 	var r: TerritoryRules = t.rules
-	# 2일 면접: 사냥꾼 지원자 보장, 침대가 없으면 못 받음
-	t.day = 2
+	# 3일부터 면접: 사냥꾼 지원자 (확률), 침대가 없으면 못 받음 (C-139: 2일 고정 두 장은 없음)
+	t.rules.gate_hunter_chance = 1.0
+	t.day = 3
 	t.gate.gate_day = -1
 	run.sync_companions_to_territory()
 	var list: Array[Dictionary] = t.gate.open_today()
 	var i: int = list.find_custom(func(a: Dictionary) -> bool: return a.kind == "hunter")
-	var firsts: Array = list.filter(func(a: Dictionary) -> bool: return a.kind == "hunter" and bool(a.get("first_pick", false)))
-	_check(i >= 0 and firsts.size() == 2 and firsts.all(func(a: Dictionary) -> bool: return int(a.star) == 2) and firsts.map(func(a: Dictionary) -> String: return String(a.job)) == ["warrior", "archer"] and not t.gate.hunter_bed_free(),
-		"2일 면접: 첫 동료 ★2 고정 · 전사 / 궁수 두 장 (C-121) · 숙소가 없으면 못 받음")
+	_check(i >= 0 and int(list[i].star) >= 1 and not t.gate.hunter_bed_free(), "3일 면접: 사냥꾼 지원자 · 숙소가 없으면 못 받음")
 	_check(not list.any(func(a: Dictionary) -> bool: return a.kind == "companion"), "감독은 면접으로 안 옴")
 	_hut(t, "hunters_quarters", Vector2i(0, 0))
 	run.sync_companions_to_territory()
@@ -4544,8 +4546,7 @@ func _test_star_sources() -> void:
 	t.gate.accept(i, "", 0)
 	for h: Dictionary in t.gate.take_hunters():
 		run.add_hunter(int(h.star), String(h.job), String(h.name))
-	_check(run.hunter_list.size() == 1 and run.hunter_list[0].job == job and int(run.hunter_list[0].star) == 2, "받으면 동료 ★2 (%s)" % job)
-	_check(not t.gate.applicants.any(func(a: Dictionary) -> bool: return a.kind == "hunter"), "첫 동료는 둘 중 한 명만 — 다른 한 장은 사라짐")
+	_check(run.hunter_list.size() == 1 and run.hunter_list[0].job == job, "받으면 동료 (%s)" % job)
 	# 길 잃은 사람 → 다음 새벽에 감독 ★1
 	r.lost_sup_chance = 1.0
 	run._roll_lost_recruit()
@@ -5071,3 +5072,54 @@ func _test_storage_drop() -> void:
 	_check(lg.stock("stone") == 15 and lg.capacity("stone") == cap, "버리기 10 → 15 (상한 그대로)")
 	lg.discard("stone", 99)
 	_check(lg.stock("stone") == 0 and lg.seen.has("stone"), "많이 버려도 0에서 멈춤 · 얻은 적 있는 자원은 칸이 남음 (흐린 칸)")
+
+## C-139: 서장 표 25단계 · 지금 단계 줄 · 밤 단계 · 브람 손님방 → 숙소 · 보상 · 저장 · 건너뛰기
+func _test_opening_quest() -> void:
+	var table: OpeningTable = load(OpeningQuest.TABLE_PATH)
+	_check(table != null and table.steps.size() == 25 and String(table.steps[0].id) == "p_road" and String(table.steps[24].id) == "p_edict", "서장 표 25단계 (p_road → p_edict)")
+	_check(table.steps.filter(func(s: Dictionary) -> bool: return bool(s.night)).size() == 9, "밤 단계 9개 (2장 6 · 4장 3)")
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var op: OpeningQuest = run.opening
+	_check(op.active() and String(op.current(false).id) == "p_road" and op.line(false).begins_with("서장 1/25 · ") and op.line(false).contains("도로 0/3"), "새 게임: 서장 1/25 · 도로 0/3 (%s)" % op.line(false))
+	for id: String in ["p_road", "p_carpenter", "p_hut", "p_lumber", "p_interview", "p_worker", "p_canteen"]:
+		op.done.append(id)
+	_check(op.line(false).contains("18:00") and op.tick().is_empty(), "낮엔 밤 단계를 기다림 (해 질 녘)")
+	var night: NightMapLogic = run.make_night_map()
+	night.flags["opening:p_wolves"] = true
+	night.flags["clue:west_tutorial:1"] = true
+	var got: Array[Dictionary] = op.tick({"night": night})
+	_check(got.size() == 3 and String(got[2].id) == "p_alpha", "밤: 출발 → 늑대 → 우두머리 차례로 (%d)" % got.size())
+	night.flags["clue:west_tutorial:2"] = true
+	night.flags["clue:west_tutorial:3"] = true
+	op.tick({"night": night})
+	_check(op.bram == "guest" and run.hunter_list.is_empty() and op.take_messages().any(func(l: String) -> bool: return l.contains("손님방")), "구출 → 브람은 손님방 (숙소가 없으면 아직 동료 아님)")
+	var food: int = run.territory.food
+	op.guest_meal()
+	_check(run.territory.food == food - 1, "손님방 브람: 하루 식량 1")
+	op.tick({"returned": true})
+	_check(op.is_done("p_return1") and String(op.current(false).id) == "p_storage", "돌아오면 3장 「쌓아 둘 곳」 (창고)")
+	_hut(run.territory, "storehouse", Vector2i(6, 0))
+	op.tick()
+	_check(not op.is_done("p_storage"), "창고만 지어선 아직 (창고 창 [버리기] 탭을 봐야)")
+	op.note("storage_drop")
+	op.tick()
+	_check(op.is_done("p_storage") and String(op.current(false).id) == "p_lodge", "창고 창 [버리기] 탭을 보면 → 「잘 곳부터」")
+	var wood: int = run.territory.available("wood")
+	_hut(run.territory, "hunters_quarters", Vector2i(0, 0))
+	run.sync_companions_to_territory()
+	op.tick()
+	_check(op.bram == "joined" and op.bram_id() != "" and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("name", "")) == "브람" and String(h.job) == "archer" and int(h.star) == 2) and op.is_done("p_lodge"),
+		"숙소가 생기면 브람 ★2 궁수 정식 동료 · 3장 1단계 끝")
+	_check(run.territory.available("wood") >= wood, "단계 보상 (자원)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.opening.done == op.done and copy.opening.bram == "joined" and copy.opening.bram_id() == op.bram_id(), "저장 → 불러오기: 서장 진행 · 브람")
+	op.note("stance")
+	op.note("skill")
+	_check(op.number("p_storage") == 14 and op.number("p_fang") == 22 and op.number("p_edict") == 25, "단계 번호 (창고 14 · 송곳니 22 · 칙령 25)")
+	op.done.assign(table.steps.map(func(s: Dictionary) -> String: return String(s.id)))
+	_check(not op.active() and run.main_quest_stage() == 2, "25단계 끝 → 메인 퀘스트 ② (서장 끝)")
+	var skip := RunState.new(load("res://data/run/stage1_field.tres"))
+	skip.start()
+	skip.opening.skip()
+	_check(not skip.opening.active() and not skip.make_night_map().west_only, "건너뛰면 서장 없음 (서쪽만 아님)")

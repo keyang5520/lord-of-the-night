@@ -1,0 +1,280 @@
+[gd_resource type="Resource" script_class="OpeningTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/opening_table.gd" id="1_hyjj1"]
+
+[resource]
+script = ExtResource("1_hyjj1")
+steps = Array[Dictionary]([{
+"chapter": 1,
+"goal": "도로 3칸 깔기 + 오른쪽 클릭으로 1칸 지우기",
+"id": "p_road",
+"night": false,
+"reward": {
+"wood": 5
+},
+"reward_text": "나무 5",
+"ring": "ToolButton_road",
+"sebas": "짓기 전에 길부터 보시지요. 길 위에선 인간들이 한결 빨리 걷습니다.",
+"title": "길을 내라"
+}, {
+"chapter": 1,
+"goal": "토빈을 건축소 칸에 앉히기",
+"id": "p_carpenter",
+"night": false,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "저 수다쟁이를 건축소에 앉히시지요. 망치를 쥐면 조용해지겠지요.",
+"title": "수다쟁이 목수"
+}, {
+"chapter": 1,
+"goal": "움막 완공",
+"id": "p_hut",
+"night": false,
+"reward": {
+"gold": 10
+},
+"reward_text": "금화 10",
+"ring": "Tab_build",
+"sebas": "오늘 밤 저자가 잘 곳부터. 비는 좀 샙니다만, 사슬보다는 낫지요.",
+"title": "지붕 하나"
+}, {
+"chapter": 1,
+"goal": "벌목장 놓기",
+"id": "p_lumber",
+"night": false,
+"reward": {},
+"reward_text": "",
+"ring": "Tab_build",
+"sebas": "나무는 저절로 생기지 않습니다. …일할 손은 곧 생길 겁니다.",
+"title": "나무가 필요하다"
+}, {
+"chapter": 1,
+"goal": "성문 면접에서 1명 이상 받기",
+"id": "p_interview",
+"night": false,
+"reward": {
+"food": 3
+},
+"reward_text": "빵 3",
+"ring": "",
+"sebas": "카드를 눌러 얼굴을 보시지요. …피가 진합니다. 아주 진합니다.",
+"title": "성문의 손님"
+}, {
+"chapter": 1,
+"goal": "벌목장 칸에 누구든 1명",
+"id": "p_worker",
+"night": false,
+"reward": {
+"wood": 10
+},
+"reward_text": "나무 10",
+"ring": "",
+"sebas": "나무 솜씨 ★가 높으면 더 빨리 벱니다.",
+"title": "일할 손"
+}, {
+"chapter": 1,
+"goal": "식당 완공 + 요리사 칸 1명",
+"id": "p_canteen",
+"night": false,
+"reward": {
+"grain": 5
+},
+"reward_text": "곡식 5",
+"ring": "Tab_build",
+"sebas": "인간은 하루에도 몇 번씩 먹습니다. 참 손이 많이 가는 종족이지요.",
+"title": "따뜻한 한 끼"
+}, {
+"chapter": 2,
+"goal": "성문을 눌러 출발",
+"id": "p_depart",
+"night": true,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "해가 졌습니다. 성문을 누르시면 나갑니다. 해 뜨기(06:00) 전에 돌아오십시오.",
+"title": "해 질 녘"
+}, {
+"chapter": 2,
+"goal": "서 1칸 늑대 2 이기기",
+"id": "p_wolves",
+"night": true,
+"reward": {},
+"reward_text": "경험치",
+"ring": "",
+"sebas": "카드를 한 번 눌러 보시죠. 피는 쓰라고 있는 겁니다.",
+"title": "숲의 굶주림"
+}, {
+"chapter": 2,
+"goal": "서 2칸 늑대 우두머리 이기기 (흔적 ① 잿빛 털)",
+"id": "p_alpha",
+"night": true,
+"reward": {},
+"reward_text": "매혹의 눈",
+"ring": "",
+"sebas": "무리엔 늘 우두머리가 있지요. 머리를 치면 몸은 흩어집니다.",
+"title": "무리의 우두머리"
+}, {
+"chapter": 2,
+"goal": "서 3칸 흔적을 살피기 (흔적 ② 큰 발자국)",
+"id": "p_tracks",
+"night": true,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "발자국이 굴 쪽으로 이어집니다. …그 앞에서 사람 비명이 들리는군요.",
+"title": "큰 발자국"
+}, {
+"chapter": 2,
+"goal": "서 4칸 늑대 떼에서 사냥꾼 구하기 (흔적 ③)",
+"id": "p_rescue",
+"night": true,
+"reward": {},
+"reward_text": "브람 (손님방)",
+"ring": "",
+"sebas": "인간 하나가 늑대에게 몰렸군요. 구하시면 빚이 생기고, 빚진 인간은 쓸모가 있습니다.",
+"title": "몰린 사냥꾼"
+}, {
+"chapter": 2,
+"goal": "성으로 귀환",
+"id": "p_return1",
+"night": true,
+"reward": {},
+"reward_text": "자원 정산",
+"ring": "",
+"sebas": "오늘은 여기까지. 해가 뜨면 아가씨는 바비큐가 되십니다.",
+"title": "해 뜨기 전에"
+}, {
+"chapter": 3,
+"goal": "창고 완공 → 창고 창을 열어 「버리기」 탭 보기",
+"id": "p_storage",
+"night": false,
+"reward": {
+"wood": 10
+},
+"reward_text": "나무 10",
+"ring": "Tab_build",
+"sebas": "어젯밤 전리품까지 들어오니 영주 집이 터지겠습니다. 창고를 지으시면 쌓아 둘 수 있는 양이 늘어납니다.",
+"title": "쌓아 둘 곳"
+}, {
+"chapter": 3,
+"goal": "사냥꾼 숙소 완공 → 브람 입주",
+"id": "p_lodge",
+"night": false,
+"reward": {
+"wood": 10
+},
+"reward_text": "나무 10",
+"ring": "Tab_build",
+"sebas": "약속은 지키셔야지요. 사냥꾼 숙소를 지으시면 저자가 들어갑니다. 침대 수만큼 사냥꾼을 둘 수 있습니다.",
+"title": "잘 곳부터"
+}, {
+"chapter": 3,
+"goal": "사냥 길드 완공 (파티 칸 1)",
+"id": "p_guild",
+"night": false,
+"reward": {
+"stone": 10
+},
+"reward_text": "돌 10",
+"ring": "Tab_build",
+"sebas": "같이 나갈 자리는 사냥 길드가 정합니다. 길드가 없으면 아가씨 혼자입니다.",
+"title": "함께 나갈 자리"
+}, {
+"chapter": 3,
+"goal": "브람 상태창에서 성향 고르기",
+"id": "p_stance",
+"night": false,
+"reward": {},
+"reward_text": "",
+"ring": "CompanionsButton",
+"sebas": "사냥꾼은 스스로 싸웁니다. 아가씨는 어떻게 싸울지만 정해 주시면 됩니다.",
+"title": "브람 알기"
+}, {
+"chapter": 3,
+"goal": "브람 상태창의 스킬 칸 눌러 보기",
+"id": "p_skill",
+"night": false,
+"reward": {
+"xp_bram": 20
+},
+"reward_text": "경험치 (브람) 20",
+"ring": "CompanionsButton",
+"sebas": "저자의 기술은 때가 되면 저절로 나갑니다. 무엇이 언제 나가는지는 여기 적혀 있지요.",
+"title": "브람의 기술"
+}, {
+"chapter": 3,
+"goal": "농장 완공 + 칸 1명",
+"id": "p_farm",
+"night": false,
+"reward": {
+"grain": 5
+},
+"reward_text": "곡식 5",
+"ring": "Tab_build",
+"sebas": "곡식 자루 바닥이 보입니다. 이제 땅에서 길러야지요.",
+"title": "곡식은 자라야 한다"
+}, {
+"chapter": 4,
+"goal": "브람을 파티에 넣고 출발",
+"id": "p_party",
+"night": true,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "혼자 다니시기엔 밤이 깁니다. 브람을 데려가시지요.",
+"title": "밤 채비"
+}, {
+"chapter": 4,
+"goal": "서 4칸 늑대 2 이기기 (기습)",
+"id": "p_ambush",
+"night": true,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "먼저 물렸군요. 숲은 공평하지 않습니다. 피가 줄면 아가씨는 더 사나워지십니다.",
+"title": "되돌아온 무리"
+}, {
+"chapter": 4,
+"goal": "서 5칸 잿빛 송곳니 쓰러뜨리기",
+"id": "p_fang",
+"night": true,
+"reward": {},
+"reward_text": "박쥐 둥지 설계도 · 잿빛 송곳니 이빨 · 은빛 인장",
+"ring": "",
+"sebas": "저것이 이 숲의 주인입니다. 무리를 부르니, 부른 놈부터 치우시지요.",
+"title": "잿빛 송곳니"
+}, {
+"chapter": 5,
+"goal": "밤의 전리품 1장 고르기 (이번만 칙령 3장)",
+"id": "p_spoils",
+"night": false,
+"reward": {},
+"reward_text": "고른 칙령",
+"ring": "",
+"sebas": "밤마다 하나씩 고르실 수 있습니다. 오늘은 특별히 칙령만 모아 왔습니다.",
+"title": "첫 전리품"
+}, {
+"chapter": 5,
+"goal": "송곳니 이빨을 영주나 브람의 장신구 칸에 장착",
+"id": "p_equip",
+"night": false,
+"reward": {},
+"reward_text": "",
+"ring": "LordButton",
+"sebas": "전리품은 걸치라고 있는 겁니다. 아가씨든 브람이든.",
+"title": "장비 장착"
+}, {
+"chapter": 5,
+"goal": "칙령 1장을 제단 칸에 장착",
+"id": "p_edict",
+"night": false,
+"reward": {
+"gold": 20
+},
+"reward_text": "금화 20",
+"ring": "LordButton",
+"sebas": "칙령은 영지의 법입니다. 낮 칙령은 바로, 밤 칙령은 다음 밤부터 듣습니다.",
+"title": "칙령 장착"
+}])
+chapters = PackedStringArray("빈 마을", "첫 사냥", "사냥꾼 브람", "잿빛 송곳니", "전리품")

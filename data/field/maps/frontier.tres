@@ -7662,6 +7662,7 @@ tutorial = {
 "kind": "beast",
 "lessons": [1],
 "level": 2,
+"ostep": "p_wolves",
 "site": "w_t1"
 }, {
 "battles": ["wolf_alpha"],
@@ -7670,36 +7671,31 @@ tutorial = {
 "level": 2,
 "site": "w_tw2_1",
 "tclue": 1,
-"title": "늑대 우두머리의 무리",
-"trinket": "wolf_tooth"
-}],
-2: [{
-"battles": ["bandit|wolf", "bandit|bandit_archer"],
-"enemy_first": [true, true],
-"kind": "bandit",
-"lessons": [3, 4],
-"level": 2,
-"safe_loot": true,
-"site": "e_t1",
+"title": "늑대 우두머리의 무리"
+}, {
+"kind": "clue",
+"site": "w_t3",
 "tclue": 2
 }, {
-"kind": "gather",
-"site": "w_t2"
-}, {
-"event": "lost_person",
-"kind": "event",
-"site": "w_t1"
+"battles": ["wolf|wolf|wolf"],
+"fight_label": "뛰어든다",
+"guest": "h_bram",
+"kind": "beast",
+"lessons": [3],
+"level": 2,
+"site": "w_t4",
+"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.",
+"tclue": 3,
+"title": "몰린 사냥꾼"
 }],
-3: [{
+2: [{
 "battles": ["wolf|wolf"],
 "enemy_first": [true],
 "kind": "beast",
-"lessons": [6],
-"level": 2,
-"site": "w_t3"
-}, {
-"kind": "clue",
+"lessons": [4],
+"level": 3,
+"ostep": "p_ambush",
 "site": "w_t4",
-"tclue": 3
+"title": "되돌아온 무리"
 }]
 }

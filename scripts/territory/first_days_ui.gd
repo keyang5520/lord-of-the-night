@@ -222,7 +222,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	inner.add_child(face)
 	if a.kind == "hunter":
-		_card_line(inner, ("첫 동료 — 둘 중 한 명 %s" if bool(a.get("first_pick", false)) else "사냥꾼 지원자 %s") % "★".repeat(int(a.star)), 16, GOLD)
+		_card_line(inner, "사냥꾼 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
 		_card_line(inner, "직업: %s" % _t.rules.hunter_job_names.get(a.job, a.job), 15)
 		_card_line(inner, "밤 사냥에 데려갈 수 있어요", 13, Color(1, 1, 1, 0.6))
 	elif a.kind != "companion":

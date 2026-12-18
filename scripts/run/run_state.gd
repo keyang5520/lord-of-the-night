@@ -203,11 +203,17 @@ var meal_penalty: int = 0
 ## 영지에서 성문으로 나간 시각 (0시부터 분, C-068). 밤 지도 시계가 여기서 시작. -1 = 해 질 녘 (18:00)
 var depart_clock: int = -1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## 서장 퀘스트 (C-139): 잿빛 송곳니까지 24단계 · 브람
+var opening: OpeningQuest
+## 이번 귀환 전리품이 서장 첫 전리품인가 (칙령 3장, 피 태그 1장 포함)
+var opening_spoils: bool = false
 
 
 func _init(p_plan: RunPlan) -> void:
 	plan = p_plan
 	witch = WitchLogic.new(load(WITCH_RULES))
+	opening = OpeningQuest.new(self)
+	opening.skipped = true  # 서장은 영지가 있는 새 게임만 (start)
 
 
 # ── 진행 ──────────────────────────────────────────────
@@ -227,6 +233,7 @@ func start() -> void:
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		_wire_board()
 		prologue = true
+		opening = OpeningQuest.new(self)  # 서장 퀘스트 (C-139)
 		quiet_day = 1
 	_link_edicts()
 	_begin_night()
@@ -488,6 +495,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 			if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
 				fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + battle_fatigue, 100)
 		_post_battle_heal(logic, list)
+		_forget_guest()
 		return
 	battle_index += 1
 	if is_night_over():
@@ -875,6 +883,8 @@ func stance_of(unit_id: String) -> BattleTypes.Stance:
 
 
 func set_stance(unit_id: String, stance: BattleTypes.Stance) -> void:
+	if opening != null and unit_id == opening.bram_id():  # 서장 「브람 알기」 (C-139)
+		opening.note("stance")
 	stances[unit_id] = stance
 
 
@@ -2727,7 +2737,7 @@ func _baron_reset() -> void:
 ## 새벽마다 (C-134): 나타남 (8일 06:00, 감찰 S · A면 10일 · C면 7칸) → 넓힌 일이 없으면 성 쪽으로 1칸 (감시면 2칸, 영지민 처음 50 넘으면 +1)
 ## → 열린 포탈 거점 칸이면 그날 밤 포위 · 성 (0칸)이면 그날 밤 반격 방어전. 동 문지기를 잡으면 그 자리에서 멈춤 (결전만 남음)
 func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bool = false, finale_lost: bool = false) -> void:
-	if not is_field() or territory == null or act_over != "":
+	if not is_field() or territory == null or act_over != "" or opening.active():  # 서장 동안 ⚑ 멈춤 (C-139)
 		return
 	var r: FieldRules = load("res://data/field/rules.tres")
 	if finale_lost:  # 결전 패배 (C-119 반격 예고는 _dwarf_dawn): ⚑를 성 앞 2칸에 → 새벽마다 넓히기와 상관없이 1칸
@@ -2898,6 +2908,8 @@ func make_night_map() -> NightMapLogic:
 	night.rage = realm_rage.duplicate()
 	night.rage_floor = rage_floor()  # C-135
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
+	night.west_only = opening.active()  # 서장 (C-139): 서쪽 줄기 · 가지만, 분노 · ⚑ 멈춤
+	night.bram_id = opening.bram_id()
 	night.baron = baron_flag.duplicate()
 	night.dwarf_favor = dwarf_favor
 	night.favor_quest_open = dwarf_favor >= night.rules.favor_quest_from and day - favor_quest_day >= night.rules.favor_quest_every
@@ -3045,6 +3057,14 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
 	picks_left = _picks_for_night(gatekeeper_tonight != "")
+	if opening.active():  # 서장 (C-139): 1 · 2밤은 자원 정산만, 송곳니 밤은 첫 전리품 (칙령 3장)
+		var fang: bool = night.flags.has("slain:" + OpeningQuest.FANG_SITE) and not opening.done.has("p_spoils")
+		picks_left = 1 if fang else 0
+		opening_spoils = fang
+		for s: Dictionary in opening.tick({"returned": true, "night": night}):
+			notes.append("★ 서장 %d/%d 완료 · %s%s" % [opening.number(String(s.id)), OpeningQuest.steps().size(), String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""])
+		opening.guest_meal()
+		notes.append_array(opening.take_messages())
 	last_night = {"rested": false, "gained": gained.duplicate(), "before_loss": before_loss, "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": [], "night_work": _night_work()}
 	dawn_pending = true
 	return gained
@@ -3087,6 +3107,7 @@ func rest_night() -> void:
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # 6일 밤을 쉼 = 상자를 못 치움 (C-137)
 		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류
+	opening.guest_meal()  # 손님방 브람 (C-139)
 	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work(), "notes": notes}
 	dawn_pending = true
 
@@ -3402,6 +3423,9 @@ func pick_spoil(entry: String, target: String = "") -> bool:
 				_welcome_visitor(id, String(entry.get_slice(":", 2)) if entry.get_slice_count(":") > 2 else "")
 		_:
 			return false
+	if opening_spoils:  # 서장 「첫 전리품」 (C-139)
+		opening_spoils = false
+		opening.note("spoils")
 	_end_pick()
 	return true
 
@@ -3601,6 +3625,8 @@ func _edict_pool() -> Array[CardData]:
 
 ## 전리품 3장 (C-055): 종류 확률 (칙령 55 · 포고 20 · 다듬기 10 …) → 최소 1장은 칙령 → 칙령은 등급 확률 · 금색 보장 · 같은 태그 보장
 func _draw_spoils() -> PackedStringArray:
+	if opening_spoils:  # 서장 첫 전리품 (C-139): 이번만 칙령 3장, 피 태그 1장 포함
+		return _opening_edicts()
 	var kinds: Array[String] = []
 	for i in plan.edict_offer_size:
 		kinds.append(_pick_spoil_kind(kinds))
@@ -3875,7 +3901,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3981,6 +4007,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	if bool(sg.get("baron", false)):
 		run.siege["baron"] = true
 	run.baron_flag = d.get("baron_flag", {})
+	run.opening.load_dict(d.get("opening", {}))  # 옛 저장 = 서장 끝난 것으로
+	run.opening_spoils = bool(d.get("opening_spoils", false))
 	run.influence_warned = bool(d.get("influence_warned", false))
 	for key: String in ["k", "base", "day", "refugees"]:  # JSON 숫자는 float로 옴
 		if run.baron_flag.has(key):
@@ -4671,7 +4699,7 @@ func finish_territory_battle(logic: BattleLogic) -> Array[String]:
 
 ## 1막 메인퀘스트 문구 (C-133, 단계 1~5). 할 일 줄 맨 위 금색 한 줄
 const MAIN_QUEST: Array[String] = [
-	"살아남기 (튜토리얼)",
+	"서장 · 잿빛 송곳니",
 	"장부에 오르기 — 7일 감찰 통과",
 	"남작군을 막아라 — 케일 남작령 흔적 %d/%d",
 	"금니의 장부 — 금니 바르그 (17칸)",
@@ -4688,8 +4716,7 @@ func main_quest_stage(night_flags: Dictionary = {}) -> int:
 	var realm: String = NightMapLogic.ACT1_FINALE_REALM
 	if has.call("gate:" + realm):
 		return 5
-	var map: NightMapData = load(FRONTIER_MAP)
-	if map.tutorial.has(tutorial_step()):
+	if opening.active():  # 서장 (C-139)
 		return 1
 	if territory != null and not bool(territory.audit.result.get("done", false)):
 		return 2
@@ -4701,10 +4728,12 @@ func main_quest_stage(night_flags: Dictionary = {}) -> int:
 
 
 ## 지금 메인퀘스트 한 줄 ("" = 없음)
-func main_quest_line(night_flags: Dictionary = {}) -> String:
+func main_quest_line(night_flags: Dictionary = {}, at_night: bool = false) -> String:
 	var stage: int = main_quest_stage(night_flags)
 	if stage == 0:
 		return ""
+	if stage == 1 and opening.active():  # 서장 (C-139): 지금 단계 한 줄
+		return opening.line(at_night)
 	if stage == 3:
 		var r: FieldRules = load("res://data/field/rules.tres")
 		var n: int = 0
@@ -4733,3 +4762,61 @@ func _village_tribute(notes: Array[String]) -> void:
 			territory.gain(res, int(data.tribute[res]))
 			parts.append("%s %d" % [TerritoryLogic.resource_name(res), int(data.tribute[res])])
 		notes.append("%s에서 공물이 왔습니다: %s." % [data.display_name, " · ".join(parts)])
+
+
+## 서장 첫 전리품 (C-139): 칙령 3장, 그중 1장은 피 태그
+func _opening_edicts() -> PackedStringArray:
+	var drawn: PackedStringArray = _draw_edicts(plan.edict_offer_size)
+	var has_blood: bool = false
+	for id: String in drawn:
+		var card: CardData = load_edict(id)
+		if card != null and Array(card.tags).has("blood"):
+			has_blood = true
+	if not has_blood and not drawn.is_empty():
+		var bloods: Array[CardData] = _edict_pool().filter(func(c: CardData) -> bool: return Array(c.tags).has("blood") and not drawn.has(c.id))
+		if not bloods.is_empty():
+			drawn[drawn.size() - 1] = bloods[rng.randi_range(0, bloods.size() - 1)].id
+	var out: PackedStringArray = []
+	for id: String in drawn:
+		out.append("edict:" + id)
+	return out
+
+
+## 서장 몰린 사냥꾼 (C-139): 그 전투만 함께 싸우는 브람 (아직 동료가 아님). 뒷줄 빈 칸 (없으면 앞줄), 레벨 = 합류 레벨
+const GUEST_ID: String = "guest_bram"
+
+
+func add_guest_ally(encounter: EncounterData, who: String) -> void:
+	if who != OpeningQuest.BRAM or encounter == null:
+		return
+	var r: TerritoryRules = _territory_rules()
+	var base: UnitData = load("res://data/units/%s.tres" % String(r.hunter_jobs.get(OpeningQuest.BRAM_JOB, "blacksmith")))
+	var unit: UnitData = base.duplicate()
+	var mult: float = r.hunter_star_mult[clampi(OpeningQuest.BRAM_STAR, 1, 5) - 1]
+	unit.id = GUEST_ID
+	unit.display_name = OpeningQuest.BRAM_NAME
+	unit.star = OpeningQuest.BRAM_STAR
+	unit.max_hp = roundi(base.max_hp * mult)
+	unit.attack = roundi(base.attack * mult)
+	unit.start_loyalty = 100
+	Units.extra[unit.id] = unit
+	Units.templates[unit.id] = base.id
+	var slot: int = -1
+	for s: int in [3, 4, 1, 0, 2]:
+		if not encounter.party_slots.has(s):
+			slot = s
+			break
+	if slot == -1:
+		return
+	encounter.party.append(unit)
+	encounter.party_slots.append(slot)
+	encounter.party_levels.append(join_level())
+
+
+## 손님 아군은 전투가 끝나면 기록에서 지움 (경험 · HP · 피로 · 부상)
+func _forget_guest() -> void:
+	for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
+		table.erase(GUEST_ID)
+	injured.erase(GUEST_ID)
+	Units.extra.erase(GUEST_ID)
+	Units.templates.erase(GUEST_ID)

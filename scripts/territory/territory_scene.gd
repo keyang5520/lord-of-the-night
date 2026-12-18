@@ -29,6 +29,9 @@ var _t: TerritoryLogic
 var _mode: Mode = Mode.SELECT
 ## 오른쪽 클릭으로 지운 도로 칸 수 (저장 안 함, 1일 꼭 따라가기 「길 지우기」가 단계 시작 때 값과 비교, C-131)
 var roads_erased: int = 0
+## 서장 (C-139): 조건을 보는 간격 · 세바스 한 줄을 띄운 마지막 단계
+var _opening_wait: float = 0.0
+var _opening_said: String = ""
 var _build_id: String = ""
 var _move_uid: int = 0  # 옮기는 건물 (C-072, Mode.MOVE)
 var _selected_uid: int = 0
@@ -271,6 +274,10 @@ func _process(delta: float) -> void:
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
 	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
+	_opening_wait -= delta
+	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
+		_opening_wait = 0.5
+		_opening_check()
 	_check_baron_envoy()  # C-136: 4일 남작의 사자 (상인보다 먼저)
 	_check_merchant()
 	_check_wanderers()
@@ -759,6 +766,73 @@ func _finish_road(from: Vector2i, to: Vector2i) -> void:
 	_refresh()
 
 
+## 서장 퀘스트 (C-139): 해낸 단계 → 기록 · 보상 줄 · 할 일 다시 그림. [안내 받기]면 장 제목 · 새 단계의 세바스 한 줄 (1장은 꼭 따라가기 대사가 대신).
+## 밤 단계 대사는 해 질 녘 (성문이 열린 뒤)에만. 서장 끝 → 큰 글 「서장 끝」 + 세바스
+func _opening_check() -> void:
+	var op: OpeningQuest = _run.opening if _run != null else null
+	if op == null or (not op.active() and op.end_shown) or op.skipped:
+		return
+	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy():
+		return
+	var done: Array[Dictionary] = op.tick()
+	for line: String in op.take_messages():
+		_log(line)
+	for s: Dictionary in done:
+		var said: String = "★ 서장 %d/%d 완료 · %s%s" % [op.number(String(s.id)), OpeningQuest.steps().size(), String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""]
+		_log(said)
+		_prompt.text = said
+	if not done.is_empty():
+		_refresh()
+	var guide: bool = GameState.guide_is_on()
+	if not op.active():
+		op.end_shown = true
+		_refresh()
+		if guide:
+			_show_chapter("서장 끝 — 잿빛 송곳니")
+			GameState.first_guide.say([OpeningQuest.END_LINE] as Array[String])
+		return
+	var cur: Dictionary = op.current(false)
+	if cur.is_empty():
+		return
+	if bool(cur.night) and not portal_open():  # 밤 단계는 해 질 녘에
+		return
+	if _guide.hard_active():  # 1일 꼭 따라가기 (서장 1장) 동안엔 그 대사 · 고리가 대신 (장 제목도 미룸)
+		return
+	var chapter: int = op.take_chapter(false)
+	if not guide:
+		_opening_said = String(cur.id)
+		return
+	if chapter > 1:  # 1장은 꼭 따라가기 대화창이 대신 (장 제목은 2장부터)
+		_show_chapter(OpeningQuest.chapter_title(chapter))
+	if String(cur.id) != _opening_said:
+		_opening_said = String(cur.id)
+		if int(cur.chapter) >= 2 and String(cur.sebas) != "":
+			GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+
+
+## 장 제목 큰 글 (C-139): 1.5초 · 누르면 넘김, 떠 있는 동안 시계 멈춤 (_cutscene)
+func _show_chapter(text: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 25
+	add_child(layer)
+	var banner := ChapterBanner.new()
+	banner.setup(text)
+	_cutscene = banner
+	banner.finished.connect(func() -> void:
+		layer.queue_free()
+		if _cutscene == banner:
+			_cutscene = null)
+	layer.add_child(banner)
+
+
+## 서장 단계 줄을 누름 (C-139): [안내 받기]면 그 단계의 세바스 한 줄 + 고리, [혼자 하기]면 툴팁만
+func _opening_replay() -> void:
+	var cur: Dictionary = _run.opening.current(false) if _run != null else {}
+	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
+		return
+	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+
+
 ## 영지를 키울 이유 사건 (C-138): 6일 우물 옆 기침 · ⚑ 3칸 방어 권유 · 영주 집 유품 글 장면
 func _check_reasons() -> void:
 	if _report_box.visible or is_instance_valid(_cutscene):
@@ -864,6 +938,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		if _mode == Mode.ROAD and _t.remove_road(cell):  # 도로 칸 오른쪽 클릭 = 그 칸 지움 (C-040, 글 없음 C-089)
 			roads_erased += 1  # 1일 꼭 따라가기 「길 지우기」 (C-131)
+			_run.opening.note("road_erase")  # 서장 1 「길을 내라」 (C-139)
 			_prompt.text = ""
 			_refresh()
 			return
@@ -1297,6 +1372,7 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 		_storage_screen.close()
 		open_shop("sell"))
 	_storage_screen.building_action.connect(_storage_building_action)
+	_storage_screen.drop_tab_shown.connect(func() -> void: _run.opening.note("storage_drop"))  # 서장 14 (C-139)
 	layer.add_child(_storage_screen)
 	GameState.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
 
@@ -1908,6 +1984,7 @@ func open_todos() -> void:
 
 func _refresh_todos() -> void:
 	for child in _todo_box.get_children():
+		_todo_box.remove_child(child)  # 이름 (MainQuest 등)이 새 줄과 겹치지 않게 바로 뺌
 		child.queue_free()
 	var open: bool = _pref("todo_open", true)
 	var left: int = _t.todos_left()
@@ -1922,7 +1999,22 @@ func _refresh_todos() -> void:
 		mq.custom_minimum_size = Vector2(300, 0)
 		mq.add_theme_font_size_override("font_size", 14)
 		mq.add_theme_color_override("font_color", Color("f1c40f"))
+		if _run.opening.active():  # 서장 (C-139): 누르면 그 단계의 세바스 한 줄 다시 · 끝 조건 툴팁
+			var cur: Dictionary = _run.opening.current(false)
+			mq.tooltip_text = String(cur.get("goal", ""))
+			mq.mouse_filter = Control.MOUSE_FILTER_IGNORE if _guide.hard_active() else Control.MOUSE_FILTER_STOP  # 1장 꼭 따라가기 동안엔 고리 클릭을 가리지 않게
+			mq.gui_input.connect(func(event: InputEvent) -> void:
+				var click := event as InputEventMouseButton
+				if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+					_opening_replay())
 		_todo_box.add_child(mq)
+	if _run != null and _run.opening.bram == "guest":  # 서장 13 (C-139): 손님방의 브람
+		var guest := Label.new()
+		guest.name = "BramGuestTodo"
+		guest.text = "브람 — 손님방 (사냥꾼 숙소가 있어야 동료가 됨)"
+		guest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		guest.add_theme_font_size_override("font_size", 12)
+		_todo_box.add_child(guest)
 	if _t.reasons.road_todo() != "":  # 큰길 봉쇄 (C-138)
 		var road := Label.new()
 		road.name = "RoadTodo"
