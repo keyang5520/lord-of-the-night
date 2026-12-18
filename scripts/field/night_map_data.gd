@@ -9,9 +9,9 @@ extends Resource
 const REALMS: Dictionary = {
 	"west": {"name": "서 · 은갈기 늑대인간 부족령", "short": "은갈기 부족령", "color": Color("4caf50"),
 		"rule": "짙은 숲 — 옆 칸까지만 보인다 · 늑대 무리가 다가온다", "motto": "길을 잃기 쉽지만 먹을 것은 많다"},
-	"east": {"name": "동 · 이웃 남작령", "short": "남작령", "color": Color("e0a030"),
+	"east": {"name": "동 · 케일 남작령", "short": "남작령", "color": Color("e0a030"),
 		"rule": "눈에 띔 — 큰길에서 싸우면 내일 의심 +1 · 금화 ×1.5", "motto": "빠르고 돈이 되지만 눈에 띈다"},
-	"south": {"name": "남 · 망령 수도원령", "short": "수도원령", "color": Color("a8a0c8"),
+	"south": {"name": "남 · 성 오도 수도원령", "short": "수도원령", "color": Color("a8a0c8"),
 		"rule": "아래로 — 지하 묘소는 한 층씩 · 내려갈수록 적 +1레벨 · 피 ×1.5", "motto": "깊이 내려갈수록 피가 진하다"},
 	"north": {"name": "북 · 브론의 드워프 국경령", "short": "드워프 국경령", "color": Color("8fa8c8"),
 		"rule": "경보 — 드워프와 싸울 때마다 종 +1, 3이면 남은 북쪽 적 +1레벨 · 순찰대", "motto": "느리고 단단하지만 쇠가 나온다"},

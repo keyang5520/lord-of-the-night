@@ -35,6 +35,6 @@ mine_golem,광산 골렘,boss,beast,frontier,front,1300,22,10,2,fire,,,,front,fa
 moon_wolf,달의 늑대,boss,werewolf,frontier,front,1700,32,5,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,false,60,0,120,늑대 송곳니 2,서 문지기 (C-119 새로 · 수치 임시 · 스킬은 잿빛 송곳니 것),beast,
 bone_abbot,뼈 수도원장,boss,undead,frontier,front,1600,30,7,2,fire,ghoul_claw|wraith_wail,,,lord_first,false,60,40,120,뼈 3,남 문지기 (C-119 새로 · 수치 · 스킬 임시: 구울 발톱 · 망령 울음),church,none
 astra,은갈기 아스트라,boss,werewolf,frontier,front,2400,36,7,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,true,80,0,150,,서 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),beast,
-baron,이웃 남작,boss,empire,frontier,front,2300,34,8,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,80,120,150,,동 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),bandit,
-abbot,망령 수도원장,boss,church,frontier,front,2200,35,7,2,dark,bandit_slash|wraith_wail,silver_axe,,lord_first,true,80,60,150,,남 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),church,
+baron,베르톨트 케일,boss,empire,frontier,front,2300,34,8,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,80,120,150,,동 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),bandit,
+abbot,망령 수도원장 오도,boss,church,frontier,front,2200,35,7,2,dark,bandit_slash|wraith_wail,silver_axe,,lord_first,true,80,60,150,,남 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),church,
 bron,강철수염 브론,boss,dwarf,frontier,front,2600,34,11,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,80,100,150,철 5,북 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),dwarf,

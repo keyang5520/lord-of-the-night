@@ -10,7 +10,7 @@
 [resource]
 script = ExtResource("4_1ocsj")
 id = "abbot"
-display_name = "망령 수도원장"
+display_name = "망령 수도원장 오도"
 max_hp = 2200
 attack = 35
 defense = 7

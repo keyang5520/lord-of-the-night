@@ -115,7 +115,7 @@ e_t19,east,trunk,19,,,,0.8346,0.525
 e_t20,east,trunk,20,,base,남작 성 앞 진지,0.8506,0.5307
 e_t21,east,trunk,21,,,,0.8674,0.5273
 e_t22,east,trunk,22,,,,0.8846,0.5151
-e_t23,east,trunk,23,,core,남작 (가안),0.9013,0.4971
+e_t23,east,trunk,23,,core,베르톨트 케일,0.9013,0.4971
 e_b0_1,east,branch,,,,,0.5809,0.5087
 e_b0_2,east,branch,,,,,0.5886,0.518
 e_b0_2_w1,east,twig,,3,,,0.5917,0.5291
@@ -209,7 +209,7 @@ s_t19,south,trunk,19,,,,0.475,0.8346
 s_t20,south,trunk,20,,base,수도원 앞 진지,0.4693,0.8506
 s_t21,south,trunk,21,,,,0.4727,0.8674
 s_t22,south,trunk,22,,,,0.4849,0.8846
-s_t23,south,trunk,23,,core,수도원장 (가안),0.5029,0.9013
+s_t23,south,trunk,23,,core,망령 수도원장 오도,0.5029,0.9013
 s_b0_1,south,branch,,,,,0.5226,0.5782
 s_b0_2,south,branch,,,,,0.5331,0.5842
 s_b0_2_w1,south,twig,,3,,,0.5445,0.5853

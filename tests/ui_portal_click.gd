@@ -188,7 +188,7 @@ func _run() -> void:
 	scene._run.dawn_pending = false
 	await _click(_portal_point(scene))
 	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("아직 해가 떠 있습니다"), "낮 포탈 클릭 → 낮 문구")
-	_check(_all_text(_cbox()).contains("밤의 땅"), "창에 갈 곳: 밤의 땅 · 출전 위치 (C-053) (%s)" % _all_text(_cbox()).strip_edges())
+	_check(_all_text(_cbox()).contains("황혼 변경"), "창에 갈 곳: 황혼 변경 · 출전 위치 (C-053) (%s)" % _all_text(_cbox()).strip_edges())
 	var minute: float = scene._minute
 	await _frames(3)
 	_check(scene._minute == minute, "창이 떠 있는 동안 낮 시계 멈춤")

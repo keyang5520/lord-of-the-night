@@ -3430,6 +3430,11 @@ func _test_suspicion() -> void:
 	_check(t.secret.choice_block_reason("hush") != "", "[입막음]은 사람이 있어야")
 	t.secret.answer_event("excuse")
 	_check(t.suspicion == 15, "[둘러댐] 성공 → −5")
+	var keep: int = t.suspicion
+	t.secret.daily(report)
+	_check(t.secret.accomplice_day == 0 and t.book.people.any(func(p: Dictionary) -> bool: return p.log.any(func(l: String) -> bool: return SecretLogic.ACCOMPLICE_LINES.any(func(a: String) -> bool: return l.contains(a)))),
+		"C-132 공범 줄: 핑계가 먹힌 날 하루 끝 → 영지민 일지에 그 핑계를 따라 한 줄")
+	t.suspicion = keep
 	t.rules.excuse_success = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	t.secret.event = {"id": "noise", "minute": 0, "person": 0, "done": false}
 	t.secret.answer_event("excuse")

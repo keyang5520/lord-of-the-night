@@ -181,6 +181,8 @@ var quest_humans: int = 0
 var quest_church: int = 0
 var quest_rescued: int = 0
 var notes: Array[String] = []
+## 이 밤 나그네의 피를 마셨나 (C-132: 마르타가 있으면 새벽 보고에 한 줄)
+var drank_traveler: bool = false
 var captives: Array[String] = []
 var loyalty_change: int = 0
 ## 핀 사이 이동 시간 배율 (칙령 달빛 걸음 −10% · 그림자 4장 −20%, C-047)
@@ -1706,7 +1708,7 @@ func in_tutorial() -> bool:
 ## 튜토리얼의 송곳니 흔적 (C-120): ① 1일 늑대 우두머리의 잿빛 털 · ② 2일 도적의 말 · ③ 3일 발자국
 const TUTORIAL_CLUES: Array[String] = [
 	"우두머리의 목덜미에 낯선 잿빛 털이 엉겨 있다. 이 숲엔 더 큰 것이 산다.",
-	"쓰러진 도적이 중얼거린다. 「회색 늑대 떼가 우리 야영지를 털어 갔어… 서쪽 굴 쪽으로.」",
+	"쓰러진 도적이 중얼거린다. 「회색 늑대 떼가 우리 야영지를 털어 갔어… 서쪽 굴 쪽으로.」 묶인 말 엉덩이에 낙인. 늑대 머리와 화살 — 케일 가문의 문장이다.",
 	"진흙에 찍힌 발자국. 손바닥 둘을 합친 것보다 크다. 굴 쪽으로 이어진다.",
 ]
 
@@ -2727,6 +2729,8 @@ func _choose(pin: Dictionary, i: int) -> String:
 	if fx.has("blood"):
 		_add_loot("blood", staged(fx.blood))
 		parts.append("피 %+d" % staged(fx.blood))
+		if pin.kind == "traveler" and staged(fx.blood) > 0:
+			drank_traveler = true
 	if fx.has("gold"):
 		_add_loot("gold", staged(fx.gold))
 		parts.append("금화 %+d" % staged(fx.gold))
@@ -3451,7 +3455,7 @@ func to_dict() -> Dictionary:
 		"minutes": minutes, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "scout_left": scout_left, "shadow_left": shadow_left, "blood_return_left": blood_return_left, "scent_left": scent_left,
 		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "sun_hits": sun_hits,
-		"suspicion": suspicion, "notes": notes.duplicate(), "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
+		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
@@ -3532,6 +3536,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.revealed = int(d.get("revealed", 0))
 	night.suspicion = int(d.get("suspicion", 0))
 	night.notes.assign(d.get("notes", []))
+	night.drank_traveler = bool(d.get("drank_traveler", false))
 	night.captives.assign(d.get("captives", []))
 	night.loyalty_change = int(d.get("loyalty_change", 0))
 	night.stage = int(d.get("stage", 1))

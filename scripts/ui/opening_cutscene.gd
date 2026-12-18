@@ -285,6 +285,21 @@ func _draw_castle_fire() -> void:
 		_r(kx + 5, ky - 4, 2, 6, silver.darkened(0.3))
 		_art.draw_line(Vector2(kx - 2, ky + 2), Vector2(kx - 6, ky - 34), Color(0.55, 0.45, 0.35), 1.0)
 		_r(kx - 7, ky - 37, 2, 4, silver.lightened(0.3))
+	# 성문 안쪽에서 문을 연 은빛 기사 (뒷모습, 망토 · 은창, C-132 「끝내자, 영애.」)
+	var back := Color(0.8, 0.83, 0.9)
+	_r(156, 128, 8, 14, back)
+	_r(157, 121, 6, 7, back.lightened(0.1))
+	_r(155, 130, 10, 18, Color(0.55, 0.1, 0.12, 0.85))  # 망토
+	_art.draw_line(Vector2(166, 150), Vector2(170, 112), Color(0.85, 0.88, 0.95), 1.5)
+	# 성 뒷길의 길잡이: 등불을 든 사냥꾼 실루엣 하나 (얼굴 없음, C-132)
+	var guide := Color(0.03, 0.02, 0.03)
+	_r(64, 132, 6, 12, guide)
+	_r(65, 127, 4, 5, guide)
+	_r(65, 144, 2, 6, guide)
+	_r(68, 144, 2, 6, guide)
+	var lamp: float = 0.75 + 0.25 * sin(_time * 6.0)
+	_art.draw_circle(Vector2(73, 140), 7, Color(1.0, 0.7, 0.3, 0.18 * lamp))
+	_r(72, 138, 3, 4, Color(1.0, 0.75, 0.35, lamp))
 
 
 ## 1. 밤길을 달리는 마차 (뒤쪽 하늘이 불빛)

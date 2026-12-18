@@ -1,6 +1,6 @@
 extends Control
 ## 1막 끝 화면 (C-119, story/act1.md 4장). RunState.act_over로 갈림:
-##   "won:<영지>"       결전 승리 — 무릎 꿇은 영지의 상징 → 지도에 피의 깃발 → 남은 세 영지 · 제국 실루엣 → 「나라를 지으시죠」
+##   "won:<영지>"       결전 승리 — 케일 남작령이면 7장면 (반지 · 남작 처리 고르기 · 깃발 · 명령서 · 카시안 · 은빛 행렬 · 「나라를 지으시죠」, C-132)
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
 ## 글을 한 장씩 넘기고, 끝에 [메뉴로] (진 판은 저장을 지움 = 1막 처음부터 · 이긴 판의 저장은 그대로)
@@ -13,6 +13,8 @@ var _won: bool = false
 var _title: Label
 var _text: Label
 var _next: Button
+## 케일 남작 처리 고르기 버튼 줄 (C-132, 고르기 줄에서만 보임)
+var _choices: HBoxContainer
 
 
 func _ready() -> void:
@@ -61,12 +63,42 @@ func _build_ui(over: String) -> void:
 	_next.custom_minimum_size = Vector2(200, 40)
 	_next.pressed.connect(_advance)
 	box.add_child(_next)
+	_choices = HBoxContainer.new()
+	_choices.name = "EndingChoices"
+	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
+	_choices.add_theme_constant_override("separation", 16)
+	_choices.visible = false
+	box.add_child(_choices)
+	for c: Dictionary in EndingText.BARON_CHOICES:
+		var pick := Button.new()
+		pick.name = "EndingChoice_" + String(c.id)
+		pick.text = "%s (%s)" % [c.label, c.path]
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.custom_minimum_size = Vector2(220, 40)
+		pick.pressed.connect(_choose.bind(String(c.id)))
+		_choices.add_child(pick)
 
 
 func _show() -> void:
-	_text.text = _lines[_index] if _index < _lines.size() else ""
+	var line: String = _lines[_index] if _index < _lines.size() else ""
+	var choosing: bool = line == EndingText.CHOICE
+	_text.text = EndingText.CHOICE_PROMPT if choosing else line
+	_choices.visible = choosing
+	_next.visible = not choosing
 	var last: bool = _index >= _lines.size() - 1
 	_next.text = ("메뉴로" if _won else "메뉴로 (1막 처음부터)") if last else "▶"
+
+
+## 케일 남작 처리 (C-132): 고른 것을 런에 남기고 (2막에 흔적) 그 뒷글로 바꿔 보임
+func _choose(id: String) -> void:
+	var run: RunState = GameState.run
+	if run != null:
+		for c: Dictionary in EndingText.BARON_CHOICES:
+			run.field_flags.erase("act1_baron:" + String(c.id))
+		run.field_flags["act1_baron:" + id] = true
+		GameState.save_run()
+	_lines[_index] = EndingText.choice_text(id)
+	_show()
 
 
 func _advance() -> void:

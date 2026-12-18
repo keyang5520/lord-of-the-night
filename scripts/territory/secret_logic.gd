@@ -24,6 +24,21 @@ var counted: Dictionary = {}
 var event: Dictionary = {}
 var event_day: int = -1
 var last_event: String = ""
+## 세바스 핑계가 먹힌 날 (C-132 공범 줄): 그날 하루 끝에 영지민 하나가 일지에 그 핑계를 따라 함. 0 = 없음
+var accomplice_day: int = 0
+## 공범 줄 (C-132, story/act1.md): 핑계를 들은 영지민이 일지에 스스로 믿기로 한 한 줄
+const ACCOMPLICE_LINES: Array[String] = [
+	"영주님 창에 또 불이 켜졌다. 책을 읽으시는 거겠지. 우리는 그렇게 정했다.",
+	"아가씨는 몸이 약하셔서 낮에 못 나오신다. 누가 물으면 그렇게 말하기로 했다.",
+	"밤에 성 쪽에서 비명 같은 게 들렸다. 부엉이였다. 다들 부엉이라고 했다.",
+	"세바스 어르신 말씀이 맞다. 귀한 집 아가씨는 원래 창백하시다.",
+	"옆집 사람이 영주님 이야기를 꺼내려다 말았다. 요즘 그런 일이 잦다.",
+	"영주님이 우리를 먹여 살리신다. 밤에 뭘 하시든 그건 영주님 일이다.",
+	"교회 사람이 뭘 물었다. 햇빛 병이라고 했다. 내가 말해 놓고도 그럴듯했다.",
+	"아이가 영주님 이가 뾰족하다고 했다. 잘못 본 거라고 일러 줬다.",
+	"닭이 또 한 마리 없어졌다. 여우 짓이다. 여우 짓이어야 한다.",
+	"오늘도 아무 일 없었다. 아무 일도 없었다고, 다들 그렇게 말한다.",
+]
 ## 제국 서기 출신이 알려 준 질문 ("" = 없음)
 var clerk_hint: String = ""
 ## 감찰 통과 뒤 정한 영지 이름
@@ -209,6 +224,9 @@ func daily(report: Array[String]) -> void:
 	report.append(ledger_line())
 	ledger.clear()
 	ledger_from = t.suspicion
+	if accomplice_day > 0 and not t.book.people.is_empty():  # 공범 줄 (C-132): 세바스의 핑계를 영지민이 따라 함
+		accomplice_day = 0
+		t.book.add_log(t.book.people[t.rng.randi_range(0, t.book.people.size() - 1)], ACCOMPLICE_LINES[t.rng.randi_range(0, ACCOMPLICE_LINES.size() - 1)])
 	var lines: PackedStringArray = _rumors()
 	if not lines.is_empty() and not t.book.people.is_empty():
 		var line: String = lines[t.rng.randi_range(0, lines.size() - 1)]
@@ -488,6 +506,7 @@ func answer_event(choice: String) -> String:
 			if t.rng.randf() < excuse_chance():
 				add(-t.rules.excuse_success_value, "핑계")
 				how = "세바스가 그럴듯하게 둘러댔습니다"
+				accomplice_day = t.day
 			else:
 				add(roundi(base * t.rules.excuse_fail_mult), "의심 사건")
 				how = "둘러댄 말이 오히려 의심을 샀습니다"
@@ -538,7 +557,7 @@ func to_dict() -> Dictionary:
 	return {"ledger": ledger.duplicate(), "ledger_from": ledger_from, "crusade_day": crusade_day, "tithe_day": tithe_day, "trial": trial.duplicate(), "trials_done": trials_done, "last_trial_day": last_trial_day,
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
 		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
-		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid}
+		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -556,6 +575,7 @@ func load_dict(d: Dictionary) -> void:
 	for x in d.get("fake_hunt_days", []):
 		fake_hunt_days.append(int(x))
 	fake_hunt_pending = int(d.get("fake_hunt_pending", 0))
+	accomplice_day = int(d.get("accomplice_day", 0))
 	hunters_tonight = bool(d.get("hunters_tonight", false))
 	hunters_rest_until = int(d.get("hunters_rest_until", 0))
 	hunters_count = int(d.get("hunters_count", 0))

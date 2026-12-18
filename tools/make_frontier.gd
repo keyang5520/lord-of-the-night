@@ -85,9 +85,9 @@ const STRONG: Dictionary = {
 const FINALE: Dictionary = {
 	"west": {"lord": "은갈기 아스트라", "army": "은갈기 부족", "symbol": "은빛 갈기 깃발", "level": 12,
 		"battles": ["were_scout|were_scout|sigil_wolf|wolf", "were_scout|sigil_wolf|were_scout", "were_scout|astra|sigil_wolf"]},
-	"east": {"lord": "이웃 남작", "army": "남작군", "symbol": "남작의 인장 반지", "level": 12,
+	"east": {"lord": "베르톨트 케일", "army": "남작군", "symbol": "남작의 인장 반지", "flag": "케일 가문 깃발", "level": 12,
 		"battles": ["road_patrol|road_patrol|crossbowman|road_patrol", "road_patrol|bandit_raider|crossbowman", "road_patrol|baron|crossbowman"]},
-	"south": {"lord": "망령 수도원장", "army": "수도원군", "symbol": "은 성물함", "level": 12,
+	"south": {"lord": "망령 수도원장 오도", "army": "수도원군", "symbol": "은 성물함", "level": 12,
 		"battles": ["ruin_skeleton|ruin_golem|wraith|ruin_skeleton", "silver_monk|priest|wraith", "silver_monk|abbot|wraith"]},
 	"north": {"lord": "강철수염 브론", "army": "브론군", "symbol": "브론의 강철 망치", "level": 12,
 		"battles": ["dwarf_shield|turret|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_gunner|turret", "dwarf_shield|bron|dwarf_gunner"]},
@@ -118,7 +118,7 @@ const TUTORIAL: Dictionary = {
 func _init() -> void:
 	var map := NightMapData.new()
 	map.id = "frontier"
-	map.display_name = "밤의 땅"
+	map.display_name = "황혼 변경"
 	for realm: String in ZONES:
 		for i in NightMapData.PARTS.size():
 			var first_k: int = 1 if i == 0 else int(NightMapData.PARTS[i - 1][0]) + 1

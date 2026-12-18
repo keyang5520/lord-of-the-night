@@ -2792,6 +2792,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		sync_companions_to_territory()
 	var notes: Array[String] = night.notes.duplicate()
 	_night_specials(night, notes)
+	if night.drank_traveler and recruited.has(NightMapLogic.MARTHA):  # C-132: 마르타는 아무 말 없이
+		notes.append("마르타가 말없이 국 한 그릇을 더 떠 두었다.")
 	_take_arrivals(notes)  # 길 잃은 사람 · 낮에 설득한 포로 → 새벽에 성으로 (C-099)
 	_count_sites(night)
 	if night.cart_visited and territory != null:  # 어둠의 상인: 들른 뒤 2밤은 안 옴
@@ -3819,7 +3821,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for id in d.get("injured", []):
 		run.injured.append(String(id))
 	if run.drop_old_map_flags() and run.last_night.has("notes"):
-		(run.last_night.notes as Array).append("세바스: 밤의 땅이 다시 그려졌습니다. 가 본 길의 기록이 지워졌으니, 1막을 새로 시작하시길 권합니다.")
+		(run.last_night.notes as Array).append("세바스: 황혼 변경 지도가 다시 그려졌습니다. 가 본 길의 기록이 지워졌으니, 1막을 새로 시작하시길 권합니다.")
 	return run
 
 
@@ -4133,7 +4135,7 @@ func departure_region(day: int) -> Dictionary:
 		for d in (portal_options() if portal_pick != "" else deploy_options()):
 			if d.id == want:
 				at = String(d.name)
-		return {"id": "frontier", "name": "밤의 땅 (%s에서 출전)" % at, "open": true, "unlock_day": 0}
+		return {"id": "frontier", "name": "황혼 변경 (%s에서 출전)" % at, "open": true, "unlock_day": 0}
 	var list: Array[Dictionary] = regions(day)
 	for r in list:
 		if r.id == region and r.open:

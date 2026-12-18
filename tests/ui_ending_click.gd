@@ -49,6 +49,34 @@ func _run() -> void:
 	next.pressed.emit()
 	await _frames(10)
 	_check(current_scene.scene_file_path == "res://scenes/battle/battle_select.tscn", "[메뉴로] → 메뉴")
+	print("[케일 남작령 결전 승리 엔딩 (C-132)]")
+	gs.start_new_run()
+	gs.run.prologue = false
+	gs.run.act_over = "won:east"
+	change_scene_to_file(gs.ENDING_SCENE)
+	await _frames(10)
+	text = current_scene.find_child("EndingText", true, false)
+	next = current_scene.find_child("EndingNext", true, false)
+	_check(text.text.contains("베르톨트 케일") and text.text.contains("카시안이 질렀다"), "① 남작이 인장 반지를 내려놓음 · 「불은 카시안이 질렀다!」")
+	next.pressed.emit()
+	await _frames(2)
+	var jail: Button = current_scene.find_child("EndingChoice_jailed", true, false)
+	_check(jail != null and jail.is_visible_in_tree() and not next.visible and current_scene.find_child("EndingChoice_drank", true, false).is_visible_in_tree(),
+		"② 고르기: [피를 마신다] · [감옥에 가둔다] ([▶] 숨김)")
+	jail.pressed.emit()
+	await _frames(2)
+	_check(text.text.contains("지하 감옥") and next.visible and not jail.is_visible_in_tree() and gs.run.field_flags.has("act1_baron:jailed"), "감옥 → 뒷글 · 「act1_baron:jailed」 남김")
+	seen = text.text
+	steps = 0
+	while next.text == "▶" and steps < 20:
+		next.pressed.emit()
+		await _frames(2)
+		seen += "\n" + text.text
+		steps += 1
+	_check(seen.contains("잿불령") and seen.contains("정화령 2차") and seen.contains("너무 평범하군") and seen.contains("숨을 시간은 끝났습니다") and next.text == "메뉴로",
+		"깃발 · 명령서 · 카시안 · 「숨을 시간은 끝났습니다」 → [메뉴로]")
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(gs.SAVE_PATH))
+	_check(saved.get("field_flags", {}).has("act1_baron:jailed"), "남작 처리는 저장에 남음 (2막에 흔적)")
 	print("[들킨 영주]")
 	gs.start_new_run()
 	gs.run.prologue = false

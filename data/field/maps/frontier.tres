@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_be5pt")
 id = "frontier"
-display_name = "밤의 땅"
+display_name = "황혼 변경"
 zones = Array[Dictionary]([{
 "encounters": "wolf|wolf;wolf|wolf|wolf;wolf|wolf|wolf",
 "enemy_level": 1,
@@ -1849,7 +1849,7 @@ sites = Array[Dictionary]([{
 &"enemy_level": 12,
 "id": "e_t23",
 "kind": "trunk",
-&"name": "남작 (가안)",
+&"name": "베르톨트 케일",
 "near_k": 23,
 "pins": "",
 "pos": Vector2(0.9013, 0.4971),
@@ -3171,7 +3171,7 @@ sites = Array[Dictionary]([{
 &"enemy_level": 12,
 "id": "s_t23",
 "kind": "trunk",
-&"name": "수도원장 (가안)",
+&"name": "망령 수도원장 오도",
 "near_k": 23,
 "pins": "",
 "pos": Vector2(0.5029, 0.9013),
@@ -7629,8 +7629,9 @@ finale = {
 "east": {
 "army": "남작군",
 "battles": ["road_patrol|road_patrol|crossbowman|road_patrol", "road_patrol|bandit_raider|crossbowman", "road_patrol|baron|crossbowman"],
+"flag": "케일 가문 깃발",
 "level": 12,
-"lord": "이웃 남작",
+"lord": "베르톨트 케일",
 "symbol": "남작의 인장 반지"
 },
 "north": {
@@ -7644,7 +7645,7 @@ finale = {
 "army": "수도원군",
 "battles": ["ruin_skeleton|ruin_golem|wraith|ruin_skeleton", "silver_monk|priest|wraith", "silver_monk|abbot|wraith"],
 "level": 12,
-"lord": "망령 수도원장",
+"lord": "망령 수도원장 오도",
 "symbol": "은 성물함"
 },
 "west": {

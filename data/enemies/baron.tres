@@ -9,7 +9,7 @@
 [resource]
 script = ExtResource("3_w1gxv")
 id = "baron"
-display_name = "이웃 남작"
+display_name = "베르톨트 케일"
 max_hp = 2300
 attack = 34
 defense = 8

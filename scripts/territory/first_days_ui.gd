@@ -390,6 +390,8 @@ func show_audit(then: Callable) -> void:
 	_label(box, "A 장부 %d / 40" % int(res.ledger_score), 15, GOLD)
 	for row: Dictionary in audit.ledger():
 		_label(box, "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  (×%d)" % int(row.mult) if int(row.mult) > 1 else ""], 12, TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
+	if GameState.run != null and GameState.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
+		_label(box, "오토: 「대장장이는 어디 갔소? 징집 명부엔 있던데.」 세바스가 장부 한 장을 조용히 넘깁니다.", 13, SEBAS)
 	_label(box, "B 길 %d / 40 (기본 20)" % int(res.walk_score), 15, GOLD)
 	var walk: Dictionary = res.walk
 	var minus: Array[String] = []
