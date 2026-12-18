@@ -150,6 +150,21 @@ extends Resource
 @export var finale_favor: int = 60
 @export var finale_calm_rage: int = 30
 
+@export_group("남작군 ⚑ (C-134, 임시)")
+## 동 영지 분노 대신: 8일 06:00 동 줄기 8칸에 나타남 (감찰 S · A면 10일, C면 7칸). 넓히는 일을 안 한 새벽마다 성 쪽으로 1칸
+@export var baron_appear_day: int = 8
+@export var baron_late_day: int = 10
+@export var baron_start_k: int = 8
+@export var baron_c_start_k: int = 7
+## 의심 이 값↑ (감시) 새벽은 2칸 · 영지민이 처음 이 수를 넘은 새벽 +1칸 (한 번) · 이 밤 동 영지 전투 n번↑이면 넓힌 셈
+@export var baron_watch_suspicion: int = 60
+@export var baron_pop: int = 50
+@export var baron_east_battles: int = 3
+## 밀어내기 (⚑ 칸 전투, 2웨이브 · 자리 레벨 +1): 금화 · 다음 새벽 영지민 (성문 면접 없이) · 성까지 n칸 이하면 빨강 · 경고
+@export var baron_gold: int = 40
+@export var baron_residents: int = 2
+@export var baron_near: int = 3
+
 @export_group("목격자 (C-127, 임시)")
 ## 전투마다 목격자 수 0 · 1 · 2명 가중치 (영지마다). 동 · 남 (마을 근처)에 많고 서 · 북엔 거의 없음. 사람 적에게만 붙음
 @export var witness_weights: String = "west:90,10,0|east:20,50,30|south:20,50,30|north:85,15,0"

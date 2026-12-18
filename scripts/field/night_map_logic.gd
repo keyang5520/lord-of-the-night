@@ -27,18 +27,18 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "elite", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "patrol", "rescue", "dwarf_quest", "base_quest", "ambush", "core"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "elite", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "baron", "patrol", "rescue", "dwarf_quest", "base_quest", "ambush", "core"]
 const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야영지", "ruin": "유적 · 예배당", "church": "교회 야영지",
 	"traveler": "나그네", "event": "글 이벤트", "gather": "채집", "treasure": "보물", "boss": "강한 몹",
 	"elite": "강적 무리", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
-	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "종족 마을", "workshop": "드워프 공방", "siege": "포위된 거점", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
+	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "종족 마을", "workshop": "드워프 공방", "siege": "포위된 거점", "baron": "남작군 ⚑", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
 	"rescue": "영입 쪽지 전투", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습",
 	"core": "핵심부 결전", "clue": "흔적",
 	"base": "포탈 거점", "base_quest": "거점 의뢰", "twig_small": "잔가지 끝 · 작은 보상", "twig_good": "잔가지 끝 · 좋은 보상", "twig_great": "잔가지 끝 · 아주 좋은 보상"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 강한 몹
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
-	"wanted": "elite", "elite": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "rescue": "elite", "rescue_wait": "people", "ambush": "hunt", "dwarf_quest": "elite", "base_quest": "elite", "black_cart": "rest",
+	"wanted": "elite", "elite": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "baron": "elite", "rescue": "elite", "rescue_wait": "people", "ambush": "hunt", "dwarf_quest": "elite", "base_quest": "elite", "black_cart": "rest",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
 	"spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest", "base": "rest",
 	"twig_small": "rest", "twig_good": "rest", "twig_great": "rest",
@@ -137,6 +137,10 @@ var specials: Array[Dictionary] = []
 ## 오늘 밤 보복으로 포위된 거점 (RunState가 넣음, C-053 ⑥). 막으면 분노 −30
 var siege_site: String = ""
 var siege_result: String = ""
+## 남작군 ⚑ (C-134, RunState가 넣음): {k: 성까지 칸, base: 출발 칸} · {} = 없음. 이 밤 ⚑ 칸 전투를 이겼나 · 이 밤 동 영지 전투 승리 수 (넓히는 일)
+var baron: Dictionary = {}
+var baron_pushed: bool = false
+var east_wins: int = 0
 ## 영지에 이미 있는 장인 종류 (RunState가 넣음, C-054: 한 종류 한 명 · 잃으면 다시 나옴)
 var artisans_owned: Array[String] = []
 ## 박쥐 둥지 (설계도): 피 냄새 비용 0
@@ -990,6 +994,9 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_bases(events)
 	if siege_site != "" and site_open(siege_site):  # 보복: 포위된 거점 (C-053 ⑥)
 		pins[siege_site] = _make_pin("siege", siege_site, events)
+	var flag_at: String = baron_site()
+	if flag_at != "" and flag_at != siege_site:  # 남작군 ⚑ (C-134): 밀어내기 전투
+		pins[flag_at] = _make_pin("baron", flag_at, events)
 	_place_specials(events)
 	_place_frontier(events)
 	_place_wolfpack(events)
@@ -1360,6 +1367,13 @@ func _make_pin(kind: String, at: String, events: Array[NightEventData]) -> Dicti
 		"workshop":  # 공방 습격: 연속 전투 2 (정예)
 			pin.battles = ["dwarf_shield|dwarf_shield|dwarf_gunner", "dwarf_shield|turret|dwarf_gunner"]
 			pin.level = int(pin.level) + 1
+		"baron":  # 남작군 ⚑ (C-134): 그 구역 무리 2웨이브 · 자리 레벨 +1
+			for i in 2 if not table.is_empty() else 0:
+				pin.battles.append(table[rng.randi_range(0, table.size() - 1)])
+			if pin.battles.is_empty():
+				pin.battles = ["road_patrol|road_patrol", "road_patrol|road_patrol|road_patrol"]
+			pin.level = int(pin.level) + 1
+			pin.title = "남작군 ⚑"
 		"siege":  # 포위된 거점 (보복, C-119: 그 영지 군대): 2웨이브
 			var army: Array = map.finale.get(site_realm(at), {}).get("battles", [])
 			pin.battles = army.slice(0, 2) if army.size() >= 2 else ["dwarf_shield|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_shield|turret"]
@@ -1626,9 +1640,9 @@ func _loot_favor(pin: Dictionary) -> void:
 		_add_favor(rules.favor_loot, "약탈 (%s)" % KIND_NAMES.get(pin.kind, ""))
 
 
-## 영지 분노 (C-119)를 올리고 내림. 튜토리얼 밤 (1~3)엔 분노 없음
+## 영지 분노 (C-119)를 올리고 내림. 튜토리얼 밤 (1~3)엔 분노 없음 · 동은 분노 대신 남작군 ⚑ (C-134)
 func _add_rage(amount: int, why: String, realm: String = "north") -> void:
-	if amount == 0 or realm == "" or map.tutorial.has(tutorial_step if tutorial_step > 0 else day):
+	if amount == 0 or realm == "" or realm == "east" or map.tutorial.has(tutorial_step if tutorial_step > 0 else day):
 		return
 	var before: int = rage_now(realm)
 	rage_gains[realm] = clampi(before + amount, 0, 100) - int(rage.get(realm, 0))
@@ -1643,6 +1657,26 @@ func _add_rage(amount: int, why: String, realm: String = "north") -> void:
 	elif amount > 0 and now >= rules.rage_alert and before < rules.rage_alert:
 		warn = " · 30을 넘으면 적이 세지고 순찰대가 돈다"
 	message.emit("%s 분노 %+d (%d)%s — %s" % [String(NightMapData.REALMS.get(realm, {}).get("short", "")), now - before, now, warn, why])
+
+
+## 남작군 ⚑가 선 자리 (C-134): 동 줄기 k칸 ("" = 없음)
+func baron_site() -> String:
+	var k: int = int(baron.get("k", 0))
+	if k <= 0 or bool(baron.get("gone", false)):
+		return ""
+	for s in map.sites:
+		if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k:
+			return String(s.id)
+	return ""
+
+
+## 결전 「항복을 권한다」를 못 쓰는 이유 ("" = 됨). 동 (C-134): 남작군 ⚑가 출발 칸에 있을 때 (동 문지기를 잡으면 ⚑는 그 자리에서 멈춤) · 다른 영지: 분노 n 아래
+func surrender_block(realm: String) -> String:
+	if realm == "east":
+		var base: int = int(baron.get("base", rules.baron_start_k))
+		var k: int = int(baron.get("k", base))
+		return "" if k >= base else "남작군 깃발이 출발 칸 (%d칸)에 있어야 함 (지금 %d칸)" % [base, k]
+	return "" if rage_now(realm) < rules.finale_calm_rage else "이 영지 분노가 %d 아래여야 함 (지금 %d)" % [rules.finale_calm_rage, rage_now(realm)]
 
 
 ## 지금 그 영지의 분노 (이 밤 바뀐 것까지, 0~100)
@@ -1883,7 +1917,10 @@ func finale_notes(realm: String) -> PackedStringArray:
 	lines.append("거점 마을 호감 %d — %s" % [realm_favor(realm), "성벽 적 1 줄어듦" if realm_favor(realm) >= rules.finale_favor else "%d↑이면 성벽 적 1 줄어듦" % rules.finale_favor])
 	var calm: Array[String] = _calm_realms(realm)
 	lines.append("잠잠한 다른 영지 %d곳 — %s" % [calm.size(), "원군 1명이 온다" if calm.size() >= 2 else "분노 %d 아래인 영지가 둘 이상이면 원군 1" % rules.finale_calm_rage])
-	lines.append("이 영지 분노 %d — %s" % [rage_now(realm), "항복을 권할 수 있다 (성벽을 건너뜀)" if rage_now(realm) < rules.finale_calm_rage else "%d 아래면 항복을 권할 수 있음" % rules.finale_calm_rage])
+	if realm == "east":  # C-134: 남작군 ⚑
+		lines.append("남작군 깃발 — %s" % ("출발 칸에 있음: 항복을 권할 수 있다 (성벽을 건너뜀)" if surrender_block(realm) == "" else surrender_block(realm)))
+	else:
+		lines.append("이 영지 분노 %d — %s" % [rage_now(realm), "항복을 권할 수 있다 (성벽을 건너뜀)" if rage_now(realm) < rules.finale_calm_rage else "%d 아래면 항복을 권할 수 있음" % rules.finale_calm_rage])
 	return lines
 
 
@@ -2208,9 +2245,9 @@ func pin_options() -> Array[Dictionary]:
 			var realm: String = site_realm(site)
 			options.append(_option("finale", "결전을 시작한다 (연속 전투 3 · 돌아갈 수 없음)"))
 			var surrender: Dictionary = _option("surrender", "항복을 권한다 (성벽을 건너뛰고 안뜰부터)")
-			if rage_now(realm) >= rules.finale_calm_rage:
+			if surrender_block(realm) != "":
 				surrender.enabled = false
-				surrender.reason = "이 영지 분노가 %d 아래여야 함 (지금 %d)" % [rules.finale_calm_rage, rage_now(realm)]
+				surrender.reason = surrender_block(realm)
 			options.append(surrender)
 			options.append(_option("pass", "물러난다"))
 		else:
@@ -2606,7 +2643,7 @@ func act(option: String) -> String:
 		if pin.kind != "core" or strong_lock_reason(site) != "" or bool(pin.get("finale_started", false)):
 			return ""
 		var realm: String = site_realm(site)
-		if option == "surrender" and rage_now(realm) >= rules.finale_calm_rage:
+		if option == "surrender" and surrender_block(realm) != "":
 			return ""
 		pin.finale_started = true
 		finale_realm = realm
@@ -2688,6 +2725,10 @@ func _pin_won(pin: Dictionary) -> void:
 			specials.append({"type": "blueprint", "id": "blast_furnace"})
 			_add_loot("steel", rules.workshop_iron)
 			message.emit("공방: 설계도 1 · 강철 +%d" % rules.workshop_iron)
+		"baron":
+			baron_pushed = true
+			_add_loot("gold", rules.baron_gold)
+			message.emit("남작군을 밀어냈다. 금빛 깃발이 %d칸으로 물러간다. (금화 +%d)" % [int(baron.get("base", rules.baron_start_k)), rules.baron_gold])
 		"siege":
 			siege_result = "held"
 			message.emit("거점을 지켜 냈다. 포위하던 군대가 물러간다.")
@@ -2968,6 +3009,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				suspicion += rules.road_suspicion
 				message.emit("큰길에서 싸웠다. 지나가던 눈이 많았다. (내일 의심 +%d)" % rules.road_suspicion)
 			var here: Dictionary = map.site(at)
+			if String(here.get("realm", "")) == "east":  # 넓히는 일 (C-134): 동 영지 전투 n번
+				east_wins += 1
 			if String(here.get("realm", "")) != "" and int(here.get("near_k", 0)) >= rules.rage_from_k and String(pin.get("kind", "")) != "core":  # 영지 분노 (C-119): 그 영지 8칸부터의 전투
 				_add_rage(rules.rage_battle, "영지 안 전투", String(here.realm))
 			if pin.is_empty():
@@ -3279,6 +3322,8 @@ func _reward_hint(pin: Dictionary) -> String:
 			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, rules.convoy_blood]
 		"wolfpack":
 			return "고기 · 가죽 (늑대 넷)" + (" — 움직이는 핀: 서쪽에서 움직일 때마다 다가옴" if bool(pin.get("moving", false)) else "")
+		"baron":
+			return "금화 %d · 금색 전리품 · 깃발을 %d칸으로 · 다음 새벽 영지민 +%d" % [rules.baron_gold, int(baron.get("base", rules.baron_start_k)), rules.baron_residents]
 		"patrol":
 			return "피 · 금화" + (" (경보로 깨어난 드워프)" if pin.has("title") else "")
 		"depot":
@@ -3470,7 +3515,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -3501,6 +3546,9 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.specials.assign(d.get("specials", []))
 	night.siege_site = String(d.get("siege_site", ""))
 	night.siege_result = String(d.get("siege_result", ""))
+	night.baron = d.get("baron", {})
+	night.baron_pushed = bool(d.get("baron_pushed", false))
+	night.east_wins = int(d.get("east_wins", 0))
 	night.artisans_owned.assign(d.get("artisans_owned", []))
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.alarm = int(d.get("alarm", 0))

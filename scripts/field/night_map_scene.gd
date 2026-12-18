@@ -637,6 +637,7 @@ func _draw_map(c: Control) -> void:
 		elif _night.site_marked(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부
 			_draw_mark(c, s, 0.55)
 	_draw_footprints(c)
+	_draw_baron_flag(c)
 	_draw_lord(c)
 	_draw_hover_box(c)
 
@@ -780,6 +781,21 @@ func _draw_mark(c: Control, s: Dictionary, fade: float) -> void:
 			var live: bool = state == "open"
 			c.draw_circle(pos, r, Color(Color(0.75, 0.12, 0.15) if live else (Color(0.25, 0.3, 0.25) if state == "slain" else Color(0.4, 0.4, 0.42)), maxf(fade, 0.7)))
 			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.6, r * 0.45), "♛" if state != "slain" else "✓", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.3), Color(GOLD if live else Color(0.8, 0.8, 0.8), maxf(fade, 0.8)))
+
+
+## 남작군 ⚑ (C-134): 동 줄기 위 금빛 태양 깃발 (안개 속이어도). 성까지 n칸 이하면 빨강
+func _draw_baron_flag(c: Control) -> void:
+	var at: String = _night.baron_site()
+	if at == "":
+		return
+	var pos: Vector2 = _site_pos(at)
+	var r: float = maxf(_radius(), 6.0)
+	var near: bool = int(_night.baron.get("k", 99)) <= _night.rules.baron_near
+	var cloth: Color = Color(0.85, 0.15, 0.12) if near else Color(0.95, 0.75, 0.2)
+	var top: Vector2 = pos + Vector2(r * 0.9, -r * 2.6)
+	c.draw_line(top, pos + Vector2(r * 0.9, r * 0.2), Color(0.25, 0.2, 0.15), 2.0)
+	c.draw_colored_polygon(PackedVector2Array([top, top + Vector2(r * 1.6, r * 0.5), top + Vector2(0, r * 1.0)]), cloth)
+	c.draw_circle(top + Vector2(r * 0.55, r * 0.5), r * 0.22, Color(1.0, 0.95, 0.6))
 
 
 ## 발자국 (C-119): 다음 흔적이 있는 쪽 줄기 칸 (보이는 자리만)
@@ -1233,7 +1249,9 @@ func quest_lines() -> String:
 		lines.insert(0, "★ " + _run.main_quest_line(_night.flags))
 	for line in _night.strong_todos():  # 강한 몹 · 흔적 (C-119)
 		lines.append("♛ " + line)
-	if _run.counter_text() != "":
+	if _run.baron_text() != "":  # 남작군 ⚑ (C-134)
+		lines.append("⚑ " + _run.baron_text() + " — 오늘 밤 영지를 넓히면 멈춤")
+	if _run.counter_text() != "" and _run.counter_text() != _run.baron_text():
 		lines.append("⚔ " + _run.counter_text())
 	return "\n".join(lines)
 
