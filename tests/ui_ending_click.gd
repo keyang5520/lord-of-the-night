@@ -29,13 +29,13 @@ func _run() -> void:
 	gs.start_new_run()
 	gs.run.prologue = false
 	gs.run.night_index = 11
-	gs.run.act_over = "won:north"
+	gs.run.act_over = "won:east"
 	change_scene_to_file(gs.ENDING_SCENE)
 	await _frames(10)
 	var title: Label = current_scene.find_child("EndingTitle", true, false)
 	var text: Label = current_scene.find_child("EndingText", true, false)
 	var next: Button = current_scene.find_child("EndingNext", true, false)
-	_check(title != null and text != null and next != null and text.text.contains("강철수염 브론") and next.text == "▶", "엔딩 화면: 제목 · 글 (무릎 꿇은 영주) · [▶]")
+	_check(title != null and text != null and next != null and text.text.contains("베르톨트 케일") and next.text == "▶", "엔딩 화면: 제목 · 글 (무릎 꿇은 남작) · [▶]")
 	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(text.get_global_rect()) and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(next.get_global_rect()), "글 · 버튼이 화면 안")
 	var seen: String = text.text
 	var steps: int = 0
@@ -44,7 +44,7 @@ func _run() -> void:
 		await _frames(2)
 		seen += "\n" + text.text
 		steps += 1
-	_check(seen.contains("나라를 지으시죠") and seen.contains("제국") and next.text == "메뉴로", "끝까지 넘기면 「나라를 지으시죠」 · [메뉴로] (%d장)" % (steps + 1))
+	_check(seen.contains("나라를 지으시죠") and seen.contains("카시안") and next.text == "메뉴로", "끝까지 넘기면 「나라를 지으시죠」 · [메뉴로] (%d장)" % (steps + 1))
 	_check(gs.has_save(), "이긴 판의 저장은 그대로")
 	next.pressed.emit()
 	await _frames(10)

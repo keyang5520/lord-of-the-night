@@ -126,6 +126,7 @@ func _ready() -> void:
 		_add_log("지도로 돌아왔다.")
 	_apply_costs()
 	_refresh()
+	_play_pending_story()
 	if _night.returned:  # 결전이 끝나 돌아옴 (C-119)
 		_end_night()
 		return
@@ -1228,8 +1229,26 @@ func quest_lines() -> String:
 		elif qd.kind == "rescue" and not bool(q.ready):
 			text = "%d / %d" % [mini(int(q.progress) + _night.quest_rescued, int(qd.need.get("lost", 1))), int(qd.need.get("lost", 1))]
 		lines.append("📜 %s%s · %s" % ["👁 " if qd.suspicion else "", qd.title, text])
+	if _run.main_quest_line(_night.flags) != "":  # 1막 메인퀘스트 (C-133): ♛ 줄 위에 금색 한 줄
+		lines.insert(0, "★ " + _run.main_quest_line(_night.flags))
 	for line in _night.strong_todos():  # 강한 몹 · 흔적 (C-119)
 		lines.append("♛ " + line)
 	if _run.counter_text() != "":
 		lines.append("⚔ " + _run.counter_text())
 	return "\n".join(lines)
+
+
+## 밤 로직이 남긴 글 장면 (C-133 금니의 장부): 지도 위에 덮어 띄움. 밤 시계는 행동할 때만 흐르니 보는 동안 그대로
+func _play_pending_story() -> void:
+	var path: String = _night.story_pending
+	_night.story_pending = ""
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	var story := StoryScene.new()
+	story.name = "NightStory"
+	story.setup(load(path))
+	story.finished.connect(layer.queue_free)
+	layer.add_child(story)

@@ -23,6 +23,7 @@ const FACES: Dictionary = {"fang": "송곳니", "smug": "흥", "cry": "울먹임
 const BACKS: Dictionary = {
 	"village_night": [Color(0.06, 0.07, 0.14), Color(0.12, 0.11, 0.1)],
 	"cellar": [Color(0.07, 0.05, 0.04), Color(0.13, 0.1, 0.08)],
+	"bandit_camp": [Color(0.08, 0.05, 0.03), Color(0.16, 0.11, 0.07)],
 	"workshop_dawn": [Color(0.55, 0.42, 0.45), Color(0.3, 0.25, 0.18)],
 }
 const TEXT_COLOR: Color = Color(0.94, 0.9, 0.82)

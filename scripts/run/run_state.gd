@@ -4430,6 +4430,52 @@ func finish_territory_battle(logic: BattleLogic) -> Array[String]:
 	return lines
 
 
+## 1막 메인퀘스트 문구 (C-133, 단계 1~5). 할 일 줄 맨 위 금색 한 줄
+const MAIN_QUEST: Array[String] = [
+	"살아남기 (튜토리얼)",
+	"장부에 오르기 — 7일 감찰 통과",
+	"남작군을 막아라 — 케일 남작령 흔적 %d/%d",
+	"금니의 장부 — 금니 바르그 (17칸)",
+	"변경의 첫 불 — 케일 남작 결전 (23칸)",
+]
+
+
+## 1막 메인퀘스트 단계 (C-133): 1 튜토리얼 · 2 감찰 · 3 동 흔적 · 4 동 문지기 · 5 결전. 0 = 1막 끝 (또는 밤 지도 런이 아님)
+## night_flags: 밤 동안엔 아직 새벽에 합치지 않은 이 밤의 깃발도 봄
+func main_quest_stage(night_flags: Dictionary = {}) -> int:
+	if act_over != "" or not is_field():
+		return 0
+	var has: Callable = func(key: String) -> bool: return field_flags.has(key) or night_flags.has(key)
+	var realm: String = NightMapLogic.ACT1_FINALE_REALM
+	if has.call("gate:" + realm):
+		return 5
+	var map: NightMapData = load(FRONTIER_MAP)
+	if map.tutorial.has(tutorial_step()):
+		return 1
+	if territory != null and not bool(territory.audit.result.get("done", false)):
+		return 2
+	var r: FieldRules = load("res://data/field/rules.tres")
+	for i in range(1, r.clue_need + 1):
+		if not has.call("clue:%s:%d" % [realm, i]):
+			return 3
+	return 4
+
+
+## 지금 메인퀘스트 한 줄 ("" = 없음)
+func main_quest_line(night_flags: Dictionary = {}) -> String:
+	var stage: int = main_quest_stage(night_flags)
+	if stage == 0:
+		return ""
+	if stage == 3:
+		var r: FieldRules = load("res://data/field/rules.tres")
+		var n: int = 0
+		for i in range(1, r.clue_need + 1):
+			if field_flags.has("clue:%s:%d" % [NightMapLogic.ACT1_FINALE_REALM, i]) or night_flags.has("clue:%s:%d" % [NightMapLogic.ACT1_FINALE_REALM, i]):
+				n += 1
+		return MAIN_QUEST[2] % [n, r.clue_need]
+	return MAIN_QUEST[stage - 1]
+
+
 ## 오늘 밤이 몇 번째 튜토리얼 밤인가 (C-064): 날 − 그 전에 쉰 밤 수. 지도 데이터 tutorial의 열쇠 (1 · 2 · 3)
 func tutorial_step() -> int:
 	return current_day() - rested_days.filter(func(d: int) -> bool: return d < current_day()).size()

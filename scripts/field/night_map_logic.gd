@@ -113,6 +113,12 @@ var rage_gain: int:
 ## 핵심부 결전 (C-119): 결과 ("" · "won" · "lost") · 싸운 영지
 var finale_result: String = ""
 var finale_realm: String = ""
+## 1막 결전 상대 (C-133): 제국 산하 케일 남작령만. 다른 영지의 결전 데이터 (map.finale)는 2막용으로 남김
+const ACT1_FINALE_REALM: String = "east"
+## 동 문지기 금니 바르그를 쓰러뜨리면 보는 글 장면 (C-133)
+const VARG_LEDGER: String = "res://data/scenes/varg_ledger.tres"
+## 지도 화면이 다음에 띄울 글 장면 경로 ("" = 없음). 띄우면 화면이 비움 (저장 안 함)
+var story_pending: String = ""
 ## 드워프 호감 (C-099 8장): 밤이 시작할 때 값 · 이 밤에 바뀐 값 · 선물 했나 · 산 강철 · 의뢰 핀을 놓나 (런이 정함)
 var dwarf_favor: int = 20
 var favor_gain: int = 0
@@ -904,7 +910,7 @@ func role_note(site_id: String) -> String:
 		"gate":
 			return "문지기 — 쓰러뜨렸다 (안쪽 길 열림)" if gate_cleared(String(s.realm)) else "문지기의 자리 — 쓰러뜨려야 안쪽으로 지나갈 수 있음"
 		"core":
-			return "핵심부 — %s의 자리 (여기서 이기면 1막 끝)" % String(map.finale.get(String(s.realm), {}).get("lord", "이 영지 주인"))
+			return "핵심부 — %s의 자리 (%s)" % [String(map.finale.get(String(s.realm), {}).get("lord", "이 영지 주인")), "여기서 이기면 1막 끝" if String(s.realm) == ACT1_FINALE_REALM else "2막에 열림"]
 	return ""
 
 
@@ -1686,6 +1692,8 @@ func strong_lock_reason(site_id: String) -> String:
 			var n: int = clue_count(realm)
 			return "" if n >= rules.clue_need else "흔적 %d/%d — 이 영지 잔가지 끝에서 흔적을 찾으면 열림" % [n, rules.clue_need]
 		"core":
+			if realm != ACT1_FINALE_REALM:  # C-133: 1막 결전은 케일 남작령만, 서 · 남 · 북 핵심부는 1막 내내 잠김
+				return "아직 이 땅의 주인과 싸울 때가 아니다. (2막)"
 			return "" if gate_cleared(realm) else "문지기를 쓰러뜨려야 열림"
 	return ""
 
@@ -1818,7 +1826,7 @@ func strong_todos() -> PackedStringArray:
 		var n: int = clue_count(realm)
 		if gate_cleared(realm):
 			any = true
-			if not flags.has("act_won"):
+			if not flags.has("act_won") and realm == ACT1_FINALE_REALM:  # C-133: 서 · 남 · 북 핵심부는 1막엔 잠김
 				lines.append("%s의 핵심부가 열려 있다 (23칸 · 결전)" % String(NightMapData.REALMS[realm].short))
 		elif n >= rules.clue_need:
 			any = true
@@ -3038,6 +3046,9 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					_blueprint("bat_nest")
 				if pin.kind == "boss" and site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
 					_clear_gate(site_realm(at))
+					if site_realm(at) == ACT1_FINALE_REALM:  # 금니의 장부 (C-133 메인퀘스트 4단계 끝): 글 장면 + 새벽 보고 맨 위 일기
+						story_pending = VARG_LEDGER
+						notes.insert(0, "미라벨의 일기: 「길을 안내한 사냥꾼이 있었다. 등불 하나. 그 등불이 남작이 되어 있었다.」")
 				if pin.kind == "boss":
 					specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
 				if pin.has("trinket"):  # 정해진 장신구 (C-098 늑대 우두머리 → 늑대 이빨 목걸이)

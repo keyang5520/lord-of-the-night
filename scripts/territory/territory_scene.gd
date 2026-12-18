@@ -1772,6 +1772,16 @@ func _refresh_todos() -> void:
 	var left: int = _t.todos_left()
 	_todo_toggle.text = "%s 할 일%s" % ["▾" if open else "▸", "  " + todo_badge() if todo_badge() != "" and not _day_done else ""]
 	_todo_box.visible = open
+	var main_quest: String = _run.main_quest_line() if _run != null else ""
+	if main_quest != "":  # 1막 메인퀘스트 (C-133): 맨 위 금색 한 줄
+		var mq := Label.new()
+		mq.name = "MainQuest"
+		mq.text = "★ " + main_quest
+		mq.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mq.custom_minimum_size = Vector2(300, 0)
+		mq.add_theme_font_size_override("font_size", 14)
+		mq.add_theme_color_override("font_color", Color("f1c40f"))
+		_todo_box.add_child(mq)
 	if _first_ui != null and not _day_done:  # 4~7일 감찰 장부 (day-play.md 12-1)
 		_first_ui.add_ledger(_todo_box)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""

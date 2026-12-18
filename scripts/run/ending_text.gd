@@ -20,8 +20,8 @@ static func lines_for(over: String, day: int) -> PackedStringArray:
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	var realm: String = over.get_slice(":", 1) if over.contains(":") else ""
 	var fin: Dictionary = map.finale.get(realm, {})
-	var land: String = String(NightMapData.REALMS.get(realm, {}).get("short", "이웃 영지"))
-	if over == "won:east":  # 케일 남작령 결전 승리 (C-132): 7장면
+	if over.begins_with("won"):  # 케일 남작령 결전 승리 (C-132 · C-133: 1막 결전은 이것 하나): 7장면
+		fin = map.finale.get(NightMapLogic.ACT1_FINALE_REALM, {})
 		return PackedStringArray([
 			"%s 무릎을 꿇고 %s 바닥에 내려놓는다. \"나는 길만 알려 줬어! 불은 카시안이 질렀다!\"" % [BattleTypes.josa(String(fin.get("lord", "남작")), "이", "가"), BattleTypes.josa(String(fin.get("symbol", "인장 반지")), "을", "를")],
 			CHOICE,
@@ -31,19 +31,6 @@ static func lines_for(over: String, day: int) -> PackedStringArray:
 			"카시안: \"에버른이라… 노크스의 낮을 맡던 집안이지.\" 그가 장부를 덮는다. \"…너무 평범하군.\"",
 			"은빛 갑옷의 긴 행렬이 수도를 나선다. 맨 앞에, 카시안이 있다.",
 			"세바스: \"숨을 시간은 끝났습니다, 아가씨. 이제… 나라를 지으시죠.\"",
-			"1막 끝.",
-		])
-	if over.begins_with("won"):
-		var others: PackedStringArray = []
-		for other: String in NightMapData.REALMS:
-			if other != realm:
-				others.append(String(NightMapData.REALMS[other].short))
-		return PackedStringArray([
-			"%s 무릎을 꿇었다. 바닥에 %s 놓인다." % [BattleTypes.josa(String(fin.get("lord", "영주")), "이", "가"), BattleTypes.josa(String(fin.get("symbol", "깃발")), "이", "가")],
-			"세바스가 지도를 편다. %s 위에 붉은 깃발 하나가 꽂힌다. %d일 밤의 일이다." % [land, day],
-			"지도 가장자리에는 아직 주인이 셋 남아 있다. %s." % " · ".join(others),
-			"그리고 그 너머, 은빛 갑옷의 긴 행렬이 국경을 향해 오고 있다. 제국은 잊지 않는다.",
-			"세바스: \"영지는 좁아졌습니다, 아가씨. 이제… 나라를 지으시죠.\"",
 			"1막 끝.",
 		])
 	if over.begins_with("conquered"):
