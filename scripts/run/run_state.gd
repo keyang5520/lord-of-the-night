@@ -216,7 +216,6 @@ func start() -> void:
 		territory.rng.randomize()
 		territory.day = 1
 		territory.first_days = true  # 처음 3일 잠금 (C-020)
-		territory.lay_start_roads()  # 영주 집 둘레 도로 (C-052)
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		_wire_board()
 		prologue = true

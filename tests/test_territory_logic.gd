@@ -3,13 +3,12 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_territory_logic.gd
 
 var _failures: int = 0
-var _rules_keep: TerritoryRules  # 캐시가 풀리면 load가 새로 읽어 build_needs_road가 다시 켜짐 → 붙잡아 둠
+var _rules_keep: TerritoryRules  # 캐시가 풀리면 load가 새로 읽어 start_builder가 다시 켜짐 → 붙잡아 둠
 
 
 func _init() -> void:
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
 	_rules_keep = load("res://data/territory/rules.tres")
-	_rules_keep.build_needs_road = false  # 도로 연결 규칙 (C-052)은 _test_road_network에서만
 	_rules_keep.start_builder = false  # 첫 건축공 (C-063)은 _test_start_builder에서만 (옛 테스트는 영지민 0명에서 시작)
 	_run("C-037: 밤 사냥 꺼 둠", _test_hunt_off)
 	_run("C-039: 근무 시간", _test_work_hours)
@@ -91,7 +90,7 @@ func _init() -> void:
 	_run("C-050: 피 경제 · 영주 각성 · 의심 100 · 교단의 진격", _test_c050)
 	_run("C-055: 칙령 효과 · 태그 보너스", _test_edict_effects)
 	_run("C-052: 도로 위 걷기 ×1.5", _test_road_speed)
-	_run("C-052: 도로에 이어진 칸에만 건설", _test_road_network)
+	_run("C-131: 도로 없이도 건설", _test_build_without_roads)
 	_run("C-057: 의심 단계 · 내리기 · 통치", _test_suspicion_rule)
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	_run("C-063 · C-076: 새 게임 = 건축소 + 건축소 앞 토빈 · 1일 떠돌이 오는 때", _test_start_builder)
@@ -1278,21 +1277,19 @@ func _test_suspicion_rule() -> void:
 	_check(copy.secret.fake_hunt_days.size() == 2 and copy.secret.trials_done == 1 and copy.secret.tithe_day == sec.tithe_day, "저장: 헌금 · 재판 · 가짜 사냥")
 
 
-func _test_road_network() -> void:
+func _test_build_without_roads() -> void:
 	var t := _flat()
 	_rich(t)
-	t.rules.build_needs_road = true
-	_check(t.place_block_reason("house", Vector2i(2, 2)).begins_with("도로에 이어진"), "도로가 없으면 못 지음")
-	t.lay_start_roads()
-	_check(t.is_road(Vector2i(7, 7)) and t.is_road(Vector2i(12, 10)) and not t.is_road(Vector2i(9, 9)), "새 게임: 영주 집 둘레 도로 한 바퀴")
-	_check(t.place_block_reason("house", Vector2i(13, 9)) == "", "도로 옆은 지을 수 있음 (%s)" % t.place_block_reason("house", Vector2i(13, 9)))
-	_check(t.place_block_reason("house", Vector2i(2, 2)) != "", "멀리 떨어진 곳은 아직 못 지음")
-	t.lay_roads(TerritoryLogic.road_line(Vector2i(6, 7), Vector2i(2, 7)))
-	t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 6), Vector2i(2, 4)))
-	_check(t.place_block_reason("house", Vector2i(3, 4)) == "", "도로를 이어 깔면 거기까지 지을 수 있음")
+	_check(t.roads.is_empty(), "새 영지: 도로 0칸 (C-131: 시작 흙길 없음)")
+	var why: String = t.place_block_reason("house", Vector2i(2, 2))
+	_check(why == "" and t.place("house", Vector2i(2, 2)), "도로가 없어도 빈 땅이면 지음 (%s)" % why)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	d.erase("roads")
+	var old := TerritoryLogic.from_dict(t.map, t.rules, d)
+	_check(old.roads.is_empty() and old.place_block_reason("house", Vector2i(16, 2)) == "", "도로 전 저장: 도로를 깔아 주지 않고 그대로 지음")
 	t.lay_roads(TerritoryLogic.road_line(Vector2i(16, 2), Vector2i(17, 2)))
-	_check(t.place_block_reason("house", Vector2i(16, 3)) != "", "영주 집과 안 이어진 도로 옆은 안 됨")
-	t.rules.build_needs_road = false
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.roads.size() == 2, "깔아 둔 도로는 저장 · 불러오기 그대로")
 
 
 func _test_growth_paths() -> void:

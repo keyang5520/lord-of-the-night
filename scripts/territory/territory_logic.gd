@@ -1201,63 +1201,7 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		for x in data.size.x:
 			if ground(pos + Vector2i(x, y)) != ".":  # 나무 · 돌 · 잔해 위에는 못 지음 (철거 도구로 먼저, C-059)
 				return "빈 땅이 아님 (나무 · 돌 · 잔해는 철거 도구로 치우기)"
-	if rules.build_needs_road and not touches_road_network(Rect2i(pos, data.size)):
-		return "도로에 이어진 칸에만 (영주 집에서 이어진 도로 옆)"
 	return ""
-
-
-## 영주 집에서 도로로 이어진 도로 칸 (C-052, 팀버본식): 영주 집에 닿은 도로에서 시작해 도로를 따라 퍼짐
-func road_network() -> Dictionary:
-	var castle: Rect2i = map.castle_rect()
-	var seen: Dictionary = {}
-	var queue: Array[Vector2i] = []
-	for c in _ring(castle):
-		if is_road(c):
-			seen[c] = true
-			queue.append(c)
-	while not queue.is_empty():
-		var c: Vector2i = queue.pop_back()
-		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			var n: Vector2i = c + d
-			if not seen.has(n) and is_road(n):
-				seen[n] = true
-				queue.append(n)
-	return seen
-
-
-## 이 자리(건물 칸)가 영주 집 도로망에 닿나: 둘레 한 칸 중 하나가 도로망 (건물 밑 도로는 지으면 없어지니 안 셈)
-func touches_road_network(rect: Rect2i) -> bool:
-	var net: Dictionary = road_network()
-	for c in _ring(rect):
-		if net.has(c):
-			return true
-	return false
-
-
-## 사각형 바로 바깥 둘레 (네 변, 모서리 빼고)
-static func _ring(rect: Rect2i) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for x in range(rect.position.x, rect.end.x):
-		cells.append(Vector2i(x, rect.position.y - 1))
-		cells.append(Vector2i(x, rect.end.y))
-	for y in range(rect.position.y, rect.end.y):
-		cells.append(Vector2i(rect.position.x - 1, y))
-		cells.append(Vector2i(rect.end.x, y))
-	return cells
-
-
-## 새 게임: 영주 집 둘레에 도로 한 바퀴 (C-052, 깔 수 있는 빈 땅만)
-func lay_start_roads() -> void:
-	var castle: Rect2i = map.castle_rect().grow(1)
-	for x in range(castle.position.x, castle.end.x):
-		for y in [castle.position.y, castle.end.y - 1]:
-			if can_road(Vector2i(x, y)):
-				roads["%d,%d" % [x, y]] = "dirt"
-	for y in range(castle.position.y, castle.end.y):
-		for x in [castle.position.x, castle.end.x - 1]:
-			if can_road(Vector2i(x, y)):
-				roads["%d,%d" % [x, y]] = "dirt"
-	logistics.dirty = true
 
 
 ## 건설 주문: 현장을 연다. 비용이 창고에 다 있으면 바로 차감, 모자라면 예비 현장 (C-081 · C-116). 다 모이면 건축공이 와서 build_seconds분 (buildings.md 2-0, C-059: 동시 공사 = 건축공 수)
@@ -1282,7 +1226,7 @@ func place(id: String, pos: Vector2i) -> bool:
 
 
 ## 건물 옮기기 (C-072): 막는 것은 나무 · 돌 · 잔해 · 다른 건물(영주 집 · 포탈 포함) · 성벽 · 지도 밖뿐.
-## 비용 · 날짜 잠금 · n채만 · 도로망 · 건축소는 따지지 않음. 자기 자리 칸은 빈 땅으로 셈. "" = 놓을 수 있음
+## 비용 · 날짜 잠금 · n채만 · 건축소는 따지지 않음. 자기 자리 칸은 빈 땅으로 셈. "" = 놓을 수 있음
 func move_block_reason(uid: int, pos: Vector2i) -> String:
 	var b: Dictionary = by_uid(uid)
 	if b.is_empty():
@@ -2533,8 +2477,6 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key: String in d.get("road_kinds", {}):  # 나무길 · 돌길 (C-083), 없으면 흙길
 		if t.roads.has(key):
 			t.roads[key] = String(d.road_kinds[key])
-	if not d.has("roads"):  # 도로 전 저장 (C-052): 영주 집 둘레 도로를 깔아야 지을 수 있음
-		t.lay_start_roads()
 	for key: String in d.get("depleted", {}):  # C-025: 다시 자랄 예정이던 칸은 빈 땅으로
 		t.cleared[key] = true
 	for key: String in d.get("node_left", {}):  # C-059: 캐다 만 칸은 빈 땅으로

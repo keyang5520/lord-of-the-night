@@ -498,8 +498,7 @@ func _run() -> void:
 	_check(String(scene._tip_ui.get("key", "")) == "build:house", "카드에 마우스 → 비용 툴팁은 그대로")
 	await _press(house_button)
 	_check(scene._mode == 1 and scene._build_id == "house" and not tabs.build_panel.visible and tabs.active == "" and not tabs.tab_buttons.build.button_pressed, "「오두막」 → 짓기 모드 · 카드 창은 접힘 (C-070)")
-	_check(scene._t.is_road(_o + Vector2i(11, 8)), "새 게임: 영주 집 둘레 도로 (C-052)")
-	_road(scene._t, Vector2i(12, 8), Vector2i(13, 8))  # 도로에 이어진 칸에만 건설 (C-052)
+	_check(scene._t.roads.is_empty(), "새 게임: 도로 0칸 (C-131: 시작 흙길 없음, 도로 없이도 지음)")
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
@@ -577,7 +576,7 @@ func _run() -> void:
 	scene._t.wood += 100
 	scene._t.plank += 20  # 업그레이드는 판자 (C-021)
 	scene._t.stone += 100
-	_road(scene._t, Vector2i(12, 11), Vector2i(15, 11))  # 영주 집 둘레 도로 (11, 11)에서 창고 아래로 사냥막 옆까지
+	_road(scene._t, Vector2i(12, 11), Vector2i(15, 11))  # 사냥막까지 걷는 길 (C-131: 짓는 데는 도로가 필요 없음)
 	scene._t.place("hunting_lodge", _o + Vector2i(16, 10))
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}

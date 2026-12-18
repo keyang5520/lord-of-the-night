@@ -27,6 +27,8 @@ enum Mode { SELECT, BUILD, CLEAR, GATHER, DEMOLISH, ROAD, MOVE }
 var _run: RunState
 var _t: TerritoryLogic
 var _mode: Mode = Mode.SELECT
+## 오른쪽 클릭으로 지운 도로 칸 수 (저장 안 함, 1일 꼭 따라가기 「길 지우기」가 단계 시작 때 값과 비교, C-131)
+var roads_erased: int = 0
 var _build_id: String = ""
 var _move_uid: int = 0  # 옮기는 건물 (C-072, Mode.MOVE)
 var _selected_uid: int = 0
@@ -815,6 +817,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		return
 	if button == MOUSE_BUTTON_RIGHT:
 		if _mode == Mode.ROAD and _t.remove_road(cell):  # 도로 칸 오른쪽 클릭 = 그 칸 지움 (C-040, 글 없음 C-089)
+			roads_erased += 1  # 1일 꼭 따라가기 「길 지우기」 (C-131)
 			_prompt.text = ""
 			_refresh()
 			return
@@ -825,8 +828,6 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var reason: String = _t.place_block_reason(_build_id, cell)
 			if reason != "":
 				_prompt.text = "못 지음: %s" % reason
-				if reason.begins_with("도로에 이어진"):  # 처음 안내 (C-061)
-					GameState.first("first_road")
 				return
 			var over: Array = _t.over_capacity(_t.build_cost(_build_id))  # 비용 > 창고 상한이면 경고 (C-116)
 			_t.place(_build_id, cell)

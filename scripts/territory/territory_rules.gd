@@ -136,8 +136,6 @@ extends Resource
 @export var road_kinds: Array[String] = ["dirt", "wood", "stone"]
 @export var road_kind_names: Dictionary = {"dirt": "흙길", "wood": "나무길", "stone": "돌길"}
 @export var road_cost: Dictionary = {"dirt": {}, "wood": {"wood": 1}, "stone": {"stone": 1}}
-## 영주 집에서 이어진 도로 옆에만 건설 (C-052)
-@export var build_needs_road: bool = true  # C-052: 영주 집에서 이어진 도로 옆에만 건설
 @export var rest_work_hour: int = 3
 @export var rest_good: int = 30
 @export var rest_stop: int = 80

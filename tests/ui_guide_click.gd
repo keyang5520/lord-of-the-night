@@ -74,6 +74,64 @@ func _click_cell(scene: Node, cell: Vector2i) -> void:
 	var grid: Control = scene._grid
 	await _click(grid.global_position + grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5)))
 
+## 도로를 깔 수 있는 가로 4칸의 첫 칸 (화면 안쪽, C-131)
+func _road_row(scene: Node) -> Vector2i:
+	var t: TerritoryLogic = scene._t
+	var c: Vector2i = t.map.castle_rect().position
+	for r in range(3, 14):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var cell := c + Vector2i(dx, dy)
+				var ok: bool = true
+				for k in 4:
+					var px: Vector2 = scene._grid.global_position + scene._grid.cell_to_screen(Vector2(cell + Vector2i(k, 0)) + Vector2(0.5, 0.5))
+					ok = ok and t.can_road(cell + Vector2i(k, 0)) and Rect2(200, 120, 700, 330).has_point(px)
+				if ok:
+					return cell
+	return Vector2i(-1, -1)
+
+
+## 도로 도구로 칸 a에서 눌러 b에서 뗌 (C-040 직선)
+func _drag_cells(scene: Node, a: Vector2i, b: Vector2i) -> void:
+	var grid: Control = scene._grid
+	var pa: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(a) + Vector2(0.5, 0.5))
+	var pb: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(b) + Vector2(0.5, 0.5))
+	for ev: Array in [["move", pa], ["down", pa], ["move", pb], ["up", pb]]:
+		var pos: Vector2 = ev[1]
+		var e: InputEventMouse
+		if ev[0] == "move":
+			var m := InputEventMouseMotion.new()
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT if pos == pb else 0
+			e = m
+		else:
+			var c := InputEventMouseButton.new()
+			c.button_index = MOUSE_BUTTON_LEFT
+			c.pressed = ev[0] == "down"
+			e = c
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+
+
+func _right_click_cell(scene: Node, cell: Vector2i) -> void:
+	var grid: Control = scene._grid
+	var pos: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5))
+	var move := InputEventMouseMotion.new()
+	move.position = pos
+	move.global_position = pos
+	root.push_input(move)
+	await process_frame
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_RIGHT
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+
+
 ## 처음 안내 대화창이 떠 있으면 클릭으로 끝까지 넘김 (몇 개가 줄 서 있어도). 넘긴 개수
 func _close_dialogs(gs: Node) -> int:
 	var n: int = 0
@@ -108,11 +166,35 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
-	_check(t.guide_on and guide.step.get("id", "") == "h_builder" and gs.guide_busy() and paused and not scene._report_box.visible, "예 → 면접 없이 바로 영지, 세바스 대화창 ① 토빈을 건축소에 (게임 멈춤, C-076)")
+	_check(t.guide_on and guide.step.get("id", "") == "h_road" and t.roads.is_empty() and gs.guide_busy() and paused and not scene._report_box.visible,
+		"예 → 면접 없이 바로 영지, 세바스 대화창 ①´ 길 깔기 · 새 게임 도로 0칸 (게임 멈춤, C-076 · C-131)")
 	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 성문은 비어 있고 토빈은 아직 칸 밖 (C-076)")
+	# ①´ 길 깔기 → ②´ 길 지우기 (C-131)
+	await _close_dialogs(gs)
+	for i in 2:
+		await process_frame
+	var road_button: Control = root.find_child("ToolButton_road", true, false)
+	_check(road_button != null and guide.target.encloses(road_button.get_global_rect()) and not guide._shades[0].visible and guide.holds_clock(),
+		"①´ 고리 = 아래 「도로」 버튼 · 어둡게 안 함 · 시계 멈춤")
+	await _click(guide.target.get_center())
+	await process_frame
+	_check(scene._mode == scene.Mode.ROAD and guide.target.size == Vector2.ZERO and guide._say_label.text.contains("쭉 끌어"), "도로를 쥐면 고리 없음 · 「쭉 끌어 주십시오」")
+	var from: Vector2i = _road_row(scene)
+	await _drag_cells(scene, from, from + Vector2i(3, 0))
+	await process_frame
+	_check(t.roads.size() >= 3 and guide.is_done("h_road"), "땅을 끌어 도로 %d칸 → 길 깔기 끝" % t.roads.size())
+	await _close_dialogs(gs)
+	await process_frame
+	_check(String(guide.step.get("id", "")) == "h_road_erase" and scene._mode == scene.Mode.ROAD and guide.target.size == Vector2.ZERO and guide._say_label.text.contains("오른쪽"),
+		"②´ 길 지우기: 도로 도구는 쥔 채 · 고리 없음 · 「오른쪽 버튼으로 지우시면」")
+	await _right_click_cell(scene, from)
+	for i in 3:
+		await process_frame
+	_check(guide.is_done("h_road_erase") and not t.is_road(from) and scene._mode == scene.Mode.SELECT, "도로 칸 오른쪽 클릭 → 길 지우기 끝 · 도로 도구를 내려놓음")
+	_check(String(guide.step.get("id", "")) == "h_builder" and gs.guide_busy(), "다음: ① 토빈을 건축소에 (세바스 대화창)")
 	var who: Label = root.find_child("SebasName", true, false)
 	var name0: String = who.text if who != null else ""
-	for i in 3:  # 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
+	for i in 6:  # 길 지우기 끝 대사 → 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
 		if who != null and who.text == "토빈":
 			break
 		await _click(Vector2(576, 560))

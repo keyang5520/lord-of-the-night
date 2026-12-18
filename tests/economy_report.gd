@@ -334,7 +334,6 @@ func _first_design(t: TerritoryLogic, careful: bool) -> void:
 ## 리포트용 규칙: 게임 규칙 그대로 + 도로 연결 건설 끔 (설계 규칙이 도로를 깔지 않음)
 func _rules_for() -> TerritoryRules:
 	var r: TerritoryRules = _rules.duplicate()
-	r.build_needs_road = false
 	return r
 
 
