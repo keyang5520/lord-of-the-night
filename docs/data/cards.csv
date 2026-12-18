@@ -23,8 +23,8 @@ night_atlas,밤의 지도책,night,common,shadow,growth,1,20,새 자리를 밝�
 sebas_wit,세바스의 입담,day,common,shadow,,2,,의심 사건 핑계 선택지 효과 2배,
 outside_dawn,관 밖의 새벽,night,common,shadow,cost,120,3,밤 +2시간. 대가: 매일 의심 +3,
 late_return,새벽 지각생,night,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
-shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,기습 전투 영주 공격력 +25%. 어둠 걸음 비용 피 3,어둠 걸음 피 비용은 C-053부터
-bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 변신 +1번,
+shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,기습 전투 영주 공격력 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
+bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 정찰 +1번,
 quiet_hand,조용한 손,night,uncommon,shadow,,40,,드워프의 분노 오름 −40%,C-053 분노 전엔 효과 없음
 night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
 accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,

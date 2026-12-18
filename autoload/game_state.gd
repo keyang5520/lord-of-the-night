@@ -17,6 +17,8 @@ const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const TERRITORY_SCENE: String = "res://scenes/territory/territory.tscn"
 ## 해 질 녘 준비 (screens.md ①): 지역·파티 확인 → 출발(자동 저장) 또는 쉬기
 const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
+## 1막 끝 화면 (C-119): 결전 승리 엔딩 · 들킨 영주 · 반격 패배
+const ENDING_SCENE: String = "res://scenes/ui/ending.tscn"
 const SAVE_PATH: String = "user://save.json"
 ## 밤 지도: 핀 하나를 끝낼 때마다 중단 저장 (field-play.md 8장). 귀환하거나 쓰러지면 지움
 const SUSPEND_PATH: String = "user://suspend.json"
@@ -143,7 +145,7 @@ func load_run(path: String = "") -> bool:
 	field = null
 	night_map = null
 	field_encounter = null
-	if parsed.has("night_map"):
+	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(String(parsed.night_map.site)).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
 		night_map.witch = run.witch
 		night_map.rng.randomize()

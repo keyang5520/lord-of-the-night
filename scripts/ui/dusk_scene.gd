@@ -6,7 +6,7 @@ extends Control
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 ## 동료 지도 능력 (C-053, 출전 고르는 화면의 동료 카드에만): 파티에 있으면 늘 켜짐
 const MAP_ABILITIES: Dictionary = {"hunter": "멀리 보기 — 핀의 적 구성이 보임", "blacksmith": "길 뚫기 — 바위로 막힌 길을 엶",
-	"cook": "자물쇠 — 보물 금고까지 (2배)", "tax_officer": "뇌물 — 금화 30으로 경비 통과 (초소 · 호송대 · 상단 · 창고)",
+	"cook": "자물쇠 — 보물 금고까지 (2배)", "tax_officer": "뇌물 — 금화 30으로 경비 통과 (호송대 · 상단 · 창고)",
 	"wolf_child": "늑대 길 — 늑대 · 짐승 위험 −1", "alchemist": "야영 — 파티 HP 25%, +1시간 (밤에 1번)"}
 
 var _run: RunState
@@ -64,7 +64,7 @@ func _close() -> void:
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run._territory_rules()
-	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (제국 토벌대 — 가장 센 판)" if _run.hunters_forced() else ""), 16, Color(1.0, 0.45, 0.4))
+	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (%s — 반격 방어전)" % _run.counter_text() if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
 	_label("교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
@@ -106,7 +106,7 @@ func _refresh() -> void:
 		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
 
 	var deploys: Array[Dictionary] = _run.deploy_options()
-	if deploys.size() > 1:  # 출전 위치 (C-053 ⑤): 성 또는 장악한 초소. 돌아올 때도 거기 (성은 순간 이동 +30분)
+	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
 		_label("출전 위치", 18, Color.WHITE)
 		var flow := HFlowContainer.new()
 		flow.name = "Deploy"
@@ -116,15 +116,15 @@ func _refresh() -> void:
 			button.toggle_mode = true
 			button.button_pressed = String(d.id) == _run.deploy_site
 			button.text = String(d.name)
-			button.tooltip_text = "여기서 밤을 시작하고 여기로 돌아옴" + ("" if d.id == "castle" else " (돌아오면 성으로 순간 이동 +30분)")
+			button.tooltip_text = "여기서 밤을 시작" + ("" if d.id == "castle" else " (포탈 거점 — 가는 데 시간 · 전투 없음)")
 			button.custom_minimum_size = Vector2(150, 36)
 			button.pressed.connect(func() -> void:
 				_run.set_deploy(String(d.id))
 				_refresh())
 			flow.add_child(button)
 		_box.add_child(flow)
-	if _run.dwarf_rage > 0 or not _run.siege.is_empty():
-		_label("드워프의 분노 %d%s" % [_run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(_run.siege.day) if not _run.siege.is_empty() else ""], 13, Color(1.0, 0.6, 0.4))
+	if _run.rage_text() != "":
+		_label(_run.rage_text(), 13, Color(1.0, 0.6, 0.4))
 	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
 
 	var party: Array[UnitData] = _party()

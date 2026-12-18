@@ -6,7 +6,7 @@
 script = ExtResource("1_rgcis")
 id = "cook"
 display_name = "마르타"
-site = "monastery"
+site = "s_b3_3"
 day_from = 9
 day_to = 15
 need = "level:canteen:2;mood:60"

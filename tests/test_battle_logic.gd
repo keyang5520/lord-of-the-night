@@ -921,11 +921,11 @@ func _test_ash_fang() -> void:
 	logic.use_skill(lord, lord.data.basic_attack, fang)
 	_check(fang.phase_active and fang.get_passives().size() == 3, "HP 50%% 이하: 굶주림 추가 (HP %d)" % fang.hp)
 	volk.add_status(BattleTypes.Status.BLEED, 15.0)
-	fang.hp = 300
+	fang.hp = 100
 	var volk_before: int = volk.hp
 	logic.use_skill(fang, fang.data.basic_attack, volk)
 	var dealt: int = volk_before - volk.hp
-	_check(fang.hp == 300 + floori(dealt * 0.3), "굶주림: 출혈 걸린 대상 %d 피해의 30%% 흡혈 (실제 %d)" % [dealt, fang.hp - 300])
+	_check(fang.hp == 100 + floori(dealt * 0.3), "굶주림: 출혈 걸린 대상 %d 피해의 30%% 흡혈 (실제 %d)" % [dealt, fang.hp - 100])
 	var multi := _logic([_unit(P, 0, _data("방어3", 500, 1, 3)), _unit(E, 0, fang_data)])
 	var target: BattleUnit = multi.units[0]
 	multi.use_skill(multi.units[1], fang_data.skills[1], target)
@@ -986,7 +986,7 @@ func _test_night_party() -> void:
 	var boss: EncounterData = load("res://data/encounters/stage1_10.tres")
 	var lord: UnitData = _member(boss, "lord")
 	_check(lord.level == 4 and lord.max_hp == 150 + 12 * 3 and lord.attack == 20 + 2 * 3 and lord.defense == 3 + 1,
-		"8일 보름 영주 4레벨: HP 186, 공격 26, 방어 4 (실제 %d/%d/%d)" % [lord.max_hp, lord.attack, lord.defense])
+		"잿빛 송곳니전 영주 4레벨: HP 186, 공격 26, 방어 4 (실제 %d/%d/%d)" % [lord.max_hp, lord.attack, lord.defense])
 	_check(_skill_ids(lord) == ["drain_slash_lv4", "blood_armor", "charm_eye"], "고유 흡혈 베기 4레벨 강화 + 카드 매혹의 눈 (%s)" % ", ".join(_skill_ids(lord)))
 	var volk: UnitData = _member(boss, "blacksmith")
 	_check(volk.max_hp == 140 + 7 * 3 and volk.attack == 14 + 3 and volk.defense == 6 + 3,
@@ -1185,8 +1185,8 @@ func _test_edicts() -> void:
 		var spoils: Array[Dictionary] = run.make_spoils_offer()
 		all_gold = all_gold and spoils.any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
 	_check(all_gold, "4승 밤은 금색 칙령 1장 보장 (30번)")
-	# C-059: 현상수배 처치 밤 · 초소 장악 밤도 금색 보장, 칙령 약 절반 (없는 종류 몫은 칙령으로)
-	for flag in ["bounty_tonight", "outpost_tonight"]:
+	# C-059: 현상수배 처치 밤도 금색 보장, 칙령 약 절반 (없는 종류 몫은 칙령으로)
+	for flag in ["bounty_tonight"]:
 		var gold_ok: bool = true
 		for i in 20:
 			run.edicts.clear()
@@ -1203,6 +1203,18 @@ func _test_edicts() -> void:
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
 	_check(edict_share > 0.48 and edict_share < 0.63 and float(kinds.get("decree", 0)) / 2000.0 > 0.15 and kinds.has("trinket") and kinds.has("blueprint") and kinds.has("visitor"), "전리품 종류: 칙령 약 55%% (다듬기 대상이 없으면) · 포고 약 20%% · 장신구 · 설계도 · 찾아온 사람 모두 나옴 (%s)" % [kinds])
+	# C-115: 표 값 = 등급 확률 (3승 밤 60 · 28 · 10 · 2%) — 카드 장수와 상관없음
+	run.edicts.clear()
+	run.night_wins = 3
+	var grades: Dictionary = {}
+	for i in 3000:
+		for card_id: String in run._draw_edicts(1):
+			var g: int = RunState.load_edict(card_id).grade
+			grades[g] = int(grades.get(g, 0)) + 1
+	var rare_share: float = float(grades.get(BattleTypes.Grade.RARE, 0)) / 3000.0
+	var common_share: float = float(grades.get(BattleTypes.Grade.COMMON, 0)) / 3000.0
+	_check(rare_share > 0.075 and rare_share < 0.125 and common_share > 0.56 and common_share < 0.64 and grades.has(BattleTypes.Grade.UNIQUE),
+		"칙령 등급 확률: 희귀 약 10%% · 일반 약 60%% · 유니크도 나옴 (%s)" % [grades])
 	run.night_wins = 0
 	_check(run._picks_for_night(true) == 0 and run._picks_for_night(false) == 0, "이긴 전투 0 → 보상 없음")
 	run.night_wins = 1

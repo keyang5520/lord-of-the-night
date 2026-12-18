@@ -43,12 +43,12 @@ buildings = Array[Dictionary]([{
 "tip": "늑대인간 사냥꾼 고용"
 }, {
 "id": "moon_rite",
-"name": "보름 의식터",
+"name": "달 의식터",
 "cell": Vector2i(15, 8),
 "size": Vector2i(3, 3),
 "favor": 70,
 "color": Color(0.55, 0.6, 0.75, 1),
-"tip": "보름 밤: 피를 바쳐 늑대 무리를 달램"
+"tip": "피를 바쳐 늑대 무리를 달램"
 }])
 people = 8
 people_color = Color(0.6, 0.55, 0.5, 1)
@@ -59,7 +59,7 @@ tribute = {
 "moon_fang": 1,
 "moon_herb": 3
 }
-rumors = Array[String](["주술사가 눈을 감는다. 「보름이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」", "「아스트라 님은 인간을 싫어하지 않아. 냄새가 싫을 뿐이지.」", "「숲 깊은 곳 늙은 나무가 노래를 한다던데. 요정들의 말이래.」"])
+rumors = Array[String](["주술사가 눈을 감는다. 「달이 가장 높이 뜬 밤이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」", "「아스트라 님은 인간을 싫어하지 않아. 냄새가 싫을 뿐이지.」", "「숲 깊은 곳 늙은 나무가 노래를 한다던데. 요정들의 말이래.」"])
 rumor_flag = "heard:moon_gate"
 market = {
 "moon_herb": [12, 6],
@@ -71,7 +71,7 @@ gifts = {
 "hide": 2
 }
 quest = {
-"site": "wild_edge",
+"site": "w_b2_1",
 "kind": "beast",
 "group": "wolf_alpha|wolf|wolf",
 "title": "늑대인간 의뢰 · 미친 무리"
@@ -80,4 +80,4 @@ raid_loot = {
 "moon_fang": 2,
 "hide": 3
 }
-clue_rumor = "주술사가 눈을 감는다. 「보름이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」"
+clue_rumor = "주술사가 눈을 감는다. 「달이 가장 높이 뜬 밤이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」"

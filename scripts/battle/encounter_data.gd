@@ -14,6 +14,11 @@ extends Resource
 @export var edicts: Dictionary = {}
 ## true면 선제 (기습 성공): 아군 박자 시계 0, 적은 처음 4초 행동 없음 (C-051 10장)
 @export var ambush: bool = false
+## 핵심부 결전 (C-119): 져도 게임 오버가 아님 (성으로 끌려옴 → 반격 예고) · 원군으로 오는 유닛 (적 데이터 id, 아군 예비 칸)
+@export var finale: bool = false
+## 강한 몹 (C-119 · C-120): 져도 게임 오버가 아님 — 물러나고 핀은 그대로
+@export var retreat: bool = false
+@export var reserve_ids: PackedStringArray = []
 ## true면 기습당함: 적 박자 시계 0, 아군은 박자만큼 기다림 (C-051 2장)
 @export var enemy_first: bool = false
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)

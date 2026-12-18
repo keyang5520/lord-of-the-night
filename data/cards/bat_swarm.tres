@@ -10,4 +10,4 @@ when = 1
 grade = 2
 tags = PackedStringArray("shadow")
 value = 1.0
-effect_text = "박쥐 변신 +1번"
+effect_text = "박쥐 정찰 +1번"

@@ -126,9 +126,7 @@ func options(bid: String) -> Array[Dictionary]:
 			list.append(_opt("hire", "늑대인간 사냥꾼 고용", "아직 준비 중 (사냥꾼 고용, 다음 단계)"))
 		"moon_rite":
 			var why: String = ""
-			if night.moon != "full":
-				why = "보름 밤에만"
-			elif int(night.flags.get("wolf_peace_until", -1)) >= night.day:
+			if int(night.flags.get("wolf_peace_until", -1)) >= night.day:
 				why = "이미 달래 두었다 (%d일까지)" % int(night.flags.wolf_peace_until)
 			elif night.blood_left() < r.moon_rite_blood:
 				why = "영지 피 %d 필요" % r.moon_rite_blood
@@ -200,7 +198,7 @@ func act(bid: String, option: String) -> String:
 			night.favor_gifted = true
 		else:
 			night.flags["gifted:%s:%d" % [data.id, night.day]] = true
-		night.village_favor_add(data.id, r.favor_gift, "선물")
+		night.village_favor_add(data.id, r.favor_gift, "선물", true)
 		text = "선물을 건넸다. 우두머리가 냄새를 맡고 고개를 끄덕인다."
 	elif option == "quest":
 		night._spend(r.village_quest_minutes)

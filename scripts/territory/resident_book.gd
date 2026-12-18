@@ -586,6 +586,11 @@ func seat_from_list(p: Dictionary, b: Dictionary) -> bool:
 	if pick_block_reason(p) != "" or free_seats(b) <= 0:
 		return false
 	return seat(p, int(b.uid))
+## 이 사람을 일터 칸에서 뺌 → 노는 영지민 (건물 창 칸 오른쪽 클릭 · 상태창 「일터에서 빼기」, C-116)
+func unseat(p: Dictionary) -> void:
+	set_job(p, "", 0)
+
+
 ## 칸 「−」: 마지막에 보낸 사람을 칸에서 빼 노는 영지민으로. 뺀 사람 ({} = 없음)
 func unseat_last(uid: int) -> Dictionary:
 	var sent: Array[Dictionary] = sent_to(uid)
@@ -828,8 +833,6 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 			list.append({"text": "다른 종족과 같은 식당", "value": v.dwarf_table})
 		if p.work != 0 and ["smithy", "quarry", "mine"].has(t.by_uid(p.work).get("id", "")):
 			list.append({"text": "대장간·채석장·광산 일", "value": v.dwarf_work})
-	if p.race == "werewolf" and t.is_full_moon():
-		list.append({"text": "보름", "value": v.full_moon_wolf})
 	for m: Dictionary in p.memories:
 		list.append({"text": "%s (%d일)" % [m.text, m.days], "value": m.value})
 	return list

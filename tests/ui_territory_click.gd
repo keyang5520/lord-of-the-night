@@ -313,12 +313,13 @@ func _run() -> void:
 	scene._t.stage = 2
 	_check(scene._grid.lord_house_art(scene._t) == "castle", "2단계 (승급) → 성 그림")
 	scene._t.stage = stage_was
-	# 근무 시간 − + (C-039): 오늘부터 바로, 라벨 「n h」
+	# 근무 시간 − + (C-039): 오늘부터 바로, 글 「근무 06:00 ~ 21:00」 + 「남은 h:mm」 (C-116)
 	var hours_was: int = scene._t.work_hours
 	var less: Button = hud._hours_less
 	await _click(_rect(less).get_center())
 	hud.tick(0.0)
-	_check(scene._t.work_hours == hours_was - 1 and hud._hours_label.text == "%d h" % (hours_was - 1), "− 클릭 → 근무 %d시간" % (hours_was - 1))
+	_check(scene._t.work_hours == hours_was - 1 and hud._hours_label.text.begins_with("근무 06:00 ~ %02d:00" % ((5 + hours_was) % 24)) and hud._hours_label.text.contains("남은 "),
+		"− 클릭 → 근무 %d시간 (%s)" % [hours_was - 1, hud._hours_label.text])
 	await _click(_rect(hud._hours_more).get_center())
 	hud.tick(0.0)
 	_check(scene._t.work_hours == hours_was and scene.bed_minute() == 360 + hours_was * 60, "+ 클릭 → 다시 %d시간, 잠드는 시각도 따라감" % hours_was)
@@ -793,6 +794,7 @@ func _run() -> void:
 	await _test_craft_ui(scene)
 	await _test_blueprint_ui(scene)
 	await _test_lord_menu(scene)
+	await _test_meal_sleep(scene)
 	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#await _test_witch_hut(scene)
@@ -1645,6 +1647,9 @@ func _test_seat_picker(scene: Control) -> void:
 	_check(dim != null and dim.disabled and dim.tooltip_text.contains("쉬어야"), "피로 85: 흐리고 못 고름")
 	var first: Button = rows[0]
 	var first_id: int = int(String(first.name).trim_prefix("Pick_"))
+	var resting_rows: Array = rows.filter(func(r: Node) -> bool: return r.find_child("RestTag", true, false) != null)
+	var idle_count: int = book.pick_list(shop, t.pick_sort).filter(func(p: Dictionary) -> bool: return int(p.get("work_pref", 0)) == 0).size()
+	_check(resting_rows.size() == idle_count and (idle_count == 0 or resting_rows[0] == rows[0]), "노는 사람 줄: 초록 「쉬는 중」 · 맨 위 (C-116, %d명)" % idle_count)
 	await _click(_rect(first).get_center())
 	await process_frame
 	_check(int(book.by_id(first_id).get("work_pref", 0)) == int(shop.uid) and picker.visible, "줄 클릭 → 그 사람이 앉음, 빈 칸이 남아 목록은 열린 채")
@@ -1667,6 +1672,32 @@ func _test_seat_picker(scene: Control) -> void:
 		await _click(_rect(row).get_center())
 		await process_frame
 	_check(not picker.visible and book.free_seats(shop) == 0, "칸이 다 차면 목록이 닫힘")
+	# C-116: 칸 오른쪽 클릭 = 바로 뺌 · 왼쪽 클릭 = 상태창 「일터에서 빼기」
+	var seated: Array[Dictionary] = book.sent_to(shop.uid)
+	var out_p: Dictionary = seated[0]
+	var hand: Button = scene._side.find_child("Hand_%d" % int(out_p.id), true, false)
+	_check(hand != null and hand.tooltip_text.contains("오른쪽 클릭: 이 건물에서 빼기"), "칸 툴팁 「왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기」")
+	if hand != null:
+		await _click(_rect(hand).get_center(), MOUSE_BUTTON_RIGHT)
+		await process_frame
+	_check(int(out_p.get("work_pref", 0)) == 0 and book.free_seats(shop) == 1, "칸 오른쪽 클릭 → 그 사람이 빠짐 (확인 없음)")
+	var next_p: Dictionary = book.sent_to(shop.uid)[0]
+	hand = scene._side.find_child("Hand_%d" % int(next_p.id), true, false)
+	if hand != null:
+		await _click(_rect(hand).get_center())
+		await process_frame
+	var unseat: Button = scene._side.find_child("UnseatButton", true, false)
+	_check(scene._side_view == "resident:%d" % int(next_p.id) and unseat != null, "칸 왼쪽 클릭 → 상태창 + 「일터에서 빼기」")
+	if unseat != null:
+		await _press(unseat)
+		await process_frame
+	_check(int(next_p.get("work_pref", 0)) == 0, "「일터에서 빼기」 → 노는 영지민")
+	book.seat(out_p, int(shop.uid))
+	book.seat(next_p, int(shop.uid))
+	scene._side_view = ""
+	scene._selected_uid = int(shop.uid)
+	scene._refresh()
+	await process_frame
 	# 감독 칸 (동료, C-074): 금색 네모 1개 혼자 한 줄 → 12px → 일하는 칸(WorkBox), 빈 감독 칸 「+」 → 동료만
 	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
 	t.companions["cook"] = {"fatigue": 0, "loyalty": 50}
@@ -1895,7 +1926,7 @@ func _test_craft_ui(scene: Control) -> void:
 	scene._refresh()
 
 
-## C-081: 나무가 모자라도 오두막을 놓음 → 예비 현장 (그림자 초록 · 안내 「예비 현장」 · 현장 창 모인 / 필요 · 먼저 ▲) · 일 현황 「재료 기다림」
+## C-081 · C-116: 나무가 모자라도 오두막을 놓음 → 예비 현장 (그림자 초록 · 안내 「예비 현장」 · 현장 창 창고 / 비용 · 먼저 ▲) · 일 현황 「재료 기다림」
 func _test_blueprint_ui(scene: Control) -> void:
 	print("[C-081 예비 현장 화면]")
 	var t: TerritoryLogic = scene._t
@@ -1943,15 +1974,42 @@ func _test_blueprint_ui(scene: Control) -> void:
 	scene._refresh()
 	await process_frame
 	wood_line = scene._side.find_child("Need_wood", true, false)
-	_check(wood_line != null and wood_line.text == "나무 2 / 6" and t.wood == 0, "나무 2가 들어오면 현장에 묶임 (자원 바 나무는 그대로 0)")
-	var tied: int = t.bound_total("wood") + t.bound_total("plank")
-	_check(String(scene._hud._cells.wood.panel.tooltip_text).ends_with("\n현장에 묶임 %d" % tied) and tied >= 2, "나무류 툴팁 「현장에 묶임 %d」 (나무 · 판자 합)" % tied)
+	_check(wood_line != null and wood_line.text == "나무 2 / 6" and t.wood == 2 and t.is_pending_site(b), "나무 2가 들어오면 창고에 그대로 (자원 바 나무 2, 현장 창 창고 / 비용, C-116)")
+	var need: int = t.pending_need_total("wood") + t.pending_need_total("plank")
+	_check(String(scene._hud._cells.wood.panel.tooltip_text).ends_with("\n기다리는 현장에 필요 %d" % need) and need >= 6, "나무류 툴팁 「기다리는 현장에 필요 %d」 (나무 · 판자 합)" % need)
 	t.demolish(int(b.uid))
-	_check(t.wood == 2, "예비 현장 철거 → 묶인 나무 2 돌려받음")
+	_check(t.wood == 2, "예비 현장 철거 → 낸 것이 없어 창고 그대로 (나무 2)")
 	scene._selected_uid = 0
 	t.wood = keep.wood
 	t.stone = keep.stone
 	scene._refresh()
+
+
+## C-116: 식사 기준 [−][+] (30~80, 10씩) · [즉시 취침] → 확인 창 [예] → 모두 집으로 · 근무 글 「잠 · 06:00까지」
+func _test_meal_sleep(scene: Control) -> void:
+	print("[C-116 식사 기준 · 즉시 취침]")
+	var t: TerritoryLogic = scene._t
+	var hud: TerritoryHud = scene._hud
+	var was: int = t.meal_line
+	await _click(_rect(hud._meal_more).get_center())
+	hud.tick(0.0)
+	_check(t.meal_line == mini(was + 10, 80) and hud._meal_label.text == "식사 %d" % t.meal_line, "식사 + → %d (%s)" % [t.meal_line, hud._meal_label.text])
+	await _click(_rect(hud._meal_less).get_center())
+	_check(t.meal_line == was or was == 80, "식사 − → 다시 %d" % t.meal_line)
+	if not t.can_sleep_now() or scene._day_done or scene._run.manual_bedtime():
+		print("  (근무가 이미 끝났거나 첫 사냥 전 날 (자면 하루가 끝남): 즉시 취침 [예]는 로직 테스트로)")
+		return
+	await _click(_rect(hud._sleep_button).get_center())
+	await process_frame
+	_check(ConfirmBox.is_open() and String(ConfirmBox.current.find_child("ConfirmYes", true, false).text) != "", "[즉시 취침] → 확인 창")
+	if not ConfirmBox.is_open():
+		return
+	await _press(ConfirmBox.current.find_child("ConfirmYes", true, false))
+	await process_frame
+	hud.tick(0.0)
+	var at_work: int = t.logistics.agents.values().filter(func(a: Dictionary) -> bool: return String(a.get("kind", "")) == "seat").size()
+	_check(not t.can_sleep_now() and t.work_end() == t.minute and at_work == 0, "[예] → 오늘 근무 끝 = 지금, 칸에 남은 사람 없음 (%d)" % at_work)
+	_check(hud._hours_label.text.ends_with("잠 · 06:00까지"), "근무 글 「잠 · 06:00까지」 (%s)" % hud._hours_label.text)
 
 
 ## 상점 (C-086): 상인 방문 [좋다] → 상점 클릭 → ▶ → 사기 → Tab → 팔기 → 확인 창 예 → Esc

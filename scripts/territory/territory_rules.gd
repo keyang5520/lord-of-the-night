@@ -113,7 +113,7 @@ extends Resource
 @export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
 	"donated": -3, "worship_donated": 3, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
-	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "full_moon_wolf": 10, "todo": 3,
+	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "todo": 3,
 	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "checkup": 2}
 ## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
@@ -228,8 +228,6 @@ extends Resource
 @export var oath_candidates: int = 3
 @export var ghoul_loyalty: int = 60
 @export var ghoul_fear: int = 70
-## 보름 (8일 주기, day-cycle.md 4장)
-@export var full_moon_every: int = 7  # C-058: 달 7일 (보름 7 · 14 · 21 · 28, 그믐 8 · 15 · 22)
 
 @export_group("지하 감옥 (dungeon.md)")
 ## 칸 3 (승급마다 +2), 탈옥 5% (군사시설·가렛 1%)
@@ -608,7 +606,8 @@ extends Resource
 ## 방어선 = 영주 집 가운데에서 이 반경(칸) 안의 방어 시설만 싸움에 들어옴
 @export var defense_radius: float = 8.0
 ## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 교단 심판관 최대 수
-@export var hunters_enemy_level: PackedInt32Array = PackedInt32Array([3, 5, 8])
+## 교단의 진격 적 레벨 (C-119): 핵심부 레벨 12 + 2 — 승률 약 5%, 사실상 「들킨 영주」로 끝
+@export var hunters_level: int = 14
 @export var hunters_knight_max: int = 3
 ## 결과 (막은 웨이브 0 · 1 · 2 · 3): 의심 → · 반파 · 전소 · 떠나는 영지민 (2 = 2명, 1 = 5% 최소 3, 0 = 10%) · 영지 공포
 @export var hunters_suspicion_after: PackedInt32Array = PackedInt32Array([60, 60, 60, 40])
@@ -743,8 +742,12 @@ extends Resource
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
 
 @export_group("식당과 조리 (residents.md 7-3, C-024)")
-## 배고프면 알아서: 포만감이 이 값 아래면 하던 일을 마치고 먹으러 감 (먹는 데 N분 + 걷기)
+## 배고프면 알아서: 포만감이 식사 기준 아래면 하던 일을 마치고 먹으러 감 (먹는 데 N분 + 걷기).
+## 식사 기준은 영주 지침 (C-116): 처음 값 eat_below, HUD [−][+]로 meal_line_min ~ max, meal_line_step씩
 @export var eat_below: int = 50
+@export var meal_line_min: int = 30
+@export var meal_line_max: int = 80
+@export var meal_line_step: int = 10
 @export var eat_minutes: int = 20
 ## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
 @export var new_arrival_satiety: int = 50
@@ -854,8 +857,10 @@ extends Resource
 @export var gaze_thirsty_mult: int = 2
 ## C-034 ④ 면접 카드 줄이기 (1~3일): 지원자 N명마다 남녀 한 쌍을 부부 카드로 (4명 → 3장 · 6명 → 4장 · 7명 → 5장). 0이면 안 묶음
 @export var gate_couple_every: int = 3
-## C-031 ⑦ 다음 일까지 넘기기 배속
-@export var skip_speed: float = 10.0
+## 「다음 일까지 빨리 감기」 배속 (C-031 ⑦ · C-118: 5배속)
+@export var skip_speed: float = 5.0
+## 낮 시계 (C-118): 실제 1초 = 게임 N분 (06:00~18:00 = 실제 8분). 배속은 여기에 곱함
+@export var minutes_per_second: float = 1.5
 ## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
 @export var open_day: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4}  # 마구간 = 감찰 뒤 5일 (C-112, 임시)
 

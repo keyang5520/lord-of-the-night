@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_i7q1u"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_6dx32"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_mdojc"]
+[ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="4_lurva"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="5_otr2k"]
+
+[resource]
+script = ExtResource("3_mdojc")
+id = "checkpoint_captain"
+display_name = "검문소 대장"
+max_hp = 1000
+attack = 24
+defense = 6
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_i7q1u")
+skills = Array[ExtResource("2_6dx32")]([ExtResource("4_lurva"), ExtResource("5_otr2k")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+ai = 2
+tier = 2
+faction = "empire"
+region = "frontier"
+reward_blood = 40
+reward_gold = 50
+reward_exp = 100
+reward_items = PackedStringArray()

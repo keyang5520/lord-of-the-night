@@ -701,9 +701,21 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	var run: RunState = scene._run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
 		hud._popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
-	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 분노 −15, 하루 1번
+	if run != null and run.rage_text() != "":  # 영지 분노 (C-119) · 사신 통행료 · 드워프 공물
 		var fr: FieldRules = load("res://data/field/rules.tres")
-		hud._popup_line(box, "드워프의 분노 %d%s" % [run.dwarf_rage, " · %d일 밤 초소 포위 예고" % int(run.siege.day) if not run.siege.is_empty() else ""], hud.WARN)
+		hud._popup_line(box, run.rage_text(), hud.WARN)
+		for realm: String in run.envoys_waiting():
+			var toll_why: String = run.envoy_block(realm)
+			var toll: Button = hud._popup_button(box, "%s 사신에게 통행료 (금화 %d → 분노 −%d)" % [String(NightMapData.REALMS[realm].short), fr.envoy_toll_gold, fr.envoy_toll_rage], func() -> void:
+				var said: String = run.pay_envoy(realm)
+				if said != "":
+					scene._log(said)
+					scene._prompt.text = said
+				scene._refresh()
+				refresh(), toll_why != "" or scene._day_done, toll_why)
+			toll.name = "Envoy_" + realm
+	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 북 영지 분노 −15, 하루 1번
+		var fr: FieldRules = load("res://data/field/rules.tres")
 		for kind: String in ["gold", "steel"]:
 			var why: String = run.tribute_block(kind)
 			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % fr.tribute_gold if kind == "gold" else "강철 %d" % fr.tribute_iron, fr.rage_tribute]

@@ -48,8 +48,8 @@ extends Resource
 ]
 
 @export_group("마녀의 부탁 (친분 70↑, 1막에 1번)")
-## 1 잃어버린 책장 (검은 숲의 witch_page 지점, 영지 2단계부터) · 2 묘지의 이름 (검은 숲의 보스 witch_step 2) · 3 보름의 가마솥 (보름날 피, C-018)
-@export var chain_titles: Array[String] = ["잃어버린 책장", "묘지의 이름", "보름의 가마솥"]
+## 1 잃어버린 책장 (검은 숲의 witch_page 지점, 영지 2단계부터) · 2 묘지의 이름 (검은 숲의 보스 witch_step 2) · 3 붉은 가마솥 (피, C-018)
+@export var chain_titles: Array[String] = ["잃어버린 책장", "묘지의 이름", "붉은 가마솥"]
 @export var chain_pages: int = 3
 @export var chain_page_stage: int = 2
 @export var chain_blood: int = 50

@@ -20,14 +20,11 @@ extends Resource
 @export var start_items: String = ""
 ## 첫 밤은 해 질 녘(18:00)에서 이만큼(분) 지나 출발 (C-020: 감찰 뒤 22:00에 재우고 첫 사냥 → 240 = 짧은 밤)
 @export var first_night_late_minutes: int = 0
+## 고정 전투 런 (stage1_run.tres)만 씀. 밤 지도 런은 날짜 끝이 없음 (C-119: 결전을 이기면 1막 끝)
 @export var night_days: PackedInt32Array = []
 @export var night_encounters: PackedStringArray = []
-## 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
+## 고정 전투 런의 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
 @export var boss_nights: PackedInt32Array = []
-## 보스 밤마다 보스 무리 (C-058): 날 → {group, level, site}. 없으면 지도의 첫 보스
-@export var boss_groups: Dictionary = {}
-## 의심과 상관없이 교단이 오는 날 (줄거리 강제 교단의 진격 = 28일 제국 토벌대, C-058 — 가장 센 판)
-@export var forced_hunter_days: PackedInt32Array = [28]
 ## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
 @export var companion_learned_slots: int = 1
 @export var companion_extra_slot_level: int = 8
@@ -43,7 +40,7 @@ extends Resource
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3
 @export var edict_offer_size: int = 3
-## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 보스 · 보름 밤 (cards.md 4장)
+## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 금색 보장 밤 (cards.md 4장)
 @export var edict_weights: PackedInt32Array = [60, 28, 10, 2]
 @export var edict_weights_gold: PackedInt32Array = [40, 35, 20, 5]
 ## 1~2승 밤은 희귀 · 유니크 확률에 곱함 (「금색 확률 낮음」, C-004 임시)

@@ -6,7 +6,7 @@
 script = ExtResource("1_5h5vs")
 id = "alchemist"
 display_name = "오스릭"
-site = "crypt_2"
+site = "s_b3_2"
 day_from = 12
 day_to = 20
 need = "built:hospital;checkups:10"

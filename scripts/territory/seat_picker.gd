@@ -11,6 +11,9 @@ const ROW_HEIGHT: float = 30.0
 const FATIGUE_COLORS: Array[Color] = [Color(0.45, 0.85, 0.45), Color(0.95, 0.85, 0.35), Color(1.0, 0.6, 0.25), Color(0.95, 0.3, 0.3)]
 const FATIGUE_TEXT: Array[String] = ["쌩쌩", "지침", "녹초", "쓰러지기 직전"]
 const DIM: Color = Color(0.6, 0.58, 0.64)
+## 쉬는 사람 (앉은 칸 없음) 꼬리표 · 줄 바탕 (C-116)
+const REST_COLOR: Color = Color(0.45, 0.9, 0.5)
+const REST_BG: Color = Color(0.25, 0.55, 0.3, 0.28)
 
 var scene: Node
 var uid: int = 0
@@ -139,8 +142,9 @@ func _fill_hands(b: Dictionary) -> void:
 		var reason: String = book.pick_block_reason(p)
 		var tip: String = "피로 %d (%s) · 이 건물 효율 %d%%" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))],
 			roundi(book.work_power(p, b) * 100)]
+		var resting: bool = int(p.get("work_pref", 0)) == 0  # 노는 사람 = 맨 위 (pick_list), 초록 「쉬는 중」 (C-116)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, "★".repeat(stars) if stars > 0 else "—", int(p.fatigue),
-			tip + ("\n" + reason if reason != "" else ""), reason != "")
+			tip + ("\n" + reason if reason != "" else ""), reason != "", resting)
 		row.pressed.connect(func() -> void:
 			if book.seat_from_list(p, b):
 				t.check_todos()
@@ -185,8 +189,8 @@ func _fill_supervise(b: Dictionary) -> void:
 			scene._refresh())
 
 
-## 줄 하나: 이름 (+ 작은 회색 일터) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름
-func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool) -> Button:
+## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false) -> Button:
 	var t: TerritoryLogic = scene._t
 	var button := Button.new()
 	button.name = row_name
@@ -207,6 +211,15 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	name_box.add_child(_text(who, 13, Color.WHITE))
 	if where != "":
 		name_box.add_child(_text(where, 10, DIM))
+	if resting:
+		var tag: Label = _text("쉬는 중", 10, REST_COLOR)
+		tag.name = "RestTag"
+		name_box.add_child(tag)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			var style := StyleBoxFlat.new()
+			style.bg_color = REST_BG if state != "hover" else REST_BG.lightened(0.15)
+			style.set_corner_radius_all(3)
+			button.add_theme_stylebox_override(state, style)
 	line.add_child(_text(mark, 12, Color(1.0, 0.85, 0.4)))
 	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)

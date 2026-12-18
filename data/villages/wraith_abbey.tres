@@ -60,7 +60,7 @@ gifts = {
 "votive_wax": 1
 }
 quest = {
-"site": "graveyard",
+"site": "s_t9",
 "kind": "church",
 "group": "priest|vigilante|priest",
 "title": "죽은 자의 소원 · 무덤을 지키는 자들"

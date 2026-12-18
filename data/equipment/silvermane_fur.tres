@@ -8,5 +8,5 @@ id = "silvermane_fur"
 display_name = "은갈기 털"
 slot = 2
 grade = 3
-option = "full_moon_atk_25"
+option = "night_atk_10"
 source = "boss"

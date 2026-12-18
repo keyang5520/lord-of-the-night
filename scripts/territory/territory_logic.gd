@@ -58,15 +58,16 @@ var day: int = 1
 ## 영지 단계 (1~3): 지을 수 있는 건물 (buildings.md 1장)
 var stage: int = 1
 
-## 금화. 늘어나는 금화는 예비 현장이 먼저 가져감 (C-081, 나무 · 돌과 같게)
+## 금화. 늘어나면 예비 현장 비용이 다 모였나 봄 (C-116, 나무 · 돌과 같게)
 var _gold: int = 0
 var gold: int:
 	get:
 		return _gold
 	set(value):
-		if value > _gold:
-			value = _gold + feed_pending_sites("gold", value - _gold)
+		var up: bool = value > _gold
 		_gold = value
+		if up:
+			settle_pending_sites()  # 예비 현장 비용이 다 모였나 (C-116)
 ## 자원 · 상한 · 생산 · 건설 (logistics.md, C-059): 자원 한 수 · 창고 상한 · 넘침 · 지도 위 영지민
 var logistics: Logistics
 ## 나무 · 돌 · 판자 · 벽돌 · 철광석 · 강철 = 영지 자원 (C-059: 위치 없이 하나의 수). 대입하면 넣거나 뺌 (상한을 넘으면 넘침 창)
@@ -232,6 +233,11 @@ var slept_day: int = 0
 var bed_minute: int = 960
 ## 근무 시간 (C-039): 06:00부터 몇 시간 일하나 (2~20, 기본 16 = 22:00). 끝나면 자동으로 잠. 저장 · 다음 날로 이어짐
 var work_hours: int = 16
+## 즉시 취침 (C-116): 이 날은 이 시각 (06:00부터 분)에 근무가 끝남. 다음 날은 원래 근무 시간대로
+var sleep_now_day: int = -1
+var sleep_now_minute: int = 0
+## 식사 기준 (영주 지침, C-116): 포만감이 이 값 아래면 하던 일을 마치고 먹으러 감. 30~80, 10씩, 영지 전체 하나 (저장)
+var meal_line: int = 50
 ## 이 날은 모든 영지민이 일을 쉼 (교단의 진격 「영지민을 숨긴다」, C-050)
 var holiday_day: int = -1
 ## 그 단계 보스를 이긴 가장 높은 영지 단계 (승급 의식 조건, buildings.md 3장)
@@ -270,6 +276,7 @@ var _got: Dictionary = {}
 func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	map = p_map
 	rules = p_rules if p_rules != null else TerritoryRules.new()
+	meal_line = rules.eat_below  # 식사 기준 처음 값 (C-116)
 	logistics = Logistics.new(self)
 	kitchen = Kitchen.new(self)
 	audit = AuditLogic.new(self)
@@ -682,15 +689,11 @@ func work_sites() -> Array[Vector2]:
 	return sites
 
 
-## 보름 (8 · 16 · 24 · 32일, day-cycle.md 4장)
 ## 영주 하루 식사 피: 영지 단계별 3 · 5 · 10 (C-050, resources.md 2-3)
 func lord_meal() -> int:
 	var list: PackedInt32Array = rules.meal_lord_by_stage
 	return list[clampi(stage - 1, 0, list.size() - 1)] if not list.is_empty() else rules.meal_lord
 
-
-func is_full_moon() -> bool:
-	return day > 0 and day % rules.full_moon_every == 0
 
 
 # ── 폐허 (day-play.md 9-1) ────────────────────────────
@@ -739,19 +742,13 @@ func _clear_ruin(r: Dictionary) -> String:
 	return "잔해를 치웠습니다: %s" % (loot_text(got) if not got.is_empty() else "나온 것 없음")
 
 
-## 공사 현장 열기 (C-059 4장 · C-081): 창고에 있는 만큼 그 자리에서 묶고, 모자란 것은 need에 (= 예비 현장, 들어오는 대로 묶임).
-## 업그레이드는 upgrade가 다 있을 때만 부름. 주문 순서를 적음
+## 공사 현장 열기 (C-059 4장 · C-116): 놓을 때는 아무것도 안 묶음. 비용 전부를 need에 두고 (= 예비 현장),
+## 창고에 다 모인 순간 (놓은 순서대로) 한꺼번에 차감 → 보통 현장. 주문 순서를 적음
 func _open_site(b: Dictionary, cost: Dictionary) -> void:
-	var now: Dictionary = {}
 	var need: Dictionary = {}
 	for key: String in cost:
-		var want: int = int(cost[key])
-		var take: int = clampi(available(key), 0, want)
-		if take > 0:
-			now[key] = take
-		if want - take > 0:
-			need[key] = want - take
-	pay(now)
+		if int(cost[key]) > 0:
+			need[key] = int(cost[key])
 	b.cost = cost.duplicate()
 	if not need.is_empty():
 		b.need = need
@@ -761,6 +758,8 @@ func _open_site(b: Dictionary, cost: Dictionary) -> void:
 	logistics.dirty = true
 	if need.is_empty():
 		logistics.wake_builders()  # C-100: 노는 건축공이 그 순간 출발
+	else:
+		settle_pending_sites(true)  # 처음부터 다 있으면 (앞에 같은 자원을 기다리는 현장이 없을 때) 바로 보통 현장
 
 
 ## 건축공이 붙을 수 있는 현장인가: 새로 짓기 · 업그레이드 중 (예비 현장 포함, 건축공은 build_queue에서 거름)
@@ -768,7 +767,7 @@ func is_build_site(b: Dictionary) -> bool:
 	return b.days_left > 0 or b.get("upgrading", false)
 
 
-# ── 예비 현장 (C-081): 비용이 모자라도 놓고, 들어오는 자원이 놓은 순서대로 묶임 ──
+# ── 예비 현장 (C-081 · C-116): 비용이 모자라도 놓고, 창고에 다 모이면 놓은 순서대로 한꺼번에 차감 ──
 
 ## 아직 모자란 것이 있는 현장인가
 func is_pending_site(b: Dictionary) -> bool:
@@ -780,7 +779,7 @@ func pending_sites() -> Array[Dictionary]:
 	return build_queue(true).filter(func(b: Dictionary) -> bool: return is_pending_site(b))
 
 
-## 이 현장에 묶인 것 (비용 − 모자란 것)
+## 이 현장에 이미 낸 것 (비용 − 모자란 것). 새 규칙 (C-116)에서는 차감 전 0 · 차감 뒤 비용 전부, 옛 저장 (C-081)만 그 사이
 func bound(b: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	var need: Dictionary = b.get("need", {})
@@ -791,7 +790,7 @@ func bound(b: Dictionary) -> Dictionary:
 	return out
 
 
-## 예비 현장에 묶여 있는 이 자원의 합 (자원 바 툴팁 「현장에 묶임 n」)
+## 옛 저장 (C-081)에서 예비 현장에 이미 묶여 있는 이 자원의 합. 새 규칙 (C-116)에서는 늘 0
 func bound_total(key: String) -> int:
 	var n: int = 0
 	for b in buildings:
@@ -800,31 +799,51 @@ func bound_total(key: String) -> int:
 	return n
 
 
-## 들어오는 자원 n개를 예비 현장이 놓은 순서대로 가져감. 앞 현장에 필요 없으면 다음 현장. 남은 수를 돌려줌 (창고로)
-func feed_pending_sites(key: String, n: int) -> int:
-	if n <= 0 or buildings.is_empty():
-		return n
+## 기다리는 예비 현장들에 아직 필요한 이 자원의 합 (자원 바 툴팁 「기다리는 현장에 필요 n」, C-116)
+func pending_need_total(key: String) -> int:
+	var n: int = 0
+	for b in buildings:
+		if is_pending_site(b):
+			n += int((b.need as Dictionary).get(key, 0))
+	return n
+
+
+## 예비 현장 정산 (C-116): 놓은 순서대로 보며, 모자란 것 (need)이 창고에 다 있으면 한꺼번에 차감 → 보통 현장.
+## 앞 현장이 기다리는 자원은 뒤 현장이 먼저 못 씀 (다른 자원만 쓰는 뒤 현장은 먼저 됨). quiet면 알림 없음 (놓자마자 된 경우)
+var _settling: bool = false
+func settle_pending_sites(quiet: bool = false) -> void:
+	if _settling or buildings.is_empty() or logistics == null:
+		return
+	_settling = true
+	var waiting: Dictionary = {}  # 앞 현장이 기다리는 자원
 	for b in pending_sites():
 		var need: Dictionary = b.need
-		var want: int = int(need.get(key, 0))
-		if want <= 0:
+		var ready: bool = true
+		for key: String in need:
+			if waiting.has(key) or available(key) < int(need[key]):
+				ready = false
+		if not ready:
+			for key: String in need:
+				waiting[key] = true
 			continue
-		var take: int = mini(want, n)
-		n -= take
-		if want - take > 0:
-			need[key] = want - take
-		else:
-			need.erase(key)
-		if need.is_empty():
-			b.erase("need")
-			var line: String = "%s 현장에 재료가 다 모였습니다. 건축공이 갑니다." % building_data(b.id).display_name
-			events.append(line)
-			if logistics != null:
-				logistics.dirty = true
-				logistics.wake_builders()  # C-100: 마지막 재료가 들어온 순간 출발
-		if n <= 0:
-			break
-	return n
+		pay(need)
+		b.erase("need")
+		if not quiet:
+			events.append("%s 현장에 재료가 다 모였습니다. 건축공이 갑니다." % building_data(b.id).display_name)
+		logistics.dirty = true
+		logistics.wake_builders()  # C-100: 다 모인 순간 출발
+	_settling = false
+
+
+## 이 자원이 비용으로 창고 상한보다 많이 필요한가 (놓을 때 경고, C-116). [자원, 비용, 상한] 목록
+func over_capacity(cost: Dictionary) -> Array:
+	var out: Array = []
+	for key: String in cost:
+		if Logistics.STORED.has(key):
+			var cap: int = logistics.capacity(key)
+			if cap >= 0 and int(cost[key]) > cap:
+				out.append([key, int(cost[key]), cap])
+	return out
 
 
 ## 현장 창 「먼저 ▲」: 이 예비 현장을 맨 앞으로
@@ -837,6 +856,7 @@ func blueprint_first(uid: int) -> void:
 		if is_build_site(other):
 			lowest = mini(lowest, int(other.get("order", 0)))
 	b.order = lowest - 1
+	settle_pending_sites()
 
 
 ## 예비 현장 중 몇 번째인가 (1부터, 아니면 0)
@@ -848,12 +868,12 @@ func pending_rank(b: Dictionary) -> int:
 	return 0
 
 
-## 「나무 3 / 6 · 돌 0 / 2」 (모자란 것만, 금화 포함)
+## 「나무 15 / 20 · 돌 0 / 2」 (창고 / 비용, 아직 차감 안 된 것만, 금화 포함, C-116). 옛 저장에서 이미 묶인 몫은 창고 쪽에 더함
 func blueprint_text(b: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var got: Dictionary = bound(b)
 	for key: String in b.get("need", {}):
-		parts.append("%s %d / %d" % [resource_name(key), int(got.get(key, 0)), int(b.cost[key])])
+		parts.append("%s %d / %d" % [resource_name(key), int(got.get(key, 0)) + maxi(available(key), 0), int(b.cost[key])])
 	return " · ".join(parts)
 
 
@@ -951,6 +971,8 @@ func gain(key: String, amount: int) -> void:
 				logistics.add(key, amount)
 			else:
 				items[key] = items.get(key, 0) + amount
+	if amount > 0:
+		settle_pending_sites()  # 재료 아이템이 비용이면 (C-116)
 
 
 ## 자원이나 재료 아이템을 얼마나 가졌나 (보관된 양)
@@ -1238,7 +1260,7 @@ func lay_start_roads() -> void:
 	logistics.dirty = true
 
 
-## 건설 주문: 있는 만큼 비용을 묶고 현장을 연다 (모자라면 예비 현장, C-081). 다 모이면 건축공이 와서 build_seconds분 (buildings.md 2-0, C-059: 동시 공사 = 건축공 수)
+## 건설 주문: 현장을 연다. 비용이 창고에 다 있으면 바로 차감, 모자라면 예비 현장 (C-081 · C-116). 다 모이면 건축공이 와서 build_seconds분 (buildings.md 2-0, C-059: 동시 공사 = 건축공 수)
 func place(id: String, pos: Vector2i) -> bool:
 	if place_block_reason(id, pos) != "":
 		return false
@@ -1313,7 +1335,7 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 	var back: Dictionary = {}
 	var parts: Array = []
 	if b.days_left > 0:
-		parts.append([bound(b), 1.0])  # 덜 지은 현장 = 낸 것 · 예비 현장 = 묶인 것 전부 (C-081)
+		parts.append([bound(b), 1.0])  # 덜 지은 현장 = 낸 것 · 예비 현장 = 낸 것 없음 (옛 저장은 이미 낸 몫, C-116)
 	else:
 		parts.append([building_data(b.id).cost(), rules.demolish_refund])
 		if b.get("upgrading", false):
@@ -1337,6 +1359,7 @@ func demolish(uid: int) -> bool:
 	buildings.erase(b)  # 먼저 빼고 돌려줌: 돌려받은 것은 다른 예비 현장이 먼저 가져갈 수 있음 (C-081)
 	for key: String in back:
 		gain(key, int(back[key]))
+	settle_pending_sites()  # 앞 예비 현장이 없어지면 뒤 현장이 될 수 있음 (C-116)
 	logistics.dirty = true
 	book.assign_jobs()
 	return true
@@ -1882,13 +1905,18 @@ func _road_kinds_saved() -> Dictionary:
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00).
 ## 광장 축제를 연 날 (C-068)은 18:00에 일이 끝남 (모두 광장 → 22:00 취침)
 func work_end() -> int:
+	var end: int = work_hours * 60
 	if life != null and life.festival_today():
-		return mini(work_hours * 60, rules.dusk_minute)
-	return work_hours * 60
+		end = mini(end, rules.dusk_minute)
+	if sleep_now_day == day:  # 즉시 취침 (C-116)
+		end = mini(end, sleep_now_minute)
+	return end
 
 
 ## 그날 잠드는 시각 (06:00부터 분): 근무 끝, 광장 축제 날은 22:00 (C-068)
 func sleep_minute() -> int:
+	if sleep_now_day == day:  # 즉시 취침 (C-116): 광장 축제 날도 지금 잠
+		return mini(work_end(), sleep_now_minute)
 	if life != null and life.festival_today():
 		return life.festival_end_minute()
 	return work_hours * 60
@@ -1903,6 +1931,28 @@ func set_work_hours(h: int) -> bool:
 	if not can_work_hours(h):
 		return false
 	work_hours = h
+	_evening_day = -1  # 늘려서 다시 일하면 그날 퇴근을 한 번 더
+	return true
+
+
+## 즉시 취침 (C-116): 오늘 근무 끝을 지금 시각으로 → 모두 일을 멈추고 집으로. 이미 근무가 끝났으면 false
+func can_sleep_now() -> bool:
+	return minute < work_end()
+
+
+func sleep_now() -> bool:
+	if not can_sleep_now():
+		return false
+	sleep_now_day = day
+	sleep_now_minute = minute
+	return true
+
+
+## 식사 기준 바꾸기 (C-116, 영주 지침): rules.meal_line_min ~ max 안에서만. 바뀌었으면 true
+func set_meal_line(v: int) -> bool:
+	if v < rules.meal_line_min or v > rules.meal_line_max or v == meal_line:
+		return false
+	meal_line = v
 	return true
 
 
@@ -2116,12 +2166,9 @@ func resident_warnings() -> Dictionary:
 	return d
 
 
-## 다음 큰 일까지 남은 날 (screens.md ⑧-1 ③): [{text, days}] 가까운 순. 보름(피의 서약) · 장날
+## 다음 큰 일까지 남은 날 (screens.md ⑧-1 ③): [{text, days}] 가까운 순. 장날
 func upcoming_events() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	var every: int = rules.full_moon_every
-	var moon: int = 0 if is_full_moon() else every - day % every
-	list.append({"text": "보름", "days": moon})
 	for d in (rules.market_days if shop.built() else PackedInt32Array()):  # 장날은 상점이 있을 때만 (C-086)
 		if d >= day:
 			list.append({"text": "장날", "days": d - day})
@@ -2177,15 +2224,21 @@ func work_until(m: int) -> Array[String]:
 			lines.append_array(life_lines)
 			_day_report.append_array(life_lines)
 		_battle_tick(lines)
-	if want > minute and minute >= work_end():
+	if minute >= work_end():  # 근무 끝에 딱 멈춰도 (18:00 = 근무 12시간 · 즉시 취침) 퇴근은 그 순간 (버그 2026-12-15)
 		lines.append_array(_evening_until(want))
 	return lines
+
+
+## 퇴근 (logistics.end_day)을 부른 날 (하루 한 번, 저장 안 함: 불러온 뒤 한 번 더 불러도 같음)
+var _evening_day: int = -1
 
 
 ## 근무가 끝난 뒤 ~ 다음 날 06:00 (C-068): 영지민은 집에서 잠 (광장 축제 날은 22:00까지 광장). 10분마다 축제 · 고백만
 func _evening_until(m: int) -> Array[String]:
 	var lines: Array[String] = []
-	logistics.end_day()  # 일하던 사람은 집으로 걸어감 (C-078)
+	if _evening_day != day:  # 하루 한 번: 일하던 사람은 집으로 걸어감 (C-078)
+		_evening_day = day
+		logistics.end_day()
 	while minute < m:
 		logistics.walk_tick()
 		minute += 1
@@ -2381,7 +2434,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "holiday_day": holiday_day, "boss_stage": boss_stage,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
@@ -2398,6 +2451,7 @@ func to_dict() -> Dictionary:
 
 static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: Dictionary) -> TerritoryLogic:
 	var t := TerritoryLogic.new(p_map, p_rules)
+	t._settling = true  # 불러오는 동안은 예비 현장 정산을 미룸 (C-116), 끝에 한 번
 	# 옛 20×20 본 분지 저장 (map_id 없음) → 256 지도 가운데로 옮김 (C-010: 옛 분지가 legacy_offset 자리에 그대로 있음)
 	var d: Dictionary = saved
 	if p_map.legacy_offset == Vector2i.ZERO and String(saved.get("map_id", p_map.id)) != p_map.id:
@@ -2502,6 +2556,10 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.fear_applied[int(key)] = true
 	t.slept_day = int(d.get("slept_day", t.day))
 	t.work_hours = clampi(int(d.get("work_hours", t.work_hours)), t.rules.work_hours_min, t.rules.work_hours_max)
+	var slept: Array = d.get("sleep_now", [-1, 0])
+	t.sleep_now_day = int(slept[0]) if slept.size() == 2 else -1
+	t.sleep_now_minute = int(slept[1]) if slept.size() == 2 else 0
+	t.meal_line = clampi(int(d.get("meal_line", t.rules.eat_below)), t.rules.meal_line_min, t.rules.meal_line_max)
 	t.holiday_day = int(d.get("holiday_day", -1))
 	t.boss_stage = int(d.get("boss_stage", 0))
 	t.bed_minute = int(d.get("bed_minute", t.work_end()))
@@ -2591,6 +2649,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t._acc[key] = float(d.acc[key])
 	for key: String in d.get("got", {}):
 		t._got[key] = int(d.got[key])
+	t._settling = false
+	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
 	return t
 
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## - 재료 (곡식 · 생선 · 고기 · 과일 · 밀가루 · 훈제 고기)는 Logistics의 자원 (C-059: 위치 없음). 요리사가 자원에서 바로 씀.
 ##   생선 · 고기 1일 · 과일 3일이 지나면 상함 (새벽에 셈).
 ## - 음식은 인분 (한 사람 한 끼). 건물마다 dishes[uid] = {음식 id: 인분}. 식당이 조리한 것 · 빵집 빵 · 세바스의 빵 (창고) · 수상한 국.
-## - 배고프면 알아서 (포만감 eat_below 아래): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
+## - 배고프면 알아서 (포만감 식사 기준 meal_line 아래, C-116): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
 ##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
 
 const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour", "smoked"]
@@ -286,7 +286,7 @@ func feed_idle() -> void:
 			continue
 		everyone.append(p)
 	for p in everyone:
-		if int(p.satiety) >= r.eat_below:
+		if int(p.satiety) >= t.meal_line:  # 식사 기준 = 영주 지침 (C-116)
 			continue
 		var from: Vector2i = t.logistics.door(int(p.get("home", 0))) if int(p.get("home", 0)) != 0 else t.logistics.door(Logistics.CASTLE)
 		var src: Dictionary = best_source(from, p)

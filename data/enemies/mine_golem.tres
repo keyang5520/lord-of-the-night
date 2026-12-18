@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_1h6la"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_d2pdg"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_bju55"]
+
+[resource]
+script = ExtResource("3_bju55")
+id = "mine_golem"
+display_name = "광산 골렘"
+max_hp = 1300
+attack = 22
+defense = 10
+gear_options = PackedStringArray()
+is_boss = true
+basic_attack = ExtResource("1_1h6la")
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+ai = 2
+tier = 2
+faction = "beast"
+region = "frontier"
+reward_blood = 40
+reward_exp = 100
+reward_items = PackedStringArray("철 3")

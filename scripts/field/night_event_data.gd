@@ -9,7 +9,7 @@ extends Resource
 @export var stage: int = 1
 ## 무작위로 고를 때 가중치
 @export var weight: int = 10
-## "traveler" = 나그네 핀 전용, "full_moon" = 보름만, "" = 아무 때나
+## "traveler" = 나그네 핀 전용, "pin" = 고정 핀 전용, "" = 아무 때나
 @export var condition: String = ""
 @export_multiline var text: String = ""
 ## [{text, minutes, effects: {blood, gold, suspicion, lord_hp_pct, residents: [최소, 최대], battle: "적|적", ambush: %, captive, loyalty, report}}]

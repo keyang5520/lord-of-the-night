@@ -12,7 +12,7 @@ extends Resource
 @export var enemy_damage_mult: float = 0.5
 ## 전투 시작 때 박자 시계: 박자의 0 ~ N 무작위 (선제 · 기습당함이 아닐 때)
 @export var start_jitter: float = 0.5
-## 선제 (기습 성공 · 어둠 걸음): 적은 처음 N초 행동 없음
+## 선제 (기습 성공 · 그림자 걸음): 적은 처음 N초 행동 없음
 @export var ambush_enemy_wait: float = 4.0
 ## 앞줄이 다 쓰러지면 N초 뒤 뒷줄이 걸어 나옴
 @export var pull_forward_delay: float = 1.0

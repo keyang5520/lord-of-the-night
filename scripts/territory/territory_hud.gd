@@ -71,12 +71,16 @@ var res_strip: PanelContainer
 var people_cell: VBoxContainer
 # ③ 날짜·시간
 var _day_label: Label
-var _moon: TextureRect
 var _speed_buttons: Array[Button] = []
 ## 근무 시간 − + · 「16 h」 · 24시간 시계 (C-039)
 var _hours_less: Button
 var _hours_more: Button
 var _hours_label: Label
+## 식사 기준 줄 (C-116): 「식사 50」 [−][+] · [즉시 취침]
+var _meal_label: Label
+var _meal_less: Button
+var _meal_more: Button
+var _sleep_button: Button
 var _dial: DayDial
 var _countdown: Button
 var _overlay_buttons: Dictionary = {}
@@ -94,7 +98,7 @@ var _popup_above: bool = false
 var _blink: float = 0.0
 ## 영주 집 문장 (C-028: 영주 집 탭으로 옮겨 숨김)
 var crest: Button
-## 다음 일까지 넘기기 (C-031)
+## 다음 일까지 빨리 감기 (C-031 · C-118)
 var skip_button: Button
 ## [새벽까지 ▶▶] (C-068): 18:00 ~ 06:00 영지에 있는 동안
 var dawn_button: Button
@@ -193,19 +197,13 @@ func build_top(parent: Container) -> void:
 	_day_label = Label.new()
 	_day_label.add_theme_font_size_override("font_size", 13)
 	line1.add_child(_day_label)
-	_moon = TextureRect.new()
-	_moon.texture = icon("moon")
-	_moon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_moon.custom_minimum_size = Vector2(16, 16)
-	_moon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	line1.add_child(_moon)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line1.add_child(spacer)
 	skip_button = Button.new()
 	skip_button.name = "SkipButton"
 	skip_button.text = "▶▶▶"
-	skip_button.tooltip_text = "다음 일까지 넘기기: 할 게 없을 때만 (급한 일 없음 · 지을 수 있는 게 없음). 다음 일이 생기면 멈춤 (C-031)"
+	skip_button.tooltip_text = "다음 일까지 빨리 감기 (5배속): 할 게 없을 때만 (급한 일 없음 · 지을 수 있는 게 없음). 건설 · 면접 · 사건 · 18:00 중 가장 가까운 일에서 멈춤"
 	skip_button.focus_mode = Control.FOCUS_NONE
 	skip_button.visible = false
 	skip_button.pressed.connect(func() -> void: scene.start_skip())
@@ -426,9 +424,9 @@ func _refresh_resources() -> void:
 		cell.panel.tooltip_text = "%s %d%s — 누르면 펼침" % [Logistics.GROUP_NAMES[group], lg.group_total(group), " (%s)" % " · ".join(parts) if not parts.is_empty() else " (아직 없음)"]
 		var tied: int = 0
 		for res: String in lg.group_items(group):
-			tied += _t.bound_total(res)
-		if tied > 0:  # 예비 현장에 묶인 양 (C-081)
-			cell.panel.tooltip_text += "\n현장에 묶임 %d" % tied
+			tied += _t.pending_need_total(res)
+		if tied > 0:  # 기다리는 예비 현장에 필요한 양 (C-116)
+			cell.panel.tooltip_text += "\n기다리는 현장에 필요 %d" % tied
 	var edible: int = _t.edible()
 	_cells.food.value.text = str(edible)
 	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
@@ -537,19 +535,20 @@ func _delta_text(key: String) -> String:
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
 	_day_label.text = "%s%d일 · %d단계 " % [_t.secret.estate_name + " · " if _t.secret.estate_name != "" else "", _t.day, _t.stage]
-	var full: bool = _t.is_full_moon()
-	_moon.modulate = Color(1.0, 0.85, 0.35) if full else Color(0.6, 0.65, 0.8)
-	_moon.tooltip_text = "오늘은 보름" if full else "달: 보름까지 %d일" % (_t.rules.full_moon_every - _t.day % _t.rules.full_moon_every)
+	if scene._run != null and scene._run.counter_text() != "":  # 반격 예고 (C-119): 「○○ 진격까지 2일」
+		_day_label.text += "⚔ %s " % scene._run.counter_text()
 	for i in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == scene._speed)
 	var events: Array[Dictionary] = _t.upcoming_events()
-	var first: Dictionary = events[0]
-	_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
+	_countdown.text = "달력"  # 다가오는 큰 일이 없으면 (C-118: 달 줄 없음)
+	if not events.is_empty():
+		var first: Dictionary = events[0]
+		_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
 	if _t.audit.days_left() >= 0:  # 감찰 D-n (C-030)
 		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.days_left() == 0 else "D-%d" % _t.audit.days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	skip_button.visible = scene.can_skip() or scene._skipping
-	skip_button.text = "▶▶▶ 넘기는 중" if scene._skipping else "▶▶▶"
+	skip_button.text = "▶▶▶ 빨리 감는 중" if scene._skipping else "▶▶▶"
 	dawn_button.visible = scene.can_skip_to_dawn()
 	dawn_button.disabled = scene._to_dawn
 	dawn_button.text = "새벽으로 넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
@@ -588,6 +587,16 @@ func _refresh_tools() -> void:
 		button.set_pressed_no_signal(popup_key == "group:" + g.id)
 
 
+## 근무 줄 글 (C-116): 「근무 06:00 ~ 22:00」 + 아래 「남은 2:15」, 근무가 끝나면 「잠 · 06:00까지」. clock = 화면 시계 분 (06:00 = 360)
+func work_text(clock: float) -> String:
+	var end: int = DAY_START + _t.work_end()
+	var head: String = "근무 06:00 ~ %02d:%02d" % [end / 60 % 24, end % 60]
+	var left: int = ceili(float(end) - clock)
+	if left <= 0 or _t.minute >= _t.work_end():
+		return head + "\n잠 · 06:00까지"
+	return head + "\n남은 %d:%02d" % [left / 60, left % 60]
+
+
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
@@ -608,9 +617,13 @@ func tick(delta: float) -> void:
 	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d
 근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, end_name, left / 60, left % 60,
 		(6 + _t.work_hours) % 24, _t.work_hours]
-	_hours_label.text = "%d h" % _t.work_hours
+	_hours_label.text = work_text(scene._minute)
 	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)
 	_hours_more.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours + 1)
+	_meal_label.text = "식사 %d" % _t.meal_line
+	_meal_less.disabled = scene._day_done or _t.meal_line - _t.rules.meal_line_step < _t.rules.meal_line_min
+	_meal_more.disabled = scene._day_done or _t.meal_line + _t.rules.meal_line_step > _t.rules.meal_line_max
+	_sleep_button.disabled = scene._day_done or not _t.can_sleep_now()
 	var blood: Control = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
 		_blink += delta
@@ -1124,7 +1137,7 @@ func _refresh_status() -> void:
 			"no_builder": "짓는 사람이 없음 (건축공 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 건축소를 짓거나 칸을 비우기",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
 			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 모였는데 건축공을 기다리는 현장 → 누르면 차례로",
-			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (들어오는 대로 놓은 순서대로 묶임) → 누르면 차례로"}.get(w.id, "")
+			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (창고에 다 모이면 놓은 순서대로 한꺼번에 차감) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene._on_warning.bind(w))
 		line.add_child(button)
 		_status_box.add_child(line)
@@ -1350,9 +1363,33 @@ func _build_clock(parent: Container) -> void:
 	_hours_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hours_label.add_theme_font_size_override("font_size", 13)
+	_hours_label.add_theme_font_size_override("font_size", 11)
 	_hours_label.add_theme_color_override("font_color", CLOCK_CREAM)
 	hours.add_child(_hours_label)
+	# 식사 기준 (영주 지침, C-116): 「식사 50」 [−][+] · [즉시 취침]
+	var meal := HBoxContainer.new()
+	meal.add_theme_constant_override("separation", 4)
+	left.add_child(_clock_strip(meal))
+	var meal_tip: String = "식사 기준 (영주 지침, %d~%d): 영지민은 포만감이 이 아래로 떨어지면 하던 일을 마치고 밥 먹으러 감\n높이면 자주 먹어 덜 지침 · 낮추면 일을 덜 끊음 (영지 전체 하나)" % [_t.rules.meal_line_min, _t.rules.meal_line_max]
+	_meal_less = _clock_square("−", "MealLineLess", meal_tip)
+	_meal_less.pressed.connect(func() -> void: scene.change_meal_line(-1))
+	meal.add_child(_meal_less)
+	_meal_more = _clock_square("+", "MealLineMore", meal_tip)
+	_meal_more.pressed.connect(func() -> void: scene.change_meal_line(1))
+	meal.add_child(_meal_more)
+	_meal_label = Label.new()
+	_meal_label.name = "MealLineLabel"
+	_meal_label.tooltip_text = meal_tip
+	_meal_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_meal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_meal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_meal_label.add_theme_font_size_override("font_size", 11)
+	_meal_label.add_theme_color_override("font_color", CLOCK_CREAM)
+	meal.add_child(_meal_label)
+	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
+	_sleep_button.add_theme_font_size_override("font_size", 11)
+	_sleep_button.pressed.connect(func() -> void: scene.ask_sleep_now())
+	meal.add_child(_sleep_button)
 	_dial = DayDial.new()
 	_dial.name = "DayDial"
 	_dial.custom_minimum_size = Vector2(60, 60)

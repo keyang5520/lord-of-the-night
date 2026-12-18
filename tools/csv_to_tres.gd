@@ -542,7 +542,7 @@ func _make_building(row: Dictionary) -> void:
 ## 밤 지도 글 이벤트 (C-049, field-play.md 6장). 효과 칸 "피:+15;의심_다음날:+8" → {blood: 15, suspicion: 8}
 const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의심_다음날": "suspicion", "영주HP%": "lord_hp_pct",
 	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report"}
-const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "full_moon", "pin"]
+const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin"]
 
 
 func _make_night_event(row: Dictionary) -> void:
@@ -589,7 +589,7 @@ func _make_night_event(row: Dictionary) -> void:
 
 
 ## ★4 기한 구출 (C-099): 감독 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) → data/rescues/<id>.tres
-const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "moon", "bed", "day", "flag"]
+const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "bed", "day", "flag"]
 const MASTER_EFFECTS: Array[String] = ["eff", "training_x2", "text"]
 const HUNTER_JOBS: Array[String] = ["warrior", "archer", "buffer", "assassin", "beast", "healer"]
 

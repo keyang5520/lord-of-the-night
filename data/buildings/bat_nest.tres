@@ -11,11 +11,11 @@ cost_stone = 5
 cost_magic = {
 "shadow_silk": 3
 }
-effect_text = "밤 지도 박쥐 변신 +1번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)"
+effect_text = "밤 지도 박쥐 정찰 +1번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)"
 proto = true
 category = "village"
-purpose = "밤 박쥐 변신을 한 번 더"
-tooltip = PackedStringArray("박쥐 변신 +1번 (밤마다)", "피 냄새 비용 0", "설계도가 있어야 · 영지에 하나")
+purpose = "밤 박쥐 정찰을 한 번 더"
+tooltip = PackedStringArray("박쥐 정찰 +1번 (밤마다)", "피 냄새 비용 0", "설계도가 있어야 · 영지에 하나")
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()

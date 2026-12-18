@@ -38,6 +38,8 @@ func _init() -> void:
 				var elite: bool = Array(group.split("|")).any(func(id: String) -> bool: return (load("res://data/enemies/%s.tres" % id) as UnitData).tier == BattleTypes.Tier.ELITE)
 				var enemy_first: bool = elite or (i < first.size() and bool(first[i]))
 				battles.append([group, int(entry.get("level", 1)), enemy_first, PARTY[day][mini(i, PARTY[day].size() - 1)], String(entry.site)])
+		if day == 3 and map.strong.has("w_t5"):  # 3일 밤 끝: 잿빛 송곳니 (C-120, 목표 60~75%)
+			battles.append([String(map.strong.w_t5.group), int(map.strong.w_t5.level), false, PARTY[day][PARTY[day].size() - 1], "w_t5"])
 		var night_wins: int = 0
 		var night_hp: float = 0.0
 		for b: Array in battles:

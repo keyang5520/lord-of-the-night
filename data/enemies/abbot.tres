@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_4rb3v"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ls8bt"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_m8jbg"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_1ocsj"]
+[ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="5_qaxvg"]
+[ext_resource type="Resource" path="res://data/skills/wraith_wail.tres" id="6_hjsad"]
+
+[resource]
+script = ExtResource("4_1ocsj")
+id = "abbot"
+display_name = "망령 수도원장"
+max_hp = 2200
+attack = 35
+defense = 7
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_4rb3v")
+skills = Array[ExtResource("2_ls8bt")]([ExtResource("5_qaxvg"), ExtResource("6_hjsad")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+passives = Array[ExtResource("2_ls8bt")]([ExtResource("3_m8jbg")])
+ai = 4
+tier = 2
+faction = "church"
+region = "frontier"
+reward_blood = 80
+reward_gold = 60
+reward_exp = 150
+reward_items = PackedStringArray()

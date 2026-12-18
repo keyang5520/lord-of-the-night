@@ -48,7 +48,7 @@ func _run() -> void:
 	print("밤 지도 열림: ", current_scene.name, " ", game_state.run.progress_text(), " ", night.clock_text(), " 핀 ", night.pins.keys())
 
 	# 숲길 핀 → 도착하면 바로 전투 화면 (C-085)
-	night.move_to("forest_path")
+	night.move_to("w_t1")
 	await create_timer(0.8).timeout
 	await _frames(10)
 	print("전투 화면: ", current_scene.name, " 적 ", game_state.field_encounter.enemies if game_state.field_encounter else "?")

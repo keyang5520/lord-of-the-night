@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_dd4b7"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_abo7y"]
+[ext_resource type="Resource" path="res://data/skills/pack_hunt.tres" id="3_b4our"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_oif5g"]
+[ext_resource type="Resource" path="res://data/skills/prey_mark.tres" id="5_y5keu"]
+[ext_resource type="Resource" path="res://data/skills/frenzy_bite.tres" id="6_ay3ao"]
+[ext_resource type="Resource" path="res://data/skills/howling.tres" id="7_s17c2"]
+
+[resource]
+script = ExtResource("4_oif5g")
+id = "astra"
+display_name = "은갈기 아스트라"
+max_hp = 2400
+attack = 36
+defense = 7
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_dd4b7")
+skills = Array[ExtResource("2_abo7y")]([ExtResource("5_y5keu"), ExtResource("6_ay3ao"), ExtResource("7_s17c2")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+passives = Array[ExtResource("2_abo7y")]([ExtResource("3_b4our")])
+ai = 1
+tier = 2
+faction = "werewolf"
+region = "frontier"
+reward_blood = 80
+reward_exp = 150
+reward_items = PackedStringArray()

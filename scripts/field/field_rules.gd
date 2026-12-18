@@ -35,11 +35,11 @@ extends Resource
 @export var danger_ratios: PackedFloat32Array = PackedFloat32Array([0.3, 0.6, 1.0])
 
 @export_group("영주 능력 (field-play.md 5장)")
-## 어둠 걸음: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%
+## (꺼 둔 걷는 필드) 기척 숨기기: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%
 @export var dark_walk_seconds: float = 5.0
 @export var dark_walk_cooldown: float = 30.0
 @export var dark_walk_hp_pct: int = 3
-## 박쥐 변신: 밤 시간 +N분
+## (꺼 둔 걷는 필드) 박쥐로 건너기: 밤 시간 +N분
 @export var bat_minutes: int = 10
 ## 피 냄새: 반경 N칸의 숨은 물건·길 잃은 사람을 N초 동안 표시, 밤 시간 +N분
 @export var scent_radius: int = 15
@@ -53,22 +53,24 @@ extends Resource
 @export var use_night_map: bool = true
 ## 핀으로 날아가는 연출 (초). C-049: 1.5초 고정
 @export var move_anim_seconds: float = 1.5
-## 보름 밤 +N분 (해 질 녘이 그만큼 이름) · 그믐 밤 −N분 (해 질 녘이 늦음)
-@export var full_moon_extra_minutes: int = 120
-@export var new_moon_cut_minutes: int = 120
-## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 그믐 03:00 출발 같은 때)
+## 이 밤 지나온 길로 되돌아갈 때 칸마다 드는 시간 비율 (C-118: 30분 → 15분). [귀환] · 🌅 범위도 이 기준
+@export var return_ratio: float = 0.5
+## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 03:00 출발 같은 때)
 @export var min_night_minutes: int = 60
 ## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 피 냄새 (전투는 minutes_battle)
 @export var gather_minutes: int = 20
 @export var scent_map_minutes: int = 10
 ## 피 냄새가 드러내는 거리 (지금 자리에서 길 n칸 안, C-085)
 @export var scent_steps: int = 2
-## 열린 칸 전부에 핀 (C-110): 묶음 비율 (전투 · 글 이벤트 · 채집 · 보물) 보통 · 보름 (전투 −10%p) · 그믐 (보물 · 채집 +15%p). C-004 임시
-@export var pin_ratio: String = "battle:40|event:25|gather:25|treasure:10"
-@export var pin_ratio_full_moon: String = "battle:30|event:25|gather:25|treasure:10"
-@export var pin_ratio_new_moon: String = "battle:40|event:25|gather:40|treasure:25"
-## 같은 묶음이 길로 이어지는 칸 수 최대 (C-110)
-@export var pin_run_max: int = 3
+## 자리 종류마다 핀 묶음 비율 (C-117): 줄기 · 가지 · 잔가지 가운데 (사냥 · 강적 · 글 이벤트 · 채집 · 보물)
+@export var pin_ratio_trunk: String = "battle:60|elite:10|event:10|gather:10|treasure:10"
+@export var pin_ratio_branch: String = "battle:45|event:20|gather:25|treasure:10"
+@export var pin_ratio_twig: String = "battle:30|event:30|gather:40"
+## 같은 묶음이 길로 이어지는 칸 수 최대 (C-110 · C-117): 전투만 pin_run_battle_max칸까지
+@export var pin_run_max: int = 2
+@export var pin_run_battle_max: int = 3
+## 강적 핀 (C-117, 임시): 그 구역 무리 · 적 레벨 +
+@export var elite_level_up: int = 1
 ## 감독 리라 (사냥막): 다음 밤 전투 비율 + (C-052 「사냥 핀 +1」 → C-110 비율)
 @export var hunter_battle_bonus: float = 10.0
 ## 특별 핀 같은 종류 최대 수 (특별 · 교회 감시 핀을 놓을 때)
@@ -86,7 +88,7 @@ extends Resource
 ## 작은 채집에 섞이는 그 방향 마법 재료 (%) · 방향 → 재료
 @export var small_magic_chance: int = 10
 @export var small_magic: String = "west:moon_herb|east:alch_oil|south:soul_ash|north:mana_ore"
-## 채집 핀에 더해지는 선택지: 서쪽 칸 = 월광초 (보름 ×2) · 갱도 칸 = 마석 원석 (갱도 ×2, 수정 동굴 ×3)
+## 채집 핀에 더해지는 선택지: 서쪽 칸 = 월광초 · 갱도 칸 = 마석 원석 (갱도 ×2, 수정 동굴 ×3)
 @export var gather_moon_herb: int = 2
 @export var gather_mana_ore: int = 2
 @export var crystal_gather_mult: int = 3
@@ -95,8 +97,8 @@ extends Resource
 ## 지하 묘소 전투를 이기면 영혼 재 (층마다 ×1 · ×1.5 · ×2.25, 남 「아래로」와 같이) · 드워프 칸 전투를 이기면 룬 돌
 @export var crypt_soul_ash: int = 2
 @export var dwarf_rune_stone: int = 1
-## 핀을 끝내면 그 자리에서 더 (자리 → 재료:수): 박쥐 동굴 · 거미 둥지 보물 · 드워프 공방 · 보급 창고 · 달그림자 빈터
-@export var magic_site_bonus: String = "bat_cave:shadow_silk:2|spider_nest:shadow_silk:2|dwarf_workshop:rune_stone:2|dwarf_depot:rune_stone:2|moon_glade:moon_herb:2"
+## 잔가지 칸의 핀을 끝내면 그 구역 재료를 더 (구역 → 재료:수, C-117 임시): 짙은 숲 그림자 비단 · 늑대인간 숲 월광초 · 광산 룬 돌
+@export var magic_site_bonus: String = "west_outer:shadow_silk:2|west_deep:moon_herb:2|north_outer:rune_stone:2"
 ## 상단 행렬 · 도적 금고 (더 털기) → 연금 기름
 @export var caravan_alch_oil: int = 2
 @export var vault_alch_oil: int = 1
@@ -107,18 +109,81 @@ extends Resource
 @export var traveler_chance: float = 0.5
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
-## 영주 지도 능력 횟수 (밤마다): 박쥐 변신 · 어둠 걸음 · 피 냄새. HP 비용은 dark_walk_hp_pct
-## 지도 능력 비용 = 영지 피 (C-053): 박쥐 변신 · 어둠 걸음 · 피 냄새
-@export var bat_blood: int = 5
-@export var dark_blood: int = 5
+## 지도 능력 비용 = 영지 피 (C-053 · C-118): 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새. 횟수는 아래 *_uses
+@export var bat_scout_blood: int = 3
+@export var shadow_blood: int = 5
+@export var blood_return_blood: int = 10
 @export var scent_blood: int = 3
-## 초소에서 출전했으면 돌아와서 성으로 순간 이동하는 데 드는 분 (C-053)
-@export var outpost_home_minutes: int = 30
-## 포탈 (C-112 ④, 임시): 불안정한 포탈 (1레벨) 빗나감 · 표석 [표시] 비용 마석 · 시간 · 최대 수
-@export var portal_miss_chance: float = 0.1
-@export var waystone_mana: int = 1
-@export var waystone_minutes: int = 10
-@export var waystone_max: int = 3
+## 박쥐 정찰 (C-118): 지금 자리에서 길 n칸 안의 안개를 걷고 핀 속을 봄 · +분
+@export var bat_scout_steps: int = 2
+@export var bat_scout_minutes: int = 10
+## 사냥 연쇄 (C-118): 전투를 이긴 바로 다음 이동이 옆 칸 전투 핀이면 이동 0분 · 연쇄마다 그 전투 피 +N% (최대 chain_max)
+@export var chain_max: int = 3
+@export var chain_blood_pct: int = 10
+
+@export_group("강한 몹 · 흔적 · 영지 분노 · 결전 (C-119, 임시)")
+## 문지기를 여는 흔적 수 · 흔적 핀을 지키는 적이 있을 확률 · 살피는 시간 (분)
+@export var clue_need: int = 3
+@export var clue_guard_chance: float = 0.5
+@export var clue_search_minutes: int = 10
+## 영지 분노 (영지마다 0~100): 그 영지 n칸부터의 전투 + · 흔적 + · 경계 강적 · 문지기 처치 + · 거점 마을 의뢰 · 선물 − · 안 간 밤 −
+@export var rage_from_k: int = 8
+@export var rage_battle: int = 3
+@export var rage_clue: int = 5
+@export var rage_elite_kill: int = 10
+@export var rage_gate_kill: int = 25
+@export var rage_base_deed: int = -10
+@export var rage_quiet_night: int = 15
+## 분노 단계: alert↑ 그 영지 적 +레벨 · 순찰대 핀 / rage_retaliate (60)↑ 다음 밤 거점 포위 (안 막으면 그 포탈 n일 닫힘) / counter (100) n일 뒤 밤 반격 방어전
+@export var rage_alert: int = 30
+@export var rage_alert_level: int = 1
+@export var rage_counter: int = 100
+@export var counter_delay_days: int = 2
+@export var portal_closed_days: int = 2
+## 반격 방어전: 다 막으면 금화 · 못 막으면 그 영지 분노가 이 값으로
+@export var counter_win_gold: int = 150
+@export var rage_after_counter: int = 50
+## 사신 (분노 60↑에서 영지마다 한 번): 통행료 금화 → 분노 −
+@export var envoy_toll_gold: int = 80
+@export var envoy_toll_rage: int = 30
+## 결전 준비 효과: 그 영지 거점 마을 호감 n↑ → 성벽 적 −1 / 다른 영지 분노 n 아래 둘 이상 → 원군 1 / 그 영지 분노 n 아래 → 항복 권고 (성벽 건너뜀)
+@export var finale_favor: int = 60
+@export var finale_calm_rage: int = 30
+
+@export_group("털기 위험 (C-118, 임시)")
+## 더 털 수 있는 횟수 (도적 야영지 · 보급 창고) · 털 때마다 적 레벨 + · 보상 배율 (누적)
+@export var loot_more_max: int = 2
+@export var loot_more_level: int = 1
+@export var loot_more_reward_mult: float = 1.5
+## n번째 털기부터 정예가 섞일 확률 · 섞이는 적 (핀 종류 → 적 id, 무리의 마지막 적과 바꿈)
+@export var loot_more_elite_from: int = 2
+@export var loot_more_elite_chance: float = 0.3
+@export var loot_more_elites: String = "bandit:bandit_raider|depot:turret"
+## 마지막 털기를 이기면 좋은 보상이 나올 확률 · 털 때마다 그 영지 분노 +
+@export var loot_more_good_chance: float = 0.25
+@export var loot_more_rage: int = 5
+
+@export_group("포탈 거점 · 잔가지 끝 (C-117, 임시)")
+## 거점 마을 일: 선물 금화 (그 밤 모은 금화) · 의뢰 받는 시간 (분) · 의뢰 적 레벨 +
+@export var base_gift_gold: int = 30
+@export var base_quest_minutes: int = 10
+@export var base_quest_level_up: int = 1
+## 열린 거점에서 쉬기 (밤에 한 번): 파티 HP % · 분
+@export var base_rest_heal_pct: int = 25
+@export var base_rest_minutes: int = 30
+## 잔가지 끝 작은 보상: 그 영지 자원 수 · 금화
+@export var twig_small_min: int = 3
+@export var twig_small_max: int = 5
+@export var twig_small_gold_min: int = 10
+@export var twig_small_gold_max: int = 20
+## 2칸 끝: 좋은 보상 확률 · 지키는 적 확률 / 3칸 끝: 희귀 확률 · 금화 더
+@export var twig_good_chance: float = 0.5
+@export var twig_guard_chance: float = 0.5
+@export var twig_rare_chance: float = 0.2
+@export var twig_great_gold: int = 40
+## 좋은 보상: 재료 ×2 (그 영지 자원 둘, 하나에 이만큼) · 마법 재료 수
+@export var twig_good_amount: int = 6
+@export var twig_good_magic: int = 3
 
 @export_group("종족 마을 (C-112 ⑤, 임시)")
 ## 점령한 마을은 사는 값 ×1.5 (시장 값은 마을 데이터 market)
@@ -146,15 +211,12 @@ extends Resource
 @export var gamble_bet: int = 20
 @export var gamble_minutes: int = 10
 @export var map_price: int = 100
-## 늑대인간 보름 의식: 피 20 → 7일 동안 늑대 무리가 안 덮침
+## 늑대인간 달 의식 (하룻밤 1번): 피 20 → 7일 동안 늑대 무리가 안 덮침
 @export var moon_rite_blood: int = 20
 @export var moon_rite_days: int = 7
 ## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
 @export var bell_suspicion: int = 3
 @export var bell_minutes: int = 10
-## 숨은 자리 (C-112 ⑦): 잊힌 대장간 벽 살펴보기 +30분 · 옛 성터 길잡이 (★4 사냥꾼 구출 id)
-@export var forge_search_minutes: int = 30
-@export var keep_guide_named: String = "h_grey"
 
 @export_group("밤의 땅 (C-053)")
 ## 특별 핀 (피의 샘 · 행상 · 상단 · 호송대 · 현상수배 …) 밤마다 몇 개
@@ -169,7 +231,7 @@ extends Resource
 @export var abduct_force: int = 4
 @export var abduct_hp_pct: int = 10
 @export var abduct_minutes: int = 60
-## 드워프의 분노: 정찰 +5 (들키면 +15) · 창고 +15 · 마을 +20 · 공방 +25 (초소는 지도 데이터) · 60↑ 보복 · 막으면 −30
+## 드워프의 분노: 정찰 +5 (들키면 +15) · 창고 +15 · 마을 +20 · 공방 +25 · 60↑ 보복 · 막으면 −30
 @export var rage_scout: int = 5
 @export var rage_scout_caught: int = 15
 @export var rage_depot: int = 15
@@ -177,7 +239,7 @@ extends Resource
 @export var rage_workshop: int = 25
 @export var rage_retaliate: int = 60
 @export var rage_siege_held: int = 30
-## 분노 내려가기: 하루 −5 (드워프 핀을 안 건드린 밤 −10) · 초소를 잃으면 −10 · 공물 금화 50 / 철 20 → −15 · 보복은 예고 이틀 뒤 밤
+## 분노 내려가기: 하루 −5 (드워프 핀을 안 건드린 밤 −10) · 포위된 거점을 잃으면 −10 · 공물 금화 50 / 철 20 → −15 · 보복은 예고 이틀 뒤 밤
 @export var rage_decay: int = 5
 @export var rage_decay_quiet: int = 10
 @export var rage_outpost_lost: int = 10
@@ -214,16 +276,16 @@ extends Resource
 @export var trinket_chest_chance: float = 0.25
 @export var camp_heal_pct: int = 25
 @export var camp_minutes: int = 60
-@export var bat_uses: int = 2
-@export var dark_uses: int = 2
+@export var bat_scout_uses: int = 2
+@export var shadow_uses: int = 2
+@export var blood_return_uses: int = 1
 @export var scent_uses: int = 1
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
 @export var gather_options: String = "wood:12|herb:4|steel:4"
-## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반. 그믐이면 × new_moon_treasure_scale (C-004 임시)
+## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반 (C-004 임시)
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60
 @export var treasure_item: String = "whetstone"
-@export var new_moon_treasure_scale: float = 1.5
 ## 도적 야영지 「더 털기」 금고 금화 (C-004 임시)
 @export var bandit_vault_gold: int = 40
 ## 교회 야영지와 싸우면 다음 날 의심 +N
@@ -272,12 +334,12 @@ extends Resource
 @export var favor_quest: int = 20
 @export var favor_quest_from: int = 30
 @export var favor_quest_every: int = 3
-@export var favor_quest_site: String = "deep_mine"
+@export var favor_quest_site: String = "n_b2_1"
 @export var favor_quest_group: String = "ore_beast|ore_beast|ore_beast"
 ## 드워프 포로 돌려보내기 · 기분 70↑ 드워프 영지민 1명당 하루
 @export var favor_prisoner: int = 15
 @export var favor_happy_mood: int = 70
-## 약탈 (보급 창고 · 마을 빼 오기 · 공방 · 드워프 초소) · 정찰 들킴
+## 약탈 (보급 창고 · 마을 빼 오기 · 공방) · 정찰 들킴
 @export var favor_loot: int = -30
 @export var favor_scout_caught: int = -10
 ## 호감 30: 드워프 마을에서 강철 사기 (금화 / 개, 밤마다 상한)

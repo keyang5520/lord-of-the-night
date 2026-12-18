@@ -110,20 +110,19 @@ func _put(res: String, n: int) -> void:
 func add(res: String, n: int) -> void:
 	if n <= 0:
 		return
-	n = _terr().feed_pending_sites(res, n)  # 예비 현장이 먼저 가져감, 남은 것만 창고 · 넘침 계산 (C-081)
-	if n <= 0:
-		return
 	_put(res, n)
+	_terr().settle_pending_sites()  # 예비 현장 비용이 다 모였으면 한꺼번에 차감 (C-116)
 	if STORED.has(res) and stock(res) > capacity(res):
 		incoming[res] = int(incoming.get(res, 0)) + n
 
 
-## 생산 (건물 작업): 예비 현장이 먼저 가져가고 (C-081), 남은 것은 상한까지만 들어감. 들어간 수 (현장 몫 포함)
+## 생산 (건물 작업): 상한까지만 들어감. 들어간 수. 예비 현장 비용이 다 모였으면 한꺼번에 차감 (C-116)
 func produce(res: String, n: int) -> int:
-	var rest: int = _terr().feed_pending_sites(res, n) if n > 0 else n
-	var put: int = mini(rest, room(res))
+	var put: int = mini(n, room(res))
 	_put(res, put)
-	return n - rest + put
+	if put > 0:
+		_terr().settle_pending_sites()
+	return put
 
 
 ## 바로 빠짐 (비용 · 사건 · 테스트)
@@ -210,10 +209,10 @@ func row_tip(res: String) -> String:
 		int(today_in.get(res, 0)), int(today_out.get(res, 0))] + bound_line(res)
 
 
-## 예비 현장에 묶인 양 한 줄 (C-081): 「\n현장에 묶임 3」, 없으면 ""
+## 기다리는 예비 현장에 필요한 양 한 줄 (C-116): 「\n기다리는 현장에 필요 20」, 없으면 ""
 func bound_line(res: String) -> String:
-	var n: int = _terr().bound_total(res)
-	return "\n현장에 묶임 %d" % n if n > 0 else ""
+	var n: int = _terr().pending_need_total(res)
+	return "\n기다리는 현장에 필요 %d" % n if n > 0 else ""
 
 
 ## 이 자원을 만드는 다 지은 건물 uid (줄을 누르면 카메라가 차례로, C-079). 식당 요리 "dishes" = 식당 · 빵 "bread" = 빵집
@@ -964,9 +963,9 @@ func _seat(a: Dictionary) -> void:
 
 # ── 밥 먹기 · 조리 (C-024 · C-059 6장) ─────────────────────────────
 
-## 배고픈가 (포만감 eat_below 아래 · 먹을 데가 없어 잠깐 기다리는 중이 아님)
+## 배고픈가 (포만감 식사 기준 meal_line 아래 · 먹을 데가 없어 잠깐 기다리는 중이 아님)
 func _hungry(a: Dictionary) -> bool:
-	return int(a.who.satiety) < _rules().eat_below and int(a.get("eat_wait", 0)) <= 0
+	return int(a.who.satiety) < _terr().meal_line and int(a.get("eat_wait", 0)) <= 0
 
 
 ## 먹으러 감 (좋아하는 음식이 있는 곳 → 다른 음식 → 날것, 가까운 곳). 먹을 게 없으면 끼니를 거름 (한 시간 뒤 다시)

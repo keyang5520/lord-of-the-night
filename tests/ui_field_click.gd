@@ -56,7 +56,7 @@ func _run() -> void:
 	print("[밤 지도 화면 · 1일 첫 밤]")
 	_check(scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.night_map != null, "밤 지도가 열림 (걷는 필드는 꺼 둠)")
 	var night: NightMapLogic = gs.night_map
-	_check(night.clock_text() == "18:00" and night.pins.has("forest_path") and night.pins.herb_grove.battles == ["wolf_alpha"], "18:00 · 고정 핀 2개 그대로 (숲길 늑대 · 나머지 열린 칸도 채움, C-110)")
+	_check(night.clock_text() == "18:00" and night.pins.has("w_t1") and night.pins.w_tw2_1.battles == ["wolf_alpha"], "18:00 · 고정 핀 2개 그대로 (숲길 늑대 · 나머지 열린 칸도 채움, C-110)")
 	var inside: bool = true
 	for child in scene.get_children():
 		if child is Control and child.visible and child.size != Vector2.ZERO:
@@ -67,18 +67,35 @@ func _run() -> void:
 	_check(inside, "시계 · 성까지 · 얻은 것 · 핀 창 · 능력 버튼 · 기록이 모두 화면 안")
 	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
 
+	# C-117: M = 확대 3단계 (가까이 → 둘레 → 전체 지도) · 전체 지도에서 거점 · 강한 몹 · 핵심부 아이콘은 안개 속에서도 집힘
+	var near_gap: float = scene._site_pos("castle").distance_to(scene._site_pos("w_t1"))
+	for step in [1, 2]:
+		scene._zoom_step = step
+		scene._redraw()
+		await _frames(3)
+	var full_gap: float = scene._site_pos("castle").distance_to(scene._site_pos("w_t1"))
+	_check(scene._full_map and near_gap > full_gap * 4.0 and near_gap >= scene.SITE_RADIUS * 2.0, "확대 3단계: 가까이에선 자리 사이가 넓고 (%.0fpx) 전체 지도는 한눈에 (%.0fpx)" % [near_gap, full_gap])
+	var all_in: bool = true
+	for s in night.map.sites:
+		all_in = all_in and scene.MAP_RECT.has_point(scene._site_pos(String(s.id)))
+	_check(all_in, "전체 지도: 381자리가 모두 지도 칸 안")
+	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
+	scene._zoom_step = 0
+	scene._redraw()
+	await _frames(2)
+
 	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 1.5초 날아감 → 도착하면 바로 전투 화면
-	_check(night.site_visible("forest_path") and not night.site_visible("herb_grove") and scene.get_node_or_null("MapView") != null, "성 옆 숲길만 보임 (약초 숲은 안개)")
-	await _click(scene._site_pos("herb_grove"))
+	_check(night.site_visible("w_t1") and not night.site_visible("w_t2") and scene.get_node_or_null("MapView") != null, "성 옆 숲길만 보임 (약초 숲은 안개)")
+	await _click(scene._site_pos("w_t2"))
 	_check(scene._fly_to == "" and night.site == "castle", "안 보이는 자리를 눌러도 안 감")
-	await _click(scene._site_pos("forest_path"))
-	_check(scene._fly_to == "forest_path" and night.minutes == 0, "숲길 한 번 클릭 → 바로 날아가기 시작 (시계는 도착할 때)")
+	await _click(scene._site_pos("w_t1"))
+	_check(scene._fly_to == "w_t1" and night.minutes == 0, "숲길 한 번 클릭 → 바로 날아가기 시작 (시계는 도착할 때)")
 	await create_timer(1.0).timeout
 	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
-	await create_timer(0.8).timeout
-	_check(night.site == "forest_path" and night.clock_text() == "18:30" and night.is_waiting_battle(), "도착: 숲길 · 18:30 (이동 30분) · 바로 전투")
-	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.6).timeout
+	_check(night.site == "w_t1" and night.clock_text() == "18:30" and night.is_waiting_battle(), "도착: 숲길 · 18:30 (이동 30분) · 바로 전투")
+	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
+	await create_timer(0.8).timeout
 	await _frames(5)
 	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "도착 → 확인 창 없이 전투 화면 (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
@@ -88,14 +105,19 @@ func _run() -> void:
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
 	scene = current_scene
-	_check(night.pin_at("forest_path").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
-	_check(night.site_visible("herb_grove") and night.movable_neighbors().has("herb_grove") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
+	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
+	_check(night.site_visible("w_t2") and night.movable_neighbors().has("w_t2") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
 	var home: Button = _button(scene, "Home")
-	_check(home != null and home.text.contains("30분"), "귀환 버튼에 성까지 시간 (%s)" % (home.text if home else "?"))
+	_check(home != null and home.text.contains("15분"), "귀환 버튼에 성까지 시간 — 지나온 길은 절반 (%s)" % (home.text if home else "?"))
+	var shadow: Button = _button(scene, "Shadow")
+	var scout: Button = _button(scene, "Scout")
+	var blood_back: Button = _button(scene, "BloodReturn")
+	_check(shadow != null and shadow.text.contains("그림자 걸음") and scout != null and scout.text.contains("박쥐 정찰") and blood_back != null and blood_back.text.contains("피의 귀환") and _button(scene, "Bat") == null and _button(scene, "Dark") == null, "능력 버튼 (C-118): 그림자 걸음 · 박쥐 정찰 · 피 냄새 · 피의 귀환")
+	_check(scene._info.text.contains("사냥 연쇄"), "전투를 이긴 뒤 정보 줄에 사냥 연쇄 안내 (%s)" % scene._info.text)
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()
-	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "forest_path" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
+	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "w_t1" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
 	_check(not FileAccess.file_exists(gs.SUSPEND_PATH), "불러오면 중단 저장은 지워짐 (전투 되돌리기 방지)")
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
@@ -120,6 +142,22 @@ func _run() -> void:
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
 		"귀환 → 보상 화면, 중단 저장 지움 (%s)" % current_scene.scene_file_path)
+	# 전리품 카드 (C-115): 뒷면 3장 → 앞면 하나만 뒤집으면 아직 못 고름 → 「모두 뒤집기」
+	var backs: Array[Node] = current_scene.find_children("CardBack_*", "Button", true, false)
+	_check(backs.size() == 3 and current_scene.find_children("Spoil_*", "Button", true, false).is_empty(), "전리품 카드 3장이 뒷면 (%d)" % backs.size())
+	(backs[0] as Button).pressed.emit()
+	await create_timer(0.5).timeout
+	var first_front: Array[Node] = current_scene.find_children("Spoil_*", "Button", true, false)
+	_check(first_front.size() == 1 and first_front[0].find_child("KindBand", true, false) != null, "한 장 뒤집힘 → 앞면에 종류 띠")
+	if first_front.size() == 1:
+		(first_front[0] as Button).pressed.emit()
+		await _frames(2)
+		_check(not ConfirmBox.is_open(), "다 뒤집기 전엔 못 고름")
+	var flip_all: Button = current_scene.find_child("FlipAll", true, false)
+	if flip_all != null:
+		flip_all.pressed.emit()
+	await create_timer(0.6).timeout
+	_check(current_scene.find_children("Spoil_*", "Button", true, false).size() == 3, "모두 뒤집기 → 앞면 3장")
 	# 전리품 카드 → 확인 창 (C-071 ④): 아니오면 다시 고름 · 예면 가져감
 	var spoil: Button = null
 	for b: Node in current_scene.find_children("Spoil_*", "Button", true, false):

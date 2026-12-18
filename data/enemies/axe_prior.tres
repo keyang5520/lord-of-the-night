@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_uvmd5"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_g35uu"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_5uxn1"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_1u8cx"]
+[ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="5_mtr5n"]
+
+[resource]
+script = ExtResource("4_1u8cx")
+id = "axe_prior"
+display_name = "은도끼 수도사단장"
+max_hp = 950
+attack = 25
+defense = 5
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_uvmd5")
+skills = Array[ExtResource("2_g35uu")]([ExtResource("5_mtr5n")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([4])
+passives = Array[ExtResource("2_g35uu")]([ExtResource("3_5uxn1")])
+ai = 4
+tier = 2
+faction = "church"
+region = "frontier"
+reward_blood = 40
+reward_gold = 30
+reward_exp = 100
+reward_items = PackedStringArray("은 조각 2")

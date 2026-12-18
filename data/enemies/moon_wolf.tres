@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_fik02"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_348t5"]
+[ext_resource type="Resource" path="res://data/skills/pack_hunt.tres" id="3_d1y7j"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_l6dmo"]
+[ext_resource type="Resource" path="res://data/skills/prey_mark.tres" id="5_uhter"]
+[ext_resource type="Resource" path="res://data/skills/frenzy_bite.tres" id="6_shtf1"]
+[ext_resource type="Resource" path="res://data/skills/howling.tres" id="7_cv7on"]
+
+[resource]
+script = ExtResource("4_l6dmo")
+id = "moon_wolf"
+display_name = "달의 늑대"
+max_hp = 1700
+attack = 32
+defense = 5
+gear_options = PackedStringArray()
+is_boss = true
+basic_attack = ExtResource("1_fik02")
+skills = Array[ExtResource("2_348t5")]([ExtResource("5_uhter"), ExtResource("6_shtf1"), ExtResource("7_cv7on")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+passives = Array[ExtResource("2_348t5")]([ExtResource("3_d1y7j")])
+ai = 1
+tier = 2
+faction = "werewolf"
+region = "frontier"
+reward_blood = 60
+reward_exp = 120
+reward_items = PackedStringArray("늑대 송곳니 2")

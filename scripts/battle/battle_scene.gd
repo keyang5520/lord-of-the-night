@@ -97,6 +97,10 @@ func _ready() -> void:
 			if Units.exists(unit_id):
 				var base: UnitData = Units.of(unit_id)
 				_logic.reserves.append(base.at_level(run.levels.get(unit_id, 1)) if unit_id != "militia" else base)
+	for unit_id: String in encounter.reserve_ids:  # 결전 원군 (C-119): 다른 영지 경비 1명이 예비 칸에
+		var path: String = "res://data/enemies/%s.tres" % unit_id
+		if ResourceLoader.exists(path):
+			_logic.reserves.append((load(path) as UnitData).at_level(encounter.enemy_level))
 	_build_ui()
 	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
@@ -508,6 +512,14 @@ func _show_run_result(lines: PackedStringArray) -> void:
 			_add_button("마지막 저장으로", "", "영지 수동 저장 · 밤 출발 자동 저장 중 마지막", func() -> void:
 				if GameState.load_run():
 					get_tree().change_scene_to_file(GameState.run_scene()))
+		elif GameState.night_map != null and (encounter.finale or encounter.retreat):  # 핵심부 결전 · 강한 몹 패배 (C-119): 게임 오버가 아님
+			GameState.night_map.resolve_battle(BattleLogic.Result.DEFEAT)
+			GameState.field_encounter = null
+			if encounter.finale:
+				_add_button("성으로 물러난다", "", "세바스가 영주를 끌고 달아난다. 2일 뒤 밤, 그들이 성으로 온다", _back_to_field)
+			else:
+				_add_button("성으로 물러난다", "", "그놈은 제 자리에 그대로 있다. 다음 밤 다시 도전할 수 있다", _back_to_field)
+			return
 		elif GameState.night_map != null:  # 밤 지도 (C-049): 영주 사망 = 마지막 새벽
 			_add_button("마지막 새벽으로", "", "귀환한 새벽 자동 저장으로 돌아간다 (없으면 이 밤 출발)", func() -> void:
 				if GameState.load_last_dawn():
@@ -575,6 +587,9 @@ func _show_hunters_result(lines: PackedStringArray) -> void:
 		_backdrop.queue_redraw()
 	GameState.save_dawn()
 	_clear_menu("\n".join(lines))
+	if run.act_over != "":  # 교단의 진격 · 반격을 못 막음 (C-119): 1막 끝
+		_add_ok("…", func() -> void: get_tree().change_scene_to_file(GameState.ENDING_SCENE))
+		return
 	_add_ok("새벽으로: 남은 밤은 빨리 감기 (밤 근무 영지민은 그대로)", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
 
 
@@ -801,7 +816,7 @@ func _build_ui() -> void:
 	else:
 		var scenery := BattleBackdrop.new()  # 지역 배경 (밤, C-094)
 		scenery.name = "BattleBackdrop"
-		scenery.kind = BattleBackdrop.kind_for(_zone_id(), GameState.night_map.site_branch(GameState.night_map.site) if GameState.night_map != null else "")
+		scenery.kind = BattleBackdrop.kind_for(_zone_id(), GameState.night_map.site_realm(GameState.night_map.site) if GameState.night_map != null else "")
 		scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(scenery)
 

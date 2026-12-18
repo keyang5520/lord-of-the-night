@@ -1,0 +1,72 @@
+extends SceneTree
+## 1막 끝 화면 (C-119, 기본 창 1152×648): 결전 승리 엔딩 (글 넘기기 → 메뉴, 저장은 그대로) · 들킨 영주 (저장을 지움 = 1막 처음부터).
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_ending_click.gd
+## 주의: user://save.json을 새로 만들었다가 지운다.
+
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(cond: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _run() -> void:
+	root.size = Vector2i(1152, 648)
+	var gs: Node = root.get_node("GameState")
+	OpeningCutscene.skip_next = true
+	print("[결전 승리 엔딩]")
+	gs.start_new_run()
+	gs.run.prologue = false
+	gs.run.night_index = 11
+	gs.run.act_over = "won:north"
+	change_scene_to_file(gs.ENDING_SCENE)
+	await _frames(10)
+	var title: Label = current_scene.find_child("EndingTitle", true, false)
+	var text: Label = current_scene.find_child("EndingText", true, false)
+	var next: Button = current_scene.find_child("EndingNext", true, false)
+	_check(title != null and text != null and next != null and text.text.contains("강철수염 브론") and next.text == "▶", "엔딩 화면: 제목 · 글 (무릎 꿇은 영주) · [▶]")
+	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(text.get_global_rect()) and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(next.get_global_rect()), "글 · 버튼이 화면 안")
+	var seen: String = text.text
+	var steps: int = 0
+	while next.text == "▶" and steps < 20:
+		next.pressed.emit()
+		await _frames(2)
+		seen += "\n" + text.text
+		steps += 1
+	_check(seen.contains("나라를 지으시죠") and seen.contains("제국") and next.text == "메뉴로", "끝까지 넘기면 「나라를 지으시죠」 · [메뉴로] (%d장)" % (steps + 1))
+	_check(gs.has_save(), "이긴 판의 저장은 그대로")
+	next.pressed.emit()
+	await _frames(10)
+	_check(current_scene.scene_file_path == "res://scenes/battle/battle_select.tscn", "[메뉴로] → 메뉴")
+	print("[들킨 영주]")
+	gs.start_new_run()
+	gs.run.prologue = false
+	gs.run.act_over = "exposed"
+	change_scene_to_file(gs.ENDING_SCENE)
+	await _frames(10)
+	title = current_scene.find_child("EndingTitle", true, false)
+	next = current_scene.find_child("EndingNext", true, false)
+	_check(title.text == "들킨 영주" and not gs.has_save(), "진 판: 제목 「들킨 영주」 · 저장을 지움 (1막 처음부터)")
+	steps = 0
+	while next.text == "▶" and steps < 20:
+		next.pressed.emit()
+		await _frames(2)
+		steps += 1
+	_check(next.text.contains("1막 처음부터"), "마지막 장: [메뉴로 (1막 처음부터)]")
+	next.pressed.emit()
+	await _frames(10)
+	_check(current_scene.scene_file_path == "res://scenes/battle/battle_select.tscn" and gs.run == null, "메뉴로 · 런 없음")
+	gs.delete_save()
+	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
+	quit(1 if _failures > 0 else 0)

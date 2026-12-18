@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_o71p1"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_vm0nq"]
+[ext_resource type="Resource" path="res://data/skills/silver_axe.tres" id="3_qftke"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="4_o06r8"]
+[ext_resource type="Resource" path="res://data/skills/bandit_slash.tres" id="5_3etcn"]
+[ext_resource type="Resource" path="res://data/skills/bandit_aimed_shot.tres" id="6_uddnu"]
+
+[resource]
+script = ExtResource("4_o06r8")
+id = "bron"
+display_name = "강철수염 브론"
+max_hp = 2600
+attack = 34
+defense = 11
+gear_options = PackedStringArray()
+is_boss = true
+humanoid = true
+basic_attack = ExtResource("1_o71p1")
+skills = Array[ExtResource("2_vm0nq")]([ExtResource("5_3etcn"), ExtResource("6_uddnu")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([2])
+passives = Array[ExtResource("2_vm0nq")]([ExtResource("3_qftke")])
+ai = 4
+tier = 2
+faction = "dwarf"
+region = "frontier"
+reward_blood = 80
+reward_gold = 100
+reward_exp = 150
+reward_items = PackedStringArray("철 5")

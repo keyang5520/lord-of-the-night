@@ -7,10 +7,10 @@ extends RefCounted
 const SPARED: Array[String] = ["well"]
 
 
-## 웨이브 3개 [{enemies: Array[String], level}]. count = 지금까지 온 횟수 (n번째 = 기사 +n−1), forced = 줄거리 강제 판 (최대치)
+## 웨이브 3개 [{enemies: Array[String], level}]. C-119: 늘 가장 센 판 (심판관 최대 · 레벨 hunters_level)
 ## prep: {barrier: 1웨이브 −1명, gate: 1웨이브 −1명, informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
-static func waves(r: TerritoryRules, stage: int, count: int, forced: bool, prep: Dictionary) -> Array[Dictionary]:
-	var level: int = r.hunters_enemy_level[clampi(stage - 1, 0, r.hunters_enemy_level.size() - 1)]
+static func waves(r: TerritoryRules, _stage: int, _count: int, prep: Dictionary) -> Array[Dictionary]:
+	var level: int = r.hunters_level  # C-119: 핵심부 레벨 +2 — 거의 못 이김
 	var w1: Array[String] = ["vigilante", "vigilante", "vigilante"]
 	if bool(prep.get("barrier", false)):
 		w1.pop_back()
@@ -23,7 +23,7 @@ static func waves(r: TerritoryRules, stage: int, count: int, forced: bool, prep:
 	var w2: Array[String] = ["silver_monk", "silver_monk"]
 	if not bool(prep.get("donation", false)):
 		w2.append("priest")
-	var knights: int = r.hunters_knight_max if forced else clampi(1 + count + (1 if stage >= 3 else 0), 1, r.hunters_knight_max)
+	var knights: int = r.hunters_knight_max
 	var w3: Array[String] = []
 	for i in knights:
 		w3.append("hunter_knight")
@@ -48,6 +48,20 @@ static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dict
 		lines.append("교단 심판관들을 모두 물리쳤습니다. 영지민들은 「영주님이 도적떼를 막아 주셨다」고 믿기로 했습니다. (피 +%d · 은 조각 +%d · 영지민 기분 +%d)" % [blood, r.hunters_win_silver, r.hunters_win_mood])
 	else:
 		lines.append("사냥꾼을 %d웨이브까지 막았습니다. 나머지는… 불이 대신 말해 줍니다." % held)
+	lines.append_array(apply_damage(t, held, prep))
+	t.secret.hunters_done(held >= 3, r.hunters_suspicion_after[held])
+	lines.append("%s %d." % [t.secret.gauge_name(), t.suspicion])
+	if held == 0:
+		result.lord_hp_penalty = r.hunters_zero_lord_hp_pct
+		lines.append("세바스: 아가씨도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
+	return result
+
+
+## 못 막은 웨이브의 피해 (교단의 진격 · 반격 방어전 C-119가 같이 씀): 시설 · 건물 · 떠나는 영지민 · 공포. 보고 문장
+static func apply_damage(t: TerritoryLogic, held: int, prep: Dictionary) -> Array[String]:
+	var r: TerritoryRules = t.rules
+	held = clampi(held, 0, 3)
+	var lines: Array[String] = []
 	# 못 막은 웨이브마다 (C-057): 방어선 안 시설이 먼저 하나 부서짐 → 시설이 없으면 울타리 밖 영주 집과 가장 가까운 건물 (0웨이브면 전소, 아니면 반파)
 	for i in 3 - held:
 		var facility: Dictionary = intact_facility(t)
@@ -67,12 +81,7 @@ static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dict
 	if r.hunters_fear[held] > 0:
 		t.book.add_fear_all(r.hunters_fear[held])
 		lines.append("영지 공포 +%d." % r.hunters_fear[held])
-	t.secret.hunters_done(held >= 3, r.hunters_suspicion_after[held])
-	lines.append("%s %d." % [t.secret.gauge_name(), t.suspicion])
-	if held == 0:
-		result.lord_hp_penalty = r.hunters_zero_lord_hp_pct
-		lines.append("세바스: 아가씨도 그을리셨습니다. 다음 밤 최대 HP −%d%%." % r.hunters_zero_lord_hp_pct)
-	return result
+	return lines
 
 
 ## 떠날 영지민 수: 2웨이브 = 2명, 1 = 5% (최소 3), 0 = 10%. 「영지민을 숨긴다」면 절반 (내림, 최소 1)

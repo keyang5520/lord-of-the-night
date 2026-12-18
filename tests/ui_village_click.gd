@@ -53,11 +53,11 @@ func _run() -> void:
 	var scene: Control = current_scene
 	var night: NightMapLogic = gs.night_map
 	print("[드워프 마을 화면]")
-	night.site = "dwarf_village"
-	night.flags["seen:dwarf_village"] = true
+	night.site = "n_t7"
+	night.flags["seen:n_t7"] = true
 	night.dwarf_favor = 20
 	night.loot = {"gold": 60}
-	night.pins["dwarf_village"] = night._make_pin("abduct", "dwarf_village", [])
+	night.pins["n_t7"] = night._make_pin("abduct", "n_t7", [])
 	night.act("enter_village")
 	await _frames(3)
 	var screen: VillageScreen = scene._village_screen
@@ -96,7 +96,7 @@ func _run() -> void:
 	var leave: Button = _button(screen, "LeaveVillage")
 	leave.pressed.emit()
 	await _frames(3)
-	_check(not is_instance_valid(scene._village_screen) and night.site == "dwarf_village", "[마을을 나간다] → 밤 지도 그 자리")
+	_check(not is_instance_valid(scene._village_screen) and night.site == "n_t7", "[마을을 나간다] → 밤 지도 그 자리")
 	_end(gs)
 
 

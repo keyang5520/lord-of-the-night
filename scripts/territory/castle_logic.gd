@@ -29,7 +29,7 @@ var summon_day: int = -1
 
 ## 상점에서 산 장비 (런이 가져감): [{id, grade}]
 var bought_gear: Array[Dictionary] = []
-## 피의 서약: 이번 보름에 한 것 ("" · "ghoul" · "kin")과 만든 구울 수, 그날
+## 피의 서약: 이번 서약의 밤에 한 것 ("" · "ghoul" · "kin")과 만든 구울 수, 그날
 var oath_kind: String = ""
 var oath_count: int = 0
 var oath_day: int = -1
@@ -219,7 +219,7 @@ func prisoner_action(id: int, action: String) -> String:
 			text = "%s를 몸값 금화 %d에 돌려보냈습니다." % [p.name, gold]
 			if String(p.enemy).begins_with("dwarf"):
 				dwarf_returned += 1
-				text += " 드워프들이 조금 누그러졌습니다. (드워프의 분노 −20)"
+				text += " 드워프들이 조금 누그러졌습니다. (북 영지 분노 −20)"
 		"persuade":
 			var chance: float = persuade_chance(p)
 			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★4
@@ -248,7 +248,7 @@ func prisoner_action(id: int, action: String) -> String:
 				p.escape_mult = 2.0
 				text = "%s는 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [p.name, roundi(chance * 100)]
 		"keep":
-			text = "%s는 그냥 둡니다. 다음 보름 구울 후보입니다." % p.name
+			text = "%s는 그냥 둡니다. 다음 서약의 밤 구울 후보입니다." % p.name
 		"sell":
 			var price: int = int(r.prisoner_sale.get(p.enemy, 20))
 			t.gold += price
@@ -528,7 +528,7 @@ func price_of(entry: Dictionary) -> int:
 
 # ── 피의 서약: 구울 (thralls.md 2~4장) ─────────────────
 
-## C-022: 피의 서약 꺼 둠 (영지의 뱀파이어는 영주 하나 · 구울 · 혈족 없음). 다시 켤 때: return _terr().is_full_moon()
+## C-022: 피의 서약 꺼 둠 (영지의 뱀파이어는 영주 하나 · 구울 · 혈족 없음). 다시 켤 때 서약의 밤을 언제로 할지부터 정할 것 (달 주기는 C-118에서 없앰)
 func is_oath_day() -> bool:
 	return false
 
@@ -618,9 +618,9 @@ func ghoul_candidates(all: bool = false) -> Array[Dictionary]:
 func ghoul_block_reason() -> String:
 	var t: TerritoryLogic = _terr()
 	if not is_oath_day():
-		return "보름 새벽에만"
+		return "서약의 밤 새벽에만"
 	if oath_day == t.day and oath_kind == "kin":
-		return "이번 보름엔 혈족을 만들었음"
+		return "이번 서약의 밤엔 혈족을 만들었음"
 	if oath_day == t.day and oath_count >= _rules().oath_ghoul_max:
 		return "한 번에 구울 %d명까지" % _rules().oath_ghoul_max
 	if _book().ghouls.size() >= ghoul_cap():

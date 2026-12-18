@@ -8,9 +8,9 @@ enum Kind { FOREST, FIELD, MINE, GRAVE }
 var kind: Kind = Kind.FOREST
 
 
-## 밤 지도 방향 (C-097: 서 숲 · 동 들판 · 남 무덤 · 북 광산) → 배경 종류. 방향이 없으면 지대 id로 (모르면 숲)
-static func kind_for(zone: String, branch: String = "") -> Kind:
-	match branch:
+## 밤 지도 영지 (C-097 · C-117: 서 숲 · 동 들판 · 남 무덤 · 북 광산) → 배경 종류. 영지가 없으면 구역 id 앞말 · 옛 걷는 필드 지대 id로 (모르면 숲)
+static func kind_for(zone: String, realm: String = "") -> Kind:
+	match realm if realm != "" else zone.get_slice("_", 0):
 		"west":
 			return Kind.FOREST
 		"east":

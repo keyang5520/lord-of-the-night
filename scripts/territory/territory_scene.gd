@@ -48,7 +48,7 @@ var _side: VBoxContainer
 var _bar: HBoxContainer
 ## 왼쪽 아래 「영주」 동그라미 · 인벤토리 · 칙령 · 상태창 · 동료 (C-092)
 var _lord_menu: LordMenu
-## 낮 시계 (분, 06:00 = 360 → 18:00 = 1080). 1초 = 1분 (day-cycle.md 0장). 18:00이면 집사 보고
+## 낮 시계 (분, 06:00 = 360 → 18:00 = 1080). 실제 1초 = 1.5분 (rules.minutes_per_second, day-cycle.md 0장). 18:00이면 집사 보고
 ## 한 시간마다 _t.work_hour() (생산·공사·수면 1/12씩, R-09). 영지에 다시 들어오면 이미 지난 시간부터
 var _minute: float = TerritoryHud.DAY_START
 ## 0 일시정지 · 1 1배 · 2 2배
@@ -268,7 +268,7 @@ func _process(delta: float) -> void:
 	_check_merchant()
 	_check_wanderers()
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not is_instance_valid(_quest_screen) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
-		_minute += delta * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))
+		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
 		_check_skip()
 		_first_day_moments()
@@ -300,7 +300,7 @@ func _process(delta: float) -> void:
 	_update_tip(delta)
 
 
-## C-031 ⑦ 다음 일까지 넘기기: 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
+## C-031 ⑦ 다음 일까지 빨리 감기 (C-118: 5배속): 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
 func can_skip() -> bool:
 	if _day_done or _report_box.visible or _modal_up() or _mode != Mode.SELECT:
 		return false
@@ -314,7 +314,7 @@ func start_skip() -> void:
 	_skip_events = _events.size()
 	if _speed == 0:
 		_set_speed(1)
-	_log("다음 일까지 넘깁니다 ▶▶▶")
+	_log("다음 일까지 빨리 감습니다 ▶▶▶")
 	_skip_events = _events.size()
 
 
@@ -540,6 +540,31 @@ func change_work_hours(step: int) -> void:
 		return
 	_log("근무 시간 %d시간 (%02d:00까지)" % [_t.work_hours, (6 + _t.work_hours) % 24])
 	_hud.refresh()
+
+
+## 식사 기준 −/+ (C-116, 영주 지침): 30~80, 10씩. 포만감이 이 아래면 밥 먹으러 감
+func change_meal_line(step: int) -> void:
+	if _day_done or not _t.set_meal_line(_t.meal_line + step * _t.rules.meal_line_step):
+		return
+	_log("식사 기준 %d: 포만감이 이 아래면 밥 먹으러 가요" % _t.meal_line)
+	_hud.refresh()
+
+
+## [즉시 취침] (C-116): 확인 창 → [예] = 오늘 근무 끝을 지금 시각으로 (내일은 원래대로). 영주의 18:00 순서는 그대로
+func ask_sleep_now() -> void:
+	if _day_done or not _t.can_sleep_now():
+		return
+	ConfirmBox.ask("지금 모두 일을 멈추고 잠자리에 듭니다. 오늘 남은 시간의 생산은 없습니다. 재울까요?",
+		["내일은 원래대로 06:00 ~ %02d:00 근무" % ((6 + _t.work_hours) % 24)], func() -> void: sleep_now())
+
+
+func sleep_now() -> void:
+	if _day_done or not _t.sleep_now():
+		return
+	for line in _t.work_until(_t.minute):  # 근무 끝 = 지금 → 그 자리에서 퇴근 (집으로 걸어감)
+		_log(line)
+	_log("%02d:%02d 즉시 취침: 모두 일을 멈추고 집으로 갑니다." % [(TerritoryHud.DAY_START + _t.minute) / 60 % 24, (TerritoryHud.DAY_START + _t.minute) % 60])
+	_refresh()
 
 
 ## 지난 시간만큼 낮을 1분씩 돌림 (C-009: 영지민이 걷고 캐고 나름, 한 시간마다 징세소·피로도). 마지막 1분(17:59~18:00)은 18:00 집사 보고가 돌림.
@@ -779,13 +804,18 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				elif reason.begins_with("도로에 이어진"):
 					GameState.first("first_road")
 				return
+			var over: Array = _t.over_capacity(_t.build_cost(_build_id))  # 비용 > 창고 상한이면 경고 (C-116)
 			_t.place(_build_id, cell)
 			var data: BuildingData = TerritoryLogic.building_data(_build_id)
 			var placed: Dictionary = _t.buildings[-1]
-			if _t.is_pending_site(placed):  # 예비 현장 (C-081)
-				_prompt.text = "%s 예비 현장 (%s) — 재료가 들어오는 대로 묶이고, 다 모이면 건축공이 와서 지어요. (오른쪽 클릭: 그만 짓기)" % [
+			if _t.is_pending_site(placed):  # 예비 현장 (C-116): 창고에 다 모이면 한꺼번에 차감
+				_prompt.text = "%s 예비 현장 (%s) — 창고에 비용이 다 모이면 한꺼번에 내고 건축공이 와서 지어요. (오른쪽 클릭: 그만 짓기)" % [
 					data.display_name, _t.blueprint_text(placed)]
 				_log("%s 예비 현장 (%s)" % [data.display_name, _t.blueprint_text(placed)])
+				for o: Array in over:
+					var warn: String = "경고: %s 비용 %d이 창고 상한 %d보다 커요. 창고를 늘려야 지을 수 있어요." % [TerritoryLogic.resource_name(String(o[0])), int(o[1]), int(o[2])]
+					_prompt.text += "\n" + warn
+					_log(warn)
 			else:
 				_prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
 					data.display_name, _t.build_minutes_left(placed)]
@@ -1366,15 +1396,10 @@ func portal_rect() -> Rect2:
 	return Rect2(a, Vector2.ZERO).expand(b)
 
 
-## 남은 밤 (분): 지금 ~ 06:00 (보름 +2 · 그믐 −2시간은 새벽 쪽 끝, C-068)
+## 남은 밤 (분): 지금 ~ 06:00 (C-068)
 func night_left() -> int:
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	var left: int = TerritoryLogic.NIGHT_END - maxi(_t.minute, _t.rules.dusk_minute)
-	match _run.moon_phase(_run.next_night_day()):
-		"full":
-			left += rules.full_moon_extra_minutes
-		"new":
-			left -= rules.new_moon_cut_minutes
 	return maxi(left, rules.min_night_minutes)
 
 
@@ -1441,7 +1466,7 @@ func _show_portal_pick() -> void:
 			_run.set_portal_pick(String(o.id))
 			_show_portal(true))
 		list.add_child(pick)
-	var note: String = "불안정한 포탈: 10%로 옆 자리에 떨어질 수 있어요. 밤 지도 [표시]로 표석을 세우면 여기에 나와요 (3개까지)." if level == 1 else "가 본 자리 어디서든 출전해요."
+	var note: String = "밤 지도에서 포탈 거점까지 걸어가 마을 일을 풀면 여기에 나와요."
 	ConfirmBox.ask("%s — 어디서 출전할까요?" % ("불안정한 포탈" if level == 1 else "포탈"), [note], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "extra": [list]})
 
 
@@ -1545,7 +1570,7 @@ func _show_dawn_report() -> void:
 	if _t.castle.is_market_day():
 		lines.append("오늘은 장날입니다. 상점에 금색 특별 물건이 들어왔습니다 (22:00까지).")
 	if _t.castle.is_oath_day():
-		lines.append("오늘은 보름입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
+		lines.append("오늘은 서약의 밤입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
 	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 건축공 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
 	var todos: Array[Dictionary] = _t.todos_today()
 	if not todos.is_empty():
@@ -1937,7 +1962,7 @@ func _refresh_side() -> void:
 		var remove := Button.new()
 		remove.name = "DemolishButton"
 		remove.text = "철거"
-		remove.tooltip_text = "예비 현장은 묶인 것 전부 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
+		remove.tooltip_text = "예비 현장은 낸 것이 없어 환불 없음 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
 		remove.disabled = _day_done
 		remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		remove.pressed.connect(func() -> void: _ask_demolish(b))  # 확인 창 (C-071)
@@ -2300,9 +2325,14 @@ func _hands_section(b: Dictionary, parent: Control) -> void:
 			slot.icon = PixelArt.servant(p.id)
 			slot.expand_icon = true
 			slot.text = p.name.left(1)
-			slot.tooltip_text = "%s · %s · 효율 %d%%" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
+			slot.name = "Hand_%d" % int(p.id)
+			slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
 			var key: String = "p:%d" % p.id
 			slot.pressed.connect(func() -> void: _select_person(key))
+			slot.gui_input.connect(func(event: InputEvent) -> void:  # 오른쪽 클릭 = 바로 뺌, 확인 없음 (C-116)
+				var mb := event as InputEventMouseButton
+				if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not _day_done:
+					unseat_hand(p, b))
 		else:
 			slot.text = "+"
 			slot.name = "OwnerSlot" if TerritoryLogic.building_data(b.id).slots_owner > 0 else "SeatSlot"
@@ -2318,6 +2348,13 @@ func _hands_section(b: Dictionary, parent: Control) -> void:
 		var tw: Tween = slot.create_tween().set_loops()
 		tw.tween_property(slot, "modulate", Color(1.6, 1.35, 0.4), 0.35)
 		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
+
+
+## 건물 창 칸의 영지민을 바로 뺌 (오른쪽 클릭, C-116). 노는 영지민이 됨
+func unseat_hand(p: Dictionary, b: Dictionary) -> void:
+	_t.book.unseat(p)
+	_prompt.text = "%s: %s에서 뺐어요 (%s)." % [p.name, TerritoryLogic.building_data(b.id).display_name, _t.book.job_text(p)]
+	_refresh()
 
 
 ## 잔해 패널 (C-059): 철거 한 번에 보상 + 재료, 폐허는 치워짐
@@ -2851,6 +2888,20 @@ func _resident_work_tab(p: Dictionary) -> void:
 	grid.add_theme_constant_override("h_separation", 10)
 	# 일터 = 건물 칸 (residents.md 7-1, C-052): 일은 그 건물이 정함
 	_pick_row(grid, "일터", "JobPick", _workplace_items(p), int(p.work_pref), func(uid: Variant) -> void: book.seat(p, int(uid)))
+	if int(p.get("work_pref", 0)) != 0:  # 일터에서 빼기 (C-116): 칸을 비우고 노는 영지민으로
+		grid.add_child(Control.new())
+		var unseat := Button.new()
+		unseat.name = "UnseatButton"
+		unseat.text = "일터에서 빼기"
+		unseat.tooltip_text = "이 사람을 지금 일하는 건물 칸에서 빼 노는 영지민으로"
+		unseat.disabled = _day_done
+		unseat.pressed.connect(func() -> void:
+			var where: Dictionary = _t.by_uid(int(p.work_pref))
+			book.unseat(p)
+			if not where.is_empty():
+				_prompt.text = "%s: %s에서 뺐어요." % [p.name, TerritoryLogic.building_data(where.id).display_name]
+			_refresh())
+		grid.add_child(unseat)
 	var shifts: Array = []
 	for key: String in ResidentBook.SHIFT_TEXT:
 		var locked: bool = key in ["night", "both"] and _t.feature_lock() != ""
@@ -3085,11 +3136,11 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 	return ""
 
 
-## 피의 서약 (thralls.md): 보름 새벽, 구울 최대 3명 또는 혈족 1명
+## 피의 서약 (thralls.md, C-022 꺼 둠): 서약의 밤 새벽, 구울 최대 3명 또는 혈족 1명
 func _oath_view() -> void:
 	var castle: CastleLogic = _t.castle
-	_side_label("피의 서약 (보름)", 20)
-	_side_label("보름 새벽에 한 번: 구울(피 %d, 최대 %d명) 또는 혈족 1명(피 %d). 구울 %d/%d명" % [_t.rules.ghoul_cost, _t.rules.oath_ghoul_max,
+	_side_label("피의 서약", 20)
+	_side_label("서약의 밤 새벽에 한 번: 구울(피 %d, 최대 %d명) 또는 혈족 1명(피 %d). 구울 %d/%d명" % [_t.rules.ghoul_cost, _t.rules.oath_ghoul_max,
 		_t.rules.kin_cost, _t.book.ghouls.size(), castle.ghoul_cap()], 12)
 	if _last_result != "":
 		_side_label(_last_result, 13)
@@ -3250,11 +3301,11 @@ func _action_button(text: String, disabled: bool, on_press: Callable) -> Button:
 	return button
 
 
-## 예비 현장 창 (C-081): 「예비 현장 · 3번째」 · 비용 줄마다 모인 / 필요 (모자란 줄은 빨강) · 「먼저 ▲」
+## 예비 현장 창 (C-116): 「예비 현장 · 3번째」 · 비용 줄마다 창고 / 비용 (모자란 줄은 빨강) · 「먼저 ▲」
 func _blueprint_section(b: Dictionary) -> void:
 	var rank: int = _t.pending_rank(b)
-	_side_label("예비 현장 · %d번째 — 재료가 들어오는 대로 놓은 순서대로 묶이고, 다 모이면 건축공이 와서 지어요" % rank, 13)
-	var got: Dictionary = _t.bound(b)
+	_side_label("예비 현장 · %d번째 — 창고에 비용이 다 모이면 놓은 순서대로 한꺼번에 내고, 건축공이 와서 지어요" % rank, 13)
+	var got: Dictionary = _t.bound(b)  # 옛 저장에서 이미 묶인 몫
 	var need: Dictionary = b.get("need", {})
 	var box := VBoxContainer.new()
 	box.name = "BlueprintCost"
@@ -3262,15 +3313,16 @@ func _blueprint_section(b: Dictionary) -> void:
 	for key: String in b.get("cost", {}):
 		var label := Label.new()
 		label.name = "Need_" + key
-		label.text = "%s %d / %d" % [TerritoryLogic.resource_name(key), int(got.get(key, 0)), int(b.cost[key])]
+		var have: int = int(got.get(key, 0)) + (maxi(_t.available(key), 0) if need.has(key) else 0)
+		label.text = "%s %d / %d" % [TerritoryLogic.resource_name(key), have, int(b.cost[key])]
 		label.add_theme_font_size_override("font_size", 13)
-		label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if need.has(key) else Color(0.6, 0.9, 0.6))
+		label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4) if need.has(key) and have < int(b.cost[key]) else Color(0.6, 0.9, 0.6))
 		box.add_child(label)
 	_side.add_child(box)
 	var first := Button.new()
 	first.name = "BlueprintFirst"
 	first.text = "먼저 ▲"
-	first.tooltip_text = "이 현장이 들어오는 재료를 가장 먼저 받음"
+	first.tooltip_text = "이 현장이 창고의 재료를 가장 먼저 씀"
 	first.disabled = rank <= 1
 	first.pressed.connect(func() -> void:
 		_t.blueprint_first(int(b.uid))

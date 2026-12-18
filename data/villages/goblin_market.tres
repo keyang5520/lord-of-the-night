@@ -64,7 +64,7 @@ gifts = {
 "gold": 30
 }
 quest = {
-"site": "trade_road",
+"site": "e_t9",
 "kind": "caravan",
 "group": "road_patrol|crossbowman|road_patrol",
 "title": "고블린 의뢰 · 상단 행렬 털기"
