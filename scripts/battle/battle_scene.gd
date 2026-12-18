@@ -2,7 +2,7 @@ extends Control
 ## 전투 화면 (C-051 실시간). 규칙은 BattleLogic에 맡기고, 여기서는 시간 흘리기 · 보여주기 · 입력만 한다.
 ## UI 노드는 전부 코드로 만든다 (도형 프로토타입 단계).
 ##
-## 시간: 매 프레임 delta × 속도(1 · 2배)를 모아서 0.1초마다 logic.step() — 웹의 requestAnimationFrame 루프 같은 것.
+## 시간: 매 프레임 delta × 속도(1 · 2 · 3배, 마지막 적 슬로모 동안은 0.25 고정)를 모아서 0.1초마다 logic.step() — 웹의 requestAnimationFrame 루프 같은 것.
 ## 일시정지(Space) 중엔 step()을 안 부르고, 그동안 누른 카드는 예약 → 풀리면 바로 나감.
 ## 플레이어가 하는 일: 영주 카드 4장(1~4) · 아이템(Q) · 적 오른쪽 클릭 = 집중 공격 · 동료 오른쪽 클릭 = 성향 ·
 ## 제압 손 아이콘 클릭 · [자동](A) · 속도(Tab). 동료 대기 원은 보기만.
@@ -130,7 +130,7 @@ func _ready() -> void:
 	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
 	_set_auto(GameState.battle_auto and not tough and not GameState.hunters_battle)
-	_set_speed(mini(GameState.battle_speed, 2))
+	_set_speed(GameState.battle_speed)
 	if LESSONS.has(encounter.lesson):
 		if encounter.lesson == "tutorial_1":
 			_set_auto(false)  # 첫 전투는 카드를 직접 눌러 보게
@@ -345,7 +345,8 @@ func _process(delta: float) -> void:
 		if _stop_left > 0.0:  # 히트스톱: 이 동안 전투 시간을 쌓지 않음 (C-124)
 			_stop_left -= delta
 		else:
-			_acc += delta * GameState.battle_speed * (SLOW_SCALE if _slow_left > 0.0 else 1.0)
+			# 마지막 적 슬로모는 전투 속도와 상관없이 0.25배속 고정 (C-142)
+			_acc += delta * (SLOW_SCALE if _slow_left > 0.0 else float(GameState.battle_speed))
 		_slow_left = maxf(_slow_left - delta, 0.0)
 		var steps: int = 0
 		while _acc >= _logic.rules.tick and steps < 40:
@@ -586,12 +587,12 @@ func _toggle_pause() -> void:
 
 
 func _toggle_speed() -> void:
-	_set_speed(1 if GameState.battle_speed >= 2 else 2)
+	_set_speed(GameState.battle_speed % 3 + 1)  # 1 → 2 → 3 → 1 (C-142)
 
 
 func _set_speed(speed: int) -> void:
-	GameState.battle_speed = clampi(speed, 1, 2)
-	_speed_button.text = "▶▶ 2배" if GameState.battle_speed >= 2 else "▶ 1배"
+	GameState.battle_speed = clampi(speed, 1, 3)
+	_speed_button.text = ["▶ 1배", "▶▶ 2배", "▶▶▶ 3배"][GameState.battle_speed - 1]
 
 
 func _toggle_auto() -> void:
@@ -1181,9 +1182,9 @@ func _build_ui() -> void:
 	_auto_button.name = "AutoButton"
 	_auto_button.custom_minimum_size = Vector2(124, 44)
 	bottom_right.add_child(_auto_button)
-	_speed_button = _top_button("▶▶", "속도 1 ↔ 2배 [Tab]", _toggle_speed)
+	_speed_button = _top_button("▶▶", "속도 1 → 2 → 3배 [Tab]", _toggle_speed)
 	_speed_button.name = "SpeedButton"
-	_speed_button.custom_minimum_size = Vector2(124, 44)
+	_speed_button.custom_minimum_size = Vector2(140, 44)
 	bottom_right.add_child(_speed_button)
 
 	# 아래 가운데: 아이템 칸 + 큰 기울어진 카드 4장 (재사용 중이면 어둡게 + 아래 남은 초)

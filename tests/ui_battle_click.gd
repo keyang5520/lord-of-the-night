@@ -1,6 +1,6 @@
 extends SceneTree
 ## 실시간 전투 화면 (C-051): 시간이 흐름 → 적 칸 오른쪽 클릭 = 집중 공격 → Space 일시정지 + 카드 예약 →
-## 풀리면 바로 나감 → Tab 1 · 2배 → A [자동]으로 끝까지 → 「이긴 이유」는 전투 기록에만 (C-103). 보스 전투는 [자동]이 꺼진 채 시작.
+## 풀리면 바로 나감 → Tab 1 → 2 → 3배 → A [자동]으로 끝까지 → 「이긴 이유」는 전투 기록에만 (C-103). 보스 전투는 [자동]이 꺼진 채 시작.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/ui_battle_click.gd
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
@@ -149,7 +149,9 @@ func _run() -> void:
 	await _key(KEY_SPACE)
 	_check(not scene._paused and logic.get_lord().cooldowns.has(drain), "풀리면 예약한 카드가 바로 나감")
 	await _key(KEY_TAB)
-	_check(game_state.battle_speed == 1, "Tab = 속도 2 → 1배")
+	_check(game_state.battle_speed == 3 and scene._speed_button.text == "▶▶▶ 3배", "Tab = 속도 2 → 3배 (C-142)")
+	await _key(KEY_TAB)
+	_check(game_state.battle_speed == 1 and scene._speed_button.text == "▶ 1배", "Tab = 3 → 1배")
 	await _key(KEY_TAB)
 	_check(game_state.battle_speed == 2, "Tab = 1 → 2배")
 	var all_text: String = " ".join(_texts(scene))
