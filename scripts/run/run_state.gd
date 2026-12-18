@@ -132,6 +132,8 @@ var lord_row: String = "front"
 var blood_book: Dictionary = {}
 var memory_pick: String = ""
 var memory_boss_day: int = -1
+## 갈증 게이지 (C-128): 이 밤 전투들에 이어지는 양 (밤이 시작할 때 0, 전투가 끝나면 받아 둠)
+var thirst_gauge: float = 0.0
 ## 방금 받은 첫 스킬 카드 id (전투 결과 화면이 「첫 스킬 카드」를 띄우고 비움)
 var first_card_new: String = ""
 ## 포탈 건물로 고른 이 밤의 출전 위치 ("" = 성문 · 출전 위치 그대로)
@@ -435,6 +437,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		encounter = current_encounter()
 	if logic.get_result() == BattleLogic.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
 		grant_first_card()
+	thirst_gauge = logic.thirst_gauge  # 갈증 게이지는 밤 동안 이어짐 (C-128)
 	_record_book(logic)
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
@@ -1100,6 +1103,7 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
 	encounter.memory_skill = memory_card_id()  # 피의 기억 (C-126)
 	encounter.memory_boss_ok = memory_boss_day != current_day()
+	encounter.thirst = thirst_gauge  # 갈증 게이지 (C-128)
 	var items: Array[ItemData] = []
 	var counts: PackedInt32Array = []
 	for item_id: String in inventory:
@@ -2633,6 +2637,7 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 
 ## 오늘 밤 지도를 새로 만듦: 첫 밤은 해 질 녘에서 first_night_late_minutes 뒤 (3일 22:00), 핀 놓기까지
 func make_night_map() -> NightMapLogic:
+	thirst_gauge = 0.0  # 갈증 게이지는 밤마다 새로 (C-128)
 	night_exp = 0  # 대련장 (C-122): 이 밤에 받는 경험을 새로 셈
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	var day: int = current_day()
@@ -3594,7 +3599,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3676,6 +3681,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for key: String in bb:
 		run.blood_book[key] = int(bb[key])
 	run.memory_pick = String(d.get("memory_pick", ""))
+	run.thirst_gauge = float(d.get("thirst_gauge", 0.0))
 	run.memory_boss_day = int(d.get("memory_boss_day", -1))
 	run.portal_pick = String(d.get("portal_pick", ""))
 	run.dwarf_rage = int(d.get("dwarf_rage", 0))  # 옛 저장: 북 영지 분노만

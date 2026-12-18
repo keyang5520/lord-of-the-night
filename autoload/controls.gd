@@ -40,13 +40,14 @@ const DEFAULTS: Dictionary = {
 	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
 	"storage_overlay": [KEY_TAB],
 	"shop_tab": [KEY_TAB],  # 상점 화면: 사기 ↔ 팔기 (C-086, 상점이 열려 있으면 storage_overlay보다 먼저)
-	# 전투 (controls.md 2장, C-051 실시간): 카드 1~4 · 피의 기억 5 · 아이템 Q · [자동] A · 일시정지 Space · 속도 Tab.
+	# 전투 (controls.md 2장, C-051 실시간): 카드 1~4 · 피의 기억 5 · 본모습 6 · 아이템 Q · [자동] A · 일시정지 Space · 속도 Tab.
 	# 집중 공격 = 적 오른쪽 클릭, 성향 = 동료 오른쪽 클릭, 제압 = 손 아이콘 클릭 (마우스만)
 	"battle_skill_1": [KEY_1],
 	"battle_skill_2": [KEY_2],
 	"battle_skill_3": [KEY_3],
 	"battle_skill_4": [KEY_4],
 	"battle_memory": [KEY_5],  # 피의 기억 칸 (C-126)
+	"battle_true_form": [KEY_6],  # 본모습 (C-128): 갈증 게이지가 가득일 때
 	"battle_item": [KEY_Q],
 	"battle_auto": [KEY_A],
 	"battle_pause": [KEY_SPACE],

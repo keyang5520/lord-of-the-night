@@ -1,6 +1,6 @@
 # C-128 · 꼭두각시 · 갈증 게이지 · 본모습 (2026-12-17)
 
-- 상태: ⬜ 확정
+- 상태: ✅ 구현 끝 (2026-12-18)
 - 왜: 적 예고 기술은 끊기만 할 수 있어 수가 적음. 매혹으로 **빼앗아 쓰는** 선택과, 밤 동안 모아 터뜨리는 큰 순간 (본모습)을 만듦. 지금 갈증 보너스는 HP를 일부러 낮게 두게 만듦
 - 영향 문서: `systems/battle.md` · `systems/skill-cards.md` (매혹) · `systems/screens.md` (갈증 게이지) · `systems/controls.md` (6번 키) · `rules.tres` · `game-plan.md`
 - 초안: `draft/battle-fun.md` 5 · 6장

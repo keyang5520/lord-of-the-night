@@ -31,6 +31,9 @@ signal witness_exposed(witnesses: Array)
 signal witness_fled(unit: BattleUnit)
 ## 피의 기억을 얻음 (C-126): 그 적 종류 id
 signal memory_gained(enemy_id: String)
+## 꼭두각시 (C-128): 예고 중 매혹된 적이 그 기술을 제 편에 쏨 · 본모습 시작 / 끝
+signal puppet_fired(unit: BattleUnit, skill_id: String)
+signal true_form_changed(active: bool)
 
 enum Result { ONGOING, VICTORY, DEFEAT }
 
@@ -49,6 +52,13 @@ var witness_count: int = 0
 var exposed: bool = false
 var witness_escaped: int = 0
 var _lord_drank: Dictionary = {}
+## 갈증 게이지 (C-128): 밤 동안 이어짐 (EncounterData.thirst → 끝나면 런이 받아 감) · 본모습 남은 초 · 본모습이 끝났나 (그 전투 HP 비용 ×)
+var thirst_gauge: float = 0.0
+var true_form_left: float = 0.0
+var true_form_done: bool = false
+var _true_form_cards: Array[SkillData] = []
+## [자동]이 고른 카드의 대상 (꼭두각시로 예고 중인 적을 노릴 때)
+var _auto_target: BattleUnit = null
 ## 기억을 얻는 흡혈량: 그 적 최대 HP의 이 비율 이상 (C-126 · C-004)
 const MEMORY_DRAIN_RATIO: float = 0.35
 
@@ -166,6 +176,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 		logic.memory_card = load("res://data/skills/%s.tres" % encounter.memory_skill)
 	logic.memory_boss_ok = encounter.memory_boss_ok
 	logic.witness_count = encounter.witnesses
+	logic.thirst_gauge = encounter.thirst  # 갈증 게이지 (C-128)
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
 		logic.blood_stage = run.territory.stage
@@ -338,6 +349,14 @@ func step() -> void:
 		wave_break_left -= dt
 		if wave_break_left <= 0.0:
 			_spawn_next_wave()
+	if true_form_left > 0.0:  # 본모습 (C-128)
+		true_form_left -= dt
+		if true_form_left <= 0.0001:
+			true_form_left = 0.0
+			true_form_done = true
+			message.emit("본모습이 풀렸다. 이 전투 동안 카드 HP 비용 ×%d" % rules.true_form_cost_mult)
+			true_form_changed.emit(false)
+			changed.emit()
 	for unit in _tick_order():
 		if unit.is_active():
 			_tick_unit(unit, dt)
@@ -852,6 +871,8 @@ func hp_cost(actor: BattleUnit, skill: SkillData) -> int:
 		pct = maxi(pct - 1, 0)  # 혈창고 3레벨
 	if actor.data.is_lord and bonuses.has("hp_cost_minus_2"):
 		pct = maxi(pct - 2, 0)  # 진한 피 (C-011)
+	if actor.data.is_lord and true_form_done:  # 본모습이 끝난 뒤 그 전투 동안 (C-128)
+		pct *= rules.true_form_cost_mult
 	return floori(actor.data.max_hp * pct / 100.0)
 
 
@@ -884,7 +905,7 @@ func card_cooldown_cut() -> float:
 	return minf(cut, rules.card_cooldown_cut_max)
 
 
-## 갈증 (bloodlines.md 2장): 영주 HP 50% 이하 +20%, 30% 이하 +40%. 피해를 계산할 때마다 판정
+## 갈증 (bloodlines.md 2장 · C-128): 영주 HP 50% 이하 +10%, 30% 이하 +20%. 피해를 계산할 때마다 판정
 func thirst_bonus(unit: BattleUnit) -> float:
 	if not unit.data.is_lord:
 		return 0.0
@@ -939,11 +960,72 @@ func has_counter(unit: BattleUnit) -> bool:
 
 ## 영주 카드 = 장착한 스킬 (장착 4)
 func get_cards() -> Array[SkillData]:
+	if true_form_left > 0.0:  # 본모습 (C-128): 카드 4장이 본모습 카드로
+		return true_form_cards()
 	var lord: BattleUnit = get_lord()
 	var list: Array[SkillData] = []
 	if lord != null:
 		list = lord.get_skills()
 	return list
+
+
+# ── 갈증 게이지 · 본모습 (C-128) ──────────────────────
+
+func true_form_cards() -> Array[SkillData]:
+	if _true_form_cards.is_empty():
+		for id in rules.true_form_cards:
+			var path: String = "res://data/skills/%s.tres" % id
+			if ResourceLoader.exists(path):
+				_true_form_cards.append(load(path))
+	return _true_form_cards
+
+
+## 갈증 게이지 가득 = 영주 최대 HP × thirst_gauge_ratio
+func thirst_max() -> float:
+	var lord: BattleUnit = get_lord()
+	return maxf((lord.data.max_hp if lord != null else 100) * rules.thirst_gauge_ratio, 1.0)
+
+
+func thirst_ratio() -> float:
+	return clampf(thirst_gauge / thirst_max(), 0.0, 1.0)
+
+
+func _fill_thirst(amount: float) -> void:
+	if amount <= 0.0 or true_form_left > 0.0:
+		return
+	var was_full: bool = thirst_gauge >= thirst_max()
+	thirst_gauge = minf(thirst_gauge + amount, thirst_max())
+	if not was_full and thirst_gauge >= thirst_max():
+		message.emit("갈증이 차올랐다 — [6] 본모습")
+
+
+## 본모습을 못 쓰는 이유 ("" = 됨): 게이지 가득일 때 · 한 번에 하나
+func true_form_block_reason() -> String:
+	var lord: BattleUnit = get_lord()
+	if lord == null or not lord.is_active() or is_over():
+		return "쓰러짐"
+	if true_form_left > 0.0:
+		return "본모습 중"
+	if thirst_gauge < thirst_max() - 0.001:
+		return "갈증 %d%%" % floori(thirst_ratio() * 100)
+	if true_form_cards().is_empty():
+		return "본모습 카드 없음"
+	return ""
+
+
+## 본모습 (6번 키): 8초 동안 카드 4장이 본모습 카드로. 게이지 0. 끝나면 그 전투 HP 비용 ×2. [자동]은 안 씀. 썼으면 true
+func use_true_form() -> bool:
+	if true_form_block_reason() != "":
+		return false
+	thirst_gauge = 0.0
+	true_form_left = rules.true_form_seconds
+	var lord: BattleUnit = get_lord()
+	for card in true_form_cards():
+		lord.cooldowns.erase(card)
+	message.emit("본모습! %s초 동안 피의 짐승이 된다" % _sec(rules.true_form_seconds))
+	true_form_changed.emit(true)
+	changed.emit()
+	return true
 
 
 ## 이 카드를 지금 못 누르는 이유. 누를 수 있으면 ""
@@ -1035,6 +1117,8 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 	_card_in_use = true
 	use_skill(lord, skill, target)
 	_card_in_use = false
+	if skill.id.begins_with("blood_surge"):  # 혈액 역류 (C-128): 갈증 게이지도 채움
+		_fill_thirst(thirst_max() * rules.thirst_surge_ratio)
 	if skill.deals_damage() and lord.armor_charge > 0.0:  # 피의 갑옷이 모은 위력은 피해 카드 한 장에 다 씀 (C-125)
 		lord.armor_charge = 0.0
 	lord.acted_at = time
@@ -1566,9 +1650,10 @@ func _lord_auto_tick() -> void:
 		message.emit("제압할 수 있는 적이 있다 — [자동]을 끕니다")
 		changed.emit()
 		return
+	_auto_target = null
 	var choice: SkillData = lord_auto_choice()
 	if choice != null:
-		use_card(choice)
+		use_card(choice, _auto_target)
 
 
 ## [자동]이 지금 누를 카드 (없으면 null). 1. HP 70% 초과: 배율이 가장 높은 피해 카드 (쓴 뒤 50% 아래로 안 떨어질 때만)
@@ -1580,6 +1665,12 @@ func lord_auto_choice() -> SkillData:
 		for skill in get_cards():
 			if skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
 				return skill
+	for skill in get_cards():  # 꼭두각시 (C-128): 피해 예고 중인 적을 매혹 → 그 기술을 제 편에
+		if skill.has_effect(BattleTypes.Effect.CHARM) and card_block_reason(skill) == "":
+			for u in get_skill_targets(lord, skill):
+				if u.is_casting() and u.cast_skill.deals_damage() and u.charm_resist_until <= time:
+					_auto_target = u
+					return skill
 	if ratio < rules.lord_auto_low_ratio and lord_targeted() and lord.damage_cut <= 0:
 		for skill in get_cards():
 			if skill.has_effect(BattleTypes.Effect.DAMAGE_CUT) and card_block_reason(skill) == "":
@@ -1774,6 +1865,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		_heal_note(attacker, floori(drained_hp), "흡혈")
 		if attacker.hp > before_hp:
 			drained.emit(attacker, attacker.hp - before_hp)
+			if attacker.data.is_lord and attacker.team == BattleUnit.Team.PLAYER:  # 갈증 게이지 (C-128): 흡혈 회복 (흡혈 베기 ×2)
+				_fill_thirst((attacker.hp - before_hp) * (rules.thirst_drain_slash_mult if skill.id.begins_with("drain_slash") else 1.0))
 		if attacker.data.is_lord and victim.team != attacker.team and floori(drained_hp) > 0:  # 피의 기억 (C-126): 영주가 마신 양 (회복이 막혀도 셈)
 			lord_drink = true
 			_lord_drank[victim] = int(_lord_drank.get(victim, 0)) + floori(drained_hp)
@@ -1907,6 +2000,26 @@ func _add_status(unit: BattleUnit, status: BattleTypes.Status, e: SkillEffect) -
 	message.emit("%s: %s%s (%s초)" % [unit.get_display_name(), BattleTypes.STATUS_NAMES[status], size, _sec(seconds)])
 
 
+## 꼭두각시 (C-128): 예고 중 매혹된 유닛은 그 기술을 제 편에 쏨 (피해 기술만, 대상은 제 편에서 다시 고름).
+## 예고가 없거나 피해 기술이 아니면 예고만 끊김 (매혹 동안은 기본 공격으로 제 편을 침)
+func _puppet(unit: BattleUnit) -> void:
+	if not unit.is_casting() or not unit.cast_skill.deals_damage():
+		_interrupt(unit)
+		return
+	var skill: SkillData = unit.cast_skill
+	unit.cancel_cast()
+	unit.beat_timer = unit.data.beat
+	var target: BattleUnit = _ai_skill_target(unit, skill) if _needs_target(skill) else unit
+	if _needs_target(skill) and target == null:
+		message.emit("%s: 꼭두각시가 됐지만 쏠 상대가 없다" % unit.get_display_name())
+		cast_interrupted.emit(unit, skill.id)
+		return
+	message.emit("꼭두각시! %s 「%s」를 제 편에 쏜다" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), skill.display_name])
+	puppet_fired.emit(unit, skill.id)
+	cast_fired.emit(unit, skill.id)
+	_perform(unit, skill, target)
+
+
 ## 예고 중 기절 · 매혹 → 스킬 취소, 대기만 감 (C-051 5장)
 func _interrupt(unit: BattleUnit) -> void:
 	if not unit.is_casting():
@@ -1988,7 +2101,7 @@ func _apply_effect(actor: BattleUnit, e: SkillEffect, target: BattleUnit) -> voi
 					message.emit("%s: 매혹을 떨쳐 냈다!" % target.get_display_name())
 					return
 				target.add_status(BattleTypes.Status.CHARM, seconds)
-				_interrupt(target)
+				_puppet(target)
 				if target.witness == 2:  # 목격자 (C-127): 매혹하면 본 것을 잊음 (🔴 → 👁, 도망 멈춤)
 					target.witness = 1
 					if target.witness_flee:
@@ -2121,6 +2234,8 @@ func _pay_cost(actor: BattleUnit, skill: SkillData) -> void:
 		# 스킬 비용으로는 HP가 1 아래로 내려가지 않는다
 		var before: int = actor.hp
 		actor.hp = maxi(actor.hp - hp_cost(actor, skill), 1)
+		if actor.data.is_lord and actor.team == BattleUnit.Team.PLAYER:  # 갈증 게이지 (C-128): 쓴 HP
+			_fill_thirst(before - actor.hp)
 		if actor.data.is_lord and edicts.has("blood_cycle"):  # 칙령 「피의 순환」: 쓴 HP의 N%를 다음 기본 공격에
 			cycle_pending += (before - actor.hp) * float(edicts.blood_cycle) / 100.0
 

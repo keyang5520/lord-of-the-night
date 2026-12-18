@@ -26,7 +26,7 @@ const LESSON_MOMENTS: Dictionary = {
 	"lord_targeted": "⚠ 붉은 예고 바가 영주를 노립니다 — 「피의 갑옷」으로 피해를 줄이세요 [2]",
 	"subdue": "✋ 손 아이콘을 눌러 제압하세요 (전투 뒤 설득)",
 	"flee": "「도망칠 셈이다!」 — 바가 차기 전에 HP를 20% 아래로 깎고 제압하세요",
-	"charm_cast": "⏸ 궁수가 「조준 사격」을 겨눕니다 — 「매혹의 눈」으로 그 궁수를 홀리면 예고가 끊깁니다. 카드를 누르고 [계속]",
+	"charm_cast": "⏸ 궁수가 「조준 사격」을 겨눕니다 — 「매혹의 눈」으로 그 궁수를 홀리면 꼭두각시가 되어 그 화살을 제 편에 쏩니다. 카드를 누르고 [계속]",
 }
 
 ## 전투 선택 메뉴를 거치지 않고 이 씬을 바로 실행(F6)할 때 쓰는 기본 전투
@@ -96,6 +96,8 @@ var _cards: Array[CardView] = []
 var _item_button: Button
 ## 피의 기억 칸 (C-126, 5번 키)
 var _memory_button: Button
+## 본모습 (C-128): 갈증 게이지 버튼 [6]
+var _true_form_button: Button
 var _prompt_label: Label
 var _menu: HFlowContainer
 var _log: RichTextLabel
@@ -169,6 +171,12 @@ func _connect_fx() -> void:
 		_fx.word(_head_of(unit) + Vector2(0, -30), "끊었다!")
 		_sfx.play("break"))
 	_logic.knocked_out.connect(_on_fx_down)
+	_logic.puppet_fired.connect(func(unit: BattleUnit, _id: String) -> void:  # 꼭두각시 (C-128)
+		_fx.word(_head_of(unit) + Vector2(0, -30), "꼭두각시!", Color(0.85, 0.5, 1.0)))
+	_logic.true_form_changed.connect(func(active: bool) -> void:
+		if active:
+			_fx.edge_flash()
+		_refresh())
 	_logic.witness_exposed.connect(_on_witness_exposed)
 	_logic.witness_fled.connect(func(unit: BattleUnit) -> void:
 		_fx.word(_head_of(unit) + Vector2(0, -30), "놓쳤다! 의심 +%d" % _logic.rules.witness_suspicion, Color(1.0, 0.4, 0.4)))
@@ -465,6 +473,14 @@ func _use_memory() -> void:
 	_refresh()
 
 
+## 본모습 (C-128, 6번 키): 갈증 게이지가 가득일 때 8초
+func _use_true_form() -> void:
+	if _over or _paused:
+		return
+	_logic.use_true_form()
+	_refresh()
+
+
 func _use_item() -> void:
 	if _over:
 		return
@@ -616,6 +632,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_item()
 	elif event.is_action("battle_memory"):
 		_use_memory()
+	elif event.is_action("battle_true_form"):
+		_use_true_form()
 	elif event.is_action("ui_cancel") and _pending_card != null:
 		_pending_card = null
 		_set_targeting([])
@@ -884,6 +902,12 @@ func _refresh() -> void:
 		if alarm:
 			text += "  ⚠ 영주를 노리는 예고!"
 		_lord_label.text = text
+	var shown: Array[SkillData] = _logic.get_cards()  # 본모습이면 본모습 카드 4장 (C-128)
+	for i in mini(_cards.size(), shown.size()):
+		if _cards[i].skill != shown[i]:
+			_cards[i].skill = shown[i]
+			_cards[i].tooltip_text = "%s
+%s" % [shown[i].display_name, shown[i].description]
 	for card in _cards:
 		card.block = _logic.card_block_reason(card.skill)
 		card.ready_ratio = _logic.card_ready_ratio(card.skill)
@@ -893,6 +917,10 @@ func _refresh() -> void:
 		card.aiming = _pending_card == card.skill
 		card.queue_redraw()
 	_item_button.text = _item_text()
+	var tf_block: String = _logic.true_form_block_reason()
+	_true_form_button.text = ("본모습 %s초 [6]" % BattleLogic._sec(_logic.true_form_left)) if _logic.true_form_left > 0.0 else ("갈증 %d%% [6]" % floori(_logic.thirst_ratio() * 100))
+	_true_form_button.disabled = _over or tf_block != ""
+	_true_form_button.tooltip_text = "갈증 게이지 (밤 동안 이어짐): 쓴 HP · 흡혈로 회복한 만큼 참. 가득이면 6번 키로 %s초 본모습 (카드 4장이 바뀜), 끝나면 그 전투 HP 비용 ×%d. [자동]은 안 씀" % [BattleLogic._sec(_logic.rules.true_form_seconds), _logic.rules.true_form_cost_mult]
 	var mem: SkillData = _logic.memory_slot()
 	var mem_block: String = _logic.memory_block_reason()
 	_memory_button.text = "기억 [5]
@@ -1194,6 +1222,14 @@ func _build_ui() -> void:
 	_memory_button.add_theme_font_size_override("font_size", 11)
 	_memory_button.pressed.connect(_use_memory)
 	item_column.add_child(_memory_button)
+	_true_form_button = Button.new()  # 갈증 게이지 · 본모습 (C-128): 가득이면 [6], [자동]은 안 씀
+	_true_form_button.name = "TrueForm"
+	_true_form_button.focus_mode = Control.FOCUS_NONE
+	_true_form_button.custom_minimum_size = Vector2(110, 40)
+	_true_form_button.clip_text = true
+	_true_form_button.add_theme_font_size_override("font_size", 11)
+	_true_form_button.pressed.connect(_use_true_form)
+	item_column.add_child(_true_form_button)
 	var cards: Array[SkillData] = _logic.get_cards()
 	var tilt: Array[float] = [-5.0, -1.7, 1.7, 5.0]
 	for i in mini(cards.size(), 4):

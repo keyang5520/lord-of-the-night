@@ -35,6 +35,10 @@ fang_bite,송곳니,lord,common,active,,,,enemy_one,front,melee,1,none,0,6,,,0.8
 blood_surge,혈액 역류,lord,uncommon,active,,,,self,front,self,1,hp_pct,10,15,,,0,none,atk_up,30,,5,,,,,근접 (앞줄 전용). 5초 동안 공격력 +30%
 blood_chain,피의 사슬,lord,uncommon,active,,,,enemy_one,any,ranged,2,hp_pct,6,10,,,1.1,dark,delay,1,,,cast_delay,2,,,"원거리. 적 1명 배율 1.1, 대상 다음 행동 +1박자, 예고 바 +2초 (보스도, C-125)"
 blood_mist,핏빛 안개,lord,uncommon,active,,,,enemy_one,any,ranged,2,none,0,10,,,1.0,dark,drain,40,,,,,,,원거리 (C-125 새 카드). HP 비용 없음 · 흡혈 40%
+tf_rend,찢는 발톱,lord,,active,,,,enemy_one,any,ranged,1,none,0,2,,,1.8,physical,drain,30,,,,,,,"본모습 카드 (C-128, 임시). 적 1명 배율 1.8, 흡혈 30%"
+tf_swarm,박쥐 떼 폭풍,lord,,active,,,,enemy_all,any,ranged,1,none,0,4,,,0.7,dark,bleed,,60,,,,,,"본모습 카드 (C-128, 임시). 적 전체 배율 0.7, 출혈 60%"
+tf_howl,밤의 포효,lord,,active,,,,enemy_all,any,ranged,1,none,0,6,,,0,none,delay,1,,,,,,,"본모습 카드 (C-128, 임시). 적 전체 다음 행동 +1박자 (예고 중이면 예고 바가 늘어남)"
+tf_feast,피의 만찬,lord,,active,,,,enemy_one,any,ranged,1,none,0,4,,,1.2,dark,drain,100,,,,,,,"본모습 카드 (C-128, 임시). 적 1명 배율 1.2, 흡혈 100%"
 shield_bash,방패 치기,warrior,common,active,,,,enemy_one,front,melee,1,none,0,12,enemy_casting,,0.8,physical,stun,,20,,,,,,"적 1명 배율 0.8, 기절 20%"
 brace,버티기,warrior,common,active,,,,self,any,self,1,none,0,12,,,0,none,def_up,3,,10,,,,,자신 방어력 +3 (10초)
 smith_strike,대장장이의 일격,warrior,uncommon,active,,,,enemy_one,front,melee,2,none,0,12,,,1.4,physical,armor_break,4,,10,,,,,"적 1명 배율 1.4, 방어 깨기 4 (10초)"

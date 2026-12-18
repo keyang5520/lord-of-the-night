@@ -56,11 +56,19 @@ extends Resource
 @export var weakness_multiplier: float = 1.5
 
 @export_group("혈통: 피의 권능")
-## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선
+## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선 (C-128: 반으로 +10% · +20%)
 @export var thirst_ratio_1: float = 0.5
-@export var thirst_bonus_1: float = 0.2
+@export var thirst_bonus_1: float = 0.1
 @export var thirst_ratio_2: float = 0.3
-@export var thirst_bonus_2: float = 0.4
+@export var thirst_bonus_2: float = 0.2
+## 갈증 게이지 · 본모습 (C-128, 임시): 가득 = 영주 최대 HP × n (쓴 HP + 흡혈 회복으로 참, 밤 동안 이어짐) ·
+## 흡혈 베기의 흡혈은 × · 혈액 역류는 가득의 n만큼 채움 · 본모습 초 · 끝난 뒤 그 전투 HP 비용 × · 본모습 카드 4장
+@export var thirst_gauge_ratio: float = 2.2
+@export var thirst_drain_slash_mult: float = 2.0
+@export var thirst_surge_ratio: float = 0.2
+@export var true_form_seconds: float = 8.0
+@export var true_form_cost_mult: int = 2
+@export var true_form_cards: PackedStringArray = PackedStringArray(["tf_rend", "tf_swarm", "tf_howl", "tf_feast"])
 ## 영주가 어떤 공격으로든 적을 쓰러뜨리면 최대 HP의 N% 회복 (소수점 버림)
 @export var lord_kill_heal_pct: int = 5
 ## 영주 카드 재사용 감소 상한 (브로치 · 밤의 귀족 · 12레벨 −10%씩, C-051 6장)

@@ -51,6 +51,7 @@ func _init() -> void:
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
 	_run("목격자 (C-127): 👁 · 본색 → 🔴 · 도망 바 6초 · 의심 · 보조 장치 · 아군 집중", _test_witness)
 	_run("피의 기억 · 피의 도감 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸 · 도감 · 감옥", _test_blood_memory)
+	_run("꼭두각시 · 갈증 게이지 · 본모습 (C-128)", _test_puppet_true_form)
 	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
@@ -338,9 +339,9 @@ func _test_bloodline() -> void:
 	lord.hp = 30
 	logic.use_skill(lord, big, foe)
 	_check(lord.hp == 1, "스킬 비용으로는 HP 1 아래로 안 내려감")
-	_check(is_equal_approx(logic.thirst_bonus(lord), 0.4), "HP 30% 이하 갈증 +40%")
+	_check(is_equal_approx(logic.thirst_bonus(lord), 0.2), "HP 30% 이하 갈증 +20% (C-128: 반으로)")
 	lord.hp = 70
-	_check(is_equal_approx(logic.thirst_bonus(lord), 0.2), "HP 50% 이하 갈증 +20%")
+	_check(is_equal_approx(logic.thirst_bonus(lord), 0.1), "HP 50% 이하 갈증 +10% (C-128)")
 	lord.hp = 100
 	logic.use_skill(lord, lord.data.basic_attack, weakling)
 	_check(lord.hp == 107 and not weakling.is_active(), "처치 회복: 최대 HP 5%% (7)")
@@ -1892,3 +1893,108 @@ func _test_witness() -> void:
 	var night2 := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 6)
 	night2.add_battle_loot(won)
 	_check(night2.suspicion == 10, "놓친 목격자 2명 → 내일 의심 +10 (%d)" % night2.suspicion)
+
+
+## C-128: 예고 중 매혹 → 그 기술을 제 편에 (꼭두각시) · 갈증 게이지 (쓴 HP + 흡혈, 흡혈 베기 ×2 · 혈액 역류) · 본모습 8초 · 끝난 뒤 HP 비용 ×2
+func _test_puppet_true_form() -> void:
+	# 꼭두각시: 궁수가 조준 사격 예고 중 → 매혹 → 화살이 제 편으로
+	var lord := _unit(P, 1, _data("영주", 300, 5, 0, {"is_lord": true}))
+	var lira := _unit(P, 3, _data("리라", 80, 5, 0))
+	var archer := _unit(E, 3, _enemy("bandit_archer"))
+	var buddy := _unit(E, 0, _data("도적", 500, 1, 0))
+	var logic := _logic([lord, lira, archer, buddy])
+	var puppets: Array[String] = []
+	logic.puppet_fired.connect(func(_u: BattleUnit, id: String) -> void: puppets.append(id))
+	logic.start()
+	_freeze(lord)
+	_freeze(lira)
+	_freeze(buddy)
+	archer.beat_timer = 0.05
+	logic.step()
+	_check(archer.is_casting() and archer.cast_skill.id == "bandit_aimed_shot", "궁수가 조준 사격 예고 중")
+	logic.use_skill(lord, _card("charm_eye"), archer)
+	_check(puppets == ["bandit_aimed_shot"] and buddy.hp < 500 and lira.hp == 80 and not archer.is_casting(), "예고 중 매혹 → 꼭두각시: 조준 사격이 제 편 (도적)에 (도적 HP %d)" % buddy.hp)
+	# 예고가 없으면 매혹 동안 기본 공격으로 제 편을 침 (C-051 그대로)
+	var me := _unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true}))
+	var a := _unit(E, 0, _data("적", 100, 10, 0))
+	var b := _unit(E, 1, _data("적2", 100, 10, 0))
+	var l2 := _logic([me, a, b])
+	var p2: Array[String] = []
+	l2.puppet_fired.connect(func(_u: BattleUnit, id: String) -> void: p2.append(id))
+	l2.use_skill(me, _card("charm_eye"), a)
+	var me_hp: int = me.hp
+	l2.start()
+	_freeze(me)
+	_freeze(b)
+	a.beat_timer = 0.05
+	l2.step()
+	_check(p2.is_empty() and b.hp < 100 and me.hp == me_hp, "예고가 없으면 꼭두각시는 아님 — 매혹 동안 기본 공격으로 제 편")
+	# 보스 면역
+	var boss := _unit(E, 2, _data("보스", 100, 10, 0, {"is_boss": true}))
+	var l3 := _logic([me, boss])
+	_check(not l3.get_skill_targets(me, _card("charm_eye")).has(boss), "보스는 매혹 (꼭두각시) 면역")
+	# [자동]: 피해 예고 중인 적을 먼저 매혹
+	var auto_lord := _unit(P, 1, _data("영주", 300, 5, 0, {"is_lord": true}))
+	auto_lord.data.skills = [_card("charm_eye")]
+	var archer2 := _unit(E, 3, _enemy("bandit_archer"))
+	var wall := _unit(E, 0, _data("앞줄 적", 9999, 1, 0))
+	var l4 := _logic([auto_lord, archer2, wall])
+	l4.start()
+	_freeze(auto_lord)
+	_freeze(wall)
+	archer2.beat_timer = 0.05
+	l4.step()
+	auto_lord.cooldowns.clear()  # 전투 시작 재사용은 비움
+	var pick: SkillData = l4.lord_auto_choice()
+	_check(pick != null and pick.id == "charm_eye" and l4._auto_target == archer2, "[자동]은 예고 중인 적에게 매혹을 먼저 (%s · %s · 예고 %s · 막힘 %s)" % [pick.id if pick != null else "없음", l4.get_cards().map(func(s: SkillData) -> String: return s.id), archer2.is_casting(), l4.card_block_reason(_card("charm_eye"))])
+	# 갈증 게이지: 쓴 HP + 흡혈 (흡혈 베기 ×2) · 혈액 역류
+	var g_lord := _unit(P, 1, _data("영주", 200, 20, 0, {"is_lord": true}))
+	var dummy := _unit(E, 0, _data("허수", 9999, 1, 0))
+	var g := _logic([g_lord, dummy])
+	_check(is_equal_approx(g.thirst_max(), 200.0 * g.rules.thirst_gauge_ratio) and g.thirst_gauge == 0.0, "갈증 게이지 가득 = 최대 HP × %s" % g.rules.thirst_gauge_ratio)
+	g.use_skill(g_lord, _card("charm_eye"), dummy)  # HP 10% = 20 씀
+	_check(is_equal_approx(g.thirst_gauge, 20.0), "카드에 쓴 HP만큼 참 (%s)" % g.thirst_gauge)
+	g_lord.hp = 100
+	var before: float = g.thirst_gauge
+	g.use_skill(g_lord, _card("blood_mist"), dummy)
+	var mist_fill: float = g.thirst_gauge - before
+	g_lord.hp = 100
+	before = g.thirst_gauge
+	g.use_skill(g_lord, _card("drain_slash"), dummy)
+	var slash_heal: int = g_lord.hp - 100
+	_check(mist_fill > 0.0 and is_equal_approx(g.thirst_gauge - before, slash_heal * 2.0), "흡혈 회복만큼 참 · 흡혈 베기는 ×2 (안개 +%s · 베기 회복 %d → +%s)" % [mist_fill, slash_heal, g.thirst_gauge - before])
+	before = g.thirst_gauge
+	g.use_card(_card("blood_surge"))
+	_check(g.thirst_gauge - before >= g.thirst_max() * g.rules.thirst_surge_ratio - 0.01, "혈액 역류: 게이지도 채움 (+%s)" % (g.thirst_gauge - before))
+	# 본모습
+	g.thirst_gauge = g.thirst_max() - 1.0
+	_check(g.true_form_block_reason() != "" and not g.use_true_form(), "가득이 아니면 본모습 못 씀")
+	g.thirst_gauge = g.thirst_max()
+	g.auto_lord = true
+	g._lord_auto_tick()
+	_check(g.true_form_left == 0.0, "[자동]은 본모습을 안 씀")
+	g.auto_lord = false
+	var normal: Array = g.get_cards().map(func(s: SkillData) -> String: return s.id)
+	_check(g.use_true_form() and is_equal_approx(g.true_form_left, 8.0) and g.thirst_gauge == 0.0, "6번 키 → 본모습 8초 · 게이지 0")
+	var tf: Array = g.get_cards().map(func(s: SkillData) -> String: return s.id)
+	_check(tf == ["tf_rend", "tf_swarm", "tf_howl", "tf_feast"] and tf != normal, "본모습 동안 카드 4장이 본모습 카드로 (%s)" % [tf])
+	_check(g.use_card(_card("tf_rend"), dummy), "본모습 카드를 씀")
+	g.use_skill(g_lord, _card("charm_eye"), dummy)
+	_check(g.thirst_gauge == 0.0, "본모습 동안은 게이지가 안 참")
+	var cost_before: int = g.hp_cost(g_lord, _card("charm_eye"))
+	g.run_for(8.1)
+	_check(g.true_form_left == 0.0 and g.true_form_done and g.get_cards().map(func(s: SkillData) -> String: return s.id) == normal and g.hp_cost(g_lord, _card("charm_eye")) == cost_before * 2,
+		"8초 뒤 원래 카드 · 그 전투 동안 HP 비용 ×2 (%d → %d)" % [cost_before, g.hp_cost(g_lord, _card("charm_eye"))])
+	# 밤 동안 이어짐: 런이 받아 두고 다음 전투에 넘김, 밤이 시작하면 0
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	var fight := _logic([_unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true})), _unit(E, 0, _data("적", 10, 1, 0))])
+	fight.thirst_gauge = 55.0
+	run.record_battle(fight, run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST))
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	_check(run.thirst_gauge == 55.0 and enc.thirst == 55.0 and BattleLogic.from_encounter(enc, run).thirst_gauge == 55.0, "전투가 끝나도 게이지는 이 밤 동안 이어짐")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.thirst_gauge == 55.0, "저장 (중단 저장)에도 남음")
+	run.make_night_map()
+	_check(run.thirst_gauge == 0.0, "새 밤이 시작하면 0")
