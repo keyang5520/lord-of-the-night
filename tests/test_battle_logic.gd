@@ -49,6 +49,7 @@ func _init() -> void:
 	_run("레벨업 스킬 (C-047)", _test_levelup_skills)
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
+	_run("피의 기억 · 피의 도감 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸 · 도감 · 감옥", _test_blood_memory)
 	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
@@ -1673,3 +1674,112 @@ func _test_lord_cards_c125() -> void:
 	_check(int(lord_slot.call(enc5)) < 3 and int(lord_slot.call(enc6)) >= 3 and not run.lord_back_open() == false, "영주 6레벨부터 뒷줄 (5레벨은 앞줄 그대로)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.lord_row == "back", "영주 자리 저장")
+
+
+## C-126 피의 기억 · 피의 도감
+func _test_blood_memory() -> void:
+	var bite: SkillData = _skill({"display_name": "흡혈 베기", "effect": BattleTypes.Effect.DRAIN, "effect_value": 100, "power": 1.0})
+	# 35% 흡혈 → 기억 (살아 있어도), 싸우는 동안 기억 칸을 바꿔 낌
+	var lord: BattleUnit = _unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))
+	var wolf_data: UnitData = _enemy("wolf").duplicate()
+	wolf_data.max_hp = 100
+	var wolf: BattleUnit = _unit(BattleUnit.Team.ENEMY, 1, wolf_data)
+	var logic: BattleLogic = _logic([lord, wolf])
+	logic.start()
+	_freeze(lord)
+	_freeze(wolf)
+	var gained: Array[String] = []
+	logic.memory_gained.connect(func(id: String) -> void: gained.append(id))
+	lord.hp = 100
+	logic._hit(lord, bite, wolf)
+	_check(wolf.is_active() and gained == ["wolf"] and logic.memories_gained == ["wolf"] and logic.memory_slot() != null and logic.memory_slot().id == "mem_wolf", "최대 HP 35%%를 흡혈하면 그 적의 기억 (살아 있어도) · 기억 칸에 「무리 사냥」 (%s)" % [gained])
+	wolf.hp = wolf.data.max_hp
+	logic._hit(lord, bite, wolf)
+	wolf.hp = wolf.data.max_hp
+	_check(gained.size() == 1, "같은 종류는 한 번만")
+	# 기억 칸: 한 번 · [자동]은 안 씀
+	_check(logic.memory_block_reason() == "" and logic.use_memory(), "기억 칸 사용 (5번 키) (%s)" % logic.memory_block_reason())
+	_check(logic.memory_used and logic.memory_block_reason() == "이번 전투엔 이미 씀" and not logic.use_memory(), "한 전투에 한 번")
+	_check(not logic.get_cards().has(logic.memory_slot()), "기억은 영주 카드 목록에 없음 → [자동]이 안 씀")
+	# 흡혈로 막타 (35% 아래여도)
+	var lord2: BattleUnit = _unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))
+	var bandit_data: UnitData = _enemy("bandit").duplicate()
+	bandit_data.max_hp = 1000
+	var bandit: BattleUnit = _unit(BattleUnit.Team.ENEMY, 1, bandit_data)
+	var l2: BattleLogic = _logic([lord2, bandit])
+	l2.start()
+	_freeze(lord2)
+	_freeze(bandit)
+	bandit.hp = 5
+	l2._hit(lord2, bite, bandit)
+	_check(not bandit.is_active() and l2.memories_gained == ["bandit"], "흡혈로 막타 → 기억 (35%% 아래여도)")
+	# 동료 막타 + 영주가 35% 흡혈
+	var lord3: BattleUnit = _unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))
+	var mate: BattleUnit = _unit(BattleUnit.Team.PLAYER, 0, _data("동료", 400, 200, 0))
+	var spider_data: UnitData = _enemy("spider").duplicate()
+	spider_data.max_hp = 100
+	var spider: BattleUnit = _unit(BattleUnit.Team.ENEMY, 1, spider_data)
+	var l3: BattleLogic = _logic([lord3, mate, spider])
+	l3.start()
+	_freeze(lord3)
+	_freeze(mate)
+	_freeze(spider)
+	lord3.hp = 100
+	l3._hit(lord3, bite, spider)
+	l3._hit(mate, mate.data.basic_attack, spider)
+	_check(not spider.is_active() and l3.memories_gained == ["spider"], "동료가 막타여도 영주가 35%% 흡혈했으면 기억")
+	# 피가 없는 적 · 보스는 밤에 한 번
+	var lord4: BattleUnit = _unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))
+	var skel_data: UnitData = _enemy("ruin_skeleton").duplicate()
+	skel_data.max_hp = 50
+	var skel: BattleUnit = _unit(BattleUnit.Team.ENEMY, 1, skel_data)
+	var fang_data: UnitData = _enemy("ash_fang").duplicate()
+	fang_data.max_hp = 50
+	var fang: BattleUnit = _unit(BattleUnit.Team.ENEMY, 2, fang_data)
+	var l4: BattleLogic = _logic([lord4, skel, fang])
+	l4.memory_boss_ok = false
+	l4.start()
+	_freeze(lord4)
+	_freeze(skel)
+	_freeze(fang)
+	lord4.hp = 100
+	l4._hit(lord4, bite, skel)
+	l4._hit(lord4, bite, fang)
+	_check(l4.memories_gained.is_empty(), "해골 (피 없음) · 이 밤 이미 보스 기억을 얻었으면 보스 기억 없음")
+	# 런: 도감 · 들고 나가기 · 보스 밤 한 번 · 저장
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	_check(run.book_state("wolf") == 0 and run.memory_options().is_empty() and run.memory_card_id() == "", "처음엔 도감이 비어 있음")
+	run.record_battle(logic, run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST))
+	_check(run.book_state("wolf") == 2 and run.memory_pick == "wolf" and run.memory_card_id() == "mem_wolf", "전투 뒤: 마심 · 처음 얻은 기억은 빈 칸에 바로")
+	var enc: EncounterData = run.make_field_encounter(["bandit"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var from_enc: BattleLogic = BattleLogic.from_encounter(enc, run)
+	_check(enc.memory_skill == "mem_wolf" and from_enc.memory_card != null and from_enc.memory_card.id == "mem_wolf" and from_enc.memory_boss_ok, "다음 전투에 기억을 들고 나감")
+	run.record_battle(l2, enc)
+	run.set_memory_pick("bandit")
+	_check(run.memory_pick == "bandit" and run.memory_options().size() == 2, "출발 준비에서 기억 고르기 (마신 것만)")
+	run.set_memory_pick("spider")
+	_check(run.memory_pick == "", "안 마신 기억은 못 고름")
+	var boss_logic: BattleLogic = _logic([_unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))])
+	boss_logic.memories_gained = ["ash_fang"]
+	run.record_battle(boss_logic, enc)
+	_check(run.memory_boss_day == run.current_day() and not run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).memory_boss_ok, "보스 기억은 밤마다 한 번")
+	# 쪽 완성 보너스
+	for data in RunState.book_entries("bandit"):
+		if not data.is_boss:
+			run.blood_book[data.id] = 2
+	_check(run.book_page_done("bandit") and run.book_bonuses() == ["bandit"] and not run.book_page_done("beast"), "도적 쪽 (보통 · 정예) 다 마시면 완성")
+	var lord_data: UnitData = run.roster().lord.at_level(1)
+	run._apply_gear(lord_data)
+	_check(lord_data.gear_options.has("book_bandit"), "완성 보너스가 영주에게 (도적: 금화 +20%%)")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.book_state("wolf") == 2 and copy.memory_pick == run.memory_pick and copy.memory_boss_day == run.memory_boss_day and copy.book_page_done("bandit"), "저장: 도감 · 고른 기억 · 보스 날 (%s %s %d %s)" % [copy.book_state("wolf"), copy.memory_pick, copy.memory_boss_day, copy.book_page_done("bandit")])
+	# 지하 감옥: 기억 마시기
+	run.territory.castle.add_prisoner("bandit_archer")
+	var pid: int = int(run.territory.castle.prisoners[-1].id)
+	run.territory.castle.add_prisoner("ruin_skeleton")
+	var sid: int = int(run.territory.castle.prisoners[-1].id)
+	_check(run.territory.castle.prisoner_block_reason(sid, "memory") != "", "피 없는 포로 (해골)는 기억을 못 마심")
+	run.territory.castle.prisoner_action(pid, "memory")
+	_check(run.territory.castle.prisoner_by_id(pid).is_empty() and run.book_state("bandit_archer") == 2, "포로 기억 마시기: 포로가 사라지고 도감에 마심")

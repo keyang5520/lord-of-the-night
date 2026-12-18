@@ -92,6 +92,8 @@ var _lord_label: Label
 var _card_box: HBoxContainer
 var _cards: Array[CardView] = []
 var _item_button: Button
+## 피의 기억 칸 (C-126, 5번 키)
+var _memory_button: Button
 var _prompt_label: Label
 var _menu: HFlowContainer
 var _log: RichTextLabel
@@ -430,6 +432,14 @@ func _fire_card(skill: SkillData, target: BattleUnit) -> void:
 	_refresh()
 
 
+## 피의 기억 칸 (C-126): 대상은 집중 공격 대상 → HP가 가장 적은 적
+func _use_memory() -> void:
+	if _over or _paused:
+		return
+	_logic.use_memory(null)
+	_refresh()
+
+
 func _use_item() -> void:
 	if _over:
 		return
@@ -577,6 +587,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_auto()
 	elif event.is_action("battle_item"):
 		_use_item()
+	elif event.is_action("battle_memory"):
+		_use_memory()
 	elif event.is_action("ui_cancel") and _pending_card != null:
 		_pending_card = null
 		_set_targeting([])
@@ -852,6 +864,13 @@ func _refresh() -> void:
 		card.aiming = _pending_card == card.skill
 		card.queue_redraw()
 	_item_button.text = _item_text()
+	var mem: SkillData = _logic.memory_slot()
+	var mem_block: String = _logic.memory_block_reason()
+	_memory_button.text = "기억 [5]
+%s" % (mem.display_name if mem != null else "없음") + ("" if mem == null or mem_block == "" else "
+(%s)" % mem_block)
+	_memory_button.disabled = _over or mem_block != ""
+	_memory_button.tooltip_text = "피의 기억 (한 전투에 한 번, [자동]은 안 씀): %s" % (mem.description if mem != null and mem.description != "" else "출발 준비 화면에서 마신 적의 기억을 고름. 적의 최대 HP 35%를 흡혈하면 그 적의 기억을 얻음")
 	_item_button.disabled = _over or not _logic.items.any(func(i: ItemData) -> bool: return _logic.item_block_reason(i) == "")
 	var menu_open: bool = _prompt_label.text != "" or _menu.get_children().any(func(n: Node) -> bool: return not n.is_queued_for_deletion()) or _result_head.get_child_count() > 0
 	if _center_panel.visible != menu_open:
@@ -1136,6 +1155,14 @@ func _build_ui() -> void:
 	_item_button.tooltip_text = "아이템 (영주만, 아이템끼리 재사용 5초). 대상은 가장 다친 아군 [Q]"
 	_item_button.pressed.connect(_use_item)
 	item_column.add_child(_item_button)
+	_memory_button = Button.new()  # 피의 기억 칸 (C-126): 한 전투에 한 번, [자동]은 안 씀
+	_memory_button.name = "MemorySlot"
+	_memory_button.focus_mode = Control.FOCUS_NONE
+	_memory_button.custom_minimum_size = Vector2(110, 54)
+	_memory_button.clip_text = true
+	_memory_button.add_theme_font_size_override("font_size", 11)
+	_memory_button.pressed.connect(_use_memory)
+	item_column.add_child(_memory_button)
 	var cards: Array[SkillData] = _logic.get_cards()
 	var tilt: Array[float] = [-5.0, -1.7, 1.7, 5.0]
 	for i in mini(cards.size(), 4):

@@ -24,6 +24,7 @@ ai = 2
 tier = 2
 faction = "empire"
 region = "frontier"
+book = "bandit"
 reward_blood = 40
 reward_gold = 50
 reward_exp = 100

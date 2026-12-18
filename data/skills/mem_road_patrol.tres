@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_t05go"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_t3603"]
+
+[resource]
+script = ExtResource("2_t3603")
+id = "mem_road_patrol"
+display_name = "창 찌르기"
+description = "적 1명 물리 원거리 공격 (배율 1.6). 피의 기억 (순찰병 · 동). 배율 1.6 (C-126 가안)"
+owner = "memory"
+reach = 1
+power = 1.6

@@ -25,6 +25,7 @@ ai = 4
 tier = 2
 faction = "church"
 region = "frontier"
+book = "church"
 reward_blood = 40
 reward_gold = 30
 reward_exp = 100

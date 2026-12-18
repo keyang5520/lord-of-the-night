@@ -24,6 +24,7 @@ ai = 4
 tier = 1
 faction = "hunter"
 region = "territory"
+book = "crusade"
 reward_blood = 15
 reward_gold = 20
 reward_exp = 25

@@ -50,6 +50,9 @@ extends Resource
 ## 세력 id (beast, bandit, church …). 패시브 party_has가 쓴다
 @export var faction: String = ""
 @export var region: String = ""
+## 피의 도감 (C-126): 쪽 (beast · bandit · church · dwarf · crusade, "" = 도감에 없음) · 기억 카드 스킬 id ("" = 카드 아직 · "none" = 피가 없어 기억 없음)
+@export var book: String = ""
+@export var memory_skill: String = ""
 ## HP가 이 % 이하가 되면 phase_skills·phase_passives가 더해진다 (0이면 페이즈 없음)
 @export var phase_hp_pct: int = 0
 @export var phase_skills: Array[SkillData] = []

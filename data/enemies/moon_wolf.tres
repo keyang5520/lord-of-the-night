@@ -26,6 +26,7 @@ ai = 1
 tier = 2
 faction = "werewolf"
 region = "frontier"
+book = "beast"
 reward_blood = 60
 reward_exp = 120
 reward_items = PackedStringArray("늑대 송곳니 2")

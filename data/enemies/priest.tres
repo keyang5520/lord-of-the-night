@@ -24,6 +24,7 @@ weaknesses = Array[int]([4])
 ai = 4
 faction = "church"
 region = "black_forest"
+book = "church"
 reward_blood = 3
 reward_gold = 3
 reward_exp = 12

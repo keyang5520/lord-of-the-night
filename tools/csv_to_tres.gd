@@ -836,6 +836,10 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		unit.is_boss = unit.tier == BattleTypes.Tier.BOSS
 		unit.faction = row.faction
 		unit.region = row.region
+		unit.book = String(row.get("book", ""))
+		unit.memory_skill = String(row.get("memory", ""))
+		if not unit.memory_skill in ["", "none"] and not _skills.has(unit.memory_skill):
+			_error("적 %s: memory — skills.csv에 없는 기억 카드 '%s'" % [row.id, unit.memory_skill])
 		unit.humanoid = row.humanoid == "true"
 		unit.reward_blood = int(row.reward_blood)
 		unit.reward_gold = int(row.reward_gold)

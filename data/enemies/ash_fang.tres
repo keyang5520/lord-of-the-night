@@ -29,6 +29,7 @@ ai = 1
 tier = 2
 faction = "beast"
 region = "black_forest"
+book = "beast"
 phase_hp_pct = 50
 phase_passives = Array[ExtResource("2_pghme")]([ExtResource("5_2eu0o")])
 reward_blood = 50

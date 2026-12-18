@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_s0ahx"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_mp6gg"]
+
+[resource]
+script = ExtResource("2_mp6gg")
+id = "mem_powder_bandit"
+display_name = "화약 투척"
+description = "적 전체 화염 원거리 공격 (배율 0.7). 피의 기억 (화약 도적 · 동). 적 전체 화염 0.7 (C-126 가안)"
+owner = "memory"
+weight = 2
+target = 1
+reach = 1
+element = 2
+power = 0.7

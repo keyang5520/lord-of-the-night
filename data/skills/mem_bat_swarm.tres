@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_buga3"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_hijts"]
+
+[sub_resource type="Resource" id="Resource_h4uhx"]
+script = ExtResource("1_buga3")
+effect = 1
+value = 60
+
+[resource]
+script = ExtResource("2_hijts")
+id = "mem_bat_swarm"
+display_name = "피 빠는 이빨"
+description = "적 1명 물리 원거리 공격 (배율 1.0) → 준 피해의 60%만큼 HP 회복"
+owner = "memory"
+reach = 1
+effects = Array[ExtResource("1_buga3")]([SubResource("Resource_h4uhx")])

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_dyxce"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_uefat"]
+
+[sub_resource type="Resource" id="Resource_ltiy0"]
+script = ExtResource("1_dyxce")
+effect = 25
+value = 30
+
+[resource]
+script = ExtResource("2_uefat")
+id = "mem_bandit_archer"
+display_name = "조준 사격"
+description = "적 1명 물리 원거리 공격 (배율 1.9) → 방어력 30% 무시"
+owner = "memory"
+weight = 2
+reach = 1
+power = 1.9
+effects = Array[ExtResource("1_dyxce")]([SubResource("Resource_ltiy0")])

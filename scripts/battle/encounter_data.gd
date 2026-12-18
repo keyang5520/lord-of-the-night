@@ -38,3 +38,6 @@ extends Resource
 @export var items: Array[ItemData] = []
 @export var item_counts: PackedInt32Array = []
 @export var rules: BattleRules
+## 피의 기억 (C-126): 들고 나가는 기억 카드 스킬 id ("" = 없음) · 보스 기억을 얻어도 되나 (밤마다 한 번)
+@export var memory_skill: String = ""
+@export var memory_boss_ok: bool = true

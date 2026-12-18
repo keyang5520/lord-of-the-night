@@ -76,3 +76,13 @@ healing_mist,치유의 안개,healer,uncommon,active,,,,ally_all,back,ranged,2,n
 poison_flask,독병 던지기,healer,common,active,,,,enemy_one,back,ranged,1,none,0,12,,,0.4,physical,bleed,,100,20,,,,,"힐러 ② 독 연금술사. 적 1명 배율 0.4, 독 20초 (독은 아직 없어 출혈로 대신, C-004)"
 fire_flask,화염 플라스크,healer,uncommon,active,,,,enemy_all,back,ranged,2,none,0,18,enemy_count_from,2,0.6,fire,bleed,,50,,,,,,"힐러 ②. 적 전체 화염 배율 0.6, 출혈 50% (앞줄만은 아직)"
 poison_mist,독안개,healer,rare,active,,,,enemy_all,back,ranged,2,none,0,20,enemy_count_from,2,0.3,physical,bleed,,100,20,,,,,"힐러 ②. 적 전체 배율 0.3, 독 20초 (출혈로 대신)"
+mem_wolf,무리 사냥,memory,,active,,,,ally_all,any,self,1,none,0,0,,,0,none,atk_up,15,,8,,,,,피의 기억 (늑대 · 서). 아군 전체 공격력 +15% 8초 (C-126 가안)
+mem_sigil_wolf,인장의 명령,memory,,active,,,,ally_all,any,self,1,none,0,0,,,0,none,atk_up,25,,8,,,,,피의 기억 (인장 늑대 · 서). 아군 전체 공격력 +25% 8초 (C-126 가안)
+mem_wolf_alpha,물어뜯기,memory,,active,,,,enemy_one,any,ranged,2,none,0,0,,,1.8,physical,bleed,,100,,,,,,피의 기억 (늑대 우두머리 · 서). 배율 1.8 · 출혈 (C-126 가안)
+mem_spider,거미줄,memory,,active,,,,enemy_one,any,ranged,1,none,0,0,,,0.6,physical,weaken,,100,8,delay,1,,,피의 기억 (거미 · 서). 약화 8초 · 다음 행동 +1박자 (C-126 가안)
+mem_bat_swarm,피 빠는 이빨,memory,,active,,,,enemy_one,any,ranged,1,none,0,0,,,1.0,physical,drain,60,,,,,,,피의 기억 (박쥐 떼 · 서). 준 피해 60% 흡혈 (C-126 가안)
+mem_bandit,더러운 칼질,memory,,active,,,,enemy_one,any,ranged,1,none,0,0,,,1.3,physical,bleed,,60,,,,,,피의 기억 (도적 · 동). 배율 1.3 · 출혈 60% (C-126 가안)
+mem_bandit_archer,조준 사격,memory,,active,,,,enemy_one,any,ranged,2,none,0,0,,,1.9,physical,pierce,30,,,,,,,피의 기억 (도적 궁수 · 동). 배율 1.9 · 방어 30% 무시 (C-126 가안)
+mem_road_patrol,창 찌르기,memory,,active,,,,enemy_one,any,ranged,1,none,0,0,,,1.6,physical,,,,,,,,,피의 기억 (순찰병 · 동). 배율 1.6 (C-126 가안)
+mem_bandit_raider,돌진,memory,,active,,,,enemy_one,any,ranged,2,none,0,0,,,1.1,physical,stun,,100,2,,,,,피의 기억 (돌격대 · 동). 배율 1.1 · 기절 2초 (C-126 가안)
+mem_powder_bandit,화약 투척,memory,,active,,,,enemy_all,any,ranged,2,none,0,0,,,0.7,fire,,,,,,,,,피의 기억 (화약 도적 · 동). 적 전체 화염 0.7 (C-126 가안)

@@ -3123,7 +3123,7 @@ func _prison_view() -> void:
 					_refresh()
 				# 포로가 사라지는 선택은 확인 창 (C-071 ⑤): 몸값 · 팔기 · 처형
 				var question: String = {"ransom": "포로 %s 몸값을 받고 돌려보내시겠습니까?", "sell": "포로 %s 상인에게 파시겠습니까?",
-					"execute": "포로 %s 처형하시겠습니까?"}.get(action, "")
+					"execute": "포로 %s 처형하시겠습니까?", "memory": "포로 %s 기억을 마시겠습니까? (포로가 사라짐)"}.get(action, "")
 				if question == "":
 					run_it.call()
 				else:
@@ -3147,6 +3147,8 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 				roundi(_t.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), r.persuade_per_fear * 100, roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
+		"memory":
+			return "포로가 사라지고 그 적 종류의 피의 기억을 얻음 (피의 도감 · 기억 칸, C-126)"
 		"sell":
 			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":

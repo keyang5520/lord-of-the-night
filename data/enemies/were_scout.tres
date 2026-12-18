@@ -19,6 +19,7 @@ weaknesses = Array[int]([3])
 ai = 1
 faction = "werewolf"
 region = "frontier"
+book = "beast"
 reward_blood = 6
 reward_exp = 22
 reward_items = PackedStringArray("가죽 2")

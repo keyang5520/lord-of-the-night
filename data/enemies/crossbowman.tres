@@ -24,6 +24,7 @@ passives = Array[ExtResource("2_pjwlq")]([ExtResource("3_btwe1")])
 ai = 4
 faction = "hunter"
 region = "territory"
+book = "crusade"
 reward_blood = 2
 reward_gold = 3
 reward_exp = 10

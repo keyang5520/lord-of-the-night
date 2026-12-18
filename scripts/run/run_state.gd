@@ -128,6 +128,10 @@ var region: String = ""
 var deploy_site: String = "castle"
 ## 영주 자리 (C-125): "front" 앞줄 · "back" 뒷줄 (영주 레벨 lord_back_level부터, 출발 준비 화면에서 고름)
 var lord_row: String = "front"
+## 피의 도감 (C-126): 적 종류 id → 1 봄 · 2 마심 · 들고 나갈 기억 (마신 적 종류 id, "" = 없음) · 보스 기억을 얻은 날 (밤마다 한 번)
+var blood_book: Dictionary = {}
+var memory_pick: String = ""
+var memory_boss_day: int = -1
 ## 방금 받은 첫 스킬 카드 id (전투 결과 화면이 「첫 스킬 카드」를 띄우고 비움)
 var first_card_new: String = ""
 ## 포탈 건물로 고른 이 밤의 출전 위치 ("" = 성문 · 출전 위치 그대로)
@@ -310,11 +314,128 @@ func progress_text() -> String:
 
 
 ## 전투가 끝난 뒤: 이 밤 안에서 HP를 이어 가고, 쓰러진 동료는 이 밤 동안 빠진다. 이기면 피 전리품
+# ── 피의 도감 · 피의 기억 (C-126) ───────────────────────
+
+## 도감 5쪽: [id, 이름]
+const BOOK_PAGES: Array = [["beast", "짐승 (서)"], ["bandit", "도적 (동)"], ["church", "교회와 망자 (남)"], ["dwarf", "드워프 (북)"], ["crusade", "토벌대"]]
+## 쪽 완성 보너스 글 (토벌대는 정할 것 → 아직 없음)
+const BOOK_BONUS_TEXT: Dictionary = {"beast": "짐승 · 늑대인간에게 영주 피해 +10%", "bandit": "전투 금화 +20%", "church": "영주가 받는 은 피해 −30%", "dwarf": "영주 방어 +2", "crusade": "(아직 정하지 않음)"}
+const BOOK_DWARF_DEF: int = 2
+
+
+## 그 쪽의 적 [UnitData] (도감 순서 = enemies.csv 순서)
+static func book_entries(page: String) -> Array[UnitData]:
+	var list: Array[UnitData] = []
+	var dir := DirAccess.open("res://data/enemies")
+	if dir == null:
+		return list
+	var files: PackedStringArray = dir.get_files()
+	files.sort()
+	for f in files:
+		var name: String = f.trim_suffix(".remap")
+		if not name.ends_with(".tres"):
+			continue
+		var data: UnitData = load("res://data/enemies/" + name)
+		if data != null and data.book == page:
+			list.append(data)
+	return list
+
+
+## 적 종류의 도감 칸 상태: 0 못 봄 · 1 봄 · 2 마심
+func book_state(enemy_id: String) -> int:
+	_sync_prison_memories()
+	return int(blood_book.get(enemy_id, 0))
+
+
+## 쪽을 채웠나: 그 쪽의 보통 · 정예 적 중 피가 있는 것을 모두 마심 (보스는 덤, C-004)
+func book_page_done(page: String) -> bool:
+	var need: int = 0
+	for data in book_entries(page):
+		if data.is_boss or data.memory_skill == "none":
+			continue
+		need += 1
+		if book_state(data.id) < 2:
+			return false
+	return need > 0 and page != "crusade"
+
+
+## 완성한 쪽 id (보너스가 붙음)
+func book_bonuses() -> Array[String]:
+	var list: Array[String] = []
+	if blood_book.is_empty() and territory == null:
+		return list
+	for page: Array in BOOK_PAGES:
+		if book_page_done(String(page[0])):
+			list.append(String(page[0]))
+	return list
+
+
+## 들고 나갈 수 있는 기억 (마셨고 카드가 있는 적 종류): [{id, name, card}]
+func memory_options() -> Array[Dictionary]:
+	_sync_prison_memories()
+	var list: Array[Dictionary] = []
+	for page: Array in BOOK_PAGES:
+		for data in book_entries(String(page[0])):
+			var path: String = "res://data/skills/%s.tres" % data.memory_skill
+			if book_state(data.id) >= 2 and not data.memory_skill in ["", "none"] and ResourceLoader.exists(path):
+				list.append({"id": data.id, "name": data.display_name, "card": (load(path) as SkillData).display_name})
+	return list
+
+
+## 들고 나갈 기억 고르기 ("" = 없음). 마신 것만
+func set_memory_pick(enemy_id: String) -> void:
+	memory_pick = enemy_id if enemy_id == "" or memory_options().any(func(o: Dictionary) -> bool: return o.id == enemy_id) else ""
+
+
+## 이번 전투에 들고 나갈 기억 카드 스킬 id ("" = 없음)
+func memory_card_id() -> String:
+	if memory_pick == "" or book_state(memory_pick) < 2:
+		return ""
+	var path: String = "res://data/enemies/%s.tres" % memory_pick
+	if not ResourceLoader.exists(path):
+		return ""
+	var skill: String = (load(path) as UnitData).memory_skill
+	return skill if not skill in ["", "none"] else ""
+
+
+## 전투 뒤 도감: 만난 적 = 봄, 이 전투에서 얻은 기억 = 마심 (보스면 그 밤은 더 안 얻음)
+func _record_book(logic: BattleLogic) -> void:
+	for unit in logic.units:
+		if unit.team == BattleUnit.Team.ENEMY and unit.data.book != "":
+			blood_book[unit.data.id] = maxi(int(blood_book.get(unit.data.id, 0)), 1)
+	for id: String in logic.memories_gained:
+		var first: bool = int(blood_book.get(id, 0)) < 2
+		blood_book[id] = 2
+		var path: String = "res://data/enemies/%s.tres" % id
+		if ResourceLoader.exists(path) and (load(path) as UnitData).is_boss:
+			memory_boss_day = current_day()
+		if first and memory_pick == "" and memory_card_id_for(id) != "":  # 처음 얻은 카드 기억은 빈 칸에 바로
+			memory_pick = id
+
+
+func memory_card_id_for(enemy_id: String) -> String:
+	var path: String = "res://data/enemies/%s.tres" % enemy_id
+	if not ResourceLoader.exists(path):
+		return ""
+	var skill: String = (load(path) as UnitData).memory_skill
+	return skill if not skill in ["", "none"] else ""
+
+
+## 지하 감옥에서 마신 포로의 기억 (CastleLogic.memory_drunk)을 도감으로
+func _sync_prison_memories() -> void:
+	if territory == null or territory.castle.memory_drunk.is_empty():
+		return
+	for id: String in territory.castle.memory_drunk:
+		blood_book[id] = 2
+	territory.castle.memory_drunk.clear()
+
+
 func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
 	if logic.get_result() == BattleLogic.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
 		grant_first_card()
+	_record_book(logic)
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
@@ -977,6 +1098,8 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 	encounter.bonuses = PackedStringArray(night_bonuses())
 	encounter.edicts = edict_battle_values()
 	encounter.ambush = initiative == FieldLogic.Initiative.AMBUSH
+	encounter.memory_skill = memory_card_id()  # 피의 기억 (C-126)
+	encounter.memory_boss_ok = memory_boss_day != current_day()
 	var items: Array[ItemData] = []
 	var counts: PackedInt32Array = []
 	for item_id: String in inventory:
@@ -1544,6 +1667,15 @@ func _apply_gear(data: UnitData) -> void:
 				data.basic_attack = b2
 			"battle_start_def_5_no_counter":
 				data.defense += 5
+	if data.is_lord:  # 피의 도감 쪽 완성 보너스 (C-126): 영주에게
+		var done: Array[String] = book_bonuses()
+		if not done.is_empty():
+			var opts: PackedStringArray = data.gear_options.duplicate()
+			for page in done:
+				opts.append("book_" + page)
+			data.gear_options = opts
+		if done.has("dwarf"):
+			data.defense += BOOK_DWARF_DEF
 
 
 ## 강화 성공 확률 (C-056: +1~+3 실패 없음)
@@ -3462,7 +3594,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3540,6 +3672,11 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.region = String(d.get("region", ""))
 	run.deploy_site = String(d.get("deploy_site", "castle"))
 	run.lord_row = String(d.get("lord_row", "front"))
+	var bb: Dictionary = d.get("blood_book", {})
+	for key: String in bb:
+		run.blood_book[key] = int(bb[key])
+	run.memory_pick = String(d.get("memory_pick", ""))
+	run.memory_boss_day = int(d.get("memory_boss_day", -1))
 	run.portal_pick = String(d.get("portal_pick", ""))
 	run.dwarf_rage = int(d.get("dwarf_rage", 0))  # 옛 저장: 북 영지 분노만
 	var rr: Dictionary = d.get("realm_rage", {})

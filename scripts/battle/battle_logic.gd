@@ -26,11 +26,24 @@ signal cast_fired(unit: BattleUnit, skill_id: String)
 signal cast_interrupted(unit: BattleUnit, skill_id: String)
 ## last_enemy = 이 쓰러짐으로 마지막 웨이브의 적이 모두 쓰러짐 (화면: 슬로모)
 signal knocked_out(unit: BattleUnit, last_enemy: bool)
+## 피의 기억을 얻음 (C-126): 그 적 종류 id
+signal memory_gained(enemy_id: String)
 
 enum Result { ONGOING, VICTORY, DEFEAT }
 
 ## 지금 영주 카드로 쓰는 중인가 (C-124 hit 신호의 is_card)
 var _card_in_use: bool = false
+
+## 피의 기억 (C-126): 들고 나간 기억 카드 · 싸우다 얻어 그 전투 동안 바꿔 낀 카드 · 이 전투에서 썼나 (한 전투에 한 번)
+var memory_card: SkillData = null
+var memory_swap: SkillData = null
+var memory_used: bool = false
+## 보스 기억을 얻어도 되나 (밤마다 한 번, 런이 정함) · 이 전투에서 얻은 기억 (적 종류 id) · 영주가 적마다 빨아들인 HP
+var memory_boss_ok: bool = true
+var memories_gained: Array[String] = []
+var _lord_drank: Dictionary = {}
+## 기억을 얻는 흡혈량: 그 적 최대 HP의 이 비율 이상 (C-126 · C-004)
+const MEMORY_DRAIN_RATIO: float = 0.35
 
 var rules: BattleRules
 var units: Array[BattleUnit] = []
@@ -142,6 +155,9 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.blood_mult = encounter.blood_mult
 	logic.back_bite_chance = encounter.back_bite_chance
 	logic.back_bite_enemies = encounter.back_bite_enemies
+	if encounter.memory_skill != "" and ResourceLoader.exists("res://data/skills/%s.tres" % encounter.memory_skill):  # 피의 기억 (C-126)
+		logic.memory_card = load("res://data/skills/%s.tres" % encounter.memory_skill)
+	logic.memory_boss_ok = encounter.memory_boss_ok
 	logic._scaled_enemies = scaled
 	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 · 영주 각성 3 (C-050)
 		logic.blood_stage = run.territory.stage
@@ -740,6 +756,8 @@ func get_reward_gold() -> int:
 		total += unit.data.reward_gold
 	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "loot_gold_10")):  # 도적의 장갑 (C-056)
 		total = roundi(total * 1.1)
+	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "book_bandit")):  # 피의 도감 도적 쪽 완성 (C-126)
+		total = roundi(total * 1.2)
 	if gold_mult != 1.0:  # 동 큰길 (C-097)
 		total = roundi(total * gold_mult)
 	return total
@@ -927,6 +945,58 @@ func card_ready_ratio(skill: SkillData) -> float:
 	if lord == null or total <= 0.0:
 		return 1.0
 	return clampf(1.0 - lord.cooldowns.get(skill, 0.0) / total, 0.0, 1.0)
+
+
+# ── 피의 기억 (C-126) ─────────────────────────────────
+
+## 지금 기억 칸의 카드 (싸우다 얻은 것이 먼저). 없으면 null
+func memory_slot() -> SkillData:
+	return memory_swap if memory_swap != null else memory_card
+
+
+## 기억 칸을 못 누르는 이유 ("" = 됨). 한 전투에 한 번
+func memory_block_reason() -> String:
+	var card: SkillData = memory_slot()
+	if card == null:
+		return "기억 없음"
+	if memory_used:
+		return "이번 전투엔 이미 씀"
+	return card_block_reason(card)
+
+
+## 기억 칸을 씀 (5번 키). [자동]은 쓰지 않음. 썼으면 true
+func use_memory(target: BattleUnit = null) -> bool:
+	if memory_block_reason() != "":
+		return false
+	var card: SkillData = memory_slot()
+	if not use_card(card, target):
+		return false
+	memory_used = true
+	message.emit("피의 기억: 「%s」" % card.display_name)
+	changed.emit()
+	return true
+
+
+## 그 적 종류의 기억을 얻음: 피가 없는 적 · 이미 얻음 · 보스 (밤에 한 번) 빼고. 카드가 있으면 그 전투 동안 기억 칸을 바꿔 낌
+func _gain_memory(victim: BattleUnit) -> void:
+	var id: String = victim.data.id
+	if victim.team != BattleUnit.Team.ENEMY or victim.data.memory_skill == "none" or memories_gained.has(id):
+		return
+	if victim.data.is_boss and not memory_boss_ok:
+		return
+	memories_gained.append(id)
+	if victim.data.is_boss:
+		memory_boss_ok = false
+	var text: String = "피의 기억: %s의 피가 기억을 남겼다" % victim.data.display_name
+	var path: String = "res://data/skills/%s.tres" % victim.data.memory_skill
+	if victim.data.memory_skill != "" and ResourceLoader.exists(path):
+		var card: SkillData = load(path)
+		if memory_slot() == null or memory_slot().id != card.id:
+			memory_swap = card
+			text += " — 이 전투 동안 기억 칸: 「%s」 [5]" % card.display_name
+	message.emit(text)
+	memory_gained.emit(id)
+	changed.emit()
 
 
 ## 카드를 누름: 바로 나감 (C-051 3-1). 대상이 필요한데 안 줬으면 집중 공격 대상 → HP가 가장 적은 적. 썼으면 true
@@ -1557,6 +1627,10 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if _opt(victim, "silver_damage_cut_30") and element == BattleTypes.Element.SILVER:  # 깨진 성수병
 		raw *= 0.7
 		notes.append("깨진 성수병")
+	if _opt(victim, "book_church") and element == BattleTypes.Element.SILVER:  # 피의 도감 교회 쪽 완성 (C-126)
+		raw *= 0.7
+	if _opt(attacker, "book_beast") and victim.data.faction in ["beast", "werewolf"]:  # 피의 도감 짐승 쪽 완성 (C-126): 짐승 사냥 +10%
+		raw *= 1.1
 	if _opt(victim, "fire_damage_cut_30") and element == BattleTypes.Element.FIRE:  # 화약 냄새 스카프
 		raw *= 0.7
 	if victim.has_status(BattleTypes.Status.VULNERABLE):
@@ -1600,12 +1674,18 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		drain_pct += 20  # 흡혈 강화 약 (마녀의 집, C-016)
 	if drain_pct > 0 and attacker.data.is_lord and edicts.has("sharp_fangs"):
 		drain_pct += roundi(float(edicts.sharp_fangs))  # 칙령 「날카로운 송곳니」
+	var lord_drink: bool = false
 	if drain_pct > 0:
 		var drained_hp: float = damage * drain_pct / 100.0
 		var before_hp: int = attacker.hp
 		_heal_note(attacker, floori(drained_hp), "흡혈")
 		if attacker.hp > before_hp:
 			drained.emit(attacker, attacker.hp - before_hp)
+		if attacker.data.is_lord and victim.team != attacker.team and floori(drained_hp) > 0:  # 피의 기억 (C-126): 영주가 마신 양 (회복이 막혀도 셈)
+			lord_drink = true
+			_lord_drank[victim] = int(_lord_drank.get(victim, 0)) + floori(drained_hp)
+			if int(_lord_drank[victim]) >= victim.data.max_hp * MEMORY_DRAIN_RATIO:
+				_gain_memory(victim)
 	if skill.has_effect(BattleTypes.Effect.DETONATE) and victim.is_active() and victim.has_status(BattleTypes.Status.BLEED):  # 피의 폭풍 (C-125): 남은 출혈을 한 번에
 		var ticks: int = maxi(ceili(victim.statuses.get(BattleTypes.Status.BLEED, 0.0) / rules.bleed_interval), 1)
 		var burst: int = maxi(roundi(victim.data.max_hp * rules.bleed_hp_ratio), 1) * ticks
@@ -1616,6 +1696,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	_check_phase(victim)
 
 	if not victim.is_active():
+		if lord_drink:  # 흡혈로 막타 (C-126)
+			_gain_memory(victim)
 		_knock_out(victim)
 		if victim.team != attacker.team:
 			_on_kill(attacker, skill)

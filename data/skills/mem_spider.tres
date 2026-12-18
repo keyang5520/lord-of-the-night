@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_yyku2"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_4a2f1"]
+
+[sub_resource type="Resource" id="Resource_f2ge7"]
+script = ExtResource("1_yyku2")
+effect = 7
+seconds = 8.0
+
+[sub_resource type="Resource" id="Resource_vi57c"]
+script = ExtResource("1_yyku2")
+effect = 13
+value = 1
+
+[resource]
+script = ExtResource("2_4a2f1")
+id = "mem_spider"
+display_name = "거미줄"
+description = "적 1명 물리 원거리 공격 (배율 0.6) → 약화 8초 → 대상의 다음 행동 +1박자"
+owner = "memory"
+reach = 1
+power = 0.6
+effects = Array[ExtResource("1_yyku2")]([SubResource("Resource_f2ge7"), SubResource("Resource_vi57c")])

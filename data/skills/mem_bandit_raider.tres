@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_8wpgc"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_hqmgh"]
+
+[sub_resource type="Resource" id="Resource_b5ni7"]
+script = ExtResource("1_8wpgc")
+effect = 4
+seconds = 2.0
+
+[resource]
+script = ExtResource("2_hqmgh")
+id = "mem_bandit_raider"
+display_name = "돌진"
+description = "적 1명 물리 원거리 공격 (배율 1.1) → 기절 2초 (보스는 다음 행동 +2초)"
+owner = "memory"
+weight = 2
+reach = 1
+power = 1.1
+effects = Array[ExtResource("1_8wpgc")]([SubResource("Resource_b5ni7")])

@@ -26,6 +26,7 @@ ai = 4
 tier = 2
 faction = "dwarf"
 region = "frontier"
+book = "dwarf"
 reward_blood = 60
 reward_gold = 80
 reward_exp = 120

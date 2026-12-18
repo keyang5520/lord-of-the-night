@@ -5,7 +5,9 @@ extends RefCounted
 
 const PETITION_PATH: String = "res://data/territory/petitions.tres"
 const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "헌혈", "ransom": "몸값", "persuade": "설득", "keep": "보관",
-	"sell": "팔기", "execute": "처형"}
+	"sell": "팔기", "memory": "기억 마시기", "execute": "처형"}
+## 기억을 마신 포로의 적 종류 (C-126, 런이 피의 도감으로 가져가고 비움)
+var memory_drunk: Array[String] = []
 
 ## 포로: [{id, name, enemy, health, interrogations, acted_day, escape_mult}]
 var prisoners: Array[Dictionary] = []
@@ -183,6 +185,10 @@ func prisoner_block_reason(id: int, action: String) -> String:
 		"sell":
 			if not is_market_day():
 				return "장날만"
+		"memory":  # 피의 기억 (C-126): 피가 없는 적 (해골 · 골렘 · 망령 · 포탑)은 기억이 없음
+			var path: String = "res://data/enemies/%s.tres" % String(p.enemy)
+			if String(p.get("artisan", "")) != "" or not ResourceLoader.exists(path) or (load(path) as UnitData).memory_skill == "none":
+				return "기억을 남길 피가 없음"
 	return ""
 
 
@@ -254,6 +260,10 @@ func prisoner_action(id: int, action: String) -> String:
 			t.gold += price
 			prisoners.erase(p)
 			text = "떠돌이 상인이 %s를 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [p.name, price]
+		"memory":  # 피의 기억 (C-126): 포로가 사라지고 그 종류 기억을 얻음
+			memory_drunk.append(String(p.enemy))
+			prisoners.erase(p)
+			text = "%s의 피를 마지막 한 방울까지 마셨습니다. 그의 기억이 영주님 안에 남습니다. (피의 도감)" % p.name
 		"execute":
 			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0) + (r.artisan_blood if String(p.get("artisan", "")) != "" else 0))
 			_book().add_fear_all(r.execute_fear)
@@ -689,7 +699,7 @@ func to_dict() -> Dictionary:
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"bought_gear": bought_gear.duplicate(true),
 		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
-		"parts": parts.duplicate()}
+		"parts": parts.duplicate(), "memory_drunk": memory_drunk.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -705,6 +715,9 @@ func load_dict(d: Dictionary) -> void:
 	var saved_parts: Dictionary = d.get("parts", {})
 	for id: String in saved_parts:
 		parts[id] = int(saved_parts[id])
+	memory_drunk.clear()
+	for id in d.get("memory_drunk", []):
+		memory_drunk.append(String(id))
 	rival_tension = int(d.get("rival_tension", 0))
 	church_ransomed = int(d.get("church_ransomed", 0))
 	dwarf_returned = int(d.get("dwarf_returned", 0))
