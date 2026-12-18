@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_2tdfl"]
+
+[resource]
+script = ExtResource("1_2tdfl")
+id = "rc_h_odo"
+title = "오도"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요."
+recruit = "named:h_odo"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_calm|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_nimble|h_blood_oath"
+quote = "북은 제가 칠 테니 싸움은 나리들이."

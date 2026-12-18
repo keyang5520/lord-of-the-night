@@ -44,4 +44,4 @@
 | 현상수배 쇠울음 | 서 15칸 가지 첫 칸 (`w_b5_1`) |
 | 마을 의뢰 | 늑대인간 `w_b2_1` · 고블린 `e_t9` · 망령 `s_t9` |
 
-- 구출 (`data/rescues/`) 자리는 `companion-roster.md`.
+- 이름 있는 ★4 · ★5 (`data/rescues/`)의 영지 · 영입 쪽지 전투 자리 (★4 자리)는 `companion-roster.md` 4 · 5장.

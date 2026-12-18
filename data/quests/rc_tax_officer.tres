@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_gmup3"]
+
+[resource]
+script = ExtResource("1_gmup3")
+id = "rc_tax_officer"
+title = "핀치"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "도적 야영지에서 도적단 장부를 주웠습니다. 글씨가 지나치게 반듯하군요."
+recruit = "named:tax_officer"
+stage = 2
+easy = "need:level:tax_office:2;gold:300"
+hard = "fight:guard"
+quote = "마침 세금 걷을 사람이 필요하셨다고요?"

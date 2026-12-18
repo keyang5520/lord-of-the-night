@@ -7,7 +7,6 @@ script = ExtResource("1_udh5t")
 id = "m_sawmill"
 display_name = "톱장이"
 star = 5
-day_from = 15
 fit = "sawmill"
 source = "contract"
 effect_kind = "eff"

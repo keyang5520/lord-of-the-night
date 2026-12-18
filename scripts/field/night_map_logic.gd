@@ -33,7 +33,7 @@ const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야�
 	"elite": "강적 무리", "wanted": "현상수배 정예", "wolfpack": "늑대 무리 이동", "caravan": "상단 행렬", "convoy": "포로 호송대",
 	"spring": "피의 샘", "altar": "달빛 제단", "peddler": "떠돌이 행상", "lost": "길 잃은 사람", "grave": "무덤 도굴꾼", "trap": "함정 숲길",
 	"scout": "드워프 국경 정찰", "depot": "드워프 보급 창고", "abduct": "종족 마을", "workshop": "드워프 공방", "siege": "포위된 거점", "patrol": "순찰대", "dwarf_quest": "드워프 의뢰", "black_cart": "어둠의 상인 「검은 마차」",
-	"rescue": "구출 (기한)", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습",
+	"rescue": "영입 쪽지 전투", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습",
 	"core": "핵심부 결전", "clue": "흔적",
 	"base": "포탈 거점", "base_quest": "거점 의뢰", "twig_small": "잔가지 끝 · 작은 보상", "twig_good": "잔가지 끝 · 좋은 보상", "twig_great": "잔가지 끝 · 아주 좋은 보상"}
 ## 핀 아이콘 5묶음 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 강한 몹
@@ -1159,25 +1159,18 @@ func _place_twig_ends(events: Array[NightEventData]) -> void:
 		pins[at] = _make_pin(TWIG_KINDS[grade - 1], at, events)
 
 
-## ★4 기한 구출 (C-099 4 · 5장): 열린 자리에 ☠ 구출 핀 (지키는 적, 자리 레벨 +1), 조건이 모자라면 「?」 핀 (모자란 것만 보임)
+## 영입 쪽지 전투 (C-123): 손님방 사람의 어려운 길 「싸우기」 — 그 자리에 ☠ 핀 (지키는 적, 자리 레벨 +1). 이기면 그 사람이 다음 아침 성으로
 func _place_rescues(events: Array[NightEventData]) -> void:
 	for at: String in rescue_pins:
 		if not site_open(at):
 			continue
 		var info: Dictionary = rescue_pins[at]
-		if String(info.need) != "" and pins.has(at):  # 「?」는 빈 자리에만 (현상수배 · 보스처럼 먼저 이겨야 하는 핀을 덮지 않음)
-			continue
-		var pin: Dictionary
-		if String(info.need) == "":
-			pin = _make_pin("rescue", at, events)
-			pin.battles = [String(info.guard)]
-			pin.level = int(pin.level) + 1
-			pin.rescue_name = String(info.name)
-			recruit_points[at] = String(info.id)
-		else:
-			pin = _make_pin("rescue_wait", at, events)
-			pin.need = String(info.need)
-		pin.title = "%s · D-%d" % [String(info.name) if String(info.need) == "" else "붙잡힌 사람", int(info.left)]
+		var pin: Dictionary = _make_pin("rescue", at, events)
+		pin.battles = [String(info.guard)]
+		pin.level = int(pin.level) + 1
+		pin.rescue_name = String(info.name)
+		pin.title = "영입: %s" % String(info.name)
+		recruit_points[at] = String(info.id)
 		pins[at] = pin
 
 
@@ -2950,7 +2943,7 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 				var unit_id: String = recruit_points[at]
 				recruit_points.erase(at)
 				recruited.emit(unit_id)
-				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "감독관으로 영지에" if Units.exists(unit_id) else "동료로"])
+				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "내일 아침 성으로 온다" if unit_id.begins_with("note:") else ("감독관으로 영지에" if Units.exists(unit_id) else "동료로")])
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
 				if pin.kind == "core":  # 결전 승리 (C-119): 1막 끝
 					finale_result = "won"

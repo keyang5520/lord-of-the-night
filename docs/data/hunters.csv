@@ -1,13 +1,13 @@
-id,name,job,star,site,day_from,day_to,need,guard,hint_when,hint,miss,quote
-h_brann,브란,warrior,4,w_b1_3,5,10,bed,spider|spider|spider,day:4,서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다.,거미 둥지의 용병 소식이 끊겼습니다.,내려 주면 칼값은 하지.
-h_sera,세라,archer,4,w_b2_3,9,15,bed,were_scout|wolf|wolf,day:8,서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요.,사냥꾼 오두막이 불탔답니다.,화살 열 대면 늑대인간 하나. 셈은 정확해요.
-h_odo,오도,buffer,4,e_b1_3,6,12,bed,bandit_raider|bandit_archer|bandit,day:5,동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요.,물레방아의 악사가 팔려 갔답니다.,북은 제가 칠 테니 싸움은 나리들이.
-h_kas,카스,assassin,4,e_t10,10,16,bed,road_patrol|crossbowman|road_patrol,day:9,동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요.,검문소 교수대에 사람이 걸렸답니다.,빚은 목으로 갚지. 남의 목으로.
-h_grey,그레이,beast,4,w_b2_2,11,18,bed,bat_swarm|bat_swarm|ghoul,day:10,서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다.,박쥐 동굴이 조용해졌답니다.,(코를 킁킁) …피 냄새. 같은 편이군.
-h_elin,엘린,healer,4,s_t6,7,13,bed,ghoul|wraith|ghoul,day:6,남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다.,묘지 야영지의 수녀 소식이 끊겼습니다.,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?
-h_hargan,하르간,warrior,5,n_b7_2,21,28,,dwarf_commander|dwarf_shield|dwarf_shield,day:20,국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요.,,감옥에서 나가게 해 주면 칼을 빌려 드리지.
-h_nia,니아,archer,5,w_b5_3,15,28,,were_scout|were_scout|wolf,day:15,달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다.,,달이 보는 건 저도 봐요.
-h_elo,엘로,buffer,5,n_b5_1,16,28,,ore_beast|ore_beast|bat_swarm,day:16,수정 동굴에서 노래가 들린답니다. 노래를 들은 광부들은 지치지 않는다는군요.,,제 노래가 끝나기 전엔 아무도 안 쓰러져요.
-h_rhea,레아,assassin,5,e_b5_2,16,28,wins:e_b5_2:1,powder_bandit|bandit_raider|crossbowman,day:16,상단 큰길 현상수배범 뒤에 진짜 암살자가 있답니다. 현상범부터 잡으면 나타나겠지요.,,현상금은 반씩 나누죠. 제 목에 붙은 것도.
-h_ironclaw,쇠발톱,beast,5,w_b5_2,15,28,,were_scout|were_scout|ash_fang,day:15,늑대인간 숲 깊은 곳에 쇠 발톱을 단 짐승 사람이 있답니다.,,(쇠 발톱으로 땅을 긁는다)
-h_cecil,세실,healer,5,s_b5_2,15,28,wins:s_b5_2:1,wraith|wraith|ghoul,day:15,지하 묘소 3층에 봉인된 관이 있답니다. 뼈 수도원장을 쓰러뜨리면 열릴지도요.,,…몇 년이나 잤나요? 피 냄새가 나는군요.
+id,name,job,star,site,need,guard,quote
+h_brann,브란,warrior,4,w_b1_3,bed,spider|spider|spider,내려 주면 칼값은 하지.
+h_sera,세라,archer,4,w_b2_3,bed,were_scout|wolf|wolf,화살 열 대면 늑대인간 하나. 셈은 정확해요.
+h_odo,오도,buffer,4,e_b1_3,bed,bandit_raider|bandit_archer|bandit,북은 제가 칠 테니 싸움은 나리들이.
+h_kas,카스,assassin,4,e_t10,bed,road_patrol|crossbowman|road_patrol,빚은 목으로 갚지. 남의 목으로.
+h_grey,그레이,beast,4,w_b2_2,bed,bat_swarm|bat_swarm|ghoul,(코를 킁킁) …피 냄새. 같은 편이군.
+h_elin,엘린,healer,4,s_t6,bed,ghoul|wraith|ghoul,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?
+h_hargan,하르간,warrior,5,n_b7_2,,dwarf_commander|dwarf_shield|dwarf_shield,감옥에서 나가게 해 주면 칼을 빌려 드리지.
+h_nia,니아,archer,5,w_b5_3,,were_scout|were_scout|wolf,달이 보는 건 저도 봐요.
+h_elo,엘로,buffer,5,n_b5_1,,ore_beast|ore_beast|bat_swarm,제 노래가 끝나기 전엔 아무도 안 쓰러져요.
+h_rhea,레아,assassin,5,e_b5_2,wins:e_b5_2:1,powder_bandit|bandit_raider|crossbowman,현상금은 반씩 나누죠. 제 목에 붙은 것도.
+h_ironclaw,쇠발톱,beast,5,w_b5_2,,were_scout|were_scout|ash_fang,(쇠 발톱으로 땅을 긁는다)
+h_cecil,세실,healer,5,s_b5_2,wins:s_b5_2:1,wraith|wraith|ghoul,…몇 년이나 잤나요? 피 냄새가 나는군요.

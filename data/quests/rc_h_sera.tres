@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_jccm0"]
+
+[resource]
+script = ExtResource("1_jccm0")
+id = "rc_h_sera"
+title = "세라"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요."
+recruit = "named:h_sera"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_vital|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_vital|h_gale"
+path = 2
+quote = "화살 열 대면 늑대인간 하나. 셈은 정확해요."

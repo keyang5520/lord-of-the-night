@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_fomvf"]
+
+[resource]
+script = ExtResource("1_fomvf")
+id = "rc_m_training"
+title = "뼈 교관"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요."
+recruit = "named:m_training"
+stage = 3
+easy = "fetch:gold:300"
+easy_traits = "legend_hand|workaholic|mentor"
+hard = "fight:guard"
+hard_traits = "legend_hand|charisma|workaholic"
+quote = "살은 약하다. 뼈부터 단련해라."

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_yxmct"]
+
+[resource]
+script = ExtResource("1_yxmct")
+id = "rc_h_hargan"
+title = "하르간"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요."
+recruit = "named:h_hargan"
+stage = 3
+easy = "fetch:gold:300"
+easy_traits = "h_gale|h_sturdy|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_gale|h_undying|h_nimble"
+quote = "감옥에서 나가게 해 주면 칼을 빌려 드리지."

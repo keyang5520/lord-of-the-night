@@ -7,7 +7,6 @@ script = ExtResource("1_yafsd")
 id = "m_bakery"
 display_name = "새벽 제빵사"
 star = 5
-day_from = 15
 fit = "bakery"
 source = "contract"
 effect_kind = "eff"

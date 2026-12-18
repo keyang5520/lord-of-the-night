@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_u673d"]
+
+[resource]
+script = ExtResource("1_u673d")
+id = "rc_wolf_child"
+title = "루"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "늑대 굴에서 늑대와 함께 달리는 아이 그림자를 봤습니다. 달 밝은 밤이면 무리가 굴에 모인다지요."
+recruit = "named:wolf_child"
+stage = 2
+easy = "need:visits:w_t4:2"
+hard = "fight:guard"
+path = 2
+quote = "(낮게 으르렁거리다 영주님 손을 핥는다)"

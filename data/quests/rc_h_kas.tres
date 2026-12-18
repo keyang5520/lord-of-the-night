@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_3px6t"]
+
+[resource]
+script = ExtResource("1_3px6t")
+id = "rc_h_kas"
+title = "카스"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요."
+recruit = "named:h_kas"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_vital|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_vital|h_gale"
+path = 2
+quote = "빚은 목으로 갚지. 남의 목으로."

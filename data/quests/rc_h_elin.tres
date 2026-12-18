@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_3fq7u"]
+
+[resource]
+script = ExtResource("1_3fq7u")
+id = "rc_h_elin"
+title = "엘린"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다."
+recruit = "named:h_elin"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_quick_heal|h_vital"
+hard = "fight:guard"
+hard_traits = "h_vital|h_blood_oath"
+path = 2
+quote = "살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?"

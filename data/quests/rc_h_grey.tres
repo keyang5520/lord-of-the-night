@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_sfp05"]
+
+[resource]
+script = ExtResource("1_sfp05")
+id = "rc_h_grey"
+title = "그레이"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다."
+recruit = "named:h_grey"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_sturdy|h_vampiric"
+hard = "fight:guard"
+hard_traits = "h_vampiric|h_undying"
+quote = "(코를 킁킁) …피 냄새. 같은 편이군."

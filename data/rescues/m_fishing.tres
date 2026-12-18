@@ -7,7 +7,6 @@ script = ExtResource("1_jah2v")
 id = "m_fishing"
 display_name = "늙은 어부"
 star = 5
-day_from = 15
 fit = "fishing_hut"
 source = "contract"
 effect_kind = "eff"

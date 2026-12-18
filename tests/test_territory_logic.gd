@@ -56,9 +56,9 @@ func _init() -> void:
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
 	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 대련장", _test_hunters)
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
-	_run("★4 기한 구출 (C-099 4 · 5장): 복선 · 기한 · 「?」 핀 · 구출 · 놓침", _test_rescues)
+	_run("영입 쪽지 (C-123): 단계 · 손님방 · 쉬운 길 / 어려운 길 특성 · ★4 자리 전투 · 아침 합류 · ★4 1~2명", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
-	_run("★5 (C-099 6 · 7장): 15일부터 · 그 건물만 · ★5 효과 · 명인 계약서 · 전설 사냥꾼", _test_star5)
+	_run("★5 (C-099 6 · 7장 · C-123): 그 건물만 · ★5 효과 · 명인 계약서 (문지기 뒤) · 전설 사냥꾼", _test_star5)
 	_run("의뢰 게시판 (C-114): 쪽지 · 받기 · 넘기기 · 자동 완료 · 포기 · 지킬 조건 · 기한 없음", _test_quest_board)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
@@ -4525,63 +4525,123 @@ func _test_star_sources() -> void:
 func _test_rescues() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
+	var board: QuestBoard = t.quest_board
 	run.recruited.clear()
 	run.rescue_done.clear()
 	run.sync_companions_to_territory()
-	_check(RunState.rescues().filter(func(r: RescueData) -> bool: return r.star == 4 or r.id in ["hunter", "wolf_child"]).size() == 12 and run.companion_roster().keys() == ["lord"], "★4 구출 12 (감독 6 · 사냥꾼 6) · 처음엔 감독관 없음")
-	_check(run.rescue_usable(RunState.rescue_data("h_brann")) and run.rescue_usable(RunState.rescue_data("h_grey")) and run.rescue_usable(RunState.rescue_data("h_elin")) and run.hunter_job_list().has("beast") and run.hunter_job_list().has("healer"),
-		"C-121: 수인 · 힐러 직업 데이터가 생겨 그레이 · 엘린도 나옴")
-	# 볼크: 1일 복선 → 9일 기한 첫날 → 대장간 2레벨이면 갈림길에 ☠ 구출 핀
-	var notes: Array[String] = []
-	run._rescue_news(2, notes)
-	_check(notes.any(func(l: String) -> bool: return l.contains("대장장이들을 징집")), "복선: 볼크 (1일부터)")
-	notes.clear()
-	run._rescue_news(9, notes)
-	_check(notes.any(func(l: String) -> bool: return l.contains("큰길 4") and l.contains("14일까지") and l.contains("대장간 2레벨 필요")), "기한 첫날 알림 + 모자란 것 (%s)" % [notes])
+	var notes: Array[QuestData] = QuestBoard.all().filter(func(q: QuestData) -> bool: return q.kind == "recruit")
+	var named: Array = notes.filter(func(q: QuestData) -> bool: return q.recruit.begins_with("named:") and int(QuestBoard.recruit_info(q).star) <= 4)
+	_check(notes.size() >= 24 and named.size() == 12 and notes.all(func(q: QuestData) -> bool: return q.easy != "" and q.hard != "" and not QuestBoard.recruit_info(q).is_empty()), "영입 쪽지: 후보 ★2~3 · 이름 있는 ★4 12 · ★5 (%d장)" % notes.size())
+	_check(QuestBoard.data("abel_silver").day_from >= 99 and QuestBoard.data("niel_core").day_from >= 99, "아벨 · 니엘 쪽지는 2막까지 끔")
+	# 단계
+	_check(run.recruit_stage() == 0, "단계 0: 송곳니 전")
+	run.field_flags["slain:w_t5"] = true
+	_check(run.recruit_stage() == 1, "단계 1: 잿빛 송곳니를 잡음")
+	for i in range(1, 4):
+		run.field_flags["clue:north:%d" % i] = true
+	_check(run.recruit_stage() == 2, "단계 2: 어느 영지든 흔적 3")
+	run.field_flags["slain:n_t17"] = true
+	_check(run.recruit_stage() == 3, "단계 3: 문지기를 잡음")
+	for key: String in ["slain:w_t5", "clue:north:1", "clue:north:2", "clue:north:3", "slain:n_t17"]:
+		run.field_flags.erase(key)
+	# 게시판 → ★2 쪽지 · 숙소가 없으면 못 받음
+	_hut(t, "quest_board", Vector2i(0, 0))
+	t.day = 4
+	board.fill_recruit(t.rng)
+	_check(not board.recruit_offer.is_empty() and int(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.id))).star) == 2 and board.offers.all(func(o: Dictionary) -> bool: return QuestBoard.data(String(o.id)).kind != "recruit"), "게시판을 지으면 영입 쪽지 1장 (★2, 일반 쪽지와 따로)")
+	var qd: QuestData = QuestBoard.data("rc_debt_archer")
+	board.recruit_offer = {"uid": 900, "id": "rc_debt_archer", "name": "토마스"}
+	_check(board.recruit_accept_block().contains("사냥꾼 숙소"), "동료 쪽지: 사냥꾼 숙소가 있어야 받음 (%s)" % board.recruit_accept_block())
+	_hut(t, "hunters_quarters", Vector2i(4, 0)).level = 2  # 침대 4
+	_check(board.recruit_accept_block() == "" and board.accept_recruit("hard") and board.recruit_offer.is_empty() and String(board.recruit_active.path) == "hard", "어려운 길로 받기 → 손님방")
+	var food: int = t.food
+	board.start_day([], t.rng)
+	_check(t.food == maxi(food - QuestBoard.GUEST_FOOD, 0) and board.recruit_offer.is_empty(), "손님방은 식량 1 · 머무는 동안 새 영입 쪽지 없음")
+	var lines: Array[String] = board.on_night({"bandit": 2, "bandit_archer": 1}, 3, 0, 0, 0)
+	_check(bool(board.recruit_active.ready) and lines.any(func(l: String) -> bool: return l.contains("토마스")), "어려운 길: 도적 3 처치 → 끝")
+	run.night_index = 5
+	var level: int = run.join_level()
+	var dawn: Array[String] = []
+	run._recruit_dawn(dawn)
+	var h: Dictionary = run.hunter_list.filter(func(x: Dictionary) -> bool: return x.name == "토마스")[0] if run.hunter_list.any(func(x: Dictionary) -> bool: return x.name == "토마스") else {}
+	_check(not h.is_empty() and int(h.star) == 2 and h.job == "archer" and Array(h.traits) == ["h_vital"] and int(run.levels[String(h.id)]) == level and board.recruit_active.is_empty() and board.recruit_gone.has("rc_debt_archer") and dawn[0].contains("토마스"),
+		"아침에 합류: ★2 궁수 · 어려운 길 특성 (급소) · 영주 −2레벨 · 새벽 보고")
+	board.fill_recruit(t.rng)
+	_check(not board.recruit_offer.is_empty() and String(board.recruit_offer.id) != "rc_debt_archer", "끝낸 쪽지는 다시 안 나옴 · 새 쪽지")
+	# 쉬운 길 · 건네기 · 포기
+	board.recruit_offer = {"uid": 901, "id": "rc_maid", "name": "안나"}
+	board.accept_recruit("easy")
+	t.gold = 10
+	_check(board.recruit_turn_in_block().contains("금화"), "건네기: 금화가 모자라면 못 함")
+	t.gold = 100
+	_check(board.recruit_turn_in() != "" and t.gold == 60 and bool(board.recruit_active.ready), "쉬운 길: 금화 40 건네기 → 내일 아침 합류")
+	dawn.clear()
+	run._recruit_dawn(dawn)
+	_check(run.hunter_list.any(func(x: Dictionary) -> bool: return x.name == "안나" and Array(x.traits) == ["h_quick_heal"]), "쉬운 길 특성 (회복 빠름)")
+	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
+	board.accept_recruit("easy")
+	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
+	# 감독관 쪽지: 동료 숙소 · 조건 길
+	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
+	_check(board.recruit_accept_block().contains("동료 숙소"), "감독관 쪽지: 동료 숙소가 있어야 받음")
+	_hut(t, "barracks_rest", Vector2i(8, 0))
+	board.accept_recruit("easy")
+	t.book.add_new(3, "migrant")
+	dawn.clear()
+	run._recruit_dawn(dawn)
+	var mood_ok: bool = t.book.average_mood() >= 55
+	_check(mood_ok == run.sup_list.any(func(s: Dictionary) -> bool: return s.name == "베른"), "조건 길 (영지민 기분 55): 맞으면 아침에 감독관으로 (기분 %d)" % t.book.average_mood())
+	if not mood_ok:
+		board.recruit_mark_ready()
+		run._recruit_dawn(dawn)
+	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "베른")[0]
+	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "감독관 ★2 건축소 · 쉬운 길 특성 (친절함)")
+	# ★4: 단계 2 · ★4 자리 전투 · 아침 합류 · 1명 뒤엔 단계 3까지 안 나옴
+	for i in range(1, 4):
+		run.field_flags["clue:west:%d" % i] = true
+	board.recruit_offer = {}
+	board.recruit_gone.clear()
+	var seen4: bool = false
+	for s in 30:
+		board.recruit_offer = {}
+		board.fill_recruit(t.rng)
+		var star: int = int(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.get("id", "rc_debt_archer")))).star)
+		if not star in [3, 4]:
+			_check(false, "단계 2 쪽지는 ★3 · ★4 (%d)" % star)
+		seen4 = seen4 or star == 4
+	_check(seen4, "단계 2: 가끔 이름 있는 ★4 쪽지")
+	board.recruit_offer = {"uid": 904, "id": "rc_h_sera", "name": "세라"}
+	board.accept_recruit("hard")
 	var pins: Dictionary = run.rescue_pins(9)
-	_check(pins.has("e_t4") and String(pins.e_t4.need).contains("대장간 2레벨") and int(pins.e_t4.left) == 5, "조건이 안 되면 「?」 (모자람: 대장간 2레벨) · D-5")
-	var smithy := _hut(t, "smithy", Vector2i(0, 0))
-	smithy.level = 2
-	pins = run.rescue_pins(9)
-	_check(String(pins.e_t4.need) == "", "대장간 2레벨 → 구출 핀 열림")
+	_check(pins.has("w_tw13_3") and String(pins.w_tw13_3.id) == "note:rc_h_sera" and String(pins.w_tw13_3.guard) == RunState.rescue_data("h_sera").guard, "어려운 길: 서쪽 ★4 자리 (바깥 잔가지 끝)에 지키는 적 핀")
 	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9)
 	night.party_ids = ["lord"]
 	night.rescue_pins = pins
 	night.place_pins()
-	_check(night.pins.has("e_t4") and night.pins.e_t4.kind == "rescue" and night.recruit_points.get("e_t4", "") == "blacksmith" and String(night.pins.e_t4.title).contains("D-5"),
-		"밤 지도: 갈림길에 ☠ 구출 핀 (D-5)")
-	var locked: Dictionary = run.rescue_pins(10)
-	locked.e_t4.need = "금화 300"
-	var night2 := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 10)
-	night2.rescue_pins = locked
-	night2.pins.clear()  # 「?」는 빈 자리에만 놓임
-	night2._place_rescues([])
-
-	_check(night2.pins.e_t4.kind == "rescue_wait" and night2.recruit_points.is_empty(), "조건이 모자라면 「?」 핀 (싸움 없음)")
-	run.recruit("blacksmith")
-	_check(run.companion_roster().has("blacksmith") and run.rescue_done.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"),
-		"구하면 감독관 (영지에, 밤 파티엔 없음)")
-	_check(not run.rescue_pins(10).has("e_t4"), "구한 뒤엔 핀 없음")
-	# 이름 있는 사냥꾼: 침대가 있어야
-	_check(String(run.rescue_pins(5).w_b1_3.need).contains("사냥꾼 숙소"), "브란 (거미 둥지): 사냥꾼 숙소가 없으면 「?」")
-	_hut(t, "hunters_quarters", Vector2i(4, 0))
-	_check(String(run.rescue_pins(5).w_b1_3.need) == "", "숙소를 지으면 열림")
-	run.recruit("h_brann")
-	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_brann" and int(h.star) == 4 and h.job == "warrior" and h.name == "브란"), "구하면 ★4 사냥꾼 브란 (전사)")
-	# 리라: 도적 야영지를 2번 이겨야 / 놓치면 끝
-	_check(String(run.rescue_pins(6).e_b1_2.need).contains("에서 2번"), "리라: 도적 야영지 2번 (지금 0)")
-	run.site_wins["e_t1"] = 2
-	_check(String(run.rescue_pins(6).e_b1_2.need) == "", "2번 이기면 외딴 농가에 구출 핀")
-	notes.clear()
-	run._rescue_news(13, notes)
-	_check(run.rescue_missed.has("hunter") and notes.any(func(l: String) -> bool: return l.contains("노예 상인")) and not run.rescue_pins(13).has("e_b1_2"), "기한이 지나면 놓침 보고 · 핀 사라짐")
-	# 루: 늑대 굴 2번 (C-118: 달 조건 없음)
-	run.site_visits["w_t4"] = 1
-	_check(String(run.rescue_pins(13).w_t4.need).contains("2번"), "루: 늑대 굴에 한 번만 갔으면 아직")
-	run.site_visits["w_t4"] = 2
-	_check(String(run.rescue_pins(13).w_t4.need) == "", "루: 늑대 굴에 2번 가면 구출 핀")
+	_check(night.pins.w_tw13_3.kind == "rescue" and night.recruit_points.get("w_tw13_3", "") == "note:rc_h_sera" and String(night.pins.w_tw13_3.title).contains("세라"), "밤 지도: ☠ 영입 전투 핀")
+	run.on_rescued("note:rc_h_sera")
+	_check(bool(board.recruit_active.ready) and run.rescue_pins(10).is_empty(), "이기면 끝 (핀 없어짐)")
+	dawn.clear()
+	run._recruit_dawn(dawn)
+	_check(run.hunter_list.any(func(x: Dictionary) -> bool: return x.named == "h_sera" and int(x.star) == 4 and x.job == "archer" and Array(x.traits) == ["h_vital", "h_gale"]) and board.named_joined == 1 and run.rescue_done.has("h_sera"), "아침에 ★4 세라 합류 (어려운 길: 급소 · 질풍)")
+	var any4: bool = false
+	for s in 20:
+		board.recruit_offer = {}
+		board.fill_recruit(t.rng)
+		any4 = any4 or int(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.get("id", "rc_debt_archer")))).star) == 4
+	_check(not any4, "★4를 한 명 데려오면 단계 3 전엔 ★4 쪽지 없음")
+	# 이름 있는 감독관 (볼크): 조건 길
+	board.recruit_offer = {"uid": 905, "id": "rc_blacksmith", "name": "볼크"}
+	board.accept_recruit("easy")
+	dawn.clear()
+	run._recruit_dawn(dawn)
+	_check(not run.recruited.has("blacksmith"), "볼크 쉬운 길: 대장간 2레벨 전엔 아직")
+	var smithy := _hut(t, "smithy", Vector2i(12, 0))
+	smithy.level = 2
+	run._recruit_dawn(dawn)
+	_check(run.recruited.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"), "대장간 2레벨 → 아침에 볼크 (감독관)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.rescue_done == run.rescue_done and copy.rescue_missed == run.rescue_missed and copy.rescue_missed.has("hunter") and int(copy.site_wins.e_t1) == 2 and int(copy.site_visits.w_t4) == 2, "구출 기록 저장")
+	_check(copy.territory.quest_board.named_joined == 2 and copy.territory.quest_board.recruit_gone.has("rc_h_sera") and copy.rescue_done.has("h_sera") and copy.territory.quest_board.stage_of.is_valid(), "저장: 영입 기록 · 불러오면 단계 연결 (%s · %s · %s · %s)" % [copy.territory.quest_board.named_joined, copy.territory.quest_board.recruit_gone, copy.rescue_done, copy.territory.quest_board.stage_of.is_valid()])
 
 
 func _test_dark_merchant() -> void:
@@ -4636,7 +4696,7 @@ func _test_star5() -> void:
 	var t: TerritoryLogic = run.territory
 	var masters: Array = RunState.rescues().filter(func(r: RescueData) -> bool: return r.fit != "")
 	_check(masters.size() == 21 and masters.filter(func(r: RescueData) -> bool: return r.source == "contract").size() == 9, "★5 감독 21 (밤 핀 12 · 명인 계약서 9) + 드워프 호감 2")
-	_check(not run.rescue_pins(14).has("w_b4_3") and run.rescue_pins(15).has("w_b4_3"), "15일 전엔 ★5 없음")
+	_check(run.rescue_pins(15).is_empty(), "밤 핀으로 오는 ★5는 없음 (영입 쪽지 · 계약서로만, C-123)")
 	run.recruit("m_lodge")
 	var sid: String = String(run.sup_list[-1].id)
 	var lodge := _hut(t, "hunting_lodge", Vector2i(0, 0))
@@ -4656,17 +4716,17 @@ func _test_star5() -> void:
 	var yard := _hut(t, "training_yard", Vector2i(12, 0))
 	t.assign(tid, yard.uid)
 	_check(is_equal_approx(run._training_mult(), t.rules.spar_ratio[0] * 2.0), "★5 뼈 교관: 대련 경험 ×2 (60% → 120%)")
-	_check(String(run.rescue_pins(16).n_b4_1.need).contains("포탈 열기"), "탈영 기사: 광산 야영지 (북 거점 ②) 포탈을 여는 것이 먼저")
-	run.field_flags["base_open:n_t14"] = true
-	_check(String(run.rescue_pins(16).n_b4_1.need) == "", "거점 포탈을 열면 열림")
 	run.dwarf_favor = 40
 	run.recruit("m_smith")
 	_check(run.dwarf_favor == 10, "드워프 공방장을 끌고 오면 호감 −30")
 	# 명인 계약서
 	t.rules.dark_contract_chance = 1.0
 	t.dark_merchant.fill(15, t.rng)
+	_check(not t.dark_merchant.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "contract"), "문지기를 잡기 전엔 명인 계약서 없음")
+	t.dark_merchant.contract_open = true
+	t.dark_merchant.fill(15, t.rng)
 	var contract: Array = t.dark_merchant.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "contract")
-	_check(contract.size() == 1 and RunState.rescue_data(String(contract[0].id)).source == "contract", "15일부터 어둠의 상인에 명인 계약서")
+	_check(contract.size() == 1 and RunState.rescue_data(String(contract[0].id)).source == "contract", "문지기를 잡은 뒤 (단계 3) 어둠의 상인에 명인 계약서")
 	t.gold = 999
 	t.blood = 99
 	t.dark_merchant.buy(contract[0])
@@ -4677,7 +4737,6 @@ func _test_star5() -> void:
 	_check(not t.dark_merchant.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "contract" and e.id == contract[0].id), "이미 있는 ★5는 계약서에 안 나옴")
 	# 전설 사냥꾼
 	_hut(t, "hunters_quarters", Vector2i(16, 0)).level = 3
-	_check(not run.rescue_pins(20).has("n_b7_2") and run.rescue_pins(21).has("n_b7_2"), "하르간 (전사 ★5)은 21일부터")
 	run.recruit("h_nia")
 	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_nia" and int(h.star) == 5 and h.job == "archer"), "구하면 ★5 궁수 니아")
 	_check(run.rescue_usable(RunState.rescue_data("h_ironclaw")) and run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5 (쇠발톱 · 세실)도 나옴 (C-121)")

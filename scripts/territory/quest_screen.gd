@@ -98,7 +98,9 @@ func refresh() -> void:
 	notes.add_theme_constant_override("separation", 12)
 	for q: Dictionary in _board.offers:
 		notes.add_child(_note(q))
-	if _board.offers.is_empty():
+	if not _board.recruit_offer.is_empty():  # 영입 쪽지 (C-123)
+		notes.add_child(_recruit_note(_board.recruit_offer))
+	if _board.offers.is_empty() and _board.recruit_offer.is_empty():
 		notes.add_child(_text("걸린 쪽지가 없어요. 내일 06:00에 새 의뢰가 붙어요.", 13, Color(1, 1, 1, 0.7)))
 	_body.add_child(notes)
 	# 받은 의뢰
@@ -108,7 +110,9 @@ func refresh() -> void:
 	list.add_theme_constant_override("separation", 4)
 	for q: Dictionary in _board.active:
 		list.add_child(_active_row(q))
-	if _board.active.is_empty():
+	if not _board.recruit_active.is_empty():
+		list.add_child(_recruit_row(_board.recruit_active))
+	if _board.active.is_empty() and _board.recruit_active.is_empty():
 		list.add_child(_text("없음 — 쪽지의 [받기]를 누르세요. 기한은 없어요.", 12, Color(1, 1, 1, 0.6)))
 	_body.add_child(list)
 	_body.add_child(_text("매일 06:00 빈 자리에만 새 쪽지가 붙어요. 받은 의뢰는 끝내거나 포기할 때까지 그대로예요.", 11, Color(1, 1, 1, 0.55)))
@@ -184,6 +188,92 @@ func _note(q: Dictionary) -> PanelContainer:
 		refresh())
 	box.add_child(take)
 	return note
+
+
+## 영입 쪽지 (C-123): 실루엣 · 이름 · 동료 (직업) / 감독관 (맞는 건물) · ★ · 사연 · 쉬운 길 / 어려운 길 → 특성 · [쉬운 길로 받기] · [어려운 길로 받기]
+func _recruit_note(q: Dictionary) -> PanelContainer:
+	var qd: QuestData = QuestBoard.data(String(q.id))
+	var info: Dictionary = QuestBoard.recruit_info(qd)
+	var note := PanelContainer.new()
+	note.name = "RecruitNote"
+	note.custom_minimum_size = Vector2(NOTE_SIZE.x + 40, NOTE_SIZE.y)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.82, 0.86, 0.72)
+	style.border_color = Color(0.85, 0.65, 0.2)
+	style.set_border_width_all(3)
+	style.set_content_margin_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.4)
+	style.shadow_size = 4
+	note.add_theme_stylebox_override("panel", style)
+	var w: float = NOTE_SIZE.x + 20
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	note.add_child(box)
+	var who := HBoxContainer.new()
+	var face := TextureRect.new()
+	face.texture = PortraitArt.supervisor("recruit:" + String(q.name), "", "")
+	face.modulate = Color(0.15, 0.12, 0.1)  # 실루엣
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(36, 36)
+	who.add_child(face)
+	var role: String = "동료 · %s" % String(QuestBoard.JOB_NAMES.get(String(info.job), info.job)) if String(info.kind) == "hunter" else "감독관 · %s" % (TerritoryLogic.building_data(String(info.fit)).display_name if String(info.fit) != "" else "이름 있는 사람")
+	who.add_child(_text("영입 · %s %s
+%s" % [String(q.name), "★".repeat(int(info.star)), role], 12, INK, w - 44))
+	box.add_child(who)
+	box.add_child(_text(qd.title, 15, Color(0.45, 0.1, 0.08), w))
+	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), w))
+	box.add_child(_text("쉬운 길: %s → %s" % [QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 11, INK, w))
+	box.add_child(_text("어려운 길: %s → %s" % [QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 11, Color(0.5, 0.12, 0.08), w))
+	if _board.recruit_wall_text() != "":
+		box.add_child(_text(_board.recruit_wall_text(), 11, Color(0.2, 0.3, 0.5), w))
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(gap)
+	box.add_child(_text("받으면 성 손님방에 머묾 (식량 1/일) · 기한 없음 · 포기하면 떠남", 10, Color(0.45, 0.3, 0.25), w))
+	var why: String = _board.recruit_accept_block()
+	for path: String in ["easy", "hard"]:
+		var take := _button("RecruitAccept_" + path, "쉬운 길로 받기" if path == "easy" else "어려운 길로 받기", func() -> void:
+			if _board.accept_recruit(path):
+				acted.emit("%s이(가) 손님방에 머문다 (%s)" % [String(q.name), "쉬운 길" if path == "easy" else "어려운 길"])
+			refresh())
+		take.disabled = why != ""
+		take.tooltip_text = why
+		box.add_child(take)
+	return note
+
+
+## 손님방 한 줄: 이름 · 고른 길 · 할 일 · 진행 · [건네기] · [포기]
+func _recruit_row(a: Dictionary) -> HBoxContainer:
+	var qd: QuestData = QuestBoard.data(String(a.id))
+	var row := HBoxContainer.new()
+	row.name = "RecruitActive"
+	row.add_theme_constant_override("separation", 8)
+	var task: Dictionary = QuestBoard.parse_task(QuestBoard.recruit_task(qd, String(a.path)))
+	var state: String = "끝 — 내일 아침 합류" if bool(a.ready) else ("%d / %d" % [int(a.progress), int(task.n)] if String(task.type) == "kill" else "진행 중")
+	var label := _text("손님방: %s (%s) — %s · %s" % [String(a.name), "쉬운 길" if String(a.path) == "easy" else "어려운 길", QuestBoard.recruit_task_text(qd, String(a.path)), state], 13, Color(0.8, 0.95, 0.8))
+	label.name = "RecruitProgress"
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size = Vector2(520, 0)
+	row.add_child(label)
+	if String(task.type) == "fetch" and not bool(a.ready):
+		var give := _button("RecruitTurnIn", "건네기", func() -> void:
+			var said: String = _board.recruit_turn_in()
+			if said != "":
+				acted.emit(said)
+			refresh())
+		var why: String = _board.recruit_turn_in_block()
+		give.disabled = why != ""
+		give.tooltip_text = why
+		row.add_child(give)
+	if not bool(a.ready):
+		row.add_child(_button("RecruitGiveUp", "포기", func() -> void:
+			var said: String = _board.give_up_recruit()
+			if said != "":
+				acted.emit(said)
+			refresh()))
+	return row
 
 
 ## 받은 의뢰 한 줄: 제목 · 진행 · [넘기기] / [보상 받기] · [포기]

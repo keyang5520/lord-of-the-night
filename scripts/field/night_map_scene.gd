@@ -95,7 +95,7 @@ func _ready() -> void:
 	_night.village_opened.connect(_open_village)  # 종족 마을 (C-112 ⑤)
 	_night.battle_requested.connect(_on_battle_requested)
 	_night.recruited.connect(func(unit_id: String) -> void:
-		_run.recruit(unit_id)
+		_run.on_rescued(unit_id)  # 영입 쪽지 전투면 아침 합류 (C-123)
 		_night.party_ids = _run.tonight_party_ids()
 		_night.party_level = _run.party_level())
 	_night.changed.connect(_refresh)

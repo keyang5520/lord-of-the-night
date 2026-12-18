@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_2uew1"]
+
+[resource]
+script = ExtResource("1_2uew1")
+id = "rc_herbwife"
+title = "약초꾼 노파"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "손녀가 아파요. 약초 몇 줌이면 되는데 이 다리로는."
+recruit = "sup:2:forager_hut"
+easy = "fetch:herb:5"
+easy_traits = "kind"
+hard = "need:checkups:5"
+hard_traits = "mentor"
+quote = "손녀도 일을 거든다는군요. 가르쳐 볼게요."

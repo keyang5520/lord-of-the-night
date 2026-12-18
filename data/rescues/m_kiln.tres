@@ -7,7 +7,6 @@ script = ExtResource("1_dr2oh")
 id = "m_kiln"
 display_name = "가마장이"
 star = 5
-day_from = 15
 fit = "brick_kiln"
 source = "contract"
 effect_kind = "eff"

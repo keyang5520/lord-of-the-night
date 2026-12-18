@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_i136x"]
+
+[resource]
+script = ExtResource("1_i136x")
+id = "rc_miller"
+title = "쫓겨난 방앗간 일꾼"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "옛 주인에게 쫓겨났소. 방앗간만 있으면 다시 돌릴 수 있는데."
+recruit = "sup:2:mill"
+easy = "build:mill:1"
+easy_traits = "diligent"
+hard = "fight:bandit|bandit_archer|bandit@east"
+hard_traits = "workaholic"
+quote = "이 맷돌은 제가 지킵니다."

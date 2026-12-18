@@ -7,7 +7,6 @@ script = ExtResource("1_s2d8i")
 id = "m_bath"
 display_name = "때밀이 장인"
 star = 5
-day_from = 15
 fit = "bathhouse"
 source = "contract"
 effect_kind = "text"

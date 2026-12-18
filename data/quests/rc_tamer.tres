@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_6o8dg"]
+
+[resource]
+script = ExtResource("1_6o8dg")
+id = "rc_tamer"
+title = "은퇴한 조련사"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "늑대에게 개를 다 잃었소. 원수만 갚아 주면 사냥막은 맡겠소."
+recruit = "sup:3:hunting_lodge"
+stage = 1
+easy = "kill:wolf:3"
+easy_traits = "careful|workaholic"
+hard = "kill:wolf_alpha|sigil_wolf:1"
+hard_traits = "workaholic|mentor"
+quote = "개들 무덤에 말해 줬소. 이제 편히 자라고."

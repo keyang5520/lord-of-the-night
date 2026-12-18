@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_5s634"]
+
+[resource]
+script = ExtResource("1_5s634")
+id = "rc_alchemist"
+title = "오스릭"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "남쪽에서 폭발음이 들렸습니다. 지하 묘소 쪽이랍니다."
+recruit = "named:alchemist"
+stage = 2
+easy = "need:built:hospital;checkups:10"
+hard = "fight:guard"
+quote = "한 방울만… 아니 한 병만."

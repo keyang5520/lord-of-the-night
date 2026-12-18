@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_7vdyr"]
+
+[resource]
+script = ExtResource("1_7vdyr")
+id = "rc_h_brann"
+title = "브란"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다."
+recruit = "named:h_brann"
+stage = 2
+easy = "fetch:gold:150"
+easy_traits = "h_sturdy|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_nimble|h_undying"
+quote = "내려 주면 칼값은 하지."

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_c4x81"]
+
+[resource]
+script = ExtResource("1_c4x81")
+id = "rc_debt_archer"
+title = "빚진 활잡이"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "도적에게 빚이 있어요. 갚아 주시면 활은 영주님 것."
+recruit = "hunter:2:archer"
+easy = "fetch:gold:60"
+easy_traits = "h_calm"
+hard = "kill:bandit|bandit_archer|bandit_raider|powder_bandit:3"
+hard_traits = "h_vital"
+quote = "빚은 갚았으니, 이제 화살을 갚을 차례네요."

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_w6dhc"]
+
+[resource]
+script = ExtResource("1_w6dhc")
+id = "rc_blacksmith"
+title = "볼크"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "세바스: 제국이 국경 대장장이들을 징집한답니다. 대장간이 제대로 서 있으면 그중 하나쯤은 우리 쪽으로 오겠지요."
+recruit = "named:blacksmith"
+stage = 2
+easy = "need:level:smithy:2"
+hard = "fight:guard"
+path = 2
+quote = "잡아먹으실 거면 망치는 놔두고 잡아먹어 주십쇼."

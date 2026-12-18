@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_ca1oy"]
+
+[resource]
+script = ExtResource("1_ca1oy")
+id = "rc_h_nia"
+title = "니아"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다."
+recruit = "named:h_nia"
+stage = 3
+easy = "fetch:gold:300"
+easy_traits = "h_gale|h_vital|h_nimble"
+hard = "fight:guard"
+hard_traits = "h_gale|h_blood_oath|h_vital"
+quote = "달이 보는 건 저도 봐요."

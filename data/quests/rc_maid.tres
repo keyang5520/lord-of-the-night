@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_1s87u"]
+
+[resource]
+script = ExtResource("1_1s87u")
+id = "rc_maid"
+title = "도망친 하녀"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "쫓기고 있어요. 숨겨만 주시면 무엇이든 할게요."
+recruit = "hunter:2:assassin"
+easy = "fetch:gold:40"
+easy_traits = "h_quick_heal"
+hard = "fight:road_patrol|crossbowman|road_patrol@east"
+hard_traits = "h_vampiric"
+path = 2
+quote = "…아무것도 못 봤어요. 앞으로도요."

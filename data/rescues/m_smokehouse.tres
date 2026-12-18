@@ -7,7 +7,6 @@ script = ExtResource("1_l12xj")
 id = "m_smokehouse"
 display_name = "연기 장인"
 star = 5
-day_from = 15
 fit = "smokehouse"
 source = "contract"
 effect_kind = "text"

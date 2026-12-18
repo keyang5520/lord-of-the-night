@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_cu0ie"]
+
+[resource]
+script = ExtResource("1_cu0ie")
+id = "rc_sword"
+title = "떠돌이 검사"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "주인을 찾는 칼이 하나 있소. 칼 쓰는 주인이면 좋겠는데."
+recruit = "hunter:2:warrior"
+easy = "kill:wolf|wolf_alpha|sigil_wolf|bandit|bandit_archer:5"
+easy_traits = "h_sturdy"
+hard = "fight:bandit_raider|bandit_raider@east"
+hard_traits = "h_nimble"
+quote = "그 칼, 다시 보고 싶소. 옆에서."

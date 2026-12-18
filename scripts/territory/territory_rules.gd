@@ -444,8 +444,7 @@ extends Resource
 @export var dark_magic_amount: int = 3
 @export var dark_consumables: Array[Dictionary] = [{"id": "stimulant", "price": 30}, {"id": "poison_flask", "price": 35}, {"id": "revive_incense", "price": 60}, {"id": "bat_whistle", "price": 40}]
 @export var dark_people_suspicion: int = 3
-## 명인 계약서 (C-099 6장): 15일부터 10% · 금화 · 피
-@export var dark_contract_day: int = 15
+## 명인 계약서 (C-099 6장 · C-123): 문지기를 잡은 뒤 10% · 금화 · 피
 @export var dark_contract_chance: float = 0.1
 @export var dark_contract_gold: int = 300
 @export var dark_contract_blood: int = 60

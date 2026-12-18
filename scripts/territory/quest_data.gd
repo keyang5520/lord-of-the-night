@@ -4,7 +4,7 @@ extends Resource
 
 @export var id: String = ""
 @export var title: String = ""
-## fetch 가져오기 · kill 처치 · rescue 구출 · build 영지 일
+## fetch 가져오기 · kill 처치 · rescue 구출 · build 영지 일 · recruit 영입 쪽지 (C-123, 따로 1자리)
 @export var kind: String = "fetch"
 ## resident 영지민 · wanderer 떠돌이 · companion:<id> 감독관 · owner:<건물> 그 건물이 있을 때 영지민
 @export var requester: String = "resident"
@@ -22,3 +22,18 @@ extends Resource
 @export var rare: bool = false
 ## 쪽지 글 (의뢰한 사람 말)
 @export var text: String = ""
+
+## ── 영입 쪽지 (C-123, kind recruit) ──
+## 누구: "hunter:★:직업" · "sup:★:맞는 건물" · "named:<구출 id>" (data/rescues의 이름 있는 ★4 · ★5)
+@export var recruit: String = ""
+## 처음 나오는 단계 0~3 (RunState.recruit_stage)
+@export var stage: int = 0
+## 쉬운 길 / 어려운 길: 할 일 하나 ("fetch:gold:60" · "kill:wolf|sigil_wolf:3" · "build:mill:1" · "need:level:smithy:2;gold:300" · "fight:적|적@영지" · "fight:guard" = ★4 자리의 지키는 적) · 그 길로 끝내면 얻는 특성 ("a|b")
+@export var easy: String = ""
+@export var easy_traits: String = ""
+@export var hard: String = ""
+@export var hard_traits: String = ""
+## C-122 [사연대로 정하기] 방향 (1 · 2)
+@export var path: int = 1
+## 합류할 때 한마디
+@export var quote: String = ""

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_ppv7a"]
+
+[resource]
+script = ExtResource("1_ppv7a")
+id = "rc_hunter"
+title = "리라"
+kind = "recruit"
+requester = "wanderer"
+weight = 3
+day_from = 1
+text = "세바스: 도적에게 잡힌 사냥꾼이 있답니다. 도적 야영지를 몇 번 흔들면 어디 숨겼는지 나오겠지요."
+recruit = "named:hunter"
+stage = 2
+easy = "need:wins:e_t1:2"
+hard = "fight:guard"
+quote = "빚은 갚아요. 화살로."

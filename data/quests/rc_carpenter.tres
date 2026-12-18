@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="QuestData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/quest_data.gd" id="1_arqwf"]
+
+[resource]
+script = ExtResource("1_arqwf")
+id = "rc_carpenter"
+title = "술꾼 목수"
+kind = "recruit"
+requester = "wanderer"
+day_from = 1
+text = "술 한잔 주는 마을이면 지붕은 제가 올립니다."
+recruit = "sup:2:carpenter"
+easy = "need:mood:55"
+easy_traits = "kind"
+hard = "build:tavern:1"
+hard_traits = "ironman"
+quote = "한 잔만 더. 그럼 지붕 하나 더."

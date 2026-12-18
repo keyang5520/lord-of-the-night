@@ -6,6 +6,8 @@ extends ShopLogic
 
 ## 마지막으로 들른 밤 (그 뒤 2밤은 안 옴) · 칸을 채운 밤
 var last_visit_day: int = -99
+## 명인 계약서를 팔 수 있나 (C-123: 영입 쪽지 단계 3 = 문지기를 잡은 뒤, 런이 정함)
+var contract_open: bool = false
 var cart_day: int = -1
 
 
@@ -77,7 +79,7 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 		stock.append(_entry("bundle", res, r.dark_magic_amount, roundi(r.shop_sell_prices.get(res, 60) * 2 * r.dark_magic_amount / float(r.shop_sell_bundle) * r.dark_markup), 1, false))
 	var odd: Dictionary = r.dark_consumables[rng.randi_range(0, r.dark_consumables.size() - 1)]  # 수상한 소모품 1
 	stock.append(_entry("item", String(odd.id), 1, int(odd.price), 1, false))
-	if day >= r.dark_contract_day and rng.randf() < r.dark_contract_chance:  # 명인 계약서 (C-099 6장): 아직 없는 ★5 하나
+	if contract_open and rng.randf() < r.dark_contract_chance:  # 명인 계약서 (C-099 6장 · C-123): 문지기를 잡은 뒤 (런이 contract_open을 정함), 아직 없는 ★5 하나
 		var owned: Array = _terr().companions.values().map(func(i: Dictionary) -> String: return String(i.get("master", "")))
 		var left: Array = RunState.rescues().filter(func(m: RescueData) -> bool: return m.source == "contract" and m.star == 5 and not owned.has(m.id))
 		if not left.is_empty():

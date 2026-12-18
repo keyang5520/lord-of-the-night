@@ -588,7 +588,7 @@ func _make_night_event(row: Dictionary) -> void:
 	_save(ev, "res://data/night_events/%s.tres" % ev.id)
 
 
-## ★4 기한 구출 (C-099): 감독 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) → data/rescues/<id>.tres
+## 이름 있는 ★4 · ★5 (C-099 · C-123): 감독관 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) · 명인 (masters.csv) → data/rescues/<id>.tres. 데려오는 길은 영입 쪽지 (quests.csv named:<id>)
 const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "bed", "day", "flag"]
 const MASTER_EFFECTS: Array[String] = ["eff", "training_x2", "text"]
 const HUNTER_JOBS: Array[String] = ["warrior", "archer", "buffer", "assassin", "beast", "healer"]
@@ -602,19 +602,12 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 	r.job = job
 	r.star = star
 	r.site = row[prefix + "site"]
-	r.day_from = int(row[prefix + ("from" if prefix != "" else "day_from")])
-	r.day_to = int(row[prefix + ("to" if prefix != "" else "day_to")])
 	r.need = row[prefix + "need"]
 	r.guard = row[prefix + "guard"]
-	r.hint_when = row[prefix + "hint_when"]
-	r.hint = row[prefix + "hint"]
-	r.miss = row[prefix + "miss"]
 	r.quote = row[prefix + "quote"]
 	if kind == "hunter" and not job in HUNTER_JOBS:
 		_error("사냥꾼 %s: 모르는 직업 '%s'" % [id, job])
-	if r.day_from > r.day_to:
-		_error("구출 %s: 기한이 거꾸로 (%d~%d)" % [id, r.day_from, r.day_to])
-	for part in (r.need + ";" + r.hint_when).split(";", false):
+	for part in r.need.split(";", false):
 		if not part.get_slice(":", 0) in RESCUE_NEEDS:
 			_error("구출 %s: 모르는 조건 '%s'" % [id, part])
 	for enemy in r.guard.split("|", false):
@@ -634,8 +627,6 @@ func _make_master(row: Dictionary) -> void:
 		m.kind = "sup"
 		m.display_name = row.name
 		m.star = 5
-		m.day_from = int(row.day_from)
-		m.day_to = int(row.day_to)
 		_save(m, "res://data/rescues/%s.tres" % m.id)
 	var r: RescueData = _pending[-1].resource
 	r.fit = row.fit
@@ -1033,7 +1024,8 @@ func _error(text: String) -> void:
 
 
 ## 의뢰 게시판 (C-114): quests.csv → data/quests/<id>.tres
-const QUEST_KINDS: Array[String] = ["fetch", "kill", "rescue", "build"]
+const QUEST_KINDS: Array[String] = ["fetch", "kill", "rescue", "build", "recruit"]
+const RECRUIT_TASKS: Array[String] = ["fetch", "kill", "build", "need", "fight"]
 const QUEST_KEEPS: Array[String] = ["", "no_human", "no_church"]
 func _make_quest(row: Dictionary) -> void:
 	var q := QuestData.new()
@@ -1046,7 +1038,7 @@ func _make_quest(row: Dictionary) -> void:
 	if not (q.requester in ["resident", "wanderer"] or q.requester.begins_with("companion:") or q.requester.begins_with("owner:")):
 		_error("의뢰 %s: 모르는 의뢰한 사람 '%s'" % [row.id, row.requester])
 	q.need = _quest_pairs(row.id, row.need)
-	if q.need.is_empty():
+	if q.need.is_empty() and q.kind != "recruit":
 		_error("의뢰 %s: need가 비었음" % row.id)
 	q.keep = row.keep
 	if not q.keep in QUEST_KEEPS:
@@ -1057,6 +1049,20 @@ func _make_quest(row: Dictionary) -> void:
 	q.day_from = int(row.day_from)
 	q.rare = row.rare == "true"
 	q.text = row.text
+	if q.kind == "recruit":  # 영입 쪽지 (C-123)
+		q.recruit = row.recruit
+		q.stage = int(row.stage)
+		q.easy = row.easy
+		q.easy_traits = row.easy_traits
+		q.hard = row.hard
+		q.hard_traits = row.hard_traits
+		q.path = int(row.path) if String(row.path).is_valid_int() else 1
+		q.quote = row.quote
+		if not q.recruit.get_slice(":", 0) in ["hunter", "sup", "named"]:
+			_error("영입 %s: 모르는 사람 '%s'" % [row.id, q.recruit])
+		for task: String in [q.easy, q.hard]:
+			if not task.get_slice(":", 0) in RECRUIT_TASKS:
+				_error("영입 %s: 모르는 할 일 '%s'" % [row.id, task])
 	_save(q, "res://data/quests/%s.tres" % q.id)
 
 
