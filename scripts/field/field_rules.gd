@@ -58,11 +58,8 @@ extends Resource
 @export var new_moon_cut_minutes: int = 120
 ## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 그믐 03:00 출발 같은 때)
 @export var min_night_minutes: int = 60
-## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 피 냄새 (전투는 minutes_battle)
+## 핀 하나 끝낼 때 드는 시간 (분): 채집 (전투는 minutes_battle)
 @export var gather_minutes: int = 20
-@export var scent_map_minutes: int = 10
-## 피 냄새가 드러내는 거리 (지금 자리에서 길 n칸 안, C-085)
-@export var scent_steps: int = 2
 ## 열린 칸 전부에 핀 (C-110): 묶음 비율 (전투 · 글 이벤트 · 채집 · 보물) 보통 · 보름 (전투 −10%p) · 그믐 (보물 · 채집 +15%p). C-004 임시
 @export var pin_ratio: String = "battle:40|event:25|gather:25|treasure:10"
 @export var pin_ratio_full_moon: String = "battle:30|event:25|gather:25|treasure:10"
@@ -107,11 +104,8 @@ extends Resource
 @export var traveler_chance: float = 0.5
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
-## 영주 지도 능력 횟수 (밤마다): 박쥐 변신 · 어둠 걸음 · 피 냄새. HP 비용은 dark_walk_hp_pct
-## 지도 능력 비용 = 영지 피 (C-053): 박쥐 변신 · 어둠 걸음 · 피 냄새
-@export var bat_blood: int = 5
-@export var dark_blood: int = 5
-@export var scent_blood: int = 3
+## 박쥐 둥지 (설계도, C-116): 밤 지도 이동 시간 −N%
+@export var bat_nest_move_pct: int = 10
 ## 초소에서 출전했으면 돌아와서 성으로 순간 이동하는 데 드는 분 (C-053)
 @export var outpost_home_minutes: int = 30
 ## 포탈 (C-112 ④, 임시): 불안정한 포탈 (1레벨) 빗나감 · 표석 [표시] 비용 마석 · 시간 · 최대 수
@@ -214,9 +208,6 @@ extends Resource
 @export var trinket_chest_chance: float = 0.25
 @export var camp_heal_pct: int = 25
 @export var camp_minutes: int = 60
-@export var bat_uses: int = 2
-@export var dark_uses: int = 2
-@export var scent_uses: int = 1
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
 @export var gather_options: String = "wood:12|herb:4|steel:4"
 ## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반. 그믐이면 × new_moon_treasure_scale (C-004 임시)

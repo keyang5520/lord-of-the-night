@@ -1447,7 +1447,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		notes.append("갈증 +%d%%" % roundi(thirst * 100))
 	if attacker.team == BattleUnit.Team.PLAYER and int(defense.get("torch", 0)) > 0:  # 횃불 기둥 (C-057)
 		attack *= 1.0 + rules.torch_attack * mini(int(defense.torch), rules.torch_max)
-	if attacker.data.is_lord and ambush and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 기습 전투
+	if attacker.data.is_lord and edicts.has("shadow_back") and time < float(edicts.get("shadow_back_seconds", 5.0)):  # 칙령 「등 뒤의 그림자」: 전투 처음 5초 (C-116)
 		attack *= 1.0 + float(edicts.shadow_back) / 100.0
 	if _opt(attacker, "bleed_target_damage_10") and victim.has_status(BattleTypes.Status.BLEED):  # 늑대 이빨 목걸이 (C-056)
 		attack *= 1.1
@@ -1986,7 +1986,7 @@ func blood_of(data: UnitData) -> int:
 	return stage_blood(data, blood_stage, rules)
 
 
-## 단계 표로 본 적 하나의 피 (화면 없는 곳에서도: 밤 지도 피 냄새). stage 0이면 데이터 값
+## 단계 표로 본 적 하나의 피 (화면 없는 곳에서도: 밤 지도 핀의 피 양). stage 0이면 데이터 값
 static func stage_blood(data: UnitData, stage: int, p_rules: BattleRules) -> int:
 	if stage <= 0 or p_rules == null:
 		return data.reward_blood

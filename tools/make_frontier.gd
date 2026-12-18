@@ -102,7 +102,7 @@ const SITES: Array = [
 	["vampire_keep", "옛 뱀파이어 성터", "south", 4, 230, "ruins", "", 11, "", "hidden|r=4.3"],
 ]
 
-## 길: [a, b, 분, 덧붙임] 덧붙임: "" 가지 · "side" 곁길 · "volk" 볼크 곁길 (바위로 막힘) · "bat" 박쥐 지름길
+## 길: [a, b, 분, 덧붙임] 덧붙임: "" 가지 · "side" 곁길 · "volk" 볼크 곁길 (바위로 막힘)
 const ROADS: Array = [
 	["castle", "forest_path", 30, ""], ["castle", "signpost", 30, ""], ["castle", "chapel", 60, ""], ["castle", "rock_pass", 90, ""],
 	# 서 · 미로 (모두 30분, 되돌아오는 고리가 많음)
@@ -136,8 +136,6 @@ const ROADS: Array = [
 	["collapsed_mine", "forgotten_forge", 90, ""], ["trade_road", "goblin_den", 60, ""], ["beast_grave", "vampire_keep", 60, "side"],
 	["wolf_den", "graveyard", 60, "volk"], ["deep_mine", "bat_tower", 60, "volk"],
 	["lone_farm", "mine_gate", 90, "side"], ["moon_altar", "bandit_fort", 90, "side"],
-	# 박쥐 지름길 (박쥐 변신 때만 · 시간 절반)
-	["castle", "wolf_den", 90, "bat"], ["castle", "old_village", 90, "bat"], ["windmill", "dwarf_barracks", 60, "bat"],
 ]
 
 ## 보름 보스 (RunPlan.boss_groups가 덮어씀). 첫 줄이 기본
@@ -201,8 +199,6 @@ func _init() -> void:
 		assert(ids.has(r[0]) and ids.has(r[1]), "길 %s—%s" % [r[0], r[1]])
 		var road: Dictionary = {"a": r[0], "b": r[1], "minutes": r[2]}
 		match String(r[3]):
-			"bat":
-				road.bat = true
 			"volk":
 				road.block = "volk"
 				road.side = true

@@ -1171,21 +1171,6 @@ roads = Array[Dictionary]([{
 "b": "bandit_fort",
 "minutes": 90,
 &"side": true
-}, {
-"a": "castle",
-"b": "wolf_den",
-&"bat": true,
-"minutes": 90
-}, {
-"a": "castle",
-"b": "old_village",
-&"bat": true,
-"minutes": 90
-}, {
-"a": "windmill",
-"b": "dwarf_barracks",
-&"bat": true,
-"minutes": 60
 }])
 bosses = Array[Dictionary]([{
 "group": "wolf|ash_fang|wolf",

@@ -1,6 +1,6 @@
 id,name,when,rarity,tags,special,value,value2,effect,note
 sharp_fangs,날카로운 송곳니,night,common,blood,,10,,영주 흡혈 +10%,
-blood_hound,피 냄새 맡는 개,night,common,blood,,10,,피 냄새 비용 0. 드러난 핀 전투 피 +10%,
+blood_hound,피 냄새 맡는 개,night,common,blood,,10,,핀에 마우스를 대면 얻을 피 양이 보임. 드러난 핀 전투 피 +10%,
 tithe_box,헌금함,day,common,blood,,20,,헌혈 피 +20%,
 hungry_night,굶주린 밤,night,common,blood,,20,,그날 밤 첫 전투 영주 공격력 +20%,
 blood_cycle,피의 순환,night,uncommon,blood,,50,,영주 카드로 쓴 HP의 50%를 다음 기본 공격 피해에 더함,
@@ -23,8 +23,8 @@ night_atlas,밤의 지도책,night,common,shadow,growth,1,20,새 자리를 밝�
 sebas_wit,세바스의 입담,day,common,shadow,,2,,의심 사건 핑계 선택지 효과 2배,
 outside_dawn,관 밖의 새벽,night,common,shadow,cost,120,3,밤 +2시간. 대가: 매일 의심 +3,
 late_return,새벽 지각생,night,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
-shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,기습 전투 영주 공격력 +25%. 어둠 걸음 비용 피 3,어둠 걸음 피 비용은 C-053부터
-bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 변신 +1번,
+shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,5,전투 처음 5초 영주 공격력 +25%,
+bat_swarm,박쥐 떼,night,uncommon,shadow,,15,,밤 지도 이동 시간 −15%,
 quiet_hand,조용한 손,night,uncommon,shadow,,40,,드워프의 분노 오름 −40%,C-053 분노 전엔 효과 없음
 night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
 accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,

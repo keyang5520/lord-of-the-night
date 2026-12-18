@@ -9,5 +9,5 @@ display_name = "박쥐 떼"
 when = 1
 grade = 2
 tags = PackedStringArray("shadow")
-value = 1.0
-effect_text = "박쥐 변신 +1번"
+value = 15.0
+effect_text = "밤 지도 이동 시간 −15%"

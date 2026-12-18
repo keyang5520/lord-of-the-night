@@ -64,8 +64,29 @@ func _run() -> void:
 			if not Rect2(Vector2.ZERO, Vector2(1152, 648)).grow(1).encloses(rect):
 				inside = false
 				print("    화면 밖: ", child.get_class(), " ", child.name, " ", rect)
-	_check(inside, "시계 · 성까지 · 얻은 것 · 핀 창 · 능력 버튼 · 기록이 모두 화면 안")
+	_check(inside, "시계 알약 · 작은 줄 · 귀환 · 기록 ≡이 모두 화면 안")
 	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
+	# C-116 사냥 맵 정리: 늘 떠 있는 건 시계 알약 · [귀환] · 기록 ≡뿐
+	var pill: Control = scene.find_child("ClockPill", true, false)
+	var pill_mid: float = pill.global_position.x + pill.size.x / 2.0 if pill != null else -1.0
+	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
+	_check(scene.find_child("Abilities", true, false) == null and _button(scene, "Dark") == null and _button(scene, "Bat") == null and _button(scene, "Scent") == null, "영주 능력 동그라미 3개 없음")
+	var log_button: Button = _button(scene, "LogButton")
+	var log_panel: Control = scene.find_child("LogPanel", true, false)
+	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
+	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and not _button(scene, "QuestButton").visible, "핀 창 · 「📜 n」은 필요할 때만 (성 · 받은 의뢰 없음)")
+	_check((scene.find_child("NightInfo", true, false) as Label).text.begins_with("1일 밤") and (scene.find_child("NightInfo", true, false) as Label).tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
+	log_button.button_pressed = true
+	await _frames(2)
+	_check(log_panel.visible, "≡ → 기록 창 펼침")
+	log_button.button_pressed = false
+	var move := InputEventMouseMotion.new()
+	move.position = scene._site_pos("forest_path")
+	move.global_position = move.position
+	root.push_input(move)
+	await _frames(2)
+	_check(scene._hover == "forest_path" and night.hover_lines("forest_path").size() == 2 and night.hover_lines("forest_path")[1].contains("도착"), "핀에 마우스 → 작은 상자 「이름 · 종류」 · 「n분 → 도착 시각」 (%s)" % [night.hover_lines("forest_path")])
+	_check(scene._picked_path(night.movable_neighbors()) == ["castle", "forest_path"], "마우스를 댄 길만 금색")
 
 	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 1.5초 날아감 → 도착하면 바로 전투 화면
 	_check(night.site_visible("forest_path") and not night.site_visible("herb_grove") and scene.get_node_or_null("MapView") != null, "성 옆 숲길만 보임 (약초 숲은 안개)")
@@ -91,7 +112,7 @@ func _run() -> void:
 	_check(night.pin_at("forest_path").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
 	_check(night.site_visible("herb_grove") and night.movable_neighbors().has("herb_grove") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
 	var home: Button = _button(scene, "Home")
-	_check(home != null and home.text.contains("30분"), "귀환 버튼에 성까지 시간 (%s)" % (home.text if home else "?"))
+	_check(home != null and home.text == "귀환 30분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()

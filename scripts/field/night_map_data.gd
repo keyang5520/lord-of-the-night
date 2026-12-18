@@ -44,7 +44,7 @@ static func ring_pos(place: float, angle: float) -> Vector2:
 ##   (C-097 방향 규칙) road: 동 큰길 · depth: 남 지하 층 · dwarf: 북 드워프 칸 · ore: 갱도}]
 ## pins: 놓일 수 있는 핀 종류. 첫 종류가 그 자리에 자주 나오는 종류 (C-049 답: 같은 자리엔 같은 종류가 자주)
 @export var sites: Array[Dictionary] = []
-## 길: [{a, b, minutes, block: ""/"volk", bat: false, side: false}]. bat = 박쥐 변신으로만 가는 지름길 · side = 이웃 가지를 잇는 곁길
+## 길: [{a, b, minutes, block: ""/"volk", side: false}]. side = 이웃 가지를 잇는 곁길
 @export var roads: Array[Dictionary] = []
 ## 보스 (보름): [{site, group: "wolf|ash_fang|wolf", level}]
 @export var bosses: Array[Dictionary] = []

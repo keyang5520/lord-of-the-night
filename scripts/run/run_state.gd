@@ -910,7 +910,7 @@ func _group_name(enemy_ids: Array) -> String:
 	return ", ".join(parts)
 
 
-## 영주 능력 비용 (어둠 걸음 최대 HP 3%): 스킬처럼 HP 1 아래로는 안 내려감 (bloodlines.md)
+## 밤 지도에서 영주 HP를 쓰는 일 (글 이벤트 등): 스킬처럼 HP 1 아래로는 안 내려감 (bloodlines.md)
 func spend_lord_hp_pct(pct: int) -> void:
 	for unit in tonight_party():
 		if unit.is_lord:
@@ -2266,9 +2266,8 @@ func make_night_map() -> NightMapLogic:
 	if territory != null:
 		night.artisans_owned = territory.artisan_kinds()
 		night.wagon = territory.count_built("stable") > 0  # 마구간 → 마차 두 칸 이동 (C-112 ③)
-		if territory.count_built("bat_nest") > 0:  # 박쥐 둥지 (설계도, C-054): 박쥐 변신 +1 · 피 냄새 피 0
-			night.bat_left += 1
-			night.scent_blood_free = true
+		if territory.count_built("bat_nest") > 0:  # 박쥐 둥지 (설계도, C-054 · C-116): 밤 지도 이동 시간 −10%
+			night.move_mult -= night.rules.bat_nest_move_pct / 100.0
 	if not siege.is_empty() and int(siege.day) == day:
 		night.siege_site = String(siege.site)
 	night.witch = witch
@@ -2294,11 +2293,11 @@ func make_night_map() -> NightMapLogic:
 ## 칙령이 밤 지도에 거는 것 (C-055): 박쥐 떼 · 밤의 지도책 · 피 냄새 맡는 개 · 새벽 지각생 · 그림자 군주 · 관 밖의 새벽 · 그림자 4장 · 야간 행군령
 func _apply_night_edicts(night: NightMapLogic) -> void:
 	_reset_night_edicts()
-	night.bat_left += roundi(edict_value("bat_swarm"))
+	night.move_mult -= edict_value("bat_swarm") / 100.0  # 박쥐 떼: 이동 시간 −15% (C-116)
 	night.move_mult -= edict_value("night_atlas") / 100.0
-	if has_edict("blood_hound"):
-		night.scent_free = true
-		night.scent_blood_pct = edict_value("blood_hound")
+	if has_edict("blood_hound"):  # 피 냄새 맡는 개: 핀에 마우스를 대면 피 양 · 핀 전투 피 +N% (C-116)
+		night.blood_sense = true
+		night.blood_sense_pct = edict_value("blood_hound")
 	night.sun_grace = roundi(edict_value("late_return"))
 	night.no_fog = has_edict("shadow_lord")
 	var extra: int = roundi(edict_value("shadow_lord") + edict_value("outside_dawn")) + decree_night_minutes
@@ -2559,6 +2558,8 @@ func edict_battle_values() -> Dictionary:
 	for card_id: String in ["sharp_fangs", "dread_aura", "cold_gaze", "blood_cycle", "blood_pact", "night_march", "shadow_back"]:
 		if has_edict(card_id):
 			values[card_id] = edict_value(card_id)
+	if has_edict("shadow_back"):  # 등 뒤의 그림자: 전투 처음 N초 (C-116)
+		values["shadow_back_seconds"] = edict_set.value2("shadow_back")
 	if has_edict("undying_coffin") and not coffin_spent:
 		values["undying_coffin"] = edict_value("undying_coffin")
 	if has_edict("benevolent_lord") and territory != null and territory.book.average_mood() >= edict_set.value2("benevolent_lord"):

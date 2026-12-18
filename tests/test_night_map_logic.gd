@@ -10,7 +10,7 @@ var _failures: int = 0
 func _init() -> void:
 	_run("밤의 땅 (C-085): 방사형 · 가지 4 · 고리 4 · 초소 4", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00 · 보름 · 그믐", _test_clock)
-	_run("한 칸 이동 · 볼크 곁길 · 박쥐 지름길", _test_route)
+	_run("한 칸 이동 · 볼크 곁길", _test_route)
 	_run("튜토리얼 밤 1 (1일, 서): 도착하면 바로 전투 → [귀환]", _test_tutorial_day3)
 	_run("튜토리얼 밤 2 (2일, 동): 도적 야영지 리라 구출 · 더 털기 · 성 지나기 · 채집", _test_tutorial_day4)
 	_run("튜토리얼 밤 3 (3일, 남): 예배당 연속 전투 · 핀치 · 나그네 · 보물 바로", _test_tutorial_day5)
@@ -111,7 +111,7 @@ func _test_map() -> void:
 	_check(outposts.size() == 4 and map.site("bat_tower").role == "outpost" and map.site("bandit_fort").role == "outpost", "초소 4 (버려진 망루 · 도적 초소 · 초병 막사 · 국경 초소)")
 	for road in map.roads:
 		_check(not map.site(road.a).is_empty() and not map.site(road.b).is_empty(), "길 %s—%s: 양 끝 자리가 있음" % [road.a, road.b])
-	_check(map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("bat", false))).size() == 3 and map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("side", false)) and not NightMapLogic.HIDDEN.has(String(r.b))).size() == 4, "박쥐 지름길 3 · 곁길 4 (볼크 2, 숨은 자리 길은 따로)")
+	_check(map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("bat", false))).size() == 0 and map.roads.filter(func(r: Dictionary) -> bool: return bool(r.get("side", false)) and not NightMapLogic.HIDDEN.has(String(r.b))).size() == 4, "박쥐 지름길 없음 (C-116) · 곁길 4 (볼크 2, 숨은 자리 길은 따로)")
 	_check(map.pin_kinds("bandit_camp")[0] == "bandit" and map.pin_kinds("herb_grove")[0] == "gather", "자리마다 놓일 핀 (첫 번째 = 자주 나오는 종류)")
 	_check(int(map.site("wild_edge").enemy_level) == 9 and int(map.site("forest_path").enemy_level) == 2 and int(map.site("herb_grove").enemy_level) == 3 and int(map.site("bandit_camp").enemy_level) == 2 and int(map.site("chapel").enemy_level) == 4 and not map.site("border_keep").has("unlock_day"), "적 레벨은 자리마다 · 열리는 날 없음 (C-112) (C-098: 서 1고리 Lv2 · 약초 숲 3 · 도적 야영지 2 · 예배당 4)")
 	_check(map.tutorial.has(1) and map.tutorial.has(2) and map.tutorial.has(3), "튜토리얼 밤 1 · 2 · 3 고정 핀 (C-064)")
@@ -133,16 +133,13 @@ func _test_clock() -> void:
 	_check(night.minutes == 30 and night.clock_text() == "18:30", "성 → 숲길 30분")
 
 
-## C-085: 한 칸씩 (길 이웃만) · 볼크 곁길 · 박쥐 지름길
+## C-085: 한 칸씩 (길 이웃만) · 볼크 곁길
 func _test_route() -> void:
 	var night: NightMapLogic = _night(6)
 	night.flags["seen:forest_path"] = true
 	_check(night.site_visible("herb_grove") and not night.can_move("herb_grove") and night.move_block_reason("herb_grove").begins_with("한 칸씩"), "이웃이 아닌 자리는 보여도 못 감 (%s)" % night.move_block_reason("herb_grove"))
 	_check(night.movable_neighbors().size() == 4 and night.can_move("rock_pass"), "성 이웃 4곳 (6일: 숲길 · 이정표 · 예배당 · 바위 고개)")
-	_check(not night.can_move("wolf_den") and night.move_block_reason("wolf_den").begins_with("박쥐"), "성 ↔ 늑대 굴은 박쥐 변신으로만")
-	night.bat_next = true
-	_check(night.can_move("wolf_den") and night.step_minutes("wolf_den") == 45, "박쥐: 성 → 늑대 굴 1시간 30분 → 45분")
-	night.bat_next = false
+	_check(not night.can_move("wolf_den") and night._roads_between("castle", "wolf_den").is_empty(), "성 ↔ 늑대 굴 지름길 없음 (C-116)")
 	_check(night.route("castle", "wolf_den").minutes == 60, "가장 빠른 길 (귀환 · 범위용): 성 → 숲길 → 늑대 굴 1시간 (서는 30분씩)")
 	var day10: NightMapLogic = _night(10)
 	var volk: NightMapLogic = _night(10, ["lord", "blacksmith"])
@@ -505,32 +502,29 @@ func _test_events() -> void:
 
 
 func _test_abilities() -> void:
+	# C-116: 영주 지도 능력 (박쥐 변신 · 어둠 걸음 · 피 냄새) 없음. 마우스 상자 · 칙령 「피 냄새 맡는 개」 · 옛 저장
 	var night: NightMapLogic = _night(10)
 	night.place_pins()
-	night.use_dark()
-	_check(night.dark_ready and night.dark_left == 1 and night.lord_hp_cost_pct == 0 and night.blood_spent == 5, "어둠 걸음: 다음 전투 기습 준비 · 영지 피 5 (HP 아님, C-053)")
+	_check(not night.has_method("use_bat") and not night.has_method("use_dark") and not night.has_method("use_scent"), "영주 지도 능력 3개 없음 (C-116)")
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.pins["forest_path"] = {"kind": "beast", "site": "forest_path", "battles": ["wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}
+	var box: PackedStringArray = night.hover_lines("forest_path")
+	_check(box.size() == 2 and box[0].begins_with(String(night.map.site("forest_path").name) + " · ") and box[1] == "30분 → %s 도착" % night.clock_text(30), "마우스 상자: 「이름 · 종류」 · 「n분 → 도착 시각」 (%s)" % [box])
+	night.blood_sense = true
+	_check(night.hover_lines("forest_path").size() == 3 and night.hover_lines("forest_path")[2].begins_with("얻을 피 약 "), "칙령 「피 냄새 맡는 개」: 마우스 상자에 얻을 피 양")
+	night.blood_sense = false
+	_check(night.hover_lines("castle")[1] == "지금 자리", "지금 자리는 「지금 자리」")
 	night.move_to("forest_path")
-	_check(requests[0].initiative == FieldLogic.Initiative.AMBUSH and not night.dark_ready, "다음 전투: 기습 (한 번 쓰면 꺼짐)")
+	_check(requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST and night.blood_spent == 0, "핀 전투는 아군 기습 없이 시작 · 영지 피 안 씀")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(not night.site_visible("blood_spring") and not night.site_visible("bat_tower"), "피 냄새 전: 두 칸 너머 (피의 샘 · 망루)는 안 보임")
-	var before: int = night.minutes
-	night.use_scent()
-	_check(night.site_visible("blood_spring") and night.site_visible("bat_tower") and night.flags.has("shown:blood_spring") and not night.site_visible("wild_edge"), "피 냄새: 지금 자리에서 두 칸 안의 열린 자리를 드러냄 (세 칸은 아님)")
-	var near: Array = night.sites_within("forest_path", 2).filter(func(at: String) -> bool: return night.pins.has(at) and not night.pins[at].done)
-	_check(near.all(func(at: String) -> bool: return bool(night.pins[at].get("scented", false))), "두 칸 안의 핀마다 피 양 (%d곳)" % near.size())
-	_check(night.minutes == before + 10 and night.scent_left == 0 and night.blood_spent == 8, "+10분 · 밤에 1번 · 영지 피 3")
-	_check(night.use_scent().contains("더 못"), "피 냄새 두 번째: 못 씀")
-	night.use_bat()
-	_check(night.bat_next and night.blood_spent == 13, "박쥐 변신: 켤 때 영지 피 5")
-	night.use_bat()
-	_check(not night.bat_next and night.bat_left == 2 and night.blood_spent == 8, "박쥐 변신을 다시 누르면 취소 (횟수 · 피 그대로)")
-	var poor: NightMapLogic = _night(6)
-	poor.blood_pool = 4
-	_check(poor.use_bat().contains("모자란") and not poor.bat_next, "영지 피가 모자라면 못 씀")
-	var bloody: Dictionary = {"kind": "beast", "site": "forest_path", "battles": ["wolf|wolf"], "level": 1, "index": 0, "scented": true}
+	_check(night.hover_lines("forest_path")[0].ends_with("끝낸 곳"), "끝낸 핀: 「끝낸 곳」")
+	_check(not night.site_visible("blood_spring") and not night.site_visible("bat_tower"), "두 칸 너머 (피의 샘 · 망루)는 안 보임 (드러내는 능력 없음)")
+	var old: Dictionary = night.to_dict()
+	old.merge({"bat_left": 2, "dark_left": 1, "scent_left": 0, "bat_next": true, "dark_ready": true, "scent_used": true, "scent_blood_free": true, "scent_free": true})
+	var loaded: NightMapLogic = NightMapLogic.from_dict(old, night.rules)
+	_check(loaded.site == night.site and loaded.minutes == night.minutes, "옛 중단 저장 (능력 값이 든)도 그대로 불러옴")
+	var bloody: Dictionary = {"kind": "beast", "site": "forest_path", "battles": ["wolf|wolf"], "level": 1, "index": 0}
 	_check(night.pin_blood(bloody) > 0 and night.pin_tooltip("forest_path") != "", "피 양 = 남은 전투 적의 피 합 (%d)" % night.pin_blood(bloody))
 
 

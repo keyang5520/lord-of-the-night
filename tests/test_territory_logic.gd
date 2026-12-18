@@ -1093,9 +1093,9 @@ func _test_edict_effects() -> void:
 	var base_night: NightMapLogic = run.make_night_map()
 	run.edicts.assign(["bat_swarm", "shadow_lord", "late_return", "blood_hound"])
 	var night: NightMapLogic = run.make_night_map()
-	_check(night.bat_left == base_night.bat_left + 1, "박쥐 떼: 박쥐 변신 +1")
+	_check(is_equal_approx(night.move_mult, base_night.move_mult - 0.15) and night.route("castle", "forest_path").minutes == ceili(base_night.route("castle", "forest_path").minutes * 0.85), "박쥐 떼: 밤 지도 이동 시간 −15% (C-116)")
 	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == night.site_open(String(s.id))), "그림자 군주: 밤 +1시간 · 안개 없음")
-	_check(night.sun_grace == 30 and night.scent_free, "새벽 지각생 30분 · 피 냄새 비용 0")
+	_check(night.sun_grace == 30 and night.blood_sense and is_equal_approx(night.blood_sense_pct, 10.0), "새벽 지각생 30분 · 피 냄새 맡는 개: 핀 피 양 보임 · 전투 피 +10%")
 	run.edicts.assign(["outside_dawn", "bat_swarm", "sebas_wit", "night_atlas"])
 	night = run.make_night_map()
 	_check(night.night_length == base_night.night_length + 120 + 60, "관 밖의 새벽 +2시간 · 그림자 4장 +1시간")
@@ -1104,7 +1104,7 @@ func _test_edict_effects() -> void:
 	# 밤의 지도책: 새로 밝힌 자리마다 이동 −1% (다음 밤부터)
 	night.revealed = 5
 	run.end_night_map(night)
-	_check(is_equal_approx(run.edict_value("night_atlas"), 5.0) and is_equal_approx(run.make_night_map().move_mult, 0.95), "밤의 지도책: 5곳 → 이동 −5%")
+	_check(is_equal_approx(run.edict_value("night_atlas"), 5.0) and is_equal_approx(run.make_night_map().move_mult, 0.95 - 0.15), "밤의 지도책: 5곳 → 이동 −5% (박쥐 떼 −15%와 더해짐)")
 	# 그림자 2장 · 세바스의 입담: 의심 사건 +10 → 절반 5 → −20% = 4
 	run.edicts.assign(["sebas_wit", "night_atlas"])
 	t.suspicion = 0
