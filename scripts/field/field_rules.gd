@@ -165,6 +165,14 @@ extends Resource
 @export var baron_residents: int = 2
 @export var baron_near: int = 3
 
+@export_group("영향력 · 분노 바닥 (C-135, 임시)")
+## 영향력 = 열린 포탈 거점 + 쓰러뜨린 강한 몹 × slain + 영지민 people명마다 1. 서 · 남 · 북 분노 바닥 = 영향력 × floor
+@export var influence_slain: int = 2
+@export var influence_people: int = 25
+@export var influence_floor: int = 3
+## 바닥이 처음 이 값을 넘은 새벽에 세바스 경고 (영지마다 한 줄)
+@export var influence_warn: int = 30
+
 @export_group("목격자 (C-127, 임시)")
 ## 전투마다 목격자 수 0 · 1 · 2명 가중치 (영지마다). 동 · 남 (마을 근처)에 많고 서 · 북엔 거의 없음. 사람 적에게만 붙음
 @export var witness_weights: String = "west:90,10,0|east:20,50,30|south:20,50,30|north:85,15,0"

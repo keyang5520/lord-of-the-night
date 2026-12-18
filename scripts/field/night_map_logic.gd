@@ -141,6 +141,8 @@ var siege_result: String = ""
 var baron: Dictionary = {}
 var baron_pushed: bool = false
 var east_wins: int = 0
+## 서 · 남 · 북 분노 바닥 (C-135, RunState가 넣음: 영향력 × 3)
+var rage_floor: int = 0
 ## 영지에 이미 있는 장인 종류 (RunState가 넣음, C-054: 한 종류 한 명 · 잃으면 다시 나옴)
 var artisans_owned: Array[String] = []
 ## 박쥐 둥지 (설계도): 피 냄새 비용 0
@@ -1681,7 +1683,8 @@ func surrender_block(realm: String) -> String:
 
 ## 지금 그 영지의 분노 (이 밤 바뀐 것까지, 0~100)
 func rage_now(realm: String) -> int:
-	return clampi(int(rage.get(realm, 0)) + int(rage_gains.get(realm, 0)), 0, 100)
+	var now: int = clampi(int(rage.get(realm, 0)) + int(rage_gains.get(realm, 0)), 0, 100)
+	return maxi(now, rage_floor) if realm != "east" else now  # 영향력 바닥 (C-135)
 
 
 # ── 강한 몹 · 흔적 · 결전 (C-119) ─────────────────────────
@@ -3515,7 +3518,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -3549,6 +3552,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.baron = d.get("baron", {})
 	night.baron_pushed = bool(d.get("baron_pushed", false))
 	night.east_wins = int(d.get("east_wins", 0))
+	night.rage_floor = int(d.get("rage_floor", 0))
 	night.artisans_owned.assign(d.get("artisans_owned", []))
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.alarm = int(d.get("alarm", 0))

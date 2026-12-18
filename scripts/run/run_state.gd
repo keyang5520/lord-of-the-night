@@ -164,6 +164,11 @@ var siege: Dictionary = {}
 ## 남작군 ⚑ (C-134, 동 영지 분노 대신): {k: 성까지 칸, base: 출발 칸, day: 나타난 날, hold: 이번 새벽 안 움직임, forced: 결전 패배 뒤 (넓히기와 상관없이 1칸),
 ## grew: 영지민 50 넘김 +1을 씀, warned: 3칸 경고, siege: 이 밤 ⚑ 포위 결과 (held · lost), refugees: 다음 새벽 영지민 +n, gone: 동 문지기 처치로 멈춤} · {} = 아직 안 나타남
 var baron_flag: Dictionary = {}
+## 영향력 바닥이 처음 30을 넘은 새벽 경고를 했나 (C-135)
+var influence_warned: bool = false
+## 영지마다 사신 대사 · 바닥 경고 (C-135, 가안)
+const ENVOY_LINES: Dictionary = {"west": "밤에 사냥하는 자는 하나면 충분하다.", "south": "죽은 자도 조용히 살고 싶소. 제국 장부에 오른 영지가 커지면, 제국의 눈도 이 변경으로 오겠지.", "north": "전쟁은 돈이 되지만, 남의 전쟁이어야지."}
+const FLOOR_LINES: Dictionary = {"west": "늑대들이 우리 피 냄새가 숲 경계를 넘는다고 합니다.", "south": "수도원 종이 밤에 울렸답니다. 경고라더군요.", "north": "드워프 상인들이 남작에게 화약을 더 싣고 갑니다."}
 const FRONTIER_MAP: String = "res://data/field/maps/frontier.tres"
 ## 혈족이 된 동료 id (thralls.md 5장): 전투 HP +20%·공격 +15%·흡혈 10%, 출정 피로 없음, 피 5/일
 var kin: Array[String] = []
@@ -2143,7 +2148,7 @@ func rage_text() -> String:
 	var parts: PackedStringArray = []
 	for realm: String in NightMapData.REALMS:
 		if int(realm_rage.get(realm, 0)) > 0:
-			parts.append("%s %d" % [String(NightMapData.REALMS[realm].short), int(realm_rage[realm])])
+			parts.append("%s %d%s" % [String(NightMapData.REALMS[realm].short), int(realm_rage[realm]), " (바닥 %d)" % rage_floor() if rage_floor() > 0 and realm != "east" else ""])
 	if not siege.is_empty():
 		parts.append("%d일 밤 거점 포위 예고" % int(siege.day))
 	if counter_text() != "" and counter_text() != baron_text():
@@ -2341,11 +2346,11 @@ func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
 	var army: String = String(map.finale.get(realm, {}).get("army", "이웃 군대"))
 	var lines: Array[String] = []
 	if held >= 3:
-		realm_rage[realm] = 0
+		realm_rage[realm] = 0 if realm == "east" else rage_floor()  # 영향력 바닥 (C-135)
 		if realm == "east":  # 남작군 ⚑ (C-134): 출발 칸으로
 			_baron_reset()
 		territory.gold += r.counter_win_gold
-		lines.append("%s을 성문 앞에서 물리쳤습니다. 그 영지는 당분간 조용할 겁니다. (%s · 전리품 금화 +%d)" % [army, "깃발은 출발 칸으로" if realm == "east" else "분노 0", r.counter_win_gold])
+		lines.append("%s을 성문 앞에서 물리쳤습니다. 그 영지는 당분간 조용할 겁니다. (%s · 전리품 금화 +%d)" % [army, "깃발은 출발 칸으로" if realm == "east" else "분노 %d" % int(realm_rage[realm]), r.counter_win_gold])
 		if bool(counter.get("finale", false)):
 			lines.append("세바스: 이제 다시 핵심부로 가실 수 있습니다.")
 	elif bool(counter.get("finale", false)):
@@ -2363,7 +2368,7 @@ func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
 		if realm == "east":  # 남작군 ⚑ (C-134): 군대는 돌아가 다시 출발 칸에서 (임시)
 			_baron_reset()
 		else:
-			realm_rage[realm] = r.rage_after_counter
+			realm_rage[realm] = maxi(r.rage_after_counter, rage_floor())
 		lines.append("그 영지의 포탈이 %d일 동안 닫힙니다. (분노 %d)" % [r.portal_closed_days, r.rage_after_counter])
 	counter = {}
 	return lines
@@ -2516,7 +2521,7 @@ func pay_tribute(kind: String) -> String:
 		territory.pay({"steel": r.tribute_iron})
 	tribute_day = current_day()
 	var before: int = dwarf_rage
-	dwarf_rage = maxi(dwarf_rage - r.rage_tribute, 0)
+	dwarf_rage = maxi(dwarf_rage - r.rage_tribute, rage_floor())  # 영향력 바닥 밑으로는 안 내려감 (C-135)
 	return "드워프 국경에 공물을 보냈습니다. (북 영지 분노 %d → %d)" % [before, dwarf_rage]
 
 
@@ -2539,7 +2544,7 @@ func pay_envoy(realm: String) -> String:
 	territory.gold -= r.envoy_toll_gold
 	envoys.append("paid:" + realm)
 	var before: int = int(realm_rage.get(realm, 0))
-	realm_rage[realm] = maxi(before - r.envoy_toll_rage, 0)
+	realm_rage[realm] = maxi(before - r.envoy_toll_rage, rage_floor())  # C-135 바닥
 	return "%s의 사신에게 통행료를 냈습니다. (분노 %d → %d)" % [String(NightMapData.REALMS[realm].short), before, int(realm_rage[realm])]
 
 
@@ -2600,6 +2605,7 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 		var visited: bool = night.realms_visited.has(realm) or night.site_realm(night.home_site) == realm
 		var cool: int = 0 if visited or quiet else r.rage_quiet_night
 		realm_rage[realm] = clampi(int(realm_rage.get(realm, 0)) + int(night.rage_gains.get(realm, 0)) - cool, 0, 100)
+	_apply_rage_floor(notes)  # 영향력 바닥 (C-135)
 	dwarf_favor = clampi(dwarf_favor + night.favor_gain, 0, 100)  # 드워프 호감 (C-099)
 	if night.favor_quest_done:
 		favor_quest_day = night.day
@@ -2620,7 +2626,7 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 			notes.append("세바스: %s의 분노가 끓어 넘쳤습니다. **%d일 뒤 밤** %s이 성으로 옵니다. 방어 시설을 손봐 두십시오." % [short, r.counter_delay_days, String(armies.get(realm, {}).get("army", "군대"))])
 		if v >= r.rage_retaliate and not envoys.has(realm):
 			envoys.append(realm)
-			notes.append("%s에서 사신이 왔습니다. 통행료 금화 %d를 내면 분노가 %d 내려갑니다. (영주 집 창)" % [short, r.envoy_toll_gold, r.envoy_toll_rage])
+			notes.append("%s에서 사신이 왔습니다. 「%s」 통행료 금화 %d를 내면 분노가 %d 내려갑니다. (영주 집 창)" % [short, String(ENVOY_LINES.get(realm, "")), r.envoy_toll_gold, r.envoy_toll_rage])
 		if siege.is_empty() and v >= r.rage_retaliate:
 			var target: String = ""
 			for site_id in night.map.sites_by_role("base", realm):  # 그 영지에서 가장 깊이 연 거점
@@ -2632,6 +2638,53 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 	if night.finale_result == "won":  # 결전 승리 = 1막 끝
 		act_over = "won:" + night.finale_realm
 	_suspicion_warnings(notes)
+
+
+## 영향력 (C-135): 열린 포탈 거점 + 쓰러뜨린 강한 몹 × 2 + 영지민 25명마다 1. 서 · 남 · 북 분노는 영향력 × 3 밑으로 안 내려감
+func influence() -> int:
+	var parts: Dictionary = influence_parts()
+	return int(parts.bases) + int(parts.slain) * _field_rules().influence_slain + int(parts.people) / _field_rules().influence_people
+
+
+func influence_parts() -> Dictionary:
+	var bases: int = 0
+	var slain: int = 0
+	for key: String in field_flags:
+		if key.begins_with("base_open:"):
+			bases += 1
+		elif key.begins_with("slain:"):
+			slain += 1
+	return {"bases": bases, "slain": slain, "people": territory.book.people.size() if territory != null else 0}
+
+
+## 영주 집 창 마우스 상자: 무엇으로 셈하는지
+func influence_tip() -> String:
+	var p: Dictionary = influence_parts()
+	var r: FieldRules = _field_rules()
+	return "영향력 = 열린 포탈 거점 %d + 쓰러뜨린 강한 몹 %d × %d + 영지민 %d명 ÷ %d\n서 · 남 · 북 영지 분노는 영향력 × %d (= %d) 밑으로 안 내려가요. 커질수록 이웃이 불안해해요." % [int(p.bases), int(p.slain), r.influence_slain, int(p.people), r.influence_people, r.influence_floor, rage_floor()]
+
+
+## 서 · 남 · 북 분노 바닥 (0~100)
+func rage_floor() -> int:
+	if not is_field():
+		return 0
+	return mini(influence() * _field_rules().influence_floor, 100)
+
+
+func _field_rules() -> FieldRules:
+	return load("res://data/field/rules.tres")
+
+
+## 새벽 (C-135): 서 · 남 · 북 분노를 바닥까지 올림 (30 · 60 단계는 그 뒤 판정에서 그대로 터짐). 바닥이 처음 30을 넘으면 영지마다 한 줄
+func _apply_rage_floor(notes: Array[String]) -> void:
+	var floor_now: int = rage_floor()
+	for realm: String in NightMapData.REALMS:
+		if realm != "east":
+			realm_rage[realm] = maxi(int(realm_rage.get(realm, 0)), floor_now)
+	if floor_now > _field_rules().influence_warn and not influence_warned:
+		influence_warned = true
+		for realm: String in FLOOR_LINES:
+			notes.append("세바스: %s (영향력 %d → 이웃 영지 분노 바닥 %d)" % [String(FLOOR_LINES[realm]), influence(), floor_now])
 
 
 ## 남작군 ⚑ (C-134): 이 밤 「넓히는 일」을 했나 — 새 포탈 거점 · 흔적 (어느 영지든) · 경계 강적 · 문지기 처치 · 동 영지 전투 n번↑. 깃발을 합치기 전에 부름
@@ -2822,11 +2875,12 @@ func make_night_map() -> NightMapLogic:
 	portal_pick = ""
 	night.blood_pool = territory.blood if territory != null else blood
 	if territory != null and territory.castle.dwarf_returned > 0:  # 드워프 포로 돌려보내기 −20씩 (C-053 ⑥)
-		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, 0)
+		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, rage_floor())  # C-135 바닥
 		if dwarf_rage < night.rules.rage_retaliate:  # 드워프 호감 +15씩 (C-099, 분노 60↑이면 안 오름)
 			dwarf_favor = mini(dwarf_favor + territory.castle.dwarf_returned * night.rules.favor_prisoner, 100)
 		territory.castle.dwarf_returned = 0
 	night.rage = realm_rage.duplicate()
+	night.rage_floor = rage_floor()  # C-135
 	night.baron = baron_flag.duplicate()
 	night.dwarf_favor = dwarf_favor
 	night.favor_quest_open = dwarf_favor >= night.rules.favor_quest_from and day - favor_quest_day >= night.rules.favor_quest_every
@@ -3792,7 +3846,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -3898,6 +3952,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	if bool(sg.get("baron", false)):
 		run.siege["baron"] = true
 	run.baron_flag = d.get("baron_flag", {})
+	run.influence_warned = bool(d.get("influence_warned", false))
 	for key: String in ["k", "base", "day", "refugees"]:  # JSON 숫자는 float로 옴
 		if run.baron_flag.has(key):
 			run.baron_flag[key] = int(run.baron_flag[key])

@@ -22,6 +22,7 @@ func _init() -> void:
 	_run("영지 분노 (C-119): 전투 +3 · 안 간 밤 −15 · 30 순찰대 · 60 포위 · 사신 · 100 반격", _test_realm_rage)
 	_run("C-133 메인퀘스트 줄 · 금니의 장부", _test_main_quest)
 	_run("C-134 남작군 ⚑: 나타남 · 다가옴 · 밀어내기 · 포위 · 반격 · 멈춤", _test_baron_march)
+	_run("C-135 영향력 → 서 · 남 · 북 분노 바닥", _test_influence_floor)
 	_run("핵심부 결전 (C-119): 확인 · 연속 전투 3 · 준비 효과 · 승리 = 1막 끝 · 패배 → 반격 → 게임 오버", _test_finale)
 	_run("밤의 전리품 맞추기 (C-129): 금색 보장 · 7승 / 1~3승 · 문지기 두 번 · 6번째 칸", _test_spoils_fit)
 	_run("사냥 연쇄 (C-118): 이동 0분 · 최대 3 · 끊김", _test_chain)
@@ -1629,7 +1630,7 @@ func _test_realm_rage() -> void:
 	run.hunters.held = 3
 	var gold: int = run.territory.gold
 	var won: Array[String] = run.finish_hunters()
-	_check(int(run.realm_rage.west) == 0 and run.counter.is_empty() and run.territory.gold > gold and run.act_over == "" and won[0].contains("물리쳤"), "반격을 다 막으면 분노 0 · 전리품")
+	_check(int(run.realm_rage.west) == run.rage_floor() and run.counter.is_empty() and run.territory.gold > gold and run.act_over == "" and won[0].contains("물리쳤"), "반격을 다 막으면 분노가 바닥까지 (C-135: 바닥 %d) · 전리품" % run.rage_floor())
 	run.field_flags["base_open:w_t7"] = true
 	run.counter = {"day": run.next_night_day(), "realm": "west", "finale": false}
 	run.hunters = {}
@@ -1963,3 +1964,40 @@ func _test_baron_march() -> void:
 	var rage: NightMapLogic = _night(9)
 	rage._add_rage(10, "테스트", "east")
 	_check(rage.rage_now("east") == 0, "동 영지는 분노가 안 오름")
+
+
+## C-135: 영향력 = 열린 거점 + 강한 몹 × 2 + 영지민 25명마다 1 → 서 · 남 · 북 분노 바닥 = × 3
+func _test_influence_floor() -> void:
+	var run: RunState = _baron_run()
+	for at in ["w_t7", "w_t14", "s_t7", "n_t7", "e_t7"]:
+		run.field_flags["base_open:" + at] = true
+	run.field_flags["slain:w_t5"] = true
+	run.field_flags["slain:s_t5"] = true
+	var book: ResidentBook = run.territory.book
+	if book.people.size() < 50:
+		book.add_new(50 - book.people.size(), "native")
+	while book.people.size() > 50:
+		book.people.pop_back()
+	_check(run.influence() == 11 and run.rage_floor() == 33 and run.influence_tip().contains("열린 포탈 거점 5"), "거점 5 · 강한 몹 2 · 영지민 50 → 영향력 11 → 바닥 33")
+	run.realm_rage = {"west": 0, "east": 0, "south": 40, "north": 70}
+	var n: NightMapLogic = run.make_night_map()
+	_check(n.rage_floor == 33 and n.rage_now("west") == 33 and n.rage_now("east") == 0, "밤에도 바닥 (동은 없음)")
+	n.realms_visited = ["north"]
+	n.rage_gains = {}
+	var notes: Array[String] = []
+	run._dwarf_dawn(n, notes)
+	_check(int(run.realm_rage.west) == 33 and int(run.realm_rage.south) == 33 and int(run.realm_rage.east) == 0, "안 간 밤 −15도 바닥까지만 (40 → 33) · 0이던 서쪽은 바닥까지 올라감")
+	_check(notes.any(func(l: String) -> bool: return l.contains("숲 경계를 넘는다")) and notes.any(func(l: String) -> bool: return l.contains("수도원 종이")) and run.influence_warned, "바닥이 처음 30을 넘은 새벽: 영지마다 세바스 한 줄")
+	_check(notes.any(func(l: String) -> bool: return l.contains("남의 전쟁이어야지")), "사신 대사는 영지마다 (북)")
+	_check(run.rage_text().contains("은갈기 부족령 33 (바닥 33)"), "분노 줄에 바닥 (%s)" % run.rage_text())
+	run.territory.gold = 500
+	run.pay_envoy("north")
+	_check(int(run.realm_rage.north) == 40, "통행료 −30 (70 → 40)")
+	run.tribute_day = -1
+	run.pay_tribute("gold")
+	_check(int(run.realm_rage.north) == 33, "공물 −15도 바닥까지만 (40 → 33)")
+	notes.clear()
+	run._dwarf_dawn(n, notes)
+	_check(not notes.any(func(l: String) -> bool: return l.contains("숲 경계를 넘는다")), "바닥 경고는 한 번")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.influence_warned and copy.rage_floor() == 33, "저장")
