@@ -134,10 +134,9 @@ var first_days: bool = false
 var companions_revealed: bool = false
 ## 칸 「+」 목록 정렬 (C-065, ResidentBook.PICK_SORTS): 마지막에 고른 것을 기억 · 저장
 var pick_sort: String = "power"
-## C-027 1일 장면: 「지붕」 영지민 id (0 아직 · -1 끝) · 늦은 지원자 · 첫 텃밭 싹 튼 씨앗 · 처음 빈 땅 (칸 · 분) · 2배속 안내
+## C-027 1일 장면: 「지붕」 영지민 id (0 아직 · -1 끝) · 늦은 지원자 · 처음 빈 땅 (칸 · 분) · 2배속 안내
 var roof_wish: int = 0
 var late_done: bool = false
-var first_garden_done: bool = false  # 1일 첫 농장 곡식을 받았나 (C-059, 저장 이름은 옛 텃밭 그대로)
 var first_clear_done: bool = false
 var first_clear_cell: Vector2i = Vector2i(-1, -1)
 var first_clear_minute: int = -999
@@ -291,6 +290,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	kitchen.add_dish(kitchen.dish_home(), "sebas_bread", rules.start_bread)  # 세바스가 실어 온 빵 (영주 집, C-024 · C-063)
 	blood = rules.start_blood
 	items = rules.start_items.duplicate()
+	logistics._put("grain", rules.start_grain)  # 마차에 실어 온 곡식 자루 (C-130: 식당을 지으면 바로 귀리죽)
 	book = ResidentBook.new(self)
 	castle = CastleLogic.new(self)
 	shop = ShopLogic.new(self)
@@ -2426,6 +2426,10 @@ func to_dict() -> Dictionary:
 			list[-1]["cooking"] = b.cooking.duplicate()
 		if b.has("craft"):  # 가공 주문 (C-077)
 			list[-1]["craft"] = b.craft.duplicate()
+		if b.has("target"):  # 식당 · 빵집 목표량 · 끈 메뉴 (C-130)
+			list[-1]["target"] = int(b.target)
+		if not (b.get("menu_off", []) as Array).is_empty():
+			list[-1]["menu_off"] = (b.menu_off as Array).duplicate()
 		if is_pending_site(b):  # 예비 현장: 아직 모자란 것 (C-081)
 			list[-1]["need"] = (b.need as Dictionary).duplicate()
 		if b.days_left > 0 or b.get("upgrading", false):
@@ -2435,7 +2439,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "garden": first_garden_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
@@ -2506,7 +2510,11 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			t.buildings[-1]["build_min"] = float(b.build_min)
 		if b.has("cooking"):  # 식당 조리 중 (C-024)
 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
-		if b.has("craft"):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」
+		if b.has("target"):  # 식당 · 빵집 목표량 (C-130). 없으면 (옛 저장) 기본 30 · 메뉴 다 켜짐
+			t.buildings[-1]["target"] = int(b.target)
+		if b.has("menu_off"):
+			t.buildings[-1]["menu_off"] = Array(b.menu_off).map(func(x: Variant) -> String: return String(x))
+		if b.has("craft") and t.rules.craft_order.has(String(b.id)):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」. 옛 빵집 주문은 버림 (C-130)
 			t.buildings[-1]["craft"] = {"mode": "loop" if String(b.craft.get("mode", "loop")) == "loop" else "count", "goal": int(b.craft.get("goal", 0)),
 				"done": int(b.craft.get("done", 0)), "told": bool(b.craft.get("told", true))}
 		if b.has("need"):  # 예비 현장 (C-081)
@@ -2586,7 +2594,6 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	var fd: Dictionary = d.get("first_day", {})
 	t.roof_wish = int(fd.get("roof", -1 if t.day > 1 else 0))
 	t.late_done = bool(fd.get("late", t.day > 1))
-	t.first_garden_done = bool(fd.get("garden", t.day > 1))
 	t.first_clear_done = bool(fd.get("clear", t.day > 1))
 	t.speed_hint_done = bool(fd.get("speed", t.day > 1))
 	for key: String in d.get("bush_ripe_day", {}):
@@ -2887,7 +2894,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 ## 대성공 (하루 한 번, C-059 5장): 받는 것은 바로 자원 (상한까지, 넘치는 몫은 버림 없이 넘침 창). 빵집은 빵 +6 · 영지민 기분 +2
 func _produce_crit(b: Dictionary, report: Array[String]) -> void:
 	if b.id == "bakery":
-		kitchen.add_dish(int(b.uid), "bakery_bread", rules.bakery_crit_bread)
+		kitchen.add_dish(int(b.uid), "bread", mini(rules.bakery_crit_bread, maxi(kitchen.cap(b) - kitchen.store_total(int(b.uid)), 0)))
 		for p in book.people:
 			book.add_memory_text(p, "fresh_bread", "갓 구운 빵 냄새", rules.bakery_crit_mood, 1)
 		report.append("대성공! 갓 구운 빵 (빵 +%d, 영지민 기분 +%d)" % [rules.bakery_crit_bread, rules.bakery_crit_mood])
@@ -2920,10 +2927,6 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
 	report.append("%s: %s" % [label, building_data(b.id).display_name])
-	if b.id == "farm" and first_days and day == 1 and not first_garden_done:  # 1일 첫 농장은 첫 곡식을 바로 (C-059, 옛 「싹 튼 씨앗」)
-		first_garden_done = true
-		gain("grain", rules.first_farm_grain)
-		report.append("세바스: 마차에 남은 곡식 자루를 풀었습니다. 곡식 +%d." % rules.first_farm_grain)
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "gallows" and not fear_applied.has(b.uid):
 		fear_applied[b.uid] = true

@@ -19,7 +19,6 @@ extends Resource
 @export var start_wood: int = 35
 @export var start_stone: int = 20
 @export var start_steel: int = 0
-@export var start_food: int = 30
 ## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 1일 밤부터 사냥 피로 채움
 @export var start_blood: int = 9
 @export var start_happiness: int = 50
@@ -48,23 +47,21 @@ extends Resource
 @export var clear_yield: Dictionary = {"F": {"wood": 2}, "R": {"stone": 2}}
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에
 @export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
-	"farm": 40, "mill": 30, "bakery": 40, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20,
+	"farm": 40, "mill": 30, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20,
 	"mana_grinder": 60, "alchemy_lab": 60}  # 마석 연마소 · 연금 공방 (C-112, 임시)
 @export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "sawmill": "plank", "brick_kiln": "brick", "mine": "ore", "smelter": "steel",
-	"farm": "grain", "mill": "flour", "bakery": "bread", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit",
+	"farm": "grain", "mill": "flour", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit",
 	"mana_grinder": "mana_stone", "alchemy_lab": "arcane_ink"}
 ## 작업 1번에 나오는 양 (없으면 1). 채집꾼 오두막 과일 3 (C-052 · C-059: 반경 · 덤불 없이 건물 안에서)
 @export var produce_amount: Dictionary = {"forager_hut": 3}
-## 가공: 작업 1번에 드는 원료 (주문 수만큼, 원료는 자원에서 바로, 없으면 쉼)
-@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "bakery": {"flour": 1}, "smokehouse": {"meat": 1},
+## 가공: 작업 1번에 드는 원료 (원료는 자원에서 바로, 없으면 쉼). 빵집은 생산 건물이 아님 → 레시피 (C-130)
+@export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1},
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
-@export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "bakery", "smokehouse", "mana_grinder", "alchemy_lab"]
+@export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
 @export var craft_max: int = 99
 @export var craft_step_big: int = 5
-## 빵집 작업 1번 = 빵 n인분 (빵집 안에 쌓임, 상한 = buildings.csv storage dish)
-@export var bakery_bread: int = 3
 ## 작업 1번마다 덤 (사냥막 가죽 10%)
 ## 도구 (C-052): 대장간 주문 비용 · 채집 속도 보너스
 @export var tool_cost: Dictionary = {"steel": 2, "plank": 1}
@@ -75,8 +72,6 @@ extends Resource
 ## 빵집 대성공 「갓 구운 빵」: 빵 +n인분 · 영지민 기분 +n (하루)
 @export var bakery_crit_bread: int = 6
 @export var bakery_crit_mood: int = 2
-## 1일에 처음 다 지은 농장은 첫 곡식을 바로 (C-059)
-@export var first_farm_grain: int = 3
 
 @export_group("땅")
 ## 우물 (buildings.md 2-2): 행복 +5 (C-109: 반경 효과 없음)
@@ -788,26 +783,35 @@ extends Resource
 @export var tavern_visitors: int = 10
 @export var tavern_mood: int = 4
 @export var tavern_mood_days: int = 2
-## 레시피 (식당 레벨 = 단계, kitchen = 만드는 건물: 없으면 식당 · "bakery" 빵집 C-052). input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
+## 메뉴 (C-130, buildings.md 3-1): 건물 레벨 = 메뉴 단계, kitchen = 만드는 건물 (없으면 식당 · "bakery" 빵집).
+## input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
 @export var recipes: Array[Dictionary] = [
 	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},
 	{"id": "grilled_fish", "name": "구운 생선", "level": 1, "input": {"fish": 1}, "out": 1, "satiety": 25, "mood": 0, "minutes": 30},
 	{"id": "roast", "name": "고기 구이", "level": 1, "input": {"meat": 1}, "out": 1, "satiety": 30, "mood": 0, "minutes": 30},
-	{"id": "bread", "name": "빵", "level": 1, "kitchen": "bakery", "input": {"flour": 1}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "갓 구운 빵", "minutes": 45},
+	{"id": "fruit_compote", "name": "과일 졸임", "level": 1, "input": {"fruit": 2}, "out": 2, "satiety": 20, "mood": 1, "mood_text": "달콤한 것", "minutes": 30},
 	{"id": "fish_stew", "name": "생선 스튜", "level": 2, "input": {"fish": 1, "grain": 1}, "out": 3, "satiety": 35, "mood": 3, "mood_text": "따뜻한 스튜", "minutes": 45},
-	{"id": "smoked_dish", "name": "훈제 고기 요리", "level": 2, "input": {"smoked": 1}, "out": 2, "satiety": 35, "mood": 1, "mood_text": "훈제 고기 요리", "minutes": 45},
+	{"id": "meat_stew", "name": "고기 스튜", "level": 2, "input": {"meat": 1, "grain": 1}, "out": 3, "satiety": 40, "mood": 3, "mood_text": "든든한 스튜", "minutes": 45},
+	{"id": "fruit_porridge", "name": "과일 귀리죽", "level": 2, "input": {"grain": 1, "fruit": 2}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "달콤한 죽", "minutes": 45},
+	{"id": "fruit_glazed_meat", "name": "과일 소스 고기", "level": 2, "input": {"meat": 1, "fruit": 1}, "out": 2, "satiety": 40, "mood": 2, "mood_text": "새콤한 고기", "minutes": 45},
+	{"id": "bread", "name": "빵", "level": 1, "kitchen": "bakery", "input": {"flour": 1}, "out": 3, "satiety": 30, "mood": 0, "minutes": 40},
+	{"id": "fruit_bread", "name": "과일 빵", "level": 1, "kitchen": "bakery", "input": {"flour": 1, "fruit": 1}, "out": 3, "satiety": 30, "mood": 2, "mood_text": "달콤한 빵", "minutes": 40},
+	{"id": "fish_pie", "name": "생선 파이", "level": 2, "kitchen": "bakery", "input": {"flour": 1, "fish": 1}, "out": 3, "satiety": 40, "mood": 2, "mood_text": "바삭한 파이", "minutes": 60},
+	{"id": "meat_pie", "name": "고기 파이", "level": 2, "kitchen": "bakery", "input": {"flour": 1, "meat": 1}, "out": 3, "satiety": 45, "mood": 3, "mood_text": "고기 파이", "minutes": 60},
 ]
 ## 조리 안 하는 음식: 세바스의 빵 (시작 · 할 일 보상)
-@export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"},
-	"bakery_bread": {"name": "빵", "satiety": 20, "mood": 0}}
+@export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"}}
 ## 좋아하는 음식을 먹으면 기분 +N (하루, C-059 6장)
 @export var favorite_food_mood: int = 3
-## 시작 음식: 세바스의 빵 N인분 (영주 집에, C-063)
-@export var start_bread: int = 30
+## 시작 음식 (C-130): 세바스의 빵 N인분 (영주 집에) + 곡식 N (마차에 실어 온 곡식 자루 = 귀리죽 30인분, 새 식당 목표 30)
+@export var start_bread: int = 8
+@export var start_grain: int = 15
 ## 영주 집 빵 칸 (식당 · 빵집이 없을 때 음식이 들어가는 곳, C-063). 넘친 빵은 버림 (임시: 넘침 창 대신, C-004)
 @export var castle_bread_cap: int = 30
-## 요리사는 음식이 영지민 × N인분이 될 때까지만 만듦
-@export var cook_target_per_person: float = 1.5
+## 목표량 (C-130): 식당 · 빵집마다 「이 건물에 늘 n인분 쌓아 두기」. 새로 지으면 n · [−] [+] 한 번에 · Shift + 누르기
+@export var dish_target_default: int = 30
+@export var dish_target_step: int = 5
+@export var dish_target_step_shift: int = 20
 ## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
 @export var monotony_meals: int = 3
 @export var monotony_mood: int = -2

@@ -8,7 +8,7 @@ extends RefCounted
 ## - 배고프면 알아서 (포만감 식사 기준 meal_line 아래, C-116): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
 ##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
 
-const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour", "smoked"]
+const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour"]
 
 var _t: WeakRef
 ## 보관 건물 uid (0 = 영주 집) → {음식 id: 인분}
@@ -305,10 +305,46 @@ func short() -> bool:
 
 # ── 조리 (식당 주인) ───────────────────────────────────
 
-## 요리사가 쉬는 기준: 영지민 × 1.5인분
-func cook_target() -> int:
-	var t: TerritoryLogic = _terr()
-	return ceili(t.book.people.size() * _rules().cook_target_per_person)
+## 메뉴를 만드는 건물인가: 식당 · 빵집 (C-130, 같은 조리 고리 · 목표량)
+static func is_kitchen(b: Dictionary) -> bool:
+	return not b.is_empty() and String(b.get("id", "")) in ["canteen", "bakery"]
+
+
+## 이 건물의 음식 보관 상한 (60 / 120 / 200인분, 건물 레벨)
+func cap(b: Dictionary) -> int:
+	return TerritoryLogic.building_data(b.id).storage_cap("dish", int(b.get("level", 1)))
+
+
+## 목표 n인분 (C-130): 이 건물 음식이 n보다 적으면 만듦. 보관 상한을 넘지 않음 (업그레이드하면 상한만 오름)
+func target(b: Dictionary) -> int:
+	return clampi(int(b.get("target", _rules().dish_target_default)), 0, cap(b))
+
+
+func set_target(b: Dictionary, n: int) -> void:
+	b["target"] = clampi(n, 0, cap(b))
+
+
+## 메뉴가 켜져 있나 (처음엔 다 켜짐, 끈 메뉴 id만 b.menu_off에)
+static func menu_on(b: Dictionary, id: String) -> bool:
+	return not (b.get("menu_off", []) as Array).has(id)
+
+
+func toggle_menu(b: Dictionary, id: String) -> void:
+	var off: Array = b.get("menu_off", [])
+	if off.has(id):
+		off.erase(id)
+	else:
+		off.append(id)
+	b["menu_off"] = off
+
+
+## 이 건물 메뉴 전체 (레벨과 상관없이, 표 순서)
+func menu(b: Dictionary) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for rec: Dictionary in _rules().recipes:
+		if String(rec.get("kitchen", "canteen")) == String(b.id):
+			list.append(rec)
+	return list
 
 
 ## 재료가 자원에 있나 (C-059: 요리사가 자원에서 바로 씀)
@@ -325,25 +361,24 @@ func use_inputs(rec: Dictionary) -> void:
 		_terr().logistics.remove(res, int(rec.input[res]))
 
 
-## 이 식당 레벨에서 만들 수 있는 레시피 (재료와 상관없이)
+## 이 건물 레벨에서 만들 수 있는 메뉴 (재료 · 켜기와 상관없이)
 func unlocked(b: Dictionary) -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	for rec: Dictionary in _rules().recipes:
-		if String(rec.get("kitchen", "canteen")) == String(b.id) and int(rec.level) <= int(b.get("level", 1)):
-			list.append(rec)
-	return list
+	return menu(b).filter(func(rec: Dictionary) -> bool: return int(rec.level) <= int(b.get("level", 1)))
 
 
-## 지금 만들 것: 만들 수 있는 것 중 포만감이 가장 큰 것 (상하기 직전 재료를 쓰는 것 먼저 · 한 음식이 절반을 넘으면 다음 것). 쉴 때 {}
+## 지금 만들 것 (C-130): 켜진 메뉴 중 재료가 있는 것 → ① 상하기 직전 재료를 쓰는 것 먼저 → ② 포만감 큰 것 (같으면 기분 큰 것)
+## → ③ 한 메뉴가 이 건물 음식의 절반을 넘으면 다음 것. 이 건물 음식이 목표에 닿았거나 만들 게 없으면 {}
 func choose_recipe(b: Dictionary) -> Dictionary:
 	var here: int = store_total(int(b.uid))
-	var cap: int = TerritoryLogic.building_data(b.id).storage_cap("dish", int(b.get("level", 1)))
-	if here >= cap or total() >= cook_target():
+	if here >= target(b):
 		return {}
-	var cands: Array[Dictionary] = unlocked(b).filter(func(rec: Dictionary) -> bool: return _can_make(b, rec))
+	var cands: Array[Dictionary] = unlocked(b).filter(func(rec: Dictionary) -> bool: return menu_on(b, String(rec.id)) and _can_make(b, rec))
 	if cands.is_empty():
 		return {}
-	cands.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.satiety) > int(y.satiety))
+	cands.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		if int(x.satiety) != int(y.satiety):
+			return int(x.satiety) > int(y.satiety)
+		return int(x.get("mood", 0)) > int(y.get("mood", 0)))
 	var urgent: Array[Dictionary] = cands.filter(func(rec: Dictionary) -> bool:
 		return (rec.input as Dictionary).keys().any(func(res: String) -> bool: return perishable_outside(res) > 0))
 	if not urgent.is_empty():
@@ -354,44 +389,53 @@ func choose_recipe(b: Dictionary) -> Dictionary:
 	return cands[0]
 
 
-## 조리 하나가 끝남: 음식 → 이 식당 (요리 ★3 · 마르타는 가끔 1인분 더)
+## 조리 하나가 끝남: 음식 → 이 건물 (식당만: 요리 ★3 · 마르타 「손이 큼」은 가끔 1인분 더)
 func finish_cooking(b: Dictionary, cook: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	var id: String = String(b.cooking.dish)
 	var out: int = int(dish(id).get("out", 1))
-	var big: bool = int(cook.get("skills", {}).get("cook", 0)) >= 3 or String(b.get("assigned", "")) == "cook"
+	var big: bool = b.id == "canteen" and (int(cook.get("skills", {}).get("cook", 0)) >= 3 or String(b.get("assigned", "")) == "cook")
 	if big and t.rng.randf() < _rules().big_hand_chance:
 		out += 1
-	add_dish(int(b.uid), id, out)
+	add_dish(int(b.uid), id, mini(out, maxi(cap(b) - store_total(int(b.uid)), 0)))  # 보관 상한 넘게는 안 쌓임
 	made[id] = int(made.get(id, 0)) + out
 	made_ever[id] = true
 
 
-## 식당 창 줄들
-func canteen_lines(b: Dictionary) -> Array[String]:
-	var lines: Array[String] = []
-	var cap: int = TerritoryLogic.building_data(b.id).storage_cap("dish", int(b.get("level", 1)))
-	lines.append("음식 %d / %d인분: %s" % [store_total(int(b.uid)), cap, dishes_text(int(b.uid))])
+## 모자란 재료 이름 「고기 · 곡식」 (다 있으면 "")
+func lacking(rec: Dictionary) -> String:
+	var lack: Array[String] = []
+	for res: String in rec.input:
+		if _terr().logistics.stock(res) < int(rec.input[res]):
+			lack.append(String(_rules().ingredient_names.get(res, res)))
+	return " · ".join(lack)
+
+
+## 상태 한 줄 (건물 창 · 툴팁): 「지금 만드는 중: 고기 구이 (12분 남음)」 · 「목표에 닿아 쉼」 · 「재료가 없어 쉼」 · 「목표 0 — 정해야 일합니다」
+func status_line(b: Dictionary) -> String:
 	var cooking: Dictionary = b.get("cooking", {})
 	if not cooking.is_empty():
-		lines.append("지금 만드는 중: %s (%d분 남음)" % [dish_name(String(cooking.dish)), ceili(float(cooking.left))])
-	elif total() >= cook_target():
-		lines.append("요리사가 쉼: 음식이 넉넉함 (영지민 × %.1f = %d인분)" % [_rules().cook_target_per_person, cook_target()])
-	var recs: Array[String] = []
-	for rec: Dictionary in _rules().recipes:
-		if String(rec.get("kitchen", "canteen")) != String(b.id):
-			continue  # 다른 부엌 것 (빵은 빵집, C-052)
-		var why: String = ""
-		if int(rec.level) > int(b.get("level", 1)):
-			why = "%d레벨부터" % int(rec.level)
-		elif not _can_make(b, rec):
-			var lack: Array[String] = []
-			for res: String in rec.input:
-				lack.append(String(_rules().ingredient_names.get(res, res)))
-			why = "%s 없음" % " · ".join(lack)
-		recs.append("%s%s" % [rec.name, " (%s)" % why if why != "" else " ✔"])
-	lines.append("레시피: " + " · ".join(recs))
-	return lines
+		return "지금 만드는 중: %s (%d분 남음)" % [dish_name(String(cooking.dish)), ceili(float(cooking.left))]
+	if target(b) == 0:
+		return "목표 0 — 정해야 일합니다"
+	if store_total(int(b.uid)) >= target(b):
+		return "목표에 닿아 쉼"
+	if unlocked(b).filter(func(rec: Dictionary) -> bool: return menu_on(b, String(rec.id))).is_empty():
+		return "켜진 메뉴가 없어 쉼"
+	if choose_recipe(b).is_empty():
+		return "재료가 없어 쉼"
+	return "만들 준비 중"
+
+
+## 지도 위 건물 머리 (C-130): 「22/30」 · 목표에 닿으면 「✓」 · 목표 0이면 「0」. 식당 · 빵집이 아니거나 짓는 중이면 ""
+func badge(b: Dictionary) -> String:
+	if not is_kitchen(b) or int(b.get("days_left", 0)) > 0:
+		return ""
+	var goal: int = target(b)
+	if goal == 0:
+		return "0"
+	var here: int = store_total(int(b.uid))
+	return "✓" if here >= goal else "%d/%d" % [here, goal]
 
 
 # ── 상함 (새벽) ────────────────────────────────────────
@@ -495,7 +539,8 @@ func load_dict(d: Dictionary) -> void:
 	for key: String in d.get("dishes", {}):
 		var inner: Dictionary = {}
 		for id: String in d.dishes[key]:
-			inner[id] = int(d.dishes[key][id])
+			var now: String = "bread" if id == "bakery_bread" else id  # C-130 전 저장: 빵집 빵 = 빵 레시피
+			inner[now] = int(inner.get(now, 0)) + int(d.dishes[key][id])
 		dishes[int(key)] = inner
 	lots.clear()
 	for key: String in d.get("lots", {}):

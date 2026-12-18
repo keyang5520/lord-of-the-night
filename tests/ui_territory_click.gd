@@ -792,6 +792,7 @@ func _run() -> void:
 	_check(scene._people._spots.size() >= scene._t.residents, "지도 위 영지민 %d명이 걸어 다님" % scene._people._spots.size())
 	await _test_fell(scene)
 	await _test_craft_ui(scene)
+	await _test_dish_ui(scene)
 	await _test_blueprint_ui(scene)
 	await _test_lord_menu(scene)
 	await _test_meal_sleep(scene)
@@ -1541,6 +1542,27 @@ func _test_resident_manager(scene: Control) -> void:
 		var go: Control = row.find_child("RowGo_%d" % id, true, false)
 		inside = inside and _rect(manager._scroll).encloses(_rect(go))
 	_check(aligned and inside, "모든 줄의 기분 · 피로 · 배고픔 막대가 칸 이름 아래 같은 세로줄 · ◎까지 표 칸 안 (C-107)")
+	# 칸 폭 고정: 일터 글 길이 · 「★ 추천」 항목이 달라도 모든 줄의 칸 x · 폭이 같고, 머리글 칸이 바로 위 (C-107)
+	var columns_ok: bool = manager._rows.get_child_count() >= 4
+	# 한 줄의 일터 상자에 아주 긴 글 · 긴 항목을 넣음 (「벌목장 2/2」 vs 「식당 1/3」보다 훨씬 긴 경우)
+	var long_pick: OptionButton = manager._rows.get_child(0).find_child("RowJob_*", true, false)
+	long_pick.add_item("아주 아주 긴 이름의 일터 건물 ★ 추천")
+	long_pick.text = "아주 아주 긴 이름의 일터 건물 3/3"
+	await process_frame
+	await process_frame
+	var cell_keys: Dictionary = {"RowJob": "SortHead_work", "RowSkill": "SortHead_skill", "RowBar_mood": "SortHead_mood", "RowBar_hunger": "SortHead_hunger", "RowHome": "SortHead_home", "RowGo": ""}
+	for row: Node in manager._rows.get_children():
+		var id: int = int(String(row.name).get_slice("_", 1))
+		for prefix: String in cell_keys:
+			var cell: Control = row.find_child("Cell_%s_%d" % [prefix, id], true, false)
+			var first: Control = manager._rows.get_child(0).find_child("Cell_%s_*" % prefix, true, false)
+			columns_ok = columns_ok and cell != null and absf(_rect(cell).position.x - _rect(first).position.x) <= 0.5 and absf(cell.size.x - first.size.x) <= 0.5
+			if cell != null and cell_keys[prefix] != "":
+				var head_cell: Control = manager.find_child(String(cell_keys[prefix]), true, false).get_parent()
+				columns_ok = columns_ok and absf(_rect(head_cell).position.x - _rect(cell).position.x) <= 0.5 and absf(head_cell.size.x - cell.size.x) <= 0.5
+		var job_cell: Control = row.find_child("Cell_RowJob_%d" % id, true, false)
+		columns_ok = columns_ok and absf(job_cell.size.x - ResidentManager._width("work")) <= 0.5
+	_check(columns_ok, "일터 글 길이가 달라도 모든 줄의 일터 · 솜씨 · 막대 · 집 · ◎ 칸이 같은 x · 같은 폭, 머리글이 바로 위 (C-107)")
 	# 솜씨순: 별 많은 순 → 같은 솜씨끼리 → 이름순, 「—」 맨 아래 / 다시 누르면 별 적은 순 (「—」은 그래도 아래). 노는 사람은 늘 맨 위
 	for rev: bool in [false, true]:
 		await _press(manager.find_child("SortHead_skill", true, false))
@@ -1932,6 +1954,52 @@ func _test_craft_ui(scene: Control) -> void:
 			"알림 줄을 누르면 제재소 창 → 알림 사라짐")
 	t.buildings.erase(saw)
 	lg.dirty = true
+	scene._selected_uid = 0
+	scene._refresh()
+
+
+## C-130: 식당 · 빵집 창 「목표 [−] n [+]」 (5씩) · 메뉴 체크 · 🔒 다음 레벨 · 빵집은 「만들 수」 없음
+func _test_dish_ui(scene: Control) -> void:
+	print("[C-130 식당 · 빵집 목표량]")
+	var t: TerritoryLogic = scene._t
+	var k: Kitchen = t.kitchen
+	scene._set_mode(scene.Mode.SELECT)
+	var made: Array[Dictionary] = []
+	for entry: Array in [["canteen", Vector2i(-6, 6)], ["bakery", Vector2i(-6, 10)]]:
+		t.buildings.append({"uid": t.next_uid, "id": entry[0], "pos": t.map.castle_rect().position + entry[1], "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+		t.next_uid += 1
+		made.append(t.buildings[-1])
+	t.logistics.dirty = true
+	var hall: Dictionary = made[0]
+	scene._selected_uid = int(hall.uid)
+	scene._side_view = ""
+	scene._refresh()
+	await process_frame
+	var amount: LineEdit = scene._side.find_child("TargetAmount", true, false)
+	var stew: CheckBox = scene._side.find_child("Menu_fish_stew", true, false)
+	_check(amount != null and amount.text == "30" and scene._side.find_child("CraftRow", true, false) == null and stew != null and stew.disabled and stew.text.contains("🔒2레벨"),
+		"새 식당 창: 목표 30 · 「만들 수」 없음 · 생선 스튜 🔒2레벨")
+	if amount == null:
+		return
+	await _press(scene._side.find_child("TargetPlus", true, false))
+	_check(k.target(hall) == 35 and (scene._side.find_child("TargetAmount", true, false) as LineEdit).text == "35", "「+」 → 35 (5씩)")
+	await _press(scene._side.find_child("TargetMinus", true, false))
+	await _press(scene._side.find_child("TargetMinus", true, false))
+	_check(k.target(hall) == 25, "「−」 두 번 → 25")
+	var porridge: CheckBox = scene._side.find_child("Menu_porridge", true, false)
+	_check(porridge.button_pressed and not porridge.disabled, "1레벨 메뉴 귀리죽은 켜져 있음")
+	await _press(porridge)
+	_check(not Kitchen.menu_on(hall, "porridge") and not (scene._side.find_child("Menu_porridge", true, false) as CheckBox).button_pressed, "귀리죽 체크를 끄면 메뉴에서 빠짐")
+	await _press(scene._side.find_child("Menu_porridge", true, false))
+	_check(Kitchen.menu_on(hall, "porridge"), "다시 누르면 켜짐")
+	scene._selected_uid = int(made[1].uid)
+	scene._refresh()
+	await process_frame
+	_check(scene._side.find_child("TargetRow", true, false) != null and scene._side.find_child("CraftRow", true, false) == null and scene._side.find_child("Menu_fruit_bread", true, false) != null,
+		"빵집 창: 목표 줄 · 과일 빵 메뉴 · 「만들 수」 없음")
+	for b in made:
+		t.buildings.erase(b)
+	t.logistics.dirty = true
 	scene._selected_uid = 0
 	scene._refresh()
 

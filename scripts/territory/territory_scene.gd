@@ -1925,6 +1925,8 @@ func _refresh_side() -> void:
 			_side.add_child(boxes)
 		else:
 			boxes.free()
+		if b.days_left == 0 and Kitchen.is_kitchen(b):  # 식당 · 빵집 목표량 · 메뉴 (C-130)
+			_dish_section(b)
 		if b.days_left == 0 and _t.logistics.is_craft(b):  # 가공 주문 (C-077)
 			_craft_section(b)
 		if data.max_level > 1:
@@ -2404,7 +2406,7 @@ func _craft_section(b: Dictionary) -> void:
 	var ins: PackedStringArray = []
 	for res: String in need:
 		ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(need[res])])
-	var out: String = "빵 %d인분" % _t.rules.bakery_bread if lg.produce_res(b) == "bread" else "%s 1" % TerritoryLogic.resource_name(lg.produce_res(b))
+	var out: String = "%s 1" % TerritoryLogic.resource_name(lg.produce_res(b))
 	_side_label("%s → %s · %d분" % [" · ".join(ins), out, int(_t.rules.produce_minutes.get(b.id, 0))], 13)
 	var loop: bool = c.mode == "loop"
 	var row := HBoxContainer.new()
@@ -2477,6 +2479,103 @@ func _craft_section(b: Dictionary) -> void:
 		var blink: Tween = row.create_tween().set_loops()
 		blink.tween_property(row, "modulate:a", 0.35, 0.45)
 		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+
+
+## 식당 · 빵집 (C-130): 「목표 [−] n [+] 인분 · 지금 22 / 30 (보관 60)」 · 메뉴 체크 (다음 레벨은 🔒, 재료 없으면 흐린 「(고기 없음)」) · 만드는 중.
+## − / + 는 5씩, Shift + 누르기 = 20씩. 숫자 칸을 눌러 직접 입력 → Enter. 목표 0이면 줄이 깜빡 (C-077 「만들 수」와 같은 조작)
+func _dish_section(b: Dictionary) -> void:
+	var k: Kitchen = _t.kitchen
+	var here: int = k.store_total(int(b.uid))
+	var row := HBoxContainer.new()
+	row.name = "TargetRow"
+	row.add_theme_constant_override("separation", 4)
+	var title := Label.new()
+	title.text = "목표"
+	title.add_theme_font_size_override("font_size", 13)
+	row.add_child(title)
+	var step: int = _t.rules.dish_target_step
+	var big: int = _t.rules.dish_target_step_shift
+	var minus := Button.new()
+	minus.name = "TargetMinus"
+	minus.text = "−"
+	minus.tooltip_text = "%d인분 줄이기 (Shift + 누르기 = %d)" % [step, big]
+	minus.focus_mode = Control.FOCUS_NONE
+	row.add_child(minus)
+	var amount := LineEdit.new()
+	amount.name = "TargetAmount"
+	amount.text = str(k.target(b))
+	amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.custom_minimum_size = Vector2(48, 0)
+	amount.max_length = 3
+	amount.tooltip_text = "눌러서 직접 입력 (0 ~ %d) → Enter" % k.cap(b)
+	row.add_child(amount)
+	var plus := Button.new()
+	plus.name = "TargetPlus"
+	plus.text = "+"
+	plus.tooltip_text = "%d인분 늘리기 (Shift + 누르기 = %d)" % [step, big]
+	plus.focus_mode = Control.FOCUS_NONE
+	row.add_child(plus)
+	var now := Label.new()
+	now.name = "TargetNow"
+	now.text = "인분 · 지금 %d / %d (보관 %d)" % [here, k.target(b), k.cap(b)]
+	now.tooltip_text = "이 건물에 늘 이만큼 쌓아 둠. 모자라면 재료가 있는 메뉴를 골라 만들고, 닿으면 쉼.\n요리 · 빵은 상하지 않지만 보관 상한 넘게는 안 쌓임"
+	now.mouse_filter = Control.MOUSE_FILTER_PASS
+	now.add_theme_font_size_override("font_size", 12)
+	row.add_child(now)
+	_side.add_child(row)
+	for pair: Array in [[minus, -1], [plus, 1]]:
+		var button: Button = pair[0]
+		var dir: int = pair[1]
+		button.gui_input.connect(func(event: InputEvent) -> void:  # Shift는 누른 마우스 이벤트에서 읽음 (키를 코드에 안 씀)
+			if event is InputEventMouseButton and event.pressed:
+				button.set_meta("shift", (event as InputEventMouseButton).shift_pressed))
+		button.pressed.connect(func() -> void:
+			k.set_target(b, k.target(b) + dir * (big if button.get_meta("shift", false) else step))
+			_refresh())
+	amount.text_submitted.connect(func(text: String) -> void:
+		if text.strip_edges().is_valid_int():
+			k.set_target(b, int(text.strip_edges()))
+		_refresh())
+	if k.target(b) == 0:  # 0: 「목표」 줄이 깜빡
+		var blink: Tween = row.create_tween().set_loops()
+		blink.tween_property(row, "modulate:a", 0.35, 0.45)
+		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+	# 메뉴 켜기 / 끄기: 지금 레벨 것은 체크, 다음 레벨은 🔒 흐림
+	var menu := GridContainer.new()
+	menu.name = "MenuGrid"
+	menu.columns = 2
+	menu.add_theme_constant_override("h_separation", 8)
+	menu.add_theme_constant_override("v_separation", 0)
+	var level: int = int(b.get("level", 1))
+	for rec: Dictionary in k.menu(b):
+		var id: String = String(rec.id)
+		var check := CheckBox.new()
+		check.name = "Menu_" + id
+		check.focus_mode = Control.FOCUS_NONE
+		check.add_theme_font_size_override("font_size", 12)
+		var ins: PackedStringArray = []
+		for res: String in rec.input:
+			ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(rec.input[res])])
+		check.tooltip_text = "%s → %d인분 · 포만감 +%d%s · %d분" % [" + ".join(ins), int(rec.out), int(rec.satiety),
+			" · 기분 +%d 「%s」" % [int(rec.mood), String(rec.get("mood_text", ""))] if int(rec.get("mood", 0)) > 0 else "", int(rec.minutes)]
+		if int(rec.level) > level:
+			check.text = "%s 🔒%d레벨" % [rec.name, int(rec.level)]
+			check.disabled = true
+			check.modulate.a = 0.5
+		else:
+			var lack: String = k.lacking(rec)
+			check.text = String(rec.name) + (" (%s 없음)" % lack if lack != "" else "")
+			check.button_pressed = Kitchen.menu_on(b, id)
+			if lack != "":
+				check.add_theme_color_override("font_color", TerritoryHud.DIM)
+				check.add_theme_color_override("font_pressed_color", TerritoryHud.DIM)
+			check.toggled.connect(func(_on: bool) -> void:
+				k.toggle_menu(b, id)
+				_refresh())
+		menu.add_child(check)
+	_side.add_child(menu)
+	_side_label("음식: %s" % k.dishes_text(int(b.uid)), 12)
+	_side_label(k.status_line(b), 12)
 
 
 func _storage_section(b: Dictionary) -> void:
@@ -4577,12 +4676,12 @@ class GridView extends Control:
 				continue
 			var data: BuildingData = TerritoryLogic.building_data(b.id)
 			var lines: Array[Array] = []  # [아이콘 id, 글, 색]
-			if b.id == "canteen" or b.id == "bakery":
-				var dish_cap: int = data.storage_cap("dish", int(b.get("level", 1)))
+			if Kitchen.is_kitchen(b):  # 음식 n/목표 (C-130)
+				var dish_goal: int = t.kitchen.target(b)
 				var dish_n: int = t.kitchen.store_total(int(b.uid))
-				lines.append(["food", "음식 %d/%d" % [dish_n, dish_cap], Color(1.0, 0.65, 0.3) if dish_n >= dish_cap else Color.WHITE])
+				lines.append(["food", "음식 %d/%d" % [dish_n, dish_goal], Color(1.0, 0.65, 0.3) if dish_goal == 0 else Color.WHITE])
 			var out_res: String = lg.produce_res(b)
-			if out_res != "" and b.id != "bakery":
+			if out_res != "":
 				var stop: String = lg.stop_reason(b)
 				var text: String = {"full": "창고 가득", "input": "원료 없음", "order": "주문 끝"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
 				lines.append([out_res, text, Color(1.0, 0.65, 0.3) if stop != "" else Color.WHITE])
@@ -5248,6 +5347,8 @@ class PeopleLayer extends Control:
 					draw_string(font, top - Vector2(24, 13), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.75, 0.5))
 				continue
 			var badge: String = lg.craft_badge(b)
+			if badge == "":
+				badge = t.kitchen.badge(b)  # 식당 · 빵집 (C-130): 「22/30」 · ✓ · 0
 			if badge != "":  # 가공 주문 (C-077): 건물 머리 왼쪽 위에 남은 수 · ∞ · ✓ · 0 (흐린 빨강)
 				var bc: Color = {"∞": Color(1.0, 0.85, 0.45), "✓": Color(0.55, 0.95, 0.55), "0": Color(0.9, 0.4, 0.4, 0.75)}.get(badge, Color.WHITE)
 				var at: Vector2 = grid.cell_to_screen(Vector2(b.pos)) + Vector2(cs * 0.15, -cs * 0.15)

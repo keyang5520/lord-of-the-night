@@ -221,7 +221,7 @@ func producers(res: String) -> Array[int]:
 	for b in _terr().buildings:
 		if int(b.days_left) != 0:
 			continue
-		if produce_res(b) == res or (res == "dishes" and b.id == "canteen"):
+		if produce_res(b) == res or (res == "dishes" and b.id == "canteen") or (res == "bread" and b.id == "bakery"):
 			list.append(int(b.uid))
 	return list
 
@@ -707,13 +707,9 @@ func produce_minutes(b: Dictionary) -> float:
 	return base / maxf(eff, 0.01)
 
 
-## 이 건물에 결과를 더 넣을 자리 (빵집 빵은 빵집 안, 나머지는 자원 상한)
+## 이 건물에 결과를 더 넣을 자리 (자원 상한)
 func room_for(b: Dictionary) -> int:
-	var res: String = produce_res(b)
-	if res == "bread":
-		var cap: int = TerritoryLogic.building_data(b.id).storage_cap("dish", int(b.get("level", 1)))
-		return maxi(cap - _terr().kitchen.store_total(int(b.uid)), 0)
-	return room(res)
+	return room(produce_res(b))
 
 
 ## 원료가 자원에 있나 (작업 1번 치. 원료가 없는 건물은 늘 true)
@@ -745,31 +741,26 @@ func stop_reason(b: Dictionary) -> String:
 	return ""
 
 
-## 작업 1번이 끝남: 결과 1개(빵집은 빵 n인분)를 바로 자원에 + 덤 (사냥막 가죽 10%). 「+1 나무」 알림. 가공 주문은 1개 채움 (C-077)
+## 작업 1번이 끝남: 결과 1개를 바로 자원에 + 덤 (사냥막 가죽 10%). 「+1 나무」 알림. 가공 주문은 1개 채움 (C-077)
 func _produce_one(b: Dictionary, phase: String) -> void:
 	var t: TerritoryLogic = _terr()
 	var res: String = produce_res(b)
 	_craft_made(b)
-	var n: int = 1
-	if res == "bread":
-		n = mini(_rules().bakery_bread, room_for(b))
-		t.kitchen.add_dish(int(b.uid), "bakery_bread", n)
-	else:
-		var times: int = 1
-		if b.id == "hunting_lodge" and t.special(b, "hunter"):  # 리라 감독: 고기 ×2 (C-052)
-			times = _rules().supervise_meat
-		elif b.id == "lumber_yard" and t.special(b, "wolf_child"):  # 루 감독: 나무 ×2 (C-059 7장)
-			times = _rules().supervise_wood
-		var amount: int = times * int(_rules().produce_amount.get(b.id, 1))
-		# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 사냥꾼 고기 · 숲의 노파 나무 ×2 (후계자는 50%로) · 드워프식 용광로 강철 ×1.5
-		var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "hunting_lodge", "lumber_yard"] else 0.0
-		if b.id == "smelter" and t.count_built("blast_furnace") > 0:
-			bonus += _rules().furnace_iron
-		while bonus > 0.0:
-			if bonus >= 1.0 or t.rng.randf() < bonus:
-				amount += int(_rules().produce_amount.get(b.id, 1))
-			bonus -= 1.0
-		n = produce(res, amount)
+	var times: int = 1
+	if b.id == "hunting_lodge" and t.special(b, "hunter"):  # 리라 감독: 고기 ×2 (C-052)
+		times = _rules().supervise_meat
+	elif b.id == "lumber_yard" and t.special(b, "wolf_child"):  # 루 감독: 나무 ×2 (C-059 7장)
+		times = _rules().supervise_wood
+	var amount: int = times * int(_rules().produce_amount.get(b.id, 1))
+	# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 사냥꾼 고기 · 숲의 노파 나무 ×2 (후계자는 50%로) · 드워프식 용광로 강철 ×1.5
+	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "hunting_lodge", "lumber_yard"] else 0.0
+	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
+		bonus += _rules().furnace_iron
+	while bonus > 0.0:
+		if bonus >= 1.0 or t.rng.randf() < bonus:
+			amount += int(_rules().produce_amount.get(b.id, 1))
+		bonus -= 1.0
+	var n: int = produce(res, amount)
 	if n <= 0:
 		return
 	var key: String = "b:%d:%s:" % [b.uid, phase]
@@ -783,7 +774,7 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 
 # ── 가공 주문 (C-077): 「n개 만들기」 · 「∞ 계속」, 건물 하나에 주문 하나 ─────────────
 
-## 주문을 받는 가공 건물인가 (제재소 · 벽돌 가마 · 제련소 · 방앗간 · 빵집 · 훈제막, rules.craft_order)
+## 주문을 받는 가공 건물인가 (제재소 · 벽돌 가마 · 제련소 · 방앗간 · 훈제막 …, rules.craft_order. 빵집은 목표량, C-130)
 func is_craft(b: Dictionary) -> bool:
 	return not b.is_empty() and _rules().craft_order.has(String(b.id))
 
@@ -864,12 +855,10 @@ func _craft_made(b: Dictionary) -> void:
 		lines.append(craft_done_text(b))
 
 
-## 「제재소: 판자 10개를 다 만들었습니다」 (빵집은 굽기 n번 = 빵 n × 3인분)
+## 「제재소: 판자 10개를 다 만들었습니다」
 func craft_done_text(b: Dictionary) -> String:
 	var c: Dictionary = craft(b)
 	var name: String = TerritoryLogic.building_data(b.id).display_name
-	if produce_res(b) == "bread":
-		return "%s: 빵 %d번 굽기를 다 마쳤습니다 (빵 %d인분)" % [name, int(c.goal), int(c.goal) * _rules().bakery_bread]
 	return "%s: %s %d개를 다 만들었습니다" % [name, TerritoryLogic.resource_name(produce_res(b)), int(c.goal)]
 
 
@@ -892,11 +881,11 @@ func craft_status(b: Dictionary) -> String:
 	if c.is_empty():
 		return ""
 	var res: String = produce_res(b)
-	var name: String = "빵 굽기" if res == "bread" else TerritoryLogic.resource_name(res)
+	var name: String = TerritoryLogic.resource_name(res)
 	var text: String = ""
 	if c.mode == "loop":
 		var today: int = int(_terr()._got.get("b:%d:day:%s" % [b.uid, res], 0))
-		text = "∞ 계속 · 오늘 %s %d%s" % [TerritoryLogic.resource_name(res), today, "인분" if res == "bread" else "개"]
+		text = "∞ 계속 · 오늘 %s %d개" % [name, today]
 	elif int(c.goal) == 0:
 		text = "만들 수 0개 — 정해야 일합니다"
 	else:
@@ -940,7 +929,7 @@ func _seat(a: Dictionary) -> void:
 			task.stage = "work"
 			a.work = produce_minutes(b)
 		"work":
-			if b.id == "canteen":
+			if Kitchen.is_kitchen(b):  # 식당 · 빵집 (C-130: 같은 조리 고리, 목표량까지)
 				_cook(a, b)
 				return
 			if produce_res(b) == "":
@@ -1009,7 +998,7 @@ func _cook(a: Dictionary, b: Dictionary) -> void:
 	var k: Kitchen = t.kitchen
 	var cooking: Dictionary = b.get("cooking", {})
 	if not cooking.is_empty():
-		cooking.left = float(cooking.left) - a.eff * _star(a, "cook")  # 요리사가 여럿이면 같이 줄임 (칸 3)
+		cooking.left = float(cooking.left) - a.eff * _star(a, String(ResidentBook.SKILL_FOR.get(b.id, "cook")))  # 칸 사람이 여럿이면 같이 줄임 (식당 3 · 빵집 2)
 		if float(cooking.left) <= 0.0:
 			k.finish_cooking(b, a.who)
 			b.erase("cooking")

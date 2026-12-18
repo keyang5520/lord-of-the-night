@@ -109,6 +109,8 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))
 	if t.logistics.is_craft(b):  # 가공 주문 (C-077): 「판자 3 / 10 · 나무 모자람」
 		parts.append(t.logistics.craft_status(b))
+	if Kitchen.is_kitchen(b) and int(b.days_left) == 0:  # 식당 · 빵집 (C-130): 「음식 22 / 목표 30 · 지금 만드는 중: …」
+		parts.append("음식 %d / 목표 %d · %s" % [t.kitchen.store_total(int(b.uid)), t.kitchen.target(b), t.kitchen.status_line(b)])
 	match t.logistics.stop_reason(b):
 		"order":
 			if int(t.logistics.craft(b).goal) > 0 and t.logistics.craft(b).mode == "count":

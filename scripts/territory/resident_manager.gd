@@ -25,6 +25,9 @@ const COLUMNS: Array = [
 	["go", "", 30.0, false],
 ]
 const GAP: int = 4
+## 줄 · 머리줄 높이: 칸 상자(_cell)는 글 길이와 상관없이 이 크기로 고정
+const ROW_H: float = 30.0
+const HEAD_H: float = 24.0
 ## 처음 누를 때 방향: true = 큰 값(또는 나쁜 쪽)이 위. 다시 누르면 반대
 const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mood": false, "fatigue": true, "hunger": false, "home": false}
 ## 거르기 버튼 줄: [key, 글]. "anemia"(빈혈)는 경고에서 왔을 때만 한 칸 더
@@ -396,17 +399,15 @@ func _fill_head() -> void:
 		if not bool(col[3]):
 			var label := Label.new()
 			label.text = String(col[1])
-			label.custom_minimum_size.x = width
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			label.add_theme_font_size_override("font_size", 12)
 			label.add_theme_color_override("font_color", TerritoryHud.DIM)
-			_head.add_child(label)
+			_head.add_child(_cell(label, width, HEAD_H))
 			continue
 		var button := Button.new()
 		button.name = "SortHead_" + key
 		button.flat = true
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size.x = width
 		button.clip_text = true
 		var arrow: String = ""
 		if sort_key == key:
@@ -417,7 +418,8 @@ func _fill_head() -> void:
 		button.add_theme_color_override("font_color", GOLD if sort_key == key else TerritoryHud.DIM)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
-		_head.add_child(button)
+		_no_pad(button)  # 글 시작 x를 줄 안 값(Label · 일터 상자)과 같게
+		_head.add_child(_cell(button, width, HEAD_H))
 
 
 # ── 표 한 줄 ──────────────────────────────────────────
@@ -453,7 +455,6 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var check := CheckBox.new()
 	check.name = "RowCheck_%d" % id
 	check.focus_mode = Control.FOCUS_NONE
-	check.custom_minimum_size.x = _width("check")
 	check.button_pressed = checked.has(id)
 	check.toggled.connect(func(on: bool) -> void:
 		if on:
@@ -461,11 +462,10 @@ func _row(p: Dictionary, mood: int) -> Button:
 		else:
 			checked.erase(id)
 		_fill_multi())
-	row.add_child(check)
+	row.add_child(_cell(check, _width("check"), ROW_H))
 	interactive.append(check)
 	# 이름: 얼굴 + 이름 ♂/♀
 	var name_cell := HBoxContainer.new()
-	name_cell.custom_minimum_size.x = _width("name")
 	name_cell.add_theme_constant_override("separation", 4)
 	var face := TextureRect.new()
 	face.texture = PixelArt.servant(id)
@@ -482,20 +482,20 @@ func _row(p: Dictionary, mood: int) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
-	row.add_child(name_cell)
+	row.add_child(_cell(name_cell, _width("name"), ROW_H))
 	# 상태: 아이콘 하나
 	var state := CenterContainer.new()
 	state.name = "RowState_%d" % id
-	state.custom_minimum_size.x = _width("state")
 	state.add_child(_state_icon(p))
-	row.add_child(state)
+	row.add_child(_cell(state, _width("state"), ROW_H))
 	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
 	var job_pick := OptionButton.new()
 	job_pick.name = "RowJob_%d" % id
 	job_pick.flat = true
 	job_pick.focus_mode = Control.FOCUS_NONE
 	job_pick.clip_text = true
-	job_pick.custom_minimum_size.x = _width("work")
+	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
+	_no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
 	job_pick.add_theme_font_size_override("font_size", 12)
 	job_pick.tooltip_text = book.job_text(p)
 	job_pick.disabled = scene._day_done
@@ -513,46 +513,42 @@ func _row(p: Dictionary, mood: int) -> Button:
 	job_pick.item_selected.connect(func(index: int) -> void:
 		book.seat(p, int(job_keys[index]))
 		scene._refresh())
-	row.add_child(job_pick)
+	row.add_child(_cell(job_pick, _width("work"), ROW_H))
 	interactive.append(job_pick)
 	# 솜씨: 가장 높은 1개 (C-106)
 	var top: String = GateLogic.top_skill(p)
 	var skill_label := Label.new()
 	skill_label.name = "RowSkill_%d" % id
-	skill_label.custom_minimum_size.x = _width("skill")
 	skill_label.clip_text = true
 	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
 	skill_label.add_theme_font_size_override("font_size", 12)
 	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else TerritoryHud.DIM)
-	row.add_child(skill_label)
+	row.add_child(_cell(skill_label, _width("skill"), ROW_H))
 	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
 	for entry: Array in [["mood", mood, true], ["fatigue", int(p.fatigue), false], ["hunger", int(p.satiety), true]]:
 		var cell := CenterContainer.new()
 		cell.name = "RowBar_%s_%d" % [entry[0], id]
-		cell.custom_minimum_size.x = _width(entry[0])
 		cell.add_child(scene._mini_bar(int(entry[1]), bool(entry[2]), BAR_W))
-		row.add_child(cell)
+		row.add_child(_cell(cell, _width(entry[0]), ROW_H))
 	# 집
 	var home := Label.new()
 	home.name = "RowHome_%d" % id
-	home.custom_minimum_size.x = _width("home")
 	home.clip_text = true
 	home.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var homeless: bool = book.homeless().has(p)
 	home.text = "노숙" if homeless else scene._home_name(int(p.home))
 	home.add_theme_font_size_override("font_size", 12)
 	home.add_theme_color_override("font_color", TerritoryHud.BAD if homeless else Color(1, 1, 1, 0.85))
-	row.add_child(home)
+	row.add_child(_cell(home, _width("home"), ROW_H))
 	# ◎ 위치
 	var go := Button.new()
 	go.name = "RowGo_%d" % id
 	go.text = "◎"
 	go.flat = true
 	go.focus_mode = Control.FOCUS_NONE
-	go.custom_minimum_size.x = _width("go")
 	go.tooltip_text = "창을 닫고 이 사람에게로"
 	go.pressed.connect(look_at_person.bind(id))
-	row.add_child(go)
+	row.add_child(_cell(go, _width("go"), ROW_H))
 	interactive.append(go)
 	_ignore_mouse(row, interactive)
 	return button
@@ -563,6 +559,27 @@ func _ignore_mouse(node: Node, keep: Array[Control]) -> void:
 		if child is Control and not keep.has(child):
 			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_ignore_mouse(child, keep)
+
+
+## 칸 상자: 폭 · 높이 고정, 넘치는 건 잘라 냄 (웹의 `width: Npx; overflow: hidden`).
+## 그냥 Control은 자식 크기를 자기 최소 크기에 더하지 않아서, 안의 글이 길어도 칸 폭이 안 늘어남 → 머리줄과 모든 줄이 같은 x
+static func _cell(child: Control, width: float, height: float) -> Control:
+	var box := Control.new()
+	box.name = "Cell_" + String(child.name)
+	box.custom_minimum_size = Vector2(width, height)
+	box.clip_contents = true
+	box.add_child(child)
+	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return box
+
+
+## 버튼 안쪽 여백 없앰 (왼쪽 0 · 오른쪽 2): 머리글 · 일터 상자 글이 Label 값과 같은 x에서 시작
+static func _no_pad(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+		var pad := StyleBoxEmpty.new()
+		pad.content_margin_left = 0
+		pad.content_margin_right = 2
+		button.add_theme_stylebox_override(state, pad)
 
 
 static func _width(key: String) -> float:

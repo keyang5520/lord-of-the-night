@@ -6,11 +6,11 @@ DISH={"bread":30,"porridge":20,"fish":25,"meat":30}   # 1인분 포만감
 RAW={"fruit":15,"fish":20,"meat":20,"grain":5}
 P=dict(fish_min=90,meat_min=100,garden_per_worker=5,garden_cycle=780,bush_fruit=3)
 
-def run(scen, start_bread=40, seed=1, canteen_at=None):
+def run(scen, start_bread=8, seed=1, canteen_at=None, start_grain=15):
     random.seed(seed)
     people=[70.0]*5; kids=[]
     stock={"bread":start_bread,"porridge":0,"fish":0,"meat":0}
-    ing={"grain":0,"fish":0,"meat":0,"fruit":0}
+    ing={"grain":start_grain,"fish":0,"meat":0,"fruit":0}  # C-130: 시작 곡식 15 (마차의 곡식 자루)
     garden={}; bush=6; bush_back=None
     stat={"raw":0,"sick":0,"miss":0}; first_raw=None; first_miss=None
     interviews={1:4,2:6,3:8}; births={1:3,2:5,3:0}
@@ -70,8 +70,8 @@ scens={
  "잘했을 때: 식당 + 텃밭 + 덤불 + 1일 오후 낚시 + 2일 사냥막":([("garden",(1,7),2),("bush",(1,7),1),("fish",(1,13),1),("lodge",(2,9),1)],(1,10)),
  "잘했을 때 + 2일 낚시터 하나 더":([("garden",(1,7),2),("bush",(1,7),1),("fish",(1,13),1),("lodge",(2,9),1),("fish",(2,9),1)],(1,10)),
 }
-for b in (30,40):
-  print(f"== 시작 빵 {b}인분 (포만감 50 아래면 먹음)")
+for b in (8,):  # C-130: 시작 빵 8 + 곡식 15
+  print(f"== 시작 빵 {b}인분 + 곡식 15 (포만감 50 아래면 먹음)")
   for name,(sc,ct) in scens.items():
     r,m,st,sat,left=run(sc,b,canteen_at=ct)
     print(f"  {name:48s} 처음 날것 {r or '-':8s} 처음 굶음 {m or '-':8s} 날것 {st['raw']:3d}끼(배탈 {st['sick']:2d}) 굶은 끼 {st['miss']:3d} | 3일 18시 포만 {sat:4.0f} | 남은 음식 {left:4.0f}")

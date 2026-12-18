@@ -69,7 +69,7 @@ func _stage_costs() -> void:
 		names.append(data.display_name)
 	print("1단계 건물 %d종 한 채씩: 나무 %d · 돌 %d (%s)" % [names.size(), wood, stone, ", ".join(names)])
 	print("시작: 영지민 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 음식 %d · 피 %d" % [_rules.start_residents, _rules.start_gold, _rules.start_wood,
-		_rules.start_stone, _rules.start_steel, _rules.start_food, _rules.start_blood])
+		_rules.start_stone, _rules.start_steel, _rules.start_bread, _rules.start_blood])
 
 
 func _avg(list: Array, key: String) -> float:

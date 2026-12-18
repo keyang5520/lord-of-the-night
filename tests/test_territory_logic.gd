@@ -268,8 +268,8 @@ func _test_start() -> void:
 	_check(t.book.people.map(sig) == other.book.people.map(sig), "언제 시작해도 셋은 같음 (나이 · 피 맛 · 특성 · 솜씨)")
 	var village: Array = t.buildings.map(func(b: Dictionary) -> String: return "%s%s" % [b.id, "" if b.days_left == 0 else "(짓는 중)"])
 	_check(village == ["carpenter"] and t.map.castle_rect().size == Vector2i(3, 3), "시작 마을: 영주 집 3×3 + 건축소만, 창고 없음 (C-063) (%s)" % [village])
-	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.capacity("wood") == 40 and t.food == 30 and t.kitchen.store_total(Logistics.CASTLE) == 30,
-		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 30인분은 영주 집에 (C-024 · C-063)")
+	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.capacity("wood") == 40 and t.food == t.rules.start_bread and t.kitchen.store_total(Logistics.CASTLE) == 8 and t.logistics.stock("grain") == 15,
+		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
 	_check(t.stage_up_text() == "2단계: 영지민 20 + 피 100 + 보스", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
@@ -385,14 +385,14 @@ func _test_new_food() -> void:
 	var grain: int = t.logistics.stock("grain")
 	t.work_until(t.minute + 6 * 60)
 	_check(t.logistics.stock("grain") > grain, "농장: 칸 영지민이 곡식을 만들면 바로 자원에 (%d → %d)" % [grain, t.logistics.stock("grain")])
-	# 빵집: 밀가루 1 → 빵 3, 빵집 안 음식 보관
+	# 빵집 (C-130): 식당과 같은 조리 고리. 밀가루 1 → 빵 3인분, 빵집 안 음식 보관
 	var bakery := _put_building(t, "bakery", Vector2i(4, 0))
 	t.book.set_job(t.book.people[1], "food", bakery.uid)
 	t.logistics._put("flour", 2)
 	t.work_until(t.minute + 3 * 60)
-	var baked: int = int(t._got.get("b:%d:day:bread" % bakery.uid, 0))
-	_check(t.logistics.stock("flour") == 0 and baked == 6, "빵집: 밀가루 1 → 빵 3 (빵집 안, 구운 빵 %d)" % baked)
-	_check(t.logistics.stop_reason(bakery) == "input", "밀가루가 없으면 「원료 없음」")
+	var baked: int = int(t.kitchen.made.get("bread", 0))
+	_check(t.logistics.stock("flour") == 0 and baked == 6 and not t.logistics.is_craft(bakery) and t.logistics.produce_res(bakery) == "", "빵집: 밀가루 1 → 빵 3 (빵집 안, 구운 빵 %d) · 가공 주문 아님" % baked)
+	_check(t.kitchen.status_line(bakery) == "재료가 없어 쉼", "밀가루가 없으면 「재료가 없어 쉼」 (%s)" % t.kitchen.status_line(bakery))
 	# 낚시터: 아무 데나 (C-059)
 	var w := _flat()
 	_rich(w)
@@ -404,7 +404,7 @@ func _test_new_food() -> void:
 	hans.favorite = "bread"
 	hans.memories = []
 	var bk := _put_building(f, "bakery", Vector2i(0, 0))
-	f.kitchen.add_dish(int(bk.uid), "bakery_bread", 3)
+	f.kitchen.add_dish(int(bk.uid), "bread", 3)
 	var src: Dictionary = f.kitchen.best_source(Vector2i(0, 5), hans)
 	_check(not src.is_empty() and int(src.get("uid", -1)) == int(bk.uid), "빵을 좋아하면 빵집부터 (%s)" % [src])
 	f.kitchen.eat(hans, src)
@@ -601,6 +601,7 @@ func _test_food_and_people() -> void:
 	_check(t.book.people.all(func(p: Dictionary) -> bool: return int(p.satiety) >= 25), "다들 포만감 25↑로 하루를 마침")
 	_check(t.residents == 14 and t.happiness >= 40, "행복(기분 평균) %d · 이주민이 저절로 안 옴 (사람은 성문 면접으로만, C-020 ⑥)" % t.happiness)
 	t.food = 0
+	t.logistics.remove("grain", t.logistics.stock("grain"))  # 시작 곡식 (C-130)도 치움
 	report = t.advance_day()
 	_check(t.hunger_days == 1 and report.any(func(l: String) -> bool: return l.contains("끼니를 걸렀습니다")), "음식 · 재료가 없음: 끼니를 거름")
 	t.advance_day()
@@ -654,6 +655,17 @@ func _test_kitchen() -> void:
 	t.logistics.remove("fish", t.logistics.stock("fish"))  # 남은 날생선을 또 먹고 다시 배탈 나지 않게 (C-059: 재고가 하나라 곧바로 다시 먹음)
 	t.work_until(t.minute + t.rules.sick_minutes + 10)
 	_check(not t.book.is_sick(sick[0]), "4시간 지나면 다시 일함")
+	# 시작 음식 (C-130): 세바스의 빵 8 (영주 집) + 곡식 15 → 1일 식당 + 요리사면 바로 귀리죽
+	var ng := _flat()
+	_check(ng.logistics.stock("grain") == 15 and int(ng.kitchen.dishes.get(Logistics.CASTLE, {}).get("sebas_bread", 0)) == 8, "새 게임: 곡식 15 · 영주 집 세바스의 빵 8 (곡식 %d · %s)" % [ng.logistics.stock("grain"), ng.kitchen.dishes_text()])
+	var first_hall := _built(ng, "canteen", Vector2i(0, 0))
+	ng.residents = 4
+	_plain(ng)
+	ng.book.set_job(ng.book.people[0], "owner", first_hall.uid)
+	for q in ng.book.people:
+		q.satiety = 95
+	ng.work_until(ng.minute + 90)
+	_check(ng.kitchen.made_ever.has("porridge") and ng.logistics.stock("grain") < 15, "1일 식당 + 요리사 → 시작 곡식으로 귀리죽 (곡식 %d 남음)" % ng.logistics.stock("grain"))
 	# 조리: 식당 + 요리사 → 생선을 가져와 구운 생선
 	var c := _flat()
 	var hall := _built(c, "canteen", Vector2i(0, 0))
@@ -674,16 +686,51 @@ func _test_kitchen() -> void:
 	_check(String(c.kitchen.choose_recipe(hall).get("id", "")) == "fish_stew", "2레벨: 만들 수 있는 것 중 포만감이 가장 큰 생선 스튜")
 	c.kitchen.dishes[int(hall.uid)] = {"fish_stew": 4}
 	_check(String(c.kitchen.choose_recipe(hall).get("id", "")) != "fish_stew", "한 음식이 절반을 넘으면 다음 음식")
-	c.kitchen.dishes[int(hall.uid)] = {"porridge": c.kitchen.cook_target()}
-	_check(c.kitchen.choose_recipe(hall).is_empty(), "음식이 (어른 + 아이) × 1.5인분이면 요리사가 쉼")
-	_check(c.kitchen.canteen_lines(hall)[-1].contains("훈제 고기 요리 (훈제 고기 없음)") and not c.kitchen.canteen_lines(hall)[-1].contains("빵"), "식당 창: 못 만드는 레시피는 이유 · 빵은 빵집 것 (%s)" % c.kitchen.canteen_lines(hall)[-1])
+	# 목표량 (C-130): 이 건물 음식이 목표에 닿으면 쉼 · 상한보다 크게 못 정함 · 새로 지으면 30
+	var kc: Kitchen = c.kitchen
+	_check(kc.target(hall) == c.rules.dish_target_default and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 30 · 메뉴 8가지 (2레벨이면 다 열림)")
+	hall.erase("cooking")  # 앞 조리가 남아 있으면 「만드는 중」
+	kc.set_target(hall, 10)
+	kc.dishes[int(hall.uid)] = {"porridge": 10}
+	_check(kc.choose_recipe(hall).is_empty() and kc.status_line(hall) == "목표에 닿아 쉼" and kc.badge(hall) == "✓", "목표 10 → 10인분에서 쉼 · 머리 ✓")
+	kc.dishes[int(hall.uid)] = {"porridge": 4}
+	_check(not kc.choose_recipe(hall).is_empty() and kc.badge(hall) == "4/10", "목표보다 적으면 다시 만듦 · 머리 「4/10」")
+	kc.set_target(hall, 999)
+	_check(kc.target(hall) == kc.cap(hall) and kc.cap(hall) == 120, "목표를 상한보다 크게 → 상한 (2레벨 120)으로 잘림")
+	kc.set_target(hall, 30)
+	kc.dishes.clear()
+	kc.toggle_menu(hall, "fish_stew")
+	_check(String(kc.choose_recipe(hall).get("id", "")) not in ["fish_stew", ""] and not Kitchen.menu_on(hall, "fish_stew"), "메뉴 끄기 → 생선 스튜를 안 만듦")
+	kc.toggle_menu(hall, "fish_stew")
+	# 2레벨 새 메뉴: 고기 · 곡식 → 고기 스튜 / 고기 · 과일만 → 과일 소스 고기
+	c.logistics.remove("fish", c.logistics.stock("fish"))
+	c.logistics.add("meat", 5)
+	_check(String(kc.choose_recipe(hall).get("id", "")) == "meat_stew", "2레벨 고기 · 곡식 → 고기 스튜 (%s)" % kc.choose_recipe(hall).get("id", ""))
+	c.logistics.remove("grain", c.logistics.stock("grain"))
+	c.logistics.add("fruit", 5)
+	_check(String(kc.choose_recipe(hall).get("id", "")) == "fruit_glazed_meat", "2레벨 고기 · 과일만 → 과일 소스 고기")
+	var stew: Dictionary = kc.menu(hall).filter(func(rec: Dictionary) -> bool: return rec.id == "meat_stew")[0]
+	_check(kc.lacking(stew) == "곡식", "재료가 없는 메뉴는 「(곡식 없음)」")
+	hall.level = 1
+	c.logistics.remove("meat", c.logistics.stock("meat"))
+	_check(String(kc.choose_recipe(hall).get("id", "")) == "fruit_compote" and kc.unlocked(hall).size() == 4, "1레벨 과일만 → 과일 졸임 (1레벨 메뉴 4가지)")
+	hall.level = 2
+	# 빵집 메뉴: 1레벨 빵 · 과일 빵, 2레벨 생선 파이 · 고기 파이 (60분)
 	var oven: Dictionary = {"uid": c.next_uid, "id": "bakery", "pos": Vector2i(2, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
 	c.next_uid += 1
 	c.buildings.append(oven)
 	c.logistics.add("flour", 4)
-	c.kitchen.dishes.clear()
-	_check(c.kitchen.unlocked(oven).size() == 1 and String(c.kitchen.choose_recipe(oven).get("id", "")) == "bread", "빵집: 빵만 (밀가루 1 → 빵 3인분, C-052)")
+	kc.dishes.clear()
+	_check(kc.unlocked(oven).size() == 2 and String(kc.choose_recipe(oven).get("id", "")) == "fruit_bread", "빵집 1레벨 밀가루 + 과일 → 과일 빵 (빵과 포만감 같음, 기분 큰 쪽)")
+	c.logistics.remove("fruit", c.logistics.stock("fruit"))
+	_check(String(kc.choose_recipe(oven).get("id", "")) == "bread" and int(kc.dish("bread").satiety) == 30 and int(kc.dish("bread").get("mood", 0)) == 0, "밀가루만 → 빵 (포만감 +30 · 기분 없음)")
+	oven.level = 2
+	c.logistics.add("meat", 2)
+	var pie: Dictionary = kc.choose_recipe(oven)
+	_check(String(pie.get("id", "")) == "meat_pie" and int(pie.get("minutes", 0)) == 60, "빵집 2레벨 밀가루 + 고기 → 고기 파이 60분")
+	c.logistics.remove("meat", c.logistics.stock("meat"))
 	c.buildings.erase(oven)
+	c.logistics.add("grain", 10)
 	# 같은 음식 3번 연속 → 「또 귀리죽이야」
 	var p: Dictionary = c.book.people[1]
 	c.kitchen.dishes[int(hall.uid)] = {"porridge": 10}
@@ -708,6 +755,21 @@ func _test_kitchen() -> void:
 	var copy := TerritoryLogic.from_dict(c.map, c.rules, JSON.parse_string(JSON.stringify(c.to_dict())))
 	_check(copy.kitchen.store_total(int(hall.uid)) == 3 and copy.by_uid(hall.uid).get("cooking", {}).get("dish", "") == "porridge" and copy.kitchen.made_ever.has("grilled_fish"),
 		"저장: 음식 · 조리 중 · 만든 적 있는 음식")
+	# 저장: 목표 · 끈 메뉴 (C-130) / 옛 저장: 빵집 빵 → 빵, 빵집 주문은 버리고 목표 30
+	kc.set_target(hall, 15)
+	kc.toggle_menu(hall, "porridge")
+	var oven2 := _put_building(c, "bakery", Vector2i(6, 6))
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
+	for b: Dictionary in saved.buildings:
+		if int(b.uid) == int(oven2.uid):
+			b["craft"] = {"mode": "count", "goal": 3, "done": 0, "told": true}
+	saved.kitchen.dishes[str(oven2.uid)] = {"bakery_bread": 4}
+	var copy2 := TerritoryLogic.from_dict(c.map, c.rules, saved)
+	var hall2: Dictionary = copy2.by_uid(hall.uid)
+	var oven3: Dictionary = copy2.by_uid(oven2.uid)
+	_check(copy2.kitchen.target(hall2) == 15 and not Kitchen.menu_on(hall2, "porridge") and Kitchen.menu_on(hall2, "roast"), "저장 → 불러오기: 목표 15 · 끈 메뉴")
+	_check(int(copy2.kitchen.dishes.get(int(oven2.uid), {}).get("bread", 0)) == 4 and not oven3.has("craft") and copy2.kitchen.target(oven3) == 30,
+		"옛 저장: 빵집 빵 → 빵 4 · 빵집 주문은 버림 · 목표 30")
 	r = r
 
 
@@ -722,7 +784,7 @@ func _test_first_minutes() -> void:
 	var grain: int = t.logistics.stock("grain")
 	t.place("farm", Vector2i(0, 0))
 	_deliver(t)
-	_check(t.first_garden_done and t.logistics.stock("grain") == grain + t.rules.first_farm_grain, "1일 첫 농장 완공: 곡식 +%d 바로 (C-059)" % t.rules.first_farm_grain)
+	_check(t.logistics.stock("grain") == grain, "1일 첫 농장 완공: 곡식 자루 없음 (C-130: 시작 곡식으로)")
 	var grain2: int = t.logistics.stock("grain")
 	t.place("farm", Vector2i(4, 0))
 	_deliver(t)
@@ -747,7 +809,7 @@ func _test_first_minutes() -> void:
 	var got: Array[String] = t.take_events()
 	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 5) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.late_done and copy.first_garden_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
+	_check(copy.late_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
 
 
 ## C-032: 와인 9병 · 영주 굶주림 단계 · 참지 못한 밤
@@ -862,9 +924,9 @@ func _test_run_link() -> void:
 	_check(not lonely.roster().has("blacksmith") and lonely.last_night.joined.is_empty(), "면접에서 안 받으면 볼크는 새벽에 찾아오지 않음")
 	field.loot = {"blood": 100, "gold": 30, "wood": 8, "stone": 2, "meat": 2, "hide": 1, "residents": 3, "potion_small": 1}
 	run.end_field_night(field)
-	_check(t.blood == 100 and t.gold == t.rules.start_gold + 30 and t.wood == t.rules.start_wood + 8 and t.stone == t.rules.start_stone + 2 and t.food == 30 and t.logistics.stock("meat") == 6, "피(상한 100까지, C-022)·금화는 바로, 나무·돌은 창고 (60칸), 식량은 급식소가 없어 땅 더미 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d, C-021)" % [t.blood, t.gold, t.wood, t.stone, t.food])
+	_check(t.blood == 100 and t.gold == t.rules.start_gold + 30 and t.wood == t.rules.start_wood + 8 and t.stone == t.rules.start_stone + 2 and t.food == t.rules.start_bread and t.logistics.stock("meat") == 6, "피(상한 100까지, C-022)·금화는 바로, 나무·돌은 창고 (60칸), 식량은 급식소가 없어 땅 더미 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d, C-021)" % [t.blood, t.gold, t.wood, t.stone, t.food])
 	var portal: Vector2i = t.logistics.portal_door()
-	_check(t.logistics.stock("meat") >= 6 and t.kitchen.store_total(Logistics.CASTLE) == 30, "고기 2 → 고기 재료 6은 바로 자원에, 세바스의 빵 30인분 그대로 (C-024 · C-059, 포탈 %s)" % portal)
+	_check(t.logistics.stock("meat") >= 6 and t.kitchen.store_total(Logistics.CASTLE) == t.rules.start_bread, "고기 2 → 고기 재료 6은 바로 자원에, 세바스의 빵 8인분 그대로 (C-024 · C-059, 포탈 %s)" % portal)
 	_check(t.residents == 6 and t.items.get("hide") == 1 and run.inventory.potion_small == 4, "길 잃은 사람 → 영지민 +3 (3 → 6), 가죽 → 영지 재료, 포션 → 소지품")
 
 	run.night_index = 3
@@ -2530,21 +2592,24 @@ func _test_craft_count() -> void:
 	t.wood = 100
 	_hours(t, 3)
 	_check(t.plank == plank + 4 and lg.craft_left(saw) == 0, "나무가 오면 이어서 4개까지")
-	# 빵집 (칸 2): 3번 굽기 = 빵 9인분, 두 사람이 같은 주문을 나눔
+	# 빵집 (칸 2, C-130): 가공 주문이 아니라 목표량. 두 사람이 한 판을 같이 구움 → 목표 6이면 두 판 (빵 6인분) 뒤 쉼
 	var f := _flat()
 	f.rules.critical_per_efficiency = 0.0
 	f.rules.migrate_per_day = 0
 	f.food = 999
 	var bakery := _put_building(f, "bakery", Vector2i(0, 4))
 	f.logistics.new_craft(bakery)
+	_check(not bakery.has("craft") and f.logistics.craft_badge(bakery) == "", "빵집: 가공 주문 없음 (「만들 수」 · ∞ 없음)")
 	f.book.set_job(f.book.people[0], "food", bakery.uid)
 	f.book.set_job(f.book.people[1], "food", bakery.uid)
+	for q in f.book.people:
+		q.satiety = 100  # 구운 빵을 먹지 않게
 	f.logistics._put("flour", 20)
-	f.logistics.set_craft_goal(bakery, 3)
+	f.kitchen.set_target(bakery, 6)
 	var flour: int = f.logistics.stock("flour")
 	_hours(f, 4)
-	_check(int(f.logistics.craft(bakery).done) == 3 and flour - f.logistics.stock("flour") == 3 and f.logistics.stop_reason(bakery) == "order",
-		"빵집 3 (칸 2명) → 밀가루 3 · 3번 굽기 (빵 9인분) 뒤 멈춤 (밀가루 −%d · 사람 %d명)" % [flour - f.logistics.stock("flour"), f.book.seated(bakery.uid).size()])
+	_check(flour - f.logistics.stock("flour") == 2 and int(f.kitchen.made.get("bread", 0)) == 6 and f.kitchen.status_line(bakery) == "목표에 닿아 쉼",
+		"빵집 목표 6 (칸 2명) → 밀가루 2 · 두 판 (빵 6인분) 뒤 쉼 (밀가루 −%d · 만든 빵 %d · %s)" % [flour - f.logistics.stock("flour"), int(f.kitchen.made.get("bread", 0)), f.kitchen.status_line(bakery)])
 	# 저장 · 옛 저장
 	lg.set_craft_goal(saw, 7)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
