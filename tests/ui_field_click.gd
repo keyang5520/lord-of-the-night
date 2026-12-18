@@ -64,8 +64,32 @@ func _run() -> void:
 			if not Rect2(Vector2.ZERO, Vector2(1152, 648)).grow(1).encloses(rect):
 				inside = false
 				print("    화면 밖: ", child.get_class(), " ", child.name, " ", rect)
-	_check(inside, "시계 · 성까지 · 얻은 것 · 핀 창 · 능력 버튼 · 기록이 모두 화면 안")
+	_check(inside, "시계 알약 · 작은 줄 · 능력 묶음 · 귀환 · 기록 ≡이 모두 화면 안")
 	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
+	# C-116 사냥 맵 정리: 지도 = 화면 전체 · 늘 떠 있는 건 시계 알약 · 아래 능력 묶음 + [귀환] · 기록 ≡
+	_check(scene.MAP_RECT == Rect2(0, 0, 1152, 648), "지도가 화면 전체")
+	var pill: Control = scene.find_child("ClockPill", true, false)
+	var pill_mid: float = pill.global_position.x + pill.size.x / 2.0 if pill != null else -1.0
+	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
+	var abilities: Control = scene.find_child("Abilities", true, false)
+	_check(abilities != null and abilities.is_visible_in_tree() and abilities.global_position.y > 590.0 and _button(scene, "Scent") != null and _button(scene, "Home").global_position.y > 590.0, "아래 가운데 능력 묶음 (C-118대로 4개) + [귀환]")
+	var log_button: Button = _button(scene, "LogButton")
+	var log_panel: Control = scene.find_child("LogPanel", true, false)
+	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
+	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and not _button(scene, "QuestButton").visible, "핀 창 · 「📜 n」은 필요할 때만 (성 · 받은 의뢰 없음)")
+	var info_label: Label = scene.find_child("NightInfo", true, false) as Label
+	_check(info_label != null and info_label.text.begins_with("1일 밤") and info_label.tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
+	log_button.button_pressed = true
+	await _frames(2)
+	_check(log_panel.visible, "≡ → 기록 창 펼침")
+	log_button.button_pressed = false
+	var move := InputEventMouseMotion.new()
+	move.position = scene._site_pos("w_t1")
+	move.global_position = move.position
+	root.push_input(move)
+	await _frames(2)
+	_check(scene._hover == "w_t1" and night.hover_lines("w_t1").size() == 2 and night.hover_lines("w_t1")[1].contains("도착"), "핀에 마우스 → 작은 상자 「이름 · 종류」 · 「n분 → 도착 시각」 (%s)" % [night.hover_lines("w_t1")])
+	_check(scene._picked_path(night.movable_neighbors()) == ["castle", "w_t1"], "마우스를 댄 길만 금색")
 
 	# C-117: M = 확대 3단계 (가까이 → 둘레 → 전체 지도) · 전체 지도에서 거점 · 강한 몹 · 핵심부 아이콘은 안개 속에서도 집힘
 	var near_gap: float = scene._site_pos("castle").distance_to(scene._site_pos("w_t1"))
@@ -108,7 +132,7 @@ func _run() -> void:
 	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
 	_check(night.site_visible("w_t2") and night.movable_neighbors().has("w_t2") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
 	var home: Button = _button(scene, "Home")
-	_check(home != null and home.text.contains("15분"), "귀환 버튼에 성까지 시간 — 지나온 길은 절반 (%s)" % (home.text if home else "?"))
+	_check(home != null and home.text == "귀환 15분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
 	var shadow: Button = _button(scene, "Shadow")
 	var scout: Button = _button(scene, "Scout")
 	var blood_back: Button = _button(scene, "BloodReturn")
@@ -141,7 +165,7 @@ func _run() -> void:
 	await create_timer(1.2).timeout
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
-		"귀환 → 보상 화면, 중단 저장 지움 (%s)" % current_scene.scene_file_path)
+		"귀환 → 보상 화면, 중단 저장 지움 (%s · 밤 지도 %s · 중단 저장 %s)" % [current_scene.scene_file_path, gs.night_map != null, FileAccess.file_exists(gs.SUSPEND_PATH)])
 	# 전리품 카드 (C-115): 뒷면 3장 → 앞면 하나만 뒤집으면 아직 못 고름 → 「모두 뒤집기」
 	var backs: Array[Node] = current_scene.find_children("CardBack_*", "Button", true, false)
 	_check(backs.size() == 3 and current_scene.find_children("Spoil_*", "Button", true, false).is_empty(), "전리품 카드 3장이 뒷면 (%d)" % backs.size())

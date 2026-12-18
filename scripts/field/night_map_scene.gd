@@ -4,14 +4,16 @@ extends Control
 ## C-117: 성이 가운데, 이웃 영지 4곳 (줄기 · 가지 · 잔가지 · 영지 사이 길). 지도는 지금 자리를 가운데로 확대해 보여 주고, M = 확대 3단계 (가까이 → 둘레 → 전체 지도).
 ##
 ## 조작 (controls.md 1장): 이웃 자리 클릭 = 한 칸 이동 (이웃이 아니면 못 가는 이유만). 오른쪽 클릭 = 살펴보기 (정보 + 「여기로 이동」 · 핀치의 뇌물).
-## 1 그림자 걸음 · 2 박쥐 정찰 · 3 피 냄새 · R 귀환 · 피의 귀환 (버튼) · M 전체 지도. 마우스만으로도 전부 (오른쪽 창 · 아래 버튼)
+## 1 그림자 걸음 · 2 박쥐 정찰 · 3 피 냄새 · R 귀환 · 피의 귀환 (버튼) · M 전체 지도. 마우스만으로도 전부 (핀 창 · 아래 버튼)
+## 화면 (C-116): 지도 = 화면 전체. 늘 떠 있는 것 = 위 가운데 시계 알약 · 아래 [귀환 n분] (+ 능력 버튼 묶음) · 구석 기록 ≡.
+## 왼쪽 위 작은 줄 · 「📜 n」 · 핀 창 · 한 줄 알림 · 야영 · 시체 꾸미기는 있을 때만. 핀은 아이콘만 + 마우스 상자, 고른 길만 금색
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
-## 지도 그림 자리 (화면 픽셀): 왼쪽 큰 칸. 오른쪽은 핀 창
-const MAP_RECT: Rect2 = Rect2(16, 64, 800, 460)
+## 지도 그림 자리 (화면 픽셀): 화면 전체. 알약 · 버튼 · 핀 창은 그 위에 뜸 (C-116)
+const MAP_RECT: Rect2 = Rect2(0, 0, 1152, 648)
 const SITE_RADIUS: float = 13.0
 ## 지도 확대 3단계 (M으로 돌림): 가까이 (지금 자리 가운데) · 둘레 · 전체 지도. 지도 한 장 = MAP_RECT 높이 × 배율 (정사각)
 const ZOOMS: Array[float] = [4.6, 2.3, 1.0]
@@ -29,6 +31,8 @@ const BASE_COLOR: Color = Color("8e44ad")
 const CORE_COLOR: Color = Color("4a235a")
 const GOLD: Color = Color("f1c40f")
 const TWIG_COLORS: Dictionary = {"twig_small": Color(0.95, 0.95, 0.95), "twig_good": Color("f1c40f"), "twig_great": Color("e67e22")}
+## 고른 길 (마우스를 댄 이웃 · 살펴보는 이웃 · 가는 중인 길)만 금색 (C-116)
+const PICK_ROAD_COLOR: Color = Color(1.0, 0.85, 0.3)
 ## 핀 아이콘 5묶음 색 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
 const GROUP_COLORS: Dictionary = {"hunt": Color(0.85, 0.55, 0.3), "elite": Color(0.75, 0.3, 0.85), "people": Color(0.95, 0.4, 0.4),
 	"rest": Color(0.4, 0.85, 0.5), "mystery": Color(0.45, 0.7, 0.95), "boss": Color(0.95, 0.15, 0.2)}
@@ -59,16 +63,28 @@ var _vis: Dictionary = {}
 var _camp_button: Button
 var _map_view: MapView
 
+## 위 가운데 알약: 시계 + 「성까지 n → 도착 시각」 (C-116)
+var _pill: PanelContainer
 var _clock: Label
 var _home: Label
+## 왼쪽 위 작은 줄: 날 · 피 · 짐 · 👁 · 사냥 연쇄 · 반격 예고 (자세한 건 툴팁: 지도 이름 · 오늘 얻은 것 · 파티)
 var _info: Label
-var _loot: Label
-## 받은 의뢰 한 줄씩 (C-114, 오른쪽 위 · 의뢰 게시판)
+## 받은 의뢰 · 강한 몹 할 일 (C-114 · C-119): 오른쪽 위 「📜 n」 버튼 → 누르면 펼침
+var _quest_button: Button
+var _quest_panel: PanelContainer
 var _quests: Label
-var _party: Label
+## 핀 창: 핀을 누르거나 도착했을 때만
+var _pin_panel: PanelContainer
 var _pin_box: VBoxContainer
-var _hover_label: Label
+## 기록: 구석 ≡ 버튼 → 누르면 펼침. 새 줄은 아래 가운데 한 줄 알림으로 4초
+var _log_button: Button
+var _log_panel: PanelContainer
 var _log: RichTextLabel
+var _toast: Label
+var _toast_tween: Tween
+## 아래 가운데: 능력 묶음 + [귀환] (늘) · 그 위 줄: 야영 · 시체 꾸미기 (있을 때만)
+var _bar: HBoxContainer
+var _extra: HBoxContainer
 var _scout_button: Button
 var _shadow_button: Button
 var _blood_return_button: Button
@@ -214,13 +230,16 @@ func _gui_input(event: InputEvent) -> void:
 			at = ""
 		if at != _hover:
 			_hover = at
-			_hover_label.text = _night.pin_tooltip(at) if at != "" else "자리에 마우스를 올리면 자세히 보여요."
 			if at != "" and _night.can_move(at):
 				_first_pin(at)
 			_redraw()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var at: String = _site_at((event as InputEventMouseButton).position)
-		if at == "" or not _night.site_visible(at):
+		if at == "" or not (_night.site_visible(at) or _night.site_marked(at)):
+			if _selected != "" and _fly_to == "":  # 빈 곳을 누르면 살펴보던 창을 닫음 (C-116)
+				_selected = ""
+				_show_pin()
+				_redraw()
 			return
 		if event.is_action_pressed("map_pin_info"):
 			_select(at)
@@ -252,6 +271,7 @@ func _select(at: String) -> void:
 	_selected = at
 	_first_pin(at)
 	_clear_pin_box()
+	_pin_panel.visible = true
 	var head := Label.new()
 	head.text = _night.pin_tooltip(at)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -446,6 +466,7 @@ func _end_night() -> void:
 
 func _show_game_over() -> void:
 	_clear_pin_box()
+	_pin_panel.visible = true
 	var head := Label.new()
 	head.text = "영주님이 햇빛에 재가 되었습니다."
 	_pin_box.add_child(head)
@@ -466,12 +487,9 @@ func _show_game_over() -> void:
 func _show_pin() -> void:
 	_clear_pin_box()
 	var options: Array[Dictionary] = _night.pin_options()
-	if options.is_empty():
-		var idle := Label.new()
-		idle.text = "%s\n길로 이어진 밝은 자리를 누르면 한 칸 갑니다.\n\n%s" % [_night.map.site(_night.site).name, _legend()]
-		idle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_pin_box.add_child(idle)
+	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
+	_pin_panel.visible = true
 	var head := Label.new()
 	head.name = "PinTitle"
 	head.text = _night.pin_title()
@@ -501,6 +519,7 @@ static func _legend() -> String:
 
 
 func _clear_pin_box() -> void:
+	_pin_panel.visible = false
 	for child in _pin_box.get_children():
 		_pin_box.remove_child(child)
 		child.queue_free()
@@ -568,20 +587,22 @@ func _draw_map(c: Control) -> void:
 	_draw_faces(c)
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
-	c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(8, 20), _night.map.display_name + ["", "  (둘레 · M)", "  (전체 지도 · M)"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.5))
+	if _zoom_step > 0:  # 확대 단계 (C-116: 지도 이름은 왼쪽 위 작은 줄 툴팁으로)
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 16), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
 	var realm: String = rule_realm()
-	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지
+	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
-		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(8, 40), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, MAP_RECT.size.x - 140, 12, Color((info.color as Color).lightened(0.25), 0.9))
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 48), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, 520, 11, Color((info.color as Color).lightened(0.3), 0.7))
 	if _night.alarm > 0 or realm == "north":  # 북 경보 종 (C-097)
 		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
-		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(MAP_RECT.size.x - 120, 22), bell, HORIZONTAL_ALIGNMENT_RIGHT, 110, 14, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 66), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = []
 	if _fly_to == "" and not _night.returned:
 		near = _night.movable_neighbors()
 		near.append_array(_night.wagon_targets())  # 마차 두 칸도 밝게 (C-112 ③)
 	var thin: float = [1.0, 0.7, 0.45][_zoom_step]  # 확대 단계마다 길 굵기
+	var picked: Array[String] = _picked_path(near)
 	for road in _night.map.roads:
 		if not (_shown(road.a) and _shown(road.b)):
 			continue
@@ -606,10 +627,8 @@ func _draw_map(c: Control) -> void:
 				c.draw_dashed_line(a, b, Color(color.lightened(0.2), alpha), maxf(2.0 * thin, 1.0), 5.0 * thin + 1.0)
 			_:
 				c.draw_dashed_line(a, b, Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5), maxf(2.0 * thin, 1.0), 8.0 * thin + 2.0)
-		if mine and _zoom_step == 0:
-			var m: int = _night.step_minutes(road.b if road.a == _night.site else road.a)
-			if m >= 0:
-				c.draw_string(ThemeDB.fallback_font, (a + b) / 2.0 + Vector2(4, -4), NightMapLogic.duration_text(m), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.75))
+		if _night.road_open(road) and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
+			c.draw_line(a, b, PICK_ROAD_COLOR, maxf(4.0 * thin, 2.0))
 	for s in _night.map.sites:
 		var id: String = String(s.id)
 		if _shown(id):
@@ -618,6 +637,59 @@ func _draw_map(c: Control) -> void:
 			_draw_mark(c, s, 0.55)
 	_draw_footprints(c)
 	_draw_lord(c)
+	_draw_hover_box(c)
+
+
+## 금색으로 그릴 길 (자리 차례): 가는 중이면 그 길, 아니면 마우스를 댄 (없으면 살펴보는) 갈 수 있는 자리까지
+func _picked_path(near: Array[String]) -> Array[String]:
+	var path: Array[String] = []
+	if _fly_to != "":
+		if _fly_home:
+			return _night.home_path(_night.site)
+		return _path_to(_fly_to)
+	for at: String in [_hover, _selected]:
+		if at != "" and near.has(at):
+			return _path_to(at)
+	return path
+
+
+## 지금 자리 → 그 자리 (마차 두 칸이면 가운데 칸을 지나)
+func _path_to(at: String) -> Array[String]:
+	var mid: String = _night.two_step_mid(at) if _night.step_minutes(at) < 0 else ""
+	var path: Array[String] = [_night.site, at]
+	if mid != "":
+		path.insert(1, mid)
+	return path
+
+
+static func _on_path(path: Array[String], a: String, b: String) -> bool:
+	for i in path.size() - 1:
+		if (path[i] == a and path[i + 1] == b) or (path[i] == b and path[i + 1] == a):
+			return true
+	return false
+
+
+## 마우스를 댄 자리 옆 작은 상자 (C-116): 「이름 · 종류」 · 「n분 → 도착 시각」 (+ 잠김 · 피 냄새)
+func _draw_hover_box(c: Control) -> void:
+	if _hover == "" or _fly_to != "" or _night.returned:
+		return
+	var lines: PackedStringArray = _night.hover_lines(_hover)
+	if lines.is_empty():
+		return
+	var font: Font = ThemeDB.fallback_font
+	var width: float = 0.0
+	for line in lines:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	var box := Vector2(width + 16.0, lines.size() * 16.0 + 10.0)
+	var r: float = maxf(_radius(), 5.0)
+	var pos: Vector2 = _site_pos(_hover) + Vector2(r + 8.0, -box.y / 2.0)
+	if pos.x + box.x > MAP_RECT.end.x - 8.0:  # 오른쪽에 자리가 없으면 왼쪽
+		pos.x = _site_pos(_hover).x - r - 8.0 - box.x
+	pos.y = clampf(pos.y, MAP_RECT.position.y + 8.0, MAP_RECT.end.y - box.y - 8.0)
+	c.draw_rect(Rect2(pos, box), Color(0.05, 0.05, 0.08, 0.92))
+	c.draw_rect(Rect2(pos, box), Color(1.0, 0.85, 0.5, 0.5), false, 1.0)
+	for i in lines.size():
+		c.draw_string(font, pos + Vector2(8, 17 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95) if i == 0 else Color(0.8, 0.9, 1.0, 0.9))
 
 
 ## 규칙 한 줄을 보여 줄 영지: 마우스를 올린 자리, 아니면 지금 자리 (성이면 없음)
@@ -707,8 +779,6 @@ func _draw_mark(c: Control, s: Dictionary, fade: float) -> void:
 			var live: bool = state == "open"
 			c.draw_circle(pos, r, Color(Color(0.75, 0.12, 0.15) if live else (Color(0.25, 0.3, 0.25) if state == "slain" else Color(0.4, 0.4, 0.42)), maxf(fade, 0.7)))
 			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.6, r * 0.45), "♛" if state != "slain" else "✓", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.3), Color(GOLD if live else Color(0.8, 0.8, 0.8), maxf(fade, 0.8)))
-	if _zoom_step <= 1 or id == _hover:
-		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-50, r + 12), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 100, 10, Color(1, 1, 1, 0.85 * maxf(fade, 0.7)))
 
 
 ## 발자국 (C-119): 다음 흔적이 있는 쪽 줄기 칸 (보이는 자리만)
@@ -744,11 +814,14 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		c.draw_arc(pos, r, 0, TAU, 24, ring, 2.0 if near.has(id) else 1.5)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
 		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-14, -r - 2), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.5))
-	if close and not _night.site_marked(id) and (id == _night.site or id == _hover or id == _selected or near.has(id)):  # 이름은 지금 자리 · 갈 수 있는 이웃 · 가리킨 자리만 (381자리라 다 쓰면 겹침)
-		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-45, r + 12), String(s.name), HORIZONTAL_ALIGNMENT_CENTER, 90, 10, Color(1, 1, 1, 0.8 * fade))
-	if close and id != _night.site and not _night.returned and _night.step_minutes(id) >= 0 and not _night.reachable(id):
-		c.draw_string(ThemeDB.fallback_font, pos + Vector2(r - 4, -r + 4), "🌅", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.7, 0.4))
-	if pin.is_empty() or (_night.site_marked(id) and not _night.is_battle_pin(pin)):
+	# 이름 · 🌅 · 해골 · 이동 시간 · 피 양은 마우스 상자 · 핀 창으로 (C-116)
+	if pin.is_empty():
+		if not _night.site_marked(id) and bool(Dictionary(_night.pins.get(id, {})).get("done", false)):  # 끝낸 핀: 회색 ✓
+			c.draw_circle(pos, maxf(r - 2.0, 2.5), Color(0.35, 0.35, 0.38, 0.9 * fade))
+			if _zoom_step <= 1:
+				c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.5, r * 0.4), "✓", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.1), Color(0.75, 0.75, 0.78, maxf(fade, 0.7)))
+		return
+	if _night.site_marked(id) and not _night.is_battle_pin(pin):
 		return
 	var kind: String = String(pin.kind)
 	if NightMapLogic.TWIG_KINDS.has(kind):  # 잔가지 끝 등급 (C-117): ◇ 작은 · ◆ 좋은 · 큰 ◆ 아주 좋은
@@ -763,16 +836,26 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		var group: String = NightMapLogic.PIN_GROUPS.get(kind, "mystery")
 		c.draw_circle(pos, maxf(r - 2.0, 2.5), Color(GROUP_COLORS.get(group, Color.GRAY), fade))
 		if _zoom_step <= 1:
-			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.55, r * 0.4), NightMapLogic.GROUP_ICONS.get(group, "?"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.1), Color.BLACK)
+			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.55, r * 0.4), _pin_icon(pin), HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.1), Color.BLACK)
 	if not close:
 		return
-	if _night.is_battle_pin(pin):
-		var skulls: int = _night.danger(pin)
-		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-20, -r - 4), "☠".repeat(skulls) if skulls > 0 else "약함", HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color(Color(1, 0.4, 0.4) if skulls > 0 else Color(0.6, 1, 0.6), maxf(fade, 0.7)))
-	if bool(pin.get("scented", false)) and _night.pin_blood(pin) > 0:  # 피 냄새: 핀마다 피 양
-		c.draw_string(ThemeDB.fallback_font, pos + Vector2(r, 4), "피%d" % _night.pin_blood(pin), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.35, 0.4))
 	if _night.recruit_points.has(id):
 		c.draw_arc(pos, r + 5, 0, TAU, 24, Color(0.4, 0.9, 1.0), 2.0)
+
+
+## 핀 아이콘 (C-116): ⚔ 전투 · ☠ 강적 · ♛ 강한 몹 · ✿ 채집 · ◆ 보물 · ? 그 밖
+func _pin_icon(pin: Dictionary) -> String:
+	var kind: String = String(pin.get("kind", ""))
+	match kind:
+		"boss", "core":
+			return "♛"
+		"gather":
+			return "✿"
+		"treasure":
+			return "◆"
+	if _night.is_battle_pin(pin):
+		return "☠" if NightMapLogic.PIN_GROUPS.get(kind, "") == "elite" else "⚔"
+	return "?"
 
 
 func _draw_lord(c: Control) -> void:
@@ -818,76 +901,176 @@ func _build_ui() -> void:
 	_map_view.clip_contents = true
 	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_map_view)
-	_info = _label(Vector2(16, 8), 14)
-	_clock = _label(Vector2(340, 4), 26)
-	_home = _label(Vector2(340, 38), 14)
-	_loot = _label(Vector2(840, 8), 13)
+	# 왼쪽 위 작은 한 줄 (자세한 숫자는 마우스를 대면)
+	_info = _label(Vector2(16, 10), 13)
+	_info.name = "NightInfo"
+	_info.mouse_filter = Control.MOUSE_FILTER_STOP
+	_info.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	_info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_info.add_theme_constant_override("outline_size", 3)
+	# 위 가운데 알약: 시계 + 성까지
+	_pill = _panel(Color(0.05, 0.05, 0.09, 0.9), 18)
+	_pill.name = "ClockPill"
+	_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pill)
+	var pill_row := HBoxContainer.new()
+	pill_row.add_theme_constant_override("separation", 12)
+	pill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pill.add_child(pill_row)
+	_clock = Label.new()
+	_clock.add_theme_font_size_override("font_size", 20)
+	pill_row.add_child(_clock)
+	_home = Label.new()
+	_home.add_theme_font_size_override("font_size", 13)
+	pill_row.add_child(_home)
+	# 오른쪽 위: 「📜 n」 → 받은 의뢰 · 강한 몹 할 일, 그 아래 핀 창 (있을 때만)
+	_quest_button = Button.new()
+	_quest_button.name = "QuestButton"
+	_quest_button.toggle_mode = true
+	_quest_button.focus_mode = Control.FOCUS_NONE
+	_quest_button.custom_minimum_size = Vector2(56, 30)
+	_quest_button.position = Vector2(MAP_RECT.end.x - 16 - 56, 8)
+	_quest_button.visible = false
+	_quest_button.toggled.connect(func(_on: bool) -> void: _refresh())
+	add_child(_quest_button)
 	var side := VBoxContainer.new()
-	side.position = Vector2(832, 64)
-	side.custom_minimum_size = Vector2(304, 0)
+	side.name = "SidePanels"
+	side.position = Vector2(MAP_RECT.end.x - 16 - 330, 46)
+	side.custom_minimum_size = Vector2(330, 0)
 	side.add_theme_constant_override("separation", 6)
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(side)
+	_quest_panel = _panel(Color(0.05, 0.05, 0.09, 0.9), 6)
+	_quest_panel.name = "QuestPanel"
+	_quest_panel.visible = false
+	side.add_child(_quest_panel)
 	_quests = Label.new()
 	_quests.name = "NightQuests"
-	_quests.custom_minimum_size = Vector2(304, 0)
+	_quests.custom_minimum_size = Vector2(306, 0)
 	_quests.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quests.add_theme_font_size_override("font_size", 12)
 	_quests.add_theme_color_override("font_color", Color(0.95, 0.85, 0.6))
 	_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quests.visible = false
-	side.add_child(_quests)
+	_quest_panel.add_child(_quests)
+	_pin_panel = _panel(Color(0.05, 0.05, 0.09, 0.94), 6)
+	_pin_panel.name = "PinPanel"
+	_pin_panel.visible = false
+	side.add_child(_pin_panel)
 	_pin_box = VBoxContainer.new()
 	_pin_box.name = "PinBox"
-	_pin_box.custom_minimum_size = Vector2(304, 150)
+	_pin_box.custom_minimum_size = Vector2(306, 0)
 	_pin_box.add_theme_constant_override("separation", 6)
-	side.add_child(_pin_box)
-	var sep := HSeparator.new()
-	side.add_child(sep)
-	_hover_label = Label.new()
-	_hover_label.custom_minimum_size = Vector2(304, 0)
-	_hover_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hover_label.add_theme_font_size_override("font_size", 12)
-	_hover_label.modulate = Color(1, 1, 1, 0.8)
-	_hover_label.text = "자리에 마우스를 올리면 자세히 보여요."
-	side.add_child(_hover_label)
-	_party = _label(Vector2(832, 440), 12)
-	var bar := HBoxContainer.new()
-	bar.name = "Abilities"
-	bar.position = Vector2(16, 532)
-	bar.add_theme_constant_override("separation", 8)
-	add_child(bar)
-	_shadow_button = _button(bar, "Shadow", func() -> void:
+	_pin_panel.add_child(_pin_box)
+	# 아래 가운데 (늘): 능력 묶음 (C-118, 1 · 2 · 3 + 피의 귀환) + [귀환 n분]
+	_bar = HBoxContainer.new()
+	_bar.name = "NightBar"
+	_bar.add_theme_constant_override("separation", 8)
+	add_child(_bar)
+	var abilities := HBoxContainer.new()
+	abilities.name = "Abilities"
+	abilities.add_theme_constant_override("separation", 4)
+	_bar.add_child(abilities)
+	_shadow_button = _small_button(abilities, "Shadow", func() -> void:
 		_night.use_shadow()
 		_after_action())
 	_shadow_button.tooltip_text = "그림자 걸음: 켜 두면 다음 전투 칸에서 고름 — 싸우지 않고 지나치기 (핀은 남음) 또는 기습 (적 처음 4초 못 움직임). 다시 누르면 취소 (피 돌려받음)"
-	_scout_button = _button(bar, "Scout", func() -> void:
+	_scout_button = _small_button(abilities, "Scout", func() -> void:
 		_night.use_scout()
 		_after_action())
 	_scout_button.tooltip_text = "박쥐 정찰: 두 칸 안의 안개를 걷고 핀 속 (적 구성 · 보상 · 잔가지 끝 등급)을 미리 봄"
-	_scent_button = _button(bar, "Scent", func() -> void:
+	_scent_button = _small_button(abilities, "Scent", func() -> void:
 		_night.use_scent()
 		_after_action())
-	_home_button = _button(bar, "Home", _go_home)
-	_blood_return_button = _button(bar, "BloodReturn", _blood_return)
+	_scent_button.tooltip_text = "피 냄새: 두 칸 안의 자리를 드러내고 핀마다 피 양 (마우스 상자에)"
+	_blood_return_button = _small_button(abilities, "BloodReturn", _blood_return)
 	_blood_return_button.tooltip_text = "피의 귀환: 어디서든 바로 성으로. 남은 밤은 버리고, 이 밤 얻은 것은 가져감"
-	_camp_button = _button(bar, "Camp", func() -> void:  # 오스릭 야영 (C-053)
+	_home_button = _button(_bar, "Home", _go_home)
+	_home_button.custom_minimum_size = Vector2(120, 34)
+	# 그 위 줄 (있을 때만): 오스릭 야영 · 시체 꾸미기
+	_extra = HBoxContainer.new()
+	_extra.name = "NightExtra"
+	_extra.add_theme_constant_override("separation", 8)
+	add_child(_extra)
+	_camp_button = _button(_extra, "Camp", func() -> void:  # 오스릭 야영 (C-053)
 		_night.camp()
 		_after_action())
 	_camp_button.text = "오스릭 야영 (+1시간)"
-	_fake_button = _button(bar, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
+	_fake_button = _button(_extra, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
 		if _night.fake_hunt():
 			_add_log("시체를 꾸몄다. 내일 마을에 「뱀파이어를 잡았다」는 소문이 돌 것이다.")
 		_after_action())
 	_fake_button.text = "시체를 꾸민다 (+1시간)"
 	_fake_button.tooltip_text = "가짜 뱀파이어 사냥: 내일 새벽 의심 −20 (수배면 −10). 밤 1번 · 7일에 2번"
+	# 아래 가운데 한 줄 알림 (새 기록 한 줄, 4초) · 오른쪽 아래 구석 기록 ≡
+	_toast = Label.new()
+	_toast.name = "NightToast"
+	_toast.position = Vector2(176, MAP_RECT.end.y - 116)
+	_toast.size = Vector2(MAP_RECT.size.x - 352, 22)
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast.clip_text = true
+	_toast.add_theme_font_size_override("font_size", 13)
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_toast.add_theme_constant_override("outline_size", 4)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.modulate.a = 0.0
+	add_child(_toast)
+	_log_panel = _panel(Color(0.05, 0.05, 0.09, 0.94), 6)
+	_log_panel.name = "LogPanel"
+	_log_panel.position = Vector2(MAP_RECT.end.x - 16 - 548, MAP_RECT.end.y - 50 - 300)
+	_log_panel.visible = false
+	add_child(_log_panel)
+	var log_box := VBoxContainer.new()
+	log_box.add_theme_constant_override("separation", 4)
+	_log_panel.add_child(log_box)
 	_log = RichTextLabel.new()
+	_log.name = "NightLog"
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
-	_log.position = Vector2(16, 574)
-	_log.size = Vector2(800, 70)
-	_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_log.custom_minimum_size = Vector2(524, 170)
 	_log.add_theme_font_size_override("normal_font_size", 13)
-	add_child(_log)
+	log_box.add_child(_log)
+	var legend := Label.new()
+	legend.text = _legend()
+	legend.custom_minimum_size = Vector2(524, 0)
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend.add_theme_font_size_override("font_size", 11)
+	legend.modulate = Color(1, 1, 1, 0.6)
+	log_box.add_child(legend)
+	_log_button = Button.new()
+	_log_button.name = "LogButton"
+	_log_button.text = "≡"
+	_log_button.toggle_mode = true
+	_log_button.focus_mode = Control.FOCUS_NONE
+	_log_button.custom_minimum_size = Vector2(40, 34)
+	_log_button.position = Vector2(MAP_RECT.end.x - 16 - 40, MAP_RECT.end.y - 8 - 34)
+	_log_button.toggled.connect(func(on: bool) -> void:
+		_log_panel.visible = on
+		_toast.visible = not on)  # 기록 창이 열려 있으면 한 줄 알림은 숨김
+	add_child(_log_button)
+
+
+## 둥근 어두운 판 (알약 · 창)
+func _panel(color: Color, radius: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(radius)
+	style.set_border_width_all(1)
+	style.border_color = Color(1.0, 0.85, 0.5, 0.25)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
+
+
+## 능력 묶음의 작은 버튼 (글자 12)
+func _small_button(parent: Node, node_name: String, on_press: Callable) -> Button:
+	var button := _button(parent, node_name, on_press)
+	button.custom_minimum_size = Vector2(0, 34)
+	button.add_theme_font_size_override("font_size", 12)
+	return button
 
 
 ## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
@@ -950,23 +1133,35 @@ func _refresh() -> void:
 	var home_at: String = _night.nearest_home(_night.site)
 	_home.text = "%s까지 %s → %s 도착%s" % ["성" if home_at == _night._castle() else String(_night.map.site(home_at).get("name", "거점")), NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
 	_home.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3) if late else Color(0.8, 0.9, 1.0))
-	_info.text = "%d일 밤 · %s · 영지 피 %d%s" % [_night.day, _night.map.display_name, _night.blood_left(), "  ⚔ 연쇄 %d" % _night.chain if _night.chain > 0 else ("  ⚔ 옆 칸 전투로 가면 사냥 연쇄" if _night.chain_hot else "")]
+	_pill.reset_size()
+	_pill.position = Vector2(roundf((MAP_RECT.size.x - _pill.size.x) / 2.0), 6)
+	# 왼쪽 위 작은 줄: 날 · 피 · 짐 · 👁 · 연쇄 · 반격 예고. 자세한 건 툴팁 (지도 이름 · 오늘 얻은 것 · 파티)
 	var parts: PackedStringArray = []
+	var carried: int = 0
 	for key: String in _night.loot:
 		if key != "exp" and int(_night.loot[key]) != 0:
 			parts.append("%s %d" % [_night._item_name(key), _night.loot[key]])
+			if key != "blood":
+				carried += int(_night.loot[key])
+	var chain: String = "  ⚔ 연쇄 %d" % _night.chain if _night.chain > 0 else ("  ⚔ 옆 칸 전투로 가면 사냥 연쇄" if _night.chain_hot else "")
+	_info.text = "%d일 밤 · 🩸 %d · 🎒 %d%s%s%s" % [_night.day, _night.blood_left(), carried, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "", chain,
+		"  · " + _run.counter_text() if _run.counter_text() != "" else ""]
+	var tip: PackedStringArray = ["%d일 밤 · %s" % [_night.day, _night.map.display_name], "영지 피 %d" % _night.blood_left(),
+		"오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")]
 	if _night.suspicion > 0:
-		parts.append("내일 의심 +%d" % _night.suspicion)
-	_loot.text = "오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")
-	_quests.text = quest_lines()
-	_quests.visible = _quests.text != ""
-	var lines: PackedStringArray = []
+		tip.append("내일 의심 +%d" % _night.suspicion)
 	for unit in _run.tonight_party():
 		var data: UnitData = unit.at_level(_run.levels.get(unit.id, 1))
 		var status: String = "부상" if _run.injured.has(unit.id) else "HP %d/%d" % [_run.carried_hp(data), data.max_hp]
 		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
-		lines.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
-	_party.text = "\n".join(lines)
+		tip.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
+	_info.tooltip_text = "\n".join(tip)
+	# 받은 의뢰 · 강한 몹 할 일: 「📜 n」 (있을 때만) → 누르면 펼침
+	_quests.text = quest_lines()
+	var quest_count: int = _quests.text.split("\n", false).size()
+	_quest_button.visible = quest_count > 0
+	_quest_button.text = "📜 %d" % quest_count
+	_quest_panel.visible = quest_count > 0 and _quest_button.button_pressed
 	_shadow_button.text = "1 그림자 걸음 피%d (%d)%s" % [_night.rules.shadow_blood, _night.shadow_left, " ✓" if _night.shadow_ready else ""]
 	_shadow_button.disabled = (_night.shadow_left <= 0 or _night.blood_left() < _night.rules.shadow_blood) and not _night.shadow_ready
 	_scout_button.text = "2 박쥐 정찰 피%d (%d)" % [_night.rules.bat_scout_blood, _night.scout_left]
@@ -977,17 +1172,38 @@ func _refresh() -> void:
 	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
 	_camp_button.visible = _night.in_party(NightMapLogic.OSRIC)
 	_camp_button.disabled = not _night.can_camp()
-	_home_button.text = "귀환 (%s)" % NightMapLogic.duration_text(home)
+	_home_button.text = "귀환 %s" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
+	_bar.reset_size()
+	_bar.position = Vector2(roundf((MAP_RECT.size.x - _bar.size.x) / 2.0), MAP_RECT.end.y - 8 - _bar.size.y)
+	_extra.visible = _camp_button.visible or _fake_button.visible
+	_extra.reset_size()
+	_extra.position = Vector2(roundf((MAP_RECT.size.x - _extra.size.x) / 2.0), _bar.position.y - 6 - _extra.size.y)
 	var now: int = (_night.start_clock + _night.minutes) % (24 * 60)
 	if now >= 5 * 60 and now < 12 * 60 and not _night.returned:  # 처음 05:00 (C-061)
 		GameState.first("first_dawn", "Home")
 	_redraw()
 
 
+## 기록 한 줄: 기록 창 (≡)에 쌓고, 아래 가운데 한 줄 알림으로 4초 (C-116)
 func _add_log(text: String) -> void:
-	if _log != null and text != "":
-		_log.append_text(text + "\n")
+	if _log == null or text == "":
+		return
+	_log.append_text(text + "\n")
+	_toast.text = _plain(text)
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast.modulate.a = 1.0
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(4.0)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.6)
+
+
+## [color=…] 같은 꾸밈 표시를 뺀 글
+static func _plain(text: String) -> String:
+	var re := RegEx.new()
+	re.compile("\\[/?[a-z]+[^\\]]*\\]")
+	return re.sub(text, "", true)
 
 
 ## 받은 의뢰 (C-114): 「📜 늑대를 치워 주세요 · 1 / 3」 한 줄씩. 새벽에 반영되는 처치 · 구출은 오늘 밤 잡은 수를 더해 보여 줌

@@ -800,6 +800,36 @@ func pin_blood(pin: Dictionary) -> int:
 	return total
 
 
+## 마우스 상자 줄들 (C-116): 「이름 · 종류 ☠」 · 「n분 → 도착 시각」 (또는 못 가는 이유) · 잠김 · 피 냄새로 본 피 양
+func hover_lines(site_id: String) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var s: Dictionary = map.site(site_id)
+	if s.is_empty():
+		return lines
+	var pin: Dictionary = pin_at(site_id)
+	var head: String = String(s.get("name", site_id))
+	if not pin.is_empty():
+		head += " · " + String(pin.get("title", KIND_NAMES.get(pin.kind, pin.kind)))
+		if is_battle_pin(pin) and danger(pin) > 0:
+			head += " " + "☠".repeat(danger(pin))
+	elif bool(Dictionary(pins.get(site_id, {})).get("done", false)):
+		head += " · 끝낸 곳"
+	lines.append(head)
+	if site_id == site:
+		lines.append("지금 자리")
+	elif can_move(site_id):
+		var m: int = step_minutes(site_id) if step_minutes(site_id) >= 0 else two_step_minutes(site_id)
+		lines.append("%s → %s 도착" % [duration_text(m), clock_text(minutes + m)])
+	else:
+		lines.append(move_block_reason(site_id))
+	var lock: String = strong_lock_reason(site_id) if not pin.is_empty() and String(pin.kind) in ["boss", "core"] else ""
+	if lock != "":
+		lines.append("잠김 — " + lock)
+	if bool(pin.get("scented", false)) and pin_blood(pin) > 0:
+		lines.append("얻을 피 약 %d" % pin_blood(pin))
+	return lines
+
+
 ## 핀 툴팁 줄들: 종류 · 위험도 · 보상 · 이동 시간 · (리라) 적 구성
 func pin_tooltip(site_id: String) -> String:
 	var pin: Dictionary = pin_at(site_id)
