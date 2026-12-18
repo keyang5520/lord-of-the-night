@@ -3738,14 +3738,13 @@ sites = Array[Dictionary]([{
 "kind": "branch",
 &"name": "지하 묘소 언덕 · 옛길",
 "near_k": 15,
-"pins": "event|ruin|gather|treasure|wanted",
+"pins": "event|ruin|gather|treasure",
 "pos": Vector2(0.5029, 0.7788),
 "realm": "south",
 "role": "",
 "trunk_k": 0,
 "twig_depth": 0,
 "twig_end": false,
-&"wanted": "grave_digger",
 "zone": "south_deep"
 }, {
 &"enemy_level": 9,

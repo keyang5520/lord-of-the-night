@@ -54,7 +54,6 @@ const VILLAGES: Dictionary = {"dwarf_village": "res://data/villages/dwarf_villag
 ## 현상수배 정예 (C-053 ⑦ · C-085: 자리마다). 이름은 임시 (writer 몫). 한 번 잡으면 끝 (flags "wanted:<id>").
 ## 나오는 자리 = 지도에서 wanted가 그 id인 자리 (tools/make_frontier.gd FIXED). 그런 자리가 없는 줄은 지도에 안 나옴 (기획 확인 중)
 const WANTED: Array[Dictionary] = [
-	{"id": "grave_digger", "name": "(임시) 무덤 파는 수사", "group": "ruin_skeleton|ruin_golem|ruin_skeleton", "level": 8, "gold": 120},
 	{"id": "black_powder", "name": "(임시) 검은 화약", "group": "bandit_raider|powder_bandit|powder_bandit", "level": 10, "gold": 120},
 	{"id": "iron_howl", "name": "(임시) 쇠울음", "group": "were_scout|were_scout|wolf", "level": 11, "gold": 180},
 	{"id": "rust_beard", "name": "(임시) 녹슨 수염", "group": "dwarf_shield|dwarf_gunner|turret", "level": 12, "gold": 200},

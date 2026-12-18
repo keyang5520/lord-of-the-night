@@ -64,8 +64,12 @@ var battles_tonight: int = 0
 var edict_offer: PackedStringArray = []
 ## 이번 밤 이긴 전투 수 (금색 확률, rewards.md 3장)
 var night_wins: int = 0
-## 오늘 밤 현상수배 정예를 잡았나 (C-059 금색 보장, C-053이 세움)
+## 오늘 밤 현상수배 정예를 잡았나 (C-059 금색 보장, 귀환 정산이 세움)
 var bounty_tonight: bool = false
+## 오늘 밤 금색 보장 (C-129): 강한 몹 처치 · 영지 가장 깊은 거점 (20칸)을 처음 엶 · 포위 방어 승리 (귀환 정산이 세움)
+var spoils_gold_night: bool = false
+## 오늘 밤 쓰러뜨린 문지기 이름 ("" = 없음) — 두 번 고르기 (C-129)
+var gatekeeper_tonight: String = ""
 ## 모은 피·금화 (영지로 갈 것, 지금은 기록만)
 var blood: int = 0
 var gold: int = 0
@@ -483,7 +487,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		picks_left = _picks_for_night(is_boss_night())
 
 
-## 귀환 보상 고르기 수 (rewards.md 3장): 이긴 전투가 없으면 0, 보스를 잡으면 2
+## 귀환 보상 고르기 수 (rewards.md 3장): 이긴 전투가 없으면 0, 문지기를 잡은 밤 (밤 지도) · 보스 밤 (고정 전투 런)은 2 — 최대 2
 func _picks_for_night(boss: bool) -> int:
 	if night_wins <= 0:
 		return 0
@@ -495,6 +499,8 @@ func finish_return() -> void:
 	picks_left = 0
 	edict_offer.clear()
 	boss_killed = false
+	gatekeeper_tonight = ""
+	spoils_gold_night = false
 	night_index += 1
 	if not is_finished():
 		_begin_night()
@@ -505,6 +511,8 @@ func _begin_night() -> void:
 	battle_index = 0
 	night_wins = 0
 	bounty_tonight = false
+	spoils_gold_night = false
+	gatekeeper_tonight = ""
 	lord_hp_penalty = 0
 	captives.clear()
 	night_done = false
@@ -1944,7 +1952,9 @@ func next_skill_pick() -> Dictionary:
 	if not skill_offer.is_empty():
 		return skill_offer
 	var team: Dictionary = roster()
-	for unit_id: String in team:
+	var order: Array = team.keys()  # 귀환 화면 순서 (C-129): 영주 → 동료 (이번 레벨업) → 새로 합류한 동료의 지나간 고르기
+	order.sort_custom(func(a: String, b: String) -> bool: return _pick_rank(a) < _pick_rank(b))
+	for unit_id: String in order:
 		var data: UnitData = team[unit_id]
 		var level: int = int(levels.get(unit_id, 1))
 		for lv in range(int(skill_done.get(unit_id, 1)) + 1, level + 1):
@@ -1958,6 +1968,10 @@ func next_skill_pick() -> Dictionary:
 				continue
 			if not data.is_lord and not plan.companion_pick_levels.has(lv):
 				skill_done[unit_id] = lv
+				if plan.companion_unique_levels.has(lv):  # 짝수 자동 강화는 한 줄 알림 (C-129)
+					skill_notes.append("%s Lv%d · 고유 스킬 강화" % [data.display_name, lv])
+				elif lv == plan.companion_extra_slot_level:
+					skill_notes.append("%s Lv%d · 스킬 칸 +1" % [data.display_name, lv])
 				continue
 			if not data.is_lord and data.levelup_skills.size() >= 6:  # 방향 ① vs ② (C-056): 그 단계의 두 장
 				var tier: int = plan.companion_pick_levels.find(lv)
@@ -1991,6 +2005,13 @@ func next_skill_pick() -> Dictionary:
 					skill_offer = {"unit_id": unit_id, "level": lv, "ids": ["refine_cd:" + card.id, "refine_pow:" + card.id]}
 					return skill_offer
 	return {}
+
+
+## 레벨업 고르기 순서 (C-129): 영주 0 · 고를 것이 하나뿐인 동료 1 · 지나간 고르기가 쌓인 (새로 합류한) 동료 2
+func _pick_rank(unit_id: String) -> int:
+	if unit_id == "lord":
+		return 0
+	return 2 if pending_picks(unit_id) >= 2 else 1
 
 
 ## 레벨업 스킬 고르기: 동료 칸이 차 있으면 forget_id를 잊고 배움. 성공하면 true
@@ -2749,6 +2770,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 					inventory[key] = inventory.get(key, 0) + amount
 				else:
 					stock[key] = stock.get(key, 0) + amount
+	_spoils_night_marks(night)  # 금색 보장 · 두 번 고르기 (C-129): 깃발을 합치기 전에 새로 생긴 것을 셈
 	for flag: String in night.flags:
 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
 	captives.append_array(night.captives)
@@ -2796,7 +2818,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	if night.suspicion > 0:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
-	picks_left = _picks_for_night(boss_killed)
+	picks_left = _picks_for_night(gatekeeper_tonight != "")
 	last_night = {"rested": false, "gained": gained.duplicate(), "before_loss": before_loss, "dawn_loss": lost_ratio > 0.0, "prisoners": _jail_captives(), "notes": notes, "joined": [], "night_work": _night_work()}
 	dawn_pending = true
 	return gained
@@ -2937,13 +2959,13 @@ func make_kin(unit_id: String, forced: bool = false) -> String:
 
 # ── 귀환 보상: 밤의 전리품 · 칙령 (rewards.md · cards.md, C-055) ─────────
 
-## 칙령 칸: 3으로 시작 → 2단계 승급 4 → 3단계 승급 5 → 3단계 보스(21일)를 잡으면 6 (cards.md 2장)
+## 칙령 칸: 3으로 시작 → 2단계 승급 4 → 3단계 승급 5 → 처음으로 문지기를 잡으면 6 (cards.md 2장, C-129)
 func edict_slots() -> int:
 	var slots: int = plan.edict_slots_base
 	if territory != null:
 		slots += mini(maxi(territory.stage - 1, 0), 2)
-		if territory.boss_stage >= 3:
-			slots += 1
+	if field_flags.keys().any(func(k: String) -> bool: return k.begins_with("gate:")):
+		slots += 1
 	return slots
 
 
@@ -3007,14 +3029,35 @@ func edict_tag_level(tag: String) -> int:
 	return edict_set.tag_level(tag)
 
 
-## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가: 보스 밤 · 4승 이상 · 보스 처치 추가 고르기 · 현상수배 처치 · 초소 장악 (C-059)
+## 이번 고르기가 금색(희귀 이상) 1장을 보장하는가 (C-129): 강한 몹 처치 · 가장 깊은 거점을 처음 엶 · 포위 방어 승리 ·
+## edict_gold_wins (7)승 이상 · 현상수배 처치 · 문지기 처치 두 번째 고르기 (고정 전투 런은 보스 밤)
 func edict_gold_guaranteed() -> bool:
-	return is_bonus_pick() or is_boss_night() or night_wins >= 4 or bounty_tonight
+	return is_bonus_pick() or is_boss_night() or night_wins >= plan.edict_gold_wins or bounty_tonight or spoils_gold_night
 
 
-## 보스를 잡은 밤의 두 번째 고르기 (금색 보장, 유니크 후보 포함)
+## 두 번째 고르기 (금색 보장, 유니크 후보 포함): 밤 지도 = 문지기를 잡은 밤, 고정 전투 런 = 보스 밤
 func is_bonus_pick() -> bool:
-	return boss_killed and picks_left == 1
+	return (gatekeeper_tonight != "" if is_field() else boss_killed) and picks_left == 1
+
+
+## 귀환 정산 (C-129): 이 밤에 새로 생긴 깃발로 금색 보장 · 문지기 이름을 셈 (field_flags에 합치기 전에 부름)
+func _spoils_night_marks(night: NightMapLogic) -> void:
+	for key: String in night.flags:
+		if field_flags.has(key):
+			continue
+		if key.begins_with("slain:"):  # 강한 몹 (경계 강적 · 문지기)
+			spoils_gold_night = true
+			var at: String = key.get_slice(":", 1)
+			if String(night.map.site(at).get("role", "")) == "gate":
+				gatekeeper_tonight = String(night.map.strong.get(at, {}).get("name", "문지기"))
+		elif key.begins_with("base_open:"):  # 영지 가장 깊은 거점 (20칸)을 처음 엶 (교차 마을 · 다른 거점은 아님)
+			var s: Dictionary = night.map.site(key.get_slice(":", 1))
+			if String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == 20:
+				spoils_gold_night = true
+		elif key.begins_with("wanted:"):  # 현상수배 처치
+			bounty_tonight = true
+	if night.siege_result == "held":  # 포위 방어 승리
+		spoils_gold_night = true
 
 
 ## 지금 고를 전리품 3장. 이미 뽑아 둔 게 있으면 그대로 (저장 · 불러오기로 다시 뽑지 못하게)
@@ -3432,7 +3475,7 @@ func _draw_edicts(count: int) -> PackedStringArray:
 	var gold_night: bool = edict_gold_guaranteed()
 	var weights: PackedInt32Array = plan.edict_weights_gold if gold_night else plan.edict_weights
 	weights = weights.duplicate()
-	if night_wins <= 2 and not gold_night:  # 1~2승: 금색 확률 낮음 (희귀 · 유니크 절반, C-004 임시)
+	if night_wins <= plan.edict_low_wins_max and not gold_night:  # 1~3승: 금색 확률 낮음 (희귀 · 유니크 절반, C-129 · C-004 임시)
 		for i in range(2, weights.size()):
 			weights[i] = maxi(roundi(weights[i] * plan.edict_low_wins_gold_mult), 1)
 	var picked: Array[CardData] = []
@@ -3589,7 +3632,7 @@ func to_dict() -> Dictionary:
 		"injured": injured.duplicate(),
 		"picks_left": picks_left,
 		"menu_seen": menu_seen.duplicate(true),
-		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins, "bounty_tonight": bounty_tonight,
+		"edict_set": edict_set.to_dict(), "edict_offer": Array(edict_offer), "night_wins": night_wins, "bounty_tonight": bounty_tonight, "spoils_gold_night": spoils_gold_night, "gatekeeper_tonight": gatekeeper_tonight,
 		"blood": blood,
 		"gold": gold,
 		"inventory": inventory.duplicate(),
@@ -3625,6 +3668,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x) if String(x).contains(":") or String(x) == "refine" else "edict:" + String(x)))
 	run.night_wins = int(d.get("night_wins", 0))
 	run.bounty_tonight = bool(d.get("bounty_tonight", false))
+	run.spoils_gold_night = bool(d.get("spoils_gold_night", false))
+	run.gatekeeper_tonight = String(d.get("gatekeeper_tonight", ""))
 	run.blood = int(d.get("blood", 0))
 	run.gold = int(d.get("gold", 0))
 	for key: String in d.get("inventory", {}):

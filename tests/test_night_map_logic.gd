@@ -21,6 +21,7 @@ func _init() -> void:
 	_run("강한 몹 · 흔적 (C-119): 늘 지도에 · 잠김/열림 · 흔적 3 → 문지기 · 발자국 · 할 일", _test_strong)
 	_run("영지 분노 (C-119): 전투 +3 · 안 간 밤 −15 · 30 순찰대 · 60 포위 · 사신 · 100 반격", _test_realm_rage)
 	_run("핵심부 결전 (C-119): 확인 · 연속 전투 3 · 준비 효과 · 승리 = 1막 끝 · 패배 → 반격 → 게임 오버", _test_finale)
+	_run("밤의 전리품 맞추기 (C-129): 금색 보장 · 7승 / 1~3승 · 문지기 두 번 · 6번째 칸", _test_spoils_fit)
 	_run("사냥 연쇄 (C-118): 이동 0분 · 최대 3 · 끊김", _test_chain)
 	_run("털기 위험 (C-118): 레벨 누적 · 정예 · 보상 배율 · 지면 다 잃음", _test_loot_more)
 	_run("튜토리얼 밤 2 (2일, 동): 도적 야영지 구출 · 더 털기 · 성 지나기 · 채집", _test_tutorial_night2)
@@ -1058,10 +1059,8 @@ func _test_frontier_pins() -> void:
 	_check(int(elite.loot.get("gold", 0)) > 0 and elite.pin_at("w_t1").is_empty(), "강적을 이기면 보물상자")
 	# 현상수배 (자리마다)
 	var wanted: NightMapLogic = _night(9)
-	var abbot: String = wanted._wanted_site("grave_digger")
-	_check(String(wanted._next_wanted().get("id", "")) == "grave_digger" and wanted.site_realm(abbot) == "south" and wanted._pick_site("wanted", true) == abbot, "현상수배: 남쪽 깊은 곳의 뼈 수도원장 (%s)" % abbot)
-	wanted.flags["wanted:grave_digger"] = true
-	_check(String(wanted._next_wanted().get("id", "")) == "black_powder" and wanted.site_realm(wanted._pick_site("wanted", true)) == "east", "잡으면 다음: 동쪽의 검은 화약")
+	_check(wanted._wanted_site("grave_digger") == "" and not NightMapLogic.WANTED.any(func(w: Dictionary) -> bool: return String(w.id) == "grave_digger"), "남쪽 현상수배는 없음 (C-129: 남쪽 문지기 뼈 수도원장과 겹쳐 뺌)")
+	_check(String(wanted._next_wanted().get("id", "")) == "black_powder" and wanted.site_realm(wanted._pick_site("wanted", true)) == "east", "첫 현상수배: 동쪽의 검은 화약")
 	# 드워프 장소 (북 가지 고정 자리): 정찰 · 보급 창고 · 공방
 	var dw: NightMapLogic = _night(18, ["lord"])
 	dw.dwarf_rage = 50
@@ -1729,3 +1728,68 @@ func _test_finale() -> void:
 	run4.hunters.held = 2
 	run4.finish_hunters()
 	_check(run4.act_over == "exposed", "교단의 진격을 못 막으면 「들킨 영주」로 1막 끝")
+
+
+## C-129 밤의 전리품: 금색 보장 = 강한 몹 처치 · 가장 깊은 거점 (20칸) 첫 밤 · 포위 방어 승리 · 7승 · 현상수배 / 1~3승 금색 절반 / 문지기 밤만 두 번 (최대 2) / 첫 문지기 → 칙령 6번째 칸
+func _test_spoils_fit() -> void:
+	var make := func(wins: int, flags: Dictionary, held: bool = false) -> RunState:
+		var r := RunState.new(load("res://data/run/stage1_field.tres"))
+		r.rng.seed = 4
+		r.start()
+		r.prologue = false
+		r.night_index = 5
+		var n: NightMapLogic = r.make_night_map()
+		n.wins = wins
+		for key: String in flags:
+			n.flags[key] = flags[key]
+		if held:
+			n.siege_result = "held"
+		r.end_night_map(n)
+		return r
+	var plain: RunState = make.call(6, {})
+	_check(plain.picks_left == 1 and not plain.edict_gold_guaranteed() and not plain.spoils_gold_night, "6승 밤: 한 번 고르기 · 금색 보장 아님")
+	var seven: RunState = make.call(7, {})
+	_check(seven.edict_gold_guaranteed() and seven.plan.edict_gold_wins == 7 and seven.plan.edict_low_wins_max == 3, "7승 밤: 금색 보장")
+	var elite: RunState = make.call(2, {"slain:e_t5": true})
+	_check(elite.spoils_gold_night and elite.gatekeeper_tonight == "" and elite.picks_left == 1 and elite.edict_gold_guaranteed() and not elite.is_bonus_pick(), "경계 강적 처치 밤: 금색 보장 · 한 번")
+	var gate: RunState = make.call(2, {"slain:n_t17": true, "gate:north": true})
+	_check(gate.gatekeeper_tonight == "국경 사령관" and gate.picks_left == 2 and not gate.is_bonus_pick() and gate.edict_gold_guaranteed(), "문지기 처치 밤: 두 번 고르기 (첫 번째도 금색 보장)")
+	gate.picks_left = 1
+	_check(gate.is_bonus_pick(), "두 번째 고르기 = 보너스 (유니크 후보)")
+	var both: RunState = make.call(3, {"slain:n_t17": true, "gate:north": true, "slain:w_t5": true, "slain:e_t17": true, "gate:east": true})
+	_check(both.picks_left == 2, "강한 몹을 여럿 잡아도 최대 2번")
+	var deep: RunState = make.call(2, {"base_open:w_t20": true})
+	var shallow: RunState = make.call(2, {"base_open:w_t7": true})
+	_check(deep.spoils_gold_night and not shallow.spoils_gold_night, "가장 깊은 거점 (20칸)을 처음 연 밤만 금색 보장 (7칸 거점은 아님)")
+	var again := RunState.new(load("res://data/run/stage1_field.tres"))
+	again.start()
+	again.prologue = false
+	again.night_index = 6
+	again.field_flags["base_open:w_t20"] = true
+	var n2: NightMapLogic = again.make_night_map()
+	n2.wins = 2
+	again.end_night_map(n2)
+	_check(not again.spoils_gold_night, "이미 열려 있던 거점은 다시 세지 않음")
+	_check(make.call(1, {}, true).spoils_gold_night, "포위 방어 승리 밤: 금색 보장")
+	var bounty: RunState = make.call(1, {"wanted:black_powder": true})
+	_check(bounty.bounty_tonight and bounty.edict_gold_guaranteed(), "현상수배 처치 밤: 금색 보장")
+	# 1~3승 금색 절반
+	var low: RunState = make.call(3, {})
+	var mid: RunState = make.call(4, {})
+	var share := func(r: RunState) -> float:
+		var gold: int = 0
+		for i in 2000:
+			for card_id: String in r._draw_edicts(1):
+				if RunState.load_edict(card_id).grade >= BattleTypes.Grade.RARE:
+					gold += 1
+		return gold / 2000.0
+	var low_share: float = share.call(low)
+	var mid_share: float = share.call(mid)
+	_check(low_share < mid_share * 0.75, "3승 밤은 희귀 · 유니크 절반 (%.3f vs 4승 %.3f)" % [low_share, mid_share])
+	# 칙령 6번째 칸: 처음 문지기를 잡으면
+	var before: int = plain.edict_slots()
+	_check(gate.edict_slots() == before + 1, "첫 문지기 처치 → 칙령 칸 +1 (%d → %d)" % [before, gate.edict_slots()])
+	# 저장 · 순서
+	var copy := RunState.from_dict(gate.plan, JSON.parse_string(JSON.stringify(gate.to_dict())))
+	_check(copy.gatekeeper_tonight == "국경 사령관" and copy.spoils_gold_night, "저장: 문지기 이름 · 금색 보장 밤")
+	_check(gate._pick_rank("lord") == 0, "레벨업 고르기는 영주가 먼저")

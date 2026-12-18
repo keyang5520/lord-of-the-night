@@ -53,8 +53,11 @@ extends Resource
 ## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 금색 보장 밤 (cards.md 4장)
 @export var edict_weights: PackedInt32Array = [60, 28, 10, 2]
 @export var edict_weights_gold: PackedInt32Array = [40, 35, 20, 5]
-## 1~2승 밤은 희귀 · 유니크 확률에 곱함 (「금색 확률 낮음」, C-004 임시)
+## edict_low_wins_max (3)승 이하 밤은 희귀 · 유니크 확률에 곱함 (「금색 확률 낮음」, C-004 임시)
 @export var edict_low_wins_gold_mult: float = 0.5
+## 금색 낮춤이 걸리는 승수 (이하) · 금색 보장 승수 (이상) — C-129: 한 밤 전투 5~6 (C-118)에 맞춤, 가안
+@export var edict_low_wins_max: int = 3
+@export var edict_gold_wins: int = 7
 ## 다시 뽑기 피 · 건너뛰기 금화 (rewards.md 3장)
 @export var edict_reroll_blood: int = 20
 @export var edict_skip_gold: int = 20

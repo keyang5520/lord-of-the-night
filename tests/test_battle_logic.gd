@@ -1181,16 +1181,16 @@ func _test_edicts() -> void:
 	# 서재: 서랍 넓히기 피 100 → 150
 	run.blood = 260
 	_check(run.drawer_slots() == 4 and run.buy_drawer_slot() and run.buy_drawer_slot() and run.drawer_slots() == 6 and run.blood == 10 and not run.buy_drawer_slot(), "서랍 4 → 5 (피 100) → 6 (피 150)")
-	# 금색 보장: 4승 밤은 희귀 이상 1장
+	# 금색 보장: 7승 밤은 희귀 이상 1장 (C-129)
 	var all_gold: bool = true
 	for i in 30:
 		run.edicts.clear()
 		run.edict_offer.clear()
-		run.night_wins = 4
+		run.night_wins = 7
 		run.rng.seed = 100 + i
 		var spoils: Array[Dictionary] = run.make_spoils_offer()
 		all_gold = all_gold and spoils.any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
-	_check(all_gold, "4승 밤은 금색 칙령 1장 보장 (30번)")
+	_check(all_gold, "7승 밤은 금색 칙령 1장 보장 (30번, C-129)")
 	# C-059: 현상수배 처치 밤도 금색 보장, 칙령 약 절반 (없는 종류 몫은 칙령으로)
 	for flag in ["bounty_tonight"]:
 		var gold_ok: bool = true
@@ -1209,9 +1209,9 @@ func _test_edicts() -> void:
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
 	_check(edict_share > 0.48 and edict_share < 0.63 and float(kinds.get("decree", 0)) / 2000.0 > 0.15 and kinds.has("trinket") and kinds.has("blueprint") and kinds.has("visitor"), "전리품 종류: 칙령 약 55%% (다듬기 대상이 없으면) · 포고 약 20%% · 장신구 · 설계도 · 찾아온 사람 모두 나옴 (%s)" % [kinds])
-	# C-115: 표 값 = 등급 확률 (3승 밤 60 · 28 · 10 · 2%) — 카드 장수와 상관없음
+	# C-115: 표 값 = 등급 확률 (4승 밤 60 · 28 · 10 · 2%) — 카드 장수와 상관없음
 	run.edicts.clear()
-	run.night_wins = 3
+	run.night_wins = 4
 	var grades: Dictionary = {}
 	for i in 3000:
 		for card_id: String in run._draw_edicts(1):

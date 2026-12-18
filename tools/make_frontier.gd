@@ -67,7 +67,7 @@ const VILLAGES: Dictionary = {"n_t7": "dwarf_village", "w_t7": "wolf_village", "
 ## 고정 장소: 영지 → {붙은 줄기 칸: [가지의 몇 번째 칸, 핀 종류 또는 "wanted:<id>"]}
 const FIXED: Dictionary = {
 	"north": {9: [2, "scout"], 12: [2, "depot"], 15: [2, "workshop"]},
-	"south": {15: [1, "wanted:grave_digger"]}, "east": {12: [1, "wanted:black_powder"]}, "west": {15: [1, "wanted:iron_howl"]},
+	"east": {12: [1, "wanted:black_powder"]}, "west": {15: [1, "wanted:iron_howl"]},
 }
 
 ## 강한 몹 (C-119): 자리 (role elite 경계 강적 · gate 문지기) → [적 id, 이름, 무리, 레벨]. 늘 지도에 있고 날짜 마감 없음

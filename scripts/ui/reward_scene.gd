@@ -65,7 +65,7 @@ func _ready() -> void:
 
 func _show_offer(note: String = "") -> void:
 	var offer: Array[Dictionary] = _run.make_spoils_offer()
-	var head: String = "보스를 잡았다 — 한 번 더 고른다. " if _run.is_bonus_pick() else ""
+	var head: String = ("%s를 쓰러뜨렸다 — 한 번 더 고른다. " % _run.gatekeeper_tonight if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
 	_clear("%s%s밤의 전리품 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d · 남은 고르기 %d)" % [note, head, _run.edicts.size(), _run.edict_slots(),
 		_run.edict_set.drawer.size(), _run.drawer_slots(), _run.picks_left])
 	if offer.is_empty():
