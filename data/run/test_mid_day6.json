@@ -1,0 +1,68 @@
+{
+	"_comment": "C-145 테스트 영지 (개발용, 숫자는 전부 임시 값). TestPreset이 읽어 게임 함수로 런을 채움. data/run/test_*.json마다 시작 메뉴에 한 줄",
+	"title": "🏰 테스트 영지 · 6일 아침",
+	"info": [
+		"중반 영지: 서장 끝 · 영주 Lv6 · 영지민 28 · 건물 30채 · 동료 3 (브람 Lv5 외 2)",
+		"내일 7일 감찰 · 6일 밤 남작의 덫 · 지금 저장을 덮어씀"
+	],
+	"day": 6,
+	"nights_done": 5,
+	"lord": {
+		"level": 6,
+		"weapon": {"id": "iron_blade", "plus": 1},
+		"accessory": "ashen_fang_tooth",
+		"book_pages": ["beast"],
+		"memory": ""
+	},
+	"hunters": [
+		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
+		{"star": 1, "job": "warrior", "level": 4},
+		{"star": 2, "job": "healer", "level": 4}
+	],
+	"hunter_fatigue": 20,
+	"supervisors": [
+		{"star": 2, "building": "lumber_yard"},
+		{"star": 1, "building": "farm"}
+	],
+	"residents": {"total": 28, "wanderers": 3, "satiety": 60, "fatigue": 30, "blood_vol": 100},
+	"suspicion": 20,
+	"buildings": [
+		{"id": "carpenter", "count": 1, "level": 2},
+		{"id": "hunters_quarters", "count": 1, "level": 2},
+		{"id": "hunters_guild", "count": 1, "level": 2},
+		{"id": "training_yard", "count": 1},
+		{"id": "canteen", "count": 1},
+		{"id": "storehouse", "count": 1, "level": 2},
+		{"id": "dormitory", "count": 1},
+		{"id": "house", "count": 7},
+		{"id": "hovel", "count": 2},
+		{"id": "lumber_yard", "count": 2},
+		{"id": "quarry", "count": 1},
+		{"id": "sawmill", "count": 1},
+		{"id": "brick_kiln", "count": 1},
+		{"id": "farm", "count": 2},
+		{"id": "fishing_hut", "count": 1},
+		{"id": "hunting_lodge", "count": 1},
+		{"id": "well", "count": 1},
+		{"id": "flowerbed", "count": 2},
+		{"id": "herb_hut", "count": 1},
+		{"id": "quest_board", "count": 1}
+	],
+	"site": {"id": "house", "progress": 0.5},
+	"ruins_cleared": 4,
+	"canteen": {"dish": "porridge", "servings": 30, "target": 30},
+	"resources": {
+		"gold": 150, "blood": 45, "wood": 60, "stone": 40, "plank": 15, "brick": 10,
+		"steel": 0, "ore": 0, "grain": 40, "fish": 10, "meat": 10
+	},
+	"edicts": {"equipped": ["sharp_fangs", "stone_roads"], "drawer": ["busy_hands"]},
+	"night": {
+		"reveal": [
+			{"realm": "west", "trunk_to": 5, "branches": true},
+			{"realm": "east", "trunk_to": 3, "branches": false}
+		],
+		"flags": ["slain:w_t5", "clue:west:1", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3"],
+		"rage": {"west": 25, "east": 10, "south": 0, "north": 0}
+	},
+	"audit": {"studied": ["crest", "mother"], "study_day": 5, "envoy": "polite"}
+}

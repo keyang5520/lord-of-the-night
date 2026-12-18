@@ -63,6 +63,8 @@ func _ready() -> void:
 	scroll.add_child(list)
 	root = list
 
+	for preset: Dictionary in TestPreset.list():  # 테스트 영지 (C-145): 맨 위, 파일마다 한 줄
+		_make_preset_entry(root, preset)
 	for encounter in GameState.list_encounters():
 		_make_entry(root, encounter)
 
@@ -85,6 +87,38 @@ func _make_entry(parent: Container, encounter: EncounterData) -> Button:
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(info)
 	return button
+
+
+## 테스트 영지 줄 (C-145): 테스트 전투 줄과 같은 틀. 설명 두 줄 = JSON info
+func _make_preset_entry(parent: Container, preset: Dictionary) -> Button:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	parent.add_child(row)
+	var button := Button.new()
+	button.name = "TestPreset_" + String(preset.path).get_file().get_basename()
+	button.text = String(preset.get("title", "테스트 영지"))
+	button.custom_minimum_size = Vector2(220, 64)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.pressed.connect(_test_preset.bind(String(preset.path)))
+	row.add_child(button)
+	var info := Label.new()
+	info.text = "\n".join(PackedStringArray(preset.get("info", [])))
+	info.add_theme_font_size_override("font_size", 14)
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(info)
+	return button
+
+
+func _test_preset(path: String) -> void:
+	if GameState.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨와 같은 말)
+		ConfirmBox.ask("테스트 영지로 시작하시겠습니까?", ["지금 저장은 지워집니다"], _start_test_preset.bind(path))
+		return
+	_start_test_preset(path)
+
+
+func _start_test_preset(path: String) -> void:
+	GameState.start_test_run(path)
+	get_tree().change_scene_to_file(GameState.run_scene())
 
 
 func _new_game() -> void:

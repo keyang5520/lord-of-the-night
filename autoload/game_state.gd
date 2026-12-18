@@ -133,6 +133,14 @@ func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 	save_run()
 
 
+## 테스트 영지 (C-145, 개발용): 새 런 → data/run/test_*.json 상태로 채움 → 저장 (지금 저장을 덮어씀). 그 뒤는 보통 런과 같음
+func start_test_run(path: String) -> Array[String]:
+	start_new_run()
+	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(path))
+	save_run()
+	return warn
+
+
 ## 밤 화면: 밤 지도 (C-049) 또는 꺼 둔 걷는 필드
 func field_scene() -> String:
 	var rules: FieldRules = load(FIELD_RULES)

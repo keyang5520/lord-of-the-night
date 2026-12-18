@@ -1,0 +1,91 @@
+extends SceneTree
+## 테스트 영지 (C-145): data/run/test_mid_day6.json을 새 런에 채운 뒤 상태 · 저장 · 하루 진행 확인 (화면 없이).
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_test_preset.gd
+
+const PRESET: String = "res://data/run/test_mid_day6.json"
+const PLAN: String = "res://data/run/stage1_field.tres"
+
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	print("[테스트 영지 · 6일 아침 (C-145)]")
+	var list: Array[Dictionary] = TestPreset.list()
+	_check(list.size() >= 1 and list[0].path == PRESET and String(list[0].title).contains("6일 아침") and (list[0].info as Array).size() == 2,
+		"data/run/test_*.json → 메뉴 줄 (%d개, 맨 앞 %s)" % [list.size(), list[0].get("title", "?") if not list.is_empty() else "없음"])
+	var run := RunState.new(load(PLAN))
+	run.rng.seed = 7
+	run.start()
+	run.territory.rng.seed = 7
+	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(PRESET))
+	_check(warn.is_empty(), "프리셋 값이 다 들어감 (경고 %s)" % [warn])
+	_check_state(run, "적용 뒤")
+	# ⑤ 저장 → 읽기
+	var saved: Variant = JSON.parse_string(JSON.stringify(run.to_dict()))
+	var loaded: RunState = RunState.from_dict(load(PLAN), saved)
+	_check(loaded != null, "to_dict → from_dict")
+	if loaded != null:
+		_check_state(loaded, "저장 · 읽기 뒤")
+	# ⑥ 하루를 돌려도 에러 없음 (06:00 정리 → 하루 닫기)
+	var t: TerritoryLogic = run.territory
+	t.start_day()
+	var report: Array[String] = run.run_day()
+	_check(report is Array and t.book.people.size() >= 20, "start_day · run_day() 한 번 (보고 %d줄, 영지민 %d)" % [report.size(), t.book.people.size()])
+	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _check_state(run: RunState, when: String) -> void:
+	var t: TerritoryLogic = run.territory
+	print("  — ", when)
+	# ① 날 · 서장 · 안내
+	_check(run.territory_day() == 6 and t.day == 6 and t.minute == 0 and not run.prologue and not run.opening.active() and not t.guide_on and not t.first_days
+		and run.night_done and not run.dawn_pending, "6일 06:00 · 서장 끝 · 안내 꺼짐 · 처음 3일 잠금 풀림 (영지 날 %d)" % run.territory_day())
+	# ② 건물 · 영지민 · 동료 · 감독관
+	var built: int = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0).size()
+	var sites: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) > 0)
+	_check(built == 30 and sites.size() == 1 and String(sites[0].id) == "house" and absf(t.build_progress(sites[0]) - 0.5) < 0.01,
+		"완공 30채 + 짓는 중 오두막 1 (50%%) (완공 %d · 현장 %d)" % [built, sites.size()])
+	_check(_level_of(t, "carpenter") == 2 and _level_of(t, "storehouse") == 2 and _level_of(t, "hunters_guild") == 2 and _level_of(t, "hunters_quarters") == 2,
+		"건축소 · 창고 · 사냥 길드 · 사냥꾼 숙소 Lv2")
+	_check(t.book.people.size() == 28 and t.book.homeless().size() == 2, "영지민 28 · 노숙 2 (%d · %d)" % [t.book.people.size(), t.book.homeless().size()])
+	_check(run.hunter_list.size() == 3 and run.sup_list.size() == 2 and run.hunter_slots() == 2 and run.hunter_beds() == 4,
+		"사냥꾼 3 · 감독관 2 · 파티 칸 2 · 침대 4 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_beds()])
+	var bram: String = run.opening.bram_id()
+	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "브람 Lv5 · 숙소에 입주 (%s)" % bram)
+	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()
+	_check(supervised == 2, "감독관 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
+	# ③ 영주
+	_check(int(run.levels.get("lord", 0)) == 6 and run.next_skill_pick().is_empty() and run.lord_known().size() >= 6, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.lord_known().size())
+	var weapon: Dictionary = run.equipped_gear("lord", "weapon")
+	var trinket: Dictionary = run.equipped_gear("lord", "accessory")
+	_check(not weapon.is_empty() and int(weapon.plus) == 1 and String(trinket.get("id", "")) == "ashen_fang_tooth", "무기 +1 · 장신구 송곳니 이빨")
+	_check(run.book_page_done("beast"), "피의 도감 짐승 쪽 완성 (기억 카드는 C-004: 송곳니는 기억 카드가 없음)")
+	_check(run.edicts.size() == 2 and run.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
+	# ④ 자원
+	var over: Array[String] = []
+	for key: String in Logistics.STORED:
+		var cap: int = t.logistics.capacity(key)
+		if cap >= 0 and t.logistics.stock(key) > cap:
+			over.append(key)
+	_check(over.is_empty() and t.blood <= t.blood_cap() and t.gold == 150 and t.blood == 45 and t.wood == 60 and t.suspicion == 20,
+		"자원이 상한 안 · 금화 150 · 피 45 · 나무 60 · 의심 20 (넘침 %s)" % [over])
+	# 밤의 땅 · 감찰
+	_check(run.field_flags.has("seen:w_t5") and run.field_flags.has("seen:e_t3") and not run.field_flags.has("seen:e_t4") and run.field_flags.has("slain:w_t5")
+		and int(run.realm_rage.west) == 25, "서 1~5칸 · 동 1~3칸 밝힘 · 서 경계 강적 처치 · 서 분노 25")
+	_check(t.audit.studied.size() == 2 and t.audit.envoy_choice == "polite" and not t.audit.tax_paid, "에버른 가 공부 2/3 · 남작의 사자 정중히 · 세금 안 냄")
+
+
+func _level_of(t: TerritoryLogic, id: String) -> int:
+	for b: Dictionary in t.buildings:
+		if String(b.id) == id and int(b.days_left) == 0:
+			return int(b.get("level", 1))
+	return 0
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  ok   ", label)
+	else:
+		_failures += 1
+		print("  FAIL ", label)
