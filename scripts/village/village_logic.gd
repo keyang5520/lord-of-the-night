@@ -170,14 +170,11 @@ func _quest_options(list: Array[Dictionary]) -> void:
 		if night.favor_quest_open and String(night.pins.get(r.favor_quest_site, {}).get("kind", "")) != "dwarf_quest" and not night.favor_quest_done:
 			list.append(_opt("quest", "의뢰를 받는다: 깊은 갱도의 정예 광물 짐승 (+%d분, 호감 +%d)" % [r.village_quest_minutes, r.favor_quest]))
 		return
-	if data.quest.is_empty() or occupied():
+	if data.quest.is_empty() or occupied() or night.flags.has("quest_done:" + data.id) or String(night.pins.get(String(data.quest.site), {}).get("village_quest", "")) == data.id:  # 마을마다 한 번 (C-141)
 		return
-	var last: int = int(night.flags.get("quest_day:" + data.id, -100))
 	var why: String = ""
 	if favor() < 30:
 		why = "호감 30 필요"
-	elif night.day - last < r.village_quest_every:
-		why = "%d일마다" % r.village_quest_every
 	list.append(_opt("quest", "의뢰를 받는다: %s (+%d분, 호감 +%d)" % [String(data.quest.get("title", "의뢰")), r.village_quest_minutes, r.favor_quest], why))
 
 

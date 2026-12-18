@@ -11,8 +11,8 @@ need = {
 "bakery": 1
 }
 reward = {
-"gold": 20,
 "happy": 3
 }
 weight = 8
 text = "갓 구운 빵 냄새가 나는 마을에서 살고 싶어요."
+grade = 2

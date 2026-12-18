@@ -7,3 +7,8 @@ abandoned_wagon,버려진 마차,1,10,,바퀴가 빠진 마차. 짐칸이 묵직
 wounded_bandit,부상당한 도적,1,10,,다리를 다친 도적이 칼을 내려놓고 목숨을 빕니다.,포로로 데려간다,10,포로:bandit,피를 마신다,10,피:+8,놓아준다,0,
 grave_robber,무덤 도굴꾼,1,0,pin,등불 하나가 무덤 사이를 오갑니다. 삽질 소리. 누가 남의 무덤을 파고 있습니다.,눈감아 준다 (몫을 받음),10,금화:+25;의심_다음날:+2,쫓아낸다,10,전투:bandit|bandit_archer,피를 마신다,10,피:+10;의심_다음날:+3
 hunter_trap,함정 숲길,1,0,pin,풀숲 사이로 쇠사슬이 반짝입니다. 사냥꾼이 깔아 둔 덫 길입니다.,조심조심 지나간다,30,,덫을 거둬 간다 (늑대 매복 50%),20,금화:+15;매복:50,돌아간다,0,
+sq_n_trapped_wolf,덫에 걸린 사냥꾼,0,0,sidequest,은덫에 다리가 물린 늑대인간 사냥꾼이 이를 드러낸다. 「…뱀파이어 냄새. 먹을 거면 빨리 해라.」,덫을 연다 (은 · 영주 HP 10%),10,영주HP%:-10;서브:sq_n_trapped_wolf:start,피를 마신다,10,피:+20;서브:sq_n_trapped_wolf:bad,지나간다,0,서브:sq_n_trapped_wolf:pass
+sq_n_relic,은빛 순례자,0,0,sidequest,쓰러진 순례자가 성물 상자를 품에 안고 있다. 상자는 비어 있다. 「…가져갔소. 은도끼를 든 자들이.」,성으로 데려간다,10,서브:sq_n_relic:start,지나간다,0,서브:sq_n_relic:pass,,,
+sq_n_miner,광부의 지도,0,0,sidequest,죽어 가는 드워프 광부가 지도 조각을 내민다. 「…내 몫은 동생에게. 교역 마을에 있소.」,지도를 받는다,10,서브:sq_n_miner:start,지나간다,0,서브:sq_n_miner:pass,,,
+sq_n_serfs,쫓기는 농노 가족,0,0,sidequest,남작의 사냥꾼 셋이 밧줄에 묶인 농노 넷을 몰고 간다. 아이 하나가 뒤를 돌아본다.,끼어든다 (전투),0,전투:road_patrol|bandit_archer|road_patrol;서브:sq_n_serfs:start,지나간다,0,서브:sq_n_serfs:pass,,,
+sq_n_outrider,은빛 척후,0,0,sidequest,은 망토의 기병이 말에서 내려 땅을 살핀다. 「…변경 장부에 없는 연기.」 그는 장부에 무언가를 적고 떠난다.,쫓는다,0,서브:sq_n_outrider:start,지나간다,0,서브:sq_n_outrider:pass,,,

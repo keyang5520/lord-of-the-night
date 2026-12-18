@@ -1,0 +1,124 @@
+[gd_resource type="Resource" script_class="QuestTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/quest_table.gd" id="1_rwyjj"]
+
+[resource]
+script = ExtResource("1_rwyjj")
+rows = Array[Dictionary]([{
+"goal": "25단계 「칙령 장착」",
+"grade": 0,
+"id": "m1",
+"recruit_pick": [],
+"stage": 1,
+"sub": 0,
+"title": "서장 · 잿빛 송곳니",
+"unique": ""
+}, {
+"goal": "7일 감찰 결과가 나옴 (등급 상관없이)",
+"grade": 2,
+"id": "m2",
+"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"],
+"stage": 2,
+"sub": 0,
+"title": "장부에 오르기",
+"unique": "감찰 등급 보상 그대로 · ★4 영입 1명"
+}, {
+"goal": "셋 다 외움 · 또는 7일 06:00",
+"grade": 0,
+"id": "m2a",
+"recruit_pick": [],
+"stage": 2,
+"sub": 1,
+"title": "에버른 가 공부",
+"unique": ""
+}, {
+"goal": "7일 감찰 결과가 나옴",
+"grade": 0,
+"id": "m2b",
+"recruit_pick": [],
+"stage": 2,
+"sub": 2,
+"title": "감찰 준비 — 감찰 장부 ✔",
+"unique": ""
+}, {
+"goal": "동 흔적 3",
+"grade": 3,
+"id": "m3",
+"recruit_pick": ["rc_blacksmith", "rc_alchemist", "rc_h_kas"],
+"stage": 3,
+"sub": 0,
+"title": "남작군을 막아라",
+"unique": "남작군 ⚑ 1칸 뒤로 · ★4 영입 1명"
+}, {
+"goal": "글 장면 「낙인 찍힌 말」을 봄",
+"grade": 0,
+"id": "m3a",
+"recruit_pick": [],
+"stage": 3,
+"sub": 1,
+"title": "낙인 찍힌 말 — 동쪽 들머리 1칸",
+"unique": ""
+}, {
+"goal": "검문소 대장 처치",
+"grade": 0,
+"id": "m3b",
+"recruit_pick": [],
+"stage": 3,
+"sub": 2,
+"title": "검문소 대장 — 동 5칸 ♛",
+"unique": ""
+}, {
+"goal": "동 흔적 3",
+"grade": 0,
+"id": "m3c",
+"recruit_pick": [],
+"stage": 3,
+"sub": 3,
+"title": "케일 남작령 흔적",
+"unique": ""
+}, {
+"goal": "금니 바르그 처치 → 글 장면 「금니의 장부」",
+"grade": 4,
+"id": "m4",
+"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"],
+"stage": 4,
+"sub": 0,
+"title": "금니의 장부",
+"unique": "금니의 금고 금화 +60 · ★4 영입 1명"
+}, {
+"goal": "금니 바르그 처치",
+"grade": 0,
+"id": "m4a",
+"recruit_pick": [],
+"stage": 4,
+"sub": 1,
+"title": "금니 바르그 — 동 17칸",
+"unique": ""
+}, {
+"goal": "결전 승리 → 1막 끝",
+"grade": 0,
+"id": "m5",
+"recruit_pick": [],
+"stage": 5,
+"sub": 0,
+"title": "변경의 첫 불",
+"unique": ""
+}, {
+"goal": "그 거점이 열림",
+"grade": 0,
+"id": "m5a",
+"recruit_pick": [],
+"stage": 5,
+"sub": 1,
+"title": "남작 성 앞 진지 — 동 20칸 ⬢ 열기",
+"unique": ""
+}, {
+"goal": "결전 승리",
+"grade": 0,
+"id": "m5b",
+"recruit_pick": [],
+"stage": 5,
+"sub": 2,
+"title": "케일 남작 결전 — 동 23칸",
+"unique": ""
+}])

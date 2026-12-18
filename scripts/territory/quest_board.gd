@@ -1,7 +1,7 @@
 class_name QuestBoard
 extends RefCounted
-## 의뢰 게시판 (C-114, day-play.md 7-4): 게시판 건물을 지으면 쪽지 3장 (2레벨 4장), 받은 의뢰 2개까지 (2레벨 3개 · 희귀 의뢰).
-## 기한 없음: 받은 의뢰는 끝내거나 포기할 때까지 그대로, 받지 않은 쪽지도 그대로. 매일 06:00 빈 자리만 새 의뢰로.
+## 의뢰 게시판 (C-114 · C-141, day-play.md 7-4): 게시판 건물을 지으면 쪽지 3장, 받은 의뢰 2개까지. 쪽지는 **한 판에 한 번씩** (끝 · 포기 · 실패하면 다시 안 붙음).
+## 기한 없음: 받은 의뢰는 끝내거나 포기할 때까지 그대로, 받지 않은 쪽지도 그대로. 매일 06:00 빈 자리에 줄 선 의뢰 하나씩 (다 쓰면 빈 자리).
 ## 실패 · 포기 → 의뢰한 사람 기분 −5 (동료 충성 −3, 떠돌이 없음), 👁 의뢰는 의심 +3 (조건을 어기면 +5).
 ## 화면 없는 규칙만 (화면은 QuestScreen). 영지(TerritoryLogic)가 하나 가지고 저장함.
 ## 의뢰 하나 = {uid, id (QuestData), who ("resident" · "companion" · "wanderer"), who_id, who_name, progress, ready (보상 받을 수 있음)}
@@ -9,9 +9,9 @@ extends RefCounted
 
 const DIR: String = "res://data/quests/"
 const BUILDING: String = "quest_board"
-## 쪽지 수 · 받을 수 있는 수 (레벨 1 · 2)
-const OFFERS: Array[int] = [3, 4]
-const ACTIVE: Array[int] = [2, 3]
+## 쪽지 수 · 받을 수 있는 수 (C-141: 게시판 2레벨 없음)
+const OFFERS: int = 3
+const ACTIVE: int = 2
 const FAIL_MOOD: int = -5
 const FAIL_LOYALTY: int = -3
 const FAIL_SUSPICION: int = 3
@@ -31,6 +31,8 @@ var discounts: Dictionary = {}
 ## 끝낸 · 실패한 수 (보고 · 테스트)
 var done_count: int = 0
 var failed_count: int = 0
+## 한 판에 한 번 (C-141): 의뢰 id → {status: "done" · "gave_up" · "failed", day}. 여기 있으면 다시 안 붙음
+var history: Dictionary = {}
 ## 처음 쪽지를 붙였나 (게시판을 막 지었으면 06:00을 기다리지 않고 처음 열 때 붙임)
 var first_filled: bool = false
 ## 영입 쪽지 (C-123): 걸린 쪽지 {uid, id, name} · 손님방 {uid, id, name, path ("easy" · "hard"), progress, ready} · 끝냈거나 떠난 쪽지 id · 데려온 ★4 수 · ★5를 데려왔나
@@ -39,8 +41,13 @@ var recruit_active: Dictionary = {}
 var recruit_gone: Array[String] = []
 var named_joined: int = 0
 var star5_done: bool = false
+## 데려온 영입 쪽지 id (C-141 일지 「끝낸 것」, recruit_gone은 데려온 사람 + 떠난 사람) · 손님방에 들어온 날
+var recruit_done: Array[String] = []
+var recruit_since: int = 0
 ## 런이 이어 줌 (저장 안 함): 단계 0~3 (RunState.recruit_stage) · 받을 자리 검사 ("hunter" · "sup" → "" 또는 못 받는 이유)
 var stage_of: Callable = Callable()
+## 끝낸 의뢰의 난이도 기본 보상 · 런이 할 일 (C-141 6장): on_reward.call(grade, 제목, 고유 보상 {}) → 문장 ("" = 없음)
+var on_reward: Callable = Callable()
 var room_check: Callable = Callable()
 
 static var _all: Array[QuestData] = []
@@ -76,11 +83,11 @@ func level() -> int:
 
 
 func offer_slots() -> int:
-	return OFFERS[clampi(level(), 1, 2) - 1] if level() > 0 else 0
+	return OFFERS if level() > 0 else 0
 
 
 func active_slots() -> int:
-	return ACTIVE[clampi(level(), 1, 2) - 1] if level() > 0 else 0
+	return ACTIVE if level() > 0 else 0
 
 
 ## 매일 06:00: 의뢰한 사람이 떠났으면 실패 · 영지 일 자동 완료 · 빈 쪽지 자리 채우기
@@ -94,7 +101,10 @@ func start_day(lines: Array[String], rng: RandomNumberGenerator) -> void:
 		if String(q.who) == "resident" and t.book.by_id(int(q.who_id)).is_empty():
 			offers.erase(q)
 	check_build(lines)
+	var before: int = offers.size()
 	fill(rng)
+	if offers.size() > before:  # 새 쪽지가 붙은 아침 (C-141)
+		lines.append("📌 게시판에 새 부탁")
 	if not recruit_active.is_empty():  # 손님방 식량 1 (C-123)
 		t.food = maxi(t.food - GUEST_FOOD, 0)
 	fill_recruit(rng)
@@ -130,7 +140,7 @@ func fill(rng: RandomNumberGenerator) -> void:
 
 
 func _can_offer(q: QuestData) -> bool:
-	if t.day < q.day_from or (q.rare and level() < 2):
+	if t.day < q.day_from or history.has(q.id):  # 한 판에 한 번 (C-141)
 		return false
 	for list: Array[Dictionary] in [offers, active]:
 		for o: Dictionary in list:
@@ -224,7 +234,9 @@ func _finish(q: Dictionary) -> String:
 	var qd: QuestData = data(String(q.id))
 	active.erase(q)
 	done_count += 1
+	history[qd.id] = {"status": "done", "day": t.day}
 	var parts: PackedStringArray = []
+	var run_keys: Dictionary = {}  # 런이 할 고유 보상 (⚑ 뒤로 …)
 	for key: String in qd.reward:
 		var n: int = int(qd.reward[key])
 		match key:
@@ -242,6 +254,12 @@ func _finish(q: Dictionary) -> String:
 					var info: Dictionary = t.companions[String(q.who_id)]
 					info.loyalty = clampi(int(info.get("loyalty", 50)) + n, 0, 100)
 					parts.append("%s 충성 +%d" % [q.who_name, n])
+			"people":  # 그 가족 영지민 (길 잃은 가족 찾기)
+				for i in n:
+					t.book.add(t.book.make("migrant"))
+				parts.append("영지민 +%d" % n)
+			"baron_back":
+				run_keys[key] = n
 			_:
 				if key.begins_with("discount:"):
 					var bid: String = key.trim_prefix("discount:")
@@ -252,7 +270,10 @@ func _finish(q: Dictionary) -> String:
 				else:
 					t.gain(key, n)
 					parts.append("%s +%d" % [TerritoryLogic.resource_name(key), n])
-	return "의뢰 끝: %s → %s" % [qd.title, ", ".join(parts)]
+	var base: String = String(on_reward.call(qd.grade, qd.title, run_keys)) if on_reward.is_valid() else ", ".join(QuestRewards.give_resources(t, qd.grade))
+	if base != "":
+		parts.insert(0, base)
+	return "의뢰 끝: %s %s → %s" % [qd.title, QuestRewards.skulls(qd.grade), ", ".join(parts)]
 
 
 ## 칙령 카드 보상: 서랍에 (서랍이 차면 금화 50으로)
@@ -279,6 +300,7 @@ func fail(q: Dictionary, why: String, breach: bool = false) -> String:
 	var qd: QuestData = data(String(q.id))
 	active.erase(q)
 	failed_count += 1
+	history[String(q.id)] = {"status": "gave_up" if why == "포기했습니다" else "failed", "day": t.day}
 	var parts: PackedStringArray = []
 	match String(q.who):
 		"resident":
@@ -456,7 +478,7 @@ static func find(list: Array[Dictionary], uid: int) -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {"offers": offers.duplicate(true), "active": active.duplicate(true), "seq": seq, "discounts": discounts.duplicate(), "done": done_count, "failed": failed_count, "first": first_filled,
-		"recruit_offer": recruit_offer.duplicate(), "recruit_active": recruit_active.duplicate(), "recruit_gone": recruit_gone.duplicate(), "named_joined": named_joined, "star5_done": star5_done}
+		"recruit_offer": recruit_offer.duplicate(), "recruit_active": recruit_active.duplicate(), "recruit_gone": recruit_gone.duplicate(), "named_joined": named_joined, "star5_done": star5_done, "history": history.duplicate(true), "recruit_done": recruit_done.duplicate(), "recruit_since": recruit_since}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -483,6 +505,11 @@ func load_dict(d: Dictionary) -> void:
 		recruit_gone.append(String(id))
 	named_joined = int(d.get("named_joined", 0))
 	star5_done = bool(d.get("star5_done", false))
+	history = d.get("history", {}).duplicate(true)
+	recruit_done.clear()
+	for id in d.get("recruit_done", []):
+		recruit_done.append(String(id))
+	recruit_since = int(d.get("recruit_since", 0))
 
 
 # ── 영입 쪽지 (C-123) ────────────────────────────────
@@ -573,6 +600,7 @@ func accept_recruit(path: String) -> bool:
 	if recruit_accept_block() != "" or not path in ["easy", "hard"]:
 		return false
 	recruit_active = recruit_offer.duplicate()
+	recruit_since = t.day
 	recruit_active.path = path
 	recruit_active.progress = 0
 	recruit_active.ready = false
@@ -718,6 +746,7 @@ func finish_recruit() -> void:
 	elif int(info.get("star", 0)) == 5:
 		star5_done = true
 	recruit_gone.append(String(recruit_active.id))
+	recruit_done.append(String(recruit_active.id))
 	recruit_active = {}
 
 

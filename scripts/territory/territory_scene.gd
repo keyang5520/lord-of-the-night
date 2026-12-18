@@ -80,6 +80,11 @@ var _talk: SebasDialog
 var _shop_screen: ShopScreen
 ## 창고 창 (C-140)
 var _storage_screen: StorageWindow
+## 일지 창 · 낮 퀘스트 보상 창 (C-141)
+var _journal: JournalWindow
+var _quest_reward: QuestRewardWindow
+## 할 일 상자 머리의 「일지」 버튼 (새 서브 = 점)
+var _journal_button: Button
 ## 의뢰 게시판 창 (C-114)
 var _quest_screen: QuestScreen
 var _merchant_day: int = -1
@@ -283,7 +288,7 @@ func _process(delta: float) -> void:
 	_check_wanderers()
 	if not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)) and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
 		_check_skip()
@@ -650,7 +655,7 @@ func _input(event: InputEvent) -> void:
 			_witch.close()
 			get_viewport().set_input_as_handled()
 		return
-	if is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
+	if is_instance_valid(_shop_screen) or _windows_up():  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
 		return
@@ -697,6 +702,10 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("open_storage") and not _report_box.visible and not _guide.hard_active():  # I: 창고 창 (C-140)
 		open_storage()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("open_journal") and not _report_box.visible and not _guide.hard_active():  # J: 일지 창 (C-141)
+		open_journal()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("tab_lord") and not _report_box.visible:  # C: 영주 메뉴 펼치기 · 접기 (C-092)
@@ -1277,7 +1286,7 @@ func open_study() -> void:
 func _check_baron_envoy() -> void:
 	if _t.day != _t.rules.audit_envoy_day or _t.audit.envoy_choice != "" or _day_done or _leaving:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or _windows_up():
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -1299,7 +1308,7 @@ func _check_baron_envoy() -> void:
 func _check_merchant() -> void:
 	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
+	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or _windows_up():
 		return
 	_merchant_day = _t.day
 	if _t.shop.visit_due():
@@ -1377,6 +1386,79 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 	GameState.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
 
 
+## 영지 위 가운데 창이 열려 있나 (의뢰 게시판 · 창고 · 일지 · 퀘스트 보상): 시계 멈춤 · 키는 그 창이
+func _windows_up() -> bool:
+	return is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward)
+
+
+## 일지 창 (C-141): J · 할 일 상자 「일지」 · ✦ 줄. start = 서브 id 또는 탭
+func open_journal(start: String = "") -> void:
+	if _windows_up() or _run == null or _run.quests == null:
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_journal = JournalWindow.new()
+	_journal.setup(_run, {}, start)
+	_journal.changed.connect(_refresh)
+	_journal.closed.connect(func() -> void:
+		layer.queue_free()
+		_journal = null
+		_refresh())
+	layer.add_child(_journal)
+
+
+## 낮 퀘스트 보상 창 (C-141 6장): 퀘스트 전리품 · 「찾아온 사람들」이 남아 있으면 그 자리에서
+func _open_quest_reward() -> void:
+	if _windows_up() or _run == null or not _run.quest_rewards_pending() or _day_done or _report_box.visible or _modal_up() or ConfirmBox.is_open():
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_quest_reward = QuestRewardWindow.new()
+	_quest_reward.setup(_run)
+	_quest_reward.closed.connect(func() -> void:
+		layer.queue_free()
+		_quest_reward = null
+		_refresh())
+	_quest_reward.changed.connect(func() -> void: _hud.refresh())
+	layer.add_child(_quest_reward)
+
+
+## 할 일 상자: 고정한 ✦ 서브 (최대 3, 누르면 일지 창 그 서브) · ⚠ 위협 한 줄 (누르면 영주 집 창)
+func _add_quest_lines(box: VBoxContainer) -> void:
+	var q: QuestLog = _run.quests
+	for id: String in q.pinned_ids():
+		var b := Button.new()
+		b.name = "SideTodo_" + id
+		b.flat = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(300, 0)
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = q.side_line(id)
+		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
+		b.tooltip_text = "누르면 일지"
+		b.pressed.connect(open_journal.bind(id))
+		box.add_child(b)
+	var threat: Dictionary = q.threat()
+	if not threat.is_empty():
+		var w := Button.new()
+		w.name = "ThreatTodo"
+		w.flat = true
+		w.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		w.custom_minimum_size = Vector2(300, 0)
+		w.focus_mode = Control.FOCUS_NONE
+		w.text = String(threat.text)
+		w.add_theme_font_size_override("font_size", 12)
+		w.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4))
+		w.pressed.connect(_select_castle)
+		box.add_child(w)
+
+
 ## 창고 창 [건물] 탭 버튼 (C-140): 창을 닫고 업그레이드 · 이동 · 철거 (확인 창 그대로) · 건물 창 (감독 칸 · 자세히)
 func _storage_building_action(action: String, at: int) -> void:
 	var b: Dictionary = _t.by_uid(at)
@@ -1398,7 +1480,7 @@ func _storage_building_action(action: String, at: int) -> void:
 
 ## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
 func open_quests() -> void:
-	if (is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen)):
+	if _windows_up():
 		return
 	_hud.close_popup()
 	var layer := CanvasLayer.new()
@@ -1808,9 +1890,6 @@ func _show_dawn_report() -> void:
 	if _t.castle.is_oath_day():
 		lines.append("오늘은 서약의 밤입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
 	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 건축공 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
-	var todos: Array[Dictionary] = _t.todos_today()
-	if not todos.is_empty():
-		lines.append("오늘의 할 일: " + " / ".join(todos.map(func(todo: Dictionary) -> String: return ("✓ " if _t.todos_done.has(todo.id) else "") + String(todo.text))))
 	for line in lines:
 		var label := Label.new()
 		label.text = "· " + line
@@ -1839,8 +1918,8 @@ func _refresh() -> void:
 	if _t == null:
 		return
 	var finished: Array[String] = []
-	if not _day_done:  # 낮이 지나면 날이 바뀌므로 다음 날 할 일을 미리 끝내지 않게
-		finished = _t.check_todos()
+	if not _day_done and _run != null and _run.quests != null:  # 퀘스트 (C-141): 단계 · 끝 · 보상 (낮이 지나면 다음 날 것을 미리 끝내지 않게)
+		_run.quests.update(finished)
 	if not finished.is_empty():
 		_prompt.text = " / ".join(finished)
 		for line in finished:
@@ -1848,6 +1927,10 @@ func _refresh() -> void:
 	_grid.queue_redraw()
 	_hud.refresh()
 	_refresh_todos()
+	if _run != null and _run.quest_rewards_pending():  # 낮 퀘스트 보상 (C-141): 그 자리에서
+		_open_quest_reward.call_deferred()
+	if _run != null and _run.quests != null and _run.quests.dot and not _windows_up():  # 처음 서브 퀘스트 (C-141)
+		GameState.first("first_side_quest", "JournalButton")
 	if _tabs != null:
 		_tabs.refresh()
 	if _lord_menu != null:
@@ -1967,13 +2050,13 @@ func _focus_building(uid: int) -> void:
 	_refresh()
 
 
-## 세바스의 할 일 3개 (0~4일) + 집사 지침 버튼
-## 할 일 제목 옆 (예전 계획 탭 배지): 1~7일 감찰 D-n (C-087) · 그 뒤 남은 할 일 수
+## 할 일 상자: ★ 메인 · 감찰 장부 · 고정한 ✦ · ⚠ (C-141) + 집사 지침
+## 할 일 제목 옆 배지: 1~7일 감찰 D-n (C-087) · 그 뒤 진행 중 서브 ✦ 수 (C-141)
 func todo_badge() -> String:
 	if _t.audit.days_left() >= 0:
 		return "감찰 D-%d" % _t.audit.days_left()
-	var left: int = _t.todos_left()
-	return "(%d)" % left if left > 0 else ""
+	var n: int = _run.quests.active_ids().size() if _run != null and _run.quests != null else 0  # 그 뒤 진행 중 ✦ 수 (C-141)
+	return "✦ %d" % n if n > 0 else ""
 
 
 ## 할 일 상자 펼치기 (급한 일 「할 일: …」 · 감찰 날 · 4 키)
@@ -1987,10 +2070,11 @@ func _refresh_todos() -> void:
 		_todo_box.remove_child(child)  # 이름 (MainQuest 등)이 새 줄과 겹치지 않게 바로 뺌
 		child.queue_free()
 	var open: bool = _pref("todo_open", true)
-	var left: int = _t.todos_left()
 	_todo_toggle.text = "%s 할 일%s" % ["▾" if open else "▸", "  " + todo_badge() if todo_badge() != "" and not _day_done else ""]
+	if _journal_button != null:
+		_journal_button.text = "일지" + (" •" if _run != null and _run.quests != null and _run.quests.dot else "")
 	_todo_box.visible = open
-	var main_quest: String = _run.main_quest_line() if _run != null else ""
+	var main_quest: String = _run.quests.main_line() if _run != null and _run.quests != null else ""  # 메인 + 하위 단계 · 💀 (C-141)
 	if main_quest != "":  # 1막 메인퀘스트 (C-133): 맨 위 금색 한 줄
 		var mq := Label.new()
 		mq.name = "MainQuest"
@@ -1999,6 +2083,7 @@ func _refresh_todos() -> void:
 		mq.custom_minimum_size = Vector2(300, 0)
 		mq.add_theme_font_size_override("font_size", 14)
 		mq.add_theme_color_override("font_color", Color("f1c40f"))
+		mq.tooltip_text = _run.quests.main_goal()
 		if _run.opening.active():  # 서장 (C-139): 누르면 그 단계의 세바스 한 줄 다시 · 끝 조건 툴팁
 			var cur: Dictionary = _run.opening.current(false)
 			mq.tooltip_text = String(cur.get("goal", ""))
@@ -2068,62 +2153,8 @@ func _refresh_todos() -> void:
 		guide.add_theme_font_size_override("font_size", 13)
 		guide.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 		_todo_box.add_child(guide)
-	if not _day_done:  # 오늘의 목표 두 줄 (C-005 5장): 그날 목표 + 막힌 곳 안내
-		var goal: String = _t.goal_today()
-		if goal != "":
-			var goal_label := Label.new()
-			goal_label.text = "오늘의 목표: " + goal
-			goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			goal_label.custom_minimum_size = Vector2(300, 0)
-			goal_label.add_theme_font_size_override("font_size", 13)
-			goal_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
-			_todo_box.add_child(goal_label)
-		var info: Dictionary = _t.goal_hint_info()
-		if not info.is_empty():
-			var hint_button := Button.new()
-			hint_button.text = "▸ " + String(info.text)
-			hint_button.flat = true
-			hint_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			hint_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			hint_button.custom_minimum_size = Vector2(300, 0)
-			hint_button.focus_mode = Control.FOCUS_NONE
-			hint_button.add_theme_font_size_override("font_size", 12)
-			hint_button.add_theme_color_override("font_color", Color(1.0, 0.65, 0.45))
-			hint_button.tooltip_text = "누르면 관련된 곳으로"
-			hint_button.pressed.connect(_on_warning.bind(info))
-			_todo_box.add_child(hint_button)
-	var todos: Array[Dictionary] = _t.todos_today()
-	if not todos.is_empty() and not _day_done:  # 낮이 지나면 날이 바뀌므로 숨김
-		var head := Label.new()
-		head.text = "세바스의 할 일 (%d일) — 안 하셔도 괜찮습니다, 아가씨." % _t.day
-		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		head.custom_minimum_size = Vector2(300, 0)
-		head.add_theme_font_size_override("font_size", 14)
-		head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
-		_todo_box.add_child(head)
-		for todo in todos:
-			var done: bool = _t.todos_done.has(todo.id)
-			var row := HBoxContainer.new()
-			var label := Label.new()
-			label.text = "%s %s%s" % ["✓" if done else "□", todo.text, "" if done else "  → " + _reward_text(todo.reward)]
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 할 일 창 폭(약 300)을 지키게 (C-006: 지도를 덮지 않게)
-			label.custom_minimum_size = Vector2(200, 0)
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label.add_theme_font_size_override("font_size", 13)
-			label.add_theme_color_override("font_color", Color(1, 1, 1, 0.45) if done else Color.WHITE)
-			row.add_child(label)
-			if not done and String(todo.get("choice", "")) != "":
-				var choice := Button.new()
-				choice.text = todo.choice
-				choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				choice.custom_minimum_size = Vector2(90, 0)
-				choice.add_theme_font_size_override("font_size", 12)
-				choice.disabled = _day_done
-				choice.pressed.connect(func() -> void:
-					_prompt.text = _t.choose_todo(todo.id)
-					_refresh())
-				row.add_child(choice)
-			_todo_box.add_child(row)
+	if _run != null and _run.quests != null and not _day_done:  # 고정한 ✦ 서브 최대 3 · ⚠ 위협 한 줄 (C-141)
+		_add_quest_lines(_todo_box)
 	# 집사 지침은 아래 도구 바 「지침」으로 (screens.md ⑧-1 ⑥)
 	var title := Label.new()
 	title.text = "집사 지침: %s (아래 「지침」)" % TerritoryLogic.DIRECTIVES.get(_t.directive, "안 고름")
@@ -2503,7 +2534,6 @@ func _house_section(b: Dictionary) -> void:
 		button.disabled = _day_done
 		button.pressed.connect(func() -> void:
 			book.set_home(p, b.uid)
-			_t.check_todos()
 			_refresh())
 		others.add_child(button)
 	_side.add_child(others)
@@ -3823,7 +3853,19 @@ func _build_ui() -> void:
 	_todo_toggle.pressed.connect(func() -> void:
 		_set_pref("todo_open", not _pref("todo_open", true))
 		_refresh_todos())
-	todo_inner.add_child(_todo_toggle)
+	var todo_head := HBoxContainer.new()
+	todo_inner.add_child(todo_head)
+	_todo_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	todo_head.add_child(_todo_toggle)
+	_journal_button = Button.new()  # 일지 창 (C-141): 새 서브가 생기면 점
+	_journal_button.name = "JournalButton"
+	_journal_button.text = "일지"
+	_journal_button.flat = true
+	_journal_button.focus_mode = Control.FOCUS_NONE
+	_journal_button.tooltip_text = "일지 (J) — 메인 · 서브 퀘스트"
+	_journal_button.add_theme_font_size_override("font_size", 12)
+	_journal_button.pressed.connect(open_journal)
+	todo_head.add_child(_journal_button)
 	_todo_box = VBoxContainer.new()
 	_todo_box.add_theme_constant_override("separation", 2)
 	todo_inner.add_child(_todo_box)

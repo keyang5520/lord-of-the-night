@@ -13,9 +13,10 @@ need = {
 }
 keep = "no_church"
 reward = {
-"gold": 50
+"baron_back": 1
 }
 suspicion = true
 weight = 8
 day_from = 6
 text = "큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오."
+grade = 2

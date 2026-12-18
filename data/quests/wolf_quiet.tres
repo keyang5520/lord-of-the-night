@@ -12,9 +12,9 @@ need = {
 }
 keep = "no_human"
 reward = {
-"gold": 40,
 "mood": 5
 }
 suspicion = true
 weight = 6
 text = "늑대 두 마리만요. 그리고… 사람은 다치게 하지 말아 주세요. 소문이 무서워서요."
+grade = 2

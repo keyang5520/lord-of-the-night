@@ -12,9 +12,9 @@ need = {
 "ember_core": 1
 }
 reward = {
-"gold": 30,
 "loyalty": 5
 }
 weight = 6
 day_from = 99
 text = "잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠."
+grade = 2

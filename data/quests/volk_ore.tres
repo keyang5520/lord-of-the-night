@@ -11,7 +11,6 @@ need = {
 "ore": 4
 }
 reward = {
-"gold": 20,
 "loyalty": 5
 }
 weight = 8

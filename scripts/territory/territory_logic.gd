@@ -217,8 +217,6 @@ var directive: String = ""
 var directive_day: int = -1
 ## 오늘 철거한 나무 · 돌 칸 수 (할 일 "clear")
 var clears_today: int = 0
-## 끝낸 할 일 id (day-play.md 9-2)
-var todos_done: Dictionary = {}
 var _todo_list: TodoList = null
 ## 칸 → 폐허 (ruin_at 캐시)
 var _ruin_cells: Dictionary = {}
@@ -1055,22 +1053,12 @@ func set_directive(id: String) -> void:
 		directive_day = day
 
 
-## 오늘의 할 일 (0~4일만, 5일부터는 의뢰 게시판). 1일에는 0일에 못 한 할 일이 앞에 붙음 (포탈로 일찍 나가도 사라지지 않게, R-13)
-func todos_today() -> Array[Dictionary]:
-	if _todo_list == null:
-		_todo_list = load(TODO_PATH)
-	var list: Array[Dictionary] = []
-	list.append_array(_todo_list.for_day(day))
-	return list
 
 
 
 
 
 
-## 오늘 아직 안 끝낸 할 일 수
-func todos_left() -> int:
-	return todos_today().filter(func(todo: Dictionary) -> bool: return not todos_done.has(todo.id)).size()
 
 
 func todo_met(todo: Dictionary) -> bool:
@@ -1112,44 +1100,10 @@ func todo_met(todo: Dictionary) -> bool:
 	return false
 
 
-## 조건을 채운 할 일을 끝내고 보상. 새로 끝낸 것의 문장 목록 (설계 중 행동할 때마다 부름)
-func check_todos() -> Array[String]:
-	var done: Array[String] = []
-	for todo in todos_today():
-		if not todos_done.has(todo.id) and todo_met(todo):
-			done.append(_finish_todo(todo, todo.reward))
-	return done
 
 
-## 조건 대신 고르는 버튼 ("교수대를 짓지 않는다")
-func choose_todo(todo_id: String) -> String:
-	for todo in todos_today():
-		if todo.id == todo_id and not todos_done.has(todo_id) and String(todo.get("choice", "")) != "":
-			return _finish_todo(todo, todo.choice_reward)
-	return ""
 
 
-func _finish_todo(todo: Dictionary, reward: Dictionary) -> String:
-	todos_done[todo.id] = true
-	var parts: Array[String] = []
-	for key: String in reward:
-		var amount: int = int(reward[key])
-		if key.begins_with("loyalty:"):
-			var unit_id: String = key.get_slice(":", 1)
-			if companions.has(unit_id):
-				companions[unit_id]["loyalty"] = clampi(companions[unit_id].get("loyalty", 50) + amount, 0, 100)
-			parts.append("충성 +%d" % amount)
-		elif key == "happiness":  # 영지민 모두 기분 +N (며칠짜리 기억)
-			for p in book.people:  # 할 일마다 따로 기억 (같은 key면 새로 고침만 돼서 두 할 일 보상이 겹치지 않음)
-				book.add_memory_text(p, "todo:" + String(todo.id), "세바스의 배려", amount, int(rules.mood_days.get("todo", 3)))
-			parts.append("영지민 기분 +%d" % amount)
-		elif key == "fear":
-			book.add_fear_all(amount)
-			parts.append("영지민 공포 +%d" % amount)
-		else:
-			gain(key, amount)
-			parts.append(loot_text({key: amount}))
-	return "할 일 완료: %s%s" % [todo.text, " (%s)" % ", ".join(parts) if not parts.is_empty() else ""]
 
 
 # ── 새벽: 설계 ────────────────────────────────────────
@@ -2393,7 +2347,7 @@ func to_dict() -> Dictionary:
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid,
 		"orders": orders.duplicate(true),
-		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "todos_done": todos_done.keys(),
+		"directive": directive, "directive_day": directive_day, "clears_today": clears_today,
 		"cleared_ruins": cleared_ruins.keys(), "ruin_searches": ruin_searches.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
@@ -2572,8 +2526,6 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		for m: Dictionary in s.get("memories", []):
 			memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "until": int(m.until)})
 		t.kin_state[unit_id] = {"bath_at": int(s.get("bath_at", -1)), "memories": memories}
-	for key in d.get("todos_done", []):
-		t.todos_done[String(key)] = true
 	for key in d.get("cleared_ruins", []) + d.get("repaired_ruins", []):  # 옛 저장의 고친 폐허도 치운 것으로 (C-038)
 		t.cleared_ruins[String(key)] = true
 	for r: Dictionary in t.map.ruins:  # C-038로 자리를 옮긴 폐허가 옛 저장의 건물과 겹치면 치운 것으로
@@ -2930,35 +2882,6 @@ func tutorial_hint() -> String:
 	return _todo_list.tutorial_done
 
 
-# ── 오늘의 목표 (C-005 5장) ───────────────────────────
-
-## 얻는 곳 (막힌 곳 안내): 모자란 자원 → 문장
-const SOURCES: Dictionary = {
-	"wood": "벌목장 · 나무 칸 철거",
-	"stone": "채석장 · 돌 칸 철거",
-	"plank": "제재소 (나무 2 → 판자 1)",
-	"brick": "벽돌 가마 (돌 2 → 벽돌 1)",
-	"steel": "광산 → 제련소 (철광석 2 → 강철 1)",
-	"gold": "잔해 철거 · 징세소",
-}
-
-
-## 그날 목표 한 줄 (todos.tres goals, 0~4일). 없으면 ""
-func goal_today() -> String:
-	if _todo_list == null:
-		_todo_list = load(TODO_PATH)
-	return _todo_list.goal_for(day)
-
-
-## 막힌 곳 안내 문장 = 경고 묶음의 맨 위 하나 (C-006 4장). 없으면 ""
-func goal_hint() -> String:
-	return String(goal_hint_info().get("text", ""))
-
-
-func goal_hint_info() -> Dictionary:
-	var list: Array[Dictionary] = warnings()
-	return list[0] if not list.is_empty() else {}
-
 
 ## 「일 현황」 칸 (screens.md ⑧-1, C-020 9-2): 0이 아닌 줄만 [{id, icon, text, count, red, targets, builder_plus}].
 ## 쉬는 중 (일 없음 · 칸 없음) · 주인 없는 건물 · 빈 채집 칸 · 빈 식량 칸 · 건축공을 기다리는 현장 (건축 칸이 비었으면 「건축공 1명 더?」)
@@ -3029,9 +2952,6 @@ func empty_chair(b: Dictionary) -> String:
 ## targets kind: jobs(일자리 목록) · building(uid) · tool(gather·clear) · residents(filter) · resident(id). 같은 경고를 다시 누르면 다음 대상
 func warnings() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	var cost: Dictionary = _short_cost()
-	if not cost.is_empty():
-		list.append(cost)
 	var homeless: Array[Dictionary] = book.homeless()
 	if not homeless.is_empty():
 		list.append({"id": "homeless", "text": "집 없는 영지민 (노숙) → 집 짓기", "count": homeless.size(), "targets": [{"kind": "residents", "filter": "homeless"}]})
@@ -3082,51 +3002,8 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 	return true
 
 
-## 재료 부족 (C-005 5장 ①): 남은 건설 할 일의 비용을 차례로 더해서, 처음 모자라게 되는 할 일. 없으면 {}
-func _short_cost() -> Dictionary:
-	var open: Array[Dictionary] = todos_today().filter(func(todo: Dictionary) -> bool: return not todos_done.has(todo.id))
-	# 3일 식당 돌 10 + 우물 돌 10처럼 하나씩은 되지만 합치면 모자람
-	var total: Dictionary = {}
-	var before: PackedStringArray = []
-	for todo in open:
-		var target: Dictionary = _todo_target(todo)
-		if target.is_empty():
-			continue
-		for key: String in target.cost:
-			total[key] = int(total.get(key, 0)) + int(target.cost[key])
-		if can_pay(total):
-			before.append(target.name)
-			continue
-		var parts: PackedStringArray = []
-		var ways: PackedStringArray = []
-		for key: String in total:
-			var short: int = int(total[key]) - available(key)
-			if short > 0:
-				parts.append("%s %d" % [resource_name(key), short])
-				if SOURCES.has(key):
-					ways.append(SOURCES[key])
-		var name: String = target.name if before.is_empty() else "%s (%s 합쳐)" % [target.name, BattleTypes.josa("·".join(before), "과", "와")]
-		var blocked: int = 0
-		for todo2 in open:
-			var t2: Dictionary = _todo_target(todo2)
-			if not t2.is_empty() and not can_pay(t2.cost):
-				blocked += 1
-		return {"id": "short_cost", "text": "재료 부족: %s: %s%s" % [name, " · ".join(parts), (" → " + " / ".join(ways)) if not ways.is_empty() else ""],
-			"count": maxi(blocked, 1), "targets": [{"kind": "build", "id": "quarry" if available("stone") < int(total.get("stone", 0)) and available("wood") >= int(total.get("wood", 0)) else "lumber_yard"}]}
-	return {}
 
 
-## 할 일이 지을 건물: {name, cost, instant}. 이미 했거나 건설이 아니면 {}
-func _todo_target(todo: Dictionary) -> Dictionary:
-	var arg: String = String(todo.get("arg", ""))
-	match String(todo.check):
-		"build":  # 「a|b」 = 아무거나 · 「:n」 = n채 → 첫 건물 값으로 봄
-			var ids: PackedStringArray = arg.get_slice(":", 0).split("|", false)
-			if ids.is_empty() or buildings.any(func(b: Dictionary) -> bool: return ids.has(b.id)):
-				return {}
-			var data: BuildingData = building_data(ids[0])
-			return {"name": data.display_name, "cost": data.cost()} if data != null else {}
-	return {}
 
 
 # ── 뱀파이어 건물 (buildings.md 2-4, C-011) ───────────

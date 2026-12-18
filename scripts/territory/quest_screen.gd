@@ -162,10 +162,10 @@ func _note(q: Dictionary) -> PanelContainer:
 	who_name.custom_minimum_size = Vector2(NOTE_SIZE.x - 60, 0)
 	who.add_child(who_name)
 	box.add_child(who)
-	box.add_child(_text(("★ " if qd.rare else "") + qd.title, 15, Color(0.45, 0.1, 0.08), NOTE_SIZE.x - 20))
+	box.add_child(_text(("★ " if qd.rare else "") + qd.title + "  " + QuestRewards.skulls(qd.grade), 15, Color(0.45, 0.1, 0.08), NOTE_SIZE.x - 20))
 	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), NOTE_SIZE.x - 20))
 	box.add_child(_text("할 일: " + QuestBoard.task_text(qd), 12, INK, NOTE_SIZE.x - 20))
-	box.add_child(_text("보상: " + QuestBoard.reward_text(qd), 12, Color(0.25, 0.35, 0.1), NOTE_SIZE.x - 20))
+	box.add_child(_text("보상: %s%s" % [QuestRewards.text(qd.grade), " + " + QuestBoard.reward_text(qd) if QuestBoard.reward_text(qd) != "" else ""], 12, Color(0.25, 0.35, 0.1), NOTE_SIZE.x - 20))
 	if qd.keep != "":
 		box.add_child(_text("지킬 것: " + String(QuestBoard.KEEP_TEXT.get(qd.keep, qd.keep)), 12, Color(0.6, 0.1, 0.08), NOTE_SIZE.x - 20))
 	var gap := Control.new()
@@ -224,8 +224,8 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	box.add_child(who)
 	box.add_child(_text(qd.title, 15, Color(0.45, 0.1, 0.08), w))
 	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), w))
-	box.add_child(_text("쉬운 길: %s → %s" % [QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 11, INK, w))
-	box.add_child(_text("어려운 길: %s → %s" % [QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 11, Color(0.5, 0.12, 0.08), w))
+	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 11, INK, w))
+	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 11, Color(0.5, 0.12, 0.08), w))
 	if _board.recruit_wall_text() != "":
 		box.add_child(_text(_board.recruit_wall_text(), 11, Color(0.2, 0.3, 0.5), w))
 	var gap := Control.new()

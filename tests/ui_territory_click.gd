@@ -786,6 +786,7 @@ func _run() -> void:
 	await _test_shop(scene)
 	await _test_quest_board(scene)
 	await _test_storage(scene)
+	await _test_journal(scene)
 	await _test_hunter_gate(scene)
 	await _test_dark_cart(scene)
 	# 지도 위 영지민 동그라미가 그려짐
@@ -2297,7 +2298,7 @@ func _test_quest_board(scene: Control) -> void:
 	await process_frame
 	var gold: int = t.gold
 	await _press(screen.find_child("TurnIn_%d" % uid, true, false))
-	_check(qb.active.is_empty() and t.gold == gold + 10 and int(t.items.get("hide", 0)) == 0, "[넘기기] → 가죽 −5 · 금화 +10")
+	_check(qb.active.is_empty() and t.gold == gold + QuestRewards.row(1).gold and int(t.items.get("hide", 0)) == 0, "[넘기기] → 가죽 −5 · 💀1 기본 금화 (C-141)")
 	# 받고 포기
 	var other: int = int(qb.offers[0].uid)
 	await process_frame
@@ -2410,3 +2411,49 @@ func _test_storage(scene: Control) -> void:
 	await process_frame
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) != uid)
 	scene._refresh()
+
+
+func _test_journal(scene: Control) -> void:
+	print("[일지 창 C-141]")
+	var run: RunState = scene._run
+	var q: QuestLog = run.quests
+	run.field_flags["arrived:south"] = true
+	run.field_flags["entered:goblin_market"] = true
+	scene._refresh()
+	await process_frame
+	var gs: Node = root.get_node("GameState")
+	if gs.guide_busy():
+		gs.first_guide.clear()
+	_check(q.active_ids().has("sq_south") and scene.find_child("SideTodo_sq_south", true, false) != null, "서브가 생김 → 할 일 상자 ✦ 줄 (저절로 고정)")
+	_check(scene.find_child("JournalButton", true, false) != null and (scene.find_child("JournalButton", true, false) as Button).text.contains("•"), "「일지」 버튼에 새 서브 점")
+	await _key(KEY_J)
+	await process_frame
+	var w: JournalWindow = scene._journal
+	_check(is_instance_valid(w) and w.find_child("JournalTab_main", true, false) != null and not q.dot, "J → 일지 창 (탭 셋) · 점 사라짐")
+	if not is_instance_valid(w):
+		return
+	var minute: float = scene._minute
+	await process_frame
+	await process_frame
+	_check(scene._minute == minute, "일지 창이 열려 있는 동안 시계 멈춤")
+	(w.find_child("JournalTab_sub", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(w.tab == "sub" and w.find_child("JournalChip_realm", true, false) != null and (w.find_child("JournalChip_realm", true, false) as Button).text.ends_with("%d" % q.active_ids().filter(func(id: String) -> bool: return String(q.info(id).branch) == "realm").size()), "서브 탭: 갈래 칩 7개 (♛ 이웃 영지 n)")
+	(w.find_child("JournalChip_village", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(w.branch == "village" and w.find_child("JournalSide_sq_v_goblin", true, false) != null and w.find_child("JournalSide_sq_south", true, false) == null, "🏘 마을 칩 → 마을 서브만")
+	(w.find_child("JournalSide_sq_v_goblin", true, false) as Button).pressed.emit()
+	await process_frame
+	var pinned: bool = bool(q.info("sq_v_goblin").pinned)
+	(w.find_child("JournalPin", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(bool(q.info("sq_v_goblin").pinned) != pinned, "[할 일 상자에 고정] / [고정 풀기]")
+	await _key(KEY_ESCAPE)
+	await process_frame
+	_check(not is_instance_valid(scene._journal), "Esc → 닫힘")
+	(scene.find_child("SideTodo_sq_south", true, false) as Button).pressed.emit()
+	await process_frame
+	_check(is_instance_valid(scene._journal) and scene._journal.tab == "sub" and scene._journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
+	if is_instance_valid(scene._journal):
+		scene._journal.close()
+	await process_frame

@@ -18,3 +18,4 @@ suspicion = true
 weight = 6
 day_from = 99
 text = "은 조각 둘만 구해 주십시오. 축성할 데가 있습니다."
+grade = 2

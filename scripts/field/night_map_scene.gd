@@ -6,7 +6,7 @@ extends Control
 ## 조작 (controls.md 1장): 이웃 자리 클릭 = 한 칸 이동 (이웃이 아니면 못 가는 이유만). 오른쪽 클릭 = 살펴보기 (정보 + 「여기로 이동」 · 핀치의 뇌물).
 ## 1 그림자 걸음 · 2 박쥐 정찰 · 3 피 냄새 · R 귀환 · 피의 귀환 (버튼) · M 전체 지도. 마우스만으로도 전부 (핀 창 · 아래 버튼)
 ## 화면 (C-116): 지도 = 화면 전체. 늘 떠 있는 것 = 위 가운데 시계 알약 · 아래 [귀환 n분] (+ 능력 버튼 묶음) · 구석 기록 ≡.
-## 왼쪽 위 작은 줄 · 「📜 n」 · 핀 창 · 한 줄 알림 · 야영 · 시체 꾸미기는 있을 때만. 핀은 아이콘만 + 마우스 상자, 고른 길만 금색
+## 왼쪽 위 작은 줄 · 할 일 줄 (★ · ✦ · ⚠, C-141) · 「✦ n」 · 핀 창 · 한 줄 알림 · 야영 · 시체 꾸미기는 있을 때만. 핀은 아이콘만 + 마우스 상자, 고른 길만 금색
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
@@ -33,9 +33,9 @@ const GOLD: Color = Color("f1c40f")
 const TWIG_COLORS: Dictionary = {"twig_small": Color(0.95, 0.95, 0.95), "twig_good": Color("f1c40f"), "twig_great": Color("e67e22")}
 ## 고른 길 (마우스를 댄 이웃 · 살펴보는 이웃 · 가는 중인 길)만 금색 (C-116)
 const PICK_ROAD_COLOR: Color = Color(1.0, 0.85, 0.3)
-## 핀 아이콘 5묶음 색 (C-053): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ✦ 쉼터 · ? 수수께끼 · ♛ 보스
+## 핀 아이콘 묶음 색 (C-053 · C-141): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ⛺ 쉼터 · ? 수수께끼 · ♛ 보스 · ✦ 서브 퀘스트 (은색)
 const GROUP_COLORS: Dictionary = {"hunt": Color(0.85, 0.55, 0.3), "elite": Color(0.75, 0.3, 0.85), "people": Color(0.95, 0.4, 0.4),
-	"rest": Color(0.4, 0.85, 0.5), "mystery": Color(0.45, 0.7, 0.95), "boss": Color(0.95, 0.15, 0.2)}
+	"rest": Color(0.4, 0.85, 0.5), "mystery": Color(0.45, 0.7, 0.95), "boss": Color(0.95, 0.15, 0.2), "side": Color(0.85, 0.88, 0.95)}
 
 var _run: RunState
 var _night: NightMapLogic
@@ -69,9 +69,12 @@ var _clock: Label
 var _home: Label
 ## 왼쪽 위 작은 줄: 날 · 피 · 짐 · 👁 · 사냥 연쇄 · 반격 예고 (자세한 건 툴팁: 지도 이름 · 오늘 얻은 것 · 파티)
 var _info: Label
-## 받은 의뢰 · 강한 몹 할 일 (C-114 · C-119): 오른쪽 위 「📜 n」 버튼 → 누르면 펼침
+## 할 일 줄 (C-141): 오른쪽 위 ★ · 고정 ✦ · ⚠ 늘 보임, 「✦ n」 버튼 = 고정하지 않은 서브를 펼침
 var _quest_button: Button
 var _quest_panel: PanelContainer
+## 고정한 서브 퀘스트의 목표 자리 (C-141, 은색 테두리)
+var _side_targets: Array[String] = []
+var _journal: JournalWindow
 var _quests: Label
 ## 핀 창: 핀을 누르거나 도착했을 때만
 var _pin_panel: PanelContainer
@@ -205,7 +208,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _night == null or _leaving or _fly_to != "":
+	if _night == null or _leaving or _fly_to != "" or is_instance_valid(_journal):
 		return
 	if event.is_action_pressed("ability_1"):
 		_night.use_shadow()
@@ -221,6 +224,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("open_map"):
 		_zoom_step = (_zoom_step + 1) % ZOOMS.size()
 		_redraw()
+	elif event.is_action_pressed("open_journal"):  # 일지 창 (C-141)
+		open_journal()
+
+
+## 일지 창 (C-141): J. 이 밤의 깃발을 같이 읽음 (흔적 · 처치는 새벽에 반영되기 전이라도 보이게). 글 장면 · 확인 창 중엔 안 열림
+func open_journal(start: String = "") -> void:
+	if _run == null or _run.quests == null or is_instance_valid(_journal) or ConfirmBox.is_open() or find_child("NightStory", true, false) != null:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 35
+	add_child(layer)
+	_journal = JournalWindow.new()
+	_journal.setup(_run, _night.flags, start)
+	_journal.changed.connect(_refresh)
+	_journal.closed.connect(func() -> void:
+		layer.queue_free()
+		_journal = null
+		_refresh())
+	layer.add_child(_journal)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -863,6 +885,8 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		c.draw_circle(pos, maxf(r - 2.0, 2.5), Color(GROUP_COLORS.get(group, Color.GRAY), fade))
 		if _zoom_step <= 1:
 			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.55, r * 0.4), _pin_icon(pin), HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.1), Color.BLACK)
+	if _side_targets.has(id) and (_vis.has(id) or id == _night.site):  # 고정한 서브의 목표 자리 (C-141): 은색 ✦ 테두리
+		c.draw_arc(pos, r + 3, 0, TAU, 24, Color(0.85, 0.88, 0.95), 1.5)
 	if not close:
 		return
 	if _night.recruit_points.has(id):
@@ -879,6 +903,8 @@ func _pin_icon(pin: Dictionary) -> String:
 			return "✿"
 		"treasure":
 			return "◆"
+		"side", "side_fight":  # 서브 퀘스트 (C-141)
+			return "✦"
 	if _night.is_battle_pin(pin):
 		return "☠" if NightMapLogic.PIN_GROUPS.get(kind, "") == "elite" else "⚔"
 	return "?"
@@ -949,7 +975,7 @@ func _build_ui() -> void:
 	_home = Label.new()
 	_home.add_theme_font_size_override("font_size", 13)
 	pill_row.add_child(_home)
-	# 오른쪽 위: 「📜 n」 → 받은 의뢰 · 강한 몹 할 일, 그 아래 핀 창 (있을 때만)
+	# 오른쪽 위: 할 일 줄 (★ · 고정 ✦ · ⚠) + 「✦ n」, 그 아래 핀 창 (있을 때만)
 	_quest_button = Button.new()
 	_quest_button.name = "QuestButton"
 	_quest_button.toggle_mode = true
@@ -1183,12 +1209,17 @@ func _refresh() -> void:
 		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
 		tip.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
 	_info.tooltip_text = "\n".join(tip)
-	# 받은 의뢰 · 강한 몹 할 일: 「📜 n」 (있을 때만) → 누르면 펼침
+	# 할 일 줄 (C-141): ★ → 고정 ✦ → ⚠ 늘 보임, 「✦ n」 = 고정하지 않은 진행 중 서브를 펼침
+	var unpinned: int = _run.quests.active_ids().size() - _run.quests.pinned_ids().size() if _run != null and _run.quests != null else 0
+	_quest_button.visible = unpinned > 0
+	_quest_button.text = "✦ %d" % unpinned
 	_quests.text = quest_lines()
-	var quest_count: int = _quests.text.split("\n", false).size()
-	_quest_button.visible = quest_count > 0
-	_quest_button.text = "📜 %d" % quest_count
-	_quest_panel.visible = quest_count > 0 and _quest_button.button_pressed
+	_quest_panel.visible = _quests.text != ""
+	_side_targets = side_targets()
+	for at: String in _vis:  # 처음 🌙 조우 핀이 보임 (C-141)
+		if String(_night.pins.get(at, {}).get("kind", "")) == "side" and String(_night.pins[at].get("event", "")) != "":
+			GameState.first("first_night_encounter")
+			break
 	_shadow_button.text = "1 그림자 걸음 피%d (%d)%s" % [_night.rules.shadow_blood, _night.shadow_left, " ✓" if _night.shadow_ready else ""]
 	_shadow_button.disabled = (_night.shadow_left <= 0 or _night.blood_left() < _night.rules.shadow_blood) and not _night.shadow_ready
 	_scout_button.text = "2 박쥐 정찰 피%d (%d)" % [_night.rules.bat_scout_blood, _night.scout_left]
@@ -1233,16 +1264,40 @@ static func _plain(text: String) -> String:
 	return re.sub(text, "", true)
 
 
-## 받은 의뢰 (C-114): 「📜 늑대를 치워 주세요 · 1 / 3」 한 줄씩. 새벽에 반영되는 처치 · 구출은 오늘 밤 잡은 수를 더해 보여 줌
+## 할 일 줄 (C-141): ★ 메인 (하위 단계 · 💀) → 고정한 ✦ 서브 → ⚠ 위협 (+ 남작군 ⚑). 「✦ n」을 누르면 고정하지 않은 서브도 펼침.
+## 게시판 의뢰는 오늘 밤 잡은 수 · 구한 수를 더해 보여 줌 (새벽에 반영)
 func quest_lines() -> String:
-	if _run == null or _run.territory == null:
+	if _run == null or _run.territory == null or _run.quests == null:
 		return ""
-	var board: QuestBoard = _run.territory.quest_board
+	var q: QuestLog = _run.quests
 	var lines: PackedStringArray = []
+	var main: String = q.main_line(_night.flags, true)
+	if main != "":
+		lines.append("★ " + main)
+	var shown: Array[String] = q.pinned_ids()
+	if _quest_button != null and _quest_button.button_pressed:
+		for id: String in q.active_ids():
+			if not shown.has(id):
+				shown.append(id)
+	for id: String in shown:
+		lines.append(_side_line(id))
+	var threat: Dictionary = q.threat()
+	if not threat.is_empty():
+		lines.append(String(threat.text))
+	if _run.baron_text() != "" and String(threat.get("kind", "")) != "baron":  # 남작군 ⚑ (C-134)
+		lines.append("⚑ " + _run.baron_text() + " — 오늘 밤 영지를 넓히면 멈춤")
+	return "\n".join(lines)
+
+
+## 서브 한 줄. 게시판 처치 · 구출 의뢰는 오늘 밤 수를 더함
+func _side_line(id: String) -> String:
+	if not id.begins_with("sq_b_"):
+		return _run.quests.side_line(id)
+	var board: QuestBoard = _run.territory.quest_board
 	for q: Dictionary in board.active:
-		var qd: QuestData = QuestBoard.data(String(q.id))
-		if qd == null:
+		if "sq_b_" + String(q.id) != id:
 			continue
+		var qd: QuestData = QuestBoard.data(String(q.id))
 		var text: String = board.progress_text(q)
 		if qd.kind == "kill" and not bool(q.ready):
 			var now: int = int(q.progress)
@@ -1254,16 +1309,27 @@ func quest_lines() -> String:
 			text = "%d / %d" % [mini(now, total), total]
 		elif qd.kind == "rescue" and not bool(q.ready):
 			text = "%d / %d" % [mini(int(q.progress) + _night.quest_rescued, int(qd.need.get("lost", 1))), int(qd.need.get("lost", 1))]
-		lines.append("📜 %s%s · %s" % ["👁 " if qd.suspicion else "", qd.title, text])
-	if _run.main_quest_line(_night.flags, true) != "":  # 1막 메인퀘스트 (C-133): ♛ 줄 위에 금색 한 줄 (서장이면 지금 밤 단계, C-139)
-		lines.insert(0, "★ " + _run.main_quest_line(_night.flags, true))
-	for line in _night.strong_todos():  # 강한 몹 · 흔적 (C-119)
-		lines.append("♛ " + line)
-	if _run.baron_text() != "":  # 남작군 ⚑ (C-134)
-		lines.append("⚑ " + _run.baron_text() + " — 오늘 밤 영지를 넓히면 멈춤")
-	if _run.counter_text() != "" and _run.counter_text() != _run.baron_text():
-		lines.append("⚔ " + _run.counter_text())
-	return "\n".join(lines)
+		return "✦ 📌 %s%s — %s  %s" % ["👁 " if qd.suspicion else "", qd.title, text, QuestRewards.skulls(qd.grade)]
+	return _run.quests.side_line(id)
+
+
+## 고정한 서브의 목표 자리 (은색 테두리): 🌙 서브 핀 · ♛ 영지의 강적 · 🏘 마을
+func side_targets() -> Array[String]:
+	var out: Array[String] = []
+	if _run == null or _run.quests == null:
+		return out
+	var pinned: Array[String] = _run.quests.pinned_ids()
+	for at: String in _night.pins:
+		if pinned.has(String(_night.pins[at].get("side", ""))) and not _night.pins[at].get("done", false):
+			out.append(at)
+	for realm: String in QuestLog.REALM_SIDES:
+		if pinned.has(String(QuestLog.REALM_SIDES[realm][0])):
+			var p: String = realm.substr(0, 1)
+			out.append("%s_t5" % p if bool(QuestLog.REALM_SIDES[realm][1]) and not _night.flags.has("slain:%s_t5" % p) and not _run.field_flags.has("slain:%s_t5" % p) else "%s_t17" % p)
+	for vid: String in QuestLog.VILLAGE_SIDES:
+		if pinned.has(String(QuestLog.VILLAGE_SIDES[vid])):
+			out.append(String({"dwarf_village": "n_t7", "wolf_village": "w_t7", "goblin_market": "e_t7", "wraith_abbey": "s_t7"}[vid]))
+	return out
 
 
 ## 밤 로직이 남긴 글 장면 (C-133 금니의 장부): 지도 위에 덮어 띄움. 밤 시계는 행동할 때만 흐르니 보는 동안 그대로

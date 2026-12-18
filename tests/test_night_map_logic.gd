@@ -54,6 +54,7 @@ func _init() -> void:
 	_run("C-097: 영지마다 다른 규칙 (짙은 숲 · 눈에 띔 · 아래로 · 경보)", _test_faces)
 	_run("C-098: 늑대 뒷줄 노림 · 늑대 우두머리", _test_back_bite)
 	_run("C-099: 드워프 호감 (선물 · 강철 사기 · 약탈 −30 · 분노 60↑ 멈춤 · 의뢰 · 60/100 보상)", _test_dwarf_favor)
+	_run("C-141: 메인 하위 단계 · 서브 퀘스트 · 일지 · 퀘스트 보상", _test_quests)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1160,7 +1161,8 @@ func _test_run() -> void:
 	_check(run.territory.blood == mini(blood_before + 14, run.territory.blood_cap()), "피는 영지로")
 	_check(run.territory.suspicion == suspicion_before + 8, "다음 날 의심 +8")
 	var notes: Array = run.last_night.get("notes", [])
-	_check(notes.size() == 2 and String(notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
+	var plain_notes: Array = notes.filter(func(n: String) -> bool: return not n.begins_with("✦") and not n.begins_with("★"))  # 퀘스트 줄 (C-141)은 빼고
+	_check(plain_notes.size() == 2 and String(plain_notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
 	_check(run.night_done and run.picks_left == 1 and run.night_wins == 2, "밤 끝 → 칙령 보상 1번 (이긴 전투 2)")
 	run.finish_return()
 	_check(run.current_day() == 2, "2일 밤")
@@ -1509,14 +1511,13 @@ func _test_strong() -> void:
 	var c1: String = night.map.sites_by_role("clue1", "north")[0]
 	var c2: String = night.map.sites_by_role("clue2", "north")[0]
 	var c3: String = night.map.sites_by_role("clue3", "north")[0]
-	_check(night.footprint_sites().has("n_t%d" % int(night.map.site(c1).near_k)) and night.footprint_sites().size() == 4 and night.strong_todos().size() == 1 and night.strong_todos()[0].contains("흔적을 찾아라"), "발자국: 영지마다 다음 흔적 쪽 줄기 칸 · 할 일 한 줄 (%s)" % [night.footprint_sites()])
+	_check(night.footprint_sites().has("n_t%d" % int(night.map.site(c1).near_k)) and night.footprint_sites().size() == 4, "발자국: 영지마다 다음 흔적 쪽 줄기 칸 (%s)" % [night.footprint_sites()])
 	night.pins[c1].battles = []
 	_stand(night, c1)
 	var before: int = night.minutes
 	_check(night.pin_options()[0].id == "search", "지키는 적이 없는 흔적: [살핀다]")
 	night.act("search")
 	_check(night.flags.has("clue:north:1") and night.clue_count("north") == 1 and night.minutes == before + night.rules.clue_search_minutes and night.rage_now("north") == night.rules.rage_clue and night.pin_at(c1).is_empty(), "살피면 흔적 1/3 (+10분 · 그 영지 분노 +5)")
-	_check(Array(night.strong_todos()).any(func(l: String) -> bool: return l.contains("흔적 1/3")), "할 일: 「○○를 찾아라 (흔적 1/3)」 (%s)" % [night.strong_todos()])
 	_check(night.footprint_sites().has("n_t%d" % int(night.map.site(c2).near_k)), "발자국이 다음 흔적 쪽으로 옮겨 감")
 	night.pins[c2].battles = ["ore_beast"]
 	_stand(night, night._road_neighbors(c2)[0])
@@ -1527,7 +1528,7 @@ func _test_strong() -> void:
 	night.pins[c3].battles = []
 	_stand(night, c3)
 	var said: String = night.act("search")
-	_check(night.clue_count("north") == 3 and said.contains("열렸다") and night.strong_state("n_t17") == "open" and Array(night.strong_todos()).any(func(l: String) -> bool: return l.contains("자리가 열렸다")), "흔적 3/3 → 문지기 자리가 열림 (%s)" % said)
+	_check(night.clue_count("north") == 3 and said.contains("열렸다") and night.strong_state("n_t17") == "open", "흔적 3/3 → 문지기 자리가 열림 (%s)" % said)
 	# 다음 밤: 흔적은 1막 동안 남고 문지기는 아무 밤에나
 	var next: NightMapLogic = _night(7)
 	next.night_length = 99999
@@ -1558,7 +1559,7 @@ func _test_strong() -> void:
 	# 튜토리얼 밤에도 강한 몹은 지도에
 	var tut: NightMapLogic = _night(1, ["lord"], 22 * 60)
 	tut.place_pins()
-	_check(tut.pins.has("n_t17") and tut.pins.has("w_t23") and tut.strong_todos().is_empty(), "1일 밤에도 강한 몹 · 핵심부가 지도에 (할 일 줄은 4일부터)")
+	_check(tut.pins.has("n_t17") and tut.pins.has("w_t23"), "1일 밤에도 강한 몹 · 핵심부가 지도에")
 
 
 ## C-119 영지 분노: 영지마다 0~100. 8칸부터의 전투 +3 · 털기 +5 · 흔적 +5 · 처치 +10 / +25 · 거점 마을 일 −10 · 안 간 밤 −15
@@ -1663,7 +1664,6 @@ func _test_finale() -> void:
 		"C-133: 북 문지기를 잡아도 핵심부는 잠김 「아직 이 땅의 주인과 싸울 때가 아니다. (2막)」 · [물러난다]만")
 	lock.act("finale")
 	_check(not lock.finale_fighting(), "잠긴 핵심부는 결전을 못 시작")
-	_check(not "\n".join(lock.strong_todos()).contains("북 영지의 핵심부") and not "\n".join(lock.strong_todos()).contains("국경령의 핵심부"), "할 일 줄에 잠긴 핵심부는 「열려 있다」로 안 나옴")
 	var night: NightMapLogic = _night(12, ["lord", "blacksmith"])
 	night.night_length = 99999
 	night.flags["gate:east"] = true
@@ -2058,3 +2058,120 @@ func _test_road_open() -> void:
 	near.baron_flag = {"k": 4, "base": 8, "day": 8}
 	near.end_night_map(near.make_night_map())
 	_check(int(near.baron_flag.k) > 3 or near.territory.reasons.defense_advice == "due", "⚑ 3칸 이하 새벽 → 방어 권유 (k=%d)" % int(near.baron_flag.k))
+
+
+## C-141: 메인 하위 단계 (건너뛰기) · 서브 퀘스트 시작 / 끝 / 포기 / 놓침 / 지나침 · 게시판 쪽지 한 번 · 고정 3 · 🌙 조우 핀 · 저장
+func _test_quests() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.prologue = false
+	for s: Dictionary in OpeningQuest.steps():  # 서장을 끝까지 함 (건너뛴 서장이면 서 영지 서브는 처음 들어설 때)
+		run.opening.done.append(String(s.id))
+	run.night_index = 3
+	run.territory.day = 4
+	var q: QuestLog = run.quests
+	var lines: Array[String] = []
+	q.update(lines)
+	_check(q.main_stage == 2 and q.main_line().begins_with("장부에 오르기 · 에버른 가 공부 0/3") and q.main_line().ends_with(QuestRewards.skulls(2)), "② 장부에 오르기 · 에버른 가 공부 0/3 💀💀 (%s)" % q.main_line())
+	_check(q.active_ids().has("sq_west") and q.pinned_ids().has("sq_west") and lines.any(func(l: String) -> bool: return l.begins_with("✦ 새 이야기")), "서장 뒤: ♛ 울음숲의 주인이 저절로 고정 · 「✦ 새 이야기」")
+	_check(q.side_line("sq_west").contains("흔적 0/3"), "서 영지 서브 줄: 흔적 0/3 (%s)" % q.side_line("sq_west"))
+	# 하위 단계 건너뛰기: 공부를 안 했어도 감찰이 끝나면 단계 끝 · 하위 단계마다 금화 15 · 「찾아온 사람들」
+	var gold: int = run.territory.gold
+	run.territory.audit.result = {"done": true, "grade": "C"}
+	run.night_index = 6
+	run.territory.day = 7
+	lines.clear()
+	q.update(lines)
+	_check(q.main_stage == 3 and lines.any(func(l: String) -> bool: return l.begins_with("★ 끝: 장부에 오르기")), "감찰 끝 → ② 끝 (%s)" % [lines])
+	_check(run.territory.gold >= gold + QuestRewards.STEP_GOLD * 2 + QuestRewards.row(2).gold, "하위 단계 금화 15 × 2 + 💀2 기본 금화 (%d → %d)" % [gold, run.territory.gold])
+	_check(q.recruits.size() == 1 and not (q.recruits[0].picks as Array).is_empty(), "② 끝 → 「찾아온 사람들」 후보 (%s)" % [q.recruits])
+	var pick: String = String(q.recruits[0].picks[0])
+	var said: String = q.take_recruit(pick)
+	_check(said != "" and run.territory.quest_board.recruit_gone.has(pick) and q.recruits.is_empty(), "한 명을 고름 → 합류 (또는 손님방) · 쪽지에 다시 안 나옴 (%s)" % said)
+	_check(q.main_line().contains("낙인 찍힌 말") == false and q.main_line().contains("검문소 대장"), "8일 전엔 ③ 하위 단계가 검문소 대장부터 (%s)" % q.main_line())
+	run.night_index = 7
+	_check(q.main_line().contains("낙인 찍힌 말"), "8일부터 ③ 낙인 찍힌 말 (%s)" % q.main_line())
+	run.field_flags["slain:e_t5"] = true
+	_check(q.main_line().contains("케일 남작령 흔적"), "낙인을 건너뛰고 검문소 대장을 잡으면 그다음 단계로 (%s)" % q.main_line())
+	# 🌙 조우: 시작 → 다음 날 단계 → 이김 → 끝
+	run.field_flags["side:sq_n_relic:start"] = run.current_day()
+	lines.clear()
+	q.update(lines)
+	_check(q.info("sq_n_relic").status == "active" and int(q.info("sq_n_relic").step) == 0, "은빛 순례자: 시작")
+	run.night_index += 1
+	q.update(lines)
+	_check(int(q.info("sq_n_relic").step) == 1, "다음 날 → 2단계 (은도끼 수도사단)")
+	var sus: int = run.territory.suspicion
+	run.field_flags["side:sq_n_relic:s1"] = run.current_day()
+	q.update(lines)
+	_check(q.info("sq_n_relic").status == "done" and run.territory.suspicion <= sus, "수도사들을 이김 → 끝 · 의심 −")
+	# 지나침 2번 · 먹음 · 놓침
+	run.field_flags["side:sq_n_miner:pass"] = 2
+	run.field_flags["side:sq_n_trapped_wolf:bad"] = run.current_day()
+	q.update(lines)
+	_check(q.info("sq_n_miner").status == "passed" and q.ended_ids().has("sq_n_miner"), "두 번 지나침 → 「지나침」 (끝낸 것)")
+	_check(q.info("sq_n_trapped_wolf").status == "done" and String(q.info("sq_n_trapped_wolf").note) == "먹음", "피를 마심 → 그 자리에서 끝 (먹음)")
+	run.field_flags["side:sq_n_outrider:start"] = run.current_day()
+	q.update(lines)
+	run.night_index = QuestLog.OUTRIDER_LAST_DAY
+	q.update(lines)
+	_check(q.info("sq_n_outrider").status == "missed", "척후를 12일까지 못 막음 → 놓침")
+	# 게시판: 받으면 ✦ · 포기하면 「포기」 · 다시 안 붙음
+	var t: TerritoryLogic = run.territory
+	t.buildings.append({"uid": t.next_uid, "id": "quest_board", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.next_uid += 1
+	t.quest_board.offers.clear()
+	t.quest_board.fill(t.rng)
+	var note: Dictionary = t.quest_board.offers[0]
+	t.quest_board.accept(int(note.uid))
+	q.update(lines)
+	var bid: String = "sq_b_" + String(note.id)
+	_check(q.info(bid).status == "active" and String(q.info(bid).branch) == "board", "게시판 쪽지를 받음 → ✦ 📌")
+	_check(q.give_up(bid) != "", "일지에서 포기")
+	q.update(lines)
+	_check(q.info(bid).status == "gave_up", "→ 끝낸 것 「포기」")
+	for i in 3:
+		t.quest_board.offers.clear()
+		t.quest_board.fill(t.rng)
+		_check(t.quest_board.offers.all(func(o: Dictionary) -> bool: return String(o.id) != String(note.id)), "포기한 쪽지는 다시 안 붙음 (%d)" % i)
+	# 고정 3개까지
+	for id: String in q.active_ids():
+		q.pin(id, false)
+	var actives: Array[String] = q.active_ids()
+	run.field_flags["side:sq_n_serfs:start"] = run.current_day()
+	run.field_flags["entered:goblin_market"] = true
+	run.field_flags["arrived:south"] = true
+	q.update(lines)
+	actives = q.active_ids()
+	for id: String in actives:
+		q.pin(id, false)
+	for i in mini(actives.size(), 3):
+		q.pin(actives[i], true)
+	_check(actives.size() >= 4 and q.pinned_ids().size() == 3 and q.pin(actives[3], true) != "", "고정은 3개까지 (%d개 진행 중)" % actives.size())
+	# 저장 · 불러오기
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(copy.quests.sides.size() == q.sides.size() and copy.quests.pinned_ids() == q.pinned_ids() and copy.quests.main_stage == q.main_stage and copy.territory.quest_board.history.has(String(note.id)), "저장: 서브 · 고정 · 메인 단계 · 게시판 기록")
+	# 퀘스트 전리품: 💀4 = 금색 1장 보장
+	q.spoils.append({"title": "울음숲의 주인", "grade": 4})
+	_check(not run.start_quest_spoil().is_empty() and run.edict_gold_guaranteed() and run.picks_left == 1, "퀘스트 전리품 💀4 → 금색 1장 보장")
+	run.skip_edict()
+	_check(run.quest_spoil_now.is_empty() and not run.quest_rewards_pending(), "고르면 끝")
+	# 밤: 🌙 조우 핀 · 지나침 깃발
+	var night: NightMapLogic = _night(9)
+	night.night_length = 99999
+	night.side_state = {}
+	var at: String = night._side_site(NightMapLogic.SIDE_MEET["sq_n_trapped_wolf"])
+	_check(at != "" and String(night.map.site(at).realm) == "west", "늑대인간 사냥꾼 자리: 서 영지 가지 (%s)" % at)
+	var meet: Dictionary = _pin("side", at, [], 1, "sq_n_trapped_wolf")
+	meet.side = "sq_n_trapped_wolf"
+	night.pins[at] = meet
+	night.site = at
+	var options: Array = night.pin_options()
+	var pass_opt: String = ""
+	for o: Dictionary in options:
+		if String(o.label).begins_with("지나간다"):
+			pass_opt = String(o.id)
+	_check(pass_opt != "", "조우 글 창에 [지나간다] (%s)" % [options.map(func(o: Dictionary) -> String: return String(o.label))])
+	night.act(pass_opt)
+	_check(int(night.flags.get("side:sq_n_trapped_wolf:pass", 0)) == 1, "지나감 → pass 1")
+	_check(NightMapLogic.GROUP_ICONS.rest == "⛺" and NightMapLogic.GROUP_ICONS.side == "✦", "쉼터 ⛺ · 서브 ✦")

@@ -11,8 +11,8 @@ need = {
 "gold_tooth_shard": 1
 }
 reward = {
-"gold": 40,
 "loyalty": 5
 }
 weight = 6
 text = "금니 조각 하나만요. 장부에 구멍이 났거든요."
+grade = 2

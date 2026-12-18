@@ -147,7 +147,6 @@ func _fill_hands(b: Dictionary) -> void:
 			tip + ("\n" + reason if reason != "" else ""), reason != "", resting)
 		row.pressed.connect(func() -> void:
 			if book.seat_from_list(p, b):
-				t.check_todos()
 				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
 			scene._refresh())
 

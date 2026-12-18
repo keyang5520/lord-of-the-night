@@ -11,7 +11,6 @@ need = {
 "hide": 5
 }
 reward = {
-"discount:hunting_lodge": 30,
-"gold": 10
+"discount:hunting_lodge": 30
 }
 text = "가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데."

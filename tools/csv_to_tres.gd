@@ -272,6 +272,8 @@ func _build_all() -> void:
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
 	_make_opening(_read_csv("prologue.csv"))  # 서장 퀘스트 (C-139)
+	_make_main_quest(_read_csv("main_quest.csv"))  # 메인 퀘스트 하위 단계 (C-141)
+	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 
@@ -557,8 +559,8 @@ func _make_building(row: Dictionary) -> void:
 
 ## 밤 지도 글 이벤트 (C-049, field-play.md 6장). 효과 칸 "피:+15;의심_다음날:+8" → {blood: 15, suspicion: 8}
 const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의심_다음날": "suspicion", "영주HP%": "lord_hp_pct",
-	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report"}
-const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin"]
+	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report", "서브": "side"}
+const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin", "sidequest"]
 
 
 func _make_night_event(row: Dictionary) -> void:
@@ -585,7 +587,7 @@ func _make_night_event(row: Dictionary) -> void:
 				continue
 			var effect: String = NIGHT_EVENT_EFFECTS[key]
 			match effect:
-				"battle", "captive", "report":
+				"battle", "captive", "report", "side":
 					effects[effect] = value
 				"residents":
 					effects[effect] = [int(value.get_slice("~", 0)), int(value.get_slice("~", 1)) if value.contains("~") else int(value)]
@@ -1069,6 +1071,7 @@ func _make_quest(row: Dictionary) -> void:
 	q.day_from = int(row.day_from)
 	q.rare = row.rare == "true"
 	q.text = row.text
+	q.grade = clampi(int(row.get("grade", "1")) if String(row.get("grade", "")).is_valid_int() else 1, 1, 4)  # 난이도 💀1~4 (C-141 6장)
 	if q.kind == "recruit":  # 영입 쪽지 (C-123)
 		q.recruit = row.recruit
 		q.stage = int(row.stage)
@@ -1121,3 +1124,30 @@ func _make_opening(rows: Array[Dictionary]) -> void:
 		table.steps.append({"id": row.id, "chapter": int(row.chapter), "night": String(row.when) == "night", "title": row.title, "goal": row.goal,
 			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring})
 	_save(table, "res://data/story/prologue.tres")
+
+
+## 메인 퀘스트 (C-141): main_quest.csv → data/story/main_quest.tres
+func _make_main_quest(rows: Array[Dictionary]) -> void:
+	var table := QuestTable.new()
+	for row in rows:
+		var picks: Array = []
+		for id in String(row.recruit_pick).split("|", false):
+			if QuestBoard.data(id) == null and not ResourceLoader.exists("res://data/quests/%s.tres" % id):
+				_error("메인 %s: 영입 쪽지 '%s' 없음" % [row.id, id])
+			picks.append(id)
+		table.rows.append({"id": row.id, "stage": int(row.stage), "sub": int(row.sub), "title": row.title, "goal": row.goal, "grade": int(row.grade), "unique": row.unique, "recruit_pick": picks})
+	_save(table, "res://data/story/main_quest.tres")
+
+
+## 서브 퀘스트 (C-141): side_quests.csv → data/story/side_quests.tres. steps = "a|b|c"
+const SIDE_BRANCHES: Array[String] = ["board", "recruit", "night", "realm", "village", "home"]
+func _make_side_quests(rows: Array[Dictionary]) -> void:
+	var table := QuestTable.new()
+	for row in rows:
+		if not String(row.branch) in SIDE_BRANCHES:
+			_error("서브 %s: 모르는 갈래 '%s'" % [row.id, row.branch])
+		if not String(row.grade).is_valid_int() or int(row.grade) < 1 or int(row.grade) > 4:
+			_error("서브 %s: 난이도 '%s'" % [row.id, row.grade])
+		table.rows.append({"id": row.id, "branch": row.branch, "title": row.title, "grade": int(row.grade), "story": row.story, "where": row.where,
+			"steps": Array(String(row.steps).split("|", false)), "unique": row.unique, "miss": row.miss})
+	_save(table, "res://data/story/side_quests.tres")

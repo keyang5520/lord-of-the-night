@@ -41,7 +41,7 @@ func _init() -> void:
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
 	_run("C-056: 동료 방향 · 완성 보너스 · 특기 · 영주 카드 다듬기 · 장신구", _test_growth_paths)
 	_run("폐허: 잔해 뒤지기 → 치움 · 우물 (C-038)", _test_ruins)
-	_run("세바스의 할 일·지침·충성", _test_todos)
+	_run("할 일 목록 없앰 · 처음 3일 잠금", _test_todos)
 	_run("하루 흐름: 새벽 보고·쉬기", _test_day_flow)
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("벌목장: 1단계 · 영지민 일손이 있어야 돌아감", _test_lumber_yard)
@@ -63,7 +63,7 @@ func _init() -> void:
 	_run("뱀파이어 식사 · 포로 잡기 (런)", _test_meal_and_capture)
 	_run("낮 시계: 한 시간마다 생산·공사·수면 (R-09)", _test_hours)
 	_run("C-005: 집 직접 배정 · 기분 미리보기", _test_home_pref)
-	_run("C-005·C-006: 경고 묶음 · 오늘의 목표", _test_goal_hint)
+	_run("C-006: 경고 묶음 · 일 현황", _test_goal_hint)
 	_run("C-006: 일손·일꾼 [−][+] · 산출 예상", _test_job_buttons)
 	_run("C-020: 1~3일 할 일을 모두 끝낼 수 있음", _test_early_days)
 	_run("C-059: 생산 바로 자원 · 상한 멈춤 · 넘침 · 저장 · 옛 저장", _test_logistics)
@@ -1484,70 +1484,10 @@ func _test_ruins() -> void:
 
 func _test_todos() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
-	var rules: TerritoryRules = _rules2()
-	rules.cellar_storage = {"wood": 99999, "stone": 99999, "ore": 99999, "steel": 99999, "plank": 99999, "brick": 99999, "grain": 99999, "fish": 99999, "meat": 99999, "fruit": 99999, "flour": 99999, "smoked": 99999}  # 비용은 넉넉히 (보관 칸 테스트가 아님)
-	var t := TerritoryLogic.new(m, rules)
-	t.book.set_job(t.book.people[1], "build")  # 건축 2명
-	for d in range(1, 6):
-		t.day = d
-		var want: int = 2 if d == 4 else 3  # 4일은 2개 (지하실 뒤지기 없앰)
-		_check(t.todos_today().size() == want, "%d일 할 일 %d개 (day-play.md 9-2)" % [d, want])
-	t.day = 6
-	_check(t.todos_today().is_empty(), "6일부터는 할 일 없음 (의뢰 게시판)")
-	t.day = 1
-	_check(t.goal_today().contains("7일 18:00 감찰관 오토"), "1일 목표: %s" % t.goal_today())
-	_check(t.check_todos().is_empty(), "아무것도 안 하면 완료 없음")
-	_rich(t)
-	t.place("farm", _spot(t, "farm"))
-	_check(t.check_todos().is_empty(), "농장은 1일 할 일이 아님 (2026-12-09: 움막부터)")
-	t.place("hovel", _spot(t, "hovel"))
-	var done: Array[String] = t.check_todos()
-	_check(done.size() == 1 and t.todos_done.has("d1_first") and not t.todos_done.has("d1_lumber"), "1일 첫 일: 움막 짓기 → 완료, 벌목장은 아직")
-	t.place("lumber_yard", _spot(t, "lumber_yard"))
-	t.check_todos()
-	_check(t.todos_done.has("d1_lumber"), "벌목장 짓기 → 완료 (C-061 꼭 따라가기 ⑤와 같은 순서)")
-	var hall: Dictionary = {}
-	t.place("canteen", _spot(t, "canteen"))
-	hall = t.buildings[-1]
-	_deliver(t)
-	t.check_todos()
-	_check(not t.todos_done.has("d1_canteen"), "급식소만 지으면 아직 (주인 정하기)")
-	t.book.set_job(t.book.people[0], "owner", hall.uid)
-	t.check_todos()
-	_check(t.todos_done.has("d1_canteen"), "급식소 주인 → 완료")
-	t.day = 2
-	t.place("hovel", _spot(t, "hovel"))
-	t.check_todos()
-	_check(not t.todos_done.has("d2_homes"), "1일 1채 + 움막 1채 → 아직 (모두 3채)")
-	t.place("house", _spot(t, "house"))
-	t.check_todos()
-	_check(t.todos_done.has("d2_homes"), "1일 1채 + 2채 더 = 3채 → 완료")
-	t.day = 3
-	t.kitchen.made_ever = {"porridge": true, "roast": true}
-	t.check_todos()
-	_check(t.todos_done.has("d3_diet"), "음식 2가지를 만들어 봄 → 완료 (C-024)")
-	t.check_todos()
-	_check(not t.todos_done.has("d3_craft") or t.plank >= 10, "판자 · 벽돌이 모자라면 아직")
-	t.plank = 10
-	t.brick = 5
-	t.check_todos()
-	_check(t.todos_done.has("d3_craft"), "판자 10 · 벽돌 5 → 완료 (감찰 「가공 시작」, C-021)")
-	# 5일: 교수대 고르기 (짓지 않는다 → 행복 +3)
-	t.day = 5
-	var happy: int = t.happiness
-	_check(t.choose_todo("d5_gallows") != "" and t.happiness == happy + 3, "「교수대를 짓지 않는다」 → 행복 +3")
-	_check(t.choose_todo("d5_tax") == "", "선택 버튼이 없는 할 일은 고를 수 없음")
-	# 4일: 볼크 충성 (런 동료)
-	var run := _field_run()
-	run.prologue = false
-	run.sync_companions_to_territory()
-	run.territory.day = 4
-	run.territory.choose_todo("d4_volk")
-	run.run_day()
-	_check(run.loyalty.get("blacksmith", 0) == 53, "볼크 쉬게 하기 → 충성 50 → 53 (런에 남음)")
-	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
-	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
-	_check(t2.todos_done.has("d1_lumber") and t2.todos_done.has("d3_craft"), "저장: 끝낸 할 일")
+	var t := TerritoryLogic.new(m, _rules2())
+	var list: TodoList = load(TerritoryLogic.TODO_PATH)
+	_check(not "todos" in list and not "goals" in list and not list.tutorial.is_empty(), "1~5일 날마다 할 일 · 그날 목표 줄 없음 (C-141), 0일 안내만")
+	_check(not t.has_method("todos_today") and not t.has_method("goal_today"), "할 일 · 목표 함수 없음 (C-141)")
 	# 처음 3일 잠금 (C-020): 필드 런 새 게임만
 	var lock := TerritoryLogic.new(m, t.rules)
 	lock.first_days = true
@@ -2162,19 +2102,8 @@ func _test_home_pref() -> void:
 func _test_goal_hint() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var t := TerritoryLogic.new(m, _rules2())
-	t.day = 3
-	_check(t.goal_today().contains("감찰까지 D-4"), "3일 목표 (C-087): %s" % t.goal_today())
-	t.day = 6
-	_check(t.goal_today() == "", "6일부터는 목표 없음 (의뢰 게시판)")
 	# 칸 없는 채집 영지민 (그레타, C-059: 칸 없는 채집은 없음) → 쉬는 중
 	_check(t.book.idle_reason(t.book.people[1]) == "no_seat" and t.work_status().any(func(x: Dictionary) -> bool: return x.id == "idle"), "칸 없는 채집 영지민 → 쉬는 중 (칸 없음)")
-	_check(t.goal_hint() == String(t.goal_hint_info().get("text", "")), "목표 줄은 맨 위 경고")
-	# 재료 부족 (C-005 ①)
-	t.day = 3
-	t.stone = 0
-	var cost: Array = t.warnings().filter(func(x: Dictionary) -> bool: return x.id == "short_cost")
-	_check(not cost.is_empty() and cost[0].text.begins_with("재료 부족: 공동 숙소: 돌 6") and cost[0].targets[0].get("id", "") == "quarry",
-		"재료 부족: %s" % (cost[0].text if not cost.is_empty() else "없음"))
 	# 「일 현황」 (screens.md ⑧-1, C-059): 건축공을 기다리는 현장 · 건축공이 없으면 빨강 + 「건축공 1명 더?」
 	t.day = 1
 	t.stone = 40
@@ -2747,8 +2676,6 @@ func _test_early_days() -> void:
 	t.residents = 4  # 1일 면접 (⑥ 전까지는 직접)
 	t.book.set_job(t.book.people[2], "owner", hall.uid)
 	_hours(t, 6)
-	t.check_todos()
-	_check(["d1_first", "d1_lumber", "d1_canteen"].all(func(id: String) -> bool: return t.todos_done.has(id)), "1일 할 일 3개 끝 (%s)" % [t.todos_done.keys()])
 	t.advance_day()
 	# 2일: 집 2채 더 (움막 2) · 채석장 · 우물
 	t.residents = 6
@@ -2756,8 +2683,6 @@ func _test_early_days() -> void:
 	t.wood += 30  # 나무 칸 철거 몫
 	_check(t.place("hovel", _spot(t, "hovel")) and t.place("hovel", _spot(t, "hovel")), "2일: 움막 2채 (나무 %d)" % t.available("wood"))
 	_check(t.place("quarry", _spot(t, "quarry")) and t.place("farm", _spot(t, "farm")), "2일: 채석장 · 농장 (C-059, 돌 %d)" % t.available("stone"))
-	t.check_todos()
-	_check(["d2_homes", "d2_quarry", "d2_farm"].all(func(id: String) -> bool: return t.todos_done.has(id)), "2일 할 일 끝")
 	t.advance_day()
 	# 3일: 판자 10 · 벽돌 5 (C-021) · 공동 숙소 · 식단 2종 (사냥꾼 오두막 → 고기). 돌이 모자라면 바위 개간
 	t.residents = 8
@@ -2776,8 +2701,6 @@ func _test_early_days() -> void:
 	t.kitchen.made_ever["porridge"] = true  # 조리 자체는 _test_kitchen에서 (C-024: 3일 「음식 2가지 이상 만들기」)
 	t.kitchen.made_ever["roast"] = true
 	t.brick = maxi(t.brick, 5)
-	t.check_todos()
-	_check(["d3_craft", "d3_dorm", "d3_diet"].all(func(id: String) -> bool: return t.todos_done.has(id)), "3일 할 일 끝 (만든 음식 %s)" % [t.kitchen.made_ever.keys()])
 
 
 # ── C-011 뱀파이어 건물 ───────────────────────────────
@@ -4849,7 +4772,7 @@ func _test_quest_board() -> void:
 	t.items["hide"] = 6
 	var gold: int = t.gold
 	var said: String = qb.turn_in(hide_uid)
-	_check(said.begins_with("의뢰 끝") and t.items.hide == 1 and t.gold == gold + 10 and int(qb.discounts.get("hunting_lodge", 0)) == 30, "넘기기 → 가죽 −5 · 금화 +10 · 사냥막 할인 (%s)" % said)
+	_check(said.begins_with("의뢰 끝") and t.items.hide == 1 and t.gold == gold + QuestRewards.row(1).gold and int(qb.discounts.get("hunting_lodge", 0)) == 30, "넘기기 → 가죽 −5 · 💀1 기본 금화 · 사냥막 할인 (C-141, %s)" % said)
 	# 처치: 늑대 2 → 다음 새벽 자동 완료 → 보상 받기
 	var lines: Array[String] = qb.on_night({"wolf": 1, "wolf_alpha": 1}, 0, 0, 0, 0)
 	var wolf: Dictionary = QuestBoard.find(qb.active, wolf_uid)
@@ -4878,7 +4801,8 @@ func _test_quest_board() -> void:
 	for i in 5:
 		var out: Array[String] = []
 		qb.start_day(out, t.rng)
-	_check(qb.active.size() == 1 and int(qb.active[0].uid) == keep[0] and qb.offers.size() == 3 and qb.offers.any(func(q: Dictionary) -> bool: return int(q.uid) == keep[1]), "받은 의뢰 · 걸린 쪽지는 며칠 지나도 그대로 · 빈 자리만 새로")
+	_check(qb.active.size() == 1 and int(qb.active[0].uid) == keep[0] and qb.offers.size() <= 3 and qb.offers.any(func(q: Dictionary) -> bool: return int(q.uid) == keep[1]), "받은 의뢰 · 걸린 쪽지는 며칠 지나도 그대로 · 빈 자리만 새로")
+	_check(qb.offers.all(func(q: Dictionary) -> bool: return not qb.history.has(String(q.id))), "끝낸 · 포기한 쪽지는 다시 안 붙음 (C-141)")
 	# 영지 일: 빵집이 되면 자동 완료
 	qb.active.clear()
 	qb.offers.clear()

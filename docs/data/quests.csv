@@ -1,40 +1,40 @@
-id,title,kind,requester,need,keep,reward,suspicion,weight,day_from,rare,text,recruit,stage,easy,easy_traits,hard,hard_traits,path,quote
-lodge_hide,사냥막 주인의 부탁,fetch,owner:hunting_lodge,hide:5,,gold:10;discount:hunting_lodge:30,false,10,4,false,가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데.,,,,,,,,
-hungry_meat,배고픈 이웃,fetch,resident,meat:6,,happy:5,true,10,4,false,애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요.,,,,,,,,
-volk_ore,볼크의 부탁,fetch,companion:blacksmith,ore:4,,loyalty:5;gold:20,false,8,4,false,좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다.,,,,,,,,
-abel_silver,아벨의 부탁,fetch,companion:priest,silver_shard:2,,loyalty:8;holy_water:3,true,6,99,false,은 조각 둘만 구해 주십시오. 축성할 데가 있습니다.,,,,,,,,
-niel_core,니엘의 부탁,fetch,companion:mage,ember_core:1;bone:2,,loyalty:5;gold:30,false,6,99,false,잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠.,,,,,,,,
-lost_family,길 잃은 가족 찾기,rescue,wanderer,lost:1,,gold:20;happy:3,true,10,4,false,숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요.,,,,,,,,
-finch_valuable,핀치의 부탁,fetch,companion:tax_officer,gold_tooth_shard:1,,loyalty:5;gold:40,false,6,4,false,금니 조각 하나만요. 장부에 구멍이 났거든요.,,,,,,,,
-wolf_pack,늑대를 치워 주세요,kill,resident,wolf|wolf_alpha|sigil_wolf:3,,gold:30;mood:5,false,10,4,false,밤마다 울타리 밖에서 늑대가 울어요. 세 마리만 잡아 주시면 잠을 잘 것 같아요.,,,,,,,,
-wolf_quiet,늑대만 조용히,kill,resident,wolf|wolf_alpha|sigil_wolf:2,no_human,gold:40;mood:5,true,6,4,false,늑대 두 마리만요. 그리고… 사람은 다치게 하지 말아 주세요. 소문이 무서워서요.,,,,,,,,
-bandit_toll,도적 혼내 주기,kill,wanderer,bandit|bandit_archer|bandit_raider|powder_bandit:3,no_church,gold:50,true,8,6,false,큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오.,,,,,,,,
-bakery_build,빵집을 지어 주세요,build,resident,bakery:1,,happy:3;gold:20,false,8,4,false,갓 구운 빵 냄새가 나는 마을에서 살고 싶어요.,,,,,,,,
-lodge_level,사냥막 넓히기,build,owner:hunting_lodge,hunting_lodge:2,,gold:30;mood:5,false,6,6,false,사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요.,,,,,,,,
-elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,gold:60;card:hunt_journal,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.,,,,,,,,
-rc_debt_archer,빚진 활잡이,recruit,wanderer,,,,false,10,1,false,도적에게 빚이 있어요. 갚아 주시면 활은 영주님 것.,hunter:2:archer,0,fetch:gold:60,h_calm,kill:bandit|bandit_archer|bandit_raider|powder_bandit:3,h_vital,1,"빚은 갚았으니, 이제 화살을 갚을 차례네요."
-rc_sword,떠돌이 검사,recruit,wanderer,,,,false,10,1,false,주인을 찾는 칼이 하나 있소. 칼 쓰는 주인이면 좋겠는데.,hunter:2:warrior,0,kill:wolf|wolf_alpha|sigil_wolf|bandit|bandit_archer:5,h_sturdy,fight:bandit_raider|bandit_raider@east,h_nimble,1,"그 칼, 다시 보고 싶소. 옆에서."
-rc_maid,도망친 하녀,recruit,wanderer,,,,false,10,1,false,쫓기고 있어요. 숨겨만 주시면 무엇이든 할게요.,hunter:2:assassin,0,fetch:gold:40,h_quick_heal,fight:road_patrol|crossbowman|road_patrol@east,h_vampiric,2,…아무것도 못 봤어요. 앞으로도요.
-rc_miller,쫓겨난 방앗간 일꾼,recruit,wanderer,,,,false,10,1,false,옛 주인에게 쫓겨났소. 방앗간만 있으면 다시 돌릴 수 있는데.,sup:2:mill,0,build:mill:1,diligent,fight:bandit|bandit_archer|bandit@east,workaholic,1,이 맷돌은 제가 지킵니다.
-rc_herbwife,약초꾼 노파,recruit,wanderer,,,,false,10,1,false,손녀가 아파요. 약초 몇 줌이면 되는데 이 다리로는.,sup:2:forager_hut,0,fetch:herb:5,kind,need:checkups:5,mentor,1,손녀도 일을 거든다는군요. 가르쳐 볼게요.
-rc_carpenter,술꾼 목수,recruit,wanderer,,,,false,10,1,false,술 한잔 주는 마을이면 지붕은 제가 올립니다.,sup:2:carpenter,0,need:mood:55,kind,build:tavern:1,ironman,1,한 잔만 더. 그럼 지붕 하나 더.
-rc_tamer,은퇴한 조련사,recruit,wanderer,,,,false,10,1,false,늑대에게 개를 다 잃었소. 원수만 갚아 주면 사냥막은 맡겠소.,sup:3:hunting_lodge,1,kill:wolf:3,careful|workaholic,kill:wolf_alpha|sigil_wolf:1,workaholic|mentor,1,개들 무덤에 말해 줬소. 이제 편히 자라고.
-rc_pilgrim,순례 수도사,recruit,wanderer,,,,false,10,1,false,성지 가는 길이오. 동행이 되어 주시면 노래로 갚지요.,hunter:3:buffer,1,fetch:gold:80,h_calm|h_nimble,fight:silver_monk|priest|silver_monk@south,h_nimble|h_vital,2,믿음이 흔들립니다. 칼끝은 오히려 곧아졌는데.
-rc_beastgirl,굴에서 자란 아이,recruit,wanderer,,,,false,10,1,false,(으르렁) …고기. 늑대보다 센 사람이면 따라간다.,hunter:3:beast,1,kill:wolf|sigil_wolf|wolf_alpha:4,h_sturdy|h_nimble,fight:were_scout|wolf|wolf@west,h_nimble|h_vampiric,1,(꼬리를 흔든다) 무리.
-rc_doctor,떠돌이 의원,recruit,wanderer,,,,false,10,1,false,약초만 넉넉하면 누구든 살려 드리지요. 값은 나중에.,hunter:3:healer,1,fetch:herb:6,h_quick_heal|h_vital,fight:ghoul|wraith|ghoul@south,h_vital|h_vampiric,1,"죽은 것도 살아 있는 것도, 피 냄새는 같더군요."
-rc_blacksmith,볼크,recruit,wanderer,,,,false,3,1,false,세바스: 제국이 국경 대장장이들을 징집한답니다. 대장간이 제대로 서 있으면 그중 하나쯤은 우리 쪽으로 오겠지요.,named:blacksmith,2,need:level:smithy:2,,fight:guard,,2,잡아먹으실 거면 망치는 놔두고 잡아먹어 주십쇼.
-rc_hunter,리라,recruit,wanderer,,,,false,3,1,false,세바스: 도적에게 잡힌 사냥꾼이 있답니다. 도적 야영지를 몇 번 흔들면 어디 숨겼는지 나오겠지요.,named:hunter,2,need:wins:e_t1:2,,fight:guard,,1,빚은 갚아요. 화살로.
-rc_tax_officer,핀치,recruit,wanderer,,,,false,3,1,false,도적 야영지에서 도적단 장부를 주웠습니다. 글씨가 지나치게 반듯하군요.,named:tax_officer,2,need:level:tax_office:2;gold:300,,fight:guard,,1,마침 세금 걷을 사람이 필요하셨다고요?
-rc_cook,마르타,recruit,wanderer,,,,false,3,1,false,소문: 교회가 독살 혐의 요리사를 쫓는답니다. 남쪽 수도원에 가뒀다는군요.,named:cook,2,need:level:canteen:2;mood:60,,fight:guard,,1,재료는… 묻지 않겠습니다.
-rc_wolf_child,루,recruit,wanderer,,,,false,3,1,false,늑대 굴에서 늑대와 함께 달리는 아이 그림자를 봤습니다. 달 밝은 밤이면 무리가 굴에 모인다지요.,named:wolf_child,2,need:visits:w_t4:2,,fight:guard,,2,(낮게 으르렁거리다 영주님 손을 핥는다)
-rc_alchemist,오스릭,recruit,wanderer,,,,false,3,1,false,남쪽에서 폭발음이 들렸습니다. 지하 묘소 쪽이랍니다.,named:alchemist,2,need:built:hospital;checkups:10,,fight:guard,,1,한 방울만… 아니 한 병만.
-rc_h_brann,브란,recruit,wanderer,,,,false,3,1,false,서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다.,named:h_brann,2,fetch:gold:150,h_sturdy|h_nimble,fight:guard,h_nimble|h_undying,1,내려 주면 칼값은 하지.
-rc_h_sera,세라,recruit,wanderer,,,,false,3,1,false,서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요.,named:h_sera,2,fetch:gold:150,h_vital|h_nimble,fight:guard,h_vital|h_gale,2,화살 열 대면 늑대인간 하나. 셈은 정확해요.
-rc_h_odo,오도,recruit,wanderer,,,,false,3,1,false,동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요.,named:h_odo,2,fetch:gold:150,h_calm|h_nimble,fight:guard,h_nimble|h_blood_oath,1,북은 제가 칠 테니 싸움은 나리들이.
-rc_h_kas,카스,recruit,wanderer,,,,false,3,1,false,동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요.,named:h_kas,2,fetch:gold:150,h_vital|h_nimble,fight:guard,h_vital|h_gale,2,빚은 목으로 갚지. 남의 목으로.
-rc_h_grey,그레이,recruit,wanderer,,,,false,3,1,false,서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다.,named:h_grey,2,fetch:gold:150,h_sturdy|h_vampiric,fight:guard,h_vampiric|h_undying,1,(코를 킁킁) …피 냄새. 같은 편이군.
-rc_h_elin,엘린,recruit,wanderer,,,,false,3,1,false,남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다.,named:h_elin,2,fetch:gold:150,h_quick_heal|h_vital,fight:guard,h_vital|h_blood_oath,2,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?
-rc_h_hargan,하르간,recruit,wanderer,,,,false,10,1,false,국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요.,named:h_hargan,3,fetch:gold:300,h_gale|h_sturdy|h_nimble,fight:guard,h_gale|h_undying|h_nimble,1,감옥에서 나가게 해 주면 칼을 빌려 드리지.
-rc_h_nia,니아,recruit,wanderer,,,,false,10,1,false,달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다.,named:h_nia,3,fetch:gold:300,h_gale|h_vital|h_nimble,fight:guard,h_gale|h_blood_oath|h_vital,1,달이 보는 건 저도 봐요.
-rc_m_training,뼈 교관,recruit,wanderer,,,,false,10,1,false,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,named:m_training,3,fetch:gold:300,legend_hand|workaholic|mentor,fight:guard,legend_hand|charisma|workaholic,1,살은 약하다. 뼈부터 단련해라.
-rc_m_lodge,짐승 무덤지기,recruit,wanderer,,,,false,10,1,false,서쪽 짐승 무덤을 지키는 노인이 있답니다. 늑대들이 그를 왕처럼 따른다는군요.,named:m_lodge,3,fetch:gold:300,legend_hand|workaholic|careful,fight:guard,legend_hand|two_buildings|workaholic,1,짐승은 무덤에서도 사냥을 기억하지.
+id,title,kind,requester,need,keep,reward,suspicion,weight,day_from,rare,text,recruit,stage,easy,easy_traits,hard,hard_traits,path,quote,grade
+lodge_hide,사냥막 주인의 부탁,fetch,owner:hunting_lodge,hide:5,,discount:hunting_lodge:30,false,10,4,false,가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데.,,,,,,,,,1
+hungry_meat,배고픈 이웃,fetch,resident,meat:6,,happy:5,true,10,4,false,애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요.,,,,,,,,,1
+volk_ore,볼크의 부탁,fetch,companion:blacksmith,ore:4,,loyalty:5,false,8,4,false,좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다.,,,,,,,,,1
+abel_silver,아벨의 부탁,fetch,companion:priest,silver_shard:2,,loyalty:8;holy_water:3,true,6,99,false,은 조각 둘만 구해 주십시오. 축성할 데가 있습니다.,,,,,,,,,2
+niel_core,니엘의 부탁,fetch,companion:mage,ember_core:1;bone:2,,loyalty:5,false,6,99,false,잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠.,,,,,,,,,2
+lost_family,길 잃은 가족 찾기,rescue,wanderer,lost:1,,happy:3;people:2,true,10,4,false,숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요.,,,,,,,,,2
+finch_valuable,핀치의 부탁,fetch,companion:tax_officer,gold_tooth_shard:1,,loyalty:5,false,6,4,false,금니 조각 하나만요. 장부에 구멍이 났거든요.,,,,,,,,,2
+wolf_pack,늑대를 치워 주세요,kill,resident,wolf|wolf_alpha|sigil_wolf:3,,mood:5,false,10,4,false,밤마다 울타리 밖에서 늑대가 울어요. 세 마리만 잡아 주시면 잠을 잘 것 같아요.,,,,,,,,,1
+wolf_quiet,늑대만 조용히,kill,resident,wolf|wolf_alpha|sigil_wolf:2,no_human,mood:5,true,6,4,false,늑대 두 마리만요. 그리고… 사람은 다치게 하지 말아 주세요. 소문이 무서워서요.,,,,,,,,,2
+bandit_toll,도적 혼내 주기,kill,wanderer,bandit|bandit_archer|bandit_raider|powder_bandit:3,no_church,baron_back:1,true,8,6,false,큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오.,,,,,,,,,2
+bakery_build,빵집을 지어 주세요,build,resident,bakery:1,,happy:3,false,8,4,false,갓 구운 빵 냄새가 나는 마을에서 살고 싶어요.,,,,,,,,,2
+lodge_level,사냥막 넓히기,build,owner:hunting_lodge,hunting_lodge:2,,mood:5,false,6,6,false,사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요.,,,,,,,,,2
+elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,card:hunt_journal,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.,,,,,,,,,3
+rc_debt_archer,빚진 활잡이,recruit,wanderer,,,,false,10,1,false,도적에게 빚이 있어요. 갚아 주시면 활은 영주님 것.,hunter:2:archer,0,fetch:gold:60,h_calm,kill:bandit|bandit_archer|bandit_raider|powder_bandit:3,h_vital,1,"빚은 갚았으니, 이제 화살을 갚을 차례네요.",
+rc_sword,떠돌이 검사,recruit,wanderer,,,,false,10,1,false,주인을 찾는 칼이 하나 있소. 칼 쓰는 주인이면 좋겠는데.,hunter:2:warrior,0,kill:wolf|wolf_alpha|sigil_wolf|bandit|bandit_archer:5,h_sturdy,fight:bandit_raider|bandit_raider@east,h_nimble,1,"그 칼, 다시 보고 싶소. 옆에서.",
+rc_maid,도망친 하녀,recruit,wanderer,,,,false,10,1,false,쫓기고 있어요. 숨겨만 주시면 무엇이든 할게요.,hunter:2:assassin,0,fetch:gold:40,h_quick_heal,fight:road_patrol|crossbowman|road_patrol@east,h_vampiric,2,…아무것도 못 봤어요. 앞으로도요.,
+rc_miller,쫓겨난 방앗간 일꾼,recruit,wanderer,,,,false,10,1,false,옛 주인에게 쫓겨났소. 방앗간만 있으면 다시 돌릴 수 있는데.,sup:2:mill,0,build:mill:1,diligent,fight:bandit|bandit_archer|bandit@east,workaholic,1,이 맷돌은 제가 지킵니다.,
+rc_herbwife,약초꾼 노파,recruit,wanderer,,,,false,10,1,false,손녀가 아파요. 약초 몇 줌이면 되는데 이 다리로는.,sup:2:forager_hut,0,fetch:herb:5,kind,need:checkups:5,mentor,1,손녀도 일을 거든다는군요. 가르쳐 볼게요.,
+rc_carpenter,술꾼 목수,recruit,wanderer,,,,false,10,1,false,술 한잔 주는 마을이면 지붕은 제가 올립니다.,sup:2:carpenter,0,need:mood:55,kind,build:tavern:1,ironman,1,한 잔만 더. 그럼 지붕 하나 더.,
+rc_tamer,은퇴한 조련사,recruit,wanderer,,,,false,10,1,false,늑대에게 개를 다 잃었소. 원수만 갚아 주면 사냥막은 맡겠소.,sup:3:hunting_lodge,1,kill:wolf:3,careful|workaholic,kill:wolf_alpha|sigil_wolf:1,workaholic|mentor,1,개들 무덤에 말해 줬소. 이제 편히 자라고.,
+rc_pilgrim,순례 수도사,recruit,wanderer,,,,false,10,1,false,성지 가는 길이오. 동행이 되어 주시면 노래로 갚지요.,hunter:3:buffer,1,fetch:gold:80,h_calm|h_nimble,fight:silver_monk|priest|silver_monk@south,h_nimble|h_vital,2,믿음이 흔들립니다. 칼끝은 오히려 곧아졌는데.,
+rc_beastgirl,굴에서 자란 아이,recruit,wanderer,,,,false,10,1,false,(으르렁) …고기. 늑대보다 센 사람이면 따라간다.,hunter:3:beast,1,kill:wolf|sigil_wolf|wolf_alpha:4,h_sturdy|h_nimble,fight:were_scout|wolf|wolf@west,h_nimble|h_vampiric,1,(꼬리를 흔든다) 무리.,
+rc_doctor,떠돌이 의원,recruit,wanderer,,,,false,10,1,false,약초만 넉넉하면 누구든 살려 드리지요. 값은 나중에.,hunter:3:healer,1,fetch:herb:6,h_quick_heal|h_vital,fight:ghoul|wraith|ghoul@south,h_vital|h_vampiric,1,"죽은 것도 살아 있는 것도, 피 냄새는 같더군요.",
+rc_blacksmith,볼크,recruit,wanderer,,,,false,3,1,false,세바스: 제국이 국경 대장장이들을 징집한답니다. 대장간이 제대로 서 있으면 그중 하나쯤은 우리 쪽으로 오겠지요.,named:blacksmith,2,need:level:smithy:2,,fight:guard,,2,잡아먹으실 거면 망치는 놔두고 잡아먹어 주십쇼.,
+rc_hunter,리라,recruit,wanderer,,,,false,3,1,false,세바스: 도적에게 잡힌 사냥꾼이 있답니다. 도적 야영지를 몇 번 흔들면 어디 숨겼는지 나오겠지요.,named:hunter,2,need:wins:e_t1:2,,fight:guard,,1,빚은 갚아요. 화살로.,
+rc_tax_officer,핀치,recruit,wanderer,,,,false,3,1,false,도적 야영지에서 도적단 장부를 주웠습니다. 글씨가 지나치게 반듯하군요.,named:tax_officer,2,need:level:tax_office:2;gold:300,,fight:guard,,1,마침 세금 걷을 사람이 필요하셨다고요?,
+rc_cook,마르타,recruit,wanderer,,,,false,3,1,false,소문: 교회가 독살 혐의 요리사를 쫓는답니다. 남쪽 수도원에 가뒀다는군요.,named:cook,2,need:level:canteen:2;mood:60,,fight:guard,,1,재료는… 묻지 않겠습니다.,
+rc_wolf_child,루,recruit,wanderer,,,,false,3,1,false,늑대 굴에서 늑대와 함께 달리는 아이 그림자를 봤습니다. 달 밝은 밤이면 무리가 굴에 모인다지요.,named:wolf_child,2,need:visits:w_t4:2,,fight:guard,,2,(낮게 으르렁거리다 영주님 손을 핥는다),
+rc_alchemist,오스릭,recruit,wanderer,,,,false,3,1,false,남쪽에서 폭발음이 들렸습니다. 지하 묘소 쪽이랍니다.,named:alchemist,2,need:built:hospital;checkups:10,,fight:guard,,1,한 방울만… 아니 한 병만.,
+rc_h_brann,브란,recruit,wanderer,,,,false,3,1,false,서쪽 거미 둥지에 용병 하나가 매달려 있다는 소문입니다. 아직 욕은 잘 한답니다.,named:h_brann,2,fetch:gold:150,h_sturdy|h_nimble,fight:guard,h_nimble|h_undying,1,내려 주면 칼값은 하지.,
+rc_h_sera,세라,recruit,wanderer,,,,false,3,1,false,서쪽 사냥꾼 오두막에 늑대인간이 드나든답니다. 안에 사람이 갇혀 있다는군요.,named:h_sera,2,fetch:gold:150,h_vital|h_nimble,fight:guard,h_vital|h_gale,2,화살 열 대면 늑대인간 하나. 셈은 정확해요.,
+rc_h_odo,오도,recruit,wanderer,,,,false,3,1,false,동쪽 물레방아를 도적이 차지했답니다. 북 치던 악사가 붙잡혔다는군요.,named:h_odo,2,fetch:gold:150,h_calm|h_nimble,fight:guard,h_nimble|h_blood_oath,1,북은 제가 칠 테니 싸움은 나리들이.,
+rc_h_kas,카스,recruit,wanderer,,,,false,3,1,false,동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요.,named:h_kas,2,fetch:gold:150,h_vital|h_nimble,fight:guard,h_vital|h_gale,2,빚은 목으로 갚지. 남의 목으로.,
+rc_h_grey,그레이,recruit,wanderer,,,,false,3,1,false,서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다.,named:h_grey,2,fetch:gold:150,h_sturdy|h_vampiric,fight:guard,h_vampiric|h_undying,1,(코를 킁킁) …피 냄새. 같은 편이군.,
+rc_h_elin,엘린,recruit,wanderer,,,,false,3,1,false,남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다.,named:h_elin,2,fetch:gold:150,h_quick_heal|h_vital,fight:guard,h_vital|h_blood_oath,2,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?,
+rc_h_hargan,하르간,recruit,wanderer,,,,false,10,1,false,국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요.,named:h_hargan,3,fetch:gold:300,h_gale|h_sturdy|h_nimble,fight:guard,h_gale|h_undying|h_nimble,1,감옥에서 나가게 해 주면 칼을 빌려 드리지.,
+rc_h_nia,니아,recruit,wanderer,,,,false,10,1,false,달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다.,named:h_nia,3,fetch:gold:300,h_gale|h_vital|h_nimble,fight:guard,h_gale|h_blood_oath|h_vital,1,달이 보는 건 저도 봐요.,
+rc_m_training,뼈 교관,recruit,wanderer,,,,false,10,1,false,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,named:m_training,3,fetch:gold:300,legend_hand|workaholic|mentor,fight:guard,legend_hand|charisma|workaholic,1,살은 약하다. 뼈부터 단련해라.,
+rc_m_lodge,짐승 무덤지기,recruit,wanderer,,,,false,10,1,false,서쪽 짐승 무덤을 지키는 노인이 있답니다. 늑대들이 그를 왕처럼 따른다는군요.,named:m_lodge,3,fetch:gold:300,legend_hand|workaholic|careful,fight:guard,legend_hand|two_buildings|workaholic,1,짐승은 무덤에서도 사냥을 기억하지.,

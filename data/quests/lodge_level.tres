@@ -12,9 +12,9 @@ need = {
 "hunting_lodge": 2
 }
 reward = {
-"gold": 30,
 "mood": 5
 }
 weight = 6
 day_from = 6
 text = "사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요."
+grade = 2

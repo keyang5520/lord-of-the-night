@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_rgsw5"]
+
+[resource]
+script = ExtResource("1_rgsw5")
+id = "sq_n_trapped_wolf"
+display_name = "덫에 걸린 사냥꾼"
+stage = 0
+weight = 0
+condition = "sidequest"
+text = "은덫에 다리가 물린 늑대인간 사냥꾼이 이를 드러낸다. 「…뱀파이어 냄새. 먹을 거면 빨리 해라.」"
+choices = Array[Dictionary]([{
+"effects": {
+"lord_hp_pct": -10,
+"side": "sq_n_trapped_wolf:start"
+},
+"minutes": 10,
+"text": "덫을 연다 (은 · 영주 HP 10%)"
+}, {
+"effects": {
+"blood": 20,
+"side": "sq_n_trapped_wolf:bad"
+},
+"minutes": 10,
+"text": "피를 마신다"
+}, {
+"effects": {
+"side": "sq_n_trapped_wolf:pass"
+},
+"minutes": 0,
+"text": "지나간다"
+}])

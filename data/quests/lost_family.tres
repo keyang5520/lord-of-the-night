@@ -12,8 +12,9 @@ need = {
 "lost": 1
 }
 reward = {
-"gold": 20,
-"happy": 3
+"happy": 3,
+"people": 2
 }
 suspicion = true
 text = "숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요."
+grade = 2

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_ooc5n"]
+
+[resource]
+script = ExtResource("1_ooc5n")
+id = "sq_n_outrider"
+display_name = "은빛 척후"
+stage = 0
+weight = 0
+condition = "sidequest"
+text = "은 망토의 기병이 말에서 내려 땅을 살핀다. 「…변경 장부에 없는 연기.」 그는 장부에 무언가를 적고 떠난다."
+choices = Array[Dictionary]([{
+"effects": {
+"side": "sq_n_outrider:start"
+},
+"minutes": 0,
+"text": "쫓는다"
+}, {
+"effects": {
+"side": "sq_n_outrider:pass"
+},
+"minutes": 0,
+"text": "지나간다"
+}])

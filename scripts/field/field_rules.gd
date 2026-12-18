@@ -230,8 +230,6 @@ extends Resource
 @export var favor_were_fight: int = -5
 @export var favor_church_fight: int = 2
 @export var favor_crypt_fight: int = -2
-## 마을 의뢰는 n일마다
-@export var village_quest_every: int = 3
 ## 고블린 (C-112 ⑥): 잡동사니 노점 물건 3개 · 값 범위 · 장물아비 +30% · 도박 판돈 · 지도 값
 @export var junk_count: int = 3
 @export var junk_price_min: int = 8
@@ -359,10 +357,9 @@ extends Resource
 @export var favor_gift: int = 10
 @export var favor_gift_gold: int = 50
 @export var favor_gift_steel: int = 10
-## 드워프 의뢰 (호감 30↑, 깊은 갱도, 3일마다): 정예 광물 짐승
+## 드워프 의뢰 (호감 30↑, 깊은 갱도, 한 번 · C-141): 정예 광물 짐승
 @export var favor_quest: int = 20
 @export var favor_quest_from: int = 30
-@export var favor_quest_every: int = 3
 @export var favor_quest_site: String = "n_b2_1"
 @export var favor_quest_group: String = "ore_beast|ore_beast|ore_beast"
 ## 드워프 포로 돌려보내기 · 기분 70↑ 드워프 영지민 1명당 하루
@@ -380,3 +377,13 @@ extends Resource
 
 ## 어둠의 상인에 들르면 (C-099 9장, 한 번만)
 @export var dark_visit_minutes: int = 30
+
+@export_group("서브 퀘스트 (C-141)")
+## 덫에 걸린 사냥꾼의 피를 마심: 서 분노 +
+@export var side_wolf_rage: int = 15
+## 광부의 지도: 몫을 줌 (강철 · 룬 돌 · 드워프 호감) / 다 가짐
+@export var side_miner_give_steel: int = 8
+@export var side_miner_give_rune: int = 1
+@export var side_miner_favor: int = 20
+@export var side_miner_keep_steel: int = 15
+@export var side_miner_keep_rune: int = 3

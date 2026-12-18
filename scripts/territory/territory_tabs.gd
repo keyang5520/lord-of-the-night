@@ -797,10 +797,6 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
-	for todo: Dictionary in _t.todos_today():
-		if not _t.todos_done.has(todo.id):
-			list.append({"text": "할 일: %s" % todo.text, "tab": "todo"})
-			break
 	return list
 
 

@@ -66,7 +66,9 @@ func _ready() -> void:
 func _show_offer(note: String = "") -> void:
 	var offer: Array[Dictionary] = _run.make_spoils_offer()
 	var head: String = ("%s를 쓰러뜨렸다 — 한 번 더 고른다. " % _run.gatekeeper_tonight if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
-	_clear("%s%s밤의 전리품 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d · 남은 고르기 %d)" % [note, head, _run.edicts.size(), _run.edict_slots(),
+	if not _run.quest_spoil_now.is_empty():  # 퀘스트 전리품 (C-141): 💀4는 금색 1장 보장
+		head = "퀘스트 보상 — %s %s. " % [String(_run.quest_spoil_now.title), QuestRewards.skulls(int(_run.quest_spoil_now.grade))]
+	_clear("%s%s%s 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d · 남은 고르기 %d)" % [note, head, "퀘스트 전리품" if not _run.quest_spoil_now.is_empty() else "밤의 전리품", _run.edicts.size(), _run.edict_slots(),
 		_run.edict_set.drawer.size(), _run.drawer_slots(), _run.picks_left])
 	if offer.is_empty():
 		_prompt.text = "더 고를 것이 없다."
@@ -228,6 +230,12 @@ func _after_pick(text: String) -> void:
 	_refresh_party()
 	if _run.picks_left > 0:
 		_show_offer(text + " ")
+		return
+	if _run.is_field() and _run.quests != null and not _run.start_quest_spoil().is_empty():  # 퀘스트 전리품 (C-141): 밤의 전리품 다음
+		_show_offer(text + " ")
+		return
+	if _run.is_field() and _run.quests != null and not _run.quests.recruits.is_empty():  # 「찾아온 사람들」 (C-141 6-4)
+		_show_recruit_pick(text)
 		return
 	if _show_skill_pick(text):
 		return
@@ -416,7 +424,7 @@ func _refresh_party() -> void:
 		for skill in _run.battle_skills(team[unit_id]):
 			names.append(skill.display_name)
 		lines.append("%s Lv%d (경험치 %d/%d)
-    %s" % [team[unit_id].display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(names)])
+	%s" % [team[unit_id].display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(names)])
 	party.text = "\n파티\n" + "\n".join(lines)
 	party.add_theme_font_size_override("font_size", 14)
 	_party_box.add_child(party)
@@ -668,3 +676,27 @@ func _build_ui() -> void:
 	_party_box.custom_minimum_size = Vector2(380, 0)
 	_party_box.add_theme_constant_override("separation", 6)
 	body.add_child(_party_box)
+
+
+# ── 「찾아온 사람들」 (C-141 6-4): 메인 2 · 3 · 4단계 보상 ─────────
+
+func _show_recruit_pick(note: String) -> void:
+	var pick: Dictionary = _run.quests.recruits[0]
+	var picks: Array = pick.get("picks", [])
+	_clear("%s\n\n찾아온 사람들 — 「%s」 소문을 듣고 ★4가 성문에 섰다. 한 명을 고르세요. (고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note, String(pick.title)])
+	for qid in picks:
+		var qd: QuestData = QuestBoard.data(String(qid))
+		if qd == null:
+			continue
+		var info: Dictionary = QuestBoard.recruit_info(qd)
+		var traits: Array[String] = QuestBoard.recruit_traits(qd, "easy")
+		var role: String = ("동료 · " + String(QuestBoard.JOB_NAMES.get(String(info.job), String(info.job)))) if String(info.kind) == "hunter" else "감독관"
+		var label: String = "%s %s — %s" % [String(info.name), "★".repeat(int(info.star)), role]
+		var tip: String = "%s%s" % ["특성: " + ", ".join(traits) if not traits.is_empty() else "", "\n「%s」" % qd.quote if qd.quote != "" else ""]
+		var person: String = String(info.name)
+		_add_choice(label, tip, func() -> void:
+			ConfirmBox.ask("%s%s 데려올까요?" % [person, ConfirmBox.obj(person)], ["자리가 없으면 손님방에서 기다려요"], func() -> void:
+				_after_pick(_run.quests.take_recruit(String(qid))))).name = "Recruit_" + String(qid)
+	if picks.is_empty():
+		_run.quests.recruits.pop_front()
+		_after_pick(note)
