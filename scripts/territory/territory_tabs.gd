@@ -701,6 +701,16 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	var run: RunState = scene._run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
 		hud._popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
+	if not _t.audit.sun_note and _t.audit.result.is_empty() and _t.day <= _t.rules.audit_day:  # 햇빛 병 진단서 (C-137, 감찰 전 한 번)
+		var note_why: String = _t.audit.note_block()
+		var note: Button = hud._popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:
+			var said: String = _t.audit.write_note()
+			if said != "":
+				scene._log(said)
+				scene._prompt.text = said
+			scene._refresh()
+			refresh(), note_why != "" or scene._day_done, note_why)
+		note.name = "SunNote"
 	if _t.audit.study_card() != "" and _t.day >= 2 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 2~6일 하루 한 번)
 		var study_why: String = _t.audit.study_block(_t.day)
 		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)

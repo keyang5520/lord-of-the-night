@@ -551,6 +551,15 @@ extends Resource
 @export var audit_envoy_bold_suspicion: int = 3
 ## 남작의 사자가 오는 날 (새벽 보고 뒤)
 @export var audit_envoy_day: int = 4
+## 감찰 선택 (C-137, 임시): 5일 피난민 행렬 (모두 받으면 의심 +8 · 셋이면 +4 · 기분 ±3 n일) · 진단서 금화 · 6일 밤 상자를 못 치우면 의심 +
+@export var audit_refugee_day: int = 5
+@export var refugee_suspicion_all: int = 8
+@export var refugee_suspicion_some: int = 4
+@export var refugee_mood: int = 3
+@export var refugee_mood_days: int = 3
+@export var audit_note_gold: int = 20
+@export var audit_trap_day: int = 6
+@export var audit_trap_suspicion: int = 10
 @export var audit_sneak_caught: float = 0.3
 @export var audit_sneak_suspicion: int = 20
 ## 등급 (8일 06:00): S 90↑ · A 70↑ · B 50↑ · C 그 아래, 금화

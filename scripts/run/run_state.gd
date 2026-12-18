@@ -2308,6 +2308,8 @@ func finish_hunters() -> Array[String]:
 			act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
 	_baron_dawn(current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
+	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # C-137
+		_trap_dawn(false, lines)
 	hunters = {}
 	night_done = true
 	departed = true
@@ -2701,6 +2703,15 @@ func _night_expanded(night: NightMapLogic) -> bool:
 	return false
 
 
+## 6일 밤 남작의 덫 결과 (C-137): 치웠으면 새벽 일지, 못 치웠으면 7일 걷는 길 −8 · 의심 +10 (감찰 때)
+func _trap_dawn(cleared: bool, notes: Array[String]) -> void:
+	if territory == null or territory.audit.trap != "":
+		return
+	territory.audit.trap = "cleared" if cleared else "missed"
+	if cleared:
+		notes.append("미라벨의 일기: 「상자 바닥에 케일 성읍 상점 표식. 남작은 생각보다 급한 모양이다.」")
+
+
 ## 남작군 ⚑를 출발 칸으로 (밀어내기 · 포위 막음 · 반격 방어전). 그 새벽엔 안 움직임
 func _baron_reset() -> void:
 	if baron_flag.is_empty() or bool(baron_flag.get("gone", false)):
@@ -2881,6 +2892,7 @@ func make_night_map() -> NightMapLogic:
 		territory.castle.dwarf_returned = 0
 	night.rage = realm_rage.duplicate()
 	night.rage_floor = rage_floor()  # C-135
+	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
 	night.baron = baron_flag.duplicate()
 	night.dwarf_favor = dwarf_favor
 	night.favor_quest_open = dwarf_favor >= night.rules.favor_quest_from and day - favor_quest_day >= night.rules.favor_quest_every
@@ -3016,6 +3028,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 				act_over = "exposed"
 		hunters = {}
 	_baron_dawn(night.day + 1, expanded, notes, night.baron_pushed, night.finale_result == "lost")  # 남작군 ⚑ (C-134): 반격 결과 (사냥을 나간 밤) 뒤에
+	if night.trap_night:  # 남작의 덫 (C-137)
+		_trap_dawn(night.trap_cleared, notes)
 	if night.suspicion > 0:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
@@ -3057,6 +3071,8 @@ func rest_night() -> void:
 	picks_left = 0
 	var notes: Array[String] = []
 	_baron_dawn(current_day() + 1, false, notes)  # 쉰 밤 = 넓힌 일 없음 (C-134)
+	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # 6일 밤을 쉼 = 상자를 못 치움 (C-137)
+		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류
 	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work(), "notes": notes}
 	dawn_pending = true

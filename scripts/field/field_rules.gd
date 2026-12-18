@@ -164,6 +164,8 @@ extends Resource
 @export var baron_gold: int = 40
 @export var baron_residents: int = 2
 @export var baron_near: int = 3
+## 남작의 덫 (C-137): 「수상한 상자」 살펴 치우기 (분)
+@export var trap_box_minutes: int = 30
 
 @export_group("영향력 · 분노 바닥 (C-135, 임시)")
 ## 영향력 = 열린 포탈 거점 + 쓰러뜨린 강한 몹 × slain + 영지민 people명마다 1. 서 · 남 · 북 분노 바닥 = 영향력 × floor

@@ -23,6 +23,7 @@ func _init() -> void:
 	_run("C-133 메인퀘스트 줄 · 금니의 장부", _test_main_quest)
 	_run("C-134 남작군 ⚑: 나타남 · 다가옴 · 밀어내기 · 포위 · 반격 · 멈춤", _test_baron_march)
 	_run("C-135 영향력 → 서 · 남 · 북 분노 바닥", _test_influence_floor)
+	_run("C-137 6일 밤 남작의 덫 「수상한 상자」", _test_trap_box)
 	_run("핵심부 결전 (C-119): 확인 · 연속 전투 3 · 준비 효과 · 승리 = 1막 끝 · 패배 → 반격 → 게임 오버", _test_finale)
 	_run("밤의 전리품 맞추기 (C-129): 금색 보장 · 7승 / 1~3승 · 문지기 두 번 · 6번째 칸", _test_spoils_fit)
 	_run("사냥 연쇄 (C-118): 이동 0분 · 최대 3 · 끊김", _test_chain)
@@ -2001,3 +2002,35 @@ func _test_influence_floor() -> void:
 	_check(not notes.any(func(l: String) -> bool: return l.contains("숲 경계를 넘는다")), "바닥 경고는 한 번")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.influence_warned and copy.rage_floor() == 33, "저장")
+
+
+func _test_trap_box() -> void:
+	var run: RunState = _baron_run()
+	run.night_index = run.territory.rules.audit_trap_day - 1
+	var night: NightMapLogic = run.make_night_map()
+	var boxes: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "trap_box")
+	_check(night.trap_night and boxes.size() == 1 and int(night.map.site(String(boxes[0].site)).get("near_k", 9)) <= 2, "6일 밤: 성 둘레 잔가지 끝에 「수상한 상자」 (%s)" % (boxes[0].site if not boxes.is_empty() else "없음"))
+	if boxes.is_empty():
+		return
+	var at: String = String(boxes[0].site)
+	night.night_length = 99999
+	_stand(night, at)
+	var ids: Array = night.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+	night.act("inspect_box")
+	_check(ids == ["inspect_box", "pass"] and night.trap_cleared, "살펴 치움 (전투 없음)")
+	var notes_run: RunState = _baron_run()
+	notes_run.night_index = run.night_index
+	notes_run.end_night_map(night)
+	_check(notes_run.territory.audit.trap == "cleared" and (notes_run.last_night.notes as Array).any(func(l: String) -> bool: return l.contains("케일 성읍 상점 표식")), "치우면 새벽 일지")
+	var missed: RunState = _baron_run()
+	missed.night_index = run.night_index
+	var n2: NightMapLogic = missed.make_night_map()
+	missed.end_night_map(n2)
+	_check(missed.territory.audit.trap == "missed", "못 치우면 7일 감찰에서 걸림")
+	var rested: RunState = _baron_run()
+	rested.night_index = run.night_index
+	rested.rest_night()
+	_check(rested.territory.audit.trap == "missed", "6일 밤을 쉬어도 못 치운 것")
+	var other: RunState = _baron_run()
+	other.night_index = 3
+	_check(not other.make_night_map().trap_night, "다른 밤엔 없음")

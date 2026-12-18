@@ -279,6 +279,8 @@ func _process(delta: float) -> void:
 		_run_hours()
 		_check_skip()
 		_first_day_moments()
+		if not _report_box.visible and _t.audit.refugee_due(_t.day) and _t.minute >= _t.rules.wanderers_minute:  # 5일 피난민 행렬 (C-137)
+			_first_ui.show_refugees()
 		if not _report_box.visible:  # 낮 의심 사건 (C-020 ⑧) — 창이 뜨면 시계가 멈춤
 			var due: Dictionary = _t.secret.due_event()
 			if not due.is_empty():
@@ -1835,6 +1837,34 @@ func _refresh_todos() -> void:
 		mq.add_theme_font_size_override("font_size", 14)
 		mq.add_theme_color_override("font_color", Color("f1c40f"))
 		_todo_box.add_child(mq)
+	var wanted: Array[Dictionary] = []
+	if _t.day == _t.rules.audit_day and _t.audit.result.is_empty() and not _day_done:
+		wanted = _t.audit.wanted_on_path()
+	if not wanted.is_empty():  # 7일 아침 (C-137): 감찰관 길 위의 수색 명단
+		var row := HBoxContainer.new()
+		row.name = "WantedTodo"
+		row.add_theme_constant_override("separation", 6)
+		var wl := Label.new()
+		wl.text = "🔍 수색 명단 %d명이 감찰관 길에 있어요" % wanted.size()
+		wl.add_theme_font_size_override("font_size", 13)
+		wl.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+		row.add_child(wl)
+		var see := Button.new()
+		see.text = "보기"
+		see.name = "WantedSee"
+		see.pressed.connect(func() -> void:
+			_grid.focus_cell(_t.logistics.door(int(wanted[0].home)) if int(wanted[0].home) != 0 else _t.logistics.door(Logistics.CASTLE))
+			_log("감찰관 길 위의 수색 명단: " + ", ".join(wanted.map(func(p: Dictionary) -> String: return String(p.name)))))
+		row.add_child(see)
+		var hide := Button.new()
+		hide.text = "지하 창고에 숨긴다"
+		hide.name = "WantedHide"
+		hide.tooltip_text = "밤 근무 · 채집 칸에 둬도 안 보여요. 숨기면 오늘 감찰관 길에서 안 보임"
+		hide.pressed.connect(func() -> void:
+			_log(_t.audit.hide_wanted())
+			_refresh())
+		row.add_child(hide)
+		_todo_box.add_child(row)
 	if not _day_done and _t.day >= 2 and _t.day < _t.rules.audit_day and _t.audit.study_card() != "":  # 에버른 가 공부 n/3 (C-136)
 		var study := Label.new()
 		study.name = "StudyTodo"
@@ -2964,6 +2994,8 @@ func _resident_view(id: int) -> void:
 	info.add_child(name_row)
 	var sub := Label.new()
 	sub.text = "%s · %s · %s" % [table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin)]
+	if bool(p.get("wanted", false)):  # 정화령 피난민 (C-137): 수색 명단
+		sub.text += " · 🔍 수색 명단%s" % (" (%s)" % String(p.refugee_role) if p.has("refugee_role") else "")
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", TerritoryHud.DIM)
 	info.add_child(sub)

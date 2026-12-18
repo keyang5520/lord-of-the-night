@@ -195,6 +195,8 @@ func walk_tally() -> Dictionary:
 			bump.call(minus, "쓰러진 사람")
 		if t.book.is_sick(p):
 			bump.call(minus, "배탈 난 사람")
+		if bool(p.get("wanted", false)) and not hidden_from_walk(p):  # 수색 명단 (C-137)
+			bump.call(minus, "수색 명단")
 	for r: Dictionary in t.map.ruins:
 		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0 and near_path(Vector2i(int(r.x), int(r.y)), path):
 			bump.call(minus, "무너진 폐허")
@@ -215,6 +217,8 @@ func walk_tally() -> Dictionary:
 			bump.call(plus, "2레벨 이상 건물")
 		if t.is_home(b) and t.book.residents_of(b.uid).size() >= TerritoryLogic.building_data(b.id).beds:
 			bump.call(plus, "빈자리 없는 집")
+	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): −8 = 4 × 2
+		minus["수상한 상자"] = 2
 	return {"minus": minus, "plus": plus}
 
 
@@ -240,6 +244,9 @@ func start() -> Dictionary:
 		oks[row.id] = row.ok
 	result = {"day": _terr().day, "people": _terr().book.population(), "ledger": oks, "ledger_score": ledger_score(list), "walk": tally, "walk_score": walk_score(tally),
 		"night": "", "night_score": 0, "caught": false, "total": 0, "grade": "", "done": false, "dine": ""}
+	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): 오토가 상자를 봄
+		result["trap"] = true
+		_terr().secret.add(_rules().audit_trap_suspicion, "수상한 상자")
 	return result
 
 
@@ -249,6 +256,8 @@ func questions() -> Array[Dictionary]:
 	for q: Dictionary in _terr().secret.table.questions:
 		var check: String = {"population": "population", "housed": "housed", "satiety": "fed_rest", "fatigue": "fed_rest", "suspicion": "suspicion", "craft": "tax"}.get(String(q.check), "tax")
 		var ok: bool = bool(result.get("ledger", {}).get(check, false))
+		if list.is_empty() and sun_note:  # 햇빛 병 진단서 (C-137): 첫 질문은 저절로 좋은 답
+			ok = true
 		if list.size() == 2 and result.has("castle_slip"):  # 셋째 (붉은달 성)에 일부러 나쁜 답 (C-136)
 			ok = false
 		list.append({"q": String(q.q), "answer": String(q.ok if ok else q.bad), "ok": ok})
@@ -474,8 +483,113 @@ func meet_envoy(choice: String) -> Array[String]:
 	lines.append("세바스: 「남작은 버린 땅이 아까워진 모양입니다. 감찰만 넘기면 법은 우리 편입니다.」")
 	return lines
 
+
+# ── 감찰 선택 (C-137): 피난민 행렬 · 수색 명단 숨기기 · 햇빛 병 진단서 · 남작의 덫 ──
+
+## 5일 피난민 행렬: 수인 가족 2 · 이단 사제 1 · 도망 농노 1 (special.role)
+const REFUGEES: Array[Dictionary] = [
+	{"role": "수인 가족", "race": "werewolf", "job": "gather"}, {"role": "수인 가족", "race": "werewolf", "job": "gather"},
+	{"role": "이단 사제", "race": "human", "job": "food", "priest": true}, {"role": "도망 농노", "race": "human", "job": "build"},
+]
+## "" 아직 · "all" 모두 받음 · "no_priest" 사제만 빼고 · "away" 돌려보냄
+var refugee_choice: String = ""
+## 햇빛 병 진단서를 써 뒀나 (저녁 첫 질문이 저절로 좋은 답)
+var sun_note: bool = false
+## 6일 밤 「수상한 상자」: "" 없음 · "cleared" 치움 · "missed" 못 치움 (7일 걷는 길 −8 · 의심 +10)
+var trap: String = ""
+
+
+## 오늘 피난민 행렬이 오나 (5일, 아직 안 골랐으면)
+func refugee_due(day: int) -> bool:
+	return refugee_choice == "" and day == _rules().audit_refugee_day
+
+
+## 피난민 행렬 고르기 → 문장 목록. 받은 사람은 영지민 「수색 명단」 (p.wanted)
+func take_refugees(choice: String) -> Array[String]:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var lines: Array[String] = []
+	if refugee_choice != "":
+		return lines
+	refugee_choice = choice
+	if choice == "away":
+		for p in t.book.people:
+			t.book.add_memory_text(p, "refugees_away", "돌려보낸 피난민들", -r.refugee_mood, r.refugee_mood_days)
+		t._day_report.append("일지: 「다음 날 남작의 사냥꾼들이 그들을 끌고 갔다.」")
+		lines.append("피난민들을 돌려보냈습니다. 마을이 조용해졌습니다. (기분 −%d)" % r.refugee_mood)
+		return lines
+	var names: PackedStringArray = []
+	for s: Dictionary in REFUGEES:
+		if choice == "no_priest" and bool(s.get("priest", false)):
+			continue
+		var p: Dictionary = t.book.add(t.book.make("refugee", String(s.race), {"job": String(s.job)}))
+		p["wanted"] = true
+		p["refugee_role"] = String(s.role)
+		names.append("%s (%s)" % [String(p.name), String(s.role)])
+	t.secret.add(r.refugee_suspicion_all if choice == "all" else r.refugee_suspicion_some, "피난민 행렬")
+	if choice == "all":
+		for p in t.book.people:
+			t.book.add_memory_text(p, "refugees_same", "같은 처지", r.refugee_mood, r.refugee_mood_days)
+	lines.append("피난민 %d명을 받았습니다: %s. 모두 「수색 명단」에 올라 있습니다. (의심 +%d%s)" % [names.size(), ", ".join(names),
+		r.refugee_suspicion_all if choice == "all" else r.refugee_suspicion_some, " · 마을 기분 +%d 「같은 처지」" % r.refugee_mood if choice == "all" else ""])
+	return lines
+
+
+## 7일 감찰관 길에서 안 보이는가: 밤 근무 · 채집 칸 · 지하 창고에 숨김 (그날)
+func hidden_from_walk(p: Dictionary) -> bool:
+	return String(p.get("shift", "")) == "night" or String(p.get("job", "")) == "gather" or int(p.get("hide_day", -1)) == _terr().day
+
+
+## 감찰관 길 양옆에 보이는 수색 명단 영지민
+func wanted_on_path() -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var path: Array[Vector2i] = path_cells()
+	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+	var list: Array[Dictionary] = []
+	for p in t.book.people:
+		if not bool(p.get("wanted", false)) or hidden_from_walk(p):
+			continue
+		var at: Vector2i = t.logistics.door(int(p.home)) if int(p.home) != 0 else gate
+		if near_path(at, path):
+			list.append(p)
+	return list
+
+
+## [지하 창고에 숨긴다]: 오늘 (7일) 길에 보이는 수색 명단을 영주 집 지하로 (그날 길에서 안 보임). 문장
+func hide_wanted() -> String:
+	var list: Array[Dictionary] = wanted_on_path()
+	for p in list:
+		p["hide_day"] = _terr().day
+	return "수색 명단 %d명을 영주 집 지하 창고에 숨겼습니다. 감찰관이 떠날 때까지 나오지 않습니다." % list.size() if not list.is_empty() else ""
+
+
+## [햇빛 병 진단서를 써 둔다]를 못 하는 이유 ("" = 됨): 감독관이 앉은 치료소 · 병원 · 금화 · 감찰 전 한 번
+func note_block() -> String:
+	var t: TerritoryLogic = _terr()
+	if sun_note:
+		return "이미 써 둠"
+	if not result.is_empty():
+		return "감찰이 끝남"
+	var staffed: bool = false
+	for b in t.buildings:
+		if String(b.id) in ["herb_hut", "hospital"] and t.is_on(b) and not t.book.seated(b.uid).is_empty():
+			staffed = true
+	if not staffed:
+		return "사람이 앉은 치료소 · 병원이 있어야 함"
+	if t.gold < _rules().audit_note_gold:
+		return "금화 %d 필요" % _rules().audit_note_gold
+	return ""
+
+
+func write_note() -> String:
+	if note_block() != "":
+		return ""
+	_terr().gold -= _rules().audit_note_gold
+	sun_note = true
+	return "치료소 주인이 「햇빛 병 — 볕에 살이 짓무름, 어릴 때부터」 진단서를 써 주었습니다. (금화 −%d) 감찰관이 낮 이야기를 꺼내면 세바스가 내밀 겁니다." % _rules().audit_note_gold
+
 func to_dict() -> Dictionary:
-	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice}
+	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice, "refugee_choice": refugee_choice, "sun_note": sun_note, "trap": trap}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -487,6 +601,9 @@ func load_dict(d: Dictionary) -> void:
 		studied.append(String(key))
 	study_day = int(d.get("study_day", -1))
 	envoy_choice = String(d.get("envoy_choice", ""))
+	refugee_choice = String(d.get("refugee_choice", ""))
+	sun_note = bool(d.get("sun_note", false))
+	trap = String(d.get("trap", ""))
 	if bool(d.get("tax_paid", false)) and tax_paid_gold == 0:  # 옛 저장 (금화 50 정액 시절): 다 낸 것으로
 		tax_paid_gold = tax_amount()
 	if not result.is_empty():

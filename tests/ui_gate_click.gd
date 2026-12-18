@@ -203,6 +203,14 @@ func _run() -> void:
 	await process_frame
 	_check(t.audit.studied == ["crest"] and t.audit.study_block(t.day) != "" and _has_text(scene._todo_box, "에버른 가 공부 1/3"), "공부: 문장을 맞힘 → 1/3 · 오늘은 끝")
 	_check(scene._hud._day_label.text.begins_with("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene._hud._day_label.text)
+	print("[C-137 피난민 행렬]")
+	var before_people: int = t.book.people.size()
+	scene._first_ui.show_refugees()
+	await process_frame
+	_check(box.visible and _has_text(box, "피난민 행렬") and box.find_child("Refugee_all", true, false) != null, "피난민 행렬 창 (고르기 셋)")
+	await _press(box.find_child("Refugee_all", true, false))
+	await process_frame
+	_check(not box.visible and t.book.people.size() == before_people + 4 and t.audit.refugee_choice == "all", "모두 받는다 → 영지민 +4")
 	scene._tabs.toggle("")
 
 	print("[낮 나그네 (2026-12-09: 성문은 확률로)]")

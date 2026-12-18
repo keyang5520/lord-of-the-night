@@ -376,6 +376,25 @@ func show_secret_event(e: Dictionary) -> void:
 			b.tooltip_text = reason
 
 
+## 5일 낮 「피난민 행렬」 (C-137, 중대 사건 틀 · 성문): 모두 받음 · 사제만 빼고 · 돌려보냄
+func show_refugees() -> void:
+	var box: VBoxContainer = _box()
+	var r: TerritoryRules = _t.rules
+	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
+	_label(box, "성문 앞에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
+	_label(box, "세바스 (작게): 「받으시면 7일에 감찰관 길에서 숨겨야 합니다, 아가씨.」", 13, SEBAS)
+	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d)" % [r.refugee_suspicion_all, r.refugee_mood]],
+		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d)" % r.refugee_suspicion_some],
+		["away", "돌려보낸다 (마을 기분 −%d)" % r.refugee_mood]]
+	for c: Array in choices:
+		var b: Button = _button(box, String(c[1]), func() -> void:
+			for line in _t.audit.take_refugees(String(c[0])):
+				_said(line)
+			box.visible = false
+			scene._refresh())
+		b.name = "Refugee_" + String(c[0])
+
+
 # ── ⑳ 제국 감찰 (day-play.md 12장) ───────────────────
 
 # ── 7일 감찰 (C-030): 장부 · 길 → 밤 선택 → (저녁 식사면 질문) → 하루 보고 ──
@@ -420,6 +439,8 @@ func _show_audit_main(then: Callable, res: Dictionary, identity: Array) -> void:
 		plus.append("%s ×%d" % [key, int(walk.plus[key])])
 	_label(box, "감점: %s" % (", ".join(minus) if not minus.is_empty() else "없음"), 12, TerritoryHud.BAD)
 	_label(box, "가점: %s" % (", ".join(plus) if not plus.is_empty() else "없음"), 12, TerritoryHud.GOOD)
+	if bool(res.get("trap", false)):  # 6일 밤 못 치운 남작의 덫 (C-137)
+		_label(box, "오토: 「…이건 뭐요?」 길가에 피 묻은 은잔이 든 상자. 세바스: 「도적들이 버린 것이겠지요.」 (길 −8 · 의심 +%d)" % _t.rules.audit_trap_suspicion, 13, TerritoryHud.BAD)
 	_label(box, "C 오늘 밤 — 오토는 영주 집 손님방에서 묵습니다.", 15, GOLD)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
