@@ -81,10 +81,10 @@ func _run() -> void:
 	await process_frame
 	print("[오프닝 → 성문 면접]")
 	var talk: SebasDialog = scene._talk
-	_check(is_instance_valid(talk) and scene.SEBAS_OPENING.any(func(l: String) -> bool: return l.contains("감찰관")), "1일 오프닝: 세바스 대화창 · 감찰 소식")
+	_check(is_instance_valid(talk) and scene.SEBAS_OPENING.size() == 2 and not scene.SEBAS_OPENING.any(func(l: String) -> bool: return l.contains("감찰관")), "1일 오프닝: 세바스 대화창 한두 마디 · 감찰 얘기 없음 (C-150)")
 	talk.skip_to_end()
 	await process_frame
-	_check(scene._todo_toggle.text.contains("감찰 D-6") and not _has_text(scene._todo_box, "예비 점검") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 머리 「감찰 D-6」 · 점검표 · 장부 없음 (C-087)")
+	_check(not scene._todo_toggle.text.contains("감찰") and not _has_text(scene._todo_box, "예비 점검") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 머리에 감찰 D-n 없음 (장부 대화 전, C-150) · 점검표 · 장부 없음 (C-087)")
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 바로 영지 (C-076: 떠돌이는 첫 완공 또는 10:00)
 	await process_frame
@@ -115,7 +115,11 @@ func _run() -> void:
 	_check(_has_text(box, "한스") and _has_text(box, "그레타") and _has_text(box, "엘시"), "앞면: 한스 · 그레타 · 엘시")
 	await _press(go)
 	_check(t.residents == 4 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙), 토빈까지 4명 (C-063)")
-	_check(not box.visible and not is_instance_valid(scene._talk) and scene._mode == scene.Mode.SELECT, "1일: 면접 뒤 바로 영지 (움막은 꼭 따라가기가 안내, C-061)")
+	_check(not box.visible and is_instance_valid(scene._talk) and scene._talk.name == "LedgerTalk" and scene.SEBAS_LEDGER.any(func(l: String) -> bool: return l.contains("감찰관")), "1일: 면접 창이 닫히면 「장부에 오르기」 대화창 ([혼자 하기]도, C-150)")
+	scene._talk.skip_to_end()
+	await _click(Vector2(576, 560))
+	await process_frame
+	_check(not is_instance_valid(scene._talk) and t.audit.ledger_told and scene._todo_toggle.text.contains("감찰 D-6") and scene._mode == scene.Mode.SELECT, "장부 대화 뒤: 할 일 머리 「감찰 D-6」 · 영지로")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 
 	print("[의심 사건]")

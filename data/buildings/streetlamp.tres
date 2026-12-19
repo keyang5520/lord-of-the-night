@@ -11,6 +11,8 @@ cost_stone = 1
 cost_magic = {
 "mana_ore": 1
 }
+unlock_by = "first_res"
+unlock_arg = "mana_ore"
 effect_text = "꾸미기 (효과 없음 · C-109)"
 proto = true
 category = "decor"

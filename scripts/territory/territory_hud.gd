@@ -438,6 +438,17 @@ func _refresh_resources() -> void:
 
 
 
+## 자원 바 칸 하나를 붉게 n번 깜빡임 (C-150: 1일 18:00 첫 식사 때 피 칸). 칸이 없으면 아무것도 안 함
+func flash_cell(key: String, times: int = 3) -> void:
+	if not _cells.has(key):
+		return
+	var panel: Control = _cells[key].panel
+	var tween: Tween = panel.create_tween()
+	for i in times:
+		tween.tween_property(panel, "modulate", Color(1.0, 0.35, 0.35), 0.18)
+		tween.tween_property(panel, "modulate", Color.WHITE, 0.18)
+
+
 ## 「+n」 알림이 뜰 자원 바 칸 (C-079): 그 자원의 묶음 칸 (판자 → 나무류, 철광석 → 금속류, 과일 · 곡식 · 빵 → 식량). 없으면 ""
 func gain_cell(res: String) -> String:
 	var group: String = _t.logistics.group_of(res)
@@ -544,8 +555,8 @@ func _refresh_time() -> void:
 	if not events.is_empty():
 		var first: Dictionary = events[0]
 		_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
-	if _t.audit.days_left() >= 0:  # 감찰 D-n (C-030)
-		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.days_left() == 0 else "D-%d" % _t.audit.days_left())
+	if _t.audit.shown_days_left() >= 0:  # 감찰 D-n (C-030 · C-150 장부 대화 뒤)
+		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.shown_days_left() == 0 else "D-%d" % _t.audit.shown_days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	skip_button.visible = scene.can_skip() or scene._skipping
 	skip_button.text = "▶▶▶ 빨리 감는 중" if scene._skipping else "▶▶▶"
@@ -580,7 +591,7 @@ func _refresh_tools() -> void:
 			for data in all:
 				if data.category == g.id:
 					names.append(data.display_name + ("" if data.unlock_stage <= _t.stage else " (%d단계)" % data.unlock_stage))
-					open = open or data.unlock_stage <= _t.stage
+					open = open or (data.unlock_stage <= _t.stage and _t.unlocks.is_open(data.id))  # 열림 사슬 (C-148)
 		button.tooltip_text = "%s: %s" % [g.label, ", ".join(names) if not names.is_empty() else "없음"]
 		button.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
 		button.disabled = scene._day_done
@@ -738,13 +749,16 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 			continue
 		var lock: String = _t.build_lock(data.id)
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""
+		if not _t.unlocks.is_open(data.id) and not _t.unlocks.is_next(data):
+			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		var id: String = data.id
 		var pick := func() -> void:
+			_t.unlocks.fresh.erase(id)
 			close_popup()
 			scene._start_build(id)
 		var time: String = "%d초 · 건축 1명" % data.build_seconds
 		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
-			TerritoryLogic.cost_text(data.cost()), time, "  (영지 %d단계)" % data.unlock_stage if data.unlock_stage > _t.stage else ("  (%s)" % lock if lock != "" else "")],
+			TerritoryLogic.cost_text(data.cost()), time, "  (%s)" % lock if lock != "" else ("  (영지 %d단계)" % data.unlock_stage if data.unlock_stage > _t.stage else "")],
 			pick, locked or scene._day_done)
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 0.4초 뒤 건물 툴팁 (C-011)
 		if locked:

@@ -508,17 +508,13 @@ extends Resource
 @export var hunger_satiety_starving: int = 10
 
 @export_group("처음 3일 (day-play.md 12장, C-020)")
-## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 의식주 건물만 지을 수 있고 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
+## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
 @export var inspection_day: int = 3
 ## 처음 3일 경제 리포트가 3일 인구를 재는 때 (06:00부터 분, economy_report.gd)
 @export var inspection_minute: int = 720
 ## 처음 일을 저절로 줄까 (2026-12-09: false = 시작 5명 · 새로 온 사람 모두 일 없음, 영주가 정해야 일함).
 ## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
 @export var auto_jobs: bool = false
-@export var early_buildings: PackedStringArray = PackedStringArray(["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge",
-	"well", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "storehouse", "carpenter", "forager_hut", "flowerbed", "fountain", "hunters_guild", "hunters_quarters"])
-## 감찰 다음 다음 날(5일)부터 지을 수 있는 건물 (buildings.md 1장)
-@export var late_buildings: PackedStringArray = PackedStringArray(["smithy", "gallows"])
 ## 3일 아침 영지민 30명↑ 금화 +50
 @export var crowd_population: int = 30
 @export var crowd_gold: int = 50
@@ -886,8 +882,6 @@ extends Resource
 @export var skip_speed: float = 5.0
 ## 낮 시계 (C-118): 실제 1초 = 게임 N분 (06:00~18:00 = 실제 8분). 배속은 여기에 곱함
 @export var minutes_per_second: float = 1.5
-## 이날부터 지을 수 있는 건물 (처음 3일 잠금 안에서, C-024: 식재창고 2일)
-@export var open_day: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4}  # 마구간 = 감찰 뒤 5일 (C-112, 임시)
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
 ## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)

@@ -112,6 +112,7 @@ func _run() -> void:
 	scene._set_pref("todo_open", true)
 	scene._set_pref("log_open", true)
 	scene._t.first_days = false  # 처음 3일 잠금(C-020)은 여기서 안 봄 — 성 메뉴 · 짓기 목록을 다 누름
+	scene._t.unlocks.open_all()  # 열림 사슬 (C-148)도 다 연 채로
 	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
 	scene._t.plank = 10  # 오두막 판자 2 (C-021)
 	scene._t.battle_plan = {}

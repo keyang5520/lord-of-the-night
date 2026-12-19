@@ -151,8 +151,8 @@ func _can_offer(q: QuestData) -> bool:
 			if _built_level(bid) >= int(q.need[bid]):
 				return false  # 이미 된 일
 			var bd: BuildingData = TerritoryLogic.building_data(bid)
-			if bd == null or bd.unlock_stage > t.stage:
-				return false  # 아직 못 짓는 건물
+			if bd == null or bd.unlock_stage > t.stage or not t.unlocks.is_open(bid):
+				return false  # 아직 못 짓는 건물 (열림 사슬 C-148 포함)
 	if q.requester.begins_with("companion:"):
 		return t.companions.has(q.requester.trim_prefix("companion:"))
 	if q.requester.begins_with("owner:"):

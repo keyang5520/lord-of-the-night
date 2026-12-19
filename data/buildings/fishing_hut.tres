@@ -8,6 +8,7 @@ id = "fishing_hut"
 display_name = "낚시터"
 size = Vector2i(1, 2)
 cost_wood = 8
+unlock_by = "first_cook"
 effect_text = "생선 1개 / 90분, 어디든 (C-059)"
 proto = true
 category = "food"

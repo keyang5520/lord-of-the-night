@@ -1286,7 +1286,7 @@ func _test_tutorial_slide() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5
 	run.start()
-	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/24"), "새 게임: 서장 1/24 (메인 퀘스트 줄)")
+	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/22"), "새 게임: 서장 1/22 (메인 퀘스트 줄)")
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_t2.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")

@@ -70,6 +70,8 @@ var gold: int:
 			settle_pending_sites()  # 예비 현장 비용이 다 모였나 (C-116)
 ## 자원 · 상한 · 생산 · 건설 (logistics.md, C-059): 자원 한 수 · 창고 상한 · 넘침 · 지도 위 영지민
 var logistics: Logistics
+## 재료를 따라 건물이 열림 (C-148): 처음 얻은 자원 · 최대치 · 열린 건물
+var unlocks: BuildUnlocks = BuildUnlocks.new()
 ## 나무 · 돌 · 판자 · 벽돌 · 철광석 · 강철 = 영지 자원 (C-059: 위치 없이 하나의 수). 대입하면 넣거나 뺌 (상한을 넘으면 넘침 창)
 var wood: int:
 	get:
@@ -307,6 +309,9 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	if rules.start_builder:
 		book.add_start_people()  # 건축소 앞의 첫 건축공 토빈 (C-063 · C-076)
 	book.assign_jobs()
+	unlocks.got.clear()  # 시작 짐 (나무 · 돌 · 곡식)은 「처음 얻음」이 아님 (C-148): 벌목장 · 채석장에서 처음 들어올 때
+	unlocks.start_new()
+	unlocks.baseline(self)
 
 
 ## 시작 마을 건물 하나의 영주 집 기준 자리 (지도 → 규칙 순)
@@ -547,20 +552,12 @@ func reveal_companions(before_day: int = 999) -> Array[Dictionary]:
 	return list
 
 
-## 처음 3일 잠금 (day-play.md 12-3, C-020): 건물 → "" 지을 수 있음 · "감찰관이 다녀간 뒤에 (4일부터)" · "5일부터" · "2일부터" (화단)
+## 건물 잠금 (C-148 열림 사슬, buildings.md 1장): "" 지을 수 있음 · 아니면 열리는 조건 한 줄 (「판자를 처음 만들면 열립니다」)
 func build_lock(id: String) -> String:
 	var bdata: BuildingData = building_data(id)
 	if bdata != null and bdata.blueprint and not blueprints.has(id):
 		return "설계도가 있어야 (밤에서)"
-	if not first_days:
-		return ""
-	if day < int(rules.open_day.get(id, 0)):
-		return "%d일부터" % int(rules.open_day[id])
-	if day <= rules.inspection_day and not rules.early_buildings.has(id):
-		return "감찰관이 다녀간 뒤에 (%d일부터)" % (rules.inspection_day + 1)
-	if day <= rules.inspection_day + 1 and rules.late_buildings.has(id):
-		return "%d일부터" % (rules.inspection_day + 2)
-	return ""
+	return unlocks.lock_line(self, id)
 
 
 ## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인의 후계자면 0.5, 아니면 0
@@ -1314,6 +1311,9 @@ func upgrade_block_reason(uid: int) -> String:
 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
 	if b.get("level", 1) + 1 >= 3 and stage < rules.level3_stage:
 		return "3레벨은 영지 %d단계부터" % rules.level3_stage
+	var extra: Dictionary = building_data(b.id).upgrade_items[int(b.get("level", 1)) - 1]
+	if extra.has("steel") and not unlocks.got.has("steel"):  # 강철 업그레이드 (C-148): 강철을 처음 만들기 전엔 못 함
+		return "강철을 처음 만들면 열립니다"
 	for key: String in cost:
 		if available(key) < int(cost[key]):
 			return "%s 부족 (%d 필요)" % [resource_name(key), cost[key]]
@@ -2345,7 +2345,7 @@ func to_dict() -> Dictionary:
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
-		"hunger_days": hunger_days, "next_uid": next_uid,
+		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today,
 		"cleared_ruins": cleared_ruins.keys(), "ruin_searches": ruin_searches.duplicate(),
@@ -2558,6 +2558,11 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t._acc[key] = float(d.acc[key])
 	for key: String in d.get("got", {}):
 		t._got[key] = int(d.got[key])
+	if d.has("unlocks"):  # 열림 사슬 (C-148)
+		t.unlocks.load_dict(d.unlocks)
+	else:  # 옛 저장: 그때 지을 수 있던 건물 · 지금 있는 건물은 다 열린 채로
+		t.unlocks.from_old_save(t)
+	t.unlocks.baseline(t)
 	t._settling = false
 	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
 	return t

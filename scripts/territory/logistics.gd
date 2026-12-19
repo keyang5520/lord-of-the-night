@@ -91,6 +91,8 @@ func _put(res: String, n: int) -> void:
 		return
 	if not STORED.has(res):
 		_terr().items[res] = maxi(int(_terr().items.get(res, 0)) + n, 0)
+		if n > 0:
+			_terr().unlocks.note_res(res, int(_terr().items[res]))  # 처음 얻은 재료 (C-148)
 		if int(_terr().items[res]) == 0:
 			_terr().items.erase(res)
 		return
@@ -98,6 +100,7 @@ func _put(res: String, n: int) -> void:
 	stock_of[res] = maxi(before + n, 0)
 	var moved: int = int(stock_of[res]) - before
 	if moved > 0:
+		_terr().unlocks.note_res(res, int(stock_of[res]))  # 처음 얻은 자원 · 최대치 (C-148)
 		today_in[res] = int(today_in.get(res, 0)) + moved
 		seen[res] = true
 	elif moved < 0:

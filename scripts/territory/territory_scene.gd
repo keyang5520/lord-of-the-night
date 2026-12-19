@@ -88,14 +88,23 @@ var _journal_button: Button
 ## 의뢰 게시판 창 (C-114)
 var _quest_screen: QuestScreen
 var _merchant_day: int = -1
+## 오프닝 대화창 (C-150: 한두 마디 + 안내 받을지. 감찰 이야기는 첫 면접 뒤 SEBAS_LEDGER로)
 const SEBAS_OPENING: Array[String] = [
-	"아가씨, 일어나셨군요. 여긴 버려진 옛 마을입니다. 남은 건 아가씨 집과 창고뿐이지요.",
+	"짐 풀 곳은 정했습니다. 오늘은 지붕 · 나무 · 밥, 그리고 해가 지면 아가씨 식사입니다.",
+	"안내를 받으시겠습니까? (메뉴 ≡ 에서 언제든 끄고 켤 수 있습니다)",
+]
+## 「장부에 오르기」 (C-136 · C-150): 1일 첫 면접 창이 닫힌 바로 뒤, [혼자 하기]도 나옴 (이야기라서). 끝 줄은 편지를 누가 가져가나
+const SEBAS_LEDGER: Array[String] = [
 	"굴뚝 연기는 숨길 수 없습니다. 남작령 순찰이 사나흘이면 봅니다. 장부에 없는 마을은 수색 대상이고, 장부에 있는 마을은 세금 대상이지요. 저는 세금 쪽이 낫다고 봅니다.",
 	"[미라벨] …제국에 돈을 내라고? 나를 불태운 그 제국에?",
 	"복수도 장부에 오른 다음에 하시는 겁니다. 에버른 가 증서와 개간 신청서를 케일 성읍 감찰청에 보내겠습니다. 법대로라면 7일 해 질 녘에 감찰관이 옵니다.",
 	"그때까지 아가씨는 이 마을의 마을 주인이십니다. 영주라는 말은 법이 7일에 따라올 겁니다.",
-	"안내를 받으시겠습니까? (메뉴 ≡ 에서 언제든 끄고 켤 수 있습니다)",
 ]
+const LEDGER_HANS: String = "마침 저 한스라는 자가 성읍 길을 안답니다. 편지는 저자에게 맡기지요."
+const LEDGER_SELF: String = "받은 사람이 없으니 편지는 제가 다녀오지요."
+## 서장 1일 18:00 첫 식사 (C-150): 남은 피 · 며칠 치
+const FIRST_MEAL_LINE: String = "첫 식사를 드셨습니다. 남은 피는 %d, %s 치입니다. 그 뒤로는 굶으시는 겁니다."
+const DAY_WORDS: Array[String] = ["", "하루", "이틀", "사흘", "나흘", "닷새"]
 ## 영지민 혼잣말 말풍선 (2026-12-09): 떠 있는 말 [{pid, text, left (초)}] · 다음 말까지 남은 초. 화면에 동시에 CHATTER_MAX개, 한 마디 CHATTER_SECONDS초
 const CHATTER_MAX: int = 2
 const CHATTER_SECONDS: float = 4.0
@@ -283,6 +292,10 @@ func _process(delta: float) -> void:
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
 		_opening_wait = 0.5
 		_opening_check()
+		_unlock_check()  # 열림 사슬 (C-148)
+	if _unlock_bubble_left > 0.0:
+		_unlock_bubble_left -= delta
+		_unlock_bubble.visible = _unlock_bubble_left > 0.0
 	_check_baron_envoy()  # C-136: 4일 남작의 사자 (상인보다 먼저)
 	_check_merchant()
 	_check_wanderers()
@@ -553,6 +566,10 @@ const DOCK_GAP: float = 6.0
 const DOCK_MAX: int = 3
 ## 쌓기 줄에 더 올릴 글 (먼저 넣은 것 = 오래된 것). 보일 때만 자리를 차지함
 var dock_extras: Array[Control] = []
+## 열림 사슬 세바스 말풍선 (C-148) · 남은 초
+const UNLOCK_BUBBLE_SECONDS: float = 6.0
+var _unlock_bubble: PanelContainer
+var _unlock_bubble_left: float = 0.0
 
 
 func _layout_dock_stack() -> void:
@@ -755,6 +772,29 @@ func _set_speed(speed: int) -> void:
 	_refresh()
 
 
+## 열림 사슬 (C-148): 조건을 다시 보고, 새로 열린 건물이 있으면 알림 한 줄 · 사건 기록 · 세바스 말풍선 (대화창 아님, 시계 안 멈춤 · 혼자 하기면 없음)
+func _unlock_check() -> void:
+	var fresh: Array[String] = _run.sync_unlocks() if _run != null else _t.unlocks.check(_t)
+	var names: Array[String] = []
+	var sebas: String = ""
+	while not _t.unlocks.announce.is_empty():
+		var a: Dictionary = _t.unlocks.announce.pop_front()
+		for id: String in a.ids:
+			names.append(TerritoryLogic.building_data(id).display_name)
+		if String(a.sebas) != "":
+			sebas = String(a.sebas)
+	if not names.is_empty():
+		var line: String = "새 건물: " + " · ".join(names)
+		_log(line)
+		_prompt.text = line
+	if sebas != "" and GameState.guide_is_on():
+		(_unlock_bubble.get_child(0) as Label).text = "세바스: " + sebas
+		_unlock_bubble.visible = true
+		_unlock_bubble_left = UNLOCK_BUBBLE_SECONDS
+	if not fresh.is_empty():
+		_refresh()
+
+
 ## 사건 기록 한 줄 (지금 시각을 앞에)
 func _log(text: String) -> void:
 	var m: int = int(_minute)
@@ -948,8 +988,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		return
 	if button == MOUSE_BUTTON_RIGHT:
 		if _mode == Mode.ROAD and _t.remove_road(cell):  # 도로 칸 오른쪽 클릭 = 그 칸 지움 (C-040, 글 없음 C-089)
-			roads_erased += 1  # 1일 꼭 따라가기 「길 지우기」 (C-131)
-			_run.opening.note("road_erase")  # 서장 1 「길을 내라」 (C-139)
+			roads_erased += 1
 			_prompt.text = ""
 			_refresh()
 			return
@@ -1197,6 +1236,15 @@ func _dusk() -> void:
 	elif not meal.is_empty():
 		_log("18:00 영주 식사: 피 %d (남은 피 %d)" % [int(meal.get("eaten", 0)), _t.blood])
 	_refresh()
+	if not meal.is_empty() and bool(meal.get("lord_fed", true)) and _run.opening != null and _run.opening.active() and not _run.field_flags.has("first_meal_told"):
+		_run.field_flags["first_meal_told"] = true  # 서장 첫 식사 (C-150): 피 칸이 붉게 3번 · 세바스 한 줄 ([혼자 하기]도)
+		_hud.flash_cell("blood")
+		var left: int = _t.blood
+		get_tree().create_timer(1.1).timeout.connect(func() -> void:
+			if is_instance_valid(self):
+				var days: int = left / maxi(_t.lord_meal(), 1)
+				var word: String = "하루도 못 갈" if days <= 0 else (DAY_WORDS[days] if days < DAY_WORDS.size() else "%d일" % days)
+				GameState.first_guide.say([FIRST_MEAL_LINE % [left, word]] as Array[String]))
 	if RunState.hunt_on and not _run.is_quiet_day() and _run.hunters_due():  # 사냥꾼의 밤 (C-050): 출발 준비 화면이 저절로
 		_portal_after_report = false
 		_run.hold_hunters()
@@ -1383,7 +1431,7 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 		_storage_screen.close()
 		open_shop("sell"))
 	_storage_screen.building_action.connect(_storage_building_action)
-	_storage_screen.drop_tab_shown.connect(func() -> void: _run.opening.note("storage_drop"))  # 서장 14 (C-139)
+
 	layer.add_child(_storage_screen)
 	GameState.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
 
@@ -1690,14 +1738,36 @@ func _show_gate() -> void:
 	GameState.first("first_interview", null, func() -> void: _first_ui.show_gate(_after_gate))
 
 
-## 1일 첫 면접 뒤는 바로 영지 (꼭 따라가기가 이어서 안내, C-061). 다른 날은 알현
+## 1일 첫 면접 뒤는 「장부에 오르기」 대화 (C-150) → 바로 영지 (꼭 따라가기가 이어서 안내, C-061). 다른 날은 알현
 func _after_gate() -> void:
-	if _t.day == 1:  # C-136: 떠돌이 셋이 온 뒤 개간 신청서를 한스에게 맡김
-		_log("세바스가 에버른 가 증서와 개간 신청서를 한스에게 맡겼습니다. 케일 성읍 감찰청으로 갑니다.")
+	if _t.day == 1 and not _t.audit.ledger_told:
+		_show_ledger(_after_gate)
+		return
 	if _run.prologue and _t.day == 1:  # C-076: 첫 면접은 움막 · 벌목장 뒤라 시작 마을만이 아님
 		_report_box.visible = false
 	else:
 		_show_audience()
+
+## 「장부에 오르기」 대화창 (C-136 · C-150): 세바스 대화창 · 시계 멈춤 → 이름 칸 「잿불 마을」 · 할 일 「감찰 D-n」이 켜짐
+func _show_ledger(then: Callable) -> void:
+	var hans: bool = _t.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
+	var lines: Array[String] = SEBAS_LEDGER.duplicate()
+	lines.append(LEDGER_HANS if hans else LEDGER_SELF)
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	_talk = SebasDialog.new()
+	_talk.name = "LedgerTalk"
+	_talk.setup(lines)
+	_talk.chosen.connect(func(_choice: String) -> void:
+		layer.queue_free()
+		_talk = null
+		_t.audit.ledger_told = true
+		_log("세바스가 에버른 가 증서와 개간 신청서를 %s 케일 성읍 감찰청으로 보냈습니다." % ("한스에게 맡겨" if hans else "직접 들고"))
+		_refresh()
+		then.call())
+	layer.add_child(_talk)
+
 
 ## 처음 하는 일 안내 하나 (C-061): 탭 · HUD처럼 화면 없이 테스트하는 스크립트는 GameState를 직접 못 불러 여기로
 func guide_first(id: String, ring: Variant = null) -> void:
@@ -2055,8 +2125,8 @@ func _focus_building(uid: int) -> void:
 ## 할 일 상자: ★ 메인 · 감찰 장부 · 고정한 ✦ · ⚠ (C-141) + 집사 지침
 ## 할 일 제목 옆 배지: 1~7일 감찰 D-n (C-087) · 그 뒤 진행 중 서브 ✦ 수 (C-141)
 func todo_badge() -> String:
-	if _t.audit.days_left() >= 0:
-		return "감찰 D-%d" % _t.audit.days_left()
+	if _t.audit.shown_days_left() >= 0:
+		return "감찰 D-%d" % _t.audit.shown_days_left()
 	var n: int = _run.quests.active_ids().size() if _run != null and _run.quests != null else 0  # 그 뒤 진행 중 ✦ 수 (C-141)
 	return "✦ %d" % n if n > 0 else ""
 
@@ -3924,6 +3994,16 @@ func _build_ui() -> void:
 	_prompt.add_theme_font_size_override("font_size", 12)
 	_prompt.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	_prompt_panel.add_child(_prompt)
+	_unlock_bubble = overlay_panel()  # 열림 사슬 세바스 한 줄 (C-148): 쌓기 줄에 올라감
+	_unlock_bubble.name = "UnlockBubble"
+	_unlock_bubble.visible = false
+	_unlock_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.add_child(_unlock_bubble)
+	var bubble_text := Label.new()
+	bubble_text.add_theme_font_size_override("font_size", 12)
+	bubble_text.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	_unlock_bubble.add_child(bubble_text)
+	dock_extras.append(_unlock_bubble)
 	_bar = _hud.build_bottom(root)
 	# C-028: 왼쪽 위 대분류 탭 + 패널 하나 (할 일 칸 · 경고 · 영지민 패널 · 도구 바를 탭 안으로), 아래 도구 바 · 영주 집 문장은 숨김
 	_tabs = TerritoryTabs.new(self, _hud)

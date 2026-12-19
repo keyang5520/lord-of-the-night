@@ -1,6 +1,6 @@
 class_name OpeningQuest
 extends RefCounted
-## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 칙령 장착까지 24단계 한 줄.
+## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 사냥 길드까지 22단계 한 줄 (C-150).
 ## 단계 글 · 보상은 data/story/prologue.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
 ## 브람 (C-143): 서 4칸에서 구하면 바로 동료 목록에 (침대 없음 = 영주 집 앞) · 서장 동안 늘 동행 → 사냥꾼 숙소가 생기면 입주
@@ -15,12 +15,14 @@ const BRAM_STAR: int = 2
 const FANG_SITE: String = "w_t5"
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
+## 낮에 밤 단계가 다음일 때 줄 글 (C-150)
+const WAIT_DUSK: String = "해 질 녘을 기다림 — 성문을 누르면 넘김"
 
 static var _table: OpeningTable = null
 
 ## 끝낸 단계 id
 var done: Array[String] = []
-## 화면이 알려 준 일: road_erase · stance · skill · spoils
+## 화면이 알려 준 일: stance · spoils
 var notes: Dictionary = {}
 ## 장 제목을 띄운 마지막 장 (0 = 아직)
 var chapter_shown: int = 0
@@ -109,31 +111,18 @@ func number(id: String) -> int:
 	return 0
 
 
-## 할 일 줄 글: 「서장 n/24 · 이름 — 끝 조건 (진행)」. 낮에 밤 단계면 「해 질 녘을 기다림 (18:00)」
+## 할 일 줄 글: 「서장 n/22 · 이름 — 끝 조건」. 낮에 밤 단계면 「해 질 녘을 기다림 — 성문을 누르면 넘김」 (C-150)
 func line(night: bool) -> String:
 	var s: Dictionary = current(night)
 	if s.is_empty():
 		return ""
 	var goal: String = String(s.goal)
-	var progress: String = _progress(String(s.id))
-	if progress != "":
-		goal += " (%s)" % progress
 	if bool(s.night) and not night:
-		goal = "해 질 녘을 기다림 (18:00)"
+		goal = WAIT_DUSK
 	return "서장 %d/%d · %s — %s" % [number(String(s.id)), steps().size(), String(s.title), goal]
 
 
-func _progress(id: String) -> String:
-	var run: RunState = _r()
-	if run == null or run.territory == null:
-		return ""
-	match id:
-		"p_road":
-			return "도로 %d/3%s" % [mini(run.territory.roads.size(), 3), " · 지우기 1/1" if notes.has("road_erase") else ""]
-	return ""
-
-
-## 화면이 알려 준 일 (road_erase · stance · skill · spoils)
+## 화면이 알려 준 일 (stance · spoils)
 func note(kind: String) -> void:
 	if active():
 		notes[kind] = true
@@ -210,8 +199,6 @@ func _met(id: String, ctx: Dictionary) -> bool:
 	if t == null:
 		return false
 	match id:
-		"p_road":
-			return t.roads.size() >= 3 and notes.has("road_erase")
 		"p_carpenter":
 			return not t.book.builders().is_empty()
 		"p_hut":
@@ -240,16 +227,15 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
 		"p_return1":
 			return bool(ctx.get("returned", false))
-		"p_storage":  # 창고 완공 + 창고 창 [버리기] 탭을 한 번 봄 (C-140)
-			return not _built("storehouse").is_empty() and notes.has("storage_drop")
+		"p_storage":  # 창고 완공 (C-150: [버리기] 탭은 처음 안내 first_storage가 가르침)
+			return not _built("storehouse").is_empty()
 		"p_lodge":
 			return bram == "joined"
 		"p_guild":
 			return run.hunter_slots() > 0
 		"p_stance":
 			return notes.has("stance")
-		"p_skill":
-			return notes.has("skill")
+
 		"p_farm":
 			var farm: Dictionary = _built("farm")
 			return not farm.is_empty() and (not t.book.sent_to(int(farm.uid)).is_empty() or t.has_owner(farm))

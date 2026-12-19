@@ -166,35 +166,12 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
-	_check(t.guide_on and guide.step.get("id", "") == "h_road" and t.roads.is_empty() and gs.guide_busy() and paused and not scene._report_box.visible,
-		"예 → 면접 없이 바로 영지, 세바스 대화창 ①´ 길 깔기 · 새 게임 도로 0칸 (게임 멈춤, C-076 · C-131)")
+	_check(t.guide_on and guide.step.get("id", "") == "h_builder" and t.roads.is_empty() and gs.guide_busy() and paused and not scene._report_box.visible,
+		"예 → 면접 없이 바로 영지, 세바스 대화창 ① 토빈을 건축소에 · 길 깔기 단계 없음 (게임 멈춤, C-076 · C-150)")
 	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 성문은 비어 있고 토빈은 아직 칸 밖 (C-076)")
-	# ①´ 길 깔기 → ②´ 길 지우기 (C-131)
-	await _close_dialogs(gs)
-	for i in 2:
-		await process_frame
-	var road_button: Control = root.find_child("ToolButton_road", true, false)
-	_check(road_button != null and guide.target.encloses(road_button.get_global_rect()) and not guide._shades[0].visible and guide.holds_clock(),
-		"①´ 고리 = 아래 「도로」 버튼 · 어둡게 안 함 · 시계 멈춤")
-	await _click(guide.target.get_center())
-	await process_frame
-	_check(scene._mode == scene.Mode.ROAD and guide.target.size == Vector2.ZERO and guide._say_label.text.contains("쭉 끌어"), "도로를 쥐면 고리 없음 · 「쭉 끌어 주십시오」")
-	var from: Vector2i = _road_row(scene)
-	await _drag_cells(scene, from, from + Vector2i(3, 0))
-	await process_frame
-	_check(t.roads.size() >= 3 and guide.is_done("h_road"), "땅을 끌어 도로 %d칸 → 길 깔기 끝" % t.roads.size())
-	await _close_dialogs(gs)
-	await process_frame
-	_check(String(guide.step.get("id", "")) == "h_road_erase" and scene._mode == scene.Mode.ROAD and guide.target.size == Vector2.ZERO and guide._say_label.text.contains("오른쪽"),
-		"②´ 길 지우기: 도로 도구는 쥔 채 · 고리 없음 · 「오른쪽 버튼으로 지우시면」")
-	await _right_click_cell(scene, from)
-	for i in 3:
-		await process_frame
-	_check(guide.is_done("h_road_erase") and not t.is_road(from) and scene._mode == scene.Mode.SELECT, "도로 칸 오른쪽 클릭 → 길 지우기 끝 · 도로 도구를 내려놓음")
-	_check(String(guide.step.get("id", "")) == "h_builder" and gs.guide_busy(), "다음: ① 토빈을 건축소에 (세바스 대화창)")
 	var who: Label = root.find_child("SebasName", true, false)
 	var name0: String = who.text if who != null else ""
-	for i in 6:  # 길 지우기 끝 대사 → 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
+	for i in 6:  # 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
 		if who != null and who.text == "토빈":
 			break
 		await _click(Vector2(576, 560))
@@ -215,10 +192,18 @@ func _run() -> void:
 	var gate_off_screen: bool = false
 	var yard_minute: float = -1.0
 	var picked_other: bool = false
+	var ledger_lines: Array = []
 	for i in 400:
 		await process_frame
 		if gs.guide_busy():  # 단계마다 세바스 대화창
 			said += await _close_dialogs(gs)
+			continue
+		if is_instance_valid(scene._talk) and scene._talk.name == "LedgerTalk":  # C-150: 첫 면접 뒤 「장부에 오르기」 대화창
+			ledger_lines = scene._talk._lines.duplicate()
+			_check(not t.audit.ledger_told and scene._hud._countdown.text.find("감찰") < 0 and scene._hud._day_label.text.begins_with("…"), "장부 대화 전: 이름 칸 「…」 · 감찰 D-n 없음 (%s / %s)" % [scene._hud._day_label.text, scene._hud._countdown.text])
+			while is_instance_valid(scene._talk):
+				await _click(Vector2(576, 560))
+				await process_frame
 			continue
 		var id: String = String(guide.step.get("id", ""))
 		if guide.is_done("h_owner"):
@@ -271,6 +256,7 @@ func _run() -> void:
 					_check(close != null and guide._hole.encloses(close.get_global_rect()), "⑥ 닫기(✕) · 정렬도 어두운 판 구멍 안 (눌림)")
 					if rows.size() >= 2:
 						var other: String = rows[1].name
+						await process_frame  # 목록이 열린 그 프레임엔 줄을 다시 만들 수 있음 (사람 손은 한 프레임보다 느림)
 						await _click(rows[1].get_global_rect().get_center())
 						for k in 3:
 							await process_frame
@@ -282,7 +268,9 @@ func _run() -> void:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
-			"h_place", "h_yard", "h_canteen":
+			"h_place", "h_storage", "h_yard", "h_canteen":
+				if id == "h_storage" and not t.can_pay(t.build_cost("storehouse")):
+					t.wood += 20
 				if id == "h_canteen" and not t.can_pay(t.build_cost("canteen")):
 					t.wood += 40  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서)
 				if scene._mode == scene.Mode.BUILD:
@@ -295,11 +283,13 @@ func _run() -> void:
 			"h_site":
 				_pass_time(scene)
 	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
-	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("해가 지면 성문으로")),
-		"7단계 끝: 식당에 요리사 → 「해가 지면 성문으로 오시지요」 (지나간 단계 %s)" % [seen])
-	_check(seen == ["h_builder", "h_place", "h_site", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
-		"토빈을 건축소에 → 움막 → 현장 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
-	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)
+	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("해 질 녘까지 넘깁니다")),
+		"7단계 끝: 식당에 요리사 → 「성문을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
+	_check(seen == ["h_builder", "h_place", "h_site", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
+		"토빈을 건축소에 → 움막 → 현장 → 창고 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
+	_check(said >= 10, "단계마다 세바스 대화창 (%d번)" % said)
+	_check(t.audit.ledger_told and not ledger_lines.is_empty() and String(ledger_lines[-1]).contains("한스") and scene._hud._countdown.text.contains("감찰") and scene._hud._day_label.text.begins_with("잿불 마을"),
+		"첫 면접이 닫힌 뒤 「장부에 오르기」 (끝 줄 한스) → 이름 칸 「잿불 마을」 · 감찰 D-n (%s)" % [ledger_lines.back() if not ledger_lines.is_empty() else ""])
 	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()
 	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene._events.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
 		"움막 완공 → 토빈이 새 움막에 들어감 (②-끝)")

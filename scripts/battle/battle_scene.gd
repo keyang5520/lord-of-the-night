@@ -9,19 +9,21 @@ extends Control
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
-## 서장 전투 4개 (C-143, battle.md 12장): 시작 안내. 문장은 가안 (writer가 나중에)
+## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
-	"tutorial_1": "모두가 자기 박자마다 저절로 싸웁니다. 지켜보다가, 아래 「흡혈 베기」 카드가 빛나면 눌러 보세요 [1].",
-	"tutorial_2": "늑대 우두머리 — 정예입니다. 적을 오른쪽 클릭하면 집중 공격, [자동](A)을 켜면 영주 카드도 알아서. 머리 위 붉은 예고 바는 큰 기술이 온다는 뜻입니다.",
-	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 자동). 머리 위 붉은 예고 바가 영주를 노리면 「피의 갑옷」을!",
-	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. HP를 쓰는 카드는 최대 HP의 %를 씁니다. HP 50% 아래면 갈증 — 공격력이 오릅니다. 예고 바가 뜬 적을 「매혹의 눈」으로 홀리면 꼭두각시가 되어 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
+	"tutorial_1": "피는 쓰라고 있는 겁니다. 「흡혈 베기」 카드 한 장에 HP가 조금 들고, 벤 만큼 돌아옵니다. 카드가 빛나면 눌러 보세요 [1].",
+	"tutorial_2": "늑대 우두머리 — 정예입니다. 정예 · 보스는 [자동](A)이 꺼진 채 시작합니다. 켜면 영주 카드도 알아서. 적을 오른쪽 클릭하면 집중 공격.",
+	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 알아서 싸움). 적 머리 위 붉은 바를 잘 보세요.",
+	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
 }
+## 서장 전투 결과 (C-150): 전투 1 · 2 · 3을 카드 0장으로 이기면 한 줄
+const NO_CARD_LINE: String = "세바스: 카드를 쓰셨으면 반은 일찍 끝났을 겁니다."
 ## 튜토리얼 중 그 순간에 한 번씩 띄우는 안내: 조건 id → 문장
 const LESSON_MOMENTS: Dictionary = {
 	"card_ready": "「흡혈 베기」가 빛납니다 — 눌러 보세요 [1]",
 	"card_used": "카드는 쓰고 나면 다시 차는 데 시간이 걸립니다 (재사용). 기본 공격은 그동안에도 저절로.",
-	"thirst": "HP 50% 아래 — 갈증! 공격력이 오릅니다. 흡혈로 버티세요.",
-	"lord_targeted": "⚠ 붉은 예고 바가 영주를 노립니다 — 「피의 갑옷」으로 피해를 줄이세요 [2]",
+	"thirst": "세바스: 목이 마르시군요. 그만큼 이빨이 날카로워집니다. (갈증: HP 50% 아래 공격력 +10%)",
+	"warning_bar": "⚠ 붉은 바가 차면 큰 기술이 나옵니다. 영주를 노리면 「피의 갑옷」으로 받으시지요 [2]",
 	"charm_cast": "⏸ 적이 큰 기술을 겨눕니다 — 예고 중인 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. 카드를 누르고 [계속]",
 }
 
@@ -47,6 +49,8 @@ var _intro_left: float = 0.0
 const CRUSADE_INTRO_SEC: float = 5.0
 ## 튜토리얼: 이미 띄운 순간 안내
 var _lesson_shown: Dictionary = {}
+## 이 전투에서 영주 카드를 쓴 수 (C-150: 서장 결과 창 한 줄)
+var _cards_played: int = 0
 
 var _slot_views: Array[SlotView] = []
 ## 전투 연출 (C-124): 숫자 · 점 · 카드 튀기 층 · 효과음 · 히트스톱 · 슬로모 · 흔들림 (실제 시간, 전투 로직과 상관없음)
@@ -171,6 +175,7 @@ func _connect_fx() -> void:
 		_fx.word(_head_of(unit) + Vector2(0, -30), "끊었다!")
 		_sfx.play("break"))
 	_logic.knocked_out.connect(_on_fx_down)
+	_logic.card_used.connect(func(_unit: BattleUnit, _id: String) -> void: _cards_played += 1)
 	_logic.puppet_fired.connect(func(unit: BattleUnit, _id: String) -> void:  # 꼭두각시 (C-128)
 		_fx.word(_head_of(unit) + Vector2(0, -30), "꼭두각시!", Color(0.85, 0.5, 1.0)))
 	_logic.true_form_changed.connect(func(active: bool) -> void:
@@ -375,12 +380,10 @@ func _lesson_moments() -> void:
 				_moment("card_ready")
 			if first != null and lord.cooldowns.has(first) and _lesson_shown.has("card_ready"):
 				_moment("card_used")
-		"tutorial_3":  # 서장 전투 3 (C-139): 브람과 함께 · 피의 갑옷
-			if _logic.lord_targeted():
-				_moment("lord_targeted")
-		"tutorial_4":  # 서장 전투 4 잿빛 송곳니 (C-143): 갈증 + 첫 예고에 한 번 자동 일시정지 + 꼭두각시 안내 (C-128)
-			if _logic.thirst_bonus(lord) > 0.0:
-				_moment("thirst")
+		"tutorial_3":  # 서장 전투 3 (C-150): 동료는 알아서 · 첫 예고 바 · 피의 갑옷
+			if _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_active() and u.is_casting()):
+				_moment("warning_bar")
+		"tutorial_4":  # 서장 전투 4 잿빛 송곳니 (C-150): 꼭두각시 하나만 — 첫 예고에 한 번 자동 일시정지 (C-128)
 			var charm: SkillData = null
 			for card in cards:
 				if card.has_effect(BattleTypes.Effect.CHARM):
@@ -390,6 +393,17 @@ func _lesson_moments() -> void:
 				_moment("charm_cast")
 				if not _paused:
 					_toggle_pause()
+
+
+## 서장 갈증 (C-150): 서장 전투 어디서든 영주 HP가 처음 50% 아래로 가는 순간 한 줄 (런에 한 번, 시계 안 멈춤)
+func _thirst_moment() -> void:
+	if not LESSONS.has(encounter.lesson) or GameState.run == null or GameState.run.field_flags.has("thirst_told"):
+		return
+	var lord: BattleUnit = _logic.get_lord()
+	if lord != null and _logic.thirst_bonus(lord) > 0.0:
+		GameState.run.field_flags["thirst_told"] = true
+		GameState.guide_mark("first_thirst")  # 처음 안내 대화창은 대신함
+		_moment("thirst")
 
 
 func _moment(id: String) -> void:
@@ -404,6 +418,7 @@ func _after_steps() -> void:
 	if not _logic.is_over():  # 처음 안내 (C-061): 예고 바 · 갈증
 		if _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_casting()):
 			GameState.first("first_warning_bar")
+		_thirst_moment()
 		var hero: BattleUnit = _logic.get_lord()
 		if hero != null and hero.hp * 2 < hero.data.max_hp:
 			GameState.first("first_thirst")
@@ -665,6 +680,8 @@ func _show_result() -> void:
 			_banner_label.text = ""
 			_result_header(true)
 			lines.append("경험치 %d · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
+			if encounter.lesson in ["tutorial_1", "tutorial_2", "tutorial_3"] and _cards_played == 0:
+				lines.append(NO_CARD_LINE)  # C-150: 카드를 쓴 보람
 			var reason: String = _logic.get_win_reason()
 			if reason != "":
 				_add_log("이긴 이유: " + reason)  # C-103: 결과 창엔 안 보이고 [메뉴] 전투 기록에만

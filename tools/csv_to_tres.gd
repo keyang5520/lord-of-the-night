@@ -493,6 +493,12 @@ func _make_building(row: Dictionary) -> void:
 	building.unlock_stage = int(row.unlock_stage)
 	if building.unlock_stage < 1 or building.unlock_stage > 3:
 		_error("건물 %s: unlock_stage는 1~3" % row.id)
+	building.unlock_by = String(row.get("unlock_by", ""))  # 열림 사슬 (C-148)
+	building.unlock_arg = String(row.get("unlock_arg", ""))
+	if not building.unlock_by in ["", "start", "first_res", "res_peak", "built", "first_cook", "night_return", "residents", "first_prisoner", "companions", "fang", "stage", "level"]:
+		_error("건물 %s: unlock_by '%s'를 모름" % [row.id, building.unlock_by])
+	if building.unlock_by in ["res_peak", "level"] and building.unlock_arg.split(":").size() != 2:
+		_error("건물 %s: unlock_arg는 'id:수' ('%s')" % [row.id, building.unlock_arg])
 	building.talent_slot = row.talent_slot == "true"
 	building.fit_job = row.fit_job
 	building.fit_companion = row.fit_companion

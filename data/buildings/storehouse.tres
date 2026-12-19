@@ -9,6 +9,8 @@ display_name = "창고"
 size = Vector2i(2, 2)
 cost_wood = 15
 cost_stone = 5
+unlock_by = "first_res"
+unlock_arg = "wood"
 effect_text = "자원 상한 + (나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30). 칸 없음 (C-059)"
 category = "material"
 storage = {
@@ -38,5 +40,7 @@ storage = {
 purpose = "자원을 더 많이 담게 해 줌"
 tooltip = PackedStringArray("상한 + 나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30", "업그레이드하면 ×2 · ×3", "어디에 지어도 같음")
 max_level = 3
-upgrade_items = Array[Dictionary]([{}, {}])
+upgrade_items = Array[Dictionary]([{}, {
+"steel": 2
+}])
 night_bonuses = PackedStringArray("", "")

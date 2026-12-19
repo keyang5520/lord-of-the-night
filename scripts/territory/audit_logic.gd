@@ -9,6 +9,8 @@ const TASTES: Array[String] = ["clean", "plenty", "diligent", "tax"]
 const TASTE_TEXT: Dictionary = {"clean": "깔끔함", "plenty": "풍요", "diligent": "근면", "tax": "세금"}
 
 var _t: WeakRef
+## 「장부에 오르기」 대화를 들었나 (C-150: 1일 첫 면접 창이 닫힌 뒤). 그 전엔 이름 칸 「…」 · 감찰 D-n 안 보임
+var ledger_told: bool = false
 ## 감찰관 취향 (TASTES 중 하나)
 var taste: String = ""
 ## 낸 세금 (금화). 세금은 7일 18:00 그때 영지민 수로 매겨서, 낸 뒤 사람이 늘면 모자란 만큼 더 냄 (C-035)
@@ -36,6 +38,11 @@ func _rules() -> TerritoryRules:
 ## 새 게임: 취향 무작위
 func pick_taste() -> void:
 	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - 1)]
+
+
+## 화면에 보일 감찰 D-n (C-150): 「장부에 오르기」 대화 (1일 첫 면접 뒤) 전엔 -1
+func shown_days_left() -> int:
+	return days_left() if ledger_told else -1
 
 
 ## 감찰 날짜까지 남은 날 (계획 탭 「감찰 D-n」). 감찰이 끝났으면 -1
@@ -382,7 +389,7 @@ func registered() -> bool:
 ## 영지 이름 칸: 등록 전 「잿불 마을」, 뒤 「잿불령」 (S · A · B 보상으로 정한 이름)
 func place_name() -> String:
 	if not registered():
-		return "잿불 마을"
+		return "잿불 마을" if ledger_told else "…"  # C-150: 이름은 장부 대화 뒤에
 	var name: String = _terr().secret.estate_name
 	return name if name != "" else "잿불령"
 
@@ -589,10 +596,11 @@ func write_note() -> String:
 	return "치료소 주인이 「햇빛 병 — 볕에 살이 짓무름, 어릴 때부터」 진단서를 써 주었습니다. (금화 −%d) 감찰관이 낮 이야기를 꺼내면 세바스가 내밀 겁니다." % _rules().audit_note_gold
 
 func to_dict() -> Dictionary:
-	return {"taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice, "refugee_choice": refugee_choice, "sun_note": sun_note, "trap": trap}
+	return {"ledger_told": ledger_told, "taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice, "refugee_choice": refugee_choice, "sun_note": sun_note, "trap": trap}
 
 
 func load_dict(d: Dictionary) -> void:
+	ledger_told = bool(d.get("ledger_told", true))  # 옛 저장 (C-150 전)은 오프닝에서 이미 들음
 	taste = String(d.get("taste", ""))
 	result = (d.get("result", {}) as Dictionary).duplicate(true)
 	tax_paid_gold = int(d.get("tax_paid_gold", 0))

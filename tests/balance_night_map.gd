@@ -2,6 +2,7 @@ extends SceneTree
 ## 서장 1밤 (튜토리얼 밤, C-139 · C-143 · C-146) 전투 리포트. 밤 지도 데이터(frontier.tres tutorial)의 실제 전투를
 ## 그 밤 실제 파티로 여러 번 돌린다. 목표 (C-146): 전투 4개 모두 반드시 이김 — 「아무것도 안 함」 ([자동] 끔 · 카드 · 아이템 · 집중 공격 없음)과
 ## 「단순 AI」 ([자동] 켬) 둘 다 100%. 끝날 때 영주 HP 30~60% 정도 (임시, C-004). 서장 적 배율 tmult · 뒷줄 물기 없음 · 장기전 공격력 누적 없음.
+## 카드를 쓴 보람 (C-150): 「단순 AI」가 「아무것도 안 함」보다 걸린 시간 30%↓ · 끝 영주 HP 20%p↑ (전투 4개 평균) — 맨 끝 두 줄
 ## 100%가 아니면 끝 코드 1.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/balance_night_map.gd
 ##
@@ -34,17 +35,27 @@ func _init() -> void:
 	if map.strong.has("w_t5"):  # 1밤 끝: 잿빛 송곳니 (C-143, 전투 4)
 		battles.append([String(map.strong.w_t5.group), int(map.strong.w_t5.level), false, PARTY[PARTY.size() - 1], "w_t5", 4, map.strong.w_t5.get("tmult", [1.0, 1.0])])
 	var ok: bool = true
+	var avg: Dictionary = {}  # idle → [평균 시간, 평균 끝 영주 HP] (전투 4개 평균)
 	for idle: bool in [true, false]:
 		print("서장 1밤 전투 · %s (각 %d판 · 목표 100%%)" % ["아무것도 안 함" if idle else "단순 AI", RUNS])
 		print("  전투                                        Lv  파티  승률   시간    남은HP(파티)  영주HP  쓰러진 동료")
-		ok = _report_each(battles, rules, idle) and ok
+		var sums: Array = [0.0, 0.0]
+		ok = _report_each(battles, rules, idle, sums) and ok
+		avg[idle] = [sums[0] / battles.size(), sums[1] / battles.size()]
 		ok = _report_chain(battles, rules, idle) and ok
-	print("결과: %s" % ("모두 이김" if ok else "진 판 있음"))
+	# C-150: 카드를 쓴 보람 — 「단순 AI」가 걸린 시간 30% 이상 짧고 · 끝 영주 HP 20%p 이상 높게 (전투 4개 평균)
+	var cut: float = 1.0 - float(avg[false][0]) / maxf(float(avg[true][0]), 0.01)
+	var gain: float = (float(avg[false][1]) - float(avg[true][1])) * 100.0
+	print("카드를 쓴 보람 (전투 %d개 평균, 목표 시간 30%%↓ · 끝 HP 20%%p↑)" % battles.size())
+	print("  걸린 시간: 아무것도 안 함 %.1f초 → 단순 AI %.1f초 (%.0f%% 짧음)%s" % [avg[true][0], avg[false][0], cut * 100.0, "" if cut >= 0.3 else "  ✗"])
+	print("  끝 영주 HP: 아무것도 안 함 %.0f%% → 단순 AI %.0f%% (%+.0f%%p)%s" % [float(avg[true][1]) * 100.0, float(avg[false][1]) * 100.0, gain, "" if gain >= 20.0 else "  ✗"])
+	ok = ok and cut >= 0.3 and gain >= 20.0
+	print("결과: %s" % ("모두 이김 · 카드 보람 맞음" if ok else "진 판 있음 또는 카드 보람 모자람"))
 	quit(0 if ok else 1)
 
 
 ## 전투 하나씩 (가득 찬 HP). 모두 이겼으면 true
-func _report_each(battles: Array, rules: FieldRules, idle: bool) -> bool:
+func _report_each(battles: Array, rules: FieldRules, idle: bool, sums: Array) -> bool:
 	var ok: bool = true
 	for b: Array in battles:
 		var wins: int = 0
@@ -64,6 +75,8 @@ func _report_each(battles: Array, rules: FieldRules, idle: bool) -> bool:
 			downs += stats[2]
 		print("  1밤 %-12s %-26s %2d  %d명  %3d%%  %5.1f초     %4.0f%%       %4.0f%%     %.1f%s" % [b[4], String(b[0]).replace("|", "+"), b[1], (b[3] as Array).size(),
 			wins * 100 / RUNS, seconds / RUNS, party_hp / RUNS * 100, lord_hp / RUNS * 100, float(downs) / RUNS, "  (적 선제)" if b[2] else ""])
+		sums[0] = float(sums[0]) + seconds / RUNS
+		sums[1] = float(sums[1]) + lord_hp / RUNS
 		ok = ok and wins == RUNS
 	return ok
 

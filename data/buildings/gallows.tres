@@ -8,6 +8,7 @@ id = "gallows"
 display_name = "교수대"
 cost_gold = 5
 cost_plank = 5
+unlock_by = "first_prisoner"
 effect_text = "공포 +10 (한 번만)"
 category = "fear"
 purpose = "공포를 올림"

@@ -32,8 +32,6 @@ var _say_label: Label
 var _notes: Dictionary = {}
 var _pulse: float = 0.0
 var _last_id: String = ""
-## 「길 지우기」 단계가 시작될 때의 scene.roads_erased (-1 = 아직 시작 안 함, C-131). 저장 안 함: 껐다 켜면 다시 한 칸 지우면 됨
-var _erase_base: int = -1
 var _check_wait: float = 0.0
 ## 해낸 단계의 대사 (done_say): 다음 단계 대사 앞에 붙여 한 대화창으로 (대화창이 겹치면 앞의 것이 닫히니)
 var _pending_say: Array[String] = []
@@ -106,6 +104,8 @@ func holds_clock() -> bool:
 	match String(step.id):
 		"h_site", "h_place", "h_gate":  # C-076 ④: 떠돌이가 와도 공사는 계속 (시계 흐름)
 			return false
+		"h_storage":  # 창고를 놓은 뒤 지어지는 동안은 시계 흐름 (C-150)
+			return not _has("storehouse")
 		"h_lumber":  # 벌목장이 다 지어질 때까지는 시계 흐름
 			var yard: Dictionary = _first_of("lumber_yard")
 			return not yard.is_empty() and int(yard.days_left) == 0
@@ -141,14 +141,14 @@ func _refresh() -> void:
 		if _done(id):
 			_t.guide_done.append(id)
 			if id == "h_owner":
-				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 해가 지면 성문으로 오시지요.")  # 서장 7단계 끝 (C-139)
+				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 성문을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
 			_pending_say.append_array(_on_step_done(s))
 			continue
 		step = s
 		break
 	if step.is_empty():
-		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사
-			_gs().first_guide.say(_pending_say.duplicate())
+		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사 (C-150: 아가씨 식사 · 고리 = 성문 15초)
+			_gs().first_guide.say_ring(_pending_say.duplicate(), func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
 			_pending_say.clear()
 		_hide_all()
 		return
@@ -159,8 +159,8 @@ func _refresh() -> void:
 	target = _target_rect(String(step.id))
 	_hole = scene._picker.get_global_rect() if _in_picker else target
 	var dark: bool = target.size != Vector2.ZERO and holds_clock()
-	if step.id in ["h_place", "h_road", "h_road_erase"]:
-		dark = false  # 움막 자리 고르기 · 길 깔기 · 지우기: 지도 아무 데나 (C-061 ③ · C-131)
+	if step.id == "h_place":
+		dark = false  # 움막 자리 고르기: 지도 아무 데나 (C-061 ③)
 	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
 		dark = false  # 가운데 창이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark and not _gs().guide_busy())
@@ -213,8 +213,8 @@ func ring_bounds() -> Rect2:
 ## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
 func _second_look(id: String) -> bool:
 	match id:
-		"h_road":  # 도로 도구를 쥠 (C-131)
-			return scene._mode == scene.Mode.ROAD
+		"h_storage":  # 창고 공사 중 (C-150)
+			return _has("storehouse")
 		"h_decide":  # 1일 떠돌이 카드
 			return find_target("WandererCards") != null
 		"h_builder":
@@ -237,12 +237,10 @@ func _on_new_step(s: Dictionary) -> void:
 	var id: String = String(s.id)
 	for first_id: String in {"h_decide": ["first_interview"], "h_gate": ["first_wanderers"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_yard": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
 		_gs().guide_mark(first_id)
-	if id == "h_road_erase":  # 이 단계가 시작된 뒤 지운 칸만 셈 (C-131)
-		_erase_base = int(scene.roads_erased)
-	if id not in ["h_decide", "h_place", "h_road", "h_road_erase"]:
+	if id not in ["h_decide", "h_place"]:
 		if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD]:  # 지난 단계의 짓기 · 도로 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
 			scene._set_mode(scene.Mode.SELECT)
-		if id not in ["h_yard", "h_canteen"] and scene._tabs.active == "build":
+		if id not in ["h_storage", "h_yard", "h_canteen"] and scene._tabs.active == "build":
 			scene._tabs.toggle("")
 		if scene._selection_open():
 			scene._close_selection()
@@ -261,8 +259,6 @@ func _on_new_step(s: Dictionary) -> void:
 ## 꼭 따라가기 한 단계를 해냄: 움막 완공 → 노숙하던 첫 건축공이 그 움막에 들어감 (C-076 ②-끝, 미리 다른 집에 넣었으면 그대로) · done_say
 func _on_step_done(s: Dictionary) -> Array[String]:
 	var lines: Array[String] = _lines(s.get("done_say", []))
-	if String(s.id) == "h_road_erase" and scene._mode == scene.Mode.ROAD:  # 길 지우기 끝 → 도로 도구를 내려놓고 건축으로 (C-131)
-		scene._set_mode(scene.Mode.SELECT)
 	if String(s.id) == "h_site":
 		var moved: bool = false  # 첫 건축공이 새 집에 삶 (완공 때 저절로 들어갔든, 여기서 넣었든)
 		for p in _t.book.people:
@@ -361,10 +357,8 @@ func _has(id: String) -> bool:
 ## 이 단계가 이미 이뤄졌나 (해낸 일로 넘어감)
 func _done(id: String) -> bool:
 	match id:
-		"h_road":  # C-131: 도로 3칸 이상 (어디든, 이어지지 않아도 됨). 이미 있으면 건너뜀
-			return _t.roads.size() >= 3
-		"h_road_erase":  # C-131: 단계가 시작된 뒤 오른쪽 클릭으로 한 칸 이상 지움
-			return _erase_base >= 0 and int(scene.roads_erased) > _erase_base
+		"h_storage":  # C-150: 창고 완공
+			return _t.buildings.any(func(b: Dictionary) -> bool: return b.id == "storehouse" and int(b.days_left) == 0)
 		"h_gate":  # C-076 ④: 떠돌이 면접 창을 엶 (떠돌이가 없는 판이면 바로 넘어감)
 			var gate: GateLogic = _t.gate
 			return _decided() or find_target("WandererCards") != null or (gate.gate_day == _t.day and not gate.first_interview_pending())
@@ -393,8 +387,12 @@ func _done(id: String) -> bool:
 ## 이 단계의 고리 자리 (화면 좌표). 없으면 크기 0
 func _target_rect(id: String) -> Rect2:
 	match id:
-		"h_road", "h_road_erase":  # 도로 도구를 안 쥐었으면 아래 「도로」 버튼, 쥐었으면 고리 없음 (지도 아무 데나, C-131)
-			return _node_rect("ToolButton_road") if scene._mode != scene.Mode.ROAD else Rect2()
+		"h_storage":  # 건설 → 재료 → 창고, 놓은 뒤엔 공사 현장 (C-150)
+			if not _has("storehouse"):
+				return _build_path("material", "storehouse")
+			for b in _t.buildings:
+				if b.id == "storehouse" and int(b.days_left) > 0:
+					return building_rect(b)
 		"h_decide":
 			if find_target("WandererCards") != null:  # 1일 떠돌이 3명: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」
 				return _node_rect("WandererBack_*") if find_target("WandererBack_*") != null else _node_rect("WandererGo")
@@ -509,6 +507,8 @@ func _check_firsts() -> void:
 		return
 	if scene.portal_open():  # 해 질 녘 성문이 보라빛 (보고 창을 닫은 뒤)
 		_first("first_departure", func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
+	if scene._mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
+		_gs().first("first_road", null, func() -> void: pass)
 	if scene._day_done or scene._ui_blocking():
 		return
 	var sites: Array[Dictionary] = []

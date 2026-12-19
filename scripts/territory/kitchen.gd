@@ -400,6 +400,8 @@ func finish_cooking(b: Dictionary, cook: Dictionary) -> void:
 	add_dish(int(b.uid), id, mini(out, maxi(cap(b) - store_total(int(b.uid)), 0)))  # 보관 상한 넘게는 안 쌓임
 	made[id] = int(made.get(id, 0)) + out
 	made_ever[id] = true
+	if b.id == "canteen":
+		t.unlocks.note("first_cook")  # 식당 첫 요리 → 식재료 건물이 열림 (C-148)
 
 
 ## 모자란 재료 이름 「고기 · 곡식」 (다 있으면 "")

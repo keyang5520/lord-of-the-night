@@ -22,6 +22,10 @@ extends Resource
 @export var build_seconds: int = 10
 ## 영지 단계 몇부터 지을 수 있나 (1~3)
 @export var unlock_stage: int = 1
+## 열림 사슬 (C-148, buildings.md 1장): 조건 종류 ("" = 사슬 밖 · unlock_stage만) · 값.
+## start · first_res (자원 id) · res_peak (자원:수) · built (건물 id) · first_cook · night_return · residents (수) · first_prisoner · companions (수) · fang · stage (단계) · level (건물 id:레벨)
+@export var unlock_by: String = ""
+@export var unlock_arg: String = ""
 ## 동료(인재) 배치 칸이 있나 (건물당 1명)
 @export var talent_slot: bool = false
 ## 잘 맞는 동료 id(companions.csv, cook = 마르타) 또는 2막 인재 직업(farmer …) / 동료 이름 (배치 효율 +50%·대성공)

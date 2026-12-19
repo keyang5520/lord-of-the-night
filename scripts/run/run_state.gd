@@ -1519,6 +1519,21 @@ func meal_cost() -> int:
 	return territory.castle.meal_cost(kin.size()) if territory != null else 0
 
 
+## 열림 사슬 (C-148): 런만 아는 것 (동료 수 · 송곳니 · 서장 단계)을 영지에 넘기고 조건을 다시 봄. 새로 열린 건물 id
+func sync_unlocks() -> Array[String]:
+	if territory == null:
+		return []
+	var u: BuildUnlocks = territory.unlocks
+	u.counts["companions"] = hunter_list.size()
+	if field_flags.has("slain:" + OpeningQuest.FANG_SITE):
+		u.note("fang")
+	var list: Array[String] = []
+	if opening != null and opening.active() and not opening.skipped:  # 서장 안전장치: 지금 단계가 지으라는 건물은 엶
+		list.append_array(u.open_for_step(String(opening.current(false).get("id", ""))))
+	list.append_array(u.check(territory))
+	return list
+
+
 ## 영지에 넘길 감독 상태 (C-099): 동료 id → {star, traits, level, exp, fatigue, injured, loyalty}. 특성은 처음 넘길 때 ★별로 한 번 뽑음
 func sync_companions_to_territory() -> void:
 	if territory == null:
@@ -2995,6 +3010,8 @@ func _apply_night_edicts(night: NightMapLogic) -> void:
 
 ## 밤 지도에서 성으로 돌아와 밤 끝 (field.md 2장): 06:00 이후면 자원 · 재료 30% 손실. 다음 날 의심 · 새벽 한 줄 · 포로 · 충성
 func end_night_map(night: NightMapLogic) -> Dictionary:
+	if territory != null:
+		territory.unlocks.note("night_return")  # 첫 밤 귀환 → 사냥 건물이 열림 (C-148)
 	var lost_ratio: float = night.rules.dawn_loss_ratio if night.is_dawn() else 0.0
 	var gained: Dictionary = {}
 	var before_loss: Dictionary = {}  # 귀환 정산 그림 칸: 새벽 손실 전 수 (빨갛게 줄어드는 연출, C-094)

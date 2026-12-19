@@ -81,7 +81,7 @@ func _avg(list: Array, key: String) -> float:
 
 ## 28일 (C-020 · C-058): 새 게임처럼 1일 06:00 시작 → 1~3일 낮 경영(밤 사냥 없음) → 3일 밤부터 사냥. 날 번호 = 「N일 낮 → N일 밤」
 func _run(seed_value: int) -> Dictionary:
-	var t := TerritoryLogic.new(_m, _rules_for())
+	var t := _open(TerritoryLogic.new(_m, _rules_for()))
 	t.rng.seed = seed_value
 	t.first_days = true
 	t.day = 1
@@ -286,7 +286,7 @@ func _first_three_report() -> void:
 
 
 func _first_three(seed_value: int, careful: bool) -> Dictionary:
-	var t := TerritoryLogic.new(_m, _rules_for())
+	var t := _open(TerritoryLogic.new(_m, _rules_for()))
 	t.rng.seed = seed_value
 	t.first_days = true
 	t.day = 1
@@ -340,3 +340,9 @@ func _rules_for() -> TerritoryRules:
 ## 지을 집: 비용(판자 등)이 모자라면 움막 (C-021: 오두막 · 숙소는 판자)
 func _home_id(t: TerritoryLogic, want: String) -> String:
 	return want if t.can_pay(TerritoryLogic.building_data(want).cost()) else "hovel"
+
+
+## 규칙 테스트는 건물 잠금 없이 (C-148 열림 사슬은 _test_unlock_chain이 따로 봄)
+func _open(t: TerritoryLogic) -> TerritoryLogic:
+	t.unlocks.open_all()
+	return t

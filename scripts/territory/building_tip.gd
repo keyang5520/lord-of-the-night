@@ -14,7 +14,10 @@ static func for_build(t: TerritoryLogic, data: BuildingData) -> String:
 	lines.append(_cost_line(t, data))
 	lines.append(LINE)
 	_body(lines, t, data)
-	if data.unlock_stage > t.stage:
+	var lock: String = t.build_lock(data.id)  # 열림 사슬 조건 한 줄 (C-148) · 설계도
+	if lock != "":
+		lines.append("[color=%s]%s[/color]" % [RED, lock])
+	elif data.unlock_stage > t.stage:
 		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
 	return "\n".join(lines)
 
@@ -54,7 +57,8 @@ static func for_part(t: TerritoryLogic, id: String) -> String:
 static func _head(data: BuildingData, level: int) -> String:
 	var where: String = "성 안" if data.castle_part else "%d×%d" % [data.size.x, data.size.y]
 	var lv: String = " · Lv%d" % level if level > 0 and data.max_level > 1 else ""
-	var head: String = "[b]%s[/b]%s   [color=%s]%d단계 · %s[/color]" % [data.display_name, lv, DIM, data.unlock_stage, where]
+	var label: String = BuildUnlocks.label_of(data)  # 열림 사슬 이름표 (C-148): ① 살아남기 · ② 다듬기 · ③ 돌의 성
+	var head: String = "[b]%s[/b]%s   [color=%s]%s · %s[/color]" % [data.display_name, lv, DIM, label if label != "" else "%d단계" % data.unlock_stage, where]
 	if data.purpose != "":  # 1-1 용도 (C-061)
 		head += "\n[i]%s[/i]" % data.purpose
 	return head

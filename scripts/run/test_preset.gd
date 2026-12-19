@@ -46,6 +46,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	if t == null:
 		return ["영지가 없는 런"]
 	_skip_opening(run, t)
+	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
 	run.levels["lord"] = int(p.lord.get("level", 1))  # 동료 · 감독관 합류 레벨 (영주 −2)이 이 값을 봄
 	run.exp["lord"] = 0

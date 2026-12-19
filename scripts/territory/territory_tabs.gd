@@ -641,11 +641,15 @@ func _fill_build(box: Container) -> void:
 			continue
 		var lock: String = _t.build_lock(id)
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""
+		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data):
+			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		if locked:
 			if locked_shown >= LOCKED_SHOWN:
 				continue
 			locked_shown += 1
-		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+		var fresh: bool = _t.unlocks.fresh.has(id)
+		var button := _card(box, data.display_name + ("  ● 새로" if fresh and not locked else ""), _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+			_t.unlocks.fresh.erase(id)  # 「새로」 점은 한 번 누르면 사라짐 (C-148)
 			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
 			scene._start_build(id))
 		button.name = "BuildItem_" + id
@@ -797,7 +801,23 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
+	var rise: String = stage_progress()
+	if rise != "":  # 승급 진행 (C-148): 대장간을 처음 지은 뒤 맨 아래, 누르면 영주 집
+		list.append({"text": rise, "tab": "", "castle": true, "progress": true})
 	return list
+
+
+## 승급 진행 한 줄 「승급: 영지민 12/20 · 피 40/100 · 보스 ✗」 (C-148, 대장간 첫 완공 뒤 · 더 오를 단계가 있을 때). 아니면 ""
+func stage_progress() -> String:
+	var cost: Dictionary = _t.stage_up_cost()
+	if not _t.unlocks.stage_line or cost.is_empty():
+		return ""
+	var parts: PackedStringArray = ["영지민 %d/%d" % [_t.book.people.size(), int(cost.residents)], "피 %d/%d" % [_t.blood, int(cost.blood)]]
+	if int(cost.get("gold", 0)) > 0:
+		parts.append("금화 %d/%d" % [_t.gold, int(cost.gold)])
+	if cost.get("boss", false):
+		parts.append("보스 %s" % ("✓" if _t.boss_stage >= _t.stage else "✗"))
+	return "승급: " + " · ".join(parts)
 
 
 func _refresh_urgent() -> void:
@@ -809,7 +829,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else "⚠", list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else ("▲" if list[0].get("progress", false) else "⚠"), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
 	scene._layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 
@@ -819,7 +839,9 @@ func _on_urgent() -> void:
 	if _urgent_item.is_empty():
 		return
 	open(String(_urgent_item.get("tab", "")))
-	if _urgent_item.has("warning"):
+	if _urgent_item.has("castle"):
+		scene._select_castle()
+	elif _urgent_item.has("warning"):
 		scene._on_warning(_urgent_item.warning)
 	elif _urgent_item.has("filter"):
 		scene._open_residents(String(_urgent_item.filter))
