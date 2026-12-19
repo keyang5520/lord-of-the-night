@@ -17,7 +17,7 @@ const LESSONS: Dictionary = {
 	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
 }
 ## 서장 전투 결과 (C-150): 전투 1 · 2 · 3을 카드 0장으로 이기면 한 줄
-const NO_CARD_LINE: String = "세바스: 카드를 쓰셨으면 반은 일찍 끝났을 겁니다."
+const NO_CARD_LINE: String = "세바스: 카드를 쓰셨으면 훨씬 덜 다치셨을 겁니다."
 ## 튜토리얼 중 그 순간에 한 번씩 띄우는 안내: 조건 id → 문장
 const LESSON_MOMENTS: Dictionary = {
 	"card_ready": "「흡혈 베기」가 빛납니다 — 눌러 보세요 [1]",
@@ -681,7 +681,7 @@ func _show_result() -> void:
 			_result_header(true)
 			lines.append("경험치 %d · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
 			if encounter.lesson in ["tutorial_1", "tutorial_2", "tutorial_3"] and _cards_played == 0:
-				lines.append(NO_CARD_LINE)  # C-150: 카드를 쓴 보람
+				lines.append(NO_CARD_LINE)  # C-150 · C-151: 카드를 쓴 보람 (덜 다침)
 			var reason: String = _logic.get_win_reason()
 			if reason != "":
 				_add_log("이긴 이유: " + reason)  # C-103: 결과 창엔 안 보이고 [메뉴] 전투 기록에만
