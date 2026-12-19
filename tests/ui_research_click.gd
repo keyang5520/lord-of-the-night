@@ -1,0 +1,160 @@
+extends SceneTree
+## 지하 연구실 (C-154): 서장 끝 → 지도 위 연출 「관과 책상」 (세바스 걷기 · 장면 바꾸기 · Esc 건너뛰기) → 지하실 지도 ·
+## 연구대 → 연구 창 · 칸 고르기 · 회색 버튼 안 눌림 · 초록 누르면 시작 · 무너진 벽 치우기 · 계단으로 영지에 돌아옴. 실제 클릭 · 키 (기본 창 1152×648).
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_research_click.gd
+
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
+	create_timer(120.0).timeout.connect(func() -> void:
+		print("FAIL 시간 초과 (120초)")
+		quit(2))
+	_run.call_deferred()
+
+
+func _check(cond: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _click(pos: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = pos
+	move.global_position = pos
+	root.push_input(move)
+	await process_frame
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+
+
+func _press(button: Button) -> void:
+	await _click(button.global_position + button.size / 2.0)
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = code
+		e.keycode = code
+		e.pressed = pressed
+		root.push_input(e)
+		await process_frame
+
+
+func _run() -> void:
+	root.size = Vector2i(1152, 648)
+	var gs: Node = root.get_node("GameState")
+	OpeningCutscene.skip_next = true
+	gs.start_new_run()
+	var run: RunState = gs.run
+	run.prologue = false
+	run.territory.day = 2
+	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
+	run.opening.done.assign(ids)  # 서장을 다 끝낸 2일 낮 (「서장 끝」 큰 글은 이미 본 것으로)
+	run.opening.end_shown = true
+	change_scene_to_file(gs.TERRITORY_SCENE)
+	await _frames(10)
+	var scene: Control = current_scene
+	if is_instance_valid(scene._talk):
+		scene._talk.get_parent().queue_free()
+		scene._talk = null
+	scene._report_box.visible = false
+	var t: TerritoryLogic = scene._t
+	print("[서장 끝 → 지도 위 연출 「관과 책상」]")
+	for i in 40:
+		if is_instance_valid(scene._map_scene):
+			break
+		await _frames(3)
+	var cut: MapCutscene = scene._map_scene
+	_check(cut != null and t.research.open, "서장이 끝나면 지하실이 열리고 연출이 시작됨")
+	if cut == null:
+		quit(1)
+		return
+	var minute: int = t.minute
+	var start: Vector2 = (cut._actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	await _frames(20)
+	var now: Vector2 = (cut._actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	_check(start != Vector2.ZERO and now != start and cut._tone.a > 0.0, "새벽 톤 · 세바스가 관을 메고 걸어감 (%s → %s)" % [start, now])
+	_check(t.minute == minute, "연출 중엔 시계 멈춤")
+	await _key(KEY_ESCAPE)
+	await _frames(5)
+	_check(not is_instance_valid(scene._map_scene) and scene._in_cellar and scene._cellar.show_desk and scene._cellar_exit.visible, "Esc → 끝 상태로 바로: 지하실 지도 · 연구대 · [영지로]")
+	_check(scene._prompt.text == "영주 집: 지하실이 열렸습니다" and t.research.visited, "알림 줄 「영주 집: 지하실이 열렸습니다」 + 세바스 말풍선")
+	_check(scene._cellar.badge_text("desk") == "연구 · 쉼", "연구대 배지 「연구 · 쉼」")
+	print("[연구 창]")
+	var cellar: CellarView = scene._cellar
+	await _click(cellar.cell_to_screen(Vector2(6.5, 4.0)))
+	await _frames(3)
+	var win: ResearchWindow = scene._research_screen
+	_check(win != null and scene._windows_up(), "연구대 클릭 → 연구 창 (시계 멈춤)")
+	if win == null:
+		quit(1)
+		return
+	_check(win.selected == "woodwork" and win.start_button != null and not win.start_button.disabled, "처음엔 「연구 가능」 첫 칸 (목공) · 버튼 초록")
+	await _press(win.node_buttons["kiln"])
+	await _frames(2)
+	_check(win.selected == "kiln" and win.start_button.disabled, "가마 (앞 칸 안 끝남) → 버튼 회색")
+	await _press(win.start_button)
+	_check(t.research.current == "", "회색 버튼은 눌러도 아무 일 없음")
+	_check(not _all_text(win).contains("서쪽") and not _all_text(win).contains("한 번에"), "방향 · 규칙 글 없음")
+	await _press(win.node_buttons["woodwork"])
+	await _frames(2)
+	var wood: int = t.amount_of("wood")
+	await _press(win.start_button)
+	await _frames(2)
+	_check(t.research.current == "woodwork" and t.amount_of("wood") == wood - 10, "초록 「연구하기」 → 시작 · 나무 −10 (확인 창 없음)")
+	_check(win.find_child("ResearchNow", true, false) != null, "맨 위에 「지금 연구」 상자")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	_check(not is_instance_valid(scene._research_screen) and scene._in_cellar, "Esc → 연구 창 닫힘 · 지하실 지도 그대로")
+	_check(cellar.badge_text("desk").begins_with("연구 · 목공"), "배지 「연구 · 목공 6h」 (%s)" % cellar.badge_text("desk"))
+	print("[무너진 벽]")
+	t.gain("gold", 100)
+	t.gain("plank", 20)
+	t.gain("brick", 20)
+	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
+	await _frames(2)
+	var clear: Button = scene._wall_box.find_child("CellarWallClear", true, false) if is_instance_valid(scene._wall_box) else null
+	_check(clear != null and not clear.disabled, "무너진 벽 → 작은 창 [치운다]")
+	if clear != null:
+		await _press(clear)
+		await _frames(2)
+	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "[치운다] → 바로 벽이 사라짐 (2레벨)")
+	print("[영지로]")
+	await _click(cellar.cell_to_screen(Vector2(2.0, 2.0)))
+	await _frames(3)
+	_check(not scene._in_cellar and scene._grid.visible, "계단 클릭 → 영지 지도")
+	scene._select_castle()
+	await _frames(2)
+	_check(_find(scene._side, "CellarButton") != null and scene._castle_tip().contains("지하: 목공"), "영주 집 창 [지하실] · 툴팁 「지하: 목공 · 남은 …」")
+	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _find(parent: Node, node_name: String) -> Node:
+	return parent.find_child(node_name, true, false)
+
+
+func _all_text(node: Node) -> String:
+	var parts: PackedStringArray = []
+	if node is Label:
+		parts.append((node as Label).text)
+	elif node is Button:
+		parts.append((node as Button).text)
+	for c in node.get_children():
+		parts.append(_all_text(c))
+	return "\n".join(parts)

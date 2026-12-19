@@ -168,7 +168,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests", "res://data/story"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests", "res://data/story", "res://data/research"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -218,7 +218,7 @@ var _items: Dictionary = {}
 const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "steel", "ore", "food", "plank", "brick"]
 ## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
 const STORAGE_KEYS: Array[String] = ["wood", "stone", "ore", "steel", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish",
-	"moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 마법 재료 (C-112)
+	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -276,6 +276,7 @@ func _build_all() -> void:
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
+	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
 
 
 func _write_all(stale: Array[String]) -> void:
@@ -495,7 +496,7 @@ func _make_building(row: Dictionary) -> void:
 		_error("건물 %s: unlock_stage는 1~3" % row.id)
 	building.unlock_by = String(row.get("unlock_by", ""))  # 열림 사슬 (C-148)
 	building.unlock_arg = String(row.get("unlock_arg", ""))
-	if not building.unlock_by in ["", "start", "first_res", "res_peak", "built", "first_cook", "night_return", "residents", "first_prisoner", "companions", "fang", "stage", "level"]:
+	if not building.unlock_by in ["", "start", "first_res", "res_peak", "built", "first_cook", "night_return", "residents", "first_prisoner", "companions", "fang", "stage", "level", "research"]:
 		_error("건물 %s: unlock_by '%s'를 모름" % [row.id, building.unlock_by])
 	if building.unlock_by in ["res_peak", "level"] and building.unlock_arg.split(":").size() != 2:
 		_error("건물 %s: unlock_arg는 'id:수' ('%s')" % [row.id, building.unlock_arg])
@@ -1055,6 +1056,47 @@ func _error(text: String) -> void:
 const QUEST_KINDS: Array[String] = ["fetch", "kill", "rescue", "build", "recruit"]
 const RECRUIT_TASKS: Array[String] = ["fetch", "kill", "build", "need", "fight"]
 const QUEST_KEEPS: Array[String] = ["", "no_human", "no_church"]
+## 연구 나무 (C-154): 칸마다 data/research/<id>.tres. 앞 칸 · 여는 건물 · 재료 id를 검사
+func _make_research(rows: Array) -> void:
+	var ids: Dictionary = {}
+	for row in rows:
+		ids[String(row.id)] = true
+	var building_ids: Dictionary = {}
+	for row in _read_csv("buildings.csv"):
+		building_ids[String(row.id)] = true
+	for row in rows:
+		var r := ResearchData.new()
+		r.id = row.id
+		r.display_name = row.name
+		r.glyph = row.glyph
+		r.row = int(row.row)
+		r.col = float(row.col)
+		r.parents = PackedStringArray(String(row.parents).split("|", false))
+		for p in r.parents:
+			if not ids.has(p):
+				_error("연구 %s: 앞 칸 '%s'가 없음" % [row.id, p])
+		r.opens_building = PackedStringArray(String(row.opens_building).split("|", false))
+		for b in r.opens_building:
+			if not building_ids.has(b):
+				_error("연구 %s: 건물 '%s'가 없음" % [row.id, b])
+		r.opens_upgrade = row.opens_upgrade
+		if not r.opens_upgrade in ["", "steel_upgrades", "clinic_lv2"]:
+			_error("연구 %s: 모르는 업그레이드 '%s'" % [row.id, r.opens_upgrade])
+		for entry in String(row.effect).split("|", false):
+			r.effect[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))
+		for entry in String(row.cost).split("|", false):
+			var key: String = entry.get_slice(":", 0)
+			if not (key in RESOURCE_KEYS or key in STORAGE_KEYS):
+				_error("연구 %s: 모르는 재료 '%s'" % [row.id, key])
+			r.cost[key] = int(entry.get_slice(":", 1))
+		r.hours = int(row.hours)
+		r.lab_level = int(row.lab_level)
+		r.note = row.note
+		if r.hours <= 0 or r.cost.is_empty():
+			_error("연구 %s: 시간 · 재료가 비었음" % row.id)
+		_save(r, "res://data/research/%s.tres" % r.id)
+
+
 func _make_quest(row: Dictionary) -> void:
 	var q := QuestData.new()
 	q.id = row.id

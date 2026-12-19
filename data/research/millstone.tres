@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_y44dm"]
+
+[resource]
+script = ExtResource("1_y44dm")
+id = "millstone"
+display_name = "맷돌"
+glyph = "방"
+row = 2
+col = 0.8
+parents = PackedStringArray("woodwork")
+opens_building = PackedStringArray("mill")
+cost = {
+"beast_sinew": 3
+}
+hours = 8

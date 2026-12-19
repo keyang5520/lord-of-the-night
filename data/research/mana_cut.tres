@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_u6hjj"]
+
+[resource]
+script = ExtResource("1_u6hjj")
+id = "mana_cut"
+display_name = "마석 깎기"
+glyph = "석"
+row = 6
+col = 0.2
+parents = PackedStringArray("smelting")
+opens_building = PackedStringArray("mana_grinder", "streetlamp")
+cost = {
+"mana_ore": 4
+}
+hours = 22
+lab_level = 2

@@ -55,6 +55,9 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "브람 Lv5 · 숙소에 입주 (%s)" % bram)
 	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()
 	_check(supervised == 2, "감독관 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
+	# 지하 연구실 (C-154)
+	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 4 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
+		"지하실 열림 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154)")
 	# ③ 영주
 	_check(int(run.levels.get("lord", 0)) == 6 and run.next_skill_pick().is_empty() and run.lord_known().size() >= 6, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.lord_known().size())
 	var weapon: Dictionary = run.equipped_gear("lord", "weapon")

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_at7ut"]
+
+[resource]
+script = ExtResource("1_at7ut")
+id = "bellows"
+display_name = "풀무"
+glyph = "대"
+row = 4
+col = 0.08
+parents = PackedStringArray("mine_shaft")
+opens_building = PackedStringArray("smithy")
+cost = {
+"ledger_scrap": 2,
+"ore_husk": 5
+}
+hours = 14

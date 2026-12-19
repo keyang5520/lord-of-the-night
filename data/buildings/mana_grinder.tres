@@ -14,8 +14,8 @@ cost_magic = {
 "mana_ore": 4
 }
 build_seconds = 180
-unlock_by = "first_res"
-unlock_arg = "steel"
+unlock_by = "research"
+unlock_arg = "mana_cut"
 effect_text = "마석 원석 2 → 마석 1 / 60분. 주문 수만큼 (C-112)"
 category = "material"
 slots_gather = 2

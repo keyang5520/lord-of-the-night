@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_r4qfc"]
+
+[resource]
+script = ExtResource("1_r4qfc")
+id = "horses"
+display_name = "말 다루기"
+glyph = "마"
+row = 5
+col = 0.8
+parents = PackedStringArray("sparring")
+opens_building = PackedStringArray("stable")
+cost = {
+"moon_fang": 1,
+"moon_herb": 3
+}
+hours = 22
+lab_level = 2

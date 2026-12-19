@@ -20,7 +20,7 @@ const CELL: Vector2 = Vector2(56, 56)
 const COLUMNS: int = 8
 ## 묶음 차례 (C-067 · C-112 마법). 피 · 금화는 창고 밖이라 안 보임
 const GROUP_ORDER: Array[String] = ["wood", "stone", "metal", "food", "magic", "other"]
-const GROUP_LABELS: Dictionary = {"wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "음식류", "magic": "마법", "other": "그 밖"}
+const GROUP_LABELS: Dictionary = {"wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "음식류", "magic": "재료", "other": "그 밖"}
 const GROUP_COLORS: Dictionary = {"wood": Color(0.62, 0.45, 0.28), "stone": Color(0.6, 0.6, 0.62), "metal": Color(0.5, 0.62, 0.75),
 	"food": Color(0.85, 0.7, 0.35), "magic": Color(0.65, 0.45, 0.9), "other": Color(0.5, 0.5, 0.5)}
 ## 마지막에 본 탭 (런 저장 아님, 게임이 켜 있는 동안만)

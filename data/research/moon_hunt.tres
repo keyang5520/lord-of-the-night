@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_dwuk5"]
+
+[resource]
+script = ExtResource("1_dwuk5")
+id = "moon_hunt"
+display_name = "달밤 사냥"
+glyph = "달"
+row = 6
+col = 0.8
+parents = PackedStringArray("healing_prayer", "horses")
+opens_building = PackedStringArray()
+effect = {
+"night_party_max_hp_pct": 10
+}
+cost = {
+"moon_herb": 3,
+"votive_wax": 2
+}
+hours = 28
+lab_level = 2
+note = "밤 출발 때 파티 최대 HP +10%"

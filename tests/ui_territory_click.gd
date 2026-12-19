@@ -446,9 +446,10 @@ func _run() -> void:
 	_check(not scene.storage_overlay_on(), "토글 설정: Tab 다시 → 꺼짐")
 	scene._set_pref("storage_toggle", false)
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
-	_check(scene._castle_selected and _find_button(scene._side, "서재") != null and _find_button(scene._side, "지하 감옥") != null and _find_button(scene._side, "승급 의식") != null
+	_check(scene._castle_selected and _find_button(scene._side, "서재") != null and _find_button(scene._side, "지하 감옥") == null and _find_button(scene._side, "승급 의식") != null
+		and (_find_button(scene._side, "지하실") != null) == scene._t.research.open
 		and _find_button(scene._side, "영지민 목록") == null and _find_button(scene._side, "영주 · 동료 장비") == null and _find_button(scene._side, "장터") == null and not _has_text(scene._side, "아직 없는 것"),
-		"영주 집 클릭 → 서재 · 지하 감옥 · (영주 각성) · 승급 의식만, 영지민 목록 · 장비 창 · 장터 · 개발 메모 없음 (C-088)")
+		"영주 집 클릭 → 서재 · (지하실, C-154) · (영주 각성) · 승급 의식만, 지하 감옥 · 영지민 목록 · 장비 창 · 장터 · 개발 메모 없음 (C-088)")
 	# C-105: 안 읽은 새 쪽 = 영주 집 창 「서재 ●」만 (지도 위 책 그림 없음), 서재를 열면 ●가 사라짐
 	scene._t.life.unread = true
 	scene._refresh()
@@ -481,8 +482,18 @@ func _run() -> void:
 	_check(scene._castle_tip().contains("해 질 녘 식사") and scene._castle_tip().contains("피 상한"), "영주 집 툴팁: 해 질 녘 식사 · 피 상한")
 	scene._refresh()
 	await process_frame
-	await _press(_find_button(scene._side, "지하 감옥"))
-	_check(scene._side_view == "prison", "영주 집 창 「지하 감옥」")
+	# C-154: 지하 감옥은 지하실 지도에서 (영주 집 창 [지하실] → 감옥 클릭 → 오른쪽 감옥 창 · 외곽선)
+	scene._t.research.open_cellar(scene._t)
+	scene._refresh()
+	await process_frame
+	await _press(_find_button(scene._side, "지하실"))
+	await process_frame
+	_check(scene._in_cellar and scene._cellar.visible and not scene._grid.visible and not scene._tabs.dock.visible, "영주 집 창 [지하실] → 지하실 지도 (짓기 버튼 숨김)")
+	await _click(scene._cellar.cell_to_screen(Vector2(2.5, 7.0)))
+	_check(scene._side_view == "prison" and scene._cellar.selected == "jail", "지하실 감옥 클릭 → 오른쪽 감옥 창 · 노란 외곽선")
+	scene._open_view("")
+	await _press(scene._cellar_exit)
+	_check(not scene._in_cellar and scene._grid.visible and scene._tabs.dock.visible, "[영지로] → 영지 지도 · 짓기 버튼")
 	scene._open_view("")
 	await _click(_cell(grid, Vector2(12.5, 7.5)))
 	_check(scene._prompt.text.begins_with("빈 땅") and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 + 안내 말풍선 (%s)" % scene._prompt.text)

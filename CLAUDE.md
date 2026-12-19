@@ -48,7 +48,7 @@
 | `docs/systems/economy.md` | 밸런스: 수입·지출·레벨·난이도 곡선 (`docs/sim/`, 1막 약 12일로 다시 계산할 것) |
 | `docs/systems/screens.md` | 화면 17개와 화면별 정보, 구현 순서 |
 | `docs/story/act1-tutorial.md` | 1막 서장 24단계 (건축 → 서쪽 첫 사냥 → 브람 → 그 밤 잿빛 송곳니 → 전리품 · 숙소 · 장비 · 칙령, C-139 · C-143)와 대사 *(대사는 미확정)* |
-| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items, equipment) |
+| `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items, equipment, research = 지하 연구 나무 C-154) |
 
 - 제목에 **미확정**이 붙은 문서는 아직 내가 검토 중. 구현하기 전에 확정됐는지 물어볼 것 (2026-12-03 기준 스토리 대사만 미확정)
 
@@ -179,7 +179,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (교단의 진격) · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## Godot MCP (`.mcp.json`, `@coding-solo/godot-mcp`, 2026-12-09)
 

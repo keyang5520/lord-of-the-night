@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_vpcbj"]
+
+[resource]
+script = ExtResource("1_vpcbj")
+id = "smelting"
+display_name = "제련"
+glyph = "철"
+row = 5
+col = 0.2
+parents = PackedStringArray("bellows")
+opens_building = PackedStringArray("smelter")
+opens_upgrade = "steel_upgrades"
+cost = {
+"ore_husk": 4,
+"rune_stone": 2
+}
+hours = 22
+lab_level = 2
+note = "강철 업그레이드 3개 (buildings.md 2-1)"

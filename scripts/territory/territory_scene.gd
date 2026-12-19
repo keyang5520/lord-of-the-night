@@ -80,6 +80,14 @@ var _talk: SebasDialog
 var _shop_screen: ShopScreen
 ## 창고 창 (C-140)
 var _storage_screen: StorageWindow
+## 지하실 지도 (C-154): 영지 지도 대신 보이는 뷰 · 지금 지하실에 있나 · 연구 창 · 무너진 벽 작은 창 · [영지로]
+var _cellar: CellarView
+var _in_cellar: bool = false
+var _research_screen: ResearchWindow
+var _wall_box: PanelContainer
+var _cellar_exit: Button
+## 지도 위 연출 「관과 책상」 (C-154)
+var _map_scene: MapCutscene
 ## 일지 창 · 낮 퀘스트 보상 창 (C-141)
 var _journal: JournalWindow
 var _quest_reward: QuestRewardWindow
@@ -290,7 +298,9 @@ func _update_chatter(delta: float) -> void:
 func _process(delta: float) -> void:
 	if _hud == null:
 		return
-	_todo_panel.visible = not _select_panel.visible  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시)
+	_todo_panel.visible = not _select_panel.visible and not _in_cellar  # 오른쪽 줄: 선택 창이 뜨면 할 일은 잠깐 숨김 (닫으면 다시) · 지하실엔 없음 (C-154)
+	if _in_cellar and _cellar.selected == "jail" and _side_view != "prison":  # 감옥 창을 닫으면 외곽선도
+		_cellar.selected = ""
 	# 멈추는 때: 일시정지, 새벽 보고·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
@@ -301,6 +311,7 @@ func _process(delta: float) -> void:
 		_opening_wait = 0.5
 		_opening_check()
 		_unlock_check()  # 열림 사슬 (C-148)
+		_cellar_check()  # 지하실이 열릴 때 (C-154)
 	if _unlock_bubble_left > 0.0:
 		_unlock_bubble_left -= delta
 		_unlock_bubble.visible = _unlock_bubble_left > 0.0
@@ -730,6 +741,13 @@ func _input(event: InputEvent) -> void:
 	#		_show_battle_picker()
 	#		get_viewport().set_input_as_handled()
 	#		return
+	if _in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
+		if event.is_action_pressed("camera_home"):
+			_cellar.center()
+		else:
+			_cellar.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, _cellar.size / 2.0)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("camera_home"):  # Home: 성으로 (C-019: C-017 "영주에게" → 예전처럼)
 		_grid.fit_view()
 		get_viewport().set_input_as_handled()
@@ -813,6 +831,8 @@ func _unlock_check() -> void:
 	var sebas: String = ""
 	while not _t.unlocks.announce.is_empty():
 		var a: Dictionary = _t.unlocks.announce.pop_front()
+		if String(a.key).begins_with("research:"):  # 연구로 연 건물은 아래 「연구 끝」 줄이 대신 (C-154)
+			continue
 		for id: String in a.ids:
 			names.append(TerritoryLogic.building_data(id).display_name)
 		if String(a.sebas) != "":
@@ -821,6 +841,8 @@ func _unlock_check() -> void:
 		var line: String = "새 건물: " + " · ".join(names)
 		_log(line)
 		_prompt.text = line
+	while not _t.research.announce.is_empty():  # 연구 끝 (C-154): 알림 줄 (사건 기록 줄은 영지 사건으로 이미)
+		_prompt.text = ResearchLogic.finish_line(_t.research.announce.pop_front())
 	if sebas != "" and GameState.guide_is_on():
 		(_unlock_bubble.get_child(0) as Label).text = "세바스: " + sebas
 		_unlock_bubble.visible = true
@@ -1474,7 +1496,238 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 
 ## 영지 위 가운데 창이 열려 있나 (의뢰 게시판 · 창고 · 일지 · 퀘스트 보상): 시계 멈춤 · 키는 그 창이
 func _windows_up() -> bool:
-	return is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward)
+	return is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward) or is_instance_valid(_research_screen) or is_instance_valid(_map_scene)
+
+
+# ── 지하실 지도 · 연구 창 (C-154, territory.md 「지하실 지도」 · screens.md) ─────
+
+## 지하실이 열릴 때 (서장 끝 · 혼자 하기는 첫 귀환 뒤): 서장을 따라 끝냈으면 지도 위 연출 「관과 책상」, 아니면 알림 한 줄만
+func _cellar_check() -> void:
+	if _run == null or not _run.cellar_due():
+		return
+	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene) or _windows_up():
+		return
+	if _run.cellar_scene_due():
+		_t.research.open_cellar(_t)
+		_play_coffin_desk()
+		return
+	_t.research.open_cellar(_t)
+	_cellar_opened_line()
+
+
+func _cellar_opened_line() -> void:
+	var line: String = "영주 집: 지하실이 열렸습니다"
+	_log(line)
+	_prompt.text = line
+	_refresh()
+
+
+## 지도 위 연출 「관과 책상」 (data/scenes/coffin_desk.tres): 끝나면 (Esc 포함) 지하실 지도에서 그대로 조작
+func _play_coffin_desk() -> void:
+	_close_selection()
+	_tabs.toggle("")
+	var layer := CanvasLayer.new()
+	layer.layer = 24
+	add_child(layer)
+	_map_scene = MapCutscene.new()
+	_map_scene.name = "MapCutscene"
+	_map_scene.setup(self, load("res://data/scenes/coffin_desk.tres") as CutsceneData)
+	_map_scene.finished.connect(func() -> void:
+		layer.queue_free()
+		_map_scene = null
+		_cellar.show_desk = true
+		_cellar.show_sebas = true
+		_cellar.actors.clear()
+		_cellar.props.clear()
+		_cellar.tone = Color(0, 0, 0, 0)
+		_people.visible = true
+		if not _in_cellar:
+			enter_cellar()
+		_cellar_exit.visible = true
+		_cellar.glow("desk")
+		_cellar_opened_line()
+		if not _t.research.visited:
+			_t.research.visited = true
+			_say_bubble("먼지는 좀 털어 두었습니다. 쥐는… 곧 털겠습니다."))
+	layer.add_child(_map_scene)
+
+
+## 연출이 장면을 바꿈 ("cellar" · "territory"), 지하실 연출 상태 (연구대 · 세바스 숨김)
+func cutscene_view(to: String) -> void:
+	if to == "cellar":
+		_cellar.show_desk = false
+		_cellar.show_sebas = false
+		enter_cellar()
+	else:
+		leave_cellar()
+
+
+## 영주 집 창 [지하실] → 지하실 지도 (짓기 UI 숨김 · 시계는 그대로). research = 바로 연구 창
+func enter_cellar(research: bool = false) -> void:
+	if not _t.research.open:
+		return
+	_hud.close_popup()
+	_set_mode(Mode.SELECT)
+	_tabs.toggle("")
+	_close_selection()
+	_cellar.setup(_t.research, _t.castle)
+	_in_cellar = true
+	_grid.visible = false
+	_cellar.visible = true
+	_cellar.center()
+	_set_build_ui(false)
+	if _cellar_exit == null:
+		_cellar_exit = Button.new()
+		_cellar_exit.name = "CellarExit"
+		_cellar_exit.text = "영지로"
+		_cellar_exit.focus_mode = Control.FOCUS_NONE
+		_cellar_exit.custom_minimum_size = Vector2(110, 34)
+		_cellar_exit.pressed.connect(leave_cellar)
+		_ui_root.add_child(_cellar_exit)
+	_cellar_exit.position = Vector2(get_viewport_rect().size.x / 2.0 - 55.0, 64.0)
+	_cellar_exit.visible = not is_instance_valid(_map_scene)
+	_fade_in()
+	if not _t.research.visited and not is_instance_valid(_map_scene):
+		_t.research.visited = true
+		_say_bubble("먼지는 좀 털어 두었습니다. 쥐는… 곧 털겠습니다.")
+	if research:
+		open_research()
+	_refresh()
+
+
+## [영지로] · 계단 → 영지 지도, 카메라는 영주 집 위
+func leave_cellar() -> void:
+	if not _in_cellar:
+		return
+	_in_cellar = false
+	_cellar.visible = false
+	_cellar.selected = ""
+	_grid.visible = true
+	if _cellar_exit != null:
+		_cellar_exit.visible = false
+	if is_instance_valid(_wall_box):
+		_wall_box.queue_free()
+	if _side_view == "prison":
+		_close_selection()
+	_set_build_ui(true)
+	_grid.focus_cell(_t.castle_center())
+	_fade_in()
+	_refresh()
+
+
+## 짓기 버튼 · 건축 카드 창 · 할 일 상자 · 급한 일 줄 (지하실에선 숨김)
+func _set_build_ui(on: bool) -> void:
+	if _tabs.dock != null:
+		_tabs.dock.visible = on
+	if _tabs.build_panel != null and not on:
+		_tabs.build_panel.visible = false
+	if _tabs.road_bar != null and not on:
+		_tabs.road_bar.visible = false
+	if _tabs.urgent != null and not on:
+		_tabs.urgent.visible = false
+	_todo_panel.visible = on and not _select_panel.visible
+
+
+## 장면 전환: 짧게 어두워졌다 밝아짐
+func _fade_in() -> void:
+	if not is_inside_tree():
+		return
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 1)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui_root.add_child(shade)
+	_ui_root.move_child(shade, 0)
+	var tw := shade.create_tween()
+	tw.tween_property(shade, "color:a", 0.0, 0.35)
+	tw.tween_callback(shade.queue_free)
+
+
+## 세바스 말풍선 (알림 줄 위, 시계 안 멈춤)
+func _say_bubble(text: String) -> void:
+	(_unlock_bubble.get_child(0) as Label).text = "세바스: " + text
+	_unlock_bubble.visible = true
+	_unlock_bubble_left = UNLOCK_BUBBLE_SECONDS
+
+
+func _on_cellar_object(id: String) -> void:
+	if is_instance_valid(_map_scene):
+		return
+	match id:
+		"stairs":
+			leave_cellar()
+		"jail":
+			_cellar.selected = "jail"
+			_open_view("prison")
+		"desk":
+			open_research()
+		"wall":
+			_show_wall_box()
+
+
+## 연구 창: 가운데 큰 창 (시계 멈춤)
+func open_research() -> void:
+	if _windows_up() or not _t.research.open:
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_research_screen = ResearchWindow.new()
+	_research_screen.setup(_t)
+	_research_screen.changed.connect(_refresh)
+	_research_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_research_screen = null
+		_refresh())
+	layer.add_child(_research_screen)
+
+
+## 무너진 벽 작은 창: 「벽을 치운다 — 금화 30 · 판자 10 · 벽돌 10」 [치운다] (확인 창 없음, 모자라면 회색). 연구대 전엔 한 줄만
+func _show_wall_box() -> void:
+	if is_instance_valid(_wall_box):
+		_wall_box.queue_free()
+	var block: String = _t.research.expand_block(_t)
+	if block == "아직 치울 까닭이 없습니다." or block == "이미 치웠습니다":
+		_prompt.text = "세바스: " + block if block.ends_with(".") else block
+		return
+	_cellar.selected = "wall"
+	_wall_box = overlay_panel(0.95)
+	_wall_box.name = "CellarWallBox"
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	_wall_box.add_child(col)
+	var parts: PackedStringArray = []
+	for key: String in _t.rules.cellar_wall_cost:
+		parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(_t.rules.cellar_wall_cost[key])])
+	var label := Label.new()
+	label.text = "벽을 치운다 — " + " · ".join(parts)
+	col.add_child(label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var clear := Button.new()
+	clear.name = "CellarWallClear"
+	clear.text = "치운다"
+	clear.disabled = block != ""
+	clear.pressed.connect(func() -> void:
+		if _t.research.expand(_t):
+			_log("지하실: 무너진 벽을 치웠습니다 (서가 · 작업대)")
+			_cellar.glow("shelf")
+			_cellar.glow("bench")
+		_cellar.selected = ""
+		_wall_box.queue_free()
+		_refresh())
+	row.add_child(clear)
+	var close := Button.new()
+	close.text = "닫기"
+	close.pressed.connect(func() -> void:
+		_cellar.selected = ""
+		_wall_box.queue_free())
+	row.add_child(close)
+	_ui_root.add_child(_wall_box)
+	var at: Vector2 = _cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0))
+	_wall_box.position = at
 
 
 ## 일지 창 (C-141): J · 할 일 상자 「일지」 · ✦ 줄. start = 서브 id 또는 탭
@@ -3359,10 +3612,12 @@ func _castle_view() -> void:
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	_side.add_child(row2)
-	var prison := _castle_button("지하 감옥 %d/%d" % [castle.prisoners.size(), castle.prison_cells()], "포로 %d명 · 칸 %d" % [castle.prisoners.size(), castle.prison_cells()])
-	prison.name = "PrisonButton"
-	prison.pressed.connect(func() -> void: _open_view("prison"))  # 영주 집 선택을 풂
-	row2.add_child(prison)
+	if _t.research.open:  # 지하실 (C-154): 감옥 · 연구대는 지하실 지도에서
+		var cellar := _castle_button("지하실", "영주 집 아래 — 지하 감옥 %d/%d · 연구%s" % [castle.prisoners.size(), castle.prison_cells(),
+			" · %s 남은 %d시간" % [ResearchLogic.data(_t.research.current).display_name, _t.research.hours_left()] if _t.research.current != "" else " · 쉼"])
+		cellar.name = "CellarButton"
+		cellar.pressed.connect(func() -> void: enter_cellar())
+		row2.add_child(cellar)
 	var keep := _castle_button("보관함", "창고 창 — 무엇이 얼마나 있는지 · 버리기 (I)")  # C-140
 	keep.name = "KeepButton"
 	keep.pressed.connect(func() -> void: open_storage(0, "keep"))
@@ -3405,8 +3660,11 @@ func _castle_button(text: String, tip: String) -> Button:
 
 ## 지도에서 영주 집에 마우스 (C-088, C-011 규칙)
 func _castle_tip() -> String:
+	var below: String = ""
+	if _t.research.current != "":  # 지하 연구 (C-154)
+		below = "\n지하: %s · 남은 %d시간" % [ResearchLogic.data(_t.research.current).display_name, _t.research.hours_left()]
 	return "영주 집\n영지민은 영주 집에서 자지 않음 (집이 없으면 노숙)\n해 질 녘 식사: 영주 피 %d (모자라면 영주 최대 HP −%d%%)\n피 상한 %d" % [
-		_t.castle.meal_cost(_run.kin.size() if _run != null else 0), _t.rules.lord_hunger_hp_pct, _t.blood_cap()]
+		_t.castle.meal_cost(_run.kin.size() if _run != null else 0), _t.rules.lord_hunger_hp_pct, _t.blood_cap()] + below
 
 
 func _view_button(text: String, view: String) -> void:
@@ -4111,6 +4369,13 @@ func _build_ui() -> void:
 	_grid.scene = self
 	_grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_grid)
+	_cellar = CellarView.new()  # 지하실 지도 (C-154): 영지 지도와 같은 자리, 들어갈 때만 보임
+	_cellar.name = "CellarView"
+	_cellar.setup(_t.research, _t.castle)
+	_cellar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cellar.visible = false
+	_cellar.object_pressed.connect(_on_cellar_object)
+	add_child(_cellar)
 	_people = PeopleLayer.new()
 	_people.scene = self
 	_people.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5264,6 +5529,11 @@ class GridView extends Control:
 						tags.append([(it.rect as Rect2).position + Vector2(1, 1), "포탈 → 사냥 맵", Color(0.85, 0.75, 1.0)])
 				"castle":
 					_draw_item(it, Color(1, 1, 1, alpha))
+					if t.research.current != "":  # 지하 연구 중 (C-154): 영주 집 위 작은 진행 막대
+						var top: Rect2 = it.rect
+						var bar := Rect2(Vector2(top.get_center().x - top.size.x * 0.3, top.position.y - 8.0), Vector2(top.size.x * 0.6, 5.0))
+						draw_rect(bar, Color(0.08, 0.08, 0.1, 0.85))
+						draw_rect(Rect2(bar.position, Vector2(bar.size.x * t.research.progress(), bar.size.y)), Color(0.4, 0.85, 0.45))
 			sprites.append(entry)
 		# 4. 고른 것 테두리 (바닥 사각형, 그림 위에)
 		var gold := Color(1.0, 0.85, 0.3)

@@ -19,19 +19,7 @@ const SEBAS: Dictionary = {
 	"first_res:wood": "나무가 들어왔습니다. 이제 제대로 된 집을 지을 수 있겠군요.",
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
 	"first_cook": "재료가 금방 바닥나겠습니다. 인간은 많이 먹으니까요.",
-	"built:storehouse": "쌓아 둘 곳이 생겼으니 다듬어 두시지요.",
-	"first_res:plank": "판자가 나왔습니다. 이제 집다운 집을 짓겠군요.",
-	"first_res:brick": "땅을 더 깊이 파 보시지요. 쇠가 나올 겁니다.",
-	"first_res:ore": "쇠를 두드릴 곳이 필요하겠습니다.",
-	"residents:8": "사람이 늘면 아픈 사람도, 목마른 사람도 늡니다.",
 	"first_prisoner": "…본보기가 필요하시다면.",
-	"first_res:mana_ore": "반짝이는 돌이군요. 길에 걸어 두면 예쁘겠습니다.",
-	"companions:2": "둘이면 서로 때려 볼 수 있지요.",
-	"fang": "이제 멀리 가셔야 합니다. 발이 빨라야지요.",
-	"res_peak:ore:10": "쇠돌이 쌓였습니다. 녹여 두시지요.",
-	"first_res:steel": "강철입니다. 이제 무엇이든 튼튼하게 고칠 수 있습니다.",
-	"res_peak:grain:30": "곡식이 남는군요. 빻아 두시지요.",
-	"first_res:flour": "밀가루가 있으면 빵이지요.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
 ## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶)
@@ -140,6 +128,8 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 			return int(counts.get("companions", 0)) >= int(arg)
 		"stage":
 			return t.stage >= int(arg)
+		"research":  # 지하 연구실 (C-154): 그 연구가 끝났나
+			return t.research.done.has(arg)
 	return false
 
 
@@ -199,12 +189,15 @@ func open_for_step(step_id: String) -> Array[String]:
 	return list
 
 
-## 짓기 목록에 회색으로 보일 「다음 고리」인가 (안 열린 사슬 건물 중): 조건을 채울 길이 지금 열려 있는 것 + 승급 것
-func is_next(data: BuildingData) -> bool:
+## 짓기 목록에 회색으로 보일 「다음 고리」인가 (안 열린 사슬 건물 중): 조건을 채울 길이 지금 열려 있는 것 + 승급 것.
+## 연구로 열리는 건물 (C-154)은 그 연구가 「연구 가능」이거나 연구 중일 때만 (지하실이 열리기 전엔 안 보임)
+func is_next(data: BuildingData, t: TerritoryLogic = null) -> bool:
 	if data == null or not chain().has(data.id) or opened.has(data.id):
 		return false
 	var arg: String = data.unlock_arg
 	match data.unlock_by:
+		"research":
+			return t != null and (t.research.available(arg) or t.research.current == arg)
 		"first_res":
 			return not NEEDS_RES.has(arg) or _can_build(String(NEEDS_RES[arg]))
 		"res_peak":
@@ -253,6 +246,9 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 			return "잿빛 송곳니를 쓰러뜨리면 열립니다"
 		"stage":
 			return "승급 의식 뒤에 열립니다"
+		"research":
+			var r: ResearchData = ResearchLogic.data(arg)
+			return "지하 연구실: 「%s」 연구 뒤에 열립니다" % (r.display_name if r != null else arg)
 	return "아직 열리지 않았습니다"
 
 
@@ -263,6 +259,9 @@ static func label_of(data: BuildingData) -> String:
 	var i: int = int(LABEL_RES.get(data.unlock_arg, 2)) if data.unlock_by == "first_res" else int(LABEL_OF.get(data.unlock_by, 2))
 	if data.unlock_by == "built":
 		i = 2
+	if data.unlock_by == "research":  # 연구 (C-154): 1층 칸은 ② 다듬기, 무너진 벽 뒤 칸은 ③ 돌의 성
+		var r: ResearchData = ResearchLogic.data(data.unlock_arg)
+		i = 3 if r != null and r.lab_level >= 2 else 2
 	return LABELS[i]
 
 

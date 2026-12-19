@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_geuqj"]
+
+[resource]
+script = ExtResource("1_geuqj")
+id = "oven"
+display_name = "화덕"
+glyph = "빵"
+row = 3
+col = 0.92
+parents = PackedStringArray("millstone")
+opens_building = PackedStringArray("bakery")
+cost = {
+"beast_sinew": 5
+}
+hours = 12

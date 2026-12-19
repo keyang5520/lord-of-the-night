@@ -53,8 +53,10 @@
 	"canteen": {"dish": "porridge", "servings": 30, "target": 30},
 	"resources": {
 		"gold": 150, "blood": 45, "wood": 60, "stone": 40, "plank": 15, "brick": 10,
-		"steel": 0, "ore": 0, "grain": 40, "fish": 10, "meat": 10
+		"steel": 0, "ore": 0, "grain": 40, "fish": 10, "meat": 10,
+		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
+	"research": {"open": true, "level": 1, "done": ["woodwork", "kiln", "ledger", "care"]},
 	"edicts": {"equipped": ["sharp_fangs", "stone_roads"], "drawer": ["busy_hands"]},
 	"night": {
 		"reveal": [

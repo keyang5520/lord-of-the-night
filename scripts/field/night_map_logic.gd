@@ -3528,6 +3528,23 @@ func add_magic_loot(defeated: Array) -> void:
 		_add_loot("soul_ash", roundi(rules.crypt_soul_ash * pow(1.5, int(s.depth) - 1)))
 	if bool(s.get("dwarf", false)):
 		_add_loot("rune_stone", rules.dwarf_rune_stone)
+	_research_loot(s)
+
+
+## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 교차 마을 · 영지 사이 길 (영지 없음)은 없음. 어디서 나오는지 말하지 않음 (얻은 이름만)
+func _research_loot(s: Dictionary) -> void:
+	var realm: String = String(s.get("realm", ""))
+	var mat: String = _realm_entry(rules.research_mat, realm)
+	if mat == "" or String(s.get("kind", "")) == "cross":
+		return
+	var pin: Dictionary = pin_here()
+	var kind: String = String(pin.get("kind", ""))
+	var n: int = rules.research_strong if kind in ["elite", "boss", "core"] else rules.research_win
+	if String(s.get("kind", "")) == "twig":
+		n += rules.research_twig
+	if (kind == "bandit" and int(pin.get("index", 0)) >= 1) or s.has("depth") or bool(s.get("ore", false)):  # 동 더 털기 · 남 묘소 층 · 북 갱도 칸
+		n += rules.research_extra
+	_add_loot(mat, n)
 
 
 # ── 시계 ──────────────────────────────────────────────
@@ -3814,6 +3831,8 @@ func _small_gather() -> String:
 	var item: String = items[rng.randi_range(0, items.size() - 1)]
 	if rng.randi_range(1, 100) <= rules.small_magic_chance and _realm_entry(rules.small_magic, realm) != "":  # 그 영지 마법 재료가 섞임 (C-112)
 		item = _realm_entry(rules.small_magic, realm)
+	elif rng.randi_range(1, 100) <= rules.research_small_chance and _realm_entry(rules.research_mat, realm) != "":  # 연구 재료 (C-154)
+		item = _realm_entry(rules.research_mat, realm)
 	var amount: int = rng.randi_range(rules.small_gather_min, rules.small_gather_max)
 	_add_loot(item, amount)
 	return "길가에서 주웠다: %s +%d" % [_item_name(item), amount]

@@ -529,6 +529,8 @@ func build_urgent(parent: Control) -> void:
 
 ## 탭을 엶 (같은 탭이면 닫음, "" = 닫기). 잠긴 탭은 이유만 안내
 func toggle(id: String) -> void:
+	if id != "" and scene._in_cellar:  # 지하실 지도엔 짓기 · 탭 없음 (C-154)
+		return
 	if id != "" and id == active:
 		id = ""
 	if id != "" and lock_reason(id) != "":
@@ -641,7 +643,7 @@ func _fill_build(box: Container) -> void:
 			continue
 		var lock: String = _t.build_lock(id)
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""
-		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data):
+		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		if locked:
 			if locked_shown >= LOCKED_SHOWN:
@@ -801,6 +803,8 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
+	if _t.research.any_startable(_t):  # 지하 연구 (C-154): 연구가 없고 「연구하기」가 초록인 칸이 있으면
+		list.append({"text": "세바스가 지하에서 놀고 있어요", "tab": "", "research": true})
 	var rise: String = stage_progress()
 	if rise != "":  # 승급 진행 (C-148): 대장간을 처음 지은 뒤 맨 아래, 누르면 영주 집
 		list.append({"text": rise, "tab": "", "castle": true, "progress": true})
@@ -824,7 +828,7 @@ func _refresh_urgent() -> void:
 	if urgent == null:
 		return
 	var list: Array[Dictionary] = urgent_items()
-	urgent.visible = not list.is_empty() and not scene._day_done  # 안내 한 줄과 같이 떠도 쌓기 줄에서 따로 (C-102)
+	urgent.visible = not list.is_empty() and not scene._day_done and not scene._in_cellar  # 안내 한 줄과 같이 떠도 쌓기 줄에서 따로 (C-102) · 지하실엔 없음
 	if list.is_empty():
 		_urgent_item = {}
 		return
@@ -839,7 +843,9 @@ func _on_urgent() -> void:
 	if _urgent_item.is_empty():
 		return
 	open(String(_urgent_item.get("tab", "")))
-	if _urgent_item.has("castle"):
+	if _urgent_item.has("research"):
+		scene.enter_cellar(true)
+	elif _urgent_item.has("castle"):
 		scene._select_castle()
 	elif _urgent_item.has("warning"):
 		scene._on_warning(_urgent_item.warning)

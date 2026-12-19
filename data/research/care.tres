@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_yo6at"]
+
+[resource]
+script = ExtResource("1_yo6at")
+id = "care"
+display_name = "돌봄"
+glyph = "치"
+row = 3
+col = 0.36
+parents = PackedStringArray("kiln", "ledger")
+opens_building = PackedStringArray("herb_hut")
+cost = {
+"beast_sinew": 2,
+"faded_scripture": 4
+}
+hours = 12

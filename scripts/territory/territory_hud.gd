@@ -5,7 +5,7 @@ extends RefCounted
 const GROUP_ICONS: Dictionary = {"blood": "blood", "gold": "gold", "wood": "wood", "stone": "stone", "metal": "iron", "food": "food", "magic": "material", "other": "material"}  # 마법 묶음 (C-112): 그림은 그래픽 단계에서
 ## 펼침 목록 줄 아이콘: 자기 그림이 없는 자원은 가까운 그림 (그래픽 단계에서 바꿈)
 const ROW_ICONS: Dictionary = {"ore": "iron", "steel": "iron", "fruit": "food", "grain": "food", "flour": "food", "fish": "food", "meat": "food", "smoked": "food",
-	"moon_herb": "material", "shadow_silk": "material", "moon_fang": "material", "soul_ash": "material", "votive_wax": "material", "mana_ore": "material", "rune_stone": "material", "alch_oil": "material", "mana_stone": "material", "arcane_ink": "material"}
+	"beast_sinew": "material", "ledger_scrap": "material", "faded_scripture": "material", "ore_husk": "material", "moon_herb": "material", "shadow_silk": "material", "moon_fang": "material", "soul_ash": "material", "votive_wax": "material", "mana_ore": "material", "rune_stone": "material", "alch_oil": "material", "mana_stone": "material", "arcane_ink": "material"}
 ## 식량 묶음 안의 재료 (요리사가 씀, 식량 숫자에 안 들어감)
 const FOOD_INGREDIENTS: Array[String] = ["grain", "flour", "fish", "meat", "smoked"]
 ## 영지 HUD (screens.md ⑧-1, 팀버본식 배치). 화면 조각만 만들고 숫자를 채움 — 규칙은 TerritoryLogic, 누르면 영지 화면(scene)의 함수를 부름.
@@ -750,7 +750,7 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 			continue
 		var lock: String = _t.build_lock(data.id)
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""
-		if not _t.unlocks.is_open(data.id) and not _t.unlocks.is_next(data):
+		if not _t.unlocks.is_open(data.id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		var id: String = data.id
 		var pick := func() -> void:
@@ -1033,10 +1033,10 @@ func _castle_popup(box: VBoxContainer) -> void:
 	_popup_button(box, "영주 집 정보 · 식사", func() -> void:
 		close_popup()
 		scene._select_castle())
-	var lock: String = _t.feature_lock()  # 처음 3일 (C-020): 세바스 "감찰관이 다녀간 뒤에."
-	_popup_button(box, "지하 감옥 (포로 %d/%d)%s" % [castle.prisoners.size(), castle.prison_cells(), " — 봉인된 문 (%s)" % lock if lock != "" else ""], func() -> void:
-		close_popup()
-		scene._open_view("prison"), lock != "")
+	if _t.research.open:  # 지하실 (C-154): 감옥 · 연구대
+		_popup_button(box, "지하실 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], func() -> void:
+			close_popup()
+			scene.enter_cellar())
 	# C-022: 피의 서약 버튼 없앰 (구울 · 혈족 없음)
 	_awaken_button(box)
 	_popup_off(box, "라이벌 정보판 (아직 없음)")

@@ -46,7 +46,7 @@ const DIRECTIVES: Dictionary = {"mercy": "자비롭게", "strict": "엄격하게
 const TODO_PATH: String = "res://data/territory/todos.tres"
 ## 영지 자원 6종 (resources.md 1장, 2026-12-04): 변수 이름 → 화면 이름
 ## 마법 재료 8 + 가공 2 (C-112 ②, 상한 있는 재고 자원 · 자원 바 「마법」 묶음)
-const MAGIC_NAMES: Dictionary = {"moon_herb": "월광초", "shadow_silk": "그림자 비단", "moon_fang": "달의 송곳니", "soul_ash": "영혼 재",
+const MAGIC_NAMES: Dictionary = {"beast_sinew": "짐승 힘줄", "ledger_scrap": "장부 쪽지", "faded_scripture": "빛바랜 경전", "ore_husk": "광물 껍질", "moon_herb": "월광초", "shadow_silk": "그림자 비단", "moon_fang": "달의 송곳니", "soul_ash": "영혼 재",
 	"votive_wax": "봉헌 촛농", "mana_ore": "마석 원석", "rune_stone": "룬 돌", "alch_oil": "연금 기름", "mana_stone": "마석", "arcane_ink": "마법 잉크"}
 const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "steel": "강철", "tool": "도구", "ore": "철광석", "food": "음식", "plank": "판자", "brick": "벽돌"}
 
@@ -72,6 +72,8 @@ var gold: int:
 var logistics: Logistics
 ## 재료를 따라 건물이 열림 (C-148): 처음 얻은 자원 · 최대치 · 열린 건물
 var unlocks: BuildUnlocks = BuildUnlocks.new()
+## 지하 연구실 (C-154): 세바스 혼자 연구 → ② · ③ 건물 · 업그레이드 · 효과
+var research: ResearchLogic = ResearchLogic.new()
 ## 나무 · 돌 · 판자 · 벽돌 · 철광석 · 강철 = 영지 자원 (C-059: 위치 없이 하나의 수). 대입하면 넣거나 뺌 (상한을 넘으면 넘침 창)
 var wood: int:
 	get:
@@ -1506,8 +1508,10 @@ func upgrade_block_reason(uid: int) -> String:
 	if b.get("level", 1) + 1 >= 3 and stage < rules.level3_stage:
 		return "3레벨은 영지 %d단계부터" % rules.level3_stage
 	var extra: Dictionary = building_data(b.id).upgrade_items[int(b.get("level", 1)) - 1]
-	if extra.has("steel") and not unlocks.got.has("steel"):  # 강철 업그레이드 (C-148): 강철을 처음 만들기 전엔 못 함
-		return "강철을 처음 만들면 열립니다"
+	if extra.has("steel") and not research.upgrade_open("steel_upgrades"):  # 강철 업그레이드 (C-154): 연구 「제련」 뒤
+		return "지하 연구실: 「%s」 연구 뒤에 열립니다" % ResearchLogic.upgrade_research("steel_upgrades")
+	if String(b.id) == "herb_hut" and int(b.get("level", 1)) == 1 and not research.upgrade_open("clinic_lv2"):  # 치료소 2레벨 (C-154): 연구 「치유의 기도」 뒤
+		return "지하 연구실: 「%s」 연구 뒤에 열립니다" % ResearchLogic.upgrade_research("clinic_lv2")
 	for key: String in cost:
 		if available(key) < int(cost[key]):
 			return "%s 부족 (%d 필요)" % [resource_name(key), cost[key]]
@@ -2297,6 +2301,7 @@ func work_until(m: int) -> Array[String]:
 	while minute < m:
 		logistics.tick()
 		minute += 1
+		research.sync(self)  # 지하 연구 (C-154): 영지 시계 그대로
 		if not logistics.lines.is_empty():
 			lines.append_array(logistics.lines)
 			_day_report.append_array(logistics.lines)
@@ -2337,6 +2342,7 @@ func _evening_until(m: int) -> Array[String]:
 	while minute < m:
 		logistics.walk_tick()
 		minute += 1
+		research.sync(self)
 		if minute % 10 == 0:
 			var life_lines: Array[String] = []
 			life.tick(life_lines)
@@ -2388,7 +2394,7 @@ func clinic_slots() -> int:
 	for b in buildings:
 		if b.id == "herb_hut" and is_on(b) and not book.seated(b.uid).is_empty():
 			var level: int = clampi(int(b.get("level", 1)), 1, rules.checkup_slots.size())
-			n += rules.checkup_slots[level - 1]
+			n += rules.checkup_slots[level - 1] + research.effect("clinic_checkup_plus")  # 연구 「검진 요령」 +1 (C-154)
 	return n
 
 
@@ -2446,6 +2452,7 @@ func start_day() -> Array[String]:
 	_got.clear()
 	kitchen.start_day()
 	logistics.start_day()  # 오늘 들어온 · 나간 양 0으로 (C-079)
+	research.sync(self)  # 지난밤 (사냥 · 잠) 동안의 연구를 한꺼번에 (C-154)
 	if lord_hunger_days >= 2:  # 목마른 영주 (C-032)
 		lines.append("세바스: 아가씨, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
 	life.start_day()
@@ -2539,7 +2546,7 @@ func to_dict() -> Dictionary:
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
-		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(),
+		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "clear_jobs": clear_jobs.map(func(j: Dictionary) -> Dictionary:
 			return {"key": j.key, "cell": [j.cell.x, j.cell.y], "ruin": j.ruin, "kind": j.kind, "order": j.order, "min": j.min, "work_min": j.work_min}),
@@ -2765,6 +2772,10 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	else:  # 옛 저장: 그때 지을 수 있던 건물 · 지금 있는 건물은 다 열린 채로
 		t.unlocks.from_old_save(t)
 	t.unlocks.baseline(t)
+	if d.has("research"):  # 지하 연구실 (C-154)
+		t.research.load_dict(d.research)
+	else:  # 옛 저장: 지금 열린 건물을 여는 연구는 끝난 것으로 (지하실은 런이 서장을 보고 엶)
+		t.research.from_old_save(t, false)
 	t._settling = false
 	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
 	return t

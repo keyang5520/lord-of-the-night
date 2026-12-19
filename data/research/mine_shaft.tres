@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_psurl"]
+
+[resource]
+script = ExtResource("1_psurl")
+id = "mine_shaft"
+display_name = "갱도"
+glyph = "광"
+row = 3
+col = 0.08
+parents = PackedStringArray("kiln")
+opens_building = PackedStringArray("mine")
+cost = {
+"ore_husk": 4
+}
+hours = 8

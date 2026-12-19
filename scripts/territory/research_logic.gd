@@ -1,0 +1,266 @@
+class_name ResearchLogic
+extends RefCounted
+## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
+## 연구를 끝내야 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
+## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
+
+## 하루 = 1440분 (영지 시계 06:00 → 다음 날 06:00)
+const DAY_MINUTES: int = 1440
+
+## 지하실이 열렸나 (서장 끝: 감옥 · 연구대 + 세바스)
+var open: bool = false
+## 지하 연구실 레벨 (2 = 무너진 벽을 치움: 서가 · 두 번째 작업대, 5 ~ 7줄)
+var level: int = 1
+## 끝난 연구: id → true
+var done: Dictionary = {}
+## 지금 연구 (없으면 "") · 남은 분
+var current: String = ""
+var left_min: float = 0.0
+## 마지막으로 시간을 센 영지 시계 (날 × 1440 + 분). -1 = 아직 안 셈
+var clock: int = -1
+## 화면이 꺼내 갈 끝난 연구 id (알림 한 줄 · 사건 기록)
+var announce: Array[String] = []
+## 지하실에 처음 들어감 (세바스 말풍선 한 번)
+var visited: bool = false
+
+static var _all: Dictionary = {}
+static var _order: Array[String] = []
+
+
+## 연구 나무 전부 (id → ResearchData). 처음 쓸 때 data/research/에서 읽음
+static func all() -> Dictionary:
+	if _all.is_empty():
+		for file_name in DirAccess.get_files_at("res://data/research/"):
+			var name: String = file_name.trim_suffix(".remap")
+			if not name.ends_with(".tres"):
+				continue
+			var r: ResearchData = load("res://data/research/" + name)
+			if r != null:
+				_all[r.id] = r
+		_order.assign(_all.keys())
+		_order.sort_custom(func(a: String, b: String) -> bool:
+			var ra: ResearchData = _all[a]
+			var rb: ResearchData = _all[b]
+			return ra.row < rb.row or (ra.row == rb.row and ra.col < rb.col))
+	return _all
+
+
+## 나무 순서 (줄 → 가로 자리)
+static func order() -> Array[String]:
+	all()
+	return _order
+
+
+static func data(id: String) -> ResearchData:
+	return all().get(id, null)
+
+
+## 앞 칸 중 하나라도 끝났나 (앞 칸이 없으면 true)
+func parents_done(id: String) -> bool:
+	var r: ResearchData = data(id)
+	if r == null:
+		return false
+	if r.parents.is_empty():
+		return true
+	for p in r.parents:
+		if done.has(p):
+			return true
+	return false
+
+
+## 「연구 가능」 딱지: 지하실이 열렸고 · 안 끝났고 · 앞 칸 ✓ · 연구실 레벨 ✓ (재료 · 지금 연구는 안 봄)
+func available(id: String) -> bool:
+	var r: ResearchData = data(id)
+	return r != null and open and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level
+
+
+## 「연구하기」가 초록인가: 연구 가능 + 재료 다 있음 + 지금 다른 연구 없음
+func can_start(t: TerritoryLogic, id: String) -> bool:
+	return available(id) and current == "" and t.can_pay(data(id).cost)
+
+
+## 시작: 재료를 한꺼번에 냄 (취소 없음). 됐으면 true
+func start(t: TerritoryLogic, id: String) -> bool:
+	if not can_start(t, id):
+		return false
+	_sync(t)
+	t.pay(data(id).cost)
+	current = id
+	left_min = float(data(id).hours * 60)
+	return true
+
+
+## 지금 연구의 진행 (0 ~ 1)
+func progress() -> float:
+	if current == "":
+		return 0.0
+	var total: float = float(data(current).hours * 60)
+	return clampf(1.0 - left_min / total, 0.0, 1.0)
+
+
+## 영지 시계가 갔음 (work_until · 저녁 1분마다 · night_work 때): 지난번 뒤로 흐른 분만큼 진행
+func sync(t: TerritoryLogic, minute_of_day: int = -1) -> void:
+	var now: int = t.day * DAY_MINUTES + (t.minute if minute_of_day < 0 else minute_of_day)
+	if clock < 0 or now < clock:
+		clock = now
+		return
+	var passed: int = now - clock
+	clock = now
+	if passed > 0:
+		advance(t, float(passed))
+
+
+func _sync(t: TerritoryLogic) -> void:
+	sync(t)
+
+
+## 분만큼 진행. 끝나면 열림 (BuildUnlocks가 다음 검사 때 건물을 엶) + 알림
+func advance(t: TerritoryLogic, minutes: float) -> void:
+	if current == "" or minutes <= 0.0:
+		return
+	left_min -= minutes
+	if left_min > 0.0:
+		return
+	var id: String = current
+	done[id] = true
+	current = ""
+	left_min = 0.0
+	announce.append(id)
+	t.events.append(finish_line(id))
+
+
+## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 검진 요령」만)
+static func finish_line(id: String) -> String:
+	var r: ResearchData = data(id)
+	var names: Array[String] = []
+	for b in r.opens_building:
+		names.append(TerritoryLogic.building_data(b).display_name)
+	return "연구 끝: %s%s" % [r.display_name, " — 새 건물: " + " · ".join(names) if not names.is_empty() else ""]
+
+
+## 효과 값 (끝난 연구의 effect 키 합): clinic_checkup_plus · night_party_max_hp_pct
+func effect(key: String) -> int:
+	var n: int = 0
+	for id: String in done:
+		var r: ResearchData = data(id)
+		if r != null:
+			n += int(r.effect.get(key, 0))
+	return n
+
+
+## 업그레이드 열림 (steel_upgrades · clinic_lv2): 그 연구가 끝났나
+func upgrade_open(key: String) -> bool:
+	for id: String in done:
+		var r: ResearchData = data(id)
+		if r != null and r.opens_upgrade == key:
+			return true
+	return false
+
+
+## 그 업그레이드를 여는 연구 이름 (툴팁)
+static func upgrade_research(key: String) -> String:
+	for id: String in order():
+		if data(id).opens_upgrade == key:
+			return data(id).display_name
+	return ""
+
+
+## 무너진 벽 치우기 (2레벨): 막힌 까닭 "" = 할 수 있음
+func expand_block(t: TerritoryLogic) -> String:
+	if not open:
+		return "아직 치울 까닭이 없습니다."
+	if level >= 2:
+		return "이미 치웠습니다"
+	if not t.can_pay(t.rules.cellar_wall_cost):
+		return "재료가 모자람"
+	return ""
+
+
+func expand(t: TerritoryLogic) -> bool:
+	if expand_block(t) != "":
+		return false
+	t.pay(t.rules.cellar_wall_cost)
+	level = 2
+	return true
+
+
+## 지하실을 엶 (서장 끝 · 혼자 하기는 첫 귀환 · 옛 저장)
+func open_cellar(t: TerritoryLogic) -> void:
+	if open:
+		return
+	open = true
+	clock = t.day * DAY_MINUTES + t.minute
+
+
+## 연구 칸이 여는 건물 · 업그레이드 · 효과 한 줄 (연구 창 「연다」 줄)
+static func opens_text(id: String) -> String:
+	var r: ResearchData = data(id)
+	var parts: Array[String] = []
+	for b in r.opens_building:
+		parts.append(TerritoryLogic.building_data(b).display_name)
+	match r.opens_upgrade:
+		"steel_upgrades":
+			parts.append("강철 업그레이드")
+		"clinic_lv2":
+			parts.append("치료소 2레벨 → 병원 · 목욕탕")
+	if r.note != "" and r.opens_building.is_empty() and r.opens_upgrade == "":
+		parts.append(r.note)
+	return " · ".join(parts)
+
+
+## 옛 저장 (C-154 전, 연구 기록 없음): 지금 열려 있는 건물을 여는 연구는 끝난 것으로 (+ 그 앞 칸). 서장이 끝났으면 지하실 열림
+func from_old_save(t: TerritoryLogic, prologue_done: bool) -> void:
+	for id: String in order():
+		var r: ResearchData = data(id)
+		if r.opens_building.is_empty():
+			continue
+		var all_open: bool = true
+		for b in r.opens_building:
+			if not t.unlocks.opened.has(String(b)):
+				all_open = false
+		if all_open:
+			_mark_with_parents(id)
+	if t.unlocks.got.has("steel"):
+		_mark_with_parents("smelting")
+	if prologue_done:
+		open_cellar(t)
+
+
+func _mark_with_parents(id: String) -> void:
+	if done.has(id):
+		return
+	done[id] = true
+	if not parents_done(id):
+		_mark_with_parents(String(data(id).parents[0]))
+
+
+func to_dict() -> Dictionary:
+	return {"open": open, "level": level, "done": done.keys(), "current": current, "left_min": left_min, "clock": clock, "visited": visited}
+
+
+func load_dict(d: Dictionary) -> void:
+	open = bool(d.get("open", false))
+	level = int(d.get("level", 1))
+	done.clear()
+	for k in d.get("done", []):
+		done[String(k)] = true
+	current = String(d.get("current", ""))
+	left_min = float(d.get("left_min", 0.0))
+	clock = int(d.get("clock", -1))
+	visited = bool(d.get("visited", false))
+
+
+## 지금 「연구하기」가 초록인 칸이 하나라도 있나 (할 일 상자 「세바스가 지하에서 놀고 있어요」)
+func any_startable(t: TerritoryLogic) -> bool:
+	if not open or current != "":
+		return false
+	for id: String in order():
+		if can_start(t, id):
+			return true
+	return false
+
+
+## 남은 시간 (시간, 올림) — 배지 「연구 · 돌봄 5h」
+func hours_left() -> int:
+	return ceili(left_min / 60.0)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_s0rcw"]
+
+[resource]
+script = ExtResource("1_s0rcw")
+id = "tavern"
+display_name = "주막"
+glyph = "선"
+row = 3
+col = 0.64
+parents = PackedStringArray("ledger", "millstone")
+opens_building = PackedStringArray("tavern")
+cost = {
+"beast_sinew": 2,
+"ledger_scrap": 4
+}
+hours = 12

@@ -12,8 +12,8 @@ cost_magic = {
 "mana_ore": 1
 }
 build_seconds = 60
-unlock_by = "first_res"
-unlock_arg = "mana_ore"
+unlock_by = "research"
+unlock_arg = "mana_cut"
 effect_text = "꾸미기 (효과 없음 · C-109)"
 proto = true
 category = "decor"

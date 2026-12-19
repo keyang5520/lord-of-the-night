@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_x4k5q"]
+
+[resource]
+script = ExtResource("1_x4k5q")
+id = "woodwork"
+display_name = "목공"
+glyph = "제"
+parents = PackedStringArray()
+opens_building = PackedStringArray("sawmill")
+cost = {
+"wood": 10
+}
+hours = 6

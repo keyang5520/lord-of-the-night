@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_vbi26"]
+
+[resource]
+script = ExtResource("1_vbi26")
+id = "healing_prayer"
+display_name = "치유의 기도"
+glyph = "병"
+row = 5
+parents = PackedStringArray("checkup", "guestroom")
+opens_building = PackedStringArray()
+opens_upgrade = "clinic_lv2"
+cost = {
+"faded_scripture": 4,
+"soul_ash": 3
+}
+hours = 22
+lab_level = 2
+note = "치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림"

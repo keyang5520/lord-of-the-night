@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_ex5nd"]
+
+[resource]
+script = ExtResource("1_ex5nd")
+id = "guestroom"
+display_name = "객실"
+glyph = "동"
+row = 4
+col = 0.64
+parents = PackedStringArray("care", "tavern")
+opens_building = PackedStringArray("barracks_rest")
+cost = {
+"ledger_scrap": 5,
+"ore_husk": 2
+}
+hours = 14

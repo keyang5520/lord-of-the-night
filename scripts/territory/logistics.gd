@@ -16,7 +16,7 @@ extends RefCounted
 const CASTLE: int = 0
 ## 상한이 있는 자원 (나머지 재료 아이템은 상한 없이 items)
 const STORED: Array[String] = ["wood", "stone", "plank", "brick", "ore", "steel", "grain", "flour", "fish", "meat", "fruit", "smoked",
-	"moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 마법 재료 (C-112)
+	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
 ## 바로 들어오고 바로 빠지는 것 (상한 표 밖)
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 · 성벽 · 나무(F) · 돌(R) (C-059) + 보라 늪 (C-018). 건물 · 폐허는 따로
@@ -147,7 +147,7 @@ func set_total(res: String, value: int) -> void:
 
 ## 자원 바 묶음 칸 순서: 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량 · 마법 (C-112) (+ 묶음에 없는 재고가 있으면 「그 밖」)
 const BAR_GROUPS: Array[String] = ["blood", "gold", "wood", "stone", "metal", "food", "magic"]
-const GROUP_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "식량", "magic": "마법", "other": "그 밖"}
+const GROUP_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "식량", "magic": "재료", "other": "그 밖"}
 
 
 ## 이 자원의 묶음 칸 (피 · 금화는 자기 칸, 음식 · 빵은 식량, 묶음에 없으면 "other")

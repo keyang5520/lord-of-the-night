@@ -31,12 +31,12 @@ extends Resource
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
 	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30,
-	"moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10}  # 마법 재료 10 (C-112, 임시)
+	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10}  # 마법 재료 10 (C-112, 임시)
 ## 자원 바 묶음 칸 (C-079): 묶음 id → 그 안의 재고 자원 (펼침 목록 줄 순서). 피 · 금화는 칸 하나씩 (펼치지 않음).
 ## 식량 칸 숫자는 음식 인분 + 과일 (C-067), 목록은 먹을 것 (요리 · 빵 · 과일) + 재료. 새 자원은 여기 한 곳에 넣음 (없으면 「그 밖」)
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
 	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"],
-	"magic": ["moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
+	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
 ## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 왼쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
 @export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": -2, "y": 1}]
 ## 걷기 1칸 = 1분
@@ -233,6 +233,11 @@ extends Resource
 @export var ghoul_loyalty: int = 60
 @export var ghoul_fear: int = 70
 
+@export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
+## 무너진 벽을 치우는 값 (2레벨: 서가 · 두 번째 작업대, 5 ~ 7줄 연구, 임시)
+@export var cellar_wall_cost: Dictionary = {"gold": 30, "plank": 10, "brick": 10}
+## 연구 재료 (흔한 재료 4): 밤 전투 · 채집 값은 field_rules.gd
+
 @export_group("지하 감옥 (dungeon.md)")
 ## 칸 3 (승급마다 +2), 탈옥 5% (군사시설·가렛 1%)
 @export var prison_cells: int = 3
@@ -282,7 +287,7 @@ extends Resource
 ## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)
 @export var shop_sell_bundle: int = 10
 @export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 12, "brick": 12, "ore": 10, "steel": 25, "grain": 4, "fish": 4, "fruit": 4,
-	"moon_herb": 50, "shadow_silk": 60, "moon_fang": 60, "soul_ash": 60, "votive_wax": 60, "mana_ore": 60, "rune_stone": 60, "alch_oil": 50, "mana_stone": 120, "arcane_ink": 120}  # 마법 재료 10개 = 정가 50% (C-112, 임시)
+	"beast_sinew": 20, "ledger_scrap": 20, "faded_scripture": 20, "ore_husk": 20, "moon_herb": 50, "shadow_silk": 60, "moon_fang": 60, "soul_ash": 60, "votive_wax": 60, "mana_ore": 60, "rune_stone": 60, "alch_oil": 50, "mana_stone": 120, "arcane_ink": 120}  # 마법 재료 10개 = 정가 50% (C-112, 임시)
 @export var market_days: PackedInt32Array = [4, 11, 18, 25]  # C-058
 ## 밤 재료 1종 2개 (40~60)
 @export var market_night_items: PackedStringArray = ["silver_shard", "powder"]

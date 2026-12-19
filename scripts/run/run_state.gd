@@ -790,6 +790,9 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.defense += 1
 	if list.has("max_hp_10"):
 		data.max_hp = roundi(data.max_hp * 1.1)
+	var moon: int = territory.research.effect("night_party_max_hp_pct") if territory != null else 0
+	if moon > 0:  # 연구 「달밤 사냥」 (C-154): 밤 파티 최대 HP +10%
+		data.max_hp = roundi(data.max_hp * (1.0 + moon / 100.0))
 	if data.is_lord and awakening >= 1:  # 영주 각성 ① (C-050)
 		data.max_hp = roundi(data.max_hp * (1.0 + _territory_rules().awaken_hp_pct / 100.0))
 	_apply_edict_stats(data)
@@ -1517,6 +1520,20 @@ func _dinner() -> void:
 ## 오늘 해 질 녘에 먹을 피 (화면용)
 func meal_cost() -> int:
 	return territory.castle.meal_cost(kin.size()) if territory != null else 0
+
+
+## 지하실이 열릴 때인가 (C-154): 서장이 끝나는 순간, 서장을 건너뛰었으면 (혼자 하기) 첫 밤 귀환 뒤
+func cellar_due() -> bool:
+	if territory == null or territory.research.open:
+		return false
+	if opening != null and not opening.skipped:
+		return not opening.active()
+	return territory.unlocks.events.has("night_return")
+
+
+## 지하실 「관과 책상」 연출을 보일 때인가: 서장을 따라 끝냈을 때만 (혼자 하기 · 옛 저장은 연출 없이)
+func cellar_scene_due() -> bool:
+	return cellar_due() and opening != null and not opening.skipped
 
 
 ## 열림 사슬 (C-148): 런만 아는 것 (동료 수 · 송곳니 · 서장 단계)을 영지에 넘기고 조건을 다시 봄. 새로 열린 건물 id
@@ -4153,6 +4170,9 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.injured.append(String(id))
 	if run.drop_old_map_flags() and run.last_night.has("notes"):
 		(run.last_night.notes as Array).append("세바스: 황혼 변경 지도가 다시 그려졌습니다. 가 본 길의 기록이 지워졌으니, 1막을 새로 시작하시길 권합니다.")
+	if run.territory != null and not d.get("territory", {}).has("research") and run.cellar_due():  # 옛 저장 (C-154 전): 서장이 끝났으면 지하실 열린 채 (연출 없음)
+		run.territory.research.open_cellar(run.territory)
+		run.territory.research.visited = true
 	return run
 
 

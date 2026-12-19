@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_wnxwh"]
+
+[resource]
+script = ExtResource("1_wnxwh")
+id = "sparring"
+display_name = "대련"
+glyph = "련"
+row = 4
+col = 0.92
+parents = PackedStringArray("tavern", "oven")
+opens_building = PackedStringArray("training_yard")
+cost = {
+"beast_sinew": 6,
+"ledger_scrap": 2
+}
+hours = 16

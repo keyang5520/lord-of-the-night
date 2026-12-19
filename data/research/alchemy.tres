@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_e7snk"]
+
+[resource]
+script = ExtResource("1_e7snk")
+id = "alchemy"
+display_name = "연금술"
+glyph = "연"
+row = 6
+parents = PackedStringArray("smelting", "healing_prayer")
+opens_building = PackedStringArray("alchemy_lab")
+cost = {
+"alch_oil": 4,
+"soul_ash": 1
+}
+hours = 22
+lab_level = 2

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_e0xj1"]
+
+[resource]
+script = ExtResource("1_e0xj1")
+id = "checkup"
+display_name = "검진 요령"
+glyph = "검"
+row = 4
+col = 0.36
+parents = PackedStringArray("care")
+opens_building = PackedStringArray()
+effect = {
+"clinic_checkup_plus": 1
+}
+cost = {
+"faded_scripture": 5
+}
+hours = 12
+note = "건강검진 하루 +1명"

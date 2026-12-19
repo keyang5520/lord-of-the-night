@@ -40,6 +40,7 @@ func _init() -> void:
 	_run("C-117 포탈 거점: 마을 일 → 열림 → 출전 · 쉬기 · 밤 끝", _test_bases)
 	_run("C-110 빈 칸 작은 일 · [지나간다]", _test_small_events)
 	_run("C-112 ②: 마법 재료를 밤에 얻는 곳", _test_magic_loot)
+	_run("C-154: 연구 재료 (영지마다 하나 · 잔가지 · 강한 몹 · 갱도 · 교차 마을 없음)", _test_research_loot)
 	_run("C-112 ③: 마구간 → 마차 두 칸", _test_wagon)
 	_run("C-112 ⑤: 종족 마을 (적대 · 점령 · 공물)", _test_village)
 	_run("C-112 ⑥: 마을 3곳 (늑대인간 · 고블린 · 망령)", _test_villages_more)
@@ -683,6 +684,45 @@ func _test_small_events() -> void:
 	ev.pins = {"w_t1": _pin("event", "w_t1", [], 1, "church_patrol")}
 	ev.move_to("w_t1")
 	_check(ev.pin_options().back().id == "pass", "글 이벤트 창에 [지나간다] (선택지에 없을 때)")
+
+
+## C-154: 연구 재료 — 그 영지 자리에서 이긴 전투마다 그 영지 재료 (서 힘줄 · 동 쪽지 · 남 경전 · 북 껍질)
+func _test_research_loot() -> void:
+	var night: NightMapLogic = _night(6)
+	night.site = "w_t2"
+	night.pins = {}
+	night.add_magic_loot(["wolf"])
+	_check(int(night.loot.get("beast_sinew", 0)) == 1, "서 줄기 칸 전투 → 짐승 힘줄 1")
+	night.site = "w_tw8_1"
+	night.add_magic_loot(["wolf"])
+	_check(int(night.loot.get("beast_sinew", 0)) == 3, "서 잔가지 칸 → +2 (기본 1 + 잔가지 1)")
+	night.site = "w_t5"
+	night.pins = {"w_t5": _pin("boss", "w_t5")}
+	night.add_magic_loot(["ash_fang"])
+	_check(int(night.loot.get("beast_sinew", 0)) == 6, "강한 몹 → 3")
+	night.pins = {}
+	night.site = "n_tw8_1"
+	night.add_magic_loot(["ore_beast"])
+	_check(int(night.loot.get("ore_husk", 0)) >= 2, "북 갱도 칸 → 광물 껍질 +1 (%d)" % int(night.loot.get("ore_husk", 0)))
+	night.site = "s_tw8_3"
+	night.add_magic_loot(["ghoul"])
+	_check(int(night.loot.get("faded_scripture", 0)) >= 2, "남 지하 묘소 층 → 빛바랜 경전 +1")
+	night.site = "e_t2"
+	night.add_magic_loot(["bandit"])
+	_check(int(night.loot.get("ledger_scrap", 0)) == 1, "동 → 장부 쪽지")
+	var crosses: Array = night.map.sites.filter(func(s: Dictionary) -> bool: return String(s.get("kind", "")) == "cross")
+	var before: int = night.loot.size()
+	if not crosses.is_empty():
+		night.site = String(crosses[0].id)
+		var total: int = 0
+		for k in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
+			total += int(night.loot.get(k, 0))
+		night.add_magic_loot(["wolf"])
+		var after: int = 0
+		for k in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
+			after += int(night.loot.get(k, 0))
+		_check(after == total, "교차 마을 · 영지 사이 길은 연구 재료 없음")
+	_check(before > 0 and TerritoryLogic.resource_name("beast_sinew") == "짐승 힘줄" and Logistics.STORED.has("ore_husk"), "이름 · 상한 있는 재고 자원")
 
 
 ## C-112 ②: 마법 재료를 밤에 얻는 곳

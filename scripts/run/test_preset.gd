@@ -62,6 +62,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_edicts(run, p.get("edicts", {}), warn)
 	_night(run, p.get("night", {}), warn)
 	_audit(t, p.get("audit", {}))
+	_research(t, p.get("research", {}), warn)
 	t.suspicion = int(p.get("suspicion", 0))
 	_set_day(run, t, int(p.get("day", 1)), int(p.get("nights_done", 0)))
 	_resources(t, p.get("resources", {}), warn)
@@ -79,6 +80,20 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 
 
 # ── 단계 ──────────────────────────────────────────────
+
+## 지하 연구실 (C-154): {open, level, done: [연구 id]}. 열려 있으면 연출 · 첫 말풍선은 본 것으로
+static func _research(t: TerritoryLogic, r: Dictionary, warn: Array[String]) -> void:
+	if r.is_empty():
+		return
+	if bool(r.get("open", false)):
+		t.research.open_cellar(t)
+		t.research.visited = true
+	t.research.level = int(r.get("level", 1))
+	for id in r.get("done", []):
+		if ResearchLogic.data(String(id)) == null:
+			warn.append("없는 연구 %s" % id)
+			continue
+		t.research.done[String(id)] = true
 
 ## 서장 끝 (24/24, 보상은 받은 것으로) · 안내 끔 · 처음 3일 잠금 · 1일 첫 장면 표시 끔
 static func _skip_opening(run: RunState, t: TerritoryLogic) -> void:

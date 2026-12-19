@@ -21,6 +21,7 @@ func _init() -> void:
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
 	_run("C-148: 재료를 따라 건물이 열림 (열림 사슬 · 옛 저장 · 서장 안전장치)", _test_unlock_chain)
+	_run("C-154: 지하 연구실 (시작 조건 · 재료 · 시간 · 밤 한꺼번에 · 열림 · 모이는 칸 · 벽 · 효과 · 저장 · 옛 저장)", _test_research)
 	_run("C-148: 집 2레벨 (벽돌 오두막 · 벽돌 숙소, 승급 뒤)", _test_home_level2)
 	_run("1일: 움막 완공 → 떠돌이 받기 = 빈 침대에 바로 (「집 없이」만 노숙)", _test_wanderers_home)
 	_run("개간", _test_clear)
@@ -4811,7 +4812,7 @@ func _test_quest_board() -> void:
 	var qb: QuestBoard = t.quest_board
 	t.day = 3
 	t.unlocks.opened.erase("quest_board")
-	_check(t.build_lock("quest_board") == "판자를 처음 만들면 열립니다", "게시판은 첫 판자에 열림 (C-148, %s)" % t.build_lock("quest_board"))
+	_check(t.build_lock("quest_board") == "지하 연구실: 「셈」 연구 뒤에 열립니다", "게시판은 연구 「셈」 뒤에 열림 (C-154, %s)" % t.build_lock("quest_board"))
 	t.unlocks.open_all()
 	t.day = 4
 	_check(qb.level() == 0 and qb.offer_slots() == 0, "게시판이 없으면 쪽지 없음")
@@ -5189,39 +5190,36 @@ func _test_unlock_chain() -> void:
 	u.note("night_return")
 	_check(run.sync_unlocks().size() == 2, "첫 밤 귀환 → 사냥꾼 숙소 · 사냥 길드")
 	t.buildings.append({"uid": 9001, "id": "storehouse", "pos": Vector2i(-50, -50), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
-	_check(run.sync_unlocks() == (["sawmill"] as Array[String]), "창고 완공 → 제재소")
+	# ② · ③ 재료 고리는 없어짐 (C-154): 창고 완공 · 첫 판자 · 마석 원석 · 철광석 10 · 강철 · 동료 2 · 송곳니로는 안 열림 → 지하 연구
 	t.logistics.produce("plank", 1)
-	_check(run.sync_unlocks().size() == 4 and u.is_open("quest_board"), "첫 판자 → 벽돌 가마 · 징세소 · 동료 숙소 · 게시판")
-	t.items["mana_ore"] = 1  # 밤 전리품이 items에 바로 넣는 길도 잡힘
-	_check(run.sync_unlocks() == (["streetlamp"] as Array[String]), "마석 원석 → 가로등")
-	t.logistics.produce("ore", 9)
-	run.sync_unlocks()
-	_check(u.is_open("smithy") and not u.is_open("smelter") and t.build_lock("smelter").contains("(지금까지 9)"), "철광석 9: 대장간만, 제련소는 조건에 지금 값 (%s)" % t.build_lock("smelter"))
-	t.logistics.produce("ore", 1)
-	t.logistics.remove("ore", 10)
-	run.sync_unlocks()
-	_check(u.is_open("smelter"), "철광석이 한 번이라도 10개 → 제련소 (써 버려도)")
-	# 강철 업그레이드
-	var store: Dictionary = t.buildings[-1]
-	store.level = 2
-	_check(t.upgrade_cost(store).get("steel", 0) == 2, "창고 3레벨 강철 2")
-	_rich(t)
-	u.got.erase("steel")  # _rich가 넣은 강철은 빼고 (「처음 만든 강철」 전 상태)
-	t.stage = 2
-	_check(t.upgrade_block_reason(int(store.uid)) == "강철을 처음 만들면 열립니다", "강철 전엔 강철 업그레이드를 못 함 (%s)" % t.upgrade_block_reason(int(store.uid)))
-	t.stage = 1
+	t.items["mana_ore"] = 1
+	t.logistics.produce("ore", 10)
 	t.logistics.produce("steel", 1)
-	_check(run.sync_unlocks().has("mana_grinder"), "첫 강철 → 마석 연마소")
-	t.stage = 2
-	_check(t.upgrade_block_reason(int(store.uid)) != "강철을 처음 만들면 열립니다", "첫 강철 뒤엔 강철 업그레이드가 열림")
-	var lifted: Array[String] = run.sync_unlocks()
-	_check(lifted.has("big_house") and lifted.has("plaza") and lifted.has("lord_statue"), "승급 (2단계) → 큰 집 · 광장 · 영주의 동상")
-	t.stage = 1
 	run.hunter_list.append({"id": "x1"})
 	run.hunter_list.append({"id": "x2"})
-	_check(run.sync_unlocks().has("training_yard"), "동료 2명 → 대련장")
 	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
-	_check(run.sync_unlocks() == (["stable"] as Array[String]), "송곳니 처치 → 마구간")
+	run.sync_unlocks()
+	var lab_ids: Array[String] = ["sawmill", "brick_kiln", "tax_office", "quest_board", "streetlamp", "smithy", "smelter", "mana_grinder", "training_yard", "stable"]
+	_check(not lab_ids.any(func(id: String) -> bool: return u.is_open(id)), "재료 · 사건으로는 ② · ③ 건물이 안 열림 (연구로, C-154)")
+	_check(t.build_lock("sawmill") == "지하 연구실: 「목공」 연구 뒤에 열립니다", "잠긴 까닭 = 그 연구 (%s)" % t.build_lock("sawmill"))
+	_check(not u.is_next(TerritoryLogic.building_data("sawmill"), t), "지하실이 열리기 전엔 회색 칸도 안 보임")
+	t.research.open_cellar(t)
+	_check(u.is_next(TerritoryLogic.building_data("sawmill"), t) and not u.is_next(TerritoryLogic.building_data("brick_kiln"), t), "지하실이 열리면 「연구 가능」 칸의 건물만 회색으로 (제재소 ○ · 벽돌 가마 ✗)")
+	t.research.done["woodwork"] = true
+	_check(run.sync_unlocks() == (["sawmill"] as Array[String]), "연구 「목공」 끝 → 제재소")
+	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "research:woodwork"), "알림은 연구 키로 (화면은 「연구 끝」 줄이 대신)")
+	# 강철 업그레이드 (C-154: 연구 「제련」 뒤)
+	t.buildings.append({"uid": 9005, "id": "storehouse", "pos": Vector2i(-50, -50), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
+	var store: Dictionary = t.buildings[-1]
+	_check(t.upgrade_cost(store).get("steel", 0) == 2, "창고 3레벨 강철 2")
+	_rich(t)
+	t.stage = 2
+	_check(t.upgrade_block_reason(int(store.uid)) == "지하 연구실: 「제련」 연구 뒤에 열립니다", "제련 전엔 강철 업그레이드를 못 함 (%s)" % t.upgrade_block_reason(int(store.uid)))
+	t.research.done["smelting"] = true
+	_check(t.upgrade_block_reason(int(store.uid)) == "", "제련 뒤엔 강철 업그레이드가 열림 (%s)" % t.upgrade_block_reason(int(store.uid)))
+	var lifted: Array[String] = run.sync_unlocks()
+	_check(lifted.has("smelter") and lifted.has("big_house") and lifted.has("plaza") and lifted.has("lord_statue"), "제련 → 제련소 · 승급 (2단계) → 큰 집 · 광장 · 영주의 동상 (%s)" % [lifted])
+	t.stage = 1
 	t.buildings.append({"uid": 9002, "id": "herb_hut", "pos": Vector2i(-60, -60), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
 	_check(run.sync_unlocks().has("hospital"), "치료소 2레벨 → 병원 · 목욕탕")
 	_check(not u.stage_line, "승급 진행 줄은 대장간 전엔 없음")
@@ -5244,6 +5242,76 @@ func _test_unlock_chain() -> void:
 	var early := TerritoryLogic.from_dict(t.map, t.rules, d)
 	_check(early.build_lock("farm") == "" and early.build_lock("flowerbed") == "" and early.build_lock("herb_hut") == "" , "옛 저장 2일: 감찰 전 건물 · 화단 열림 · 지금 있는 건물 (치료소)도 열림")
 	_check(BuildUnlocks.josa("돌", "을", "를") == "돌을" and BuildUnlocks.josa("나무", "을", "를") == "나무를", "조사: 돌을 · 나무를")
+
+
+## C-154 지하 연구실 (territory.md 지하실 지도 · research.csv): 세바스 혼자 · 한 번에 하나 · 앞 칸 하나 · 재료는 시작 때 · 영지 시계 그대로
+func _test_research() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.opening.skip()
+	var t: TerritoryLogic = run.territory
+	var r: ResearchLogic = t.research
+	_check(ResearchLogic.all().size() == 19 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.order()[-1] == "mana", "연구 나무 19칸 · 목공에서 마력까지")
+	_check(not r.open and not r.available("woodwork") and r.expand_block(t) == "아직 치울 까닭이 없습니다.", "지하실이 열리기 전엔 연구 없음 · 벽도 안 치움")
+	r.open_cellar(t)
+	_check(r.available("woodwork") and not r.available("kiln"), "처음 칸만 「연구 가능」")
+	t.wood = 0
+	t.logistics.remove("wood", t.logistics.stock("wood"))
+	_check(not r.can_start(t, "woodwork") and not r.start(t, "woodwork"), "재료 (나무 10)가 모자라면 회색 · 안 눌림")
+	t.gain("wood", 15)
+	_check(r.can_start(t, "woodwork") and r.start(t, "woodwork") and t.amount_of("wood") == 5 and r.current == "woodwork", "「연구하기」 → 재료를 한꺼번에 냄 (나무 15 → 5)")
+	r.done["kiln"] = false
+	r.done.erase("kiln")
+	_check(not r.can_start(t, "woodwork"), "한 번에 하나 (지금 연구 중)")
+	var m0: int = t.minute
+	t.work_until(m0 + 359)
+	_check(r.current == "woodwork" and r.progress() > 0.99, "6시간에서 1분 모자라면 아직 (%.3f)" % r.progress())
+	t.take_events()
+	t.work_until(m0 + 360)
+	_check(r.done.has("woodwork") and r.current == "" and t.take_events().has("연구 끝: 목공 — 새 건물: 제재소"), "6시간 → 연구 끝 · 사건 기록 「연구 끝: 목공 — 새 건물: 제재소」")
+	_check(t.unlocks.check(t).has("sawmill") and r.announce == (["woodwork"] as Array[String]), "다음 검사 때 제재소가 열림 · 화면 알림 하나")
+	_check(r.available("kiln") and r.available("ledger") and r.available("millstone") and not r.available("care"), "목공 끝 → 가마 · 셈 · 맷돌 「연구 가능」 (돌봄은 아직)")
+	r.done["kiln"] = true
+	_check(r.available("care") and not r.available("tavern"), "모이는 칸: 앞 칸 하나만 끝나도 (가마 ✓ → 돌봄 ○ · 주막은 셈 · 맷돌 중 하나가 있어야)")
+	r.done["mine_shaft"] = true
+	r.done["bellows"] = true
+	_check(not r.available("smelting") and ResearchLogic.data("smelting").lab_level == 2, "5줄 (제련)은 무너진 벽을 치워야")
+	_rich(t)
+	var gold0: int = t.gold
+	_check(r.expand_block(t) == "" and r.expand(t) and r.level == 2 and t.gold == gold0 - 30 and r.available("smelting"), "벽 치우기 (금화 30 · 판자 10 · 벽돌 10) → 2레벨 · 제련 「연구 가능」")
+	_check(r.expand_block(t) == "이미 치웠습니다", "벽은 한 번")
+	# 밤 (사냥 · 잠) 동안은 영지 시계대로 한꺼번에 · 두 번 세지 않음
+	t.items["beast_sinew"] = 0
+	t.gain("beast_sinew", 3)
+	t.work_until(1100)
+	_check(r.start(t, "millstone"), "저녁에 「맷돌」 (8시간) 시작")
+	t.advance_day()
+	t.start_day()
+	_check(r.current == "millstone" and absf(r.left_min - (480.0 - (1440 - 1100))) < 0.5, "밤새 06:00까지 340분만 (남은 %.0f분)" % r.left_min)
+	t.night_work()
+	t.start_day()
+	_check(absf(r.left_min - 140.0) < 0.5, "night_work · start_day를 또 불러도 두 번 안 셈")
+	# 효과
+	var clinic: Dictionary = {"uid": 9301, "id": "herb_hut", "pos": Vector2i(-80, -80), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	t.buildings.append(clinic)
+	var slots0: int = t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus")
+	r.done["checkup"] = true
+	_check(r.effect("clinic_checkup_plus") == 1 and t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus") == slots0 + 1, "검진 요령 → 치료소 검진 정원 +1")
+	_check(t.upgrade_block_reason(9301) == "지하 연구실: 「치유의 기도」 연구 뒤에 열립니다", "치료소 2레벨은 「치유의 기도」 뒤 (%s)" % t.upgrade_block_reason(9301))
+	r.done["moon_hunt"] = true
+	_check(r.effect("night_party_max_hp_pct") == 10, "달밤 사냥 → 밤 파티 최대 HP +10%")
+	# 저장
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.research.open and copy.research.level == 2 and copy.research.done.has("woodwork") and copy.research.current == "millstone" and absf(copy.research.left_min - r.left_min) < 0.01, "저장: 열림 · 레벨 · 끝난 칸 · 지금 연구 · 남은 분")
+	# 옛 저장 (C-154 전): 열려 있는 건물을 여는 연구는 끝난 것으로 (+ 앞 칸)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	d.erase("research")
+	d.unlocks.opened = ["hovel", "canteen", "lumber_yard", "quarry", "sawmill", "brick_kiln", "smithy"]
+	d.unlocks.got = ["wood", "stone"]  # 강철을 만든 옛 저장이면 「제련」도 끝난 것으로 (강철 업그레이드가 열려 있었음)
+	var old := TerritoryLogic.from_dict(t.map, t.rules, d)
+	var got: Array = old.research.done.keys()
+	got.sort()
+	_check(got == ["bellows", "kiln", "mine_shaft", "woodwork"] and not old.research.open, "옛 저장: 제재소 · 벽돌 가마 · 대장간 → 목공 · 가마 · 갱도 · 풀무 끝 (지하실은 런이 엶, %s)" % [got])
 
 
 ## C-148 집 2레벨 (buildings.md 2-1장): 오두막 · 공동 숙소만, 승급 뒤 · 값이 바뀜 · 움막은 1레벨뿐
