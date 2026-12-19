@@ -31,6 +31,7 @@ func _init() -> void:
 	_run("털기 위험 (C-118): 레벨 누적 · 정예 · 보상 배율 · 지면 다 잃음", _test_loot_more)
 	_run("C-139 서장 2밤: 기습 · 잿빛 송곳니 (브람이 있어야)", _test_tutorial_night2)
 	_run("C-146 서장 옛 저장: 흔적 ①만 없음 → 서 2칸 우두머리 → 브람", _test_tutorial_old_save)
+	_run("C-147 자리 간격 0.014 · 길 안 엇갈림", _test_site_spacing)
 	_run("C-139 낙인 찍힌 말 (서장 뒤 동쪽 첫 방문)", _test_tutorial_night3)
 	_run("C-117 핀 놓기: 자리 종류마다 비율 · 줄 · 글 이벤트 한 번 · 나그네", _test_random_pins)
 	_run("자리마다 자주 나오는 종류", _test_favored)
@@ -318,6 +319,23 @@ func _test_tutorial_night2() -> void:
 	wild.flags["slain:w_t5"] = true
 	wild.place_pins()
 	_check(not wild.pins.values().any(func(p: Dictionary) -> bool: return String(p.kind) == "breath"), "송곳니를 잡은 뒤 (서쪽만 아님)엔 숨 고르기 자리 없음")
+
+
+## C-147: 어느 두 자리든 0.014 이상 · 길끼리 (영지 사이 길 빼고) 안 엇갈림. 검사기가 나쁜 지도를 잡는지도
+func _test_site_spacing() -> void:
+	var map: NightMapData = load(MAP)
+	var problems: Array[String] = map.layout_problems()
+	_check(problems.is_empty(), "밤 지도: 간격 · 엇갈림 문제 0개 %s" % [problems.slice(0, 5)])
+	var bad := NightMapData.new()
+	bad.sites = [{"id": "a", "pos": Vector2(0.1, 0.1)}, {"id": "b", "pos": Vector2(0.105, 0.1)}, {"id": "c", "pos": Vector2(0.3, 0.1)},
+		{"id": "d", "pos": Vector2(0.2, 0.0)}, {"id": "e", "pos": Vector2(0.2, 0.2)}]
+	bad.roads = [{"a": "a", "b": "c", "kind": "trunk"}, {"a": "d", "b": "e", "kind": "twig"}]
+	var found: Array[String] = bad.layout_problems()
+	_check(found.size() == 2 and found.any(func(l: String) -> bool: return l.contains("a · b")) and found.any(func(l: String) -> bool: return l.begins_with("엇갈린 길")), "검사기: 좁은 두 자리 · 엇갈린 길을 잡음 %s" % [found])
+	bad.roads[1].kind = "cross"
+	_check(bad.layout_problems().size() == 1, "영지 사이 길 (cross)의 엇갈림은 셈하지 않음")
+	var line: Array[String] = ["castle", "w_t1", "w_t2", "w_t3", "w_t4", "w_t5"]
+	_check(line.all(func(id: String) -> bool: return map.site(id).get("kind", "") in ["castle", "trunk"]), "서장 자리 (성 · 서 1~5칸)는 줄기라 안 움직임")
 
 
 ## C-146 옛 저장 (흔적 ② ③은 있고 ①만 없음, 우두머리를 잔가지 끝에서 지나친 저장): 서 2칸 줄기에 우두머리가 다시 · 서 3칸은 잠김 → 이기면 서장 10 · 11 · 12 한꺼번에 · 브람 합류

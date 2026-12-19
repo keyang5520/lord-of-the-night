@@ -216,6 +216,9 @@ func _init() -> void:
 			map.strong[site_id].tmult = st[4]
 	map.finale = FINALE.duplicate(true)
 	map.tutorial = TUTORIAL.duplicate(true)
+	for problem: String in map.layout_problems():  # C-147: 자리 간격 0.014 · 길 엇갈림 (night_sites.csv 좌표를 고칠 것)
+		push_warning("night_sites.csv %s" % problem)
+		print("경고 %s" % problem)
 	var err: int = ResourceSaver.save(map, OUT)
 	print("frontier.tres: 자리 %d · 길 %d · 구역 %d (%s)" % [map.sites.size(), map.roads.size(), map.zones.size(), "ok" if err == OK else "오류 %d" % err])
 	quit(0 if err == OK else 1)

@@ -666,17 +666,28 @@ func _draw_map(c: Control) -> void:
 				c.draw_dashed_line(a, b, Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5), maxf(2.0 * thin, 1.0), 8.0 * thin + 2.0)
 		if _night.road_open(road) and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
 			c.draw_line(a, b, PICK_ROAD_COLOR, maxf(4.0 * thin, 2.0))
-	for s in _night.map.sites:
-		var id: String = String(s.id)
-		if _shown(id):
-			_draw_site(c, s, near)
-		elif _night.site_marked(id) and _night.prologue_site(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서 줄기 1~5칸만 (C-139 · C-146)
-			_draw_mark(c, s, 0.55)
+	for top: bool in [false, true]:  # 두 번에 나눠 그림 (C-147): 빈 자리 · 끝낸 핀 → 역할 아이콘 · 핀 있는 자리 · 갈 수 있는 이웃 · 지금 자리가 위에
+		for s in _night.map.sites:
+			var id: String = String(s.id)
+			if _draws_on_top(id, near) != top:
+				continue
+			if _shown(id):
+				_draw_site(c, s, near)
+			elif _night.site_marked(id) and _night.prologue_site(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서 줄기 1~5칸만 (C-139 · C-146)
+				_draw_mark(c, s, 0.55)
 	_draw_fog_walls(c)
 	_draw_footprints(c)
 	_draw_baron_flag(c)
 	_draw_lord(c)
 	_draw_hover_box(c)
+
+
+## 위에 그릴 자리 (C-147): 역할 아이콘 (거점 · 강한 몹 · 핵심부) · 아직 안 끝낸 핀 · 갈 수 있는 이웃 · 지금 자리
+func _draws_on_top(id: String, near: Array[String]) -> bool:
+	if id == _night.site or near.has(id) or _night.site_marked(id):
+		return true
+	var pin: Dictionary = _night.pins.get(id, {})
+	return not pin.is_empty() and not bool(pin.get("done", false))
 
 
 ## 금색으로 그릴 길 (자리 차례): 가는 중이면 그 길, 아니면 마우스를 댄 (없으면 살펴보는) 갈 수 있는 자리까지

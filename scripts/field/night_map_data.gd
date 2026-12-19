@@ -85,3 +85,34 @@ static func part_of(k: int) -> Array:
 		if k <= int(p[0]):
 			return [p[1], p[2]]
 	return [PARTS[-1][1], PARTS[-1][2]]
+
+
+## 자리 사이 최소 간격 (지도 기준 0~1, C-147): 가까이 · 둘레 보기에서 마커가 안 겹침
+const MIN_SITE_GAP: float = 0.014
+
+
+## 지도 모양 검사 (C-147): 간격이 MIN_SITE_GAP보다 좁은 두 자리 · 엇갈린 길 (영지 사이 길 cross 빼고). 문제마다 한 줄, 없으면 빈 목록
+func layout_problems() -> Array[String]:
+	var out: Array[String] = []
+	for i in sites.size():
+		var a: Vector2 = sites[i].get("pos", Vector2.ZERO)
+		for j in range(i + 1, sites.size()):
+			var d: float = a.distance_to(sites[j].get("pos", Vector2.ZERO))
+			if d < MIN_SITE_GAP - 0.00001:
+				out.append("간격 %.4f: %s · %s" % [d, sites[i].id, sites[j].id])
+	var pos: Dictionary = {}
+	for s in sites:
+		pos[s.id] = s.get("pos", Vector2.ZERO)
+	var list: Array[Dictionary] = []
+	for r in roads:
+		if String(r.get("kind", "")) != "cross" and pos.has(r.a) and pos.has(r.b):
+			list.append(r)
+	for i in list.size():
+		for j in range(i + 1, list.size()):
+			var p: Dictionary = list[i]
+			var q: Dictionary = list[j]
+			if p.a in [q.a, q.b] or p.b in [q.a, q.b]:
+				continue  # 한 자리를 나눠 쓰는 길은 엇갈림이 아님
+			if Geometry2D.segment_intersects_segment(pos[p.a], pos[p.b], pos[q.a], pos[q.b]) != null:
+				out.append("엇갈린 길: %s–%s × %s–%s" % [p.a, p.b, q.a, q.b])
+	return out
