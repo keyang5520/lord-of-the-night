@@ -111,6 +111,7 @@ func _run() -> void:
 	# 접힘 기억(user://territory_ui.cfg)이 지난 실행에 따라 다르지 않게: 할 일·기록 펼침
 	scene._set_pref("todo_open", true)
 	scene._set_pref("log_open", true)
+
 	scene._t.first_days = false  # 처음 3일 잠금(C-020)은 여기서 안 봄 — 성 메뉴 · 짓기 목록을 다 누름
 	scene._t.unlocks.open_all()  # 열림 사슬 (C-148)도 다 연 채로
 	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
@@ -513,7 +514,7 @@ func _run() -> void:
 	_check(scene._t.roads.is_empty(), "새 게임: 도로 0칸 (C-131: 시작 흙길 없음, 도로 없이도 지음)")
 	await _click(_cell(grid, Vector2(14.5, 7.5)))
 	var built: Dictionary = scene._t.buildings[-1]
-	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
+	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기") or scene._prompt.text.contains("지붕 하나")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 · 서장 「지붕 하나」 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
 	_check(not tabs.build_panel.visible, "놓은 뒤에도 카드 창은 접힌 채")
 	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	_check(not tabs.build_panel.visible, "오른쪽 클릭으로 그만 → 카드 창은 다시 안 열림")
@@ -2457,13 +2458,14 @@ func _test_storage(scene: Control) -> void:
 	_check(w.tab == "drop" and w.picked == "wood", "칸을 누르면 [버리기] 탭으로, 그 칸이 골라진 채")
 	(w.find_child("Drop10", true, false) as Button).pressed.emit()
 	await process_frame
+	var wood0: int = t.logistics.stock("wood")  # 앞 단계에서 흐른 시간만큼 나무가 다를 수 있음 → 누르기 직전 값과 비교
 	(w.find_child("DropButton", true, false) as Button).pressed.emit()
 	await process_frame
-	_check(ConfirmBox.is_open() and t.logistics.stock("wood") == 30, "[버리기] → 확인 창 (아직 안 줄어듦)")
+	_check(ConfirmBox.is_open() and wood0 >= 10 and t.logistics.stock("wood") == wood0, "[버리기] → 확인 창 (아직 안 줄어듦, 나무 %d)" % wood0)
 	if ConfirmBox.is_open():
 		ConfirmBox.current.close(true)
 	await process_frame
-	_check(t.logistics.stock("wood") == 20 and (w.find_child("StorageNote", true, false) as Label).text.contains("버렸습니다"), "[예] → 나무 10 줄어듦 + 안내 줄 (%d)" % t.logistics.stock("wood"))
+	_check(t.logistics.stock("wood") == wood0 - 10 and (w.find_child("StorageNote", true, false) as Label).text.contains("버렸습니다"), "[예] → 나무 10 줄어듦 + 안내 줄 (%d → %d)" % [wood0, t.logistics.stock("wood")])
 	w.drop("wood", 999)
 	_check(t.logistics.stock("wood") == 0, "전부보다 많이 버려도 0에서 멈춤")
 	await _key(KEY_ESCAPE)
