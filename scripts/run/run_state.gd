@@ -2943,7 +2943,7 @@ func make_night_map() -> NightMapLogic:
 	night.rage = realm_rage.duplicate()
 	night.rage_floor = rage_floor()  # C-135
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
-	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서쪽 줄기 · 가지만, 분노 · ⚑ 멈춤
+	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서 줄기 1~5칸 한 줄 (C-146), 분노 · ⚑ 멈춤
 	night.bram_id = opening.bram_id()
 	night.side_state = quests.night_state() if is_field() and territory != null else {}  # 서브 퀘스트 (C-141)
 	night.baron = baron_flag.duplicate()

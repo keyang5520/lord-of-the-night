@@ -154,9 +154,13 @@ var trap_night: bool = false
 var trap_cleared: bool = false
 ## 이 밤 검문소 대장 (동 경계 강적)을 쓰러뜨렸나 (C-138 큰길 열기)
 var checkpoint_slain: bool = false
-## 서장 (C-139, RunState가 넣음): 서쪽 줄기 · 가지만 · 분노 멈춤 · 송곳니 굴은 브람이 파티에 있어야
+## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 브람이 파티에 있어야
 var west_only: bool = false
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
+## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
+const PROLOGUE_TRUNK: int = 5
+const PROLOGUE_SIDE_LINE: String = "세바스: 오늘은 이 길만 따라가시지요. 옆길은 나중에 보셔도 됩니다."
+const PROLOGUE_LOCK_LINE: String = "세바스: 앞의 일부터 끝내시지요."
 const FANG_SITE: String = "w_t5"
 var bram_id: String = ""
 ## 서브 퀘스트 (C-141): 런이 밤 시작에 넘겨 줌 — 퀘스트 id → {status ("" 아직 · "active" · …), step, passes}. 이 밤 한 일은 flags "side:<id>:…"로
@@ -334,7 +338,7 @@ func site_visible(site_id: String) -> bool:
 
 ## 지금 보이는 자리 모두 {자리: true}. 가 본 자리들에서 한꺼번에 퍼뜨려 계산하고 깃발이 바뀔 때까지 기억 (자리 381곳을 하나씩 세면 이동마다 멈칫함)
 func visible_sites() -> Dictionary:
-	if is_same(_vis_cache.get("flags"), flags) and int(_vis_cache.get("size", -1)) == flags.size() and String(_vis_cache.get("home", "")) == home_site and bool(_vis_cache.get("no_fog", false)) == no_fog:
+	if is_same(_vis_cache.get("flags"), flags) and int(_vis_cache.get("size", -1)) == flags.size() and String(_vis_cache.get("home", "")) == home_site and bool(_vis_cache.get("no_fog", false)) == no_fog and bool(_vis_cache.get("west_only", false)) == west_only:
 		return _vis_cache.sites
 	var found: Dictionary = {}
 	var steps: Dictionary = {}  # 자리 → 가장 가까운 가 본 자리까지 칸 수
@@ -359,7 +363,11 @@ func visible_sites() -> Dictionary:
 				if i <= sight_of(other):
 					found[other] = true
 		frontier = next
-	_vis_cache = {"flags": flags, "size": flags.size(), "home": home_site, "no_fog": no_fog, "sites": found}
+	if west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸만 보임
+		for id: String in found.keys():
+			if not prologue_site(id):
+				found.erase(id)
+	_vis_cache = {"flags": flags, "size": flags.size(), "home": home_site, "no_fog": no_fog, "west_only": west_only, "sites": found}
 	return found
 
 
@@ -533,6 +541,10 @@ func move_block_reason(to: String) -> String:
 		return "없는 자리"
 	if west_only and String(map.site(to).get("kind", "")) != "castle" and site_realm(to) != "west":  # 서장 (C-139): 안개 장벽
 		return WEST_ONLY_LINE
+	if not prologue_site(to):  # 서장 (C-146): 서쪽 옆길 · 6칸 너머도 안개 장벽
+		return PROLOGUE_SIDE_LINE
+	if prologue_locked(to):  # 서장 (C-146): 앞 칸 일부터
+		return PROLOGUE_LOCK_LINE
 	if west_only and to == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):  # 서장: 송곳니 굴은 브람과 함께
 		return "브람 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	if not site_visible(to):
@@ -1003,9 +1015,10 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 				pin.event = String(entry.event)
 			if String(entry.kind) == "clue" and not entry.has("battles"):  # 튜토리얼 흔적은 지키는 적 없이 살피기만
 				pin.battles = []
-			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139)
+			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label", "tmult"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139) · 서장 적 배율 (C-146)
 				if entry.has(key):
 					pin[key] = entry[key]
+			pin.tutorial = true  # 서장 고정 핀 (C-146)
 			pins[entry.site] = pin
 		_place_strong(events)
 		_place_bases(events)
@@ -1744,6 +1757,8 @@ func _place_strong(events: Array[NightEventData]) -> void:
 		pin.title = String(st.name)
 		if west_only and site_id == FANG_SITE:  # 서장 전투 4 (C-143): 큰 예고 바 · 꼭두각시 · HP 카드 · 갈증
 			pin.lessons = [4]
+			if st.has("tmult"):  # 서장 적 배율 (C-146)
+				pin.tmult = (st.tmult as Array).duplicate()
 		pins[site_id] = pin
 	if flags.has("act_won"):
 		return
@@ -1926,26 +1941,62 @@ func _place_rage_patrols(events: Array[NightEventData]) -> void:
 		pins[spot] = pin
 
 
-## 이 밤의 고정 핀 (C-139 서장): 1밤 흔적 핀 중 아직 못 얻은 것이 있으면 그것부터 다시 (진 밤 · 쉰 밤 뒤), 없으면 그 튜토리얼 밤 것
+## 이 밤의 고정 핀 (C-139 서장): 1밤 고정 핀 중 아직 안 끝낸 것이 있으면 그것부터 다시 (시간이 모자란 밤 · 쉰 밤 뒤), 없으면 그 튜토리얼 밤 것
 func _tutorial_entries(tut: int) -> Array:
-	if tut != 1 and (map.tutorial.has(tut) or west_only):
+	if map.tutorial.has(tut) or west_only:
 		var missing: Array = []
 		for entry: Dictionary in map.tutorial.get(1, []):
-			if entry.has("tclue") and not flags.has("clue:west_tutorial:%d" % int(entry.tclue)):
+			if not _tutorial_entry_done(entry):
 				missing.append(entry)
-		if not missing.is_empty():
+		if not missing.is_empty() or tut == 1:  # 끝낸 칸엔 고정 핀을 다시 놓지 않음 (C-146)
 			return missing
 	return map.tutorial.get(tut, [])
 
 
-## 서장 (C-139): 서쪽 줄기 · 가지 밖의 핀은 지움 (성 칸은 그대로). 구출 뒤 송곳니 전 밤엔 서 4칸에 숨 고르기 자리 (C-143)
+## 서장 고정 핀을 끝냈나 (C-146): 흔적 (tclue) 또는 서장 단계 (ostep) 깃발. 흔적이 없는 핀 (서 1칸 늑대)은 흔적을 하나라도 얻었으면 끝낸 것 (옛 저장, OpeningQuest p_wolves와 같게)
+func _tutorial_entry_done(entry: Dictionary) -> bool:
+	if entry.has("tclue"):
+		return flags.has("clue:west_tutorial:%d" % int(entry.tclue))
+	if entry.has("ostep") and flags.has("opening:" + String(entry.ostep)):
+		return true
+	return entry.has("ostep") and tutorial_clue_count() > 0
+
+
+## 서장 동안 갈 수 있고 보이는 자리 (C-146): 성 + 서쪽 줄기 1~5칸. 서장이 아니면 다 됨
+func prologue_site(site_id: String) -> bool:
+	if not west_only:
+		return true
+	var s: Dictionary = map.site(site_id)
+	if String(s.get("kind", "")) == "castle":
+		return true
+	var k: int = int(s.get("trunk_k", 0))
+	return String(s.get("realm", "")) == "west" and String(s.get("kind", "")) == "trunk" and k >= 1 and k <= PROLOGUE_TRUNK
+
+
+## 서장 줄기 칸이 아직 잠겼나 (C-146): 앞 줄기 칸의 고정 핀을 끝내야 열림. 성 쪽 (뒤로)은 늘 열림
+func prologue_locked(site_id: String) -> bool:
+	if not west_only or site_realm(site_id) != "west" or site_kind(site_id) != "trunk":
+		return false
+	var k: int = int(map.site(site_id).get("trunk_k", 0))
+	for entry: Dictionary in map.tutorial.get(1, []):
+		var at: String = String(entry.site)
+		if site_kind(at) == "trunk" and int(map.site(at).get("trunk_k", 0)) == k - 1:
+			return not _tutorial_entry_done(entry)
+	return false
+
+
+## 서장 (C-139 · C-146): 서 줄기 1~5칸의 고정 핀 · 송곳니 · 숨 고르기만 남김 (무작위 핀 없음, 성 칸은 그대로). 구출 뒤 송곳니 전 밤엔 서 4칸에 숨 고르기 자리 (C-143)
 func _west_only_pins(events: Array[NightEventData]) -> void:
 	if not west_only:
 		return
 	if flags.has("clue:west_tutorial:3") and not flags.has("slain:" + FANG_SITE) and not (pins.get(BREATH_SITE, {}) as Dictionary).has("guest"):
 		pins[BREATH_SITE] = _breath_pin(events)
 	for at: String in pins.keys():
-		if String(map.site(at).get("kind", "")) != "castle" and site_realm(at) != "west":
+		if site_kind(at) == "castle":
+			continue
+		var pin: Dictionary = pins[at]
+		var fixed: bool = at == FANG_SITE or String(pin.get("kind", "")) == "breath" or pin.has("tutorial")
+		if not prologue_site(at) or not fixed:
 			pins.erase(at)
 
 
@@ -3270,7 +3321,12 @@ func _request_pin_battle(pin: Dictionary) -> void:
 		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest"), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"gold_mult": (rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
-		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day else 0.0, "back_bite_enemies": rules.back_bite_enemies}  # 1~3일 늑대 뒷줄 (C-098)
+		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
+		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
+	var tmult: Array = pin.get("tmult", []) if west_only else []
+	if tmult.size() >= 2:  # 서장 적 배율 (C-146): HP · 공격력
+		_battle.enemy_hp_mult = float(tmult[0])
+		_battle.enemy_atk_mult = float(tmult[1])
 	if bool(here.get("dwarf", false)):  # 북 드워프 칸 (C-097): 싸울 때마다 경보 +1
 		_sound_alarm()
 	message.emit({FieldLogic.Initiative.AMBUSH: "그림자 속에서 덮쳤다!", FieldLogic.Initiative.PLAYER_FIRST: "먼저 공격했다!",

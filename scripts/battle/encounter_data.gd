@@ -29,6 +29,10 @@ extends Resource
 ## 뒷줄 노림 (C-098 1~3일 늑대): 이 적들은 대상을 고를 때 이 확률로 뒷줄 (앞줄을 뛰어넘음)
 @export var back_bite_chance: float = 0.0
 @export var back_bite_enemies: PackedStringArray = []
+## 서장 전투 (C-146): 적 HP · 공격력 배율 (레벨 성장 뒤에 곱함) · 70초 뒤 적 공격력 누적 끔
+@export var enemy_hp_mult: float = 1.0
+@export var enemy_atk_mult: float = 1.0
+@export var no_enrage: bool = false
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
 ## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨

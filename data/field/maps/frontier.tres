@@ -7622,6 +7622,7 @@ strong = {
 "group": "ash_fang",
 "level": 1,
 "name": "잿빛 송곳니",
+&"tmult": [0.7, 0.9],
 "unit": "ash_fang"
 }
 }
@@ -7663,15 +7664,17 @@ tutorial = {
 "lessons": [1],
 "level": 1,
 "ostep": "p_wolves",
-"site": "w_t1"
+"site": "w_t1",
+"tmult": [0.6, 0.8]
 }, {
 "battles": ["wolf_alpha"],
 "kind": "beast",
 "lessons": [2],
 "level": 1,
-"site": "w_tw2_1",
+"site": "w_t2",
 "tclue": 1,
-"title": "늑대 우두머리의 무리"
+"title": "늑대 우두머리의 무리",
+"tmult": [0.6, 0.6]
 }, {
 "kind": "clue",
 "site": "w_t3",
@@ -7686,6 +7689,7 @@ tutorial = {
 "site": "w_t4",
 "story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.",
 "tclue": 3,
-"title": "몰린 사냥꾼"
+"title": "몰린 사냥꾼",
+"tmult": [0.6, 0.6]
 }]
 }

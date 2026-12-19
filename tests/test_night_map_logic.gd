@@ -30,6 +30,7 @@ func _init() -> void:
 	_run("사냥 연쇄 (C-118): 이동 0분 · 최대 3 · 끊김", _test_chain)
 	_run("털기 위험 (C-118): 레벨 누적 · 정예 · 보상 배율 · 지면 다 잃음", _test_loot_more)
 	_run("C-139 서장 2밤: 기습 · 잿빛 송곳니 (브람이 있어야)", _test_tutorial_night2)
+	_run("C-146 서장 옛 저장: 흔적 ①만 없음 → 서 2칸 우두머리 → 브람", _test_tutorial_old_save)
 	_run("C-139 낙인 찍힌 말 (서장 뒤 동쪽 첫 방문)", _test_tutorial_night3)
 	_run("C-117 핀 놓기: 자리 종류마다 비율 · 줄 · 글 이벤트 한 번 · 나그네", _test_random_pins)
 	_run("자리마다 자주 나오는 종류", _test_favored)
@@ -221,29 +222,39 @@ func _test_route() -> void:
 	_check(boss.gate_cleared("north") and boss.can_move("n_t18") and boss.flags.has("slain:n_t17"), "문지기를 이기면 안쪽 길이 열림 (다시 안 나옴)")
 
 
-## C-139 서장 1밤: 서 1칸 늑대 2 → 2칸 우두머리 (흔적 ①) → 3칸 큰 발자국 (흔적 ②, 전투 없음) → 4칸 몰린 사냥꾼 (글 → [뛰어든다], 브람이 함께 · 흔적 ③)
+## C-139 · C-146 서장 1밤: 서 줄기 한 줄 (성 · 서 1~5칸만, 앞 칸을 끝내야 다음 칸). 서 1칸 늑대 2 → 2칸 우두머리 (흔적 ①) → 3칸 큰 발자국 (흔적 ②, 전투 없음) → 4칸 몰린 사냥꾼 (글 → [뛰어든다], 브람이 함께 · 흔적 ③)
 func _test_tutorial_night1() -> void:
 	var night: NightMapLogic = _night(1, ["lord"], 22 * 60)
 	night.west_only = true
 	night.night_length = 99999
 	night.place_pins()
-	_check(not night.pins.keys().any(func(at: String) -> bool: return night.site_realm(at) != "west" and String(night.map.site(at).get("kind", "")) != "castle"), "서장: 서쪽 밖엔 핀이 없음")
+	var line: Array[String] = ["w_t1", "w_t2", "w_t3", "w_t4", "w_t5"]
+	_check(night.pins.keys().all(func(at: String) -> bool: return at == "castle" or line.has(at)), "서장: 핀은 성 · 서 줄기 1~5칸에만 (무작위 핀 없음) %s" % [night.pins.keys()])
 	_fixed_only(night)
-	_check(night.pins.size() == 4 and night.pins.w_t1.battles == ["wolf|wolf"] and night.pins.w_tw2_1.battles == ["wolf_alpha"] and not night.pins.w_tw2_1.has("trinket") and night.pins.w_t3.kind == "clue" and String(night.pins.w_t4.get("guest", "")) == "h_bram",
-		"고정 핀 4개: 서 1칸 늑대 2 · 2칸 잔가지 끝 우두머리 (장신구 없음) · 3칸 큰 발자국 · 4칸 몰린 사냥꾼")
+	_check(night.pins.size() == 4 and night.pins.w_t1.battles == ["wolf|wolf"] and night.pins.w_t2.battles == ["wolf_alpha"] and not night.pins.w_t2.has("trinket") and night.pins.w_t3.kind == "clue" and String(night.pins.w_t4.get("guest", "")) == "h_bram",
+		"고정 핀 4개: 서 1칸 늑대 2 · 2칸 줄기 우두머리 (장신구 없음) · 3칸 큰 발자국 · 4칸 몰린 사냥꾼")
 	_stand(night, "castle")
 	_check(night.move_block_reason("e_t1") == NightMapLogic.WEST_ONLY_LINE and night.move_block_reason("w_t1") == "", "동 · 남 · 북 들머리는 안개 장벽 (세바스 한 줄)")
+	_check(night.move_block_reason("w_t2") == NightMapLogic.PROLOGUE_LOCK_LINE, "서 1칸을 끝내기 전엔 서 2칸이 잠김 (「앞의 일부터」)")
+	_check(not night.site_visible("w_b0_2") and not night.site_visible("w_t6") and night.move_block_reason("w_t6") == NightMapLogic.PROLOGUE_SIDE_LINE, "서장: 6칸 너머 · 가지는 안 보이고 못 감")
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.move_to("w_t1")
 	_check(requests.size() == 1 and int(requests[0].lesson) == 1 and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "서 1칸: 바로 전투 (늑대 2 · 전투 1)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.flags.has("opening:p_wolves"), "이기면 서장 「숲의 굶주림」 깃발")
+	_check(float(requests[0].get("back_bite", 1.0)) == 0.0 and bool(requests[0].get("no_enrage", false)) and float(requests[0].get("enemy_hp_mult", 1.0)) < 1.0 and float(requests[0].get("enemy_atk_mult", 1.0)) < 1.0,
+		"서장 전투: 뒷줄 물기 없음 · 장기전 공격력 누적 없음 · 적 배율 (%s / %s)" % [requests[0].get("enemy_hp_mult"), requests[0].get("enemy_atk_mult")])
+	_check(night.move_block_reason("w_t2") == "" and night.move_block_reason("w_t3") == NightMapLogic.PROLOGUE_LOCK_LINE, "서 1칸을 이기면 서 2칸 열림 · 서 3칸은 우두머리 전엔 잠김")
+	_check(night.site_visible("w_t2") and not night.site_visible("w_tw2_1") and not night.site_visible("w_b1_1"), "서 1칸에서도 옆길 (잔가지 · 가지)은 안 보임")
 	night.move_to("w_t2")
-	night.move_to("w_tw2_1")
-	_check(requests.size() == 2 and requests[1].enemies == ["wolf_alpha"] and requests[1].initiative == FieldLogic.Initiative.ENEMY_FIRST and int(requests[1].lesson) == 2, "우두머리 (정예라 적 선제 · 전투 2)")
+	_check(requests.size() == 2 and requests[1].enemies == ["wolf_alpha"] and requests[1].initiative == FieldLogic.Initiative.ENEMY_FIRST and int(requests[1].lesson) == 2, "서 2칸 줄기에서 우두머리 (정예라 적 선제 · 전투 2)")
+	_check(night.move_block_reason("w_tw2_1") == NightMapLogic.PROLOGUE_SIDE_LINE, "서 2칸 옆 잔가지로는 못 감")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.tutorial_clue_count() == 1 and not night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "wolf_tooth"), "흔적 ① 잿빛 털 · 우두머리 장신구 없음")
+	var back: int = night.minutes
+	night.move_to("w_t1")
+	_check(night.site == "w_t1" and requests.size() == 2 and night.minutes - back == 15, "끝낸 칸 (서 1칸)으로 돌아가면 전투 없이 15분")
 	night.move_to("w_t2")
 	night.move_to("w_t3")
 	_check(requests.size() == 2 and night.pin_options()[0].id == "search", "서 3칸 큰 발자국: 전투 없이 [살핀다]")
@@ -307,6 +318,26 @@ func _test_tutorial_night2() -> void:
 	wild.flags["slain:w_t5"] = true
 	wild.place_pins()
 	_check(not wild.pins.values().any(func(p: Dictionary) -> bool: return String(p.kind) == "breath"), "송곳니를 잡은 뒤 (서쪽만 아님)엔 숨 고르기 자리 없음")
+
+
+## C-146 옛 저장 (흔적 ② ③은 있고 ①만 없음, 우두머리를 잔가지 끝에서 지나친 저장): 서 2칸 줄기에 우두머리가 다시 · 서 3칸은 잠김 → 이기면 서장 10 · 11 · 12 한꺼번에 · 브람 합류
+func _test_tutorial_old_save() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var op: OpeningQuest = run.opening
+	for id: String in ["p_road", "p_carpenter", "p_hut", "p_lumber", "p_interview", "p_worker", "p_canteen", "p_depart", "p_wolves"]:
+		op.done.append(id)
+	for key: String in ["opening:p_wolves", "clue:west_tutorial:2", "clue:west_tutorial:3"]:
+		run.field_flags[key] = true
+	var night: NightMapLogic = run.make_night_map()
+	_check(night.west_only and (night.pins.get("w_t2", {}) as Dictionary).get("battles", []) == ["wolf_alpha"] and not night.pins.has("w_t1") and not night.pins.has("w_t3") and not night.pins.has("w_tw2_1"),
+		"옛 저장: 서 2칸 줄기에 우두머리 (서 1 · 3칸은 끝낸 칸) %s" % [night.pins.keys()])
+	_check(night.move_block_reason("w_t1") == "" and not night.prologue_locked("w_t2") and night.prologue_locked("w_t3"), "서 1 · 2칸은 열림 · 서 3칸은 우두머리 전엔 잠김")
+	night.flags["clue:west_tutorial:1"] = true  # 우두머리를 이김
+	op.tick({"night": night})
+	var bram: String = op.bram_id()
+	_check(op.is_done("p_alpha") and op.is_done("p_tracks") and op.is_done("p_rescue") and bram != "" and run.hunter_party_ids().has(bram), "이기면 서장 10 · 11 · 12 완료 · 브람 합류")
+	_check(not night.prologue_locked("w_t3") and not night.prologue_locked("w_t4"), "우두머리 뒤: 서 3 · 4칸 열림")
 
 
 ## C-139 7장: 서장 뒤 동쪽 들머리 1칸을 처음 밟으면 글 장면 「낙인 찍힌 말」 (전투 전), 한 번만
@@ -1153,7 +1184,7 @@ func _test_run() -> void:
 	run.recruit("cook")
 	run.prologue = false
 	var night: NightMapLogic = run.make_night_map()
-	_check(night.day == 1 and night.clock_text() == "18:00" and night.night_length == 720 and night.pins.w_t1.battles == ["wolf|wolf"] and night.pins.w_tw2_1.battles == ["wolf_alpha"], "1일 첫 밤: 18:00 (12시간), 고정 핀 2개 그대로 (C-064 · C-110)")
+	_check(night.day == 1 and night.clock_text() == "18:00" and night.night_length == 720 and night.pins.w_t1.battles == ["wolf|wolf"] and night.pins.w_t2.battles == ["wolf_alpha"], "1일 첫 밤: 18:00 (12시간), 고정 핀 2개 그대로 (C-064 · C-110)")
 	_check(night.party_ids == ["lord"], "파티: 1일 밤은 영주 혼자 (C-099, 사냥 길드 없음)")
 	var bn := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 14)
 	bn.place_pins()
@@ -1240,7 +1271,7 @@ func _test_tutorial_slide() -> void:
 	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/24"), "새 게임: 서장 1/24 (메인 퀘스트 줄)")
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
-	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_tw2_1.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")
+	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_t2.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")
 	night.returned = true
 	run.end_night_map(night)
 	_check(run.picks_left == 0, "서장 1밤은 전리품 없음 (송곳니를 잡은 밤에만)")

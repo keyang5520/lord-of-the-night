@@ -60,6 +60,8 @@ var _full_map: bool:
 		_zoom_step = ZOOMS.size() - 1 if value else 0
 ## 보이는 자리 (안개 밖) — _refresh 때 한 번 셈 (그릴 때마다 길을 훑지 않게)
 var _vis: Dictionary = {}
+## 서장 안개 장벽 자리 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝 {자리: true}
+var _walls: Dictionary = {}
 var _camp_button: Button
 var _map_view: MapView
 
@@ -468,6 +470,9 @@ func _on_battle_requested(request: Dictionary) -> void:
 	GameState.field_encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
 	GameState.field_encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
 	GameState.field_encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
+	GameState.field_encounter.enemy_hp_mult = float(request.get("enemy_hp_mult", 1.0))  # 서장 적 배율 (C-146)
+	GameState.field_encounter.enemy_atk_mult = float(request.get("enemy_atk_mult", 1.0))
+	GameState.field_encounter.no_enrage = bool(request.get("no_enrage", false))
 	_run.add_guest_ally(GameState.field_encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
@@ -590,7 +595,7 @@ func _site_at(pos: Vector2) -> String:
 	var best_d: float = _radius() + 6.0
 	for s in _night.map.sites:
 		var id: String = String(s.id)
-		if not (_shown(id) or _night.site_marked(id)):
+		if not (_shown(id) or (_night.site_marked(id) and _night.prologue_site(id)) or _walls.has(id)):  # 서장 안개 장벽도 누를 수 있음 (세바스 한 줄, C-146)
 			continue
 		var d: float = _site_pos(id).distance_to(pos)
 		if d <= best_d:
@@ -665,7 +670,7 @@ func _draw_map(c: Control) -> void:
 		var id: String = String(s.id)
 		if _shown(id):
 			_draw_site(c, s, near)
-		elif _night.site_marked(id) and not (_night.west_only and _night.site_realm(id) != "west"):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서쪽만 (C-139)
+		elif _night.site_marked(id) and _night.prologue_site(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서 줄기 1~5칸만 (C-139 · C-146)
 			_draw_mark(c, s, 0.55)
 	_draw_fog_walls(c)
 	_draw_footprints(c)
@@ -760,6 +765,13 @@ func _shown(site_id: String) -> bool:
 ## 보이는 자리를 다시 셈 (_refresh 때)
 func _update_visible() -> void:
 	_vis = _night.visible_sites()
+	_walls.clear()
+	if _night.west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝
+		for road in _night.map.roads:
+			var a: String = String(road.a)
+			var b: String = String(road.b)
+			if _night.prologue_site(a) != _night.prologue_site(b):
+				_walls[b if _night.prologue_site(a) else a] = true
 
 
 ## 범위 원 (C-053): 밤을 끝낼 가장 가까운 곳 (성 · 열린 거점)을 가운데로, 해 뜨기 전 돌아올 수 있는 가장 먼 보이는 자리까지 주황 점선
@@ -1385,14 +1397,10 @@ func _opening_tick() -> void:
 			GameState.first_guide.say([String(cur.sebas)] as Array[String])
 
 
-## 서장 (C-139): 동 · 남 · 북 들머리 (줄기 1칸)에 회색 안개 장벽 — 누르면 세바스 한 줄, 이동 안 됨
+## 서장 (C-139 · C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝마다 회색 안개 장벽 (동 · 남 · 북 들머리 · 서쪽 옆길 · 서 6칸) — 이동 안 됨
 func _draw_fog_walls(c: Control) -> void:
-	if not _night.west_only:
-		return
-	for s in _night.map.sites:
-		if String(s.get("kind", "")) != "trunk" or int(s.get("trunk_k", 0)) != 1 or String(s.get("realm", "")) == "west":
-			continue
-		var pos: Vector2 = _site_pos(String(s.id))
+	for id: String in _walls:
+		var pos: Vector2 = _site_pos(id)
 		for i in 3:
 			c.draw_circle(pos + Vector2((i - 1) * 9.0, sin(i * 2.0) * 4.0), SITE_RADIUS * 1.6, Color(0.55, 0.55, 0.6, 0.5))
 		c.draw_string(ThemeDB.fallback_font, pos + Vector2(-30, 5), "안개", HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color(0.95, 0.95, 1.0, 0.9))

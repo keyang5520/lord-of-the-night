@@ -101,6 +101,11 @@ var blood_mult: float = 1.0
 ## 뒷줄 노림 (C-098, EncounterData)
 var back_bite_chance: float = 0.0
 var back_bite_enemies: PackedStringArray = []
+## 서장 전투 (C-146): 70초 뒤 적 공격력 누적 없음
+var no_enrage: bool = false
+## 서장 전투 (C-146): 적 HP · 공격력 배율 (부른 적에게도)
+var enemy_hp_mult: float = 1.0
+var enemy_atk_mult: float = 1.0
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0
 ## 영주 각성 3번째 (C-050): 갈증 구간 +N (50% → 60% · 30% → 40%)
@@ -157,6 +162,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 		var base: UnitData = encounter.enemies[i]
 		if not scaled.has(base):
 			scaled[base] = scale_enemy(base, encounter.enemy_level, rules)
+			scaled[base] = prologue_scale(scaled[base], encounter.enemy_hp_mult, encounter.enemy_atk_mult)  # 서장 적 배율 (C-146)
 		list.append(BattleUnit.new(scaled[base], BattleUnit.Team.ENEMY, encounter.enemy_slots[i]))
 	_name_duplicates(list)
 	for unit in list:  # 뒷줄 영주 (C-125): 기본 공격 = 핏방울
@@ -172,6 +178,9 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.blood_mult = encounter.blood_mult
 	logic.back_bite_chance = encounter.back_bite_chance
 	logic.back_bite_enemies = encounter.back_bite_enemies
+	logic.no_enrage = encounter.no_enrage
+	logic.enemy_hp_mult = encounter.enemy_hp_mult
+	logic.enemy_atk_mult = encounter.enemy_atk_mult
 	if encounter.memory_skill != "" and ResourceLoader.exists("res://data/skills/%s.tres" % encounter.memory_skill):  # 피의 기억 (C-126)
 		logic.memory_card = load("res://data/skills/%s.tres" % encounter.memory_skill)
 	logic.memory_boss_ok = encounter.memory_boss_ok
@@ -211,6 +220,16 @@ func _lord_step_forward() -> void:
 
 
 ## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
+## 서장 전투 (C-146): 레벨 성장 뒤 HP · 공격력 배율. 1이면 그대로
+static func prologue_scale(data: UnitData, hp_mult: float, atk_mult: float) -> UnitData:
+	if is_equal_approx(hp_mult, 1.0) and is_equal_approx(atk_mult, 1.0):
+		return data
+	var weak: UnitData = data.duplicate()
+	weak.max_hp = maxi(roundi(data.max_hp * hp_mult), 1)
+	weak.attack = maxi(roundi(data.attack * atk_mult), 1)
+	return weak
+
+
 static func scale_enemy(base: UnitData, level: int, rules: BattleRules) -> UnitData:
 	var lv: int = maxi(level, 1)
 	if lv <= 1 and is_equal_approx(rules.enemy_hp_mult, 1.0):
@@ -608,7 +627,7 @@ func _long_fight() -> void:
 
 ## 지금 적 공격력 보너스 (70초 +15%, 80초 +30% …). 고유 광폭화(N초부터 패시브)가 있는 적이 있으면 0
 func enrage_bonus() -> float:
-	if time + 0.0001 < rules.enrage_from:
+	if no_enrage or time + 0.0001 < rules.enrage_from:
 		return 0.0
 	for unit in units:
 		if unit.team == BattleUnit.Team.ENEMY and unit.data.passives.any(func(p: SkillData) -> bool: return p.trigger == BattleTypes.Trigger.TIME_FROM):
@@ -2204,7 +2223,7 @@ func _summon(actor: BattleUnit, e: SkillEffect) -> void:
 		message.emit("%s: 부를 수 없다 (자리 또는 수 제한)" % actor.get_display_name())
 		return
 	if not _scaled_enemies.has(e.summon_unit):
-		_scaled_enemies[e.summon_unit] = scale_enemy(e.summon_unit, enemy_level, rules)
+		_scaled_enemies[e.summon_unit] = prologue_scale(scale_enemy(e.summon_unit, enemy_level, rules), enemy_hp_mult, enemy_atk_mult)
 	var unit := BattleUnit.new(_scaled_enemies[e.summon_unit], actor.team, _free_slot(actor.team))
 	unit.beat_timer = unit.data.beat
 	units.append(unit)

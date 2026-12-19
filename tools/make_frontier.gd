@@ -72,7 +72,7 @@ const FIXED: Dictionary = {
 
 ## 강한 몹 (C-119): 자리 (role elite 경계 강적 · gate 문지기) → [적 id, 이름, 무리, 레벨]. 늘 지도에 있고 날짜 마감 없음
 const STRONG: Dictionary = {
-	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 1],  # C-139: 서장 2밤 영주 + 브람이 이길 만하게 (Lv1, C-004 109) (혼자 나오고 늑대를 부름)
+	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 1, [0.7, 0.9]],  # C-139: 서장 영주 + 브람 (Lv1, 혼자 나오고 늑대를 부름). 다섯째 = 서장 동안 [HP · 공격력 배율] (C-146)
 	"e_t5": ["checkpoint_captain", "검문소 대장", "road_patrol|checkpoint_captain|road_patrol", 4],
 	"s_t5": ["axe_prior", "은도끼 수도사단", "silver_monk|axe_prior|silver_monk", 4],
 	"n_t5": ["mine_golem", "광산 골렘", "ore_beast|mine_golem|ore_beast", 4],
@@ -95,14 +95,15 @@ const FINALE: Dictionary = {
 
 ## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 브람 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
 ## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 사냥꾼 (브람)
-## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼). 균형 (1밤 하나로 60~75%)은 tests/balance_night_map.gd
+## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼).
+## 서장 (C-146): 서 줄기 1~5칸 한 줄, 앞 칸을 끝내야 다음 칸. tmult = [적 HP 배율, 적 공격력 배율] — 카드 · 아이템 · [자동] 없이도 이기게 (tests/balance_night_map.gd, C-004)
 const TUTORIAL: Dictionary = {
 	1: [
-		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 1, "lessons": [1], "ostep": "p_wolves"},
+		{"site": "w_t1", "kind": "beast", "battles": ["wolf|wolf"], "level": 1, "lessons": [1], "ostep": "p_wolves", "tmult": [0.6, 0.8]},
 		# 첫 정예 (C-098): 늑대 우두머리 혼자 (영주 혼자), 이기면 흔적 ① 잿빛 털 · 매혹의 눈 (C-125)
-		{"site": "w_tw2_1", "kind": "beast", "battles": ["wolf_alpha"], "level": 1, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1},
+		{"site": "w_t2", "kind": "beast", "battles": ["wolf_alpha"], "level": 1, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1, "tmult": [0.6, 0.6]},
 		{"site": "w_t3", "kind": "clue", "tclue": 2},
-		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram",
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram", "tmult": [0.6, 0.6],
 			"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.", "fight_label": "뛰어든다"},
 	],
 }
@@ -211,6 +212,8 @@ func _init() -> void:
 		assert(by_id.has(site_id) and String(by_id[site_id].role) in ["elite", "gate"], "강한 몹 자리 %s" % site_id)
 		var st: Array = STRONG[site_id]
 		map.strong[site_id] = {"unit": st[0], "name": st[1], "group": st[2], "level": st[3]}
+		if st.size() > 4:  # 서장 적 배율 (C-146)
+			map.strong[site_id].tmult = st[4]
 	map.finale = FINALE.duplicate(true)
 	map.tutorial = TUTORIAL.duplicate(true)
 	var err: int = ResourceSaver.save(map, OUT)
