@@ -303,7 +303,9 @@ func _show_skill_pick(note: String) -> bool:
 func _choose_skill(skill: SkillData) -> void:
 	var unit_id: String = _run.skill_offer.unit_id
 	var who: String = _run.roster()[unit_id].display_name
-	var notes: Array[String] = ["스킬 칸이 차서 하나를 잊어야 합니다"] if _run.slots_full(unit_id) else []
+	var notes: Array[String] = []
+	if _run.slots_full(unit_id):
+		notes.append("스킬 칸이 차서 하나를 잊어야 합니다")
 	ConfirmBox.ask("%s의 스킬로 「%s」%s 고르시겠습니까?" % [who, skill.display_name, ConfirmBox.obj(skill.display_name)], notes, _choose_skill_now.bind(skill))
 
 
