@@ -240,9 +240,10 @@ func free_home_for_two() -> int:
 		if not t.is_home(b) or not t.book.residents_of(b.uid).is_empty():
 			continue
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
-		if data.beds < 2:
+		var beds: int = t.home_beds(b)
+		if beds < 2:
 			continue
-		if data.beds == 2 and data.rooms <= 1:
+		if beds == 2 and data.rooms <= 1:
 			return int(b.uid)
 		if best == 0:
 			best = int(b.uid)

@@ -21,6 +21,7 @@ func _init() -> void:
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
 	_run("C-148: 재료를 따라 건물이 열림 (열림 사슬 · 옛 저장 · 서장 안전장치)", _test_unlock_chain)
+	_run("C-148: 집 2레벨 (벽돌 오두막 · 벽돌 숙소, 승급 뒤)", _test_home_level2)
 	_run("1일: 움막 완공 → 떠돌이 받기 = 빈 침대에 바로 (「집 없이」만 노숙)", _test_wanderers_home)
 	_run("개간", _test_clear)
 	_run("건설·일꾼·완공", _test_build)
@@ -5183,6 +5184,37 @@ func _test_unlock_chain() -> void:
 	var early := TerritoryLogic.from_dict(t.map, t.rules, d)
 	_check(early.build_lock("farm") == "" and early.build_lock("flowerbed") == "" and early.build_lock("herb_hut") == "" , "옛 저장 2일: 감찰 전 건물 · 화단 열림 · 지금 있는 건물 (치료소)도 열림")
 	_check(BuildUnlocks.josa("돌", "을", "를") == "돌을" and BuildUnlocks.josa("나무", "을", "를") == "나무를", "조사: 돌을 · 나무를")
+
+
+## C-148 집 2레벨 (buildings.md 2-1장): 오두막 · 공동 숙소만, 승급 뒤 · 값이 바뀜 · 움막은 1레벨뿐
+func _test_home_level2() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var t: TerritoryLogic = _open(run.territory)
+	_rich(t)
+	var hut: Dictionary = {"uid": 9101, "id": "house", "pos": Vector2i(-40, -40), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var dorm: Dictionary = {"uid": 9102, "id": "dormitory", "pos": Vector2i(-50, -50), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var hovel: Dictionary = {"uid": 9103, "id": "hovel", "pos": Vector2i(-60, -60), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	t.buildings.append_array([hut, dorm, hovel])
+	t.stage = 1
+	_check(t.upgrade_block_reason(9101) == "승급 의식 뒤에 열립니다", "승급 전엔 집 2레벨 못 올림 (%s)" % t.upgrade_block_reason(9101))
+	_check(t.upgrade_block_reason(9103) == "업그레이드 없음", "움막은 2레벨 없음 (%s)" % t.upgrade_block_reason(9103))
+	t.stage = 2
+	_check(t.upgrade_block_reason(9101) == "" and t.upgrade_block_reason(9102) == "", "승급 뒤엔 오두막 · 공동 숙소 올림")
+	_check(t.upgrade_cost(hut) == {"plank": 3, "brick": 4} and t.upgrade_cost(dorm) == {"plank": 6, "brick": 8}, "비용: 판자 3 · 벽돌 4 / 판자 6 · 벽돌 8 (%s · %s)" % [t.upgrade_cost(hut), t.upgrade_cost(dorm)])
+	var before: int = t.housing()
+	_check(t.home_sleep(hut) == 7 and t.home_beds(dorm) == 8 and t.home_mood_of(dorm).size() == 2, "1레벨 값 그대로 (오두막 −7 · 숙소 8명 · 코 고는 소리)")
+	hut.level = 2
+	dorm.level = 2
+	_check(t.home_name(hut) == "벽돌 오두막" and t.home_name(dorm) == "벽돌 숙소", "2레벨 이름")
+	_check(t.home_sleep(hut) == 8 and int(t.home_mood_of(hut)[1]) == 2 and t.home_beds(hut) == 2, "벽돌 오두막: 잠 −8 · 기분 +2 · 어른 2")
+	_check(t.home_beds(dorm) == 10 and t.home_mood_of(dorm).is_empty() and t.home_sleep(dorm) == 5, "벽돌 숙소: 어른 10 · 코 고는 소리 없음 · 잠 −5")
+	_check(t.housing() == before + 2, "수용 +2 (숙소 8 → 10)")
+	_check(t.upgrade_block_reason(9101) == "최고 레벨", "2레벨이 끝")
+	var p: Dictionary = t.book.add_new(1, "migrant")[0]
+	t.book.set_home(p, 9101)
+	_check(t.book.place_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "따뜻한 벽돌 집" and int(r.value) == 2), "벽돌 오두막에 살면 기분 +2 「따뜻한 벽돌 집」")
+	_check(t.book.sleep_rate(p) == 8 + (t.rules.sleep_lazy if t.book.has_trait(p, "lazy") else 0), "벽돌 오두막 잠 회복 8")
 
 
 ## 규칙 테스트는 건물 잠금 없이 (C-148 열림 사슬은 _test_unlock_chain이 따로 봄)

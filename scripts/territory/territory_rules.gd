@@ -143,6 +143,13 @@ extends Resource
 @export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "dormitory": 5, "big_house": 7}
 ## 집 종류 기분 (residents.md 4장): 움막 「비가 샘」 −2 · 공동 숙소 「코 고는 소리」 −3
 @export var home_mood: Dictionary = {"hovel": ["비가 샘", -2], "dormitory": ["코 고는 소리", -3]}
+## 집 2레벨 「벽돌 집」 (C-148, 임시 C-004): id → 2레벨 이름 · 정원 · 잠 회복 · 기분 ([] = 기분 없음). 움막은 없음
+@export var home_lv2: Dictionary = {
+	"house": {"name": "벽돌 오두막", "beds": 2, "sleep": 8, "mood": ["따뜻한 벽돌 집", 2]},
+	"dormitory": {"name": "벽돌 숙소", "beds": 10, "sleep": 5, "mood": []},
+}
+## 집 2레벨이 열리는 영지 단계 (C-148: 승급 의식 뒤)
+@export var home_lv2_stage: int = 2
 @export var sleep_rough: int = 3
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
@@ -442,6 +449,8 @@ extends Resource
 @export var upgrade_costs: Dictionary = {
 	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}],
 	"hunters_quarters": [{"plank": 10, "stone": 15}],
+	"house": [{"plank": 3, "brick": 4}],  # 벽돌 오두막 (C-148)
+	"dormitory": [{"plank": 6, "brick": 8}],  # 벽돌 숙소 (C-148)
 	"training_yard": [{"plank": 20, "brick": 10, "gold": 60}],
 	"portal": [{"mana_stone": 10, "rune_stone": 5, "arcane_ink": 5, "moon_fang": 2}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }

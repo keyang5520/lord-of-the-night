@@ -27,9 +27,19 @@ static func for_building(t: TerritoryLogic, b: Dictionary) -> String:
 	if b.is_empty():
 		return ""
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
-	var lines: PackedStringArray = [_head(data, int(b.get("level", 1)))]
+	var name: String = t.home_name(b) if data.beds > 0 else data.display_name
+	var lines: PackedStringArray = [_head(data, int(b.get("level", 1)), name)]
 	lines.append(LINE)
-	_body(lines, t, data)
+	if name != data.display_name:  # 벽돌 집 (C-148 집 2레벨): 1레벨 설명 대신 지금 값
+		lines.append("• 어른 %d명" % t.home_beds(b))
+		lines.append("• 잠 회복 −%d/시간" % t.home_sleep(b))
+		var kind: Array = t.home_mood_of(b)
+		if not kind.is_empty():
+			lines.append("• 기분 %+d 「%s」" % [int(kind[1]), String(kind[0])])
+		if t.home_beds(b) == 2 and data.rooms <= 1:
+			lines.append("• 남녀 한 쌍이면 ♥ 짝")
+	else:
+		_body(lines, t, data)
 	lines.append(LINE)
 	lines.append(_status(t, b, data))
 	return "\n".join(lines)
@@ -54,11 +64,11 @@ static func for_part(t: TerritoryLogic, id: String) -> String:
 	return "\n".join(lines)
 
 
-static func _head(data: BuildingData, level: int) -> String:
+static func _head(data: BuildingData, level: int, name: String = "") -> String:
 	var where: String = "성 안" if data.castle_part else "%d×%d" % [data.size.x, data.size.y]
 	var lv: String = " · Lv%d" % level if level > 0 and data.max_level > 1 else ""
 	var label: String = BuildUnlocks.label_of(data)  # 열림 사슬 이름표 (C-148): ① 살아남기 · ② 다듬기 · ③ 돌의 성
-	var head: String = "[b]%s[/b]%s   [color=%s]%s · %s[/color]" % [data.display_name, lv, DIM, label if label != "" else "%d단계" % data.unlock_stage, where]
+	var head: String = "[b]%s[/b]%s   [color=%s]%s · %s[/color]" % [name if name != "" else data.display_name, lv, DIM, label if label != "" else "%d단계" % data.unlock_stage, where]
 	if data.purpose != "":  # 1-1 용도 (C-061)
 		head += "\n[i]%s[/i]" % data.purpose
 	return head

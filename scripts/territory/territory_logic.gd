@@ -501,7 +501,7 @@ func housing() -> int:
 	var total: int = 0
 	for b in buildings:
 		if is_home(b):
-			total += building_data(b.id).beds
+			total += home_beds(b)
 	return total
 
 
@@ -525,6 +525,37 @@ func wanderers_ready() -> bool:
 func is_home(b: Dictionary) -> bool:
 	var data: BuildingData = building_data(b.id)
 	return b.days_left == 0 and data != null and data.beds > 0
+
+
+## 집 2레벨 값 (C-148 「벽돌 집」): 2레벨 이상이고 rules.home_lv2에 있으면 그 값, 아니면 {}
+func _home_lv(b: Dictionary) -> Dictionary:
+	if int(b.get("level", 1)) >= 2:
+		return rules.home_lv2.get(String(b.get("id", "")), {})
+	return {}
+
+
+## 집 어른 정원 (레벨 반영)
+func home_beds(b: Dictionary) -> int:
+	return int(_home_lv(b).get("beds", building_data(b.id).beds))
+
+
+## 집 잠 회복 (시간당, 레벨 반영)
+func home_sleep(b: Dictionary) -> int:
+	var id: String = String(b.get("id", ""))
+	return int(_home_lv(b).get("sleep", rules.sleep_recovery.get(id, rules.sleep_rough)))
+
+
+## 집 종류 기분 [글, 값] 또는 [] (레벨 반영: 벽돌 숙소는 「코 고는 소리」 없음)
+func home_mood_of(b: Dictionary) -> Array:
+	var lv: Dictionary = _home_lv(b)
+	if lv.has("mood"):
+		return lv.mood
+	return rules.home_mood.get(String(b.get("id", "")), [])
+
+
+## 집 이름 (레벨 반영: 벽돌 오두막 · 벽돌 숙소)
+func home_name(b: Dictionary) -> String:
+	return String(_home_lv(b).get("name", building_data(b.id).display_name))
 
 
 ## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −40 ÷ 한 끼 약 +25 = 1.6인분 · 동료 2 · 포로 1 (C-024)
@@ -1309,6 +1340,8 @@ func upgrade_block_reason(uid: int) -> String:
 	var cost: Dictionary = upgrade_cost(b)
 	if cost.is_empty():
 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
+	if rules.home_lv2.has(String(b.id)) and stage < rules.home_lv2_stage:  # 집 2레벨 (C-148): 승급 뒤에만
+		return "승급 의식 뒤에 열립니다"
 	if b.get("level", 1) + 1 >= 3 and stage < rules.level3_stage:
 		return "3레벨은 영지 %d단계부터" % rules.level3_stage
 	var extra: Dictionary = building_data(b.id).upgrade_items[int(b.get("level", 1)) - 1]

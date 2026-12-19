@@ -251,7 +251,7 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 		order.append(first_uid)
 	for b in t.buildings:
 		if t.is_home(b):
-			free[b.uid] = TerritoryLogic.building_data(b.id).beds
+			free[b.uid] = t.home_beds(b)
 			if not order.has(int(b.uid)):
 				order.append(int(b.uid))
 	for p in people:
@@ -359,7 +359,7 @@ func home_options(p: Dictionary = {}) -> Array[int]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[int] = []
 	for b in t.buildings:
-		if t.is_home(b) and (residents_of(b.uid).size() < TerritoryLogic.building_data(b.id).beds or p.get("home", -9) == b.uid):
+		if t.is_home(b) and (residents_of(b.uid).size() < t.home_beds(b) or p.get("home", -9) == b.uid):
 			list.append(b.uid)
 	return list
 
@@ -845,7 +845,7 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var home: Vector2 = home_center(p)
 	if p.home != 0:  # 집 종류 (C-020): 움막 「비가 샘」 · 공동 숙소 「코 고는 소리」
-		var kind: Array = r.home_mood.get(String(t.by_uid(p.home).get("id", "")), [])
+		var kind: Array = t.home_mood_of(t.by_uid(p.home))  # 레벨 반영 (C-148 벽돌 집)
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
 	var seen: Dictionary = {}
@@ -1424,7 +1424,8 @@ func sleep_rate(p: Dictionary, rough: bool = false) -> int:
 	var r: TerritoryRules = _rules()
 	var rate: int = r.sleep_rough
 	if not rough and p.home != 0:
-		rate = int(r.sleep_recovery.get(String(_terr().by_uid(p.home).get("id", "")), r.sleep_rough))
+		var home: Dictionary = _terr().by_uid(p.home)
+		rate = _terr().home_sleep(home) if not home.is_empty() else r.sleep_rough
 	return rate + (r.sleep_lazy if has_trait(p, "lazy") else 0)
 
 
@@ -1466,7 +1467,7 @@ func night_sleep(bed: int) -> Dictionary:
 func home_rooms(b: Dictionary) -> Array:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var rooms: int = maxi(data.rooms, 1)
-	var per: int = maxi(data.beds / rooms, 1)
+	var per: int = maxi(_terr().home_beds(b) / rooms, 1)
 	var living: Array[Dictionary] = residents_of(b.uid)
 	living.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.id < c.id)
 	var list: Array = []

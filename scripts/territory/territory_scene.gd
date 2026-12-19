@@ -2293,7 +2293,7 @@ func _refresh_side() -> void:
 	if not b.is_empty():
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		# 건물 창은 이름 · Lv · 일손 칸 · 건물별 내용 · 버튼만 (설명 줄 없음, 2026-12-08)
-		_side_label(data.display_name + (" · Lv%d" % b.get("level", 1) if data.max_level > 1 else ""), 18)
+		_side_label((_t.home_name(b) if data.beds > 0 else data.display_name) + (" · Lv%d" % b.get("level", 1) if data.max_level > 1 else ""), 18)
 		if data.purpose != "":  # 용도 한 줄 (C-061)
 			_side_label(data.purpose, 12)
 			_side.get_child(-1).add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
@@ -2510,9 +2510,21 @@ func _ask_upgrade(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var cost: Dictionary = _t.upgrade_cost(b)
 	var notes: Array[String] = ["드는 것: %s" % _cost_text(cost)]  # 올리는 동안에도 원래 레벨로 일함 → 쉬는 줄 없음
+	var lv2: Dictionary = _t.rules.home_lv2.get(String(b.id), {})
+	if not lv2.is_empty() and int(b.get("level", 1)) == 1:  # 집 2레벨 (C-148): 바뀌는 것 한 줄
+		notes.append("→ %s: %s" % [lv2.name, _home_lv2_text(lv2)])
+		notes.append("올리는 동안에도 사는 사람은 그대로 잡니다")
 	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [data.display_name, ConfirmBox.obj(data.display_name), int(b.get("level", 1)) + 1], notes, func() -> void:
 		_t.upgrade(b.uid)
 		_refresh())
+
+
+## 집 2레벨 값 한 줄 (C-148): 「어른 2명 · 잠 회복 −8/시간 · 기분 +2 「따뜻한 벽돌 집」」
+func _home_lv2_text(lv2: Dictionary) -> String:
+	var parts: PackedStringArray = ["어른 %d명" % int(lv2.beds), "잠 회복 −%d/시간" % int(lv2.sleep)]
+	var mood: Array = lv2.get("mood", [])
+	parts.append("기분 %+d 「%s」" % [int(mood[1]), String(mood[0])] if not mood.is_empty() else "집 기분 없음")
+	return " · ".join(parts)
 
 
 ## 비용 · 돌려받는 것 글: 「나무 15 · 돌 5」 (자원 · 아이템)
@@ -2555,12 +2567,16 @@ func _house_section(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	_side_label("자리: " + book.place_text(b.uid), 12)
 	var living: Array[Dictionary] = book.residents_of(b.uid)
-	_side_label("사는 사람 %d/%d%s · 잠 회복 −%d/시간" % [living.size(), data.beds, " (방 %d개)" % data.rooms if data.rooms > 1 else "",
-		int(_t.rules.sleep_recovery.get(b.id, _t.rules.sleep_rough))], 14)
-	if data.beds == 2 or data.rooms > 1:
+	var beds: int = _t.home_beds(b)
+	_side_label("사는 사람 %d/%d%s · 잠 회복 −%d/시간" % [living.size(), beds, " (방 %d개)" % data.rooms if data.rooms > 1 else "",
+		_t.home_sleep(b)], 14)
+	var kind: Array = _t.home_mood_of(b)
+	if not kind.is_empty():
+		_side_label("집 기분 %+d 「%s」" % [int(kind[1]), String(kind[0])], 12)
+	if beds == 2 or data.rooms > 1:
 		_side_label("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)", 12)
 	var circles := HFlowContainer.new()
-	for i in data.beds:
+	for i in beds:
 		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(30, 30)
 		slot.focus_mode = Control.FOCUS_NONE
@@ -2591,7 +2607,7 @@ func _house_section(b: Dictionary) -> void:
 			_refresh())
 		row.add_child(out)
 	_side.add_child(row)
-	if living.size() >= data.beds:
+	if living.size() >= beds:
 		return
 	_side_label("들이기", 13)
 	var others := VBoxContainer.new()
@@ -4554,6 +4570,7 @@ class GridView extends Control:
 	const OUTSIDE: int = 24
 	## 가려진 칸을 가리킬 때 앞 그림의 투명도
 	const SEE_THROUGH: float = 0.35
+	const BRICK_TINT: Color = Color(1.0, 0.62, 0.5)  # 벽돌 집 (C-148 집 2레벨): 벽 색만 벽돌색
 	var scene: Node
 	var zoom_px: float = 32.0
 	var origin: Vector2 = Vector2.ZERO
@@ -4956,7 +4973,9 @@ class GridView extends Control:
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
 					if not moving.is_empty() and b.uid == moving.uid:
 						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
-					_draw_item(it, Color(1, 1, 1, (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha))  # 예비 현장은 더 흐리게 (C-081)
+					var tint: Color = BRICK_TINT if int(b.get("level", 1)) >= 2 and t.rules.home_lv2.has(String(b.id)) else Color.WHITE  # 벽돌 집 (C-148): 벽만 벽돌색
+					tint.a = (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha
+					_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
 					var rect: Rect2 = it.rect
 					if b.id == "fountain" and it.tex == null:  # 분수대 (C-084, 도형): 회색 돌 네모 + 가운데 파란 물 (솟는 물은 사람 층 _draw_props)
 						draw_rect(rect, Color(0.5, 0.5, 0.52, alpha))
@@ -5064,7 +5083,7 @@ class GridView extends Control:
 	## 바닥 w×h칸에 서는 그림 하나 (없으면 색 상자)
 	func _draw_item(it: Dictionary, tint: Color) -> void:
 		if it.tex == null:
-			draw_rect(it.rect, Color(it.fallback, it.fallback.a * tint.a))
+			draw_rect(it.rect, it.fallback * tint)  # 색 · 투명도 둘 다 곱함 (흰색이면 그대로)
 		else:
 			draw_texture_rect(it.tex, it.rect, false, tint)
 

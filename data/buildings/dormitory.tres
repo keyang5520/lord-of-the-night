@@ -18,4 +18,6 @@ beds = 8
 rooms = 1
 purpose = "8명이 함께 자는 큰 숙소"
 tooltip = PackedStringArray("어른 8명", "잠 회복 −5/시간", "기분 −3 「코 고는 소리」")
-night_bonuses = PackedStringArray()
+max_level = 2
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")

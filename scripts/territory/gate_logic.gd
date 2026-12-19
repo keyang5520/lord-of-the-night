@@ -333,15 +333,16 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 			continue
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
-		if living.size() + card_people(a) > data.beds:
+		var beds: int = t.home_beds(b)
+		if living.size() + card_people(a) > beds:
 			continue
-		var heart: bool = data.beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
-		var text: String = "%s (%d/%d)" % [data.display_name, living.size(), data.beds]
+		var heart: bool = beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
+		var text: String = "%s (%d/%d)" % [t.home_name(b), living.size(), beds]
 		if heart:
 			text += " ♥ %s" % living[0].name
 		elif not living.is_empty():
 			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
-		var sleep: int = int(t.rules.sleep_recovery.get(String(b.id), t.rules.sleep_rough))
+		var sleep: int = t.home_sleep(b)
 		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep})
 	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.sleep) > int(y.sleep) if int(x.sleep) != int(y.sleep) else int(x.uid) < int(y.uid))
 	return list
