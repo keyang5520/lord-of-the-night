@@ -9,6 +9,9 @@ signal finished
 
 const BAR_H: float = 56.0
 const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨"}
+## 대화창 초상 일러스트 높이 · 대화창이 초상 반대쪽으로 비켜 서는 거리 (C-155)
+const PORTRAIT_H: float = 330.0
+const BOX_SHIFT: float = 150.0
 
 var scene: Node
 var data: CutsceneData
@@ -147,7 +150,7 @@ func _next() -> void:
 			_walk = {"id": String(s.id), "to": _cell(s.to as Vector2)}
 			_busy = true
 		"say":
-			_say = {"who": String(s.who), "text": String(s.text)}
+			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
 			_shown = 0.0
 			next_button.visible = true
 			_busy = true
@@ -231,12 +234,19 @@ func _draw() -> void:
 		draw_string(font, Vector2((view.x - w) / 2.0, BAR_H + 34.0), _caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.9, 1.0))
 	if _say.is_empty():
 		return
-	var left: bool = String(_say.who) != "mirabel"  # 세바스 왼쪽 · 미라벨 오른쪽
-	var portrait := Rect2(Vector2(40.0 if left else view.x - 220.0, view.y - BAR_H - 300.0), Vector2(180, 300))
-	var body: Color = Color(0.35, 0.08, 0.14) if not left else Color(0.12, 0.12, 0.16)
-	draw_rect(Rect2(portrait.position + Vector2(20, 110), Vector2(140, 190)), body)
-	draw_circle(portrait.position + Vector2(90, 70), 52.0, Color(0.85, 0.82, 0.78))
-	var box := Rect2(Vector2(view.x * 0.5 - 300.0 + (90.0 if left else -90.0), view.y - BAR_H - 150.0), Vector2(600, 130))
+	var left: bool = Portraits.on_left(String(_say.who))  # 세바스 왼쪽 · 미라벨 오른쪽 (C-155)
+	var tex: Texture2D = Portraits.texture(String(_say.get("face", "")))
+	if tex != null:  # 가슴 위 일러스트 (바탕 투명), 아래 검은 띠 위에 섬
+		var ph: float = PORTRAIT_H
+		var pw: float = ph * float(tex.get_width()) / float(tex.get_height())
+		var px: float = 10.0 if left else view.x - pw - 10.0
+		draw_texture_rect(tex, Rect2(Vector2(px, view.y - BAR_H - ph), Vector2(pw, ph)), false)
+	else:  # 그림이 없으면 도형
+		var portrait := Rect2(Vector2(40.0 if left else view.x - 220.0, view.y - BAR_H - 300.0), Vector2(180, 300))
+		var body: Color = Color(0.35, 0.08, 0.14) if not left else Color(0.12, 0.12, 0.16)
+		draw_rect(Rect2(portrait.position + Vector2(20, 110), Vector2(140, 190)), body)
+		draw_circle(portrait.position + Vector2(90, 70), 52.0, Color(0.85, 0.82, 0.78))
+	var box := Rect2(Vector2(view.x * 0.5 - 300.0 + (BOX_SHIFT if left else -BOX_SHIFT), view.y - BAR_H - 150.0), Vector2(600, 130))
 	draw_rect(box, Color(0.06, 0.05, 0.08, 0.95))
 	draw_rect(box, Color(1.0, 0.82, 0.3), false, 1.0)
 	draw_string(font, box.position + Vector2(16, 28), String(NAMES.get(_say.who, _say.who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.82, 0.3))

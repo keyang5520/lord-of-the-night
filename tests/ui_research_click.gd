@@ -90,6 +90,26 @@ func _run() -> void:
 	var now: Vector2 = (cut._actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
 	_check(start != Vector2.ZERO and now != start and cut._tone.a > 0.0, "새벽 톤 · 세바스가 관을 메고 걸어감 (%s → %s)" % [start, now])
 	_check(t.minute == minute, "연출 중엔 시계 멈춤")
+	# C-155: 대사마다 일러스트 초상 (세바스 왼쪽 · 미라벨 오른쪽 · 표정)
+	var faces: Array[String] = []
+	var drawn: bool = true
+	for s: Dictionary in cut.data.steps:
+		if String(s.get("do", "")) != "say":
+			continue
+		var face: String = Portraits.face_of(String(s.who), String(s.get("portrait", "")))
+		faces.append("%s:%s:%s" % [s.who, face, "L" if Portraits.on_left(String(s.who)) else "R"])
+		var tex: Texture2D = Portraits.texture(face)
+		drawn = drawn and tex != null and tex.get_width() > 0
+	_check(drawn and faces == ["sebas:sebas:L", "sebas:sebas:L", "mirabel:flustered:R", "sebas:sebas:L", "mirabel:pout:R"],
+			"「관과 책상」 초상: 세바스 왼쪽 · 「…내 관을」 당황 오른쪽 · 끝 줄 뾰로통 (%s)" % [faces])
+	var tex0: Texture2D = Portraits.texture("sebas")
+	_check(tex0 != null and tex0.get_image().get_pixel(2, 2).a < 0.1, "초상 흰 바탕은 투명")
+	_check(Portraits.face_of("mirabel", "") == "troubled", "미라벨 표정이 없으면 「troubled」")
+	for i in 200:
+		if not cut._say.is_empty():
+			break
+		await _frames(3)
+	_check(String(cut._say.get("face", "")) == "sebas" and Portraits.on_left(String(cut._say.get("who", ""))), "첫 대사 「병약한 소녀 집에…」 중엔 왼쪽 세바스 초상")
 	await _key(KEY_ESCAPE)
 	await _frames(5)
 	_check(not is_instance_valid(scene._map_scene) and scene._in_cellar and scene._cellar.show_desk and scene._cellar_exit.visible, "Esc → 끝 상태로 바로: 지하실 지도 · 연구대 · [영지로]")

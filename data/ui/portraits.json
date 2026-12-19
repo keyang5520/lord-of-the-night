@@ -1,0 +1,10 @@
+{
+	"_comment": "C-155 대화창 초상: 표정 id → 그림 (tools/make_portraits.gd가 art/source/chat에서 만듦). 세바스는 늘 왼쪽 · 미라벨은 늘 오른쪽",
+	"sebas": "res://assets/portraits/sebas.png",
+	"flustered": "res://assets/portraits/mirabel_flustered.png",
+	"pout": "res://assets/portraits/mirabel_pout.png",
+	"troubled": "res://assets/portraits/mirabel_troubled.png",
+	"smug": "res://assets/portraits/mirabel_smug.png",
+	"cough": "res://assets/portraits/mirabel_cough.png",
+	"yawn": "res://assets/portraits/mirabel_yawn.png"
+}
