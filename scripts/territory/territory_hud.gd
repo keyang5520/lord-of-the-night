@@ -558,7 +558,8 @@ func _refresh_time() -> void:
 	if _t.audit.shown_days_left() >= 0:  # 감찰 D-n (C-030 · C-150 장부 대화 뒤)
 		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.shown_days_left() == 0 else "D-%d" % _t.audit.shown_days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
-	skip_button.visible = scene.can_skip() or scene._skipping
+	skip_button.visible = scene.show_skip() or scene._skipping  # 낮 동안 늘 (C-153), 창이 떠 있으면 흐리게 · 못 누름
+	skip_button.disabled = not scene._skipping and not scene.can_skip()
 	skip_button.text = "▶▶▶ 빨리 감는 중" if scene._skipping else "▶▶▶"
 	dawn_button.visible = scene.can_skip_to_dawn()
 	dawn_button.disabled = scene._to_dawn

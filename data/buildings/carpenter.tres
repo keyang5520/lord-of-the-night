@@ -9,6 +9,7 @@ display_name = "건축소"
 size = Vector2i(2, 2)
 cost_wood = 10
 cost_stone = 5
+build_seconds = 120
 effect_text = "건축 칸에 앉은 영지민이 현장을 돌며 지음 (현장 하나에 한 명, C-059)"
 category = "material"
 slots_build = 2

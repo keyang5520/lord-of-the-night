@@ -7,6 +7,7 @@ script = ExtResource("1_n7e0r")
 id = "well"
 display_name = "우물"
 cost_stone = 10
+build_seconds = 60
 unlock_by = "first_res"
 unlock_arg = "stone"
 effect_text = "행복 +5"

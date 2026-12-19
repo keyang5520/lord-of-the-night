@@ -11,6 +11,7 @@ cost_gold = 40
 cost_stone = 20
 cost_steel = 10
 cost_brick = 10
+build_seconds = 120
 effect_text = "제련소 강철 ×1.5 · 장비 강화 금화 −30%. 설계도 (드워프 공방, C-054)"
 proto = true
 category = "material"

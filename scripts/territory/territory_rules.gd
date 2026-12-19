@@ -43,8 +43,12 @@ extends Resource
 @export var walk_minutes: float = 1.0
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
 @export var builder_recheck_min: int = 1
-## 철거 클릭 (C-059 3장): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
+## 치우기 보상 (C-059 3장 · C-153 다 치운 순간): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
 @export var clear_yield: Dictionary = {"F": {"wood": 2}, "R": {"stone": 2}}
+## 치우기 시간 (C-153, 건축 ★1 기준 분): 나무 칸 · 돌 칸 · 잔해 하나. ★ 배율 · 효율 · 「부지런한 망치」 적용
+@export var clear_minutes: Dictionary = {"F": 30, "R": 45, "ruin": 90}
+## 밤 근무 건축공 한 명이 밤새 하는 공사 (C-153, ★1 기준 분, ★ 배율을 곱함)
+@export var night_build_minutes: int = 480
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에
 @export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
 	"farm": 40, "mill": 30, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20,
@@ -759,7 +763,7 @@ extends Resource
 @export var food_per_child: float = 0.25
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
-## 건축공 한 명이 짓는 시간 (게임 분 = 실제 초, 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
+## 건축공 한 명이 짓는 시간 (buildings.csv build_seconds = 게임 분, 크기 기준 60 ~ 480 (C-153), 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
 @export var upgrade_time_mult: Dictionary = {2: 1.5, 3: 2.0}
 
 @export_group("식당과 조리 (residents.md 7-3, C-024)")

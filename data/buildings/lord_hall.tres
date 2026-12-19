@@ -14,6 +14,7 @@ cost_brick = 15
 cost_magic = {
 "votive_wax": 3
 }
+build_seconds = 240
 unlock_stage = 2
 effect_text = "7일마다 연회: 영지 전체 기분 +10 (3일) · 의심 −10. 설계도 (포로 호송대 귀족, C-054)"
 proto = true

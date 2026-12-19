@@ -10,6 +10,7 @@ size = Vector2i(2, 2)
 cost_gold = 30
 cost_wood = 20
 cost_plank = 10
+build_seconds = 120
 unlock_by = "first_res"
 unlock_arg = "brick"
 effect_text = "철광석 1 / 60분, 빈 땅 어디든 · 고갈 없음 (C-059)"

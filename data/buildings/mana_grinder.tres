@@ -13,7 +13,7 @@ cost_brick = 6
 cost_magic = {
 "mana_ore": 4
 }
-build_seconds = 20
+build_seconds = 180
 unlock_by = "first_res"
 unlock_arg = "steel"
 effect_text = "마석 원석 2 → 마석 1 / 60분. 주문 수만큼 (C-112)"

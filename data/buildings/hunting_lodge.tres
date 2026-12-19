@@ -8,6 +8,7 @@ id = "hunting_lodge"
 display_name = "사냥막"
 size = Vector2i(2, 2)
 cost_wood = 15
+build_seconds = 120
 unlock_by = "first_cook"
 talent_slot = true
 fit_job = "hunter"

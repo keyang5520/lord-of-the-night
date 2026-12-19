@@ -499,6 +499,11 @@ func action(a: Dictionary) -> Dictionary:
 		"build":
 			var b: Dictionary = t.by_uid(int(task.uid))
 			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
+		"clear":  # 치우기 (C-153): 나무 = 도끼 · 돌 = 곡괭이 · 잔해 = 망치
+			var job: Dictionary = t.clear_job(String(task.key))
+			if job.is_empty():
+				return {}
+			return {"act": {"F": "chop", "R": "dig"}.get(String(job.kind), "build"), "at": Vector2(job.cell) + Vector2(0.5, 0.5)}
 		"produce":
 			if task.get("stage", "") != "work":
 				return {}
@@ -641,9 +646,40 @@ func crew_on(uid: int, going: bool = true) -> int:
 	return n
 
 
+## 이 치울 곳을 맡은 건축공 수 (C-153)
+func crew_on_clear(key: String, going: bool = true) -> int:
+	var n: int = 0
+	for a: Dictionary in agents.values():
+		if a.task.get("type", "") == "clear" and String(a.task.get("key", "")) == key and (going or a.path.is_empty()):
+			n += 1
+	return n
+
+
+## 치울 곳 옆에 서는 칸 (4방향 · 걸어서 닿는 곳, 잔해는 둘레 아무 데나). 가까운 순
+func _clear_spots(job: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = _terr().clear_cells(job)
+	var spots: Array[Vector2i] = []
+	for c in cells:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not cells.has(n) and not spots.has(n) and walkable(n):
+				spots.append(n)
+	return spots
+
+
 ## 건축공 1분: 맡은 현장에 닿았으면 짓고 (건축 솜씨 ★ × 효율), 아니면 다음 현장으로 걸어감. 할 일이 없으면 작업장 앞에서 쉼
 func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
+	if a.task.get("type", "") == "clear":  # 치우기 (C-153): 옆 칸에 닿았으면 치움
+		var job: Dictionary = t.clear_job(String(a.task.key))
+		if job.is_empty():
+			_clear_task(a)
+			return
+		job.blocked = false
+		if t.add_clear_work(job, a.eff * _star(a, "build") * (1.0 + t.masterwork(shop))):
+			dirty = true
+			_clear_task(a)
+		return
 	if a.task.get("type", "") == "build":
 		var site: Dictionary = t.by_uid(int(a.task.uid))
 		if site.is_empty() or not t.is_build_site(site):
@@ -668,20 +704,41 @@ func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 
 ## 건축소 칸에 앉아 노는 건축공인가 (맡은 현장 없음 · 밥 먹으러 가는 중 · 배고픔 아님 — 배고프면 건축소에서 먹으러 감)
 func _idle_builder(a: Dictionary) -> bool:
-	if a.kind != "seat" or a.task.get("type", "") in ["build", "eat"] or _hungry(a):
+	if a.kind != "seat" or a.task.get("type", "") in ["build", "clear", "eat"] or _hungry(a):
 		return false
 	var shop: Dictionary = _terr().by_uid(int(a.home))
 	return not shop.is_empty() and shop.id == "carpenter" and int(shop.days_left) == 0
 
 
-## 다음 현장을 맡아 그 자리에서 걸어감. 맡았으면 true
+## 다음 일 (현장 · 치울 곳, 공사 줄 순서, C-153)을 맡아 그 자리에서 걸어감. 맡았으면 true.
+## 예비 현장 · 다른 건축공이 맡은 일은 건너뜀. 닿을 옆 칸이 없는 치울 곳은 「길이 막힘」으로 건너뜀
 func _find_site(a: Dictionary) -> bool:
-	var site: Dictionary = next_site(a)
-	if site.is_empty() or not _go(a, door(int(site.uid))):
-		return false
-	a.task = {"type": "build", "uid": int(site.uid)}
-	a.wait = 0
-	return true
+	var t: TerritoryLogic = _terr()
+	for item: Dictionary in t.work_queue():
+		if item.kind == "site":
+			var b: Dictionary = item.b
+			if t.is_pending_site(b) or (crew_on(int(b.uid)) > 0 and int(a.task.get("uid", -1)) != int(b.uid)):
+				continue
+			if not _go(a, door(int(b.uid))):
+				continue
+			a.task = {"type": "build", "uid": int(b.uid)}
+			a.wait = 0
+			return true
+		var job: Dictionary = item.job
+		if crew_on_clear(String(job.key)) > 0 and String(a.task.get("key", "")) != String(job.key):
+			continue
+		var went: bool = false
+		for spot in _clear_spots(job):
+			if _go(a, spot) and (a.cell == spot or not a.path.is_empty()):
+				went = true
+				break
+		job.blocked = not went
+		if not went:
+			continue
+		a.task = {"type": "clear", "key": String(job.key)}
+		a.wait = 0
+		return true
+	return false
 
 
 ## 현장이 생김 (놓기 · 업그레이드 시작 · 예비 현장이 다 참, C-100): 노는 건축공이 그 순간 바로 출발 (쉬던 곳 · 돌아가던 길 그대로에서)

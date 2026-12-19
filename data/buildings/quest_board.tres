@@ -7,6 +7,7 @@ script = ExtResource("1_b6nl3")
 id = "quest_board"
 display_name = "의뢰 게시판"
 cost_wood = 10
+build_seconds = 60
 unlock_by = "first_res"
 unlock_arg = "plank"
 effect_text = "의뢰 쪽지 3장 · 받은 의뢰 2개 · 쪽지는 한 판에 한 번씩 (C-114 · C-141)"

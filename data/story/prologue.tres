@@ -16,7 +16,7 @@ steps = Array[Dictionary]([{
 "title": "수다쟁이 목수"
 }, {
 "chapter": 1,
-"goal": "움막 완공",
+"goal": "움막 놓기",
 "id": "p_hut",
 "night": false,
 "reward": {
@@ -28,7 +28,7 @@ steps = Array[Dictionary]([{
 "title": "지붕 하나"
 }, {
 "chapter": 1,
-"goal": "창고 완공",
+"goal": "창고 놓기",
 "id": "p_storage",
 "night": false,
 "reward": {
@@ -74,7 +74,7 @@ steps = Array[Dictionary]([{
 "title": "일할 손"
 }, {
 "chapter": 1,
-"goal": "식당 완공 + 요리사 칸 1명",
+"goal": "식당 놓기 + 요리사 칸 1명 (공사 중에도)",
 "id": "p_canteen",
 "night": false,
 "reward": {

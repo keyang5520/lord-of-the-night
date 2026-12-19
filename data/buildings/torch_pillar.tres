@@ -8,6 +8,7 @@ id = "torch_pillar"
 display_name = "횃불 기둥"
 cost_wood = 3
 cost_stone = 1
+build_seconds = 60
 effect_text = "교단의 진격: 우리 편 공격 +5% (2개까지). 방어선 안 (C-057)"
 proto = true
 category = "defense"

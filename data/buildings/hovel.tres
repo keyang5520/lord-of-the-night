@@ -7,6 +7,7 @@ script = ExtResource("1_cavko")
 id = "hovel"
 display_name = "움막"
 cost_wood = 4
+build_seconds = 60
 unlock_by = "start"
 effect_text = "어른 2. 잠 회복 −5/시간. 기분 −2 「비가 샘」 (C-033)"
 proto = true

@@ -10,6 +10,7 @@ size = Vector2i(2, 2)
 cost_wood = 10
 cost_stone = 15
 cost_steel = 4
+build_seconds = 120
 unlock_stage = 3
 effect_text = "교단의 진격: 1웨이브 적 −1. 방어선 안 (C-057)"
 proto = true

@@ -16,7 +16,7 @@ const JOBS: Array[String] = ["build", "gather", "food", "cook", "tax", "owner"]
 const JOB_TEXT: Dictionary = {"build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "노는 중"}
 ## 건물 하나를 맡는 일 (칸 1, 비면 그 건물이 멈춤): 요리 = 식당 · 세금 = 징세소 · 주인 = 나머지 (BuildingData.OWNER_JOB)
 const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
-const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (칸이 아직 짓는 중)"}
+const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)"}
 ## 성별 (residents.md 3장, C-020)
 const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 사냥·나무
@@ -627,6 +627,9 @@ func idle_reason(p: Dictionary) -> String:
 		return "rest"
 	if String(p.get("job_pref", "")) == "":
 		return "none"
+	var site: Dictionary = _terr().by_uid(int(p.get("work_pref", 0)))
+	if not site.is_empty() and int(site.days_left) > 0:
+		return "site"  # 공사 중인 칸에 미리 앉음 (C-153): 완공되면 바로 일하러 감, 노는 사람으로 안 셈
 	return "no_seat"
 
 

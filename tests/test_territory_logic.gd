@@ -24,6 +24,7 @@ func _init() -> void:
 	_run("C-148: 집 2레벨 (벽돌 오두막 · 벽돌 숙소, 승급 뒤)", _test_home_level2)
 	_run("1일: 움막 완공 → 떠돌이 받기 = 빈 침대에 바로 (「집 없이」만 노숙)", _test_wanderers_home)
 	_run("개간", _test_clear)
+	_run("C-153: 치우기는 건축공이 시간을 들여 · 공사 줄 하나 · 미리 앉히기 · 밤 근무", _test_clear_jobs)
 	_run("건설·일꾼·완공", _test_build)
 	_run("생산: 징세소·사냥막·병원", _test_production)
 	_run("동료 배치·효율", _test_efficiency)
@@ -185,7 +186,7 @@ func _test_move() -> void:
 	var house: Dictionary = t.buildings[-1]
 	t.place("hunting_lodge", Vector2i(4, 0))
 	var lodge: Dictionary = t.buildings[-1]
-	_hours(t, 3)
+	_hours(t, 6)
 	_check(house.days_left == 0 and lodge.days_left == 0, "오두막 · 사냥막 완공")
 	var p: Dictionary = t.book.people[0]
 	t.book.set_home(p, int(house.uid))
@@ -298,9 +299,9 @@ func _test_clear() -> void:
 	var wood: int = t.wood
 	var stone: int = t.stone
 	_check(not t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)).begins_with("빈 땅이 아님"), "나무 칸은 못 지나가고 못 지음")
-	_check(t.demolish_cell(Vector2i(0, 0)).contains("나무 +2") and t.wood == wood + 2 and t.ground(Vector2i(0, 0)) == "." and t.cleared.has("0,0"), "나무 칸 철거 → 바로 나무 2 · 빈 땅")
-	_check(t.demolish_cell(Vector2i(1, 0)) != "" and t.stone == stone + 2 and t.ground(Vector2i(1, 0)) == ".", "돌 칸 철거 → 바로 돌 2")
-	_check(t.demolish_cell(Vector2i(2, 0)).begins_with("못 함") and t.wood == wood + 2, "빈 땅은 철거할 것이 없음")
+	_check(t.clear_cell_now(Vector2i(0, 0)).contains("나무 +2") and t.wood == wood + 2 and t.ground(Vector2i(0, 0)) == "." and t.cleared.has("0,0"), "나무 칸 철거 → 바로 나무 2 · 빈 땅")
+	_check(t.clear_cell_now(Vector2i(1, 0)) != "" and t.stone == stone + 2 and t.ground(Vector2i(1, 0)) == ".", "돌 칸 철거 → 바로 돌 2")
+	_check(t.clear_cell_now(Vector2i(2, 0)).begins_with("못 함") and t.wood == wood + 2, "빈 땅은 철거할 것이 없음")
 	_check(t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)) == "" and t.clears_today == 2, "치운 자리는 걷고 지을 수 있음 (오늘 2칸)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.ground(Vector2i(0, 0)) == "." and copy.ground(Vector2i(1, 0)) == ".", "저장: 치운 칸")
@@ -311,8 +312,67 @@ func _test_clear() -> void:
 	_real_cellar(o)
 	o.map.rows[0] = "F" + o.map.rows[0].substr(1)
 	o.wood = o.logistics.capacity("wood")
-	o.demolish_cell(Vector2i(0, 0))
+	o.clear_cell_now(Vector2i(0, 0))
 	_check(o.wood == o.logistics.capacity("wood") + 2 and o.logistics.overflowing(), "상한이면 넘침 (창에서 버릴 것을 고름)")
+
+
+## C-153: 철거 도구 = 치울 곳 표시 → 건축공이 옆 칸까지 걸어가 30 · 45 · 90분 → 보상. 공사 줄 하나 (site_seq) · 길 막힘 · 저장 · 미리 앉히기 · 밤 근무
+func _test_clear_jobs() -> void:
+	var t := _flat()
+	t.book.set_job(t.book.people[0], "build")
+	var row0: String = t.map.rows[0]
+	t.map.rows[0] = "FFR" + row0.substr(3)
+	for y in [4, 5, 6]:  # (5,5) 나무를 나무가 둘러쌈 (옆 칸이 막힘)
+		var r: String = t.map.rows[y]
+		t.map.rows[y] = r.substr(0, 4) + ("FFF" if y == 5 else ".F.") + r.substr(7)
+	t.logistics.dirty = true
+	_check(t.demolish_cell(Vector2i(0, 0)) == "치울 곳으로 표시" and t.ground(Vector2i(0, 0)) == "F" and t.clear_jobs.size() == 1, "철거 클릭 = 치울 곳 표시 (아직 나무)")
+	_check(t.place_block_reason("hovel", Vector2i(0, 0)) == "빈 땅이 아님 (치우는 중)", "치울 곳 위엔 못 지음 (%s)" % t.place_block_reason("hovel", Vector2i(0, 0)))
+	_check(t.demolish_cell(Vector2i(0, 0)) == "치우기 취소" and t.clear_jobs.is_empty(), "다시 클릭 = 취소 (무료)")
+	_check(t.demolish_cell(Vector2i(3, 0)).begins_with("못 함"), "빈 땅은 표시 안 됨")
+	_check(t.mark_clear_box(Vector2i(2, 0), Vector2i(0, 0)) == 3 and t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key)) == ["0,0", "1,0", "2,0"], "끌기 = 사각형 안 3칸을 왼쪽 위부터 (%s)" % [t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key))])
+	_check(t.clear_jobs[0].min == 30.0 and t.clear_jobs[2].min == 45.0, "나무 30분 · 돌 45분 (★1 기준)")
+	t.place("hovel", Vector2i(14, 2))
+	var q: Array[Dictionary] = t.work_queue()
+	_check(q.size() == 4 and q[3].kind == "site", "공사 줄 하나: 치울 곳 3 → 움막 현장 (주문 순서)")
+	var wood: int = t.wood
+	var stone: int = t.stone
+	var started: int = -1
+	for i in 300:
+		if t.clears_today >= 1:
+			break
+		t.work_until(t.minute + 1)
+		if started < 0 and t.logistics.crew_on_clear("0,0", false) > 0:
+			started = t.minute
+	_check(t.clear_jobs.size() == 2 and t.ground(Vector2i(0, 0)) == "." and t.wood == wood + 2 and t.clears_today == 1 and t.minute - started >= 29 and t.minute - started <= 31,
+		"건축공이 옆 칸까지 걸어가 30분 → 첫 칸 빈 땅 · 나무 +2 (치운 시간 %d분)" % (t.minute - started))
+	_check(t.take_clear_pops().size() == 1, "다 치운 칸 머리 위 「+나무 2」")
+	var mid: Dictionary = t.to_dict()
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(mid)))
+	_check(copy.clear_jobs.size() == 2 and copy.clear_jobs[0].cell == Vector2i(1, 0) and float(copy.clear_jobs[0].work_min) == float(t.clear_jobs[0].work_min), "저장: 치울 곳 · 진행")
+	t.take_events()
+	t.work_until(t.minute + 120)
+	_check(t.clear_jobs.is_empty() and t.wood == wood + 4 and t.stone == stone + 2, "줄 순서대로 다 치움 (나무 +4 · 돌 +2)")
+	var ev: Array[String] = t.take_events()
+	_check(ev.filter(func(l: String) -> bool: return l.begins_with("치울 곳을 다 치웠습니다")).size() == 1, "줄이 비면 사건 기록 한 줄 (%s)" % [ev])
+	# 길 막힘: 나무에 둘러싸인 칸은 건너뜀 → 옆 칸을 치우면 다시 차례
+	_deliver(t)  # 움막 현장은 끝냄
+	t.mark_clear(Vector2i(5, 5))
+	t.work_until(t.minute + 5)
+	_check(t.clear_jobs.size() == 1 and bool(t.clear_jobs[0].blocked), "닿을 옆 칸이 없으면 「길이 막힘」으로 건너뜀")
+	t.mark_clear(Vector2i(5, 4))
+	t.work_until(t.minute + 120)
+	_check(t.clear_jobs.is_empty() and t.ground(Vector2i(5, 5)) == ".", "옆 칸을 치우면 막힌 칸도 치움")
+	# 공사 중 칸 미리 앉히기 (C-153 2장)
+	t.place("lumber_yard", Vector2i(14, 6))
+	var yard: Dictionary = t.buildings[-1]
+	var p: Dictionary = t.book.people[1]
+	_check(yard.days_left > 0 and t.book.seat(p, int(yard.uid)) and p.job == "idle" and t.book.idle_reason(p) == "site" and not t.idle_people().has(p),
+		"공사 중 벌목장 칸에 미리 앉힘 → 「공사 중」 (노는 사람으로 안 셈)")
+	_deliver(t)
+	_check(int(p.work) == int(yard.uid) and p.job == "gather", "완공되면 바로 그 칸에서 일함")
+	# 밤 근무 건축공: 밤새 480분 × ★ 어치를 줄 순서대로
+	_check(t.rules.night_build_minutes == 480 and t.night_build_budget() == 0.0, "밤 근무 건축공이 없으면 밤 공사 0")
 
 
 func _test_build() -> void:
@@ -324,13 +384,13 @@ func _test_build() -> void:
 	var house: Dictionary = t.buildings[-1]
 	_check(house.days_left == 1 and t.housing() == 0 and t.under_construction() == 1 and t.is_build_site(house) and t.build_queue() == [house],
 		"현장 1곳: 건축공을 기다림")
-	_hours(t, 2)
+	_hours(t, 4)
 	_check(house.days_left == 0 and t.housing() == 2 and t.book.homeless().is_empty() and t.take_events().has("완공: 오두막"),
 		"건축공이 걸어가 혼자 뚝딱 완공 (사건 기록에 완공)")
 	_check(t.just_completed == house.uid, "방금 완공된 건물 (화면이 그 창을 엶)")
 	_rich(t)
 	_check(t.builders() == 2, "영지민 2명 모두 건축공 (건축소 1레벨 칸 2)")
-	_check(t.place("tax_office", Vector2i(3, 0)) and t.buildings[-1].days_left == 1 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 10.0, "징세소 현장: 1단계 10분")
+	_check(t.place("tax_office", Vector2i(3, 0)) and t.buildings[-1].days_left == 1 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 120.0, "징세소 현장: 2×2 120분 (C-153)")
 	var vault_uid: int = t.buildings[-1].uid
 	t.place("smithy", Vector2i(0, 4))
 	var smithy_uid: int = t.buildings[-1].uid
@@ -459,19 +519,19 @@ func _test_build_time() -> void:
 		var b: Dictionary = t.buildings[-1]
 		var start: int = -1
 		var guard: int = 0
-		while b.days_left > 0 and guard < 300:
+		while b.days_left > 0 and guard < 600:
 			t.work_until(t.minute + 1)
 			guard += 1
 			if start < 0 and t.logistics.crew_on(b.uid, false) > 0:
 				start = t.minute - 1
 		took.append(t.minute - start)
-	_check(took[0] >= 10 and took[0] <= 11 and took[1] >= 6 and took[1] <= 8, "오두막 10분: 건축 ★1 %d분 · ★2 %d분 (×1.5 빠름)" % took)
+	_check(took[0] >= 120 and took[0] <= 122 and took[1] >= 80 and took[1] <= 82, "오두막 120분 (C-153): 건축 ★1 %d분 · ★2 %d분 (×1.5 빠름)" % took)
 	var u := _flat()
 	_rich(u)
 	var lodge := _built(u, "hunting_lodge", Vector2i(0, 0))
 	u.items["hide"] = 3
 	u.upgrade(lodge.uid)
-	_check(u.build_minutes(lodge) == 15.0 and u.upgrade_block_reason(lodge.uid) == "올리는 중", "업그레이드 2레벨: 10분 × 1.5 = 15분")
+	_check(u.build_minutes(lodge) == 180.0 and u.upgrade_block_reason(lodge.uid) == "올리는 중", "업그레이드 2레벨: 120분 × 1.5 = 180분")
 	_deliver(u)
 	_check(lodge.level == 2 and not lodge.get("upgrading", false), "공사가 끝나면 바로 레벨이 오름 (낮이 끝날 때까지 안 기다림)")
 
@@ -811,7 +871,7 @@ func _test_first_minutes() -> void:
 		"14:00 늦게 도착한 지원자 (성별 %s · 벌목 솜씨)" % [late.get("person", {}).get("gender", "?")])
 	# 처음 빈 땅: 세바스 한 줄
 	t.map.rows[5] = "F" + t.map.rows[5].substr(1)
-	t.demolish_cell(Vector2i(0, 5))
+	t.clear_cell_now(Vector2i(0, 5))
 	var got: Array[String] = t.take_events()
 	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 5) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
@@ -1454,13 +1514,13 @@ func _test_ruins() -> void:
 	_check(t.place_block_reason("house", Vector2i(4, 9)).begins_with("빈 땅이 아님"), "폐허 위에는 새로 못 지음")
 	# C-059: 잔해 철거 클릭 한 번 → 보상 + 재료가 바로 자원에, 폐허는 치워져 빈 땅
 	var wood: int = t.wood
-	var line: String = t.demolish_cell(Vector2i(14, 14))
+	var line: String = t.clear_cell_now(Vector2i(14, 14))
 	_check(line.begins_with("잔해를 치웠습니다") and t.cleared_ruins.has("ruin_house_b") and t.ground(Vector2i(13, 13)) != "X" and t.ruin_at(Vector2i(14, 14)).is_empty(),
 		"주거지 잔해 철거 → 바로 치워져 빈 땅 (%s)" % line)
 	_check(t.wood >= wood + 4, "재료 나무 4 · 돌 2도 바로 자원에 (나무 %d → %d)" % [wood, t.wood])
 	_check(t.searches_left("ruin_house_b") == 0 and t.place_block_reason("hovel", Vector2i(13, 13)) == "", "치운 자리는 다시 못 치우고, 새로 지을 수 있음")
 	var gold2: int = t.gold
-	t.demolish_cell(Vector2i(4, 9))
+	t.clear_cell_now(Vector2i(4, 9))
 	_check(t.gold >= gold2 + 10 and t.available("steel") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 잔해: 금화 10 · 강철 2, 치워짐 (%d → %d, 강철 %d)" % [gold2, t.gold, t.available("steel")])
 	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5 (C-109: 둘레 효과 없음)
 	_rich(t)
@@ -1481,7 +1541,7 @@ func _test_ruins() -> void:
 	# 런: 소모품은 소지품으로
 	var run := _field_run()
 	run.territory = _open(TerritoryLogic.new(m, t.rules))
-	run.territory.demolish_cell(Vector2i(14, 14))
+	run.territory.clear_cell_now(Vector2i(14, 14))
 	run.run_day()
 	_check(run.inventory.get("potion_small", 0) >= 1 and not run.territory.items.has("potion_small"), "잔해에서 나온 회복약은 소지품으로")
 
@@ -2022,7 +2082,7 @@ func _test_hours() -> void:
 	var made: int = int(line.get_slice("+", 1).get_slice(" ", 0))
 	_check(made >= t.plank - plank and made >= 10, "보고 줄은 하루에 만든 판자 합 (%s, 창고에 들어온 판자 +%d)" % [line, t.plank - plank])
 	_check(hans.fatigue == 48, "16시간 근무 (06:00~22:00): 피로 +48 (실제 %d)" % hans.fatigue)
-	# 공사: 1단계 10초 (게임 10분) — 저장해도 진행이 남음
+	# 공사: 징세소 120분 (C-153) — 저장해도 진행이 남음
 	_rich(t)
 	t.book.set_job(t.book.people[1], "build")  # 그레타가 지음
 	t.place("tax_office", Vector2i(12, 7))
@@ -2035,11 +2095,11 @@ func _test_hours() -> void:
 		guard += 1
 	t.work_until(t.minute + 4)
 	var left: int = t.build_minutes_left(house)
-	_check(before == 10 and left >= 5 and left <= 7, "공사: 건축 영지민이 붙어 4분 → 남은 시간 %d → %d초" % [before, left])
+	_check(before == 120 and left >= 115 and left <= 117, "공사: 건축 영지민이 붙어 4분 → 남은 시간 %d → %d분" % [before, left])
 	var copy := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.minute == t.minute and copy.build_minutes_left(copy.buildings[-1]) == left, "저장: 낮 시각 · 공사 진행")
-	t.work_until(t.minute + 10)
-	_check(house.days_left == 0, "10초가 차면 완공")
+	t.work_until(t.minute + 120)
+	_check(house.days_left == 0, "120분이 차면 완공")
 	# 06:00 정리는 하루 한 번 (화면이 들어오자마자 부름)
 	var g := _open(TerritoryLogic.new(m, t.rules))
 	g.day = 0
@@ -2297,7 +2357,7 @@ func _test_hauling_hands() -> void:
 	t.place("house", Vector2i(6, 0))
 	var most: int = 0
 	var double: bool = false
-	for i in 90:
+	for i in 400:
 		t.work_until(t.minute + 1)
 		var busy: int = 0
 		for b in t.buildings:
@@ -2592,7 +2652,7 @@ func _test_big_map() -> void:
 	while m.tile(tree) != "F":
 		tree.x += 1
 	t.ground_rebuild = false
-	t.demolish_cell(tree)
+	t.clear_cell_now(tree)
 	_check(t.ground(tree) == "." and t.ground_changes.has(tree) and not lg.dirty and lg.walkable(tree), "나무 칸을 치우면 그 칸만 고침 (길찾기 전체를 다시 안 만듦)")
 	# 옛 20×20 저장 → 가운데로 옮김
 	var old_map: TerritoryMapData = load("res://data/territory/home_basin.tres")

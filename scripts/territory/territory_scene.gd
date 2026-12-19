@@ -112,6 +112,9 @@ const CHATTER_GAP: float = 3.0
 var chatter_on: bool = true
 var _chatter: ChatterLogic
 var _bubbles: Array[Dictionary] = []
+## 다 치운 칸 머리 위 「+나무 2」 (C-153): [{cell, text, left (초)}]. PeopleLayer가 떠오르며 흐려지게 그림
+var _pops: Array[Dictionary] = []
+const POP_SECONDS: float = 1.6
 var _chatter_wait: float = CHATTER_GAP
 var _chatter_rng := RandomNumberGenerator.new()
 var _skipping: bool = false
@@ -261,6 +264,11 @@ func _ready() -> void:
 
 ## 영지민 혼잣말: 시계가 갈 때만 CHATTER_GAP초마다 한 명 (떠 있는 말이 CHATTER_MAX개 아래일 때). 말풍선은 PeopleLayer가 그림
 func _update_chatter(delta: float) -> void:
+	for pop: Dictionary in _t.take_clear_pops():
+		_pops.append({"cell": pop.cell, "text": pop.text, "left": POP_SECONDS})
+	for pop in _pops:
+		pop.left -= delta
+	_pops = _pops.filter(func(pop: Dictionary) -> bool: return pop.left > 0.0)
 	for b in _bubbles:
 		b.left -= delta
 	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and not _t.book.by_id(int(b.pid)).is_empty())
@@ -363,29 +371,55 @@ func _ask_dismiss() -> void:
 			_refresh(), {"no_only": true, "no_text": "새 사람을 돌려보낸다", "no_name": "DismissNone", "extra": [list]})
 
 
-## C-031 ⑦ 다음 일까지 빨리 감기 (C-118: 5배속): 급한 일이 없고 · 지을 수 있는 게 하나도 없고 · 떠 있는 창이 없을 때만
+## C-031 ⑦ 다음 일까지 빨리 감기 (C-118: 5배속, C-153: 낮 동안 늘 보임). 보이기는 show_skip, 누를 수 있기는 여기 (창 · 보고 · 하루 끝 · 도구를 쥠이면 못 누름)
 func can_skip() -> bool:
-	if _day_done or _report_box.visible or _modal_up() or _mode != Mode.SELECT:
-		return false
-	return _tabs.urgent_items().is_empty() and not _t.anything_buildable()
+	return show_skip() and not (_report_box.visible or _modal_up() or _mode != Mode.SELECT)
 
 
+## ▶▶▶ 버튼을 보이나: 낮 동안 늘 (18:00 뒤엔 [새벽까지 ▶▶]가 대신)
+func show_skip() -> bool:
+	return not _day_done and not can_skip_to_dawn()
+
+
+## 누를 때 이미 있던 급한 일 · 지을 수 있던 건물 (이것들로는 안 멈춤, C-153)
+var _skip_urgent: Array[String] = []
+var _skip_buildable: Array[String] = []
 func start_skip() -> void:
 	if not can_skip():
 		return
 	_skipping = true
-	_skip_events = _events.size()
+	_skip_urgent = _urgent_texts()
+	_skip_buildable = _buildable_ids()
 	if _speed == 0:
 		_set_speed(1)
 	_log("다음 일까지 빨리 감습니다 ▶▶▶")
 	_skip_events = _events.size()
 
 
-## 넘기는 중 멈춤: 새 사건 기록 (바람 · 완공 · 수확 · 광장 축제 …) · 급한 일 · 지을 수 있게 됨 · 창
+func _urgent_texts() -> Array[String]:
+	var list: Array[String] = []
+	for item: Dictionary in _tabs.urgent_items():
+		list.append(String(item.get("text", "")).get_slice(" (", 0))  # 괄호 속 수가 바뀌는 것은 같은 일로 봄
+	return list
+
+
+func _buildable_ids() -> Array[String]:
+	var list: Array[String] = []
+	for data in TerritoryLogic.buildable_list(_t.stage):
+		if _t.build_lock(data.id) == "" and not data.ruin_only and _t.can_pay(data.cost()):
+			list.append(String(data.id))
+	return list
+
+
+## 넘기는 중 멈춤 (C-153): 새로 생긴 사건 기록 · 새로 생긴 급한 일 · 새로 지을 수 있게 된 건물 · 창 · 18:00
 func _check_skip() -> void:
 	if not _skipping:
 		return
-	if _events.size() > _skip_events or not _tabs.urgent_items().is_empty() or _t.anything_buildable() or _report_box.visible or _day_done:
+	var stop: bool = _events.size() > _skip_events or _report_box.visible or _day_done or not show_skip() or _modal_up()
+	if not stop:
+		stop = _urgent_texts().any(func(s: String) -> bool: return not _skip_urgent.has(s)) \
+			or _buildable_ids().any(func(s: String) -> bool: return not _skip_buildable.has(s))
+	if stop:
 		_skipping = false
 		_refresh()
 
@@ -1041,14 +1075,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 		Mode.DEMOLISH:
 			var b: Dictionary = _t.building_at(cell)
 			if b.is_empty():
-				var line: String = _t.demolish_cell(cell)  # 나무 · 돌 칸 · 잔해 (C-059 3장)
-				if line.begins_with("못 함"):
-					_prompt.text = ""  # C-115: 철거 안내 글 없음
-				else:
-					_prompt.text = line
-					_log(line)
-					if _selected_ruin != "" and _t.cleared_ruins.has(_selected_ruin):
-						_selected_ruin = ""
+				var line: String = _t.demolish_cell(cell)  # 나무 · 돌 칸 · 잔해 → 치울 곳 표시 · 다시 누르면 취소 (C-153)
+				_prompt.text = "" if line.begins_with("못 함") else line  # C-115: 철거 안내 글 없음 · 표시는 사건 기록에 안 남김
 			else:
 				_ask_demolish(b)  # 건물은 확인 창 → [예]일 때만 (C-071). 나무 · 돌 · 잔해 칸은 위에서 바로
 		Mode.SELECT:
@@ -1070,6 +1098,14 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			if b.is_empty() and not _castle_selected:
 				# 나무 · 돌 · 잔해 칸은 글 없음 (C-115)
 				_prompt.text = "" if _t.ground(cell) in ["X", "F", "R"] else "빈 땅이에요. 아래 가운데 「건설」(1)에서 지을 건물을 고른 뒤 여기를 클릭하세요."
+	_refresh()
+
+
+## 철거 도구로 끌기 (C-153): 시작 칸이 치울 곳이면 사각형 안 표시를 모두 취소, 아니면 모두 표시
+func _clear_box(from: Vector2i, to: Vector2i) -> void:
+	var cancel: bool = not _t.clear_job_at(from).is_empty()
+	var n: int = _t.mark_clear_box(from, to, cancel)
+	_prompt.text = ("치우기 취소 %d곳" if cancel else "치울 곳으로 표시 %d곳") % n if n > 0 else ""
 	_refresh()
 
 
@@ -2146,6 +2182,17 @@ func _refresh_todos() -> void:
 	if _journal_button != null:
 		_journal_button.text = "일지" + (" •" if _run != null and _run.quests != null and _run.quests.dot else "")
 	_todo_box.visible = open
+	var counts: Vector2i = queue_counts()
+	if counts.x + counts.y > 0 and not _day_done:  # 공사 줄 한 줄 (C-153): 누르면 건축소 창 「공사 줄」
+		var q := Button.new()
+		q.name = "QueueTodo"
+		q.flat = true
+		q.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		q.text = "🔨 공사 짓는 중 %d · 기다림 %d" % [counts.x, counts.y]
+		q.add_theme_font_size_override("font_size", 13)
+		q.pressed.connect(open_queue)
+		q.mouse_filter = Control.MOUSE_FILTER_IGNORE if _guide.hard_active() else Control.MOUSE_FILTER_STOP  # 1장 꼭 따라가기 동안엔 고리 클릭을 가리지 않게
+		_todo_box.add_child(q)
 	var main_quest: String = _run.quests.main_line() if _run != null and _run.quests != null else ""  # 메인 + 하위 단계 · 💀 (C-141)
 	if main_quest != "":  # 1막 메인퀘스트 (C-133): 맨 위 금색 한 줄
 		var mq := Label.new()
@@ -2314,6 +2361,8 @@ func _refresh_side() -> void:
 			_side.add_child(boxes)
 		else:
 			boxes.free()
+		if b.days_left == 0 and b.id == "carpenter":  # 공사 줄 (C-153)
+			_queue_section()
 		if b.days_left == 0 and Kitchen.is_kitchen(b):  # 식당 · 빵집 목표량 · 메뉴 (C-130)
 			_dish_section(b)
 		if b.days_left == 0 and _t.logistics.is_craft(b):  # 가공 주문 (C-077)
@@ -2751,6 +2800,8 @@ func _hands_section(b: Dictionary, parent: Control) -> void:
 			slot.text = p.name.left(1)
 			slot.name = "Hand_%d" % int(p.id)
 			slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
+			if b.days_left > 0:  # 공사 중 칸에 미리 앉음 (C-153): 얼굴 흐리게
+				slot.modulate = Color(1, 1, 1, 0.5)
 			var key: String = "p:%d" % p.id
 			slot.pressed.connect(func() -> void: _select_person(key))
 			slot.gui_input.connect(func(event: InputEvent) -> void:  # 오른쪽 클릭 = 바로 뺌, 확인 없음 (C-116)
@@ -2767,6 +2818,12 @@ func _hands_section(b: Dictionary, parent: Control) -> void:
 			slot.pressed.connect(func() -> void: _picker.open(int(b.uid), "hands"))
 		circles.add_child(slot)
 	col.add_child(circles)
+	if b.days_left > 0 and not hands.is_empty():  # C-153: 미리 앉힌 사람은 완공되면 바로 일하러 감
+		var wait := Label.new()
+		wait.text = "공사 중 — 완공되면 바로 일하러 갑니다"
+		wait.add_theme_font_size_override("font_size", 11)
+		wait.add_theme_color_override("font_color", Color(0.78, 0.75, 0.82))
+		col.add_child(wait)
 	parent.add_child(col)
 	for slot in flashing:  # 노랗게 맥박 (창을 다시 그리면 버튼과 같이 사라짐)
 		var tw: Tween = slot.create_tween().set_loops()
@@ -2781,21 +2838,192 @@ func unseat_hand(p: Dictionary, b: Dictionary) -> void:
 	_refresh()
 
 
-## 잔해 패널 (C-059): 철거 한 번에 보상 + 재료, 폐허는 치워짐
+## 잔해 패널 (C-059 · C-153): 치울 곳으로 표시 → 건축공이 와서 치움 → 보상 + 재료, 폐허는 빈 땅
 func _ruin_view(ruin_id: String) -> void:
 	var r: Dictionary = _t.map.ruin(ruin_id)
+	var at := Vector2i(int(r.x), int(r.y))
+	var job: Dictionary = _t.clear_job_at(at)
 	_side_label(r.name, 20)
-	_side_label("「철거」로 누르면 바로 치워져 빈 땅이 되고, 쓸 만한 것과 재료가 나와요.", 13)
+	_side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 쓸 만한 것과 재료가 나와요." % int(_t.rules.clear_minutes.get("ruin", 90)), 13)
+	if not job.is_empty():
+		var state: String = "치우는 중 · %d분 남음" % _t.clear_minutes_left(job) if _t.logistics.crew_on_clear(String(job.key), false) > 0 \
+			else ("길이 막힘 (옆 칸이 막혀 건축공이 닿지 못함)" if bool(job.get("blocked", false)) else "공사 줄 %d번째" % queue_rank(String(job.key)))
+		_side_label(state, 12)
 	var clear := Button.new()
-	clear.text = "잔해 치우기"
+	clear.name = "RuinClear"
+	clear.text = "치우기 취소" if not job.is_empty() else "치울 곳으로 표시"
 	clear.disabled = _day_done or _t.cleared_ruins.has(ruin_id)
 	clear.pressed.connect(func() -> void:
-		var line: String = _t.demolish_cell(Vector2i(int(r.x), int(r.y)))
-		_prompt.text = line
-		_log(line)
-		_selected_ruin = ""
+		_prompt.text = _t.demolish_cell(at)
 		_refresh())
 	_side.add_child(clear)
+
+
+## 공사 줄 수 (C-153): x = 짓는 중 (건축공이 닿아 일하는 중), y = 기다림
+func queue_counts() -> Vector2i:
+	var busy: int = 0
+	var list: Array[Dictionary] = _t.work_queue()
+	for item: Dictionary in list:
+		if (item.kind == "site" and _t.logistics.crew_on(int(item.b.uid), false) > 0) or (item.kind == "clear" and _t.logistics.crew_on_clear(String(item.job.key), false) > 0):
+			busy += 1
+	return Vector2i(busy, list.size() - busy)
+
+
+## 건축소 창이 열려 있나 (지도 위 치울 곳 순번을 보임)
+func queue_open() -> bool:
+	return _selected_uid != 0 and String(_t.by_uid(_selected_uid).get("id", "")) == "carpenter"
+
+
+## 할 일 상자 「🔨 공사 …」 → 건축소 창 (공사 줄)
+func open_queue() -> void:
+	for b in _t.buildings:
+		if b.id == "carpenter" and int(b.days_left) == 0:
+			_selected_uid = int(b.uid)
+			_selected_ruin = ""
+			_castle_selected = false
+			_side_view = ""
+			_refresh()
+			return
+
+
+## 펼친 치울 곳 묶음 (첫 key)
+var _queue_open_groups: Dictionary = {}
+
+## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · ▲ 맨 앞 · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침)
+func _queue_section() -> void:
+	var list: Array[Dictionary] = _t.work_queue()
+	_side_label("공사 줄 %d" % list.size() if not list.is_empty() else "공사 줄: 비어 있음", 14)
+	var box := VBoxContainer.new()
+	box.name = "WorkQueue"
+	box.add_theme_constant_override("separation", 2)
+	var i: int = 0
+	while i < list.size():
+		var item: Dictionary = list[i]
+		if item.kind == "clear":
+			var run: Array[Dictionary] = [item]
+			while i + run.size() < list.size() and list[i + run.size()].kind == "clear" and String(list[i + run.size()].job.kind) == String(item.job.kind) and String(item.job.kind) != "ruin":
+				run.append(list[i + run.size()])
+			if run.size() > 1 and not _queue_open_groups.has(String(item.job.key)):
+				box.add_child(_queue_group_row(i + 1, run))
+				i += run.size()
+				continue
+		box.add_child(_queue_row(i + 1, item))
+		i += 1
+	_side.add_child(box)
+
+
+func _queue_name(item: Dictionary) -> String:
+	if item.kind == "site":
+		var b: Dictionary = item.b
+		return TerritoryLogic.building_data(b.id).display_name + (" (Lv%d로)" % (int(b.get("level", 1)) + 1) if b.get("upgrading", false) else "")
+	return {"F": "나무 칸", "R": "돌 칸"}.get(String(item.job.kind), "잔해")
+
+
+func _queue_state(item: Dictionary) -> String:
+	if item.kind == "site":
+		var b: Dictionary = item.b
+		if _t.is_pending_site(b):
+			return "재료 기다림 (%s)" % _t.blueprint_text(b)
+		if _t.logistics.crew_on(int(b.uid), false) > 0:
+			return "짓는 중 · 남은 %s" % _hm(_t.build_minutes_left(b))
+		return "건축공 기다림"
+	var job: Dictionary = item.job
+	if _t.logistics.crew_on_clear(String(job.key), false) > 0:
+		return "치우는 중 · 남은 %s" % _hm(_t.clear_minutes_left(job))
+	if bool(job.get("blocked", false)):
+		return "길이 막힘"
+	return "건축공 기다림"
+
+
+## 「1시간 20분」 · 「40분」
+static func _hm(minutes: int) -> String:
+	return "%d시간 %d분" % [minutes / 60, minutes % 60] if minutes >= 60 and minutes % 60 != 0 else ("%d시간" % (minutes / 60) if minutes >= 60 else "%d분" % minutes)
+
+
+func _queue_row(rank: int, item: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	var label := Button.new()
+	label.flat = true
+	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = "%d. %s — %s" % [rank, _queue_name(item), _queue_state(item)]
+	label.add_theme_font_size_override("font_size", 12)
+	label.clip_text = true
+	label.tooltip_text = label.text + "\n누르면 그 자리로"
+	var cell: Vector2 = _t.center_of(item.b) if item.kind == "site" else Vector2(item.job.cell) + Vector2(0.5, 0.5)
+	label.pressed.connect(func() -> void: _grid.focus_cell(cell))
+	row.add_child(label)
+	var up := Button.new()
+	up.text = "▲"
+	up.tooltip_text = "맨 앞으로"
+	up.disabled = _day_done or rank == 1
+	up.pressed.connect(func() -> void:
+		if item.kind == "site":
+			_t.blueprint_first(int(item.b.uid))
+		else:
+			_t.clear_first(String(item.job.key))
+		_t.logistics.wake_builders()
+		_refresh())
+	row.add_child(up)
+	var x := Button.new()
+	x.text = "✕"
+	x.tooltip_text = "취소 (현장은 확인 창 · 낸 것 전부 돌려받음, 치울 곳은 바로)"
+	x.disabled = _day_done
+	x.pressed.connect(func() -> void:
+		if item.kind == "site":
+			_ask_demolish(item.b)
+		else:
+			_t.unmark_clear(item.job.cell)
+			_refresh())
+	row.add_child(x)
+	return row
+
+
+## 이어진 치울 곳 묶음 한 줄 「3. 나무 칸 × 6 ▾」 (▲ · ✕는 묶음 전부)
+func _queue_group_row(rank: int, run: Array[Dictionary]) -> Control:
+	var row := HBoxContainer.new()
+	var first: Dictionary = run[0].job
+	var label := Button.new()
+	label.flat = true
+	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = "%d. %s × %d ▾ — %s" % [rank, _queue_name(run[0]), run.size(), _queue_state(run[0])]
+	label.add_theme_font_size_override("font_size", 12)
+	label.tooltip_text = "누르면 펼침"
+	label.pressed.connect(func() -> void:
+		_queue_open_groups[String(first.key)] = true
+		_grid.focus_cell(Vector2(first.cell) + Vector2(0.5, 0.5))
+		_refresh())
+	row.add_child(label)
+	var up := Button.new()
+	up.text = "▲"
+	up.disabled = _day_done or rank == 1
+	up.pressed.connect(func() -> void:
+		for k in range(run.size() - 1, -1, -1):
+			_t.clear_first(String(run[k].job.key))
+		_t.logistics.wake_builders()
+		_refresh())
+	row.add_child(up)
+	var x := Button.new()
+	x.text = "✕"
+	x.disabled = _day_done
+	x.pressed.connect(func() -> void:
+		for it: Dictionary in run:
+			_t.unmark_clear(it.job.cell)
+		_refresh())
+	row.add_child(x)
+	return row
+
+
+## 공사 줄에서 몇 번째인가 (1부터, 없으면 0): 현장 key = "site:uid", 치울 곳 = 그 key
+func queue_rank(key: String) -> int:
+	var list: Array[Dictionary] = _t.work_queue()
+	for i in list.size():
+		var item: Dictionary = list[i]
+		var k: String = "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
+		if k == key:
+			return i + 1
+	return 0
 
 
 ## 대장간 패널: 제작 주문 (equipment.md 6장)
@@ -4759,6 +4987,21 @@ class GridView extends Control:
 					scene._on_cell_clicked(screen_to_cell(click.position), MOUSE_BUTTON_RIGHT)
 			accept_event()
 			return
+		# 치울 곳 끌기 (C-153): 누른 칸 → 뗀 칸 사각형. 같은 칸이면 그냥 클릭
+		if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.DEMOLISH:
+			var spot: Vector2i = screen_to_cell(click.position)
+			if click.pressed:
+				scene._box_from = spot
+			elif scene._box_from.x >= 0:
+				var start: Vector2i = scene._box_from
+				scene._box_from = Vector2i(-1, -1)
+				if start == spot:
+					scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+				else:
+					scene._clear_box(start, spot)
+			queue_redraw()
+			accept_event()
+			return
 		# 도로 (C-040): 누른 칸 → 뗀 칸 직선
 		if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.ROAD:
 			var at: Vector2i = screen_to_cell(click.position)
@@ -5223,6 +5466,7 @@ class PeopleLayer extends Control:
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 		_draw_ground_marks(t, grid, cs)
+		_draw_clear_marks(t, grid, cs)
 		#_draw_veil_shade(t, grid, cs)  # C-019: 장막탑 그늘 꺼 둠
 		_draw_props(t, grid, cs)
 		_spots.clear()
@@ -5829,6 +6073,44 @@ class PeopleLayer extends Control:
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 			draw_rect(Rect2(top - Vector2(w / 2.0 + 3, 12), Vector2(w + 6, 15)), Color(0, 0, 0, 0.6))
 			draw_string(font, top - Vector2(w / 2.0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.6))
+
+	## 치울 곳 (C-153): 주황 테두리 + 도끼 (나무) · 곡괭이 (돌) · 망치 (잔해), 치우는 중이면 진행 막대.
+	## 줄 순번은 철거 도구를 쥐었거나 공사 줄을 열었을 때만 (나무가 많으면 지저분해서)
+	const CLEAR_COLOR: Color = Color(1.0, 0.6, 0.2)
+	func _draw_clear_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var font: Font = ThemeDB.fallback_font
+		for pop: Dictionary in scene._pops:  # 「+나무 2」 떠오름
+			var k: float = 1.0 - float(pop.left) / scene.POP_SECONDS
+			var at: Vector2 = grid.cell_to_screen(Vector2(pop.cell) + Vector2(0.5, 0.0)) - Vector2(0, cs * 0.3 + k * cs * 0.8)
+			var tw: float = font.get_string_size(String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			draw_string(font, at - Vector2(tw / 2.0, 0), String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.92, 0.6, 1.0 - k * k))
+		if t.clear_jobs.is_empty():
+			return
+		var numbers: bool = scene._mode == Mode.DEMOLISH or scene.queue_open()
+		var rank: int = 0
+		for item: Dictionary in t.work_queue():
+			rank += 1
+			if item.kind != "clear":
+				continue
+			var job: Dictionary = item.job
+			var cells: Array[Vector2i] = t.clear_cells(job)
+			if cells.is_empty():
+				continue
+			var lo: Vector2i = cells[0]
+			var hi: Vector2i = cells[-1]
+			var foot: Rect2 = grid.cell_rect(Vector2(lo), Vector2(hi - lo + Vector2i.ONE))
+			draw_rect(foot.grow(-1), Color(CLEAR_COLOR, 0.9), false, maxf(cs * 0.06, 1.5))
+			var tool: String = {"F": "axe", "R": "pick"}.get(String(job.kind), "hammer")
+			_draw_tool(tool, foot.get_center() + Vector2(0, cs * 0.1), -35.0, 1.0, cs * 0.7)
+			var top: Vector2 = Vector2(foot.get_center().x, foot.position.y)
+			if float(job.work_min) > 0.0:
+				var bar := Rect2(top - Vector2(cs * 0.4, 6), Vector2(cs * 0.8, 4))
+				draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
+				draw_rect(Rect2(bar.position, Vector2(bar.size.x * t.clear_progress(job), bar.size.y)), CLEAR_COLOR)
+			elif bool(job.get("blocked", false)):
+				draw_string(font, top - Vector2(cs * 0.4, 2), "길이 막힘", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.5, 0.45))
+			if numbers:
+				draw_string(font, foot.position + Vector2(2, 10), str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.6))
 
 	## 점선 네모 (예비 현장 테두리, C-081)
 	func _dashed_rect(r: Rect2, color: Color, dash: float) -> void:

@@ -512,14 +512,16 @@ func _run() -> void:
 	for p in scene._t.book.people:
 		p.home = 0
 	scene._t.book.add_builder()  # 건축소 칸에 한 명 (C-059: 건축공만 지음)
-	scene._minute += 180  # 낮 시계 3시간: 건축공이 현장까지 걸어가 지음
+	scene._minute += 180  # 낮 시계 3시간: 건축공이 현장까지 걸어가 지음 (오두막 120분, C-153)
 	scene._run_hours()
-	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059)")
+	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059 · C-153 120분)")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
 	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.begins_with("오두막 완공: ") and scene._prompt.text.ends_with("들어가 삽니다"), "오두막 창이 바로 열림 + 「오두막 완공: … 들어가 삽니다」 (C-078: %s)" % scene._prompt.text)
 	var movers: Array = scene._t.book.people.filter(func(q: Dictionary) -> bool: return int(q.home) == int(built.uid))  # 자동으로 들어온 사람 (C-063: 토빈이 있어 누가 들어올지는 집 배정 규칙대로)
 	var greta: Dictionary = movers[-1] if not movers.is_empty() else scene._t.book.people[1]
+	for i in 3:  # 완공 뒤 미뤄 둔 창 새로 그리기가 끝날 때까지 (C-153: 공사가 길어 완공 순간이 바로 앞)
+		await process_frame
 	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)
 	_check(kick != null, "오두막 창: 자동으로 들어온 %s → 「내보내기」" % greta.name)
 	if kick != null:
@@ -660,10 +662,16 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
 	await process_frame
 	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
-	_check(_find_button(scene._side, "잔해 치우기") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「잔해 치우기」만 (수리 없음, C-059)")
+	_check(_find_button(scene._side, "치울 곳으로 표시") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「치울 곳으로 표시」만 (수리 없음, C-059 · C-153)")
+	await _press(_find_button(scene._side, "치울 곳으로 표시"))
+	await process_frame
+	_check(not scene._t.clear_job_at(Vector2i(int(ruin.x), int(ruin.y))).is_empty() and _find_button(scene._side, "치우기 취소") != null, "「치울 곳으로 표시」 → 공사 줄에 섬 · 버튼은 「치우기 취소」 (C-153)")
+	await _press(_find_button(scene._side, "치우기 취소"))
+	await process_frame
+	_check(scene._t.clear_job_at(Vector2i(int(ruin.x), int(ruin.y))).is_empty(), "「치우기 취소」 → 줄에서 빠짐 (무료)")
 	await _click(_cell(grid, Vector2(9.5, 9.5)))
 	await process_frame
-	_check(_find_button(scene._side, "잔해 치우기") == null, "영주 집 창: 지하실 잔해 없음")
+	_check(_find_button(scene._side, "치울 곳으로 표시") == null, "영주 집 창: 지하실 잔해 없음")
 	# C-082: 건설 카드 창에 잔해 칩 없음 · 철거 도구로 잔해 클릭 → 보상 + 빈 땅
 	_check(scene._tabs.chip_buttons.size() == 10 and not scene._tabs.chip_buttons.has("ruin") and scene._tabs.build_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 10개 (+ C-057 방어 · C-054 설계도 · C-104 사냥, 잔해 없음, C-082)")
 	# C-104: 「마을」 다음 「사냥」 칩 → 사냥 길드 · 사냥꾼 숙소 · 훈련장. 사냥막은 먹거리 그대로
@@ -691,7 +699,10 @@ func _run() -> void:
 		await process_frame
 		await _click(_cell(grid, Vector2(int(ruin_b.x), int(ruin_b.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
 		await process_frame
-		_check(scene._t.cleared_ruins.has("ruin_house_b") and scene._t.wood > wood_before, "철거 도구로 잔해 클릭 → 보상 + 빈 땅 (나무 %d → %d)" % [wood_before, scene._t.wood])
+		_check(not scene._t.cleared_ruins.has("ruin_house_b") and not scene._t.clear_job_at(Vector2i(int(ruin_b.x), int(ruin_b.y))).is_empty(), "철거 도구로 잔해 클릭 → 치울 곳 (아직 안 치움, C-153)")
+		scene._minute += 240  # 건축공이 걸어가 90분 (C-153)
+		scene._run_hours()
+		_check(scene._t.cleared_ruins.has("ruin_house_b") and scene._t.wood > wood_before, "건축공이 치우면 보상 + 빈 땅 (나무 %d → %d)" % [wood_before, scene._t.wood])
 		scene._set_mode(scene.Mode.SELECT)
 
 	# 영지민 (residents.md): 「영지민」 버튼 → 한 명 → 상태창 → 헌혈 빼기 (C-088: 영주 집 창엔 영지민 목록 버튼 없음)
@@ -1398,9 +1409,20 @@ func _test_fell(scene: Control) -> void:
 	_check(scene._mode == scene.Mode.DEMOLISH and (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "「철거」 누름 → 철거 도구")
 	_check(scene._prompt.text == "" and (scene._hud._tool_buttons["demolish"] as Button).tooltip_text == "", "철거 도구를 쥐어도 안내 글 · 툴팁 없음 (C-115, %s)" % scene._prompt.text)
 	var wood_was: int = t.wood
-	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5)))
-	_check(t.ground(corner) == "." and t.wood == wood_was + 2 and scene._prompt.text.contains("치웠습니다"), "나무 칸 클릭 → 바로 빈 땅 + 나무 2 (%s)" % scene._prompt.text)
-	_check(t.ground(corner + Vector2i(1, 0)) == "F", "옆 나무 칸은 그대로 (한 칸씩)")
+	var at_corner: Vector2 = grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(0.5, 0.5))
+	await _click(at_corner)
+	_check(t.ground(corner) == "F" and not t.clear_job_at(corner).is_empty() and scene._prompt.text.contains("치울 곳"), "나무 칸 클릭 → 치울 곳 표시 (아직 나무, C-153: %s)" % scene._prompt.text)
+	_check(t.place_block_reason("hovel", corner).contains("치우는 중"), "치울 곳 위엔 못 지음 (%s)" % t.place_block_reason("hovel", corner))
+	await _click(at_corner)
+	_check(t.clear_job_at(corner).is_empty(), "다시 클릭 → 표시 취소")
+	await _drag(at_corner, grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5)), MOUSE_BUTTON_LEFT)
+	_check(t.clear_jobs.size() == 4, "끌기 → 사각형 안 나무 4칸 표시 (%d)" % t.clear_jobs.size())
+	if t.book.builders().is_empty():
+		t.book.add_builder()
+	scene._minute += 240  # 건축공이 걸어가 칸마다 30분
+	scene._run_hours()
+	_check(t.clear_jobs.is_empty() and t.ground(corner) == "." and t.ground(corner + Vector2i(1, 1)) == "." and t.wood >= wood_was + 8, "건축공이 다 치움 → 빈 땅 · 나무 +2씩 (%d → %d)" % [wood_was, t.wood])
+	_check(scene._events.any(func(l: String) -> bool: return l.contains("치울 곳을 다 치웠습니다")), "줄이 비면 사건 기록 한 줄 「치울 곳을 다 치웠습니다」")
 	# 건물 이동 (C-072): 건물 창 「이동」 → 빈 땅 클릭 = 바로 (확인 창 없음) · Esc = 그대로
 	scene._set_mode(scene.Mode.SELECT)
 	var mv: Dictionary = {}

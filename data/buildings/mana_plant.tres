@@ -14,7 +14,7 @@ cost_brick = 13
 cost_magic = {
 "mana_stone": 3
 }
-build_seconds = 20
+build_seconds = 360
 unlock_by = "first_res"
 unlock_arg = "mana_stone"
 talent_slot = true

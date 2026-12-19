@@ -9,6 +9,7 @@ display_name = "사냥꾼 숙소"
 size = Vector2i(2, 2)
 cost_wood = 20
 cost_stone = 5
+build_seconds = 120
 unlock_by = "night_return"
 effect_text = "침대 2 / 4 · 쉬면 피로 하루 −60 (C-121)"
 proto = true

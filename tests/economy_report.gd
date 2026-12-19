@@ -163,7 +163,7 @@ func _design(t: TerritoryLogic) -> void:
 	for kind: Array in [["stone", "R"], ["wood", "F"]]:
 		while t.amount_of(kind[0]) < CLICK_BELOW and t.clears_today < CLICKS_PER_DAY:
 			var spot: Vector2i = _find_ground(t, kind[1])
-			if spot.x < 0 or t.demolish_cell(spot).begins_with("못 함"):
+			if spot.x < 0 or t.clear_cell_now(spot).begins_with("못 함"):
 				break
 	# 짓는 순서 (C-059: 벌목장 · 채석장 · 농장 1단계 처음, 시작 마을에 창고 · 건축소 · C-022: 2단계에 병원)
 	var want: Array = [["lumber_yard", 1], ["quarry", 1], ["sawmill", 1], ["tax_office", 1], ["hunting_lodge", 1], ["canteen", 1], ["farm", 1]]

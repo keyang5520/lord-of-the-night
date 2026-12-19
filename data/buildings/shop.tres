@@ -10,6 +10,7 @@ size = Vector2i(2, 2)
 cost_wood = 20
 cost_stone = 10
 cost_plank = 6
+build_seconds = 120
 effect_text = "물건을 사고팜 · 장날 특별 물건 (C-086)"
 proto = true
 category = "gold"

@@ -12,7 +12,7 @@ cost_brick = 6
 cost_magic = {
 "alch_oil": 2
 }
-build_seconds = 20
+build_seconds = 180
 unlock_by = "first_res"
 unlock_arg = "alch_oil"
 effect_text = "월광초 1 + 영혼 재 1 → 마법 잉크 1 / 60분. 주문 수만큼 (C-112)"

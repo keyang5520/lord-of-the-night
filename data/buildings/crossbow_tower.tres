@@ -9,6 +9,7 @@ display_name = "석궁 망대"
 size = Vector2i(2, 2)
 cost_wood = 12
 cost_steel = 6
+build_seconds = 120
 effect_text = "교단의 진격 · 초소 방어: 매 웨이브 적 전원 피해. 설계도 (C-054 · C-057)"
 proto = true
 category = "defense"

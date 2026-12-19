@@ -7,6 +7,7 @@ script = ExtResource("1_87thc")
 id = "fence"
 display_name = "나무 울타리"
 cost_wood = 4
+build_seconds = 60
 effect_text = "교단의 진격: 웨이브 처음 3초 앞줄 적이 못 다가옴 (원거리만). 방어선(영주 집 8칸) 안에 있어야 (C-057)"
 proto = true
 category = "defense"

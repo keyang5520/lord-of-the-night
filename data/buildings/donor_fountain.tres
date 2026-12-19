@@ -12,6 +12,7 @@ cost_brick = 5
 cost_magic = {
 "soul_ash": 3
 }
+build_seconds = 60
 effect_text = "효과 없음 (C-109). 설계도 (예배당 보물, C-054)"
 proto = true
 category = "welfare"

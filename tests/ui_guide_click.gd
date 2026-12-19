@@ -65,9 +65,19 @@ func _free_cell(scene: Node) -> Vector2i:
 			for dx in range(-r, r + 1):
 				var cell := c + Vector2i(dx, dy)
 				var px: Vector2 = scene._grid.global_position + scene._grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5))
-				if t.place_block_reason(scene._build_id, cell) == "" and Rect2(200, 120, 700, 330).has_point(px):  # 화면 안쪽 (UI 밑 말고, C-073 3배)
+				if t.place_block_reason(scene._build_id, cell) == "" and Rect2(200, 120, 700, 330).has_point(px) and _margin_ok(t, scene._build_id, cell):  # 화면 안쪽 (UI 밑 말고, C-073 3배)
 					return cell
 	return Vector2i(-1, -1)
+
+
+## 둘레 한 칸에 다른 건물이 없음 (C-153: 공사 중인 현장 옆에 바로 붙여 지어 문이 막히지 않게)
+func _margin_ok(t: TerritoryLogic, id: String, cell: Vector2i) -> bool:
+	var size: Vector2i = TerritoryLogic.building_data(id).size
+	for y in range(-1, size.y + 1):
+		for x in range(-1, size.x + 1):
+			if not t.building_at(cell + Vector2i(x, y)).is_empty():
+				return false
+	return true
 
 
 func _click_cell(scene: Node, cell: Vector2i) -> void:
@@ -193,6 +203,7 @@ func _run() -> void:
 	var yard_minute: float = -1.0
 	var picked_other: bool = false
 	var ledger_lines: Array = []
+
 	for i in 400:
 		await process_frame
 		if gs.guide_busy():  # 단계마다 세바스 대화창
@@ -210,6 +221,7 @@ func _run() -> void:
 			break
 		if not seen.has(id):
 			seen.append(id)
+
 		var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
 		if later == null and scene._report_box.visible:  # 10:00 늦은 지원자 면접
 			later = _find_button(scene._report_box, "받기")
@@ -282,12 +294,30 @@ func _run() -> void:
 					_pass_time(scene)
 			"h_site":
 				_pass_time(scene)
+
 	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
-	_check(guide.is_done("h_owner") and t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("해 질 녘까지 넘깁니다")),
-		"7단계 끝: 식당에 요리사 → 「성문을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
-	_check(seen == ["h_builder", "h_place", "h_site", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
-		"토빈을 건축소에 → 움막 → 현장 → 창고 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
-	_check(said >= 10, "단계마다 세바스 대화창 (%d번)" % said)
+	_check(guide.is_done("h_owner") and not t.book.sent_to(int(guide._canteen().uid)).is_empty() and scene._events.any(func(l: String) -> bool: return l.contains("해 질 녘까지 넘깁니다")),
+		"7단계 끝: 식당 요리사 칸에 미리 한 명 (C-153) → 「성문을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
+	_check(seen == ["h_builder", "h_place", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
+		"토빈을 건축소에 → 움막 (놓으면 넘어감, C-153) → 창고 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
+	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)
+	for k in 60:  # 움막 · 식당이 다 지어질 때까지 시간을 흘림 (C-153: 서장은 완공을 안 기다림)
+		if t.has_owner(guide._canteen()) and t.is_home(guide._first_of("hovel")):
+			break
+		while gs.guide_busy():
+			said += await _close_dialogs(gs)
+		var later_btn: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
+		if later_btn == null and scene._report_box.visible:  # 10:00 늦은 지원자 면접
+			later_btn = _find_button(scene._report_box, "받기")
+		if later_btn != null:  # 1일 10:00 「지붕」 창
+			await _click(later_btn.global_position + later_btn.size / 2.0)
+			continue
+		_pass_time(scene)
+		await process_frame
+	if scene._selection_open():
+		scene._close_selection()  # 식당 창 · 칸 목록을 닫음 (식당 요리사 칸이 둘이라 목록이 남음)
+	_check(t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("제 집이요?")),
+		"완공되면 미리 앉힌 요리사가 일함 · 움막 완공 때 토빈 「제 집이요?」 한 줄 (C-153)")
 	_check(t.audit.ledger_told and not ledger_lines.is_empty() and String(ledger_lines[-1]).contains("한스") and scene._hud._countdown.text.contains("감찰") and scene._hud._day_label.text.begins_with("잿불 마을"),
 		"첫 면접이 닫힌 뒤 「장부에 오르기」 (끝 줄 한스) → 이름 칸 「잿불 마을」 · 감찰 D-n (%s)" % [ledger_lines.back() if not ledger_lines.is_empty() else ""])
 	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()

@@ -13,6 +13,7 @@ cost_magic = {
 "mana_stone": 5,
 "rune_stone": 3
 }
+build_seconds = 240
 unlock_stage = 2
 effect_text = "성 · 열린 포탈 거점에서 출전 (C-117. 1 · 2레벨 차이는 기획이 정할 것)"
 category = "special"

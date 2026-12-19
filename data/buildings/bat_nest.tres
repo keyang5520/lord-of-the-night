@@ -11,6 +11,7 @@ cost_stone = 5
 cost_magic = {
 "shadow_silk": 3
 }
+build_seconds = 60
 effect_text = "밤 지도 박쥐 정찰 +1번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)"
 proto = true
 category = "village"

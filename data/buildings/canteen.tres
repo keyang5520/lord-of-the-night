@@ -9,6 +9,7 @@ display_name = "식당"
 size = Vector2i(3, 3)
 cost_gold = 10
 cost_wood = 30
+build_seconds = 240
 unlock_by = "start"
 talent_slot = true
 fit_job = "cook"

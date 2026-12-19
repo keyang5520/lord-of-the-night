@@ -8,6 +8,7 @@ id = "farm"
 display_name = "농장"
 size = Vector2i(3, 3)
 cost_wood = 20
+build_seconds = 240
 unlock_by = "first_cook"
 talent_slot = true
 fit_job = "farmer"

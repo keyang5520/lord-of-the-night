@@ -9,6 +9,7 @@ display_name = "망루"
 size = Vector2i(2, 2)
 cost_wood = 10
 cost_stone = 6
+build_seconds = 120
 unlock_stage = 2
 effect_text = "교단의 진격: 웨이브마다 적 하나 큰 피해 1번 (뒷줄부터). 방어선 안 (C-057)"
 proto = true

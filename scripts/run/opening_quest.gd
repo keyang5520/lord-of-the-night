@@ -201,8 +201,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 	match id:
 		"p_carpenter":
 			return not t.book.builders().is_empty()
-		"p_hut":
-			return t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and int(b.days_left) == 0 and String(b.get("ruin", "")) == "")
+		"p_hut":  # 움막을 놓으면 (C-153: 공사가 길어 완공은 안 기다림)
+			return t.buildings.any(func(b: Dictionary) -> bool: return not b.get("start", false) and String(b.get("ruin", "")) == "")
 		"p_lumber":
 			return not _first_building("lumber_yard").is_empty()
 		"p_interview":
@@ -210,9 +210,9 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_worker":
 			var yard: Dictionary = _first_building("lumber_yard")
 			return not yard.is_empty() and not t.book.sent_to(int(yard.uid)).is_empty()
-		"p_canteen":
-			var canteen: Dictionary = _built("canteen")
-			return not canteen.is_empty() and t.has_owner(canteen)
+		"p_canteen":  # 식당을 놓고 요리사 칸에 한 명 (공사 중에 미리 앉혀도, C-153)
+			var canteen: Dictionary = _first_building("canteen")
+			return not canteen.is_empty() and not t.book.sent_to(int(canteen.uid)).is_empty()
 		"p_depart":
 			return night != null or bool(ctx.get("returned", false))
 		"p_wolves":
@@ -227,8 +227,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
 		"p_return1":
 			return bool(ctx.get("returned", false))
-		"p_storage":  # 창고 완공 (C-150: [버리기] 탭은 처음 안내 first_storage가 가르침)
-			return not _built("storehouse").is_empty()
+		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
+			return not _first_building("storehouse").is_empty()
 		"p_lodge":
 			return bram == "joined"
 		"p_guild":

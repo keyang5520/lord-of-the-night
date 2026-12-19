@@ -13,7 +13,7 @@ cost_brick = 10
 cost_magic = {
 "arcane_ink": 2
 }
-build_seconds = 20
+build_seconds = 360
 unlock_stage = 2
 talent_slot = true
 fit_job = "scholar"
