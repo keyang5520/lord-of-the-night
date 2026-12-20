@@ -332,6 +332,10 @@ func _process(delta: float) -> void:
 			var due: Dictionary = _t.secret.due_event()
 			if not due.is_empty():
 				_first_ui.show_secret_event(due)
+			if not _report_box.visible and not _windows_up():  # 의심 구간 사건 (C-162): 의심 사건과 같은 하루 자리
+				var band_due: Dictionary = _t.band_events.due()
+				if not band_due.is_empty():
+					_first_ui.show_band_event(band_due)
 		if not _report_box.visible:  # 저울 사건 (C-159) — 의심 사건과 겹치면 그다음에
 			var scale_due: Dictionary = _t.scale_events.due()
 			if not scale_due.is_empty():

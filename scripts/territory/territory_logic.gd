@@ -131,6 +131,8 @@ var audit: AuditLogic
 var reasons: ReasonEvents
 ## 저울 사건 (C-159): 문 닫힌 저녁 · 밤의 편지 · 야반도주 · 창가의 꽃 · 기침약 · 감싸 주기
 var scale_events: ScaleEvents
+## 의심 구간 사건 (C-162): 의심 10구간마다 이웃 영지 · 영지민 사건 (의심 사건 자리를 나눠 씀)
+var band_events: BandEvents
 ## 빈 시간 채우기 (C-031): 광장 축제 (C-068) · ♥? · 바람 · 눈빛 · 일기 · 서재
 var life: VillageLife
 var blood: int = 0
@@ -300,6 +302,7 @@ func _init(p_map: TerritoryMapData, p_rules: TerritoryRules = null) -> void:
 	audit = AuditLogic.new(self)
 	reasons = ReasonEvents.new(self)
 	scale_events = ScaleEvents.new(self)
+	band_events = BandEvents.new(self)
 	life = VillageLife.new(self)
 	life.unlock_pages("start")
 	life.unread = false
@@ -1838,6 +1841,8 @@ func efficiency(b: Dictionary) -> float:
 		return 0.0
 	if building_data(b.id).slots_owner > 0 and not has_owner(b):  # 주인 건물은 주인이 없으면 멈춤 (residents.md 7-1)
 		return 0.0
+	if band_events.resting(b):  # 순회 수사 [🦇 건물을 쉬게 한다] (C-162)
+		return 0.0
 	if int(b.get("wolf_day", -1)) == day:  # 늑대 떼를 막지 못한 날 (C-017)
 		return _efficiency_raw(b) * rules.wolves_fail_output
 	return _efficiency_raw(b)
@@ -2634,7 +2639,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "band_events": band_events.to_dict(),"life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "clear_jobs": clear_jobs.map(func(j: Dictionary) -> Dictionary:
@@ -2784,6 +2789,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.audit.load_dict(d.get("audit", {}))
 	t.reasons.load_dict(d.get("reasons", {}))
 	t.scale_events.load_dict(d.get("scale_events", {}))
+	t.band_events.load_dict(d.get("band_events", {}))
 	t.lord_hunger_days = int(d.get("lord_hunger_days", 0))
 	t.yesterday_satiety = int(d.get("yesterday_satiety", 0))
 	t.dusk_day = int(d.get("dusk_day", -1))

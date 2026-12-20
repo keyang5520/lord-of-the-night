@@ -394,6 +394,24 @@ func show_scale_event(e: Dictionary) -> void:
 			b.tooltip_text = reason
 
 
+## 의심 구간 사건 (C-162, day-events.md 8-1): 의심 10구간마다 이웃 영지 · 영지민 사건, 선택 1~3개
+func show_band_event(e: Dictionary) -> void:
+	var box: VBoxContainer = _box()
+	_label(box, "낮 사건 · %s · 의심 %d (%s)" % [e.name, _t.suspicion, _t.secret.stage_name()], 20, PURPLE)
+	_label(box, String(e.text))
+	for c: Dictionary in e.get("choices", []):
+		var reason: String = _t.band_events.choice_block_reason(c)
+		var b: Button = _button(box, "%s  (%s)" % [c.label, _t.band_events.effect_text(c)], func() -> void:
+			_said(_t.band_events.answer(String(c.id)))
+			box.visible = false
+			scene._refresh())
+		b.name = "Band_" + String(c.id)
+		b.disabled = reason != ""
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if reason != "":
+			b.tooltip_text = reason
+
+
 ## 6일 낮 「우물 옆 기침」 (C-138): 치료소를 서두른다 · 세바스에게 맡긴다 · 무시한다
 func show_cough() -> void:
 	var box: VBoxContainer = _box()

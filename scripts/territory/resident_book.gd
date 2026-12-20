@@ -130,6 +130,8 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 ## 명단에 넣고 집을 정한다. 일지 첫 줄
 func add(p: Dictionary) -> Dictionary:
 	people.append(p)
+	if _terr() != null and not p.has("arrived"):
+		p.arrived = _terr().day  # 들어온 날 (C-162 수도원 밀정: 최근 들어온 사람)
 	_write_log(p, "arrived")
 	if p.origin == "prisoner" and p.race != "human":
 		add_memory(p, "prisoner_start")
@@ -928,6 +930,12 @@ func efficiency(p: Dictionary) -> float:
 	elif att == "scared" and _terr() != null:
 		eff += maxf(float(_terr().secret.scale_effect("eff", 0.0)), 0.0)
 	eff += band_efficiency(p, m)
+	var t: TerritoryLogic = _terr()
+	if t != null:  # 의심 구간 사건 (C-162): 밀고자 회유 [마음을 산다] 그날 일 안 함 · 탈출 행렬 [성문을 닫는다] 그 가족들 효율 − (며칠)
+		if int(p.get("off_day", -1)) == t.day:
+			return 0.0
+		if int(p.get("eff_cut_until", -1)) >= t.day:
+			eff -= float(p.get("eff_cut", 0.0))
 	return maxf(eff, 0.0)
 
 

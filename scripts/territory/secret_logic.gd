@@ -69,6 +69,9 @@ var ultimatum_done: bool = false
 var wolf_day: int = -100
 var wolf_pick: String = ""
 var wolf_den_used: bool = false
+## 늑대 거래 첫 제안 (C-162 구간 사건, 60~69)을 받아들였나 · 받은 뒤 거래를 했나 (첫 거래는 피 반)
+var wolf_offered: bool = false
+var wolf_traded: bool = false
 ## 현상 수배서 조각 (80↑ 현상금 사냥꾼을 잡으면 1): 의심이 내려가도 남음
 var bounty_scraps: int = 0
 var table: SecretTable
@@ -402,13 +405,14 @@ func _band_dawn(report: Array[String], before: int) -> void:
 	if band_seen >= 0 and b != band_seen:
 		report.append("%s %d → %d · %s — %s" % [gauge_name(), before, t.suspicion, stage_name(), BAND_NEWS[b]])
 	band_seen = b
-	if baron_report == "" and t.suspicion >= r.baron_report_from:
+	if baron_report == "" and t.suspicion >= r.baron_report_from and t.day >= r.band_event_from_day:  # 구간 사건 「남작의 보고서」 (C-162): 선택 없음, 1~3일엔 안 감
+		var said: String = "세바스: 남작이 제국에 편지를 썼습니다. 길고 정성스럽게."
 		if t.audit.result.is_empty() and t.day < r.audit_day:
 			baron_report = "audit"
-			report.append("세바스: 남작이 제국에 우리 영지 보고서를 보냈답니다. 감찰관이 의심을 더 깐깐히 볼 겁니다. (감찰 의심 기준 %d → %d) — 가안" % [r.audit_suspicion, audit_suspicion_limit()])
+			report.append("%s 감찰관이 의심을 더 깐깐히 볼 겁니다. (남작의 보고서 · 감찰 의심 기준 %d → %d) — 가안" % [said, r.audit_suspicion, audit_suspicion_limit()])
 		else:
 			baron_report = "flag"
-			report.append("세바스: 남작이 제국에 보고서를 보냈답니다. 남작군이 한 칸 더 다가옵니다. — 가안")
+			report.append("%s 남작군이 한 칸 더 다가옵니다. (남작의 보고서) — 가안" % said)
 	if not ultimatum_done and t.suspicion >= r.ultimatum_from and t.suspicion < 100:
 		ultimatum_done = true
 		for p in t.book.people:
@@ -436,11 +440,19 @@ func wolf_trade_block() -> String:
 	var r: TerritoryRules = t.rules
 	if t.suspicion < r.wolf_trade_from:
 		return "의심 %d↑부터" % r.wolf_trade_from
+	if not wolf_offered:
+		return "늑대인간이 아직 제안하지 않음 (의심 60~69 사건)"
 	if t.day - wolf_day < r.wolf_trade_every:
 		return "%d일에 한 번" % r.wolf_trade_every
-	if t.blood < r.wolf_trade_blood:
-		return "피 %d 필요" % r.wolf_trade_blood
+	if t.blood < wolf_trade_cost():
+		return "피 %d 필요" % wolf_trade_cost()
 	return ""
+
+
+## 늑대 거래 피: 첫 제안을 받은 뒤 첫 거래는 wolf_trade_first_blood (C-162)
+func wolf_trade_cost() -> int:
+	var r: TerritoryRules = _terr().rules
+	return r.wolf_trade_first_blood if not wolf_traded else r.wolf_trade_blood
 
 
 ## pick: "sight" 그 밤 서 영지 시야 +1칸 · "ally" 그 밤 서 영지 전투 한 번 늑대 1마리 지원
@@ -448,10 +460,12 @@ func wolf_trade(pick: String) -> String:
 	var t: TerritoryLogic = _terr()
 	if wolf_trade_block() != "" or not pick in ["sight", "ally"]:
 		return ""
-	t.blood -= t.rules.wolf_trade_blood
+	var cost: int = wolf_trade_cost()
+	t.blood -= cost
+	wolf_traded = true
 	wolf_day = t.day
 	wolf_pick = pick
-	return "은갈기 부족과 피 %d를 나눴습니다. %s — 가안" % [t.rules.wolf_trade_blood, "오늘 밤 서쪽 숲길을 늑대들이 알려 줍니다 (서 영지 시야 +1칸)" if pick == "sight" else "오늘 밤 서쪽 전투 한 번에 늑대 한 마리가 함께합니다"]
+	return "은갈기 부족과 피 %d를 나눴습니다. %s — 가안" % [cost,"오늘 밤 서쪽 숲길을 늑대들이 알려 줍니다 (서 영지 시야 +1칸)" if pick == "sight" else "오늘 밤 서쪽 전투 한 번에 늑대 한 마리가 함께합니다"]
 
 
 ## 오늘 밤 늑대 거래 ("" = 없음)
@@ -552,6 +566,7 @@ func daily(report: Array[String]) -> void:
 				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
 				t.book.remove(p)
 	_band_leave(report)  # 의심 구간 떠남 (C-161): 밀고 다음 (공포의 길↓은 밀고만)
+	t.band_events.daily(report)  # 구간 사건 (C-162): 헌금 약속 기한 · 밀정 단서 / 기한 · 유인했는데 안 나감
 	add(-int(scale_effect("sus_decay", r.suspicion_decay)), "하루")
 	var total: int = 0
 	for key: String in ledger:
@@ -591,8 +606,12 @@ func ledger_line() -> String:
 
 ## 교회 헌금 (영주 집 → 서재, 하루 1번, 2일부터): 단계별 금화 → −10. 못 하는 이유 ("" = 됨)
 func tithe_cost() -> int:
-	var costs: PackedInt32Array = _terr().rules.tithe_gold
-	return costs[clampi(stage(), 0, costs.size() - 1)]
+	var t: TerritoryLogic = _terr()
+	var costs: PackedInt32Array = t.rules.tithe_gold
+	var cost: int = costs[clampi(stage(), 0, costs.size() - 1)]
+	if t.band_events != null and t.band_events.promise_until >= t.day:  # 안부 편지 [헌금 약속] (C-162): 다음 헌금 1번 값 −50%
+		cost = roundi(cost * t.rules.band_promise_cut)
+	return cost
 
 
 func tithe_block_reason() -> String:
@@ -615,6 +634,7 @@ func pay_tithe() -> String:
 	var cost: int = tithe_cost()
 	t.gold -= cost
 	tithe_day = t.day
+	t.band_events.promise_until = -1  # 약속한 헌금을 냄 (C-162)
 	var before: int = t.suspicion
 	add(-t.rules.tithe_value, "헌금")
 	return "교회에 금화 %d을 헌금했습니다. 신부님이 영주님의 신앙심을 칭찬했습니다. (의심 %+d)" % [cost, t.suspicion - before]
@@ -771,9 +791,16 @@ func morning(lines: Array[String]) -> void:
 		lines.append("세바스: 마을이 술렁입니다. 마녀 재판을 열면 의심을 크게 덜 수 있습니다. (영주 집 → 서재, 7일에 한 번)")
 	var id: String = ""
 	var chances: PackedFloat32Array = r.secret_event_chances
+	var band_ev: BandEvents = t.band_events
+	band_ev.begin_day()
+	# 하루 0~1개 자리 (C-162): 2일 창문의 그림자 → 예고된 순회 수사 → 확률이 맞은 날 구간 사건 (후보가 있으면) → 옛 의심 사건
 	if t.first_days and t.day == r.secret_window_day:
 		id = "window"
+	elif band_ev.forced(lines):
+		return
 	elif t.day > r.secret_window_day and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
+		if band_ev.pick(lines):
+			return
 		var list: Array[String] = possible_events()
 		if list.size() > 1:
 			list.erase(last_event)
@@ -915,7 +942,7 @@ func to_dict() -> Dictionary:
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
 		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
 		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced,
-		"band_seen": band_seen, "baron_report": baron_report, "ultimatum_done": ultimatum_done, "wolf_day": wolf_day, "wolf_pick": wolf_pick, "wolf_den_used": wolf_den_used, "bounty_scraps": bounty_scraps}
+		"band_seen": band_seen, "baron_report": baron_report, "ultimatum_done": ultimatum_done, "wolf_day": wolf_day, "wolf_pick": wolf_pick, "wolf_den_used": wolf_den_used, "wolf_offered": wolf_offered, "wolf_traded": wolf_traded, "bounty_scraps": bounty_scraps}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -941,6 +968,8 @@ func load_dict(d: Dictionary) -> void:
 	wolf_day = int(d.get("wolf_day", -100))
 	wolf_pick = String(d.get("wolf_pick", ""))
 	wolf_den_used = bool(d.get("wolf_den_used", false))
+	wolf_offered = bool(d.get("wolf_offered", false))
+	wolf_traded = bool(d.get("wolf_traded", false))
 	bounty_scraps = int(d.get("bounty_scraps", 0))
 	hunters_tonight = bool(d.get("hunters_tonight", false))
 	hunters_rest_until = int(d.get("hunters_rest_until", 0))

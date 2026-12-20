@@ -22,6 +22,15 @@ var fought: Dictionary = {}
 ## 이 밤 잡은 수 (밤 끝에 런이 영지로: 의심 − · 금화 · 수배서 조각)
 var spies_caught: int = 0
 var hunters_caught: int = 0
+## 의심 구간 사건 (C-162): 은 십자가를 그대로 둠 → 출발 칸 옆 길 하나 막힘 (막힌 길 열쇠 "a|b") · 현상금 사냥꾼 유인 핀 (자리 · 이겼나)
+var cross: bool = false
+var blocked_road: String = ""
+var lure: bool = false
+var lure_site: String = ""
+var lure_won: bool = false
+## 유인 핀 적 무리 · 자리 (출발 칸에서 길로 n칸 안, 런이 TerritoryRules에서 넣음)
+var lure_group: String = "bounty_hunter|vigilante"
+var lure_steps: int = 2
 
 
 ## 이 영지 전투의 적 무리에 섞을 것: 그 영지 이 밤 첫 전투일 때만 (결전 제외). 섞은 것 {spy, bounty} ({} = 없음).
@@ -75,7 +84,8 @@ func take_ally(realm: String) -> String:
 
 func to_dict() -> Dictionary:
 	return {"value": value, "spy": spy, "bounty": bounty, "south_level": south_level, "bell": bell, "wolf": wolf, "wolf_used": wolf_used,
-		"spy_enemy": spy_enemy, "bounty_enemy": bounty_enemy, "fought": fought.duplicate(), "spies_caught": spies_caught, "hunters_caught": hunters_caught}
+		"spy_enemy": spy_enemy, "bounty_enemy": bounty_enemy, "fought": fought.duplicate(), "spies_caught": spies_caught, "hunters_caught": hunters_caught,
+		"cross": cross, "blocked_road": blocked_road, "lure": lure, "lure_site": lure_site, "lure_won": lure_won}
 
 
 static func from_dict(d: Dictionary) -> NightSuspicion:
@@ -92,4 +102,9 @@ static func from_dict(d: Dictionary) -> NightSuspicion:
 	s.fought = d.get("fought", {}).duplicate()
 	s.spies_caught = int(d.get("spies_caught", 0))
 	s.hunters_caught = int(d.get("hunters_caught", 0))
+	s.cross = bool(d.get("cross", false))
+	s.blocked_road = String(d.get("blocked_road", ""))
+	s.lure = bool(d.get("lure", false))
+	s.lure_site = String(d.get("lure_site", ""))
+	s.lure_won = bool(d.get("lure_won", false))
 	return s
