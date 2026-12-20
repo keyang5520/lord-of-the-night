@@ -279,7 +279,12 @@ func _test_tutorial_night1() -> void:
 	again.act("fight")
 	_check(again_req.size() == 1 and String(again_req[0].get("intro", "")) == "", "같은 런에서 다시 그 핀: 연출 없이 바로 전투")
 	var save: Dictionary = night.to_dict()
+	var said3: Array[String] = []
+	night.message.connect(func(m: String) -> void: said3.append(m))
 	night.resolve_battle(BattleLogic.Result.VICTORY)
+	var oath_at: int = said3.reduce(func(acc: int, m: String) -> int: return m.find("밤의 서약") if acc < 0 else acc, -1)
+	_check(said3.filter(func(m: String) -> bool: return m.contains("밤의 서약")).size() == 1 and oath_at >= 0 and oath_at < String(said3.filter(func(m: String) -> bool: return m.contains("밤의 서약"))[0]).find("따라가겠소"),
+		"C-166: 전투 3 뒤 브람 서약 장면 한 번 → 흔적 ③ 대사로 이어짐")
 	_check(night.tutorial_clue_count() == 3 and night.strong_state("w_t5") == "open" and night.rage_now("west") == 0, "흔적 ③ 브람의 증언 → 굴이 열림 (서장엔 분노 없음)")
 	var lost: NightMapLogic = NightMapLogic.from_dict(save, night.rules)
 	lost.resolve_battle(BattleLogic.Result.DEFEAT)

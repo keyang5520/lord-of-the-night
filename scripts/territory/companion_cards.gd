@@ -87,8 +87,8 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 		traits.append({"name": String(entry.get("name", tid)), "tier": String(entry.get("tier", "normal")), "text": String(entry.get("text", ""))})
 	var name: String = String(h.get("name", id))
 	return {"id": id, "star": star, "name": ("전설 " + name) if star >= 5 else name,
-		"role": "동료 · %s Lv%d" % [String(rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))],
-		"traits": traits, "effect": effect, "job": job, "named": String(h.get("named", "")),
+		"role": "🩸 동료 · %s Lv%d" % [String(rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))],  # 🩸 = 밤의 서약 (C-166, 모두 붙음)
+		"traits": traits, "effect": effect, "job": job, "named": String(h.get("named", "")), "oath": true,
 		"art_id": String(h.get("named", "")) if String(h.get("named", "")) != "" else id}
 
 
@@ -123,6 +123,8 @@ static func tip(info: Dictionary) -> String:
 	for e in info.effect:
 		if String(e) != "":
 			lines.append(String(e))
+	if bool(info.get("oath", false)):
+		lines.append("[color=#e06060]🩸[/color] " + RunState.OATH_TIP)
 	return "\n".join(lines)
 
 

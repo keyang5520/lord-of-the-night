@@ -2338,8 +2338,8 @@ func _test_hunter_gate(scene: Control) -> void:
 		out_button.pressed.emit()
 	for i in 4:
 		await process_frame
-	_check(run.hunter_waiting.is_empty() and run.hunter_list.size() == count and run.hunter(out_id).is_empty() and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.name) == new_name) and t.book.people.size() == people + 1,
-		"고른 동료를 내보내고 (영지민 +1) 새 동료를 받음")
+	_check(run.hunter_waiting.is_empty() and run.hunter_list.size() == count and run.hunter(out_id).is_empty() and run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.name) == new_name) and t.book.people.size() == people,
+		"고른 동료를 내보내고 (영지를 떠남 · 영지민 그대로, C-166) 새 동료를 받음")
 
 
 ## C-099: 어둠의 상인 화면 = 상점 화면 (사기만 · 어두운 색) · 노예는 확인 창

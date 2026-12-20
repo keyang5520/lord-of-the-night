@@ -115,6 +115,8 @@ var party_out: Array[String] = []
 ## 지난번에 본 사냥 길드 칸 수 (늘면 늘어난 칸만 저절로 채움) · 서장이 끝나 브람을 맨 앞에 넣었나
 var party_slots_known: int = 0
 var party_bram_set: bool = false
+## 사냥 길드 첫 완공 때 세바스가 길드 규칙 첫 줄 (밤의 서약, C-166)을 말했나
+var oath_told: bool = false
 ## 영지 화면이 기록에 옮길 파티 알림 (새 동료 합류 · 칸이 늘어 들어감)
 var party_notes: Array[String] = []
 ## 사냥꾼 부상 (C-099): id → 남은 날 (0이면 나음)
@@ -1192,6 +1194,9 @@ func sync_party() -> void:
 		while party_pick.size() > party_capacity():
 			party_pick.pop_back()
 	elif slots > party_slots_known:
+		if not oath_told:  # 사냥 길드 첫 완공 (C-166): 길드 규칙 첫 줄
+			oath_told = true
+			party_notes.append(OATH_GUILD_LINE)
 		for id: String in fill_party_slots(slots - party_slots_known):
 			party_notes.append("%s 오늘 밤 파티에 들어갔습니다" % BattleTypes.josa(String(hunter(id).get("name", id)), "이", "가"))
 	party_slots_known = slots
@@ -1204,6 +1209,7 @@ func _load_party(d: Dictionary) -> void:
 		party_pick.assign(Array(d.party_pick).map(func(x: Variant) -> String: return String(x)))
 		party_slots_known = int(d.get("party_slots_known", 0))
 		party_bram_set = bool(d.get("party_bram_set", false))
+		oath_told = bool(d.get("oath_told", party_slots_known > 0))
 		return
 	var bram: String = prologue_bram()
 	for h: Dictionary in hunter_list:
@@ -1214,6 +1220,7 @@ func _load_party(d: Dictionary) -> void:
 			party_pick.append(id)
 	party_slots_known = hunter_slots()
 	party_bram_set = opening == null or not opening.active()
+	oath_told = party_slots_known > 0
 
 
 ## 파티 알림을 가져감 (영지 기록으로)
@@ -1456,6 +1463,17 @@ func hunter_beds() -> int:
 	return beds
 
 
+## 밤의 서약 (C-166): 동료는 모두 영주의 정체를 알고 서약한 공범 → 본색을 봐도 의심 없음 (적 👁 목격자와 짝). 문구는 가안 (writer)
+const OATH_RULE: String = "밤에 본 것은 밤에 묻는다."
+const OATH_GUILD_LINE: String = "세바스: 「사냥 길드 규칙 첫 줄입니다, 아가씨. 『밤에 본 것은 밤에 묻는다.』 영주님과 사냥 나가는 자는 모두 정체를 알고 서약한 자입니다. 서약하지 않은 눈은 목격자지요.」"
+const OATH_LEAVE_LINE: String = "「사냥은 접겠소. 입은 무덤까지.」"
+const OATH_TIP: String = "밤의 서약: 아가씨의 정체를 알고 따르는 사람"
+
+
+static func oath_banner(who: String) -> String:
+	return "🩸 %s: 밤의 서약" % who
+
+
 ## 새 동료를 받을 침대가 있나
 func hunter_room() -> bool:
 	return hunter_list.size() < hunter_beds()
@@ -1479,7 +1497,7 @@ func add_or_wait_hunter(star: int, job: String = "", hunter_name: String = "", n
 	return ""
 
 
-## 동료를 내보냄 (C-121): 동료 목록에서 빠지고 영지민이 됨. 결과 문장
+## 동료를 내보냄 (C-121 · C-166): 동료 목록에서 빠지고 영지를 떠남 (영지민이 되지 않음). 결과 문장
 func dismiss_hunter(id: String) -> String:
 	var h: Dictionary = hunter(id)
 	if h.is_empty():
@@ -1490,13 +1508,9 @@ func dismiss_hunter(id: String) -> String:
 	injured.erase(id)
 	party_pick.erase(id)  # 밤 파티에서도 (C-168)
 	party_out.erase(id)
-	if territory != null:
-		var made: Array[Dictionary] = territory.book.add_new(1, "migrant")
-		if not made.is_empty():
-			made[0].name = String(h.name)
 	_refresh_hunter_units()
 	sync_companions_to_territory()
-	return "%s 칼을 내려놓고 영지민이 되었습니다." % BattleTypes.josa(String(h.name), "이", "가")
+	return "%s 영지를 떠났습니다. %s: %s" % [BattleTypes.josa(String(h.name), "이", "가"), String(h.name), OATH_LEAVE_LINE]
 
 
 ## 기다리는 새 동료 처리 (C-121): dismiss_id를 내보내고 받음. ""이면 새 사람을 돌려보냄. 결과 문장
@@ -1534,6 +1548,10 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named})  # 영입 쪽지는 쪽지의 특성 (C-123)
 	levels[id] = join_level()  # C-122: 영주 레벨 − 2로 합류 (지나간 고르기는 귀환 정산에서)
 	_refresh_hunter_units()
+	if named != OpeningQuest.BRAM:  # 밤의 서약 띠 (C-166). 브람은 서장 구출 장면에서
+		if named == "":  # 무작위 동료: 길드 계약서 한 줄
+			party_notes.append("길드 계약서: 「%s」" % OATH_RULE)
+		party_notes.append(oath_banner(hunter_name))
 	_party_join(id)  # 빈 칸이 있으면 저절로 파티에 (C-168)
 	return id
 
@@ -4301,7 +4319,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
-		"hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "party_bram_set": party_bram_set, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
+		"hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "party_bram_set": party_bram_set, "oath_told": oath_told, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,

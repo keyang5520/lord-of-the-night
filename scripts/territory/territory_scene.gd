@@ -369,7 +369,7 @@ func _process(delta: float) -> void:
 	_update_tip(delta)
 
 
-## 침대가 찼을 때 새 동료를 받으려면 (C-121): 한 명을 골라 내보냄 (영지민이 됨) 또는 새 사람을 돌려보냄
+## 침대가 찼을 때 새 동료를 받으려면 (C-121 · C-166): 한 명을 골라 내보냄 (영지를 떠남) 또는 새 사람을 돌려보냄
 func _ask_dismiss() -> void:
 	var w: Dictionary = _run.hunter_waiting[0]
 	var r: TerritoryRules = _t.rules
@@ -388,7 +388,7 @@ func _ask_dismiss() -> void:
 			ConfirmBox.close_any())
 		list.add_child(b)
 	ConfirmBox.ask("누구를 내보낼까요?", ["새 동료: %s %s %s (%s)" % [String(w.name), "★".repeat(int(w.star)), r.hunter_job_names.get(w.job, w.job), String(w.why)],
-		"사냥꾼 숙소 침대가 찼습니다 (%d/%d). 내보낸 동료는 영지민이 됩니다." % [_run.hunter_list.size(), _run.hunter_beds()]], Callable(), func() -> void:
+		"사냥꾼 숙소 침대가 찼습니다 (%d/%d). 내보낸 동료는 영지를 떠납니다 (서약은 지킵니다)." % [_run.hunter_list.size(), _run.hunter_beds()]], Callable(), func() -> void:
 			var said: String = _run.resolve_waiting(String(picks[0]) if not picks.is_empty() else "")
 			_log(said)
 			_prompt.text = said
