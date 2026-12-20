@@ -144,6 +144,20 @@ extends Resource
 ## 숨은 자리 달의 문 (C-176): 이 시각부터 이 시각 전까지만 열림 (0시 ~ 2시)
 @export var hidden_midnight_from: int = 0
 @export var hidden_midnight_to: int = 2
+
+## 밤 지도 자동 이동 · 확보한 길 · 되찾기 (C-174, 가안 → C-004 142)
+## 자동 이동 한 칸 연출 (초) · 전체 최대 (칸이 많으면 칸마다 줄임)
+@export var auto_step_seconds: float = 0.4
+@export var auto_total_max_seconds: float = 3.0
+## 미리보기 A · B 길: 1등 길과 이 분 안쪽 차이인 다른 길
+@export var auto_alt_margin_minutes: int = 30
+## 되찾기 핀 수: 그 영지 분노 문턱:곳 (높은 것부터 맞는 것)
+@export var reclaim_anger_steps: String = "30:1|60:2"
+## 되찾기 핀이 나오는 날 (서장 · 그 전엔 없음)
+@export var reclaim_from_day: int = 4
+## 되찾기 무리 레벨 + · 치우면 금화
+@export var reclaim_level_bonus: int = 1
+@export var reclaim_gold: int = 30
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10

@@ -1,7 +1,7 @@
 class_name JournalWindow
 extends Control
 ## 일지 창 (C-141 4장, screens.md): 탭 [메인] [서브] [끝낸 것] [숨은 자리]. J · 할 일 상자 「일지」 · ✦ 줄 클릭으로 엶, ✕ · Esc · J로 닫음.
-## 메인 = 단계 1~5 (끝 ✓ · 지금 단계는 하위 단계까지 · 안 온 단계 ???), 서브 = 갈래 칩 7개 + 목록 + 오른쪽 자세히 (고정 · 포기), 끝낸 것 = 끝 · 포기 · 놓침 …, 숨은 자리 = 칸 6 (C-176).
+## 메인 = 단계 1~5 (끝 ✓ · 지금 단계는 하위 단계까지 · 안 온 단계 ???), 서브 = 갈래 칩 7개 + 목록 + 오른쪽 자세히 (고정 · 포기), 끝낸 것 = 끝 · 포기 · 놓침 …, 숨은 자리 = 칸 6 (C-176) + 영지별 확보한 길 (C-174).
 ## 웹으로 치면 영지 · 밤 지도 위에 뜨는 모달 컴포넌트. 상태는 RunState.quests (QuestLog)가 원본이고, 창은 그리기만.
 
 signal closed
@@ -217,6 +217,14 @@ func _build_hidden() -> void:
 	all_flags.merge(_nf, true)
 	var rows: Array[Dictionary] = NightMapLogic.hidden_rows(all_flags)
 	var found: int = rows.filter(func(r: Dictionary) -> bool: return String(r.state) != "unknown").size()
+	var held: Dictionary = NightMapLogic.held_counts(load(RunState.FRONTIER_MAP), all_flags)  # 확보한 길 (C-174 ④)
+	var parts: PackedStringArray = []
+	for realm: String in NightMapData.REALMS:
+		var n: Array = held.get(realm, [0, 0])
+		parts.append("%s %d / %d" % [String(NightMapData.REALMS[realm].short), int(n[0]), int(n[1])])
+	var held_line := _label("확보한 길 — " + " · ".join(parts), 12, Color(0.75, 0.85, 0.75))
+	held_line.name = "JournalHeld"
+	_body.add_child(held_line)
 	_body.add_child(_label("찾은 숨은 자리 %d / %d — 마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다" % [found, rows.size()], 12, Color(0.85, 0.8, 0.65)))
 	for row: Dictionary in rows:
 		var text: String = "?  ???"

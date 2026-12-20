@@ -3357,6 +3357,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 					stock[key] = stock.get(key, 0) + amount
 	var expanded: bool = _night_expanded(night)  # 남작군 ⚑ (C-134): 깃발을 합치기 전에 새로 한 일을 셈
 	_spoils_night_marks(night)  # 금색 보장 · 두 번 고르기 (C-129): 깃발을 합치기 전에 새로 생긴 것을 셈
+	for at: String in night.settle_reclaims():  # 안 치운 되찾기 핀 (C-174 ⑤): 그 자리 확보가 풀림
+		field_flags.erase("held:" + at)
 	for flag: String in night.flags:
 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
 	captives.append_array(night.captives)
