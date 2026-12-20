@@ -344,6 +344,10 @@ extends Resource
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60
 @export var treasure_item: String = "whetstone"
+## 보물 핀에서 강화석 1이 나올 확률 % (C-172, 마르타 없이도 · 안 나오면 지금처럼 숫돌 규칙, C-004 임시)
+@export var treasure_temper_chance: int = 20
+## 화약 도적을 쓰러뜨리면 화약 1이 나올 확률 % (C-172, C-004 임시)
+@export var powder_drop_chance: int = 30
 ## 도적 야영지 「더 털기」 금고 금화 (C-004 임시)
 @export var bandit_vault_gold: int = 40
 ## 교회 야영지와 싸우면 다음 날 의심 +N

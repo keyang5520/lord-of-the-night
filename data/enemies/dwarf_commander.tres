@@ -30,4 +30,4 @@ book = "dwarf"
 reward_blood = 60
 reward_gold = 80
 reward_exp = 120
-reward_items = PackedStringArray("철 5")
+reward_items = PackedStringArray("철 5", "잔불의 핵 1")

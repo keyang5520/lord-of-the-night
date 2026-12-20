@@ -63,6 +63,7 @@ func _init() -> void:
 	_run("C-160 저울 밤 전투 기본 효과: 실시간 · 영주 차례 멈춤 · 즉결 · 사냥 접근 모두 같은 전투 시작", _test_scale_battle_paths)
 	_run("C-161: 의심 10구간 → 밤 지도 (끄나풀 · 현상금 사냥꾼 · 수도원 +1레벨 · 종 · 늑대 거래)", _test_suspicion_bands)
 	_run("C-169: 재료 길잡이 (방향 글자 · 핀 창 마법 재료)", _test_material_hints)
+	_run("C-172: 출처 없는 재료 4개 (잔불의 핵 · 화약 · 금니 조각 · 강화석)", _test_missing_drops)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2581,3 +2582,27 @@ func _test_material_hints() -> void:
 			_check(not night.pin_magic(id).has(mat) and not night.pin_tooltip(id).contains(TerritoryLogic.resource_name(mat)), "핀 창에 연구 재료 %s 없음 (%s)" % [mat, id])
 	var t := TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres"))
 	_check(t.material_label("faded_scripture") == "빛바랜 경전 (남)" and t.material_label("rune_stone") == "룬 돌 (북)" and t.material_label("mana_stone") == "마석" and t.material_label("wood") == "나무", "방향 글자: 연구 · 마법 재료만, 가공품은 없음")
+
+
+## C-172: 국경 사령관 잔불의 핵 · 바르그 금니 조각 · 브론 강철 수염 · 화약 도적 30% · 보물 20% 강화석 · 잊힌 대장간 잔불의 핵
+func _test_missing_drops() -> void:
+	var want: Dictionary = {"dwarf_commander": "ember_core", "gold_tooth_varg": "gold_tooth_shard", "bron": "steel_beard"}
+	for enemy: String in want:
+		var data: UnitData = load("res://data/enemies/%s.tres" % enemy)
+		var ids: Array = Array(data.reward_items).map(func(e: String) -> String: return FieldLogic._item_id_by_name(e.rsplit(" ", true, 1)[0]))
+		_check(ids.has(want[enemy]), "%s 전리품에 %s (%s)" % [enemy, want[enemy], data.reward_items])
+	var night := _night(10)
+	_stand(night, "e_t3")
+	night.rules.powder_drop_chance = 100
+	night.add_magic_loot(["powder_bandit"])
+	_check(int(night.loot.get("powder", 0)) == 1, "화약 도적: 확률 안이면 화약 1")
+	night.rules.powder_drop_chance = 0
+	night.add_magic_loot(["powder_bandit", "powder_bandit"])
+	_check(int(night.loot.get("powder", 0)) == 1, "확률 밖이면 없음")
+	night.rules.treasure_temper_chance = 100
+	var said: String = night._open_treasure(1.0)
+	_check(int(night.loot.get("temper_stone", 0)) == 1 and said.contains("강화석"), "보물 핀: 강화석 1 (%s)" % said)
+	night.rules.treasure_temper_chance = 0
+	night._open_treasure(1.0)
+	_check(int(night.loot.get("temper_stone", 0)) == 1, "확률 밖이면 강화석 없음 (숫돌은 마르타 규칙 그대로)")
+	_check(int(NightMapLogic.HIDDEN.forgotten_forge.loot.get("ember_core", 0)) == 1, "숨은 자리 잊힌 대장간: 잔불의 핵 +1")

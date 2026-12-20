@@ -3423,7 +3423,10 @@ func _open_treasure(scale: float) -> String:
 		gold = gold / 2
 	_add_loot("gold", gold)
 	var text: String = "상자: 금화 +%d" % gold
-	if in_party(MARTHA):
+	if rng.randi_range(1, 100) <= rules.treasure_temper_chance:  # 강화석 (C-172): 장비 강화 재료
+		_add_loot("temper_stone", 1)
+		text += ", %s +1" % _item_name("temper_stone")
+	elif in_party(MARTHA):
 		_add_loot(rules.treasure_item, 1)
 		text += ", %s +1 (마르타가 금고까지 땄다)" % _item_name(rules.treasure_item)
 	else:
@@ -3907,6 +3910,8 @@ func add_magic_loot(defeated: Array) -> void:
 	for id in defeated:
 		if kill.has(String(id)):
 			_add_loot(String(kill[id]), 1)
+		if String(id) == "powder_bandit" and rng.randi_range(1, 100) <= rules.powder_drop_chance:  # 화약 (C-172)
+			_add_loot("powder", 1)
 	var s: Dictionary = map.site(site)
 	if s.has("depth"):
 		_add_loot("soul_ash", roundi(rules.crypt_soul_ash * pow(1.5, int(s.depth) - 1)))
@@ -4415,7 +4420,7 @@ const HIDDEN: Dictionary = {
 		"text": "늙은 달의 늑대가 쓰러지며 은빛 송곳니를 남긴다."},
 	"saint_tomb": {"name": "잠든 성자의 묘", "battles": ["wraith|ruin_golem|wraith"], "loot": {"soul_ash": 10, "votive_wax": 4}, "blueprint": false, "title": "잠든 성자의 파수꾼",
 		"text": "성자의 관 위에 누군가의 이름이 새겨져 있다. 영지 어딘가에 그 이름을 아는 장인이 있을 것이다."},
-	"forgotten_forge": {"name": "잊힌 대장간", "battles": ["ore_beast|ruin_golem|ore_beast"], "loot": {"rune_stone": 5, "mana_stone": 3}, "blueprint": true,
+	"forgotten_forge": {"name": "잊힌 대장간", "battles": ["ore_beast|ruin_golem|ore_beast"], "loot": {"rune_stone": 5, "mana_stone": 3, "ember_core": 1}, "blueprint": true,
 		"text": "식은 화덕 옆에 드워프식 설계도가 말려 있다."},
 	"goblin_den": {"name": "고블린 비밀 굴", "battles": ["bandit_raider|powder_bandit|bandit_accountant"], "loot": {"gold": 150, "alch_oil": 4}, "blueprint": false,
 		"text": "고블린들의 비상금이 쏟아진다. 주인들은 아마 화가 많이 날 것이다."},
