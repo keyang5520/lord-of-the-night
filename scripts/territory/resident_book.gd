@@ -34,7 +34,19 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "slept_rough": "바닥에서 잠",
 	"big_rat": "쥐가 크다", "organ": "오르간 소리", "noble_taste": "귀족의 맛", "garlic_gone": "마늘 수프가 사라짐"}
 
+## 태도 7종 (C-158, residents.md 4-1장): id → [이름, 아이콘]. 저장하지 않고 attitude()가 매번 계산
+const ATTITUDE_TEXT: Dictionary = {"worship": ["숭배", "🩸"], "adore": ["경애", "♥"], "follow": ["따름", "·"], "wary": ["눈치", "👀"],
+	"scared": ["겁먹음", "😨"], "grudge": ["원망", "💢"], "leaving": ["떠날 마음", "⚠"]}
+## 머리 위 아이콘 우선순위 (C-158): 하나만 그림. 나머지는 상태창에서
+const HEAD_ICONS: Array[String] = ["leaving", "starving", "severe_anemia", "down", "grudge", "hungry", "anemia", "scared", "adore"]
+## 상태 막대 단계 이름 (C-158): 0 좋음 · 1 보통 · 2 나쁨 · 3 아주 나쁨 (보통은 이름 없음, 피로만 「지침」)
+const BAR_STAGE_TEXT: Dictionary = {"mood": ["신남", "", "우울", "절망"], "satiety": ["배부름", "", "배고픔", "굶주림"],
+	"fatigue": ["개운함", "지침", "녹초", "쓰러짐"], "blood_vol": ["검진 가능", "", "빈혈", "심한 빈혈"]}
+
 var people: Array[Dictionary] = []
+## attitude_now 캐시 (저장 안 함): 게임 분 도장 → {id: 태도}
+var _attitude_stamp: int = -1
+var _attitude_cache: Dictionary = {}
 ## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
 var ghouls: Array[Dictionary] = []
 var next_id: int = 1
@@ -856,7 +868,7 @@ func mood(p: Dictionary) -> int:
 	return clampi(total, 0, cap)
 
 
-## 개인 효율 (residents.md 4·5장): 기분·빈혈·특성 (얼어붙은 마을 효율은 건물 쪽 통치 저울, C-157). 심한 빈혈이면 0
+## 개인 효율 (residents.md 4·5장): 기분·빈혈·특성·태도 (얼어붙은 마을 효율은 건물 쪽 통치 저울, C-157). 심한 빈혈이면 0
 func efficiency(p: Dictionary) -> float:
 	var r: TerritoryRules = _rules()
 	if p.blood_vol <= r.severe_anemia_threshold:
@@ -880,7 +892,130 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.gaze_speed
 	if has_trait(p, "lazy"):
 		eff -= r.eff_diligent
+	var att: String = attitude(p, m)  # 태도 (C-158): 경애 +5% · 겁먹음만 공포의 길 효율 +10%를 받음
+	if att == "adore":
+		eff += r.attitude_adore_eff
+	elif att == "scared" and _terr() != null:
+		eff += maxf(float(_terr().secret.scale_effect("eff", 0.0)), 0.0)
 	return maxf(eff, 0.0)
+
+
+# ── 태도 (C-158) ──────────────────────────────────────
+
+## 이 영지민의 태도 id (ATTITUDE_TEXT). 위에서부터: 숭배 · 떠날 마음 · 원망 / 겁먹음 · 경애 · 눈치 · 따름.
+## m = 미리 구한 기분 (-1이면 여기서 계산)
+func attitude(p: Dictionary, m: int = -1) -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	if has_trait(p, "worshipper"):
+		return "worship"
+	if m < 0:
+		m = mood(p)
+	var scale: int = t.rule_scale if t != null else 0
+	var no_leave: bool = t != null and t.secret != null and bool(t.secret.scale_effect("no_leave", false))
+	if m <= r.leave_mood and not no_leave and int(p.get("low_days", 0)) >= maxi(leave_days_needed() - 1, 1):
+		return "leaving"
+	var fear_line: int = r.attitude_fear_scale_coward if has_trait(p, "coward") else r.attitude_fear_scale
+	if scale <= r.attitude_fear_scale and m <= r.mood_low:
+		return "grudge"
+	if scale <= fear_line and m > r.mood_low:
+		return "grudge" if has_trait(p, "stubborn") else "scared"  # 고집쟁이: 겁먹는 대신 원망
+	if m >= r.attitude_adore_mood and scale >= (r.attitude_adore_scale_pious if has_trait(p, "pious") else r.attitude_adore_scale):
+		return "adore"
+	if m <= r.attitude_wary_mood and scale <= r.attitude_wary_scale and scale > r.attitude_fear_scale:
+		return "follow" if has_trait(p, "chatty") else "wary"  # 수다쟁이: 눈치 보지 않음
+	return "follow"
+
+
+## 같은 게임 분 안에선 한 번만 계산 (걷기 · 머리 위 아이콘처럼 자주 묻는 곳). 규칙 판정은 attitude()를 씀
+func attitude_now(p: Dictionary) -> String:
+	var t: TerritoryLogic = _terr()
+	var stamp: int = t.day * 10000 + t.minute if t != null else 0
+	if stamp != _attitude_stamp:
+		_attitude_stamp = stamp
+		_attitude_cache.clear()
+	var id: int = int(p.get("id", 0))
+	if not _attitude_cache.has(id):
+		_attitude_cache[id] = attitude(p)
+	return String(_attitude_cache[id])
+
+
+func attitude_name(id: String) -> String:
+	return String(ATTITUDE_TEXT.get(id, ["?", ""])[0])
+
+
+func attitude_icon(id: String) -> String:
+	return String(ATTITUDE_TEXT.get(id, ["", "?"])[1])
+
+
+## 태도가 나온 이유 한 줄 (관리창 상세): "기분 28 · 저울 −62 → 원망"
+func attitude_reason(p: Dictionary) -> String:
+	var t: TerritoryLogic = _terr()
+	var m: int = mood(p)
+	var id: String = attitude(p, m)
+	if id == "worship":
+		return "뱀파이어 숭배자 → 숭배"
+	var parts: PackedStringArray = ["기분 %d" % m]
+	if id == "leaving":
+		parts.append("%d일째" % int(p.get("low_days", 0)))
+	parts.append("저울 %+d" % (t.rule_scale if t != null else 0))
+	for trait_id: String in ["coward", "pious", "stubborn", "chatty"]:
+		if has_trait(p, trait_id):
+			parts.append(table.trait_name(trait_id))
+	return "%s → %s" % [" · ".join(parts), attitude_name(id)]
+
+
+## 이 태도인 영지민
+func with_attitude(id: String) -> Array[Dictionary]:
+	return people.filter(func(p: Dictionary) -> bool: return attitude(p) == id)
+
+
+## 머리 위 아이콘 하나 (HEAD_ICONS 순서로 먼저 걸리는 것, 없으면 "")
+func head_icon(p: Dictionary) -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var att: String = attitude(p)
+	var hunger: int = t.hunger_stage(p) if t != null else 0
+	var blood: int = int(p.get("blood_vol", 100))
+	var down: bool = bool(p.get("down", false)) or r.fatigue_stage(int(p.get("fatigue", 0))) >= 3
+	var have: Dictionary = {"leaving": att == "leaving", "starving": hunger >= 2, "severe_anemia": blood <= r.severe_anemia_threshold, "down": down,
+		"grudge": att == "grudge", "hungry": hunger == 1, "anemia": blood <= r.anemia_threshold, "scared": att == "scared", "adore": att == "adore"}
+	for key: String in HEAD_ICONS:
+		if bool(have[key]):
+			return key
+	return ""
+
+
+## 막대 단계 (0 좋음 · 1 보통 · 2 나쁨 · 3 아주 나쁨). 경계는 rules 값 그대로 (C-158)
+func bar_stage(kind: String, value: int) -> int:
+	var r: TerritoryRules = _rules()
+	match kind:
+		"mood":
+			return 0 if value >= r.mood_high else (3 if value <= r.leave_mood else (2 if value <= r.mood_low else 1))
+		"satiety":
+			return 0 if value >= r.fed_threshold else (3 if value < r.hunger_satiety_starving else (2 if value < r.hunger_satiety_hungry else 1))
+		"fatigue":
+			return r.fatigue_stage(value)
+		"blood_vol":
+			return 0 if value >= r.checkup_threshold else (3 if value <= r.severe_anemia_threshold else (2 if value <= r.anemia_threshold else 1))
+	return 1
+
+
+## 막대 옆 단계 이름 ("녹초" · 보통이면 "")
+func bar_stage_text(kind: String, value: int) -> String:
+	var names: Array = BAR_STAGE_TEXT.get(kind, [])
+	var i: int = bar_stage(kind, value)
+	return String(names[i]) if i < names.size() else ""
+
+
+## 떠나기까지 기분 15↓가 이어져야 하는 날 (기본 3 · 저울 고마움 +1 · 칙령 「철의 통금」 두 배)
+func leave_days_needed() -> int:
+	var r: TerritoryRules = _rules()
+	var t: TerritoryLogic = _terr()
+	if t == null:
+		return r.leave_days
+	var leave_cut: float = t.edict_set.value2("iron_curfew") / 100.0 if t.edict_set != null else 0.0
+	return roundi((r.leave_days + int(t.secret.scale_effect("leave_days", 0))) / maxf(1.0 - leave_cut, 0.1))
 
 
 func average_mood() -> int:
@@ -1091,9 +1226,7 @@ func end_of_day(report: Array[String]) -> void:
 		else:
 			p.low_days = 0
 		var t: TerritoryLogic = _terr()
-		# 칙령 「철의 통금」 (C-055): 떠나는 영지민 −50% = 떠나기까지 두 배 오래
-		var leave_cut: float = t.edict_set.value2("iron_curfew") / 100.0 if t != null else 0.0
-		var leave_days: int = roundi((r.leave_days + int(t.secret.scale_effect("leave_days", 0)) if t != null else r.leave_days) / maxf(1.0 - leave_cut, 0.1))  # 고마움: 3 → 4일 (C-157)
+		var leave_days: int = leave_days_needed()  # 고마움: 3 → 4일 (C-157) · 철의 통금 두 배 (C-055)
 		if p.low_days >= leave_days:
 			if t != null and bool(t.secret.scale_effect("no_leave", false)):  # 공포의 길 · 얼어붙은 마을: 못 떠남 (C-157)
 				if p.low_days == leave_days:
@@ -1101,6 +1234,8 @@ func end_of_day(report: Array[String]) -> void:
 			else:
 				report.append("%s가 영지를 떠났습니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])
 				remove(p)
+		elif attitude(p) == "leaving":  # 태도 「떠날 마음」 (C-158): 하루 전 예고
+			report.append("⚠ %s가 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])
 
 
 ## 가족에게 슬픈 기억

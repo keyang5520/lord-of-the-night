@@ -3795,6 +3795,15 @@ func _resident_view(id: int) -> void:
 		hungry.custom_minimum_size = Vector2(22, 22)
 		hungry.tooltip_text = _t.hunger_tip(p)
 		name_row.add_child(hungry)
+	var att: String = book.attitude(p, mood)  # 태도 아이콘 (C-158)
+	var att_label := Label.new()
+	att_label.name = "AttitudeIcon"
+	att_label.text = "%s %s" % [book.attitude_icon(att), book.attitude_name(att)]
+	att_label.add_theme_font_size_override("font_size", 13)
+	att_label.add_theme_color_override("font_color", TerritoryHud.BAD if att in ["grudge", "leaving"] else (TerritoryHud.GOOD if att in ["adore", "worship"] else TerritoryHud.DIM))
+	att_label.tooltip_text = "태도: " + book.attitude_reason(p)
+	att_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	name_row.add_child(att_label)
 	info.add_child(name_row)
 	var sub := Label.new()
 	sub.text = "%s · %s · %s" % [table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin)]
@@ -3824,20 +3833,22 @@ func _resident_view(id: int) -> void:
 	bars.columns = 3
 	bars.add_theme_constant_override("h_separation", 8)
 	bars.add_theme_constant_override("v_separation", 2)
-	for stat: Array in [["기분", mood, true, "기분 %d (기본 %d)\n%s" % [mood, _t.rules.mood_base, "\n".join(reasons)]], ["배", int(p.satiety), true, "포만감 %d / 100" % int(p.satiety)],
-			["피로", int(p.fatigue), false, "피로도 %d / 100 (높을수록 나쁨)" % int(p.fatigue)], ["혈액량", int(p.blood_vol), true, "혈액량 %d / 100" % int(p.blood_vol)], ["건강", int(p.health), true, "건강 %d / 100" % int(p.health)]]:
+	# 막대 4개 + 단계 이름 (C-158: 건강은 화면에서 뺌)
+	for stat: Array in [["기분", mood, true, "기분 %d (기본 %d)\n%s" % [mood, _t.rules.mood_base, "\n".join(reasons)], "mood"], ["배", int(p.satiety), true, "포만감 %d / 100" % int(p.satiety), "satiety"],
+			["피로", int(p.fatigue), false, "피로도 %d / 100 (높을수록 나쁨)" % int(p.fatigue), "fatigue"], ["혈액량", int(p.blood_vol), true, "혈액량 %d / 100" % int(p.blood_vol), "blood_vol"]]:
 		var key := Label.new()
 		key.text = String(stat[0])
 		key.custom_minimum_size.x = 44
 		key.add_theme_font_size_override("font_size", 12)
 		key.add_theme_color_override("font_color", TerritoryHud.DIM)
 		bars.add_child(key)
-		var bar: Control = _mini_bar(int(stat[1]), bool(stat[2]), 190.0)
+		var bar: Control = _mini_bar(int(stat[1]), bool(stat[2]), 170.0)
 		bar.tooltip_text = String(stat[3])
 		bar.mouse_filter = Control.MOUSE_FILTER_STOP
 		bars.add_child(bar)
 		var num := Label.new()
-		num.text = str(int(stat[1]))
+		num.name = "BarStage_" + String(stat[4])
+		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()
 		num.add_theme_font_size_override("font_size", 12)
 		bars.add_child(num)
 	_side.add_child(bars)
@@ -3969,7 +3980,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 	_side.add_child(traits)
 
 
-## 「기분」 탭: 기분 이유 (+ 초록 · − 빨강) · 공포 · 충성 · 헌혈 · 피 맛
+## 「기분」 탭: 기분 이유 (+ 초록 · − 빨강) · 태도 (C-158) · 헌혈 · 피 맛
 func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 	var book: ResidentBook = _t.book
 	_side_label("기분 %d (기본 %d)" % [mood, _t.rules.mood_base], 15)
@@ -3990,7 +4001,9 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 		row.add_child(value)
 		_side.add_child(row)
 	_side.add_child(HSeparator.new())
-	_side_label("충성 %d · 헌혈 %d번 · 피 맛 %s" % [p.loyalty, p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
+	var att: String = book.attitude(p, mood)
+	_side_label("태도 %s %s — %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 13)
+	_side_label("헌혈 %d번 · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
 	var exp_parts: PackedStringArray = []  # 등급 · 일 경험 (C-054)
 	for skill: String in p.get("exp", {}):
 		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
@@ -5674,6 +5687,9 @@ class PeopleLayer extends Control:
 	var _work_time: float = 0.0
 	## 마지막으로 그린 자리: "p:<id>" · "g:<id>" → 화면 좌표
 	var _spots: Dictionary = {}
+	## 머리 위 아이콘 (C-158): 영지민 id → ResidentBook.head_icon. 기분 계산이 무거워 0.5초마다 다시 구함
+	var _heads: Dictionary = {}
+	var _heads_at: float = -1.0
 
 
 	func _process(delta: float) -> void:
@@ -5749,6 +5765,11 @@ class PeopleLayer extends Control:
 		_draw_props(t, grid, cs)
 		_spots.clear()
 		var selected: String = scene._side_view.get_slice(":", 1) if scene._side_view.begins_with("resident:") else ""
+		if _time - _heads_at >= 0.5 or _heads_at < 0.0:
+			_heads_at = _time
+			_heads.clear()
+			for p in book.people:
+				_heads[int(p.id)] = book.head_icon(p)
 		for p in book.people:
 			var key: String = "p:%d" % p.id
 			var agent: Dictionary = lg.agents.get(key, {})
@@ -5777,15 +5798,23 @@ class PeopleLayer extends Control:
 			_person(PixelArt.servant(p.id), pos, cs, color, at)
 			_work_tool(act, p.id, pos, cs)
 			_load(agent, pos, cs)
-			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
-			if lg.eating(int(p.id)):  # 밥 먹으러 감 (C-024): 머리 위 숟가락
+			var head: String = String(_heads.get(int(p.id), ""))
+			if head in ["starving", "hungry"]:
+				_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
+			elif head != "":
+				_head_mark(pos, cs, head)
+			if head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만
+				pass
+			elif lg.eating(int(p.id)):  # 밥 먹으러 감 (C-024): 머리 위 숟가락
 				draw_line(pos + Vector2(0, -cs * 1.95), pos + Vector2(0, -cs * 1.6), Color(0.9, 0.9, 0.95), 2.0)
 				draw_circle(pos + Vector2(0, -cs * 2.0), cs * 0.09, Color(0.9, 0.9, 0.95))
 			elif book.is_sick(p):  # 배탈 (C-024): 머리 위 초록 물결
 				for i in 2:
 					var y: float = -cs * (1.75 + 0.15 * i)
 					draw_polyline(PackedVector2Array([pos + Vector2(-6, y), pos + Vector2(-2, y - 3), pos + Vector2(2, y), pos + Vector2(6, y - 3)]), Color(0.45, 0.9, 0.35), 2.0)
-			if p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
+			if head != "":
+				pass
+			elif p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight"):
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 1.7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
 			elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.65), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
@@ -6132,6 +6161,21 @@ class PeopleLayer extends Control:
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 1.35), "💤", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.85, 1.0))
 			_spots["c:" + unit_id] = pos - Vector2(0, cs * 0.75)
 
+
+	## 머리 위 아이콘 (C-158, 배고픔 · 굶주림 빼고): 떠날 마음 ⚠ (깜빡) · 심한 빈혈 · 빈혈 (핏방울) · 쓰러짐 💤 · 원망 💢 · 겁먹음 (떨림) · 경애 ♥
+	const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
+		"down": ["💤", Color(0.8, 0.85, 1.0)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["♥", Color(1.0, 0.55, 0.7)]}
+
+	func _head_mark(foot: Vector2, cs: float, key: String) -> void:
+		var mark: Array = HEAD_MARKS.get(key, [])
+		if mark.is_empty():
+			return
+		if key == "leaving" and fmod(_time * 2.0, 1.0) >= 0.7:
+			return
+		var at: Vector2 = foot + Vector2(-6, -cs * 1.6)
+		if key == "scared":  # 떨림
+			at.x += sin(_time * 40.0) * 1.5
+		draw_string(ThemeDB.fallback_font, at, String(mark[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, mark[1])
 
 	## 머리 위 배고픔 표시 (C-015): 작은 표정 + 아이콘 (빈 그릇 · 핏방울). 2단계는 깜빡, 인간은 가끔 "꼬르륵"
 	func _hunger_mark(foot: Vector2, cs: float, stage: int, kin: bool, seed: int) -> void:

@@ -177,11 +177,11 @@ func scale_next_text() -> String:
 ## 단계 효과 글 (영지 화면 막대 · 서재 마우스 올림)
 const SCALE_TEXT: Dictionary = {
 	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 세금 · 헌혈 +15% · 청원 없음 · 상인 값 −20%",
-	-2: "효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (기분 30↓ 1명당 5% → 의심 +10, 떠남) · 세금 · 헌혈 +10% · 상인 값 −20%",
+	-2: "겁먹은 영지민 효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 세금 · 헌혈 +10% · 상인 값 −20%",
 	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍 · 포로 설득 +10%p",
 	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
 	1: "세바스 [둘러댄다] 성공 +10%p · 떠나기 기준 3 → 4일 · 검진 받은 사람 기분 +2 더",
-	2: "의심 하루 −8 · 기분 좋은 영지민은 의심 사건에 안 낌 · 면접 지원자 +1 · 헌혈해도 기분 안 상함 · 진격 민병 2칸",
+	2: "의심 하루 −8 · 「경애」 영지민 (기분 70↑) 효율 +5% · 의심 사건에 안 낌 · 면접 지원자 +1 · 헌혈해도 기분 안 상함 · 진격 민병 2칸 (「경애」 수까지)",
 	3: "자애의 길 + 의심 100이 되는 날 한 번 「마을이 감싸 줌」 → 90 · 마녀 재판 못 함 · 자원 헌혈 (병원 자리 +2, 기분 +2) · 민병 3칸",
 }
 
@@ -190,10 +190,16 @@ func scale_text(stage: int = 99) -> String:
 	return String(SCALE_TEXT.get(scale_stage() if stage == 99 else stage, ""))
 
 
-## 교단의 진격 (C-057): 공포의 길 이하이고 기분 30↓ 영지민이 있으면 밀고자가 문을 엶
+## 교단의 진격 (C-057): 공포의 길 이하이고 태도 「원망」 영지민이 있으면 밀고자가 문을 엶 (C-158)
 func informant_at_gate() -> bool:
 	var t: TerritoryLogic = _terr()
-	return scale_stage() <= -2 and t.book.people.any(func(p: Dictionary) -> bool: return t.book.mood(p) <= t.rules.informant_mood)
+	return scale_stage() <= -2 and t.book.people.any(func(p: Dictionary) -> bool: return t.book.attitude(p) == "grudge")
+
+
+## 교단의 진격 민병 칸: 저울 단계 칸 (자애의 길 2 · 성녀 영주 3)을 태도 「경애」 영지민 수까지 (C-158 민병 후보)
+func militia_count() -> int:
+	var slots: int = int(scale_effect("militia", 0))
+	return mini(slots, _terr().book.with_attitude("adore").size()) if slots > 0 else 0
 
 
 ## 의심 내역 · 서재에 붙이는 통치 저울 단계 이름
@@ -273,9 +279,9 @@ func daily(report: Array[String]) -> void:
 	add(t.book.people.size() / r.suspicion_growth_per, "성장")
 	add(near_castle_count() * r.suspicion_near_castle, "성 이웃")
 	var inform: float = float(scale_effect("inform", 0.0))
-	if inform > 0.0:  # 밀고: 기분 30↓ 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10, 그 사람 떠남
+	if inform > 0.0:  # 밀고: 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10, 그 사람 떠남 (C-158)
 		for p in t.book.people.duplicate():
-			if t.book.mood(p) <= r.informant_mood and t.rng.randf() < r.informant_chance * inform:
+			if t.book.attitude(p) == "grudge" and t.rng.randf() < r.informant_chance * inform:
 				add(r.informant_value, "밀고")
 				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
 				t.book.remove(p)
@@ -504,7 +510,7 @@ func morning(lines: Array[String]) -> void:
 	if id == "":
 		return
 	var person: int = 0
-	var calm: Callable = func(q: Dictionary) -> bool: return not (bool(scale_effect("calm", false)) and t.book.mood(q) >= r.calm_mood)  # 자애의 길 이상: 기분 70↑는 안 낌 (C-158 「경애」 전 임시)
+	var calm: Callable = func(q: Dictionary) -> bool: return not t.book.attitude(q) in ["worship", "adore"]  # 태도 숭배 · 경애는 의심 사건에 안 낌 (C-158)
 	match id:
 		"wine":
 			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job in ResidentBook.OWNER_JOBS)
@@ -548,9 +554,15 @@ func choice_block_reason(choice: String) -> String:
 	return ""
 
 
-## 이 사건의 원래 의심 값
+## 이 사건의 원래 의심 값. 지금 사건의 영지민이 태도 「눈치」면 −1 (못 본 척해 줌, C-158)
 func event_base(id: String = "") -> int:
-	return int(_terr().rules.secret_event_base.get(id if id != "" else String(event.get("id", "")), 5))
+	var t: TerritoryLogic = _terr()
+	var base: int = int(t.rules.secret_event_base.get(id if id != "" else String(event.get("id", "")), 5))
+	if (id == "" or id == String(event.get("id", ""))) and not event.is_empty():
+		var p: Dictionary = t.book.by_id(int(event.get("person", 0)))
+		if not p.is_empty() and t.book.attitude(p) == "wary":
+			base = maxi(base - 1, 0)
+	return base
 
 
 ## [둘러댐] 성공 확률: 단계별 (평온 80 · 소문 65 · 감시 50 · 수배 35%), 칙령 「세바스의 입담」 +20%p

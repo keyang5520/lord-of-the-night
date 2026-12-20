@@ -91,6 +91,7 @@ func _init() -> void:
 	_run("C-020 ⑥: 성문 면접 (지원자 수 · 일 · 집 · ♥ · 수상한 지원자 · 동료 · 저장)", _test_gate)
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
 	_run("C-157: 통치 저울 (7단계 경계 · 하루 이동 · 움직이는 것 · 엄격 · 성녀 영주 · 옛 저장)", _test_rule_scale)
+	_run("C-158: 영지민 태도 7종 (경계 · 특성 4 · 효과 · 떠날 마음 예고 · 머리 위 아이콘 · 막대 단계)", _test_attitude)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
@@ -3993,7 +3994,7 @@ func _test_c050() -> void:
 	f.book.add_memory_text(grumpy, "test_sad", "시험", -80, 3)
 	_check(not f.secret.informant_at_gate(), "공포의 길이 아니면 밀고자 없음")
 	f.rule_scale = -60
-	_check(f.secret.scale_stage() == -2 and f.book.mood(grumpy) <= r.informant_mood and f.secret.informant_at_gate(), "공포의 길 + 기분 30↓ 영지민 → 밀고자가 문을 엶 (저울 %d · 기분 %d)" % [f.rule_scale, f.book.mood(grumpy)])
+	_check(f.secret.scale_stage() == -2 and f.book.attitude(grumpy) == "grudge" and f.secret.informant_at_gate(), "공포의 길 + 태도 「원망」 영지민 → 밀고자가 문을 엶 (저울 %d · 기분 %d, C-158)" % [f.rule_scale, f.book.mood(grumpy)])
 	_check(HuntersLogic.leave_count(40, 0, r, false) == 4 and HuntersLogic.leave_count(40, 1, r, false) == 3 and HuntersLogic.leave_count(40, 2, r, false) == 2 and HuntersLogic.leave_count(40, 0, r, true) == 2 and HuntersLogic.leave_count(40, 3, r, false) == 0,
 		"떠나는 사람: 0웨이브 10%% · 1웨이브 5%% (최소 3) · 2웨이브 2명 · 숨기면 절반 · 이기면 0")
 
@@ -5494,3 +5495,159 @@ func _test_rule_scale() -> void:
 	var loaded := TerritoryLogic.from_dict(s.map, s.rules, old)
 	_check(loaded.rule_scale == -32 and loaded.book.people.all(func(p: Dictionary) -> bool: return not p.has("fear")), "옛 저장: 공포 평균 40 × 0.8 → 저울 −32, 개인 공포는 지움 (%d)" % loaded.rule_scale)
 
+
+## 기분을 target으로 맞춤 (시험 기억 하나로 차이를 메움)
+func _set_mood(t: TerritoryLogic, p: Dictionary, target: int) -> void:
+	t.book.add_memory_text(p, "test_mood", "시험", 0, 99)
+	var now: int = t.book.mood(p)
+	t.book.add_memory_text(p, "test_mood", "시험", target - now, 99)
+
+
+## C-158: 영지민 태도 7종 (residents.md 4-1장)
+func _test_attitude() -> void:
+	var t := _flat()
+	t.book.add_new(6, "migrant")
+	_plain(t)
+	var book: ResidentBook = t.book
+	var p: Dictionary = book.people[0]
+	# 경계: [저울, 기분, low_days, 태도]
+	var cases: Array = [[0, 50, 0, "follow"], [50, 70, 0, "adore"], [49, 70, 0, "follow"], [50, 69, 0, "follow"],
+		[-20, 40, 0, "wary"], [-19, 40, 0, "follow"], [-20, 41, 0, "follow"], [-49, 20, 0, "wary"],
+		[-50, 31, 0, "scared"], [-50, 30, 0, "grudge"], [-90, 10, 0, "grudge"], [-49, 41, 0, "follow"],
+		[0, 15, 2, "leaving"], [0, 15, 1, "follow"], [0, 16, 2, "follow"], [-30, 10, 2, "leaving"], [-50, 10, 5, "grudge"]]
+	var wrong: Array = []
+	for c: Array in cases:
+		t.rule_scale = int(c[0])
+		_set_mood(t, p, int(c[1]))
+		p.low_days = int(c[2])
+		if book.attitude(p) != String(c[3]):
+			wrong.append("%s → %s" % [c, book.attitude(p)])
+	_check(wrong.is_empty(), "태도 경계 (경애 70 · +50 / 눈치 40 · −20 ~ −49 / 겁먹음 −50 · 30 초과 / 원망 30↓ / 떠날 마음 15↓ 2일째 · −50 초과), 틀린 것 %s" % [wrong])
+	p.low_days = 0
+	p.traits = ["worshipper"]
+	t.rule_scale = -90
+	_check(book.attitude(p) == "worship", "뱀파이어 숭배자 = 숭배 (저울 · 기분과 상관없음)")
+	# 특성 4
+	var trait_cases: Array = [["coward", -20, 50, "scared"], ["coward", -19, 50, "follow"], ["pious", 60, 75, "follow"], ["pious", 80, 75, "adore"],
+		["stubborn", -60, 50, "grudge"], ["chatty", -30, 35, "follow"], ["", -30, 35, "wary"]]
+	wrong.clear()
+	for c: Array in trait_cases:
+		p.traits = [String(c[0])] if String(c[0]) != "" else []
+		t.rule_scale = int(c[1])
+		_set_mood(t, p, int(c[2]))
+		if book.attitude(p) != String(c[3]):
+			wrong.append("%s → %s" % [c, book.attitude(p)])
+	_check(wrong.is_empty(), "특성: 겁쟁이 −20↓ 겁먹음 · 신앙심 깊음 경애는 +80↑ · 고집쟁이 겁먹음 대신 원망 · 수다쟁이 눈치 대신 따름, 틀린 것 %s" % [wrong])
+	p.traits = []
+	_check(book.attitude_reason(p).contains("저울 -30") and book.attitude_reason(p).ends_with("→ 눈치"), "이유 한 줄: %s" % book.attitude_reason(p))
+	# 효과: 밀고는 원망만 · 경애는 의심 사건에 안 낌
+	var a: Dictionary = book.people[1]
+	var b: Dictionary = book.people[2]
+	t.rule_scale = -60
+	for q in book.people:
+		_set_mood(t, q, 50)
+	_set_mood(t, a, 25)
+	_check(book.attitude(a) == "grudge" and book.attitude(b) == "scared" and t.secret.informant_at_gate(), "저울 −60 · 기분 25 = 원망 (기분 50 = 겁먹음) → 밀고자")
+	var chance: float = t.rules.informant_chance
+	t.rules.informant_chance = 1.0
+	var report: Array[String] = []
+	var before: int = book.people.size()
+	t.secret.daily(report)
+	t.rules.informant_chance = chance
+	_check(book.by_id(a.id).is_empty() and book.people.size() == before - 1, "밀고: 원망인 사람만 일러바치고 떠남 (%d → %d명)" % [before, book.people.size()])
+	_check(book.with_attitude("grudge").is_empty() and not t.secret.informant_at_gate(), "원망이 없으면 진격 밀고자도 없음")
+	# 효율: 겁먹음만 공포의 길 +10% · 경애 +5%
+	var eff_scared: float = book.efficiency(b)
+	t.rule_scale = 0
+	var eff_plain: float = book.efficiency(b)
+	_check(is_equal_approx(eff_scared - eff_plain, 0.1), "공포의 길 효율 +10%%는 겁먹은 영지민이 받음 (%.2f → %.2f)" % [eff_plain, eff_scared])
+	t.rule_scale = 60
+	_set_mood(t, b, 75)
+	var adore_eff: float = book.efficiency(b)
+	_set_mood(t, b, 69)
+	_check(book.attitude(b) == "follow" and is_equal_approx(adore_eff - book.efficiency(b), t.rules.attitude_adore_eff), "경애 효율 +5%")
+	# 의심 사건: 경애 · 숭배는 안 낌
+	for q in book.people:
+		_set_mood(t, q, 75)
+	var keep: Dictionary = book.people[-1]
+	_set_mood(t, keep, 50)
+	var picked: Dictionary = {}
+	t.suspicion = 0
+	for i in 30:
+		t.secret.event = {}
+		t.secret.event_day = -1
+		t.day = 10 + i
+		var morning: Array[String] = []
+		t.secret.morning(morning)
+		if not t.secret.event.is_empty():
+			picked[int(t.secret.event.person)] = true
+	_check(picked.size() == 1 and picked.has(int(keep.id)), "저울 +60 · 기분 75 = 경애 → 의심 사건 대상에서 빠짐 (고른 사람 %s, 경애 아닌 사람 %d)" % [picked.keys(), keep.id])
+	# 민병 = 경애 수까지
+	t.rule_scale = 60
+	for q in book.people:
+		_set_mood(t, q, 50)
+	_set_mood(t, book.people[0], 80)
+	_check(t.secret.militia_count() == 1, "자애의 길 민병 2칸이라도 경애 1명이면 1칸 (%d)" % t.secret.militia_count())
+	# 떠날 마음: 기분 15↓ 이틀째 ⚠ → 다음 날 떠남
+	t.rule_scale = 0
+	var sad: Dictionary = book.people[0]
+	_set_mood(t, sad, 5)
+	sad.low_days = 0
+	var lines: Array[String] = []
+	book.end_of_day(lines)
+	_check(book.attitude(sad) != "leaving", "기분 15↓ 첫날: 아직 떠날 마음 아님")
+	lines.clear()
+	book.end_of_day(lines)
+	_check(book.attitude(sad) == "leaving" and lines.any(func(l: String) -> bool: return l.begins_with("⚠ %s" % sad.name)) and book.head_icon(sad) == "leaving", "이틀째: 떠날 마음 · 새벽 보고 ⚠ · 머리 위 ⚠ (%s)" % [lines])
+	book.end_of_day(lines)
+	_check(book.by_id(sad.id).is_empty(), "다음 날 떠남")
+	# 머리 위 아이콘 우선순위 (하나만)
+	var h: Dictionary = book.people[0]
+	_set_mood(t, h, 50)
+	h.low_days = 0
+	h.satiety = 100
+	h.blood_vol = 100
+	h.fatigue = 0
+	h.down = false
+	t.rule_scale = 0
+	_check(book.head_icon(h) == "", "아무 일 없으면 아이콘 없음")
+	t.rule_scale = 60
+	_set_mood(t, h, 80)
+	_check(book.head_icon(h) == "adore", "경애 ♥")
+	h.blood_vol = 40
+	_check(book.head_icon(h) == "anemia", "빈혈 > 경애")
+	h.satiety = 20
+	_check(book.head_icon(h) == "hungry", "배고픔 > 빈혈")
+	t.rule_scale = -60
+	_set_mood(t, h, 20)
+	_check(book.head_icon(h) == "grudge", "원망 > 배고픔")
+	h.fatigue = 100
+	_check(book.head_icon(h) == "down", "쓰러짐 > 원망")
+	h.blood_vol = 10
+	_check(book.head_icon(h) == "severe_anemia", "심한 빈혈 > 쓰러짐")
+	h.satiety = 0
+	_check(book.head_icon(h) == "starving", "굶주림 > 심한 빈혈")
+	t.rule_scale = 0
+	_set_mood(t, h, 5)
+	h.low_days = 2
+	_check(book.head_icon(h) == "leaving", "떠날 마음 > 굶주림")
+	# 막대 단계 이름 (값 경계는 그대로)
+	var bars: Array = [["mood", 80, "신남"], ["mood", 79, ""], ["mood", 30, "우울"], ["mood", 15, "절망"], ["satiety", 70, "배부름"], ["satiety", 29, "배고픔"], ["satiety", 9, "굶주림"],
+		["fatigue", 10, "개운함"], ["fatigue", 30, "지침"], ["fatigue", 60, "녹초"], ["fatigue", 80, "쓰러짐"], ["blood_vol", 80, "검진 가능"], ["blood_vol", 50, "빈혈"], ["blood_vol", 25, "심한 빈혈"]]
+	wrong.clear()
+	for c: Array in bars:
+		if book.bar_stage_text(String(c[0]), int(c[1])) != String(c[2]):
+			wrong.append(c)
+	_check(wrong.is_empty(), "막대 단계 이름 (기분 · 포만 · 피로 · 혈액량), 틀린 것 %s" % [wrong])
+	# 혼잣말: 태도 말 · 겁먹음은 말 없음
+	var talk := ChatterLogic.new(t)
+	t.rule_scale = 60
+	_set_mood(t, h, 80)
+	h.low_days = 0
+	h.satiety = 100
+	h.blood_vol = 100
+	h.fatigue = 0
+	_check(talk.topics(h).any(func(x: Dictionary) -> bool: return x.key == "att_adore"), "경애 혼잣말 「영주님 기침이…」")
+	t.rule_scale = -60
+	_set_mood(t, h, 50)
+	_check(not talk.topics(h).any(func(x: Dictionary) -> bool: return String(x.group) == "mood"), "겁먹음은 말 없음 (떨림 아이콘만)")

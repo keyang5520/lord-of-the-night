@@ -344,7 +344,7 @@ func petition_matches(id: String, p: Dictionary) -> bool:
 	return false
 
 
-## 새벽 청원 1~2명 (1일부터). 기분 40↓·수다쟁이가 먼저, 같은 영지민은 5일에 한 번
+## 새벽 청원 1~2명 (1일부터). 기분 40↓·수다쟁이가 먼저, 같은 영지민은 5일에 한 번, 태도 「겁먹음」은 안 냄 (C-158)
 func make_petitions() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	if petitions_day == t.day:
@@ -356,7 +356,7 @@ func make_petitions() -> Array[Dictionary]:
 	if bool(t.secret.scale_effect("no_petitions", false)):  # 얼어붙은 마을: 청원 없음 (C-157)
 		return petitions
 	var book: ResidentBook = _book()
-	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown)
+	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared")  # 겁먹음은 청원 안 냄 (C-158)
 	var scores: Dictionary = {}
 	for p in pool:
 		scores[p.id] = (100 if book.mood(p) <= 40 else 0) + (50 if p.traits.has("chatty") else 0) + t.rng.randi_range(0, 30)

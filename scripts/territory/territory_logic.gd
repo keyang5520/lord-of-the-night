@@ -1841,7 +1841,7 @@ func efficiency(b: Dictionary) -> float:
 
 
 func _efficiency_raw(b: Dictionary) -> float:
-	var base: float = 1.0 + zone_bonus(b) + float(secret.scale_effect("eff", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 −10% (C-157)
+	var base: float = 1.0 + zone_bonus(b) + minf(float(secret.scale_effect("eff", 0.0)), 0.0)  # 통치 저울: 얼어붙은 마을 −10% (C-157). 공포의 길 +10%는 「겁먹음」 영지민만 (C-158, ResidentBook.efficiency)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:

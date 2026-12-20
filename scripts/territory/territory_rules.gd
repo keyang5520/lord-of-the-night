@@ -728,12 +728,9 @@ extends Resource
 @export var fake_hunt_value_wanted: int = 10
 @export var fake_hunt_minutes: int = 60
 @export var fake_hunt_per_week: int = 2
-## 밀고 (공포의 길 · 얼어붙은 마을, 새벽): 기분 30↓ 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10 · 그 사람 떠남
-@export var informant_mood: int = 30
+## 밀고 (공포의 길 · 얼어붙은 마을, 새벽): 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10 · 그 사람 떠남 (C-158)
 @export var informant_chance: float = 0.05
 @export var informant_value: int = 10
-## 자애의 길 이상: 의심 사건에 안 끼는 기분 (C-158 「경애」 태도가 생기기 전 임시 기준)
-@export var calm_mood: int = 70
 ## 면접 지원자: 평온 +1 · 수배 −1 · 장날 값: 소문 이상 +10%
 @export var market_rumor_markup: float = 0.1
 
@@ -744,11 +741,11 @@ extends Resource
 ## 옛 저장 (영지민마다 공포 0~100): 저울 = −평균 × 이 값 (임시)
 @export var scale_from_old_fear: float = 0.8
 ## 7단계 (아래 경계 min부터, 낮은 쪽 먼저). 빈 키 = 효과 없음. 키:
-##   eff 건물 효율 · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
+##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
 ##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 헌혈 + · no_petitions 청원 없음 · haggle 상인 값 −
 ##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · excuse 세바스 [둘러댄다] %p · leave_days 떠나기 기준 +일
-##   checkup_mood 검진 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · calm 의심 사건에 안 낌 (기분 calm_mood↑) · donate_no_mood 헌혈 기분 안 상함
-##   militia 진격 민병 칸 · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 헌혈 기분 +
+##   checkup_mood 검진 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 헌혈 기분 안 상함
+##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 헌혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "eff": -0.1, "sus_gain": -0.5, "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "no_petitions": true, "haggle": 0.2},
@@ -756,8 +753,8 @@ extends Resource
 	{"stage": -1, "min": -49, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
 	{"stage": 0, "min": -19, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 20, "name": "고마움", "icon": "♥", "excuse": 0.1, "leave_days": 1, "checkup_mood": 2},
-	{"stage": 2, "min": 50, "name": "자애의 길", "icon": "♥", "sus_decay": 8, "calm": true, "applicants": 1, "donate_no_mood": true, "militia": 2},
-	{"stage": 3, "min": 80, "name": "성녀 영주", "icon": "♥", "sus_decay": 8, "calm": true, "applicants": 1, "donate_no_mood": true, "militia": 3,
+	{"stage": 2, "min": 50, "name": "자애의 길", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 2},
+	{"stage": 3, "min": 80, "name": "성녀 영주", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 3,
 		"embrace": 90, "no_trial": true, "hospital_slots": 2, "volunteer_mood": 2},
 ]
 ## 저울을 움직이는 것 (− 공포 쪽 / + 자애 쪽, 크기만): 의심 사건 [입을 막는다] · 알현 경고 · 칭찬 · 청원 들어줌
@@ -789,6 +786,22 @@ extends Resource
 @export var scale_ghoul_resident: int = 2
 @export var scale_kin: int = 3
 @export var scale_kin_forced: int = 10
+
+@export_group("영지민 태도 (C-158, residents.md 4-1장)")
+## 태도는 저장하지 않고 기분 + 저울 + 특성으로 매번 계산 (ResidentBook.attitude). 기분 경계는 위 mood_low (30) · leave_mood (15)를 같이 씀
+## 경애: 기분 이 값↑ · 저울 이 값↑ (신앙심 깊음은 _pious↑)
+@export var attitude_adore_mood: int = 70
+@export var attitude_adore_scale: int = 50
+@export var attitude_adore_scale_pious: int = 80
+## 눈치: 기분 이 값↓ · 저울 attitude_wary_scale ~ (attitude_fear_scale + 1) (−20 ~ −49)
+@export var attitude_wary_mood: int = 40
+@export var attitude_wary_scale: int = -20
+## 겁먹음 · 원망: 저울 이 값↓ (겁쟁이는 겁먹음만 _coward↓부터). 원망 = 기분 mood_low↓ (30↓), 겁먹음 = 그 위
+@export var attitude_fear_scale: int = -50
+@export var attitude_fear_scale_coward: int = -20
+## 경애 효율 + · 겁먹음: 영주 집 gaze_radius칸 안에서 걷는 속도 ×(1 + 이 값)
+@export var attitude_adore_eff: float = 0.05
+@export var attitude_scared_walk: float = 0.3
 
 @export_group("아이 (residents.md 8장, C-020)")
 ## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25

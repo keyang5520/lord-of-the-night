@@ -2446,7 +2446,7 @@ func defense_summary() -> String:
 			parts.append("%s %d" % [names[key], int(counts[key])])
 	var text: String = "방어선 (영주 집 반경 %d칸): %s" % [roundi(territory.rules.defense_radius), " · ".join(parts) if not parts.is_empty() else "시설 없음"]
 	text += " · 예비 칸 %d" % _reserve_companions().size()
-	var militia: int = int(territory.secret.scale_effect("militia", 0))
+	var militia: int = territory.secret.militia_count()
 	if militia > 0:
 		text += " · %s 민병 %d" % [territory.secret.scale_name(), militia]
 	if territory.secret.informant_at_gate():
@@ -2485,7 +2485,7 @@ func start_hunters(prep: Dictionary) -> void:
 		reserves = _reserve_companions()
 		for unit_id in reserves:
 			territory.unassign(unit_id)
-	for i in int(territory.secret.scale_effect("militia", 0)):  # 통치 저울 자애의 길 2칸 · 성녀 영주 3칸 (예비 뒤, C-157)
+	for i in territory.secret.militia_count():  # 통치 저울 자애의 길 2칸 · 성녀 영주 3칸, 「경애」 영지민 수까지 (예비 뒤, C-157 · C-158)
 		reserves.append("militia")
 	var defense: Dictionary = territory.defense_counts()
 	if int(defense.get("gate", 0)) > 0:

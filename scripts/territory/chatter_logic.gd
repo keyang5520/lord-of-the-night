@@ -1,7 +1,7 @@
 class_name ChatterLogic
 extends RefCounted
 ## 영지민 혼잣말 (2026-12-09): 머리 위 말풍선. 누가 · 무슨 말을 할지만 정함 (그리는 건 화면).
-## 처지에 따라 말이 달라요: 살림살이 문제 (집 · 배고픔 · 피로 · 빈혈 · 일 없음) > 의심 · 관계 · 사건 > 기분.
+## 처지에 따라 말이 달라요: 살림살이 문제 (집 · 배고픔 · 피로 · 빈혈 · 일 없음) > 의심 · 관계 · 사건 > 태도 (따름이면 기분, C-158).
 ## 같은 사람은 게임 시간 COOLDOWN_MIN분에 한 번. 저장하지 않음 (지나가는 말).
 
 const TABLE_PATH: String = "res://data/territory/chatter.tres"
@@ -63,9 +63,13 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 
 	if String(p.get("job", "")) == "build" and t.under_construction() > 0:
 		out.append({"key": "building", "group": "event"})
-	# 기분
+	# 태도 (C-158): 따름은 기분 말 · 겁먹음은 말 없음 (떨림 아이콘만) · 나머지는 태도 말 「att_<태도>」
 	var mood: int = book.mood(p)
-	out.append({"key": "mood_bad" if mood <= 40 else ("mood_good" if mood >= 70 else "mood_mid"), "group": "mood"})
+	var att: String = book.attitude(p, mood)
+	if att == "follow":
+		out.append({"key": "mood_bad" if mood <= 40 else ("mood_good" if mood >= 70 else "mood_mid"), "group": "mood"})
+	elif att != "scared":
+		out.append({"key": "att_" + att, "group": "mood"})
 	return out.filter(func(x: Dictionary) -> bool: return not (table.lines.get(x.key, []) as Array).is_empty())
 
 
