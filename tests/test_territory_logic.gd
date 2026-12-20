@@ -93,6 +93,8 @@ func _init() -> void:
 	_run("C-157: 통치 저울 (7단계 경계 · 하루 이동 · 움직이는 것 · 엄격 · 성녀 영주 · 옛 저장)", _test_rule_scale)
 	_run("C-158: 영지민 태도 7종 (경계 · 특성 4 · 효과 · 떠날 마음 예고 · 머리 위 아이콘 · 막대 단계)", _test_attitude)
 	_run("C-159: 저울 사건 6개 (조건 · 1~3일 막힘 · 5일 간격 · 선택 효과 · 감싸 주기 · 저장)", _test_scale_events)
+	_run("C-161: 의심 10구간 (기분 · 효율 · 떠남 · 지원자 · 저울 맞물림 · 새벽 한 줄 · 보고서 · 최후통첩 · 늑대 · 수배서)", _test_suspicion_bands)
+	_run("C-161: 의심 10구간 · 이웃 영지 (밤 지도 · 공물 · 남 분노 · ⚑ · 늑대 지원)", _test_suspicion_bands_realms)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
@@ -1788,6 +1790,7 @@ func _test_audience() -> void:
 	var pious: Dictionary = book.people[0]
 	pious.traits = ["pious"]
 	pious.memories.append({"key": "test", "text": "시험", "value": -20, "days": 5})
+	t.suspicion = 15  # 의심 구간 기분 0 (C-161: 0~9는 +3)
 	var list: Array[Dictionary] = t.castle.make_petitions()
 	_check(not list.is_empty() and list[0].resident == pious.id and list[0].petition == "pious", "기분 낮은 영지민이 먼저, 조건에 맞는 청원 (신앙심 → 마늘)")
 	var text: String = t.castle.answer_petition(0, "a")
@@ -1837,9 +1840,9 @@ func _test_market() -> void:
 	var shop := _hut(t, "shop", _spot_near(t, "shop", Vector2i.ZERO))
 	_check(t.castle.is_market_day(), "상점이 있으면 11일은 장날")
 	var list: Array[Dictionary] = t.shop.buy_entries()
-	_check(list[0].festival and list.filter(func(e: Dictionary) -> bool: return e.festival and e.kind == "gear").size() == 2
+	_check(list[0].festival and list.filter(func(e: Dictionary) -> bool: return e.festival and e.kind == "gear").size() == 2 + int(t.secret.band_effect("market_items", 0))
 		and list.any(func(e: Dictionary) -> bool: return e.festival and e.kind == "bundle" and e.id == "ore" and e.amount == 10),
-		"장날 칸이 맨 앞: 장비 2 · 밤 재료 · 철광석 10")
+		"장날 칸이 맨 앞: 장비 2 (의심 0~19 +1, C-161) · 밤 재료 · 철광석 10")
 	# ⑦ 노예 · 강철 묶음은 안 나옴
 	_check(not list.any(func(e: Dictionary) -> bool: return e.kind == "slave" or e.id == "steel"), "노예 · 강철 묶음 없음 (1막)")
 	# ④ 기본 칸: 사면 줄고, 다음 날 다시 채워짐
@@ -3888,7 +3891,7 @@ func _test_welfare() -> void:
 	var report: Array[String] = []
 	t.secret.on_built(statue, report)
 	t.secret.on_built(statue, report)
-	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 8, "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8 (반경 아님, C-109에도 그대로)")
+	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 8 - int(t.rules.suspicion_bands[0].mood), "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8 (반경 아님, C-109에도 그대로)")
 	t.stage = 2
 	_check(t.place_block_reason("lord_statue", Vector2i(14, 1)).contains("1채만"), "동상은 1채만")
 
@@ -5798,3 +5801,229 @@ func _test_scale_events() -> void:
 	var copy := ScaleEvents.new(sv)
 	copy.load_dict(JSON.parse_string(JSON.stringify(sv.scale_events.to_dict())))
 	_check(copy.event.get("id", "") == "closed_evening" and int(copy.last_day.get("closed_evening", -1)) == 4 and copy.event_day == 4, "저장 · 불러오기")
+
+
+## C-161: 의심 10구간 (residents.md 10장)
+func _test_suspicion_bands() -> void:
+	var t := _scale_town(0)
+	var sec: SecretLogic = t.secret
+	var cases: Dictionary = {0: 0, 9: 0, 10: 1, 69: 6, 70: 7, 89: 8, 90: 9, 99: 9, 100: 10}
+	var ok: bool = true
+	for v: int in cases:
+		ok = ok and sec.band(v) == int(cases[v])
+	_check(ok, "구간 = 의심 ÷ 10 (9/10 · 69/70 · 89/90 경계, 100은 10)")
+	# 기분 (상시)
+	var p: Dictionary = t.book.people[0]
+	t.suspicion = 15
+	var m0: int = t.book.mood(p)
+	var moods: Array[int] = []
+	for v: int in [5, 9, 10, 55, 69, 70, 85, 90, 95]:
+		t.suspicion = v
+		moods.append(t.book.mood(p) - m0)
+	_check(str(moods) == str([3, 3, 0, -3, -3, -5, -5, -8, -8]), "기분: 0~9 +3 · 50~69 −3 · 70~89 −5 · 90~99 −8 (%s)" % [moods])
+	t.suspicion = 85
+	t.rule_scale = 25
+	_check(t.book.mood(p) - m0 == -2, "저울 +20↑ (고마움): − 값 절반 (−5 → −2)")
+	t.rule_scale = 5
+	t.suspicion = 5
+	_check(t.book.mood(p) - m0 == 3, "+3은 저울과 상관없음")
+	# 의심 85 + 저울 +60: 경애는 그대로, 다른 사람은 −5 → 절반 −2
+	var love := _scale_town(60)
+	var fan: Dictionary = love.book.people[0]
+	var plain: Dictionary = love.book.people[1]
+	love.suspicion = 15
+	_set_mood(love, fan, 80)
+	var fan0: int = love.book.mood(fan)
+	var plain0: int = love.book.mood(plain)
+	love.suspicion = 85
+	_check(love.book.attitude(fan) == "adore" and love.book.mood(fan) == fan0 and love.book.mood(plain) == plain0 - 2, "의심 85 + 저울 +60: 경애 기분 그대로 (%d) · 다른 사람 −2 (%d → %d)" % [love.book.mood(fan), plain0, love.book.mood(plain)])
+	_check(love.book.band_efficiency(fan, love.book.mood(fan)) == 0.0 and is_equal_approx(love.book.band_efficiency(plain, love.book.mood(plain)), -0.1), "경애는 효율 − 안 받음 · 다른 사람 −10%")
+	# 효율
+	var w := _scale_town(0)
+	var pi: Dictionary = w.book.people[0]
+	var other: Dictionary = w.book.people[1]
+	pi.traits = ["pious"]
+	w.suspicion = 25
+	var e_pi: float = w.book.efficiency(pi)
+	var e_other: float = w.book.efficiency(other)
+	w.suspicion = 35
+	_check(is_equal_approx(w.book.efficiency(pi), e_pi - 0.05) and is_equal_approx(w.book.efficiency(other), e_other), "30~79: 신앙심만 효율 −5%")
+	w.suspicion = 85
+	_check(is_equal_approx(w.book.band_efficiency(other, w.book.mood(other)), -0.1) and is_equal_approx(w.book.band_efficiency(pi, w.book.mood(pi)), -0.1), "80↑: 모두 −10% (신앙심 −5%는 79까지)")
+	w.rule_scale = -60
+	_check(w.book.band_efficiency(other, w.book.mood(other)) == 0.0, "공포의 길 (저울 −60): 80↑ 효율 − 안 받음 (겁에 질려 일함)")
+	# 성문 지원자
+	var g := _scale_town(0)
+	g.day = 10
+	g.rules.gate_applicants_min = 3
+	g.rules.gate_applicants_max = 3
+	var counts: Array[int] = []
+	for v: int in [25, 30, 69, 70, 89, 90]:
+		g.suspicion = v
+		counts.append(g.gate.applicant_count(10))
+	var base_n: int = counts[1]
+	_check(counts[0] == base_n + 1 and counts[2] == base_n and counts[3] == base_n - 1 and counts[4] == base_n - 1 and counts[5] == base_n - 2, "지원자: 0~29 +1 · 70↑ −1 · 90↑ −2 (%s)" % [counts])
+	# 떠남: 70↑ 기분 30↓ 하루 10% (시험에선 100%) · 가족째 · 경애 제외 · 저울 −50↓이면 떠남 대신 밀고
+	var l := _scale_town(0)
+	l.rules.suspicion_bands = l.rules.suspicion_bands.duplicate(true)
+	l.rules.suspicion_bands[7].leave = 1.0
+	l.rules.suspicion_bands[9].leave = 1.0
+	var sad: Dictionary = l.book.people[0]
+	var kin: Dictionary = l.book.people[1]
+	sad.family = [kin.id]
+	kin.family = [sad.id]
+	_set_mood(l, sad, 20)
+	l.suspicion = 75
+	var report: Array[String] = []
+	l.secret._band_leave(report)
+	_check(l.book.by_id(sad.id).is_empty() and l.book.by_id(kin.id).is_empty() and report.size() == 1 and report[0].contains("가족이") and report[0].contains("의심 70↑"), "70↑: 기분 30↓ 영지민 가족째 떠남 · 새벽 한 줄 (%s)" % [report])
+	var stay := _scale_town(0)
+	stay.rules.suspicion_bands = stay.rules.suspicion_bands.duplicate(true)
+	stay.rules.suspicion_bands[9].leave = 1.0
+	for q in stay.book.people:
+		_set_mood(stay, q, 20)
+	stay.suspicion = 95
+	report.clear()
+	stay.secret._band_leave(report)
+	_check(report.size() == 2, "90↑: 하루 최대 2 (%d)" % report.size())
+	stay.rule_scale = -60
+	var pop: int = stay.book.people.size()
+	report.clear()
+	stay.secret._band_leave(report)
+	_check(stay.book.people.size() == pop and report.is_empty(), "의심 95 + 저울 −60: 구간 떠남 없음 (밀고 규칙이 대신)")
+	var keep := _scale_town(60)
+	keep.rules.suspicion_bands = keep.rules.suspicion_bands.duplicate(true)
+	keep.rules.suspicion_bands[8].leave = 1.0
+	var adored: Dictionary = keep.book.people[0]
+	adored.traits = ["worshipper"]
+	_set_mood(keep, adored, 20)
+	keep.suspicion = 85
+	report.clear()
+	keep.secret._band_leave(report)
+	_check(not keep.book.by_id(adored.id).is_empty(), "저울 +60: 숭배 영지민은 기분이 낮아도 안 떠남")
+	# 새벽 한 줄 (구간이 바뀐 날만) · 남작의 보고서 · 최후통첩
+	var d := _scale_town(0)
+	d.suspicion = 52
+	report.clear()
+	d.secret.daily(report)
+	var first_band: String = "\n".join(report)
+	d.suspicion = 61 + d.rules.suspicion_decay
+	report.clear()
+	d.secret.daily(report)
+	var joined: String = "\n".join(report)
+	_check(not first_band.contains("마을이 불안해합니다") and joined.contains("→ %d · 감시 — 수도원 교회 핀" % d.suspicion), "새벽: 구간이 바뀐 날만 「의심 a → b · 감시 — …」 (%s)" % joined)
+	d.suspicion = 72 + d.rules.suspicion_decay  # 새벽 값 (하루 감소 뒤) 72
+	report.clear()
+	d.secret.daily(report)
+	_check(d.secret.baron_report == "audit" and d.secret.audit_suspicion_limit() == d.rules.audit_suspicion - 10 and "\n".join(report).contains("보고서"), "70↑ · 감찰 전: 남작의 보고서 → 감찰 의심 기준 −10")
+	var row: Dictionary = d.audit.ledger().filter(func(x: Dictionary) -> bool: return x.id == "suspicion")[0] if d.audit.has_method("ledger") else {}
+	_check(row.is_empty() or String(row.value).contains("%d↓" % (d.rules.audit_suspicion - 10)), "감찰 장부 「의심」 줄도 기준 −10")
+	var late := _scale_town(0)
+	late.day = late.rules.audit_day + 1
+	late.suspicion = 75
+	report.clear()
+	late.secret.daily(report)
+	_check(late.secret.baron_report == "flag" and late.secret.take_baron_flag_report() and late.secret.baron_report == "done" and not late.secret.take_baron_flag_report(), "감찰 뒤: ⚑ +1칸을 한 번 (런이 가져감)")
+	var u := _scale_town(0)
+	var who: Dictionary = u.book.people[2]
+	var mu: int = u.book.mood(who)
+	u.suspicion = 93 + u.rules.suspicion_decay  # 새벽 값 93
+	var mu_band: int = u.book.mood(who)
+	report.clear()
+	u.secret.daily(report)
+	_check(u.secret.ultimatum_done and u.book.mood(who) == mu_band - u.rules.ultimatum_mood and "\n".join(report).contains("최후통첩"), "90↑ 처음: 최후통첩 모두 기분 −3 (%d → %d → %d)" % [mu, mu_band, u.book.mood(who)])
+	report.clear()
+	u.secret.daily(report)
+	_check(not "\n".join(report).contains("최후통첩"), "최후통첩은 한 번")
+	# 늑대 거래 · 늑대 굴 · 수배서 조각
+	var wt := _scale_town(0)
+	wt.blood = 100
+	wt.suspicion = 55
+	_check(wt.secret.wolf_trade_block() != "", "늑대 거래: 60 아래는 막힘")
+	wt.suspicion = 65
+	var said: String = wt.secret.wolf_trade("ally")
+	_check(said != "" and wt.blood == 100 - wt.rules.wolf_trade_blood and wt.secret.wolf_tonight() == "ally", "60↑: 피 20 → 오늘 밤 늑대 지원")
+	wt.day += 1
+	_check(wt.secret.wolf_tonight() == "" and wt.secret.wolf_trade_block() != "", "다음 날: 지원 없음 · 3일에 한 번")
+	wt.day += 2
+	_check(wt.secret.wolf_trade_block() == "", "3일 뒤 다시")
+	wt.suspicion = 85
+	_check(wt.secret.wolf_den_block() != "", "늑대 굴: 예고된 진격이 없으면 막힘")
+	wt.secret.crusade_day = wt.day + 1
+	var den_day: int = wt.secret.crusade_day
+	_check(wt.secret.wolf_den() != "" and wt.secret.crusade_day == den_day + 1 and wt.secret.wolf_den_block() != "", "80↑ · 진격 예고: 피 50 → 하루 미룸 (한 번)")
+	var sc := _scale_town(0)
+	sc.suspicion = 50
+	var notes: Array[String] = []
+	var gold0: int = sc.gold
+	sc.secret.night_catches(1, 2, notes)
+	_check(sc.suspicion == 45 and sc.gold == gold0 + 2 * sc.rules.bounty_gold and sc.secret.bounty_scraps == 2 and notes.size() == 2, "끄나풀 → 의심 −5 · 사냥꾼 2 → 금화 +30 · 조각 2")
+	_check(sc.secret.burn_scraps_block() != "", "조각 2개는 못 태움")
+	sc.secret.night_catches(0, 1, notes)
+	sc.suspicion = 50
+	_check(sc.secret.burn_scraps() != "" and sc.suspicion == 35 and sc.secret.bounty_scraps == 0, "조각 3개 태우기: 의심 −15")
+	# 말풍선 · 툴팁 · 저장
+	var ch := _scale_town(0)
+	ch.suspicion = 5
+	var chat := ChatterLogic.new(ch)
+	_check(chat.topics(ch.book.people[0]).any(func(x: Dictionary) -> bool: return x.key == "sus0") and chat.table.lines.has("sus0"), "0~9: 말풍선 sus0 「좋은 분」")
+	ch.suspicion = 15
+	_check(not chat.topics(ch.book.people[0]).any(func(x: Dictionary) -> bool: return String(x.key).begins_with("sus")), "10~29: 의심 말 없음")
+	ch.suspicion = 72
+	_check(ch.secret.band_tooltip().contains("구간 70~79") and ch.secret.band_tooltip().contains("다음 구간 (80)까지 +8") and ch.secret.band_tooltip().contains("기분 -5"), "툴팁: 구간 · 영지민 줄 · 다음 구간까지 (%s)" % ch.secret.band_tooltip())
+	sc.secret.wolf_day = 9
+	sc.secret.wolf_pick = "sight"
+	sc.secret.baron_report = "audit"
+	sc.secret.ultimatum_done = true
+	sc.secret.bounty_scraps = 2
+	sc.secret.band_seen = 5
+	var copy := TerritoryLogic.from_dict(sc.map, sc.rules, JSON.parse_string(JSON.stringify(sc.to_dict())))
+	var cs: SecretLogic = copy.secret
+	_check(cs.wolf_day == 9 and cs.wolf_pick == "sight" and cs.baron_report == "audit" and cs.ultimatum_done and cs.bounty_scraps == 2 and cs.band_seen == 5, "저장: 구간 · 보고서 · 최후통첩 · 늑대 · 조각")
+
+
+## C-161: 이웃 영지 (밤 지도 · 공물 · 남 분노 · 남작군 ⚑)
+func _test_suspicion_bands_realms() -> void:
+	var fr: FieldRules = load("res://data/field/rules.tres")
+	var tr: TerritoryRules = load("res://data/territory/rules.tres")
+	_check(SecretLogic.band_realm_line(72, "south", fr, tr) == "의심 70↑ — 수도원 적 +1레벨", "밤 지도 한 줄: 「의심 70↑ — 수도원 적 +1레벨」 (%s)" % SecretLogic.band_realm_line(72, "south", fr, tr))
+	_check(SecretLogic.band_realm_line(45, "east", fr, tr).contains("끄나풀") and SecretLogic.band_realm_line(45, "west", fr, tr) == "", "45: 동 끄나풀 · 서는 없음")
+	_check(SecretLogic.band_realm_line(85, "west", fr, tr).contains("현상금 사냥꾼") and SecretLogic.band_realm_line(85, "west", fr, tr).contains("늑대"), "85: 서 현상금 사냥꾼 · 늑대 거래")
+	# NightSuspicion: 첫 전투에만 섞임 · 잡으면 셈 · 레벨 · 시야 · 지원
+	var ns := NightSuspicion.new()
+	ns.spy = true
+	ns.bounty = true
+	ns.south_level = 1
+	var east: Array[String] = ["bandit", "bandit_archer"]
+	var added: Dictionary = ns.add_extras("east", east)
+	_check(east.has("baron_spy") and east.has("bounty_hunter") and added.has("spy") and added.has("bounty"), "동 첫 전투: 끄나풀 + 현상금 사냥꾼 (%s)" % [east])
+	var east2: Array[String] = ["bandit"]
+	_check(ns.add_extras("east", east2).is_empty() and east2.size() == 1, "동 두 번째 전투: 안 섞임")
+	var south: Array[String] = ["priest", "silver_monk", "ghoul", "ghoul", "wraith"]
+	ns.add_extras("south", south)
+	_check(south.size() == 5 and south[-1] == "bounty_hunter" and not south.has("baron_spy"), "남 첫 전투: 5칸이면 마지막을 사냥꾼으로 · 끄나풀은 동만")
+	ns.won(added)
+	_check(ns.spies_caught == 1 and ns.hunters_caught == 1, "이기면 잡은 셈")
+	_check(ns.level_bonus("south") == 1 and ns.level_bonus("east") == 0, "수도원 적 +1레벨 (남만)")
+	ns.wolf = "sight"
+	_check(ns.sight_bonus("west") == 1 and ns.sight_bonus("north") == 0 and ns.take_ally("west") == "", "늑대 거래 시야: 서 +1칸 · 지원 없음")
+	ns.wolf = "ally"
+	_check(ns.take_ally("east") == "" and ns.take_ally("west") == "wolf" and ns.take_ally("west") == "", "늑대 지원: 서 전투 한 번")
+	var copy := NightSuspicion.from_dict(JSON.parse_string(JSON.stringify(ns.to_dict())))
+	_check(copy.fought.has("east") and copy.spies_caught == 1 and copy.wolf_used and copy.south_level == 1, "밤 저장")
+	# 런: 공물 값 · 분노 · 강철 막힘
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.territory = _scale_town(0)
+	run.dwarf_rage = 50
+	run.territory.gold = 999
+	run.territory.suspicion = 5
+	_check(run.tribute_rage() == fr.rage_tribute + fr.tribute_calm_bonus and run.tribute_cost("gold") == fr.tribute_gold, "0~9: 공물 분노 −20 · 값 그대로")
+	run.territory.suspicion = 55
+	_check(run.tribute_rage() == fr.rage_tribute and run.tribute_cost("gold") == ceili(fr.tribute_gold * 1.1 - 0.0001), "50↑: 공물 값 +10%% (%d)" % run.tribute_cost("gold"))
+	run.territory.suspicion = 75
+	_check(run.tribute_cost("gold") == ceili(fr.tribute_gold * 1.2 - 0.0001) and run.tribute_cost("steel") == ceili(fr.tribute_iron * 1.2 - 0.0001), "70↑: +20%")
+	run.territory.suspicion = 95
+	_check(run.tribute_block("steel").contains("금화만") and run.tribute_block("gold") == "", "90↑: 강철 공물 안 받음 (금화만)")
+	var before: int = run.dwarf_rage
+	run.pay_tribute("gold")
+	_check(run.dwarf_rage == maxi(before - fr.rage_tribute, run.rage_floor()) and run.territory.gold == 999 - ceili(fr.tribute_gold * 1.2 - 0.0001), "공물을 내면 오른 값만큼 금화")

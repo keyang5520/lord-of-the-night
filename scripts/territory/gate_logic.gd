@@ -65,8 +65,8 @@ func applicant_count(day: int) -> int:
 	if t.yesterday_satiety >= r.gate_fed_at:
 		n += r.gate_fed_bonus
 	n += t.secret.applicant_change(day)
-	if day > r.inspection_day:  # 의심 단계 (C-057): 평온 +1 · 수배 −1 · 통치 저울 (C-157) 얼어붙은 −1 · 자애의 길 이상 +1 (처음 3일 튜토리얼 인원은 그대로)
-		n += {0: 1, 3: -1}.get(t.secret.stage(), 0)
+	if day > r.inspection_day:  # 의심 구간 (C-161): 0~29 +1 · 70↑ −1 · 90↑ −2 · 통치 저울 (C-157) 얼어붙은 −1 · 자애의 길 이상 +1 (처음 3일 튜토리얼 인원은 그대로)
+		n += int(t.secret.band_effect("applicants", 0))
 		n += int(t.secret.scale_effect("applicants", 0))
 	return maxi(n, 0)
 

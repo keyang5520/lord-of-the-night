@@ -833,7 +833,37 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 			list.append({"text": "대장간·채석장·광산 일", "value": v.dwarf_work})
 	for m: Dictionary in p.memories:
 		list.append({"text": "%s (%d일)" % [m.text, m.days], "value": m.value})
+	var band: int = band_mood(p, list)
+	if band != 0:  # 의심 구간 (C-161): 다른 이유를 다 더한 뒤 (경애 · 숭배 판정이 이 값에 안 걸리게)
+		list.append({"text": "의심 %d↑" % (t.secret.band() * 10) if band < 0 else "좋은 영주님 (의심 낮음)", "value": band})
 	return list
+
+
+## 의심 구간 기분 (C-161): 표 값. − 값은 저울 고마움↑ (+20)이면 절반 (0 쪽으로 내림) · 저울 자애의 길↑ (+50)이면 「경애」 · 「숭배」는 안 받음.
+## reasons = 구간을 뺀 다른 기분 이유 (그 합으로 태도를 봄 — 기분 → 태도 → 기분이 돌지 않게)
+func band_mood(p: Dictionary, reasons: Array[Dictionary]) -> int:
+	var t: TerritoryLogic = _terr()
+	if t == null or t.secret == null:
+		return 0
+	var r: TerritoryRules = _rules()
+	var v: int = int(t.secret.band_effect("mood", 0))
+	if v >= 0:
+		return v
+	var base: int = r.mood_base
+	for reason in reasons:
+		base += int(reason.value)
+	base = clampi(base, 0, int(t.secret.scale_effect("mood_cap", 100)))
+	if band_exempt(p, base):
+		return 0
+	if t.rule_scale >= r.band_half_scale:
+		v = -(absi(v) / 2)
+	return v
+
+
+## 저울 자애의 길↑ (+50)이고 태도 「경애」 · 「숭배」면 의심 구간의 기분 − · 효율 − · 떠남을 안 받음 (C-161). m = 그 사람 기분
+func band_exempt(p: Dictionary, m: int) -> bool:
+	var t: TerritoryLogic = _terr()
+	return t != null and t.rule_scale >= _rules().band_exempt_scale and attitude(p, m) in ["worship", "adore"]
 
 
 ## 사는 자리 때문에 생기는 기분 이유: 집 종류 · 영지 전체 효과 (영주의 동상) · 늪 냄새. 건물 둘레 반경 기분은 없음 (C-109)
@@ -897,7 +927,22 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.attitude_adore_eff
 	elif att == "scared" and _terr() != null:
 		eff += maxf(float(_terr().secret.scale_effect("eff", 0.0)), 0.0)
+	eff += band_efficiency(p, m)
 	return maxf(eff, 0.0)
+
+
+## 의심 구간 효율 (C-161): 신앙심 특성 −5% (30~79) · 모두 −10% (80↑, 공포의 길↓은 안 받음 — 겁에 질려 일함) · 저울 +50↑ 경애 · 숭배는 안 받음.
+## 개인 효율 합에 더함 (통치 저울 건물 효율 −10%는 건물 쪽에서 곱)
+func band_efficiency(p: Dictionary, m: int) -> float:
+	var t: TerritoryLogic = _terr()
+	if t == null or t.secret == null or band_exempt(p, m):
+		return 0.0
+	var cut: float = 0.0
+	if has_trait(p, "pious"):
+		cut += float(t.secret.band_effect("eff_pious", 0.0))
+	if t.secret.scale_stage() > -2:
+		cut += float(t.secret.band_effect("eff_all", 0.0))
+	return cut
 
 
 # ── 태도 (C-158) ──────────────────────────────────────

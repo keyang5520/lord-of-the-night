@@ -61,6 +61,16 @@ var embraced: bool = false
 ## 가짜 뱀파이어 사냥: 한 날들 · 다음 날 내릴 값
 var fake_hunt_days: Array[int] = []
 var fake_hunt_pending: int = 0
+## 의심 10구간 (C-161): 지난 새벽 구간 (-1 = 아직) · 남작의 보고서 ("" 아직 · "audit" 감찰 전에 감 · "flag" ⚑ +1 기다림 · "done") · 최후통첩을 했나
+var band_seen: int = -1
+var baron_report: String = ""
+var ultimatum_done: bool = false
+## 늑대 거래 (60↑, 서재): 한 날 · 고른 것 ("sight" 서 영지 시야 · "ally" 늑대 지원, 그날 밤) · 늑대 굴 피난을 썼나 (런에 한 번)
+var wolf_day: int = -100
+var wolf_pick: String = ""
+var wolf_den_used: bool = false
+## 현상 수배서 조각 (80↑ 현상금 사냥꾼을 잡으면 1): 의심이 내려가도 남음
+var bounty_scraps: int = 0
 var table: SecretTable
 var _t: WeakRef
 
@@ -251,6 +261,262 @@ func stage_name() -> String:
 	return STAGE_NAMES[stage()]
 
 
+# ── 의심 10구간 (C-161, residents.md 10장) ─────────────
+
+## 구간 0~10: 의심 ÷ 10 (0~9 → 0, … 90~99 → 9, 100 → 10). 「공공연한 비밀」 뒤 이름이 「소문」이어도 같음
+func band(value: int = -1) -> int:
+	return clampi((_terr().suspicion if value < 0 else value) / 10, 0, 10)
+
+
+## 구간 표 한 줄 (rules.suspicion_bands). 100 (발각)은 빈 줄 → 90~99 줄 (100은 교단 규칙이 따로)
+func band_data(b: int = -1) -> Dictionary:
+	var rows: Array[Dictionary] = _terr().rules.suspicion_bands
+	var i: int = band() if b < 0 else b
+	return rows[mini(i, rows.size() - 1)] if not rows.is_empty() else {}
+
+
+func band_effect(key: String, fallback: Variant = 0) -> Variant:
+	return band_data().get(key, fallback)
+
+
+## 구간마다 이웃 영지 4곳 (가안 — 툴팁 · 새벽 한 줄). 영지민 줄은 band_people_text가 표에서 만듦
+const BAND_REALMS: Array[String] = [
+	"남작령 장날 물건 +1 · 드워프 공물 분노 −20",
+	"남작령 장날 물건 +1",
+	"—",
+	"장날 값 +10%",
+	"장날 +10% · 남작의 끄나풀 (동 첫 전투 적 +1, 잡으면 의심 −5)",
+	"끄나풀 · 수도원 분노가 덜 식음 (10) · 드워프 공물 값 +10%",
+	"남작군 ⚑ 2칸 · 수도원 교회 핀 · 늑대 거래 (서재) · 끄나풀 · 공물 +10%",
+	"⚑ 2칸 · 남작의 보고서 · 수도원 적 +1레벨 · 늑대 거래 · 공물 +20%",
+	"현상 수배서 (4영지 첫 전투에 현상금 사냥꾼) · 수도원 순찰대 · 늑대 굴 피난 · 공물 +20%",
+	"수배서 · 남작의 최후통첩 · 수도원의 종 (밤마다 순찰대 +1) · 드워프 강철 공물 안 받음",
+	"1~7일 공공연한 비밀 · 8일부터 다음 날 밤 교단의 진격",
+]
+## 구간에 들어선 날 새벽 한 줄 뒤에 붙는 말 (가안)
+const BAND_NEWS: Array[String] = [
+	"마을 사람들이 영주님을 칭찬합니다",
+	"남작령 상인이 오갑니다",
+	"수도원이 안부를 묻습니다",
+	"장날 값이 오릅니다 · 신앙심 깊은 사람들이 기도 시간을 늘립니다",
+	"남작이 경계에 끄나풀을 둡니다",
+	"마을이 불안해합니다 · 수도원 분노가 덜 식습니다",
+	"수도원 교회 핀이 섭니다 · 늑대인간이 거래를 제안할 수 있어요",
+	"남작이 보고서를 씁니다 · 수도원 적이 강해집니다 · 짐 싸는 집이 생깁니다",
+	"현상 수배서가 붙었습니다 · 늑대 굴에 숨을 수 있어요",
+	"수도원의 종이 웁니다 · 드워프는 금화만 받습니다",
+	"모두가 압니다",
+]
+
+
+## 영지민 줄 (표에서): "기분 −5 · 모두 효율 −10% · 기분 30↓ 하루 10% 떠남 · 지원자 −1"
+func band_people_text(b: int = -1) -> String:
+	var r: TerritoryRules = _terr().rules
+	var d: Dictionary = band_data(b)
+	var parts: PackedStringArray = []
+	if int(d.get("mood", 0)) != 0:
+		parts.append("기분 %+d" % int(d.mood))
+	if float(d.get("eff_pious", 0.0)) != 0.0:
+		parts.append("신앙심 효율 %d%%" % roundi(float(d.eff_pious) * 100))
+	if float(d.get("eff_all", 0.0)) != 0.0:
+		parts.append("모두 효율 %d%%" % roundi(float(d.eff_all) * 100))
+	if float(d.get("leave", 0.0)) > 0.0:
+		parts.append("기분 %d↓ 하루 %d%% 떠남%s" % [r.band_leave_mood, roundi(float(d.leave) * 100), " (최대 %d)" % int(d.leave_max) if int(d.get("leave_max", 0)) > 0 else ""])
+	if int(d.get("applicants", 0)) != 0:
+		parts.append("지원자 %+d" % int(d.applicants))
+	return " · ".join(parts) if not parts.is_empty() else "변화 없음"
+
+
+## 게이지 툴팁: 지금 구간 효과 (영지민 · 영지 4곳) + 다음 구간까지
+func band_tooltip() -> String:
+	var t: TerritoryLogic = _terr()
+	var b: int = band()
+	var lines: PackedStringArray = ["%s %d / 100 · %s · 구간 %s" % [gauge_name(), t.suspicion, stage_name(), "100" if b >= 10 else "%d~%d" % [b * 10, b * 10 + 9]]]
+	lines.append("영지민: " + band_people_text())
+	lines.append("이웃 영지: " + BAND_REALMS[b])
+	if b < 10:
+		lines.append("다음 구간 (%d)까지 +%d" % [(b + 1) * 10, (b + 1) * 10 - t.suspicion])
+	if b > 0:
+		lines.append("아래 구간까지 −%d" % (t.suspicion - (b * 10 - 1)))
+	return "\n".join(lines)
+
+
+## 그 밤 이웃 영지에 걸리는 의심 효과 한 줄 (밤 지도 영지 정보 아래). 없으면 ""
+static func band_realm_line(value: int, realm: String, fr: FieldRules, tr: TerritoryRules) -> String:
+	var parts: PackedStringArray = []
+	match realm:
+		"east":
+			if value >= tr.spy_from:
+				parts.append("첫 전투에 남작의 끄나풀")
+		"south":
+			if value >= fr.south_level_from:
+				parts.append("수도원 적 +%d레벨" % fr.south_level)
+			if value >= fr.bell_from:
+				parts.append("종 — 순찰대 +1")
+		"west":
+			if value >= tr.wolf_trade_from:
+				parts.append("늑대인간이 말을 섞음 (늑대 거래)")
+		"north":
+			if value >= fr.tribute_steel_block_from:
+				parts.append("드워프는 금화 공물만")
+	if value >= tr.bounty_from:
+		parts.append("현상금 사냥꾼")
+	if parts.is_empty():
+		return ""
+	return "의심 %d↑ — %s" % [value / 10 * 10, " · ".join(parts)]
+
+
+## 새벽 (daily): 구간 떠남 (C-161). 공포의 길↓ (저울 −50↓)은 「떠나지 못함」이라 밀고 규칙이 대신 · 「경애」 · 「숭배」 (저울 +50↑)는 안 떠남
+func _band_leave(report: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	var chance: float = float(band_effect("leave", 0.0))
+	if chance <= 0.0 or scale_stage() <= -2:
+		return
+	var most: int = int(band_effect("leave_max", 0))
+	var gone: int = 0
+	for p in t.book.people.duplicate():
+		if most > 0 and gone >= most:
+			break
+		if t.book.by_id(int(p.id)).is_empty():  # 앞 가족과 같이 이미 떠남
+			continue
+		var m: int = t.book.mood(p)
+		if m > r.band_leave_mood or t.book.band_exempt(p, m) or t.rng.randf() >= chance:
+			continue
+		var going: Array[Dictionary] = [p]
+		for id: int in p.get("family", []):
+			var other: Dictionary = t.book.by_id(id)
+			if not other.is_empty():
+				going.append(other)
+		for q in going:
+			t.book.remove(q)
+		gone += 1
+		report.append("%s%s 밤사이 짐을 싸서 떠났습니다. (의심 %d↑ · 기분 %d↓)" % [p.name, " 가족이" if going.size() > 1 else "이(가)", band() * 10, r.band_leave_mood])
+
+
+## 새벽 (daily): 구간이 바뀐 날 한 줄 · 남작의 보고서 (70↑ 한 번) · 최후통첩 (90↑ 처음 한 번)
+func _band_dawn(report: Array[String], before: int) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	var b: int = band()
+	if band_seen >= 0 and b != band_seen:
+		report.append("%s %d → %d · %s — %s" % [gauge_name(), before, t.suspicion, stage_name(), BAND_NEWS[b]])
+	band_seen = b
+	if baron_report == "" and t.suspicion >= r.baron_report_from:
+		if t.audit.result.is_empty() and t.day < r.audit_day:
+			baron_report = "audit"
+			report.append("세바스: 남작이 제국에 우리 영지 보고서를 보냈답니다. 감찰관이 의심을 더 깐깐히 볼 겁니다. (감찰 의심 기준 %d → %d) — 가안" % [r.audit_suspicion, audit_suspicion_limit()])
+		else:
+			baron_report = "flag"
+			report.append("세바스: 남작이 제국에 보고서를 보냈답니다. 남작군이 한 칸 더 다가옵니다. — 가안")
+	if not ultimatum_done and t.suspicion >= r.ultimatum_from and t.suspicion < 100:
+		ultimatum_done = true
+		for p in t.book.people:
+			t.book.add_memory_text(p, "ultimatum", "남작이 영주를 넘기라 했다", -r.ultimatum_mood, r.ultimatum_days)
+		report.append("남작의 최후통첩이 마을에 퍼졌습니다. 「영주를 넘기면 영지는 봐주겠다.」 (모두 기분 −%d · %d일) — 가안" % [r.ultimatum_mood, r.ultimatum_days])
+
+
+## 감찰 질문 「의심」 판정 기준: 남작의 보고서가 감찰 전에 갔으면 −10 (C-161)
+func audit_suspicion_limit() -> int:
+	var r: TerritoryRules = _terr().rules
+	return r.audit_suspicion - (r.baron_report_audit if baron_report == "audit" else 0)
+
+
+## 남작의 보고서가 감찰 뒤에 감: ⚑ +1칸을 런이 가져감 (RunState._baron_dawn). 가져갔으면 true
+func take_baron_flag_report() -> bool:
+	if baron_report != "flag":
+		return false
+	baron_report = "done"
+	return true
+
+
+## 늑대 거래 (60↑, 서재, 3일에 한 번): 못 하는 이유 ("" = 됨)
+func wolf_trade_block() -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	if t.suspicion < r.wolf_trade_from:
+		return "의심 %d↑부터" % r.wolf_trade_from
+	if t.day - wolf_day < r.wolf_trade_every:
+		return "%d일에 한 번" % r.wolf_trade_every
+	if t.blood < r.wolf_trade_blood:
+		return "피 %d 필요" % r.wolf_trade_blood
+	return ""
+
+
+## pick: "sight" 그 밤 서 영지 시야 +1칸 · "ally" 그 밤 서 영지 전투 한 번 늑대 1마리 지원
+func wolf_trade(pick: String) -> String:
+	var t: TerritoryLogic = _terr()
+	if wolf_trade_block() != "" or not pick in ["sight", "ally"]:
+		return ""
+	t.blood -= t.rules.wolf_trade_blood
+	wolf_day = t.day
+	wolf_pick = pick
+	return "은갈기 부족과 피 %d를 나눴습니다. %s — 가안" % [t.rules.wolf_trade_blood, "오늘 밤 서쪽 숲길을 늑대들이 알려 줍니다 (서 영지 시야 +1칸)" if pick == "sight" else "오늘 밤 서쪽 전투 한 번에 늑대 한 마리가 함께합니다"]
+
+
+## 오늘 밤 늑대 거래 ("" = 없음)
+func wolf_tonight() -> String:
+	return wolf_pick if wolf_day == _terr().day else ""
+
+
+## 늑대 굴 피난 (80↑, 런에 한 번): 예고된 교단의 진격을 하루 미룸. 못 하는 이유 ("" = 됨)
+func wolf_den_block() -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	if wolf_den_used:
+		return "이미 썼음 (한 번뿐)"
+	if t.suspicion < r.wolf_den_from:
+		return "의심 %d↑부터" % r.wolf_den_from
+	if not crusade_pending():
+		return "예고된 교단의 진격이 없음"
+	if t.blood < r.wolf_den_blood:
+		return "피 %d 필요" % r.wolf_den_blood
+	return ""
+
+
+func wolf_den() -> String:
+	var t: TerritoryLogic = _terr()
+	if wolf_den_block() != "":
+		return ""
+	t.blood -= t.rules.wolf_den_blood
+	wolf_den_used = true
+	crusade_day += 1
+	hunters_tonight = false  # 오늘 밤이었으면 내일 밤으로
+	return "은갈기 부족의 굴에 하룻밤 숨었습니다. 교단의 진격이 하루 늦어집니다 (%d일 밤). — 가안" % crusade_day
+
+
+## 현상 수배서 조각 태우기 (서재): 3개 → 의심 −15. 못 하는 이유 ("" = 됨)
+func burn_scraps_block() -> String:
+	var r: TerritoryRules = _terr().rules
+	if bounty_scraps < r.bounty_scraps_burn:
+		return "조각 %d/%d" % [bounty_scraps, r.bounty_scraps_burn]
+	return ""
+
+
+func burn_scraps() -> String:
+	var t: TerritoryLogic = _terr()
+	if burn_scraps_block() != "":
+		return ""
+	bounty_scraps -= t.rules.bounty_scraps_burn
+	var before: int = t.suspicion
+	add(-t.rules.bounty_burn_value, "수배서")
+	return "현상 수배서 조각을 벽난로에 태웠습니다. 얼굴 그림이 먼저 말려 들어갑니다. (의심 %+d)" % (t.suspicion - before)
+
+
+## 밤에 잡은 끄나풀 · 현상금 사냥꾼 (RunState가 밤 끝에 부름): 끄나풀 → 의심 −5 · 사냥꾼 → 금화 + · 조각 1
+func night_catches(spies: int, hunters: int, notes: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	if spies > 0:
+		var before: int = t.suspicion
+		add(-r.spy_value * spies, "끄나풀")
+		notes.append("남작의 끄나풀을 붙잡았습니다. 수첩에 적힌 건 아무도 못 읽게 됐습니다. (의심 %+d)" % (t.suspicion - before))
+	if hunters > 0:
+		t.gold += r.bounty_gold * hunters
+		bounty_scraps += hunters
+		notes.append("현상금 사냥꾼의 품에서 금화 %d과 수배서 조각 %d장이 나왔습니다. (조각 %d/%d — 서재에서 태우기)" % [r.bounty_gold * hunters, hunters, bounty_scraps, r.bounty_scraps_burn])
+
+
 ## 성 반경 안의 집에 사는 영지민 수 (노숙은 뺌 — 성문 앞에서 자도 이웃은 아님)
 func near_castle_count() -> int:
 	var t: TerritoryLogic = _terr()
@@ -285,10 +551,15 @@ func daily(report: Array[String]) -> void:
 				add(r.informant_value, "밀고")
 				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
 				t.book.remove(p)
+	_band_leave(report)  # 의심 구간 떠남 (C-161): 밀고 다음 (공포의 길↓은 밀고만)
 	add(-int(scale_effect("sus_decay", r.suspicion_decay)), "하루")
+	var total: int = 0
+	for key: String in ledger:
+		total += int(ledger[key])
 	report.append(ledger_line())
 	ledger.clear()
 	ledger_from = t.suspicion
+	_band_dawn(report, t.suspicion - total)  # 구간이 바뀐 날 한 줄 · 남작의 보고서 · 최후통첩 (C-161)
 	if accomplice_day > 0 and not t.book.people.is_empty():  # 공범 줄 (C-132): 세바스의 핑계를 영지민이 따라 함
 		accomplice_day = 0
 		t.book.add_log(t.book.people[t.rng.randi_range(0, t.book.people.size() - 1)], ACCOMPLICE_LINES[t.rng.randi_range(0, ACCOMPLICE_LINES.size() - 1)])
@@ -643,7 +914,8 @@ func to_dict() -> Dictionary:
 	return {"ledger": ledger.duplicate(), "ledger_from": ledger_from, "crusade_day": crusade_day, "tithe_day": tithe_day, "trial": trial.duplicate(), "trials_done": trials_done, "last_trial_day": last_trial_day,
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
 		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
-		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced}
+		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced,
+		"band_seen": band_seen, "baron_report": baron_report, "ultimatum_done": ultimatum_done, "wolf_day": wolf_day, "wolf_pick": wolf_pick, "wolf_den_used": wolf_den_used, "bounty_scraps": bounty_scraps}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -663,6 +935,13 @@ func load_dict(d: Dictionary) -> void:
 	fake_hunt_pending = int(d.get("fake_hunt_pending", 0))
 	accomplice_day = int(d.get("accomplice_day", 0))
 	embraced = bool(d.get("embraced", false))
+	band_seen = int(d.get("band_seen", -1))
+	baron_report = String(d.get("baron_report", ""))
+	ultimatum_done = bool(d.get("ultimatum_done", false))
+	wolf_day = int(d.get("wolf_day", -100))
+	wolf_pick = String(d.get("wolf_pick", ""))
+	wolf_den_used = bool(d.get("wolf_den_used", false))
+	bounty_scraps = int(d.get("bounty_scraps", 0))
 	hunters_tonight = bool(d.get("hunters_tonight", false))
 	hunters_rest_until = int(d.get("hunters_rest_until", 0))
 	hunters_count = int(d.get("hunters_count", 0))

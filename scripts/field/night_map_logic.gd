@@ -242,6 +242,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var extra_battle_pins: int = 0
 ## 영지 의심 단계 (C-057, SecretLogic.stage): 2 감시 → 교회 핀 최소 1, 3 수배 → 그 교회 핀이 순찰대 (레벨 +2, 전투 2)
 var suspicion_stage: int = 0
+## 의심 10구간 (C-161): 끄나풀 · 현상금 사냥꾼 · 수도원 적 +레벨 · 종 · 늑대 거래 (런이 밤 시작 때 채움)
+var sus: NightSuspicion = NightSuspicion.new()
 ## 가짜 뱀파이어 사냥 (C-057): 오늘 밤 할 수 있나 (영지가 정함) · 할 수 있는 자리 (짐승 핀을 막 이긴 곳) · 했나
 var fake_hunt_allowed: bool = false
 var fake_hunt_site: String = ""
@@ -351,7 +353,7 @@ func visible_sites() -> Dictionary:
 			found[id] = true
 			steps[id] = 0
 			frontier.append(id)
-	var far: int = maxi(rules.sight_steps, rules.west_sight_steps)
+	var far: int = maxi(rules.sight_steps, rules.west_sight_steps) + sus.sight_bonus("west")
 	for i in range(1, far + 1):
 		var next: Array[String] = []
 		for cur in frontier:
@@ -373,7 +375,7 @@ func visible_sites() -> Dictionary:
 
 ## 그 자리가 가 본 자리에서 몇 칸 안이면 보이나 (C-097: 서 · 짙은 숲 1칸, 다른 영지 2칸)
 func sight_of(site_id: String) -> int:
-	return rules.west_sight_steps if site_realm(site_id) == "west" else rules.sight_steps
+	return (rules.west_sight_steps if site_realm(site_id) == "west" else rules.sight_steps) + sus.sight_bonus(site_realm(site_id))  # 늑대 거래 시야 (C-161)
 
 
 ## 길로 이어진 이웃 자리 (막힌 길도 포함)
@@ -1032,6 +1034,8 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_clues(events)
 	_place_rage_patrols(events)
 	_church_watch()
+	if sus.bell:  # 수도원의 종 (C-161, 의심 90↑): 순찰대 핀 +1
+		_bell_patrol()
 	_place_bases(events)
 	if siege_site != "" and site_open(siege_site):  # 보복: 포위된 거점 (C-053 ⑥)
 		pins[siege_site] = _make_pin("siege", siege_site, events)
@@ -2324,6 +2328,21 @@ func _church_watch() -> void:
 				break
 
 
+## 수도원의 종 (C-161): 교회 핀 하나를 더 놓고 순찰대로 (레벨 +2, 전투 2)
+func _bell_patrol() -> void:
+	var at: String = _pick_site("church")
+	if at == "":
+		return
+	var no_events: Array[NightEventData] = []
+	var pin: Dictionary = _make_pin("church", at, no_events)
+	pin.patrol = true
+	pin.bell = true
+	pin.level = int(pin.level) + 2
+	if pin.battles.size() < 2:
+		pin.battles.append(pin.battles[0] if not pin.battles.is_empty() else "priest|silver_monk")
+	pins[at] = pin
+
+
 ## 가짜 뱀파이어 사냥: 짐승 핀을 이긴 자리에서 [시체를 꾸민다] (+60분). 했으면 true
 func fake_hunt() -> bool:
 	if fake_hunt_site == "" or fake_hunt_done:
@@ -3315,6 +3334,7 @@ func _request_pin_battle(pin: Dictionary) -> void:
 	if shadow_ready:  # 그림자 걸음 (C-118): 기습
 		shadow_ready = false
 		initiative = FieldLogic.Initiative.AMBUSH
+	var sus_added: Dictionary = sus.add_extras(site_realm(site), enemies) if pin.kind != "core" and not west_only else {}  # 끄나풀 · 현상금 사냥꾼 (C-161)
 	var lessons: Array = pin.get("lessons", [])
 	var here: Dictionary = map.site(site)
 	_battle = {"enemies": enemies, "enemy_level": pin_level(pin), "initiative": initiative, "site": site,
@@ -3325,6 +3345,11 @@ func _request_pin_battle(pin: Dictionary) -> void:
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
+	if not sus_added.is_empty():
+		_battle.sus = sus_added
+		message.emit("남작의 끄나풀이 섞여 있다!" if not sus_added.has("bounty") else "현상금 사냥꾼이 섞여 있다! 은 단검이 번뜩인다.")
+	if String(_battle.guest) == "":  # 늑대 거래 지원 (C-161): 서 영지 전투 한 번
+		_battle.guest = sus.take_ally(site_realm(site))
 	var intro: String = String(pin.get("intro", "")) if index == 0 else ""
 	if intro != "" and not flags.has("seen:" + intro):  # 전투 앞 연출 (C-167): 런에 한 번
 		flags["seen:" + intro] = true
@@ -3345,6 +3370,8 @@ func _request_pin_battle(pin: Dictionary) -> void:
 ## extra_minutes: 장기전 「동이 터온다」로 더 쓴 밤 시간 (BattleLogic.extra_minutes)
 func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 	var at: String = String(_battle.get("site", site))
+	if result == BattleLogic.Result.VICTORY:  # 섞인 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
+		sus.won(_battle.get("sus", {}))
 	_battle = {}
 	var pin: Dictionary = pins.get(at, {})
 	match result:
@@ -3615,7 +3642,7 @@ func loot_more_left(pin: Dictionary) -> int:
 func pin_level(pin: Dictionary) -> int:
 	if bool(pin.get("safe_loot", false)):  # 튜토리얼 더 털기 연습 (C-120): 위험 없음
 		return int(pin.get("level", 1))
-	return int(pin.get("level", 1)) + loot_more_count(pin) * rules.loot_more_level
+	return int(pin.get("level", 1)) + loot_more_count(pin) * rules.loot_more_level + sus.level_bonus(site_realm(String(pin.get("site", ""))))  # 수도원 70↑ (C-161)
 
 
 ## 핀 창 · 살펴보기의 미리 보기: 「적 Lv+n · 정예 30% · 보상 ×1.5 · 지면 다 잃음」
@@ -3916,7 +3943,7 @@ func to_dict() -> Dictionary:
 		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
-		"suspicion_stage": suspicion_stage, "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
+		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
 		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
@@ -3930,6 +3957,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.finale_result = String(d.get("finale_result", ""))
 	night.finale_realm = String(d.get("finale_realm", ""))
 	night.suspicion_stage = int(d.get("suspicion_stage", 0))
+	night.sus = NightSuspicion.from_dict(d.get("sus", {}))
 	night.fake_hunt_allowed = bool(d.get("fake_hunt_allowed", false))
 	night.fake_hunt_site = String(d.get("fake_hunt_site", ""))
 	night.fake_hunt_done = bool(d.get("fake_hunt_done", false))

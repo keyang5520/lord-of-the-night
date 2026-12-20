@@ -160,6 +160,23 @@ extends Resource
 @export var finale_favor: int = 60
 @export var finale_calm_rage: int = 30
 
+@export_group("의심 10구간 · 이웃 영지 (C-161, 임시)")
+## 남 수도원: 의심 이 값↑이면 안 간 밤 분노가 rage_quiet_south만 식음 · 이 값↑이면 남 영지 모든 적 +레벨 · 이 값↑ (종)이면 매일 밤 순찰대 핀 +1
+@export var south_cool_from: int = 50
+@export var rage_quiet_south: int = 10
+@export var south_level_from: int = 70
+@export var south_level: int = 1
+@export var bell_from: int = 90
+## 북 드워프: 의심 이 값↓ (0~9)이면 공물 분노 감소 + · 공물 값 [의심↑, 배율 +] (높은 쪽부터) · 이 값↑이면 강철 공물 안 받음 (금화만)
+@export var tribute_calm_below: int = 10
+@export var tribute_calm_bonus: int = 5
+@export var tribute_markups: Array[Vector2] = [Vector2(70, 0.2), Vector2(50, 0.1)]
+@export var tribute_steel_block_from: int = 90
+## 동 남작: 끄나풀 · 현상금 사냥꾼 (첫 전투에 섞이는 적 id) · 남작의 보고서 뒤 ⚑ +n칸
+@export var spy_enemy: String = "baron_spy"
+@export var bounty_enemy: String = "bounty_hunter"
+@export var baron_report_steps: int = 1
+
 @export_group("남작군 ⚑ (C-134, 임시)")
 ## 동 영지 분노 대신: 8일 06:00 동 줄기 8칸에 나타남 (감찰 S · A면 10일, C면 7칸). 넓히는 일을 안 한 새벽마다 성 쪽으로 1칸
 @export var baron_appear_day: int = 8

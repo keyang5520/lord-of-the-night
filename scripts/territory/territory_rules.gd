@@ -731,8 +731,50 @@ extends Resource
 ## 밀고 (공포의 길 · 얼어붙은 마을, 새벽): 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10 · 그 사람 떠남 (C-158)
 @export var informant_chance: float = 0.05
 @export var informant_value: int = 10
-## 면접 지원자: 평온 +1 · 수배 −1 · 장날 값: 소문 이상 +10%
+## 장날 값: 소문 이상 +10% (면접 지원자는 의심 10구간 suspicion_bands, C-161)
 @export var market_rumor_markup: float = 0.1
+
+@export_group("의심 10구간 (C-161, residents.md 10장)")
+## 구간 = 의심 ÷ 10 (0~9, 100은 10). 줄 하나 = 구간 하나 (0~9). 값은 임시 (C-004). 키:
+##   mood 영지민 기분 상시 (− 값은 저울 고마움↑이면 절반) · eff_pious 신앙심 특성 효율 · eff_all 모두 효율 (공포의 길↓은 안 받음)
+##   leave 「기분 band_leave_mood↓」 영지민이 하루에 떠날 확률 (공포의 길↓은 떠남 대신 밀고) · leave_max 하루 최대 가족 수 (0 = 끝 없음)
+##   applicants 면접 지원자 (4일부터) · chatter 말풍선 열쇠 ("" = 의심 말 없음) · market_items 장날 물건 +
+@export var suspicion_bands: Array[Dictionary] = [
+	{"mood": 3, "applicants": 1, "chatter": "sus0", "market_items": 1},
+	{"applicants": 1, "market_items": 1},
+	{"applicants": 1},
+	{"eff_pious": -0.05, "chatter": "sus1"},
+	{"eff_pious": -0.05, "chatter": "sus1"},
+	{"mood": -3, "eff_pious": -0.05, "chatter": "sus1"},
+	{"mood": -3, "eff_pious": -0.05, "chatter": "sus2"},
+	{"mood": -5, "eff_pious": -0.05, "leave": 0.1, "applicants": -1, "chatter": "sus2"},
+	{"mood": -5, "eff_all": -0.1, "leave": 0.1, "applicants": -1, "chatter": "sus3"},
+	{"mood": -8, "eff_all": -0.1, "leave": 0.2, "leave_max": 2, "applicants": -2, "chatter": "sus3"},
+]
+## 떠남 후보: 기분 이 값↓ · 저울 이 값↑이면 기분 − 절반 (고마움) · 저울 이 값↑이면 「경애」 · 「숭배」는 기분 − · 효율 − · 떠남을 안 받음 (자애의 길)
+@export var band_leave_mood: int = 30
+@export var band_half_scale: int = 20
+@export var band_exempt_scale: int = 50
+## 남작의 보고서 (70↑, 한 번): 감찰 전이면 감찰 「의심」 판정 기준 − · 최후통첩 (90↑ 처음 새벽 한 번): 모든 영지민 기분 − (일)
+@export var baron_report_from: int = 70
+@export var baron_report_audit: int = 10
+@export var ultimatum_from: int = 90
+@export var ultimatum_mood: int = 3
+@export var ultimatum_days: int = 3
+## 늑대 거래 (60↑, 서재, N일에 한 번): 피 → 그 밤 서 영지 시야 +1칸 또는 서 전투 한 번 늑대 지원 · 늑대 굴 피난 (80↑, 런에 한 번): 피 → 예고된 교단의 진격 하루 미룸
+@export var wolf_trade_from: int = 60
+@export var wolf_trade_every: int = 3
+@export var wolf_trade_blood: int = 20
+@export var wolf_den_from: int = 80
+@export var wolf_den_blood: int = 50
+## 현상 수배서 (80↑): 잡으면 금화 + · 조각 1, 조각 N개를 태우면 의심 −
+@export var bounty_from: int = 80
+@export var bounty_gold: int = 15
+@export var bounty_scraps_burn: int = 3
+@export var bounty_burn_value: int = 15
+## 남작의 끄나풀 (40↑): 잡으면 다음 새벽 의심 −
+@export var spy_from: int = 40
+@export var spy_value: int = 5
 
 @export_group("통치 저울 (C-157, residents.md 10-2장)")
 ## 저울 하나 −100 (공포) ~ +100 (자애), 새 게임 0. 새벽마다 0 쪽으로 scale_drift

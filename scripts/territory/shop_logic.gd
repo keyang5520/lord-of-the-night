@@ -92,7 +92,7 @@ func restock() -> void:
 	var rng: RandomNumberGenerator = t.rng
 	if festival_today():
 		var gear: Array[EquipmentData] = _gear_pool(true)
-		for k in mini(2, gear.size()):
+		for k in mini(2 + int(t.secret.band_effect("market_items", 0)), gear.size()):  # 의심 0~19: 남작령 상인 → 장날 물건 +1 (C-161)
 			var data: EquipmentData = gear.pop_at(rng.randi_range(0, gear.size() - 1))
 			var grade: int = data.grade if data.slot == EquipmentData.Slot.ACCESSORY else mini(data.grade + 1, BattleTypes.Grade.RARE)
 			stock.append(_entry("gear", data.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, true, grade))

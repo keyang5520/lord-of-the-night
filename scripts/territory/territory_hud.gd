@@ -1224,14 +1224,38 @@ func _refresh_states() -> void:
 				color = GOOD if v >= 50 else (WARN if v >= 30 else BAD)
 		cell.value.add_theme_color_override("font_color", color)
 		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v]  # 숫자만 (2026-12-08)
+		if key == "suspicion":  # 의심 10구간 (C-161): 지금 구간 효과 + 다음 구간까지 · 눈금 다시 그림
+			cell.panel.tooltip_text = _t.secret.band_tooltip()
+			(cell.ticks as Control).queue_redraw()
 
 
 ## ②-1 한 칸: 아이콘 + 숫자, 보기 전용 (툴팁 「피로 12 / 100」)
 func _state_cell(parent: Container, key: String) -> void:
 	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key))
+	var ticks: Control = null
 	if key == "suspicion":
 		cell.name = "SuspicionChip"
-	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
+		ticks = Control.new()  # 눈금 10개 (C-161): 지금 구간까지 채움
+		ticks.name = "SuspicionTicks"
+		ticks.custom_minimum_size = Vector2(44, 4)
+		ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ticks.draw.connect(_draw_band_ticks.bind(ticks))
+		cell.add_child(ticks)
+	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "ticks": ticks, "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
+
+
+## 의심 게이지 눈금 10칸: 지난 구간은 채움 (평온 초록 · 소문 노랑 · 감시 주황 · 수배 빨강), 지금 구간은 밝은 테
+func _draw_band_ticks(c: Control) -> void:
+	if _t == null:
+		return
+	var b: int = _t.secret.band()
+	var w: float = c.size.x / 10.0
+	for i in 10:
+		var rect := Rect2(i * w + 0.5, 0, w - 1.0, c.size.y)
+		var col: Color = GOOD if i < 3 else (WARN if i < 6 else (Color(1.0, 0.55, 0.25) if i < 8 else BAD))
+		c.draw_rect(rect, col if i < b or b >= 10 else Color(col, 0.18))
+		if i == b:
+			c.draw_rect(rect, col, false, 1.0)
 
 
 func _all_buildings() -> Array[BuildingData]:

@@ -2749,24 +2749,44 @@ func tribute_block(kind: String) -> String:
 	if dwarf_rage <= 0:
 		return "드워프가 화나 있지 않음"
 	var r: FieldRules = load("res://data/field/rules.tres")
-	if kind == "gold" and territory.gold < r.tribute_gold:
-		return "금화 %d 필요" % r.tribute_gold
-	if kind == "steel" and territory.available("steel") < r.tribute_iron:
-		return "강철 %d 필요" % r.tribute_iron
+	if kind == "steel" and territory.suspicion >= r.tribute_steel_block_from:  # 의심 90↑: 드워프는 금화만 (C-161)
+		return "드워프가 금화만 받음 (의심 %d↑)" % r.tribute_steel_block_from
+	if kind == "gold" and territory.gold < tribute_cost(kind):
+		return "금화 %d 필요" % tribute_cost(kind)
+	if kind == "steel" and territory.available("steel") < tribute_cost(kind):
+		return "강철 %d 필요" % tribute_cost(kind)
 	return ""
+
+
+## 공물 값 (C-161): 의심 50↑ +10% · 70↑ +20% (드워프 위험 수당, 올림)
+func tribute_cost(kind: String) -> int:
+	var r: FieldRules = load("res://data/field/rules.tres")
+	var base: int = r.tribute_gold if kind == "gold" else r.tribute_iron
+	var markup: float = 0.0
+	if territory != null:
+		for step: Vector2 in r.tribute_markups:
+			if territory.suspicion >= int(step.x):
+				markup = step.y
+				break
+	return ceili(base * (1.0 + markup) - 0.0001)
+
+
+## 공물로 내려가는 분노 (C-161): 의심 0~9면 +5 (믿을 만한 거래처)
+func tribute_rage() -> int:
+	var r: FieldRules = load("res://data/field/rules.tres")
+	return r.rage_tribute + (r.tribute_calm_bonus if territory != null and territory.suspicion < r.tribute_calm_below else 0)
 
 
 func pay_tribute(kind: String) -> String:
 	if tribute_block(kind) != "":
 		return ""
-	var r: FieldRules = load("res://data/field/rules.tres")
 	if kind == "gold":
-		territory.gold -= r.tribute_gold
+		territory.gold -= tribute_cost(kind)
 	else:
-		territory.pay({"steel": r.tribute_iron})
+		territory.pay({"steel": tribute_cost(kind)})
 	tribute_day = current_day()
 	var before: int = dwarf_rage
-	dwarf_rage = maxi(dwarf_rage - r.rage_tribute, rage_floor())  # 영향력 바닥 밑으로는 안 내려감 (C-135)
+	dwarf_rage = maxi(dwarf_rage - tribute_rage(), rage_floor())  # 영향력 바닥 밑으로는 안 내려감 (C-135)
 	return "드워프 국경에 공물을 보냈습니다. (북 영지 분노 %d → %d)" % [before, dwarf_rage]
 
 
@@ -2849,6 +2869,8 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 			continue
 		var visited: bool = night.realms_visited.has(realm) or night.site_realm(night.home_site) == realm
 		var cool: int = 0 if visited or quiet else r.rage_quiet_night
+		if cool > 0 and realm == "south" and territory != null and territory.suspicion >= r.south_cool_from:  # 수도원 분노가 덜 식음 (C-161, 의심 50↑)
+			cool = r.rage_quiet_south
 		realm_rage[realm] = clampi(int(realm_rage.get(realm, 0)) + int(night.rage_gains.get(realm, 0)) - cool, 0, 100)
 	_apply_rage_floor(notes)  # 영향력 바닥 (C-135)
 	dwarf_favor = clampi(dwarf_favor + night.favor_gain, 0, 100)  # 드워프 호감 (C-099)
@@ -2883,6 +2905,22 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 	if night.finale_result == "won":  # 결전 승리 = 1막 끝
 		act_over = "won:" + night.finale_realm
 	_suspicion_warnings(notes)
+
+
+## 의심 10구간이 그 밤에 거는 것 (C-161): 끄나풀 40↑ · 현상금 사냥꾼 80↑ · 수도원 적 +레벨 70↑ · 종 90↑ · 오늘 늑대 거래
+func _night_suspicion(night: NightMapLogic) -> void:
+	var v: int = territory.suspicion
+	var tr: TerritoryRules = territory.rules
+	var fr: FieldRules = night.rules
+	var s: NightSuspicion = night.sus
+	s.value = v
+	s.spy = v >= tr.spy_from
+	s.bounty = v >= tr.bounty_from
+	s.south_level = fr.south_level if v >= fr.south_level_from else 0
+	s.bell = v >= fr.bell_from
+	s.wolf = territory.secret.wolf_tonight()
+	s.spy_enemy = fr.spy_enemy
+	s.bounty_enemy = fr.bounty_enemy
 
 
 ## 영향력 (C-135): 열린 포탈 거점 + 쓰러뜨린 강한 몹 × 2 + 영지민 25명마다 1. 서 · 남 · 북 분노는 영향력 × 3 밑으로 안 내려감
@@ -3029,6 +3067,9 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		baron_flag["grew"] = true
 		steps += 1
 		why.append("영지민이 %d명을 넘어 눈에 띔 (+1칸)" % r.baron_pop)
+	if territory.secret.take_baron_flag_report():  # 남작의 보고서가 감찰 뒤에 감 (C-161, 의심 70↑ 한 번)
+		steps += r.baron_report_steps
+		why.append("남작의 보고서 (+%d칸)" % r.baron_report_steps)
 	var before: int = int(baron_flag.k)
 	baron_flag["k"] = maxi(before - steps, 0)
 	var k_now: int = int(baron_flag.k)
@@ -3164,6 +3205,7 @@ func make_night_map() -> NightMapLogic:
 	if territory != null:  # 의심 단계 · 가짜 뱀파이어 사냥 (C-057)
 		night.suspicion_stage = territory.secret.stage()
 		night.fake_hunt_allowed = territory.secret.fake_hunt_open()
+		_night_suspicion(night)
 	_apply_night_edicts(night)
 	night.rescue_pins = rescue_pins(day)  # ★4 기한 구출 (C-099)
 	var points: Dictionary = recruit_points()
@@ -3247,12 +3289,16 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		territory.secret.add(night.suspicion, "밤 (나그네 · 사냥)")
 	if night.suspicion_cut > 0 and territory != null:  # 망령의 종 (C-112 ⑥)
 		territory.secret.add(-night.suspicion_cut, "망령의 종")
+	var sus_notes: Array[String] = []
+	if territory != null:  # 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
+		territory.secret.night_catches(night.sus.spies_caught, night.sus.hunters_caught, sus_notes)
 	if night.loyalty_change != 0:
 		for unit_id in night.party_ids:
 			if unit_id != "lord":
 				loyalty[unit_id] = clampi(int(loyalty.get(unit_id, 50)) + night.loyalty_change, 0, 100)
 		sync_companions_to_territory()
 	var notes: Array[String] = night.notes.duplicate()
+	notes.append_array(sus_notes)
 	_night_specials(night, notes)
 	if night.drank_traveler and recruited.has(NightMapLogic.MARTHA):  # C-132: 마르타는 아무 말 없이
 		notes.append("마르타가 말없이 국 한 그릇을 더 떠 두었다.")
@@ -5034,18 +5080,21 @@ func _opening_edicts() -> PackedStringArray:
 
 ## 서장 몰린 사냥꾼 (C-139): 그 전투만 함께 싸우는 브람 (아직 동료가 아님). 뒷줄 빈 칸 (없으면 앞줄), 레벨 = 합류 레벨
 const GUEST_ID: String = "guest_bram"
+const WOLF_GUEST_ID: String = "guest_wolf"
 
 
 func add_guest_ally(encounter: EncounterData, who: String) -> void:
-	if who != OpeningQuest.BRAM or encounter == null:
+	if not who in [OpeningQuest.BRAM, "wolf"] or encounter == null:
 		return
 	var r: TerritoryRules = _territory_rules()
-	var base: UnitData = load("res://data/units/%s.tres" % String(r.hunter_jobs.get(OpeningQuest.BRAM_JOB, "blacksmith")))
+	var wolf: bool = who == "wolf"  # 늑대 거래 지원 (C-161): 짐승 직업 틀 · ★2 (임시)
+	var base: UnitData = load("res://data/units/%s.tres" % String(r.hunter_jobs.get("beast" if wolf else OpeningQuest.BRAM_JOB, "blacksmith")))
 	var unit: UnitData = base.duplicate()
-	var mult: float = r.hunter_star_mult[clampi(OpeningQuest.BRAM_STAR, 1, 5) - 1]
-	unit.id = GUEST_ID
-	unit.display_name = OpeningQuest.BRAM_NAME
-	unit.star = OpeningQuest.BRAM_STAR
+	var star: int = 2 if wolf else OpeningQuest.BRAM_STAR
+	var mult: float = r.hunter_star_mult[clampi(star, 1, 5) - 1]
+	unit.id = WOLF_GUEST_ID if wolf else GUEST_ID
+	unit.display_name = "은갈기 늑대 (지원)" if wolf else OpeningQuest.BRAM_NAME
+	unit.star = star
 	unit.max_hp = roundi(base.max_hp * mult)
 	unit.attack = roundi(base.attack * mult)
 	unit.start_loyalty = 100
@@ -5065,11 +5114,12 @@ func add_guest_ally(encounter: EncounterData, who: String) -> void:
 
 ## 손님 아군은 전투가 끝나면 기록에서 지움 (경험 · HP · 피로 · 부상)
 func _forget_guest() -> void:
-	for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
-		table.erase(GUEST_ID)
-	injured.erase(GUEST_ID)
-	Units.extra.erase(GUEST_ID)
-	Units.templates.erase(GUEST_ID)
+	for id: String in [GUEST_ID, WOLF_GUEST_ID]:
+		for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
+			table.erase(id)
+		injured.erase(id)
+		Units.extra.erase(id)
+		Units.templates.erase(id)
 
 
 # ── 퀘스트 (C-141) ─────────────────────────────────────

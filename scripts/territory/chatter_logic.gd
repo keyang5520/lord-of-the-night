@@ -6,8 +6,6 @@ extends RefCounted
 
 const TABLE_PATH: String = "res://data/territory/chatter.tres"
 const COOLDOWN_MIN: int = 120
-## 의심 단계 (마을 의심 이상이면 그 단계 말)
-const SUSPICION_STEPS: Array[int] = [30, 60, 80]
 ## 갈래별 무게: 문제가 있는 사람이 먼저 말함
 const WEIGHT: Dictionary = {"need": 6, "suspicion": 3, "event": 3, "mood": 1}
 
@@ -47,10 +45,9 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 	if t.idle_people().has(p):  # 노는 영지민 (C-052: 칸 없음 · 반경에 할 일이 떨어짐)
 		out.append({"key": "idle", "group": "need"})
 	# 의심
-	for i in range(SUSPICION_STEPS.size() - 1, -1, -1):
-		if t.suspicion >= SUSPICION_STEPS[i]:
-			out.append({"key": "sus%d" % (i + 1), "group": "suspicion"})
-			break
+	var sus_key: String = String(t.secret.band_effect("chatter", ""))  # 의심 구간 (C-161): 0~9 sus0 「좋은 분」 · 30 sus1 · 60 sus2 · 80 sus3
+	if sus_key != "":
+		out.append({"key": sus_key, "group": "suspicion"})
 	# 관계 · 사건
 	var crush: int = t.life.crush_of(int(p.id))
 	if crush >= 0 and not book.by_id(crush).is_empty():
