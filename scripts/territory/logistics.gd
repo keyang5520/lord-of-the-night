@@ -696,6 +696,8 @@ func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 			_clear_task(a)
 			return
 		var fast: float = 1.0 + t.masterwork(shop)  # 떠돌이 건축가 (C-054): 건설 ×2 (후계자 ×1.5)
+		if t.book.site_helped(int(site.uid)):  # 공사 거들기 (C-160): 노는 영지민이 거들면 +20%
+			fast *= 1.0 + _rules().helper_build_bonus
 		if t.add_build_work(site, a.eff * _star(a, "build") * fast):
 			dirty = true
 			_clear_task(a)

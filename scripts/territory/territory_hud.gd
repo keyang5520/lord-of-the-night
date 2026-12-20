@@ -411,7 +411,7 @@ func _refresh_people() -> void:
 	var ghouls: int = book.working_ghouls()
 	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘, 자동 배정 없음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []

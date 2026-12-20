@@ -52,6 +52,11 @@ var ghouls: Array[Dictionary] = []
 var next_id: int = 1
 ## 헌혈 정책 (병원 패널): light · normal · squeeze
 var policy: String = "normal"
+## 자발적 일손 · 공사 거들기 (C-160, 저장 안 함): 오늘 스스로 일을 찾은 사람 id → true (새벽 보고 한 줄) ·
+## 머리 위 「제가 해 볼게요!」를 띄울 사람 id (화면이 꺼내 감) · 공사 현장 uid → 거드는 사람 id
+var self_found: Dictionary = {}
+var shout_queue: Array[int] = []
+var helping: Dictionary = {}
 var table: ResidentTable
 var _t: WeakRef
 
@@ -481,10 +486,97 @@ func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
 		var others: int = sent_to(uid).filter(func(o: Dictionary) -> bool: return o.id != p.id).size()
 		if others >= seats_of(b, kind):
 			return false
+	if kind == "" and uid == 0 and String(p.get("job_pref", "")) != "":  # 영주가 칸에서 뺀 사람: 그날은 스스로 다시 안 앉음 (C-160)
+		p.self_off_day = _terr().day
 	p.job_pref = kind
 	p.work_pref = uid
 	assign_jobs()
 	return true
+
+
+# ── 자발적 일손 · 공사 거들기 (C-160, 저울 +50↑) ─────────────────
+
+## 스스로 일을 찾을 수 있는 노는 영지민: 칸 없음 · 오늘 일할 수 있음 · 낮 근무 · 오늘 영주가 뺀 사람 아님 · 거드는 중 아님
+func _self_pool() -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var out: Array[Dictionary] = []
+	for p: Dictionary in t.idle_people():
+		if not can_work_today(p) or not String(p.get("shift", "day")) in ["day", "both"] or int(p.get("self_off_day", -1)) == t.day:
+			continue
+		if bool(p.get("down", false)) or helping.values().has(int(p.id)):
+			continue
+		out.append(p)
+	return out
+
+
+## 매 시각 (TerritoryLogic._end_hour): 노는 영지민 1명이 빈 칸에 스스로 앉음 — 솜씨 ★가 가장 높은 (사람, 칸) 먼저, 맞는 솜씨가 없으면 아무 빈 칸.
+## 건축소 칸은 뺌. 앉은 사람 ({} = 아무도)
+func volunteer_hour() -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	if not t.volunteers_on():
+		return {}
+	var pool: Array[Dictionary] = _self_pool()
+	if pool.is_empty():
+		return {}
+	var seats: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool:
+		return String(b.id) != "carpenter" and int(b.days_left) == 0 and t.is_on(b) and free_seats(b) > 0)
+	if seats.is_empty():
+		return {}
+	var best_p: Dictionary = pool[0]
+	var best_b: Dictionary = seats[0]
+	var best_star: int = 0
+	for b: Dictionary in seats:
+		var skill: String = String(SKILL_FOR.get(b.id, ""))
+		if skill == "":
+			continue
+		for p: Dictionary in pool:
+			var star: int = int(p.get("skills", {}).get(skill, 0))
+			if star > best_star:
+				best_star = star
+				best_p = p
+				best_b = b
+	if not seat(best_p, int(best_b.uid)):
+		return {}
+	self_found[int(best_p.id)] = true
+	shout_queue.append(int(best_p.id))
+	return best_p
+
+
+## 10분마다 (TerritoryLogic.work_until): 건축공이 도착해 짓고 있는 현장마다 노는 영지민 1명이 거듦 (가까운 사람 먼저). 저울이 내려가면 모두 그만둠
+func assign_helpers() -> void:
+	var t: TerritoryLogic = _terr()
+	var before: Dictionary = helping
+	helping = {}
+	if not t.volunteers_on():
+		return
+	for b: Dictionary in t.buildings:
+		if not t.is_build_site(b) or t.logistics.crew_on(int(b.uid), false) == 0:
+			continue
+		var uid: int = int(b.uid)
+		var pool: Array[Dictionary] = _self_pool()
+		var kept: Dictionary = by_id(int(before.get(uid, -1)))
+		if not kept.is_empty() and pool.has(kept):  # 거들던 사람은 그대로
+			helping[uid] = int(kept.id)
+			continue
+		if pool.is_empty():
+			return
+		var site: Vector2 = t.center_of(b)
+		pool.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return home_center(a).distance_to(site) < home_center(c).distance_to(site))
+		helping[uid] = int(pool[0].id)
+		self_found[int(pool[0].id)] = true
+
+
+## 이 공사 현장을 거드는 사람이 있나 (건축공 공사 속도 +20%)
+func site_helped(uid: int) -> bool:
+	return helping.has(uid)
+
+
+## 이 사람이 거드는 현장 uid (0 = 안 거듦)
+func helping_site(p: Dictionary) -> int:
+	for uid: int in helping:
+		if int(helping[uid]) == int(p.id):
+			return uid
+	return 0
 
 
 ## 이 건물 칸에 앉힘 (일은 건물이 정함, C-052). uid 0 = 칸에서 빼서 노는 영지민으로. 칸이 꽉 찼거나 칸 없는 건물이면 false
@@ -1113,6 +1205,8 @@ func activity(p: Dictionary) -> String:
 		return "헌혈 휴식"
 	if p.satiety <= 0:
 		return "굶는 중"
+	if helping_site(p) != 0:  # 공사 거들기 (C-160)
+		return "공사를 거드는 중 (%s)" % TerritoryLogic.building_data(_terr().by_uid(helping_site(p)).get("id", "house")).display_name
 	match p.job:
 		"build":
 			return "일하는 중 (건축: 건축소 → 현장)"

@@ -256,6 +256,8 @@ var sleep_now_day: int = -1
 var sleep_now_minute: int = 0
 ## 식사 기준 (영주 지침, C-116): 포만감이 이 값 아래면 하던 일을 마치고 먹으러 감. 30~80, 10씩, 영지 전체 하나 (저장)
 var meal_line: int = 50
+## 「늦은 근무」 (영주 지침, C-160): 저울 −20↓에서만 켬 · 근무 +2시간 · 생산 + · 피로 + · 켠 날마다 저울 −1 (저장)
+var late_shift: bool = false
 ## 이 날은 모든 영지민이 일을 쉼 (교단의 진격 「영지민을 숨긴다」, C-050)
 var holiday_day: int = -1
 ## 그 단계 보스를 이긴 가장 높은 영지 단계 (승급 의식 조건, buildings.md 3장)
@@ -1483,7 +1485,31 @@ func add_scale(amount: int, why: String = "기타") -> int:
 	var moved: int = rule_scale - before
 	if moved != 0:
 		scale_ledger[why] = int(scale_ledger.get(why, 0)) + moved
+	if late_shift and not can_late_shift():  # 「늦은 근무」 (C-160): 저울이 −20을 넘으면 자동으로 꺼짐
+		late_shift = false
+		_day_report.append("저울이 %+d을 넘어 「늦은 근무」가 꺼졌습니다." % rules.late_shift_scale)
 	return moved
+
+
+# ── 저울과 게임 연결 (C-160) ──────────────────────────
+
+## 「늦은 근무」를 켤 수 있나: 저울 −20↓
+func can_late_shift() -> bool:
+	return rule_scale <= rules.late_shift_scale
+
+
+## 「늦은 근무」 켜기 · 끄기 (영지민 관리창 · 서재). 저울이 −20을 넘으면 못 켬. 바뀌었으면 true
+func set_late_shift(on: bool) -> bool:
+	if on == late_shift or (on and not can_late_shift()):
+		return false
+	late_shift = on
+	_evening_day = -1  # 늘려서 다시 일하면 그날 퇴근을 한 번 더
+	return true
+
+
+## 자애 쪽 「자발적 일손」 · 공사 거들기가 도나: 저울 +50↑
+func volunteers_on() -> bool:
+	return rule_scale >= rules.volunteer_scale
 
 
 ## 새벽 (advance_day): 굶주림 · 노숙 · 기분 평균 · 하루 이동 (0 쪽으로 2) → 보고 한 줄
@@ -1496,6 +1522,8 @@ func _scale_daily(report: Array[String]) -> void:
 			add_scale(rules.scale_fed_day, "노숙 · 굶주림 없음")
 		if book.average_mood() >= rules.scale_mood_at:
 			add_scale(rules.scale_mood_day, "기분 좋은 마을")
+	if late_shift:  # 「늦은 근무」를 켠 날 (C-160)
+		add_scale(-rules.late_shift_scale_day, "늦은 근무")
 	var drift: int = mini(rules.scale_drift, absi(rule_scale))
 	if drift > 0:
 		add_scale(-drift if rule_scale > 0 else drift, "하루")
@@ -1845,6 +1873,8 @@ func efficiency(b: Dictionary) -> float:
 
 func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + zone_bonus(b) + minf(float(secret.scale_effect("eff", 0.0)), 0.0)  # 통치 저울: 얼어붙은 마을 −10% (C-157). 공포의 길 +10%는 「겁먹음」 영지민만 (C-158, ResidentBook.efficiency)
+	if late_shift:
+		base += rules.late_shift_eff  # 「늦은 근무」 생산 +15% (C-160)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
@@ -2100,8 +2130,11 @@ func sleep_minute() -> int:
 	return _work_end_base()
 
 
-## 근무 시간 끝 (통치 저울 「엄격」: 1시간 일찍 = 22시 → 21시, C-157). 최소 근무 시간은 지킴
+## 근무 시간 끝 (통치 저울 「엄격」: 1시간 일찍 = 22시 → 21시, C-157). 최소 근무 시간은 지킴.
+## 「늦은 근무」 (C-160)를 켜면 근무 시간 + 2시간 (엄격의 1시간 일찍은 안 받음, 최대 근무 시간까지)
 func _work_end_base() -> int:
+	if late_shift:
+		return mini(work_hours * 60 + rules.late_shift_minutes, rules.work_hours_max * 60)
 	var shift: int = int(secret.scale_effect("work_end", 0)) if secret != null else 0
 	return maxi(work_hours * 60 + shift, rules.work_hours_min * 60)
 
@@ -2246,6 +2279,9 @@ func advance_day() -> Array[String]:
 	var idle_n: int = idle_people().size()
 	if idle_n > 0:  # C-052: 노는 영지민 한 줄
 		report.append("노는 영지민 %d명 (빈 칸이 있는 건물에 앉히거나, 건축공이 없으면 공사를 돕습니다)" % idle_n)
+	if not book.self_found.is_empty():  # 자발적 일손 · 공사 거들기 (C-160)
+		report.append("스스로 일을 찾은 영지민 %d명" % book.self_found.size())
+		book.self_found.clear()
 	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련 · 후계자
 	book.daily_growth(report)
 	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (후계자 절반)
@@ -2401,6 +2437,7 @@ func work_until(m: int) -> Array[String]:
 			if visit != "":
 				lines.append(visit)
 		if minute % 10 == 0:
+			book.assign_helpers()  # 공사 거들기 (C-160): 저울 +50↑
 			kitchen.feed_idle()  # 일하지 않는 깨어 있는 영지민는 그 자리에서 (C-024)
 			_food_warning(lines)
 			_first_day_scenes(lines)
@@ -2447,6 +2484,7 @@ func _end_hour() -> Array[String]:
 			continue
 		_produce(b, eff, "day", false, lines, share, false)
 	book.fatigue_hour(hour)
+	book.volunteer_hour()  # 자발적 일손 (C-160): 저울 +50↑이면 노는 영지민 1명이 빈 칸에
 	logistics.refresh_eff()
 	hour += 1
 	today_snaps.append(amounts())  # hour시 (06:00 + hour) 자원 → 내일 같은 시각과 비교
@@ -2463,8 +2501,12 @@ func _close_work_day() -> void:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
 			continue
-		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency + (rules.sup_careful_crit if sup_trait_on(b, "careful") else 0.0)  # 꼼꼼함 +5%p (C-099)
+		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency + (rules.sup_careful_crit if sup_trait_on(b, "careful") else 0.0) + (rules.volunteer_crit if volunteers_on() else 0.0)  # 꼼꼼함 +5%p (C-099) · 자발적 일손 +5%p (C-160)
 		_produce(b, eff, "day", crit, lines, 0.0, true)
+	if late_shift:  # 「늦은 근무」 (C-160): 오늘 일한 사람 피로 하루 +6 더
+		for p: Dictionary in book.people:
+			if String(p.job) != "idle" and book.works_in(p, "day"):
+				p.fatigue = clampi(int(p.fatigue) + rules.late_shift_fatigue, 0, 100)
 	logistics.end_day()
 	_day_report.append_array(lines)
 
@@ -2633,7 +2675,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
@@ -2773,6 +2815,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.sleep_now_day = int(slept[0]) if slept.size() == 2 else -1
 	t.sleep_now_minute = int(slept[1]) if slept.size() == 2 else 0
 	t.meal_line = clampi(int(d.get("meal_line", t.rules.eat_below)), t.rules.meal_line_min, t.rules.meal_line_max)
+	t.late_shift = bool(d.get("late_shift", false)) and t.can_late_shift()
 	t.holiday_day = int(d.get("holiday_day", -1))
 	t.boss_stage = int(d.get("boss_stage", 0))
 	t.bed_minute = int(d.get("bed_minute", t.work_end()))

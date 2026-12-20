@@ -57,6 +57,14 @@ extends Resource
 @export var edict_low_wins_gold_mult: float = 0.5
 ## 금색 낮춤이 걸리는 승수 (이하) · 금색 보장 승수 (이상) — C-129: 한 밤 전투 5~6 (C-118)에 맞춤, 가안
 @export var edict_low_wins_max: int = 3
+## 통치 저울과 칙령 후보 (C-160, 임시): 저울 −50↓이면 공포 쪽 카드 · +50↑이면 자애 쪽 카드가 같은 등급 안에서 이 배수만큼 잘 나옴
+@export var edict_fear_cards: PackedStringArray = ["legion_of_dread", "dread_aura", "cold_gaze", "iron_curfew"]
+@export var edict_kind_cards: PackedStringArray = ["benevolent_lord", "bonfire_festival", "oath_of_loyalty", "accomplice_village"]
+@export var edict_scale_mult: float = 1.5
+## 밤 전투 기본 효과 (C-160, 임시): 저울 −50↓ 「공포의 기운」 칙령 없이 약화 초 · 칙령이 있으면 + 초 / +50↑ 「영지의 기도」 보호막 = 영주 최대 HP %
+@export var scale_dread_seconds: float = 3.0
+@export var scale_dread_bonus: float = 3.0
+@export var scale_prayer_shield: int = 10
 @export var edict_gold_wins: int = 7
 ## 다시 뽑기 피 · 건너뛰기 금화 (rewards.md 3장)
 @export var edict_reroll_blood: int = 20

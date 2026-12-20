@@ -344,6 +344,20 @@ func _fill_chips() -> void:
 	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
 	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", Color.WHITE, "")
 	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], Color.WHITE, "")
+	var late_why: String = scene.late_shift_block()  # 영주 지침 「늦은 근무」 (C-160): 회색 = 저울 −20 아래에서 켤 수 있어요
+	var late := Button.new()
+	late.name = "LateShift"
+	late.focus_mode = Control.FOCUS_NONE
+	late.toggle_mode = true
+	late.button_pressed = t.late_shift
+	late.text = scene.late_shift_text()
+	late.disabled = late_why != ""
+	late.tooltip_text = scene.late_shift_tip() + ("\n" + late_why if late_why != "" else "")
+	late.add_theme_font_size_override("font_size", 13)
+	late.pressed.connect(func() -> void:
+		scene.toggle_late_shift()
+		refresh())
+	_chips.add_child(late)
 	if not t.life.crushes.is_empty():
 		_chip("", "♥? %d쌍" % t.life.crushes.size(), "썸 타는 쌍 — 사람을 골라 「상태창 ▸」에서 「같은 집에」", HEART, "")
 

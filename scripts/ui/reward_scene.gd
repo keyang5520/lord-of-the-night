@@ -99,6 +99,9 @@ func spoil_face(info: Dictionary) -> Dictionary:
 				title = card.display_name + (" → 「+」" if info.plus else "")
 				var special: String = "  · " + CardData.SPECIAL_NAMES[card.special] if card.special != CardData.Special.NONE else ""
 				body = "%s %s%s\n\n%s" % [card.when_icon(), card.tag_text(), special, card.effect_text]
+				var mark: String = _run.edict_scale_mark(card.id) if _run != null else ""
+				if mark != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160): 구석에 작은 ☠ / ♥
+					title = "%s %s" % [mark, title]
 		"decree":
 			body += "\n\n(한 번 쓰는 즉시 효과 · 서랍 차지)"
 		"blueprint":

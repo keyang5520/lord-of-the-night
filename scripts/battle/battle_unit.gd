@@ -77,6 +77,8 @@ var last_target: BattleUnit = null
 var acted_at: float = -10.0
 ## 마지막으로 맞은 시각 (화면: 맨 위 큰 HP 바 = 지금 공격당하는 적, C-094). 규칙에는 안 씀
 var hit_at: float = -10.0
+## 보호막 (C-160 「영지의 기도」): 남은 양. 피해를 HP보다 먼저 받음
+var shield: int = 0
 
 
 func _init(p_data: UnitData, p_team: Team, p_slot: int) -> void:
@@ -158,7 +160,12 @@ func cancel_cast() -> void:
 	cast_total = 0.0
 
 
+## 보호막 (「영지의 기도」 C-160): 피해를 HP보다 먼저 받음
 func take_damage(amount: int) -> void:
+	if shield > 0:
+		var soak: int = mini(shield, amount)
+		shield -= soak
+		amount -= soak
 	hp = maxi(hp - amount, 0)
 
 

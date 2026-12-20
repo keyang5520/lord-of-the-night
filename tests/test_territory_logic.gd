@@ -95,6 +95,7 @@ func _init() -> void:
 	_run("C-159: 저울 사건 6개 (조건 · 1~3일 막힘 · 5일 간격 · 선택 효과 · 감싸 주기 · 저장)", _test_scale_events)
 	_run("C-161: 의심 10구간 (기분 · 효율 · 떠남 · 지원자 · 저울 맞물림 · 새벽 한 줄 · 보고서 · 최후통첩 · 늑대 · 수배서)", _test_suspicion_bands)
 	_run("C-161: 의심 10구간 · 이웃 영지 (밤 지도 · 공물 · 남 분노 · ⚑ · 늑대 지원)", _test_suspicion_bands_realms)
+	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
@@ -6027,3 +6028,83 @@ func _test_suspicion_bands_realms() -> void:
 	var before: int = run.dwarf_rage
 	run.pay_tribute("gold")
 	_check(run.dwarf_rage == maxi(before - fr.rage_tribute, run.rage_floor()) and run.territory.gold == 999 - ceili(fr.tribute_gold * 1.2 - 0.0001), "공물을 내면 오른 값만큼 금화")
+
+
+## C-160: 저울과 게임 연결 1차 — 늦은 근무 (공포 −20↓) · 자발적 일손 · 공사 거들기 (자애 +50↑)
+func _test_scale_links() -> void:
+	var t := _flat()
+	var book: ResidentBook = t.book
+	var yard := _built(t, "lumber_yard", Vector2i(0, 0))
+	var quarry := _built(t, "quarry", Vector2i(4, 0))
+	var shop := _built(t, "carpenter", Vector2i(0, 4))
+	book.people.clear()
+	var a: Dictionary = book.add(book.make("migrant", "human", {"name": "가", "skills": {"wood": 3}}))
+	var b: Dictionary = book.add(book.make("migrant", "human", {"name": "나", "skills": {"stone": 2}}))
+	var c: Dictionary = book.add(book.make("migrant", "human", {"name": "다", "skills": {}}))
+	for p in [a, b, c]:
+		p.fatigue = 0
+		book.seat(p, 0)
+		p.erase("self_off_day")
+	# 자발적 일손: 저울 +50 아래면 안 앉음
+	t.rule_scale = 49
+	_check(book.volunteer_hour().is_empty() and t.idle_people().size() == 3, "저울 +49: 노는 사람이 스스로 앉지 않음 (자동 배정 없음)")
+	t.rule_scale = 60
+	var first: Dictionary = book.volunteer_hour()
+	_check(first == a and int(a.work_pref) == int(yard.uid), "저울 +60: 매 시각 1명 — 솜씨 ★가 가장 높은 칸 먼저 (가 벌목 ★3 → 벌목장)")
+	_check(book.shout_queue.has(int(a.id)) and book.self_found.has(int(a.id)) and t.rules.volunteer_line == "제가 해 볼게요!", "머리 위 「제가 해 볼게요!」 · 새벽 보고에 셈")
+	var second: Dictionary = book.volunteer_hour()
+	_check(second == b and int(b.work_pref) == int(quarry.uid), "다음 시각: 나 채광 ★2 → 채석장")
+	book.unseat(a)  # 영주가 뺌
+	_check(int(a.get("self_off_day", -1)) == t.day, "영주가 칸에서 뺀 사람 = 그날 표시")
+	var third: Dictionary = book.volunteer_hour()
+	_check(third == c and int(c.work_pref) != int(shop.uid) and int(c.work_pref) != 0, "맞는 솜씨가 없으면 아무 빈 칸 (건축소 칸은 뺌) — 뺀 가는 그날 다시 안 앉음")
+	_check(book.volunteer_hour().is_empty() and int(a.get("work_pref", 0)) == 0, "뺀 사람만 남으면 아무도 안 앉음")
+	# 한 시간 돌리기 (work_hour → _end_hour): 다음 날이면 가도 다시 앉음
+	a.self_off_day = t.day - 1
+	t.work_hour()
+	_check(int(a.work_pref) != 0, "시계로 한 시간: 노는 영지민이 빈 칸에 앉음 (가 → %s)" % book.job_text(a))
+	# 대성공 +5%p는 _close_work_day 확률에 (값만 확인)
+	_check(t.volunteers_on() and is_equal_approx(t.rules.volunteer_crit, 0.05), "자애 +50↑: 대성공 +5%p")
+	# 공사 거들기: 건축공이 도착해 짓는 현장마다 노는 1명
+	book.seat(c, 0)
+	c.erase("self_off_day")
+	t.place("house", Vector2i(12, 0))
+	var site: Dictionary = t.buildings[-1]
+	site.days_left = 1
+	book.assign_helpers()
+	_check(not book.site_helped(int(site.uid)), "건축공이 없는 현장은 안 거듦")
+	t.logistics.agents["p:test"] = {"key": "p:test", "task": {"type": "build", "uid": int(site.uid)}, "path": []}
+	book.assign_helpers()
+	_check(book.site_helped(int(site.uid)) and book.helping_site(c) == int(site.uid) and book.activity(c).contains("거드는"), "건축공이 짓는 현장: 노는 영지민 1명이 거듦 (공사 +%d%%, %s)" % [roundi(t.rules.helper_build_bonus * 100), book.activity(c)])
+	t.rule_scale = 40
+	book.assign_helpers()
+	_check(not book.site_helped(int(site.uid)), "저울이 +50 아래로 내려가면 그만둠")
+	t.logistics.agents.erase("p:test")
+	# 새벽 보고 한 줄
+	var report: Array[String] = t.advance_day()
+	_check(report.any(func(l: String) -> bool: return l.begins_with("스스로 일을 찾은 영지민")) and book.self_found.is_empty(), "새벽 보고 「스스로 일을 찾은 영지민 n명」")
+	# 늦은 근무 (공포 쪽)
+	var h := _flat()
+	var hy := _built(h, "lumber_yard", Vector2i(0, 0))
+	h.rule_scale = -19
+	_check(not h.can_late_shift() and not h.set_late_shift(true), "저울 −19: 「늦은 근무」 못 켬")
+	h.rule_scale = -30
+	var end0: int = h.work_end()
+	var eff0: float = h._efficiency_raw(hy)
+	_check(h.set_late_shift(true) and h.late_shift, "저울 −30: 「늦은 근무」 켬")
+	_check(h.work_end() == mini(h.work_hours * 60 + 120, h.rules.work_hours_max * 60) and h.work_end() > end0, "근무 +2시간 (엄격의 1시간 일찍 대신, %d → %d분)" % [end0, h.work_end()])
+	_check(is_equal_approx(h._efficiency_raw(hy) - eff0, h.rules.late_shift_eff), "생산 +15%")
+	h.book.people.clear()
+	var w: Dictionary = h.book.add(h.book.make("migrant", "human", {"name": "라", "skills": {"wood": 1}}))
+	w.fatigue = 10
+	h.book.seat(w, int(hy.uid))
+	h._close_work_day()
+	_check(int(w.fatigue) == 10 + h.rules.late_shift_fatigue, "일한 사람 피로 하루 +6 (%d)" % int(w.fatigue))
+	var lines: Array[String] = []
+	h.scale_ledger.clear()
+	h._scale_daily(lines)
+	_check(lines[-1].contains("늦은 근무 -1") and h.rule_scale == -30 - 1 + 2, "켠 날마다 저울 −1 (%s)" % lines[-1])
+	var copy := TerritoryLogic.from_dict(h.map, h.rules, JSON.parse_string(JSON.stringify(h.to_dict())))
+	_check(copy.late_shift, "저장 · 불러오기: 늦은 근무 그대로")
+	h.add_scale(15, "시험")
+	_check(not h.late_shift and h.work_end() == h.work_hours * 60, "저울이 −20을 넘으면 저절로 꺼짐 (−29 → −14)")

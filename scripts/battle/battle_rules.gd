@@ -180,6 +180,8 @@ extends Resource
 @export var witness_slow_seconds: float = 2.0
 @export var witness_subdue_hp: float = 0.3
 @export var witness_suspicion: int = 5
+## 「영지의 기도」 (C-160, 임시): 영주 HP가 이 비율 아래로 처음 떨어질 때 보호막 (양은 RunPlan.scale_prayer_shield)
+@export var prayer_hp: float = 0.3
 @export_group("사냥 접근 (C-165, 임시)")
 ## 거리 (0이면 몰래 물기 · 선제) · 다가가기 들킴 바 오름 (% 무작위) · 👁 목격자 전투면 오름 + · 숨기 − · 숨기 연속 최대
 @export var stalk_distance: int = 3

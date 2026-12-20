@@ -829,6 +829,20 @@ extends Resource
 @export var scale_kin: int = 3
 @export var scale_kin_forced: int = 10
 
+@export_group("저울과 게임 연결 (C-160, 임시)")
+## 공포 쪽 「늦은 근무」 (영주 지침): 저울이 이 값 이하면 켤 수 있음 (넘으면 자동으로 꺼짐) · 근무 끝 + 분 · 생산 + · 일한 사람 피로 하루 + · 켠 날마다 저울 −
+@export var late_shift_scale: int = -20
+@export var late_shift_minutes: int = 120
+@export var late_shift_eff: float = 0.15
+@export var late_shift_fatigue: int = 6
+@export var late_shift_scale_day: int = 1
+## 자애 쪽 「자발적 일손」 · 공사 거들기: 저울이 이 값 이상이면 매 시각 노는 영지민 1명이 빈 칸에 스스로 앉음 · 대성공 + · 건축공이 짓는 현장마다 노는 영지민 1명이 거들면 공사 속도 +
+@export var volunteer_scale: int = 50
+@export var volunteer_crit: float = 0.05
+@export var helper_build_bonus: float = 0.2
+## 스스로 앉을 때 머리 위 말 (가안)
+@export var volunteer_line: String = "제가 해 볼게요!"
+
 @export_group("저울 사건 (C-159, day-events.md 9장)")
 ## 이 날부터 (1~3일 감찰 기간엔 안 나옴) · 하루 최대 1개, 조건이 맞으면 이 확률 · 같은 사건은 N일에 한 번 · 이 사이(06:00부터 분) 무작위 시각에 뜸
 @export var scale_event_from_day: int = 4

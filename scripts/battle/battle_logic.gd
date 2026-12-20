@@ -99,6 +99,8 @@ var bonuses: PackedStringArray = []
 var edicts: Dictionary = {}
 ## 불사의 관 (칙령)이 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
 var coffin_used: bool = false
+## 「영지의 기도」 (C-160, 통치 저울 +50↑ → edicts.land_prayer = 보호막 %)가 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
+var prayer_used: bool = false
 ## 칙령 「피의 순환」: 영주가 카드로 쓴 HP 중 다음 기본 공격에 더할 피해
 var cycle_pending: float = 0.0
 ## 은 해독약 (C-016): 이 전투 동안 교회 세력에게 받는 피해 −N%
@@ -424,6 +426,8 @@ func step() -> void:
 	if awaiting_lord and not is_over():
 		return  # 영주 차례: 이 계산의 나머지는 차례가 끝난 뒤
 	_resume_order.clear()
+	for unit in units:  # 「영지의 기도」 (C-160): 카드 HP 비용 등 맞지 않고 떨어진 HP도
+		_land_prayer(unit)
 	_resume_i = 0
 	if is_over():
 		return
@@ -470,6 +474,7 @@ func _tick_unit(unit: BattleUnit, dt: float) -> void:
 			unit.take_damage(damage)
 			dot.emit(unit, damage, "bleed")
 			_undying_coffin(unit)
+			_land_prayer(unit)
 			message.emit("%s: 출혈로 %d 피해" % [unit.get_display_name(), damage])
 			if not unit.is_active():
 				_knock_out(unit)
@@ -2134,6 +2139,18 @@ func _skull_ring(unit: BattleUnit) -> void:
 	message.emit("%s: %s (HP 1)" % [unit.get_display_name(), "해골 반지가 부서지며 버텼다!" if _opt(unit, "survive_once") else "쓰러지지 않는다! (불사)"])
 
 
+## 「영지의 기도」 (C-160): 통치 저울 +50↑이면 밤에 한 번, 영주 HP가 30% 아래로 처음 떨어질 때 보호막 = 최대 HP n%
+func _land_prayer(unit: BattleUnit) -> void:
+	if prayer_used or not edicts.has("land_prayer") or unit == null or not unit.data.is_lord or unit.team != BattleUnit.Team.PLAYER:
+		return
+	if unit.hp <= 0 or unit.hp_ratio() >= rules.prayer_hp:
+		return
+	prayer_used = true
+	unit.shield = maxi(roundi(unit.data.max_hp * float(edicts.land_prayer) / 100.0), 1)
+	message.emit("영지의 기도 — 「…다들 기다리고 있어.」 (보호막 %d)" % unit.shield)
+	changed.emit()
+
+
 func _undying_coffin(unit: BattleUnit) -> void:
 	if unit.hp > 0 or not unit.data.is_lord or coffin_used or not edicts.has("undying_coffin"):
 		return
@@ -2258,10 +2275,14 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		notes.append("목을 문다!")
 	if victim.team == BattleUnit.Team.PLAYER and victim.armor_store_max > 0 and victim.damage_cut > 0 and before_cut > raw:  # 피의 갑옷: 막은 피해를 모음 (C-125)
 		victim.armor_charge = minf(victim.armor_charge + (before_cut - raw), float(victim.armor_store_max))
+	var shield_before: int = victim.shield
 	victim.take_damage(damage)
+	if shield_before > victim.shield:
+		notes.append("보호막 %d" % (shield_before - victim.shield))
 	hit.emit(attacker, victim, damage, {"crit": crit, "weak": weak, "counter": is_counter, "blocked": before_cut > raw, "skill_id": skill.id, "is_card": _card_in_use and attacker.data.is_lord, "weight": skill.weight})
 	_undying_coffin(victim)
 	_skull_ring(victim)
+	_land_prayer(victim)
 	if victim.team == BattleUnit.Team.PLAYER:
 		if covered:
 			_stat(victim, "cover", damage)

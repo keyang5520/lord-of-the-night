@@ -56,6 +56,8 @@ var edicts: Array[String]:
 		return edict_set.equipped
 ## 칙령 「불사의 관」이 이번 밤에 이미 발동했나 (밤에 한 번)
 var coffin_spent: bool = false
+## 「영지의 기도」 (C-160, 저울 +50↑)가 이번 밤에 이미 보호막을 줬나 (밤에 한 번)
+var prayer_spent: bool = false
 ## 포고 「야간 행군령」으로 오늘 밤에 더할 분
 var decree_night_minutes: int = 0
 ## 이번 밤 치른 전투 수 (칙령 「굶주린 밤」 = 첫 전투)
@@ -491,6 +493,8 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		inventory[item.id] = logic.item_counts[item]
 	if logic.coffin_used:
 		coffin_spent = true  # 칙령 「불사의 관」: 밤에 한 번 (C-055)
+	if logic.prayer_used:
+		prayer_spent = true  # 「영지의 기도」: 밤에 한 번 (C-160)
 	battles_tonight += 1
 	if logic.get_result() == BattleLogic.Result.VICTORY:  # 칙령 「사냥 일지」: 정예 · 보스 처치마다 (현상수배는 C-053)
 		var big: int = logic.get_defeated_enemies().filter(func(u: BattleUnit) -> bool: return u.data.tier != BattleTypes.Tier.NORMAL or u.data.is_boss).size()
@@ -557,6 +561,7 @@ func _begin_night() -> void:
 ## 밤마다 새로: 불사의 관 · 굶주린 밤 (C-055)
 func _reset_night_edicts() -> void:
 	coffin_spent = false
+	prayer_spent = false
 	battles_tonight = 0
 
 
@@ -3606,6 +3611,11 @@ func edict_battle_values() -> Dictionary:
 		values["undying_coffin"] = edict_value("undying_coffin")
 	if has_edict("benevolent_lord") and territory != null and territory.secret.scale_stage() >= 2:  # 자애로운 영주: 통치 저울 +50↑ (C-157)
 		values["benevolent_lord"] = edict_value("benevolent_lord")
+	var stage: int = territory.secret.scale_stage() if territory != null else 0
+	if stage <= -2:  # 「공포의 기운」 기본 (C-160): 저울 −50↓이면 칙령 없이 약화 3초, 칙령이 있으면 +3초
+		values["dread_aura"] = float(values.get("dread_aura", 0.0)) + plan.scale_dread_bonus if values.has("dread_aura") else plan.scale_dread_seconds
+	elif stage >= 2 and not prayer_spent:  # 「영지의 기도」 (C-160): 저울 +50↑, 밤에 한 번 영주 HP 30%↓ 보호막
+		values["land_prayer"] = plan.scale_prayer_shield
 	values["tag_blood"] = edict_tag_level("blood")
 	return values
 
@@ -4103,8 +4113,7 @@ func _draw_edicts(count: int) -> PackedStringArray:
 		for index: int in by_grade:
 			roll -= maxi(weights[index], 1)
 			if roll <= 0:
-				var cards_in: Array = by_grade[index]
-				var card: CardData = cards_in[rng.randi_range(0, cards_in.size() - 1)]
+				var card: CardData = _pick_scaled(by_grade[index])  # 같은 등급 안: 통치 저울 쪽 카드 ×1.5 (C-160)
 				picked.append(card)
 				remaining.erase(card)
 				break
@@ -4129,6 +4138,34 @@ func _draw_edicts(count: int) -> PackedStringArray:
 	for card in picked:
 		ids.append(card.id)
 	return ids
+
+
+## 같은 등급 카드 중 한 장: 통치 저울 −50↓ 공포 쪽 · +50↑ 자애 쪽 카드는 무게 × edict_scale_mult (C-160), 나머지 1
+func _pick_scaled(cards_in: Array) -> CardData:
+	if not cards_in.any(func(c: CardData) -> bool: return edict_scale_mark(c.id) != ""):
+		return cards_in[rng.randi_range(0, cards_in.size() - 1)]  # 가중치가 없으면 예전과 같은 뽑기
+	var weights: Array[float] = []
+	var total: float = 0.0
+	for card: CardData in cards_in:
+		var w: float = plan.edict_scale_mult if edict_scale_mark(card.id) != "" else 1.0
+		weights.append(w)
+		total += w
+	var roll: float = rng.randf() * total
+	for i in cards_in.size():
+		roll -= weights[i]
+		if roll < 0.0:
+			return cards_in[i]
+	return cards_in[cards_in.size() - 1]
+
+
+## 귀환 보상 카드 구석 표시 (C-160): 통치 저울 쪽이라 잘 나오는 카드면 "☠" (공포 −50↓) · "♥" (자애 +50↑), 아니면 ""
+func edict_scale_mark(card_id: String) -> String:
+	var stage: int = territory.secret.scale_stage() if territory != null else 0
+	if stage <= -2 and plan.edict_fear_cards.has(card_id):
+		return "☠"
+	if stage >= 2 and plan.edict_kind_cards.has(card_id):
+		return "♥"
+	return ""
 
 
 static func _grade_index(card: CardData, weights: PackedInt32Array) -> int:

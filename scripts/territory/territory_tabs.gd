@@ -701,6 +701,11 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	scale_label.tooltip_text = sec.scale_text()
 	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud._popup_line(box, sec.scale_text())
+	var late_why: String = scene.late_shift_block()  # 영주 지침 「늦은 근무」 (C-160)
+	var late: Button = hud._popup_button(box, scene.late_shift_text() + ("" if late_why == "" else " — " + late_why), func() -> void:
+		scene.toggle_late_shift()
+		refresh(), late_why != "", scene.late_shift_tip() + ("\n" + late_why if late_why != "" else ""))
+	late.name = "LateShift"
 	hud._popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
 	hud._popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
 	var band_label: Label = box.get_child(box.get_child_count() - 1)

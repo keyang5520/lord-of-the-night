@@ -54,6 +54,7 @@ func _init() -> void:
 	_run("피의 기억 · 피의 도감 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸 · 도감 · 감옥", _test_blood_memory)
 	_run("꼭두각시 · 갈증 게이지 · 본모습 (C-128)", _test_puppet_true_form)
 	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
+	_run("C-160: 통치 저울 밤 전투 (공포의 기운 기본 · 영지의 기도 · 칙령 후보 가중치)", _test_scale_battle)
 	_run("조사", _test_josa)
 	_run("아이템 · 같은 적 이름", _test_items_and_names)
 	_run("아이템 아이콘 (C-095)", _test_item_icons)
@@ -2033,3 +2034,78 @@ func _test_puppet_true_form() -> void:
 	_check(copy.thirst_gauge == 55.0, "저장 (중단 저장)에도 남음")
 	run.make_night_map()
 	_check(run.thirst_gauge == 0.0, "새 밤이 시작하면 0")
+
+
+## C-160: 저울 −50↓ 「공포의 기운」 기본 3초 (칙령 +3) · +50↑ 「영지의 기도」 보호막 · 칙령 후보 ×1.5
+func _test_scale_battle() -> void:
+	# 전투 시작 약화 (edicts.dread_aura 초)
+	var foe1 := _unit(E, 0, _data("적1", 500, 5, 0))
+	var foe2 := _unit(E, 1, _data("적2", 500, 5, 0))
+	var logic := _logic([_unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true})), foe1, foe2])
+	logic.edicts = {"dread_aura": 3.0}
+	logic.start()
+	_check(foe1.has_status(BattleTypes.Status.WEAKEN) and foe2.has_status(BattleTypes.Status.WEAKEN) and _near(float(foe1.statuses[BattleTypes.Status.WEAKEN]), 3.0), "공포의 기운 기본: 적 전원 약화 3초")
+	# 영지의 기도: HP 30% 아래로 처음 떨어질 때 보호막 10%, 한 번만
+	var lord := _unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true}))
+	var foe := _unit(E, 0, _data("적", 9999, 20, 0))
+	var pray := _logic([lord, foe])
+	pray.edicts = {"land_prayer": 10}
+	var hits: Array[int] = []
+	pray.hit.connect(func(_a: BattleUnit, _v: BattleUnit, amount: int, _i: Dictionary) -> void: hits.append(amount))
+	lord.hp = 60
+	pray.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.shield == 0 and not pray.prayer_used, "HP 30%% 위에선 기도 없음 (HP %d)" % lord.hp)
+	lord.hp = 45
+	pray.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.hp < 30 and lord.shield == 10 and pray.prayer_used, "HP 30%% 아래로 떨어지면 보호막 = 최대 HP 10%% (HP %d · 보호막 %d)" % [lord.hp, lord.shield])
+	var hp_before: int = lord.hp
+	pray.use_skill(foe, foe.data.basic_attack, lord)
+	_check(lord.shield == 0 and hp_before - lord.hp == hits[-1] - 10, "보호막이 피해를 HP보다 먼저 받음 (피해 %d → HP −%d)" % [hits[-1], hp_before - lord.hp])
+	lord.hp = 50
+	lord.hp = 20
+	pray.step()
+	_check(lord.shield == 0, "밤에 한 번 (전투 안에서도 두 번째는 없음)")
+	var none := _logic([_unit(P, 0, _data("영주", 100, 5, 0, {"is_lord": true})), _unit(E, 0, _data("적", 9999, 20, 0))])
+	none.units[0].hp = 20
+	none.step()
+	_check(none.units[0].shield == 0, "저울이 +50 아래면 (land_prayer 없음) 기도 없음")
+	# 런: 저울 → 전투에 넘기는 값
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 7
+	run.start()
+	var t: TerritoryLogic = run.territory
+	t.rule_scale = 0
+	_check(not run.edict_battle_values().has("dread_aura") and not run.edict_battle_values().has("land_prayer"), "저울 0: 기본 효과 없음")
+	t.rule_scale = -60
+	_check(is_equal_approx(float(run.edict_battle_values().get("dread_aura", 0.0)), 3.0), "저울 −60: 칙령 없이 공포의 기운 3초")
+	run.edicts.assign(["dread_aura"])
+	_check(is_equal_approx(float(run.edict_battle_values().get("dread_aura", 0.0)), run.edict_value("dread_aura") + 3.0) and is_equal_approx(run.edict_value("dread_aura"), 5.0), "칙령이 있으면 5 → 8초")
+	run.edicts.assign([])
+	t.rule_scale = 60
+	_check(int(run.edict_battle_values().get("land_prayer", 0)) == 10, "저울 +60: 영지의 기도 (보호막 10%)")
+	run.prayer_spent = true
+	_check(not run.edict_battle_values().has("land_prayer"), "그 밤에 이미 받았으면 안 넘김")
+	run._reset_night_edicts()
+	_check(not run.prayer_spent, "밤마다 새로")
+	# 칙령 후보 가중치 (같은 등급 안에서 ×1.5) · 구석 표시
+	t.rule_scale = -60
+	_check(run.edict_scale_mark("dread_aura") == "☠" and run.edict_scale_mark("benevolent_lord") == "" and run.edict_scale_mark("sharp_fangs") == "", "저울 −60: 공포 쪽 4장에 ☠")
+	var fear_hits: int = _count_drawn(run, run.plan.edict_fear_cards)
+	t.rule_scale = 0
+	var plain_hits: int = _count_drawn(run, run.plan.edict_fear_cards)
+	_check(fear_hits > plain_hits, "저울 −60: 공포 쪽 카드가 더 자주 나옴 (300번 × 3장: %d > %d)" % [fear_hits, plain_hits])
+	t.rule_scale = 60
+	_check(run.edict_scale_mark("oath_of_loyalty") == "♥" and run.edict_scale_mark("dread_aura") == "", "저울 +60: 자애 쪽 4장에 ♥")
+	var kind_hits: int = _count_drawn(run, run.plan.edict_kind_cards)
+	t.rule_scale = 0
+	_check(kind_hits > _count_drawn(run, run.plan.edict_kind_cards), "저울 +60: 자애 쪽 카드가 더 자주 나옴")
+
+
+func _count_drawn(run: RunState, ids: PackedStringArray) -> int:
+	run.rng.seed = 4242
+	var n: int = 0
+	for i in 300:
+		for id: String in run._draw_edicts(3):
+			if ids.has(id):
+				n += 1
+	return n

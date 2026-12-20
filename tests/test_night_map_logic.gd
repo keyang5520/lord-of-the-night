@@ -60,6 +60,7 @@ func _init() -> void:
 	_run("C-141: 메인 하위 단계 · 서브 퀘스트 · 일지 · 퀘스트 보상", _test_quests)
 	_run("C-163 익숙해진 땅: 띠 · 열쇠 · [자동] 잠금", _test_familiar_land)
 	_run("C-163 즉결: 조건 · [싸운다] / [즉결] · 같은 시드 자동 전투와 같음", _test_instant)
+	_run("C-160 저울 밤 전투 기본 효과: 실시간 · 영주 차례 멈춤 · 즉결 · 사냥 접근 모두 같은 전투 시작", _test_scale_battle_paths)
 	_run("C-161: 의심 10구간 → 밤 지도 (끄나풀 · 현상금 사냥꾼 · 수도원 +1레벨 · 종 · 늑대 거래)", _test_suspicion_bands)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -2486,3 +2487,39 @@ func _test_suspicion_bands() -> void:
 	run.end_night_map(rn)
 	var notes: Array = run.last_night.get("notes", [])
 	_check(run.territory.secret.bounty_scraps == 1 and run.territory.gold >= gold0 + run.territory.rules.bounty_gold and run.territory.suspicion < sus0 and notes.any(func(n: String) -> bool: return n.contains("끄나풀")), "밤 끝: 조각 1 · 금화 +15 · 의심 −5 · 새벽 한 줄")
+
+
+## C-160: 저울 −50↓ 「공포의 기운」 · +50↑ 「영지의 기도」가 밤 지도 전투 준비 (night_encounter → from_encounter)로 들어감.
+## 실시간 · 영주 차례 멈춤 (C-164) · 즉결 (C-163) · 사냥 접근 (C-165, 접근이 끝난 뒤 start)이 모두 이 길
+func _test_scale_battle_paths() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 5
+	run.start()
+	run.opening.skip()
+	run.prologue = false
+	run.night_index = 5
+	var night: NightMapLogic = run.make_night_map()
+	night.night_length = 99999
+	var asks: Array[Dictionary] = []
+	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	night.pins = {"w_t2": _pin("beast", "w_t2", ["wolf|wolf"], 1)}
+	_stand(night, "w_t1")
+	night.move_to("w_t2")
+	if night.instant_asking():
+		night.act("fight")
+	_check(asks.size() == 1, "늑대 무리 전투 요청")
+	run.territory.rule_scale = -60
+	for stop: bool in [false, true]:
+		var logic: BattleLogic = BattleLogic.from_encounter(run.night_encounter(asks[0]), run)
+		logic.turn_stop = stop
+		logic.start()
+		var foes: Array = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
+		_check(not foes.is_empty() and foes.all(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN)), "저울 −60 %s: 칙령 없이 적 전원 약화 3초" % ("영주 차례 멈춤" if stop else "실시간"))
+	var quick: BattleLogic = run.instant_battle(run.night_encounter(asks[0]), -1, 11)
+	_check(is_equal_approx(float(quick.edicts.get("dread_aura", 0.0)), 3.0), "즉결도 같은 시작 효과 (공포의 기운 3초)")
+	run.territory.rule_scale = 60
+	var kind: BattleLogic = run.instant_battle(run.night_encounter(asks[0]), -1, 11)
+	_check(int(kind.edicts.get("land_prayer", 0)) == 10 and not kind.edicts.has("dread_aura"), "저울 +60: 영지의 기도가 전투에 넘어감")
+	kind.prayer_used = true
+	run.battle_done_lines(kind, run.night_encounter(asks[0]))
+	_check(run.prayer_spent and not run.night_encounter(asks[0]).edicts.has("land_prayer"), "기도를 받은 뒤엔 그 밤 다음 전투에 안 넘김")

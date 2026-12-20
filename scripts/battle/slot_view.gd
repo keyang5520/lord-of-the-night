@@ -256,6 +256,8 @@ func _draw() -> void:
 	# 발밑: HP 바 (아군 초록 · 적 빨강) · 동료 스킬 대기 원 · 이름
 	var bar := Rect2(cx - BAR_W / 2, FOOT_Y + 6, BAR_W, 6)
 	_bar(bar, unit.hp_ratio(), Color(0.85, 0.2, 0.2) if enemy else Color(0.3, 0.8, 0.35))
+	if unit.shield > 0:  # 보호막 (「영지의 기도」 C-160): HP 바 위 하늘색 띠
+		draw_rect(Rect2(bar.position - Vector2(0, 3), Vector2(bar.size.x * clampf(float(unit.shield) / unit.data.max_hp, 0.0, 1.0), 3)), Color(0.55, 0.85, 1.0))
 	if not enemy and not unit.data.is_lord:
 		var x: float = bar.end.x + 8.0
 		for skill in unit.get_skills():
@@ -371,6 +373,8 @@ func _status_line() -> String:
 	var tags: PackedStringArray = []
 	if unit.damage_cut > 0:
 		tags.append("피의갑옷%d" % ceili(unit.damage_cut_left))
+	if unit.shield > 0:
+		tags.append("보호막%d" % unit.shield)
 	if unit.phase_active:
 		tags.append("광분")
 	if unit.evade_charges > 0:
