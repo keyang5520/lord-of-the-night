@@ -50,6 +50,8 @@ var battle_speed: int = 1
 var battle_command: int = -1
 ## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
 const SETTINGS_PATH: String = "user://settings.cfg"
+## 영주 차례에 멈춤 (C-164): 켜면 영주 박자마다 전투가 멈추고 카드 · 공격 · 기다리기를 고름 (기본 켬). 끄면 실시간. settings.cfg에 저장
+var battle_turn_stop: bool = true
 var fx_shake: bool = true
 var fx_numbers: bool = true
 var sfx_volume: float = 0.8
@@ -65,12 +67,13 @@ func _ready() -> void:
 	load_settings()
 
 
-## 전투 연출 설정 불러오기 · 저장 (C-124)
+## 전투 설정 불러오기 · 저장 (C-124 연출 · C-164 영주 차례에 멈춤)
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
+	battle_turn_stop = bool(cfg.get_value("battle", "turn_stop", battle_turn_stop))
 	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 
@@ -79,6 +82,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value("battle", "shake", fx_shake)
+	cfg.set_value("battle", "turn_stop", battle_turn_stop)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.save(SETTINGS_PATH)

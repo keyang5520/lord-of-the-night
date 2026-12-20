@@ -53,6 +53,9 @@ var subduable: bool = false
 var lord_alarm: bool = false
 ## 표적으로 고른 적 (머리 위 붉은 과녁, C-156) · 표적 고르는 중 미리보기 (흐린 과녁)
 var focused: bool = false
+## 영주 차례 (C-164): 영주 발밑 금색 원 · 순서 띠에서 마우스를 올린 캐릭터 강조
+var turn_ring: bool = false
+var order_hover: bool = false
 var reticle_preview: bool = false
 ## 발밑 한 줄을 금색으로 (전체 명령을 따르는 동료, C-156)
 var sub_gold: bool = false
@@ -187,6 +190,11 @@ func _draw() -> void:
 	_ellipse(Vector2(cx + lunge, FOOT_Y), body_h * 0.32, 6.0, Color(0, 0, 0, 0.45))  # 발밑 그림자
 	if focused:
 		_ellipse_line(Vector2(cx, FOOT_Y), body_h * 0.4, 9.0, Color(1.0, 0.3, 0.25))
+	if turn_ring:  # 영주 차례 (C-164): 발밑 금색 원
+		_ellipse_line(Vector2(cx, FOOT_Y), body_h * 0.48, 11.0, Color(1.0, 0.82, 0.35))
+		_ellipse_line(Vector2(cx, FOOT_Y), body_h * 0.44, 9.5, Color(1.0, 0.82, 0.35, 0.5))
+	if order_hover:  # 순서 띠에서 가리킴 (C-164)
+		draw_rect(box.grow(6), Color(1, 1, 1, 0.8), false, 2.0)
 	if targetable:
 		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2, 0.14))
 		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2), false, 2.0)

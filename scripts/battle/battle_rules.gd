@@ -20,10 +20,13 @@ extends Resource
 @export_group("영주 카드 (C-051 3장)")
 ## 전투 시작 때 카드 재사용은 이 비율만큼 남은 채 (0.5 = 절반). 「카드가 모두 차 있음」 보너스면 0
 @export var card_start_ratio: float = 0.5
-## 대상이 필요한 카드: 이 시간 안에 적을 안 고르면 표적 → HP가 가장 적은 적 (화면)
+## 대상이 필요한 카드: 이 시간 안에 적을 안 고르면 표적 → HP가 가장 적은 적 (화면, 실시간 설정일 때만. 영주 차례 멈춤이면 시간 제한 없음)
 @export var card_target_window: float = 0.5
 ## 아이템끼리 재사용
 @export var item_cooldown: float = 5.0
+## 영주 차례 멈춤 (C-164) 「기다리기」: 다음 차례가 박자 × N 뒤 · 그때까지 받는 피해 −N (임시 C-004)
+@export var wait_beat_ratio: float = 0.5
+@export var wait_damage_cut: float = 0.2
 
 @export_group("동료 (C-051 4장)")
 ## 동료 스킬 대기는 전투 시작 때 이 비율만큼 남은 채 (0.5 = 절반). 마력 발전소 밤 보너스면 대기 0

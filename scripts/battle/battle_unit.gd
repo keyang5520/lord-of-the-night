@@ -37,6 +37,8 @@ var witness_flee: bool = false
 var crouching: bool = false
 ## 직전 행동이 웅크림이었나 (웅크림과 공격을 번갈아)
 var crouched_last: bool = false
+## 기다리기 (C-164): 다음 자기 차례까지 받는 피해 −rules.wait_damage_cut
+var wait_guard: bool = false
 ## 받는 피해 -N% (피의 갑옷), 남은 초
 var damage_cut: int = 0
 ## 피의 갑옷 (C-125): 막은 피해로 모은 다음 카드 위력 + (%) · 모을 수 있는 최대 (갑옷을 쓰면 정해짐)

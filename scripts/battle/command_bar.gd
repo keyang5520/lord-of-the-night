@@ -2,7 +2,7 @@ class_name CommandBar
 extends HBoxContainer
 ## 동료 지휘 줄 (C-156): [표적 T] [몰아쳐라 F1] [지켜라 F2] [끊어라 F3] [지명 ◔].
 ## 웹으로 치면 따로 떼어 둔 툴바 컴포넌트: 누르면 이벤트(시그널)만 내고, 규칙은 전투 화면 → BattleLogic이 처리.
-## 지금은 카드 줄 왼쪽 위에 붙고, 영주 차례 멈춤 (C-164)이 들어오면 같은 줄을 차례 패널에 붙임.
+## 차례 패널 (TurnPanel, C-164) 오른쪽에 붙음 — 영주 차례 사이에도 누를 수 있음.
 
 signal target_pressed
 signal command_pressed(stance: int)

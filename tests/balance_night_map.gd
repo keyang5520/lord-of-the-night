@@ -1,6 +1,6 @@
 extends SceneTree
 ## 서장 1밤 (튜토리얼 밤, C-139 · C-143 · C-146) 전투 리포트. 밤 지도 데이터(frontier.tres tutorial)의 실제 전투를
-## 그 밤 실제 파티로 여러 번 돌린다. 목표 (C-146): 전투 4개 모두 반드시 이김 — 「아무것도 안 함」 ([자동] 끔 · 카드 · 아이템 · 표적 · 지휘 없음)과
+## 그 밤 실제 파티로 여러 번 돌린다. 목표 (C-146): 전투 4개 모두 반드시 이김 — 「아무것도 안 함」 (매 영주 차례 기본 공격만, [자동] 끔 · 카드 · 아이템 · 표적 · 지휘 없음)과
 ## 「단순 AI」 ([자동] 켬) 둘 다 100%. 끝날 때 영주 HP 30~60% 정도 (임시, C-004). 서장 적 배율 tmult · 뒷줄 물기 없음 · 장기전 공격력 누적 없음.
 ## 카드를 쓴 보람 (C-150 · C-151): 「단순 AI」가 「아무것도 안 함」보다 끝 영주 HP 20%p↑ (전투 4개 평균, 걸린 시간은 보여 주기만) — 맨 끝 두 줄
 ## 100%가 아니면 끝 코드 1.
@@ -115,10 +115,11 @@ func _logic(b: Array, rules: FieldRules, seed_value: int) -> BattleLogic:
 	return logic
 
 
-## 끝까지 돌린다. idle = 「아무것도 안 함」 ([자동] 끔 · 카드 · 제압 없음, 기본 공격과 동료 자동만).
+## 끝까지 돌린다. idle = 「아무것도 안 함」 = 영주 차례 멈춤 (C-164)에서 **매 차례 기본 공격** ([자동] 끔 · 카드 · 제압 없음, 동료 자동만).
 ## 아니면 [자동]이 제압 때문에 꺼지면 제압하고 다시 켠다. 영주가 쓴 카드 수를 돌려준다
 func _fight(logic: BattleLogic, idle: bool = false) -> int:
 	logic.auto_lord = not idle
+	logic.turn_stop = idle
 	var cards: int = 0
 	var lord: BattleUnit = logic.get_lord()
 	var guard: int = 0
@@ -126,6 +127,8 @@ func _fight(logic: BattleLogic, idle: bool = false) -> int:
 		guard += 1
 		var before: Dictionary = lord.cooldowns.duplicate() if lord != null else {}
 		logic.step()
+		if logic.awaiting_lord:
+			logic.lord_attack()
 		if lord != null:
 			for skill: SkillData in lord.cooldowns:
 				if not before.has(skill) or lord.cooldowns[skill] > before[skill]:

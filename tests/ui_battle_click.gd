@@ -84,6 +84,8 @@ func _run() -> void:
 	var game_state: Node = root.get_node("GameState")
 	game_state.battle_auto = false
 	game_state.battle_speed = 2
+	var turn_setting: bool = game_state.battle_turn_stop
+	game_state.battle_turn_stop = false  # 아래 실시간 부분은 「영주 차례에 멈춤」 끔으로 (C-164 부분은 맨 끝)
 
 	print("[시간이 흐름 · 표적]")
 	var scene: Node = await _open("res://data/encounters/stage1_06.tres")
@@ -295,5 +297,141 @@ func _run() -> void:
 	game_state.battle_auto = false
 	game_state.battle_speed = 1
 
+	await _turn_stop_part(game_state)
+	game_state.battle_turn_stop = turn_setting
+	game_state.battle_auto = false
+	game_state.battle_speed = 1
+
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 영주 차례 멈춤 (C-164): 차례 패널 · 순서 띠 · 공격 Space · 적 클릭 · 기다리기 W · 카드는 차례에만 · 대상 고르기 시간 제한 없음 ·
+## 멈춘 채 예약 = 다음 차례 · [자동] 켬 = 안 멈춤
+func _turn_stop_part(game_state: Node) -> void:
+	print("[영주 차례 멈춤 (C-164)]")
+	game_state.battle_turn_stop = true
+	game_state.battle_auto = false
+	game_state.battle_speed = 3
+	var scene: Node = await _open("res://data/encounters/stage1_06.tres")
+	var logic: BattleLogic = scene._logic
+	var lord: BattleUnit = logic.get_lord()
+	var panel: TurnPanel = scene.find_child("TurnPanel", true, false)
+	var strip: OrderStrip = scene.find_child("OrderStrip", true, false)
+	_check(logic.turn_stop and panel != null and strip != null and panel.find_child("CommandBar", true, false) != null, "설정 켬 (기본): 차례 패널에 지휘 줄이 붙음 · 순서 띠")
+	var turned: bool = await _wait_until(func() -> bool: return logic.lord_turn_open(), 6.0)
+	_check(turned and panel.title_label.text == "영주 차례" and not panel.action("attack").disabled, "영주 박자 → 「영주 차례」 패널 · [공격] 켬 (%.1f초)" % logic.time)
+	var lord_view: SlotView = scene._view_of(lord)
+	_check(lord_view.turn_ring and scene._turn_shade.visible, "영주 발밑 금색 원 · 화면 가장자리 어둡게")
+	_check(strip.visible and strip.entries.size() == 8 and strip.entries[0].unit == lord, "순서 띠 8칸 · 첫 칸 = 영주")
+	var t: float = logic.time
+	await _wait_until(func() -> bool: return false, 0.5)
+	_check(is_equal_approx(logic.time, t), "차례 동안 전투 시간 멈춤")
+	var hits: int = 0
+	for card: Control in scene._cards:
+		if panel.get_global_rect().intersects(card.get_global_rect()):
+			hits += 1
+	_check(hits == 0, "차례 패널이 카드와 안 겹침 (%s)" % panel.get_global_rect())
+	# 미리보기: 무게 큰 카드에 마우스 → 영주 다음 자리가 공격보다 늦음
+	var heavy: SkillData = null
+	lord.cooldowns.clear()
+	for card: SkillData in logic.get_cards():
+		if card.weight >= 2:
+			heavy = card
+	scene._hover_action = "attack"
+	var after_attack: Array[Dictionary] = scene._strip_preview()
+	scene._hover_action = ""
+	scene._hover_card = heavy
+	var after_heavy: Array[Dictionary] = scene._strip_preview()
+	scene._hover_card = null
+	_check(heavy != null and _lord_at(after_heavy) > _lord_at(after_attack), "미리보기: 「%s」(무게 %d) 뒤 다음 차례 %.1f초 > 공격 뒤 %.1f초" % [heavy.display_name if heavy else "-", heavy.weight if heavy else 0, _lord_at(after_heavy), _lord_at(after_attack)])
+	var foe_hp: int = 0
+	for u in logic.units:
+		if u.team == BattleUnit.Team.ENEMY:
+			foe_hp += u.hp
+	await _key(KEY_SPACE)
+	_check(not logic.lord_turn_open() and not scene._paused, "Space = 공격 → 차례 끝 (일시정지 아님)")
+	await _wait_until(func() -> bool: return false, 0.2)
+	var after_hp: int = 0
+	for u in logic.units:
+		if u.team == BattleUnit.Team.ENEMY:
+			after_hp += u.hp
+	_check(after_hp < foe_hp and logic.time > t, "적이 맞고 시간이 다시 흐름")
+	var cards: Array[SkillData] = logic.get_cards()
+	lord.cooldowns.clear()
+	_check(logic.card_block_reason(cards[0]) == BattleLogic.NOT_YOUR_TURN, "차례 사이: 카드 못 누름 (어둡게)")
+	await _key(KEY_1)
+	_check(not lord.cooldowns.has(cards[0]), "차례 사이 1 = 안 나감")
+	# 다음 차례: 적 왼쪽 클릭 = 그 적에게 기본 공격
+	await _wait_until(func() -> bool: return logic.lord_turn_open(), 6.0)
+	var enemy_view: SlotView = null
+	for view: SlotView in scene._slot_views:
+		if view.team == BattleUnit.Team.ENEMY and view.unit != null and view.unit.is_active():
+			enemy_view = view
+	var hp_before: int = enemy_view.unit.hp
+	await _click(enemy_view, MOUSE_BUTTON_LEFT)
+	_check(not logic.lord_turn_open() and enemy_view.unit.hp < hp_before, "차례에 적 왼쪽 클릭 = 그 적 공격 (%s)" % enemy_view.unit.get_display_name())
+	# 기다리기
+	await _wait_until(func() -> bool: return logic.lord_turn_open(), 6.0)
+	await _key(KEY_W)
+	_check(not logic.lord_turn_open() and lord.wait_guard and is_equal_approx(lord.beat_timer, lord.data.beat * 0.5), "W = 기다리기 (다음 차례 박자 절반 · 피해 −20%%)")
+	# 카드 대상 고르기: 시간 제한 없음 · Esc 취소 · 적 클릭
+	await _wait_until(func() -> bool: return logic.lord_turn_open(), 6.0)
+	lord.cooldowns.clear()
+	var aimed: SkillData = null
+	var key_index: int = 0
+	for i in cards.size():
+		if cards[i].target == BattleTypes.Target.ENEMY_ONE and cards[i].weight >= 1 and logic.card_block_reason(cards[i]) == "":
+			aimed = cards[i]
+			key_index = i
+			break
+	if aimed != null:
+		await _key([KEY_1, KEY_2, KEY_3, KEY_4][key_index])
+		await _wait_until(func() -> bool: return false, 0.8)
+		_check(scene._pending_card == aimed and logic.lord_turn_open(), "카드 「%s」 = 대상 고르는 중 (0.8초 지나도 그대로)" % aimed.display_name)
+		await _key(KEY_ESCAPE)
+		_check(scene._pending_card == null and logic.lord_turn_open(), "Esc = 카드 취소 · 차례 그대로")
+		await _key([KEY_1, KEY_2, KEY_3, KEY_4][key_index])
+		var target_view: SlotView = null
+		for view: SlotView in scene._slot_views:
+			if view.targetable:
+				target_view = view
+		await _click(target_view, MOUSE_BUTTON_LEFT)
+		_check(lord.cooldowns.has(aimed) and not logic.lord_turn_open(), "적 클릭 → 카드가 나감 · 차례 끝")
+		var card_view: Control = scene._cards[key_index]
+		await process_frame
+		_check(card_view.turns_left > 0, "재사용 「%d차례」 표시 (%.1f초)" % [card_view.turns_left, card_view.wait_left])
+	# 멈춘 채 예약 → 다음 차례에
+	await _wait_until(func() -> bool: return not logic.lord_turn_open(), 2.0)
+	scene._toggle_pause()
+	lord.cooldowns.clear()
+	var quick: SkillData = null
+	var quick_i: int = 0
+	for i in cards.size():
+		if cards[i].target != BattleTypes.Target.ENEMY_ONE and cards[i].weight >= 1:
+			quick = cards[i]
+			quick_i = i
+	if quick != null:
+		await _key([KEY_1, KEY_2, KEY_3, KEY_4][quick_i])
+		_check(scene._reserved.has(quick), "멈춘 채 카드 = 예약 (「%s」)" % quick.display_name)
+		scene._toggle_pause()
+		if logic.lord_turn_open():
+			await process_frame
+		await _wait_until(func() -> bool: return lord.cooldowns.has(quick), 6.0)
+		_check(lord.cooldowns.has(quick) and scene._reserved.is_empty(), "예약 = 다음 영주 차례에 나감")
+	else:
+		scene._toggle_pause()
+	# 설정 체크 · [자동] 켬 = 안 멈춤
+	_check(scene.find_child("TurnStopSetting", true, false) != null, "[메뉴]에 「영주 차례에 멈춤」 설정")
+	await _key(KEY_A)
+	var t2: float = logic.time
+	await _wait_until(func() -> bool: return false, 1.0)
+	_check(logic.auto_lord and not logic.lord_turn_open() and logic.time > t2 + 1.0 and not panel.title_label.visible and not strip.visible, "[자동] 켬 = 안 멈춤 · 차례 부분 · 순서 띠 숨김 (지휘 줄은 남음)")
+	game_state.battle_auto = false
+
+
+func _lord_at(plan: Array[Dictionary]) -> float:
+	for e in plan:
+		if e.unit.data.is_lord:
+			return float(e.at_sec)
+	return -1.0

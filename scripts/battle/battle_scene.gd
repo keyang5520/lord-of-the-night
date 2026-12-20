@@ -3,7 +3,9 @@ extends Control
 ## UI 노드는 전부 코드로 만든다 (도형 프로토타입 단계).
 ##
 ## 시간: 매 프레임 delta × 속도(1 · 2 · 3배, 마지막 적 슬로모 동안은 0.25 고정)를 모아서 0.1초마다 logic.step() — 웹의 requestAnimationFrame 루프 같은 것.
-## 일시정지(Space) 중엔 step()을 안 부르고, 그동안 누른 카드는 예약 → 풀리면 바로 나감.
+## 일시정지(Space) 중엔 step()을 안 부르고, 그동안 누른 카드는 예약 → 풀리면 바로 나감 (영주 차례 멈춤이면 다음 영주 차례에).
+## 영주 차례 멈춤 (C-164, 설정 「영주 차례에 멈춤」 · [자동] 끔): 영주 박자마다 로직이 awaiting_lord → step()을 안 부르고 차례 패널
+## (TurnPanel: [공격 Space] [기다리기 W] + 지휘 줄) · 순서 띠 (OrderStrip) · 영주 발밑 금색 원. 카드 1장 · 공격 · 기다리기 중 하나면 차례 끝.
 ## 플레이어가 하는 일: 영주 카드 4장(1~4) · 아이템(Q) · 제압 손 아이콘 클릭 · [자동](A) · 속도(Tab).
 ## 동료 지휘 (C-156, 지휘 줄 = CommandBar): 표적 (T · 적 오른쪽 클릭) · 전체 명령 (F1 ~ F3) · 지명 (동료 왼쪽 클릭 → 스킬 → 대상) ·
 ## 동료 오른쪽 클릭 = 개인 성향.
@@ -12,20 +14,28 @@ const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 ## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
-	"tutorial_1": "피는 쓰라고 있는 겁니다. 「흡혈 베기」 카드 한 장에 HP가 조금 들고, 벤 만큼 돌아옵니다. 카드가 빛나면 눌러 보세요 [1].",
+	"tutorial_1": "차례가 오면 멈춥니다. 카드를 고르거나 공격하세요 [Space]. 피는 쓰라고 있는 겁니다 — 「흡혈 베기」 [1]는 HP가 조금 들고, 벤 만큼 돌아옵니다.",
 	"tutorial_2": "늑대 우두머리 — 정예입니다. 정예 · 보스는 [자동](A)이 꺼진 채 시작합니다. 켜면 영주 카드도 알아서. 적을 오른쪽 클릭하거나 [표적](T)을 누르면 그 적부터 칩니다.",
 	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 알아서 싸움). 적 머리 위 붉은 바를 잘 보세요.",
-	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
+	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (위 순서 띠에 겨누는 기술이 보입니다)",
 }
+## 실시간 설정 (영주 차례에 멈춤 끔, C-164)일 때 서장 전투 1 시작 안내
+const LESSON_REALTIME_1: String = "피는 쓰라고 있는 겁니다. 「흡혈 베기」 카드 한 장에 HP가 조금 들고, 벤 만큼 돌아옵니다. 카드가 빛나면 눌러 보세요 [1]."
+
 ## 서장 전투 결과 (C-150): 전투 1 · 2 · 3을 카드 0장으로 이기면 한 줄
 const NO_CARD_LINE: String = "세바스: 카드를 쓰셨으면 훨씬 덜 다치셨을 겁니다."
 ## 튜토리얼 중 그 순간에 한 번씩 띄우는 안내: 조건 id → 문장
 const LESSON_MOMENTS: Dictionary = {
 	"card_ready": "「흡혈 베기」가 빛납니다 — 눌러 보세요 [1]",
-	"card_used": "카드는 쓰고 나면 다시 차는 데 시간이 걸립니다 (재사용). 기본 공격은 그동안에도 저절로.",
+	"card_used": "카드는 쓰고 나면 다시 차는 데 몇 차례가 걸립니다 (재사용). 그동안은 공격 [Space] · 기다리기 [W].",
 	"thirst": "세바스: 목이 마르시군요. 그만큼 이빨이 날카로워집니다. (갈증: HP 50% 아래 공격력 +10%)",
 	"warning_bar": "⚠ 붉은 바가 차면 큰 기술이 나옵니다. 영주를 노리면 「피의 갑옷」으로 받으시지요 [2]",
-	"charm_cast": "⏸ 적이 큰 기술을 겨눕니다 — 예고 중인 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. 카드를 누르고 [계속]",
+	"charm_cast": "적이 큰 기술을 겨눕니다 (위 순서 띠). 예고 중인 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다 — 이 차례에 카드를 고르세요.",
+}
+## 실시간 설정일 때 바뀌는 순간 안내 (C-164: 기본 문장은 영주 차례 멈춤 기준)
+const LESSON_MOMENTS_REALTIME: Dictionary = {
+	"card_used": "카드는 쓰고 나면 다시 차는 데 시간이 걸립니다 (재사용). 기본 공격은 그동안에도 저절로.",
+	"charm_cast": "적이 큰 기술을 겨눕니다 — 예고 중인 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다.",
 }
 
 ## 전투 선택 메뉴를 거치지 않고 이 씬을 바로 실행(F6)할 때 쓰는 기본 전투
@@ -36,11 +46,21 @@ var _paused: bool = false
 var _over: bool = false
 ## 0.1초 단위로 쌓는 시간 (1배속 초)
 var _acc: float = 0.0
-## 대상을 고르는 중인 카드와 남은 시간 (실제 초, 0.5초 안에 안 고르면 자동 대상)
+## 대상을 고르는 중인 카드와 남은 시간 (실제 초, 실시간 설정에선 0.5초 안에 안 고르면 자동 대상 · 영주 차례 멈춤이면 시간 제한 없음)
 var _pending_card: SkillData = null
 var _pending_left: float = 0.0
-## 일시정지 중 예약한 카드 (풀리면 바로 나감, 카드마다 하나)
+## 일시정지 중 예약한 카드 (풀리면 바로 나감 · 영주 차례 멈춤이면 다음 영주 차례에, 카드마다 하나)
 var _reserved: Array[SkillData] = []
+## 영주 차례 (C-164): 차례 패널 · 순서 띠 · 화면 가장자리 어둡게 · 방금 차례가 왔나 (다음 프레임에 예약 · 안내 처리) ·
+## 순서 띠 미리보기용으로 마우스가 올라간 카드 / 행동 ("attack" · "wait")
+var _turn_panel: TurnPanel
+var _order_strip: OrderStrip
+var _turn_shade: TurnShade
+var _turn_started: bool = false
+var _hover_card: SkillData = null
+var _hover_action: String = ""
+## 서장 전투 4 (C-128 · C-164): 첫 예고를 봤음 → 다음 영주 차례에 꼭두각시 안내
+var _charm_hint_pending: bool = false
 ## 교단의 진격: 이 전투가 시작한 웨이브 (중단 뒤 이어 하기) · 지금까지 저장한 웨이브
 var _hunters_start: int = 0
 var _hunters_saved: int = 0
@@ -124,8 +144,10 @@ func _ready() -> void:
 		encounter = GameState.selected_encounter
 	_logic = BattleLogic.from_encounter(encounter, run)
 	_logic.rng.randomize()
+	_logic.turn_stop = GameState.battle_turn_stop  # 영주 차례에 멈춤 (C-164, 설정)
 	_logic.message.connect(_add_log)
 	_logic.changed.connect(_refresh)
+	_logic.lord_turn.connect(func() -> void: _turn_started = true)
 	if GameState.hunters_battle and run != null:
 		_queue_hunter_waves(run)
 		_logic.defense = run.hunters.get("defense", {}).duplicate()  # 방어 시설 · 함정 (C-057)
@@ -183,7 +205,8 @@ func _open_command(run: RunState) -> void:
 ## 연출 동안 숨기는 것 (C-167): 카드 줄 (아이템 · 기억 · 갈증 게이지 포함) · 지휘 줄 · [자동] · 속도 · [메뉴]
 func _set_battle_ui(on: bool) -> void:
 	_card_box.visible = on
-	_command_bar.visible = on
+	_turn_panel.visible = on
+	_order_strip.visible = on and _turn_mode()
 	_top_right.visible = on
 	_bottom_right.visible = on
 
@@ -193,7 +216,10 @@ func _begin(tough: bool) -> void:
 	if LESSONS.has(encounter.lesson):
 		if encounter.lesson == "tutorial_1":
 			_set_auto(false)  # 첫 전투는 카드를 직접 눌러 보게
-		_notice("📖 " + LESSONS[encounter.lesson])
+		var lesson: String = LESSONS[encounter.lesson]
+		if encounter.lesson == "tutorial_1" and not _logic.turn_stop:
+			lesson = LESSON_REALTIME_1
+		_notice("📖 " + lesson)
 	_logic.start()
 	if _backdrop != null and _hunters_start == 0:  # 연출 5초: 숲 쪽 도로에서 횃불 행렬 · 영지민 문이 닫힘
 		_intro_left = CRUSADE_INTRO_SEC
@@ -401,10 +427,10 @@ func _process(delta: float) -> void:
 		return
 	if _over:
 		return
-	if _pending_card != null:
+	if _pending_card != null and not _turn_mode():
 		_pending_left -= delta
 		if _pending_left <= 0.0:
-			_fire_card(_pending_card, null)  # 0.5초 안에 안 고르면 표적 → HP가 가장 적은 적
+			_fire_card(_pending_card, null)  # 실시간 설정: 0.5초 안에 안 고르면 표적 → HP가 가장 적은 적
 	if _intro_left > 0.0:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
@@ -415,7 +441,7 @@ func _process(delta: float) -> void:
 			_ending = false
 			_over = true
 			_finish()
-	elif not _paused and _appoint_unit == null:  # 지명 목록 · 대상 고르기 동안은 시간이 안 흐름 (C-156)
+	elif not _paused and _appoint_unit == null and not _logic.lord_turn_open():  # 지명 목록 · 대상 고르기 · 영주 차례 (C-164) 동안은 시간이 안 흐름
 		if _stop_left > 0.0:  # 히트스톱: 이 동안 전투 시간을 쌓지 않음 (C-124)
 			_stop_left -= delta
 		else:
@@ -427,10 +453,34 @@ func _process(delta: float) -> void:
 			_acc -= _logic.rules.tick
 			steps += 1
 			_logic.step()
-			if _logic.is_over():
+			if _logic.is_over() or _logic.lord_turn_open():
 				break
+		if _logic.lord_turn_open():
+			_acc = 0.0  # 영주 차례 (C-164): 남은 시간은 버림 (풀리면 0부터)
 		_after_steps()
+	if _turn_started:
+		_turn_started = false
+		_on_lord_turn()
 	_refresh()
+
+
+## 영주 차례가 왔다 (C-164): 예약한 카드 → 대상 고르기부터 · 서장 꼭두각시 안내
+func _on_lord_turn() -> void:
+	if not _logic.lord_turn_open():
+		return
+	if _charm_hint_pending:
+		_charm_hint_pending = false
+		_moment("charm_cast")
+	if not _paused:
+		_fire_reserved()
+
+
+## 예약한 카드 (C-164): 차례가 오면 앞에서부터. 대상이 필요하면 고르기부터, 무게 0 카드면 다음 예약도
+func _fire_reserved() -> void:
+	while not _reserved.is_empty() and _logic.lord_turn_open() and _pending_card == null:
+		var skill: SkillData = _reserved.pop_front()
+		if _logic.card_block_reason(skill) == "":
+			_press_card(skill)
 
 
 ## 튜토리얼 전투: 그 순간에 안내 한 줄 (한 번씩)
@@ -451,16 +501,17 @@ func _lesson_moments() -> void:
 		"tutorial_3":  # 서장 전투 3 (C-150): 동료는 알아서 · 첫 예고 바 · 피의 갑옷
 			if _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_active() and u.is_casting()):
 				_moment("warning_bar")
-		"tutorial_4":  # 서장 전투 4 잿빛 송곳니 (C-150): 꼭두각시 하나만 — 첫 예고에 한 번 자동 일시정지 (C-128)
+		"tutorial_4":  # 서장 전투 4 잿빛 송곳니 (C-150): 꼭두각시 하나만 — 첫 예고 뒤 첫 영주 차례에 안내 (C-164, 따로 안 멈춤)
 			var charm: SkillData = null
 			for card in cards:
 				if card.has_effect(BattleTypes.Effect.CHARM):
 					charm = card
 			var aiming: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.is_active() and u.is_casting())
-			if charm != null and aiming and not _lesson_shown.has("charm_cast"):
-				_moment("charm_cast")
-				if not _paused:
-					_toggle_pause()
+			if charm != null and aiming and not _lesson_shown.has("charm_cast") and not _charm_hint_pending:
+				if _turn_mode():
+					_charm_hint_pending = true
+				else:
+					_moment("charm_cast")
 
 
 ## 서장 갈증 (C-150): 서장 전투 어디서든 영주 HP가 처음 50% 아래로 가는 순간 한 줄 (런에 한 번, 시계 안 멈춤)
@@ -478,7 +529,10 @@ func _moment(id: String) -> void:
 	if _lesson_shown.has(id):
 		return
 	_lesson_shown[id] = true
-	_notice("📖 " + LESSON_MOMENTS[id])
+	var text: String = LESSON_MOMENTS[id]
+	if not _logic.turn_stop and LESSON_MOMENTS_REALTIME.has(id):
+		text = LESSON_MOMENTS_REALTIME[id]
+	_notice("📖 " + text)
 
 
 ## 시간이 흐른 뒤: [자동]이 멈췄는지 · 웨이브 저장 · 끝났는지
@@ -518,7 +572,8 @@ func _save_hunter_progress() -> void:
 
 # ── 카드 · 아이템 · 제압 (C-051 3장) ─────────────
 
-## 카드를 누름: 일시정지 중이면 예약 (다시 누르면 취소), 대상이 필요하면 0.5초 동안 적 클릭을 기다림
+## 카드를 누름: 일시정지 중이면 예약 (다시 누르면 취소), 대상이 필요하면 적 클릭을 기다림 (실시간 설정은 0.5초, 영주 차례는 제한 없음 · Esc 취소).
+## 영주 차례 멈춤이면 차례에만 (차례 사이엔 어두움)
 func _press_card(skill: SkillData) -> void:
 	if _over:
 		return
@@ -545,6 +600,76 @@ func _fire_card(skill: SkillData, target: BattleUnit) -> void:
 	_set_targeting([])
 	_logic.use_card(skill, target)
 	_refresh()
+
+
+# ── 영주 차례 (C-164) ─────────────────────────────────
+
+## 영주 차례 멈춤이 켜져 있나 (설정 켬 · [자동] 끔)
+func _turn_mode() -> bool:
+	return _logic != null and _logic.turn_stop and not _logic.auto_lord
+
+
+## [공격] · Space/Enter: 기본 공격 (대상 = 표적 → HP가 가장 적은 적). 대상을 고르는 카드가 있으면 그 카드를 보통 대상에게
+func _press_attack(target: BattleUnit = null) -> void:
+	if _over or not _logic.lord_turn_open():
+		return
+	if _pending_card != null and target == null:
+		_fire_card(_pending_card, null)
+		return
+	_end_target_pick()
+	_pending_card = null
+	_set_targeting([])
+	_logic.lord_attack(target)
+	_refresh()
+
+
+## [기다리기] · W: 아무 행동 없이 차례를 넘김 (다음 차례가 빨리 · 그동안 받는 피해 −20%)
+func _press_wait() -> void:
+	if _over or not _logic.lord_turn_open():
+		return
+	_end_target_pick()
+	_pending_card = null
+	_set_targeting([])
+	_logic.lord_wait()
+	_refresh()
+
+
+func _on_turn_action(id: String) -> void:
+	match id:
+		"attack":
+			_press_attack()
+		"wait":
+			_press_wait()
+
+
+## 순서 띠 미리보기 (C-164): 차례 중 카드 · 공격 · 기다리기에 마우스를 올렸거나 대상을 고르는 카드가 있으면 그 뒤의 띠
+func _strip_preview() -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	if not _logic.lord_turn_open():
+		return none
+	var lord: BattleUnit = _logic.get_lord()
+	if _pending_card != null:
+		return _logic.preview_after(_pending_card)
+	if _hover_card != null and _logic.card_block_reason(_hover_card) == "":
+		return _logic.preview_after(_hover_card)
+	if _hover_action == "attack" and lord != null:
+		return _logic.preview_after(lord.data.basic_attack)
+	if _hover_action == "wait":
+		return _logic.preview_wait()
+	return none
+
+
+## 순서 띠에서 마우스를 올린 캐릭터를 무대에서 강조
+func _on_strip_hovered(unit: BattleUnit) -> void:
+	for view in _slot_views:
+		view.order_hover = unit != null and view.unit == unit
+		view.queue_redraw()
+
+
+## 재사용 남은 초 → 「N차례」 (영주 박자로 나눠 올림)
+func _turn_count(seconds: float) -> int:
+	var lord: BattleUnit = _logic.get_lord()
+	return ceili(seconds / maxf(lord.data.beat, 0.1) - 0.001) if lord != null and seconds > 0.0 else 0
 
 
 ## 피의 기억 칸 (C-126): 대상은 표적 → HP가 가장 적은 적
@@ -584,10 +709,12 @@ func _on_slot_pressed(view: SlotView) -> void:
 		_fire_card(_pending_card, view.unit)
 
 
-## 왼쪽 클릭: 제압 손 아이콘이 떠 있으면 제압 · 동료면 지명 목록 (C-156, 지명이 열렸을 때)
+## 왼쪽 클릭: 제압 손 아이콘이 떠 있으면 제압 · 영주 차례면 적 = 기본 공격 (C-164) · 동료면 지명 목록 (C-156, 지명이 열렸을 때)
 func _on_slot_inspected(view: SlotView) -> void:
 	if view.unit != null and _logic.get_subdue_targets().has(view.unit):
 		_logic.subdue(view.unit)
+	elif view.unit != null and view.unit.team == BattleUnit.Team.ENEMY and _logic.lord_turn_open():
+		_press_attack(view.unit)
 	elif view.unit != null and view.unit.team == BattleUnit.Team.PLAYER and not view.unit.data.is_lord and _logic.appoint_open:
 		_open_appoint_menu(view.unit)
 
@@ -789,7 +916,9 @@ func _toggle_pause() -> void:
 	_paused = not _paused
 	_pause_button.text = "▶ 계속" if _paused else "메뉴"
 	_menu_panel.visible = _paused  # [메뉴] = 일시정지 + 메뉴 (C-094)
-	if not _paused:
+	if not _paused and _turn_mode():
+		_fire_reserved()  # 영주 차례 멈춤 (C-164): 예약은 영주 차례에 (지금이 차례면 바로)
+	elif not _paused:
 		# 예약한 카드는 풀리면 바로 (대상은 표적 → HP가 가장 적은 적)
 		var list: Array[SkillData] = _reserved.duplicate()
 		_reserved.clear()
@@ -839,7 +968,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()  # 누르면 화면이 바뀌므로 먼저
 			ok.pressed.emit()
 			return
-	if event.is_action("battle_pause"):
+	if _logic.lord_turn_open() and not _paused and event.is_action("battle_attack"):  # 영주 차례 (C-164): Space/Enter = 공격
+		_press_attack()
+	elif _logic.lord_turn_open() and not _paused and event.is_action("battle_wait"):
+		_press_wait()
+	elif event.is_action("battle_pause"):
 		_toggle_pause()
 	elif event.is_action("battle_speed"):
 		_toggle_speed()
@@ -878,6 +1011,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # ── 끝 ────────────────────────────────────────────────
 
 func _finish() -> void:
+	_hover_card = null
+	_hover_action = ""
 	_appoint_unit = null
 	_appoint_skill = null
 	_picking_target = false
@@ -1103,7 +1238,9 @@ func _refresh() -> void:
 	var lord: BattleUnit = _logic.get_lord()
 	var alarm: bool = _logic.lord_targeted()
 	var subduable: Array[BattleUnit] = _logic.get_subdue_targets()
+	var turn_open: bool = not _over and _logic.lord_turn_open()
 	_refresh_boss_bar()
+	_refresh_turn(lord, turn_open)
 	for view in _slot_views:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.now = _logic.time
@@ -1113,6 +1250,7 @@ func _refresh() -> void:
 		view.bar_target = unit != null and unit == _boss_bar.unit and unit.data.tier != BattleTypes.Tier.BOSS
 		view.subduable = unit != null and subduable.has(unit)
 		view.lord_alarm = unit != null and unit == lord and alarm
+		view.turn_ring = unit != null and unit == lord and turn_open
 		view.cast_text = ""
 		view.threat_count = 0
 		view.ally_info = ""
@@ -1149,6 +1287,7 @@ func _refresh() -> void:
 		card.hp_cost = _logic.hp_cost(lord, card.skill) if lord != null and card.skill.cost_type == BattleTypes.Cost.HP_PCT else 0
 		card.reserved = _reserved.has(card.skill)
 		card.aiming = _pending_card == card.skill
+		card.turns_left = _turn_count(card.wait_left) if _turn_mode() else 0
 		card.queue_redraw()
 	_item_button.text = _item_text()
 	if _command_bar != null:
@@ -1171,6 +1310,25 @@ func _refresh() -> void:
 	if _center_panel.visible != menu_open:
 		_center_panel.visible = menu_open
 		_layout_stage.call_deferred()
+
+
+## 영주 차례 (C-164): 차례 패널 제목 · 버튼 · 순서 띠 · 화면 가장자리 어둡게. 실시간 설정 · [자동]이면 지휘 줄만
+func _refresh_turn(lord: BattleUnit, turn_open: bool) -> void:
+	if _turn_panel == null:
+		return
+	var mode: bool = _turn_mode() and not _over
+	_turn_panel.show_turn(mode)
+	var title: String = "영주 차례"
+	if not turn_open and lord != null:
+		title = "다음 차례 %.1f초" % maxf(lord.beat_timer, 0.0) if lord.is_active() else ""
+	_turn_panel.set_turn(turn_open, title)
+	_order_strip.visible = mode and _intro == null
+	if _order_strip.visible:
+		_order_strip.entries = _logic.order_preview()
+		_order_strip.preview = _strip_preview()
+		_order_strip.queue_redraw()
+	_turn_shade.visible = turn_open and _intro == null
+	_layout_top(mode)
 
 
 ## 맨 위 큰 HP 바의 적 (C-094): 보스전 = 보스 · 표적이면 그 적 · 아니면 가장 최근에 맞은 적 (쓰러졌으면 0까지 보이다 다음에 맞는 적으로) · 시작은 맨 앞 적
@@ -1211,7 +1369,7 @@ func _refresh_boss_bar() -> void:
 func _banner_text() -> String:
 	var parts: PackedStringArray = []
 	if _paused:
-		parts.append("일시정지 (카드를 누르면 예약)")
+		parts.append("일시정지 (카드를 누르면 %s)" % ("다음 영주 차례에 예약" if _turn_mode() else "예약"))
 	if _logic.wave_break_left > 0.0:
 		parts.append("숨 고르기 %d초" % ceili(_logic.wave_break_left))
 	if not _logic.waves.is_empty():
@@ -1480,17 +1638,41 @@ func _build_ui() -> void:
 		card.pivot_offset = card.custom_minimum_size / 2.0
 		card.rotation_degrees = tilt[i]
 		card.card_pressed.connect(_press_card)
+		card.mouse_entered.connect(func() -> void: _hover_card = card.skill)  # 순서 띠 미리보기 (C-164)
+		card.mouse_exited.connect(func() -> void:
+			if _hover_card == card.skill:
+				_hover_card = null)
 		_card_box.add_child(card)
 		_cards.append(card)
 
-	# 카드 줄 왼쪽 위: 동료 지휘 줄 (C-156). 따로 뗀 컴포넌트 — 영주 차례 멈춤 (C-164)에선 차례 패널에 붙음
+	# 카드 줄 위: 차례 패널 (C-164) = 「영주 차례」 [공격 Space] [기다리기 W] + 동료 지휘 줄 (C-156, 차례 사이에도 누름).
+	# 실시간 설정 · [자동]이면 지휘 줄만
+	_turn_panel = TurnPanel.new()
+	_pin(_turn_panel, Control.PRESET_CENTER_BOTTOM, Rect2(-320, -236, 640, 32))
+	_turn_panel.add_action("attack", "공격 Space", "기본 공격: 표적 → HP가 가장 적은 적 (적을 왼쪽 클릭하면 그 적). 차례 끝 [Space · Enter]")
+	_turn_panel.add_action("wait", "기다리기 W", "아무것도 안 하고 차례를 넘김: 다음 차례가 박자 절반 뒤 · 그때까지 받는 피해 −%d%% [W]" % roundi(_logic.rules.wait_damage_cut * 100))
+	_turn_panel.action_pressed.connect(_on_turn_action)
+	_turn_panel.action_hovered.connect(func(id: String) -> void: _hover_action = id)
+	add_child(_turn_panel)
 	_command_bar = CommandBar.new()
-	_pin(_command_bar, Control.PRESET_CENTER_BOTTOM, Rect2(-300, -236, 600, 32))
 	_command_bar.setup(_logic.command_open, _logic.appoint_open)
 	_command_bar.target_pressed.connect(_press_target)
 	_command_bar.command_pressed.connect(_press_command)
 	_command_bar.appoint_pressed.connect(_press_appoint)
-	add_child(_command_bar)
+	_turn_panel.attach(_command_bar)
+
+	# 맨 위 큰 HP 바 아래: 순서 띠 (C-164, 다음 행동 8개) · 영주 차례면 화면 가장자리 살짝 어둡게
+	_order_strip = OrderStrip.new()
+	_pin(_order_strip, Control.PRESET_CENTER_TOP, Rect2(-330, 78, 660, 32))
+	_order_strip.target_text = _logic.cast_target_text
+	_order_strip.hovered.connect(_on_strip_hovered)
+	add_child(_order_strip)
+	_turn_shade = TurnShade.new()
+	_turn_shade.name = "TurnShade"
+	_turn_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_turn_shade.visible = false
+	add_child(_turn_shade)
+	move_child(_turn_shade, _stage.get_index() + 1)  # 무대 바로 위 (버튼 · 카드보다 아래)
 
 	# 가운데 창: 동료 성향 · 지명 목록 · 전투 결과 (「전투 승리」 · 전리품 그림 칸 · 버튼)
 	_center_panel = PanelContainer.new()
@@ -1555,6 +1737,16 @@ func _build_ui() -> void:
 	_log.add_theme_font_size_override("normal_font_size", 12)
 	menu_box.add_child(_log)
 	_layout_stage.call_deferred()
+
+
+## 위 띠 · 알림 줄 자리 (C-164): 순서 띠가 보이면 그 아래로 내림
+func _layout_top(strip: bool) -> void:
+	var y: float = 112.0 if strip else 80.0
+	if not is_equal_approx(_banner_label.offset_top, y):
+		_banner_label.offset_top = y
+		_banner_label.offset_bottom = y + 20.0
+		_notice_label.offset_top = y + 22.0
+		_notice_label.offset_bottom = y + 42.0
 
 
 ## 화면 크기에 맞춰 무대 자리 (C-094 · C-096): 앞줄이 가운데 쪽, 아래 줄일수록 바깥쪽으로 비스듬히.
@@ -1680,6 +1872,18 @@ func _build_fx_settings(box: VBoxContainer) -> void:
 		GameState.sfx_volume = v
 		GameState.save_settings())
 	row.add_child(volume)
+	var turn_stop := CheckBox.new()  # 영주 차례에 멈춤 (C-164): 다음 영주 차례부터
+	turn_stop.name = "TurnStopSetting"
+	turn_stop.text = "영주 차례에 멈춤"
+	turn_stop.tooltip_text = "켜면 영주 차례마다 전투가 멈추고 카드 · 공격 · 기다리기를 고릅니다. 끄면 실시간 (기본 공격 자동 · 카드 언제든)"
+	turn_stop.focus_mode = Control.FOCUS_NONE
+	turn_stop.button_pressed = GameState.battle_turn_stop
+	turn_stop.toggled.connect(func(on: bool) -> void:
+		GameState.battle_turn_stop = on
+		GameState.save_settings()
+		_logic.turn_stop = on
+		_refresh())
+	box.add_child(turn_stop)
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:
@@ -1708,6 +1912,8 @@ class CardView extends Control:
 	var hp_cost: int = 0
 	var reserved: bool = false
 	var aiming: bool = false
+	## 영주 차례 멈춤 (C-164): 남은 재사용을 영주 차례 수로 (0 = 안 보임)
+	var turns_left: int = 0
 
 	func _init(p_skill: SkillData, p_key: int) -> void:
 		skill = p_skill
@@ -1748,6 +1954,8 @@ class CardView extends Control:
 			draw_string(font, Vector2(size.x - 36, size.y - 10), "예약", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.3))
 		if usable:
 			draw_rect(rect.grow(-1), Color(1.0, 0.5, 0.45), false, 2.0)  # 빛남
+		elif block == BattleLogic.NOT_YOUR_TURN:
+			draw_rect(rect, Color(0, 0, 0, 0.35))  # 영주 차례 사이 (C-164): 글 없이 살짝 어둡게
 		else:
 			draw_rect(rect, Color(0, 0, 0, 0.55))  # 어둡게
 			draw_rect(Rect2(0, size.y * (1.0 - ready_ratio), 4, size.y * ready_ratio), Color(1.0, 0.4, 0.4))
@@ -1755,8 +1963,8 @@ class CardView extends Control:
 				draw_string(font, Vector2(8, size.y / 2.0 + 30), block, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 11, Color(1.0, 0.7, 0.7))
 		if aiming:
 			draw_rect(rect.grow(-3), Color(1.0, 0.85, 0.2), false, 3.0)
-		if wait_left > 0.0:  # 카드 아래 큰 숫자
-			var text: String = "%.1fs" % wait_left
+		if wait_left > 0.0:  # 카드 아래 큰 숫자 (영주 차례 멈춤이면 「N차례」도, C-164)
+			var text: String = "%.1fs" % wait_left + (" · %d차례" % turns_left if turns_left > 0 else "")
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 			draw_string_outline(font, Vector2((size.x - w) / 2.0, size.y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color.BLACK)
 			draw_string(font, Vector2((size.x - w) / 2.0, size.y + 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
@@ -1812,3 +2020,18 @@ class BossBar extends Control:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)]), Color(0.9, 0.2, 0.2))
 			draw_string(font, Vector2(x + 15, 58), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.75, 0.7))
 			x += font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
+
+
+## 영주 차례 (C-164): 화면 가장자리를 살짝 어둡게 (멈춤 표시). 마우스는 안 받음
+class TurnShade extends Control:
+	const EDGE: float = 70.0
+	const STEPS: int = 7
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		for i in STEPS:
+			var inset: float = EDGE * i / STEPS
+			var r := Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0)
+			draw_rect(r, Color(0, 0, 0, 0.07), false, EDGE / STEPS)

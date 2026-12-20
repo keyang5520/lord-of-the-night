@@ -6,7 +6,10 @@ extends RefCounted
 ## 시간은 0.1초 고정 간격(rules.tick)으로만 흐른다 → 같은 시드면 같은 결과.
 ## 사용 흐름 (화면 쪽, 웹의 requestAnimationFrame 루프와 비슷):
 ##   매 프레임 delta × 속도를 모아서 rules.tick마다 logic.step() 한 번. 일시정지 = step()을 안 부름
-##   영주: 기본 공격은 자동. 플레이어는 use_card(카드) · set_focus(표적) · subdue(제압) · use_item(아이템)
+##   영주: 플레이어는 use_card(카드) · set_focus(표적) · subdue(제압) · use_item(아이템)
+##   영주 차례 멈춤 (C-164): turn_stop = true (화면이 넣음)면 영주 박자 시계가 0일 때 awaiting_lord = true + 신호 lord_turn,
+##     그동안 step()은 바로 돌아옴 (시간 · 대기 · 예고 바 안 흐름). lord_attack · use_card (무게 1↑) · lord_wait로 차례가 끝남.
+##     turn_stop = false (기본, 테스트 · 헤드리스) · [자동]이면 영주 기본 공격은 저절로 (실시간 그대로)
 ##   동료 지휘 (C-156): set_focus(표적) · set_command(전체 명령) · appoint(지명)
 ##   auto_lord = true면 영주 카드도 AI 「갈증 유지」 (제압할 수 있는 적이 생기면 꺼지고 auto_stop_reason)
 ##   동료 · 적은 자기 박자마다 자동. 적의 큰 스킬은 예고 바(cast)를 띄운 뒤 쏜다
@@ -37,6 +40,8 @@ signal puppet_fired(unit: BattleUnit, skill_id: String)
 signal true_form_changed(active: bool)
 ## 지명 (C-156): 그 동료의 다음 행동을 이 스킬로 고정함 (화면: 흰 테 번쩍 · 「지명!」)
 signal appointed(unit: BattleUnit, skill_id: String)
+## 영주 차례가 왔다 (C-164, turn_stop일 때만): 화면이 차례 패널을 띄움
+signal lord_turn
 
 enum Result { ONGOING, VICTORY, DEFEAT }
 
@@ -128,6 +133,16 @@ var appoint_left: float = 0.0
 var auto_lord: bool = false
 ## [자동]이 멈춘 이유 (제압할 수 있는 적이 생김). 화면이 알림을 띄운다
 var auto_stop_reason: String = ""
+## 영주 차례 멈춤 (C-164): 화면이 넣음 (설정 「영주 차례에 멈춤」). false면 실시간 그대로 (영주 기본 공격 자동)
+var turn_stop: bool = false
+## 영주 차례를 기다리는 중 (차례 패널). 이 동안 step()은 시간을 안 흘림
+var awaiting_lord: bool = false
+## 영주 차례에서 멈춘 계산 한 번 (0.1초)의 나머지: 영주 뒤 순서의 유닛들. 차례가 끝나면 다음 step()이 이어서 돌림
+## (같은 시드면 「멈춤 + 매 차례 기본 공격」 = 「실시간 + 카드 안 씀」)
+var _resume_order: Array[BattleUnit] = []
+var _resume_i: int = 0
+## 카드가 차례 밖이라 못 눌릴 때 이유 (화면은 글 없이 어둡게만)
+const NOT_YOUR_TURN: String = "차례 아님"
 ## 「이긴 이유」 (battle.md): "이름|종류" → 수치. 종류 cover · block · heal · kill
 var stats: Dictionary = {}
 
@@ -368,31 +383,45 @@ func _start_clock(unit: BattleUnit) -> void:
 
 
 ## 0.1초 진행. 전투가 끝났으면 아무것도 안 함
+## 영주 차례 멈춤 (C-164): 영주 차례면 아무것도 안 함 (lord_attack · use_card · lord_wait를 기다림)
 func step() -> void:
 	start()
 	if is_over():
 		return
+	if awaiting_lord:
+		if lord_turn_open():
+			return
+		_release_turn()  # [자동]을 켰거나 설정을 껐거나 칠 적이 없어짐: 실시간처럼 기본 공격 (또는 한 박자 쉼)
 	var dt: float = rules.tick
-	time += dt
-	item_cd = maxf(item_cd - dt, 0.0)
-	appoint_left = maxf(appoint_left - dt, 0.0)
-	if wave_break_left > 0.0:
-		wave_break_left -= dt
-		if wave_break_left <= 0.0:
-			_spawn_next_wave()
-	if true_form_left > 0.0:  # 본모습 (C-128)
-		true_form_left -= dt
-		if true_form_left <= 0.0001:
-			true_form_left = 0.0
-			true_form_done = true
-			message.emit("본모습이 풀렸다. 이 전투 동안 카드 HP 비용 ×%d" % rules.true_form_cost_mult)
-			true_form_changed.emit(false)
-			changed.emit()
-	for unit in _tick_order():
+	if _resume_order.is_empty():
+		time += dt
+		item_cd = maxf(item_cd - dt, 0.0)
+		appoint_left = maxf(appoint_left - dt, 0.0)
+		if wave_break_left > 0.0:
+			wave_break_left -= dt
+			if wave_break_left <= 0.0:
+				_spawn_next_wave()
+		if true_form_left > 0.0:  # 본모습 (C-128)
+			true_form_left -= dt
+			if true_form_left <= 0.0001:
+				true_form_left = 0.0
+				true_form_done = true
+				message.emit("본모습이 풀렸다. 이 전투 동안 카드 HP 비용 ×%d" % rules.true_form_cost_mult)
+				true_form_changed.emit(false)
+				changed.emit()
+		_resume_order = _tick_order()
+		_resume_i = 0
+	while _resume_i < _resume_order.size():
+		var unit: BattleUnit = _resume_order[_resume_i]
+		_resume_i += 1
 		if unit.is_active():
 			_tick_unit(unit, dt)
-		if is_over():
+		if awaiting_lord or is_over():
 			break
+	if awaiting_lord and not is_over():
+		return  # 영주 차례: 이 계산의 나머지는 차례가 끝난 뒤
+	_resume_order.clear()
+	_resume_i = 0
 	if is_over():
 		return
 	for team: BattleUnit.Team in [BattleUnit.Team.PLAYER, BattleUnit.Team.ENEMY]:
@@ -515,6 +544,7 @@ func _tick_unit(unit: BattleUnit, dt: float) -> void:
 ## 박자 시계가 0이 됐을 때 행동 하나 (C-051 2장 · 4-2 · 5장)
 func _act(unit: BattleUnit) -> void:
 	unit.crouching = false  # 웅크림은 다음 자기 행동까지
+	unit.wait_guard = false  # 기다리기 (C-164)도 다음 차례까지
 	for p in unit.get_passives():
 		if p.trigger == BattleTypes.Trigger.TURN_START:
 			_fire_passive(unit, p)
@@ -529,8 +559,13 @@ func _act(unit: BattleUnit) -> void:
 	elif unit.team == BattleUnit.Team.ENEMY:
 		action = _ai_choose(unit)
 	elif unit.data.is_lord:
-		var basic: SkillData = unit.data.basic_attack
-		action = {"skill": basic, "target": _lord_pick_target(get_skill_targets(unit, basic))}
+		if turn_stop and not auto_lord and _lord_can_turn():  # 영주 차례 멈춤 (C-164)
+			awaiting_lord = true
+			lord_turn.emit()
+			changed.emit()
+			return
+		_lord_basic(unit)
+		return
 	elif not unit.forced.is_empty():
 		action = _forced_action(unit)  # 지명 (C-156): 다음 행동 하나를 고른 대로
 	else:
@@ -552,6 +587,161 @@ func _act(unit: BattleUnit) -> void:
 		return
 	use_skill(unit, skill, action.target)
 	unit.beat_timer += unit.data.beat * maxi(skill.weight, 1)
+
+
+## 영주 기본 공격 (실시간의 저절로 나가는 공격 · 차례의 「공격」): 대상 = 고른 적 → 표적 → HP가 가장 적은 적. 칠 적이 없으면 한 박자 쉼
+func _lord_basic(unit: BattleUnit, target: BattleUnit = null) -> void:
+	var basic: SkillData = unit.data.basic_attack
+	var targets: Array[BattleUnit] = get_skill_targets(unit, basic)
+	if target == null or not targets.has(target):
+		target = _lord_pick_target(targets)
+	if target == null and _needs_target(basic):
+		unit.beat_timer = unit.data.beat
+		return
+	unit.acted_at = time
+	unit.crouched_last = false
+	use_skill(unit, basic, target)
+	unit.beat_timer += unit.data.beat * maxi(basic.weight, 1)
+
+
+# ── 영주 차례 (C-164) ─────────────────────────────────
+
+## 영주 차례가 열려 있나 (패널을 띄우고 시간을 멈출 때)
+func lord_turn_open() -> bool:
+	return awaiting_lord and turn_stop and not auto_lord and _lord_can_turn()
+
+
+## 차례가 올 수 있나: 영주가 서 있고 기절 아님 · 상대할 적이 있음 (웨이브 사이 숨 고르기엔 안 멈춤)
+func _lord_can_turn() -> bool:
+	var lord: BattleUnit = get_lord()
+	return lord != null and lord.is_active() and not lord.has_status(BattleTypes.Status.STUN) and not foes_of(lord).is_empty()
+
+
+## 차례가 더는 열려 있을 수 없음: 실시간처럼 기본 공격 (칠 적이 없으면 한 박자 쉼)
+func _release_turn() -> void:
+	awaiting_lord = false
+	var lord: BattleUnit = get_lord()
+	if lord != null and lord.is_active():
+		_lord_basic(lord)
+
+
+## 차례: 기본 공격 (적 클릭 · Space/Enter). target이 없으면 표적 → HP가 가장 적은 적. 차례가 끝나면 true
+func lord_attack(target: BattleUnit = null) -> bool:
+	if not lord_turn_open():
+		return false
+	awaiting_lord = false
+	_lord_basic(get_lord(), target)
+	changed.emit()
+	return true
+
+
+## 차례: 기다리기 (W). 아무 행동 없이 차례를 넘김 — 다음 차례가 박자 × wait_beat_ratio 뒤, 그때까지 받는 피해 −wait_damage_cut
+func lord_wait() -> bool:
+	if not lord_turn_open():
+		return false
+	awaiting_lord = false
+	var lord: BattleUnit = get_lord()
+	lord.beat_timer = lord.data.beat * rules.wait_beat_ratio  # 카드처럼 덮어씀
+	lord.wait_guard = true
+	message.emit("%s: 기다린다 (다음 차례 %s초 뒤 · 받는 피해 −%d%%)" % [lord.get_display_name(), _sec(lord.data.beat * rules.wait_beat_ratio), roundi(rules.wait_damage_cut * 100)])
+	changed.emit()
+	return true
+
+
+## 순서 띠 (C-164): 앞으로의 행동 count개, 먼저 오는 순. {unit, at_sec, cast_skill, cast_target}.
+## 지금 박자 시계 · 예고 바 남은 초 · 기절 남은 초로만 셈 (그다음 행동은 박자 1번씩으로 어림). 로직 값을 안 바꿈
+func order_preview(count: int = 8) -> Array[Dictionary]:
+	return _preview(count, {}, -1.0)
+
+
+## 이 카드 (또는 기본 공격)를 쓴 뒤의 순서 띠: 영주 다음 차례 = 박자 × 무게 (무게 0 = 차례 그대로) · 늦추기 +박자 · 예고 늦추기 +초만 반영.
+## 영주 다음 차례가 count칸 밖이면 맨 끝에 한 칸 더 붙임
+func preview_after(skill: SkillData, target: BattleUnit = null, count: int = 8) -> Array[Dictionary]:
+	var lord: BattleUnit = get_lord()
+	if lord == null or skill == null:
+		return order_preview(count)
+	var lord_at: float = 0.0 if skill.weight <= 0 and not skill.is_basic_attack else lord.data.beat * maxi(skill.weight, 1)
+	var shifts: Dictionary = {}
+	var targets: Array[BattleUnit] = get_skill_targets(lord, skill)
+	if _needs_target(skill) and (target == null or not targets.has(target)):
+		target = _lord_pick_target(targets)
+	var hit: Array[BattleUnit] = []
+	if skill.target == BattleTypes.Target.ENEMY_ALL:
+		hit = targets
+	elif target != null:
+		hit.append(target)
+	for victim in hit:
+		if victim.team == lord.team:
+			continue
+		var delay: SkillEffect = skill.get_effect(BattleTypes.Effect.DELAY)
+		if delay != null:
+			shifts[victim] = float(shifts.get(victim, 0.0)) + victim.data.beat * maxi(delay.value, 1)
+		var cast_delay: SkillEffect = skill.get_effect(BattleTypes.Effect.CAST_DELAY)
+		if cast_delay != null and victim.is_casting():
+			shifts[victim] = float(shifts.get(victim, 0.0)) + float(cast_delay.value)
+	return _preview(count, shifts, lord_at)
+
+
+## 기다리기를 고른 뒤의 순서 띠
+func preview_wait(count: int = 8) -> Array[Dictionary]:
+	var lord: BattleUnit = get_lord()
+	return _preview(count, {}, lord.data.beat * rules.wait_beat_ratio if lord != null else -1.0)
+
+
+## 남은 초 → 계산 횟수 (0.1초 단위, 그 계산에서 행동). 최소 1
+func _steps_for(seconds: float) -> int:
+	return maxi(ceili((seconds - 0.0001) / rules.tick), 1)
+
+
+func _preview(count: int, shifts: Dictionary, lord_at: float) -> Array[Dictionary]:
+	var order: Array[BattleUnit] = _tick_order()
+	var rest: Array[BattleUnit] = []  # 멈춘 계산에서 아직 안 움직인 유닛 (이번 계산에 한 번 더 움직임)
+	if not _resume_order.is_empty():
+		rest = _resume_order.slice(_resume_i)
+	var events: Array[Dictionary] = []
+	for rank in order.size():
+		var unit: BattleUnit = order[rank]
+		if not unit.is_active():
+			continue
+		var steps: int
+		var casting: bool = unit.is_casting()
+		if unit.data.is_lord and lord_at >= 0.0:
+			steps = 0 if lord_at <= 0.0 else _steps_for(lord_at)
+		elif unit.data.is_lord and awaiting_lord:
+			steps = 0
+		else:
+			var left: float = (unit.cast_left if casting else unit.beat_timer) + float(shifts.get(unit, 0.0))
+			steps = _steps_for(left)
+			if unit.has_status(BattleTypes.Status.STUN):
+				steps += _steps_for(float(unit.statuses[BattleTypes.Status.STUN])) - 1
+			if rest.has(unit):
+				steps -= 1
+			steps = maxi(steps, 0)
+		var period: int = maxi(roundi(unit.data.beat / rules.tick), 1)
+		for k in count:
+			var entry: Dictionary = {"unit": unit, "at_sec": steps * rules.tick, "steps": steps, "rank": rank,
+				"cast_skill": unit.cast_skill if casting and k == 0 else null, "cast_target": unit.cast_target if casting and k == 0 else null}
+			events.append(entry)
+			if casting and k == 0:
+				steps += _steps_for(maxf(unit.data.beat * maxi(unit.cast_skill.weight, 1) - unit.cast_total, 0.0))
+			else:
+				steps += period
+	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.steps != b.steps:
+			return a.steps < b.steps
+		return a.rank < b.rank)
+	var picked: Array = events.slice(0, count)
+	if lord_at >= 0.0 and not picked.any(func(e: Dictionary) -> bool: return e.unit.data.is_lord):
+		for e in events:  # 미리보기: 영주 다음 차례가 8칸 밖이면 맨 끝에 붙여 보여 줌
+			if e.unit.data.is_lord:
+				picked.append(e)
+				break
+	var out: Array[Dictionary] = []
+	for e in picked:
+		e.erase("steps")
+		e.erase("rank")
+		out.append(e)
+	return out
 
 
 func _needs_target(skill: SkillData) -> bool:
@@ -1070,7 +1260,10 @@ func card_block_reason(skill: SkillData) -> String:
 		return "대상 없음"
 	if lord.has_status(BattleTypes.Status.STUN):
 		return "기절"
-	return skill_block_reason(lord, skill)
+	var reason: String = skill_block_reason(lord, skill)
+	if reason == "" and turn_stop and not auto_lord and not awaiting_lord:
+		return NOT_YOUR_TURN  # 영주 차례 멈춤 (C-164): 카드는 영주 차례에만
+	return reason
 
 
 ## 카드 재사용이 얼마나 찼나 (0~1, 1이면 빛남)
@@ -1156,7 +1349,8 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 		lord.armor_charge = 0.0
 	lord.acted_at = time
 	if skill.weight > 0:
-		lord.beat_timer = lord.data.beat * skill.weight  # 다음 기본 공격이 늦어짐
+		lord.beat_timer = lord.data.beat * skill.weight  # 다음 기본 공격 (영주 차례)이 늦어짐
+		awaiting_lord = false  # 영주 차례 끝 (C-164). 무게 0 카드 (광란)는 차례 그대로
 	return true
 
 
@@ -1986,6 +2180,9 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if victim.damage_cut > 0:
 		raw *= 1.0 - victim.damage_cut / 100.0
 		notes.append("피해 -%d%%" % victim.damage_cut)
+	if victim.wait_guard:  # 기다리기 (C-164): 다음 차례까지. 피의 갑옷과는 곱
+		raw *= 1.0 - rules.wait_damage_cut
+		notes.append("기다림")
 	if silver_guard_pct > 0 and victim.team == BattleUnit.Team.PLAYER and attacker.data.faction == "church":
 		raw *= 1.0 - silver_guard_pct / 100.0
 		notes.append("은 해독약 -%d%%" % silver_guard_pct)
