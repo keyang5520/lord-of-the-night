@@ -49,6 +49,10 @@ var damage_cut_left: float = 0.0
 var counter_cd: float = 0.0
 ## 동료 성향 (battle.md 0장). 영주·적은 쓰지 않음
 var stance: BattleTypes.Stance = BattleTypes.Stance.BALANCED
+## 전체 명령 중에 이 동료만 성향을 따로 바꿈 (C-156): 그 전투 동안 개인 성향을 씀
+var stance_override: bool = false
+## 지명 (C-156): 다음 행동을 이 스킬 · 대상으로 고정 {skill, target}. 비면 없음
+var forced: Dictionary = {}
 ## 남은 회피 횟수: 다음 공격 1번 무효 (최대 evade_seconds초)
 var evade_charges: int = 0
 var evade_left: float = 0.0

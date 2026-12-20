@@ -4,15 +4,16 @@ extends Control
 ##
 ## 시간: 매 프레임 delta × 속도(1 · 2 · 3배, 마지막 적 슬로모 동안은 0.25 고정)를 모아서 0.1초마다 logic.step() — 웹의 requestAnimationFrame 루프 같은 것.
 ## 일시정지(Space) 중엔 step()을 안 부르고, 그동안 누른 카드는 예약 → 풀리면 바로 나감.
-## 플레이어가 하는 일: 영주 카드 4장(1~4) · 아이템(Q) · 적 오른쪽 클릭 = 집중 공격 · 동료 오른쪽 클릭 = 성향 ·
-## 제압 손 아이콘 클릭 · [자동](A) · 속도(Tab). 동료 대기 원은 보기만.
+## 플레이어가 하는 일: 영주 카드 4장(1~4) · 아이템(Q) · 제압 손 아이콘 클릭 · [자동](A) · 속도(Tab).
+## 동료 지휘 (C-156, 지휘 줄 = CommandBar): 표적 (T · 적 오른쪽 클릭) · 전체 명령 (F1 ~ F3) · 지명 (동료 왼쪽 클릭 → 스킬 → 대상) ·
+## 동료 오른쪽 클릭 = 개인 성향.
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 ## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
 	"tutorial_1": "피는 쓰라고 있는 겁니다. 「흡혈 베기」 카드 한 장에 HP가 조금 들고, 벤 만큼 돌아옵니다. 카드가 빛나면 눌러 보세요 [1].",
-	"tutorial_2": "늑대 우두머리 — 정예입니다. 정예 · 보스는 [자동](A)이 꺼진 채 시작합니다. 켜면 영주 카드도 알아서. 적을 오른쪽 클릭하면 집중 공격.",
+	"tutorial_2": "늑대 우두머리 — 정예입니다. 정예 · 보스는 [자동](A)이 꺼진 채 시작합니다. 켜면 영주 카드도 알아서. 적을 오른쪽 클릭하거나 [표적](T)을 누르면 그 적부터 칩니다.",
 	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 알아서 싸움). 적 머리 위 붉은 바를 잘 보세요.",
 	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (Space로 멈추고 카드 예약)",
 }
@@ -53,6 +54,11 @@ var _intro: BattleIntro = null
 var _lesson_shown: Dictionary = {}
 ## 이 전투에서 영주 카드를 쓴 수 (C-150: 서장 결과 창 한 줄)
 var _cards_played: int = 0
+## 동료 지휘 (C-156): 지휘 줄 · 표적 고르는 중 · 지명 목록이 떠 있는 동료 (그동안 전투 시간 멈춤) · 대상을 고르는 지명 스킬
+var _command_bar: CommandBar
+var _picking_target: bool = false
+var _appoint_unit: BattleUnit = null
+var _appoint_skill: SkillData = null
 
 var _slot_views: Array[SlotView] = []
 ## 전투 연출 (C-124): 숫자 · 점 · 카드 튀기 층 · 효과음 · 히트스톱 · 슬로모 · 흔들림 (실제 시간, 전투 로직과 상관없음)
@@ -129,6 +135,7 @@ func _ready() -> void:
 			if Units.exists(unit_id):
 				var base: UnitData = Units.of(unit_id)
 				_logic.reserves.append(base.at_level(run.levels.get(unit_id, 1)) if unit_id != "militia" else base)
+	_open_command(run)
 	for unit_id: String in encounter.reserve_ids:  # 결전 원군 (C-119): 다른 영지 경비 1명이 예비 칸에
 		var path: String = "res://data/enemies/%s.tres" % unit_id
 		if ResourceLoader.exists(path):
@@ -163,9 +170,20 @@ func _load_intro() -> BattleIntroData:
 	return load(path) as BattleIntroData if ResourceLoader.exists(path) else null
 
 
-## 연출 동안 숨기는 것 (C-167): 카드 줄 (아이템 · 기억 · 갈증 게이지 포함) · [자동] · 속도 · [메뉴]
+## 동료 지휘가 열렸나 (C-156): 전체 명령 = 이 전투 동료 2명 이상 · 지명 = 사냥 길드 2레벨 (런이 없으면 = 전투 선택 메뉴 · 테스트, 열림).
+## 켜 둔 전체 명령은 다음 전투에도 (GameState.battle_command)
+func _open_command(run: RunState) -> void:
+	var companions: int = _logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord).size()
+	_logic.command_open = companions >= 2
+	_logic.appoint_open = run == null or run.guild_level() >= 2
+	if _logic.command_open and BattleTypes.COMMAND_NAMES.has(GameState.battle_command):
+		_logic.command = GameState.battle_command
+
+
+## 연출 동안 숨기는 것 (C-167): 카드 줄 (아이템 · 기억 · 갈증 게이지 포함) · 지휘 줄 · [자동] · 속도 · [메뉴]
 func _set_battle_ui(on: bool) -> void:
 	_card_box.visible = on
+	_command_bar.visible = on
 	_top_right.visible = on
 	_bottom_right.visible = on
 
@@ -189,6 +207,10 @@ func _begin(tough: bool) -> void:
 		GameState.first("first_witness")
 	if encounter.enemy_first:  # 처음 기습당함 (C-143)
 		GameState.first("first_ambush")
+	if _logic.command_open:  # 동료 지휘가 열림 (C-156): 처음 동료 2명 · 처음 사냥 길드 2레벨
+		GameState.first("first_command", "CommandBar")
+	if _logic.appoint_open and GameState.run != null:
+		GameState.first("first_appoint", "CmdAppoint")
 
 
 # ── 연출 (C-124) ────────────────────────────────────
@@ -221,6 +243,11 @@ func _connect_fx() -> void:
 			_fx.edge_flash()
 		_refresh())
 	_logic.witness_exposed.connect(_on_witness_exposed)
+	_logic.appointed.connect(func(unit: BattleUnit, _id: String) -> void:  # 지명 (C-156): 흰 테 번쩍 · 「지명!」 · 예고 소리 재사용
+		var view: SlotView = _view_of(unit)
+		if view != null:
+			view.appoint_fx()
+		_sfx.play("cast_warn"))
 	_logic.witness_fled.connect(func(unit: BattleUnit) -> void:
 		_fx.word(_head_of(unit) + Vector2(0, -30), "놓쳤다! 의심 +%d" % _logic.rules.witness_suspicion, Color(1.0, 0.4, 0.4)))
 
@@ -377,7 +404,7 @@ func _process(delta: float) -> void:
 	if _pending_card != null:
 		_pending_left -= delta
 		if _pending_left <= 0.0:
-			_fire_card(_pending_card, null)  # 0.5초 안에 안 고르면 집중 공격 대상 → HP가 가장 적은 적
+			_fire_card(_pending_card, null)  # 0.5초 안에 안 고르면 표적 → HP가 가장 적은 적
 	if _intro_left > 0.0:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
@@ -388,7 +415,7 @@ func _process(delta: float) -> void:
 			_ending = false
 			_over = true
 			_finish()
-	elif not _paused:
+	elif not _paused and _appoint_unit == null:  # 지명 목록 · 대상 고르기 동안은 시간이 안 흐름 (C-156)
 		if _stop_left > 0.0:  # 히트스톱: 이 동안 전투 시간을 쌓지 않음 (C-124)
 			_stop_left -= delta
 		else:
@@ -489,7 +516,7 @@ func _save_hunter_progress() -> void:
 		GameState.save_run()
 
 
-# ── 카드 · 아이템 · 집중 · 제압 (C-051 3장) ─────────────
+# ── 카드 · 아이템 · 제압 (C-051 3장) ─────────────
 
 ## 카드를 누름: 일시정지 중이면 예약 (다시 누르면 취소), 대상이 필요하면 0.5초 동안 적 클릭을 기다림
 func _press_card(skill: SkillData) -> void:
@@ -504,6 +531,7 @@ func _press_card(skill: SkillData) -> void:
 		return
 	if _logic.card_block_reason(skill) != "":
 		return
+	_end_target_pick()
 	if skill.target == BattleTypes.Target.ENEMY_ONE:
 		_pending_card = skill
 		_pending_left = _logic.rules.card_target_window
@@ -519,7 +547,7 @@ func _fire_card(skill: SkillData, target: BattleUnit) -> void:
 	_refresh()
 
 
-## 피의 기억 칸 (C-126): 대상은 집중 공격 대상 → HP가 가장 적은 적
+## 피의 기억 칸 (C-126): 대상은 표적 → HP가 가장 적은 적
 func _use_memory() -> void:
 	if _over or _paused:
 		return
@@ -545,20 +573,143 @@ func _use_item() -> void:
 
 
 func _on_slot_pressed(view: SlotView) -> void:
-	if _pending_card != null and view.unit != null:
+	if view.unit == null:
+		return
+	if _appoint_skill != null:  # 지명 대상 (C-156)
+		_do_appoint(view.unit)
+	elif _picking_target and view.unit.team == BattleUnit.Team.ENEMY:  # 표적 고르는 중 (C-156)
+		_logic.set_focus(view.unit)
+		_end_target_pick()
+	elif _pending_card != null:
 		_fire_card(_pending_card, view.unit)
 
 
-## 왼쪽 클릭: 제압 손 아이콘이 떠 있으면 제압
+## 왼쪽 클릭: 제압 손 아이콘이 떠 있으면 제압 · 동료면 지명 목록 (C-156, 지명이 열렸을 때)
 func _on_slot_inspected(view: SlotView) -> void:
 	if view.unit != null and _logic.get_subdue_targets().has(view.unit):
 		_logic.subdue(view.unit)
+	elif view.unit != null and view.unit.team == BattleUnit.Team.PLAYER and not view.unit.data.is_lord and _logic.appoint_open:
+		_open_appoint_menu(view.unit)
 
 
-## 적 오른쪽 클릭 = 집중 공격 (다시 누르면 끔). 일시정지 중에도 됨
+## 적 오른쪽 클릭 = 표적 (다시 누르면 끔). 일시정지 중에도 됨
 func _on_focus_requested(view: SlotView) -> void:
 	if not _over and view.unit != null and view.unit.is_active():
 		_logic.set_focus(view.unit)
+		_end_target_pick()
+
+
+# ── 동료 지휘 (C-156): 표적 · 전체 명령 · 지명 ─────────────
+
+## [표적] · T: 처음 누르면 표적 고르는 중 (적에 흐린 과녁 → 적 클릭). 고르는 중에 다시 누르면 다음 적 (앞줄 → 뒷줄)
+func _press_target() -> void:
+	if _over:
+		return
+	_cancel_appoint()
+	var enemies: Array[BattleUnit] = _active_enemies()
+	if enemies.is_empty():
+		return
+	if not _picking_target:
+		_pending_card = null
+		_picking_target = true
+		_set_targeting(enemies)
+		_refresh()
+		return
+	var next: BattleUnit = enemies[(enemies.find(_logic.focus_target) + 1) % enemies.size()]
+	_logic.set_focus(next)
+
+
+func _end_target_pick() -> void:
+	if not _picking_target:
+		return
+	_picking_target = false
+	_set_targeting([])
+
+
+## 살아 있는 적, 자리 순 (앞줄 0 · 1 · 2 → 뒷줄 3 · 4)
+func _active_enemies() -> Array[BattleUnit]:
+	var list: Array[BattleUnit] = []
+	for slot in BattleTypes.SLOT_COUNT:
+		var unit: BattleUnit = _logic.unit_at(BattleUnit.Team.ENEMY, slot)
+		if unit != null:
+			list.append(unit)
+	return list
+
+
+## 전체 명령 버튼 · F1 ~ F3: 같은 명령 다시 = 풀기. 다음 전투에도 이어짐
+func _press_command(stance: int) -> void:
+	if _over or not _logic.command_open:
+		return
+	_logic.set_command(stance)
+	GameState.battle_command = _logic.command
+	_refresh()
+
+
+## [지명] 버튼: 동료 고르기 (동료 왼쪽 클릭과 같음)
+func _press_appoint() -> void:
+	if _over or not _logic.appoint_open:
+		return
+	_end_target_pick()
+	var allies: Array[BattleUnit] = _logic.units.filter(func(u: BattleUnit) -> bool:
+		return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.is_active())
+	if allies.size() == 1:
+		_open_appoint_menu(allies[0])
+		return
+	_clear_menu("지명할 동료를 고르세요 (동료 왼쪽 클릭과 같음)")
+	for ally: BattleUnit in allies:
+		_add_button(ally.get_display_name(), _logic.appoint_block_reason(ally), "", _open_appoint_menu.bind(ally))
+	_add_button("닫기", "", "", func() -> void: _clear_menu(""))
+
+
+## 지명 목록 (C-156): 그 동료의 스킬 (대기가 끝난 것만 누를 수 있음, 켜지는 조건은 무시). 떠 있는 동안 전투 시간 멈춤
+func _open_appoint_menu(unit: BattleUnit) -> void:
+	if _over:
+		return
+	var reason: String = _logic.appoint_block_reason(unit)
+	if reason != "":
+		_notice("지명할 수 없어요 — %s (%s)" % [unit.get_display_name(), reason])
+		return
+	_end_target_pick()
+	_pending_card = null
+	_set_targeting([])
+	_appoint_unit = unit
+	_appoint_skill = null
+	var lines: PackedStringArray = ["지명: %s — 쓸 스킬을 고르세요 (전투 멈춤 · Esc 취소)" % unit.get_display_name()]
+	for skill in unit.get_skills():
+		var wait: float = unit.cooldowns.get(skill, 0.0)
+		lines.append("  · %s — %s%s" % [skill.display_name, skill.description, (" (대기 %.1f초)" % wait) if wait > 0.0 else ""])
+	_clear_menu("\n".join(lines))
+	for skill in unit.get_skills():
+		_add_button(skill.display_name, _logic.appoint_skill_block(unit, skill), skill.description, _pick_appoint_skill.bind(skill))
+	_add_button("취소", "", "Esc", _cancel_appoint)
+
+
+func _pick_appoint_skill(skill: SkillData) -> void:
+	if _appoint_unit == null:
+		return
+	_appoint_skill = skill
+	if skill.target == BattleTypes.Target.ENEMY_ONE or skill.target == BattleTypes.Target.ALLY_ONE:
+		_clear_menu("지명: %s「%s」 — 대상을 클릭하세요 (Esc 취소)" % [_appoint_unit.get_display_name(), skill.display_name])
+		_add_button("취소", "", "Esc", _cancel_appoint)
+		_set_targeting(_logic.get_skill_targets(_appoint_unit, skill))
+		return
+	_do_appoint(null)
+
+
+func _do_appoint(target: BattleUnit) -> void:
+	if _appoint_unit != null and _appoint_skill != null:
+		_logic.appoint(_appoint_unit, _appoint_skill, target)
+	_cancel_appoint()
+
+
+func _cancel_appoint() -> void:
+	if _appoint_unit == null:
+		return
+	_appoint_unit = null
+	_appoint_skill = null
+	_set_targeting([])
+	_clear_menu("")
+	_refresh()
 
 
 ## 동료 오른쪽 클릭 = 성향 바꾸기 (무료, C-051 4-2)
@@ -569,7 +720,11 @@ func _on_stance_requested(view: SlotView) -> void:
 func _open_stance_menu(unit: BattleUnit) -> void:
 	if _over or unit == null or unit.data.is_lord or not unit.is_active():
 		return
+	_cancel_appoint()
 	var lines: PackedStringArray = ["%s — 성향 (지금 %s). 스킬:" % [unit.get_display_name(), BattleTypes.STANCE_NAMES[unit.stance]]]
+	if _logic.follows_command(unit):
+		lines[0] = "%s — 전체 명령 「%s」을 따르는 중 (개인 성향 %s). 여기서 고르면 이 동료만 이 전투 동안 개인 성향. 스킬:" % [
+			unit.get_display_name(), BattleTypes.COMMAND_NAMES[_logic.command], BattleTypes.STANCE_NAMES[unit.stance]]
 	for skill in unit.get_skills():
 		lines.append("  · %s" % _companion_skill_text(unit, skill))
 	if _logic.has_counter(unit):
@@ -579,6 +734,7 @@ func _open_stance_menu(unit: BattleUnit) -> void:
 		BattleTypes.Stance.AGGRESSIVE: "HP가 가장 적은 적 · 피해 스킬 먼저 · 웅크림 안 함",
 		BattleTypes.Stance.BALANCED: "영주를 노리는 적 → 앞줄 · 스킬 칸 순서",
 		BattleTypes.Stance.PROTECT: "영주를 치려는 적 · 수호·회복·도발 먼저 · HP 40% 이하면 웅크림",
+		BattleTypes.Stance.INTERRUPT: "예고 바 · 도망 바를 띄운 적 먼저 · 기절 · 늦추기 스킬은 그때만 (평소엔 아낌) · 없으면 균형",
 	}
 	for stance: BattleTypes.Stance in tips:
 		var label: String = BattleTypes.STANCE_NAMES[stance] + (" ✓" if stance == unit.stance else "")
@@ -587,7 +743,7 @@ func _open_stance_menu(unit: BattleUnit) -> void:
 
 
 func _set_stance(unit: BattleUnit, stance: BattleTypes.Stance) -> void:
-	unit.stance = stance
+	_logic.set_unit_stance(unit, stance)
 	if GameState.run != null:
 		GameState.run.set_stance(unit.data.id, stance)
 	_add_log("%s 성향: %s" % [unit.get_display_name(), BattleTypes.STANCE_NAMES[stance]])
@@ -634,7 +790,7 @@ func _toggle_pause() -> void:
 	_pause_button.text = "▶ 계속" if _paused else "메뉴"
 	_menu_panel.visible = _paused  # [메뉴] = 일시정지 + 메뉴 (C-094)
 	if not _paused:
-		# 예약한 카드는 풀리면 바로 (대상은 집중 공격 → HP가 가장 적은 적)
+		# 예약한 카드는 풀리면 바로 (대상은 표적 → HP가 가장 적은 적)
 		var list: Array[SkillData] = _reserved.duplicate()
 		_reserved.clear()
 		for skill in list:
@@ -668,6 +824,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
+	if _appoint_unit != null:  # 지명 목록 · 대상 고르기 (C-156): Esc 취소만 받음
+		if event.is_action("ui_cancel"):
+			_cancel_appoint()
+			get_viewport().set_input_as_handled()
+		return
 	if _intro_left > 0.0:  # 교단의 진격 연출 넘기기
 		_intro_left = 0.001
 		get_viewport().set_input_as_handled()
@@ -690,6 +851,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use_memory()
 	elif event.is_action("battle_true_form"):
 		_use_true_form()
+	elif event.is_action("battle_target"):
+		_press_target()
+	elif event.is_action("battle_command_1"):
+		_press_command(BattleTypes.Stance.AGGRESSIVE)
+	elif event.is_action("battle_command_2"):
+		_press_command(BattleTypes.Stance.PROTECT)
+	elif event.is_action("battle_command_3"):
+		_press_command(BattleTypes.Stance.INTERRUPT)
+	elif event.is_action("ui_cancel") and _picking_target:
+		_end_target_pick()
 	elif event.is_action("ui_cancel") and _pending_card != null:
 		_pending_card = null
 		_set_targeting([])
@@ -707,6 +878,9 @@ func _unhandled_input(event: InputEvent) -> void:
 # ── 끝 ────────────────────────────────────────────────
 
 func _finish() -> void:
+	_appoint_unit = null
+	_appoint_skill = null
+	_picking_target = false
 	_pending_card = null
 	_reserved.clear()
 	_set_targeting([])
@@ -934,6 +1108,8 @@ func _refresh() -> void:
 		var unit: BattleUnit = _logic.unit_at(view.team, view.slot)
 		view.now = _logic.time
 		view.focused = unit != null and unit == _logic.focus_target
+		view.reticle_preview = _picking_target and unit != null and unit.team == BattleUnit.Team.ENEMY
+		view.sub_gold = unit != null and _logic.follows_command(unit)
 		view.bar_target = unit != null and unit == _boss_bar.unit and unit.data.tier != BattleTypes.Tier.BOSS
 		view.subduable = unit != null and subduable.has(unit)
 		view.lord_alarm = unit != null and unit == lord and alarm
@@ -975,6 +1151,10 @@ func _refresh() -> void:
 		card.aiming = _pending_card == card.skill
 		card.queue_redraw()
 	_item_button.text = _item_text()
+	if _command_bar != null:
+		var appoint_ready: float = 1.0 - _logic.appoint_left / maxf(_logic.rules.appoint_cooldown, 0.01) if not _over else 0.0
+		_command_bar.refresh(_picking_target, _logic.focus_target != null and _logic.focus_target.is_active(), _logic.command,
+			appoint_ready, "◔" if _logic.appoint_left <= 0.0 else "%.1f" % _logic.appoint_left)
 	var tf_block: String = _logic.true_form_block_reason()
 	_true_form_button.text = ("본모습 %s초 [6]" % BattleLogic._sec(_logic.true_form_left)) if _logic.true_form_left > 0.0 else ("갈증 %d%% [6]" % floori(_logic.thirst_ratio() * 100))
 	_true_form_button.disabled = _over or tf_block != ""
@@ -993,7 +1173,7 @@ func _refresh() -> void:
 		_layout_stage.call_deferred()
 
 
-## 맨 위 큰 HP 바의 적 (C-094): 보스전 = 보스 · 집중 공격이면 그 적 · 아니면 가장 최근에 맞은 적 (쓰러졌으면 0까지 보이다 다음에 맞는 적으로) · 시작은 맨 앞 적
+## 맨 위 큰 HP 바의 적 (C-094): 보스전 = 보스 · 표적이면 그 적 · 아니면 가장 최근에 맞은 적 (쓰러졌으면 0까지 보이다 다음에 맞는 적으로) · 시작은 맨 앞 적
 func _bar_unit() -> BattleUnit:
 	var enemies: Array[BattleUnit] = []
 	for unit in _logic.units:
@@ -1059,13 +1239,15 @@ func _item_text() -> String:
 	return text
 
 
-## 동료 칸 아래 한 줄: 성향 · 반격
+## 동료 칸 아래 한 줄: 성향 (전체 명령 중이면 명령 이름, 금색) · 반격 · → 표적 (C-156)
 func _ally_info(unit: BattleUnit) -> String:
 	if unit.data.is_lord:
 		return "[자동]" if _logic.auto_lord else ""
-	var parts: PackedStringArray = [BattleTypes.STANCE_NAMES[unit.stance]]
+	var parts: PackedStringArray = [BattleTypes.COMMAND_NAMES[_logic.command] if _logic.follows_command(unit) else BattleTypes.STANCE_NAMES[unit.stance]]
 	if _logic.has_counter(unit):
 		parts.append("반격")
+	if _logic.focus_target != null and _logic.focus_target.is_active():
+		parts.append("→ 표적")
 	return " · ".join(parts)
 
 
@@ -1301,7 +1483,16 @@ func _build_ui() -> void:
 		_card_box.add_child(card)
 		_cards.append(card)
 
-	# 가운데 창: 동료 성향 · 전투 결과 (「전투 승리」 · 전리품 그림 칸 · 버튼)
+	# 카드 줄 왼쪽 위: 동료 지휘 줄 (C-156). 따로 뗀 컴포넌트 — 영주 차례 멈춤 (C-164)에선 차례 패널에 붙음
+	_command_bar = CommandBar.new()
+	_pin(_command_bar, Control.PRESET_CENTER_BOTTOM, Rect2(-300, -236, 600, 32))
+	_command_bar.setup(_logic.command_open, _logic.appoint_open)
+	_command_bar.target_pressed.connect(_press_target)
+	_command_bar.command_pressed.connect(_press_command)
+	_command_bar.appoint_pressed.connect(_press_appoint)
+	add_child(_command_bar)
+
+	# 가운데 창: 동료 성향 · 지명 목록 · 전투 결과 (「전투 승리」 · 전리품 그림 칸 · 버튼)
 	_center_panel = PanelContainer.new()
 	_center_panel.name = "CenterPanel"
 	var style := StyleBoxFlat.new()

@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1_s")
 enemy_exp_per_level = 0.1
+appoint_cooldown = 6.0

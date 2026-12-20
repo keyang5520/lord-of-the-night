@@ -44,7 +44,7 @@ const DEFAULTS: Dictionary = {
 	"open_storage": [KEY_I],  # 창고 창 (C-140, 영지 화면만)
 	"open_journal": [KEY_J],  # 일지 창 (C-141, 영지 · 밤 지도)
 	# 전투 (controls.md 2장, C-051 실시간): 카드 1~4 · 피의 기억 5 · 본모습 6 · 아이템 Q · [자동] A · 일시정지 Space · 속도 Tab.
-	# 집중 공격 = 적 오른쪽 클릭, 성향 = 동료 오른쪽 클릭, 제압 = 손 아이콘 클릭 (마우스만)
+	# 동료 지휘 (C-156): 표적 T (= 적 오른쪽 클릭) · 전체 명령 F1 ~ F3 · 지명 = 동료 왼쪽 클릭, 성향 = 동료 오른쪽 클릭, 제압 = 손 아이콘 클릭
 	"battle_skill_1": [KEY_1],
 	"battle_skill_2": [KEY_2],
 	"battle_skill_3": [KEY_3],
@@ -55,6 +55,10 @@ const DEFAULTS: Dictionary = {
 	"battle_auto": [KEY_A],
 	"battle_pause": [KEY_SPACE],
 	"battle_speed": [KEY_TAB],
+	"battle_target": [KEY_T],  # 표적 고르기 (C-156): 다시 누르면 다음 적
+	"battle_command_1": [KEY_F1],  # 몰아쳐라
+	"battle_command_2": [KEY_F2],  # 지켜라
+	"battle_command_3": [KEY_F3],  # 끊어라
 }
 
 

@@ -6,13 +6,14 @@ extends RefCounted
 ## 시간은 0.1초 고정 간격(rules.tick)으로만 흐른다 → 같은 시드면 같은 결과.
 ## 사용 흐름 (화면 쪽, 웹의 requestAnimationFrame 루프와 비슷):
 ##   매 프레임 delta × 속도를 모아서 rules.tick마다 logic.step() 한 번. 일시정지 = step()을 안 부름
-##   영주: 기본 공격은 자동. 플레이어는 use_card(카드) · set_focus(집중 공격) · subdue(제압) · use_item(아이템)만
+##   영주: 기본 공격은 자동. 플레이어는 use_card(카드) · set_focus(표적) · subdue(제압) · use_item(아이템)
+##   동료 지휘 (C-156): set_focus(표적) · set_command(전체 명령) · appoint(지명)
 ##   auto_lord = true면 영주 카드도 AI 「갈증 유지」 (제압할 수 있는 적이 생기면 꺼지고 auto_stop_reason)
 ##   동료 · 적은 자기 박자마다 자동. 적의 큰 스킬은 예고 바(cast)를 띄운 뒤 쏜다
 ## 테스트: run_for(초) · run_to_end()
 
 signal message(text: String)
-## 플레이어 행동(카드 · 집중 · 제압 · 아이템) 뒤 화면을 바로 다시 그리라는 신호. 시간 흐름은 화면이 매 프레임 그린다
+## 플레이어 행동(카드 · 표적 · 명령 · 지명 · 제압 · 아이템) 뒤 화면을 바로 다시 그리라는 신호. 시간 흐름은 화면이 매 프레임 그린다
 signal changed
 ## 연출용 사건 신호 (C-124). 화면이 번쩍 · 숫자 · 소리를 붙임. 로직 값 · 순서는 이 신호와 상관없음
 ## info = {crit, weak, counter, blocked, skill_id, is_card, weight}
@@ -34,6 +35,8 @@ signal memory_gained(enemy_id: String)
 ## 꼭두각시 (C-128): 예고 중 매혹된 적이 그 기술을 제 편에 쏨 · 본모습 시작 / 끝
 signal puppet_fired(unit: BattleUnit, skill_id: String)
 signal true_form_changed(active: bool)
+## 지명 (C-156): 그 동료의 다음 행동을 이 스킬로 고정함 (화면: 흰 테 번쩍 · 「지명!」)
+signal appointed(unit: BattleUnit, skill_id: String)
 
 enum Result { ONGOING, VICTORY, DEFEAT }
 
@@ -112,8 +115,15 @@ var blood_stage: int = 0
 var thirst_shift: float = 0.0
 var _scaled_enemies: Dictionary = {}
 
-## 집중 공격 (C-051 3-2): 그 적이 쓰러질 때까지 동료 · 영주 기본 공격이 먼저 노림. 같은 적을 다시 고르면 끔
+## 표적 (C-051 3-2 · C-156): 그 적이 쓰러질 때까지 동료 · 영주 기본 공격이 먼저 노림. 같은 적을 다시 고르면 끔
 var focus_target: BattleUnit = null
+## 전체 명령 (C-156): 동료 전원의 성향을 그 전투 동안 덮어씀 (Stance 값, 없음 = -1)
+var command: int = -1
+## 지휘가 열렸나 (C-156): 화면이 런 상태로 정함 (테스트 · 전투 선택 메뉴는 다 열림)
+var command_open: bool = true
+var appoint_open: bool = true
+## 지명 재사용 남은 초 (동료 전체가 같이 씀)
+var appoint_left: float = 0.0
 ## [자동] 영주 AI 「갈증 유지」 (C-051 3-3)
 var auto_lord: bool = false
 ## [자동]이 멈춘 이유 (제압할 수 있는 적이 생김). 화면이 알림을 띄운다
@@ -365,6 +375,7 @@ func step() -> void:
 	var dt: float = rules.tick
 	time += dt
 	item_cd = maxf(item_cd - dt, 0.0)
+	appoint_left = maxf(appoint_left - dt, 0.0)
 	if wave_break_left > 0.0:
 		wave_break_left -= dt
 		if wave_break_left <= 0.0:
@@ -520,6 +531,8 @@ func _act(unit: BattleUnit) -> void:
 	elif unit.data.is_lord:
 		var basic: SkillData = unit.data.basic_attack
 		action = {"skill": basic, "target": _lord_pick_target(get_skill_targets(unit, basic))}
+	elif not unit.forced.is_empty():
+		action = _forced_action(unit)  # 지명 (C-156): 다음 행동 하나를 고른 대로
 	else:
 		action = _companion_choose(unit)
 	if action.is_empty() or (action.skill != null and action.target == null and _needs_target(action.skill)):
@@ -1121,7 +1134,7 @@ func _gain_memory(victim: BattleUnit) -> void:
 	changed.emit()
 
 
-## 카드를 누름: 바로 나감 (C-051 3-1). 대상이 필요한데 안 줬으면 집중 공격 대상 → HP가 가장 적은 적. 썼으면 true
+## 카드를 누름: 바로 나감 (C-051 3-1). 대상이 필요한데 안 줬으면 표적 → HP가 가장 적은 적. 썼으면 true
 func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 	if card_block_reason(skill) != "":
 		return false
@@ -1147,15 +1160,145 @@ func use_card(skill: SkillData, target: BattleUnit = null) -> bool:
 	return true
 
 
-## 집중 공격 (C-051 3-2): 언제든. 같은 적을 다시 고르면 끔
+## 표적 (C-051 3-2 · C-156): 언제든. 같은 적을 다시 고르면 끔
 func set_focus(target: BattleUnit) -> void:
 	if target == null or target == focus_target or not target.is_active():
 		focus_target = null
-		message.emit("집중 공격 끔")
+		message.emit("표적 끔")
 	else:
 		focus_target = target
-		message.emit("집중 공격: %s" % target.get_display_name())
+		message.emit("표적: %s" % target.get_display_name())
 	changed.emit()
+
+
+# ── 동료 지휘 (C-156): 전체 명령 · 개인 성향 · 지명 ──────
+
+## 전체 명령: 몰아쳐라 (공격) · 지켜라 (보호) · 끊어라 (끊기). 같은 명령 다시 · -1 = 풀기 (개인 성향으로).
+## 언제든 (일시정지 중에도), 재사용 없음. 새 명령은 그 전투에서 따로 바꾼 개인 성향도 덮음
+func set_command(stance: int) -> bool:
+	if not command_open:
+		return false
+	if stance == command or not BattleTypes.COMMAND_NAMES.has(stance):
+		stance = -1
+	command = stance
+	for unit in units:
+		unit.stance_override = false
+	if stance >= 0:
+		message.emit("전체 명령: %s" % BattleTypes.COMMAND_NAMES[stance])
+	else:
+		message.emit("전체 명령 풀기 — 동료마다 개인 성향")
+	changed.emit()
+	return true
+
+
+## 동료 한 명의 개인 성향을 바꿈. 전체 명령 중이면 그 동료만 그 전투 동안 개인 성향을 씀
+func set_unit_stance(unit: BattleUnit, stance: BattleTypes.Stance) -> void:
+	unit.stance = stance
+	unit.stance_override = command >= 0
+	changed.emit()
+
+
+## 지금 이 동료가 따르는 성향: 따로 바꾼 동료 → 개인, 아니면 전체 명령, 없으면 개인
+func effective_stance(unit: BattleUnit) -> BattleTypes.Stance:
+	if command < 0 or unit.stance_override or unit.data.is_lord or unit.team != BattleUnit.Team.PLAYER:
+		return unit.stance
+	return command as BattleTypes.Stance
+
+
+## 이 동료가 전체 명령을 따르는 중인가 (화면: 발밑 한 줄 금색)
+func follows_command(unit: BattleUnit) -> bool:
+	return command >= 0 and not unit.stance_override and not unit.data.is_lord and unit.team == BattleUnit.Team.PLAYER
+
+
+## 끊는 스킬 (「끊기」 성향이 예고 · 도망 바를 띄운 적에게 아껴 두는 것): 기절 · 다음 행동 늦추기 · 예고 늦추기 ·
+## 켜지는 조건 enemy_casting · enemy_fleeing
+func is_interrupt_skill(skill: SkillData) -> bool:
+	return skill.has_effect(BattleTypes.Effect.STUN) or skill.has_effect(BattleTypes.Effect.DELAY) \
+		or skill.has_effect(BattleTypes.Effect.CAST_DELAY) \
+		or skill.ai_condition == BattleTypes.AiCondition.ENEMY_CASTING or skill.ai_condition == BattleTypes.AiCondition.ENEMY_FLEEING
+
+
+## 예고 바 · 도망 바를 띄운 적 (「끊기」가 먼저 노림, C-127 목격자 도망 포함)
+func _pressing_foes(actor: BattleUnit) -> Array[BattleUnit]:
+	return _filter(foes_of(actor), func(u: BattleUnit) -> bool: return u.is_casting() or u.flee_left > 0.0)
+
+
+## 바가 가장 빨리 끝나는 적 (예고 남은 초 · 도망 남은 초)
+func _soonest(list: Array[BattleUnit]) -> BattleUnit:
+	var best: BattleUnit = null
+	var best_left: float = INF
+	for u in _by_slot(list):
+		var left: float = u.cast_left if u.is_casting() else u.flee_left
+		if left < best_left:
+			best = u
+			best_left = left
+	return best
+
+
+## 지명을 못 하는 이유 (화면: 버튼 · 목록). 할 수 있으면 ""
+func appoint_block_reason(unit: BattleUnit = null) -> String:
+	if not appoint_open:
+		return "잠김"
+	if is_over():
+		return "전투 끝"
+	if appoint_left > 0.0:
+		return "%.1f초" % appoint_left
+	if unit == null:
+		return ""
+	if unit.team != BattleUnit.Team.PLAYER or unit.data.is_lord or not unit.is_active():
+		return "동료만"
+	if unit.has_status(BattleTypes.Status.STUN):
+		return "기절"
+	if unit.has_status(BattleTypes.Status.CHARM):
+		return "매혹"
+	if unit.is_casting():
+		return "예고 중"
+	return ""
+
+
+## 지명 목록에서 이 스킬을 못 고르는 이유 (대기 · 줄 · 대상, 켜지는 조건은 무시). 고를 수 있으면 ""
+func appoint_skill_block(unit: BattleUnit, skill: SkillData) -> String:
+	if not unit.get_skills().has(skill):
+		return "칸에 없음"
+	return skill_block_reason(unit, skill)
+
+
+## 지명 (C-156): 그 동료 박자 시계 0 + 다음 행동을 이 스킬 · 대상으로 고정. 재사용은 동료 전체가 같이 (rules.appoint_cooldown)
+func appoint(unit: BattleUnit, skill: SkillData, target: BattleUnit = null) -> bool:
+	if appoint_block_reason(unit) != "" or appoint_skill_block(unit, skill) != "":
+		return false
+	if _needs_target(skill) and (target == null or not get_skill_targets(unit, skill).has(target)):
+		target = null  # 대상을 안 골랐으면 그 스킬의 보통 대상 (쏠 때 고름)
+	unit.forced = {"skill": skill, "target": target}
+	unit.beat_timer = 0.0
+	appoint_left = rules.appoint_cooldown
+	var who: String = (" → " + target.get_display_name()) if target != null else ""
+	message.emit("지명: %s — %s%s" % [unit.get_display_name(), skill.display_name, who])
+	appointed.emit(unit, skill.id)
+	changed.emit()
+	return true
+
+
+## 지명된 행동 (다음 행동 한 번). 대상이 그새 쓰러졌으면 같은 스킬의 보통 대상, 스킬을 못 쓰게 됐으면 평소대로
+func _forced_action(unit: BattleUnit) -> Dictionary:
+	var skill: SkillData = unit.forced.get("skill")
+	var target: BattleUnit = unit.forced.get("target")
+	unit.forced = {}
+	if skill == null or not can_use_skill(unit, skill):
+		return _companion_choose(unit)
+	var targets: Array[BattleUnit] = get_skill_targets(unit, skill)
+	match skill.target:
+		BattleTypes.Target.SELF, BattleTypes.Target.ALLY_ALL, BattleTypes.Target.ENEMY_ALL:
+			return {"skill": skill, "target": unit}
+		BattleTypes.Target.ALLY_ONE:
+			if target == null or not targets.has(target):
+				target = _companion_ally_target(unit, skill, targets)
+			if target == null:
+				target = _most_hurt(targets)
+		_:
+			if target == null or not targets.has(target):
+				target = _companion_pick_target(unit, targets)
+	return {"skill": skill, "target": target}
 
 
 ## 제압할 수 있는 적: 인간형이고 HP가 20% 이하 (손 아이콘)
@@ -1381,7 +1524,7 @@ func _ai_skill_target(actor: BattleUnit, skill: SkillData) -> BattleUnit:
 	if skill.target == BattleTypes.Target.SELF or skill.target == BattleTypes.Target.ALLY_ALL or skill.target == BattleTypes.Target.ENEMY_ALL:
 		return actor
 	if not skill.deals_damage():
-		# 디버프는 한 명씩: 이미 걸린 대상이 있으면 안 쓰고 그 대상을 친다 (사냥감 표시 → 집중 공격, enemies.md 3-1)
+		# 디버프는 한 명씩: 이미 걸린 대상이 있으면 안 쓰고 그 대상을 친다 (사냥감 표시 → 그 대상을 먼저, enemies.md 3-1)
 		if targets.any(func(u: BattleUnit) -> bool: return _has_all_statuses(u, skill)):
 			return null
 		var fresh: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return not _has_all_statuses(u, skill))
@@ -1416,7 +1559,7 @@ func _ai_pick_target(actor: BattleUnit, ai: BattleTypes.Ai, targets: Array[Battl
 		var safe: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return not has_counter(u))
 		if not safe.is_empty():
 			targets = safe
-	# 취약을 거는 스킬이 있는 적(사냥감 표시)만, 표시한 대상을 집중 공격한다
+	# 취약을 거는 스킬이 있는 적(사냥감 표시)만, 표시한 대상을 먼저 노린다
 	var marks: bool = actor.get_skills().any(func(s: SkillData) -> bool: return s.has_effect(BattleTypes.Effect.VULNERABLE))
 	if skill.deals_damage() and marks:
 		var marked: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.VULNERABLE))
@@ -1495,7 +1638,7 @@ func will_flee(unit: BattleUnit) -> bool:
 
 ## 동료 한 명의 행동 고르기: ① 보호 성향 HP 40% 이하 → 웅크림 ② 대기가 끝났고 조건이 맞는 첫 스킬 ③ 기본 공격
 func _companion_choose(actor: BattleUnit) -> Dictionary:
-	if actor.stance == BattleTypes.Stance.PROTECT and actor.hp_ratio() <= rules.protect_defend_hp_ratio and not actor.crouched_last:
+	if effective_stance(actor) == BattleTypes.Stance.PROTECT and actor.hp_ratio() <= rules.protect_defend_hp_ratio and not actor.crouched_last:
 		return {"skill": null, "target": actor}
 	if _opt(actor, "h_calm") and foes_of(actor).any(func(u: BattleUnit) -> bool: return u.is_casting()):  # 침착함 (C-121): 예고 바를 끊는 스킬이 1초 일찍 준비됨
 		for skill in actor.get_skills():
@@ -1515,8 +1658,19 @@ func _companion_choose(actor: BattleUnit) -> Dictionary:
 	return {}
 
 
-## 스킬 칸 순서. 공격 성향은 피해 스킬 먼저, 보호 성향은 피해 없는 스킬(수호·회복·도발·버프) 먼저
+## 스킬 칸 순서. 공격 성향은 피해 스킬 먼저, 보호 성향은 피해 없는 스킬(수호·회복·도발·버프) 먼저,
+## 끊기 (C-156)는 예고 · 도망 바를 띄운 적이 있을 때만 끊는 스킬을 먼저 (없으면 끊는 스킬은 아껴 둠)
 func _companion_skill_order(actor: BattleUnit) -> Array[SkillData]:
+	var stance: BattleTypes.Stance = effective_stance(actor)
+	if stance == BattleTypes.Stance.INTERRUPT:
+		var breakers: Array[SkillData] = []
+		var rest: Array[SkillData] = []
+		for skill in actor.get_skills():
+			if is_interrupt_skill(skill):
+				breakers.append(skill)
+			else:
+				rest.append(skill)
+		return breakers + rest if not _pressing_foes(actor).is_empty() else rest
 	var damage: Array[SkillData] = []
 	var support: Array[SkillData] = []
 	for skill in actor.get_skills():
@@ -1524,7 +1678,7 @@ func _companion_skill_order(actor: BattleUnit) -> Array[SkillData]:
 			damage.append(skill)
 		else:
 			support.append(skill)
-	match actor.stance:
+	match stance:
 		BattleTypes.Stance.AGGRESSIVE:
 			return damage + support
 		BattleTypes.Stance.PROTECT:
@@ -1591,6 +1745,11 @@ func _companion_skill_target(actor: BattleUnit, skill: SkillData) -> BattleUnit:
 		pool = _filter(pool, func(u: BattleUnit) -> bool: return not _has_all_statuses(u, skill))
 		if pool.is_empty():
 			return null
+	if effective_stance(actor) == BattleTypes.Stance.INTERRUPT and is_interrupt_skill(skill):  # 끊기 (C-156): 끊는 스킬은 바를 띄운 적에게만
+		var pressing: Array[BattleUnit] = _pressing_foes(actor)
+		pool = _filter(pool, func(u: BattleUnit) -> bool: return pressing.has(u))
+		if pool.is_empty():
+			return null
 	return _companion_pick_target(actor, pool)
 
 
@@ -1628,16 +1787,21 @@ func _companion_ally_target(actor: BattleUnit, skill: SkillData, pool: Array[Bat
 	return _most_hurt(pool)
 
 
-## 동료의 적 대상: 집중 공격 표시 → 성향. 도발은 get_skill_targets가 이미 걸렀다
+## 동료의 적 대상: (끊기면 예고 · 도망 바가 가장 빨리 끝나는 적) → 표적 → 성향. 도발은 get_skill_targets가 이미 걸렀다
 func _companion_pick_target(actor: BattleUnit, targets: Array[BattleUnit]) -> BattleUnit:
 	if targets.is_empty():
 		return null
 	var seen: Array[BattleUnit] = _witness_targets(targets)  # 들킨 뒤엔 목격자 먼저 (C-127)
 	if not seen.is_empty():
 		return _weakest(seen)
+	var stance: BattleTypes.Stance = effective_stance(actor)
+	if stance == BattleTypes.Stance.INTERRUPT:  # 끊기 (C-156): 바를 띄운 적 먼저, 없으면 표적 → 균형
+		var pressing: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool: return u.is_casting() or u.flee_left > 0.0)
+		if not pressing.is_empty():
+			return _soonest(pressing)
 	if focus_target != null and targets.has(focus_target):
 		return focus_target
-	if actor.stance == BattleTypes.Stance.AGGRESSIVE:
+	if stance == BattleTypes.Stance.AGGRESSIVE:
 		return _weakest(targets)
 	var lord: BattleUnit = get_lord()
 	var at_lord: Array[BattleUnit] = _filter(targets, func(u: BattleUnit) -> bool:
@@ -1648,7 +1812,7 @@ func _companion_pick_target(actor: BattleUnit, targets: Array[BattleUnit]) -> Ba
 	return _weakest(front if not front.is_empty() else targets)
 
 
-## 영주 기본 공격 · 카드 대상: 집중 공격 표시 → HP가 가장 적은 적, 같으면 앞줄
+## 영주 기본 공격 · 카드 대상: 표적 → HP가 가장 적은 적, 같으면 앞줄
 func _lord_pick_target(targets: Array[BattleUnit]) -> BattleUnit:
 	if focus_target != null and targets.has(focus_target):
 		return focus_target

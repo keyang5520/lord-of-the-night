@@ -1,5 +1,5 @@
 extends SceneTree
-## 실시간 전투 화면 (C-051): 시간이 흐름 → 적 칸 오른쪽 클릭 = 집중 공격 → Space 일시정지 + 카드 예약 →
+## 실시간 전투 화면 (C-051): 시간이 흐름 → 적 칸 오른쪽 클릭 = 표적 → 동료 지휘 (C-156: T · F1 ~ F3 · 동료 왼쪽 클릭 = 지명) → Space 일시정지 + 카드 예약 →
 ## 풀리면 바로 나감 → Tab 1 → 2 → 3배 → A [자동]으로 끝까지 → 「이긴 이유」는 전투 기록에만 (C-103). 보스 전투는 [자동]이 꺼진 채 시작.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --path . --script res://tests/ui_battle_click.gd
 
@@ -85,7 +85,7 @@ func _run() -> void:
 	game_state.battle_auto = false
 	game_state.battle_speed = 2
 
-	print("[시간이 흐름 · 집중 공격]")
+	print("[시간이 흐름 · 표적]")
 	var scene: Node = await _open("res://data/encounters/stage1_06.tres")
 	var logic: BattleLogic = scene._logic
 	_check(scene._cards.size() >= 2, "아래: 영주 카드 %d장 (크게 · 기울게)" % scene._cards.size())
@@ -140,9 +140,81 @@ func _run() -> void:
 			enemy_view = view
 			break
 	await _click(enemy_view, MOUSE_BUTTON_RIGHT)
-	_check(logic.focus_target != null and logic.focus_target == enemy_view.unit, "적 칸 오른쪽 클릭 → 집중 공격 표시")
+	_check(logic.focus_target != null and logic.focus_target == enemy_view.unit, "적 칸 오른쪽 클릭 → 표적")
 	await _click(enemy_view, MOUSE_BUTTON_RIGHT)
 	_check(logic.focus_target == null, "다시 오른쪽 클릭 → 끔")
+
+	print("[동료 지휘 (C-156)]")
+	var bar: CommandBar = scene.find_child("CommandBar", true, false)
+	var shown: bool = bar != null and bar.visible and bar.target_button.visible and bar.appoint_button.visible
+	for b: Button in (bar.command_buttons.values() if bar != null else []):
+		shown = shown and b.visible
+	_check(shown, "지휘 줄: [표적] · 명령 3 · [지명] (동료 %d명 · 런 없음 = 다 열림)" % logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord).size())
+	var bar_hits: int = 0
+	for b: Array in bodies:
+		if bar != null and bar.get_global_rect().intersects(b[1] as Rect2):
+			bar_hits += 1
+	for card: Control in scene._cards:
+		if bar != null and bar.get_global_rect().intersects(card.get_global_rect()):
+			bar_hits += 1
+	_check(bar_hits == 0, "지휘 줄이 칸 몸 · 카드와 안 겹침 (%s)" % (bar.get_global_rect() if bar != null else Rect2()))
+	await _key(KEY_T)
+	_check(scene._picking_target and enemy_view.targetable, "T = 표적 고르는 중 (적에 흐린 과녁)")
+	await _click(enemy_view, MOUSE_BUTTON_LEFT)
+	_check(logic.focus_target == enemy_view.unit and not scene._picking_target, "적 왼쪽 클릭 → 표적")
+	await process_frame
+	_check(enemy_view.focused, "표적 적 머리 위 과녁")
+	var ally_view: SlotView = null
+	for view: SlotView in scene._slot_views:
+		if view.team == BattleUnit.Team.PLAYER and view.unit != null and not view.unit.data.is_lord and view.unit.is_active():
+			ally_view = view
+			break
+	_check(ally_view != null and ally_view.ally_info.contains("→ 표적"), "동료 발밑 한 줄 「→ 표적」 (%s)" % (ally_view.ally_info if ally_view != null else ""))
+	var before: BattleUnit = logic.focus_target
+	await _key(KEY_T)
+	await _key(KEY_T)
+	_check(logic.focus_target != null and logic.focus_target != before, "고르는 중에 T 다시 = 다음 적 (%s)" % (logic.focus_target.get_display_name() if logic.focus_target != null else "없음"))
+	await _key(KEY_ESCAPE)
+	_check(not scene._picking_target, "Esc = 고르기 끝")
+	logic.set_focus(null)
+	await _key(KEY_F3)
+	await process_frame
+	_check(logic.command == BattleTypes.Stance.INTERRUPT and game_state.battle_command == BattleTypes.Stance.INTERRUPT, "F3 = 끊어라 (다음 전투에도 이어짐)")
+	_check(ally_view.ally_info.begins_with("끊어라") and ally_view.sub_gold, "동료 발밑 = 명령 이름 (금색)")
+	await _key(KEY_F3)
+	_check(logic.command == -1 and game_state.battle_command == -1, "F3 다시 = 풀기")
+	await _key(KEY_F1)
+	_check(logic.command == BattleTypes.Stance.AGGRESSIVE, "F1 = 몰아쳐라")
+	await _click(bar.command_buttons[BattleTypes.Stance.AGGRESSIVE], MOUSE_BUTTON_LEFT)
+	_check(logic.command == -1, "[몰아쳐라] 버튼 다시 = 풀기")
+	for u: BattleUnit in logic.units:
+		u.cooldowns.clear()
+	await _click(ally_view, MOUSE_BUTTON_LEFT)
+	_check(scene._appoint_unit == ally_view.unit and scene._center_panel.visible, "동료 왼쪽 클릭 → 지명 목록 (%s)" % ally_view.unit.get_display_name())
+	var stopped_at: float = logic.time
+	await _wait_until(func() -> bool: return false, 0.4)
+	_check(is_equal_approx(logic.time, stopped_at), "목록이 떠 있는 동안 전투 시간 멈춤")
+	await _key(KEY_ESCAPE)
+	_check(scene._appoint_unit == null, "Esc = 지명 취소")
+	var picked: SkillData = null
+	for skill: SkillData in ally_view.unit.get_skills():
+		if skill.target != BattleTypes.Target.ENEMY_ONE and skill.target != BattleTypes.Target.ALLY_ONE and logic.appoint_skill_block(ally_view.unit, skill) == "":
+			picked = skill
+	if picked == null and not ally_view.unit.get_skills().is_empty():
+		picked = ally_view.unit.get_skills()[0]
+	if picked != null:
+		scene._open_appoint_menu(ally_view.unit)
+		scene._pick_appoint_skill(picked)
+		if scene._appoint_skill != null:  # 대상이 필요한 스킬: 대상 클릭
+			var target_view: SlotView = null
+			for view: SlotView in scene._slot_views:
+				if view.targetable:
+					target_view = view
+					break
+			await _click(target_view, MOUSE_BUTTON_LEFT)
+		_check(scene._appoint_unit == null and logic.appoint_left > 0.0 and ally_view.appoint_left > 0.0, "지명: %s「%s」 → 재사용 원 · 흰 테 번쩍" % [ally_view.unit.get_display_name(), picked.display_name])
+		_check(bar.appoint_button.disabled, "[지명] 재사용 중 (6초)")
+	game_state.battle_command = -1
 
 	print("[일시정지 · 카드 예약 · 속도]")
 	await _key(KEY_SPACE)

@@ -319,17 +319,17 @@ func _trinket_button(unit_id: String) -> void:
 	_box.add_child(button)
 
 
-## 동료 전투 성향 (battle.md 0장): 누를 때마다 공격 → 균형 → 보호. 전투 중에도 동료 칸을 눌러 바꿀 수 있다
+## 동료 전투 성향 (battle.md 4-2): 누를 때마다 공격 → 균형 → 보호 → 끊기 (C-156). 전투 중에도 동료 칸 오른쪽 클릭으로 바꿀 수 있다
 func _stance_button(unit_id: String) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	button.tooltip_text = "공격: HP가 가장 적은 적 · 피해 스킬 먼저\n균형: 영주를 노리는 적 → 앞줄\n보호: 영주를 치려는 적 · 수호·회복 먼저 · HP 40% 이하면 방어"
+	button.tooltip_text = "공격: HP가 가장 적은 적 · 피해 스킬 먼저\n균형: 영주를 노리는 적 → 앞줄\n보호: 영주를 치려는 적 · 수호·회복 먼저 · HP 40% 이하면 방어\n끊기: 예고 바 · 도망 바를 띄운 적 먼저 · 기절 · 늦추기 스킬은 그때만"
 	var refresh: Callable = func() -> void:
 		button.text = "    성향: %s ▸" % BattleTypes.STANCE_NAMES[_run.stance_of(unit_id)]
 	refresh.call()
 	button.pressed.connect(func() -> void:
-		_run.set_stance(unit_id, ((_run.stance_of(unit_id) + 1) % 3) as BattleTypes.Stance)
+		_run.set_stance(unit_id, ((_run.stance_of(unit_id) + 1) % BattleTypes.Stance.size()) as BattleTypes.Stance)
 		refresh.call())
 	_box.add_child(button)
 

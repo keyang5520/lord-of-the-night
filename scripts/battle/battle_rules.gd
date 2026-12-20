@@ -20,7 +20,7 @@ extends Resource
 @export_group("영주 카드 (C-051 3장)")
 ## 전투 시작 때 카드 재사용은 이 비율만큼 남은 채 (0.5 = 절반). 「카드가 모두 차 있음」 보너스면 0
 @export var card_start_ratio: float = 0.5
-## 대상이 필요한 카드: 이 시간 안에 적을 안 고르면 집중 공격 대상 → HP가 가장 적은 적 (화면)
+## 대상이 필요한 카드: 이 시간 안에 적을 안 고르면 표적 → HP가 가장 적은 적 (화면)
 @export var card_target_window: float = 0.5
 ## 아이템끼리 재사용
 @export var item_cooldown: float = 5.0
@@ -35,6 +35,8 @@ extends Resource
 @export var crouch_multiplier: float = 0.5
 ## 「즉시 행동」(작전 지시)은 같은 동료에게 N초에 한 번만
 @export var haste_cooldown: float = 6.0
+## 지명 (C-156): 동료 하나의 다음 행동을 고름. 동료 전체가 같이 쓰는 재사용 (초, 임시 C-004)
+@export var appoint_cooldown: float = 6.0
 
 @export_group("적 예고 바 (C-051 5장)")
 ## 무게 2 이상 스킬은 쏘기 전에 예고 바 (보스는 더 김)

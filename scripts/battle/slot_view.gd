@@ -6,7 +6,7 @@ extends Control
 signal pressed(view: SlotView)
 ## 대상 고르기가 아닐 때 왼쪽 클릭 (제압 손 아이콘이 있으면 제압)
 signal inspected(view: SlotView)
-## 오른쪽 클릭: 적 칸 → 집중 공격 · 동료 칸 → 성향 바꾸기
+## 오른쪽 클릭: 적 칸 → 표적 · 동료 칸 → 성향 바꾸기 (왼쪽 클릭 동료 = 지명, C-156 — inspected로 받음)
 signal focus_requested(view: SlotView)
 signal stance_requested(view: SlotView)
 
@@ -32,6 +32,9 @@ var flash_left: float = 0.0
 var knock_left: float = 0.0
 var pop_left: float = 0.0
 var die_left: float = 0.0
+## 지명받음 (C-156, 실제 시간): 흰 테 번쩍 + 머리 위 「지명!」
+const APPOINT_FX_SECONDS: float = 0.5
+var appoint_left: float = 0.0
 var ghost: BattleUnit = null
 ## 전투 앞 연출 (C-167, 실제 시간): 튀어 나가기 · 예고 바만 (0~1, -1 = 없음) · 그 위 글
 var intro_lunge_left: float = 0.0
@@ -48,8 +51,11 @@ var threat_count: int = 0
 var ally_info: String = ""
 var subduable: bool = false
 var lord_alarm: bool = false
-## 집중 공격으로 표시한 적
+## 표적으로 고른 적 (머리 위 붉은 과녁, C-156) · 표적 고르는 중 미리보기 (흐린 과녁)
 var focused: bool = false
+var reticle_preview: bool = false
+## 발밑 한 줄을 금색으로 (전체 명령을 따르는 동료, C-156)
+var sub_gold: bool = false
 ## 맨 위 큰 HP 바가 보여 주는 적 (발밑 흰 화살표, C-094)
 var bar_target: bool = false
 var targetable: bool = false:
@@ -86,6 +92,12 @@ func shake_fx() -> void:
 	queue_redraw()
 
 
+## 지명받음 (C-156): 흰 테 번쩍 · 「지명!」 0.5초
+func appoint_fx() -> void:
+	appoint_left = APPOINT_FX_SECONDS
+	queue_redraw()
+
+
 ## 상태 이상이 붙음: 머리 위 마름모가 톡 튀어나옴
 func status_fx() -> void:
 	pop_left = POP_SECONDS
@@ -102,8 +114,9 @@ func die_fx() -> void:
 
 
 func _process(delta: float) -> void:
-	if flash_left <= 0.0 and knock_left <= 0.0 and pop_left <= 0.0 and die_left <= 0.0 and intro_lunge_left <= 0.0:
+	if flash_left <= 0.0 and knock_left <= 0.0 and pop_left <= 0.0 and die_left <= 0.0 and intro_lunge_left <= 0.0 and appoint_left <= 0.0:
 		return
+	appoint_left = maxf(appoint_left - delta, 0.0)
 	intro_lunge_left = maxf(intro_lunge_left - delta, 0.0)
 	flash_left = maxf(flash_left - delta, 0.0)
 	knock_left = maxf(knock_left - delta, 0.0)
@@ -177,6 +190,8 @@ func _draw() -> void:
 	if targetable:
 		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2, 0.14))
 		draw_rect(box.grow(4), Color(1.0, 0.85, 0.2), false, 2.0)
+	if appoint_left > 0.0:  # 지명받음 (C-156): 흰 테 번쩍
+		draw_rect(box.grow(5), Color(1, 1, 1, appoint_left / APPOINT_FX_SECONDS), false, 3.0)
 	if lord_alarm and fmod(now, 0.5) < 0.25:
 		draw_rect(box.grow(2), Color(1.0, 0.2, 0.2), false, 3.0)  # 영주를 노리는 예고 바: 붉게 깜빡임
 	var tint := Color.WHITE
@@ -222,6 +237,10 @@ func _draw() -> void:
 	elif enemy and unit.flee_left > 0.0:
 		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), 1.0 - unit.flee_left / maxf(unit.flee_total, 0.01), Color(1.0, 0.85, 0.3))
 		_text_center(Vector2(cx, head_y - 22), "목격자가 달아난다! — 막아라" if unit.witness_flee else "도망칠 셈이다! — 제압", 11, Color(1.0, 0.85, 0.3))
+	if enemy and (focused or reticle_preview):  # 표적 (C-156): 머리 위 붉은 과녁 (고르는 중엔 흐리게)
+		_reticle(Vector2(cx, head_y - 42), Color(1.0, 0.25, 0.2) if focused else Color(1.0, 0.45, 0.4, 0.5))
+	if appoint_left > 0.0:
+		_text_center(Vector2(cx, head_y - 30), "지명!", 13, Color.WHITE)
 	if enemy and unit.witness > 0:  # 목격자 (C-127): 👁 → 🔴
 		var eye := Vector2(box.position.x + 4, box.position.y + 4)
 		draw_circle(eye + Vector2(6, 6), 9.0 * (1.0 + 0.5 * sin(pop_left / POP_SECONDS * PI)), Color(0.85, 0.1, 0.1) if unit.witness == 2 else Color(0.15, 0.15, 0.2, 0.85))
@@ -257,9 +276,18 @@ func _draw() -> void:
 	var text_x: float = cx if enemy else cx + TEXT_SHIFT
 	_text_center(Vector2(text_x, FOOT_Y + NAME_Y), title, 11, Color(1, 1, 1, 0.85))
 	if sub != "":
-		_text_center(Vector2(text_x, FOOT_Y + SUB_Y), sub, 10, Color(0.7, 0.85, 1.0, 0.85) if threat_count == 0 else Color(1.0, 0.55, 0.35))
+		var sub_color: Color = Color(1.0, 0.55, 0.35) if threat_count > 0 else (Color(1.0, 0.82, 0.35) if sub_gold else Color(0.7, 0.85, 1.0, 0.85))
+		_text_center(Vector2(text_x, FOOT_Y + SUB_Y), sub, 10, sub_color)
 	if focused:
-		_text(Vector2(4, 12), "◎ 집중", 11, Color(1.0, 0.4, 0.3))
+		_text(Vector2(4, 12), "◎ 표적", 11, Color(1.0, 0.4, 0.3))
+
+
+## 과녁 (C-156): 동그라미 둘 + 십자
+func _reticle(c: Vector2, color: Color) -> void:
+	draw_arc(c, 9.0, 0.0, TAU, 24, color, 2.0)
+	draw_arc(c, 4.0, 0.0, TAU, 16, color, 2.0)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(c + d * 6.0, c + d * 13.0, color, 2.0)
 
 
 ## 쓰러진 자리: 가라앉으며 흐려지는 그림자 (C-124)

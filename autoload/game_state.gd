@@ -46,6 +46,8 @@ var prep_from_territory: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
 var battle_auto: bool = false
 var battle_speed: int = 1
+## 켜 둔 전체 명령 (C-156, Stance 값 · 없음 -1): 다음 전투에도 이어짐. 저장 안 함 (게임을 끄면 없음)
+var battle_command: int = -1
 ## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
 const SETTINGS_PATH: String = "user://settings.cfg"
 var fx_shake: bool = true

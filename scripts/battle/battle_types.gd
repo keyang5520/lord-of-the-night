@@ -44,8 +44,9 @@ const ICON_STATUSES: Array[Status] = [Status.BLEED, Status.STUN, Status.WEAKEN, 
 	Status.ATK_UP, Status.DEF_UP, Status.VULNERABLE, Status.TAUNT]
 ## 적 AI: 누구를 노리는가 (enemies.md 4장). 동료도 성향에 따라 같은 함수를 쓴다 (battle.md 0장)
 enum Ai { RANDOM, WEAKEST, FRONT, BACK, LORD_FIRST, COUNTER_HUNTER, FLEE, SUPPORT }
-## 동료 성향 (battle.md 0장, C-045): 공격 · 균형(기본) · 보호
-enum Stance { AGGRESSIVE, BALANCED, PROTECT }
+## 동료 성향 (battle.md 4-2, C-045 · C-156): 공격 · 균형(기본) · 보호 · 끊기 (예고 바 · 도망 바를 띄운 적 먼저)
+## 저장에 숫자로 들어가므로 새 값은 끝에만 붙임
+enum Stance { AGGRESSIVE, BALANCED, PROTECT, INTERRUPT }
 ## 동료 스킬의 켜지는 조건 (effects.md 4장 동료 AI용, skills.csv ai_condition). 값은 SkillData.ai_value
 ## ENEMY_CASTING: 예고 바를 띄운 적이 있음 (그 적이 대상), LORD_TARGETED: 예고 바가 영주를 노림 (C-051)
 enum AiCondition { ALWAYS, ALLY_HP_BELOW, LORD_HP_BELOW, ENEMY_COUNT_FROM, ENEMY_HP_BELOW, TARGET_HAS,
@@ -79,6 +80,13 @@ const STANCE_NAMES: Dictionary = {
 	Stance.AGGRESSIVE: "공격",
 	Stance.BALANCED: "균형",
 	Stance.PROTECT: "보호",
+	Stance.INTERRUPT: "끊기",
+}
+## 전체 명령 (C-156): 그 전투 동안 동료 전원의 성향을 덮어씀. 명령 = 성향 값
+const COMMAND_NAMES: Dictionary = {
+	Stance.AGGRESSIVE: "몰아쳐라",
+	Stance.PROTECT: "지켜라",
+	Stance.INTERRUPT: "끊어라",
 }
 ## 조건만 맞으면 계속 효과를 내는 패시브 발동 조건 (전투 시작·자기 행동·N초부터처럼 "그때 한 번"인 것은 제외)
 const CONTINUOUS_TRIGGERS: Array[Trigger] = [Trigger.ALWAYS, Trigger.PARTY_HAS, Trigger.HP_BELOW, Trigger.IN_ROW,
