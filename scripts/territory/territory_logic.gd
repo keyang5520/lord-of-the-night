@@ -1075,6 +1075,12 @@ static func resource_name(key: String) -> String:
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else key
 
 
+## 재료 이름 + 방향 글자 (C-169): 「빛바랜 경전 (남)」. 방향이 없는 자원은 이름만
+func material_label(key: String) -> String:
+	var dir: String = String(rules.material_dir.get(key, ""))
+	return resource_name(key) + (" (%s)" % dir if dir != "" else "")
+
+
 ## 비용 → "금화 10 · 나무 20 · 돌 10" (0은 뺌)
 static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []

@@ -226,7 +226,7 @@ func _rebuild_detail() -> void:
 	for key: String in d.cost:
 		var have: int = _t.amount_of(key)
 		var want: int = int(d.cost[key])
-		mats.append(["%s %d / %d %s" % [TerritoryLogic.resource_name(key), have, want, "✓" if have >= want else "✗"], Color(0.6, 0.9, 0.6) if have >= want else RED])
+		mats.append(["%s %d / %d %s" % [_t.material_label(key), have, want, "✓" if have >= want else "✗"], Color(0.6, 0.9, 0.6) if have >= want else RED])
 	_row("재료", mats)
 	_row("시간", [["%d시간" % d.hours, Color(0.92, 0.9, 0.85)]])
 	var gap := Control.new()

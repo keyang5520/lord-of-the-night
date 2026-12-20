@@ -62,6 +62,7 @@ func _init() -> void:
 	_run("C-163 즉결: 조건 · [싸운다] / [즉결] · 같은 시드 자동 전투와 같음", _test_instant)
 	_run("C-160 저울 밤 전투 기본 효과: 실시간 · 영주 차례 멈춤 · 즉결 · 사냥 접근 모두 같은 전투 시작", _test_scale_battle_paths)
 	_run("C-161: 의심 10구간 → 밤 지도 (끄나풀 · 현상금 사냥꾼 · 수도원 +1레벨 · 종 · 늑대 거래)", _test_suspicion_bands)
+	_run("C-169: 재료 길잡이 (방향 글자 · 핀 창 마법 재료)", _test_material_hints)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2528,3 +2529,40 @@ func _test_scale_battle_paths() -> void:
 	kind.prayer_used = true
 	run.battle_done_lines(kind, run.night_encounter(asks[0]))
 	_check(run.prayer_spent and not run.night_encounter(asks[0]).edicts.has("land_prayer"), "기도를 받은 뒤엔 그 밤 다음 전투에 안 넘김")
+
+
+## C-169: 핀 창 마법 재료 (숫자 없이) · 연구 재료는 핀 창에 없음 · 재료 방향 글자
+func _test_material_hints() -> void:
+	var night := _night(10)
+	var crypt: String = ""
+	var ore: String = ""
+	var dwarf: String = ""
+	var early: String = ""
+	for s: Dictionary in night.map.sites:
+		var id: String = String(s.id)
+		if crypt == "" and s.has("depth") and String(s.get("realm", "")) == "south":
+			crypt = id
+		if ore == "" and bool(s.get("ore", false)):
+			ore = id
+		if dwarf == "" and bool(s.get("dwarf", false)):
+			dwarf = id
+		if early == "" and String(s.get("realm", "")) == "north" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) <= 7 and not bool(s.get("dwarf", false)) and not bool(s.get("ore", false)):
+			early = id
+	night.pins[crypt] = _pin("ruin", crypt, ["wraith"])
+	night.pins[ore] = _pin("gather", ore)
+	night.pins[dwarf] = _pin("beast", dwarf, ["ore_beast"])
+	night.pins[early] = _pin("beast", early, ["wolf"])
+	_check(night.pin_magic(crypt) == ["soul_ash"] and night.pin_tooltip(crypt).contains("영혼 재"), "남 묘소 핀: 영혼 재 (%s)" % [night.pin_magic(crypt)])
+	_check(night.pin_magic(ore).has("mana_ore"), "북 갱도 핀: 마석 원석")
+	_check(night.pin_magic(dwarf).has("rune_stone"), "북 드워프 칸 전투: 룬 돌")
+	_check(not night.pin_magic(early).has("rune_stone"), "북 들머리 전투엔 룬 돌 없음")
+	var swarm: String = "w_t3"
+	night.pins[swarm] = _pin("beast", swarm, ["spider|bat_swarm", "were_scout"])
+	_check(night.pin_magic(swarm) == ["shadow_silk", "moon_fang"], "무리: 거미 · 박쥐 떼 = 그림자 비단 · 늑대인간 정찰병 = 달의 송곳니")
+	night.pins[swarm] = _pin("caravan", swarm, ["bandit"])
+	_check(night.pin_magic(swarm).has("alch_oil"), "상단 행렬: 연금 기름")
+	for id: String in [crypt, ore, dwarf, early, swarm]:
+		for mat: String in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
+			_check(not night.pin_magic(id).has(mat) and not night.pin_tooltip(id).contains(TerritoryLogic.resource_name(mat)), "핀 창에 연구 재료 %s 없음 (%s)" % [mat, id])
+	var t := TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres"))
+	_check(t.material_label("faded_scripture") == "빛바랜 경전 (남)" and t.material_label("rune_stone") == "룬 돌 (북)" and t.material_label("mana_stone") == "마석" and t.material_label("wood") == "나무", "방향 글자: 연구 · 마법 재료만, 가공품은 없음")

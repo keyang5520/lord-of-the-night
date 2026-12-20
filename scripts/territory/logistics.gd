@@ -208,7 +208,7 @@ func group_empty(group: String) -> bool:
 ## 줄 툴팁: 「나무 22 / 100 · 오늘 +14 · −6」
 func row_tip(res: String) -> String:
 	var cap: int = capacity(res)
-	return "%s %d%s · 오늘 +%d · −%d" % [TerritoryLogic.resource_name(res), stock(res), " / %d" % cap if cap >= 0 else "",
+	return "%s %d%s · 오늘 +%d · −%d" % [_terr().material_label(res), stock(res), " / %d" % cap if cap >= 0 else "",
 		int(today_in.get(res, 0)), int(today_out.get(res, 0))] + bound_line(res)
 
 

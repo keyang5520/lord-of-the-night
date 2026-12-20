@@ -1040,7 +1040,46 @@ func hover_lines(site_id: String) -> PackedStringArray:
 		lines.append("잠김 — " + lock)
 	if bool(pin.get("scented", false)) and pin_blood(pin) > 0:
 		lines.append("얻을 피 약 %d" % pin_blood(pin))
+	if not pin_magic(site_id).is_empty():
+		lines.append(magic_line(site_id))
 	return lines
+
+
+## 이 핀에서 나올 수 있는 마법 재료 (C-169 핀 창 재료 아이콘, 숫자 없이): 묘소 = 영혼 재 · 갱도 = 마석 원석 · 드워프 칸 전투 = 룬 돌 ·
+## 남은 전투의 적 (magic_kill) · 상단 행렬 · 도적 금고 = 연금 기름. 연구 재료 4는 쓰지 않음
+func pin_magic(site_id: String) -> Array[String]:
+	var list: Array[String] = []
+	var pin: Dictionary = pin_at(site_id)
+	var s: Dictionary = map.site(site_id)
+	if pin.is_empty() or s.is_empty():
+		return list
+	var add: Callable = func(id: String) -> void:
+		if not list.has(id):
+			list.append(id)
+	var battle: bool = is_battle_pin(pin)
+	if battle and s.has("depth"):
+		add.call("soul_ash")
+	if bool(s.get("ore", false)) or bool(s.get("crystal", false)):
+		add.call("mana_ore")
+	if battle and bool(s.get("dwarf", false)):
+		add.call("rune_stone")
+	if battle:
+		var kill: Dictionary = {}
+		for entry in rules.magic_kill.split("|", false):
+			kill[entry.get_slice(":", 0)] = entry.get_slice(":", 1)
+		var battles: Array = pin.get("battles", [])
+		for i in range(int(pin.get("index", 0)), battles.size()):
+			for id in String(battles[i]).split("|", false):
+				if kill.has(id):
+					add.call(String(kill[id]))
+	if String(pin.kind) == "caravan" or (String(pin.kind) == "bandit" and Array(pin.get("battles", [])).size() > 1 and not bool(pin.get("inner_done", false))):
+		add.call("alch_oil")
+	return list
+
+
+## 핀 창 재료 줄 (C-169): 「◆ 영혼 재 · ◆ 마석 원석」 (아이콘 자리, 숫자 없음)
+func magic_line(site_id: String) -> String:
+	return "재료: " + " · ".join(pin_magic(site_id).map(func(id: String) -> String: return "◆ " + TerritoryLogic.resource_name(id)))
 
 
 ## 핀 툴팁 줄들: 종류 · 위험도 · 보상 · 이동 시간 · (리라) 적 구성
@@ -1060,6 +1099,8 @@ func pin_tooltip(site_id: String) -> String:
 		elif is_battle_pin(pin):
 			lines.append("도착하면 바로 전투" + (" (아주 약한 무리)" if danger(pin) == 0 else ""))
 		lines.append("보상: " + _reward_hint(pin))
+		if not pin_magic(site_id).is_empty():
+			lines.append(magic_line(site_id))
 		if bool(pin.get("scented", false)) and pin_blood(pin) > 0:
 			lines.append("피 냄새: 피 약 %d" % pin_blood(pin))
 		if rage_of(pin) > 0:  # 드워프 핀 (C-053 ⑥): 분노 미리 알림

@@ -215,7 +215,7 @@ func _cell(res: String, group: String) -> Control:
 	b.clip_text = true
 	b.text = "%s\n%d" % [TerritoryLogic.resource_name(res), now]
 	b.add_theme_font_size_override("font_size", 11)
-	b.tooltip_text = "%s  %d / %d" % [TerritoryLogic.resource_name(res), now, cap]
+	b.tooltip_text = "%s  %d / %d" % [_t.material_label(res), now, cap]
 	var style := StyleBoxFlat.new()
 	style.bg_color = (GROUP_COLORS[group] as Color).darkened(0.65)
 	style.set_border_width_all(2 if res == picked else 1)
