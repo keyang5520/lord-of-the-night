@@ -190,6 +190,36 @@ func _run() -> void:
 	await _click(scene._pause_button, MOUSE_BUTTON_LEFT)
 	_check(scene._paused and scene._menu_panel.visible, "[메뉴] = 일시정지 + 메뉴 창")
 	await _click(scene._pause_button, MOUSE_BUTTON_LEFT)
+
+	print("[전투 앞 연출 (C-167 브람 구출)]")
+	var enc: EncounterData = (load("res://data/encounters/stage1_06.tres") as EncounterData).duplicate()
+	enc.intro = "bram_rescue"
+	game_state.run = null
+	game_state.field_encounter = null
+	game_state.selected_encounter = enc
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	scene = current_scene
+	var intro: Control = scene.find_child("BattleIntro", true, false)
+	var guest: BattleUnit = intro._unit("guest") if intro != null else null
+	var lord_view: SlotView = scene._view_of(scene._logic.get_lord())
+	_check(intro != null and not scene._card_box.visible and not scene._auto_button.is_visible_in_tree() and not scene._pause_button.is_visible_in_tree(), "연출 중: 카드 · [자동] · [메뉴] 숨김")
+	_check(lord_view != null and not lord_view.visible and guest != null and guest.hp == guest.data.max_hp, "처음 화면: 영주 칸 비어 있음 · 브람 HP 가득")
+	await _key(KEY_SPACE)
+	await _wait_until(func() -> bool: return false, 0.6)
+	_check(is_equal_approx(scene._logic.time, 0.0) and not scene._paused, "연출 동안 전투 시계 멈춤 · Space는 일시정지가 아님")
+	await _key(KEY_ENTER)  # 해설: 글이 다 보이게 → 다음
+	await _key(KEY_ENTER)
+	await _wait_until(func() -> bool: return not intro._say.is_empty() and String(intro._say.who) == "bram", 5.0)
+	_check(guest.hp == guest.data.max_hp - roundi(guest.data.max_hp * 0.3), "늑대가 물면 브람 HP 70%% (%d/%d)" % [guest.hp, guest.data.max_hp])
+	await _click(scene.find_child("IntroSkip", true, false), MOUSE_BUTTON_LEFT)
+	_check(guest.hp == guest.data.max_hp - roundi(guest.data.max_hp * 0.3) and lord_view.visible, "[건너뛰기]: 브람 HP 70% 그대로 (두 번 안 깎임) · 미라벨 나타남")
+	var started: bool = await _wait_until(func() -> bool: return scene._intro == null, 4.0)
+	_check(started and scene._card_box.visible and scene._auto_button.is_visible_in_tree() and lord_view.visible and is_equal_approx(lord_view.modulate.a, 1.0), "[건너뛰기] → 「전투 시작」 → 카드 · 버튼 보임 · 미라벨이 영주 칸에")
+	var flows: bool = await _wait_until(func() -> bool: return scene._logic.time > 0.5, 4.0)
+	_check(flows, "연출이 끝나면 싸움 시작 (%.1f초)" % scene._logic.time)
+	game_state.selected_encounter = null
 	game_state.battle_auto = false
 	game_state.battle_speed = 1
 

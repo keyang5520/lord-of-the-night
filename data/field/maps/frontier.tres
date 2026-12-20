@@ -7681,13 +7681,12 @@ tutorial = {
 "tclue": 2
 }, {
 "battles": ["wolf|wolf|wolf"],
-"fight_label": "뛰어든다",
 "guest": "h_bram",
+"intro": "bram_rescue",
 "kind": "beast",
 "lessons": [3],
 "level": 1,
 "site": "w_t4",
-"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.",
 "tclue": 3,
 "title": "몰린 사냥꾼",
 "tmult": [0.6, 0.6]

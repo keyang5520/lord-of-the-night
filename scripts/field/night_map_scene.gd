@@ -474,6 +474,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 	GameState.field_encounter.enemy_atk_mult = float(request.get("enemy_atk_mult", 1.0))
 	GameState.field_encounter.no_enrage = bool(request.get("no_enrage", false))
 	_run.add_guest_ally(GameState.field_encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
+	GameState.field_encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
 	await get_tree().create_timer(0.4).timeout

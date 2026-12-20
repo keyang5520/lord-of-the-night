@@ -49,3 +49,5 @@ extends Resource
 @export var memory_boss_ok: bool = true
 ## 갈증 게이지 (C-128): 이 밤 지금까지 찬 양 (런이 넣고, 전투가 끝나면 런이 받아 감)
 @export var thirst: float = 0.0
+## 전투 앞 연출 (C-167): data/battle/intros/<id>.tres. "" = 없음. 밤 지도가 런에 한 번만 실어 보냄
+@export var intro: String = ""

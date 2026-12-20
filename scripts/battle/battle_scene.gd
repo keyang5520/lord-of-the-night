@@ -47,6 +47,8 @@ var _hunters_saved: int = 0
 var _backdrop: CrusadeBackdrop
 var _intro_left: float = 0.0
 const CRUSADE_INTRO_SEC: float = 5.0
+## 전투 앞 연출 (C-167 브람 구출): 떠 있는 동안 전투 시계 멈춤 · 전투 단축키 안 받음
+var _intro: BattleIntro = null
 ## 튜토리얼: 이미 띄운 순간 안내
 var _lesson_shown: Dictionary = {}
 ## 이 전투에서 영주 카드를 쓴 수 (C-150: 서장 결과 창 한 줄)
@@ -89,6 +91,9 @@ var _banner_label: Label
 var _title_label: Label
 var _pause_button: Button
 var _speed_button: Button
+## 오른쪽 위 (시간 · [메뉴]) · 오른쪽 아래 ([자동] · 속도): 전투 앞 연출 동안 숨김 (C-167)
+var _top_right: HBoxContainer
+var _bottom_right: VBoxContainer
 var _auto_button: Button
 var _lord_label: Label
 var _card_box: HBoxContainer
@@ -134,6 +139,39 @@ func _ready() -> void:
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
 	_set_auto(GameState.battle_auto and not tough and not GameState.hunters_battle)
 	_set_speed(GameState.battle_speed)
+	var intro_data: BattleIntroData = _load_intro()
+	if intro_data != null:  # 전투 앞 연출 (C-167): 끝나면 _begin (그동안 전투 시계 멈춤 · 카드 · 버튼 숨김)
+		_set_battle_ui(false)
+		_intro = BattleIntro.new()
+		_intro.setup(self, intro_data)
+		_intro.finished.connect(func() -> void:
+			_intro.queue_free()
+			_intro = null
+			_set_battle_ui(true)
+			_begin(tough))
+		add_child(_intro)
+		_refresh()
+		return
+	_begin(tough)
+
+
+## 전투 앞 연출 데이터 (C-167): encounter.intro → data/battle/intros/<id>.tres
+func _load_intro() -> BattleIntroData:
+	if encounter.intro == "":
+		return null
+	var path: String = "res://data/battle/intros/%s.tres" % encounter.intro
+	return load(path) as BattleIntroData if ResourceLoader.exists(path) else null
+
+
+## 연출 동안 숨기는 것 (C-167): 카드 줄 (아이템 · 기억 · 갈증 게이지 포함) · [자동] · 속도 · [메뉴]
+func _set_battle_ui(on: bool) -> void:
+	_card_box.visible = on
+	_top_right.visible = on
+	_bottom_right.visible = on
+
+
+## 싸움 시작: 시작 안내 → 전투 시계 → 처음 안내 대화창
+func _begin(tough: bool) -> void:
 	if LESSONS.has(encounter.lesson):
 		if encounter.lesson == "tutorial_1":
 			_set_auto(false)  # 첫 전투는 카드를 직접 눌러 보게
@@ -331,6 +369,9 @@ func _queue_hunter_waves(run: RunState) -> void:
 
 func _process(delta: float) -> void:
 	_shake_tick(delta)
+	if _intro != null:  # 전투 앞 연출 (C-167): 시간이 흐르지 않음, 그림만
+		_refresh()
+		return
 	if _over:
 		return
 	if _pending_card != null:
@@ -623,6 +664,8 @@ func _set_auto(on: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _intro != null:  # 전투 앞 연출 (C-167): 연출이 입력을 받음
+		return
 	if not event.is_pressed() or event.is_echo():
 		return
 	if _intro_left > 0.0:  # 교단의 진격 연출 넘기기
@@ -1175,6 +1218,7 @@ func _build_ui() -> void:
 
 	# 오른쪽 위: 전투 시간 · [메뉴] (누르면 일시정지 + 메뉴)
 	var top_right := HBoxContainer.new()
+	_top_right = top_right
 	top_right.add_theme_constant_override("separation", 10)
 	_pin(top_right, Control.PRESET_TOP_RIGHT, Rect2(-190, 10, 176, 40))
 	add_child(top_right)
@@ -1191,6 +1235,7 @@ func _build_ui() -> void:
 
 	# 오른쪽 아래: [자동] · [▶▶]
 	var bottom_right := VBoxContainer.new()
+	_bottom_right = bottom_right
 	bottom_right.add_theme_constant_override("separation", 8)
 	_pin(bottom_right, Control.PRESET_BOTTOM_RIGHT, Rect2(-140, -112, 124, 100))
 	add_child(bottom_right)

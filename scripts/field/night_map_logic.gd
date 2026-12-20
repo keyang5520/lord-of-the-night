@@ -644,14 +644,16 @@ func _scaled(total: int) -> int:
 
 ## 사냥 연쇄 (C-118): 방금 전투를 이겼고 to가 도착하면 바로 싸우는 옆 칸 전투 핀인가 (연쇄 chain_max까지)
 func chain_target(to: String) -> bool:
-	return chain_hot and chain < rules.chain_max and _fights_on_arrival(pin_at(to))
+	return chain_hot and chain < rules.chain_max and _fights_on_arrival(pin_at(to)) and not pin_at(to).has("intro")  # 전투 앞 연출 핀 (C-167)은 걸어서 30분
 
 
-## 도착하면 곧장 전투가 되는 핀인가 (첫 전투가 남은 전투 핀)
+## 도착하면 곧장 전투가 되는 핀인가 (첫 전투가 남은 전투 핀). 전투 앞 연출 핀 (C-167 몰린 사냥꾼)도 도착 즉시
 func _fights_on_arrival(pin: Dictionary) -> bool:
 	if pin.is_empty() or not is_battle_pin(pin) or int(pin.get("index", 0)) != 0 or bool(pin.get("freed", false)):
 		return false
-	if String(pin.kind) == "core" or pin.has("story"):  # 결전 · 서장 글 핀 (C-139 몰린 사냥꾼)은 확인하고 시작
+	if pin.has("intro"):
+		return true
+	if String(pin.kind) == "core" or pin.has("story"):  # 결전 · 글 핀 (서브 퀘스트 · 옛 저장의 몰린 사냥꾼)은 확인하고 시작
 		return false
 	return String(pin.kind) != "boss" or strong_lock_reason(_pin_site(pin)) == ""
 
@@ -1015,7 +1017,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 				pin.event = String(entry.event)
 			if String(entry.kind) == "clue" and not entry.has("battles"):  # 튜토리얼 흔적은 지키는 적 없이 살피기만
 				pin.battles = []
-			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label", "tmult"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139) · 서장 적 배율 (C-146)
+			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label", "tmult", "intro"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139) · 서장 적 배율 (C-146) · 전투 앞 연출 (C-167)
 				if entry.has(key):
 					pin[key] = entry[key]
 			pin.tutorial = true  # 서장 고정 핀 (C-146)
@@ -3323,6 +3325,10 @@ func _request_pin_battle(pin: Dictionary) -> void:
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
+	var intro: String = String(pin.get("intro", "")) if index == 0 else ""
+	if intro != "" and not flags.has("seen:" + intro):  # 전투 앞 연출 (C-167): 런에 한 번
+		flags["seen:" + intro] = true
+		_battle.intro = intro
 	var tmult: Array = pin.get("tmult", []) if west_only else []
 	if tmult.size() >= 2:  # 서장 적 배율 (C-146): HP · 공격력
 		_battle.enemy_hp_mult = float(tmult[0])

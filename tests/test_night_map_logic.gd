@@ -224,7 +224,7 @@ func _test_route() -> void:
 	_check(boss.gate_cleared("north") and boss.can_move("n_t18") and boss.flags.has("slain:n_t17"), "문지기를 이기면 안쪽 길이 열림 (다시 안 나옴)")
 
 
-## C-139 · C-146 서장 1밤: 서 줄기 한 줄 (성 · 서 1~5칸만, 앞 칸을 끝내야 다음 칸). 서 1칸 늑대 2 → 2칸 우두머리 (흔적 ①) → 3칸 큰 발자국 (흔적 ②, 전투 없음) → 4칸 몰린 사냥꾼 (글 → [뛰어든다], 브람이 함께 · 흔적 ③)
+## C-139 · C-146 서장 1밤: 서 줄기 한 줄 (성 · 서 1~5칸만, 앞 칸을 끝내야 다음 칸). 서 1칸 늑대 2 → 2칸 우두머리 (흔적 ①) → 3칸 큰 발자국 (흔적 ②, 전투 없음) → 4칸 몰린 사냥꾼 (도착하면 바로 전투 + 전투 앞 연출 C-167, 브람이 함께 · 흔적 ③)
 func _test_tutorial_night1() -> void:
 	var night: NightMapLogic = _night(1, ["lord"], 22 * 60)
 	night.west_only = true
@@ -262,12 +262,18 @@ func _test_tutorial_night1() -> void:
 	_check(requests.size() == 2 and night.pin_options()[0].id == "search", "서 3칸 큰 발자국: 전투 없이 [살핀다]")
 	night.act("search")
 	_check(night.tutorial_clue_count() == 2, "흔적 ② 큰 발자국")
+	var t3: int = night.minutes
 	night.move_to("w_t4")
-	var opts: Array[Dictionary] = night.pin_options()
-	_check(requests.size() == 2 and night.pin_title().contains("활을 든 사내") and opts[0].id == "fight" and String(opts[0].label) == "뛰어든다", "서 4칸: 바로 싸우지 않고 글 → [뛰어든다]")
+	_check(requests.size() == 3 and night.minutes - t3 == 30 and not night.pins.w_t4.has("fight_label") and not night.pins.w_t4.has("story"), "서 4칸: 도착하면 바로 전투 (핀 창 · 버튼 없음, 이동 30분, C-167)")
 	_check(night.move_block_reason("w_t5") != "", "송곳니 굴은 아직 (흔적 2/3)")
-	night.act("fight")
-	_check(requests.size() == 3 and String(requests[2].guest) == "h_bram" and bool(requests[2].retreat) and int(requests[2].lesson) == 3, "전투 3: 브람이 함께 (손님 아군) · 져도 물러남")
+	_check(String(requests[2].guest) == "h_bram" and bool(requests[2].retreat) and int(requests[2].lesson) == 3, "전투 3: 브람이 함께 (손님 아군) · 져도 물러남")
+	_check(String(requests[2].get("intro", "")) == "bram_rescue" and night.flags.has("seen:bram_rescue"), "전투 요청에 전투 앞 연출 bram_rescue · 런에 한 번 깃발")
+	var again: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), night.rules)
+	var again_req: Array[Dictionary] = []
+	again.battle_requested.connect(func(r: Dictionary) -> void: again_req.append(r))
+	again._battle = {}
+	again.act("fight")
+	_check(again_req.size() == 1 and String(again_req[0].get("intro", "")) == "", "같은 런에서 다시 그 핀: 연출 없이 바로 전투")
 	var save: Dictionary = night.to_dict()
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.tutorial_clue_count() == 3 and night.strong_state("w_t5") == "open" and night.rage_now("west") == 0, "흔적 ③ 브람의 증언 → 굴이 열림 (서장엔 분노 없음)")

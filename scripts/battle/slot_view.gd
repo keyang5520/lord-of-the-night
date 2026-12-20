@@ -33,6 +33,10 @@ var knock_left: float = 0.0
 var pop_left: float = 0.0
 var die_left: float = 0.0
 var ghost: BattleUnit = null
+## 전투 앞 연출 (C-167, 실제 시간): 튀어 나가기 · 예고 바만 (0~1, -1 = 없음) · 그 위 글
+var intro_lunge_left: float = 0.0
+var intro_cast: float = -1.0
+var intro_cast_text: String = ""
 
 var team: BattleUnit.Team
 var slot: int
@@ -70,6 +74,18 @@ func hit_fx() -> void:
 	queue_redraw()
 
 
+## 전투 앞 연출 (C-167): 상대 쪽으로 튀어 나갔다 돌아옴 (전투 시계와 상관없이)
+func lunge_fx() -> void:
+	intro_lunge_left = LUNGE_SECONDS
+	queue_redraw()
+
+
+## 전투 앞 연출 (C-167): 흰 번쩍 없이 뒤로 살짝 밀림 (몸을 돌림)
+func shake_fx() -> void:
+	knock_left = KNOCK_SECONDS
+	queue_redraw()
+
+
 ## 상태 이상이 붙음: 머리 위 마름모가 톡 튀어나옴
 func status_fx() -> void:
 	pop_left = POP_SECONDS
@@ -86,8 +102,9 @@ func die_fx() -> void:
 
 
 func _process(delta: float) -> void:
-	if flash_left <= 0.0 and knock_left <= 0.0 and pop_left <= 0.0 and die_left <= 0.0:
+	if flash_left <= 0.0 and knock_left <= 0.0 and pop_left <= 0.0 and die_left <= 0.0 and intro_lunge_left <= 0.0:
 		return
+	intro_lunge_left = maxf(intro_lunge_left - delta, 0.0)
 	flash_left = maxf(flash_left - delta, 0.0)
 	knock_left = maxf(knock_left - delta, 0.0)
 	pop_left = maxf(pop_left - delta, 0.0)
@@ -147,6 +164,8 @@ func _draw() -> void:
 	var since: float = now - unit.acted_at
 	if since >= 0.0 and since < LUNGE_SECONDS:
 		lunge = sin(since / LUNGE_SECONDS * PI) * 16.0 * (-1.0 if enemy else 1.0)
+	if intro_lunge_left > 0.0:  # 전투 앞 연출 (C-167)
+		lunge += sin((1.0 - intro_lunge_left / LUNGE_SECONDS) * PI) * 16.0 * (-1.0 if enemy else 1.0)
 	if knock_left > 0.0:  # 맞으면 뒤로 밀림 (적 → 오른쪽, 아군 → 왼쪽)
 		lunge += sin((1.0 - knock_left / KNOCK_SECONDS) * PI) * KNOCK_PX * (1.0 if enemy else -1.0)
 	var boss: bool = unit.data.tier == BattleTypes.Tier.BOSS
@@ -193,7 +212,10 @@ func _draw() -> void:
 		var r: float = 6.0 * (1.0 + 0.7 * sin(pop_left / POP_SECONDS * PI))  # 붙을 때 톡 (C-124)
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), m[1])
 		mx += 14.0
-	if enemy and unit.is_casting():
+	if intro_cast >= 0.0:  # 전투 앞 연출 (C-167): 진짜 예고 바 그림 그대로
+		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), intro_cast, Color(1.0, 0.35, 0.2))
+		_text_center(Vector2(cx, head_y - 22), intro_cast_text, 11, Color(1.0, 0.6, 0.4))
+	elif enemy and unit.is_casting():
 		var fill: float = 1.0 - unit.cast_left / maxf(unit.cast_total, 0.01)
 		_bar(Rect2(cx - BAR_W / 2, head_y - 18, BAR_W, 6), fill, Color(1.0, 0.35, 0.2))
 		_text_center(Vector2(cx, head_y - 22), cast_text, 11, Color(1.0, 0.6, 0.4))

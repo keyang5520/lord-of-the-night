@@ -126,12 +126,20 @@ func _run() -> void:
 	var request: Dictionary = {}
 	night.battle_requested.connect(func(r: Dictionary) -> void: request.merge(r, true))
 	night.move_to("w_t4")
-	night.act("fight")
-	_check(String(request.get("guest", "")) == "h_bram", "몰린 사냥꾼 [뛰어든다] → 전투 요청에 손님 브람")
+	_check(String(request.get("guest", "")) == "h_bram" and String(request.get("intro", "")) == "bram_rescue", "몰린 사냥꾼: 도착하면 바로 전투 요청 (손님 브람 · 전투 앞 연출, C-167)")
 	var enc: EncounterData = gs.run.make_field_encounter(request.enemies, int(request.enemy_level), int(request.initiative))
 	var before: int = enc.party.size()
 	gs.run.add_guest_ally(enc, "h_bram")
 	_check(enc.party.size() == before + 1 and String(enc.party[-1].id) == RunState.GUEST_ID, "전투에 브람 (손님 아군)이 들어감")
+	var fight: BattleLogic = BattleLogic.from_encounter(enc, gs.run)
+	var guest_unit: BattleUnit = null
+	for u: BattleUnit in fight.units:
+		if u.data.id == RunState.GUEST_ID:
+			guest_unit = u
+	guest_unit.hp = guest_unit.data.max_hp - roundi(guest_unit.data.max_hp * 0.3)  # 전투 앞 연출의 늑대 한 입 (C-167)
+	var bitten: int = guest_unit.hp
+	fight.start()
+	_check(guest_unit.hp == bitten, "브람은 연출에서 깎인 HP 70%%로 싸움을 시작 (%d/%d)" % [guest_unit.hp, guest_unit.data.max_hp])
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	op.tick({"night": night})
 	var bram: String = op.bram_id()
