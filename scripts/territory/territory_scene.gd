@@ -787,6 +787,10 @@ func _input(event: InputEvent) -> void:
 		_lord_menu.open("companions")
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("tab_party") and not _report_box.visible:  # P: 영주 메뉴의 파티 창 (C-168, 같은 키 = 닫기)
+		_lord_menu.open("party")
+		get_viewport().set_input_as_handled()
+		return
 	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 명단, 6은 영주 메뉴 동료)
 		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
 			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
@@ -2111,20 +2115,28 @@ func _show_portal(from_portal: bool = false) -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
-	var link := Button.new()
-	link.name = "PortalChange"
-	link.text = "파티 · 출전 위치 바꾸기 ›"
-	link.flat = true
-	link.focus_mode = Control.FOCUS_NONE
-	link.size_flags_horizontal = Control.SIZE_SHRINK_END
-	link.add_theme_font_size_override("font_size", 12)
-	link.add_theme_color_override("font_color", Color(0.75, 0.65, 1.0))
-	link.tooltip_text = "출발 준비 화면으로 (지역 · 파티 · 칙령). [닫기]로 영지에 돌아옴"
-	link.pressed.connect(func() -> void:
-		ConfirmBox.close_any()
-		_portal_change())
+	var links := HBoxContainer.new()  # C-168: 「파티 바꾸기 ›」 (영주 메뉴 파티 창) · 「출발 준비 ›」 (출전 위치 · 칙령 · 스킬 · 장신구)
+	links.name = "PortalLinks"
+	links.alignment = BoxContainer.ALIGNMENT_END
+	links.add_theme_constant_override("separation", 12)
+	for entry: Array in [["PortalParty", "파티 바꾸기 ›", "영주 메뉴의 파티 창 (동료 넣기 · 빼기). 다시 성문을 누르면 이 창", func() -> void:
+			ConfirmBox.close_any()
+			_lord_menu.open("party")],
+		["PortalChange", "출발 준비 ›", "출발 준비 화면으로 (출전 위치 · 칙령 · 스킬 · 장신구). [닫기]로 영지에 돌아옴", func() -> void:
+			ConfirmBox.close_any()
+			_portal_change()]]:
+		var link := Button.new()
+		link.name = String(entry[0])
+		link.text = String(entry[1])
+		link.flat = true
+		link.focus_mode = Control.FOCUS_NONE
+		link.add_theme_font_size_override("font_size", 12)
+		link.add_theme_color_override("font_color", Color(0.75, 0.65, 1.0))
+		link.tooltip_text = String(entry[2])
+		link.pressed.connect(entry[3] as Callable)
+		links.add_child(link)
 	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
-		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [info], "after": [link]})
+		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [info], "after": [links]})
 	box.yes_button.disabled = region.is_empty()
 
 
@@ -2182,7 +2194,7 @@ func _fast_to_dusk() -> void:
 		_dusk()
 
 
-## 「파티 · 출전 위치 바꾸기 ›」: 출발 준비 화면 (영지는 그대로, [닫기]로 돌아옴. 낮이면 먼저 18:00까지 빨리 감기)
+## 「출발 준비 ›」 (C-168): 출발 준비 화면 (영지는 그대로, [닫기]로 돌아옴. 낮이면 먼저 18:00까지 빨리 감기)
 func _portal_change() -> void:
 	if _t.dusk_day != _t.day:
 		_portal_after_report = false
@@ -2285,6 +2297,11 @@ func _refresh() -> void:
 		_prompt.text = " / ".join(finished)
 		for line in finished:
 			_log(line)
+	if _run != null:  # 밤 파티 (C-168): 떠난 동료 지우기 · 서장 끝 브람 · 사냥 길드 칸이 늘면 채움 → 알림은 기록으로
+		_run.sync_party()
+		for line: String in _run.take_party_notes():
+			_log(line)
+			_prompt.text = line
 	_grid.queue_redraw()
 	_hud.refresh()
 	_refresh_todos()
@@ -2718,7 +2735,7 @@ func _refresh_side() -> void:
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
 
 
-## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [출정] · [쉬기 ↔ 대련]
+## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [쉬기 ↔ 대련] (밤 파티는 영주 메뉴 「파티」, C-168)
 func _hunters_section() -> void:
 	var r: TerritoryRules = _t.rules
 	_side_label("동료 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
@@ -2732,15 +2749,7 @@ func _hunters_section() -> void:
 		var traits: String = _run.hunter_trait_names(id)
 		_portrait_row(PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
 			int(_run.levels.get(id, 1)), state, ("  ·  " + traits) if traits != "" else "", "  · 오늘 밤 출정" if going.has(id) else ""])
-		var row := HBoxContainer.new()
-		var out := Button.new()
-		out.name = "HunterOut_" + id
-		out.text = "출정 ✓" if bool(h.get("out", true)) else "출정 ✗"
-		out.tooltip_text = "밤에 데려갈지 (칸은 사냥 길드 레벨만큼, 목록 위부터)"
-		out.pressed.connect(func() -> void:
-			h.out = not bool(h.get("out", true))
-			_refresh())
-		row.add_child(out)
+		var row := HBoxContainer.new()  # 밤 파티는 영주 메뉴 「파티」 창에서 (C-168)
 		var duty := Button.new()
 		duty.name = "HunterDuty_" + id
 		duty.text = "낮: 대련장" if String(h.get("duty", "rest")) == "train" else "낮: 숙소에서 쉬기"

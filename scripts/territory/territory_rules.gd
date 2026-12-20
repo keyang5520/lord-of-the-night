@@ -411,7 +411,7 @@ extends Resource
 @export var hunter_glutton_food: int = 1
 @export var hunter_glutton_fatigue: int = 10
 ## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 대련장
-@export var guild_slots: PackedInt32Array = [1, 2, 3]
+@export var guild_slots: PackedInt32Array = [2, 3, 4]
 @export var quarters_beds: PackedInt32Array = [2, 4]
 @export var training_seats: PackedInt32Array = [2, 3]
 ## 대련장 (C-122): 낮에 둔 동료가 받는 경험 = 그날 밤 파티 한 명이 받은 경험 × 비율 (건물 레벨 1 · 2). 영주 레벨 − spar_level_gap까지만

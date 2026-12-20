@@ -1,0 +1,249 @@
+class_name PartyPicker
+extends VBoxContainer
+## 밤 파티 고르기 부품 (C-168): 영주 메뉴 「파티」 창 · 출발 준비 ① 파티 칸이 같이 씀. 웹으로 치면 두 페이지가 같이 쓰는 컴포넌트.
+## 위: 칸 줄 (미라벨 · 동료 칸 = 사냥 길드 칸 · 다음 레벨 칸 🔒, 칸마다 앞줄 / 뒷줄) · 아래: 동료 카드 (동료 창과 같은 카드, 파티에 든 카드는 금색 + ⚔).
+## 누르기: 밖의 카드 → 빈 칸에 · 파티 칸 / 금색 카드 → 빠짐 · 오른쪽 클릭 → 상태창. 바뀐 것은 바로 RunState.party_pick에 (따로 [확인] 없음).
+
+signal changed
+## 오른쪽 클릭 · 미라벨 칸: 그 유닛 상태창 (unit_id)
+signal status_requested(unit_id: String)
+
+const SLOT_SIZE: Vector2 = Vector2(96, 112)
+const MSG_SECONDS: float = 2.0
+
+var run: RunState
+var rules: TerritoryRules
+## 카드 툴팁 (영지 화면의 tip_on(control, key, make)) — 없으면 그냥 tooltip_text
+var tip_on: Callable = Callable()
+var _msg: Label
+var _msg_left: float = 0.0
+## 다시 그린 뒤에도 남길 알림 (2초)
+var _pending_msg: String = ""
+
+
+func setup(p_run: RunState, p_tip_on: Callable = Callable()) -> PartyPicker:
+	run = p_run
+	rules = run._territory_rules()
+	tip_on = p_tip_on
+	name = "PartyPicker"
+	add_theme_constant_override("separation", 8)
+	return self
+
+
+func _ready() -> void:
+	build()
+
+
+func _process(delta: float) -> void:
+	if _msg_left > 0.0:
+		_msg_left -= delta
+		if _msg_left <= 0.0 and is_instance_valid(_msg):
+			_msg.text = ""
+
+
+## 다시 그림 (누를 때마다)
+func build() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+	run.sync_party()
+	var level: int = run.guild_level()
+	var cap: int = run.hunter_slots()
+	var going: Array[String] = run.hunter_party_ids()
+	var bram: String = run.prologue_bram()
+	var shown: Array[String] = []  # 칸에 보이는 동료 (서장 브람 → 고른 순서)
+	if bram != "":
+		shown.append(bram)
+	for id: String in run.party_pick:
+		if shown.size() < maxi(cap, 1 if bram != "" else 0) and not shown.has(id):
+			shown.append(id)
+	var head := Label.new()
+	head.name = "PartyHead"
+	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, 1 if bram != "" else 0), " (사냥 길드 %d레벨)" % level if level > 0 else ""]
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	add_child(head)
+	# 칸 줄
+	var units: Array[UnitData] = [Units.of("lord")]
+	for id: String in going:
+		units.append(Units.of(id))
+	var rows: Dictionary = run.party_rows(units)
+	var slot_row := HBoxContainer.new()
+	slot_row.name = "PartySlots"
+	slot_row.add_theme_constant_override("separation", 6)
+	add_child(slot_row)
+	var lord_slot: Button = _slot("PartySlot_lord", PixelArt.unit("lord"), ["미라벨", "영주", String(rows.get("lord", ""))], Color(0.35, 0.08, 0.14))
+	lord_slot.tooltip_text = "영주 (늘 함께, 뺄 수 없음). 누르면 상태창"
+	lord_slot.pressed.connect(func() -> void: status_requested.emit("lord"))
+	slot_row.add_child(lord_slot)
+	var total: int = maxi(cap, shown.size())
+	for i in total:
+		if i < shown.size():
+			var id: String = shown[i]
+			var h: Dictionary = run.hunter(id)
+			var block: String = run.party_block_reason(id) if id != bram else ""
+			var lines: Array = [String(h.get("name", id)), "%s %s Lv%d" % ["★".repeat(int(h.get("star", 1))), String(rules.hunter_job_names.get(String(h.get("job", "")), "")), int(run.levels.get(id, 1))],
+				"🔒 서장 동안 늘 동행" if id == bram else (block if block != "" else String(rows.get(id, "")))]
+			var slot: Button = _slot("PartySlot_" + id, PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", ""))), lines,
+				Color(0.45, 0.1, 0.1) if block != "" else Color(0.14, 0.16, 0.22))
+			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if id == bram else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창")
+			slot.pressed.connect(_toggle.bind(id))
+			_right_click(slot, id)
+			slot_row.add_child(slot)
+		else:
+			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "동료 카드를 누르면"], Color(0.1, 0.1, 0.12))
+			empty.disabled = true
+			slot_row.add_child(empty)
+	var table: PackedInt32Array = rules.guild_slots
+	if level < table.size():  # 다음 레벨에 열리는 칸 하나
+		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "사냥 길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
+		locked.disabled = true
+		slot_row.add_child(locked)
+	_msg = Label.new()
+	_msg.name = "PartyMsg"
+	_msg.add_theme_font_size_override("font_size", 12)
+	_msg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+	if _msg_left > 0.0:
+		_msg.text = _pending_msg
+	add_child(_msg)
+	if level == 0 and bram == "":
+		_note("사냥 길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
+	# 동료 카드 줄
+	if run.hunter_list.is_empty():
+		var none: Label = _note("아직 동료가 없습니다", Color(1, 1, 1, 0.8))
+		none.name = "PartyEmpty"
+		_note("동료: 사냥꾼 숙소가 있으면 성문 면접에 지원자로", Color(1, 1, 1, 0.6))
+	else:
+		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
+		var grid := GridContainer.new()
+		grid.name = "PartyCards"
+		grid.columns = 5
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 10)
+		var pad := MarginContainer.new()  # ★이 카드 위에 걸쳐서 위 여백
+		pad.add_theme_constant_override("margin_top", 10)
+		pad.add_child(grid)
+		add_child(pad)
+		for h: Dictionary in run.hunter_list:
+			grid.add_child(_card(String(h.id), shown.has(String(h.id)), level > 0 or bram != ""))
+	_note("밤 파티는 성문으로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
+
+
+## 동료 카드 + 아래 한 줄 상태
+func _card(id: String, in_party: bool, guild: bool) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "PartyCard_" + id
+	box.add_theme_constant_override("separation", 2)
+	var info: Dictionary = CompanionCards.info_hunter(run, rules, id)
+	if in_party:
+		info.name = "⚔ " + String(info.name)
+	var card: Button = CompanionCards.make_card(info, PortraitArt.hunter(id, String(info.named), String(info.job)))
+	card.toggle_mode = true
+	card.set_pressed_no_signal(in_party)  # 파티에 든 카드 = 금색 테두리
+	var block: String = run.party_block_reason(id)
+	var dim: bool = (block != "" and not in_party) or not guild
+	if dim:
+		card.modulate = Color(1, 1, 1, 0.45)
+	var tip: String = CompanionCards.tip(info)
+	var why: String = block if block != "" else ("사냥 길드를 지으면 데려갈 수 있음" if not guild else "")
+	if why != "":
+		tip += "\n[color=#ff9977]%s[/color]" % why
+	var map_line: String = String(CompanionCards.JOB_MAP_TEXT.get(String(info.job), ""))
+	if map_line != "" and not tip.contains(map_line):
+		tip += "\n" + map_line
+	if tip_on.is_valid():
+		tip_on.call(card, "party:" + id, func() -> String: return tip)
+	else:
+		card.tooltip_text = tip.replace("[b]", "").replace("[/b]", "").replace("[/color]", "").replace("[color=#ff9977]", "")
+	card.pressed.connect(_toggle.bind(id))
+	_right_click(card, id)
+	box.add_child(card)
+	var state := Label.new()
+	state.name = "State"
+	state.text = _state_text(id)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	state.custom_minimum_size.x = CompanionCards.CARD_SIZE.x
+	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	state.add_theme_font_size_override("font_size", 11)
+	state.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.7))
+	box.add_child(state)
+	return box
+
+
+## 카드 아래 한 줄: 피로 (지침 · 녹초면 공격 −n%) · 배고픔 · 부상 · 쓰러지기 직전
+func _state_text(id: String) -> String:
+	if run.injured.has(id):
+		return "부상 %d일" % int(run.injury_days.get(id, 1))
+	if run.too_tired(id):
+		return "쓰러지기 직전"
+	var fatigue: int = int(run.fatigue.get(id, 0))
+	var text: String = "피로 %d" % fatigue
+	var stage: int = rules.fatigue_stage(fatigue)
+	if stage >= 1:
+		text += " (%s · 공격 −%d%%)" % [["", "지침", "녹초"][mini(stage, 2)], roundi(rules.fatigue_attack_cut[mini(stage, 2)] * 100)]
+	if run.territory != null:
+		var hunger: int = run.territory.companion_hunger_stage(id)  # 배고픔 (C-015)
+		if hunger > 0:
+			text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
+	return text
+
+
+## 누르기: 넣기 · 빼기 (못 하면 아래 한 줄 2초)
+func _toggle(id: String) -> void:
+	var result: String = run.party_toggle(id)
+	if result != "in" and result != "out":
+		_say(result)  # 못 넣음: 아래 한 줄 (다시 그려 눌린 카드 테두리를 되돌림, 한 줄은 남음)
+		build.call_deferred()
+		return
+	changed.emit()  # 영주 메뉴는 창을 통째로 다시 그림 (이 부품도 새로)
+	if is_inside_tree() and not is_queued_for_deletion():
+		build.call_deferred()
+
+
+func _say(text: String) -> void:
+	if is_instance_valid(_msg):
+		_msg.text = text
+	_msg_left = MSG_SECONDS
+	_pending_msg = text
+
+
+func _right_click(control: Control, id: String) -> void:
+	control.gui_input.connect(func(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_RIGHT:
+			status_requested.emit(id)
+			control.accept_event())
+
+
+func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Button:
+	var button := Button.new()
+	button.name = slot_name
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = SLOT_SIZE
+	button.clip_text = true
+	button.add_theme_font_size_override("font_size", 11)
+	button.text = "\n".join(lines.filter(func(l: Variant) -> bool: return String(l) != ""))
+	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.expand_icon = true
+	if face != null:
+		button.icon = face
+		button.add_theme_constant_override("icon_max_width", 44)
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(6)
+	style.set_border_width_all(1)
+	style.border_color = Color(1.0, 0.82, 0.3, 0.6)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, style)
+	return button
+
+
+func _note(text: String, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", color)
+	add_child(label)
+	return label

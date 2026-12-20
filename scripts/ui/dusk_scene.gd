@@ -1,5 +1,5 @@
 extends Control
-## 출발 준비 (screens.md ①, C-068). 영지 성문 확인 창의 「파티 · 출전 위치 바꾸기 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 상태 · 동료 지도 능력 · 소지품 · 성채 보너스
+## 출발 준비 (screens.md ①, C-068). 영지 성문 확인 창의 「출발 준비 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 (영주 메뉴 「파티」 창과 같은 부품, C-168) · 동료 지도 능력 · 소지품 · 성채 보너스
 ## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 교단의 진격은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
@@ -30,7 +30,6 @@ func _ready() -> void:
 	_region = String(_run.departure_region(_night_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
-	GameState.first("first_party")  # 처음 출발 준비 화면 (C-061)
 	if not _run.edicts.is_empty() or not _run.edict_set.drawer.is_empty():
 		GameState.first("first_edict")
 
@@ -130,23 +129,13 @@ func _refresh() -> void:
 	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
 
 	var party: Array[UnitData] = _party()
-	_label("파티 %d / 5칸" % party.size(), 18, Color.WHITE)
-	var tired: PackedStringArray = []
-	for unit_id: String in _run.recruited:
-		if _run.too_tired(unit_id):
-			tired.append(Units.of(unit_id).display_name)
-	if not tired.is_empty():  # 피로 80↑ (C-052)
-		_label("쓰러지기 직전이라 오늘 밤 못 나감: %s (숙소에서 쉬면 하루 −60)" % ", ".join(tired), 13, Color(1.0, 0.55, 0.45))
-	for unit in party:
-		var level: int = _run.levels.get(unit.id, 1)
-		var data: UnitData = unit.at_level(level)
-		var text: String = "%s Lv%d · HP %d · 공격 %d · 방어 %d" % [unit.display_name, level, data.max_hp, data.attack, data.defense]
-		if not unit.is_lord:
-			text += " · 피로 %d" % _run.fatigue.get(unit.id, 0)
-			var fatigue: int = _run.fatigue.get(unit.id, 0)
-			var stage: int = _run._territory_rules().fatigue_stage(fatigue)
-			if stage >= 1:
-				text += "  (%s — 공격 −%d%%)" % [["", "지침", "녹초"][mini(stage, 2)], roundi(_run._territory_rules().fatigue_attack_cut[mini(stage, 2)] * 100)]
+	_label("파티", 18, Color.WHITE)
+	if not hunters:  # 밤 파티 고르기 (C-168): 영주 메뉴 「파티」 창과 같은 부품. 교단의 진격 밤은 그대로 (동료 모두 부르기)
+		var picker := PartyPicker.new().setup(_run)
+		picker.changed.connect(_refresh.call_deferred)
+		_box.add_child(picker)
+	for unit in party:  # 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
+		var text: String = unit.display_name
 		var hunger: int = -1
 		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
 			hunger = _run.territory.companion_hunger_stage(unit.id)

@@ -58,6 +58,7 @@ func _init() -> void:
 	_run("알현: 청원·답", _test_audience)
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
 	_run("사냥꾼 (C-099): 길드 칸 · 숙소 침대 · 부상 · 대련장", _test_hunters)
+	_run("C-168: 밤 파티 고르기 (party_pick) · 저절로 넣기 · 옛 저장", _test_party_pick)
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 사냥꾼 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("영입 쪽지 (C-123): 단계 · 손님방 · 쉬운 길 / 어려운 길 특성 · ★4 자리 전투 · 아침 합류 · ★4 1~2명", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
@@ -4440,9 +4441,9 @@ func _test_hunters() -> void:
 	var b: String = run.add_hunter(5, "archer")
 	_check(run.tonight_party_ids() == ["lord"], "사냥 길드가 없으면 영주 혼자")
 	var guild := _hut(t, "hunters_guild", Vector2i(0, 0))
-	_check(run.tonight_party_ids() == ["lord", a], "길드 1레벨 → 사냥꾼 1명 (%s)" % [run.tonight_party_ids()])
+	_check(run.tonight_party_ids() == ["lord", a, b], "길드 1레벨 → 동료 2명 (C-168, %s)" % [run.tonight_party_ids()])
 	guild.level = 2
-	_check(run.tonight_party_ids() == ["lord", a, b], "길드 2레벨 → 2명")
+	_check(run.tonight_party_ids() == ["lord", a, b] and run.party_capacity() == 3, "길드 2레벨 → 3칸 (동료 2명뿐)")
 	_check(Units.of(b).max_hp >= roundi((load("res://data/units/hunter.tres") as UnitData).max_hp * 1.25) and Units.of(b).display_name == run.hunter(b).name, "★5 궁수: 궁수 틀 × 1.25 · 이름")
 	_check(Array(run.hunter(b).traits).size() == 3 and Array(run.hunter(a).traits).size() == 1, "특성 수: ★5 = 3개 · ★1 = 1개")
 	_check(not run.hunter_room(), "숙소가 없으면 사냥꾼 침대 0")
@@ -4452,8 +4453,8 @@ func _test_hunters() -> void:
 	_check(run.hunter_beds() == 4 and run.hunter_room(), "숙소 2레벨 = 침대 4")
 	quarters.level = 3
 	guild.level = 4
-	_check(run.hunter_beds() == 4 and run.hunter_slots() == 3 and t.rules.guild_slots == PackedInt32Array([1, 2, 3]) and t.rules.quarters_beds == PackedInt32Array([2, 4])
-		and TerritoryLogic.building_data("hunters_guild").max_level == 3 and TerritoryLogic.building_data("hunters_quarters").max_level == 2, "C-121: 데려가는 동료 최대 3 (영주 포함 4) · 가질 수 있는 동료 최대 4")
+	_check(run.hunter_beds() == 4 and run.hunter_slots() == 4 and t.rules.guild_slots == PackedInt32Array([2, 3, 4]) and t.rules.quarters_beds == PackedInt32Array([2, 4])
+		and TerritoryLogic.building_data("hunters_guild").max_level == 3 and TerritoryLogic.building_data("hunters_quarters").max_level == 2, "C-168: 데려가는 동료 최대 4 (영주 포함 5) · 가질 수 있는 동료 최대 4")
 	quarters.level = 2
 	guild.level = 2
 	var beast: String = run.add_hunter(2, "beast")
@@ -5349,3 +5350,42 @@ func _test_home_level2() -> void:
 func _open(t: TerritoryLogic) -> TerritoryLogic:
 	t.unlocks.open_all()
 	return t
+
+
+## C-168: 영주 메뉴 「파티」 창의 규칙 (RunState.party_pick)
+func _test_party_pick() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var a: String = run.add_hunter(1)
+	_check(run.party_pick.is_empty() and run.take_party_notes().is_empty(), "길드가 없으면 합류해도 파티 밖 (알림 없음)")
+	_check(run.party_toggle(a) == "사냥 길드를 지으면 동료를 데려갈 수 있어요", "길드 없이 넣기 → 거절 한 줄")
+	var guild := _hut(t, "hunters_guild", Vector2i(0, 0))
+	run.sync_party()
+	_check(run.party_pick == [a] and run.take_party_notes().size() == 1, "길드 완공 → 늘어난 칸을 목록 위부터 채움 + 알림")
+	var b: String = run.add_hunter(2, "archer")
+	_check(run.party_pick == [a, b] and String(run.take_party_notes()[0]).contains("파티에 들어갔습니다"), "새 동료: 빈 칸이 있으면 저절로 파티에")
+	var c: String = run.add_hunter(3, "beast")
+	_check(run.party_pick == [a, b] and String(run.take_party_notes()[0]).contains("파티 칸이 찼습니다"), "칸이 차 있으면 밖 + 「파티 칸이 찼습니다」")
+	_check(run.party_toggle(c).contains("칸이 찼습니다") and run.party_pick == [a, b], "꽉 찬 칸에 넣기 → 거절")
+	_check(run.party_toggle(a) == "out" and run.party_pick == [b], "파티 동료를 누르면 빠짐")
+	_check(run.party_toggle(c) == "in" and run.party_pick == [b, c] and run.tonight_party_ids() == ["lord", b, c], "밖의 동료를 누르면 빈 칸 (뒤)으로 · 고른 순서 = 칸 순서")
+	guild.level = 2
+	run.sync_party()
+	_check(run.party_pick == [b, c] and run.party_free() == 1, "칸이 늘어도 플레이어가 뺀 동료는 다시 안 넣음")
+	run.injury_days[b] = 2
+	run.injured.append(b)
+	_check(run.party_pick.has(b) and run.tonight_party_ids() == ["lord", c] and run.party_block_reason(b).begins_with("부상 2일"), "다친 동료: 파티에 남되 그 밤엔 안 나감 (칸이 붉게)")
+	_check(run.party_toggle(a) == "in" and run.tonight_party_ids() == ["lord", c, a], "빈 자리는 플레이어가 메움")
+	var rows: Dictionary = run.party_rows(run.tonight_party())
+	_check(rows.get("lord", "") != "" and rows.size() == 3, "앞줄 / 뒷줄 미리 보기 (%s)" % [rows])
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	var loaded: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
+	_check(loaded.party_pick == run.party_pick and loaded.party_out == run.party_out and loaded.tonight_party_ids() == run.tonight_party_ids(), "저장 · 불러오기: 고른 순서 그대로")
+	saved.erase("party_pick")
+	saved.erase("party_out")
+	for h: Dictionary in saved.hunter_list:
+		h["out"] = String(h.id) != a  # 옛 저장의 「출정 ✗」
+	var old: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
+	_check(old.party_pick == [c], "옛 저장: 지금 나가는 사람 (출정 표시 · 안 다침 · 목록 위부터 칸만큼, %s)" % [old.party_pick])
+	run.dismiss_hunter(c)
+	_check(not run.party_pick.has(c), "동료가 떠나면 파티에서도 빠짐")

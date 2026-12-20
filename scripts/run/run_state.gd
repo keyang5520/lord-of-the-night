@@ -103,9 +103,18 @@ var loyalty: Dictionary = {}
 ## 감독 특성 (C-099, 얻을 때 ★별로 한 번 뽑음): 동료 id → [특성 id] · 감독 경험 (레벨은 levels)
 var sup_traits: Dictionary = {}
 var sup_exp: Dictionary = {}
-## 사냥꾼 (C-099): [{id, name, job, star, traits, named, out}] · 다음 id 번호
+## 사냥꾼 (C-099): [{id, name, job, star, traits, named}] · 다음 id 번호
 var hunter_list: Array[Dictionary] = []
 var hunter_seq: int = 1
+## 밤 파티로 고른 동료 id, 칸 순서 (C-168, 영주 메뉴 「파티」 창). 영주 · 서장 브람은 안 넣음 (브람은 서장이 끝날 때 맨 앞에)
+var party_pick: Array[String] = []
+## 플레이어가 파티에서 뺀 동료: 사냥 길드 칸이 늘 때 저절로 다시 넣지 않음
+var party_out: Array[String] = []
+## 지난번에 본 사냥 길드 칸 수 (늘면 늘어난 칸만 저절로 채움) · 서장이 끝나 브람을 맨 앞에 넣었나
+var party_slots_known: int = 0
+var party_bram_set: bool = false
+## 영지 화면이 기록에 옮길 파티 알림 (새 동료 합류 · 칸이 늘어 들어감)
+var party_notes: Array[String] = []
 ## 사냥꾼 부상 (C-099): id → 남은 날 (0이면 나음)
 var injury_days: Dictionary = {}
 ## 무작위 감독 ★1~3 (C-099): [{id, name, star, fit: [건물 id], traits}] · 다음 id 번호
@@ -960,7 +969,7 @@ func next_party() -> Array[UnitData]:
 	return _party_at(night_index if prologue else night_index + 1)
 
 
-## 밤 파티 (C-099): 영주 + 사냥꾼 (출정 표시 · 사냥꾼 목록 순서), 칸 = 사냥 길드 레벨. 다쳤거나 피로 80↑이면 못 나감
+## 밤 파티 (C-099 · C-168): 영주 + 고른 동료 (party_pick 순서), 칸 = 사냥 길드 레벨. 다쳤거나 피로 80↑이면 못 나감
 func _party_at(_night: int) -> Array[UnitData]:
 	var list: Array[UnitData] = [Units.of("lord")]
 	for unit_id: String in hunter_party_ids():
@@ -1054,23 +1063,180 @@ func _hunter_exp(id: String, amount: int, report: Array[String]) -> void:
 	levels[id] = level
 
 
-## 오늘 나갈 사냥꾼 id (영주 빼고, 칸만큼)
+## 오늘 나갈 사냥꾼 id (영주 빼고, 칸만큼): (서장이면 브람) + 고른 동료 중 지금 있고 · 안 다치고 · 피로 80 아래인 사람을 앞에서부터 (C-168)
 func hunter_party_ids() -> Array[String]:
+	sync_party()  # 길드가 막 완공됐거나 동료가 떠났을 때도 맞게
 	var ids: Array[String] = []
 	var slots: int = hunter_slots()
-	var bram: String = opening.bram_id() if opening != null and opening.active() else ""
+	var bram: String = prologue_bram()
 	if bram != "":  # 서장 동안 브람은 늘 동행 (C-143): 파티 칸 · 숙소 · 부상과 상관없이
 		ids.append(bram)
 		slots = maxi(slots, 1)
-	for h: Dictionary in hunter_list:
+	for id: String in party_pick:
 		if ids.size() >= slots:
 			break
-		var id: String = String(h.id)
-		if id == bram:
-			continue
-		if bool(h.get("out", true)) and not injured.has(id) and not too_tired(id):
+		if id != bram and not hunter(id).is_empty() and can_go_out(id):
 			ids.append(id)
 	return ids
+
+
+# ── 밤 파티 고르기 (C-168) ────────────────────────────
+
+## 서장 동안 늘 동행하는 브람의 id ("" = 서장이 아니거나 아직 없음)
+func prologue_bram() -> String:
+	return opening.bram_id() if opening != null and opening.active() else ""
+
+
+## 오늘 밤 나갈 수 있나 (다치지 않음 · 피로 80 아래)
+func can_go_out(id: String) -> bool:
+	return not injured.has(id) and not too_tired(id)
+
+
+## 오늘 밤 못 나가는 이유 ("" = 나갈 수 있음)
+func party_block_reason(id: String) -> String:
+	if injured.has(id):
+		return "부상 %d일 — 오늘 밤 못 나감" % int(injury_days.get(id, 1))
+	if too_tired(id):
+		return "쓰러지기 직전 — 오늘 밤 못 나감"
+	return ""
+
+
+## 사냥 길드 레벨 (다 지은 것, 없으면 0)
+func guild_level() -> int:
+	var level: int = 0
+	if territory != null:
+		for b: Dictionary in territory.buildings:
+			if b.id == "hunters_guild" and int(b.days_left) == 0:
+				level = maxi(level, int(b.get("level", 1)))
+	return level
+
+
+## 고를 수 있는 동료 칸 수 (사냥 길드 칸, 서장 브람이 한 칸)
+func party_capacity() -> int:
+	var slots: int = hunter_slots()
+	if prologue_bram() != "":
+		return maxi(slots, 1) - 1
+	return slots
+
+
+func party_free() -> int:
+	return maxi(party_capacity() - party_pick.size(), 0)
+
+
+## 파티 창에서 동료를 누름: 들어 있으면 빼고, 밖이면 빈 칸에 넣음. 결과 ("in" · "out" · 못 넣는 이유)
+func party_toggle(id: String) -> String:
+	if id == prologue_bram():
+		return "서장 동안 늘 동행"
+	if party_pick.has(id):
+		party_pick.erase(id)
+		if not party_out.has(id):
+			party_out.append(id)
+		return "out"
+	if hunter(id).is_empty():
+		return "없는 동료"
+	if not can_go_out(id):
+		return party_block_reason(id)
+	if hunter_slots() <= 0 and prologue_bram() == "":
+		return "사냥 길드를 지으면 동료를 데려갈 수 있어요"
+	if party_free() <= 0:
+		return "칸이 찼습니다 — 파티 칸의 동료를 눌러 빼세요"
+	party_pick.append(id)
+	party_out.erase(id)
+	return "in"
+
+
+## 빈 칸을 저절로 채움 (C-168): 목록 위부터, 못 나가는 사람 · 플레이어가 뺀 사람 · 서장 브람은 빼고. at_most칸까지. 들어간 id
+func fill_party_slots(at_most: int = 99) -> Array[String]:
+	var added: Array[String] = []
+	var bram: String = prologue_bram()
+	for h: Dictionary in hunter_list:
+		if party_free() <= 0 or added.size() >= at_most:
+			break
+		var id: String = String(h.id)
+		if id == bram or party_pick.has(id) or party_out.has(id) or not can_go_out(id):
+			continue
+		party_pick.append(id)
+		added.append(id)
+	return added
+
+
+## 새 동료가 합류함: 빈 칸이 있으면 저절로 파티에 (C-168)
+func _party_join(id: String) -> void:
+	if id == "" or id == prologue_bram() or party_pick.has(id):
+		return
+	var who: String = String(hunter(id).get("name", id))
+	if party_free() > 0:
+		party_pick.append(id)
+		party_notes.append("%s 오늘 밤 파티에 들어갔습니다" % BattleTypes.josa(who, "이", "가"))
+	elif hunter_slots() > 0:
+		party_notes.append("파티 칸이 찼습니다 — 영주 메뉴 「파티」에서 바꿀 수 있어요")
+
+
+## 파티 맞추기 (영지 화면이 시간마다 · 창을 열 때 부름): 떠난 동료 지우기 · 서장이 끝나면 브람을 맨 앞에 · 사냥 길드 칸이 늘면 늘어난 칸만 채움
+func sync_party() -> void:
+	party_pick = party_pick.filter(func(id: String) -> bool: return not hunter(id).is_empty())
+	if not party_bram_set and opening != null and not opening.active():
+		party_bram_set = true
+		var bram: String = opening.bram_id()
+		if bram != "" and not party_pick.has(bram) and not party_out.has(bram):
+			party_pick.insert(0, bram)
+			while party_pick.size() > party_capacity():
+				party_pick.pop_back()
+	var slots: int = hunter_slots()
+	if slots < party_slots_known:  # 길드가 헐리는 등 칸이 줄면 뒤에서부터 뺌 (다시 늘면 위부터 채움)
+		while party_pick.size() > party_capacity():
+			party_pick.pop_back()
+	elif slots > party_slots_known:
+		for id: String in fill_party_slots(slots - party_slots_known):
+			party_notes.append("%s 오늘 밤 파티에 들어갔습니다" % BattleTypes.josa(String(hunter(id).get("name", id)), "이", "가"))
+	party_slots_known = slots
+
+
+## 불러오기 (C-168). 옛 저장 (party_pick 없음): 옛 규칙 (출정 표시 · 목록 위부터 칸만큼, 서장 브람 빼고)으로 채움
+func _load_party(d: Dictionary) -> void:
+	party_out.assign(Array(d.get("party_out", [])).map(func(x: Variant) -> String: return String(x)))
+	if d.has("party_pick"):
+		party_pick.assign(Array(d.party_pick).map(func(x: Variant) -> String: return String(x)))
+		party_slots_known = int(d.get("party_slots_known", 0))
+		party_bram_set = bool(d.get("party_bram_set", false))
+		return
+	var bram: String = prologue_bram()
+	for h: Dictionary in hunter_list:
+		if party_pick.size() >= party_capacity():
+			break
+		var id: String = String(h.id)
+		if id != bram and bool(h.get("out", true)) and can_go_out(id):
+			party_pick.append(id)
+	party_slots_known = hunter_slots()
+	party_bram_set = opening == null or not opening.active()
+
+
+## 파티 알림을 가져감 (영지 기록으로)
+func take_party_notes() -> Array[String]:
+	var list: Array[String] = party_notes.duplicate()
+	party_notes.clear()
+	return list
+
+
+## 앞줄 · 뒷줄 미리 보기 (make_field_encounter 자리 규칙 그대로): 유닛 id → "앞줄" · "뒷줄"
+func party_rows(units: Array[UnitData]) -> Dictionary:
+	var front: int = 3
+	var back: int = 2
+	var rows: Dictionary = {}
+	for unit in units:
+		var melee: bool = unit.basic_attack != null and unit.basic_attack.reach == BattleTypes.Reach.MELEE
+		if unit.is_lord and lord_back():
+			melee = false
+		if melee and front > 0:
+			front -= 1
+			rows[unit.id] = "앞줄"
+		elif back > 0:
+			back -= 1
+			rows[unit.id] = "뒷줄"
+		elif front > 0:
+			front -= 1
+			rows[unit.id] = "앞줄"
+	return rows
 
 
 ## 파티 평균 레벨 (필드의 약한 적 즉시 처치 판정)
@@ -1206,12 +1372,7 @@ func lord_hp_ratio() -> float:
 
 ## 밤 칸 = 사냥 길드 레벨 (길드가 없으면 0 → 영주 혼자)
 func hunter_slots() -> int:
-	if territory == null:
-		return 0
-	var level: int = 0
-	for b: Dictionary in territory.buildings:
-		if b.id == "hunters_guild" and int(b.days_left) == 0:
-			level = maxi(level, int(b.get("level", 1)))
+	var level: int = guild_level()
 	var table: PackedInt32Array = _territory_rules().guild_slots
 	return table[mini(level, table.size()) - 1] if level > 0 else 0
 
@@ -1260,6 +1421,8 @@ func dismiss_hunter(id: String) -> String:
 	for table: Dictionary in [levels, exp, fatigue, injury_days, hp]:
 		table.erase(id)
 	injured.erase(id)
+	party_pick.erase(id)  # 밤 파티에서도 (C-168)
+	party_out.erase(id)
 	if territory != null:
 		var made: Array[Dictionary] = territory.book.add_new(1, "migrant")
 		if not made.is_empty():
@@ -1301,9 +1464,10 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
 	var id: String = "h%d" % hunter_seq
 	hunter_seq += 1
-	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named, "out": true})  # 영입 쪽지는 쪽지의 특성 (C-123)
+	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named})  # 영입 쪽지는 쪽지의 특성 (C-123)
 	levels[id] = join_level()  # C-122: 영주 레벨 − 2로 합류 (지나간 고르기는 귀환 정산에서)
 	_refresh_hunter_units()
+	_party_join(id)  # 빈 칸이 있으면 저절로 파티에 (C-168)
 	return id
 
 
@@ -3976,7 +4140,7 @@ func to_dict() -> Dictionary:
 		"collected_once": collected_once.duplicate(),
 		"field_flags": field_flags.duplicate(),
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
-		"hunter_list": hunter_list.duplicate(true), "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
+		"hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "party_bram_set": party_bram_set, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
@@ -4173,6 +4337,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	if run.territory != null and not d.get("territory", {}).has("research") and run.cellar_due():  # 옛 저장 (C-154 전): 서장이 끝났으면 지하실 열린 채 (연출 없음)
 		run.territory.research.open_cellar(run.territory)
 		run.territory.research.visited = true
+	run._load_party(d)
 	return run
 
 

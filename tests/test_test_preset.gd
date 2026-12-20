@@ -49,8 +49,8 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(_level_of(t, "carpenter") == 2 and _level_of(t, "storehouse") == 2 and _level_of(t, "hunters_guild") == 2 and _level_of(t, "hunters_quarters") == 2,
 		"건축소 · 창고 · 사냥 길드 · 사냥꾼 숙소 Lv2")
 	_check(t.book.people.size() == 28 and t.book.homeless().size() == 2, "영지민 28 · 노숙 2 (%d · %d)" % [t.book.people.size(), t.book.homeless().size()])
-	_check(run.hunter_list.size() == 3 and run.sup_list.size() == 2 and run.hunter_slots() == 2 and run.hunter_beds() == 4,
-		"사냥꾼 3 · 감독관 2 · 파티 칸 2 · 침대 4 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_beds()])
+	_check(run.hunter_list.size() == 3 and run.sup_list.size() == 2 and run.hunter_slots() == 3 and run.hunter_beds() == 4,
+		"사냥꾼 3 · 감독관 2 · 파티 칸 3 (길드 Lv2, C-168) · 침대 4 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_beds()])
 	var bram: String = run.opening.bram_id()
 	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "브람 Lv5 · 숙소에 입주 (%s)" % bram)
 	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()

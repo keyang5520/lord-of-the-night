@@ -234,7 +234,7 @@ steps = Array[Dictionary]([{
 "title": "잘 곳부터"
 }, {
 "chapter": 3,
-"goal": "사냥 길드 완공 (파티 칸 1)",
+"goal": "사냥 길드 완공 (파티 칸 2)",
 "id": "p_guild",
 "night": false,
 "reward": {

@@ -11,11 +11,11 @@ cost_wood = 15
 cost_stone = 5
 build_seconds = 120
 unlock_by = "night_return"
-effect_text = "밤 동료 칸 = 길드 레벨 (1~3명, C-121)"
+effect_text = "밤 동료 칸 = 길드 레벨 (2~4명, C-168)"
 proto = true
 category = "support"
 purpose = "밤에 데려갈 동료 수를 정함"
-tooltip = PackedStringArray("밤에 데려갈 동료 수 = 길드 레벨", "1레벨 1명 · 3레벨 3명 (영주 포함 최대 4)")
+tooltip = PackedStringArray("밤에 데려갈 동료 수 = 길드 레벨", "1레벨 2명 · 3레벨 4명 (영주 포함 최대 5)")
 max_count = 1
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])

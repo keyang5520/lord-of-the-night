@@ -14,6 +14,7 @@ const ITEMS: Array[Array] = [
 	["edicts", "scroll", "칙령"],
 	["status", "bat", "상태창"],
 	["companions", "sword", "동료"],
+	["party", "users", "파티"],  # C-168: 밤 파티 고르기 (동료 바로 위, 깃발 아이콘이 없어 users)
 	["book", "droplet", "피의 도감"],
 ]
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
@@ -239,8 +240,8 @@ func refresh() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "", "companions": "동료", "book": "피의 도감"}.get(current, "")  # 칙령은 제단 안 「칙령 제단」 제목 (C-113)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current == "companions" else HORIZONTAL_ALIGNMENT_LEFT  # 동료 창은 제목 가운데 (C-112)
+	_title.text = {"inventory": "인벤토리", "edicts": "", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")  # 칙령은 제단 안 「칙령 제단」 제목 (C-113)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current in ["companions", "party"] else HORIZONTAL_ALIGNMENT_LEFT  # 동료 · 파티 창은 제목 가운데 (C-112 · C-168)
 	match current:
 		"inventory":
 			_fill_inventory()
@@ -250,6 +251,8 @@ func refresh() -> void:
 				scene._refresh())
 		"companions":
 			_fill_companions()
+		"party":
+			_fill_party()
 		"book":
 			_fill_book()
 	_fit_window.call_deferred()
@@ -373,6 +376,17 @@ func _fill_book() -> void:
 			_label("완성하면: " + String(RunState.BOOK_BONUS_TEXT.get(id, "")), 11, Color(1, 1, 1, 0.45))
 
 
+## 파티 창 (C-168): 밤 파티 고르기 부품 (출발 준비 ①과 같음). 오른쪽 클릭 · 미라벨 칸 = 상태창
+func _fill_party() -> void:
+	var picker := PartyPicker.new().setup(scene._run, scene.tip_on)
+	picker.status_requested.connect(func(unit_id: String) -> void: show_status(unit_id))
+	picker.changed.connect(func() -> void:
+		scene._refresh()
+		_fit_window.call_deferred())
+	_content.add_child(picker)
+	get_node("/root/GameState").first("first_party")  # 처음 파티 창 (class_name 스크립트라 오토로드 이름 대신 경로)
+
+
 ## 동료 창: 맨 위 탭 「동료 n」 · 「감독관 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
 func _fill_companions() -> void:
 	var run: RunState = scene._run
@@ -418,6 +432,8 @@ func _fill_companions() -> void:
 		pad.add_child(grid)
 		for id: String in ids:
 			var info: Dictionary = CompanionCards.info_supervisor(t, id) if _comp_tab == "sup" else CompanionCards.info_hunter(run, t.rules, id)
+			if _comp_tab == "hunter" and (run.party_pick.has(id) or id == run.prologue_bram()):
+				info.name = "⚔ " + String(info.name)  # 밤 파티에 든 동료 (C-168, 넣고 빼기는 파티 창)
 			var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if _comp_tab == "sup" \
 				else PortraitArt.hunter(id, String(info.named), String(info.job))
 			var card: Button = CompanionCards.make_card(info, face)

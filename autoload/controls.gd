@@ -37,6 +37,7 @@ const DEFAULTS: Dictionary = {
 	"tab_plan": [KEY_4],
 	"tab_lord": [KEY_C],  # 영주 메뉴 (C-092)
 	"tab_companions": [KEY_6],
+	"tab_party": [KEY_P],  # 영주 메뉴 파티 창 (C-168)
 	# 저장소 현황 오버레이 (C-042): 누르는 동안 (≡ 설정에서 토글로)
 	"storage_overlay": [KEY_TAB],
 	"shop_tab": [KEY_TAB],  # 상점 화면: 사기 ↔ 팔기 (C-086, 상점이 열려 있으면 storage_overlay보다 먼저)
