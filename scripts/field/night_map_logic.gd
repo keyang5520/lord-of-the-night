@@ -301,12 +301,12 @@ func site_open(site_id: String) -> bool:
 	return not map.site(site_id).is_empty()
 
 
-## 이웃 영지 west / east / south / north (성 · 교차 마을은 "")
+## 이웃 영지 west / east / south / north (성 · 대각선 포탈 거점은 "")
 func site_realm(site_id: String) -> String:
 	return String(map.site(site_id).get("realm", ""))
 
 
-## 자리 종류 trunk 줄기 / branch 가지 / twig 잔가지 / cross 교차 마을 / castle
+## 자리 종류 trunk 줄기 / branch 가지 / twig 잔가지 / cross 대각선 포탈 거점 (C-175) / hidden 숨은 칸 (C-176) / castle
 func site_kind(site_id: String) -> String:
 	return String(map.site(site_id).get("kind", ""))
 
@@ -340,7 +340,7 @@ func site_visible(site_id: String) -> bool:
 	return visible_sites().has(site_id)
 
 
-## 지금 보이는 자리 모두 {자리: true}. 가 본 자리들에서 한꺼번에 퍼뜨려 계산하고 깃발이 바뀔 때까지 기억 (자리 381곳을 하나씩 세면 이동마다 멈칫함)
+## 지금 보이는 자리 모두 {자리: true}. 가 본 자리들에서 한꺼번에 퍼뜨려 계산하고 깃발이 바뀔 때까지 기억 (자리 600여 곳을 하나씩 세면 이동마다 멈칫함)
 func visible_sites() -> Dictionary:
 	if is_same(_vis_cache.get("flags"), flags) and int(_vis_cache.get("size", -1)) == flags.size() and String(_vis_cache.get("home", "")) == home_site and bool(_vis_cache.get("no_fog", false)) == no_fog and bool(_vis_cache.get("west_only", false)) == west_only:
 		return _vis_cache.sites
@@ -349,6 +349,8 @@ func visible_sites() -> Dictionary:
 	var frontier: Array[String] = []
 	for s in map.sites:
 		var id: String = String(s.id)
+		if not hidden_shown(id):  # 숨은 칸 (C-176): 단서 전엔 안개가 걷혀도 · 「그림자 군주」로도 안 보임
+			continue
 		if no_fog or flags.has("shown:" + id):
 			found[id] = true
 		if site_seen(id):
@@ -360,7 +362,7 @@ func visible_sites() -> Dictionary:
 		var next: Array[String] = []
 		for cur in frontier:
 			for other: String in _neighbor_list(cur):
-				if steps.has(other):
+				if steps.has(other) or not hidden_shown(other):
 					continue
 				steps[other] = i
 				next.append(other)
@@ -675,8 +677,10 @@ func in_party(unit_id: String) -> bool:
 
 
 ## 이 길로 갈 수 있나 (C-117): 문지기 (17칸)를 쓰러뜨리기 전엔 그 영지 안쪽 (18칸부터 · 거기 붙은 가지)으로 들어가는 길이 모두 막힘.
-## 다른 영지에서 안쪽 가지로 이어지는 깊은 길도 같이 막음 (문지기를 돌아갈 수 없게)
+## 다른 영지에서 안쪽 4띠로 이어지는 길도 같이 막음 (문지기를 돌아갈 수 없게). 숨은 길 (C-176)은 숨은 칸이 드러나야
 func road_open(road: Dictionary) -> bool:
+	if String(road.get("kind", "")) == "hidden" and not (hidden_shown(String(road.a)) and hidden_shown(String(road.b))):
+		return false
 	if sus.blocked_road != "" and _road_key(String(road.a), String(road.b)) == sus.blocked_road:  # 은 십자가 (C-162)
 		return false
 	var inner_a: String = _inner_realm(String(road.a))
@@ -727,11 +731,13 @@ var _band_base: Dictionary = {}
 var _band_elite: Dictionary = {}
 
 
-## 자리의 띠 0 (성) · 1 ~ 4. 줄기는 줄기 칸, 가지 · 잔가지 · 교차 마을은 붙은 줄기 칸 (rules.band_ends)
+## 자리의 띠 0 (성) · 1 ~ 4 (C-175: 성 둘레 원, 지도 데이터 band). 데이터에 없으면 붙은 줄기 칸으로 (rules.band_ends)
 func band_of(site_id: String) -> int:
 	var s: Dictionary = map.site(site_id)
 	if s.is_empty() or String(s.get("kind", "")) == "castle":
 		return 0
+	if s.has("band"):
+		return int(s.band)
 	var k: int = int(s.get("trunk_k", 0)) if String(s.get("kind", "")) == "trunk" else int(s.get("near_k", 0))
 	for i in rules.band_ends.size():
 		if k <= rules.band_ends[i]:
@@ -739,7 +745,7 @@ func band_of(site_id: String) -> int:
 	return rules.band_ends.size() + 1
 
 
-## 그 자리가 속한 영지 (교차 마을 · 영지 사이 길 위 자리는 길로 이어진 영지들)
+## 그 자리가 속한 영지 (대각선 포탈 거점은 길로 이어진 영지들)
 func band_realms(site_id: String) -> Array[String]:
 	var list: Array[String] = []
 	var realm: String = site_realm(site_id)
@@ -770,7 +776,7 @@ func band_familiar(realm: String, band: int) -> bool:
 	return false
 
 
-## 익숙해진 땅인가 (C-163): 성은 늘, 교차 마을은 이어진 영지 중 한쪽이라도
+## 익숙해진 땅인가 (C-163 · C-175 띠): 성은 늘, 대각선 포탈 거점은 이어진 영지 중 한쪽이라도
 func familiar(site_id: String) -> bool:
 	var band: int = band_of(site_id)
 	if band == 0:
@@ -3827,7 +3833,7 @@ func add_magic_loot(defeated: Array) -> void:
 	_research_loot(s)
 
 
-## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 교차 마을 · 영지 사이 길 (영지 없음)은 없음. 어디서 나오는지 말하지 않음 (얻은 이름만)
+## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 대각선 포탈 거점 (영지 없음)은 없음. 어디서 나오는지 말하지 않음 (얻은 이름만)
 func _research_loot(s: Dictionary) -> void:
 	var realm: String = String(s.get("realm", ""))
 	var mat: String = _realm_entry(rules.research_mat, realm)
@@ -4211,6 +4217,25 @@ func to_dict() -> Dictionary:
 		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
 
 
+## C-175: 옛 대각선 포탈 자리 (교차 마을) → 닿는 길의 포탈 자리
+const OLD_SITE_IDS: Dictionary = {"x_ne": "p_ne", "x_es": "p_es", "x_sw": "p_sw", "x_wn": "p_wn"}
+
+
+static func renamed_site(id: String) -> String:
+	return String(OLD_SITE_IDS.get(id, id))
+
+
+## 깃발 "<이름>:<자리>…"의 자리가 옛 id면 새 id로
+static func migrate_site_flags(old: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in old:
+		var parts: PackedStringArray = key.split(":")
+		for i in range(1, parts.size()):
+			parts[i] = renamed_site(parts[i])
+		out[":".join(parts)] = old[key]
+	return out
+
+
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	var night := NightMapLogic.new(load(String(d.map)), p_rules, int(d.day), int(d.start_clock))
 	night.rage = d.get("rage", {"north": int(d.get("dwarf_rage", 0))})
@@ -4256,15 +4281,18 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.alarm = int(d.get("alarm", 0))
 	night.minutes = int(d.minutes)
-	night.site = String(d.site)
+	night.site = renamed_site(String(d.site))
+	night.home_site = renamed_site(night.home_site)
 	for at: String in d.pins:  # JSON은 숫자를 실수로 돌려줌 → 정수로
 		var pin: Dictionary = d.pins[at]
 		pin.index = int(pin.get("index", 0))
 		pin.level = int(pin.get("level", 1))
-		night.pins[at] = pin
+		if pin.has("site"):
+			pin.site = renamed_site(String(pin.site))
+		night.pins[renamed_site(at)] = pin
 	for key: String in d.loot:
 		night.loot[key] = int(d.loot[key])
-	night.flags = d.get("flags", {})
+	night.flags = migrate_site_flags(d.get("flags", {}))
 	night.recruit_points = d.get("recruit_points", {})
 	night.rescue_pins = d.get("rescue_pins", {})
 	for v in d.get("visited", []):
@@ -4315,6 +4343,11 @@ func staged(value: Variant) -> int:
 
 
 # ── 잔가지 끝 보상 · 숨은 자리 (C-117 · C-112 ⑦) ─────────────
+
+## 숨은 칸 (지도 kind hidden, C-175 데이터)이 지도에 드러났나. 숨은 칸이 아니면 늘 true. C-176 전까지 숨은 칸은 늘 숨음
+func hidden_shown(site_id: String) -> bool:
+	return site_kind(site_id) != "hidden"
+
 
 ## 숨은 자리 6: 3칸 잔가지 끝의 희귀 보상 「숨은 자리 입구」로만 열림 (지도에 따로 자리가 없음). 그 끝에 지키는 무리 (입구 레벨 +2, 한 번) →
 ## 이기면 보상, flags cleared:<id>. 마을에서 소문을 들었거나 (heard:) 지도를 산 (map:) 곳이 먼저 나옴

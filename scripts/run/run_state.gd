@@ -4493,6 +4493,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.hp[key] = int(d.hp[key])
 	for id in d.get("injured", []):
 		run.injured.append(String(id))
+	run.migrate_portal_sites()
 	if run.drop_old_map_flags() and run.last_night.has("notes"):
 		(run.last_night.notes as Array).append("세바스: 황혼 변경 지도가 다시 그려졌습니다. 가 본 길의 기록이 지워졌으니, 1막을 새로 시작하시길 권합니다.")
 	if run.territory != null and not d.get("territory", {}).has("research") and run.cellar_due():  # 옛 저장 (C-154 전): 서장이 끝났으면 지하실 열린 채 (연출 없음)
@@ -4500,6 +4501,15 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.territory.research.visited = true
 	run._load_party(d)
 	return run
+
+
+## C-175 전 저장: 옛 대각선 포탈 자리 (x_*)를 새 자리 (p_*)로 (깃발 · 출전 위치 · 포위 예고)
+func migrate_portal_sites() -> void:
+	field_flags = NightMapLogic.migrate_site_flags(field_flags)
+	deploy_site = NightMapLogic.renamed_site(deploy_site)
+	portal_pick = NightMapLogic.renamed_site(portal_pick)
+	if siege.has("site"):
+		siege.site = NightMapLogic.renamed_site(String(siege.site))
 
 
 ## 옛 지도 (C-117 전)의 저장인가: 지금 지도에 없는 자리의 깃발이 있으면 밤 지도 깃발 · 출전 위치 · 보복 예고를 비움. 비웠으면 true

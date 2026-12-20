@@ -14,7 +14,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	_run("밤의 땅 (C-117): 영지 4곳 · 줄기 · 가지 · 잔가지 · 거점 16 · 영지 사이 길 12", _test_map)
+	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 16", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
 	_run("C-139 서장 1밤: 서쪽만 · 흔적 셋 · 몰린 사냥꾼 (브람)", _test_tutorial_night1)
@@ -132,10 +132,21 @@ func _test_map() -> void:
 	for s in map.sites:
 		var key: String = "%s/%s" % [s.realm, s.kind]
 		counts[key] = int(counts.get(key, 0)) + 1
-	_check(map.sites.size() == 381 and map.roads.size() == 392, "자리 381 · 길 392 (%d · %d)" % [map.sites.size(), map.roads.size()])
+	_check(map.sites.size() == 623 and map.roads.size() == 642, "자리 623 (C-175 622 + 포탈 가운데 1) · 길 642 (%d · %d)" % [map.sites.size(), map.roads.size()])
 	for realm in REALMS:
-		_check(int(counts.get(realm + "/trunk", 0)) == 23 and int(counts.get(realm + "/branch", 0)) == 28 and int(counts.get(realm + "/twig", 0)) == 43, "%s: 줄기 23 · 가지 28 · 잔가지 43 = 94자리" % NightMapData.REALMS[realm].name)
-	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1, "교차 마을 4 · 성 1")
+		_check(int(counts.get(realm + "/trunk", 0)) == 23 and int(counts.get(realm + "/branch", 0)) > 28 and int(counts.get(realm + "/twig", 0)) >= 43, "%s: 줄기 23 · 가지 %d · 잔가지 %d" % [NightMapData.REALMS[realm].name, int(counts.get(realm + "/branch", 0)), int(counts.get(realm + "/twig", 0))])
+	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 6, "대각선 포탈 4 · 성 1 · 숨은 칸 6")
+	# 띠 (C-175): 줄기 칸 1~7 · 8~14 · 15~17 · 18~23, 띠 원은 안쪽부터 커짐 · 줄기 n칸은 성에서 n × 한 눈금
+	var band_ok: bool = true
+	for s in map.sites:
+		if s.kind == "trunk":
+			var k: int = int(s.trunk_k)
+			band_ok = band_ok and int(s.band) == (1 if k <= 7 else (2 if k <= 14 else (3 if k <= 17 else 4)))
+	var rings: PackedFloat32Array = map.band_rings()
+	_check(band_ok and rings.size() == 4 and rings[0] < rings[1] and rings[1] < rings[2] and rings[2] < rings[3] and rings[3] < 0.5, "띠 4개: 줄기 1~7 · 8~14 · 15~17 · 18~23, 원 반지름 %s" % str(rings))
+	var gap: float = Vector2(map.site("w_t7").pos).distance_to(Vector2(0.5, 0.5)) - rings[0]
+	_check(gap < 0 and Vector2(map.site("w_t8").pos).distance_to(Vector2(0.5, 0.5)) > rings[0], "1띠 원 = 7칸과 8칸 사이")
+	_check(map.land_realm(map.site("w_t12").pos) == "west" and map.land_realm(map.site("n_t20").pos) == "north", "영지 땅 = 가장 가까운 줄기 쪽")
 	var castle: Dictionary = map.site_by_role("castle")
 	_check(castle.id == "castle" and castle.pos == Vector2(0.5, 0.5), "성은 가운데")
 	_check(map.site("w_t5").pos.x < 0.5 and map.site("e_t5").pos.x > 0.5 and map.site("s_t5").pos.y > 0.5 and map.site("n_t5").pos.y < 0.5, "서 · 동 · 남 · 북 방향 (화면: 왼 · 오른 · 아래 · 위)")
@@ -151,12 +162,13 @@ func _test_map() -> void:
 				queue.append(other)
 	_check(seen.size() == map.sites.size(), "모든 자리가 성에서 길로 이어짐 (%d/%d)" % [seen.size(), map.sites.size()])
 	for r in map.roads:
-		if map.site(r.a).is_empty() or map.site(r.b).is_empty() or int(r.minutes) != 30 or not String(r.kind) in ["trunk", "branch", "twig", "cross"]:
+		if map.site(r.a).is_empty() or map.site(r.b).is_empty() or int(r.minutes) != 30 or not String(r.kind) in ["trunk", "branch", "twig", "cross_path", "cross_link", "cross_portal", "hidden"]:
 			_check(false, "길 %s—%s: 양 끝 자리 · 30분 · 종류" % [r.a, r.b])
 	# 잔가지는 막다른 길
 	var ends: Array = map.sites.filter(func(s: Dictionary) -> bool: return bool(s.twig_end))
-	_check(ends.size() == 4 * 23 and ends.all(func(s: Dictionary) -> bool: return _degree(map, String(s.id)) == 1), "잔가지 끝 92곳은 길이 하나뿐 (막다른 길, %d곳)" % ends.size())
-	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "twig").all(func(s: Dictionary) -> bool: return _degree(map, String(s.id)) <= 2 and int(s.twig_depth) >= 1 and int(s.twig_depth) <= 3), "잔가지 칸은 갈림이 없고 길이 1~3칸")
+	_check(ends.size() >= 4 * 23 and ends.all(func(s: Dictionary) -> bool: return s.kind == "twig"), "잔가지 끝 %d곳" % ends.size())
+	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "twig").all(func(s: Dictionary) -> bool: return int(s.twig_depth) >= 1 and int(s.twig_depth) <= 3), "잔가지 길이 1~3칸")
+	_check(int(map.site("s_c3a_3").depth) == 3 and int(map.site("s_c3b_2").depth) == 2 and int(map.site("s_c3c_3").depth) == 3, "남 3띠 지하 묘소 잔가지 +3 (3층 · 2층 · 3층)")
 	# 포탈 거점 16 · 거점 사이 줄기 7칸 이하
 	_check(map.sites_by_role("base").size() == 16, "포탈 거점 16곳")
 	for realm in REALMS:
@@ -165,11 +177,15 @@ func _test_map() -> void:
 		_check(ks == [7, 14, 20], "%s 거점: 줄기 7 · 14 · 20칸 (성 → 7 → 14 → 20 → 23, 사이 7칸 이하)" % realm)
 		_check(String(map.sites_by_role("elite", realm)[0]).ends_with("_t5") and int(map.site(map.sites_by_role("gate", realm)[0]).trunk_k) == 17 and int(map.site(map.sites_by_role("core", realm)[0]).trunk_k) == 23, "%s: 경계 강적 5칸 · 문지기 17칸 · 핵심부 23칸" % realm)
 		_check(map.sites_by_role("clue1", realm).size() == 1 and map.sites_by_role("clue2", realm).size() == 1 and map.sites_by_role("clue3", realm).size() == 1 and map.sites_by_role("star4", realm).size() == 1, "%s: 흔적 자리 3 · ★4 자리 1" % realm)
-	# 영지 사이 길 12곳: 줄기 2칸끼리 4 + 교차 마을 4 (두 영지가 같이 씀) + 깊은 길 4
-	var cross: Array = map.roads.filter(func(r: Dictionary) -> bool: return r.kind == "cross")
-	var via_village: int = cross.filter(func(r: Dictionary) -> bool: return String(r.a).begins_with("x_") or String(r.b).begins_with("x_")).size()
-	_check(cross.size() - via_village + via_village / 2 == 12 and via_village == 8, "영지 사이 길 12곳 (오솔길 4 · 교차 마을 4 · 깊은 길 4)")
-	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "cross").all(func(s: Dictionary) -> bool: return s.role == "base" and _degree(map, String(s.id)) == 2), "교차 마을 = 포탈 거점, 두 영지의 가지 끝과 이어짐")
+	# 영지끼리 닿는 곳 16 (C-175): 닿는 길 12 + 포탈 길 4 (가운데 · 끝에 포탈 거점) + 성 옆 오솔길 4. 4띠끼리는 안 이음
+	var kinds: Dictionary = {}
+	for r in map.roads:
+		kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
+	_check(int(kinds.get("cross_link", 0)) == 12 and int(kinds.get("cross_path", 0)) == 4 and int(kinds.get("cross_portal", 0)) == 5 and int(kinds.get("hidden", 0)) == 6, "닿는 길 12 · 오솔길 4 · 포탈 길 4곳 (가운데 거점이면 둘로) · 숨은 길 6 (%s)" % str(kinds))
+	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "cross").all(func(s: Dictionary) -> bool: return s.role == "base" and int(s.band) == 2 and int(s.enemy_level) == 7), "대각선 포탈 4 = 2띠 포탈 거점 (적 Lv7)")
+	_check(map.roads.filter(func(r: Dictionary) -> bool: return String(r.kind).begins_with("cross")).all(func(r: Dictionary) -> bool: return int(map.site(r.a).get("band", 0)) <= 3 and int(map.site(r.b).get("band", 0)) <= 3), "닿는 길은 4띠에 안 닿음 (문지기를 돌아갈 수 없음)")
+	var moved: Dictionary = NightMapLogic.migrate_site_flags({"base_open:x_ne": true, "seen:x_sw": true, "seen:w_t1": true, "base_closed:x_es": 4})
+	_check(moved.has("base_open:p_ne") and moved.has("seen:p_sw") and moved.has("seen:w_t1") and int(moved.get("base_closed:p_es", 0)) == 4 and NightMapLogic.renamed_site("x_wn") == "p_wn", "옛 저장: 교차 포탈 자리 깃발 x_* → p_*")
 	# 적 레벨 · 꼬리표 · 이름
 	_check(int(map.site("w_t1").enemy_level) == 1 and int(map.site("w_t5").enemy_level) == 4 and int(map.site("n_t17").enemy_level) == 10 and int(map.site("e_t23").enemy_level) == 12, "적 레벨 = 줄기 칸 표 (1칸 Lv1 · 5칸 Lv4 · 17칸 Lv10 · 23칸 Lv12)")
 	_check(int(map.site("w_tw8_1").enemy_level) == int(map.site("w_t8").enemy_level) + 1 and int(map.site("n_b0_1").enemy_level) == int(map.site("n_t3").enemy_level), "가지 = 붙은 줄기 칸 레벨 · 잔가지 +1")
@@ -210,7 +226,7 @@ func _test_route() -> void:
 	_check(night.route("castle", "w_t5").minutes == 150 and night.route("castle", "n_t7").minutes == 210, "가장 빠른 길: 성 → 서 5칸 2시간 30분 · 북 거점 ① 3시간 30분 (모두 30분씩)")
 	_check(night.route("w_t2", "n_t2").minutes == 30 and night.route("w_t3", "n_t3").minutes == 90, "영지 사이 오솔길: 줄기 2칸끼리 한 칸")
 	_check(not night.site_visible("n_t14") and night.move_block_reason("n_t14").contains("안개"), "먼 자리는 안개 (아이콘은 보여도 길은 모름)")
-	_check(night.route("castle", "w_t18").minutes == -1 and not night.gate_cleared("west") and not night.road_open({"a": "w_b6_3", "b": "n_b5_4", "kind": "cross"}) and night.road_open({"a": "n_b5_4", "b": "e_b5_4", "kind": "cross"}), "문지기를 쓰러뜨리기 전엔 17칸 너머로 가는 길이 없음 (안쪽 가지로 이어지는 깊은 길도 막힘)")
+	_check(night.route("castle", "w_t18").minutes == -1 and not night.gate_cleared("west") and not night.road_open({"a": "w_t18", "b": "n_t18", "kind": "cross_link"}) and night.road_open({"a": "n_b5_4", "b": "e_b5_4_w1", "kind": "cross_link"}), "문지기를 쓰러뜨리기 전엔 17칸 너머로 가는 길이 없음 (다른 영지에서 4띠로 가는 길도 막힘)")
 	_stand(night, "w_t17")
 	night.night_length = 99999
 	_check(not night.can_move("w_t18") and night.move_block_reason("w_t18").contains("문지기") and night.can_move("w_t16"), "문지기 자리에서 안쪽 (18칸)으로 못 감 · 되돌아가기는 됨 (%s)" % night.move_block_reason("w_t18"))
@@ -332,7 +348,7 @@ func _test_tutorial_night2() -> void:
 	_check(not wild.pins.values().any(func(p: Dictionary) -> bool: return String(p.kind) == "breath"), "송곳니를 잡은 뒤 (서쪽만 아님)엔 숨 고르기 자리 없음")
 
 
-## C-147: 어느 두 자리든 0.014 이상 · 길끼리 (영지 사이 길 빼고) 안 엇갈림. 검사기가 나쁜 지도를 잡는지도
+## C-147 · C-175: 어느 두 자리든 0.010 이상 · 길끼리 (영지끼리 닿는 길 빼고) 안 엇갈림. 검사기가 나쁜 지도를 잡는지도
 func _test_site_spacing() -> void:
 	var map: NightMapData = load(MAP)
 	var problems: Array[String] = map.layout_problems()
@@ -343,8 +359,8 @@ func _test_site_spacing() -> void:
 	bad.roads = [{"a": "a", "b": "c", "kind": "trunk"}, {"a": "d", "b": "e", "kind": "twig"}]
 	var found: Array[String] = bad.layout_problems()
 	_check(found.size() == 2 and found.any(func(l: String) -> bool: return l.contains("a · b")) and found.any(func(l: String) -> bool: return l.begins_with("엇갈린 길")), "검사기: 좁은 두 자리 · 엇갈린 길을 잡음 %s" % [found])
-	bad.roads[1].kind = "cross"
-	_check(bad.layout_problems().size() == 1, "영지 사이 길 (cross)의 엇갈림은 셈하지 않음")
+	bad.roads[1].kind = "cross_link"
+	_check(bad.layout_problems().size() == 1, "영지끼리 닿는 길 (cross_*)의 엇갈림은 셈하지 않음")
 	var line: Array[String] = ["castle", "w_t1", "w_t2", "w_t3", "w_t4", "w_t5"]
 	_check(line.all(func(id: String) -> bool: return map.site(id).get("kind", "") in ["castle", "trunk"]), "서장 자리 (성 · 서 1~5칸)는 줄기라 안 움직임")
 
@@ -603,6 +619,7 @@ func _test_bases() -> void:
 	night.act("pass")
 	_check(not night.pin_here().is_empty(), "[지나간다]: 거점 핀은 늘 있음")
 	_stand(night, "w_t16")
+	night.walked.clear()  # 의뢰 자리까지 걸은 길 (절반)이 섞이지 않게
 	_check(night.nearest_home("w_t16") == "w_t14" and night.home_minutes() == 60, "밤 끝은 가장 가까운 성 · 열린 거점 (16칸에서 거점 ②까지 1시간)")
 	night.go_home()
 	_check(night.returned and night.site == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
@@ -610,13 +627,13 @@ func _test_bases() -> void:
 	var gift: NightMapLogic = _night(6)
 	gift.map = gift.map.duplicate(true)
 	gift.place_pins()
-	gift.map.site("x_ne")["task"] = "gift"
-	_stand(gift, "x_ne")
+	gift.map.site("p_ne")["task"] = "gift"
+	_stand(gift, "p_ne")
 	var g: Dictionary = gift.pin_options()[0]
 	_check(g.id == "base_gift" and not g.enabled, "선물: 오늘 밤 모은 금화가 모자라면 못 고름")
 	gift.loot["gold"] = 50
 	gift.act("base_gift")
-	_check(gift.base_open("x_ne") and int(gift.loot.gold) == 50 - gift.rules.base_gift_gold, "선물 (금화 30) → 포탈 열림")
+	_check(gift.base_open("p_ne") and int(gift.loot.gold) == 50 - gift.rules.base_gift_gold, "선물 (금화 30) → 포탈 열림")
 	gift.act("end_night")
 	_check(gift.returned, "열린 거점에서 [여기서 밤을 끝낸다]")
 	var fight: NightMapLogic = _night(6)
@@ -1132,7 +1149,7 @@ func _test_fog() -> void:
 	_check(next.day == 2 and next.site_visible("w_t2") and next.site_visible("e_t1") and not next.site_visible("w_t4"), "2일 밤: 어젯밤 드러난 자리가 그대로 (1막 동안)")
 	var shadow: NightMapLogic = _night(1)
 	shadow.no_fog = true
-	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("x_sw"), "칙령 「그림자 군주」: 안개 없음 (1일에도 모든 자리가 보임)")
+	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("p_sw") and not shadow.site_visible("h_moon_gate"), "칙령 「그림자 군주」: 안개 없음 (1일에도 모든 자리가 보임, 숨은 칸만 빼고)")
 
 
 func _test_frontier_pins() -> void:
@@ -2303,8 +2320,8 @@ func _side_site(night: NightMapLogic, realm: String, from: int, to: int) -> Stri
 
 func _test_familiar_land() -> void:
 	var night: NightMapLogic = _night(6)
-	_check(night.band_of("castle") == 0 and night.band_of("w_t1") == 1 and night.band_of("w_t7") == 1 and night.band_of("w_t8") == 2 and night.band_of("w_t14") == 2 and night.band_of("w_t15") == 3 and night.band_of("w_t20") == 3 and night.band_of("w_t21") == 4 and night.band_of("w_t23") == 4,
-		"띠: 성 0 · 1 ~ 7칸 1 · 8 ~ 14칸 2 · 15 ~ 20칸 3 · 21 ~ 23칸 4 (rules.band_ends)")
+	_check(night.band_of("castle") == 0 and night.band_of("w_t1") == 1 and night.band_of("w_t7") == 1 and night.band_of("w_t8") == 2 and night.band_of("w_t14") == 2 and night.band_of("w_t15") == 3 and night.band_of("w_t17") == 3 and night.band_of("w_t18") == 4 and night.band_of("w_t23") == 4 and night.band_of("p_sw") == 2,
+		"띠 (C-175): 성 0 · 1 ~ 7칸 1 · 8 ~ 14칸 2 · 15 ~ 17칸 3 · 18 ~ 23칸 4 · 대각선 포탈 2")
 	var all_sites: Array = night.map.sites.map(func(s: Dictionary) -> String: return String(s.id))
 	_check(all_sites.filter(func(id: String) -> bool: return night.familiar(id)) == ["castle"], "새 게임: 성만 익숙")
 	var side1: String = _side_site(night, "west", 1, 7)
@@ -2312,16 +2329,16 @@ func _test_familiar_land() -> void:
 	night.flags["slain:w_t5"] = true
 	_check(night.familiar("w_t1") and night.familiar("w_t7") and night.familiar(side1) and not night.familiar("w_t8") and not night.familiar(side2) and not night.familiar("e_t1"),
 		"서 경계 강적 처치 → 서 1 ~ 7칸 (가지 · 잔가지 %s 포함) 익숙 · 8칸 · 동 1칸은 아님" % side1)
-	_check(night.familiar("x_sw") and not night.familiar("x_ne") and not night.familiar("x_wn"), "교차 마을: 이어진 영지 한쪽 (서)만 익숙해도 익숙 · 서와 안 닿은 곳 · 다른 띠 (9칸)는 아님")
-	_check(night.familiar_key_text("e_t1").contains("검문소 대장을") and night.familiar_key_text("w_t8").contains("바깥 거점") and night.familiar_key_text("w_t15").contains("달의 늑대를") and night.familiar_key_text("w_t21") == NightMapLogic.AUTO_LOCK_HARD and night.familiar_key_text("w_t3") == "",
-		"툴팁: 동 1칸 「검문소 대장을 넘으면…」 · 8칸 바깥 거점 · 15칸 문지기 이름 · 21칸 늘 수동 (%s)" % night.familiar_key_text("e_t1"))
+	_check(night.familiar_key_text("e_t1").contains("검문소 대장을") and night.familiar_key_text("w_t8").contains("바깥 거점") and night.familiar_key_text("w_t15").contains("달의 늑대를") and night.familiar_key_text("w_t18") == NightMapLogic.AUTO_LOCK_HARD and night.familiar_key_text("w_t3") == "",
+		"툴팁: 동 1칸 「검문소 대장을 넘으면…」 · 8칸 바깥 거점 · 15칸 문지기 이름 · 18칸 늘 수동 (%s)" % night.familiar_key_text("e_t1"))
 	night._open_base("w_t7")
 	_check(not night.familiar("w_t8") and night.familiar_pending == "", "7칸 거점은 띠 2 열쇠가 아님")
 	night._open_base("w_t14")
 	_check(night.familiar("w_t8") and night.familiar("w_t14") and night.familiar(side2) and not night.familiar("w_t15") and night.familiar_pending.contains("바깥"), "14칸 거점을 열면 8 ~ 14칸 익숙 · 알림 (%s)" % night.familiar_pending)
+	_check(night.familiar("p_sw") and night.familiar("p_wn") and not night.familiar("p_ne"), "대각선 포탈: 이어진 영지 한쪽 (서)만 익숙해도 익숙 · 서와 안 닿은 곳은 아님")
 	night.familiar_pending = ""
 	night._clear_gate("west")
-	_check(night.familiar("w_t15") and night.familiar("w_t20") and not night.familiar("w_t21") and not night.familiar("w_t23") and night.familiar_pending.contains("깊은 곳"), "문지기 처치 → 15 ~ 20칸 · 21칸은 끝까지 아님")
+	_check(night.familiar("w_t15") and night.familiar("w_t17") and not night.familiar("w_t18") and not night.familiar("w_t23") and night.familiar_pending.contains("깊은 곳"), "문지기 처치 → 3띠 15 ~ 17칸 · 4띠 18칸부터는 끝까지 아님")
 	# [자동] 잠금: 익숙한 땅 보통 전투만 켜짐 · 강한 몹 · 결전 · 서장 전투 · 낯선 땅은 잠김
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))

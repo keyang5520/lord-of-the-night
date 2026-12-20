@@ -1247,7 +1247,7 @@ func _test_edict_effects() -> void:
 	run.edicts.assign(["bat_swarm", "shadow_lord", "late_return", "blood_hound"])
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.scout_left == base_night.scout_left + 1, "박쥐 떼: 박쥐 정찰 +1")
-	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == night.site_open(String(s.id))), "그림자 군주: 밤 +1시간 · 안개 없음")
+	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == (night.site_open(String(s.id)) and night.hidden_shown(String(s.id)))), "그림자 군주: 밤 +1시간 · 안개 없음 (숨은 칸만 빼고)")
 	_check(night.sun_grace == 30 and night.scent_free, "새벽 지각생 30분 · 피 냄새 비용 0")
 	run.edicts.assign(["outside_dawn", "bat_swarm", "sebas_wit", "night_atlas"])
 	night = run.make_night_map()

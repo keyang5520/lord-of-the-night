@@ -1,7 +1,7 @@
 extends Control
 ## 밤 지도 화면 (C-049, field-play.md 11장 · screens.md ②). 규칙은 NightMapLogic에 맡기고, 여기서는 그리기 · 입력 · 화면 전환만.
 ## 웹으로 치면 상태 스토어(NightMapLogic)를 읽어 그리는 컴포넌트. 이웃 자리를 누르면 → 1.5초 날아가는 연출 → move_to() → 도착하면 바로 그 자리 일.
-## C-117: 성이 가운데, 이웃 영지 4곳 (줄기 · 가지 · 잔가지 · 영지 사이 길). 지도는 지금 자리를 가운데로 확대해 보여 주고, M = 확대 3단계 (가까이 → 둘레 → 전체 지도).
+## C-117 · C-175: 성이 가운데, 이웃 영지 4곳 (줄기 · 가지 · 잔가지 · 영지끼리 닿는 길) · 띠 4개 (성 둘레 원). 지도는 지금 자리를 가운데로 확대해 보여 주고, M = 확대 3단계 (가까이 → 둘레 → 전체 지도).
 ##
 ## 조작 (controls.md 1장): 이웃 자리 클릭 = 한 칸 이동 (이웃이 아니면 못 가는 이유만). 오른쪽 클릭 = 살펴보기 (정보 + 「여기로 이동」 · 핀치의 뇌물).
 ## 1 그림자 걸음 · 2 박쥐 정찰 · 3 피 냄새 · R 귀환 · 피의 귀환 (버튼) · M 전체 지도. 마우스만으로도 전부 (핀 창 · 아래 버튼)
@@ -19,12 +19,19 @@ const SITE_RADIUS: float = 13.0
 const ZOOMS: Array[float] = [4.6, 2.3, 1.0]
 ## 확대 단계마다 자리 반지름 (px)
 const ZOOM_RADIUS: Array[float] = [13.0, 7.0, 3.0]
-## 영지 바탕 (C-097 · C-117): 서 짙은 초록 · 동 누런 밀밭 · 남 창백한 보라 회색 · 북 회청 바위. 부채꼴 가운데 각도 (0° = 오른쪽, 90° = 위)
+## 영지 바닥 색 (C-097 · C-175): 서 짙은 초록 · 동 누런 밀밭 · 남 창백한 보라 회색 · 북 회청 바위. 영지 땅 = 가장 가까운 줄기 쪽
 const REALM_TINTS: Dictionary = {"west": Color(0.1, 0.24, 0.12, 0.55), "east": Color(0.36, 0.3, 0.1, 0.4),
 	"south": Color(0.26, 0.24, 0.32, 0.5), "north": Color(0.2, 0.26, 0.36, 0.5)}
-const REALM_ANGLES: Dictionary = {"west": 180.0, "east": 0.0, "south": 270.0, "north": 90.0}
-## 부채꼴 바깥 반지름 (지도 안 0~1)
-const FAN_RADIUS: float = 0.47
+## 띠마다 바닥 색 진하기 (1띠 → 4띠, 바깥일수록 진하게)
+const BAND_SHADE: Array[float] = [0.45, 0.65, 0.85, 1.0]
+## 띠 바닥을 나누는 각도 칸 수 (칸마다 가장 가까운 줄기의 영지 색)
+const FLOOR_STEPS: int = 120
+const BAND_RING_COLOR: Color = Color(0.85, 0.8, 0.7, 0.35)
+const REALM_EDGE_COLOR: Color = Color(0.9, 0.85, 0.75, 0.3)
+## 영지 이름 자리: 핵심부 쪽에서 이만큼 돌림 (라디안)
+const REALM_LABEL_TURN: float = 0.3
+## 영지끼리 닿는 곳 (C-175): 닿는 길 빨간 고리 · 포탈 금색 육각
+const CONTACT_COLOR: Color = Color(0.9, 0.25, 0.2, 0.85)
 const CROSS_ROAD_COLOR: Color = Color(0.73, 0.73, 0.73, 0.8)
 ## 익숙해진 땅의 길 (C-163): 영지 색을 이만큼 밝게
 const FAMILIAR_LIGHTEN: float = 0.4
@@ -646,7 +653,8 @@ static func _legend() -> String:
 	for g: String in NightMapLogic.GROUP_ICONS:
 		lines.append("%s %s" % [NightMapLogic.GROUP_ICONS[g], NightMapLogic.GROUP_NAMES[g]])
 	lines.append("🌅 오늘 밤엔 너무 멂 · 주황 점선 = 해 뜨기 전 돌아올 수 있는 끝")
-	lines.append("굵은 길 = 줄기 · 가는 길 = 가지 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지 사이 길")
+	lines.append("굵은 길 = 줄기 · 가는 길 = 가지 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지끼리 닿는 길 (빨간 고리)")
+	lines.append("원 = 띠 (성 둘레, 1띠 ~ 4띠) · 띠마다 익숙해지면 [자동] · [즉결]")
 	lines.append("⬢ 포탈 거점 (금테 = 열림) · ♛ 강한 몹 · ⬟ 핵심부 · M 지도 확대 3단계")
 	lines.append(FAMILIAR_LEGEND)
 	return "\n".join(lines)
@@ -755,7 +763,7 @@ func _draw_map(c: Control) -> void:
 			if (_familiar.has(String(road.a)) or _night.band_of(String(road.a)) == 0) and (_familiar.has(String(road.b)) or _night.band_of(String(road.b)) == 0):
 				color = color.lightened(FAMILIAR_LIGHTEN)
 				alpha = minf(alpha + 0.25, 1.0)
-		match String(road.get("kind", "")):  # 길 굵기 3단 (C-117): 줄기 굵게 · 가지 중간 · 잔가지 점선 + 영지 사이 길 회색 점선
+		match String(road.get("kind", "")):  # 길 굵기 3단 (C-117): 줄기 굵게 · 가지 중간 · 잔가지 점선 + 영지끼리 닿는 길 회색 점선
 			"trunk":
 				if _night.road_open(road):
 					c.draw_line(a, b, Color(color, alpha), (6.0 if mine else 5.0) * thin)
@@ -855,23 +863,84 @@ func rule_realm() -> String:
 	return _night.site_realm(_night.site)
 
 
-## 영지 부채꼴 바탕 4색 (C-117, 도형 단계) + 영지 이름
+## 띠 바닥 칸 [{realm, band, a0, a1, r0, r1}] (지도 데이터로 한 번만 셈)
+var _floor: Array[Dictionary] = []
+var _rings: PackedFloat32Array = []
+
+
+func _build_floor() -> void:
+	_floor.clear()
+	_rings = _night.map.band_rings()
+	var center: Vector2 = _night.map.site("castle").get("pos", Vector2(0.5, 0.5))
+	for band in _rings.size():
+		var r0: float = 0.002 if band == 0 else _rings[band - 1]
+		var r1: float = _rings[band]
+		for i in FLOOR_STEPS:
+			var a0: float = TAU * i / FLOOR_STEPS
+			var a1: float = TAU * (i + 1) / FLOOR_STEPS
+			var mid: float = (a0 + a1) / 2.0
+			var realm: String = _night.map.land_realm(center + Vector2(cos(mid), sin(mid)) * (r0 + r1) / 2.0)
+			_floor.append({"realm": realm, "band": band + 1, "a0": a0, "a1": a1, "r0": r0, "r1": r1})
+
+
+## 띠 바닥 (C-175): 영지 바닥 색 (바깥 띠일수록 진하게) · 영지 경계선 · 띠 원 4개 (4띠 바깥은 점선) · 4띠 바깥 가까이 영지 이름 · (전체 지도) 띠 이름 · 닿는 곳 표시
 func _draw_faces(c: Control) -> void:
-	var center := Vector2(0.5, 0.5)
-	for realm: String in REALM_TINTS:
-		var mid: float = REALM_ANGLES[realm]
-		var points := PackedVector2Array([_map_to_screen(center)])
-		for i in 25:
-			var rad: float = deg_to_rad(mid - 43.0 + 86.0 * i / 24.0)
-			points.append(_map_to_screen(center + Vector2(cos(rad), -sin(rad)) * FAN_RADIUS))
-		c.draw_colored_polygon(points, REALM_TINTS[realm])
-		var edge: float = deg_to_rad(mid)
-		var at: Vector2 = _map_to_screen(center + Vector2(cos(edge), -sin(edge)) * (FAN_RADIUS - 0.03))
+	if _floor.is_empty():
+		_build_floor()
+	var center: Vector2 = _night.map.site("castle").get("pos", Vector2(0.5, 0.5))
+	var span: float = MAP_RECT.size.y * ZOOMS[_zoom_step]
+	var to_screen: Callable = func(a: float, r: float) -> Vector2: return _map_to_screen(center + Vector2(cos(a), sin(a)) * r)
+	for i in _floor.size():
+		var cell: Dictionary = _floor[i]
+		var tint: Color = REALM_TINTS.get(String(cell.realm), Color(0.2, 0.2, 0.2, 0.3))
+		var points := PackedVector2Array([to_screen.call(cell.a0, cell.r0), to_screen.call(cell.a1, cell.r0), to_screen.call(cell.a1, cell.r1), to_screen.call(cell.a0, cell.r1)])
+		c.draw_colored_polygon(points, Color(tint, tint.a * BAND_SHADE[clampi(int(cell.band) - 1, 0, BAND_SHADE.size() - 1)]))
+		var next: Dictionary = _floor[i + 1 - FLOOR_STEPS if (i + 1) % FLOOR_STEPS == 0 else i + 1]
+		if String(next.realm) != String(cell.realm):  # 영지 경계선
+			c.draw_line(to_screen.call(cell.a1, cell.r0), to_screen.call(cell.a1, cell.r1), REALM_EDGE_COLOR, 1.5)
+	var mid_screen: Vector2 = _map_to_screen(center)
+	for band in _rings.size():
+		var radius: float = _rings[band] * span
+		if band == _rings.size() - 1:  # 4띠 바깥: 점선
+			for i in 96:
+				if i % 2 == 0:
+					c.draw_arc(mid_screen, radius, TAU * i / 96.0, TAU * (i + 1) / 96.0, 3, BAND_RING_COLOR, 1.5)
+		else:
+			c.draw_arc(mid_screen, radius, 0, TAU, 128, BAND_RING_COLOR, 1.5)
+		if _full_map:  # 띠 이름 (오른쪽 위 비스듬히)
+			var at: Vector2 = mid_screen + Vector2(cos(-PI / 4.0), sin(-PI / 4.0)) * radius
+			c.draw_string(ThemeDB.fallback_font, at + Vector2(4, -2), "%d띠" % (band + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.95, 0.8, 0.6))
+	_draw_contacts(c)
+	if _rings.is_empty():
+		return
+	for realm: String in REALM_TINTS:  # 영지 이름: 그 영지 줄기 끝 쪽 4띠 바깥 가까이
+		var tip: Dictionary = _night.map.site(realm.substr(0, 1) + "_t23")
+		if tip.is_empty():
+			continue
+		var dir: Vector2 = (Vector2(tip.pos) - center).normalized().rotated(REALM_LABEL_TURN)  # 핵심부 아이콘을 비켜 조금 돌려서
+		var at: Vector2 = _map_to_screen(center + dir * (_rings[-1] - 0.03))
 		var info: Dictionary = NightMapData.REALMS[realm]
 		var label: String = String(info.name)
 		if realm == "east" and _run != null and _run.territory != null and _run.territory.audit.envoy_choice != "":  # C-136: 남작의 사자 뒤 제국 태양 문장
 			label += " ☀"
 		c.draw_string(ThemeDB.fallback_font, at - Vector2(90, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(info.color as Color, 0.55))
+
+
+## 영지끼리 닿는 곳 (C-175): 닿는 길 (cross_link) 가운데 빨간 고리 · 포탈 길 (cross_portal)의 포탈 거점 금색 육각. 한쪽 끝이 보이면
+func _draw_contacts(c: Control) -> void:
+	var r: float = maxf(_radius(), 5.0)
+	for road in _night.map.roads:
+		var kind: String = String(road.get("kind", ""))
+		if kind != "cross_link" or not (_shown(String(road.a)) or _shown(String(road.b))):
+			continue
+		var mid: Vector2 = (_site_pos(String(road.a)) + _site_pos(String(road.b))) / 2.0
+		c.draw_arc(mid, r * 0.6, 0, TAU, 16, CONTACT_COLOR, 1.5)
+	for s in _night.map.sites:
+		var id: String = String(s.id)
+		if String(s.get("kind", "")) == "cross" and (_shown(id) or _night.prologue_site(id)):
+			var edge: PackedVector2Array = _polygon(_site_pos(id), r + 4.0, 6)
+			edge.append(edge[0])
+			c.draw_polyline(edge, Color(GOLD, 0.8), 1.5)
 
 
 ## 의심 효과 한 줄 (C-161): 그 밤 시작 때 의심으로 「의심 70↑ — 수도원 적 +1레벨」 ("" = 없음)

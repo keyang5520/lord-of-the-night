@@ -107,7 +107,7 @@ func _run() -> void:
 	var all_in: bool = true
 	for s in night.map.sites:
 		all_in = all_in and scene.MAP_RECT.has_point(scene._site_pos(String(s.id)))
-	_check(all_in, "전체 지도: 381자리가 모두 지도 칸 안")
+	_check(all_in, "전체 지도: 모든 자리가 지도 칸 안")
 	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
 	scene._zoom_step = 0
 	scene._redraw()
