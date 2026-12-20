@@ -32,6 +32,8 @@ const REALM_EDGE_COLOR: Color = Color(0.9, 0.85, 0.75, 0.3)
 const REALM_LABEL_TURN: float = 0.3
 ## 영지끼리 닿는 곳 (C-175): 닿는 길 빨간 고리 · 포탈 금색 육각
 const CONTACT_COLOR: Color = Color(0.9, 0.25, 0.2, 0.85)
+## 숨은 자리 (C-176): 드러난 숨은 칸 · 숨은 길은 보라 ?, 깬 곳은 회색
+const HIDDEN_COLOR: Color = Color(0.72, 0.45, 0.95)
 const CROSS_ROAD_COLOR: Color = Color(0.73, 0.73, 0.73, 0.8)
 ## 익숙해진 땅의 길 (C-163): 영지 색을 이만큼 밝게
 const FAMILIAR_LIGHTEN: float = 0.4
@@ -776,6 +778,10 @@ func _draw_map(c: Control) -> void:
 				c.draw_line(a, b, Color(color, alpha * 0.9), (3.5 if mine else 2.5) * thin)
 			"twig":
 				c.draw_dashed_line(a, b, Color(color.lightened(0.2), alpha), maxf(2.0 * thin, 1.0), 5.0 * thin + 1.0)
+			"hidden":  # 숨은 길 (C-176): 흐린 보라 점선 + ?
+				c.draw_dashed_line(a, b, Color(HIDDEN_COLOR, 0.55), maxf(2.0 * thin, 1.0), 4.0 * thin + 2.0)
+				if _zoom_step <= 1:
+					c.draw_string(ThemeDB.fallback_font, (a + b) / 2.0 + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(HIDDEN_COLOR, 0.8))
 			_:
 				c.draw_dashed_line(a, b, Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5), maxf(2.0 * thin, 1.0), 8.0 * thin + 2.0)
 		if _night.road_open(road) and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
@@ -1062,6 +1068,15 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 	if id == _selected:
 		ring = Color(1.0, 0.85, 0.3)
 	var pin: Dictionary = _night.pin_at(id)
+	if String(s.get("kind", "")) == "hidden":  # 숨은 자리 (C-176): 보라 ? · 깨면 회색
+		var hid: String = _night.hidden_id_of(id)
+		var cleared: bool = _night.flags.has("cleared:" + hid)
+		var col: Color = Color(0.45, 0.45, 0.48) if cleared else HIDDEN_COLOR
+		c.draw_circle(pos, maxf(r - 2.0, 2.5), Color(col, maxf(fade, 0.7)))
+		if _zoom_step <= 1:
+			c.draw_string(ThemeDB.fallback_font, pos + Vector2(-r * 0.4, r * 0.45), "✓" if cleared else "?", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.2), Color.BLACK)
+		c.draw_arc(pos, r, 0, TAU, 24, ring, 1.5)
+		return
 	if role == "castle":
 		c.draw_rect(Rect2(pos - Vector2(r, r), Vector2(r, r) * 2.0), Color(0.5, 0.3, 0.75))
 	elif _night.site_marked(id):

@@ -25,7 +25,7 @@ extends Resource
 @export var tribute: Dictionary = {}
 ## 주점 소문 (밤마다 하나)
 @export var rumors: Array[String] = []
-## 소문을 들으면 남는 표시 (숨은 자리 단서, C-112 ⑦). "" = 없음
+## 소문을 들으면 남는 표시 (숨은 자리 단서, C-112 ⑦ · C-176). ","로 여럿이면 아직 안 들은 첫 것부터 · heard:<숨은 자리>면 지도에 숨은 칸이 드러남. "" = 없음
 @export var rumor_flag: String = ""
 ## 처음 듣는 소문 (단서, rumor_flag가 없을 때 이것부터)
 @export var clue_rumor: String = ""

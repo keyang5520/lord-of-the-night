@@ -141,6 +141,9 @@ extends Resource
 ## 띠 (C-163 익숙해진 땅 · C-175 띠 4개): 줄기 칸 (가지 · 잔가지는 붙은 줄기 칸) 띠 1 · 2 · 3의 마지막 칸. 그 위는 띠 4 (늘 수동).
 ## 지도 데이터에 band가 있으면 그것을 씀 (이 값은 band 없는 지도용)
 @export var band_ends: PackedInt32Array = PackedInt32Array([7, 14, 17])
+## 숨은 자리 달의 문 (C-176): 이 시각부터 이 시각 전까지만 열림 (0시 ~ 2시)
+@export var hidden_midnight_from: int = 0
+@export var hidden_midnight_to: int = 2
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10

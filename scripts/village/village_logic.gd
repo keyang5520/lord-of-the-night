@@ -102,6 +102,8 @@ func options(bid: String) -> Array[Dictionary]:
 			list.append(_opt("talk", "이야기한다"))
 			_gift_options(list)
 			_quest_options(list)
+			if bid == "confession":  # 망령 수도원 소문 (C-176): 숨은 자리 단서
+				list.append(_opt("rumor", "망령의 속삭임을 듣는다 (+%d분)" % r.village_rumor_minutes, "오늘 밤엔 더 들을 소문이 없다" if rumor_heard else ""))
 		"tavern", "shaman_hut":
 			list.append(_opt("rumor", "소문을 듣는다 (+%d분)" % r.village_rumor_minutes, "오늘 밤엔 더 들을 소문이 없다" if rumor_heard else ""))
 		"market", "trade_fire", "ossuary_market":
@@ -208,9 +210,24 @@ func act(bid: String, option: String) -> String:
 		night._spend(r.village_rumor_minutes)
 		rumor_heard = true
 		night.flags["rumor:%s:%d" % [data.id, night.day]] = true
-		if data.rumor_flag != "" and not night.flags.has(data.rumor_flag):
-			night.flags[data.rumor_flag] = true
-			text = data.clue_rumor if data.clue_rumor != "" else (data.rumors[0] if not data.rumors.is_empty() else "")
+		var flags: PackedStringArray = data.rumor_flag.split(",", false)
+		var next: String = ""
+		for f: String in flags:  # 단서 소문 (C-176): 아직 안 들은 첫 깃발. heard:<숨은 자리>면 숨은 칸이 드러남
+			if not night.flags.has(f) and not (f.begins_with("heard:") and night.hidden_known(f.get_slice(":", 1))):
+				next = f
+				break
+		if next != "":
+			var hid: String = next.get_slice(":", 1) if next.begins_with("heard:") else ""
+			if data.clue_rumor != "" and next == flags[0]:
+				text = data.clue_rumor
+			elif NightMapLogic.HIDDEN.has(hid):
+				text = String(NightMapLogic.HIDDEN[hid].rumor)
+			else:
+				text = data.rumors[0] if not data.rumors.is_empty() else ""
+			if NightMapLogic.HIDDEN.has(hid):
+				night.reveal_hidden(hid)
+			else:
+				night.flags[next] = true
 		elif not data.rumors.is_empty():
 			text = data.rumors[night.rng.randi_range(0, data.rumors.size() - 1)]
 		else:
@@ -261,6 +278,7 @@ func act(bid: String, option: String) -> String:
 			text = "고블린들이 낄낄댄다. (금화 −%d)" % r.gamble_bet
 	elif option == "buy_map":
 		night._add_loot("gold", -r.map_price)
+		night.reveal_hidden("goblin_den")  # 숨은 칸이 드러남 (C-176)
 		night.flags["map:goblin_den"] = true
 		text = "기름 얼룩투성이 지도. 상단 큰길 근처에 동그라미가 쳐져 있다."
 	elif option == "bell":

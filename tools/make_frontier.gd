@@ -165,7 +165,7 @@ func _init() -> void:
 		if row.label != "":
 			site.name = row.label
 		elif kind == "hidden":  # 숨은 칸 (C-176): 이름은 NightMapLogic.HIDDEN
-			site.name = "숨은 자리"
+			site.name = String(NightMapLogic.HIDDEN.get(String(row.role).trim_prefix("hidden_"), {}).get("name", "숨은 자리"))
 		elif kind == "twig" and realm == "south":
 			site.name = "%s · 지하 묘소 %d층" % [ZONES[realm][part_i][0], twig_i]
 		elif bool(site.get("crystal", false)):

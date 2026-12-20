@@ -3248,6 +3248,8 @@ func make_night_map() -> NightMapLogic:
 	night.site = night.home_site
 	portal_pick = ""
 	night.blood_pool = territory.blood if territory != null else blood
+	if territory != null:  # 숨은 자리 여는 값 (C-176): 마석 등불 · 강철
+		night.stock_have = {"mana_lantern": int(territory.items.get("mana_lantern", 0)), "steel": territory.amount_of("steel")}
 	if territory != null and territory.castle.dwarf_returned > 0:  # 드워프 포로 돌려보내기 −20씩 (C-053 ⑥)
 		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, rage_floor())  # C-135 바닥
 		if dwarf_rage < night.rules.rage_retaliate:  # 드워프 호감 +15씩 (C-099, 분노 60↑이면 안 오름)
@@ -3359,6 +3361,12 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
 	captives.append_array(night.captives)
 	night_wins = night.wins
+	if territory != null:  # 숨은 자리에 쓴 등불 · 강철 (C-176)
+		for key: String in night.stock_spent:
+			if key == "mana_lantern":
+				territory.items[key] = maxi(int(territory.items.get(key, 0)) - int(night.stock_spent[key]), 0)
+			else:
+				territory.pay({key: int(night.stock_spent[key])})
 	if night.blood_spent != 0:  # 지도 능력 · 제단에 쓴 영지 피 (C-053)
 		if territory != null:
 			territory.blood = maxi(territory.blood - night.blood_spent, 0)
