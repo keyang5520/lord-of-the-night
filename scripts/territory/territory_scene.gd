@@ -332,6 +332,10 @@ func _process(delta: float) -> void:
 			var due: Dictionary = _t.secret.due_event()
 			if not due.is_empty():
 				_first_ui.show_secret_event(due)
+		if not _report_box.visible:  # 저울 사건 (C-159) — 의심 사건과 겹치면 그다음에
+			var scale_due: Dictionary = _t.scale_events.due()
+			if not scale_due.is_empty():
+				_first_ui.show_scale_event(scale_due)
 		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 근무가 끝나면 자동으로 잠 (C-039, residents.md 7-2)
 			if _minute >= bed_minute():
 				_minute = bed_minute()

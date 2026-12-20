@@ -787,6 +787,42 @@ extends Resource
 @export var scale_kin: int = 3
 @export var scale_kin_forced: int = 10
 
+@export_group("저울 사건 (C-159, day-events.md 9장)")
+## 이 날부터 (1~3일 감찰 기간엔 안 나옴) · 하루 최대 1개, 조건이 맞으면 이 확률 · 같은 사건은 N일에 한 번 · 이 사이(06:00부터 분) 무작위 시각에 뜸
+@export var scale_event_from_day: int = 4
+@export var scale_event_chance: float = 1.0
+@export var scale_event_gap: int = 5
+@export var scale_event_from: int = 120
+@export var scale_event_to: int = 600
+## 사건 6개 (위에서부터 먼저 고름 = 저울 끝 쪽 먼저). 조건: scale_at_most · scale_at_least · attitude_count {태도: 명 이상}
+## who: 사건에 낀 사람 (grudge = 「원망」 중 아무나 · leaving = 「떠날 마음」 → 「원망」 → 기분 낮은 순, 가족째) · auto: 선택 없이 아침에 처리
+## 선택 효과: scale 저울 · suspicion 의심 · gold 금화 · food 식량 · mood 기분 (mood_who person · family · all, mood_days 일) · leave 그 가족 떠남 · say 대사
+## 글은 가안 (writer가 다듬음)
+@export var scale_events: Array[Dictionary] = [
+	{"id": "night_flight", "name": "야반도주", "scale_at_most": -80, "who": "leaving",
+		"text": "새벽 성문 앞, %s네 식구가 짐 보따리를 지고 서 있습니다. 「…가게 해 주십시오.」 (가안)",
+		"choices": [{"id": "let_go", "label": "보내 준다", "leave": true, "scale": 3, "suspicion": 5},
+			{"id": "hold", "label": "붙잡는다", "scale": -5, "mood": -10, "mood_who": "family", "mood_days": 5}]},
+	{"id": "night_letter", "name": "밤의 편지", "scale_at_most": -50, "attitude_count": {"grudge": 2}, "who": "grudge",
+		"text": "세바스가 교회로 가던 편지 한 통을 가로챘습니다. 쓴 사람은 %s. (가안)",
+		"choices": [{"id": "summon", "label": "쓴 사람을 부른다", "scale": -5, "mood": -5, "mood_who": "person", "mood_days": 3},
+			{"id": "rewrite", "label": "편지를 고쳐 쓴다", "suspicion": 3}]},
+	{"id": "closed_evening", "name": "문 닫힌 저녁", "scale_at_most": -20,
+		"text": "해가 지기도 전에 거리가 텅 비었습니다. 덧문 닫는 소리만 이어집니다. (가안)",
+		"choices": [{"id": "leave_be", "label": "그대로 둔다", "scale": -1},
+			{"id": "rumor", "label": "세바스가 「영애께서 산책을 좋아하신다」 소문을 낸다", "gold": -20, "scale": 3}]},
+	{"id": "shield", "name": "감싸 주기", "scale_at_least": 80, "auto": true,
+		"text": "수상한 나그네가 영주님 이야기를 캐묻자, 영지민들이 「우리 영주님은 그런 분이 아니오」 하고 돌려보냈습니다. (가안)"},
+	{"id": "cough_syrup", "name": "기침약", "scale_at_least": 50,
+		"text": "영지민이 영주님 기침에 좋다며 약초를 달여 왔습니다. 김이 모락모락. (가안)",
+		"choices": [{"id": "drink", "label": "마신다", "suspicion": -3, "say": "미라벨: 「…끔찍한 맛이군.」"},
+			{"id": "sebas", "label": "세바스가 대신 받는다"}]},
+	{"id": "flowers", "name": "창가의 꽃", "scale_at_least": 20,
+		"text": "영주 집 창 아래에 누가 들꽃 한 다발을 두고 갔습니다. (가안)",
+		"choices": [{"id": "accept", "label": "받는다", "scale": 1},
+			{"id": "bread", "label": "답례로 빵을 돌린다", "food": -5, "mood": 3, "mood_who": "all", "mood_days": 2}]},
+]
+
 @export_group("영지민 태도 (C-158, residents.md 4-1장)")
 ## 태도는 저장하지 않고 기분 + 저울 + 특성으로 매번 계산 (ResidentBook.attitude). 기분 경계는 위 mood_low (30) · leave_mood (15)를 같이 씀
 ## 경애: 기분 이 값↑ · 저울 이 값↑ (신앙심 깊음은 _pious↑)

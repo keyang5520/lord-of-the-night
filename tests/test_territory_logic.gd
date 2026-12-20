@@ -92,6 +92,7 @@ func _init() -> void:
 	_run("C-020 ⑧: 의심 (하루 · 우물 · 사건 · 공공연한 비밀)", _test_suspicion)
 	_run("C-157: 통치 저울 (7단계 경계 · 하루 이동 · 움직이는 것 · 엄격 · 성녀 영주 · 옛 저장)", _test_rule_scale)
 	_run("C-158: 영지민 태도 7종 (경계 · 특성 4 · 효과 · 떠날 마음 예고 · 머리 위 아이콘 · 막대 단계)", _test_attitude)
+	_run("C-159: 저울 사건 6개 (조건 · 1~3일 막힘 · 5일 간격 · 선택 효과 · 감싸 주기 · 저장)", _test_scale_events)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
@@ -5651,3 +5652,149 @@ func _test_attitude() -> void:
 	t.rule_scale = -60
 	_set_mood(t, h, 50)
 	_check(not talk.topics(h).any(func(x: Dictionary) -> bool: return String(x.group) == "mood"), "겁먹음은 말 없음 (떨림 아이콘만)")
+
+
+## C-159: 저울 사건 6개 (day-events.md 9장)
+func _scale_town(scale: int) -> TerritoryLogic:
+	var t := _flat()
+	t.book.add_new(6, "migrant")
+	_plain(t)
+	for p in t.book.people:
+		_set_mood(t, p, 50)
+	t.rule_scale = scale
+	t.day = 4
+	t.secret.event = {}
+	return t
+
+
+func _test_scale_events() -> void:
+	var se: ScaleEvents
+	# 조건: 저울 단계마다 나올 수 있는 사건 (표 순서 = 끝 쪽 먼저)
+	var t := _scale_town(-25)
+	_check(str(t.scale_events.possible()) == str(["closed_evening"]), "저울 −25: 문 닫힌 저녁만 (%s)" % [t.scale_events.possible()])
+	t.rule_scale = -19
+	_check(t.scale_events.possible().is_empty(), "저울 −19: 없음")
+	t.rule_scale = -60
+	_check(str(t.scale_events.possible()) == str(["closed_evening"]), "저울 −60 · 원망 0명: 밤의 편지 안 나옴")
+	_set_mood(t, t.book.people[0], 20)
+	_set_mood(t, t.book.people[1], 20)
+	_check(t.book.with_attitude("grudge").size() == 2 and str(t.scale_events.possible()) == str(["night_letter", "closed_evening"]), "저울 −60 · 원망 2명: 밤의 편지 (%s)" % [t.scale_events.possible()])
+	t.rule_scale = 30
+	_check(str(t.scale_events.possible()) == str(["flowers"]), "저울 +30: 창가의 꽃")
+	t.rule_scale = 60
+	_check(str(t.scale_events.possible()) == str(["cough_syrup", "flowers"]), "저울 +60: 기침약 · 창가의 꽃")
+	t.rule_scale = 85
+	_check(not t.scale_events.possible().has("shield"), "저울 +85라도 오늘 의심 사건이 없으면 감싸 주기 없음")
+	# 1~3일 막힘
+	var early := _scale_town(-85)
+	early.day = 3
+	var lines: Array[String] = []
+	early.scale_events.morning(lines)
+	_check(early.scale_events.possible().is_empty() and early.scale_events.event.is_empty(), "1~3일엔 안 나옴")
+	# 저울 −85, 4일: 야반도주 → [보내 준다] 그 가족이 떠남
+	var f := _scale_town(-85)
+	var a: Dictionary = f.book.people[0]
+	var b: Dictionary = f.book.people[1]
+	a.family = [b.id]
+	b.family = [a.id]
+	_set_mood(f, a, 10)
+	f.scale_events.morning(lines)
+	se = f.scale_events
+	_check(se.event.get("id", "") == "night_flight" and int(se.event.person) == a.id, "저울 −85 · 4일: 야반도주 (기분 가장 낮은 %s네)" % a.name)
+	_check(se.due().is_empty(), "정한 시각 전엔 안 뜸")
+	f.minute = int(se.event.minute)
+	var due: Dictionary = se.due()
+	_check(String(due.get("text", "")).contains(a.name) and due.choices.size() == 2, "시각이 되면 뜸 (이름이 글에)")
+	var pop: int = f.book.people.size()
+	var sus: int = f.suspicion
+	var line: String = se.answer("let_go")
+	_check(f.book.by_id(a.id).is_empty() and f.book.by_id(b.id).is_empty() and f.book.people.size() == pop - 2, "[보내 준다]: 그 가족 2명이 떠남 (%s)" % line)
+	_check(f.rule_scale == -82 and f.suspicion > sus and se.due().is_empty() and se.answer("hold") == "", "저울 +3 · 의심 + · 한 번만 고름")
+	# 5일 간격: 다음 날은 다른 사건, 5일 뒤 다시
+	f.day = 5
+	f.minute = 0
+	se.morning(lines)
+	_check(se.event.get("id", "") == "closed_evening", "다음 날: 야반도주는 5일 간격 → 문 닫힌 저녁 (%s)" % se.event.get("id", ""))
+	f.day = 8
+	_check(not se.possible().has("night_flight"), "8일 (4일 뒤): 아직 막힘")
+	f.day = 9
+	_check(se.possible().has("night_flight"), "9일 (5일 뒤): 다시 나옴")
+	# [붙잡는다]: 저울 −5 · 그 가족 기분 −10 (5일)
+	var h := _scale_town(-85)
+	var h_pop: int = h.book.people.size()
+	h.scale_events.morning(lines)
+	var who: Dictionary = h.book.by_id(int(h.scale_events.event.person))
+	h.scale_events.answer("hold")
+	_check(h.rule_scale == -90 and who.memories.any(func(m: Dictionary) -> bool: return int(m.value) == -10 and int(m.days) == 5) and h.book.people.size() == h_pop, "[붙잡는다]: 저울 −5 · 기분 −10 (5일) · 아무도 안 떠남")
+	# 밤의 편지: 쓴 사람 = 원망
+	var l := _scale_town(-60)
+	_set_mood(l, l.book.people[2], 20)
+	_set_mood(l, l.book.people[3], 20)
+	l.scale_events.morning(lines)
+	var writer: Dictionary = l.book.by_id(int(l.scale_events.event.get("person", 0)))
+	_check(l.scale_events.event.get("id", "") == "night_letter" and l.book.attitude(writer) == "grudge", "밤의 편지: 쓴 사람은 「원망」")
+	l.scale_events.answer("summon")
+	_check(l.rule_scale == -65 and writer.memories.any(func(m: Dictionary) -> bool: return int(m.value) == -5 and int(m.days) == 3), "[쓴 사람을 부른다]: 저울 −5 · 그 사람 기분 −5 (3일)")
+	var l2 := _scale_town(-60)
+	_set_mood(l2, l2.book.people[2], 20)
+	_set_mood(l2, l2.book.people[3], 20)
+	l2.scale_events.morning(lines)
+	l2.suspicion = 10
+	l2.scale_events.answer("rewrite")
+	_check(l2.suspicion > 10 and l2.rule_scale == -60, "[편지를 고쳐 쓴다]: 의심 +")
+	# 문 닫힌 저녁: 금화가 모자라면 소문 못 냄
+	var c := _scale_town(-25)
+	c.scale_events.morning(lines)
+	var rumor: Dictionary = (c.scale_events.data("closed_evening").choices as Array)[1]
+	c.gold = 10
+	_check(c.scale_events.choice_block_reason(rumor) != "" and c.scale_events.answer("rumor") == "", "금화 20이 없으면 [소문을 낸다] 못 고름")
+	c.gold = 50
+	c.scale_events.answer("rumor")
+	_check(c.gold == 30 and c.rule_scale == -22, "[소문을 낸다]: 금화 −20 · 저울 +3")
+	var c2 := _scale_town(-25)
+	c2.scale_events.morning(lines)
+	c2.scale_events.answer("leave_be")
+	_check(c2.rule_scale == -26, "[그대로 둔다]: 저울 −1")
+	# 창가의 꽃: 답례 빵 = 식량 −5 · 모두 기분 +3 (2일)
+	var fl := _scale_town(30)
+	fl.food = 20
+	fl.scale_events.morning(lines)
+	_check(fl.scale_events.event.get("id", "") == "flowers", "저울 +30: 창가의 꽃")
+	fl.scale_events.answer("bread")
+	_check(fl.food == 15 and fl.book.people.all(func(q: Dictionary) -> bool: return q.memories.any(func(m: Dictionary) -> bool: return int(m.value) == 3 and int(m.days) == 2)), "[답례 빵]: 식량 −5 · 모두 기분 +3 (2일)")
+	var fl2 := _scale_town(30)
+	fl2.scale_events.morning(lines)
+	fl2.scale_events.answer("accept")
+	_check(fl2.rule_scale == 31, "[받는다]: 저울 +1")
+	# 기침약: 마신다 = 의심 −3 · 대사
+	var cs := _scale_town(60)
+	cs.suspicion = 20
+	cs.scale_events.morning(lines)
+	_check(cs.scale_events.event.get("id", "") == "cough_syrup", "저울 +60: 기침약 (꽃보다 먼저)")
+	var said: String = cs.scale_events.answer("drink")
+	_check(cs.suspicion == 17 and said.contains("끔찍한 맛"), "[마신다]: 의심 −3 · 「…끔찍한 맛이군.」")
+	var cs2 := _scale_town(60)
+	cs2.suspicion = 20
+	cs2.scale_events.morning(lines)
+	cs2.scale_events.answer("sebas")
+	_check(cs2.suspicion == 20 and cs2.rule_scale == 60, "[세바스가 대신 받음]: 아무 일 없음")
+	# 감싸 주기 (저울 +85): 오늘 의심 사건 하나가 없어지고 새벽 보고에 한 줄
+	var sh := _scale_town(85)
+	sh.secret.event = {"id": "window", "minute": 100, "person": 0, "done": false}
+	sh.secret.event_day = sh.day
+	var dawn: Array[String] = []
+	sh.scale_events.morning(dawn)
+	_check(sh.secret.event.is_empty() and sh.scale_events.event.is_empty() and dawn.size() == 1 and dawn[0].begins_with("감싸 주기"), "저울 +85: 감싸 주기 → 의심 사건 없어짐 · 보고 한 줄 (%s)" % [dawn])
+	# start_day 순서: 의심 사건을 정한 뒤 감싸 주기
+	_check(sh.scale_events.last_day.get("shield", -1) == sh.day, "감싸 주기도 5일 간격")
+	# 하루 최대 1개 · 확률 0이면 없음
+	var z := _scale_town(-85)
+	z.rules.scale_event_chance = 0.0
+	z.scale_events.morning(lines)
+	_check(z.scale_events.event.is_empty(), "확률 0: 안 나옴")
+	# 저장
+	var sv := _scale_town(-25)
+	sv.scale_events.morning(lines)
+	var copy := ScaleEvents.new(sv)
+	copy.load_dict(JSON.parse_string(JSON.stringify(sv.scale_events.to_dict())))
+	_check(copy.event.get("id", "") == "closed_evening" and int(copy.last_day.get("closed_evening", -1)) == 4 and copy.event_day == 4, "저장 · 불러오기")

@@ -376,6 +376,24 @@ func show_secret_event(e: Dictionary) -> void:
 			b.tooltip_text = reason
 
 
+## 저울 사건 (C-159, day-events.md 9장): 통치 저울이 기운 쪽의 낮 사건, 선택 2개
+func show_scale_event(e: Dictionary) -> void:
+	var box: VBoxContainer = _box()
+	_label(box, "낮 사건 · %s · 저울 %+d (%s)" % [e.name, _t.rule_scale, _t.secret.scale_name()], 20, PURPLE)
+	_label(box, String(e.text))
+	for c: Dictionary in e.get("choices", []):
+		var reason: String = _t.scale_events.choice_block_reason(c)
+		var b: Button = _button(box, "%s  (%s)" % [c.label, ScaleEvents.effect_text(c)], func() -> void:
+			_said(_t.scale_events.answer(String(c.id)))
+			box.visible = false
+			scene._refresh())
+		b.name = "Scale_" + String(c.id)
+		b.disabled = reason != ""
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if reason != "":
+			b.tooltip_text = reason
+
+
 ## 6일 낮 「우물 옆 기침」 (C-138): 치료소를 서두른다 · 세바스에게 맡긴다 · 무시한다
 func show_cough() -> void:
 	var box: VBoxContainer = _box()
