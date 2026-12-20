@@ -98,6 +98,16 @@ func open_today() -> Array[Dictionary]:
 	_merge_couples()
 	if t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 사냥꾼 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
 		applicants.append(_make_hunter())
+	if t.band_events != null and t.band_events.pilgrim_day == t.day - 1:  # 어제 순례자를 재움 (C-162): 신앙심 깊은 지원자 +1
+		var pilgrim: Dictionary = _make_normal("")
+		var traits: Array = pilgrim.person.traits
+		if not traits.has("pious"):
+			if traits.size() >= 2:
+				traits[0] = "pious"
+			else:
+				traits.append("pious")
+		pilgrim.tip = "어제 묵어 간 순례자 일행에서 남았습니다"
+		applicants.append(pilgrim)
 	for unit_id: String in offers:
 		if companion_due(unit_id):
 			offered.append(unit_id)

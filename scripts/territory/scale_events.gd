@@ -9,6 +9,8 @@ var event: Dictionary = {}
 var event_day: int = -1
 ## 사건 id → 마지막으로 나온 날
 var last_day: Dictionary = {}
+## 오늘 이 사건을 조건 없이 (C-162 탈출 행렬 → 저울 −50↓이면 「야반도주」). "" = 없음. morning이 쓰고 비움
+var forced: String = ""
 var _t: WeakRef
 
 
@@ -61,6 +63,8 @@ func possible() -> Array[String]:
 
 func _secret_today() -> bool:
 	var sec: SecretLogic = _terr().secret
+	if _terr().band_events.pending_today():  # 의심 구간 사건 (C-162)도 같은 자리
+		return true
 	return not sec.event.is_empty() and not bool(sec.event.get("done", false)) and sec.event_day == _terr().day
 
 
@@ -105,6 +109,15 @@ func morning(lines: Array[String]) -> void:
 	var r: TerritoryRules = t.rules
 	event = {}
 	event_day = t.day
+	if forced != "":  # 탈출 행렬 대신 야반도주 (C-162): 저울 조건 · 간격 없이
+		var fid: String = forced
+		forced = ""
+		var fe: Dictionary = data(fid)
+		var fp: Dictionary = _pick_person(fe)
+		if not fe.is_empty() and (String(fe.get("who", "")) == "" or not fp.is_empty()):
+			last_day[fid] = t.day
+			event = {"id": fid, "minute": t.rng.randi_range(r.scale_event_from, r.scale_event_to), "person": int(fp.get("id", 0)), "done": false}
+			return
 	var list: Array[String] = possible()
 	if list.is_empty() or t.rng.randf() >= r.scale_event_chance:
 		return
@@ -121,8 +134,14 @@ func morning(lines: Array[String]) -> void:
 ## 감싸 주기: 오늘 의심 사건 하나가 없어짐
 func _auto(e: Dictionary) -> String:
 	var sec: SecretLogic = _terr().secret
-	var gone: String = String(sec.event_data(String(sec.event.get("id", ""))).get("text", ""))
-	sec.event = {}
+	var band_ev: BandEvents = _terr().band_events
+	var gone: String = ""
+	if band_ev.pending_today():  # 의심 구간 사건 (C-162)도 없앰
+		gone = String(band_ev.data(String(band_ev.event.id)).get("name", ""))
+		band_ev.event = {}
+	else:
+		gone = String(sec.event_data(String(sec.event.get("id", ""))).get("text", ""))
+		sec.event = {}
 	return "%s — %s (오늘 의심 사건 하나가 없어짐%s)" % [e.name, e.text, ": 「%s」" % gone if gone != "" else ""]
 
 

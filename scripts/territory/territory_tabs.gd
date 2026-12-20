@@ -813,13 +813,31 @@ func _fill_band_trades(box: VBoxContainer, sec: SecretLogic) -> void:
 		else:
 			var why: String = sec.wolf_trade_block()
 			for pick: String in ["sight", "ally"]:
-				var b: Button = hud._popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [r.wolf_trade_blood, "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
+				var b: Button = hud._popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [sec.wolf_trade_cost(), "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
 					func() -> void: act.call(sec.wolf_trade(pick)), why != "" or scene._day_done, why)
 				b.name = "WolfTrade_" + pick
 	if _t.suspicion >= r.wolf_den_from or sec.wolf_den_used:
 		var den_why: String = sec.wolf_den_block()
 		var den: Button = hud._popup_button(box, "늑대 굴 피난 (피 %d → 교단의 진격 하루 미룸, 한 번)" % r.wolf_den_blood, func() -> void: act.call(sec.wolf_den()), den_why != "" or scene._day_done, den_why)
 		den.name = "WolfDen"
+	var band_ev: BandEvents = _t.band_events
+	if not band_ev.spy.is_empty():  # 수도원 밀정 (C-162): 일지 단서를 보고 한 사람을 지목 (하루 한 번)
+		var spy_why: String = band_ev.accuse_block()
+		var left: int = int(band_ev.spy.from) + r.band_spy_days - 1 - _t.day
+		hud._popup_line(box, "수도원 밀정: 최근 들어온 사람 중 하나 · 일지의 단서를 살피세요 (%s)" % ("오늘이 마지막" if left <= 0 else "%d일 남음" % (left + 1)), hud.WARN)
+		var cands: Array[Dictionary] = band_ev.accuse_candidates()
+		var spy_pick := OptionButton.new()
+		spy_pick.name = "SpyPick"
+		spy_pick.focus_mode = Control.FOCUS_NONE
+		var spy_ids: Array[int] = []
+		for p in cands:
+			spy_pick.add_item("%s (%d일에 옴)" % [p.name, int(p.get("arrived", 0))])
+			spy_ids.append(int(p.id))
+		box.add_child(spy_pick)
+		var accuse: Button = hud._popup_button(box, "밀정을 지목한다", func() -> void:
+			if spy_pick.selected >= 0:
+				act.call(band_ev.accuse(spy_ids[spy_pick.selected])), spy_why != "" or scene._day_done, spy_why)
+		accuse.name = "SpyAccuse"
 	if sec.bounty_scraps > 0:
 		var burn_why: String = sec.burn_scraps_block()
 		var burn: Button = hud._popup_button(box, "현상 수배서 조각 태우기 (%d/%d → 의심 −%d)" % [sec.bounty_scraps, r.bounty_scraps_burn, r.bounty_burn_value], func() -> void: act.call(sec.burn_scraps()), burn_why != "" or scene._day_done, burn_why)

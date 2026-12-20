@@ -765,6 +765,8 @@ extends Resource
 @export var wolf_trade_from: int = 60
 @export var wolf_trade_every: int = 3
 @export var wolf_trade_blood: int = 20
+## 늑대 거래 첫 제안 (C-162 구간 사건)을 받아들인 뒤 첫 거래 피
+@export var wolf_trade_first_blood: int = 10
 @export var wolf_den_from: int = 80
 @export var wolf_den_blood: int = 50
 ## 현상 수배서 (80↑): 잡으면 금화 + · 조각 1, 조각 N개를 태우면 의심 −
@@ -877,6 +879,119 @@ extends Resource
 		"text": "영주 집 창 아래에 누가 들꽃 한 다발을 두고 갔습니다. (가안)",
 		"choices": [{"id": "accept", "label": "받는다", "scale": 1},
 			{"id": "bread", "label": "답례로 빵을 돌린다", "food": -5, "mood": 3, "mood_who": "all", "mood_days": 2}]},
+]
+
+@export_group("의심 구간 사건 (C-162, day-events.md 8-1장)")
+## 의심 사건(8장)과 같은 「하루 0~1개」 자리를 나눠 씀. 이 날부터 (1~3일 감찰 기간엔 안 나옴) · 같은 사건은 N일에 한 번 · 창 시각 (06:00부터 분, 사건마다 from · to로 바꿈)
+## 자리 나누기: 예고된 순회 수사가 먼저 → 의심 사건 확률(secret_event_chances)이 맞은 날, 구간 사건 후보가 있으면 그중 하나 · 없으면 옛 의심 사건 (C-004 131)
+@export var band_event_from_day: int = 4
+@export var band_event_gap: int = 5
+@export var band_event_from: int = 60
+@export var band_event_to: int = 660
+## 「최근 들어온 영지민」 (수도원 밀정): 이 날 수 안에 들어온 사람 · 밀정 기한 (단서 일지 · 못 찾으면 의심 +) · 지목할 후보 수 (가장 최근에 들어온 순)
+@export var band_recent_days: int = 3
+@export var band_spy_days: int = 3
+@export var band_spy_pick: int = 5
+## 밀정 결과: 맞힘 → 의심 − · 남 분노 − / 틀림 → 그 사람 기분 − (일) · 저울 − / 못 찾음 → 의심 +
+@export var band_spy_right: int = 10
+@export var band_spy_rage: int = 10
+@export var band_spy_wrong_mood: int = 15
+@export var band_spy_wrong_days: int = 5
+@export var band_spy_wrong_scale: int = 3
+@export var band_spy_miss: int = 15
+## 밀정 단서 (가안, writer): 하루 한 줄씩 그 사람 일지에
+@export var band_spy_clues: PackedStringArray = PackedStringArray([
+	"밤늦게 남쪽을 향해 오래 기도했다. 무릎이 다 젖도록.",
+	"성 창문 수를 세어 작은 수첩에 적었다. 왜 세었는지는 말하지 않았다.",
+	"수도원 종소리 이야기가 나오자 혼자 고개를 끄덕였다.",
+])
+## 순례자 [재운다]: 그날 밤 늦게 나감 (분) · 다음 날 성문에 신앙심 지원자 +1
+@export var band_pilgrim_minutes: int = 30
+## 안부 편지 [헌금 약속]: N일 안 다음 헌금 값 × · 안 내면 의심 +
+@export var band_promise_days: int = 3
+@export var band_promise_cut: float = 0.5
+@export var band_promise_miss: int = 3
+## 현상금 사냥꾼 [유인한다]: 이기면 의심 − · 수배서 조각 +1 / 지거나 안 가면 의심 + · 유인 핀 자리 (성에서 길로 N칸 안) · 적 무리
+@export var band_lure_win: int = 15
+@export var band_lure_miss: int = 10
+@export var band_lure_steps: int = 2
+@export var band_lure_group: String = "bounty_hunter|vigilante"
+## 최후의 고해 [세바스가 따라간다]: 성공 확률 · 성공 의심 − · 진격 예고가 없을 때 의심 +
+@export var band_confess_chance: float = 0.5
+@export var band_confess_win: int = 20
+@export var band_confess_miss: int = 10
+## 탈출 행렬: [보내 준다] 영지민 이 비율 (기분 낮은 순, 가족째) · [성문을 닫는다] 그 가족들 효율 − (일)
+@export var band_exodus_ratio: float = 0.2
+@export var band_exodus_eff: float = 0.3
+@export var band_exodus_days: int = 3
+## 사건 15개 (16번째 남작의 보고서는 C-161 새벽 한 줄 그대로 — 1~3일엔 안 감). 조건: band_at_least · band_at_most (구간 = 의심 ÷ 10) · chance 그날 확률 (없으면 1)
+## who: any (아무나) · low_family (기분 가장 낮은 사람 + 가족) · low_mood (기분 band_leave_mood↓) · grudge (「원망」) · pious (신앙심 깊음) · recent (최근 들어온 사람) — 「경애」 · 「숭배」는 안 뽑힘 (C-158)
+## 선택 효과: gold · suspicion · scale · scale_let_go (C-157 보내 줌 +2) · mood (mood_who person · family · all, mood_days) · leave (person · family) ·
+##   rage {영지: n} (밤 시작 때 런이 가져감) · risk {chance, suspicion} · excuse 원래 값 (세바스 [둘러댄다] 판정) · tithe_mult 지금 헌금 값 × · do 특별 처리 · note 미리보기 글 · say 결과 한 줄
+## 글은 가안 (writer가 다듬음)
+@export var band_events: Array[Dictionary] = [
+	{"id": "gift", "name": "감사 선물", "band_at_most": 0, "chance": 0.15, "who": "any",
+		"text": "%s이(가) 손수 만든 물건을 들고 성문에 왔습니다. 「영주님께 드리고 싶어서요.」 (가안)",
+		"choices": [{"id": "take", "label": "받는다", "gold": 5, "mood": 2, "mood_who": "person", "mood_days": 3},
+			{"id": "give_back", "label": "돌려준다", "suspicion": -2}]},
+	{"id": "pilgrim", "name": "순례자 하룻밤", "band_at_most": 0,
+		"text": "남쪽 수도원으로 가는 순례자 일행이 하룻밤 묵기를 청합니다. (가안)",
+		"choices": [{"id": "host", "label": "재운다", "suspicion": -5, "do": "pilgrim", "note": "오늘 밤 30분 늦게 나감 · 내일 성문에 신앙심 지원자 +1"},
+			{"id": "refuse", "label": "거절한다"}]},
+	{"id": "child_question", "name": "아이의 질문", "band_at_least": 1, "band_at_most": 1,
+		"text": "광장에서 아이가 영주님 소매를 잡고 묻습니다. 「영주님은 왜 그림자가 흐려요?」 (가안)",
+		"choices": [{"id": "laugh", "label": "웃어넘긴다", "excuse": 4},
+			{"id": "candy", "label": "사탕을 준다", "gold": -5}]},
+	{"id": "letter", "name": "안부 편지", "band_at_least": 2, "band_at_most": 2,
+		"text": "남쪽 수도원에서 안부 편지가 왔습니다. 「영주님의 건강을 위해 기도합니다. 헌금은 언제든 환영입니다.」 (가안)",
+		"choices": [{"id": "promise", "label": "답장 + 헌금 약속", "do": "promise", "note": "3일 안 다음 헌금 값 −50% · 안 내면 의심 +3"},
+			{"id": "reply", "label": "답장만 쓴다"}]},
+	{"id": "friar", "name": "순회 수사 방문", "band_at_least": 3, "band_at_most": 3, "notice": true,
+		"text": "수도원 수사가 지팡이를 짚고 마을을 한 바퀴 돕니다. 코를 킁킁거리면서. (가안)",
+		"choices": [{"id": "rest", "label": "🦇 건물을 쉬게 한다", "do": "rest", "note": "뱀파이어 건물 오늘 멈춤"},
+			{"id": "as_is", "label": "그대로 둔다", "risk": {"chance": 0.5, "suspicion": 8}}]},
+	{"id": "silver_cross", "name": "마을 어귀 은 십자가", "band_at_least": 4, "band_at_most": 4,
+		"text": "마을 어귀 길가 나무에 누군가 은 십자가를 걸어 두었습니다. 하필 영주님 산책길에. (가안)",
+		"choices": [{"id": "remove", "label": "떼어 낸다", "suspicion": 3, "scale": -2},
+			{"id": "leave", "label": "그대로 둔다", "do": "cross", "note": "오늘 밤 출발 칸 옆 길 하나 막힘"}]},
+	{"id": "wolf_envoy", "name": "늑대인간 사자", "band_at_least": 4, "band_at_most": 4, "from": 690, "to": 710,
+		"text": "해 질 녘, 서쪽 부족령의 사자가 성문에 섰습니다. 「사람 흉내, 피곤하지 않나?」 (가안)",
+		"choices": [{"id": "listen", "label": "이야기를 듣는다", "rage": {"west": -10}, "suspicion": 2},
+			{"id": "chase", "label": "쫓아낸다", "rage": {"west": 10}}]},
+	{"id": "moving_family", "name": "가족의 이사 상담", "band_at_least": 5, "band_at_most": 5, "who": "low_family",
+		"text": "%s네 식구가 영주 집을 찾아왔습니다. 「다른 영지로 갈까 합니다…」 (가안)",
+		"choices": [{"id": "keep", "label": "붙잡는다", "gold": -20, "mood": 10, "mood_who": "family", "mood_days": 5},
+			{"id": "let_go", "label": "보낸다", "leave": "family", "suspicion": -5, "scale_let_go": true, "say": "떠난 이들이 「별일 없던데」 하고 말해 줄 겁니다. (가안)"},
+			{"id": "threaten", "label": "협박한다", "scale": -5, "mood": -10, "mood_who": "family", "mood_days": 5}]},
+	{"id": "tithe_demand", "name": "헌금 요구", "band_at_least": 5, "band_at_most": 5,
+		"text": "수도원 사자가 영주 집 창 아래에서 헌금을 청합니다. 평소보다 넉넉히. (가안)",
+		"choices": [{"id": "pay", "label": "낸다", "tithe_mult": 1.5, "suspicion": -10, "do": "tithe", "note": "오늘 헌금으로 침"},
+			{"id": "refuse", "label": "안 낸다", "rage": {"south": 15}}]},
+	{"id": "monastery_spy", "name": "수도원 밀정", "band_at_least": 6, "band_at_most": 6, "who": "recent",
+		"text": "세바스: 아가씨, 최근 들어온 사람 가운데 수도원 사람이 섞였다는 소문입니다. 사흘 안에 찾아야 합니다. (가안)",
+		"choices": [{"id": "watch", "label": "찾아보겠다", "do": "spy", "note": "3일 동안 영지민 일지에 단서 · 서재에서 지목 (맞히면 의심 −10)"}]},
+	{"id": "wolf_offer", "name": "늑대 거래 첫 제안", "band_at_least": 6, "band_at_most": 6,
+		"text": "서쪽 부족령에서 늑대 한 마리가 편지를 물고 영주 집 창에 왔습니다. 「피를 나누면 길을 알려 주지.」 (가안)",
+		"choices": [{"id": "accept", "label": "받아들인다", "do": "wolf", "note": "서재에 늑대 거래가 열림 · 첫 거래 피 10"},
+			{"id": "later", "label": "미룬다", "note": "다음에 다시 제안"}]},
+	{"id": "informant", "name": "밀고자 회유", "band_at_least": 7, "band_at_most": 7, "who": "low_mood",
+		"text": "세바스: %s이(가) 교회에 가려 한다는 소식입니다. (가안)",
+		"choices": [{"id": "pay", "label": "돈으로 막는다", "gold": -30},
+			{"id": "heart", "label": "마음을 산다", "mood": 20, "mood_who": "person", "mood_days": 5, "do": "off_day", "note": "그 사람 오늘 일 안 함"},
+			{"id": "ignore", "label": "그냥 둔다", "risk": {"chance": 0.5, "suspicion": 10}}]},
+	{"id": "bounty_inquiry", "name": "현상금 사냥꾼 탐문", "band_at_least": 8, "band_at_most": 8,
+		"text": "현상금 사냥꾼 하나가 마을을 돌며 묻습니다. 「창백한 아가씨 못 봤소?」 (가안)",
+		"choices": [{"id": "hide", "label": "숨긴다", "excuse": 8},
+			{"id": "lure", "label": "유인한다", "do": "lure", "note": "오늘 밤 성 가까이 「현상금 사냥꾼」 핀 → 이기면 의심 −15 · 조각 +1 / 지거나 안 가면 의심 +10"}]},
+	{"id": "last_confession", "name": "최후의 고해", "band_at_least": 9, "band_at_most": 9, "who": "pious",
+		"text": "%s이(가) 수도원에 고해하러 가겠다고 합니다. 눈을 마주치지 않습니다. (가안)",
+		"choices": [{"id": "stop", "label": "막는다", "scale": -10},
+			{"id": "send", "label": "보낸다", "suspicion": 5, "leave": "person"},
+			{"id": "sebas", "label": "세바스가 따라간다", "do": "confess", "note": "50% 의심 −20 / 50% 예고된 교단의 진격이 오늘 밤으로 (예고 없으면 의심 +10)"}]},
+	{"id": "exodus", "name": "탈출 행렬", "band_at_least": 9, "band_at_most": 9, "from": 0, "to": 30,
+		"text": "새벽 성문 앞에 짐을 진 가족들이 모였습니다. 아무도 먼저 말하지 않습니다. (가안)",
+		"choices": [{"id": "let_go", "label": "보내 준다", "suspicion": -10, "scale": 3, "do": "exodus_go", "note": "영지민 20% 떠남 (기분 낮은 순)"},
+			{"id": "close", "label": "성문을 닫는다", "scale": -10, "mood": -10, "mood_who": "all", "mood_days": 3, "do": "exodus_close", "note": "그 가족들 효율 −30% (3일)"}]},
 ]
 
 @export_group("영지민 태도 (C-158, residents.md 4-1장)")

@@ -2988,6 +2988,15 @@ func _night_suspicion(night: NightMapLogic) -> void:
 	s.wolf = territory.secret.wolf_tonight()
 	s.spy_enemy = fr.spy_enemy
 	s.bounty_enemy = fr.bounty_enemy
+	var band_ev: BandEvents = territory.band_events  # 의심 구간 사건 (C-162): 은 십자가 · 유인 핀 · 순례자 (늦게 나감)
+	s.cross = band_ev.tonight_cross()
+	s.lure = band_ev.tonight_lure()
+	s.lure_group = tr.band_lure_group
+	s.lure_steps = tr.band_lure_steps
+	var late: int = band_ev.tonight_late()
+	if late > 0:
+		night.start_clock += late
+		night.night_length = maxi(night.night_length - late, fr.min_night_minutes)
 
 
 ## 영향력 (C-135): 열린 포탈 거점 + 쓰러뜨린 강한 몹 × 2 + 영지민 25명마다 1. 서 · 남 · 북 분노는 영향력 × 3 밑으로 안 내려감
@@ -3244,6 +3253,11 @@ func make_night_map() -> NightMapLogic:
 		if dwarf_rage < night.rules.rage_retaliate:  # 드워프 호감 +15씩 (C-099, 분노 60↑이면 안 오름)
 			dwarf_favor = mini(dwarf_favor + territory.castle.dwarf_returned * night.rules.favor_prisoner, 100)
 		territory.castle.dwarf_returned = 0
+	if territory != null:  # 의심 구간 사건 (C-162): 낮에 바뀐 이웃 영지 분노 (늑대인간 사자 · 헌금 요구 · 밀정)
+		var moved: Dictionary = territory.band_events.take_rage()
+		for realm: String in moved:
+			if realm_rage.has(realm):
+				realm_rage[realm] = clampi(int(realm_rage[realm]) + int(moved[realm]), rage_floor() if realm != "east" else 0, 100)
 	night.rage = realm_rage.duplicate()
 	night.rage_floor = rage_floor()  # C-135
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
@@ -3359,6 +3373,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	var sus_notes: Array[String] = []
 	if territory != null:  # 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
 		territory.secret.night_catches(night.sus.spies_caught, night.sus.hunters_caught, sus_notes)
+		if night.sus.lure:  # 유인한 현상금 사냥꾼 (C-162): 이기면 의심 − · 조각 / 아니면 의심 +
+			territory.band_events.night_lure(night.sus.lure_won, sus_notes)
 	if night.loyalty_change != 0:
 		for unit_id in night.party_ids:
 			if unit_id != "lord":

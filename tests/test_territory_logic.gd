@@ -96,6 +96,8 @@ func _init() -> void:
 	_run("C-161: 의심 10구간 (기분 · 효율 · 떠남 · 지원자 · 저울 맞물림 · 새벽 한 줄 · 보고서 · 최후통첩 · 늑대 · 수배서)", _test_suspicion_bands)
 	_run("C-161: 의심 10구간 · 이웃 영지 (밤 지도 · 공물 · 남 분노 · ⚑ · 늑대 지원)", _test_suspicion_bands_realms)
 	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
+	_run("C-162: 의심 구간 사건 (1~3일 막힘 · 구간 밖 · 자리 나눔 · 선택 효과 · 밀정 · 유인 · 탈출 행렬 → 야반도주 · 저장)", _test_band_events)
+	_run("C-162: 의심 구간 사건 · 밤 (은 십자가 길 막힘 · 유인 핀 · 순례자 늦게 · 분노)", _test_band_events_night)
 	_run("C-030 · C-087: 7일 감찰 (장부 · 길 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)
@@ -5942,12 +5944,15 @@ func _test_suspicion_bands() -> void:
 	wt.suspicion = 55
 	_check(wt.secret.wolf_trade_block() != "", "늑대 거래: 60 아래는 막힘")
 	wt.suspicion = 65
+	_check(wt.secret.wolf_trade_block().contains("제안"), "60↑라도 늑대 거래 첫 제안 (C-162) 전엔 막힘")
+	wt.secret.wolf_offered = true
+	wt.suspicion = 65
 	var said: String = wt.secret.wolf_trade("ally")
-	_check(said != "" and wt.blood == 100 - wt.rules.wolf_trade_blood and wt.secret.wolf_tonight() == "ally", "60↑: 피 20 → 오늘 밤 늑대 지원")
+	_check(said != "" and wt.blood == 100 - wt.rules.wolf_trade_first_blood and wt.secret.wolf_tonight() == "ally", "제안 받은 뒤 첫 거래: 피 10 → 오늘 밤 늑대 지원")
 	wt.day += 1
 	_check(wt.secret.wolf_tonight() == "" and wt.secret.wolf_trade_block() != "", "다음 날: 지원 없음 · 3일에 한 번")
 	wt.day += 2
-	_check(wt.secret.wolf_trade_block() == "", "3일 뒤 다시")
+	_check(wt.secret.wolf_trade_block() == "" and wt.secret.wolf_trade_cost() == wt.rules.wolf_trade_blood, "3일 뒤 다시 (이제 피 20)")
 	wt.suspicion = 85
 	_check(wt.secret.wolf_den_block() != "", "늑대 굴: 예고된 진격이 없으면 막힘")
 	wt.secret.crusade_day = wt.day + 1
@@ -6108,3 +6113,279 @@ func _test_scale_links() -> void:
 	_check(copy.late_shift, "저장 · 불러오기: 늦은 근무 그대로")
 	h.add_scale(15, "시험")
 	_check(not h.late_shift and h.work_end() == h.work_hours * 60, "저울이 −20을 넘으면 저절로 꺼짐 (−29 → −14)")
+## C-162: 의심 구간 사건 (day-events.md 8-1)
+func _band_town(sus: int, scale: int = 0) -> TerritoryLogic:
+	var t := _scale_town(scale)
+	for p in t.book.people:
+		p.arrived = 0  # 오래 산 사람들 (밀정 「최근 들어온 사람」에서 빠짐)
+	t.suspicion = sus
+	t.band_events.begin_day()
+	return t
+
+
+func _test_band_events() -> void:
+	var lines: Array[String] = []
+	# 조건: 1~3일 막힘 · 구간 밖이면 후보 아님
+	var t := _band_town(5)
+	var ids: Array[String] = t.band_events.possible()
+	_check(ids.has("gift") and ids.has("pilgrim") and ids.size() == 2, "4일 의심 5: 감사 선물 · 순례자 (%s)" % [ids])
+	t.day = 3
+	_check(t.band_events.possible().is_empty(), "3일: 구간 사건 없음 (감찰 기간)")
+	t.day = 4
+	t.suspicion = 15
+	_check(str(t.band_events.possible()) == str(["child_question"]), "의심 15: 아이의 질문만")
+	t.suspicion = 45
+	_check(str(t.band_events.possible()) == str(["silver_cross", "wolf_envoy"]), "의심 45: 은 십자가 · 늑대인간 사자")
+	t.suspicion = 95
+	_check(str(t.band_events.possible()) == str(["exodus"]), "의심 95 · 신앙심 없음: 탈출 행렬만 (최후의 고해는 신앙심 영지민이 있어야)")
+	# 자리 나눔: 고르면 그날 의심 사건 자리를 씀 · 5일에 한 번
+	var s := _band_town(15)
+	_check(s.band_events.pick(lines) and s.band_events.event.get("id", "") == "child_question", "확률이 맞은 날: 구간 사건이 자리를 씀")
+	s.day += 1
+	s.band_events.begin_day()
+	_check(not s.band_events.pick(lines), "같은 사건은 5일 안에 다시 안 나옴 (→ 옛 의심 사건)")
+	s.day += 4
+	_check(s.band_events.possible().has("child_question"), "5일 뒤 다시 후보")
+	# 창 · 선택: 아이의 질문 [사탕을 준다] (금화 모자라면 회색)
+	var c := _band_town(15)
+	c.band_events._start("child_question", {})
+	c.minute = 0
+	_check(c.band_events.due().is_empty(), "정한 시각 전엔 안 뜸")
+	c.minute = 700
+	var due: Dictionary = c.band_events.due()
+	_check(due.get("name", "") == "아이의 질문", "시각이 지나면 창")
+	var candy: Dictionary = (due.choices as Array)[1]
+	c.gold = 3
+	_check(c.band_events.choice_block_reason(candy) != "" and c.band_events.answer("candy") == "", "금화 5가 없으면 [사탕을 준다] 못 고름")
+	c.gold = 10
+	var sus0: int = c.suspicion
+	_check(c.band_events.answer("candy") != "" and c.gold == 5 and c.suspicion == sus0 and c.band_events.due().is_empty() and c.band_events.answer("laugh") == "", "[사탕을 준다]: 금화 −5 · 의심 그대로 · 한 번만")
+	# 순회 수사: 전날 예고 → 다음 날 자리 · [쉬게 한다]
+	var f := _band_town(35)
+	lines.clear()
+	_check(not f.band_events.pick(lines) and f.band_events.friar_day == f.day + 1 and "\n".join(lines).contains("예고"), "의심 35: 순회 수사는 하루 전 새벽 예고 (오늘 자리는 안 씀)")
+	f.day += 1
+	f.band_events.begin_day()
+	lines.clear()
+	_check(f.band_events.forced(lines) and f.band_events.event.get("id", "") == "friar", "다음 날 새벽: 순회 수사가 자리를 씀")
+	f.minute = 700
+	f.band_events.answer("rest")
+	_check(f.band_events.rest_day == f.day, "[🦇 건물을 쉬게 한다] → 오늘 뱀파이어 건물 멈춤")
+	# 은 십자가 [떼어 낸다] / [그대로 둔다]
+	var x := _band_town(45)
+	x.band_events._start("silver_cross", {})
+	x.minute = 700
+	var sx: int = x.suspicion
+	x.band_events.answer("remove")
+	_check(x.suspicion == sx + _up(x, 3) and x.rule_scale == -2, "[떼어 낸다]: 의심 +3 · 저울 −2")
+	var x2 := _band_town(45)
+	x2.band_events._start("silver_cross", {})
+	x2.minute = 700
+	x2.band_events.answer("leave")
+	_check(x2.band_events.tonight_cross(), "[그대로 둔다]: 오늘 밤 길 막힘 표시")
+	# 늑대인간 사자: 서 분노 (런이 가져감)
+	var w := _band_town(45)
+	w.band_events._start("wolf_envoy", {})
+	w.minute = 715
+	w.band_events.answer("listen")
+	_check(int(w.band_events.rage.get("west", 0)) == -10 and int(w.band_events.take_rage().get("west", 0)) == -10 and w.band_events.rage.is_empty(), "[이야기를 듣는다]: 서 분노 −10 (런이 가져감)")
+	# 가족의 이사 상담 [보낸다]: 가족째 떠남 · 의심 −5 · 저울 +2 (C-157 보내 줌)
+	var m := _band_town(55)
+	var low: Dictionary = m.book.people[0]
+	_set_mood(m, low, 20)
+	m.band_events._start("moving_family", m.band_events._pick_person(m.band_events.data("moving_family")))
+	m.minute = 700
+	var pop: int = m.book.people.size()
+	var sm: int = m.suspicion
+	m.band_events.answer("let_go")
+	_check(m.book.by_id(low.id).is_empty() and m.book.people.size() < pop and m.suspicion == sm - 5 and m.rule_scale == m.rules.scale_let_go, "[보낸다]: 기분 낮은 가족 떠남 · 의심 −5 · 저울 +%d" % m.rules.scale_let_go)
+	# 헌금 요구 [낸다]: 값 ×1.5 · 의심 −10 · 그날 헌금
+	var h := _band_town(55)
+	h.gold = 999
+	h.band_events._start("tithe_demand", {})
+	h.minute = 700
+	var cost: int = roundi(h.secret.tithe_cost() * 1.5)
+	h.band_events.answer("pay")
+	_check(h.gold == 999 - cost and h.suspicion == 45 and h.secret.tithe_day == h.day and h.secret.tithe_block_reason() != "", "[낸다]: 금화 −%d · 의심 −10 · 오늘 헌금으로 침" % cost)
+	# 안부 편지 [헌금 약속]: 헌금 반값 · 안 내면 의심 +3
+	var l := _band_town(25)
+	var full: int = l.secret.tithe_cost()
+	l.band_events._start("letter", {})
+	l.minute = 700
+	l.band_events.answer("promise")
+	_check(l.secret.tithe_cost() == roundi(full * 0.5), "[헌금 약속]: 다음 헌금 값 −50%% (%d → %d)" % [full, l.secret.tithe_cost()])
+	l.day = l.band_events.promise_until
+	var sl: int = l.suspicion
+	var rep: Array[String] = []
+	l.band_events.daily(rep)
+	_check(l.suspicion == sl + _up(l, 3) and l.band_events.promise_until == -1 and l.secret.tithe_cost() == full, "약속한 날까지 안 내면 의심 +3")
+	# 수도원 밀정: 최근 들어온 사람 · 단서 3일 · 지목
+	var sp := _band_town(63)
+	_check(not sp.band_events.possible().has("monastery_spy"), "최근 들어온 사람이 없으면 밀정 사건 없음")
+	var newcomer: Dictionary = sp.book.add(sp.book.make("migrant", "human"))
+	_check(int(newcomer.arrived) == sp.day and sp.band_events.possible().has("monastery_spy"), "최근 들어온 사람 → 밀정 후보")
+	sp.band_events._start("monastery_spy", newcomer)
+	sp.minute = 700
+	_check(not String(sp.band_events.due().text).contains(String(newcomer.name)), "창에 밀정 이름은 안 나옴")
+	sp.band_events.answer("watch")
+	_check(String(newcomer.log[-1]).contains(sp.rules.band_spy_clues[0]), "첫 단서가 그 사람 일지에")
+	rep.clear()
+	sp.band_events.daily(rep)
+	_check(String(newcomer.log[-1]).contains(sp.rules.band_spy_clues[1]), "다음 날 새벽 두 번째 단서")
+	var cands: Array[Dictionary] = sp.band_events.accuse_candidates()
+	_check(cands.has(newcomer) and cands.size() <= sp.rules.band_spy_pick, "지목 후보에 밀정이 낌 (%d명)" % cands.size())
+	var other: Dictionary = sp.book.people[0]
+	var ss: int = sp.suspicion
+	sp.day += 1
+	_check(sp.band_events.accuse(other.id) != "" and sp.rule_scale == -sp.rules.band_spy_wrong_scale and sp.band_events.accuse_block() != "", "틀리면 저울 −3 · 그날은 다시 못 지목")
+	sp.day += 1
+	_check(sp.band_events.accuse(newcomer.id).contains("밀정") and sp.suspicion == ss - 10 and sp.book.by_id(newcomer.id).is_empty() and int(sp.band_events.rage.get("south", 0)) == -10 and sp.band_events.spy.is_empty(), "맞히면 의심 −10 · 남 분노 −10 · 그 사람 떠남")
+	var miss := _band_town(63)
+	var guy: Dictionary = miss.book.add(miss.book.make("migrant", "human"))
+	miss.band_events._start("monastery_spy", guy)
+	miss.minute = 700
+	miss.band_events.answer("watch")
+	var sm2: int = miss.suspicion
+	for i in miss.rules.band_spy_days:
+		rep.clear()
+		miss.band_events.daily(rep)
+		miss.day += 1
+	_check(miss.suspicion == sm2 + _up(miss, 15) and miss.band_events.spy.is_empty(), "3일 지나도록 못 찾으면 의심 +15")
+	# 늑대 거래 첫 제안 [받아들인다] → 서재 거래가 열림 · 첫 거래 피 10
+	var wo := _band_town(65)
+	wo.blood = 100
+	_check(wo.secret.wolf_trade_block() != "" and wo.band_events.possible().has("wolf_offer"), "제안 전엔 늑대 거래 막힘")
+	wo.band_events._start("wolf_offer", {})
+	wo.minute = 700
+	wo.band_events.answer("accept")
+	_check(wo.secret.wolf_trade_block() == "" and wo.secret.wolf_trade_cost() == 10 and not wo.band_events.possible().has("wolf_offer"), "[받아들인다]: 거래 열림 · 첫 거래 피 10")
+	# 밀고자 회유: 기분 30↓ 영지민 · 저울 −50↓이면 안 나옴 (밀고 규칙)
+	var inf := _band_town(75)
+	_set_mood(inf, inf.book.people[1], 25)
+	_check(inf.band_events.possible().has("informant"), "의심 75 · 기분 30↓: 밀고자 회유")
+	inf.band_events._start("informant", inf.book.people[1])
+	inf.minute = 700
+	inf.band_events.answer("heart")
+	_check(int(inf.book.people[1].get("off_day", -1)) == inf.day and inf.book.efficiency(inf.book.people[1]) == 0.0, "[마음을 산다]: 그 사람 오늘 일 안 함")
+	inf.rule_scale = -60
+	_check(not inf.band_events.possible().has("informant"), "저울 −60: 밀고자 회유 대신 밀고 규칙")
+	# 현상금 사냥꾼 탐문 [유인한다]: 밤 정산 / 안 나가면 +10
+	var b := _band_town(85)
+	b.band_events._start("bounty_inquiry", {})
+	b.minute = 700
+	b.band_events.answer("lure")
+	_check(b.band_events.tonight_lure(), "[유인한다]: 오늘 밤 유인 핀")
+	var notes: Array[String] = []
+	var sb: int = b.suspicion
+	b.band_events.night_lure(true, notes)
+	_check(b.suspicion == sb - 15 and b.secret.bounty_scraps == 1 and notes.size() == 1 and b.band_events.lure_day == -1, "이기면 의심 −15 · 조각 +1")
+	var b2 := _band_town(85)
+	b2.band_events._start("bounty_inquiry", {})
+	b2.minute = 700
+	b2.band_events.answer("lure")
+	var sb2: int = b2.suspicion
+	rep.clear()
+	b2.band_events.daily(rep)
+	_check(b2.suspicion == sb2 + _up(b2, 10), "유인하고 밤에 안 나가면 의심 +10")
+	# 최후의 고해 [세바스가 따라간다]: 예고 없으면 +10 / 예고 있으면 오늘 밤
+	var cf := _band_town(92)
+	cf.book.people[0].traits = ["pious"]
+	_check(cf.band_events.possible().has("last_confession"), "신앙심 영지민 → 최후의 고해")
+	var chance0: float = cf.rules.band_confess_chance
+	cf.rules.band_confess_chance = 0.0
+	cf.band_events._start("last_confession", cf.book.people[0])
+	cf.minute = 700
+	var sc: int = cf.suspicion
+	cf.band_events.answer("sebas")
+	_check(int(cf.secret.ledger.get("최후의 고해", 0)) > 0 and not cf.secret.hunters_tonight, "[세바스] 실패 · 예고 없음: 의심 + (%d → %d)" % [sc, cf.suspicion])
+	var cf2 := _band_town(92)
+	cf2.book.people[0].traits = ["pious"]
+	cf2.secret.crusade_day = cf2.day + 1
+	cf2.band_events._start("last_confession", cf2.book.people[0])
+	cf2.minute = 700
+	cf2.band_events.answer("sebas")
+	cf2.rules.band_confess_chance = chance0
+	_check(cf2.secret.crusade_day == cf2.day and cf2.secret.hunters_tonight, "[세바스] 실패 · 예고 있음: 교단의 진격이 오늘 밤으로")
+	# 탈출 행렬: [보내 준다] 20% · 저울 −50↓이면 야반도주
+	var ex := _band_town(95)
+	ex.band_events._start("exodus", {})
+	ex.minute = 700
+	var pop_ex: int = ex.book.people.size()
+	ex.band_events.answer("let_go")
+	_check(ex.book.people.size() <= pop_ex - ceili(pop_ex * 0.2) and ex.rule_scale == 3, "[보내 준다]: 영지민 20%% 이상 떠남 · 저울 +3 (%d → %d)" % [pop_ex, ex.book.people.size()])
+	var ex2 := _band_town(95)
+	ex2.band_events._start("exodus", {})
+	ex2.minute = 700
+	var going: Array[Dictionary] = ex2.band_events.exodus_people()
+	ex2.band_events.answer("close")
+	var eff_ok: bool = going.all(func(q: Dictionary) -> bool: return int(q.get("eff_cut_until", -1)) == ex2.day + 2)
+	_check(eff_ok and ex2.rule_scale == -10, "[성문을 닫는다]: 그 가족들 효율 −30%% (3일) · 저울 −10")
+	var fl := _band_town(95, -60)
+	lines.clear()
+	_check(fl.band_events.pick(lines) and fl.band_events.event.is_empty() and fl.scale_events.forced == "night_flight", "의심 95 + 저울 −60: 탈출 행렬 대신 야반도주")
+	fl.scale_events.morning(lines)
+	_check(fl.scale_events.event.get("id", "") == "night_flight", "그날 저울 사건 = 야반도주 (저울 −80 조건 없이)")
+	# 감싸 주기 (저울 +80↑)가 구간 사건도 없앰
+	var sh := _band_town(15, 85)
+	sh.band_events._start("child_question", {})
+	_check(sh.scale_events.possible().has("shield"), "구간 사건이 있는 날: 감싸 주기 후보")
+	lines.clear()
+	sh.scale_events.morning(lines)
+	_check(sh.band_events.event.is_empty() and "\n".join(lines).contains("아이의 질문"), "감싸 주기: 구간 사건 하나가 없어짐")
+	# 순례자 [재운다]: 의심 −5 · 다음 날 신앙심 지원자
+	var pg := _band_town(5)
+	pg.band_events._start("pilgrim", {})
+	pg.minute = 700
+	pg.band_events.answer("host")
+	_check(pg.suspicion == 0 and pg.band_events.tonight_late() == 30, "[재운다]: 의심 −5 · 오늘 밤 30분 늦게")
+	pg.day += 1
+	var apps: Array[Dictionary] = pg.gate.open_today()
+	_check(apps.any(func(a: Dictionary) -> bool: return pg.book.has_trait(a.person, "pious")), "다음 날 성문: 신앙심 지원자")
+	# 저장
+	var sv := _band_town(63)
+	sv.band_events._start("monastery_spy", sv.book.people[0])
+	sv.band_events.spy = {"person": int(sv.book.people[0].id), "from": 4, "guessed": -1}
+	sv.band_events.promise_until = 7
+	sv.band_events.lure_day = 4
+	sv.band_events.rage = {"west": -10}
+	sv.secret.wolf_offered = true
+	var copy := TerritoryLogic.from_dict(sv.map, sv.rules, JSON.parse_string(JSON.stringify(sv.to_dict())))
+	var cb: BandEvents = copy.band_events
+	_check(cb.event.get("id", "") == "monastery_spy" and int(cb.spy.person) == int(sv.book.people[0].id) and cb.promise_until == 7 and cb.lure_day == 4 and int(cb.rage.west) == -10 and copy.secret.wolf_offered, "저장: 오늘 사건 · 밀정 · 약속 · 유인 · 분노 · 늑대 제안")
+
+
+func _test_band_events_night() -> void:
+	# 런: 순례자 (늦게 나감) · 낮에 바뀐 분노 · 밤에 건네는 표시
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.territory = _band_town(45)
+	var plain: NightMapLogic = run.make_night_map()
+	run.territory.band_events.cross_day = run.territory.day
+	run.territory.band_events.lure_day = run.territory.day
+	run.territory.band_events.pilgrim_day = run.territory.day
+	run.territory.band_events.rage = {"west": 10}
+	var rage0: int = int(run.realm_rage.get("west", 0))
+	var made: NightMapLogic = run.make_night_map()
+	_check(made.sus.cross and made.sus.lure and made.sus.lure_group == run.territory.rules.band_lure_group, "밤 시작: 은 십자가 · 유인 표시가 밤으로")
+	_check(made.start_clock == plain.start_clock + 30 and made.night_length == plain.night_length - 30, "순례자: 30분 늦게 나감")
+	_check(int(run.realm_rage.get("west", 0)) == clampi(rage0 + 10, run.rage_floor(), 100) and run.territory.band_events.rage.is_empty(), "낮에 바뀐 서 분노가 밤 시작 때 들어감")
+	# 밤 지도 (서장 뒤 보통 밤): 길 막힘 · 유인 핀
+	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9)
+	night.rng.seed = 7
+	night.sus.cross = true
+	night.sus.lure = true
+	night.place_pins()
+	_check(night.sus.blocked_road != "", "은 십자가: 출발 칸 옆 길 하나 막힘 (%s)" % night.sus.blocked_road)
+	var parts: PackedStringArray = night.sus.blocked_road.split("|")
+	var other: String = parts[1] if parts[0] == night.home_site else parts[0]
+	_check(night.move_block_reason(other) == NightMapLogic.CROSS_LINE, "막힌 길로는 못 감 (%s)" % night.move_block_reason(other))
+	var lure: Dictionary = night.pin_at(night.sus.lure_site)
+	_check(not lure.is_empty() and bool(lure.get("lure", false)) and String(lure.battles[0]).contains("bounty_hunter") and night.sites_within(night.home_site, 2).has(night.sus.lure_site), "유인 핀: 성에서 2칸 안 현상금 사냥꾼")
+	if not lure.is_empty():
+		night._pin_won(lure)
+	_check(night.sus.lure_won, "유인 핀을 이기면 표시")
+	var copy := NightSuspicion.from_dict(JSON.parse_string(JSON.stringify(night.sus.to_dict())))
+	_check(copy.blocked_road == night.sus.blocked_road and copy.lure_won, "밤 저장: 막힌 길 · 유인")
+	var notes: Array[String] = []
+	var sus0: int = run.territory.suspicion
+	run.territory.band_events.night_lure(night.sus.lure_won, notes)
+	_check(run.territory.suspicion == sus0 - 15 and run.territory.secret.bounty_scraps == 1, "밤 끝: 유인 승리 정산 (의심 −15 · 조각 +1)")

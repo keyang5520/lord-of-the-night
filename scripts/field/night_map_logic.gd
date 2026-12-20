@@ -565,6 +565,8 @@ func move_block_reason(to: String) -> String:
 		var roads: Array[Dictionary] = _roads_between(site, to)
 		if roads.is_empty():
 			return "한 칸씩 — 길로 이어진 옆 자리만"
+		if sus.blocked_road == _road_key(site, to):
+			return CROSS_LINE
 		return "문지기가 길을 막고 있다 — 쓰러뜨려야 지나갈 수 있다"
 	if not reachable(to):
 		return "🌅 오늘 밤엔 너무 멀다"
@@ -675,6 +677,8 @@ func in_party(unit_id: String) -> bool:
 ## 이 길로 갈 수 있나 (C-117): 문지기 (17칸)를 쓰러뜨리기 전엔 그 영지 안쪽 (18칸부터 · 거기 붙은 가지)으로 들어가는 길이 모두 막힘.
 ## 다른 영지에서 안쪽 가지로 이어지는 깊은 길도 같이 막음 (문지기를 돌아갈 수 없게)
 func road_open(road: Dictionary) -> bool:
+	if sus.blocked_road != "" and _road_key(String(road.a), String(road.b)) == sus.blocked_road:  # 은 십자가 (C-162)
+		return false
 	var inner_a: String = _inner_realm(String(road.a))
 	var inner_b: String = _inner_realm(String(road.b))
 	if inner_a == inner_b:
@@ -1193,6 +1197,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_church_watch()
 	if sus.bell:  # 수도원의 종 (C-161, 의심 90↑): 순찰대 핀 +1
 		_bell_patrol()
+	_band_event_night()  # 의심 구간 사건 (C-162): 은 십자가 길 막힘 · 현상금 사냥꾼 유인 핀
 	_place_bases(events)
 	if siege_site != "" and site_open(siege_site):  # 보복: 포위된 거점 (C-053 ⑥)
 		pins[siege_site] = _make_pin("siege", siege_site, events)
@@ -2500,6 +2505,37 @@ func _bell_patrol() -> void:
 	pins[at] = pin
 
 
+const CROSS_LINE: String = "은 십자가가 걸린 길 — 오늘 밤은 못 지나간다"
+
+
+## 의심 구간 사건 (C-162): 은 십자가 [그대로 둔다] → 출발 칸에서 나가는 길 하나 막힘 (길이 둘 이상일 때만, 갇히지 않게) ·
+## 현상금 사냥꾼 [유인한다] → 출발 칸에서 길로 band_lure_steps칸 안 빈 자리에 「현상금 사냥꾼」 핀
+func _band_event_night() -> void:
+	if sus.cross and sus.blocked_road == "":
+		var near: Array[String] = []
+		for road in map.roads:
+			if (String(road.a) == home_site or String(road.b) == home_site) and road_open(road):
+				var other: String = String(road.b) if String(road.a) == home_site else String(road.a)
+				if not near.has(other):
+					near.append(other)
+		if near.size() >= 2:
+			sus.blocked_road = _road_key(home_site, near[rng.randi_range(0, near.size() - 1)])
+			_path_cache.clear()
+			_home_cache.clear()
+	if sus.lure and sus.lure_site == "":
+		for at in sites_within(home_site, sus.lure_steps):
+			if pins.has(at) or String(map.site(at).get("role", "")) != "" or not site_open(at):
+				continue
+			var no_events: Array[NightEventData] = []
+			var pin: Dictionary = _make_pin("church", at, no_events)
+			pin.battles = [sus.lure_group]
+			pin.title = "현상금 사냥꾼"
+			pin.lure = true
+			pins[at] = pin
+			sus.lure_site = at
+			break
+
+
 ## 가짜 뱀파이어 사냥: 짐승 핀을 이긴 자리에서 [시체를 꾸민다] (+60분). 했으면 true
 func fake_hunt() -> bool:
 	if fake_hunt_site == "" or fake_hunt_done:
@@ -3244,6 +3280,9 @@ func _finish_pin(pin: Dictionary) -> void:
 ## 전투 핀을 다 이김 (또는 뇌물): 종류별 보상 (C-053). 포로 호송대는 풀어 줄지 고르는 창이 남음
 func _pin_won(pin: Dictionary) -> void:
 	var at: String = _pin_site(pin)
+	if bool(pin.get("lure", false)):  # 유인한 현상금 사냥꾼 (C-162): 밤 끝에 영지가 정산
+		sus.lure_won = true
+		message.emit("현상금 사냥꾼이 쓰러졌다. 품에 수배서 조각이 있다.")
 	match String(pin.kind):
 		"elite":  # 강적 무리 (C-117): 보물상자
 			message.emit(_open_treasure(1.0))

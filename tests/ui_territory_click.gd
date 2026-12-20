@@ -465,6 +465,7 @@ func _run() -> void:
 	scene._t.suspicion = 65
 	scene._t.blood = maxi(scene._t.blood, 100)
 	scene._t.secret.bounty_scraps = 3
+	scene._t.secret.wolf_offered = true  # 늑대 거래 첫 제안을 받음 (C-162)
 	scene._tabs.refresh()
 	scene._refresh()
 	await process_frame
@@ -481,6 +482,38 @@ func _run() -> void:
 	_check(scene._t.secret.bounty_scraps == 0 and scene._t.suspicion == 50, "조각 3개 태우기 → 의심 −15 (%d)" % scene._t.suspicion)
 	var chip: Control = scene.find_child("SuspicionChip", true, false)
 	_check(chip != null and chip.find_child("SuspicionTicks", true, false) != null and chip.tooltip_text.contains("구간 50~59"), "의심 칸: 눈금 10 · 툴팁 「구간 50~59」")
+	# C-162 수도원 밀정: 서재에서 지목
+	var be: BandEvents = scene._t.band_events
+	var spy_guy: Dictionary = scene._t.book.people[-1]
+	be.spy = {"person": int(spy_guy.id), "from": scene._t.day, "guessed": -1}
+	scene._tabs.refresh()
+	scene._refresh()
+	await process_frame
+	var spy_pick: OptionButton = scene.find_child("SpyPick", true, false)
+	var spy_go: Button = scene.find_child("SpyAccuse", true, false)
+	_check(spy_pick != null and spy_go != null and not spy_go.disabled, "서재: 수도원 밀정 지목 (후보 · 버튼)")
+	if spy_pick != null and spy_go != null:
+		for i in spy_pick.item_count:
+			if spy_pick.get_item_text(i).begins_with(String(spy_guy.name)):
+				spy_pick.select(i)
+		await _press(spy_go)
+		await process_frame
+	_check(be.spy.is_empty() and scene._t.book.by_id(int(spy_guy.id)).is_empty(), "밀정을 맞힘 → 그 사람 떠남")
+	# C-162 구간 사건 창: 아이의 질문 [사탕을 준다]
+	scene._t.suspicion = 15
+	scene._t.gold = maxi(scene._t.gold, 20)
+	be._start("child_question", {})
+	be.event.minute = 0
+	var band_due: Dictionary = be.due()
+	scene._first_ui.show_band_event(band_due)
+	await process_frame
+	var candy: Button = scene.find_child("Band_candy", true, false)
+	_check(candy != null and candy.text.contains("금화 -5"), "구간 사건 창: 버튼에 효과 (%s)" % (candy.text if candy != null else "없음"))
+	var gold_was: int = scene._t.gold
+	if candy != null:
+		await _press(candy)
+		await process_frame
+	_check(scene._t.gold == gold_was - 5 and be.due().is_empty(), "[사탕을 준다] 클릭 → 금화 −5 · 창 닫힘")
 	scene._t.suspicion = sus_was
 	scene._tabs.toggle("")  # 서재 창 닫기 (영주 집 창은 그대로)
 	scene._refresh()
