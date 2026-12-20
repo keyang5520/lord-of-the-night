@@ -1333,7 +1333,7 @@ func _test_suspicion_rule() -> void:
 	t.minute = t.rules.trial_minute
 	var before: int = t.suspicion
 	var judged: Array[String] = sec.run_trial()
-	var expect: int = t.rules.trial_value_gossip if t.book.has_trait(accused, "gossip") or t.book.has_trait(accused, "pious") else t.rules.trial_value
+	var expect: int = t.rules.trial_value_gossip if t.book.has_trait(accused, "chatty") or t.book.has_trait(accused, "pious") else t.rules.trial_value
 	_check(not judged.is_empty() and t.suspicion == maxi(before - expect, 0) and t.book.people.size() < n0 and t.book.by_id(int(accused.id)).is_empty(), "18:00 재판: 의심 −%d · 그 사람 떠남" % expect)
 	_check(t.book.mood_reasons(t.book.people[0]).any(func(r: Dictionary) -> bool: return r.text.begins_with("마녀 재판")), "모두 기분 −5 (3일)")
 	t.day = 12

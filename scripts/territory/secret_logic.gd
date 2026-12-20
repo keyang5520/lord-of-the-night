@@ -678,7 +678,7 @@ func run_trial(force: bool = false) -> Array[String]:
 	trial = {}
 	if p.is_empty():
 		return lines
-	var value: int = r.trial_value_gossip if t.book.has_trait(p, "gossip") or t.book.has_trait(p, "pious") else r.trial_value
+	var value: int = r.trial_value_gossip if t.book.has_trait(p, "chatty") or t.book.has_trait(p, "pious") else r.trial_value
 	if trials_done >= 2:
 		value = value / 2
 	trials_done += 1

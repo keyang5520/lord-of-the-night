@@ -783,7 +783,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		pick.focus_mode = Control.FOCUS_NONE
 		var ids: Array[int] = []
 		for p in _t.book.people:
-			var tag: String = " · 수다쟁이" if _t.book.has_trait(p, "gossip") else (" · 신앙심" if _t.book.has_trait(p, "pious") else "")
+			var tag: String = " · 수다쟁이" if _t.book.has_trait(p, "chatty") else (" · 신앙심" if _t.book.has_trait(p, "pious") else "")
 			pick.add_item("%s (기분 %d%s)" % [p.name, _t.book.mood(p), tag])
 			ids.append(int(p.id))
 		box.add_child(pick)
