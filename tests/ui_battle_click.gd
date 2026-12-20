@@ -318,6 +318,7 @@ func _run() -> void:
 	game_state.battle_speed = 1
 
 	await _turn_stop_part(game_state)
+	await _stalk_part(game_state)
 	game_state.battle_turn_stop = turn_setting
 	game_state.battle_auto = false
 	game_state.battle_speed = 1
@@ -455,3 +456,75 @@ func _lord_at(plan: Array[Dictionary]) -> float:
 		if e.unit.data.is_lord:
 			return float(e.at_sec)
 	return -1.0
+
+
+## 사냥 접근 (C-165): 그림자 차례 화면 · 키 1 ~ 5 · 적 클릭 물기 → 선제 · 들킴 → 기습당함 · [자동] · 설정이면 건너뜀
+func _stalk_part(game_state: Node) -> void:
+	print("[사냥 접근 (C-165)]")
+	game_state.battle_turn_stop = true
+	game_state.battle_auto = false
+	game_state.battle_speed = 1
+	var skip_setting: bool = game_state.stalk_skip
+	game_state.stalk_skip = false
+	var enc: EncounterData = (load("res://data/encounters/stage1_02.tres") as EncounterData).duplicate()
+	enc.stalk = true
+	enc.shadow = true
+	enc.stalk_seed = 7
+	game_state.run = null
+	game_state.field_encounter = null
+	game_state.selected_encounter = enc
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	var scene: Node = current_scene
+	var logic: BattleLogic = scene._logic
+	var view: Node = scene.find_child("StalkView", true, false)
+	var panel: TurnPanel = scene.find_child("StalkPanel", true, false)
+	_check(view != null and panel != null and not scene._card_box.visible and panel.action("approach") != null, "보통 무리: 전투 화면이 어둡게 열리고 그림자 차례 패널 (카드 줄 숨김)")
+	await _wait_until(func() -> bool: return false, 0.4)
+	_check(is_equal_approx(logic.time, 0.0), "접근 동안 전투 시간이 안 흐름")
+	_check(panel.action("bite").disabled and not panel.action("approach").disabled, "거리 3: [몰래 문다] 어둡게 · [다가가기] 켬")
+	for i in 3:
+		await _key(KEY_1)
+	var stalk: StalkLogic = scene._stalk
+	_check(stalk != null and stalk.distance == 0 and stalk.alert == 0.0 and panel.action("approach").disabled, "1 × 3 = 거리 0 · 그림자 걸음이라 들킴 0")
+	await _key(KEY_5)
+	var foes: Array[BattleUnit] = scene._active_enemies()
+	var target: SlotView = scene._view_of(foes[0])
+	_check(scene._stalk_picking and target.targetable, "5 = 물 적 고르기 (보통 적에 표시)")
+	await _click(target, MOUSE_BUTTON_LEFT)
+	_check(scene._stalk == null and logic.ambush and not logic.enemy_first and scene._active_enemies().size() == foes.size() - 1, "늑대를 물면 하나 빠지고 선제로 시작 (%d → %d)" % [foes.size(), scene._active_enemies().size()])
+	_check(scene._card_box.visible and scene.find_child("StalkView", true, false) == null or (scene.find_child("StalkView", true, false) as Node).is_queued_for_deletion(), "접근 화면이 닫히고 카드 줄이 돌아옴")
+	var flows: bool = await _wait_until(func() -> bool: return logic.time > 0.0 or logic.lord_turn_open(), 4.0)
+	_check(flows, "싸움 시작")
+	# 들킴
+	var hot: EncounterData = enc.duplicate()
+	hot.shadow = false
+	hot.stalk_alert = 95.0
+	game_state.selected_encounter = hot
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	scene = current_scene
+	await _key(KEY_1)
+	_check(scene._stalk == null and scene._logic.enemy_first and not scene._logic.ambush, "들킴 바 100%: 「들켰다!」 → 적이 먼저 (기습당함)")
+	# [자동] · 설정 = 건너뜀
+	game_state.battle_auto = true
+	game_state.selected_encounter = enc
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	scene = current_scene
+	_check(scene._stalk == null and scene._logic.ambush, "[자동]이 켜진 채 = 접근 건너뜀 (그림자 걸음이면 선제)")
+	game_state.battle_auto = false
+	game_state.stalk_skip = true
+	var plain: EncounterData = enc.duplicate()
+	plain.shadow = false
+	game_state.selected_encounter = plain
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	scene = current_scene
+	_check(scene._stalk == null and not scene._logic.ambush and not scene._logic.enemy_first and scene.find_child("StalkSkipSetting", true, false) != null, "설정 「사냥 접근 건너뛰기」 = 건너뜀 (보통 무리 = 먼저 공격)")
+	game_state.stalk_skip = skip_setting
+	game_state.selected_encounter = null

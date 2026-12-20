@@ -984,7 +984,7 @@ func _test_abilities() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.pins["w_t1"] = _pin("beast", "w_t1", ["wolf"])
 	night.move_to("w_t1")
-	_check(requests[0].initiative == FieldLogic.Initiative.AMBUSH and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸: 기습 (한 번 쓰면 꺼짐)")
+	_check(bool(requests[0].get("stalk", false)) and bool(requests[0].get("shadow", false)) and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸: 사냥 접근에서 들킴 바가 안 오름 (C-165, 한 번 쓰면 꺼짐)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(not night.site_visible("w_t3") and not night.site_visible("w_tw2_1"), "피 냄새 전: 두 칸 너머는 안 보임 (서 · 짙은 숲은 한 칸)")
 	var before: int = night.minutes

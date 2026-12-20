@@ -1281,6 +1281,10 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.no_enrage = bool(request.get("no_enrage", false))
 	encounter.auto_ok = bool(request.get("auto_ok", true))  # 익숙해진 땅 (C-163)
 	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
+	encounter.stalk = bool(request.get("stalk", false))  # 사냥 접근 (C-165)
+	encounter.stalk_alert = float(request.get("stalk_alert", 0.0))
+	encounter.shadow = bool(request.get("shadow", false))
+	encounter.stalk_seed = int(request.get("stalk_seed", 0))
 	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
 	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움

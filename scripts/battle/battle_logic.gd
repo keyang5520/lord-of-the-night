@@ -60,6 +60,9 @@ var witness_count: int = 0
 var exposed: bool = false
 var witness_escaped: int = 0
 var _lord_drank: Dictionary = {}
+## 👁를 이미 붙였나 (사냥 접근 C-165가 전투 전에 붙임) · 사냥 접근에서 들킴: 목격자 도망 바가 이 비율만큼 찬 채 시작
+var _witnesses_placed: bool = false
+var flee_head_start: float = 0.0
 ## 갈증 게이지 (C-128): 밤 동안 이어짐 (EncounterData.thirst → 끝나면 런이 받아 감) · 본모습 남은 초 · 본모습이 끝났나 (그 전투 HP 비용 ×)
 var thirst_gauge: float = 0.0
 var true_form_left: float = 0.0
@@ -348,7 +351,7 @@ func start() -> void:
 		message.emit("영주의 차가운 눈빛에 %s 얼어붙는다 (약화 %s초)" % [BattleTypes.josa(gazed.get_display_name(), "이", "가"), _sec_text(float(edicts.cold_gaze))])
 	if not defense.is_empty():
 		_defense_wave(foes)
-	_place_witnesses(foes)
+	place_witnesses()
 	if ambush:
 		message.emit("적은 등 뒤를 찔려 아직 정신을 못 차린다! (처음 %d초 행동 없음)" % roundi(rules.ambush_enemy_wait))
 	elif enemy_first:
@@ -520,8 +523,8 @@ func _tick_unit(unit: BattleUnit, dt: float) -> void:
 				focus_target = null
 			return
 	elif unit.witness == 2 and unit.hp_ratio() <= rules.witness_flee_hp and not unit.has_status(BattleTypes.Status.CHARM):
-		unit.flee_left = rules.witness_flee_seconds
-		unit.flee_total = unit.flee_left
+		unit.flee_total = rules.witness_flee_seconds
+		unit.flee_left = rules.witness_flee_seconds * (1.0 - clampf(flee_head_start, 0.0, 0.9))  # 사냥 접근에서 들킴 (C-165): 절반 찬 채
 		unit.witness_flee = true
 		message.emit("목격자 %s 달아난다! (%d초 안에 막아라)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), roundi(unit.flee_left)])
 	elif will_flee(unit):
@@ -1510,10 +1513,14 @@ func _is_subduable(u: BattleUnit) -> bool:
 
 # ── 목격자 (C-127) ────────────────────────────────────
 
-## 사람 적 중 witness_count명에게 👁 (보스 빼고). 전투 시작 때
-func _place_witnesses(foes: Array[BattleUnit]) -> void:
+## 사람 적 중 witness_count명에게 👁 (보스 빼고). 전투 시작 때 (사냥 접근이 있으면 그 전에, 한 번만)
+func place_witnesses() -> void:
+	if _witnesses_placed:
+		return
+	_witnesses_placed = true
 	if witness_count <= 0:
 		return
+	var foes: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
 	var humans: Array[BattleUnit] = _filter(foes, func(u: BattleUnit) -> bool: return u.data.humanoid and not u.data.is_boss)
 	var placed: int = 0
 	while placed < witness_count and not humans.is_empty():
@@ -1556,6 +1563,45 @@ func _slow_flee(skill: SkillData, unit: BattleUnit) -> void:
 		unit.flee_left += rules.witness_slow_seconds
 		unit.flee_total += rules.witness_slow_seconds
 		message.emit("%s의 도망이 늦어진다 (+%d초)" % [unit.get_display_name(), roundi(rules.witness_slow_seconds)])
+
+
+## 사냥 접근의 몰래 물기 (C-165): 전투 시작 전에. 적이 2명 이상이면 그 적은 빠짐 —
+## "subdue" = 제압 (포로, 전리품 없음, 인간형만) · "drain" = 흡혈 (쓰러뜨림: 전리품 · 피 · 경험치는 보통 처치와 같음 + 영주 최대 HP 회복 + 처치 회복,
+## 피의 기억 마신 양 = 그 적 최대 HP · 갈증 게이지 = 회복량). 👁 목격자면 목격자 수 −1.
+## 적이 1명뿐이면 빠지지 않고 HP 비율 + 기절 (전투가 사라지지 않게). 물었으면 true
+func apply_bite(target: BattleUnit, mode: String) -> bool:
+	var lord: BattleUnit = get_lord()
+	if target == null or target.team != BattleUnit.Team.ENEMY or not target.is_active() or lord == null or not lord.is_active():
+		return false
+	var foes: Array[BattleUnit] = _active_where(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
+	if foes.size() <= 1:
+		target.hp = maxi(roundi(target.data.max_hp * rules.stalk_single_hp), 1)
+		_add_status(target, BattleTypes.Status.STUN, SkillEffect.make(BattleTypes.Effect.STUN, 0, rules.stalk_single_stun))
+		message.emit("몰래 물었다! %s 비틀거린다 (HP %d%% · 기절 %s초)" % [BattleTypes.josa(target.get_display_name(), "이", "가"), roundi(rules.stalk_single_hp * 100), _sec_text(rules.stalk_single_stun)])
+		changed.emit()
+		return true
+	if target.witness > 0:
+		target.witness = 0
+		witness_count = maxi(witness_count - 1, 0)
+	if mode == "subdue" and target.data.humanoid:
+		target.subdued = true
+		target.leave_field()
+		message.emit("몰래 덮쳐 %s 제압했다 (포로)" % BattleTypes.josa(target.get_display_name(), "을", "를"))
+		changed.emit()
+		return true
+	target.hp = 0
+	_lord_drank[target] = target.data.max_hp  # 피의 기억 (C-126): 그 적 최대 HP만큼 마신 것으로
+	_gain_memory(target)
+	var before: int = lord.hp
+	_heal_note(lord, floori(lord.data.max_hp * rules.stalk_bite_heal), "몰래 물기")
+	_knock_out(target)
+	_on_kill(lord, lord.data.basic_attack)
+	if lord.hp > before:
+		drained.emit(lord, lord.hp - before)
+		_fill_thirst(lord.hp - before)  # 갈증 게이지 (C-128): 물기 회복량만큼
+	message.emit("어둠 속에서 %s 물었다." % BattleTypes.josa(target.get_display_name(), "을", "를"))
+	changed.emit()
+	return true
 
 
 ## 제압 (재사용 없음). 제압한 적은 포로 (전리품 없음, dungeon.md 1장)

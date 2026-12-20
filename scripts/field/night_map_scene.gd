@@ -1159,7 +1159,7 @@ func _build_ui() -> void:
 	_shadow_button = _small_button(abilities, "Shadow", func() -> void:
 		_night.use_shadow()
 		_after_action())
-	_shadow_button.tooltip_text = "그림자 걸음: 켜 두면 다음 전투 칸에서 고름 — 싸우지 않고 지나치기 (핀은 남음) 또는 기습 (적 처음 4초 못 움직임). 다시 누르면 취소 (피 돌려받음)"
+	_shadow_button.tooltip_text = "그림자 걸음: 켜 두면 다음 전투 칸에서 고름 — 싸우지 않고 지나치기 (핀은 남음) 또는 기습 (사냥 접근에서 들킴 바가 안 오름 → 몰래 물기 · 선제, 접근이 없는 전투는 바로 선제). 다시 누르면 취소 (피 돌려받음)"
 	_scout_button = _small_button(abilities, "Scout", func() -> void:
 		_night.use_scout()
 		_after_action())

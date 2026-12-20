@@ -70,6 +70,12 @@ var _intro_left: float = 0.0
 const CRUSADE_INTRO_SEC: float = 5.0
 ## 전투 앞 연출 (C-167 브람 구출): 떠 있는 동안 전투 시계 멈춤 · 전투 단축키 안 받음
 var _intro: BattleIntro = null
+## 사냥 접근 (C-165): 싸움 전 그림자 차례 (로직 · 화면). null이면 접근 중 아님
+var _stalk: StalkLogic = null
+var _stalk_view: StalkView = null
+var _stalk_tough: bool = false
+var _stalk_picking: bool = false
+var _stalk_target: BattleUnit = null
 ## 튜토리얼: 이미 띄운 순간 안내
 var _lesson_shown: Dictionary = {}
 ## 이 전투에서 영주 카드를 쓴 수 (C-150: 서장 결과 창 한 줄)
@@ -185,10 +191,23 @@ func _ready() -> void:
 			_intro.queue_free()
 			_intro = null
 			_set_battle_ui(true)
-			_begin(tough))
+			_enter_fight(tough))
 		add_child(_intro)
 		_refresh()
 		return
+	_enter_fight(tough)
+
+
+## 연출 뒤 (없으면 바로): 사냥 접근 (C-165)을 할 전투면 그림자 차례부터, 아니면 싸움 시작.
+## [자동]이 켜진 채 · 설정 「사냥 접근 건너뛰기」면 건너뜀 → 지금 시작 규칙 (그림자 걸음이면 그때 선제)
+func _enter_fight(tough: bool) -> void:
+	if encounter.stalk and not GameState.hunters_battle:
+		if not _logic.auto_lord and not GameState.stalk_skip:
+			_start_stalk(tough)
+			return
+		if encounter.shadow:
+			_logic.ambush = true
+			_logic.enemy_first = false
 	_begin(tough)
 
 
@@ -239,12 +258,151 @@ func _begin(tough: bool) -> void:
 		GameState.first("first_elite", "AutoButton")
 	if encounter.witnesses > 0:  # 처음 목격자 (C-139)
 		GameState.first("first_witness")
-	if encounter.enemy_first:  # 처음 기습당함 (C-143)
+	if _logic.enemy_first:  # 처음 기습당함 (C-143) · 사냥 접근에서 들킴 (C-165)
 		GameState.first("first_ambush")
 	if _logic.command_open:  # 동료 지휘가 열림 (C-156): 처음 동료 2명 · 처음 사냥 길드 2레벨
 		GameState.first("first_command", "CommandBar")
 	if _logic.appoint_open and GameState.run != null:
 		GameState.first("first_appoint", "CmdAppoint")
+
+
+# ── 사냥 접근 (C-165) ─────────────────────────────────
+
+## 그림자 차례 시작: 👁를 먼저 붙이고 (물 수 있게) · 카드 줄 · 지휘 줄 숨김 · 동료는 뒤에서 흐리게 · 처음이면 세바스 한 마디
+func _start_stalk(tough: bool) -> void:
+	_stalk_tough = tough
+	_logic.place_witnesses()
+	_stalk = StalkLogic.new(_logic.rules, _active_enemies(), _logic.witness_count, encounter.stalk_alert, encounter.shadow, encounter.stalk_seed)
+	_stalk.exposed.connect(func() -> void:
+		_sfx.play("cast_warn")
+		_fx.word(get_viewport_rect().size * Vector2(0.62, 0.35), "들켰다!", Color(1.0, 0.35, 0.35)))
+	_set_battle_ui(false)
+	_stalk_view = StalkView.new()
+	_stalk_view.setup(_stalk, _head_of)
+	_stalk_view.action_pressed.connect(_on_stalk_action)
+	_stalk_view.bite_mode_chosen.connect(_on_bite_mode)
+	add_child(_stalk_view)
+	for view in _slot_views:
+		if view.team == BattleUnit.Team.PLAYER and not (view.unit != null and view.unit.data.is_lord):
+			view.modulate = Color(1, 1, 1, 0.35)
+	_stalk_view.set_prompt("어둠 속에서 무리에 다가간다. 들키기 전에 거리를 좁혀라.")
+	_add_log("사냥 접근: 거리 %d · 들킴 %d%%%s" % [_stalk.distance, roundi(_stalk.alert), " · 그림자 걸음" if _stalk.shadow else ""])
+	_stalk_view.refresh(_stalk)
+	_refresh()
+	GameState.first("first_stalk", "StalkPanel")
+
+
+func _stalk_input(event: InputEvent) -> void:
+	if event.is_action("ui_cancel"):
+		_stalk_cancel_pick()
+	else:
+		var keys: Array[String] = ["battle_skill_1", "battle_skill_2", "battle_skill_3", "battle_skill_4", "battle_memory"]
+		var found: bool = false
+		for i in keys.size():
+			if event.is_action(keys[i]):
+				_on_stalk_action(StalkView.ACTIONS[i])
+				found = true
+				break
+		if not found:
+			return
+	get_viewport().set_input_as_handled()
+
+
+func _on_stalk_action(id: String) -> void:
+	if _stalk == null or _stalk.over or _stalk.block_reason(id) != "":
+		return
+	_stalk_cancel_pick()
+	var before: float = _stalk.alert
+	match id:
+		"approach":
+			_stalk.approach()
+			_add_log("다가간다 — 거리 %d · 들킴 %d%%" % [_stalk.distance, roundi(_stalk.alert)])
+		"hide":
+			_stalk.hide()
+			_add_log("그림자에 숨는다 — 들킴 %d%%" % roundi(_stalk.alert))
+		"stone":
+			_stalk.stone()
+			_add_log("돌을 던졌다. 적들이 딴 곳을 본다 (들킴 오름 절반)")
+		"pounce":
+			_stalk.pounce()
+		"bite":
+			_stalk_picking = true
+			var biteable: Array[BattleUnit] = []
+			for unit in _active_enemies():
+				if _stalk.can_bite(unit):
+					biteable.append(unit)
+			_set_targeting(biteable)
+			_stalk_view.set_prompt("물 적을 고르세요 (보통 등급만 · Esc 취소)")
+			return
+	if not _stalk.over:
+		var rose: float = _stalk.alert - before
+		_stalk_view.set_prompt("들킴 %+d%%. %s" % [roundi(rose), "코앞이다 — 몰래 물거나 덮쳐라." if _stalk.distance == 0 else "조금 더…"])
+	_after_stalk_action()
+
+
+## 물 적을 누름: 인간형 (적 2명 이상)이면 제압 / 흡혈 고르기, 아니면 바로 흡혈
+func _stalk_pick(unit: BattleUnit) -> void:
+	if not _stalk_picking or unit == null:
+		return
+	if not _stalk.can_bite(unit):
+		_notice("그 적은 몰래 물 수 없다 (보통 등급만)")
+		return
+	var modes: PackedStringArray = StalkLogic.bite_modes(unit)
+	if modes.size() > 1 and _active_enemies().size() > 1:
+		_stalk_target = unit
+		_set_targeting([])
+		_stalk_view.show_bite_choice(true, unit.get_display_name())
+		return
+	_do_bite(unit, "drain")
+
+
+func _on_bite_mode(mode: String) -> void:
+	if mode == "" or _stalk_target == null:
+		_stalk_cancel_pick()
+		return
+	_do_bite(_stalk_target, mode)
+
+
+func _do_bite(unit: BattleUnit, mode: String) -> void:
+	_stalk_cancel_pick()
+	if _stalk.bite(unit, mode):
+		_after_stalk_action()
+
+
+func _stalk_cancel_pick() -> void:
+	_stalk_picking = false
+	_stalk_target = null
+	if _stalk_view != null:
+		_stalk_view.show_bite_choice(false)
+	_set_targeting([])
+
+
+func _after_stalk_action() -> void:
+	if _stalk.over:
+		_end_stalk()
+	else:
+		_stalk_view.refresh(_stalk)
+		_refresh()
+
+
+## 접근 끝 → 시작 규칙 (거리 0 덮침 · 물기 = 선제, 거리 1 ~ 3 덮침 = 먼저 공격, 들킴 = 기습당함 · 목격자 도망 바 절반) · 물기 정산 → 싸움 시작
+func _end_stalk() -> void:
+	var stalk: StalkLogic = _stalk
+	_stalk = null
+	_logic.ambush = stalk.result == "ambush"
+	_logic.enemy_first = stalk.result == "exposed"
+	if stalk.result == "exposed" and _logic.witness_count > 0:
+		_logic.flee_head_start = _logic.rules.stalk_exposed_flee
+	if stalk.bitten != null and _logic.apply_bite(stalk.bitten, stalk.bite_mode):
+		_sfx.play("drain")
+		_fx.word(_head_of(stalk.bitten) + Vector2(0, -30), "몰래 물기!" if stalk.bite_mode == "drain" else "제압!", Color(0.9, 0.3, 0.4))
+	_stalk_view.queue_free()
+	_stalk_view = null
+	for view in _slot_views:
+		view.modulate = Color.WHITE
+	_set_battle_ui(true)
+	_add_log({"ambush": "그림자 속에서 덮쳤다!", "first": "먼저 공격했다!", "exposed": "들켰다! 적이 먼저 움직인다"}[stalk.result])
+	_begin(_stalk_tough)
 
 
 # ── 연출 (C-124) ────────────────────────────────────
@@ -431,6 +589,10 @@ func _queue_hunter_waves(run: RunState) -> void:
 func _process(delta: float) -> void:
 	_shake_tick(delta)
 	if _intro != null:  # 전투 앞 연출 (C-167): 시간이 흐르지 않음, 그림만
+		_refresh()
+		return
+	if _stalk != null:  # 사냥 접근 (C-165): 전투 시간 · 밤 시간이 안 흐름
+		_stalk_view.refresh(_stalk)
 		_refresh()
 		return
 	if _over:
@@ -708,6 +870,9 @@ func _use_item() -> void:
 func _on_slot_pressed(view: SlotView) -> void:
 	if view.unit == null:
 		return
+	if _stalk != null:  # 사냥 접근 (C-165): 물 적 고르기
+		_stalk_pick(view.unit)
+		return
 	if _appoint_skill != null:  # 지명 대상 (C-156)
 		_do_appoint(view.unit)
 	elif _picking_target and view.unit.team == BattleUnit.Team.ENEMY:  # 표적 고르는 중 (C-156)
@@ -719,6 +884,10 @@ func _on_slot_pressed(view: SlotView) -> void:
 
 ## 왼쪽 클릭: 제압 손 아이콘이 떠 있으면 제압 · 영주 차례면 적 = 기본 공격 (C-164) · 동료면 지명 목록 (C-156, 지명이 열렸을 때)
 func _on_slot_inspected(view: SlotView) -> void:
+	if _stalk != null:
+		if view.unit != null and view.unit.team == BattleUnit.Team.ENEMY:
+			_stalk_pick(view.unit)
+		return
 	if view.unit != null and _logic.get_subdue_targets().has(view.unit):
 		_logic.subdue(view.unit)
 	elif view.unit != null and view.unit.team == BattleUnit.Team.ENEMY and _logic.lord_turn_open():
@@ -973,6 +1142,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _intro != null:  # 전투 앞 연출 (C-167): 연출이 입력을 받음
 		return
 	if not event.is_pressed() or event.is_echo():
+		return
+	if _stalk != null:  # 사냥 접근 (C-165): 1 ~ 5 = 차례 버튼 (카드 키 대신) · Esc = 물기 고르기 취소
+		_stalk_input(event)
 		return
 	if _appoint_unit != null:  # 지명 목록 · 대상 고르기 (C-156): Esc 취소만 받음
 		if event.is_action("ui_cancel"):
@@ -1340,12 +1512,12 @@ func _refresh_turn(lord: BattleUnit, turn_open: bool) -> void:
 	if not turn_open and lord != null:
 		title = "다음 차례 %.1f초" % maxf(lord.beat_timer, 0.0) if lord.is_active() else ""
 	_turn_panel.set_turn(turn_open, title)
-	_order_strip.visible = mode and _intro == null
+	_order_strip.visible = mode and _intro == null and _stalk == null
 	if _order_strip.visible:
 		_order_strip.entries = _logic.order_preview()
 		_order_strip.preview = _strip_preview()
 		_order_strip.queue_redraw()
-	_turn_shade.visible = turn_open and _intro == null
+	_turn_shade.visible = turn_open and _intro == null and _stalk == null
 	_layout_top(mode)
 
 
@@ -1914,6 +2086,16 @@ func _build_fx_settings(box: VBoxContainer) -> void:
 		if GameState.night_map != null:
 			GameState.night_map.instant_no_ask = on)
 	box.add_child(instant)
+	var stalk_skip := CheckBox.new()  # 사냥 접근 건너뛰기 (C-165): 다음 전투부터
+	stalk_skip.name = "StalkSkipSetting"
+	stalk_skip.text = "사냥 접근 건너뛰기"
+	stalk_skip.tooltip_text = "켜면 싸움 전 그림자 차례 (다가가기 · 숨기 · 몰래 물기) 없이 바로 싸웁니다. 보통 무리 = 먼저 공격, 정예가 섞이면 기습당함"
+	stalk_skip.focus_mode = Control.FOCUS_NONE
+	stalk_skip.button_pressed = GameState.stalk_skip
+	stalk_skip.toggled.connect(func(on: bool) -> void:
+		GameState.stalk_skip = on
+		GameState.save_settings())
+	box.add_child(stalk_skip)
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:

@@ -50,8 +50,28 @@ func _init() -> void:
 	print("  걸린 시간: 아무것도 안 함 %.1f초 → 단순 AI %.1f초 (%.0f%% 짧음)" % [avg[true][0], avg[false][0], cut * 100.0])
 	print("  끝 영주 HP: 아무것도 안 함 %.0f%% → 단순 AI %.0f%% (%+.0f%%p)%s" % [float(avg[true][1]) * 100.0, float(avg[false][1]) * 100.0, gain, "" if gain >= 20.0 else "  ✗"])
 	ok = ok and gain >= 20.0
+	_report_stalk()
 	print("결과: %s" % ("모두 이김 · 카드 보람 맞음" if ok else "진 판 있음 또는 카드 보람 모자람"))
 	quit(0 if ok else 1)
+
+
+## 사냥 접근 (C-165, 보여 주기만 · 서장 밤엔 접근 없음): 정책 「늘 다가가기 3 → 물기」의 들킴 비율.
+## 목표 (임시): 목격자 없는 무리 10 ~ 20% · 목격자 있는 무리 돌 없이 50%쯤. 밤 승률 줄은 아직 없음 (C-004)
+func _report_stalk() -> void:
+	var r: BattleRules = load("res://data/battle/rules.tres")
+	var none: Array[BattleUnit] = []
+	print("사냥 접근 · 정책 「다가가기 3 → 물기」 들킴 비율 (각 1,000번, 보여 주기만)")
+	for row: Array in [["보통 무리", 0, 0.0, false], ["보통 무리 · 돌 먼저", 0, 0.0, true], ["👁 목격자 무리", 1, 0.0, false], ["👁 목격자 무리 · 돌 먼저", 1, 0.0, true],
+			["정예 섞임 (시작 %d%%)" % r.stalk_elite_start, 0, float(r.stalk_elite_start), false]]:
+		var caught: int = 0
+		for i in 1000:
+			var s := StalkLogic.new(r, none, int(row[1]), float(row[2]), false, i)
+			if bool(row[3]):
+				s.stone()
+			while not s.over and s.distance > 0:
+				s.approach()
+			caught += 1 if s.result == "exposed" else 0
+		print("  %-24s 들킴 %.0f%%" % [String(row[0]), caught / 10.0])
 
 
 ## 전투 하나씩 (가득 찬 HP). 모두 이겼으면 true

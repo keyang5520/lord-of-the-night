@@ -54,6 +54,8 @@ const SETTINGS_PATH: String = "user://settings.cfg"
 var battle_turn_stop: bool = true
 ## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
 var instant_no_ask: bool = false
+## 사냥 접근 건너뛰기 (C-165): 켜면 싸움 전 그림자 차례 없이 바로 전투 (기본 끔). settings.cfg에 저장
+var stalk_skip: bool = false
 var fx_shake: bool = true
 var fx_numbers: bool = true
 var sfx_volume: float = 0.8
@@ -77,6 +79,7 @@ func load_settings() -> void:
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
 	battle_turn_stop = bool(cfg.get_value("battle", "turn_stop", battle_turn_stop))
 	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
+	stalk_skip = bool(cfg.get_value("battle", "stalk_skip", stalk_skip))
 	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 
@@ -87,6 +90,7 @@ func save_settings() -> void:
 	cfg.set_value("battle", "shake", fx_shake)
 	cfg.set_value("battle", "turn_stop", battle_turn_stop)
 	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
+	cfg.set_value("battle", "stalk_skip", stalk_skip)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.save(SETTINGS_PATH)

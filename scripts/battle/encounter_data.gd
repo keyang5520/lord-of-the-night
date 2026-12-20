@@ -55,3 +55,9 @@ extends Resource
 ## 기본 true라 다른 전투 (영지 사건 · 전투 선택 메뉴)는 그대로. 교단의 진격은 전투 화면이 false로
 @export var auto_ok: bool = true
 @export var auto_lock_text: String = ""
+## 사냥 접근 (C-165): 싸움 전 그림자 차례를 할 전투 (밤 지도 보통 전투 핀만) · 들킴 바 시작 (%) · 그림자 걸음을 켜고 들어옴 (바가 안 오름) ·
+## 굴림 시드 (같은 자리 · 같은 밤이면 같은 굴림). 전투 화면이 [자동] · 설정 「사냥 접근 건너뛰기」면 건너뜀 (그림자 걸음이면 그때 선제)
+@export var stalk: bool = false
+@export var stalk_alert: float = 0.0
+@export var shadow: bool = false
+@export var stalk_seed: int = 0
