@@ -24,6 +24,9 @@ var announce: Array[String] = []
 ## 지하실에 처음 들어감 (세바스 말풍선 한 번)
 var visited: bool = false
 
+## 지금 막 (1막만): ResearchData.act가 이보다 크면 숨김 (C-170 「마력」)
+const ACT: int = 1
+
 static var _all: Dictionary = {}
 static var _order: Array[String] = []
 
@@ -36,7 +39,7 @@ static func all() -> Dictionary:
 			if not name.ends_with(".tres"):
 				continue
 			var r: ResearchData = load("res://data/research/" + name)
-			if r != null:
+			if r != null and r.act <= ACT:  # 2막 칸 (C-170)은 그리지도 세지도 않음 · 옛 저장에서 끝낸 기록은 남아도 쓰이지 않음
 				_all[r.id] = r
 		_order.assign(_all.keys())
 		_order.sort_custom(func(a: String, b: String) -> bool:
@@ -247,6 +250,9 @@ func load_dict(d: Dictionary) -> void:
 		done[String(k)] = true
 	current = String(d.get("current", ""))
 	left_min = float(d.get("left_min", 0.0))
+	if current != "" and data(current) == null:  # 옛 저장에서 하던 2막 칸 (C-170 「마력」): 멈춤
+		current = ""
+		left_min = 0.0
 	clock = int(d.get("clock", -1))
 	visited = bool(d.get("visited", false))
 

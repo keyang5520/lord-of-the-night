@@ -300,7 +300,7 @@ func _test_start() -> void:
 	_check(t.stage_up_text() == "3단계: 영지민 70 + 피 200 + 금화 300 + 보스", "승급 조건 2 → 3: 영지민 70")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
-	_check(TerritoryLogic.buildable_list(1).size() == 48, "1단계 목록 48종 (C-148: 2차 생산 8종도 1단계, 재료로 열림 + C-114 의뢰 게시판 + C-112 마구간 + C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
+	_check(TerritoryLogic.buildable_list(1).size() == 47, "1단계 목록 47종 (C-170 마력 발전소 1막 숨김 · C-148: 2차 생산 8종도 1단계, 재료로 열림 + C-114 의뢰 게시판 + C-112 마구간 + C-099 사냥 길드 · 사냥꾼 숙소 · 훈련장 · C-086 상점 · C-084 분수대 · C-057 울타리 · 횃불 기둥 · 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
 	var beds: Array = ["hovel", "house", "dormitory", "big_house"].map(func(id: String) -> String:
 		var d: BuildingData = TerritoryLogic.building_data(id)
 		return "%s %d/%d" % [d.display_name, d.beds, d.rooms])
@@ -5276,7 +5276,15 @@ func _test_research() -> void:
 	run.opening.skip()
 	var t: TerritoryLogic = run.territory
 	var r: ResearchLogic = t.research
-	_check(ResearchLogic.all().size() == 19 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.order()[-1] == "mana", "연구 나무 19칸 · 목공에서 마력까지")
+	var hours: int = 0
+	for id: String in ResearchLogic.order():
+		hours += ResearchLogic.data(id).hours
+	_check(ResearchLogic.all().size() == 18 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 6 and hours == 268,
+		"1막 연구 나무 18칸 · 6줄 · 268시간, 「마력」 없음 (C-170, %d시간)" % hours)
+	_check(not TerritoryLogic.buildable_list(9).any(func(d: BuildingData) -> bool: return d.id == "mana_plant") and TerritoryLogic.building_data("mana_plant") != null, "마력 발전소: 짓기 목록에 없음 (데이터는 남음, 지은 건물은 그대로)")
+	var old_r := ResearchLogic.new()
+	old_r.load_dict({"open": true, "level": 2, "done": ["mana_cut", "alchemy", "mana"], "current": "mana", "left_min": 100.0})
+	_check(old_r.current == "" and not ResearchLogic.order().any(func(id: String) -> bool: return old_r.available(id) and ResearchLogic.data(id).parents.has("mana_cut") and ResearchLogic.data(id).parents.has("alchemy")), "옛 저장: 하던 「마력」은 멈춤 · 마석 깎기 · 연금술 다음 고리 없음")
 	_check(not r.open and not r.available("woodwork") and r.expand_block(t) == "아직 치울 까닭이 없습니다.", "지하실이 열리기 전엔 연구 없음 · 벽도 안 치움")
 	r.open_cellar(t)
 	_check(r.available("woodwork") and not r.available("kiln"), "처음 칸만 「연구 가능」")

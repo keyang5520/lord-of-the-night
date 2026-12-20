@@ -15,8 +15,6 @@ cost_magic = {
 "mana_stone": 3
 }
 build_seconds = 360
-unlock_by = "research"
-unlock_arg = "mana"
 talent_slot = true
 fit_job = "mage"
 fit_companion = "니엘"

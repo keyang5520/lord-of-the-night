@@ -1,6 +1,6 @@
 class_name ResearchData
 extends Resource
-## 연구 한 칸 (C-154, docs/data/research.csv → data/research/<id>.tres). 지하 연구실 연구 나무 (나무 하나 19칸).
+## 연구 한 칸 (C-154, docs/data/research.csv → data/research/<id>.tres). 지하 연구실 연구 나무 (1막 나무 18칸 · 6줄, C-170).
 ## 규칙은 ResearchLogic, 화면은 ResearchWindow.
 
 @export var id: String = ""
@@ -23,3 +23,5 @@ extends Resource
 ## 지하 연구실 레벨 (2 = 무너진 벽을 치워야 함)
 @export var lab_level: int = 1
 @export var note: String = ""
+## 나오는 막 (C-170: 「마력」 = 2막). ResearchLogic.ACT보다 크면 나무에 안 그리고 세지도 않음
+@export var act: int = 1

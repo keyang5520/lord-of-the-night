@@ -1091,6 +1091,7 @@ func _make_research(rows: Array) -> void:
 		r.hours = int(row.hours)
 		r.lab_level = int(row.lab_level)
 		r.note = row.note
+		r.act = maxi(int(row.get("act", "1")), 1)  # C-170: 2막 칸 (1막엔 숨김)
 		if r.hours <= 0 or r.cost.is_empty():
 			_error("연구 %s: 시간 · 재료가 비었음" % row.id)
 		_save(r, "res://data/research/%s.tres" % r.id)
