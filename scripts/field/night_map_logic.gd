@@ -524,6 +524,9 @@ func _open_base(site_id: String) -> void:
 		return
 	flags["base_open:" + site_id] = true
 	message.emit("%s의 포탈이 열렸다! 다음 밤부터 성문에서 고를 수 있고, 여기서 밤을 끝낼 수 있다." % String(map.site(site_id).name))
+	var realm: String = site_realm(site_id)
+	if realm != "" and _band_key_base(realm) == site_id:  # 띠 2 열쇠 (C-163)
+		_note_familiar(realm, 2)
 
 
 ## 해 뜨기 전 돌아올 수 있나 (C-053 범위 원 · C-118 돌아오는 길은 절반): 지금 + 가는 시간 + 거기서 돌아오는 시간 ≤ 밤 길이
@@ -539,6 +542,8 @@ func reachable(to: String) -> bool:
 func move_block_reason(to: String) -> String:
 	if not site_open(to):
 		return "없는 자리"
+	if instant_asking():  # 즉결 (C-163): 도착한 무리 앞 — 도망 없음
+		return INSTANT_ASK_LINE
 	if west_only and String(map.site(to).get("kind", "")) != "castle" and site_realm(to) != "west":  # 서장 (C-139): 안개 장벽
 		return WEST_ONLY_LINE
 	if not prologue_site(to):  # 서장 (C-146): 서쪽 옆길 · 6칸 너머도 안개 장벽
@@ -693,6 +698,156 @@ func _clear_gate(realm: String) -> void:
 	_path_cache.clear()
 	_home_cache.clear()
 	message.emit("문지기가 쓰러졌다. %s 안쪽 길이 열렸다." % String(NightMapData.REALMS.get(realm, {}).get("short", "")))
+	_note_familiar(realm, 3)
+
+
+# ── 익숙해진 땅 (C-163): 영지 × 띠마다 [자동] · [즉결] ──────────
+
+## 띠 이름 (1 들머리 · 2 바깥 · 3 깊은 곳 · 4 내성)
+const BAND_NAMES: Array[String] = ["성", "들머리", "바깥", "깊은 곳", "내성"]
+## 늘 수동인 전투 (강한 몹 · 결전 · 서장 전투 · 교단의 진격)의 [자동] 툴팁
+const AUTO_LOCK_HARD: String = "이 싸움은 직접 하셔야 합니다"
+const INSTANT_LABEL: String = "즉결 (전투 화면 없이 [자동]으로 끝까지)"
+## 익숙해진 띠를 연 순간 (화면이 받아 세바스 first_familiar를 띄우고 비움, 저장 안 함)
+var familiar_pending: String = ""
+## 설정 「약한 전투는 묻지 않고 즉결」 (화면이 GameState.instant_no_ask로 넣음, 저장 안 함)
+var instant_no_ask: bool = false
+const INSTANT_ASK_LINE: String = "눈앞의 무리부터 — 싸우거나 즉결하세요"
+## 영지 → 띠 2의 열쇠 거점 (그 띠 마지막 거점)
+var _band_base: Dictionary = {}
+## 영지 → 띠 1의 열쇠 (경계 강적 자리들)
+var _band_elite: Dictionary = {}
+
+
+## 자리의 띠 0 (성) · 1 ~ 4. 줄기는 줄기 칸, 가지 · 잔가지 · 교차 마을은 붙은 줄기 칸 (rules.band_ends)
+func band_of(site_id: String) -> int:
+	var s: Dictionary = map.site(site_id)
+	if s.is_empty() or String(s.get("kind", "")) == "castle":
+		return 0
+	var k: int = int(s.get("trunk_k", 0)) if String(s.get("kind", "")) == "trunk" else int(s.get("near_k", 0))
+	for i in rules.band_ends.size():
+		if k <= rules.band_ends[i]:
+			return i + 1
+	return rules.band_ends.size() + 1
+
+
+## 그 자리가 속한 영지 (교차 마을 · 영지 사이 길 위 자리는 길로 이어진 영지들)
+func band_realms(site_id: String) -> Array[String]:
+	var list: Array[String] = []
+	var realm: String = site_realm(site_id)
+	if realm != "":
+		list.append(realm)
+		return list
+	for near in _neighbor_list(site_id):
+		var r: String = site_realm(String(near))
+		if r != "" and not list.has(r):
+			list.append(r)
+	return list
+
+
+## 그 영지 그 띠가 익숙한가 (열쇠를 넘었나): 1 경계 강적 처치 · 2 바깥 거점 열기 · 3 문지기 처치 · 4 없음
+func band_familiar(realm: String, band: int) -> bool:
+	match band:
+		0:
+			return true
+		1:
+			if not _band_elite.has(realm):
+				_band_elite[realm] = map.sites_by_role("elite", realm)
+			return (_band_elite[realm] as Array).any(func(id: String) -> bool: return flags.has("slain:" + id))
+		2:
+			var base: String = _band_key_base(realm)
+			return base != "" and flags.has("base_open:" + base)
+		3:
+			return gate_cleared(realm)
+	return false
+
+
+## 익숙해진 땅인가 (C-163): 성은 늘, 교차 마을은 이어진 영지 중 한쪽이라도
+func familiar(site_id: String) -> bool:
+	var band: int = band_of(site_id)
+	if band == 0:
+		return true
+	return band_realms(site_id).any(func(r: String) -> bool: return band_familiar(r, band))
+
+
+## 띠 2 열쇠 = 그 영지 줄기에서 띠 2 안의 마지막 포탈 거점 (14칸)
+func _band_key_base(realm: String) -> String:
+	if _band_base.has(realm):
+		return String(_band_base[realm])
+	var best: String = ""
+	var best_k: int = -1
+	for id in map.sites_by_role("base", realm):
+		var k: int = int(map.site(id).get("trunk_k", 0))
+		if site_kind(id) == "trunk" and band_of(id) == 2 and k > best_k:
+			best = id
+			best_k = k
+	_band_base[realm] = best
+	return best
+
+
+## 익숙하지 않은 땅의 [자동] 툴팁 (열쇠 이름). 익숙하면 ""
+func familiar_key_text(site_id: String) -> String:
+	if familiar(site_id):
+		return ""
+	var band: int = band_of(site_id)
+	var realms: Array[String] = band_realms(site_id)
+	if band > rules.band_ends.size() or realms.is_empty():
+		return AUTO_LOCK_HARD
+	var realm: String = realms[0]
+	var key: String = ""
+	match band:
+		1:
+			var ids: Array[String] = map.sites_by_role("elite", realm)
+			key = String(map.strong.get(ids[0], {}).get("name", "경계 강적")) if not ids.is_empty() else "경계 강적"
+		2:
+			key = "바깥 거점"
+		3:
+			var gates: Array[String] = map.sites_by_role("gate", realm)
+			key = String(map.strong.get(gates[0], {}).get("name", "문지기")) if not gates.is_empty() else "문지기"
+	return "처음 걷는 땅 — %s 넘으면 이 땅의 사냥은 맡길 수 있습니다" % BattleTypes.josa(key, "을", "를")
+
+
+## 이 핀 전투의 [자동] 잠금 이유 ("" = 켤 수 있음): 강한 몹 · 결전 · 서장 전투 · 익숙하지 않은 땅
+func auto_lock_text(pin: Dictionary, lesson: int = 0) -> String:
+	if String(pin.get("kind", "")) in ["boss", "core"] or lesson != 0:
+		return AUTO_LOCK_HARD
+	return familiar_key_text(_pin_site(pin))
+
+
+## 열쇠를 넘음 → 알림 한 줄 + 화면이 세바스 first_familiar (처음 한 번)
+func _note_familiar(realm: String, band: int) -> void:
+	var text: String = "%s %s — 익숙해진 땅. [자동] · [즉결]을 쓸 수 있습니다." % [String(NightMapData.REALMS.get(realm, {}).get("short", realm)), BAND_NAMES[band]]
+	familiar_pending = text
+	message.emit(text)
+
+
+## 즉결할 수 있나 (C-163): 익숙해진 땅 · 해골 0 · 보통 무리 (정예 없음 · 목격자 0 · 손님 · 안내 전투 · 연출 · 글 아님). 털기 정예 굴림은 누른 뒤
+func can_instant(pin: Dictionary) -> bool:
+	if pin.is_empty() or not is_battle_pin(pin) or String(pin.get("kind", "")) in ["boss", "core"] or west_only or in_tutorial():
+		return false
+	if pin.has("guest") or pin.has("intro") or pin.has("story") or bool(pin.get("freed", false)):
+		return false
+	var index: int = int(pin.get("index", 0))
+	var lessons: Array = pin.get("lessons", [])
+	if index < lessons.size() and int(lessons[index]) != 0:
+		return false
+	var at: String = _pin_site(pin)
+	if not familiar(at) or danger(pin) != 0:
+		return false
+	var enemies: Array[String] = pin_enemies(pin)
+	if enemies.any(func(id: String) -> bool: return _tier(id) != BattleTypes.Tier.NORMAL):
+		return false
+	if witness_count(at, pin) == 0:
+		return true
+	return not enemies.any(func(id: String) -> bool:  # 목격자는 사람 적에게만 붙음 (BattleLogic._place_witnesses)
+		var path: String = "res://data/enemies/%s.tres" % id
+		var data: UnitData = load(path) as UnitData if ResourceLoader.exists(path) else null
+		return data != null and data.humanoid and not data.is_boss)
+
+
+## 도착한 무리 앞에서 [싸운다] / [즉결]을 고르는 중 (도망 없음: 그동안 못 떠남)
+func instant_asking() -> bool:
+	return bool(pin_here().get("instant_ask", false)) and not returned
 
 
 ## from에서 모든 자리까지 가장 빠른 길 (열린 길만): {dist: {자리: 분}, came: {자리: 앞 자리}}. 길이 성긴 지도라 줄 세워 퍼뜨림
@@ -2485,7 +2640,16 @@ func _arrive_pin(plan: String = "") -> void:
 			small_event()
 		return
 	if _fights_on_arrival(pin):
-		act("bribe" if plan == "bribe" and can_bribe(pin) else "fight")
+		if plan == "bribe" and can_bribe(pin):
+			act("bribe")
+		elif can_instant(pin):  # 즉결 (C-163): 설정 「묻지 않고 즉결」이면 바로, 아니면 [싸운다] / [즉결] 작은 창 (그동안 못 떠남)
+			if instant_no_ask:
+				act("instant")
+			else:
+				pin.instant_ask = true
+				message.emit("약한 무리다. 직접 싸우거나 즉결로 넘길 수 있다.")
+		else:
+			act("fight")
 	elif pin.kind == "treasure" or TWIG_KINDS.has(String(pin.kind)):
 		act("open")
 
@@ -2497,7 +2661,7 @@ func can_bribe(pin: Dictionary) -> bool:
 
 ## [귀환]: 가장 가까운 성 · 열린 거점까지 한 번에 — 이 밤 지나온 길은 칸마다 절반 (C-118). 지나는 자리의 핀 · 일은 그대로. 밤 끝
 func go_home() -> String:
-	if returned or is_waiting_battle() or finale_fighting():
+	if returned or is_waiting_battle() or finale_fighting() or instant_asking():
 		return ""
 	_cancel_shadow()  # 켜 둔 그림자 걸음은 취소 (피 돌려줌)
 	chain = 0
@@ -2579,6 +2743,10 @@ func pin_options() -> Array[Dictionary]:
 		if index == 0:  # 도착하면 곧장 전투라 보통은 안 보임 (중단 저장에서 이어 왔을 때만)
 			var pin_rage: int = rage_of(pin)
 			options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % pin.battles.size() if pin.battles.size() > 1 and pin.kind in ["ruin", "workshop", "siege"] else "") + (" · 북 영지 분노 %d → %d" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + pin_rage] if pin_rage > 0 else "")))
+			if can_instant(pin):  # 즉결 (C-163): 도착 → [싸운다] / [즉결]
+				if not pin.has("fight_label"):
+					options[-1].label = String(options[-1].label).replace("전투", "싸운다")
+				options.append(_option("instant", INSTANT_LABEL))
 			return options
 		elif left > 0:
 			match String(pin.kind):
@@ -2588,6 +2756,8 @@ func pin_options() -> Array[Dictionary]:
 					options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, pin.battles.size()]))
 				_:
 					options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, pin.battles.size()]))
+			if can_instant(pin):  # 즉결 (C-163): 털기 정예 굴림은 누른 뒤
+				options.append(_option("instant", INSTANT_LABEL))
 		if breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
 			options.append(_breath_option())
 		options.append(_option("leave", "떠나기"))
@@ -2778,6 +2948,8 @@ func pin_title() -> String:
 		return "%s\n%s" % [String(map.site(site).name), role_note(site)]
 	if is_battle_pin(pin):
 		var head: String = "%s  %s" % [String(pin.get("wanted_name", "")) if pin.kind == "wanted" else String(pin.get("title", KIND_NAMES[pin.kind])), "☠".repeat(danger(pin))]
+		if familiar(site) and auto_lock_text(pin) == "":  # 익숙해진 땅 (C-163): [자동] · [즉결]
+			head += "  · 익숙한 땅"
 		if pin.has("story") and int(pin.get("index", 0)) == 0:  # 서장 글 (C-139 몰린 사냥꾼)
 			head += "\n" + String(pin.story)
 		if rage_of(pin) > 0:
@@ -2796,10 +2968,12 @@ func act(option: String) -> String:
 	if pin.is_empty() or returned or is_waiting_battle():
 		return ""
 	var text: String = ""
-	if not (option == "fight" and int(pin.index) == 0) and not option in ["leave", "pass"]:  # 사냥 연쇄 (C-118): 채집 · 글 · 털기를 하면 끊김
+	if not (option in ["fight", "instant"] and int(pin.index) == 0) and not option in ["leave", "pass"]:  # 사냥 연쇄 (C-118): 채집 · 글 · 털기를 하면 끊김
 		chain = 0
 		chain_hot = false
-	if option == "fight":
+	if option == "instant" and not can_instant(pin):  # 즉결 (C-163)
+		return ""
+	if option in ["fight", "instant"]:
 		if loot_more_count(pin) > 0:  # 더 털기 (C-118): 그 영지 분노 +
 			_loot_more_rage(site)
 		if int(pin.index) == 0 and rage_of(pin) > 0 and not bool(pin.get("raged", false)):
@@ -2808,7 +2982,7 @@ func act(option: String) -> String:
 			_loot_favor(pin)
 			if pin.kind in DWARF_KINDS:
 				flags["looted:" + site] = day
-		_request_pin_battle(pin)
+		_request_pin_battle(pin, option == "instant")
 		return "전투!"
 	elif option == "bribe":
 		if not can_bribe(pin):
@@ -3248,6 +3422,8 @@ func _cancel_shadow() -> void:
 func use_blood_return() -> String:
 	if returned or is_waiting_battle() or finale_fighting():
 		return ""
+	if instant_asking():  # 즉결 (C-163): 도착한 무리 앞
+		return _say(INSTANT_ASK_LINE)
 	if blood_return_left <= 0:
 		return _say("피의 귀환: 오늘 밤엔 더 못 쓴다")
 	_cancel_shadow()
@@ -3292,7 +3468,9 @@ func _say(text: String) -> String:
 
 # ── 전투 ──────────────────────────────────────────────
 
-func _request_pin_battle(pin: Dictionary) -> void:
+## instant: [즉결] (C-163) — 털기 정예 굴림 뒤에도 즉결 조건이면 요청에 "instant" (화면이 전투 화면 없이 끝까지 돌림), 아니면 보통 전투
+func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
+	pin.erase("instant_ask")
 	var index: int = int(pin.index)
 	if loot_more_count(pin) >= rules.loot_more_elite_from and int(pin.get("elite_roll", 0)) < index and not bool(pin.get("safe_loot", false)):  # 털기 위험 (C-118): n번째 털기부터 정예가 섞일 수 있음
 		pin.elite_roll = index
@@ -3325,6 +3503,14 @@ func _request_pin_battle(pin: Dictionary) -> void:
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
+	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
+	_battle.auto_ok = lock == ""
+	_battle.auto_lock_text = lock
+	if instant:
+		if can_instant(pin):
+			_battle.instant = true
+		else:
+			message.emit("즉결할 수 없는 싸움이 됐다. 직접 싸운다.")
 	var intro: String = String(pin.get("intro", "")) if index == 0 else ""
 	if intro != "" and not flags.has("seen:" + intro):  # 전투 앞 연출 (C-167): 런에 한 번
 		flags["seen:" + intro] = true
@@ -3417,6 +3603,8 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					return
 				if pin.kind == "boss" and map.strong.has(at):  # 강한 몹 처치 (C-119): 다시 안 나옴 · 그 영지 분노 +
 					flags["slain:" + at] = true
+					if site_role(at) == "elite" and site_realm(at) != "" and not west_only:  # 띠 1 열쇠 (C-163). 서장 송곳니는 서장이 끝나며 조용히
+						_note_familiar(site_realm(at), 1)
 					if site_realm(at) == "east" and site_role(at) == "elite":  # 검문소 대장 (C-138)
 						checkpoint_slain = true
 					if String(map.strong[at].unit) == "ash_fang":  # 은빛 인장 (C-120): 늑대인간 부족 떡밥 — 새벽 보고에 한 줄

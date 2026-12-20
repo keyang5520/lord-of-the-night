@@ -26,6 +26,9 @@ const REALM_ANGLES: Dictionary = {"west": 180.0, "east": 0.0, "south": 270.0, "n
 ## 부채꼴 바깥 반지름 (지도 안 0~1)
 const FAN_RADIUS: float = 0.47
 const CROSS_ROAD_COLOR: Color = Color(0.73, 0.73, 0.73, 0.8)
+## 익숙해진 땅의 길 (C-163): 영지 색을 이만큼 밝게
+const FAMILIAR_LIGHTEN: float = 0.4
+const FAMILIAR_LEGEND: String = "밝은 길 = 익숙해진 땅 (자동 · 즉결)"
 ## 포탈 거점 · 핵심부 · 강한 몹 · 잔가지 끝 등급 색
 const BASE_COLOR: Color = Color("8e44ad")
 const CORE_COLOR: Color = Color("4a235a")
@@ -40,6 +43,8 @@ const GROUP_COLORS: Dictionary = {"hunt": Color(0.85, 0.55, 0.3), "elite": Color
 var _run: RunState
 var _night: NightMapLogic
 var _leaving: bool = false
+## 즉결 결과 창이 떠 있음 (C-163): [확인]을 누를 때까지 핀 창 · 이동을 막음
+var _instant_open: bool = false
 ## 날아가는 연출: 지나갈 점들 (화면 좌표) · 0~1 · 도착할 자리 · 귀환인가 (가장 빠른 길로 한 번에) · 도착해서 할 일 ("bribe" = 핀치의 뇌물)
 var _fly_points: PackedVector2Array = []
 var _fly_t: float = 0.0
@@ -60,6 +65,8 @@ var _full_map: bool:
 		_zoom_step = ZOOMS.size() - 1 if value else 0
 ## 보이는 자리 (안개 밖) — _refresh 때 한 번 셈 (그릴 때마다 길을 훑지 않게)
 var _vis: Dictionary = {}
+## 익숙해진 땅 (C-163, 보이는 자리만): 그 길은 한 단 밝게
+var _familiar: Dictionary = {}
 ## 서장 안개 장벽 자리 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝 {자리: true}
 var _walls: Dictionary = {}
 var _camp_button: Button
@@ -130,6 +137,7 @@ func _ready() -> void:
 			_add_log("어딘가에서 사람 목소리가 들린다. 누군가 붙잡혀 있다.")
 	else:
 		_add_log("지도로 돌아왔다.")
+	_night.instant_no_ask = GameState.instant_no_ask  # 즉결 설정 (C-163)
 	_apply_costs()
 	_refresh()
 	_play_pending_story()
@@ -146,6 +154,9 @@ func _ready() -> void:
 	if not _night.west_only:  # 서장이 끝난 첫 밤 (C-139): 네 영지 마커가 다 보임 → 주인 넷 · 포탈 거점 · 문지기 · 핵심부
 		_run.opening.reveal_pending = false
 		GameState.first("first_realms")
+		if _night.band_familiar("west", 1):  # 서장에서 송곳니를 잡아 익숙해진 서쪽 들머리 (C-163): 서장 동안엔 조용히 → 여기서 처음 한 번
+			GameState.first("first_familiar")
+	_show_familiar(true)  # 전투 화면에서 열쇠를 넘음 (C-163)
 
 
 ## 자리의 화면 칸 (처음 안내 고리)
@@ -278,7 +289,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## 자리 클릭 (C-085): 지금 자리면 핀 창, 갈 수 있는 이웃이면 바로 한 칸 이동, 아니면 못 가는 이유
 func _click_site(at: String) -> void:
-	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
+	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
 		return
 	if at == _night.site:
 		_selected = ""
@@ -293,7 +304,7 @@ func _click_site(at: String) -> void:
 
 ## 살펴보기 (오른쪽 클릭): 오른쪽 창에 그 자리 정보와 「여기로 이동 (n분)」 · 핀치의 뇌물
 func _select(at: String) -> void:
-	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
+	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
 		return
 	_selected = at
 	_first_pin(at)
@@ -380,10 +391,25 @@ func _after_action() -> void:
 		return
 	if _night.is_waiting_battle():
 		return
+	if _instant_open:  # 즉결 결과 창 (C-163): [확인] 뒤에 핀 창
+		_refresh()
+		return
 	_show_pin()
 	_play_pending_story()  # 낙인 찍힌 말 (C-139): 도착하면 장면부터
+	_show_familiar()
 	GameState.save_suspend()
 	_refresh()
+
+
+## 익숙해진 땅을 연 순간 (C-163): 처음 한 번은 세바스 대화창 (first_familiar), 그 뒤엔 알림 한 줄만. log: 전투 화면에서 열려 알림을 못 본 줄을 기록에
+func _show_familiar(log: bool = false) -> void:
+	if _night.familiar_pending == "":
+		return
+	if log:
+		_add_log(_night.familiar_pending)
+	_night.familiar_pending = ""
+	_redraw()
+	GameState.first("first_familiar")
 
 
 func _apply_costs() -> void:
@@ -460,25 +486,94 @@ func _open_village(site_id: String) -> void:
 	layer.add_child(_village_screen)
 
 func _on_battle_requested(request: Dictionary) -> void:
+	var encounter: EncounterData = _run.night_encounter(request)
+	if bool(request.get("instant", false)):  # 즉결 (C-163): 전투 화면 없이 결과 창만
+		_run_instant(encounter)
+		return
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
-	GameState.field_encounter = _run.make_field_encounter(request.enemies, request.enemy_level, request.initiative)
-	GameState.field_encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
-	GameState.field_encounter.blood_mult = float(request.get("blood_mult", 1.0))
-	GameState.field_encounter.finale = bool(request.get("finale", false))  # 핵심부 결전 (C-119)
-	GameState.field_encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
-	GameState.field_encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
-	GameState.field_encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
-	GameState.field_encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
-	GameState.field_encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
-	GameState.field_encounter.enemy_hp_mult = float(request.get("enemy_hp_mult", 1.0))  # 서장 적 배율 (C-146)
-	GameState.field_encounter.enemy_atk_mult = float(request.get("enemy_atk_mult", 1.0))
-	GameState.field_encounter.no_enrage = bool(request.get("no_enrage", false))
-	_run.add_guest_ally(GameState.field_encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
-	GameState.field_encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
-	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
-		GameState.field_encounter.lesson = "tutorial_%d" % int(request.lesson)
+	GameState.field_encounter = encounter
 	await get_tree().create_timer(0.4).timeout
 	get_tree().change_scene_to_file(BATTLE_SCENE)
+
+
+## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
+func _run_instant(encounter: EncounterData) -> void:
+	var logic: BattleLogic = _run.instant_battle(encounter, GameState.battle_command)
+	var victory: bool = logic.get_result() == BattleLogic.Result.VICTORY
+	var lines: PackedStringArray = []
+	if victory:
+		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
+		if logic.extra_minutes > 0:
+			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
+		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
+		if not injured.is_empty():
+			lines.append("부상: %s (영지 병원으로)" % ", ".join(PackedStringArray(injured)))
+		lines.append_array(_run.battle_done_lines(logic, encounter))
+		var hero: BattleUnit = logic.get_lord()
+		if hero != null:
+			lines.append("영주 HP %d/%d" % [hero.hp, hero.data.max_hp])
+		RunState.settle_night_battle(logic, _night)
+		GameState.save_suspend()
+	else:
+		lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
+	_show_instant_result(logic, encounter, victory, lines)
+
+
+## 즉결 결과 창 (전투 결과 화면과 같은 틀: 작은 금색 무리 · 큰 「즉결 — 전투 승리」 · 전리품 칸 · 줄 · [확인])
+func _show_instant_result(logic: BattleLogic, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
+	_clear_pin_box()
+	_pin_panel.visible = true
+	_instant_open = true
+	var small := Label.new()
+	small.text = encounter.title
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	small.add_theme_font_size_override("font_size", 13)
+	small.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_pin_box.add_child(small)
+	var big := Label.new()
+	big.name = "InstantTitle"
+	big.text = "즉결 — 전투 승리" if victory else "즉결 — 패배 · 게임 오버"
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	big.add_theme_font_size_override("font_size", 22)
+	big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6) if victory else Color(1.0, 0.4, 0.4))
+	_pin_box.add_child(big)
+	if victory:
+		var entries: Array[Dictionary] = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
+		for entry: String in logic.get_reward_items():
+			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
+			var item_id: String = FieldLogic._item_id_by_name(parts[0])
+			entries.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
+		var grid: HFlowContainer = LootGrid.build(entries)
+		grid.alignment = FlowContainer.ALIGNMENT_CENTER
+		_pin_box.add_child(grid)
+	var body := Label.new()
+	body.name = "InstantLines"
+	body.text = "\n".join(lines)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pin_box.add_child(body)
+	if not victory:  # 보통 밤 전투 패배와 같음: 마지막 새벽
+		_leaving = true
+		var again := Button.new()
+		again.name = "InstantDawn"
+		again.text = "마지막 새벽으로"
+		again.pressed.connect(func() -> void:
+			if GameState.load_last_dawn():
+				get_tree().change_scene_to_file(GameState.run_scene()))
+		_pin_box.add_child(again)
+		var menu := Button.new()
+		menu.text = "메뉴로"
+		menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
+		_pin_box.add_child(menu)
+		return
+	var ok := Button.new()
+	ok.name = "InstantOk"
+	ok.text = "확인"
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(func() -> void:
+		_instant_open = false
+		_after_action())
+	_pin_box.add_child(ok)
+	_refresh()
 
 
 func _end_night() -> void:
@@ -553,6 +648,7 @@ static func _legend() -> String:
 	lines.append("🌅 오늘 밤엔 너무 멂 · 주황 점선 = 해 뜨기 전 돌아올 수 있는 끝")
 	lines.append("굵은 길 = 줄기 · 가는 길 = 가지 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지 사이 길")
 	lines.append("⬢ 포탈 거점 (금테 = 열림) · ♛ 강한 몹 · ⬟ 핵심부 · M 지도 확대 3단계")
+	lines.append(FAMILIAR_LEGEND)
 	return "\n".join(lines)
 
 
@@ -627,6 +723,8 @@ func _draw_map(c: Control) -> void:
 		c.draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
 	if _zoom_step > 0:  # 확대 단계, 왼쪽 아래 레벨 패 (C-144) 바로 위 (C-116: 지도 이름은 왼쪽 위 작은 줄 툴팁으로)
 		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 56), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
+		if _full_map and not _familiar.is_empty():  # 범례 (C-163)
+			c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 74), FAMILIAR_LEGEND, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.95, 0.75, 0.75))
 	var realm: String = rule_realm()
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
@@ -650,6 +748,10 @@ func _draw_map(c: Control) -> void:
 		var far: String = road.b if String(road.a) == _night._castle() else road.a
 		var color: Color = NightMapData.REALMS.get(_night.site_realm(far), {}).get("color", Color(0.55, 0.5, 0.4))
 		var alpha: float = 1.0 if mine else 0.6
+		if _familiar.has(String(road.a)) or _familiar.has(String(road.b)):  # 익숙해진 땅 (C-163): 한 단 밝게 (성에 닿는 길은 바깥 칸 기준)
+			if (_familiar.has(String(road.a)) or _night.band_of(String(road.a)) == 0) and (_familiar.has(String(road.b)) or _night.band_of(String(road.b)) == 0):
+				color = color.lightened(FAMILIAR_LIGHTEN)
+				alpha = minf(alpha + 0.25, 1.0)
 		match String(road.get("kind", "")):  # 길 굵기 3단 (C-117): 줄기 굵게 · 가지 중간 · 잔가지 점선 + 영지 사이 길 회색 점선
 			"trunk":
 				if _night.road_open(road):
@@ -777,6 +879,10 @@ func _shown(site_id: String) -> bool:
 ## 보이는 자리를 다시 셈 (_refresh 때)
 func _update_visible() -> void:
 	_vis = _night.visible_sites()
+	_familiar.clear()  # 익숙해진 땅 (C-163): 보이는 자리만 셈 (성은 띠 0이라 빼고)
+	for id: String in _vis:
+		if _night.band_of(id) > 0 and _night.familiar(id):
+			_familiar[id] = true
 	_walls.clear()
 	if _night.west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝
 		for road in _night.map.roads:
@@ -1180,7 +1286,7 @@ func _blood_return() -> void:
 
 
 func _go_home_now() -> void:
-	if _fly_to != "" or _night.returned or _night.is_waiting_battle():
+	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
 		return
 	if _night.home_targets().has(_night.site):  # 성 · 열린 거점에 서 있으면 바로
 		_night.go_home()

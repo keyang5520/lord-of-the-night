@@ -52,6 +52,8 @@ var battle_command: int = -1
 const SETTINGS_PATH: String = "user://settings.cfg"
 ## 영주 차례에 멈춤 (C-164): 켜면 영주 박자마다 전투가 멈추고 카드 · 공격 · 기다리기를 고름 (기본 켬). 끄면 실시간. settings.cfg에 저장
 var battle_turn_stop: bool = true
+## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
+var instant_no_ask: bool = false
 var fx_shake: bool = true
 var fx_numbers: bool = true
 var sfx_volume: float = 0.8
@@ -74,6 +76,7 @@ func load_settings() -> void:
 		return
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
 	battle_turn_stop = bool(cfg.get_value("battle", "turn_stop", battle_turn_stop))
+	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
 	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 
@@ -83,6 +86,7 @@ func save_settings() -> void:
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value("battle", "shake", fx_shake)
 	cfg.set_value("battle", "turn_stop", battle_turn_stop)
+	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.save(SETTINGS_PATH)

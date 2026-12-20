@@ -208,7 +208,45 @@ func _run() -> void:
 	else:
 		_check(false, "보상 화면에 전리품 카드")
 
+	await _instant_part(gs)
 	gs.delete_save()
 	gs.clear_suspend()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 즉결 (C-163): 익숙한 땅의 해골 0 무리 → 도착 → [싸운다] / [즉결] → 결과 창만 (전투 화면 없음) · 밤 시계 +30분
+func _instant_part(gs: Node) -> void:
+	print("[즉결 (C-163)]")
+	gs.start_new_run()
+	gs.run.opening.skip()
+	gs.run.prologue = false
+	gs.run.night_index = 5
+	gs.night_map = null
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	var scene: Control = current_scene
+	var night: NightMapLogic = gs.night_map
+	night.flags["slain:w_t5"] = true  # 서 경계 강적 처치 → 서 1 ~ 7칸 익숙
+	night.party_power = 99999.0
+	night.pins = {"w_t1": {"kind": "beast", "site": "w_t1", "battles": ["wolf|wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}
+	scene._refresh()
+	_check(scene._familiar.has("w_t1") and not scene._familiar.has("e_t1"), "익숙해진 땅만 밝은 길 (서 1칸 O · 동 1칸 X)")
+	var clock: int = night.minutes
+	await _click(scene._site_pos("w_t1"))
+	await create_timer(1.8).timeout
+	await _frames(3)
+	var instant: Button = _button(scene._pin_box, "Pin_instant")
+	_check(night.site == "w_t1" and night.instant_asking() and instant != null and _button(scene._pin_box, "Pin_fight") != null and scene._pin_panel.visible, "도착 → [싸운다] / [즉결] 작은 창")
+	if instant == null:
+		return
+	instant.pressed.emit()
+	await _frames(3)
+	var title: Label = scene.find_child("InstantTitle", true, false)
+	_check(current_scene == scene and title != null and title.text == "즉결 — 전투 승리" and scene.find_child("Loot_blood", true, false) != null, "[즉결] → 전투 화면 없이 결과 창 (전리품 칸)")
+	_check(night.minutes >= clock + 60 and night.pin_at("w_t1").is_empty() and gs.run.hp.has("lord"), "밤 시계 이동 30분 + 전투 30분 · 핀 끝 · 영주 HP가 런에 (%s)" % night.clock_text())
+	var ok: Button = _button(scene._pin_box, "InstantOk")
+	if ok != null:
+		ok.pressed.emit()
+	await _frames(3)
+	_check(not scene._instant_open and scene.find_child("InstantTitle", true, false) == null, "[확인] → 지도로")

@@ -1265,6 +1265,64 @@ func party_power() -> float:
 
 
 ## 필드 조우 → 전투 구성. 파티는 자리 순서(앞줄 가운데부터), 적은 근접은 앞줄·원거리는 뒷줄
+## 밤 지도 전투 요청 (NightMapLogic.battle_requested) → 전투 (전투 화면 · 즉결이 같이 씀)
+func night_encounter(request: Dictionary) -> EncounterData:
+	var encounter: EncounterData = make_field_encounter(request.enemies, request.enemy_level, request.initiative)
+	encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
+	encounter.blood_mult = float(request.get("blood_mult", 1.0))
+	encounter.finale = bool(request.get("finale", false))  # 핵심부 결전 (C-119)
+	encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
+	encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
+	encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
+	encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
+	encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
+	encounter.enemy_hp_mult = float(request.get("enemy_hp_mult", 1.0))  # 서장 적 배율 (C-146)
+	encounter.enemy_atk_mult = float(request.get("enemy_atk_mult", 1.0))
+	encounter.no_enrage = bool(request.get("no_enrage", false))
+	encounter.auto_ok = bool(request.get("auto_ok", true))  # 익숙해진 땅 (C-163)
+	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
+	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
+	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
+	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
+		encounter.lesson = "tutorial_%d" % int(request.lesson)
+	return encounter
+
+
+## 즉결 (C-163): 전투 화면 없이 [자동]으로 끝까지 돌린 전투. 전투 화면과 같은 준비 (전체 명령 · 지휘 열림), 영주 차례 멈춤 없음.
+## seed: 테스트에서 같은 시드로 비교 (-1 = 무작위)
+func instant_battle(encounter: EncounterData, command: int = -1, seed: int = -1) -> BattleLogic:
+	var logic: BattleLogic = BattleLogic.from_encounter(encounter, self)
+	if seed >= 0:
+		logic.rng.seed = seed
+	else:
+		logic.rng.randomize()
+	var companions: int = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord).size()
+	logic.command_open = companions >= 2
+	logic.appoint_open = guild_level() >= 2
+	if logic.command_open and BattleTypes.COMMAND_NAMES.has(command):
+		logic.command = command
+	logic.turn_stop = false
+	logic.auto_lord = true
+	logic.start()
+	logic.run_to_end()
+	return logic
+
+
+## 전투가 끝난 뒤 런에 남김 (HP · 경험치 · 피로 · 갈증 · 피의 기억 · 부상, 전투 화면 · 즉결이 같이 씀) → 레벨 업 줄
+func battle_done_lines(logic: BattleLogic, encounter: EncounterData) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	record_battle(logic, encounter)
+	for unit_id: String in last_level_ups:
+		lines.append("레벨 업! %s Lv%d (HP 회복)" % [roster()[unit_id].display_name, last_level_ups[unit_id]])
+	return lines
+
+
+## 밤 지도 전투를 이긴 뒤: 전리품 → 핀 진행 · 밤 시간 (전투 화면 · 즉결이 같이 씀). 저장은 부른 쪽이
+static func settle_night_battle(logic: BattleLogic, night: NightMapLogic) -> void:
+	night.add_battle_loot(logic)
+	night.resolve_battle(logic.get_result(), logic.extra_minutes)
+
+
 func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, party_ids: Array = []) -> EncounterData:
 	var encounter := EncounterData.new()
 	encounter.title = "%d일 밤 · %s" % [current_day(), _group_name(enemy_ids)]

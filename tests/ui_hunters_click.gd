@@ -59,6 +59,7 @@ func _run() -> void:
 	await _frames(3)
 	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.hunters_battle and run.territory.blood <= 30, "→ 1웨이브 전투 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
 	var logic: BattleLogic = current_scene._logic
+	_check(current_scene._auto_button.disabled and not logic.auto_lord and current_scene._auto_button.tooltip_text == NightMapLogic.AUTO_LOCK_HARD, "교단의 진격: [자동] 늘 잠김 (C-163)")
 	var enemies: int = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()
 	_check(logic.waves.size() == 2 and enemies == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
 	# 이긴 것으로 치고 세 웨이브를 넘김 (사이 숨 고르기 5초, HP 이어짐)

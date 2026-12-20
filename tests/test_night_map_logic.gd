@@ -58,6 +58,8 @@ func _init() -> void:
 	_run("C-098: 늑대 뒷줄 노림 · 늑대 우두머리", _test_back_bite)
 	_run("C-099: 드워프 호감 (선물 · 강철 사기 · 약탈 −30 · 분노 60↑ 멈춤 · 의뢰 · 60/100 보상)", _test_dwarf_favor)
 	_run("C-141: 메인 하위 단계 · 서브 퀘스트 · 일지 · 퀘스트 보상", _test_quests)
+	_run("C-163 익숙해진 땅: 띠 · 열쇠 · [자동] 잠금", _test_familiar_land)
+	_run("C-163 즉결: 조건 · [싸운다] / [즉결] · 같은 시드 자동 전투와 같음", _test_instant)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -2287,3 +2289,123 @@ func _test_quests() -> void:
 	night.act(pass_opt)
 	_check(int(night.flags.get("side:sq_n_trapped_wolf:pass", 0)) == 1, "지나감 → pass 1")
 	_check(NightMapLogic.GROUP_ICONS.rest == "⛺" and NightMapLogic.GROUP_ICONS.side == "✦", "쉼터 ⛺ · 서브 ✦")
+
+
+## 영지 realm에서 kind (branch · twig) 자리 중 붙은 줄기 칸이 from ~ to인 첫 자리
+func _side_site(night: NightMapLogic, realm: String, from: int, to: int) -> String:
+	for s in night.map.sites:
+		if String(s.get("realm", "")) == realm and String(s.get("kind", "")) in ["branch", "twig"] and int(s.get("near_k", 0)) >= from and int(s.get("near_k", 0)) <= to:
+			return String(s.id)
+	return ""
+
+
+func _test_familiar_land() -> void:
+	var night: NightMapLogic = _night(6)
+	_check(night.band_of("castle") == 0 and night.band_of("w_t1") == 1 and night.band_of("w_t7") == 1 and night.band_of("w_t8") == 2 and night.band_of("w_t14") == 2 and night.band_of("w_t15") == 3 and night.band_of("w_t20") == 3 and night.band_of("w_t21") == 4 and night.band_of("w_t23") == 4,
+		"띠: 성 0 · 1 ~ 7칸 1 · 8 ~ 14칸 2 · 15 ~ 20칸 3 · 21 ~ 23칸 4 (rules.band_ends)")
+	var all_sites: Array = night.map.sites.map(func(s: Dictionary) -> String: return String(s.id))
+	_check(all_sites.filter(func(id: String) -> bool: return night.familiar(id)) == ["castle"], "새 게임: 성만 익숙")
+	var side1: String = _side_site(night, "west", 1, 7)
+	var side2: String = _side_site(night, "west", 8, 14)
+	night.flags["slain:w_t5"] = true
+	_check(night.familiar("w_t1") and night.familiar("w_t7") and night.familiar(side1) and not night.familiar("w_t8") and not night.familiar(side2) and not night.familiar("e_t1"),
+		"서 경계 강적 처치 → 서 1 ~ 7칸 (가지 · 잔가지 %s 포함) 익숙 · 8칸 · 동 1칸은 아님" % side1)
+	_check(night.familiar("x_sw") and not night.familiar("x_ne") and not night.familiar("x_wn"), "교차 마을: 이어진 영지 한쪽 (서)만 익숙해도 익숙 · 서와 안 닿은 곳 · 다른 띠 (9칸)는 아님")
+	_check(night.familiar_key_text("e_t1").contains("검문소 대장을") and night.familiar_key_text("w_t8").contains("바깥 거점") and night.familiar_key_text("w_t15").contains("달의 늑대를") and night.familiar_key_text("w_t21") == NightMapLogic.AUTO_LOCK_HARD and night.familiar_key_text("w_t3") == "",
+		"툴팁: 동 1칸 「검문소 대장을 넘으면…」 · 8칸 바깥 거점 · 15칸 문지기 이름 · 21칸 늘 수동 (%s)" % night.familiar_key_text("e_t1"))
+	night._open_base("w_t7")
+	_check(not night.familiar("w_t8") and night.familiar_pending == "", "7칸 거점은 띠 2 열쇠가 아님")
+	night._open_base("w_t14")
+	_check(night.familiar("w_t8") and night.familiar("w_t14") and night.familiar(side2) and not night.familiar("w_t15") and night.familiar_pending.contains("바깥"), "14칸 거점을 열면 8 ~ 14칸 익숙 · 알림 (%s)" % night.familiar_pending)
+	night.familiar_pending = ""
+	night._clear_gate("west")
+	_check(night.familiar("w_t15") and night.familiar("w_t20") and not night.familiar("w_t21") and not night.familiar("w_t23") and night.familiar_pending.contains("깊은 곳"), "문지기 처치 → 15 ~ 20칸 · 21칸은 끝까지 아님")
+	# [자동] 잠금: 익숙한 땅 보통 전투만 켜짐 · 강한 몹 · 결전 · 서장 전투 · 낯선 땅은 잠김
+	var asks: Array[Dictionary] = []
+	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	night.night_length = 99999
+	night.pins = {"w_t2": _pin("beast", "w_t2", ["wolf|wolf"], 1), "e_t1": _pin("bandit", "e_t1", ["bandit"], 1)}
+	_stand(night, "w_t1")
+	night.move_to("w_t2")
+	night.act("fight")
+	_check(asks.size() == 1 and bool(asks[0].auto_ok) and String(asks[0].auto_lock_text) == "", "익숙한 서 2칸 전투: [자동] 켤 수 있음")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	_stand(night, "castle")
+	night.move_to("e_t1")
+	night.act("fight")
+	_check(asks.size() == 2 and not bool(asks[1].auto_ok) and String(asks[1].auto_lock_text).contains("검문소 대장"), "동 1칸 전투: [자동] 잠김 + 이유")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	var boss: Dictionary = night._make_pin("boss", "w_t17", [])
+	_check(night.auto_lock_text(boss) == NightMapLogic.AUTO_LOCK_HARD and night.auto_lock_text(_pin("beast", "w_t2"), 1) == NightMapLogic.AUTO_LOCK_HARD, "강한 몹 · 서장 전투는 익숙한 땅이어도 잠김")
+	var enc := EncounterData.new()
+	_check(enc.auto_ok and enc.auto_lock_text == "", "다른 전투 (영지 사건 · 전투 선택 메뉴)는 기본 [자동] 켤 수 있음")
+
+
+func _test_instant() -> void:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 5
+	run.start()
+	run.opening.skip()
+	run.prologue = false
+	run.night_index = 5
+	var night: NightMapLogic = run.make_night_map()
+	night.night_length = 99999
+	night.flags["slain:w_t5"] = true
+	night.party_power = 99999.0  # 해골 0
+	night.pins = {"w_t2": _pin("beast", "w_t2", ["wolf|wolf"], 1), "w_t3": _pin("beast", "w_t3", ["wolf|sigil_wolf"], 1), "e_t1": _pin("beast", "e_t1", ["wolf"], 1)}
+	_check(night.can_instant(night.pins.w_t2) and not night.can_instant(night.pins.w_t3) and not night.can_instant(night.pins.e_t1), "즉결: 익숙한 땅 · 해골 0 · 보통 무리만 (정예 섞임 · 낯선 땅은 아님)")
+	night.party_power = 1.0
+	_check(not night.can_instant(night.pins.w_t2), "해골이 있으면 즉결 없음")
+	night.party_power = 99999.0
+	var guest: Dictionary = _pin("beast", "w_t2", ["wolf"], 1)
+	guest.guest = "bram"
+	_check(not night.can_instant(guest) and not night.can_instant(night._make_pin("boss", "w_t17", [])), "손님 · 강한 몹은 즉결 없음")
+	var asks: Array[Dictionary] = []
+	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	_stand(night, "w_t1")
+	night.move_to("w_t2")
+	var ids: Array = night.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+	_check(asks.is_empty() and night.instant_asking() and ids == ["fight", "instant"], "도착 → [싸운다] / [즉결] 작은 창 (%s)" % [ids])
+	_check(not night.can_move("w_t1") and night.move_block_reason("w_t1") == NightMapLogic.INSTANT_ASK_LINE and night.go_home() == "", "고르는 동안 못 떠남 (도망 없음)")
+	var minutes: int = night.minutes
+	night.act("instant")
+	_check(asks.size() == 1 and bool(asks[0].get("instant", false)) and not night.instant_asking(), "[즉결] → 요청에 instant")
+	# 즉결 = 같은 시드의 [자동] 전투 (전투 화면과 같은 BattleLogic)
+	var hp_before: Dictionary = run.hp.duplicate()
+	var quick: BattleLogic = run.instant_battle(run.night_encounter(asks[0]), -1, 11)
+	var auto: BattleLogic = BattleLogic.from_encounter(run.night_encounter(asks[0]), run)
+	auto.rng.seed = 11
+	auto.auto_lord = true
+	auto.start()
+	auto.run_to_end()
+	_check(quick.get_result() == auto.get_result() and quick.get_lord().hp == auto.get_lord().hp and quick.get_reward_gold() == auto.get_reward_gold() and quick.get_blood_to_storage() == auto.get_blood_to_storage() and quick.get_reward_items() == auto.get_reward_items() and quick.get_reward_exp() == auto.get_reward_exp(),
+		"즉결 결과 = 같은 시드 자동 전투 결과 (HP %d · 피 %d · 금화 %d)" % [quick.get_lord().hp, quick.get_blood_to_storage(), quick.get_reward_gold()])
+	_check(quick.get_result() == BattleLogic.Result.VICTORY, "약한 늑대 둘: 이김")
+	run.battle_done_lines(quick, run.night_encounter(asks[0]))
+	RunState.settle_night_battle(quick, night)
+	_check(night.minutes == minutes + night.rules.minutes_battle + quick.extra_minutes and night.pin_at("w_t2").is_empty() and int(night.loot.get("blood", 0)) == quick.get_blood_to_storage() and not night.is_waiting_battle(),
+		"정산: 밤 시간 +30분 · 핀 끝 · 피 전리품 (전투 화면과 같은 함수)")
+	_check(int(run.hp.get("lord", -1)) == quick.get_lord().hp and hp_before != run.hp, "영주 HP가 런에 남음 (%d)" % int(run.hp.get("lord", -1)))
+	# 설정 「묻지 않고 즉결」: 창 없이 바로
+	night.instant_no_ask = true
+	night.pins["w_t3"] = _pin("beast", "w_t3", ["wolf"], 1)
+	night.move_to("w_t3")
+	_check(asks.size() == 2 and bool(asks[1].get("instant", false)), "설정 켬: 도착하면 바로 즉결")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	# 털기: 정예 굴림 뒤 정예가 섞이면 보통 전투로
+	night.rules = night.rules.duplicate() as FieldRules
+	night.rules.loot_more_elite_chance = 1.0
+	night.rules.loot_more_elite_from = 1
+	night.rules.loot_more_elites = "bandit:sigil_wolf"  # 정예 등급으로 (테스트)
+	var camp: Dictionary = night._make_pin("bandit", "w_t4", [])
+	camp.level = 1
+	camp.battles = ["bandit", "bandit", "bandit"]
+	night.pins["w_t4"] = camp
+	night.instant_no_ask = false
+	night.move_to("w_t4")
+	night.act("instant")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	var opts: Array = night.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+	night.act("instant")
+	_check(opts.has("instant") and asks.size() == 4 and not bool(asks[3].get("instant", false)) and night._tier(String((asks[3].enemies as Array)[-1])) != BattleTypes.Tier.NORMAL,
+		"더 털기 [즉결]: 정예가 섞이면 직접 싸움 (%s · %s · %d)" % [asks[-1].enemies, opts, asks.size()])

@@ -15,7 +15,7 @@ const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 ## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
 	"tutorial_1": "차례가 오면 멈춥니다. 카드를 고르거나 공격하세요 [Space]. 피는 쓰라고 있는 겁니다 — 「흡혈 베기」 [1]는 HP가 조금 들고, 벤 만큼 돌아옵니다.",
-	"tutorial_2": "늑대 우두머리 — 정예입니다. 정예 · 보스는 [자동](A)이 꺼진 채 시작합니다. 켜면 영주 카드도 알아서. 적을 오른쪽 클릭하거나 [표적](T)을 누르면 그 적부터 칩니다.",
+	"tutorial_2": "늑대 우두머리 — 정예입니다. [자동](A)은 낯선 땅 · 강한 놈 앞에선 잠겨 있습니다 — 땅이 눈에 익으면 맡길 수 있지요. 적을 오른쪽 클릭하거나 [표적](T)을 누르면 그 적부터 칩니다.",
 	"tutorial_3": "브람이 뒷줄에서 스스로 활을 쏩니다 (동료는 알아서 싸움). 적 머리 위 붉은 바를 잘 보세요.",
 	"tutorial_4": "잿빛 송곳니는 무리를 부릅니다 — 부른 놈부터. 큰 기술을 겨누는 적을 「매혹의 눈」으로 홀리면 그 기술이 제 편을 칩니다. (위 순서 띠에 겨누는 기술이 보입니다)",
 }
@@ -121,6 +121,10 @@ var _speed_button: Button
 var _top_right: HBoxContainer
 var _bottom_right: VBoxContainer
 var _auto_button: Button
+## [자동]을 켤 수 있나 · 잠긴 이유 (C-163 익숙해진 땅 · 강한 몹 · 교단의 진격)
+var _auto_ok: bool = true
+var _auto_lock_text: String = ""
+const AUTO_TIP: String = "켜면 영주 카드도 AI가 (「갈증 유지」: HP 50~70%를 지키며). 다음 전투에도 이어짐. 정예가 섞이면 꺼진 채 시작 [A]"
 var _lord_label: Label
 var _card_box: HBoxContainer
 var _cards: Array[CardView] = []
@@ -164,9 +168,13 @@ func _ready() -> void:
 			_logic.reserves.append((load(path) as UnitData).at_level(encounter.enemy_level))
 	_build_ui()
 	_connect_fx()
-	# 보스 · 정예 전투 · 교단의 진격은 [자동]이 꺼진 채 시작 (C-051 3-3)
+	# [자동] 잠금 (C-163): 익숙하지 않은 땅 · 강한 몹 · 결전 · 서장 전투 (밤 지도가 정함) · 교단의 진격. 잠기면 GameState.battle_auto는 그대로
+	_auto_ok = encounter.auto_ok and not GameState.hunters_battle
+	_auto_lock_text = NightMapLogic.AUTO_LOCK_HARD if GameState.hunters_battle or encounter.auto_lock_text == "" else encounter.auto_lock_text
+	_lock_auto_button()
+	# 보스 · 정예 전투는 [자동]이 꺼진 채 시작 (C-051 3-3)
 	var tough: bool = _logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.data.tier != BattleTypes.Tier.NORMAL)
-	_set_auto(GameState.battle_auto and not tough and not GameState.hunters_battle)
+	_set_auto(GameState.battle_auto and not tough, false)
 	_set_speed(GameState.battle_speed)
 	var intro_data: BattleIntroData = _load_intro()
 	if intro_data != null:  # 전투 앞 연출 (C-167): 끝나면 _begin (그동안 전투 시계 멈춤 · 카드 · 버튼 숨김)
@@ -937,15 +945,28 @@ func _set_speed(speed: int) -> void:
 
 
 func _toggle_auto() -> void:
+	if not _auto_ok:  # 잠긴 [자동] (C-163): A 키 · 버튼 모두 알림 한 줄만
+		_notice("🔒 [자동] — " + _auto_lock_text)
+		return
 	_set_auto(not _logic.auto_lord)
 
 
-func _set_auto(on: bool) -> void:
+## remember: 고른 값을 다음 전투로 (GameState.battle_auto). 시작할 때 꺼 둔 것 (보스 · 정예) · 잠긴 전투는 안 남김 (C-163)
+func _set_auto(on: bool, remember: bool = true) -> void:
+	if not _auto_ok:
+		on = false
+		remember = false
 	_logic.auto_lord = on
-	if not GameState.hunters_battle:
-		GameState.battle_auto = on  # 켜 두면 다음 전투에도 이어짐 (보스 · 정예는 꺼진 채 시작)
-	_auto_button.text = "[자동] 켬" if on else "[자동] 끔"
+	if remember and not GameState.hunters_battle:
+		GameState.battle_auto = on  # 켜 두면 다음 전투에도 이어짐
+	_auto_button.text = ("[자동] 켬" if on else "[자동] 끔") if _auto_ok else "🔒 [자동]"
 	_auto_button.button_pressed = on
+
+
+## 잠긴 [자동] (C-163): 회색 + 마우스 올리면 이유 한 줄
+func _lock_auto_button() -> void:
+	_auto_button.disabled = not _auto_ok
+	_auto_button.tooltip_text = AUTO_TIP if _auto_ok else _auto_lock_text
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1133,9 +1154,7 @@ func _show_run_result(lines: PackedStringArray) -> void:
 			_add_button("%d일 밤 처음부터 (자동 저장)" % run.current_day(), "", "밤을 출발할 때 저장된 상태로 돌아간다", _retry_night)
 		_add_button("메뉴로", "", "", _go_to_select)
 		return
-	run.record_battle(_logic, encounter)
-	for unit_id: String in run.last_level_ups:
-		lines.append("레벨 업! %s Lv%d (HP 회복)" % [run.roster()[unit_id].display_name, run.last_level_ups[unit_id]])
+	lines.append_array(run.battle_done_lines(_logic, encounter))  # 즉결 (C-163)과 같은 정산
 	if run.first_card_new != "":  # 튜토리얼 첫 스킬 카드 (C-125)
 		_show_first_card(run.first_card_new)
 		lines.append("첫 스킬 카드: 「%s」 — %d번 칸에 끼웠다." % [RunState.load_card(run.first_card_new).display_name, run.plan.first_card_slot + 1])
@@ -1155,8 +1174,7 @@ func _show_run_result(lines: PackedStringArray) -> void:
 		if _logic.extra_minutes > 0:
 			lines.append("동이 터오는 동안 밤 시간 +%d분" % _logic.extra_minutes)
 		if GameState.night_map != null:  # 밤 지도 (C-049): 핀 진행 → 중단 저장
-			GameState.night_map.add_battle_loot(_logic)
-			GameState.night_map.resolve_battle(_logic.get_result(), _logic.extra_minutes)
+			RunState.settle_night_battle(_logic, GameState.night_map)  # 즉결 (C-163)과 같은 정산
 			GameState.save_suspend()
 		else:
 			GameState.field.add_battle_loot(_logic)
@@ -1579,7 +1597,7 @@ func _build_ui() -> void:
 	bottom_right.add_theme_constant_override("separation", 8)
 	_pin(bottom_right, Control.PRESET_BOTTOM_RIGHT, Rect2(-140, -112, 124, 100))
 	add_child(bottom_right)
-	_auto_button = _top_button("[자동]", "켜면 영주 카드도 AI가 (「갈증 유지」: HP 50~70%를 지키며). 다음 전투에도 이어짐. 보스 · 정예는 꺼진 채 시작 [A]", _toggle_auto)
+	_auto_button = _top_button("[자동]", AUTO_TIP, _toggle_auto)
 	_auto_button.toggle_mode = true
 	_auto_button.name = "AutoButton"
 	_auto_button.custom_minimum_size = Vector2(124, 44)
@@ -1884,6 +1902,18 @@ func _build_fx_settings(box: VBoxContainer) -> void:
 		_logic.turn_stop = on
 		_refresh())
 	box.add_child(turn_stop)
+	var instant := CheckBox.new()  # 즉결 (C-163): 밤 지도에서 조건이 맞는 핀은 묻지 않고 바로 결과
+	instant.name = "InstantSetting"
+	instant.text = "약한 전투는 묻지 않고 즉결"
+	instant.tooltip_text = "켜면 익숙해진 땅의 해골 없는 보통 무리는 [싸운다] / [즉결] 창 없이 바로 즉결합니다"
+	instant.focus_mode = Control.FOCUS_NONE
+	instant.button_pressed = GameState.instant_no_ask
+	instant.toggled.connect(func(on: bool) -> void:
+		GameState.instant_no_ask = on
+		GameState.save_settings()
+		if GameState.night_map != null:
+			GameState.night_map.instant_no_ask = on)
+	box.add_child(instant)
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:

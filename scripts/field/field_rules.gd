@@ -138,6 +138,8 @@ extends Resource
 @export var clue_search_minutes: int = 10
 ## 영지 분노 (영지마다 0~100): 그 영지 n칸부터의 전투 + · 흔적 + · 경계 강적 · 문지기 처치 + · 거점 마을 의뢰 · 선물 − · 안 간 밤 −
 @export var rage_from_k: int = 8
+## 띠 (C-163 익숙해진 땅): 줄기 칸 (가지 · 잔가지는 붙은 줄기 칸) 띠 1 · 2 · 3의 마지막 칸. 그 위는 띠 4 (내성, 늘 수동)
+@export var band_ends: PackedInt32Array = PackedInt32Array([7, 14, 20])
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10

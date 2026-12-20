@@ -265,6 +265,26 @@ func _run() -> void:
 	_check(scene._paused and scene._menu_panel.visible, "[메뉴] = 일시정지 + 메뉴 창")
 	await _click(scene._pause_button, MOUSE_BUTTON_LEFT)
 
+	print("[잠긴 [자동] (C-163 익숙해진 땅)]")
+	var locked: EncounterData = (load("res://data/encounters/stage1_06.tres") as EncounterData).duplicate()
+	locked.auto_ok = false
+	locked.auto_lock_text = "처음 걷는 땅 — 검문소 대장을 넘으면 이 땅의 사냥은 맡길 수 있습니다"
+	game_state.battle_auto = true
+	game_state.run = null
+	game_state.field_encounter = null
+	game_state.selected_encounter = locked
+	change_scene_to_file(BATTLE_SCENE)
+	await process_frame
+	await process_frame
+	scene = current_scene
+	_check(not scene._logic.auto_lord and scene._auto_button.disabled and scene._auto_button.tooltip_text == locked.auto_lock_text and game_state.battle_auto,
+		"익숙하지 않은 땅: [자동] 회색 · 툴팁 = 이유 · 켜 둔 값 (GameState)은 그대로")
+	await _key(KEY_A)
+	_check(not scene._logic.auto_lord and game_state.battle_auto and scene._notice_label.text.contains("검문소 대장"), "A 키 = 안 켜지고 알림 한 줄 (%s)" % scene._notice_label.text)
+	scene = await _open("res://data/encounters/stage1_06.tres")
+	_check(scene._logic.auto_lord and not scene._auto_button.disabled, "익숙한 땅 (잠기지 않은 전투)에 돌아오면 다시 켜짐")
+	game_state.battle_auto = false
+
 	print("[전투 앞 연출 (C-167 브람 구출)]")
 	var enc: EncounterData = (load("res://data/encounters/stage1_06.tres") as EncounterData).duplicate()
 	enc.intro = "bram_rescue"

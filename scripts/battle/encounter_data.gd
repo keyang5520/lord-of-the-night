@@ -51,3 +51,7 @@ extends Resource
 @export var thirst: float = 0.0
 ## 전투 앞 연출 (C-167): data/battle/intros/<id>.tres. "" = 없음. 밤 지도가 런에 한 번만 실어 보냄
 @export var intro: String = ""
+## [자동]을 켤 수 있나 (C-163 익숙해진 땅). 밤 지도가 익숙하지 않은 땅 · 강한 몹 · 결전 · 서장 전투면 false + 툴팁 한 줄.
+## 기본 true라 다른 전투 (영지 사건 · 전투 선택 메뉴)는 그대로. 교단의 진격은 전투 화면이 false로
+@export var auto_ok: bool = true
+@export var auto_lock_text: String = ""
