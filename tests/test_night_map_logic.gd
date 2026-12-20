@@ -1270,7 +1270,7 @@ func _test_run() -> void:
 	var gained: Dictionary = run.end_night_map(night)
 	_check(gained.blood == 14 and gained.gold == 7 and gained.residents == 2, "06:00 이후 귀환: 30% 손실 (영지민은 그대로)")
 	_check(run.territory.blood == mini(blood_before + 14, run.territory.blood_cap()), "피는 영지로")
-	_check(run.territory.suspicion == suspicion_before + 8, "다음 날 의심 +8")
+	_check(run.territory.suspicion == suspicion_before + roundi(8 * 0.9), "다음 날 의심 +8 (통치 저울 보통 −10% → +7, C-157)")
 	var notes: Array = run.last_night.get("notes", [])
 	var plain_notes: Array = notes.filter(func(n: String) -> bool: return not n.begins_with("✦") and not n.begins_with("★"))  # 퀘스트 줄 (C-141)은 빼고
 	_check(plain_notes.size() == 2 and String(plain_notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")

@@ -691,10 +691,17 @@ func _fill_library(box: VBoxContainer) -> void:
 		hud._popup_line(box, String(page.get("text", "")))
 
 
-## 서재 맨 위: 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
+## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
 func _fill_suspicion(box: VBoxContainer) -> void:
 	var sec: SecretLogic = _t.secret
-	hud._popup_title(box, "%s %d · %s%s" % [sec.gauge_name(), _t.suspicion, sec.stage_name(), " · " + sec.path_name() if sec.path_name() != "" else ""])
+	hud._popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
+	hud._popup_line(box, sec.scale_next_text(), hud.DIM)
+	var scale_label: Label = box.get_child(box.get_child_count() - 1)
+	scale_label.name = "ScaleNext"
+	scale_label.tooltip_text = sec.scale_text()
+	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hud._popup_line(box, sec.scale_text())
+	hud._popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
 	var reason: String = sec.tithe_block_reason()
 	var tithe: Button = hud._popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
 		var line: String = sec.pay_tithe()
@@ -756,8 +763,11 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	if not sec.trial.is_empty():
 		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
 		hud._popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
+	elif sec.trial_due() and sec.trial_block() != "":  # 성녀 영주: 회색 버튼 (C-157)
+		var no_trial: Button = hud._popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
+		no_trial.name = "TrialButton"
 	elif sec.trial_open():
-		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d)" % [_t.rules.trial_value, _t.rules.trial_value_gossip], hud.WARN)
+		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
 		var pick := OptionButton.new()
 		pick.name = "TrialPick"
 		pick.focus_mode = Control.FOCUS_NONE

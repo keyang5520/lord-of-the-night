@@ -783,8 +783,8 @@ func _apply_edict_stats(data: UnitData) -> void:
 		pct += edict_value("blood_oath")  # 피의 서약: 동료 공격력
 	if blood_now >= plan.edict_blood_step:
 		pct += edict_value("blood_feast")  # 피의 연회: 영지 피 50↑
-	if territory != null and territory.fear >= edict_set.value2("legion_of_dread") and has_edict("legion_of_dread"):
-		pct += edict_value("legion_of_dread")  # 공포의 군단: 공포 60↑
+	if territory != null and has_edict("legion_of_dread") and territory.secret.scale_stage() <= -2:
+		pct += edict_value("legion_of_dread")  # 공포의 군단: 통치 저울 −50↓ (공포의 길 이하, C-157)
 	if has_edict("golden_ledger"):  # 황금 장부: 금화 100마다 +1% (10번까지)
 		pct += edict_set.value2("golden_ledger") * mini(floori(gold_now / float(plan.edict_gold_step)), plan.edict_gold_max)
 	data.attack = roundi(data.attack * (1.0 + pct / 100.0)) + roundi(edict_set.value2("forge_ember"))  # 대장간 불씨: +1
@@ -2446,10 +2446,11 @@ func defense_summary() -> String:
 			parts.append("%s %d" % [names[key], int(counts[key])])
 	var text: String = "방어선 (영주 집 반경 %d칸): %s" % [roundi(territory.rules.defense_radius), " · ".join(parts) if not parts.is_empty() else "시설 없음"]
 	text += " · 예비 칸 %d" % _reserve_companions().size()
-	if territory.secret.kind_path():
-		text += " · 자애의 길 민병 %d" % _territory_rules().militia_count
+	var militia: int = int(territory.secret.scale_effect("militia", 0))
+	if militia > 0:
+		text += " · %s 민병 %d" % [territory.secret.scale_name(), militia]
 	if territory.secret.informant_at_gate():
-		text += " · ⚠ 공포의 길: 밀고자가 문을 열 것 (1웨이브 적 +1)"
+		text += " · ⚠ %s: 밀고자가 문을 열 것 (1웨이브 적 +1)" % territory.secret.scale_name()
 	return text
 
 
@@ -2484,13 +2485,12 @@ func start_hunters(prep: Dictionary) -> void:
 		reserves = _reserve_companions()
 		for unit_id in reserves:
 			territory.unassign(unit_id)
-	if territory.secret.kind_path():  # 자애의 길: 민병 2칸 (예비 뒤)
-		for i in r.militia_count:
-			reserves.append("militia")
+	for i in int(territory.secret.scale_effect("militia", 0)):  # 통치 저울 자애의 길 2칸 · 성녀 영주 3칸 (예비 뒤, C-157)
+		reserves.append("militia")
 	var defense: Dictionary = territory.defense_counts()
 	if int(defense.get("gate", 0)) > 0:
 		paid["gate"] = true
-	if territory.secret.informant_at_gate():  # 공포의 길: 밀고자가 문을 엶 → 1웨이브 적 +1
+	if territory.secret.informant_at_gate():  # 공포의 길 이하: 밀고자가 문을 엶 → 1웨이브 적 +1
 		paid["informant"] = true
 	if territory.masterwork_of("hunting_lodge") >= 1.0:  # 늑대인간 사냥꾼 (C-054): 1웨이브 적 −1
 		paid["lodge_master"] = true
@@ -3428,7 +3428,7 @@ func make_kin(unit_id: String, forced: bool = false) -> String:
 	pending_hp_penalty += rules.kin_hp_pct
 	territory.castle.record_kin()
 	if not loyal:
-		territory.book.add_fear_all(10)
+		territory.add_scale(-rules.scale_kin_forced, "억지 혈족")
 	# 다른 동료 반응: 인간 동료 −5, 신앙형 −15, 두려움형 +5
 	for other_id: String in companion_roster():
 		var other: UnitData = companion_roster()[other_id]
@@ -3496,7 +3496,7 @@ func edict_battle_values() -> Dictionary:
 			values[card_id] = edict_value(card_id)
 	if has_edict("undying_coffin") and not coffin_spent:
 		values["undying_coffin"] = edict_value("undying_coffin")
-	if has_edict("benevolent_lord") and territory != null and territory.book.average_mood() >= edict_set.value2("benevolent_lord"):
+	if has_edict("benevolent_lord") and territory != null and territory.secret.scale_stage() >= 2:  # 자애로운 영주: 통치 저울 +50↑ (C-157)
 		values["benevolent_lord"] = edict_value("benevolent_lord")
 	values["tag_blood"] = edict_tag_level("blood")
 	return values

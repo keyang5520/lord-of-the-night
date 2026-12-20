@@ -49,10 +49,9 @@ extends Resource
 ## 매일 06:00 피 유지비 (모자라면 그날 꺼짐). upkeep_kin = 혈족 1명당 더 (혈족 회랑)
 @export var upkeep_blood: int = 0
 @export var upkeep_kin: int = 0
-## 주변 영지민 기분·공포 (aura_text가 있을 때만). 반경 0 = 영지 전체 영지민
+## 주변 영지민 기분 (aura_text가 있을 때만). 반경 0 = 영지 전체 영지민 (공포는 통치 저울 하나, C-157)
 @export var aura_radius: float = 0.0
 @export var aura_mood: int = 0
-@export var aura_fear: int = 0
 @export var aura_text: String = ""
 ## 1레벨부터 켜진 밤 보너스 id (관 안치소 lord_max_hp_10 …)
 @export var night_bonus: String = ""

@@ -56,6 +56,8 @@ var trial: Dictionary = {}
 var trials_done: int = 0
 var last_trial_day: int = -100
 var high_seen_day: int = -1
+## 성녀 영주 「마을이 감싸 줌」 (C-157): 의심 100이 되는 날 한 번 → 90. 썼나
+var embraced: bool = false
 ## 가짜 뱀파이어 사냥: 한 날들 · 다음 날 내릴 값
 var fake_hunt_days: Array[int] = []
 var fake_hunt_pending: int = 0
@@ -91,14 +93,22 @@ func add(amount: int, source: String = "기타") -> void:
 		return  # 교단이 오기로 함: 100에서 멈춤
 	if amount > 0 and t.edict_tag_level("shadow") >= 2:
 		amount = maxi(roundi(amount * 0.8), 1)  # 칙령 그림자 태그 2장: 의심 오르는 양 −20% (C-047)
-	if amount > 0 and fear_path():
-		amount = maxi(roundi(amount * t.rules.fear_path_gain), 1)  # 공포의 길: 오르는 양 −30% (C-057)
+	if amount > 0:
+		var gain: float = float(scale_effect("sus_gain", 0.0))  # 통치 저울 (C-157): 얼어붙은 −50% · 공포의 길 −30% · 보통 −10%
+		if gain != 0.0:
+			amount = maxi(roundi(amount * (1.0 + gain)), 1)
 	var before: int = t.suspicion
 	t.suspicion = clampi(t.suspicion + amount, 0, 100)
 	ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)
 	if t.suspicion >= t.rules.suspicion_stages[1] and high_seen_day < 0:
 		high_seen_day = t.day  # 60↑ 처음 (다음 날 새벽 마녀 재판 제안)
 	if t.suspicion < 100:
+		return
+	if not embraced and scale_effect("embrace", 0) > 0:  # 성녀 영주: 마을이 한 번 감싸 줌 (C-157)
+		embraced = true
+		t.suspicion = int(scale_effect("embrace", 90))
+		ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)
+		_say("세바스: 아가씨, 마을 사람들이 교회 사람들 앞에서 입을 모아 영주님을 감쌌습니다. (의심 → %d, 한 번뿐) — 가안" % t.suspicion)
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		crusade_day = t.day + 1
@@ -122,25 +132,73 @@ func crusade_minutes_left() -> int:
 	return maxi((crusade_day - t.day) * 24 * 60 + 12 * 60 - t.minute, 0)
 
 
-## 공포의 길 · 자애의 길 (C-057): 영지 공포 60↑ / 기분 평균 70↑. 둘 다면 공포 먼저
-func fear_path() -> bool:
+# ── 통치 저울 (C-157, residents.md 10-2장) ─────────────
+
+## 단계 −3 ~ +3: 얼어붙은 마을 · 공포의 길 · 엄격 · 보통 · 고마움 · 자애의 길 · 성녀 영주
+func scale_stage() -> int:
+	return int(scale_data().get("stage", 0))
+
+
+## 지금 단계 표 한 줄 (rules.scale_stages)
+func scale_data(value: int = 999) -> Dictionary:
 	var t: TerritoryLogic = _terr()
-	return not t.book.people.is_empty() and t.fear >= t.rules.fear_path_at
+	var v: int = t.rule_scale if value == 999 else value
+	var found: Dictionary = {}
+	for row: Dictionary in t.rules.scale_stages:
+		if v >= int(row.min):
+			found = row
+	return found
 
 
-func kind_path() -> bool:
+## 지금 단계의 효과 값 (없으면 fallback)
+func scale_effect(key: String, fallback: Variant = null) -> Variant:
+	return scale_data().get(key, fallback)
+
+
+func scale_name() -> String:
+	return String(scale_data().get("name", "보통"))
+
+
+## 이웃 단계까지 남은 값 (서재 · 막대 툴팁): "엄격까지 −6 · 고마움까지 +25" (끝 단계면 한쪽만)
+func scale_next_text() -> String:
 	var t: TerritoryLogic = _terr()
-	return not t.book.people.is_empty() and not fear_path() and t.book.average_mood() >= t.rules.kind_path_at
+	var rows: Array[Dictionary] = t.rules.scale_stages
+	var parts: PackedStringArray = []
+	for i in rows.size():
+		if int(rows[i].stage) != scale_stage():
+			continue
+		if i > 0:  # 공포 쪽: 이 단계 min보다 1 아래
+			parts.append("%s까지 %+d" % [String(rows[i - 1].name), (int(rows[i].min) - 1) - t.rule_scale])
+		if i + 1 < rows.size():
+			parts.append("%s까지 %+d" % [String(rows[i + 1].name), int(rows[i + 1].min) - t.rule_scale])
+	return " · ".join(parts)
 
 
-## 교단의 진격 (C-057): 공포의 길이고 기분 30↓ 영지민이 있으면 밀고자가 문을 엶
+## 단계 효과 글 (영지 화면 막대 · 서재 마우스 올림)
+const SCALE_TEXT: Dictionary = {
+	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 세금 · 헌혈 +15% · 청원 없음 · 상인 값 −20%",
+	-2: "효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (기분 30↓ 1명당 5% → 의심 +10, 떠남) · 세금 · 헌혈 +10% · 상인 값 −20%",
+	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍 · 포로 설득 +10%p",
+	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
+	1: "세바스 [둘러댄다] 성공 +10%p · 떠나기 기준 3 → 4일 · 검진 받은 사람 기분 +2 더",
+	2: "의심 하루 −8 · 기분 좋은 영지민은 의심 사건에 안 낌 · 면접 지원자 +1 · 헌혈해도 기분 안 상함 · 진격 민병 2칸",
+	3: "자애의 길 + 의심 100이 되는 날 한 번 「마을이 감싸 줌」 → 90 · 마녀 재판 못 함 · 자원 헌혈 (병원 자리 +2, 기분 +2) · 민병 3칸",
+}
+
+
+func scale_text(stage: int = 99) -> String:
+	return String(SCALE_TEXT.get(scale_stage() if stage == 99 else stage, ""))
+
+
+## 교단의 진격 (C-057): 공포의 길 이하이고 기분 30↓ 영지민이 있으면 밀고자가 문을 엶
 func informant_at_gate() -> bool:
 	var t: TerritoryLogic = _terr()
-	return fear_path() and t.book.people.any(func(p: Dictionary) -> bool: return t.book.mood(p) <= t.rules.informant_mood)
+	return scale_stage() <= -2 and t.book.people.any(func(p: Dictionary) -> bool: return t.book.mood(p) <= t.rules.informant_mood)
 
 
+## 의심 내역 · 서재에 붙이는 통치 저울 단계 이름
 func path_name() -> String:
-	return "공포의 길" if fear_path() else ("자애의 길" if kind_path() else "")
+	return scale_name()
 
 
 func _become_open() -> void:
@@ -208,19 +266,20 @@ func _rumors() -> PackedStringArray:
 	return table.rumors[mini(stage(), table.rumors.size() - 1)] if not table.rumors.is_empty() else PackedStringArray()
 
 
-## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 성 가까이 사는 영지민 · 밀고 (공포의 길) · 하루 감소 (자애의 길 −8) → 새벽 보고 의심 내역 한 줄 (C-057)
+## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 성 가까이 사는 영지민 · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 보고 의심 내역 한 줄 (C-057 · C-157)
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	add(t.book.people.size() / r.suspicion_growth_per, "성장")
 	add(near_castle_count() * r.suspicion_near_castle, "성 이웃")
-	if fear_path():  # 밀고: 기분 30↓ 영지민마다 5% → 의심 +10, 그 사람 떠남
+	var inform: float = float(scale_effect("inform", 0.0))
+	if inform > 0.0:  # 밀고: 기분 30↓ 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10, 그 사람 떠남
 		for p in t.book.people.duplicate():
-			if t.book.mood(p) <= r.informant_mood and t.rng.randf() < r.informant_chance:
+			if t.book.mood(p) <= r.informant_mood and t.rng.randf() < r.informant_chance * inform:
 				add(r.informant_value, "밀고")
-				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (공포의 길 · 밀고)" % p.name)
+				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
 				t.book.remove(p)
-	add(-(r.kind_path_decay if kind_path() else r.suspicion_decay), "하루")
+	add(-int(scale_effect("sus_decay", r.suspicion_decay)), "하루")
 	report.append(ledger_line())
 	ledger.clear()
 	ledger_from = t.suspicion
@@ -245,6 +304,9 @@ func ledger_line() -> String:
 	var total: int = 0
 	for key: String in ledger:
 		total += int(ledger[key])
+	var gain: float = float(scale_effect("sus_gain", 0.0))
+	if gain != 0.0:  # 통치 저울 단계가 오르는 양을 줄였으면 보이게 (C-157)
+		path += ": 오름 %d%%" % roundi(gain * 100)
 	return "%s %d → %d (%s%s)%s" % [gauge_name(), t.suspicion - total, t.suspicion, stage_name(), " · " + path if path != "" else "", " · " + " · ".join(parts) if not parts.is_empty() else ""]
 
 
@@ -284,6 +346,17 @@ func pay_tithe() -> String:
 ## 마녀 재판: 60↑가 처음 된 다음 날 새벽부터 제안 (7일에 1번). 재판할 수 있나
 func trial_open() -> bool:
 	var t: TerritoryLogic = _terr()
+	return trial_block() == "" and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
+
+
+## 마녀 재판을 못 여는 이유 (통치 저울, C-157): 성녀 영주면 「영지민들이 따르지 않아요」. "" = 막힌 것 없음
+func trial_block() -> String:
+	return "영지민들이 따르지 않아요" if bool(scale_effect("no_trial", false)) else ""
+
+
+## 마녀 재판 제안을 띄울 때인가 (막힌 것과 상관없이 — 서재가 회색 버튼으로 보여 줌)
+func trial_due() -> bool:
+	var t: TerritoryLogic = _terr()
 	return high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
 
 
@@ -297,7 +370,7 @@ func schedule_trial(person_id: int) -> String:
 	return "세바스: 오늘 저녁 우물 앞에서 %s의 재판을 열겠습니다. 마을 사람들이 모일 겁니다." % p.name
 
 
-## 18:00 재판 (TerritoryLogic 낮 시계가 부름): −30 (수다쟁이 · 신앙심 −40, 세 번째부터 절반), 그 사람 떠남 (가족이 있으면 같이), 공포 +10, 모두 기분 −5 (3일)
+## 18:00 재판 (TerritoryLogic 낮 시계가 부름): −30 (수다쟁이 · 신앙심 −40, 세 번째부터 절반), 그 사람 떠남 (가족이 있으면 같이), 저울 −15 (C-157), 모두 기분 −5 (3일)
 func run_trial(force: bool = false) -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -322,10 +395,10 @@ func run_trial(force: bool = false) -> Array[String]:
 			going.append(other)
 	for q in going:
 		t.book.remove(q)
-	t.book.add_fear_all(r.trial_fear)
+	t.add_scale(-r.scale_trial, "마녀 재판")
 	for q in t.book.people:
 		t.book.add_memory_text(q, "witch_trial", "마녀 재판을 봄", -r.trial_mood, r.trial_mood_days)
-	lines.append("18:00 우물 앞 마녀 재판: %s%s이(가) 마을을 떠났습니다. (의심 %+d · 공포 +%d · 모두 기분 −%d)" % [p.name, " 가족" if going.size() > 1 else "", t.suspicion - before, r.trial_fear, r.trial_mood])
+	lines.append("18:00 우물 앞 마녀 재판: %s%s이(가) 마을을 떠났습니다. (의심 %+d · 저울 −%d · 모두 기분 −%d)" % [p.name, " 가족" if going.size() > 1 else "", t.suspicion - before, r.scale_trial, r.trial_mood])
 	return lines
 
 
@@ -431,7 +504,7 @@ func morning(lines: Array[String]) -> void:
 	if id == "":
 		return
 	var person: int = 0
-	var calm: Callable = func(q: Dictionary) -> bool: return not (kind_path() and t.book.mood(q) >= r.kind_path_at)  # 자애의 길: 기분 70↑는 안 낌
+	var calm: Callable = func(q: Dictionary) -> bool: return not (bool(scale_effect("calm", false)) and t.book.mood(q) >= r.calm_mood)  # 자애의 길 이상: 기분 70↑는 안 낌 (C-158 「경애」 전 임시)
 	match id:
 		"wine":
 			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job in ResidentBook.OWNER_JOBS)
@@ -487,6 +560,7 @@ func excuse_chance() -> float:
 	var c: float = list[clampi(stage(), 0, list.size() - 1)]
 	if t.has_edict("sebas_wit"):
 		c += t.rules.excuse_wit_bonus
+	c += float(scale_effect("excuse", 0.0))  # 통치 저울 고마움 +10%p (C-157)
 	return clampf(c, 0.0, 1.0)
 
 
@@ -514,9 +588,9 @@ func answer_event(choice: String) -> String:
 			add(base, "의심 사건")
 			how = "못 본 척했습니다"
 		"hush":
-			book.add_fear(p, t.rules.hush_fear)
+			t.add_scale(-t.rules.scale_hush, "입을 막음")
 			book.add_memory_text(p, "hushed", "입막음 당함", -t.rules.hush_mood, 3)
-			how = "%s의 입을 막았습니다 (공포 +%d · 기분 −%d)" % [p.name, t.rules.hush_fear, t.rules.hush_mood]
+			how = "%s의 입을 막았습니다 (저울 −%d · 기분 −%d)" % [p.name, t.rules.scale_hush, t.rules.hush_mood]
 	event.done = true
 	last_event = id
 	var data: Dictionary = event_data(id)
@@ -557,7 +631,7 @@ func to_dict() -> Dictionary:
 	return {"ledger": ledger.duplicate(), "ledger_from": ledger_from, "crusade_day": crusade_day, "tithe_day": tithe_day, "trial": trial.duplicate(), "trials_done": trials_done, "last_trial_day": last_trial_day,
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
 		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
-		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day}
+		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -576,6 +650,7 @@ func load_dict(d: Dictionary) -> void:
 		fake_hunt_days.append(int(x))
 	fake_hunt_pending = int(d.get("fake_hunt_pending", 0))
 	accomplice_day = int(d.get("accomplice_day", 0))
+	embraced = bool(d.get("embraced", false))
 	hunters_tonight = bool(d.get("hunters_tonight", false))
 	hunters_rest_until = int(d.get("hunters_rest_until", 0))
 	hunters_count = int(d.get("hunters_count", 0))

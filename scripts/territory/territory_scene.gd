@@ -1353,7 +1353,7 @@ func _ask_festival() -> void:
 	add_child(layer)
 	_talk = SebasDialog.new()
 	var lines: Array[String] = [table.question]
-	_talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다", "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
+	_talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다 (저울 +%d)" % _t.rules.scale_festival, "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
 	_talk.chosen.connect(func(choice: String) -> void:
 		layer.queue_free()
 		_talk = null
@@ -2559,7 +2559,7 @@ func _reward_text(reward: Dictionary) -> String:
 		return "찾은 것"
 	var parts: PackedStringArray = []
 	for key: String in reward:
-		var label: String = {"happiness": "행복", "fear": "공포"}.get(key, "")
+		var label: String = {"happiness": "행복"}.get(key, "")
 		if key.begins_with("loyalty:"):
 			var unit_id: String = key.get_slice(":", 1)
 			label = "%s 충성" % _t.companion_name(unit_id)
@@ -2929,7 +2929,6 @@ func _house_section(b: Dictionary) -> void:
 		var button := Button.new()
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = "%s (지금 %s) · 기분 %+d%s" % [p.name, _home_name(p.home), preview.mood, " (%s)" % ", ".join(preview.reasons) if not preview.reasons.is_empty() else ""]
-		button.tooltip_text = "공포 %+d" % preview.fear
 		button.disabled = _day_done
 		button.pressed.connect(func() -> void:
 			book.set_home(p, b.uid)
@@ -3860,7 +3859,7 @@ func _resident_view(id: int) -> void:
 	for praise: bool in ([true, false] if _t.rules.audience_on else []):  # 알현에 불러 칭찬 · 경고 — 알현을 꺼 두면 없음 (2026-12-09)
 		var button := Button.new()
 		button.text = "칭찬" if praise else "경고"
-		button.tooltip_text = "알현에 불러서 %s (하루 1명): %s" % ["칭찬" if praise else "경고", "기분 +5" if praise else "공포 +5"]
+		button.tooltip_text = "알현에 불러서 %s (하루 1명): %s" % ["칭찬" if praise else "경고", "기분 +5 · 저울 +%d" % _t.rules.scale_praise if praise else "저울 −%d" % _t.rules.scale_warn]
 		button.disabled = summoned or _day_done
 		button.pressed.connect(func() -> void:
 			_prompt.text = _t.castle.summon(p.id, praise)
@@ -3943,7 +3942,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 		if uid == p.home:
 			continue
 		var preview: Dictionary = book.home_mood_preview(p, uid)
-		homes.append([int(uid), "%s · 기분 %+d" % [_home_name(uid), preview.mood], "%s\n공포 %+d" % ["\n".join(preview.reasons) if not preview.reasons.is_empty() else "자리 효과 차이 없음", preview.fear], false])
+		homes.append([int(uid), "%s · 기분 %+d" % [_home_name(uid), preview.mood], "\n".join(preview.reasons) if not preview.reasons.is_empty() else "자리 효과 차이 없음", false])
 	_pick_row(grid, "집", "HomePick", homes, int(p.home), func(uid: Variant) -> void:
 		book.set_home(p, int(uid))
 		_prompt.text = "%s: %s(으)로 옮겼어요." % [p.name, _home_name(int(uid))])
@@ -3991,7 +3990,7 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 		row.add_child(value)
 		_side.add_child(row)
 	_side.add_child(HSeparator.new())
-	_side_label("공포 %d · 충성 %d · 헌혈 %d번 · 피 맛 %s" % [book.fear_of(p), p.loyalty, p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
+	_side_label("충성 %d · 헌혈 %d번 · 피 맛 %s" % [p.loyalty, p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
 	var exp_parts: PackedStringArray = []  # 등급 · 일 경험 (C-054)
 	for skill: String in p.get("exp", {}):
 		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
@@ -4144,14 +4143,14 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 	var r: TerritoryRules = _t.rules
 	match action:
 		"interrogate":
-			return "다음 밤 필드 정보 +%d (숨은 곳이 보임)" % (r.interrogation_intel if _t.castle.has_part("interrogation_room") else 1)
+			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · 저울 −%d" % [r.interrogation_intel if _t.castle.has_part("interrogation_room") else 1, r.scale_interrogate]
 		"donate":
 			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health]
 		"ransom":
 			return "금화 %d (풀어 줌)" % int(r.ransom.get(p.enemy, 0)) if r.ransom.has(p.enemy) else "몸값을 낼 곳이 없음"
 		"persuade":
-			return "성공하면 영지민이 됨 (지금 확률 %d%%: 기본 %d%% + 공포 1당 %.1f%%, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
-				roundi(_t.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), r.persuade_per_fear * 100, roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
+			return "성공하면 영지민이 됨 (지금 확률 %d%%: 기본 %d%%, 통치 저울 엄격 +10%%p, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
+				roundi(_t.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
 		"memory":
@@ -4159,7 +4158,7 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 		"sell":
 			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":
-			return "피 +%d, 영지민 공포 +%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.execute_fear, r.faith_execute_loyalty]
+			return "피 +%d, 저울 −%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.scale_execute, r.faith_execute_loyalty]
 	return ""
 
 
@@ -4236,7 +4235,7 @@ func _donation_section() -> void:
 	for key: String in _t.rules.donation_policies:
 		var button := Button.new()
 		button.text = "%s (혈액량 %d↑)" % [{"light": "가볍게", "normal": "보통", "squeeze": "짜내기"}.get(key, key), int(_t.rules.donation_policies[key])]
-		button.tooltip_text = "짜내기: 뽑힌 영지민 공포 +%d" % _t.rules.squeeze_fear if key == "squeeze" else ""
+		button.tooltip_text = {"squeeze": "짜내기: 뽑은 날 저울 −%d" % _t.rules.scale_squeeze_day, "light": "가볍게: %d일 이어지면 저울 +%d" % [_t.rules.scale_light_days, _t.rules.scale_light]}.get(key, "")
 		button.disabled = book.policy == key or _day_done
 		button.pressed.connect(func() -> void:
 			book.policy = key
@@ -4265,7 +4264,7 @@ func _show_audience() -> void:
 	var p: Dictionary = _t.book.by_id(entry.resident)
 	var who := Label.new()
 	if not p.is_empty():
-		who.text = "%s (%s · 기분 %d · 공포 %d)" % [p.name, _t.book.table.races.get(p.race, p.race), _t.book.mood(p), _t.book.fear_of(p)]
+		who.text = "%s (%s · 기분 %d)" % [p.name, _t.book.table.races.get(p.race, p.race), _t.book.mood(p)]
 	_report_box.add_child(who)
 	var text := Label.new()
 	text.text = "「%s」" % data.get("text", "")

@@ -10,4 +10,4 @@ when = 0
 tags = PackedStringArray("dominion")
 value = 10.0
 value2 = 50.0
-effect_text = "공포 +10. 떠나는 영지민 −50%"
+effect_text = "통치 저울 −10. 떠나는 영지민 −50%"

@@ -6,7 +6,7 @@
 script = ExtResource("1_g5c8d")
 id = "mushroom"
 display_name = "버섯"
-description = "영지 버섯 동굴. 공포 60↑ 피버섯"
+description = "영지 버섯 동굴. 통치 저울 −50↓ 피버섯"
 kind = 1
 use_in = PackedStringArray("territory")
 price = 3

@@ -134,6 +134,15 @@ var life: VillageLife
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
+## 통치 저울 (C-157, residents.md 10-2장): −100 (공포) ~ +100 (자애), 처음 0. 단계 · 효과는 SecretLogic.scale_stage() · rules.scale_stages.
+## 바꿀 땐 add_scale (이유가 새벽 보고 저울 내역에 쌓임)
+var rule_scale: int = 0
+## 오늘 저울 내역: 이유 → 합 · 하루가 시작될 때 값 (새벽 보고 한 줄 「저울 +35 → +31 (고마움) · 칭찬 +2 · 하루 −2」)
+var scale_ledger: Dictionary = {}
+var scale_from: int = 0
+## 헌혈 「가볍게」 이어진 날 (C-157: 3일 연속 → 저울 +1) · 칙령 「철의 통금」 저울 −10을 받았나 (떼면 다시 받을 수 있음)
+var light_streak: int = 0
+var curfew_scaled: bool = false
 ## 처음 3일 잠금을 쓰나 (C-020: 필드 런 새 게임만 켬, 로직 테스트 · 옛 저장은 끔)
 var first_days: bool = false
 ## 출정이 처음 열려 영지민으로 살던 동료 후보가 동료로 드러났나 (C-026). 그 전 면접의 볼크 · 마르타는 영지민으로 들어옴
@@ -191,13 +200,10 @@ var residents: int:
 		elif value < book.people.size():
 			book.leave_unhappiest(book.people.size() - value)
 		book.assign_jobs()
-## 영지 행복 = 영지민 기분 평균, 영지 공포 = 영지민 공포 평균 (residents.md 2장). 직접 바꾸지 말고 book으로
+## 영지 행복 = 영지민 기분 평균 (residents.md 2장). 직접 바꾸지 말고 book으로. 공포 · 자애는 통치 저울 rule_scale (C-157)
 var happiness: int:
 	get:
 		return book.average_mood()
-var fear: int:
-	get:
-		return book.average_fear()
 ## 재료 아이템 (가죽·약초·뼈 …): id → 수 (resources.md 3장)
 var items: Dictionary = {}
 ## 가진 칙령 (C-055). RunState.edict_set과 같은 객체 (저장은 RunState가)
@@ -235,7 +241,7 @@ var _ruin_cells: Dictionary = {}
 var orders: Array[Dictionary] = []
 ## 완성된 장비 (런이 가져감): [{id, grade, label}]
 var finished_gear: Array[Dictionary] = []
-## 공포를 이미 올린 교수대 uid (한 번만)
+## 저울을 이미 내린 교수대 uid (한 번만, 철거하면 되돌림)
 var fear_applied: Dictionary = {}
 ## 밤 근무를 처리한 날 (그 날 새벽 전의 밤). 같은 밤을 두 번 하지 않게 (residents.md 7-1)
 var slept_day: int = 0
@@ -1447,6 +1453,7 @@ func demolish(uid: int) -> bool:
 		return false
 	var back: Dictionary = demolish_refund(b)
 	if b.id == "gallows" and fear_applied.has(uid):
+		fear_applied.erase(uid)
 		_on_gallows_removed()
 	buildings.erase(b)  # 먼저 빼고 돌려줌: 돌려받은 것은 다른 예비 현장이 먼저 가져갈 수 있음 (C-081)
 	for key: String in back:
@@ -1457,9 +1464,78 @@ func demolish(uid: int) -> bool:
 	return true
 
 
-## 교수대 철거: 올렸던 공포를 되돌림 (buildings.md: 철거하면 -10)
+## 교수대 철거: 내렸던 저울을 되돌림 (buildings.md: 철거하면 저울 +10, C-157)
 func _on_gallows_removed() -> void:
-	book.add_fear_all(-10)
+	add_scale(rules.scale_gallows, "교수대 철거")
+
+
+# ── 통치 저울 (C-157) ─────────────────────────────────
+
+## 저울 움직이기: − 공포 쪽 / + 자애 쪽. why = 새벽 보고 저울 내역에 쓸 이유. 실제로 움직인 양
+func add_scale(amount: int, why: String = "기타") -> int:
+	if amount == 0:
+		return 0
+	var before: int = rule_scale
+	rule_scale = clampi(rule_scale + amount, -100, 100)
+	var moved: int = rule_scale - before
+	if moved != 0:
+		scale_ledger[why] = int(scale_ledger.get(why, 0)) + moved
+	return moved
+
+
+## 새벽 (advance_day): 굶주림 · 노숙 · 기분 평균 · 하루 이동 (0 쪽으로 2) → 보고 한 줄
+func _scale_daily(report: Array[String]) -> void:
+	if not book.people.is_empty():
+		var starving: bool = book.people.any(func(p: Dictionary) -> bool: return hunger_stage(p) == 2)
+		if starving:
+			add_scale(-rules.scale_hungry_day, "굶주림")
+		elif book.homeless().is_empty():
+			add_scale(rules.scale_fed_day, "노숙 · 굶주림 없음")
+		if book.average_mood() >= rules.scale_mood_at:
+			add_scale(rules.scale_mood_day, "기분 좋은 마을")
+	var drift: int = mini(rules.scale_drift, absi(rule_scale))
+	if drift > 0:
+		add_scale(-drift if rule_scale > 0 else drift, "하루")
+	report.append(scale_line())
+	scale_ledger.clear()
+	scale_from = rule_scale
+
+
+## 새벽 보고 저울 내역: "저울 +35 → +31 (고마움) · 칭찬 +2 · 입을 막음 −5 · 하루 −2"
+func scale_line() -> String:
+	var parts: PackedStringArray = []
+	var total: int = 0
+	for key: String in scale_ledger:
+		total += int(scale_ledger[key])
+		if int(scale_ledger[key]) != 0:
+			parts.append("%s %+d" % [key, int(scale_ledger[key])])
+	return "저울 %+d → %+d (%s)%s" % [rule_scale - total, rule_scale, secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
+
+
+## 옛 저장 (C-157 전)의 영지민 공포 0~100 → 저울 값 (−평균 × scale_from_old_fear). 공포가 없으면 0
+static func scale_from_old_people(people: Array, r: TerritoryRules) -> int:
+	var total: float = 0.0
+	var n: int = 0
+	for raw: Variant in people:
+		if raw is Dictionary and (raw as Dictionary).has("fear"):
+			total += float(raw.fear)
+			n += 1
+	if n == 0:
+		return 0
+	return clampi(-roundi(total / n * r.scale_from_old_fear), -100, 0)
+
+
+## 병원 헌혈 하루 (C-157): 짜내기로 뽑은 날 저울 −2 · 가볍게 3일 연속 +1
+func _donation_scale(count: int) -> void:
+	if book.policy == "squeeze" and count > 0:
+		add_scale(-rules.scale_squeeze_day, "헌혈 짜내기")
+	if book.policy == "light":
+		light_streak += 1
+		if light_streak >= rules.scale_light_days:
+			light_streak = 0
+			add_scale(rules.scale_light, "헌혈 가볍게")
+	else:
+		light_streak = 0
 
 
 ## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 1.5 / × 2.5 + 밤 재료). 더 못 올리면 {}
@@ -1765,7 +1841,7 @@ func efficiency(b: Dictionary) -> float:
 
 
 func _efficiency_raw(b: Dictionary) -> float:
-	var base: float = 1.0 + zone_bonus(b) + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 효율 +10% (C-057)
+	var base: float = 1.0 + zone_bonus(b) + float(secret.scale_effect("eff", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 −10% (C-157)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
@@ -2004,7 +2080,7 @@ func _road_kinds_saved() -> Dictionary:
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00).
 ## 광장 축제를 연 날 (C-068)은 18:00에 일이 끝남 (모두 광장 → 22:00 취침)
 func work_end() -> int:
-	var end: int = work_hours * 60
+	var end: int = _work_end_base()
 	if life != null and life.festival_today():
 		end = mini(end, rules.dusk_minute)
 	if sleep_now_day == day:  # 즉시 취침 (C-116)
@@ -2018,7 +2094,13 @@ func sleep_minute() -> int:
 		return mini(work_end(), sleep_now_minute)
 	if life != null and life.festival_today():
 		return life.festival_end_minute()
-	return work_hours * 60
+	return _work_end_base()
+
+
+## 근무 시간 끝 (통치 저울 「엄격」: 1시간 일찍 = 22시 → 21시, C-157). 최소 근무 시간은 지킴
+func _work_end_base() -> int:
+	var shift: int = int(secret.scale_effect("work_end", 0)) if secret != null else 0
+	return maxi(work_hours * 60 + shift, rules.work_hours_min * 60)
 
 
 ## 하루의 끝 (06:00부터 분): 다음 날 06:00 = 1440 (C-068: 영주가 나가지 않으면 영지 시계가 새벽까지 흐름)
@@ -2082,11 +2164,6 @@ func edict_blood(amount: int) -> int:
 	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 칙령이 올리는 영지 공포: 철의 통금 +10
-func edict_fear() -> int:
-	return roundi(edict_value("iron_curfew"))
-
-
 ## 헌혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 둘째 수치가 헌혈)
 func edict_donation_mult() -> float:
 	return 1.0 + (edict_value("tithe_box") + edict_value("accomplice_village") + edict_set.value2("benevolent_lord")) / 100.0
@@ -2104,6 +2181,11 @@ func edict_production_mult() -> float:
 
 ## 칙령이 하루를 시작할 때 (C-055): 피의 연회 기분 · 밤샘 공방 피로 · 관 밖의 새벽 의심 · 그림자 6장 의심 · 번영 6장 건설 하나 즉시
 func _edicts_new_day(report: Array[String]) -> void:
+	if has_edict("iron_curfew") and not curfew_scaled:  # 철의 통금 (C-157): 처음 단 날 저울 −10, 떼면 다시 받을 수 있음
+		curfew_scaled = true
+		add_scale(-roundi(edict_value("iron_curfew")), "철의 통금")
+	elif not has_edict("iron_curfew"):
+		curfew_scaled = false
 	if has_edict("blood_feast") and blood >= rules.edict_feast_blood:
 		for p: Dictionary in book.people:
 			book.add_memory_text(p, "edict_feast", "피의 연회", roundi(edict_set.value2("blood_feast")), 1)
@@ -2155,8 +2237,9 @@ func advance_day() -> Array[String]:
 	# 5. 의심: 성장 · 성 이웃 · 밀고 · 하루 감소 · 소문 → 내역 한 줄 (C-057). 근무가 일찍 끝나 못 연 재판은 지금
 	report.append_array(secret.run_trial(true))
 	secret.daily(report)
+	_scale_daily(report)  # 통치 저울 (C-157): 하루 오르내림 · 0 쪽으로 2 → 한 줄
 	book.assign_homes()
-	report.append("영지민 %d명 · 행복 %d · 공포 %d" % [residents, happiness, fear])
+	report.append("영지민 %d명 · 행복 %d · 저울 %+d (%s)" % [residents, happiness, rule_scale, secret.scale_name()])
 	var idle_n: int = idle_people().size()
 	if idle_n > 0:  # C-052: 노는 영지민 한 줄
 		report.append("노는 영지민 %d명 (빈 칸이 있는 건물에 앉히거나, 건축공이 없으면 공사를 돕습니다)" % idle_n)
@@ -2408,6 +2491,8 @@ func _checkups(lines: Array[String]) -> void:
 	checkups_today = int(result.count)
 	if checkups_today <= 0:
 		return
+	if checkups_total / rules.scale_checkup_every < (checkups_total + checkups_today) / rules.scale_checkup_every:  # 검진 5명마다 저울 +1 (C-157)
+		add_scale(rules.scale_checkup * ((checkups_total + checkups_today) / rules.scale_checkup_every - checkups_total / rules.scale_checkup_every), "건강검진")
 	checkups_total += checkups_today
 	var before: int = blood
 	blood = mini(blood + edict_blood(int(result.blood)), blood_cap())
@@ -2544,7 +2629,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
+		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
@@ -2668,6 +2753,16 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.orders.append({"id": order.id, "grade": int(order.grade)})
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
+	if d.has("rule_scale"):  # 통치 저울 (C-157)
+		t.rule_scale = clampi(int(d.rule_scale), -100, 100)
+		for key: String in d.get("scale_ledger", {}):
+			t.scale_ledger[key] = int(d.scale_ledger[key])
+		t.scale_from = int(d.get("scale_from", t.rule_scale))
+	else:  # C-157 전 저장: 영지민마다 공포 → 저울 = −평균 × 0.8 (임시)
+		t.rule_scale = scale_from_old_people(Array(d.get("book", {}).get("people", [])), t.rules)
+		t.scale_from = t.rule_scale
+	t.light_streak = int(d.get("light_streak", 0))
+	t.curfew_scaled = bool(d.get("curfew_scaled", false))
 	t.slept_day = int(d.get("slept_day", t.day))
 	t.work_hours = clampi(int(d.get("work_hours", t.work_hours)), t.rules.work_hours_min, t.rules.work_hours_max)
 	var slept: Array = d.get("sleep_now", [-1, 0])
@@ -2928,13 +3023,13 @@ func got_today(b: Dictionary, res: String) -> int:
 func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 	match b.id:
 		"tax_office":
-			# 영지민 1명당 1 (공포 보너스는 공포의 길 +10%로 바뀜, C-057 · residents.md 5장)
+			# 영지민 1명당 1 (통치 저울 세금 보너스, C-157 · residents.md 5장)
 			var total: float = float(book.people.size())
 			var star: float = 1.0  # 세금 일 영지민의 솜씨 「지능」 ★ (★1 ×1 · ★2 ×1.5 …, 2026-12-09)
 			for p in book.seated(b.uid, "day"):
 				star = maxf(star, book.star_speed(p, "int"))
 			var finch: float = 1.0 + rules.supervise_tax if special(b, "tax_officer") else 1.0  # 핀치 감독: 세금 +50% (C-052)
-			finch *= 1.0 + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 세금 +10% (C-057)
+			finch *= 1.0 + float(secret.scale_effect("tax", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 +15% (C-157)
 			finch *= 1.0 + rules.masterwork_tax * masterwork(b)  # 몰락한 귀족 서기 (C-054)
 			return {"gold": total * eff * labor * star * finch}
 	return {}
@@ -2981,10 +3076,11 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			if phase == "night" or not final:
 				return  # 헌혈은 하루 한 번 (낮이 끝날 때)
 			# 헌혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
-			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff))
+			var result: Dictionary = book.donate(roundi(rules.donation_slots * eff) + int(secret.scale_effect("hospital_slots", 0)))  # 성녀 영주: 자원 헌혈 자리 +2 (C-157)
+			_donation_scale(int(result.count))
 			var before: int = blood
 			var osric: bool = special(b, "alchemist")  # 오스릭 감독: 헌혈 피 +20% · 하급 회복약 1 (C-052)
-			var fear_bonus: float = 1.0 + (rules.fear_path_bonus if secret.fear_path() else 0.0)  # 공포의 길 헌혈 +10% (C-057)
+			var fear_bonus: float = 1.0 + float(secret.scale_effect("donation", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 +15% (C-157)
 			blood = mini(blood + edict_blood(roundi(int(result.blood) * (1.0 + rules.supervise_donation if osric else 1.0) * fear_bonus)), blood_cap())
 			report.append("병원: 영지민 %d명 헌혈, 피 +%d" % [result.count, blood - before])
 			if osric:
@@ -3044,17 +3140,17 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 			logistics._produce_one(b, "night")
 
 
-## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 공포
+## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 저울 −10 (C-157)
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
 	report.append("%s: %s" % [label, building_data(b.id).display_name])
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "gallows" and not fear_applied.has(b.uid):
 		fear_applied[b.uid] = true
-		book.add_fear_all(10)
+		add_scale(-rules.scale_gallows, "교수대")
 		for p in book.people:
 			book.write_log(p, "gallows")
-		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (영지민 공포 +10)")
+		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (저울 −%d)" % rules.scale_gallows)
 
 
 ## 밤 근무 (residents.md 7-1): 영주가 사냥하는 동안 밤 근무 영지민이 낮 산출의 절반을 효율 −10%로.
@@ -3382,9 +3478,10 @@ func hold_banquet() -> String:
 	return text
 
 
-## 밤의 미사 (핏빛 예배당): 영지민 2명이 숭배자로, 영지민 공포의 10%가 충성으로, 아벨 충성 −5
+## 밤의 미사 (핏빛 예배당): 영지민 2명이 숭배자로, 공포가 충성으로 = 통치 저울 +5 (C-157), 아벨 충성 −5
 func _chapel_mass(report: Array[String]) -> void:
-	var names: Array[String] = book.chapel_mass(rules.chapel_converts, rules.chapel_fear_to_loyalty)
+	var names: Array[String] = book.chapel_mass(rules.chapel_converts)
+	add_scale(rules.chapel_scale, "밤의 미사")
 	if not names.is_empty():
 		report.append("핏빛 예배당 밤의 미사: %s가 뱀파이어 숭배자가 되었습니다." % ", ".join(names))
 	for unit_id: String in rules.chapel_loyalty:
@@ -3891,8 +3988,8 @@ func win_battle_event() -> Array[String]:
 				if g.get("rampage", false):
 					g.rampage = false
 					g.hungry_days = 0
-			book.add_fear_all(rules.rampage_win_fear)
-			lines.append("날뛰던 구울을 눌러 앉혔다. 영지민들이 영주님을 다시 봤다. (영지민 공포 +%d)" % rules.rampage_win_fear)
+			add_scale(-rules.rampage_win_scale, "구울 진압")
+			lines.append("날뛰던 구울을 눌러 앉혔다. 영지민들이 영주님을 다시 봤다. (저울 −%d)" % rules.rampage_win_scale)
 		"jailbreak":
 			lines.append("도망친 포로를 다시 감옥에 넣었다.")
 			if e.has("helper"):
@@ -3920,7 +4017,7 @@ func fail_battle_event() -> Array[String]:
 		"rampage":
 			var mad: Array = book.ghouls.filter(func(g: Dictionary) -> bool: return g.get("rampage", false))
 			if not mad.is_empty() and not book.people.is_empty():
-				book.add_fear_all(rules.rampage_fail_fear)
+				add_scale(-rules.rampage_fail_scale, "날뛴 구울")
 			for g in mad:
 				g.rampage = false
 			lines.append("아무도 구울을 말리지 않았다.")

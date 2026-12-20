@@ -10,5 +10,4 @@ when = 1
 grade = 3
 tags = PackedStringArray("dominion")
 value = 12.0
-value2 = 60.0
-effect_text = "영지 공포 60↑면 파티 공격력 +12%"
+effect_text = "통치 저울 −50↓ (공포의 길 이하)면 파티 공격력 +12%"

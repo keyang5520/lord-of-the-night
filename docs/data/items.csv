@@ -26,7 +26,7 @@ marta_flask,마르타 특제 화염병,consumable,battle,enemy_all,damage_fire,2
 poison_flask,독병,consumable,battle,enemy_single,poison,4,0,false,지하 연구실 (버섯 2)
 arrowhead,화살촉,consumable,battle,ally_single,next_attack_up,30,0,false,대장간 (철 1 + 가죽 1). 리라 전용
 herb,약초,material,territory,,,,3,false,숲 채집 · 영지 약초밭
-mushroom,버섯,material,territory,,,,3,false,영지 버섯 동굴. 공포 60↑ 피버섯
+mushroom,버섯,material,territory,,,,3,false,영지 버섯 동굴. 통치 저울 −50↓ 피버섯
 ash_fur,잿빛 털,material,territory,,,,0,false,잿빛 송곳니 보스 재료. 3레벨 업그레이드
 gold_tooth_shard,금니 조각,material,territory,,,,0,false,바르그 보스 재료. 3레벨 업그레이드
 steel_beard,강철 수염,material,territory,,,,0,false,브론 보스 재료. 3레벨 업그레이드

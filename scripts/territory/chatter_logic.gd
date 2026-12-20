@@ -100,6 +100,8 @@ func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 ## 문제가 있는 사람일수록 뽑힐 확률이 높음. 말하면 그 사람은 COOLDOWN_MIN분 동안 조용
 func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
 	var t: TerritoryLogic = _t.get_ref()
+	if bool(t.secret.scale_effect("no_chatter", false)):  # 통치 저울 얼어붙은 마을: 혼잣말 없음 (C-157)
+		return {}
 	var now: int = _now()
 	var pool: Array[Dictionary] = []
 	var weights: Array[int] = []

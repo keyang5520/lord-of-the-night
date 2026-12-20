@@ -58,6 +58,9 @@ var _t: TerritoryLogic
 
 # ① 영지민 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
 var _people_rows: Array[Button] = []
+## 통치 저울 막대 · 「+35 고마움」 (C-157)
+var _scale_bar: ScaleBar
+var _scale_label: Label
 var _warn: Label
 ## 「일 현황」 칸 (screens.md ⑧-1, C-020): 영지민 패널 바로 아래, 늘 떠 있음
 var _status_box: VBoxContainer
@@ -136,6 +139,32 @@ func build_top(parent: Container) -> void:
 		button.pressed.connect(func() -> void: scene._open_residents(filter))
 		people.add_child(button)
 		_people_rows.append(button)
+		if i == 0:  # 통치 저울 (C-157): 가운데 0에서 양쪽으로 차는 막대 + 「+35 고마움」, 마우스를 올리면 단계 효과
+			var scale_row := HBoxContainer.new()
+			scale_row.name = "ScaleRow"
+			scale_row.add_theme_constant_override("separation", 6)
+			scale_row.tooltip_text = " "
+			scale_row.mouse_filter = Control.MOUSE_FILTER_PASS
+			var fear_mark := Label.new()
+			fear_mark.text = "☠"
+			fear_mark.add_theme_font_size_override("font_size", 11)
+			fear_mark.add_theme_color_override("font_color", ScaleBar.FEAR_COLOR)
+			scale_row.add_child(fear_mark)
+			_scale_bar = ScaleBar.new()
+			_scale_bar.name = "ScaleBar"
+			_scale_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			scale_row.add_child(_scale_bar)
+			var kind_mark := Label.new()
+			kind_mark.text = "♥"
+			kind_mark.add_theme_font_size_override("font_size", 11)
+			kind_mark.add_theme_color_override("font_color", ScaleBar.KIND_COLOR)
+			scale_row.add_child(kind_mark)
+			_scale_label = Label.new()
+			_scale_label.name = "ScaleLabel"
+			_scale_label.add_theme_font_size_override("font_size", 11)
+			_scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
+			scale_row.add_child(_scale_label)
+			people.add_child(scale_row)
 	_warn = Label.new()
 	_warn.add_theme_font_size_override("font_size", 11)
 	_warn.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
@@ -352,8 +381,14 @@ func refresh() -> void:
 ## ① 영지민 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
-	_people_rows[0].text = "행복 %d · 공포 %d │ 영지민 %d · 구울 %d" % [_t.happiness, _t.fear, book.population(), book.ghouls.size()]
-	_people_rows[0].tooltip_text = "영지민 기분 평균 · 공포 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
+	_people_rows[0].text = "행복 %d │ 영지민 %d · 구울 %d" % [_t.happiness, book.population(), book.ghouls.size()]
+	_people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
+	_scale_bar.value = _t.rule_scale
+	_scale_label.text = "%+d %s" % [_t.rule_scale, _t.secret.scale_name()]
+	var scale_tip: String = "통치 저울 %+d · %s (− 공포 · + 자애, 새벽마다 0 쪽으로 %d)\n%s\n%s" % [_t.rule_scale, _t.secret.scale_name(), _t.rules.scale_drift, _t.secret.scale_text(), _t.secret.scale_next_text()]
+	_scale_bar.tooltip_text = scale_tip
+	_scale_label.tooltip_text = scale_tip
+	(_scale_bar.get_parent() as Control).tooltip_text = scale_tip
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
 	var hearts: int = 0

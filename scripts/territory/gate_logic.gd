@@ -65,8 +65,9 @@ func applicant_count(day: int) -> int:
 	if t.yesterday_satiety >= r.gate_fed_at:
 		n += r.gate_fed_bonus
 	n += t.secret.applicant_change(day)
-	if day > r.inspection_day:  # 의심 단계 (C-057): 평온 +1 · 수배 −1 (처음 3일 튜토리얼 인원은 그대로)
+	if day > r.inspection_day:  # 의심 단계 (C-057): 평온 +1 · 수배 −1 · 통치 저울 (C-157) 얼어붙은 −1 · 자애의 길 이상 +1 (처음 3일 튜토리얼 인원은 그대로)
 		n += {0: 1, 3: -1}.get(t.secret.stage(), 0)
+		n += int(t.secret.scale_effect("applicants", 0))
 	return maxi(n, 0)
 
 
@@ -135,6 +136,9 @@ func visit_hour() -> String:
 	if t.day <= 1 or not applicants.is_empty() or t.rng.randf() >= r.gate_visit_chance:
 		return ""
 	var n: int = t.rng.randi_range(r.gate_visit_min, maxi(r.gate_visit_min, r.gate_visit_max))
+	n = maxi(n + int(t.secret.scale_effect("applicants", 0)), 0)  # 통치 저울 (C-157): 얼어붙은 마을 −1 · 자애의 길 이상 +1
+	if n == 0:
+		return ""
 	for i in n:
 		applicants.append(_make_normal(""))
 	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:

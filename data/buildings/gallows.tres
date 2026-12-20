@@ -10,10 +10,10 @@ cost_gold = 5
 cost_plank = 5
 build_seconds = 60
 unlock_by = "first_prisoner"
-effect_text = "공포 +10 (한 번만)"
+effect_text = "저울 −10 (한 번만, 철거하면 +10)"
 category = "fear"
-purpose = "공포를 올림"
-tooltip = PackedStringArray("공포 +10 (한 번만)")
+purpose = "통치 저울을 공포 쪽으로"
+tooltip = PackedStringArray("저울 −10 (한 번만, 철거하면 +10)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 3

@@ -340,7 +340,7 @@ func _fill_chips() -> void:
 	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
 	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
 	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", Color.WHITE, "")
-	_chip("skull", "공포 %d" % t.fear, "공포", Color.WHITE, "")
+	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], Color.WHITE, "")
 	if not t.life.crushes.is_empty():
 		_chip("", "♥? %d쌍" % t.life.crushes.size(), "썸 타는 쌍 — 사람을 골라 「상태창 ▸」에서 「같은 집에」", HEART, "")
 
@@ -437,8 +437,8 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d · 공포 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
-		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.fear_of(p), book.activity(p),
+	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
 		", ".join(skills) if not skills.is_empty() else "없음"]
 	button.pressed.connect(func() -> void:
 		pick = id
