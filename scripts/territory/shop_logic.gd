@@ -92,7 +92,7 @@ func restock() -> void:
 	var rng: RandomNumberGenerator = t.rng
 	if festival_today():
 		var gear: Array[EquipmentData] = _gear_pool(true)
-		for k in mini(2, gear.size()):
+		for k in mini(2 + int(t.secret.band_effect("market_items", 0)), gear.size()):  # 의심 0~19: 남작령 상인 → 장날 물건 +1 (C-161)
 			var data: EquipmentData = gear.pop_at(rng.randi_range(0, gear.size() - 1))
 			var grade: int = data.grade if data.slot == EquipmentData.Slot.ACCESSORY else mini(data.grade + 1, BattleTypes.Grade.RARE)
 			stock.append(_entry("gear", data.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, true, grade))
@@ -152,8 +152,9 @@ func price_reasons() -> Array[String]:
 	var list: Array[String] = []
 	if t.special_on("tax_office", "tax_officer"):
 		list.append("핀치의 흥정 −%d%%" % roundi(r.haggle_finch * 100))
-	if t.fear >= r.haggle_fear_threshold:
-		list.append("겁먹은 상인 −%d%%" % roundi(r.haggle_fear * 100))
+	var haggle: float = float(t.secret.scale_effect("haggle", 0.0))
+	if haggle > 0.0:  # 통치 저울 공포의 길 이하 (C-157)
+		list.append("겁먹은 상인 −%d%%" % roundi(haggle * 100))
 	if t.secret.stage() >= 1:
 		list.append("소문 +%d%%" % roundi(r.market_rumor_markup * 100))
 	return list

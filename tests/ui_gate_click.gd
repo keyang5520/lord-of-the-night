@@ -136,7 +136,7 @@ func _run() -> void:
 	_check(box.visible and _has_text(box, "창백한 얼굴"), "시각이 되면 낮 사건 창 (창문의 그림자)")
 	_check(_find_button(box, "둘러댄다") != null and _find_button(box, "입을 막는다") != null, "세바스 핑계 3선택: 둘러댄다 · 못 본 척 · 입을 막는다 (C-057)")
 	await _press(_find_button(box, "못 본 척한다"))
-	_check(t.suspicion == int(t.rules.secret_event_base.window) and not box.visible, "못 본 척한다 → 원래 값 의심 +%d, 창 닫힘" % int(t.rules.secret_event_base.window))
+	_check(t.suspicion == roundi(int(t.rules.secret_event_base.window) * 0.9) and not box.visible, "못 본 척한다 → 원래 값 의심 +%d (통치 저울 보통 −10%%, C-157), 창 닫힘" % int(t.rules.secret_event_base.window))
 
 	print("[18:00 광장 축제 (C-068): 오픈 연출 → 세바스 질문 → 열어 준다]")
 	t.buildings.append({"uid": t.next_uid, "id": "plaza", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})

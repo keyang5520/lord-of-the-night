@@ -42,7 +42,7 @@ func _init() -> void:
 		ups.append(result.ups)
 	print("")
 	print("영지 %d일 (실제 로직, %d판 평균. 피는 상한까지, 음식은 남은 양)" % [DAYS, LONG_SEEDS])
-	print("  날 단계 영지민/집  행복 공포 건축공  금화  나무  돌 강철  피/상한  음식 철광석  식사 못 함(누적)")
+	print("  날 단계 영지민/집  행복 저울 건축공  금화  나무  돌 강철  피/상한  음식 철광석  식사 못 함(누적)")
 	for d: int in SHOW_DAYS:
 		if not rows.has(d):
 			continue
@@ -121,7 +121,7 @@ func _run(seed_value: int) -> Dictionary:
 				ups.append("%d일 못 함 (영지민 %d/%d, 피 %d/%d, 금화 %d/%d)" % [d, t.residents, int(cost.residents), t.blood, int(cost.blood),
 					t.gold, int(cost.get("gold", 0))])
 		_staff(t)  # 밤에 온 영지민까지 일을 정한 뒤의 건축 영지민 수
-		rows[d] = {"stage": t.stage, "residents": t.book.population(), "housing": t.housing(), "happiness": t.happiness, "fear": t.fear,
+		rows[d] = {"stage": t.stage, "residents": t.book.population(), "housing": t.housing(), "happiness": t.happiness, "fear": t.rule_scale,
 			"workers": t.builders(), "gold": t.gold, "wood": t.wood, "stone": t.stone, "steel": t.steel, "blood": t.blood, "cap": t.blood_cap(),
 			"food": t.food, "hungry": hungry, "ore": t.ore}
 	return {"rows": rows, "ups": ups}

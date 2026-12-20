@@ -22,7 +22,6 @@ extends Resource
 ## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 1일 밤부터 사냥 피로 채움
 @export var start_blood: int = 9
 @export var start_happiness: int = 50
-@export var start_fear: int = 0
 
 ## 시작 재료 아이템
 @export var start_items: Dictionary = {}
@@ -107,7 +106,6 @@ extends Resource
 @export var mood_base: int = 50
 @export var leave_mood: int = 15
 @export var leave_days: int = 3
-@export var leave_blocked_fear: int = 60
 ## 기분 이유 값 (residents.md 4장 표)
 @export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
 	"donated": -3, "worship_donated": 3, "castle": -3, "pious_castle": -5,
@@ -120,15 +118,12 @@ extends Resource
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
 ## 영주 집 둘레 (칸): 의심만 (C-022: 기분 · 공포는 없앰). 다른 건물 반경 효과는 없음 (C-109)
 @export var castle_radius: float = 6.0
-@export var castle_fear: int = 5
-## 기분·공포·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 공포 80↑ −10%, 부지런함 ±10%
+## 기분·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 부지런함 ±10% (얼어붙은 마을 −10%는 통치 저울, C-157)
 @export var mood_high: int = 80
 @export var mood_low: int = 30
 @export var eff_mood_high: float = 0.1
 @export var eff_mood_low: float = -0.2
 @export var eff_anemia: float = -0.2
-@export var fear_freeze: int = 80
-@export var eff_fear_freeze: float = -0.1
 @export var eff_diligent: float = 0.1
 ## 필요 막대: 배부름 70↑ / 빈혈 50↓ / 심한 빈혈 25↓ (일 못 함)
 @export var fed_threshold: int = 70
@@ -178,9 +173,8 @@ extends Resource
 ## 헌혈 1번: 피 1 × 피 맛 × (1 + 그 영지민 공포%), 혈액량 −30
 @export var donation_blood: float = 1.0
 @export var donation_cost: int = 30
-## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40, 짜내기는 공포 +2)
+## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40). 저울은 통치 저울 묶음 (C-157)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
-@export var squeeze_fear: int = 2
 ## 혈액량 회복 하루 +10 (C-109: 식당 근처 보너스 없음), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
 @export var blood_regen_trait: int = 5
@@ -231,7 +225,6 @@ extends Resource
 @export var oath_ghoul_max: int = 3
 @export var oath_candidates: int = 3
 @export var ghoul_loyalty: int = 60
-@export var ghoul_fear: int = 70
 
 @export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
 ## 무너진 벽을 치우는 값 (2레벨: 서가 · 두 번째 작업대, 5 ~ 7줄 연구, 임시)
@@ -253,12 +246,10 @@ extends Resource
 @export var prisoner_donate_blood_by_stage: PackedInt32Array = PackedInt32Array([2, 2, 3])
 @export var prisoner_donate_health: int = 20
 @export var execute_blood: int = 10
-@export var execute_fear: int = 3
 @export var full_prison_blood: int = 5
 @export var interrogations: int = 3
-## 설득 성공 = 40% + 영지 공포 × 0.3%. 실패하면 그날 탈옥 확률 ×2
+## 설득 성공 = 40% (+ 통치 저울 「엄격」 +10%p, C-157). 실패하면 그날 탈옥 확률 ×2
 @export var persuade_base: float = 0.4
-@export var persuade_per_fear: float = 0.003
 ## 설득·몸값 외 신앙형 동료 충성 −3 (처형)
 @export var faith_execute_loyalty: int = -3
 
@@ -301,10 +292,8 @@ extends Resource
 ## 귀중품은 정가 +20%, 남는 밤 재료는 정가 50%
 @export var valuable_sell_mult: float = 1.2
 @export var material_sell_mult: float = 0.5
-## 흥정: 핀치가 영지에 있으면 −15%, 영지 공포 60↑ −20%
+## 흥정: 핀치가 징세소 감독 −20% (공포의 길 · 얼어붙은 마을 −20%는 통치 저울 표, C-157)
 @export var haggle_finch: float = 0.2  # C-052: 핀치가 징세소를 감독하면 장날 −20%
-@export var haggle_fear: float = 0.2
-@export var haggle_fear_threshold: int = 60
 ## 피 상한 (C-022): 영주 집이 보관, 영주 집 레벨(= 영지 단계)마다 100 → 1단계 100 · 2단계 200 · 3단계 300
 @export var blood_cap_per_level: int = 100
 ## 고기 1 → 식량 3 (귀환 시)
@@ -316,8 +305,6 @@ extends Resource
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.5
-## 공포 N↑이면 버섯 동굴에서 피버섯 (하루 처음 캔 버섯에 피 +2)
-@export var blood_mushroom_fear: int = 60
 
 @export_group("대장간 (equipment.md, buildings.md 7-2)")
 ## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p
@@ -495,9 +482,9 @@ extends Resource
 @export var interrogation_intel: int = 2
 @export var interrogation_persuade: float = 0.2
 @export var interrogation_execute_blood: int = 5
-## 핏빛 예배당: 매일 영지민 2명 숭배자로, 영지민 공포의 10% → 충성, 교회 포로 설득 +30%, 아벨 충성 −5/일
+## 핏빛 예배당: 매일 영지민 2명 숭배자로, 통치 저울 +5 (C-157), 교회 포로 설득 +30%, 아벨 충성 −5/일
 @export var chapel_converts: int = 2
-@export var chapel_fear_to_loyalty: float = 0.1
+@export var chapel_scale: int = 5
 @export var chapel_persuade: float = 0.3
 @export var chapel_loyalty: Dictionary = {"priest": -5}
 ## 안개 제단: 농장 산출 −10%
@@ -629,10 +616,9 @@ extends Resource
 ## 준비: 피의 결계 (1웨이브 −1명) · 교회에 헌금 (2웨이브 사제 없음)
 @export var hunters_barrier_blood: int = 20
 @export var hunters_donation_gold: int = 100
-## 준비 (C-057): 함정 판자 20 · 철 10 (웨이브마다 앞줄 출혈) · 동료 모두 부르기 (감독 멈춤 → 예비 칸) · 자애의 길 민병 2칸
+## 준비 (C-057): 함정 판자 20 · 철 10 (웨이브마다 앞줄 출혈) · 동료 모두 부르기 (감독 멈춤 → 예비 칸) · 민병 (통치 저울 자애의 길 2칸 · 성녀 영주 3칸, C-157)
 @export var hunters_trap_plank: int = 20
 @export var hunters_trap_iron: int = 10
-@export var militia_count: int = 2
 ## 방어선 = 영주 집 가운데에서 이 반경(칸) 안의 방어 시설만 싸움에 들어옴
 @export var defense_radius: float = 8.0
 ## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 교단 심판관 최대 수
@@ -645,7 +631,8 @@ extends Resource
 @export var hunters_burn: PackedInt32Array = PackedInt32Array([2, 1, 0, 0])
 @export var hunters_leave_pct: PackedFloat32Array = PackedFloat32Array([0.10, 0.05, 0.0, 0.0])
 @export var hunters_leave_min: PackedInt32Array = PackedInt32Array([1, 3, 2, 0])
-@export var hunters_fear: PackedInt32Array = PackedInt32Array([10, 5, 0, 0])
+## 진격 결과 (지킨 웨이브 0 · 1 · 2 · 3) → 통치 저울 − (C-157)
+@export var hunters_scale: PackedInt32Array = PackedInt32Array([10, 5, 0, 0])
 ## 0웨이브 (또는 사냥을 나감): 다음 밤 영주 최대 HP −N%
 @export var hunters_zero_lord_hp_pct: int = 30
 ## 이기면: 피 (단계 1 · 2 · 3) · 은 조각 · 영지민 기분 +N (N일)
@@ -723,7 +710,6 @@ extends Resource
 @export var excuse_wit_bonus: float = 0.2
 @export var excuse_success_value: int = 5
 @export var excuse_fail_mult: float = 1.5
-@export var hush_fear: int = 5
 @export var hush_mood: int = 10
 ## 교회 헌금 (서재, 하루 1번, 2일부터): 단계별 금화 → 의심 −10
 @export var tithe_gold: PackedInt32Array = PackedInt32Array([50, 80, 120, 120])
@@ -733,7 +719,6 @@ extends Resource
 @export var trial_value: int = 30
 @export var trial_value_gossip: int = 40
 @export var trial_every: int = 7
-@export var trial_fear: int = 10
 @export var trial_mood: int = 5
 @export var trial_mood_days: int = 3
 @export var trial_minute: int = 720
@@ -743,18 +728,158 @@ extends Resource
 @export var fake_hunt_value_wanted: int = 10
 @export var fake_hunt_minutes: int = 60
 @export var fake_hunt_per_week: int = 2
-## 통치: 공포의 길 (공포 60↑) 의심 오름 ×0.7 · 세금 · 헌혈 · 효율 +10%, 밀고 (새벽, 기분 30↓ 영지민마다 5% → 의심 +10 · 그 사람 떠남)
-## 자애의 길 (기분 평균 70↑) 하루 감소 −8 · 기분 70↑는 의심 사건에 안 낌 · 헌혈해도 기분 안 상함
-@export var fear_path_at: int = 60
-@export var fear_path_gain: float = 0.7
-@export var fear_path_bonus: float = 0.1
-@export var informant_mood: int = 30
+## 밀고 (공포의 길 · 얼어붙은 마을, 새벽): 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10 · 그 사람 떠남 (C-158)
 @export var informant_chance: float = 0.05
 @export var informant_value: int = 10
-@export var kind_path_at: int = 70
-@export var kind_path_decay: int = 8
-## 면접 지원자: 평온 +1 · 수배 −1 · 장날 값: 소문 이상 +10%
+## 장날 값: 소문 이상 +10% (면접 지원자는 의심 10구간 suspicion_bands, C-161)
 @export var market_rumor_markup: float = 0.1
+
+@export_group("의심 10구간 (C-161, residents.md 10장)")
+## 구간 = 의심 ÷ 10 (0~9, 100은 10). 줄 하나 = 구간 하나 (0~9). 값은 임시 (C-004). 키:
+##   mood 영지민 기분 상시 (− 값은 저울 고마움↑이면 절반) · eff_pious 신앙심 특성 효율 · eff_all 모두 효율 (공포의 길↓은 안 받음)
+##   leave 「기분 band_leave_mood↓」 영지민이 하루에 떠날 확률 (공포의 길↓은 떠남 대신 밀고) · leave_max 하루 최대 가족 수 (0 = 끝 없음)
+##   applicants 면접 지원자 (4일부터) · chatter 말풍선 열쇠 ("" = 의심 말 없음) · market_items 장날 물건 +
+@export var suspicion_bands: Array[Dictionary] = [
+	{"mood": 3, "applicants": 1, "chatter": "sus0", "market_items": 1},
+	{"applicants": 1, "market_items": 1},
+	{"applicants": 1},
+	{"eff_pious": -0.05, "chatter": "sus1"},
+	{"eff_pious": -0.05, "chatter": "sus1"},
+	{"mood": -3, "eff_pious": -0.05, "chatter": "sus1"},
+	{"mood": -3, "eff_pious": -0.05, "chatter": "sus2"},
+	{"mood": -5, "eff_pious": -0.05, "leave": 0.1, "applicants": -1, "chatter": "sus2"},
+	{"mood": -5, "eff_all": -0.1, "leave": 0.1, "applicants": -1, "chatter": "sus3"},
+	{"mood": -8, "eff_all": -0.1, "leave": 0.2, "leave_max": 2, "applicants": -2, "chatter": "sus3"},
+]
+## 떠남 후보: 기분 이 값↓ · 저울 이 값↑이면 기분 − 절반 (고마움) · 저울 이 값↑이면 「경애」 · 「숭배」는 기분 − · 효율 − · 떠남을 안 받음 (자애의 길)
+@export var band_leave_mood: int = 30
+@export var band_half_scale: int = 20
+@export var band_exempt_scale: int = 50
+## 남작의 보고서 (70↑, 한 번): 감찰 전이면 감찰 「의심」 판정 기준 − · 최후통첩 (90↑ 처음 새벽 한 번): 모든 영지민 기분 − (일)
+@export var baron_report_from: int = 70
+@export var baron_report_audit: int = 10
+@export var ultimatum_from: int = 90
+@export var ultimatum_mood: int = 3
+@export var ultimatum_days: int = 3
+## 늑대 거래 (60↑, 서재, N일에 한 번): 피 → 그 밤 서 영지 시야 +1칸 또는 서 전투 한 번 늑대 지원 · 늑대 굴 피난 (80↑, 런에 한 번): 피 → 예고된 교단의 진격 하루 미룸
+@export var wolf_trade_from: int = 60
+@export var wolf_trade_every: int = 3
+@export var wolf_trade_blood: int = 20
+@export var wolf_den_from: int = 80
+@export var wolf_den_blood: int = 50
+## 현상 수배서 (80↑): 잡으면 금화 + · 조각 1, 조각 N개를 태우면 의심 −
+@export var bounty_from: int = 80
+@export var bounty_gold: int = 15
+@export var bounty_scraps_burn: int = 3
+@export var bounty_burn_value: int = 15
+## 남작의 끄나풀 (40↑): 잡으면 다음 새벽 의심 −
+@export var spy_from: int = 40
+@export var spy_value: int = 5
+
+@export_group("통치 저울 (C-157, residents.md 10-2장)")
+## 저울 하나 −100 (공포) ~ +100 (자애), 새 게임 0. 새벽마다 0 쪽으로 scale_drift
+@export var start_scale: int = 0
+@export var scale_drift: int = 2
+## 옛 저장 (영지민마다 공포 0~100): 저울 = −평균 × 이 값 (임시)
+@export var scale_from_old_fear: float = 0.8
+## 7단계 (아래 경계 min부터, 낮은 쪽 먼저). 빈 키 = 효과 없음. 키:
+##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
+##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 헌혈 + · no_petitions 청원 없음 · haggle 상인 값 −
+##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · excuse 세바스 [둘러댄다] %p · leave_days 떠나기 기준 +일
+##   checkup_mood 검진 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 헌혈 기분 안 상함
+##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 헌혈 기분 +
+@export var scale_stages: Array[Dictionary] = [
+	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "eff": -0.1, "sus_gain": -0.5, "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
+		"tax": 0.15, "donation": 0.15, "no_petitions": true, "haggle": 0.2},
+	{"stage": -2, "min": -79, "name": "공포의 길", "icon": "☠", "eff": 0.1, "sus_gain": -0.3, "no_leave": true, "inform": 1.0, "tax": 0.1, "donation": 0.1, "haggle": 0.2},
+	{"stage": -1, "min": -49, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
+	{"stage": 0, "min": -19, "name": "보통", "icon": "", "sus_gain": -0.1},
+	{"stage": 1, "min": 20, "name": "고마움", "icon": "♥", "excuse": 0.1, "leave_days": 1, "checkup_mood": 2},
+	{"stage": 2, "min": 50, "name": "자애의 길", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 2},
+	{"stage": 3, "min": 80, "name": "성녀 영주", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 3,
+		"embrace": 90, "no_trial": true, "hospital_slots": 2, "volunteer_mood": 2},
+]
+## 저울을 움직이는 것 (− 공포 쪽 / + 자애 쪽, 크기만): 의심 사건 [입을 막는다] · 알현 경고 · 칭찬 · 청원 들어줌
+@export var scale_hush: int = 5
+@export var scale_warn: int = 3
+@export var scale_praise: int = 2
+@export var scale_petition_yes: int = 3
+## 하루 (새벽): 굶주린 영지민이 있으면 − · 노숙 0 · 굶주림 0이면 + · 기분 평균 scale_mood_at↑ + · 떠나려는 사람을 보내 줌 +
+@export var scale_hungry_day: int = 1
+@export var scale_fed_day: int = 1
+@export var scale_mood_day: int = 1
+@export var scale_mood_at: int = 70
+@export var scale_let_go: int = 2
+## 포로 (첫 포로 뒤): 교수대 세움 − (철거 +) · 처형 − · 심문 − · 풀어 줌 +
+@export var scale_gallows: int = 10
+@export var scale_execute: int = 10
+@export var scale_interrogate: int = 2
+@export var scale_release: int = 3
+## 마녀 재판 − · 헌혈 짜내기 한 날 − · 광장 축제 + · 검진 N명마다 + · 헌혈 가볍게 N일 연속 +
+@export var scale_trial: int = 15
+@export var scale_squeeze_day: int = 2
+@export var scale_festival: int = 3
+@export var scale_checkup_every: int = 5
+@export var scale_checkup: int = 1
+@export var scale_light_days: int = 3
+@export var scale_light: int = 1
+## 옛 공포 출처를 저울로 옮긴 것 (C-157 임시, C-004): 포로가 굶어 · 짜여 죽음 · 영지민을 구울로 · 혈족 의식 · 억지 혈족
+@export var scale_prisoner_died: int = 1
+@export var scale_ghoul_resident: int = 2
+@export var scale_kin: int = 3
+@export var scale_kin_forced: int = 10
+
+@export_group("저울 사건 (C-159, day-events.md 9장)")
+## 이 날부터 (1~3일 감찰 기간엔 안 나옴) · 하루 최대 1개, 조건이 맞으면 이 확률 · 같은 사건은 N일에 한 번 · 이 사이(06:00부터 분) 무작위 시각에 뜸
+@export var scale_event_from_day: int = 4
+@export var scale_event_chance: float = 1.0
+@export var scale_event_gap: int = 5
+@export var scale_event_from: int = 120
+@export var scale_event_to: int = 600
+## 사건 6개 (위에서부터 먼저 고름 = 저울 끝 쪽 먼저). 조건: scale_at_most · scale_at_least · attitude_count {태도: 명 이상}
+## who: 사건에 낀 사람 (grudge = 「원망」 중 아무나 · leaving = 「떠날 마음」 → 「원망」 → 기분 낮은 순, 가족째) · auto: 선택 없이 아침에 처리
+## 선택 효과: scale 저울 · suspicion 의심 · gold 금화 · food 식량 · mood 기분 (mood_who person · family · all, mood_days 일) · leave 그 가족 떠남 · say 대사
+## 글은 가안 (writer가 다듬음)
+@export var scale_events: Array[Dictionary] = [
+	{"id": "night_flight", "name": "야반도주", "scale_at_most": -80, "who": "leaving",
+		"text": "새벽 성문 앞, %s네 식구가 짐 보따리를 지고 서 있습니다. 「…가게 해 주십시오.」 (가안)",
+		"choices": [{"id": "let_go", "label": "보내 준다", "leave": true, "scale": 3, "suspicion": 5},
+			{"id": "hold", "label": "붙잡는다", "scale": -5, "mood": -10, "mood_who": "family", "mood_days": 5}]},
+	{"id": "night_letter", "name": "밤의 편지", "scale_at_most": -50, "attitude_count": {"grudge": 2}, "who": "grudge",
+		"text": "세바스가 교회로 가던 편지 한 통을 가로챘습니다. 쓴 사람은 %s. (가안)",
+		"choices": [{"id": "summon", "label": "쓴 사람을 부른다", "scale": -5, "mood": -5, "mood_who": "person", "mood_days": 3},
+			{"id": "rewrite", "label": "편지를 고쳐 쓴다", "suspicion": 3}]},
+	{"id": "closed_evening", "name": "문 닫힌 저녁", "scale_at_most": -20,
+		"text": "해가 지기도 전에 거리가 텅 비었습니다. 덧문 닫는 소리만 이어집니다. (가안)",
+		"choices": [{"id": "leave_be", "label": "그대로 둔다", "scale": -1},
+			{"id": "rumor", "label": "세바스가 「영애께서 산책을 좋아하신다」 소문을 낸다", "gold": -20, "scale": 3}]},
+	{"id": "shield", "name": "감싸 주기", "scale_at_least": 80, "auto": true,
+		"text": "수상한 나그네가 영주님 이야기를 캐묻자, 영지민들이 「우리 영주님은 그런 분이 아니오」 하고 돌려보냈습니다. (가안)"},
+	{"id": "cough_syrup", "name": "기침약", "scale_at_least": 50,
+		"text": "영지민이 영주님 기침에 좋다며 약초를 달여 왔습니다. 김이 모락모락. (가안)",
+		"choices": [{"id": "drink", "label": "마신다", "suspicion": -3, "say": "미라벨: 「…끔찍한 맛이군.」"},
+			{"id": "sebas", "label": "세바스가 대신 받는다"}]},
+	{"id": "flowers", "name": "창가의 꽃", "scale_at_least": 20,
+		"text": "영주 집 창 아래에 누가 들꽃 한 다발을 두고 갔습니다. (가안)",
+		"choices": [{"id": "accept", "label": "받는다", "scale": 1},
+			{"id": "bread", "label": "답례로 빵을 돌린다", "food": -5, "mood": 3, "mood_who": "all", "mood_days": 2}]},
+]
+
+@export_group("영지민 태도 (C-158, residents.md 4-1장)")
+## 태도는 저장하지 않고 기분 + 저울 + 특성으로 매번 계산 (ResidentBook.attitude). 기분 경계는 위 mood_low (30) · leave_mood (15)를 같이 씀
+## 경애: 기분 이 값↑ · 저울 이 값↑ (신앙심 깊음은 _pious↑)
+@export var attitude_adore_mood: int = 70
+@export var attitude_adore_scale: int = 50
+@export var attitude_adore_scale_pious: int = 80
+## 눈치: 기분 이 값↓ · 저울 attitude_wary_scale ~ (attitude_fear_scale + 1) (−20 ~ −49)
+@export var attitude_wary_mood: int = 40
+@export var attitude_wary_scale: int = -20
+## 겁먹음 · 원망: 저울 이 값↓ (겁쟁이는 겁먹음만 _coward↓부터). 원망 = 기분 mood_low↓ (30↓), 겁먹음 = 그 위
+@export var attitude_fear_scale: int = -50
+@export var attitude_fear_scale_coward: int = -20
+## 경애 효율 + · 겁먹음: 영주 집 gaze_radius칸 안에서 걷는 속도 ×(1 + 이 값)
+@export var attitude_adore_eff: float = 0.05
+@export var attitude_scared_walk: float = 0.3
 
 @export_group("아이 (residents.md 8장, C-020)")
 ## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25
@@ -869,7 +994,6 @@ extends Resource
 @export var festival_drunk_mood: int = 5
 @export var festival_fatigue: int = -20
 @export var festival_suspicion: int = -5
-@export var festival_fear: int = -3
 ## C-068 고백 시간 (20시): 남녀가 있으면 1쌍 · 짝 없는 어른 N명마다 1쌍 더 · 최대 M쌍 · 기분 「고백」 · 같은 집 · 같은 일터면 뽑힐 확률 ×2
 @export var confession_hour: int = 20
 @export var confession_per: int = 6
@@ -921,9 +1045,9 @@ extends Resource
 @export var battle_event_deadline: int = 120
 ## 영주 + 영지에 있는 동료 최대 N명
 @export var battle_party_max: int = 4
-## 날뛰는 구울: 이기면 영지민 전체 공포 +N, 안 가면 영지민 하나 부상(구울에 물림) + 공포 +N
-@export var rampage_win_fear: int = 3
-@export var rampage_fail_fear: int = 5
+## 날뛰는 구울: 이기면 통치 저울 −N, 안 가면 영지민 하나 부상(구울에 물림) + 저울 −N (C-157)
+@export var rampage_win_scale: int = 3
+@export var rampage_fail_scale: int = 5
 ## 탈옥: 포로가 있으면 사건 후보. 도와준 영지민이 낄 확률 (충성이 가장 낮은 영지민)
 @export var jailbreak_helper_chance: float = 0.5
 @export var jailbreak_fail_tension: int = 5

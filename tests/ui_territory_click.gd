@@ -460,6 +460,28 @@ func _run() -> void:
 	await _press(library)
 	await process_frame
 	_check(not scene._t.life.unread, "서재를 열면 안 읽음 표시가 사라짐")
+	# C-161 의심 10구간: 서재 구간 줄 · 늑대 거래 · 수배서 조각 · 게이지 눈금 · 툴팁
+	var sus_was: int = scene._t.suspicion
+	scene._t.suspicion = 65
+	scene._t.blood = maxi(scene._t.blood, 100)
+	scene._t.secret.bounty_scraps = 3
+	scene._tabs.refresh()
+	scene._refresh()
+	await process_frame
+	var wolf: Button = scene.find_child("WolfTrade_ally", true, false)
+	_check(scene.find_child("BandLine", true, false) != null and wolf != null and not wolf.disabled and scene.find_child("BurnScraps", true, false) != null, "서재: 구간 줄 · 늑대 거래 (65) · 수배서 조각 태우기")
+	if wolf != null:
+		await _press(wolf)
+		await process_frame
+	_check(scene._t.secret.wolf_tonight() == "ally", "늑대 거래 [지원] 클릭 → 오늘 밤 늑대 지원")
+	var burn: Button = scene.find_child("BurnScraps", true, false)
+	if burn != null:
+		await _press(burn)
+		await process_frame
+	_check(scene._t.secret.bounty_scraps == 0 and scene._t.suspicion == 50, "조각 3개 태우기 → 의심 −15 (%d)" % scene._t.suspicion)
+	var chip: Control = scene.find_child("SuspicionChip", true, false)
+	_check(chip != null and chip.find_child("SuspicionTicks", true, false) != null and chip.tooltip_text.contains("구간 50~59"), "의심 칸: 눈금 10 · 툴팁 「구간 50~59」")
+	scene._t.suspicion = sus_was
 	scene._tabs.toggle("")  # 서재 창 닫기 (영주 집 창은 그대로)
 	scene._refresh()
 	await process_frame

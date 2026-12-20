@@ -691,10 +691,22 @@ func _fill_library(box: VBoxContainer) -> void:
 		hud._popup_line(box, String(page.get("text", "")))
 
 
-## 서재 맨 위: 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
+## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
 func _fill_suspicion(box: VBoxContainer) -> void:
 	var sec: SecretLogic = _t.secret
-	hud._popup_title(box, "%s %d · %s%s" % [sec.gauge_name(), _t.suspicion, sec.stage_name(), " · " + sec.path_name() if sec.path_name() != "" else ""])
+	hud._popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
+	hud._popup_line(box, sec.scale_next_text(), hud.DIM)
+	var scale_label: Label = box.get_child(box.get_child_count() - 1)
+	scale_label.name = "ScaleNext"
+	scale_label.tooltip_text = sec.scale_text()
+	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	hud._popup_line(box, sec.scale_text())
+	hud._popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
+	hud._popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
+	var band_label: Label = box.get_child(box.get_child_count() - 1)
+	band_label.name = "BandLine"
+	band_label.tooltip_text = sec.band_tooltip()
+	band_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	var reason: String = sec.tithe_block_reason()
 	var tithe: Button = hud._popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
 		var line: String = sec.pay_tithe()
@@ -741,10 +753,9 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 				refresh(), toll_why != "" or scene._day_done, toll_why)
 			toll.name = "Envoy_" + realm
 	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 북 영지 분노 −15, 하루 1번
-		var fr: FieldRules = load("res://data/field/rules.tres")
 		for kind: String in ["gold", "steel"]:
 			var why: String = run.tribute_block(kind)
-			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % fr.tribute_gold if kind == "gold" else "강철 %d" % fr.tribute_iron, fr.rage_tribute]
+			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % run.tribute_cost(kind) if kind == "gold" else "강철 %d" % run.tribute_cost(kind), run.tribute_rage()]  # 의심 구간 값 (C-161)
 			var b: Button = hud._popup_button(box, label, func() -> void:
 				var said: String = run.pay_tribute(kind)
 				if said != "":
@@ -753,11 +764,15 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 				scene._refresh()
 				refresh(), why != "" or scene._day_done, why)
 			b.name = "Tribute_" + kind
+	_fill_band_trades(box, sec)
 	if not sec.trial.is_empty():
 		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
 		hud._popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
+	elif sec.trial_due() and sec.trial_block() != "":  # 성녀 영주: 회색 버튼 (C-157)
+		var no_trial: Button = hud._popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
+		no_trial.name = "TrialButton"
 	elif sec.trial_open():
-		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d)" % [_t.rules.trial_value, _t.rules.trial_value_gossip], hud.WARN)
+		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
 		var pick := OptionButton.new()
 		pick.name = "TrialPick"
 		pick.focus_mode = Control.FOCUS_NONE
@@ -775,6 +790,35 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 			scene._refresh()
 			refresh(), scene._day_done)
 		go.name = "TrialButton"
+
+
+## 의심 구간 거래 (C-161): 늑대 거래 (60↑) · 늑대 굴 피난 (80↑, 예고된 진격) · 현상 수배서 조각 태우기
+func _fill_band_trades(box: VBoxContainer, sec: SecretLogic) -> void:
+	var r: TerritoryRules = _t.rules
+	var act: Callable = func(line: String) -> void:
+		if line != "":
+			scene._log(line)
+			scene._prompt.text = line
+		scene._refresh()
+		refresh()
+	if _t.suspicion >= r.wolf_trade_from:
+		var tonight: String = sec.wolf_tonight()
+		if tonight != "":
+			hud._popup_line(box, "늑대 거래: 오늘 밤 %s" % ("서 영지 시야 +1칸" if tonight == "sight" else "서 전투 한 번 늑대 지원"), hud.WARN)
+		else:
+			var why: String = sec.wolf_trade_block()
+			for pick: String in ["sight", "ally"]:
+				var b: Button = hud._popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [r.wolf_trade_blood, "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
+					func() -> void: act.call(sec.wolf_trade(pick)), why != "" or scene._day_done, why)
+				b.name = "WolfTrade_" + pick
+	if _t.suspicion >= r.wolf_den_from or sec.wolf_den_used:
+		var den_why: String = sec.wolf_den_block()
+		var den: Button = hud._popup_button(box, "늑대 굴 피난 (피 %d → 교단의 진격 하루 미룸, 한 번)" % r.wolf_den_blood, func() -> void: act.call(sec.wolf_den()), den_why != "" or scene._day_done, den_why)
+		den.name = "WolfDen"
+	if sec.bounty_scraps > 0:
+		var burn_why: String = sec.burn_scraps_block()
+		var burn: Button = hud._popup_button(box, "현상 수배서 조각 태우기 (%d/%d → 의심 −%d)" % [sec.bounty_scraps, r.bounty_scraps_burn, r.bounty_burn_value], func() -> void: act.call(sec.burn_scraps()), burn_why != "" or scene._day_done, burn_why)
+		burn.name = "BurnScraps"
 
 
 ## 계획: 맨 위에 최근 사건 3줄 (할 일 칸 · 경고 묶음은 옮겨 온 그대로 아래에)

@@ -439,8 +439,18 @@ func _next_step(a: Dictionary) -> void:
 	var cost: float = 1.4142 if d.x != 0 and d.y != 0 else 1.0
 	if _terr().is_road(a.path[0]) and _terr().is_road(a.cell):
 		cost /= _terr().road_speed()  # 도로에서 도로로 걸으면 빠름 (C-052)
+	if _scared_near_castle(a):  # 태도 「겁먹음」: 영주 집 가까이선 서둘러 지나감 (C-158)
+		cost /= 1.0 + _rules().attitude_scared_walk
 	a.step_cost = cost
 	a.step = cost
+
+
+## 겁먹은 영지민이 영주 집 gaze_radius칸 안에 있나
+func _scared_near_castle(a: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	if not String(a.get("key", "")).begins_with("p:") or Vector2(a.cell).distance_to(t.castle_center()) > _rules().gaze_radius:
+		return false
+	return t.book.attitude_now(a.who) == "scared"
 
 
 ## 1분 걷기. 도착했으면 true

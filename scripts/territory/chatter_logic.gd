@@ -1,13 +1,11 @@
 class_name ChatterLogic
 extends RefCounted
 ## 영지민 혼잣말 (2026-12-09): 머리 위 말풍선. 누가 · 무슨 말을 할지만 정함 (그리는 건 화면).
-## 처지에 따라 말이 달라요: 살림살이 문제 (집 · 배고픔 · 피로 · 빈혈 · 일 없음) > 의심 · 관계 · 사건 > 기분.
+## 처지에 따라 말이 달라요: 살림살이 문제 (집 · 배고픔 · 피로 · 빈혈 · 일 없음) > 의심 · 관계 · 사건 > 태도 (따름이면 기분, C-158).
 ## 같은 사람은 게임 시간 COOLDOWN_MIN분에 한 번. 저장하지 않음 (지나가는 말).
 
 const TABLE_PATH: String = "res://data/territory/chatter.tres"
 const COOLDOWN_MIN: int = 120
-## 의심 단계 (마을 의심 이상이면 그 단계 말)
-const SUSPICION_STEPS: Array[int] = [30, 60, 80]
 ## 갈래별 무게: 문제가 있는 사람이 먼저 말함
 const WEIGHT: Dictionary = {"need": 6, "suspicion": 3, "event": 3, "mood": 1}
 
@@ -47,10 +45,9 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 	if t.idle_people().has(p):  # 노는 영지민 (C-052: 칸 없음 · 반경에 할 일이 떨어짐)
 		out.append({"key": "idle", "group": "need"})
 	# 의심
-	for i in range(SUSPICION_STEPS.size() - 1, -1, -1):
-		if t.suspicion >= SUSPICION_STEPS[i]:
-			out.append({"key": "sus%d" % (i + 1), "group": "suspicion"})
-			break
+	var sus_key: String = String(t.secret.band_effect("chatter", ""))  # 의심 구간 (C-161): 0~9 sus0 「좋은 분」 · 30 sus1 · 60 sus2 · 80 sus3
+	if sus_key != "":
+		out.append({"key": sus_key, "group": "suspicion"})
 	# 관계 · 사건
 	var crush: int = t.life.crush_of(int(p.id))
 	if crush >= 0 and not book.by_id(crush).is_empty():
@@ -63,9 +60,13 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 
 	if String(p.get("job", "")) == "build" and t.under_construction() > 0:
 		out.append({"key": "building", "group": "event"})
-	# 기분
+	# 태도 (C-158): 따름은 기분 말 · 겁먹음은 말 없음 (떨림 아이콘만) · 나머지는 태도 말 「att_<태도>」
 	var mood: int = book.mood(p)
-	out.append({"key": "mood_bad" if mood <= 40 else ("mood_good" if mood >= 70 else "mood_mid"), "group": "mood"})
+	var att: String = book.attitude(p, mood)
+	if att == "follow":
+		out.append({"key": "mood_bad" if mood <= 40 else ("mood_good" if mood >= 70 else "mood_mid"), "group": "mood"})
+	elif att != "scared":
+		out.append({"key": "att_" + att, "group": "mood"})
 	return out.filter(func(x: Dictionary) -> bool: return not (table.lines.get(x.key, []) as Array).is_empty())
 
 
@@ -100,6 +101,8 @@ func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 ## 문제가 있는 사람일수록 뽑힐 확률이 높음. 말하면 그 사람은 COOLDOWN_MIN분 동안 조용
 func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
 	var t: TerritoryLogic = _t.get_ref()
+	if bool(t.secret.scale_effect("no_chatter", false)):  # 통치 저울 얼어붙은 마을: 혼잣말 없음 (C-157)
+		return {}
 	var now: int = _now()
 	var pool: Array[Dictionary] = []
 	var weights: Array[int] = []

@@ -14,14 +14,15 @@ const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
 	["check", "", 24.0, false],
-	["name", "이름", 116.0, true],
+	["name", "이름", 108.0, true],
 	["state", "상태", 32.0, false],
-	["work", "일터", 124.0, true],
+	["attitude", "태도", 76.0, false],
+	["work", "일터", 116.0, true],
 	["skill", "솜씨", 82.0, true],
 	["mood", "기분", 54.0, true],
 	["fatigue", "피로", 54.0, true],
 	["hunger", "배고픔", 54.0, true],
-	["home", "집", 88.0, true],
+	["home", "집", 80.0, true],
 	["go", "", 30.0, false],
 ]
 const GAP: int = 4
@@ -31,7 +32,7 @@ const HEAD_H: float = 24.0
 ## 처음 누를 때 방향: true = 큰 값(또는 나쁜 쪽)이 위. 다시 누르면 반대
 const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mood": false, "fatigue": true, "hunger": false, "home": false}
 ## 거르기 버튼 줄: [key, 글]. "anemia"(빈혈)는 경고에서 왔을 때만 한 칸 더
-const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"]]
+const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"], ["unrest", "원망·떠날 마음"]]
 
 var scene: Node
 ## 정렬 칸 · 반대로 · 이름 찾기 · 상세에 보이는 사람 · 체크한 사람 {id: true}
@@ -257,6 +258,8 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 			return t.resident_matches(p, filter)
 		"worn":  # 지침 · 배고픔
 			return t.resident_matches(p, "tired") or t.hunger_stage(p) > 0
+		"unrest":  # 태도 원망 · 떠날 마음 (C-158)
+			return t.book.attitude(p) in ["grudge", "leaving"]
 	return p.job == filter
 
 
@@ -340,7 +343,7 @@ func _fill_chips() -> void:
 	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
 	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
 	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", Color.WHITE, "")
-	_chip("skull", "공포 %d" % t.fear, "공포", Color.WHITE, "")
+	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], Color.WHITE, "")
 	if not t.life.crushes.is_empty():
 		_chip("", "♥? %d쌍" % t.life.crushes.size(), "썸 타는 쌍 — 사람을 골라 「상태창 ▸」에서 「같은 집에」", HEART, "")
 
@@ -437,8 +440,8 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d · 공포 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
-		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.fear_of(p), book.activity(p),
+	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
 		", ".join(skills) if not skills.is_empty() else "없음"]
 	button.pressed.connect(func() -> void:
 		pick = id
@@ -488,6 +491,15 @@ func _row(p: Dictionary, mood: int) -> Button:
 	state.name = "RowState_%d" % id
 	state.add_child(_state_icon(p))
 	row.add_child(_cell(state, _width("state"), ROW_H))
+	# 태도: 아이콘 + 이름 (C-158)
+	var att: String = book.attitude(p, mood)
+	var att_label := Label.new()
+	att_label.name = "RowAttitude_%d" % id
+	att_label.clip_text = true
+	att_label.text = "%s %s" % [book.attitude_icon(att), book.attitude_name(att)]
+	att_label.add_theme_font_size_override("font_size", 12)
+	att_label.add_theme_color_override("font_color", attitude_color(att))
+	row.add_child(_cell(att_label, _width("attitude"), ROW_H))
 	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
 	var job_pick := OptionButton.new()
 	job_pick.name = "RowJob_%d" % id
@@ -552,6 +564,18 @@ func _row(p: Dictionary, mood: int) -> Button:
 	interactive.append(go)
 	_ignore_mouse(row, interactive)
 	return button
+
+
+## 태도 글자 색: 원망 · 떠날 마음 빨강 · 겁먹음 · 눈치 노랑 · 경애 · 숭배 초록 · 따름 흐림
+static func attitude_color(att: String) -> Color:
+	match att:
+		"grudge", "leaving":
+			return TerritoryHud.BAD
+		"scared", "wary":
+			return TerritoryHud.WARN
+		"adore", "worship":
+			return TerritoryHud.GOOD
+	return TerritoryHud.DIM
 
 
 func _ignore_mouse(node: Node, keep: Array[Control]) -> void:
@@ -790,20 +814,22 @@ func _fill_detail(mood: int) -> void:
 	bars.columns = 3
 	bars.add_theme_constant_override("h_separation", 6)
 	bars.add_theme_constant_override("v_separation", 2)
-	for stat: Array in [["포만감", int(p.satiety), true], ["피로", int(p.fatigue), false], ["혈액량", int(p.blood_vol), true], ["건강", int(p.health), true]]:
+	for stat: Array in [["포만감", int(p.satiety), true, "satiety"], ["피로", int(p.fatigue), false, "fatigue"], ["혈액량", int(p.blood_vol), true, "blood_vol"]]:  # 건강은 화면에서 뺌 (C-158)
 		var key := Label.new()
 		key.text = String(stat[0])
 		key.custom_minimum_size.x = 44
 		key.add_theme_font_size_override("font_size", 12)
 		key.add_theme_color_override("font_color", TerritoryHud.DIM)
 		bars.add_child(key)
-		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 150.0))
+		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 120.0))
 		var num := Label.new()
-		num.text = str(int(stat[1]))
+		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[3]), int(stat[1]))]).strip_edges()
 		num.add_theme_font_size_override("font_size", 12)
 		bars.add_child(num)
 	_detail.add_child(bars)
-	_detail_label("기분 %d" % mood, 14, Color.WHITE)
+	_detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, Color.WHITE)
+	var att: String = book.attitude(p, mood)  # 태도와 그 이유 한 줄 (C-158)
+	_detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
 	var reasons: Array[Dictionary] = book.mood_reasons(p)
 	for r in reasons.slice(0, 6):
 		_detail_label("· %s %+d" % [r.text, r.value], 12, TerritoryHud.GOOD if int(r.value) > 0 else (TerritoryHud.BAD if int(r.value) < 0 else TerritoryHud.DIM))

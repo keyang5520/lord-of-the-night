@@ -104,7 +104,7 @@ func roll_festival(blocked: bool = false) -> bool:
 	return t.rng.randf() < _rules().festival_chance
 
 
-## [열어 준다]: 휴식 중이 아닌 영지민이 모임 → 기분 「축제」 (술꾼 더 · 칙령 「광장 축제」 더) · 의심 · 공포. 사건 문장
+## [열어 준다]: 휴식 중이 아닌 영지민이 모임 → 기분 「축제」 (술꾼 더 · 칙령 「광장 축제」 더) · 의심 · 통치 저울 +3 (C-157). 사건 문장
 func open_festival() -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -123,8 +123,8 @@ func open_festival() -> String:
 		t.book.add_memory_text(p, "festival", "축제", mood, r.festival_mood_days)
 		n += 1
 	t.secret.add(r.festival_suspicion)
-	t.book.add_fear_all(r.festival_fear)
-	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · 공포 %d)" % [n, r.festival_mood, r.festival_suspicion, r.festival_fear]
+	t.add_scale(r.scale_festival, "광장 축제")
+	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · 저울 +%d)" % [n, r.festival_mood, r.festival_suspicion, r.scale_festival]
 
 
 ## 짝이 없는 어른 (같은 방에 남녀 딱 둘이 아님)
@@ -411,10 +411,15 @@ func gaze(p: Dictionary) -> String:
 		gaze_day = t.day
 		gaze_used = 0
 	gaze_used += 1
-	p.charm_until = _now() + _rules().gaze_minutes
+	p.charm_until = _now() + gaze_minutes()
 	var sus: int = gaze_suspicion()
 	t.secret.add(sus, "창가의 눈빛")
-	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, _rules().gaze_minutes / 60, sus, gaze_left()]
+	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, gaze_minutes() / 60, sus, gaze_left()]
+
+
+## 눈빛 한 번이 가는 시간 (분): 4시간, 통치 저울 엄격 +1시간 (C-157)
+func gaze_minutes() -> int:
+	return _rules().gaze_minutes + int(_terr().secret.scale_effect("gaze_minutes", 0))
 
 
 ## 눈빛 한 번의 의심 (목마른 영주면 × 2 — 굶주린 눈은 감추기 어려움)

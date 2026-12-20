@@ -13,10 +13,10 @@ build_seconds = 360
 unlock_stage = 2
 unlock_by = "stage"
 unlock_arg = "2"
-effect_text = "행복 +10 (한 번만). 공포 -5. 저녁 20% 광장 축제"
+effect_text = "행복 +10 (한 번만). 저녁 20% 광장 축제 (축제마다 저울 +3)"
 category = "decor"
 purpose = "축제가 열리는 마을 광장"
-tooltip = PackedStringArray("행복 +10 (한 번만) · 공포 −5", "저녁 20% 광장 축제")
+tooltip = PackedStringArray("행복 +10 (한 번만)", "저녁 20% 광장 축제 (축제마다 저울 +3)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 2,

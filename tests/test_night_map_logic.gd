@@ -60,6 +60,7 @@ func _init() -> void:
 	_run("C-141: 메인 하위 단계 · 서브 퀘스트 · 일지 · 퀘스트 보상", _test_quests)
 	_run("C-163 익숙해진 땅: 띠 · 열쇠 · [자동] 잠금", _test_familiar_land)
 	_run("C-163 즉결: 조건 · [싸운다] / [즉결] · 같은 시드 자동 전투와 같음", _test_instant)
+	_run("C-161: 의심 10구간 → 밤 지도 (끄나풀 · 현상금 사냥꾼 · 수도원 +1레벨 · 종 · 늑대 거래)", _test_suspicion_bands)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -1272,7 +1273,7 @@ func _test_run() -> void:
 	var gained: Dictionary = run.end_night_map(night)
 	_check(gained.blood == 14 and gained.gold == 7 and gained.residents == 2, "06:00 이후 귀환: 30% 손실 (영지민은 그대로)")
 	_check(run.territory.blood == mini(blood_before + 14, run.territory.blood_cap()), "피는 영지로")
-	_check(run.territory.suspicion == suspicion_before + 8, "다음 날 의심 +8")
+	_check(run.territory.suspicion == suspicion_before + roundi(8 * 0.9), "다음 날 의심 +8 (통치 저울 보통 −10% → +7, C-157)")
 	var notes: Array = run.last_night.get("notes", [])
 	var plain_notes: Array = notes.filter(func(n: String) -> bool: return not n.begins_with("✦") and not n.begins_with("★"))  # 퀘스트 줄 (C-141)은 빼고
 	_check(plain_notes.size() == 2 and String(plain_notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
@@ -2409,3 +2410,79 @@ func _test_instant() -> void:
 	night.act("instant")
 	_check(opts.has("instant") and asks.size() == 4 and not bool(asks[3].get("instant", false)) and night._tier(String((asks[3].enemies as Array)[-1])) != BattleTypes.Tier.NORMAL,
 		"더 털기 [즉결]: 정예가 섞이면 직접 싸움 (%s · %s · %d)" % [asks[-1].enemies, opts, asks.size()])
+## C-161: 의심 10구간이 밤 지도에 거는 것
+func _realm_site(night: NightMapLogic, realm: String) -> String:
+	for sd: Dictionary in night.map.sites:
+		if String(sd.get("realm", "")) == realm and String(sd.get("role", "")) == "" and int(sd.get("near_k", 0)) < night.rules.rage_from_k:
+			return String(sd.id)
+	return ""
+
+
+func _test_suspicion_bands() -> void:
+	# 종 (90↑): 교회 핀 + 순찰대 핀 하나 더
+	var night := _night(10)
+	night.suspicion_stage = 3
+	night.sus.bell = true
+	night.place_pins()
+	var bells: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return bool(p.get("bell", false)))
+	var churches: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "church")
+	_check(bells.size() == 1 and bool(bells[0].patrol) and (bells[0].battles as Array).size() == 2, "90↑ 종: 순찰대 핀 +1 (교회 핀 모두 %d)" % churches.size())
+	# 수도원 70↑: 남 영지 적 +1레벨 (핀 레벨 그대로, 전투 레벨 +1)
+	var s2 := _night(10)
+	var south: String = _realm_site(s2, "south")
+	var pin: Dictionary = _pin("beast", south, ["wolf"], 4)
+	_check(s2.pin_level(pin) == 4, "의심 낮음: 남 핀 레벨 그대로")
+	s2.sus.south_level = 1
+	_check(s2.pin_level(pin) == 5 and s2.pin_level(_pin("beast", _realm_site(s2, "east"), ["wolf"], 4)) == 4, "70↑: 남 영지만 +1레벨")
+	# 끄나풀 · 현상금 사냥꾼: 그 영지 첫 전투에 섞임 → 이기면 잡은 셈
+	var e := _night(10)
+	e.sus.spy = true
+	e.sus.bounty = true
+	var east: String = _realm_site(e, "east")
+	_stand(e, east)
+	e.pins[east] = _pin("bandit_camp", east, ["bandit|bandit_archer", "bandit"], 3)
+	var got: Array = []
+	e.battle_requested.connect(func(req: Dictionary) -> void: got.append(req))
+	e._request_pin_battle(e.pins[east])
+	var first: Dictionary = got[0] if not got.is_empty() else {}
+	_check((first.get("enemies", []) as Array).has("baron_spy") and (first.get("enemies", []) as Array).has("bounty_hunter"), "동 첫 전투: 끄나풀 + 현상금 사냥꾼 (%s)" % [first.get("enemies", [])])
+	e.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(e.sus.spies_caught == 1 and e.sus.hunters_caught == 1, "이기면 잡은 셈 (끄나풀 1 · 사냥꾼 1)")
+	if int(e.pins[east].index) < (e.pins[east].battles as Array).size():
+		e._request_pin_battle(e.pins[east])
+		_check(not (got[-1].enemies as Array).has("baron_spy"), "같은 영지 두 번째 전투: 안 섞임")
+		e.resolve_battle(BattleLogic.Result.VICTORY)
+	# 늑대 거래: 시야 +1 · 지원 (서 전투 한 번)
+	var w := _night(10)
+	var west: String = _realm_site(w, "west")
+	var base_sight: int = w.sight_of(west)
+	w.sus.wolf = "sight"
+	_check(w.sight_of(west) == base_sight + 1 and w.sight_of(_realm_site(w, "east")) == w.rules.sight_steps, "늑대 거래 시야: 서 영지 +1칸")
+	w.sus.wolf = "ally"
+	_stand(w, west)
+	w.pins[west] = _pin("beast", west, ["wolf"], 2)
+	var reqs: Array = []
+	w.battle_requested.connect(func(req: Dictionary) -> void: reqs.append(req))
+	w._request_pin_battle(w.pins[west])
+	_check(not reqs.is_empty() and String(reqs[0].guest) == "wolf", "늑대 거래 지원: 서 전투에 손님 「wolf」")
+	# 저장
+	var copy := NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())), e.rules)
+	_check(copy.sus.spy and copy.sus.spies_caught == 1 and copy.sus.fought.has("east"), "중단 저장: 밤 의심 효과")
+	# 런: 밤 시작 때 채움 · 밤 끝에 잡은 것 → 영지
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 3
+	run.start()
+	run.opening.skip()
+	run.prologue = false
+	run.territory.suspicion = 85
+	run.territory.blood = 100
+	var rn: NightMapLogic = run.make_night_map()
+	_check(rn.sus.value == 85 and rn.sus.spy and rn.sus.bounty and rn.sus.south_level == 1 and not rn.sus.bell, "런: 의심 85 → 끄나풀 · 사냥꾼 · 수도원 +1 · 종 없음")
+	rn.sus.spies_caught = 1
+	rn.sus.hunters_caught = 1
+	rn.minutes = rn.night_length - 60
+	var gold0: int = run.territory.gold
+	var sus0: int = run.territory.suspicion
+	run.end_night_map(rn)
+	var notes: Array = run.last_night.get("notes", [])
+	_check(run.territory.secret.bounty_scraps == 1 and run.territory.gold >= gold0 + run.territory.rules.bounty_gold and run.territory.suspicion < sus0 and notes.any(func(n: String) -> bool: return n.contains("끄나풀")), "밤 끝: 조각 1 · 금화 +15 · 의심 −5 · 새벽 한 줄")

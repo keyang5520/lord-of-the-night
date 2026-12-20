@@ -78,9 +78,9 @@ static func apply_damage(t: TerritoryLogic, held: int, prep: Dictionary) -> Arra
 	var leave: int = leave_count(t.book.people.size(), held, r, bool(prep.get("hide", false)))
 	if leave > 0:
 		lines.append_array(_leave(t, leave))
-	if r.hunters_fear[held] > 0:
-		t.book.add_fear_all(r.hunters_fear[held])
-		lines.append("영지 공포 +%d." % r.hunters_fear[held])
+	if r.hunters_scale[held] > 0:  # 진격 패배: 통치 저울 − (C-157)
+		t.add_scale(-r.hunters_scale[held], "진격 패배")
+		lines.append("통치 저울 −%d." % r.hunters_scale[held])
 	return lines
 
 

@@ -729,9 +729,12 @@ func _draw_map(c: Control) -> void:
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
 		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 48), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, 520, 11, Color((info.color as Color).lightened(0.3), 0.7))
+	var sus_line: String = sus_realm_line(realm)
+	if sus_line != "":  # 의심 효과 한 줄 (C-161): 규칙 줄 아래
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 63), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 520, 11, Color(1.0, 0.6, 0.5, 0.8))
 	if _night.alarm > 0 or realm == "north":  # 북 경보 종 (C-097)
 		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
-		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 66), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
+		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 80 if sus_line != "" else 66), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = []
 	if _fly_to == "" and not _night.returned:
@@ -869,6 +872,13 @@ func _draw_faces(c: Control) -> void:
 		if realm == "east" and _run != null and _run.territory != null and _run.territory.audit.envoy_choice != "":  # C-136: 남작의 사자 뒤 제국 태양 문장
 			label += " ☀"
 		c.draw_string(ThemeDB.fallback_font, at - Vector2(90, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(info.color as Color, 0.55))
+
+
+## 의심 효과 한 줄 (C-161): 그 밤 시작 때 의심으로 「의심 70↑ — 수도원 적 +1레벨」 ("" = 없음)
+func sus_realm_line(realm: String) -> String:
+	if realm == "" or _night == null or _run == null or _run.territory == null:
+		return ""
+	return SecretLogic.band_realm_line(_night.sus.value, realm, _night.rules, _run.territory.rules)
 
 
 ## 이 자리를 그리나: 드러난 자리만 (안 보이는 자리 · 길은 아무것도 안 그림. 거점 · 강한 몹 · 핵심부 아이콘은 따로)

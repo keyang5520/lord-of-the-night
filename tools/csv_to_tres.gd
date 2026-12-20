@@ -515,7 +515,6 @@ func _make_building(row: Dictionary) -> void:
 	building.upkeep_kin = int(row.get("upkeep_kin", "0"))
 	building.aura_radius = float(row.get("aura_radius", "0"))
 	building.aura_mood = int(row.get("aura_mood", "0"))
-	building.aura_fear = int(row.get("aura_fear", "0"))
 	building.aura_text = row.get("aura_text", "")
 	building.night_bonus = row.get("night_bonus", "")
 	building.slots_owner = int(row.get("slots_owner", "0"))
