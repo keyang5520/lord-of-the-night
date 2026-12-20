@@ -169,6 +169,9 @@ var side_state: Dictionary = {}
 var artisans_owned: Array[String] = []
 ## 박쥐 둥지 (설계도): 피 냄새 비용 0
 var scent_blood_free: bool = false
+## 포탈 건물 (C-171): 한 밤 건너가기 최대 (0 = 건물 없음) · 남은 횟수. RunState가 set_portal_level로 넣음
+var portal_hops_max: int = 0
+var portal_hops_left: int = 0
 ## 자리 id → 핀 {kind, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, scented}
 var pins: Dictionary = {}
 ## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·blood·residents·exp) → 수
@@ -2964,6 +2967,50 @@ func _base_open_options(options: Array[Dictionary]) -> void:
 		buy.reason = "오늘 밤 모은 금화 %d 필요" % rules.peddler_gold
 	options.append(buy)
 	options.append(_option("end_night", "여기서 밤을 끝낸다 (포탈로 성에)"))
+	if portal_hops_max > 0:  # 포탈 건물 (C-171): 다른 열린 거점으로 건너가기
+		var hop: Dictionary = _option("portal_hop", "포탈로 건너간다 (포탈 %d/%d)" % [portal_hops_left, portal_hops_max])
+		if portal_hops_left <= 0:
+			hop.enabled = false
+			hop.reason = "오늘 밤 포탈은 다 썼다 (포탈 0/%d)" % portal_hops_max
+		elif portal_hop_targets().is_empty():
+			hop.enabled = false
+			hop.reason = "건너갈 다른 열린 거점이 없다"
+		options.append(hop)
+
+
+## 포탈 건물 레벨 → 이 밤 건너가기 횟수 (C-171): 0 없음 · 1 = 1번 · 2 = 3번
+func set_portal_level(level: int) -> void:
+	portal_hops_max = rules.portal_hops[clampi(level, 1, rules.portal_hops.size()) - 1] if level > 0 else 0
+	portal_hops_left = portal_hops_max
+
+
+## 건너갈 수 있는 열린 거점 (C-171): 지금 자리 말고 · 열림 · 오늘 밤 포위된 거점은 빼고 (문지기 안쪽 거점은 문지기를 잡아야 열리니 그대로)
+func portal_hop_targets() -> Array[String]:
+	var list: Array[String] = []
+	for id: String in map.sites_by_role("base"):
+		if id == site or not base_open(id) or not site_open(id):
+			continue
+		if id == siege_site and String(pin_at(id).get("kind", "")) == "siege":
+			continue
+		list.append(id)
+	return list
+
+
+## 건너가기를 할 수 있나: 포탈 건물 · 남은 횟수 · 지금 자리가 열린 거점 · 갈 곳
+func can_portal_hop() -> bool:
+	return portal_hops_left > 0 and site_role(site) == "base" and base_open(site) and not returned and not is_waiting_battle() and not portal_hop_targets().is_empty()
+
+
+## 포탈로 건너감 (C-171): 0분 · 전투 없음 · 가운데 칸 일 없음. 도착한 거점 핀 창이 그대로 열림
+func portal_hop(to: String) -> String:
+	if not can_portal_hop() or not portal_hop_targets().has(to):
+		return ""
+	portal_hops_left -= 1
+	chain = 0
+	chain_hot = false
+	var text: String = _arrive(to, 0, "포탈로 %s → %s (0분 · 포탈 %d/%d)" % [String(map.site(site).name), String(map.site(to).name), portal_hops_left, portal_hops_max])
+	_arrive_pin()
+	return text
 
 
 ## 거점 의뢰 (C-117): 거점에서 두 칸 안의 보통 자리 하나에 의뢰 핀 (그 구역 무리 · 레벨 +). 이기면 그 거점의 포탈이 열림
@@ -4249,7 +4296,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left}
 
 
 static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
@@ -4295,6 +4342,8 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.side_state = d.get("side_state", {}).duplicate(true)
 	night.artisans_owned.assign(d.get("artisans_owned", []))
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
+	night.portal_hops_max = int(d.get("portal_hops_max", 0))
+	night.portal_hops_left = int(d.get("portal_hops_left", 0))
 	night.alarm = int(d.get("alarm", 0))
 	night.minutes = int(d.minutes)
 	night.site = String(d.site)

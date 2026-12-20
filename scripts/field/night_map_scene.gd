@@ -432,6 +432,9 @@ func _apply_costs() -> void:
 
 
 func _act(option: String) -> void:
+	if option == "portal_hop":  # 포탈 건물 (C-171): 건너갈 열린 거점 고르기 작은 창
+		_ask_portal_hop()
+		return
 	if option in ["finale", "surrender"]:  # 핵심부 결전 (C-119): 확인 창 — 돌아갈 수 없음
 		if ConfirmBox.is_open():
 			return
@@ -446,6 +449,32 @@ func _act(option: String) -> void:
 	_clear_pin_box()
 	_night.act(option)
 	_after_action()
+
+
+## 포탈로 건너가기 (C-171): 열린 거점 목록 (이름 · 영지 · 칸) → 고르면 0분 이동
+func _ask_portal_hop() -> void:
+	if ConfirmBox.is_open() or not _night.can_portal_hop():
+		return
+	var picks: Array[String] = []
+	var list := VBoxContainer.new()
+	list.name = "PortalHopList"
+	list.add_theme_constant_override("separation", 4)
+	for id: String in _night.portal_hop_targets():
+		var b := Button.new()
+		b.name = "Hop_" + id
+		b.focus_mode = Control.FOCUS_NONE
+		var realm: String = _night.site_realm(id)
+		b.text = "%s · %s%s" % [String(_night.map.site(id).name), String(NightMapData.REALMS[realm].name) if realm != "" else "교차 마을", (" · " + _night.kind_text(id)) if _night.kind_text(id) != "" else ""]
+		b.pressed.connect(func() -> void:
+			picks.append(id)
+			ConfirmBox.close_any())
+		list.add_child(b)
+	ConfirmBox.ask("어느 거점으로 건너갈까요?", ["포탈 %d/%d · 0분 · 전투 없음" % [_night.portal_hops_left, _night.portal_hops_max]], Callable(), func() -> void:
+		if picks.is_empty():
+			return
+		_clear_pin_box()
+		_night.portal_hop(picks[0])
+		_after_action(), {"no_only": true, "no_text": "그만두기", "no_name": "PortalHopCancel", "extra": [list]})
 
 
 ## 어둠의 상인 「검은 마차」 (C-099): 상점 화면을 어두운 색 · 사기만으로. 산 장비는 런 가방으로, 사람 · 노예는 새벽에
@@ -1347,8 +1376,9 @@ func _refresh() -> void:
 			if key != "blood":
 				carried += int(_night.loot[key])
 	var chain: String = "  ⚔ 연쇄 %d" % _night.chain if _night.chain > 0 else ("  ⚔ 옆 칸 전투로 가면 사냥 연쇄" if _night.chain_hot else "")
-	_info.text = "%d일 밤 · 🩸 %d · 🎒 %d%s%s%s" % [_night.day, _night.blood_left(), carried, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "", chain,
-		"  · " + _run.counter_text() if _run.counter_text() != "" else ""]
+	_info.text = "%d일 밤 · 🩸 %d · 🎒 %d%s%s%s%s" % [_night.day, _night.blood_left(), carried, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "", chain,
+		"  · " + _run.counter_text() if _run.counter_text() != "" else "",
+		" · 포탈 %d/%d" % [_night.portal_hops_left, _night.portal_hops_max] if _night.portal_hops_max > 0 else ""]  # 포탈 건너가기 (C-171)
 	var tip: PackedStringArray = ["%d일 밤 · %s" % [_night.day, _night.map.display_name], "영지 피 %d" % _night.blood_left(),
 		"오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")]
 	if _night.suspicion > 0:

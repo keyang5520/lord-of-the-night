@@ -2181,25 +2181,13 @@ func _show_portal(from_portal: bool = false) -> void:
 	box.yes_button.disabled = region.is_empty()
 
 
-## 포탈 건물 (C-112 ④, screens.md ⑱-2): 출전 위치 고르기 → 고르면 성문 확인 창과 같은 흐름 (그 밤만 거기서 출전)
+## 포탈 건물 (C-171, screens.md ⑱-2): 출전 위치는 성문에서만. 이 건물은 밤 도중 열린 거점끼리 건너가기 (한 밤 n번)
 func _show_portal_pick() -> void:
 	_hud.close_popup()
 	var level: int = _run.portal_level()
-	var list := VBoxContainer.new()
-	list.name = "PortalPicks"
-	list.add_theme_constant_override("separation", 4)
-	for o in _run.portal_options():
-		var pick := Button.new()
-		pick.name = "Pick_" + String(o.id)
-		pick.text = String(o.name)
-		pick.focus_mode = Control.FOCUS_NONE
-		pick.pressed.connect(func() -> void:
-			ConfirmBox.close_any()
-			_run.set_portal_pick(String(o.id))
-			_show_portal(true))
-		list.add_child(pick)
-	var note: String = "밤 지도에서 포탈 거점까지 걸어가 마을 일을 풀면 여기에 나와요."
-	ConfirmBox.ask("%s — 어디서 출전할까요?" % ("불안정한 포탈" if level == 1 else "포탈"), [note], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "extra": [list]})
+	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 2) - 1]
+	var notes: Array = ["출전 위치는 성문에서 고르십시오.", "밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다] → 다른 열린 거점으로 (0분 · 전투 없음)" % hops]
+	ConfirmBox.ask("%s" % ("불안정한 포탈" if level == 1 else "포탈"), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 
 
 ## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)

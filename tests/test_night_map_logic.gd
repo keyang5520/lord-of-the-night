@@ -646,13 +646,28 @@ func _test_bases() -> void:
 	_check(from.site == "n_t7" and from.home_site == "n_t7" and from.minutes == 0 and from.home_minutes() == 0 and not from.is_waiting_battle() and not from.pin_here().is_empty(), "거점에서 출발: 이동 0분 · 전투 없음 · 거점 핀 그대로")
 	run.set_deploy("n_t14")
 	_check(run.deploy_site == "castle", "안 열린 곳은 못 고름 → 성")
+	_check(from.portal_hops_max == 0 and not from.pin_options().any(func(o: Dictionary) -> bool: return o.id == "portal_hop"), "포탈 건물이 없으면 [포탈로 건너간다] 없음 (C-171)")
 	run.territory.buildings.append({"id": "portal", "uid": 99001, "days_left": 0, "level": 1, "pos": Vector2i(-50, -50)})
-	run.set_portal_pick("n_t7")
-	_check(run.portal_pick == "n_t7" and run.portal_options().size() == run.deploy_options().size(), "포탈 건물: 성문과 같은 후보 (성 + 열린 거점)")
-	run.set_portal_pick("w_t1")
-	_check(run.portal_pick == "", "후보가 아닌 자리는 못 고름")
+	run.set_deploy("n_t7")
+	var hop_to: String = String(from.map.sites_by_role("base", "east").filter(func(id: String) -> bool: return int(from.map.site(id).get("trunk_k", 0)) == 14 or String(id).begins_with("e_"))[0])
+	run.field_flags["base_open:" + hop_to] = true
+	var hop: NightMapLogic = run.make_night_map()
+	var hop_opt: Array = hop.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "portal_hop")
+	_check(hop.portal_hops_max == 1 and hop.portal_hops_left == 1 and hop_opt.size() == 1 and bool(hop_opt[0].enabled) and hop.portal_hop_targets() == [hop_to], "포탈 1레벨: 한 밤 1번 · 거점 핀 창에 [포탈로 건너간다] (C-171, %s)" % [hop.portal_hop_targets()])
+	var at_min: int = hop.minutes
+	_check(hop.portal_hop(hop_to) != "" and hop.site == hop_to and hop.minutes == at_min and not hop.is_waiting_battle() and hop.portal_hops_left == 0, "건너가기: 0분 · 전투 없음 → %s" % hop_to)
+	var used: Array = hop.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "portal_hop")
+	_check(used.size() == 1 and not bool(used[0].enabled) and String(used[0].reason).contains("포탈 0/1") and hop.portal_hop("n_t7") == "", "두 번째는 회색 「포탈 0/1」")
+	var hop_load: NightMapLogic = NightMapLogic.from_dict(hop.to_dict(), hop.rules)
+	_check(hop_load.portal_hops_left == 0 and hop_load.portal_hops_max == 1, "밤 중 저장에 남은 횟수")
+	run.territory.buildings[-1].level = 2
+	var hop2: NightMapLogic = run.make_night_map()
+	_check(hop2.portal_hops_max == 3 and hop2.portal_hops_left == 3, "포탈 2레벨: 한 밤 3번")
+	hop2.siege_site = hop_to
+	hop2.pins[hop_to] = {"kind": "siege", "site": hop_to, "battles": ["wolf"], "index": 0, "done": false}
+	_check(not hop2.portal_hop_targets().has(hop_to) and not hop2.can_portal_hop(), "포위된 거점은 목록에 없음")
 	run.field_flags["hostile:dwarf_village"] = true
-	_check(run.deploy_options().size() == 1, "적대가 된 마을 거점은 닫힘")
+	_check(not run.deploy_options().any(func(o: Dictionary) -> bool: return o.id == "n_t7"), "적대가 된 마을 거점은 닫힘")
 
 
 func _test_small_events() -> void:

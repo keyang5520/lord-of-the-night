@@ -3265,6 +3265,7 @@ func make_night_map() -> NightMapLogic:
 		night.home_site = start_site
 	night.site = night.home_site
 	portal_pick = ""
+	night.set_portal_level(portal_level())  # 포탈 건물 (C-171): 밤 도중 열린 거점끼리 건너가기
 	night.blood_pool = territory.blood if territory != null else blood
 	if territory != null and territory.castle.dwarf_returned > 0:  # 드워프 포로 돌려보내기 −20씩 (C-053 ⑥)
 		dwarf_rage = maxi(dwarf_rage - territory.castle.dwarf_returned * night.rules.rage_prisoner_return, rage_floor())  # C-135 바닥
