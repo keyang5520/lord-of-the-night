@@ -3238,7 +3238,7 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 			"blueprint":
 				if territory != null:
 					var got: String = territory.grant_blueprint(rng, String(sp.get("id", "")))
-					notes.append("설계도를 얻었습니다: %s" % (TerritoryLogic.building_data(got).display_name if got != "" else "(더 얻을 설계도 없음 — 금화 50으로)"))
+					notes.append("설계도를 얻었습니다: %s" % (TerritoryLogic.building_data(got).display_name + territory.last_blueprint_bonus if got != "" else "(더 얻을 설계도 없음 — 금화 50으로)"))  # + 재료 (C-173)
 					if got == "":
 						territory.gold += 50
 
@@ -3741,9 +3741,9 @@ func spoil_info(entry: String) -> Dictionary:
 			info.name = tdata.display_name
 			info.text = String(TRINKET_TEXT.get(tdata.option, tdata.option)) + " · 같은 것을 또 얻으면 「+」 (최대 HP +5%씩)"
 			info.plus = gear.any(func(g: Dictionary) -> bool: return g.id == id)
-		"blueprint":  # 설계도 (C-054)
+		"blueprint":  # 설계도 (C-054) + 그 건물 마법 재료 (C-173)
 			var data: BuildingData = TerritoryLogic.building_data(id)
-			info.name = data.display_name if data != null else id
+			info.name = (data.display_name if data != null else id) + (territory.blueprint_bonus_text(id) if territory != null else "")
 			info.text = " · ".join(data.tooltip) if data != null else ""
 		"visitor":  # 찾아온 사람 (C-054): 숙련 ★3, 드물게 장인
 			if id == "sup" or id == "hunter":  # 감독 ★2 · 사냥꾼 ★3 (C-099)

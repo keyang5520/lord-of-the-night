@@ -175,6 +175,9 @@ var bush_ripe_day: Dictionary = {}
 var _bushes: Array[String] = []
 ## 가진 설계도 (C-054): 건물 id. 있어야 그 설계도 건물을 지음 (영지에 하나씩)
 var blueprints: Array[String] = []
+## 설계도와 같이 마법 재료를 이미 받은 건물 (C-173, 처음 한 번만) · 방금 준 재료 글 「 + 그림자 비단 3」 (화면 · 보고가 씀)
+var blueprint_mats: Array[String] = []
+var last_blueprint_bonus: String = ""
 ## 볼크 걸작 (C-052): 무기 강화 +1 더를 쓴 날
 var masterwork_day: int = -1
 ## 영지민 한 명씩 + 구울 (residents.md, thralls.md)
@@ -650,8 +653,10 @@ func artisan_kinds() -> Array[String]:
 
 ## 설계도 하나 주기 (C-053 · C-054): want가 있고 아직 없으면 그것, 아니면 아직 없는 설계도 건물 중 무작위. 다 있으면 ""
 func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
+	last_blueprint_bonus = ""
 	if want != "" and not blueprints.has(want) and building_data(want) != null:
 		blueprints.append(want)
+		_give_blueprint_mats(want)
 		return want
 	var options: Array[String] = []
 	for file_name in DirAccess.get_files_at("res://data/buildings/"):
@@ -664,7 +669,35 @@ func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
 		return ""
 	var got: String = options[roll.randi_range(0, options.size() - 1)]
 	blueprints.append(got)
+	_give_blueprint_mats(got)
 	return got
+
+
+## 설계도와 같이 받는 마법 재료 (C-173): 그 건물 cost_magic 한 번 지을 만큼 · 처음 한 번만 · 포탈 설계도는 빼기. {} = 없음
+func blueprint_bonus(id: String) -> Dictionary:
+	var data: BuildingData = building_data(id)
+	if id == "portal" or blueprint_mats.has(id) or data == null:
+		return {}
+	return data.cost_magic.duplicate()
+
+
+## 「 + 그림자 비단 3」 (없으면 "")
+func blueprint_bonus_text(id: String) -> String:
+	var parts: PackedStringArray = []
+	var bonus: Dictionary = blueprint_bonus(id)
+	for key: String in bonus:
+		parts.append("%s %d" % [resource_name(key), int(bonus[key])])
+	return " + " + " · ".join(parts) if not parts.is_empty() else ""
+
+
+func _give_blueprint_mats(id: String) -> void:
+	last_blueprint_bonus = blueprint_bonus_text(id)
+	var bonus: Dictionary = blueprint_bonus(id)
+	if bonus.is_empty():
+		return
+	blueprint_mats.append(id)
+	for key: String in bonus:
+		gain(key, int(bonus[key]))  # 상한을 넘으면 넘친 물건 창 (logistics)
 
 
 ## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
@@ -2687,7 +2720,7 @@ func to_dict() -> Dictionary:
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "boss_stage": boss_stage,
-		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "band_events": band_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "masterwork_day": masterwork_day,
+		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "band_events": band_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "blueprint_mats": blueprint_mats.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
 		"directive": directive, "directive_day": directive_day, "clears_today": clears_today, "clear_jobs": clear_jobs.map(func(j: Dictionary) -> Dictionary:
@@ -2864,6 +2897,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.masterwork_day = int(d.get("masterwork_day", -1))
 	for id in d.get("blueprints", []):
 		t.blueprints.append(String(id))
+	for id in d.get("blueprint_mats", []):
+		t.blueprint_mats.append(String(id))
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))
