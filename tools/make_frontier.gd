@@ -1,7 +1,8 @@
-## 밤 지도 한 장 (C-117): 영지(성)가 가운데, 이웃 영지 4곳 (서 · 동 · 남 · 북)마다 줄기 23칸 + 가지 + 잔가지, 영지 사이 길 12.
-## docs/data/night_sites.csv (자리 · 좌표) · night_roads.csv (길)을 읽어 data/field/maps/frontier.tres 를 만든다 (다시 돌리면 덮어씀).
+## 밤 지도 한 장 (C-117 · C-175): 영지(성)가 가운데, 이웃 영지 4곳 (서 · 동 · 남 · 북)마다 줄기 23칸 + 가지 + 잔가지, 띠 4개 (성 둘레 원), 영지끼리 닿는 곳 16.
+## docs/data/night_sites.csv (자리 · 좌표 · 띠) · night_roads.csv (길)을 읽어 data/field/maps/frontier.tres 를 만든다 (다시 돌리면 덮어씀).
 ## 표는 docs/systems/field-play.md 4장. 실행: Godot --headless --path . --script res://tools/make_frontier.gd
 ## 자리 이름은 「구역 이름 · 종류」 자동, 거점 · 강한 몹 · 핵심부 이름은 CSV label. 적 레벨 = 줄기 칸 표 (가지 +0 · 잔가지 +1 · 남 지하는 층마다 +1)
+## 길 종류: trunk · branch · twig (나무) · cross_path 오솔길 · cross_link 닿는 길 · cross_portal 포탈 길 (가운데 · 끝에 대각선 포탈 거점) · hidden 숨은 길 (C-176)
 extends SceneTree
 
 const OUT: String = "res://data/field/maps/frontier.tres"
@@ -95,7 +96,7 @@ const FINALE: Dictionary = {
 
 ## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 브람 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
 ## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 사냥꾼 (브람)
-## story · fight_label = 도착하면 바로 싸우지 않고 글 → 버튼 (몰린 사냥꾼).
+## intro = 도착하면 바로 전투 앞 연출 (C-167 몰린 사냥꾼).
 ## 서장 (C-146): 서 줄기 1~5칸 한 줄, 앞 칸을 끝내야 다음 칸. tmult = [적 HP 배율, 적 공격력 배율] — 카드 · 아이템 · [자동] 없이도 이기게 (tests/balance_night_map.gd, C-004)
 const TUTORIAL: Dictionary = {
 	1: [
@@ -103,8 +104,8 @@ const TUTORIAL: Dictionary = {
 		# 첫 정예 (C-098): 늑대 우두머리 혼자 (영주 혼자), 이기면 흔적 ① 잿빛 털 · 매혹의 눈 (C-125)
 		{"site": "w_t2", "kind": "beast", "battles": ["wolf_alpha"], "level": 1, "lessons": [2], "title": "늑대 우두머리의 무리", "tclue": 1, "tmult": [0.6, 0.6]},
 		{"site": "w_t3", "kind": "clue", "tclue": 2},
-		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram", "tmult": [0.6, 0.6],
-			"story": "덫이 부서진 자리. 활을 든 사내가 등을 나무에 붙이고 섰다. 늑대 셋이 원을 좁힌다.", "fight_label": "뛰어든다"},
+		# C-167: 도착하면 바로 전투 앞 연출 (intro) → 전투
+		{"site": "w_t4", "kind": "beast", "battles": ["wolf|wolf|wolf"], "level": 1, "lessons": [3], "title": "몰린 사냥꾼", "tclue": 3, "guest": "h_bram", "tmult": [0.6, 0.6], "intro": "bram_rescue"},
 	],
 }
 
@@ -123,37 +124,26 @@ func _init() -> void:
 	for row in rows:
 		assert(not by_id.has(row.id), "자리 겹침 %s" % row.id)
 		by_id[row.id] = row
-	# 붙은 줄기 칸 (near_k): 줄기에서 가지 · 잔가지 길로 퍼뜨림. 교차 마을은 닿은 가지의 값
+	# 붙은 줄기 칸 (near_k) = CSV trunk_k (C-175: 가지 · 잔가지 · 숨은 칸도 붙은 줄기 칸이 적혀 있음)
 	var near: Dictionary = {"castle": 0}
-	var frontier: Array[String] = []
 	for row in rows:
-		if row.kind == "trunk":
-			near[row.id] = int(row.trunk_k)
-			frontier.append(row.id)
-	while not frontier.is_empty():
-		var cur: String = frontier.pop_front()
-		if cur.begins_with("x_"):
-			continue
-		for r in road_rows:
-			if r.kind == "trunk" or (r.kind == "cross" and not (String(r.a).begins_with("x_") or String(r.b).begins_with("x_"))):
-				continue
-			var other: String = r.b if r.a == cur else (r.a if r.b == cur else "")
-			if other != "" and not near.has(other):
-				near[other] = near[cur]
-				frontier.append(other)
+		near[row.id] = int(row.trunk_k) if row.trunk_k != "" else 0
+	# 잔가지 몇 번째 칸 (twig_i) · 잔가지 길이 (twig_depth): 잔가지 길만 따라 잔가지가 아닌 자리에서 몇 칸
+	var twig_i_of: Dictionary = _twig_steps(by_id, road_rows)
+	var twig_depth_of: Dictionary = _twig_depths(by_id, road_rows, twig_i_of)
 	var branch_cell: Dictionary = {}  # 가지 자리 → 그 가지의 몇 번째 칸
 	for row in rows:
 		var sid: String = row.id
 		var realm: String = row.realm
 		var kind: String = row.kind
 		var k: int = int(near.get(sid, 0))
-		var depth: int = int(row.twig_depth) if row.twig_depth != "" else 0
-		var twig_i: int = int(sid.get_slice("_", sid.get_slice_count("_") - 1).trim_prefix("w")) if kind == "twig" else 0
+		var depth: int = int(twig_depth_of.get(sid, 0))
+		var twig_i: int = int(twig_i_of.get(sid, 0))
 		var part_i: int = _part_index(k)
-		var site: Dictionary = {"id": sid, "realm": realm, "kind": kind, "trunk_k": int(row.trunk_k) if kind == "trunk" else 0, "near_k": k,
-			"twig_depth": depth, "twig_end": kind == "twig" and twig_i == depth, "role": row.role,
+		var site: Dictionary = {"id": sid, "realm": realm, "kind": kind, "trunk_k": int(row.trunk_k) if kind == "trunk" else 0, "near_k": k, "band": int(row.band),
+			"twig_depth": depth, "twig_end": kind == "twig" and _twig_leaf(sid, twig_i, road_rows, twig_i_of), "role": row.role,
 			"pos": Vector2(float(row.x), float(row.y)), "zone": "%s_%s" % [realm if realm != "" else "west", NightMapData.PARTS[part_i][1]], "pins": ""}
-		if kind == "branch":
+		if kind == "branch" and row.new != "1":  # 고정 장소는 C-117 가지에만 (새 가지 id는 칸 번호 규칙이 다름)
 			branch_cell[sid] = int(sid.get_slice("_", 2))
 		# 적 레벨
 		var level: int = TRUNK_LEVEL[clampi(k, 0, 23)]
@@ -174,6 +164,8 @@ func _init() -> void:
 		# 이름
 		if row.label != "":
 			site.name = row.label
+		elif kind == "hidden":  # 숨은 칸 (C-176): 이름은 NightMapLogic.HIDDEN
+			site.name = String(NightMapLogic.HIDDEN.get(String(row.role).trim_prefix("hidden_"), {}).get("name", "숨은 자리"))
 		elif kind == "twig" and realm == "south":
 			site.name = "%s · 지하 묘소 %d층" % [ZONES[realm][part_i][0], twig_i]
 		elif bool(site.get("crystal", false)):
@@ -196,7 +188,7 @@ func _init() -> void:
 	var fixed_left: Dictionary = FIXED.duplicate(true)
 	for site in map.sites:
 		var fixed: Dictionary = fixed_left.get(String(site.realm), {})
-		if site.kind != "branch" or not fixed.has(int(site.near_k)) or int(branch_cell[site.id]) != int(fixed[int(site.near_k)][0]):
+		if not branch_cell.has(site.id) or not fixed.has(int(site.near_k)) or int(branch_cell[site.id]) != int(fixed[int(site.near_k)][0]):
 			continue
 		var what: String = fixed[int(site.near_k)][1]
 		if what.begins_with("wanted:"):
@@ -222,6 +214,75 @@ func _init() -> void:
 	var err: int = ResourceSaver.save(map, OUT)
 	print("frontier.tres: 자리 %d · 길 %d · 구역 %d (%s)" % [map.sites.size(), map.roads.size(), map.zones.size(), "ok" if err == OK else "오류 %d" % err])
 	quit(0 if err == OK else 1)
+
+
+## 잔가지 자리 → 잔가지가 아닌 자리에서 잔가지 길로 몇 칸 (1부터)
+func _twig_steps(by_id: Dictionary, road_rows: Array[Dictionary]) -> Dictionary:
+	var links: Dictionary = {}
+	for r in road_rows:
+		if r.kind == "twig":
+			for pair: Array in [[String(r.a), String(r.b)], [String(r.b), String(r.a)]]:
+				if not links.has(pair[0]):
+					links[pair[0]] = []
+				(links[pair[0]] as Array).append(pair[1])
+	var steps: Dictionary = {}
+	var queue: Array[String] = []
+	for id: String in links:
+		if String(by_id[id].kind) != "twig":
+			steps[id] = 0
+			queue.append(id)
+	var head: int = 0
+	while head < queue.size():
+		var cur: String = queue[head]
+		head += 1
+		for other: String in links[cur]:
+			if not steps.has(other):
+				steps[other] = int(steps[cur]) + 1
+				queue.append(other)
+	for id: String in steps.keys():
+		if String(by_id[id].kind) != "twig":
+			steps.erase(id)
+	return steps
+
+
+## 잔가지 자리 → 그 잔가지 줄 (잔가지 길로 이어진 잔가지들)의 가장 먼 칸 수
+func _twig_depths(by_id: Dictionary, road_rows: Array[Dictionary], steps: Dictionary) -> Dictionary:
+	var group: Dictionary = {}  # 잔가지 → 묶음 번호
+	var links: Dictionary = {}
+	for r in road_rows:
+		if r.kind == "twig" and steps.has(r.a) and steps.has(r.b):
+			(links.get_or_add(String(r.a), []) as Array).append(String(r.b))
+			(links.get_or_add(String(r.b), []) as Array).append(String(r.a))
+	var depth_of: Dictionary = {}
+	for id: String in steps:
+		if group.has(id):
+			continue
+		var members: Array[String] = [id]
+		group[id] = true
+		var i: int = 0
+		while i < members.size():
+			for other: String in links.get(members[i], []):
+				if not group.has(other):
+					group[other] = true
+					members.append(other)
+			i += 1
+		var deepest: int = 0
+		for m in members:
+			deepest = maxi(deepest, int(steps[m]))
+		for m in members:
+			depth_of[m] = deepest
+	return depth_of
+
+
+## 잔가지 끝: 더 깊은 잔가지 칸이 이어지지 않음
+func _twig_leaf(sid: String, twig_i: int, road_rows: Array[Dictionary], steps: Dictionary) -> bool:
+	for r in road_rows:
+		if r.kind != "twig":
+			continue
+		var other: String = String(r.b) if r.a == sid else (String(r.a) if r.b == sid else "")
+		if other != "" and int(steps.get(other, 0)) > twig_i:
+			return false
+	return true
 
 
 func _part_index(k: int) -> int:

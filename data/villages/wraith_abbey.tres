@@ -52,6 +52,7 @@ tribute = {
 "votive_wax": 2
 }
 rumors = Array[String](["「지하 묘소 셋째 층 밑에 성자가 잠들어 있소. 등불 없이는 아무도 내려가지 못했지.」", "「남과 서 사이, 이름 없는 길 끝에 무너진 성이 있다 하오. 당신 같은 자들의 성이었지.」"])
+rumor_flag = "heard:saint_tomb,heard:vampire_keep"
 market = {
 "soul_ash": [15, 7],
 "votive_wax": [15, 7]

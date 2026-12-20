@@ -1259,16 +1259,23 @@ func _test_edict_effects() -> void:
 	run.edicts.assign(["bat_swarm", "shadow_lord", "late_return", "blood_hound"])
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.scout_left == base_night.scout_left + 1, "박쥐 떼: 박쥐 정찰 +1")
-	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == night.site_open(String(s.id))), "그림자 군주: 밤 +1시간 · 안개 없음")
+	_check(night.night_length == base_night.night_length + 60 and night.no_fog and night.map.sites.all(func(s: Dictionary) -> bool: return night.site_visible(String(s.id)) == (night.site_open(String(s.id)) and night.hidden_shown(String(s.id)))), "그림자 군주: 밤 +1시간 · 안개 없음 (숨은 칸만 빼고)")
 	_check(night.sun_grace == 30 and night.scent_free, "새벽 지각생 30분 · 피 냄새 비용 0")
 	run.edicts.assign(["outside_dawn", "bat_swarm", "sebas_wit", "night_atlas"])
 	night = run.make_night_map()
 	_check(night.night_length == base_night.night_length + 120 + 60, "관 밖의 새벽 +2시간 · 그림자 4장 +1시간")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), night.rules)
 	_check(loaded.night_length == night.night_length and loaded.sun_grace == night.sun_grace, "중단 저장에도 밤 길이 · 칙령 값")
+	# 숨은 자리 여는 값 (C-176): 출발 때 영지 등불 · 강철 수 → 밤에 쓴 만큼 새벽에 영지에서 뺌
+	run.territory.items["mana_lantern"] = 2
+	var steel_before: int = run.territory.amount_of("steel")
+	var stocked: NightMapLogic = run.make_night_map()
+	_check(int(stocked.stock_have.get("mana_lantern", 0)) == 2 and int(stocked.stock_have.get("steel", -1)) == steel_before, "숨은 자리: 밤에 영지 등불 · 강철 수를 앎")
+	night.stock_spent = {"mana_lantern": 1}
 	# 밤의 지도책: 새로 밝힌 자리마다 이동 −1% (다음 밤부터)
 	night.revealed = 5
 	run.end_night_map(night)
+	_check(int(run.territory.items.get("mana_lantern", 0)) == 1, "숨은 자리에 쓴 마석 등불 1개가 영지에서 빠짐")
 	_check(is_equal_approx(run.edict_value("night_atlas"), 5.0) and is_equal_approx(run.make_night_map().move_mult, 0.95), "밤의 지도책: 5곳 → 이동 −5%")
 	# 그림자 2장 · 세바스의 입담: 의심 사건 +10 → 절반 5 → −20% = 4
 	run.edicts.assign(["sebas_wit", "night_atlas"])

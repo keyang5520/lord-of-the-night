@@ -107,7 +107,7 @@ func _run() -> void:
 	var all_in: bool = true
 	for s in night.map.sites:
 		all_in = all_in and scene.MAP_RECT.has_point(scene._site_pos(String(s.id)))
-	_check(all_in, "전체 지도: 381자리가 모두 지도 칸 안")
+	_check(all_in, "전체 지도: 모든 자리가 지도 칸 안")
 	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
 	scene._zoom_step = 0
 	scene._redraw()
@@ -209,6 +209,7 @@ func _run() -> void:
 		_check(false, "보상 화면에 전리품 카드")
 
 	await _instant_part(gs)
+	await _auto_part(gs)
 	gs.delete_save()
 	gs.clear_suspend()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -250,3 +251,48 @@ func _instant_part(gs: Node) -> void:
 		ok.pressed.emit()
 	await _frames(3)
 	_check(not scene._instant_open and scene.find_child("InstantTitle", true, false) == null, "[확인] → 지도로")
+
+
+## 자동 이동 (C-174): 먼 칸 첫 클릭 = 미리보기 · 같은 칸 다시 클릭 = 자동 이동 (한 칸 0.4초) · Esc = 취소
+func _auto_part(gs: Node) -> void:
+	print("[자동 이동 (C-174)]")
+	gs.start_new_run()
+	gs.run.opening.skip()
+	gs.run.prologue = false
+	gs.run.night_index = 5
+	gs.night_map = null
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	var scene: Control = current_scene
+	var night: NightMapLogic = gs.night_map
+	night.pins.clear()
+	night.rules = night.rules.duplicate() as FieldRules
+	night.rules.small_chance = ""  # 빈 칸 기습이 끼어들지 않게
+	for at: String in ["w_t1", "w_t2", "w_t3"]:
+		night.flags["seen:" + at] = true
+	scene._refresh()
+	scene._redraw()
+	await _frames(2)
+	await _click(scene._site_pos("w_t3"))
+	var go: Button = _button(scene._pin_box, "AutoGo")
+	_check(scene._fly_to == "" and night.site == "castle" and scene._preview_to == "w_t3" and go != null and go.text.begins_with("출발 (3칸"), "먼 칸 첫 클릭 → 미리보기 + [출발 (3칸 · 도착)] (%s)" % (go.text if go else "?"))
+	var info: Label = scene.find_child("AutoInfo", true, false)
+	_check(info != null and info.text.contains("3칸") and info.text.contains("1시간 30분"), "오른쪽 창: ○○까지 3칸 · 1시간 30분 → 도착 · 돌아오기 (%s)" % (info.text if info else "?"))
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	scene._unhandled_input(esc)
+	_check(scene._preview_to == "", "Esc → 미리보기 취소")
+	await _click(scene._site_pos("w_t3"))
+	await _click(scene._site_pos("w_t3"))
+	_check(not scene._auto_path.is_empty() or scene._fly_to != "", "같은 칸 다시 클릭 → 자동 이동 시작 (확인 창 없음)")
+	await create_timer(1.0).timeout
+	await _frames(3)
+	var more: Button = _button(scene._pin_box, "AutoContinue")
+	_check(night.site == "w_t1" and scene._auto_path.is_empty() and more != null, "처음 들어선 영지 (서) → 첫 칸에서 멈춤 + [계속 가기] (%s)" % night.site)
+	if more == null:
+		return
+	more.pressed.emit()
+	await create_timer(1.2).timeout
+	await _frames(3)
+	_check(night.site == "w_t3" and night.clock_text() == "19:30" and scene._auto_path.is_empty(), "[계속 가기] → 남은 2칸 (0.4초씩) 도착 · 19:30 (한 칸씩 간 것과 같은 시간: %s)" % night.clock_text())

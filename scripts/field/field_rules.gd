@@ -138,8 +138,26 @@ extends Resource
 @export var clue_search_minutes: int = 10
 ## 영지 분노 (영지마다 0~100): 그 영지 n칸부터의 전투 + · 흔적 + · 경계 강적 · 문지기 처치 + · 거점 마을 의뢰 · 선물 − · 안 간 밤 −
 @export var rage_from_k: int = 8
-## 띠 (C-163 익숙해진 땅): 줄기 칸 (가지 · 잔가지는 붙은 줄기 칸) 띠 1 · 2 · 3의 마지막 칸. 그 위는 띠 4 (내성, 늘 수동)
-@export var band_ends: PackedInt32Array = PackedInt32Array([7, 14, 20])
+## 띠 (C-163 익숙해진 땅 · C-175 띠 4개): 줄기 칸 (가지 · 잔가지는 붙은 줄기 칸) 띠 1 · 2 · 3의 마지막 칸. 그 위는 띠 4 (늘 수동).
+## 지도 데이터에 band가 있으면 그것을 씀 (이 값은 band 없는 지도용)
+@export var band_ends: PackedInt32Array = PackedInt32Array([7, 14, 17])
+## 숨은 자리 달의 문 (C-176): 이 시각부터 이 시각 전까지만 열림 (0시 ~ 2시)
+@export var hidden_midnight_from: int = 0
+@export var hidden_midnight_to: int = 2
+
+## 밤 지도 자동 이동 · 확보한 길 · 되찾기 (C-174, 가안 → C-004 142)
+## 자동 이동 한 칸 연출 (초) · 전체 최대 (칸이 많으면 칸마다 줄임)
+@export var auto_step_seconds: float = 0.4
+@export var auto_total_max_seconds: float = 3.0
+## 미리보기 A · B 길: 1등 길과 이 분 안쪽 차이인 다른 길
+@export var auto_alt_margin_minutes: int = 30
+## 되찾기 핀 수: 그 영지 분노 문턱:곳 (높은 것부터 맞는 것)
+@export var reclaim_anger_steps: String = "30:1|60:2"
+## 되찾기 핀이 나오는 날 (서장 · 그 전엔 없음)
+@export var reclaim_from_day: int = 4
+## 되찾기 무리 레벨 + · 치우면 금화
+@export var reclaim_level_bonus: int = 1
+@export var reclaim_gold: int = 30
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10

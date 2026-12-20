@@ -6,7 +6,7 @@
 script = ExtResource("1_obmk1")
 id = "mana_lantern"
 display_name = "마석 등불"
-description = "연금 공방에서 마석 1 + 연금 기름 1 (C-112). 가방에 넣고 지하 묘소 3층에 가면 [더 내려간다] (숨은 자리 ③)"
+description = "연금 공방에서 마석 1 + 연금 기름 1 (C-112). 숨은 자리 「잠든 성자의 묘」에 들어갈 때 1개 씀 (C-176)"
 kind = 1
 use_in = PackedStringArray("field")
 price = 40
