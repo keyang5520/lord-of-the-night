@@ -5687,6 +5687,39 @@ class PeopleLayer extends Control:
 	func _walk_pos(agent: Dictionary) -> Vector2:
 		return scene._t.logistics.draw_pos(agent, _frac())
 
+	## 영지민 움직임 칸 (PixelArt.Pose): 걷기 4칸 · 도구 들어 올림/내리침 · 뒤지기 쪼그림 · 과일 따기·축제 만세 · 쉬면 숨쉬기
+	func _pose(agent: Dictionary, act: Dictionary, salt: int, dancing: bool) -> int:
+		var moving: bool = scene._speed > 0 and not scene._day_done
+		if dancing:
+			return PixelArt.Pose.CHEER if moving and fmod(_time * 2.0 + salt * 0.37, 1.0) < 0.5 else PixelArt.Pose.IDLE
+		if not agent.is_empty() and scene._t.logistics.is_walking(agent):
+			if not moving:
+				return PixelArt.Pose.IDLE
+			return PixelArt.Pose.WALK1 + int(_time * 8.0 + salt) % 4
+		if not act.is_empty():
+			var tool: String = _tool_of(act)
+			if tool != "" and tool != "ladle":
+				var ph: float = _phase(tool, salt)
+				return PixelArt.Pose.STRIKE if ph < 0.2 else (PixelArt.Pose.WIND_UP if ph > 0.45 else PixelArt.Pose.IDLE)
+			match String(act.act):
+				"search", "forage":
+					return PixelArt.Pose.CROUCH
+				"pick":
+					return PixelArt.Pose.CHEER if fmod(_work_time * 0.8 + salt * 0.2, 1.0) < 0.5 else PixelArt.Pose.WIND_UP
+			return PixelArt.Pose.WIND_UP if fmod(_work_time * 1.2 + salt * 0.31, 1.0) < 0.5 else PixelArt.Pose.STRIKE
+		return PixelArt.Pose.BREATH if fmod(_time * 0.8 + salt * 0.53, 1.0) < 0.5 else PixelArt.Pose.IDLE
+
+	## 보는 쪽 (+1 오른쪽 · -1 왼쪽): 일할 땐 일하는 대상 쪽, 걸을 땐 가는 쪽 (지난 그림 자리와 비교)
+	var _last_x: Dictionary = {}
+	var _face: Dictionary = {}
+	func _facing(agent: Dictionary, act: Dictionary, salt: int, pos: Vector2) -> float:
+		if not act.is_empty():
+			_face[salt] = _side(act, salt, pos)
+		elif _last_x.has(salt) and absf(pos.x - float(_last_x[salt])) > 0.05:
+			_face[salt] = signf(pos.x - float(_last_x[salt]))
+		_last_x[salt] = pos.x
+		return float(_face.get(salt, 1.0))
+
 	## 걸을 때 위아래로 통통 (화면 픽셀, 쉬면 0)
 	func _bob(agent: Dictionary, salt: int, cs: float) -> Vector2:
 		if agent.is_empty() or not scene._t.logistics.is_walking(agent) or scene._speed <= 0 or scene._day_done:
@@ -5765,7 +5798,7 @@ class PeopleLayer extends Control:
 				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			_work_tool(act, p.id, pos, cs, true)
-			_person(PixelArt.servant(p.id), pos, cs, color, at)
+			_person(PixelArt.servant_frame(p.id, _pose(agent, act, p.id, dancing)), pos, cs, color, at, _facing(agent, act, p.id, pos))
 			_work_tool(act, p.id, pos, cs)
 			_load(agent, pos, cs)
 			var head: String = String(_heads.get(int(p.id), ""))
@@ -6423,7 +6456,7 @@ class PeopleLayer extends Control:
 
 	## 서 있는 사람 그림 하나 (발 = pos, 16×24 그림을 지도 배율대로). 그림이 없으면 동그라미.
 	## 앞(아래 줄) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-008 2장)
-	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2) -> void:
+	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0) -> void:
 		var size := Vector2(cs, cs * 1.5)
 		var rect := Rect2(pos - Vector2(size.x / 2.0, size.y), size)
 		var behind: bool = false
@@ -6435,6 +6468,8 @@ class PeopleLayer extends Control:
 			tint.a *= 0.4
 		if tex == null:
 			draw_circle(rect.get_center(), cs * 0.25, tint)
+		elif facing < 0.0:  # 왼쪽을 볼 땐 좌우를 뒤집어 그림
+			draw_texture_rect(tex, Rect2(rect.position + Vector2(rect.size.x, 0), Vector2(-rect.size.x, rect.size.y)), false, tint)
 		else:
 			draw_texture_rect(tex, rect, false, tint)
 		if behind:

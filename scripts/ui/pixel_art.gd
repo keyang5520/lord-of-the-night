@@ -99,6 +99,30 @@ static func servant(id: int) -> Texture2D:
 	return character("servant2" if id % 2 == 1 else "servant")
 
 
+## 영지민 움직임 시트 (Aseprite 원본: assets/pixel/characters/src/*_anim.aseprite, 16×24 × 10칸 가로)
+## 0 서기 · 1 숨 내쉼 · 2~5 걷기 (발 듦 · 지나감 · 반대 발 · 지나감) · 6 들어 올림 · 7 내리침 · 8 쪼그림 · 9 만세
+enum Pose { IDLE, BREATH, WALK1, PASS1, WALK2, PASS2, WIND_UP, STRIKE, CROUCH, CHEER }
+const SERVANT_FRAMES: int = 10
+static var _frames: Dictionary = {}
+
+
+## 그 영지민의 움직임 한 칸 (시트가 없으면 예전 한 장 그림)
+static func servant_frame(id: int, pose: int) -> Texture2D:
+	var file: String = ("servant2" if id % 2 == 1 else "servant") + "_anim"
+	var key: String = "%s:%d" % [file, pose]
+	if not _frames.has(key):
+		var sheet: Texture2D = character(file)
+		if sheet == null:
+			_frames[key] = servant(id)
+		else:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = sheet
+			var w: float = sheet.get_width() / float(SERVANT_FRAMES)
+			atlas.region = Rect2(w * clampi(pose, 0, SERVANT_FRAMES - 1), 0, w, sheet.get_height())
+			_frames[key] = atlas
+	return _frames[key]
+
+
 ## 전투·필드 유닛 그림: 영주 · 동료 · 적 (없으면 null)
 static func unit(id: String, is_lord: bool = false) -> Texture2D:
 	if is_lord or id == "lord":
