@@ -50,7 +50,8 @@ func visit_due() -> bool:
 func accept_visit() -> String:
 	state = "unlocked"
 	_terr().grant_blueprint(_terr().rng, "shop")
-	return "상점 설계도를 얻었습니다. (짓기 목록 · 첫 1채는 재료 절반)"
+	_terr().unlocks.fresh["shop"] = true  # 짓기 목록 「마을」 칩 맨 앞에 「● 새로」 (C-177)
+	return "상점 설계도를 얻었습니다. (짓기 목록 「마을」 · 첫 1채는 재료 절반)"
 
 
 ## [나중에]: 상인이 떠나고 며칠 뒤 다시 옴

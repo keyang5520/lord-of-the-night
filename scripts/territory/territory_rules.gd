@@ -1152,8 +1152,6 @@ extends Resource
 @export var gaze_thirsty_mult: int = 2
 ## C-034 ④ 면접 카드 줄이기 (1~3일): 지원자 N명마다 남녀 한 쌍을 부부 카드로 (4명 → 3장 · 6명 → 4장 · 7명 → 5장). 0이면 안 묶음
 @export var gate_couple_every: int = 3
-## 「다음 일까지 빨리 감기」 배속 (C-031 ⑦ · C-118: 5배속)
-@export var skip_speed: float = 5.0
 ## 낮 시계 (C-118): 실제 1초 = 게임 N분 (06:00~18:00 = 실제 8분). 배속은 여기에 곱함
 @export var minutes_per_second: float = 1.5
 

@@ -48,6 +48,9 @@ var battle_auto: bool = false
 var battle_speed: int = 1
 ## 켜 둔 전체 명령 (C-156, Stance 값 · 없음 -1): 다음 전투에도 이어짐. 저장 안 함 (게임을 끄면 없음)
 var battle_command: int = -1
+## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 + 3배 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
+var test_auto: bool = false
+var _test_speed_before: int = 1
 ## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
 const SETTINGS_PATH: String = "user://settings.cfg"
 ## 영주 차례에 멈춤 (C-164): 켜면 영주 박자마다 전투가 멈추고 카드 · 공격 · 기다리기를 고름 (기본 켬). 끄면 실시간. settings.cfg에 저장
@@ -116,9 +119,21 @@ func guide_mark(id: String) -> void:
 		run.territory.guide_done.append(id)
 
 
-## 이 안내를 지금 띄울까 (켜짐 · 아직 안 봄)
+## 이 안내를 지금 띄울까 (켜짐 · 아직 안 봄 · 테스트 자동 (C-177) 중이 아님 — 그땐 본 것으로 치지도 않음)
 func guide_wants(id: String) -> bool:
-	return guide_is_on() and not guide_seen(id)
+	return guide_is_on() and not guide_seen(id) and not test_auto
+
+
+## 테스트 자동 켬 / 끔 (C-177): 켜면 전투 속도 3배, 끄면 켜기 전 속도로. 내보낸 게임에선 안 켜짐
+func set_test_auto(on: bool) -> void:
+	if on == test_auto or (on and not OS.is_debug_build()):
+		return
+	test_auto = on
+	if on:
+		_test_speed_before = battle_speed
+		battle_speed = 3
+	else:
+		battle_speed = _test_speed_before
 
 
 ## 처음 하는 일 안내 하나: 켰고 처음이면 세바스 대화창 (게임 멈춤) → 닫히면 then → 고리 15초.

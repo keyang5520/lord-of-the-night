@@ -127,6 +127,13 @@ var _blood_return_button: Button
 var _scent_button: Button
 var _fake_button: Button
 var _home_button: Button
+## 테스트 자동 사냥 (C-177, F9 · 에디터에서만): 화면 위 한 줄 · 다음 판단까지 남은 초
+var _test_label: Label
+var _test_wait: float = 0.0
+## 자동 사냥: 판단 간격 (초) · 귀환할 영주 HP · 귀환 시간에 더 남길 밤 (분). 임시 값 (C-004)
+const TEST_STEP_SECONDS: float = 0.35
+const TEST_RETURN_HP: float = 0.3
+const TEST_SPARE_MINUTES: int = 30
 
 
 func _ready() -> void:
@@ -225,7 +232,10 @@ func _first_pin(at: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if _night == null or _fly_to == "":
+	if _night == null:
+		return
+	if _fly_to == "":
+		_test_auto_tick(delta)
 		return
 	_fly_t = minf(_fly_t + delta / (_fly_secs if _fly_secs > 0.0 else _night.rules.move_anim_seconds), 1.0)
 	_redraw()
@@ -248,6 +258,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _night != null and not _leaving and event.is_action_pressed("debug_auto_hunt") and OS.is_debug_build():  # 테스트 자동 사냥 (C-177)
+		_toggle_test_auto()
+		get_viewport().set_input_as_handled()
+		return
 	if _night == null or _leaving or _fly_to != "" or is_instance_valid(_journal):
 		return
 	if event.is_action_pressed("ability_1"):
@@ -269,6 +283,97 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and _preview_to != "":  # 미리보기 취소 (C-174)
 		_preview_clear()
 		_show_pin()
+
+
+# ── 테스트 자동 사냥 (C-177, F9 · 에디터에서만) ──────────
+
+func _toggle_test_auto() -> void:
+	GameState.set_test_auto(not GameState.test_auto)
+	_test_wait = 0.0
+	_add_log("🧪 자동 사냥 켬" if GameState.test_auto else "🧪 자동 사냥 끔")
+	_refresh()
+
+
+## 켜져 있으면 손이 비었을 때마다 한 번: 창 넘기기 → 귀환할지 → 가장 가까운 보통 전투 핀으로.
+## 규칙 (시간 · 의심 · 피로 · 저장)은 손으로 할 때와 같은 길 (_act · _fly · _auto_start · _go_home_now)
+func _test_auto_tick(delta: float) -> void:
+	if not GameState.test_auto or _leaving or _night.returned or not _auto_path.is_empty():
+		return
+	_test_wait -= delta
+	if _test_wait > 0.0:
+		return
+	_test_wait = TEST_STEP_SECONDS
+	var story: StoryScene = find_child("NightStory", true, false) as StoryScene
+	if story != null:  # 글 장면은 넘김
+		story.skip()
+		return
+	if ConfirmBox.is_open():
+		ConfirmBox.close_any()
+		return
+	if is_instance_valid(_journal) or is_instance_valid(_cart_screen) or is_instance_valid(_village_screen) or _night.is_waiting_battle():
+		return
+	if _instant_open:  # 즉결 결과 창: [확인] (지면 끔)
+		var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+		if ok != null:
+			ok.pressed.emit()
+		else:
+			GameState.set_test_auto(false)
+			_refresh()
+		return
+	if _night.instant_asking():  # [싸운다] / [즉결] → 싸운다
+		_act("fight")
+		return
+	if String(_night.pin_here().get("kind", "")) == "event":  # 글 이벤트: 첫 선택지
+		for option: Dictionary in _night.pin_options():
+			if bool(option.enabled):
+				_act(String(option.id))
+				return
+	var stop: String = ""
+	var home: int = _night.home_minutes()
+	if _run.lord_hp_ratio() < TEST_RETURN_HP:
+		stop = "영주 HP %d%% 아래" % roundi(TEST_RETURN_HP * 100.0)
+	elif home < 0 or _night.night_length - _night.minutes < home + TEST_SPARE_MINUTES:
+		stop = "남은 밤이 귀환 + %d분보다 적음" % TEST_SPARE_MINUTES
+	else:
+		var target: Dictionary = _test_target()
+		if target.is_empty():
+			stop = "갈 전투 핀이 없음"
+		elif (target.found as Dictionary).is_empty():
+			_fly(String(target.site))
+			return
+		else:
+			_preview_set(String(target.site), target.found)
+			_auto_start()
+			return
+	_add_log("🧪 자동 사냥 끝 — %s → 귀환" % stop)
+	GameState.set_test_auto(false)
+	_refresh()
+	_go_home_now()
+
+
+## 아직 안 싸운 보통 전투 핀 중 가장 가까운 곳 (이동 칸 수 → 시간): {site, found ({} = 옆 칸)}. 강한 몹 · 결전 · 나그네 · 글 이벤트는 뺌
+func _test_target() -> Dictionary:
+	var best: Dictionary = {}
+	var best_cost: Array = []
+	for id: String in _night.pins:
+		if not _night.pins[id] is Dictionary or id == _night.site:
+			continue
+		var pin: Dictionary = _night.pin_at(id)
+		if pin.is_empty() or String(pin.kind) in ["boss", "core"] or not _night._fights_on_arrival(pin):
+			continue
+		var found: Dictionary = {}
+		var cost: Array = []
+		if _night.can_move(id):
+			cost = [1, _night.travel_minutes(id)]
+		else:
+			found = _night.auto_route(id)
+			if int(found.minutes) < 0 or bool(found.late):
+				continue
+			cost = [(found.path as Array).size() - 1, int(found.minutes)]
+		if best_cost.is_empty() or cost[0] < best_cost[0] or (cost[0] == best_cost[0] and cost[1] < best_cost[1]):
+			best_cost = cost
+			best = {"site": id, "found": found}
+	return best
 
 
 ## 일지 창 (C-141): J. 이 밤의 깃발을 같이 읽음 (흔적 · 처치는 새벽에 반영되기 전이라도 보이게). 글 장면 · 확인 창 중엔 안 열림
@@ -1603,6 +1708,20 @@ func _build_ui() -> void:
 	_level_badge.position = Vector2(16, MAP_RECT.end.y - 8 - 40)
 	_level_badge.size = _level_badge.custom_minimum_size
 	add_child(_level_badge)
+	# 화면 위 가운데 (시계 알약 아래): 테스트 자동 사냥 중 (C-177, F9)
+	_test_label = Label.new()
+	_test_label.name = "TestAutoLine"
+	_test_label.text = "🧪 자동 사냥 중 — F9로 끔"
+	_test_label.add_theme_font_size_override("font_size", 14)
+	_test_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+	_test_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_test_label.add_theme_constant_override("outline_size", 4)
+	_test_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_test_label.position = Vector2(MAP_RECT.size.x / 2.0 - 150.0, 52)
+	_test_label.size = Vector2(300, 20)
+	_test_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_test_label.visible = false
+	add_child(_test_label)
 
 
 ## 둥근 어두운 판 (알약 · 창)
@@ -1681,6 +1800,7 @@ func _button(parent: Node, node_name: String, on_press: Callable) -> Button:
 func _refresh() -> void:
 	if _night == null or _clock == null:
 		return
+	_test_label.visible = GameState.test_auto
 	_opening_tick()  # 서장 (C-139)
 	_update_visible()
 	_clock.text = _night.clock_text()

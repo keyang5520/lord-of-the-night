@@ -12,6 +12,8 @@ extends Control
 
 const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
+## 테스트 자동 (C-177): 결과 창을 넘기기 전 기다림 (초)
+const TEST_CONFIRM_SECONDS: float = 0.8
 ## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
 	"tutorial_1": "차례가 오면 멈춥니다. 카드를 고르거나 공격하세요 [Space]. 피는 쓰라고 있는 겁니다 — 「흡혈 베기」 [1]는 HP가 조금 들고, 벤 만큼 돌아옵니다.",
@@ -717,6 +719,8 @@ func _after_steps() -> void:
 		if not _logic.get_subdue_targets().is_empty():  # 처음 제압 (C-139: 서장에서 안 가르침)
 			GameState.first("first_subdue")
 	_lesson_moments()
+	if _logic.auto_stop_reason != "" and GameState.test_auto:  # 테스트 자동 (C-177): 제압 멈춤 없이 계속
+		_logic.auto_stop_reason = ""
 	if _logic.auto_stop_reason != "":
 		_logic.auto_stop_reason = ""
 		_set_auto(false)
@@ -1120,8 +1124,35 @@ func _toggle_auto() -> void:
 	_set_auto(not _logic.auto_lord)
 
 
+## 테스트 자동 (C-177, F9): 켜면 잠긴 전투도 [자동] + 3배, 끄면 원래 [자동] · 속도로
+func _toggle_test_auto() -> void:
+	GameState.set_test_auto(not GameState.test_auto)
+	_set_auto(true if GameState.test_auto else GameState.battle_auto, false)
+	_set_speed(GameState.battle_speed)
+	_notice("🧪 테스트 자동" if GameState.test_auto else "🧪 테스트 자동 끔")
+
+
+## 테스트 자동 (C-177): 결과 창 · 첫 카드 창을 첫 버튼으로 넘김 (지면 테스트 자동을 끔)
+func _test_auto_confirm() -> void:
+	if not GameState.test_auto or not is_inside_tree():
+		return
+	var first_card: Button = find_child("FirstCardOk", true, false) as Button
+	if first_card != null and not first_card.is_queued_for_deletion():
+		first_card.pressed.emit()
+		get_tree().create_timer(TEST_CONFIRM_SECONDS).timeout.connect(_test_auto_confirm)
+		return
+	var ok: Button = _menu.get_node_or_null("ResultOk")
+	if ok != null and not ok.is_queued_for_deletion():
+		ok.pressed.emit()
+
+
 ## remember: 고른 값을 다음 전투로 (GameState.battle_auto). 시작할 때 꺼 둔 것 (보스 · 정예) · 잠긴 전투는 안 남김 (C-163)
 func _set_auto(on: bool, remember: bool = true) -> void:
+	if GameState.test_auto:  # 테스트 자동 (C-177, F9): 잠금 · 첫 전투 · 제압 멈춤과 상관없이 늘 켬, 다음 전투로 안 남김
+		_logic.auto_lord = true
+		_auto_button.text = "🧪 [자동]"
+		_auto_button.button_pressed = true
+		return
 	if not _auto_ok:
 		on = false
 		remember = false
@@ -1142,6 +1173,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _intro != null:  # 전투 앞 연출 (C-167): 연출이 입력을 받음
 		return
 	if not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action("debug_auto_hunt") and OS.is_debug_build() and not _over:  # 테스트 자동 (C-177, 에디터에서만)
+		_toggle_test_auto()
+		get_viewport().set_input_as_handled()
 		return
 	if _stalk != null:  # 사냥 접근 (C-165): 1 ~ 5 = 차례 버튼 (카드 키 대신) · Esc = 물기 고르기 취소
 		_stalk_input(event)
@@ -1297,6 +1332,11 @@ func _result_header(victory: bool) -> void:
 ## 런: 이기면 다음 전투(또는 귀환 보상), 지면 이 밤 처음(자동 저장)으로
 func _show_run_result(lines: PackedStringArray) -> void:
 	var run: RunState = GameState.run
+	if GameState.test_auto:  # 테스트 자동 (C-177): 이기면 결과 창을 넘김, 지면 끔
+		if _logic.get_result() == BattleLogic.Result.VICTORY and not GameState.hunters_battle:
+			get_tree().create_timer(TEST_CONFIRM_SECONDS).timeout.connect(_test_auto_confirm)
+		else:
+			GameState.set_test_auto(false)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER  # C-103 (영지 사건 전투 등 여기로 바로 오는 결과도)
 	_menu.alignment = FlowContainer.ALIGNMENT_CENTER
 	if GameState.hunters_battle:

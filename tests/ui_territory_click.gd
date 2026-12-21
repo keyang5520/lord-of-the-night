@@ -757,6 +757,24 @@ func _run() -> void:
 	_check(scene._tabs.build_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 10개가 카드 창 · 화면 안에 한 줄로 (%s)" % head_rect)
 	var food_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "food")[0][2]
 	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "hunters_quarters", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
+	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 「● 새로」
+	await _press(scene._tabs.chip_buttons["food"])
+	await process_frame
+	_check(not food_ids.has("smokehouse") and scene._tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 「먹거리」 칩에 안 보임 (C-177)")
+	var village_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
+	await _press(scene._tabs.chip_buttons["village"])
+	await process_frame
+	var had_shop: bool = scene._t.blueprints.has("shop")
+	_check(village_ids[0] == "shop" and (had_shop or scene._tabs.build_panel.find_child("BuildItem_shop", true, false) == null), "상점은 「마을」 칩 맨 앞, 설계도 전엔 안 보임 (C-177)")
+	scene._t.shop.accept_visit()
+	scene._tabs.refresh()
+	await process_frame
+	var shop_item: Button = scene._tabs.build_panel.find_child("BuildItem_shop", true, false)
+	_check(shop_item != null and not shop_item.is_queued_for_deletion() and shop_item.text.contains("● 새로"), "상인 [좋다] → 「마을」 칩에 상점 「● 새로」 (%s)" % (shop_item.text if shop_item != null else "없음"))
+	if not had_shop:  # 뒤의 상점 테스트 (_test_shop)가 처음부터 보게 되돌림
+		scene._t.blueprints.erase("shop")
+		scene._t.unlocks.fresh.erase("shop")
+		scene._t.shop.state = "none"
 	scene._tabs.toggle("")
 	await process_frame
 	var ruin_b: Dictionary = scene._t.map.ruin("ruin_house_b")

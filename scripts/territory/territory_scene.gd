@@ -72,7 +72,7 @@ var _audit_pinned: bool = false
 ## 새 게임 오프닝 컷씬 · 그 뒤 글 장면 (C-075). 떠 있는 동안 시계 멈춤 (OpeningCutscene 또는 StoryScene)
 var _cutscene: Control
 var _grade_shown: bool = false
-## C-031: 바람 카드를 띄운 바람 · 다음 일까지 넘기는 중 (멈출 때를 재는 사건 기록 수)
+## C-031: 바람 카드를 띄운 바람
 var _wish_shown: Dictionary = {}
 ## 새 게임 세바스 대화창 (2026-12-09, 떠 있는 동안 시계 멈춤) · 대사
 var _talk: SebasDialog
@@ -125,8 +125,6 @@ var _pops: Array[Dictionary] = []
 const POP_SECONDS: float = 1.6
 var _chatter_wait: float = CHATTER_GAP
 var _chatter_rng := RandomNumberGenerator.new()
-var _skipping: bool = false
-var _skip_events: int = 0
 var _roof_shown: int = 0
 ## ④ 사건 기록 (오늘): "09:40 …"
 var _events: Array[String] = []
@@ -326,9 +324,8 @@ func _process(delta: float) -> void:
 	if not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
 		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
-		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else (_t.rules.skip_speed if _skipping else 1.0))  # 낮 1초 = 1.5분 (C-118)
+		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else 1.0)  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
-		_check_skip()
 		_first_day_moments()
 		_check_reasons()  # 기침 · 방어 권유 · 유품 (C-138)
 		if not _report_box.visible and _t.audit.refugee_due(_t.day) and _t.minute >= _t.rules.wanderers_minute:  # 5일 피난민 행렬 (C-137)
@@ -393,59 +390,6 @@ func _ask_dismiss() -> void:
 			_log(said)
 			_prompt.text = said
 			_refresh(), {"no_only": true, "no_text": "새 사람을 돌려보낸다", "no_name": "DismissNone", "extra": [list]})
-
-
-## C-031 ⑦ 다음 일까지 빨리 감기 (C-118: 5배속, C-153: 낮 동안 늘 보임). 보이기는 show_skip, 누를 수 있기는 여기 (창 · 보고 · 하루 끝 · 도구를 쥠이면 못 누름)
-func can_skip() -> bool:
-	return show_skip() and not (_report_box.visible or _modal_up() or _mode != Mode.SELECT)
-
-
-## ▶▶▶ 버튼을 보이나: 낮 동안 늘 (18:00 뒤엔 [새벽까지 ▶▶]가 대신)
-func show_skip() -> bool:
-	return not _day_done and not can_skip_to_dawn()
-
-
-## 누를 때 이미 있던 급한 일 · 지을 수 있던 건물 (이것들로는 안 멈춤, C-153)
-var _skip_urgent: Array[String] = []
-var _skip_buildable: Array[String] = []
-func start_skip() -> void:
-	if not can_skip():
-		return
-	_skipping = true
-	_skip_urgent = _urgent_texts()
-	_skip_buildable = _buildable_ids()
-	if _speed == 0:
-		_set_speed(1)
-	_log("다음 일까지 빨리 감습니다 ▶▶▶")
-	_skip_events = _events.size()
-
-
-func _urgent_texts() -> Array[String]:
-	var list: Array[String] = []
-	for item: Dictionary in _tabs.urgent_items():
-		list.append(String(item.get("text", "")).get_slice(" (", 0))  # 괄호 속 수가 바뀌는 것은 같은 일로 봄
-	return list
-
-
-func _buildable_ids() -> Array[String]:
-	var list: Array[String] = []
-	for data in TerritoryLogic.buildable_list(_t.stage):
-		if _t.build_lock(data.id) == "" and not data.ruin_only and _t.can_pay(data.cost()):
-			list.append(String(data.id))
-	return list
-
-
-## 넘기는 중 멈춤 (C-153): 새로 생긴 사건 기록 · 새로 생긴 급한 일 · 새로 지을 수 있게 된 건물 · 창 · 18:00
-func _check_skip() -> void:
-	if not _skipping:
-		return
-	var stop: bool = _events.size() > _skip_events or _report_box.visible or _day_done or not show_skip() or _modal_up()
-	if not stop:
-		stop = _urgent_texts().any(func(s: String) -> bool: return not _skip_urgent.has(s)) \
-			or _buildable_ids().any(func(s: String) -> bool: return not _skip_buildable.has(s))
-	if stop:
-		_skipping = false
-		_refresh()
 
 
 ## 안내 고리에 알림 (면접 카드의 일 · 집 고르기, C-027)
@@ -1239,7 +1183,6 @@ func _go_to_bed() -> void:
 func _close_day() -> Array[String]:
 	_day_done = true
 	_to_dawn = false
-	_skipping = false
 	_hud.close_popup()
 	_set_mode(Mode.SELECT)
 	return _run.run_day()
@@ -1331,7 +1274,6 @@ func _evening() -> void:
 ## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 성문이 열림
 func _dusk() -> void:
 	_t.dusk_day = _t.day
-	_skipping = false
 	_run.dusk_meal()
 	var meal: Dictionary = _run.last_meal
 	if not meal.is_empty() and not bool(meal.get("lord_fed", true)):
@@ -1482,6 +1424,7 @@ func _ask_merchant() -> void:
 		_talk = null
 		if choice == "ShopYes":
 			_log(_t.shop.accept_visit())
+			_log("새 건물: " + TerritoryLogic.building_data("shop").display_name)  # C-177
 			_log("상인: 현명하십니다. 다 지어지면 바로 문을 열지요.")
 		else:
 			_log(_t.shop.postpone_visit())
@@ -1964,7 +1907,6 @@ func ask_skip_to_dawn() -> void:
 ## 새벽까지 빨리 감기 (밤 근무 산출은 새벽 정산 그대로). 20:00 고백 컷인이 있으면 한 번 멈춰 보여 줌
 func _start_dawn_skip() -> void:
 	_to_dawn = true
-	_skipping = false
 	if _speed == 0:
 		_set_speed(1)
 	_log("새벽까지 넘깁니다 ▶▶")
@@ -2216,7 +2158,6 @@ func _portal_yes() -> void:
 
 ## 남은 낮을 18:00까지 한꺼번에 → 18:00 순서
 func _fast_to_dusk() -> void:
-	_skipping = false
 	_minute = TerritoryHud.DAY_START + _t.rules.dusk_minute
 	_run_hours()
 	if _t.dusk_day != _t.day:

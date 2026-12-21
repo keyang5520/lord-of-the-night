@@ -12,9 +12,9 @@ const TABS: Array[Array] = [
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
-	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery", "smokehouse"]],
+	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery"]],  # 훈제막은 1막 꺼 둠 (C-177)
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
-	["village", "마을", ["well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
+	["village", "마을", ["shop", "well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
 	["hunt", "사냥", ["hunters_guild", "hunters_quarters", "training_yard", "stable"]],  # C-104: 사냥꾼 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
@@ -645,6 +645,8 @@ func _fill_build(box: Container) -> void:
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""
 		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
+		if data.blueprint and chip != "blueprint" and not _t.blueprints.has(id):
+			continue  # 설계도 칩 밖 설계도 건물 (상점): 설계도가 들어오기 전엔 회색 칸도 없음 (C-177)
 		if locked:
 			if locked_shown >= LOCKED_SHOWN:
 				continue

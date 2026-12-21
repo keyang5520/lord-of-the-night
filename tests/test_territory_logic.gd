@@ -5203,7 +5203,7 @@ func _test_unlock_chain() -> void:
 	var u: BuildUnlocks = t.unlocks
 	var start: Array = u.opened.keys()
 	start.sort()
-	_check(start == ["canteen", "hovel", "lumber_yard", "quarry"], "새 게임: 움막 · 벌목장 · 채석장 · 식당만 (%s)" % [start])
+	_check(start == ["canteen", "farm", "hovel", "lumber_yard", "quarry"], "새 게임: 움막 · 벌목장 · 채석장 · 식당 · 농장만 (C-177, %s)" % [start])
 	_check(t.build_lock("carpenter") == "" and t.build_lock("house") == "나무를 처음 얻으면 열립니다" and t.build_lock("dormitory") == "돌을 처음 얻으면 열립니다",
 		"건축소는 늘 열림 · 잠긴 칸은 조건 한 줄 (%s · %s)" % [t.build_lock("house"), t.build_lock("dormitory")])
 	_check(u.is_next(TerritoryLogic.building_data("house")) and not u.is_next(TerritoryLogic.building_data("brick_kiln")) and not u.is_next(TerritoryLogic.building_data("mana_grinder")),
@@ -5229,7 +5229,15 @@ func _test_unlock_chain() -> void:
 	t.gain("stone", 1)
 	_check(run.sync_unlocks().size() == 3, "첫 돌 (어디서든 같은 기록) → 공동 숙소 · 우물 · 조각상")
 	u.note("first_cook")
-	_check(run.sync_unlocks().size() == 4 and u.is_open("forager_hut"), "식당 첫 요리 → 농장 · 낚시터 · 사냥막 · 채집꾼 오두막")
+	_check(run.sync_unlocks().is_empty() and not u.is_open("forager_hut"), "식당 첫 요리로는 안 열림 (C-177)")
+	_check(u.is_next(TerritoryLogic.building_data("fishing_hut"), t) and t.build_lock("fishing_hut").begins_with("영지민 8명이 되면"), "낚시터 · 사냥막 · 채집꾼 오두막: 회색 칸 「영지민 8명이 되면」 (%s)" % t.build_lock("fishing_hut"))
+	while t.book.population() < 8:
+		t.book.add(t.book.make("native"))
+	var food: Array[String] = run.sync_unlocks()
+	food.sort()
+	_check(food == ["fishing_hut", "forager_hut", "hunting_lodge"] and u.fresh.has("fishing_hut"), "영지민 8명 → 낚시터 · 사냥막 · 채집꾼 오두막 「새로」 (%s)" % [food])
+	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "residents:8" and String(a.sebas).contains("인간은 많이 먹으니까요")), "세바스 한 줄은 영지민 8명 때")
+	u.announce.clear()
 	_check(not u.is_open("hunters_guild"), "사냥 건물은 첫 귀환 전엔 잠김")
 	u.note("night_return")
 	_check(run.sync_unlocks().size() == 2, "첫 밤 귀환 → 사냥꾼 숙소 · 사냥 길드")

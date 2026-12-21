@@ -93,6 +93,10 @@ func _held() -> bool:
 
 
 func _open(lines: Array[String], ring: Variant, then: Callable) -> void:
+	if bool(state.get("test_auto")):  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
+		if then.is_valid():
+			then.call()
+		return
 	if busy():  # 앞의 대화창이 아직 떠 있음 (창 앞 안내가 겹침): 앞의 것을 닫고 이것부터
 		_dialog.queue_free()
 	_ring = null

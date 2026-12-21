@@ -101,8 +101,6 @@ var _popup_above: bool = false
 var _blink: float = 0.0
 ## 영주 집 문장 (C-028: 영주 집 탭으로 옮겨 숨김)
 var crest: Button
-## 다음 일까지 빨리 감기 (C-031 · C-118)
-var skip_button: Button
 ## [새벽까지 ▶▶] (C-068): 18:00 ~ 06:00 영지에 있는 동안
 var dawn_button: Button
 
@@ -229,14 +227,6 @@ func build_top(parent: Container) -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line1.add_child(spacer)
-	skip_button = Button.new()
-	skip_button.name = "SkipButton"
-	skip_button.text = "▶▶▶"
-	skip_button.tooltip_text = "다음 일까지 빨리 감기 (5배속): 할 게 없을 때만 (급한 일 없음 · 지을 수 있는 게 없음). 건설 · 면접 · 사건 · 18:00 중 가장 가까운 일에서 멈춤"
-	skip_button.focus_mode = Control.FOCUS_NONE
-	skip_button.visible = false
-	skip_button.pressed.connect(func() -> void: scene.start_skip())
-	line1.add_child(skip_button)
 	dawn_button = Button.new()
 	dawn_button.name = "DawnSkip"
 	dawn_button.text = "새벽까지 ▶▶"
@@ -593,9 +583,6 @@ func _refresh_time() -> void:
 	if _t.audit.shown_days_left() >= 0:  # 감찰 D-n (C-030 · C-150 장부 대화 뒤)
 		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.shown_days_left() == 0 else "D-%d" % _t.audit.shown_days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
-	skip_button.visible = scene.show_skip() or scene._skipping  # 낮 동안 늘 (C-153), 창이 떠 있으면 흐리게 · 못 누름
-	skip_button.disabled = not scene._skipping and not scene.can_skip()
-	skip_button.text = "▶▶▶ 빨리 감는 중" if scene._skipping else "▶▶▶"
 	dawn_button.visible = scene.can_skip_to_dawn()
 	dawn_button.disabled = scene._to_dawn
 	dawn_button.text = "새벽으로 넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
