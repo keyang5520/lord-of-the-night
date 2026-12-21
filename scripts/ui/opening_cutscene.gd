@@ -14,6 +14,11 @@ static var skip_next: bool = false
 const VIEW: Vector2 = Vector2(320, 180)
 const TYPE_SPEED: float = 28.0  # 초당 글자
 const FADE: float = 0.45
+## 장면 도트 그림 (pixelcore로 만든 320×180, 원본은 art/source/opening/pc/<장면>/make_brief.py)
+const PICTURE_PATH: String = "res://assets/cutscene/opening_%d.png"
+const PICTURE_COUNT: int = 4
+
+var _pictures: Dictionary = {}
 
 var lines: PackedStringArray = []
 var scenes: PackedInt32Array = []
@@ -214,6 +219,12 @@ func _draw_art() -> void:
 	var off: Vector2 = Vector2((avail.x - VIEW.x * k) / 2.0, avail.y - VIEW.y * k)  # 넘치면 하늘(위)을 자름
 	_art.draw_rect(Rect2(Vector2.ZERO, size_px), Color.BLACK)
 	_art.draw_set_transform(off, 0.0, Vector2(k, k))
+	var pic: Texture2D = _picture(_scene)
+	if pic != null:
+		_art.draw_texture_rect(pic, Rect2(Vector2.ZERO, VIEW), false)
+		_draw_overlay(_scene)
+		_art.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	match _scene:
 		0:
 			_draw_castle_fire()
@@ -224,6 +235,47 @@ func _draw_art() -> void:
 		_:
 			_draw_village()
 	_art.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 장면 도트 그림 (assets/cutscene/opening_N.png, 320×180). 없으면 null → 아래 도형 그림을 씀
+func _picture(index: int) -> Texture2D:
+	var i: int = clampi(index, 0, PICTURE_COUNT - 1)
+	if not _pictures.has(i):
+		var path: String = PICTURE_PATH % i
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+		elif FileAccess.file_exists(path):  # 아직 가져오기 전 (.import 없음): 그림 파일을 바로 읽음
+			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+			if img != null and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+		_pictures[i] = tex
+	return _pictures[i]
+
+
+## 그림 위에 얹는 가벼운 움직임 (그림은 멈춰 있으니 불티 · 안개 · 새벽빛만)
+func _draw_overlay(index: int) -> void:
+	match index:
+		0:  # 불티가 위로 날림 + 불빛 일렁임
+			for e in 22:
+				var ex: float = 70 + fmod(e * 37.0, 190.0) + sin(_time * 2.0 + e) * 6.0
+				var ey: float = 150.0 - fmod(_time * 25.0 + e * 23.0, 140.0)
+				_r(floorf(ex), floorf(ey), 1, 1, Color(1.0, 0.7, 0.3, 0.9))
+			_r(0, 0, VIEW.x, VIEW.y, Color(1.0, 0.45, 0.1, 0.05 + 0.04 * sin(_time * 7.0)))
+		1:  # 길 먼지가 뒤로 흐름 (달리는 느낌)
+			for d in 14:
+				var dx: float = fmod(d * 29.0 - _time * 110.0, 360.0)
+				if dx < 0:
+					dx += 360.0
+				_r(floorf(dx - 20.0), 160 + fmod(d * 7.0, 14.0), 10, 1, Color(0.75, 0.65, 0.55, 0.25))
+		2:  # 안개 띠가 천천히 흔들림
+			for row in 3:
+				var fx: float = sin(_time * 0.4 + row) * 30.0
+				for f in 6:
+					_r(fx - 40, 100.0 + row * 18.0 + f * 3.0, 420, 3, Color(0.75, 0.8, 0.82, 0.03 * (6 - absi(f - 3))))
+		_:  # 새벽: 처음엔 어둡다가 8초에 걸쳐 밝아짐
+			var dawn: float = clampf(_time / 8.0, 0.0, 1.0)
+			_r(0, 0, VIEW.x, VIEW.y, Color(0.05, 0.05, 0.15, 0.45 * (1.0 - dawn)))
 
 
 func _sky(top: Color, bottom: Color, from: float = 0.0, to: float = 180.0) -> void:

@@ -10,6 +10,7 @@ description: Godot 4.7 GDScript 개발자. 기획 문서대로 기능을 구현�
 2. 작업할 시스템의 `docs/systems/*.md`와 관련 `docs/data/*.csv`**만** 읽어. 전체 요약 `docs/game-plan.md`는 필요할 때만.
 3. 제목에 **미확정**이 붙은 문서는 구현하지 말고 먼저 사용자에게 확정 여부를 물어봐.
 4. 기획 문서와 다르게 구현해야 할 이유가 생기면 임의로 정하지 말고 물어봐.
+5. 익숙하지 않거나 4.4 이후 바뀌었을 수 있는 Godot API를 쓰기 전에 `.claude/reference/godot/`(바뀐 점 · 안 쓰는 API · 분야별 문서)를 확인해.
 
 ## 코드 규칙
 - 타입 명시 GDScript, 파일은 snake_case, 클래스는 `class_name` PascalCase.

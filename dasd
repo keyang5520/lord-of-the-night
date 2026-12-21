@@ -1,0 +1,266 @@
+[33mcommit 2b5ddd0cdaab5f8fdc0022ea0a3cbbc9a706b5ec[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: sinkey <har193@naver.com>
+Date:   Sun Dec 6 20:30:40 2026 +0900
+
+    C-020 ① (진행 중): 하인 성별 · 피로도 · 22:00 취침 종 · 첫 사냥 전 조용한 날
+    
+    - 하인 수면(높을수록 좋음) → 피로도(0~100, 높을수록 나쁨): 일 +3/시간, 잠 회복 집마다
+      (주거지 −7 · 성 움막 −5 · 노숙 −3), 50↑ 효율 −20%, 80↑ 쉼, 100 쓰러짐(다음 날 오전 못 일함)
+    - 하인 성별 (한스 남 · 그레타 여, 나머지 반반), 상태창·목록에 성별·피로 표시
+    - 하인은 06:00~22:00 일함 (사냥 나가는 날도 18~22시는 빨리 감기), 재운 시각 → 밤잠 회복
+    - 첫 사냥 전 조용한 날 0~2일: 22:00 「모두 재우기」 종, 02:00 쓰러짐, 포탈 잠김, 잠들기 → 다음 날 새벽
+    - 필드 런 첫 밤 1일 → 3일 (night_days 3~10, 보스 10일 밤, 필드 구역 해금일 +2), 저장 버전 2
+    - smoke_run_ui: 조용한 날 흐름 따라가게
+    
+    남은 것: test_territory_logic 옛 수면 테스트 · 16시간 산출 기대값 고치기 (지금 실패 13),
+    다른 테스트 확인, 기준 문서·C-020 구현 메모
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 3486ccb67fac8e760392516e86c700d5929f2b2d[m
+Author: sinkey <har193@naver.com>
+Date:   Sun Dec 6 20:17:07 2026 +0900
+
+    C-020 (기획): 처음 3일 = 낮 경영 — 기준 문서 반영
+    
+    - 1~3일은 낮만, 3일 18:00 제국 감찰 체크리스트 → 3일 밤 첫 사냥
+    - 하인: 성별 · 피로도(수면 대체) · 22시 취침 · 하루 2끼 식단
+    - 일 4종(건축 · 채집 · 식량 · 주인)으로 「일꾼 · 일손」 용어 정리
+    - 집 3종(움막 · 오두막 · 공동 숙소) · 남녀 짝 집에서 아이 · 성문 면접
+    - 정체 숨기기: 의심 게이지 → 100이면 「공공연한 비밀」, 의심 사건 5개
+    - 건설은 재료가 모이면 실제 10초(단계별 증가), 칸 · 빈 자리 표시 UI
+    - 동료 영입 날짜 이동(볼크 2일 · 마르타 3일 면접, 리라 4일 · 핀치 5일)
+    - 튜토리얼(act1-tutorial) 다시 씀, 코드 · CSV는 아직 (C-020 할 일)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 098aac9dfec8fde08907a76f7206d0f6760de7d6[m
+Author: sinkey <har193@naver.com>
+Date:   Sun Dec 6 19:10:03 2026 +0900
+
+    C-019: 낮 영주 걷기 꺼 둠 (주석 처리)
+    
+    낮은 경영 시뮬레이션 위주로 가고, 영주가 움직이는 콘텐츠는 밤이나
+    특별한 이벤트 때만 쓰기로 함. 다시 넣을 때 새로 정할 예정이라
+    코드는 지우지 않고 주석 처리 (코드에서 C-019 검색).
+    
+    - C-017 영주 걷기 · 카메라 추적 · 낮 햇빛 · 검은 장막탑 · 영지 사건 전투 꺼 둠
+    - C-018 마녀의 집 꺼 둠 (보라 늪 지형은 그대로)
+    - WASD = 카메라 이동, Home = 성으로 (C-017 전으로)
+    - 테스트: C-017 · C-018 묶음 주석 처리, 1단계 건물 14종, WASD 카메라 확인
+    - 문서: 기준 문서에 꺼 둠 표시, roadmap · changes/done/C-019
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 8135789cb42beee371e4b5a87e5be3459e1b3560[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 22:54:11 2026 +0900
+
+    C-018: 마녀의 집을 영지 북서쪽 보라 늪으로
+    
+    - 영지 지도: 마녀의 집 (84~86) + 반경 12 보라 늪 (늪물 · 진흙 · 판자 길 · 죽은 나무 · 독버섯)
+    - 늪: 짓기 · 개간 불가, 하인 길 제외, 영주만 (진흙 1.5배 느림), 그늘, 3일 06:00에 열림, 늪 냄새 기분 -2
+    - 마녀 창을 WitchPanel로 떼어 영지 화면에 (시계 멈춤, E · Esc · 오른쪽 클릭 걷기)
+    - 상점 · 의뢰 · 기한을 날 단위로, 보름날 가마솥, 창고 + 소지품
+    - 검은 숲 늪 지우고 원래 조우로
+    - 포탈 창 틀 재사용 창에서 Enter가 포탈로 먹던 것, UI 테스트 무작위 실패 2곳 고침
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 925a10b350807443f3a974c4a1e835072408fbf0[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 22:32:26 2026 +0900
+
+    C-017: 영주 걷기 · 영지 사건 전투 마무리 (문서 · 조사 키 · 테스트)
+    
+    - E(interact)로 옆 사건 조사, 밤엔 혈족도 파티에 고를 수 있음
+    - 기준 문서: territory.md 10장 · day-events.md 6장 (새로), controls · screens · field ·
+      buildings · battle · rivals · thralls · enemies, C-004 15·16번
+    - 화면 클릭 테스트: 걷기 · 카메라 · 햇빛 · "!" → 고르기 → 전투 → 영지로
+      (무작위 전투 사건이 다른 클릭 테스트에 끼지 않게 끔)
+    - C-017 수정 파일 → done, 로드맵 줄
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 274ee98909d1f29af48a1cec7f784b75fcdf564b[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 22:22:21 2026 +0900
+
+    C-017 (진행 중): 영주 걷기 · 낮 햇빛 · 검은 장막탑 · 영지 사건 전투
+    
+    - 영주가 영지 지도를 직접 걸음 (WASD/화살표 = move_*, 오른쪽 클릭 길찾기), 카메라가 영주를 따라감
+      미니맵·가장자리·드래그는 잠깐 다른 데 보기, Home = 영주에게. 성문 → 성 메뉴, 포탈 앞 → 포탈 창
+    - 낮 햇빛: 그늘(성 둘레 6칸 · 검은 장막탑 반경 10 · 안개 제단 전체) 밖이면 10분마다 HP −10%
+      연기 · 화면 가장자리 노랑 · HP 30% 아래 경고 + 그늘 화살표, 0이면 게임 오버
+    - 검은 장막탑 (veil_tower) 새 건물, 첫 채 무료
+    - 영지 사건 전투 4종 (날뛰는 구울 · 탈옥 · 사냥꾼 첩자 · 늑대 떼): 하루 최대 1번, 기한 2시간,
+      지도 "!" + 미니맵 점, 동료 고르기 → 전투 → 영지로 돌아옴. 굶주린 구울 자동 폭주는 이 사건으로 바뀜
+    - 새 적: 굶주린 구울 · 제국 사냥꾼 정찰병
+    - 테스트: 영지 로직 C-017 3묶음 추가, 화면 클릭 테스트를 영주 카메라에 맞춤
+    
+    남은 일: 기준 문서 고치기, 수정 파일 done 처리
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit e53e40f479b13565b6383796a5ab37c3a2d300cf[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 19:26:48 2026 +0900
+
+    C-016: 마녀의 집 (검은 숲 늪, 상점 + 의뢰 + 친분)
+    
+    - 검은 숲 서쪽 「마녀의 늪」 (3일 밤, 나무 다리 입구, 집 둘레 6칸 조우 없음) — make_black_forest.py와 tres 함께
+    - WitchRules(data/field/witch.tres) + WitchLogic: 친분 3단계, 밤마다 바뀌는 상점(금화/피),
+      재료 팔기(70%), 의뢰 1개(모아 오기·사냥·정예, 기한 실패 −5), 마녀의 부탁 3단계(책장·묘지 수도사·보름 가마솥)
+    - RunState.witch_*: 영지 금화·피로 결제, 소모품은 소지품·재료는 창고, 저장 포함, 필드 소지품 사용
+    - 필드: 마녀 창(시계는 흐름), 의뢰 한 줄, [소지품], 오두막·초록 연기·가마솥(피 연출이면 손)·등불, 툴팁
+    - 새 아이템: 치유 물약·마력 물약·은 해독약·늑대 미끼·안개 향·흡혈 강화 약·늑대 송곳니(늑대 전리품)
+    - 전투: 연막탄 도망 효과, 은 해독약(교회 피해 −30%), 흡혈 강화 약(drain_plus_20)
+    - 저주 장신구·「마녀의 계약」 카드·마녀 대사는 자리만 (임시)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 5a4ae8f9e7666f111ffc6b855910bb9594cdb3af[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 19:11:06 2026 +0900
+
+    C-015: 배고프면 얼굴에 드러나게
+    
+    - 단계: 하인 배고픔(포만감 10~29 또는 오늘 저녁 식량 예고 부족)·굶주림(0~9),
+      인간 동료는 급식소 규칙, 혈족 목마름(피 모자랄 것 같음)·갈증(어제 해 질 녘 못 마심, kin_unfed 저장)
+    - HungerFace: 코드로 찍는 표정 12×12 (3단계 × 인간/혈족) + 아이콘 8×8 (빈 그릇 · 핏방울)
+    - 지도: 머리 위 표정 + 아이콘 (깜빡 · 꼬르륵), 회색 없앰, 성 위 갈증 핏방울, 사람 툴팁
+    - 하인 목록 · 상태창 · 동료 창 · 해 질 녘 파티 칸 표정, 경고 묶음 "갈증 혈족"
+    - 경계값 rules (hunger_satiety_*), 테스트 C-015
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 686cfb6f96265dbc602ca885a79d17063ff50f7d[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 18:53:58 2026 +0900
+
+    C-014: 피의 목욕탕 + 혈족 기분
+    
+    - 혈족 기분 0~100 (기본 50 + 이유, 표시만): TerritoryLogic.kin_state, 저장 포함, 동료 창 혈족 줄 아래
+    - 피의 목욕탕 (2단계 · 3×3 · 피 60 · 유지비 없음 · 영지에 1채): 06:00에 쿨타임이 끝난 혈족이
+      자동으로 목욕 → 기분 +10 (24시간), 쿨타임 24시간 (혈족마다, 게임 시계)
+    - 지도: 목욕하러 성문 → 목욕탕 → 성으로 걸어가는 혈족, 목욕 중 붉은 김
+    - 툴팁 "지금:" 혈족별 "다시 목욕까지 hh:mm" / "혈족이 없습니다"
+    - buildings.csv 새 열 max_count (영지에 지을 수 있는 수)
+    - 그림 blood_bath (tools/make_vampire_art.gd), C-004에 혈족 기분 효과 한 줄
+    - 테스트: 영지 로직 C-014, 화면 클릭 C-014
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit e3a73a1f35c8bc3e28e79efa33397031337d2761[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 18:32:50 2026 +0900
+
+    C-013: 고어 연출 B안 (화면 셰이더 · 피 튀김 · 시체 · 사건 2 · 피 연출 설정)
+    
+    - 화면 셰이더 (ScreenFx, data/ui/gore_rules.tres): 채도를 낮추고 빨강만 살림, 낮 누런 빛 · 밤 어둠 ·
+      비네트 · 붉은 노이즈 · 갈증 가장자리(50%↓ · 30%↓ 깜빡) · 치명타 번쩍. HUD는 layer 2로
+    - 전투: 연출 신호 struck · fell · hp_paid → BattleFx (피 튀김, 히트스톱·흔들림, 쓰러진 자리 웅덩이, 피의 권능 숫자)
+    - 필드: 이긴 자리에 시체·핏자국, 흡혈(영주 HP +5%) · 끌고 가기(+10분, 한 밤 3구)
+    - 영지: 끌고 온 시체 → 피 짜내기(+5) 또는 보름 서약 구울 후보, 성 근처 하인 공포 +3/구
+    - 사건: 굶주린 구울(물린 하인 2일 못 일함) · 급식소의 비밀(아침 질문 창)
+    - 헌혈 하인 창백, 교수대 까마귀·매달림, 분수 물결, 구울 우리 쇠사슬
+    - 설정 「피 연출」 (영지 메뉴, user://settings.cfg): 끄면 회색 먼지
+    - 그림 팔레트 다시 뽑기는 보류 (python 없음, 셰이더로 대신)
+    - 테스트: 전투·필드·영지 로직 C-013, 영지 화면 클릭 C-013
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 35a58d84e2af8b3a47c8e702622d5c919b23d154[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 18:03:23 2026 +0900
+
+    C-012: 유닛 이동을 미끄럽게 (칸 사이 보간)
+    
+    - 필드: 영주가 칸 사이를 미끄러지고 도착할 때 칸이 바뀜 (풀숲 세기·조우도 그때).
+      누르고 있으면 멈춤 없이, 대각선 ×1.41, 막힌 칸은 방향만, 걷는 도중 클릭은 도착 뒤
+    - 카메라가 보이는 자리를 0.1초 늦게 따라감 (rules.tres camera_follow_seconds)
+    - 영지: Logistics.draw_pos(a, frac)로 하인·구울이 같은 속도로 미끄러짐 (뒤쫓기 방식 대신)
+    - 걸을 때 통통 흔들림
+    - 테스트: 필드 화면 클릭 C-012, 영지 로직 C-012
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 8e4975e3d1e6a64ec37bbb9803947adeb1b8a5e9[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 17:48:05 2026 +0900
+
+    C-011: 뱀파이어 건물 11종 + 이름 바꾸기 3 + 건물 툴팁
+    
+    - buildings.csv 새 열 (유지비 피 · 반경 기분/공포 · 1레벨 밤 보너스 · 일손 칸 · tooltip), 새 건물 11종, 아이템 3종
+    - 유지비 06:00 (못 내면 그날 꺼짐), 반경·전체 기분/공포, 장미 정원·장미 물약, 피 증류소·진한 피,
+      구울 우리, 심문실(성 안), 피의 분수, 핏빛 예배당 밤의 미사, 안개 제단, 가면 무도회장 연회, 혈족 회랑, 관 안치소
+    - 진한 피·장미 물약은 해 질 녘 출발 때 자동으로 마심 (준비물 화면 M2 전까지)
+    - 건물 툴팁: 지도 위 건물 · 짓기 목록 · 심문실, 0.4초, 반경 표시 (building_tip.gd)
+    - 식당 → 하인 급식소, 병원 → 사혈원, 학교 → 교리당 (화면·대사·문서, 조사 포함)
+    - 그림 10개 + 간판 3개 (tools/make_vampire_art.gd)
+    - 테스트: 로직 C-011 두 묶음, 화면 클릭 툴팁·심문실
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 69f09a6d3ff61ff9051a0280d73b17cb4a1859d8[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 15:02:34 2026 +0900
+
+    C-010: 256 지도 경제 리포트 결과 (economy.md 11장)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 0928bc7eb60ef4c6f97b8155c96d3864aa01cc2e[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 14:59:05 2026 +0900
+
+    C-010: 영지 지도 256×256 한 장 (구역 5곳 · 철광맥 · 미니맵 · 확대 5단계)
+    
+    - tools/make_home_256.gd → data/territory/home_256.tres (고정 씨앗, 가운데는 옛 본 분지)
+    - 구역 보너스 (강가 농장 +20%, 바위 채석장 +30%·대장간 +10%), 물·다리·절벽·철광맥
+    - 확대 0.25~3배, 0.5배 이하 지도 한 장 그림(바뀐 칸만 고침), 미니맵·M 큰 지도·Home 성으로
+    - 옛 저장(map_id 없음)은 (+118,+118) 옮겨 불러옴
+    - 문서: territory 1장, buildings 4장, screens ⑧-1, controls 3장, game-plan, logistics/resources/day-play 철광맥
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 56337d608f3283cabc02663c5d74a8b2152908da[m
+Author: sinkey <har193@naver.com>
+Date:   Sat Dec 5 13:58:11 2026 +0900
+
+    C-009: 자원 운반과 창고 (보관 칸 · 하인 캐기·운반 · 현장 재료 · 출고 칸 · 땅 더미)
+    
+    - 나무·돌·철·식량은 보관 건물에 들어가야 등록: 성 지하 창고 40/40/10/30, 목재 야적장(나무 100), 석재 창고(돌 80·철 30), 식당(식량 60/120/200). 금화·피는 바로
+    - Logistics: 1분 단위 하인 걷기(AStar, 짐 1.5배), 일꾼 = 공사 · 재료 배달 · 더미 · 캐기(개간 무료 주문 · 채집 구역, 10일 뒤 다시 자람) · 공사 돕기, 일손 = 1개씩 출고 칸(10) → 직접 나름
+    - 건설·업그레이드·제작: 재료가 현장에 다 와야 시작, 철거 환불은 그 자리 더미, 밤 전리품 넘치면 포탈 앞 더미
+    - 화면: 하인이 로직 자리대로 걸음 + 머리 위 짐, 더미 · 재료 n/N · 출고 n/10 · 개간 ×, 자원 바 툴팁(보관/상한·더미·운반), "+2 나무", 꽉 참 경고, 「이 창고는 받지 않음」
+    - 1일 할 일 "목재 야적장을 벌목장 옆에", 새 그림 2개 (tools/make_storage_art.gd)
+    - 문서: systems/logistics.md 새로, 자원·영지·낮 활동·건물·하인·화면·하루 순환·튜토리얼·경제(10장) 고침
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 8e316be683ff62a933b0124d8f5bd59ff41df667[m
+Author: yang2424k <yang2424k@gmail.com>
+Date:   Sat Dec 5 00:49:30 2026 +0900
+
+    C-008: 영지·필드를 네모 칸 3/4 시점으로 (C-007 쿼터뷰 되돌림)
+    
+    - MapGrid 공용 좌표 (정사각형 16×16, 1·2·3배), IsoGrid·마름모 그림 지움
+    - art_topdown.py: 앞면이 위로 솟는 건물·성·포탈·나무·바위·벽 → assets/pixel/td
+    - 가려진 뒤쪽 고르기: 커서 아래 바닥 칸 우선, 덮은 앞 건물 반투명, 그림 투명 픽셀은 클릭 통과
+    - 필드: 칸 32, 줄 순서 그리기, 키보드 방향 그대로
+    - 할 일 창 줄바꿈 (지도를 덮던 문제)
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit e8779fd4cf9744b7b6ad4fd31c150daca9c82e61[m
+Author: yang2424k <yang2424k@gmail.com>
+Date:   Sat Dec 5 00:39:29 2026 +0900
+
+    C-005~C-007: 초반 낮 흐름 · 지도 전체 화면 UI · 쿼터뷰 도트
+    
+    - C-005: 기본 건물 7종 즉시 완공, 일꾼 = 실제 하인(3명당 1, 최소 2), 집 직접 배정·기분 미리보기, 오늘의 목표·막힌 곳 안내, 시작 나무 40·돌 40
+    - C-006: 지도 창 전체 + 떠 있는 창(선택·할 일·경고 묶음), 카메라(휠·드래그·WASD·Home), 일자리 목록, 건물 일손 칸 [−][+]
+    - C-007 (+C-003): IsoGrid 공용 좌표, 영지·필드 마름모 쿼터뷰, art_iso.py로 마름모 타일·비스듬한 건물
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
