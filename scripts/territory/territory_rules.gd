@@ -39,10 +39,10 @@ extends Resource
 ## 재료 길잡이 (C-169): 연구 재료 · 마법 재료 → 주 방향 한 글자 (연구 창 · 재료 툴팁 「빛바랜 경전 (남)」). 가공품 (마석 · 마법 잉크)은 없음. 자리 · 적은 쓰지 않음
 @export var material_dir: Dictionary = {"beast_sinew": "서", "moon_herb": "서", "shadow_silk": "서", "moon_fang": "서", "ledger_scrap": "동", "alch_oil": "동",
 	"faded_scripture": "남", "soul_ash": "남", "votive_wax": "남", "ore_husk": "북", "mana_ore": "북", "rune_stone": "북"}
-## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 왼쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
-@export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": -2, "y": 1}]
-## 걷기 1칸 = 1분
-@export var walk_minutes: float = 1.0
+## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 오른쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
+@export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": 7, "y": 2}]  # C-178: 성 6×6 오른쪽 (왼쪽은 포탈)
+## 걷기 1칸 = 0.5분 (C-178: 칸이 2배로 잘아져 예전 1칸 = 1분과 같은 빠르기)
+@export var walk_minutes: float = 0.5
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
 @export var builder_recheck_min: int = 1
 ## 치우기 보상 (C-059 3장 · C-153 다 치운 순간): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
@@ -83,7 +83,7 @@ extends Resource
 ## 우물 (buildings.md 2-2): 행복 +5 (C-109: 반경 효과 없음)
 @export var well_happiness: int = 5
 ## 밭 (C-052): 물(W)에서 이 반경까지 젖은 땅 · 씨 뿌리기 · 거두기 분 · 한 칸 수확 곡식
-@export var wet_water_radius: float = 3.0
+@export var wet_water_radius: float = 6.0  # C-178: 칸 2배
 @export var field_sow_minutes: int = 20
 @export var field_harvest_minutes: int = 20
 @export var field_yield: int = 3
@@ -120,7 +120,7 @@ extends Resource
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
 ## 영주 집 둘레 (칸): 의심만 (C-022: 기분 · 공포는 없앰). 다른 건물 반경 효과는 없음 (C-109)
-@export var castle_radius: float = 6.0
+@export var castle_radius: float = 12.0  # C-178: 칸 2배
 ## 기분·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 부지런함 ±10% (얼어붙은 마을 −10%는 통치 저울, C-157)
 @export var mood_high: int = 80
 @export var mood_low: int = 30
@@ -150,8 +150,6 @@ extends Resource
 	"house": {"name": "벽돌 오두막", "beds": 2, "sleep": 8, "mood": ["따뜻한 벽돌 집", 2]},
 	"dormitory": {"name": "벽돌 숙소", "beds": 10, "sleep": 5, "mood": []},
 }
-## 집 2레벨이 열리는 영지 단계 (C-148: 승급 의식 뒤)
-@export var home_lv2_stage: int = 2
 @export var sleep_rough: int = 3
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
@@ -623,7 +621,7 @@ extends Resource
 @export var hunters_trap_plank: int = 20
 @export var hunters_trap_iron: int = 10
 ## 방어선 = 영주 집 가운데에서 이 반경(칸) 안의 방어 시설만 싸움에 들어옴
-@export var defense_radius: float = 8.0
+@export var defense_radius: float = 16.0  # C-178: 칸 2배
 ## 적 레벨 (영지 단계 1 · 2 · 3, C-004 임시) · 교단 심판관 최대 수
 ## 교단의 진격 적 레벨 (C-119): 핵심부 레벨 12 + 2 — 승률 약 5%, 사실상 「들킨 영주」로 끝
 @export var hunters_level: int = 14
@@ -644,7 +642,7 @@ extends Resource
 @export var hunters_win_mood: int = 5
 @export var hunters_win_mood_days: int = 3
 ## 불탈 건물 찾는 반경 (영주 집에서, 「창가의 눈빛」과 같은 10칸) · 전소한 창고가 잃는 몫 · 다시 짓는 비용 비율
-@export var hunters_radius: float = 10.0
+@export var hunters_radius: float = 20.0  # C-178: 칸 2배
 @export var hunters_store_loss: float = 0.3
 @export var hunters_rebuild_ratio: float = 0.5
 ## 정비 (C-057): 반파 건물 · 부서진 시설은 원래 재료의 이만큼으로 고치는 공사 (그동안 일 멈춤)
@@ -1144,7 +1142,7 @@ extends Resource
 ## C-031 ⑥ 창가의 눈빛: 이날부터 · 하루 N번 · 영주 집 반경 · 효과 시간 (분) · 일 속도 · 의심
 @export var gaze_from_day: int = 2
 @export var gaze_per_day: int = 3
-@export var gaze_radius: float = 10.0
+@export var gaze_radius: float = 20.0  # C-178: 칸 2배
 @export var gaze_minutes: int = 240
 @export var gaze_speed: float = 0.5
 @export var gaze_suspicion: int = 3
@@ -1160,7 +1158,7 @@ extends Resource
 @export var lord_sun_every: int = 10
 @export var lord_sun_pct: int = 10
 ## 성 그림자: 성 둘레 이 칸 안은 안전 (검은 장막탑 반경은 건물 aura_radius)
-@export var castle_shade_radius: float = 6.0
+@export var castle_shade_radius: float = 12.0  # C-178: 칸 2배
 ## HP가 이 비율 아래면 경고 + 그늘 쪽 화살표
 @export var lord_sun_warn_ratio: float = 0.3
 ## 첫 검은 장막탑은 무료 (0일 튜토리얼, 세바스의 선물)
@@ -1186,7 +1184,7 @@ extends Resource
 @export var spy_tension: int = 50
 @export var spy_fail_raid_pct: int = 20
 ## 늑대 떼: 숲(F)이 이 칸 안에 있는 농장 (2단계). 안 가면 그날 그 농장 산출 ×
-@export var wolves_forest_range: int = 3
+@export var wolves_forest_range: int = 6  # C-178: 칸 2배
 @export var wolves_fail_output: float = 0.5
 ## 적 레벨 = 영지 단계 × 이 값 + 1
 @export var battle_level_per_stage: int = 2
@@ -1195,7 +1193,7 @@ extends Resource
 ## 이 날 06:00부터 늪에 들어갈 수 있음 (그 전엔 짙은 안개)
 @export var witch_open_day: int = 3
 ## 늪 경계 + N칸 안의 영지민 집: 기분 (늪 냄새)
-@export var swamp_smell_range: float = 4.0
+@export var swamp_smell_range: float = 8.0  # C-178: 칸 2배
 @export var swamp_smell_mood: int = -2
 
 

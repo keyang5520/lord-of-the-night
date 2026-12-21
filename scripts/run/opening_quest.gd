@@ -264,7 +264,11 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 			if bram_id() != "":
 				run._hunter_exp(bram_id(), int(reward[key]), [] as Array[String])
 		elif run.territory != null:
-			run.territory.gain(key, int(reward[key]))
+			var n: int = int(reward[key])
+			if Logistics.STORED.has(key):  # 서장 보상은 상한까지만 (넘친 물건 창이 안내 중에 뜨지 않게, act1-tutorial.md)
+				n = mini(n, run.territory.logistics.room(key))
+			if n > 0:
+				run.territory.gain(key, n)
 	if id == "p_rescue" and bram == "":  # C-143: 바로 동료 (침대 없음 = 영주 집 앞) · 이 밤부터 동행
 		var hid: String = run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
 		bram = "guest"

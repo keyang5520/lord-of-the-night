@@ -435,9 +435,7 @@ func _build_path(chip: String, building: String) -> Rect2:
 	if scene._mode == scene.Mode.BUILD and scene._build_id == building:
 		return Rect2()
 	var tabs: TerritoryTabs = scene._tabs
-	if tabs.active != "build":
-		return _node_rect("Tab_build")
-	if tabs.chip != chip:
+	if tabs.active != "build" or tabs.chip != chip:  # 아래 바 칩 버튼이 곧 건설 (C-180)
 		return _node_rect("BuildChip_" + chip)
 	return _node_rect("BuildItem_" + building)
 

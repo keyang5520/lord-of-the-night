@@ -6,4 +6,4 @@
 script = ExtResource("1_s")
 id = "branded_horse"
 title = "낙인 찍힌 말 (C-139 서장 뒤 동쪽 들머리 첫 방문, 대사 임시 — writer가 다듬음)"
-pages = Array[Dictionary]([{"bg": "bandit_camp", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "털린 도적 야영지. 꺼진 모닥불 옆에 말 한 마리가 묶여 있다."}, {"kind": "narr", "text": "말 엉덩이에 낙인 — 늑대 머리와 화살. 케일 가문의 문장이다."}, {"who": "sebas", "kind": "say", "text": "…남작의 말이 도적 야영지에 있군요. 재미있는 동네입니다."}, {"kind": "narr", "text": "바닥에 굴러다니는 장부 한 권. 「도적단 장부」. 맨 끝 서명은 지나치게 반듯한 글씨로 — 핀치."}, {"who": "mirabel", "kind": "thought", "text": "도적이 장부를 쓴다고? 그것도 이렇게 반듯하게."}]}])
+pages = Array[Dictionary]([{"bg": "bandit_camp", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "털린 도적 야영지. 꺼진 모닥불 옆에 말 한 마리가 묶여 있다."}, {"kind": "narr", "text": "말 엉덩이에 낙인 — 늑대 머리와 화살. 케일 가문의 문장이다."}, {"who": "sebas", "kind": "say", "face": "sebas/smile", "text": "…남작의 말이 도적 야영지에 있군요. 재미있는 동네입니다."}, {"kind": "narr", "text": "바닥에 굴러다니는 장부 한 권. 「도적단 장부」. 맨 끝 서명은 지나치게 반듯한 글씨로 — 핀치."}, {"who": "mirabel", "kind": "thought", "face": "mirabel/pout", "text": "도적이 장부를 쓴다고? 그것도 이렇게 반듯하게."}]}])

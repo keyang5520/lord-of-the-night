@@ -6,11 +6,11 @@
 script = ExtResource("1_6rgsy")
 id = "hunting_lodge"
 display_name = "사냥막"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_wood = 15
 build_seconds = 120
-unlock_by = "residents"
-unlock_arg = "8"
+unlock_by = "research"
+unlock_arg = "trapping"
 talent_slot = true
 fit_job = "hunter"
 fit_companion = "리라"
@@ -29,3 +29,4 @@ upgrade_items = Array[Dictionary]([{
 "hide": 5
 }])
 night_bonuses = PackedStringArray("sight_minus_10", "cards_ready")
+upgrade_reqs = PackedStringArray("level:hunters_guild:2", "level:hunters_guild:3")

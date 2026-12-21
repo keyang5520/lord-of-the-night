@@ -45,26 +45,6 @@ func _button(box: Container, text: String, on_press: Callable, disabled: bool = 
 	return button
 
 
-# ── C-027 1일 10:00 「지붕 밑에서 자고 싶어요」 ────────────
-
-func show_roof(p: Dictionary) -> void:
-	if p.is_empty():
-		return
-	var box: VBoxContainer = _box()
-	_label(box, "%s" % p.name, 18)
-	_label(box, "「영주님, 오늘 밤엔 지붕 밑에서 자고 싶어요.」")
-	_label(box, "집을 지어 주면 그 사람이 들어가고 기분 +%d 「지붕이 생김」 (%d일). 안 지어 줘도 불이익은 없어요." % [_t.rules.roof_mood, _t.rules.roof_mood_days], 12, SEBAS)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	box.add_child(row)
-	_button(row, "움막 지어 주기 ▶", func() -> void:
-		scene._report_box.visible = false
-		scene._start_build("hovel"))
-	_button(row, "나중에", func() -> void:
-		scene._report_box.visible = false)
-
-
 # ── C-032 참지 못한 밤 ───────────────────────────────
 
 func show_hunger() -> void:
@@ -85,39 +65,6 @@ func show_hunger() -> void:
 		_said(_t.answer_hunger("bite"))
 		box.visible = false
 		scene._refresh())
-
-
-# ── C-031 ② 영지민 바람 (무시해도 불이익 없음) ─────────────
-
-func show_wish() -> void:
-	var life: VillageLife = _t.life
-	var p: Dictionary = _t.book.by_id(int(life.wish.get("person", 0)))
-	if p.is_empty():
-		return
-	var box: VBoxContainer = _box()
-	_label(box, "%s의 바람" % p.name, 18)
-	_label(box, "「%s」" % life.wish_text())
-	_label(box, "들어주면 기분 +%d 「바람이 이뤄짐」 (%d일). 안 들어줘도 불이익은 없어요." % [_t.rules.wish_mood, _t.rules.wish_mood_days], 12, SEBAS)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	box.add_child(row)
-	var action: String = life.wish_action()
-	var key: String = "p:%d" % int(p.id)
-	_button(row, "들어주기 ▶", func() -> void:
-		scene._report_box.visible = false
-		if action.begins_with("build:"):
-			scene._start_build(action.get_slice(":", 1))
-		elif action == "together":
-			if life.free_home_for_two() == 0:  # 빈 집이 없으면 건설 → 집 (C-068)
-				scene._log("세바스: 둘이 쓸 빈 방이 없습니다. 움막을 하나 지어 주시지요.")
-				scene._start_build("hovel")
-			else:
-				scene._log(life.place_together(life.crush_of(int(p.id))))
-			scene._refresh()
-		else:
-			scene._select_person(key))
-	_button(row, "나중에", func() -> void: scene._report_box.visible = false)
 
 
 # ── ⑲ 성문 면접 ──────────────────────────────────────
@@ -215,7 +162,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
 	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
 	var face := TextureRect.new()
-	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)))
+	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
 	face.custom_minimum_size = Vector2(96, 96)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -594,6 +541,8 @@ func add_ledger(parent: Container) -> void:
 	head.add_theme_color_override("font_color", GOLD)
 	parent.add_child(head)
 	for row: Dictionary in audit.ledger():
+		if row.ok:
+			continue  # 채운 줄은 할 일 상자에 안 보임 (C-180)
 		var label := Label.new()
 		label.text = "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  ×%d" % int(row.mult) if int(row.mult) > 1 else ""]
 		label.add_theme_font_size_override("font_size", 12)

@@ -14,15 +14,31 @@ func _init() -> void:
 			if String(m.name).begins_with("b_"):
 				ids.append(String(m.name).substr(2))
 	for id in ids:
+		cur_id = id
 		var p = call("b_" + id)
 		p.outline()
 		p.img.save_png(out_dir + "/" + id + ".png")
 		print(id, " ", p.W, "x", p.H)
+	if "mill" in ids:  # 지도용 방앗간 몸 (날개 없음): 날개는 영지 화면이 돌려 그림 (C-179)
+		cur_id = "mill"
+		mill_sails = false
+		var body = b_mill()
+		body.outline()
+		body.img.save_png(out_dir + "/mill_body.png")
+		mill_sails = true
+		print("mill_body ", body.W, "x", body.H)
 	quit()
 
 
+## 칸 2배 (C-178): 줄로 잇는 작은 것만 1×1 그대로 (그림도 예전 해상도)
+const KEEP_SMALL: Array[String] = ["fence", "streetlamp", "torch_pillar", "flowerbed"]
+var cur_id: String = ""
+## 방앗간 날개를 그리나 (false = 지도용 몸 mill_body, C-179)
+var mill_sails: bool = true
+
+
 func mk(w: int, h: int):
-	return P.new(w, h)
+	return P.new(w, h, 1 if KEEP_SMALL.has(cur_id) else 2)
 
 
 # ── 농장 3x3: 밭 이랑 + 빨간 헛간 + 사일로 + 허수아비 ──
@@ -77,7 +93,7 @@ func b_mill():
 	p.roof_cone(16, 10, 20, 15, P.THATCH)
 	# 날개 (X자)
 	var c := Vector2i(16, 24)
-	for d in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]:
+	for d in ([Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)] if mill_sails else []):
 		var e: Vector2i = c + d * 13
 		p.line(c.x, c.y, e.x, e.y, P.WOOD[2])
 		# 돛: 날개 옆 격자
@@ -1168,4 +1184,217 @@ func b_training_yard():
 	# 무기 걸이
 	p.vline(41, 14, 14, P.WOOD[2]); p.vline(46, 14, 14, P.WOOD[2]); p.hline(41, 16, 6, P.WOOD[2])
 	p.vline(43, 12, 15, P.STONE[0]); p.px(43, 11, P.WHITE); p.vline(45, 13, 14, P.WOOD[0]); p.rect(44, 12, 3, 2, P.STONE[0])
+	return p
+
+
+# ════════ 영주 집 · 성 · 포탈 · 폐허 (2026-12-21 스타듀 느낌) ════════
+
+func _bat(p, cx: int, y: int, c: Color) -> void:
+	var rows: Array = ["x.....x", "xx.x.xx", ".xxxxx.", "..x.x.."]
+	for j in rows.size():
+		for i in 7:
+			if rows[j][i] == "x":
+				p.px(cx - 3 + i, y + j, c)
+
+
+func _arch_door(p, x: int, y: int, w: int, h: int, double: bool) -> void:
+	var r: float = w / 2.0
+	for j in range(-2, h):
+		for i in range(-2, w + 2):
+			var dx: float = i + 0.5 - r
+			var dy: float = j + 0.5 - r
+			var inside_outer: bool = j >= r or dx * dx + dy * dy <= (r + 2) * (r + 2)
+			if inside_outer:
+				p.px(x + i, y + j, P.STONE[0] if j < 0 or i < 0 else P.STONE[1])
+	for j in h:
+		for i in w:
+			var dx: float = i + 0.5 - r
+			var dy: float = j + 0.5 - r
+			if j >= r or dx * dx + dy * dy <= r * r:
+				p.px(x + i, y + j, P.WOOD[1] if i % 2 == 0 else P.WOOD[2])
+	p.vline(x, y + int(r), h - int(r), P.WOOD[0])
+	p.hline(x, y + h / 2 + 1, w, P.DSTONE[2])
+	if double:
+		p.vline(x + w / 2, y + 1, h - 1, P.OUT)
+		p.px(x + w / 2 - 1, y + h / 2 + 2, P.GOLD); p.px(x + w / 2 + 1, y + h / 2 + 2, P.GOLD)
+	else:
+		p.px(x + w - 2, y + h / 2 + 2, P.GOLD)
+
+
+func _curtain_window(p, x: int, y: int, w: int, h: int) -> void:
+	p.window(x, y, w, h, false)
+	p.vline(x, y, h, P.RED[1]); p.vline(x + w - 1, y, h, P.RED[2])
+	p.hline(x, y, w, P.RED[2])
+	# 꽃 상자
+	p.rect(x - 1, y + h + 2, w + 2, 2, P.WOOD[2])
+	for i in range(x - 1, x + w + 1):
+		p.px(i, y + h + 1, [P.RED[0], Color("ffd2e6"), P.GOLD][(i - x + 1) % 3] if i % 2 == 0 else P.GREEN[1])
+
+
+func _ivy(p, x: int, yb: int, h: int, w: int) -> void:
+	for j in range(0, h, 2):
+		var ww: int = int(w * (1.0 - float(j) / float(h) * 0.7))
+		for i in range(0, ww, 2):
+			var s: int = P.hsh(x + i, yb - j, 9)
+			if s % 10 < 2 + j * 7 / h:
+				continue
+			var col: Color = [P.GREEN[1], P.GREEN[2], P.GREEN[2]][s % 3]
+			p.rect(x + i, yb - j - 1, 2, 2, col)
+			if s % 4 == 0:
+				p.px(x + i, yb - j - 1, P.GREEN[0])
+
+
+func _pot(p, x: int, yb: int) -> void:
+	p.rect(x, yb - 3, 4, 3, Color("c0653f")); p.hline(x - 1, yb - 4, 6, Color("e08a5a"))
+	p.circle(x + 2, yb - 6, 2.6, P.GREEN[2], 2.2); p.circle(x + 1.5, yb - 6.5, 1.6, P.GREEN[1], 1.3)
+	p.px(x + 2, yb - 7, P.RED[0]); p.px(x + 3, yb - 5, P.RED[0])
+
+
+# ── 영주 집 (1단계, 48×70): 자주 기와 + 앞박공 둥근 창 + 박쥐 바람개비 + 붉은 커튼 ──
+func b_manor():
+	var p = mk(48, 70)
+	p.chimney(36, 9, 9, P.STONE, true)
+	p.roof_side(4, 14, 40, 27, P.PLUM)
+	p.roof_gable(14, 10, 20, 31, P.PLUM, P.PLASTER)
+	p.circle(24, 29, 3.2, P.WOOD[2]); p.circle(24, 29, 2.2, P.GLASS[1]); p.px(23, 28, P.GLASS[0])
+	p.vline(24, 26, 6, P.WOOD[2]); p.hline(21, 29, 6, P.WOOD[2])
+	p.vline(24, 4, 7, P.OUT)
+	_bat(p, 24, 2, Color("3d3640"))
+	p.px(23, 3, P.RED[1]); p.px(25, 3, P.RED[1])
+	p.wall_timber(5, 41, 38, 22)
+	_curtain_window(p, 9, 47, 5, 5)
+	_curtain_window(p, 34, 47, 5, 5)
+	_arch_door(p, 20, 50, 8, 13, true)
+	p.lantern(17, 50); p.lantern(31, 50)
+	p.wall_stone(4, 63, 40, 4)
+	_ivy(p, 5, 63, 16, 5)
+	p.rect(18, 65, 12, 2, P.STONE[0]); p.rect(18, 67, 12, 1, P.STONE[2])
+	p.rect(16, 68, 16, 1, P.STONE[0]); p.rect(16, 69, 16, 1, P.STONE[2])
+	p.rect(21, 65, 6, 2, Color("b04f4f"))
+	_pot(p, 10, 69); _pot(p, 35, 69)
+	return p
+
+
+# ── 영주의 성 (2단계, 64×94): 원뿔 지붕 탑 둘 + 자주 기와 본채 + 붉은 깃발 + 아치 성문 ──
+func b_castle():
+	var p = mk(64, 94)
+	# 본채
+	p.roof_side(17, 22, 30, 20, P.PLUM)
+	p.vline(32, 12, 10, P.OUT)
+	_bat(p, 32, 9, Color("3d3640"))
+	p.wall_stone(17, 42, 30, 44)
+	p.circle(32, 50, 4.2, P.STONE[2]); p.circle(32, 50, 3.2, P.GLASS[1])
+	p.vline(32, 47, 7, P.STONE[2]); p.hline(29, 50, 7, P.STONE[2]); p.px(31, 48, P.GLASS[0])
+	for wx in [21, 40]:
+		_curtain_window(p, wx, 58, 3, 6)
+	# 탑 둘
+	for tx in [2, 46]:
+		p.wall_stone(tx, 22, 16, 64)
+		p.roof_cone(tx + 8, 2, 20, 20, P.PLUM)
+		p.vline(tx + 8, 0, 3, P.OUT); p.px(tx + 8, 0, P.GOLD)
+		p.window(tx + 6, 32, 4, 6, true)
+		p.window(tx + 6, 54, 4, 6, true)
+		p.rect(tx, 22, 16, 2, P.STONE[2])
+	# 깃발
+	for bx in [19, 42]:
+		p.rect(bx, 44, 4, 10, P.RED[1]); p.vline(bx, 44, 10, P.RED[0]); p.vline(bx + 3, 44, 10, P.RED[2])
+		p.px(bx + 1, 54, P.RED[1]); p.px(bx + 2, 55, P.RED[2])
+		p.hline(bx - 1, 43, 6, P.WOOD[2])
+		p.px(bx + 1, 48, P.GOLD); p.px(bx + 2, 48, P.GOLD); p.px(bx + 1, 49, P.GOLD)
+	_arch_door(p, 26, 68, 12, 18, true)
+	p.lantern(23, 68); p.lantern(41, 68)
+	_ivy(p, 2, 86, 24, 6); _ivy(p, 56, 86, 18, 6)
+	# 계단
+	p.rect(23, 86, 18, 3, P.STONE[0]); p.hline(23, 88, 18, P.STONE[2])
+	p.rect(20, 89, 24, 3, P.STONE[0]); p.hline(20, 91, 24, P.STONE[2])
+	p.rect(28, 86, 8, 6, Color("b04f4f")); p.hline(28, 86, 8, Color("cf6a62"))
+	_pot(p, 14, 92); _pot(p, 47, 92)
+	return p
+
+
+func _portal(lit: bool):
+	var p = mk(32, 50)
+	# 받침 계단
+	p.rect(2, 42, 28, 4, P.STONE[0]); p.hline(2, 45, 28, P.STONE[2])
+	p.rect(0, 46, 32, 4, P.STONE[1]); p.hline(0, 46, 32, P.STONE[0]); p.hline(0, 49, 32, P.STONE[2])
+	# 아치 (돌)
+	for j in range(4, 42):
+		for i in range(3, 29):
+			var dx: float = i + 0.5 - 16.0
+			var dy: float = j + 0.5 - 17.0
+			var outer: bool = j >= 17 or dx * dx + dy * dy <= 13.0 * 13.0
+			var inner: bool = (j >= 17 and i >= 8 and i < 24) or (j < 17 and dx * dx + dy * dy <= 8.0 * 8.0)
+			if outer and not inner:
+				var s: int = P.hsh(i / 3, j / 3, 30)
+				var col: Color = P.STONE[1] if s % 3 != 0 else P.STONE[0]
+				if (j % 3 == 0 and j >= 17) or (i % 4 == 0 and j < 17 and s % 2 == 0):
+					col = P.STONE[2]
+				p.px(i, j, col)
+			elif inner:
+				if lit:
+					var t: float = clampf((j - 9.0) / 33.0, 0.0, 1.0)
+					p.px(i, j, Color("d9a8ff").lerp(Color("6b2fa8"), t))
+				else:
+					p.px(i, j, Color("3a2f45") if (i + j) % 7 != 0 else Color("473a55"))
+	# 기둥 머리 · 쐐기돌
+	p.rect(2, 17, 6, 2, P.STONE[0]); p.rect(24, 17, 6, 2, P.STONE[0])
+	p.rect(14, 3, 4, 3, P.STONE[0]); p.hline(14, 5, 4, P.STONE[2])
+	# 룬
+	for ry in [22, 28, 34]:
+		var rc: Color = Color("e6c6ff") if lit else P.STONE[2]
+		p.px(5, ry, rc); p.px(5, ry + 1, rc); p.px(4, ry + 1, rc)
+		p.px(26, ry, rc); p.px(26, ry + 1, rc); p.px(27, ry + 1, rc)
+	if lit:
+		for k in 24:
+			var a: float = k * 0.55
+			var r: float = 1.0 + k * 0.28
+			p.px(int(16 + cos(a) * r), int(25 + sin(a) * r), Color("fbeaff"))
+		for k in 6:
+			var s: int = P.hsh(k, 0, 31)
+			p.px(9 + s % 14, 12 + (s >> 5) % 28, Color.WHITE)
+	# 이끼 · 덩굴
+	_ivy(p, 3, 41, 12, 4)
+	_ivy(p, 25, 41, 8, 4)
+	return p
+
+
+func b_portal():
+	return _portal(false)
+
+
+func b_portal_lit():
+	return _portal(true)
+
+
+# ── 폐허 (32×40): 무너진 돌벽 + 이끼 + 깨진 아치 창 + 잔해 + 덤불 ──
+func b_ruin():
+	var p = mk(32, 40)
+	p.yard(1, 30, 30, 9, P.DIRT)
+	# 뒷벽 (높은 쪽, 위가 무너짐)
+	p.wall_stone(3, 8, 11, 26)
+	for i in range(3, 14):
+		var top: int = 8 + P.hsh(i, 0, 40) % 4
+		p.rect(i, 8, 1, top - 8, Color(0, 0, 0, 0))
+	p.wall_stone(14, 18, 15, 16)
+	for i in range(14, 29):
+		var top2: int = 18 + P.hsh(i, 1, 41) % 5
+		for j in range(18, top2):
+			p.clear(i, j)
+	# 깨진 아치 창
+	p.circle(8.5, 19, 2.6, Color("3a2f35")); p.rect(6, 19, 6, 5, Color("3a2f35"))
+	p.hline(6, 24, 6, P.STONE[0])
+	# 이끼
+	for k in 14:
+		var s: int = P.hsh(k, 2, 42)
+		var x: int = 3 + s % 26
+		var y: int = 10 + (s >> 5) % 22
+		if p.get_c(x, y).a > 0:
+			p.px(x, y, P.GREEN[1]); p.px(x + 1, y, P.GREEN[2])
+	_ivy(p, 3, 34, 14, 5)
+	# 잔해 돌
+	for r in [[7, 35, 2.4], [13, 36, 1.8], [21, 35, 2.8], [27, 36, 2.0], [17, 33, 1.5]]:
+		p.circle(r[0], r[1], r[2], P.STONE[1], r[2] * 0.7)
+		p.circle(r[0] - 0.5, r[1] - 0.5, r[2] * 0.5, P.STONE[0], r[2] * 0.35)
+	p.bush(26, 31, 3.0)
+	p.bush(4, 34, 2.4)
 	return p

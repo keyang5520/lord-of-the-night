@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>
+body { width: 1152px; height: 648px; }
+.win { position: absolute; left: 46px; top: 22px; width: 1060px; height: 604px; display: flex; flex-direction: column; overflow: hidden; }
+.win-head { padding: 7px 12px; }
+.win-head h1 { font-size: 17px; }
+.tabs { display: flex; gap: 4px; margin-left: 14px; }
+.tabs span { padding: 4px 14px; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 700; color: #8a7fa0; border: 1.5px solid transparent; }
+.tabs span.on { background: var(--parch); color: var(--ink); border-color: var(--gold); }
+.sp { flex: 1; }
+.x { width: 26px; height: 26px; border: 1.5px solid #4a3d63; border-radius: 5px; display: grid; place-items: center; font-weight: 800; }
+.inner { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--parch-line); border-radius: 10px; background: rgba(255,255,255,0.028); }
+.card { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-right: 1.5px solid var(--parch-line); }
+.card:last-child { border-right: 0; }
+.card .ic { width: 42px; height: 42px; border-radius: 50%; background: #241c30; border: 2px solid var(--parch-line); display: grid; place-items: center; }
+.card .ic img { width: 26px; height: 26px; }
+.card small { display: block; font-size: 11.5px; color: var(--ink3); font-weight: 700; }
+.card b { font-size: 21px; }
+.card b em { font-style: normal; font-size: 12px; color: var(--ink2); margin-left: 3px; }
+.plus { color: var(--moss); } .minus { color: var(--blood); }
+.filters { display: flex; gap: 6px; align-items: center; }
+.f { padding: 5px 14px; border-radius: 999px; border: 2px solid var(--parch-line); font-size: 12.5px; font-weight: 700; color: var(--ink2); background: #241c30; }
+.f.on { border-color: var(--walnut); background: var(--walnut2); color: #ece6f5; }
+.f.warn { border-color: #7a2a3a; color: var(--blood); background: #3a1621; }
+.search { margin-left: auto; font-size: 12px; color: var(--ink3); border: 1.5px solid var(--parch-line); border-radius: 6px; padding: 4px 10px; width: 150px; background: #241c30; }
+.table { flex: 1; border: 2px solid var(--parch-line); border-radius: 10px; background: rgba(255,255,255,0.022); display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
+.col { padding: 0 10px; }
+.col + .col { border-left: 1.5px solid var(--parch-line); }
+.th, .tr { display: grid; grid-template-columns: 26px 92px 120px 50px 62px 1fr; align-items: center; gap: 6px; }
+.th { height: 28px; font-size: 11.5px; color: var(--ink3); font-weight: 700; border-bottom: 1.5px solid var(--parch-line); }
+.tr { height: 34px; border-bottom: 1px solid #2c2340; font-size: 13px; font-weight: 700; }
+.tr img { width: 20px; height: 20px; }
+.grp { font-size: 11px; font-weight: 800; color: var(--ink3); padding: 6px 0 2px; letter-spacing: .5px; }
+.cap { display: flex; flex-direction: column; gap: 2px; }
+.cap span { font-size: 12.5px; }
+.cap span i { font-style: normal; color: var(--ink3); font-weight: 600; font-size: 11px; }
+.cap .bar { height: 5px; }
+.full .cap .bar > i { background: linear-gradient(180deg, var(--blood-hi), var(--blood)); }
+.full .cap span { color: var(--blood); }
+.d { text-align: right; }
+.zero { color: var(--ink3); font-weight: 600; }
+.spark { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
+.spark i { width: 5px; background: #6d5e8c; border-radius: 1px; }
+.spark i:last-child { background: var(--walnut2); }
+.act { text-align: right; }
+.act .mini { font-size: 11px; padding: 1px 7px; border-radius: 5px; border: 1.5px solid #7a2a3a; color: var(--blood); background: #3a1621; }
+.tr.hover { background: rgba(155,123,224,.18); margin: 0 -10px; padding: 0 10px; }
+.foot { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink2); font-weight: 700; }
+.foot .btn { font-size: 12px; padding: 4px 10px; }
+</style></head>
+<body class="stage">
+<div class="win">
+  <div class="win-head">
+    <img class="px" src="../../../../assets/pixel/td/buildings/storehouse.png" style="width:26px;height:36px;object-fit:contain">
+    <h1>창고</h1>
+    <div class="tabs"><span class="on">보관</span><span>건물 · 창고 1레벨</span></div>
+    <span class="sp"></span>
+    <span class="chip gold">영지 시계 멈춤</span>
+    <span class="x">✕</span>
+  </div>
+  <div class="inner">
+    <div class="cards">
+      <div class="card"><div class="ic"><img class="px" src="../../../../assets/pixel/icons/material.png"></div><div><small>쌓인 자원</small><b>13<em>종</em></b></div></div>
+      <div class="card"><div class="ic"><img class="px" src="../../../../assets/pixel/icons/gather.png"></div><div><small>오늘 들어옴</small><b class="plus">+46</b></div></div>
+      <div class="card"><div class="ic"><img class="px" src="../../../../assets/pixel/icons/food.png"></div><div><small>오늘 나감 · 먹고 쓴 것</small><b class="minus">−31</b></div></div>
+      <div class="card"><div class="ic" style="border-color:#7a2a3a;background:#3a1621"><img class="px" src="../../../../assets/pixel/icons/wood.png"></div><div><small>곧 가득 참</small><b class="minus" style="font-size:17px">나무 · 2시간 뒤</b></div></div>
+    </div>
+    <div class="filters">
+      <span class="f on">전체</span><span class="f">나무류</span><span class="f">돌류</span><span class="f">금속류</span><span class="f">식량</span><span class="f">연구 재료</span><span class="f warn">⚠ 가득 찬 것</span>
+      <span class="search">🔍 찾기</span>
+    </div>
+    <div class="table">
+      <div class="col">
+        <div class="th"><span></span><span>자원</span><span>보유 / 상한</span><span class="d">오늘</span><span>7일</span><span></span></div>
+        <div class="grp">나무류 · 돌류 · 금속류</div>
+        <div class="tr full hover"><img class="px" src="../../../../assets/pixel/icons/wood.png"><span>나무</span><div class="cap"><span>92 <i>/ 100</i></span><div class="bar"><i style="width:92%"></i></div></div><span class="d plus">+18</span><div class="spark"><i style="height:6px"></i><i style="height:9px"></i><i style="height:8px"></i><i style="height:12px"></i><i style="height:13px"></i><i style="height:15px"></i><i style="height:18px"></i></div><div class="act"><span class="mini">버리기</span></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/plank.png"><span>판자</span><div class="cap"><span>6 <i>/ 30</i></span><div class="bar"><i style="width:20%"></i></div></div><span class="d plus">+4</span><div class="spark"><i style="height:2px"></i><i style="height:2px"></i><i style="height:4px"></i><i style="height:5px"></i><i style="height:4px"></i><i style="height:7px"></i><i style="height:8px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/stone.png"><span>돌</span><div class="cap"><span>41 <i>/ 100</i></span><div class="bar"><i style="width:41%"></i></div></div><span class="d plus">+6</span><div class="spark"><i style="height:4px"></i><i style="height:6px"></i><i style="height:7px"></i><i style="height:9px"></i><i style="height:10px"></i><i style="height:10px"></i><i style="height:11px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/brick.png"><span>벽돌</span><div class="cap"><span class="zero">0 <i>/ 30</i></span><div class="bar"><i style="width:0%"></i></div></div><span class="d zero">0</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/iron.png"><span>철광석</span><div class="cap"><span>3 <i>/ 20</i></span><div class="bar"><i style="width:15%"></i></div></div><span class="d plus">+3</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:3px"></i><i style="height:5px"></i></div><div class="act"></div></div>
+        <div class="grp">연구 재료 (밤에서)</div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/hide.png"><span>짐승 힘줄</span><div class="cap"><span>4 <i>/ 20</i></span><div class="bar"><i style="width:20%"></i></div></div><span class="d zero">0</span><div class="spark"><i style="height:1px"></i><i style="height:5px"></i><i style="height:5px"></i><i style="height:8px"></i><i style="height:6px"></i><i style="height:6px"></i><i style="height:6px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/old_map_piece.png"><span>장부 쪽지</span><div class="cap"><span>2 <i>/ 20</i></span><div class="bar"><i style="width:10%"></i></div></div><span class="d minus">−3</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:4px"></i><i style="height:7px"></i><i style="height:7px"></i><i style="height:7px"></i><i style="height:3px"></i></div><div class="act"></div></div>
+      </div>
+      <div class="col">
+        <div class="th"><span></span><span>자원</span><span>보유 / 상한</span><span class="d">오늘</span><span>7일</span><span></span></div>
+        <div class="grp">식량 · 재료</div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/food.png"><span>곡식</span><div class="cap"><span>22 <i>/ 60</i></span><div class="bar"><i style="width:36%"></i></div></div><span class="d minus">−9</span><div class="spark"><i style="height:15px"></i><i style="height:14px"></i><i style="height:12px"></i><i style="height:13px"></i><i style="height:11px"></i><i style="height:10px"></i><i style="height:8px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/herb.png"><span>과일</span><div class="cap"><span>14 <i>/ 60</i></span><div class="bar"><i style="width:23%"></i></div></div><span class="d minus">−6</span><div class="spark"><i style="height:3px"></i><i style="height:8px"></i><i style="height:11px"></i><i style="height:9px"></i><i style="height:8px"></i><i style="height:7px"></i><i style="height:5px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/satiety.png"><span>생선</span><div class="cap"><span>5 <i>/ 60</i></span><div class="bar"><i style="width:8%"></i></div></div><span class="d plus">+3</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:2px"></i><i style="height:3px"></i><i style="height:3px"></i><i style="height:4px"></i><i style="height:5px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/meat.png"><span>고기</span><div class="cap"><span>2 <i>/ 60</i></span><div class="bar"><i style="width:3%"></i></div></div><span class="d minus">−4</span><div class="spark"><i style="height:6px"></i><i style="height:8px"></i><i style="height:5px"></i><i style="height:6px"></i><i style="height:4px"></i><i style="height:4px"></i><i style="height:2px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/powder.png"><span>밀가루</span><div class="cap"><span class="zero">0 <i>/ 60</i></span><div class="bar"><i style="width:0%"></i></div></div><span class="d zero">0</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i></div><div class="act"></div></div>
+        <div class="grp">&nbsp;</div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/edict.png"><span>빛바랜 경전</span><div class="cap"><span>3 <i>/ 20</i></span><div class="bar"><i style="width:15%"></i></div></div><span class="d zero">0</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:3px"></i><i style="height:3px"></i><i style="height:3px"></i><i style="height:3px"></i></div><div class="act"></div></div>
+        <div class="tr"><img class="px" src="../../../../assets/pixel/icons/stone.png" style="filter:hue-rotate(160deg)"><span>광물 껍질</span><div class="cap"><span class="zero">0 <i>/ 20</i></span><div class="bar"><i style="width:0%"></i></div></div><span class="d zero">0</span><div class="spark"><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i><i style="height:1px"></i></div><div class="act"></div></div>
+      </div>
+    </div>
+    <div class="foot">
+      <span>상한은 창고 1채 + 영주 집 광 기준이에요. 창고를 더 짓거나 올리면 늘어나요.</span>
+      <span class="sp"></span>
+      <span class="btn">상점 가기 ›</span>
+    </div>
+  </div>
+</div>
+<script>if(location.hash==='#bare'){document.body.className='';document.body.style.background='transparent';}</script>
+</body></html>

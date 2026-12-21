@@ -6,7 +6,7 @@
 script = ExtResource("1_qju0p")
 id = "portal"
 display_name = "포탈"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_stone = 20
 cost_steel = 6
 cost_magic = {
@@ -24,3 +24,4 @@ blueprint = true
 max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("built:mana_grinder", "")

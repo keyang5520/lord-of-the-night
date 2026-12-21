@@ -6,7 +6,7 @@
 script = ExtResource("1_gkqqm")
 id = "storehouse"
 display_name = "창고"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_wood = 15
 cost_stone = 5
 build_seconds = 120
@@ -49,3 +49,4 @@ upgrade_items = Array[Dictionary]([{}, {
 "steel": 2
 }])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("level:carpenter:2", "research:smelting|residents:30")

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>
+body { width: 1152px; height: 648px; }
+.mapbld { position: absolute; left: 470px; top: 230px; z-index: 1; width: 128px; image-rendering: pixelated; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px rgba(190,170,255,.9)); }
+.selring { position: absolute; left: 462px; top: 398px; width: 144px; height: 30px; border: 3px solid var(--gold-hi); border-radius: 50%; z-index: 1; }
+.win { position: absolute; right: 10px; top: 10px; bottom: 10px; width: 420px; display: flex; flex-direction: column; overflow: hidden; }
+.win-head { padding: 8px 12px; }
+.win-head h1 { font-size: 19px; }
+.sp { flex: 1; }
+.sq { width: 26px; height: 26px; border: 1.5px solid #4a3d63; border-radius: 5px; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.scroll { flex: 1; overflow: hidden; padding: 10px 14px 0; }
+.hero { display: flex; gap: 12px; align-items: center; padding-bottom: 10px; border-bottom: 1.5px solid var(--parch-line); }
+.hero .pic { width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, #241c30, #2c2340); border: 3px solid var(--gold); display: grid; place-items: center; overflow: hidden; flex: none; }
+.hero .pic img { width: 50px; }
+.hero p { font-size: 13px; color: var(--ink2); margin-top: 6px; font-weight: 600; }
+.prod { margin-top: 10px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid var(--parch-line); border-radius: 8px; background: rgba(255,255,255,0.03); }
+.prod img { width: 22px; }
+.prod .t { font-size: 13px; font-weight: 800; }
+.prod .t small { display: block; font-size: 11px; color: var(--ink3); font-weight: 700; }
+.prod .bar { flex: 1; height: 7px; }
+.prod .n { font-size: 12px; font-weight: 800; color: var(--moss); }
+h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; margin: 10px 0 6px; }
+h3 small { font-size: 11.5px; color: var(--ink3); font-weight: 700; }
+.seats { display: flex; gap: 8px; }
+.seat { width: 88px; height: 116px; border-radius: 10px; border: 2px solid #2c2340; background: #241c30; display: flex; flex-direction: column; align-items: center; padding-top: 6px; position: relative; }
+.seat .face { width: 50px; height: 50px; border-radius: 50%; border: 2.5px solid var(--moss); background: #241c30; overflow: hidden; display: grid; justify-items: center; }
+.seat .face img { width: 28px; margin-top: 2px; image-rendering: pixelated; }
+.seat b { font-size: 12.5px; margin-top: 4px; }
+.seat .st { font-size: 11px; font-weight: 700; color: var(--moss); background: var(--moss-bg); border-radius: 6px; padding: 0 6px; margin-top: 2px; }
+.seat .fat { position: absolute; bottom: 7px; left: 10px; right: 10px; height: 4px; }
+.seat.boss { border-color: var(--gold); background: #2f2747; box-shadow: 0 0 0 2px rgba(155,123,224,.35); }
+.seat.boss .face { border-color: var(--gold); background: #0e0b14; }
+.seat.boss .st { color: #d9c8ff; background: #3b2f5c; }
+.seat.empty { border-style: dashed; justify-content: center; color: var(--ink3); font-weight: 800; font-size: 12px; gap: 4px; }
+.seat.empty .plus { width: 34px; height: 34px; border-radius: 50%; border: 2px dashed var(--ink3); display: grid; place-items: center; font-size: 20px; }
+.star { position: absolute; top: -8px; right: -6px; font-size: 10px; font-weight: 800; color: #d9c8ff; background: #2f2747; border: 1.5px solid var(--gold); border-radius: 8px; padding: 0 5px; }
+.steps { position: relative; display: flex; justify-content: space-between; padding: 0 18px; margin-top: 4px; }
+.steps::before { content: ""; position: absolute; left: 64px; right: 64px; top: 14px; border-top: 3px solid #4a3d63; }
+.steps::after { content: ""; position: absolute; left: 64px; width: 128px; top: 14px; border-top: 3px dotted var(--blood); }
+.stp { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 92px; font-size: 12px; font-weight: 700; color: var(--ink3); text-align: center; }
+.stp i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 900; border: 2.5px solid #4a3d63; background: #241c30; }
+.stp.on i { background: var(--moss); border-color: #2f6b58; color: #fff; }
+.stp.on { color: var(--ink); }
+.stp.next i { background: #241c30; border-color: var(--blood); color: var(--blood); }
+.stp.next { color: var(--blood); }
+.need { margin-top: 8px; border: 1.5px solid var(--parch-line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; background: rgba(255,255,255,0.03); }
+.need .r { display: flex; gap: 12px; align-items: center; margin-top: 4px; font-weight: 700; }
+.need .r span { display: inline-flex; align-items: center; gap: 3px; }
+.need img { width: 16px; }
+.z { color: var(--blood); }
+.ok { color: var(--moss); }
+.foot { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; padding: 10px 12px; border-top: 2px solid var(--gold); background: linear-gradient(180deg, #241c30, #2c2340); }
+.foot .btn { padding: 9px 0; font-size: 14px; }
+</style></head>
+<body class="stage">
+<img class="mapbld" src="../../../../assets/pixel/td/buildings/lumber_yard.png">
+<div class="selring"></div>
+
+<div class="win">
+  <div class="win-head">
+    <h1>벌목장</h1><span class="chip" style="background:#0e0b14;color:#ece6f5;border-color:var(--gold)">재료 · 1레벨</span>
+    <span class="sp"></span><span class="sq">?</span><span class="sq">✕</span>
+  </div>
+  <div class="scroll">
+    <div class="hero">
+      <div class="pic"><img class="px" src="../../../../assets/pixel/td/buildings/lumber_yard.png"></div>
+      <div>
+        <span class="chip moss">● 일하는 중</span>
+        <p>사람을 넣으면 나무를 만들어요.<br>칸 하나가 나무 1개 / 45분.</p>
+      </div>
+    </div>
+    <div class="prod">
+      <img class="px" src="../../../../assets/pixel/icons/wood.png">
+      <div class="t">다음 나무<small>루 감독 ×2</small></div>
+      <div class="bar"><i style="width:62%"></i></div>
+      <div class="n">오늘 +18</div>
+    </div>
+
+    <h3>일하는 사람 <small>감독 1 · 일꾼 2 / 2 · ★ = 잘 맞는 동료</small></h3>
+    <div class="seats">
+      <div class="seat boss"><span class="star">★ 감독</span><div class="face"><img src="../../../../assets/pixel/companions/lu.png"></div><b>루</b><span class="st">나무 ×2</span><div class="bar fat"><i style="width:35%"></i></div></div>
+      <div class="seat"><div class="face"><img src="../../../../assets/pixel/characters/residents/farmer.png"></div><b>한스</b><span class="st">벌목 중</span><div class="bar fat"><i style="width:55%"></i></div></div>
+      <div class="seat"><div class="face"><img src="../../../../assets/pixel/characters/residents/weaver.png"></div><b>엘시</b><span class="st" style="color:var(--amber);background:#2d2245">쉬는 중</span><div class="bar fat amber"><i style="width:82%"></i></div></div>
+      <div class="seat empty" style="opacity:.55"><div class="plus">🔒</div>2레벨</div>
+    </div>
+
+    <h3>건물 단계 <small>지금 효율 +0%</small></h3>
+    <div class="steps">
+      <div class="stp on"><i>✓</i>1레벨<br>일꾼 2</div>
+      <div class="stp next"><i>2</i>2레벨<br>2개 모자람</div>
+      <div class="stp"><i>3</i>3레벨<br>보스 재료</div>
+    </div>
+    <div class="need">
+      <b>2레벨에 드는 것</b> <span class="muted" style="font-size:11.5px">· 일꾼 칸 +1 · 밤 보너스</span>
+      <div class="r">
+        <span class="ok"><img class="px" src="../../../../assets/pixel/icons/gold.png">금화 15 ✓</span>
+        <span class="ok"><img class="px" src="../../../../assets/pixel/icons/wood.png">나무 8 ✓</span>
+        <span class="z"><img class="px" src="../../../../assets/pixel/icons/stone.png">돌 3 / 8</span>
+        <span class="z"><img class="px" src="../../../../assets/pixel/icons/hide.png">짐승 힘줄 0 / 2</span>
+      </div>
+    </div>
+    <div style="height:10px"></div>
+  </div>
+  <div class="foot">
+    <span class="btn">✥ 이동</span>
+    <span class="btn prime" style="opacity:.6">▲ 업그레이드</span>
+    <span class="btn danger">🗑 철거</span>
+  </div>
+</div>
+
+<div class="tag-note" data-n="1" style="left:40px; top:24px; width:300px">위: <b>그림 · 상태 · 한 줄 설명</b>, 바로 아래 생산 막대 (다음 나무까지 · 오늘 몇 개)</div>
+<div class="tag-note" data-n="2" style="left:40px; top:200px; width:290px">감독 칸(은색 테두리)과 일꾼 칸을 한 줄 <b>얼굴 카드</b>로. 이름 · 하는 일 · 아래 피로 막대</div>
+<div class="tag-note" data-n="3" style="left:40px; top:300px; width:290px">레벨을 <b>단계 줄</b>로: 지금 · 다음 · 그다음, 다음 단계에 <b>모자란 것만 빨강</b></div>
+<div class="tag-note" data-n="4" style="left:40px; top:560px; width:270px">이동 · 업그레이드 · 철거는 <b>맨 아래 고정</b></div>
+</body></html>

@@ -6,7 +6,7 @@
 script = ExtResource("1_uqi7q")
 id = "mana_plant"
 display_name = "마력 발전소"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_gold = 30
 cost_steel = 15
 cost_plank = 5
@@ -32,3 +32,4 @@ upgrade_items = Array[Dictionary]([{
 "steel": 3
 }])
 night_bonuses = PackedStringArray("companion_ready", "")
+upgrade_reqs = PackedStringArray("", "")

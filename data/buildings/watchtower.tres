@@ -6,7 +6,7 @@
 script = ExtResource("1_4wxfv")
 id = "watchtower"
 display_name = "망루"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_wood = 10
 cost_stone = 6
 build_seconds = 120
@@ -17,3 +17,4 @@ category = "defense"
 purpose = "교단의 진격 때 적 하나를 쏨"
 tooltip = PackedStringArray("교단의 진격: 웨이브마다 적 하나 최대 HP 35% (뒷줄 먼저)", "방어선(영주 집 8칸) 안에서만")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

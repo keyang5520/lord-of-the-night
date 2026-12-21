@@ -9,6 +9,7 @@ display_name = "풀무"
 glyph = "대"
 row = 4
 col = 0.08
+step = 4
 parents = PackedStringArray("mine_shaft")
 opens_building = PackedStringArray("smithy")
 cost = {

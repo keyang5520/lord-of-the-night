@@ -345,7 +345,7 @@ func _start_offset(id: String) -> Vector2i:
 	for entry: Dictionary in (map.start_village if not map.start_village.is_empty() else rules.start_village):
 		if String(entry.id) == id:
 			return Vector2i(int(entry.x), int(entry.y))
-	return Vector2i(-2, 1)
+	return Vector2i(7, 2)
 
 
 ## 시작 마을 (C-021): 영주 집(C 칸) 옆에 창고 · 움막 · 우물을 다 지어진 채로. 자리가 막혔으면 건너뜀 (작은 시험 지도)
@@ -1652,19 +1652,51 @@ func upgrade_block_reason(uid: int) -> String:
 	var cost: Dictionary = upgrade_cost(b)
 	if cost.is_empty():
 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
-	if rules.home_lv2.has(String(b.id)) and stage < rules.home_lv2_stage:  # 집 2레벨 (C-148): 승급 뒤에만
-		return "승급 의식 뒤에 열립니다"
-	if b.get("level", 1) + 1 >= 3 and stage < rules.level3_stage:
-		return "3레벨은 영지 %d단계부터" % rules.level3_stage
-	var extra: Dictionary = building_data(b.id).upgrade_items[int(b.get("level", 1)) - 1]
-	if extra.has("steel") and not research.upgrade_open("steel_upgrades"):  # 강철 업그레이드 (C-154): 연구 「제련」 뒤
-		return "지하 연구실: 「%s」 연구 뒤에 열립니다" % ResearchLogic.upgrade_research("steel_upgrades")
-	if String(b.id) == "herb_hut" and int(b.get("level", 1)) == 1 and not research.upgrade_open("clinic_lv2"):  # 치료소 2레벨 (C-154): 연구 「치유의 기도」 뒤
-		return "지하 연구실: 「%s」 연구 뒤에 열립니다" % ResearchLogic.upgrade_research("clinic_lv2")
+	for req: Dictionary in upgrade_conditions(b):  # 업그레이드 조건 (C-184): 첫 번째 안 맞는 것
+		if not req.ok:
+			return String(req.text)
 	for key: String in cost:
 		if available(key) < int(cost[key]):
 			return "%s 부족 (%d 필요)" % [resource_name(key), cost[key]]
 	return ""
+
+
+## 다음 레벨 업그레이드 조건 (C-184, buildings.md 2-1장): [{text, ok}]. 3레벨은 영지 단계가 먼저, 그다음 buildings.csv `upgrade_req_2/3`
+func upgrade_conditions(b: Dictionary) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var data: BuildingData = building_data(b.id)
+	var next: int = int(b.get("level", 1)) + 1
+	if data == null or next > data.max_level:
+		return list
+	if next >= 3:
+		list.append({"text": "3레벨은 영지 %d단계부터" % rules.level3_stage, "ok": stage >= rules.level3_stage})
+	if next - 2 < data.upgrade_reqs.size():
+		for entry: String in String(data.upgrade_reqs[next - 2]).split("|", false):
+			list.append(_upgrade_req(entry.strip_edges()))
+	return list
+
+
+## 조건 한 줄: 「제재소가 있어야 합니다」 · 「영지민 30명 (지금 22)」
+func _upgrade_req(entry: String) -> Dictionary:
+	var kind: String = entry.get_slice(":", 0)
+	var arg: String = entry.get_slice(":", 1)
+	match kind:
+		"built":
+			return {"text": "%s 있어야 합니다" % BuildUnlocks.josa(BuildUnlocks._name(arg), "이", "가"), "ok": BuildUnlocks._built_level(self, arg) >= 1}
+		"level":
+			var n: int = int(entry.get_slice(":", 2))
+			return {"text": "%s %d레벨이 있어야 합니다" % [BuildUnlocks._name(arg), n], "ok": BuildUnlocks._built_level(self, arg) >= n}
+		"residents":
+			return {"text": "영지민 %s명 (지금 %d)" % [arg, book.population()], "ok": book.population() >= int(arg)}
+		"companions":
+			var have: int = int(unlocks.counts.get("companions", 0))
+			return {"text": "동료 %s명 (지금 %d)" % [arg, have], "ok": have >= int(arg)}
+		"research":
+			var r: ResearchData = ResearchLogic.data(arg)
+			return {"text": "지하 연구실: 「%s」 연구 뒤에 열립니다" % (r.display_name if r != null else arg), "ok": research.done.has(arg)}
+		"stage":
+			return {"text": "영지 %s단계 (승급 의식 뒤에 열립니다)" % arg, "ok": stage >= int(arg)}
+	return {"text": entry, "ok": false}
 
 
 ## 업그레이드 주문: 비용을 바로 냄 (C-059). 건축공이 와서 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)
@@ -2719,7 +2751,7 @@ func to_dict() -> Dictionary:
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "boss_stage": boss_stage,
+		"map_id": map.id, "cells2": true, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "boss_stage": boss_stage,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "band_events": band_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "blueprint_mats": blueprint_mats.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
@@ -2743,6 +2775,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	var d: Dictionary = saved
 	if p_map.legacy_offset == Vector2i.ZERO and String(saved.get("map_id", p_map.id)) != p_map.id:
 		return t  # 다른 지도의 저장 (예: 256 지도 → 성벽 지도, 2026-12-11): 좌표가 안 맞아 영지는 새로 시작
+	if not saved.get("cells2", false) and not (saved.get("buildings", []) as Array).is_empty():
+		return t  # C-178 전 저장: 건물 칸이 절반이라 새 크기로는 겹침 → 영지는 새로 시작
 	if p_map.legacy_offset != Vector2i.ZERO and String(saved.get("map_id", "")) != p_map.id:
 		d = _shift_save(saved, p_map.legacy_offset)
 	t.buildings.clear()  # _init이 놓은 시작 마을(C-021)은 버리고 저장된 건물로

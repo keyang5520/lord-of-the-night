@@ -15,3 +15,4 @@ category = "defense"
 purpose = "교단의 진격 때 우리 편 공격을 올림"
 tooltip = PackedStringArray("교단의 진격: 우리 편 공격 +5% (2개까지)", "방어선(영주 집 8칸) 안에서만")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>
+body { width: 760px; height: 520px; }
+.clock { position: absolute; right: 24px; top: 16px; width: 360px; z-index: 2;
+  display: flex; justify-content: space-between; align-items: center;
+  background: rgba(14,11,20,.92); color: #ece6f5; border: 2px solid var(--gold); border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; }
+.clock .t { font-size: 18px; color: var(--gold-hi); }
+.quest { position: absolute; right: 24px; top: 64px; width: 360px; }
+.quest .win-head { padding: 8px 10px; }
+.quest .ttl { flex: 1; }
+.quest .ttl small { display: block; font-size: 11px; color: var(--gold-hi); font-weight: 700; letter-spacing: .5px; }
+.quest .ttl b { font-size: 16px; }
+.quest .cnt { font-size: 15px; font-weight: 800; color: var(--gold-hi); }
+.fold { width: 24px; height: 24px; border: 1.5px solid #4a3d63; border-radius: 5px; display: grid; place-items: center; font-weight: 800; }
+.body { padding: 10px 14px 12px; }
+.done { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink3); padding: 3px 0; }
+.done s { text-decoration-color: var(--blood); text-decoration-thickness: 2px; }
+.ck { width: 18px; height: 18px; border-radius: 4px; background: var(--moss); border: 1.5px solid #2f6b58; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 900; }
+.now { margin-top: 10px; padding: 10px 12px 12px; border-top: 1.5px solid var(--parch-line); border-bottom: 1.5px solid var(--parch-line);
+  background: linear-gradient(90deg, rgba(194,58,76,.08), transparent 70%); border-left: 4px solid var(--blood); }
+.now .row { display: flex; align-items: baseline; justify-content: space-between; }
+.now h3 { font-size: 19px; font-weight: 800; }
+.now .p { font-size: 17px; font-weight: 800; color: var(--moss); }
+.now .bar { margin: 8px 0 8px; height: 10px; }
+.now .who { display: flex; gap: 8px; align-items: flex-start; }
+.now .who img { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--gold); background: #0e0b14; object-fit: cover; object-position: top; }
+.now .who p { font-size: 13px; line-height: 1.45; color: var(--ink2); }
+.reward { margin-top: 8px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink2); font-weight: 700; }
+.reward img { width: 16px; height: 16px; }
+.foot { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; }
+.foot .nx { font-size: 13px; color: var(--ink2); font-weight: 700; }
+.sub { margin: 10px 14px 0; padding-top: 8px; border-top: 1px dashed var(--parch-line); font-size: 12.5px; }
+.sub div { display: flex; justify-content: space-between; padding: 3px 0; color: var(--ink2); font-weight: 700; }
+.sub span.m { color: var(--ink3); font-weight: 600; }
+</style></head>
+<body class="stage">
+<div class="clock"><span>1일 · 낮</span><span class="t">10:40</span><span>☀ 근무 중</span></div>
+
+<div class="quest win">
+  <div class="win-head">
+    <div class="seal"><span style="display:block;transform:rotate(-45deg)">Ⅰ</span></div>
+    <div class="ttl"><small>메인 퀘스트 · 서장</small><b>잿빛 송곳니</b></div>
+    <div class="cnt">6 / 24</div>
+    <div class="fold">−</div>
+  </div>
+  <div class="body">
+    <div class="done"><span class="ck">✓</span><s>벌목장 놓기 — 나무가 필요하다</s></div>
+    <div class="done"><span class="ck">✓</span><s>떠돌이 셋 받기 — 성문의 손님</s></div>
+    <div class="now">
+      <div class="row"><h3>벌목장에 일꾼 앉히기</h3><span class="p">0 / 1</span></div>
+      <div class="bar"><i style="width:4%"></i></div>
+      <div class="who"><img class="px" src="../../../../assets/pixel/characters/sebas.png">
+        <p>벌목장 칸 「+」를 눌러 누구든 한 사람. 공사 중이어도 미리 앉힐 수 있어요.</p></div>
+      <div class="reward">보상 <img class="px" src="../../../../assets/pixel/icons/wood.png"> 나무 10 · <img class="px" src="../../../../assets/pixel/icons/gold.png"> 금화 5</div>
+    </div>
+    <div class="foot">
+      <span class="nx">▸ 다음: 따뜻한 한 끼</span>
+      <span class="btn">벌목장으로 가기 ›</span>
+    </div>
+  </div>
+  <div class="sub">
+    <div><span>✦ 울음숲의 주인</span><span class="m">밤 · 흔적 1 / 3</span></div>
+    <div><span>◆ 의뢰 · 생선 6마리</span><span class="m">2 / 6</span></div>
+  </div>
+  <div style="height:10px"></div>
+</div>
+
+<div class="tag-note" data-n="1" style="left:20px; top:70px; width:330px">맨 위 머리 = <b>지금 퀘스트 이름 · 몇 단계째</b>.<br>예전 「★ 서장 6/24 · 이름 — 조건」 한 줄을 나눔</div>
+<div class="tag-note" data-n="2" style="left:20px; top:150px; width:330px">끝낸 단계 2줄은 <b>줄 긋고 남김</b> (방금 한 일 확인)</div>
+<div class="tag-note" data-n="3" style="left:20px; top:212px; width:330px">지금 할 일은 <b>크게 + 숫자 + 막대</b>,<br>세바스 얼굴과 한 줄 힌트, 보상까지</div>
+<div class="tag-note" data-n="4" style="left:20px; top:300px; width:330px">「다음 단계 미리 보기」 · <b>그곳으로 가기</b> 버튼</div>
+<div class="tag-note" data-n="5" style="left:20px; top:362px; width:330px">서브 퀘스트 ✦ · 받은 의뢰는 아래에 <b>한 줄씩 작게</b></div>
+</body></html>

@@ -1389,7 +1389,7 @@ func _test_levelup_skills() -> void:
 
 func _test_other_data() -> void:
 	var canteen: BuildingData = load("res://data/buildings/canteen.tres")
-	_check(canteen != null and canteen.size == Vector2i(3, 3) and canteen.talent_slot and canteen.fit_job == "cook", "식당: 3×3, 배치 칸, 마르타")
+	_check(canteen != null and canteen.size == Vector2i(6, 6) and canteen.talent_slot and canteen.fit_job == "cook", "식당: 6×6 (C-178), 배치 칸, 마르타")
 	var tithe: CardData = load("res://data/cards/tithe_box.tres")
 	_check(tithe != null and tithe.when == CardData.When.DAY and tithe.tags.has("blood") and is_equal_approx(tithe.value, 20.0), "헌금함: ☀ 낮, blood 태그, 헌혈 +20")
 	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")

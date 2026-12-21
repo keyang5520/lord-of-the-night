@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_r7lp0"]
+
+[resource]
+script = ExtResource("1_r7lp0")
+id = "forage"
+display_name = "채집"
+glyph = "채"
+row = 2
+col = 0.98
+lane = "food"
+lane_row = 1
+step = 2
+parents = PackedStringArray()
+opens_building = PackedStringArray("forager_hut")
+cost = {
+"wood": 8
+}
+hours = 6
+note = "농사 다음 (C-180)"

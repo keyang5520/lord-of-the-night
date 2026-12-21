@@ -1,28 +1,47 @@
 class_name ResearchWindow
 extends Control
-## 연구 창 (C-154, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
-## 왼쪽 약 65% = 연구 나무 (research.csv row · col, 칸끼리 점선, 휠 스크롤) · 오른쪽 약 35% = 고른 칸 (연다 · 요구 · 재료 · 시간) + 「연구하기」 하나.
-## 어디서 재료가 나오는지 · 「한 번에 하나」 같은 규칙 글은 쓰지 않음. 웹으로 치면 영지 페이지 위 모달 (트리 + 상세 패널).
+## 연구 창 (C-154 · C-180 「달밤의 성채」, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
+## 가운데 = 갈래 3줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
+## 아래 띠 = 고른 칸 (연다 · 앞 연구 · 재료 · 시간) + 「연구하기」 하나. 웹으로 치면 영지 페이지 위 모달 (가로 스윔레인 트리 + 하단 상세 바).
 
 signal closed
 ## 연구를 시작했을 때 (영지 화면이 자원 바 · 배지를 다시 그림)
 signal changed
 
-const GOLD: Color = Color(1.0, 0.82, 0.3)
-const ORANGE: Color = Color(1.0, 0.6, 0.2)
-const GREEN: Color = Color(0.3, 0.75, 0.35)
-const RED: Color = Color(1.0, 0.4, 0.35)
-const NODE_SIZE: Vector2 = Vector2(150, 92)
-const ROW_GAP: float = 120.0
+## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
+const LANES: Array[Array] = [
+	["material", "재료 · 쇠", "iron", 1],
+	["life", "살림 · 돌봄", "servants", 3],
+	["food", "먹거리 · 사냥", "food", 2],
+]
+## 먹거리 갈래 맨 앞 「농사」 (연구 아님, 처음부터 끝남): 그리는 자리 · 선이 이어지는 칸
+const FARMING_FROM: Array[String] = ["millstone", "forage"]
+const LABEL_W: float = 132.0
+const GATE_W: float = 92.0
+const NODE_H: float = 48.0
+const ROW_PITCH: float = 62.0
+const COL_HEAD_H: float = 26.0
+const STEPS: int = 7
+## 지하실 2레벨 칸이 시작되는 칸
+const GATE_STEP: int = 5
 
 var _t: TerritoryLogic
 var selected: String = ""
 var _panel: PanelContainer
 var _tree: Control
-var _detail: VBoxContainer
+var _detail: HBoxContainer
 var _top_box: HBoxContainer
-## 칸 버튼: id → Button (테스트가 누름)
+var _level_label: Label
+## 칸 버튼: id → Button (테스트가 누름) · 칸 안 글: id → [이름 Label, 아래 Label, 그림 Control]
 var node_buttons: Dictionary = {}
+var _node_parts: Dictionary = {}
+## 갈래 이름 칸의 「n / m칸」 · 갈래 위쪽 y · 높이
+var _lane_counts: Dictionary = {}
+var _lane_y: Dictionary = {}
+var _farming: PanelContainer
+var _gate_note: Label
+var _node_w: float = 118.0
+var _pitch: float = 130.0
 var start_button: Button
 
 
@@ -46,77 +65,264 @@ func _ready() -> void:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color(0.03, 0.02, 0.05, 0.62)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 	var view: Vector2 = size
-	var box_size := Vector2(minf(1060.0, view.x * 0.94), minf(600.0, view.y * 0.92))
+	var box_size := Vector2(minf(1136.0, view.x - 16.0), minf(632.0, view.y - 16.0))
 	_panel = PanelContainer.new()
 	_panel.name = "ResearchPanel"
 	_panel.position = (view - box_size) / 2.0
 	_panel.size = box_size
 	_panel.custom_minimum_size = box_size
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.06, 0.08, 0.98)
-	style.border_color = GOLD
-	style.set_border_width_all(1)
-	style.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.98, 0.0))
 	add_child(_panel)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 0)
 	_panel.add_child(col)
+	col.add_child(_build_head())
+	var top_panel := PanelContainer.new()
+	top_panel.add_theme_stylebox_override("panel", _strip_style(8.0))
+	col.add_child(top_panel)
 	_top_box = HBoxContainer.new()
-	_top_box.add_theme_constant_override("separation", 12)
-	col.add_child(_top_box)
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 12)
-	col.add_child(body)
+	_top_box.add_theme_constant_override("separation", 14)
+	top_panel.add_child(_top_box)
 	var scroll := ScrollContainer.new()
 	scroll.name = "TreeScroll"
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_stretch_ratio = 1.85
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(scroll)
 	_tree = Control.new()
 	_tree.name = "ResearchTree"
-	_tree.draw.connect(_draw_lines)
+	_tree.draw.connect(_draw_tree)
 	scroll.add_child(_tree)
-	var right := PanelContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var rs := StyleBoxFlat.new()
-	rs.bg_color = Color(0.11, 0.1, 0.13)
-	rs.set_content_margin_all(12)
-	right.add_theme_stylebox_override("panel", rs)
-	body.add_child(right)
-	_detail = VBoxContainer.new()
-	_detail.add_theme_constant_override("separation", 8)
-	right.add_child(_detail)
-	# 나무 칸 자리: 폭은 스크롤 칸 폭 (첫 프레임 뒤에 정해지므로 상자 폭에서 어림)
-	var tree_w: float = (box_size.x - 36.0) * 1.85 / 2.85 - 14.0
-	var rows: int = 0
-	for id: String in ResearchLogic.order():
-		rows = maxi(rows, ResearchLogic.data(id).row)
-	_tree.custom_minimum_size = Vector2(tree_w, rows * ROW_GAP - (ROW_GAP - NODE_SIZE.y) + 16.0)
+	var bottom := PanelContainer.new()
+	bottom.add_theme_stylebox_override("panel", _strip_style(10.0))
+	col.add_child(bottom)
+	_detail = HBoxContainer.new()
+	_detail.name = "ResearchDetail"
+	_detail.custom_minimum_size = Vector2(0, 62)
+	_detail.add_theme_constant_override("separation", 18)
+	bottom.add_child(_detail)
+	_layout_tree(box_size.x - 4.0)
+	rebuild()
+
+
+## 머리 띠: 세바스 · 「지하 연구실 · 연구 나무」 · 영지 시계 멈춤 | 연구대 n레벨 · ✕
+func _build_head() -> PanelContainer:
+	var head_panel := PanelContainer.new()
+	var st := MoonTheme.box(MoonTheme.HEAD, Color(MoonTheme.BLOOD, 0.6), 0, 8.0)
+	st.border_width_bottom = 2
+	head_panel.add_theme_stylebox_override("panel", st)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head_panel.add_child(head)
+	var sebas := TextureRect.new()
+	sebas.texture = PixelArt.texture("characters", "sebas")
+	sebas.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sebas.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sebas.custom_minimum_size = Vector2(26, 26)
+	sebas.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head.add_child(sebas)
+	var title := Label.new()
+	title.text = "지하 연구실 · 연구 나무"
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", MoonTheme.INK)
+	head.add_child(title)
+	var pause := Label.new()
+	pause.text = " 영지 시계 멈춤 "
+	pause.add_theme_font_size_override("font_size", 11)
+	pause.add_theme_color_override("font_color", MoonTheme.SILVER)
+	pause.add_theme_stylebox_override("normal", MoonTheme.box(Color(MoonTheme.DOING, 0.25), Color(MoonTheme.DOING, 0.8), 1, 2.0))
+	pause.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(pause)
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(fill)
+	_level_label = Label.new()
+	_level_label.add_theme_font_size_override("font_size", 12)
+	_level_label.add_theme_color_override("font_color", MoonTheme.INK2)
+	_level_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_level_label)
+	var back := Button.new()
+	back.name = "ResearchBack"
+	back.text = "✕"
+	back.tooltip_text = "지하 연구실로 (Esc)"
+	back.focus_mode = Control.FOCUS_NONE
+	back.custom_minimum_size = Vector2(30, 28)
+	MoonTheme.style_button(back, 4.0)
+	back.pressed.connect(close)
+	head.add_child(back)
+	return head_panel
+
+
+func _strip_style(margin: float) -> StyleBoxFlat:
+	var st := MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 0, margin)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.border_width_bottom = 1
+	st.border_width_top = 1
+	return st
+
+
+## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
+func _layout_tree(width: float) -> void:
+	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(STEPS)
+	_node_w = minf(_pitch - 12.0, 140.0)
+	var y: float = COL_HEAD_H
+	for lane: Array in LANES:
+		_lane_y[lane[0]] = Vector2(y, _lane_h(int(lane[3])))
+		y += _lane_h(int(lane[3]))
+	_tree.custom_minimum_size = Vector2(width, y + 6.0)
+	# 칸 머리 · 칸막이 글
+	_add_label(_tree, "② 다듬기 · 판자 · 벽돌 · 쇠", Rect2(LABEL_W, 2, _col_x(GATE_STEP) - GATE_W - LABEL_W, COL_HEAD_H - 4), MoonTheme.INK2, 12)
+	_add_label(_tree, "지하실 2레벨", Rect2(_gate_x(), 2, GATE_W, COL_HEAD_H - 4), Color("d9c8ff"), 12)
+	_add_label(_tree, "③ 돌의 성 · 강철 · 마력", Rect2(_col_x(GATE_STEP), 2, width - _col_x(GATE_STEP), COL_HEAD_H - 4), MoonTheme.INK2, 12)
+	_gate_note = _add_label(_tree, "", Rect2(_gate_x() + 4, COL_HEAD_H + 40, GATE_W - 8, 120), MoonTheme.INK, 12)
+	_gate_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# 갈래 이름 칸
+	for lane: Array in LANES:
+		var ly: Vector2 = _lane_y[lane[0]]
+		var box := HBoxContainer.new()
+		box.position = Vector2(10, ly.x)
+		box.size = Vector2(LABEL_W - 14, ly.y)
+		box.add_theme_constant_override("separation", 8)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tree.add_child(box)
+		var ic := TextureRect.new()
+		ic.texture = PixelArt.icon(String(lane[2]))
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(26, 26)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		box.add_child(ic)
+		var names := VBoxContainer.new()
+		names.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		names.add_theme_constant_override("separation", 0)
+		box.add_child(names)
+		var n := Label.new()
+		n.text = String(lane[1])
+		n.add_theme_font_size_override("font_size", 13)
+		n.add_theme_color_override("font_color", MoonTheme.INK)
+		names.add_child(n)
+		var c := Label.new()
+		c.add_theme_font_size_override("font_size", 11)
+		c.add_theme_color_override("font_color", MoonTheme.INK3)
+		names.add_child(c)
+		_lane_counts[lane[0]] = c
+	# 먹거리 맨 앞 「농사」 (연구 아님)
+	_farming = PanelContainer.new()
+	_farming.name = "Node_farming"
+	_farming.position = _node_pos("food", 0, 1)
+	_farming.size = Vector2(_node_w, NODE_H)
+	_farming.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.DONE_BG, MoonTheme.DONE, 2, 4.0))
+	_farming.tooltip_text = "농장은 처음부터 지을 수 있어요"
+	_tree.add_child(_farming)
+	_fill_node(_farming, PixelArt.td_building("farm"), "", "농사", "처음부터", MoonTheme.DONE)
+	# 연구 칸
 	for id: String in ResearchLogic.order():
 		var d: ResearchData = ResearchLogic.data(id)
 		var b := Button.new()
 		b.name = "Node_" + id
 		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(d.col * (tree_w - NODE_SIZE.x), (d.row - 1) * ROW_GAP + 8.0)
-		b.size = NODE_SIZE
-		b.custom_minimum_size = NODE_SIZE
-		b.clip_text = true
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size", 11)
+		b.position = _node_pos(d.lane, d.lane_row, d.step)
+		b.size = Vector2(_node_w, NODE_H)
+		b.custom_minimum_size = b.size
+		b.tooltip_text = "%s — %s" % [d.display_name, ResearchLogic.opens_text(id)]
 		b.pressed.connect(func() -> void:
 			selected = id
 			rebuild())
 		_tree.add_child(b)
 		node_buttons[id] = b
-	rebuild()
+		var tex: Texture2D = PixelArt.td_building(String(d.opens_building[0])) if not d.opens_building.is_empty() else null
+		_node_parts[id] = _fill_node(b, tex, d.glyph, d.display_name, "", MoonTheme.INK2)
+
+
+func _lane_h(rows: int) -> float:
+	return 84.0 if rows == 1 else 22.0 + rows * ROW_PITCH
+
+
+## 칸 왼쪽 x (칸막이 뒤 칸은 칸막이 폭만큼 오른쪽)
+func _col_x(step: int) -> float:
+	return LABEL_W + 8.0 + (step - 1) * _pitch + (GATE_W if step >= GATE_STEP else 0.0)
+
+
+func _gate_x() -> float:
+	return LABEL_W + 8.0 + (GATE_STEP - 1) * _pitch
+
+
+func _node_pos(lane: String, row: int, step: int) -> Vector2:
+	var ly: Vector2 = _lane_y.get(lane, Vector2.ZERO)
+	var rows: int = 1
+	for l: Array in LANES:
+		if l[0] == lane:
+			rows = int(l[3])
+	var y: float = ly.x + ((ly.y - NODE_H) / 2.0 if rows == 1 else 12.0 + row * ROW_PITCH)
+	return Vector2(_col_x(step) + (_pitch - _node_w) / 2.0, y)
+
+
+## 칸 안: 왼쪽 그림 (없으면 글자 하나) · 오른쪽 이름 + 아래 한 줄. [이름, 아래 글, 그림] 돌려줌
+func _fill_node(parent: Control, tex: Texture2D, glyph: String, title: String, sub: String, sub_color: Color) -> Array:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.position = Vector2(6, 3)
+	row.size = Vector2(_node_w - 12, NODE_H - 6)
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var pic: Control
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic = tr
+	else:
+		var g := Label.new()
+		g.text = glyph
+		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		g.add_theme_font_size_override("font_size", 20)
+		g.add_theme_color_override("font_color", MoonTheme.SILVER)
+		pic = g
+	pic.custom_minimum_size = Vector2(32, 36)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pic)
+	var texts := VBoxContainer.new()
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	texts.add_theme_constant_override("separation", -2)
+	row.add_child(texts)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.clip_text = true
+	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_color_override("font_color", MoonTheme.INK)
+	texts.add_child(name_label)
+	var sub_label := Label.new()
+	sub_label.text = sub
+	sub_label.clip_text = true
+	sub_label.add_theme_font_size_override("font_size", 11)
+	sub_label.add_theme_color_override("font_color", sub_color)
+	texts.add_child(sub_label)
+	return [name_label, sub_label, pic]
+
+
+func _add_label(parent: Control, text: String, rect: Rect2, color: Color, font: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = rect.position
+	l.size = rect.size
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", font)
+	l.add_theme_color_override("font_color", color)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -144,52 +350,120 @@ func state_of(id: String) -> String:
 
 func rebuild() -> void:
 	var r: ResearchLogic = _t.research
-	# 맨 위: ← 지하 연구실 · 지금 연구 상자
-	for c in _top_box.get_children():
-		c.queue_free()
-	var back := Button.new()
-	back.name = "ResearchBack"
-	back.text = "← 지하 연구실"
-	back.focus_mode = Control.FOCUS_NONE
-	back.pressed.connect(close)
-	_top_box.add_child(back)
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_top_box.add_child(fill)
-	if r.current != "":
-		var now := Label.new()
-		now.name = "ResearchNow"
-		now.text = "지금 연구: %s · 남은 %d시간" % [ResearchLogic.data(r.current).display_name, r.hours_left()]
-		_top_box.add_child(now)
-		_top_box.add_child(_bar(r.progress(), 140.0))
-	# 나무 칸
+	_level_label.text = "연구자 세바스 · 연구대 %d레벨" % r.level
+	_rebuild_top()
+	# 갈래마다 끝낸 수
+	for lane: Array in LANES:
+		var n_all: int = 0
+		var n_done: int = 0
+		for id: String in ResearchLogic.order():
+			if ResearchLogic.data(id).lane == lane[0]:
+				n_all += 1
+				n_done += 1 if r.done.has(id) else 0
+		if lane[0] == "food":  # 농사 (처음부터)
+			n_all += 1
+			n_done += 1
+		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
+	_gate_note.text = "열림" if r.level >= 2 else "무너진 벽을 치우면 ③이 열려요"
+	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
 		var d: ResearchData = ResearchLogic.data(id)
 		var st: String = state_of(id)
-		var lines: PackedStringArray = ["%s%s" % [d.display_name, "  ✓" if st == "done" else ""],
-			"[%s] %s" % [d.glyph, ResearchLogic.opens_text(id)], _cost_short(d), "%dh" % d.hours]
-		if st == "available":
-			lines[0] = "%s  · 연구 가능" % d.display_name
-		elif st == "locked" and d.lab_level > r.level:
-			lines[0] = "🔒 " + d.display_name
-		b.text = "\n".join(lines)
-		var box := StyleBoxFlat.new()
-		box.bg_color = {"done": Color(0.22, 0.24, 0.2), "current": Color(0.16, 0.2, 0.26), "available": Color(0.17, 0.14, 0.11), "locked": Color(0.09, 0.09, 0.1)}[st]
-		box.border_color = ORANGE if id == selected or st == "available" else Color(0.3, 0.3, 0.33)
-		box.set_border_width_all(4 if id == selected else (2 if st == "available" else 1))
-		box.set_corner_radius_all(4)
-		for key: String in ["normal", "hover", "pressed"]:
+		var parts: Array = _node_parts[id]
+		var sub: Label = parts[1]
+		var sub_color: Color = MoonTheme.INK3
+		var bg: Color = MoonTheme.PARCH2
+		var border: Color = MoonTheme.LINE
+		var width: int = 1
+		match st:
+			"done":
+				sub.text = "완료"
+				sub_color = MoonTheme.DONE
+				bg = MoonTheme.DONE_BG
+				border = MoonTheme.DONE
+				width = 2
+			"current":
+				sub.text = "연구 중 · %d%%" % int(round(r.progress() * 100.0))
+				sub_color = Color("c9b4ff")
+				bg = MoonTheme.BUTTON_ON
+				border = MoonTheme.DOING
+				width = 3
+			"available":
+				var short: String = _short_of(d)
+				sub.text = short if short != "" else "가능 · %d시간" % d.hours
+				sub_color = MoonTheme.BLOOD_HI if short != "" else MoonTheme.DONE
+				bg = MoonTheme.BUTTON
+				border = Color(MoonTheme.DONE, 0.85) if short == "" else MoonTheme.BUTTON_EDGE
+				width = 2
+			_:
+				sub.text = "🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "%d시간" % d.hours
+		if id == selected:
+			border = MoonTheme.BLOOD_HI
+			width = 3
+		sub.add_theme_color_override("font_color", sub_color)
+		(parts[0] as Label).add_theme_color_override("font_color", MoonTheme.INK if st != "locked" else MoonTheme.INK3)
+		(parts[2] as Control).modulate = Color(1, 1, 1, 0.45) if st == "locked" else Color.WHITE
+		var box := MoonTheme.box(bg, border, width, 0.0)
+		var hover := MoonTheme.box(bg.lightened(0.06), MoonTheme.SILVER if id != selected else border, width, 0.0)
+		for key: String in ["normal", "pressed", "focus"]:
 			b.add_theme_stylebox_override(key, box)
-		b.add_theme_color_override("font_color", Color(0.55, 0.55, 0.58) if st == "locked" else Color(0.95, 0.93, 0.88))
-		for c in b.get_children():
-			c.queue_free()
-		if st == "current":
-			var bar: Control = _bar(r.progress(), NODE_SIZE.x - 16.0)
-			bar.position = Vector2(8, 4)
-			b.add_child(bar)
+		b.add_theme_stylebox_override("hover", hover)
 	_tree.queue_redraw()
 	_rebuild_detail()
+
+
+## 맨 위 줄: 표시 뜻 · 지금 연구 · 가진 연구 재료
+func _rebuild_top() -> void:
+	var r: ResearchLogic = _t.research
+	for c in _top_box.get_children():
+		c.queue_free()
+	for entry: Array in [[MoonTheme.DONE, "완료"], [MoonTheme.DOING, "연구 중"], [Color(MoonTheme.DONE, 0.85), "지금 가능"], [MoonTheme.INK3, "🔒 잠김"]]:
+		var l := Label.new()
+		l.text = "■ " + String(entry[1])
+		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_color_override("font_color", entry[0] as Color)
+		_top_box.add_child(l)
+	if r.current != "":
+		var now := Label.new()
+		now.name = "ResearchNow"
+		now.text = "▶ %s %d%% · 남은 %d시간" % [ResearchLogic.data(r.current).display_name, int(round(r.progress() * 100.0)), r.hours_left()]
+		now.add_theme_font_size_override("font_size", 12)
+		now.add_theme_color_override("font_color", Color("d9c8ff"))
+		_top_box.add_child(now)
+		var bar: Control = _bar(r.progress(), 120.0)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_top_box.add_child(bar)
+	var have: Dictionary = {}
+	for id: String in ResearchLogic.order():
+		if r.done.has(id):
+			continue  # 남은 연구에 드는 재료만
+		for key: String in ResearchLogic.data(id).cost:
+			if not key in ["wood", "stone", "gold", "plank", "brick"]:  # 자원 바에 있는 것은 빼고 연구 재료만
+				have[key] = true
+	var parts: PackedStringArray = []
+	for key: String in have:
+		parts.append("%s %d" % [_t.material_label(key), _t.amount_of(key)])
+	var mats := Label.new()
+	mats.text = "연구 재료  " + "  ".join(parts)
+	mats.clip_text = true  # 길면 잘림 (창 폭을 밀어내지 않게)
+	mats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mats.tooltip_text = mats.text
+	mats.mouse_filter = Control.MOUSE_FILTER_PASS
+	mats.add_theme_font_size_override("font_size", 12)
+	mats.add_theme_color_override("font_color", MoonTheme.INK2)
+	_top_box.add_child(mats)
+
+
+## 모자란 첫 재료 「짐승 힘줄 1/3」 ("" = 다 있음)
+func _short_of(d: ResearchData) -> String:
+	for key: String in d.cost:
+		var have: int = _t.amount_of(key)
+		var want: int = int(d.cost[key])
+		if have < want:
+			return "%s %d/%d" % [_t.material_label(key), have, want]
+	return ""
 
 
 func _rebuild_detail() -> void:
@@ -197,40 +471,61 @@ func _rebuild_detail() -> void:
 		c.queue_free()
 	var r: ResearchLogic = _t.research
 	var d: ResearchData = ResearchLogic.data(selected)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	_detail.add_child(head)
-	var icon := Label.new()
-	icon.text = d.glyph
-	icon.add_theme_font_size_override("font_size", 34)
-	icon.add_theme_color_override("font_color", GOLD)
-	head.add_child(icon)
+	var pic := PanelContainer.new()
+	pic.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.BUTTON, MoonTheme.BLOOD_HI, 2, 4.0))
+	pic.custom_minimum_size = Vector2(56, 56)
+	_detail.add_child(pic)
+	if not d.opens_building.is_empty() and PixelArt.td_building(String(d.opens_building[0])) != null:
+		var tr := TextureRect.new()
+		tr.texture = PixelArt.td_building(String(d.opens_building[0]))
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.add_child(tr)
+	else:
+		var g := Label.new()
+		g.text = d.glyph
+		g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		g.add_theme_font_size_override("font_size", 28)
+		g.add_theme_color_override("font_color", MoonTheme.SILVER)
+		pic.add_child(g)
+	var name_col := VBoxContainer.new()
+	name_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_col.custom_minimum_size = Vector2(250, 0)
+	_detail.add_child(name_col)
 	var title := Label.new()
 	title.name = "ResearchTitle"
 	title.text = d.display_name
-	title.add_theme_font_size_override("font_size", 22)
-	head.add_child(title)
-	_row("연다", [[ResearchLogic.opens_text(selected), Color(0.92, 0.9, 0.85)]])
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", MoonTheme.INK)
+	name_col.add_child(title)
+	var opens := Label.new()
+	opens.text = ResearchLogic.opens_text(selected)
+	opens.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	opens.add_theme_font_size_override("font_size", 12)
+	opens.add_theme_color_override("font_color", MoonTheme.INK2)
+	name_col.add_child(opens)
 	var need: Array = []
 	if not d.parents.is_empty():
 		var names: PackedStringArray = []
 		for p in d.parents:
 			names.append("%s%s" % [ResearchLogic.data(String(p)).display_name, " ✓" if r.done.has(String(p)) else ""])
-		need.append([" 또는 ".join(names), Color(0.92, 0.9, 0.85) if r.parents_done(selected) else RED])
+		need.append([" 또는 ".join(names), MoonTheme.INK if r.parents_done(selected) else MoonTheme.BLOOD_HI])
 	if d.lab_level > r.level:
-		need.append(["무너진 벽을 치워야 함", RED])
+		need.append(["무너진 벽을 치워야 함", MoonTheme.BLOOD_HI])
 	if need.is_empty():
-		need.append(["—", Color(0.7, 0.7, 0.72)])
-	_row("요구", need)
+		need.append(["—", MoonTheme.INK3])
+	_column("앞 연구", need)
 	var mats: Array = []
 	for key: String in d.cost:
 		var have: int = _t.amount_of(key)
 		var want: int = int(d.cost[key])
-		mats.append(["%s %d / %d %s" % [_t.material_label(key), have, want, "✓" if have >= want else "✗"], Color(0.6, 0.9, 0.6) if have >= want else RED])
-	_row("재료", mats)
-	_row("시간", [["%d시간" % d.hours, Color(0.92, 0.9, 0.85)]])
+		mats.append(["%s %d / %d" % [_t.material_label(key), have, want], MoonTheme.INK if have >= want else MoonTheme.BLOOD_HI])
+	_column("재료", mats)
+	_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
 	var gap := Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail.add_child(gap)
 	var st: String = state_of(selected)
 	start_button = null
@@ -238,27 +533,26 @@ func _rebuild_detail() -> void:
 		var end := Label.new()
 		end.name = "ResearchDone"
 		end.text = "연구 끝"
-		end.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		end.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		end.add_theme_color_override("font_color", MoonTheme.DONE)
 		_detail.add_child(end)
 		return
 	if st == "current":
-		_detail.add_child(_bar(r.progress(), 260.0))
+		var bar: Control = _bar(r.progress(), 200.0)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_detail.add_child(bar)
 		return
 	start_button = Button.new()
 	start_button.name = "ResearchStart"
 	start_button.text = "연구하기"
 	start_button.focus_mode = Control.FOCUS_NONE
-	start_button.custom_minimum_size = Vector2(0, 44)
+	start_button.custom_minimum_size = Vector2(130, 44)
+	start_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	start_button.add_theme_font_size_override("font_size", 15)
 	start_button.disabled = not r.can_start(_t, selected)
-	var green := StyleBoxFlat.new()
-	green.bg_color = GREEN
-	green.set_corner_radius_all(4)
-	var gray := StyleBoxFlat.new()
-	gray.bg_color = Color(0.3, 0.3, 0.32)
-	gray.set_corner_radius_all(4)
-	for key: String in ["normal", "hover", "pressed"]:
-		start_button.add_theme_stylebox_override(key, green)
-	start_button.add_theme_stylebox_override("disabled", gray)
+	MoonTheme.style_button(start_button, 8.0)
+	for key: String in ["normal", "hover", "pressed"]:  # 누를 수 있으면 청록
+		start_button.add_theme_stylebox_override(key, MoonTheme.box(MoonTheme.DONE_BG.lightened(0.08 if key == "hover" else 0.0), MoonTheme.DONE, 2, 8.0))
 	start_button.pressed.connect(func() -> void:
 		if _t.research.start(_t, selected):
 			changed.emit()
@@ -266,32 +560,23 @@ func _rebuild_detail() -> void:
 	_detail.add_child(start_button)
 
 
-## 줄 하나: 왼쪽 이름표 + 오른쪽 글 줄들 ([글, 색])
-func _row(label: String, lines: Array) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_detail.add_child(row)
+## 아래 띠 한 칸: 위 작은 이름표 + 아래 글 줄들 ([글, 색])
+func _column(label: String, lines: Array) -> void:
+	var col := VBoxContainer.new()
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col.add_theme_constant_override("separation", 0)
+	_detail.add_child(col)
 	var name_label := Label.new()
 	name_label.text = label
-	name_label.custom_minimum_size = Vector2(40, 0)
-	name_label.add_theme_color_override("font_color", Color(0.65, 0.6, 0.7))
-	row.add_child(name_label)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(col)
+	name_label.add_theme_font_size_override("font_size", 11)
+	name_label.add_theme_color_override("font_color", MoonTheme.INK3)
+	col.add_child(name_label)
 	for l: Array in lines:
 		var text := Label.new()
 		text.text = String(l[0])
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_theme_font_size_override("font_size", 14)
 		text.add_theme_color_override("font_color", l[1] as Color)
 		col.add_child(text)
-
-
-func _cost_short(d: ResearchData) -> String:
-	var parts: PackedStringArray = []
-	for key: String in d.cost:
-		parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(d.cost[key])])
-	return " · ".join(parts)
 
 
 func _bar(ratio: float, width: float) -> Control:
@@ -301,17 +586,39 @@ func _bar(ratio: float, width: float) -> Control:
 	bar.show_percentage = false
 	bar.max_value = 1.0
 	bar.value = ratio
+	bar.add_theme_stylebox_override("background", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 0.0))
+	bar.add_theme_stylebox_override("fill", MoonTheme.box(MoonTheme.DOING, MoonTheme.DOING, 0, 0.0))
 	return bar
 
 
-## 칸끼리 점선: 앞 칸이 끝났으면 밝게
-func _draw_lines() -> void:
+## 갈래 띠 · 칸막이 · 칸끼리 꺾인 줄 (앞 칸이 끝났으면 청록)
+func _draw_tree() -> void:
+	var w: float = _tree.size.x
+	for lane: Array in LANES:
+		var ly: Vector2 = _lane_y[lane[0]]
+		_tree.draw_rect(Rect2(0, ly.x, LABEL_W, ly.y), Color(1, 1, 1, 0.02))
+		_tree.draw_line(Vector2(0, ly.x + ly.y), Vector2(w, ly.x + ly.y), MoonTheme.LINE, 1.5)
+		_tree.draw_line(Vector2(LABEL_W, ly.x), Vector2(LABEL_W, ly.x + ly.y), MoonTheme.LINE, 1.5)
+	_tree.draw_line(Vector2(0, COL_HEAD_H), Vector2(w, COL_HEAD_H), MoonTheme.LINE, 1.5)
+	var gx: float = _gate_x()
+	var gate_bg: Color = Color(MoonTheme.DOING, 0.16 if _t.research.level < 2 else 0.06)
+	_tree.draw_rect(Rect2(gx, 0, GATE_W, _tree.size.y), gate_bg)
+	_tree.draw_rect(Rect2(gx, 0, GATE_W, COL_HEAD_H), Color(MoonTheme.DOING, 0.35))
+	_tree.draw_dashed_line(Vector2(gx, COL_HEAD_H), Vector2(gx, _tree.size.y), Color(1, 1, 1, 0.7), 1.5, 5.0)
+	_tree.draw_dashed_line(Vector2(gx + GATE_W, COL_HEAD_H), Vector2(gx + GATE_W, _tree.size.y), Color(1, 1, 1, 0.7), 1.5, 5.0)
 	for id: String in node_buttons:
 		var d: ResearchData = ResearchLogic.data(id)
-		var to: Button = node_buttons[id]
+		var to: Control = node_buttons[id]
 		for p in d.parents:
-			var from: Button = node_buttons[String(p)]
-			var a: Vector2 = from.position + Vector2(NODE_SIZE.x / 2.0, NODE_SIZE.y)
-			var b: Vector2 = to.position + Vector2(NODE_SIZE.x / 2.0, 0)
-			var lit: bool = _t.research.done.has(String(p))
-			_tree.draw_dashed_line(a, b, Color(0.95, 0.8, 0.5) if lit else Color(0.35, 0.33, 0.38), 2.0, 6.0)
+			_elbow(node_buttons[String(p)], to, _t.research.done.has(String(p)))
+	for id: String in FARMING_FROM:
+		if node_buttons.has(id):
+			_elbow(_farming, node_buttons[id], true)
+
+
+func _elbow(from: Control, to: Control, lit: bool) -> void:
+	var a: Vector2 = from.position + Vector2(from.size.x, from.size.y / 2.0)
+	var b: Vector2 = to.position + Vector2(0, to.size.y / 2.0)
+	var mx: float = b.x - 10.0
+	var color: Color = MoonTheme.DONE if lit else MoonTheme.LINE.lightened(0.15)
+	_tree.draw_polyline(PackedVector2Array([a, Vector2(mx, a.y), Vector2(mx, b.y), b]), color, 2.0)

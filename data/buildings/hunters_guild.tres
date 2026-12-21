@@ -6,7 +6,7 @@
 script = ExtResource("1_yi28w")
 id = "hunters_guild"
 display_name = "사냥 길드"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_wood = 15
 cost_stone = 5
 build_seconds = 120
@@ -20,3 +20,4 @@ max_count = 1
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("companions:3", "companions:4")

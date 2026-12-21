@@ -14,11 +14,11 @@ const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery"]],  # 훈제막은 1막 꺼 둠 (C-177)
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
-	["village", "마을", ["shop", "well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military"]],
+	["village", "마을", ["shop", "well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
+		"fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],  # 방어 시설은 마을 끝에 (C-180: 방어 칩 없앰)
 	["hunt", "사냥", ["hunters_guild", "hunters_quarters", "training_yard", "stable"]],  # C-104: 사냥꾼 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
-	["defense", "방어", ["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],
 	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall", "portal"]],
 	["monument", "기념물", ["lord_statue"]],
 ]
@@ -124,29 +124,40 @@ func build(parent: Container) -> void:
 	_build_static()
 
 
-## 건설 (아래 가운데, 2026-12-08 · C-059): 둥근 아이콘 줄 (선택 · [건설] · 철거 · 도로) + 건설을 누르면 위로 카드 줄.
-## 웹으로 치면 화면 아래 고정 툴바 + 그 위에 펼쳐지는 가로 스크롤 카드 목록. parent = UI 층
-## [id, 아이콘, 아이콘 아래 글자] (C-090: 툴팁 없음)
-const DOCK_TOOLS: Array[Array] = [
-	["select", "pointer", "선택"],
-	["build", "hammer", "건설"],
-	["demolish", "bulldozer", "철거"],
-	["road", "route", "도로"],
+## 건설 (아래 가운데, C-180 달밤의 성채): 한 판에 묶음 머리 + 그림 버튼 — 도구 (도로 · 철거) · 살림 · 마을 · 성의 위엄.
+## 그림 버튼 = 건설 칩: 누르면 바로 그 칩의 카드 창 (위로), 같은 칩을 다시 누르면 닫힘. 선택 도구 버튼은 없음 (늘 기본: 쥔 도구를 다시 누르거나 오른쪽 클릭 · Esc).
+## 웹으로 치면 화면 아래 고정 툴바 (버튼 = 카테고리 필터) + 그 위에 펼쳐지는 가로 스크롤 카드 목록. parent = UI 층
+## [묶음 이름, [도구 id 또는 칩 id …]]
+const DOCK_GROUPS: Array[Array] = [
+	["도구", ["road", "demolish"]],
+	["살림", ["house", "food", "material"]],
+	["마을", ["village", "hunt", "welfare", "decor"]],
+	["성의 위엄", ["blueprint", "monument"]],
 ]
-## 아래 아이콘 줄: 넷 다 같은 크기 (C-092)
-const DOCK_SIZE: float = 52.0
+## 도구 버튼: id → [아이콘, 이름]
+const DOCK_TOOLS: Dictionary = {"road": ["route", "도로"], "demolish": ["bulldozer", "철거"]}
+## 칩 버튼 그림 = 대표 건물
+const CHIP_ART: Dictionary = {"house": "house", "food": "farm", "material": "lumber_yard", "village": "well", "hunt": "hunters_guild",
+	"welfare": "herb_hut", "decor": "fountain", "blueprint": "bat_nest", "monument": "lord_statue"}
+const DOCK_BUTTON: Vector2 = Vector2(62, 74)
+## 건물 창이 열렸을 때 좁힌 칸 (C-181) · 아래 바 왼쪽 끝 (영주 동그라미 오른쪽)
+const DOCK_BUTTON_NARROW: Vector2 = Vector2(44, 74)
+const DOCK_LEFT_MIN: float = 74.0
 const CARD_SIZE: Vector2 = Vector2(92, 104)
 const DOCK_MARGIN: float = 8.0
 
-## 아래 둥근 아이콘 줄 · 건설 카드 창 (이름 BuildPanel)
+## 아래 바 판 (이름 BuildDock) · 안쪽 줄 · 건설 칩 묶음 (이름 Tab_build: 처음 안내 고리 대상)
+var dock_panel: PanelContainer
 var dock: HBoxContainer
-## 아이콘 아래 글자 (C-090): id → Label. 고른 도구는 금색
-var dock_labels: Dictionary = {}
 var _dock_buttons: Dictionary = {}
 var build_panel: PanelContainer
 var _cards: HBoxContainer
 var _cards_scroll: ScrollContainer
-## 도로 도구 칩 줄 (C-083): 흙 · 나무 · 돌 + 「나무 모자람」. 도로 도구를 쥐었을 때만 아이콘 줄 위에
+## 카드 창 머리: 칩 그림 · 이름 · 「n채 중 m채 지을 수 있음」
+var _panel_icon: TextureRect
+var _panel_title: Label
+var _panel_note: Label
+## 도로 도구 칩 줄 (C-083): 흙 · 나무 · 돌 + 「나무 모자람」. 도로 도구를 쥐었을 때만 아래 바 위에
 var road_bar: PanelContainer
 var road_buttons: Dictionary = {}
 ## 마지막에 고른 도로 종류 (저장 안 함, 켤 때마다 흙길)
@@ -154,85 +165,104 @@ static var road_kind: String = "dirt"
 
 
 func build_dock(parent: Control) -> void:
+	dock_panel = PanelContainer.new()
+	dock_panel.name = "BuildDock"
+	dock_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.95, 8.0))
+	dock_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 건물 그림은 도트 그대로
+	parent.add_child(dock_panel)
 	dock = HBoxContainer.new()
-	dock.name = "BuildDock"
-	dock.add_theme_constant_override("separation", 10)
-	dock.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	parent.add_child(dock)
-	for entry: Array in DOCK_TOOLS:
-		var id: String = entry[0]
-		var big: bool = id == "build"
-		var button := Button.new()
-		button.name = "Tab_build" if big else "ToolButton_" + id
-		button.icon = TerritoryHud.icon(entry[1])
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.expand_icon = true
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var s: float = DOCK_SIZE
-		button.custom_minimum_size = Vector2(s, s)
-		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_round_style(button, s, big)
-		var column := VBoxContainer.new()  # 아이콘 + 아래 글자 (C-090)
-		column.name = "DockItem_" + id
-		column.add_theme_constant_override("separation", 0)
-		column.alignment = BoxContainer.ALIGNMENT_END
+	dock.add_theme_constant_override("separation", 0)
+	dock_panel.add_child(dock)
+	var chips_box := HBoxContainer.new()  # 건설 칩 묶음 셋 (살림 · 마을 · 성의 위엄)
+	chips_box.name = "Tab_build"
+	chips_box.add_theme_constant_override("separation", 0)
+	for gi in DOCK_GROUPS.size():
+		var entry: Array = DOCK_GROUPS[gi]
+		var holder: HBoxContainer = dock if gi == 0 else chips_box
+		if gi > 0:
+			var sep := VSeparator.new()
+			sep.add_theme_constant_override("separation", 16)
+			var line := StyleBoxLine.new()
+			line.color = MoonTheme.LINE
+			line.thickness = 2
+			line.vertical = true
+			sep.add_theme_stylebox_override("separator", line)
+			holder.add_child(sep)
+		var column := VBoxContainer.new()
+		column.name = "DockGroup_%d" % gi
+		column.add_theme_constant_override("separation", 3)
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(button)
-		var label := Label.new()
-		label.name = "DockLabel_" + id
-		label.text = entry[2]
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 12)
-		label.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
-		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-		label.add_theme_constant_override("outline_size", 3)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(label)
-		dock.add_child(column)
-		dock_labels[id] = label
-		_dock_buttons[id] = button
-		if big:
-			button.pressed.connect(func() -> void: toggle("build"))
-			tab_buttons["build"] = button
-		else:
-			button.pressed.connect(func() -> void:
-				if active == "build":
-					toggle("")  # 도구를 고르면 카드 창은 접힘
-				scene._pick_tool(id))
-			hud._tool_buttons[id] = button  # 눌림 표시는 hud._refresh_tools가
-	dock.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
-	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# 카드 창: 위 칩 줄 (집 · 먹거리 · 재료 · 마을 · 복지 · 장식 · 기념물 | ✕) + 카드 한 줄 (가로 스크롤, C-080)
+		column.add_child(MoonTheme.head_label(String(entry[0])))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		column.add_child(row)
+		holder.add_child(column)
+		for id: String in entry[1]:
+			var tool: bool = DOCK_TOOLS.has(id)
+			var button := Button.new()
+			button.name = ("ToolButton_" if tool else "BuildChip_") + id
+			button.text = String(DOCK_TOOLS[id][1]) if tool else _chip_name(id)
+			button.icon = TerritoryHud.icon(DOCK_TOOLS[id][0]) if tool else _art_of(String(CHIP_ART[id]))
+			button.toggle_mode = true
+			button.focus_mode = Control.FOCUS_NONE
+			button.expand_icon = true
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			button.custom_minimum_size = DOCK_BUTTON
+			button.add_theme_font_size_override("font_size", 12)
+			button.add_theme_constant_override("icon_max_width", 48)
+			MoonTheme.style_button(button, 5.0)
+			row.add_child(button)
+			_dock_buttons[id] = button
+			if tool:  # 도구 = 핏빛 바탕 (시안 .cat.tool), 다시 누르면 선택으로
+				button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+				button.add_theme_stylebox_override("normal", MoonTheme.box(Color("2a1520"), Color("6b2a3a"), 2, 5.0))
+				button.add_theme_color_override("icon_normal_color", MoonTheme.INK)
+				button.add_theme_color_override("icon_pressed_color", MoonTheme.SILVER_HI)
+				if id == "demolish":
+					button.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+				button.pressed.connect(func() -> void:
+					var on: bool = button.button_pressed  # 카드 창을 접으며 눌림 표시가 다시 그려지기 전에 읽음
+					if active == "build":
+						toggle("")  # 도구를 고르면 카드 창은 접힘
+					scene._pick_tool(id if on else "select"))
+				hud._tool_buttons[id] = button  # 눌림 표시는 hud._refresh_tools가
+			else:
+				button.pressed.connect(open_chip.bind(id))
+				chip_buttons[id] = button
+		if gi == 0:
+			dock.add_child(chips_box)
+	tab_buttons["build"] = chip_buttons["house"]  # 「건설」을 여는 버튼 = 첫 칩 (집)
+	dock_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
+	dock_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	dock_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	# 카드 창: 머리 (칩 그림 · 이름 · 지을 수 있는 수 | ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
-	build_panel.add_theme_stylebox_override("panel", _box(TerritoryHud.CLOCK_BG, TerritoryHud.CLOCK_GOLD, 2, 8, 10))
+	build_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.96, 10.0))
 	parent.add_child(build_panel)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 6)
 	build_panel.add_child(inner)
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 2)
+	head.add_theme_constant_override("separation", 8)
 	inner.add_child(head)
-	for entry: Array in CHIPS:
-		var id: String = entry[0]
-		var button := Button.new()
-		button.name = "BuildChip_" + id
-		button.text = entry[1]
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 13)
-		button.custom_minimum_size = Vector2(72, 0)
-		_chip_style(button)
-		button.pressed.connect(func() -> void:
-			chip = id
-			refresh()
-			_cards_scroll.scroll_horizontal = 0)  # 칩을 바꾸면 맨 왼쪽부터 (C-080)
-		head.add_child(button)
-		chip_buttons[id] = button
+	_panel_icon = TextureRect.new()
+	_panel_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_panel_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_panel_icon.custom_minimum_size = Vector2(24, 24)
+	_panel_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head.add_child(_panel_icon)
+	_panel_title = Label.new()
+	_panel_title.name = "BuildPanelTitle"
+	_panel_title.add_theme_font_size_override("font_size", 15)
+	_panel_title.add_theme_color_override("font_color", MoonTheme.INK)
+	head.add_child(_panel_title)
+	_panel_note = Label.new()
+	_panel_note.add_theme_font_size_override("font_size", 12)
+	_panel_note.add_theme_color_override("font_color", MoonTheme.INK3)
+	head.add_child(_panel_note)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
@@ -240,13 +270,13 @@ func build_dock(parent: Control) -> void:
 	close.text = "✕"
 	close.flat = true
 	close.focus_mode = Control.FOCUS_NONE
-	close.tooltip_text = "닫기 (건설 · Esc)"
-	close.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
+	close.tooltip_text = "닫기 (같은 칩 · Esc)"
+	close.add_theme_color_override("font_color", MoonTheme.INK2)
 	close.pressed.connect(func() -> void: toggle(""))
 	head.add_child(close)
 	var line := ColorRect.new()
-	line.color = Color(TerritoryHud.CLOCK_GOLD, 0.45)
-	line.custom_minimum_size = Vector2(0, 1)
+	line.color = MoonTheme.LINE
+	line.custom_minimum_size = Vector2(0, 2)
 	inner.add_child(line)
 	_cards_scroll = ScrollContainer.new()
 	_cards_scroll.name = "BuildCardsScroll"
@@ -269,7 +299,7 @@ func build_dock(parent: Control) -> void:
 	road_bar.name = "RoadBar"
 	road_bar.visible = false
 	road_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도로 그림은 도트 그대로
-	road_bar.add_theme_stylebox_override("panel", _box(TerritoryHud.CLOCK_BG, TerritoryHud.CLOCK_GOLD, 2, 8, 10))
+	road_bar.add_theme_stylebox_override("panel", MoonTheme.window(0.95, 10.0))
 	parent.add_child(road_bar)
 	var road_row := HBoxContainer.new()
 	road_row.add_theme_constant_override("separation", 6)
@@ -280,9 +310,8 @@ func build_dock(parent: Control) -> void:
 			_sync_road_bar())
 		card.name = "RoadCard_" + kind
 		card.toggle_mode = true
-		var bg := Color(0.24, 0.15, 0.22, 0.95)
-		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 금색 테두리 (건물 카드 고름과 같게)
-			card.add_theme_stylebox_override(state, _box(bg.lightened(0.15), TerritoryHud.CLOCK_GOLD, 3, 6, 8))
+		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 보라 바탕 + 은테 (C-180)
+			card.add_theme_stylebox_override(state, _box(MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI, 3, 0, 8))
 		scene.tip_on(card, "road:" + kind, _road_tip.bind(kind))
 		road_buttons[kind] = card
 	road_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
@@ -315,13 +344,41 @@ func _on_cards_wheel(event: InputEvent) -> void:
 
 ## 아래 줄 · 카드 창 자리: 화면 크기에 맞춰 (카드 창은 아이콘 줄 바로 위, 가로는 화면 − 양옆 200까지)
 func _layout_bottom() -> void:
-	if dock == null:
+	if dock_panel == null:
 		return
-	_sync_dock_labels()
 	var view: Vector2 = scene.get_viewport_rect().size
-	var dock_h: float = dock.get_combined_minimum_size().y
-	dock.offset_bottom = -DOCK_MARGIN
-	dock.offset_top = -DOCK_MARGIN - dock_h
+	# 오른쪽 건물 창이 열리면 (C-181) 아래 바를 조금 좁혀 그 왼쪽으로 비킴 → 건물 창은 화면 아래까지
+	var side: Control = scene._select_panel
+	var side_open: bool = side != null and side.visible
+	var narrow: bool = false
+	var side_left: float = view.x
+	var left_min: float = DOCK_LEFT_MIN
+	var lord: Node = scene.get("_lord_menu")
+	if lord != null and lord.get("level_badge") != null and (lord.level_badge as Control).is_visible_in_tree():  # 왼쪽 아래 영주 동그라미 · 레벨 패 오른쪽부터
+		left_min = maxf(left_min, (lord.level_badge as Control).get_global_rect().end.x + 6.0)
+	if side_open:
+		side_left = view.x - DOCK_MARGIN - maxf(side.size.x, side.get_combined_minimum_size().x)
+		narrow = true
+	for button: Button in _dock_buttons.values():
+		button.custom_minimum_size = DOCK_BUTTON
+	dock_panel.reset_size()
+	var dock_w: float = dock_panel.get_combined_minimum_size().x
+	if narrow and (view.x - dock_w) / 2.0 + dock_w > side_left - 6.0:  # 칸 폭을 줄여 영주 패와 건물 창 사이에 맞춤 (44 ~ 62)
+		var count: int = _dock_buttons.size()
+		var fixed: float = dock_w - DOCK_BUTTON.x * count
+		var w: float = clampf(floorf((side_left - 6.0 - left_min - fixed) / count), DOCK_BUTTON_NARROW.x, DOCK_BUTTON.x)
+		for button: Button in _dock_buttons.values():
+			button.custom_minimum_size = Vector2(w, DOCK_BUTTON.y)
+		dock_panel.reset_size()
+		dock_w = dock_panel.get_combined_minimum_size().x
+	var left: float = (view.x - dock_w) / 2.0
+	if side_open and left + dock_w > side_left - 6.0:
+		left = maxf(left_min, side_left - 6.0 - dock_w)
+	dock_panel.offset_left = left - view.x / 2.0
+	dock_panel.offset_right = dock_panel.offset_left + dock_w
+	var dock_h: float = dock_panel.get_combined_minimum_size().y
+	dock_panel.offset_bottom = -DOCK_MARGIN
+	dock_panel.offset_top = -DOCK_MARGIN - dock_h
 	var width: float = clampf(view.x - 400.0, 420.0, 900.0)
 	build_panel.custom_minimum_size.x = width
 	build_panel.offset_left = -width / 2.0
@@ -331,18 +388,10 @@ func _layout_bottom() -> void:
 	build_panel.offset_bottom = -DOCK_MARGIN - dock_h - 8.0
 	build_panel.offset_top = build_panel.offset_bottom - panel_h
 	_sync_road_bar()
-	var dock_h2: float = dock.get_combined_minimum_size().y
+	var dock_h2: float = dock_panel.get_combined_minimum_size().y
 	var bar_h: float = road_bar.get_combined_minimum_size().y
 	road_bar.offset_bottom = -DOCK_MARGIN - dock_h2 - 8.0
 	road_bar.offset_top = road_bar.offset_bottom - bar_h
-
-
-## 아이콘 아래 글자: 고른 도구 (눌린 버튼)는 금색 (C-090)
-func _sync_dock_labels() -> void:
-	for id: String in dock_labels:
-		var button: Button = _dock_buttons[id]
-		var on: bool = button.button_pressed and not button.disabled
-		(dock_labels[id] as Label).add_theme_color_override("font_color", TerritoryHud.CLOCK_GOLD if on else (TerritoryHud.CLOCK_CREAM if not button.disabled else Color(TerritoryHud.CLOCK_CREAM, 0.45)))
 
 
 ## 도로 카드: 도로 도구일 때만 보임, 고른 카드 금색 테두리, 한 칸 값이 모자라면 흐리게 (글 없음, C-089)
@@ -377,9 +426,9 @@ func _road_tip(kind: String) -> String:
 
 ## 아래에서 비워 둘 높이 (안내 한 줄 · 급한 일 한 줄이 아이콘 줄 · 카드 창 위에 뜨게)
 func bottom_space() -> float:
-	if dock == null:
+	if dock_panel == null:
 		return 10.0
-	var h: float = DOCK_MARGIN + dock.get_combined_minimum_size().y + 8.0
+	var h: float = DOCK_MARGIN + dock_panel.get_combined_minimum_size().y + 8.0
 	if build_panel.visible:
 		h += build_panel.get_combined_minimum_size().y + 8.0
 	if road_bar != null and road_bar.visible:
@@ -443,11 +492,11 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 	card.disabled = disabled
 	card.clip_text = true
 	card.add_theme_font_size_override("font_size", 12)
-	var bg := Color(0.24, 0.15, 0.22, 0.95)
-	card.add_theme_stylebox_override("normal", _box(bg, Color(TerritoryHud.CLOCK_GOLD, 0.35), 1, 6, 8))
-	card.add_theme_stylebox_override("hover", _box(bg.lightened(0.1), TerritoryHud.CLOCK_GOLD, 2, 6, 8))
-	card.add_theme_stylebox_override("pressed", _box(bg.lightened(0.18), TerritoryHud.CLOCK_ON, 2, 6, 8))
-	card.add_theme_stylebox_override("disabled", _box(Color(bg, 0.6), Color(TerritoryHud.CLOCK_GOLD, 0.15), 1, 6, 8))
+	var bg := MoonTheme.BUTTON  # 달밤의 성채 카드 (C-180): 각진 자두색, 올리면 은테
+	card.add_theme_stylebox_override("normal", _box(bg, MoonTheme.BUTTON_EDGE, 2, 0, 8))
+	card.add_theme_stylebox_override("hover", _box(bg.lightened(0.08), MoonTheme.SILVER, 2, 0, 8))
+	card.add_theme_stylebox_override("pressed", _box(MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI, 2, 0, 8))
+	card.add_theme_stylebox_override("disabled", _box(Color(MoonTheme.BUTTON_EDGE, 0.8), Color(MoonTheme.LINE, 0.8), 2, 0, 8))
 	card.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
 	card.add_theme_color_override("font_hover_color", Color.WHITE)
 	card.add_theme_color_override("font_disabled_color", Color(TerritoryHud.CLOCK_CREAM, 0.4))
@@ -525,6 +574,58 @@ func build_urgent(parent: Control) -> void:
 	parent.add_child(urgent)
 
 
+## 아래 바 칩 버튼을 누름 (C-180): 그 칩의 카드 창을 엶, 같은 칩이 열려 있으면 닫음
+func open_chip(id: String) -> void:
+	if active == "build" and chip == id:
+		toggle("")
+		return
+	chip = id
+	if active != "build":
+		toggle("build")
+	else:
+		refresh()
+	if _cards_scroll != null:
+		_cards_scroll.scroll_horizontal = 0  # 칩을 바꾸면 맨 왼쪽부터 (C-080)
+
+
+## 칩 버튼 눌림 = 카드 창이 열린 그 칩 · 카드 창 머리 (그림 · 이름 · 지을 수 있는 수)
+func _sync_chips() -> void:
+	for id: String in chip_buttons:
+		(chip_buttons[id] as Button).set_pressed_no_signal(active == "build" and id == chip)
+	if _panel_title == null or active != "build":
+		return
+	_panel_icon.texture = _art_of(String(CHIP_ART.get(chip, "house")))
+	_panel_title.text = _chip_name(chip)
+	var open_n: int = 0
+	var all_n: int = 0
+	for entry: Array in CHIPS:
+		if entry[0] != chip:
+			continue
+		for b: String in entry[2]:
+			var data: BuildingData = TerritoryLogic.building_data(b)
+			if data == null or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
+				continue
+			if not _t.unlocks.is_open(b) and not _t.unlocks.is_next(data, _t):
+				continue  # 카드 줄에 안 보이는 건물은 세지 않음
+			all_n += 1
+			if data.unlock_stage <= _t.stage and _t.build_lock(b) == "":
+				open_n += 1
+	_panel_note.text = "· %d채 중 %d채 지을 수 있음" % [all_n, open_n]
+
+
+func _chip_name(id: String) -> String:
+	for entry: Array in CHIPS:
+		if entry[0] == id:
+			return String(entry[1])
+	return id
+
+
+## 건물 그림 (없으면 칩 지붕 도트)
+func _art_of(building_id: String) -> Texture2D:
+	var tex: Texture2D = PixelArt.td_building(building_id)
+	return tex if tex != null else fallback_art("house")
+
+
 # ── 열기 · 닫기 ───────────────────────────────────────
 
 ## 탭을 엶 (같은 탭이면 닫음, "" = 닫기). 잠긴 탭은 이유만 안내
@@ -585,17 +686,18 @@ func refresh() -> void:
 		return
 	for entry: Array in TABS:
 		var id: String = entry[0]
+		if id == "build":  # 건설은 아래 바 칩 버튼 (C-180): 눌림 표시는 _sync_chips
+			continue
 		var button: Button = tab_buttons[id]
 		button.set_pressed_no_signal(id == active)
 		var badge: String = _badge(id)
-		if id == "build":  # 아래 둥근 버튼: 툴팁 없음, 이름은 아이콘 아래 글자 (C-090)
-			continue
 		button.text = entry[1] + (" " + badge if badge != "" else "")
 		button.icon = TerritoryHud.icon("lock") if lock_reason(id) != "" else TerritoryHud.icon(entry[2])
 		button.tooltip_text = "%s%s" % [entry[1], " — " + lock_reason(id) if lock_reason(id) != "" else ""]
 	panel.visible = active != "" and active != "build"
 	if build_panel != null:
 		build_panel.visible = active == "build"
+		_sync_chips()
 	for id: String in _pages:
 		(_pages[id] as Control).visible = id == active
 	if active == "":
@@ -628,10 +730,6 @@ func _badge(id: String) -> String:
 
 ## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만)
 func _fill_build(box: Container) -> void:
-	for entry: Array in CHIPS:
-		var id: String = entry[0]
-		var button: Button = chip_buttons[id]
-		button.set_pressed_no_signal(id == chip)
 	var ids: Array = []
 	for entry: Array in CHIPS:
 		if entry[0] == chip:

@@ -100,11 +100,13 @@ func _run() -> void:
 		faces.append("%s:%s:%s" % [s.who, face, "L" if Portraits.on_left(String(s.who)) else "R"])
 		var tex: Texture2D = Portraits.texture(face)
 		drawn = drawn and tex != null and tex.get_width() > 0
-	_check(drawn and faces == ["sebas:sebas:L", "sebas:sebas:L", "mirabel:flustered:R", "sebas:sebas:L", "mirabel:pout:R"],
-			"「관과 책상」 초상: 세바스 왼쪽 · 「…내 관을」 당황 오른쪽 · 끝 줄 뾰로통 (%s)" % [faces])
+	_check(drawn and faces == ["sebas:sebas:L", "sebas:sebas_sigh:L", "mirabel:flustered:R", "sebas:sebas_smile:L", "mirabel:pout:R"],
+			"「관과 책상」 초상: 세바스 왼쪽 (혼잣말 한숨 · 제재소 미소) · 「…내 관을」 당황 오른쪽 · 끝 줄 뾰로통 (%s)" % [faces])
 	var tex0: Texture2D = Portraits.texture("sebas")
 	_check(tex0 != null and tex0.get_image().get_pixel(2, 2).a < 0.1, "초상 흰 바탕은 투명")
 	_check(Portraits.face_of("mirabel", "") == "troubled", "미라벨 표정이 없으면 「troubled」")
+	_check(Portraits.face_of("sebas", "smile") == "sebas_smile" and Portraits.face_of("sebas", "cough") == "sebas_stern" and Portraits.face_of("sebas", "") == "sebas", "세바스 표정 · 별칭 · 기본")
+	_check(Portraits.face_of("mirabel", "fang") == "smug" and Portraits.texture("laugh") != null and Portraits.texture("sebas_worried") != null, "미라벨 별칭 · 새 표정 그림 있음")
 	for i in 200:
 		if not cut._say.is_empty():
 			break

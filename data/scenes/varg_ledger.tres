@@ -6,4 +6,4 @@
 script = ExtResource("1_s")
 id = "varg_ledger"
 title = "금니의 장부 (C-133 메인퀘스트 4단계 끝, 대사 임시 — writer가 다듬음)"
-pages = Array[Dictionary]([{"bg": "bandit_camp", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "쓰러진 바르그의 품에서 기름에 전 장부 한 권이 떨어진다."}, {"kind": "narr", "text": "「길잡이 보상금 — 붉은달 성 뒷길 안내, 금화 500. 지급인 은서약 기사단. 수령 베르톨트 케일.」"}, {"kind": "narr", "text": "장부 사이에 봉인된 서신 한 장. 「변경의 이상한 일은 무엇이든 보고하라. — C.V.」"}, {"who": "mirabel", "kind": "thought", "text": "등불 하나. 성 뒷길을 비추던 그 등불이… 남작이 되어 있었군."}, {"who": "sebas", "kind": "say", "text": "…아가씨. 이번엔 서두르지 마십시오. 끝까지 가셔야 하니까요."}]}])
+pages = Array[Dictionary]([{"bg": "bandit_camp", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "쓰러진 바르그의 품에서 기름에 전 장부 한 권이 떨어진다."}, {"kind": "narr", "text": "「길잡이 보상금 — 붉은달 성 뒷길 안내, 금화 500. 지급인 은서약 기사단. 수령 베르톨트 케일.」"}, {"kind": "narr", "text": "장부 사이에 봉인된 서신 한 장. 「변경의 이상한 일은 무엇이든 보고하라. — C.V.」"}, {"who": "mirabel", "kind": "thought", "face": "mirabel/angry", "text": "등불 하나. 성 뒷길을 비추던 그 등불이… 남작이 되어 있었군."}, {"who": "sebas", "kind": "say", "face": "sebas/stern", "text": "…아가씨. 이번엔 서두르지 마십시오. 끝까지 가셔야 하니까요."}]}])

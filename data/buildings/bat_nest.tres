@@ -6,6 +6,7 @@
 script = ExtResource("1_6xpkk")
 id = "bat_nest"
 display_name = "박쥐 둥지"
+size = Vector2i(2, 2)
 cost_wood = 10
 cost_stone = 5
 cost_magic = {
@@ -20,3 +21,4 @@ tooltip = PackedStringArray("박쥐 정찰 +1번 (밤마다)", "피 냄새 비�
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

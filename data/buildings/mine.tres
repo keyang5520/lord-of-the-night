@@ -6,7 +6,7 @@
 script = ExtResource("1_bym1h")
 id = "mine"
 display_name = "광산"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 30
 cost_wood = 20
 cost_plank = 10
@@ -21,3 +21,4 @@ worker = "광부"
 purpose = "사람을 넣으면 철광석을 캠"
 tooltip = PackedStringArray("채집 칸 1명: 60분 → 철광석 1", "철광석은 제련소에서 강철로")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

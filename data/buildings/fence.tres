@@ -14,3 +14,4 @@ category = "defense"
 purpose = "교단의 진격 때 앞줄 적을 잠깐 막음"
 tooltip = PackedStringArray("교단의 진격: 웨이브마다 앞줄 적 3초 묶임", "영주 집 반경 8칸 = 방어선 안에서만 싸움", "못 막은 웨이브마다 시설이 먼저 부서짐")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

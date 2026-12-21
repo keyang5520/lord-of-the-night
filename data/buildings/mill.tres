@@ -6,7 +6,7 @@
 script = ExtResource("1_d6hix")
 id = "mill"
 display_name = "방앗간"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_plank = 6
 cost_brick = 3
 build_seconds = 180
@@ -20,3 +20,4 @@ worker = "방앗간지기"
 purpose = "곡식을 밀가루로 빻음"
 tooltip = PackedStringArray("식량 칸 1명: 곡식 2 → 밀가루 1 / 30분", "주문 수만큼 · 원료는 자원에서 바로 · 없으면 쉼", "밀가루는 빵집 재료")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

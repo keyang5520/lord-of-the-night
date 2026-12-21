@@ -94,9 +94,14 @@ static func opaque_at(tex: Texture2D, pixel: Vector2) -> bool:
 	return img.get_pixel(x, y).a > 0.1
 
 
-## 영지민: 두 가지 그림을 id로 고정해서 섞음
-static func servant(id: int) -> Texture2D:
-	return character("servant2" if id % 2 == 1 else "servant")
+## 영지민 (C-178): 16×32 그림 10명 중 하나를 id로 고정 (성별을 알면 남 · 여 그림에서). characters/residents/
+const RESIDENTS_M: Array[String] = ["farmer", "elder", "boy", "smith", "guard"]
+const RESIDENTS_F: Array[String] = ["baker", "girl", "weaver", "herbwife", "maid"]
+
+
+static func servant(id: int, gender: String = "") -> Texture2D:
+	var pool: Array[String] = RESIDENTS_M if gender == "m" else RESIDENTS_F if gender == "f" else RESIDENTS_M + RESIDENTS_F
+	return texture("characters/residents", pool[absi(id * 7 + floori(id / 3.0)) % pool.size()])
 
 
 ## 전투·필드 유닛 그림: 영주 · 동료 · 적 (없으면 null)

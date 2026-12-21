@@ -6,7 +6,7 @@
 script = ExtResource("1_0jfdv")
 id = "crossbow_tower"
 display_name = "석궁 망대"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_wood = 12
 cost_steel = 6
 build_seconds = 120
@@ -18,3 +18,4 @@ tooltip = PackedStringArray("매 웨이브 적 전원 최대 HP 12%", "설계도
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

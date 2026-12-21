@@ -6,6 +6,7 @@
 script = ExtResource("1_n7e0r")
 id = "well"
 display_name = "우물"
+size = Vector2i(2, 2)
 cost_stone = 10
 build_seconds = 60
 unlock_by = "first_res"
@@ -16,3 +17,4 @@ category = "support"
 purpose = "마을의 우물 (행복을 올림)"
 tooltip = PackedStringArray("행복 +5")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

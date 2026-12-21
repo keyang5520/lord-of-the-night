@@ -41,9 +41,15 @@ func _click(pos: Vector2, button: int = MOUSE_BUTTON_LEFT) -> void:
 
 
 ## 칸 좌표 → 화면 (지도 카메라 C-006, 쿼터뷰 C-007이어도 같은 함수)
-## 옛 20×20 본 분지 칸 좌표 → 화면. 256 지도(C-010)에서는 옛 분지가 legacy_offset 자리에 그대로 있어서 그만큼 더함
+## 본 분지(40×40, C-178) 칸 좌표 → 화면. 256 지도(C-010)에서는 본 분지가 legacy_offset 자리에 그대로 있어서 그만큼 더함.
+## 칸이 2배가 되어 (C-178) 화면 밖이면 그 칸으로 카메라를 옮김 (가장자리 2칸 여유)
 func _cell(grid: Control, cell: Vector2) -> Vector2:
-	return grid.global_position + grid.cell_to_screen(cell + Vector2(_o))
+	var at: Vector2 = grid.cell_to_screen(cell + Vector2(_o))
+	var cs: float = grid.cell_size()
+	if not Rect2(Vector2.ZERO, grid.size).grow(-cs * 2.0).has_point(at):
+		grid.focus_cell(cell + Vector2(_o))
+		at = grid.cell_to_screen(cell + Vector2(_o))
+	return grid.global_position + at
 
 
 func _wheel(pos: Vector2, button: int) -> void:
@@ -210,7 +216,7 @@ func _run() -> void:
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
 	var lord_px: Vector2 = grid.cell_to_screen(scene._lord_draw)
-	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 48.0 and lord_px.distance_to(grid.size / 2.0) < 2.0 and castle_px.distance_to(grid.size / 2.0) < 200.0,
+	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 32.0 and lord_px.distance_to(grid.size / 2.0) < 2.0 and castle_px.distance_to(grid.size / 2.0) < 200.0,
 		"처음엔 256 지도, 3배 (C-073), 성문 앞 영주가 가운데 (C-017: 칸 %d, 영주 %s)" % [grid.cell_size(), lord_px])
 	# C-091: 영지 미니맵 · 큰 지도(M) 없음
 	var ui_count: int = scene._ui_root.get_child_count()
@@ -227,18 +233,19 @@ func _run() -> void:
 	_check(step_x == Vector2(grid.cell_size(), 0) and step_y == Vector2(0, grid.cell_size()), "네모 칸 (C-008): 오른쪽 칸 = 가로로만, 아래 칸 = 세로로만 한 칸")
 	_check(_rect(hud._state_cells.satiety.panel).end.x <= _rect(hud._day_label).position.x, "② 자원 | ③ 시간 순서")
 	await _press(tabs.tab_buttons.build)
-	var dock_r: Rect2 = _rect(tabs.dock)
+	var dock_r: Rect2 = _rect(tabs.dock_panel)
 	var card_r: Rect2 = _rect(tabs.build_panel)
 	_check(tabs.active == "build" and tabs.build_panel.visible and not tabs.panel.visible and card_r.end.y <= dock_r.position.y and dock_r.end.y <= 648
 		and absf(dock_r.get_center().x - 576.0) < 2.0, "아래 가운데 「건설」 → 아이콘 줄 위에 카드 창 (카드 %s, 줄 %s)" % [card_r, dock_r])
-	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "" and hud._tool_buttons.demolish.get_parent().get_parent() == tabs.dock and not hud._tool_buttons.has("fell"), "선택 · 철거 · 도로는 아래 둥근 아이콘, 벌목 · 채석 · 채집 구역 없음 (C-059)")
+	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "철거" and tabs.dock_panel.is_ancestor_of(hud._tool_buttons.demolish) and not hud._tool_buttons.has("fell"), "철거 · 도로는 아래 바 도구 묶음, 벌목 · 채석 · 채집 구역 없음 (C-059 · C-180)")
+	_check(not hud._tool_buttons.has("select") and tabs.dock_panel.find_child("ToolButton_select", true, false) == null and not tabs.chip_buttons.has("defense"), "선택 버튼 · 방어 칩 없음 (C-180)")
 	var dock_names: Array[String] = []
-	for id: String in ["select", "build", "demolish", "road"]:
-		var lab: Label = tabs.dock_labels.get(id)
-		if lab != null and lab.visible:
-			dock_names.append(lab.text)
-	_check(dock_names == ["선택", "건설", "철거", "도로"] and [hud._tool_buttons.select, tabs.tab_buttons.build, hud._tool_buttons.demolish, hud._tool_buttons.road].all(func(b: Button) -> bool: return b.tooltip_text == ""),
-		"아이콘 아래 글자 4개 · 툴팁 없음 (C-090, %s)" % [dock_names])
+	for b: Button in [hud._tool_buttons.road, hud._tool_buttons.demolish]:
+		dock_names.append(b.text)
+	for chip_id: String in ["house", "food", "material", "village", "hunt", "welfare", "decor", "blueprint", "monument"]:
+		dock_names.append((tabs.chip_buttons[chip_id] as Button).text)
+	_check(dock_names == ["도로", "철거", "집", "먹거리", "재료", "마을", "사냥", "복지", "장식", "설계도", "기념물"] and tabs.chip_buttons.values().all(func(b: Button) -> bool: return b.icon != null),
+		"아래 바: 도구 2 + 건설 칩 그림 버튼 9개 (C-180, %s)" % [dock_names])
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
 	_check(card_r.size.y < 648.0 * 0.30, "카드 창 높이 = 카드 한 줄 (화면 30%%보다 얇음, C-080, %.0f)" % card_r.size.y)
@@ -253,7 +260,8 @@ func _run() -> void:
 		if flow.get_child_count() > most_n:
 			most_n = flow.get_child_count()
 			most = chip_id
-	await _press(tabs.chip_buttons[most])
+	if not (tabs.active == "build" and tabs.chip == most):  # 같은 칩을 다시 누르면 닫힘 (C-180)
+		await _press(tabs.chip_buttons[most])
 	await process_frame
 	var zoom_before: float = scene._grid.zoom_px
 	var over_x: bool = (flow as Control).size.x > cards_scroll.size.x
@@ -268,7 +276,7 @@ func _run() -> void:
 	_check(clinic_card != null and _find_button(tabs.build_panel, "약초방") == null, "복지 칩에 「치료소」 카드 (약초방 없음)")
 	await _press(tabs.chip_buttons.house)
 	await _press(tabs.tab_buttons.build)
-	_check(tabs.active == "" and not tabs.build_panel.visible and tabs.dock.visible, "건설 다시 → 카드 창 닫힘 (아이콘 줄은 그대로)")
+	_check(tabs.active == "" and not tabs.build_panel.visible and tabs.dock_panel.visible, "같은 칩 다시 → 카드 창 닫힘 (아래 바는 그대로, C-180)")
 	_check(not tabs.tab_buttons.has("people") and not tabs.tab_buttons.has("food") and not tabs.tab_buttons.has("lord"), "영지민 · 먹거리 · 영주 집 탭 없음 (2026-12-08)")
 	await _key(KEY_2)
 	_check(scene._side_view == "residents" and scene._manager.visible and not scene._select_panel.visible, "2 → 가운데 영지민 관리창 (C-107)")
@@ -379,15 +387,15 @@ func _run() -> void:
 	# 카메라 (C-006 5장): 휠 확대 → 마우스 아래 칸 그대로, 오른쪽 드래그 이동, Home 전체
 	print("[카메라]")
 	var fit: float = grid.cell_size()
-	var at: Vector2 = _cell(grid, Vector2(12.5, 12.5))
+	var at: Vector2 = _cell(grid, Vector2(24.5, 24.5))
 	await _wheel(at, MOUSE_BUTTON_WHEEL_UP)
-	_check(grid.cell_size() > fit and grid.screen_to_cell(at - grid.global_position) == _o + Vector2i(12, 12), "휠 위 → 확대 (%d → %d픽셀), 마우스 아래 칸 그대로" % [fit, grid.cell_size()])
+	_check(grid.cell_size() > fit and grid.screen_to_cell(at - grid.global_position) == _o + Vector2i(24, 24), "휠 위 → 확대 (%d → %d픽셀), 마우스 아래 칸 그대로" % [fit, grid.cell_size()])
 	_check(int(grid.cell_size()) % 16 == 0, "확대는 16픽셀 정수 배율 (%d)" % grid.cell_size())
 	var before: Vector2 = grid.origin
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(grid.cell_size() == 48.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 성문 앞 가운데 3배로 (C-019 · C-073)")
+	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 성문 앞 가운데 2배로 (C-019 · C-073)")
 	var cam_before: Vector2 = grid.origin
 	Input.action_press("camera_down")
 	await process_frame
@@ -446,18 +454,15 @@ func _run() -> void:
 	await _key(KEY_TAB)
 	_check(not scene.storage_overlay_on(), "토글 설정: Tab 다시 → 꺼짐")
 	scene._set_pref("storage_toggle", false)
-	await _click(_cell(grid, Vector2(9.5, 9.5)))
-	_check(scene._castle_selected and _find_button(scene._side, "서재") != null and _find_button(scene._side, "지하 감옥") == null and _find_button(scene._side, "승급 의식") != null
-		and (_find_button(scene._side, "지하실") != null) == scene._t.research.open
-		and _find_button(scene._side, "영지민 목록") == null and _find_button(scene._side, "영주 · 동료 장비") == null and _find_button(scene._side, "장터") == null and not _has_text(scene._side, "아직 없는 것"),
-		"영주 집 클릭 → 서재 · (지하실, C-154) · (영주 각성) · 승급 의식만, 지하 감옥 · 영지민 목록 · 장비 창 · 장터 · 개발 메모 없음 (C-088)")
-	# C-105: 안 읽은 새 쪽 = 영주 집 창 「서재 ●」만 (지도 위 책 그림 없음), 서재를 열면 ●가 사라짐
+	await _click(_cell(grid, Vector2(18.5, 18.5)))
+	_check(scene._castle_selected and _find_button(scene._side, "서재") == null and _find_button(scene._side, "보관함") == null and _find_button(scene._side, "영주 각성") == null
+		and scene._side.find_child("GazeLabel", true, false) == null and scene._side.find_child("BuildingStatus", true, false) != null and scene._side.find_child("StageBox", true, false) != null
+		and scene._select_foot.find_child("StageUpButton", true, false) != null and (scene._side.find_child("CellarButton", true, false) != null) == scene._t.research.open
+		and _find_button(scene._side, "영지민 목록") == null and _find_button(scene._side, "장터") == null and not _has_text(scene._side, "아직 없는 것"),
+		"영주 집 클릭 → 건물 창 모양 (상태 · 지하실 · 영지 단계 · 아래 승급 의식), 서재 · 눈빛 · 보관함 · 각성 없음 (C-183)")
+	# C-105 · C-183: 안 읽은 새 쪽 = ≡ 메뉴 「서재 ●」, 서재를 열면 ●가 사라짐
 	scene._t.life.unread = true
-	scene._refresh()
-	await process_frame
-	var library: Button = _find_button(scene._side, "서재")
-	_check(library != null and library.text.ends_with("●"), "안 읽은 새 쪽 → 「서재 ●」 (%s)" % (library.text if library != null else "없음"))
-	await _press(library)
+	scene._tabs.open("library")
 	await process_frame
 	_check(not scene._t.life.unread, "서재를 열면 안 읽음 표시가 사라짐")
 	# C-161 의심 10구간: 서재 구간 줄 · 늑대 거래 · 수배서 조각 · 게이지 눈금 · 툴팁
@@ -518,23 +523,8 @@ func _run() -> void:
 	scene._tabs.toggle("")  # 서재 창 닫기 (영주 집 창은 그대로)
 	scene._refresh()
 	await process_frame
-	library = _find_button(scene._side, "서재")
-	_check(scene._castle_selected and library != null and not library.text.contains("●"), "서재를 닫으면 영주 집 창 「서재」 (● 없음, %s)" % (library.text if library != null else "없음"))
-	# C-088 영주 각성: 피 60이 있으면 눌림 → 다음은 피 100 / 없으면 흐림
-	var blood_before: int = scene._t.blood
-	scene._t.blood = 0
-	scene._refresh()
-	await process_frame
-	var awaken: Button = _find_button(scene._side, "영주 각성")
-	_check(awaken != null and awaken.disabled and awaken.tooltip_text.contains("피 60 필요"), "피가 모자라면 [영주 각성] 흐림 + 툴팁 「피 60 필요」")
-	scene._t.blood = 60
-	scene._refresh()
-	await process_frame
-	await _press(_find_button(scene._side, "영주 각성"))
-	await process_frame
-	_check(gs.run.awakening == 1 and scene._t.blood == 0 and _find_button(scene._side, "영주 각성 1/3 — 피 100") != null, "피 60 → [영주 각성] → 1번 (최대 HP +20%) · 다음은 피 100")
-	gs.run.awakening = 0
-	scene._t.blood = blood_before
+	_check(scene._castle_selected and scene._select_foot.find_child("StageUpButton", true, false) != null, "서재를 닫으면 영주 집 창 그대로")
+	# 영주 각성은 영주 상태창에서만 (C-183, 로직은 test_territory_logic)
 	_check(scene._castle_tip().contains("해 질 녘 식사") and scene._castle_tip().contains("피 상한"), "영주 집 툴팁: 해 질 녘 식사 · 피 상한")
 	scene._refresh()
 	await process_frame
@@ -542,22 +532,22 @@ func _run() -> void:
 	scene._t.research.open_cellar(scene._t)
 	scene._refresh()
 	await process_frame
-	await _press(_find_button(scene._side, "지하실"))
+	await _press(scene._side.find_child("CellarButton", true, false))  # 지하실 상자 [내려가기] (C-183)
 	await process_frame
-	_check(scene._in_cellar and scene._cellar.visible and not scene._grid.visible and not scene._tabs.dock.visible, "영주 집 창 [지하실] → 지하실 지도 (짓기 버튼 숨김)")
+	_check(scene._in_cellar and scene._cellar.visible and not scene._grid.visible and not scene._tabs.dock_panel.visible, "영주 집 창 [지하실] → 지하실 지도 (짓기 버튼 숨김)")
 	await _click(scene._cellar.cell_to_screen(Vector2(2.5, 7.0)))
 	_check(scene._side_view == "prison" and scene._cellar.selected == "jail", "지하실 감옥 클릭 → 오른쪽 감옥 창 · 노란 외곽선")
 	scene._open_view("")
 	await _press(scene._cellar_exit)
-	_check(not scene._in_cellar and scene._grid.visible and scene._tabs.dock.visible, "[영지로] → 영지 지도 · 짓기 버튼")
+	_check(not scene._in_cellar and scene._grid.visible and scene._tabs.dock_panel.visible, "[영지로] → 영지 지도 · 짓기 버튼")
 	scene._open_view("")
-	await _click(_cell(grid, Vector2(12.5, 7.5)))
+	await _click(_cell(grid, Vector2(24.5, 14.5)))
 	_check(scene._prompt.text.begins_with("빈 땅") and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 + 안내 말풍선 (%s)" % scene._prompt.text)
 
 	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「오두막」
 	print("[건설 탭]")
-	await _press(tabs.tab_buttons.build)
-	await _press(tabs.chip_buttons.house)
+	if not (tabs.active == "build" and tabs.chip == "house"):  # 아래 바 「집」 칩 = 건설 (C-180)
+		await _press(tabs.chip_buttons.house)
 	await process_frame
 	var house_button: Button = _find_button(tabs.build_panel, "오두막")
 	_check(house_button != null and house_button.name == "BuildItem_house" and house_button.icon != null and house_button.size.x < 120.0 and house_button.find_child("Purpose", true, false) == null
@@ -567,11 +557,11 @@ func _run() -> void:
 	await _press(house_button)
 	_check(scene._mode == 1 and scene._build_id == "house" and not tabs.build_panel.visible and tabs.active == "" and not tabs.tab_buttons.build.button_pressed, "「오두막」 → 짓기 모드 · 카드 창은 접힘 (C-070)")
 	_check(scene._t.roads.is_empty(), "새 게임: 도로 0칸 (C-131: 시작 흙길 없음, 도로 없이도 지음)")
-	await _click(_cell(grid, Vector2(14.5, 7.5)))
+	await _click(_cell(grid, Vector2(28.5, 14.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기") or scene._prompt.text.contains("지붕 하나")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 · 서장 「지붕 하나」 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
 	_check(not tabs.build_panel.visible, "놓은 뒤에도 카드 창은 접힌 채")
-	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
+	await _click(_cell(grid, Vector2(18.5, 18.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	_check(not tabs.build_panel.visible, "오른쪽 클릭으로 그만 → 카드 창은 다시 안 열림")
 	await _key(KEY_ESCAPE)
 	# 시작 집(C-021 · C-033 오두막)을 치워 한스 · 그레타가 새 오두막에 자동으로 들어오게
@@ -592,6 +582,8 @@ func _run() -> void:
 	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)
 	_check(kick != null, "오두막 창: 자동으로 들어온 %s → 「내보내기」" % greta.name)
 	if kick != null:
+		await process_frame  # 완공 뒤 창을 다시 만들 수 있음 (C-178: 걷기가 빨라져 그 프레임이 겹침) → 누르기 직전에 다시 찾음
+		kick = _find_button(scene._side, "%s 내보내기" % greta.name)
 		await _press(kick)
 		_check(greta.home == 0 and greta.home_pref == -1, "내보내기 → 집 없음 · 노숙 (직접 정함)")
 	await process_frame
@@ -600,28 +592,28 @@ func _run() -> void:
 	if take_in != null:
 		await _press(take_in)
 		_check(greta.home == built.uid and greta.home_pref == greta.home, "들이기 클릭 → 그 집으로 (직접 고른 집)")
-	await _click(_cell(grid, Vector2(9.5, 9.5)), MOUSE_BUTTON_RIGHT)
-	await _click(_cell(grid, Vector2(14.5, 7.5)))
+	await _click(_cell(grid, Vector2(18.5, 18.5)), MOUSE_BUTTON_RIGHT)
+	await _click(_cell(grid, Vector2(28.5, 14.5)))
 	_check(scene._selected_uid == built.uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
 	# 가려진 뒤쪽 고르기 (C-008 2장): 앞(아래 줄) 오두막 그림이 뒤 오두막의 아래 줄을 덮음
 	print("[가려진 뒤쪽 고르기]")
 	var back: Dictionary = built  # (14, 7) 2×2
-	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "house", "pos": back.pos + Vector2i(0, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "house", "pos": back.pos + Vector2i(0, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
 	var front: Dictionary = scene._t.buildings[-1]
 	scene._selected_uid = 0
 	scene._refresh()
 	await process_frame
-	var under: Vector2 = _cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 1.85))  # 뒤 오두막 바닥 맨 아래 줄
+	var under: Vector2 = _cell(grid, Vector2(back.pos - _o) + Vector2(2.0, 3.85))  # 뒤 오두막 바닥 맨 아래 줄
 	var covering: Array = grid.sprites.filter(func(s: Dictionary) -> bool: return s.cell == front.pos and (s.rect as Rect2).has_point(under - grid.global_position))
 	_check(not covering.is_empty(), "앞 오두막 그림이 뒤 오두막 아래 줄을 덮음")
 	await _click(under)
 	_check(scene._selected_uid == back.uid, "덮인 자리를 눌러도 커서 아래 바닥 칸의 건물(뒤 오두막)이 골라짐")
 	await process_frame
-	await _click(_cell(grid, Vector2(back.pos - _o) + Vector2(1.0, 0.5)))
+	await _click(_cell(grid, Vector2(back.pos - _o) + Vector2(2.0, 1.0)))
 	_check(scene._selected_uid == back.uid, "뒤 오두막 윗부분 클릭 → 뒤 오두막")
-	var above_castle: Vector2 = _cell(grid, Vector2(10.0, 7.6))  # 성 바로 위 빈 땅 (성 그림이 위로 솟아 덮음)
-	_check(scene._t.building_at(_o + Vector2i(10, 7)).is_empty() and scene._t.ground(_o + Vector2i(10, 7)) != "C", "성 위 칸은 빈 땅")
+	var above_castle: Vector2 = _cell(grid, Vector2(19.0, 15.2))  # 성 바로 위 빈 땅 (성 그림이 위로 솟아 덮음)
+	_check(scene._t.building_at(_o + Vector2i(20, 14)).is_empty() and scene._t.ground(_o + Vector2i(20, 14)) != "C", "성 위 칸은 빈 땅")
 	await _click(above_castle)
 	_check(scene._castle_selected, "빈 땅 위로 솟은 성 그림(지붕)을 누르면 성")
 	await _key(KEY_ESCAPE)
@@ -646,8 +638,9 @@ func _run() -> void:
 	scene._t.wood += 100
 	scene._t.plank += 20  # 업그레이드는 판자 (C-021)
 	scene._t.stone += 100
-	_road(scene._t, Vector2i(12, 11), Vector2i(15, 11))  # 사냥막까지 걷는 길 (C-131: 짓는 데는 도로가 필요 없음)
-	scene._t.place("hunting_lodge", _o + Vector2i(16, 10))
+	_road(scene._t, Vector2i(24, 22), Vector2i(30, 22))  # 사냥막까지 걷는 길 (C-131: 짓는 데는 도로가 필요 없음)
+	scene._t.buildings.append({"uid": 9901, "id": "hunters_guild", "pos": Vector2i(-100, -100), "days_left": 0, "level": 3, "assigned": "", "ruin": ""})  # 사냥막 2레벨 조건 (C-184)
+	scene._t.place("hunting_lodge", _o + Vector2i(32, 20))
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}
 	# 완공 순간 (screens.md ⑧-1): 그 건물 창이 열리고 빈 칸 「+」가 깜빡임
@@ -666,19 +659,15 @@ func _run() -> void:
 	scene._refresh()
 	_check(scene._flash_uid == 0, "칸이 다 차면 깜빡임 멈춤")
 	scene._t.book.set_job(sat, sat_job[0], sat_job[1])  # 원래 일로 (뒤 테스트용)
-	await _click(_cell(grid, Vector2(16.5, 10.5)))
+	await _click(_cell(grid, Vector2(32.4, 20.4)))  # 사냥막 왼쪽 위 (가운데는 일하는 영지민이 섬)
 	await process_frame
-	var up: Button = null
-	for child in scene._side.get_children():
-		if child is Button and child.text.begins_with("업그레이드"):
-			up = child
-	_check(up != null and up.disabled and up.text == "업그레이드" and up.tooltip_text.contains("부족"), "사냥막 선택 → 「업그레이드」 버튼, 잠긴 이유는 툴팁 (가죽 부족: %s)" % (up.tooltip_text if up != null else "없음"))
+	var up: Button = scene._select_foot.find_child("UpgradeButton", true, false)  # 맨 아래 고정 줄 (C-181)
+	_check(up != null and up.disabled and up.text.ends_with("업그레이드") and up.tooltip_text.contains("부족") and scene._side.find_child("UpgradeCost", true, false) != null,
+		"사냥막 선택 → 아래 고정 「▲ 업그레이드」 · 단계 상자에 재료, 잠긴 이유는 툴팁 (가죽 부족: %s)" % (up.tooltip_text if up != null else "없음"))
 	scene._t.items["hide"] = 3
 	scene._refresh()
 	await process_frame
-	for child in scene._side.get_children():
-		if child is Button and child.text.begins_with("업그레이드"):
-			up = child
+	up = scene._select_foot.find_child("UpgradeButton", true, false)
 	await _press(up)
 	var up_q: String = (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text if ConfirmBox.is_open() else ""
 	_check(up_q.contains("2레벨로 올리시겠습니까") and not scene._t.buildings[-1].upgrading and int(scene._t.items.get("hide", 0)) == 3, "업그레이드 → 확인 창, 재료는 아직 그대로 (C-071: %s)" % up_q)
@@ -687,16 +676,17 @@ func _run() -> void:
 	_check(scene._minute == m_up, "확인 창이 떠 있는 동안 시계 멈춤")
 	await _press(ConfirmBox.current.find_child("ConfirmYes", true, false))
 	_check(scene._t.buildings[-1].upgrading, "가죽 3개 → 업그레이드 [예] → 오늘 낮에 2레벨로")
+	scene._t.buildings.erase(scene._t.by_uid(9901))  # 조건용 사냥 길드는 여기까지만 (C-184)
 
 	# 장비: 대장간 → 철 칼 주문 → 낮 → 영주 장비 → 끼기
 	scene._t.gold += 200
 	scene._t.steel += 20
 	scene._t.wood += 100
 	scene._t.stone += 100
-	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": _o + Vector2i(15, 15), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": _o + Vector2i(20, 26), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
 	scene._refresh()
-	await _click(_cell(grid, Vector2(15.5, 15.5)))
+	await _click(_cell(grid, Vector2(21.4, 27.4)))
 	await process_frame
 	var craft: Button = _find_button(scene._side, "철 칼")
 	_check(craft != null and not craft.disabled, "대장간 클릭 → 「철 칼」 제작 버튼")
@@ -726,7 +716,7 @@ func _run() -> void:
 	# 폐허 (day-play.md 9-1, C-038): 무너진 주거지 클릭 → 잔해 뒤지기만 (수리 없음), 성 클릭 → 지하 창고 뒤지기
 	scene._side_view = ""
 	var ruin: Dictionary = scene._t.map.ruin("ruin_house_a")
-	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
+	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(2.0, 2.0)))
 	await process_frame
 	_check(scene._selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
 	_check(_find_button(scene._side, "치울 곳으로 표시") != null and _find_button(scene._side, "수리") == null, "폐허 창: 「치울 곳으로 표시」만 (수리 없음, C-059 · C-153)")
@@ -736,11 +726,13 @@ func _run() -> void:
 	await _press(_find_button(scene._side, "치우기 취소"))
 	await process_frame
 	_check(scene._t.clear_job_at(Vector2i(int(ruin.x), int(ruin.y))).is_empty(), "「치우기 취소」 → 줄에서 빠짐 (무료)")
-	await _click(_cell(grid, Vector2(9.5, 9.5)))
+	await _click(_cell(grid, Vector2(18.5, 18.5)))
 	await process_frame
 	_check(_find_button(scene._side, "치울 곳으로 표시") == null, "영주 집 창: 지하실 잔해 없음")
 	# C-082: 건설 카드 창에 잔해 칩 없음 · 철거 도구로 잔해 클릭 → 보상 + 빈 땅
-	_check(scene._tabs.chip_buttons.size() == 10 and not scene._tabs.chip_buttons.has("ruin") and scene._tabs.build_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 10개 (+ C-057 방어 · C-054 설계도 · C-104 사냥, 잔해 없음, C-082)")
+	_check(scene._tabs.chip_buttons.size() == 9 and not scene._tabs.chip_buttons.has("ruin") and not scene._tabs.chip_buttons.has("defense") and scene._tabs.dock_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 9개 (C-054 설계도 · C-104 사냥, 잔해 · 방어 없음, C-082 · C-180)")
+	var village_all: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
+	_check(["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"].all(func(id: String) -> bool: return village_all.has(id)), "방어 시설 5개는 「마을」 칩 끝 (C-180)")
 	# C-104: 「마을」 다음 「사냥」 칩 → 사냥 길드 · 사냥꾼 숙소 · 훈련장. 사냥막은 먹거리 그대로
 	var chip_ids: Array = TerritoryTabs.CHIPS.map(func(e: Array) -> String: return String(e[0]))
 	_check(chip_ids.find("hunt") == chip_ids.find("village") + 1, "「사냥」 칩은 「마을」 다음 (%s)" % [chip_ids])
@@ -754,7 +746,7 @@ func _run() -> void:
 		return item != null and item.is_visible_in_tree() and not item.is_queued_for_deletion())
 	_check(scene._tabs.chip == "hunt" and hunt_items.size() == 3, "「사냥」 칩 → 사냥 길드 · 사냥꾼 숙소 · 훈련장 카드 3장 (%s)" % [hunt_items])
 	var head_rect: Rect2 = scene._tabs.chip_buttons["house"].get_global_rect().merge(scene._tabs.chip_buttons["monument"].get_global_rect())
-	_check(scene._tabs.build_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 10개가 카드 창 · 화면 안에 한 줄로 (%s)" % head_rect)
+	_check(scene._tabs.dock_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 9개가 아래 바 · 화면 안에 한 줄로 (C-180, %s)" % head_rect)
 	var food_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "food")[0][2]
 	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "hunters_quarters", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
 	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 「● 새로」
@@ -782,7 +774,7 @@ func _run() -> void:
 		var wood_before: int = scene._t.wood
 		scene._pick_tool("demolish")
 		await process_frame
-		await _click(_cell(grid, Vector2(int(ruin_b.x), int(ruin_b.y)) - Vector2(_o) + Vector2(1.0, 1.0)))
+		await _click(_cell(grid, Vector2(int(ruin_b.x), int(ruin_b.y)) - Vector2(_o) + Vector2(2.0, 2.0)))
 		await process_frame
 		_check(not scene._t.cleared_ruins.has("ruin_house_b") and not scene._t.clear_job_at(Vector2i(int(ruin_b.x), int(ruin_b.y))).is_empty(), "철거 도구로 잔해 클릭 → 치울 곳 (아직 안 치움, C-153)")
 		scene._minute += 240  # 건축공이 걸어가 90분 (C-153)
@@ -914,13 +906,12 @@ func _test_lord_menu(scene: Control) -> void:
 	scene._close_selection()
 	await process_frame
 	var sizes: Array = []
-	for id: String in ["select", "build", "demolish", "road"]:
-		var b: Button = scene._tabs.tab_buttons.build if id == "build" else scene._hud._tool_buttons[id]
+	for b: Button in [scene._hud._tool_buttons.road, scene._hud._tool_buttons.demolish] + scene._tabs.chip_buttons.values():
 		sizes.append(b.size)
-	_check(sizes.all(func(v: Vector2) -> bool: return v == sizes[0]), "아래 아이콘 넷 다 같은 크기 (%s)" % [sizes])
+	_check(sizes.all(func(v: Vector2) -> bool: return v == sizes[0]), "아래 바 버튼 다 같은 크기 (C-180, %s)" % [sizes])
 	var lord_r: Rect2 = _rect(menu.lord_button)
-	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 12.0 and lord_r.end.y >= 648.0 - 40.0 and lord_r.end.y <= 648.0 and lord_r.size.x > sizes[0].x,
-		"왼쪽 아래 구석에 영주 동그라미 (아이콘 줄보다 조금 큼, %s)" % lord_r)
+	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 12.0 and lord_r.end.y >= 648.0 - 40.0 and lord_r.end.y <= 648.0 and lord_r.size.x >= 52.0,
+		"왼쪽 아래 구석에 영주 동그라미 (%s)" % lord_r)
 	_check(not menu.is_open(), "처음엔 접혀 있음")
 	# 동료 없음 → 작은 동그라미 3개
 	var saved_recruits: Array[String] = run.recruited.duplicate()
@@ -1490,7 +1481,7 @@ func _test_fell(scene: Control) -> void:
 	await process_frame
 	_check(not scene._hud._tool_buttons.has("fell") and not scene._hud._tool_buttons.has("mine"), "벌목 · 채석 도구 없음 (C-059)")
 	await _press(scene._hud._tool_buttons["demolish"])
-	_check((scene._tabs.dock_labels.demolish as Label).get_theme_color("font_color") == TerritoryHud.CLOCK_GOLD and (scene._tabs.dock_labels.select as Label).get_theme_color("font_color") != TerritoryHud.CLOCK_GOLD, "철거를 고르면 「철거」 글자만 금색 (C-090)")
+	_check(not (scene._hud._tool_buttons["road"] as Button).button_pressed, "철거를 고르면 철거만 눌림 (C-180)")
 	_check(scene._mode == scene.Mode.DEMOLISH and (scene._hud._tool_buttons["demolish"] as Button).button_pressed, "「철거」 누름 → 철거 도구")
 	_check(scene._prompt.text == "" and (scene._hud._tool_buttons["demolish"] as Button).tooltip_text == "", "철거 도구를 쥐어도 안내 글 · 툴팁 없음 (C-115, %s)" % scene._prompt.text)
 	var wood_was: int = t.wood
@@ -1522,7 +1513,7 @@ func _test_fell(scene: Control) -> void:
 			scene._side_view = ""
 			scene._refresh()
 			await process_frame
-			return scene._side.find_child("MoveButton", true, false) as Button
+			return scene._select_foot.find_child("MoveButton", true, false) as Button  # 맨 아래 고정 줄 (C-181)
 		var move_button: Button = await open_move.call()
 		_check(move_button != null and not move_button.disabled and move_button.get_parent().find_child("DemolishButton", false, false) != null, "건물 창 「이동」 버튼 (「철거」 옆)")
 		await _press(move_button)
@@ -1571,11 +1562,14 @@ func _test_fell(scene: Control) -> void:
 	scene._set_mode(scene.Mode.SELECT)
 	# 도로 (C-040): 건설 탭 「도로」 → 끌면 가로 줄 · 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움
 	var road_at := Vector2i(-1, -1)
-	for r in range(0, 12):
+	for r in range(0, 30):
+		if road_at.x >= 0:
+			break
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var c: Vector2i = corner + Vector2i(dx, dy)
-				if road_at.x < 0 and [0, 1, 2].all(func(i: int) -> bool: return t.can_road(c + Vector2i(i, 0)) and not t.is_road(c + Vector2i(i, 0))):
+				var clear_of_bar: bool = Rect2(330, 170, 400, 200).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(0.5, 0.5))) and Rect2(330, 170, 400, 200).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(2.5, 0.5)))  # 화면 가운데 (아래 바 · 도로 카드 줄 · 오른쪽 창을 피함, C-180)
+				if road_at.x < 0 and clear_of_bar and [0, 1, 2].all(func(i: int) -> bool: return t.can_road(c + Vector2i(i, 0)) and not t.is_road(c + Vector2i(i, 0))):
 					road_at = c
 	_check(road_at.x >= 0, "화면 안에 빈 땅 3칸 줄 (%s)" % road_at)
 	if road_at.x >= 0:
@@ -1597,7 +1591,7 @@ func _test_fell(scene: Control) -> void:
 		and (tabs.road_buttons.wood as Button).custom_minimum_size == TerritoryTabs.CARD_SIZE, "도로 도구 → 그림 카드 3장, 건설 카드 크기 (흙길 고름)")
 		_check(tabs._road_tip("dirt") == "흙길 · 무료", "툴팁 한 줄: %s" % tabs._road_tip("dirt"))
 		var bar_r: Rect2 = _rect(tabs.road_bar)
-		_check(bar_r.end.y <= _rect(tabs.dock).position.y, "카드 줄은 아이콘 줄 위")
+		_check(bar_r.end.y <= _rect(tabs.dock_panel).position.y, "카드 줄은 아이콘 줄 위")
 		await _click(_rect(tabs.road_buttons.wood).get_center())
 		_check(TerritoryTabs.road_kind == "wood" and (tabs.road_buttons.wood as Button).button_pressed, "나무길 카드 누름 → 고름 (금색 테두리)")
 		t.wood = 50
@@ -1636,7 +1630,7 @@ func _test_dock_stack(scene: Control) -> void:
 	var pill: Rect2 = _rect(tabs.urgent)
 	var note: Rect2 = _rect(scene._prompt_panel)
 	_check(tabs.urgent.visible and scene._prompt_panel.visible and not pill.intersects(note) and note.end.y <= pill.position.y - 5.0
-		and absf(pill.get_center().x - note.get_center().x) <= 1.0 and pill.end.y < _rect(tabs.dock).position.y,
+		and absf(pill.get_center().x - note.get_center().x) <= 1.0 and pill.end.y < _rect(tabs.dock_panel).position.y,
 		"알약 1층 · 안내 2층: 둘 다 보이고 안 겹침, 사이 6px (알약 %s · 안내 %s)" % [pill, note])
 	tabs.toggle("build")
 	await process_frame
@@ -1886,10 +1880,11 @@ func _test_seat_picker(scene: Control) -> void:
 	var frame: Control = scene._side.find_child("SuperviseSlot", true, false)
 	var work_box: Control = scene._side.find_child("WorkBox", true, false)
 	var hands: Control = scene._side.find_child("HandsPlus", true, false)
-	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands)
-		and frame.get_global_rect().end.y < work_box.get_global_rect().position.y, "감독 칸 줄 위 · 일하는 칸(WorkBox 안에 HandsPlus) 아래, 따로")
+	var first_card: Control = work_box.find_child("WorkCards", true, false).get_child(0) if work_box != null else null
+	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands) and work_box.is_ancestor_of(frame) and first_card == frame,
+		"감독 카드는 일하는 사람 카드 줄 맨 앞, 같은 줄 (C-181)")
 	var sup_slot: Button = scene._side.find_child("SupervisePlus", true, false)
-	_check(sup_slot.text == "+" and sup_slot.size.x <= 50, "빈 감독 칸: 46×46 네모 「+」 (%s)" % sup_slot.text)
+	_check(sup_slot.text == "+" and sup_slot.size.x <= 50, "빈 감독 칸: 얼굴 칸 「+」 (%s)" % sup_slot.text)
 	await _click(_rect(sup_slot).get_center())
 	await process_frame
 	var sup_rows: Array = picker.find_child("PickerRows", true, false).get_children().map(func(r: Node) -> String: return String(r.name))
@@ -2041,7 +2036,7 @@ func _test_craft_ui(scene: Control) -> void:
 	var t: TerritoryLogic = scene._t
 	var lg: Logistics = t.logistics
 	scene._set_mode(scene.Mode.SELECT)
-	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": t.map.castle_rect().position + Vector2i(-6, 6), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": t.map.castle_rect().position + Vector2i(-12, 12), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	var saw: Dictionary = t.buildings[-1]
 	lg.new_craft(saw)
@@ -2113,7 +2108,7 @@ func _test_dish_ui(scene: Control) -> void:
 	var k: Kitchen = t.kitchen
 	scene._set_mode(scene.Mode.SELECT)
 	var made: Array[Dictionary] = []
-	for entry: Array in [["canteen", Vector2i(-6, 6)], ["bakery", Vector2i(-6, 10)]]:
+	for entry: Array in [["canteen", Vector2i(-12, 12)], ["bakery", Vector2i(-12, 20)]]:
 		t.buildings.append({"uid": t.next_uid, "id": entry[0], "pos": t.map.castle_rect().position + entry[1], "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 		t.next_uid += 1
 		made.append(t.buildings[-1])

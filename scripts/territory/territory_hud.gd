@@ -171,8 +171,15 @@ func build_top(parent: Container) -> void:
 	_status_box.add_theme_constant_override("separation", 0)
 	people.add_child(_status_box)
 	# ②
+	var balance := Control.new()  # 오른쪽 시계 + 문장만큼 왼쪽을 비워 자원 바가 화면 가운데에 오게 (C-180)
+	balance.name = "ResourceBarBalance"
+	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	balance.custom_minimum_size = Vector2(294, 0)
+	row.add_child(balance)
 	var bar := HBoxContainer.new()
+	bar.name = "ResourceBarRow"
 	bar.add_theme_constant_override("separation", 4)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER  # 자원 바는 위 가운데 (C-180)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,10 +271,10 @@ func build_top(parent: Container) -> void:
 	crest.focus_mode = Control.FOCUS_NONE
 	crest.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var crest_style := StyleBoxFlat.new()
-	crest_style.bg_color = Color(0.35, 0.12, 0.18)
-	crest_style.border_color = Color(0.85, 0.7, 0.35)
+	crest_style.bg_color = MoonTheme.HEAD
+	crest_style.border_color = MoonTheme.SILVER
 	crest_style.set_border_width_all(2)
-	crest_style.set_corner_radius_all(22)
+	crest_style.set_corner_radius_all(0)
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		crest.add_theme_stylebox_override(state, crest_style)
 	crest.pressed.connect(func() -> void: toggle_popup("castle", crest, false, _castle_popup))
@@ -313,8 +320,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	tools_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	row.add_child(tools_panel)
 	var tool_row: HBoxContainer = _tool_group(tools, "도구")
-	for entry: Array in [["select", "pointer", "선택", "건물·영지민·성 고르기 (오른쪽 클릭: 언제나 선택으로)"],
-			["demolish", "bulldozer", "철거", ""]]:
+	for entry: Array in [["demolish", "bulldozer", "철거", ""]]:  # 선택 버튼 없음 (C-180: 늘 기본, 오른쪽 클릭 · Esc)
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
@@ -1121,7 +1127,7 @@ func _menu_popup(box: VBoxContainer) -> void:
 		close_popup()
 		toggle_popup.call_deferred("directive", anchor, false, _directive_popup))
 	directive.name = "DirectiveButton"
-	_popup_button(box, "서재 (영주의 일기 · 책장)", func() -> void:
+	_popup_button(box, "서재 (영주의 일기 · 책장)%s" % (" ●" if _t.life.unread else ""), func() -> void:  # 새 쪽 알림 (C-183: 영주 집 창 버튼 대신)
 		close_popup()
 		scene._tabs.open("library"))
 	var storage := _popup_button(box, "Tab 저장소 현황: %s" % ("토글 (한 번 눌러 켜고 끔)" if bool(scene._pref("storage_toggle", false)) else "누르는 동안"), func() -> void:
@@ -1259,9 +1265,7 @@ func _ruins_left() -> Array[Dictionary]:
 
 func _panel(child: Control) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.1, 0.15, 0.95)
-	style.set_corner_radius_all(4)
+	var style := MoonTheme.float_panel(0.94)  # 달밤의 성채 (C-180)
 	style.content_margin_left = 6
 	style.content_margin_right = 6
 	style.content_margin_top = 3
@@ -1381,11 +1385,11 @@ func _icon_cell(parent: Container, tex: Texture2D) -> VBoxContainer:
 
 
 
-## 시간 칸 색 (C-039): 게임 HUD처럼 어두운 자줏빛 바탕 + 금테, 크림색 글 · 화살표
-const CLOCK_BG := Color(0.17, 0.09, 0.15, 0.98)
-const CLOCK_GOLD := Color(0.85, 0.68, 0.32)
-const CLOCK_CREAM := Color(0.92, 0.84, 0.68)
-const CLOCK_ON := Color(1.0, 0.8, 0.35)
+## 시간 칸 색 (C-039 → C-180 달밤의 성채): 짙은 자두색 바탕 + 달빛 은테, 밝은 글 · 고른 것은 밝은 보라
+const CLOCK_BG := Color(0.118, 0.09, 0.161, 0.98)
+const CLOCK_GOLD := Color(0.79, 0.83, 0.9)
+const CLOCK_CREAM := Color(0.925, 0.9, 0.96)
+const CLOCK_ON := Color(0.78, 0.66, 1.0)
 
 
 ## 속도 줄 · 근무 줄 · 24시간 시계 (C-039, screens.md ⑧ ③)
@@ -1473,10 +1477,10 @@ func _build_clock(parent: Container) -> void:
 func _clock_strip(child: Control) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = CLOCK_BG
-	style.border_color = CLOCK_GOLD
+	style.bg_color = MoonTheme.PARCH2
+	style.border_color = MoonTheme.LINE
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(0)
 	style.content_margin_left = 4
 	style.content_margin_right = 4
 	style.content_margin_top = 2
@@ -1497,10 +1501,10 @@ func _clock_square(text: String, node_name: String, tip: String) -> Button:
 	button.add_theme_font_size_override("font_size", 14)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal": Color(0.42, 0.3, 0.26), "hover": Color(0.55, 0.4, 0.32), "pressed": Color(0.3, 0.2, 0.18), "disabled": Color(0.25, 0.2, 0.2)}[state]
-		style.border_color = CLOCK_GOLD if state != "disabled" else Color(0.45, 0.38, 0.3)
+		style.bg_color = {"normal": MoonTheme.BUTTON, "hover": MoonTheme.BUTTON.lightened(0.1), "pressed": MoonTheme.BUTTON_ON, "disabled": Color(MoonTheme.BUTTON, 0.6)}[state]
+		style.border_color = Color(CLOCK_GOLD, 0.6) if state != "disabled" else MoonTheme.BUTTON_EDGE
 		style.set_border_width_all(1)
-		style.set_corner_radius_all(3)
+		style.set_corner_radius_all(0)
 		button.add_theme_stylebox_override(state, style)
 	button.add_theme_color_override("font_color", CLOCK_CREAM)
 	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.5, 0.45))
@@ -1515,8 +1519,9 @@ class SpeedButton extends Button:
 		var on: bool = button_pressed
 		if on:
 			var bg := StyleBoxFlat.new()
-			bg.bg_color = Color(0.42, 0.14, 0.24)
-			bg.set_corner_radius_all(4)
+			bg.bg_color = MoonTheme.BUTTON_ON
+			bg.border_color = MoonTheme.SILVER
+			bg.set_border_width_all(1)
 			draw_style_box(bg, Rect2(Vector2(1, 1), size - Vector2(2, 2)))
 		var color: Color = TerritoryHud.CLOCK_ON if on else (Color(1, 0.95, 0.85) if is_hovered() else TerritoryHud.CLOCK_CREAM)
 		var c: Vector2 = size / 2.0

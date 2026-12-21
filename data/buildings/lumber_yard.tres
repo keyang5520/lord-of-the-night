@@ -6,7 +6,7 @@
 script = ExtResource("1_wwc00")
 id = "lumber_yard"
 display_name = "벌목장"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 10
 cost_wood = 5
 cost_stone = 5
@@ -22,3 +22,4 @@ worker = "나무꾼"
 purpose = "사람을 넣으면 나무를 만듦"
 tooltip = PackedStringArray("채집 칸 1명: 45분 → 나무 1", "나무가 상한이면 쉼 (창고를 지으면 다시)")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

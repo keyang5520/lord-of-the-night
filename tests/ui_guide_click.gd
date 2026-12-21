@@ -284,7 +284,7 @@ func _run() -> void:
 				if id == "h_storage" and not t.can_pay(t.build_cost("storehouse")):
 					t.wood += 20
 				if id == "h_canteen" and not t.can_pay(t.build_cost("canteen")):
-					t.wood += 40  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서)
+					t.wood = maxi(t.wood, int(t.build_cost("canteen").get("wood", 0)))  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서) · 상한 40을 넘기면 「넘친 물건」 창이 클릭을 막음
 				if scene._mode == scene.Mode.BUILD:
 					await _click_cell(scene, _free_cell(scene))
 					await _key(KEY_ESCAPE)

@@ -1,6 +1,6 @@
 class_name SebasDialog
 extends Control
-## 세바스 대화창 (2026-12-09): 화면 아래 긴 글 상자 + 왼쪽 세바스 얼굴 + 오른쪽 아래 ▶.
+## 세바스 대화창 (2026-12-09): 화면 아래 긴 글 상자 + 왼쪽에 상자 위로 선 세바스 도트 초상 + 오른쪽 아래 ▶.
 ## 클릭(또는 Enter · Space) = 다음 말 (글이 나오는 중이면 끝까지 보여 주기만). 마지막 말에서 고를 버튼이 나오면 버튼으로만 넘어감.
 ## 쓰는 법: setup(대사 목록, [{name, text}]) → 버튼을 누르면 chosen(name), 버튼이 없으면 마지막 말 다음 클릭에 chosen("")
 ## corner_text를 주면 글 상자 오른쪽 위에 작은 글씨 버튼 (처음 안내의 「안내 그만 보기」, C-061) → chosen("corner")
@@ -12,7 +12,7 @@ var _corner: Button
 
 const TYPE_SPEED: float = 40.0  # 초당 글자
 const BOX_HEIGHT: float = 150.0
-const PORTRAIT: float = 132.0
+const PORTRAIT: float = 300.0  # 도트 초상 높이 (상자 위로 섬)
 
 var _lines: Array[String] = []
 var _choices: Array[Dictionary] = []
@@ -23,6 +23,11 @@ var _done: bool = false
 var _text: Label
 ## 이름 줄 (줄 앞 「[토빈] 」이 있으면 그 줄만 그 사람 이름, C-076)
 var _who: Label
+## 도트 초상: 세바스 왼쪽 · 「[미라벨] 」 줄은 미라벨 오른쪽. 이름 다음 「{smile} 」이 있으면 그 표정 (Portraits.face_of), 그 밖의 사람 줄이면 초상 없음
+var _face: TextureRect
+var _face_r: TextureRect
+## 글 상자 모양 (초상이 서는 쪽 안쪽 여백을 넓힘)
+var _style: StyleBoxFlat
 var _hint: Label
 var _buttons: HBoxContainer
 
@@ -53,29 +58,43 @@ func _ready() -> void:
 	band.add_theme_constant_override("separation", 0)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(band)
-	var face := TextureRect.new()
-	face.name = "SebasFace"
-	face.texture = PixelArt.character("sebas")
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
-	face.size_flags_vertical = Control.SIZE_SHRINK_END
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_child(face)
+	_face = TextureRect.new()
+	_face.name = "SebasFace"
+	_face.texture = Portraits.texture("sebas")
+	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_face.offset_left = 90
+	_face.offset_right = 90 + PORTRAIT * 0.98
+	_face.offset_top = -24 - 6 - PORTRAIT
+	_face.offset_bottom = -24 - 6
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_face)
+	_face_r = TextureRect.new()  # 미라벨 (오른쪽, 「[미라벨] 」 줄)
+	_face_r.name = "MirabelFace"
+	_face_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_face_r.offset_left = -90 - PORTRAIT * 0.98
+	_face_r.offset_right = -90
+	_face_r.offset_top = -24 - 6 - PORTRAIT
+	_face_r.offset_bottom = -24 - 6
+	_face_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face_r.visible = false
+	add_child(_face_r)
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.06, 0.1, 0.94)
-	style.border_color = Color(0.75, 0.6, 0.35)
+	style.bg_color = Color(MoonTheme.PARCH, 0.95)
+	style.border_color = MoonTheme.SILVER
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
 	style.content_margin_left = 22
 	style.content_margin_right = 22
 	style.content_margin_top = 12
 	style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", style)
+	_style = style
 	band.add_child(panel)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -84,7 +103,7 @@ func _ready() -> void:
 	_who.name = "SebasName"
 	var who: Label = _who
 	who.text = "세바스"
-	who.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	who.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
 	who.add_theme_font_size_override("font_size", 15)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,7 +151,7 @@ func _ready() -> void:
 	_hint = Label.new()
 	_hint.name = "SebasNext"
 	_hint.text = "▶"
-	_hint.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_hint.add_theme_color_override("font_color", MoonTheme.BLOOD)
 	bottom.add_child(_hint)
 	_show_line()
 
@@ -155,6 +174,18 @@ func _show_line() -> void:
 	if line.begins_with("[") and line.contains("] "):
 		_who.text = line.get_slice("]", 0).substr(1)
 		line = line.substr(line.find("] ") + 2)
+	var face: String = ""
+	if line.begins_with("{") and line.contains("} "):
+		face = line.get_slice("}", 0).substr(1)
+		line = line.substr(line.find("} ") + 2)
+	var mirabel: bool = _who.text == "미라벨"
+	_face.visible = _who.text == "세바스"
+	_face.texture = Portraits.texture(Portraits.face_of("sebas", face))
+	_face_r.visible = mirabel
+	_face_r.texture = Portraits.texture(Portraits.face_of("mirabel", face)) if mirabel else null
+	var portrait: bool = _face.visible or mirabel
+	_style.content_margin_left = PORTRAIT * 0.98 + 24.0 if portrait and not mirabel else 22.0
+	_style.content_margin_right = PORTRAIT * 0.98 + 24.0 if mirabel else 22.0
 	_text.text = line
 	_shown = 0.0
 	_text.visible_characters = 0

@@ -6,4 +6,4 @@
 script = ExtResource("1_s")
 id = "relic_diary_first"
 title = "붉은달 성의 유품 ① 어머니의 일기 첫 장 (C-138 영주 집 2레벨, 대사 임시 — writer가 다듬음)"
-pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "넓어진 지하 창고 구석, 불길을 피해 실려 온 궤짝 하나. 그을린 일기장 한 권이 나온다."}, {"kind": "narr", "text": "「노크스는 밤을, 에버른은 낮을 맡는다. 어느 한쪽이 무너지면 다른 쪽이 그 이름을 지킨다. — 오늘 에버른 부인과 손을 맞잡았다.」"}, {"who": "mirabel", "kind": "thought", "text": "…어머니 글씨. 에버른 가의 증서가 그래서 진짜였구나."}, {"who": "sebas", "kind": "say", "text": "마님께서 남기신 약속입니다. 저는 그 약속을 지키는 장부를 들고 있었을 뿐이지요."}]}])
+pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "넓어진 지하 창고 구석, 불길을 피해 실려 온 궤짝 하나. 그을린 일기장 한 권이 나온다."}, {"kind": "narr", "text": "「노크스는 밤을, 에버른은 낮을 맡는다. 어느 한쪽이 무너지면 다른 쪽이 그 이름을 지킨다. — 오늘 에버른 부인과 손을 맞잡았다.」"}, {"who": "mirabel", "kind": "thought", "face": "mirabel/troubled", "text": "…어머니 글씨. 에버른 가의 증서가 그래서 진짜였구나."}, {"who": "sebas", "kind": "say", "face": "sebas/smile", "text": "마님께서 남기신 약속입니다. 저는 그 약속을 지키는 장부를 들고 있었을 뿐이지요."}]}])

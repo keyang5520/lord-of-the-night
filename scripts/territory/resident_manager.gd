@@ -485,7 +485,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var name_cell := HBoxContainer.new()
 	name_cell.add_theme_constant_override("separation", 4)
 	var face := TextureRect.new()
-	face.texture = PixelArt.servant(id)
+	face.texture = PixelArt.servant(id, String(p.get("gender", "")))
 	face.custom_minimum_size = Vector2(22, 22)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -790,7 +790,7 @@ func _fill_detail(mood: int) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	var face := TextureRect.new()
-	face.texture = PixelArt.servant(int(p.id))
+	face.texture = PixelArt.servant(int(p.id), String(p.get("gender", "")))
 	face.custom_minimum_size = Vector2(44, 44)
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -101,7 +101,7 @@ func _run() -> void:
 	scene._t.gate.arrive_wanderers()  # 1일 떠돌이 면접 (C-076: 10:00 · 첫 완공)은 ui_gate_click에서 봄
 	scene._t.gate.accept_wanderers()
 	print("[0일: 포탈]")
-	_check(scene._t.map.portal_rect().size == Vector2i(2, 1) and scene._t.map.portal_rect().end.y == scene._t.map.size().y, "성벽 아래 가운데 성문 2칸 = 밤 사냥 출발 (%s)" % scene._t.map.portal_rect())
+	_check(scene._t.map.portal_rect().size == Vector2i(4, 1) and scene._t.map.portal_rect().end.y == scene._t.map.size().y, "성벽 아래 가운데 성문 4칸 = 밤 사냥 출발 (C-178) (%s)" % scene._t.map.portal_rect())
 	_check(scene._t.place_block_reason("house", scene._t.map.portal_rect().position) != "", "성문 자리에는 못 지음")
 	print("[1일 낮: 성문은 잠기지 않음 (C-064)]")
 	await _click(_portal_point(scene))

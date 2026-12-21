@@ -6,7 +6,7 @@
 script = ExtResource("1_btmcm")
 id = "artisan_workshop"
 display_name = "장인의 공방"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 30
 cost_wood = 10
 cost_plank = 10
@@ -20,3 +20,4 @@ tooltip = PackedStringArray("영지민 일 경험 ×1.5 (★가 빨리 오름)",
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

@@ -6,7 +6,7 @@
 script = ExtResource("1_hk56x")
 id = "blast_furnace"
 display_name = "드워프식 용광로"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 40
 cost_stone = 20
 cost_steel = 10
@@ -20,3 +20,4 @@ tooltip = PackedStringArray("제련소 강철 ×1.5", "장비 강화 금화 −3
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

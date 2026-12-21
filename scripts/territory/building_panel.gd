@@ -1,0 +1,815 @@
+class_name BuildingPanel
+extends RefCounted
+## 건물 정보 창 (C-181, 시안 art/source/ui_mockups/04_building_info.png): 오른쪽 선택 창에 건물을 그림.
+## 위 = 그림 · 상태 · 설명 + 생산 막대 / 일하는 사람 = 감독 · 일꾼 얼굴 카드 한 줄 + 피로 막대 /
+## 건물 단계 줄 + 다음 단계 재료 (모자란 것만 빨강) / 이동 · 업그레이드 · 철거는 창 맨 아래 고정 (scene._select_foot).
+## 웹으로 치면 건물 하나를 받아 DOM 조각을 만드는 render 함수 모음. 상태는 scene · TerritoryLogic에 그대로 둠.
+
+## 얼굴 카드 크기 (한 줄에 4장)
+const CARD_W: float = 74.0
+const FACE: float = 40.0
+
+var scene: Node
+var _t: TerritoryLogic
+
+
+func _init(p_scene: Node) -> void:
+	scene = p_scene
+	_t = scene._t
+
+
+## 건물 창 전체. 건물별 내용 (공사 줄 · 가공 주문 · 식당 · 창고 상한 · 집 …)은 scene의 옛 함수를 그대로 씀
+func fill(b: Dictionary) -> void:
+	var side: VBoxContainer = scene._side
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
+	side.add_child(_head(b, data))
+	side.add_child(_top(b, data))
+	if scene._t.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 먼저 ▲
+		scene._blueprint_section(b)
+	var made: Control = _production(b)
+	if made != null:
+		side.add_child(made)
+	if TerritoryLogic.can_supervise(data) or data.slot_kind() != "":  # 감독 칸은 동료가 없어도 늘 보임 (2026-12-13)
+		side.add_child(_people(b, data))
+	if data.max_level > 1:
+		side.add_child(_stages(b, data))
+	if b.days_left == 0 and b.id == "carpenter":  # 공사 줄 (C-153)
+		scene._queue_section()
+	if b.days_left == 0 and Kitchen.is_kitchen(b):  # 식당 · 빵집 목표량 · 메뉴 (C-130)
+		scene._dish_section(b)
+	if b.days_left == 0 and _t.logistics.is_craft(b):  # 가공 주문 (C-077)
+		scene._craft_section(b)
+	if b.days_left == 0 and b.id != "canteen":  # 창고 보관 상한 · 멈춘 이유 (식당 음식 보관은 먹거리 탭)
+		scene._storage_section(b)
+	scene._building_extras(b)
+	if _t.is_home(b):
+		scene._house_section(b)
+	_foot(b, data)
+
+
+# ── 영주 집 (C-183): 다른 건물 창과 같은 모양 ─────────────────
+
+## 머리 · 그림 · 상태 · 용도 → 지하실 → 영지 단계 (승급 조건) → 맨 아래 「승급 의식」
+func fill_castle() -> void:
+	var side: VBoxContainer = scene._side
+	var art: String = "castle" if _t.stage >= 2 else "manor"
+	var fake: Dictionary = {"id": "lord_hall", "level": _t.stage}
+	var head: Control = _head(fake, TerritoryLogic.building_data("lord_hall"))
+	(head.get_child(0) as Label).text = "영주 집"
+	var chip: PanelContainer = head.get_child(1)
+	(chip.get_child(0) as Label).text = "영주 집 · %d단계" % _t.stage
+	side.add_child(head)
+	var reason: String = _t.stage_up_block_reason()
+	var last: bool = _t.stage_up_cost().is_empty()
+	var row := HBoxContainer.new()
+	row.name = "BuildingTop"
+	row.add_theme_constant_override("separation", 10)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER, 2, 2))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var pic := TextureRect.new()
+	pic.custom_minimum_size = Vector2(50, 50)
+	pic.texture = PixelArt.td_building(art)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.add_child(pic)
+	row.add_child(frame)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	var status: Array = ["마지막 단계", MoonTheme.DONE] if last else (["승급할 수 있음", MoonTheme.DOING] if reason == "" else ["%d단계 영지" % _t.stage, MoonTheme.DONE])
+	var pill_row := HBoxContainer.new()
+	var pill := PanelContainer.new()
+	pill.name = "BuildingStatus"
+	pill.add_theme_stylebox_override("panel", MoonTheme.box(Color(status[1], 0.16), Color(status[1], 0.7), 1, 3))
+	pill.add_child(_text("● " + String(status[0]), 12, status[1]))
+	pill_row.add_child(pill)
+	col.add_child(pill_row)
+	var lines: PackedStringArray = ["아가씨의 집. 피 · 금고 · 승급", "피 상한 %d · 해 질 녘 식사 피 %d" % [_t.blood_cap(), _t.castle.meal_cost(scene._run.kin.size() if scene._run != null else 0)]]
+	if _t.castle.intel > 0:
+		lines.append("심문으로 얻은 정보 %d개: 다음 밤 지도에서 숨은 곳이 보여요." % _t.castle.intel)
+	var about := _text("\n".join(lines), 12, MoonTheme.INK2)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(220, 0)
+	col.add_child(about)
+	row.add_child(col)
+	side.add_child(row)
+	if _t.research.open:  # 지하실 (C-154): 감옥 · 연구대
+		side.add_child(_cellar_box())
+	side.add_child(_castle_stages(reason))
+	var foot: HBoxContainer = scene._select_foot
+	foot.visible = true
+	var up := Button.new()
+	up.name = "StageUpButton"
+	up.text = "▲ 승급 의식"
+	up.tooltip_text = (reason + "\n" if reason != "" else "") + "%s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood]
+	up.disabled = reason != ""
+	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MoonTheme.style_button(up)
+	up.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.DOING, 2, 6))
+	up.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.BUTTON_ON.lightened(0.08), MoonTheme.SILVER, 2, 6))
+	up.pressed.connect(func() -> void:
+		scene._log(_t.stage_up())
+		scene._refresh())
+	foot.add_child(up)
+
+
+## 지하실 상자: 감옥 n/m · 지금 연구 + [내려가기]
+func _cellar_box() -> Control:
+	var castle: CastleLogic = _t.castle
+	var box := PanelContainer.new()
+	box.name = "CellarBox"
+	box.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 2)
+	col.add_child(_text("지하실", 15, MoonTheme.SILVER_HI))
+	var now: String = "%s · 남은 %d시간" % [ResearchLogic.data(_t.research.current).display_name, _t.research.hours_left()] if _t.research.current != "" else "쉬는 중"
+	col.add_child(_text("감옥 %d/%d · 연구: %s" % [castle.prisoners.size(), castle.prison_cells(), now], 12, MoonTheme.INK2))
+	row.add_child(col)
+	var go := _small_button("내려가기", "영주 집 아래 — 지하 감옥 · 연구대")
+	go.name = "CellarButton"
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	go.pressed.connect(func() -> void: scene.enter_cellar())
+	row.add_child(go)
+	return box
+
+
+## 영지 단계 줄 (1 ~ 마지막) + 다음 단계 조건 (있는 것 청록 · 모자란 것 빨강)
+func _castle_stages(reason: String) -> Control:
+	var col := VBoxContainer.new()
+	col.name = "StageBox"
+	col.add_theme_constant_override("separation", 6)
+	col.add_child(_text("영지 단계", 15, MoonTheme.SILVER_HI))
+	var cost: Dictionary = _t.stage_up_cost()
+	var top: int = _t.rules.stage_up.size() + 1
+	var line := HBoxContainer.new()
+	line.name = "StageLine"
+	for lv in range(1, top + 1):
+		if lv > 1:
+			var bar := ColorRect.new()
+			bar.custom_minimum_size = Vector2(8, 2)
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			bar.color = MoonTheme.DONE if lv <= _t.stage else ((MoonTheme.BLOOD if reason != "" else MoonTheme.DOING) if lv == _t.stage + 1 else MoonTheme.LINE)
+			line.add_child(bar)
+		var color: Color = MoonTheme.DONE if lv <= _t.stage else ((MoonTheme.BLOOD if reason != "" else MoonTheme.DOING) if lv == _t.stage + 1 else MoonTheme.LINE)
+		var mark := PanelContainer.new()
+		mark.name = "Stage_%d" % lv
+		mark.custom_minimum_size = Vector2(28, 28)
+		mark.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.DONE_BG if lv <= _t.stage else MoonTheme.PARCH2, color, 2, 2))
+		var num := _text("✓" if lv <= _t.stage else str(lv), 13, MoonTheme.INK if lv <= _t.stage else color.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER)
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.add_child(num)
+		line.add_child(mark)
+	col.add_child(line)
+	if cost.is_empty():
+		col.add_child(_text("더 오를 단계가 없어요.", 12, MoonTheme.INK3))
+		return col
+	var box := PanelContainer.new()
+	box.name = "UpgradeCost"
+	box.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	box.add_child(inner)
+	inner.add_child(_text("%d단계에 드는 것 · 피 상한 +100 · 새 건물" % (_t.stage + 1), 12, MoonTheme.INK))
+	var items := HFlowContainer.new()
+	items.add_theme_constant_override("h_separation", 10)
+	var needs: Array = [["영지민", _t.book.people.size(), int(cost.residents)], ["피", _t.blood, int(cost.blood)]]
+	if int(cost.get("gold", 0)) > 0:
+		needs.append(["금화", _t.gold, int(cost.gold)])
+	for n: Array in needs:
+		var ok: bool = int(n[1]) >= int(n[2])
+		items.add_child(_text("%s %d ✓" % [n[0], n[2]] if ok else "%s %d / %d" % [n[0], n[1], n[2]], 12, MoonTheme.DONE if ok else MoonTheme.BLOOD_HI))
+	if cost.get("boss", false):
+		var beat: bool = _t.boss_stage >= _t.stage
+		items.add_child(_text("이 단계 보스 ✓" if beat else "이 단계 보스", 12, MoonTheme.DONE if beat else MoonTheme.BLOOD_HI))
+	inner.add_child(items)
+	col.add_child(box)
+	return col
+
+
+# ── 머리 · 위 ───────────────────────────────────────
+
+## 「벌목장 [재료 · 1레벨]」
+func _head(b: Dictionary, data: BuildingData) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "BuildingHead"
+	row.add_theme_constant_override("separation", 8)
+	var title := Label.new()
+	title.text = _t.home_name(b) if data.beds > 0 else data.display_name
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+	row.add_child(title)
+	var chip := PanelContainer.new()
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER, 1, 3))
+	var level: int = int(b.get("level", 1))
+	chip.add_child(_text("%s · %d레벨" % [_chip_name(String(b.id)), level], 11, MoonTheme.INK))
+	row.add_child(chip)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+	var close := Button.new()  # ✕ (선택 창 위 ✕ 줄 대신, C-181)
+	close.name = "BuildingClose"
+	close.text = "✕"
+	close.tooltip_text = "닫기 (Esc · 빈 땅 클릭)"
+	close.focus_mode = Control.FOCUS_NONE
+	MoonTheme.style_button(close, 3.0)
+	close.pressed.connect(scene._close_selection)
+	row.add_child(close)
+	scene._select_close.visible = false
+	return row
+
+
+## 그림 | 상태 알약 · 용도 · 칸 하나가 만드는 양
+func _top(b: Dictionary, data: BuildingData) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "BuildingTop"
+	row.add_theme_constant_override("separation", 10)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER, 2, 2))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var pic := TextureRect.new()
+	pic.custom_minimum_size = Vector2(50, 50)
+	pic.texture = PixelArt.td_building(String(b.id))
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.add_child(pic)
+	row.add_child(frame)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	var status: Array = _status(b, data)
+	var pill_row := HBoxContainer.new()
+	var pill := PanelContainer.new()
+	pill.name = "BuildingStatus"
+	pill.add_theme_stylebox_override("panel", MoonTheme.box(Color(status[1], 0.16), Color(status[1], 0.7), 1, 3))
+	pill.add_child(_text("● " + String(status[0]), 12, status[1]))
+	pill_row.add_child(pill)
+	col.add_child(pill_row)
+	var lines: PackedStringArray = []
+	if data.purpose != "":  # 용도 한 줄 (C-061)
+		lines.append(data.purpose)
+	var res: String = _t.logistics.produce_res(b)
+	var base_min: int = int(_t.rules.produce_minutes.get(String(b.id), 0))
+	if res != "" and base_min > 0:
+		lines.append("칸 하나가 %s %d개 / %d분." % [TerritoryLogic.resource_name(res), int(_t.rules.produce_amount.get(String(b.id), 1)), base_min])
+	if status.size() > 2 and String(status[2]) != "":
+		lines.append(String(status[2]))
+	var about := _text("\n".join(lines), 12, MoonTheme.INK2)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(220, 0)
+	col.add_child(about)
+	row.add_child(col)
+	return row
+
+
+## [글, 색, 덧붙일 한 줄]: 짓는 중 · 일꾼 기다림 · 멈춤 · 쉬는 중 · 일하는 중
+func _status(b: Dictionary, data: BuildingData) -> Array:
+	var building: String = "올리는 중" if b.get("upgrading", false) else "짓는 중"
+	if _t.is_pending_site(b):
+		return ["예비 현장", Color("e3b75a")]
+	if _t.waiting_carpenter(b):
+		return ["일꾼 기다림", MoonTheme.BLOOD, "%s: 건축공을 기다림 (주문 순서대로, 건축소 칸을 채우면 더 빨리)" % building]
+	if b.days_left > 0 or b.get("upgrading", false):
+		return [building, MoonTheme.DOING, "%s: %d분 남음 (건축 ★1 건축공 기준)" % [building, _t.build_minutes_left(b)]]
+	var kind: String = data.slot_kind()
+	if kind in ResidentBook.OWNER_JOBS and not _t.has_owner(b):
+		return ["멈춤 · 주인 없음", MoonTheme.BLOOD]
+	if kind != "" and _t.book.sent_to(b.uid).is_empty():
+		return ["일꾼 없음", MoonTheme.BLOOD]
+	if _t.logistics.stop_reason(b) != "":
+		return ["쉬는 중", Color("e3b75a")]
+	return ["일하는 중", MoonTheme.DONE]
+
+
+## 생산 막대: 「다음 나무」 · 감독 · ▬▬▬ · 오늘 +18 (만드는 건물 · 다 지은 뒤만)
+func _production(b: Dictionary) -> Control:
+	var lg: Logistics = _t.logistics
+	var res: String = lg.produce_res(b)
+	if res == "" or b.days_left > 0:
+		return null
+	var box := PanelContainer.new()
+	box.name = "ProductionBox"
+	box.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(22, 22)
+	icon.texture = res_icon(res)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.add_child(_text("다음 " + TerritoryLogic.resource_name(res), 13, MoonTheme.INK))
+	var sub: String = ""
+	if String(b.assigned) != "":
+		sub = "%s 감독" % _t.companion_name(String(b.assigned))
+	else:
+		var per_day: float = float(_t.daily_yield(b).get(res, 0.0))
+		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else "일꾼을 앉히면 시작"
+	col.add_child(_text(sub, 11, MoonTheme.INK3))
+	row.add_child(col)
+	var bar := ProgressBar.new()
+	bar.name = "ProductionBar"
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(70, 8)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.max_value = 1.0
+	bar.value = work_progress(b)
+	_bar_style(bar, MoonTheme.DONE)
+	row.add_child(bar)
+	var today := _text("오늘 +%d" % _t.got_today(b, res), 13, MoonTheme.DONE)
+	today.name = "ProductionToday"
+	row.add_child(today)
+	return box
+
+
+## 다음 1개까지 얼마나 됐나 (0 ~ 1): 이 건물에서 일하는 사람 중 가장 앞선 사람
+func work_progress(b: Dictionary) -> float:
+	var lg: Logistics = _t.logistics
+	var total: float = lg.produce_minutes(b)
+	if total <= 0.0:
+		return 0.0
+	var best: float = 0.0
+	for a: Dictionary in lg.agents.values():
+		if int(a.get("home", 0)) != int(b.uid) or String(a.get("kind", "")) != "seat":
+			continue
+		var task: Dictionary = a.get("task", {})
+		if String(task.get("stage", "")) != "work":
+			continue
+		best = maxf(best, clampf(1.0 - float(a.get("work", total)) / total, 0.0, 1.0))
+	return best
+
+
+# ── 일하는 사람 ───────────────────────────────────────
+
+## 「일하는 사람 · 감독 1 · 일꾼 2/2 [−][+]」 + 카드 한 줄 (감독 · 일꾼 · 빈 칸 · 다음 레벨 🔒)
+func _people(b: Dictionary, data: BuildingData) -> Control:
+	var book: ResidentBook = _t.book
+	var kind: String = data.slot_kind()
+	var hands: Array[Dictionary] = book.sent_to(b.uid) if kind != "" else ([] as Array[Dictionary])
+	var limit: int = book.seats_of(b, kind) if kind != "" else 0
+	if b.uid == scene._flash_uid and hands.size() >= limit:
+		scene._flash_uid = 0
+	var col := VBoxContainer.new()
+	col.name = "WorkBox"
+	col.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	head.add_child(_text("일하는 사람", 15, MoonTheme.SILVER_HI))
+	var counts: PackedStringArray = []
+	if TerritoryLogic.can_supervise(data):
+		counts.append("감독 %d" % (0 if String(b.assigned) == "" else 1))
+	if kind != "":
+		counts.append("%s %d / %d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind], hands.size(), limit])
+	var count := _text(" · ".join(counts), 11, MoonTheme.INK3)
+	count.name = "WorkCount"
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if kind in ResidentBook.OWNER_JOBS and b.days_left == 0 and not _t.has_owner(b):  # 비면 빨강 (멈춤)
+		count.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+	head.add_child(count)
+	if kind != "":
+		var minus := _small_button(" − ", "마지막에 보낸 사람을 칸에서 빼 노는 영지민으로")
+		minus.disabled = scene._day_done or hands.is_empty()
+		minus.pressed.connect(func() -> void:
+			var out: Dictionary = book.unseat_last(b.uid)
+			if not out.is_empty():
+				scene._prompt.text = "%s: %s에서 뺐어요 (%s)." % [out.name, data.display_name, book.job_text(out)]
+			scene._refresh())
+		head.add_child(minus)
+		var plus := _small_button(" + ", "옆에 영지민 목록을 열어 %s 일로 앉힐 사람을 고름" % ResidentBook.JOB_TEXT[kind])
+		plus.name = "HandsPlus"
+		plus.disabled = scene._day_done or hands.size() >= limit
+		plus.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "hands"))
+		head.add_child(plus)
+	col.add_child(head)
+	var cards := HFlowContainer.new()
+	cards.name = "WorkCards"
+	cards.add_theme_constant_override("h_separation", 6)
+	cards.add_theme_constant_override("v_separation", 6)
+	if TerritoryLogic.can_supervise(data):
+		cards.add_child(_supervise_card(b, data))
+	var flashing: Array[Button] = []
+	for i in limit:
+		if i < hands.size():
+			cards.add_child(_hand_card(b, hands[i]))
+		else:
+			var empty: Control = _empty_card(b, data)
+			cards.add_child(empty)
+			if b.uid == scene._flash_uid and not scene._day_done:
+				flashing.append(empty.get_meta("button"))
+	if kind != "" and int(b.get("level", 1)) < data.max_level:  # 다음 레벨에 늘어나는 칸 (건축소 2 → 3 → 4)
+		var more: int = data.slots(kind, int(b.get("level", 1)) + 1) - limit
+		for i in more:
+			cards.add_child(_locked_card(int(b.get("level", 1)) + 1))
+	col.add_child(cards)
+	if b.days_left > 0 and not hands.is_empty():  # C-153: 미리 앉힌 사람은 완공되면 바로 일하러 감
+		col.add_child(_text("공사 중 — 완공되면 바로 일하러 갑니다", 11, MoonTheme.INK3))
+	for slot in flashing:  # 노랗게 맥박 (창을 다시 그리면 버튼과 같이 사라짐)
+		var tw: Tween = slot.create_tween().set_loops()
+		tw.tween_property(slot, "modulate", Color(1.6, 1.35, 0.4), 0.35)
+		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
+	return col
+
+
+## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 피로 막대 · 해제
+func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
+	var card := _card("SuperviseSlot", MoonTheme.SILVER, 2)
+	var col: VBoxContainer = card.get_child(0)
+	col.add_child(_text("★ 감독", 10, MoonTheme.SILVER_HI, HORIZONTAL_ALIGNMENT_CENTER))
+	var slot := _face_button("SupervisePlus", MoonTheme.SILVER)
+	slot.disabled = scene._day_done
+	col.add_child(_center(slot))
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "supervise"))
+	if String(b.assigned) == "":
+		slot.text = "+"
+		slot.add_theme_color_override("font_color", MoonTheme.SILVER)
+		slot.tooltip_text = "빈 감독 칸 (동료 1명) — 누르면 옆에 동료 목록 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
+		col.add_child(_text("감독 앉히기", 11, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER))
+		return card
+	var unit_id: String = String(b.assigned)
+	var info: Dictionary = _t.companions.get(unit_id, {})
+	var fit: bool = data.fit_job == unit_id
+	slot.icon = PixelArt.unit(unit_id) if PixelArt.unit(unit_id) != null else PixelArt.servant(absi(hash(unit_id)))  # 이름 없는 감독관 (s1 …)은 영지민 그림
+	slot.expand_icon = true
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
+		" · " + String(scene.SUPERVISE_SPECIAL.get(unit_id, "")) if fit and scene.SUPERVISE_SPECIAL.has(unit_id) else ""]
+	var who := VBoxContainer.new()
+	who.name = "SuperviseWho"
+	who.add_theme_constant_override("separation", 0)
+	who.add_child(_text(_t.companion_name(unit_id), 12, MoonTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	who.add_child(_text("◎ +50%" if fit else "+20%", 11, MoonTheme.SILVER_HI, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(who)
+	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
+	var out := _small_button("해제", "감독 해제 (숙소에서 쉼)")
+	out.name = "SuperviseOut"
+	out.flat = true
+	out.add_theme_font_size_override("font_size", 10)
+	out.disabled = scene._day_done
+	out.pressed.connect(func() -> void:
+		_t.unassign(unit_id)
+		scene._refresh())
+	col.add_child(_center(out))
+	return card
+
+
+## 일꾼 카드 (청록 얼굴 테두리): 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 빼기 (C-116). 이름 · 하는 일 · 피로 막대
+func _hand_card(b: Dictionary, p: Dictionary) -> Control:
+	var book: ResidentBook = _t.book
+	var card := _card("HandCard_%d" % int(p.id), MoonTheme.LINE, 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("Hand_%d" % int(p.id), MoonTheme.DONE)
+	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
+	slot.expand_icon = true
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
+	if b.days_left > 0:  # 공사 중 칸에 미리 앉음 (C-153): 얼굴 흐리게
+		slot.modulate = Color(1, 1, 1, 0.5)
+	var key: String = "p:%d" % p.id
+	slot.pressed.connect(func() -> void: scene._select_person(key))
+	slot.gui_input.connect(func(event: InputEvent) -> void:  # 오른쪽 클릭 = 바로 뺌, 확인 없음 (C-116)
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not scene._day_done:
+			scene.unseat_hand(p, b))
+	col.add_child(_center(slot))
+	col.add_child(_text(String(p.name), 12, MoonTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var doing: Array = _doing(b, p)
+	col.add_child(_text(String(doing[0]), 10, doing[1], HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_fatigue_bar(int(p.fatigue)))
+	return card
+
+
+## 하는 일 한 마디: 「벌목 중」 · 「오는 중」 · 「쉬는 중」
+func _doing(b: Dictionary, p: Dictionary) -> Array:
+	var lg: Logistics = _t.logistics
+	if b.days_left > 0:
+		return ["완공 기다림", MoonTheme.INK3]
+	var a: Dictionary = lg.agents.get("p:%d" % int(p.id), {})
+	if a.is_empty() or int(a.get("home", 0)) != int(b.uid):
+		return ["쉬는 중", MoonTheme.DOING]
+	if not lg.action(a).is_empty():
+		var job: String = TerritoryLogic.building_data(b.id).worker
+		return ["%s 일하는 중" % job if job != "" else "일하는 중", MoonTheme.DONE]
+	if lg.is_walking(a):
+		return ["오는 중", MoonTheme.INK2]
+	return ["쉬는 중", MoonTheme.DOING]
+
+
+## 빈 일꾼 칸: 점선 같은 흐린 테두리 + 「+」 (누르면 옆에 영지민 목록)
+func _empty_card(b: Dictionary, data: BuildingData) -> Control:
+	var card := _card("EmptyCard", Color(MoonTheme.INK3, 0.5), 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("OwnerSlot" if data.slots_owner > 0 else "SeatSlot", Color(MoonTheme.INK3, 0.6))
+	slot.text = "+"
+	slot.disabled = scene._day_done
+	slot.tooltip_text = "빈 일하는 칸 (영지민) — 누르면 옆에 영지민 목록 (능률순 · 고르면 앉음)"
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "hands"))
+	col.add_child(_center(slot))
+	col.add_child(_text("앉히기", 11, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER))
+	card.set_meta("button", slot)
+	return card
+
+
+## 다음 레벨에 생기는 칸: 🔒 n레벨 (흐리게)
+func _locked_card(level: int) -> Control:
+	var card := _card("LockedCard", Color(MoonTheme.LINE, 0.6), 1)
+	card.modulate = Color(1, 1, 1, 0.55)
+	var col: VBoxContainer = card.get_child(0)
+	var lock := _text("🔒", 18, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER)
+	lock.custom_minimum_size = Vector2(0, FACE)
+	lock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	col.add_child(lock)
+	col.add_child(_text("%d레벨" % level, 11, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER))
+	card.tooltip_text = "%d레벨이 되면 칸이 늘어요" % level
+	return card
+
+
+# ── 건물 단계 ───────────────────────────────────────
+
+## 「건물 단계 · 지금 효율 +0%」 + 레벨 줄 (✓ · 다음 · 그다음) + 「n레벨에 드는 것」 재료 (모자란 것만 빨강)
+func _stages(b: Dictionary, data: BuildingData) -> Control:
+	var level: int = int(b.get("level", 1))
+	var col := VBoxContainer.new()
+	col.name = "StageBox"
+	col.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.add_child(_text("건물 단계", 15, MoonTheme.SILVER_HI))
+	var eff := _text("지금 효율 +%d%%" % roundi(_t.rules.production_per_level * (level - 1) * 100.0), 11, MoonTheme.INK3)
+	eff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	eff.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(eff)
+	col.add_child(head)
+	var cost: Dictionary = _t.upgrade_cost(b)
+	var short: int = 0
+	for key: String in cost:
+		if _t.available(key) < int(cost[key]):
+			short += 1
+	var line := HBoxContainer.new()
+	line.name = "StageLine"
+	line.add_theme_constant_override("separation", 0)
+	for lv in range(1, data.max_level + 1):
+		if lv > 1:
+			var bar := ColorRect.new()  # 이음 줄: 끝난 단계까지 청록, 다음까지 빨강(모자람) · 보라, 그 뒤 회색
+			bar.custom_minimum_size = Vector2(8, 2)
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			bar.color = MoonTheme.DONE if lv <= level else ((MoonTheme.BLOOD if short > 0 else MoonTheme.DOING) if lv == level + 1 else MoonTheme.LINE)
+			var holder := VBoxContainer.new()
+			holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			holder.add_theme_constant_override("separation", 0)
+			var pad := Control.new()
+			pad.custom_minimum_size = Vector2(0, 13)
+			holder.add_child(pad)
+			holder.add_child(bar)
+			line.add_child(holder)
+		line.add_child(_stage_step(b, data, lv, level, short))
+	col.add_child(line)
+	if cost.is_empty():
+		col.add_child(_text("최고 레벨이에요.", 12, MoonTheme.INK3))
+		return col
+	var box := PanelContainer.new()
+	box.name = "UpgradeCost"
+	box.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	box.add_child(inner)
+	var gets: PackedStringArray = []
+	var more: int = data.slots(data.slot_kind(), level + 1) - data.slots(data.slot_kind(), level) if data.slot_kind() != "" else 0
+	if more > 0:
+		gets.append("일꾼 칸 +%d" % more)
+	if data.night_bonuses.size() >= level:
+		gets.append("밤 보너스: " + String(TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[level - 1], "")))
+	if _t.logistics.produce_res(b) != "":
+		gets.append("생산 +%d%%" % roundi(_t.rules.production_per_level * 100.0))
+	var title := _text("%d레벨에 드는 것" % (level + 1) + ("  · " + " · ".join(gets) if not gets.is_empty() else ""), 12, MoonTheme.INK)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(280, 0)
+	inner.add_child(title)
+	var reqs: Array[Dictionary] = _t.upgrade_conditions(b)  # 조건 줄 (C-184): 맞으면 청록 ✓, 안 맞으면 빨강 ✗
+	var reqs_ok: bool = true
+	for req: Dictionary in reqs:
+		reqs_ok = reqs_ok and bool(req.ok)
+		var req_line := _text(("✓ " if req.ok else "✗ ") + String(req.text), 12, MoonTheme.DONE if req.ok else MoonTheme.BLOOD_HI)
+		req_line.name = "UpgradeReq"
+		req_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		req_line.custom_minimum_size = Vector2(280, 0)
+		inner.add_child(req_line)
+	var items := HFlowContainer.new()
+	items.add_theme_constant_override("h_separation", 10)
+	for key: String in cost:
+		var have: int = _t.available(key)
+		var need: int = int(cost[key])
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 3)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(14, 14)
+		icon.texture = res_icon(key)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		cell.add_child(icon)
+		var name: String = TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else scene._item_name(key)
+		var ok: bool = have >= need
+		cell.add_child(_text("%s %d ✓" % [name, need] if ok else "%s %d / %d" % [name, have, need], 12, MoonTheme.DONE if ok else MoonTheme.BLOOD_HI))
+		items.add_child(cell)
+	inner.add_child(items)
+	var reason: String = _t.upgrade_block_reason(b.uid)
+	if reason != "" and short == 0 and reqs_ok:  # 재료 · 조건 말고 막힌 이유 (짓는 중 · 올리는 중)
+		var why := _text(reason, 11, Color("e3b75a"))
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.custom_minimum_size = Vector2(280, 0)
+		inner.add_child(why)
+	col.add_child(box)
+	return col
+
+
+## 단계 칸 하나: 네모 (✓ · 숫자) + 「n레벨」 + 한 마디 (일꾼 수 · 모자람)
+func _stage_step(b: Dictionary, data: BuildingData, lv: int, level: int, short: int) -> Control:
+	var col := VBoxContainer.new()
+	col.name = "Stage_%d" % lv
+	col.custom_minimum_size = Vector2(70, 0)
+	col.add_theme_constant_override("separation", 2)
+	var color: Color = MoonTheme.LINE
+	if lv <= level:
+		color = MoonTheme.DONE
+	elif lv == level + 1:
+		color = MoonTheme.BLOOD if short > 0 else MoonTheme.DOING
+	var mark := PanelContainer.new()
+	mark.custom_minimum_size = Vector2(28, 28)
+	mark.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mark.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.DONE_BG if lv <= level else MoonTheme.PARCH2, color, 2, 2))
+	var num := _text("✓" if lv <= level else str(lv), 13, MoonTheme.INK if lv <= level else color.lightened(0.2), HORIZONTAL_ALIGNMENT_CENTER)
+	num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.add_child(num)
+	col.add_child(mark)
+	var tone: Color = MoonTheme.INK if lv <= level else (color.lightened(0.25) if lv == level + 1 else MoonTheme.INK3)
+	col.add_child(_text("%d레벨" % lv, 12, tone, HORIZONTAL_ALIGNMENT_CENTER))
+	var note: String = ""
+	if lv == level + 1 and short > 0:
+		note = "%d개 모자람" % short
+	elif data.slot_kind() != "":
+		note = "%s %d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[data.slot_kind()], data.slots(data.slot_kind(), lv)]
+	elif lv >= 2 and data.night_bonuses.size() >= lv - 1:
+		note = "밤 보너스"
+	if note != "":
+		col.add_child(_text(note, 11, tone, HORIZONTAL_ALIGNMENT_CENTER))
+	return col
+
+
+# ── 맨 아래 고정: 이동 · 업그레이드 · 철거 ───────────────────
+
+func _foot(b: Dictionary, data: BuildingData) -> void:
+	var foot: HBoxContainer = scene._select_foot
+	foot.visible = true
+	var move := Button.new()
+	move.name = "MoveButton"
+	move.text = "✥ 이동"
+	move.tooltip_text = "무료로 바로 옮깁니다. 빈 땅에만 놓을 수 있어요"
+	move.disabled = scene._day_done
+	move.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MoonTheme.style_button(move)
+	move.pressed.connect(func() -> void: scene._start_move(int(b.uid)))
+	foot.add_child(move)
+	if data.max_level > 1:
+		var level: int = int(b.get("level", 1))
+		var cost: Dictionary = _t.upgrade_cost(b)
+		var reason: String = _t.upgrade_block_reason(b.uid)
+		var up := Button.new()
+		up.name = "UpgradeButton"
+		up.text = "▲ 업그레이드"  # 비용 · 막힌 이유는 위 단계 상자 · 툴팁
+		var parts: PackedStringArray = []
+		for key: String in cost:
+			var name: String = TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else scene._item_name(key)
+			parts.append("%s %d" % [name, cost[key]])
+		up.tooltip_text = ("%d레벨: %s" % [level + 1, ", ".join(parts)] if not cost.is_empty() else "최고 레벨") + ("\n(%s)" % reason if reason != "" and not cost.is_empty() else "")
+		up.disabled = reason != "" or scene._day_done
+		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		up.size_flags_stretch_ratio = 1.4
+		MoonTheme.style_button(up)
+		up.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.DOING, 2, 6))
+		up.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.BUTTON_ON.lightened(0.08), MoonTheme.SILVER, 2, 6))
+		up.pressed.connect(func() -> void: scene._ask_upgrade(b))  # 확인 창 → [예]일 때 재료가 빠짐 (C-071)
+		foot.add_child(up)
+		if cost.size() > 0:
+			var gs: Node = scene.get_node_or_null("/root/GameState")  # 오토로드 (전역 스토어)는 노드로 찾음: class_name 스크립트는 먼저 컴파일돼서
+			if gs != null:
+				gs.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
+	var remove := Button.new()
+	remove.name = "DemolishButton"
+	remove.text = "철거"
+	remove.tooltip_text = "예비 현장은 낸 것이 없어 환불 없음 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
+	remove.disabled = scene._day_done
+	remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MoonTheme.style_button(remove)
+	remove.add_theme_stylebox_override("normal", MoonTheme.box(Color(MoonTheme.HEAD, 0.9), MoonTheme.BLOOD, 2, 6))
+	remove.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.HEAD.lightened(0.1), MoonTheme.BLOOD_HI, 2, 6))
+	remove.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+	remove.pressed.connect(func() -> void: scene._ask_demolish(b))  # 확인 창 (C-071)
+	foot.add_child(remove)
+
+
+# ── 작은 부품 ───────────────────────────────────────
+
+## 자원 · 재료 아이콘 (도트, 없으면 null)
+static func res_icon(key: String) -> Texture2D:
+	var tex: Texture2D = PixelArt.icon(res_icon_file(key))
+	return tex if tex != null else PixelArt.icon("craft")  # 그림 없는 밤 재료
+
+
+static func res_icon_file(key: String) -> String:
+	return String(WorkMotion.RES_ICON.get(key, key))
+
+
+## 건물이 들어 있는 건설 칩 이름 (재료 · 마을 …)
+static func _chip_name(building_id: String) -> String:
+	for entry: Array in TerritoryTabs.CHIPS:
+		if (entry[2] as Array).has(building_id):
+			return String(entry[1])
+	return "건물"
+
+
+func _card(card_name: String, border: Color, width: int) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = card_name
+	card.custom_minimum_size = Vector2(CARD_W, 0)
+	card.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, border, width, 4))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	card.add_child(col)
+	return card
+
+
+func _face_button(button_name: String, border: Color) -> Button:
+	var slot := Button.new()
+	slot.name = button_name
+	slot.custom_minimum_size = Vector2(FACE, FACE)
+	slot.focus_mode = Control.FOCUS_NONE
+	slot.add_theme_font_size_override("font_size", 18)
+	slot.add_theme_stylebox_override("normal", MoonTheme.box(Color("0f0b16"), border, 2, 2))
+	slot.add_theme_stylebox_override("hover", MoonTheme.box(Color("1c1528"), border.lightened(0.3), 2, 2))
+	slot.add_theme_stylebox_override("pressed", MoonTheme.box(Color("1c1528"), MoonTheme.SILVER_HI, 2, 2))
+	slot.add_theme_stylebox_override("disabled", MoonTheme.box(Color("0f0b16", 0.7), Color(border, 0.5), 2, 2))
+	slot.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	return slot
+
+
+func _center(node: Control) -> CenterContainer:
+	var c := CenterContainer.new()
+	c.add_child(node)
+	return c
+
+
+func _fatigue_bar(fatigue: int) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = "FatigueBar"
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 4)
+	bar.max_value = 100
+	bar.value = clampi(fatigue, 0, 100)
+	bar.tooltip_text = "피로 %d" % fatigue
+	var stage: int = _t.rules.fatigue_stage(fatigue)
+	_bar_style(bar, [MoonTheme.DONE, Color("e3b75a"), MoonTheme.BLOOD, MoonTheme.BLOOD_HI][clampi(stage, 0, 3)])
+	return bar
+
+
+static func _bar_style(bar: ProgressBar, fill: Color) -> void:
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("0f0b16")
+	bar.add_theme_stylebox_override("background", bg)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = fill
+	bar.add_theme_stylebox_override("fill", fg)
+
+
+func _small_button(text: String, tip: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.tooltip_text = tip
+	button.focus_mode = Control.FOCUS_NONE
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	MoonTheme.style_button(button, 2.0)
+	return button
+
+
+func _text(text: String, size: int, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l

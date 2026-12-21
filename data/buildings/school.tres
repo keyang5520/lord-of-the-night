@@ -6,7 +6,7 @@
 script = ExtResource("1_la8io")
 id = "school"
 display_name = "교리당"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_gold = 30
 cost_plank = 15
 cost_brick = 10
@@ -33,3 +33,4 @@ upgrade_items = Array[Dictionary]([{
 "silver_shard": 2
 }])
 night_bonuses = PackedStringArray("exp_10", "exp_20")
+upgrade_reqs = PackedStringArray("", "")

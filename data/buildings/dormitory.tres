@@ -6,7 +6,7 @@
 script = ExtResource("1_r0psp")
 id = "dormitory"
 display_name = "공동 숙소"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_wood = 12
 cost_stone = 6
 build_seconds = 240
@@ -22,3 +22,4 @@ tooltip = PackedStringArray("어른 8명", "잠 회복 −5/시간", "기분 −
 max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("built:brick_kiln|residents:12", "")

@@ -148,10 +148,10 @@ func _check(cond: bool, label: String) -> void:
 func _flat() -> TerritoryLogic:
 	var m := TerritoryMapData.new()
 	var rows: PackedStringArray = []
-	for y in 20:
+	for y in 40:  # C-178: 칸 2배 (옛 20 × 20, 성 4 × 4)
 		var row: String = ""
-		for x in 20:
-			row += "C" if x >= 8 and x < 12 and y >= 8 and y < 12 else "."
+		for x in 40:
+			row += "C" if x >= 16 and x < 24 and y >= 16 and y < 24 else "."
 		rows.append(row)
 	m.rows = rows
 	var rules: TerritoryRules = _rules2()
@@ -167,7 +167,7 @@ func _flat() -> TerritoryLogic:
 
 
 ## 건축소 (C-059: 없으면 다른 건물을 못 지음). 오른쪽 아래 구석, 다 지은 채
-func _shop(t: TerritoryLogic, pos: Vector2i = Vector2i(18, 18)) -> Dictionary:
+func _shop(t: TerritoryLogic, pos: Vector2i = Vector2i(36, 36)) -> Dictionary:
 	var shop: Dictionary = {"uid": t.next_uid, "id": "carpenter", "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true}
 	t.next_uid += 1
@@ -200,7 +200,7 @@ func _test_move() -> void:
 	t.logistics.dirty = true
 	t.place("house", Vector2i(0, 0))
 	var house: Dictionary = t.buildings[-1]
-	t.place("hunting_lodge", Vector2i(4, 0))
+	t.place("hunting_lodge", Vector2i(8, 0))
 	var lodge: Dictionary = t.buildings[-1]
 	_hours(t, 6)
 	_check(house.days_left == 0 and lodge.days_left == 0, "오두막 · 사냥막 완공")
@@ -208,12 +208,12 @@ func _test_move() -> void:
 	t.book.set_home(p, int(house.uid))
 	var seated: bool = t.book.seat(p, int(lodge.uid))
 	var hs: Vector2i = TerritoryLogic.building_data(house.id).size
-	_check(t.move_block_reason(int(house.uid), Vector2i(8, 8)) == "다른 건물과 겹쳐요", "영주 집 위 = 겹침")
+	_check(t.move_block_reason(int(house.uid), Vector2i(16, 16)) == "다른 건물과 겹쳐요", "영주 집 위 = 겹침")
 	_check(t.move_block_reason(int(house.uid), lodge.pos) == "다른 건물과 겹쳐요", "다른 건물 위 = 겹침")
 	_check(t.move_block_reason(int(house.uid), Vector2i(0, 15 - hs.y + 1)).begins_with("나무 · 돌 · 잔해는 철거 도구로"), "나무 칸 = 철거 도구로 먼저")
-	_check(t.move_block_reason(int(house.uid), Vector2i(-1, 3)) == "여기엔 놓을 수 없어요", "지도 밖 = 못 놓음")
+	_check(t.move_block_reason(int(house.uid), Vector2i(-2, 6)) == "여기엔 놓을 수 없어요", "지도 밖 = 못 놓음")
 	_check(t.move_block_reason(int(house.uid), Vector2i(1, 0)) == "", "자기 자리와 겹쳐도 됨 (한 칸 밀기: %s · 집 %s %s · 사냥막 %s)" % [t.move_block_reason(int(house.uid), Vector2i(1, 0)), house.pos, hs, lodge.pos])
-	var far := Vector2i(14, 15)
+	var far := Vector2i(28, 30)
 	_check(t.move_block_reason(int(house.uid), far) == "", "도로망과 떨어진 곳도 됨 (도로 조건 없음)")
 	t.roads["%d,%d" % [far.x, far.y]] = true
 	var gold: int = t.gold
@@ -229,19 +229,19 @@ func _test_move() -> void:
 	if not a.is_empty():
 		a.path = [] as Array[Vector2i]
 		a.cell = t.logistics.door(int(lodge.uid))
-		_check(t.move_building(int(lodge.uid), Vector2i(4, 5)) and a.cell == t.logistics.door(int(lodge.uid)) and lodge.pos == Vector2i(4, 5), "사냥막을 옮기면 일하던 사람도 새 문 앞으로")
+		_check(t.move_building(int(lodge.uid), Vector2i(8, 10)) and a.cell == t.logistics.door(int(lodge.uid)) and lodge.pos == Vector2i(8, 10), "사냥막을 옮기면 일하던 사람도 새 문 앞으로")
 	# 짓는 중 현장: 진행도 그대로
-	t.place("smithy", Vector2i(0, 4))
+	t.place("smithy", Vector2i(0, 8))
 	var site: Dictionary = t.buildings[-1]
 	site.work_min = 3.0
-	_check(t.move_building(int(site.uid), Vector2i(0, 9)) and site.work_min == 3.0 and site.days_left > 0 and t.is_build_site(site), "짓는 중 현장도 옮김 · 진행도 그대로")
+	_check(t.move_building(int(site.uid), Vector2i(0, 18)) and site.work_min == 3.0 and site.days_left > 0 and t.is_build_site(site), "짓는 중 현장도 옮김 · 진행도 그대로")
 
 
 ## 1일 [혼자 하기]: 움막이 완공되면 떠돌이 셋이 성문에 옴 → 받으면 움막 빈자리 2개에 한스 · 그레타 (부부), 엘시는 노숙이지만 자동 대상
 func _test_wanderers_home() -> void:
 	var t := _open(TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres")))
 	t.guide_on = false
-	var hut: Dictionary = _put_building(t, "hovel", Vector2i(0, 4))  # 움막 완공
+	var hut: Dictionary = _put_building(t, "hovel", Vector2i(0, 8))  # 움막 완공
 	_check(t.wanderers_ready() and t.gate.arrive_wanderers(), "움막 완공 → 떠돌이가 성문에 옴")
 	t.gate.accept_wanderers()
 	var hans: Dictionary = t.book.people[0]
@@ -249,10 +249,10 @@ func _test_wanderers_home() -> void:
 	var elsie: Dictionary = t.book.people[2]
 	_check(int(hans.home) == int(hut.uid) and int(greta.home) == int(hut.uid), "한스 · 그레타는 움막 빈자리에 바로 (%d, %d)" % [hans.home, greta.home])
 	_check(int(elsie.home) == 0 and int(elsie.get("home_pref", 0)) == 0, "엘시는 빈 침대가 없어 노숙 · 「집 없이」가 아니라 자동 대상 (pref %d)" % int(elsie.get("home_pref", 0)))
-	var hut2: Dictionary = _put_building(t, "hovel", Vector2i(2, 4))  # 다음 움막
+	var hut2: Dictionary = _put_building(t, "hovel", Vector2i(4, 8))  # 다음 움막
 	_check(int(elsie.home) == int(hut2.uid), "다음 움막이 생기면 엘시가 그날 바로 들어감 (%d)" % int(elsie.home))
 	# 1일 면접 한 명씩: 기본값(AUTO_HOME)은 빈 침대, 직접 「집 없이」(0)만 그날 자동에서 빠짐
-	_put_building(t, "hovel", Vector2i(4, 4))
+	_put_building(t, "hovel", Vector2i(8, 8))
 	t.gate.applicants.append(t.gate._make_normal("m"))
 	t.gate.applicants.append(t.gate._make_normal("f"))
 	var expect: int = t.gate.default_home(t.gate.applicants[0])
@@ -272,7 +272,7 @@ func _hours(t: TerritoryLogic, h: int) -> void:
 
 func _test_start() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
-	_check(m != null and m.size() == Vector2i(20, 20), "본 분지 20 × 20")
+	_check(m != null and m.size() == Vector2i(40, 40), "본 분지 20 × 20")
 	var t := _open(TerritoryLogic.new(m, load("res://data/territory/rules.tres")))
 	_check(t.residents == 0, "시작 영지민 0명 — 1일 아침 성문에 떠돌이 3명 (2026-12-09)")
 	t.gate.arrive_wanderers()  # C-076
@@ -290,7 +290,7 @@ func _test_start() -> void:
 	var sig := func(p: Dictionary) -> String: return "%s %s %s %s %s %s" % [p.name, p.gender, p.age, p.taste, p.traits, p.skills]
 	_check(t.book.people.map(sig) == other.book.people.map(sig), "언제 시작해도 셋은 같음 (나이 · 피 맛 · 특성 · 솜씨)")
 	var village: Array = t.buildings.map(func(b: Dictionary) -> String: return "%s%s" % [b.id, "" if b.days_left == 0 else "(짓는 중)"])
-	_check(village == ["carpenter"] and t.map.castle_rect().size == Vector2i(3, 3), "시작 마을: 영주 집 3×3 + 건축소만, 창고 없음 (C-063) (%s)" % [village])
+	_check(village == ["carpenter"] and t.map.castle_rect().size == Vector2i(6, 6), "시작 마을: 영주 집 3×3 + 건축소만, 창고 없음 (C-063) (%s)" % [village])
 	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.capacity("wood") == 40 and t.food == t.rules.start_bread and t.kitchen.store_total(Logistics.CASTLE) == 8 and t.logistics.stock("grain") == 15,
 		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
@@ -317,7 +317,7 @@ func _test_clear() -> void:
 	_check(not t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)).begins_with("빈 땅이 아님"), "나무 칸은 못 지나가고 못 지음")
 	_check(t.clear_cell_now(Vector2i(0, 0)).contains("나무 +2") and t.wood == wood + 2 and t.ground(Vector2i(0, 0)) == "." and t.cleared.has("0,0"), "나무 칸 철거 → 바로 나무 2 · 빈 땅")
 	_check(t.clear_cell_now(Vector2i(1, 0)) != "" and t.stone == stone + 2 and t.ground(Vector2i(1, 0)) == ".", "돌 칸 철거 → 바로 돌 2")
-	_check(t.clear_cell_now(Vector2i(2, 0)).begins_with("못 함") and t.wood == wood + 2, "빈 땅은 철거할 것이 없음")
+	_check(t.clear_cell_now(Vector2i(4, 0)).begins_with("못 함") and t.wood == wood + 2, "빈 땅은 철거할 것이 없음")
 	_check(t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)) == "" and t.clears_today == 2, "치운 자리는 걷고 지을 수 있음 (오늘 2칸)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.ground(Vector2i(0, 0)) == "." and copy.ground(Vector2i(1, 0)) == ".", "저장: 치운 칸")
@@ -394,7 +394,7 @@ func _test_clear_jobs() -> void:
 func _test_build() -> void:
 	var t := _flat()
 	t.book.set_job(t.book.people[1], "build")  # 그레타도 건축 → 건축공 2명
-	_check(t.place_block_reason("house", Vector2i(9, 9)).begins_with("빈 땅이 아님"), "성 위에는 못 지음")
+	_check(t.place_block_reason("house", Vector2i(18, 18)).begins_with("빈 땅이 아님"), "성 위에는 못 지음")
 	_check(t.place("house", Vector2i(0, 0)) and t.wood == 34 and t.stone == 38 and t.plank == 198 and t.available("wood") == 34,
 		"오두막 주문: 나무 6 · 돌 2 · 판자 2를 바로 냄 (C-059)")
 	var house: Dictionary = t.buildings[-1]
@@ -406,12 +406,12 @@ func _test_build() -> void:
 	_check(t.just_completed == house.uid, "방금 완공된 건물 (화면이 그 창을 엶)")
 	_rich(t)
 	_check(t.builders() == 2, "영지민 2명 모두 건축공 (건축소 1레벨 칸 2)")
-	_check(t.place("tax_office", Vector2i(3, 0)) and t.buildings[-1].days_left == 1 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 120.0, "징세소 현장: 2×2 120분 (C-153)")
+	_check(t.place("tax_office", Vector2i(6, 0)) and t.buildings[-1].days_left == 1 and t.under_construction() == 1 and t.build_minutes(t.buildings[-1]) == 120.0, "징세소 현장: 2×2 120분 (C-153)")
 	var vault_uid: int = t.buildings[-1].uid
-	t.place("smithy", Vector2i(0, 4))
+	t.place("smithy", Vector2i(0, 8))
 	var smithy_uid: int = t.buildings[-1].uid
-	_check(t.place_block_reason("tax_office", Vector2i(6, 0)) == "", "주문 수 제한 없음 (동시에 짓는 수 = 건축공 수)")
-	_check(t.place("hunting_lodge", Vector2i(6, 0)), "현장 셋째: 사냥막")
+	_check(t.place_block_reason("tax_office", Vector2i(12, 0)) == "", "주문 수 제한 없음 (동시에 짓는 수 = 건축공 수)")
+	_check(t.place("hunting_lodge", Vector2i(12, 0)), "현장 셋째: 사냥막")
 	_check(t.build_queue().map(func(b: Dictionary) -> int: return int(b.uid)) == [vault_uid, smithy_uid, t.buildings[-1].uid], "건축공은 주문 순서대로")
 	_check(t.place_block_reason("house", Vector2i(1, 1)).begins_with("빈 땅이 아님"), "다른 건물과 겹치면 안 됨")
 	var report: Array[String] = t.advance_day()
@@ -468,7 +468,7 @@ func _test_new_food() -> void:
 	t.work_until(t.minute + 6 * 60)
 	_check(t.logistics.stock("grain") > grain, "농장: 칸 영지민이 곡식을 만들면 바로 자원에 (%d → %d)" % [grain, t.logistics.stock("grain")])
 	# 빵집 (C-130): 식당과 같은 조리 고리. 밀가루 1 → 빵 3인분, 빵집 안 음식 보관
-	var bakery := _put_building(t, "bakery", Vector2i(4, 0))
+	var bakery := _put_building(t, "bakery", Vector2i(8, 0))
 	t.book.set_job(t.book.people[1], "food", bakery.uid)
 	t.logistics._put("flour", 2)
 	t.work_until(t.minute + 3 * 60)
@@ -478,7 +478,7 @@ func _test_new_food() -> void:
 	# 낚시터: 아무 데나 (C-059)
 	var w := _flat()
 	_rich(w)
-	_check(w.place_block_reason("fishing_hut", Vector2i(5, 5)) == "", "낚시터: 물 없이 아무 데나")
+	_check(w.place_block_reason("fishing_hut", Vector2i(10, 10)) == "", "낚시터: 물 없이 아무 데나")
 	_check(w.logistics.produce_res(_put_building(w, "fishing_hut", Vector2i(0, 1))) == "fish", "낚시터 = 생선 (재료, C-024)")
 	# 좋아하는 음식 (C-059 6장)
 	var f := _flat()
@@ -487,7 +487,7 @@ func _test_new_food() -> void:
 	hans.memories = []
 	var bk := _put_building(f, "bakery", Vector2i(0, 0))
 	f.kitchen.add_dish(int(bk.uid), "bread", 3)
-	var src: Dictionary = f.kitchen.best_source(Vector2i(0, 5), hans)
+	var src: Dictionary = f.kitchen.best_source(Vector2i(0, 10), hans)
 	_check(not src.is_empty() and int(src.get("uid", -1)) == int(bk.uid), "빵을 좋아하면 빵집부터 (%s)" % [src])
 	f.kitchen.eat(hans, src)
 	_check(hans.memories.any(func(m: Dictionary) -> bool: return m.key == "favorite" and int(m.value) == f.rules.favorite_food_mood), "좋아하는 음식을 먹으면 기분 +%d" % f.rules.favorite_food_mood)
@@ -545,6 +545,7 @@ func _test_build_time() -> void:
 	var u := _flat()
 	_rich(u)
 	var lodge := _built(u, "hunting_lodge", Vector2i(0, 0))
+	u.buildings.append({"uid": 9901, "id": "hunters_guild", "pos": Vector2i(-100, -100), "days_left": 0, "level": 3, "assigned": "", "ruin": ""})  # 사냥막 2 · 3레벨 조건 (C-184)
 	u.items["hide"] = 3
 	u.upgrade(lodge.uid)
 	_check(u.build_minutes(lodge) == 180.0 and u.upgrade_block_reason(lodge.uid) == "올리는 중", "업그레이드 2레벨: 120분 × 1.5 = 180분")
@@ -657,11 +658,11 @@ func _test_efficiency() -> void:
 	_check(best.size() == 3 and t.rules.sup_traits[best[0]].tier == "best", "★5 특성 = 최상 1 + 좋은 2 (%s)" % [best])
 	t.assign("tax_officer", b.uid)
 	t.companions.tax_officer.fatigue = 85
-	var house := _built(t, "house", Vector2i(5, 0))
+	var house := _built(t, "house", Vector2i(10, 0))
 	_check(t.assign_block_reason("tax_officer", house.uid) == "감독 칸이 없는 건물", "주거지엔 감독 칸 없음")
 	_check(t.assign_block_reason("tax_officer", b.uid).begins_with("쓰러지기 직전"), "피로 80↑ 감독 불가")
 	_check(not t.special(b, "tax_officer"), "피로 80↑이면 특수 효과도 꺼짐")
-	var yard := _built(t, "sawmill", Vector2i(10, 14))
+	var yard := _built(t, "sawmill", Vector2i(20, 28))
 	_check(t.assign_block_reason("blacksmith", yard.uid) == "", "일꾼 칸이 있는 건물은 모두 감독 칸 (제재소, C-052)")
 
 
@@ -708,7 +709,7 @@ func _test_gate_count() -> void:
 		_put_building(t, "house", Vector2i(x, 0))
 	_check(t.free_adult_beds() == 2 and t.gate.applicant_count(1) == 3, "집을 지어 두면 빈 침대 2개당 +1")
 	t.book.people.clear()
-	_put_building(t, "dormitory", Vector2i(8, 0))
+	_put_building(t, "dormitory", Vector2i(16, 0))
 	_check(t.gate.applicant_count(2) == 3 + 2, "빈 침대 보너스는 최대 +2 (2일 기본 3)")
 	t.yesterday_satiety = 60
 	_check(t.gate.applicant_count(3) == 4 + 2 + 1, "어제 포만 평균 60↑ +1 (3일 기본 4)")
@@ -798,7 +799,7 @@ func _test_kitchen() -> void:
 	_check(String(kc.choose_recipe(hall).get("id", "")) == "fruit_compote" and kc.unlocked(hall).size() == 4, "1레벨 과일만 → 과일 졸임 (1레벨 메뉴 4가지)")
 	hall.level = 2
 	# 빵집 메뉴: 1레벨 빵 · 과일 빵, 2레벨 생선 파이 · 고기 파이 (60분)
-	var oven: Dictionary = {"uid": c.next_uid, "id": "bakery", "pos": Vector2i(2, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
+	var oven: Dictionary = {"uid": c.next_uid, "id": "bakery", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
 	c.next_uid += 1
 	c.buildings.append(oven)
 	c.logistics.add("flour", 4)
@@ -840,7 +841,7 @@ func _test_kitchen() -> void:
 	# 저장: 목표 · 끈 메뉴 (C-130) / 옛 저장: 빵집 빵 → 빵, 빵집 주문은 버리고 목표 30
 	kc.set_target(hall, 15)
 	kc.toggle_menu(hall, "porridge")
-	var oven2 := _put_building(c, "bakery", Vector2i(6, 6))
+	var oven2 := _put_building(c, "bakery", Vector2i(12, 12))
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.to_dict()))
 	for b: Dictionary in saved.buildings:
 		if int(b.uid) == int(oven2.uid):
@@ -868,14 +869,14 @@ func _test_first_minutes() -> void:
 	_deliver(t)
 	_check(t.logistics.stock("grain") == grain, "1일 첫 농장 완공: 곡식 자루 없음 (C-130: 시작 곡식으로)")
 	var grain2: int = t.logistics.stock("grain")
-	t.place("farm", Vector2i(4, 0))
+	t.place("farm", Vector2i(8, 0))
 	_deliver(t)
 	_check(t.logistics.stock("grain") == grain2, "두 번째 농장은 곡식 없음")
 	# 10:00 노숙자 「지붕」 (_flat은 집이 없어 모두 노숙)
 	var lines: Array[String] = t.work_until(t.rules.roof_minute + 10)
 	_check(t.roof_wish > 0 and lines.any(func(l: String) -> bool: return l.contains("지붕 밑에서 자고 싶어요")), "10:00 노숙자 한 명이 「지붕 밑에서 자고 싶어요」")
 	var who: Dictionary = t.book.by_id(t.roof_wish)
-	var hut := _put_building(t, "hovel", Vector2i(8, 0))
+	var hut := _put_building(t, "hovel", Vector2i(16, 0))
 	t.book.set_home(who, hut.uid)
 	t.work_until(t.minute + 20)
 	_check(t.roof_wish == -1 and who.memories.any(func(m: Dictionary) -> bool: return m.text == "지붕이 생김" and m.value == t.rules.roof_mood), "집이 생기면 「고맙습니다」 · 기분 +5 「지붕이 생김」")
@@ -886,10 +887,10 @@ func _test_first_minutes() -> void:
 	_check(t.late_done and not late.is_empty() and late.person.gender == ("f" if men * 2 > t.book.people.size() else "m") and late.person.skills.has("wood"),
 		"14:00 늦게 도착한 지원자 (성별 %s · 벌목 솜씨)" % [late.get("person", {}).get("gender", "?")])
 	# 처음 빈 땅: 세바스 한 줄
-	t.map.rows[5] = "F" + t.map.rows[5].substr(1)
-	t.clear_cell_now(Vector2i(0, 5))
+	t.map.rows[10] = "F" + t.map.rows[10].substr(1)
+	t.clear_cell_now(Vector2i(0, 10))
 	var got: Array[String] = t.take_events()
-	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 5) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
+	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 10) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.late_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
 
@@ -930,7 +931,7 @@ func _test_ranges() -> void:
 	var t := _flat()
 	t.food = 999
 	var house := _built(t, "house", Vector2i(0, 0))
-	_built(t, "canteen", Vector2i(3, 0))
+	_built(t, "canteen", Vector2i(6, 0))
 	t.residents = 10
 	_plain(t)
 	t.book.assign_homes()
@@ -944,7 +945,7 @@ func _test_ranges() -> void:
 	g.residents = 10
 	_plain(g)
 	_rich(g)
-	g.place("gallows", Vector2i(3, 0))
+	g.place("gallows", Vector2i(6, 0))
 	g.advance_day()
 	var q: Dictionary = g.book.people[0]
 	var after_gallows: int = g.rule_scale
@@ -961,7 +962,7 @@ func _test_fatigue() -> void:
 	var t := _flat()
 	t.food = 999
 	var b := _built(t, "tax_office", Vector2i(0, 0))
-	_built(t, "barracks_rest", Vector2i(4, 0))
+	_built(t, "barracks_rest", Vector2i(8, 0))
 	t.companions = {"tax_officer": {"level": 1, "fatigue": 50}, "hunter": {"level": 1, "fatigue": 50}}
 	t.assign("tax_officer", b.uid)
 	t.advance_day()
@@ -1025,8 +1026,8 @@ func _test_run_link() -> void:
 	t.residents = 40
 	t.buildings.clear()
 	var o: Vector2i = t.map.legacy_offset  # 256 지도: 옛 본 분지가 가운데 (C-010)
-	var shop := _shop(t, o + Vector2i(38, 3))
-	_check(t.place("tax_office", o + Vector2i(36, 7)) and t.place("hunting_lodge", o + Vector2i(25, 7)), "성 옆 빈 땅에 징세소·사냥막")
+	var shop := _shop(t, o + Vector2i(62, 26))  # C-178: 성벽 지도 96×60
+	_check(t.place("tax_office", o + Vector2i(56, 26)) and t.place("hunting_lodge", o + Vector2i(56, 32)), "성 옆 빈 땅에 징세소·사냥막")
 	t.buildings.erase(shop)  # 아래는 징세소 · 사냥막만 봄
 	for b in t.buildings:
 		b.days_left = 0
@@ -1049,6 +1050,9 @@ func _test_upgrade() -> void:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
 	var lodge := _built(t, "hunting_lodge", Vector2i(0, 0))
+	t.buildings.append({"uid": 9901, "id": "hunters_guild", "pos": Vector2i(-100, -100), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
+	_check(t.upgrade_block_reason(lodge.uid) == "사냥 길드 2레벨이 있어야 합니다", "업그레이드 조건 (C-184): 사냥막 2레벨은 사냥 길드 2레벨 (%s)" % t.upgrade_block_reason(lodge.uid))
+	t.buildings[-1].level = 3
 	t.gold = 100
 	t.wood = 100
 	t.stone = 100
@@ -1080,7 +1084,7 @@ func _test_upgrade() -> void:
 	_deliver(t)
 	t.advance_day()
 	_check(t.night_bonuses() == ["sight_minus_10", "cards_ready"] and t.upgrade_block_reason(lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
-	var tax := _built(t, "tax_office", Vector2i(4, 0))
+	var tax := _built(t, "tax_office", Vector2i(8, 0))
 	_check(t.upgrade_block_reason(tax.uid) == "업그레이드 없음", "징세소는 업그레이드 없음 (주요 건물 12개만)")
 
 
@@ -1298,19 +1302,19 @@ func _test_edict_effects() -> void:
 func _test_road_speed() -> void:
 	var t := _flat()
 	t.logistics.walkable(Vector2i(1, 1))  # 길찾기 만들기
-	var a: Dictionary = {"cell": Vector2i(2, 2), "path": [Vector2i(3, 2)], "step": 0.0, "step_cost": 0.0}
+	var a: Dictionary = {"cell": Vector2i(4, 4), "path": [Vector2i(6, 4)], "step": 0.0, "step_cost": 0.0}
 	t.logistics._next_step(a)
 	_check(is_equal_approx(a.step_cost, 1.0), "맨땅 한 칸 1")
-	t.lay_roads(TerritoryLogic.road_line(Vector2i(2, 2), Vector2i(6, 2)))
-	a = {"cell": Vector2i(2, 2), "path": [Vector2i(3, 2)], "step": 0.0, "step_cost": 0.0}
+	t.lay_roads(TerritoryLogic.road_line(Vector2i(4, 4), Vector2i(12, 4)))
+	a = {"cell": Vector2i(4, 4), "path": [Vector2i(6, 4)], "step": 0.0, "step_cost": 0.0}
 	t.logistics._next_step(a)
 	_check(is_equal_approx(a.step_cost, 1.0 / 1.5), "도로에서 도로로 ×1.5 (%.2f)" % a.step_cost)
-	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(4, 2)), 1.0 / 1.5), "길찾기도 도로 칸을 싸게")
+	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(8, 4)), 1.0 / 1.5), "길찾기도 도로 칸을 싸게")
 	t.edict_set.equipped.assign(["stone_roads"])
 	_check(is_equal_approx(t.road_speed(), 1.75), "칙령 「돌길 장려」 ×1.75")
 	t.edict_set.equipped.clear()
-	t.remove_road(Vector2i(4, 2))
-	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(4, 2)), 1.0), "도로를 지우면 길찾기도 원래대로")
+	t.remove_road(Vector2i(8, 4))
+	_check(is_equal_approx(t.logistics._astar.get_point_weight_scale(Vector2i(8, 4)), 1.0), "도로를 지우면 길찾기도 원래대로")
 
 
 func _test_suspicion_rule() -> void:
@@ -1490,7 +1494,7 @@ func _test_gear_smithy() -> void:
 	_check(t.craft_block_reason(blade) == "대장간이 필요", "대장간이 없으면 제작 불가")
 	t.gold += 200
 	t.steel = 4
-	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(12, 7), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(24, 14), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 3, "철광석 아이템 없음 (자원 강철), 1단계 제작 목록: 철 무기 3 (갑옷 없음, C-056)")
 	_check(t.order_craft(blade) and t.steel == 2 and t.gold == t.rules.start_gold + 200 - 40,
@@ -1505,7 +1509,7 @@ func _test_gear_smithy() -> void:
 	_check(t.order_tool() and t.orders[-1].id == "tool", "도구 주문: 강철 2 · 판자 1 (C-052)")
 	run.run_day()
 	_check(int(t.items.get("tool", 0)) == 1 and run.gear.size() == 1, "낮이 지나면 도구 1개 (장비 목록엔 안 들어감)")
-	var quarry: Dictionary = {"uid": t.next_uid, "id": "quarry", "pos": Vector2i(2, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
+	var quarry: Dictionary = {"uid": t.next_uid, "id": "quarry", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
 	t.buildings.append(quarry)
 	t.next_uid += 1
 	var digger: Dictionary = t.book.people[1]
@@ -1546,27 +1550,27 @@ func _test_ruins() -> void:
 	t.book.set_job(t.book.people[1], "build")  # 그레타도 건축 → 건축 2명
 	t.plank = 10  # 오두막 비용 (C-021)
 	_check(m.ruins.size() == 2 and m.ruin("cellar").is_empty() and m.ruins.all(func(r: Dictionary) -> bool: return r.name == "폐허"), "폐허 2곳 (이름 없이 「폐허」), 영주 집 지하실 뒤지기 없음")
-	_check(t.ground(Vector2i(4, 9)) == "X" and t.ruin_at(Vector2i(5, 10)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
+	_check(t.ground(Vector2i(8, 18)) == "X" and t.ruin_at(Vector2i(10, 20)).id == "ruin_house_a", "폐허 칸은 X, 2×2 전체가 폐허")
 	_check(TerritoryLogic.buildable_list(1).any(func(d: BuildingData) -> bool: return d.id == "well") and TerritoryLogic.building_data("castle_gate").unlock_stage == 3,
 		"우물은 새로 지을 수 있음 (C-020), 성문은 방어 시설 3단계 (C-057)")
-	_check(t.place_block_reason("house", Vector2i(4, 9)).begins_with("빈 땅이 아님"), "폐허 위에는 새로 못 지음")
+	_check(t.place_block_reason("house", Vector2i(8, 18)).begins_with("빈 땅이 아님"), "폐허 위에는 새로 못 지음")
 	# C-059: 잔해 철거 클릭 한 번 → 보상 + 재료가 바로 자원에, 폐허는 치워져 빈 땅
 	var wood: int = t.wood
-	var line: String = t.clear_cell_now(Vector2i(14, 14))
-	_check(line.begins_with("잔해를 치웠습니다") and t.cleared_ruins.has("ruin_house_b") and t.ground(Vector2i(13, 13)) != "X" and t.ruin_at(Vector2i(14, 14)).is_empty(),
+	var line: String = t.clear_cell_now(Vector2i(28, 28))
+	_check(line.begins_with("잔해를 치웠습니다") and t.cleared_ruins.has("ruin_house_b") and t.ground(Vector2i(26, 26)) != "X" and t.ruin_at(Vector2i(28, 28)).is_empty(),
 		"주거지 잔해 철거 → 바로 치워져 빈 땅 (%s)" % line)
 	_check(t.wood >= wood + 4, "재료 나무 4 · 돌 2도 바로 자원에 (나무 %d → %d)" % [wood, t.wood])
-	_check(t.searches_left("ruin_house_b") == 0 and t.place_block_reason("hovel", Vector2i(13, 13)) == "", "치운 자리는 다시 못 치우고, 새로 지을 수 있음")
+	_check(t.searches_left("ruin_house_b") == 0 and t.place_block_reason("hovel", Vector2i(26, 26)) == "", "치운 자리는 다시 못 치우고, 새로 지을 수 있음")
 	var gold2: int = t.gold
-	t.clear_cell_now(Vector2i(4, 9))
+	t.clear_cell_now(Vector2i(8, 18))
 	_check(t.gold >= gold2 + 10 and t.available("steel") >= 2 and t.cleared_ruins.has("ruin_house_a"), "다른 잔해: 금화 10 · 강철 2, 치워짐 (%d → %d, 강철 %d)" % [gold2, t.gold, t.available("steel")])
 	# 우물: 새로 짓기 (C-038: 폐허 수리 없음), 행복 +5 (C-109: 둘레 효과 없음)
 	_rich(t)
-	_check(t.place("well", Vector2i(12, 11)), "우물 새로 짓기")
+	_check(t.place("well", Vector2i(24, 22)), "우물 새로 짓기")
 	_deliver(t)
 	t.advance_day()
 	_check(t.count_built("well") == 1 and not t.rules.mood_values.has("well"), "우물 완공 (둘레 집 기분 규칙 없음, C-109)")
-	_check(t.place("canteen", Vector2i(11, 15)), "식당 주문 (우물 옆)")
+	_check(t.place("canteen", Vector2i(22, 30)), "식당 주문 (우물 옆)")
 	_deliver(t)
 	t.advance_day()
 	var canteen: Dictionary = t.buildings[-1]
@@ -1575,11 +1579,11 @@ func _test_ruins() -> void:
 	_check(is_equal_approx(t.efficiency(canteen), 1.0), "우물 옆 식당도 효율 100%% (C-109, %.2f)" % t.efficiency(canteen))
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	var t2 := TerritoryLogic.from_dict(m, t.rules, d)
-	_check(t2.cleared_ruins.has("ruin_house_b") and t2.ground(Vector2i(13, 13)) != "X", "저장: 치운 폐허")
+	_check(t2.cleared_ruins.has("ruin_house_b") and t2.ground(Vector2i(26, 26)) != "X", "저장: 치운 폐허")
 	# 런: 소모품은 소지품으로
 	var run := _field_run()
 	run.territory = _open(TerritoryLogic.new(m, t.rules))
-	run.territory.clear_cell_now(Vector2i(14, 14))
+	run.territory.clear_cell_now(Vector2i(28, 28))
 	run.run_day()
 	_check(run.inventory.get("potion_small", 0) >= 1 and not run.territory.items.has("potion_small"), "잔해에서 나온 회복약은 소지품으로")
 
@@ -1595,7 +1599,7 @@ func _test_todos() -> void:
 	lock.first_days = true
 	lock.day = 1
 	_rich(lock)
-	_check(lock.place_block_reason("tax_office", Vector2i(13, 7)) == "" and lock.place_block_reason("farm", _spot(lock, "farm")) == "",
+	_check(lock.place_block_reason("tax_office", Vector2i(26, 14)) == "" and lock.place_block_reason("farm", _spot(lock, "farm")) == "",
 		"1~3일: 열린 건물은 날짜와 상관없이 지을 수 있음 (C-148)")
 	_check(lock.feature_lock() != "", "1~3일: 밤 근무 · 지침 잠김")
 	lock.day = 4
@@ -1839,9 +1843,9 @@ func _test_market() -> void:
 	t.day = 4
 	for i in 7:
 		_hut(t, "fountain", Vector2i(i, 0))
-	_hut(t, "fountain", Vector2i(0, 2)).days_left = 1
+	_hut(t, "fountain", Vector2i(0, 4)).days_left = 1
 	_check(t.shop.counted_buildings() == 7 and not t.shop.visit_due(), "4일 · 다 지은 건물 7채면 상인 안 옴")
-	_hut(t, "fountain", Vector2i(1, 2))
+	_hut(t, "fountain", Vector2i(2, 4))
 	_check(t.shop.visit_due(), "8채면 상인이 옴")
 	t.day = 3
 	_check(not t.shop.visit_due(), "처음 3일엔 안 옴")
@@ -2022,7 +2026,7 @@ func _test_shifts() -> void:
 	t.rules.migrate_per_day = 0
 	t.food = 99
 	t.day = 0  # 0일 낮부터 (아직 밤이 없었음)
-	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(15, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(30, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	var yard: Dictionary = t.buildings[-1]
 	var hans: Dictionary = t.book.people[0]
@@ -2080,7 +2084,7 @@ func _test_shifts() -> void:
 	hans.fatigue = 0
 	_rich(t)
 	t.book.set_job(greta, "build")  # 낮에 짓는 사람이 있어야 주문할 수 있음
-	t.place("tax_office", Vector2i(12, 7))
+	t.place("tax_office", Vector2i(24, 14))
 	var house: Dictionary = t.buildings[-1]
 	t.slept_day = -1
 	t.book.assign_jobs()
@@ -2098,7 +2102,7 @@ func _test_hours() -> void:
 	t.rules.migrate_per_day = 0
 	t.food = 99
 	t.day = 0
-	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(15, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(30, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	var yard: Dictionary = t.buildings[-1]
 	var hans: Dictionary = t.book.people[0]
@@ -2123,7 +2127,7 @@ func _test_hours() -> void:
 	# 공사: 징세소 120분 (C-153) — 저장해도 진행이 남음
 	_rich(t)
 	t.book.set_job(t.book.people[1], "build")  # 그레타가 지음
-	t.place("tax_office", Vector2i(12, 7))
+	t.place("tax_office", Vector2i(24, 14))
 	var house: Dictionary = t.buildings[-1]
 	_deliver(t, false)
 	var before: int = t.build_minutes_left(house)
@@ -2268,7 +2272,7 @@ func _test_job_buttons() -> void:
 	_rich(t)
 	_shop(t)  # 건축 칸 (C-059: 건축공은 건축소 칸에 앉아야 함)
 	t.book.add_builder()
-	t.place("lumber_yard", Vector2i(15, 1))
+	t.place("lumber_yard", Vector2i(30, 2))
 	var yard: Dictionary = t.buildings[-1]
 	_deliver(t)
 	var book: ResidentBook = t.book
@@ -2322,7 +2326,7 @@ func _test_logistics() -> void:
 	var lg: Logistics = t.logistics
 	_check(lg.capacity("wood") == 40 and lg.capacity("plank") == 20 and lg.capacity("ore") == 10 and lg.capacity("steel") == 10 and lg.capacity("grain") == 30,
 		"영주 집 기본 상한: 나무 40 · 판자 20 · 철광석 · 강철 10 · 곡식 30")
-	var store := _put_building(t, "storehouse", Vector2i(0, 10))
+	var store := _put_building(t, "storehouse", Vector2i(0, 20))
 	_check(lg.capacity("wood") == 100 and lg.capacity("plank") == 50 and lg.capacity("ore") == 30 and lg.capacity("grain") == 60, "창고 1채: 나무 +60 · 판자 +30 · 철광석 +20 · 곡식 +30")
 	store.level = 2
 	_check(lg.capacity("wood") == 160, "창고 2레벨: 나무 +120")
@@ -2349,7 +2353,7 @@ func _test_logistics() -> void:
 	_check(lg.capacity("wood") == 40 and lg.overflowing(), "창고를 철거하면 상한이 줄어 넘침")
 	lg.discard("wood", t.wood - 40)
 	# 원료 없음
-	var mill := _put_building(t, "sawmill", Vector2i(4, 0))
+	var mill := _put_building(t, "sawmill", Vector2i(8, 0))
 	t.wood = 1
 	_check(lg.stop_reason(mill) == "input", "제재소: 나무 2가 없으면 「원료 없음」")
 	# 저장
@@ -2391,8 +2395,8 @@ func _test_hauling_hands() -> void:
 	t.book.set_job(t.book.people[1], "build")
 	var lg: Logistics = t.logistics
 	t.place("house", Vector2i(0, 0))
-	t.place("house", Vector2i(3, 0))
 	t.place("house", Vector2i(6, 0))
+	t.place("house", Vector2i(12, 0))
 	var most: int = 0
 	var double: bool = false
 	for i in 400:
@@ -2442,7 +2446,7 @@ func _test_builder_react() -> void:
 	var mid: Vector2i = a.cell
 	_check(mid != shop_door and not a.path.is_empty(), "돌아가는 중 (%s)" % [mid])
 	# ② 돌아가던 길: 놓는 순간 그 자리에서 방향을 바꿈
-	t.place("house", Vector2i(0, 4))
+	t.place("house", Vector2i(0, 8))
 	var second: Dictionary = t.buildings[-1]
 	_check(a.task.get("type", "") == "build" and int(a.task.uid) == int(second.uid) and (a.path as Array)[-1] == lg.door(int(second.uid)) and a.cell == mid,
 		"돌아가던 건축공이 걷던 자리에서 바로 현장으로 방향을 바꿈")
@@ -2459,7 +2463,7 @@ func _test_builder_react() -> void:
 			break
 	# ③ 예비 현장: 마지막 재료가 들어온 순간 출발
 	t.wood = 0
-	t.place("house", Vector2i(4, 0))
+	t.place("house", Vector2i(8, 0))
 	var third: Dictionary = t.buildings[-1]
 	_check(t.is_pending_site(third) and a.task.get("type", "") != "build", "나무가 없으면 예비 현장 · 건축공은 안 감")
 	lg.add("wood", 99)
@@ -2474,7 +2478,7 @@ func _test_mine() -> void:
 	t.food = 999
 	_check(t.place_block_reason("mine", Vector2i(0, 0)) == "", "광산: 1단계 · 빈 땅 아무 데나")
 	var mine := _put_building(t, "mine", Vector2i(0, 0))
-	var smelter := _put_building(t, "smelter", Vector2i(4, 0))
+	var smelter := _put_building(t, "smelter", Vector2i(8, 0))
 	t.ore = 0
 	t.steel = 0
 	_check(t.logistics.produce_res(mine) == "ore" and t.logistics.produce_res(smelter) == "steel" and t.logistics.stop_reason(smelter) == "input", "광산 = 철광석 · 제련소 = 강철 (철광석이 없으면 원료 없음)")
@@ -2490,12 +2494,12 @@ func _test_magic_materials() -> void:
 	_real_cellar(t)
 	t.rules.critical_per_efficiency = 0.0
 	_check(t.logistics.capacity("mana_ore") == 10 and TerritoryLogic.resource_name("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 10 (영주 집) · 「마법」 묶음 · 이름")
-	_put_building(t, "storehouse", Vector2i(8, 0))
+	_put_building(t, "storehouse", Vector2i(16, 0))
 	_check(t.logistics.capacity("moon_herb") == 30, "창고 1레벨: 마법 재료 상한 +20 (%d)" % t.logistics.capacity("moon_herb"))
 	t.gain("mana_ore", 6)
 	_check(t.logistics.stock("mana_ore") == 6 and t.items.get("mana_ore", 0) == 0 and t.logistics.group_rows("magic") == ["mana_ore"], "밤에 얻은 마석 원석은 창고로 (펼침 목록에 그 줄만)")
 	var grinder := _put_building(t, "mana_grinder", Vector2i(0, 0))
-	var lab := _put_building(t, "alchemy_lab", Vector2i(4, 0))
+	var lab := _put_building(t, "alchemy_lab", Vector2i(8, 0))
 	_check(t.logistics.produce_res(grinder) == "mana_stone" and t.logistics.produce_res(lab) == "arcane_ink" and t.logistics.is_craft(grinder), "연마소 = 마석 · 연금 공방 = 마법 잉크 (주문 수만큼)")
 	t.logistics.set_total("mana_ore", 6)
 	t.logistics.set_craft_goal(grinder, 1)
@@ -2545,20 +2549,20 @@ func _test_auto_move_in() -> void:
 		t.logistics.dirty = true
 		t._complete_now(t.buildings[-1], "완공")
 		return t.buildings[-1]
-	var hovel: Dictionary = build.call("hovel", Vector2i(2, 2))
+	var hovel: Dictionary = build.call("hovel", Vector2i(4, 4))
 	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.is_empty() and a.memories.any(func(m: Dictionary) -> bool: return m.key == "together"),
 		"움막 완공 → ♥? 둘(피로와 상관없이)이 먼저 같이 들어감 · 기분 +5 「같은 집에 삶 ♥」")
 	_check(t.move_in_text == "움막 완공: %s 외 1명이 들어가 삽니다" % [a.name if t.book.people.find(a) < t.book.people.find(d) else d.name] or t.move_in_text.begins_with("움막 완공: ") and t.move_in_text.ends_with("외 1명이 들어가 삽니다"),
 		"알림 한 줄 (%s)" % t.move_in_text)
 	var e: Dictionary = mk.call("m", 95)
-	var house: Dictionary = build.call("house", Vector2i(4, 2))
+	var house: Dictionary = build.call("house", Vector2i(8, 4))
 	_check(int(e.home) == int(house.uid) and int(b.home) == int(house.uid) and int(c.home) == 0 and t.book.pairs_in(house) == 1,
 		"오두막 완공 → 남녀 한 쌍 (남자는 피로 높은 %s) · ♥ 짝, 혼자 남은 %s는 노숙" % [e.name, c.name])
 	_check(t.logistics.agents.has("p:%d" % int(e.id)) and t.logistics.agents["p:%d" % int(e.id)].kind == "home", "노는 사람은 성문 앞에서 새 집으로 걸어감")
 	for i in 60:
 		t.logistics.tick()
 	_check(not t.logistics.agents.has("p:%d" % int(e.id)), "집 문에 닿으면 들어감 (걷기 끝)")
-	var dorm: Dictionary = build.call("dormitory", Vector2i(2, 12))
+	var dorm: Dictionary = build.call("dormitory", Vector2i(4, 24))
 	_check(int(c.home) == int(dorm.uid) and int(a.home) == int(hovel.uid) and int(e.home) == int(house.uid), "공동 숙소 완공: 노숙하던 사람만 · 집이 있는 사람은 안 옮김")
 	t.book.assign_homes()
 	_check(int(a.home) == int(hovel.uid) and int(b.home) == int(house.uid), "새벽 정리에도 안 옮김")
@@ -2573,7 +2577,7 @@ func _test_auto_move_in() -> void:
 	t.book.assign_homes()
 	_check(int(c.home) != 0 and int(c.home_pref) == 0, "다음 날 아침: 다시 자동으로 빈자리에 (%d)" % int(c.home))
 	# 퇴근 걷기: 일하던 사람은 근무가 끝나면 일터에서 집 문까지 걸어감
-	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(14, 2))
+	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(28, 4))
 	t.book.set_job(b, "gather", yard.uid)
 	for i in 30:
 		t.logistics.tick()
@@ -2591,13 +2595,13 @@ func _test_craft_count() -> void:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
 	t.rules.migrate_per_day = 0
-	var saw := _built(t, "sawmill", Vector2i(4, 0))
+	var saw := _built(t, "sawmill", Vector2i(8, 0))
 	t.food = 999
 	var lg: Logistics = t.logistics
 	var p: Dictionary = t.book.people[0]
 	t.book.set_job(p, "gather", saw.uid)
 	_check(lg.is_craft(saw) and lg.craft(saw).mode == "count" and int(lg.craft(saw).goal) == 0 and lg.stop_reason(saw) == "order", "새로 지은 제재소: 0개 · 「주문 끝」으로 쉼")
-	_check(lg.is_craft(_put_building(t, "smokehouse", Vector2i(14, 0))) and not lg.is_craft(_put_building(t, "lumber_yard", Vector2i(14, 4))), "훈제막도 주문 · 벌목장은 그대로")
+	_check(lg.is_craft(_put_building(t, "smokehouse", Vector2i(28, 0))) and not lg.is_craft(_put_building(t, "lumber_yard", Vector2i(28, 8))), "훈제막도 주문 · 벌목장은 그대로")
 	var wood: int = t.wood
 	var plank: int = t.plank
 	p.fatigue = 10
@@ -2631,7 +2635,7 @@ func _test_craft_count() -> void:
 	f.rules.critical_per_efficiency = 0.0
 	f.rules.migrate_per_day = 0
 	f.food = 999
-	var bakery := _put_building(f, "bakery", Vector2i(0, 4))
+	var bakery := _put_building(f, "bakery", Vector2i(0, 8))
 	f.logistics.new_craft(bakery)
 	_check(not bakery.has("craft") and f.logistics.craft_badge(bakery) == "", "빵집: 가공 주문 없음 (「만들 수」 · ∞ 없음)")
 	f.book.set_job(f.book.people[0], "food", bakery.uid)
@@ -2661,8 +2665,8 @@ func _test_big_map() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_256.tres")
 	var t := _open(TerritoryLogic.new(m, _rules2()))
 	var o: Vector2i = m.legacy_offset
-	_check(m.size() == Vector2i(256, 256) and m.castle_rect() == Rect2i(126, 126, 3, 3) and t.castle_center() == Vector2(127.5, 127.5), "256×256, 영주 집이 가운데 (126~128, C-021)")
-	_check(o == Vector2i(118, 118) and m.portal_rect().position == o + Vector2i(6, 9) and m.ruin("ruin_house_a").x == 118, "옛 본 분지가 가운데에 그대로 (포탈 자리 + 118, 폐허는 C-038로 넓게)")
+	_check(m.size() == Vector2i(256, 256) and m.castle_rect() == Rect2i(124, 124, 6, 6) and t.castle_center() == Vector2(127, 127), "256×256, 영주 집 6×6이 가운데 (124~129, C-021 · C-178)")
+	_check(o == Vector2i(108, 108) and m.portal_rect().position == o + Vector2i(12, 18) and m.portal_rect().size == Vector2i(4, 4) and m.ruin("ruin_house_a").x == 113, "본 분지 40×40이 가운데에 그대로 (포탈 4×4 · 자리 + 108, 폐허는 C-038로 넓게, C-178)")
 	_check(m.tile(Vector2i(2, 128)) == "#" and m.tile(Vector2i(128, 2)) == "#" and m.tile(Vector2i(-1, 0)) == "#", "가장자리 5칸 = 절벽")
 	var counts: Dictionary = {}
 	for y in 256:
@@ -2698,13 +2702,16 @@ func _test_big_map() -> void:
 	old.gold = 999
 	old.wood = 30
 	old.plank = 5  # 오두막 판자 2 (C-021)
-	old.place("house", Vector2i(12, 7))
+	old.place("house", Vector2i(24, 14))
 	old.cleared["0,0"] = true
 	var save: Dictionary = JSON.parse_string(JSON.stringify(old.to_dict()))
 	save.erase("map_id")  # 옛 저장에는 없음
 	var moved := TerritoryLogic.from_dict(m, t.rules, save)
-	_check(moved.buildings.filter(func(b: Dictionary) -> bool: return b.id == "house" and not b.get("start", false))[0].pos == o + Vector2i(12, 7) and moved.cleared.has("%d,%d" % [o.x, o.y]),
-		"옛 저장: 건물 · 치운 칸이 가운데로 (+118)")
+	_check(moved.buildings.filter(func(b: Dictionary) -> bool: return b.id == "house" and not b.get("start", false))[0].pos == o + Vector2i(24, 14) and moved.cleared.has("%d,%d" % [o.x, o.y]),
+		"옛 저장: 건물 · 치운 칸이 가운데로 (+108)")
+	save.erase("cells2")
+	var half := TerritoryLogic.from_dict(m, t.rules, save)
+	_check(not half.buildings.any(func(b: Dictionary) -> bool: return b.id == "house"), "C-178 전 저장 (건물 칸 절반): 영지는 새로 시작")
 	var again := TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(moved.to_dict())))
 	_check(again.buildings[0].pos == moved.buildings[0].pos, "새 저장(map_id 있음)은 안 옮김")
 
@@ -2741,7 +2748,7 @@ func _yard_spot(t: TerritoryLogic) -> Vector2i:
 	for y in t.map.rows.size():
 		for x in t.map.rows[y].length():
 			var pos := Vector2i(x, y)
-			if t.place_block_reason("lumber_yard", pos) == "" and t.map.tile(pos + Vector2i(2, 0)) == "F":
+			if t.place_block_reason("lumber_yard", pos) == "" and t.map.tile(pos + Vector2i(4, 0)) == "F":
 				return pos
 	return _spot(t, "lumber_yard")
 
@@ -2816,7 +2823,7 @@ func _test_vampire_buildings() -> void:
 		"짓기 목록 건물 모두 툴팁 · 심문실(성 안)은 목록에 없음")
 	_check(TerritoryLogic.building_data("canteen").display_name == "식당" and TerritoryLogic.building_data("hospital").display_name == "병원"
 		and TerritoryLogic.building_data("school").display_name == "교리당", "이름: 식당 · 병원 · 교리당")
-	_check(t.place_block_reason("interrogation_room", Vector2i(2, 2)) != "", "심문실은 지도에 못 놓음")
+	_check(t.place_block_reason("interrogation_room", Vector2i(4, 4)) != "", "심문실은 지도에 못 놓음")
 	# 유지비: 피 2를 못 내면 그날 꺼짐
 	var garden: Dictionary = _put_building(t, "blood_rose_garden", Vector2i(1, 1))
 	t.blood = 1
@@ -2842,8 +2849,8 @@ func _test_vampire_buildings() -> void:
 	p.traits.erase("worshipper")
 	t.buildings.erase(fountain)
 	# 안개 제단: 영지 전체 기분 −2 · 농장 −10%
-	var mist: Dictionary = _put_building(t, "mist_altar", Vector2i(14, 1))
-	var farm: Dictionary = _put_building(t, "farm", Vector2i(14, 4))
+	var mist: Dictionary = _put_building(t, "mist_altar", Vector2i(28, 2))
+	var farm: Dictionary = _put_building(t, "farm", Vector2i(28, 8))
 	_check(t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "축축함" and r.value == -2) and is_equal_approx(t.efficiency(farm), 0.9),
 		"안개 제단: 영지민 전체 기분 −2, 농장 효율 90%")
 	t.buildings.erase(mist)
@@ -2851,10 +2858,10 @@ func _test_vampire_buildings() -> void:
 	# 구울 우리: 상한 +5, 식사 0.5 (올림)
 	var cap: int = t.castle.ghoul_cap()
 	_check(t.castle.ghoul_meal(3) == 3, "구울 3명 식사 피 3")
-	_put_building(t, "ghoul_pen", Vector2i(1, 14))
+	_put_building(t, "ghoul_pen", Vector2i(2, 28))
 	_check(t.castle.ghoul_cap() == cap + 5 and t.castle.ghoul_meal(3) == 2, "구울 우리: 상한 +5, 구울 3명 식사 피 2 (0.5씩 올림)")
 	# 피 증류소: 주인 1명, 피 10 → 진한 피 3
-	var still: Dictionary = _put_building(t, "blood_distillery", Vector2i(5, 14))
+	var still: Dictionary = _put_building(t, "blood_distillery", Vector2i(10, 28))
 	_check(TerritoryLogic.building_data("blood_distillery").slots_owner == 1 and t.book.free_seats(still) == 1, "증류소 주인 칸 1")
 	t.book.set_job(t.book.people[0], "")
 	_check(t.book.seat_best(still) and t.book.sent_to(still.uid).size() == 1 and not t.book.seat_best(still), "주인은 1명까지")
@@ -2885,14 +2892,14 @@ func _test_vampire_buildings() -> void:
 		person.traits.erase("pious")
 		person.loyalty = 30
 	t.companions["priest"] = {"loyalty": 50}
-	_put_building(t, "blood_chapel", Vector2i(9, 14))
+	_put_building(t, "blood_chapel", Vector2i(18, 28))
 	var report: Array[String] = []
 	t._chapel_mass(report)
 	var worshippers: int = t.book.people.filter(func(q: Dictionary) -> bool: return q.traits.has("worshipper")).size()
 	_check(worshippers == 2 and int(t.scale_ledger.get("밤의 미사", 0)) == t.rules.chapel_scale and int(t.companions.priest.loyalty) == 45,
 		"밤의 미사: 숭배자 2명, 저울 +5, 아벨 충성 −5")
 	# 가면 무도회장: 연회 7일에 1번
-	_put_building(t, "masquerade_hall", Vector2i(14, 14))
+	_put_building(t, "masquerade_hall", Vector2i(28, 28))
 	t.blood = 40
 	t.gold = 200
 	t.castle.rival_tension = 15
@@ -2911,7 +2918,7 @@ func _test_vampire_run() -> void:
 	var t: TerritoryLogic = run.territory
 	var o: Vector2i = t.map.legacy_offset
 	_put_building(t, "coffin_crypt", o + Vector2i(1, 1))
-	_put_building(t, "bat_roost", o + Vector2i(1, 4))
+	_put_building(t, "bat_roost", o + Vector2i(2, 8))
 	_check(t.kin_cap_bonus() == 1 and run.night_bonuses().has("lord_max_hp_10") and run.night_bonuses().has("bat_scout"), "관 안치소: 혈족 상한 +1 · 밤 보너스, 박쥐 둥지 정찰")
 	_check(t.upkeep_total() == 1, "유지비 합: 관 안치소 피 1")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
@@ -2971,7 +2978,7 @@ func _test_blood_bath() -> void:
 	t.blood = 999
 	_check(t.place_block_reason("blood_bath", Vector2i(0, 0)) == "영지 2단계부터", "2단계부터")
 	t.stage = 2
-	_put_building(t, "blood_bath", Vector2i(1, 14))
+	_put_building(t, "blood_bath", Vector2i(2, 28))
 	_check(t.place_block_reason("blood_bath", Vector2i(0, 0)) == "영지에 1채만", "영지에 1채만")
 	var b: Dictionary = t.buildings[-1]
 	_check(BuildingTip.bath_text(t) == "혈족이 없습니다", "혈족이 없으면 툴팁 '혈족이 없습니다'")
@@ -3064,14 +3071,14 @@ func _test_lord_sun() -> void:
 	_check(t.sun_step(9, far) == 0 and t.sun_step(1, far) == 1, "그늘 밖 10분마다 1번")
 	t.sun_step(5, far)
 	_check(t.sun_step(3, Vector2(gate)) == 0 and t.sun_carry == 0, "그늘에 들면 처음부터")
-	var path: Array[Vector2i] = t.logistics.path_for_lord(gate, Vector2i(19, 19))
-	_check(not path.is_empty() and path[-1] == Vector2i(19, 19) and path.all(func(c: Vector2i) -> bool: return t.logistics.walkable(c)), "오른쪽 클릭 길찾기: %d칸" % path.size())
-	_check(t.logistics.path_for_lord(gate, Vector2i(9, 9)).size() > 0 and not t.castle_center().is_zero_approx(), "막힌 칸(성)을 누르면 그 옆까지")
+	var path: Array[Vector2i] = t.logistics.path_for_lord(gate, Vector2i(38, 38))
+	_check(not path.is_empty() and path[-1] == Vector2i(38, 38) and path.all(func(c: Vector2i) -> bool: return t.logistics.walkable(c)), "오른쪽 클릭 길찾기: %d칸" % path.size())
+	_check(t.logistics.path_for_lord(gate, Vector2i(18, 18)).size() > 0 and not t.castle_center().is_zero_approx(), "막힌 칸(성)을 누르면 그 옆까지")
 	# 검은 장막탑: 첫 채 무료, 반경 10 그늘
 	_check(t.build_cost("veil_tower").is_empty(), "첫 검은 장막탑은 무료")
 	t.gold = 0
 	t.wood = 0
-	_check(t.place("veil_tower", Vector2i(17, 17)), "돈이 없어도 지음")
+	_check(t.place("veil_tower", Vector2i(34, 34)), "돈이 없어도 지음")
 	var tower: Dictionary = t.buildings[-1]
 	_deliver(t)
 	_check(tower.days_left == 0, "재료가 없으니 바로 완공")
@@ -3154,9 +3161,9 @@ func _test_territory_battles() -> void:
 	w.gold = 9999
 	w.wood = 999
 	w.stone = 999
-	_put_building(w, "farm", Vector2i(13, 2))
+	_put_building(w, "farm", Vector2i(26, 4))
 	_check(w.battle_kinds_possible().is_empty(), "숲에서 먼 농장은 늑대 없음")
-	_put_building(w, "farm", Vector2i(2, 14))
+	_put_building(w, "farm", Vector2i(4, 28))
 	var farm: Dictionary = w.buildings[-1]
 	_check(w.battle_kinds_possible() == ["wolves"], "숲 3칸 안 농장 → 늑대 후보")
 	w.start_battle_event("wolves")
@@ -3173,7 +3180,7 @@ func _test_territory_battles() -> void:
 	# 하루 1번, 확률
 	var count: int = 0
 	var r := _forest_flat()
-	_put_building(r, "farm", Vector2i(2, 14))
+	_put_building(r, "farm", Vector2i(4, 28))
 	for d in 300:
 		r.day = d
 		r.plan_battle_event([])
@@ -3210,7 +3217,7 @@ func _test_witch_swamp() -> void:
 	var hut: Rect2i = m.witch_rect()
 	var door: Vector2i = m.witch_door()
 	var dist: float = m.swamp_center().distance_to(t.castle_center())
-	_check(hut.size == Vector2i(3, 3) and hut.position.x < 100 and hut.position.y < 100 and dist > 50.0 and dist < 70.0, "마녀의 집 3×3, 성에서 북서쪽 %d칸 (%s)" % [roundi(dist), hut])
+	_check(hut.size == Vector2i(6, 6) and hut.position.x < 100 and hut.position.y < 100 and dist > 50.0 and dist < 70.0, "마녀의 집 3×3, 성에서 북서쪽 %d칸 (%s)" % [roundi(dist), hut])
 	_check(m.swamp_radius == 12.0 and m.tile(door) == "K", "늪 반경 12 · 문 앞은 오솔길")
 	var kinds: Dictionary = {}
 	for y in range(hut.position.y - 14, hut.end.y + 14):
@@ -3334,9 +3341,9 @@ func _test_gate() -> void:
 	a.person.skills = {"wood": 2}
 	_check(t.gate.recommended_job(a) == "gather" and t.gate.seat_for("gather") == lumber.uid, "벌목 솜씨 → 채집 추천, 빈 벌목장 칸에 앉음")
 	_check(t.gate.home_choices(a).is_empty() and t.gate.default_home(a) == 0, "빈 집이 없으면 노숙")
-	var hut := _put_building(t, "hovel", Vector2i(0, 4))
+	var hut := _put_building(t, "hovel", Vector2i(0, 8))
 	_check(t.book.residents_of(hut.uid).size() == 2, "움막 (2명) 에 한스 · 그레타가 먼저 들어감")
-	var cottage := _put_building(t, "house", Vector2i(4, 0))
+	var cottage := _put_building(t, "house", Vector2i(8, 0))
 	var p: Dictionary = a.person
 	_check(t.gate.accept(0, "gather", cottage.uid).contains("받았습니다") and t.residents == 3 and p.home == cottage.uid and p.job_pref == "gather"
 		and int(p.work_pref) == lumber.uid, "받기: 영지민 +1 · 고른 집 · 고른 일(빈 칸)")
@@ -3380,7 +3387,7 @@ func _test_gate() -> void:
 	var back4: bool = g.gate.open_today().any(func(x: Dictionary) -> bool: return x.kind == "companion")
 	_check(not back3 and back4, "3일엔 없고 4일에 다시")
 	# 3일: 8명 + 마르타 + 수상한 지원자 (마늘 목걸이)
-	_put_building(t, "canteen", Vector2i(13, 0))
+	_put_building(t, "canteen", Vector2i(26, 0))
 	t.rules.suspicious_chance = 1.0
 	t.rules.gate_hunter_chance = 0.0  # 3일부터 확률 사냥꾼 지원자는 여기선 빼고
 	t.gate.table = t.gate.table.duplicate()
@@ -3423,7 +3430,7 @@ func _test_suspicion() -> void:
 	var t := _flat()
 	t.first_days = true
 	t.day = 1
-	var near := _put_building(t, "dormitory", Vector2i(13, 7))  # 성(8~11) 바로 옆
+	var near := _put_building(t, "dormitory", Vector2i(26, 14))  # 성(8~11) 바로 옆
 	t.book.assign_homes()
 	_check(t.secret.near_castle_count() == 2, "성 반경 6칸 안 집에 사는 영지민 2명")
 	t.suspicion = 20
@@ -3440,9 +3447,9 @@ func _test_suspicion() -> void:
 	_check(t.suspicion == 12, "노숙은 성 이웃으로 안 셈 → −5만")
 	var well := _put_building(t, "well", Vector2i(0, 0))
 	t.secret.on_built(well, report)
-	t.secret.on_built(_put_building(t, "well", Vector2i(2, 0)), report)
+	t.secret.on_built(_put_building(t, "well", Vector2i(4, 0)), report)
 	_check(t.suspicion == 7 and t.secret.well_done, "우물 처음 −5 (두 번째는 없음)")
-	t.secret.on_built(_put_building(t, "gallows", Vector2i(4, 0)), report)
+	t.secret.on_built(_put_building(t, "gallows", Vector2i(8, 0)), report)
 	_check(t.suspicion == 12, "교수대 +5")
 	# 사건: 2일은 창문의 그림자
 	t.day = 2
@@ -3521,7 +3528,7 @@ func _test_inspection() -> void:
 	t.minute = t.rules.audit_minute
 	_check(t.audit.due(), "7일 18:00: 감찰관 오토 도착")
 	t.audit.taste = "clean"  # 길 가점 ×2 검사
-	_put_building(t, "flowerbed", Vector2i(t.map.castle_rect().position) + Vector2i(2, 5))
+	_put_building(t, "flowerbed", Vector2i(t.map.castle_rect().position) + Vector2i(4, 10))
 	var res: Dictionary = t.audit.start()
 	_check(not t.audit.due() and int(res.walk.plus.get("화단", 0)) == 1, "길 옆 화단 → 가점 (%s)" % [res.walk])
 	_check(int(res.walk_score) == clampi(20 - 4 * _sum(res.walk.minus) + 8 * _sum(res.walk.plus), 0, 40), "취향 깔끔함: 가점 ×2 (길 %d)" % res.walk_score)
@@ -3576,7 +3583,7 @@ func _test_first_day_needs() -> void:
 	t.slept_day = 1  # 새 게임 1일 06:00 (전날 밤 없음)
 	t.food = 99
 	var cottage := _put_building(t, "house", Vector2i(0, 0))
-	var hall := _put_building(t, "canteen", Vector2i(13, 0))
+	var hall := _put_building(t, "canteen", Vector2i(26, 0))
 	t.book.assign_homes()
 	_check(not t.has_owner(hall) and t.work_status().any(func(w: Dictionary) -> bool: return w.id == "no_owner") and not t.canteen_serving(),
 		"주인 없는 식당: 「주인 없음」 · 밥을 안 줌 (찬 음식)")
@@ -3642,7 +3649,7 @@ func _test_life() -> void:
 	t.advance_day()
 	t.start_day()
 	# ② 광장 · 확률 1 → 18:00 굴림 → 열기: 휴식 중인 사람은 집에 · 기분 「축제」 · 의심 −5 · 공포 −3
-	var plaza := _put_building(t, "plaza", Vector2i(6, 6))
+	var plaza := _put_building(t, "plaza", Vector2i(12, 12))
 	t.work_until(t.rules.dusk_minute)
 	_check(life.roll_festival() and not life.roll_festival(), "광장이 있으면 18:00에 굴림 (하루 한 번)")
 	var tired_one: Dictionary = t.book.people[7]
@@ -3752,7 +3759,7 @@ func _test_work_end_dusk() -> void:
 	t.rules.migrate_per_day = 0
 	t.food = 999
 	var p: Dictionary = t.book.people[0]
-	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(14, 2))
+	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(28, 4))
 	t.book.set_job(p, "gather", yard.uid)
 	t.set_work_hours(12)
 	t.work_until(600)  # 16:00
@@ -3772,7 +3779,7 @@ func _test_meal_line_sleep_now() -> void:
 	_check(not t.set_meal_line(20) and not t.set_meal_line(90) and t.set_meal_line(80) and t.meal_line == 80, "30~80만")
 	t.set_meal_line(30)
 	var p: Dictionary = t.book.people[0]
-	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(14, 2))
+	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(28, 4))
 	t.book.set_job(p, "gather", yard.uid)
 	var key: String = "p:%d" % int(p.id)
 	for i in 30:
@@ -3795,7 +3802,7 @@ func _test_meal_line_sleep_now() -> void:
 	u.rules.migrate_per_day = 0
 	u.food = 999
 	var q: Dictionary = u.book.people[0]
-	var yard2: Dictionary = _put_building(u, "lumber_yard", Vector2i(14, 2))
+	var yard2: Dictionary = _put_building(u, "lumber_yard", Vector2i(28, 4))
 	u.book.set_job(q, "gather", yard2.uid)
 	u.work_until(300)  # 11:00
 	var key2: String = "p:%d" % int(q.id)
@@ -3846,7 +3853,7 @@ func _test_clinic() -> void:
 	_rich(t)
 	for i in 6:
 		t.book.add(t.book.make("native"))
-	var clinic: Dictionary = _put_building(t, "herb_hut", Vector2i(1, 14))
+	var clinic: Dictionary = _put_building(t, "herb_hut", Vector2i(2, 28))
 	for p in t.book.people:
 		p.blood_vol = 100
 		p.donated_today = false
@@ -3892,40 +3899,40 @@ func _test_welfare() -> void:
 	var home: Dictionary = _put_building(t, "dormitory", Vector2i(1, 1))
 	var p: Dictionary = t.book.people.filter(func(x: Dictionary) -> bool: return int(x.home) == int(home.uid))[0]
 	var base: int = t.book.mood(p)
-	_put_building(t, "streetlamp", Vector2i(4, 1))
-	_put_building(t, "statue", Vector2i(4, 2))
+	_put_building(t, "streetlamp", Vector2i(8, 2))
+	_put_building(t, "statue", Vector2i(8, 4))
 	_check(t.book.mood(p) == base, "가로등 · 조각상은 꾸미기: 기분 그대로 (C-109, %d → %d)" % [base, t.book.mood(p)])
-	_put_building(t, "statue", Vector2i(4, 3))
-	_put_building(t, "flowerbed", Vector2i(5, 1))
+	_put_building(t, "statue", Vector2i(8, 6))
+	_put_building(t, "flowerbed", Vector2i(10, 2))
 	_check(t.book.mood(p) == base and not TerritoryLogic.building_data("flowerbed").has_aura() and TerritoryLogic.building_data("statue").aura_radius == 0.0, "화단 · 조각상 여럿도 기분 그대로 · 반경 데이터 없음 (C-109)")
 	# 분수대 (C-084): 효과 없는 장식 — 기분 · 공포 · 의심 그대로
 	var fd: BuildingData = TerritoryLogic.building_data("fountain")
-	_check(fd != null and fd.category == "decor" and fd.size == Vector2i(2, 2) and fd.cost_stone == 8 and fd.cost_brick == 4 and fd.unlock_stage == 1 and (TerritoryTabs.CHIPS.filter(func(ch: Array) -> bool: return ch[0] == "decor")[0][2] as Array).has("fountain"), "분수대: 장식 칩 · 2×2 · 돌 8 · 벽돌 4 · 1단계")
+	_check(fd != null and fd.category == "decor" and fd.size == Vector2i(4, 4) and fd.cost_stone == 8 and fd.cost_brick == 4 and fd.unlock_stage == 1 and (TerritoryTabs.CHIPS.filter(func(ch: Array) -> bool: return ch[0] == "decor")[0][2] as Array).has("fountain"), "분수대: 장식 칩 · 2×2 · 돌 8 · 벽돌 4 · 1단계")
 	var mood_before: int = t.book.mood(p)
 	var fear_before: int = t.rule_scale
 	var sus_before: int = t.suspicion
-	var fountain: Dictionary = _put_building(t, "fountain", Vector2i(5, 3))
+	var fountain: Dictionary = _put_building(t, "fountain", Vector2i(10, 6))
 	t.secret.on_built(fountain, [] as Array[String])
 	_check(t.book.mood(p) == mood_before and t.rule_scale == fear_before and t.suspicion == sus_before, "분수대는 기분 · 저울 · 의심을 안 바꿈")
 	t.secret.add(30)
 	var sus: int = t.suspicion
-	var statue: Dictionary = _put_building(t, "lord_statue", Vector2i(14, 14))
+	var statue: Dictionary = _put_building(t, "lord_statue", Vector2i(28, 28))
 	var report: Array[String] = []
 	t.secret.on_built(statue, report)
 	t.secret.on_built(statue, report)
 	_check(t.suspicion == sus - 10 and report.size() == 1 and t.book.mood(p) == base + 8 - int(t.rules.suspicion_bands[0].mood), "영주의 동상: 의심 −10 (한 번만) · 영지 전체 기분 +8 (반경 아님, C-109에도 그대로)")
 	t.stage = 2
-	_check(t.place_block_reason("lord_statue", Vector2i(14, 1)).contains("1채만"), "동상은 1채만")
+	_check(t.place_block_reason("lord_statue", Vector2i(28, 2)).contains("1채만"), "동상은 1채만")
 
 	# 목욕탕: 피로 높은 순 · 피로 −15 · 그날 헌혈 표시
 	for x in t.book.people:
 		x.fatigue = 50
-	_put_building(t, "bathhouse", Vector2i(14, 1))
+	_put_building(t, "bathhouse", Vector2i(28, 2))
 	var lines: Array[String] = []
 	t._evening_visits(lines)
 	_check(t.book.people.all(func(x: Dictionary) -> bool: return int(x.fatigue) == 35 and int(x.get("bath_day", -1)) == t.day) and lines.size() == 1, "목욕탕: 근무가 끝나면 피로 −15 · 오늘 헌혈 +10%")
 	# 선술집: 주인이 없으면 안 열림 → 주인이 있으면 기분 +4
-	var bar: Dictionary = _put_building(t, "tavern", Vector2i(1, 4))
+	var bar: Dictionary = _put_building(t, "tavern", Vector2i(2, 8))
 	t.book.set_job(t.book.people[0], "")  # 주인을 앉힐 쉬는 영지민
 	lines.clear()
 	t._evening_visits(lines)
@@ -4025,9 +4032,9 @@ func _test_c050() -> void:
 		"떠나는 사람: 0웨이브 10%% · 1웨이브 5%% (최소 3) · 2웨이브 2명 · 숨기면 절반 · 이기면 0")
 
 	# 0웨이브 결과: 가까운 비싼 건물 2채 전소 · 영지민 10% · 공포 · 의심 60 · 3일 쉼
-	var near_big: Dictionary = _put_building(s, "dormitory", Vector2i(13, 7))
-	var near_small: Dictionary = _put_building(s, "hovel", Vector2i(13, 12))
-	var far: Dictionary = _put_building(s, "hovel", Vector2i(1, 1))
+	var near_big: Dictionary = _put_building(s, "dormitory", Vector2i(26, 14))
+	var near_small: Dictionary = _put_building(s, "hovel", Vector2i(26, 24))
+	var far: Dictionary = _put_building(s, "hovel", Vector2i(2, 2))
 	var pop: int = s.book.population()
 	var fear_before: int = s.rule_scale
 	var res: Dictionary = HuntersLogic.apply_result(s, 0, {})
@@ -4049,9 +4056,9 @@ func _test_c050() -> void:
 	# 2웨이브 (C-057): 방어선 안 시설이 먼저 부서짐 → 정비 공사 30%, 다 고치면 다시 셈
 	var h := _flat()
 	h.day = 9
-	var house: Dictionary = _put_building(h, "dormitory", Vector2i(13, 7))
+	var house: Dictionary = _put_building(h, "dormitory", Vector2i(26, 14))
 	house.level = 2
-	var fence: Dictionary = _put_building(h, "fence", Vector2i(12, 12))
+	var fence: Dictionary = _put_building(h, "fence", Vector2i(24, 24))
 	_check(int(h.defense_counts().get("fence", 0)) == 1, "방어선 안 울타리 1")
 	var h_lines: Array = HuntersLogic.apply_result(h, 2, {}).lines
 	_check(String(fence.get("damaged", "")) == "broken" and int(fence.days_left) == 1 and String(house.get("damaged", "")) == "" and int(house.level) == 2 and h.defense_counts().is_empty()
@@ -4147,7 +4154,7 @@ func _test_supervise() -> void:
 	t.work_until(t.minute + 300)
 	var meat: int = int(t._got.get("b:%d:day:meat" % lodge.uid, 0))
 	_check(meat >= 2 and meat % 2 == 0, "리라 감독: 사냥막 고기 ×2 (만든 고기 %d)" % meat)
-	var yard: Dictionary = _hut(t, "lumber_yard", Vector2i(6, 0), [t.book.people[1]])
+	var yard: Dictionary = _hut(t, "lumber_yard", Vector2i(12, 0), [t.book.people[1]])
 	_check(t.assign("wolf_child", yard.uid) and t.special(yard, "wolf_child"), "루 → 벌목장 감독: 맞는 건물 (C-059 7장)")
 	t.work_until(t.minute + 300)
 	var wood: int = int(t._got.get("b:%d:day:wood" % yard.uid, 0))
@@ -4242,7 +4249,7 @@ func _test_pick_list() -> void:
 	var t := _flat()
 	var book: ResidentBook = t.book
 	var yard := _built(t, "lumber_yard", Vector2i(0, 0))
-	var mill := _built(t, "lumber_yard", Vector2i(4, 0))
+	var mill := _built(t, "lumber_yard", Vector2i(8, 0))
 	book.people.clear()  # 이 테스트의 네 사람만
 	var a: Dictionary = book.add(book.make("migrant", "human", {"name": "가", "skills": {"wood": 1}}))
 	var b: Dictionary = book.add(book.make("migrant", "human", {"name": "나", "skills": {"wood": 3}}))
@@ -4364,11 +4371,11 @@ func _test_blueprint() -> void:
 	t.work_until(t.minute + 30)
 	_check(float(a.get("work_min", 0.0)) == 0.0, "30분 지나도 안 지어짐")
 	# 둘째: 돌 · 금화만 필요하게 꾸밈 / 셋째: 오두막 그대로
-	t.place("house", Vector2i(3, 0))
+	t.place("house", Vector2i(6, 0))
 	var b: Dictionary = t.buildings[-1]
 	b.cost = {"stone": 4, "gold": 3}
 	b.need = {"stone": 4, "gold": 3}
-	t.place("house", Vector2i(6, 0))
+	t.place("house", Vector2i(12, 0))
 	var c: Dictionary = t.buildings[-1]
 	c.cost = {"wood": 6, "stone": 2, "steel": 1}  # 셋째는 강철이 없어 계속 기다림
 	c.need = c.cost.duplicate()
@@ -4386,7 +4393,7 @@ func _test_blueprint() -> void:
 	_check(not t.is_pending_site(a) and t.wood == 0 and t.stone == 4 and t.bound(a) == {"wood": 6, "stone": 2}, "나무 6이 된 순간 첫째 비용 한꺼번에 차감 (나무 %d · 돌 %d)" % [t.wood, t.stone])
 	_check(not t.is_pending_site(b) and t.gold == 0, "첫째가 빠지면 둘째도 바로 (돌 4 · 금화 3 차감)")
 	# 다른 자원만 쓰는 뒤 현장은 먼저 됨
-	t.place("house", Vector2i(9, 0))
+	t.place("house", Vector2i(18, 0))
 	var d: Dictionary = t.buildings[-1]
 	d.cost = {"gold": 2}
 	d.need = {"gold": 2}
@@ -4394,7 +4401,7 @@ func _test_blueprint() -> void:
 	_check(not t.is_pending_site(d) and t.is_pending_site(c) and t.gold == 0, "금화만 쓰는 뒤 현장은 앞(나무 · 돌 기다림)보다 먼저")
 	t.stone = 0
 	t.logistics.add("wood", 6)
-	t.place("house", Vector2i(12, 0))
+	t.place("house", Vector2i(24, 0))
 	var e: Dictionary = _house_site(t)
 	_check(t.is_pending_site(e) and t.wood == 6, "처음부터 나무가 있어도 앞에 나무를 기다리는 현장이 있으면 줄을 섬")
 	t.blueprint_first(int(e.uid))
@@ -4403,7 +4410,7 @@ func _test_blueprint() -> void:
 	_check(not t.is_pending_site(e) and t.is_pending_site(c) and t.wood == 0, "먼저 ▲ 한 현장부터 차감")
 	# 철거: 예비 현장은 낸 것이 없음 → 돌려받는 것 없음
 	_check(t.wood == 0 and t.stone == 0, "창고 나무 0 · 돌 0 (%d · %d)" % [t.wood, t.stone])
-	t.place("house", Vector2i(0, 4))
+	t.place("house", Vector2i(0, 8))
 	var f: Dictionary = _house_site(t)
 	_check(t.demolish_refund(c).is_empty(), "예비 현장 철거 = 돌려받는 것 없음")
 	t.demolish(int(c.uid))
@@ -4429,7 +4436,7 @@ func _test_blueprint() -> void:
 		if t.under_construction() == 0:
 			break
 	_check(t.under_construction() == 0, "건축공이 현장을 다 지음")
-	t.place("house", Vector2i(4, 4))
+	t.place("house", Vector2i(8, 8))
 	_check(not t.is_pending_site(t.buildings[-1]), "비용이 다 있으면 바로 보통 현장")
 	_check(t.over_capacity({"wood": t.logistics.capacity("wood") + 1}).size() == 1 and t.over_capacity(cost).is_empty(), "비용 > 창고 상한이면 경고 목록")
 
@@ -4482,7 +4489,7 @@ func _test_hunters() -> void:
 	_check(Units.of(b).max_hp >= roundi((load("res://data/units/hunter.tres") as UnitData).max_hp * 1.25) and Units.of(b).display_name == run.hunter(b).name, "★5 궁수: 궁수 틀 × 1.25 · 이름")
 	_check(Array(run.hunter(b).traits).size() == 3 and Array(run.hunter(a).traits).size() == 1, "특성 수: ★5 = 3개 · ★1 = 1개")
 	_check(not run.hunter_room(), "숙소가 없으면 사냥꾼 침대 0")
-	var quarters := _hut(t, "hunters_quarters", Vector2i(4, 0))
+	var quarters := _hut(t, "hunters_quarters", Vector2i(8, 0))
 	_check(run.hunter_beds() == 2 and not run.hunter_room(), "숙소 1레벨 = 침대 2 (2명 있음 → 꽉 참)")
 	quarters.level = 2
 	_check(run.hunter_beds() == 4 and run.hunter_room(), "숙소 2레벨 = 침대 4")
@@ -4515,9 +4522,9 @@ func _test_hunters() -> void:
 		_check(not String(t.rules.hunter_traits[id].text).contains("아직"), "특성 %s: 효과 있음" % String(t.rules.hunter_traits[id].name))
 	run.hunter(a).traits = []
 	_check(run.injury_length(a) == 4, "병원 · 치료소가 없으면 부상 4일")
-	_hut(t, "herb_hut", Vector2i(8, 0))
+	_hut(t, "herb_hut", Vector2i(16, 0))
 	_check(run.injury_length(a) == 2, "치료소 2일")
-	_hut(t, "hospital", Vector2i(12, 0))
+	_hut(t, "hospital", Vector2i(24, 0))
 	_check(run.injury_length(a) == 1, "병원 1일")
 	run.injury_days[a] = 1
 	run._carry_injuries()
@@ -4525,7 +4532,7 @@ func _test_hunters() -> void:
 	var report: Array[String] = []
 	run._hunter_daytime(report)
 	_check(not run.injury_days.has(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("부상이 나았습니다")), "하루 지나면 나음")
-	_hut(t, "training_yard", Vector2i(16, 0))
+	_hut(t, "training_yard", Vector2i(32, 0))
 	run.hunter(b).duty = "train"
 	run.fatigue[b] = 0
 	run.levels["lord"] = 3
@@ -4580,7 +4587,7 @@ func _test_star_sources() -> void:
 	_check(run.sup_list.size() == 1 and t.companions.has(sid) and t.sup_star(sid) == 1 and not Array(t.companions[sid].fit).is_empty() and notes[0].contains("길 잃은 사람"),
 		"길 잃은 사람 → 감독 ★1, 맞는 건물 1개 (%s)" % [notes])
 	_check(t.companion_name(sid) == String(run.sup_list[0].name) and run.tonight_party_ids().find(sid) < 0, "무작위 감독: 이름 · 밤 파티엔 안 나감")
-	var farm := _hut(t, String(Array(t.companions[sid].fit)[0]), Vector2i(20, 0))
+	var farm := _hut(t, String(Array(t.companions[sid].fit)[0]), Vector2i(40, 0))
 	_check(t.assign_block_reason(sid, farm.uid) == "" and t.sup_fits(sid, farm.id), "맞는 건물을 감독할 수 있음 (◎)")
 	# 설득한 포로 · 사냥꾼인데 침대가 꽉 참
 	t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
@@ -4656,7 +4663,7 @@ func _test_rescues() -> void:
 	var qd: QuestData = QuestBoard.data("rc_debt_archer")
 	board.recruit_offer = {"uid": 900, "id": "rc_debt_archer", "name": "토마스"}
 	_check(board.recruit_accept_block().contains("사냥꾼 숙소"), "동료 쪽지: 사냥꾼 숙소가 있어야 받음 (%s)" % board.recruit_accept_block())
-	_hut(t, "hunters_quarters", Vector2i(4, 0)).level = 2  # 침대 4
+	_hut(t, "hunters_quarters", Vector2i(8, 0)).level = 2  # 침대 4
 	_check(board.recruit_accept_block() == "" and board.accept_recruit("hard") and board.recruit_offer.is_empty() and String(board.recruit_active.path) == "hard", "어려운 길로 받기 → 손님방")
 	var food: int = t.food
 	board.start_day([], t.rng)
@@ -4688,7 +4695,7 @@ func _test_rescues() -> void:
 	# 감독관 쪽지: 동료 숙소 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
 	_check(board.recruit_accept_block().contains("동료 숙소"), "감독관 쪽지: 동료 숙소가 있어야 받음")
-	_hut(t, "barracks_rest", Vector2i(8, 0))
+	_hut(t, "barracks_rest", Vector2i(16, 0))
 	board.accept_recruit("easy")
 	t.book.add_new(3, "migrant")
 	dawn.clear()
@@ -4740,7 +4747,7 @@ func _test_rescues() -> void:
 	dawn.clear()
 	run._recruit_dawn(dawn)
 	_check(not run.recruited.has("blacksmith"), "볼크 쉬운 길: 대장간 2레벨 전엔 아직")
-	var smithy := _hut(t, "smithy", Vector2i(12, 0))
+	var smithy := _hut(t, "smithy", Vector2i(24, 0))
 	smithy.level = 2
 	run._recruit_dawn(dawn)
 	_check(run.recruited.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"), "대장간 2레벨 → 아침에 볼크 (감독관)")
@@ -4804,20 +4811,20 @@ func _test_star5() -> void:
 	run.recruit("m_lodge")
 	var sid: String = String(run.sup_list[-1].id)
 	var lodge := _hut(t, "hunting_lodge", Vector2i(0, 0))
-	var smithy := _hut(t, "smithy", Vector2i(4, 0))
+	var smithy := _hut(t, "smithy", Vector2i(8, 0))
 	_check(t.sup_star(sid) == 5 and t.companion_name(sid) == "짐승 무덤지기" and t.assign_block_reason(sid, lodge.uid) == "" and t.assign_block_reason(sid, smithy.uid) != "",
 		"★5 짐승 무덤지기: 사냥막만 감독")
 	_check(t.sup_effect_text(sid).contains("적 1마리"), "★5 효과 글")
 	run.recruit("m_mill")
 	var mid: String = String(run.sup_list[-1].id)
-	var mill := _hut(t, "mill", Vector2i(8, 0))
+	var mill := _hut(t, "mill", Vector2i(16, 0))
 	t.companions[mid].effect_kind = ""
 	var base: float = t.sup_bonus(mid, mill)
 	run.sync_companions_to_territory()
 	_check(is_equal_approx(t.sup_bonus(mid, mill) - base, 1.0 * t.rules.fatigue_supervise_mult[0]), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, t.sup_bonus(mid, mill)])
 	run.recruit("m_training")
 	var tid: String = String(run.sup_list[-1].id)
-	var yard := _hut(t, "training_yard", Vector2i(12, 0))
+	var yard := _hut(t, "training_yard", Vector2i(24, 0))
 	t.assign(tid, yard.uid)
 	_check(is_equal_approx(run._training_mult(), t.rules.spar_ratio[0] * 2.0), "★5 뼈 교관: 대련 경험 ×2 (60% → 120%)")
 	run.dwarf_favor = 40
@@ -4840,7 +4847,7 @@ func _test_star5() -> void:
 	t.dark_merchant.fill(16, t.rng)
 	_check(not t.dark_merchant.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "contract" and e.id == contract[0].id), "이미 있는 ★5는 계약서에 안 나옴")
 	# 전설 사냥꾼
-	_hut(t, "hunters_quarters", Vector2i(16, 0)).level = 3
+	_hut(t, "hunters_quarters", Vector2i(32, 0)).level = 3
 	run.recruit("h_nia")
 	_check(run.hunter_list.any(func(h: Dictionary) -> bool: return h.named == "h_nia" and int(h.star) == 5 and h.job == "archer"), "구하면 ★5 궁수 니아")
 	_check(run.rescue_usable(RunState.rescue_data("h_ironclaw")) and run.rescue_usable(RunState.rescue_data("h_cecil")), "수인 · 힐러 ★5 (쇠발톱 · 세실)도 나옴 (C-121)")
@@ -5068,12 +5075,12 @@ func _test_territory_reasons() -> void:
 	_check(not t.reasons.cough_due(t.day) and t.book.people[0].memories.any(func(mm: Dictionary) -> bool: return int(mm.value) == -t.rules.reason_cough_mood), "무시한다: 기분 −3")
 	var c := _flat()
 	c.reasons.choose_cough("clinic")
-	c.buildings.append({"uid": 9901, "id": "herb_hut", "pos": Vector2i(40, 40), "level": 1, "days_left": 0})
+	c.buildings.append({"uid": 9901, "id": "herb_hut", "pos": Vector2i(80, 80), "level": 1, "days_left": 0})
 	var lines: Array[String] = []
 	c.reasons.check_clinic_built(lines)
 	_check(c.reasons.cough == "built" and lines.size() == 1 and c.book.people[0].memories.any(func(mm: Dictionary) -> bool: return String(mm.text) == "치료소가 생겼다"), "서두른 치료소가 완공되면 기분 +3")
 	var h := _flat()
-	h.buildings.append({"uid": 9902, "id": "herb_hut", "pos": Vector2i(40, 40), "level": 1, "days_left": 0})
+	h.buildings.append({"uid": 9902, "id": "herb_hut", "pos": Vector2i(80, 80), "level": 1, "days_left": 0})
 	_check(h.reasons.cough_auto().contains("다행히 치료소"), "이미 치료소가 있으면 기분 +2")
 	# 큰길 봉쇄
 	var mk := _flat()
@@ -5230,18 +5237,23 @@ func _test_unlock_chain() -> void:
 	_check(run.sync_unlocks().size() == 3, "첫 돌 (어디서든 같은 기록) → 공동 숙소 · 우물 · 조각상")
 	u.note("first_cook")
 	_check(run.sync_unlocks().is_empty() and not u.is_open("forager_hut"), "식당 첫 요리로는 안 열림 (C-177)")
-	_check(u.is_next(TerritoryLogic.building_data("fishing_hut"), t) and t.build_lock("fishing_hut").begins_with("영지민 8명이 되면"), "낚시터 · 사냥막 · 채집꾼 오두막: 회색 칸 「영지민 8명이 되면」 (%s)" % t.build_lock("fishing_hut"))
+	_check(not u.is_next(TerritoryLogic.building_data("fishing_hut"), t) and t.build_lock("fishing_hut").begins_with("지하 연구실: 「낚시」"), "낚시터 · 사냥막 · 채집꾼 오두막: 지하 연구 「먹거리 · 사냥」 뒤 (지하실 전엔 회색 칸도 없음, C-180: %s)" % t.build_lock("fishing_hut"))
 	while t.book.population() < 8:
 		t.book.add(t.book.make("native"))
+	_check(run.sync_unlocks().is_empty(), "영지민 8명으로는 안 열림 (C-180)")
+	for id: String in ["forage", "fishing", "trapping"]:
+		t.research.done[id] = true
 	var food: Array[String] = run.sync_unlocks()
 	food.sort()
-	_check(food == ["fishing_hut", "forager_hut", "hunting_lodge"] and u.fresh.has("fishing_hut"), "영지민 8명 → 낚시터 · 사냥막 · 채집꾼 오두막 「새로」 (%s)" % [food])
-	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "residents:8" and String(a.sebas).contains("인간은 많이 먹으니까요")), "세바스 한 줄은 영지민 8명 때")
+	_check(food == ["fishing_hut", "forager_hut", "hunting_lodge"] and u.fresh.has("fishing_hut"), "연구 채집 · 낚시 · 덫 사냥 → 채집꾼 오두막 · 낚시터 · 사냥막 「새로」 (%s)" % [food])
+	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "research:forage" and String(a.sebas).contains("인간은 많이 먹으니까요")), "세바스 한 줄은 채집 연구 때")
+	for id: String in ["forage", "fishing", "trapping"]:
+		t.research.done.erase(id)
 	u.announce.clear()
 	_check(not u.is_open("hunters_guild"), "사냥 건물은 첫 귀환 전엔 잠김")
 	u.note("night_return")
 	_check(run.sync_unlocks().size() == 2, "첫 밤 귀환 → 사냥꾼 숙소 · 사냥 길드")
-	t.buildings.append({"uid": 9001, "id": "storehouse", "pos": Vector2i(-50, -50), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
+	t.buildings.append({"uid": 9001, "id": "storehouse", "pos": Vector2i(-100, -100), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
 	# ② · ③ 재료 고리는 없어짐 (C-154): 창고 완공 · 첫 판자 · 마석 원석 · 철광석 10 · 강철 · 동료 2 · 송곳니로는 안 열림 → 지하 연구
 	t.logistics.produce("plank", 1)
 	t.items["mana_ore"] = 1
@@ -5261,21 +5273,21 @@ func _test_unlock_chain() -> void:
 	_check(run.sync_unlocks() == (["sawmill"] as Array[String]), "연구 「목공」 끝 → 제재소")
 	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "research:woodwork"), "알림은 연구 키로 (화면은 「연구 끝」 줄이 대신)")
 	# 강철 업그레이드 (C-154: 연구 「제련」 뒤)
-	t.buildings.append({"uid": 9005, "id": "storehouse", "pos": Vector2i(-50, -50), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
+	t.buildings.append({"uid": 9005, "id": "storehouse", "pos": Vector2i(-100, -100), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
 	var store: Dictionary = t.buildings[-1]
 	_check(t.upgrade_cost(store).get("steel", 0) == 2, "창고 3레벨 강철 2")
 	_rich(t)
 	t.stage = 2
 	_check(t.upgrade_block_reason(int(store.uid)) == "지하 연구실: 「제련」 연구 뒤에 열립니다", "제련 전엔 강철 업그레이드를 못 함 (%s)" % t.upgrade_block_reason(int(store.uid)))
 	t.research.done["smelting"] = true
-	_check(t.upgrade_block_reason(int(store.uid)) == "", "제련 뒤엔 강철 업그레이드가 열림 (%s)" % t.upgrade_block_reason(int(store.uid)))
+	_check(t.upgrade_block_reason(int(store.uid)).begins_with("영지민 30명"), "제련 뒤엔 다음 조건 「영지민 30」 (C-184) (%s)" % t.upgrade_block_reason(int(store.uid)))
 	var lifted: Array[String] = run.sync_unlocks()
 	_check(lifted.has("smelter") and lifted.has("big_house") and lifted.has("plaza") and lifted.has("lord_statue"), "제련 → 제련소 · 승급 (2단계) → 큰 집 · 광장 · 영주의 동상 (%s)" % [lifted])
 	t.stage = 1
-	t.buildings.append({"uid": 9002, "id": "herb_hut", "pos": Vector2i(-60, -60), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
+	t.buildings.append({"uid": 9002, "id": "herb_hut", "pos": Vector2i(-120, -120), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
 	_check(run.sync_unlocks().has("hospital"), "치료소 2레벨 → 병원 · 목욕탕")
 	_check(not u.stage_line, "승급 진행 줄은 대장간 전엔 없음")
-	t.buildings.append({"uid": 9003, "id": "smithy", "pos": Vector2i(-70, -70), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
+	t.buildings.append({"uid": 9003, "id": "smithy", "pos": Vector2i(-140, -140), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
 	run.sync_unlocks()
 	_check(u.stage_line, "대장간 첫 완공 → 승급 진행 줄")
 	# 저장
@@ -5306,8 +5318,10 @@ func _test_research() -> void:
 	var hours: int = 0
 	for id: String in ResearchLogic.order():
 		hours += ResearchLogic.data(id).hours
-	_check(ResearchLogic.all().size() == 18 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 6 and hours == 268,
-		"1막 연구 나무 18칸 · 6줄 · 268시간, 「마력」 없음 (C-170, %d시간)" % hours)
+	_check(ResearchLogic.all().size() == 21 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 6 and hours == 292,
+		"1막 연구 나무 21칸 (먹거리 3칸 C-180) · 6줄 · 292시간, 「마력」 없음 (C-170, %d시간)" % hours)
+	_check(ResearchLogic.data("forage").lane == "food" and ResearchLogic.data("forage").parents.is_empty() and ResearchLogic.data("trapping").opens_building[0] == "hunting_lodge" and ResearchLogic.data("horses").parents.has("trapping"),
+		"먹거리 갈래: 채집 (처음 칸) → 낚시 → 덫 사냥 (사냥막) → 말 다루기 (C-180)")
 	_check(not TerritoryLogic.buildable_list(9).any(func(d: BuildingData) -> bool: return d.id == "mana_plant") and TerritoryLogic.building_data("mana_plant") != null, "마력 발전소: 짓기 목록에 없음 (데이터는 남음, 지은 건물은 그대로)")
 	var old_r := ResearchLogic.new()
 	old_r.load_dict({"open": true, "level": 2, "done": ["mana_cut", "alchemy", "mana"], "current": "mana", "left_min": 100.0})
@@ -5352,7 +5366,7 @@ func _test_research() -> void:
 	t.start_day()
 	_check(absf(r.left_min - 140.0) < 0.5, "night_work · start_day를 또 불러도 두 번 안 셈")
 	# 효과
-	var clinic: Dictionary = {"uid": 9301, "id": "herb_hut", "pos": Vector2i(-80, -80), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var clinic: Dictionary = {"uid": 9301, "id": "herb_hut", "pos": Vector2i(-160, -160), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
 	t.buildings.append(clinic)
 	var slots0: int = t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus")
 	r.done["checkup"] = true
@@ -5374,21 +5388,24 @@ func _test_research() -> void:
 	_check(got == ["bellows", "kiln", "mine_shaft", "woodwork"] and not old.research.open, "옛 저장: 제재소 · 벽돌 가마 · 대장간 → 목공 · 가마 · 갱도 · 풀무 끝 (지하실은 런이 엶, %s)" % [got])
 
 
-## C-148 집 2레벨 (buildings.md 2-1장): 오두막 · 공동 숙소만, 승급 뒤 · 값이 바뀜 · 움막은 1레벨뿐
+## C-148 집 2레벨 (buildings.md 2-1장): 오두막 · 공동 숙소만, 조건 = 제재소 · 벽돌 가마 (C-184) · 값이 바뀜 · 움막은 1레벨뿐
 func _test_home_level2() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var t: TerritoryLogic = _open(run.territory)
 	_rich(t)
-	var hut: Dictionary = {"uid": 9101, "id": "house", "pos": Vector2i(-40, -40), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
-	var dorm: Dictionary = {"uid": 9102, "id": "dormitory", "pos": Vector2i(-50, -50), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
-	var hovel: Dictionary = {"uid": 9103, "id": "hovel", "pos": Vector2i(-60, -60), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var hut: Dictionary = {"uid": 9101, "id": "house", "pos": Vector2i(-80, -80), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var dorm: Dictionary = {"uid": 9102, "id": "dormitory", "pos": Vector2i(-100, -100), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
+	var hovel: Dictionary = {"uid": 9103, "id": "hovel", "pos": Vector2i(-120, -120), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
 	t.buildings.append_array([hut, dorm, hovel])
 	t.stage = 1
-	_check(t.upgrade_block_reason(9101) == "승급 의식 뒤에 열립니다", "승급 전엔 집 2레벨 못 올림 (%s)" % t.upgrade_block_reason(9101))
+	_check(t.upgrade_block_reason(9101) == "제재소가 있어야 합니다", "제재소 · 벽돌 가마 전엔 집 2레벨 못 올림 (%s)" % t.upgrade_block_reason(9101))
 	_check(t.upgrade_block_reason(9103) == "업그레이드 없음", "움막은 2레벨 없음 (%s)" % t.upgrade_block_reason(9103))
-	t.stage = 2
-	_check(t.upgrade_block_reason(9101) == "" and t.upgrade_block_reason(9102) == "", "승급 뒤엔 오두막 · 공동 숙소 올림")
+	t.buildings.append({"uid": 9104, "id": "sawmill", "pos": Vector2i(-140, -140), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
+	_check(t.upgrade_block_reason(9101) == "벽돌 가마가 있어야 합니다", "제재소만으론 아직 (%s)" % t.upgrade_block_reason(9101))
+	t.buildings.append({"uid": 9105, "id": "brick_kiln", "pos": Vector2i(-160, -160), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
+	var dorm_reqs: Array[Dictionary] = t.upgrade_conditions(dorm)
+	_check(t.upgrade_block_reason(9101) == "" and dorm_reqs.size() == 2 and String(dorm_reqs[1].text).begins_with("영지민 12명"), "승급 전에도 제재소 · 벽돌 가마가 있으면 오두막 올림, 공동 숙소는 영지민 12도 (%s)" % [dorm_reqs])
 	_check(t.upgrade_cost(hut) == {"plank": 3, "brick": 4} and t.upgrade_cost(dorm) == {"plank": 6, "brick": 8}, "비용: 판자 3 · 벽돌 4 / 판자 6 · 벽돌 8 (%s · %s)" % [t.upgrade_cost(hut), t.upgrade_cost(dorm)])
 	var before: int = t.housing()
 	_check(t.home_sleep(hut) == 7 and t.home_beds(dorm) == 8 and t.home_mood_of(dorm).size() == 2, "1레벨 값 그대로 (오두막 −7 · 숙소 8명 · 코 고는 소리)")
@@ -5513,7 +5530,7 @@ func _test_rule_scale() -> void:
 	h.residents = 2
 	_plain(h)
 	h.castle.add_prisoner("bandit")
-	var gallows: Dictionary = _put_building(h, "gallows", Vector2i(3, 0))
+	var gallows: Dictionary = _put_building(h, "gallows", Vector2i(6, 0))
 	h._on_completed(gallows, "완공", [] as Array[String])
 	h.castle.prisoner_action(int(h.castle.prisoners[0].id), "execute")
 	_check(h.rule_scale == -20 and h.secret.scale_name() == "엄격", "교수대 −10 + 처형 −10 → −20 「엄격」 (%d)" % h.rule_scale)
@@ -6088,8 +6105,8 @@ func _test_scale_links() -> void:
 	var t := _flat()
 	var book: ResidentBook = t.book
 	var yard := _built(t, "lumber_yard", Vector2i(0, 0))
-	var quarry := _built(t, "quarry", Vector2i(4, 0))
-	var shop := _built(t, "carpenter", Vector2i(0, 4))
+	var quarry := _built(t, "quarry", Vector2i(8, 0))
+	var shop := _built(t, "carpenter", Vector2i(0, 8))
 	book.people.clear()
 	var a: Dictionary = book.add(book.make("migrant", "human", {"name": "가", "skills": {"wood": 3}}))
 	var b: Dictionary = book.add(book.make("migrant", "human", {"name": "나", "skills": {"stone": 2}}))
@@ -6121,7 +6138,7 @@ func _test_scale_links() -> void:
 	# 공사 거들기: 건축공이 도착해 짓는 현장마다 노는 1명
 	book.seat(c, 0)
 	c.erase("self_off_day")
-	t.place("house", Vector2i(12, 0))
+	t.place("house", Vector2i(24, 0))
 	var site: Dictionary = t.buildings[-1]
 	site.days_left = 1
 	book.assign_helpers()

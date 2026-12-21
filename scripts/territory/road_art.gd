@@ -28,12 +28,29 @@ static func paint(fill: Callable, rect: Rect2, kind: String, c: Vector2i, same: 
 						fill.call(stone, Color(0.58, 0.58, 0.6) if (col + row + c.x) % 2 == 0 else Color(0.53, 0.54, 0.56))
 			if absi(c.x * 13 + c.y * 29) % 4 == 0:  # 틈에 이끼 조금
 				fill.call(Rect2(rect.position + Vector2(7.0 * px, 7.0 * px), Vector2(2.0 * px, px)), Color(0.35, 0.5, 0.3))
-		_:
-			edge = Color(0.36, 0.28, 0.2)
-			fill.call(rect, Color(0.58, 0.48, 0.34))
-			for k in 3:
+		_:  # 흙길 (2026-12-21 스타듀 느낌): 밝은 흙 + 자갈 + 가장자리는 풀이 살짝 덮고 위쪽은 그늘
+			fill.call(rect, Color("d9a467"))
+			for k in 5:
 				var h: int = absi(c.x * 73 + c.y * 37 + k * 19) % 169
-				fill.call(Rect2(rect.position + Vector2((h % 13 + 2) * px, (floori(h / 13.0) + 2) * px), Vector2(px, px) * 1.5), Color(0.68, 0.6, 0.47))
+				var at: Vector2 = rect.position + Vector2((h % 13 + 2) * px, (floori(h / 13.0) + 2) * px)
+				if k < 2:
+					fill.call(Rect2(at, Vector2(px * 2, px)), Color("d6cdbb"))
+					fill.call(Rect2(at + Vector2(0, px), Vector2(px * 2, px)), Color("8f8576"))
+				else:
+					fill.call(Rect2(at, Vector2(px, px)), Color("ecc088") if k % 2 == 0 else Color("bb854d"))
+			var lip: float = maxf(px, 1.0)
+			if not same.call(Vector2i.UP):
+				fill.call(Rect2(rect.position + Vector2(0, lip), Vector2(rect.size.x, lip)), Color("926036"))
+				fill.call(Rect2(rect.position, Vector2(rect.size.x, lip)), Color("5aa636"))
+			if not same.call(Vector2i.DOWN):
+				fill.call(Rect2(rect.position + Vector2(0, rect.size.y - lip), Vector2(rect.size.x, lip)), Color("78c244"))
+			if not same.call(Vector2i.LEFT):
+				fill.call(Rect2(rect.position, Vector2(lip, rect.size.y)), Color("78c244"))
+				fill.call(Rect2(rect.position + Vector2(lip, 0), Vector2(lip, rect.size.y)), Color("bb854d"))
+			if not same.call(Vector2i.RIGHT):
+				fill.call(Rect2(rect.position + Vector2(rect.size.x - lip, 0), Vector2(lip, rect.size.y)), Color("78c244"))
+				fill.call(Rect2(rect.position + Vector2(rect.size.x - 2 * lip, 0), Vector2(lip, rect.size.y)), Color("bb854d"))
+			return
 	var w: float = maxf(px * 1.5, 1.0)
 	if not same.call(Vector2i.UP):
 		fill.call(Rect2(rect.position, Vector2(rect.size.x, w)), edge)

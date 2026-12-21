@@ -18,7 +18,7 @@ const NEEDS_PEAK: Dictionary = {"ore": "mine", "grain": "farm"}
 const SEBAS: Dictionary = {
 	"first_res:wood": "나무가 들어왔습니다. 이제 제대로 된 집을 지을 수 있겠군요.",
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
-	"residents:8": "재료가 금방 바닥나겠습니다. 인간은 많이 먹으니까요.",  # C-177: 첫 요리 → 영지민 8명
+	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }

@@ -4,7 +4,7 @@ extends Control
 ## 웹으로 치면 전체 화면 비주얼 노벨 컴포넌트. 데이터는 StoryScript (data/scenes/*.tres), 오프닝 · 엔딩 · 감찰관 등에 다시 씀.
 ## 넘기기: 클릭 · ui_accept (Space · Enter · 패드 A). 글이 찍히는 중이면 한 번에 다 보이고, 다시 누르면 다음 대사.
 ## 「건너뛰기」 · ui_cancel(Esc) = 바로 끝. 끝나면 finished. 보는 동안 영지 시계는 멈춤 (영지 화면이 이 창을 창으로 셈).
-## 도형 단계: 인물은 색 동그라미 + 이름표 (표정은 이름표 아래 작은 글)
+## 인물: 미라벨 · 세바스는 도트 초상 (표정 = Portraits), 그 밖은 색 동그라미 + 이름표 (표정은 이름표 아래 작은 글)
 
 signal finished
 
@@ -72,8 +72,8 @@ func _ready() -> void:
 	_art.draw.connect(_draw_art)
 	add_child(_art)
 	_say_style = StyleBoxFlat.new()
-	_say_style.bg_color = Color(0.05, 0.03, 0.06, 0.88)
-	_say_style.border_color = Color(0.85, 0.68, 0.32, 0.7)
+	_say_style.bg_color = Color(MoonTheme.PARCH, 0.95)
+	_say_style.border_color = MoonTheme.SILVER
 	_say_style.border_width_top = 2
 	_say_style.set_content_margin_all(14)
 	_say_style.content_margin_left = 28
@@ -315,17 +315,26 @@ func _draw_art() -> void:
 			_art.draw_circle(Vector2(view.x * 0.15, view.y * 0.3), 34, Color(1.0, 0.75, 0.5, 0.8))
 			_art.draw_rect(Rect2(view.x * 0.55, view.y * 0.4, 220, 110), Color(0.35, 0.27, 0.2))
 			_art.draw_line(Vector2(view.x * 0.55, view.y * 0.4), Vector2(view.x * 0.55 + 220, view.y * 0.48), Color(0.2, 0.15, 0.1), 6)
-	_draw_person(_left, Vector2(view.x * 0.26, view.y * 0.48))
-	_draw_person(_right, Vector2(view.x * 0.74, view.y * 0.48))
+	_draw_person(_left, Vector2(view.x * 0.26, view.y * 0.48), true)
+	_draw_person(_right, Vector2(view.x * 0.74, view.y * 0.48), false)
 
 
-func _draw_person(slot: String, at: Vector2) -> void:
+func _draw_person(slot: String, at: Vector2, left: bool) -> void:
 	var who: String = _who(slot)
 	if who == "" or not PEOPLE.has(who):
 		return
 	var info: Array = PEOPLE[who]
 	var lit: bool = _speaker == "" or _speaker == who
 	var shade: float = 1.0 if lit else DIM
+	var tex: Texture2D = Portraits.texture(Portraits.face_of(who, _face(slot))) if who in ["mirabel", "sebas"] else null
+	if tex != null:  # 도트 초상: 대사 상자 위에 섬 (말하지 않는 쪽은 어둡게)
+		var view: Vector2 = _art.size
+		var box_top: float = view.y - maxf(_box.size.y, 124.0)
+		var ph: float = minf(DialogBox.PORTRAIT_H, view.y * 0.62)
+		var pw: float = ph * float(tex.get_width()) / float(tex.get_height())
+		var px: float = view.x * 0.06 if left else view.x * 0.94 - pw
+		_art.draw_texture_rect(tex, Rect2(Vector2(px, box_top + DialogBox.PORTRAIT_SINK - ph), Vector2(pw, ph)), false, Color(shade, shade, shade, 1.0))
+		return
 	var color: Color = (info[1] as Color) * Color(shade, shade, shade, 1.0)
 	_art.draw_circle(at, 72, color)
 	_art.draw_arc(at, 72, 0, TAU, 48, Color(1, 1, 1, 0.25 * shade), 2)

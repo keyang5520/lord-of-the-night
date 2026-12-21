@@ -6,7 +6,7 @@
 script = ExtResource("1_tbikg")
 id = "farm"
 display_name = "농장"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_wood = 20
 build_seconds = 240
 unlock_by = "start"
@@ -19,3 +19,4 @@ worker = "농부"
 purpose = "사람을 넣으면 곡식을 거둠"
 tooltip = PackedStringArray("식량 칸 3: 한 명 40분 → 곡식 1")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

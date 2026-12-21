@@ -6,7 +6,7 @@
 script = ExtResource("1_1fj27")
 id = "training_yard"
 display_name = "대련장"
-size = Vector2i(3, 2)
+size = Vector2i(6, 4)
 cost_wood = 20
 cost_stone = 15
 cost_plank = 5
@@ -23,3 +23,4 @@ max_count = 1
 max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("level:hunters_guild:2", "")

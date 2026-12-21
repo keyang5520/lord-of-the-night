@@ -20,3 +20,4 @@ category = "decor"
 purpose = "밤길을 밝히는 꾸미기"
 tooltip = PackedStringArray("밤길을 밝히는 등 (꾸미기)")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

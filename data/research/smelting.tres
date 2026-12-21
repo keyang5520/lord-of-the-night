@@ -9,6 +9,7 @@ display_name = "제련"
 glyph = "철"
 row = 5
 col = 0.2
+step = 5
 parents = PackedStringArray("bellows")
 opens_building = PackedStringArray("smelter")
 opens_upgrade = "steel_upgrades"

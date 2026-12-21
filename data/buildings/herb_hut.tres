@@ -6,7 +6,7 @@
 script = ExtResource("1_8ysyf")
 id = "herb_hut"
 display_name = "치료소"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 10
 cost_wood = 10
 cost_stone = 5
@@ -23,3 +23,4 @@ tooltip = PackedStringArray("주인 칸 1 (약초사)", "하루 검진 3명 (2�
 max_level = 2
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("research:healing_prayer|built:well", "")

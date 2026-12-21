@@ -6,6 +6,7 @@
 script = ExtResource("1_48pbu")
 id = "donor_fountain"
 display_name = "피의 분수"
+size = Vector2i(2, 2)
 cost_gold = 20
 cost_stone = 15
 cost_brick = 5
@@ -21,3 +22,4 @@ tooltip = PackedStringArray("붉은 물이 솟는 분수 · 효과 없음", "설
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

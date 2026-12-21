@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>
+body { width: 1152px; height: 420px; }
+.B { position: absolute; left: 50%; transform: translateX(-50%); }
+/* 카드 줄 */
+.cards { bottom: 142px; padding: 10px 12px 12px; width: 880px; }
+.cards .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cards .hd b { font-size: 15px; }
+.cards .hd .sp { flex: 1; }
+.cards .hd .x { width: 22px; height: 22px; border: 1.5px solid var(--ink2); border-radius: 5px; display: grid; place-items: center; font-weight: 800; font-size: 12px; }
+.row { display: flex; gap: 8px; }
+.card { position: relative; width: 112px; height: 150px; border-radius: 10px; border: 2px solid #d8c294; background: #fbf3df; display: flex; flex-direction: column; align-items: center; padding: 6px 4px; }
+.card .pic { height: 74px; display: flex; align-items: flex-end; justify-content: center; }
+.card .pic img { max-height: 72px; max-width: 76px; image-rendering: pixelated; }
+.card b { font-size: 13px; margin-top: 4px; }
+.card .cost { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 4px; font-size: 11px; font-weight: 700; }
+.card .cost span { display: inline-flex; align-items: center; gap: 1px; }
+.card .cost img { width: 13px; height: 13px; image-rendering: pixelated; }
+.card .cost .z { color: var(--blood); }
+.card .size { position: absolute; top: 5px; left: 6px; font-size: 10px; color: var(--ink3); font-weight: 800; }
+.card .new { position: absolute; top: -9px; right: 6px; font-size: 10px; font-weight: 800; color: #fff; background: var(--blood); border-radius: 8px; padding: 1px 6px; }
+.card.hov { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,162,74,.45); transform: translateY(-4px); }
+.card.lock { background: #e6d8b8; border-style: dashed; }
+.card.lock .pic img { filter: grayscale(1) brightness(.75); opacity: .55; }
+.card.lock b { color: var(--ink3); }
+.card.lock .why { font-size: 10.5px; color: var(--ink2); font-weight: 700; text-align: center; margin-top: 3px; line-height: 1.3; }
+.card .lk { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); width: 26px; height: 26px; border-radius: 50%; background: var(--walnut2); border: 2px solid var(--gold); display: grid; place-items: center; font-size: 12px; }
+.card .built { font-size: 10.5px; color: var(--moss); font-weight: 800; }
+/* 아래 바 */
+.bar0 { bottom: 10px; padding: 8px 12px 10px; display: flex; gap: 0; align-items: flex-end; }
+.grp { display: flex; flex-direction: column; gap: 4px; padding: 0 9px; }
+.grp + .grp { border-left: 2px solid var(--parch-line); }
+.grp .lb { font-size: 12px; font-weight: 800; color: var(--ink2); padding-left: 2px; }
+.grp .lb::before { content: "◆ "; color: var(--blood); font-size: 10px; }
+.grp .btns { display: flex; gap: 6px; }
+.cat { width: 66px; height: 80px; border-radius: 10px; border: 2px solid #d8c294; background: linear-gradient(180deg, #fbf3df, #f1e2bd); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 5px; position: relative; box-shadow: 0 2px 0 #c9ad78; }
+.cat img { max-height: 46px; max-width: 54px; image-rendering: pixelated; }
+.cat span { font-size: 12.5px; font-weight: 800; margin-top: 2px; }
+.cat.on { border-color: var(--walnut); background: linear-gradient(180deg, #fff3cc, #f3d98f); box-shadow: 0 0 0 3px var(--gold), 0 2px 0 #8a6a2a; }
+.cat.tool { background: linear-gradient(180deg, #f3e1d8, #e8cbbd); border-color: #c99c8c; }
+.cat.tool.dm span { color: var(--blood); }
+.cat.locked { background: #ddd0b0; border-color: #c3b18a; }
+.cat.locked img { filter: grayscale(1); opacity: .45; }
+.cat.locked span { color: var(--ink3); }
+.cat .lk { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--walnut2); display: grid; place-items: center; font-size: 9px; }
+.cat .dot { position: absolute; top: 4px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--blood); border: 2px solid #fff4dc; }
+.road { width: 46px; height: 26px; background: #a77a49; transform: rotate(0deg); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); margin-bottom: 10px; box-shadow: inset 0 -3px 0 #7d5530; }
+.big { width: 92px; height: 92px; }
+</style></head>
+<body class="stage">
+
+<div class="cards B win">
+  <div class="hd"><img src="../../../../assets/pixel/td/buildings/lumber_yard.png" style="height:22px;image-rendering:pixelated"><b>재료</b><span class="muted" style="font-size:12px;font-weight:700">· 7채 중 5채 지을 수 있음</span><span class="sp"></span><span class="muted" style="font-size:11.5px;font-weight:700">비용이 모자라도 「예비로 놓기」 돼요</span><span class="x">✕</span></div>
+  <div class="row">
+    <div class="card"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/lumber_yard.png"></div><b>벌목장</b><div class="cost"><span><img src="../../../../assets/pixel/icons/gold.png">10</span><span><img src="../../../../assets/pixel/icons/wood.png">5</span><span><img src="../../../../assets/pixel/icons/stone.png">5</span></div><div class="built">지음 2채</div></div>
+    <div class="card hov"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/quarry.png"></div><b>채석장</b><div class="cost"><span><img src="../../../../assets/pixel/icons/gold.png">10</span><span><img src="../../../../assets/pixel/icons/wood.png">10</span></div><div class="built muted">아직 없음</div></div>
+    <div class="card"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/storehouse.png"></div><b>창고</b><div class="cost"><span><img src="../../../../assets/pixel/icons/wood.png">15</span><span><img src="../../../../assets/pixel/icons/stone.png">5</span></div><div class="built">지음 1채</div></div>
+    <div class="card"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/carpenter.png"></div><b>건축소</b><div class="cost"><span><img src="../../../../assets/pixel/icons/wood.png">10</span><span><img src="../../../../assets/pixel/icons/stone.png">5</span></div><div class="built">지음 1채</div></div>
+    <div class="card"><span class="new">● 새로</span><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/sawmill.png"></div><b>제재소</b><div class="cost"><span><img src="../../../../assets/pixel/icons/wood.png">10</span><span class="z"><img src="../../../../assets/pixel/icons/stone.png">5</span></div><div class="built muted">돌 모자람</div></div>
+    <div class="card lock"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/brick_kiln.png"></div><span class="lk">🔒</span><b>벽돌 가마</b><div class="why">지하 연구<br>「가마」 뒤</div></div>
+    <div class="card lock"><span class="size">4×4</span><div class="pic"><img src="../../../../assets/pixel/td/buildings/mine.png"></div><span class="lk">🔒</span><b>광산</b><div class="why">지하 연구<br>「갱도」 뒤</div></div>
+  </div>
+</div>
+
+<div class="bar0 B win">
+  <div class="grp"><div class="lb">도구</div><div class="btns">
+    <div class="cat tool"><img src="../../../../assets/pixel/icons/select.png" style="width:30px;margin-bottom:8px"><span>선택</span></div>
+    <div class="cat tool"><div class="road"></div><span>도로</span></div>
+    <div class="cat tool dm"><img src="../../../../assets/pixel/icons/demolish.png" style="width:30px;margin-bottom:8px"><span>철거</span></div>
+  </div></div>
+  <div class="grp"><div class="lb">살림</div><div class="btns">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/house.png"><span>집</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/farm.png"><span>먹거리</span></div>
+    <div class="cat on"><img src="../../../../assets/pixel/td/buildings/lumber_yard.png"><span>재료</span><i class="dot"></i></div>
+  </div></div>
+  <div class="grp"><div class="lb">마을</div><div class="btns">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/well.png"><span>마을</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/hunters_guild.png"><span>사냥</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/herb_hut.png"><span>복지</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/fountain.png"><span>장식</span></div>
+  </div></div>
+  <div class="grp"><div class="lb">성의 위엄</div><div class="btns">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/watchtower.png"><span>방어</span></div>
+    <div class="cat locked"><img src="../../../../assets/pixel/td/buildings/bat_nest.png"><span>설계도</span><i class="lk">🔒</i></div>
+    <div class="cat locked"><img src="../../../../assets/pixel/td/buildings/lord_statue.png"><span>기념물</span><i class="lk">🔒</i></div>
+  </div></div>
+</div>
+
+</body></html>

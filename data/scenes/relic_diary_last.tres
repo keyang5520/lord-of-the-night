@@ -6,4 +6,4 @@
 script = ExtResource("1_s")
 id = "relic_diary_last"
 title = "붉은달 성의 유품 ③ 일기 마지막 장 (C-138 영주 집 4레벨, 3막 실마리, 대사 임시 — writer가 다듬음)"
-pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "일기의 마지막 장은 급하게 쓰였다. 잉크가 번져 있다."}, {"kind": "narr", "text": "「오늘 밤이 마지막이라면 — 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」"}, {"who": "mirabel", "kind": "thought", "text": "문을 맡겨? 그 배신자에게? …어머니, 무슨 뜻이었어요."}, {"who": "sebas", "kind": "say", "text": "……"}, {"kind": "narr", "text": "세바스는 대답하지 않았다. 일기장을 덮는 손이 조금 떨렸다."}]}])
+pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "일기의 마지막 장은 급하게 쓰였다. 잉크가 번져 있다."}, {"kind": "narr", "text": "「오늘 밤이 마지막이라면 — 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」"}, {"who": "mirabel", "kind": "thought", "face": "mirabel/angry", "text": "문을 맡겨? 그 배신자에게? …어머니, 무슨 뜻이었어요."}, {"who": "sebas", "kind": "say", "face": "sebas/sigh", "text": "……"}, {"kind": "narr", "text": "세바스는 대답하지 않았다. 일기장을 덮는 손이 조금 떨렸다."}]}])

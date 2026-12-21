@@ -6,7 +6,7 @@
 script = ExtResource("1_1a87u")
 id = "lord_hall"
 display_name = "영주의 연회장"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_gold = 60
 cost_wood = 20
 cost_plank = 15
@@ -24,3 +24,4 @@ tooltip = PackedStringArray("7일마다 연회: 기분 +10 · 의심 −10", "�
 max_count = 1
 blueprint = true
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

@@ -83,6 +83,8 @@ extends Resource
 @export var upgrade_items: Array[Dictionary] = []
 ## 레벨별 밤 보너스 id: [2레벨, 3레벨] (weapon_atk_1, drain_plus_10 …)
 @export var night_bonuses: PackedStringArray = []
+## 레벨별 업그레이드 조건 (C-184): [2레벨, 3레벨], 한 칸 = "종류:값|종류:값" (built:id · level:id:n · residents:n · companions:n · research:id · stage:n)
+@export var upgrade_reqs: PackedStringArray = []
 
 
 ## 건설비: {gold, wood, stone, steel, blood, plank, brick} (0인 것도 포함) + 마법 재료 (C-112)

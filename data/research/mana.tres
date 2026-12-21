@@ -8,6 +8,7 @@ id = "mana"
 display_name = "마력"
 glyph = "력"
 row = 7
+step = 7
 parents = PackedStringArray("mana_cut", "alchemy")
 opens_building = PackedStringArray("mana_plant")
 cost = {

@@ -6,6 +6,7 @@
 script = ExtResource("1_vyvfp")
 id = "statue"
 display_name = "조각상"
+size = Vector2i(2, 2)
 cost_stone = 5
 build_seconds = 60
 unlock_by = "first_res"
@@ -16,3 +17,4 @@ category = "decor"
 purpose = "영지를 꾸미는 조각상"
 tooltip = PackedStringArray("영지를 꾸미는 돌 조각상 (꾸미기)")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

@@ -321,7 +321,7 @@ func _face(q: Dictionary) -> Texture2D:
 			var art: Texture2D = CardTile.art(CompanionCards.PORTRAIT_PATH % String(q.who_id))
 			return art if art != null else PortraitArt.supervisor(String(q.who_id), "", "")
 		"resident":
-			return PixelArt.servant(int(q.who_id))
+			return PixelArt.servant(int(q.who_id), String(_t.book.by_id(int(q.who_id)).get("gender", "")) if _t != null else "")
 	return PortraitArt.supervisor("wanderer:" + String(q.who_name), "", "")
 
 

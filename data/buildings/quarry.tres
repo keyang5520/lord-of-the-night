@@ -6,7 +6,7 @@
 script = ExtResource("1_4tlcg")
 id = "quarry"
 display_name = "채석장"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 10
 cost_wood = 10
 build_seconds = 120
@@ -21,3 +21,4 @@ worker = "석공"
 purpose = "사람을 넣으면 돌을 만듦"
 tooltip = PackedStringArray("채집 칸 1명: 60분 → 돌 1", "돌이 상한이면 쉼 (창고를 지으면 다시)")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

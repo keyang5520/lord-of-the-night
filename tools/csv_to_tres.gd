@@ -560,6 +560,16 @@ func _make_building(row: Dictionary) -> void:
 			levels.append(items)
 		building.upgrade_items = levels
 		building.night_bonuses = PackedStringArray([row.night_bonus_2, row.night_bonus_3])
+		building.upgrade_reqs = PackedStringArray([String(row.get("upgrade_req_2", "")), String(row.get("upgrade_req_3", ""))])
+		for req: String in building.upgrade_reqs:  # 업그레이드 조건 (C-184): 종류 · 값 형식, 레벨당 2개까지
+			var entries: Array[String] = _split(req)
+			if entries.size() > 2:
+				_error("건물 %s: 업그레이드 조건은 레벨당 2개까지 ('%s')" % [row.id, req])
+			for entry: String in entries:
+				var kind: String = entry.get_slice(":", 0)
+				var parts: int = entry.split(":").size()
+				if not (kind in ["built", "research"] and parts == 2 or kind == "level" and parts == 3 or kind in ["residents", "companions", "stage"] and parts == 2 and entry.get_slice(":", 1).is_valid_int()):
+					_error("건물 %s: 업그레이드 조건 '%s' 형식이 틀림" % [row.id, entry])
 	_save(building, "res://data/buildings/%s.tres" % building.id)
 
 
@@ -1092,6 +1102,11 @@ func _make_research(rows: Array) -> void:
 		r.lab_level = int(row.lab_level)
 		r.note = row.note
 		r.act = maxi(int(row.get("act", "1")), 1)  # C-170: 2막 칸 (1막엔 숨김)
+		r.lane = String(row.get("lane", "material"))  # C-180: 연구 창 갈래
+		if not r.lane in ["material", "life", "food"]:
+			_error("연구 %s: 모르는 갈래 '%s'" % [row.id, r.lane])
+		r.lane_row = int(row.get("lane_row", "0"))
+		r.step = clampi(int(row.get("step", "1")), 1, 7)
 		if r.hours <= 0 or r.cost.is_empty():
 			_error("연구 %s: 시간 · 재료가 비었음" % row.id)
 		_save(r, "res://data/research/%s.tres" % r.id)

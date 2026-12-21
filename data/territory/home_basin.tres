@@ -6,7 +6,7 @@
 script = ExtResource("1_s")
 id = "home_basin"
 display_name = "본 분지"
-rows = PackedStringArray("F.FFFFF.F...RRFF.F.F", "FFF.F..FR.RF.FF...F.", ".M...R...F.FFRF..FR.", ".F...FF..F.....HH.R.", "....FF...F.....HH.R.", "FF.R.R...F.........F", ".........F........FF", "F.....F.............", "FR.R....CCC.....FF.F", "RF....PPCCC.........", "FF....PPCCC........F", "..F.FF..............", "FFF.F.F......R.....F", "...F..R.........FFFF", "RFF......R..........", ".FF...R...........F.", "FF..FFFF.F........R.", "R....F........FFR...", ".F..F.RFRR.FF...FRFF", "F..FFRR.F..FRFF.RR.R")
+rows = PackedStringArray("FF..FFFFFFFFFF..FF......RRRRFFFF..FF..FF", "FF..FFFFFFFFFF..FF......RRRRFFFF..FF..FF", "FFFFFF..FF....FFRR..RRFF..FFFF......FF..", "FFFFFF..FF....FFRR..RRFF..FFFF......FF..", "..MM......RR......FF..FFFFRRFF....FFRR..", "..MM......RR......FF..FFFFRRFF....FFRR..", "..FF......FFFF....FF..........HHHH..RR..", "..FF......FFFF....FF..........HHHH..RR..", "........FFFF......FF..........HHHH..RR..", "........FFFF......FF..........HHHH..RR..", "FFFF..RR..RR......FF..................FF", "FFFF..RR..RR......FF..................FF", "..................FF................FFFF", "..................FF................FFFF", "FF..........FF..........................", "FF..........FF..........................", "FFRR..RR........CCCCCC..........FFFF..FF", "FFRR..RR........CCCCCC..........FFFF..FF", "RRFF........PPPPCCCCCC..................", "RRFF........PPPPCCCCCC..................", "FFFF........PPPPCCCCCC................FF", "FFFF........PPPPCCCCCC................FF", "....FF..FFFF............................", "....FF..FFFF............................", "FFFFFF..FF..FF............RR..........FF", "FFFFFF..FF..FF............RR..........FF", "......FF....RR..................FFFFFFFF", "......FF....RR..................FFFFFFFF", "RRFFFF............RR....................", "RRFFFF............RR....................", "..FFFF......RR......................FF..", "..FFFF......RR......................FF..", "FFFF....FFFFFFFF..FF................RR..", "FFFF....FFFFFFFF..FF................RR..", "RR........FF................FFFFRR......", "RR........FF................FFFFRR......", "..FF....FF..RRFFRRRR..FFFF......FFRRFFFF", "..FF....FF..RRFFRRRR..FFFF......FFRRFFFF", "FF....FFFFRRRR..FF....FFRRFFFF..RRRR..RR", "FF....FFFFRRRR..FF....FFRRFFFF..RRRR..RR")
 ruins = Array[Dictionary]([{
 "building": "house",
 "debris": {
@@ -19,8 +19,8 @@ ruins = Array[Dictionary]([{
 "steel": 2
 }],
 "name": "폐허",
-"x": 4,
-"y": 9
+"x": 8,
+"y": 18
 }, {
 "building": "house",
 "debris": {
@@ -33,6 +33,6 @@ ruins = Array[Dictionary]([{
 "whetstone": 1
 }],
 "name": "폐허",
-"x": 13,
-"y": 13
+"x": 26,
+"y": 26
 }])

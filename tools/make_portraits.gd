@@ -1,24 +1,31 @@
 extends SceneTree
-## 대화창 초상 만들기 (C-155): art/source/chat/*.jpg (864 × 1152, 흰 바탕) → assets/portraits/*.png
-## 가장자리에서 이어진 흰 바탕만 투명으로 (안쪽 흰 장갑 · 셔츠는 그대로) · 가슴 위로 자름 · 절반 크기.
+## 대화창 초상 만들기 (C-155, 도트 초상): art/source/chat/pixel/*.png (864 × 1152, 흰 바탕, 먼저 python tools/make_pixel_faces.py) → assets/portraits/*.png
+## 가장자리에서 이어진 흰 바탕만 투명으로 (안쪽 흰 장갑 · 셔츠는 그대로) · 허리 위로 자름 · 절반 크기.
 ## 표정 id → 파일 표는 data/ui/portraits.json. 그림을 바꾸면 이 도구를 다시 돌릴 것.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/make_portraits.gd
 
 const SRC: String = "res://art/source/chat/"
 const OUT: String = "res://assets/portraits/"
-## 원본 파일 → 저장 이름 (표정 id는 data/ui/portraits.json)
+## 원본 파일 → 저장 이름 (도트 초상: 사용자 도트 그림 2장 + tools/make_pixel_faces.py가 만든 표정) (표정 id는 data/ui/portraits.json)
 const FILES: Dictionary = {
-	"image_d4ff978b.jpg": "sebas",
-	"image_5040a343.jpg": "mirabel_flustered",
-	"image_e597ea3.jpg": "mirabel_pout",
-	"image_15da70e4.jpg": "mirabel_troubled",
-	"image_585143b3.jpg": "mirabel_smug",
-	"image_b83e27bb.jpg": "mirabel_cough",
-	"image_b7bcb4c7.jpg": "mirabel_yawn",
+	"pixel/sebas.png": "sebas",
+	"pixel/sebas_smile.png": "sebas_smile",
+	"pixel/sebas_stern.png": "sebas_stern",
+	"pixel/sebas_surprised.png": "sebas_surprised",
+	"pixel/sebas_sigh.png": "sebas_sigh",
+	"pixel/sebas_worried.png": "sebas_worried",
+	"pixel/mirabel_pout.png": "mirabel_pout",
+	"pixel/mirabel_flustered.png": "mirabel_flustered",
+	"pixel/mirabel_troubled.png": "mirabel_troubled",
+	"pixel/mirabel_smug.png": "mirabel_smug",
+	"pixel/mirabel_cough.png": "mirabel_cough",
+	"pixel/mirabel_yawn.png": "mirabel_yawn",
+	"pixel/mirabel_angry.png": "mirabel_angry",
+	"pixel/mirabel_laugh.png": "mirabel_laugh",
 }
-## 가슴 위로 자를 줄 (원본 px): 위 · 높이
-const CROP_TOP: int = 30
-const CROP_H: int = 720
+## 허리 위로 자를 줄 (원본 px): 위 · 높이
+const CROP_TOP: int = 40
+const CROP_H: int = 880
 ## 이 밝기 이상이고 색이 거의 없으면 바탕으로 봄
 const WHITE: float = 0.9
 const SCALE: float = 0.5

@@ -3,22 +3,22 @@
 ##
 ## 구역 (territory.md 1장):
 ##   가운데 본 분지 (88~167) · 북쪽 숲 · 서쪽 바위 지대 (철광맥) · 동쪽 강가 지대 (강 · 다리 2 · 호수) · 남쪽 언덕 (버섯 동굴)
-##   가장자리 5칸 = 절벽(#). 가운데 20×20은 손으로 만든 옛 본 분지(home_basin.tres)를 그대로 (성 126~129, 포탈 · 폐허 5곳 · 약초밭 · 버섯 동굴)
+##   가장자리 5칸 = 절벽(#). 가운데 40×40은 손으로 만든 본 분지(home_basin.tres)를 그대로 (C-178: 옛 20×20을 2배, 성 124~129, 포탈 · 폐허 5곳 · 약초밭 · 버섯 동굴)
 ## 글자: . 빈 땅  F 숲  R 바위  H 약초밭  M 버섯 동굴  I 철광맥  Y 과일 덤불 (C-020)  W 물  = 다리  # 절벽  C 성  P 포탈
-##   보라 늪 (C-018, 북서쪽 북쪽 숲과 바위 지대 사이): V 늪물  U 진흙  K 늪 오솔길  D 죽은 나무  T 독버섯  J 마녀의 집 (3×3)
+##   보라 늪 (C-018, 북서쪽 북쪽 숲과 바위 지대 사이): V 늪물  U 진흙  K 늪 오솔길  D 죽은 나무  T 독버섯  J 마녀의 집 (6×6, C-178)
 extends SceneTree
 
 const SIZE: int = 256
 const SEED: int = 20261205
 const EDGE: int = 5
 ## 옛 본 분지를 놓는 자리 (= 옛 저장 좌표를 옮기는 만큼, TerritoryMapData.legacy_offset)
-const HOME_AT := Vector2i(118, 118)
+const HOME_AT := Vector2i(108, 108)  # C-178: 본 분지 40×40 (옛 20×20을 2배)
 const MAIN := Rect2i(88, 88, 80, 80)
 ## 마녀의 집 가운데 (C-018): 본 분지 가운데(128, 128)에서 약 60칸 북서쪽 · 보라 늪 반경
 const WITCH_AT := Vector2i(85, 85)
 const SWAMP_RADIUS: float = 12.0
 ## C-025: 영주 집 가운데 · 마을 터 (숲 · 바위 없음) · 첫 채집 띠 (방향별 덩어리만)
-const LORD := Vector2(127.5, 127.5)
+const LORD := Vector2(127.0, 127.0)  # C-178: 성 6×6 (124~129)
 const CLEAR_RADIUS: float = 14.0
 const BAND_RADIUS: float = 28.0
 const BUSHES: Array[Vector2i] = [Vector2i(112, 124), Vector2i(113, 133), Vector2i(142, 122), Vector2i(128, 112), Vector2i(122, 142), Vector2i(136, 113)]
@@ -28,7 +28,7 @@ const POND := Rect2i(139, 140, 6, 4)
 const GROVES: Array[Vector2i] = [Vector2i(124, 113), Vector2i(131, 113), Vector2i(138, 117)]
 const ROCK_HEAPS: Array[Vector2i] = [Vector2i(113, 128), Vector2i(116, 137)]
 ## 폐허 자리 (C-038): 영주 집에서 9~12칸. 폐허는 2곳뿐, 이름 없이 「폐허」 (2026-12-07). 없는 id는 옛 자리 + HOME_AT
-const RUIN_AT: Dictionary = {"ruin_house_a": Vector2i(118, 128), "ruin_house_b": Vector2i(136, 136)}
+const RUIN_AT: Dictionary = {"ruin_house_a": Vector2i(113, 119), "ruin_house_b": Vector2i(136, 136)}  # C-178: 폐허 4×4
 
 var _g: Array[PackedByteArray] = []
 var _rng := RandomNumberGenerator.new()
@@ -206,19 +206,19 @@ func _witch_swamp() -> void:
 			if d > edge:
 				continue
 			var ch: String = "U"
-			if d > 2.5 and water.get_noise_2d(x, y) > 0.12:
+			if d > 4.5 and water.get_noise_2d(x, y) > 0.12:
 				ch = "V"
-			elif d > 2.5 and _rng.randf() < 0.05:
+			elif d > 4.5 and _rng.randf() < 0.05:
 				ch = "D"
 			elif _rng.randf() < 0.06:
 				ch = "T"
 			_put(x, y, ch)
-	# 마녀의 집 3×3 (가운데가 WITCH_AT), 문은 아래 가운데
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
+	# 마녀의 집 6×6 (C-178, WITCH_AT은 가운데 왼쪽 위 칸), 문은 아래 가운데
+	for dy in range(-2, 4):
+		for dx in range(-2, 4):
 			_put(WITCH_AT.x + dx, WITCH_AT.y + dy, "J")
 	# 오솔길: 문 앞 → 남동쪽 입구 (한 칸씩 가로·세로로, 가끔 꺾임)
-	var at := Vector2i(WITCH_AT.x, WITCH_AT.y + 2)
+	var at := Vector2i(WITCH_AT.x + 1, WITCH_AT.y + 4)
 	var goal := Vector2i(WITCH_AT.x + 10, WITCH_AT.y + 10)
 	_put(at.x, at.y, "K")
 	var step: int = 0
@@ -237,7 +237,7 @@ func _witch_swamp() -> void:
 		_put(goal.x, goal.y + i, ".")
 
 
-## 옛 본 분지 20×20을 가운데에 그대로 + 둘레 2칸을 빈 땅 섞인 숲으로 이어 붙임
+## 본 분지 40×40을 가운데에 그대로 + 둘레 2칸을 빈 땅 섞인 숲으로 이어 붙임
 func _stamp(home: TerritoryMapData) -> void:
 	var s: Vector2i = home.size()
 	for y in s.y:
@@ -256,6 +256,11 @@ func _village_ring() -> void:
 		_blob(c, 1.8, "F")
 	for c: Vector2i in ROCK_HEAPS:
 		_blob(c, 2.0, "R")
+	for p: Vector2i in BUSHES:  # C-178: 본 분지(40×40)가 덮으므로 덤불은 여기서 다시
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				_put(p.x + dx, p.y + dy, ".")
+		_put(p.x, p.y, "Y")
 	for y in range(POND.position.y - 2, POND.end.y + 2):
 		for x in range(POND.position.x - 2, POND.end.x + 2):
 			_put(x, y, "W" if POND.has_point(Vector2i(x, y)) else ".")

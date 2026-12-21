@@ -1,13 +1,13 @@
 extends SceneTree
-## 서장 메인 퀘스트 화면 테스트 (C-139, 기본 창 1152×648): 영지 ★ 줄 「서장 n/24」 · 단계 완료 기록 · 장 제목 큰 글 (시계 멈춤) ·
+## 서장 메인 퀘스트 화면 테스트 (C-139, 기본 창 1152×648): 영지 ★ 줄 「서장 n/22」 · 단계 완료 기록 · 장 제목 큰 글 (시계 멈춤) ·
 ## ★ 줄을 누르면 세바스 한 줄 + 고리 · 밤 지도 서쪽만 (안개 장벽) · 몰린 사냥꾼 전투에 브람 손님 아군 → 이기면 동행 · 숨 고르기 · 영주 집 앞 브람 (C-143) · 서장 끝 장면.
 ## 1장 (꼭 따라가기)은 ui_guide_click에서 봄 → 여기선 끝낸 것으로 두고 2장부터.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_prologue_click.gd
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
 var _failures: int = 0
-const DAY_ONE: Array[String] = ["h_road", "h_road_erase", "h_builder", "h_place", "h_site", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"]
-const CHAPTER_ONE: Array[String] = ["p_road", "p_carpenter", "p_hut", "p_lumber", "p_interview", "p_worker", "p_canteen"]
+const DAY_ONE: Array[String] = ["h_builder", "h_place", "h_site", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"]
+const CHAPTER_ONE: Array[String] = ["p_carpenter", "p_hut", "p_storage", "p_lumber", "p_interview", "p_worker", "p_canteen"]
 
 
 func _initialize() -> void:
@@ -71,7 +71,7 @@ func _run() -> void:
 	await _frames(3)
 	print("[서장 1장 → ★ 줄]")
 	var mq: Label = scene.find_child("MainQuest", true, false) as Label
-	_check(op.active() and mq != null and mq.text.contains("서장 1/24") and mq.tooltip_text != "", "영지 ★ 줄: 「서장 1/24 · …」 · 툴팁 = 끝 조건 (%s)" % (mq.text if mq != null else "없음"))
+	_check(op.active() and mq != null and mq.text.contains("서장 1/22") and mq.tooltip_text != "", "영지 ★ 줄: 「서장 1/22 · …」 · 툴팁 = 끝 조건 (%s)" % (mq.text if mq != null else "없음"))
 	# 1장은 ui_guide_click이 봄: 꼭 따라가기를 끝낸 것으로
 	await _close_sebas(gs)
 	for id: String in DAY_ONE:
@@ -84,7 +84,7 @@ func _run() -> void:
 	scene._refresh()
 	await _frames(3)
 	mq = scene.find_child("MainQuest", true, false) as Label
-	_check(mq.text.contains("서장 8/24") and mq.text.contains("18:00"), "1장 끝 → 낮엔 「해 질 녘을 기다림 (18:00)」 (%s)" % mq.text)
+	_check(mq.text.contains("서장 8/22") and mq.text.contains("해 질 녘") and mq.text.contains("성문"), "1장 끝 → 낮엔 「해 질 녘을 기다림 — 성문을 누르면 넘김」 (C-150) (%s)" % mq.text)
 	print("[해 질 녘 → 장 제목 · 세바스 한 줄]")
 	t.minute = 18 * 60 + 1
 	t.dusk_day = t.day
@@ -97,7 +97,7 @@ func _run() -> void:
 		banner.queue_free()
 	await _frames(4)
 	var said: String = await _close_sebas(gs)
-	_check(said.contains("성문"), "그다음 세바스 한 줄 (출발) (%s)" % said)
+	_check(said.contains("서쪽"), "그다음 세바스 한 줄 (출발: 서쪽 숲) (%s)" % said)
 	print("[★ 줄을 누르면 다시]")
 	mq = scene.find_child("MainQuest", true, false) as Label
 	var click := InputEventMouseButton.new()
@@ -105,7 +105,7 @@ func _run() -> void:
 	click.pressed = true
 	mq.gui_input.emit(click)
 	await _frames(2)
-	_check(gs.first_guide.busy() and String(" ".join(gs.first_guide._dialog._lines)).contains("성문"), "★ 줄 클릭 → 그 단계 세바스 한 줄 다시")
+	_check(gs.first_guide.busy() and String(" ".join(gs.first_guide._dialog._lines)).contains("서쪽"), "★ 줄 클릭 → 그 단계 세바스 한 줄 다시")
 	await _close_sebas(gs)
 	print("[밤 지도: 서쪽만]")
 	gs.run.leave_territory()
@@ -116,7 +116,7 @@ func _run() -> void:
 	await _close_sebas(gs)
 	await _close_sebas(gs)
 	_check(night != null and night.west_only and night.move_block_reason("e_t1") == NightMapLogic.WEST_ONLY_LINE, "서장 밤: 서쪽만 (동 들머리는 세바스 한 줄로 막힘)")
-	_check(op.is_done("p_depart") and String(night_scene.quest_lines()).contains("서장 9/24"), "출발 → 「서장 9/24」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
+	_check(op.is_done("p_depart") and String(night_scene.quest_lines()).contains("서장 9/22"), "출발 → 「서장 9/22」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
 	# 흔적 둘까지 찾은 것으로 → 몰린 사냥꾼 전투에 브람이 손님 아군
 	night.flags["opening:p_wolves"] = true
 	night.flags["clue:west_tutorial:1"] = true
@@ -145,7 +145,7 @@ func _run() -> void:
 	var bram: String = op.bram_id()
 	_check(op.bram == "guest" and op.is_done("p_rescue") and bram != "" and night.party_ids.has(bram) and gs.run.hunter_list.size() == 1, "이기면 흔적 ③ → 브람이 동료로 이 밤부터 동행 (침대 없음)")
 	var breath: Array = night.pin_options().filter(func(o: Dictionary) -> bool: return String(o.id) == "breath")
-	_check(not breath.is_empty() and String(night_scene.quest_lines()).contains("서장 13/24"), "구출 자리: [숨 고르기] · 「서장 13/24」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
+	_check(not breath.is_empty() and String(night_scene.quest_lines()).contains("서장 13/22"), "구출 자리: [숨 고르기] · 「서장 13/22」 (%s)" % String(night_scene.quest_lines()).get_slice("\n", 0))
 	night.act("breath")
 	op.tick({"night": night})
 	_check(op.is_done("p_rest") and night.party_floor_pct == NightMapLogic.BREATH_PCT, "숨 고르기 → 13단계 완료 (HP 50%까지)")

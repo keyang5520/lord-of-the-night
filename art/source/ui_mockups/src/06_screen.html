@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
+<style>
+body { width: 1152px; height: 648px; position: relative; overflow: hidden; background: #000; }
+.map { position: absolute; inset: 0; background: url(shots/map_only.png) 0 0 / 1152px 648px; filter: brightness(1.22) saturate(1.05); image-rendering: pixelated; }
+.dim { position: absolute; inset: 0; background: rgba(8,5,14,.62); z-index: 8; display: none; }
+.P { position: absolute; z-index: 3; }
+/* 자원 바 */
+.res { left: 8px; top: 8px; display: flex; align-items: stretch; padding: 0; clip-path: var(--cut-s); }
+.res .c { display: flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 13px; font-weight: 800; border-right: 1px solid var(--parch-line); }
+.res .c:last-child { border-right: 0; }
+.res .c img { width: 18px; height: 18px; }
+.res .c small { color: var(--ink3); font-weight: 700; font-size: 11px; }
+.res .blood { color: var(--blood-hi); }
+.res .sep { width: 3px; background: var(--blood); opacity: .6; }
+/* 시계 */
+.clock { right: 8px; top: 8px; width: 236px; padding: 0; }
+.clock .h { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px; font-size: 12.5px; font-weight: 800; }
+.clock .h .moon { width: 46px; height: 46px; border: 2px solid var(--gold); display: grid; place-items: center; font-size: 15px; color: var(--gold-hi); background: radial-gradient(circle at 60% 40%, #3d3060, #120d18); clip-path: var(--cut-s); }
+.clock .r { display: flex; gap: 4px; padding: 0 8px 7px; }
+.clock .r span { flex: 1; text-align: center; font-size: 11.5px; font-weight: 800; padding: 3px 0; border: 1px solid var(--parch-line); background: #2a2140; clip-path: var(--cut-s); color: var(--ink2); }
+.clock .r span.on { background: #523a9e; color: #fff; border-color: #b9a2ff; }
+/* 퀘스트 상자 (작게) */
+.quest { right: 8px; top: 104px; width: 236px; }
+.quest .win-head { padding: 6px 8px; gap: 8px; }
+.quest .seal { width: 22px; height: 22px; font-size: 11px; }
+.quest .ttl { flex: 1; line-height: 1.15; }
+.quest .ttl small { display: block; font-size: 10px; color: #d9c8ff; font-weight: 700; }
+.quest .ttl b { font-size: 13.5px; }
+.quest .cnt { font-size: 12.5px; font-weight: 800; }
+.quest .bd { padding: 6px 10px 8px; }
+.done { font-size: 11.5px; color: var(--ink3); display: flex; gap: 6px; align-items: center; padding: 1px 0; }
+.done s { text-decoration-color: var(--blood); text-decoration-thickness: 2px; }
+.ck { width: 13px; height: 13px; background: var(--moss); color: #0e0b14; font-size: 9px; font-weight: 900; display: grid; place-items: center; }
+.now { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--blood); background: linear-gradient(90deg, rgba(194,58,76,.16), transparent); }
+.now .row { display: flex; justify-content: space-between; align-items: baseline; }
+.now b { font-size: 14px; }
+.now .p { color: var(--moss); font-weight: 800; font-size: 13px; }
+.now .bar { margin: 5px 0 4px; height: 6px; }
+.now p { font-size: 11px; color: var(--ink2); font-weight: 600; }
+.subq { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--parch-line); font-size: 11px; font-weight: 700; color: var(--ink2); }
+.subq div { display: flex; justify-content: space-between; padding: 1px 0; }
+.subq span.m { color: var(--ink3); }
+/* 영주 */
+.lord { left: 8px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; clip-path: var(--cut-s); }
+.lord .face { width: 46px; height: 46px; background: #3a1020; border: 2px solid var(--blood); display: grid; place-items: center; overflow: hidden; }
+.lord .face img { width: 30px; image-rendering: pixelated; margin-top: 10px; }
+.lord b { font-size: 13px; display: block; }
+.lord small { font-size: 11px; color: var(--ink3); font-weight: 700; }
+/* 건축 바 (작게) */
+.build { left: 50%; transform: translateX(-50%); bottom: 6px; padding: 5px 8px 6px; display: flex; align-items: flex-end; }
+.grp { display: flex; flex-direction: column; gap: 3px; padding: 0 6px; }
+.grp + .grp { border-left: 1px solid var(--parch-line); }
+.grp .lb { font-size: 10.5px; font-weight: 800; color: var(--ink2); }
+.grp .lb::before { content: "◆ "; color: var(--blood); font-size: 8px; }
+.grp .bt { display: flex; gap: 4px; }
+.cat { width: 50px; height: 58px; border: 1.5px solid var(--parch-line); background: #241c30; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; position: relative; }
+.cat img { max-height: 32px; max-width: 40px; image-rendering: pixelated; }
+.cat span { font-size: 10.5px; font-weight: 800; margin-top: 1px; }
+.cat.tool { background: #2a1520; border-color: #6b2a3a; }
+.cat.tool.dm span { color: var(--blood-hi); }
+.cat.locked img { filter: grayscale(1); opacity: .4; }
+.cat.locked span { color: var(--ink3); }
+.cat .lk { position: absolute; top: 2px; right: 2px; font-size: 8px; }
+.cat.on { border-color: var(--gold); background: #3b2f5c; box-shadow: 0 0 0 2px #6b55a8; }
+.road { width: 30px; height: 17px; background: #5a4a78; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); margin-bottom: 7px; }
+/* 오늘 급한 일 한 줄 */
+.urgent { left: 50%; transform: translateX(-50%); bottom: 98px; padding: 4px 14px; font-size: 12px; font-weight: 700; display: flex; gap: 8px; align-items: center; clip-path: var(--cut-s); }
+.urgent i { font-style: normal; color: var(--blood-hi); }
+/* 건물 정보 창 (오른쪽) */
+.binfo { right: 8px; top: 100px; bottom: 98px; width: 300px; display: none; flex-direction: column; }
+.binfo .win-head { padding: 6px 10px; }
+.binfo .win-head h1 { font-size: 15px; }
+.binfo .sq { width: 20px; height: 20px; border: 1px solid var(--ink3); display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+.binfo .in { padding: 6px 10px; flex: 1; }
+.hero { display: flex; gap: 8px; align-items: center; padding-bottom: 7px; border-bottom: 1px solid var(--parch-line); }
+.hero .pic { width: 48px; height: 48px; border: 2px solid var(--gold); background: #2a2140; display: grid; place-items: center; overflow: hidden; }
+.hero .pic img { width: 38px; image-rendering: pixelated; }
+.hero p { font-size: 11px; color: var(--ink2); font-weight: 600; margin-top: 3px; }
+.prod { margin-top: 7px; display: flex; gap: 6px; align-items: center; font-size: 11px; font-weight: 800; padding: 5px 7px; border: 1px solid var(--parch-line); }
+.prod .bar { flex: 1; height: 6px; }
+.prod img { width: 16px; image-rendering: pixelated; }
+h3 { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; margin: 6px 0 4px; }
+h3 small { font-size: 10px; color: var(--ink3); }
+.seats { display: flex; gap: 5px; }
+.seat { width: 62px; height: 76px; border: 1.5px solid var(--parch-line); background: #241c30; display: flex; flex-direction: column; align-items: center; padding-top: 4px; position: relative; }
+.seat .face { width: 36px; height: 36px; border: 2px solid var(--moss); background: #0e0b14; display: grid; justify-items: center; overflow: hidden; }
+.seat .face img { width: 20px; image-rendering: pixelated; margin-top: 1px; }
+.seat b { font-size: 11px; margin-top: 2px; }
+.seat .st { font-size: 9.5px; font-weight: 700; color: var(--moss); background: var(--moss-bg); padding: 0 4px; }
+.seat .fat { position: absolute; bottom: 4px; left: 6px; right: 6px; height: 3px; }
+.seat.boss { border-color: var(--gold); background: #2f2747; }
+.seat.boss .face { border-color: var(--gold); }
+.seat.boss .st { color: #d9c8ff; background: #3b2f5c; }
+.seat.empty { border-style: dashed; justify-content: center; color: var(--ink3); font-size: 10px; font-weight: 800; }
+.star { position: absolute; top: -7px; right: -3px; font-size: 8.5px; font-weight: 800; color: #d9c8ff; background: #2f2747; border: 1px solid var(--gold); padding: 0 3px; }
+.steps { display: flex; justify-content: space-between; position: relative; padding: 0 10px; }
+.steps::before { content: ""; position: absolute; left: 36px; right: 36px; top: 10px; border-top: 2px solid var(--parch-line); }
+.steps::after { content: ""; position: absolute; left: 36px; width: 98px; top: 10px; border-top: 2px dotted var(--blood); }
+.stp { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: 64px; font-size: 10px; font-weight: 700; color: var(--ink3); text-align: center; }
+.stp i { width: 20px; height: 20px; display: grid; place-items: center; font-style: normal; font-weight: 900; font-size: 11px; border: 2px solid var(--parch-line); background: #120d18; }
+.stp.on i { background: var(--moss); border-color: var(--moss); color: #0e0b14; }
+.stp.on { color: var(--ink); }
+.stp.nx i { border-color: var(--blood); color: var(--blood-hi); }
+.stp.nx { color: var(--blood-hi); }
+.need { margin-top: 6px; border: 1px solid var(--parch-line); padding: 5px 7px; font-size: 10.5px; font-weight: 700; }
+.need .r { display: flex; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+.need .r span { display: inline-flex; gap: 2px; align-items: center; }
+.need img { width: 13px; image-rendering: pixelated; }
+.z { color: var(--blood-hi); } .ok { color: var(--moss); }
+.binfo .ft { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 5px; padding: 7px 8px; border-top: 1px solid var(--gold); background: #120d18; }
+.binfo .ft .btn { padding: 6px 0; font-size: 12px; }
+.selbox { position: absolute; z-index: 2; display: none; border: 2px solid var(--gold-hi); box-shadow: 0 0 0 2px #6b55a8, 0 0 18px rgba(190,170,255,.6); }
+.label { position: absolute; z-index: 4; display: none; font-size: 11px; font-weight: 800; padding: 2px 8px; background: #0e0b14; border: 1px solid var(--gold); color: var(--gold-hi); }
+/* 창고 (가운데) */
+.storage { z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.82); transform-origin: center; display: none; }
+</style></head>
+<body>
+<div class="map"></div>
+<div class="dim" id="dim"></div>
+
+<div class="P win res">
+  <div class="c blood"><img class="px" src="../../../../assets/pixel/icons/blood.png">45<small>/100</small></div>
+  <div class="sep"></div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/gold.png">150</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/wood.png">75</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/stone.png">50</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/iron.png"><span class="muted">0</span></div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/food.png">38</div>
+  <div class="sep"></div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/suspicion.png">20</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/fatigue.png">0</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/satiety.png">52</div>
+  <div class="c"><img class="px" src="../../../../assets/pixel/icons/servants.png">28</div>
+</div>
+
+<div class="P win clock">
+  <div class="h"><div><div>6일 · 1단계</div><div class="muted" style="font-size:11px">근무 06:00 ~ 22:00 · 남은 16:00</div></div><div class="moon">06:00</div></div>
+  <div class="r"><span>Ⅱ</span><span class="on">▶</span><span>▶▶</span><span>식사 50</span><span>달력</span></div>
+</div>
+
+<div class="P win quest" id="quest">
+  <div class="win-head">
+    <div class="seal"><span style="display:block;transform:rotate(-45deg)">Ⅱ</span></div>
+    <div class="ttl"><small>메인 퀘스트 2단계</small><b>장부에 오르기</b></div>
+    <div class="cnt">2 / 3</div>
+  </div>
+  <div class="bd">
+    <div class="done"><span class="ck">✓</span><s>에버른 가 공부 1일째</s></div>
+    <div class="done"><span class="ck">✓</span><s>에버른 가 공부 2일째</s></div>
+    <div class="now">
+      <div class="row"><b>에버른 가 공부</b><span class="p">2 / 3</span></div>
+      <div class="bar"><i style="width:66%"></i></div>
+      <p>영주 집 창에서 하루 한 번. 내일 한 번이면 끝.</p>
+    </div>
+    <div class="subq">
+      <div><span>✦ 울음숲의 주인</span><span class="m">서 흔적 1 / 3</span></div>
+      <div><span>⚒ 공사</span><span class="m">짓는 중 0 · 기다림 5</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="P win binfo" id="binfo">
+  <div class="win-head"><h1>건축소</h1><span class="chip" style="background:#0e0b14;color:var(--ink);border-color:var(--gold)">재료 · 1레벨</span><span style="flex:1"></span><span class="sq">?</span><span class="sq">✕</span></div>
+  <div class="in">
+    <div class="hero"><div class="pic"><img src="../../../../assets/pixel/td/buildings/carpenter.png"></div><div><span class="chip blood">● 일꾼 기다림</span><p>건축공이 현장까지 걸어가 혼자 지어요</p></div></div>
+    <div class="prod"><img src="../../../../assets/pixel/icons/repair.png">공사 줄 · 짓는 중 0 · 기다림 <span class="z">5</span><div class="bar"><i style="width:0%"></i></div></div>
+    <h3>일하는 사람 <small>감독 0 · 건축공 1 / 2</small></h3>
+    <div class="seats">
+      <div class="seat empty" style="border-color:var(--gold);color:#d9c8ff">+ 감독</div>
+      <div class="seat"><div class="face"><img src="../../../../assets/pixel/characters/residents/smith.png"></div><b>토빈</b><span class="st" style="color:#d9c8ff;background:#2d2245">잠 · 피로</span><div class="bar fat blood"><i style="width:88%"></i></div></div>
+      <div class="seat empty">+ 앉히기</div>
+      <div class="seat empty" style="opacity:.5">🔒 2레벨</div>
+    </div>
+    <h3>건물 단계 <small>효율 +0%</small></h3>
+    <div class="steps">
+      <div class="stp on"><i>✓</i>1레벨<br>건축공 2</div>
+      <div class="stp nx"><i>2</i>2레벨<br>건축공 3</div>
+      <div class="stp"><i>3</i>3레벨<br>건축공 4</div>
+    </div>
+    <div class="need">2레벨에 드는 것
+      <div class="r"><span class="ok"><img src="../../../../assets/pixel/icons/wood.png">나무 15 ✓</span><span class="ok"><img src="../../../../assets/pixel/icons/stone.png">돌 8 ✓</span><span class="z"><img src="../../../../assets/pixel/icons/plank.png">판자 0 / 5</span></div>
+    </div>
+  </div>
+  <div class="ft"><span class="btn">✥ 이동</span><span class="btn prime" style="opacity:.55">▲ 업그레이드</span><span class="btn danger">철거</span></div>
+</div>
+
+<div class="selbox" id="sel" style="left:78px; top:166px; width:132px; height:174px"></div>
+<div class="label" id="lab" style="left:96px; top:146px">건축소 · 1레벨</div>
+
+<div class="P win urgent" id="urg"><i>●</i> 성문에 짐 보따리를 진 상인이 왔어요 <span class="muted">· 누르면 성문으로</span></div>
+
+<div class="P win lord"><div class="face"><img src="../../../../assets/pixel/characters/lord.png"></div><div><b>영주 미라벨</b><small>Lv 6 · 영주 메뉴</small></div></div>
+
+<div class="P win build" id="build">
+  <div class="grp"><div class="lb">도구</div><div class="bt">
+    <div class="cat tool on"><img src="../../../../assets/pixel/icons/select.png" style="width:22px;margin-bottom:5px"><span>선택</span></div>
+    <div class="cat tool"><div class="road"></div><span>도로</span></div>
+    <div class="cat tool dm"><img src="../../../../assets/pixel/icons/demolish.png" style="width:22px;margin-bottom:5px"><span>철거</span></div>
+  </div></div>
+  <div class="grp"><div class="lb">살림</div><div class="bt">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/house.png"><span>집</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/farm.png"><span>먹거리</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/lumber_yard.png"><span>재료</span></div>
+  </div></div>
+  <div class="grp"><div class="lb">마을</div><div class="bt">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/well.png"><span>마을</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/hunters_guild.png"><span>사냥</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/herb_hut.png"><span>복지</span></div>
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/fountain.png"><span>장식</span></div>
+  </div></div>
+  <div class="grp"><div class="lb">성의 위엄</div><div class="bt">
+    <div class="cat"><img src="../../../../assets/pixel/td/buildings/watchtower.png"><span>방어</span></div>
+    <div class="cat locked"><img src="../../../../assets/pixel/td/buildings/bat_nest.png"><span>설계도</span><i class="lk">🔒</i></div>
+    <div class="cat locked"><img src="../../../../assets/pixel/td/buildings/lord_statue.png"><span>기념물</span><i class="lk">🔒</i></div>
+  </div></div>
+</div>
+
+<iframe id="stor" class="P storage" src="03_storage.html#bare" style="width:1152px;height:648px;border:0;background:transparent" scrolling="no"></iframe>
+
+<script>
+const m = location.hash.slice(1) || 'day';
+if (m === 'building') {
+  document.getElementById('quest').style.display = 'none';
+  document.getElementById('binfo').style.display = 'flex';
+  document.getElementById('sel').style.display = 'block';
+  document.getElementById('lab').style.display = 'block';
+  document.getElementById('urg').style.display = 'none';
+}
+if (m === 'storage') {
+  document.getElementById('dim').style.display = 'block';
+  document.getElementById('stor').style.display = 'block';
+  document.getElementById('urg').style.display = 'none';
+}
+</script>
+</body></html>

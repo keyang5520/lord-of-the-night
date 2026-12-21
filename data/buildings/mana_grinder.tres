@@ -6,7 +6,7 @@
 script = ExtResource("1_4iqbm")
 id = "mana_grinder"
 display_name = "마석 연마소"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_stone = 10
 cost_steel = 3
 cost_brick = 6
@@ -23,3 +23,4 @@ worker = "연마공"
 purpose = "마석 원석을 마석으로 갈아 냄"
 tooltip = PackedStringArray("칸 2: 한 명 마석 원석 2 → 마석 1 / 60분", "주문 수만큼 · 원료는 자원에서 바로 · 없으면 쉼", "마석은 포탈 · 마력 발전소에")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

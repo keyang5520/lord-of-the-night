@@ -9,6 +9,7 @@ display_name = "마석 깎기"
 glyph = "석"
 row = 6
 col = 0.2
+step = 6
 parents = PackedStringArray("smelting")
 opens_building = PackedStringArray("mana_grinder", "streetlamp")
 cost = {

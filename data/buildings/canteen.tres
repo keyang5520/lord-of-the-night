@@ -6,7 +6,7 @@
 script = ExtResource("1_cy8md")
 id = "canteen"
 display_name = "식당"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_gold = 10
 cost_wood = 30
 build_seconds = 240
@@ -33,3 +33,4 @@ upgrade_items = Array[Dictionary]([{
 "herb": 4
 }])
 night_bonuses = PackedStringArray("max_hp_10", "post_heal_5")
+upgrade_reqs = PackedStringArray("built:mill", "built:bakery|residents:30")

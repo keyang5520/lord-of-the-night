@@ -6,7 +6,7 @@
 script = ExtResource("1_mxwhf")
 id = "bathhouse"
 display_name = "목욕탕"
-size = Vector2i(2, 2)
+size = Vector2i(4, 4)
 cost_gold = 20
 cost_plank = 10
 cost_brick = 10
@@ -19,3 +19,4 @@ category = "welfare"
 purpose = "일 끝난 영지민의 피로를 풂"
 tooltip = PackedStringArray("근무가 끝나면 피로 높은 영지민 8명이 들름", "들른 사람: 피로 −15 · 그날 헌혈 피 +10%")
 night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

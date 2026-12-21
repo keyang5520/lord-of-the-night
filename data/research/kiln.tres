@@ -9,6 +9,7 @@ display_name = "가마"
 glyph = "벽"
 row = 2
 col = 0.2
+step = 2
 parents = PackedStringArray("woodwork")
 opens_building = PackedStringArray("brick_kiln")
 cost = {

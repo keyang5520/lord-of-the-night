@@ -6,7 +6,7 @@
 script = ExtResource("1_up03p")
 id = "military"
 display_name = "군사시설"
-size = Vector2i(3, 3)
+size = Vector2i(6, 6)
 cost_gold = 30
 cost_steel = 15
 cost_plank = 8
@@ -31,3 +31,4 @@ upgrade_items = Array[Dictionary]([{
 "steel": 5
 }])
 night_bonuses = PackedStringArray("def_plus_1", "counter_dmg_20")
+upgrade_reqs = PackedStringArray("built:watchtower", "built:castle_gate")

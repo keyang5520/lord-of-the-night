@@ -9,6 +9,7 @@ display_name = "갱도"
 glyph = "광"
 row = 3
 col = 0.08
+step = 3
 parents = PackedStringArray("kiln")
 opens_building = PackedStringArray("mine")
 cost = {

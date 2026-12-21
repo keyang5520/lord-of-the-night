@@ -36,6 +36,9 @@ var seen: Dictionary = {}
 ## 오늘 06:00부터 들어온 양 · 나간 양 (펼침 목록 줄 툴팁 「오늘 +14 · −6」, C-079): 자원 → 수
 var today_in: Dictionary = {}
 var today_out: Dictionary = {}
+## 지난 7일 하루 순증 (창고 창 7일 막대, C-181): {자원: [가장 오래된 … 어제]}
+var history: Dictionary = {}
+const HISTORY_DAYS: int = 7
 ## 입고 알림 (화면이 건물 위에 "+1 나무"로 띄우고 비움): [{res, n, pos: Vector2}]
 var deposits: Array[Dictionary] = []
 ## 이번 분에 생긴 보고 문장. TerritoryLogic.work_hour가 가져감
@@ -231,6 +234,19 @@ func producers(res: String) -> Array[int]:
 
 ## 06:00: 오늘 들어온 · 나간 양을 0으로
 func start_day() -> void:
+	var keys: Dictionary = {}
+	for res: String in today_in:
+		keys[res] = true
+	for res: String in today_out:
+		keys[res] = true
+	for res: String in history:
+		keys[res] = true
+	for res: String in keys:  # 어제 순증을 7일 줄 끝에 (C-181)
+		var line: Array = history.get(res, [])
+		line.append(int(today_in.get(res, 0)) - int(today_out.get(res, 0)))
+		while line.size() > HISTORY_DAYS:
+			line.pop_front()
+		history[res] = line
 	today_in.clear()
 	today_out.clear()
 
@@ -505,7 +521,7 @@ func action(a: Dictionary) -> Dictionary:
 	match String(task.get("type", "")):
 		"supervise":  # 감독관 (C-052): 건물 앞에서 망치질 몸짓
 			var sb: Dictionary = t.by_uid(int(a.home))
-			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "at": t.center_of(sb)}
+			return {} if sb.is_empty() else {"act": "craft", "b": String(sb.id), "uid": int(sb.uid), "at": t.center_of(sb)}
 		"build":
 			var b: Dictionary = t.by_uid(int(task.uid))
 			return {} if b.is_empty() else {"act": "build", "at": t.center_of(b)}
@@ -520,7 +536,7 @@ func action(a: Dictionary) -> Dictionary:
 			var b: Dictionary = t.by_uid(int(a.home))
 			if b.is_empty() or stop_reason(b) != "" or not (task.get("claim", false) or craft_free(b, a)):
 				return {}
-			return {"act": "craft", "b": String(b.id), "at": t.center_of(b)}
+			return {"act": "craft", "b": String(b.id), "uid": int(b.uid), "at": t.center_of(b)}  # uid: 일하는 자리 (C-179)
 	return {}
 
 
@@ -979,7 +995,7 @@ func order_rest(uid: int) -> bool:
 
 
 func _notify(b: Dictionary, res: String, n: int) -> void:
-	deposits.append({"res": res, "n": n, "pos": _terr().center_of(b)})
+	deposits.append({"res": res, "n": n, "pos": _terr().center_of(b), "uid": int(b.uid)})  # uid: 일꾼 머리 위 +n (C-179)
 	if deposits.size() > 40:  # 화면이 안 가져가면 (빨리 감기 · 테스트) 오래된 것부터 버림
 		deposits.pop_front()
 
@@ -1148,7 +1164,7 @@ func walking_home() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate(), "seen": seen.keys(), "today_in": today_in.duplicate(), "today_out": today_out.duplicate()}
+	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate(), "seen": seen.keys(), "today_in": today_in.duplicate(), "today_out": today_out.duplicate(), "history": history.duplicate(true)}
 
 
 ## 저장 읽기. C-059 전 저장 (보관 건물 칸 stores · 땅 더미 piles)은 자원 하나로 합침 (철 → 강철, 식량 → 곡식)
@@ -1179,6 +1195,9 @@ func load_dict(d: Dictionary) -> void:
 		today_in[res] = int(d.today_in[res])
 	for res: String in d.get("today_out", {}):
 		today_out[res] = int(d.today_out[res])
+	history.clear()
+	for res: String in d.get("history", {}):  # C-181 전 저장은 빈 7일
+		history[res] = (d.history[res] as Array).map(func(v: Variant) -> int: return int(v))
 	dirty = true
 
 
