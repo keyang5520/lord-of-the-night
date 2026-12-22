@@ -2894,7 +2894,7 @@ func hunters_prep_block(key: String) -> String:
 ## 해 질 녘 한 줄 (C-057): 방어선 안 시설 · 예비 · 민병 · 밀고자
 func defense_summary() -> String:
 	var counts: Dictionary = territory.defense_counts()
-	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "성문", "crossbow": "석궁 망대", "torch": "횃불 기둥"}
+	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "성문", "crossbow": "석궁 망대", "torch": "빗물통"}
 	var parts: PackedStringArray = []
 	for key: String in names:
 		if int(counts.get(key, 0)) > 0:
@@ -2958,6 +2958,8 @@ func start_hunters(prep: Dictionary) -> void:
 	hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
 	injured.clear()
 	_carry_injuries()
+	if DarkBattleLogic.switched("counter" if counter_tonight() else "crusade"):
+		_take_carry()  # 새 전투: 출발 준비에서 고른 만큼 지닌 피를 챙김 (끝나면 남은 것은 창고로)
 	hunters = {"active": true, "wave": 0, "held": 0, "prep": paid, "defense": defense, "reserves": reserves, "day": _hunters_day(),
 		"waves": HuntersLogic.waves(r, territory.stage, territory.secret.hunters_count, paid)}
 	if counter_tonight():  # 반격 방어전 (C-119): 그 영지 군대 3웨이브 (교단의 진격 화면을 씀)
@@ -2972,7 +2974,44 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	var enemies: Array = w.enemies
 	var encounter: EncounterData = make_field_encounter(enemies, int(w.level), FieldLogic.Initiative.PLAYER_FIRST)
 	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [current_day(), "반격 방어전" if hunters.has("counter") else "교단의 진격", index + 1, hunters.waves.size()]
+	var kind: String = "counter" if hunters.has("counter") else "crusade"
+	if DarkBattleLogic.switched(kind):  # 성 앞 방어를 새 전투로 (C-203 6-3): 영주 집 앞마당 · 새벽빛 없음 · 방어전 적 배율
+		var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+		encounter.dark_kind = kind
+		encounter.stage = "crusade_yard"
+		encounter.no_enrage = true
+		encounter.enemy_hp_mult = dark_rules.crusade_hp_mult
+		encounter.enemy_atk_mult = dark_rules.crusade_atk_mult
+		encounter.carried_blood = carried_blood
+		var full: Array[UnitData] = []  # 웨이브의 적은 옛 다섯 칸에 안 묶임
+		for enemy_id in enemies:
+			full.append(load("res://data/enemies/%s.tres" % String(enemy_id)))
+		encounter.enemies = full
+		_dark_items(encounter)
 	return encounter
+
+
+## 성 앞 방어 (교단의 진격 · 반격 방어전)의 새 전투 (C-203 6-3): 지금 웨이브로 시작 + 남은 웨이브 · 방어 시설 · 함정 · 예비 칸
+func dark_defense(encounter: EncounterData, seed: int = -1) -> DarkBattleLogic:
+	var logic: DarkBattleLogic = dark_battle(encounter, seed)
+	var more: Array = []
+	for i in range(int(hunters.wave) + 1, (hunters.waves as Array).size()):
+		var next: EncounterData = hunters_encounter(i)
+		var list: Array[UnitData] = []
+		for base in next.enemies:
+			list.append(BattleOutcome.prologue_scale(DarkBattleLogic.scale_enemy_dark(base, next.enemy_level, logic.dark), next.enemy_hp_mult, next.enemy_atk_mult))
+		more.append(list)
+	var defense: Dictionary = (hunters.get("defense", {}) as Dictionary).duplicate()
+	if bool((hunters.get("prep", {}) as Dictionary).get("trap", false)):
+		defense["trap"] = true
+	var extra: Array[UnitData] = []
+	for unit_id: String in hunters.get("reserves", []):  # 예비 칸 → 민병 (C-057)
+		if Units.exists(unit_id):
+			var base_unit: UnitData = Units.of(unit_id)
+			extra.append(base_unit.at_level(levels.get(unit_id, 1)) if unit_id != "militia" else base_unit)
+	logic.setup_defense(defense, more, extra)
+	logic.wave_offset = int(hunters.wave)
+	return logic
 
 
 ## 웨이브 전투가 끝남: 이기면 다음 웨이브. 남은 웨이브가 있으면 true
@@ -3000,6 +3039,7 @@ func finish_hunters() -> Array[String]:
 		if held < 3:
 			act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
+	_return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
 	_baron_dawn(current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
 	if territory != null and not baron_flag.is_empty():  # C-138
 		territory.reasons.baron_seen = true
@@ -5576,7 +5616,35 @@ func make_territory_encounter(party_ids: Array) -> EncounterData:
 	ids.append_array(party_ids.map(func(id: Variant) -> String: return String(id)))
 	var encounter: EncounterData = make_field_encounter(e.enemies, int(e.level), FieldLogic.Initiative.PLAYER_FIRST, ids)
 	encounter.title = "%d일 낮 · %s" % [territory_day(), TerritoryLogic.BATTLE_KINDS.get(e.kind, "영지 사건")]
+	if DarkBattleLogic.switched("day_event"):  # 낮 사건 전투를 새 전투로 (C-203 6-4): 온 무대 햇빛 + 그늘 · 그 자리에서 지닌 피를 챙김
+		encounter.dark_kind = "day_event"
+		encounter.stage = "day_yard"
+		encounter.no_enrage = true
+		day_carried = mini(DarkBattleLogic.load_rules().day_carry, territory.blood if territory != null else blood)
+		if day_carried > 0:
+			_take_blood(day_carried)
+		encounter.carried_blood = day_carried
+		var full: Array[UnitData] = []
+		for enemy_id in e.enemies:
+			full.append(load("res://data/enemies/%s.tres" % String(enemy_id)))
+		encounter.enemies = full
+		_dark_items(encounter)
 	return encounter
+
+
+## 낮 사건 전투 (새 전투)가 끝남: 남은 지닌 피는 창고로. 이기면 사건 해결, 영주가 쓰러지면 나쁜 결과 (게임 오버 아님). 결과 문장
+var day_carried: int = 0
+func finish_day_battle(logic: DarkBattleLogic) -> Array[String]:
+	var lines: Array[String] = []
+	if logic.carried_blood > 0:
+		_give_blood(logic.carried_blood)
+	day_carried = 0
+	if logic.get_result() == BattleOutcome.Result.VICTORY:
+		lines.append_array(finish_territory_battle(logic))
+	else:
+		lines.append("영주가 쓰러졌다. 세바스가 양산을 받쳐 들고 영주를 안으로 모셨다.")
+		lines.append_array(territory.fail_battle_event())
+	return lines
 
 
 ## 전투가 끝남 (record_battle 다음): 이기면 전리품을 영지로 + 사건 결과. 도망치면 사건은 그대로 (기한까지 다시 갈 수 있음)

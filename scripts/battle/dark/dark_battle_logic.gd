@@ -35,6 +35,10 @@ signal stroked(from: Vector2, to: Vector2, hits: int)
 signal true_form_changed(active: bool)
 ## 동료가 다 쓰러져 영주 혼자 남음 (남은 적이 영주에게 덤빔)
 signal lord_alone()
+## 성 앞 방어: 웨이브를 막음 (그 웨이브 번호) · 다음 웨이브가 들어옴 · 적이 문에 닿음
+signal wave_cleared(index: int)
+signal wave_started(index: int)
+signal door_reached(unit: DarkUnit)
 ## 강한 몹이 큰 기술을 모으기 시작 / 끝 (쏘았거나 끊김)
 signal cast_changed(unit: DarkUnit, on: bool)
 
@@ -83,6 +87,20 @@ var true_form_left: float = 0.0
 var lord_level: int = 1
 ## 「빚 독촉」으로 더 얻은 금화
 var bonus_gold: int = 0
+## 성 앞 방어 (6-3): 방어 시설 수 · 뒤 웨이브들 · 지금 웨이브 번호 · 숨 고르기 남은 초 · 영주 집 문 자리 · 문에 닿은 적 수 · 예비 칸
+var defense_mode: bool = false
+var defense: Dictionary = {}
+var later_waves: Array = []
+var wave_index: int = 0
+## 이어 하기: 이미 막은 웨이브 수 (화면 글의 웨이브 번호에만 씀)
+var wave_offset: int = 0
+var rest_left: float = 0.0
+var door: Vector2 = Vector2.ZERO
+var door_hits: int = 0
+var door_broken: bool = false
+var reserves: Array[UnitData] = []
+var reserves_used: int = 0
+var reserve_wait: float = 0.0
 ## 스위치 종류 (prologue · night …) · 안내 번호 (tutorial_1 ~ 4) · 서장 「몰린 사냥꾼」에서 불 곁에 몰린 동료 (시작 자리를 불 곁으로)
 var kind: String = ""
 var lesson: String = ""
@@ -328,6 +346,9 @@ func start() -> void:
 	if dark.attack_start_jitter > 0.0:  # 첫 공격까지의 흔들림 (판마다 조금씩 다르게)
 		for unit in stage_units:
 			unit.attack_cd = rng.randf() * maxf(unit.data.beat, 0.2) * dark.attack_start_jitter
+	if defense_mode:  # 첫 웨이브: 오른쪽에서 들어온 것으로 · 방어 시설 효과
+		reserve_wait = dark.reserve_delay
+		_defense_wave()
 	moon = stage.moon
 	for x in stage.cloud_spots:
 		clouds.append({"x": x, "w": dark.cloud_width})
@@ -473,6 +494,7 @@ func step() -> void:
 		lord_alone.emit()
 	_tick_lord_effects(dt)
 	_tick_realm(dt)
+	_tick_defense(dt)
 	if _check_over():
 		return
 	for id: String in skill_cd:
@@ -638,6 +660,8 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 			message.emit("%s 큰 기술을 모은다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), _sec(unit.wind_left)])
 			cast_changed.emit(unit, true)
 			return
+	if defense_mode and unit.rooted <= 0.0 and _march_to_door(unit, dt):  # 성 앞 방어: 막는 동료가 없으면 문으로
+		return
 	if unit.hunting or lord_hunted():  # 동료가 다 쓰러졌거나 (C-204 덧붙임), 마지막으로 혼자 남은 사람 적: 영주 자리로 걸어와 침
 		_act_hunt_lord(unit, dt)
 		return
@@ -1310,6 +1334,8 @@ func lights_at(p: Vector2) -> Array[Dictionary]:
 
 ## 달빛 아래인가: 달이 뜬 무대에서 구름 그림자 밖
 func moon_lit(p: Vector2) -> bool:
+	if stage_flag("sun"):  # 낮 전투 (6-4): 온 무대가 햇빛, 그늘만 어둠
+		return not in_shade(p)
 	if not moon:
 		return false
 	for cloud in clouds:
@@ -1457,6 +1483,156 @@ func _smoke_slow(p: Vector2) -> float:
 ## 무대 깃발 (사연 전투의 특별 규칙, stages.csv flags): trap_shade 덫에 걸린 적 발밑은 그늘 · no_veil 박쥐 장막이 모닥불을 못 끔
 func stage_flag(flag: String) -> bool:
 	return stage != null and stage.flags.has(flag)
+
+
+## 낮 전투의 그늘 (stages.csv shades: 건물 · 나무 아래의 고정 어둠) 안인가
+func in_shade(p: Vector2) -> bool:
+	if stage == null:
+		return false
+	for i in stage.shade_spots.size():
+		if p.distance_to(stage.shade_spots[i]) < stage.shade_radii[i]:
+			return true
+	return false
+
+
+# ── 성 앞 방어 (교단의 진격 · 반격 방어전, 6-3) ───────────────
+
+## 성 앞 방어로 바꿈: 지금 무대의 적 = 첫 웨이브, more = 뒤 웨이브들 (스케일된 UnitData 목록). 시작 전에 부름.
+## p_defense = 방어 시설 수 {fence · tower · gate · crossbow · torch (빗물통) · *_lv · guard · trap}, p_reserves = 예비 칸 (쓰러지면 들어옴)
+func setup_defense(p_defense: Dictionary, more: Array, p_reserves: Array[UnitData]) -> void:
+	defense_mode = true
+	defense = p_defense.duplicate()
+	later_waves = more.duplicate()
+	reserves = p_reserves.duplicate()
+	no_dawn = true
+	door = Vector2(dark.margin_side + 10.0, dark.stage_height / 2.0)
+
+
+func waves_total() -> int:
+	return wave_offset + wave_index + 1 + later_waves.size()
+
+
+## 경비 서는 모험가 (C-195): 한 명마다 방어 시설 효과 +15% (옛 규칙 값 그대로)
+func guard_mult() -> float:
+	return 1.0 + float(defense.get("guard", 0)) * rules.guard_defense
+
+
+## 웨이브가 들어올 때의 방어 시설 (6-3 새 효과): 석궁 망대 = 전원 피해 (그대로) · 망루 = 든 횃불을 쏴 떨어뜨림 · 함정 = 덫 2개가 깔린 채
+func _defense_wave() -> void:
+	var foes: Array[DarkUnit] = []
+	for unit in stage_units:
+		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
+			foes.append(unit)
+			unit.noticed = true
+			unit.fence_left = (dark.fence_hold + dark.fence_hold_lv * _defense_up("fence")) * guard_mult() if int(defense.get("fence", 0)) > 0 else 0.0
+	if int(defense.get("crossbow", 0)) > 0:
+		for foe in foes:
+			foe.take_damage(mini(maxi(roundi(foe.data.max_hp * (rules.crossbow_damage_pct + rules.crossbow_damage_lv * _defense_up("crossbow")) * guard_mult()), 1), foe.hp - 1))
+		message.emit("석궁 망대가 적 모두에게 볼트를 퍼붓는다")
+	var shots: int = roundi(int(defense.get("tower", 0)) * (dark.tower_torch_shots + _defense_up("tower")) * guard_mult())
+	for foe in foes:
+		if shots > 0 and foe.torch_radius > 0.0 and foe.torch_off <= 0.0:
+			foe.torch_off = 9999.0
+			shots -= 1
+			message.emit("망루지기가 %s의 횃불을 쏴 떨어뜨렸다" % foe.get_display_name())
+	if bool(defense.get("trap", false)):
+		for i in dark.defense_traps:
+			traps.append({"pos": Vector2(dark.stage_width * 0.45, dark.stage_height * (0.35 + 0.3 * i)), "root": DarkRules.by_star_f(dark.trap_root, 2), "branch": "", "attack": 0})
+		message.emit("앞마당에 덫 %d개가 깔려 있다" % dark.defense_traps)
+
+
+func _defense_up(kind: String) -> int:
+	return maxi(int(defense.get(kind + "_lv", 1)) - 1, 0)
+
+
+## 다음 웨이브가 오른쪽 끝에서 들어옴
+func _spawn_wave() -> void:
+	var list: Array = later_waves.pop_front()
+	wave_index += 1
+	for i in list.size():
+		var enemy := DarkUnit.new(list[i] as UnitData, BattleUnit.Team.ENEMY)
+		enemy.role = DarkTypes.ROLE_IDS.get((list[i] as UnitData).light_role, DarkTypes.Role.FIGHTER)
+		enemy.tag = (list[i] as UnitData).light_role
+		enemy.pos = _clamp_stage(Vector2(dark.stage_width - dark.margin_side - 20.0 - 30.0 * (i % 2), dark.stage_height * (0.2 + 0.6 * float(i) / maxf(list.size() - 1, 1))))
+		_fit_unit(enemy)
+		if enemy.role == DarkTypes.Role.TORCH:
+			enemy.torch_radius = enemy.data.light_radius if enemy.data.light_radius > 0.0 else dark.torch_radius
+		units.append(enemy)
+		stage_units.append(enemy)
+	message.emit("%d웨이브가 들어온다 (%d / %d)" % [wave_offset + wave_index + 1, wave_offset + wave_index + 1, waves_total()])
+	_defense_wave()
+	wave_started.emit(wave_index)
+
+
+## 전투 도중 들어온 유닛 (다음 웨이브 · 예비 칸)의 사거리 · 걸음 (시작 때와 같은 식)
+func _fit_unit(unit: DarkUnit) -> void:
+	unit.ranged = unit.data.basic_attack != null and unit.data.basic_attack.reach == BattleTypes.Reach.RANGED
+	unit.attack_range = unit.data.attack_range if unit.data.attack_range > 0.0 else (dark.range_ranged if unit.ranged else dark.range_melee)
+	if unit.is_ally():
+		unit.speed = unit.data.speed if unit.data.speed > 0.0 else (dark.ally_speed_ranged if unit.ranged else dark.ally_speed_melee)
+	else:
+		unit.speed = unit.data.speed if unit.data.speed > 0.0 else (dark.enemy_speed_ranged if unit.ranged else dark.enemy_speed_melee)
+	unit.attack_cd = maxf(unit.data.beat, 0.2) * 0.5
+
+
+## 방어전의 흐름: 웨이브 사이 숨 고르기 → 다음 웨이브 · 쓰러진 동료 자리에 예비 칸 · 빗물통 (꽂힌 횃불 · 성광탄을 일찍 끔)
+func _tick_defense(dt: float) -> void:
+	if not defense_mode or is_over():
+		return
+	if rest_left > 0.0:
+		rest_left -= dt
+		if rest_left <= 0.0 and not later_waves.is_empty():
+			_spawn_wave()
+	var barrel: float = dark.barrel_cut * mini(int(defense.get("torch", 0)), dark.barrel_max) * guard_mult()
+	if barrel > 0.0:
+		for flare in flares:
+			if not flare.has("wet"):
+				flare["wet"] = true
+				flare.life = maxf(float(flare.life) - barrel, 0.5)
+		for light in temp_lights:
+			if int(light.kind) == DarkTypes.Light.HOLY and not light.has("wet"):
+				light["wet"] = true
+				light.life = maxf(float(light.life) - barrel, 0.5)
+	if not reserves.is_empty():  # 예비 칸: 쓰러진 동료가 생기면 N초 뒤 왼쪽 끝에서 걸어 들어옴
+		var fallen: int = 0
+		for unit in stage_units:
+			if unit.is_ally() and unit.hp <= 0:
+				fallen += 1
+		if fallen > reserves_used:
+			reserve_wait -= dt
+			if reserve_wait <= 0.0:
+				reserve_wait = dark.reserve_delay
+				reserves_used += 1
+				var data: UnitData = reserves.pop_front()
+				var ally := DarkUnit.new(data, BattleUnit.Team.PLAYER)
+				ally.pos = _clamp_stage(door + Vector2(20, -40 + 30 * (reserves_used % 3)))
+				_fit_unit(ally)
+				ally.talent = data.talent if data.talent != "" else String(dark.role_by_job.get(data.job, ""))
+				ally.talent_star = clampi(data.star, 1, 2)
+				units.append(ally)
+				stage_units.append(ally)
+				_had_companions = true
+				message.emit("%s 예비 칸에서 달려 나왔다" % BattleTypes.josa(ally.get_display_name(), "이", "가"))
+		else:
+			reserve_wait = dark.reserve_delay
+
+
+## 방어전의 적: 가까이 (defense_aggro)에 동료가 없으면 영주 집 문으로 감. 문에 닿으면 사라지고 닿은 수 +1 (3명이면 못 막음)
+func _march_to_door(unit: DarkUnit, dt: float) -> bool:
+	if unit.fence_left > 0.0 and unit.pos.x <= dark.stage_width * dark.fence_x:  # 나무 울타리: 행렬이 울타리 앞에서 멈춤
+		unit.fence_left -= dt
+		return true
+	var foe: DarkUnit = _nearest_foe(unit)
+	if foe != null and unit.pos.distance_to(foe.pos) <= dark.defense_aggro:
+		return false
+	if unit.pos.distance_to(door) <= dark.door_reach:
+		door_hits += 1
+		unit.escaped = true
+		message.emit("%s 영주 집 문에 닿았다! (%d / %d)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), door_hits, dark.door_limit])
+		door_reached.emit(unit)
+		return true
+	_move_to(unit, door, dt)
+	return true
 
 
 ## 거미줄 구역 안인가 (영주의 손이 안 닿음. stages.csv webs)
@@ -2438,6 +2614,17 @@ func _check_over() -> bool:
 		return true
 	if not _started:
 		return false
+	if defense_mode and door_hits >= dark.door_limit:  # 성 앞 방어: 적 셋이 영주 집 문에 닿음 = 못 막음
+		door_broken = true
+		_result = Result.DEFEAT
+		message.emit(result_title())
+		return true
+	if defense_mode and _foes_left() == 0 and not later_waves.is_empty():  # 웨이브를 막음 → 숨 고르기 → 다음 웨이브
+		if rest_left <= 0.0:
+			rest_left = dark.wave_rest
+			wave_cleared.emit(wave_index)
+			message.emit("%d웨이브를 막았다 — 숨 고르기 %s초" % [wave_offset + wave_index + 1, _sec(dark.wave_rest)])
+		return false
 	if _foes_left() == 0:
 		_result = Result.VICTORY
 	elif lord_down:  # 지는 조건은 영주 HP 0 하나 (C-204 덧붙임) = 쫓겨 돌아옴. 동료가 다 쓰러져도 전투는 안 끝남 (밖은 is_routed()만 봄)
@@ -2504,7 +2691,7 @@ func result_title() -> String:
 				return "뒤탈 없는 사냥"
 			return "소문이 남은 사냥" if witness_escaped > 0 else "거친 사냥"
 		Result.DEFEAT:
-			return "영주가 쓰러졌다"
+			return "문이 부서졌다" if door_broken else "영주가 쓰러졌다"
 		Result.RETREAT:
 			return "빛에 밀려났다"
 	return ""

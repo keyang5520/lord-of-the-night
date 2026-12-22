@@ -90,7 +90,7 @@ func _defend() -> void:
 	GameState.hunters_battle = true
 	GameState.field_region_chosen = false
 	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	get_tree().change_scene_to_file("res://scenes/battle/dark_battle.tscn" if GameState.field_encounter.dark_kind != "" else GameState.BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 6-3)
 
 
 

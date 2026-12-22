@@ -54,29 +54,40 @@ func _run() -> void:
 	barrier.button_pressed = true
 	defend.pressed.emit()
 	await _frames(10)
-	_check(_find(current_scene, "CrusadeBackdrop") != null and current_scene._intro_left > 0.0 and current_scene._logic.time == 0.0, "영지 앞마당 배경 · 횃불 행렬 연출 동안 전투 시계 멈춤")
-	current_scene._intro_left = 0.001
-	await _frames(3)
-	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.hunters_battle and run.territory.blood <= 30, "→ 1웨이브 전투 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
-	var logic: BattleLogic = current_scene._logic
-	_check(current_scene._auto_button.disabled and not logic.auto_lord and current_scene._auto_button.tooltip_text == NightMapLogic.AUTO_LOCK_HARD, "교단의 진격: [자동] 늘 잠김 (C-163)")
-	var enemies: int = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()
-	_check(logic.waves.size() == 2 and enemies == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
+	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.hunters_battle and run.territory.blood <= 30, "→ 새 전투 화면으로 1웨이브 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
+	var logic: DarkBattleLogic = current_scene.get("_logic")
+	var foes: Callable = func() -> Array: return logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.on_stage())
+	_check(logic.defense_mode and logic.stage.id == "crusade_yard" and logic.no_dawn and logic.kind == "crusade", "성 앞 방어: 영주 집 앞마당 무대 · 새벽빛 없음")
+	_check(logic.later_waves.size() == 2 and logic.waves_total() == 3 and (foes.call() as Array).size() == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
+	_check(not bool(current_scene.get("_auto")), "교단의 진격: [자동] 없음")
+	var first: DarkUnit = (foes.call() as Array)[0]
+	var x0: float = first.pos.x
+	logic.run_for(1.0)
+	_check(first.pos.x < x0, "적이 오른쪽에서 영주 집 문 쪽으로 걸어 들어옴 (횃불 행렬)")
 	# 이긴 것으로 치고 세 웨이브를 넘김 (사이 숨 고르기 5초, HP 이어짐)
 	for wave in 3:
-		for u in logic.units:
-			if u.team == BattleUnit.Team.ENEMY and u.is_active():
-				u.hp = 0
-				u.leave_field()
+		for u: DarkUnit in foes.call():
+			logic._damage(u, 99999, null, {})
 		if wave < 2:
-			logic.run_for(5.3)
+			logic.run_for(5.4)
 			await _frames(3)
-			_check(logic.wave_index == wave + 1 and int(run.hunters.wave) == wave + 1, "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.hunters.wave)])
+			_check(logic.wave_index == wave + 1 and int(run.hunters.wave) == wave + 1 and not (foes.call() as Array).is_empty(), "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.hunters.wave)])
+			if wave == 0:  # 웨이브 저장 뒤 이어 하기: 저장된 런은 2웨이브부터
+				var saved: RunState = RunState.from_dict(run.plan, run.to_dict())
+				var again: DarkBattleLogic = saved.dark_defense(saved.hunters_encounter(), 3)
+				_check(FileAccess.file_exists(gs.SAVE_PATH) and int(saved.hunters.wave) == 1 and again.later_waves.size() == 1 and again.waves_total() == 3 and saved.hunters_encounter().title.contains("2 / 3"), "웨이브를 넘길 때 저장됨 → 이어 하면 2웨이브부터 (남은 1웨이브 대기) [%s · wave %d · later %d · %s]" % [FileAccess.file_exists(gs.SAVE_PATH), int(saved.hunters.get("wave", -1)), again.later_waves.size(), saved.hunters_encounter().title])
 		else:
-			logic.step()
-			await _frames(3)
-	_check(current_scene._over and current_scene._prompt_label.text.length() > 0, "3웨이브 승리 → 결과")
+			logic.run_for(0.2)
+			await _frames(4)
+	var title: Label = _find(current_scene, "ResultTitle") as Label
+	var body: Label = _find(current_scene, "ResultLines") as Label
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and title != null and body != null and body.text.contains("세 웨이브"), "3웨이브 승리 → 결과 창")
 	_check(not gs.hunters_battle and run.night_done and run.territory.suspicion == 40, "3웨이브 승리 → 새벽 대기 · 의심 40")
+	var ok: Button = _find(current_scene, "ResultOk") as Button
+	if ok != null:
+		ok.pressed.emit()
+	await _frames(10)
+	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE, "[새벽으로] → 영지 (%s)" % current_scene.scene_file_path)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

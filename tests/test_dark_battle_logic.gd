@@ -698,8 +698,8 @@ func _test_seed_switch() -> void:
 	_check(seen.size() >= 4, "씨앗이 다르면 판이 달라짐 (%d가지)" % seen.size())
 	_check(_fight(3, DarkTypes.Policy.NONE) == _fight(3, DarkTypes.Policy.NONE), "손 안 씀도 같은 씨앗 = 같은 결과")
 	var rules: BattleRules = load("res://data/battle/rules.tres")
-	_check(rules.dark_kinds == PackedStringArray(["test", "night", "prologue", "strong", "finale"]), "스위치 dark_kinds = test · night · prologue · strong · finale (단계 4)")
-	_check(DarkBattleLogic.switched("test") and DarkBattleLogic.switched("night") and DarkBattleLogic.switched("prologue") and DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale") and not DarkBattleLogic.switched("crusade") and not DarkBattleLogic.switched("day_event"), "밤 지도 전투는 모두 새 전투, 나머지 종류 (교단 · 반격 · 낮 사건)는 옛 전투")
+	_check(rules.dark_kinds == PackedStringArray(["test", "night", "prologue", "strong", "finale", "crusade", "counter", "day_event"]), "스위치 dark_kinds = 여덟 종류 모두 (단계 5)")
+	_check(DarkBattleLogic.switched("test") and DarkBattleLogic.switched("night") and DarkBattleLogic.switched("prologue") and DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale") and DarkBattleLogic.switched("crusade") and DarkBattleLogic.switched("counter") and DarkBattleLogic.switched("day_event") and not DarkBattleLogic.switched("없는_종류"), "모든 전투 종류가 새 전투 (옛 전투는 스위치를 끈 옛 테스트만)")
 	DarkBattleLogic.kinds_override = PackedStringArray()
 	_check(not DarkBattleLogic.switched("night"), "테스트가 스위치를 고정할 수 있음 (옛 전투를 보는 옛 테스트용)")
 	DarkBattleLogic.kinds_override = null

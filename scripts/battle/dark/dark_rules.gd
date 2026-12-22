@@ -130,6 +130,28 @@ extends Resource
 ## 핵심부 결전 (연속 3)의 무대 틀 (판마다 어둠이 좁아짐)
 @export var finale_stages: PackedStringArray = PackedStringArray(["finale_1", "finale_2", "finale_3"])
 
+@export_group("성 앞 방어 · 낮 전투 (단계 5, 전부 임시 값)")
+## 웨이브 사이 숨 고르기 초 · 문에 닿으면 못 막는 적 수 · 문에 닿는 거리 · 이 거리 안에 동료가 있으면 문 대신 그 동료와 싸움
+@export var wave_rest: float = 5.0
+@export var door_limit: int = 3
+@export var door_reach: float = 26.0
+@export var defense_aggro: float = 170.0
+## 나무 울타리: 행렬이 멈추는 초 (+ 레벨마다) · 울타리 자리 (무대 폭의 비율) / 망루: 시설 하나가 웨이브마다 떨구는 횃불 수 /
+## 빗물통 (옛 횃불 기둥): 꽂힌 횃불 · 성광탄을 일찍 끄는 초 (하나마다, barrel_max개까지) / 함정 준비: 웨이브마다 깔리는 덫 수 / 예비 칸이 들어오는 초
+@export var fence_hold: float = 6.0
+@export var fence_hold_lv: float = 1.0
+@export var fence_x: float = 0.6
+@export var tower_torch_shots: int = 2
+@export var barrel_cut: float = 4.0
+@export var barrel_max: int = 2
+@export var defense_traps: int = 2
+@export var reserve_delay: float = 2.0
+## 성 앞 방어의 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함)
+@export var crusade_hp_mult: float = 1.0
+@export var crusade_atk_mult: float = 1.0
+## 낮 사건 전투: 그 자리에서 챙기는 지닌 피 (창고에서, 있는 만큼)
+@export var day_carry: int = 5
+
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
 @export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}

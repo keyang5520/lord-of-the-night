@@ -80,7 +80,13 @@ func _ready() -> void:
 		encounter = GameState.field_encounter
 	if encounter == null:  # 씬만 따로 열었을 때 (F6): 첫 테스트 전투
 		encounter = load("res://data/encounters/dark/test_east_camp.tres")
-	_logic = run.dark_battle(encounter) if run != null and encounter == GameState.field_encounter else DarkBattleLogic.from_encounter(encounter, run)
+	if run != null and GameState.hunters_battle and encounter == GameState.field_encounter:  # 성 앞 방어 (교단의 진격 · 반격, 6-3)
+		_logic = run.dark_defense(encounter)
+		_logic.wave_cleared.connect(func(_index: int) -> void:
+			GameState.run.hunters_battle_done(BattleOutcome.Result.VICTORY)  # 웨이브를 넘길 때마다 저장 (중단하면 그 웨이브 처음부터)
+			GameState.save_run())
+	else:
+		_logic = run.dark_battle(encounter) if run != null and encounter == GameState.field_encounter else DarkBattleLogic.from_encounter(encounter, run)
 	_logic.rng.randomize()
 	_auto = _in_night() and ((encounter.auto_ok and GameState.battle_auto) or GameState.test_auto)  # [자동] (2-11): 「익숙해진 땅」 잠금 규칙 그대로. 테스트 자동 사냥 (F9, C-177)은 잠금 무시
 	_build_ui()
@@ -824,6 +830,12 @@ func _show_result() -> void:
 	big.add_theme_color_override("font_color", GOLD if _logic.get_result() == BattleOutcome.Result.VICTORY else RED)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(big)
+	if GameState.hunters_battle and GameState.run != null:  # 성 앞 방어: 결과 → 새벽 (못 막으면 1막 끝 / 게임 오버 규칙은 런이)
+		_defense_result(box)
+		return
+	if GameState.territory_battle and GameState.run != null:  # 낮 사건 전투: 영지로 돌아감
+		_day_result(box)
+		return
 	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-204)
 		var settled: PackedStringArray = settle_lines(_logic, encounter, GameState.run, GameState.night_map)
 		GameState.save_suspend()
@@ -910,6 +922,56 @@ func _show_result() -> void:
 	ok.pressed.connect(func() -> void: get_tree().change_scene_to_file(SELECT_SCENE))
 	buttons.add_child(ok)
 	ok.grab_focus()
+
+
+func _result_body(box: VBoxContainer, lines: PackedStringArray, button_text: String, go: Callable) -> void:
+	var body := Label.new()
+	body.name = "ResultLines"
+	body.text = "\n".join(lines)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(420, 0)
+	body.add_theme_font_size_override("font_size", 13)
+	box.add_child(body)
+	var back := Button.new()
+	back.name = "ResultOk"
+	back.text = button_text
+	back.custom_minimum_size = Vector2(200, 40)
+	back.pressed.connect(go)
+	box.add_child(back)
+	back.grab_focus()
+
+
+## 성 앞 방어 결과 (6-3): 막은 웨이브 수대로 런이 결과를 적용 → 새벽 저장 → 새벽 (또는 1막 끝)
+func _defense_result(box: VBoxContainer) -> void:
+	var run: RunState = GameState.run
+	var lines: PackedStringArray = []
+	if _logic.get_result() == BattleOutcome.Result.VICTORY:
+		run.record_battle(_logic, encounter)
+		while int(run.hunters.wave) < (run.hunters.waves as Array).size():
+			run.hunters_battle_done(BattleOutcome.Result.VICTORY)
+		lines.append("세 웨이브를 모두 막았다.")
+	else:
+		lines.append("심판관들이 영주 집 문을 부쉈다." if _logic.door_broken else "영주가 쓰러졌다. 세바스가 영주를 관으로 옮겼다.")
+		lines.append("막은 웨이브 %d / %d" % [int(run.hunters.get("held", 0)), (run.hunters.waves as Array).size()])
+	run.carried_blood = _logic.carried_blood
+	GameState.field_encounter = null
+	GameState.hunters_battle = false
+	lines.append_array(run.finish_hunters())
+	GameState.save_dawn()
+	if run.act_over != "":
+		_result_body(box, lines, "…", func() -> void: get_tree().change_scene_to_file(GameState.ENDING_SCENE))
+	else:
+		_result_body(box, lines, "새벽으로", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+
+
+## 낮 사건 전투 결과 (6-4): 이기면 사건 해결, 영주가 쓰러지면 나쁜 결과. 어느 쪽이든 영지로
+func _day_result(box: VBoxContainer) -> void:
+	var run: RunState = GameState.run
+	var lines: PackedStringArray = run.battle_done_lines(_logic, encounter)
+	GameState.territory_battle = false
+	GameState.field_encounter = null
+	lines.append_array(run.finish_day_battle(_logic))
+	_result_body(box, lines, "영지로 돌아갑니다", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
 
 
 func _result_tip() -> String:

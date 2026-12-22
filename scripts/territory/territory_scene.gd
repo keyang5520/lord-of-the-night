@@ -4804,7 +4804,7 @@ func _start_territory_battle(party_ids: Array) -> void:
 	_portal_box.visible = false
 	GameState.field_encounter = _run.make_territory_encounter(party_ids)
 	GameState.territory_battle = true
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	get_tree().change_scene_to_file("res://scenes/battle/dark_battle.tscn" if GameState.field_encounter.dark_kind != "" else GameState.BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 6-4)
 
 
 ## 화면 가장자리 노랑 (햇빛 받는 중)

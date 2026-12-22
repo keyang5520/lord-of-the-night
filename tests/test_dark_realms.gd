@@ -111,7 +111,7 @@ func _test_data() -> void:
 		if (load("res://data/enemies/%s.tres" % id) as UnitData).light_role != String(want[id]):
 			bad.append(id)
 	_check(bad.is_empty(), "enemies.csv light_role: 은 · 사제 · 화약 · 방패 · 포탑 · 석상 · 박쥐 · 망령 · 심판관 %s" % ", ".join(bad))
-	_check(DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale") and not DarkBattleLogic.switched("crusade"), "스위치에 strong · finale (교단 · 반격 · 낮 사건은 아직 옛 전투)")
+	_check(DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale"), "스위치에 strong · finale")
 	_check(DarkStageData.find(DarkStageData.pick("south", "ruin", 1)).region == "south" and DarkStageData.find(DarkStageData.pick("north", "dwarf", 1)).region == "north", "남 · 북 무대 틀")
 	var all_boss: bool = true
 	for realm: String in ["west", "east", "south", "north"]:

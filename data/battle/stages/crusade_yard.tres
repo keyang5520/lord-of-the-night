@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_5ewng"]
+
+[resource]
+script = ExtResource("1_5ewng")
+id = "crusade_yard"
+display_name = "영주 집 앞마당 (성 앞 방어)"
+region = "defense"
+site = "yard"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray("all_dark")
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(160, 200, 170, 300, 120, 250, 220, 250)
+enemy_spots = PackedVector2Array(820, 120, 830, 200, 840, 290, 830, 380, 800, 160, 800, 340)
+enemy_roles = PackedStringArray("", "", "", "", "", "")

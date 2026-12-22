@@ -303,7 +303,9 @@ func _build_sides(ended: bool) -> void:
 
 ## 동료 사연 (C-203 4-3): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · ★3 사연의 갈래 고르기 (한 번 정하면 못 바꿈)
 func _build_stories() -> void:
-	var rows: Array[Dictionary] = _run.stories.journal() if _run.dark_growth() else []
+	if not _run.dark_growth():
+		return
+	var rows: Array[Dictionary] = _run.stories.journal()
 	if rows.is_empty():
 		return
 	var box := VBoxContainer.new()

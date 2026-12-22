@@ -54,6 +54,10 @@ func _init() -> void:
 		_nights()
 		quit(0)
 		return
+	if _only == "defense":  # 성 앞 방어 (교단의 진격 · 반격) · 낮 사건 (단계 5)
+		_defense()
+		quit(0)
+		return
 	if _only == "realms":  # 영지 넷 × (보통 · 경계 강적 · 문지기) + 결전 (단계 4)
 		_realms()
 		_finale()
@@ -113,6 +117,83 @@ func _brief() -> void:
 		print("  %-34s %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%       %3.0f%%       %4.2f" % [String(b[0]), none.win, c0.win, c5.win, c10.win, c5.time, greedy.win, greedy.lord, greedy.lord_hp, greedy.escaped])
 	var n: float = BATTLES.size()
 	print("  평균                               %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%" % [sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, sum[4] / n, sum[5] / n, sum[6] / n])
+
+
+## 성 앞 방어 · 낮 사건 (C-203 단계 5, -- only=defense): 런으로 직접 — 영주 + 1막 동료 넷 (길드 3레벨), 조심스러운 손, 챙긴 피 5.
+## 방어 시설 없음 / 다섯 다 (울타리 · 망루 · 성문 · 석궁 망대 · 빗물통 하나씩) 두 줄씩. 막은 웨이브 평균 · 셋 다 막은 비율
+func _defense() -> void:
+	print("⑦ 성 앞 방어 · 낮 사건 (조심스러운 손 · 챙긴 피 5 · 각 %d번)" % NIGHT_RUNS)
+	print("  전투                                   셋 다 막음  막은 웨이브  문이 부서짐  영주 쓰러짐  걸린 시간")
+	for row: Array in [["교단의 진격 · 파티 10레벨 · 시설 없음", "", 10, {}], ["교단의 진격 · 파티 10레벨 · 시설 다섯", "", 10, {"fence": 1, "tower": 1, "gate": 1, "crossbow": 1, "torch": 1}],
+			["교단의 진격 · 파티 12레벨 · 시설 다섯 + 함정", "", 12, {"fence": 1, "tower": 1, "gate": 1, "crossbow": 1, "torch": 1, "trap": true}],
+			["반격 방어전 (동) · 파티 10레벨 · 시설 없음", "east", 10, {}], ["반격 방어전 (동) · 파티 10레벨 · 시설 다섯", "east", 10, {"fence": 1, "tower": 1, "gate": 1, "crossbow": 1, "torch": 1}]]:
+		var all: int = 0
+		var held_sum: int = 0
+		var doors: int = 0
+		var lords: int = 0
+		var seconds: float = 0.0
+		for seed_value in range(1, NIGHT_RUNS + 1):
+			var run: RunState = _party_run(seed_value, int(row[2]))
+			run.territory.secret.hunters_tonight = true
+			run.carry_pick = 5
+			run.start_hunters({})
+			run.hunters["defense"] = (row[3] as Dictionary).duplicate()
+			if bool((row[3] as Dictionary).get("trap", false)):
+				(run.hunters["prep"] as Dictionary)["trap"] = true
+			if int((row[3] as Dictionary).get("gate", 0)) > 0:
+				(run.hunters["prep"] as Dictionary)["gate"] = 1
+				run.hunters["waves"] = HuntersLogic.waves(run._territory_rules(), run.territory.stage, 1, run.hunters["prep"])
+			if String(row[1]) != "":
+				run.counter = {"realm": String(row[1])}
+				run.hunters["counter"] = String(row[1])
+				run.hunters["waves"] = run._counter_waves()
+			var logic: DarkBattleLogic = run.dark_defense(run.hunters_encounter(), seed_value * 7)
+			logic.ai_policy = DarkTypes.Policy.CAREFUL
+			logic.run_to_end(900.0)
+			var held: int = logic.wave_index + (1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0)
+			all += 1 if held >= 3 else 0
+			held_sum += held
+			doors += 1 if logic.door_broken else 0
+			lords += 1 if logic.lord_down else 0
+			seconds += logic.time
+		print("  %-34s  %4.0f%%      %4.2f        %4.0f%%        %4.0f%%       %5.1f초" % [String(row[0]), 100.0 * all / NIGHT_RUNS, float(held_sum) / NIGHT_RUNS, 100.0 * doors / NIGHT_RUNS, 100.0 * lords / NIGHT_RUNS, seconds / NIGHT_RUNS])
+	print("  낮 사건                                이김    영주 쓰러짐  한 판    남은 지닌 피")
+	for row: Array in [["도적 2 (1레벨) · 영주 + 브람 2레벨", ["bandit", "bandit"], 1, 2, 1], ["도적 3 (5레벨) · 영주 + 동료 넷 6레벨", ["bandit", "bandit_raider", "bandit_archer"], 5, 6, 4]]:
+		var wins: int = 0
+		var lords: int = 0
+		var seconds: float = 0.0
+		var blood: float = 0.0
+		for seed_value in range(1, NIGHT_RUNS + 1):
+			var run: RunState = _party_run(seed_value, int(row[3]), int(row[4]))
+			run.territory.blood = 20
+			run.territory.battle_event = {"kind": "thief", "enemies": row[1], "level": int(row[2])}
+			var enc: EncounterData = run.make_territory_encounter(run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id)))
+			var logic: DarkBattleLogic = run.dark_battle(enc, seed_value * 5)
+			logic.ai_policy = DarkTypes.Policy.CAREFUL
+			logic.run_to_end(600.0)
+			wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
+			lords += 1 if logic.lord_down else 0
+			seconds += logic.time
+			blood += logic.carried_blood
+		print("  %-34s  %4.0f%%   %4.0f%%        %5.1f초   %4.1f" % [String(row[0]), 100.0 * wins / NIGHT_RUNS, 100.0 * lords / NIGHT_RUNS, seconds / NIGHT_RUNS, blood / NIGHT_RUNS])
+
+
+## 영주 + 1막 동료 count명 (길드 3레벨)이 level 레벨인 런
+func _party_run(seed_value: int, level: int, count: int = 4) -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = seed_value
+	run.start()
+	run.opening.skip()
+	run.prologue = false
+	run.night_index = 9
+	run.territory.day = 10
+	run.territory.blood = 50
+	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
+	run.levels["lord"] = level
+	for named: String in (["h_bram", "h_brann", "h_sera", "h_elin"] as Array).slice(0, count):
+		var data: RescueData = RunState.rescue_data(named)
+		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = level
+	return run
 
 
 ## 영지 넷 × (보통 무리 · 경계 강적 · 문지기): 조심스러운 손 · 챙긴 피 5 (C-203 단계 4, -- only=realms). 적 · 레벨은 지도의 강한 몹 자리 그대로,
