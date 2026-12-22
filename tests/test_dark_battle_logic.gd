@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 「어둠 속의 손」 (C-186 단계 1) 규칙: 빛 판정 · 낚아채기 · 목격 · 추적자 · 스킬 3 · 적 역할 · 상태 · 끝 3가지 · 보상 · 씨앗. 화면 없이 로직만.
+## 새 전투 「어둠 속의 손」 (C-203 단계 1) 규칙: 빛 판정 · 낚아채기 · 목격 · 추적자 · 스킬 3 · 적 역할 · 상태 · 끝 3가지 · 보상 · 씨앗. 화면 없이 로직만.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_battle_logic.gd
 
 const P := BattleUnit.Team.PLAYER
@@ -13,8 +13,8 @@ var _failures: int = 0
 func _init() -> void:
 	_run("빛 판정: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛 겹침 순서 (2-2)", _test_light)
 	_run("낚아채기: 피해 (방어 무시) · 재사용 3초 · 지닌 피 +1 / +2 · 상한 · 갈증 보너스 (2-3)", _test_snatch)
-	_run("불빛 안 낚아채기: 드러남 → 그 빛 안의 적에게 맞음 · 영주 HP 0 = 쫓겨 돌아옴 (C-187)", _test_snatch_lit)
-	_run("드러남 (C-187): 불빛 안 낚아채기 → 그 빛 안의 적이 영주를 침 · 어둠 속은 안 맞음 · HP 0 = 쫓겨 돌아옴", _test_exposed)
+	_run("불빛 안 낚아채기: 드러남 → 그 빛 안의 적에게 맞음 · 영주 HP 0 = 쫓겨 돌아옴 (C-204)", _test_snatch_lit)
+	_run("드러남 (C-204): 불빛 안 낚아채기 → 그 빛 안의 적이 영주를 침 · 어둠 속은 안 맞음 · HP 0 = 쫓겨 돌아옴", _test_exposed)
 	_run("목격: 같은 빛 안의 사람 적만 · 굳음 0.7초 · 달아남 · 빠져나가면 의심 (2-6)", _test_witness)
 	_run("추적자: 8초에 들어옴 · 낚아챈 자리에 횃불 · 재사용 4초 (2-5)", _test_tracker)
 	_run("스킬 3: 박쥐 장막 · 속삭임 · 피의 가호 (3-1)", _test_skills)
@@ -223,7 +223,7 @@ func _test_snatch_lit() -> void:
 	var foe: DarkUnit = _foe(logic, 0)
 	foe.pos = FIRE + Vector2(50, 0)
 	_check(logic.is_lit(foe.pos) and logic.snatch(foe), "불빛 안의 적도 낚아챌 수 있음 (지닌 피 4)")
-	_check(logic.carried_blood == 4 and foe.hp == 960 and logic.lit_snatches == 1, "지닌 피 값 없음 (C-187) · 피해는 그대로 · 피는 안 참")
+	_check(logic.carried_blood == 4 and foe.hp == 960 and logic.lit_snatches == 1, "지닌 피 값 없음 (C-204) · 피해는 그대로 · 피는 안 참")
 	logic.carried_blood = 1
 	logic.run_for(3.0)
 	_check(logic.snatch_block_reason(foe) == "" and is_equal_approx(logic.lord_exposed, 0.0), "지닌 피가 적어도 불빛 안을 낚아챌 수 있음 · 드러남은 1.5초 뒤 끝남")
@@ -1012,7 +1012,7 @@ func _test_items_subdue() -> void:
 	_ally(logic, 0).hp = 0
 	_check(logic.item_block_reason(incense) != "", "전투에 한 번")
 	logic.get_lord().hp = 50
-	_check(logic.use_item(pouch) and logic.get_lord().hp == 95, "피 주머니: 영주 HP 30% 회복 (C-187, 그대로)")
+	_check(logic.use_item(pouch) and logic.get_lord().hp == 95, "피 주머니: 영주 HP 30% 회복 (C-204, 그대로)")
 	# 제압
 	var cap := _logic2([_dummy()], [_still("도적", 30, {"reward_blood": 3}), _data("늑대", 30, 10, {"faction": "beast", "speed": 0.001})], {}, d)
 	_foe(cap, 0).pos = DARK_SPOT

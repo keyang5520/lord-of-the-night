@@ -44,7 +44,7 @@ extends Resource
 ## 패시브 스킬 (kind=passive, 발동 조건이 맞으면 자동)
 @export var passives: Array[SkillData] = []
 
-@export_group("새 전투 「어둠 속의 손」 (C-186)")
+@export_group("새 전투 「어둠 속의 손」 (C-203)")
 ## 걸음 속도 (초당, 무대 단위) · 사거리. 0이면 DarkRules의 기본값 (근접 · 원거리)
 @export var speed: float = 0.0
 @export var attack_range: float = 0.0

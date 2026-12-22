@@ -26,7 +26,7 @@ extends Resource
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)
 @export var gold_mult: float = 1.0
 @export var blood_mult: float = 1.0
-## 확보한 사냥터 반복 사냥 (C-186 8-1): 경험치 배율 · 결과 창 보상 옆 한 줄 ("" = 없음)
+## 확보한 사냥터 반복 사냥 (C-203 8-1): 경험치 배율 · 결과 창 보상 옆 한 줄 ("" = 없음)
 @export var exp_mult: float = 1.0
 @export var repeat_note: String = ""
 ## 뒷줄 노림 (C-098 1~3일 늑대): 이 적들은 대상을 고를 때 이 확률로 뒷줄 (앞줄을 뛰어넘음)
@@ -64,7 +64,7 @@ extends Resource
 @export var stalk_alert: float = 0.0
 @export var shadow: bool = false
 @export var stalk_seed: int = 0
-## 새 전투 「어둠 속의 손」 (C-186): 무대 데이터 id (data/battle/stages/<id>.tres). 비면 자리 종류 · 영지로 고름 (단계 2) ·
+## 새 전투 「어둠 속의 손」 (C-203): 무대 데이터 id (data/battle/stages/<id>.tres). 비면 자리 종류 · 영지로 고름 (단계 2) ·
 ## 지닌 피 시작 값 (단계 1은 전투 데이터가 줌. 단계 2부터 런이 넣고 전투가 끝나면 런이 받아 감)
 @export var stage: String = ""
 @export var carried_blood: int = 0

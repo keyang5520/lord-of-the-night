@@ -1,6 +1,6 @@
 class_name DarkLordAi
 extends RefCounted
-## 새 전투 「어둠 속의 손」 영주 AI (C-186 2-11). 화면 없이도 돎: 즉결 · 밸런스 리포트 · 테스트의 기준 플레이.
+## 새 전투 「어둠 속의 손」 영주 AI (C-203 2-11). 화면 없이도 돎: 즉결 · 밸런스 리포트 · 테스트의 기준 플레이.
 ## DarkBattleLogic이 ai_interval마다 act()를 한 번 부르고, 한 번에 손 하나만 쓴다.
 ## 「조심스러운 손」: ① 어둠 속에 달아나는 목격자가 있으면 그것 ② 어둠 속 적 가운데 HP가 가장 낮은 것
 ##   ③ 어둠 속에 아무도 없고 지닌 피가 넉넉하면 박쥐 장막 → 속삭임 ④ 동료 HP 합이 40% 아래면 피의 가호
@@ -52,7 +52,7 @@ static func _greedy(logic: DarkBattleLogic) -> bool:
 	if logic.snatch_cd > 0.0001:
 		return false
 	var lord: BattleUnit = logic.get_lord()
-	if lord != null and lord.hp_ratio() < logic.dark.ai_greedy_hp_ratio:  # 영주 HP가 절반 아래면 불빛 안은 멈춤 (C-187)
+	if lord != null and lord.hp_ratio() < logic.dark.ai_greedy_hp_ratio:  # 영주 HP가 절반 아래면 불빛 안은 멈춤 (C-204)
 		return _snatch_dark(logic)
 	var target: DarkUnit = _lowest(foes(logic))
 	if target != null and logic.snatch(target):

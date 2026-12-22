@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 무대 데이터 (C-186 2-1 · 9장): data/battle/stages/*.tres가 모두 읽히고, 적이 빛 안에서 · 동료가 어둠에서 시작하는지.
+## 새 전투 무대 데이터 (C-203 2-1 · 9장): data/battle/stages/*.tres가 모두 읽히고, 적이 빛 안에서 · 동료가 어둠에서 시작하는지.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_stage.gd
 
 const STAGE_DIR: String = "res://data/battle/stages/"
@@ -117,7 +117,7 @@ func _test_data() -> void:
 	_check(ResourceLoader.exists(DarkBattleLogic.RULES_PATH) and load(DarkBattleLogic.RULES_PATH) is DarkRules, "data/battle/dark_rules.tres가 DarkRules로 읽힘")
 	var r: DarkRules = DarkBattleLogic.load_rules()
 	_check(is_equal_approx(r.stage_width, 900.0) and is_equal_approx(r.stage_height, 500.0) and is_equal_approx(r.tick, 0.1), "무대 900 × 500 · 계산 0.1초")
-	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and is_equal_approx(r.lord_exposed_sec, 1.5), "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 안에서 드러나는 시간 1.5초 (C-187)")
+	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and is_equal_approx(r.lord_exposed_sec, 1.5), "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 안에서 드러나는 시간 1.5초 (C-204)")
 	_check(is_equal_approx(r.dawn_from, 45.0) and is_equal_approx(r.dawn_speed, 12.0) and r.retreat_minutes == 60, "새벽빛 45초부터 초당 12 · 철수 +60분")
 	for id: String in ["dh_veil", "dh_whisper", "dh_bless"]:
 		var skill: SkillData = load("res://data/skills/%s.tres" % id)

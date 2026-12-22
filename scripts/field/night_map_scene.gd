@@ -848,7 +848,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
 	GameState.field_encounter = encounter
 	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file(DARK_BATTLE_SCENE if encounter.dark_kind != "" else BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-186 10-3)
+	get_tree().change_scene_to_file(DARK_BATTLE_SCENE if encounter.dark_kind != "" else BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 10-3)
 
 
 ## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
@@ -856,13 +856,13 @@ func _run_instant(encounter: EncounterData) -> void:
 	var logic: BattleOutcome = _run.instant_battle(encounter, GameState.battle_command)
 	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
 	var lines: PackedStringArray = []
-	if logic is DarkBattleLogic:  # 새 전투 (C-186 2-9 · C-187): 지든 밀려나든 게임 오버가 아님 — 늘 정산
+	if logic is DarkBattleLogic:  # 새 전투 (C-203 2-9 · C-204): 지든 밀려나든 게임 오버가 아님 — 늘 정산
 		_dark_instant_lines(logic as DarkBattleLogic, encounter, lines)
 		_show_instant_result(logic, encounter, victory, lines)
 		return
 	if victory:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
-		if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-186 8-1)
+		if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-203 8-1)
 			lines.append(encounter.repeat_note)
 		if logic.extra_minutes > 0:
 			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
@@ -989,7 +989,7 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.pin_options()
 	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
 		GameState.first("first_raid_more")
-	if options.any(func(o: Dictionary) -> bool: return bool(o.get("repeat", false))):  # 확보한 사냥터에 처음 들어섬 (C-186 8-1)
+	if options.any(func(o: Dictionary) -> bool: return bool(o.get("repeat", false))):  # 확보한 사냥터에 처음 들어섬 (C-203 8-1)
 		GameState.first("first_held_hunt")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
@@ -1009,7 +1009,7 @@ func _show_pin() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_act.bind(String(option.id)))
 		_pin_box.add_child(button)
-		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (C-186 8-1: 반복 사냥은 보상이 줄어듦)
+		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (C-203 8-1: 반복 사냥은 보상이 줄어듦)
 			var note := Label.new()
 			note.name = "PinNote_" + String(option.id).replace(":", "_")
 			note.text = String(option.note)

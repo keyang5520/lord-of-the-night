@@ -92,7 +92,7 @@ const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleT
 const COSTS: Dictionary = {
 	"none": BattleTypes.Cost.NONE,
 	"hp_pct": BattleTypes.Cost.HP_PCT,
-	"carried_blood": BattleTypes.Cost.CARRIED_BLOOD,  # 지닌 피 (C-186 새 전투 영주 스킬)
+	"carried_blood": BattleTypes.Cost.CARRIED_BLOOD,  # 지닌 피 (C-203 새 전투 영주 스킬)
 }
 const ELEMENTS: Dictionary = {
 	"none": BattleTypes.Element.NONE,
@@ -278,7 +278,7 @@ func _build_all() -> void:
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
-	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-186)
+	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-203)
 		_make_stage(row)
 
 
@@ -425,7 +425,7 @@ func _make_skill(row: Dictionary) -> void:
 			effects.append(e)
 	skill.effects = effects
 	skill.description = _describe(skill, row.note)
-	if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD:  # 새 전투 영주 스킬 (C-186): 효과 부품이 아직 없어 설명은 note 그대로
+	if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD:  # 새 전투 영주 스킬 (C-203): 효과 부품이 아직 없어 설명은 note 그대로
 		skill.description = row.note
 	_save(skill, "res://data/skills/%s.tres" % skill.id)
 	_skills[skill.id] = skill
@@ -445,7 +445,7 @@ func _make_item(row: Dictionary) -> void:
 	item.effect = row.effect
 	item.value = int(row.value)
 	item.price = int(row.price)
-	item.dark_effect = String(row.get("dark_effect", ""))  # 새 전투 효과 (C-186 2-12)
+	item.dark_effect = String(row.get("dark_effect", ""))  # 새 전투 효과 (C-203 2-12)
 	item.dark_value = int(row.dark_value) if String(row.get("dark_value", "")) != "" else 0
 	if item.dark_effect != "" and not DarkBattleLogic.ITEM_TARGETS.has(item.dark_effect):
 		_error("아이템 %s: dark_effect 값 '%s'을 모름" % [row.id, item.dark_effect])
@@ -844,7 +844,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.defense = int(row.def)
 	unit.beat = float(row.beat)
 	unit.basic_attack = _skills["basic_melee"] if row.row == "front" else _skills["basic_ranged"]
-	# 새 전투 (C-186 9장): 걸음 · 사거리 · 빛 역할. 비면 0 / "" = DarkRules 기본값
+	# 새 전투 (C-203 9장): 걸음 · 사거리 · 빛 역할. 비면 0 / "" = DarkRules 기본값
 	unit.speed = float(row.get("speed", "")) if row.get("speed", "") != "" else 0.0
 	unit.attack_range = float(row.get("range", "")) if row.get("range", "") != "" else 0.0
 	if is_enemy:
@@ -905,7 +905,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		_save(unit, "res://data/units/%s.tres" % unit.id)
 
 
-## 새 전투 무대 틀 (C-186 2-1 · 9장): stages.csv → data/battle/stages/<id>.tres.
+## 새 전투 무대 틀 (C-203 2-1 · 9장): stages.csv → data/battle/stages/<id>.tres.
 ## lights "종류:x:y:반지름|…" · ally_spots · enemy_spots "x:y|x:y:역할" (역할을 적으면 그 자리의 적은 데이터의 light_role 대신 그 역할) · tracker_entry · tracker_spot "x:y" · shades "x:y:반지름|…"
 func _make_stage(row: Dictionary) -> void:
 	var stage := DarkStageData.new()

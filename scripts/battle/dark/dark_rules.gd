@@ -1,6 +1,6 @@
 class_name DarkRules
 extends Resource
-## 새 전투 「어둠 속의 손」 규칙 값 (C-186 2장). data/battle/dark_rules.tres에서 조정한다.
+## 새 전투 「어둠 속의 손」 규칙 값 (C-203 2장). data/battle/dark_rules.tres에서 조정한다.
 ## 전부 임시 값 (docs/changes/C-004). 거리는 무대 단위 (900 × 500), 시간은 초.
 ## 피해 공식 · 적 레벨 · 상태 값은 옛 BattleRules에서 옮겨 온 것 (단계 6에서 BattleRules를 지움).
 
@@ -44,7 +44,7 @@ extends Resource
 ## 어둠 속에서 맞히면 + · 그 타격으로 쓰러뜨리면 (합쳐서) +
 @export var snatch_gain: int = 1
 @export var snatch_kill_gain: int = 2
-## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-187): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
+## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-204): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
 @export var lord_exposed_sec: float = 1.5
 ## 「욕심」 AI: 영주 HP가 이 비율 아래면 불빛 안 낚아채기를 멈춤
 @export var ai_greedy_hp_ratio: float = 0.5

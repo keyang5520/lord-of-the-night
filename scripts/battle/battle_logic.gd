@@ -68,7 +68,7 @@ var _auto_target: BattleUnit = null
 ## 기억을 얻는 흡혈량: 그 적 최대 HP의 이 비율 이상 (C-126 · C-004)
 const MEMORY_DRAIN_RATIO: float = 0.35
 
-## rules · units · time · items · extra_minutes · 보상 배율 · stats는 BattleOutcome에 (C-186 10-2)
+## rules · units · time · items · extra_minutes · 보상 배율 · stats는 BattleOutcome에 (C-203 10-2)
 var _started: bool = false
 
 ## true면 기습당함: 적이 먼저 움직임. ambush면 선제: 아군 먼저 · 적은 처음 4초 행동 없음
@@ -2035,7 +2035,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if pierce != null and armor > 0:
 		armor *= 1.0 - pierce.value / 100.0
 		notes.append("방어 %d%% 무시" % pierce.value)
-	# 계산은 새 전투와 같이 쓰는 공용 함수 (C-186 2-7): × 무작위 × 약점 × 치명타 − 방어력, 최소 비율
+	# 계산은 새 전투와 같이 쓰는 공용 함수 (C-203 2-7): × 무작위 × 약점 × 치명타 − 방어력, 최소 비율
 	raw = hit_damage(raw, roll, rules.weakness_multiplier if weak else 1.0, rules.crit_multiplier if crit else 1.0, armor, rules.min_damage_ratio)
 	if attacker.data.is_lord and skill.is_basic_attack and cycle_pending > 0.0:  # 칙령 「피의 순환」
 		raw += cycle_pending

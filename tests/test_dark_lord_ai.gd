@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 영주 AI 「조심스러운 손」 (C-186 2-11): 불빛 안을 안 건드리는지 · 목격자를 먼저 잡는지 · 스킬을 언제 쓰는지 +
+## 새 전투 영주 AI 「조심스러운 손」 (C-203 2-11): 불빛 안을 안 건드리는지 · 목격자를 먼저 잡는지 · 스킬을 언제 쓰는지 +
 ## 시안 구성으로 40판 승률 (손 안 씀 10% 아래 · 조심스러운 손 85% 위) · 같은 씨앗 = 같은 결과.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_lord_ai.gd
 

@@ -1,6 +1,6 @@
 class_name DarkTypes
 extends RefCounted
-## 새 전투 「어둠 속의 손」 (C-186)의 열거형 · id 표. 규칙 값은 DarkRules (data/battle/dark_rules.tres).
+## 새 전투 「어둠 속의 손」 (C-203)의 열거형 · id 표. 규칙 값은 DarkRules (data/battle/dark_rules.tres).
 
 ## 적의 빛 역할 (2-5 · 5-1). 단계 1은 넷 + 추적자, 나머지 (방패 · 석상 · 망령 …)는 뒤 단계에서 끝에 붙임
 ## COWARD 도망꾼 (싸움이 시작되면 달아남) · POWDER 화약 (섬광 → 연기, 영주 눈부심) — 단계 2

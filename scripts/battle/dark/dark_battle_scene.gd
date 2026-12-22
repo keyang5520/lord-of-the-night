@@ -1,6 +1,6 @@
 class_name DarkBattleScene
 extends Control
-## 새 전투 「어둠 속의 손」 화면 (C-186 2-13). 규칙은 DarkBattleLogic에 맡기고, 여기서는 시간 흘리기 · 보여주기 · 입력만 한다.
+## 새 전투 「어둠 속의 손」 화면 (C-203 2-13). 규칙은 DarkBattleLogic에 맡기고, 여기서는 시간 흘리기 · 보여주기 · 입력만 한다.
 ## 웹으로 치면: 로직 = 스토어, 이 씬 = requestAnimationFrame 루프 + 캔버스 (StageView._draw) + 아래 HUD.
 ## 노드는 전부 코드로 만든다. 색은 시안 (docs/archive/dark-hand-proto/ui.js): 따뜻한 빛 원 · 남색 어둠 · 붉은 테.
 ## 조작 (InputMap 액션, controls.md): 적 왼쪽 클릭 · battle_attack (Enter) = 낚아채기 · battle_skill_1~4 = 스킬 · battle_pause = 일시정지 · ui_cancel · 오른쪽 클릭 = 조준 취소.
@@ -49,7 +49,7 @@ var _skill_buttons: Array[Button] = []
 var _ally_bars: Dictionary = {}
 var _pause_label: Label
 var _result: PanelContainer
-## 영주 HP 바 (C-187) · 맞았을 때 화면 가장자리 붉은 번쩍 남은 초
+## 영주 HP 바 (C-204) · 맞았을 때 화면 가장자리 붉은 번쩍 남은 초
 var _lord_bar: ProgressBar
 var _lord_label: Label
 var _hurt_flash: float = 0.0
@@ -186,7 +186,7 @@ func _build_ui() -> void:
 		vial.custom_minimum_size = Vector2(12, 22)
 		_blood_box.add_child(vial)
 
-	var lord_col := VBoxContainer.new()  # 영주 HP 바 (C-187): 지닌 피 병 옆
+	var lord_col := VBoxContainer.new()  # 영주 HP 바 (C-204): 지닌 피 병 옆
 	lord_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_child(lord_col)
 	_lord_label = Label.new()
@@ -286,7 +286,7 @@ func _build_ui() -> void:
 
 func _connect_fx() -> void:
 	_logic.hit.connect(func(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary) -> void:
-		if bool(info.get("lord", false)):  # 영주가 맞음 (C-187): 눈 자리에 숫자 + 화면 가장자리 붉은 번쩍
+		if bool(info.get("lord", false)):  # 영주가 맞음 (C-204): 눈 자리에 숫자 + 화면 가장자리 붉은 번쩍
 			_float(_logic.lord_spot + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
 			_hurt_flash = 0.45
 			return
@@ -735,7 +735,7 @@ func _show_result() -> void:
 	big.add_theme_color_override("font_color", GOLD if _logic.get_result() == BattleOutcome.Result.VICTORY else RED)
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(big)
-	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-187)
+	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-204)
 		var settled: PackedStringArray = settle_lines(_logic, encounter, GameState.run, GameState.night_map)
 		GameState.save_suspend()
 		GameState.field_encounter = null
@@ -891,7 +891,7 @@ class StageView extends Control:
 			draw_line(tp + Vector2(-5, -5), tp + Vector2(5, 5), Color("9be0a0"), 1.5)
 		if logic.focus_target != null and logic.focus_target.on_stage():
 			draw_arc(logic.focus_target.pos, 24.0, 0.0, TAU, 24, Color("8fb3d9"), 2.0)
-		if logic.lord_exposed > 0.0:  # 드러난 영주 (C-187)
+		if logic.lord_exposed > 0.0:  # 드러난 영주 (C-204)
 			draw_circle(logic.lord_spot + Vector2(0, -6), 9.0, Color(EYE, 0.85))
 			draw_arc(logic.lord_spot + Vector2(0, -6), 14.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8), 1.5)
 		# 새벽빛

@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 「어둠 속의 손」과 밤 지도 · 런의 연결 (C-186 단계 2 · C-187): 스위치 night · 무대 고르기 · 지닌 피 챙기기 · 즉결 ·
+## 새 전투 「어둠 속의 손」과 밤 지도 · 런의 연결 (C-203 단계 2 · C-204): 스위치 night · 무대 고르기 · 지닌 피 챙기기 · 즉결 ·
 ## 쫓겨 돌아옴 · 빛에 밀려남 · 영주 HP가 밤 내내 이어짐. 화면 없이 로직만.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_night.gd
 
@@ -10,7 +10,7 @@ func _init() -> void:
 	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆 · 사냥 접근 없음", _test_request)
 	_run("지닌 피 챙기기: 출정 때 창고에서 · 밤 동안 이어짐 · 귀환하면 돌아옴 · 저장", _test_carry)
 	_run("즉결 · 정산: 영주 AI 「조심스러운 손」 · 같은 씨앗 = 같은 결과 · 영주 HP · 재주", _test_instant)
-	_run("쫓겨 돌아옴 · 빛에 밀려남 (2-9 · C-187)", _test_rout_retreat)
+	_run("쫓겨 돌아옴 · 빛에 밀려남 (2-9 · C-204)", _test_rout_retreat)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)

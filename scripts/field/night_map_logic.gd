@@ -240,7 +240,7 @@ var revealed: int = 0
 var wins: int = 0
 ## 지금 열려 있는 글 이벤트 선택 (전투로 이어지면 끝날 때 닫힘)
 var _battle: Dictionary = {}
-## 쫓겨 돌아옴 (C-186 2-9): 새 전투에서 동료가 전멸해 성으로 쫓겨 옴 (그 밤 전리품 절반 · 의심 +, 런이 지닌 피를 버림)
+## 쫓겨 돌아옴 (C-203 2-9): 새 전투에서 동료가 전멸해 성으로 쫓겨 옴 (그 밤 전리품 절반 · 의심 +, 런이 지닌 피를 버림)
 var routed: bool = false
 var witch: WitchLogic = null
 ## 영지 단계 1~3 (C-050): 글 이벤트의 단계별 값 "15/25/40" 중 고름
@@ -676,7 +676,7 @@ func chain_target(to: String) -> bool:
 func _fights_on_arrival(pin: Dictionary) -> bool:
 	if pin.is_empty() or not is_battle_pin(pin) or int(pin.get("index", 0)) != 0 or bool(pin.get("freed", false)):
 		return false
-	if is_repeat_hunt(pin):  # 확보한 사냥터 (C-186 8-1): 한 번 싸운 자리는 [사냥한다]를 눌러야만
+	if is_repeat_hunt(pin):  # 확보한 사냥터 (C-203 8-1): 한 번 싸운 자리는 [사냥한다]를 눌러야만
 		return false
 	if pin.has("intro"):
 		return true
@@ -1006,7 +1006,7 @@ func power_ratio(pin: Dictionary) -> float:
 		var data: UnitData = load("res://data/enemies/%s.tres" % id)
 		if data != null:
 			enemy += BattleOutcome.unit_power(data, true, battle_rules, pin_level(pin))
-	if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 무대 보정 (C-186 8-1): 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
+	if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 무대 보정 (C-203 8-1): 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
 		var dark_rules: DarkRules = DarkBattleLogic.load_rules()
 		var at: String = _pin_site(pin)
 		var stage_data: DarkStageData = DarkStageData.find(DarkStageData.pick(site_realm(at), String(pin.get("kind", "")), hash("stage|%s" % at)))
@@ -3008,7 +3008,7 @@ func held(site_id: String) -> bool:
 	return String(s.get("kind", "")) == "castle" or (String(s.get("role", "")) == "base" and base_open(site_id))
 
 
-## 확보한 사냥터에 다시 채운 사냥 핀인가 (C-186 8-1, 사용자 2026-12-22): 도착해도 저절로 안 싸움 — 한 칸씩 가든 자동 이동이든 지나가고,
+## 확보한 사냥터에 다시 채운 사냥 핀인가 (C-203 8-1, 사용자 2026-12-22): 도착해도 저절로 안 싸움 — 한 칸씩 가든 자동 이동이든 지나가고,
 ## 그 칸에서 [사냥한다]를 눌러야 전투. 보상은 줄어듦 (rules.repeat_hunt_exp · repeat_hunt_loot). 되찾으러 온 무리 (reclaim)는 여기 안 들어감
 func is_repeat_hunt(pin: Dictionary) -> bool:
 	if pin.is_empty() or not pin.has("kind"):
@@ -3163,7 +3163,7 @@ func pin_options() -> Array[Dictionary]:
 	if is_battle_pin(pin):
 		var index: int = int(pin.index)
 		var left: int = pin.battles.size() - index
-		if index == 0 and is_repeat_hunt(pin):  # 확보한 사냥터 (C-186 8-1): 지나갈 수 있고, 눌러야 싸움. 보상이 줄어든다는 작은 글
+		if index == 0 and is_repeat_hunt(pin):  # 확보한 사냥터 (C-203 8-1): 지나갈 수 있고, 눌러야 싸움. 보상이 줄어든다는 작은 글
 			var hunt: Dictionary = _option("fight", "사냥한다")
 			hunt.note = repeat_hunt_note()
 			hunt.repeat = true
@@ -3432,7 +3432,7 @@ func pin_title() -> String:
 			head += "\n싸우면 북 영지 분노 %d → %d (60을 넘으면 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)]
 		if in_party(LIRA):
 			head += "\n적: " + _group_text(pin_enemies(pin))
-			if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 (C-186 8-1): 그 자리의 빛 종류도
+			if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 (C-203 8-1): 그 자리의 빛 종류도
 				head += "\n빛: " + pin_light_text(pin)
 		if int(pin.index) > 0 and pin.kind == "bandit":
 			head += "\n야영지 안쪽에 금고가 보인다. 도적이 더 남아 있다."
@@ -3981,7 +3981,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	if enemies.is_empty():
 		return
 	var loot_mult: float = pow(rules.loot_more_reward_mult, loot_more_count(pin))  # 털 때마다 보상 ×1.5 누적
-	var repeat: bool = is_repeat_hunt(pin)  # 반복 사냥 (C-186 8-1): 경험치 · 피 · 금화가 줄어듦 (아이템은 그대로)
+	var repeat: bool = is_repeat_hunt(pin)  # 반복 사냥 (C-203 8-1): 경험치 · 피 · 금화가 줄어듦 (아이템은 그대로)
 	if repeat:
 		loot_mult *= rules.repeat_hunt_loot
 	var initiative: FieldLogic.Initiative = FieldLogic.Initiative.PLAYER_FIRST
@@ -4007,7 +4007,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		_battle.repeat = true
 		_battle.exp_mult = rules.repeat_hunt_exp
 		_battle.repeat_note = repeat_hunt_note("반복 사냥")
-	var kind_switch: String = dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-186 10-3)
+	var kind_switch: String = dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-203 10-3)
 	if DarkBattleLogic.switched(kind_switch):
 		_battle.dark_kind = kind_switch
 		_battle.realm = site_realm(site)
@@ -4024,7 +4024,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		else:
 			message.emit("즉결할 수 없는 싸움이 됐다. 직접 싸운다.")
 	var stalk: bool = stalk_ok(pin, int(_battle.lesson)) and not bool(_battle.get("instant", false))  # 사냥 접근 (C-165): 즉결은 건너뜀
-	if String(_battle.get("dark_kind", "")) != "":  # 새 전투에는 사냥 접근이 없음 (전투 자체가 접근, C-186 2-8). 그림자 걸음 = 선제
+	if String(_battle.get("dark_kind", "")) != "":  # 새 전투에는 사냥 접근이 없음 (전투 자체가 접근, C-203 2-8). 그림자 걸음 = 선제
 		stalk = false
 	if shadow and not stalk:
 		initiative = FieldLogic.Initiative.AMBUSH
@@ -4058,14 +4058,14 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	battle_requested.emit(_battle)
 
 
-## 이 핀 자리 전투 무대의 빛 한 줄 (궁수의 「적 구성 보기」, C-186 8-1): 달빛과 구름 그림자 / 모닥불 n
+## 이 핀 자리 전투 무대의 빛 한 줄 (궁수의 「적 구성 보기」, C-203 8-1): 달빛과 구름 그림자 / 모닥불 n
 func pin_light_text(pin: Dictionary) -> String:
 	var at: String = _pin_site(pin)
 	var stage_data: DarkStageData = DarkStageData.find(DarkStageData.pick(site_realm(at), String(pin.get("kind", "")), hash("stage|%s" % at)))
 	return stage_data.light_text() if stage_data != null else ""
 
 
-## 이 핀 전투의 스위치 종류 (C-186 10-3): 서장 prologue · 강한 몹 strong · 결전 finale · 그 밖의 밤 지도 전투 night
+## 이 핀 전투의 스위치 종류 (C-203 10-3): 서장 prologue · 강한 몹 strong · 결전 finale · 그 밖의 밤 지도 전투 night
 func dark_kind(pin: Dictionary) -> String:
 	if west_only or in_tutorial():
 		return "prologue"
@@ -4082,7 +4082,7 @@ func night_hour() -> float:
 	return float((start_clock + minutes) % (24 * 60)) / 60.0
 
 
-## 불 꺼진 땅 (이긴 길 자리)과 이웃한 자리인가 (C-186 8-1): 그 자리의 전투는 무대 왼쪽 어둠이 넓게 시작
+## 불 꺼진 땅 (이긴 길 자리)과 이웃한 자리인가 (C-203 8-1): 그 자리의 전투는 무대 왼쪽 어둠이 넓게 시작
 func next_to_held(at: String) -> bool:
 	for other: String in _road_neighbors(at):
 		if flags.has("held:" + other):
@@ -4121,7 +4121,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 	_battle = {}
 	var pin: Dictionary = pins.get(at, {})
 	match result:
-		BattleOutcome.Result.RETREAT:  # 빛에 밀려남 (C-186 2-9): 자리는 못 얻음 (핀 그대로, 다시 올 수 있음). 밤 시간 = 전투 + 철수
+		BattleOutcome.Result.RETREAT:  # 빛에 밀려남 (C-203 2-9): 자리는 못 얻음 (핀 그대로, 다시 올 수 있음). 밤 시간 = 전투 + 철수
 			chain = 0
 			chain_hot = false
 			_spend(rules.minutes_battle + extra_minutes)
@@ -4151,7 +4151,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 						loot.erase(key)
 				pin.gained = {}
 				message.emit("욕심이 과했다. 이 자리에서 얻은 것을 모두 잃었다.")
-			if was_dark and not pin.has("guest") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-186 2-9 · C-187)
+			if was_dark and not pin.has("guest") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-203 2-9 · C-204)
 				_rout()
 		BattleOutcome.Result.VICTORY:
 			_spend(rules.minutes_battle + extra_minutes)
@@ -4276,7 +4276,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 	changed.emit()
 
 
-## 쫓겨 돌아옴 (C-186 2-9, 새 전투에서 동료 전멸): 강제 귀환 · 그 밤 전리품 절반 · 의심 +. 게임 오버가 아님.
+## 쫓겨 돌아옴 (C-203 2-9, 새 전투에서 동료 전멸): 강제 귀환 · 그 밤 전리품 절반 · 의심 +. 게임 오버가 아님.
 ## 참가 동료 부상은 RunState.record_battle이 (쓰러진 동료 = 부상), 지닌 피는 런이 버림 (routed를 봄)
 func _rout() -> void:
 	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
@@ -4299,7 +4299,7 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 	var dark_logic: DarkBattleLogic = logic as DarkBattleLogic
 	if logic.get_result() != BattleOutcome.Result.VICTORY and not (dark_logic != null and logic.get_result() == BattleOutcome.Result.RETREAT):
 		return
-	if dark_logic != null:  # 새 전투 (C-186 2-6 · 5-1): 달아난 목격자 (한 전투 최대 +15) · 놓친 끄나풀
+	if dark_logic != null:  # 새 전투 (C-203 2-6 · 5-1): 달아난 목격자 (한 전투 최대 +15) · 놓친 끄나풀
 		if dark_logic.get_suspicion() > 0:
 			suspicion += dark_logic.get_suspicion()
 			message.emit("본 사람이 살아서 달아났다. (내일 의심 +%d)" % dark_logic.get_suspicion())

@@ -14,7 +14,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 사냥 접근 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-186 단계 2)
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 사냥 접근 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-203 단계 2)
 	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 16", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
@@ -749,7 +749,7 @@ func _test_auto_route() -> void:
 	next.battle_requested.connect(func(r2: Dictionary) -> void: asked.append(r2))
 	next.auto_step("w_t1", false)
 	_check(asked.is_empty() and next.site == "w_t1", "지나가기만 하면 안 싸움")
-	# 확보한 사냥터 (C-186 8-1, 사용자 2026-12-22): 직접 한 칸씩 가도 안 싸움 · [사냥한다]를 눌러야 · 보상이 줄어듦
+	# 확보한 사냥터 (C-203 8-1, 사용자 2026-12-22): 직접 한 칸씩 가도 안 싸움 · [사냥한다]를 눌러야 · 보상이 줄어듦
 	var walk: NightMapLogic = _night(7)
 	walk.flags = hold.flags.duplicate()
 	walk.place_pins()

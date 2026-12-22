@@ -158,7 +158,7 @@ extends Resource
 ## 되찾기 무리 레벨 + · 치우면 금화
 @export var reclaim_level_bonus: int = 1
 @export var reclaim_gold: int = 30
-## 확보한 사냥터 반복 사냥 (C-186 8-1, 사용자 확정 2026-12-22): 경험치 × · 피 · 금화 × (아이템 드롭은 그대로)
+## 확보한 사냥터 반복 사냥 (C-203 8-1, 사용자 확정 2026-12-22): 경험치 × · 피 · 금화 × (아이템 드롭은 그대로)
 @export var repeat_hunt_exp: float = 0.5
 @export var repeat_hunt_loot: float = 0.7
 @export var rage_battle: int = 3

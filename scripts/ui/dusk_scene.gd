@@ -183,7 +183,7 @@ func _refresh() -> void:
 	if not bonuses.is_empty():
 		_label("성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))), 14, Color(1.0, 0.85, 0.5))
 
-	if _run.uses_carry():  # 지닌 피 챙기기 (C-186 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
+	if _run.uses_carry():  # 지닌 피 챙기기 (C-203 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
 		_carry_row()
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)

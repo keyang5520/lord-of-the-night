@@ -46,7 +46,7 @@ func _until(cond: Callable, n: int) -> bool:
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 테스트는 옛 전투 화면의 🧪 [자동]을 봄. 새 전투 화면도 F9 자동 사냥을 받지만 (dark_battle_scene.gd) 화면 테스트는 아직 없음 (C-186 단계 2)
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 테스트는 옛 전투 화면의 🧪 [자동]을 봄. 새 전투 화면도 F9 자동 사냥을 받지만 (dark_battle_scene.gd) 화면 테스트는 아직 없음 (C-203 단계 2)
 	Engine.time_scale = 6.0  # 이동 연출 · 전투 시계를 빨리
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()

@@ -1309,7 +1309,7 @@ func _show_result() -> void:
 			_banner_label.text = ""
 			_result_header(true)
 			lines.append("경험치 %d · 전투 %s" % [_logic.get_reward_exp(), _logic.time_text()])
-			if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-186 8-1)
+			if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-203 8-1)
 				lines.append(encounter.repeat_note)
 			if encounter.lesson in ["tutorial_1", "tutorial_2", "tutorial_3"] and _cards_played == 0:
 				lines.append(NO_CARD_LINE)  # C-150 · C-151: 카드를 쓴 보람 (덜 다침)

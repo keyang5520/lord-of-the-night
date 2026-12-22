@@ -1,6 +1,6 @@
 # 전투 상세 (v0.10 · 2026-12-20 C-164 · C-163 익숙해진 땅 [자동] · 즉결 · C-165 사냥 접근: 실시간 + 영주 차례 멈춤 — 자리 고정 · 박자 · 영주 카드 4장 · 순서 띠 · 기다리기 · 동료 자동 + 지휘 · 예고 바 · 도망 없음 · 싸움 전 그림자 차례)
 
-> ⚠ C-186 전투 교체 중 (2/6) · C-187: 종류별로 새 전투 「어둠 속의 손」. 지금 새 전투 = **테스트 전투 메뉴의 「어둠 속의 손」 판 + 밤 지도 보통 전투** (스위치 `data/battle/rules.tres` `dark_kinds` = test · night, 규칙 `changes/C-186-dark-hand-battle.md` 2장 + `changes/C-187-lord-hp-exposed.md` · 값 `data/battle/dark_rules.tres`). 서장 · 강한 몹 · 결전 · 교단의 진격 · 낮 사건은 아직 아래의 옛 규칙.
+> ⚠ C-203 전투 교체 중 (2/6) · C-204: 종류별로 새 전투 「어둠 속의 손」. 지금 새 전투 = **테스트 전투 메뉴의 「어둠 속의 손」 판 + 밤 지도 보통 전투** (스위치 `data/battle/rules.tres` `dark_kinds` = test · night, 규칙 `changes/C-203-dark-hand-battle.md` 2장 + `changes/C-204-lord-hp-exposed.md` · 값 `data/battle/dark_rules.tres`). 서장 · 강한 몹 · 결전 · 교단의 진격 · 낮 사건은 아직 아래의 옛 규칙.
 
 
 > 프로토타입 1단계 기준. 수치는 `docs/data/units.csv` · `skills.csv` · `enemies.csv`, 시간 규칙은 `data/battle/rules.tres`에 있어요.

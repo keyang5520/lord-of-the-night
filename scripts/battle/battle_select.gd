@@ -3,7 +3,7 @@ extends Control
 ## 테스트 전투는 battle.md 12장 + 밤별 고정 구성 (party_cards로 카드 고정).
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
-## 새 전투 「어둠 속의 손」 (C-186): 스위치 dark_kinds에 "test"가 있을 때만 메뉴에 나옴. 전투 구성은 data/encounters/dark/
+## 새 전투 「어둠 속의 손」 (C-203): 스위치 dark_kinds에 "test"가 있을 때만 메뉴에 나옴. 전투 구성은 data/encounters/dark/
 const DARK_BATTLE_SCENE: String = "res://scenes/battle/dark_battle.tscn"
 const DARK_ENCOUNTER_DIR: String = "res://data/encounters/dark/"
 
@@ -68,7 +68,7 @@ func _ready() -> void:
 
 	for preset: Dictionary in TestPreset.list():  # 테스트 영지 (C-145): 맨 위, 파일마다 한 줄
 		_make_preset_entry(root, preset)
-	if DarkBattleLogic.switched("test"):  # 새 전투 (C-186 단계 1): 옛 테스트 전투 위에
+	if DarkBattleLogic.switched("test"):  # 새 전투 (C-203 단계 1): 옛 테스트 전투 위에
 		for encounter in _dark_encounters():
 			var button: Button = _make_entry(root, encounter, true)
 			button.name = "DarkBattle_" + encounter.resource_path.get_file().get_basename()

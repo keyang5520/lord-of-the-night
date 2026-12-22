@@ -31,7 +31,7 @@ enum Kind { CONSUMABLE, MATERIAL, UPGRADE, VALUABLE }
 ## 그 전투 동안 교회 세력(수도사·사제)에게 받는 피해 −N% (은 해독약, C-016)
 @export var silver_guard_pct: int = 0
 
-@export_group("새 전투 「어둠 속의 손」 (C-186 2-12)")
+@export_group("새 전투 「어둠 속의 손」 (C-203 2-12)")
 ## 새 전투에서의 효과 id · 값 (items.csv dark_effect · dark_value). 비면 effect · value 그대로.
 ## carried_blood 지닌 피 + · smoke 찍은 자리 어둠 구역 · damage_fire 찍은 자리 피해 + 불길 …  (DarkBattleLogic.ITEM_TARGETS)
 @export var dark_effect: String = ""

@@ -1,6 +1,6 @@
 class_name DarkStageData
 extends Resource
-## 새 전투 「어둠 속의 손」 무대 틀 (C-186 2-1): 빛의 자리 · 종류 · 반지름, 시작 자리, 그늘, 새벽이 오는 쪽.
+## 새 전투 「어둠 속의 손」 무대 틀 (C-203 2-1): 빛의 자리 · 종류 · 반지름, 시작 자리, 그늘, 새벽이 오는 쪽.
 ## data/battle/stages/*.tres는 tools/csv_to_tres.gd가 docs/data/stages.csv에서 만든다 (직접 고치지 않음).
 ## 좌표는 로직 단위 (무대 900 × 500, DarkRules). 왼쪽이 우리 쪽 어둠, 오른쪽이 적의 불.
 

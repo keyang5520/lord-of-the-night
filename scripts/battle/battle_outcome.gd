@@ -1,6 +1,6 @@
 class_name BattleOutcome
 extends RefCounted
-## 전투 결과 틀 (C-186 10-2): 밖 (RunState · NightMapLogic · 보상 · 리포트)이 전투에서 읽는 것만 모은 부모.
+## 전투 결과 틀 (C-203 10-2): 밖 (RunState · NightMapLogic · 보상 · 리포트)이 전투에서 읽는 것만 모은 부모.
 ## 옛 전투 BattleLogic과 새 전투 DarkBattleLogic이 둘 다 이것을 따른다 — 웹으로 치면 두 구현이 같이 지키는 인터페이스 + 같이 쓰는 정산 함수.
 ## 만들기는 각자 `from_encounter(encounter, run)` (돌려주는 타입이 달라 여기엔 없음).
 ## 단계 6에서 옛 전투를 지우면 「옛 전투만」 표시가 붙은 값도 같이 지운다.
@@ -33,7 +33,7 @@ var memories_gained: Array[String] = []
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
 var gold_mult: float = 1.0
 var blood_mult: float = 1.0
-## 경험치 배율 (C-186 8-1 반복 사냥, EncounterData.exp_mult)
+## 경험치 배율 (C-203 8-1 반복 사냥, EncounterData.exp_mult)
 var exp_mult: float = 1.0
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0

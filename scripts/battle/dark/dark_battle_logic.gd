@@ -1,6 +1,6 @@
 class_name DarkBattleLogic
 extends BattleOutcome
-## 새 전투 「어둠 속의 손」 규칙 (C-186 2장). 화면을 전혀 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
+## 새 전투 「어둠 속의 손」 규칙 (C-203 2장). 화면을 전혀 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
 ## 출발점은 시안 docs/archive/dark-hand-proto/logic.js. 값은 DarkRules (data/battle/dark_rules.tres).
 ##
 ## 동료와 적은 넓은 무대 (900 × 500)를 걸어 다니며 알아서 싸우고, 영주는 무대에 없이 어둠 속에서만 손을 쓴다.
@@ -10,7 +10,7 @@ extends BattleOutcome
 ##   영주: snatch(적) 낚아채기 · use_skill(스킬, 대상) · set_eye(커서 자리)
 ##   미리보기: is_lit(자리) · witnesses_for(적) · snatch_block_reason(적) · skill_block_reason(스킬, 대상)
 ## 화면 없이 끝까지: ai_policy를 정하고 run_to_end() (즉결 · 리포트 · 테스트)
-## 단계 1 범위: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛, 적 역할 넷 + 추적자, 영주 스킬 3. 나머지는 C-186 단계 2 ~ 5.
+## 단계 1 범위: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛, 적 역할 넷 + 추적자, 영주 스킬 3. 나머지는 C-203 단계 2 ~ 5.
 
 signal message(text: String)
 ## 영주가 손을 쓴 뒤 화면을 바로 다시 그리라는 신호. 시간 흐름은 화면이 매 프레임 그린다
@@ -60,7 +60,7 @@ var dark_zones: Array[Dictionary] = []
 # ── 영주 상태 한 묶음: 지닌 피 · 재사용 · 스킬 · 눈 (커서) · 드러남. 영주 HP는 units의 영주 BattleUnit (get_lord().hp, 런에서 받아 밤 내내 이어짐) ──
 ## 지닌 피 (2-3): 전투 데이터 (EncounterData.carried_blood)에서 받고, 끝나면 남은 값을 밖이 받아 감
 var carried_blood: int = 0
-## 드러남 (C-187): 불빛 안에서 낚아채면 그 자리에 잠깐 드러남. 남은 초 · 자리 · 이번에 영주를 칠 수 있는 적 (아직 안 친) · 영주가 맞은 횟수
+## 드러남 (C-204): 불빛 안에서 낚아채면 그 자리에 잠깐 드러남. 남은 초 · 자리 · 이번에 영주를 칠 수 있는 적 (아직 안 친) · 영주가 맞은 횟수
 var lord_exposed: float = 0.0
 var lord_spot: Vector2 = Vector2.ZERO
 var _lord_attackers: Array[DarkUnit] = []
@@ -1255,7 +1255,7 @@ func snatch_block_reason(target: DarkUnit) -> String:
 	return ""
 
 
-## 이 적을 지금 낚아채면 드러난 영주를 때릴 적들 (C-187): 대상과 같은 빛 안의 적 (대상 · 굳은 적 · 달아나는 적 · 추적자 · 방금 보고 굳을 목격자 빼고).
+## 이 적을 지금 낚아채면 드러난 영주를 때릴 적들 (C-204): 대상과 같은 빛 안의 적 (대상 · 굳은 적 · 달아나는 적 · 추적자 · 방금 보고 굳을 목격자 빼고).
 ## 어둠 속이거나 새벽빛만 있는 곳이면 빈 목록
 func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	var list: Array[DarkUnit] = []
@@ -1340,7 +1340,7 @@ func snatch(target: DarkUnit) -> bool:
 	var amount: int = snatch_damage(target)
 	snatches += 1
 	eye = spot
-	if lit:  # 불빛 안 (C-187): 그 자리에 잠깐 드러남 → 같은 빛 안의 적이 영주를 침
+	if lit:  # 불빛 안 (C-204): 그 자리에 잠깐 드러남 → 같은 빛 안의 적이 영주를 침
 		lit_snatches += 1
 		lord_exposed = dark.lord_exposed_sec
 		lord_spot = spot
@@ -1460,7 +1460,7 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null) -> String:
 			if _allies_left() == 0:
 				return "동료가 없어요"
 		_:
-			return "아직 못 쓰는 스킬 (C-186 단계 3)"
+			return "아직 못 쓰는 스킬 (C-203 단계 3)"
 	return ""
 
 
@@ -1577,7 +1577,7 @@ func use_item(item: ItemData, target: DarkUnit = null, spot: Vector2 = Vector2(-
 	var value: int = item_value(item)
 	var kind: String = item_target_kind(item)
 	var note: String = ""
-	if (item.self_only or item.lord_only) and effect in ["heal_hp", "heal_hp_pct"]:  # 영주에게 쓰는 것 (피 주머니: 영주 HP, C-187)
+	if (item.self_only or item.lord_only) and effect in ["heal_hp", "heal_hp_pct"]:  # 영주에게 쓰는 것 (피 주머니: 영주 HP, C-204)
 		var lord: BattleUnit = get_lord()
 		if lord == null:
 			return false
@@ -1704,7 +1704,7 @@ func _check_over() -> bool:
 		return false
 	if _foes_left() == 0:
 		_result = Result.VICTORY
-	elif lord_down:  # 영주 HP 0 (C-187) = 쫓겨 돌아옴. 동료 전멸과 같은 결과로 (밖은 이 한 곳만 봄: is_routed())
+	elif lord_down:  # 영주 HP 0 (C-204) = 쫓겨 돌아옴. 동료 전멸과 같은 결과로 (밖은 이 한 곳만 봄: is_routed())
 		_result = Result.DEFEAT
 	elif _had_companions and _allies_left() == 0:
 		if edicts.has("undying_coffin") and not coffin_used:  # 칙령 「불사의 관」: 밤에 한 번 동료가 전멸하면 전원 HP N%로 일어남
@@ -1724,7 +1724,7 @@ func _check_over() -> bool:
 	return false
 
 
-## 쫓겨 돌아오는 결과인가 (2-9 · C-187): 동료 전멸 또는 영주 HP 0. 게임 오버가 아님 — 밖 (밤 지도 · 런)은 이것 하나만 보고 처리
+## 쫓겨 돌아오는 결과인가 (2-9 · C-204): 동료 전멸 또는 영주 HP 0. 게임 오버가 아님 — 밖 (밤 지도 · 런)은 이것 하나만 보고 처리
 func is_routed() -> bool:
 	return _result == Result.DEFEAT
 
