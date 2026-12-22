@@ -574,8 +574,9 @@ func _skill_box() -> void:
 	if skill == null:
 		return
 	_label_in(box, skill.display_name, 14, GOLD)
-	var cost: String = " · HP %d%%" % skill.cost if skill.cost > 0 else ""
-	_label_in(box, "무게 %d · 재사용 %.0f초%s" % [skill.weight, skill.cooldown_sec, cost], 12, Color(1, 1, 1, 0.75))
+	var cost: String = " · " + skill.cost_label() if skill.cost_label() != "" else ""
+	var weight: String = "" if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD else "무게 %d · " % skill.weight  # 새 전투 영주 스킬 (C-203)은 무게가 없음
+	_label_in(box, "%s재사용 %.0f초%s" % [weight, skill.cooldown_sec, cost], 12, Color(1, 1, 1, 0.75))
 	_label_in(box, skill.description, 12, Color.WHITE)
 	if not is_lord():
 		return

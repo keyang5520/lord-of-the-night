@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_3c1bt"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ksu0o"]
+
+[resource]
+script = ExtResource("2_ksu0o")
+id = "dh_dread"
+display_name = "돌아보지 마"
+description = "군림 · 지닌 피 2. 달아나는 적 전부 3초 굳음 + 그동안 어둠 속으로 침 (낚아챌 수 있음)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 2
+cooldown_sec = 12.0
+target = 3
+reach = 2
+element = 0

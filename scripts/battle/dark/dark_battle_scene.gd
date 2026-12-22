@@ -61,6 +61,10 @@ var _auto_button: Button
 var _hold_button: Button
 var _subdue_button: Button
 var _item_box: HBoxContainer
+## 한 획 (끌어 긋기): 끄는 중인가 · 시작 자리. 갈증 게이지 · 본모습 버튼 (6번 키)
+var _line_on: bool = false
+var _line_from: Vector2 = Vector2.ZERO
+var _form_button: Button
 
 
 func _ready() -> void:
@@ -152,6 +156,8 @@ func _build_ui() -> void:
 	orders.add_child(_hold_button)
 	_subdue_button = _order_button("SubdueButton", func() -> void: _logic.set_subdue(not _logic.subdue_mode))
 	orders.add_child(_subdue_button)
+	_form_button = _order_button("TrueFormButton", func() -> void: _use_true_form())
+	orders.add_child(_form_button)
 	_item_box = HBoxContainer.new()
 	_item_box.name = "Items"
 	_item_box.add_theme_constant_override("separation", 6)
@@ -287,7 +293,7 @@ func _build_ui() -> void:
 func _connect_fx() -> void:
 	_logic.hit.connect(func(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary) -> void:
 		if bool(info.get("lord", false)):  # 영주가 맞음 (C-204): 눈 자리에 숫자 + 화면 가장자리 붉은 번쩍
-			_float(_logic.lord_spot + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
+			_float(_logic.lord_place() + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
 			_hurt_flash = 0.45
 			return
 		var unit: DarkUnit = victim as DarkUnit
@@ -335,6 +341,8 @@ func _float(p: Vector2, text: String, color: Color, life: float) -> void:
 func time_scale() -> float:
 	if _paused or _over:
 		return 0.0
+	if _aim != null and _line_on:  # 한 획을 긋는 동안: 시간 15%
+		return _logic.dark.stroke_time_scale
 	return _logic.dark.aim_time_scale if _aim != null else 1.0
 
 
@@ -396,6 +404,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_press_skill(i)
 			return
+	if event.is_action_pressed("battle_true_form"):  # 본모습 (6): 갈증 게이지가 가득일 때
+		get_viewport().set_input_as_handled()
+		_use_true_form()
+		return
 	if event.is_action_pressed("battle_auto"):
 		get_viewport().set_input_as_handled()
 		_toggle_auto()
@@ -430,10 +442,23 @@ func _on_stage_input(event: InputEvent) -> void:
 		_mouse_stage = _stage_view.to_stage(event.position)
 		if not _over:
 			_logic.set_eye(_mouse_stage)
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _line_on:  # 한 획: 놓으면 그음
+		_mouse_stage = _stage_view.to_stage(event.position)
+		_line_on = false
+		if _aim != null and not _over and not _paused:
+			if _line_from.distance_to(_mouse_stage) >= 10.0 and _logic.use_skill(_aim, null, _line_from, _mouse_stage):
+				_aim = null
+			else:
+				_say("한 획: 끌어서 선을 그으세요")
+		_stage_view.accept_event()
 	elif event is InputEventMouseButton and event.pressed:
 		_mouse_on = true
 		_mouse_stage = _stage_view.to_stage(event.position)
-		if event.button_index == MOUSE_BUTTON_LEFT:
+		if event.button_index == MOUSE_BUTTON_LEFT and _aim != null and _logic.skill_target_kind(_aim) == "line" and not _over and not _paused:
+			_line_on = true  # 한 획: 누른 자리에서 끌기 시작
+			_line_from = _mouse_stage
+			_stage_view.accept_event()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_click_stage(_mouse_stage)
 			_stage_view.accept_event()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and (_aim != null or _aim_item != null):
@@ -456,10 +481,20 @@ func _click_stage(p: Vector2) -> void:
 			_aim_item = null
 		return
 	if _aim != null:
-		if target != null and _logic.use_skill(_aim, target):
-			_aim = null
-		elif target != null:
-			_say(_logic.skill_block_reason(_aim, target))
+		match _logic.skill_target_kind(_aim):
+			"spot":  # 자리를 찍는 스킬 (밤안개 · 달 가리기)
+				if _logic.use_skill(_aim, null, p):
+					_aim = null
+			"light":  # 든 횃불 (적) · 꽂힌 횃불 (자리)
+				if _logic.use_skill(_aim, target, p):
+					_aim = null
+				else:
+					_say(_logic.skill_block_reason(_aim, target, p))
+			_:
+				if target != null and _logic.use_skill(_aim, target):
+					_aim = null
+				elif target != null:
+					_say(_logic.skill_block_reason(_aim, target))
 		return
 	if target == null:
 		return
@@ -488,6 +523,7 @@ func _press_skill(i: int) -> void:
 
 func _cancel_aim() -> void:
 	_aim = null
+	_line_on = false
 	_aim_item = null
 
 
@@ -515,6 +551,13 @@ func _toggle_auto() -> void:
 	_auto = not _auto
 	if _in_night():
 		GameState.battle_auto = _auto
+
+
+func _use_true_form() -> void:
+	if _over or _paused:
+		return
+	if not _logic.use_true_form():
+		_say("본모습: " + _logic.true_form_block_reason())
 
 
 ## 태도 (F1 들어가라 · F2 기다려라). 「기다려라」는 사냥 길드 2레벨부터
@@ -632,6 +675,9 @@ func _refresh() -> void:
 	_hold_button.modulate = Color(1, 1, 1, 1.0 if _logic.hold_open else 0.5)
 	_subdue_button.text = "제압: 켬" if _logic.subdue_mode else "제압: 끔"
 	_subdue_button.tooltip_text = "켠 채 사람 적을 낚아채 쓰러뜨리면 포로로 (지닌 피 · 전리품 없음)"
+	_form_button.text = "본모습 %.1f초" % _logic.true_form_left if _logic.true_form_left > 0.0 else "갈증 %d%% [6]" % floori(_logic.thirst_ratio() * 100)
+	_form_button.modulate = Color(1, 1, 1, 1.0 if _logic.true_form_block_reason() == "" or _logic.true_form_left > 0.0 else 0.6)
+	_form_button.tooltip_text = "갈증 게이지 (밤 동안 이어짐): 스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피만큼 참. 가득이면 6번 키로 %s초 본모습 — 불빛을 무시하고 낚아챔 (안 드러남 · 재사용 %s초). 본 사람 적은 그대로 목격자, 끝나면 이 전투 동안 스킬 지닌 피 값 +%d" % [BattleOutcome._sec(_logic.dark.true_form_seconds), BattleOutcome._sec(_logic.dark.true_form_snatch_cd), _logic.dark.true_form_cost_up]
 	for item_button: Button in _item_box.get_children():
 		var item: ItemData = item_button.get_meta("item")
 		var block: String = _logic.item_block_reason(item)
@@ -680,6 +726,16 @@ func _hint_text() -> String:
 	if _aim != null:
 		if target != null and _logic.skill_block_reason(_aim, target) != "":
 			return "%s: %s" % [_aim.display_name, _logic.skill_block_reason(_aim, target)]
+		match _logic.skill_target_kind(_aim):
+			"line":
+				if _line_on:
+					var view: Dictionary = _logic.stroke_preview(_line_from, _mouse_stage)
+					return "한 획: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [(view.hits as Array).size(), (view.seen as Array).size()]
+				return "%s: 끌어서 선을 그으세요 (길이 %d까지 · 어둠 속 적만 벰 · Esc 취소)" % [_aim.display_name, roundi(_logic.dark.stroke_length)]
+			"spot":
+				return "%s: 자리를 클릭하세요 (Esc 취소)" % _aim.display_name
+			"light":
+				return "%s: 횃불을 든 적이나 꽂힌 횃불을 클릭하세요 (Esc 취소)" % _aim.display_name
 		return "%s: 대상이 될 적을 클릭하세요 (조준 중엔 시간이 %d%%로 흘러요 · Esc 취소)" % [_aim.display_name, roundi(_logic.dark.aim_time_scale * 100)]
 	if target == null:
 		return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
@@ -688,7 +744,7 @@ func _hint_text() -> String:
 
 ## 이 적을 낚아채면: 어둠 속인지 · 불빛 안이면 값과 볼 사람 수
 func snatch_preview(target: DarkUnit) -> String:
-	if not _logic.is_lit(target.pos):
+	if not _logic.unit_lit(target):
 		return "어둠 속 — 낚아챌 수 있어요 (피해 %d)" % _logic.snatch_damage(target)
 	var seen: int = _logic.witnesses_for(target).size()
 	var hitters: int = _logic.attackers_for(target).size()
@@ -823,7 +879,7 @@ func _result_tip() -> String:
 				return "이겼지만 본 사람이 살아서 돌아갔어요. 달아나는 길은 어둠이라 낚아챌 수 있어요."
 			return "이겼지만 동료가 다쳤어요. 피의 가호를 아끼지 마세요."
 		BattleOutcome.Result.DEFEAT:
-			return "드러난 채로 너무 많이 맞았어요. 불빛 안의 적은 박쥐 장막 · 속삭임으로 어둠에 둔 뒤 낚아채세요." if _logic.lord_down else "동료만으로는 못 이겨요. 낚아채기를 쉬지 않고 쓰고, 불빛 안의 적은 박쥐 장막이나 속삭임으로 어둠에 두세요."
+			return "영주가 너무 많이 맞았어요. 불빛 안의 적은 박쥐 장막 · 속삭임으로 어둠에 둔 뒤 낚아채고, 동료가 쓰러지기 전에 피의 가호를 쓰세요."
 		BattleOutcome.Result.RETREAT:
 			return "새벽빛이 무대를 다 덮었어요. 그때까지 쓰러뜨린 적의 몫만 챙겨 물러나요."
 	return ""
@@ -891,9 +947,9 @@ class StageView extends Control:
 			draw_line(tp + Vector2(-5, -5), tp + Vector2(5, 5), Color("9be0a0"), 1.5)
 		if logic.focus_target != null and logic.focus_target.on_stage():
 			draw_arc(logic.focus_target.pos, 24.0, 0.0, TAU, 24, Color("8fb3d9"), 2.0)
-		if logic.lord_exposed > 0.0:  # 드러난 영주 (C-204)
-			draw_circle(logic.lord_spot + Vector2(0, -6), 9.0, Color(EYE, 0.85))
-			draw_arc(logic.lord_spot + Vector2(0, -6), 14.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8), 1.5)
+		if logic.lord_exposed > 0.0 or logic.lord_hunted() or logic.stage_units.any(func(u: DarkUnit) -> bool: return u.hunting and u.on_stage()):  # 드러난 영주 (C-204) · 적이 덤비는 영주 자리
+			draw_circle(logic.lord_place() + Vector2(0, -6), 9.0, Color(EYE, 0.85))
+			draw_arc(logic.lord_place() + Vector2(0, -6), 14.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8), 1.5)
 		# 새벽빛
 		var cover: float = logic.dawn_cover()
 		if cover > 0.0:
@@ -982,6 +1038,23 @@ class StageView extends Control:
 					for i in 9:
 						var a: float = i * 0.7 + life * 6.0
 						draw_circle(fpos + Vector2(cos(a), sin(a)) * (14.0 + i * 4.0), 4.0, Color("05040a"))
+		# 달 가리기 구역 · 한 획 미리보기 (벨 적 붉은 테 · 볼 적 금색 테)
+		for zone in logic.eclipse_zones:
+			draw_circle(zone.pos, float(zone.radius), Color(0.01, 0.01, 0.04, 0.9))
+		if aim != null and logic.skill_target_kind(aim) == "line" and bool(scene.get("_line_on")):
+			var line_from: Vector2 = scene.get("_line_from")
+			var view: Dictionary = logic.stroke_preview(line_from, scene.get("_mouse_stage"))
+			draw_line(line_from, view.end, EYE, 3.0)
+			for cut: DarkUnit in view.hits:
+				draw_arc(cut.pos, 22.0, 0.0, TAU, 24, EYE, 2.5)
+			for saw: DarkUnit in view.seen:
+				draw_arc(saw.pos, 22.0, 0.0, TAU, 24, GOLD, 2.0)
+			_text(font, (view.end as Vector2) + Vector2(0, -30), "벨 적 %d · 볼 적 %d" % [(view.hits as Array).size(), (view.seen as Array).size()], Color.WHITE, 12)
+		for unit in logic.stage_units:
+			if unit.on_stage() and unit.marked > 0.0:
+				_text(font, unit.pos + Vector2(0, -44), "✦", EYE, 14)
+			if unit.on_stage() and unit.puppet > 0.0:
+				draw_arc(unit.pos, 18.0, 0.0, TAU, 24, Color("d59be0"), 2.5)
 		# 붉은 눈 (커서 자리)
 		if not bool(scene.get("_over")):
 			var e: Vector2 = logic.eye

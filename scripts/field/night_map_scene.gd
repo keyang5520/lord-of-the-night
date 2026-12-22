@@ -123,6 +123,7 @@ var _toast_tween: Tween
 var _bar: HBoxContainer
 var _extra: HBoxContainer
 var _scout_button: Button
+var _abilities: HBoxContainer
 var _shadow_button: Button
 var _blood_return_button: Button
 var _scent_button: Button
@@ -179,7 +180,8 @@ func _ready() -> void:
 		_show_pin()
 	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
 	GameState.first("first_night_map", _nearest_pin_rect)
-	GameState.first("first_map_ability", "Abilities")
+	if _night.map_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 안내도 안 함
+		GameState.first("first_map_ability", "Abilities")
 	if _night.flags.has("clue:west_tutorial:1"):  # 첫 흔적 뒤 (C-120): 강한 몹 아이콘 설명
 		GameState.first("first_strong", func() -> Rect2: return _site_rect("w_t5"))
 	if not _night.west_only:  # 서장이 끝난 첫 밤 (C-139): 네 영지 마커가 다 보임 → 주인 넷 · 포탈 거점 · 문지기 · 핵심부
@@ -265,6 +267,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _night == null or _leaving or _fly_to != "" or is_instance_valid(_journal):
 		return
+	if not _night.map_on() and (event.is_action_pressed("ability_1") or event.is_action_pressed("ability_2") or event.is_action_pressed("ability_3")):
+		return  # 지도 능력을 꺼 둠 (C-205): 단축키도 안 먹음
 	if event.is_action_pressed("ability_1"):
 		_night.use_shadow()
 		_after_action()
@@ -1648,6 +1652,8 @@ func _build_ui() -> void:
 	add_child(_bar)
 	var abilities := HBoxContainer.new()
 	abilities.name = "Abilities"
+	abilities.visible = _night == null or _night.map_on()  # 지도 능력을 꺼 둠 (C-205): 버튼 묶음이 안 보임
+	_abilities = abilities
 	abilities.add_theme_constant_override("separation", 4)
 	_bar.add_child(abilities)
 	_shadow_button = _small_button(abilities, "Shadow", func() -> void:
@@ -1879,7 +1885,8 @@ func _refresh() -> void:
 	_blood_return_button.disabled = _night.blood_return_left <= 0 or _night.blood_left() < _night.rules.blood_return_blood
 	_scent_button.text = "3 피 냄새 피%d (%d)" % [_night.rules.scent_blood, _night.scent_left]
 	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
-	_camp_button.visible = _night.in_party(NightMapLogic.OSRIC)
+	_abilities.visible = _night.map_on()
+	_camp_button.visible = _night.has_map_skill(NightMapLogic.OSRIC)
 	_camp_button.disabled = not _night.can_camp()
 	_home_button.text = "귀환 %s" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done

@@ -156,7 +156,7 @@ func _refresh() -> void:
 			row.add_child(label)
 			_box.add_child(row)
 		if not unit.is_lord:
-			if MAP_ABILITIES.has(unit.id):
+			if MAP_ABILITIES.has(unit.id) and NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 줄이 안 보임
 				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 12, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
 		_trinket_button(unit.id)
@@ -318,7 +318,7 @@ func _lord_skills_panel() -> void:
 		button.toggle_mode = true
 		button.button_pressed = on
 		button.focus_mode = Control.FOCUS_NONE
-		button.text = ("● " if on else "○ ") + skill.display_name + (" · HP %d%%" % skill.cost if skill.cost_type == BattleTypes.Cost.HP_PCT else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
+		button.text = ("● " if on else "○ ") + skill.display_name + (" · " + skill.cost_label() if skill.cost_label() != "" else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
 		button.tooltip_text = skill.description
 		button.disabled = not on and equipped.size() >= _run.lord_equip_slots()
 		button.custom_minimum_size = Vector2(150, 32)

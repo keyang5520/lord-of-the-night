@@ -623,7 +623,10 @@ func party_member(encounter: EncounterData, i: int) -> UnitData:
 		_apply_stat_bonuses(data)
 		_apply_gear(data)
 	var list: Array[SkillData] = []
-	for skill in battle_skills(base):
+	var carried: Array[SkillData] = battle_skills(base)
+	if base.is_lord and dark_growth() and encounter.dark_kind == "":  # 옛 전투로 남은 종류: 옛 카드로
+		carried = _old_lord_cards(base, lord_equipped(base))
+	for skill in carried:
 		list.append(_refined(base, _unique_up(base, skill.upgraded_for(level), level)))
 	data.skills = list
 	if base.is_lord:
@@ -746,6 +749,8 @@ func _refined(base: UnitData, skill: SkillData) -> SkillData:
 
 ## 동료 고유 스킬 강화 단계 (C-122): 2 · 6레벨에 자동으로 한 단계씩
 func unique_stage(level: int) -> int:
+	if dark_growth():  # 새 성장 규칙 (4-4): 2 · 6레벨 자동 강화 없음 (★ 승급이 대신함)
+		return 0
 	var n: int = 0
 	for lv in plan.companion_unique_levels:
 		if level >= lv:
@@ -814,6 +819,13 @@ func battle_skills(base: UnitData) -> Array[SkillData]:
 	if not base.is_lord:
 		return list
 	var equipped: Array[String] = lord_equipped(base)
+	if dark_growth():  # 새 성장 규칙: 장착한 영주 스킬 (지닌 피). 옛 전투로 나갈 때는 party_member가 옛 카드로 바꿔 줌
+		var dark_list: Array[SkillData] = []
+		for skill in lord_known(base):
+			if equipped.has(skill.id):
+				dark_list.append(skill)
+		dark_list.sort_custom(func(a: SkillData, b: SkillData) -> bool: return equipped.find(a.id) < equipped.find(b.id))
+		return dark_list
 	return list.filter(func(skill: SkillData) -> bool: return equipped.has(skill.id))
 
 
@@ -936,7 +948,7 @@ func _gain_exp(logic: BattleOutcome, encounter: EncounterData) -> void:
 			night_exp += gained
 		_remember_level(id)
 		var total: int = exp.get(id, 0) + gained
-		while level < _rules().max_level and total >= exp_to_next(level):
+		while level < level_cap_of(id) and total >= exp_to_next(level):
 			total -= exp_to_next(level)
 			level += 1
 			last_level_ups[id] = level
@@ -1216,7 +1228,7 @@ func hunter_rest(id: String) -> int:
 
 ## 대련 경험: 전투 경험과 같은 표로 레벨업하되 영주 레벨 −1에서 멈춤 (C-122)
 func _hunter_exp(id: String, amount: int, report: Array[String]) -> void:
-	var cap: int = mini(_rules().max_level, int(levels.get("lord", 1)) - _territory_rules().spar_level_gap)
+	var cap: int = mini(level_cap(), int(levels.get("lord", 1)) - _territory_rules().spar_level_gap)
 	var level: int = int(levels.get(id, 1))
 	if amount <= 0 or level >= cap:
 		return
@@ -2366,7 +2378,7 @@ func card_slots(unit_id: String) -> int:
 	if unit_id == "lord":
 		return 999
 	var extra: int = 1 if kin.has(unit_id) and territory != null and territory.count_on("kin_gallery") > 0 else 0
-	if int(levels.get(unit_id, 1)) >= plan.companion_extra_slot_level:
+	if int(levels.get(unit_id, 1)) >= plan.companion_extra_slot_level and not dark_growth():  # 새 성장 규칙 (4-4): 스킬 칸 +1 없음
 		extra += 1
 	return plan.companion_learned_slots + extra
 
@@ -2382,18 +2394,21 @@ func lord_back_open() -> bool:
 
 ## 튜토리얼 첫 스킬 카드 (C-125): 매혹의 눈을 배우고 3번 칸에 끼움 (밤 사냥 중이어도). 이미 알면 아무것도 안 함
 func grant_first_card() -> bool:
-	if plan.first_card == "" or cards_of("lord").has(plan.first_card) or load_card(plan.first_card) == null:
+	var first_id: String = DarkBattleLogic.load_rules().prologue_skill if dark_growth() else plan.first_card  # 새 성장 규칙: 서장에서 얻는 것은 「속삭임」 (3-1)
+	if first_id == "" or cards_of("lord").has(first_id) or load_card(first_id) == null:
+		return false
+	if dark_growth() and lord_known().any(func(s: SkillData) -> bool: return s.id == first_id):  # 서장을 건너뛴 런은 이미 가짐
 		return false
 	var list: Array = cards.get("lord", [])
-	list.append(plan.first_card)
+	list.append(first_id)
 	cards["lord"] = list
 	var equipped: Array[String] = lord_equipped()
-	equipped.erase(plan.first_card)
+	equipped.erase(first_id)
 	if equipped.size() >= lord_equip_slots():
 		equipped.resize(lord_equip_slots() - 1)
-	equipped.insert(mini(plan.first_card_slot, equipped.size()), plan.first_card)
+	equipped.insert(mini(plan.first_card_slot, equipped.size()), first_id)
 	lord_loadout = equipped
-	first_card_new = plan.first_card
+	first_card_new = first_id
 	return true
 
 
@@ -2402,8 +2417,94 @@ func lord_equip_slots() -> int:
 	return plan.lord_equip_slots + (1 if awakening >= 2 else 0)
 
 
-## 영주가 아는 스킬 (기본 2 + 배운 것)
+## 새 성장 규칙 (C-203 단계 3)을 쓰나: 새 전투로 넘긴 런 (스위치 night). 영주 스킬 15 · 레벨 상한 12 · 동료 방향 고르기 없음.
+## 스위치를 끈 테스트 (옛 전투 기준)는 옛 규칙 그대로. 단계 6에서 스위치와 함께 이 갈림을 지움
+func dark_growth() -> bool:
+	return DarkBattleLogic.switched("night")
+
+
+## 1막 레벨 상한 (C-203 8-7: 12. 옛 규칙 8)
+func level_cap() -> int:
+	return DarkBattleLogic.load_rules().level_cap if dark_growth() else _rules().max_level
+
+
+## 이 캐릭터가 오를 수 있는 최대 레벨: 영주 = 상한, 동료 = 영주 레벨까지 (C-203 8-7)
+func level_cap_of(unit_id: String) -> int:
+	if unit_id == "lord" or not dark_growth():
+		return level_cap()
+	return mini(level_cap(), int(levels.get("lord", 1)))
+
+
+## 화면용 (런 없이): 지금 규칙의 레벨 상한
+static func level_cap_now() -> int:
+	if DarkBattleLogic.switched("night"):
+		return DarkBattleLogic.load_rules().level_cap
+	return (load("res://data/battle/rules.tres") as BattleRules).max_level
+
+
+## 옛 영주 카드 id → 새 스킬 id (3-1 표. 모르는 id는 "")
+static func new_lord_skill(old_id: String) -> String:
+	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+	if dark_rules.lord_skill_ids.has(old_id):
+		return old_id
+	return String(dark_rules.old_card_map.get(old_id, ""))
+
+
+## 옛 저장의 영주 카드 값을 새 스킬로 (8-8): 배운 카드 · 장착 · 카드 다듬기. 없는 id는 버리고, 다 사라지면 시작 2장으로 (lord_known이 채움)
+func migrate_lord_cards() -> void:
+	if not dark_growth():
+		return
+	var learned: Array = []
+	for id in cards.get("lord", []):
+		var mapped: String = new_lord_skill(String(id))
+		if mapped != "" and not learned.has(mapped) and not DarkBattleLogic.load_rules().start_skills.has(mapped):
+			learned.append(mapped)
+	cards["lord"] = learned
+	var loadout: Array[String] = []
+	for id in lord_loadout:
+		var mapped: String = new_lord_skill(String(id))
+		if mapped != "" and not loadout.has(mapped):
+			loadout.append(mapped)
+	lord_loadout = loadout
+	var refines: Dictionary = {}
+	for id: String in lord_refines:
+		var mapped: String = new_lord_skill(id)
+		if mapped != "" and not refines.has(mapped):
+			refines[mapped] = lord_refines[id]
+	lord_refines = refines
+
+
+## 옛 전투로 남은 종류 (서장 · 강한 몹 · 결전 · 교단 · 낮 사건)에 나갈 때: 장착한 새 스킬에 맞는 옛 카드들 (없으면 옛 시작 2장). 단계 6에서 지움
+func _old_lord_cards(base: UnitData, equipped: Array[String]) -> Array[SkillData]:
+	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+	var list: Array[SkillData] = []
+	for new_id in equipped:
+		for old_id: String in dark_rules.old_card_map:
+			if String(dark_rules.old_card_map[old_id]) == new_id:
+				var card: SkillData = load_card(old_id)
+				if card != null and not list.has(card):
+					list.append(card)
+				break
+	return list if not list.is_empty() else base.skills.duplicate()
+
+
+## 영주가 아는 스킬 (기본 2 + 배운 것). 새 성장 규칙이면 영주 스킬 15 가운데 시작 2 + 배운 것 (C-203 3-1)
 func lord_known(lord: UnitData = null) -> Array[SkillData]:
+	if dark_growth():
+		var dark_list: Array[SkillData] = []
+		var ids: Array = Array(DarkBattleLogic.load_rules().start_skills)
+		var gift: String = DarkBattleLogic.load_rules().prologue_skill
+		if gift != "" and opening != null and opening.skipped:  # 서장을 건너뛴 런 (옛 저장 · 중간부터 시작): 서장에서 얻는 「속삭임」을 이미 가진 것으로
+			ids.insert(mini(1, ids.size()), gift)
+		for id in cards.get("lord", []):
+			var mapped: String = new_lord_skill(String(id))
+			if mapped != "" and not ids.has(mapped):
+				ids.append(mapped)
+		for id: String in ids:
+			var dark_skill: SkillData = load_card(id)
+			if dark_skill != null:
+				dark_list.append(dark_skill)
+		return dark_list
 	if lord == null:
 		lord = load("res://data/units/lord.tres")
 	var list: Array[SkillData] = lord.skills.duplicate()
@@ -2494,6 +2595,9 @@ func next_skill_pick() -> Dictionary:
 					return skill_offer
 				skill_done[unit_id] = lv
 				continue
+			if not data.is_lord and dark_growth():  # 새 성장 규칙 (4-4): 동료는 3 · 5 · 7 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1이 없음 (8레벨 특기만, 위에서)
+				skill_done[unit_id] = lv
+				continue
 			if not data.is_lord and not plan.companion_pick_levels.has(lv):
 				skill_done[unit_id] = lv
 				if plan.companion_unique_levels.has(lv):  # 짝수 자동 강화는 한 줄 알림 (C-129)
@@ -2514,12 +2618,18 @@ func next_skill_pick() -> Dictionary:
 				skill_done[unit_id] = lv
 				continue
 			var candidates: Array[String] = []
-			for skill_id: String in data.levelup_skills:
+			var pool: Array = Array(data.levelup_skills)
+			var offer_size: int = plan.skill_offer_size
+			if data.is_lord and dark_growth():  # 영주 스킬 15 가운데 아직 모르는 것에서 3개 중 1개 (3-1)
+				var known_ids: Array = lord_known().map(func(s: SkillData) -> String: return s.id)
+				pool = Array(DarkBattleLogic.load_rules().lord_skill_ids).filter(func(id: String) -> bool: return not known_ids.has(id))
+				offer_size = DarkBattleLogic.load_rules().lord_offer_size
+			for skill_id: String in pool:
 				if not cards_of(unit_id).has(skill_id):
 					candidates.append(skill_id)
 			if candidates.size() >= 2 or (candidates.size() == 1 and not data.is_lord):
 				_shuffle(candidates)
-				skill_offer = {"unit_id": unit_id, "level": lv, "ids": candidates.slice(0, plan.skill_offer_size)}
+				skill_offer = {"unit_id": unit_id, "level": lv, "ids": candidates.slice(0, offer_size)}
 				return skill_offer
 			skill_done[unit_id] = lv
 			if candidates.size() == 1:  # 영주: 하나 남으면 바로 배움
@@ -4243,8 +4353,11 @@ func _give_blood(amount: int) -> void:
 ## 보상으로 나올 수 있는 칙령: 40장 중 「+」까지 끝난 것 빼고 (가진 것은 「+」로 나옴)
 func _edict_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
+	var off_cards: PackedStringArray = PackedStringArray()
+	if not NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205): 거기에만 걸린 칙령은 후보에서 빠짐 (데이터 · 가진 것은 그대로)
+		off_cards = (load("res://data/field/rules.tres") as FieldRules).map_ability_cards
 	for card in all_edicts():
-		if not edict_set.is_plus(card.id):
+		if not edict_set.is_plus(card.id) and not off_cards.has(card.id):
 			list.append(card)
 	return list
 
@@ -4758,6 +4871,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.territory.research.open_cellar(run.territory)
 		run.territory.research.visited = true
 	run._load_party(d)
+	run.migrate_lord_cards()  # 옛 영주 카드 id → 새 스킬 id (C-203 8-8)
 	run.count_strong_kills()
 	if run.territory != null:
 		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
@@ -5552,7 +5666,7 @@ func grant_quest_exp(amount: int) -> void:
 		var level: int = levels.get(id, 1)
 		_remember_level(id)
 		var total: int = int(exp.get(id, 0)) + amount
-		while level < _rules().max_level and total >= exp_to_next(level):
+		while level < level_cap_of(id) and total >= exp_to_next(level):
 			total -= exp_to_next(level)
 			level += 1
 			hp.erase(id)

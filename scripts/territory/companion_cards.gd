@@ -80,7 +80,10 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 		effect.append("고유: " + unit.skills[0].display_name)
 	else:
 		effect.append("고유: 없음")
-	effect.append(String(JOB_MAP_TEXT.get(job, "")))
+	var map_text: String = String(JOB_MAP_TEXT.get(job, ""))
+	if not NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 지도 쪽 글이 안 보임 (반격만)
+		map_text = "반격" if map_text.contains("반격") else ""
+	effect.append(map_text)
 	var traits: Array[Dictionary] = []
 	for tid: String in h.get("traits", []):
 		var entry: Dictionary = rules.hunter_traits.get(tid, {})

@@ -12,6 +12,8 @@ const GO_HOME_HP: float = 0.5
 var RUNS: int = 40
 var NIGHT_RUNS: int = 20
 var _only: String = ""
+## 리포트의 영주 스킬 칸 (기본 3개. only=skills가 한 장씩 더해 봄)
+var _cards: String = "dh_veil|dh_whisper|dh_bless"
 ## 밤 자동 플레이의 동료 ★ (-- star=3). ★1은 옛 규칙의 능력치 ×0.8이 걸림 (hunter_star_mult) — C-203 4-1 「★ = 재주, 레벨 = 능력치」와 어긋나 단계 3에서 정리할 것
 var _star: int = 2
 const POLICIES: Dictionary = {DarkTypes.Policy.NONE: "손 안 씀", DarkTypes.Policy.CAREFUL: "조심스러운 손", DarkTypes.Policy.SNATCH_ONLY: "낚아채기만", DarkTypes.Policy.GREEDY: "욕심"}
@@ -50,6 +52,10 @@ func _init() -> void:
 					print("(규칙 값 바꿔 봄: %s = %s)" % [key, value])
 	if _only == "nights":
 		_nights()
+		quit(0)
+		return
+	if _only == "skills":  # 새 스킬 한 장씩 (3-가)
+		_skills()
 		quit(0)
 		return
 	if _only == "brief":  # 맞추는 중에 보는 짧은 판: 전투마다 한 줄
@@ -104,6 +110,29 @@ func _brief() -> void:
 	print("  평균                               %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%" % [sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, sum[4] / n, sum[5] / n, sum[6] / n])
 
 
+## 새 스킬 한 장씩 (C-203 3-가, -- only=skills): 기본 3개 + 그 스킬 하나를 끼고 「조심스러운 손」 (챙긴 피 5)으로 전투 10개 평균.
+## 기본 리포트 (기본 3개만 든 런)는 그대로. AI는 DarkLordAi._extras의 단순한 손 — 사람 손보다 서툴러 「쓸모 있음」의 아래쪽 어림값
+func _skills() -> void:
+	print("④ 새 스킬 한 장씩 (기본 3 + 그 스킬 · 조심스러운 손 · 챙긴 피 5 · 전투 %d개 평균, 각 %d판)" % [BATTLES.size(), RUNS])
+	print("  스킬              승률   시간    달아남  남은피  영주HP  쓰러진동료")
+	var names: Array = ["(기본 3개)"]
+	var loadouts: Array = ["dh_veil|dh_whisper|dh_bless"]
+	for id: String in DarkBattleLogic.load_rules().lord_skill_ids:
+		if not id in ["dh_veil", "dh_whisper", "dh_bless"]:
+			names.append((load("res://data/skills/%s.tres" % id) as SkillData).display_name)
+			loadouts.append("dh_veil|dh_whisper|dh_bless|" + id)
+	for i in loadouts.size():
+		_cards = String(loadouts[i])
+		var sum: Dictionary = {"win": 0.0, "time": 0.0, "escaped": 0.0, "blood": 0.0, "lord_hp": 0.0, "downed": 0.0}
+		for b: Array in BATTLES:
+			var one: Dictionary = _many(b, DarkTypes.Policy.CAREFUL, 5)
+			for key: String in sum:
+				sum[key] = float(sum[key]) + float(one[key])
+		var n: float = BATTLES.size()
+		print("  %-14s  %4.0f%%  %5.1f초  %4.2f    %4.1f    %3.0f%%    %4.2f" % [String(names[i]), sum.win / n, sum.time / n, sum.escaped / n, sum.blood / n, sum.lord_hp / n, sum.downed / n])
+	_cards = "dh_veil|dh_whisper|dh_bless"
+
+
 func _encounter(b: Array, blood: int) -> EncounterData:
 	var enc := EncounterData.new()
 	var party: Array[UnitData] = [load("res://data/units/lord.tres")]
@@ -113,7 +142,7 @@ func _encounter(b: Array, blood: int) -> EncounterData:
 		levels.append(int(b[5]))
 	enc.party = party
 	enc.party_levels = levels
-	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper|dh_bless"])
+	enc.party_cards = PackedStringArray([_cards])
 	var foes: Array[UnitData] = []
 	for id in String(b[2]).split("|"):
 		foes.append(load("res://data/enemies/%s.tres" % id))

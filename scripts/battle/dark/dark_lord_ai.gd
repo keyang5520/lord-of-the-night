@@ -21,6 +21,8 @@ static func act(logic: DarkBattleLogic, policy: DarkTypes.Policy) -> bool:
 
 
 static func _careful(logic: DarkBattleLogic) -> bool:
+	if _extras(logic):
+		return true
 	if _snatch_dark(logic):
 		return true
 	if not dark_foes(logic).is_empty():
@@ -39,6 +41,77 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 		if target != null and logic.use_skill(whisper, target):
 			return true
 	return _bless(logic)
+
+
+## 새 영주 스킬 12 (C-203 3-1): 끼고 있을 때만 쓰는 단순한 손 (리포트 · 즉결용). 기본 3개 (장막 · 속삭임 · 가호)만 든 판에서는 아무것도 안 함
+static func _extras(logic: DarkBattleLogic) -> bool:
+	var has_new: bool = false
+	for skill in logic.lord_skills:
+		if not skill.id in ["dh_veil", "dh_whisper", "dh_bless"]:
+			has_new = true
+	if not has_new:
+		return false
+	var all: Array = foes(logic)
+	var dark_list: Array = dark_foes(logic)
+	var lit_list: Array = all.filter(func(u: DarkUnit) -> bool: return logic.unit_lit(u))
+	var oath: SkillData = skill_of(logic, "dh_oath")
+	if oath != null and logic.carried_blood <= 2 and logic.use_skill(oath):  # 피가 바닥나면 동료의 피를 받음
+		return true
+	var snuff: SkillData = skill_of(logic, "dh_snuff")
+	if snuff != null and logic.skill_block_reason(snuff) == "":
+		for unit: DarkUnit in all:
+			if unit.torch_radius > 0.0 and unit.torch_off <= 0.0 and logic.use_skill(snuff, unit):
+				return true
+	var dread: SkillData = skill_of(logic, "dh_dread")
+	if dread != null and lit_list.any(func(u: DarkUnit) -> bool: return u.fleeing) and logic.use_skill(dread):
+		return true
+	var stroke: SkillData = skill_of(logic, "dh_stroke")
+	if stroke != null and dark_list.size() >= 2 and logic.skill_block_reason(stroke) == "":
+		var best: Array = []
+		var best_hits: int = 1
+		for a: DarkUnit in dark_list:
+			for b: DarkUnit in dark_list:
+				if a == b:
+					continue
+				var view: Dictionary = logic.stroke_preview(a.pos, b.pos)
+				if (view.seen as Array).is_empty() and (view.hits as Array).size() > best_hits:
+					best_hits = (view.hits as Array).size()
+					best = [a.pos, b.pos]
+		if not best.is_empty() and logic.use_skill(stroke, null, best[0], best[1]):
+			return true
+	var mark: SkillData = skill_of(logic, "dh_mark")
+	if mark != null and not dark_list.is_empty() and _spare(logic, mark) and not all.any(func(u: DarkUnit) -> bool: return u.marked > 0.0) and logic.use_skill(mark, _lowest(dark_list)):
+		return true
+	var fang: SkillData = skill_of(logic, "dh_fang")
+	if fang != null and not dark_list.is_empty() and logic.use_skill(fang, _lowest(dark_list)):
+		return true
+	if logic.time + 0.0001 < logic.unnoticed_seconds():
+		return false
+	var frenzy: SkillData = skill_of(logic, "dh_frenzy")
+	if frenzy != null and _spare(logic, frenzy) and logic.use_skill(frenzy):
+		return true
+	var trail: SkillData = skill_of(logic, "dh_trail")
+	if trail != null and _spare(logic, trail) and not dark_list.is_empty() and not lit_list.is_empty() and logic.trail_left <= 0.0 and logic.use_skill(trail):
+		return true
+	if not dark_list.is_empty() or lit_list.is_empty():
+		return false
+	# 어둠 속에 아무도 없음: 끌어내거나 가림
+	var low: DarkUnit = _lowest(lit_list)
+	var tether: SkillData = skill_of(logic, "dh_tether")
+	if tether != null and _spare(logic, tether):
+		for unit: DarkUnit in lit_list:
+			if logic.skill_block_reason(tether, unit) == "" and logic.use_skill(tether, unit):
+				return true
+	var puppet: SkillData = skill_of(logic, "dh_puppet")
+	if puppet != null and _spare(logic, puppet):
+		for unit: DarkUnit in lit_list:
+			if unit.puppet <= 0.0 and logic.skill_block_reason(puppet, unit) == "" and logic.use_skill(puppet, unit, Vector2(logic.dark.margin_side + 40.0, unit.pos.y)):
+				return true
+	for id: String in ["dh_mist", "dh_eclipse"]:
+		var cover: SkillData = skill_of(logic, id)
+		if cover != null and _spare(logic, cover) and logic.use_skill(cover, null, low.pos):
+			return true
+	return false
 
 
 ## ① 달아나는 목격자 ② HP가 가장 낮은 적 — 둘 다 어둠 속에 있는 것만
@@ -96,7 +169,7 @@ static func foes(logic: DarkBattleLogic) -> Array:
 
 ## 어둠 속의 적
 static func dark_foes(logic: DarkBattleLogic) -> Array:
-	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.is_lit(u.pos))
+	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.unit_lit(u))
 
 
 static func skill_of(logic: DarkBattleLogic, id: String) -> SkillData:

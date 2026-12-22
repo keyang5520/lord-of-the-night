@@ -174,6 +174,58 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	_check(logic.snatches == before + 1 or not lit_foe.on_stage(), "Enter로도 낚아챔")
 
+	print("한 획 (C-203 3-1): 스킬 칸 → 끌어 긋기 → 미리보기 → 놓으면 그음 · 본모습 (6)")
+	var stroke: SkillData = load("res://data/skills/dh_stroke.tres")
+	logic.lord_skills.append(stroke)
+	logic.skill_cd[stroke.id] = 0.0
+	logic.carried_blood = 6
+	logic.dazzle = 0.0
+	var cut_a: DarkUnit = _foes(logic)[0]
+	var cut_b: DarkUnit = _foes(logic)[1] if _foes(logic).size() > 1 else cut_a
+	for unit: DarkUnit in [cut_a, cut_b]:
+		unit.speed = 0.001
+		unit.fleeing = false
+	cut_a.pos = Vector2(150, 180)
+	cut_b.pos = Vector2(260, 190)
+	var hp_a: int = cut_a.hp
+	scene.call("_press_skill", logic.lord_skills.size() - 1)
+	_check(scene.get("_aim") == stroke, "한 획 칸을 누르면 조준 (끌어 긋기 대기)")
+	var from: Vector2 = scene.call("stage_to_screen", Vector2(100, 185))
+	var to: Vector2 = scene.call("stage_to_screen", Vector2(320, 185))
+	await _move(from)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = from
+	down.global_position = from
+	root.push_input(down)
+	await process_frame
+	await _move(to)
+	_check(bool(scene.get("_line_on")) and is_equal_approx(float(scene.call("time_scale")), logic.dark.stroke_time_scale), "누른 채 끌면 긋는 중 · 시간 15%")
+	_check(String(scene.call("_hint_text")).contains("벨 적 2명"), "미리보기: %s" % String(scene.call("_hint_text")))
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = to
+	up.global_position = to
+	root.push_input(up)
+	await process_frame
+	_check(cut_a.hp < hp_a and scene.get("_aim") == null and not bool(scene.get("_line_on")) and float(logic.skill_cd[stroke.id]) > 0.0, "놓으면 그음: 선 위의 어둠 속 적이 베임 (%d → %d)" % [hp_a, cut_a.hp])
+	var form_button: Button = scene.find_child("TrueFormButton", true, false)
+	_check(form_button != null and form_button.is_visible_in_tree() and form_button.text.begins_with("갈증"), "갈증 게이지 버튼 「%s」" % (form_button.text if form_button != null else "없음"))
+	var form_key := InputEventAction.new()
+	form_key.action = "battle_true_form"
+	form_key.pressed = true
+	Input.parse_input_event(form_key)
+	await process_frame
+	await process_frame
+	_check(logic.true_form_left <= 0.0, "게이지가 안 찼으면 6번 키로 본모습이 안 됨")
+	logic.thirst_gauge = logic.thirst_max()
+	Input.parse_input_event(form_key)
+	await process_frame
+	await process_frame
+	_check(logic.true_form_left > 0.0, "게이지가 가득이면 6번 키 → 본모습 (%.1f초)" % logic.true_form_left)
+
 	print("결과 창")
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
 	logic.carried_blood = 6

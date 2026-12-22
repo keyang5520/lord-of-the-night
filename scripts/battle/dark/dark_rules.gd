@@ -72,6 +72,71 @@ extends Resource
 @export var bless_seconds: float = 5.0
 @export var bless_interval_cut: float = 0.3
 
+@export_group("영주에게 덤빔 (C-204 덧붙임, 임시 값)")
+## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
+@export var lord_hunt_hit_mult: float = 1.0
+@export var lord_hunt_interval_mult: float = 1.0
+
+@export_group("영주 스킬 15 (3-1, 전부 임시 값. 지닌 피 값 · 재사용은 skills.csv)")
+## 달 가리기: 반지름 · 초 (밤안개는 연기 값 smoke_radius · smoke_seconds)
+@export var eclipse_radius: float = 120.0
+@export var eclipse_seconds: float = 6.0
+## 불씨 삼키기: 든 횃불이 꺼져 있는 초 · 지닌 피 + · 찍은 자리에서 횃불까지 닿는 거리
+@export var snuff_seconds: float = 8.0
+@export var snuff_blood: int = 1
+@export var snuff_reach: float = 46.0
+## 꼭두각시: 조종 초 · 정예가 걸릴 확률 · 같은 적 내성 초
+@export var puppet_seconds: float = 5.0
+@export var puppet_elite_chance: float = 0.5
+@export var puppet_resist: float = 15.0
+## 그림자 올가미: 어둠이 이 거리 안에 있어야 · 어둠 쪽으로 당기는 거리
+@export var tether_reach: float = 140.0
+@export var tether_pull: float = 120.0
+## 한 획: 최대 길이 · 선에서 벨 수 있는 거리 · 낚아채기 피해 × · 긋는 동안 시간 비율 (화면) · 2명 이상 벨 때 한 명마다 지닌 피 +
+@export var stroke_length: float = 340.0
+@export var stroke_width: float = 20.0
+@export var stroke_power: float = 1.5
+@export var stroke_time_scale: float = 0.15
+@export var stroke_multi_blood: int = 1
+## 피의 표식: 적 수 · 초 · 한 획 · 낚아채기 피해 × · 어둠에 들어서는 순간 굳는 초
+@export var mark_count: int = 3
+@export var mark_seconds: float = 10.0
+@export var mark_mult: float = 2.0
+@export var mark_freeze: float = 0.5
+## 붉은 자국: 지속 초 · 남는 어둠의 폭 · 어둠이 남는 초
+@export var trail_seconds: float = 8.0
+@export var trail_width: float = 60.0
+@export var trail_life: float = 4.0
+## 남김없이: 낚아채기 피해 × · 얻는 피 ×
+@export var fang_power: float = 2.5
+@export var fang_gain_mult: int = 2
+## 돌아보지 마: 달아나는 적이 굳는 초 (그동안 어둠 속으로 침)
+@export var dread_seconds: float = 3.0
+## 붉은 밤: 초 · 동료 공격 +비율 · 그동안 낚아채기 재사용
+@export var frenzy_seconds: float = 6.0
+@export var frenzy_attack: float = 0.3
+@export var frenzy_snatch_cd: float = 2.0
+## 서약의 잔: 동료의 지금 HP에서 받는 비율 (이 비율 아래인 동료에게는 못 씀) · 지닌 피 +
+@export var oath_hp_ratio: float = 0.3
+@export var oath_blood: int = 3
+
+@export_group("갈증 게이지 · 본모습 (2-3) · 성장 (8-7)")
+## 갈증 게이지가 가득인 값 (스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피) · 본모습 초 · 그동안 낚아채기 재사용 · 끝난 뒤 스킬 지닌 피 값 +
+@export var thirst_full: float = 40.0
+@export var true_form_seconds: float = 8.0
+@export var true_form_snatch_cd: float = 1.5
+@export var true_form_cost_up: int = 1
+## 영주 레벨업마다 고르는 스킬 후보 수 · 1막 레벨 상한 (목표 10 · 고비 4 · 7 · 10)
+@export var lord_offer_size: int = 3
+@export var level_cap: int = 12
+## 영주가 이 레벨이면 스킬 재사용 − (8-7: 12레벨 −10%)
+@export var lord_cd_level: int = 12
+@export var lord_cd_cut: float = 0.1
+## 영주가 배울 수 있는 스킬 15 (3-1 표 순서). 시작 = start_skills · 서장 = prologue_skill · 나머지는 레벨업 3개 중 1개
+@export var lord_skill_ids: PackedStringArray = PackedStringArray(["dh_veil", "dh_mist", "dh_eclipse", "dh_snuff", "dh_whisper", "dh_puppet", "dh_tether", "dh_stroke", "dh_mark", "dh_trail", "dh_fang", "dh_bless", "dh_dread", "dh_frenzy", "dh_oath"])
+## 옛 영주 카드 → 새 스킬 (저장 옮기기 · 옛 전투로 남은 종류에 넘길 때 거꾸로도 씀, 3-1)
+@export var old_card_map: Dictionary = {"drain_slash": "dh_fang", "fang_bite": "dh_fang", "blood_armor": "dh_bless", "charm_eye": "dh_whisper", "blood_stab": "dh_dread", "blood_surge": "dh_stroke", "blood_chain": "dh_tether", "blood_storm": "dh_veil", "blood_mist": "dh_mist", "blood_frenzy": "dh_frenzy"}
+
 @export_group("동료 · 적의 걸음과 사거리 (2-4. 유닛 데이터의 speed · range가 0일 때)")
 @export var ally_speed_melee: float = 60.0
 @export var ally_speed_ranged: float = 50.0
@@ -236,7 +301,7 @@ func dawn_from_at(night_hour: float) -> float:
 @export var cloud_speed: float = 25.0
 
 @export_group("밤과 닿는 곳 (2-9 · 8-1 · 8-3 · 8-5)")
-## 쫓겨 돌아옴 (동료 전멸): 그 밤 전리품이 남는 비율 · 의심 +
+## 쫓겨 돌아옴 (영주 HP 0): 그 밤 전리품이 남는 비율 · 의심 +
 @export var rout_loot_ratio: float = 0.5
 @export var rout_suspicion: int = 5
 ## 「영지의 기도」: 그 밤 지닌 피 + (공짜, 상한 안에서) · 「핏빛 계약」: 챙길 수 있는 피 · 교단 0웨이브 벌칙: 다음 밤 챙길 수 있는 피

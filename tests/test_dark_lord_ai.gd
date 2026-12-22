@@ -161,7 +161,8 @@ func _test_policies() -> void:
 	_check(DarkLordAi.act(logic, DarkTypes.Policy.SNATCH_ONLY) and _foe(logic, 0).hp == 260, "낚아채기만: 어둠 속 적만")
 	logic.snatch_cd = 0.0
 	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 60 and logic.lit_snatches == 1 and logic.lord_exposed > 0.0, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (영주가 드러남)")
-	_check(_foe(logic, 2).fleeing, "→ 곁에서 본 적이 달아남")
+	logic.run_for(3.2)
+	_check(_foe(logic, 2).fleeing, "→ 곁에서 본 적이 (영주를 한 대 치고) 달아남")
 
 
 func _play(seed_value: int, policy: DarkTypes.Policy) -> DarkBattleLogic:

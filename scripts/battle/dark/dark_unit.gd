@@ -63,6 +63,19 @@ var powder_cd: float = 0.0
 ## 도망꾼으로 달아나는 중 (목격자가 아님: 빠져나가도 목격 의심은 안 오름)
 var coward_run: bool = false
 
+## 영주 스킬 (3-1): 표식 남은 초 · 지난 계산 때 불빛 안이었나 (어둠에 들어서는 순간 굳음) · 「돌아보지 마」로 어둠 속으로 치는 남은 초 ·
+## 꼭두각시 남은 초 · 걸어갈 곳 · 다시 걸 수 있는 전투 시각
+## 마지막으로 혼자 남아 달아나지 않고 영주에게 덤비는 중 (C-204 덧붙임)
+var hunting: bool = false
+## 불빛 안 낚아채기를 본 사람 적: 드러난 영주를 먼저 한 대 치고 달아남 (그때까지 true)
+var strike_first: bool = false
+var marked: float = 0.0
+var mark_lit: bool = false
+var shrouded: float = 0.0
+var puppet: float = 0.0
+var puppet_spot: Vector2 = Vector2.ZERO
+var puppet_resist_until: float = -1.0
+
 ## 화면용: 방금 맞아 번쩍이는 남은 초
 var flash: float = 0.0
 

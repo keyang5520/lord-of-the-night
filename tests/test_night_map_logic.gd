@@ -14,6 +14,8 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	NightMapLogic.abilities_override = true  # 옛 지도 능력 검사는 스위치를 켠 채 그대로 (C-205: 기본은 꺼 둠 → _test_abilities_off)
+	_run("지도 능력을 꺼 둠 (C-205, 기본값): 안 보이고 안 걸림 · 켜면 예전 그대로", _test_abilities_off)
 	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 사냥 접근 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-203 단계 2)
 	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 16", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
@@ -2870,3 +2872,52 @@ func _test_missing_drops() -> void:
 	night._open_treasure(1.0)
 	_check(int(night.loot.get("temper_stone", 0)) == 1, "확률 밖이면 강화석 없음 (숫돌은 마르타 규칙 그대로)")
 	_check(int(NightMapLogic.HIDDEN.forgotten_forge.loot.get("ember_core", 0)) == 1, "숨은 자리 잊힌 대장간: 잔불의 핵 +1")
+
+
+func _test_abilities_off() -> void:
+	NightMapLogic.abilities_override = null
+	_check(not NightMapLogic.abilities_on() and not (load("res://data/field/rules.tres") as FieldRules).map_abilities_on, "기본값 (rules.tres): map_abilities_on = false")
+	var night: NightMapLogic = _night(10, ["lord", "hunter", "cook", "tax_officer", "wolf_child", "alchemist"])
+	night.night_length = 99999
+	night.pins = {}
+	for at: String in ["w_t1", "w_t2", "w_t3"]:
+		night.pins[at] = _pin("beast", at, ["wolf"])
+	night.battle_requested.connect(func(_r: Dictionary) -> void: pass)
+	_check(not night.map_on(), "밤 지도: 지도 능력 꺼짐")
+	var blood: int = night.blood_left()
+	_check(night.use_scout() == "" and night.use_shadow() == "" and night.use_scent() == "" and night.use_blood_return() == "", "영주 능력 넷: 눌러도 아무 일 없음")
+	_check(night.blood_left() == blood and night.minutes == 0 and not night.shadow_ready and not night.returned and night.scout_left == night.rules.bat_scout_uses, "피 · 시간 · 횟수가 안 줄고, 그림자 걸음이 안 켜지고, 성으로 안 돌아감")
+	night.move_to("w_t1")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(not night.chain_target("w_t2") and night.step_minutes("w_t2") == 30 and not night.pin_tooltip("w_t2").contains("사냥 연쇄"), "사냥 연쇄 없음: 이긴 뒤 옆 칸 전투 핀도 30분")
+	var before: int = night.minutes
+	night.move_to("w_t2")
+	_check(night.minutes == before + 30 and night.chain == 0, "… 실제로 30분이 흐르고 연쇄 0 (피 보너스 없음)")
+	_check(not night.has_map_skill(NightMapLogic.LIRA) and night.in_party(NightMapLogic.LIRA) and not night.pin_tooltip("w_t3").contains("멀리 보기"), "모험가 능력: 파티에 있어도 안 걸림 (멀리 보기 없음)")
+	_check(not night.can_camp() and night.camp() == "", "야영 없음")
+	night.resolve_battle(BattleLogic.Result.VICTORY)
+	night.loot["gold"] = 500
+	_check(not night.can_bribe(_pin("convoy", "w_t3", ["bandit"])), "뇌물 없음")
+	var wolf_off: int = night.danger(_pin("beast", "w_t3", ["wolf|wolf|wolf"], 12))
+	var saved: Dictionary = night.to_dict()
+	saved["shadow_ready"] = true
+	saved["chain"] = 2
+	saved["chain_hot"] = true
+	var loaded: NightMapLogic = NightMapLogic.from_dict(saved, night.rules)
+	_check(not loaded.shadow_ready and loaded.chain == 0 and not loaded.chain_hot, "옛 저장의 켠 상태 · 연쇄는 읽어도 무시 (안 죽음)")
+	# 스위치를 켜면 예전 그대로
+	NightMapLogic.abilities_override = true
+	_check(night.map_on() and night.has_map_skill(NightMapLogic.LIRA) and night.can_camp(), "스위치를 켜면 모험가 능력이 돌아옴")
+	var wolf_on: int = night.danger(_pin("beast", "w_t3", ["wolf|wolf|wolf"], 12))
+	_check(wolf_off < 0 or wolf_off >= wolf_on, "늑대 길: 꺼진 동안은 해골 보정 없음 (%d → 켜면 %d)" % [wolf_off, wolf_on])
+	_check(night.use_scout() != "" and night.scout_left == night.rules.bat_scout_uses - 1, "… 영주 능력도 (박쥐 정찰)")
+	# 걸려 있던 칙령 · 건물: 꺼진 동안 후보 · 짓기 목록에서 빠짐
+	NightMapLogic.abilities_override = null
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var pool: Array = run._edict_pool().map(func(c: CardData) -> String: return c.id)
+	_check(not pool.has("blood_hound") and not pool.has("bat_swarm") and not pool.has("shadow_back") and not pool.has("night_march") and pool.has("sharp_fangs"), "밤의 전리품 후보에서 빠짐: 피 냄새 맡는 개 · 박쥐 떼 · 등 뒤의 그림자 · 밤의 행군 (다른 칙령은 그대로)")
+	_check(TerritoryLogic.build_hidden("bat_nest") and not TerritoryLogic.buildable_list(3).any(func(b: BuildingData) -> bool: return b.id == "bat_nest") and TerritoryLogic.building_data("bat_nest") != null, "짓기 목록에서 빠짐: 박쥐 둥지 (데이터는 그대로)")
+	NightMapLogic.abilities_override = true
+	var pool_on: Array = run._edict_pool().map(func(c: CardData) -> String: return c.id)
+	_check(pool_on.has("blood_hound") and pool_on.has("night_march") and not TerritoryLogic.build_hidden("bat_nest"), "스위치를 켜면 후보 · 목록에 돌아옴")

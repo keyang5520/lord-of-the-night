@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_eyby3"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_63fee"]
+
+[resource]
+script = ExtResource("2_63fee")
+id = "dh_trail"
+display_name = "붉은 자국"
+description = "송곳니 · 지닌 피 2. 8초 동안 한 획이 지난 선과 낚아챈 자리에 폭 60의 어둠이 4초 남음 (이름 임시)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 2
+cooldown_sec = 16.0
+target = 3
+reach = 2
+element = 0

@@ -356,6 +356,11 @@ extends Resource
 @export var camp_heal_pct: int = 25
 @export var camp_minutes: int = 60
 @export var bat_scout_uses: int = 2
+## 지도 능력 스위치 (C-205): false = 영주 지도 능력 5 · 모험가 지도 능력을 꺼 둠 (버튼 · 단축키 · 출발 준비 능력 줄이 안 보이고 규칙이 안 걸림). true면 예전 그대로
+@export var map_abilities_on: bool = false
+## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
+@export var map_ability_cards: PackedStringArray = PackedStringArray(["blood_hound", "bat_swarm", "shadow_back", "night_march"])
+@export var map_ability_buildings: PackedStringArray = PackedStringArray(["bat_nest"])
 @export var shadow_uses: int = 2
 @export var blood_return_uses: int = 1
 @export var scent_uses: int = 1

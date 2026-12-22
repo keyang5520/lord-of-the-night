@@ -242,7 +242,7 @@ var revealed: int = 0
 var wins: int = 0
 ## 지금 열려 있는 글 이벤트 선택 (전투로 이어지면 끝날 때 닫힘)
 var _battle: Dictionary = {}
-## 쫓겨 돌아옴 (C-203 2-9): 새 전투에서 동료가 전멸해 성으로 쫓겨 옴 (그 밤 전리품 절반 · 의심 +, 런이 지닌 피를 버림)
+## 쫓겨 돌아옴 (C-203 2-9 · C-204 덧붙임): 새 전투에서 영주 HP 0으로 성으로 쫓겨 옴 (그 밤 전리품 절반 · 의심 +, 런이 지닌 피를 버림)
 var routed: bool = false
 var witch: WitchLogic = null
 ## 영지 단계 1~3 (C-050): 글 이벤트의 단계별 값 "15/25/40" 중 고름
@@ -676,7 +676,7 @@ func _scaled(total: int) -> int:
 
 ## 사냥 연쇄 (C-118): 방금 전투를 이겼고 to가 도착하면 바로 싸우는 옆 칸 전투 핀인가 (연쇄 chain_max까지)
 func chain_target(to: String) -> bool:
-	return chain_hot and chain < rules.chain_max and _fights_on_arrival(pin_at(to)) and not pin_at(to).has("intro")  # 전투 앞 연출 핀 (C-167)은 걸어서 30분
+	return map_on() and chain_hot and chain < rules.chain_max and _fights_on_arrival(pin_at(to)) and not pin_at(to).has("intro")  # 전투 앞 연출 핀 (C-167)은 걸어서 30분
 
 
 ## 도착하면 곧장 전투가 되는 핀인가 (첫 전투가 남은 전투 핀). 전투 앞 연출 핀 (C-167 몰린 사냥꾼)도 도착 즉시
@@ -692,6 +692,28 @@ func _fights_on_arrival(pin: Dictionary) -> bool:
 	if String(pin.kind) == "core" or pin.has("story"):  # 결전 · 글 핀 (서브 퀘스트 · 옛 저장의 몰린 사냥꾼)은 확인하고 시작
 		return false
 	return String(pin.kind) != "boss" or strong_lock_reason(_pin_site(pin)) == ""
+
+
+## 지도 능력 스위치 (C-205): 영주 지도 능력 5 (사냥 연쇄 · 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새)와 모험가 지도 능력
+## (멀리 보기 · 자물쇠 · 뇌물 · 늑대 길 · 야영)을 꺼 둠. rules.tres map_abilities_on = true면 예전 그대로.
+## abilities_override: 테스트가 스위치를 고정할 때 (null = rules.tres 그대로. 옛 능력 검사는 true를 넣음)
+static var abilities_override: Variant = null
+
+
+static func abilities_on(p_rules: FieldRules = null) -> bool:
+	if abilities_override != null:
+		return bool(abilities_override)
+	var r: FieldRules = p_rules if p_rules != null else load("res://data/field/rules.tres") as FieldRules
+	return r != null and r.map_abilities_on
+
+
+func map_on() -> bool:
+	return abilities_on(rules)
+
+
+## 그 모험가 (직업)의 지도 능력이 걸리나: 스위치가 켜져 있고 파티에 있음
+func has_map_skill(unit_id: String) -> bool:
+	return map_on() and in_party(unit_id)
 
 
 ## 파티에 그 능력이 있나: 그 유닛 또는 그 직업의 모험가
@@ -1000,7 +1022,7 @@ func danger(pin: Dictionary) -> int:
 		if ratio <= rules.danger_ratios[i] + 0.0001:
 			skulls = i
 			break
-	if in_party(LU) and pin.kind in ["beast", "wolfpack"] and skulls > 1:  # 루 늑대 길: 늑대 위험 −1 (C-053)
+	if has_map_skill(LU) and pin.kind in ["beast", "wolfpack"] and skulls > 1:  # 루 늑대 길: 늑대 위험 −1 (C-053)
 		skulls -= 1
 	return skulls
 
@@ -1152,8 +1174,8 @@ func pin_tooltip(site_id: String) -> String:
 			lines.append("드워프 호감 %d%s" % [favor_now(), "" if String(pin.kind) in ["scout", "dwarf_quest"] else " → %d (약탈)" % clampi(favor_now() + rules.favor_loot, 0, 100)])
 		if int(pin.get("index", 0)) > 0 and loot_more_left(pin) > 0:  # 털기 위험 미리 보기 (C-118)
 			lines.append("더 털기: " + loot_more_note(pin))
-		if is_battle_pin(pin) and (in_party(LIRA) or bool(pin.get("scouted", false))):
-			lines.append("적 (%s): " % ("리라의 멀리 보기" if in_party(LIRA) else "박쥐 정찰") + _group_text(pin_enemies(pin)) + (" 외 %d번 더" % (pin.battles.size() - int(pin.index) - 1) if pin.battles.size() - int(pin.index) > 1 else ""))
+		if is_battle_pin(pin) and (has_map_skill(LIRA) or (map_on() and bool(pin.get("scouted", false)))):
+			lines.append("적 (%s): " % ("리라의 멀리 보기" if has_map_skill(LIRA) else "박쥐 정찰") + _group_text(pin_enemies(pin)) + (" 외 %d번 더" % (pin.battles.size() - int(pin.index) - 1) if pin.battles.size() - int(pin.index) > 1 else ""))
 	elif String(s.get("role", "")) == "castle":
 		lines.append("성 — 지나갈 수 있음 · [귀환]을 누르면 밤이 끝남")
 	var role_note: String = role_note(site_id)
@@ -2824,7 +2846,7 @@ func _arrive_pin(plan: String = "") -> void:
 
 ## 핀치의 뇌물 (C-053): 호송대 · 상단 · 보급 창고 경비 통과. 도착 전에 고름 (화면: 오른쪽 클릭 창)
 func can_bribe(pin: Dictionary) -> bool:
-	return in_party(FINCH) and String(pin.get("kind", "")) in ["convoy", "caravan", "depot"] and int(pin.get("index", 0)) == 0 and int(loot.get("gold", 0)) >= rules.bribe_gold
+	return has_map_skill(FINCH) and String(pin.get("kind", "")) in ["convoy", "caravan", "depot"] and int(pin.get("index", 0)) == 0 and int(loot.get("gold", 0)) >= rules.bribe_gold
 
 
 ## [귀환]: 가장 가까운 성 · 열린 거점까지 한 번에 — 이 밤 지나온 길은 칸마다 절반 (C-118). 지나는 자리의 핀 · 일은 그대로. 밤 끝
@@ -3233,7 +3255,7 @@ func pin_options() -> Array[Dictionary]:
 				options.append(_option("gather:" + item, "%s × %d (+%d분)" % [_item_name(item), gather_amount(item, int(entry.get_slice(":", 1))), rules.gather_minutes]))
 			options.append(_option("pass", "지나간다"))  # C-110
 		"treasure":
-			options.append(_option("open", "상자를 연다" + (" (마르타: 금고까지)" if in_party(MARTHA) else "")))
+			options.append(_option("open", "상자를 연다" + (" (마르타: 금고까지)" if has_map_skill(MARTHA) else "")))
 		"twig_small", "twig_good", "twig_great":
 			options.append(_option("open", "길 끝을 살펴본다"))
 		"base":
@@ -3403,7 +3425,7 @@ func _magic_site_bonus(at: String) -> void:
 
 ## 오스릭 야영 (C-053): 파티 HP 25%, +1시간, 밤에 한 번 (파티에 오스릭)
 func can_camp() -> bool:
-	return in_party(OSRIC) and not camp_used and not returned and not is_waiting_battle()
+	return has_map_skill(OSRIC) and not camp_used and not returned and not is_waiting_battle()
 
 
 func camp() -> String:
@@ -3437,7 +3459,7 @@ func pin_title() -> String:
 			head += "\n" + String(pin.story)
 		if rage_of(pin) > 0:
 			head += "\n싸우면 북 영지 분노 %d → %d (60을 넘으면 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)]
-		if in_party(LIRA):
+		if has_map_skill(LIRA):
 			head += "\n적: " + _group_text(pin_enemies(pin))
 			if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 (C-203 8-1): 그 자리의 빛 종류도
 				head += "\n빛: " + pin_light_text(pin)
@@ -3759,14 +3781,14 @@ func _open_treasure(scale: float) -> String:
 		specials.append({"type": "trinket", "source": "chest"})
 		message.emit("상자 바닥에 장신구가 하나 있다!")
 	var gold: int = roundi(rng.randi_range(rules.treasure_gold_min, rules.treasure_gold_max) * scale)
-	if not in_party(MARTHA):
+	if not has_map_skill(MARTHA):
 		gold = gold / 2
 	_add_loot("gold", gold)
 	var text: String = "상자: 금화 +%d" % gold
 	if rng.randi_range(1, 100) <= rules.treasure_temper_chance:  # 강화석 (C-172): 장비 강화 재료
 		_add_loot("temper_stone", 1)
 		text += ", %s +1" % _item_name("temper_stone")
-	elif in_party(MARTHA):
+	elif has_map_skill(MARTHA):
 		_add_loot(rules.treasure_item, 1)
 		text += ", %s +1 (마르타가 금고까지 땄다)" % _item_name(rules.treasure_item)
 	else:
@@ -3870,7 +3892,7 @@ func _pay_blood(cost: int) -> bool:
 
 ## 박쥐 정찰 (C-118): 박쥐를 날려 지금 자리에서 scout_steps칸 안의 안개를 걷고 ("shown:", 1막 동안) 핀 속을 미리 봄 (적 구성 · 보상 · 잔가지 끝 등급). +분 · 영지 피
 func use_scout() -> String:
-	if returned or is_waiting_battle():
+	if returned or is_waiting_battle() or not map_on():
 		return ""
 	if scout_left <= 0:
 		return _say("박쥐 정찰: 오늘 밤엔 더 못 쓴다")
@@ -3899,7 +3921,7 @@ func use_scout() -> String:
 ## 그림자 걸음 (C-118): 켜 두면 다음 전투 핀 칸에서 고름 — 건너뛰고 지나감 (move_to plan "sneak", 핀은 남음) 또는 기습 (사냥 접근 C-165에서 들킴 바가 안 오름, 접근이 없으면 바로 선제).
 ## 켤 때 영지 피. 다시 누르면 취소 (피 · 횟수 돌려받음)
 func use_shadow() -> String:
-	if returned or is_waiting_battle():
+	if returned or is_waiting_battle() or not map_on():
 		return ""
 	if shadow_ready:
 		_cancel_shadow()
@@ -3922,7 +3944,7 @@ func _cancel_shadow() -> void:
 
 ## 피의 귀환 (C-118): 어디서든 바로 성으로. 남은 밤은 버리고 그 밤 얻은 것은 가져감. 영지 피 · 밤에 1번
 func use_blood_return() -> String:
-	if returned or is_waiting_battle() or finale_fighting():
+	if returned or is_waiting_battle() or finale_fighting() or not map_on():
 		return ""
 	if instant_asking():  # 즉결 (C-163): 도착한 무리 앞
 		return _say(INSTANT_ASK_LINE)
@@ -3941,7 +3963,7 @@ func use_blood_return() -> String:
 
 ## 피 냄새 (C-085): 지금 자리에서 두 칸 안의 열린 자리를 모두 드러냄 ("shown:", 1막 동안) + 핀마다 피 양. +10분, 밤에 1번, 영지 피
 func use_scent() -> String:
-	if returned or is_waiting_battle():
+	if returned or is_waiting_battle() or not map_on():
 		return ""
 	if scent_left <= 0:
 		return _say("피 냄새: 오늘 밤엔 더 못 쓴다")
@@ -4286,7 +4308,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 	changed.emit()
 
 
-## 쫓겨 돌아옴 (C-203 2-9, 새 전투에서 동료 전멸): 강제 귀환 · 그 밤 전리품 절반 · 의심 +. 게임 오버가 아님.
+## 쫓겨 돌아옴 (C-203 2-9 · C-204 덧붙임, 새 전투에서 영주 HP 0): 강제 귀환 · 그 밤 전리품 절반 · 의심 +. 게임 오버가 아님.
 ## 참가 동료 부상은 RunState.record_battle이 (쓰러진 동료 = 부상), 지닌 피는 런이 버림 (routed를 봄)
 func _rout() -> void:
 	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
@@ -4299,7 +4321,7 @@ func _rout() -> void:
 	suspicion += dark_rules.rout_suspicion
 	site = _castle()
 	returned = true
-	message.emit("동료가 모두 쓰러졌다. 쫓겨 성으로 돌아왔다. (이 밤 전리품 절반 · 내일 의심 +%d)" % dark_rules.rout_suspicion)
+	message.emit("영주가 쓰러졌다. 쫓겨 성으로 돌아왔다. (이 밤 전리품 절반 · 내일 의심 +%d)" % dark_rules.rout_suspicion)
 
 
 ## 전투 전리품을 이 밤의 전리품에 (이겼을 때 · 새 전투는 빛에 밀려났을 때도 그때까지 쓰러뜨린 몫). reward_items는 "가죽 1" 같은 이름 문자열
@@ -4322,7 +4344,7 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 	if witch != null:
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
 	var blood_gain: int = logic.get_blood_to_storage()
-	if scent_blood_pct > 0.0 and bool(pin_here().get("scented", false)):  # 칙령 「피 냄새 맡는 개」
+	if map_on() and scent_blood_pct > 0.0 and bool(pin_here().get("scented", false)):  # 칙령 「피 냄새 맡는 개」
 		blood_gain = roundi(blood_gain * (1.0 + scent_blood_pct / 100.0))
 	if chain > 0:  # 사냥 연쇄 (C-118): 연쇄마다 그 전투 피 +
 		blood_gain = roundi(blood_gain * (1.0 + chain * rules.chain_blood_pct / 100.0))
@@ -4568,7 +4590,7 @@ func _reward_hint(pin: Dictionary) -> String:
 		"siege":
 			return "거점을 지킴 (분노 −%d)" % rules.rage_siege_held
 		"treasure":
-			return "금화 · 재료" + (" (마르타: 금고까지)" if in_party(MARTHA) else " (마르타가 없으면 절반)")
+			return "금화 · 재료" + (" (마르타: 금고까지)" if has_map_skill(MARTHA) else " (마르타가 없으면 절반)")
 	return ""
 
 
@@ -4847,6 +4869,10 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.shadow_ready = bool(d.get("shadow_ready", false))
 	night.chain = int(d.get("chain", 0))
 	night.chain_hot = bool(d.get("chain_hot", false))
+	if not night.map_on():  # 지도 능력을 꺼 둠 (C-205): 저장에 남은 켠 상태 · 연쇄는 읽어도 무시
+		night.shadow_ready = false
+		night.chain = 0
+		night.chain_hot = false
 	night.walked = d.get("walked", {})
 	night.scent_used = bool(d.get("scent_used", false))
 	night.witness_lost = d.get("witness_lost", {}).duplicate()

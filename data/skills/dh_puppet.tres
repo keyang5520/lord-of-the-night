@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_mh231"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_ivtyx"]
+
+[resource]
+script = ExtResource("2_ivtyx")
+id = "dh_puppet"
+display_name = "꼭두각시"
+description = "유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강한 몹 면역 · 같은 적 15초 내성"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 4
+cooldown_sec = 20.0
+reach = 1
+element = 0

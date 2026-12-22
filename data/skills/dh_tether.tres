@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_77vcg"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_u3mkc"]
+
+[resource]
+script = ExtResource("2_u3mkc")
+id = "dh_tether"
+display_name = "그림자 올가미"
+description = "유혹 · 지닌 피 2. 어둠에서 140 안의 적 1명을 어둠 쪽으로 120 당김"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 2
+cooldown_sec = 8.0
+reach = 1
+element = 0

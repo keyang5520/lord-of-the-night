@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_7w068"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_5cioo"]
+
+[resource]
+script = ExtResource("2_5cioo")
+id = "dh_snuff"
+display_name = "불씨 삼키기"
+description = "장막 · 지닌 피 0. 든 횃불 하나 (8초) 또는 꽂힌 횃불 하나를 눌러 끔. 지닌 피 +1 (이름 임시)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cooldown_sec = 6.0
+reach = 1
+element = 0

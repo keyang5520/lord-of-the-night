@@ -7,7 +7,7 @@
 script = ExtResource("2_qenp0")
 id = "dh_bless"
 display_name = "피의 가호"
-description = "군림 · 지닌 피 3. 동료 전원 HP +60, 5초 동안 공격 간격 −30% (C-203 3-1)"
+description = "군림 · 지닌 피 3. 동료 전원 HP +60, 5초 동안 공격 간격 −30%"
 owner = "lord"
 weight = 0
 cost_type = 2
@@ -16,4 +16,3 @@ cooldown_sec = 9.0
 target = 4
 reach = 2
 element = 0
-power = 0.0

@@ -207,7 +207,7 @@ func _test_instant() -> void:
 	var dark_logic: DarkBattleLogic = a as DarkBattleLogic
 	var allies: Array = dark_logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
 	_check(allies.size() >= 2 and dark_logic.get_lord() != null and not allies.any(func(u: DarkUnit) -> bool: return u.data.is_lord), "파티의 동료가 무대에 · 영주는 무대 밖 (HP는 있음)")
-	_check(dark_logic.lord_skills.size() == 3 and dark_logic.lord_skills[1].id == "dh_whisper", "서장을 끝낸 영주: 박쥐 장막 · 속삭임 · 피의 가호")
+	_check(dark_logic.lord_skills.size() == 3 and dark_logic.lord_skills[1].id == "dh_whisper", "서장을 끝낸 (건너뛴) 영주: 박쥐 장막 · 속삭임 · 피의 가호")
 	# 공격력 계열 칙령 (8-3 「그대로」): 영주 공격력에 걸려 낚아채기 피해가 됨 · 동료 공격력
 	var plain_atk: int = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run).get_lord().data.attack
 	var plain_ally: int = 0
@@ -235,7 +235,7 @@ func _test_instant() -> void:
 	run.unequip_edict("blood_oath")
 	# 영주 HP가 밤 내내 이어짐
 	run.hp["lord"] = 77
-	var carried: DarkBattleLogic = DarkBattleLogic.from_encounter(run.night_encounter(asks[0]), run)
+	var carried: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram, brann]), run)
 	_check(carried.get_lord().hp == 77, "영주 HP를 런에서 받음 (77)")
 	carried.get_lord().hp = 60
 	carried.rng.seed = 2
@@ -281,7 +281,7 @@ func _test_rout_retreat() -> void:
 	_check(night.minutes == minutes + night.rules.minutes_battle + 60 and not night.returned and not night.routed, "밤 시간 = 전투 30분 + 철수 60분 · 밤은 계속")
 	_check(run.battles_tonight == 1 and int(run.fatigue.get(bram, 0)) > 0 and not run.injured.has(bram) and night.wins == 0, "빛에 밀려남도 정산됨: 전투 수 · 동료 피로 (부상 · 승리 수는 아님)")
 	_check(not night.pin_at("w_t2").is_empty() and int(night.pins["w_t2"].index) == 0 and not night.flags.has("held:w_t2") and not night.is_waiting_battle(), "자리는 못 얻음 (핀 그대로 — 다시 올 수 있음)")
-	# 쫓겨 돌아옴: 동료 전멸
+	# 쫓겨 돌아옴: 동료가 다 쓰러진 뒤 영주 HP 0
 	night.act("fight")
 	var lost: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[-1]), run, [bram]), run)
 	lost.rng.seed = 1
@@ -290,7 +290,10 @@ func _test_rout_retreat() -> void:
 		if u.is_ally():
 			lost._damage(u, 99999, null, {})
 	lost.run_for(0.1)
-	_check(lost.get_result() == BattleOutcome.Result.DEFEAT and lost.is_routed() and not lost.lord_down, "동료 전멸 = 쫓겨 돌아옴")
+	_check(lost.get_result() == BattleOutcome.Result.ONGOING and not lost.is_routed() and lost.lord_hunted(), "동료가 다 쓰러져도 안 끝남 (남은 적이 영주에게 덤빔)")
+	lost.get_lord().hp = 1
+	lost.run_to_end()
+	_check(lost.get_result() == BattleOutcome.Result.DEFEAT and lost.is_routed() and lost.lord_down, "영주 HP 0 = 쫓겨 돌아옴")
 	run.battle_done_lines(lost, enc)
 	RunState.settle_night_battle(lost, night)
 	_check(night.routed and night.returned and night.site == night._castle(), "강제 귀환 (게임 오버 아님)")
@@ -333,6 +336,6 @@ func _test_rout_retreat() -> void:
 	_check(down.lord_down and down.is_routed() and down.get_injured_companions().is_empty(), "불빛 안에서 낚아채다 영주 HP 0 = 쫓겨 돌아옴 (동료는 안 다침)")
 	run2.battle_done_lines(down, enc2)
 	RunState.settle_night_battle(down, night2)
-	_check(night2.routed and night2.returned, "동료 전멸과 같은 처리")
+	_check(night2.routed and night2.returned, "강제 귀환")
 	run2.end_night_map(night2)
 	_check(int(run2.hp.get("lord", 0)) == 1, "돌아온 영주 HP는 1")

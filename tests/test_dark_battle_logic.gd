@@ -27,6 +27,7 @@ func _init() -> void:
 	_run("단계 2 · 태도 2 · 표적 · 되받아침 · 특성 (2-4 · 4-1)", _test_orders)
 	_run("단계 2 · 아이템 · 제압 (2-12 · 2-3)", _test_items_subdue)
 	_run("단계 2 · 시작 셋 · 도망꾼 · 화약 · 달빛 · 왼쪽 어둠 (2-8 · 5-1 · 5-2 · 8-1)", _test_starts_roles)
+	_run("지는 조건 = 영주 HP 0 하나 · 동료 전멸 뒤 적이 영주에게 덤빔 · 마지막 사람 적 (C-204 덧붙임)", _test_lord_alone)
 	_run("씨앗이 같으면 결과가 같음 · 스위치 (10-3)", _test_seed_switch)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -262,6 +263,7 @@ func _test_witness() -> void:
 	tracker.pos = FIRE + Vector2(60, -80)
 	tracker.post = tracker.pos
 	_check(logic.witnesses_for(target) == ([near] as Array[DarkUnit]), "미리보기: 볼 사람 1명 (같은 빛 안의 사람 적만. 짐승 · 대장 · 추적자 · 빛 밖은 아님)")
+	logic.dark.lord_exposed_sec = 0.0  # 여기선 달아나는 걸음만 봄 (드러난 영주를 먼저 치는 것은 _test_exposed)
 	logic.snatch(target)
 	_check(near.fleeing and near.frozen > 0.6, "같은 빛 안의 사람 적 = 목격자: 굳음 0.7초")
 	_check(not target.fleeing and not far.fleeing and not wolf.fleeing and not boss.fleeing and not tracker.fleeing, "대상 · 빛 밖 · 짐승 · 대장 · 추적자는 목격자가 안 됨")
@@ -595,9 +597,9 @@ func _test_endings() -> void:
 	d.unnoticed_seconds = 0.0
 	var lose := _logic([_data("전사", 20, 1)], [_man("도적", 5000, 50)], 4, d)
 	lose.run_to_end()
-	_check(lose.get_result() == BattleOutcome.Result.DEFEAT and lose.get_injured_companions().size() == 1, "동료 전멸 = 패배 (%s)" % lose.time_text())
+	_check(lose.get_result() == BattleOutcome.Result.DEFEAT and lose.lord_down and lose.get_injured_companions().size() == 1, "동료가 다 쓰러진 뒤 적이 영주에게 덤벼 영주 HP 0 = 패배 (%s)" % lose.time_text())
 	_check(lose.get_reward_gold() == 0 and lose.get_blood_to_storage() == 0 and lose.get_reward_exp() == 0, "패배는 보상 없음")
-	_check(lose.get_lord() != null and lose.get_lord().hp == 150, "영주는 무대에 없어 HP가 그대로")
+	_check(lose.get_lord() != null and lose.get_lord().hp == 0, "지는 조건은 영주 HP 0 하나")
 	# 빛에 밀려남: 45초 + 900 ÷ 12 = 120초
 	var slow := _logic([_dummy()], [_man("도적 하나", 30), _data("과녁", 100000, 0, {"speed": 0.001})], 4)
 	_ally(slow, 0).pos = Vector2(40, 480)
@@ -729,30 +731,31 @@ func _test_exposed() -> void:
 	var target: DarkUnit = _foe(logic, 0)
 	_check(lord != null and lord.hp == 150 and not logic.stage_units.has(lord), "영주 HP가 있음 (150) · 무대 위 유닛은 아님")
 	var hitters: Array[DarkUnit] = logic.attackers_for(target)
-	_check(hitters.size() == 3 and hitters.has(_foe(logic, 1)) and hitters.has(_foe(logic, 2)) and hitters.has(_foe(logic, 3)),
-			"미리보기: 때릴 적 3명 (같은 빛 안의 대장 · 짐승. 대상 · 빛 밖 · 보고 굳을 목격자는 아님)")
+	_check(hitters.size() == 4 and hitters.has(_foe(logic, 1)) and hitters.has(_foe(logic, 2)) and hitters.has(_foe(logic, 3)) and hitters.has(_foe(logic, 5)),
+			"미리보기: 때릴 적 4명 (같은 빛 안의 대장 · 짐승 · 사람 적 — 누구나 침. 대상 · 빛 밖은 아님)")
 	_check(logic.witnesses_for(target).size() == 1, "볼 사람 1명 (사람 적)")
 	_check(logic.snatch(target) and logic.carried_blood == 4, "불빛 안 낚아채기: 지닌 피 값 없음")
 	_check(is_equal_approx(logic.lord_exposed, 1.5) and logic.lord_spot == target.pos, "그 자리에 1.5초 드러남")
-	_check(_foe(logic, 5).fleeing, "사람 적은 보고 달아남 (그대로)")
+	_check(not _foe(logic, 5).fleeing and _foe(logic, 5).strike_first, "사람 적도 달아나기 전에 먼저 영주를 침")
 	logic.run_for(0.1)
-	_check(lord.hp == 150 - 30 - 23 and logic.lord_hits == 2, "원거리 (대장 30)는 바로 · 근접은 사거리 안의 늑대만 (울음 +15%% → 23): 영주 HP %d" % lord.hp)
+	_check(_foe(logic, 5).fleeing and not _foe(logic, 5).strike_first, "사람 적 (원거리 40)은 한 대 치고 → 굳어 달아남 (목격 · 의심은 그대로)")
+	_check(lord.hp == 150 - 40 - 30 - 23 and logic.lord_hits == 3, "원거리 (대장 30)는 바로 · 근접은 사거리 안의 늑대만 (울음 +15%% → 23): 영주 HP %d" % lord.hp)
 	logic.run_for(1.0)
-	_check(lord.hp == 97, "한 번 드러날 때 한 번씩만 맞음")
+	_check(lord.hp == 57, "한 번 드러날 때 한 번씩만 맞음")
 	logic.run_for(0.5)
 	_check(is_equal_approx(logic.lord_exposed, 0.0), "1.5초 뒤 다시 어둠 속")
 	logic.run_for(3.0)
 	_foe(logic, 4).hp = 1000
 	logic.snatch(_foe(logic, 4))
 	logic.run_for(1.0)
-	_check(lord.hp == 97 and is_equal_approx(logic.lord_exposed, 0.0), "어둠 속 적을 낚아채면 안 드러나고 안 맞음")
+	_check(lord.hp == 57 and is_equal_approx(logic.lord_exposed, 0.0), "어둠 속 적을 낚아채면 안 드러나고 안 맞음")
 	_check(logic.get_result() == BattleOutcome.Result.ONGOING, "전투는 계속")
 	# 영주 방어력 · HP 0
 	var armored := _exposed_logic()
 	armored.get_lord().data.defense = 10
 	armored.snatch(_foe(armored, 0))
 	armored.run_for(0.1)
-	_check(armored.get_lord().hp == 150 - 20 - 13, "동료와 같은 피해 공식: 영주 방어력 10을 뺌 (30 → 20 · 23 → 13)")
+	_check(armored.get_lord().hp == 150 - 30 - 20 - 13, "동료와 같은 피해 공식: 영주 방어력 10을 뺌 (40 → 30 · 30 → 20 · 23 → 13)")
 	var weak := _exposed_logic()
 	weak.get_lord().hp = 25
 	weak.snatch(_foe(weak, 0))
@@ -1126,10 +1129,73 @@ func _test_starts_roles() -> void:
 	pray.get_lord().hp = 70
 	pray.snatch(_foe(pray, 0))
 	pray.run_for(0.1)
-	_check(pray.prayer_used and pray.get_lord().hp > 0 and pray.get_lord().shield > 0, "통치 저울 「영지의 기도」 (저울 +50↑): 영주 HP가 30% 아래로 떨어지면 밤에 한 번 보호막 (HP %d · 보호막 %d)" % [pray.get_lord().hp, pray.get_lord().shield])
+	_check(pray.prayer_used and pray.get_lord().hp > 0, "통치 저울 「영지의 기도」 (저울 +50↑): 영주 HP가 30%% 아래로 떨어지면 밤에 한 번 보호막 (HP %d)" % pray.get_lord().hp)
 	_ally(ed, 0).hp = 0
 	ed.run_for(0.1)
-	_check(ed.get_result() == BattleOutcome.Result.ONGOING and _ally(ed, 0).hp == 30 and ed.coffin_used, "「불사의 관」: 동료가 전멸하면 한 번 HP 30%로 일어남")
-	_ally(ed, 0).hp = 0
+	_check(ed.get_result() == BattleOutcome.Result.ONGOING and _ally(ed, 0).hp == 0 and not ed.coffin_used, "동료가 다 쓰러져도 전투는 안 끝남 · 「불사의 관」은 그때 안 터짐")
+	ed.get_lord().hp = 1
+	ed._hit_lord(_foe(ed, 0), ed.get_lord(), 1.0)
+	_check(ed.get_lord().hp == 45 and ed.coffin_used and not ed.lord_down and ed.get_result() == BattleOutcome.Result.ONGOING, "「불사의 관」: 영주 HP 0에 한 번 HP 30%로 일어남 (45)")
+	ed.get_lord().hp = 1
+	ed._hit_lord(_foe(ed, 0), ed.get_lord(), 1.0)
 	ed.run_for(0.1)
-	_check(ed.get_result() == BattleOutcome.Result.DEFEAT, "두 번째는 패배")
+	_check(ed.get_result() == BattleOutcome.Result.DEFEAT and ed.lord_down, "두 번째는 패배")
+
+
+func _test_lord_alone() -> void:
+	var d: DarkRules = _dark()
+	d.unnoticed_seconds = 0.0
+	# 동료 전멸 뒤 영주 혼자 이김
+	var solo := _logic([_data("전사", 20, 1, {"speed": 0.001})], [_man("도적", 100, 5, {"speed": 80.0})], 4, d)
+	var foe: DarkUnit = _foe(solo, 0)
+	foe.pos = Vector2(400, 250)
+	_check(not solo.lord_hunted(), "동료가 서 있으면 적은 영주를 안 쫓음")
+	solo._damage(_ally(solo, 0), 99999, null, {})
+	solo.run_for(0.1)
+	_check(solo.get_result() == BattleOutcome.Result.ONGOING and solo.lord_hunted() and not solo.is_routed(), "동료가 다 쓰러져도 전투는 안 끝남")
+	var place: Vector2 = solo.lord_place()
+	_check(not solo.is_lit(place) and place.x < 100.0, "영주 자리: 아직 안 낚아챘으면 무대 왼쪽 어둠 가장자리")
+	solo.run_for(8.0)
+	_check(foe.pos.distance_to(place) <= foe.attack_range + 1.0 and solo.get_lord().hp < 150 and solo.lord_hits >= 1, "남은 적이 어둠 속 영주 자리로 걸어와 침 (영주 HP %d)" % solo.get_lord().hp)
+	var hp1: int = solo.get_lord().hp
+	solo.run_for(4.1)
+	_check(solo.get_lord().hp < hp1, "제 박자마다 계속 침 (%d → %d)" % [hp1, solo.get_lord().hp])
+	foe.pos = Vector2(300, 400)
+	solo.snatch_cd = 0.0
+	solo.snatch(foe)
+	_check(solo.lord_place() == Vector2(300, 400), "낚아채면 영주 자리가 그 자리로 옮겨짐")
+	for i in 3:
+		solo.snatch_cd = 0.0
+		solo.snatch(foe)
+	_check(solo.get_result() == BattleOutcome.Result.VICTORY and not solo.is_routed() and solo.get_injured_companions().size() == 1, "영주 혼자 적을 다 쓰러뜨리면 승리 (쓰러진 동료는 부상 그대로)")
+	_check(solo.get_reward_gold() > 0 and not solo.is_clean(), "보상은 받음 · 뒤탈 없는 사냥은 아님")
+	# 영주 HP 0 = 패배 (AI 「조심스러운 손」도 끝까지 싸움)
+	var ai := _logic([_data("전사", 20, 1, {"speed": 0.001})], [_man("도적 하나", 120, 5, {"speed": 80.0}), _man("도적 둘", 120, 5, {"speed": 80.0})], 4, d)
+	ai.ai_policy = DarkTypes.Policy.CAREFUL
+	ai._damage(_ally(ai, 0), 99999, null, {})
+	ai.run_to_end()
+	_check(ai.get_result() == BattleOutcome.Result.VICTORY and ai.snatches >= 6, "영주 AI: 동료가 없어도 계속 낚아채 이김 (낚아채기 %d번 · 영주 HP %d)" % [ai.snatches, ai.get_lord().hp])
+	# 마지막으로 혼자 남은 사람 적
+	var last := _logic([_dummy()], [_man("약한 도적", 30, 5, {"speed": 0.001}), _man("남은 도적", 500, 5, {"speed": 80.0})], 4, _dark())
+	_foe(last, 0).pos = FIRE + Vector2(-20, 0)
+	_foe(last, 1).pos = FIRE + Vector2(40, 0)
+	_check(last.witnesses_for(_foe(last, 0)).size() == 1, "같은 빛 안의 사람 적 하나")
+	last.snatch(_foe(last, 0))
+	var left: DarkUnit = _foe(last, 1)
+	last.run_for(3.2)
+	_check(not _foe(last, 0).is_active() and left.hunting and not left.fleeing, "마지막으로 혼자 남은 사람 적은 달아나지 않음")
+	var hp2: int = last.get_lord().hp
+	last.run_for(6.0)
+	_check(left.on_stage() and left.pos.distance_to(last.lord_place()) <= left.attack_range + 1.0 and last.get_lord().hp < hp2, "… 영주에게 덤빔 (동료가 있어도 · 영주 HP %d → %d)" % [hp2, last.get_lord().hp])
+	_check(last.witness_escaped == 0 and last.get_suspicion() == 0, "그 적으로는 의심이 안 오름")
+	var three := _logic([_dummy()], [_man("표적", 500, 5, {"speed": 0.001}), _man("곁 하나", 500, 5, {"speed": 0.001}), _man("곁 둘", 500, 5, {"speed": 0.001})], 4, _dark())
+	for i in 3:
+		_foe(three, i).pos = FIRE + Vector2(-30 + 30 * i, 0)
+	three.snatch(_foe(three, 0))
+	three.run_for(3.2)
+	_check(_foe(three, 1).fleeing and _foe(three, 2).fleeing and not _foe(three, 1).hunting, "혼자가 아니면 그대로 달아남 (의심 그대로)")
+	var beast := _logic([_dummy()], [_man("약한 도적", 30, 5, {"speed": 0.001}), _data("늑대", 500, 5, {"faction": "beast", "speed": 0.001})], 4, _dark())
+	_foe(beast, 0).pos = FIRE + Vector2(-20, 0)
+	_foe(beast, 1).pos = FIRE + Vector2(40, 0)
+	beast.snatch(_foe(beast, 0))
+	_check(not _foe(beast, 1).hunting and not _foe(beast, 1).fleeing, "짐승은 그대로 (목격자 아님)")

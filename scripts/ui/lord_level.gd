@@ -68,7 +68,7 @@ func show_run(run: RunState) -> void:
 		return
 	var level: int = int(run.levels.get("lord", 1))
 	var amount: int = int(run.exp.get("lord", 0))
-	var max_level: int = (load("res://data/battle/rules.tres") as BattleRules).max_level
+	var max_level: int = RunState.level_cap_now()  # 새 성장 규칙이면 12 (C-203 8-7)
 	var full: bool = level >= max_level
 	var need: int = run.exp_to_next(level)
 	level_label.text = "Lv %d" % level

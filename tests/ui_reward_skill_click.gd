@@ -94,6 +94,15 @@ func _pick_one(gs: Node, label: String) -> String:
 	return skill_id
 
 
+func _count(node: Node, prefix: String) -> int:
+	var n: int = 0
+	for child in node.get_children():
+		if child is Control and String(child.name).begins_with(prefix) and (child as Control).is_visible_in_tree():
+			n += 1
+		n += _count(child, prefix)
+	return n
+
+
 func _text_of(node: Node) -> String:
 	var out: String = ""
 	if node is Label:
@@ -118,8 +127,17 @@ func _run() -> void:
 	await _frames(5)
 	gs.first_guide.clear()
 	ConfirmBox.close_any()
-	print("[영주 Lv2]")
-	await _pick_one(gs, "영주")
+	print("[영주 Lv2 · 새 성장 규칙 (C-203 3-1): 영주 스킬 3개 중 1개]")
+	var offer: Dictionary = gs.run.next_skill_pick()
+	_check((offer.get("ids", []) as Array).size() == 3 and (offer.ids as Array).all(func(id: String) -> bool: return id.begins_with("dh_")), "후보 3장 · 모두 새 영주 스킬 %s" % [offer.get("ids", [])])
+	var picked: String = await _pick_one(gs, "영주")
+	_check(_count(current_scene, "Skill_") == 0 or gs.run.skill_offer.get("unit_id", "") != "lord", "고른 뒤 영주 카드가 남아 있지 않음")
+	_check(gs.run.lord_equipped().has(picked) and gs.run.lord_equipped().size() == 4, "빈 칸이 있어 바로 장착 (서장을 건너뛴 런: 장막 · 속삭임 · 가호 + 고른 것 = 4칸) (%s)" % ", ".join(PackedStringArray(gs.run.lord_equipped())))
+	var hid0: String = gs.run.add_hunter(2, "archer", "브란", "h_brann")
+	gs.run.levels[hid0] = 3
+	gs.run.skill_offer = {}
+	_check(gs.run.next_skill_pick().is_empty(), "동료 3레벨: 새 규칙에선 방향 고르기가 없음 (4-4)")
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 아래는 옛 규칙의 동료 방향 고르기 화면 (옛 전투와 함께 단계 6에서 지움)
 
 	# 동료: 3레벨 방향 고르기, 칸을 채워 둠
 	print("[동료 Lv3 · 칸 참]")

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_b2vxr"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_aheng"]
+
+[resource]
+script = ExtResource("2_aheng")
+id = "dh_eclipse"
+display_name = "달 가리기"
+description = "장막 · 지닌 피 4. 찍은 자리 반지름 120을 6초 동안 가림 — 못 끄는 빛 (달빛 · 새벽빛)까지 (이름 임시)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 4
+cooldown_sec = 20.0
+target = 3
+reach = 1
+element = 0

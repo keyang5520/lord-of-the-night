@@ -9,6 +9,8 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 옛 전투 · 옛 성장 규칙 (영주 카드 · 방향 고르기 · 상한 8) 기준. 새 규칙은 test_dark_lord_skills (C-203 단계 3)
+	NightMapLogic.abilities_override = true  # 지도 능력에 걸린 칙령 후보 검사는 스위치를 켠 채 (C-205)
 	_run("연출 신호 (C-124): 치명 · 흡혈 · 예고 끊기 · 마지막 적", _test_fx_signals)
 	_run("박자 · 선제 · 기습당함", _test_beats)
 	_run("무게", _test_weight)
