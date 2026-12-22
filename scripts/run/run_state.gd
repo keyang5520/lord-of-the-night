@@ -3,7 +3,7 @@ extends RefCounted
 ## 한 판(런) 진행 상태: 몇째 밤의 몇 번째 전투인지, 캐릭터별로 배운 스킬, 칙령 카드, 밤 안에서 이어지는 HP.
 ## 화면을 모르기 때문에 테스트에서 그대로 돌릴 수 있다. 저장은 to_dict()/from_dict() (파일 쓰기는 GameState).
 ##
-## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)]
+## 흐름: start() → [전투: current_encounter() → BattleLogic.from_encounter(enc, run) → record_battle(logic)] (logic = BattleOutcome: 옛 · 새 전투 공통 결과 틀, C-186)
 ##        → is_night_over()면 귀환 보상: make_edict_offer() → pick_edict() → finish_return() → 다음 밤 … → is_finished()
 
 ## 2: C-020 (첫 밤이 3일 밤 · 조용한 날 · 영지민 피로도) — 예전 저장은 이어하기 안 됨
@@ -439,7 +439,7 @@ func memory_card_id() -> String:
 
 
 ## 전투 뒤 도감: 만난 적 = 봄, 이 전투에서 얻은 기억 = 마심 (보스면 그 밤은 더 안 얻음)
-func _record_book(logic: BattleLogic) -> void:
+func _record_book(logic: BattleOutcome) -> void:
 	for unit in logic.units:
 		if unit.team == BattleUnit.Team.ENEMY and unit.data.book != "":
 			blood_book[unit.data.id] = maxi(int(blood_book.get(unit.data.id, 0)), 1)
@@ -470,10 +470,10 @@ func _sync_prison_memories() -> void:
 	territory.castle.memory_drunk.clear()
 
 
-func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
+func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
-	if logic.get_result() == BattleLogic.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
+	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
 		grant_first_card()
 	thirst_gauge = logic.thirst_gauge  # 갈증 게이지는 밤 동안 이어짐 (C-128)
 	_record_book(logic)
@@ -489,7 +489,7 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 		# 필드 모드는 전투 전리품을 그 밤의 필드 전리품에 넣는다 (새벽 손실 뒤 영지로)
 		blood += logic.get_blood_to_storage()
 		gold += logic.get_reward_gold()
-		if logic.get_result() == BattleLogic.Result.VICTORY:
+		if logic.get_result() == BattleOutcome.Result.VICTORY:
 			night_wins += 1
 	for item in logic.items:
 		inventory[item.id] = logic.item_counts[item]
@@ -498,14 +498,14 @@ func record_battle(logic: BattleLogic, encounter: EncounterData = null) -> void:
 	if logic.prayer_used:
 		prayer_spent = true  # 「영지의 기도」: 밤에 한 번 (C-160)
 	battles_tonight += 1
-	if logic.get_result() == BattleLogic.Result.VICTORY:  # 칙령 「사냥 일지」: 정예 · 보스 처치마다 (현상수배는 C-053)
+	if logic.get_result() == BattleOutcome.Result.VICTORY:  # 칙령 「사냥 일지」: 정예 · 보스 처치마다 (현상수배는 C-053)
 		var big: int = logic.get_defeated_enemies().filter(func(u: BattleUnit) -> bool: return u.data.tier != BattleTypes.Tier.NORMAL or u.data.is_boss).size()
 		edict_set.grow("hunt_journal", big)
-	if logic.get_result() == BattleLogic.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
+	if logic.get_result() == BattleOutcome.Result.VICTORY and logic.get_defeated_enemies().any(func(u: BattleUnit) -> bool: return u.data.is_boss):
 		if territory != null:  # 승급 의식 조건: 이 단계 보스 (buildings.md 3장)
 			territory.boss_stage = maxi(territory.boss_stage, territory.stage)
 		boss_killed = true
-	if is_field() and territory != null and logic.get_result() == BattleLogic.Result.VICTORY:
+	if is_field() and territory != null and logic.get_result() == BattleOutcome.Result.VICTORY:
 		for unit in logic.get_subdued_enemies():
 			if CastleLogic.capturable(unit.data, territory.rules):
 				captives.append(unit.data.id)
@@ -858,8 +858,8 @@ func _remember_level(unit_id: String) -> void:
 
 
 ## 전투 후 회복 (식당 3레벨 파티 5%, 병원 2·3레벨 동료 5·10%). 쓰러진 동료는 그대로
-func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
-	if logic.get_result() != BattleLogic.Result.VICTORY:
+func _post_battle_heal(logic: BattleOutcome, list: Array[String]) -> void:
+	if logic.get_result() != BattleOutcome.Result.VICTORY:
 		return
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER or unit.hp <= 0:
@@ -872,7 +872,7 @@ func _post_battle_heal(logic: BattleLogic, list: Array[String]) -> void:
 
 
 ## 이긴 전투의 경험치: 참가자 전원 같은 양 (쓰러진 동료 절반). 레벨이 오르면 HP 가득 (progression.md)
-func _gain_exp(logic: BattleLogic, encounter: EncounterData) -> void:
+func _gain_exp(logic: BattleOutcome, encounter: EncounterData) -> void:
 	last_level_ups.clear()
 	if logic.get_reward_exp() <= 0:
 		return
@@ -1272,7 +1272,7 @@ func party_power() -> float:
 			_apply_stat_bonuses(data)
 			_apply_gear(data)
 		data.skills = battle_skills(base)
-		total += BattleLogic.unit_power(data, false, r)
+		total += BattleOutcome.unit_power(data, false, r)
 	return total * (1.0 + 0.05 * edicts.size())
 
 
@@ -1325,7 +1325,7 @@ func instant_battle(encounter: EncounterData, command: int = -1, seed: int = -1)
 
 
 ## 전투가 끝난 뒤 런에 남김 (HP · 경험치 · 피로 · 갈증 · 피의 기억 · 부상, 전투 화면 · 즉결이 같이 씀) → 레벨 업 줄
-func battle_done_lines(logic: BattleLogic, encounter: EncounterData) -> PackedStringArray:
+func battle_done_lines(logic: BattleOutcome, encounter: EncounterData) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	record_battle(logic, encounter)
 	for unit_id: String in last_level_ups:
@@ -1334,7 +1334,7 @@ func battle_done_lines(logic: BattleLogic, encounter: EncounterData) -> PackedSt
 
 
 ## 밤 지도 전투를 이긴 뒤: 전리품 → 핀 진행 · 밤 시간 (전투 화면 · 즉결이 같이 씀). 저장은 부른 쪽이
-static func settle_night_battle(logic: BattleLogic, night: NightMapLogic) -> void:
+static func settle_night_battle(logic: BattleOutcome, night: NightMapLogic) -> void:
 	night.add_battle_loot(logic)
 	night.resolve_battle(logic.get_result(), logic.extra_minutes)
 
@@ -2602,8 +2602,8 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 
 
 ## 웨이브 전투가 끝남: 이기면 다음 웨이브. 남은 웨이브가 있으면 true
-func hunters_battle_done(result: BattleLogic.Result) -> bool:
-	if result == BattleLogic.Result.VICTORY:
+func hunters_battle_done(result: BattleOutcome.Result) -> bool:
+	if result == BattleOutcome.Result.VICTORY:
 		hunters.held = int(hunters.held) + 1
 		hunters.wave = int(hunters.wave) + 1
 		return int(hunters.wave) < hunters.waves.size()
@@ -5132,9 +5132,9 @@ func make_territory_encounter(party_ids: Array) -> EncounterData:
 
 
 ## 전투가 끝남 (record_battle 다음): 이기면 전리품을 영지로 + 사건 결과. 도망치면 사건은 그대로 (기한까지 다시 갈 수 있음)
-func finish_territory_battle(logic: BattleLogic) -> Array[String]:
+func finish_territory_battle(logic: BattleOutcome) -> Array[String]:
 	var lines: Array[String] = []
-	if logic.get_result() != BattleLogic.Result.VICTORY:
+	if logic.get_result() != BattleOutcome.Result.VICTORY:
 		return lines
 	_deposit("blood", logic.get_blood_to_storage())
 	_deposit("gold", logic.get_reward_gold())

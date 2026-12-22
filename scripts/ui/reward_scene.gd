@@ -354,7 +354,7 @@ func _skill_parts(skill: SkillData) -> String:
 	if skill.cost_type == BattleTypes.Cost.HP_PCT:
 		parts.append("HP %d%%" % skill.cost)
 	if skill.cooldown_sec > 0.0:
-		parts.append(("재사용 %s초" if skill.owner == "lord" else "대기 %s초") % BattleLogic._sec(skill.cooldown_sec))
+		parts.append(("재사용 %s초" if skill.owner == "lord" else "대기 %s초") % BattleOutcome._sec(skill.cooldown_sec))
 	if skill.owner == "lord":
 		parts.append("무게 %d" % skill.weight)
 	if skill.owner != "lord":

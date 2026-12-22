@@ -90,3 +90,6 @@ mem_bandit_archer,조준 사격,memory,,active,,,,enemy_one,any,ranged,2,none,0,
 mem_road_patrol,창 찌르기,memory,,active,,,,enemy_one,any,ranged,1,none,0,0,,,1.6,physical,,,,,,,,,피의 기억 (순찰병 · 동). 배율 1.6 (C-126 가안)
 mem_bandit_raider,돌진,memory,,active,,,,enemy_one,any,ranged,2,none,0,0,,,1.1,physical,stun,,100,2,,,,,피의 기억 (돌격대 · 동). 배율 1.1 · 기절 2초 (C-126 가안)
 mem_powder_bandit,화약 투척,memory,,active,,,,enemy_all,any,ranged,2,none,0,0,,,0.7,fire,,,,,,,,,피의 기억 (화약 도적 · 동). 적 전체 화염 0.7 (C-126 가안)
+dh_veil,박쥐 장막,lord,,active,,,,self,any,self,0,carried_blood,2,8,,,0,none,,,,,,,,,"장막 · 지닌 피 2. 모든 모닥불 · 든 횃불을 6초 끔, 꽂힌 횃불은 없앰. 못 끄는 빛엔 안 통함 (C-186 3-1, 효과 값은 data/battle/dark_rules.tres)"
+dh_whisper,속삭임,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,3,10,,,0,none,,,,,,,,,"유혹 · 지닌 피 3. 적 1명이 4초 동안 가까운 어둠으로 걸어 나옴. 대장 · 추적자는 안 넘어감 (C-186 3-1)"
+dh_bless,피의 가호,lord,,active,,,,ally_all,any,self,0,carried_blood,3,9,,,0,none,,,,,,,,,"군림 · 지닌 피 3. 동료 전원 HP +60, 5초 동안 공격 간격 −30% (C-186 3-1)"

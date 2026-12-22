@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_4b6a1"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_qghc1"]
+
+[resource]
+script = ExtResource("2_qghc1")
+id = "dh_veil"
+display_name = "박쥐 장막"
+description = "장막 · 지닌 피 2. 모든 모닥불 · 든 횃불을 6초 끔, 꽂힌 횃불은 없앰. 못 끄는 빛엔 안 통함 (C-186 3-1, 효과 값은 data/battle/dark_rules.tres)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 2
+cooldown_sec = 8.0
+target = 3
+reach = 2
+element = 0
+power = 0.0

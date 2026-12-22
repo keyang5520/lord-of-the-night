@@ -23,4 +23,6 @@ def_per_level = 1.0
 basic_attack = ExtResource("1_6vwuw")
 skills = Array[ExtResource("2_ig0gb")]([ExtResource("4_bixgt")])
 levelup_skills = PackedStringArray("brace", "provoke", "iron_wall", "shield_bash", "smith_strike", "hammer_stun")
+speed = 60.0
+attack_range = 30.0
 reward_items = PackedStringArray()

@@ -852,8 +852,8 @@ func _on_battle_requested(request: Dictionary) -> void:
 
 ## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
 func _run_instant(encounter: EncounterData) -> void:
-	var logic: BattleLogic = _run.instant_battle(encounter, GameState.battle_command)
-	var victory: bool = logic.get_result() == BattleLogic.Result.VICTORY
+	var logic: BattleOutcome = _run.instant_battle(encounter, GameState.battle_command)
+	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
 	var lines: PackedStringArray = []
 	if victory:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
@@ -874,7 +874,7 @@ func _run_instant(encounter: EncounterData) -> void:
 
 
 ## 즉결 결과 창 (전투 결과 화면과 같은 틀: 작은 금색 무리 · 큰 「즉결 — 전투 승리」 · 전리품 칸 · 줄 · [확인])
-func _show_instant_result(logic: BattleLogic, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
+func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
 	_clear_pin_box()
 	_pin_panel.visible = true
 	_instant_open = true

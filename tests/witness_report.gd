@@ -41,7 +41,7 @@ func _init() -> void:
 				exposed += 1
 			ran += fled_ids.size()
 			lost += logic.witness_escaped
-			if logic.get_result() == BattleLogic.Result.VICTORY:
+			if logic.get_result() == BattleOutcome.Result.VICTORY:
 				wins += 1
 		print("  %-24s %4d%%   %4d명   %4d명 (%3d%%)               %4d명   %3d%%" % [c[0], exposed * 100 / RUNS, ran, ran - lost, (ran - lost) * 100 / maxi(ran, 1), lost, wins * 100 / RUNS])
 	quit(0)

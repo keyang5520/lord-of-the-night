@@ -1001,7 +1001,7 @@ func power_ratio(pin: Dictionary) -> float:
 	for id in pin_enemies(pin):
 		var data: UnitData = load("res://data/enemies/%s.tres" % id)
 		if data != null:
-			enemy += BattleLogic.unit_power(data, true, battle_rules, pin_level(pin))
+			enemy += BattleOutcome.unit_power(data, true, battle_rules, pin_level(pin))
 	return enemy / maxf(_party_power(), 1.0)
 
 
@@ -1012,7 +1012,7 @@ func _party_power() -> float:
 	for id in party_ids:
 		var data: UnitData = Units.of(id)
 		if data != null:
-			total += BattleLogic.unit_power(data.at_level(roundi(party_level)), false, BattleRules.new())
+			total += BattleOutcome.unit_power(data.at_level(roundi(party_level)), false, BattleRules.new())
 	return total
 
 
@@ -1027,7 +1027,7 @@ func pin_blood(pin: Dictionary) -> int:
 		for id in String(battles[i]).split("|", false):
 			var path: String = "res://data/enemies/%s.tres" % id
 			if ResourceLoader.exists(path):
-				total += BattleLogic.stage_blood(load(path), stage, battle_rules)
+				total += BattleOutcome.stage_blood(load(path), stage, battle_rules)
 	return total
 
 
@@ -4025,14 +4025,14 @@ func stalk_start_alert(enemies: Array[String], at: String) -> float:
 
 ## 전투가 끝난 뒤: 이기면 다음 전투로 (남았으면) 또는 핀 끝 (field-play.md 5장). 도망은 없음 (C-051).
 ## extra_minutes: 장기전 「동이 터온다」로 더 쓴 밤 시간 (BattleLogic.extra_minutes)
-func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
+func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> void:
 	var at: String = String(_battle.get("site", site))
-	if result == BattleLogic.Result.VICTORY:  # 섞인 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
+	if result == BattleOutcome.Result.VICTORY:  # 섞인 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
 		sus.won(_battle.get("sus", {}))
 	_battle = {}
 	var pin: Dictionary = pins.get(at, {})
 	match result:
-		BattleLogic.Result.DEFEAT:  # 털다가 지면 그 자리에서 얻은 것을 다 잃음 (C-118)
+		BattleOutcome.Result.DEFEAT:  # 털다가 지면 그 자리에서 얻은 것을 다 잃음 (C-118)
 			chain = 0
 			chain_hot = false
 			if pin.has("guest"):  # 서장 몰린 사냥꾼에서 짐 (C-139): 물러나고 그 밤 끝, 다음 밤 같은 자리
@@ -4057,7 +4057,7 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 						loot.erase(key)
 				pin.gained = {}
 				message.emit("욕심이 과했다. 이 자리에서 얻은 것을 모두 잃었다.")
-		BattleLogic.Result.VICTORY:
+		BattleOutcome.Result.VICTORY:
 			_spend(rules.minutes_battle + extra_minutes)
 			wins += 1
 			chain_hot = true
@@ -4181,10 +4181,10 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 
 
 ## 전투 전리품을 이 밤의 전리품에 (이겼을 때). reward_items는 "가죽 1" 같은 이름 문자열
-func add_battle_loot(logic: BattleLogic) -> void:
+func add_battle_loot(logic: BattleOutcome) -> void:
 	if logic.witness_escaped > 0:  # 사냥 접근 (C-165): 이 밤 그 영지 다음 접근은 들킴 바가 높게 시작
 		witness_lost[site_realm(site)] = true
-	if logic.get_result() != BattleLogic.Result.VICTORY:
+	if logic.get_result() != BattleOutcome.Result.VICTORY:
 		return
 	if logic.witness_escaped > 0:  # 목격자가 빠져나감 (C-127): 내일 의심 +
 		var seen: int = logic.witness_escaped * logic.rules.witness_suspicion

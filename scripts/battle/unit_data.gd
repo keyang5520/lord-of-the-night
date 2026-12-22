@@ -44,6 +44,15 @@ extends Resource
 ## 패시브 스킬 (kind=passive, 발동 조건이 맞으면 자동)
 @export var passives: Array[SkillData] = []
 
+@export_group("새 전투 「어둠 속의 손」 (C-186)")
+## 걸음 속도 (초당, 무대 단위) · 사거리. 0이면 DarkRules의 기본값 (근접 · 원거리)
+@export var speed: float = 0.0
+@export var attack_range: float = 0.0
+## 적의 빛 역할 (enemies.csv light_role): "" = 싸움꾼 · torch 빛잡이 · keeper 불지기 · boss 대장 · tracker 추적자
+@export var light_role: String = ""
+## 빛잡이가 든 빛의 반지름 (0이면 DarkRules.torch_radius)
+@export var light_radius: float = 0.0
+
 @export_group("적 전용")
 @export var ai: BattleTypes.Ai = BattleTypes.Ai.RANDOM
 @export var tier: BattleTypes.Tier = BattleTypes.Tier.NORMAL

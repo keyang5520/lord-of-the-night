@@ -446,12 +446,12 @@ func _companion_name(unit_id: String) -> String:
 
 
 ## 전투가 끝난 뒤: 이기면 그 보스는 이 밤 동안 사라지고, 시간이 흐른다. 도망치면 보스는 그 자리에 남음
-func resolve_battle(result: BattleLogic.Result) -> void:
+func resolve_battle(result: BattleOutcome.Result) -> void:
 	var enemy: FieldEnemy = _waiting_battle.get("field_enemy")
 	var battle: Dictionary = _waiting_battle
 	_waiting_battle = {}
 	match result:
-		BattleLogic.Result.VICTORY:
+		BattleOutcome.Result.VICTORY:
 			if enemy != null:
 				enemy.alive = false
 				if witch != null and enemy.id.begins_with("witch_"):  # 마녀의 부탁 2단계
@@ -517,8 +517,8 @@ func _enemy_name(enemy_id: String) -> String:
 
 
 ## 전투 전리품을 이 밤의 전리품에 (이겼을 때). reward_items는 "가죽 1" 같은 이름 문자열
-func add_battle_loot(logic: BattleLogic) -> void:
-	if logic.get_result() != BattleLogic.Result.VICTORY:
+func add_battle_loot(logic: BattleOutcome) -> void:
+	if logic.get_result() != BattleOutcome.Result.VICTORY:
 		return
 	if witch != null:  # 마녀 의뢰: 사냥 · 정예 (C-016)
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))

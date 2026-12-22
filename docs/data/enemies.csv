@@ -1,42 +1,42 @@
-id,name,tier,faction,region,row,hp,atk,def,beat,element_weak,skills,passive,phase,ai,humanoid,reward_blood,reward_gold,reward_exp,reward_items,note,book,memory
-wolf,굶주린 늑대,normal,beast,black_forest,front,90,14,1,3,fire,,pack_hunt,,weakest,false,3,0,8,가죽 1|고기 1|늑대 송곳니 1,무리로 등장,beast,mem_wolf
-bandit,도적,normal,bandit,black_forest,front,140,16,2,3,dark,bandit_slash,,,front,true,3,3,12,,제압 시 영입 가능 (2단계 이후),bandit,mem_bandit
-bandit_archer,도적 궁수,normal,bandit,black_forest,back,110,17,0,3,dark,bandit_aimed_shot,,,back,true,3,3,10,,,bandit,mem_bandit_archer
-bandit_accountant,도적 회계,normal,bandit,black_forest,back,95,10,1,3,dark,,runaway,,flee,true,3,3,10,,핀치. 「도망칠 셈이다!」 바가 차기 전에 제압하면 영입,bandit,
-priest,마을 사제,normal,church,black_forest,back,120,9,1,3,dark,holy_light|priest_heal,,,lord_first,true,3,3,12,포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저,church,
-silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,3,dark,,silver_axe,,lord_first,true,3,3,12,은 조각 1,,church,
-sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,3,fire,,pack_hunt|sigil_command,,weakest,false,15,0,20,가죽 2|고기 2|늑대 송곳니 1,정예 경험치 20은 임시 (정예 기준 없음),beast,mem_sigil_wolf
-wolf_alpha,늑대 우두머리,elite,beast,black_forest,front,158,17,1,3,fire,alpha_bite,pack_hunt,,weakest,false,10,0,20,가죽 2|고기 2|늑대 송곳니 1,1일 밤 약초 숲 첫 정예 (C-098). 늑대 HP ×1.75 · 공격 17 (C-143: 서장 1밤 전체 버틴 비율 68%로 맞춤) · 이름 · 그림 임시. 이기면 늑대 이빨 목걸이 (핀 보상),beast,mem_wolf_alpha
-ash_fang,잿빛 송곳니,boss,beast,black_forest,front,220,13,2,2,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 늑대 굴,beast,
-starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,3,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴,,
-empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,3,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치,crusade,
-vigilante,자경단,normal,hunter,territory,front,100,13,1,3,dark,bandit_slash,,,front,true,2,2,8,,교단의 진격 1웨이브: 횃불 든 마을 사람 (C-050),crusade,
-crossbowman,석궁병,normal,hunter,territory,back,110,17,0,3,dark,bandit_aimed_shot,silver_axe,,lord_first,true,2,3,10,,교단의 진격: 은 화살 — 영주를 맞히면 은 속성 (C-050),crusade,
-hunter_knight,교단 심판관,elite,hunter,territory,front,240,22,4,3,dark,,silver_axe,,lord_first,true,15,20,25,은 조각 2,교단의 진격 3웨이브 정예: 영주 먼저 · 제압하면 포로 (몸값 150) (C-050),crusade,
-powder_bandit,화약 도적,normal,bandit,frontier,back,110,20,2,3,dark,bandit_aimed_shot,,,front,true,4,6,16,,동 가지 도적 초소 (C-053). 화약 투척 · 불붙는 화약통은 아직 (조준 사격으로 대신),bandit,mem_powder_bandit
-bandit_raider,도적단 돌격대,normal,bandit,frontier,front,170,22,4,3,dark,bandit_slash,,,front,true,4,6,16,,동 가지 (C-053). 돌진 · 깡패 근성은 아직 (더러운 칼질로 대신),bandit,mem_bandit_raider
-ruin_skeleton,유적 해골,normal,undead,frontier,front,140,18,5,3,silver,,,,front,false,3,2,15,뼈 1,남 가지 망자 (C-053). 다시 일어남 · 뼈 방패는 아직,church,none
-ruin_golem,유적 수호 석상,elite,undead,frontier,front,260,20,9,3,fire,,,,front,false,12,10,25,,남 가지 망자 정예 (C-053). 석권 · 돌 몸은 아직,church,none
-were_scout,늑대인간 정찰병,normal,werewolf,frontier,front,280,34,5,3,silver,,,,weakest,false,6,0,22,가죽 2,서 깊은 곳 늑대인간 숲 중립 (C-053). 할퀴기 연타 · 달의 피는 아직,beast,
-dwarf_shield,드워프 방패병,normal,dwarf,frontier,front,260,26,10,3,fire,,,,front,true,6,8,24,철 1,북 바깥부터 드워프 (C-053). 방패 밀치기 · 방패벽은 아직,dwarf,
-dwarf_gunner,드워프 화약병,normal,dwarf,frontier,back,180,32,4,3,fire,bandit_aimed_shot,silver_axe,,lord_first,true,6,8,24,,북 바깥부터 드워프 (C-053). 일제 사격 = 조준 사격으로 대신 · 은 탄환 = 은 도끼 패시브,dwarf,
-turret,드워프 포탑,normal,dwarf,frontier,back,200,28,12,3,fire,,,,random,false,4,4,20,철 2,북 바깥부터 기계 (C-053). 포격 · 기계 면역은 아직,dwarf,none
-gold_tooth_varg,금니 바르그,boss,bandit,frontier,front,1500,30,6,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,50,60,100,금니 조각 1,동 보스 (C-053). 칼부림 = 더러운 칼질 · 화약통 굴리기 · 돈 뿌리기 · 금니 패시브는 아직,bandit,
-dwarf_commander,드워프 국경 사령관,boss,dwarf,frontier,front,2000,32,9,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,60,80,120,철 5|잔불의 핵 1,북 보스 (C-053 새로). 스킬은 임시 (칼질 · 조준 사격 · 은 도끼),dwarf,
-spider,거미,normal,beast,frontier,back,100,14,1,3,fire,spider_web,,,weakest,false,3,0,9,,서 짙은 숲 · 박쥐 동굴 (C-097 새로 · 수치 임시). 거미줄 = 약화,beast,mem_spider
-bat_swarm,박쥐 떼,normal,beast,frontier,back,80,12,0,3,fire,bat_bite,,,random,false,4,0,8,,서 박쥐 동굴 · 북 갱도 (C-097 새로 · 수치 임시). 피 빠는 이빨 = 흡혈,beast,mem_bat_swarm
-ghoul,구울,normal,undead,frontier,front,170,18,3,3,fire,ghoul_claw,,,weakest,false,4,2,14,뼈 1,남 지하 묘소 · 납골 탑 (C-097 새로 · 수치 임시). 영지 사건의 굶주린 구울과 다른 적,church,
-wraith,망령,normal,undead,frontier,back,120,20,0,3,silver,wraith_wail,,,lord_first,false,5,2,15,,남 지하 묘소 · 수도원 폐허 (C-097 새로 · 수치 임시). 울음 = 예고 · 약화,church,none
-road_patrol,순찰병,normal,empire,frontier,front,150,17,3,3,dark,patrol_spear,,,front,true,3,5,12,,동 큰길 · 검문소 (C-097 새로 · 수치 임시). 인간형 = 제압하면 포로,bandit,mem_road_patrol
-ore_beast,광물 짐승,normal,beast,frontier,front,220,18,8,3,fire,,,,front,false,3,0,14,철 1,북 산길 · 갱도 (C-097 새로 · 수치 임시). 돌 껍질 = 방어 높음,dwarf,
-checkpoint_captain,검문소 대장,boss,empire,frontier,front,1000,24,6,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,40,50,100,,동 경계 강적 (C-119 새로 · 수치 · 스킬 임시: 칼질 · 조준 사격),bandit,
-axe_prior,은도끼 수도사단장,boss,church,frontier,front,950,25,5,2,dark,bandit_slash,silver_axe,,lord_first,true,40,30,100,은 조각 2,남 경계 강적 「은도끼 수도사단」의 단장 (C-119 새로 · 수치 · 스킬 임시),church,
-mine_golem,광산 골렘,boss,beast,frontier,front,1300,22,10,2,fire,,,,front,false,40,0,100,철 3,북 경계 강적 (C-119 새로 · 수치 임시 · 스킬 아직),dwarf,none
-moon_wolf,달의 늑대,boss,werewolf,frontier,front,1700,32,5,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,false,60,0,120,늑대 송곳니 2,서 문지기 (C-119 새로 · 수치 임시 · 스킬은 잿빛 송곳니 것),beast,
-bone_abbot,뼈 수도원장,boss,undead,frontier,front,1600,30,7,2,fire,ghoul_claw|wraith_wail,,,lord_first,false,60,40,120,뼈 3,남 문지기 (C-119 새로 · 수치 · 스킬 임시: 구울 발톱 · 망령 울음),church,none
-astra,은갈기 아스트라,boss,werewolf,frontier,front,2400,36,7,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,true,80,0,150,,서 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),beast,
-baron,베르톨트 케일,boss,empire,frontier,front,2300,34,8,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,80,120,150,,동 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),bandit,
-abbot,망령 수도원장 오도,boss,church,frontier,front,2200,35,7,2,dark,bandit_slash|wraith_wail,silver_axe,,lord_first,true,80,60,150,,남 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),church,
-bron,강철수염 브론,boss,dwarf,frontier,front,2600,34,11,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,80,100,150,철 5|강철 수염 1,북 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),dwarf,
-baron_spy,남작의 끄나풀,normal,empire,frontier,back,90,10,1,3,dark,bandit_aimed_shot,,,weakest,true,2,5,10,,의심 40↑ 그 밤 동 영지 첫 전투에 섞임 · 잡으면 다음 새벽 의심 −5 (C-161 · 수치 임시),bandit,
-bounty_hunter,현상금 사냥꾼,normal,hunter,frontier,front,150,20,2,3,dark,bandit_slash,silver_axe,,lord_first,true,3,0,14,,의심 80↑ 그 밤 영지마다 첫 전투에 섞임 · 은 단검 · 잡으면 금화 15 + 수배서 조각 (C-161 · 수치 임시),crusade,
+id,name,tier,faction,region,row,hp,atk,def,beat,element_weak,skills,passive,phase,ai,humanoid,reward_blood,reward_gold,reward_exp,reward_items,note,book,memory,light_role,light_radius,speed,range
+wolf,굶주린 늑대,normal,beast,black_forest,front,90,14,1,3,fire,,pack_hunt,,weakest,false,3,0,8,가죽 1|고기 1|늑대 송곳니 1,무리로 등장,beast,mem_wolf,,,,
+bandit,도적,normal,bandit,black_forest,front,140,16,2,3,dark,bandit_slash,,,front,true,3,3,12,,제압 시 영입 가능 (2단계 이후),bandit,mem_bandit,,,,
+bandit_archer,도적 궁수,normal,bandit,black_forest,back,110,17,0,3,dark,bandit_aimed_shot,,,back,true,3,3,10,,,bandit,mem_bandit_archer,keeper,,,
+bandit_accountant,도적 회계,normal,bandit,black_forest,back,95,10,1,3,dark,,runaway,,flee,true,3,3,10,,핀치. 「도망칠 셈이다!」 바가 차기 전에 제압하면 영입,bandit,,,,,
+priest,마을 사제,normal,church,black_forest,back,120,9,1,3,dark,holy_light|priest_heal,,,lord_first,true,3,3,12,포션 1,HP 50% 미만 아군이 있으면 치유 기도 먼저,church,,,,,
+silver_monk,은도끼 수도사,normal,church,black_forest,front,160,19,3,3,dark,,silver_axe,,lord_first,true,3,3,12,은 조각 1,,church,,,,,
+sigil_wolf,인장 늑대,elite,beast,black_forest,front,180,19,2,3,fire,,pack_hunt|sigil_command,,weakest,false,15,0,20,가죽 2|고기 2|늑대 송곳니 1,정예 경험치 20은 임시 (정예 기준 없음),beast,mem_sigil_wolf,,,,
+wolf_alpha,늑대 우두머리,elite,beast,black_forest,front,158,17,1,3,fire,alpha_bite,pack_hunt,,weakest,false,10,0,20,가죽 2|고기 2|늑대 송곳니 1,1일 밤 약초 숲 첫 정예 (C-098). 늑대 HP ×1.75 · 공격 17 (C-143: 서장 1밤 전체 버틴 비율 68%로 맞춤) · 이름 · 그림 임시. 이기면 늑대 이빨 목걸이 (핀 보상),beast,mem_wolf_alpha,,,,
+ash_fang,잿빛 송곳니,boss,beast,black_forest,front,220,13,2,2,fire,prey_mark|frenzy_bite|howling,ash_fur|ash_enrage,50:hunger,weakest,false,50,0,100,잿빛 털 3,보스. 늑대 굴,beast,,,,,
+starving_ghoul,굶주린 구울,normal,undead,territory,front,110,15,2,3,fire,,,,weakest,false,0,0,8,,영지 사건 「날뛰는 구울」 (C-017). 이겨도 죽이지 않고 진정시킴,,,,,,
+empire_scout,제국 사냥꾼 정찰병,normal,empire,territory,back,120,17,2,3,dark,,,,lord_first,true,2,5,14,은 조각 1,영지 사건 「사냥꾼 첩자」 (C-017). 제국은 C-002 기획 전이라 임시 수치,crusade,,tracker,,,
+vigilante,자경단,normal,hunter,territory,front,100,13,1,3,dark,bandit_slash,,,front,true,2,2,8,,교단의 진격 1웨이브: 횃불 든 마을 사람 (C-050),crusade,,torch,95,,
+crossbowman,석궁병,normal,hunter,territory,back,110,17,0,3,dark,bandit_aimed_shot,silver_axe,,lord_first,true,2,3,10,,교단의 진격: 은 화살 — 영주를 맞히면 은 속성 (C-050),crusade,,keeper,,,
+hunter_knight,교단 심판관,elite,hunter,territory,front,240,22,4,3,dark,,silver_axe,,lord_first,true,15,20,25,은 조각 2,교단의 진격 3웨이브 정예: 영주 먼저 · 제압하면 포로 (몸값 150) (C-050),crusade,,,,,
+powder_bandit,화약 도적,normal,bandit,frontier,back,110,20,2,3,dark,bandit_aimed_shot,,,front,true,4,6,16,,동 가지 도적 초소 (C-053). 화약 투척 · 불붙는 화약통은 아직 (조준 사격으로 대신),bandit,mem_powder_bandit,,,,
+bandit_raider,도적단 돌격대,normal,bandit,frontier,front,170,22,4,3,dark,bandit_slash,,,front,true,4,6,16,,동 가지 (C-053). 돌진 · 깡패 근성은 아직 (더러운 칼질로 대신),bandit,mem_bandit_raider,,,,
+ruin_skeleton,유적 해골,normal,undead,frontier,front,140,18,5,3,silver,,,,front,false,3,2,15,뼈 1,남 가지 망자 (C-053). 다시 일어남 · 뼈 방패는 아직,church,none,,,,
+ruin_golem,유적 수호 석상,elite,undead,frontier,front,260,20,9,3,fire,,,,front,false,12,10,25,,남 가지 망자 정예 (C-053). 석권 · 돌 몸은 아직,church,none,,,,
+were_scout,늑대인간 정찰병,normal,werewolf,frontier,front,280,34,5,3,silver,,,,weakest,false,6,0,22,가죽 2,서 깊은 곳 늑대인간 숲 중립 (C-053). 할퀴기 연타 · 달의 피는 아직,beast,,,,,
+dwarf_shield,드워프 방패병,normal,dwarf,frontier,front,260,26,10,3,fire,,,,front,true,6,8,24,철 1,북 바깥부터 드워프 (C-053). 방패 밀치기 · 방패벽은 아직,dwarf,,,,,
+dwarf_gunner,드워프 화약병,normal,dwarf,frontier,back,180,32,4,3,fire,bandit_aimed_shot,silver_axe,,lord_first,true,6,8,24,,북 바깥부터 드워프 (C-053). 일제 사격 = 조준 사격으로 대신 · 은 탄환 = 은 도끼 패시브,dwarf,,,,,
+turret,드워프 포탑,normal,dwarf,frontier,back,200,28,12,3,fire,,,,random,false,4,4,20,철 2,북 바깥부터 기계 (C-053). 포격 · 기계 면역은 아직,dwarf,none,,,,
+gold_tooth_varg,금니 바르그,boss,bandit,frontier,front,1500,30,6,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,50,60,100,금니 조각 1,동 보스 (C-053). 칼부림 = 더러운 칼질 · 화약통 굴리기 · 돈 뿌리기 · 금니 패시브는 아직,bandit,,,,,
+dwarf_commander,드워프 국경 사령관,boss,dwarf,frontier,front,2000,32,9,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,60,80,120,철 5|잔불의 핵 1,북 보스 (C-053 새로). 스킬은 임시 (칼질 · 조준 사격 · 은 도끼),dwarf,,,,,
+spider,거미,normal,beast,frontier,back,100,14,1,3,fire,spider_web,,,weakest,false,3,0,9,,서 짙은 숲 · 박쥐 동굴 (C-097 새로 · 수치 임시). 거미줄 = 약화,beast,mem_spider,,,,
+bat_swarm,박쥐 떼,normal,beast,frontier,back,80,12,0,3,fire,bat_bite,,,random,false,4,0,8,,서 박쥐 동굴 · 북 갱도 (C-097 새로 · 수치 임시). 피 빠는 이빨 = 흡혈,beast,mem_bat_swarm,,,,
+ghoul,구울,normal,undead,frontier,front,170,18,3,3,fire,ghoul_claw,,,weakest,false,4,2,14,뼈 1,남 지하 묘소 · 납골 탑 (C-097 새로 · 수치 임시). 영지 사건의 굶주린 구울과 다른 적,church,,,,,
+wraith,망령,normal,undead,frontier,back,120,20,0,3,silver,wraith_wail,,,lord_first,false,5,2,15,,남 지하 묘소 · 수도원 폐허 (C-097 새로 · 수치 임시). 울음 = 예고 · 약화,church,none,,,,
+road_patrol,순찰병,normal,empire,frontier,front,150,17,3,3,dark,patrol_spear,,,front,true,3,5,12,,동 큰길 · 검문소 (C-097 새로 · 수치 임시). 인간형 = 제압하면 포로,bandit,mem_road_patrol,,,,
+ore_beast,광물 짐승,normal,beast,frontier,front,220,18,8,3,fire,,,,front,false,3,0,14,철 1,북 산길 · 갱도 (C-097 새로 · 수치 임시). 돌 껍질 = 방어 높음,dwarf,,,,,
+checkpoint_captain,검문소 대장,boss,empire,frontier,front,1000,24,6,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,40,50,100,,동 경계 강적 (C-119 새로 · 수치 · 스킬 임시: 칼질 · 조준 사격),bandit,,,,,
+axe_prior,은도끼 수도사단장,boss,church,frontier,front,950,25,5,2,dark,bandit_slash,silver_axe,,lord_first,true,40,30,100,은 조각 2,남 경계 강적 「은도끼 수도사단」의 단장 (C-119 새로 · 수치 · 스킬 임시),church,,,,,
+mine_golem,광산 골렘,boss,beast,frontier,front,1300,22,10,2,fire,,,,front,false,40,0,100,철 3,북 경계 강적 (C-119 새로 · 수치 임시 · 스킬 아직),dwarf,none,,,,
+moon_wolf,달의 늑대,boss,werewolf,frontier,front,1700,32,5,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,false,60,0,120,늑대 송곳니 2,서 문지기 (C-119 새로 · 수치 임시 · 스킬은 잿빛 송곳니 것),beast,,,,,
+bone_abbot,뼈 수도원장,boss,undead,frontier,front,1600,30,7,2,fire,ghoul_claw|wraith_wail,,,lord_first,false,60,40,120,뼈 3,남 문지기 (C-119 새로 · 수치 · 스킬 임시: 구울 발톱 · 망령 울음),church,none,,,,
+astra,은갈기 아스트라,boss,werewolf,frontier,front,2400,36,7,2,silver,prey_mark|frenzy_bite|howling,pack_hunt,,weakest,true,80,0,150,,서 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),beast,,,,,
+baron,베르톨트 케일,boss,empire,frontier,front,2300,34,8,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,80,120,150,,동 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),bandit,,,,,
+abbot,망령 수도원장 오도,boss,church,frontier,front,2200,35,7,2,dark,bandit_slash|wraith_wail,silver_axe,,lord_first,true,80,60,150,,남 핵심부 영주 · 결전 (C-119 새로 · 이름 가안 · 수치 · 스킬 임시),church,,,,,
+bron,강철수염 브론,boss,dwarf,frontier,front,2600,34,11,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,80,100,150,철 5|강철 수염 1,북 핵심부 영주 · 결전 (C-119 새로 · 수치 · 스킬 임시),dwarf,,,,,
+baron_spy,남작의 끄나풀,normal,empire,frontier,back,90,10,1,3,dark,bandit_aimed_shot,,,weakest,true,2,5,10,,의심 40↑ 그 밤 동 영지 첫 전투에 섞임 · 잡으면 다음 새벽 의심 −5 (C-161 · 수치 임시),bandit,,,,,
+bounty_hunter,현상금 사냥꾼,normal,hunter,frontier,front,150,20,2,3,dark,bandit_slash,silver_axe,,lord_first,true,3,0,14,,의심 80↑ 그 밤 영지마다 첫 전투에 섞임 · 은 단검 · 잡으면 금화 15 + 수배서 조각 (C-161 · 수치 임시),crusade,,tracker,,,

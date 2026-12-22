@@ -21,6 +21,7 @@ skills = Array[ExtResource("2_pjwlq")]([ExtResource("5_kvc85")])
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 passives = Array[ExtResource("2_pjwlq")]([ExtResource("3_btwe1")])
+light_role = "keeper"
 ai = 4
 faction = "hunter"
 region = "territory"

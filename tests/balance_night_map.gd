@@ -87,7 +87,7 @@ func _report_each(battles: Array, rules: FieldRules, idle: bool, sums: Array) ->
 			var logic: BattleLogic = _logic(b, rules, seed_value)
 			_fight(logic, idle)
 			seconds += logic.time
-			if logic.get_result() == BattleLogic.Result.VICTORY:
+			if logic.get_result() == BattleOutcome.Result.VICTORY:
 				wins += 1
 			var stats: Array = _party_stats(logic)
 			party_hp += stats[0]
@@ -211,7 +211,7 @@ func _report_chain(battles: Array, rules: FieldRules, idle: bool) -> bool:
 			lord_end[String(b[4])] = float(lord_end.get(String(b[4]), 0.0)) + _party_stats(logic)[1]
 			run.record_battle(logic, encounter)
 			last = logic
-			if logic.get_result() != BattleLogic.Result.VICTORY:
+			if logic.get_result() != BattleOutcome.Result.VICTORY:
 				alive = false
 				var key: String = String(b[4])
 				died_at[key] = int(died_at.get(key, 0)) + 1

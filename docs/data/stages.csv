@@ -1,0 +1,2 @@
+id,name,region,site,lights,ally_spots,enemy_spots,tracker_entry,tracker_spot,shades,dawn_side,note
+east_camp_01,도적 야영지,east,camp,campfire:640:250:150,300:215|305:300|220:255,560:190|565:320|600:255|690:200|700:280:boss,880:120,735:170,,right,"시안 (docs/archive/dark-hand-proto)과 같은 배치: 모닥불 1 · 칼잡이 2 · 빛잡이 1 · 불지기 1 · 두목 1 (다섯째 자리는 대장 역할로 덮어씀) · 추적자는 위쪽으로 들어옴 (C-186 단계 1)"
