@@ -14,6 +14,8 @@ const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 ## 테스트 자동 (C-177): 결과 창을 넘기기 전 기다림 (초)
 const TEST_CONFIRM_SECONDS: float = 0.8
+## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (0.1초 × 9000 = 전투 900초, run_to_end와 같음)
+const AI_FINISH_MAX_STEPS: int = 9000
 ## 서장 전투 4개 (C-143 · C-150, battle.md 12장): 시작 안내. 전투마다 새 것 하나 ~ 둘. 문장은 가안 (writer가 나중에)
 const LESSONS: Dictionary = {
 	"tutorial_1": "차례가 오면 멈춥니다. 카드를 고르거나 공격하세요 [Space]. 피는 쓰라고 있는 겁니다 — 「흡혈 베기」 [1]는 HP가 조금 들고, 벤 만큼 돌아옵니다.",
@@ -1132,6 +1134,53 @@ func _toggle_test_auto() -> void:
 	_notice("🧪 테스트 자동" if GameState.test_auto else "🧪 테스트 자동 끔")
 
 
+## AI 자동전투 (개발용 임시, 에디터에서만): 누르면 이 전투를 그 자리에서 끝까지 계산해 바로 결과 창.
+## 영주 카드는 [자동] 「갈증 유지」 AI (BattleLogic.lord_auto_choice — 기본 공격만보다 세고, 보통 사람만큼만 씀), 즉결 (C-163)과 같은 계산.
+## 잠긴 [자동] · 영주 차례 멈춤 · 사냥 접근 · 일시정지와 상관없이 끝냄. GameState.battle_auto는 안 건드림
+func _ai_finish() -> void:
+	if _over or _intro != null:
+		return
+	if _stalk != null:  # 사냥 접근 중: 「건너뛰기」와 같은 시작 규칙 (_enter_fight)
+		_stalk = null
+		_stalk_view.queue_free()
+		_stalk_view = null
+		for view in _slot_views:
+			view.modulate = Color.WHITE
+		_set_battle_ui(true)
+		if encounter.shadow:
+			_logic.ambush = true
+			_logic.enemy_first = false
+	_cancel_appoint()
+	_paused = false
+	_menu_panel.visible = false
+	_pause_button.text = "메뉴"
+	_pending_card = null
+	_picking_target = false
+	_reserved.clear()
+	_intro_left = 0.0
+	_logic.turn_stop = false
+	_sfx.enabled = false  # 한 프레임에 몰리는 소리 · 숫자 · 흔들림은 버림
+	var steps: int = 0
+	while not _logic.is_over() and steps < AI_FINISH_MAX_STEPS:
+		_logic.auto_lord = true  # 제압할 적이 생기면 로직이 [자동]을 끄므로 매번 다시 켬
+		_logic.auto_stop_reason = ""
+		_logic.step()
+		steps += 1
+	_sfx.enabled = true
+	_fx.clear()
+	_logic.auto_stop_reason = ""
+	_stop_left = 0.0
+	_slow_left = 0.0
+	_shake_left = 0.0
+	_acc = 0.0
+	_ending = false
+	_add_log("🤖 AI 자동전투: %s에 끝" % _logic.time_text())
+	if not _logic.is_over():
+		_notice("🤖 AI 자동전투: %d초 안에 안 끝났어요 — 이어서 직접 싸우세요" % roundi(AI_FINISH_MAX_STEPS * _logic.rules.tick))
+	_after_steps()
+	_refresh()
+
+
 ## 테스트 자동 (C-177): 결과 창 · 첫 카드 창을 첫 버튼으로 넘김 (지면 테스트 자동을 끔)
 func _test_auto_confirm() -> void:
 	if not GameState.test_auto or not is_inside_tree():
@@ -1790,8 +1839,14 @@ func _build_ui() -> void:
 	var top_right := HBoxContainer.new()
 	_top_right = top_right
 	top_right.add_theme_constant_override("separation", 10)
-	_pin(top_right, Control.PRESET_TOP_RIGHT, Rect2(-190, 10, 176, 40))
+	var ai_finish: bool = OS.is_debug_build()  # AI 자동전투 (개발용 임시): 에디터 실행에서만 보임
+	_pin(top_right, Control.PRESET_TOP_RIGHT, Rect2(-324, 10, 310, 40) if ai_finish else Rect2(-190, 10, 176, 40))
 	add_child(top_right)
+	if ai_finish:
+		var ai_button: Button = _top_button("🤖 AI 자동전투", "개발용: 이 전투를 바로 끝까지 계산해 결과로 (영주 카드는 [자동] AI — 보통 사람만큼만 씀)", _ai_finish)
+		ai_button.name = "AiFinishButton"
+		ai_button.custom_minimum_size = Vector2(124, 36)
+		top_right.add_child(ai_button)
 	_time_label = Label.new()
 	_time_label.name = "Time"
 	_time_label.add_theme_font_size_override("font_size", 24)

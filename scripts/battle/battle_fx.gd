@@ -84,6 +84,17 @@ func edge_flash() -> void:
 	queue_redraw()
 
 
+## 떠 있는 연출을 모두 지움 (AI 자동전투: 한 번에 계산한 전투의 숫자 · 글자가 몰려 뜨지 않게)
+func clear() -> void:
+	_numbers.clear()
+	_dots.clear()
+	_pops.clear()
+	_sparks.clear()
+	_words.clear()
+	_edge_left = 0.0
+	queue_redraw()
+
+
 func busy() -> bool:
 	return not (_numbers.is_empty() and _dots.is_empty() and _pops.is_empty() and _sparks.is_empty() and _words.is_empty()) or _edge_left > 0.0
 
