@@ -252,6 +252,8 @@ func _run() -> void:
 			"h_lumber":  # 벌목장 공사 중엔 시간을 흘리고, 다 지어지면 빈 칸 「+」
 				if scene._picker.visible and not picked_other:  # C-101: 목록이 열리면 고리 = 줄 전체 · 말풍선은 목록 밖 · 둘째 줄을 골라도 넘어감
 					picked_other = true
+					for k in 3:  # 목록이 막 열린 프레임엔 줄 자리 · 고리가 아직 안 맞춰짐
+						await process_frame
 					var rows: Array[Button] = []
 					for row in scene._picker.find_child("PickerRows", true, false).get_children():
 						if row is Button and not (row as Button).disabled:

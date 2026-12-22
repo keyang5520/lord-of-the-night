@@ -98,6 +98,26 @@ func _take_dish(uid: int, id: String, n: int = 1) -> void:
 		dishes.erase(uid)
 
 
+## 빵집에 있는 빵을 싼 것부터 n개 뺌 (상점에 팔기, C-186). 실제로 뺀 수
+func take_bread(n: int) -> int:
+	var taken: int = 0
+	while taken < n:
+		var best_uid: int = 0
+		var best_id: String = ""
+		for uid: int in dishes:
+			if kind_of(uid) != "bread":
+				continue
+			for id: String in dishes[uid]:
+				if best_id == "" or int(dish(id).get("satiety", 0)) < int(dish(best_id).get("satiety", 0)):
+					best_uid = uid
+					best_id = id
+		if best_id == "":
+			break
+		_take_dish(best_uid, best_id)
+		taken += 1
+	return taken
+
+
 ## 보상 · 사건으로 들어오는 음식이 놓이는 곳: 식당 → 창고 → 영주 집
 func dish_home() -> int:
 	var t: TerritoryLogic = _terr()
@@ -282,7 +302,8 @@ func feed_idle() -> void:
 	var r: TerritoryRules = _rules()
 	var everyone: Array[Dictionary] = []
 	for p in t.book.people:
-		if t.logistics.agents.has("p:%d" % p.id) or not t.book.awake(p):
+		var walker: Dictionary = t.logistics.agents.get("p:%d" % p.id, {})
+		if (not walker.is_empty() and String(walker.kind) != "stroll") or not t.book.awake(p):
 			continue
 		everyone.append(p)
 	for p in everyone:

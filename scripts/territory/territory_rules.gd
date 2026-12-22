@@ -43,6 +43,10 @@ extends Resource
 @export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": 7, "y": 2}]  # C-178: 성 6×6 오른쪽 (왼쪽은 포탈)
 ## 걷기 1칸 = 0.5분 (C-178: 칸이 2배로 잘아져 예전 1칸 = 1분과 같은 빠르기)
 @export var walk_minutes: float = 0.5
+## 일 없는 영지민의 산책 (C-197): 한 곳에 서 있는 시간 (분, 최소 · 최대) · 걷는 시간 배수 · 근처를 돌 때 거리 (칸)
+@export var stroll_wait: PackedInt32Array = [4, 18]
+@export var stroll_slow: float = 2.0
+@export var stroll_reach: int = 8
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
 @export var builder_recheck_min: int = 1
 ## 치우기 보상 (C-059 3장 · C-153 다 치운 순간): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
@@ -52,14 +56,14 @@ extends Resource
 ## 밤 근무 건축공 한 명이 밤새 하는 공사 (C-153, ★1 기준 분, ★ 배율을 곱함)
 @export var night_build_minutes: int = 480
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에
-@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 60, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
-	"farm": 40, "mill": 30, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 20,
+@export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 50, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
+	"farm": 40, "mill": 30, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 60,
 	"mana_grinder": 60, "alchemy_lab": 60}  # 마석 연마소 · 연금 공방 (C-112, 임시)
 @export var produce_res: Dictionary = {"lumber_yard": "wood", "quarry": "stone", "sawmill": "plank", "brick_kiln": "brick", "mine": "ore", "smelter": "steel",
 	"farm": "grain", "mill": "flour", "fishing_hut": "fish", "hunting_lodge": "meat", "smokehouse": "smoked", "forager_hut": "fruit",
 	"mana_grinder": "mana_stone", "alchemy_lab": "arcane_ink"}
 ## 작업 1번에 나오는 양 (없으면 1). 채집꾼 오두막 과일 3 (C-052 · C-059: 반경 · 덤불 없이 건물 안에서)
-@export var produce_amount: Dictionary = {"forager_hut": 3}
+@export var produce_amount: Dictionary = {}
 ## 가공: 작업 1번에 드는 원료 (원료는 자원에서 바로, 없으면 쉼). 빵집은 생산 건물이 아님 → 레시피 (C-130)
 @export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1},
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
@@ -141,15 +145,86 @@ extends Resource
 @export var rest_work_hour: int = 3
 @export var rest_good: int = 30
 @export var rest_stop: int = 80
-## 잠 회복 (시간당): 집 건물 id → 값 (house = 오두막). 집이 없으면 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름 −1 더
-@export var sleep_recovery: Dictionary = {"house": 7, "hovel": 5, "dormitory": 5, "big_house": 7}
-## 집 종류 기분 (residents.md 4장): 움막 「비가 샘」 −2 · 공동 숙소 「코 고는 소리」 −3
-@export var home_mood: Dictionary = {"hovel": ["비가 샘", -2], "dormitory": ["코 고는 소리", -3]}
-## 집 2레벨 「벽돌 집」 (C-148, 임시 C-004): id → 2레벨 이름 · 정원 · 잠 회복 · 기분 ([] = 기분 없음). 움막은 없음
-@export var home_lv2: Dictionary = {
-	"house": {"name": "벽돌 오두막", "beds": 2, "sleep": 8, "mood": ["따뜻한 벽돌 집", 2]},
-	"dormitory": {"name": "벽돌 숙소", "beds": 10, "sleep": 5, "mood": []},
+## 집 4종 × 3단계 (C-188, 임시 C-004): 건물 id → 단계마다 {name 이름, beds 정원, sleep 잠 회복 (시간당), mood 집 기분, upkeep 유지비 금화/일}.
+## 집이 없으면 노숙 (기분 −5 「바닥에서 잠」, 다음 날). 게으름은 잠 회복 −1 더
+@export var home_tiers: Dictionary = {
+	"hovel": [{"name": "움막", "beds": 1, "sleep": 5, "mood": 0, "upkeep": 0}, {"name": "판자집", "beds": 1, "sleep": 6, "mood": 3, "upkeep": 0}, {"name": "석조 주택", "beds": 1, "sleep": 8, "mood": 7, "upkeep": 1}],
+	"house": [{"name": "오두막", "beds": 2, "sleep": 6, "mood": 2, "upkeep": 0}, {"name": "연립 주택", "beds": 2, "sleep": 7, "mood": 5, "upkeep": 1}, {"name": "이층 저택", "beds": 2, "sleep": 9, "mood": 10, "upkeep": 2}],
+	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": 0, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": 2, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": 4, "upkeep": 3}],
+	"big_house": [{"name": "대저택", "beds": 4, "sleep": 9, "mood": 15, "upkeep": 4}, {"name": "귀족의 관저", "beds": 4, "sleep": 11, "mood": 22, "upkeep": 6}, {"name": "밤의 장원", "beds": 4, "sleep": 12, "mood": 30, "upkeep": 8}],
 }
+## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)
+@export var level_names: Dictionary = {"storehouse": ["창고", "중형 창고", "대형 창고"],  # C-190 · 나머지 C-191 (장식은 레벨 없음)
+	"tax_office": ["징세소", "세무청", "재무관청"],
+	"fishing_hut": ["낚시터", "큰 낚시터", "어장"],
+	"farm": ["농장", "큰 농장", "대농장"],
+	"lumber_yard": ["벌목장", "큰 벌목장", "임업소"],
+	"quarry": ["채석장", "큰 채석장", "석재장"],
+	"mine": ["광산", "깊은 광산", "대광산"],
+	"well": ["우물", "지붕 우물", "맑은 샘"],
+	"stable": ["마구간", "큰 마구간", "역마차 마구간"],
+	"quest_board": ["의뢰 게시판", "큰 게시판", "의뢰소"],
+	"mill": ["방앗간", "큰 방앗간", "제분소"],
+	"smokehouse": ["훈제막", "훈제소", "훈제 공방"],
+	"forager_hut": ["채집꾼 오두막", "채집꾼 쉼터", "채집꾼 회관"],
+	"bathhouse": ["목욕탕", "큰 목욕탕", "온천탕"],
+	"tavern": ["선술집", "주점", "대주점"],
+	"sawmill": ["제재소", "큰 제재소", "목재 공장"],
+	"brick_kiln": ["벽돌 가마", "쌍둥이 가마", "벽돌 공장"],
+	"smelter": ["제련소", "큰 제련소", "제철소"],
+	"mana_grinder": ["마석 연마소", "마석 세공소", "마석 공방"],
+	"alchemy_lab": ["연금 공방", "큰 연금 공방", "대연금 공방"],
+	"shop": ["상점", "잡화점", "상회"],
+	"fence": ["나무 울타리", "높은 울타리", "말뚝 방책"],
+	"watchtower": ["망루", "높은 망루", "감시탑"],
+	"castle_gate": ["성문", "철문", "대성문"],
+	"crossbow_tower": ["석궁 망대", "쌍석궁 망대", "대석궁 망대"],
+	"torch_pillar": ["횃불 기둥", "쇠 횃불 기둥", "봉화대"],
+	"blast_furnace": ["드워프식 용광로", "큰 용광로", "대용광로"],
+	"artisan_workshop": ["장인의 공방", "명장의 공방", "거장의 공방"],
+	"bat_nest": ["박쥐 둥지", "큰 박쥐 둥지", "박쥐 탑"],
+	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
+	"lord_statue": ["영주의 동상", "은빛 동상", "금빛 동상"],
+	"herb_hut": ["치료소", "큰 치료소", "요양원"],
+	"portal": ["불안정한 포탈", "포탈", "밤의 관문"],
+	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
+	"canteen": ["식당", "큰 식당", "대식당"],
+	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
+	"barracks_rest": ["동료 숙소", "큰 동료 숙소", "동료 회관"],
+	"hunting_lodge": ["사냥막", "사냥 산장", "사냥 별장"],
+	"gallows": ["교수대", "높은 교수대", "처형대"],
+	"hospital": ["병원", "큰 병원", "대병원"],
+	"mana_plant": ["마력 발전소", "마력 증폭소", "마력로"],
+	"school": ["교리당", "큰 교리당", "학당"],
+	"military": ["군사시설", "병영", "요새"],
+	"carpenter": ["건축소", "큰 건축소", "건축 공방"],
+	"bakery": ["빵집", "큰 빵집", "제빵소"],
+	"hunters_guild": ["길드", "큰 길드", "대길드"],
+}
+## 레벨마다 늘어나는 효과 (C-191, 임시 값): 1레벨 값 + 이 값 × (레벨 − 1). 생산 건물은 production_per_level
+@export var level_bonus: Dictionary = {
+	"tax_office": 0.25,  # 세금 배율
+	"well": 2.0,  # 영지 전체 기분
+	"lord_statue": 2.0,  # 영지 전체 기분
+	"stable": 0.15,  # 마차 이동 시간 −
+	"shop": 1.0,  # 늘 파는 물건 수량
+	"bathhouse": 4.0,  # 들르는 사람
+	"artisan_workshop": 0.25,  # 일 경험 배율
+	"bat_nest": 1.0,  # 박쥐 정찰
+	"lord_hall": 2.0,  # 연회 기분 · 의심 −
+	"blast_furnace": 0.25,  # 강철 덤
+	"blast_enhance": 0.1,  # 강화 금화 −
+}
+## 2인용 집에 둘이 살 때 기분 · 숙련공(품삯 받는 사람)이 1인용 1 · 2단계에 살 때 기분 (3단계는 없음)
+@export var home_together_mood: int = 3
+@export var home_paid_poor_mood: int = -5
+## 최고급 집: 2단계부터 사는 사람 효율 · 3단계에 사는 사람은 의심 셈에서 이 비율만
+@export var home_noble_eff: float = 0.1
+@export var home_manor_suspicion: float = 0.5
+## 지하 연구실이 열리는 날 (06:00)
+@export var cellar_day: int = 2
+## 건물을 옮겼을 때 일하던 사람이 어리둥절해하는 시간 (게임 분, 화면의 「!?」는 1.5초)
+@export var move_daze_min: int = 3
 @export var sleep_rough: int = 3
 @export var sleep_lazy: int = 1
 ## 쓰러진 다음 날 오전 (06:00부터 n시간) 일 못 함
@@ -183,6 +258,60 @@ extends Resource
 @export var taste_mult: Dictionary = {"thin": 0.7, "normal": 1.0, "rich": 1.3, "rare": 1.5}
 @export var taste_weights: Dictionary = {"thin": 20, "normal": 55, "rich": 20, "rare": 5}
 
+@export_group("금화 장부 (C-186, residents.md 7장 · 9장)")
+## 세율 (징세소 창): 가볍게 (3일 이어지면 저울 +1) · 보통 · 무겁게 (매일 저울 −1 · 모두 기분 −2)
+@export var tax_rate_light: float = 0.5
+@export var tax_rate_normal: float = 1.0
+@export var tax_rate_heavy: float = 1.5
+@export var tax_heavy_mood: int = -2
+@export var tax_heavy_scale: int = -1
+@export var tax_light_days: int = 3
+@export var tax_light_scale: int = 1
+## 06:00 급료: 숙련 · 장인 (★4부터) 일당 · 감독관 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
+@export var wage_skilled: int = 4
+@export var wage_master: int = 6
+@export var wage_supervisor_per_star: int = 2
+@export var wage_bonus_mult: float = 1.5
+@export var wage_bonus_mood: int = 5
+## 외상 (빚이 남은 동안 기분 · 그날 의심) · 피의 압박 (저울 · 기분)
+@export var wage_unpaid_mood: int = -10
+@export var wage_unpaid_suspicion: int = 2
+@export var wage_squeeze_scale: int = -10
+@export var wage_squeeze_mood: int = -5
+## 태업: 빚이 생긴 지 며칠째 새벽에도 남아 있으면 · 모이는 사람 수 · 세 가지 답
+@export var strike_after_days: int = 2
+## 태업이 일어나는 시각 (06:00부터 분, 60 = 07:00)
+@export var strike_minute: int = 60
+@export var strike_max_people: int = 4
+@export var strike_pay_mood: int = 5
+@export var strike_rest_scale: int = 2
+@export var strike_gallows_scale: int = -8
+@export var strike_scold_scale: int = -5
+@export var strike_gallows_mood: int = -10
+## 고용: 구인 공고 (선술집) 값 · 솜씨 고르기 · 몇 시간 안에 · 몇 명 · 숙련 지원자 확률 (나그네 · 공고) · 계약금
+@export var hire_notice_cost: int = 10
+@export var hire_notice_skill_cost: int = 10
+@export var hire_notice_hours: int = 3
+@export var hire_notice_min: int = 1
+@export var hire_notice_max: int = 2
+@export var skilled_applicant_chance: float = 0.10
+## 공고 · 선술집 레벨마다 (C-192): 숙련 지원자 확률 · 첫 공고 지원자 덤 · 하루 몇 번 · 두 번째 공고에 더 드는 금화 (두 번째는 덤 없음)
+@export var notice_skilled_chance: PackedFloat32Array = PackedFloat32Array([0.30, 0.45, 0.45])
+@export var notice_extra: PackedInt32Array = PackedInt32Array([0, 1, 1])
+@export var notice_per_day: PackedInt32Array = PackedInt32Array([1, 1, 2])
+@export var notice_again_cost: int = 10
+@export var skilled_signing_fee: int = 30
+## 품삯 요청: 숙련으로 들어온 무급 영지민은 며칠째 · 들어줌 / 거절 / 두 번째 거절 기분 · 다시 오는 날
+@export var raise_request_delay_days: int = 3
+@export var raise_accept_mood: int = 10
+@export var raise_refuse_mood: int = -10
+@export var raise_refuse2_mood: int = -15
+@export var raise_retry_days: int = 7
+## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분
+@export var dismiss_suspicion: int = 2
+@export var dismiss_partner_mood: int = -10
+@export var dismiss_house_mood: int = -5
+
 @export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)
 @export var meal_lord: int = 3
@@ -205,7 +334,7 @@ extends Resource
 ## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 영지민 건강 −10 → 쓰러짐
 @export var ghoul_cost: int = 20
 
-@export_group("영주 각성 (C-050, 영주 집 창)")
+@export_group("영주 각성 (C-050, 지하실 피의 제단 C-201)")
 ## 차례로 피 60 → 100 → 150 (1막 최대 3번): ① 최대 HP +20% ② 영주 스킬 칸 +1 ③ 갈증 구간 +10%p (50→60 · 30→40)
 @export var awaken_costs: PackedInt32Array = PackedInt32Array([60, 100, 150])
 @export var awaken_hp_pct: int = 20
@@ -228,8 +357,8 @@ extends Resource
 @export var ghoul_loyalty: int = 60
 
 @export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
-## 무너진 벽을 치우는 값 (2레벨: 서가 · 두 번째 작업대, 5 ~ 7줄 연구, 임시)
-@export var cellar_wall_cost: Dictionary = {"gold": 30, "plank": 10, "brick": 10}
+## 지하실 무너진 벽이 같이 치워지는 승급 단계 (C-200 · C-202: 연구 뒤쪽은 2단계 몫)
+@export var cellar_wall_stage: int = 2
 ## 연구 재료 (흔한 재료 4): 밤 전투 · 채집 값은 field_rules.gd
 
 @export_group("지하 감옥 (dungeon.md)")
@@ -262,12 +391,11 @@ extends Resource
 @export var audience_on: bool = false
 
 @export_group("승급 의식 (buildings.md 3장)")
-## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3]: 영지민 수 · 피 · 금화 · 그 단계 보스 처치. 2026-12-04 영지민 30 → 20, 100 → 70
-@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "gold": 0, "boss": true}, {"residents": 70, "blood": 200, "gold": 300, "boss": true}]
+## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3] (C-202): residents 어른 영지민 · strong 경계 강적 (5칸 ♛, 서장 잿빛 송곳니는 빼고) · gate 문지기 처치 수 · 나머지는 내는 자원 (임시 값)
+@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "plank": 30, "brick": 30, "strong": 1}, {"residents": 45, "blood": 200, "gold": 300, "steel": 15, "gate": 1}]
 
 @export_group("상점 · 장날 (merchant.md, C-086)")
 ## 상인 방문: 처음 3일이 끝난 뒤 (inspection_day 다음 날부터) 다 지은 건물이 이만큼이면 · 「나중에」면 며칠 뒤 다시
-@export var shop_visit_buildings: int = 8
 @export var shop_revisit_days: int = 3
 ## 상점 문 닫는 때 (06:00부터 분, 960 = 22:00)
 @export var shop_close_minute: int = 960
@@ -278,9 +406,27 @@ extends Resource
 @export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}, {"key": "mana_ore", "amount": 5, "price": 40, "count": 1}]  # 마석 원석 묶음 (C-112)
 ## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)
 @export var shop_sell_bundle: int = 10
-@export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 12, "brick": 12, "ore": 10, "steel": 25, "grain": 4, "fish": 4, "fruit": 4,
+@export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 20, "brick": 20, "ore": 10, "steel": 45, "grain": 4, "fish": 4, "fruit": 4, "flour": 10, "bread": 15,
 	"beast_sinew": 20, "ledger_scrap": 20, "faded_scripture": 20, "ore_husk": 20, "moon_herb": 50, "shadow_silk": 60, "moon_fang": 60, "soul_ash": 60, "votive_wax": 60, "mana_ore": 60, "rune_stone": 60, "alch_oil": 50, "mana_stone": 120, "arcane_ink": 120}  # 마법 재료 10개 = 정가 50% (C-112, 임시)
 @export var market_days: PackedInt32Array = [4, 11, 18, 25]  # C-058
+## 상인 시세 (C-187, 임시 C-004): 기간 (일) · 찾는 것 ① · ② · 넘쳐 나는 것 · 장날 ③ · 같은 날 같은 물건 n번째 묶음부터 × 배율
+@export var market_period_days: int = 3
+@export var market_want_main_mult: float = 1.8
+@export var market_want_mult: float = 1.5
+@export var market_glut_mult: float = 0.6
+@export var market_fair_want_mult: float = 1.5
+@export var market_bulk_from: int = 3
+@export var market_bulk_mult: float = 0.7
+## 납품 계약 (C-187, 임시): 양 = 하루 생산량 × n (round 단위 올림, min ~ max) · 보상 = 기본 값 × 배율 · 단골 배율
+@export var contract_days_of_output: float = 2.0
+@export var contract_round: int = 5
+@export var contract_min: int = 10
+@export var contract_max: int = 60
+@export var contract_reward_mult: float = 1.3
+@export var regular_reward_mult: float = 1.2
+## 단골: 이어서 지킨 계약 수 · 기본 칸 무기 수
+@export var regular_streak: int = 3
+@export var regular_weapon_slots: int = 2
 ## 밤 재료 1종 2개 (40~60)
 @export var market_night_items: PackedStringArray = ["silver_shard", "powder"]
 ## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3). 1막엔 안 나옴 (C-086, 데이터만 남김)
@@ -305,7 +451,9 @@ extends Resource
 @export var upgrade_cost_mult: Array[float] = [1.5, 2.5]
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
-@export var production_per_level: float = 0.5
+@export var production_per_level: float = 0.2
+## 칸이 안 늘어나는 건물 (병원 등)은 그대로 +50%
+@export var production_per_level_fixed: float = 0.5
 
 @export_group("대장간 (equipment.md, buildings.md 7-2)")
 ## 강화 성공 확률 (+0→+1 … +4→+5), 실패할 때마다 다음 확률 +10%p
@@ -371,13 +519,13 @@ extends Resource
 ## 대성공 확률 = 효율 × N (효율 100% → 5%)
 @export var critical_per_efficiency: float = 0.05
 
-@export_group("사냥꾼 (C-099)")
-## 직업 → 능력치 · 스킬 · 반격 틀이 되는 유닛 (전사 = 볼크 데이터 …). 사냥꾼은 이 사본 + ★ 배율
+@export_group("모험가 (C-099)")
+## 직업 → 능력치 · 스킬 · 반격 틀이 되는 유닛 (전사 = 볼크 데이터 …). 모험가는 이 사본 + ★ 배율
 @export var hunter_jobs: Dictionary = {"warrior": "blacksmith", "archer": "hunter", "buffer": "tax_officer", "assassin": "cook", "beast": "wolf_child", "healer": "alchemist"}
 @export var hunter_job_names: Dictionary = {"warrior": "전사", "archer": "궁수", "buffer": "버퍼", "assassin": "암살자", "beast": "수인", "healer": "힐러"}
 ## ★1~5 시작 능력치 배율 (HP · 공격력)
 @export var hunter_star_mult: PackedFloat32Array = [0.8, 0.9, 1.0, 1.1, 1.25]
-## 사냥꾼 특성 (이름 · 수치 임시 C-004): id → {name, tier, text}. 효과가 있는 것: 튼튼함 · 날쌘 · 굼뜸 · 회복 빠름
+## 모험가 특성 (이름 · 수치 임시 C-004): id → {name, tier, text}. 효과가 있는 것: 튼튼함 · 날쌘 · 굼뜸 · 회복 빠름
 @export var hunter_traits: Dictionary = {
 	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 스킬 대신 웅크림"},
 	"h_slow": {"name": "굼뜸", "tier": "bad", "text": "박자 +0.3초"},
@@ -398,19 +546,29 @@ extends Resource
 ## 먹보 (C-121): 하루에 더 먹는 음식 (인분) · 못 먹으면 피로 +
 @export var hunter_glutton_food: int = 1
 @export var hunter_glutton_fatigue: int = 10
-## 사냥 길드 레벨 = 밤에 데려갈 사냥꾼 수 (영주 포함 최대 5) · 사냥꾼 숙소 레벨별 침대 · 대련장
+## 길드 레벨 = 밤에 데려갈 모험가 수 (영주 포함 최대 5) · 둘 수 있는 모험가 수 (C-195: 숙소 대신) · 대련장
 @export var guild_slots: PackedInt32Array = [2, 3, 4]
-@export var quarters_beds: PackedInt32Array = [2, 4]
-@export var training_seats: PackedInt32Array = [2, 3]
-## 대련장 (C-122): 낮에 둔 동료가 받는 경험 = 그날 밤 파티 한 명이 받은 경험 × 비율 (건물 레벨 1 · 2). 영주 레벨 − spar_level_gap까지만
-@export var spar_ratio: PackedFloat32Array = [0.6, 0.9]
+@export var guild_hold: PackedInt32Array = [3, 5, 6]
+## 모험가의 낮 일 (C-195, 임시 C-004): 쉬기 = 사는 집의 잠 회복 × 10 (집이 없으면 영주 집 바닥) · 경비 · 사냥막 일은 피로가 쌓임
+@export var hunter_rest_per_sleep: int = 10
+@export var hunter_rest_floor: int = 30
+@export var guard_fatigue: int = 10
+@export var lodge_fatigue: int = 20
+## 경비 자리 = 성문 1 + 다 지은 망루 · 석궁 망대 · 성문 시설 하나마다 1. (효과는 battle_rules.guard_defense)
+@export var guard_base_seats: int = 1
+## 사냥막 칸 (모험가만, 레벨별) · 영지민 ★ 속도에 더 곱하는 배수
+@export var lodge_seats: PackedInt32Array = [1, 2, 2]
+@export var hunter_lodge_speed: float = 1.5
+@export var training_seats: PackedInt32Array = [2, 3, 4]
+## 대련장 (C-122): 낮에 둔 동료가 받는 경험 = 그날 밤 파티 한 명이 받은 경험 × 비율 (건물 레벨 1 · 2 · 3). 영주 레벨 − spar_level_gap까지만
+@export var spar_ratio: PackedFloat32Array = [0.6, 0.9, 1.2]
 @export var spar_level_gap: int = 1
 @export var training_fatigue: int = 15
 ## 부상 (사망 없음): 낫는 날 — 병원 침대 · 치료소 · 숙소 (둘 다 없으면)
 @export var injury_days_hospital: int = 1
 @export var injury_days_clinic: int = 2
 @export var injury_days_rest: int = 4
-## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 성문 면접 사냥꾼 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
+## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 성문 면접 모험가 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
 @export var gate_hunter_day: int = 2
 @export var gate_hunter_chance: float = 0.2
 @export var lost_sup_chance: float = 0.2
@@ -428,7 +586,7 @@ extends Resource
 @export var dark_dwarf_day: int = 8
 @export var dark_were_day: int = 15
 @export var dark_slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
-## 사람 (★2 · ★3 감독 · 사냥꾼): ★3은 15일부터, 값 금화 · 피 [★2, ★3]
+## 사람 (★2 · ★3 감독 · 모험가): ★3은 15일부터, 값 금화 · 피 [★2, ★3]
 @export var dark_star3_day: int = 15
 @export var dark_person_gold: Array[int] = [80, 150]
 @export var dark_person_blood: Array[int] = [10, 20]
@@ -444,12 +602,16 @@ extends Resource
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"wood": 30, "plank": 10, "stone": 20, "gold": 50}, {"plank": 20, "brick": 15, "gold": 120, "steel": 5}],
-	"hunters_quarters": [{"plank": 10, "stone": 15}],
-	"house": [{"plank": 3, "brick": 4}],  # 벽돌 오두막 (C-148)
-	"dormitory": [{"plank": 6, "brick": 8}],  # 벽돌 숙소 (C-148)
-	"training_yard": [{"plank": 20, "brick": 10, "gold": 60}],
-	"portal": [{"mana_stone": 10, "rune_stone": 5, "arcane_ink": 5, "moon_fang": 2}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
+	"hunters_guild": [{"wood": 15, "plank": 8, "stone": 22, "brick": 4, "gold": 50}, {"plank": 14, "brick": 19, "gold": 120, "steel": 5}],
+	"hovel": [{"wood": 2, "plank": 2}, {"plank": 2, "brick": 4}],  # 집 4종 (C-188)
+	"house": [{"plank": 3, "brick": 4}, {"plank": 6, "brick": 8, "steel": 1, "gold": 30}],
+	"dormitory": [{"plank": 5, "brick": 4}, {"plank": 8, "brick": 10, "steel": 2, "gold": 40}],
+	"big_house": [{"gold": 100, "plank": 12, "brick": 15, "steel": 4}, {"gold": 150, "plank": 15, "brick": 20, "steel": 6}],
+	"training_yard": [{"plank": 12, "brick": 16, "gold": 60}, {"plank": 20, "brick": 27, "gold": 120, "steel": 4}],
+	"lord_statue": [{"brick": 30, "gold": 40}, {"brick": 50, "gold": 100}],  # 짓는 값이 커서 따로 (C-191)
+	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
+	"crossbow_tower": [{"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
+	"portal": [{"mana_stone": 10, "rune_stone": 5, "arcane_ink": 5, "moon_fang": 2}, {"mana_stone": 14, "rune_stone": 8, "arcane_ink": 8, "moon_fang": 3}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
@@ -681,7 +843,7 @@ extends Resource
 @export var skilled_traits: PackedStringArray = PackedStringArray(["diligent", "sturdy", "handy", "chatty"])
 ## 장인 (밤에서만, 한 종류 한 명): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
 @export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
-	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 사냥꾼", "hunting_lodge", "hunt"],
+	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
 	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "lumber_yard", "wood"]}
 ## 장인 포로: 설득 +30%p · 마시면 피 +40 · 하루 지나면 정체 공개
 @export var artisan_persuade_bonus: float = 0.3
@@ -1054,7 +1216,7 @@ extends Resource
 
 @export_group("복지 · 장식 (C-044)")
 ## 치료소 (C-069, 약초방을 바꿈, id herb_hut): 주인이 있으면 하루 검진 자리 (레벨별) · 혈액량 이만큼 이상만 · 혈액량 −N
-@export var checkup_slots: Array[int] = [3, 5]
+@export var checkup_slots: Array[int] = [3, 5, 7]
 @export var checkup_threshold: int = 80
 @export var checkup_cost: int = 20
 ## 치료소: 주인이 앉은 치료소가 한 채라도 있으면 빈혈 영지민 혈액량 회복 × 이만큼

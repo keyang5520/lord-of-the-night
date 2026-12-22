@@ -1,9 +1,9 @@
 class_name OpeningQuest
 extends RefCounted
-## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 사냥 길드까지 22단계 한 줄 (C-150).
+## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 길드까지 22단계 한 줄 (C-150).
 ## 단계 글 · 보상은 data/story/prologue.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
-## 브람 (C-143): 서 4칸에서 구하면 바로 동료 목록에 (침대 없음 = 영주 집 앞) · 서장 동안 늘 동행 → 사냥꾼 숙소가 생기면 입주
+## 브람 (C-143): 서 4칸에서 구하면 바로 동료 목록에 (침대 없음 = 영주 집 앞) · 서장 동안 늘 동행 → 길드가 생기면 입주
 
 const TABLE_PATH: String = "res://data/story/prologue.tres"
 ## 브람 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
@@ -111,7 +111,7 @@ func number(id: String) -> int:
 	return 0
 
 
-## 할 일 줄 글: 「서장 n/22 · 이름 — 끝 조건」. 낮에 밤 단계면 「해 질 녘을 기다림 — 성문을 누르면 넘김」 (C-150)
+## 할 일 줄 글: 「서장 n/21 · 이름 — 끝 조건」. 낮에 밤 단계면 「해 질 녘을 기다림 — 성문을 누르면 넘김」 (C-150)
 func line(night: bool) -> String:
 	var s: Dictionary = current(night)
 	if s.is_empty():
@@ -146,7 +146,7 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 	return finished
 
 
-## 영주 집 앞의 브람 (C-143): 사냥꾼 숙소 침대 수가 동료 수 이상이 되면 입주 (확인 창 없음). 들어갔으면 문장
+## 영주 집 앞의 브람 (C-143): 둘 수 있는 모험가 수 (길드)가 동료 수 이상이 되면 입주 (확인 창 없음). 들어갔으면 문장
 func settle_bram() -> String:
 	var run: RunState = _r()
 	if bram != "guest" or run == null:
@@ -154,14 +154,14 @@ func settle_bram() -> String:
 	if bram_id() == "":  # 옛 저장 (C-139 손님방): 동료 목록에 아직 없음
 		run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
 		run.sync_companions_to_territory()
-	if run.hunter_beds() < run.hunter_list.size():
+	if run.hunter_cap() < run.hunter_list.size():
 		return ""
 	bram = "joined"
-	messages.append("사냥꾼 숙소 완공: 브람이 들어갑니다. 「잘 곳만 주면 활은 영주님 거요. …약속이니까.」")
-	return "사냥꾼 숙소 완공: 브람이 들어갑니다."
+	messages.append("길드 완공: 브람이 들어갑니다. 「잘 곳만 주면 활은 영주님 거요. …약속이니까.」")
+	return "길드 완공: 브람이 들어갑니다."
 
 
-## 정식 동료가 된 브람의 사냥꾼 id ("" = 아직)
+## 정식 동료가 된 브람의 모험가 id ("" = 아직)
 func bram_id() -> String:
 	var run: RunState = _r()
 	if run == null:
@@ -229,8 +229,6 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
-		"p_lodge":
-			return bram == "joined"
 		"p_guild":
 			return run.hunter_slots() > 0
 		"p_stance":
@@ -277,7 +275,7 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 		if night != null and not night.party_ids.has(hid):
 			night.party_ids.append(hid)
 			night.bram_id = hid
-		messages.append("브람이 동행합니다. 서장 동안은 파티 칸 · 숙소와 상관없이 함께 갑니다.")
+		messages.append("브람이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
 	if id == "p_fang":
 		reveal_pending = true
 

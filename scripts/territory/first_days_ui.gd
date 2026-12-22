@@ -100,14 +100,26 @@ func show_gate(then: Callable) -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		return
-	if a.kind == "hunter":  # 사냥꾼 지원자 (C-099): 사냥꾼 숙소에 빈 침대가 있어야 받음
-		var take: Button = _button(buttons, ("동료로 받기" if scene._run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_bed_free() else "사냥꾼 숙소가 없어요", func() -> void: _accept(then, "", 0))
+	if a.kind == "hunter":  # 모험가 지원자 (C-099): 길드가 있어야 받음
+		var take: Button = _button(buttons, ("동료로 받기" if scene._run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, "", 0))
 		take.name = "GateHunterAccept"
-		take.disabled = not gate.hunter_bed_free()
+		take.disabled = not gate.hunter_room_free()
 		var away: Button = _button(buttons, "돌려보내기", func() -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		away.name = "GateReject"
+		return
+	if int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 유급으로
+		var hire: Button = _button(buttons, "계약 (금화 %d)" % int(a.fee), func() -> void: _accept(then, gate.recommended_job(a), GateLogic.AUTO_HOME))
+		hire.name = "GateHire"
+		hire.custom_minimum_size = Vector2(120, 34)
+		hire.disabled = _t.gold < int(a.fee)
+		if hire.disabled:
+			hire.tooltip_text = "금화가 모자랍니다"
+		var pass_by: Button = _button(buttons, "돌려보내기", func() -> void:
+			_said(gate.reject(0))
+			show_gate(then))
+		pass_by.name = "GateReject"
 		return
 	# 일 · 집은 고르지 않음: 추천 일 · 추천 집 (잠 회복이 좋은 빈 침대, 없으면 노숙). 바꾸려면 영지민 상태창에서
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
@@ -169,7 +181,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	inner.add_child(face)
 	if a.kind == "hunter":
-		_card_line(inner, "사냥꾼 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
+		_card_line(inner, "모험가 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
 		_card_line(inner, "직업: %s" % _t.rules.hunter_job_names.get(a.job, a.job), 15)
 		_card_line(inner, "밤 사냥에 데려갈 수 있어요", 13, Color(1, 1, 1, 0.6))
 	elif a.kind != "companion":
@@ -180,6 +192,12 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 		_card_line(inner, "특성: %s" % trait_name, 14)
 		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
 			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
+		var strip := PanelContainer.new()
+		strip.name = "FeeStrip"
+		strip.add_theme_stylebox_override("panel", MoonTheme.box(Color(GOLD, 0.22), GOLD, 1, 4))
+		inner.add_child(strip)
+		_card_line(strip, "계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.rules.wage_skilled], 14, GOLD)
 	return card
 
 
@@ -277,7 +295,7 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 
 func _accept(then: Callable, job: String, home: int) -> void:
 	_said(_t.gate.accept(0, job, home))
-	for h: Dictionary in _t.gate.take_hunters():  # 사냥꾼 지원자 (C-099)
+	for h: Dictionary in _t.gate.take_hunters():  # 모험가 지원자 (C-099)
 		scene._run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "성문 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
 	for unit_id: String in _t.gate.take_joined():
 		scene._run.recruit(unit_id)

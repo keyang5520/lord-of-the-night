@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_nwd52"]
+
+[resource]
+script = ExtResource("1_nwd52")
+id = "store_big"
+display_name = "대형 창고"
+glyph = "곳"
+row = 3
+col = 0.02
+lane_row = 1
+step = 3
+parents = PackedStringArray("store_mid")
+opens_building = PackedStringArray()
+cost = {
+"brick": 6,
+"plank": 6
+}
+hours = 10
+note = "중형 창고 → 대형 창고 (C-191)"

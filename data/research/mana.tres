@@ -13,6 +13,7 @@ parents = PackedStringArray("mana_cut", "alchemy")
 opens_building = PackedStringArray("mana_plant")
 cost = {
 "alch_oil": 1,
+"gold": 60,
 "mana_ore": 4,
 "rune_stone": 3
 }

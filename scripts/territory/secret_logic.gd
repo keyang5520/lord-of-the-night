@@ -536,9 +536,14 @@ func near_castle_count() -> int:
 	var t: TerritoryLogic = _terr()
 	var n: int = 0
 	for p in t.book.people:
-		if int(p.home) != 0 and t.book.home_center(p).distance_to(t.castle_center()) <= t.rules.castle_radius:
+		if is_near_castle(p):
 			n += 1
 	return n
+
+
+func is_near_castle(p: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	return int(p.home) != 0 and t.book.home_center(p).distance_to(t.castle_center()) <= t.rules.castle_radius
 
 
 ## 지금 의심 단계의 소문 한 줄 (광장 축제 대화, C-068). 없으면 ""
@@ -556,12 +561,18 @@ func _rumors() -> PackedStringArray:
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
-	add(t.book.people.size() / r.suspicion_growth_per, "성장")
-	add(near_castle_count() * r.suspicion_near_castle, "성 이웃")
+	var heads: float = 0.0  # 밤의 장원 사람은 절반 (C-188)
+	var near: float = 0.0
+	for p in t.book.people:
+		heads += t.book.suspicion_share(p)
+		if is_near_castle(p):
+			near += t.book.suspicion_share(p)
+	add(floori(heads / r.suspicion_growth_per), "성장")
+	add(floori(near * r.suspicion_near_castle), "성 이웃")
 	var inform: float = float(scale_effect("inform", 0.0))
 	if inform > 0.0:  # 밀고: 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10, 그 사람 떠남 (C-158)
 		for p in t.book.people.duplicate():
-			if t.book.attitude(p) == "grudge" and t.rng.randf() < r.informant_chance * inform:
+			if t.book.attitude(p) == "grudge" and t.rng.randf() < r.informant_chance * inform * t.book.suspicion_share(p):
 				add(r.informant_value, "밀고")
 				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
 				t.book.remove(p)
@@ -632,6 +643,7 @@ func pay_tithe() -> String:
 	if tithe_block_reason() != "":
 		return ""
 	var cost: int = tithe_cost()
+	t.wages.tag("spent", "헌금")
 	t.gold -= cost
 	tithe_day = t.day
 	t.band_events.promise_until = -1  # 약속한 헌금을 냄 (C-162)

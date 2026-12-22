@@ -418,7 +418,7 @@ func _fill_companions() -> void:
 		var empty: Label = _label("아직 동료가 없습니다" if none else "아직 %s 없습니다" % ("감독관이" if _comp_tab == "sup" else "동료가"), 14, Color(1, 1, 1, 0.8))
 		empty.name = "CompanionsEmpty"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if _comp_tab == "sup" 			else "동료: 사냥꾼 숙소가 있으면 성문 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
+		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if _comp_tab == "sup" 			else "동료: 길드가 있으면 성문 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
 		how.name = "CompanionsHow"
 		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
@@ -442,7 +442,13 @@ func _fill_companions() -> void:
 			if Units.exists(id):  # 유닛 데이터가 있는 동료만 상태창 (무작위 감독관은 전투 유닛이 없음)
 				var unit_id: String = id
 				card.pressed.connect(func() -> void: show_status(unit_id))
-			grid.add_child(card)
+			if _comp_tab == "hunter" and run.territory != null:  # 낮 일 · 집 (C-195)
+				var cell := VBoxContainer.new()
+				cell.add_child(card)
+				cell.add_child(CompanionCards.duty_row(run, id, refresh))
+				grid.add_child(cell)
+			else:
+				grid.add_child(card)
 		_content.add_child(pad)
 	if not ids.is_empty():
 		_content.add_child(CompanionCards.legend())

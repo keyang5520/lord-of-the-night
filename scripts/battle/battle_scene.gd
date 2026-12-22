@@ -223,7 +223,7 @@ func _load_intro() -> BattleIntroData:
 	return load(path) as BattleIntroData if ResourceLoader.exists(path) else null
 
 
-## 동료 지휘가 열렸나 (C-156): 전체 명령 = 이 전투 동료 2명 이상 · 지명 = 사냥 길드 2레벨 (런이 없으면 = 전투 선택 메뉴 · 테스트, 열림).
+## 동료 지휘가 열렸나 (C-156): 전체 명령 = 이 전투 동료 2명 이상 · 지명 = 길드 2레벨 (런이 없으면 = 전투 선택 메뉴 · 테스트, 열림).
 ## 켜 둔 전체 명령은 다음 전투에도 (GameState.battle_command)
 func _open_command(run: RunState) -> void:
 	var companions: int = _logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord).size()
@@ -264,7 +264,7 @@ func _begin(tough: bool) -> void:
 		GameState.first("first_witness")
 	if _logic.enemy_first:  # 처음 기습당함 (C-143) · 사냥 접근에서 들킴 (C-165)
 		GameState.first("first_ambush")
-	if _logic.command_open:  # 동료 지휘가 열림 (C-156): 처음 동료 2명 · 처음 사냥 길드 2레벨
+	if _logic.command_open:  # 동료 지휘가 열림 (C-156): 처음 동료 2명 · 처음 길드 2레벨
 		GameState.first("first_command", "CommandBar")
 	if _logic.appoint_open and GameState.run != null:
 		GameState.first("first_appoint", "CmdAppoint")

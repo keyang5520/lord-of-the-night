@@ -48,6 +48,8 @@ extends Resource
 @export_group("뱀파이어 건물 (C-011)")
 ## 매일 06:00 피 유지비 (모자라면 그날 꺼짐). upkeep_kin = 혈족 1명당 더 (혈족 회랑)
 @export var upkeep_blood: int = 0
+## 하루 유지비 금화 (06:00, C-186)
+@export var upkeep_gold: int = 0
 @export var upkeep_kin: int = 0
 ## 주변 영지민 기분 (aura_text가 있을 때만). 반경 0 = 영지 전체 영지민 (공포는 통치 저울 하나, C-157)
 @export var aura_radius: float = 0.0
@@ -62,6 +64,8 @@ extends Resource
 @export var slots_build: int = 0
 ## 레벨마다 칸 +N (건축소 2 → 3 → 4, C-059)
 @export var slots_per_level: int = 0
+## 레벨로 늘어나는 칸의 끝 (0 = 끝 없음, C-194: 1명짜리 생산 건물은 1 · 2 · 2)
+@export var slots_max: int = 0
 ## 칸에 앉은 사람을 부르는 이름 (건물 창 「요리사 1/1」, 임시 이름)
 @export var worker: String = ""
 ## 집 (residents.md 8장, C-020 · C-062): 정원 · 방 수. beds > 0이면 집
@@ -125,7 +129,8 @@ func slots(kind: String, level: int = 1) -> int:
 			base = slots_food
 		"build":
 			base = slots_build
-	return base + (slots_per_level * maxi(level - 1, 0) if base > 0 else 0)
+	var n: int = base + (slots_per_level * maxi(level - 1, 0) if base > 0 else 0)
+	return mini(n, maxi(slots_max, base)) if slots_max > 0 else n
 
 
 ## 칸이 있는 일 (owner_job() · "gather" · "food" · "build" 중 하나, 없으면 "")

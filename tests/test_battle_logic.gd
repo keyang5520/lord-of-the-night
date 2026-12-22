@@ -1276,7 +1276,7 @@ func _test_levelup_skills() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 11
 	run.start()
-	var hb: String = run.add_hunter(3, "warrior")  # C-099: 레벨업 스킬은 사냥꾼 (전사 = 볼크 틀)
+	var hb: String = run.add_hunter(3, "warrior")  # C-099: 레벨업 스킬은 모험가 (전사 = 볼크 틀)
 	run.prologue = false
 	_check(run.next_skill_pick().is_empty(), "1레벨엔 고를 것 없음")
 	run.levels[hb] = 2

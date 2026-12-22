@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_xcird"]
+
+[resource]
+script = ExtResource("1_xcird")
+id = "blood_altar_2"
+display_name = "붉은 제단"
+glyph = "붉"
+row = 5
+col = 1.4
+lane = "blood"
+lane_row = 1
+step = 5
+parents = PackedStringArray("blood_altar")
+opens_building = PackedStringArray()
+effect = {
+"altar_level": 1
+}
+cost = {
+"faded_scripture": 4,
+"gold": 30,
+"soul_ash": 2
+}
+hours = 22
+lab_level = 2
+note = "영주 각성 2단계까지"

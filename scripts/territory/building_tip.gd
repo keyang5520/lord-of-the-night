@@ -27,17 +27,19 @@ static func for_building(t: TerritoryLogic, b: Dictionary) -> String:
 	if b.is_empty():
 		return ""
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
-	var name: String = t.home_name(b) if data.beds > 0 else data.display_name
+	var name: String = t.home_name(b)
 	var lines: PackedStringArray = [_head(data, int(b.get("level", 1)), name)]
 	lines.append(LINE)
-	if name != data.display_name:  # 벽돌 집 (C-148 집 2레벨): 1레벨 설명 대신 지금 값
+	if data.beds > 0:  # 집 (C-188): 지금 단계 값
 		lines.append("• 어른 %d명" % t.home_beds(b))
 		lines.append("• 잠 회복 −%d/시간" % t.home_sleep(b))
 		var kind: Array = t.home_mood_of(b)
 		if not kind.is_empty():
-			lines.append("• 기분 %+d 「%s」" % [int(kind[1]), String(kind[0])])
+			lines.append("• 기분 %+d" % int(kind[1]))
 		if t.home_beds(b) == 2 and data.rooms <= 1:
-			lines.append("• 남녀 한 쌍이면 ♥ 짝")
+			lines.append("• 둘이 살면 기분 %+d · 남녀 한 쌍이면 ♥ 짝" % t.rules.home_together_mood)
+		if t.wages.upkeep_of(b) > 0:
+			lines.append("[color=%s]유지비: 금화 %d/일 (모자라면 그날 집 기분 보너스 없음)[/color]" % [RED, t.wages.upkeep_of(b)])
 	else:
 		_body(lines, t, data)
 	lines.append(LINE)
@@ -96,6 +98,8 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 	var upkeep: PackedStringArray = []
 	if data.upkeep_blood > 0:
 		upkeep.append("피 %d/일" % data.upkeep_blood)
+	if data.upkeep_gold > 0:  # C-186
+		upkeep.append("금화 %d/일" % data.upkeep_gold)
 	if data.upkeep_kin > 0:
 		upkeep.append("혈족 1명당 피 %d/일 (지금 혈족 %d명)" % [data.upkeep_kin, t.kin_count()])
 	if not upkeep.is_empty():
@@ -110,6 +114,8 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 		return "지금: 공사 현장 · 건축공을 기다림"
 	if b.days_left > 0:
 		return "지금: 짓는 중 · %d초 남음" % t.build_minutes_left(b)
+	if t.wages.upkeep_short(b) and data.beds == 0:
+		return "[color=%s]지금: 유지비가 밀려 멈춤 (내일 06:00에 다시)[/color]" % RED
 	if not t.is_on(b):
 		return "[color=%s]지금: 피 부족으로 꺼짐 (내일 06:00에 다시 유지비)[/color]" % RED
 	if data.slots_owner > 0 and not t.has_owner(b):

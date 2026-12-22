@@ -31,6 +31,10 @@ var stock_of: Dictionary = {}
 var incoming: Dictionary = {}
 ## 지도 위에서 일하는 영지민: "p:<id>" → {key, kind ("seat"), who, home (앉은 건물 uid), cell, path, step, step_cost, task, work, wait, eff}
 var agents: Dictionary = {}
+## 산책 (C-197) 주사위: 게임 결과에 안 섞이게 따로
+var _stroll_rng := RandomNumberGenerator.new()
+## 방금 옮긴 건물에서 일하던 영지민 id (화면이 「!?」를 띄우고 비움, C-188)
+var startled: Array[int] = []
 ## 한 번이라도 생긴 재고 자원 (자원 바 펼침 목록은 이것만 보임, C-079): 자원 → true
 var seen: Dictionary = {}
 ## 오늘 06:00부터 들어온 양 · 나간 양 (펼침 목록 줄 툴팁 「오늘 +14 · −6」, C-079): 자원 → 수
@@ -419,15 +423,23 @@ func building_moved(uid: int, old_door: Vector2i) -> void:
 	dirty = true
 	_doors.clear()
 	var new_door: Vector2i = door(uid)
+	startled.clear()
+	if new_door == old_door:
+		return
 	for a: Dictionary in agents.values():
 		var mine: bool = int(a.home) == uid or int(a.task.get("uid", -1)) == uid
-		if a.path.is_empty():
-			if mine and a.cell == old_door:
-				a.cell = new_door
-				a.step = 0.0
-				a.step_cost = 0.0
-		elif (a.path as Array)[-1] == old_door:
-			_go(a, new_door)
+		var here: bool = a.path.is_empty() and mine and a.cell == old_door
+		if not here and (a.path.is_empty() or (a.path as Array)[-1] != old_door):
+			continue
+		if not _go(a, new_door):
+			a.cell = new_door  # 길이 막힘: 바로 옮김
+			a.path = [] as Array[Vector2i]
+			a.step = 0.0
+			a.step_cost = 0.0
+		elif here:  # 일하다 건물이 사라짐 (C-188): 「!?」 잠깐 멈췄다가 새 문으로 걸어감 (하던 일은 그대로 이어짐)
+			a.daze = _rules().move_daze_min
+			if String(a.key).begins_with("p:"):
+				startled.append(int(a.who.id))
 
 
 ## a를 target으로 보냄. 못 가면 false
@@ -457,6 +469,7 @@ func _next_step(a: Dictionary) -> void:
 		cost /= _terr().road_speed()  # 도로에서 도로로 걸으면 빠름 (C-052)
 	if _scared_near_castle(a):  # 태도 「겁먹음」: 영주 집 가까이선 서둘러 지나감 (C-158)
 		cost /= 1.0 + _rules().attitude_scared_walk
+	cost *= float(a.get("slow", 1.0))  # 산책은 느긋하게 (C-197)
 	a.step_cost = cost
 	a.step = cost
 
@@ -488,7 +501,7 @@ func _move(a: Dictionary) -> bool:
 func draw_pos(a: Dictionary, frac: float = 0.0) -> Vector2:
 	var half := Vector2(0.5, 0.5)
 	var from := Vector2(a.cell)
-	if a.path.is_empty() or a.step_cost <= 0.0:
+	if a.path.is_empty() or a.step_cost <= 0.0 or int(a.get("daze", 0)) > 0:
 		return from + half
 	var budget: float = clampf(frac, 0.0, 1.0) / maxf(_rules().walk_minutes, 0.01)
 	var step: float = a.step
@@ -501,20 +514,20 @@ func draw_pos(a: Dictionary, frac: float = 0.0) -> Vector2:
 		from = to
 		if i + 1 < a.path.size():
 			var d: Vector2i = a.path[i + 1] - a.path[i]
-			cost = 1.4142 if d.x != 0 and d.y != 0 else 1.0
+			cost = (1.4142 if d.x != 0 and d.y != 0 else 1.0) * float(a.get("slow", 1.0))
 			step = cost
 	return from + half
 
 
 ## 걷는 중인가 (그림: 통통 흔들림)
 func is_walking(a: Dictionary) -> bool:
-	return not a.path.is_empty() and a.step_cost > 0.0
+	return not a.path.is_empty() and a.step_cost > 0.0 and int(a.get("daze", 0)) <= 0
 
 
 ## 지금 제자리에서 하는 일 (그림: 도구 휘두르기). {} = 걷는 중 · 쉬는 중.
 ## act: build(망치, 건축공) · craft(건물 일, b = 건물 id). at: 일하는 대상의 칸 좌표 (얼굴 방향)
 func action(a: Dictionary) -> Dictionary:
-	if a.is_empty() or is_walking(a):
+	if a.is_empty() or not a.path.is_empty():
 		return {}
 	var t: TerritoryLogic = _terr()
 	var task: Dictionary = a.task
@@ -547,7 +560,9 @@ func _sync_agents() -> void:
 	var t: TerritoryLogic = _terr()
 	var want: Dictionary = {}
 	var evening: bool = t.life != null and t.life.evening()  # 광장 축제 중 (C-068): 모인 사람은 광장에 (일 안 함)
+	var here: Dictionary = {}  # 아직 영지에 있는 사람
 	for p in t.book.people:
+		here[int(p.id)] = true
 		if evening or not t.book.works_in(p, "day") or not p.get("on_shift", true):
 			continue
 		if int(p.work) != 0:
@@ -559,6 +574,15 @@ func _sync_agents() -> void:
 	var walk_from: Dictionary = {}
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
+		if a.kind == "stroll":  # 산책 (C-197): 일이 생기면 그 자리에서 바로 일하러, 쉬어야 하면 집으로
+			if want.has(key):
+				walk_from[key] = a.cell
+				agents.erase(key)
+			elif evening or not here.has(int(a.who.id)):
+				agents.erase(key)
+			elif not _strolls(a.who):
+				_to_home(a)
+			continue
 		if a.kind == "home":  # 집으로 걷는 중 (C-078): 일하러 가야 하면 그 자리에서 바로 일꾼으로, 아니면 계속 걸음
 			if want.has(key):
 				walk_from[key] = a.cell
@@ -566,17 +590,55 @@ func _sync_agents() -> void:
 			continue
 		if a.task.get("type", "") == "eat" and want.has(key):
 			continue  # 밥 먹는 중엔 일자리가 바뀌어도 다 먹고 바꿈
-		if not want.has(key) or want[key][1] != a.home:
+		if want.has(key):
+			if want[key][1] != a.home:  # 일자리가 바뀜 (C-191): 영주 집 · 집이 아니라 지금 서 있는 자리에서 새 일터로
+				walk_from[key] = a.cell
+				agents.erase(key)
+		elif key.begins_with("p:") and not evening and here.has(int(a.who.id)):  # 일을 뺌 (C-191): 서 있던 자리에서 집까지 걸어감
+			_to_home(a)
+		else:
 			agents.erase(key)
 	for key: String in want:
 		if agents.has(key):
 			continue
 		var who: Dictionary = want[key][0]
-		var start: Vector2i = door(CASTLE)
-		if key.begins_with("p:"):
-			start = Vector2i(walk_from.get(key, rest_door(who)))  # 걷던 사람은 걷던 자리에서 (C-078)
+		var start: Vector2i = walk_from[key] if walk_from.has(key) else (rest_door(who) if key.begins_with("p:") else door(CASTLE))  # 지금 있는 자리에서 (C-078 · C-191)
 		agents[key] = {"key": key, "kind": "seat" if key.begins_with("p:") else "super", "who": who, "home": want[key][1], "cell": start, "path": [] as Array[Vector2i],
 			"step": 0.0, "step_cost": 0.0, "task": {}, "work": 0.0, "wait": 0, "eff": _eff(key, who)}
+	if evening:
+		return
+	for p in t.book.people:  # 일 없는 영지민은 마을을 돌아다님 (C-197). home −1 = 맡은 건물 없음
+		var key: String = "p:%d" % int(p.id)
+		if not agents.has(key) and _strolls(p):
+			agents[key] = {"key": key, "kind": "stroll", "who": p, "home": -1, "cell": rest_door(p), "path": [] as Array[Vector2i],
+				"step": 0.0, "step_cost": 0.0, "task": {"type": "stroll"}, "work": 0.0, "wait": _stroll_rng.randi_range(0, _rules().stroll_wait[0]), "eff": 1.0, "slow": _rules().stroll_slow}
+
+
+## 산책하는 사람인가 (C-197): 일할 수 있는데 칸이 없는 영지민. 태업 중 · 건축소 앞에서 기다리는 첫 건축공 토빈은 빼고
+func _strolls(p: Dictionary) -> bool:
+	var t: TerritoryLogic = _terr()
+	if not t.book.idle_reason(p) in ["none", "no_seat"] or t.wages.striking(p):
+		return false
+	return int(p.home) != 0 or int(p.get("stand", 0)) == 0 or t.by_uid(int(p.stand)).is_empty()
+
+
+## 산책 1분: 잠깐 서 있다가 다음 곳으로 — 다 지은 건물 앞이나 가까운 빈 땅
+func _stroll(a: Dictionary) -> void:
+	a.wait = int(a.wait) - 1
+	if int(a.wait) > 0:
+		return
+	var r: TerritoryRules = _rules()
+	a.wait = _stroll_rng.randi_range(r.stroll_wait[0], r.stroll_wait[1])
+	var spots: Array[Dictionary] = _terr().buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0)
+	var near: Vector2i = a.cell
+	var reach: int = r.stroll_reach
+	if not spots.is_empty() and _stroll_rng.randf() < 0.6:
+		near = door(int(spots[_stroll_rng.randi_range(0, spots.size() - 1)].uid))
+		reach = 2
+	for i in 6:
+		var to: Vector2i = near + Vector2i(_stroll_rng.randi_range(-reach, reach), _stroll_rng.randi_range(0 if reach == 2 else -reach, reach))
+		if to != a.cell and walkable(to) and _go(a, to):
+			return
 
 
 func _eff(key: String, who: Dictionary) -> float:
@@ -605,10 +667,14 @@ func tick() -> void:
 		_rebuild()
 	_sync_agents()
 	_lord_builds()
+	_hunt_tick()
 	var arrived: Array[String] = []
 	for a: Dictionary in agents.values():
 		if int(a.get("eat_wait", 0)) > 0:
 			a.eat_wait = int(a.eat_wait) - 1
+		if int(a.get("daze", 0)) > 0:  # 건물이 옮겨져 어리둥절 (C-188)
+			a.daze = int(a.daze) - 1
+			continue
 		if not a.path.is_empty() and _idle_builder(a):
 			_find_site(a)  # 건축소로 돌아가던 건축공: 현장이 있으면 걷던 자리에서 방향을 바꿈 (C-100)
 		if not a.path.is_empty() and not _move(a):
@@ -619,7 +685,9 @@ func tick() -> void:
 		if a.task.get("type", "") == "eat":
 			_do_eat(a)
 			continue
-		if a.kind == "super":
+		if a.kind == "stroll":
+			_stroll(a)
+		elif a.kind == "super":
 			_supervise(a)
 		else:
 			_seat(a)
@@ -791,7 +859,7 @@ func produce_res(b: Dictionary) -> String:
 func produce_minutes(b: Dictionary) -> float:
 	var t: TerritoryLogic = _terr()
 	var base: float = float(_rules().produce_minutes.get(b.id, 0))
-	var eff: float = t.efficiency(b) * (1.0 + _rules().production_per_level * (int(b.get("level", 1)) - 1))
+	var eff: float = t.efficiency(b) * (1.0 + t.level_step(String(b.id)) * (int(b.get("level", 1)) - 1))
 	return base / maxf(eff, 0.01)
 
 
@@ -840,10 +908,10 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	elif b.id == "lumber_yard" and t.special(b, "wolf_child"):  # 루 감독: 나무 ×2 (C-059 7장)
 		times = _rules().supervise_wood
 	var amount: int = times * int(_rules().produce_amount.get(b.id, 1))
-	# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 사냥꾼 고기 · 숲의 노파 나무 ×2 (후계자는 50%로) · 드워프식 용광로 강철 ×1.5
-	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "hunting_lodge", "lumber_yard"] else 0.0
+	# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 어부 생선 · 숲의 노파 나무 ×2 (후계자는 50%로) · 드워프식 용광로 강철 ×1.5
+	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "fishing_hut", "lumber_yard"] else 0.0
 	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
-		bonus += _rules().furnace_iron
+		bonus += _rules().furnace_iron + t.level_bonus("blast_furnace")
 	while bonus > 0.0:
 		if bonus >= 1.0 or t.rng.randf() < bonus:
 			amount += int(_rules().produce_amount.get(b.id, 1))
@@ -994,6 +1062,27 @@ func order_rest(uid: int) -> bool:
 	return not b.is_empty() and stop_reason(b) == "order"
 
 
+## 사냥막 1분 (C-195): 「사냥막 일」 모험가들이 같이 고기 하나를 잡음 (걷는 시간 · 끼니 없음)
+func _hunt_tick() -> void:
+	var t: TerritoryLogic = _terr()
+	if t.hunters.is_empty():
+		return
+	for b in t.buildings:
+		if b.id != "hunting_lodge" or not t.is_on(b) or t.wages.upkeep_short(b) or stop_reason(b) != "":
+			continue
+		var crew: Array[Dictionary] = t.lodge_crew(int(b.uid))
+		if crew.is_empty():
+			continue
+		var left: float = float(b.get("hunt_left", 0.0))
+		if left <= 0.0:
+			left = produce_minutes(b)
+		for h in crew:
+			left -= t.hunter_speed(h)
+		b.hunt_left = left
+		if left <= 0.0:
+			_produce_one(b, "day")
+
+
 func _notify(b: Dictionary, res: String, n: int) -> void:
 	deposits.append({"res": res, "n": n, "pos": _terr().center_of(b), "uid": int(b.uid)})  # uid: 일꾼 머리 위 +n (C-179)
 	if deposits.size() > 40:  # 화면이 안 가져가면 (빨리 감기 · 테스트) 오래된 것부터 버림
@@ -1005,6 +1094,8 @@ func _seat(a: Dictionary) -> void:
 	var b: Dictionary = t.by_uid(a.home)
 	if b.is_empty() or b.days_left > 0:
 		return
+	if t.wages.upkeep_short(b):
+		return  # 유지비가 밀려 오늘 멈춤 (C-186)
 	if b.id == "carpenter":
 		_carpenter(a, b)
 		return
@@ -1143,6 +1234,8 @@ func walk_home(p: Dictionary) -> void:
 
 func _to_home(a: Dictionary) -> void:
 	a.kind = "home"
+	a.home = int(a.who.home) if int(a.home) < 0 else int(a.home)
+	a.erase("slow")
 	a.task = {"type": "home"}
 	a.work = 0.0
 	if not _go(a, rest_door(a.who)) or a.path.is_empty():

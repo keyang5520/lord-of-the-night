@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_tkrj8"]
+
+[resource]
+script = ExtResource("1_tkrj8")
+id = "fine_home"
+display_name = "고급 주거"
+glyph = "층"
+row = 5
+col = 1.1
+lane = "home"
+step = 5
+parents = PackedStringArray("masonry")
+opens_building = PackedStringArray()
+cost = {
+"brick": 8,
+"plank": 6
+}
+hours = 8
+lab_level = 2
+note = "연립 주택 → 이층 저택"

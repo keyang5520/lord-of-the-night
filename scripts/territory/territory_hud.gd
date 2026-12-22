@@ -391,9 +391,9 @@ func _refresh_people() -> void:
 	for b in _t.buildings:
 		if _t.is_home(b):
 			hearts += book.pairs_in(b)
-	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, maxi(room - (_t.residents - homeless), 0), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
+	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, _t.free_adult_beds(), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
-	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (움막 2 · 오두막 2 · 공동 숙소 8 · 큰 집 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
+	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸. 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
@@ -1078,7 +1078,7 @@ func _castle_popup(box: VBoxContainer) -> void:
 	_popup_off(box, "저장 (지금은 해 질 녘 출발 때 자동 저장)")
 
 
-## 영주 각성 (C-050): 피 60 → 100 → 150 차례로, 1막 최대 3번
+## 영주 각성 (C-050): 피 60 → 100 → 150 차례로, 1막 최대 3번. 하는 곳은 지하실 피의 제단 (C-201) — 여기선 그리로 데려감
 func _awaken_button(box: VBoxContainer) -> void:
 	var run: RunState = scene._run
 	if run == null:
@@ -1089,9 +1089,8 @@ func _awaken_button(box: VBoxContainer) -> void:
 	var next: String = RunState.AWAKEN_TEXT[run.awakening]
 	var reason: String = run.awaken_block_reason()
 	var button: Button = _popup_button(box, "영주 각성 %d/3 — 피 %d: %s" % [run.awakening, run.awaken_cost(), next], func() -> void:
-		scene._log(run.awaken())
 		close_popup()
-		scene._refresh(), reason != "", reason if reason != "" else "피를 써서 영주가 강해집니다 (되돌릴 수 없음)")
+		scene.open_altar(), _t.research.facility_level("altar") == 0, reason if reason != "" else "지하실 피의 제단으로 (피를 써서 영주가 강해집니다)")
 	button.name = "Awaken"
 
 

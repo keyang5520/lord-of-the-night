@@ -267,7 +267,7 @@ func _build_all() -> void:
 		_make_equipment(row)
 	for row in _read_csv("masters.csv"):  # ★5 감독 (C-099 6장)
 		_make_master(row)
-	for row in _read_csv("hunters.csv"):  # 이름 있는 사냥꾼 ★4 (C-099 5장)
+	for row in _read_csv("hunters.csv"):  # 이름 있는 모험가 ★4 (C-099 5장)
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
@@ -512,6 +512,7 @@ func _make_building(row: Dictionary) -> void:
 	building.ruin_only = row.get("ruin_only", "") == "true"
 	building.category = row.get("category", "")
 	building.upkeep_blood = int(row.get("upkeep_blood", "0"))
+	building.upkeep_gold = int(row.get("upkeep_gold", "0"))
 	building.upkeep_kin = int(row.get("upkeep_kin", "0"))
 	building.aura_radius = float(row.get("aura_radius", "0"))
 	building.aura_mood = int(row.get("aura_mood", "0"))
@@ -522,6 +523,7 @@ func _make_building(row: Dictionary) -> void:
 	building.slots_food = int(row.get("slots_food", "0"))
 	building.slots_build = int(row.get("slots_build", "0"))  # C-059 건축소
 	building.slots_per_level = int(row.get("slots_per_level", "0"))
+	building.slots_max = int(row.get("slots_max", "0"))
 	building.worker = row.get("worker", "")
 	building.purpose = row.get("purpose", "")
 	if building.purpose == "":
@@ -622,7 +624,7 @@ func _make_night_event(row: Dictionary) -> void:
 	_save(ev, "res://data/night_events/%s.tres" % ev.id)
 
 
-## 이름 있는 ★4 · ★5 (C-099 · C-123): 감독관 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 (hunters.csv) · 명인 (masters.csv) → data/rescues/<id>.tres. 데려오는 길은 영입 쪽지 (quests.csv named:<id>)
+## 이름 있는 ★4 · ★5 (C-099 · C-123): 감독관 (companions.csv rescue_ 열) · 이름 있는 모험가 (hunters.csv) · 명인 (masters.csv) → data/rescues/<id>.tres. 데려오는 길은 영입 쪽지 (quests.csv named:<id>)
 const RESCUE_NEEDS: Array[String] = ["built", "level", "gold", "mood", "checkups", "wins", "visits", "bed", "day", "flag"]
 const MASTER_EFFECTS: Array[String] = ["eff", "training_x2", "text"]
 const HUNTER_JOBS: Array[String] = ["warrior", "archer", "buffer", "assassin", "beast", "healer"]
@@ -640,7 +642,7 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 	r.guard = row[prefix + "guard"]
 	r.quote = row[prefix + "quote"]
 	if kind == "hunter" and not job in HUNTER_JOBS:
-		_error("사냥꾼 %s: 모르는 직업 '%s'" % [id, job])
+		_error("모험가 %s: 모르는 직업 '%s'" % [id, job])
 	for part in r.need.split(";", false):
 		if not part.get_slice(":", 0) in RESCUE_NEEDS:
 			_error("구출 %s: 모르는 조건 '%s'" % [id, part])
@@ -1100,10 +1102,11 @@ func _make_research(rows: Array) -> void:
 			r.cost[key] = int(entry.get_slice(":", 1))
 		r.hours = int(row.hours)
 		r.lab_level = int(row.lab_level)
+		r.need_stage = maxi(int(row.get("need_stage", "1")), 1)  # C-201: 영지 단계
 		r.note = row.note
 		r.act = maxi(int(row.get("act", "1")), 1)  # C-170: 2막 칸 (1막엔 숨김)
 		r.lane = String(row.get("lane", "material"))  # C-180: 연구 창 갈래
-		if not r.lane in ["material", "life", "food"]:
+		if not r.lane in ["material", "life", "food", "home", "blood"]:
 			_error("연구 %s: 모르는 갈래 '%s'" % [row.id, r.lane])
 		r.lane_row = int(row.get("lane_row", "0"))
 		r.step = clampi(int(row.get("step", "1")), 1, 7)

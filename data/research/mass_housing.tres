@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_5fv8m"]
+
+[resource]
+script = ExtResource("1_5fv8m")
+id = "mass_housing"
+display_name = "대규모 수용"
+glyph = "숙"
+row = 2
+col = 1.2
+lane = "home"
+lane_row = 1
+step = 2
+parents = PackedStringArray("home_expand_1")
+opens_building = PackedStringArray("dormitory")
+cost = {
+"stone": 9,
+"wood": 5
+}
+hours = 5

@@ -9,7 +9,7 @@ const HAIRS: Array[Color] = [Color("2b1d14"), Color("6b3e1f"), Color("b5833d"), 
 const CLOTHES: Array[Color] = [Color("5a3d2b"), Color("3d5a3a"), Color("3a4a6b"), Color("6b3a3a"), Color("55506a"), Color("7a6a40"), Color("d8d2c4"), Color("2a2530")]
 const EYE: Color = Color("1a1214")
 ## 소품: "" 없음 · helmet 투구 · hood 두건 · hat 챙 모자 · chef_hat 요리사 모자 · beard 수염 · wolf_ears 늑대 귀 · long 긴 머리 · glasses 안경
-## 이름 있는 동료 · 사냥꾼 · 명인: id → [피부, 머리, 옷, 소품, (옷 소품 색)]
+## 이름 있는 동료 · 모험가 · 명인: id → [피부, 머리, 옷, 소품, (옷 소품 색)]
 const NAMED: Dictionary = {
 	"blacksmith": [1, 1, 0, "beard"], "hunter": [0, 2, 1, "hood"], "tax_officer": [0, 0, 2, "hat"],
 	"cook": [1, 5, 3, "chef_hat"], "wolf_child": [2, 4, 0, "wolf_ears"], "alchemist": [0, 4, 4, "glasses"],
@@ -45,7 +45,7 @@ static func supervisor(id: String, master: String, fit: String) -> Texture2D:
 	return _mixed(id, Array(BUILDING_PROPS.get(fit, ["", "beard", "hood", "hat", "long"])))
 
 
-## 사냥꾼 얼굴: 이름 있는 사냥꾼 (named id) / 무작위 (id · 직업으로)
+## 모험가 얼굴: 이름 있는 모험가 (named id) / 무작위 (id · 직업으로)
 static func hunter(id: String, named: String, job: String) -> Texture2D:
 	if NAMED.has(named):
 		return _named(named)

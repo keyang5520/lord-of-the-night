@@ -332,22 +332,49 @@ func b_hunting_lodge():
 	return p
 
 
-# 낚시터 1x2: 말뚝 위 오두막 + 물 + 낚싯대 + 생선
+# 낚시터 7x7칸 (C-191): 흙 둔치 + 큰 못 + 청록 지붕 오두막 + 못 위로 나온 잔교 · 조각배 · 생선 말리는 줄
 func b_fishing_hut():
-	var p = mk(16, 40)
-	p.rect(1, 26, 14, 13, P.WATER[1])
-	for k in 4:
-		p.hline(2 + k * 3, 29 + k * 3, 3, P.WATER[0])
-	p.rect(1, 26, 14, 2, P.WOOD[0]); p.hline(1, 28, 14, P.WOOD[2])  # 잔교
-	for i in [2, 7, 13]:
-		p.vline(i, 29, 7, P.WOOD[2])
-	p.wall_planks(3, 16, 11, 10, P.WOOD)
-	p.roof_side(3, 8, 11, 8, P.TEAL)
-	p.door(7, 20, 3, 6)
-	# 낚싯대
-	p.line(13, 26, 15, 12, P.WOOD[2]); p.vline(15, 12, 18, Color(1, 1, 1, 0.5))
-	# 생선
-	p.rect(1, 18, 2, 1, P.STONE[0]); p.rect(1, 21, 2, 1, P.STONE[0]); p.vline(1, 16, 6, P.OUT)
+	var p = mk(56, 72)
+	p.yard(1, 24, 54, 47, P.GREEN)
+	# 못
+	p.circle(33, 48, 21.5, P.DIRT[1], 16.5)
+	p.circle(33, 48, 20.0, P.WATER[2], 15.0)
+	p.circle(33, 47.4, 18.6, P.WATER[1], 13.6)
+	for w in [[20, 40, 5], [38, 38, 6], [44, 46, 5], [30, 57, 7], [40, 55, 4], [18, 50, 4]]:
+		p.hline(w[0], w[1], w[2], P.WATER[0])
+	for l in [[43, 41], [46, 51], [24, 56]]:  # 연잎
+		p.circle(l[0], l[1], 2.2, P.GREEN[2], 1.3); p.circle(l[0] - 0.3, l[1] - 0.3, 1.6, P.GREEN[1], 0.8)
+	p.px(43, 40, P.PLUM[0])
+	# 갈대
+	for r in [[52, 37], [54, 41], [51, 58], [15, 59], [48, 61]]:
+		p.vline(r[0], r[1] - 7, 8, P.GREEN[2]); p.vline(r[0] + 1, r[1] - 5, 6, P.GREEN[1]); p.vline(r[0], r[1] - 9, 3, P.LOG[2])
+	# 오두막
+	p.shadow(4, 38, 25, 2)
+	p.wall_planks(5, 20, 23, 19, P.WOOD)
+	p.roof_side(2, 6, 29, 15, P.TEAL)
+	p.chimney(23, 1, 7)
+	p.door(9, 29, 6, 10)
+	p.window(19, 27, 4, 4)
+	p.sign_board(17, 21, 8, 4)
+	p.rect(19, 22, 3, 2, P.WATER[2]); p.px(22, 22, P.WATER[2]); p.px(22, 23, P.WATER[2])
+	# 잔교 (집 앞 → 못 가운데)
+	for i in [9, 18, 27, 34]:
+		p.vline(i, 47, 6, P.WOOD[2])
+	p.rect(6, 41, 30, 6, P.WOOD[1]); p.hline(6, 41, 30, P.WOOD[0]); p.hline(6, 46, 30, P.WOOD[2])
+	for i in range(10, 36, 4):
+		p.vline(i, 42, 4, P.WOOD[2])
+	p.barrel(6, 36)
+	p.crate(29, 36, 5)
+	# 조각배
+	p.poly([Vector2(31, 50), Vector2(46, 50), Vector2(43, 55), Vector2(34, 55)], P.LOG[1])
+	p.hline(31, 50, 15, P.LOG[0]); p.hline(34, 52, 9, P.LOG[2]); p.line(36, 49, 45, 46, P.WOOD[0])
+	# 생선 말리는 줄
+	p.vline(38, 21, 13, P.WOOD[2]); p.vline(53, 21, 13, P.WOOD[2]); p.hline(38, 22, 16, P.WOOD[1])
+	for i in [41, 45, 49]:
+		p.rect(i, 23, 2, 5, P.STONE[0]); p.rect(i, 25, 2, 1, P.SLATE[0]); p.px(i, 28, P.STONE[2]); p.px(i + 1, 28, P.STONE[2])
+	# 앞 둔치
+	p.bush(5, 63, 3.2); p.bush(50, 67, 2.8)
+	p.flowers(8, 67, 9, [P.GOLD, P.WHITE])
 	return p
 
 

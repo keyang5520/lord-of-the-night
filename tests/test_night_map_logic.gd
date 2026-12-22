@@ -1576,7 +1576,7 @@ func _test_tutorial_slide() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5
 	run.start()
-	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/22"), "새 게임: 서장 1/22 (메인 퀘스트 줄)")
+	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/21"), "새 게임: 서장 1/21 (메인 퀘스트 줄)")
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_t2.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")
@@ -1729,7 +1729,7 @@ func _test_back_bite() -> void:
 	_check(alpha.tier == BattleTypes.Tier.ELITE and alpha.skills.any(func(s: SkillData) -> bool: return s.id == "alpha_bite" and s.weight >= 2 and s.has_effect(BattleTypes.Effect.BLEED)) and alpha.max_hp > wolf_data.max_hp * 1.5, "늑대 우두머리: 정예 · 「물어뜯기」 무게 2 (예고 바) · 출혈 · HP 늑대 ×1.75")
 
 
-## 사냥 길드 + 사냥꾼 (C-099): 밤 파티 = 영주 + 사냥꾼 (칸 = 길드 레벨). 새 사냥꾼 id
+## 사냥 길드 + 모험가 (C-099): 밤 파티 = 영주 + 모험가 (칸 = 길드 레벨). 새 모험가 id
 func _give_hunters(run: RunState, jobs: Array, level: int = 0) -> Array[String]:
 	var t: TerritoryLogic = run.territory
 	t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": level if level > 0 else jobs.size(), "upgrading": false})

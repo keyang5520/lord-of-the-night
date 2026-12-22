@@ -219,6 +219,7 @@ func prisoner_action(id: int, action: String) -> String:
 				text += " …더는 짤 것이 없었습니다."
 		"ransom":
 			var gold: int = int(r.ransom[p.enemy])
+			t.wages.tag("other", "몸값")
 			t.gold += gold
 			if ["priest", "silver_monk"].has(p.enemy):
 				church_ransomed += 1
@@ -244,7 +245,7 @@ func prisoner_action(id: int, action: String) -> String:
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
 				text = "%s가 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [p.name, person.name, roundi(chance * 100)]
-				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 사냥꾼 ★2감 (C-099 3장): 다음 아침 성에
+				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 모험가 ★2감 (C-099 3장): 다음 아침 성에
 				if roll < r.persuade_sup_chance:
 					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
 					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
@@ -258,6 +259,7 @@ func prisoner_action(id: int, action: String) -> String:
 			text = "%s는 그냥 둡니다. 다음 서약의 밤 구울 후보입니다." % p.name
 		"sell":
 			var price: int = int(r.prisoner_sale.get(p.enemy, 20))
+			t.wages.tag("sale", "포로")
 			t.gold += price
 			prisoners.erase(p)
 			text = "떠돌이 상인이 %s를 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [p.name, price]
@@ -351,12 +353,16 @@ func make_petitions() -> Array[Dictionary]:
 		return petitions
 	petitions.clear()
 	petitions_day = t.day
-	if not _rules().audience_on or t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020) · 지금은 꺼 둠 (2026-12-09)
+	if t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020)
 		return petitions
 	if bool(t.secret.scale_effect("no_petitions", false)):  # 얼어붙은 마을: 청원 없음 (C-157)
 		return petitions
+	for p in t.wages.raise_people().slice(0, _rules().petitions_max):  # 품삯 요청 (C-186): 다른 청원을 꺼 두어도 옴 · 5일 규칙 무시 · 자리 1
+		petitions.append({"petition": "raise", "resident": p.id})
+	if not _rules().audience_on:  # 다른 청원은 지금 꺼 둠 (2026-12-09)
+		return petitions
 	var book: ResidentBook = _book()
-	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared")  # 겁먹음은 청원 안 냄 (C-158)
+	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared" and not petitions.any(func(e: Dictionary) -> bool: return int(e.resident) == int(p.id)))  # 겁먹음은 청원 안 냄 (C-158)
 	var scores: Dictionary = {}
 	for p in pool:
 		scores[p.id] = (100 if book.mood(p) <= 40 else 0) + (50 if p.traits.has("chatty") else 0) + t.rng.randi_range(0, 30)
@@ -384,6 +390,8 @@ func answer_petition(index: int, choice: String) -> String:
 	if p.is_empty():
 		return ""
 	p.petition_day = t.day
+	if String(entry.petition) == "raise":  # 품삯 요청 (C-186): 들어줌 / 거절 둘뿐
+		return _note(t.wages.answer_raise(p, choice == "a"))
 	if choice == "skip":
 		book.add_memory(p, "dismissed")
 		return _note("세바스가 %s를 돌려보냈습니다. (기분 −2)" % p.name)

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_y5fck"]
+
+[resource]
+script = ExtResource("1_y5fck")
+id = "masonry"
+display_name = "석조 건축"
+glyph = "돌"
+row = 4
+col = 1.1
+lane = "home"
+step = 4
+parents = PackedStringArray("home_improve_2")
+opens_building = PackedStringArray()
+cost = {
+"brick": 4,
+"stone": 10
+}
+hours = 5
+note = "판자집 → 석조 주택"

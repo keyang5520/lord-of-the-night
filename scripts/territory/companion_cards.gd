@@ -14,7 +14,7 @@ const UNIQUE_TEXT: Dictionary = {
 	"blacksmith": "걸작 (강화 +1 더)", "hunter": "고기 ×2", "tax_officer": "세금 +50%",
 	"cook": "조리 ×2 · 손맛", "alchemist": "헌혈 피 +20%", "wolf_child": "나무 ×2",
 }
-## 사냥꾼 직업 → 밤 지도 능력 · 반격 (companion-roster.md 2장)
+## 모험가 직업 → 밤 지도 능력 · 반격 (companion-roster.md 2장)
 const JOB_MAP_TEXT: Dictionary = {
 	"archer": "지도: 적 구성 보기", "warrior": "지도: 막힌 길 열기 · 반격", "assassin": "지도: 금고 열기",
 	"buffer": "지도: 뇌물로 지나가기", "beast": "반격", "healer": "",
@@ -69,7 +69,7 @@ static func info_supervisor(t: TerritoryLogic, id: String) -> Dictionary:
 		"art_id": String(t.companions.get(id, {}).get("master", "")) if String(t.companions.get(id, {}).get("master", "")) != "" else id}
 
 
-## 사냥꾼 카드 내용 (같은 모양)
+## 모험가 카드 내용 (같은 모양)
 static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dictionary:
 	var h: Dictionary = run.hunter(id)
 	var star: int = clampi(int(h.get("star", 1)), 1, 5)
@@ -104,6 +104,62 @@ static func _fit_buildings(t: TerritoryLogic, id: String) -> Array[String]:
 
 
 # ── 화면 ──────────────────────────────────────────────
+
+## 모험가의 낮 일 · 집 고르기 두 칸 (C-195). 바꾸면 on_change
+static func duty_row(run: RunState, id: String, on_change: Callable) -> Control:
+	var r: TerritoryRules = run.territory.rules
+	var box := VBoxContainer.new()
+	box.name = "HunterDay_" + id
+	box.add_theme_constant_override("separation", 2)
+	var effects: Dictionary = {"rest": "피로 %d (사는 집이 좋을수록 많이 풀림)" % run.hunter_rest(id),
+		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
+		"guard": "교단의 진격 때 방어 시설 효과 +%d%% · 영지민 다툼을 말림 · 피로 +%d" % [roundi((load("res://data/battle/rules.tres") as BattleRules).guard_defense * 100), r.guard_fatigue],
+		"lodge": "사냥막에서 고기를 잡음 · 피로 +%d" % r.lodge_fatigue}
+	var pick := OptionButton.new()
+	pick.name = "HunterDuty_" + id
+	pick.focus_mode = Control.FOCUS_NONE
+	pick.fit_to_longest_item = false  # 막힌 이유 글이 길어도 카드 폭 그대로
+	pick.clip_text = true
+	pick.custom_minimum_size.x = CARD_SIZE.x
+	pick.add_theme_font_size_override("font_size", 12)
+	var now: String = String(run.hunter(id).get("duty", "rest"))
+	for i in RunState.DUTIES.size():
+		var duty: String = String(RunState.DUTIES[i][0])
+		var why: String = run.duty_block(id, duty)
+		pick.add_item("낮: %s%s" % [RunState.DUTIES[i][1], " — " + why if why != "" else ""])
+		pick.set_item_disabled(i, why != "")
+		pick.set_item_tooltip(i, String(effects[duty]))
+		if duty == now:
+			pick.select(i)
+	pick.tooltip_text = String(effects[now]) + "\n지금 피로 %d → 오늘 저녁 %d" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id)]
+	pick.disabled = run.injury_days.has(id) or run.duty_applied
+	pick.item_selected.connect(func(i: int) -> void:
+		run.set_duty(id, String(RunState.DUTIES[i][0]))
+		on_change.call())
+	box.add_child(pick)
+	var h: Dictionary = run.hunter(id)
+	var homes := OptionButton.new()
+	homes.name = "HunterHome_" + id
+	homes.focus_mode = Control.FOCUS_NONE
+	homes.fit_to_longest_item = false
+	homes.clip_text = true
+	homes.custom_minimum_size.x = CARD_SIZE.x
+	homes.add_theme_font_size_override("font_size", 12)
+	var uids: Array[int] = run.territory.book.home_options(h)
+	if int(h.get("home", 0)) == 0:
+		uids.push_front(0)
+	for uid: int in uids:
+		homes.add_item("집: 없음 (영주 집 바닥)" if uid == 0 else "집: %s" % run.territory.home_name(run.territory.by_uid(uid)))
+		if uid == int(h.get("home", 0)):
+			homes.select(homes.item_count - 1)
+	homes.disabled = uids.size() <= 1
+	homes.tooltip_text = "쉬는 날 풀리는 피로 = 집의 잠 회복 × %d" % r.hunter_rest_per_sleep
+	homes.item_selected.connect(func(i: int) -> void:
+		h.home = uids[i]
+		on_change.call())
+	box.add_child(homes)
+	return box
+
 
 ## 카드 한 장 (CardTile, C-113 공통 카드 씬). 이름 Card_<id>. 얼굴은 assets/ui/portraits/<id>.png가 있으면 그것, 없으면 조합 도트
 static func make_card(info: Dictionary, portrait: Texture2D) -> Button:

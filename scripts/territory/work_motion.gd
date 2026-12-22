@@ -111,8 +111,15 @@ static func phase(kind: String, salt: int, time: float) -> float:
 	return fmod(time / float(PERIOD.get(kind, 1.5)) + float(salt) * 0.137, 1.0)
 
 
+## 낚시터 그림에서 잔교 끝 (건물 왼쪽 위 칸부터)
+const PIER := Vector2(3.9, 3.35)
+
+
 ## 일하는 자리 (칸 좌표, 발): 문 앞 줄에 칸 수만큼 나란히. index = 그 건물 사람 중 몇 번째, count = 그 건물 사람 수
 static func spot(t: TerritoryLogic, uid: int, index: int, count: int) -> Vector2:
+	var b: Dictionary = t.by_uid(uid)
+	if index < count and String(b.get("id", "")) == "fishing_hut":  # 낚시터 (C-191): 못 위 잔교 끝
+		return Vector2(b.pos) + PIER - Vector2(1.1 * index, 0.0)
 	var door: Vector2 = Vector2(t.logistics.door(uid)) + Vector2(0.5, 0.35)
 	return door + Vector2((float(index) - float(count - 1) / 2.0) * 1.25, 0.0)
 

@@ -217,7 +217,7 @@ func _known(skill_id: String) -> SkillData:
 func _fill_info() -> void:
 	var data: UnitData = run.unit_view(unit_id)
 	if not is_lord() and run.opening.bram == "guest" and unit_id == run.opening.bram_id():  # 영주 집 앞의 브람 (C-143)
-		var home: Label = _label("사냥꾼 숙소를 지으면 들어갑니다", 13, Color(1.0, 0.85, 0.3))
+		var home: Label = _label("길드를 지으면 들어갑니다", 13, Color(1.0, 0.85, 0.3))
 		home.name = "StatusBramHome"
 	var gem := HBoxContainer.new()
 	var stone := ColorRect.new()
@@ -260,10 +260,10 @@ func _fill_info() -> void:
 		awaken.add_theme_font_size_override("font_size", 18)
 		var cost: int = run.awaken_cost()
 		var reason: String = run.awaken_block_reason()
-		awaken.text = "각성 완료" if cost == 0 else "영주 각성 %d/3 · 피 %d" % [run.awakening + 1, cost]
-		awaken.disabled = reason != ""
+		awaken.text = "각성 완료" if cost == 0 else "영주 각성 %d/3 · 피의 제단으로" % (run.awakening + 1)  # 각성은 지하실에서 (C-201)
+		awaken.disabled = cost == 0 or run.territory == null or run.territory.research.facility_level("altar") == 0
 		var next_text: String = RunState.AWAKEN_TEXT[run.awakening] if run.awakening < RunState.AWAKEN_TEXT.size() else ""
-		scene.tip_on(awaken, "awaken_big", func() -> String: return next_text + ("\n[color=#ff7060]%s[/color]" % reason if reason != "" and cost > 0 else ""))
+		scene.tip_on(awaken, "awaken_big", func() -> String: return next_text + (" · 피 %d" % cost if cost > 0 else "") + ("\n[color=#ff7060]%s[/color]" % reason if reason != "" and cost > 0 else ""))
 		var big := StyleBoxFlat.new()
 		big.bg_color = Color(0.45, 0.06, 0.1)
 		big.border_color = GOLD
@@ -274,11 +274,8 @@ func _fill_info() -> void:
 		hover.bg_color = Color(0.6, 0.1, 0.14)
 		awaken.add_theme_stylebox_override("hover", hover)
 		awaken.pressed.connect(func() -> void:
-			var said: String = run.awaken()
-			if said != "":
-				scene._log(said)
-			stage.pillar()
-			scene._refresh())
+			scene._lord_menu.close()
+			scene.open_altar())
 		_right.add_child(awaken)
 
 
@@ -796,13 +793,12 @@ func _label_in(box: Container, text: String, font_size: int, color: Color) -> La
 	return label
 
 
-## 왼쪽 무대 그림 (도형 단계): 어두운 고딕 방 · 커튼 · 촛불 · 핏빛 원형 문양 받침 (천천히 돎) · 큰 그림 (숨쉬기) · 장착 빛줄기 · 각성 기둥
+## 왼쪽 무대 그림 (도형 단계): 어두운 고딕 방 · 커튼 · 촛불 · 핏빛 원형 문양 받침 (천천히 돎) · 큰 그림 (숨쉬기) · 장착 빛줄기
 class Stage extends Control:
 	var screen: StatusScreen
 	var _time: float = 0.0
 	var _beam_left: float = 0.0
 	var _beam_from: Vector2 = Vector2.ZERO
-	var _pillar_left: float = 0.0
 
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -814,21 +810,11 @@ class Stage extends Control:
 		_beam_from = StatusScreen.SLOT_POS[key] + Vector2(StatusScreen.SLOT, StatusScreen.SLOT) / 2.0
 		_beam_left = 0.5
 
-	func pillar() -> void:
-		_pillar_left = 1.0
-
-	func _gui_input(event: InputEvent) -> void:
-		var click := event as InputEventMouseButton
-		if click != null and click.pressed and _pillar_left > 0.0:
-			_pillar_left = 0.0  # 클릭하면 넘김
-			queue_redraw()
-
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
 		_time += delta
 		_beam_left = maxf(_beam_left - delta, 0.0)
-		_pillar_left = maxf(_pillar_left - delta, 0.0)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -866,10 +852,6 @@ class Stage extends Control:
 		if _beam_left > 0.0:  # 장착 빛줄기
 			var a2: float = _beam_left / 0.5
 			draw_line(_beam_from, center, Color(1.0, 0.15, 0.2, a2), 6.0 * a2)
-		if _pillar_left > 0.0:  # 각성 기둥
-			var a3: float = minf(_pillar_left, 0.5) * 2.0
-			draw_rect(Rect2(center.x - 50, 0, 100, center.y), Color(0.9, 0.05, 0.1, 0.45 * a3))
-			draw_rect(Rect2(center.x - 18, 0, 36, center.y), Color(1.0, 0.5, 0.5, 0.6 * a3))
 
 	func _ellipse(c: Vector2, rx: float, ry: float, color: Color) -> void:
 		var pts := PackedVector2Array()

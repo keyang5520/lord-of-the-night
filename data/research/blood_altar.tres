@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_x4oat"]
+
+[resource]
+script = ExtResource("1_x4oat")
+id = "blood_altar"
+display_name = "피의 제단"
+glyph = "제"
+row = 2
+col = 1.4
+lane = "blood"
+lane_row = 1
+step = 2
+parents = PackedStringArray("blood_jar")
+opens_building = PackedStringArray()
+effect = {
+"altar_level": 1
+}
+cost = {
+"beast_sinew": 3,
+"faded_scripture": 2
+}
+hours = 12
+note = "영주 각성 1단계까지"

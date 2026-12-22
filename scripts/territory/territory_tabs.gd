@@ -16,7 +16,7 @@ const CHIPS: Array[Array] = [
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
 	["village", "마을", ["shop", "well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
 		"fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],  # 방어 시설은 마을 끝에 (C-180: 방어 칩 없앰)
-	["hunt", "사냥", ["hunters_guild", "hunters_quarters", "training_yard", "stable"]],  # C-104: 사냥꾼 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
+	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
 	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall", "portal"]],
@@ -124,14 +124,14 @@ func build(parent: Container) -> void:
 	_build_static()
 
 
-## 건설 (아래 가운데, C-180 달밤의 성채): 한 판에 묶음 머리 + 그림 버튼 — 도구 (도로 · 철거) · 살림 · 마을 · 성의 위엄.
+## 건설 (아래 가운데, C-180 달밤의 성채): 한 판에 묶음 머리 + 그림 버튼 — 도구 (철거) · 살림 · 마을 (도로도 여기, C-198) · 성의 위엄.
 ## 그림 버튼 = 건설 칩: 누르면 바로 그 칩의 카드 창 (위로), 같은 칩을 다시 누르면 닫힘. 선택 도구 버튼은 없음 (늘 기본: 쥔 도구를 다시 누르거나 오른쪽 클릭 · Esc).
 ## 웹으로 치면 화면 아래 고정 툴바 (버튼 = 카테고리 필터) + 그 위에 펼쳐지는 가로 스크롤 카드 목록. parent = UI 층
 ## [묶음 이름, [도구 id 또는 칩 id …]]
 const DOCK_GROUPS: Array[Array] = [
-	["도구", ["road", "demolish"]],
+	["도구", ["demolish"]],
 	["살림", ["house", "food", "material"]],
-	["마을", ["village", "hunt", "welfare", "decor"]],
+	["마을", ["village", "hunt", "welfare", "decor", "road"]],
 	["성의 위엄", ["blueprint", "monument"]],
 ]
 ## 도구 버튼: id → [아이콘, 이름]
@@ -214,12 +214,14 @@ func build_dock(parent: Control) -> void:
 			MoonTheme.style_button(button, 5.0)
 			row.add_child(button)
 			_dock_buttons[id] = button
-			if tool:  # 도구 = 핏빛 바탕 (시안 .cat.tool), 다시 누르면 선택으로
-				button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-				button.add_theme_stylebox_override("normal", MoonTheme.box(Color("2a1520"), Color("6b2a3a"), 2, 5.0))
-				button.add_theme_color_override("icon_normal_color", MoonTheme.INK)
-				button.add_theme_color_override("icon_pressed_color", MoonTheme.SILVER_HI)
-				if id == "demolish":
+			if tool:  # 도구: 다시 누르면 선택으로
+				if id == "road":  # 도로 = 마을 묶음의 다른 칩과 같은 모양 (C-198)
+					button.icon = RoadArt.card_texture("dirt")
+				else:  # 철거 = 핏빛 바탕 (시안 .cat.tool)
+					button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+					button.add_theme_stylebox_override("normal", MoonTheme.box(Color("2a1520"), Color("6b2a3a"), 2, 5.0))
+					button.add_theme_color_override("icon_normal_color", MoonTheme.INK)
+					button.add_theme_color_override("icon_pressed_color", MoonTheme.SILVER_HI)
 					button.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
 				button.pressed.connect(func() -> void:
 					var on: bool = button.button_pressed  # 카드 창을 접으며 눌림 표시가 다시 그려지기 전에 읽음
@@ -978,16 +980,17 @@ func urgent_items() -> Array[Dictionary]:
 	return list
 
 
-## 승급 진행 한 줄 「승급: 영지민 12/20 · 피 40/100 · 보스 ✗」 (C-148, 대장간 첫 완공 뒤 · 더 오를 단계가 있을 때). 아니면 ""
+## 승급 진행 한 줄 「승급: 영지민 12/20 · 피 40/100 · 경계 강적 0/1」 (모자란 것만) (C-148, 대장간 첫 완공 뒤 · 더 오를 단계가 있을 때). 아니면 ""
 func stage_progress() -> String:
 	var cost: Dictionary = _t.stage_up_cost()
 	if not _t.unlocks.stage_line or cost.is_empty():
 		return ""
-	var parts: PackedStringArray = ["영지민 %d/%d" % [_t.book.people.size(), int(cost.residents)], "피 %d/%d" % [_t.blood, int(cost.blood)]]
-	if int(cost.get("gold", 0)) > 0:
-		parts.append("금화 %d/%d" % [_t.gold, int(cost.gold)])
-	if cost.get("boss", false):
-		parts.append("보스 %s" % ("✓" if _t.boss_stage >= _t.stage else "✗"))
+	var parts: PackedStringArray = []
+	for n: Dictionary in _t.stage_up_needs():  # 모자란 것만 (C-202: 조건이 늘어 줄이 길어짐)
+		if not n.ok:
+			parts.append("%s %d/%d" % [n.name, n.have, n.want])
+	if parts.is_empty():
+		return "승급할 수 있어요"
 	return "승급: " + " · ".join(parts)
 
 

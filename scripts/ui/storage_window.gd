@@ -1,15 +1,13 @@
 class_name StorageWindow
 extends Control
-## 창고 창 (C-140): 영지 위 가운데 창. 탭 [보관] [버리기] [건물] — 창고를 누르거나 영주 집 「보관함」 · 자원 바 「창고 열기」 · I 키로 엶.
-## 보관 = 자원마다 칸 (개수 · 상한 막대), 버리기 = 칸을 골라 몇 개 버림 (확인 창 C-071), 건물 = 누른 창고의 Lv · 상한 · 업그레이드 · 이동 · 철거.
+## 창고 창 (C-140): 영지 위 가운데 창. 탭 [보관] [버리기] — 창고 건물 창의 [창고] 탭 (C-188) · 영주 집 「보관함」 · 자원 바 「창고 열기」 · I 키로 엶.
+## 보관 = 자원마다 칸 (개수 · 상한 막대), 버리기 = 칸을 골라 몇 개 버림 (확인 창 C-071).
 ## 자원은 영지 전체 하나의 수 (C-059) → 어느 창고를 눌러도 같은 칸. 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄).
 ## 웹으로 치면 영지 페이지 위에 뜨는 모달 컴포넌트 (탭 · 격자 · 아래 액션 줄).
 
 signal closed
 ## 버렸을 때 (영지 화면이 숫자를 다시 그림)
 signal changed
-## [건물] 탭 버튼: "upgrade" · "move" · "demolish" · "detail" (영지 화면이 처리, 창을 닫을지는 거기서)
-signal building_action(action: String, uid: int)
 ## 상점 링크
 signal shop_requested
 ## [버리기] 탭을 그렸을 때 (서장 14단계 「쌓아 둘 곳」, C-139)
@@ -37,8 +35,6 @@ var picked: String = ""
 ## 버릴 양
 var amount: int = 1
 var _t: TerritoryLogic
-## [건물] 탭의 창고 (0 = 영주 집 보관함에서 엶 → [건물] 탭 없음)
-var _uid: int = 0
 var _panel: PanelContainer
 var _body: VBoxContainer
 var _tabs: HBoxContainer
@@ -46,13 +42,10 @@ var _drop_row: HBoxContainer
 var _note: Label
 
 
-## uid: 누른 창고 (0 = 영주 집 보관함 · 자원 바 · 단축키), start_tab: "keep" · "drop" · "building" ("" = 마지막에 본 탭)
-func setup(territory: TerritoryLogic, uid: int = 0, start_tab: String = "") -> void:
+## start_tab: "keep" · "drop" ("" = 마지막에 본 탭)
+func setup(territory: TerritoryLogic, start_tab: String = "") -> void:
 	_t = territory
-	_uid = uid
 	tab = start_tab if start_tab != "" else last_tab
-	if tab == "building" and _uid == 0:
-		tab = "keep"
 
 
 func _ready() -> void:
@@ -113,9 +106,8 @@ func rebuild() -> void:
 	root.add_theme_constant_override("separation", 10)
 	_panel.add_child(root)
 	root.add_child(_head())
-	if tab != "building":
-		root.add_child(_summary())
-		root.add_child(_filters())
+	root.add_child(_summary())
+	root.add_child(_filters())
 	# 몸통
 	var scroll := ScrollContainer.new()
 	scroll.name = "StorageScroll"
@@ -127,10 +119,7 @@ func rebuild() -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 6)
 	scroll.add_child(_body)
-	if tab == "building":
-		_building_tab()
-	else:
-		_grid_tab()
+	_grid_tab()
 	if tab == "drop":
 		_drop_line(root)
 		drop_tab_shown.emit()
@@ -153,7 +142,7 @@ func rebuild() -> void:
 		foot.add_child(shop)
 
 
-## 머리 띠: 그림 · 「창고」 · 탭 [보관 · 버리기 · 건물] · 「건물 · 창고 n레벨」 · 영지 시계 멈춤 · ✕
+## 머리 띠: 그림 · 「창고」 · 탭 [보관 · 버리기] · 「건물 · 창고 n레벨」 · 영지 시계 멈춤 · ✕
 func _head() -> Control:
 	var band := PanelContainer.new()
 	band.name = "StorageHead"
@@ -181,9 +170,7 @@ func _head() -> Control:
 	_tabs.name = "StorageTabs"
 	_tabs.add_theme_constant_override("separation", 4)
 	head.add_child(_tabs)
-	for t: Array in [["keep", "보관"], ["drop", "버리기"], ["building", "건물"]]:
-		if t[0] == "building" and _uid == 0:
-			continue
+	for t: Array in [["keep", "보관"], ["drop", "버리기"]]:
 		var id: String = t[0]
 		var b := _button("StorageTab_" + id, String(t[1]), func() -> void: show_tab(id))
 		MoonTheme.style_button(b, 5.0)
@@ -625,40 +612,6 @@ func drop(res: String, n: int) -> void:
 			for dx: float in [4.0, -4.0, 2.0, 0.0]:
 				tw.tween_property(cell, "position:x", x0 + dx, 0.04)
 	changed.emit()
-
-
-## [건물] 탭: 누른 창고의 이름 · Lv · 더하는 상한 · 업그레이드 · 이동 · 철거 (자세한 건 건물 창)
-func _building_tab() -> void:
-	var b: Dictionary = _t.by_uid(_uid)
-	if b.is_empty():
-		return
-	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
-	var level: int = int(b.get("level", 1))
-	var head := Label.new()
-	head.name = "BuildingName"
-	head.text = "%s  Lv %d" % [data.display_name, level]
-	head.add_theme_font_size_override("font_size", 16)
-	_body.add_child(head)
-	var parts: PackedStringArray = []
-	for res: String in data.storage:
-		parts.append("%s +%d" % [TerritoryLogic.resource_name(res), data.storage_cap(res, level)])
-	var adds := Label.new()
-	adds.name = "BuildingAdds"
-	adds.text = "이 창고가 더하는 상한: " + (" · ".join(parts) if not parts.is_empty() else "없음")
-	adds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	adds.add_theme_font_size_override("font_size", 12)
-	_body.add_child(adds)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_body.add_child(row)
-	var reason: String = _t.upgrade_block_reason(_uid)
-	var up := _button("BuildingUpgrade", "업그레이드", func() -> void: building_action.emit("upgrade", _uid))
-	up.disabled = reason != ""
-	up.tooltip_text = reason
-	row.add_child(up)
-	row.add_child(_button("BuildingMove", "이동", func() -> void: building_action.emit("move", _uid)))
-	row.add_child(_button("BuildingDemolish", "철거", func() -> void: building_action.emit("demolish", _uid)))
-	row.add_child(_button("BuildingDetail", "건물 창 (감독 칸 · 자세히)", func() -> void: building_action.emit("detail", _uid)))
 
 
 func _store_count() -> int:

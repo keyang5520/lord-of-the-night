@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_qtbq6"]
+
+[resource]
+script = ExtResource("1_qtbq6")
+id = "noble"
+display_name = "귀족의 품격"
+glyph = "귀"
+row = 6
+col = 1.2
+lane = "home"
+lane_row = 1
+step = 6
+parents = PackedStringArray("luxury")
+opens_building = PackedStringArray()
+cost = {
+"gold": 50,
+"steel": 2
+}
+hours = 10
+lab_level = 2
+note = "대저택 → 귀족의 관저"

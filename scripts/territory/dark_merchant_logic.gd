@@ -1,7 +1,7 @@
 class_name DarkMerchantLogic
 extends ShopLogic
 ## 어둠의 상인 「검은 마차」 (C-099 9장): 8일부터 밤에 성을 나설 때 가끔 성 칸에 핀. 상점 화면을 다시 씀 (사기만, 어두운 색).
-## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (★2 감독 · 사냥꾼, 15일부터 ★3) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
+## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (★2 감독 · 모험가, 15일부터 ★3) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
 ## (+ 15일부터 10% 명인 계약서, C-099 ⑧). 사람 · 노예를 사면 의심 +3. 웹으로 치면 같은 상점 컴포넌트에 다른 데이터 소스.
 
 ## 마지막으로 들른 밤 (그 뒤 2밤은 안 옴) · 칸을 채운 밤
@@ -127,8 +127,8 @@ func buy_block(entry: Dictionary) -> String:
 		return "금화가 모자랍니다"
 	if t.blood < int(entry.get("blood", 0)):
 		return "피가 모자랍니다 (피 %d)" % int(entry.blood)
-	if String(entry.kind) == "person" and String(entry.id) == "hunter" and t.hunter_beds_free <= 0:
-		return "사냥꾼 숙소가 없습니다"
+	if String(entry.kind) == "person" and String(entry.id) == "hunter" and t.hunter_room_free <= 0:
+		return "길드가 없습니다"
 	return ""
 
 
@@ -160,7 +160,7 @@ func buy(entry: Dictionary) -> String:
 			own.left = 0
 			t.arrivals.append({"type": String(own.id), "star": int(own.star), "why": "어둠의 상인"})
 			if String(own.id) == "hunter":
-				t.hunter_beds_free -= 1
+				t.hunter_room_free -= 1
 			t.secret.add(r.dark_people_suspicion, "어둠의 상인")
 			return _note("%s%s 샀습니다. 새벽에 성으로 옵니다. (의심 +%d)" % [entry_name(own), ConfirmBox.obj(entry_name(own)), r.dark_people_suspicion])
 	return super.buy(entry)

@@ -248,7 +248,7 @@ extends Resource
 @export var base_rest_heal_pct: int = 25
 @export var base_rest_minutes: int = 30
 ## 포탈 건물 레벨 1 · 2 → 한 밤 건너가기 횟수 (C-171: 열린 거점끼리 0분 · 전투 없음)
-@export var portal_hops: PackedInt32Array = PackedInt32Array([1, 3])
+@export var portal_hops: PackedInt32Array = PackedInt32Array([1, 3, 5])
 ## 잔가지 끝 작은 보상: 그 영지 자원 수 · 금화
 @export var twig_small_min: int = 3
 @export var twig_small_max: int = 5

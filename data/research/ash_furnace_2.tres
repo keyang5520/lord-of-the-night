@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_wxse7"]
+
+[resource]
+script = ExtResource("1_wxse7")
+id = "ash_furnace_2"
+display_name = "깊은 소각로"
+glyph = "깊"
+row = 6
+col = 1.5
+lane = "blood"
+lane_row = 2
+step = 6
+parents = PackedStringArray("ash_furnace")
+opens_building = PackedStringArray()
+effect = {
+"traveler_cut": 1
+}
+cost = {
+"brick": 12,
+"ore_husk": 5
+}
+hours = 18
+lab_level = 2
+note = "나그네 피 의심 +5 → +4"

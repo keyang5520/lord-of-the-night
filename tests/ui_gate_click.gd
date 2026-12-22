@@ -75,6 +75,7 @@ func _run() -> void:
 	var box: VBoxContainer = scene._report_box
 	var t: TerritoryLogic = scene._t
 	t.rules.suspicious_chance = 0.0
+	t.research.open_cellar(t)  # 2일 「관과 책상」 연출 (C-188)은 여기서 안 봄
 	t.rules.gate_visit_chance = 0.0  # 낮 나그네는 맨 끝에서 봄
 	scene._set_pref("todo_open", true)
 	scene._refresh()
@@ -125,7 +126,7 @@ func _run() -> void:
 	print("[의심 사건]")
 	t.day = 2
 	t.gate.offers = {}  # 날을 건너뛰어 낮에 면접이 열리면 볼크 카드가 뜸 → 이 테스트에선 동료 없이
-	t.rules.gate_hunter_day = -1  # 사냥꾼 지원자 (C-099)도 이 테스트에선 끔 (ui_territory_click에서 따로)
+	t.rules.gate_hunter_day = -1  # 모험가 지원자 (C-099)도 이 테스트에선 끔 (ui_territory_click에서 따로)
 	t.rules.gate_hunter_chance = 0.0
 	t.secret.event = {"id": "window", "minute": t.minute, "person": 0, "done": false}
 	t.secret.event_day = 2

@@ -23,7 +23,11 @@ func fill(b: Dictionary) -> void:
 	var side: VBoxContainer = scene._side
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	side.add_child(_head(b, data))
+	if b.id == "storehouse" and b.days_left == 0:  # [건물] [창고] 탭 (C-188)
+		side.add_child(_store_tabs())
 	side.add_child(_top(b, data))
+	if b.id == "tax_office" and b.days_left == 0:  # 세율 (C-186)
+		side.add_child(scene._ledger_ui.tax_section())
 	if scene._t.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 먼저 ▲
 		scene._blueprint_section(b)
 	var made: Control = _production(b)
@@ -45,6 +49,28 @@ func fill(b: Dictionary) -> void:
 	if _t.is_home(b):
 		scene._house_section(b)
 	_foot(b, data)
+
+
+## 창고 건물 창의 탭 (C-188): [건물] = 이 창, [창고] = 가운데 창고 창 [보관 · 버리기]
+func _store_tabs() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "StoreTabs"
+	row.add_theme_constant_override("separation", 6)
+	for entry: Array in [["StoreTab_building", "건물"], ["StoreTab_storage", "창고"]]:
+		var tab := Button.new()
+		tab.name = entry[0]
+		tab.text = entry[1]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		MoonTheme.style_button(tab, 5.0)
+		if entry[0] == "StoreTab_building":
+			tab.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER_HI, 2, 5.0))
+			tab.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+		else:
+			tab.tooltip_text = "쌓인 자원 보기 · 버리기 (I)"
+			tab.pressed.connect(func() -> void: scene.open_storage("keep"))
+		row.add_child(tab)
+	return row
 
 
 # ── 영주 집 (C-183): 다른 건물 창과 같은 모양 ─────────────────
@@ -103,7 +129,7 @@ func fill_castle() -> void:
 	var up := Button.new()
 	up.name = "StageUpButton"
 	up.text = "▲ 승급 의식"
-	up.tooltip_text = (reason + "\n" if reason != "" else "") + "%s — 지금 영지민 %d · 피 %d" % [_t.stage_up_text(), _t.residents, _t.blood]
+	up.tooltip_text = (reason + "\n" if reason != "" else "") + _t.stage_up_text()
 	up.disabled = reason != ""
 	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	MoonTheme.style_button(up)
@@ -176,21 +202,44 @@ func _castle_stages(reason: String) -> Control:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 4)
 	box.add_child(inner)
-	inner.add_child(_text("%d단계에 드는 것 · 피 상한 +100 · 새 건물" % (_t.stage + 1), 12, MoonTheme.INK))
+	var opens: Array[Array] = _t.stage_opens()
+	inner.add_child(_text(("%d단계에 드는 것" if not opens.is_empty() else "%d단계에 드는 것 · 피 상한 +100") % (_t.stage + 1), 12, MoonTheme.INK))
 	var items := HFlowContainer.new()
 	items.add_theme_constant_override("h_separation", 10)
-	var needs: Array = [["영지민", _t.book.people.size(), int(cost.residents)], ["피", _t.blood, int(cost.blood)]]
-	if int(cost.get("gold", 0)) > 0:
-		needs.append(["금화", _t.gold, int(cost.gold)])
-	for n: Array in needs:
-		var ok: bool = int(n[1]) >= int(n[2])
-		items.add_child(_text("%s %d ✓" % [n[0], n[2]] if ok else "%s %d / %d" % [n[0], n[1], n[2]], 12, MoonTheme.DONE if ok else MoonTheme.BLOOD_HI))
-	if cost.get("boss", false):
-		var beat: bool = _t.boss_stage >= _t.stage
-		items.add_child(_text("이 단계 보스 ✓" if beat else "이 단계 보스", 12, MoonTheme.DONE if beat else MoonTheme.BLOOD_HI))
+	for n: Dictionary in _t.stage_up_needs():
+		var need := _text("%s %d ✓" % [n.name, n.want] if n.ok else "%s %d / %d" % [n.name, n.have, n.want], 12, MoonTheme.DONE if n.ok else MoonTheme.BLOOD_HI)
+		need.mouse_filter = Control.MOUSE_FILTER_PASS
+		need.tooltip_text = {"strong": "이웃 영지 5칸의 ♛ (동 검문소 대장 · 남 은도끼 수도사단 · 북 광산 골렘). 서장의 잿빛 송곳니는 안 셈", "gate": "이웃 영지 17칸의 ♛ (흔적 3으로 열림)"}.get(n.key, "")
+		items.add_child(need)
 	inner.add_child(items)
 	col.add_child(box)
+	if not opens.is_empty():
+		col.add_child(_stage_opens_box(opens))
 	return col
+
+
+## 「2단계에 열리는 것」 (C-200): 왼쪽 이름 · 오른쪽 내용
+func _stage_opens_box(opens: Array[Array]) -> Control:
+	var box := PanelContainer.new()
+	box.name = "StageOpens"
+	box.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 3)
+	box.add_child(inner)
+	inner.add_child(_text("%d단계에 열리는 것" % (_t.stage + 1), 12, MoonTheme.SILVER_HI))
+	for line: Array in opens:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var key := _text(String(line[0]), 12, MoonTheme.INK3)
+		key.custom_minimum_size = Vector2(58, 0)
+		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(key)
+		var what := _text(String(line[1]), 12, MoonTheme.INK)
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(what)
+		inner.add_child(row)
+	return box
 
 
 # ── 머리 · 위 ───────────────────────────────────────
@@ -201,7 +250,7 @@ func _head(b: Dictionary, data: BuildingData) -> Control:
 	row.name = "BuildingHead"
 	row.add_theme_constant_override("separation", 8)
 	var title := Label.new()
-	title.text = _t.home_name(b) if data.beds > 0 else data.display_name
+	title.text = _t.home_name(b)
 	title.add_theme_font_size_override("font_size", 18)
 	title.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
 	row.add_child(title)
@@ -279,11 +328,17 @@ func _status(b: Dictionary, data: BuildingData) -> Array:
 		return ["일꾼 기다림", MoonTheme.BLOOD, "%s: 건축공을 기다림 (주문 순서대로, 건축소 칸을 채우면 더 빨리)" % building]
 	if b.days_left > 0 or b.get("upgrading", false):
 		return [building, MoonTheme.DOING, "%s: %d분 남음 (건축 ★1 건축공 기준)" % [building, _t.build_minutes_left(b)]]
+	if data.beds > 0:  # 집 (C-188)
+		return ["유지비가 밀림", MoonTheme.BLOOD, "오늘은 집 기분 보너스가 없습니다. 내일 06:00에 다시 냅니다."] if _t.wages.upkeep_short(b) else ["사는 사람 %d / %d" % [_t.book.living_in(int(b.uid)), _t.home_beds(b)], MoonTheme.DONE]
+	if _t.wages.upkeep_short(b):  # C-186
+		return ["멈춤 · 유지비가 밀림", MoonTheme.INK3, "금고가 모자라 오늘은 쉽니다. 내일 06:00에 다시 유지비를 냅니다."]
 	var kind: String = data.slot_kind()
 	if kind in ResidentBook.OWNER_JOBS and not _t.has_owner(b):
 		return ["멈춤 · 주인 없음", MoonTheme.BLOOD]
 	if kind != "" and _t.book.sent_to(b.uid).is_empty():
 		return ["일꾼 없음", MoonTheme.BLOOD]
+	if b.id == "hunting_lodge" and _t.lodge_crew(int(b.uid)).is_empty():  # C-195
+		return ["모험가 없음", MoonTheme.BLOOD, "동료 창에서 모험가의 낮 일을 「사냥막 일」로 정하면 고기를 잡습니다."]
 	if _t.logistics.stop_reason(b) != "":
 		return ["쉬는 중", Color("e3b75a")]
 	return ["일하는 중", MoonTheme.DONE]
@@ -317,7 +372,7 @@ func _production(b: Dictionary) -> Control:
 		sub = "%s 감독" % _t.companion_name(String(b.assigned))
 	else:
 		var per_day: float = float(_t.daily_yield(b).get(res, 0.0))
-		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else "일꾼을 앉히면 시작"
+		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else ("모험가가 일하면 시작" if b.id == "hunting_lodge" else "일꾼을 앉히면 시작")
 	col.add_child(_text(sub, 11, MoonTheme.INK3))
 	row.add_child(col)
 	var bar := ProgressBar.new()
@@ -342,6 +397,8 @@ func work_progress(b: Dictionary) -> float:
 	var total: float = lg.produce_minutes(b)
 	if total <= 0.0:
 		return 0.0
+	if b.id == "hunting_lodge":
+		return clampf(1.0 - float(b.hunt_left) / total, 0.0, 1.0) if float(b.get("hunt_left", 0.0)) > 0.0 else 0.0
 	var best: float = 0.0
 	for a: Dictionary in lg.agents.values():
 		if int(a.get("home", 0)) != int(b.uid) or String(a.get("kind", "")) != "seat":
@@ -402,6 +459,15 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 	cards.add_theme_constant_override("v_separation", 6)
 	if TerritoryLogic.can_supervise(data):
 		cards.add_child(_supervise_card(b, data))
+	if _t.lodge_seats(b) > 0:  # 사냥막은 모험가만 (C-195): 누가 일하나는 동료 창의 낮 일에서
+		var crew: Array[Dictionary] = _t.lodge_crew(int(b.uid))
+		var names: PackedStringArray = []
+		for h in crew:
+			names.append("%s %s" % [h.name, "★".repeat(int(h.star))])
+		var line := _text("모험가 %d / %d%s" % [crew.size(), _t.lodge_seats(b), " · " + ", ".join(names) if not names.is_empty() else " · 동료 창에서 낮 일을 「사냥막 일」로"], 12, MoonTheme.INK3)
+		line.name = "LodgeCrew"
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(line)
 	var flashing: Array[Button] = []
 	for i in limit:
 		if i < hands.size():
@@ -455,7 +521,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	who.add_child(_text("◎ +50%" if fit else "+20%", 11, MoonTheme.SILVER_HI, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(who)
 	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
-	var out := _small_button("해제", "감독 해제 (숙소에서 쉼)")
+	var out := _small_button("해제", "감독 해제 (동료 숙소에서 쉼)")
 	out.name = "SuperviseOut"
 	out.flat = true
 	out.add_theme_font_size_override("font_size", 10)
@@ -548,7 +614,16 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	col.add_theme_constant_override("separation", 6)
 	var head := HBoxContainer.new()
 	head.add_child(_text("건물 단계", 15, MoonTheme.SILVER_HI))
-	var eff := _text("지금 효율 +%d%%" % roundi(_t.rules.production_per_level * (level - 1) * 100.0), 11, MoonTheme.INK3)
+	var now: String = ""
+	if data.beds > 0:
+		now = scene.home_tier_text(_t.home_tier(b))
+	elif b.id == "storehouse":
+		now = "지금 상한 나무 +%d" % data.storage_cap("wood", level)
+	elif _t.logistics.produce_res(b) != "" or b.id == "hospital":
+		now = "지금 효율 +%d%%" % roundi(_t.level_step(String(b.id)) * (level - 1) * 100.0)
+	else:  # 건물마다 다른 효과 (C-191)
+		now = _t.level_text(b.id, level)
+	var eff := _text(now, 11, MoonTheme.INK3)
 	eff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	eff.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(eff)
@@ -591,10 +666,18 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	var more: int = data.slots(data.slot_kind(), level + 1) - data.slots(data.slot_kind(), level) if data.slot_kind() != "" else 0
 	if more > 0:
 		gets.append("일꾼 칸 +%d" % more)
-	if data.night_bonuses.size() >= level:
+	if data.night_bonuses.size() >= level and TerritoryLogic.BONUS_TEXT.has(data.night_bonuses[level - 1]):
 		gets.append("밤 보너스: " + String(TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[level - 1], "")))
 	if _t.logistics.produce_res(b) != "":
-		gets.append("생산 +%d%%" % roundi(_t.rules.production_per_level * 100.0))
+		gets.append("생산 +%d%%" % roundi(_t.level_step(String(b.id)) * 100.0))
+	var next_text: String = _t.level_text(b.id, level + 1)  # C-191
+	if next_text != "":
+		gets.append(next_text)
+	if data.beds > 0:  # 집 (C-188): 다음 단계 이름 · 값
+		var tier: Dictionary = _t.home_tier(b, level + 1)
+		gets.append("%s: %s" % [tier.name, scene.home_tier_text(tier)])
+	if b.id == "storehouse":  # 창고 (C-190)
+		gets.append("%s: %s" % [_t.home_name(b, level + 1), _t.store_text(b, level + 1)])
 	var title := _text("%d레벨에 드는 것" % (level + 1) + ("  · " + " · ".join(gets) if not gets.is_empty() else ""), 12, MoonTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(280, 0)
@@ -662,6 +745,8 @@ func _stage_step(b: Dictionary, data: BuildingData, lv: int, level: int, short: 
 	var note: String = ""
 	if lv == level + 1 and short > 0:
 		note = "%d개 모자람" % short
+	elif data.beds > 0 or _t.rules.level_names.has(b.id):  # 단계 이름 (C-188 · C-191)
+		note = _t.home_name(b, lv)
 	elif data.slot_kind() != "":
 		note = "%s %d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[data.slot_kind()], data.slots(data.slot_kind(), lv)]
 	elif lv >= 2 and data.night_bonuses.size() >= lv - 1:

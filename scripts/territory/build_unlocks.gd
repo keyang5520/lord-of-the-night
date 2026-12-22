@@ -16,19 +16,22 @@ const NEEDS_RES: Dictionary = {"plank": "sawmill", "brick": "brick_kiln", "ore":
 const NEEDS_PEAK: Dictionary = {"ore": "mine", "grain": "farm"}
 ## 세바스 한 줄 (가안, writer가 다듬음): 조건 키 → 말. 처음 한 번
 const SEBAS: Dictionary = {
-	"first_res:wood": "나무가 들어왔습니다. 이제 제대로 된 집을 지을 수 있겠군요.",
+	"first_res:wood": "나무가 들어왔습니다. 쌓아 둘 곳부터 마련하시지요.",
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
+	"research:home_expand_1": "두 사람이 살 집입니다. 인간은 붙어 살면 덜 울더군요.",  # C-188
+	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
 	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
+	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
 ## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
-	"p_lodge": ["hunters_quarters"], "p_guild": ["hunters_guild"], "p_farm": ["farm"]}
+	"p_guild": ["hunters_guild"], "p_farm": ["farm"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물
 const OLD_STAGE2: Array[String] = ["smelter", "mana_grinder", "mill", "bakery", "mana_plant", "alchemy_lab", "hospital", "bathhouse", "big_house", "plaza", "lord_statue"]
 const OLD_EARLY: Array[String] = ["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge", "well", "lumber_yard", "quarry", "mine",
-	"storehouse", "forager_hut", "sawmill", "brick_kiln", "flowerbed", "fountain", "hunters_quarters", "hunters_guild"]
+	"storehouse", "forager_hut", "sawmill", "brick_kiln", "flowerbed", "fountain", "hunters_guild"]
 const OLD_OPEN_DAY: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4, "smithy": 5, "gallows": 5}
 
 ## 처음 얻은 자원 (재고 · 마법 재료 모두): 자원 → true
@@ -208,7 +211,7 @@ func is_next(data: BuildingData, t: TerritoryLogic = null) -> bool:
 		"level":
 			return _can_build(arg.get_slice(":", 0))
 		"companions":
-			return _can_build("hunters_quarters")
+			return _can_build("hunters_guild")
 	return true
 
 

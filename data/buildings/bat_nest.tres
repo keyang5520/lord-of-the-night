@@ -7,18 +7,20 @@ script = ExtResource("1_6xpkk")
 id = "bat_nest"
 display_name = "박쥐 둥지"
 size = Vector2i(2, 2)
-cost_wood = 10
-cost_stone = 5
+cost_wood = 5
+cost_stone = 9
 cost_magic = {
 "shadow_silk": 3
 }
 build_seconds = 60
-effect_text = "밤 지도 박쥐 정찰 +1번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)"
+effect_text = "밤 지도 박쥐 정찰 +1 / 2 / 3번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)"
 proto = true
 category = "village"
 purpose = "밤 박쥐 정찰을 한 번 더"
 tooltip = PackedStringArray("박쥐 정찰 +1번 (밤마다)", "피 냄새 비용 0", "설계도가 있어야 · 영지에 하나")
 max_count = 1
 blueprint = true
-night_bonuses = PackedStringArray()
-upgrade_reqs = PackedStringArray()
+max_level = 3
+upgrade_items = Array[Dictionary]([{}, {}])
+night_bonuses = PackedStringArray("", "")
+upgrade_reqs = PackedStringArray("", "")
