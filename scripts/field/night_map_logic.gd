@@ -4074,6 +4074,15 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 			var pro: DarkRules = DarkBattleLogic.load_rules()
 			_battle.dark_stage = String(pro.prologue_stages.get(site, ""))
 			_battle.dark_mult = pro.prologue_mult.get(site, [])
+		elif kind_switch == "finale":  # 핵심부 결전 (5-3): 연속 3판의 무대 (판마다 어둠이 좁아짐)
+			var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
+			if not fin.is_empty():
+				_battle.dark_stage = fin[clampi(index, 0, fin.size() - 1)]
+			_battle.dark_mult = [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]
+		elif kind_switch == "strong":  # 경계 강적 (5칸) · 문지기 (17칸): 새 전투용 적 배율
+			var sr: DarkRules = DarkBattleLogic.load_rules()
+			var gate: bool = String(map.site(site).get("role", "")) == "gate"
+			_battle.dark_mult = [sr.gate_hp_mult if gate else sr.strong_hp_mult, sr.gate_atk_mult if gate else sr.strong_atk_mult]
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock

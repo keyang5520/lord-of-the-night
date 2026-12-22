@@ -17,6 +17,7 @@ humanoid = true
 basic_attack = ExtResource("1_tfn48")
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
+light_role = "shield"
 ai = 2
 faction = "dwarf"
 region = "frontier"

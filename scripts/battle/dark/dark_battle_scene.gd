@@ -1080,6 +1080,17 @@ class StageView extends Control:
 					for i in 9:
 						var a: float = i * 0.7 + life * 6.0
 						draw_circle(fpos + Vector2(cos(a), sin(a)) * (14.0 + i * 4.0), 4.0, Color("05040a"))
+		# 탐조등 부채꼴 (포탑) · 큰 기술을 모으는 강한 몹 (예고 테)
+		for unit in logic.stage_units:
+			if logic.beam_on(unit):
+				var half: float = deg_to_rad(logic.dark.search_angle) / 2.0
+				var cone: PackedVector2Array = [unit.pos]
+				for i in 9:
+					cone.append(unit.pos + Vector2.from_angle(unit.beam_angle - half + half * 2.0 * i / 8.0) * logic.dark.search_length)
+				draw_colored_polygon(cone, Color(1.0, 0.95, 0.7, 0.28))
+			if unit.on_stage() and unit.wind_left > 0.0:
+				draw_arc(unit.pos, 30.0, -PI / 2.0, -PI / 2.0 + TAU * unit.wind_left / maxf(logic.dark.boss_cast_seconds, 0.1), 32, EYE, 4.0)
+				_text(font, unit.pos + Vector2(0, -58), "큰 기술!", EYE, 13)
 		# 달 가리기 구역 · 한 획 미리보기 (벨 적 붉은 테 · 볼 적 금색 테)
 		for zone in logic.eclipse_zones:
 			draw_circle(zone.pos, float(zone.radius), Color(0.01, 0.01, 0.04, 0.9))

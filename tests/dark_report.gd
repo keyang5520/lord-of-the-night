@@ -54,6 +54,11 @@ func _init() -> void:
 		_nights()
 		quit(0)
 		return
+	if _only == "realms":  # 영지 넷 × (보통 · 경계 강적 · 문지기) + 결전 (단계 4)
+		_realms()
+		_finale()
+		quit(0)
+		return
 	if _only == "skills":  # 새 스킬 한 장씩 (3-가)
 		_skills()
 		quit(0)
@@ -110,6 +115,78 @@ func _brief() -> void:
 	print("  평균                               %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%" % [sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, sum[4] / n, sum[5] / n, sum[6] / n])
 
 
+## 영지 넷 × (보통 무리 · 경계 강적 · 문지기): 조심스러운 손 · 챙긴 피 5 (C-203 단계 4, -- only=realms). 적 · 레벨은 지도의 강한 몹 자리 그대로,
+## 파티는 그 무렵의 어림 (보통 = 동료 3 · 6레벨, 경계 강적 = 동료 3 · 4레벨, 문지기 = 동료 4 · 10레벨)
+const REALM_BATTLES: Array = [
+	["서 · 보통 (늑대인간 정찰 + 늑대 2)", "west_wood_02", "were_scout|wolf|wolf", 5, ["hunter", "blacksmith", "cook"], 6],
+	["서 · 경계 강적 잿빛 송곳니 (서장 뒤 다시)", "west_boss_01", "ash_fang", 1, ["hunter"], 2],
+	["서 · 문지기 달의 늑대", "west_boss_01", "were_scout|moon_wolf|sigil_wolf", 10, ["hunter", "blacksmith", "cook", "alchemist"], 10],
+	["동 · 보통 (돌격대 2 + 화약)", "east_camp_02", "bandit_raider|bandit_raider|powder_bandit", 6, ["hunter", "blacksmith", "cook"], 6],
+	["동 · 경계 강적 검문소 대장", "east_boss_01", "road_patrol|checkpoint_captain|road_patrol", 4, ["hunter", "blacksmith", "cook"], 4],
+	["동 · 문지기 금니 바르그", "east_boss_01", "powder_bandit|gold_tooth_varg|bandit_raider", 10, ["hunter", "blacksmith", "cook", "alchemist"], 10],
+	["남 · 보통 (구울 2 + 사제)", "south_chapel_01", "ghoul|ghoul|priest", 6, ["hunter", "blacksmith", "cook"], 6],
+	["남 · 보통 (망령 + 은 수도사 + 해골)", "south_chapel_01", "wraith|silver_monk|ruin_skeleton", 6, ["hunter", "blacksmith", "cook"], 6],
+	["남 · 경계 강적 은도끼 수도사단", "south_boss_01", "silver_monk|axe_prior|silver_monk", 4, ["hunter", "blacksmith", "cook"], 4],
+	["남 · 문지기 뼈 수도원장", "south_boss_01", "wraith|bone_abbot|ruin_golem", 10, ["hunter", "blacksmith", "cook", "alchemist"], 10],
+	["북 · 보통 (방패 + 화승총 + 광석 짐승)", "north_forge_01", "dwarf_gunner|dwarf_shield|ore_beast", 6, ["hunter", "blacksmith", "cook"], 6],
+	["북 · 보통 (방패 2 + 포탑)", "north_forge_01", "dwarf_gunner|dwarf_shield|dwarf_shield|turret", 6, ["hunter", "blacksmith", "cook"], 6],
+	["북 · 경계 강적 광산 골렘", "north_boss_01", "mine_golem|ore_beast|ore_beast", 4, ["hunter", "blacksmith", "cook"], 4],
+	["북 · 문지기 국경 사령관", "north_boss_01", "dwarf_commander|dwarf_gunner|dwarf_shield", 10, ["hunter", "blacksmith", "cook", "alchemist"], 10],
+]
+
+
+func _realms() -> void:
+	print("⑤ 영지 넷 × (보통 · 경계 강적 · 문지기): 조심스러운 손 · 챙긴 피 5 (각 %d판)" % RUNS)
+	print("  전투                                    승률   철수  영주쓰러짐  한 판    달아남  끝 영주HP  쓰러진동료")
+	for b: Array in REALM_BATTLES:
+		var r: Dictionary = _many(b, DarkTypes.Policy.CAREFUL, 5)
+		print("  %-36s  %4.0f%%  %4.0f%%  %4.0f%%     %5.1f초  %4.2f    %3.0f%%      %4.2f" % [String(b[0]), r.win, r.retreat, r.lord, r.time, r.escaped, r.lord_hp, r.downed])
+
+
+## 핵심부 결전 (연속 3판): 영지마다 런 하나로 — 지닌 피 · 동료 HP · 영주 HP가 판 사이에 이어짐. 파티 = 영주 + 1막 동료 넷 (10레벨, 길드 3레벨)
+func _finale() -> void:
+	var map: NightMapData = load("res://data/field/maps/frontier.tres")
+	var stages: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
+	print("⑥ 핵심부 결전 (연속 3 · 조심스러운 손 · 챙긴 피 10 · 각 %d번)" % NIGHT_RUNS)
+	print("  영지   1판 승   2판 승   3판 승 (= 결전 승리)   끝 영주HP   끝 지닌 피   걸린 시간")
+	for realm: String in ["west", "east", "south", "north"]:
+		var won: Array = [0, 0, 0]
+		var lord_hp: float = 0.0
+		var blood: float = 0.0
+		var seconds: float = 0.0
+		for seed_value in range(1, NIGHT_RUNS + 1):
+			var run := RunState.new(load("res://data/run/stage1_field.tres"))
+			run.rng.seed = seed_value
+			run.start()
+			run.opening.skip()
+			run.prologue = false
+			run.night_index = 10
+			run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
+			run.levels["lord"] = 10
+			for named: String in ["h_bram", "h_brann", "h_sera", "h_elin"]:
+				var data: RescueData = RunState.rescue_data(named)
+				run.levels[run.add_hunter(2, data.job, data.display_name, named)] = 10
+			run.carried_blood = 10
+			run.carried_tonight = true
+			var battles: Array = map.finale[realm].battles
+			for i in battles.size():
+				var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": int(map.finale[realm].level), "initiative": FieldLogic.Initiative.PLAYER_FIRST,
+					"dark_kind": "finale", "dark_stage": stages[mini(i, stages.size() - 1)], "finale": true,
+					"dark_mult": [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]}
+				var enc: EncounterData = run.night_encounter(request)
+				var logic: DarkBattleLogic = run.instant_battle(enc, -1, seed_value * 13 + i) as DarkBattleLogic
+				seconds += logic.time
+				run.battle_done_lines(logic, enc)
+				run.carried_blood = logic.carried_blood
+				if logic.get_result() != BattleOutcome.Result.VICTORY:
+					break
+				won[i] += 1
+			lord_hp += float(run.hp.get("lord", run.lord_view().max_hp)) / maxf(run.lord_view().max_hp, 1.0) * 100.0
+			blood += run.carried_blood
+		print("  %-5s  %4.0f%%    %4.0f%%    %4.0f%%                    %3.0f%%        %4.1f         %5.1f초" % [realm, 100.0 * won[0] / NIGHT_RUNS, 100.0 * won[1] / NIGHT_RUNS, 100.0 * won[2] / NIGHT_RUNS,
+				lord_hp / NIGHT_RUNS, blood / NIGHT_RUNS, seconds / NIGHT_RUNS])
+
+
 ## 새 스킬 한 장씩 (C-203 3-가, -- only=skills): 기본 3개 + 그 스킬 하나를 끼고 「조심스러운 손」 (챙긴 피 5)으로 전투 10개 평균.
 ## 기본 리포트 (기본 3개만 든 런)는 그대로. AI는 DarkLordAi._extras의 단순한 손 — 사람 손보다 서툴러 「쓸모 있음」의 아래쪽 어림값
 func _skills() -> void:
@@ -151,6 +228,13 @@ func _encounter(b: Array, blood: int) -> EncounterData:
 	enc.stage = String(b[1])
 	enc.carried_blood = blood
 	enc.rules = load("res://data/battle/rules.tres")
+	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+	if String(b[0]).contains("경계 강적"):  # 강한 몹 배율 (단계 4)
+		enc.enemy_hp_mult = dark_rules.strong_hp_mult
+		enc.enemy_atk_mult = dark_rules.strong_atk_mult
+	elif String(b[0]).contains("문지기"):
+		enc.enemy_hp_mult = dark_rules.gate_hp_mult
+		enc.enemy_atk_mult = dark_rules.gate_atk_mult
 	return enc
 
 

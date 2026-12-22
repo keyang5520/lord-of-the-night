@@ -533,6 +533,8 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> voi
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
 		hp[unit.data.id] = unit.hp
+		if unit.data.is_lord and unit.hp <= 0 and logic is DarkBattleLogic:  # 새 전투에서 쓰러진 영주 (쫓겨 돌아옴 · 강한 몹 · 결전): 세바스가 끌고 옴 → HP 1
+			hp[unit.data.id] = 1
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
 			if not hunter(unit.data.id).is_empty() and not (opening.active() and unit.data.id == opening.bram_id()):  # 모험가 부상 (C-099): 며칠 못 나감. 서장의 브람은 다음 밤에도 동행 (C-143)
 				injury_days[unit.data.id] = injury_length(unit.data.id)

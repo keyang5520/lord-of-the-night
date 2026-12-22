@@ -96,6 +96,40 @@ extends Resource
 @export var incense_slow: float = 0.3
 @export var aid_revive_ratio: float = 0.3
 
+@export_group("남 · 북의 빛과 적 · 강한 몹 (단계 4, 전부 임시 값)")
+## 성광 반지름 (사제 light_radius가 비었을 때) · 맞으면 기도가 끊기는 초
+@export var holy_radius: float = 120.0
+@export var pray_break_seconds: float = 4.0
+## 탐조등: 길이 · 각 (도) · 한 바퀴 초
+@export var search_length: float = 380.0
+@export var search_angle: float = 30.0
+@export var search_turn: float = 12.0
+## 심판관 성광탄: 대기 · 반지름 · 초
+@export var judge_cooldown: float = 12.0
+@export var judge_radius: float = 120.0
+@export var judge_seconds: float = 6.0
+## 은 수도사를 낚아채면 잃는 지닌 피 · 방패 (안 싸우는 중) · 석상의 낚아채기 피해 × · 방패가 「싸우는 중」으로 치는 초 · 박쥐가 불빛 안에서 공격 ×
+@export var silver_burn: int = 1
+@export var shield_snatch_mult: float = 0.6
+@export var shield_engage_seconds: float = 3.0
+@export var golem_snatch_mult: float = 0.5
+@export var bat_lit_attack: float = 0.5
+## 강한 몹의 큰 기술 (2-5): 대기 초 · 예고 초 (강한 몹 / 역할만 대장) · 피해 (공격력 ×) · 닿는 여유 거리
+@export var boss_cast_every: float = 10.0
+@export var boss_cast_seconds: float = 2.5
+@export var boss_cast_seconds_small: float = 2.0
+@export var boss_cast_power: float = 2.5
+@export var boss_cast_reach: float = 30.0
+## 강한 몹 전투의 적 배율 (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함): 경계 강적 (5칸) · 문지기 (17칸) · 핵심부 결전
+@export var strong_hp_mult: float = 0.3
+@export var strong_atk_mult: float = 0.6
+@export var gate_hp_mult: float = 0.25
+@export var gate_atk_mult: float = 0.5
+@export var finale_hp_mult: float = 0.5
+@export var finale_atk_mult: float = 0.6
+## 핵심부 결전 (연속 3)의 무대 틀 (판마다 어둠이 좁아짐)
+@export var finale_stages: PackedStringArray = PackedStringArray(["finale_1", "finale_2", "finale_3"])
+
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
 @export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}

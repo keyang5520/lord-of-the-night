@@ -16,6 +16,7 @@ beat = 3.0
 basic_attack = ExtResource("1_wjc5m")
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
+light_role = "golem"
 ai = 2
 tier = 1
 faction = "undead"

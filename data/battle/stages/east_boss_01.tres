@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_bxsiy"]
+
+[resource]
+script = ExtResource("1_bxsiy")
+id = "east_boss_01"
+display_name = "남작령 검문소"
+region = "east"
+site = "camp"
+pin_kinds = PackedStringArray("boss", "elite")
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(600, 190, 680, 320)
+light_radii = PackedFloat32Array(140, 140)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(690, 260, 580, 160, 590, 250, 640, 340, 720, 330)
+enemy_roles = PackedStringArray("boss", "", "", "", "")
+tracker_entry = Vector2(880, 120)
+tracker_spot = Vector2(760, 110)

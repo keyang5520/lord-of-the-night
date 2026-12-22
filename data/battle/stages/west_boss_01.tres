@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_b8k22"]
+
+[resource]
+script = ExtResource("1_b8k22")
+id = "west_boss_01"
+display_name = "울음숲 굴 어귀"
+region = "west"
+site = "forest"
+pin_kinds = PackedStringArray("boss", "elite")
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+moon = true
+cloud_spots = PackedFloat32Array(190, 430)
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(690, 250, 660, 190, 670, 320, 740, 200, 740, 310)
+enemy_roles = PackedStringArray("boss", "", "", "", "")

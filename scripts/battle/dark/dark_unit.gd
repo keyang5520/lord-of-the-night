@@ -67,6 +67,14 @@ var coward_run: bool = false
 ## 꼭두각시 남은 초 · 걸어갈 곳 · 다시 걸 수 있는 전투 시각
 ## 마지막으로 혼자 남아 달아나지 않고 영주에게 덤비는 중 (C-204 덧붙임)
 var hunting: bool = false
+## 남 · 북의 특별한 적 표시 (enemies.csv light_role 그대로: priest · turret · silver · shield · golem · bat · wraith · judge) ·
+## 기도가 끊긴 남은 초 · 탐조등 방향 · 성광탄 대기 · 큰 기술 대기 / 모으는 남은 초
+var tag: String = ""
+var pray_break: float = 0.0
+var beam_angle: float = PI
+var judge_cd: float = 6.0
+var wind_cd: float = 8.0
+var wind_left: float = 0.0
 ## ★3 갈래 ("a" 어둠 쪽 · "b" 불빛 쪽, 4-2) · 끌려 나오는 동안 지난 계산 때 불빛 안이었나 · 「살아 계시죠」를 썼나
 var talent_branch: String = ""
 var taunt_lit: bool = false

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_b264v"]
+
+[resource]
+script = ExtResource("1_b264v")
+id = "finale_2"
+display_name = "핵심부 — 안뜰 (결전 2)"
+region = "finale"
+site = "finale"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(600, 180, 690, 320)
+light_radii = PackedFloat32Array(140, 140)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(590, 160, 620, 220, 680, 300, 700, 350, 650, 250)
+enemy_roles = PackedStringArray("", "", "", "", "")

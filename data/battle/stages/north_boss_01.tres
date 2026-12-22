@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_o28di"]
+
+[resource]
+script = ExtResource("1_o28di")
+id = "north_boss_01"
+display_name = "쇠뿔 고개 관문"
+region = "north"
+site = "forge"
+pin_kinds = PackedStringArray("boss", "elite")
+light_kinds = PackedStringArray("forge")
+light_spots = PackedVector2Array(680, 250)
+light_radii = PackedFloat32Array(150)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(720, 250, 640, 330, 600, 200, 620, 280, 700, 160)
+enemy_roles = PackedStringArray("boss", "keeper", "", "", "")

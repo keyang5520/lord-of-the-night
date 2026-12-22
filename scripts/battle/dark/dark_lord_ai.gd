@@ -169,7 +169,7 @@ static func foes(logic: DarkBattleLogic) -> Array:
 
 ## 어둠 속의 적
 static func dark_foes(logic: DarkBattleLogic) -> Array:
-	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.unit_lit(u))
+	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.unit_lit(u) and u.tag != "wraith")  # 망령은 어둠 속에서 안 잡힘
 
 
 static func skill_of(logic: DarkBattleLogic, id: String) -> SkillData:

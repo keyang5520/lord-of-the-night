@@ -94,7 +94,7 @@ func _test_stages() -> void:
 	_check(int(regions.get("east", 0)) >= 2 and int(regions.get("west", 0)) >= 2 and int(regions.get("any", 0)) >= 1, "무대 틀: 동 %d · 서 %d · 남 · 북 임시 %d" % [int(regions.get("east", 0)), int(regions.get("west", 0)), int(regions.get("any", 0))])
 	_check(DarkStageData.find("west_wood_01").moon and DarkStageData.find("west_wood_01").light_text() == "달빛과 구름 그림자", "서쪽 틀은 달빛 + 구름 그림자")
 	_check(DarkStageData.find(DarkStageData.pick("east", "bandit", 3)).region == "east" and DarkStageData.find(DarkStageData.pick("west", "beast", 1)).region == "west"
-			and DarkStageData.find(DarkStageData.pick("south", "ruin", 0)).region == "any", "자리에 맞는 틀 고르기: 동 → 동 · 서 → 서 · 남 → 임시 틀")
+			and DarkStageData.find(DarkStageData.pick("south", "ruin", 0)).region == "south" and DarkStageData.find(DarkStageData.pick("north", "beast", 0)).region == "north", "자리에 맞는 틀 고르기: 동 → 동 · 서 → 서 · 남 → 남 · 북 → 북 (단계 4)")
 	_check(DarkStageData.find(DarkStageData.pick("east", "patrol", 0)).site == "road" and DarkStageData.pick("east", "bandit", 7) == DarkStageData.pick("east", "bandit", 7), "핀 종류가 맞는 틀을 먼저 (순찰대 → 길목) · 같은 씨앗 = 같은 틀")
 	_check(not DarkStageData.pick("east", "bandit", 0).begins_with("test_"), "테스트 판 틀은 밤 지도에서 안 뽑힘")
 	_check(DarkStageData.find("없는_무대") == null and DarkStageData.fallback().light_spots.size() == 1, "없는 id는 null · 안전망 무대는 모닥불 1")
