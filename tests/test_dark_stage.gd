@@ -62,7 +62,9 @@ func _test_stages() -> void:
 		_check(stage != null and stage.id == id and stage.display_name != "", "%s: 읽힘 (%s)" % [id, stage.display_name if stage != null else "?"])
 		if stage == null:
 			continue
-		_check(stage.light_kinds.size() == stage.light_spots.size() and stage.light_spots.size() == stage.light_radii.size() and (stage.light_spots.size() >= 1 or (stage.moon and stage.cloud_spots.size() >= 1)),
+		var all_lit: bool = stage.flags.has("trap_shade")  # 사연 무대 (C-203 4-3): 어둠이 거의 없는 달빛 (덫 밑만 그늘)
+		var no_light: bool = stage.light_spots.is_empty() and not stage.moon and not stage.web_spots.is_empty()  # 사연 무대: 빛 없는 거미 숲 (거미줄이 손을 막음)
+		_check(stage.light_kinds.size() == stage.light_spots.size() and stage.light_spots.size() == stage.light_radii.size() and (stage.light_spots.size() >= 1 or (stage.moon and stage.cloud_spots.size() >= 1) or all_lit or no_light),
 				"%s: 빛 %d개%s (종류 · 자리 · 반지름 수가 같음)" % [id, stage.light_spots.size(), " + 달빛 · 구름 그림자 %d" % stage.cloud_spots.size() if stage.moon else ""])
 		var known: bool = true
 		for kind in stage.light_kinds:
@@ -72,11 +74,11 @@ func _test_stages() -> void:
 		for p in stage.enemy_spots:
 			# 시작 자리 흔들림 (± 절반)을 넣어도 빛 안
 			enemies_lit = enemies_lit and _in_light(stage, p + Vector2(-rules.spawn_jitter / 2.0, 0)) and _in_light(stage, p + Vector2(0, rules.spawn_jitter / 2.0))
-		_check(stage.enemy_spots.size() >= 1 and enemies_lit, "%s: 적 시작 자리 %d곳이 모두 빛 안" % [id, stage.enemy_spots.size()])
+		_check(stage.enemy_spots.size() >= 1 and (enemies_lit or no_light), "%s: 적 시작 자리 %d곳이 모두 빛 안" % [id, stage.enemy_spots.size()])
 		var allies_dark: bool = true
 		for p in stage.ally_spots:
 			allies_dark = allies_dark and not _in_light(stage, p) and p.x < rules.stage_width / 2.0
-		_check(stage.ally_spots.size() >= 1 and allies_dark, "%s: 동료 시작 자리 %d곳이 모두 왼쪽 어둠" % [id, stage.ally_spots.size()])
+		_check(stage.ally_spots.size() >= 1 and (allies_dark or all_lit), "%s: 동료 시작 자리 %d곳이 모두 왼쪽 어둠" % [id, stage.ally_spots.size()])
 		var inside: bool = true
 		for p in stage.enemy_spots + stage.ally_spots + stage.light_spots:
 			inside = inside and p.x >= 0.0 and p.x <= rules.stage_width and p.y >= 0.0 and p.y <= rules.stage_height

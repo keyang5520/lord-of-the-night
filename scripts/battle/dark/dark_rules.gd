@@ -72,6 +72,30 @@ extends Resource
 @export var bless_seconds: float = 5.0
 @export var bless_interval_cut: float = 0.3
 
+@export_group("동료 ★3 갈래 10 (4-2, 전부 임시 값)")
+## 브람 가 「길들인 이빨」: 발 묶임 초 · 어둠 쪽으로 끌어오는 거리 / 나 「터지는 덫」: 던지는 거리 · 피해 (공격력 ×) · 주변 기절 수 · 반지름 · 초
+@export var trap_tame_root: float = 6.0
+@export var trap_tame_pull: float = 40.0
+@export var trap_throw: float = 220.0
+@export var trap_blast_power: float = 2.0
+@export var trap_blast_count: int = 2
+@export var trap_blast_radius: float = 70.0
+@export var trap_blast_stun: float = 1.0
+## 브란 가 「등을 맡긴다」: 어둠에 들어서는 순간 굳는 초 / 나 「칼값」: 불빛 안 공격 +
+@export var pull_back_freeze: float = 1.0
+@export var pull_price_attack: float = 0.3
+## 세라 가 「젖은 화살」: 모닥불이 꺼져 있는 초 / 나 「정확한 셈」: 취약 초 · %
+@export var wet_arrow_seconds: float = 4.0
+@export var count_vulnerable_seconds: float = 10.0
+@export var count_vulnerable_pct: int = 30
+## 카스 가 「남의 목」: 어둠 쪽으로 끌고 오는 거리 / 나 「빚 독촉」: 피해 (공격력 ×) · 사람 적이면 금화 +
+@export var grab_drag: float = 90.0
+@export var grab_debt_power: float = 2.0
+@export var grab_debt_gold: int = 5
+## 엘린 가 「잠드는 향」: 연기 안의 적 걸음 · 공격 간격 − / 나 「살아 계시죠」: 일으킬 때 HP 비율
+@export var incense_slow: float = 0.3
+@export var aid_revive_ratio: float = 0.3
+
 @export_group("영주에게 덤빔 (C-204 덧붙임, 임시 값)")
 ## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
 @export var lord_hunt_hit_mult: float = 1.0

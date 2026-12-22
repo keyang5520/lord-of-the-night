@@ -169,7 +169,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -280,6 +280,8 @@ func _build_all() -> void:
 	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
 	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-203)
 		_make_stage(row)
+	for row in _read_csv("stories.csv"):  # 동료 사연 퀘스트 (C-203 4-3)
+		_make_story(row)
 
 
 func _write_all(stale: Array[String]) -> void:
@@ -650,6 +652,10 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 	r.need = row[prefix + "need"]
 	r.guard = row[prefix + "guard"]
 	r.quote = row[prefix + "quote"]
+	if kind == "hunter":  # C-203 4-1: 막 (1막 다섯만 영입됨, 0 = 예비) · 합류 ★ · 쪽지가 걸리는 영지 단계
+		r.act = int(row.get("act", "1"))
+		r.join_star = int(row.get("join_star", "2"))
+		r.note_stage = int(row.get("note_stage", "0"))
 	if kind == "hunter" and not job in HUNTER_JOBS:
 		_error("모험가 %s: 모르는 직업 '%s'" % [id, job])
 	for part in r.need.split(";", false):
@@ -907,6 +913,49 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		_save(unit, "res://data/units/%s.tres" % unit.id)
 
 
+## 동료 사연 퀘스트 (C-203 4-3): stories.csv → data/stories/<id>.tres
+const STORY_PREPS: Array[String] = ["pay", "show", "level", "spar"]
+const STORY_EFFECTS: Array[String] = ["gold", "rage", "suspicion", "scale", "happy", "flag"]
+
+
+func _make_story(row: Dictionary) -> void:
+	var s := StoryData.new()
+	s.id = row.id
+	s.hunter = row.hunter
+	s.to_star = int(row.to_star)
+	s.title = row.title
+	s.wins = int(row.wins)
+	s.wins_star2 = int(row.wins_star2)
+	s.min_level = int(row.min_level)
+	s.band = int(row.band)
+	s.realm = row.realm
+	s.prep = row.prep
+	s.prep_text = row.prep_text
+	s.stage = row.stage
+	s.enemies = PackedStringArray(_split(row.enemies))
+	s.a_name = row.a_name
+	s.a_text = row.a_text
+	s.a_effect = row.a_effect
+	s.b_name = row.b_name
+	s.b_text = row.b_text
+	s.b_effect = row.b_effect
+	s.open_line = row.open_line
+	s.tale = row.tale
+	for option in s.prep.split("|", false):
+		if not option.get_slice(":", 0) in STORY_PREPS:
+			_error("사연 %s: 모르는 낮 준비 '%s'" % [s.id, option])
+	for text: String in [s.a_effect, s.b_effect]:
+		for part in text.split(";", false):
+			if not part.get_slice(":", 0) in STORY_EFFECTS:
+				_error("사연 %s: 모르는 값 '%s'" % [s.id, part])
+	for enemy in s.enemies:
+		if not FileAccess.file_exists("res://data/enemies/%s.tres" % enemy) and not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/%s.tres" % enemy)):
+			_error("사연 %s: 모르는 적 '%s'" % [s.id, enemy])
+	if not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/stages/%s.tres" % s.stage)):
+		_error("사연 %s: 모르는 무대 '%s'" % [s.id, s.stage])
+	_save(s, "res://data/stories/%s.tres" % s.id)
+
+
 ## 새 전투 무대 틀 (C-203 2-1 · 9장): stages.csv → data/battle/stages/<id>.tres.
 ## lights "종류:x:y:반지름|…" · ally_spots · enemy_spots "x:y|x:y:역할" (역할을 적으면 그 자리의 적은 데이터의 light_role 대신 그 역할) · tracker_entry · tracker_spot "x:y" · shades "x:y:반지름|…"
 func _make_stage(row: Dictionary) -> void:
@@ -951,6 +1000,14 @@ func _make_stage(row: Dictionary) -> void:
 			continue
 		stage.shade_spots.append(Vector2(float(f[0]), float(f[1])))
 		stage.shade_radii.append(float(f[2]))
+	stage.flags = PackedStringArray(_split(row.get("flags", "")))
+	for part in _split(row.get("webs", "")):
+		var w: PackedStringArray = part.split(":")
+		if w.size() != 3:
+			_error("무대 %s: webs '%s' (x:y:반지름)" % [row.id, part])
+			continue
+		stage.web_spots.append(Vector2(float(w[0]), float(w[1])))
+		stage.web_radii.append(float(w[2]))
 	if stage.ally_spots.is_empty() or stage.enemy_spots.is_empty():
 		_error("무대 %s: ally_spots · enemy_spots가 비었음" % row.id)
 	_save(stage, "res://data/battle/stages/%s.tres" % stage.id)

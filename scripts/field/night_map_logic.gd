@@ -190,6 +190,8 @@ var party_power: float = 0.0
 var recruit_points: Dictionary = {}
 ## ★4 기한 구출 (C-099): 자리 id → {id, name, guard, need (모자란 것, "" = 열림), left (남은 날)} — 런이 넣음
 var rescue_pins: Dictionary = {}
+## 사연 자리 (C-203 4-3, 런이 넣음): [{id, title, name, realm, band, enemies, stage}] — 그 영지 줄기에 「사연」 전투 핀
+var story_pins: Array = []
 ## 이 밤에 가 본 자리 (런이 자리별 횟수로 셈)
 var visited: Array[String] = []
 ## 영주 지도 능력 남은 횟수 (C-118): 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새 / 그림자 걸음을 켜 뒀나 · 피 냄새를 썼나
@@ -884,7 +886,7 @@ func _note_familiar(realm: String, band: int) -> void:
 func can_instant(pin: Dictionary) -> bool:
 	if pin.is_empty() or not is_battle_pin(pin) or String(pin.get("kind", "")) in ["boss", "core"] or west_only or in_tutorial():
 		return false
-	if pin.has("guest") or pin.has("intro") or pin.has("story") or pin.has("hidden_reward") or bool(pin.get("freed", false)):
+	if pin.has("guest") or pin.has("intro") or pin.has("story") or pin.has("hidden_reward") or bool(pin.get("freed", false)) or pin.has("dark_stage"):
 		return false
 	var index: int = int(pin.get("index", 0))
 	var lessons: Array = pin.get("lessons", [])
@@ -1327,6 +1329,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_place_frontier(events)
 	_place_wolfpack(events)
 	_place_rescues(events)
+	_place_stories(events)
 	# 드워프 의뢰 핀은 마을 장로 회관에서 받을 때만 (C-112 ⑤)
 	if cart:  # 검은 마차는 성 칸에 (C-099)
 		pins[_castle()] = _make_pin("black_cart", _castle(), events)
@@ -1547,6 +1550,24 @@ func _place_rescues(events: Array[NightEventData]) -> void:
 		pin.rescue_name = String(info.name)
 		pin.title = "영입: %s" % String(info.name)
 		recruit_points[at] = String(info.id)
+		pins[at] = pin
+
+
+## 사연 자리 (C-203 4-3): 1띠 = 그 영지 줄기 1 ~ 5칸 · 2띠 = 8 ~ 14칸의 빈 자리 하나에 전투 핀. 이기면 recruited("story:<id>")
+func _place_stories(events: Array[NightEventData]) -> void:
+	if west_only:
+		return
+	for info: Dictionary in story_pins:
+		var band2: bool = int(info.get("band", 1)) >= 2
+		var at: String = _side_site({"realm": String(info.realm), "kind": "trunk", "kmin": 8 if band2 else 1, "kmax": 14 if band2 else 5})
+		if at == "":
+			continue
+		var pin: Dictionary = _make_pin("rescue", at, events)
+		pin.battles = [String(info.enemies)]
+		pin.rescue_name = String(info.name)
+		pin.title = String(info.title)
+		pin.dark_stage = String(info.stage)
+		recruit_points[at] = "story:" + String(info.id)
 		pins[at] = pin
 
 
@@ -4047,6 +4068,8 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		_battle.stage_seed = hash("stage|%s" % site)
 		_battle.night_hour = night_hour()
 		_battle.left_dark = next_to_held(site)
+		if pin.has("dark_stage"):  # 사연 전투: 정해진 무대
+			_battle.dark_stage = String(pin.dark_stage)
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock
@@ -4216,7 +4239,10 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				var unit_id: String = recruit_points[at]
 				recruit_points.erase(at)
 				recruited.emit(unit_id)
-				message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "내일 아침 성으로 온다" if unit_id.begins_with("note:") else ("감독관으로 영지에" if Units.exists(unit_id) else "동료로")])
+				if unit_id.begins_with("story:"):
+					message.emit("%s의 사연이 한 고비를 넘었다." % String(pin.get("rescue_name", "")))
+				else:
+					message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "내일 아침 성으로 온다" if unit_id.begins_with("note:") else ("감독관으로 영지에" if Units.exists(unit_id) else "동료로 길드에")])
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
 				if pin.kind == "core":  # 결전 승리 (C-119): 1막 끝
 					finale_result = "won"

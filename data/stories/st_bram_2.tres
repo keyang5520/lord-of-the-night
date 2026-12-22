@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_y5ey0"]
+
+[resource]
+script = ExtResource("1_y5ey0")
+id = "st_bram_2"
+hunter = "h_bram"
+to_star = 3
+title = "놈의 굴"
+wins = 8
+wins_star2 = 5
+min_level = 6
+band = 2
+prep = "level:hunting_lodge:2|pay:meat:10"
+prep_text = "사냥막 2레벨 (또는 고기 10)"
+stage = "story_bram_2"
+enemies = PackedStringArray("sigil_wolf", "sigil_wolf", "wolf", "wolf", "wolf", "wolf")
+a_name = "데려온다"
+a_text = "새끼 늑대를 데려온다 → 길들인 이빨 (덫에 걸린 적을 늑대가 어둠 쪽으로 끌어옴). 서 분노 +5"
+a_effect = "rage:west:5;flag:bram_wolf"
+b_name = "끝낸다"
+b_text = "「…이제 빚은 없소.」 → 터지는 덫 (불빛 안으로 던지는 덫 · 터지면 피해와 기절)"
+open_line = "세바스: 브람이 잿빛 송곳니의 굴을 다시 보고 싶어 합니다. 살아남은 새끼가 있답니다."
+tale = "잿빛 송곳니의 굴에서 살아남은 새끼 늑대 한 마리를 찾는다."

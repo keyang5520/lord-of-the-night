@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_80y3v"]
+
+[resource]
+script = ExtResource("1_80y3v")
+id = "st_brann_1"
+hunter = "h_brann"
+title = "거미줄 값"
+prep = "pay:steel:3;gold:30"
+prep_text = "대장간에서 그의 칼을 벼린다 (철 3 · 금화 30)"
+stage = "story_brann_1"
+enemies = PackedStringArray("spider", "spider", "spider", "spider", "spider")
+open_line = "세바스: 브란이 칼값을 갚을 때가 됐다고 합니다. 그 거미 숲입니다."
+tale = "거미줄에 매달려 있던 떠돌이 검사. 칼을 내려 준 값을 갚겠다 한다."

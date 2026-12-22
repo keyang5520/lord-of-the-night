@@ -8,6 +8,7 @@ id = "h_brann"
 kind = "hunter"
 display_name = "브란"
 job = "warrior"
+join_star = 1
 site = "w_b1_3"
 need = "bed"
 guard = "spider|spider|spider"

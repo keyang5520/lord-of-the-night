@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_3jxqb"]
+
+[resource]
+script = ExtResource("1_3jxqb")
+id = "story_brann_1"
+display_name = "거미 숲 (사연 · 거미줄 값)"
+region = "story"
+site = "story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array(660, 250)
+web_radii = PackedFloat32Array(190)
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(600, 200, 620, 300, 680, 160, 690, 250, 700, 340)
+enemy_roles = PackedStringArray("", "", "", "", "")

@@ -26,6 +26,11 @@ extends Resource
 ## 새벽빛이 번져 오는 쪽: right · left
 @export var dawn_side: String = "right"
 
+## 사연 전투의 특별 규칙 (C-203 4-3): trap_shade · no_veil · 거미줄 구역 (영주의 손이 안 닿는 곳)
+@export var flags: PackedStringArray = []
+@export var web_spots: PackedVector2Array = []
+@export var web_radii: PackedFloat32Array = []
+
 @export_group("시작 자리")
 ## 동료 i → i번째 자리 (모자라면 첫 자리 둘레)
 @export var ally_spots: PackedVector2Array = []

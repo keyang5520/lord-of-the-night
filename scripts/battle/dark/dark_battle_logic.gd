@@ -79,6 +79,8 @@ var _hunt_told: bool = false
 var true_form_left: float = 0.0
 ## 영주 레벨 (12레벨 스킬 재사용 −10%, 8-7)
 var lord_level: int = 1
+## 「빚 독촉」으로 더 얻은 금화
+var bonus_gold: int = 0
 var true_form_done: bool = false
 ## 「붉은 밤」 · 「붉은 자국」 남은 초 · 「달 가리기」 구역 {pos, radius, life} (못 끄는 빛 · 새벽빛까지 가림)
 var frenzy_left: float = 0.0
@@ -171,6 +173,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 			var ally: DarkUnit = unit
 			ally.talent = data.talent if data.talent != "" else String(logic.dark.role_by_job.get(data.job, ""))
 			ally.talent_star = clampi(data.star, 1, 2)
+			ally.talent_branch = data.talent_branch if data.star >= 3 else ""  # ★3 = ★2 값 + 사연에서 고른 갈래 (4-2)
 			logic.stage_units.append(ally)
 	var scaled: Dictionary = {}
 	var spot: int = 0
@@ -484,6 +487,12 @@ func _tick_lights(dt: float) -> void:
 		if not fire.off:
 			continue
 		fire.off_for = float(fire.off_for) + dt
+		if float(fire.get("wet", 0.0)) > 0.0:  # 젖은 화살로 끈 불: N초 뒤 저절로 다시 붙음
+			fire["wet"] = float(fire.wet) - dt
+			if float(fire.wet) <= 0.0001:
+				fire.off = false
+				fire.off_for = 0.0
+				continue
 		if float(fire.off_for) + 0.0001 >= dark.keeper_relight_seconds and _keeper_of(i) != null:
 			fire.off = false
 			fire.off_for = 0.0
@@ -532,6 +541,8 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		return
 	unit.torch_off = maxf(unit.torch_off - dt, 0.0)
 	var rate: float = 1.0 / maxf(1.0 - dark.bless_interval_cut, 0.1) if unit.haste > 0.0 else 1.0
+	if unit.team == BattleUnit.Team.ENEMY:
+		rate *= 1.0 - _smoke_slow(unit.pos)
 	unit.attack_cd = maxf(unit.attack_cd - dt * rate, 0.0)
 	unit.haste = maxf(unit.haste - dt, 0.0)
 	unit.rooted = maxf(unit.rooted - dt, 0.0)
@@ -576,6 +587,10 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		unit.taunt_left = maxf(unit.taunt_left - dt, 0.0)
 		if unit.taunt_by != null and unit.taunt_by.on_stage():
 			unit.lured = 0.0
+			var lit_now: bool = is_lit(unit.pos)
+			if unit.taunt_by.talent_branch == "a" and unit.taunt_lit and not lit_now:  # 등을 맡긴다: 끌려 나와 어둠에 들어서는 순간 굳음
+				freeze(unit, dark.pull_back_freeze)
+			unit.taunt_lit = lit_now
 			_act_fighter(unit, unit.taunt_by, dt)
 			return
 		unit.taunt_left = 0.0
@@ -656,6 +671,12 @@ func _act_ally(unit: DarkUnit, dt: float) -> void:
 			return
 		else:
 			add_status(runner, BattleTypes.Status.STUN, dark.grab_stun)
+			if unit.talent_branch == "a":  # 남의 목: 어둠 속으로 끌고 옴
+				runner.pos = _clamp_stage(runner.pos + _away_from_light(runner.pos) * dark.grab_drag)
+			elif unit.talent_branch == "b":  # 빚 독촉: 큰 피해 · 사람 적이면 금화 +
+				_damage(runner, maxi(roundi(unit.data.attack * dark.grab_debt_power), 1), unit, {"grab": true})
+				if runner.data.humanoid:
+					bonus_gold += dark.grab_debt_gold
 			message.emit("%s %s 붙잡았다 (기절 %s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), BattleTypes.josa(runner.get_display_name(), "을", "를"), _sec(dark.grab_stun)])
 			unit.grab_target = null
 			_try_attack(unit, runner)
@@ -751,10 +772,13 @@ func _lay_trap(unit: DarkUnit, star: int) -> bool:
 	if foe == null or unit.pos.distance_to(foe.pos) <= dark.trap_distance:
 		return false
 	var spot: Vector2 = _clamp_stage(unit.pos + (foe.pos - unit.pos).normalized() * dark.trap_distance)
-	if is_lit(spot):
+	if unit.talent_branch == "b":  # 터지는 덫: 불빛 안으로 던져 깖 (가장 가까운 적 바로 앞, 던지는 거리 안)
+		spot = _clamp_stage(unit.pos + (foe.pos - unit.pos).normalized() * minf(unit.pos.distance_to(foe.pos) - dark.trap_radius, dark.trap_throw))
+	elif is_lit(spot):
 		return false
 	unit.traps_left -= 1
-	traps.append({"pos": spot, "root": DarkRules.by_star_f(dark.trap_root, star)})
+	var root: float = dark.trap_tame_root if unit.talent_branch == "a" else DarkRules.by_star_f(dark.trap_root, star)
+	traps.append({"pos": spot, "root": root, "branch": unit.talent_branch, "attack": unit.data.attack})
 	message.emit("%s 덫을 놓았다 (남은 덫 %d)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), unit.traps_left])
 	return true
 
@@ -775,6 +799,18 @@ func _spring_traps() -> void:
 			continue
 		caught.rooted = maxf(caught.rooted, float(trap.root))
 		caught.noticed = true
+		match String(trap.get("branch", "")):
+			"a":  # 길들인 이빨: 늑대가 물고 어둠 쪽으로 끌어옴
+				caught.pos = _clamp_stage(caught.pos + _away_from_light(caught.pos) * dark.trap_tame_pull)
+			"b":  # 터지는 덫: 피해 + 주변 적 기절
+				var near: Array[DarkUnit] = []
+				for other in stage_units:
+					if other != caught and other.team == BattleUnit.Team.ENEMY and other.on_stage() and other.pos.distance_to(trap.pos) < dark.trap_blast_radius:
+						near.append(other)
+				near.sort_custom(func(a: DarkUnit, b: DarkUnit) -> bool: return a.pos.distance_squared_to(trap.pos) < b.pos.distance_squared_to(trap.pos))
+				for i in mini(near.size(), dark.trap_blast_count):
+					add_status(near[i], BattleTypes.Status.STUN, dark.trap_blast_stun)
+				_damage(caught, maxi(roundi(float(trap.get("attack", 0)) * dark.trap_blast_power), 1), null, {"trap": true})
 		message.emit("%s 덫을 밟았다 (발 묶임 %s초)" % [BattleTypes.josa(caught.get_display_name(), "이", "가"), _sec(float(trap.root))])
 	traps = left
 
@@ -792,6 +828,7 @@ func _pull(unit: DarkUnit, star: int) -> bool:
 	var count: int = mini(DarkRules.by_star_i(dark.pull_count, star), lit_foes.size())
 	for i in count:
 		lit_foes[i].taunt_by = unit
+		lit_foes[i].taunt_lit = true
 		lit_foes[i].taunt_left = dark.pull_seconds
 		lit_foes[i].noticed = true
 	unit.pulling = dark.pull_seconds
@@ -808,8 +845,18 @@ func _torch_shot(unit: DarkUnit) -> bool:
 			if best == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(best.pos):
 				best = other
 	if best == null:
+		if unit.talent_branch == "a":  # 젖은 화살: 든 횃불이 없으면 모닥불도 쏴서 잠깐 끔
+			for fire in fires:
+				if int(fire.kind) == DarkTypes.Light.CAMPFIRE and not fire.off and float(fire.get("wet", 0.0)) <= 0.0:
+					fire.off = true
+					fire.off_for = 0.0
+					fire["wet"] = dark.wet_arrow_seconds
+					message.emit("%s 젖은 화살로 모닥불을 껐다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), _sec(dark.wet_arrow_seconds)])
+					return true
 		return false
-	best.torch_off = dark.torch_shot_seconds
+	best.torch_off = 9999.0 if unit.talent_branch == "a" else dark.torch_shot_seconds  # 젖은 화살: 떨군 횃불은 다시 못 주움
+	if unit.talent_branch == "b":  # 정확한 셈: 횃불을 놓친 적 취약
+		add_status(best, BattleTypes.Status.VULNERABLE, dark.count_vulnerable_seconds, dark.count_vulnerable_pct)
 	message.emit("%s %s의 횃불을 쏴 떨어뜨렸다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), best.get_display_name(), _sec(dark.torch_shot_seconds)])
 	return true
 
@@ -835,6 +882,14 @@ func _first_aid(unit: DarkUnit) -> bool:
 			if worst == null or other.hp_ratio() < worst.hp_ratio():
 				worst = other
 	if worst == null:
+		if unit.talent_branch == "b" and not unit.revive_used:  # 살아 계시죠: 전투에 한 번, 쓰러진 동료를 일으킴
+			for other in stage_units:
+				if other.is_ally() and other != unit and other.hp <= 0 and not other.escaped:
+					unit.revive_used = true
+					other.hp = maxi(roundi(other.data.max_hp * dark.aid_revive_ratio), 1)
+					unit.talent_cd = dark.aid_cooldown
+					message.emit("%s: 「살아 계시죠?」 — %s 다시 일어섰다 (HP %d)" % [unit.get_display_name(), BattleTypes.josa(other.get_display_name(), "이", "가"), other.hp])
+					return true
 		return false
 	var healed: int = worst.heal(dark.aid_heal)
 	unit.talent_cd = dark.aid_cooldown
@@ -861,6 +916,8 @@ func _incense(unit: DarkUnit) -> bool:
 	var center: Vector2 = fires[best].pos
 	var toward: Vector2 = (unit.pos - center).normalized() if unit.pos.distance_to(center) > 0.01 else Vector2.LEFT
 	add_dark_zone(center + toward * float(fires[best].radius))
+	if unit.talent_branch == "a":  # 잠드는 향: 연기 안의 적 걸음 · 공격 간격이 느려짐
+		dark_zones[-1]["slow"] = dark.incense_slow
 	unit.incense_cd = dark.incense_cooldown
 	message.emit("%s 향을 피웠다 — 불빛 가장자리에 연기 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), _sec(dark.smoke_seconds)])
 	return true
@@ -1000,6 +1057,8 @@ func _move_to(unit: DarkUnit, target: Vector2, dt: float, mult: float = 1.0) -> 
 	var d: float = unit.pos.distance_to(target)
 	if d < 1.0 or unit.rooted > 0.0:  # 발 묶임: 못 움직임 (공격은 함)
 		return
+	if unit.team == BattleUnit.Team.ENEMY:
+		mult *= 1.0 - _smoke_slow(unit.pos)
 	var walk: float = minf(d, unit.speed * mult * dt)
 	unit.pos = _clamp_stage(unit.pos + (target - unit.pos) / d * walk)
 
@@ -1054,6 +1113,8 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 		attack *= 1.0 + attacker.status_value(BattleTypes.Status.ATK_UP) / 100.0
 	if attacker.is_ally() and frenzy_left > 0.0:  # 「붉은 밤」: 동료 공격 +
 		attack *= 1.0 + dark.frenzy_attack
+	if attacker.talent == "pull" and attacker.talent_branch == "b" and is_lit(attacker.pos):  # 칼값: 불빛 안에서 버티는 동안 공격 +
+		attack *= 1.0 + dark.pull_price_attack
 	if attacker.talent == "grab" and not is_lit(attacker.pos):  # 붙잡기 (카스): 어둠 속 공격 +
 		attack *= 1.0 + dark.grab_dark_attack
 	if _opt(attacker, "h_blood_oath") and carried_blood <= dark.trait_oath_blood:  # 피의 맹세: 지닌 피 3 이하
@@ -1257,6 +1318,42 @@ func is_lit(p: Vector2) -> bool:
 
 
 ## 어둠 구역을 만든다 (연막탄 · 밤안개: 단계 2 · 3에서 씀). radius · seconds 0이면 규칙 기본값
+## 그 자리를 비추는 가장 가까운 빛에서 멀어지는 쪽 (빛이 없거나 달빛뿐이면 왼쪽 = 우리 쪽 어둠)
+func _away_from_light(p: Vector2) -> Vector2:
+	var best: Vector2 = Vector2.LEFT
+	var best_d: float = INF
+	for light in lights():
+		var d: float = p.distance_to(light.pos)
+		if d < float(light.radius) and d < best_d and d > 0.01:
+			best_d = d
+			best = (p - (light.pos as Vector2)) / d
+	return best
+
+
+## 「잠드는 향」 연기 안이면 느려지는 비율 (아니면 0)
+func _smoke_slow(p: Vector2) -> float:
+	var slow: float = 0.0
+	for zone in dark_zones:
+		if zone.has("slow") and p.distance_to(zone.pos) < float(zone.radius):
+			slow = maxf(slow, float(zone.slow))
+	return slow
+
+
+## 무대 깃발 (사연 전투의 특별 규칙, stages.csv flags): trap_shade 덫에 걸린 적 발밑은 그늘 · no_veil 박쥐 장막이 모닥불을 못 끔
+func stage_flag(flag: String) -> bool:
+	return stage != null and stage.flags.has(flag)
+
+
+## 거미줄 구역 안인가 (영주의 손이 안 닿음. stages.csv webs)
+func in_web(p: Vector2) -> bool:
+	if stage == null:
+		return false
+	for i in stage.web_spots.size():
+		if p.distance_to(stage.web_spots[i]) < stage.web_radii[i]:
+			return true
+	return false
+
+
 func add_dark_zone(p: Vector2, radius: float = 0.0, seconds: float = 0.0) -> void:
 	dark_zones.append({"pos": p, "radius": radius if radius > 0.0 else dark.smoke_radius, "life": seconds if seconds > 0.0 else dark.smoke_seconds})
 
@@ -1278,6 +1375,8 @@ func witnesses_for(target: DarkUnit) -> Array[DarkUnit]:
 	for unit in stage_units:
 		if unit == target or not unit.on_stage() or unit.fleeing or not unit.can_witness():
 			continue
+		if unit.taunt_left > 0.0 and unit.taunt_by != null and unit.taunt_by.on_stage() and unit.taunt_by.talent_branch == "b":
+			continue  # 칼값: 그와 싸우는 사람 적은 목격자가 못 됨
 		for light in around:
 			if int(light.kind) == DarkTypes.Light.MOON:  # 달빛: 같은 달 아래 (구름 그림자 · 어둠 구역 밖)에 있는 사람
 				if moon_lit(unit.pos) and not in_dark_zone(unit.pos) and unit.pos.x >= left_dark:
@@ -1328,6 +1427,8 @@ func snatch_block_reason(target: DarkUnit) -> String:
 		return "낚아채기 재사용 %s초" % _sec(ceilf(snatch_cd * 10.0) / 10.0)
 	if dazzle > 0.0001:
 		return "눈이 부셔요 (%s초)" % _sec(ceilf(dazzle * 10.0) / 10.0)
+	if in_web(target.pos):
+		return "거미줄이 손을 막아요 (끌어내야 함)"
 	return ""
 
 
@@ -1425,6 +1526,8 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 
 ## 적 하나가 지금 불빛 안인가 (낚아채기 · 한 획이 보는 것). 「돌아보지 마」에 굳은 적은 그동안 어둠 속으로 침
 func unit_lit(unit: DarkUnit) -> bool:
+	if unit != null and unit.rooted > 0.0 and stage_flag("trap_shade"):  # 사연 「빈 개집」: 덫에 걸린 적 발밑만 그늘
+		return false
 	return unit != null and unit.shrouded <= 0.0 and is_lit(unit.pos)
 
 
@@ -1657,6 +1760,8 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 		"dh_fang":
 			if foe_ok and dazzle > 0.0001:
 				return "눈이 부셔요"
+			if foe_ok and in_web(target.pos):
+				return "거미줄이 손을 막아요"
 		"dh_stroke":
 			if dazzle > 0.0001:
 				return "눈이 부셔요"
@@ -1976,7 +2081,7 @@ func _tracker_throw(spot: Vector2) -> void:
 			flare_cd = dark.flare_cooldown
 			for ally in stage_units:  # 횃불 쏘기 (세라): 날아오는 추적자의 횃불을 확률로 떨굼
 				if ally.is_ally() and ally.on_stage() and ally.talent == "torch_shot" and not ally.is_held():
-					if rng.randf() < dark.torch_shot_flare_chance:
+					if ally.talent_branch == "b" or rng.randf() < dark.torch_shot_flare_chance:  # 정확한 셈: 추적자의 횃불을 늘 떨굼
 						message.emit("%s 날아오는 횃불을 쏴 떨궜다" % BattleTypes.josa(ally.get_display_name(), "이", "가"))
 						return
 					break
@@ -2182,7 +2287,7 @@ func _has_dousable() -> bool:
 ## 박쥐 장막: 모든 모닥불 · 든 횃불을 끄고 꽂힌 횃불은 없앰. 모닥불은 불지기가 다시 지필 때까지 꺼져 있음
 func _veil(k: float = 1.0) -> void:
 	for fire in fires:
-		if int(fire.kind) == DarkTypes.Light.CAMPFIRE and not fire.off:
+		if int(fire.kind) == DarkTypes.Light.CAMPFIRE and not fire.off and not stage_flag("no_veil"):  # no_veil: 장막이 안 통하는 큰 화톳불
 			fire.off = true
 			fire.off_for = 0.0
 	for unit in stage_units:
@@ -2245,7 +2350,7 @@ func get_reward_gold() -> int:
 	for id in runners_escaped:
 		if dark.gold_runners.has(id):
 			return 0
-	return super()
+	return super() + (bonus_gold if _rewards_open() else 0)
 
 
 ## 빠져나간 끄나풀 수 (놓치면 의심 + · 그 영지 분노 +, 5-1)

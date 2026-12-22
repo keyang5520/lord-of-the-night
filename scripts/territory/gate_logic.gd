@@ -104,7 +104,7 @@ func open_today() -> Array[Dictionary]:
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
-	if t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 모험가 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
+	if not RunState.named_only() and t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 모험가 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
 		applicants.append(_make_hunter())
 	if t.band_events != null and t.band_events.pilgrim_day == t.day - 1:  # 어제 순례자를 재움 (C-162): 신앙심 깊은 지원자 +1
 		var pilgrim: Dictionary = _make_normal("")

@@ -21,6 +21,17 @@ const ROLE_NAMES: Dictionary = {
 	Role.COWARD: "도망꾼", Role.POWDER: "화약",
 }
 ## 동료 재주 (4-2): id → 이름. 누가 무엇을 쓰는지는 DarkRules.role_by_named · role_by_job
+## ★3 갈래 이름 (C-203 4-2, 임시): 재주 → [가 (어둠 쪽), 나 (불빛 쪽)]
+const BRANCH_NAMES: Dictionary = {"trap": ["길들인 이빨", "터지는 덫"], "pull": ["등을 맡긴다", "칼값"], "torch_shot": ["젖은 화살", "정확한 셈"],
+	"grab": ["남의 목", "빚 독촉"], "aid": ["잠드는 향", "살아 계시죠"]}
+
+
+static func branch_name(talent: String, branch: String) -> String:
+	if not BRANCH_NAMES.has(talent) or not branch in ["a", "b"]:
+		return ""
+	return String(BRANCH_NAMES[talent][0 if branch == "a" else 1])
+
+
 const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
 ## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
 enum Start { FIRST, AMBUSH, ENEMY_FIRST }

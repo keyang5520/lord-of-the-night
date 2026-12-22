@@ -8,6 +8,7 @@ id = "h_sera"
 kind = "hunter"
 display_name = "세라"
 job = "archer"
+note_stage = 1
 site = "w_b2_3"
 need = "bed"
 guard = "were_scout|wolf|wolf"

@@ -54,6 +54,8 @@ extends Resource
 @export var light_radius: float = 0.0
 ## 동료 재주 id (trap · pull · torch_shot · grab · aid). 런이 사냥꾼 유닛을 만들 때 넣음. 비면 직업으로 (DarkRules.role_by_job)
 @export var talent: String = ""
+## ★3 사연에서 고른 재주의 갈래 ("a" · "b", C-203 4-2. 그 전엔 "")
+@export var talent_branch: String = ""
 
 @export_group("적 전용")
 @export var ai: BattleTypes.Ai = BattleTypes.Ai.RANDOM

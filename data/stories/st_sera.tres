@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_t6pq5"]
+
+[resource]
+script = ExtResource("1_t6pq5")
+id = "st_sera"
+hunter = "h_sera"
+to_star = 3
+title = "열 대의 셈"
+wins = 8
+wins_star2 = 5
+min_level = 6
+band = 2
+prep = "pay:steel:4"
+prep_text = "대장간에서 화살촉 열 대를 벼린다 (철 4)"
+stage = "story_sera"
+enemies = PackedStringArray("were_scout", "were_scout", "were_scout", "were_scout", "bounty_hunter")
+a_name = "가죽을 돌려준다"
+a_text = "가죽을 은갈기에 돌려준다 → 젖은 화살 (모닥불도 쏴서 끔 · 떨군 횃불은 다시 못 주움). 서 분노 −15"
+a_effect = "rage:west:-15"
+b_name = "현상금을 받는다"
+b_text = "현상금을 받는다 → 정확한 셈 (추적자의 횃불을 늘 떨굼 · 횃불을 놓친 적 취약). 금화 +120 · 의심 +5"
+b_effect = "gold:120;suspicion:5"
+open_line = "세바스: 세라가 마지막 한 장이 남았다고 합니다. 현상금 장부 말입니다."
+tale = "늑대인간 목에 걸린 제국 현상금을 세는 궁수. 마지막 한 장이 남았다."

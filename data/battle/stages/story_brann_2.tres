@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_ibwuf"]
+
+[resource]
+script = ExtResource("1_ibwuf")
+id = "story_brann_2"
+display_name = "용병대 야영지 (사연 · 팔린 칼)"
+region = "story"
+site = "story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(600, 180, 680, 330)
+light_radii = PackedFloat32Array(140, 140)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray("no_veil")
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(560, 150, 580, 230, 620, 300, 660, 380, 700, 200, 720, 300, 650, 250)
+enemy_roles = PackedStringArray("", "", "", "", "", "", "boss")

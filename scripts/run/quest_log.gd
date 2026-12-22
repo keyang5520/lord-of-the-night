@@ -433,9 +433,12 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 			return true
 		var named: String = String(QuestBoard.recruit_info(qd).get("named", ""))
 		return named != "" and (run().recruited.has(named) or run().rescue_done.has(named) or run().hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named))
+	var later: Callable = func(qid: String) -> bool:  # 뒤 막 · 예비 동료 (C-203 4-1: 1막 동료는 다섯뿐)
+		var who: Dictionary = QuestBoard.recruit_info(QuestBoard.data(qid)) if QuestBoard.data(qid) != null else {}
+		return RunState.named_only() and String(who.get("kind", "")) == "hunter" and int(who.get("act", 0)) != 1
 	var out: Array[String] = []
 	for qid in row.get("recruit_pick", []):
-		if not taken.call(String(qid)):
+		if not taken.call(String(qid)) and not later.call(String(qid)):
 			out.append(String(qid))
 	var fill: Array[String] = ["rc_h_odo"]
 	for qd: QuestData in QuestBoard.all():
@@ -444,7 +447,7 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 	for qid: String in fill:
 		if out.size() >= 3:
 			break
-		if not out.has(qid) and not taken.call(qid) and not _picked_before(qid):
+		if not out.has(qid) and not taken.call(qid) and not _picked_before(qid) and not later.call(qid):
 			out.append(qid)
 	return out
 

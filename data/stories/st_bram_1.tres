@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_fb0sc"]
+
+[resource]
+script = ExtResource("1_fb0sc")
+id = "st_bram_1"
+hunter = "h_bram"
+title = "빈 개집"
+prep = "pay:steel:5"
+prep_text = "대장간에서 큰 덫을 벼린다 (철 5)"
+stage = "story_bram_1"
+enemies = PackedStringArray("wolf", "wolf", "wolf", "wolf", "wolf", "wolf")
+open_line = "세바스: 브람이 옛 사냥터 얘기를 꺼냈습니다. 덫을 다시 놓고 싶다더군요."
+tale = "늑대에게 개와 동료를 다 잃은 덫사냥꾼. 옛 사냥터에 덫을 다시 놓으러 간다."

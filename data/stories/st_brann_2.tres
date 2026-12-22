@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_auc03"]
+
+[resource]
+script = ExtResource("1_auc03")
+id = "st_brann_2"
+hunter = "h_brann"
+to_star = 3
+title = "팔린 칼"
+wins = 8
+wins_star2 = 5
+min_level = 6
+band = 2
+realm = "east"
+prep = "spar"
+prep_text = "대련장에서 하루 (피로 +15)"
+stage = "story_brann_2"
+enemies = PackedStringArray("bandit_raider", "bandit_raider", "bandit_raider", "bandit_raider", "bandit_raider", "bandit_raider", "bandit_raider")
+a_name = "끝낸다"
+a_text = "용병대를 끝낸다 → 등을 맡긴다 (끌려 나온 적이 어둠에 들어서는 순간 굳음). 금화 +80"
+a_effect = "gold:80"
+b_name = "부린다"
+b_text = "대장을 민병 교관으로 부린다 → 칼값 (불빛 안에서 공격 +30% · 그와 싸우는 적은 목격자가 못 됨). 통치 저울 −5"
+b_effect = "scale:-5;flag:brann_drill"
+open_line = "세바스: 브란을 미끼로 버리고 간 용병대가 동쪽에 야영 중입니다."
+tale = "그를 미끼로 버리고 간 용병대의 야영지."

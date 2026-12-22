@@ -534,7 +534,8 @@ static func recruit_info(qd: QuestData) -> Dictionary:
 		var r: RescueData = RunState.rescue_data(parts[1] if parts.size() > 1 else "")
 		if r == null:
 			return {}
-		return {"kind": "hunter" if r.kind == "hunter" else "sup", "star": r.star, "job": r.job, "fit": r.fit, "named": r.id, "name": r.display_name}
+		var star: int = r.join_star if r.kind == "hunter" and RunState.named_only() else r.star  # 이름 있는 동료의 ★ = 합류 ★ (승급 단계의 시작, C-203 4-1)
+		return {"kind": "hunter" if r.kind == "hunter" else "sup", "star": star, "job": r.job, "fit": r.fit, "named": r.id, "name": r.display_name, "act": r.act, "note_stage": r.note_stage}
 	return {"kind": parts[0], "star": int(parts[1]) if parts.size() > 1 else 2, "job": parts[2] if parts[0] == "hunter" and parts.size() > 2 else "",
 		"fit": parts[2] if parts[0] == "sup" and parts.size() > 2 else "", "named": "", "name": ""}
 
@@ -544,8 +545,15 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 	if level() == 0 or not recruit_active.is_empty():
 		return
 	var stars: Array = STAGE_STARS[recruit_stage()]
+	if RunState.named_only() and _brann_due():  # 길드를 지으면 브란의 쪽지가 바로 붙음 (C-203 4-6)
+		if String(recruit_offer.get("id", "")) != BRANN_NOTE:
+			recruit_offer = {"uid": seq, "id": BRANN_NOTE, "name": String(recruit_info(data(BRANN_NOTE)).name)}
+			seq += 1
+		return
 	if not recruit_offer.is_empty():
 		var qd: QuestData = data(String(recruit_offer.id))
+		if qd != null and RunState.named_only() and String(recruit_info(qd).get("kind", "")) == "hunter" and _recruit_can_offer(qd, stars):
+			return
 		if qd != null and int(recruit_info(qd).get("star", 0)) >= int(stars[0]):
 			return
 		recruit_offer = {}
@@ -571,7 +579,21 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 			return
 
 
+const BRANN_NOTE: String = "rc_h_brann"
+
+
+## 브란의 쪽지를 걸 때인가: 길드가 서 있고, 아직 안 데려왔고, 손님방이 비었음
+func _brann_due() -> bool:
+	if recruit_gone.has(BRANN_NOTE) or data(BRANN_NOTE) == null or not recruit_active.is_empty():
+		return false
+	return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "hunters_guild" and int(b.days_left) == 0)
+
+
 func _recruit_can_offer(q: QuestData, stars: Array) -> bool:
+	if RunState.named_only() and not recruit_gone.has(q.id) and t.day >= q.day_from:
+		var who: Dictionary = recruit_info(q)
+		if String(who.get("kind", "")) == "hunter":  # 밤 동료는 이름 있는 1막 다섯뿐 (C-203 4-1): 무작위 · 뒤 막 동료 쪽지는 안 걸림. 단계는 hunters.csv note_stage
+			return String(who.get("named", "")) != "" and int(who.get("act", 0)) == 1 and int(who.get("note_stage", 0)) <= recruit_stage()
 	if recruit_gone.has(q.id) or q.stage > recruit_stage() or t.day < q.day_from:
 		return false
 	var info: Dictionary = recruit_info(q)

@@ -210,7 +210,7 @@ func _nights() -> void:
 			run.night_index = day - 1
 			var hunters: Array = [run.add_hunter(_star, "archer", "브람", "h_bram")]
 			if day >= 3:
-				hunters.append(run.add_hunter(_star, "warrior", "브란", "h_brann"))
+				hunters.append(run.add_hunter(mini(_star, RunState.rescue_data("h_brann").join_star), "warrior", "브란", "h_brann"))  # 브란은 ★1로 합류 (C-203 4-1)
 			names = "브람" if day < 3 else "브람 · 브란"
 			for id: String in ["lord"] + hunters:
 				run.levels[id] = day
