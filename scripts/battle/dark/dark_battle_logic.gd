@@ -81,6 +81,10 @@ var true_form_left: float = 0.0
 var lord_level: int = 1
 ## 「빚 독촉」으로 더 얻은 금화
 var bonus_gold: int = 0
+## 스위치 종류 (prologue · night …) · 안내 번호 (tutorial_1 ~ 4) · 서장 「몰린 사냥꾼」에서 불 곁에 몰린 동료 (시작 자리를 불 곁으로)
+var kind: String = ""
+var lesson: String = ""
+var cornered: DarkUnit = null
 var true_form_done: bool = false
 ## 「붉은 밤」 · 「붉은 자국」 남은 초 · 「달 가리기」 구역 {pos, radius, life} (못 끄는 빛 · 새벽빛까지 가림)
 var frenzy_left: float = 0.0
@@ -196,6 +200,13 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.blood_mult = encounter.blood_mult
 	logic.exp_mult = encounter.exp_mult
 	logic.no_dawn = encounter.no_enrage
+	logic.kind = encounter.dark_kind
+	logic.lesson = encounter.lesson
+	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 브람은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
+		for ally in logic.stage_units:
+			if ally.is_ally() and ally.data.id == RunState.GUEST_ID:
+				ally.hp = ally.data.max_hp - roundi(ally.data.max_hp * logic.dark.prologue_bram_bite)
+				logic.cornered = ally
 	logic.dawn_from = logic.dark.dawn_from_at(encounter.night_hour)
 	logic.thirst_gauge = encounter.thirst
 	logic.carried_blood = clampi(encounter.carried_blood, 0, logic.dark.blood_max)
@@ -320,6 +331,8 @@ func start() -> void:
 		if not unit.is_ally() or unit.talent == "":
 			continue
 		var ready: bool = unit.data.gear_options.has("h_gale")  # 특성 「질풍」: 대기 0으로 시작
+		if unit == cornered and not fires.is_empty():  # 몰린 사냥꾼: 불 바로 곁 (동료 쪽)에서 시작
+			unit.pos = _clamp_stage((fires[0].pos as Vector2) + Vector2(-float(fires[0].radius) * 0.5, 0))
 		unit.talent_cd = 0.0 if ready else talent_cooldown(unit) * dark.talent_start_ratio
 		unit.incense_cd = 0.0 if ready else dark.incense_cooldown * dark.talent_start_ratio
 		if unit.talent == "trap":
@@ -450,7 +463,7 @@ func step() -> void:
 	item_cd = maxf(item_cd - dt, 0.0)
 	dazzle = maxf(dazzle - dt, 0.0)
 	_tick_exposed(dt)
-	if not _hunt_told and lord_hunted() and not is_over():
+	if not _hunt_told and _had_companions and lord_hunted() and not is_over():
 		_hunt_told = true
 		message.emit("동료가 모두 쓰러졌다 — 남은 적이 영주에게 덤빈다!")
 		lord_alone.emit()
@@ -1001,9 +1014,9 @@ func _boss_holds(unit: DarkUnit, target: DarkUnit) -> bool:
 
 
 ## 남은 적이 영주에게 덤비는 중인가 (C-204 덧붙임): 데려온 동료가 다 쓰러짐. 전투는 안 끝남 — 영주 혼자 낚아채기 · 스킬로 싸움.
-## 처음부터 동료 없이 온 전투 (영주 혼자)는 여기에 안 들어감 (적이 영주를 모름 — 지금 동작 그대로, 서장의 동료 없는 전투는 단계 3-다)
+## 처음부터 동료 없이 온 전투 (영주 혼자 · 서장 전투 1 · 2)도 같은 상태: 적이 알아채면 영주 자리로 덤빔 (사용자 2026-12-23)
 func lord_hunted() -> bool:
-	return _started and _had_companions and _allies_left() == 0
+	return _started and _allies_left() == 0
 
 
 ## 영주가 있는 자리: 마지막으로 낚아챈 (그은) 자리, 아직 없으면 무대 왼쪽 어둠 가장자리 (임시)
@@ -1184,6 +1197,8 @@ func freeze(unit: DarkUnit, seconds: float) -> void:
 
 func _damage(victim: DarkUnit, amount: int, attacker: BattleUnit, info: Dictionary) -> void:
 	victim.take_damage(amount)
+	if kind == "prologue" and victim.is_ally() and victim.hp <= 0:  # 서장 (C-146 그대로): 동료 HP가 1 아래로 안 내려감
+		victim.hp = 1
 	victim.hit_at = time
 	victim.flash = 0.15
 	victim.noticed = true

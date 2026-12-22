@@ -127,19 +127,15 @@ func _run() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: request.merge(r, true))
 	night.move_to("w_t4")
 	_check(String(request.get("guest", "")) == "h_bram" and String(request.get("intro", "")) == "bram_rescue", "몰린 사냥꾼: 도착하면 바로 전투 요청 (손님 브람 · 전투 앞 연출, C-167)")
-	var enc: EncounterData = gs.run.make_field_encounter(request.enemies, int(request.enemy_level), int(request.initiative))
-	var before: int = enc.party.size()
-	gs.run.add_guest_ally(enc, "h_bram")
-	_check(enc.party.size() == before + 1 and String(enc.party[-1].id) == RunState.GUEST_ID, "전투에 브람 (손님 아군)이 들어감")
-	var fight: BattleLogic = BattleLogic.from_encounter(enc, gs.run)
-	var guest_unit: BattleUnit = null
-	for u: BattleUnit in fight.units:
-		if u.data.id == RunState.GUEST_ID:
-			guest_unit = u
-	guest_unit.hp = guest_unit.data.max_hp - roundi(guest_unit.data.max_hp * 0.3)  # 전투 앞 연출의 늑대 한 입 (C-167)
-	var bitten: int = guest_unit.hp
-	fight.start()
-	_check(guest_unit.hp == bitten, "브람은 연출에서 깎인 HP 70%%로 싸움을 시작 (%d/%d)" % [guest_unit.hp, guest_unit.data.max_hp])
+	_check(String(request.get("dark_kind", "")) == "prologue" and String(request.get("dark_stage", "")) == "pro_bram", "서장 전투는 새 전투 「어둠 속의 손」 (무대 pro_bram, C-203 6-1)")
+	var enc: EncounterData = gs.run.night_encounter(request)
+	_check(enc.dark_kind == "prologue" and String(enc.party[-1].id) == RunState.GUEST_ID, "전투에 브람 (손님 아군)이 들어감")
+	var fight: DarkBattleLogic = gs.run.dark_battle(enc, 7)
+	var guest_unit: DarkUnit = fight.cornered
+	_check(guest_unit != null and guest_unit.hp == guest_unit.data.max_hp - roundi(guest_unit.data.max_hp * 0.3), "브람은 늑대에 한 입 물린 HP 70%로 불 곁에서 시작")
+	fight.ai_policy = DarkTypes.Policy.SNATCH_ONLY
+	fight.run_to_end(600.0)
+	_check(fight.get_result() == BattleOutcome.Result.VICTORY and guest_unit.hp >= 1, "「낚아채기만」으로 끝까지 → 이김 (%s · 브람 HP %d)" % [fight.time_text(), guest_unit.hp])
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	op.tick({"night": night})
 	var bram: String = op.bram_id()
@@ -189,8 +185,59 @@ func _run() -> void:
 	_check(op.end_shown and end_banner != null and (end_banner.find_child("ChapterTitle", true, false) as Label).text.contains("서장 끝"), "24단계 끝 → 큰 글 「서장 끝 — 잿빛 송곳니」")
 	_check(gs.first_guide.busy() and String(" ".join(gs.first_guide._dialog._lines)).contains("공식적으로 이 동네의 괴물"), "세바스 「이제 아가씨는 공식적으로 이 동네의 괴물이십니다」")
 	gs.first_guide.clear()
+	await _dark_scene_part(gs)
 	for path in ["user://save.json", "user://suspend.json", "user://dawn.json"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	print("결과: %s" % ("통과 (실패 0)" if _failures == 0 else "실패 (실패 %d)" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## 새 전투 화면으로 「몰린 사냥꾼」을 끝까지 (C-203 6-1): 전투 앞 글 → 안내 문장 → 「낚아채기만」으로 이김 → 결과 창의 서약 글 → 밤 지도 → 브람 동행
+func _dark_scene_part(gs: Node) -> void:
+	print("[새 전투 화면: 몰린 사냥꾼]")
+	gs.start_new_run()
+	gs.run.leave_territory()
+	gs.run.depart()
+	gs.night_map = null
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	await _close_sebas(gs)
+	await _close_sebas(gs)
+	var night: NightMapLogic = gs.night_map
+	_check(gs.run.carried_blood == DarkBattleLogic.load_rules().prologue_carry, "서장 밤: 지닌 피 3을 챙긴 채")
+	night.flags["opening:p_wolves"] = true
+	night.flags["clue:west_tutorial:1"] = true
+	night.flags["clue:west_tutorial:2"] = true
+	night.site = "w_t3"
+	night.flags["seen:w_t3"] = true
+	night.move_to("w_t4")
+	await create_timer(1.0).timeout
+	await _frames(5)
+	var battle: Node = current_scene
+	var is_dark: bool = battle.scene_file_path == "res://scenes/battle/dark_battle.tscn"
+	_check(is_dark, "도착 → 새 전투 화면 (%s)" % battle.scene_file_path)
+	if not is_dark:
+		return
+	var logic: DarkBattleLogic = battle.get("_logic")
+	var line: Label = battle.find_child("LessonLine", true, false) as Label
+	_check(logic.stage.id == "pro_bram" and logic.kind == "prologue" and line != null and line.text.contains("브람"), "무대 pro_bram · 전투 앞 글 (%s)" % (line.text.get_slice("
+", 1) if line != null else "없음"))
+	battle.set("_intro_left", 0.01)
+	await _frames(3)
+	_check(line != null and line.text.contains("동료는 알아서"), "몇 초 뒤 안내 문장으로 바뀜")
+	await _close_sebas(gs)
+	logic.ai_policy = DarkTypes.Policy.SNATCH_ONLY
+	logic.run_to_end(600.0)
+	await _frames(4)
+	var title: Label = battle.find_child("ResultTitle", true, false) as Label
+	var oath: Label = battle.find_child("OathLines", true, false) as Label
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and title != null and oath != null and oath.text.contains("밤의 서약"), "이기면 결과 창에 브람의 서약 글 (%s)" % (title.text if title != null else "없음"))
+	var ok: Button = battle.find_child("ResultOk", true, false) as Button
+	if ok != null:
+		ok.pressed.emit()
+	await _frames(10)
+	await _close_sebas(gs)
+	gs.run.opening.tick({"night": gs.night_map})
+	_check(current_scene.scene_file_path == gs.field_scene() and gs.run.opening.is_done("p_rescue") and gs.run.opening.bram_id() != "", "밤 지도로 돌아옴 · 브람이 동료로 동행")
+	gs.first_guide.clear()

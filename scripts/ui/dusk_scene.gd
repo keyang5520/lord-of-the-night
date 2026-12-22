@@ -233,6 +233,8 @@ func _carry_row() -> void:
 	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 남은 것은 창고로 (쫓겨 돌아오면 잃음)", 14, Color(1.0, 0.75, 0.75))
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
+	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)):
+		(func() -> void: GameState.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
 	var less := Button.new()
 	less.name = "CarryLess"

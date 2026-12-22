@@ -63,7 +63,7 @@ func _test_stages() -> void:
 		if stage == null:
 			continue
 		var all_lit: bool = stage.flags.has("trap_shade")  # 사연 무대 (C-203 4-3): 어둠이 거의 없는 달빛 (덫 밑만 그늘)
-		var no_light: bool = stage.light_spots.is_empty() and not stage.moon and not stage.web_spots.is_empty()  # 사연 무대: 빛 없는 거미 숲 (거미줄이 손을 막음)
+		var no_light: bool = stage.light_spots.is_empty() and not stage.moon and (not stage.web_spots.is_empty() or stage.flags.has("all_dark"))  # 사연 무대: 빛 없는 거미 숲 (거미줄이 손을 막음)
 		_check(stage.light_kinds.size() == stage.light_spots.size() and stage.light_spots.size() == stage.light_radii.size() and (stage.light_spots.size() >= 1 or (stage.moon and stage.cloud_spots.size() >= 1) or all_lit or no_light),
 				"%s: 빛 %d개%s (종류 · 자리 · 반지름 수가 같음)" % [id, stage.light_spots.size(), " + 달빛 · 구름 그림자 %d" % stage.cloud_spots.size() if stage.moon else ""])
 		var known: bool = true

@@ -502,6 +502,8 @@ func set_carry_pick(n: int) -> void:
 func _take_carry() -> void:
 	if carried_tonight or not uses_carry():
 		return
+	if opening != null and opening.active() and not field_flags.has("slain:" + OpeningQuest.FANG_SITE) and DarkBattleLogic.switched("prologue"):
+		carry_pick = maxi(carry_pick, DarkBattleLogic.load_rules().prologue_carry)  # 서장 밤 (6-1): 출발 준비 없이 3을 챙긴 채 시작
 	carried_tonight = true
 	carried_blood = mini(carry_pick, carry_cap())
 	if carried_blood > 0:
@@ -1498,6 +1500,9 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
 	encounter.enemy_hp_mult = float(request.get("enemy_hp_mult", 1.0))  # 서장 적 배율 (C-146)
 	encounter.enemy_atk_mult = float(request.get("enemy_atk_mult", 1.0))
+	if encounter.dark_kind != "" and (request.get("dark_mult", []) as Array).size() >= 2:  # 서장 (C-203 6-1): 새 전투용 적 배율 (옛 tmult 대신)
+		encounter.enemy_hp_mult = float(request.dark_mult[0])
+		encounter.enemy_atk_mult = float(request.dark_mult[1])
 	encounter.no_enrage = bool(request.get("no_enrage", false)) or String(request.get("dark_stage", "")) != ""  # 사연 전투는 새벽빛 없음
 	encounter.auto_ok = bool(request.get("auto_ok", true))  # 익숙해진 땅 (C-163)
 	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
@@ -2505,6 +2510,21 @@ func migrate_lord_cards() -> void:
 		if mapped != "" and not refines.has(mapped):
 			refines[mapped] = lord_refines[id]
 	lord_refines = refines
+
+
+## 옛 저장의 이름 있는 1막 동료 (옛 ★4)를 승급 단계로 (C-203 4-1 · 8-8): ★이 1막 상한 3보다 높으면 합류 ★로 내림 (사연은 처음부터).
+## 무작위 동료 · 뒤 막 동료는 그대로 둠 (싸우기는 함, 사연 없음)
+func migrate_hunters() -> void:
+	if not named_only():
+		return
+	var changed: bool = false
+	for h: Dictionary in hunter_list:
+		var data: RescueData = rescue_data(String(h.get("named", ""))) if String(h.get("named", "")) != "" else null
+		if data != null and data.kind == "hunter" and data.act == 1 and int(h.get("star", 1)) > 3:
+			h["star"] = data.join_star
+			changed = true
+	if changed:
+		_refresh_hunter_units()
 
 
 ## 옛 전투로 남은 종류 (서장 · 강한 몹 · 결전 · 교단 · 낮 사건)에 나갈 때: 장착한 새 스킬에 맞는 옛 카드들 (없으면 옛 시작 2장). 단계 6에서 지움
@@ -4912,6 +4932,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.territory.research.visited = true
 	run._load_party(d)
 	run.migrate_lord_cards()  # 옛 영주 카드 id → 새 스킬 id (C-203 8-8)
+	run.migrate_hunters()
 	run.count_strong_kills()
 	if run.territory != null:
 		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)

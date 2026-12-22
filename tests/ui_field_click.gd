@@ -141,9 +141,9 @@ func _run() -> void:
 	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.8).timeout
 	await _frames(5)
-	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "도착 → 확인 창 없이 전투 화면 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.field_encounter != null and gs.field_encounter.dark_kind == "prologue", "도착 → 확인 창 없이 전투 화면 (1일 밤 = 서장 종류 → 새 전투, C-203 3-다) (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
-	gs.run.record_battle(BattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
+	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	gs.field_encounter = null
 	change_scene_to_file(gs.field_scene())
@@ -245,7 +245,7 @@ func _instant_part(gs: Node) -> void:
 	var night: NightMapLogic = gs.night_map
 	night.flags["slain:w_t5"] = true  # 서 경계 강적 처치 → 서 1 ~ 7칸 익숙
 	night.party_power = 99999.0
-	night.pins = {"w_t1": {"kind": "beast", "site": "w_t1", "battles": ["wolf|wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}
+	night.pins = {"w_t1": {"kind": "beast", "site": "w_t1", "battles": ["wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}  # 영주 혼자라 늑대 하나 (혼자인 영주에게도 적이 덤빔, C-204 덧붙임 — 둘이면 짐)
 	scene._refresh()
 	_check(scene._familiar.has("w_t1") and not scene._familiar.has("e_t1"), "익숙해진 땅만 밝은 길 (서 1칸 O · 동 1칸 X)")
 	var clock: int = night.minutes

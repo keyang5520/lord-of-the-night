@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_athdl"]
+
+[resource]
+script = ExtResource("1_athdl")
+id = "pro_wolves"
+display_name = "어두운 숲 (서장 전투 1)"
+region = "prologue"
+site = "prologue"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray("all_dark")
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(620, 200, 660, 310, 700, 250)
+enemy_roles = PackedStringArray("", "", "")

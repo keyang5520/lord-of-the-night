@@ -4070,6 +4070,10 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		_battle.left_dark = next_to_held(site)
 		if pin.has("dark_stage"):  # 사연 전투: 정해진 무대
 			_battle.dark_stage = String(pin.dark_stage)
+		elif kind_switch == "prologue":  # 서장 전투 4 (C-203 6-1): 자리마다 정해진 무대 · 새 전투용 적 배율
+			var pro: DarkRules = DarkBattleLogic.load_rules()
+			_battle.dark_stage = String(pro.prologue_stages.get(site, ""))
+			_battle.dark_mult = pro.prologue_mult.get(site, [])
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock

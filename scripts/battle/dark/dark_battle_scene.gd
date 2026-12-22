@@ -63,6 +63,11 @@ var _subdue_button: Button
 var _item_box: HBoxContainer
 ## 한 획 (끌어 긋기): 끄는 중인가 · 시작 자리. 갈증 게이지 · 본모습 버튼 (6번 키)
 var _line_on: bool = false
+## 서장 안내 문장 (무대 위 한 줄) · 「몰린 사냥꾼」 전투 앞 글이 떠 있는 남은 초
+const INTRO_SECONDS: float = 5.0
+var _lesson_label: Label
+var _lesson_text: String = ""
+var _intro_left: float = 0.0
 var _line_from: Vector2 = Vector2.ZERO
 var _form_button: Button
 
@@ -82,6 +87,8 @@ func _ready() -> void:
 	_connect_fx()
 	_logic.start()
 	_refresh()
+	if _in_night() and _logic.stage_units.any(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and _logic.can_subdue(u)):
+		GameState.first("first_subdue", "SubdueButton")  # 제압할 수 있는 사람 적이 처음 나옴
 
 
 # ── 화면 만들기 ───────────────────────────────────────
@@ -288,6 +295,22 @@ func _build_ui() -> void:
 	_pause_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause_label.visible = false
 	add_child(_pause_label)
+	# 서장 안내 문장 (C-203 6-1): 무대 위 한 줄. 「몰린 사냥꾼」이면 전투 앞 글을 먼저 몇 초 보여 줌
+	var lesson_text: String = String(_logic.dark.prologue_lines.get(_logic.lesson, ""))
+	if lesson_text != "" or encounter.intro == "bram_rescue":
+		_lesson_label = Label.new()
+		_lesson_label.name = "LessonLine"
+		_lesson_label.add_theme_font_size_override("font_size", 14)
+		_lesson_label.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
+		_lesson_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lesson_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_lesson_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_lesson_label.position.y = 56
+		_lesson_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lesson_text = lesson_text
+		_intro_left = INTRO_SECONDS if encounter.intro == "bram_rescue" else 0.0
+		_lesson_label.text = "\n".join(_logic.dark.prologue_bram_before) if _intro_left > 0.0 else lesson_text
+		add_child(_lesson_label)
 
 
 func _connect_fx() -> void:
@@ -314,12 +337,16 @@ func _connect_fx() -> void:
 		if lit:
 			_float(target.pos + Vector2(0, -50), "드러났다!", RED, 1.2))
 	_logic.witnessed.connect(func(list: Array) -> void:
+		if _in_night():  # 처음 본 목격자: 세바스 한 마디 (그동안 전투는 멈춤)
+			GameState.first("first_witness")
 		for u: DarkUnit in list:
 			_float(u.pos + Vector2(0, -36), "봤다!", GOLD, 1.2))
 	_logic.escaped.connect(func(unit: DarkUnit) -> void:
 		var p := Vector2(clampf(unit.pos.x, 70, _logic.dark.stage_width - 70), clampf(unit.pos.y, 50, _logic.dark.stage_height - 20))
 		_float(p, "달아났다 · 의심 +%d" % _logic.dark.witness_suspicion, RED, 1.6))
 	_logic.tracker_arrived.connect(func(unit: DarkUnit) -> void:
+		if _in_night():
+			GameState.first("first_hunter")
 		_float(unit.pos + Vector2(-110, 20), "횃불 든 추적자가 왔다", GOLD, 2.2))
 	_logic.skill_used.connect(func(id: String) -> void:
 		if id == "dh_veil":
@@ -341,12 +368,18 @@ func _float(p: Vector2, text: String, color: Color, life: float) -> void:
 func time_scale() -> float:
 	if _paused or _over:
 		return 0.0
+	if GameState.first_guide != null and GameState.first_guide.busy():  # 세바스 한 마디가 떠 있는 동안은 멈춤
+		return 0.0
 	if _aim != null and _line_on:  # 한 획을 긋는 동안: 시간 15%
 		return _logic.dark.stroke_time_scale
 	return _logic.dark.aim_time_scale if _aim != null else 1.0
 
 
 func _process(delta: float) -> void:
+	if _intro_left > 0.0 and _lesson_label != null:
+		_intro_left -= delta
+		if _intro_left <= 0.0:
+			_lesson_label.text = _lesson_text
 	var flow: float = delta * time_scale()
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
 	for fx in _fx:
@@ -806,6 +839,15 @@ func _show_result() -> void:
 		body.custom_minimum_size = Vector2(380, 0)
 		body.add_theme_font_size_override("font_size", 13)
 		box.add_child(body)
+		if encounter.intro == "bram_rescue" and _logic.get_result() == BattleOutcome.Result.VICTORY:  # 브람 = 첫 목격자 → 밤의 서약 (6-1, 대사 임시)
+			var oath := Label.new()
+			oath.name = "OathLines"
+			oath.text = "\n".join(_logic.dark.prologue_bram_after)
+			oath.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			oath.custom_minimum_size = Vector2(380, 0)
+			oath.add_theme_font_size_override("font_size", 13)
+			oath.add_theme_color_override("font_color", GOLD)
+			box.add_child(oath)
 		var back := Button.new()
 		back.name = "ResultOk"
 		back.text = "성으로 쫓겨 돌아간다" if _logic.is_routed() else "밤 지도로 돌아갑니다"

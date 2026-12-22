@@ -96,6 +96,19 @@ extends Resource
 @export var incense_slow: float = 0.3
 @export var aid_revive_ratio: float = 0.3
 
+@export_group("서장 전투 4 (6-1, 전부 임시 값)")
+## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
+@export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}
+@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.4], "w_t2": [0.3, 0.4], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
+## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
+@export var prologue_carry: int = 3
+@export var prologue_bram_bite: float = 0.3
+## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
+@export var prologue_lines: Dictionary = {"tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 3초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 (2)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 (1)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
+## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
+@export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
+@export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
+
 @export_group("영주에게 덤빔 (C-204 덧붙임, 임시 값)")
 ## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
 @export var lord_hunt_hit_mult: float = 1.0
