@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_pydvd"]
+
+[resource]
+script = ExtResource("1_pydvd")
+id = "home_improve_2"
+display_name = "주거 개선 II"
+glyph = "연"
+row = 3
+col = 1.1
+lane = "home"
+step = 3
+parents = PackedStringArray("home_improve_1")
+opens_building = PackedStringArray()
+cost = {
+"plank": 3,
+"stone": 6
+}
+hours = 5
+note = "오두막 → 연립 주택"

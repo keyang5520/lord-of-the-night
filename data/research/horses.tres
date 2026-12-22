@@ -15,6 +15,7 @@ step = 5
 parents = PackedStringArray("sparring", "trapping")
 opens_building = PackedStringArray("stable")
 cost = {
+"gold": 30,
 "moon_fang": 1,
 "moon_herb": 3
 }

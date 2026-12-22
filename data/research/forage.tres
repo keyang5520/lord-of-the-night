@@ -15,7 +15,8 @@ step = 2
 parents = PackedStringArray()
 opens_building = PackedStringArray("forager_hut")
 cost = {
-"wood": 8
+"stone": 3,
+"wood": 5
 }
 hours = 6
 note = "농사 다음 (C-180)"

@@ -285,14 +285,14 @@ func _test_field_run() -> void:
 	run.start()
 	_check(run.is_field() and run.tonight_party().size() == 1 and run.inventory.get("potion_small") == 3, "사냥 길드가 없으면 영주 혼자, 포션 3")
 	run.night_index = 3
-	var t0: TerritoryLogic = run.territory  # 사냥 길드 4레벨 + 사냥꾼 4명 (C-099)
+	var t0: TerritoryLogic = run.territory  # 사냥 길드 4레벨 + 모험가 4명 (C-099)
 	t0.buildings.append({"uid": t0.next_uid, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 4, "upgrading": false})
 	t0.next_uid += 1
 	var ids: Dictionary = {}
 	for job: String in ["warrior", "assassin", "archer", "buffer"]:
 		ids[job] = run.add_hunter(3, job)
 	var party: Array[UnitData] = run.tonight_party()
-	_check(party.size() == 5, "길드 4레벨: 영주 + 사냥꾼 4 = 5인 파티")
+	_check(party.size() == 5, "길드 4레벨: 영주 + 모험가 4 = 5인 파티")
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "bandit_archer", "wolf"], 6, FieldLogic.Initiative.AMBUSH)
 	var slots: Dictionary = {}
 	for i in encounter.party.size():

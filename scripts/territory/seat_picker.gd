@@ -24,6 +24,10 @@ var _sort: MenuButton
 var _scroll: ScrollContainer
 
 
+## 지금 그려 둔 목록의 내용 (같으면 다시 안 그림)
+var _drawn: String = ""
+
+
 func _init(p_scene: Node) -> void:
 	scene = p_scene
 	name = "SeatPicker"
@@ -84,6 +88,7 @@ func open(p_uid: int, p_kind: String) -> void:
 	uid = p_uid
 	kind = p_kind
 	visible = true
+	_drawn = ""
 	rebuild()
 
 
@@ -110,6 +115,11 @@ func rebuild() -> void:
 	for i in ResidentBook.PICK_SORTS.size():
 		popup.set_item_checked(i, ResidentBook.PICK_SORTS[i] == t.pick_sort)
 	_sort.tooltip_text = "정렬: %s" % ResidentBook.PICK_SORT_TEXT.get(t.pick_sort, "")
+	var now: String = _signature(b)
+	if now != "" and now == _drawn:  # 내용이 그대로면 줄을 다시 안 만듦: 누르는 중에 줄이 바뀌면 클릭이 사라짐
+		_place.call_deferred()
+		return
+	_drawn = now
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -118,6 +128,17 @@ func rebuild() -> void:
 	else:
 		_fill_hands(b)
 	_place.call_deferred()
+
+
+## 지금 목록에 보일 내용 한 줄 ("" = 늘 다시 그림: 감독 목록)
+func _signature(b: Dictionary) -> String:
+	if kind == "supervise":
+		return ""
+	var t: TerritoryLogic = scene._t
+	var parts: Array = [uid, kind, t.pick_sort, t.book.free_seats(b)]
+	for p in t.book.pick_list(b, t.pick_sort):
+		parts.append([int(p.id), int(p.get("work_pref", 0)), int(p.fatigue), t.book.pick_block_reason(p), roundi(t.book.work_power(p, b) * 100)])
+	return str(parts)
 
 
 func _fill_hands(b: Dictionary) -> void:

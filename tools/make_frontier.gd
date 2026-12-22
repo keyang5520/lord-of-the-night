@@ -95,7 +95,7 @@ const FINALE: Dictionary = {
 }
 
 ## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 브람 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
-## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 사냥꾼 (브람)
+## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 모험가 (브람)
 ## intro = 도착하면 바로 전투 앞 연출 (C-167 몰린 사냥꾼).
 ## 서장 (C-146): 서 줄기 1~5칸 한 줄, 앞 칸을 끝내야 다음 칸. tmult = [적 HP 배율, 적 공격력 배율] — 카드 · 아이템 · [자동] 없이도 이기게 (tests/balance_night_map.gd, C-004)
 const TUTORIAL: Dictionary = {

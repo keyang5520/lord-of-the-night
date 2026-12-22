@@ -790,22 +790,29 @@ func _reserve_tick(dt: float) -> void:
 	changed.emit()
 
 
+## 경비 서는 모험가 (C-195): 한 명마다 방어 시설 효과 +15%
+func _guard_mult() -> float:
+	return 1.0 + float(defense.get("guard", 0)) * rules.guard_defense
+
+
 ## 웨이브가 들어올 때 방어 시설 (C-057): 울타리 → 앞줄 3초 묶임 · 망루 → 적 하나 큰 피해 (뒷줄 먼저) · 석궁 망대 → 적 전원 피해
 func _defense_wave(foes: Array[BattleUnit]) -> void:
 	if foes.is_empty():
 		return
 	if int(defense.get("fence", 0)) > 0:
+		var hold: float = rules.fence_hold + rules.fence_hold_lv * _defense_up("fence")
+		hold *= _guard_mult()
 		for foe in foes:
 			if foe.slot < BattleTypes.FRONT_SLOTS:
-				foe.beat_timer += rules.fence_hold
-		message.emit("나무 울타리에 막혀 앞줄 적이 %d초 동안 다가오지 못한다" % roundi(rules.fence_hold))
+				foe.beat_timer += hold
+		message.emit("나무 울타리에 막혀 앞줄 적이 %d초 동안 다가오지 못한다" % roundi(hold))
 	for i in int(defense.get("tower", 0)):
 		var back: Array[BattleUnit] = foes.filter(func(u: BattleUnit) -> bool: return u.is_active() and u.slot >= BattleTypes.FRONT_SLOTS)
 		var pool: Array[BattleUnit] = back if not back.is_empty() else foes.filter(func(u: BattleUnit) -> bool: return u.is_active())
 		if pool.is_empty():
 			break
 		var target: BattleUnit = pool[rng.randi_range(0, pool.size() - 1)]
-		target.take_damage(maxi(roundi(target.data.max_hp * rules.tower_damage_pct), 1))
+		target.take_damage(maxi(roundi(target.data.max_hp * (rules.tower_damage_pct + rules.tower_damage_lv * _defense_up("tower")) * _guard_mult()), 1))
 		message.emit("망루의 화살이 %s 꿰뚫는다" % BattleTypes.josa(target.get_display_name(), "을", "를"))
 	if bool(defense.get("trap", false)):
 		for foe in foes:
@@ -815,8 +822,13 @@ func _defense_wave(foes: Array[BattleUnit]) -> void:
 	if int(defense.get("crossbow", 0)) > 0:
 		for foe in foes:
 			if foe.is_active():
-				foe.take_damage(maxi(roundi(foe.data.max_hp * rules.crossbow_damage_pct), 1))
+				foe.take_damage(maxi(roundi(foe.data.max_hp * (rules.crossbow_damage_pct + rules.crossbow_damage_lv * _defense_up("crossbow")) * _guard_mult()), 1))
 		message.emit("석궁 망대가 적 모두에게 볼트를 퍼붓는다")
+
+
+## 방어 시설 레벨 − 1 (C-191, 같은 시설이 여럿이면 가장 높은 레벨)
+func _defense_up(kind: String) -> int:
+	return maxi(int(defense.get(kind + "_lv", 1)) - 1, 0)
 
 
 ## 웨이브를 다 쓰러뜨렸고 다음 웨이브가 남았으면 숨 고르기 시작
@@ -2007,7 +2019,7 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 		attack *= 1.0 + thirst
 		notes.append("갈증 +%d%%" % roundi(thirst * 100))
 	if attacker.team == BattleUnit.Team.PLAYER and int(defense.get("torch", 0)) > 0:  # 횃불 기둥 (C-057)
-		attack *= 1.0 + rules.torch_attack * mini(int(defense.torch), rules.torch_max)
+		attack *= 1.0 + (rules.torch_attack + rules.torch_attack_lv * _defense_up("torch")) * mini(int(defense.torch), rules.torch_max) * _guard_mult()
 	if attacker.data.is_lord and ambush and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 기습 전투
 		attack *= 1.0 + float(edicts.shadow_back) / 100.0
 	if _opt(attacker, "bleed_target_damage_10") and victim.has_status(BattleTypes.Status.BLEED):  # 늑대 이빨 목걸이 (C-056)

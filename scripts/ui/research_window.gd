@@ -1,7 +1,7 @@
 class_name ResearchWindow
 extends Control
 ## 연구 창 (C-154 · C-180 「달밤의 성채」, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
-## 가운데 = 갈래 3줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
+## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
 ## 아래 띠 = 고른 칸 (연다 · 앞 연구 · 재료 · 시간) + 「연구하기」 하나. 웹으로 치면 영지 페이지 위 모달 (가로 스윔레인 트리 + 하단 상세 바).
 
 signal closed
@@ -10,9 +10,11 @@ signal changed
 
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
-	["material", "재료 · 쇠", "iron", 1],
+	["material", "재료 · 쇠", "iron", 2],
 	["life", "살림 · 돌봄", "servants", 3],
 	["food", "먹거리 · 사냥", "food", 2],
+	["home", "주거", "house", 2],
+	["blood", "피 · 지하실", "blood", 3],
 ]
 ## 먹거리 갈래 맨 앞 「농사」 (연구 아님, 처음부터 끝남): 그리는 자리 · 선이 이어지는 칸
 const FARMING_FROM: Array[String] = ["millstone", "forage"]
@@ -299,7 +301,7 @@ func _fill_node(parent: Control, tex: Texture2D, glyph: String, title: String, s
 	var name_label := Label.new()
 	name_label.text = title
 	name_label.clip_text = true
-	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_font_size_override("font_size", 13 if title.length() < 6 else 12)
 	name_label.add_theme_color_override("font_color", MoonTheme.INK)
 	texts.add_child(name_label)
 	var sub_label := Label.new()
@@ -364,7 +366,7 @@ func rebuild() -> void:
 			n_all += 1
 			n_done += 1
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
-	_gate_note.text = "열림" if r.level >= 2 else "무너진 벽을 치우면 ③이 열려요"
+	_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
 	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
@@ -397,7 +399,7 @@ func rebuild() -> void:
 				border = Color(MoonTheme.DONE, 0.85) if short == "" else MoonTheme.BUTTON_EDGE
 				width = 2
 			_:
-				sub.text = "🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "%d시간" % d.hours
+				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "%d시간" % d.hours)
 		if id == selected:
 			border = MoonTheme.BLOOD_HI
 			width = 3
@@ -513,7 +515,9 @@ func _rebuild_detail() -> void:
 			names.append("%s%s" % [ResearchLogic.data(String(p)).display_name, " ✓" if r.done.has(String(p)) else ""])
 		need.append([" 또는 ".join(names), MoonTheme.INK if r.parents_done(selected) else MoonTheme.BLOOD_HI])
 	if d.lab_level > r.level:
-		need.append(["무너진 벽을 치워야 함", MoonTheme.BLOOD_HI])
+		need.append(["영지 %d단계 (승급 의식)" % maxi(d.need_stage, _t.rules.cellar_wall_stage), MoonTheme.BLOOD_HI])  # C-200 · C-202
+	elif d.need_stage > _t.stage:  # C-201
+		need.append(["영지 %d단계 (승급 의식)" % d.need_stage, MoonTheme.BLOOD_HI])
 	if need.is_empty():
 		need.append(["—", MoonTheme.INK3])
 	_column("앞 연구", need)

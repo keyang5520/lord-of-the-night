@@ -1,10 +1,10 @@
 class_name ShopLogic
 extends RefCounted
-## 상점 (merchant.md, C-086): 상인이 찾아와 여는 가게. 상인 방문 → 상점 설계도 → 지으면 매일 06:00~22:00 사고팜.
+## 상점 (merchant.md, C-086): 상인이 찾아와 여는 가게. 지하 연구 「장사」로 열림 (C-189) → 상인 방문 (부탁 한마디) → 지으면 매일 06:00~22:00 사고팜.
 ## 기본 칸 (아침마다 다시 채움) + 장날(4 · 11 · 18 · 25일) 금색 칸. 팔기 = 귀중품 · 재료 1개씩 + 자원 10개 묶음.
 ## TerritoryLogic이 들고 있고 화면을 모른다 (상점 화면은 ShopScreen). 산 장비는 castle.bought_gear로 (런이 가방에 넣음)
 
-## 상인 방문: "none" 아직 · "later" 나중에 (visit_day에 다시 옴) · "unlocked" 설계도 있음 (지었는지는 built())
+## 상인 방문: "none" 아직 · "later" 나중에 (visit_day에 다시 옴) · "unlocked" 만남 끝 (짓는 것은 연구만 봄, 지었는지는 built())
 var state: String = "none"
 var visit_day: int = -1
 ## 첫 1채는 상인이 재료 절반을 냄 (다시 지으면 정가)
@@ -12,11 +12,14 @@ var discount_used: bool = false
 ## 오늘 놓인 물건: [{kind: gear · bundle · item, id, amount, price, grade, left, count, festival}]
 var stock: Array[Dictionary] = []
 var stock_day: int = -1
+## 시세 · 납품 계약 · 단골 (C-187)
+var market: MarketLogic
 var _t: WeakRef
 
 
 func _init(territory: TerritoryLogic) -> void:
 	_t = weakref(territory)
+	market = MarketLogic.new(territory)
 
 
 func _terr() -> TerritoryLogic:
@@ -29,29 +32,24 @@ func _rules() -> TerritoryRules:
 
 # ── 상인 방문 (1장) ───────────────────────────────────
 
-## 상인 방문을 세는 건물: 플레이어가 다 지은 건물 전부 (장식 포함). 시작 마을 · 폐허 · 공사 중은 안 셈
-func counted_buildings() -> int:
-	return _terr().buildings.filter(func(b: Dictionary) -> bool:
-		return not bool(b.get("start", false)) and int(b.days_left) == 0 and String(b.get("ruin", "")) == "").size()
-
-
-## 오늘 아침 상인이 오나: 처음 3일이 끝난 뒤 (4일~) · 건물 8채 이상. 「나중에」면 그 날 다시 (조건은 다시 안 봄)
+## 상인이 오나: 연구 「장사」가 끝났고 (상점이 열림) 아직 상점을 안 놓았을 때 (C-189). 「나중에」면 그 날 다시
 func visit_due() -> bool:
 	var t: TerritoryLogic = _terr()
+	if state == "unlocked" or not t.research.done.has("trade") or t.buildings.any(func(b: Dictionary) -> bool: return b.id == "shop"):
+		return false
 	match state:
 		"none":
-			return t.day > _rules().inspection_day and counted_buildings() >= _rules().shop_visit_buildings
+			return true
 		"later":
 			return t.day >= visit_day
 	return false
 
 
-## [좋다]: 상점 설계도
+## [좋다]: 짓기 목록에서 다시 짚어 줌 (상점은 연구로 이미 열려 있음)
 func accept_visit() -> String:
 	state = "unlocked"
-	_terr().grant_blueprint(_terr().rng, "shop")
 	_terr().unlocks.fresh["shop"] = true  # 짓기 목록 「마을」 칩 맨 앞에 「● 새로」 (C-177)
-	return "상점 설계도를 얻었습니다. (짓기 목록 「마을」 · 첫 1채는 재료 절반)"
+	return "상인이 상점 재료 절반을 대기로 했습니다. (짓기 목록 「마을」 · 첫 1채)"
 
 
 ## [나중에]: 상인이 떠나고 며칠 뒤 다시 옴
@@ -102,11 +100,11 @@ func restock() -> void:
 		for bundle: Dictionary in r.shop_festival_bundles:
 			stock.append(_entry("bundle", String(bundle.key), int(bundle.amount), int(bundle.price), int(bundle.get("count", 1)), true))
 	var weapons: Array[EquipmentData] = _gear_pool(false)
-	if not weapons.is_empty():
-		var w: EquipmentData = weapons[rng.randi_range(0, weapons.size() - 1)]
+	for k in mini(market.weapon_slots(), weapons.size()):  # 단골이면 2 (C-187)
+		var w: EquipmentData = weapons.pop_at(rng.randi_range(0, weapons.size() - 1))
 		stock.append(_entry("gear", w.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, false, w.grade))
 	for s: Dictionary in r.shop_stock:
-		stock.append(_entry(String(s.kind), String(s.id), int(s.amount), int(s.price), int(s.count), false))
+		stock.append(_entry(String(s.kind), String(s.id), int(s.amount), int(s.price), int(s.count) + roundi(t.level_bonus("shop")), false))  # 상점 레벨마다 수량 +1 (C-191)
 
 
 ## 장날 = 그 단계 대장간 무기 (+1등급) · 상자 출처 고급 · 희귀 장신구, 기본 = 그 단계 대장간 무기 (등급 그대로)
@@ -182,6 +180,7 @@ func buy(entry: Dictionary) -> String:
 	if block != "":
 		return block + "."
 	var price: int = price_of(own)
+	t.wages.tag("spent", "상점에서 산 것")
 	t.gold -= price
 	own.left = int(own.left) - 1
 	match String(own.kind):
@@ -213,8 +212,8 @@ func entry_name(entry: Dictionary) -> String:
 
 # ── 팔기 (4장) ────────────────────────────────────────
 
-## 팔 수 있는 것: 귀중품 (정가 ×1.2) · 재료 (×0.5, 최소 1) 1개씩 → 자원 10개 묶음.
-## [{kind: valuable · material · resource, id, have, amount, price, enabled}]. 10개가 안 되는 자원도 흐리게 보임
+## 팔 수 있는 것: 귀중품 (정가 ×1.2) · 재료 (×0.5, 최소 1) 1개씩 → 자원 10개 묶음 (값 = 기본 × 시세 × 오늘 많이 팖, 찾는 것 먼저 · 넘쳐 나는 것 끝, C-187).
+## [{kind: valuable · material · resource, id, have, amount, price, reasons, enabled}]. 10개가 안 되는 자원도 흐리게 보임
 func sell_entries() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -234,10 +233,28 @@ func sell_entries() -> Array[Dictionary]:
 		elif item.kind == ItemData.Kind.MATERIAL:
 			materials.append({"kind": "material", "id": key, "have": int(t.items[key]), "amount": 1, "price": maxi(floori(item.price * r.material_sell_mult), 1), "enabled": true})
 	var list: Array[Dictionary] = valuables + materials
+	var goods: Array[Array] = [[], [], []]
 	for res: String in r.shop_sell_prices:
-		var have: int = t.amount_of(res)
-		list.append({"kind": "resource", "id": res, "have": have, "amount": r.shop_sell_bundle, "price": int(r.shop_sell_prices[res]), "enabled": have >= r.shop_sell_bundle})
+		var have: int = have_of(res)
+		goods[market.rank(res)].append({"kind": "resource", "id": res, "have": have, "amount": r.shop_sell_bundle, "price": market.price(res, int(r.shop_sell_prices[res])),
+			"reasons": market.reasons(res), "enabled": have >= r.shop_sell_bundle})
+	for group: Array in goods:
+		list.append_array(group)
 	return list
+
+
+## 팔 수 있는 양: 빵은 빵집에 있는 음식 (식당 요리는 못 팖, C-186), 나머지는 자원
+func have_of(res: String) -> int:
+	var t: TerritoryLogic = _terr()
+	return t.kitchen.total_kind("bread") if res == "bread" else t.amount_of(res)
+
+
+## 자원을 꺼냄 (팔기 · 납품 계약)
+func take(res: String, n: int) -> void:
+	if res == "bread":
+		_terr().kitchen.take_bread(n)
+	else:
+		_terr().pay({res: n})
 
 
 func sell_name(entry: Dictionary) -> String:
@@ -256,11 +273,13 @@ func sell(kind: String, id: String) -> String:
 		if not bool(e.enabled):
 			return "%d개부터 팔 수 있습니다." % int(e.amount)
 		if kind == "resource":
-			t.pay({id: int(e.amount)})
+			take(id, int(e.amount))
+			market.note_sold(id)
 		else:
 			t.items[id] = int(t.items[id]) - 1
 			if int(t.items[id]) <= 0:
 				t.items.erase(id)
+		t.wages.tag("sale", sell_name(e))
 		t.gold += int(e.price)
 		return _note("%s%s 금화 %d에 팔았습니다." % [sell_name(e), ConfirmBox.obj(sell_name(e)), int(e.price)])
 	return "팔 수 없습니다."
@@ -274,7 +293,7 @@ func _note(text: String) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"state": state, "visit_day": visit_day, "discount_used": discount_used, "stock": stock.duplicate(true), "stock_day": stock_day}
+	return {"state": state, "visit_day": visit_day, "discount_used": discount_used, "stock": stock.duplicate(true), "stock_day": stock_day, "market": market.to_dict()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -282,6 +301,7 @@ func load_dict(d: Dictionary) -> void:
 	visit_day = int(d.get("visit_day", -1))
 	discount_used = bool(d.get("discount_used", false))
 	stock_day = int(d.get("stock_day", -1))
+	market.load_dict(d.get("market", {}))
 	stock.clear()
 	for e: Dictionary in d.get("stock", []):
 		stock.append(_entry(String(e.kind), String(e.id), int(e.amount), int(e.price), int(e.count), bool(e.festival), int(e.get("grade", 0))))

@@ -43,7 +43,7 @@ func _init() -> void:
 	appoint_button.add_child(_appoint_ring)
 
 
-## 무엇을 보일지 (열리는 때, C-156): 표적은 늘, 전체 명령 = 동료 2명 이상, 지명 = 사냥 길드 2레벨
+## 무엇을 보일지 (열리는 때, C-156): 표적은 늘, 전체 명령 = 동료 2명 이상, 지명 = 길드 2레벨
 func setup(show_commands: bool, show_appoint: bool) -> void:
 	for button: Button in command_buttons.values():
 		button.visible = show_commands

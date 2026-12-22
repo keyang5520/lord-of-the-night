@@ -7,7 +7,7 @@ extends RefCounted
 
 const TABLE_PATH: String = "res://data/territory/gate.tres"
 ## 솜씨 → 추천 일 (주인은 주인 없는 건물이 있을 때만, 없으면 식량)
-const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "hunt": "food", "cook": "cook", "smith": "build", "int": "tax"}
+const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "cook": "cook", "smith": "build", "int": "tax"}
 
 ## 오늘 남은 지원자 (앞에서부터 한 명씩)
 var applicants: Array[Dictionary] = []
@@ -25,8 +25,16 @@ var offered: Array[String] = []
 var retry: Dictionary = {}
 ## 받은 동료 → 화면이 런에 넘김 (take_joined)
 var joined: Array[String] = []
-## 받은 사냥꾼 지원자 (C-099): [{star, job, name}] — 화면이 런에 넘김 (take_hunters)
+## 받은 모험가 지원자 (C-099): [{star, job, name}] — 화면이 런에 넘김 (take_hunters)
 var joined_hunters: Array[Dictionary] = []
+## 구인 공고 (C-186, 선술집): 붙인 날 · 사람이 올 분 (−1 = 다 옴) · 고른 솜씨 ("" = 안 고름)
+var notice_day: int = -1
+var notice_at: int = -1
+var notice_skill: String = ""
+## 그날 붙인 공고 수 (C-192: 선술집 3레벨은 하루 두 번)
+var notice_count: int = 0
+## 서장 동안엔 숙련 지원자가 안 옴 (화면이 넣어 줌, 저장 안 함)
+var opening: bool = false
 var table: GateTable
 var _t: WeakRef
 
@@ -77,9 +85,9 @@ func open_today() -> Array[Dictionary]:
 	if gate_day == t.day:
 		return applicants
 	gate_day = t.day
-	applicants.clear()
+	applicants = applicants.filter(func(a: Dictionary) -> bool: return bool(a.get("notice", false)))  # 공고를 보고 온 사람은 기다림 (C-186)
 	accepted_today = 0
-	total_today = 0
+	total_today = applicants.size()
 	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
 		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants
@@ -96,7 +104,7 @@ func open_today() -> Array[Dictionary]:
 	for i in n:
 		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
 	_merge_couples()
-	if t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 사냥꾼 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
+	if t.day > t.rules.gate_hunter_day and t.rng.randf() < t.rules.gate_hunter_chance:  # 모험가 지원자 (C-099 3장, 3일부터 확률 · C-139: 2일 고정 두 장은 없음)
 		applicants.append(_make_hunter())
 	if t.band_events != null and t.band_events.pilgrim_day == t.day - 1:  # 어제 순례자를 재움 (C-162): 신앙심 깊은 지원자 +1
 		var pilgrim: Dictionary = _make_normal("")
@@ -150,7 +158,7 @@ func visit_hour() -> String:
 	if n == 0:
 		return ""
 	for i in n:
-		applicants.append(_make_normal(""))
+		applicants.append(_make_skilled() if not opening and t.rng.randf() < r.skilled_applicant_chance else _make_normal(""))  # 숙련 지원자 10% (C-186)
 	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
 		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
 	total_today += applicants.size()
@@ -198,6 +206,115 @@ func _make_normal(gender: String) -> Dictionary:
 		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0}
 
 
+## 숙련 지원자 (C-186): ★3 솜씨 하나 · 특성 하나. 계약금을 내고 받으면 유급. skill을 주면 그 솜씨
+func _make_skilled(skill: String = "") -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var id: String = skill if skill != "" else ResidentBook.SKILL_IDS[t.rng.randi_range(0, ResidentBook.SKILL_IDS.size() - 1)]
+	var a: Dictionary = _make_normal("")
+	a.person.skills = {id: 3}
+	a.person.grade = "skilled"
+	while a.person.traits.size() > 1:
+		a.person.traits.pop_back()
+	if a.person.traits.is_empty():
+		a.person.traits.append("diligent")
+	a.quote = _pick(table.quotes.get(id, []))
+	a.fee = t.rules.skilled_signing_fee
+	return a
+
+
+# ── 구인 공고 (C-186, 선술집) ─────────────────────────
+
+## 주인장이 있는 선술집 가운데 가장 높은 레벨 (0 = 없음, C-192)
+func notice_level() -> int:
+	var t: TerritoryLogic = _terr()
+	var best: int = 0
+	for b in t.buildings:
+		if b.id == "tavern" and t.is_on(b) and not t.book.seated(b.uid).is_empty():
+			best = maxi(best, int(b.get("level", 1)))
+	return best
+
+
+## 오늘 이미 붙인 공고 수
+func notices_today() -> int:
+	return notice_count if notice_day == _terr().day else 0
+
+
+## 하루에 붙일 수 있는 공고 수 (선술집 레벨)
+func notice_limit() -> int:
+	var table_n: PackedInt32Array = _terr().rules.notice_per_day
+	return table_n[clampi(notice_level(), 1, table_n.size()) - 1]
+
+
+## nth번째 공고 (0 = 첫 공고)의 지원자 수 [적게, 많게] · 두 번째부터는 덤 없음
+func notice_people(nth: int) -> Array[int]:
+	var r: TerritoryRules = _terr().rules
+	var extra: int = r.notice_extra[clampi(notice_level(), 1, r.notice_extra.size()) - 1] if nth == 0 else 0
+	return [r.hire_notice_min + extra, r.hire_notice_max + extra]
+
+
+func notice_skilled() -> float:
+	var r: TerritoryRules = _terr().rules
+	return r.notice_skilled_chance[clampi(notice_level(), 1, r.notice_skilled_chance.size()) - 1]
+
+
+func notice_cost(skill: String = "") -> int:
+	var r: TerritoryRules = _terr().rules
+	return r.hire_notice_cost + (r.hire_notice_skill_cost if skill != "" else 0) + (r.notice_again_cost if notices_today() > 0 else 0)
+
+
+## 공고를 못 붙이는 이유 ("" = 됨)
+func notice_block(skill: String = "") -> String:
+	var t: TerritoryLogic = _terr()
+	if t.count_on("tavern") == 0:
+		return "선술집이 있어야 해요"
+	if notice_level() == 0:
+		return "선술집에 주인장이 있어야 해요"
+	if notices_today() >= notice_limit():
+		return "오늘은 이미 공고를 붙였어요 (하루 %s)" % ("한 번" if notice_limit() == 1 else "%d번" % notice_limit())
+	if notices_today() > 0 and notice_at >= 0:
+		return "앞 공고를 보고 올 사람을 기다리는 중이에요"
+	if t.minute >= t.work_end() - 30:
+		return "오늘은 늦었어요 (내일 아침에)"
+	if t.gold < notice_cost(skill):
+		return "금화가 모자랍니다"
+	return ""
+
+
+## 공고를 붙임: 3시간 안에 성문으로 1~2명 (선술집 2레벨부터 첫 공고 +1). 결과 문장
+func post_notice(skill: String = "") -> String:
+	var t: TerritoryLogic = _terr()
+	if notice_block(skill) != "":
+		return ""
+	t.wages.tag("spent", "구인 공고")
+	t.gold -= notice_cost(skill)
+	notice_count = notices_today() + 1
+	notice_day = t.day
+	notice_skill = skill
+	notice_at = mini(t.minute + t.rng.randi_range(30, t.rules.hire_notice_hours * 60), t.work_end())
+	return "선술집에 구인 공고를 붙였습니다.%s %d시간 안에 사람이 올 겁니다." % [" (%s)" % t.book.table.skills.get(skill, skill) if skill != "" else "", t.rules.hire_notice_hours]
+
+
+## 10분마다: 공고를 보고 온 사람. 면접이 밀려 있어도 옴. 문장 ("" = 아직)
+func notice_tick() -> String:
+	var t: TerritoryLogic = _terr()
+	if notice_at < 0 or notice_day != t.day or t.minute < notice_at:
+		return ""
+	notice_at = -1
+	open_today()
+	var people: Array[int] = notice_people(notice_count - 1)
+	var n: int = t.rng.randi_range(people[0], people[1])
+	var skilled: float = notice_skilled()
+	for i in n:
+		var want: String = notice_skill if i == 0 else ""
+		var a: Dictionary = _make_skilled(want) if not opening and t.rng.randf() < skilled else _make_normal("")
+		if want != "":
+			a.person.skills[want] = maxi(int(a.person.skills.get(want, 0)), 2)
+		a.notice = true
+		applicants.append(a)
+	total_today += n
+	return "구인 공고를 보고 %d명이 성문에 왔습니다." % n
+
+
 ## 1일 아침 떠돌이 (residents.tres special): 솜씨 · 특성 · 나이 · 피 맛이 늘 같음. 받으면 일 없음 · 기본 집 (빈 침대 없으면 노숙)
 func _make_wanderer(special: Dictionary) -> Dictionary:
 	var p: Dictionary = _terr().book.make(String(special.get("origin", "native")), "human", special)
@@ -235,7 +352,7 @@ func accept_wanderers() -> Array[String]:
 	return lines
 
 
-## 사냥꾼 지원자 (C-099 3장): ★1, 드물게 ★2. 직업은 데이터가 있는 직업 중 무작위 (같은 직업 여러 명 됨, C-121). want_job · want_star를 주면 그대로
+## 모험가 지원자 (C-099 3장): ★1, 드물게 ★2. 직업은 데이터가 있는 직업 중 무작위 (같은 직업 여러 명 됨, C-121). want_job · want_star를 주면 그대로
 func _make_hunter(want_job: String = "", want_star: int = 0) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -248,12 +365,12 @@ func _make_hunter(want_job: String = "", want_star: int = 0) -> Dictionary:
 		"sus_id": "", "title": "", "quote": "밤길이라면 자신 있습니다. 칼 한 자루만 쥐여 주십쇼.", "whisper": "", "tip": "", "suspicion": 0}
 
 
-## 사냥꾼 지원자를 받을 수 있나: 사냥꾼 숙소가 있으면 (침대가 차 있으면 한 명을 내보내고 받음, C-121)
-func hunter_bed_free() -> bool:
-	return _terr().hunter_beds_free > 0
+## 모험가 지원자를 받을 수 있나: 길드가 있으면 (자리가 차 있으면 한 명을 내보내고 받음, C-121)
+func hunter_room_free() -> bool:
+	return _terr().hunter_room_free > 0
 
 
-## 받은 사냥꾼 지원자 (한 번만)
+## 받은 모험가 지원자 (한 번만)
 func take_hunters() -> Array[Dictionary]:
 	var list: Array[Dictionary] = joined_hunters.duplicate()
 	joined_hunters.clear()
@@ -332,7 +449,7 @@ func seat_for(kind: String) -> int:
 func seat_text(kind: String) -> String:
 	var uid: int = seat_for(kind)
 	if uid != 0:
-		return TerritoryLogic.building_data(_terr().by_uid(uid).id).display_name
+		return _terr().home_name(_terr().by_uid(uid))
 	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
 
 
@@ -348,10 +465,10 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
 		var beds: int = t.home_beds(b)
-		if living.size() + card_people(a) > beds:
+		if t.book.living_in(int(b.uid)) + card_people(a) > beds:
 			continue
 		var heart: bool = beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
-		var text: String = "%s (%d/%d)" % [t.home_name(b), living.size(), beds]
+		var text: String = "%s (%d/%d)" % [t.home_name(b), t.book.living_in(int(b.uid)), beds]
 		if heart:
 			text += " ♥ %s" % living[0].name
 		elif not living.is_empty():
@@ -393,15 +510,22 @@ func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 	if index < 0 or index >= applicants.size():
 		return ""
 	var a: Dictionary = applicants[index]
+	var fee: int = int(a.get("fee", 0))
+	if fee > 0:  # 숙련 지원자 (C-186): 계약금을 내고 유급으로
+		if t.gold < fee:
+			return ""
+		t.wages.tag("spent", "계약금")
+		t.gold -= fee
+		a.person.paid = true
 	applicants.remove_at(index)
 	accepted_today += 1
 	if a.kind == "companion":
 		joined.append(String(a.unit))
 		return "%s 동료로 합류했습니다." % BattleTypes.josa(String(a.title), "이", "가")
 	if a.kind == "hunter":
-		t.hunter_beds_free -= 1
+		t.hunter_room_free -= 1
 		joined_hunters.append({"star": int(a.star), "job": String(a.job), "name": String(a.person.name)})
-		return "%s 동료로 받았습니다. (사냥꾼 숙소)" % BattleTypes.josa(String(a.person.name), "을", "를")
+		return "%s 동료로 받았습니다. (길드)" % BattleTypes.josa(String(a.person.name), "을", "를")
 	var had_room: bool = not home_choices(a).is_empty()
 	if home_uid == AUTO_HOME:
 		home_uid = default_home(a)
@@ -419,6 +543,8 @@ func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 		var their: String = recommended_job({"kind": "normal", "person": q})
 		t.book.set_job(q, their, seat_for(their))
 		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
+	if fee > 0:
+		line += " 계약금 금화 %d · 품삯 하루 %d" % [fee, t.wages.wage_of(p)]
 	if int(a.suspicion) > 0:
 		t.secret.add(int(a.suspicion), "수상한 지원자")
 		line += " 의심 +%d" % int(a.suspicion)
@@ -448,7 +574,7 @@ func accept_all() -> int:
 	var i: int = 0
 	while i < applicants.size():
 		var a: Dictionary = applicants[i]
-		if a.kind != "normal":
+		if a.kind != "normal" or int(a.get("fee", 0)) > 0:  # 계약금이 드는 사람은 따로 물어봄 (C-186)
 			i += 1
 			continue
 		n += card_people(a)
@@ -472,7 +598,8 @@ func take_joined() -> Array[String]:
 
 func to_dict() -> Dictionary:
 	return {"applicants": applicants.duplicate(true), "gate_day": gate_day, "total_today": total_today, "accepted_today": accepted_today,
-		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting}
+		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting,
+		"notice": [notice_day, notice_at, notice_skill, notice_count]}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -482,9 +609,16 @@ func load_dict(d: Dictionary) -> void:
 		var a: Dictionary = raw.duplicate(true)
 		a.person = book.normalize_person(a.person) if not Dictionary(a.get("person", {})).is_empty() else {}
 		a.suspicion = int(a.get("suspicion", 0))
+		a.fee = int(a.get("fee", 0))
+		a.notice = bool(a.get("notice", false))
 		for key in ["kind", "unit", "sus_id", "title", "quote", "whisper", "tip"]:
 			a[key] = String(a.get(key, ""))
 		applicants.append(a)
+	var posted: Array = d.get("notice", [-1, -1, ""])
+	notice_day = int(posted[0])
+	notice_at = int(posted[1])
+	notice_skill = String(posted[2])
+	notice_count = int(posted[3]) if posted.size() > 3 else 1  # 옛 저장: 붙인 날이면 한 번
 	gate_day = int(d.get("gate_day", -1))
 	total_today = int(d.get("total_today", 0))
 	accepted_today = int(d.get("accepted_today", 0))

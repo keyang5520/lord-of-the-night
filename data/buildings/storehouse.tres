@@ -15,38 +15,38 @@ unlock_arg = "wood"
 effect_text = "자원 상한 + (나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30). 칸 없음 (C-059)"
 category = "material"
 storage = {
-"alch_oil": [20, 40, 60],
-"arcane_ink": [20, 40, 60],
-"beast_sinew": [20, 40, 60],
-"brick": [30, 60, 90],
-"faded_scripture": [20, 40, 60],
-"fish": [30, 60, 90],
-"flour": [30, 60, 90],
-"fruit": [30, 60, 90],
-"grain": [30, 60, 90],
-"ledger_scrap": [20, 40, 60],
-"mana_ore": [20, 40, 60],
-"mana_stone": [20, 40, 60],
-"meat": [30, 60, 90],
-"moon_fang": [20, 40, 60],
-"moon_herb": [20, 40, 60],
-"ore": [20, 40, 60],
-"ore_husk": [20, 40, 60],
-"plank": [30, 60, 90],
-"rune_stone": [20, 40, 60],
-"shadow_silk": [20, 40, 60],
-"smoked": [30, 60, 90],
-"soul_ash": [20, 40, 60],
-"steel": [20, 40, 60],
-"stone": [60, 120, 180],
-"votive_wax": [20, 40, 60],
-"wood": [60, 120, 180]
+"alch_oil": [20, 50, 80],
+"arcane_ink": [20, 50, 80],
+"beast_sinew": [20, 50, 80],
+"brick": [30, 75, 120],
+"faded_scripture": [20, 50, 80],
+"fish": [30, 75, 120],
+"flour": [30, 75, 120],
+"fruit": [30, 75, 120],
+"grain": [30, 75, 120],
+"ledger_scrap": [20, 50, 80],
+"mana_ore": [20, 50, 80],
+"mana_stone": [20, 50, 80],
+"meat": [30, 75, 120],
+"moon_fang": [20, 50, 80],
+"moon_herb": [20, 50, 80],
+"ore": [20, 50, 80],
+"ore_husk": [20, 50, 80],
+"plank": [30, 75, 120],
+"rune_stone": [20, 50, 80],
+"shadow_silk": [20, 50, 80],
+"smoked": [30, 75, 120],
+"soul_ash": [20, 50, 80],
+"steel": [20, 50, 80],
+"stone": [60, 150, 240],
+"votive_wax": [20, 50, 80],
+"wood": [60, 150, 240]
 }
 purpose = "자원을 더 많이 담게 해 줌"
-tooltip = PackedStringArray("상한 + 나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30", "업그레이드하면 ×2 · ×3", "어디에 지어도 같음")
+tooltip = PackedStringArray("상한 + 나무 · 돌 60 · 판자 · 벽돌 30 · 철광석 · 강철 20 · 식량 재료 30", "중형 창고 ×2.5 · 대형 창고 ×4", "어디에 지어도 같음")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {
 "steel": 2
 }])
 night_bonuses = PackedStringArray("", "")
-upgrade_reqs = PackedStringArray("level:carpenter:2", "research:smelting|residents:30")
+upgrade_reqs = PackedStringArray("research:store_mid", "research:store_big|residents:30")

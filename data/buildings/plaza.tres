@@ -17,13 +17,5 @@ effect_text = "행복 +10 (한 번만). 저녁 20% 광장 축제 (축제마다 �
 category = "decor"
 purpose = "축제가 열리는 마을 광장"
 tooltip = PackedStringArray("행복 +10 (한 번만)", "저녁 20% 광장 축제 (축제마다 저울 +3)")
-max_level = 3
-upgrade_items = Array[Dictionary]([{
-"bone": 2,
-"herb": 2
-}, {
-"herb": 3,
-"silver_shard": 2
-}])
-night_bonuses = PackedStringArray("loyalty_1", "pair_bonus_15")
-upgrade_reqs = PackedStringArray("built:fountain", "residents:50")
+night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

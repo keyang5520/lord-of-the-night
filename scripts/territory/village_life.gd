@@ -221,7 +221,7 @@ func place_together(index: int, home_uid: int = 0) -> String:
 	if home_uid == 0:
 		home_uid = free_home_for_two()
 	if home_uid == 0:
-		return "둘이 같이 살 빈 집이 없습니다. (움막 · 오두막을 하나 더)"
+		return "둘이 같이 살 빈 집이 없습니다. (2인용 집을 하나 더)"
 	a.home = 0
 	b.home = 0
 	if not (t.book.set_home(a, home_uid) and t.book.set_home(b, home_uid)):
@@ -229,7 +229,7 @@ func place_together(index: int, home_uid: int = 0) -> String:
 	crushes.remove_at(index)
 	t.book.add_memory_text(a, "together", "같은 집에 삶 ♥", 5, 3)
 	t.book.add_memory_text(b, "together", "같은 집에 삶 ♥", 5, 3)
-	return "%s와 %s가 %s에 같이 삽니다. ♥" % [a.name, b.name, TerritoryLogic.building_data(t.by_uid(home_uid).id).display_name]
+	return "%s와 %s가 %s에 같이 삽니다. ♥" % [a.name, b.name, t.home_name(t.by_uid(home_uid))]
 
 
 ## 아무도 안 사는 집 (2명 이상, 딱 두 사람짜리 먼저). 없으면 0
@@ -237,7 +237,7 @@ func free_home_for_two() -> int:
 	var t: TerritoryLogic = _terr()
 	var best: int = 0
 	for b in t.buildings:
-		if not t.is_home(b) or not t.book.residents_of(b.uid).is_empty():
+		if not t.is_home(b) or t.book.living_in(int(b.uid)) > 0:
 			continue
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var beds: int = t.home_beds(b)

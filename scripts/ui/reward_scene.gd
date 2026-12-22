@@ -112,7 +112,7 @@ func spoil_face(info: Dictionary) -> Dictionary:
 
 
 ## 전리품 한 장의 등급 (C-115). 칙령 · 장신구는 자기 등급, 나머지는 표시용
-## 포고 일반 · 다듬기 · 설계도 · 숙련 일꾼 · 감독감 ★2 고급 · 사냥꾼감 ★3 희귀 · 장인 유니크
+## 포고 일반 · 다듬기 · 설계도 · 숙련 일꾼 · 감독감 ★2 고급 · 모험가감 ★3 희귀 · 장인 유니크
 func spoil_grade(info: Dictionary) -> int:
 	var entry: String = String(info.entry)
 	match String(info.kind):

@@ -8,10 +8,12 @@ extends RefCounted
 ## 하루 = 1440분 (영지 시계 06:00 → 다음 날 06:00)
 const DAY_MINUTES: int = 1440
 
-## 지하실이 열렸나 (서장 끝: 감옥 · 연구대 + 세바스)
+## 지하실이 열렸나 (2일 06:00: 감옥 · 연구대 + 세바스, C-188)
 var open: bool = false
-## 지하 연구실 레벨 (2 = 무너진 벽을 치움: 서가 · 두 번째 작업대, 5 ~ 7줄)
+## 지하 연구실 레벨 (2 = 영지 2단계 승급 때 무너진 벽이 치워짐: 서가 · 두 번째 작업대, 5 ~ 7줄, C-202)
 var level: int = 1
+## 영지 단계 (TerritoryLogic.stage가 바뀔 때 같이 넣어 줌, 저장 안 함, C-201)
+var stage: int = 1
 ## 끝난 연구: id → true
 var done: Dictionary = {}
 ## 지금 연구 (없으면 "") · 남은 분
@@ -26,6 +28,12 @@ var visited: bool = false
 
 ## 지금 막 (1막만): ResearchData.act가 이보다 크면 숨김 (C-170 「마력」)
 const ACT: int = 1
+## 지하실 시설 (C-201, 피 갈래): 시설 → 1 · 2 · 3레벨 연구. 연구가 끝나면 지하실의 정해진 자리에 나타남
+const FACILITIES: Dictionary = {
+	"jar": ["blood_jar", "blood_jar_2", "blood_jar_3"],
+	"altar": ["blood_altar", "blood_altar_2", "blood_altar_3"],
+	"ash": ["ash_furnace", "ash_furnace_2", "ash_furnace_3"],
+}
 
 static var _all: Dictionary = {}
 static var _order: Array[String] = []
@@ -75,7 +83,7 @@ func parents_done(id: String) -> bool:
 ## 「연구 가능」 딱지: 지하실이 열렸고 · 안 끝났고 · 앞 칸 ✓ · 연구실 레벨 ✓ (재료 · 지금 연구는 안 봄)
 func available(id: String) -> bool:
 	var r: ResearchData = data(id)
-	return r != null and open and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level
+	return r != null and open and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
 
 
 ## 「연구하기」가 초록인가: 연구 가능 + 재료 다 있음 + 지금 다른 연구 없음
@@ -88,6 +96,8 @@ func start(t: TerritoryLogic, id: String) -> bool:
 	if not can_start(t, id):
 		return false
 	_sync(t)
+	if int(data(id).cost.get("gold", 0)) > 0:
+		t.wages.tag("spent", "연구")  # 새벽 결산 창 (C-193)
 	t.pay(data(id).cost)
 	current = id
 	left_min = float(data(id).hours * 60)
@@ -139,7 +149,8 @@ static func finish_line(id: String) -> String:
 	var names: Array[String] = []
 	for b in r.opens_building:
 		names.append(TerritoryLogic.building_data(b).display_name)
-	return "연구 끝: %s%s" % [r.display_name, " — 새 건물: " + " · ".join(names) if not names.is_empty() else ""]
+	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else ""))
+	return "연구 끝: %s%s" % [r.display_name, tail]
 
 
 ## 효과 값 (끝난 연구의 effect 키 합): clinic_checkup_plus · night_party_max_hp_pct
@@ -150,6 +161,30 @@ func effect(key: String) -> int:
 		if r != null:
 			n += int(r.effect.get(key, 0))
 	return n
+
+
+## 지하실 시설 레벨 0 ~ 3 (0 = 아직 없음, C-201)
+func facility_level(facility: String) -> int:
+	var n: int = 0
+	for id: String in FACILITIES[facility]:
+		if not done.has(id):
+			break
+		n += 1
+	return n
+
+
+## 그 시설의 지금 연구 칸 (level 0이면 첫 칸) · 다음 칸 (없으면 null)
+static func facility_data(facility: String, at_level: int) -> ResearchData:
+	var ids: Array = FACILITIES[facility]
+	return data(ids[at_level - 1]) if at_level >= 1 and at_level <= ids.size() else null
+
+
+## 이 연구가 놓는 시설 ("" = 시설 아님)
+static func facility_of(id: String) -> String:
+	for f: String in FACILITIES:
+		if (FACILITIES[f] as Array).has(id):
+			return f
+	return ""
 
 
 ## 업그레이드 열림 (steel_upgrades · clinic_lv2): 그 연구가 끝났나
@@ -169,26 +204,7 @@ static func upgrade_research(key: String) -> String:
 	return ""
 
 
-## 무너진 벽 치우기 (2레벨): 막힌 까닭 "" = 할 수 있음
-func expand_block(t: TerritoryLogic) -> String:
-	if not open:
-		return "아직 치울 까닭이 없습니다."
-	if level >= 2:
-		return "이미 치웠습니다"
-	if not t.can_pay(t.rules.cellar_wall_cost):
-		return "재료가 모자람"
-	return ""
-
-
-func expand(t: TerritoryLogic) -> bool:
-	if expand_block(t) != "":
-		return false
-	t.pay(t.rules.cellar_wall_cost)
-	level = 2
-	return true
-
-
-## 지하실을 엶 (서장 끝 · 혼자 하기는 첫 귀환 · 옛 저장)
+## 지하실을 엶 (2일 06:00 · 옛 저장)
 func open_cellar(t: TerritoryLogic) -> void:
 	if open:
 		return
@@ -222,12 +238,21 @@ func from_old_save(t: TerritoryLogic, prologue_done: bool) -> void:
 		for b in r.opens_building:
 			if not t.unlocks.opened.has(String(b)):
 				all_open = false
-		if all_open:
+		if all_open and r.lane != "home":  # 집 연구는 TerritoryLogic._migrate_c188
 			_mark_with_parents(id)
 	if t.unlocks.got.has("steel"):
 		_mark_with_parents("smelting")
 	if prologue_done:
 		open_cellar(t)
+
+
+## 옛 저장: 이 연구와 앞 칸을 끝난 것으로 (C-188)
+func mark_done(id: String) -> void:
+	if current == id:
+		current = ""
+		left_min = 0.0
+	if data(id) != null:
+		_mark_with_parents(id)
 
 
 func _mark_with_parents(id: String) -> void:

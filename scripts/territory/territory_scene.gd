@@ -93,7 +93,6 @@ var _quest_reward: QuestRewardWindow
 var _journal_button: Button
 ## 의뢰 게시판 창 (C-114)
 var _quest_screen: QuestScreen
-var _merchant_day: int = -1
 ## 오프닝 대화창 (C-150: 한두 마디 + 안내 받을지. 감찰 이야기는 첫 면접 뒤 SEBAS_LEDGER로). 줄 앞 {표정} = 도트 초상 표정 (SebasDialog)
 const SEBAS_OPENING: Array[String] = [
 	"{smile} 짐 풀 곳은 정했습니다. 오늘은 지붕 · 나무 · 밥, 그리고 해가 지면 아가씨 식사입니다.",
@@ -114,6 +113,8 @@ const DAY_WORDS: Array[String] = ["", "하루", "이틀", "사흘", "나흘", "�
 ## 영지민 혼잣말 말풍선 (2026-12-09): 떠 있는 말 [{pid, text, left (초)}] · 다음 말까지 남은 초. 화면에 동시에 CHATTER_MAX개, 한 마디 CHATTER_SECONDS초
 const CHATTER_MAX: int = 2
 const CHATTER_SECONDS: float = 4.0
+## 건물을 옮겼을 때 「!?」 (C-188)
+const STARTLED_SECONDS: float = 1.5
 const CHATTER_GAP: float = 3.0
 var chatter_on: bool = true
 var _chatter: ChatterLogic
@@ -233,6 +234,7 @@ var _modal_kind: String = ""
 var _witch: WitchPanel
 ## 성문 면접 · 의심 사건 · 감찰 창 (C-020)
 var _first_ui: FirstDaysUi
+var _ledger_ui: LedgerUi  # 결산 창 · 태업 · 세율 · 구인 공고 (C-186)
 
 
 ## 창 크기에 맞춰 UI 배율 (C-182, UiScale)
@@ -259,6 +261,7 @@ func _ready() -> void:
 	_lord_draw = Vector2(_t.lord_at()) + Vector2(0.5, 0.5)
 	_build_ui()
 	_first_ui = FirstDaysUi.new(self, _t)
+	_ledger_ui = LedgerUi.new(self, _t)
 	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds * 0.5  # C-178: 영지 칸이 2배로 잘아져 한 칸 걸음도 절반
 	_lord_step_now = _lord_step_seconds
 	_sun_minute = _t.minute
@@ -273,6 +276,8 @@ func _ready() -> void:
 		_play_opening()
 	elif _run.dawn_pending:
 		_show_dawn_report()
+	elif _t.wages.pending:  # 결산 창을 닫기 전에 저장한 판 · 테스트 영지 (C-186)
+		_after_dawn_report()
 	elif _t.gate.pending():
 		_show_gate()
 
@@ -353,6 +358,8 @@ func _process(delta: float) -> void:
 			var scale_due: Dictionary = _t.scale_events.due()
 			if not scale_due.is_empty():
 				_first_ui.show_scale_event(scale_due)
+		if not _report_box.visible and _t.wages.strike_due():  # 07:00 태업 (C-186)
+			_ledger_ui.show_strike()
 		if _run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 근무가 끝나면 자동으로 잠 (C-039, residents.md 7-2)
 			if _minute >= bed_minute():
 				_minute = bed_minute()
@@ -397,7 +404,7 @@ func _ask_dismiss() -> void:
 			ConfirmBox.close_any())
 		list.add_child(b)
 	ConfirmBox.ask("누구를 내보낼까요?", ["새 동료: %s %s %s (%s)" % [String(w.name), "★".repeat(int(w.star)), r.hunter_job_names.get(w.job, w.job), String(w.why)],
-		"사냥꾼 숙소 침대가 찼습니다 (%d/%d). 내보낸 동료는 영지를 떠납니다 (서약은 지킵니다)." % [_run.hunter_list.size(), _run.hunter_beds()]], Callable(), func() -> void:
+		"길드가 찼습니다 (%d/%d). 내보낸 동료는 영지를 떠납니다 (서약은 지킵니다)." % [_run.hunter_list.size(), _run.hunter_cap()]], Callable(), func() -> void:
 			var said: String = _run.resolve_waiting(String(picks[0]) if not picks.is_empty() else "")
 			_log(said)
 			_prompt.text = said
@@ -525,7 +532,7 @@ func _person_tip(who: String) -> String:
 		"k":
 			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
 		"bram":  # 영주 집 앞의 브람 (C-143)
-			return "브람 (사냥꾼 ★%d)\n잘 곳이 없어 영주 집 앞에 있음 — 사냥꾼 숙소를 지으면 들어갑니다" % OpeningQuest.BRAM_STAR
+			return "브람 (모험가 ★%d)\n잘 곳이 없어 영주 집 앞에 있음 — 길드를 지으면 들어갑니다" % OpeningQuest.BRAM_STAR
 	return "구울"
 
 
@@ -682,6 +689,7 @@ func _run_hours() -> void:
 	if _t.minute >= elapsed:
 		return
 	var hour_before: int = _t.hour
+	_t.gate.opening = _run.opening != null and _run.opening.active()  # 서장 동안엔 숙련 지원자가 안 옴 (C-186)
 	var lines: Array[String] = _t.work_until(elapsed)
 	for line in lines:
 		_log(line)
@@ -707,6 +715,9 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
 			_witch.close()
 			get_viewport().set_input_as_handled()
+		return
+	if _report_box.visible and event.is_action_pressed("ui_accept") and not ConfirmBox.is_open() and _ledger_ui.accept():  # 결산 창 「하루 시작」 (C-186)
+		get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(_shop_screen) or _windows_up():  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
 		return
@@ -1079,6 +1090,10 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			else:
 				var mname: String = TerritoryLogic.building_data(mb.id).display_name
 				_t.move_building(_move_uid, cell)
+				for pid in _t.logistics.startled:  # 일하던 사람이 어리둥절 (C-188)
+					_bubbles = _bubbles.filter(func(old: Dictionary) -> bool: return int(old.pid) != pid)
+					_bubbles.append({"pid": pid, "text": "!?", "left": STARTLED_SECONDS})
+				_t.logistics.startled.clear()
 				_log("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
 				var uid: int = _move_uid
 				_set_mode(Mode.SELECT)
@@ -1104,9 +1119,6 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				open_shop.call_deferred()
 			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
 				_show_portal_pick.call_deferred()
-			if not b.is_empty() and b.id == "storehouse" and int(b.days_left) == 0:  # 창고 클릭 → 창고 창 [보관] (C-140), 오른쪽 건물 창은 안 뜸
-				open_storage.call_deferred(int(b.uid), "keep")
-				_selected_uid = 0
 			if not b.is_empty() and b.id == "quest_board" and int(b.days_left) == 0:  # 의뢰 게시판 클릭 → 의뢰 창 (C-114)
 				open_quests.call_deferred()
 			_side_view = ""
@@ -1403,18 +1415,18 @@ func _check_baron_envoy() -> void:
 	layer.add_child(_talk)
 
 
-## 상인 방문 (C-086 1장): 아침 (새벽 보고 · 면접 · 알현 창이 다 닫힌 뒤, 07:00 전) 조건이 맞으면 하루 한 번
+## 상인 방문 (C-086 1장 · C-189): 연구 「장사」가 끝나면 바로 (다른 창이 다 닫히고 도구를 안 쥔 때), 「나중에」 뒤엔 그날 아침 (07:00 전)
 func _check_merchant() -> void:
-	if _merchant_day == _t.day or _day_done or _leaving or _minute - TerritoryHud.DAY_START >= 60.0:
+	if _day_done or _leaving or _mode != Mode.SELECT or not _t.shop.visit_due():
+		return
+	if _t.shop.state == "later" and _minute - TerritoryHud.DAY_START >= 60.0:
 		return
 	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or _windows_up():
 		return
-	_merchant_day = _t.day
-	if _t.shop.visit_due():
-		_ask_merchant()
+	_ask_merchant()
 
 
-## 상인 대화창 (세바스 대화창 틀, 이름 줄 [상인]): [좋다] → 상점 설계도 / [나중에] → 3일 뒤 다시
+## 상인 대화창 (세바스 대화창 틀, 이름 줄 [상인]): [좋다] / [나중에] → 3일 뒤 다시 (상점은 어느 쪽이든 지을 수 있음)
 func _ask_merchant() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -1428,7 +1440,6 @@ func _ask_merchant() -> void:
 		_talk = null
 		if choice == "ShopYes":
 			_log(_t.shop.accept_visit())
-			_log("새 건물: " + TerritoryLogic.building_data("shop").display_name)  # C-177
 			_log("상인: 현명하십니다. 다 지어지면 바로 문을 열지요.")
 		else:
 			_log(_t.shop.postpone_visit())
@@ -1452,6 +1463,7 @@ func open_shop(tab: String = "buy") -> void:
 	_shop_screen.traded.connect(func() -> void:
 		_run.collect_bought_gear()
 		_refresh())
+	_shop_screen.said.connect(_log)  # 납품 계약 (C-187)
 	_shop_screen.closed.connect(func() -> void:
 		layer.queue_free()
 		_shop_screen = null
@@ -1462,8 +1474,8 @@ func open_shop(tab: String = "buy") -> void:
 
 
 
-## 창고 창 (C-140): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. uid = 누른 창고 (0 = 영주 집 보관함 · 자원 바 · I 키)
-func open_storage(uid: int = 0, tab: String = "") -> void:
+## 창고 창 (C-140): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. 여는 곳 = 창고 건물 창 [창고] 탭 (C-188) · 영주 집 보관함 · 자원 바 · I 키
+func open_storage(tab: String = "") -> void:
 	if is_instance_valid(_storage_screen):
 		return
 	_hud.close_popup()
@@ -1471,7 +1483,7 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 	layer.layer = 30
 	add_child(layer)
 	_storage_screen = StorageWindow.new()
-	_storage_screen.setup(_t, uid, tab)
+	_storage_screen.setup(_t, tab)
 	_storage_screen.changed.connect(_refresh)
 	_storage_screen.closed.connect(func() -> void:
 		layer.queue_free()
@@ -1480,7 +1492,6 @@ func open_storage(uid: int = 0, tab: String = "") -> void:
 	_storage_screen.shop_requested.connect(func() -> void:
 		_storage_screen.close()
 		open_shop("sell"))
-	_storage_screen.building_action.connect(_storage_building_action)
 
 	layer.add_child(_storage_screen)
 	GameState.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
@@ -1493,9 +1504,9 @@ func _windows_up() -> bool:
 
 # ── 지하실 지도 · 연구 창 (C-154, territory.md 「지하실 지도」 · screens.md) ─────
 
-## 지하실이 열릴 때 (서장 끝 · 혼자 하기는 첫 귀환 뒤): 서장을 따라 끝냈으면 지도 위 연출 「관과 책상」, 아니면 알림 한 줄만
+## 지하실이 열릴 때 (2일 06:00, C-188): 서장을 따라 하고 있으면 지도 위 연출 「관과 책상」, 아니면 알림 한 줄만
 func _cellar_check() -> void:
-	if _run == null or not _run.cellar_due():
+	if _run == null or _day_done or not _run.cellar_due():
 		return
 	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene) or _windows_up():
 		return
@@ -1655,6 +1666,8 @@ func _on_cellar_object(id: String) -> void:
 			open_research()
 		"wall":
 			_show_wall_box()
+		"jar", "altar", "ash":
+			_show_facility_box(id)
 
 
 ## 연구 창: 가운데 큰 창 (시계 멈춤)
@@ -1675,51 +1688,99 @@ func open_research() -> void:
 	layer.add_child(_research_screen)
 
 
-## 무너진 벽 작은 창: 「벽을 치운다 — 금화 30 · 판자 10 · 벽돌 10」 [치운다] (확인 창 없음, 모자라면 회색). 연구대 전엔 한 줄만
+## 무너진 벽 작은 창 (C-202): 영지 2단계로 승급하면 저절로 치워진다는 한 줄만 (값 · 버튼 없음)
 func _show_wall_box() -> void:
 	if is_instance_valid(_wall_box):
 		_wall_box.queue_free()
-	var block: String = _t.research.expand_block(_t)
-	if block == "아직 치울 까닭이 없습니다." or block == "이미 치웠습니다":
-		_prompt.text = "세바스: " + block if block.ends_with(".") else block
-		return
 	_cellar.selected = "wall"
 	_wall_box = overlay_panel(0.95)
 	_wall_box.name = "CellarWallBox"
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	_wall_box.add_child(col)
-	var parts: PackedStringArray = []
-	for key: String in _t.rules.cellar_wall_cost:
-		parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(_t.rules.cellar_wall_cost[key])])
 	var label := Label.new()
-	label.text = "벽을 치운다 — " + " · ".join(parts)
+	label.text = "무너진 벽 — 영지 %d단계로 승급하면 치워져요" % _t.rules.cellar_wall_stage
 	col.add_child(label)
+	var close := Button.new()
+	close.text = "닫기"
+	close.pressed.connect(func() -> void:
+		_cellar.selected = ""
+		_wall_box.queue_free())
+	col.add_child(close)
+	_ui_root.add_child(_wall_box)
+	_wall_box.position = _cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0))
+
+
+## 지하실로 내려가 피의 제단 창을 엶 (영주 상태창 · 문장 메뉴 [영주 각성], C-201)
+func open_altar() -> void:
+	if _t.research.facility_level("altar") == 0:
+		return
+	if not _in_cellar:
+		enter_cellar()
+	_show_facility_box("altar")
+
+
+## 지하실 시설 작은 창 (C-201): 이름 · 지금 효과 · 다음 레벨 연구. 제단이면 [각성한다]
+func _show_facility_box(id: String) -> void:
+	if is_instance_valid(_wall_box):
+		_wall_box.queue_free()
+	var r: ResearchLogic = _t.research
+	var level: int = r.facility_level(id)
+	if level == 0:
+		return
+	_cellar.selected = id
+	_wall_box = overlay_panel(0.95)
+	_wall_box.name = "CellarFacilityBox"
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	_wall_box.add_child(col)
+	var line := func(text: String, size: int, color: Color) -> void:
+		var l := Label.new()
+		l.text = text
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", color)
+		col.add_child(l)
+	var now: ResearchData = ResearchLogic.facility_data(id, level)
+	line.call("%s · %d레벨" % [now.display_name, level], 16, MoonTheme.SILVER_HI)
+	line.call(now.note, 13, MoonTheme.INK)
+	var next: ResearchData = ResearchLogic.facility_data(id, level + 1)
+	if next != null:
+		line.call("다음: 연구 「%s」 — %s%s" % [next.display_name, next.note, " · 영지 %d단계" % next.need_stage if next.need_stage > _t.stage else ""], 12, MoonTheme.INK2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
+	if id == "altar" and _run != null:
+		var cost: int = _run.awaken_cost()
+		var block: String = _run.awaken_block_reason()
+		if cost > 0:
+			line.call("각성 %d/3 → %s" % [_run.awakening + 1, RunState.AWAKEN_TEXT[_run.awakening]], 13, MoonTheme.INK)
+			line.call(block if block != "" else "피 %d (지금 %d)" % [cost, _t.blood], 12, MoonTheme.BLOOD_HI if block != "" else MoonTheme.DONE)
+		else:
+			line.call("각성 3/3 · 다 했어요", 13, MoonTheme.DONE)
+		var awaken := Button.new()
+		awaken.name = "AltarAwaken"
+		awaken.text = "각성한다"
+		awaken.disabled = block != ""
+		awaken.pressed.connect(func() -> void:
+			var before: int = _run.awakening
+			_log(_run.awaken())
+			if _run.awakening > before:
+				_cellar.pillar()
+			_refresh()
+			_show_facility_box("altar"))
+		row.add_child(awaken)
 	col.add_child(row)
-	var clear := Button.new()
-	clear.name = "CellarWallClear"
-	clear.text = "치운다"
-	clear.disabled = block != ""
-	clear.pressed.connect(func() -> void:
-		if _t.research.expand(_t):
-			_log("지하실: 무너진 벽을 치웠습니다 (서가 · 작업대)")
-			_cellar.glow("shelf")
-			_cellar.glow("bench")
-		_cellar.selected = ""
-		_wall_box.queue_free()
-		_refresh())
-	row.add_child(clear)
 	var close := Button.new()
+	close.name = "FacilityClose"
 	close.text = "닫기"
 	close.pressed.connect(func() -> void:
 		_cellar.selected = ""
 		_wall_box.queue_free())
 	row.add_child(close)
 	_ui_root.add_child(_wall_box)
-	var at: Vector2 = _cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0))
-	_wall_box.position = at
+	var spot: Rect2i = CellarView.SPOTS[id]
+	var at: Vector2 = _cellar.cell_to_screen(Vector2(spot.end.x + 0.2, spot.position.y))
+	var room: Vector2 = get_viewport_rect().size - _wall_box.get_combined_minimum_size() - Vector2(8, 8)
+	_wall_box.position = Vector2(clampf(at.x, 8.0, maxf(room.x, 8.0)), clampf(at.y, 8.0, maxf(room.y, 8.0)))
 
 
 ## 일지 창 (C-141): J · 할 일 상자 「일지」 · ✦ 줄. start = 서브 id 또는 탭
@@ -1788,25 +1849,6 @@ func _add_quest_lines(box: VBoxContainer) -> void:
 		w.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4))
 		w.pressed.connect(_select_castle)
 		box.add_child(w)
-
-
-## 창고 창 [건물] 탭 버튼 (C-140): 창을 닫고 업그레이드 · 이동 · 철거 (확인 창 그대로) · 건물 창 (감독 칸 · 자세히)
-func _storage_building_action(action: String, at: int) -> void:
-	var b: Dictionary = _t.by_uid(at)
-	if is_instance_valid(_storage_screen):
-		_storage_screen.close()
-	match action:
-		"upgrade":
-			_ask_upgrade(b)
-		"move":
-			_start_move(at)
-		"demolish":
-			_ask_demolish(b)
-		"detail":
-			_selected_uid = at
-			_castle_selected = false
-			_side_view = ""
-			_refresh()
 
 
 ## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
@@ -2131,9 +2173,9 @@ func _show_portal(from_portal: bool = false) -> void:
 func _show_portal_pick() -> void:
 	_hud.close_popup()
 	var level: int = _run.portal_level()
-	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 2) - 1]
+	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 3) - 1]
 	var notes: Array = ["출전 위치는 성문에서 고르십시오.", "밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다] → 다른 열린 거점으로 (0분 · 전투 없음)" % hops]
-	ConfirmBox.ask("%s" % ("불안정한 포탈" if level == 1 else "포탈"), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
+	ConfirmBox.ask(_t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 
 
 ## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)
@@ -2237,21 +2279,29 @@ func _show_dawn_report() -> void:
 	if _t.castle.is_oath_day():
 		lines.append("오늘은 서약의 밤입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
 	lines.append("영지: 피 %d · 금화 %d · 나무 %d · 돌 %d · 강철 %d · 식량 %d · 영지민 %d · 건축공 %d명" % [_t.blood, _t.gold, _t.wood, _t.stone, _t.steel, _t.food, _t.residents, _t.builders()])
+	if _t.wages.quiet_today():
+		lines.append("장부: 변동 없음")
 	for line in lines:
 		var label := Label.new()
 		label.text = "· " + line
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_report_box.add_child(label)
 	var ok := Button.new()
-	ok.text = "성문 면접 ▶" if _t.gate.pending() else ("알현 시간 ▶" if not _t.castle.make_petitions().is_empty() else "영지로 ▶")
+	ok.text = "결산 장부 ▶" if _t.wages.pending else "성문 면접 ▶" if _t.gate.pending() else ("알현 시간 ▶" if not _t.castle.make_petitions().is_empty() else "영지로 ▶")
 	ok.pressed.connect(func() -> void:
 		_run.dawn_pending = false
+		_after_dawn_report())
+	_report_box.add_child(ok)
+	_report_box.visible = true
+
+
+## 새벽 보고 다음: 결산 창 (C-186, 있을 때만) → 성문 면접 → 알현
+func _after_dawn_report() -> void:
+	_ledger_ui.show_ledger(func() -> void:
 		if _t.gate.pending():
 			_show_gate()
 		else:
 			_show_audience())
-	_report_box.add_child(ok)
-	_report_box.visible = true
 
 
 func _loot_label(key: String, amount: int) -> String:
@@ -2271,7 +2321,7 @@ func _refresh() -> void:
 		_prompt.text = " / ".join(finished)
 		for line in finished:
 			_log(line)
-	if _run != null:  # 밤 파티 (C-168): 떠난 동료 지우기 · 서장 끝 브람 · 사냥 길드 칸이 늘면 채움 → 알림은 기록으로
+	if _run != null:  # 밤 파티 (C-168): 떠난 동료 지우기 · 서장 끝 브람 · 길드 칸이 늘면 채움 → 알림은 기록으로
 		_run.sync_party()
 		for line: String in _run.take_party_notes():
 			_log(line)
@@ -2465,10 +2515,10 @@ func _refresh_todos() -> void:
 				if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 					_opening_replay())
 		_todo_box.add_child(mq)
-	if _run != null and _run.opening.bram == "guest" and String(_run.opening.current(false).get("id", "")) != "p_lodge":  # 영주 집 앞의 브람 (C-143, 서장 「잘 곳부터」 줄과 겹치면 서장 줄만)
+	if _run != null and _run.opening.bram == "guest" and String(_run.opening.current(false).get("id", "")) != "p_guild":  # 영주 집 앞의 브람 (C-143, 서장 「잘 곳부터」 줄과 겹치면 서장 줄만)
 		var guest := Label.new()
 		guest.name = "BramGuestTodo"
-		guest.text = "브람 — 영주 집 앞 (사냥꾼 숙소가 있어야 침대에 듦)"
+		guest.text = "브람 — 영주 집 앞 (길드가 있어야 들어감)"
 		guest.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guest.add_theme_font_size_override("font_size", 12)
 		_todo_box.add_child(guest)
@@ -2479,6 +2529,16 @@ func _refresh_todos() -> void:
 		road.add_theme_font_size_override("font_size", 13)
 		road.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 		_todo_box.add_child(road)
+	var deal: String = _t.shop.market.todo_text() if not _day_done else ""
+	if deal != "":  # 상인의 납품 계약 (C-187): 누르면 상점
+		var deal_line := Button.new()
+		deal_line.name = "ContractTodo"
+		deal_line.flat = true
+		deal_line.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		deal_line.text = deal
+		deal_line.add_theme_font_size_override("font_size", 13)
+		deal_line.pressed.connect(func() -> void: open_shop())
+		_todo_box.add_child(deal_line)
 	var wanted: Array[Dictionary] = []
 	if _t.day == _t.rules.audit_day and _t.audit.result.is_empty() and not _day_done:
 		wanted = _t.audit.wanted_on_path()
@@ -2636,12 +2696,12 @@ func _refresh_side() -> void:
 	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
 
 
-## 동료 (C-099 · C-121): 밤 칸 (사냥 길드) · 침대 (사냥꾼 숙소) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · [쉬기 ↔ 대련] (밤 파티는 영주 메뉴 「파티」, C-168)
+## 동료 (C-099 · C-121): 둘 수 있는 수 · 밤 칸 (길드) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · 낮 일 · 집 (C-195) (밤 파티는 영주 메뉴 「파티」, C-168)
 func _hunters_section() -> void:
 	var r: TerritoryRules = _t.rules
-	_side_label("동료 · 밤 칸 %d (사냥 길드) · 침대 %d/%d (사냥꾼 숙소)" % [_run.hunter_slots(), _run.hunter_list.size(), _run.hunter_beds()], 20)
+	_side_label("동료 %d / %d · 밤에 데려갈 수 %d (길드)" % [_run.hunter_list.size(), _run.hunter_cap(), _run.hunter_slots()], 20)
 	if _run.hunter_list.is_empty():
-		_side_label("아직 동료가 없어요. 성문 면접의 「사냥꾼 지원자」를 받으면 밤에 데려갈 수 있어요 (사냥꾼 숙소가 있어야 함).", 12)
+		_side_label("아직 동료가 없어요. 성문 면접의 「모험가 지원자」를 받으면 밤에 데려갈 수 있어요 (길드가 있어야 함).", 12)
 		return
 	var going: Array[String] = _run.hunter_party_ids()
 	for h: Dictionary in _run.hunter_list:
@@ -2650,15 +2710,7 @@ func _hunters_section() -> void:
 		var traits: String = _run.hunter_trait_names(id)
 		_portrait_row(PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
 			int(_run.levels.get(id, 1)), state, ("  ·  " + traits) if traits != "" else "", "  · 오늘 밤 출정" if going.has(id) else ""])
-		var row := HBoxContainer.new()  # 밤 파티는 영주 메뉴 「파티」 창에서 (C-168)
-		var duty := Button.new()
-		duty.name = "HunterDuty_" + id
-		duty.text = "낮: 대련장" if String(h.get("duty", "rest")) == "train" else "낮: 숙소에서 쉬기"
-		duty.tooltip_text = "대련장: 지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d / 쉬기: 피로 %d" % [roundi(r.spar_ratio[0] * 100), r.spar_level_gap, r.training_fatigue, r.fatigue_lodging]
-		duty.pressed.connect(func() -> void:
-			h.duty = "rest" if String(h.get("duty", "rest")) == "train" else "train"
-			_refresh())
-		row.add_child(duty)
+		var row: Control = CompanionCards.duty_row(_run, id, _refresh)  # 낮 일 · 집 (C-195). 밤 파티는 영주 메뉴 「파티」 창에서 (C-168)
 		_side.add_child(row)
 
 
@@ -2706,7 +2758,7 @@ func _ask_demolish(b: Dictionary) -> void:
 		if not cut.is_empty():
 			notes.append("상한이 %s로 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % " · ".join(cut))
 	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
-	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [data.display_name, level, ConfirmBox.obj(data.display_name)], notes, func() -> void:
+	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [_t.home_name(b), level, ConfirmBox.obj(_t.home_name(b))], notes, func() -> void:
 		if _t.by_uid(b.uid).is_empty():
 			return
 		_t.demolish(b.uid)
@@ -2722,20 +2774,34 @@ func _ask_upgrade(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var cost: Dictionary = _t.upgrade_cost(b)
 	var notes: Array[String] = ["드는 것: %s" % _cost_text(cost)]  # 올리는 동안에도 원래 레벨로 일함 → 쉬는 줄 없음
-	var lv2: Dictionary = _t.rules.home_lv2.get(String(b.id), {})
-	if not lv2.is_empty() and int(b.get("level", 1)) == 1:  # 집 2레벨 (C-148): 바뀌는 것 한 줄
-		notes.append("→ %s: %s" % [lv2.name, _home_lv2_text(lv2)])
+	if _t.is_home(b):  # 집 (C-188): 다음 단계 값 한 줄
+		var tier: Dictionary = _t.home_tier(b, int(b.get("level", 1)) + 1)
+		notes.append("→ %s: %s" % [tier.name, home_tier_text(tier)])
 		notes.append("올리는 동안에도 사는 사람은 그대로 잡니다")
-	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [data.display_name, ConfirmBox.obj(data.display_name), int(b.get("level", 1)) + 1], notes, func() -> void:
+	if b.id == "storehouse":  # 창고 (C-190)
+		notes.append("→ %s: %s" % [_t.home_name(b, int(b.get("level", 1)) + 1), _t.store_text(b, int(b.get("level", 1)) + 1)])
+	elif not _t.is_home(b):  # 다음 단계 이름 · 효과 (C-191)
+		var next: int = int(b.get("level", 1)) + 1
+		var gain: String = _t.level_text(b.id, next)
+		if gain == "" and _t.logistics.produce_res(b) != "":
+			gain = "생산 +%d%%" % roundi(_t.level_step(String(b.id)) * 100.0)
+		var more: int = data.slots(data.slot_kind(), next) - data.slots(data.slot_kind(), next - 1)
+		if more > 0:  # C-194
+			gain = "일꾼 칸 +%d" % more + (" · " + gain if gain != "" else "")
+		notes.append("→ %s%s" % [_t.home_name(b, next), ": " + gain if gain != "" else ""])
+	var bname: String = _t.home_name(b)
+	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [bname, ConfirmBox.obj(bname), int(b.get("level", 1)) + 1], notes, func() -> void:
 		_t.upgrade(b.uid)
 		_refresh())
 
 
-## 집 2레벨 값 한 줄 (C-148): 「어른 2명 · 잠 회복 −8/시간 · 기분 +2 「따뜻한 벽돌 집」」
-func _home_lv2_text(lv2: Dictionary) -> String:
-	var parts: PackedStringArray = ["어른 %d명" % int(lv2.beds), "잠 회복 −%d/시간" % int(lv2.sleep)]
-	var mood: Array = lv2.get("mood", [])
-	parts.append("기분 %+d 「%s」" % [int(mood[1]), String(mood[0])] if not mood.is_empty() else "집 기분 없음")
+## 집 단계 값 한 줄 (C-188): 「어른 2명 · 잠 회복 −7/시간 · 기분 +5 · 유지비 금화 1/일」
+static func home_tier_text(tier: Dictionary) -> String:
+	var parts: PackedStringArray = ["어른 %d명" % int(tier.beds), "잠 회복 −%d/시간" % int(tier.sleep)]
+	if int(tier.mood) != 0:
+		parts.append("기분 %+d" % int(tier.mood))
+	if int(tier.upkeep) > 0:
+		parts.append("유지비 금화 %d/일" % int(tier.upkeep))
 	return " · ".join(parts)
 
 
@@ -2770,7 +2836,7 @@ func _after_instant() -> void:
 
 
 func _home_name(uid: int) -> String:
-	return "집 없음" if uid == 0 else "%s #%d" % [TerritoryLogic.building_data(String(_t.by_uid(uid).get("id", "house"))).display_name, uid]
+	return "집 없음" if uid == 0 else "%s #%d" % [_t.home_name(_t.by_uid(uid)), uid]
 
 
 ## 집 창 (C-005 4장 · residents.md 8장): 자리 효과 · 사는 사람 (성별 · 내보내기) · 들이기 (기분 미리보기)
@@ -2780,11 +2846,13 @@ func _house_section(b: Dictionary) -> void:
 	_side_label("자리: " + book.place_text(b.uid), 12)
 	var living: Array[Dictionary] = book.residents_of(b.uid)
 	var beds: int = _t.home_beds(b)
-	_side_label("사는 사람 %d/%d%s · 잠 회복 −%d/시간" % [living.size(), beds, " (방 %d개)" % data.rooms if data.rooms > 1 else "",
+	var guests: Array[Dictionary] = _t.hunters_in(int(b.uid))  # 모험가도 집에서 잠 (C-195)
+	if not guests.is_empty():
+		_side_label("모험가: " + ", ".join(guests.map(func(h: Dictionary) -> String: return String(h.name))), 12)
+	_side_label("사는 사람 %d/%d%s · 잠 회복 −%d/시간" % [living.size() + guests.size(), beds, " (방 %d개)" % data.rooms if data.rooms > 1 else "",
 		_t.home_sleep(b)], 14)
-	var kind: Array = _t.home_mood_of(b)
-	if not kind.is_empty():
-		_side_label("집 기분 %+d 「%s」" % [int(kind[1]), String(kind[0])], 12)
+	if _t.wages.upkeep_of(b) > 0:
+		_side_label("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), " — 오늘은 못 내서 집 기분 보너스 없음" if _t.wages.upkeep_short(b) else ""], 12)
 	if beds == 2 or data.rooms > 1:
 		_side_label("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)", 12)
 	var circles := HFlowContainer.new()
@@ -2802,11 +2870,11 @@ func _house_section(b: Dictionary) -> void:
 			var key: String = "p:%d" % p.id
 			slot.pressed.connect(func() -> void: _select_person(key))
 		else:
-			slot.text = "○"
+			slot.text = "⚔" if i < living.size() + guests.size() else "○"
 			slot.disabled = true
 		circles.add_child(slot)
 	_side.add_child(circles)
-	if living.is_empty():
+	if living.is_empty() and guests.is_empty():
 		_side_label("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.", 12)
 	var row := HFlowContainer.new()
 	for p in living:
@@ -2819,7 +2887,7 @@ func _house_section(b: Dictionary) -> void:
 			_refresh())
 		row.add_child(out)
 	_side.add_child(row)
-	if living.size() >= beds:
+	if living.size() + guests.size() >= beds:
 		return
 	_side_label("들이기", 13)
 	var others := VBoxContainer.new()
@@ -2842,6 +2910,8 @@ func _house_section(b: Dictionary) -> void:
 func _building_extras(b: Dictionary) -> void:
 	if b.id == "smithy" and b.days_left == 0:
 		_smithy_section()
+	if b.id == "tavern" and b.days_left == 0:  # 구인 공고 (C-186)
+		_side.add_child(_ledger_ui.notice_section())
 	if b.id == "hospital" and b.days_left == 0:  # C-022: 헌혈은 병원 (예전 혈창고)
 		_donation_section()
 	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 건강검진
@@ -3431,7 +3501,7 @@ func _workplace_items(p: Dictionary, recommend: bool = false) -> Array:
 		var kind: String = data.slot_kind()
 		if kind == "":
 			continue
-		var cap: int = data.slots(kind)
+		var cap: int = data.slots(kind, int(b.get("level", 1)))
 		var label: String = "%s %d/%d%s" % [data.display_name, book.sent_to(b.uid).size(), cap, " (짓는 중)" if b.days_left > 0 else ""]
 		var skill: String = String(ResidentBook.SKILL_FOR.get(b.id, ""))
 		if recommend and skill != "" and int(p.get("skills", {}).get(skill, 0)) > 0:
@@ -3507,6 +3577,15 @@ func _resident_view(id: int) -> void:
 	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
 	name_label.add_theme_font_size_override("font_size", 20)
 	name_row.add_child(name_label)
+	if bool(p.get("paid", false)):  # 유급 (C-186)
+		var coin := Label.new()
+		coin.name = "PaidMark"
+		coin.text = "💰 %d" % _t.wages.wage_of(p)
+		coin.tooltip_text = "품삯 하루 금화 %d (06:00)%s" % [_t.wages.wage_of(p), "\n밀린 품삯 %d" % int(p.debt) if int(p.get("debt", 0)) > 0 else ""]
+		coin.mouse_filter = Control.MOUSE_FILTER_STOP
+		coin.add_theme_font_size_override("font_size", 13)
+		coin.add_theme_color_override("font_color", TerritoryHud.WARN)
+		name_row.add_child(coin)
 	var hunger: int = _t.hunger_stage(p)
 	if hunger > 0:  # 배고픔 표정 (C-015)
 		var hungry := _row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
@@ -3629,6 +3708,20 @@ func _resident_view(id: int) -> void:
 			_resident_people_tab(p)
 		_:
 			_resident_work_tab(p)
+	if not p.has("companion_id"):  # 떠나보내기 (C-186): 영지에서 내보냄
+		var away := Button.new()
+		away.name = "SendAway"
+		away.text = "떠나보내기"
+		away.focus_mode = Control.FOCUS_NONE
+		away.tooltip_text = "이 사람을 영지에서 내보냄 (의심 +%d)" % (_t.rules.dismiss_suspicion * (2 if int(p.get("debt", 0)) > 0 else 1))
+		away.disabled = _day_done
+		away.pressed.connect(func() -> void:
+			ConfirmBox.ask("%s 영지에서 내보낼까요? 소문이 날 수 있습니다." % BattleTypes.josa(String(p.name), "을", "를"), [], func() -> void:
+				var said: String = book.dismiss(p)
+				_log(said)
+				_prompt.text = said
+				_open_view("residents")))
+		_side.add_child(away)
 	_back_to("residents")
 
 
@@ -4001,8 +4094,9 @@ func _show_audience() -> void:
 	text.text = "「%s」" % data.get("text", "")
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_report_box.add_child(text)
-	for choice: String in ["a", "b", "skip"]:
+	for choice: String in (["a", "b"] if String(entry.petition) == "raise" else ["a", "b", "skip"]):  # 품삯 요청 (C-186)은 둘 중 하나
 		var button := Button.new()
+		button.name = "Petition_" + choice
 		if choice == "skip":
 			button.text = "세바스에게 맡긴다 (돌려보냄, 기분 −2)"
 		else:
@@ -4810,7 +4904,7 @@ class GridView extends Control:
 	const OUTSIDE: int = 24
 	## 가려진 칸을 가리킬 때 앞 그림의 투명도
 	const SEE_THROUGH: float = 0.35
-	const BRICK_TINT: Color = Color(1.0, 0.62, 0.5)  # 벽돌 집 (C-148 집 2레벨): 벽 색만 벽돌색
+	const HOME_TINTS: Array[Color] = [Color.WHITE, Color(1.0, 0.8, 0.62), Color(0.74, 0.8, 0.95)]  # 집 1 · 2 · 3단계 벽 색 (C-188)
 	var scene: Node
 	var zoom_px: float = 32.0
 	var origin: Vector2 = Vector2.ZERO
@@ -5239,7 +5333,7 @@ class GridView extends Control:
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
 					if not moving.is_empty() and b.uid == moving.uid:
 						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
-					var tint: Color = BRICK_TINT if int(b.get("level", 1)) >= 2 and t.rules.home_lv2.has(String(b.id)) else Color.WHITE  # 벽돌 집 (C-148): 벽만 벽돌색
+					var tint: Color = HOME_TINTS[clampi(int(b.get("level", 1)), 1, 3) - 1] if t.rules.home_tiers.has(String(b.id)) else Color.WHITE  # 집 단계 (C-188): 벽 색만 (단계 그림은 아직 없음)
 					tint.a = (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha
 					_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
 					var rect: Rect2 = it.rect
@@ -5264,7 +5358,7 @@ class GridView extends Control:
 							draw_line(Vector2(x, rect.position.y + 2), Vector2(x, rect.end.y - 2), Color(0.8, 0.6, 0.3, 0.85 * alpha), maxf(1.0, s))
 					var selected: bool = b.uid == scene._selected_uid
 					var hovered: bool = Rect2i(b.pos, data.size).has_point(scene._hover)
-					var label: String = data.display_name if selected or hovered or it.tex == null else ""
+					var label: String = t.home_name(b) if selected or hovered or it.tex == null else ""
 					var badge: String = " (예비)" if t.is_pending_site(b) else " (%d초)" % t.build_minutes_left(b) if b.days_left > 0 else (" Lv%d" % b.get("level", 1) if data.max_level > 1 and b.get("level", 1) > 1 else "")
 					if label + badge != "":
 						tags.append([rect.position + Vector2(1, 1), (label + badge).strip_edges(), Color.WHITE])
@@ -5413,7 +5507,7 @@ class GridView extends Control:
 
 class PeopleLayer extends Control:
 	const RACE_COLORS: Dictionary = {"human": Color(0.95, 0.85, 0.65), "dwarf": Color(0.85, 0.55, 0.3), "werewolf": Color(0.55, 0.7, 0.95)}
-	## 영주 집 앞 브람의 몸 색 (사냥꾼 초록, C-143)
+	## 영주 집 앞 브람의 몸 색 (모험가 초록, C-143)
 	const BRAM_COLOR: Color = Color(0.4, 0.68, 0.38)
 	## 짐·더미 색
 	const RES_COLORS: Dictionary = {"wood": Color(0.6, 0.4, 0.2), "stone": Color(0.62, 0.62, 0.66), "steel": Color(0.45, 0.55, 0.7), "ore": Color(0.5, 0.42, 0.4),
@@ -5493,6 +5587,24 @@ class PeopleLayer extends Control:
 			return Vector2.ZERO
 		return Vector2(0, -absf(sin(_time * 9.0 + salt)) * cs * 0.08)
 
+	## 자는 집 (C-188): 창문 두 개에 주황 불빛 + 지붕 위로 떠오르는 z
+	func _draw_sleepers(t: TerritoryLogic, grid: GridView, cs: float, sleepers: Dictionary) -> void:
+		for uid: int in sleepers:
+			var b: Dictionary = t.by_uid(uid)
+			if b.is_empty():
+				continue
+			var size: Vector2 = Vector2(TerritoryLogic.building_data(b.id).size)
+			var mid: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(size.x / 2.0, size.y * (0.62 if size.x < 4.0 else 0.555)))
+			var flick: float = 0.85 + 0.15 * sin(_time * 2.0 + uid)
+			for side: float in [-1.0, 1.0]:
+				var at: Vector2 = mid + Vector2(side * size.x * cs * 0.24, 0)
+				draw_circle(at, cs * 0.55, Color(1.0, 0.6, 0.2, 0.22 * flick))
+				draw_rect(Rect2(at - Vector2(cs, cs) * 0.16, Vector2(cs, cs) * 0.32), Color(1.0, 0.75, 0.25, flick))
+			var top: Vector2 = grid.cell_to_screen(Vector2(b.pos) + Vector2(size.x * 0.7, 0))
+			for i in 3:
+				var k: float = fmod(_time * 0.4 + i / 3.0 + uid * 0.17, 1.0)
+				draw_string(ThemeDB.fallback_font, top + Vector2(k * cs * 0.6, -k * cs * 1.3), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, int(11 + k * 7), Color(0.92, 0.94, 1.0, sin(k * PI)))
+
 	## 영지민 혼잣말 말풍선 (2026-12-09): 머리 위 흰 상자 + 꼬리, 끝나기 전 0.5초 동안 옅어짐
 	func _draw_bubbles(cs: float) -> void:
 		var font: Font = ThemeDB.fallback_font
@@ -5542,8 +5654,12 @@ class PeopleLayer extends Control:
 				_heads[int(p.id)] = book.head_icon(p)
 		var seats: Dictionary = _work_seats(t)  # C-179: 건물 uid → 그 건물 칸 영지민 id (일하는 자리 순서)
 		_draw_work_buildings(t, grid, cs, seats)
+		var sleepers: Dictionary = {}  # 집 uid → 자는 사람 수 (C-188)
 		for p in book.people:
 			var key: String = "p:%d" % p.id
+			if book.asleep_inside(p):  # 집에 들어가 잠: 사람은 안 그리고 집에 불빛
+				sleepers[int(p.home)] = int(sleepers.get(int(p.home), 0)) + 1
+				continue
 			var agent: Dictionary = lg.agents.get(key, {})
 			var at: Vector2
 			var seat_uid: int = _seat_uid(agent)
@@ -5559,6 +5675,8 @@ class PeopleLayer extends Control:
 				at = home + Vector2(sin(p.id * 12.9898), cos(p.id * 78.233)) * 0.35
 			var ring: Vector2 = _festival_spot(t, p, at)  # 광장 축제 (C-068): 광장 둘레에 둥글게
 			var dancing: bool = ring.x > -9000.0
+			if not dancing and t.wages.striking(p):  # 태업 (C-186): 광장에 모여 섬
+				at = _strike_spot(t, p, at)
 			if dancing:
 				at = ring
 			var act: Dictionary = lg.action(agent)
@@ -5571,7 +5689,7 @@ class PeopleLayer extends Control:
 				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			if WorkMotion.kind_of(act) != "":  # 일하는 모습 (C-179): 그 영지민 그림 + 팔 자세 · 도구 · 소품
-				var water: bool = WorkMotion.kind_of(act) != "rod" or t.map.tile(Vector2i(at + Vector2(1.4, 0.6))) == "W"  # 낚시찌 자리
+				var water: bool = WorkMotion.kind_of(act) != "rod" or String(act.get("b", "")) == "fishing_hut" or t.map.tile(Vector2i(at + Vector2(1.4, 0.6))) == "W"  # 낚시찌 자리
 				var slot: int = maxi((seats.get(seat_uid, []) as Array).find(int(p.id)), 0)  # 자리마다 다른 일 (C-179)
 				WorkMotion.draw_worker(self, PixelArt.servant(p.id, String(p.get("gender", ""))), grid.cell_to_screen(at) + _bob(agent, p.id, cs), cs / 16.0, act, p.id, _work_time, color, water, slot)
 			else:
@@ -5600,6 +5718,7 @@ class PeopleLayer extends Control:
 			elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 2.15), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 1.0)  # C-178: 16×32 몸 가운데
+		_draw_sleepers(t, grid, cs, sleepers)
 		WorkMotion.draw_pops(self, cs / 16.0, func(uid: int) -> Vector2:  # 생산 +n (C-179): 그 건물 첫 일꾼 머리 위
 			if not seats.has(uid) or t.by_uid(uid).is_empty():
 				return Vector2.INF
@@ -5685,6 +5804,15 @@ class PeopleLayer extends Control:
 		return home.lerp(spot, smoothstep(0.0, 1.0, k))
 
 
+	## 태업 자리 (C-186): 07:00부터 20분 동안 광장 (없으면 영주 집 앞)으로 걸어가 한 줄로 섬
+	func _strike_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
+		var i: int = (t.wages.strike.ids as Array).find(int(p.id))
+		var plaza: Dictionary = scene._plaza()
+		var spot: Vector2 = t.center_of(plaza) if not plaza.is_empty() else Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 1.8)
+		spot.x += (float(i) - (t.wages.strike.ids.size() - 1) / 2.0) * 1.2
+		return home.lerp(spot, clampf((scene._minute - TerritoryHud.DAY_START - t.rules.strike_minute) / 20.0, 0.0, 1.0))
+
+
 	## 광장 축제 등불 (18:00 ~ 22:00 켜져 살짝 흔들림, 22:00부터 하나씩 꺼짐)
 	func _draw_festival_lanterns(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		if not t.life.festival_today():
@@ -5750,7 +5878,7 @@ class PeopleLayer extends Control:
 		var seats: Dictionary = {}
 		for key: String in t.logistics.agents:
 			var agent: Dictionary = t.logistics.agents[key]
-			if not key.begins_with("p:") or int(agent.get("home", 0)) == 0:
+			if not key.begins_with("p:") or int(agent.get("home", 0)) <= 0:
 				continue
 			var uid: int = int(agent.home)
 			if not seats.has(uid):
@@ -5762,7 +5890,7 @@ class PeopleLayer extends Control:
 
 	## 이 사람이 지금 건물 앞 자리에 있나 (걷지 않고, 그 건물 일 중): 그 건물 uid (아니면 0)
 	func _seat_uid(agent: Dictionary) -> int:
-		if agent.is_empty() or scene._t.logistics.is_walking(agent):
+		if agent.is_empty() or not (agent.path as Array).is_empty():
 			return 0
 		if String((agent.get("task", {}) as Dictionary).get("type", "")) != "produce":
 			return 0
@@ -5953,7 +6081,7 @@ class PeopleLayer extends Control:
 			_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
 
 
-	## 영주 집 앞의 브람 (C-143): 사냥꾼 숙소에 들 때까지 성문 옆에 서 있음, 머리 위 「잘 곳이 없소」. 누르면 브람 상태창
+	## 영주 집 앞의 브람 (C-143): 길드에 들 때까지 성문 옆에 서 있음, 머리 위 「잘 곳이 없소」. 누르면 브람 상태창
 	func _draw_bram_guest(grid: GridView, cs: float, gate: Vector2) -> void:
 		var run: RunState = scene._run
 		if run == null or run.opening.bram != "guest" or run.opening.bram_id() == "":
@@ -5999,7 +6127,7 @@ class PeopleLayer extends Control:
 
 
 	## 머리 위 아이콘 (C-158, 배고픔 · 굶주림 빼고): 떠날 마음 ⚠ (깜빡) · 심한 빈혈 · 빈혈 (핏방울) · 쓰러짐 💤 · 원망 💢 · 겁먹음 (떨림) · 경애 ♥
-	const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
+	const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "strike": ["✊", Color(1.0, 0.8, 0.4)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
 		"down": ["💤", Color(0.8, 0.85, 1.0)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["♥", Color(1.0, 0.55, 0.7)]}
 
 	func _head_mark(foot: Vector2, cs: float, key: String) -> void:

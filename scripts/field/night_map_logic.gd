@@ -64,7 +64,7 @@ const WANTED: Array[Dictionary] = [
 ## 의뢰 「인간은 죽이지 말 것」의 인간 (C-114)
 const QUEST_HUMAN_FACTIONS: Array[String] = ["bandit", "church", "empire", "hunter"]
 const SPECIAL_KINDS: Array[String] = ["spring", "peddler", "lost", "grave", "trap", "caravan", "convoy", "wolfpack", "wanted", "altar"]
-## 지도 능력이 있는 동료 (field-play.md 7장): 볼크(대장장이) 길 뚫기 · 리라(사냥꾼) 멀리 보기 · 마르타(요리사) 자물쇠 따기
+## 지도 능력이 있는 동료 (field-play.md 7장): 볼크(대장장이) 길 뚫기 · 리라(모험가) 멀리 보기 · 마르타(요리사) 자물쇠 따기
 const VOLK: String = "blacksmith"
 const LIRA: String = "hunter"
 const MARTHA: String = "cook"
@@ -196,6 +196,8 @@ var visited: Array[String] = []
 var scout_left: int = 2
 ## 마구간이 있으면 마차 (C-112 ③): 두 칸 이동
 var wagon: bool = false
+## 마차 이동 시간 − (마구간 레벨, C-191)
+var wagon_cut: float = 0.0
 var shadow_left: int = 2
 var blood_return_left: int = 1
 var scent_left: int = 1
@@ -245,6 +247,8 @@ var routed: bool = false
 var witch: WitchLogic = null
 ## 영지 단계 1~3 (C-050): 글 이벤트의 단계별 값 "15/25/40" 중 고름
 var stage: int = 1
+## 소각로 (C-201): 나그네 피를 다 마셨을 때 내일 의심에서 빼는 값
+var traveler_cut: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -619,7 +623,10 @@ func _two_step_total(mid: String, to: String) -> int:
 	for road in _roads_between(mid, to):
 		if road_open(road) and (second < 0 or int(road.minutes) < second):
 			second = int(road.minutes)
-	return _scaled(_road_cost(site, mid, first) + _road_cost(mid, to, second)) if first >= 0 and second >= 0 else -1
+	if first < 0 or second < 0:
+		return -1
+	var total: int = _road_cost(site, mid, first) + _road_cost(mid, to, second)
+	return _scaled(maxi(ceili(total * (1.0 - wagon_cut) - 0.001), 1) if wagon_cut > 0.0 and total > 0 else total)
 
 
 ## 마차로 갈 수 있는 두 칸 자리 (화면: 밝게)
@@ -687,9 +694,9 @@ func _fights_on_arrival(pin: Dictionary) -> bool:
 	return String(pin.kind) != "boss" or strong_lock_reason(_pin_site(pin)) == ""
 
 
-## 파티에 그 능력이 있나: 그 유닛 또는 그 직업의 사냥꾼
+## 파티에 그 능력이 있나: 그 유닛 또는 그 직업의 모험가
 func in_party(unit_id: String) -> bool:
-	return party_ids.any(func(id: String) -> bool: return id == unit_id or Units.template_of(id) == unit_id)  # 사냥꾼은 직업 틀로 (전사 = 볼크의 능력, C-099)
+	return party_ids.any(func(id: String) -> bool: return id == unit_id or Units.template_of(id) == unit_id)  # 모험가는 직업 틀로 (전사 = 볼크의 능력, C-099)
 
 
 ## 이 길로 갈 수 있나 (C-117): 문지기 (17칸)를 쓰러뜨리기 전엔 그 영지 안쪽 (18칸부터 · 거기 붙은 가지)으로 들어가는 길이 모두 막힘.
@@ -3799,8 +3806,11 @@ func _choose(pin: Dictionary, i: int) -> String:
 		_add_loot("gold", staged(fx.gold))
 		parts.append("금화 %+d" % staged(fx.gold))
 	if fx.has("suspicion"):
-		suspicion += staged(fx.suspicion)
-		parts.append("내일 의심 +%d" % staged(fx.suspicion))
+		var sus_add: int = staged(fx.suspicion)
+		if pin.kind == "traveler" and not fx.has("lord_hp_pct"):  # 지하실 소각로 (C-201): 「피를 마신다」만 (「조금만」 +2는 그대로)
+			sus_add = maxi(sus_add - traveler_cut, 0)
+		suspicion += sus_add
+		parts.append("내일 의심 +%d" % sus_add)
 	if fx.has("lord_hp_pct"):
 		lord_hp_cost_pct += -staged(fx.lord_hp_pct)
 		parts.append("영주 HP %d%%" % staged(fx.lord_hp_pct))
@@ -3808,7 +3818,7 @@ func _choose(pin: Dictionary, i: int) -> String:
 		var n: int = rng.randi_range(int(fx.residents[0]), int(fx.residents[1]))
 		_add_loot("residents", n)
 		parts.append("내일 영지민 +%d" % n)
-		if String(pin.get("event", "")) == "lost_person":  # 길 잃은 사람 중 감독 · 사냥꾼감 (C-099 3장)
+		if String(pin.get("event", "")) == "lost_person":  # 길 잃은 사람 중 감독 · 모험가감 (C-099 3장)
 			specials.append({"type": "lost_recruit"})
 		if String(pin.get("event", "")) == "lost_person":
 			quest_rescued += 1  # 의뢰 「길 잃은 가족」 (C-114)
@@ -4728,7 +4738,7 @@ func to_dict() -> Dictionary:
 		"minutes": minutes, "routed": routed, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "scout_left": scout_left, "shadow_left": shadow_left, "blood_return_left": blood_return_left, "scent_left": scent_left,
 		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "witness_lost": witness_lost.duplicate(), "sun_hits": sun_hits,
-		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "wins": wins,
+		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
@@ -4824,6 +4834,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		night.visited.append(String(v))
 	night.scout_left = int(d.get("scout_left", 0))
 	night.wagon = bool(d.get("wagon", false))
+	night.wagon_cut = float(d.get("wagon_cut", 0.0))
 	night.suspicion_cut = int(d.get("suspicion_cut", 0))
 	night.quest_kills = d.get("quest_kills", {}).duplicate()
 	night.quest_humans = int(d.get("quest_humans", 0))
@@ -4856,6 +4867,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.captives.assign(d.get("captives", []))
 	night.loyalty_change = int(d.get("loyalty_change", 0))
 	night.stage = int(d.get("stage", 1))
+	night.traveler_cut = int(d.get("traveler_cut", 0))
 	return night
 
 

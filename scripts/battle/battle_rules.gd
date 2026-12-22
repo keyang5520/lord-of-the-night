@@ -158,6 +158,13 @@ extends Resource
 @export var crossbow_damage_pct: float = 0.12
 @export var torch_attack: float = 0.05
 @export var torch_max: int = 2
+## 방어 시설 레벨마다 더 (C-191, 임시): 울타리 초 · 망루 % · 석궁 망대 % · 횃불 %
+@export var fence_hold_lv: float = 1.0
+## 경비 서는 모험가 한 명마다 방어 시설 효과 + (C-195)
+@export var guard_defense: float = 0.15
+@export var tower_damage_lv: float = 0.1
+@export var crossbow_damage_lv: float = 0.03
+@export var torch_attack_lv: float = 0.02
 ## 함정: 웨이브마다 앞줄 적 출혈 (값 · 초) · 예비 칸 · 민병이 빈자리에 들어오는 데 걸리는 초
 @export var trap_bleed: int = 6
 @export var trap_seconds: float = 10.0

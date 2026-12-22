@@ -9,9 +9,9 @@ extends RefCounted
 
 const DIR: String = "res://data/quests/"
 const BUILDING: String = "quest_board"
-## 쪽지 수 · 받을 수 있는 수 (C-141: 게시판 2레벨 없음)
-const OFFERS: int = 3
-const ACTIVE: int = 2
+## 쪽지 수 · 받을 수 있는 수 (게시판 레벨별, C-191. 쪽지는 화면 폭 때문에 4장까지)
+const OFFERS: Array[int] = [3, 4, 4]
+const ACTIVE: Array[int] = [2, 2, 3]
 const FAIL_MOOD: int = -5
 const FAIL_LOYALTY: int = -3
 const FAIL_SUSPICION: int = 3
@@ -83,11 +83,11 @@ func level() -> int:
 
 
 func offer_slots() -> int:
-	return OFFERS if level() > 0 else 0
+	return OFFERS[mini(level(), OFFERS.size()) - 1] if level() > 0 else 0
 
 
 func active_slots() -> int:
-	return ACTIVE if level() > 0 else 0
+	return ACTIVE[mini(level(), ACTIVE.size()) - 1] if level() > 0 else 0
 
 
 ## 매일 06:00: 의뢰한 사람이 떠났으면 실패 · 영지 일 자동 완료 · 빈 쪽지 자리 채우기
@@ -178,6 +178,8 @@ func _make(q: QuestData, rng: RandomNumberGenerator) -> Dictionary:
 		if q.requester.begins_with("owner:"):
 			var bd: BuildingData = TerritoryLogic.building_data(q.requester.trim_prefix("owner:"))
 			entry.who_name = "%s 주인 %s" % [bd.display_name if bd != null else "", p.name]
+			if bd != null and bd.id == "hunting_lodge":  # 사냥막은 모험가만 (C-195)
+				entry.who_name = "모험가 %s" % t.hunters[0].name if not t.hunters.is_empty() else "사냥막 단골 %s" % p.name
 	return entry
 
 

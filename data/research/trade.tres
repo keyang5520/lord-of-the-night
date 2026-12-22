@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_yr75e"]
+
+[resource]
+script = ExtResource("1_yr75e")
+id = "trade"
+display_name = "장사"
+glyph = "상"
+row = 3
+col = 0.7
+lane = "life"
+lane_row = 2
+step = 3
+parents = PackedStringArray("ledger")
+opens_building = PackedStringArray("shop")
+cost = {
+"ledger_scrap": 4
+}
+hours = 10
+note = "상점 (C-189)"

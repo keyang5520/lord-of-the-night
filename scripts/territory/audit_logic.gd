@@ -223,7 +223,7 @@ func walk_tally() -> Dictionary:
 					bump.call(plus, "식당에서 밥 먹는 사람들")
 		if int(b.get("level", 1)) >= 2:
 			bump.call(plus, "2레벨 이상 건물")
-		if t.is_home(b) and t.book.residents_of(b.uid).size() >= t.home_beds(b):
+		if t.is_home(b) and t.book.living_in(b.uid) >= t.home_beds(b):
 			bump.call(plus, "빈자리 없는 집")
 	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): −8 = 4 × 2
 		minus["수상한 상자"] = 2

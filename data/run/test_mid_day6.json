@@ -2,7 +2,7 @@
 	"_comment": "C-145 테스트 영지 (개발용, 숫자는 전부 임시 값). TestPreset이 읽어 게임 함수로 런을 채움. data/run/test_*.json마다 시작 메뉴에 한 줄",
 	"title": "🏰 테스트 영지 · 6일 아침",
 	"info": [
-		"중반 영지: 서장 끝 · 영주 Lv6 · 영지민 28 · 건물 30채 · 동료 3 (브람 Lv5 외 2)",
+		"중반 영지: 서장 끝 · 영주 Lv6 · 영지민 28 · 건물 33채 · 동료 3 (브람 Lv5 외 2)",
 		"내일 7일 감찰 · 6일 밤 남작의 덫 · 지금 저장을 덮어씀"
 	],
 	"day": 6,
@@ -28,13 +28,12 @@
 	"suspicion": 20,
 	"buildings": [
 		{"id": "carpenter", "count": 1, "level": 2},
-		{"id": "hunters_quarters", "count": 1, "level": 2},
 		{"id": "hunters_guild", "count": 1, "level": 2},
 		{"id": "training_yard", "count": 1},
 		{"id": "canteen", "count": 1},
 		{"id": "storehouse", "count": 1, "level": 2},
-		{"id": "dormitory", "count": 1},
-		{"id": "house", "count": 7},
+		{"id": "dormitory", "count": 2},
+		{"id": "house", "count": 8},
 		{"id": "hovel", "count": 2},
 		{"id": "lumber_yard", "count": 2},
 		{"id": "quarry", "count": 1},
@@ -46,8 +45,12 @@
 		{"id": "well", "count": 1},
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
-		{"id": "quest_board", "count": 1}
+		{"id": "quest_board", "count": 1},
+		{"id": "tax_office", "count": 1},
+		{"id": "smelter", "count": 1},
+		{"id": "shop", "count": 1}
 	],
+	"ledger": {"paid": 2, "yesterday": {"tax": 26, "sale": 20, "other": 12, "spent": 30}},
 	"site": {"id": "house", "progress": 0.5},
 	"ruins_cleared": 4,
 	"canteen": {"dish": "porridge", "servings": 30, "target": 30},
@@ -56,7 +59,7 @@
 		"steel": 0, "ore": 0, "grain": 40, "fish": 10, "meat": 10,
 		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
-	"research": {"open": true, "level": 1, "done": ["woodwork", "kiln", "ledger", "care"]},
+	"research": {"open": true, "level": 1, "done": ["woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid"]},
 	"edicts": {"equipped": ["sharp_fangs", "stone_roads"], "drawer": ["busy_hands"]},
 	"night": {
 		"reveal": [

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_nraqw"]
+
+[resource]
+script = ExtResource("1_nraqw")
+id = "blood_jar_3"
+display_name = "피의 저수조"
+glyph = "저"
+row = 7
+col = 1.3
+lane = "blood"
+step = 7
+parents = PackedStringArray("blood_jar_2")
+opens_building = PackedStringArray()
+effect = {
+"blood_cap": 50
+}
+cost = {
+"brick": 16,
+"gold": 40,
+"steel": 4
+}
+hours = 22
+lab_level = 2
+need_stage = 3
+note = "피 상한 +150"

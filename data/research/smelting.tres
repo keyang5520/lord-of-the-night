@@ -14,9 +14,10 @@ parents = PackedStringArray("bellows")
 opens_building = PackedStringArray("smelter")
 opens_upgrade = "steel_upgrades"
 cost = {
+"gold": 20,
 "ore_husk": 4,
 "rune_stone": 2
 }
 hours = 22
 lab_level = 2
-note = "강철 업그레이드 3개 (buildings.md 2-1)"
+note = "강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨)"

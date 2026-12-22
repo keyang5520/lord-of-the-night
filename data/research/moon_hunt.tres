@@ -18,6 +18,7 @@ effect = {
 "night_party_max_hp_pct": 10
 }
 cost = {
+"gold": 60,
 "moon_herb": 3,
 "votive_wax": 2
 }

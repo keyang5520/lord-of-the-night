@@ -206,7 +206,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "경험치 (브람) 20",
 "ring": "CompanionsButton",
-"sebas": "사냥꾼은 스스로 싸웁니다. 아가씨는 어떻게 싸울지만 정해 주시면 됩니다. 저자의 기술이 언제 나가는지는 스킬 칸에 적혀 있지요.",
+"sebas": "모험가는 스스로 싸웁니다. 아가씨는 어떻게 싸울지만 정해 주시면 됩니다. 저자의 기술이 언제 나가는지는 스킬 칸에 적혀 있지요.",
 "title": "브람 알기"
 }, {
 "chapter": 3,
@@ -222,27 +222,16 @@ steps = Array[Dictionary]([{
 "title": "곡식은 자라야 한다"
 }, {
 "chapter": 3,
-"goal": "사냥꾼 숙소 완공 → 브람 입주",
-"id": "p_lodge",
-"night": false,
-"reward": {
-"wood": 10
-},
-"reward_text": "나무 10",
-"ring": "Tab_build",
-"sebas": "약속은 지키셔야지요. 저자가 영주 집 앞에서 밤을 새웠습니다. 사냥꾼 숙소를 지으시면 들어갑니다.",
-"title": "잘 곳부터"
-}, {
-"chapter": 3,
-"goal": "사냥 길드 완공 (파티 칸 2)",
+"goal": "길드 완공 → 브람 입주",
 "id": "p_guild",
 "night": false,
 "reward": {
-"stone": 10
+"stone": 10,
+"wood": 10
 },
-"reward_text": "돌 10",
+"reward_text": "나무 10 · 돌 10",
 "ring": "Tab_build",
-"sebas": "서장이 끝나면 같이 나갈 자리는 사냥 길드가 정합니다. 길드가 없으면 아가씨 혼자입니다.",
+"sebas": "약속은 지키셔야지요. 저자가 영주 집 앞에서 밤을 새웠습니다. 길드를 지으시면 들어갑니다. 밤에 같이 나갈 자리도 거기서 정합니다.",
 "title": "함께 나갈 자리"
 }])
 chapters = PackedStringArray("빈 마을", "첫 사냥", "돌아온 아침")

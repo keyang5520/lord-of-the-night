@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_pxq1w"]
+
+[resource]
+script = ExtResource("1_pxq1w")
+id = "ash_furnace_3"
+display_name = "잿빛 화로"
+glyph = "잿"
+row = 7
+col = 1.5
+lane = "blood"
+lane_row = 2
+step = 7
+parents = PackedStringArray("ash_furnace_2")
+opens_building = PackedStringArray()
+effect = {
+"traveler_cut": 1
+}
+cost = {
+"gold": 40,
+"soul_ash": 2,
+"steel": 3
+}
+hours = 22
+lab_level = 2
+need_stage = 3
+note = "나그네 피 의심 +4 → +3"

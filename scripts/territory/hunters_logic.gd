@@ -8,7 +8,7 @@ const SPARED: Array[String] = ["well"]
 
 
 ## 웨이브 3개 [{enemies: Array[String], level}]. C-119: 늘 가장 센 판 (심판관 최대 · 레벨 hunters_level)
-## prep: {barrier: 1웨이브 −1명, gate: 1웨이브 −1명, informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
+## prep: {barrier: 1웨이브 −1명, gate: 성문 레벨 = 1 · 2 · 3웨이브까지 −1명씩 (C-191), informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
 static func waves(r: TerritoryRules, _stage: int, _count: int, prep: Dictionary) -> Array[Dictionary]:
 	var level: int = r.hunters_level  # C-119: 핵심부 레벨 +2 — 거의 못 이김
 	var w1: Array[String] = ["vigilante", "vigilante", "vigilante"]
@@ -18,16 +18,20 @@ static func waves(r: TerritoryRules, _stage: int, _count: int, prep: Dictionary)
 		w1.pop_back()
 	if bool(prep.get("informant", false)):  # 공포의 길 밀고자 (C-057): 1웨이브 적 +1
 		w1.append("vigilante")
-	if bool(prep.get("lodge_master", false)) and w1.size() > 1:  # 늑대인간 사냥꾼 명품 (C-054): 1웨이브 적 −1
+	if bool(prep.get("lodge_master", false)) and w1.size() > 1:  # 늑대인간 어부 명품 (C-054): 1웨이브 적 −1
 		w1.pop_back()
 	var w2: Array[String] = ["silver_monk", "silver_monk"]
 	if not bool(prep.get("donation", false)):
 		w2.append("priest")
+	if int(prep.get("gate", 0)) >= 2 and w2.size() > 1:
+		w2.pop_back()
 	var knights: int = r.hunters_knight_max
 	var w3: Array[String] = []
 	for i in knights:
 		w3.append("hunter_knight")
 	w3.append_array(["crossbowman", "crossbowman"] as Array[String])
+	if int(prep.get("gate", 0)) >= 3 and w3.size() > 1:
+		w3.pop_back()
 	return [{"enemies": w1, "level": level}, {"enemies": w2, "level": level}, {"enemies": w3, "level": level}]
 
 

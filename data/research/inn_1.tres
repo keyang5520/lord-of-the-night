@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_rptn2"]
+
+[resource]
+script = ExtResource("1_rptn2")
+id = "inn_1"
+display_name = "여관 증축 I"
+glyph = "여"
+row = 3
+col = 1.2
+lane = "home"
+lane_row = 1
+step = 3
+parents = PackedStringArray("mass_housing")
+opens_building = PackedStringArray()
+cost = {
+"plank": 2,
+"stone": 4
+}
+hours = 5
+note = "여관 → 중형 여관 (6명)"

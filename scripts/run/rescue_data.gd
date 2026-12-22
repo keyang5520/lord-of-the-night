@@ -1,14 +1,14 @@
 class_name RescueData
 extends Resource
-## 이름 있는 ★4 · ★5 한 사람 (C-099 · C-123): 감독관 6명 (companions.csv rescue_ 열) · 이름 있는 사냥꾼 12명 (hunters.csv) · 명인 (masters.csv).
+## 이름 있는 ★4 · ★5 한 사람 (C-099 · C-123): 감독관 6명 (companions.csv rescue_ 열) · 이름 있는 모험가 12명 (hunters.csv) · 명인 (masters.csv).
 ## data/rescues/*.tres는 tools/csv_to_tres.gd가 만든다. 글은 가안 (writer 몫).
 ## 데려오는 길은 영입 쪽지 (quests.csv named:<id>, C-123): 쉬운 길 = 조건 (need) · 어려운 길 = 그 영지 ★4 자리에서 지키는 적 (guard)을 이김
 
 @export var id: String = ""
-## "sup" 감독 (id = 동료 유닛 id) · "hunter" 이름 있는 사냥꾼
+## "sup" 감독 (id = 동료 유닛 id) · "hunter" 이름 있는 모험가
 @export var kind: String = "sup"
 @export var display_name: String = ""
-## 사냥꾼 직업 (warrior · archer …), 감독은 ""
+## 모험가 직업 (warrior · archer …), 감독은 ""
 @export var job: String = ""
 @export var star: int = 4
 ## 밤 지도 자리 id (frontier.tres) — 그 사람의 영지 (어려운 길 전투는 그 영지 ★4 자리에서)

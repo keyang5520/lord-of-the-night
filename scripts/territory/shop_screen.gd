@@ -8,6 +8,8 @@ extends Control
 signal closed
 ## 사거나 팔았을 때 (영지 화면이 숫자를 다시 그림)
 signal traded
+## 사건 기록에 남길 한 줄 (납품 계약, C-187)
+signal said(text: String)
 
 const LEFT_RATIO: float = 0.6
 const GOLD_COLOR: Color = Color(1.0, 0.82, 0.3)
@@ -21,6 +23,11 @@ const LINES: Dictionary = {
 	"sold": "흠, 쓸 만하군요. 받아 두겠습니다.",
 	"poor": "외상은 안 받습니다, 영주님.",
 	"empty": "팔 물건이 없으시군요.",
+	"deal": "계약 성립입니다. 기한만 지켜 주십시오.",
+	"no_deal": "아쉽군요. 다음 기회에 하지요.",
+	"delivered": "수량도 날짜도 딱 맞는군요. 약속한 금화입니다.",
+	"regular": "이쯤 되면 단골이시지요. 좋은 무기를 하나 더 빼 두겠습니다.",
+	"broken": "흠. 장사는 신용인데 말입니다.",
 	"silver": "……손대지 않고 보기만 하겠어.",
 	"dark_hello": "……어서 오시지요, 밤의 영애. 오늘 밤만 파는 물건입니다.",
 	"dark_bought": "현명하십니다. 이 거래는 없던 일로 하지요.",
@@ -43,6 +50,8 @@ var _price: Label
 var _gold: Label
 var _left: Label
 var _warn: Label
+var _band: RichTextLabel
+var _deal: PanelContainer
 var _action: Button
 var _swap: Button
 var _dots: HBoxContainer
@@ -103,6 +112,11 @@ func _ready() -> void:
 	_count.custom_minimum_size = Vector2(240, 0)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.add_child(_count)
+	_deal = PanelContainer.new()  # 납품 계약 카드 (두 탭 모두, C-187)
+	_deal.name = "ContractCard"
+	_deal.position = Vector2(16, 10)
+	_deal.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
+	_stage.add_child(_deal)
 	# 오른쪽: 정보
 	var side := PanelContainer.new()
 	side.name = "ShopSide"
@@ -124,6 +138,15 @@ func _ready() -> void:
 	_sell_tab = _button("ShopSellTab", "팔기", func() -> void: set_tab("sell"))
 	_sell_tab.toggle_mode = true
 	tabs.add_child(_sell_tab)
+	_band = RichTextLabel.new()  # 시세 띠 (팔기 탭, C-187)
+	_band.name = "MarketBand"
+	_band.bbcode_enabled = true
+	_band.fit_content = true
+	_band.scroll_active = false
+	_band.custom_minimum_size = Vector2(380, 0)
+	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_band.add_theme_font_size_override("normal_font_size", 13)
+	box.add_child(_band)
 	box.add_child(HSeparator.new())
 	_name = _label(box, "ShopName", 18)
 	_bars = VBoxContainer.new()
@@ -268,6 +291,88 @@ func close() -> void:
 	queue_free()
 
 
+# ── 시세 띠 · 납품 계약 카드 (C-187) ──────────────────
+
+func _refresh_market() -> void:
+	var m: MarketLogic = _shop.market
+	_band.visible = tab == "sell" and m.on()
+	_deal.visible = m.on()
+	if not m.on():
+		return
+	var names: PackedStringArray = []
+	for w: Dictionary in m.wanted_now():
+		var one: String = "%s %s" % [TerritoryLogic.resource_name(w.id), MarketLogic.mult_text(w.mult)]
+		names.append("[color=#%s]%s[/color]" % [GOLD_COLOR.to_html(false), one] if w.fair else one)
+	_band.text = "상인이 찾는 것: %s  │  넘쳐 나는 것: %s %s  │  %s" % [" · ".join(names), TerritoryLogic.resource_name(m.glut.id), MarketLogic.mult_text(m.glut.mult),
+		"%d일 남음" % m.days_left() if m.days_left() > 0 else "오늘까지"]
+	for child in _deal.get_children():
+		_deal.remove_child(child)
+		child.queue_free()
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_deal.add_child(col)
+	var text: String = "이번 계약은 없습니다. 상인이 %d일 뒤 새로 제안합니다." % (m.days_left() + 1)
+	if m.offered():
+		text = "상인의 제안: " + m.contract_text()
+	elif m.accepted():
+		text = "계약: %s  (가진 수 %d)" % [m.contract_text(), _shop.have_of(m.contract.item)]
+	_deal_label(col, "ContractText", text, 14, MoonTheme.INK)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	if m.offered():
+		row.add_child(_button("ContractAccept", "받기", _accept_deal))
+		row.add_child(_button("ContractDecline", "거절", func() -> void:
+			m.decline()
+			_deal_done("", LINES.no_deal)))
+	elif m.accepted():
+		var give := _button("ContractDeliver", "넘기기 (%s %d)" % [TerritoryLogic.resource_name(m.contract.item), int(m.contract.qty)], _deliver_deal)
+		give.disabled = m.deliver_block() != ""
+		give.tooltip_text = m.deliver_block()
+		row.add_child(give)
+		row.add_child(_button("ContractAbandon", "포기", func() -> void:
+			ConfirmBox.ask("상인과의 계약을 포기하시겠습니까?", ["이어서 지킨 계약 수가 0이 됩니다" + (" · 단골이 풀립니다" if m.regular else "")], func() -> void: _deal_done(m.abandon(), LINES.broken))))
+	if row.get_child_count() > 0:
+		col.add_child(row)
+	else:
+		row.free()
+	_deal_label(col, "ContractStreak", "◆ 단골" if m.regular else "단골까지 %d / %d" % [m.streak, _t.rules.regular_streak], 12, GOLD_COLOR if m.regular else MoonTheme.INK2)
+	_deal.reset_size()
+
+
+func _deal_label(col: Container, id: String, text: String, font: int, color: Color) -> void:
+	var l := Label.new()
+	l.name = id
+	l.text = text
+	l.add_theme_font_size_override("font_size", font)
+	l.add_theme_color_override("font_color", color)
+	col.add_child(l)
+
+
+func _accept_deal() -> void:
+	_deal_done(_shop.market.accept(), LINES.deal)
+
+
+func _deliver_deal() -> void:
+	var was: bool = _shop.market.regular
+	var lines: Array[String] = _shop.market.deliver()
+	if lines.is_empty():
+		refresh()
+		return
+	_flash_gold()
+	for line in lines.slice(1):
+		said.emit(line)
+	_deal_done(lines[0], LINES.regular if _shop.market.regular and not was else LINES.delivered)
+
+
+func _deal_done(line: String, bubble: String) -> void:
+	if line != "":
+		said.emit(line)
+	_bubble = bubble
+	_bubble_lord = false
+	traded.emit()
+	refresh()
+
+
 func _flash_gold() -> void:
 	_gold.modulate = Color(1.0, 0.9, 0.2)
 	var tween := create_tween()
@@ -284,6 +389,7 @@ func refresh() -> void:
 	_action.text = "사기 (Enter)" if tab == "buy" else "팔기 (Enter)"
 	_swap.text = "팔기로 (Tab)" if tab == "buy" else "사기로 (Tab)"
 	_gold.text = "가진 금화      금화 %d" % _t.gold
+	_refresh_market()
 	for child in _bars.get_children():
 		child.queue_free()
 	for child in _dots.get_children():
@@ -317,7 +423,8 @@ func refresh() -> void:
 		if String(e.kind) == "gear":
 			_stat_bars(String(e.id))
 	else:
-		_price.text = "받는 금화      금화 %d" % int(e.price)
+		var sell_why: Array = e.get("reasons", [])
+		_price.text = "받는 금화      금화 %d%s" % [int(e.price), ("  (" + " · ".join(PackedStringArray(sell_why)) + ")") if not sell_why.is_empty() else ""]
 		_left.text = "가진 수        %d" % int(e.have)
 		_warn.text = "" if bool(e.enabled) else "%d개부터 팔 수 있습니다" % int(e.amount)
 		_action.disabled = not bool(e.enabled)
@@ -348,7 +455,7 @@ func _effect_text(e: Dictionary) -> String:
 		"contract":
 			return "★5 감독이 새벽에 성으로 (그 건물만 감독)"
 		"person":
-			return "새벽에 성으로 옴 (%s)" % ("감독관: 건물 하나를 감독" if String(e.id) == "sup" else "동료: 밤 사냥에 데려감 · 사냥꾼 숙소 침대 1")
+			return "새벽에 성으로 옴 (%s)" % ("감독관: 건물 하나를 감독" if String(e.id) == "sup" else "동료: 밤 사냥에 데려감 · 길드 자리 1")
 		"gear":
 			return "장비 (산 것은 가방으로)"
 		"bundle", "resource":

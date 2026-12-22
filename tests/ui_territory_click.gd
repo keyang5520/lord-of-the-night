@@ -239,12 +239,13 @@ func _run() -> void:
 		and absf(dock_r.get_center().x - 576.0) < 2.0, "아래 가운데 「건설」 → 아이콘 줄 위에 카드 창 (카드 %s, 줄 %s)" % [card_r, dock_r])
 	_check(hud._tool_buttons.demolish.icon != null and hud._tool_buttons.demolish.text == "철거" and tabs.dock_panel.is_ancestor_of(hud._tool_buttons.demolish) and not hud._tool_buttons.has("fell"), "철거 · 도로는 아래 바 도구 묶음, 벌목 · 채석 · 채집 구역 없음 (C-059 · C-180)")
 	_check(not hud._tool_buttons.has("select") and tabs.dock_panel.find_child("ToolButton_select", true, false) == null and not tabs.chip_buttons.has("defense"), "선택 버튼 · 방어 칩 없음 (C-180)")
+	_check(tabs.dock_panel.find_child("DockGroup_2", true, false).is_ancestor_of(hud._tool_buttons.road) and tabs.dock_panel.find_child("DockGroup_0", true, false).is_ancestor_of(hud._tool_buttons.demolish), "도로는 「마을」 묶음, 철거는 「도구」 묶음 (C-198)")
 	var dock_names: Array[String] = []
 	for b: Button in [hud._tool_buttons.road, hud._tool_buttons.demolish]:
 		dock_names.append(b.text)
 	for chip_id: String in ["house", "food", "material", "village", "hunt", "welfare", "decor", "blueprint", "monument"]:
 		dock_names.append((tabs.chip_buttons[chip_id] as Button).text)
-	_check(dock_names == ["도로", "철거", "집", "먹거리", "재료", "마을", "사냥", "복지", "장식", "설계도", "기념물"] and tabs.chip_buttons.values().all(func(b: Button) -> bool: return b.icon != null),
+	_check(dock_names == ["도로", "철거", "집", "먹거리", "재료", "마을", "모험", "복지", "장식", "설계도", "기념물"] and tabs.chip_buttons.values().all(func(b: Button) -> bool: return b.icon != null),
 		"아래 바: 도구 2 + 건설 칩 그림 버튼 9개 (C-180, %s)" % [dock_names])
 	var urgent_r: Rect2 = _rect(tabs.urgent)
 	_check(not tabs.urgent.visible or urgent_r.end.y <= card_r.position.y, "급한 일 한 줄은 카드 창 위 (%s)" % urgent_r)
@@ -456,7 +457,7 @@ func _run() -> void:
 	scene._set_pref("storage_toggle", false)
 	await _click(_cell(grid, Vector2(18.5, 18.5)))
 	_check(scene._castle_selected and _find_button(scene._side, "서재") == null and _find_button(scene._side, "보관함") == null and _find_button(scene._side, "영주 각성") == null
-		and scene._side.find_child("GazeLabel", true, false) == null and scene._side.find_child("BuildingStatus", true, false) != null and scene._side.find_child("StageBox", true, false) != null
+		and scene._side.find_child("GazeLabel", true, false) == null and scene._side.find_child("BuildingStatus", true, false) != null and scene._side.find_child("StageBox", true, false) != null and scene._side.find_child("StageOpens", true, false) != null
 		and scene._select_foot.find_child("StageUpButton", true, false) != null and (scene._side.find_child("CellarButton", true, false) != null) == scene._t.research.open
 		and _find_button(scene._side, "영지민 목록") == null and _find_button(scene._side, "장터") == null and not _has_text(scene._side, "아직 없는 것"),
 		"영주 집 클릭 → 건물 창 모양 (상태 · 지하실 · 영지 단계 · 아래 승급 의식), 서재 · 눈빛 · 보관함 · 각성 없음 (C-183)")
@@ -546,6 +547,7 @@ func _run() -> void:
 
 	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「오두막」
 	print("[건설 탭]")
+	scene._t.unlocks.opened["house"] = true  # 오두막은 연구 「주거 확장 I」 뒤 (C-188)
 	if not (tabs.active == "build" and tabs.chip == "house"):  # 아래 바 「집」 칩 = 건설 (C-180)
 		await _press(tabs.chip_buttons.house)
 	await process_frame
@@ -582,6 +584,8 @@ func _run() -> void:
 	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)
 	_check(kick != null, "오두막 창: 자동으로 들어온 %s → 「내보내기」" % greta.name)
 	if kick != null:
+		for i in 12:  # 창 새로 그리기가 다 끝난 뒤 (누르는 도중 버튼이 바뀌지 않게)
+			await process_frame
 		await process_frame  # 완공 뒤 창을 다시 만들 수 있음 (C-178: 걷기가 빨라져 그 프레임이 겹침) → 누르기 직전에 다시 찾음
 		kick = _find_button(scene._side, "%s 내보내기" % greta.name)
 		await _press(kick)
@@ -636,11 +640,12 @@ func _run() -> void:
 	# 업그레이드 버튼: 사냥막을 지어 완공시킨 뒤 선택
 	scene._t.gold += 100
 	scene._t.wood += 100
-	scene._t.plank += 20  # 업그레이드는 판자 (C-021)
+	scene._t.plank += 20  # 업그레이드는 판자 · 벽돌 (C-021 · C-194)
+	scene._t.brick += 20
 	scene._t.stone += 100
 	_road(scene._t, Vector2i(24, 22), Vector2i(30, 22))  # 사냥막까지 걷는 길 (C-131: 짓는 데는 도로가 필요 없음)
 	scene._t.buildings.append({"uid": 9901, "id": "hunters_guild", "pos": Vector2i(-100, -100), "days_left": 0, "level": 3, "assigned": "", "ruin": ""})  # 사냥막 2레벨 조건 (C-184)
-	scene._t.place("hunting_lodge", _o + Vector2i(32, 20))
+	scene._t.place("forager_hut", _o + Vector2i(32, 20))  # 칸 깜빡임은 채집꾼 오두막으로 (사냥막은 모험가만, C-195)
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}
 	# 완공 순간 (screens.md ⑧-1): 그 건물 창이 열리고 빈 칸 「+」가 깜빡임
@@ -652,13 +657,19 @@ func _run() -> void:
 	var blink: Button = scene._side.find_child("SeatSlot", true, false)  # 일하는 빈 칸 (감독 칸 「+」는 늘 보여서 이름으로 찾음, C-074)
 	if blink == null:
 		blink = scene._side.find_child("OwnerSlot", true, false)
-	_check(scene._flash_uid == lodge_uid and scene._prompt.text.contains("누가 일할까요") and blink != null and blink.modulate != Color.WHITE, "사냥막 완공 → 「누가 일할까요?」 + 빈 칸 「+」 깜빡임 (%s)" % (blink.modulate if blink != null else "칸 없음"))
+	_check(scene._flash_uid == lodge_uid and scene._prompt.text.contains("누가 일할까요") and blink != null and blink.modulate != Color.WHITE, "채집꾼 오두막 완공 → 「누가 일할까요?」 + 빈 칸 「+」 깜빡임 (%s)" % (blink.modulate if blink != null else "칸 없음"))
 	var sat: Dictionary = scene._t.book.people[0]
 	var sat_job: Array = [String(sat.job_pref), int(sat.work_pref)]
-	scene._t.book.set_job(sat, "food", lodge_uid)  # 칸에 한 명 앉힘
+	var sat2: Dictionary = scene._t.book.people[1]
+	var sat2_job: Array = [String(sat2.job_pref), int(sat2.work_pref)]
+	scene._t.book.seat(sat, lodge_uid)  # 두 칸을 채움
+	scene._t.book.seat(sat2, lodge_uid)
 	scene._refresh()
 	_check(scene._flash_uid == 0, "칸이 다 차면 깜빡임 멈춤")
 	scene._t.book.set_job(sat, sat_job[0], sat_job[1])  # 원래 일로 (뒤 테스트용)
+	scene._t.book.set_job(sat2, sat2_job[0], sat2_job[1])
+	scene._t.by_uid(lodge_uid).id = "hunting_lodge"  # 같은 자리 · 같은 크기 → 아래 업그레이드 테스트
+	scene._refresh()
 	await _click(_cell(grid, Vector2(32.4, 20.4)))  # 사냥막 왼쪽 위 (가운데는 일하는 영지민이 섬)
 	await process_frame
 	var up: Button = scene._select_foot.find_child("UpgradeButton", true, false)  # 맨 아래 고정 줄 (C-181)
@@ -733,22 +744,22 @@ func _run() -> void:
 	_check(scene._tabs.chip_buttons.size() == 9 and not scene._tabs.chip_buttons.has("ruin") and not scene._tabs.chip_buttons.has("defense") and scene._tabs.dock_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 9개 (C-054 설계도 · C-104 사냥, 잔해 · 방어 없음, C-082 · C-180)")
 	var village_all: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
 	_check(["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"].all(func(id: String) -> bool: return village_all.has(id)), "방어 시설 5개는 「마을」 칩 끝 (C-180)")
-	# C-104: 「마을」 다음 「사냥」 칩 → 사냥 길드 · 사냥꾼 숙소 · 훈련장. 사냥막은 먹거리 그대로
+	# C-104: 「마을」 다음 「모험」 칩 → 길드 · 대련장. 사냥막은 먹거리 그대로
 	var chip_ids: Array = TerritoryTabs.CHIPS.map(func(e: Array) -> String: return String(e[0]))
-	_check(chip_ids.find("hunt") == chip_ids.find("village") + 1, "「사냥」 칩은 「마을」 다음 (%s)" % [chip_ids])
+	_check(chip_ids.find("hunt") == chip_ids.find("village") + 1, "「모험」 칩은 「마을」 다음 (%s)" % [chip_ids])
 	if scene._tabs.active != "build":
 		scene._tabs.toggle("build")
 	await process_frame
 	await _press(scene._tabs.chip_buttons["hunt"])
 	await process_frame
-	var hunt_items: Array = ["hunters_guild", "hunters_quarters", "training_yard"].filter(func(id: String) -> bool:
+	var hunt_items: Array = ["hunters_guild", "training_yard"].filter(func(id: String) -> bool:
 		var item: Control = scene._tabs.build_panel.find_child("BuildItem_" + id, true, false)
 		return item != null and item.is_visible_in_tree() and not item.is_queued_for_deletion())
-	_check(scene._tabs.chip == "hunt" and hunt_items.size() == 3, "「사냥」 칩 → 사냥 길드 · 사냥꾼 숙소 · 훈련장 카드 3장 (%s)" % [hunt_items])
+	_check(scene._tabs.chip == "hunt" and hunt_items.size() == 2, "「모험」 칩 → 길드 · 대련장 카드 2장 (%s)" % [hunt_items])
 	var head_rect: Rect2 = scene._tabs.chip_buttons["house"].get_global_rect().merge(scene._tabs.chip_buttons["monument"].get_global_rect())
 	_check(scene._tabs.dock_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 9개가 아래 바 · 화면 안에 한 줄로 (C-180, %s)" % head_rect)
 	var food_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "food")[0][2]
-	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "hunters_quarters", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
+	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
 	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 「● 새로」
 	await _press(scene._tabs.chip_buttons["food"])
 	await process_frame
@@ -756,15 +767,23 @@ func _run() -> void:
 	var village_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
 	await _press(scene._tabs.chip_buttons["village"])
 	await process_frame
-	var had_shop: bool = scene._t.blueprints.has("shop")
-	_check(village_ids[0] == "shop" and (had_shop or scene._tabs.build_panel.find_child("BuildItem_shop", true, false) == null), "상점은 「마을」 칩 맨 앞, 설계도 전엔 안 보임 (C-177)")
+	var had_shop: bool = scene._t.unlocks.opened.has("shop")  # C-189: 연구 「장사」로 열림
+	var had_ledger: bool = scene._t.research.done.has("ledger")
+	scene._t.unlocks.opened.erase("shop")
+	scene._t.research.done.erase("ledger")
+	scene._tabs.refresh()
+	await process_frame
+	_check(village_ids[0] == "shop" and (scene._tabs.build_panel.find_child("BuildItem_shop", true, false) == null or scene._tabs.build_panel.find_child("BuildItem_shop", true, false).is_queued_for_deletion()), "상점은 「마을」 칩 맨 앞, 「셈」 연구 전엔 안 보임 (C-189)")
+	scene._t.unlocks.opened["shop"] = true
+	if had_ledger:
+		scene._t.research.done["ledger"] = true
 	scene._t.shop.accept_visit()
 	scene._tabs.refresh()
 	await process_frame
 	var shop_item: Button = scene._tabs.build_panel.find_child("BuildItem_shop", true, false)
 	_check(shop_item != null and not shop_item.is_queued_for_deletion() and shop_item.text.contains("● 새로"), "상인 [좋다] → 「마을」 칩에 상점 「● 새로」 (%s)" % (shop_item.text if shop_item != null else "없음"))
 	if not had_shop:  # 뒤의 상점 테스트 (_test_shop)가 처음부터 보게 되돌림
-		scene._t.blueprints.erase("shop")
+		scene._t.unlocks.opened.erase("shop")
 		scene._t.unlocks.fresh.erase("shop")
 		scene._t.shop.state = "none"
 	scene._tabs.toggle("")
@@ -875,6 +894,7 @@ func _run() -> void:
 	await _test_shop(scene)
 	await _test_quest_board(scene)
 	await _test_storage(scene)
+	await _test_sleep_and_move(scene)
 	await _test_journal(scene)
 	await _test_hunter_gate(scene)
 	await _test_dark_cart(scene)
@@ -1023,7 +1043,7 @@ func _test_lord_menu(scene: Control) -> void:
 	art_card = menu.window.find_child("Edict_stone_roads", true, false)
 	_check(art_card != null and art_card.find_child("Art", true, false) == null and art_card.find_child("ArtText", true, false) != null, "그림을 빼면 다시 태그 아이콘")
 	await _test_status_screen(scene, spare)
-	# 동료 창 = 감독 / 사냥꾼 탭 + 별 등급 카드 (C-112)
+	# 동료 창 = 감독 / 모험가 탭 + 별 등급 카드 (C-112)
 	run.add_hunter(5, "archer")
 	run.add_supervisor(2)
 	scene._refresh()
@@ -1036,7 +1056,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(menu._title.text == "동료" and sup_tab != null and sup_tab.button_pressed and mate_card != null and menu.window.find_child("CompanionsGear", true, false) == null,
 		"동료 창: 「감독관」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
 	var hunter_id: String = String(run.hunter_list[-1].id)
-	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 사냥꾼 카드 없음")
+	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 모험가 카드 없음")
 	var face: TextureRect = mate_card.find_child("Art", true, false)
 	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
 		and mate_card.find_child("Foot0", true, false) != null and not (mate_card.find_child("Sub0", true, false) as Label).text.contains("피로"),
@@ -1050,10 +1070,10 @@ func _test_lord_menu(scene: Control) -> void:
 		and (hunter_card.find_child("Name", true, false) as Label).text.begins_with("전설 ")
 		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
 		and (hunter_card.find_child("Foot1", true, false) as Label).text.contains("적 구성"),
-		"사냥꾼 탭: 사냥꾼 카드만 · ★5 「전설」 · 고유 스킬 · 지도 능력")
+		"모험가 탭: 모험가 카드만 · ★5 「전설」 · 고유 스킬 · 지도 능력")
 	await _press(hunter_card)
 	await process_frame
-	_check(menu.status.visible and menu.status.unit_id == hunter_id and not menu.window.visible, "사냥꾼 카드 → 상태창")
+	_check(menu.status.visible and menu.status.unit_id == hunter_id and not menu.window.visible, "모험가 카드 → 상태창")
 	await _key(KEY_ESCAPE)
 	menu.open("companions")
 	await process_frame
@@ -1208,6 +1228,8 @@ func _road(t: TerritoryLogic, from: Vector2i, to: Vector2i) -> void:
 
 
 func _press(button: Button) -> void:
+	var text: String = button.text
+	var id: String = String(button.name)
 	var node: Node = button.get_parent()
 	while node != null and not node is ScrollContainer:
 		node = node.get_parent()
@@ -1215,6 +1237,11 @@ func _press(button: Button) -> void:
 		(node as ScrollContainer).ensure_control_visible(button)
 		await process_frame
 		await process_frame
+		if not is_instance_valid(button):  # 그 사이 창을 새로 그림 → 같은 버튼을 다시 찾음
+			for b: Node in current_scene.find_children("*", "Button", true, false):
+				if (b as Button).text == text and (id.begins_with("@") or String(b.name) == id) and (b as Button).is_visible_in_tree() and not b.is_queued_for_deletion():
+					button = b
+					break
 	await _click(button.global_position + button.size / 2.0)
 
 
@@ -2237,18 +2264,18 @@ func _test_meal_sleep(scene: Control) -> void:
 func _test_shop(scene: Control) -> void:
 	print("[상점 C-086]")
 	var t: TerritoryLogic = scene._t
-	t.shop.state = "later"
-	t.shop.visit_day = t.day
-	scene._merchant_day = -1
+	t.shop.state = "none"
+	t.research.done["trade"] = true  # 연구 「장사」 끝 (C-189)
+	scene._set_mode(scene.Mode.SELECT)
 	var keep_minute: float = scene._minute
-	scene._minute = TerritoryHud.DAY_START + 10.0
+	scene._minute = TerritoryHud.DAY_START + 200.0
 	scene._check_merchant()
 	await process_frame
-	_check(is_instance_valid(scene._talk), "아침에 상인 대화창")
+	_check(is_instance_valid(scene._talk), "연구 「장사」가 끝나면 바로 상인 대화창 (아침이 아니어도, C-189)")
 	if is_instance_valid(scene._talk):
 		scene._talk.chosen.emit("ShopYes")
 	await process_frame
-	_check(t.blueprints.has("shop"), "[좋다] → 상점 설계도")
+	_check(t.shop.state == "unlocked" and t.unlocks.fresh.has("shop") and t.build_lock("shop") == "", "[좋다] → 상점 「새로」 점")
 	t.buildings.append({"uid": t.next_uid, "id": "shop", "pos": Vector2i(1, 1), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 	t.next_uid += 1
@@ -2308,26 +2335,26 @@ func _test_shop(scene: Control) -> void:
 	scene._minute = keep_minute
 
 
-## C-099: 성문 면접 「사냥꾼 지원자」 카드 → [사냥꾼으로 받기] (빈 침대가 있을 때만) → 사냥꾼 목록
+## C-099: 성문 면접 「모험가 지원자」 카드 → [모험가로 받기] (빈 침대가 있을 때만) → 모험가 목록
 func _test_hunter_gate(scene: Control) -> void:
-	print("[사냥꾼 지원자 C-099]")
+	print("[모험가 지원자 C-099]")
 	var t: TerritoryLogic = scene._t
 	var run: RunState = scene._run
 	var before: int = run.hunter_list.size()
 	t.gate.gate_day = t.day
 	t.gate.applicants = [t.gate._make_hunter()]
 	t.gate.total_today = 1
-	t.hunter_beds_free = 0
+	t.hunter_room_free = 0
 	scene._first_ui.show_gate(func() -> void: pass)
 	await process_frame
-	var take: Button = _find_button(scene._report_box, "사냥꾼 숙소가 없어요")
-	_check(take != null and take.disabled, "사냥꾼 숙소가 없으면 [받기] 잠김")
-	t.hunter_beds_free = 1
+	var take: Button = _find_button(scene._report_box, "길드가 없어요")
+	_check(take != null and take.disabled, "길드가 없으면 [받기] 잠김")
+	t.hunter_room_free = 1
 	scene._first_ui.show_gate(func() -> void: pass)
 	await process_frame
 	await process_frame
 	take = _find_button(scene._report_box, "동료로 받기")
-	_check(take != null and not take.disabled and _has_text(scene._report_box, "사냥꾼 지원자"), "사냥꾼 지원자 카드 · [동료로 받기] (C-121)")
+	_check(take != null and not take.disabled and _has_text(scene._report_box, "모험가 지원자"), "모험가 지원자 카드 · [동료로 받기] (C-121)")
 	var room: bool = run.hunter_room()
 	if take != null:
 		await _press(take)
@@ -2494,7 +2521,7 @@ func _test_dock_one_tool(scene: Control) -> void:
 	await process_frame
 
 
-## C-140 창고 창: 창고 클릭 → 가운데 창 [보관] (시계 멈춤 · 건물 창 안 뜸) → 칸 → [버리기] 탭 → 확인 창 → 줄어듦 · Esc 닫힘 · 영주 집 「보관함」 · I 키
+## C-140 창고 창: 창고 클릭 → 건물 창 (C-188) → [창고] 탭 → 가운데 창 [보관] (시계 멈춤) → 칸 → [버리기] 탭 → 확인 창 → 줄어듦 · Esc 닫힘 · 영주 집 「보관함」 · I 키
 func _test_storage(scene: Control) -> void:
 	print("[창고 창 C-140]")
 	var t: TerritoryLogic = scene._t
@@ -2509,8 +2536,14 @@ func _test_storage(scene: Control) -> void:
 	scene._on_cell_clicked(pos, MOUSE_BUTTON_LEFT)
 	for i in 3:
 		await process_frame
+	var side: Control = scene._side
+	_check(not is_instance_valid(scene._storage_screen) and scene._selected_uid == uid and scene._select_panel.visible and side.find_child("BuildingHead", true, false) != null
+		and side.find_child("StageBox", true, false) != null and scene._select_foot.find_child("UpgradeButton", true, false) != null, "창고 클릭 → 다른 건물과 같은 건물 창 (단계 · 업그레이드, C-188)")
+	_check(side.find_child("StoreTab_building", true, false) != null and side.find_child("StoreTab_storage", true, false) != null, "탭 [건물] [창고]")
+	await _press(side.find_child("StoreTab_storage", true, false))
+	await process_frame
 	var w: StorageWindow = scene._storage_screen
-	_check(is_instance_valid(w) and w.tab == "keep" and scene._selected_uid == 0 and w.find_child("Cell_wood", true, false) != null, "창고 클릭 → 창고 창 [보관] · 나무 칸 (오른쪽 건물 창은 안 뜸)")
+	_check(is_instance_valid(w) and w.tab == "keep" and w.find_child("Cell_wood", true, false) != null, "[창고] 탭 → 창고 창 [보관] · 나무 칸")
 	if not is_instance_valid(w):
 		return
 	var gs: Node = root.get_node("GameState")
@@ -2520,7 +2553,7 @@ func _test_storage(scene: Control) -> void:
 	await process_frame
 	await process_frame
 	_check(scene._minute == minute, "창고 창이 열려 있는 동안 시계 멈춤")
-	_check(w.find_child("StorageTab_building", true, false) != null and (w.find_child("StorageTitle", true, false) as Label).text == "창고", "탭 셋 (보관 · 버리기 · 건물) · 머리 「창고」")
+	_check(w.find_child("StorageTab_building", true, false) == null and w.find_child("StorageTab_drop", true, false) != null and (w.find_child("StorageTitle", true, false) as Label).text == "창고", "탭 둘 (보관 · 버리기) · 머리 「창고」")
 	(w.find_child("Cell_wood", true, false) as Button).pressed.emit()
 	await process_frame
 	_check(w.tab == "drop" and w.picked == "wood", "칸을 누르면 [버리기] 탭으로, 그 칸이 골라진 채")
@@ -2539,10 +2572,11 @@ func _test_storage(scene: Control) -> void:
 	await _key(KEY_ESCAPE)
 	await process_frame
 	_check(not is_instance_valid(scene._storage_screen), "Esc → 닫힘")
-	scene.open_storage(0)
+	_check(scene._selected_uid == uid and scene._select_panel.visible, "닫으면 창고 건물 창 그대로")
+	scene.open_storage()
 	await process_frame
 	w = scene._storage_screen
-	_check(is_instance_valid(w) and w.find_child("StorageTab_building", true, false) == null and w.tab == "drop", "보관함 · I 키로 열면 [건물] 탭 없음 · 마지막에 본 탭")
+	_check(is_instance_valid(w) and w.tab == "drop", "보관함 · I 키 → 마지막에 본 탭")
 	if is_instance_valid(w):
 		w.close()
 	await process_frame
@@ -2553,6 +2587,53 @@ func _test_storage(scene: Control) -> void:
 		scene._storage_screen.close()
 	await process_frame
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) != uid)
+	scene._refresh()
+
+
+## C-188: 건물을 옮기면 「!?」 · 집에 들어가 자면 지도에서 사라짐
+func _test_sleep_and_move(scene: Control) -> void:
+	print("[자는 사람 · 옮긴 건물 C-188]")
+	var t: TerritoryLogic = scene._t
+	var was: Array = [t.minute, t.buildings.duplicate(), t.book.people.duplicate(), t.logistics.agents.duplicate()]
+	var uid: int = t.next_uid
+	for e: Array in [["hovel", Vector2i(40, 40)], ["lumber_yard", Vector2i(44, 40)]]:
+		t.buildings.append({"uid": t.next_uid, "id": e[0], "pos": e[1], "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+		t.next_uid += 1
+	t.logistics.dirty = true
+	var p: Dictionary = t.book.add_new(1, "migrant")[0]
+	t.book.seat(p, uid + 1)
+	p.on_shift = true
+	p.home = uid
+	t.minute = 60
+	var key: String = "p:%d" % int(p.id)
+	t.logistics.agents[key] = {"key": key, "kind": "seat", "who": p, "home": uid + 1, "cell": t.logistics.door(uid + 1), "path": [] as Array[Vector2i], "step": 0.0, "step_cost": 0.0,
+		"task": {"type": "produce", "stage": "work"}, "work": 10.0, "wait": 0, "eff": 1.0}
+	scene._bubbles.clear()
+	scene._start_move(uid + 1)
+	var spot := Vector2i(-1, -1)
+	for i in 60 * 60:
+		var c := Vector2i(20 + i % 60, 20 + i / 60)
+		if spot.x < 0 and t.move_block_reason(uid + 1, c) == "" and c.distance_to(Vector2i(44, 40)) > 8.0:
+			spot = c
+	scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+	_check(t.by_uid(uid + 1).pos == spot and scene._bubbles.any(func(b: Dictionary) -> bool: return int(b.pid) == int(p.id) and String(b.text) == "!?"), "건물을 옮기면 일하던 사람 머리 위 「!?」")
+	scene._people.queue_redraw()
+	await process_frame
+	await process_frame
+	_check(scene._people._spots.has(key), "낮엔 지도에 보임")
+	t.minute = t.work_end()
+	t.logistics.agents.clear()
+	scene._people.queue_redraw()
+	await process_frame
+	await process_frame
+	_check(not scene._people._spots.has(key), "집에 들어가 자면 지도에서 사라짐 (집 창문 불빛)")
+	t.minute = was[0]
+	t.buildings.assign(was[1])
+	t.book.people.assign(was[2])
+	t.logistics.agents = was[3]
+	t.logistics.dirty = true
+	scene._bubbles.clear()
+	scene._close_selection()
 	scene._refresh()
 
 

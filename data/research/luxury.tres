@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_bm2v6"]
+
+[resource]
+script = ExtResource("1_bm2v6")
+id = "luxury"
+display_name = "사치와 위엄"
+glyph = "저"
+row = 5
+col = 1.2
+lane = "home"
+lane_row = 1
+step = 5
+parents = PackedStringArray("inn_2")
+opens_building = PackedStringArray("big_house")
+cost = {
+"brick": 8,
+"gold": 30
+}
+hours = 10
+lab_level = 2

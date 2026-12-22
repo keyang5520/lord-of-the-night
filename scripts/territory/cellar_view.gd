@@ -1,11 +1,12 @@
 class_name CellarView
 extends Control
 ## 지하실 지도 (C-154, territory.md 「지하실 지도」): 영주 집 아래 16 × 10칸 탑뷰. 영지 지도 (GridView)와 같은 공식 (MapGrid) ·
-## 휠 확대 · 오른쪽 / 가운데 끌기 이동. 짓기 없음 · 영지민 없음. 놓인 것: 계단 (영지로) · 감옥 · 연구대 + 세바스 · 무너진 벽 (넓히면 서가 · 작업대).
+## 휠 확대 · 오른쪽 / 가운데 끌기 이동. 짓기 없음 · 영지민 없음. 놓인 것: 계단 (영지로) · 감옥 · 연구대 + 세바스 · 무너진 벽 (넓히면 서가 · 작업대) ·
+## 뱀파이어 시설 3개 (피 항아리 · 피의 제단 · 소각로, 「피」 연구가 끝나면 정해진 자리에, C-201).
 ## 웹에 빗대면: 영지 지도와 같은 페이지 안에서 바꿔 끼우는 다른 「뷰 컴포넌트」 (상태는 같은 스토어 = TerritoryLogic).
 ## 그림은 도형 (프로토타입). 연출 (MapCutscene)이 쓰는 배우 · 소품 칸도 여기서 그림.
 
-## 누른 시설: "stairs" · "jail" · "desk" · "wall"
+## 누른 시설: "stairs" · "jail" · "desk" · "wall" · "jar" · "altar" · "ash"
 signal object_pressed(id: String)
 
 const W: int = 16
@@ -15,7 +16,11 @@ const ZOOMS: Array[float] = [32.0, 48.0, 64.0]
 const SPOTS: Dictionary = {
 	"stairs": Rect2i(1, 1, 2, 2), "jail": Rect2i(1, 5, 3, 4), "desk": Rect2i(5, 3, 3, 2),
 	"wall": Rect2i(10, 4, 1, 2), "shelf": Rect2i(11, 1, 4, 1), "bench": Rect2i(12, 5, 2, 2),
+	"jar": Rect2i(5, 7, 2, 2), "altar": Rect2i(8, 7, 2, 2), "ash": Rect2i(13, 3, 2, 2),
 }
+## 누를 수 있는 것 · 배지가 뜨는 것
+const PRESS_IDS: Array[String] = ["stairs", "jail", "desk", "wall", "jar", "altar", "ash"]
+const BADGE_IDS: Array[String] = ["jail", "desk", "jar", "altar", "ash"]
 ## 세바스 자리 (연구대 앞)
 const SEBAS_CELL: Vector2 = Vector2(6.5, 5.6)
 ## 가운데 방과 옆방 사이 벽 줄 (x)
@@ -41,6 +46,8 @@ var actors: Dictionary = {}
 var props: Dictionary = {}
 ## 처음 나타난 가구 반짝임 (초)
 var _glow: Dictionary = {}
+## 각성 붉은 기둥 (제단 위, 남은 초, C-201)
+var _pillar_left: float = 0.0
 
 
 func setup(p_research: ResearchLogic, p_castle: CastleLogic) -> void:
@@ -77,7 +84,7 @@ func cell_size() -> float:
 
 ## 그 칸 · 자리에 있는 시설 (없으면 "")
 func spot_at(cell: Vector2i) -> String:
-	for id: String in ["stairs", "jail", "desk", "wall"]:
+	for id: String in PRESS_IDS:
 		if not _spot_on(id):
 			continue
 		if (SPOTS[id] as Rect2i).has_point(cell):
@@ -94,6 +101,8 @@ func _spot_on(id: String) -> bool:
 			return show_desk
 		"wall":
 			return research == null or research.level < 2
+		"jar", "altar", "ash":
+			return research != null and research.facility_level(id) > 0 and (id != "ash" or research.level >= 2)
 	return true
 
 
@@ -114,12 +123,19 @@ func badge_text(id: String) -> String:
 			if research == null or research.current == "":
 				return "연구 · 쉼"
 			return "연구 · %s %dh" % [ResearchLogic.data(research.current).display_name, research.hours_left()]
+		"jar", "altar", "ash":
+			return ResearchLogic.facility_data(id, research.facility_level(id)).display_name
 	return ""
 
 
 ## 새로 놓인 가구를 잠깐 반짝임 (연출 「먼지 · 횃불」 대신)
 func glow(id: String) -> void:
 	_glow[id] = 1.5
+
+
+## 영주 각성: 제단에서 붉은 기둥 1초
+func pillar() -> void:
+	_pillar_left = 1.0
 
 
 func _process(delta: float) -> void:
@@ -129,6 +145,7 @@ func _process(delta: float) -> void:
 		_glow[k] = float(_glow[k]) - delta
 		if float(_glow[k]) <= 0.0:
 			_glow.erase(k)
+	_pillar_left = maxf(_pillar_left - delta, 0.0)
 	queue_redraw()  # 세바스 움직임 · 진행 막대 · 횃불 흔들림
 
 
@@ -161,7 +178,7 @@ func _gui_input(event: InputEvent) -> void:
 
 ## 누른 자리의 시설: 배지를 눌러도 그 시설
 func _press_target(pos: Vector2) -> String:
-	for id: String in ["jail", "desk"]:
+	for id: String in BADGE_IDS:
 		if _spot_on(id) and badge_rect(id).has_point(pos):
 			return id
 	return spot_at(screen_to_cell(pos))
@@ -205,6 +222,12 @@ func _draw() -> void:
 	else:
 		_shelf()
 		_bench()
+	if _spot_on("jar"):
+		_jar(research.facility_level("jar"))
+	if _spot_on("altar"):
+		_altar(research.facility_level("altar"))
+	if _spot_on("ash"):
+		_furnace(research.facility_level("ash"))
 	if show_desk:
 		_desk(1.0)
 	elif props.has("lid_t"):
@@ -216,7 +239,7 @@ func _draw() -> void:
 	for id: String in actors:
 		var a: Dictionary = actors[id]
 		_actor(id, a.cell as Vector2, bool(a.get("carry", false)))
-	for id: String in ["stairs", "jail", "desk", "wall"]:
+	for id: String in PRESS_IDS:
 		if not _spot_on(id):
 			continue
 		var r: Rect2 = Rect2(cell_to_screen(Vector2((SPOTS[id] as Rect2i).position)), Vector2((SPOTS[id] as Rect2i).size) * zoom_px)
@@ -226,7 +249,7 @@ func _draw() -> void:
 			draw_rect(r.grow(1), Color(1, 1, 1, 0.5), false, 2.0)
 		if _glow.has(id):
 			draw_rect(r.grow(3), Color(1.0, 0.8, 0.4, clampf(float(_glow[id]), 0.0, 1.0)), false, 4.0)
-	for id: String in ["jail", "desk"]:
+	for id: String in BADGE_IDS:
 		if _spot_on(id) and actors.is_empty():
 			_badge(id)
 	if tone.a > 0.0:
@@ -293,6 +316,61 @@ func _bench() -> void:
 	var r: Rect2 = _rect("bench")
 	draw_rect(r.grow(-zoom_px * 0.15), Color(0.4, 0.28, 0.17))
 	draw_circle(r.get_center() + Vector2(-zoom_px * 0.3, -zoom_px * 0.1), zoom_px * 0.15, Color(0.4, 0.8, 0.6, 0.8))  # 플라스크
+
+
+## 피 항아리 (C-201): 1 = 항아리 하나 · 2 = 큰 항아리 둘 · 3 = 돌 저수조
+func _jar(level: int) -> void:
+	var r: Rect2 = _rect("jar")
+	var z: float = zoom_px
+	if level >= 3:
+		draw_rect(r.grow(-z * 0.1), Color(0.42, 0.4, 0.46))
+		draw_rect(r.grow(-z * 0.32), Color(0.5, 0.03, 0.08))
+		var wave: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 600.0)
+		draw_line(r.position + Vector2(z * 0.5, z * (0.7 + 0.1 * wave)), r.position + Vector2(z * 1.2, z * (0.7 + 0.1 * wave)), Color(0.85, 0.2, 0.25, 0.7), 2.0)
+		return
+	var spots := PackedVector2Array([Vector2(1.0, 1.1)] if level == 1 else [Vector2(0.55, 1.1), Vector2(1.45, 1.1)])
+	var k: float = 0.42 if level == 1 else 0.46
+	for s in spots:
+		var c: Vector2 = r.position + s * z
+		draw_circle(c, z * k, Color(0.45, 0.24, 0.16))
+		draw_circle(c + Vector2(-z * 0.12, -z * 0.1), z * k * 0.45, Color(0.6, 0.35, 0.24))
+		draw_rect(Rect2(c + Vector2(-z * 0.22, -z * (k + 0.16)), Vector2(z * 0.44, z * 0.2)), Color(0.36, 0.18, 0.12))
+		draw_rect(Rect2(c + Vector2(-z * 0.17, -z * (k + 0.13)), Vector2(z * 0.34, z * 0.08)), Color(0.7, 0.05, 0.1))
+
+
+## 피의 제단 (C-201): 돌 받침 + 피 그릇, 레벨만큼 촛불이 늘고 3레벨은 초승달
+func _altar(level: int) -> void:
+	var r: Rect2 = _rect("altar")
+	var z: float = zoom_px
+	var stone: Color = [Color(0.4, 0.38, 0.43), Color(0.42, 0.16, 0.18), Color(0.2, 0.16, 0.32)][level - 1]
+	draw_rect(Rect2(r.position + Vector2(z * 0.1, z * 1.2), Vector2(z * 1.8, z * 0.65)), stone.darkened(0.3))
+	draw_rect(Rect2(r.position + Vector2(z * 0.25, z * 0.7), Vector2(z * 1.5, z * 0.6)), stone)
+	var c: Vector2 = r.position + Vector2(z, z * 0.85)
+	draw_circle(c, z * 0.28, Color(0.65, 0.5, 0.22))
+	draw_circle(c, z * 0.2, Color(0.7, 0.04, 0.1))
+	for i in level * 2:
+		var x: float = z * (0.35 + 1.3 * float(i) / float(level * 2 - 1))
+		draw_rect(Rect2(r.position + Vector2(x - z * 0.04, z * 1.25), Vector2(z * 0.08, z * 0.25)), Color(0.9, 0.86, 0.75))
+		draw_circle(r.position + Vector2(x, z * 1.2), z * 0.07, Color(1.0, 0.7, 0.3))
+	if level >= 3:
+		draw_arc(r.position + Vector2(z, z * 0.35), z * 0.25, 0.3, PI - 0.3, 12, Color(0.85, 0.85, 1.0), maxf(2.0, z * 0.07))
+	if _pillar_left > 0.0:  # 각성
+		var a: float = minf(_pillar_left, 0.5) * 2.0
+		draw_rect(Rect2(c.x - z * 0.7, 0, z * 1.4, c.y), Color(0.9, 0.05, 0.1, 0.45 * a))
+		draw_rect(Rect2(c.x - z * 0.25, 0, z * 0.5, c.y), Color(1.0, 0.5, 0.5, 0.6 * a))
+
+
+## 소각로 (C-201): 벽돌 화덕 + 불, 3레벨은 재만 남는 잿빛 불
+func _furnace(level: int) -> void:
+	var r: Rect2 = _rect("ash")
+	var z: float = zoom_px
+	draw_rect(r.grow(-z * 0.12), Color(0.42, 0.24, 0.2) if level < 3 else Color(0.36, 0.36, 0.4))
+	draw_rect(Rect2(r.position + Vector2(z * 0.7, 0), Vector2(z * 0.6, z * 0.35)), Color(0.28, 0.2, 0.2))  # 굴뚝
+	draw_rect(Rect2(r.position + Vector2(z * 0.45, z * 0.8), Vector2(z * 1.1, z * 0.85)), Color(0.08, 0.05, 0.05))
+	var flick: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() / 110.0)
+	var fire: Color = Color(1.0, 0.5, 0.15) if level < 3 else Color(0.7, 0.85, 0.95)
+	for i in level + 1:
+		draw_circle(r.position + Vector2(z * (0.65 + 0.7 * float(i) / float(level)), z * 1.4), z * 0.18 * flick, fire)
 
 
 ## 연구대 = 관 뚜껑 책상. t < 1이면 연출 중 (뚜껑이 다리 위로 올라가는 중)

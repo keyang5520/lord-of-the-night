@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_m02uo"]
+
+[resource]
+script = ExtResource("1_m02uo")
+id = "blood_altar_3"
+display_name = "밤의 제단"
+glyph = "밤"
+row = 7
+col = 1.4
+lane = "blood"
+lane_row = 1
+step = 7
+parents = PackedStringArray("blood_altar_2")
+opens_building = PackedStringArray()
+effect = {
+"altar_level": 1
+}
+cost = {
+"gold": 60,
+"moon_fang": 1,
+"votive_wax": 2
+}
+hours = 28
+lab_level = 2
+need_stage = 3
+note = "영주 각성 3단계까지"

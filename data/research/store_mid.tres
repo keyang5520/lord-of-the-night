@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_4xtit"]
+
+[resource]
+script = ExtResource("1_4xtit")
+id = "store_mid"
+display_name = "중형 창고"
+glyph = "중"
+row = 2
+col = 0.02
+lane_row = 1
+step = 2
+parents = PackedStringArray("woodwork")
+opens_building = PackedStringArray()
+cost = {
+"stone": 8,
+"wood": 5
+}
+hours = 6
+note = "창고 → 중형 창고 (C-191)"

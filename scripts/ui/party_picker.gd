@@ -1,7 +1,7 @@
 class_name PartyPicker
 extends VBoxContainer
 ## 밤 파티 고르기 부품 (C-168): 영주 메뉴 「파티」 창 · 출발 준비 ① 파티 칸이 같이 씀. 웹으로 치면 두 페이지가 같이 쓰는 컴포넌트.
-## 위: 칸 줄 (미라벨 · 동료 칸 = 사냥 길드 칸 · 다음 레벨 칸 🔒, 칸마다 앞줄 / 뒷줄) · 아래: 동료 카드 (동료 창과 같은 카드, 파티에 든 카드는 금색 + ⚔).
+## 위: 칸 줄 (미라벨 · 동료 칸 = 길드 칸 · 다음 레벨 칸 🔒, 칸마다 앞줄 / 뒷줄) · 아래: 동료 카드 (동료 창과 같은 카드, 파티에 든 카드는 금색 + ⚔).
 ## 누르기: 밖의 카드 → 빈 칸에 · 파티 칸 / 금색 카드 → 빠짐 · 오른쪽 클릭 → 상태창. 바뀐 것은 바로 RunState.party_pick에 (따로 [확인] 없음).
 
 signal changed
@@ -59,7 +59,7 @@ func build() -> void:
 			shown.append(id)
 	var head := Label.new()
 	head.name = "PartyHead"
-	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, 1 if bram != "" else 0), " (사냥 길드 %d레벨)" % level if level > 0 else ""]
+	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, 1 if bram != "" else 0), " (길드 %d레벨)" % level if level > 0 else ""]
 	head.add_theme_font_size_override("font_size", 14)
 	head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 	add_child(head)
@@ -96,7 +96,7 @@ func build() -> void:
 			slot_row.add_child(empty)
 	var table: PackedInt32Array = rules.guild_slots
 	if level < table.size():  # 다음 레벨에 열리는 칸 하나
-		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "사냥 길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
+		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
 		locked.disabled = true
 		slot_row.add_child(locked)
 	_msg = Label.new()
@@ -107,12 +107,12 @@ func build() -> void:
 		_msg.text = _pending_msg
 	add_child(_msg)
 	if level == 0 and bram == "":
-		_note("사냥 길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
+		_note("길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
 	# 동료 카드 줄
 	if run.hunter_list.is_empty():
 		var none: Label = _note("아직 동료가 없습니다", Color(1, 1, 1, 0.8))
 		none.name = "PartyEmpty"
-		_note("동료: 사냥꾼 숙소가 있으면 성문 면접에 지원자로", Color(1, 1, 1, 0.6))
+		_note("동료: 길드가 있으면 성문 면접에 지원자로", Color(1, 1, 1, 0.6))
 	else:
 		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
 		var grid := GridContainer.new()
@@ -145,7 +145,7 @@ func _card(id: String, in_party: bool, guild: bool) -> Control:
 	if dim:
 		card.modulate = Color(1, 1, 1, 0.45)
 	var tip: String = CompanionCards.tip(info)
-	var why: String = block if block != "" else ("사냥 길드를 지으면 데려갈 수 있음" if not guild else "")
+	var why: String = block if block != "" else ("길드를 지으면 데려갈 수 있음" if not guild else "")
 	if why != "":
 		tip += "\n[color=#ff9977]%s[/color]" % why
 	var map_line: String = String(CompanionCards.JOB_MAP_TEXT.get(String(info.job), ""))
@@ -176,8 +176,8 @@ func _state_text(id: String) -> String:
 		return "부상 %d일" % int(run.injury_days.get(id, 1))
 	if run.too_tired(id):
 		return "쓰러지기 직전"
-	var fatigue: int = int(run.fatigue.get(id, 0))
-	var text: String = "피로 %d" % fatigue
+	var fatigue: int = run.evening_fatigue(id)  # 낮 일까지 셈한 저녁 피로 (C-195)
+	var text: String = "저녁 피로 %d" % fatigue
 	var stage: int = rules.fatigue_stage(fatigue)
 	if stage >= 1:
 		text += " (%s · 공격 −%d%%)" % [["", "지침", "녹초"][mini(stage, 2)], roundi(rules.fatigue_attack_cut[mini(stage, 2)] * 100)]

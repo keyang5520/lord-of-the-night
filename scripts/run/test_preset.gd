@@ -67,6 +67,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_set_day(run, t, int(p.get("day", 1)), int(p.get("nights_done", 0)))
 	_resources(t, p.get("resources", {}), warn)
 	_canteen(t, p.get("canteen", {}), warn)
+	_ledger(t, p.get("ledger", {}))
 	run.sync_companions_to_territory()
 	t.book.assign_homes()
 	t.book.assign_jobs()
@@ -127,6 +128,8 @@ static func _clear_ruins(t: TerritoryLogic, n: int) -> void:
 ## 건물 id를 count채가 되게 지음 (있는 시작 마을 건물도 셈) → 바로 완공 → 레벨
 static func _build(t: TerritoryLogic, entry: Dictionary, warn: Array[String]) -> void:
 	var id: String = String(entry.id)
+	if id == "shop":  # 상인은 이미 다녀간 것으로 (C-189)
+		t.shop.state = "unlocked"
 	var want: int = int(entry.get("count", 1))
 	var have: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.id) == id)
 	for i in range(have.size(), want):
@@ -227,7 +230,27 @@ static func _add_people(t: TerritoryLogic, d: Dictionary) -> void:
 	t.book.assign_jobs()
 
 
-## 사냥꾼 (C-099): ★ · 직업 · 이름 · 레벨 · 피로
+## 금화 장부 (C-186): {paid: 유급 숙련 영지민 수, yesterday: {tax, sale, other, spent}} — 06:00에 어제 칸으로 넘어감
+static func _ledger(t: TerritoryLogic, d: Dictionary) -> void:
+	t.wages.reset_flow()  # 자원을 채운 것은 장부에 안 적음
+	for key: String in d.get("yesterday", {}):
+		t.wages.today[key] = int(d.yesterday[key])
+	var left: int = int(d.get("paid", 0))
+	for p: Dictionary in t.book.people:
+		if left <= 0:
+			break
+		if String(p.get("grade", "")) != "" or p.skills.is_empty():
+			continue
+		p.skills[GateLogic.top_skill(p)] = 3
+		p.grade = "skilled"
+		p.paid = true
+		left -= 1
+	for b: Dictionary in t.buildings:  # 징세소 서기 한 명은 앉혀 둠 (내일 장부에 세금 줄이 보이게)
+		if String(b.id) == "tax_office":
+			t.book.seat_best(b)
+
+
+## 모험가 (C-099): ★ · 직업 · 이름 · 레벨 · 피로
 static func _add_hunters(run: RunState, entries: Array, fatigue: int) -> void:
 	for h: Dictionary in entries:
 		var id: String = run.add_hunter(int(h.get("star", 1)), String(h.get("job", "")), String(h.get("name", "")), String(h.get("named", "")))
