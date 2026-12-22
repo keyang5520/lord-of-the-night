@@ -3,19 +3,28 @@ extends RefCounted
 ## 새 전투 「어둠 속의 손」 (C-186)의 열거형 · id 표. 규칙 값은 DarkRules (data/battle/dark_rules.tres).
 
 ## 적의 빛 역할 (2-5 · 5-1). 단계 1은 넷 + 추적자, 나머지 (방패 · 석상 · 망령 …)는 뒤 단계에서 끝에 붙임
-enum Role { FIGHTER, TORCH, KEEPER, BOSS, TRACKER }
+## COWARD 도망꾼 (싸움이 시작되면 달아남) · POWDER 화약 (섬광 → 연기, 영주 눈부심) — 단계 2
+enum Role { FIGHTER, TORCH, KEEPER, BOSS, TRACKER, COWARD, POWDER }
 ## 빛의 종류 (2-2). 단계 1은 모닥불 · 든 횃불 · 꽂힌 횃불 + 새벽빛
-enum Light { CAMPFIRE, TORCH, FLARE, DAWN }
+## FIRE 화염병 불길 (4초) · POWDER 화약 섬광 (2초) · MOON 달빛 (무대 전체, 구름 그림자 아래만 어둠) — 단계 2
+enum Light { CAMPFIRE, TORCH, FLARE, DAWN, FIRE, POWDER, MOON }
 ## 영주 AI 정책 (2-11 · 14장 리포트): 손 안 씀 · 조심스러운 손 · 낚아채기만 · 욕심 (불빛 안도 낚아챔)
 enum Policy { NONE, CAREFUL, SNATCH_ONLY, GREEDY }
 
 ## enemies.csv light_role · stages.csv 역할 → 값 ("" = 싸움꾼)
 const ROLE_IDS: Dictionary = {
 	"": Role.FIGHTER, "fighter": Role.FIGHTER, "torch": Role.TORCH, "keeper": Role.KEEPER,
-	"boss": Role.BOSS, "tracker": Role.TRACKER,
+	"boss": Role.BOSS, "tracker": Role.TRACKER, "coward": Role.COWARD, "powder": Role.POWDER,
 }
 const ROLE_NAMES: Dictionary = {
 	Role.FIGHTER: "싸움꾼", Role.TORCH: "빛잡이", Role.KEEPER: "불지기", Role.BOSS: "대장", Role.TRACKER: "추적자",
+	Role.COWARD: "도망꾼", Role.POWDER: "화약",
 }
+## 동료 재주 (4-2): id → 이름. 누가 무엇을 쓰는지는 DarkRules.role_by_named · role_by_job
+const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
+## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
+enum Start { FIRST, AMBUSH, ENEMY_FIRST }
+## 빛 종류 이름 (밤 지도 「적 구성 보기」 · 무대 설명)
+const LIGHT_NAMES: Dictionary = {"campfire": "모닥불", "moon": "달빛과 구름 그림자"}
 ## stages.csv lights의 종류 → 값 (무대에 놓는 고정 빛)
-const LIGHT_IDS: Dictionary = {"campfire": Light.CAMPFIRE}
+const LIGHT_IDS: Dictionary = {"campfire": Light.CAMPFIRE, "moon": Light.MOON}

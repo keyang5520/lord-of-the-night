@@ -182,6 +182,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.enemy_level = encounter.enemy_level
 	logic.gold_mult = encounter.gold_mult
 	logic.blood_mult = encounter.blood_mult
+	logic.exp_mult = encounter.exp_mult
 	logic.back_bite_chance = encounter.back_bite_chance
 	logic.back_bite_enemies = encounter.back_bite_enemies
 	logic.no_enrage = encounter.no_enrage

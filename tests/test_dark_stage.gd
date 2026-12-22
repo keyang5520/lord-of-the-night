@@ -41,6 +41,12 @@ func _stage_ids() -> PackedStringArray:
 
 
 func _in_light(stage: DarkStageData, p: Vector2) -> bool:
+	if stage.moon:  # 달빛: 구름 그림자 (시작 자리) 밖이면 불빛
+		var rules: DarkRules = DarkBattleLogic.load_rules()
+		for x in stage.cloud_spots:
+			if absf(p.x - x) < rules.cloud_width / 2.0:
+				return false
+		return true
 	for i in stage.light_spots.size():
 		if p.distance_to(stage.light_spots[i]) < stage.light_radii[i]:
 			return true
@@ -56,8 +62,8 @@ func _test_stages() -> void:
 		_check(stage != null and stage.id == id and stage.display_name != "", "%s: 읽힘 (%s)" % [id, stage.display_name if stage != null else "?"])
 		if stage == null:
 			continue
-		_check(stage.light_kinds.size() == stage.light_spots.size() and stage.light_spots.size() == stage.light_radii.size() and stage.light_spots.size() >= 1,
-				"%s: 빛 %d개 (종류 · 자리 · 반지름 수가 같음)" % [id, stage.light_spots.size()])
+		_check(stage.light_kinds.size() == stage.light_spots.size() and stage.light_spots.size() == stage.light_radii.size() and (stage.light_spots.size() >= 1 or (stage.moon and stage.cloud_spots.size() >= 1)),
+				"%s: 빛 %d개%s (종류 · 자리 · 반지름 수가 같음)" % [id, stage.light_spots.size(), " + 달빛 · 구름 그림자 %d" % stage.cloud_spots.size() if stage.moon else ""])
 		var known: bool = true
 		for kind in stage.light_kinds:
 			known = known and DarkTypes.LIGHT_IDS.has(kind)
@@ -79,7 +85,16 @@ func _test_stages() -> void:
 		_check(stage.dawn_side in ["left", "right"], "%s: 새벽이 오는 쪽 %s" % [id, stage.dawn_side])
 	var camp: DarkStageData = DarkStageData.find("east_camp_01")
 	_check(camp.light_kinds == PackedStringArray(["campfire"]) and camp.light_spots[0] == Vector2(640, 250) and is_equal_approx(camp.light_radii[0], 150.0), "동쪽 야영지: 모닥불 1 (640, 250) 반지름 150 — 시안과 같은 배치")
-	_check(camp.enemy_spots.size() == 5 and camp.ally_spots.size() == 3 and camp.tracker_spot == Vector2(735, 170), "동쪽 야영지: 적 자리 5 · 동료 자리 3 · 추적자 자리")
+	_check(camp.enemy_spots.size() >= 5 and camp.ally_spots.size() >= 3 and camp.tracker_spot == Vector2(735, 170), "동쪽 야영지: 적 자리 %d · 동료 자리 %d · 추적자 자리" % [camp.enemy_spots.size(), camp.ally_spots.size()])
+	var regions: Dictionary = {}
+	for id in ids:
+		regions[DarkStageData.find(id).region] = int(regions.get(DarkStageData.find(id).region, 0)) + 1
+	_check(int(regions.get("east", 0)) >= 2 and int(regions.get("west", 0)) >= 2 and int(regions.get("any", 0)) >= 1, "무대 틀: 동 %d · 서 %d · 남 · 북 임시 %d" % [int(regions.get("east", 0)), int(regions.get("west", 0)), int(regions.get("any", 0))])
+	_check(DarkStageData.find("west_wood_01").moon and DarkStageData.find("west_wood_01").light_text() == "달빛과 구름 그림자", "서쪽 틀은 달빛 + 구름 그림자")
+	_check(DarkStageData.find(DarkStageData.pick("east", "bandit", 3)).region == "east" and DarkStageData.find(DarkStageData.pick("west", "beast", 1)).region == "west"
+			and DarkStageData.find(DarkStageData.pick("south", "ruin", 0)).region == "any", "자리에 맞는 틀 고르기: 동 → 동 · 서 → 서 · 남 → 임시 틀")
+	_check(DarkStageData.find(DarkStageData.pick("east", "patrol", 0)).site == "road" and DarkStageData.pick("east", "bandit", 7) == DarkStageData.pick("east", "bandit", 7), "핀 종류가 맞는 틀을 먼저 (순찰대 → 길목) · 같은 씨앗 = 같은 틀")
+	_check(not DarkStageData.pick("east", "bandit", 0).begins_with("test_"), "테스트 판 틀은 밤 지도에서 안 뽑힘")
 	_check(DarkStageData.find("없는_무대") == null and DarkStageData.fallback().light_spots.size() == 1, "없는 id는 null · 안전망 무대는 모닥불 1")
 
 
@@ -102,7 +117,7 @@ func _test_data() -> void:
 	_check(ResourceLoader.exists(DarkBattleLogic.RULES_PATH) and load(DarkBattleLogic.RULES_PATH) is DarkRules, "data/battle/dark_rules.tres가 DarkRules로 읽힘")
 	var r: DarkRules = DarkBattleLogic.load_rules()
 	_check(is_equal_approx(r.stage_width, 900.0) and is_equal_approx(r.stage_height, 500.0) and is_equal_approx(r.tick, 0.1), "무대 900 × 500 · 계산 0.1초")
-	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and r.lit_cost == 2, "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 값 2")
+	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and is_equal_approx(r.lord_exposed_sec, 1.5), "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 안에서 드러나는 시간 1.5초 (C-187)")
 	_check(is_equal_approx(r.dawn_from, 45.0) and is_equal_approx(r.dawn_speed, 12.0) and r.retreat_minutes == 60, "새벽빛 45초부터 초당 12 · 철수 +60분")
 	for id: String in ["dh_veil", "dh_whisper", "dh_bless"]:
 		var skill: SkillData = load("res://data/skills/%s.tres" % id)

@@ -112,7 +112,7 @@ func _run() -> void:
 	await _move(scene.call("stage_to_screen", lit_foe.pos))
 	await process_frame
 	var hint: Label = scene.find_child("HintLabel", true, false)
-	_check(hint.text.contains("지닌 피 −2") and hint.text.contains("볼 사람"), "불빛 안 적에 올리면 「%s」" % hint.text)
+	_check(hint.text.contains("드러남") and hint.text.contains("때릴 적") and hint.text.contains("볼 사람"), "불빛 안 적에 올리면 「%s」" % hint.text)
 	_check(String(scene.call("snatch_preview", lit_foe)).contains("볼 사람 %d명" % logic.witnesses_for(lit_foe).size()), "볼 사람 수 = 같은 빛 안의 사람 적 (%d명)" % logic.witnesses_for(lit_foe).size())
 	_check(logic.eye.distance_to(lit_foe.pos) < 3.0, "붉은 눈이 커서를 따라감")
 

@@ -445,6 +445,10 @@ func _make_item(row: Dictionary) -> void:
 	item.effect = row.effect
 	item.value = int(row.value)
 	item.price = int(row.price)
+	item.dark_effect = String(row.get("dark_effect", ""))  # 새 전투 효과 (C-186 2-12)
+	item.dark_value = int(row.dark_value) if String(row.get("dark_value", "")) != "" else 0
+	if item.dark_effect != "" and not DarkBattleLogic.ITEM_TARGETS.has(item.dark_effect):
+		_error("아이템 %s: dark_effect 값 '%s'을 모름" % [row.id, item.dark_effect])
 	item.proto = row.proto == "true"
 	item.self_only = row.target == "self"
 	# 영주 전용 여부는 items.csv에 열이 없어 note로 판단한다
@@ -912,8 +916,15 @@ func _make_stage(row: Dictionary) -> void:
 	stage.dawn_side = row.dawn_side if row.dawn_side != "" else "right"
 	if not stage.dawn_side in ["left", "right"]:
 		_error("무대 %s: dawn_side 값 '%s'을 모름 (left · right)" % [row.id, stage.dawn_side])
+	stage.pin_kinds = PackedStringArray(_split(row.get("pin_kinds", "")))
 	for part in _split(row.lights):
 		var f: PackedStringArray = part.split(":")
+		if f[0] == "moon":  # 달빛: 무대 전체
+			stage.moon = true
+			continue
+		if f[0] == "cloud" and f.size() == 2 and f[1].is_valid_float():  # 구름 그림자: 가운데 x
+			stage.cloud_spots.append(float(f[1]))
+			continue
 		if f.size() != 4 or not DarkTypes.LIGHT_IDS.has(f[0]):
 			_error("무대 %s: lights '%s' (종류:x:y:반지름)" % [row.id, part])
 			continue

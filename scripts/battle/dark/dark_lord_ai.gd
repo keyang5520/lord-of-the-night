@@ -51,6 +51,9 @@ static func _snatch_dark(logic: DarkBattleLogic) -> bool:
 static func _greedy(logic: DarkBattleLogic) -> bool:
 	if logic.snatch_cd > 0.0001:
 		return false
+	var lord: BattleUnit = logic.get_lord()
+	if lord != null and lord.hp_ratio() < logic.dark.ai_greedy_hp_ratio:  # 영주 HP가 절반 아래면 불빛 안은 멈춤 (C-187)
+		return _snatch_dark(logic)
 	var target: DarkUnit = _lowest(foes(logic))
 	if target != null and logic.snatch(target):
 		return true

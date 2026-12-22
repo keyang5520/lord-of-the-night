@@ -44,8 +44,10 @@ extends Resource
 ## 어둠 속에서 맞히면 + · 그 타격으로 쓰러뜨리면 (합쳐서) +
 @export var snatch_gain: int = 1
 @export var snatch_kill_gain: int = 2
-## 불빛 안에서 낚아채는 값 (모자라면 못 씀)
-@export var lit_cost: int = 2
+## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-187): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
+@export var lord_exposed_sec: float = 1.5
+## 「욕심」 AI: 영주 HP가 이 비율 아래면 불빛 안 낚아채기를 멈춤
+@export var ai_greedy_hp_ratio: float = 0.5
 ## 갈증 보너스: 지닌 피가 이하이면 낚아채기 피해 +. 더 낮은 단계가 우선
 @export var thirst_blood_1: int = 3
 @export var thirst_bonus_1: float = 0.1
@@ -106,8 +108,8 @@ extends Resource
 @export var crit_multiplier: float = 1.5
 @export var weakness_multiplier: float = 1.5
 ## 적 배율 (9장: 새 전투에서 다시 맞춤. HP ×1.2 · 피해 ×1.0에서 시작)
-@export var enemy_hp_mult: float = 1.2
-@export var enemy_damage_mult: float = 1.0
+@export var enemy_hp_mult: float = 3.0
+@export var enemy_damage_mult: float = 0.9
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
 @export var enemy_exp_per_level: float = 0.1
@@ -144,6 +146,113 @@ func dawn_from_at(night_hour: float) -> float:
 @export var ai_bless_hp_ratio: float = 0.4
 ## 「지닌 피가 넉넉하면」: 박쥐 장막 · 속삭임을 쓰고도 이만큼은 남을 때만
 @export var ai_spare_blood: int = 0
+
+@export_group("동료 재주 (4-2). 값 둘은 ★1 · ★2")
+## 누가 어떤 재주를 쓰나: 이름 있는 동료 (hunters.csv id) 먼저, 없으면 직업. 단계 3에서 hunters.csv `role` 열로 옮김
+@export var role_by_named: Dictionary = {"h_bram": "trap", "h_brann": "pull", "h_sera": "torch_shot", "h_kas": "grab", "h_elin": "aid"}
+@export var role_by_job: Dictionary = {"warrior": "pull", "archer": "trap", "assassin": "grab", "healer": "aid"}
+## 재주 대기는 전투 시작 때 이 비율만큼 남은 채 (특성 「질풍」이면 0)
+@export var talent_start_ratio: float = 0.5
+## 덫 놓기 (브람): 전투에 놓는 수 · 발 묶임 초 · 대기 · 자기 앞 거리 · 밟는 반지름
+@export var trap_count: PackedInt32Array = PackedInt32Array([2, 3])
+@export var trap_root: PackedFloat32Array = PackedFloat32Array([3.0, 4.0])
+@export var trap_cooldown: float = 10.0
+@export var trap_distance: float = 80.0
+@export var trap_radius: float = 18.0
+## 끌어내기 (브란): 도발하는 불빛 안의 적 수 · 초 · 그동안 받는 피해 −비율 · 대기 · 닿는 거리
+@export var pull_count: PackedInt32Array = PackedInt32Array([2, 3])
+@export var pull_seconds: float = 6.0
+@export var pull_cut: PackedFloat32Array = PackedFloat32Array([0.3, 0.4])
+@export var pull_cooldown: float = 14.0
+@export var pull_reach: float = 320.0
+## 횃불 쏘기 (세라): 든 횃불이 꺼져 있는 초 · 날아오는 추적자의 횃불을 떨굴 확률 · 대기
+@export var torch_shot_seconds: float = 8.0
+@export var torch_shot_flare_chance: float = 0.5
+@export var torch_shot_cooldown: float = 9.0
+## 붙잡기 (카스): 달아나는 적에게 붙는 걸음 배율 · 기절 초 · 어둠 속 공격 +비율 · 대기
+@export var grab_speed: float = 2.0
+@export var grab_stun: float = 1.5
+@export var grab_dark_attack: float = 0.3
+@export var grab_cooldown: float = 8.0
+## 응급 처치 · 향 피우기 (엘린): 회복량 · 대기 · 동료 HP가 이 비율 아래일 때 씀 · 향 대기 (반지름 · 초는 연기 값)
+@export var aid_heal: int = 50
+@export var aid_cooldown: float = 8.0
+@export var aid_hp_ratio: float = 0.7
+@export var incense_cooldown: float = 18.0
+## 되받아침 패시브 (전사 · 버서커 · 수인): 맞으면 바로 기본 공격 1번, 그 뒤 N초는 다시 안 함
+@export var counter_jobs: PackedStringArray = PackedStringArray(["warrior", "berserker", "beast"])
+@export var counter_cooldown: float = 4.0
+## 태도 「기다려라」: 불빛 가장자리에서 이만큼 떨어져 멈춤
+@export var hold_margin: float = 12.0
+
+@export_group("동료 특성 (4-1 끝 줄, 옛 값 그대로)")
+## 겁쟁이: HP 이 비율 아래면 어둠으로 물러남 · 피의 맹세: 지닌 피 이하이면 공격 + · 흡혈: 준 피해 % 회복 · 급소: 치명타 +
+@export var trait_coward_hp: float = 0.3
+@export var trait_oath_blood: int = 3
+@export var trait_oath_atk: float = 0.3
+@export var trait_vampiric_pct: int = 10
+@export var trait_vital_crit: float = 0.1
+
+@export_group("시작 셋 (2-8)")
+## 선제 (그림자 걸음 · 기습): 못 알아채는 초 (+ 첫 낚아채기 재사용 없음)
+@export var ambush_unnoticed: float = 12.0
+## 기습당함: 적이 동료를 둘러싸는 반지름
+@export var surround_radius: float = 90.0
+## 불 꺼진 땅과 이웃한 자리: 무대 왼쪽 이만큼은 못 밝히는 어둠
+@export var left_dark: float = 150.0
+
+@export_group("아이템 (2-12)")
+@export var item_cooldown: float = 5.0
+## 피 주머니: 지닌 피 + · 성수: 지닌 피 − · 화염병: 반지름 · 불길 (빛) 초
+@export var pouch_blood: int = 3
+@export var holy_blood_cost: int = 1
+@export var flask_radius: float = 110.0
+@export var flask_fire_seconds: float = 4.0
+## 독병: 출혈처럼 N초 동안 (피해는 아이템 값 × 3초마다)
+@export var poison_seconds: float = 12.0
+
+@export_group("적 역할 (단계 2: 도망꾼 · 화약 · 정예 울음 · 달빛)")
+## 도망꾼이 빠져나가면: 이 적이면 그 전투 금화 보상 없음 / 이 적이면 의심 + · 그 영지 분노 +
+@export var gold_runners: PackedStringArray = PackedStringArray(["bandit_accountant"])
+@export var spy_runners: PackedStringArray = PackedStringArray(["baron_spy"])
+@export var spy_suspicion: int = 5
+@export var spy_rage: int = 5
+## 화약: 터지는 반지름 · 섬광 초 (빛 + 영주 눈부심) · 그 뒤 연기 초 · 던지는 간격
+@export var powder_radius: float = 110.0
+@export var powder_flash: float = 2.0
+@export var powder_smoke: float = 8.0
+@export var powder_cooldown: float = 10.0
+## 정예 짐승 (늑대 우두머리 · 인장 늑대)이 섞인 무리의 울음: 공격 +% · 초
+@export var howl_elite_attack: int = 25
+@export var howl_elite_seconds: float = 8.0
+## 달빛의 구름 그림자: 폭 · 흘러가는 걸음 (초당)
+@export var cloud_width: float = 220.0
+@export var cloud_speed: float = 25.0
+
+@export_group("밤과 닿는 곳 (2-9 · 8-1 · 8-3 · 8-5)")
+## 쫓겨 돌아옴 (동료 전멸): 그 밤 전리품이 남는 비율 · 의심 +
+@export var rout_loot_ratio: float = 0.5
+@export var rout_suspicion: int = 5
+## 「영지의 기도」: 그 밤 지닌 피 + (공짜, 상한 안에서) · 「핏빛 계약」: 챙길 수 있는 피 · 교단 0웨이브 벌칙: 다음 밤 챙길 수 있는 피
+@export var prayer_blood: int = 2
+@export var pact_carry: int = 8
+@export var penalty_carry: int = 7
+## 영주 스킬 재사용은 전투 시작 때 이 비율만큼 남은 채 (0 = 찬 채 시작). 칙령 「밤의 행군」 · 밤 보너스 cards_ready면 선제 전투에서 늘 찬 채
+@export var skill_start_ratio: float = 0.0
+## 서장을 끝낸 영주가 아는 스킬 (3-1 「서장 전투 2를 이기면 1」. 단계 3에서 배우는 흐름을 넣기 전까지)
+@export var prologue_skill: String = "dh_whisper"
+## 위험도 해골 무대 보정: 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
+@export var skull_fixed_light: float = 1.15
+@export var skull_tracker: float = 1.1
+
+
+## ★별 값 (★1 → 첫 값, ★2↑ → 둘째 값)
+static func by_star_i(values: PackedInt32Array, star: int) -> int:
+	return values[clampi(star, 1, values.size()) - 1] if not values.is_empty() else 0
+
+
+static func by_star_f(values: PackedFloat32Array, star: int) -> float:
+	return values[clampi(star, 1, values.size()) - 1] if not values.is_empty() else 0.0
 
 
 ## 갈증 보너스 (낚아채기 피해 +비율)

@@ -1,0 +1,214 @@
+extends SceneTree
+## 새 전투 「어둠 속의 손」 밸런스 리포트 (C-186 단계 2 · C-187, 테스트가 아니라 숫자 보기용).
+##   ① 전투 10개 × 정책 4 (손 안 씀 · 조심스러운 손 · 낚아채기만 · 욕심): 승률 · 한 판 시간 · 달아난 수 · 남은 지닌 피 · 영주가 맞아 쫓겨 돌아온 비율
+##   ② 챙긴 피 0 · 5 · 10 (조심스러운 손): 승률 차이 (목표: 10이 0보다 +15%p 안팎)
+##   ③ 1 ~ 3일 밤 자동 플레이 (밤 지도 핀을 실제로 놓고, 가까운 전투 핀부터 즉결로): 판 수 · 승률 · 쫓겨 돌아온 밤 · 피 (옛 식 대비)
+## 목표: 한 판 60 ~ 90초 · 조심스러운 손 승률은 enemies.md 2-2 (서장 뒤 ~ 3일 밤 65 ~ 75%)
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/dark_report.gd
+
+## 판 수 (-- runs=12 nights=6 처럼 줄일 수 있음). 규칙 값도 한 번만 바꿔 볼 수 있음: -- enemy_hp_mult=2.0 enemy_damage_mult=1.2 (파일은 안 바뀜)
+var RUNS: int = 40
+var NIGHT_RUNS: int = 20
+var _only: String = ""
+const POLICIES: Dictionary = {DarkTypes.Policy.NONE: "손 안 씀", DarkTypes.Policy.CAREFUL: "조심스러운 손", DarkTypes.Policy.SNATCH_ONLY: "낚아채기만", DarkTypes.Policy.GREEDY: "욕심"}
+## 전투: [이름, 무대, 적, 적 레벨, 동료 (직업 틀), 파티 레벨]
+const BATTLES: Array = [
+	["서 · 늑대 2 (1일)", "west_wood_01", "wolf|wolf", 1, ["hunter"], 1],
+	["서 · 늑대 3 (2일)", "west_wood_02", "wolf|wolf|wolf", 2, ["hunter", "blacksmith"], 2],
+	["서 · 거미 2 + 늑대 (3일)", "west_wood_01", "spider|spider|wolf", 3, ["hunter", "blacksmith"], 3],
+	["서 · 늑대인간 정찰 2 + 늑대 2", "west_wood_02", "were_scout|were_scout|wolf|wolf", 4, ["hunter", "blacksmith", "cook"], 4],
+	["서 · 인장 늑대 + 늑대 2 (정예)", "west_wood_01", "sigil_wolf|wolf|wolf", 4, ["hunter", "blacksmith", "cook"], 4],
+	["동 · 도적 2 (2일)", "east_camp_01", "bandit|bandit", 2, ["hunter", "blacksmith"], 2],
+	["동 · 도적 2 + 궁수 (3일)", "east_camp_01", "bandit|bandit|bandit_archer", 3, ["hunter", "blacksmith"], 3],
+	["동 · 도적 + 궁수 + 회계", "east_camp_02", "bandit|bandit_archer|bandit_accountant", 3, ["hunter", "blacksmith"], 3],
+	["동 · 순찰병 2 + 석궁병 (길목)", "east_road_01", "road_patrol|road_patrol|crossbowman", 5, ["hunter", "blacksmith", "cook"], 5],
+	["동 · 돌격대 2 + 화약 + 추적자", "east_camp_02", "bandit_raider|bandit_raider|powder_bandit|empire_scout", 6, ["hunter", "blacksmith", "cook", "alchemist"], 6],
+]
+
+
+func _init() -> void:
+	var rules: DarkRules = DarkBattleLogic.load_rules()
+	for arg in OS.get_cmdline_user_args():
+		var key: String = arg.get_slice("=", 0)
+		var value: String = arg.get_slice("=", 1)
+		match key:
+			"runs":
+				RUNS = int(value)
+			"nights":
+				NIGHT_RUNS = int(value)
+			"only":
+				_only = value
+			_:
+				if key in rules:
+					rules.set(key, float(value) if rules.get(key) is float else int(value))
+					print("(규칙 값 바꿔 봄: %s = %s)" % [key, value])
+	if _only == "nights":
+		_nights()
+		quit(0)
+		return
+	print("① 전투별 × 정책 (각 %d판 · 지닌 피 5 · 가득 찬 HP)" % RUNS)
+	print("  전투                                정책            승률   철수  쫓겨옴(동료/영주)  시간    달아남  남은피  영주HP  쓰러진동료")
+	var careful_time: float = 0.0
+	for b: Array in BATTLES:
+		for policy: int in POLICIES:
+			var row: Dictionary = _many(b, policy, 5)
+			print("  %-34s %-14s %4.0f%%  %3.0f%%  %3.0f%% / %3.0f%%        %5.1f초  %4.2f   %4.1f   %3.0f%%   %4.2f" % [String(b[0]) if policy == DarkTypes.Policy.NONE else "", POLICIES[policy],
+					row.win, row.retreat, row.wipe, row.lord, row.time, row.escaped, row.blood, row.lord_hp, row.downed])
+			if policy == DarkTypes.Policy.CAREFUL:
+				careful_time += float(row.time)
+	print("  조심스러운 손 평균 한 판 %.1f초 (목표 60 ~ 90초)" % (careful_time / BATTLES.size()))
+	if _only == "battles":
+		quit(0)
+		return
+	print("")
+	print("② 챙긴 피 0 · 5 · 10 (조심스러운 손, 각 %d판): 승률" % RUNS)
+	var sums: Array = [0.0, 0.0, 0.0]
+	for b: Array in BATTLES:
+		var cells: PackedStringArray = []
+		for i in 3:
+			var win: float = float(_many(b, DarkTypes.Policy.CAREFUL, [0, 5, 10][i]).win)
+			sums[i] += win
+			cells.append("%3.0f%%" % win)
+		print("  %-34s %s" % [String(b[0]), "  ".join(cells)])
+	print("  평균                               %3.0f%%  %3.0f%%  %3.0f%%   (10 − 0 = %+.0f%%p, 목표 +15%%p 안팎)" % [sums[0] / BATTLES.size(), sums[1] / BATTLES.size(), sums[2] / BATTLES.size(), (sums[2] - sums[0]) / BATTLES.size()])
+	print("")
+	_nights()
+	quit(0)
+
+
+func _encounter(b: Array, blood: int) -> EncounterData:
+	var enc := EncounterData.new()
+	var party: Array[UnitData] = [load("res://data/units/lord.tres")]
+	var levels: PackedInt32Array = [int(b[5])]
+	for id: String in b[4]:
+		party.append(load("res://data/units/%s.tres" % id))
+		levels.append(int(b[5]))
+	enc.party = party
+	enc.party_levels = levels
+	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper|dh_bless"])
+	var foes: Array[UnitData] = []
+	for id in String(b[2]).split("|"):
+		foes.append(load("res://data/enemies/%s.tres" % id))
+	enc.enemies = foes
+	enc.enemy_level = int(b[3])
+	enc.stage = String(b[1])
+	enc.carried_blood = blood
+	enc.rules = load("res://data/battle/rules.tres")
+	return enc
+
+
+func _many(b: Array, policy: int, blood: int) -> Dictionary:
+	var out: Dictionary = {"win": 0.0, "retreat": 0.0, "wipe": 0.0, "lord": 0.0, "time": 0.0, "escaped": 0.0, "blood": 0.0, "lord_hp": 0.0, "downed": 0.0}
+	for seed_value in range(1, RUNS + 1):
+		var logic := DarkBattleLogic.from_encounter(_encounter(b, blood))
+		logic.rng.seed = seed_value
+		logic.ai_policy = policy as DarkTypes.Policy
+		logic.run_to_end()
+		match logic.get_result():
+			BattleOutcome.Result.VICTORY:
+				out.win += 1
+			BattleOutcome.Result.RETREAT:
+				out.retreat += 1
+			BattleOutcome.Result.DEFEAT:
+				if logic.lord_down:
+					out.lord += 1
+				else:
+					out.wipe += 1
+		out.time += logic.time
+		out.escaped += logic.witness_escaped + logic.runners_escaped.size()
+		out.blood += logic.carried_blood
+		out.lord_hp += logic.get_lord().hp_ratio() * 100.0
+		out.downed += logic.get_injured_companions().size()
+	for key: String in ["win", "retreat", "wipe", "lord"]:
+		out[key] = float(out[key]) * 100.0 / RUNS
+	for key: String in ["time", "escaped", "blood", "lord_hp", "downed"]:
+		out[key] = float(out[key]) / RUNS
+	return out
+
+
+## 1 ~ 3일 밤 자동 플레이: 밤마다 새 런 (그 날의 추정 레벨 · 동료), 핀을 실제로 놓고 레벨이 낮은 보통 전투 핀부터 최대 6판을 즉결 (조심스러운 손).
+## 이동 시간은 한 칸 30분으로 침 (지도 길 찾기는 안 함). 쫓겨 돌아오면 그 밤 끝
+func _nights() -> void:
+	print("③ 서장 뒤 2 ~ 4일 밤 자동 플레이 (각 %d밤 · 조심스러운 손 즉결 · 챙긴 피 5 · 밤마다 새 런)" % NIGHT_RUNS)
+	print("  밤   동료            판수  승률   철수   쫓겨 돌아온 밤  한 판    영지로 간 피 (옛 식 대비)  남은 지닌 피  끝 영주HP  부상")
+	for day in [2, 3, 4]:  # 1일 밤은 서장 밤 (스위치 prologue, 아직 옛 전투 — 단계 3)
+		var fights: int = 0
+		var wins: int = 0
+		var retreats: int = 0
+		var routs: int = 0
+		var seconds: float = 0.0
+		var blood: int = 0
+		var old_blood: int = 0
+		var carried: int = 0
+		var lord_hp: float = 0.0
+		var injured: int = 0
+		var names: String = ""
+		for seed_value in range(1, NIGHT_RUNS + 1):
+			var run := RunState.new(load("res://data/run/stage1_field.tres"))
+			run.rng.seed = seed_value * 31 + day
+			run.start()
+			run.opening.skip()
+			run.prologue = false
+			run.night_index = day - 1
+			var hunters: Array = [run.add_hunter(1, "archer", "브람", "h_bram")]
+			if day >= 3:
+				hunters.append(run.add_hunter(1, "warrior", "브란", "h_brann"))
+			names = "브람" if day < 3 else "브람 · 브란"
+			for id: String in ["lord"] + hunters:
+				run.levels[id] = day
+			if run.territory != null:
+				run.territory.blood = 30
+			else:
+				run.blood = 30
+			run.carry_pick = 5
+			run._take_carry()
+			var night: NightMapLogic = run.make_night_map()
+			night.rng.seed = seed_value * 17 + day
+			night.no_fog = true
+			var asks: Array[Dictionary] = []
+			night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+			var pins: Array = []
+			for at: String in night.pins:
+				var pin: Dictionary = night.pins[at]
+				if pin is Dictionary and String(pin.get("kind", "")) in ["beast", "bandit", "patrol", "ruin"] and int(pin.get("index", 0)) == 0 and not pin.has("guest") and not pin.has("intro"):
+					pins.append([night.pin_level(pin), at])
+			pins.sort()
+			for entry: Array in pins.slice(0, 6):
+				if night.returned or night.is_dawn():
+					break
+				night.site = String(entry[1])
+				night._spend(30)
+				asks.clear()
+				night.act("fight")
+				if asks.is_empty():
+					continue
+				var enc: EncounterData = run.night_encounter(asks[0])
+				if enc.dark_kind == "":  # 옛 전투로 남은 종류는 건너뜀
+					night.resolve_battle(BattleOutcome.Result.VICTORY)
+					continue
+				var party: Array[UnitData] = enc.party.duplicate()
+				var levels: PackedInt32Array = enc.party_levels.duplicate()
+				for id: String in hunters:
+					if not party.any(func(u: UnitData) -> bool: return u.id == id) and not run.injured.has(id):
+						party.append(Units.of(id))
+						levels.append(day)
+				enc.party = party
+				enc.party_levels = levels
+				var logic: DarkBattleLogic = run.instant_battle(enc, -1, seed_value * 101 + fights) as DarkBattleLogic
+				fights += 1
+				seconds += logic.time
+				wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
+				retreats += 1 if logic.get_result() == BattleOutcome.Result.RETREAT else 0
+				blood += logic.get_blood_to_storage()
+				for u in logic.get_looted_enemies():
+					old_blood += logic.blood_of(u.data)
+				run.battle_done_lines(logic, enc)
+				RunState.settle_night_battle(logic, night)
+			routs += 1 if night.routed else 0
+			carried += run.carried_blood
+			lord_hp += float(run.hp.get("lord", 0)) / maxf(run.lord_view().max_hp, 1.0) * 100.0 if run.hp.has("lord") else 100.0
+			injured += run.injured.size()
+		print("  %d일  %-14s  %4.1f  %4.0f%%  %4.0f%%  %4.0f%%           %5.1f초  %5.1f (옛 식 %5.1f · %+.0f%%)      %4.1f         %3.0f%%      %4.2f" % [day, names, float(fights) / NIGHT_RUNS,
+				100.0 * wins / maxi(fights, 1), 100.0 * retreats / maxi(fights, 1), 100.0 * routs / NIGHT_RUNS, seconds / maxi(fights, 1),
+				float(blood) / NIGHT_RUNS, float(old_blood) / NIGHT_RUNS, 100.0 * (float(blood) / maxf(old_blood, 1.0) - 1.0), float(carried) / NIGHT_RUNS, lord_hp / NIGHT_RUNS, float(injured) / NIGHT_RUNS])
+	print("  「옛 식」 = 쓰러뜨린 적의 피 합 (누가 쓰러뜨렸든, C-050 표 그대로). 차이는 뒤탈 없는 사냥 +20%% · 반복 사냥 70%%에서만 생김")

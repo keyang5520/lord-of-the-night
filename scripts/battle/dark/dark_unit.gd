@@ -35,8 +35,41 @@ var fleeing: bool = false
 ## 피의 가호: 공격 간격이 줄어든 남은 초
 var haste: float = 0.0
 
+## 동료 재주 (4-2): id ("" = 없음) · ★ 단계 (1 · 2) · 대기 남은 초 · 남은 덫 수
+var talent: String = ""
+var talent_star: int = 1
+var talent_cd: float = 0.0
+var traps_left: int = 0
+## 향 피우기 대기 (엘린은 재주가 둘이라 따로)
+var incense_cd: float = 0.0
+## 끌어내기: 어둠으로 물러나는 남은 초 · 그동안 받는 피해 −비율
+var pulling: float = 0.0
+var pull_cut: float = 0.0
+## 붙잡기: 쫓는 대상 (달아나는 적)
+var grab_target: DarkUnit = null
+## 발 묶임 (덫): 남은 초 동안 못 움직임 (공격은 함)
+var rooted: float = 0.0
+## 도발: 이 동료를 쫓음 · 남은 초
+var taunt_by: DarkUnit = null
+var taunt_left: float = 0.0
+## 되받아침 패시브 재사용 남은 초 · 불사 (한 번 HP 1로 버팀)를 썼나
+var counter_wait: float = 0.0
+var survived: bool = false
+## 아이템: 다음 공격에 출혈 확정 (숫돌) · 다음 공격 피해 +% (화살촉)
+var next_bleed: bool = false
+var next_up: int = 0
+## 화약: 다음 화약까지 남은 초
+var powder_cd: float = 0.0
+## 도망꾼으로 달아나는 중 (목격자가 아님: 빠져나가도 목격 의심은 안 오름)
+var coward_run: bool = false
+
 ## 화면용: 방금 맞아 번쩍이는 남은 초
 var flash: float = 0.0
+
+
+## 짐승인가 (목격 대신 울음)
+func is_beast() -> bool:
+	return team == BattleUnit.Team.ENEMY and not data.humanoid and data.faction in ["beast", "werewolf"]
 
 
 func _init(p_data: UnitData, p_team: BattleUnit.Team) -> void:

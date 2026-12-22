@@ -155,7 +155,7 @@ func _test_policies() -> void:
 	_check(not DarkLordAi.act(logic, DarkTypes.Policy.NONE) and logic.snatches == 0, "손 안 씀: 아무것도 안 함")
 	_check(DarkLordAi.act(logic, DarkTypes.Policy.SNATCH_ONLY) and _foe(logic, 0).hp == 260, "낚아채기만: 어둠 속 적만")
 	logic.snatch_cd = 0.0
-	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 60 and logic.lit_snatches == 1 and logic.carried_blood == 8, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (지닌 피 10 → 8)")
+	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 60 and logic.lit_snatches == 1 and logic.lord_exposed > 0.0, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (영주가 드러남)")
 	_check(_foe(logic, 2).fleeing, "→ 곁에서 본 적이 달아남")
 
 

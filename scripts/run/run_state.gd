@@ -470,9 +470,54 @@ func _sync_prison_memories() -> void:
 	territory.castle.memory_drunk.clear()
 
 
+# ── 지닌 피 (C-186 2-3): 출정할 때 영지 피에서 0 ~ 10 챙김 · 밤 동안 이어짐 · 귀환하면 남은 것은 창고로 ──────────
+
+## 이 밤 지금 지닌 피 · 출발 준비에서 고른 수 (기본값 = 지난 밤에 고른 수) · 이 밤 챙겼나
+var carried_blood: int = 0
+var carry_pick: int = 0
+var carried_tonight: bool = false
+
+
+## 새 전투로 넘어간 밤인가 (스위치 night). 아니면 지닌 피 칸은 안 보이고 안 챙김
+func uses_carry() -> bool:
+	return is_field() and DarkBattleLogic.switched("night")
+
+
+## 지금 챙길 수 있는 최대: 상한 (10)과 창고 피 가운데 적은 쪽
+func carry_cap() -> int:
+	var stored: int = territory.blood if territory != null else blood
+	return clampi(stored, 0, DarkBattleLogic.load_rules().blood_max)
+
+
+func set_carry_pick(n: int) -> void:
+	carry_pick = clampi(n, 0, DarkBattleLogic.load_rules().blood_max)
+
+
+## 출정: 고른 만큼 창고 피에서 빼서 지님 (모자라면 있는 만큼). 밤에 한 번 (거점 · 성에 들러도 더 못 챙김)
+func _take_carry() -> void:
+	if carried_tonight or not uses_carry():
+		return
+	carried_tonight = true
+	carried_blood = mini(carry_pick, carry_cap())
+	if carried_blood > 0:
+		_take_blood(carried_blood)
+
+
+## 귀환: 남은 지닌 피는 창고로. 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
+func _return_carry(routed: bool) -> int:
+	var back: int = 0 if routed else carried_blood
+	if back > 0:
+		_give_blood(back)
+	carried_blood = 0
+	carried_tonight = false
+	return back
+
+
 func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
+	if logic is DarkBattleLogic:  # 새 전투: 지닌 피가 밤 동안 이어짐
+		carried_blood = (logic as DarkBattleLogic).carried_blood
 	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.lesson == plan.first_card_lesson:  # 튜토리얼 첫 스킬 카드 (C-125)
 		grant_first_card()
 	thirst_gauge = logic.thirst_gauge  # 갈증 게이지는 밤 동안 이어짐 (C-128)
@@ -1282,6 +1327,15 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	var encounter: EncounterData = make_field_encounter(request.enemies, request.enemy_level, request.initiative)
 	encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
+	encounter.exp_mult = float(request.get("exp_mult", 1.0))  # 반복 사냥 (C-186 8-1)
+	encounter.repeat_note = String(request.get("repeat_note", ""))
+	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-186 10-3)
+	if encounter.dark_kind != "":
+		encounter.stage = DarkStageData.pick(String(request.get("realm", "")), String(request.get("pin_kind", "")), int(request.get("stage_seed", 0)))
+		encounter.night_hour = float(request.get("night_hour", -1.0))
+		encounter.left_dark = DarkBattleLogic.load_rules().left_dark if bool(request.get("left_dark", false)) else 0.0
+		encounter.carried_blood = carried_blood
+		_dark_items(encounter)
 	encounter.finale = bool(request.get("finale", false))  # 핵심부 결전 (C-119)
 	encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
 	encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
@@ -1304,9 +1358,40 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	return encounter
 
 
+## 새 전투가 쓸 수 있는 소지품으로 다시 채움 (C-186 2-12: 연막탄 · 화염병 · 성수 …도)
+func _dark_items(encounter: EncounterData) -> void:
+	var items: Array[ItemData] = []
+	var counts: PackedInt32Array = []
+	for item_id: String in inventory:
+		var path: String = "res://data/items/%s.tres" % item_id
+		if int(inventory[item_id]) > 0 and ResourceLoader.exists(path):
+			var item: ItemData = load(path)
+			if DarkBattleLogic.item_usable(item):
+				items.append(item)
+				counts.append(int(inventory[item_id]))
+	encounter.items = items
+	encounter.item_counts = counts
+
+
+## 새 전투를 화면 없이 끝까지 (즉결 · [자동] · 리포트): 영주 AI 「조심스러운 손」. 태도 「기다려라」는 사냥 길드 2레벨부터
+func dark_battle(encounter: EncounterData, seed: int = -1) -> DarkBattleLogic:
+	var logic: DarkBattleLogic = DarkBattleLogic.from_encounter(encounter, self)
+	if seed >= 0:
+		logic.rng.seed = seed
+	else:
+		logic.rng.randomize()
+	logic.hold_open = guild_level() >= 2
+	return logic
+
+
 ## 즉결 (C-163): 전투 화면 없이 [자동]으로 끝까지 돌린 전투. 전투 화면과 같은 준비 (전체 명령 · 지휘 열림), 영주 차례 멈춤 없음.
 ## seed: 테스트에서 같은 시드로 비교 (-1 = 무작위)
-func instant_battle(encounter: EncounterData, command: int = -1, seed: int = -1) -> BattleLogic:
+func instant_battle(encounter: EncounterData, command: int = -1, seed: int = -1) -> BattleOutcome:
+	if encounter.dark_kind != "":  # 새 전투 (C-186 2-11): 「조심스러운 손」으로 끝까지
+		var dark_logic: DarkBattleLogic = dark_battle(encounter, seed)
+		dark_logic.ai_policy = DarkTypes.Policy.CAREFUL
+		dark_logic.run_to_end()
+		return dark_logic
 	var logic: BattleLogic = BattleLogic.from_encounter(encounter, self)
 	if seed >= 0:
 		logic.rng.seed = seed
@@ -1665,6 +1750,8 @@ func _refresh_hunter_units() -> void:
 		unit.beat = base.beat + (r.hunter_nimble_beat if Array(h.traits).has("h_nimble") else 0.0) + (r.hunter_slow_beat if Array(h.traits).has("h_slow") else 0.0)
 		unit.start_loyalty = 100
 		unit.gear_options = PackedStringArray(Array(h.traits))  # 동료 특성 (C-121): 전투가 장신구 효과처럼 읽음 (h_vampiric · h_undying …)
+		var dark_rules: DarkRules = DarkBattleLogic.load_rules()  # 새 전투 재주 (C-186 4-2): 이름 있는 동료 먼저, 없으면 직업
+		unit.talent = String(dark_rules.role_by_named.get(String(h.get("named", "")), dark_rules.role_by_job.get(String(h.job), "")))
 		Units.extra[unit.id] = unit
 		Units.templates[unit.id] = base.id
 
@@ -1728,6 +1815,7 @@ func depart() -> void:
 		return
 	departed = true  # HP는 낮에 다친 그대로 (C-017)
 	_dinner()
+	_take_carry()  # 지닌 피 (C-186 2-3): 식사 뒤 남은 창고 피에서
 	_use_night_items()
 	var amount: int = mini(15, _territory_rules().fatigue_departure) if night_bonuses().has("depart_fatigue_15") else _territory_rules().fatigue_departure
 	for unit in tonight_party():
@@ -3388,6 +3476,15 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 				territory.items[key] = maxi(int(territory.items.get(key, 0)) - int(night.stock_spent[key]), 0)
 			else:
 				territory.pay({key: int(night.stock_spent[key])})
+	if carried_tonight:  # 지닌 피 (C-186 2-3): 남은 것은 창고로 · 쫓겨 돌아오면 전부 잃음 (영주 HP가 0이었으면 1로, C-187)
+		var had: int = carried_blood
+		var back: int = _return_carry(night.routed)
+		if night.routed:
+			if had > 0:
+				night.notes.append("쫓겨 돌아오느라 지닌 피 %d을 잃었습니다." % had)
+			hp["lord"] = maxi(int(hp.get("lord", 1)), 1)
+		elif back > 0:
+			night.notes.append("남은 지닌 피 %d은 창고로 돌려놓았습니다." % back)
 	if night.blood_spent != 0:  # 지도 능력 · 제단에 쓴 영지 피 (C-053)
 		if territory != null:
 			territory.blood = maxi(territory.blood - night.blood_spent, 0)
@@ -4332,6 +4429,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "party_bram_set": party_bram_set, "oath_told": oath_told, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
+		"carried_blood": carried_blood, "carry_pick": carry_pick, "carried_tonight": carried_tonight,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
@@ -4417,6 +4515,9 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.blood_book[key] = int(bb[key])
 	run.memory_pick = String(d.get("memory_pick", ""))
 	run.thirst_gauge = float(d.get("thirst_gauge", 0.0))
+	run.carried_blood = int(d.get("carried_blood", 0))  # 지닌 피 (C-186 8-8): 밤 중단 저장에
+	run.carry_pick = int(d.get("carry_pick", 0))
+	run.carried_tonight = bool(d.get("carried_tonight", false))
 	run.memory_boss_day = int(d.get("memory_boss_day", -1))
 	run.portal_pick = String(d.get("portal_pick", ""))
 	run.dwarf_rage = int(d.get("dwarf_rage", 0))  # 옛 저장: 북 영지 분노만

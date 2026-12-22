@@ -4,5 +4,7 @@
 
 [resource]
 script = ExtResource("1_s")
+repeat_hunt_exp = 0.5
+repeat_hunt_loot = 0.7
 brush_chance = 0.3
 band_ends = PackedInt32Array(7, 14, 17)

@@ -33,6 +33,8 @@ var memories_gained: Array[String] = []
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
 var gold_mult: float = 1.0
 var blood_mult: float = 1.0
+## 경험치 배율 (C-186 8-1 반복 사냥, EncounterData.exp_mult)
+var exp_mult: float = 1.0
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0
 ## 「이긴 이유」: "이름|종류" → 수치. 종류 cover · block · heal · kill
@@ -169,6 +171,8 @@ func get_reward_exp() -> int:
 	var ratio: float = _exp_ratio()
 	if ratio != 1.0:
 		total = floori(total * ratio)
+	if exp_mult != 1.0:
+		total = floori(total * exp_mult)
 	return total
 
 

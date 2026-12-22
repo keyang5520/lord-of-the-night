@@ -9,5 +9,5 @@ display_name = "피의 순환"
 when = 1
 grade = 2
 tags = PackedStringArray("blood")
-value = 50.0
-effect_text = "영주 카드로 쓴 HP의 50%를 다음 기본 공격 피해에 더함"
+value = 10.0
+effect_text = "스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +10%"

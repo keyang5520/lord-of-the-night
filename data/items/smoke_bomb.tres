@@ -11,3 +11,5 @@ use_in = PackedStringArray("battle")
 effect = "escape_100"
 price = 40
 self_only = true
+dark_effect = "smoke"
+dark_value = 8

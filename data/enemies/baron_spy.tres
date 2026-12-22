@@ -19,6 +19,7 @@ basic_attack = ExtResource("1_ir8ug")
 skills = Array[ExtResource("2_7yq2m")]([ExtResource("4_n8yx6")])
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
+light_role = "coward"
 ai = 1
 faction = "empire"
 region = "frontier"

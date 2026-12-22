@@ -52,6 +52,8 @@ extends Resource
 @export var light_role: String = ""
 ## 빛잡이가 든 빛의 반지름 (0이면 DarkRules.torch_radius)
 @export var light_radius: float = 0.0
+## 동료 재주 id (trap · pull · torch_shot · grab · aid). 런이 사냥꾼 유닛을 만들 때 넣음. 비면 직업으로 (DarkRules.role_by_job)
+@export var talent: String = ""
 
 @export_group("적 전용")
 @export var ai: BattleTypes.Ai = BattleTypes.Ai.RANDOM

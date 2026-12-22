@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_nsggk"]
+
+[resource]
+script = ExtResource("1_nsggk")
+id = "east_road_01"
+display_name = "큰길 길목"
+region = "east"
+site = "road"
+pin_kinds = PackedStringArray("patrol", "caravan", "convoy", "scout", "ambush")
+light_kinds = PackedStringArray("campfire")
+light_spots = PackedVector2Array(700, 250)
+light_radii = PackedFloat32Array(105)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+ally_spots = PackedVector2Array(290, 215, 300, 300, 215, 255, 235, 180)
+enemy_spots = PackedVector2Array(640, 200, 640, 300, 700, 250, 740, 210, 740, 300, 690, 300)
+enemy_roles = PackedStringArray("", "", "", "", "", "")
+tracker_entry = Vector2(880, 120)
+tracker_spot = Vector2(790, 150)

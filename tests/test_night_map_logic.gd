@@ -14,6 +14,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 사냥 접근 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-186 단계 2)
 	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 16", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
@@ -748,6 +749,51 @@ func _test_auto_route() -> void:
 	next.battle_requested.connect(func(r2: Dictionary) -> void: asked.append(r2))
 	next.auto_step("w_t1", false)
 	_check(asked.is_empty() and next.site == "w_t1", "지나가기만 하면 안 싸움")
+	# 확보한 사냥터 (C-186 8-1, 사용자 2026-12-22): 직접 한 칸씩 가도 안 싸움 · [사냥한다]를 눌러야 · 보상이 줄어듦
+	var walk: NightMapLogic = _night(7)
+	walk.flags = hold.flags.duplicate()
+	walk.place_pins()
+	walk.night_length = 99999
+	walk.pins.erase("castle")
+	var walk_asked: Array = []
+	walk.battle_requested.connect(func(r3: Dictionary) -> void: walk_asked.append(r3))
+	_check(walk.is_repeat_hunt(walk.pin_at("w_t1")) and not walk._fights_on_arrival(walk.pin_at("w_t1")), "다시 채운 사냥 핀 = 반복 사냥 (도착해도 저절로 안 싸움)")
+	walk.move_to("w_t1")
+	_check(walk_asked.is_empty() and walk.site == "w_t1" and not walk.is_waiting_battle(), "옆 칸을 눌러 한 칸 가도 안 싸움 (자동 이동과 같게)")
+	var hunt_options: Array[Dictionary] = walk.pin_options()
+	var hunt_option: Dictionary = hunt_options[0] if not hunt_options.is_empty() else {}
+	_check(String(hunt_option.get("id", "")) == "fight" and String(hunt_option.get("label", "")) == "사냥한다" and bool(hunt_option.get("repeat", false)), "그 칸의 핀 창에 [사냥한다]")
+	_check(String(hunt_option.get("note", "")) == "이미 차지한 땅 — 경험치 50% · 피 · 금화 70%", "버튼 아래 작은 글 「%s」 (숫자는 규칙 값)" % String(hunt_option.get("note", "")))
+	_check(hunt_options.any(func(o: Dictionary) -> bool: return String(o.id) == "leave"), "떠나기도 있음 (안 싸우고 지나갈 수 있음)")
+	_check(walk.can_move("w_t2") and not walk.chain_target("w_t1"), "그 칸에서 그냥 떠날 수 있음 · 사냥 연쇄 대상이 아님")
+	walk.act("fight")
+	_check(walk_asked.size() == 1 and bool(walk_asked[0].get("repeat", false)) and is_equal_approx(float(walk_asked[0].get("exp_mult", 1.0)), 0.5)
+			and is_equal_approx(float(walk_asked[0].gold_mult), 0.7) and is_equal_approx(float(walk_asked[0].blood_mult), 0.7), "[사냥한다] → 전투 요청: 경험치 ×0.5 · 피 · 금화 ×0.7")
+	_check(String(walk_asked[0].get("repeat_note", "")) == "반복 사냥 — 경험치 50% · 피 · 금화 70%", "결과 창 한 줄 「%s」" % String(walk_asked[0].get("repeat_note", "")))
+	walk.rules.repeat_hunt_exp = 0.4
+	walk.rules.repeat_hunt_loot = 0.6
+	_check(walk.repeat_hunt_note() == "이미 차지한 땅 — 경험치 40% · 피 · 금화 60%", "안내 글은 규칙 값을 따라감")
+	walk.rules.repeat_hunt_exp = 0.5
+	walk.rules.repeat_hunt_loot = 0.7
+	var repeat_run := RunState.new(load("res://data/run/stage1_field.tres"))
+	repeat_run.start()
+	var repeat_enc: EncounterData = repeat_run.night_encounter(walk_asked[0])
+	var first_enc: EncounterData = repeat_run.night_encounter({"enemies": walk_asked[0].enemies, "enemy_level": walk_asked[0].enemy_level, "initiative": walk_asked[0].initiative})
+	var rewards: Array = []
+	for enc: EncounterData in [first_enc, repeat_enc]:
+		var fight := BattleLogic.from_encounter(enc, repeat_run)
+		for u in fight.units:
+			if u.team == BattleUnit.Team.ENEMY:
+				u.hp = 0
+		rewards.append([fight.get_reward_exp(), fight.get_reward_gold(), fight.get_blood_to_storage(), fight.get_reward_items()])
+	_check(rewards[1][0] == floori(rewards[0][0] * 0.5) and rewards[0][0] > 0, "반복 사냥 경험치 50%% (%d → %d)" % [rewards[0][0], rewards[1][0]])
+	_check(rewards[1][2] == roundi(rewards[0][2] * 0.7) and rewards[1][1] == roundi(rewards[0][1] * 0.7), "피 · 금화 70%% (피 %d → %d · 금화 %d → %d)" % [rewards[0][2], rewards[1][2], rewards[0][1], rewards[1][1]])
+	_check(rewards[1][3] == rewards[0][3] and repeat_enc.repeat_note != "" and first_enc.repeat_note == "", "아이템 드롭은 그대로 · 결과 창 한 줄은 반복 사냥에만")
+	walk.resolve_battle(BattleLogic.Result.VICTORY)
+	_check(walk.pin_at("w_t1").is_empty() or bool(walk.pins["w_t1"].get("done", false)), "이기면 그 밤엔 핀이 끝남 (다음 밤 다시 채움)")
+	var rc_pin: Dictionary = _pin("reclaim", "w_t1", ["wolf|wolf"])
+	walk.pins["w_t1"] = rc_pin
+	_check(not walk.is_repeat_hunt(rc_pin) and walk._fights_on_arrival(rc_pin), "되찾으러 온 무리는 반복 사냥이 아님 — 도착하면 싸움 (저절로 일어나는 전투는 되찾기뿐)")
 	next.rules.small_chance = "ambush:1"
 	next.day = 9
 	var said: Array = []

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_xcp66"]
+
+[resource]
+script = ExtResource("1_xcp66")
+id = "west_wood_02"
+display_name = "달 밝은 숲길"
+region = "west"
+site = "forest"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+moon = true
+cloud_spots = PackedFloat32Array(190, 520, 860)
+ally_spots = PackedVector2Array(270, 215, 280, 300, 190, 255, 205, 180)
+enemy_spots = PackedVector2Array(650, 180, 660, 320, 690, 250, 700, 210, 700, 300, 665, 285)
+enemy_roles = PackedStringArray("", "", "", "", "", "")
+tracker_entry = Vector2(880, 380)
+tracker_spot = Vector2(800, 340)

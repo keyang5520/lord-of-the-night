@@ -13,7 +13,8 @@ var _failures: int = 0
 func _init() -> void:
 	_run("빛 판정: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛 겹침 순서 (2-2)", _test_light)
 	_run("낚아채기: 피해 (방어 무시) · 재사용 3초 · 지닌 피 +1 / +2 · 상한 · 갈증 보너스 (2-3)", _test_snatch)
-	_run("불빛 안 낚아채기: 지닌 피 −2 · 모자라면 못 씀 (2-3)", _test_snatch_lit)
+	_run("불빛 안 낚아채기: 드러남 → 그 빛 안의 적에게 맞음 · 영주 HP 0 = 쫓겨 돌아옴 (C-187)", _test_snatch_lit)
+	_run("드러남 (C-187): 불빛 안 낚아채기 → 그 빛 안의 적이 영주를 침 · 어둠 속은 안 맞음 · HP 0 = 쫓겨 돌아옴", _test_exposed)
 	_run("목격: 같은 빛 안의 사람 적만 · 굳음 0.7초 · 달아남 · 빠져나가면 의심 (2-6)", _test_witness)
 	_run("추적자: 8초에 들어옴 · 낚아챈 자리에 횃불 · 재사용 4초 (2-5)", _test_tracker)
 	_run("스킬 3: 박쥐 장막 · 속삭임 · 피의 가호 (3-1)", _test_skills)
@@ -22,6 +23,10 @@ func _init() -> void:
 	_run("피해 공식 (옛 전투와 같은 함수) · 상태: 출혈 · 기절 · 약화 · 굳음 (2-7)", _test_damage_status)
 	_run("끝 3가지: 승리 · 패배 · 빛에 밀려남 · 새벽빛 (2-9 · 2-10)", _test_endings)
 	_run("보상: 옛 전투와 같은 값 · 뒤탈 없는 사냥 +20% (2-9)", _test_rewards)
+	_run("단계 2 · 동료 재주 5 (4-2): 덫 · 끌어내기 · 횃불 쏘기 · 붙잡기 · 응급 처치 · 향", _test_talents)
+	_run("단계 2 · 태도 2 · 표적 · 되받아침 · 특성 (2-4 · 4-1)", _test_orders)
+	_run("단계 2 · 아이템 · 제압 (2-12 · 2-3)", _test_items_subdue)
+	_run("단계 2 · 시작 셋 · 도망꾼 · 화약 · 달빛 · 왼쪽 어둠 (2-8 · 5-1 · 5-2 · 8-1)", _test_starts_roles)
 	_run("씨앗이 같으면 결과가 같음 · 스위치 (10-3)", _test_seed_switch)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -218,10 +223,10 @@ func _test_snatch_lit() -> void:
 	var foe: DarkUnit = _foe(logic, 0)
 	foe.pos = FIRE + Vector2(50, 0)
 	_check(logic.is_lit(foe.pos) and logic.snatch(foe), "불빛 안의 적도 낚아챌 수 있음 (지닌 피 4)")
-	_check(logic.carried_blood == 2 and foe.hp == 960 and logic.lit_snatches == 1, "지닌 피 −2 · 피해는 그대로 · 피는 안 참")
+	_check(logic.carried_blood == 4 and foe.hp == 960 and logic.lit_snatches == 1, "지닌 피 값 없음 (C-187) · 피해는 그대로 · 피는 안 참")
 	logic.carried_blood = 1
 	logic.run_for(3.0)
-	_check(logic.snatch_block_reason(foe) != "" and not logic.snatch(foe) and logic.carried_blood == 1, "지닌 피가 2보다 적으면 불빛 안은 못 낚아챔")
+	_check(logic.snatch_block_reason(foe) == "" and is_equal_approx(logic.lord_exposed, 0.0), "지닌 피가 적어도 불빛 안을 낚아챌 수 있음 · 드러남은 1.5초 뒤 끝남")
 	foe.pos = DARK_SPOT
 	_check(logic.snatch(foe), "같은 적이 어둠으로 나오면 낚아챌 수 있음")
 
@@ -288,7 +293,7 @@ func _test_witness() -> void:
 	_foe(dawn, 1).pos = Vector2(870, 100)
 	_check(dawn.is_lit(_foe(dawn, 0).pos) and dawn.witnesses_for(_foe(dawn, 0)).is_empty(), "새벽빛만 있는 곳: 불빛이지만 볼 사람 0")
 	dawn.snatch(_foe(dawn, 0))
-	_check(dawn.carried_blood == 8 and not _foe(dawn, 1).fleeing, "새벽빛 안에서 낚아채면 지닌 피 −2, 목격자는 없음")
+	_check(dawn.carried_blood == 10 and not _foe(dawn, 1).fleeing and dawn.get_lord().hp == 150, "새벽빛만 있는 곳: 목격자도 · 영주를 때릴 적도 없음")
 	# 짐승은 목격 대신 울음
 	var wolves: Array = [_data("늑대 하나", 1000, 10, {"faction": "beast", "speed": 0.001}), _data("늑대 둘", 300, 10, {"faction": "beast", "speed": 0.001}),
 		_data("먼 늑대", 300, 10, {"faction": "beast", "speed": 0.001}), _man("도적", 300, 10, {"speed": 0.001})]
@@ -686,8 +691,440 @@ func _test_seed_switch() -> void:
 	_check(seen.size() >= 4, "씨앗이 다르면 판이 달라짐 (%d가지)" % seen.size())
 	_check(_fight(3, DarkTypes.Policy.NONE) == _fight(3, DarkTypes.Policy.NONE), "손 안 씀도 같은 씨앗 = 같은 결과")
 	var rules: BattleRules = load("res://data/battle/rules.tres")
-	_check(rules.dark_kinds == PackedStringArray(["test"]), "스위치 dark_kinds = [\"test\"] (단계 1)")
-	_check(DarkBattleLogic.switched("test") and not DarkBattleLogic.switched("night") and not DarkBattleLogic.switched("crusade"), "test만 새 전투, 나머지 종류는 옛 전투")
+	_check(rules.dark_kinds == PackedStringArray(["test", "night"]), "스위치 dark_kinds = test · night (단계 2)")
+	_check(DarkBattleLogic.switched("test") and DarkBattleLogic.switched("night") and not DarkBattleLogic.switched("prologue") and not DarkBattleLogic.switched("strong") and not DarkBattleLogic.switched("crusade"), "test · night만 새 전투, 나머지 종류 (서장 · 강한 몹 · 교단 …)는 옛 전투")
+	DarkBattleLogic.kinds_override = PackedStringArray()
+	_check(not DarkBattleLogic.switched("night"), "테스트가 스위치를 고정할 수 있음 (옛 전투를 보는 옛 테스트용)")
+	DarkBattleLogic.kinds_override = null
 	var enc: EncounterData = load("res://data/encounters/dark/test_east_camp.tres")
 	var logic: BattleOutcome = DarkBattleLogic.from_encounter(enc)
 	_check(logic is BattleOutcome and BattleLogic.from_encounter(load("res://data/encounters/stage1_01.tres")) is BattleOutcome, "옛 · 새 전투 둘 다 BattleOutcome (밖이 읽는 결과 틀)")
+
+
+func _exposed_logic() -> DarkBattleLogic:
+	var d: DarkRules = _dark()
+	d.unnoticed_seconds = 999.0
+	var enemies: Array = [_man("표적", 1000, 10, {"speed": 0.001}), _man("두목", 500, 30, {"light_role": "boss", "ranged": true, "speed": 0.001}),
+		_data("곁의 늑대", 300, 20, {"faction": "beast", "speed": 0.001}), _data("먼 늑대", 300, 20, {"faction": "beast", "speed": 0.001}),
+		_data("어둠 속 늑대", 300, 20, {"faction": "beast", "speed": 0.001}), _man("본 도적", 300, 40, {"ranged": true, "speed": 0.001})]
+	var logic := _logic([_dummy()], enemies, 4, d)
+	_ally(logic, 0).pos = Vector2(40, 480)
+	_foe(logic, 0).pos = FIRE
+	_foe(logic, 1).pos = FIRE + Vector2(100, 0)
+	_foe(logic, 2).pos = FIRE + Vector2(0, 26)
+	_foe(logic, 3).pos = FIRE + Vector2(-100, 60)
+	_foe(logic, 4).pos = Vector2(200, 100)
+	_foe(logic, 5).pos = FIRE + Vector2(60, -80)
+	return logic
+
+
+func _test_exposed() -> void:
+	var logic := _exposed_logic()
+	var lord: BattleUnit = logic.get_lord()
+	var target: DarkUnit = _foe(logic, 0)
+	_check(lord != null and lord.hp == 150 and not logic.stage_units.has(lord), "영주 HP가 있음 (150) · 무대 위 유닛은 아님")
+	var hitters: Array[DarkUnit] = logic.attackers_for(target)
+	_check(hitters.size() == 3 and hitters.has(_foe(logic, 1)) and hitters.has(_foe(logic, 2)) and hitters.has(_foe(logic, 3)),
+			"미리보기: 때릴 적 3명 (같은 빛 안의 대장 · 짐승. 대상 · 빛 밖 · 보고 굳을 목격자는 아님)")
+	_check(logic.witnesses_for(target).size() == 1, "볼 사람 1명 (사람 적)")
+	_check(logic.snatch(target) and logic.carried_blood == 4, "불빛 안 낚아채기: 지닌 피 값 없음")
+	_check(is_equal_approx(logic.lord_exposed, 1.5) and logic.lord_spot == target.pos, "그 자리에 1.5초 드러남")
+	_check(_foe(logic, 5).fleeing, "사람 적은 보고 달아남 (그대로)")
+	logic.run_for(0.1)
+	_check(lord.hp == 150 - 30 - 23 and logic.lord_hits == 2, "원거리 (대장 30)는 바로 · 근접은 사거리 안의 늑대만 (울음 +15%% → 23): 영주 HP %d" % lord.hp)
+	logic.run_for(1.0)
+	_check(lord.hp == 97, "한 번 드러날 때 한 번씩만 맞음")
+	logic.run_for(0.5)
+	_check(is_equal_approx(logic.lord_exposed, 0.0), "1.5초 뒤 다시 어둠 속")
+	logic.run_for(3.0)
+	_foe(logic, 4).hp = 1000
+	logic.snatch(_foe(logic, 4))
+	logic.run_for(1.0)
+	_check(lord.hp == 97 and is_equal_approx(logic.lord_exposed, 0.0), "어둠 속 적을 낚아채면 안 드러나고 안 맞음")
+	_check(logic.get_result() == BattleOutcome.Result.ONGOING, "전투는 계속")
+	# 영주 방어력 · HP 0
+	var armored := _exposed_logic()
+	armored.get_lord().data.defense = 10
+	armored.snatch(_foe(armored, 0))
+	armored.run_for(0.1)
+	_check(armored.get_lord().hp == 150 - 20 - 13, "동료와 같은 피해 공식: 영주 방어력 10을 뺌 (30 → 20 · 23 → 13)")
+	var weak := _exposed_logic()
+	weak.get_lord().hp = 25
+	weak.snatch(_foe(weak, 0))
+	weak.run_for(0.1)
+	_check(weak.get_lord().hp == 0 and weak.lord_down and weak.get_result() == BattleOutcome.Result.DEFEAT and weak.is_routed(), "영주 HP 0 = 쫓겨 돌아옴 (동료 전멸과 같은 결과)")
+	_check(weak.result_title() == "영주가 쓰러졌다" and weak.get_injured_companions().is_empty(), "결과 창 제목 · 동료는 안 다침")
+	var flare := _exposed_logic()
+	_foe(flare, 4).pos = Vector2(200, 100)
+	_foe(flare, 3).pos = Vector2(215, 110)
+	flare.add_flare(Vector2(200, 100), Vector2(800, 100), 0.0)
+	flare.snatch(_foe(flare, 4))
+	flare.run_for(0.1)
+	_check(flare.lit_snatches == 1 and flare.get_lord().hp == 150 - 23, "꽂힌 횃불 빛도 불빛: 그 빛 안의 적에게 맞음")
+
+
+# ── 단계 2 ────────────────────────────────────────────
+
+## 전투 데이터를 손봐서 만드는 판 (선제 · 기습당함 · 칙령 …)
+func _logic2(allies: Array, enemies: Array, mod: Dictionary = {}, d: DarkRules = null) -> DarkBattleLogic:
+	var enc := EncounterData.new()
+	var party: Array[UnitData] = [_lord()]
+	for a: UnitData in allies:
+		party.append(a)
+	enc.party = party
+	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper|dh_bless"])
+	var foes: Array[UnitData] = []
+	for e: UnitData in enemies:
+		foes.append(e)
+	enc.enemies = foes
+	enc.carried_blood = 5
+	for key: String in mod:
+		enc.set(key, mod[key])
+	var logic := DarkBattleLogic.from_encounter(enc, null, d if d != null else _quiet())
+	logic.rng.seed = 1
+	logic.start()
+	return logic
+
+
+## 적이 안 움직이고 재주 대기가 0인 규칙
+func _quiet() -> DarkRules:
+	var d: DarkRules = _dark()
+	d.unnoticed_seconds = 999.0
+	d.talent_start_ratio = 0.0
+	return d
+
+
+func _still(unit_name: String, hp: int = 1000, props: Dictionary = {}) -> UnitData:
+	var base: Dictionary = {"speed": 0.001}
+	base.merge(props, true)
+	return _man(unit_name, hp, 10, base)
+
+
+func _item(effect: String, value: int, target: String = "ally") -> ItemData:
+	var item := ItemData.new()
+	item.id = effect
+	item.display_name = effect
+	item.use_in = PackedStringArray(["battle"])
+	item.effect = effect
+	item.value = value
+	item.self_only = target == "self"
+	return item
+
+
+func _test_talents() -> void:
+	# 덫 놓기 (궁수 · 브람)
+	var trap := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
+	var bram: DarkUnit = _ally(trap, 0)
+	var foe: DarkUnit = _foe(trap, 0)
+	bram.pos = Vector2(200, 250)
+	foe.pos = FIRE
+	_check(bram.talent == "trap" and bram.traps_left == 2 and bram.talent_star == 1, "궁수 = 덫 놓기 ★1: 전투에 2개")
+	trap.run_for(0.1)
+	_check(trap.traps.size() == 1 and bram.traps_left == 1 and (trap.traps[0].pos as Vector2).distance_to(Vector2(280, 250)) < 1.0 and is_equal_approx(bram.talent_cd, 10.0), "자기 앞 (적 쪽) 어둠 80 지점에 덫 · 대기 10초")
+	foe.pos = trap.traps[0].pos
+	foe.speed = 80.0
+	foe.noticed = true
+	trap.run_for(0.1)
+	var held_at: Vector2 = foe.pos
+	_check(trap.traps.is_empty() and foe.rooted > 2.8, "밟으면 발 묶임 3초")
+	bram.pos = Vector2(100, 480)
+	trap.run_for(2.0)
+	_check(foe.pos.distance_to(held_at) < 13.0, "발 묶인 동안 못 움직임 (%.1f)" % foe.pos.distance_to(held_at))
+	trap.run_for(2.0)
+	_check(foe.pos.distance_to(held_at) > 20.0, "3초 뒤 풀림")
+	var trap2 := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "star": 2})], [_still("도적")])
+	_check(_ally(trap2, 0).traps_left == 3 and is_equal_approx(DarkRules.by_star_f(trap2.dark.trap_root, 2), 4.0), "★2: 덫 3개 · 발 묶임 4초")
+	# 끌어내기 (전사 · 브란)
+	var pull := _logic2([_data("브란", 500, 10, {"job": "warrior"})], [_still("도적 하나"), _still("도적 둘"), _still("도적 셋"), _still("어둠 속 도적")])
+	var bran: DarkUnit = _ally(pull, 0)
+	bran.pos = Vector2(430, 250)
+	_foe(pull, 0).pos = FIRE + Vector2(-100, 0)
+	_foe(pull, 1).pos = FIRE + Vector2(-80, 40)
+	_foe(pull, 2).pos = FIRE + Vector2(100, 0)
+	_foe(pull, 3).pos = Vector2(300, 100)
+	pull.run_for(0.1)
+	_check(_foe(pull, 0).taunt_by == bran and _foe(pull, 1).taunt_by == bran and _foe(pull, 2).taunt_left <= 0.0 and _foe(pull, 3).taunt_left <= 0.0, "가장 가까운 불빛 안의 적 2명 도발 (어둠 속 적 · 셋째는 아님)")
+	_check(bran.pulling > 5.8 and is_equal_approx(bran.pull_cut, 0.3) and is_equal_approx(bran.talent_cd, 14.0), "6초 · 받는 피해 −30% · 대기 14초")
+	var hp0: int = bran.hp
+	pull.attack_with(_foe(pull, 0), _foe(pull, 0).data.basic_attack, bran)
+	_check(hp0 - bran.hp == 7, "끌어내는 동안 받는 피해 10 → 7")
+	_foe(pull, 0).speed = 80.0
+	var from_x: float = _foe(pull, 0).pos.x
+	bran.pos = Vector2(520, 250)
+	pull.run_for(3.0)
+	_check(not pull.is_lit(bran.pos) and bran.pos.x < 500.0 and _foe(pull, 0).pos.x < from_x - 10.0, "어둠으로 물러나고, 도발된 적이 쫓아 나옴 (%.0f → %.0f)" % [from_x, _foe(pull, 0).pos.x])
+	# 횃불 쏘기 (세라)
+	var shot := _logic2([_data("세라", 300, 10, {"talent": "torch_shot", "ranged": true, "speed": 0.001})], [_still("자경단", 1000, {"light_role": "torch"}), _still("정찰병", 1000, {"light_role": "tracker"})])
+	_ally(shot, 0).pos = Vector2(60, 470)
+	_foe(shot, 0).pos = Vector2(300, 100)
+	_check(shot.is_lit(Vector2(300, 150)), "든 횃불이 켜져 있음")
+	shot.run_for(0.1)
+	_check(not shot.is_lit(Vector2(300, 150)) and _foe(shot, 0).torch_off > 7.8 and is_equal_approx(_ally(shot, 0).talent_cd, 9.0), "횃불 쏘기: 든 횃불 8초 꺼짐 · 대기 9초")
+	shot.run_for(8.0)
+	var thrown: int = 0
+	for i in 40:
+		shot.flare_cd = 0.0
+		shot.flares.clear()
+		shot._tracker_throw(Vector2(200, 300))
+		thrown += shot.flares.size()
+	_check(thrown > 8 and thrown < 32, "날아오는 추적자의 횃불을 50%%쯤 떨굼 (40번 중 %d번 꽂힘)" % thrown)
+	# 붙잡기 (암살자 · 카스)
+	var grab := _logic2([_data("카스", 300, 10, {"job": "assassin"})], [_still("달아나는 자", 1000, {"speed": 40.0}), _still("과녁")])
+	var kas: DarkUnit = _ally(grab, 0)
+	kas.pos = Vector2(200, 250)
+	var runner: DarkUnit = _foe(grab, 0)
+	runner.pos = Vector2(420, 250)
+	runner.fleeing = true
+	_foe(grab, 1).pos = Vector2(200, 60)
+	grab.run_for(0.1)
+	_check(kas.grab_target == runner, "달아나는 적이 있으면 붙잡으러 감 (가까운 다른 적보다 먼저)")
+	var x0: float = kas.pos.x
+	grab.run_for(1.0)
+	_check(kas.pos.x - x0 > 100.0, "걸음 ×2 (1초에 %.0f)" % (kas.pos.x - x0))
+	grab.run_for(2.0)
+	_check(runner.has_status(BattleTypes.Status.STUN) or runner.hp < 1000, "붙으면 기절 1.5초")
+	kas.pos = Vector2(100, 100)
+	_foe(grab, 1).pos = Vector2(120, 100)
+	var mark_hp: int = _foe(grab, 1).hp
+	grab.attack_with(kas, kas.data.basic_attack, _foe(grab, 1))
+	_check(mark_hp - _foe(grab, 1).hp == 13, "어둠 속 공격 +30% (10 → 13)")
+	# 응급 처치 · 향 피우기 (힐러 · 엘린)
+	var aid := _logic2([_data("엘린", 200, 5, {"job": "healer", "ranged": true, "speed": 0.001}), _data("다친 동료", 300, 5, {"speed": 0.001})], [_still("도적 하나"), _still("도적 둘")])
+	_ally(aid, 0).pos = Vector2(200, 250)
+	_ally(aid, 1).pos = Vector2(180, 300)
+	_ally(aid, 1).hp = 100
+	_foe(aid, 0).pos = FIRE
+	_foe(aid, 1).pos = FIRE + Vector2(30, 30)
+	aid.run_for(0.1)
+	_check(_ally(aid, 1).hp == 150 and is_equal_approx(_ally(aid, 0).talent_cd, 8.0), "응급 처치: HP가 가장 낮은 동료 +50 · 대기 8초")
+	_check(aid.dark_zones.size() == 1 and is_equal_approx((aid.dark_zones[0].pos as Vector2).distance_to(FIRE), 150.0) and (aid.dark_zones[0].pos as Vector2).x < FIRE.x and is_equal_approx(_ally(aid, 0).incense_cd, 18.0),
+			"향 피우기: 적이 가장 많은 빛의 (동료 쪽) 가장자리에 어둠 구역 · 대기 18초")
+	_check(not aid.is_lit(FIRE + Vector2(-120, 0)) and aid.is_lit(FIRE), "연기 안은 어둠, 불 한가운데는 그대로 불빛")
+	_check(aid.use_role(_ally(aid, 1)) == false and aid.use_role(_ally(aid, 0), true), "재주 없는 동료는 못 씀 · 밖에서 시키면 (forced) 대기와 상관없이 씀")
+	var roles: DarkRules = DarkBattleLogic.load_rules()
+	_check(String(roles.role_by_named.get("h_sera", "")) == "torch_shot" and String(roles.role_by_job.get("warrior", "")) == "pull" and not roles.role_by_job.has("buffer"), "재주 표: 이름 있는 동료 먼저 · 없으면 직업 (버퍼 · 수인은 재주 없음)")
+
+
+func _test_orders() -> void:
+	# 태도
+	var d: DarkRules = _quiet()
+	var stay := _logic2([_data("전사", 500, 10)], [_still("도적")], {}, d)
+	var ally: DarkUnit = _ally(stay, 0)
+	_foe(stay, 0).pos = FIRE
+	_check(stay.set_hold(true) and stay.hold, "태도 「기다려라」")
+	stay.run_for(10.0)
+	_check(not stay.is_lit(ally.pos) and ally.pos.distance_to(FIRE) < 190.0 and ally.pos.distance_to(FIRE) >= 150.0, "기다려라: 불빛 가장자리에서 멈춤 (불에서 %.0f)" % ally.pos.distance_to(FIRE))
+	stay.set_hold(false)
+	stay.run_for(4.0)
+	_check(stay.is_lit(ally.pos), "들어가라 (기본): 불빛 안까지 쫓음")
+	stay.set_hold(true)
+	stay.run_for(3.0)
+	_check(not stay.is_lit(ally.pos), "불빛 안에서 「기다려라」 → 어둠으로 물러남")
+	stay.hold_open = false
+	stay.hold = false
+	_check(not stay.set_hold(true) and not stay.hold, "「기다려라」가 안 열렸으면 (사냥 길드 1레벨) 못 켬")
+	# 표적
+	var aim := _logic2([_data("전사", 500, 10)], [_still("가까운 적"), _still("먼 적")], {}, d)
+	_ally(aim, 0).pos = Vector2(300, 250)
+	_foe(aim, 0).pos = Vector2(400, 250)
+	_foe(aim, 1).pos = Vector2(300, 450)
+	aim.set_focus(_foe(aim, 1))
+	aim.run_for(2.0)
+	_check(aim.focus_target == _foe(aim, 1) and _ally(aim, 0).pos.y > 330.0, "표적: 가까운 적을 두고 표적부터")
+	aim.set_focus(_foe(aim, 1))
+	_check(aim.focus_target == null, "같은 적을 다시 고르면 끔")
+	aim.set_focus(_foe(aim, 1))
+	_foe(aim, 1).hp = 0
+	aim.run_for(0.2)
+	_check(aim.focus_target == null, "표적이 쓰러지면 풀림")
+	# 되받아침
+	var back := _logic2([_data("전사", 500, 10, {"job": "warrior", "talent": "none"})], [_still("도적", 1000, {"defense": 0})], {}, d)
+	_ally(back, 0).pos = Vector2(300, 250)
+	_foe(back, 0).pos = Vector2(320, 250)
+	var foe_hp: int = _foe(back, 0).hp
+	back.attack_with(_foe(back, 0), _foe(back, 0).data.basic_attack, _ally(back, 0))
+	_check(foe_hp - _foe(back, 0).hp == 10 and is_equal_approx(_ally(back, 0).counter_wait, 4.0), "전사: 맞으면 바로 되받아침 (10) · 4초 쉼")
+	back.attack_with(_foe(back, 0), _foe(back, 0).data.basic_attack, _ally(back, 0))
+	_check(foe_hp - _foe(back, 0).hp == 10, "쉬는 동안은 다시 안 함")
+	var plain := _logic2([_data("궁수", 500, 10, {"job": "archer", "talent": "none"})], [_still("도적")], {}, d)
+	_ally(plain, 0).pos = Vector2(300, 250)
+	_foe(plain, 0).pos = Vector2(320, 250)
+	plain.attack_with(_foe(plain, 0), _foe(plain, 0).data.basic_attack, _ally(plain, 0))
+	_check(_foe(plain, 0).hp == 1000, "궁수는 되받아침이 없음")
+	# 특성
+	var traits := _logic2([_data("겁쟁이", 100, 10, {"gear_options": PackedStringArray(["h_coward"])}), _data("불사", 100, 10, {"gear_options": PackedStringArray(["h_undying", "h_blood_oath"]), "speed": 0.001})], [_still("도적")], {}, d)
+	var coward: DarkUnit = _ally(traits, 0)
+	coward.pos = FIRE + Vector2(-60, 0)
+	coward.hp = 20
+	_foe(traits, 0).pos = FIRE + Vector2(100, 0)
+	traits.run_for(3.0)
+	_check(not traits.is_lit(coward.pos), "겁쟁이: HP 30% 아래면 어둠으로 물러남")
+	var tough: DarkUnit = _ally(traits, 1)
+	traits._damage(tough, 500, null, {})
+	_check(tough.hp == 1 and tough.is_active(), "불사: 전투에 한 번 HP 1로 버팀")
+	traits._damage(tough, 500, null, {})
+	_check(tough.hp == 0, "두 번째는 쓰러짐")
+	tough.hp = 50
+	traits.carried_blood = 3
+	tough.pos = Vector2(100, 100)
+	_foe(traits, 0).pos = Vector2(120, 100)
+	var h0: int = _foe(traits, 0).hp
+	traits.attack_with(tough, tough.data.basic_attack, _foe(traits, 0))
+	_check(h0 - _foe(traits, 0).hp == 13, "피의 맹세: 지닌 피 3 이하면 공격 +30% (10 → 13)")
+
+
+func _test_items_subdue() -> void:
+	var d: DarkRules = _quiet()
+	var logic := _logic2([_data("전사", 300, 10, {"speed": 0.001}), _data("궁수", 200, 10, {"speed": 0.001})], [_still("도적 하나", 1000, {"weaknesses": [BattleTypes.Element.FIRE] as Array[BattleTypes.Element]}), _still("도적 둘")], {}, d)
+	_ally(logic, 0).pos = Vector2(60, 470)
+	_ally(logic, 1).pos = Vector2(100, 470)
+	_foe(logic, 0).pos = Vector2(300, 150)
+	_foe(logic, 1).pos = Vector2(340, 170)
+	var potion: ItemData = _item("heal_hp", 40)
+	var smoke: ItemData = _item("escape_100", 0, "self")
+	smoke.dark_effect = "smoke"
+	smoke.dark_value = 8
+	var flask: ItemData = _item("damage_fire", 30, "enemy_all")
+	var holy: ItemData = _item("damage_silver", 45, "enemy_single")
+	var incense: ItemData = _item("revive", 30)
+	var pouch: ItemData = _item("heal_hp_pct", 30, "self")
+	var odd: ItemData = _item("gather_bonus", 1)
+	for item: ItemData in [potion, smoke, flask, holy, incense, pouch, odd]:
+		logic.add_item(item, 2)
+	_check(DarkBattleLogic.item_usable(smoke) and DarkBattleLogic.item_usable(flask) and not DarkBattleLogic.item_usable(odd), "새 전투에서 쓸 수 있는 아이템: 연막탄 · 화염병 … (모르는 효과는 못 씀)")
+	_check(logic.item_target_kind(potion) == "ally" and logic.item_target_kind(smoke) == "spot" and logic.item_target_kind(holy) == "enemy", "대상 종류: 동료 · 자리 · 적")
+	_ally(logic, 1).hp = 100
+	_check(logic.use_item(potion) and _ally(logic, 1).hp == 140 and int(logic.item_counts[potion]) == 1, "회복약: 안 고르면 가장 다친 동료 +40")
+	_check(is_equal_approx(logic.item_cd, 5.0) and not logic.use_item(potion) and logic.item_block_reason(smoke) != "", "아이템끼리 재사용 5초")
+	logic.run_for(5.0)
+	_check(logic.is_lit(FIRE) and logic.use_item(smoke, null, FIRE) and not logic.is_lit(FIRE), "연막탄: 찍은 자리가 8초 어둠 (모닥불 한가운데도)")
+	logic.run_for(5.0)
+	_check(logic.use_item(flask, null, Vector2(310, 160)) and _foe(logic, 0).hp == 1000 - 45 and _foe(logic, 1).hp == 970, "화염병: 찍은 자리 반지름 110 피해 (약점 ×1.5)")
+	_check(logic.is_lit(Vector2(310, 160)), "… + 불길 (빛) = 양날")
+	logic.run_for(4.1)
+	_check(not logic.is_lit(Vector2(310, 160)), "불길은 4초 뒤 꺼짐")
+	logic.run_for(1.0)
+	_check(not logic.use_item(holy) and logic.use_item(holy, _foe(logic, 1)) and _foe(logic, 1).hp == 970 - 45 and logic.carried_blood == 4, "성수: 적을 찍어야 · 은 피해 45 · 지닌 피 −1")
+	logic.run_for(5.0)
+	_ally(logic, 0).hp = 0
+	_check(logic.use_item(incense) and _ally(logic, 0).hp == 90 and _ally(logic, 0).on_stage(), "되살림 향: 쓰러진 동료를 HP 30%로")
+	logic.run_for(5.0)
+	_ally(logic, 0).hp = 0
+	_check(logic.item_block_reason(incense) != "", "전투에 한 번")
+	logic.get_lord().hp = 50
+	_check(logic.use_item(pouch) and logic.get_lord().hp == 95, "피 주머니: 영주 HP 30% 회복 (C-187, 그대로)")
+	# 제압
+	var cap := _logic2([_dummy()], [_still("도적", 30, {"reward_blood": 3}), _data("늑대", 30, 10, {"faction": "beast", "speed": 0.001})], {}, d)
+	_foe(cap, 0).pos = DARK_SPOT
+	_foe(cap, 1).pos = DARK_SPOT + Vector2(0, 80)
+	cap.set_subdue(true)
+	_check(cap.can_subdue(_foe(cap, 0)) and not cap.can_subdue(_foe(cap, 1)), "제압할 수 있는 것은 사람 적")
+	cap.snatch(_foe(cap, 0))
+	_check(_foe(cap, 0).subdued and _foe(cap, 0).hp == 1 and not _foe(cap, 0).on_stage() and cap.carried_blood == 5, "「제압」을 켠 채 낚아채 쓰러뜨리면 포로 (지닌 피 없음)")
+	cap.snatch_cd = 0.0
+	cap.snatch(_foe(cap, 1))
+	_check(cap.get_result() == BattleOutcome.Result.VICTORY and cap.get_subdued_enemies().size() == 1 and cap.get_looted_enemies().size() == 1 and cap.get_reward_blood() == roundi(0 * 1.2), "승리 · 포로 1 · 전리품은 쓰러뜨린 늑대만 (포로는 피 · 금화 없음)")
+
+
+func _test_starts_roles() -> void:
+	var d: DarkRules = _dark()
+	d.talent_start_ratio = 0.0
+	# 선제
+	var amb := _logic2([_dummy()], [_still("도적", 1000, {"speed": 80.0})], {"ambush": true, "edicts": {"shadow_back": 25.0}}, d)
+	_foe(amb, 0).pos = DARK_SPOT
+	_check(is_equal_approx(amb.unnoticed_seconds(), 12.0), "선제: 12초 동안 못 알아챔")
+	_check(amb.snatch(_foe(amb, 0)) and _foe(amb, 0).hp == 1000 - 50, "칙령 「등 뒤의 그림자」: 선제 전투 낚아채기 피해 +25% (40 → 50)")
+	_check(is_equal_approx(amb.snatch_cd, 0.0) and amb.snatch(_foe(amb, 0)) and is_equal_approx(amb.snatch_cd, 3.0), "첫 낚아채기는 재사용 없음 · 둘째부터 3초")
+	var first := _logic2([_dummy()], [_still("도적")], {}, d)
+	_check(is_equal_approx(first.unnoticed_seconds(), 5.0), "먼저 공격: 5초")
+	# 기습당함
+	var sur := _logic2([_data("전사", 500, 10), _data("궁수", 300, 10, {"ranged": true})], [_man("도적 하나", 300), _man("도적 둘", 300), _man("자경단", 300, 10, {"light_role": "torch"}), _man("정찰병", 300, 10, {"light_role": "tracker"})], {"enemy_first": true}, d)
+	var center: Vector2 = (_ally(sur, 0).pos + _ally(sur, 1).pos) / 2.0
+	var near: bool = true
+	for i in 3:
+		near = near and _foe(sur, i).pos.distance_to(center) < 130.0 and _foe(sur, i).noticed
+	_check(near and is_equal_approx(sur.unnoticed_seconds(), 0.0), "기습당함: 적 (빛잡이도)이 이미 동료를 둘러싸고 시작")
+	_check(_foe(sur, 3).entered and _foe(sur, 3).pos == _foe(sur, 3).post, "추적자는 처음부터 나와 있음")
+	# 도망꾼
+	d.unnoticed_seconds = 1.0
+	var run := _logic2([_dummy()], [_man("bandit_accountant", 300, 10, {"light_role": "coward", "reward_gold": 9}), _still("도적", 30, {"reward_gold": 5})], {}, d)
+	_ally(run, 0).pos = Vector2(40, 480)
+	_foe(run, 1).pos = DARK_SPOT
+	run.run_for(1.2)
+	_check(_foe(run, 0).fleeing and _foe(run, 0).coward_run, "도망꾼: 싸움이 시작되면 (알아채면) 바로 달아남")
+	run.run_for(12.0)
+	_check(_foe(run, 0).escaped and run.runners_escaped.size() == 1 and run.witness_escaped == 0 and run.get_suspicion() == 0, "빠져나가도 목격자는 아님 (의심 없음)")
+	run.snatch(_foe(run, 1))
+	_check(run.get_result() == BattleOutcome.Result.VICTORY and run.get_reward_gold() == 0 and not run.is_clean(), "회계를 놓치면 그 전투 금화 보상 없음 · 뒤탈 없는 사냥 아님")
+	var spy := _logic2([_dummy()], [_man("baron_spy", 300, 10, {"light_role": "coward"})], {}, d)
+	spy.run_for(15.0)
+	_check(spy.spies_escaped() == 1 and spy.get_suspicion() == 5, "끄나풀을 놓치면 의심 +5")
+	# 화약
+	d.unnoticed_seconds = 0.0
+	var pow := _logic2([_data("과녁", 5000, 0, {"speed": 0.001})], [_man("화약 도적", 300, 10, {"light_role": "powder", "ranged": true, "speed": 0.001}), _still("도적")], {}, d)
+	_ally(pow, 0).pos = Vector2(200, 250)
+	_foe(pow, 0).pos = Vector2(380, 250)
+	_foe(pow, 1).pos = Vector2(100, 60)
+	pow.run_for(5.2)
+	_check(pow.is_lit(Vector2(200, 250)) and pow.dazzle > 0.0 and pow.snatch_block_reason(_foe(pow, 1)) != "", "화약: 섬광 (빛) + 영주 눈부심 — 그동안 낚아채기를 못 씀")
+	pow.run_for(2.2)
+	_check(not pow.is_lit(Vector2(200, 250)) and pow.in_dark_zone(Vector2(200, 250)) and pow.snatch_block_reason(_foe(pow, 1)) == "", "2초 뒤 연기 = 어둠 · 눈부심 풀림")
+	# 달빛 + 구름 그림자 · 왼쪽 어둠
+	var west: EncounterData = EncounterData.new()
+	var wparty: Array[UnitData] = [_lord(), _dummy()]
+	west.party = wparty
+	var wfoes: Array[UnitData] = [_data("늑대", 300, 10, {"faction": "beast", "speed": 0.001}), _still("도적"), _still("그림자 속 도적")]
+	west.enemies = wfoes
+	west.stage = "west_wood_01"
+	west.carried_blood = 5
+	var moon := DarkBattleLogic.from_encounter(west, null, _quiet())
+	moon.rng.seed = 1
+	moon.start()
+	_check(moon.moon and moon.clouds.size() == 2 and moon.has_fixed_light(), "서쪽 무대: 달빛 + 구름 그림자 2")
+	var cloud_x: float = float(moon.clouds[0].x)
+	_check(moon.is_lit(Vector2(760, 200)) != moon.is_lit(Vector2(cloud_x, 200)) and not moon.is_lit(Vector2(cloud_x, 200)), "달빛 아래는 불빛, 구름 그림자 아래만 어둠")
+	_check(moon.skill_block_reason(DarkLordAi.skill_of(moon, "dh_veil")) != "", "끌 불이 없음: 박쥐 장막이 안 통함")
+	moon.run_for(2.0)
+	_check(is_equal_approx(float(moon.clouds[0].x), cloud_x + 50.0), "구름 그림자는 초당 25로 흘러감")
+	_foe(moon, 0).pos = Vector2(700, 200)
+	_foe(moon, 1).pos = Vector2(860, 400)
+	_foe(moon, 2).pos = Vector2(float(moon.clouds[0].x), 300)
+	_check(moon.witnesses_for(_foe(moon, 0)) == ([_foe(moon, 1)] as Array[DarkUnit]), "달빛 아래에서 낚아채면 같은 달 아래의 사람 적이 봄 (그림자 속은 못 봄)")
+	moon.left_dark = 150.0
+	_check(not moon.is_lit(Vector2(100, 200)) or moon.moon_lit(Vector2(100, 200)) == false, "불 꺼진 땅 옆: 무대 왼쪽 150은 못 밝히는 어둠")
+	moon.clouds.clear()
+	_check(not moon.is_lit(Vector2(100, 200)) and moon.is_lit(Vector2(200, 200)), "… 달빛도 못 밝힘 (그 밖은 달빛)")
+	# 칙령 · 불사의 관
+	var ed := _logic2([_data("전사", 100, 0, {"speed": 0.001})], [_still("도적", 1000)], {"edicts": {"undying_coffin": 30.0, "blood_cycle": 10.0, "blood_pact": 30.0, "cold_gaze": 5.0, "benevolent_lord": 10.0}}, _quiet())
+	_check(_foe(ed, 0).has_status(BattleTypes.Status.WEAKEN), "칙령 「차가운 눈빛」: 가장 강한 적 약화")
+	ed.use_skill(DarkLordAi.skill_of(ed, "dh_veil"))
+	_check(is_equal_approx(float(ed.skill_cd["dh_veil"]), 8.0 * 0.7) and is_equal_approx(ed.cycle_pending, 20.0), "「핏빛 계약」 스킬 재사용 −30% · 「피의 순환」 쓴 지닌 피 2 → 다음 낚아채기 +20%")
+	_foe(ed, 0).pos = DARK_SPOT
+	ed.snatch(_foe(ed, 0))
+	_check(_foe(ed, 0).hp == 1000 - 53 and is_equal_approx(ed.cycle_pending, 0.0), "… 낚아채기 44 (갈증) × 1.2 = 53 · 한 번 쓰면 사라짐")
+	# 밤의 행군 · 통치 저울 기본 효과 (공포의 기운 · 영지의 기도)
+	var slow_rules: DarkRules = _quiet()
+	slow_rules.skill_start_ratio = 0.5
+	var cold := _logic2([_dummy()], [_still("도적")], {"ambush": true}, slow_rules)
+	var march := _logic2([_dummy()], [_still("도적")], {"ambush": true, "edicts": {"night_march": 1.0}}, slow_rules)
+	var march_first := _logic2([_dummy()], [_still("도적")], {"edicts": {"night_march": 1.0}}, slow_rules)
+	_check(is_equal_approx(float(cold.skill_cd["dh_veil"]), 4.0) and is_equal_approx(float(march.skill_cd["dh_veil"]), 0.0) and is_equal_approx(float(march.skill_cd["dh_bless"]), 0.0),
+			"칙령 「밤의 행군」: 선제 전투에서 스킬 칸이 모두 찬 채 시작 (스킬이 덜 찬 채 시작하는 규칙 값일 때)")
+	_check(is_equal_approx(float(march_first.skill_cd["dh_veil"]), 4.0), "… 선제가 아니면 안 걸림")
+	_check(is_equal_approx(DarkBattleLogic.load_rules().skill_start_ratio, 0.0) and is_equal_approx(float(_logic2([_dummy()], [_still("도적")]).skill_cd["dh_veil"]), 0.0), "지금 규칙 값은 0: 스킬은 늘 찬 채 시작")
+	var dread := _logic2([_dummy()], [_still("도적 하나"), _still("도적 둘")], {"edicts": {"dread_aura": 3.0}}, _quiet())
+	_check(_foe(dread, 0).has_status(BattleTypes.Status.WEAKEN) and _foe(dread, 1).has_status(BattleTypes.Status.WEAKEN), "통치 저울 「공포의 기운」 (저울 −50↓ · 칙령): 시작 때 적 전원 약화")
+	dread.run_for(3.2)
+	_check(not _foe(dread, 0).has_status(BattleTypes.Status.WEAKEN), "3초 뒤 풀림")
+	var pray := _exposed_logic()
+	pray.edicts = {"land_prayer": 20.0}
+	pray.get_lord().hp = 70
+	pray.snatch(_foe(pray, 0))
+	pray.run_for(0.1)
+	_check(pray.prayer_used and pray.get_lord().hp > 0 and pray.get_lord().shield > 0, "통치 저울 「영지의 기도」 (저울 +50↑): 영주 HP가 30% 아래로 떨어지면 밤에 한 번 보호막 (HP %d · 보호막 %d)" % [pray.get_lord().hp, pray.get_lord().shield])
+	_ally(ed, 0).hp = 0
+	ed.run_for(0.1)
+	_check(ed.get_result() == BattleOutcome.Result.ONGOING and _ally(ed, 0).hp == 30 and ed.coffin_used, "「불사의 관」: 동료가 전멸하면 한 번 HP 30%로 일어남")
+	_ally(ed, 0).hp = 0
+	ed.run_for(0.1)
+	_check(ed.get_result() == BattleOutcome.Result.DEFEAT, "두 번째는 패배")
