@@ -40,7 +40,12 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.spawn_jitter = 0.0
-	d.unnoticed_seconds = 999.0  # 적이 제자리에 서 있게
+	d.attack_start_jitter = 0.0
+	d.lord_hit_mult = 1.0
+	d.lord_exposed_sec = 1.5
+	d.ai_bless_one_ratio = 0.0
+	d.ai_spare_blood = 0
+	d.unnoticed_seconds = 0.0  # 적은 걸음이 거의 0이라 제자리 (AI는 적이 알아챈 뒤에만 박쥐 장막을 씀)
 	return d
 
 

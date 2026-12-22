@@ -25,7 +25,11 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 		return true
 	if not dark_foes(logic).is_empty():
 		return _bless(logic)
-	# ③ 어둠 속에 아무도 없음: 박쥐 장막 → 속삭임 (지닌 피가 넉넉할 때만)
+	if _bless(logic):  # ④ 동료가 위험하면 피의 가호부터 (지닌 피를 장막에 먼저 써 버리지 않게)
+		return true
+	# ③ 어둠 속에 아무도 없음: 박쥐 장막 → 속삭임 (지닌 피가 넉넉할 때만). 적이 아직 동료를 못 알아챈 동안은 아낌 (불이 다시 켜질 때쯤에야 싸움이 붙음)
+	if logic.time + 0.0001 < logic.unnoticed_seconds():
+		return false
 	var veil: SkillData = skill_of(logic, "dh_veil")
 	if veil != null and _spare(logic, veil) and logic.use_skill(veil):
 		return true
@@ -71,7 +75,11 @@ static func _bless(logic: DarkBattleLogic) -> bool:
 		if unit.is_ally():
 			hp += maxi(unit.hp, 0)
 			max_hp += unit.data.max_hp
-	if max_hp <= 0 or float(hp) / max_hp >= logic.dark.ai_bless_hp_ratio:
+	var one_low: bool = false
+	for unit in logic.stage_units:
+		if unit.is_ally() and unit.on_stage() and unit.hp_ratio() < logic.dark.ai_bless_one_ratio:
+			one_low = true
+	if max_hp <= 0 or (float(hp) / max_hp >= logic.dark.ai_bless_hp_ratio and not one_low):
 		return false
 	return logic.use_skill(bless)
 

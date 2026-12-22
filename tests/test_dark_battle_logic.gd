@@ -56,6 +56,11 @@ func _dark() -> DarkRules:
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
 	d.spawn_jitter = 0.0
+	d.attack_start_jitter = 0.0
+	d.lord_hit_mult = 1.0
+	d.lord_exposed_sec = 1.5
+	d.ai_bless_one_ratio = 0.0
+	d.ai_spare_blood = 0
 	return d
 
 
@@ -1080,7 +1085,7 @@ func _test_starts_roles() -> void:
 	var moon := DarkBattleLogic.from_encounter(west, null, _quiet())
 	moon.rng.seed = 1
 	moon.start()
-	_check(moon.moon and moon.clouds.size() == 2 and moon.has_fixed_light(), "서쪽 무대: 달빛 + 구름 그림자 2")
+	_check(moon.moon and moon.clouds.size() == 3 and moon.has_fixed_light(), "서쪽 무대: 달빛 + 구름 그림자 3")
 	var cloud_x: float = float(moon.clouds[0].x)
 	_check(moon.is_lit(Vector2(760, 200)) != moon.is_lit(Vector2(cloud_x, 200)) and not moon.is_lit(Vector2(cloud_x, 200)), "달빛 아래는 불빛, 구름 그림자 아래만 어둠")
 	_check(moon.skill_block_reason(DarkLordAi.skill_of(moon, "dh_veil")) != "", "끌 불이 없음: 박쥐 장막이 안 통함")

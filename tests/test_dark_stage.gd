@@ -117,7 +117,7 @@ func _test_data() -> void:
 	_check(ResourceLoader.exists(DarkBattleLogic.RULES_PATH) and load(DarkBattleLogic.RULES_PATH) is DarkRules, "data/battle/dark_rules.tres가 DarkRules로 읽힘")
 	var r: DarkRules = DarkBattleLogic.load_rules()
 	_check(is_equal_approx(r.stage_width, 900.0) and is_equal_approx(r.stage_height, 500.0) and is_equal_approx(r.tick, 0.1), "무대 900 × 500 · 계산 0.1초")
-	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and is_equal_approx(r.lord_exposed_sec, 1.5), "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 안에서 드러나는 시간 1.5초 (C-204)")
+	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 3.0) and is_equal_approx(r.snatch_power, 2.0) and r.lord_exposed_sec > 0.0, "지닌 피 상한 10 · 낚아채기 3초 · ×2.0 · 불빛 안에서 드러나는 시간 %s초 (C-204, 밸런스 값)" % r.lord_exposed_sec)
 	_check(is_equal_approx(r.dawn_from, 45.0) and is_equal_approx(r.dawn_speed, 12.0) and r.retreat_minutes == 60, "새벽빛 45초부터 초당 12 · 철수 +60분")
 	for id: String in ["dh_veil", "dh_whisper", "dh_bless"]:
 		var skill: SkillData = load("res://data/skills/%s.tres" % id)

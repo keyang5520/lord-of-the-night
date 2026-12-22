@@ -6,17 +6,21 @@ extends SceneTree
 ## 목표: 한 판 60 ~ 90초 · 조심스러운 손 승률은 enemies.md 2-2 (서장 뒤 ~ 3일 밤 65 ~ 75%)
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/dark_report.gd
 
+## 밤 자동 플레이에서 「돌아가자」 기준: 전투 뒤 동료 누구든 HP가 이 비율 아래
+const GO_HOME_HP: float = 0.5
 ## 판 수 (-- runs=12 nights=6 처럼 줄일 수 있음). 규칙 값도 한 번만 바꿔 볼 수 있음: -- enemy_hp_mult=2.0 enemy_damage_mult=1.2 (파일은 안 바뀜)
 var RUNS: int = 40
 var NIGHT_RUNS: int = 20
 var _only: String = ""
+## 밤 자동 플레이의 동료 ★ (-- star=3). ★1은 옛 규칙의 능력치 ×0.8이 걸림 (hunter_star_mult) — C-203 4-1 「★ = 재주, 레벨 = 능력치」와 어긋나 단계 3에서 정리할 것
+var _star: int = 2
 const POLICIES: Dictionary = {DarkTypes.Policy.NONE: "손 안 씀", DarkTypes.Policy.CAREFUL: "조심스러운 손", DarkTypes.Policy.SNATCH_ONLY: "낚아채기만", DarkTypes.Policy.GREEDY: "욕심"}
 ## 전투: [이름, 무대, 적, 적 레벨, 동료 (직업 틀), 파티 레벨]
 const BATTLES: Array = [
 	["서 · 늑대 2 (1일)", "west_wood_01", "wolf|wolf", 1, ["hunter"], 1],
 	["서 · 늑대 3 (2일)", "west_wood_02", "wolf|wolf|wolf", 2, ["hunter", "blacksmith"], 2],
 	["서 · 거미 2 + 늑대 (3일)", "west_wood_01", "spider|spider|wolf", 3, ["hunter", "blacksmith"], 3],
-	["서 · 늑대인간 정찰 2 + 늑대 2", "west_wood_02", "were_scout|were_scout|wolf|wolf", 4, ["hunter", "blacksmith", "cook"], 4],
+	["서 깊은 곳 · 늑대인간 정찰 + 늑대 2", "west_wood_02", "were_scout|wolf|wolf", 5, ["hunter", "blacksmith", "cook"], 5],
 	["서 · 인장 늑대 + 늑대 2 (정예)", "west_wood_01", "sigil_wolf|wolf|wolf", 4, ["hunter", "blacksmith", "cook"], 4],
 	["동 · 도적 2 (2일)", "east_camp_01", "bandit|bandit", 2, ["hunter", "blacksmith"], 2],
 	["동 · 도적 2 + 궁수 (3일)", "east_camp_01", "bandit|bandit|bandit_archer", 3, ["hunter", "blacksmith"], 3],
@@ -38,12 +42,18 @@ func _init() -> void:
 				NIGHT_RUNS = int(value)
 			"only":
 				_only = value
+			"star":
+				_star = int(value)
 			_:
 				if key in rules:
 					rules.set(key, float(value) if rules.get(key) is float else int(value))
 					print("(규칙 값 바꿔 봄: %s = %s)" % [key, value])
 	if _only == "nights":
 		_nights()
+		quit(0)
+		return
+	if _only == "brief":  # 맞추는 중에 보는 짧은 판: 전투마다 한 줄
+		_brief()
 		quit(0)
 		return
 	print("① 전투별 × 정책 (각 %d판 · 지닌 피 5 · 가득 찬 HP)" % RUNS)
@@ -74,6 +84,24 @@ func _init() -> void:
 	print("")
 	_nights()
 	quit(0)
+
+
+## 전투마다 한 줄: 손 안 씀 승률 · 조심스러운 손 (피 0 / 5 / 10) 승률 · 시간 · 욕심 승률 · 영주가 쫓겨 온 비율 · 목격자
+func _brief() -> void:
+	print("  전투                                손안씀  조심0  조심5  조심10  시간   욕심  영주쫓겨옴  욕심영주HP  달아남")
+	var sum: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for b: Array in BATTLES:
+		var none: Dictionary = _many(b, DarkTypes.Policy.NONE, 5)
+		var c0: Dictionary = _many(b, DarkTypes.Policy.CAREFUL, 0)
+		var c5: Dictionary = _many(b, DarkTypes.Policy.CAREFUL, 5)
+		var c10: Dictionary = _many(b, DarkTypes.Policy.CAREFUL, 10)
+		var greedy: Dictionary = _many(b, DarkTypes.Policy.GREEDY, 5)
+		var vals: Array = [none.win, c0.win, c5.win, c10.win, c5.time, greedy.win, greedy.lord]
+		for i in vals.size():
+			sum[i] += float(vals[i])
+		print("  %-34s %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%       %3.0f%%       %4.2f" % [String(b[0]), none.win, c0.win, c5.win, c10.win, c5.time, greedy.win, greedy.lord, greedy.lord_hp, greedy.escaped])
+	var n: float = BATTLES.size()
+	print("  평균                               %4.0f%%  %4.0f%%  %4.0f%%  %4.0f%%  %5.1f  %4.0f%%  %4.0f%%" % [sum[0] / n, sum[1] / n, sum[2] / n, sum[3] / n, sum[4] / n, sum[5] / n, sum[6] / n])
 
 
 func _encounter(b: Array, blood: int) -> EncounterData:
@@ -143,6 +171,7 @@ func _nights() -> void:
 		var lord_hp: float = 0.0
 		var injured: int = 0
 		var names: String = ""
+		var homes: int = 0
 		for seed_value in range(1, NIGHT_RUNS + 1):
 			var run := RunState.new(load("res://data/run/stage1_field.tres"))
 			run.rng.seed = seed_value * 31 + day
@@ -150,9 +179,9 @@ func _nights() -> void:
 			run.opening.skip()
 			run.prologue = false
 			run.night_index = day - 1
-			var hunters: Array = [run.add_hunter(1, "archer", "브람", "h_bram")]
+			var hunters: Array = [run.add_hunter(_star, "archer", "브람", "h_bram")]
 			if day >= 3:
-				hunters.append(run.add_hunter(1, "warrior", "브란", "h_brann"))
+				hunters.append(run.add_hunter(_star, "warrior", "브란", "h_brann"))
 			names = "브람" if day < 3 else "브람 · 브란"
 			for id: String in ["lord"] + hunters:
 				run.levels[id] = day
@@ -204,6 +233,15 @@ func _nights() -> void:
 					old_blood += logic.blood_of(u.data)
 				run.battle_done_lines(logic, enc)
 				RunState.settle_night_battle(logic, night)
+				# 조심스러운 밤: 동료 누구든 HP가 절반 아래로 떨어졌거나 다쳤으면 더 안 싸우고 돌아감 (사람도 그렇게 함)
+				var hurt: bool = false
+				for id: String in hunters:
+					var max_hp: int = run.unit_view(id).max_hp
+					if run.injured.has(id) or float(run.hp.get(id, max_hp)) / maxf(max_hp, 1.0) < GO_HOME_HP:
+						hurt = true
+				if hurt:
+					homes += 1
+					break
 			routs += 1 if night.routed else 0
 			carried += run.carried_blood
 			lord_hp += float(run.hp.get("lord", 0)) / maxf(run.lord_view().max_hp, 1.0) * 100.0 if run.hp.has("lord") else 100.0

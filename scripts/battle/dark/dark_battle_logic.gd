@@ -288,6 +288,9 @@ func start() -> void:
 			unit.torch_radius = unit.data.light_radius if unit.data.light_radius > 0.0 else dark.torch_radius
 		if unit.role == DarkTypes.Role.POWDER:
 			unit.powder_cd = dark.powder_cooldown / 2.0
+	if dark.attack_start_jitter > 0.0:  # 첫 공격까지의 흔들림 (판마다 조금씩 다르게)
+		for unit in stage_units:
+			unit.attack_cd = rng.randf() * maxf(unit.data.beat, 0.2) * dark.attack_start_jitter
 	moon = stage.moon
 	for x in stage.cloud_spots:
 		clouds.append({"x": x, "w": dark.cloud_width})
@@ -530,6 +533,9 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		return
 	if unit.fleeing:
 		_flee(unit, dt)
+		return
+	if lord_exposed > 0.0 and _lord_attackers.has(unit) and not unit.ranged:  # 드러난 영주 (C-204)에게 달려듦: 닿으면 _tick_exposed가 한 대
+		_move_to(unit, lord_spot, dt, dark.lord_rush_speed)
 		return
 	if unit.taunt_left > 0.0:  # 도발 (끌어내기): 그 동료를 쫓음. 역할 · 속삭임보다 먼저
 		unit.taunt_left = maxf(unit.taunt_left - dt, 0.0)
@@ -1311,7 +1317,7 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit) -> void:
 	var weak: bool = skill.element != BattleTypes.Element.NONE and lord.data.weaknesses.has(skill.element)
 	var crit: bool = rng.randf() < dark.crit_chance
 	var raw: float = hit_damage(attack * skill.power, roll, dark.weakness_multiplier if weak else 1.0, dark.crit_multiplier if crit else 1.0,
-			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult
+			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult * dark.lord_hit_mult
 	var amount: int = maxi(roundi(raw), 1)
 	lord.take_damage(amount)
 	lord.hit_at = time

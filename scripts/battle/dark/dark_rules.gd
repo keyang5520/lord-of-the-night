@@ -17,6 +17,8 @@ extends Resource
 @export var margin_bottom: float = 16.0
 ## 시작 자리 흔들림 (± 절반)
 @export var spawn_jitter: float = 30.0
+## 첫 공격까지의 흔들림: 전투 시작 때 공격 대기 = 무작위 (0 ~ 1) × 공격 간격 × N (옛 전투의 start_jitter와 같은 뜻. 0이면 모두 바로 침)
+@export var attack_start_jitter: float = 1.0
 ## 서로 밀어내는 거리 (두 사람 사이가 이보다 가까우면 밀려남)
 @export var body_gap: float = 24.0
 
@@ -45,9 +47,12 @@ extends Resource
 @export var snatch_gain: int = 1
 @export var snatch_kill_gain: int = 2
 ## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-204): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
-@export var lord_exposed_sec: float = 1.5
+@export var lord_exposed_sec: float = 3.0
+## 드러난 영주가 받는 피해 배율 (적 피해 배율 뒤에 곱함) · 드러난 동안 칠 수 있는 근접 적이 그 자리로 달려드는 걸음 배율
+@export var lord_hit_mult: float = 3.0
+@export var lord_rush_speed: float = 1.5
 ## 「욕심」 AI: 영주 HP가 이 비율 아래면 불빛 안 낚아채기를 멈춤
-@export var ai_greedy_hp_ratio: float = 0.5
+@export var ai_greedy_hp_ratio: float = 0.3
 ## 갈증 보너스: 지닌 피가 이하이면 낚아채기 피해 +. 더 낮은 단계가 우선
 @export var thirst_blood_1: int = 3
 @export var thirst_bonus_1: float = 0.1
@@ -103,13 +108,13 @@ extends Resource
 
 @export_group("피해와 상태 (2-7, 옛 BattleRules에서)")
 @export var min_damage_ratio: float = 0.2
-@export var damage_variance: float = 0.1
-@export var crit_chance: float = 0.05
+@export var damage_variance: float = 0.35
+@export var crit_chance: float = 0.12
 @export var crit_multiplier: float = 1.5
 @export var weakness_multiplier: float = 1.5
 ## 적 배율 (9장: 새 전투에서 다시 맞춤. HP ×1.2 · 피해 ×1.0에서 시작)
-@export var enemy_hp_mult: float = 3.0
-@export var enemy_damage_mult: float = 0.9
+@export var enemy_hp_mult: float = 5.0
+@export var enemy_damage_mult: float = 0.45
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
 @export var enemy_exp_per_level: float = 0.1
@@ -137,15 +142,16 @@ func dawn_from_at(night_hour: float) -> float:
 ## 빛에 밀려남 (철수): 밤 시간 +분
 @export var retreat_minutes: int = 60
 ## 뒤탈 없는 사냥 (빠져나간 적 0 · 쓰러진 동료 0으로 승리): 그 전투 피 보상 +비율
-@export var clean_blood_bonus: float = 0.2
+@export var clean_blood_bonus: float = 0.15
 
 @export_group("영주 AI 「조심스러운 손」 (2-11)")
 ## AI가 손을 쓸지 보는 간격 (초)
 @export var ai_interval: float = 0.3
-## 동료 HP 합이 이 비율 아래면 피의 가호
+## 동료 HP 합이 이 비율 아래면 피의 가호 · 서 있는 동료 한 명이 이 비율 아래로 떨어져도 (한 명이 쓰러지기 직전)
 @export var ai_bless_hp_ratio: float = 0.4
+@export var ai_bless_one_ratio: float = 0.5
 ## 「지닌 피가 넉넉하면」: 박쥐 장막 · 속삭임을 쓰고도 이만큼은 남을 때만
-@export var ai_spare_blood: int = 0
+@export var ai_spare_blood: int = 3
 
 @export_group("동료 재주 (4-2). 값 둘은 ★1 · ★2")
 ## 누가 어떤 재주를 쓰나: 이름 있는 동료 (hunters.csv id) 먼저, 없으면 직업. 단계 3에서 hunters.csv `role` 열로 옮김
