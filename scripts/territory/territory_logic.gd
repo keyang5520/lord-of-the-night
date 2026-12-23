@@ -683,59 +683,116 @@ func guest_text(b: Dictionary) -> String:
 	return "%s %d/%d%s" % [rules.guest_seat_names.get(b.id, "자리"), logistics.guests_seated(int(b.uid)), seats, " · %d명 기다림" % waiting if waiting > 0 else ""]
 
 
-## 그 레벨의 효과 한 줄 (건물 창 「건물 단계」, C-191). 생산 · 밤 보너스 · 일꾼 칸은 창이 따로 적음
-func level_text(id: String, level: int) -> String:
+## 그 레벨의 값 줄 (건물 창 「n레벨이 되면」 · 업그레이드 확인 창, C-191 · C-255): [{key, name, value, upkeep}]
+## 지금 레벨과 다음 레벨을 key로 짝지어 다른 줄만 보여 줌. 유지비 줄은 upkeep = true (맨 아래). 밤 보너스는 창이 따로 적음
+func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
+	var id: String = String(b.id)
+	var data: BuildingData = building_data(id)
+	var rows: Array[Dictionary] = []
+	var add := func(key: String, name: String, value: String, upkeep: bool = false) -> void:
+		rows.append({"key": key, "name": name, "value": value, "upkeep": upkeep})
 	var br: BattleRules = load("res://data/battle/rules.tres")
 	var up: int = maxi(level - 1, 0)
 	var at: Callable = func(table: Variant) -> Variant: return table[clampi(level, 1, table.size()) - 1]
+	var pct := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
+	var tier: Dictionary = home_tier(b, level)
+	if not tier.is_empty():  # 집 4종 (C-188)
+		add.call("beds", "사는 사람", "%d명" % int(tier.beds))
+		add.call("sleep", "잠 회복", "−%d / 시간" % int(tier.sleep))
+		add.call("mood", "기분", "%+d" % int(tier.mood))
+		add.call("upkeep", "유지비", "금화 %d / 일" % int(tier.upkeep) if int(tier.upkeep) > 0 else "없음", true)
+		return rows
+	if id == "storehouse":  # 창고 (C-190)
+		add.call("cap_wood", "나무 · 돌 상한", "+%d" % data.storage_cap("wood", level))
+		add.call("cap_plank", "판자 · 벽돌 상한", "+%d" % data.storage_cap("plank", level))
+		add.call("cap_ore", "쇠 · 재료 상한", "+%d" % data.storage_cap("ore", level))
+		add.call("cap_grain", "식량 상한", "+%d" % data.storage_cap("grain", level))
+		return rows
+	var kind: String = data.slot_kind()
+	if kind != "" and id != "hunting_lodge":  # 일하는 칸 (C-194). 사냥막은 아래 「모험가 칸」
+		add.call("slots", "%s 칸" % (data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind]), "%d" % data.slots(kind, level))
+	if logistics.produce_res(b) != "" or id == "hospital":
+		add.call("bonus", "레벨 보너스", "+" + pct.call(level_step(id) * up))
 	match id:
 		"canteen", "hospital":
-			return "%s %d" % [rules.guest_seat_names[id], guest_seats(id, level)]
+			add.call("seats", String(rules.guest_seat_names[id]), "%d" % guest_seats(id, level))
 		"tax_office":
-			return "세금 ×%s" % String.num(1.0 + level_bonus(id, level), 2)
+			add.call("tax", "세금", "×%s" % String.num(1.0 + level_bonus(id, level), 2))
 		"well":
-			return "영지 기분 +%d" % roundi(level_bonus(id, level)) if up > 0 else ""
+			add.call("aura", "영지 기분", "+%d" % roundi(level_bonus(id, level)))
 		"lord_statue":
-			return "영지 기분 +%d" % (building_data(id).aura_mood + roundi(level_bonus(id, level)))
+			add.call("aura", "영지 기분", "+%d" % (data.aura_mood + roundi(level_bonus(id, level))))
 		"stable":
-			return "마차 이동 시간 −%d%%" % roundi(level_bonus(id, level) * 100) if up > 0 else "마차 두 칸 이동"
+			add.call("ride", "마차 이동 시간", "−" + pct.call(level_bonus(id, level)))
 		"quest_board":
-			return "쪽지 %d장 · 받기 %d개" % [at.call(QuestBoard.OFFERS), at.call(QuestBoard.ACTIVE)]
+			add.call("offers", "쪽지", "%d장" % at.call(QuestBoard.OFFERS))
+			add.call("active", "받을 수 있는 의뢰", "%d개" % at.call(QuestBoard.ACTIVE))
 		"herb_hut":
-			return "하루 검진 %d명 · 진료 자리 %d" % [at.call(rules.checkup_slots), guest_seats(id, level)]
+			add.call("checkup", "하루 검진", "%d명" % (at.call(rules.checkup_slots) + research.effect("clinic_checkup_plus")))
+			add.call("seats", "진료 자리", "%d" % guest_seats(id, level))
 		"bathhouse":
-			return "저녁 손님 %d명" % (rules.bath_visitors + roundi(level_bonus(id, level)))
+			add.call("bath", "저녁 손님", "%d명" % (rules.bath_visitors + roundi(level_bonus(id, level))))
 		"tavern":
-			return "술자리 %d (저녁 손님 %d명) · 공고 하루 %d번 · 지원자 %d~%d명 · 숙련 %d%%" % [guest_seats(id, level), guest_seats(id, level) * rules.tavern_rounds, at.call(rules.notice_per_day), rules.hire_notice_min + at.call(rules.notice_extra), rules.hire_notice_max + at.call(rules.notice_extra), roundi(at.call(rules.notice_skilled_chance) * 100)]
+			add.call("seats", "술자리", "%d" % guest_seats(id, level))
+			add.call("guests", "저녁 손님", "%d명" % (guest_seats(id, level) * rules.tavern_rounds))
+			add.call("notice", "구인 공고", "하루 %d번" % at.call(rules.notice_per_day))
+			add.call("applicants", "공고 지원자", "%d~%d명" % [rules.hire_notice_min + at.call(rules.notice_extra), rules.hire_notice_max + at.call(rules.notice_extra)])
+			add.call("skilled", "숙련 지원자", pct.call(at.call(rules.notice_skilled_chance)))
 		"shop":
-			return "물건 수량 +%d" % roundi(level_bonus(id, level)) if up > 0 else ""
+			add.call("stock", "물건 수량", "+%d" % roundi(level_bonus(id, level)))
 		"portal":
-			return "한 밤 건너가기 %d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops)
+			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops))
 		"hunters_guild":
-			return "밤에 %d명 · 둘 수 있는 모험가 %d명" % [at.call(rules.guild_slots), at.call(rules.guild_hold)]
+			add.call("night", "밤에 데려갈 모험가", "%d명" % at.call(rules.guild_slots))
+			add.call("hold", "둘 수 있는 모험가", "%d명" % at.call(rules.guild_hold))
 		"hunting_lodge":
-			return "모험가 칸 %d · 생산 ×%s" % [at.call(rules.lodge_seats), 1.0 + level_step(id) * (level - 1)]
+			add.call("lodge", "모험가 칸", "%d" % at.call(rules.lodge_seats))
+			add.call("make", "생산", "×%s" % String.num(1.0 + level_step(id) * up, 2))
 		"training_yard":
-			return "자리 %d · 경험 %d%%" % [at.call(rules.training_seats), roundi(at.call(rules.spar_ratio) * 100)]
+			add.call("seats", "자리", "%d" % at.call(rules.training_seats))
+			add.call("spar", "받는 경험", pct.call(at.call(rules.spar_ratio)))
 		"fence":
-			return "앞줄 적 %d초 묶음" % roundi(br.fence_hold + br.fence_hold_lv * up)
+			add.call("hold", "앞줄 적 묶음", "%d초" % roundi(br.fence_hold + br.fence_hold_lv * up))
 		"watchtower":
-			return "적 하나 HP %d%% 피해" % roundi((br.tower_damage_pct + br.tower_damage_lv * up) * 100)
+			add.call("hit", "적 하나 피해", "HP " + pct.call(br.tower_damage_pct + br.tower_damage_lv * up))
 		"crossbow_tower":
-			return "적 모두 HP %d%% 피해" % roundi((br.crossbow_damage_pct + br.crossbow_damage_lv * up) * 100)
+			add.call("hit", "적 모두 피해", "HP " + pct.call(br.crossbow_damage_pct + br.crossbow_damage_lv * up))
 		"torch_pillar":
-			return "우리 편 공격 +%d%%" % roundi((br.torch_attack + br.torch_attack_lv * up) * 100)
+			add.call("atk", "우리 편 공격", "+" + pct.call(br.torch_attack + br.torch_attack_lv * up))
 		"castle_gate":
-			return "%d웨이브까지 적 −1" % level if up > 0 else "1웨이브 적 −1"
+			add.call("gate", "적 −1인 웨이브", "%d웨이브까지" % level)
 		"blast_furnace":
-			return "강철 ×%s · 강화 금화 −%d%%" % [String.num(1.0 + rules.furnace_iron + level_bonus(id, level), 2), roundi((rules.furnace_enhance_cut + level_bonus(id, level, "blast_enhance")) * 100)]
+			add.call("steel", "강철", "×%s" % String.num(1.0 + rules.furnace_iron + level_bonus(id, level), 2))
+			add.call("enhance", "강화 금화", "−" + pct.call(rules.furnace_enhance_cut + level_bonus(id, level, "blast_enhance")))
 		"artisan_workshop":
-			return "일 경험 ×%s" % String.num(rules.workshop_exp_mult + level_bonus(id, level), 2)
+			add.call("exp", "일 경험", "×%s" % String.num(rules.workshop_exp_mult + level_bonus(id, level), 2))
 		"bat_nest":
-			return "박쥐 정찰 +%d" % (1 + roundi(level_bonus(id, level)))
+			add.call("scout", "박쥐 정찰", "+%d" % (1 + roundi(level_bonus(id, level))))
 		"lord_hall":
-			return "연회 기분 +%d · 의심 −%d" % [rules.feast_mood + roundi(level_bonus(id, level)), rules.feast_suspicion + roundi(level_bonus(id, level))]
-	return ""
+			add.call("feast_mood", "연회 기분", "+%d" % (rules.feast_mood + roundi(level_bonus(id, level))))
+			add.call("feast_sus", "연회 의심", "−%d" % (rules.feast_suspicion + roundi(level_bonus(id, level))))
+	return rows
+
+
+## 지금 → 다음 레벨에서 바뀌는 줄만 (C-255): [{name, now, next, upkeep}]. 유지비 줄은 맨 아래
+func level_changes(b: Dictionary, level: int, next: int) -> Array[Dictionary]:
+	var now_rows: Dictionary = {}
+	for r in level_rows(b, level):
+		now_rows[r.key] = r
+	var out: Array[Dictionary] = []
+	var tail: Array[Dictionary] = []
+	for r in level_rows(b, next):
+		var was: String = String(now_rows[r.key].value) if now_rows.has(r.key) else "없음"
+		if was == String(r.value):
+			continue
+		(tail if bool(r.upkeep) else out).append({"name": r.name, "now": was, "next": r.value, "upkeep": r.upkeep})
+	out.append_array(tail)
+	return out
+
+
+## 업그레이드 공사 시간 (게임 분): upgrade()와 같은 식 (C-255)
+func upgrade_minutes(b: Dictionary) -> float:
+	return float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
 
 
 ## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −40 ÷ 한 끼 약 +25 = 1.6인분 · 동료 2 · 포로 1 (C-024)
@@ -1924,7 +1981,7 @@ func upgrade(uid: int) -> bool:
 		return false
 	var b: Dictionary = by_uid(uid)
 	b.upgrading = true
-	b.build_min = float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
+	b.build_min = upgrade_minutes(b)
 	_open_site(b, upgrade_cost(b))
 	quest_board.discounts.erase(String(b.id))  # 할인은 한 번만
 	return true

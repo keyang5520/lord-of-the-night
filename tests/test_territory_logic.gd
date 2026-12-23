@@ -4852,7 +4852,12 @@ func _test_guest_seats() -> void:
 		top.wait = maxi(top.wait, v.logistics.guests_waiting(int(bar.uid)))
 	_check(top.clinic == 1 and top.bar == 4 and top.wait >= 2, "치료소 1명 · 선술집 4명까지 앉고 줄 섬 (%s)" % [top])
 	_check(not v.logistics.walking_home(), "다 들른 뒤 모두 집으로")
-	_check(v.level_text("canteen", 2) == "식탁 자리 10" and v.level_text("hospital", 3) == "병상 4", "건물 창 단계 줄에 자리 수")
+	var seat_of := func(id: String, lv: int) -> String:
+		for r: Dictionary in v.level_rows({"id": id, "level": lv}, lv):
+			if r.key == "seats":
+				return "%s %s" % [r.name, r.value]
+		return ""
+	_check(seat_of.call("canteen", 2) == "식탁 자리 10" and seat_of.call("hospital", 3) == "병상 4", "건물 창 단계 줄에 자리 수 (C-255 level_rows)")
 
 
 ## 일 없는 영지민의 산책 (C-197)
@@ -5895,7 +5900,7 @@ func _test_levels_all() -> void:
 			elif data.max_level != 3 or (data.beds == 0 and (names.size() != 3 or (names[0] != data.display_name and data.id != "portal"))):
 				bad.append(data.id)
 	_check(bad.is_empty(), "장식 · 피의 분수 = 레벨 없음, 나머지는 3레벨 + 단계 이름 3개 (%s)" % [bad])
-	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and t.level_text("tax_office", 3) == "세금 ×1.5" and t.level_text("watchtower", 2) == "적 하나 HP 45% 피해" and t.level_text("portal", 3) == "한 밤 건너가기 5번", "단계 이름 · 효과 한 줄")
+	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and t.level_rows({"id": "tax_office"}, 3)[-1].value == "×1.5" and t.level_rows({"id": "watchtower"}, 2)[0].value == "HP 45%" and t.level_rows({"id": "portal"}, 3)[0].value == "5번", "단계 이름 · 효과 한 줄")
 	_check(t.upgrade_block_reason(int(_put_building(t, "plaza", Vector2i(2, 28)).uid)) == "업그레이드 없음", "광장(장식)은 업그레이드 없음")
 	# 효과
 	var minutes: float = t.logistics.produce_minutes(a)

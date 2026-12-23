@@ -913,6 +913,7 @@ func _run() -> void:
 	await _building_window_numbers(scene)
 	await _hovel_levels(scene)
 	await _building_text_trim(scene)
+	await _upgrade_box(scene)
 	# 지하 감옥: 포로 → 심문
 	scene._t.castle.add_prisoner("bandit")
 	scene._side_view = "prison"
@@ -3233,6 +3234,83 @@ func _building_text_trim(scene: Node) -> void:
 	_check(left.is_empty(), "모든 건물 창 · 카드 글에 「{」 · 「>」가 안 남음 %s" % [left])
 	var card: String = BuildingTip.for_build(t, TerritoryLogic.building_data("herb_hut"))
 	_check(card.contains("[table=2]") and card.contains("하루 검진 3명 · 피 1 × 피 맛 · 혈액량 −20"), "건설 카드: 두 칸 표 · 1레벨 값")
+	t.logistics.dirty = true
+	scene._close_selection()
+	scene._refresh()
+
+
+## C-255: 업그레이드 칸 = 「n레벨이 되면」 (바뀌는 줄만, 유지비는 맨 아래) + 「드는 것」 (재료 · 공사 · 조건)
+func _upgrade_box(scene: Node) -> void:
+	print("[업그레이드 칸 C-255]")
+	var t: TerritoryLogic = scene._t
+	var corner: Vector2i = t.map.size() - Vector2i(12, 12)
+	var open_one := func(id: String, level: int) -> Dictionary:
+		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": level, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
+		t.next_uid += 1
+		t.buildings.append(bb)
+		scene._side_view = ""
+		scene._castle_selected = false
+		scene._selected_uid = int(bb.uid)
+		scene._refresh()
+		return bb
+	var b: Dictionary = open_one.call("house", 1)
+	await process_frame
+	await process_frame
+	var gains: Node = scene._side.find_child("UpgradeGainsBox", true, false)
+	var needs: Node = scene._side.find_child("UpgradeNeeds", true, false)
+	var g: String = _texts_of(gains) if gains != null else ""
+	var n: String = _texts_of(needs) if needs != null else ""
+	_check(g.contains("2레벨이 되면") and g.contains("−6 / 시간") and g.contains("−7 / 시간") and g.contains("+2") and g.contains("+5") and g.contains("금화 1 / 일") and not g.contains("사는 사람"),
+		"오두막: 「2레벨이 되면」 잠 회복 −6 → −7 · 기분 +2 → +5 · 유지비 금화 1 / 일 · 안 바뀌는 사는 사람은 없음 (%s)" % g.replace("\n", " | "))
+	var grid: GridContainer = scene._side.find_child("UpgradeGains", true, false)
+	var last_name: String = (grid.get_child(grid.get_child_count() - 4) as Label).text if grid != null else ""
+	_check(last_name == "유지비", "유지비는 「n레벨이 되면」 맨 아랫줄 (%s)" % last_name)
+	_check(n.contains("드는 것") and n.contains("판자") and n.contains("공사") and not n.contains("유지비"), "「드는 것」: 판자 · 공사 시간 · 유지비 없음 (%s)" % n.replace("\n", " | "))
+	_check(scene._side.find_child("UpgradeCost", true, false) != null, "바깥 상자 이름 UpgradeCost 그대로")
+	t.buildings.erase(b)
+	b = open_one.call("lumber_yard", 1)
+	await process_frame
+	await process_frame
+	g = _texts_of(scene._side.find_child("UpgradeGainsBox", true, false))
+	_check(g.contains("나무꾼 칸") and g.contains("레벨 보너스"), "벌목장: 나무꾼 칸 · 레벨 보너스 (%s)" % g.replace("\n", " | "))
+	t.buildings.erase(b)
+	b = open_one.call("lumber_yard", 3)
+	await process_frame
+	await process_frame
+	var top: String = _texts_of(scene._side)
+	_check(top.contains("최고 레벨이에요.") and scene._side.find_child("LevelNow", true, false) != null, "3레벨: 「최고 레벨이에요.」 + 지금 값")
+	t.buildings.erase(b)
+	# 업그레이드가 있는 모든 건물에서 바뀌는 줄 (또는 밤 보너스)이 하나 이상
+	var empty: Array[String] = []
+	for file_name in DirAccess.get_files_at("res://data/buildings/"):
+		var f: String = file_name.trim_suffix(".remap")
+		if not f.ends_with(".tres"):
+			continue
+		var d: BuildingData = TerritoryLogic.building_data(f.trim_suffix(".tres"))
+		if d.max_level <= 1 or d.id in ["mana_plant", "veil_tower", "school"]:  # 1막에서 숨긴 건물 (C-170 · C-019 · C-099): 이름 · 모습만 (C-004 224)
+			continue
+		for lv in range(1, d.max_level):
+			var probe: Dictionary = {"uid": -1, "id": d.id, "level": lv, "days_left": 0}
+			var has_bonus: bool = d.night_bonuses.size() >= lv and TerritoryLogic.BONUS_TEXT.has(d.night_bonuses[lv - 1])
+			if t.level_changes(probe, lv, lv + 1).is_empty() and not has_bonus:
+				empty.append("%s %d→%d" % [d.id, lv, lv + 1])
+	_check(empty.is_empty(), "업그레이드가 있는 모든 건물에 바뀌는 줄 하나 이상 %s" % [empty])
+	# 1152×648: 선술집 · 길드 칸 글이 낱말 중간에서 안 끊기고 [업그레이드]가 보임
+	var cut: Array[String] = []
+	for id: String in ["tavern", "hunters_guild"]:
+		b = open_one.call(id, 1)
+		await process_frame
+		await process_frame
+		var gg: GridContainer = scene._side.find_child("UpgradeGains", true, false)
+		if gg != null:
+			for c in gg.get_children():
+				if (c as Label).get_line_count() > 1:
+					cut.append("%s: %s" % [id, (c as Label).text])
+		var upb: Button = scene._select_foot.find_child("UpgradeButton", true, false)
+		if upb == null or not upb.is_visible_in_tree() or upb.get_global_rect().end.y > 648.0:
+			cut.append(id + " 업그레이드 버튼")
+		t.buildings.erase(b)
+	_check(cut.is_empty(), "1152×648 선술집 · 길드: 칸 글 한 줄 · [업그레이드] 보임 %s" % [cut])
 	t.logistics.dirty = true
 	scene._close_selection()
 	scene._refresh()

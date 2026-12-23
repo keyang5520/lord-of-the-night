@@ -3103,21 +3103,13 @@ func _ask_upgrade(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var cost: Dictionary = _t.upgrade_cost(b)
 	var notes: Array[String] = ["드는 것: %s" % _cost_text(cost)]  # 올리는 동안에도 원래 레벨로 일함 → 쉬는 줄 없음
-	if _t.is_home(b):  # 집 (C-188): 다음 단계 값 한 줄
-		var tier: Dictionary = _t.home_tier(b, int(b.get("level", 1)) + 1)
-		notes.append("→ %s: %s" % [tier.name, home_tier_text(tier)])
+	var level: int = int(b.get("level", 1))
+	for row: Dictionary in _t.level_changes(b, level, level + 1):  # 바뀌는 것만 한 줄에 하나 (C-255)
+		notes.append("%s %s → %s" % [row.name, row.now, row.next])
+	if data.night_bonuses.size() >= level and TerritoryLogic.BONUS_TEXT.has(data.night_bonuses[level - 1]):
+		notes.append("밤 보너스: " + String(TerritoryLogic.BONUS_TEXT[data.night_bonuses[level - 1]]))
+	if _t.is_home(b):
 		notes.append("올리는 동안에도 사는 사람은 그대로 잡니다")
-	if b.id == "storehouse":  # 창고 (C-190)
-		notes.append("→ %s: %s" % [_t.home_name(b, int(b.get("level", 1)) + 1), _t.store_text(b, int(b.get("level", 1)) + 1)])
-	elif not _t.is_home(b):  # 다음 단계 이름 · 효과 (C-191)
-		var next: int = int(b.get("level", 1)) + 1
-		var gain: String = _t.level_text(b.id, next)
-		if gain == "" and _t.logistics.produce_res(b) != "":
-			gain = "생산 +%d%%" % roundi(_t.level_step(String(b.id)) * 100.0)
-		var more: int = data.slots(data.slot_kind(), next) - data.slots(data.slot_kind(), next - 1)
-		if more > 0:  # C-194
-			gain = "일꾼 칸 +%d" % more + (" · " + gain if gain != "" else "")
-		notes.append("→ %s%s" % [_t.home_name(b, next), ": " + gain if gain != "" else ""])
 	var bname: String = _t.home_name(b)
 	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [bname, ConfirmBox.obj(bname), int(b.get("level", 1)) + 1], notes, func() -> void:
 		_t.upgrade(b.uid)

@@ -791,22 +791,7 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	var col := VBoxContainer.new()
 	col.name = "StageBox"
 	col.add_theme_constant_override("separation", 6)
-	var head := HBoxContainer.new()
-	head.add_child(_text("건물 단계", 15, CozyTheme.INK))
-	var now: String = ""
-	if data.beds > 0:
-		now = scene.home_tier_text(_t.home_tier(b))
-	elif b.id == "storehouse":
-		now = "지금 상한 나무 +%d" % data.storage_cap("wood", level)
-	elif _t.logistics.produce_res(b) != "" or b.id == "hospital":
-		now = "레벨 보너스 +%d%%" % roundi(_t.level_step(String(b.id)) * (level - 1) * 100.0)
-	else:  # 건물마다 다른 효과 (C-191)
-		now = _t.level_text(b.id, level)
-	var eff := _text(now, 11, CozyTheme.INK2)
-	eff.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eff.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	head.add_child(eff)
-	col.add_child(head)
+	col.add_child(_text("건물 단계", 15, CozyTheme.INK))  # 지금 값은 아래 상자의 「지금」 칸에 (C-255)
 	var cost: Dictionary = _t.upgrade_cost(b)
 	var short: int = 0
 	for key: String in cost:
@@ -834,6 +819,17 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	col.add_child(line)
 	if cost.is_empty():
 		col.add_child(_text("최고 레벨이에요.", 12, CozyTheme.INK2))
+		var now_grid := GridContainer.new()  # 지금 값 두 칸 (이름 │ 값)
+		now_grid.name = "LevelNow"
+		now_grid.columns = 2
+		now_grid.add_theme_constant_override("h_separation", 8)
+		for row: Dictionary in _t.level_rows(b, level):
+			var nm := _text(String(row.name), 12, CozyTheme.INK2)
+			nm.custom_minimum_size = Vector2(GAIN_NAME_W, 0)
+			now_grid.add_child(nm)
+			now_grid.add_child(_text(String(row.value), 12, CozyTheme.INK))
+		if now_grid.get_child_count() > 0:
+			col.add_child(now_grid)
 		return col
 	var box := PanelContainer.new()
 	box.name = "UpgradeCost"
@@ -841,35 +837,16 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 4)
 	box.add_child(inner)
-	var gets: PackedStringArray = []
-	var more: int = data.slots(data.slot_kind(), level + 1) - data.slots(data.slot_kind(), level) if data.slot_kind() != "" else 0
-	if more > 0:
-		gets.append("일꾼 칸 +%d" % more)
-	if data.night_bonuses.size() >= level and TerritoryLogic.BONUS_TEXT.has(data.night_bonuses[level - 1]):
-		gets.append("밤 보너스: " + String(TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[level - 1], "")))
-	if _t.logistics.produce_res(b) != "":
-		gets.append("생산 +%d%%" % roundi(_t.level_step(String(b.id)) * 100.0))
-	var next_text: String = _t.level_text(b.id, level + 1)  # C-191
-	if next_text != "":
-		gets.append(next_text)
-	if data.beds > 0:  # 집 (C-188): 다음 단계 이름 · 값
-		var tier: Dictionary = _t.home_tier(b, level + 1)
-		gets.append("%s: %s" % [tier.name, scene.home_tier_text(tier)])
-	if b.id == "storehouse":  # 창고 (C-190)
-		gets.append("%s: %s" % [_t.home_name(b, level + 1), _t.store_text(b, level + 1)])
-	var title := _text("%d레벨에 드는 것" % (level + 1) + ("  · " + " · ".join(gets) if not gets.is_empty() else ""), 12, CozyTheme.INK)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(280, 0)
-	inner.add_child(title)
-	var reqs: Array[Dictionary] = _t.upgrade_conditions(b)  # 조건 줄 (C-184): 맞으면 청록 ✓, 안 맞으면 빨강 ✗
-	var reqs_ok: bool = true
-	for req: Dictionary in reqs:
-		reqs_ok = reqs_ok and bool(req.ok)
-		var req_line := _text(("✓ " if req.ok else "✗ ") + String(req.text), 12, CozyTheme.LEAF if req.ok else CozyTheme.ROSE)
-		req_line.name = "UpgradeReq"
-		req_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		req_line.custom_minimum_size = Vector2(280, 0)
-		inner.add_child(req_line)
+	inner.add_child(_upgrade_gains(b, data, level))
+	var rule := ColorRect.new()  # 가는 줄: 위 「n레벨이 되면」 / 아래 「드는 것」
+	rule.color = CozyTheme.LINE
+	rule.custom_minimum_size = Vector2(0, 1)
+	inner.add_child(rule)
+	var needs := VBoxContainer.new()
+	needs.name = "UpgradeNeeds"
+	needs.add_theme_constant_override("separation", 4)
+	inner.add_child(needs)
+	needs.add_child(_text("드는 것", 12, CozyTheme.INK))
 	var items := HFlowContainer.new()
 	items.add_theme_constant_override("h_separation", 10)
 	for key: String in cost:
@@ -889,15 +866,71 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 		var ok: bool = have >= need
 		cell.add_child(_text("%s %d ✓" % [name, need] if ok else "%s %d / %d" % [name, have, need], 12, CozyTheme.LEAF if ok else CozyTheme.ROSE))
 		items.add_child(cell)
-	inner.add_child(items)
+	needs.add_child(items)
+	var mins: int = roundi(_t.upgrade_minutes(b))  # 공사 시간 (게임 분, 건설 카드와 같은 말)
+	var span: String = ("%d시간 %d분" % [mins / 60, mins % 60] if mins % 60 != 0 else "%d시간" % (mins / 60)) if mins >= 60 else "%d분" % mins
+	var time := _text("공사 %s (건축 ★1 한 명)" % span, 12, CozyTheme.INK2)
+	time.name = "UpgradeTime"
+	needs.add_child(time)
+	var reqs: Array[Dictionary] = _t.upgrade_conditions(b)  # 조건 줄 (C-184): 맞으면 청록 ✓, 안 맞으면 빨강 ✗
+	var reqs_ok: bool = true
+	for req: Dictionary in reqs:
+		reqs_ok = reqs_ok and bool(req.ok)
+		var req_line := _text(("✓ " if req.ok else "✗ ") + String(req.text), 12, CozyTheme.LEAF if req.ok else CozyTheme.ROSE)
+		req_line.name = "UpgradeReq"
+		req_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		req_line.custom_minimum_size = Vector2(280, 0)
+		needs.add_child(req_line)
 	var reason: String = _t.upgrade_block_reason(b.uid)
 	if reason != "" and short == 0 and reqs_ok:  # 재료 · 조건 말고 막힌 이유 (짓는 중 · 올리는 중)
 		var why := _text(reason, 11, CozyTheme.WARN)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		why.custom_minimum_size = Vector2(280, 0)
-		inner.add_child(why)
+		needs.add_child(why)
 	col.add_child(box)
 	return col
+
+
+const GAIN_NAME_W: float = 96.0
+
+
+## 「n레벨이 되면 · 이름」 + 바뀌는 줄 (이름 │ 지금 │ → │ 다음, 유지비는 맨 아래 주황) + 밤 보너스 (C-255)
+func _upgrade_gains(b: Dictionary, data: BuildingData, level: int) -> Control:
+	var box := VBoxContainer.new()
+	box.name = "UpgradeGainsBox"
+	box.add_theme_constant_override("separation", 3)
+	box.add_child(_text("%d레벨이 되면 · %s" % [level + 1, _t.home_name(b, level + 1)], 12, CozyTheme.INK))
+	var grid := GridContainer.new()
+	grid.name = "UpgradeGains"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 2)
+	for row: Dictionary in _t.level_changes(b, level, level + 1):
+		var nm := _text(String(row.name), 12, CozyTheme.INK2)
+		nm.custom_minimum_size = Vector2(GAIN_NAME_W, 0)
+		grid.add_child(nm)
+		grid.add_child(_text(String(row.now), 12, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_RIGHT))
+		grid.add_child(_text("→", 12, CozyTheme.INK3))
+		var nx := _text(String(row.next), 12, CozyTheme.WARN if bool(row.upkeep) else CozyTheme.LEAF)
+		nx.add_theme_constant_override("outline_size", 1)  # 굵게: 같은 색 테두리 1px
+		nx.add_theme_color_override("font_outline_color", CozyTheme.WARN if bool(row.upkeep) else CozyTheme.LEAF)
+		grid.add_child(nx)
+	if grid.get_child_count() > 0:
+		box.add_child(grid)
+	if data.night_bonuses.size() >= level and TerritoryLogic.BONUS_TEXT.has(data.night_bonuses[level - 1]):
+		var bonus := HBoxContainer.new()  # 밤 보너스: 이름 │ 글 (화살표 없이, 길면 글 칸 안에서 줄바꿈)
+		bonus.add_theme_constant_override("separation", 6)
+		var nm := _text("밤 보너스", 12, CozyTheme.INK2)
+		nm.custom_minimum_size = Vector2(GAIN_NAME_W, 0)
+		nm.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		bonus.add_child(nm)
+		var text := _text(String(TerritoryLogic.BONUS_TEXT.get(data.night_bonuses[level - 1], "")), 12, CozyTheme.LEAF)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.custom_minimum_size = Vector2(160, 0)
+		bonus.add_child(text)
+		box.add_child(bonus)
+	return box
 
 
 ## 단계 칸 하나: 네모 (✓ · 숫자) + 「n레벨」 + 한 마디 (일꾼 수 · 모자람)
