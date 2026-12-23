@@ -36,7 +36,7 @@ const KIND_NAMES: Dictionary = {"beast": "짐승 무리", "bandit": "도적 야�
 	"rescue": "영입 쪽지 전투", "rescue_wait": "붙잡힌 사람 (?)", "ambush": "기습", "reclaim": "되찾으러 온 무리",
 	"core": "핵심부 결전", "clue": "흔적", "trap_box": "수상한 상자", "side": "서브 퀘스트", "side_fight": "서브 퀘스트 전투",
 	"base": "포탈 거점", "base_quest": "거점 의뢰", "twig_small": "잔가지 끝 · 작은 보상", "twig_good": "잔가지 끝 · 좋은 보상", "twig_great": "잔가지 끝 · 아주 좋은 보상"}
-## 핀 아이콘 묶음 (C-053 · C-141): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ⛺ 쉼터 · ? 수수께끼 · ♛ 강한 몹 · ✦ 서브 퀘스트 (🌙 조우 · 다음 단계 자리)
+## 핀 아이콘 묶음 (C-053 · C-141): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ⛺ 쉼터 · ? 수수께끼 · ♛ 강한 몹 · ✦ 서브 퀘스트 (⚔ 조우 · 다음 단계 자리)
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
 	"wanted": "elite", "elite": "elite", "workshop": "elite", "depot": "elite", "siege": "elite", "baron": "elite", "rescue": "elite", "rescue_wait": "people", "ambush": "hunt", "reclaim": "elite", "dwarf_quest": "elite", "base_quest": "elite", "black_cart": "rest",
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people",
@@ -1331,7 +1331,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	# 드워프 의뢰 핀은 마을 장로 회관에서 받을 때만 (C-112 ⑤)
 	if cart:  # 검은 마차는 성 칸에 (C-099)
 		pins[_castle()] = _make_pin("black_cart", _castle(), events)
-	_place_side_pins(events)  # 서브 퀘스트 (C-141): 🌙 조우 · 다음 단계 자리 (빈 칸 채우기 전에)
+	_place_side_pins(events)  # 서브 퀘스트 (C-141): ⚔ 조우 · 다음 단계 자리 (빈 칸 채우기 전에)
 	_place_reclaims(events)  # 보이는 되찾기 (C-174 ⑤)
 	_place_twig_ends(events)
 	_fill_open_sites(events)
@@ -2347,7 +2347,7 @@ func _place_trap_box(events: Array[NightEventData]) -> void:
 
 # ── 서브 퀘스트 핀 (C-141 3-3) ─────────────────────────
 
-## 🌙 조우: 퀘스트 id → 나오는 곳 {realm ("" = 아무 영지), kind (trunk 줄기 · branch 가지), k 범위, 날, baron (⚑가 나온 뒤)}
+## ⚔ 조우: 퀘스트 id → 나오는 곳 {realm ("" = 아무 영지), kind (trunk 줄기 · branch 가지), k 범위, 날, baron (⚑가 나온 뒤)}
 const SIDE_MEET: Dictionary = {
 	"sq_n_trapped_wolf": {"realm": "west", "kind": "branch", "kmin": 6, "kmax": 12, "day": 0},
 	"sq_n_relic": {"realm": "south", "kind": "branch", "kmin": 4, "kmax": 10, "day": 5},
@@ -2355,7 +2355,7 @@ const SIDE_MEET: Dictionary = {
 	"sq_n_serfs": {"realm": "east", "kind": "trunk", "kmin": 3, "kmax": 8, "day": 0, "baron": true},
 	"sq_n_outrider": {"realm": "", "kind": "trunk", "kmin": 10, "kmax": 22, "day": 10},
 }
-## 🌙 조우가 그 밤에 나올 확률 (조건이 맞는 것 중 하나, 밤에 1개까지)
+## ⚔ 조우가 그 밤에 나올 확률 (조건이 맞는 것 중 하나, 밤에 1개까지)
 const SIDE_MEET_CHANCE: float = 0.5
 ## 다음 단계 전투 자리 (C-141 3-3 표): 무리 · 이름 · 글 · 버튼
 const SIDE_FIGHTS: Dictionary = {
@@ -2380,7 +2380,7 @@ func _side_active(id: String, step: int) -> bool:
 	return String(s.get("status", "")) == "active" and int(s.get("step", 0)) == step
 
 
-## 🌙 조우 하나 (50%) + 진행 중인 서브의 다음 단계 자리
+## ⚔ 조우 하나 (50%) + 진행 중인 서브의 다음 단계 자리
 func _place_side_pins(events: Array[NightEventData]) -> void:
 	if west_only:
 		return

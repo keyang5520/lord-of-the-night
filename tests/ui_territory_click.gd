@@ -2835,6 +2835,24 @@ func _test_journal(scene: Control) -> void:
 	(w.find_child("JournalPin", true, false) as Button).pressed.emit()
 	await process_frame
 	_check(bool(q.info("sq_v_goblin").pinned) != pinned, "[할 일 상자에 고정] / [고정 풀기]")
+	scene._run.field_flags["side:sq_n_relic:start"] = scene._run.current_day()  # 밤 조우 (C-239): 사냥 메달
+	q.update([] as Array[String])
+	w.show_tab("sub")
+	w.pick_branch("night")
+	await process_frame
+	var medal: Texture2D = NightMapArt.medal("battle")
+	var night_chip: Button = w.find_child("JournalChip_night", true, false)
+	var night_row: Node = w.find_child("JournalSide_sq_n_relic", true, false)
+	var row_text: String = ""
+	if night_row != null:
+		for l in night_row.find_children("*", "Label", true, false):
+			row_text += (l as Label).text
+	_check(night_chip != null and night_chip.icon == medal and not night_chip.text.contains("🌙"), "밤 조우 칩 그림 = 밤 지도 사냥 메달 (%s)" % (night_chip.text if night_chip != null else ""))
+	_check(night_row != null and night_row.find_child("SideArt", true, false) != null and (night_row.find_child("SideArt", true, false) as TextureRect).texture == medal
+		and not row_text.contains("🌙"), "밤 조우 줄: 메달 + 「%s」 (🌙 없음)" % row_text)
+	var chip_h: Array = w.find_children("JournalChip_*", "Button", true, false).map(func(c: Button) -> float: return c.size.y)
+	_check(chip_h.all(func(h: float) -> bool: return is_equal_approx(h, chip_h[0])), "칩 높이 모두 같음 (%s)" % [chip_h])
+	_check(not q.side_line("sq_n_relic").contains("🌙") and q.side_line("sq_n_relic").contains("⚔"), "할 일 줄: %s" % q.side_line("sq_n_relic"))
 	for id: String in JournalWindow.TABS:  # 읽기 편하게 (C-221): 작은 글 없음 · 창 밖으로 안 넘침
 		w.show_tab(id)
 		await process_frame

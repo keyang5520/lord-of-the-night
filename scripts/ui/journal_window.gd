@@ -402,6 +402,11 @@ func _build_hidden() -> void:
 
 # ── 서브 · 끝낸 것 ────────────────────────────────────
 
+## 갈래 그림 (C-239): 밤 조우 = 밤 지도의 사냥 메달 (24×26, 늘이지 않음). 그림이 없는 갈래는 null (글자 아이콘)
+static func branch_art(id: String) -> Texture2D:
+	return NightMapArt.medal("battle") if id == "night" else null
+
+
 func _build_sides(ended: bool) -> void:
 	var q: QuestLog = _run.quests
 	var ids: Array[String] = q.ended_ids() if ended else q.active_ids()
@@ -413,7 +418,11 @@ func _build_sides(ended: bool) -> void:
 		var n: int = ids.filter(func(s: String) -> bool: return id == "" or String(q.info(s).get("branch", "")) == id).size()
 		var chip := Button.new()
 		chip.name = "JournalChip_" + (id if id != "" else "all")
-		chip.text = ("전체" if id == "" else "%s %s" % [QuestLog.BRANCH_ICONS[id], QuestLog.BRANCH_NAMES[id]]) + " %d" % n
+		var art: Texture2D = branch_art(id)
+		chip.text = ("전체" if id == "" else (QuestLog.BRANCH_NAMES[id] if art != null else "%s %s" % [QuestLog.BRANCH_ICONS[id], QuestLog.BRANCH_NAMES[id]])) + " %d" % n
+		if art != null:
+			chip.icon = art
+			chip.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
 		chip.toggle_mode = true
 		chip.button_pressed = branch == id
 		chip.focus_mode = Control.FOCUS_NONE
@@ -422,6 +431,11 @@ func _build_sides(ended: bool) -> void:
 		_style_button(chip)
 		chip.pressed.connect(pick_branch.bind(id))
 		chips.add_child(chip)
+	var tall: float = 0.0  # 그림이 든 칩이 조금 높음 → 칩 높이를 모두 같게
+	for chip: Control in chips.get_children():
+		tall = maxf(tall, chip.get_combined_minimum_size().y)
+	for chip: Control in chips.get_children():
+		chip.custom_minimum_size.y = tall
 	var shown: Array[String] = ids.filter(func(s: String) -> bool: return branch == "" or String(q.info(s).get("branch", "")) == branch)
 	if picked != "" and not shown.has(picked):
 		picked = ""
@@ -473,7 +487,16 @@ func _side_row(i: Dictionary, ended: bool) -> Button:
 	row.offset_right = -8.0
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
-	var title: Label = _short("%s %s" % [QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title)], ROW, "ink" if not ended or st == "done" else "soft")
+	var art: Texture2D = branch_art(String(i.branch))
+	if art != null:  # 사냥 메달 (C-239)
+		var pic := TextureRect.new()
+		pic.name = "SideArt"
+		pic.texture = art
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.modulate.a = 1.0 if not ended or st == "done" else 0.6
+		row.add_child(pic)
+	var title: Label = _short(String(i.title) if art != null else "%s %s" % [QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title)], ROW, "ink" if not ended or st == "done" else "soft")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(title)

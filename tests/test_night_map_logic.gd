@@ -2464,7 +2464,7 @@ func _test_road_open() -> void:
 	_check(int(near.baron_flag.k) > 3 or near.territory.reasons.defense_advice == "due", "⚑ 3칸 이하 새벽 → 방어 권유 (k=%d)" % int(near.baron_flag.k))
 
 
-## C-141: 메인 하위 단계 (건너뛰기) · 서브 퀘스트 시작 / 끝 / 포기 / 놓침 / 지나침 · 게시판 쪽지 한 번 · 고정 3 · 🌙 조우 핀 · 저장
+## C-141: 메인 하위 단계 (건너뛰기) · 서브 퀘스트 시작 / 끝 / 포기 / 놓침 / 지나침 · 게시판 쪽지 한 번 · 고정 3 · ⚔ 조우 핀 · 저장
 func _test_quests() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
@@ -2497,11 +2497,12 @@ func _test_quests() -> void:
 	_check(q.main_line().contains("낙인 찍힌 말"), "8일부터 ③ 낙인 찍힌 말 (%s)" % q.main_line())
 	run.field_flags["slain:e_t5"] = true
 	_check(q.main_line().contains("케일 남작령 흔적"), "낙인을 건너뛰고 검문소 대장을 잡으면 그다음 단계로 (%s)" % q.main_line())
-	# 🌙 조우: 시작 → 다음 날 단계 → 이김 → 끝
+	# ⚔ 조우: 시작 → 다음 날 단계 → 이김 → 끝
 	run.field_flags["side:sq_n_relic:start"] = run.current_day()
 	lines.clear()
 	q.update(lines)
 	_check(q.info("sq_n_relic").status == "active" and int(q.info("sq_n_relic").step) == 0, "은빛 순례자: 시작")
+	_check(q.side_line("sq_n_relic").contains("⚔ ") and not q.side_line("sq_n_relic").contains("🌙"), "밤 조우 한 줄 = 사냥 ⚔ (C-239): %s" % q.side_line("sq_n_relic"))
 	run.night_index += 1
 	q.update(lines)
 	_check(int(q.info("sq_n_relic").step) == 1, "다음 날 → 2단계 (은도끼 수도사단)")
@@ -2560,7 +2561,7 @@ func _test_quests() -> void:
 	_check(not run.start_quest_spoil().is_empty() and run.edict_gold_guaranteed() and run.picks_left == 1, "퀘스트 전리품 💀4 → 금색 1장 보장")
 	run.skip_edict()
 	_check(run.quest_spoil_now.is_empty() and not run.quest_rewards_pending(), "고르면 끝")
-	# 밤: 🌙 조우 핀 · 지나침 깃발
+	# 밤: ⚔ 조우 핀 · 지나침 깃발
 	var night: NightMapLogic = _night(9)
 	night.night_length = 99999
 	night.side_state = {}

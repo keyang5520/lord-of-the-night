@@ -2149,7 +2149,7 @@ func _refresh() -> void:
 	_quests.text = quest_lines()
 	_quest_panel.visible = _quests.text != ""
 	_side_targets = side_targets()
-	for at: String in _vis:  # 처음 🌙 조우 핀이 보임 (C-141)
+	for at: String in _vis:  # 처음 ⚔ 조우 핀이 보임 (C-141)
 		if String(_night.pins.get(at, {}).get("kind", "")) == "side" and String(_night.pins[at].get("event", "")) != "":
 			GameState.first("first_night_encounter")
 			break
@@ -2247,7 +2247,7 @@ func _side_line(id: String) -> String:
 	return _run.quests.side_line(id)
 
 
-## 고정한 서브의 목표 자리 (은색 테두리): 🌙 서브 핀 · ♛ 영지의 강적 · 🏘 마을
+## 고정한 서브의 목표 자리 (은색 테두리): ⚔ 서브 핀 · ♛ 영지의 강적 · 🏘 마을
 func side_targets() -> Array[String]:
 	var out: Array[String] = []
 	if _run == null or _run.quests == null:

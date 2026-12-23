@@ -9,7 +9,7 @@ const MAIN_PATH: String = "res://data/story/main_quest.tres"
 const SIDE_PATH: String = "res://data/story/side_quests.tres"
 const PIN_MAX: int = 3
 const BRANCHES: Array[String] = ["board", "recruit", "night", "realm", "village", "home"]
-const BRANCH_ICONS: Dictionary = {"board": "📌", "recruit": "👤", "night": "🌙", "realm": "♛", "village": "🏘", "home": "🏰"}
+const BRANCH_ICONS: Dictionary = {"board": "📌", "recruit": "👤", "night": "⚔", "realm": "♛", "village": "🏘", "home": "🏰"}
 const BRANCH_NAMES: Dictionary = {"board": "게시판", "recruit": "영입", "night": "밤 조우", "realm": "이웃 영지", "village": "마을", "home": "영지"}
 ## 끝난 상태 → 일지 「끝낸 것」 글
 const END_NAMES: Dictionary = {"done": "끝", "gave_up": "포기", "failed": "실패", "missed": "놓침", "passed": "지나침", "left": "떠남"}
@@ -35,7 +35,7 @@ const VARG_GOLD: int = 60
 const OUTRIDER_SCENE: String = "outrider_report"
 
 var _run: WeakRef
-## 서브 (🌙 · ♛ · 🏘 · 🏰 · 게시판 · 영입 모두): id → {status, step, day (시작), end_day, pinned, note, seen (일지에서 봄)}
+## 서브 (⚔ · ♛ · 🏘 · 🏰 · 게시판 · 영입 모두): id → {status, step, day (시작), end_day, pinned, note, seen (일지에서 봄)}
 var sides: Dictionary = {}
 ## 메인: 보상을 준 하위 단계 · 단계 id · 지난번 단계 (단계가 바뀐 것을 앎)
 var main_done: Array[String] = []
@@ -306,7 +306,7 @@ func pin(id: String, on: bool) -> String:
 	return ""
 
 
-## 서브 한 줄: 「✦ 🌙 덫에 걸린 사냥꾼 — 다른 밤 사냥꾼 마을까지 (1/2)  💀💀」
+## 서브 한 줄: 「✦ ⚔ 덫에 걸린 사냥꾼 — 다른 밤 사냥꾼 마을까지 (1/2)  💀💀」
 func side_line(id: String) -> String:
 	var i: Dictionary = info(id)
 	if i.is_empty():
@@ -536,7 +536,7 @@ func _step(id: String, step: int, lines: Array[String]) -> void:
 		lines.append("✦ %s — %s (금화 +%d)" % [String(i.title), String(steps[step]), QuestRewards.STEP_GOLD])
 
 
-# ── 🌙 밤 조우 ───────────────────────────────────────────
+# ── ⚔ 밤 조우 ───────────────────────────────────────────
 
 ## 밤 지도가 받는 상태: id → {status, step, passes, clue_realms}
 func night_state() -> Dictionary:
