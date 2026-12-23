@@ -957,7 +957,7 @@ func _test_first_minutes() -> void:
 	t.map.rows[10] = "F" + t.map.rows[10].substr(1)
 	t.clear_cell_now(Vector2i(0, 10))
 	var got: Array[String] = t.take_events()
-	_check(t.first_clear_done and t.first_clear_cell == Vector2i(0, 10) and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅이 된 칸 → 반짝임 + 「땅이 생겼습니다」")
+	_check(t.first_clear_done and got.any(func(l: String) -> bool: return l.contains("땅이 생겼습니다")), "처음 빈 땅 → 「땅이 생겼습니다」 (반짝임 없음, C-250)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.late_done and copy.first_clear_done and copy.roof_wish == -1, "저장: 1일 장면 끝난 표시")
 

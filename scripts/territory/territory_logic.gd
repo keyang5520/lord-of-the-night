@@ -172,8 +172,6 @@ var pick_sort: String = "power"
 var roof_wish: int = 0
 var late_done: bool = false
 var first_clear_done: bool = false
-var first_clear_cell: Vector2i = Vector2i(-1, -1)
-var first_clear_minute: int = -999
 var speed_hint_done: bool = false
 ## 세바스의 안내 (C-027 · C-061): 켜짐 · 본 안내 id (꼭 따라가기 단계 h_* · 처음 하는 일 first_*)
 var guide_on: bool = false
@@ -1562,10 +1560,8 @@ func clear_cell_now(pos: Vector2i) -> String:
 	var got: Dictionary = rules.clear_yield.get(ch, {})
 	for res: String in got:
 		gain(res, int(got[res]))
-	if first_days and day == 1 and not first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 반짝임 + 세바스 한 줄
+	if first_days and day == 1 and not first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 세바스 한 줄
 		first_clear_done = true
-		first_clear_cell = cells[0]
-		first_clear_minute = minute
 		events.append("세바스: 땅이 생겼습니다. 이 자리에도 지을 수 있습니다.")
 	return "%s을 치웠습니다: %s" % ["나무를" if ch == "F" else "돌을", loot_text(got)]
 

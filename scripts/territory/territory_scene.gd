@@ -6283,15 +6283,6 @@ class PeopleLayer extends Control:
 				return Vector2.INF
 			return grid.cell_to_screen(WorkMotion.spot(t, uid, 0, (seats[uid] as Array).size())) - Vector2(0, cs * 2.3))
 		_draw_bubbles(cs)
-		# C-027: 처음 빈 땅이 된 칸 반짝임 (게임 60분)
-		if t.first_clear_cell.x >= 0 and t.minute - t.first_clear_minute < 60:
-			var fc: Vector2i = t.first_clear_cell
-			var spark: Vector2 = grid.cell_to_screen(Vector2(fc.x - posmod(fc.x, 2), fc.y - posmod(fc.y, 2)) + Vector2.ONE)  # 치운 나무 · 돌의 2×2칸 가운데 (C-234)
-			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
-			for i in 4:
-				var ang: float = i * PI / 2.0 + Time.get_ticks_msec() / 600.0
-				draw_line(spark, spark + Vector2(cos(ang), sin(ang)) * cs * 0.45 * pulse, Color(1.0, 0.95, 0.5), 2.0)
-			draw_circle(spark, cs * 0.08, Color(1.0, 1.0, 0.8))
 		# 구울: 잿빛. 일하는 구울은 건축 영지민처럼 걷고, 굶은 구울은 갈림길 옆
 		for g in book.ghouls:
 			var key: String = "g:%d" % g.id
