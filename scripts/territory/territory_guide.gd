@@ -136,13 +136,13 @@ func _refresh() -> void:
 		if _done(id):
 			_t.guide_done.append(id)
 			if id == "h_owner":
-				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 성문을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
+				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 갈림길을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
 			_pending_say.append_array(_on_step_done(s))
 			continue
 		step = s
 		break
 	if step.is_empty():
-		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사 (C-150: 아가씨 식사 · 고리 = 성문 15초)
+		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사 (C-150: 아가씨 식사 · 고리 = 갈림길 15초)
 			_gs().first_guide.say_ring(_pending_say.duplicate(), func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
 			_pending_say.clear()
 		_hide_all()
@@ -256,10 +256,10 @@ func _on_new_step(s: Dictionary) -> void:
 			scene._tabs.toggle("")
 		if scene._selection_open():
 			scene._close_selection()
-	if id == "h_gate":  # C-076 ④: 성문이 화면 밖일 수 있으니 카메라를 성문으로
+	if id == "h_gate":  # C-076 ④: 갈림길이 화면 밖일 수 있으니 카메라를 갈림길로
 		var portal: Rect2i = _t.map.portal_rect()
 		scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
-	elif id == "h_lumber" and not _first_of("lumber_yard").is_empty():  # 면접 뒤: 카메라를 성문에서 벌목장으로 되돌림
+	elif id == "h_lumber" and not _first_of("lumber_yard").is_empty():  # 면접 뒤: 카메라를 갈림길에서 벌목장으로 되돌림
 		scene._grid.focus_cell(_t.center_of(_first_of("lumber_yard")))
 	elif id == "h_owner" and not _canteen().is_empty():  # C-153: 공사 중 식당을 눌러 칸을 열므로 식당을 화면 가운데로 (할 일 상자에 가리지 않게)
 		scene._grid.focus_cell(_t.center_of(_canteen()))
@@ -404,7 +404,7 @@ func _target_rect(id: String) -> Rect2:
 					return building_rect(b)
 		"h_yard":
 			return _build_path("material", "lumber_yard") if not _has("lumber_yard") else Rect2()
-		"h_gate":  # 성문 (낮엔 누르면 면접)
+		"h_gate":  # 갈림길 (낮엔 누르면 면접)
 			return scene.portal_rect()
 		"h_lumber":
 			var yard: Dictionary = _first_of("lumber_yard")
@@ -496,7 +496,7 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 func _check_firsts() -> void:
 	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene):
 		return
-	if scene.portal_open():  # 해 질 녘 성문이 보라빛 (보고 창을 닫은 뒤)
+	if scene.portal_open():  # 해 질 녘 갈림길 횃불이 켜짐 (보고 창을 닫은 뒤)
 		_first("first_departure", func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
 	if scene._mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
 		_gs().first("first_road", null, func() -> void: pass)

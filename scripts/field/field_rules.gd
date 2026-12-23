@@ -207,7 +207,7 @@ extends Resource
 @export var baron_watch_suspicion: int = 60
 @export var baron_pop: int = 50
 @export var baron_east_battles: int = 3
-## 밀어내기 (⚑ 칸 전투, 2웨이브 · 자리 레벨 +1): 금화 · 다음 새벽 영지민 (성문 면접 없이) · 성까지 n칸 이하면 빨강 · 경고
+## 밀어내기 (⚑ 칸 전투, 2웨이브 · 자리 레벨 +1): 금화 · 다음 새벽 영지민 (갈림길 면접 없이) · 성까지 n칸 이하면 빨강 · 경고
 @export var baron_gold: int = 40
 @export var baron_residents: int = 2
 @export var baron_near: int = 3

@@ -3,7 +3,7 @@ extends SceneTree
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
 ##
 ## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 헌혈 · 낮밤 근무 · 건물 칸 일 · 건축공 · 장날)으로 1막 28일 (C-058)을 돌린다.
-## 성벽 지도 (home_walled) · C-059 운반 없는 생산: 칸 영지민이 바로 자원을 만들고, 나무 · 돌이 모자라면 나무 · 돌 칸을 철거 클릭 (하루 몇 칸).
+## 폐허 지도 (home_ruins) · C-059 운반 없는 생산: 칸 영지민이 바로 자원을 만들고, 나무 · 돌이 모자라면 나무 · 돌 칸을 철거 클릭 (하루 몇 칸).
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
 ## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
 ## 사람은 이보다 잘하므로 "이 규칙으로도 되는가"를 보는 숫자.
@@ -34,7 +34,7 @@ var _rules: TerritoryRules
 
 
 func _init() -> void:
-	_m = load("res://data/territory/home_walled.tres")  # 게임과 같은 성벽 지도 (2026-12-11, C-059)
+	_m = load("res://data/territory/home_ruins.tres")  # 게임과 같은 성벽 지도 (2026-12-11, C-059)
 	_rules = load("res://data/territory/rules.tres")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
@@ -201,7 +201,7 @@ func _run(seed_value: int) -> Dictionary:
 	return {"rows": rows, "ups": ups}
 
 
-## 성문 면접: 1~3일은 다 받음 (노숙해도 옴), 4일부터는 빈 침대 + 2명까지 (집을 지어 따라감). 동료는 늘 받음
+## 갈림길 면접: 1~3일은 다 받음 (노숙해도 옴), 4일부터는 빈 침대 + 2명까지 (집을 지어 따라감). 동료는 늘 받음
 func _interviews(t: TerritoryLogic) -> void:
 	var list: Array[Dictionary] = t.gate.open_today()
 	while not list.is_empty():
@@ -346,7 +346,7 @@ func _ring(center: Vector2i, r: int) -> Array[Vector2i]:
 
 # ── 처음 3일 (C-020 ⑪, day-play.md 12-4) ──────────────
 
-## 처음 3일 인구 곡선: 잘했을 때(짝 맞춘 오두막 · 수상한 지원자 거름 · 성문 수리) vs 대충(받기만 하고 공동 숙소)
+## 처음 3일 인구 곡선: 잘했을 때(짝 맞춘 오두막 · 수상한 지원자 거름 · 갈림길 수리) vs 대충(받기만 하고 공동 숙소)
 func _first_three_report() -> void:
 	print("")
 	print("처음 3일 (실제 로직, %d판). 영지민 = 어른 + 아이, 3일 18:00 인구" % SEEDS)

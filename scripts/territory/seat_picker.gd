@@ -1,7 +1,7 @@
 class_name SeatPicker
 extends PanelContainer
 ## 칸 「+」 목록 (C-065): 건물 창 옆에 붙어 뜨는 영지민 · 동료 목록. 줄을 누르면 그 칸에 앉음.
-## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
+## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채) · "home" = 집 빈자리 (C-204, 같은 방식) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
 ## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
 
 const WIDTH: float = 220.0
@@ -111,6 +111,7 @@ func rebuild() -> void:
 	if b.is_empty() or int(scene._selected_uid) != uid or bool(scene._day_done):
 		hide_list()
 		return
+	_sort.visible = kind != "home"  # 집은 노숙하는 사람 → 기분이 많이 오르는 순
 	var popup: PopupMenu = _sort.get_popup()
 	for i in ResidentBook.PICK_SORTS.size():
 		popup.set_item_checked(i, ResidentBook.PICK_SORTS[i] == t.pick_sort)
@@ -125,6 +126,8 @@ func rebuild() -> void:
 		child.queue_free()
 	if kind == "supervise":
 		_fill_supervise(b)
+	elif kind == "home":
+		_fill_home(b)
 	else:
 		_fill_hands(b)
 	_place.call_deferred()
@@ -135,6 +138,11 @@ func _signature(b: Dictionary) -> String:
 	if kind == "supervise":
 		return ""
 	var t: TerritoryLogic = scene._t
+	if kind == "home":
+		var homes: Array = [uid, kind, t.home_beds(b) - t.book.living_in(uid)]
+		for e in _home_list(b):
+			homes.append([int(e.person.id), int(e.person.home), int(e.person.fatigue), int(e.mood)])
+		return str(homes)
 	var parts: Array = [uid, kind, t.pick_sort, t.book.free_seats(b)]
 	for p in t.book.pick_list(b, t.pick_sort):
 		parts.append([int(p.id), int(p.get("work_pref", 0)), int(p.fatigue), t.book.pick_block_reason(p), roundi(t.book.work_power(p, b) * 100)])
@@ -169,6 +177,49 @@ func _fill_hands(b: Dictionary) -> void:
 		row.pressed.connect(func() -> void:
 			if book.seat_from_list(p, b):
 				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
+			scene._refresh())
+
+
+## 이 집에 들일 수 있는 영지민 (C-204): 노숙하는 사람 먼저, 그다음 기분이 많이 오르는 순. [{person, mood, reasons}]
+func _home_list(b: Dictionary) -> Array[Dictionary]:
+	var book: ResidentBook = scene._t.book
+	var list: Array[Dictionary] = []
+	for p in book.people:
+		if int(p.home) == int(b.uid):
+			continue
+		var preview: Dictionary = book.home_mood_preview(p, int(b.uid))
+		list.append({"person": p, "mood": int(preview.mood), "reasons": preview.reasons})
+	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		var out_x: bool = int(x.person.home) == 0
+		var out_y: bool = int(y.person.home) == 0
+		if out_x != out_y:
+			return out_x
+		return int(x.mood) > int(y.mood) if int(x.mood) != int(y.mood) else int(x.person.id) < int(y.person.id))
+	return list
+
+
+func _fill_home(b: Dictionary) -> void:
+	var t: TerritoryLogic = scene._t
+	var free: int = t.home_beds(b) - t.book.living_in(int(b.uid))
+	if free <= 0:  # 다 차면 닫힘
+		hide_list()
+		return
+	_title.text = "누구를 들일까요? (빈자리 %d)" % free
+	var list: Array[Dictionary] = _home_list(b)
+	if list.is_empty():
+		_empty("들일 사람이 없어요")
+		return
+	for e in list:
+		var p: Dictionary = e.person
+		var homeless: bool = int(p.home) == 0
+		var tip: String = "피로 %d (%s) · 이 집으로 오면 기분 %+d" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))], int(e.mood)]
+		if not (e.reasons as Array).is_empty():
+			tip += "\n" + ", ".join(e.reasons)
+		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), "" if homeless else t.home_name(t.by_uid(int(p.home))), "기분 %+d" % int(e.mood), int(p.fatigue),
+			tip, false, homeless, "노숙 중")
+		row.pressed.connect(func() -> void:
+			if t.book.set_home(p, int(b.uid)):
+				scene._prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
 			scene._refresh())
 
 
@@ -210,7 +261,7 @@ func _fill_supervise(b: Dictionary) -> void:
 
 
 ## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
-func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false) -> Button:
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중") -> Button:
 	var t: TerritoryLogic = scene._t
 	var button := Button.new()
 	button.name = row_name
@@ -232,7 +283,7 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	if where != "":
 		name_box.add_child(_text(where, 10, DIM))
 	if resting:
-		var tag: Label = _text("쉬는 중", 10, REST_COLOR)
+		var tag: Label = _text(rest_text, 10, REST_COLOR)
 		tag.name = "RestTag"
 		name_box.add_child(tag)
 		for state: String in ["normal", "hover", "pressed", "disabled"]:

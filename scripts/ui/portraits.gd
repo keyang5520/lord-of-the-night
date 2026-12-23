@@ -40,7 +40,7 @@ static func face_of(who: String, face: String = "") -> String:
 	if who == "mirabel":
 		face = String(MIRABEL_ALIAS.get(face, face))
 		return face if paths().has(face) and not face.begins_with("sebas") else MIRABEL_DEFAULT
-	return face
+	return who if face == "" and paths().has(who) else face  # 감찰관 오토 · 서기 루카는 표정 하나 (C-209)
 
 
 ## 왼쪽에 서는가 (세바스 · 그 밖은 왼쪽, 미라벨만 오른쪽)

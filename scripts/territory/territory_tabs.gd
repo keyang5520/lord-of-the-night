@@ -134,6 +134,13 @@ const DOCK_GROUPS: Array[Array] = [
 	["마을", ["village", "hunt", "welfare", "decor", "road"]],
 	["성의 위엄", ["blueprint", "monument"]],
 ]
+## 묶음 머리 표시 · 색과 칸 바탕 (C-211): DOCK_GROUPS 순서대로 [표시, 표시 색, 칸 바탕]
+const DOCK_LOOKS: Array[Array] = [
+	["tool", Color("d2566c"), CozyTheme.PINK],
+	["house", Color("e58a34"), CozyTheme.PEACH],
+	["leaf", Color("5aa858"), CozyTheme.MINT],
+	["crown", Color("9468cf"), CozyTheme.LILAC],
+]
 ## 도구 버튼: id → [아이콘, 이름]
 const DOCK_TOOLS: Dictionary = {"road": ["route", "도로"], "demolish": ["bulldozer", "철거"]}
 ## 칩 버튼 그림 = 대표 건물
@@ -167,7 +174,7 @@ static var road_kind: String = "dirt"
 func build_dock(parent: Control) -> void:
 	dock_panel = PanelContainer.new()
 	dock_panel.name = "BuildDock"
-	dock_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.95, 8.0))
+	dock_panel.add_theme_stylebox_override("panel", CozyTheme.window(8.0))
 	dock_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 건물 그림은 도트 그대로
 	parent.add_child(dock_panel)
 	dock = HBoxContainer.new()
@@ -182,17 +189,22 @@ func build_dock(parent: Control) -> void:
 		if gi > 0:
 			var sep := VSeparator.new()
 			sep.add_theme_constant_override("separation", 16)
-			var line := StyleBoxLine.new()
-			line.color = MoonTheme.LINE
-			line.thickness = 2
-			line.vertical = true
-			sep.add_theme_stylebox_override("separator", line)
+			CozyTheme.style_separator(sep)
 			holder.add_child(sep)
 		var column := VBoxContainer.new()
 		column.name = "DockGroup_%d" % gi
 		column.add_theme_constant_override("separation", 3)
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(MoonTheme.head_label(String(entry[0])))
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 5)
+		title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_row.add_child(CozyTheme.mark_rect(DOCK_LOOKS[gi][0], DOCK_LOOKS[gi][1]))
+		var title := Label.new()
+		title.text = String(entry[0])
+		title.add_theme_font_size_override("font_size", 12)
+		title.add_theme_color_override("font_color", CozyTheme.INK)
+		title_row.add_child(title)
+		column.add_child(title_row)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		column.add_child(row)
@@ -211,18 +223,15 @@ func build_dock(parent: Control) -> void:
 			button.custom_minimum_size = DOCK_BUTTON
 			button.add_theme_font_size_override("font_size", 12)
 			button.add_theme_constant_override("icon_max_width", 48)
-			MoonTheme.style_button(button, 5.0)
+			CozyTheme.style_button(button, DOCK_LOOKS[gi][2], 5.0)
 			row.add_child(button)
 			_dock_buttons[id] = button
 			if tool:  # 도구: 다시 누르면 선택으로
 				if id == "road":  # 도로 = 마을 묶음의 다른 칩과 같은 모양 (C-198)
 					button.icon = RoadArt.card_texture("dirt")
-				else:  # 철거 = 핏빛 바탕 (시안 .cat.tool)
-					button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-					button.add_theme_stylebox_override("normal", MoonTheme.box(Color("2a1520"), Color("6b2a3a"), 2, 5.0))
-					button.add_theme_color_override("icon_normal_color", MoonTheme.INK)
-					button.add_theme_color_override("icon_pressed_color", MoonTheme.SILVER_HI)
-					button.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+				else:  # 철거 = 도트 그림 (흰 선 아이콘은 밝은 바탕에 안 보임)
+					button.icon = PixelArt.icon("demolish")
+					button.add_theme_color_override("font_color", CozyTheme.ROSE)
 				button.pressed.connect(func() -> void:
 					var on: bool = button.button_pressed  # 카드 창을 접으며 눌림 표시가 다시 그려지기 전에 읽음
 					if active == "build":
@@ -242,7 +251,7 @@ func build_dock(parent: Control) -> void:
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
-	build_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.96, 10.0))
+	build_panel.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	parent.add_child(build_panel)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 6)
@@ -259,11 +268,11 @@ func build_dock(parent: Control) -> void:
 	_panel_title = Label.new()
 	_panel_title.name = "BuildPanelTitle"
 	_panel_title.add_theme_font_size_override("font_size", 15)
-	_panel_title.add_theme_color_override("font_color", MoonTheme.INK)
+	_panel_title.add_theme_color_override("font_color", CozyTheme.INK)
 	head.add_child(_panel_title)
 	_panel_note = Label.new()
 	_panel_note.add_theme_font_size_override("font_size", 12)
-	_panel_note.add_theme_color_override("font_color", MoonTheme.INK3)
+	_panel_note.add_theme_color_override("font_color", CozyTheme.INK2)
 	head.add_child(_panel_note)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -273,11 +282,11 @@ func build_dock(parent: Control) -> void:
 	close.flat = true
 	close.focus_mode = Control.FOCUS_NONE
 	close.tooltip_text = "닫기 (같은 칩 · Esc)"
-	close.add_theme_color_override("font_color", MoonTheme.INK2)
+	CozyTheme.ink_button(close)
 	close.pressed.connect(func() -> void: toggle(""))
 	head.add_child(close)
 	var line := ColorRect.new()
-	line.color = MoonTheme.LINE
+	line.color = CozyTheme.LINE
 	line.custom_minimum_size = Vector2(0, 2)
 	inner.add_child(line)
 	_cards_scroll = ScrollContainer.new()
@@ -301,7 +310,7 @@ func build_dock(parent: Control) -> void:
 	road_bar.name = "RoadBar"
 	road_bar.visible = false
 	road_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도로 그림은 도트 그대로
-	road_bar.add_theme_stylebox_override("panel", MoonTheme.window(0.95, 10.0))
+	road_bar.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	parent.add_child(road_bar)
 	var road_row := HBoxContainer.new()
 	road_row.add_theme_constant_override("separation", 6)
@@ -312,8 +321,9 @@ func build_dock(parent: Control) -> void:
 			_sync_road_bar())
 		card.name = "RoadCard_" + kind
 		card.toggle_mode = true
-		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 보라 바탕 + 은테 (C-180)
-			card.add_theme_stylebox_override(state, _box(MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI, 3, 0, 8))
+		CozyTheme.style_button(card, CozyTheme.MINT, 8.0)  # 도로는 마을 묶음 색
+		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 노란 바탕 + 장밋빛 테 (C-211)
+			card.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.ROSE, 8.0))
 		scene.tip_on(card, "road:" + kind, _road_tip.bind(kind))
 		road_buttons[kind] = card
 	road_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
@@ -396,7 +406,7 @@ func _layout_bottom() -> void:
 	road_bar.offset_top = road_bar.offset_bottom - bar_h
 
 
-## 도로 카드: 도로 도구일 때만 보임, 고른 카드 금색 테두리, 한 칸 값이 모자라면 흐리게 (글 없음, C-089)
+## 도로 카드: 도로 도구일 때만 보임, 고른 카드 노란 바탕, 한 칸 값이 모자라면 흐리게 (글 없음, C-089)
 func _sync_road_bar() -> void:
 	if road_bar == null:
 		return
@@ -481,6 +491,14 @@ static func _chip_style(button: Button) -> void:
 	button.add_theme_color_override("font_hover_pressed_color", TerritoryHud.CLOCK_ON)
 
 
+## 지금 고른 칩이 든 묶음의 바탕색
+func _chip_tint() -> Color:
+	for gi in DOCK_GROUPS.size():
+		if DOCK_GROUPS[gi][1].has(chip):
+			return DOCK_LOOKS[gi][2]
+	return CozyTheme.PAPER2
+
+
 ## 건물 카드 하나: 위 그림 · 아래 이름만 (C-090, 비용 · 쓸모는 마우스를 올리면 툴팁). 잠긴 건 흐리게 + 자물쇠
 func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable) -> Button:
 	var card := Button.new()
@@ -494,17 +512,10 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 	card.disabled = disabled
 	card.clip_text = true
 	card.add_theme_font_size_override("font_size", 12)
-	var bg := MoonTheme.BUTTON  # 달밤의 성채 카드 (C-180): 각진 자두색, 올리면 은테
-	card.add_theme_stylebox_override("normal", _box(bg, MoonTheme.BUTTON_EDGE, 2, 0, 8))
-	card.add_theme_stylebox_override("hover", _box(bg.lightened(0.08), MoonTheme.SILVER, 2, 0, 8))
-	card.add_theme_stylebox_override("pressed", _box(MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI, 2, 0, 8))
-	card.add_theme_stylebox_override("disabled", _box(Color(MoonTheme.BUTTON_EDGE, 0.8), Color(MoonTheme.LINE, 0.8), 2, 0, 8))
-	card.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
-	card.add_theme_color_override("font_hover_color", Color.WHITE)
-	card.add_theme_color_override("font_disabled_color", Color(TerritoryHud.CLOCK_CREAM, 0.4))
-	card.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.3))
+	CozyTheme.style_button(card, _chip_tint(), 8.0)  # 밝은 카드 (C-211): 바탕 = 지금 칩의 묶음 색
+	card.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
 	if tex == null:
-		card.add_theme_color_override("icon_normal_color", TerritoryHud.CLOCK_CREAM)
+		card.add_theme_color_override("icon_normal_color", CozyTheme.INK)
 	card.pressed.connect(on_press)
 	box.add_child(card)
 	if locked:
@@ -513,7 +524,7 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		lock.size = Vector2(16, 16)
 		lock.position = Vector2(CARD_SIZE.x - 20, 4)
-		lock.modulate = TerritoryHud.CLOCK_GOLD
+		lock.modulate = CozyTheme.INK2
 		lock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(lock)
@@ -571,6 +582,7 @@ func build_urgent(parent: Control) -> void:
 	urgent.name = "UrgentLine"
 	urgent.focus_mode = Control.FOCUS_NONE
 	urgent.add_theme_font_size_override("font_size", 13)
+	CozyTheme.style_button(urgent, CozyTheme.LEMON, 5.0)
 	urgent.visible = false
 	urgent.pressed.connect(_on_urgent)
 	parent.add_child(urgent)

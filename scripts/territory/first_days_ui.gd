@@ -1,6 +1,6 @@
 class_name FirstDaysUi
 extends RefCounted
-## 영지 화면의 창 셋 (C-020): ⑲ 성문 면접 · 의심 사건 · ⑳ 제국 감찰 + 할 일 칸 맨 위 감찰 장부 (4~7일).
+## 영지 화면의 창 셋 (C-020): ⑲ 갈림길 면접 · 의심 사건 · ⑳ 제국 감찰 + 할 일 칸 맨 위 감찰 장부 (4~7일).
 ## 규칙은 GateLogic · SecretLogic, 창은 영지 화면의 보고 창(_report_box)을 빌려 씀 (떠 있는 동안 시계가 멈춤).
 
 const SEBAS: Color = Color(0.85, 0.8, 1.0)
@@ -9,6 +9,8 @@ const PURPLE: Color = Color(0.75, 0.55, 1.0)
 
 var scene: Node
 var _t: TerritoryLogic
+## 지금 감찰 연출 (단계표의 함수가 부르는 동안 살아 있게 잡아 둠, C-209)
+var _audit_scene: AuditScene
 
 
 func _init(p_scene: Node, territory: TerritoryLogic) -> void:
@@ -67,7 +69,7 @@ func show_hunger() -> void:
 		scene._refresh())
 
 
-# ── ⑲ 성문 면접 ──────────────────────────────────────
+# ── ⑲ 갈림길 면접 ──────────────────────────────────────
 
 ## 지원자 한 명씩 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then
 func show_gate(then: Callable) -> void:
@@ -78,12 +80,12 @@ func show_gate(then: Callable) -> void:
 		return
 	var box: VBoxContainer = _box()
 	if list.is_empty():
-		_label(box, "성문 면접 · %d일" % _t.day, 20)
-		_label(box, "오늘 %d명을 받았습니다." % gate.accepted_today if gate.total_today > 0 else "오늘은 성문에 아무도 오지 않았습니다.")
+		_label(box, "갈림길 면접 · %d일" % _t.day, 20)
+		_label(box, "오늘 %d명을 받았습니다." % gate.accepted_today if gate.total_today > 0 else "오늘은 갈림길에 아무도 오지 않았습니다.")
 		_button(box, "영지로 ▶", func() -> void: then.call())
 		return
 	var a: Dictionary = list[0]
-	_label(box, "성문 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(box, "갈림길 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# 세로 카드: 이름 (♂/♀ · 나이) → 얼굴 → 솜씨 (한 줄에 하나 ★) → 특성 (2026-12-08)
 	var holder := CenterContainer.new()
 	box.add_child(holder)
@@ -209,7 +211,7 @@ const FLIP_SECONDS: float = 0.16
 ## 뒤집힌 카드 3장을 한 번에. 누르면 한 장씩 뒤집힘 (가로로 접혔다 펴짐) → 다 뒤집으면 「함께 영지로」 (돌려보내기 · 모두 받기 없음)
 func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 	var box: VBoxContainer = _box()
-	_label(box, "성문 · 떠돌이 셋", 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(box, "갈림길 · 떠돌이 셋", 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", 14, Color(1, 1, 1, 0.7)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.name = "WandererCards"
@@ -296,7 +298,7 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 func _accept(then: Callable, job: String, home: int) -> void:
 	_said(_t.gate.accept(0, job, home))
 	for h: Dictionary in _t.gate.take_hunters():  # 모험가 지원자 (C-099)
-		scene._run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "성문 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
+		scene._run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "갈림길 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
 	for unit_id: String in _t.gate.take_joined():
 		scene._run.recruit(unit_id)
 		if unit_id == "cook":  # 마르타: 주인 없는 식당이 있으면 바로 주인 (★)
@@ -395,13 +397,13 @@ func show_cough() -> void:
 		b.name = "Cough_" + String(c[0])
 
 
-## 5일 낮 「피난민 행렬」 (C-137, 중대 사건 틀 · 성문): 모두 받음 · 사제만 빼고 · 돌려보냄
+## 5일 낮 「피난민 행렬」 (C-137, 중대 사건 틀 · 갈림길): 모두 받음 · 사제만 빼고 · 돌려보냄
 func show_refugees() -> void:
 	var box: VBoxContainer = _box()
 	var r: TerritoryRules = _t.rules
 	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
-	_label(box, "성문 앞에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
-	_label(box, "세바스 (작게): 「받으시면 7일에 감찰관 길에서 숨겨야 합니다, 아가씨.」", 13, SEBAS)
+	_label(box, "갈림길에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
+	_label(box, "세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」", 13, SEBAS)
 	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d)" % [r.refugee_suspicion_all, r.refugee_mood]],
 		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d)" % r.refugee_suspicion_some],
 		["away", "돌려보낸다 (마을 기분 −%d)" % r.refugee_mood]]
@@ -414,172 +416,38 @@ func show_refugees() -> void:
 		b.name = "Refugee_" + String(c[0])
 
 
-# ── ⑳ 제국 감찰 (day-play.md 12장) ───────────────────
+# ── ⑳ 제국 감찰 (day-play.md 12장, C-209): 지도 위 연출로 시작해 연출로 끝남 ──
 
-# ── 7일 감찰 (C-030): 장부 · 길 → 밤 선택 → (저녁 식사면 질문) → 하루 보고 ──
-
+## 7일 18:00: 오토 도착 → 신분 확인 → 장부 · 마을 → 밤 고르기 → (저녁 식사)
 func show_audit(then: Callable) -> void:
-	var audit: AuditLogic = _t.audit
-	var res: Dictionary = audit.start()
-	var card: String = audit.identity_card()  # C-136 신분 확인 (장부 단계 끝, 점수 없음)
-	var s: Dictionary = AuditLogic.STUDY[card]
-	if audit.studied.has(card):  # 외웠으면 저절로 바르게 답함
-		_show_audit_main(then, res, ["오토: 「서류상 미라벨 에버른 아가씨… 확인 삼아 하나만 묻지요.」 " + String(s.ask)] + audit.answer_identity(""))
-		return
-	var box: VBoxContainer = _box()
-	_label(box, "제국 감찰 · 신분 확인", 20, GOLD)
-	_label(box, "오토: 「서류상 미라벨 에버른 아가씨… 확인 삼아 하나만 묻지요.」", 14, SEBAS)
-	_label(box, String(s.ask), 16)
-	for option: String in s.options:
-		var b: Button = _button(box, option, func() -> void: _show_audit_main(then, res, audit.answer_identity(option)))
-		b.name = "Identity_" + option
+	scene._report_box.visible = false
+	_audit_scene = AuditScene.new(scene, _t)
+	scene.play_map_scene(_audit_scene.arrive(), then)
 
 
-func _show_audit_main(then: Callable, res: Dictionary, identity: Array) -> void:
-	var audit: AuditLogic = _t.audit
-	var box: VBoxContainer = _box()
-	_label(box, "제국 감찰 · 감찰관 오토 (7일 18:00)", 20, GOLD)
-	_label(box, "오토 뒤로 견습 서기 루카가 장부 뭉치를 안고 따라옵니다.\n루카: 「저… 저는 적기만 해요. 신경 쓰지 마세요.」", 13, SEBAS)
-	_label(box, "오토가 장부를 넘기고, 점선 길을 따라 마을을 한 바퀴 돕니다.", 13, SEBAS)
-	_label(box, "A 장부 %d / 40" % int(res.ledger_score), 15, GOLD)
-	for row: Dictionary in audit.ledger():
-		_label(box, "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  (×%d)" % int(row.mult) if int(row.mult) > 1 else ""], 12, TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
-	if GameState.run != null and GameState.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
-		_label(box, "오토: 「대장장이는 어디 갔소? 징집 명부엔 있던데.」 세바스가 장부 한 장을 조용히 넘깁니다.", 13, SEBAS)
-	for line in identity:  # 신분 확인 (C-136)
-		_label(box, String(line), 13, SEBAS)
-	_label(box, "B 길 %d / 40 (기본 20)" % int(res.walk_score), 15, GOLD)
-	var walk: Dictionary = res.walk
-	var minus: Array[String] = []
-	for key: String in walk.minus:
-		minus.append("%s ×%d" % [key, int(walk.minus[key])])
-	var plus: Array[String] = []
-	for key: String in walk.plus:
-		plus.append("%s ×%d" % [key, int(walk.plus[key])])
-	_label(box, "감점: %s" % (", ".join(minus) if not minus.is_empty() else "없음"), 12, TerritoryHud.BAD)
-	_label(box, "가점: %s" % (", ".join(plus) if not plus.is_empty() else "없음"), 12, TerritoryHud.GOOD)
-	if bool(res.get("trap", false)):  # 6일 밤 못 치운 남작의 덫 (C-137)
-		_label(box, "오토: 「…이건 뭐요?」 길가에 피 묻은 은잔이 든 상자. 세바스: 「도적들이 버린 것이겠지요.」 (길 −8 · 의심 +%d)" % _t.rules.audit_trap_suspicion, 13, TerritoryHud.BAD)
-	_label(box, "C 오늘 밤 — 오토는 영주 집 손님방에서 묵습니다.", 15, GOLD)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	_button(row, "저녁 식사에 모신다 (사냥 안 감)", func() -> void:
-		audit.choose_night("dine")
-		_audit_question(0, then))
-	_button(row, "사냥을 쉰다 (10점)", func() -> void:
-		_said(audit.choose_night("rest"))
-		then.call())
-	if RunState.hunt_on:  # C-037: 사냥을 꺼 두면 몰래 사냥 없음
-		_button(row, "몰래 사냥 나간다 (30% 들킴)", func() -> void:
-			_said(audit.choose_night("sneak"))
-			then.call())
-
-
-func _audit_question(i: int, then: Callable) -> void:
-	var list: Array[Dictionary] = _t.audit.questions()
-	if i >= list.size():
-		_said("오토와 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
-		_said("식사 뒤 루카가 몰래 다가옵니다. 루카: 「감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요.」")  # C-136
-		then.call()
-		return
-	var q: Dictionary = list[i]
-	var box: VBoxContainer = _box()
-	_label(box, "저녁 식사 · 질문 %d/%d" % [i + 1, list.size()], 16, GOLD)
-	if i == 1:  # 세바스의 말실수 (C-060 2장, 글만 · 점수 변화 없음)
-		_label(box, "세바스: 「아가씨… 아니, 주인님, 와인을 더 드릴까요?」\n오토: 「…아가씨?」\n세바스: 「집안 호칭입니다. 오래된 집안이라서요.」", 13, SEBAS)
-	_label(box, "오토: 「%s」" % q.q, 16)
-	var b: Button = _button(box, String(q.answer) + ("" if q.ok else "  ✖"), func() -> void: _audit_question(i + 1, then))
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if i == 2 and q.ok and not _t.audit.result.has("castle_slip"):  # C-136: 붉은달 성 — 나쁜 답을 일부러 (0점 · 의심 +10)
-		var slip: Button = _button(box, "「…그 이야기는 하지 마시죠.」 (일부러 · 의심 +%d)" % _t.rules.audit_castle_suspicion, func() -> void:
-			_said(_t.audit.castle_slip())
-			_audit_question(i + 1, then))
-		slip.name = "CastleSlip"
-
-
-## 8일 아침: 등급 → S · A · B는 영지 이름, C는 「아침 식사에 모실까요?」
+## 8일 아침: 등급 → 이름 짓기 / 아침 식사 → 오토가 떠남
 func show_grade() -> void:
-	var audit: AuditLogic = _t.audit
-	var secret: SecretLogic = _t.secret
-	var table: SecretTable = secret.table
-	var res: Dictionary = audit.result
-	var box: VBoxContainer = _box()
-	_label(box, "감찰 결과 · %s등급 (%d점)" % [res.grade, int(res.total)], 20, GOLD)
-	_label(box, "장부 %d · 길 %d · 밤 %d" % [int(res.ledger_score), int(res.walk_score), int(res.night_score)], 13)
-	if String(res.grade) != "C":
-		_label(box, "금화 +%d%s" % [int(_t.rules.audit_grade_gold.get(res.grade, 0)), " · 제국 인장 (장터 −10%)" if res.grade == "S" else ""], 13, GOLD)
-		_label(box, "영지 이름을 정하세요:", 14)
-		var edit := LineEdit.new()
-		edit.max_length = 16
-		edit.text = table.name_ideas[0] if not table.name_ideas.is_empty() else ""
-		edit.custom_minimum_size = Vector2(260, 0)
-		box.add_child(edit)
-		var ideas := HBoxContainer.new()
-		ideas.add_theme_constant_override("separation", 6)
-		box.add_child(ideas)
-		for idea in table.name_ideas:
-			_button(ideas, idea, func() -> void: edit.text = idea)
-		_button(box, "이 이름으로 ▶", func() -> void:
-			var name_text: String = edit.text.strip_edges()
-			secret.set_estate_name(name_text if name_text != "" else (table.name_ideas[0] if not table.name_ideas.is_empty() else "이름 없는 영지"))
-			_said("제국 장부에 「%s」 영지가 올랐습니다." % secret.estate_name)
-			_after_inspection())
-		return
-	_label(box, table.fail_line, 14, SEBAS)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	box.add_child(row)
-	_button(row, "예 (피 +%d · 의심 +%d · 5일 동안 면접 −%d)" % [_t.rules.dine_blood, _t.rules.dine_suspicion, _t.rules.gate_dine_penalty], func() -> void:
-		_said(audit.breakfast(true))
-		_after_inspection())
-	_button(row, "아니오 (의심 +%d · 등록 보류)" % _t.rules.refuse_suspicion, func() -> void:
-		_said(audit.breakfast(false))
-		_after_inspection())
+	scene._report_box.visible = false
+	_audit_scene = AuditScene.new(scene, _t)
+	scene.play_map_scene(_audit_scene.farewell(), func() -> void: pass)
 
 
-func _after_inspection() -> void:
-	var box: VBoxContainer = _box()
-	_label(box, _t.secret.table.after_line, 14, SEBAS)
-	_button(box, "닫기", func() -> void:
-		box.visible = false
-		scene._refresh())
-
-
-# ── 할 일 칸 맨 위: 4~7일 7일 감찰 장부 (C-030 3장 A) + [납부] (1~3일엔 없음, C-087) ──
+# ── 할 일 상자: 4~7일 감찰 장부에서 모자란 것만 한 줄씩 (C-030 3장 A · C-208) + [내기] ──
 
 func add_ledger(parent: Container) -> void:
 	var audit: AuditLogic = _t.audit
-	var left: int = audit.days_left()
-	if left < 0 or _t.day <= _t.rules.inspection_day:
+	if audit.days_left() < 0 or _t.day <= _t.rules.inspection_day:
 		return
-	var head := Label.new()
-	head.text = "제국 감찰 %s · 감찰관 오토 — 장부" % ("오늘 18:00" if left == 0 else "D-%d" % left)
-	head.add_theme_font_size_override("font_size", 14)
-	head.add_theme_color_override("font_color", GOLD)
-	parent.add_child(head)
 	for row: Dictionary in audit.ledger():
-		if row.ok:
-			continue  # 채운 줄은 할 일 상자에 안 보임 (C-180)
-		var label := Label.new()
-		label.text = "%s %s — %s%s" % ["✔" if row.ok else "✖", row.text, row.value, "  ×%d" % int(row.mult) if int(row.mult) > 1 else ""]
-		label.add_theme_font_size_override("font_size", 12)
-		label.add_theme_color_override("font_color", TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
-		parent.add_child(label)
-	if not audit.tax_paid:
-		var pay := Button.new()
-		pay.name = "TaxButton"
-		pay.text = ("제국 세금 더 내기 (금화 %d)" if audit.tax_paid_gold > 0 else "제국 세금 납부 (금화 %d)") % audit.tax_due()
-		pay.tooltip_text = "영지민 %d명 × %d (7일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [_t.book.population(), audit.tax_rate()]
-		pay.focus_mode = Control.FOCUS_NONE
-		pay.disabled = _t.gold < audit.tax_due()
-		pay.pressed.connect(func() -> void:
-			scene._log(audit.pay_tax())
-			scene._refresh())
-		parent.add_child(pay)
-	var tip := Label.new()
-	tip.text = "길: 지도의 점선을 따라 걷습니다 (양옆 %d칸). 노숙 · 폐허 · 교수대 · 베다 만 숲 −, 화단 · 우물 · 2레벨 건물 +" % _t.rules.audit_sight
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.add_theme_font_size_override("font_size", 11)
-	tip.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	parent.add_child(tip)
+		var tip: String = "제국 감찰 장부 — %s\n%s%s" % [row.text, row.value, "\n감찰관이 두 배로 봅니다" if int(row.mult) > 1 else ""]
+		for part: Array in row.short:
+			var go: Callable = scene._select_castle if row.id == "suspicion" else scene._open_residents.bind("")
+			if row.id != "tax":
+				scene.todo_row(parent, "Audit_" + String(row.id), "감찰 · " + String(part[0]), String(part[1]), CozyTheme.ROSE, go, tip, CozyTheme.ROSE)
+				continue
+			var line: Button = scene.todo_row(parent, "Audit_tax", "감찰 · " + String(part[0]), "", CozyTheme.ROSE, Callable(), tip)
+			var pay: Button = scene.todo_button(line, "TaxButton", "%d %s" % [audit.tax_due(), "더 내기" if audit.tax_paid_gold > 0 else "내기"], func() -> void:
+				scene._log(audit.pay_tax())
+				scene._refresh())
+			pay.tooltip_text = "제국 세금 금화 %d\n영지민 %d명 × %d (7일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [audit.tax_due(), _t.book.population(), audit.tax_rate()]
+			pay.disabled = _t.gold < audit.tax_due()

@@ -6,7 +6,8 @@ extends RefCounted
 ##   생선 · 고기 1일 · 과일 3일이 지나면 상함 (새벽에 셈).
 ## - 음식은 인분 (한 사람 한 끼). 건물마다 dishes[uid] = {음식 id: 인분}. 식당이 조리한 것 · 빵집 빵 · 세바스의 빵 (창고) · 수상한 국.
 ## - 배고프면 알아서 (포만감 식사 기준 meal_line 아래, C-116): 좋아하는 음식(식당 요리 / 빵)이 있는 가장 가까운 곳 → 다른 음식 → 과일 → 날것 (C-059 6장).
-##   좋아하는 것을 먹으면 기분 +3. 일하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
+##   좋아하는 것을 먹으면 기분 +3. 일하거나 산책하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
+## - 식당은 자리 수만큼만 앉음 (C-213, rules.guest_seats). 차면 문 앞에서 온 순서대로 기다림 (줄은 Logistics)
 
 const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour"]
 
@@ -27,6 +28,8 @@ var warned_day: int = -1
 var made_ever: Dictionary = {}
 ## 처음 날생선 · 날고기를 먹었을 때 세바스 한 줄 (한 번)
 var told_raw: bool = false
+## feed_idle로 앉아 먹는 사람이 차지한 자리: [{uid, until (절대 분)}] (저장 안 함, C-213)
+var _sits: Array[Dictionary] = []
 
 
 func _init(territory: TerritoryLogic) -> void:
@@ -207,7 +210,7 @@ func best_source(from: Vector2i, p: Dictionary = {}) -> Dictionary:
 		for uid: int in dishes:
 			if store_total(uid) <= 0 or (pass_fav and (fav == "" or kind_of(uid) != fav)):
 				continue
-			var d: float = Vector2(lg.door(uid)).distance_to(from)
+			var d: float = Vector2(lg.door(uid)).distance_to(from) + lg.crowd_distance(uid)  # 붐비면 다른 식당으로 (C-213)
 			if d < best_d:
 				best_d = d
 				best = {"kind": "dish", "uid": uid, "pos": lg.door(uid)}
@@ -296,24 +299,38 @@ func missed_meal(p: Dictionary) -> void:
 		missed += 1
 
 
-## 지도에서 일하지 않는 깨어 있는 영지민: 배고프면 그 자리에서 먹음 (걷기 없음)
+func _now() -> int:
+	return _terr().day * 1440 + _terr().minute
+
+
+## feed_idle로 앉아 있는 사람 수 (Logistics.guests_seated가 더함)
+func sitting(uid: int) -> int:
+	return _sits.filter(func(s: Dictionary) -> bool: return int(s.uid) == uid and int(s.until) > _now()).size()
+
+
+## 지도에 안 나와 있는 깨어 있는 영지민: 배고프면 그 자리에서 먹음 (걷기 없음). 식당 자리가 차 있으면 다음에 (C-213)
 func feed_idle() -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var everyone: Array[Dictionary] = []
 	for p in t.book.people:
 		var walker: Dictionary = t.logistics.agents.get("p:%d" % p.id, {})
-		if (not walker.is_empty() and String(walker.kind) != "stroll") or not t.book.awake(p):
+		if not walker.is_empty() or not t.book.awake(p):  # 산책하는 사람은 걸어가서 줄을 섬 (C-213)
 			continue
 		everyone.append(p)
+	_sits = _sits.filter(func(s: Dictionary) -> bool: return int(s.until) > _now())
 	for p in everyone:
 		if int(p.satiety) >= t.meal_line:  # 식사 기준 = 영주 지침 (C-116)
 			continue
 		var from: Vector2i = t.logistics.door(int(p.get("home", 0))) if int(p.get("home", 0)) != 0 else t.logistics.door(Logistics.CASTLE)
 		var src: Dictionary = best_source(from, p)
+		if not src.is_empty() and src.kind == "dish" and not t.logistics.has_free_seat(int(src.uid)):
+			continue
 		if src.is_empty() or not eat(p, src):
 			if p.has("memories"):
 				missed_meal(p)
+		elif src.kind == "dish" and t.guest_seats_of(t.by_uid(int(src.uid))) > 0:
+			_sits.append({"uid": int(src.uid), "until": _now() + r.eat_minutes})
 
 
 ## 음식 + 과일이 사람 수보다 적은가 (경고 · 배고픔 표정)

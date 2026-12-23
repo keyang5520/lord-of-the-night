@@ -28,6 +28,7 @@
 	"suspicion": 20,
 	"buildings": [
 		{"id": "carpenter", "count": 1, "level": 2},
+		{"id": "fishing_hut", "count": 1},
 		{"id": "hunters_guild", "count": 1, "level": 2},
 		{"id": "training_yard", "count": 1},
 		{"id": "canteen", "count": 1},
@@ -40,7 +41,6 @@
 		{"id": "sawmill", "count": 1},
 		{"id": "brick_kiln", "count": 1},
 		{"id": "farm", "count": 2},
-		{"id": "fishing_hut", "count": 1},
 		{"id": "hunting_lodge", "count": 1},
 		{"id": "well", "count": 1},
 		{"id": "flowerbed", "count": 2},
@@ -59,7 +59,7 @@
 		"steel": 0, "ore": 0, "grain": 40, "fish": 10, "meat": 10,
 		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
-	"research": {"open": true, "level": 1, "done": ["woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid"]},
+	"research": {"open": true, "level": 1, "done": ["farming", "woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid"]},
 	"edicts": {"equipped": ["sharp_fangs", "stone_roads"], "drawer": ["busy_hands"]},
 	"night": {
 		"reveal": [

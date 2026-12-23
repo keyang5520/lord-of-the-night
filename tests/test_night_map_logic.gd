@@ -1467,7 +1467,7 @@ func _test_frontier_pins() -> void:
 	var blood_before: int = run.territory.blood
 	run.end_night_map(n)
 	_check(run.dwarf_rage == 75 and int(run.realm_rage.north) == 75 and run.siege.get("site", "") == "n_t14" and int(run.siege.day) == n.day + 1, "북 영지 분노 55 + 20 = 75 (간 영지는 안 식음) → 다음 밤 가장 깊이 연 거점 포위 예고")
-	_check(run.territory.blood == maxi(blood_before - 5, 0) and run.last_night.notes.any(func(l: String) -> bool: return l.contains("오늘 밤")) and run.envoys == ["north"] and run.last_night.notes.any(func(l: String) -> bool: return l.contains("사신")), "지도 능력에 쓴 영지 피를 뺌 · 새벽 보고 예고 · 사신 (분노 60↑에서 한 번)")
+	_check(run.territory.blood == maxi(blood_before - 5, 0) and run.last_night.notes.any(func(l: String) -> bool: return l.contains("오늘 밤")) and run.envoys == ["north"] and run.last_night.notes.any(func(l: String) -> bool: return l.contains("사신")), "지도 능력에 쓴 영지 피를 뺌 · 새벽 소식 예고 · 사신 (분노 60↑에서 한 번)")
 	var sieged: NightMapLogic = _night(10)
 	run.siege["day"] = 10
 	sieged.flags = run.field_flags.duplicate()
@@ -1517,7 +1517,7 @@ func _test_run() -> void:
 	_check(run.territory.suspicion == suspicion_before + roundi(8 * 0.9), "다음 날 의심 +8 (통치 저울 보통 −10% → +7, C-157)")
 	var notes: Array = run.last_night.get("notes", [])
 	var plain_notes: Array = notes.filter(func(n: String) -> bool: return not n.begins_with("✦") and not n.begins_with("★"))  # 퀘스트 줄 (C-141)은 빼고
-	_check(plain_notes.size() == 2 and String(plain_notes[0]).contains("여행자"), "새벽 보고: 세바스 한 줄 + 수군거림")
+	_check(plain_notes.size() == 2 and String(plain_notes[0]).contains("여행자"), "새벽 소식: 세바스 한 줄 + 수군거림")
 	_check(run.night_done and run.picks_left == 1 and run.night_wins == 2, "밤 끝 → 칙령 보상 1번 (이긴 전투 2)")
 	run.finish_return()
 	_check(run.current_day() == 2, "2일 밤")
@@ -1576,7 +1576,7 @@ func _test_tutorial_slide() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5
 	run.start()
-	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/21"), "새 게임: 서장 1/21 (메인 퀘스트 줄)")
+	_check(run.opening.active() and run.main_quest_stage() == 1 and run.main_quest_line().begins_with("서장 1/20"), "새 게임: 서장 1/20 (메인 퀘스트 줄)")
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.west_only and night.pins.has("w_t1") and night.pins.w_t2.battles == ["wolf_alpha"], "서장 밤: 서쪽만 · 1밤 고정 핀")
@@ -2209,7 +2209,7 @@ func _test_main_quest() -> void:
 	night.move_to("e_t17")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.gate_cleared("east") and night.story_pending == NightMapLogic.VARG_LEDGER and ResourceLoader.exists(NightMapLogic.VARG_LEDGER) and night.notes[0].contains("그 등불이 남작이 되어 있었다"),
-		"동 문지기 처치: 「금니의 장부」 글 장면 + 새벽 보고 맨 위 일기")
+		"동 문지기 처치: 「금니의 장부」 글 장면 + 새벽 소식 맨 위 일기")
 	var story: StoryScript = load(NightMapLogic.VARG_LEDGER)
 	var all: String = JSON.stringify(story.pages)
 	_check(all.contains("수령 베르톨트 케일") and all.contains("C.V.") and all.contains("끝까지 가셔야"), "장부 · 카시안 서신 · 세바스 한마디")

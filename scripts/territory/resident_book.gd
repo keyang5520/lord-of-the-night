@@ -52,7 +52,7 @@ var ghouls: Array[Dictionary] = []
 var next_id: int = 1
 ## 헌혈 정책 (병원 패널): light · normal · squeeze
 var policy: String = "normal"
-## 자발적 일손 · 공사 거들기 (C-160, 저장 안 함): 오늘 스스로 일을 찾은 사람 id → true (새벽 보고 한 줄) ·
+## 자발적 일손 · 공사 거들기 (C-160, 저장 안 함): 오늘 스스로 일을 찾은 사람 id → true (새벽 소식 한 줄) ·
 ## 머리 위 「제가 해 볼게요!」를 띄울 사람 id (화면이 꺼내 감) · 공사 현장 uid → 거드는 사람 id
 var self_found: Dictionary = {}
 var shout_queue: Array[int] = []
@@ -392,7 +392,7 @@ func _crush_pair(group: Array) -> bool:
 	return false
 
 
-## 집 없는 영지민 (screens.md ⑧-1 ①): 성문 앞에서 노숙 (C-020: 예전 성 아랫마을 움막 20자리는 없앰)
+## 집 없는 영지민 (screens.md ⑧-1 ①): 갈림길에서 노숙 (C-020: 예전 성 아랫마을 움막 20자리는 없앰)
 func homeless() -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return p.home == 0)
 
@@ -1053,7 +1053,7 @@ func suspicion_share(p: Dictionary) -> float:
 	return _rules().home_manor_suspicion if home_level(p, "big_house") >= 3 else 1.0
 
 
-## 지금 집 안에서 자는 중인가 (지도에서 숨김 · 집 창문 불빛, C-188). 걸어가는 중 · 노숙 · 쓰러짐 · 밤 근무 · 광장 축제는 아님
+## 지금 집 안에서 자는 중인가 (지도에서 숨김 · 집 불 끔, C-188). 걸어가는 중 · 노숙 · 쓰러짐 · 밤 근무 · 광장 축제는 아님
 func asleep_inside(p: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	if int(p.home) == 0 or p.get("down", false) or t.life.evening() or t.logistics.agents.has("p:%d" % int(p.id)):
@@ -1063,6 +1063,20 @@ func asleep_inside(p: Dictionary) -> bool:
 	var shift: String = String(p.get("shift", "day"))  # 낮잠: fatigue_hour와 같은 셈
 	var h: int = t.minute / 60
 	return shift == "rest" or (int(p.get("late_day", -1)) == t.day and h < _rules().collapse_late_hours) or (shift == "night" and h < _rules().night_hours)
+
+
+## 불 꺼진 집: 집 uid → true. 누가 자고 있고, 아직 자러 올 사람이 없는 집 (밤 근무 · 쓰러진 사람은 기다리지 않음)
+func dark_homes() -> Dictionary:
+	var dark: Dictionary = {}
+	var awake: Dictionary = {}
+	for p in people:
+		if asleep_inside(p):
+			dark[int(p.home)] = true
+		elif not p.get("down", false) and not works_in(p, "night"):
+			awake[int(p.home)] = true
+	for uid: int in awake:
+		dark.erase(uid)
+	return dark
 
 
 ## 개인 효율 (residents.md 4·5장): 기분·빈혈·특성·태도 (얼어붙은 마을 효율은 건물 쪽 통치 저울, C-157). 심한 빈혈이면 0
@@ -1098,7 +1112,7 @@ func efficiency(p: Dictionary) -> float:
 	if _terr() != null and home_level(p, "big_house") >= 2:  # 귀족의 관저 (C-188)
 		eff += r.home_noble_eff
 	var t: TerritoryLogic = _terr()
-	if t != null:  # 의심 구간 사건 (C-162): 밀고자 회유 [마음을 산다] 그날 일 안 함 · 탈출 행렬 [성문을 닫는다] 그 가족들 효율 − (며칠)
+	if t != null:  # 의심 구간 사건 (C-162): 밀고자 회유 [마음을 산다] 그날 일 안 함 · 탈출 행렬 [길을 막는다] 그 가족들 효율 − (며칠)
 		if int(p.get("off_day", -1)) == t.day or (t.wages != null and t.wages.striking(p)):
 			return 0.0
 		if int(p.get("eff_cut_until", -1)) >= t.day:
@@ -1325,8 +1339,8 @@ func food_need() -> float:
 	return need
 
 
-## 헌혈 (병원): 자리 수만큼 정책 기준 이상인 영지민 → 피. {blood: int, count: int}
-func donate(slots: int) -> Dictionary:
+## 오늘 헌혈할 수 있는 사람 (정책 기준 이상, 「우선」 먼저 → 혈액량 높은 순)
+func donor_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var threshold: int = int(r.donation_policies.get(policy, 60))
@@ -1336,6 +1350,14 @@ func donate(slots: int) -> Dictionary:
 		var pa: int = (1000 if a.donate == "priority" else 0) + a.blood_vol
 		var pb: int = (1000 if b.donate == "priority" else 0) + b.blood_vol
 		return pa > pb if pa != pb else a.id < b.id)
+	return candidates
+
+
+## 헌혈 (병원): 자리 수만큼 정책 기준 이상인 영지민 → 피. {blood: int, count: int}
+func donate(slots: int) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var candidates: Array[Dictionary] = donor_list()
 	var total: float = 0.0
 	var count: int = 0
 	for p in candidates.slice(0, slots):
@@ -1371,10 +1393,7 @@ func donate(slots: int) -> Dictionary:
 func checkup(slots: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var candidates: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
-		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a.blood_vol > b.blood_vol if a.blood_vol != b.blood_vol else a.id < b.id)
+	var candidates: Array[Dictionary] = checkup_list()
 	var total: float = 0.0
 	var count: int = 0
 	for p in candidates.slice(0, slots):
@@ -1392,6 +1411,17 @@ func checkup(slots: int) -> Dictionary:
 			add_memory(p, "checkup", int(r.mood_values.get("checkup", 0)) + int(t.secret.scale_effect("checkup_mood", 0)))  # 고마움: 기분 +2 더 (C-157)
 		_write_log(p, "checkup")
 	return {"blood": roundi(total), "count": count}
+
+
+## 오늘 검진 받을 수 있는 사람 (혈액량 높은 순)
+func checkup_list() -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = _rules()
+	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
+		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.blood_vol > b.blood_vol if a.blood_vol != b.blood_vol else a.id < b.id)
+	return list
 
 
 ## 혈액량·건강 (낮이 끝날 때). fed = 오늘 끼니를 거르지 않았나.

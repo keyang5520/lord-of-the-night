@@ -1,6 +1,6 @@
 class_name GateLogic
 extends RefCounted
-## 성문 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기(일 · 집을 고름) / 돌려보내기.
+## 갈림길 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기(일 · 집을 고름) / 돌려보내기.
 ## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
 ## 지원자: {kind: normal · suspicious · companion, person: 영지민 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
 ##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion}
@@ -15,7 +15,7 @@ var applicants: Array[Dictionary] = []
 var gate_day: int = -1
 var total_today: int = 0
 var accepted_today: int = 0
-## C-076: 1일 떠돌이가 아직 성문에 오지 않음 (아침엔 비어 있고, 벌목장 · 첫 완공 · 10:00에 arrive_wanderers)
+## C-076: 1일 떠돌이가 아직 갈림길에 오지 않음 (아침엔 비어 있고, 벌목장 · 첫 완공 · 10:00에 arrive_wanderers)
 var wanderers_waiting: bool = false
 ## 면접으로 오는 동료 {유닛 id: 날} — 런이 정함 (RunPlan.interview_recruits). 화면이 들어올 때마다 넣어 줌, 저장 안 함
 var offers: Dictionary = {}
@@ -54,7 +54,7 @@ func _pick(list: Array) -> String:
 
 # ── 열기 ──────────────────────────────────────────────
 
-## 성문에 면접 볼 사람이 있음 (오늘 아침 면접을 아직 안 열었으면 열어 봄 — 아무도 없는 날이 대부분)
+## 갈림길에 면접 볼 사람이 있음 (오늘 아침 면접을 아직 안 열었으면 열어 봄 — 아무도 없는 날이 대부분)
 func pending() -> bool:
 	open_today()
 	return not applicants.is_empty()
@@ -124,7 +124,7 @@ func open_today() -> Array[Dictionary]:
 	return applicants
 
 
-## C-076: 1일 떠돌이 3명이 성문에 옴 (TerritoryLogic.wanderers_ready가 정한 때). 왔으면 true
+## C-076: 1일 떠돌이 3명이 갈림길에 옴 (TerritoryLogic.wanderers_ready가 정한 때). 왔으면 true
 func arrive_wanderers() -> bool:
 	var t: TerritoryLogic = _terr()
 	open_today()
@@ -146,7 +146,7 @@ func first_interview_pending() -> bool:
 	return wanderers_waiting or applicants.any(func(a: Dictionary) -> bool: return a.kind == "wanderer")
 
 
-## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 성문에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
+## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 갈림길에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
 func visit_hour() -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -162,7 +162,7 @@ func visit_hour() -> String:
 	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
 		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
 	total_today += applicants.size()
-	return "성문에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
+	return "갈림길에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
 
 
 ## C-031 ④: 처음 3일은 남녀를 부부 카드로 묶어 카드 수를 줄임 (사람 수는 그대로). 부부는 받으면 한 집에 (♥)
@@ -188,7 +188,7 @@ static func card_people(a: Dictionary) -> int:
 	return 1 + Array(a.get("family", [])).size()
 
 
-## 이 동료가 오늘 성문에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 식당을 지은 다음 날 면접)
+## 이 동료가 오늘 갈림길에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 식당을 지은 다음 날 면접)
 func companion_due(unit_id: String) -> bool:
 	var t: TerritoryLogic = _terr()
 	if offered.has(unit_id) or not offers.has(unit_id):
@@ -280,7 +280,7 @@ func notice_block(skill: String = "") -> String:
 	return ""
 
 
-## 공고를 붙임: 3시간 안에 성문으로 1~2명 (선술집 2레벨부터 첫 공고 +1). 결과 문장
+## 공고를 붙임: 3시간 안에 갈림길로 1~2명 (선술집 2레벨부터 첫 공고 +1). 결과 문장
 func post_notice(skill: String = "") -> String:
 	var t: TerritoryLogic = _terr()
 	if notice_block(skill) != "":
@@ -312,7 +312,7 @@ func notice_tick() -> String:
 		a.notice = true
 		applicants.append(a)
 	total_today += n
-	return "구인 공고를 보고 %d명이 성문에 왔습니다." % n
+	return "구인 공고를 보고 %d명이 갈림길에 왔습니다." % n
 
 
 ## 1일 아침 떠돌이 (residents.tres special): 솜씨 · 특성 · 나이 · 피 맛이 늘 같음. 받으면 일 없음 · 기본 집 (빈 침대 없으면 노숙)

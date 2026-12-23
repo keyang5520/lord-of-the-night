@@ -20,14 +20,15 @@ const SEBAS: Dictionary = {
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
 	"research:home_expand_1": "두 사람이 살 집입니다. 인간은 붙어 살면 덜 울더군요.",  # C-188
 	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
+	"research:farming": "씨를 뿌리면 곡식이 난답니다. 인간의 지혜란 놀랍지요.",  # C-204
 	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
 	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장은 연구 「농사」로 (C-204)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
-	"p_guild": ["hunters_guild"], "p_farm": ["farm"]}
+	"p_guild": ["hunters_guild"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물
 const OLD_STAGE2: Array[String] = ["smelter", "mana_grinder", "mill", "bakery", "mana_plant", "alchemy_lab", "hospital", "bathhouse", "big_house", "plaza", "lord_statue"]
 const OLD_EARLY: Array[String] = ["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge", "well", "lumber_yard", "quarry", "mine",

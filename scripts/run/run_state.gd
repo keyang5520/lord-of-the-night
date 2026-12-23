@@ -137,9 +137,9 @@ var gear: Array[Dictionary] = []
 ## 장착: 유닛 id → {weapon: uid, armor: uid, accessory: uid}
 var equipped: Dictionary = {}
 var next_gear_uid: int = 1
-## 어젯밤 결과 (새벽 보고용, screens.md ⑦): {rested: bool, gained: {id: 수}, dawn_loss: bool}
+## 어젯밤 결과 (새벽 소식용, screens.md ⑦): {rested: bool, gained: {id: 수}, dawn_loss: bool}
 var last_night: Dictionary = {}
-## 새벽 보고를 아직 안 봤나 (귀환·쉬기 뒤 영지에 처음 들어갈 때 한 번)
+## 새벽 소식을 아직 안 봤나 (귀환·쉬기 뒤 영지에 처음 들어갈 때 한 번)
 var dawn_pending: bool = false
 ## 해 질 녘에 고른 지역 id (옛 걷는 필드만 씀. 밤 지도는 한 장, C-053)
 var region: String = ""
@@ -155,7 +155,7 @@ var memory_boss_day: int = -1
 var thirst_gauge: float = 0.0
 ## 방금 받은 첫 스킬 카드 id (전투 결과 화면이 「첫 스킬 카드」를 띄우고 비움)
 var first_card_new: String = ""
-## 포탈 건물로 고른 이 밤의 출전 위치 ("" = 성문 · 출전 위치 그대로)
+## 포탈 건물로 고른 이 밤의 출전 위치 ("" = 갈림길 · 출전 위치 그대로)
 var portal_pick: String = ""
 ## 영지 분노 0~100 (C-119): 영지 → 값. 북 영지 값의 옛 이름이 dwarf_rage (드워프 호감 · 공물 코드가 씀)
 var realm_rage: Dictionary = {"west": 0, "east": 0, "south": 0, "north": 0}
@@ -215,7 +215,7 @@ var rested_days: Array[int] = []
 ## 영주 식사를 이미 한 밤의 날 · 그때 정해진 이 밤 최대 HP 감소 % (C-068: 18:00에 자동으로 먹음, 출발 · 쉬기 때 두 번 먹지 않게)
 var meal_night: int = -1
 var meal_penalty: int = 0
-## 영지에서 성문으로 나간 시각 (0시부터 분, C-068). 밤 지도 시계가 여기서 시작. -1 = 해 질 녘 (18:00)
+## 영지에서 갈림길로 나간 시각 (0시부터 분, C-068). 밤 지도 시계가 여기서 시작. -1 = 해 질 녘 (18:00)
 var depart_clock: int = -1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## 서장 퀘스트 (C-139): 잿빛 송곳니까지 24단계 · 브람
@@ -294,7 +294,7 @@ func manual_bedtime() -> bool:
 	return prologue and is_quiet_day()  # C-030 · C-031 ⑤: 3일은 18:00에 와인이 바닥 → 바로 첫 사냥 (22:00 취침은 세바스가)
 
 
-## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 영지민 밤잠 → 다음 날 새벽 보고
+## 조용한 날의 취침 뒤 (사냥 없음): 영주·혈족 식사 → 영지민 밤잠 → 다음 날 새벽 소식
 func end_quiet_day() -> void:
 	eat_meal()
 	quiet_day += 1
@@ -302,7 +302,7 @@ func end_quiet_day() -> void:
 	dawn_pending = true
 
 
-## 성문으로 나감 (C-068): 나간 시각을 기억 (밤 지도 시계가 거기서 시작) → 하루를 닫고 (남은 근무 · 축제 빨리 감기) → 밤으로
+## 갈림길로 나감 (C-068): 나간 시각을 기억 (밤 지도 시계가 거기서 시작) → 하루를 닫고 (남은 근무 · 축제 빨리 감기) → 밤으로
 func leave_by_gate() -> void:
 	if territory != null:
 		depart_clock = (360 + territory.minute) % (24 * 60)
@@ -921,8 +921,6 @@ func stance_of(unit_id: String) -> BattleTypes.Stance:
 
 
 func set_stance(unit_id: String, stance: BattleTypes.Stance) -> void:
-	if opening != null and unit_id == opening.bram_id():  # 서장 「브람 알기」 (C-139)
-		opening.note("stance")
 	stances[unit_id] = stance
 
 
@@ -1590,7 +1588,7 @@ func hunter_room() -> bool:
 	return hunter_list.size() < hunter_cap()
 
 
-## 길드가 차서 성문에서 기다리는 새 동료 (C-121): [{star, job, name, named, why}] — 한 명을 내보내거나 돌려보내야 함
+## 길드가 차서 갈림길에서 기다리는 새 동료 (C-121): [{star, job, name, named, why}] — 한 명을 내보내거나 돌려보내야 함
 var hunter_waiting: Array[Dictionary] = []
 
 
@@ -2641,7 +2639,7 @@ func hunters_prep_block(key: String) -> String:
 ## 해 질 녘 한 줄 (C-057): 방어선 안 시설 · 예비 · 민병 · 밀고자
 func defense_summary() -> String:
 	var counts: Dictionary = territory.defense_counts()
-	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "성문", "crossbow": "석궁 망대", "torch": "횃불 기둥"}
+	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "바리케이드", "crossbow": "석궁 망대", "torch": "횃불 기둥"}
 	var parts: PackedStringArray = []
 	for key: String in names:
 		if int(counts.get(key, 0)) > 0:
@@ -2695,7 +2693,7 @@ func start_hunters(prep: Dictionary) -> void:
 	if guards > 0:
 		defense["guard"] = guards
 	if int(defense.get("gate", 0)) > 0:
-		paid["gate"] = int(defense.get("gate_lv", 1))  # 성문 레벨만큼의 웨이브에서 적 −1 (C-191)
+		paid["gate"] = int(defense.get("gate_lv", 1))  # 바리케이드 레벨만큼의 웨이브에서 적 −1 (C-191)
 	if territory.secret.informant_at_gate():  # 공포의 길 이하: 밀고자가 문을 엶 → 1웨이브 적 +1
 		paid["informant"] = true
 	if territory.masterwork_of("fishing_hut") >= 1.0:  # 늑대인간 어부 (C-054): 1웨이브 적 −1
@@ -2731,7 +2729,7 @@ func hunters_battle_done(result: BattleLogic.Result) -> bool:
 	return false
 
 
-## 교단의 진격 · 반격 방어전 끝: 결과 적용 → 남은 밤 빨리 감기 → 새벽 (귀환 보상 없음). 새벽 보고 문장.
+## 교단의 진격 · 반격 방어전 끝: 결과 적용 → 남은 밤 빨리 감기 → 새벽 (귀환 보상 없음). 새벽 소식 문장.
 ## 교단의 진격을 다 못 막으면 「들킨 영주」로 1막 끝 (C-119)
 func finish_hunters() -> Array[String]:
 	var lines: Array[String] = []
@@ -2794,7 +2792,7 @@ func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
 		if realm == "east":  # 남작군 ⚑ (C-134): 출발 칸으로
 			_baron_reset()
 		territory.gold += r.counter_win_gold
-		lines.append("%s을 성문 앞에서 물리쳤습니다. 그 영지는 당분간 조용할 겁니다. (%s · 전리품 금화 +%d)" % [army, "깃발은 출발 칸으로" if realm == "east" else "분노 %d" % int(realm_rage[realm]), r.counter_win_gold])
+		lines.append("%s을 갈림길에서 물리쳤습니다. 그 영지는 당분간 조용할 겁니다. (%s · 전리품 금화 +%d)" % [army, "깃발은 출발 칸으로" if realm == "east" else "분노 %d" % int(realm_rage[realm]), r.counter_win_gold])
 		if bool(counter.get("finale", false)):
 			lines.append("세바스: 이제 다시 핵심부로 가실 수 있습니다.")
 	elif bool(counter.get("finale", false)):
@@ -2919,7 +2917,7 @@ func portal_level() -> int:
 	return 0
 
 
-## 포탈 건물에서 고르는 출전 위치 후보 (screens.md ⑱-2): 성문과 같음 (성 + 열린 포탈 거점, C-117)
+## 포탈 건물에서 고르는 출전 위치 후보 (screens.md ⑱-2): 갈림길과 같음 (성 + 열린 포탈 거점, C-117)
 func portal_options() -> Array[Dictionary]:
 	return deploy_options()
 
@@ -3199,7 +3197,7 @@ func _night_expanded(night: NightMapLogic) -> bool:
 	return false
 
 
-## 6일 밤 남작의 덫 결과 (C-137): 치웠으면 새벽 일지, 못 치웠으면 7일 걷는 길 −8 · 의심 +10 (감찰 때)
+## 6일 밤 남작의 덫 결과 (C-137): 치웠으면 새벽 일지, 못 치웠으면 7일 마을 점수 −8 · 의심 +10 (감찰 때)
 func _trap_dawn(cleared: bool, notes: Array[String]) -> void:
 	if territory == null or territory.audit.trap != "":
 		return
@@ -3249,7 +3247,7 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		notes.append("세바스: 동쪽 큰길 %d칸에 금빛 태양 깃발이 섰습니다. 장부로 안 되니 창을 보냈군요. 가만히 계시면 저 깃발이 대문 앞에 꽂힙니다. (밤마다 영지를 넓히면 멈춤 · 깃발 칸에서 이기면 물러감)" % k)
 		return
 	var refugees: int = int(baron_flag.get("refugees", 0))
-	if refugees > 0:  # 밀어낸 다음 새벽: 남작령 사람들이 성문 면접 없이 들어옴
+	if refugees > 0:  # 밀어낸 다음 새벽: 남작령 사람들이 갈림길 면접 없이 들어옴
 		territory.book.add_new(refugees, "migrant")
 		baron_flag.erase("refugees")
 		notes.append("남작령 사람 %d명이 짐을 싸서 우리 쪽으로 왔다. 「거기보단 낫겠지요.」 (영지민 +%d)" % [refugees, refugees])
@@ -3294,7 +3292,7 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 	notes.append("남작군 깃발이 다가왔습니다: %d칸 → %d칸 (%s)" % [before, k_now, " · ".join(why)])
 	if k_now <= r.baron_near and k_now > 0 and not bool(baron_flag.get("warned", false)):
 		baron_flag["warned"] = true
-		notes.append("세바스: 아가씨, 깃발이 보입니다. 성벽 쪽 준비를 권합니다.")
+		notes.append("세바스: 아가씨, 깃발이 보입니다. 방어 준비를 권합니다.")
 		if territory != null:  # 방어 시설 짓기 창 (C-138)
 			territory.reasons.advise_defense()
 	if k_now == 0:
@@ -3371,7 +3369,7 @@ func make_night_map() -> NightMapLogic:
 	var rules: FieldRules = load("res://data/field/rules.tres")
 	var day: int = current_day()
 	var start: int = rules.night_start + plan.first_night_late_minutes if night_index == 0 and plan.first_night_late_minutes > 0 else -1
-	if depart_clock >= 0:  # 성문으로 나간 시각부터 (C-068)
+	if depart_clock >= 0:  # 갈림길로 나간 시각부터 (C-068)
 		start = depart_clock
 		depart_clock = -1
 	var night := NightMapLogic.new(load(night_map_path()), rules, day, start)
@@ -3579,7 +3577,6 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		opening_spoils = fang
 		for s: Dictionary in opening.tick({"returned": true, "night": night}):
 			notes.append("★ 서장 %d/%d 완료 · %s%s" % [opening.number(String(s.id)), OpeningQuest.steps().size(), String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""])
-		opening.guest_meal()
 		notes.append_array(opening.take_messages())
 	if is_field() and territory != null:  # 퀘스트 (C-141): 이 밤의 단계 · 끝 · 보상 (퀘스트 전리품 · 「찾아온 사람들」은 귀환 화면이)
 		quests.update(notes, true)
@@ -3603,7 +3600,7 @@ func _glutton_meal(notes: Array) -> void:
 			notes.append("%s (먹보): 먹을 게 모자라 기운이 없습니다. (피로 +%d)" % [String(h.name), r.hunter_glutton_fatigue])
 
 
-## 쉰 밤 (C-068: 성문으로 나가지 않고 새벽이 됨, day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
+## 쉰 밤 (C-068: 갈림길로 나가지 않고 새벽이 됨, day-cycle.md 1장): 밤을 건너뛰고 바로 새벽 설계로. 피로 0 (HP는 다음 밤 출발 때 가득).
 ## 하루는 지나고, 귀환 보상은 없음 (rewards.md)
 func rest_night() -> void:
 	night_exp = 0  # 아무도 안 나감 → 대련 경험 없음 (C-122)
@@ -3626,7 +3623,6 @@ func rest_night() -> void:
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # 6일 밤을 쉼 = 상자를 못 치움 (C-137)
 		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류
-	opening.guest_meal()  # 영주 집 앞 브람 (C-143)
 	if is_field() and territory != null:
 		quests.update(notes, true)  # 퀘스트 (C-141)
 	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work(), "notes": notes}
@@ -3889,7 +3885,7 @@ func spoil_info(entry: String) -> Dictionary:
 			var artisan: String = entry.get_slice(":", 2) if entry.get_slice_count(":") > 2 else ""
 			var r: TerritoryRules = _territory_rules()
 			info.name = String(r.artisans[artisan][0]) if artisan != "" else "숙련 일꾼 (%s ★3)" % id_skill_name(id)
-			info.text = ("장인 — %s에 앉히면 「명품」" % TerritoryLogic.building_data(String(r.artisans[artisan][1])).display_name) if artisan != "" else "성문에 숙련 일꾼이 찾아왔습니다. 바로 영지민으로."
+			info.text = ("장인 — %s에 앉히면 「명품」" % TerritoryLogic.building_data(String(r.artisans[artisan][1])).display_name) if artisan != "" else "갈림길에 숙련 일꾼이 찾아왔습니다. 바로 영지민으로."
 	return info
 
 
@@ -4914,7 +4910,7 @@ func on_rescued(unit_id: String) -> void:
 	recruit(unit_id)
 
 
-## 아침 (C-123): 조건 길은 맞았는지 보고, 끝낸 손님방 사람을 데려옴. 새벽 보고 문장
+## 아침 (C-123): 조건 길은 맞았는지 보고, 끝낸 손님방 사람을 데려옴. 새벽 소식 문장
 func _recruit_dawn(notes: Array[String]) -> void:
 	if territory == null:
 		return
@@ -4985,7 +4981,7 @@ func recruit(unit_id: String) -> void:
 	sync_companions_to_territory()
 
 
-## 영주가 밖에 있던 밤 동안 영지민 밤 근무 (residents.md 7-1). 새벽 보고 문장
+## 영주가 밖에 있던 밤 동안 영지민 밤 근무 (residents.md 7-1). 새벽 소식 문장
 func _night_work() -> Array[String]:
 	return territory.night_work() if territory != null else ([] as Array[String])
 

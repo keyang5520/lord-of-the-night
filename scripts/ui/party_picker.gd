@@ -112,7 +112,7 @@ func build() -> void:
 	if run.hunter_list.is_empty():
 		var none: Label = _note("아직 동료가 없습니다", Color(1, 1, 1, 0.8))
 		none.name = "PartyEmpty"
-		_note("동료: 길드가 있으면 성문 면접에 지원자로", Color(1, 1, 1, 0.6))
+		_note("동료: 길드가 있으면 갈림길 면접에 지원자로", Color(1, 1, 1, 0.6))
 	else:
 		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
 		var grid := GridContainer.new()
@@ -126,7 +126,7 @@ func build() -> void:
 		add_child(pad)
 		for h: Dictionary in run.hunter_list:
 			grid.add_child(_card(String(h.id), shown.has(String(h.id)), level > 0 or bram != ""))
-	_note("밤 파티는 성문으로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
+	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 
 ## 동료 카드 + 아래 한 줄 상태

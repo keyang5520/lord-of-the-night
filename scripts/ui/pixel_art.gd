@@ -48,7 +48,7 @@ static func icon(file: String) -> Texture2D:
 ## ── 네모 칸 3/4 시점 (C-008, assets/pixel/td/): 솟는 건물·나무·바위·벽 + 숲/바위 바닥. 땅은 원래 tiles/ 16×16. 없으면 null → 도형 ──
 const TD_DIR: String = "res://assets/pixel/td/%s/%s.png"
 ## 영지 땅 기호 → 땅 타일 (숲·바위는 바닥만, 나무·바위는 위로 솟는 그림으로 따로)
-const TD_GROUND: Dictionary = {"H": ["tiles", "herb"], "M": ["tiles", "mushroom"], "C": ["tiles", "castle_ground"], "P": ["tiles", "path"],
+const TD_GROUND: Dictionary = {"H": ["tiles", "herb"], "M": ["tiles", "mushroom"], "P": ["tiles", "path"],
 	"W": ["tiles", "water"], "=": ["tiles", "bridge"], "I": ["td", "rock_floor"],
 	"F": ["td", "forest_floor"], "R": ["td", "rock_floor"]}
 
@@ -60,12 +60,19 @@ static func td(folder: String, file: String) -> Texture2D:
 	return _cache[path]
 
 
-## 영지 칸 하나의 땅 ("B" 건물 자리 · "X" 폐허 자리는 풀)
+## 영지 칸 하나의 땅 ("B" 건물 자리 · "C" 영주 집 자리 · "X" 폐허 자리는 풀)
 static func td_ground(ch: String, cell: Vector2i) -> Texture2D:
 	if TD_GROUND.has(ch):
 		var entry: Array = TD_GROUND[ch]
 		return td("tiles", entry[1]) if entry[0] == "td" else tile(entry[1])
-	return tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
+	return _grass(cell)
+
+
+## 빈 풀밭 (2026-12-22): 거의 민무늬, 드문드문 꽃 (grass2) · 밝은 얼룩 (grass3)
+static func _grass(cell: Vector2i) -> Texture2D:
+	var n: int = absi((cell.x * 73856093) ^ (cell.y * 19349663)) % 97
+	var other: Texture2D = tile("grass2") if n < 6 else tile("grass3") if n < 14 else null
+	return other if other != null else tile("grass")
 
 
 static func td_building(id: String) -> Texture2D:
@@ -102,6 +109,26 @@ const RESIDENTS_F: Array[String] = ["baker", "girl", "weaver", "herbwife", "maid
 static func servant(id: int, gender: String = "") -> Texture2D:
 	var pool: Array[String] = RESIDENTS_M if gender == "m" else RESIDENTS_F if gender == "f" else RESIDENTS_M + RESIDENTS_F
 	return texture("characters/residents", pool[absi(id * 7 + floori(id / 3.0)) % pool.size()])
+
+
+## 네 방향 시트 (tools/building_art/people.py): 가로 서기 · 걸음 1 · 걸음 2 · 팔 없는 몸, 세로 앞 · 옆 (오른쪽) · 뒤. 그림 이름이 같은 시트 (없으면 null)
+const WALK_CELL := Vector2(18, 29)
+enum Look { DOWN, SIDE, UP }
+static var _walks: Dictionary = {}
+
+
+static func walk_sheet(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	if not _walks.has(tex):
+		var file: String = tex.resource_path.get_file().get_basename()
+		_walks[tex] = texture("characters/walk", file) if ResourceLoader.exists("res://assets/pixel/characters/walk/%s.png" % file) else null
+	return _walks[tex]
+
+
+## 시트에서 그 방향(Look) · 칸의 자리
+static func walk_region(look: int, frame: int) -> Rect2:
+	return Rect2(Vector2(frame, look) * WALK_CELL, WALK_CELL)
 
 
 ## 영지민 움직임 시트 (Aseprite 원본: assets/pixel/characters/src/*_anim.aseprite, 16×24 × 10칸 가로)

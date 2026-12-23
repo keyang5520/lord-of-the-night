@@ -6,6 +6,11 @@ extends Resource
 ##   prop {id, at | 없으면 지움} 영지 지도 소품 (cart) · actor {id, at, carry} 배우 놓기 (sebas · mirabel) · carry {id, on}
 ##   camera {at} · walk {id, to} 걷기 (직선, walk_speed칸/초) · say {who, text} 대화창 (누르면 다음)
 ##   view {to: cellar | territory} 장면 바꾸기 (짧게 어두워짐) · coffin {at} 지하실 관 몸통 · lid {sec} 뚜껑 → 연구대 (Tween) · wait {sec}
+## 감찰관 연출 (C-209, AuditScene이 코드로 만듦)에서 더 쓰는 것:
+##   actor {…, sprite} 도트 그림 이름 (characters/<sprite>.png) · leave {id} 배우 치움 · walk {id, path: [칸…], trail: 따라오는 배우} · pan {to, sec} 카메라가 미끄러짐
+##   mark {at, text, color | 없으면 지움} 지도 위 꼬리표 · choice {who, text, options: [{name, text, on}]} 고르기 (on이 단계 배열을 돌려주면 바로 뒤에 끼움)
+##   call {on} 함수 부르기 (돌려준 단계는 바로 뒤에) · panel {build} 가운데 창 (build(box, done))
+## 승급 연출 (C-210, StageUpScene이 만듦): zoom {px} 확대 바꾸기 · land {sec} 숲이 물러남 · cross {sec} 이정표가 새 자리에 섬
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""
@@ -14,3 +19,5 @@ extends Resource
 ## 글자가 나오는 속도 (초당 글자)
 @export var chars_per_second: float = 30.0
 @export var steps: Array = []
+## 건너뛰면 갈 장면 ("cellar" · "territory"). territory면 다음 고르기 · 창까지만 건너뜀
+@export var end_view: String = "cellar"

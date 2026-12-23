@@ -94,6 +94,12 @@ func _press(id: String) -> void:
 	await _frames(3)
 
 
+## 할 일 줄 「이름|값」 (C-208)
+func _todo(id: String) -> String:
+	var row: Control = _find(id)
+	return "%s|%s" % [row.get_node("Row/Left").text, row.get_node("Row/Right").text] if row != null else "(없음)"
+
+
 func _text(id: String) -> String:
 	var node: Control = _find(id)
 	return String(node.get("text")) if node != null else "(없음)"
@@ -130,7 +136,7 @@ func _run() -> void:
 	_scene._refresh()
 	await _frames(3)
 	print("[할 일 줄 → 상점]")
-	_check(_text("ContractTodo") == "상인의 계약 제안 (상점)", "할 일: 제안 줄")
+	_check(_todo("ContractTodo") == "상인의 계약 제안|보기 ›", "할 일: 제안 줄")
 	await _press("ContractTodo")
 	var screen: ShopScreen = _scene._shop_screen
 	_check(is_instance_valid(screen), "누르면 상점 화면")
@@ -162,7 +168,7 @@ func _run() -> void:
 	print("[계약: 받기 → 넘기기]")
 	await _press("ContractAccept")
 	_check(m.accepted() and (_find("ContractDeliver") as Button).disabled and _find("ContractAbandon") != null, "받음 · 판자 20 / 30이라 [넘기기] 흐림 · [포기] 보임")
-	_check(_text("ContractTodo") == "상인 계약: 판자 20 / 30 · 2일 남음", "할 일: %s" % _text("ContractTodo"))
+	_check(_todo("ContractTodo") == "상인 계약 · 판자|20/30 · 2일", "할 일: %s" % _todo("ContractTodo"))
 	await _shot("market_accepted")
 	t.plank = 35
 	screen.refresh()
@@ -192,7 +198,7 @@ func _run() -> void:
 	print("[다음 장부의 「상인 계약」 줄]")
 	t.wages.yesterday = t.wages.today
 	t.wages.pending = true
-	_scene._after_dawn_report()
+	_scene._after_dawn()
 	await _frames(3)
 	var row: Control = _find("RowContract")
 	_check(row != null and (row.find_child("Amount", true, false) as Label).text == "+120", "결산 창 「상인 계약」 +120")

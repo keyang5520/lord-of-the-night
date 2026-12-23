@@ -1,0 +1,340 @@
+class_name AuditScene
+extends RefCounted
+## 7일 제국 감찰 연출 (C-209, day-play.md 12장): 「관과 책상」처럼 영지 지도 위에서 캐릭터가 걷고 아래 대화창으로 말함 (MapCutscene 재생).
+## arrive() = 7일 18:00 오토 · 루카 도착 → 신분 확인 → 장부 → 영지 전체 둘러봄 → 밤 고르기 → 저녁 식사 질문.
+## farewell() = 8일 아침 등급 → 영지 이름 / 아침 식사 → 떠남. 점수 · 결과 계산은 AuditLogic, 여기는 단계표만 만듦.
+
+const GOLD: Color = Color(1.0, 0.85, 0.5)
+const EVENING: Color = Color(0.9, 0.45, 0.2, 0.12)
+const NIGHT: Color = Color(0.1, 0.12, 0.35, 0.38)
+## 걸어 들어오는 길이 (칸)
+const WALK_CELLS: int = 9
+const NAMES: Dictionary = {"오토": "otto", "루카": "luka", "세바스": "sebas", "미라벨": "mirabel"}
+
+var _scene: Node
+var _t: TerritoryLogic
+## 영주 집 문 앞에서 밖으로 가는 길 (영주 집 가운데에서 떨어진 칸, 문 앞이 처음)
+var _road: Array = []
+
+
+func _init(scene: Node, territory: TerritoryLogic) -> void:
+	_scene = scene
+	_t = territory
+	_road = _find_road()
+
+
+## 문 앞 → 바깥 길: 아래 · 옆 여러 곳 중 걸어갈 수 있는 첫 곳, 없으면 곧장 아래
+func _find_road() -> Array:
+	var door: Vector2i = _t.logistics.door(Logistics.CASTLE)
+	for off: Vector2i in [Vector2i(0, 11), Vector2i(3, 11), Vector2i(-3, 11), Vector2i(9, 8), Vector2i(-9, 8), Vector2i(12, 3), Vector2i(-12, 3)]:
+		var path: Array[Vector2i] = _t.logistics.path_for_lord(door, door + off)
+		if path.size() < 5:
+			continue
+		var out: Array = [_rel(door)]
+		for c in path.slice(0, WALK_CELLS):
+			out.append(_rel(c))
+		return out
+	return range(WALK_CELLS).map(func(i: int) -> Vector2: return _rel(door + Vector2i(0, i)))
+
+
+func _rel(cell: Vector2i) -> Vector2:
+	return Vector2(cell) + Vector2(0.5, 0.7) - _t.castle_center()
+
+
+func _data(steps: Array) -> CutsceneData:
+	var d := CutsceneData.new()
+	d.id = "audit"
+	d.walk_speed = 3.2
+	d.end_view = "territory"
+	d.steps = steps
+	return d
+
+
+func _say(who: String, text: String, face: String = "") -> Dictionary:
+	return {"do": "say", "who": who, "portrait": face, "text": text}
+
+
+## 「이름: 「말」」 줄 → 그 사람 대사 (이름이 없으면 해설)
+func _line(line: String) -> Dictionary:
+	for n: String in NAMES:
+		if line.begins_with(n + ":"):
+			return _say(NAMES[n], line.substr(n.length() + 1).strip_edges(), "cough" if n == "미라벨" else "")
+	return _say("", line)
+
+
+## 문 앞 자리 중 건물에 안 겹치는 첫 곳 (다 막혔으면 첫 곳)
+func _spot(offs: Array) -> Vector2:
+	for off: Vector2 in offs:
+		var cell := Vector2i((_road[0] + off + _t.castle_center()).floor())
+		if _t.logistics.lord_walkable(cell):
+			return _road[0] + off
+	return _road[0] + offs[0]
+
+
+## 문 앞에 섬 (미라벨은 문 앞 · 세바스는 곁 · 손님은 그 아래)
+func _stand(with_guests: bool) -> Array:
+	var steps: Array = [{"do": "hide_people"},
+		{"do": "actor", "id": "sebas", "at": _spot([Vector2(1.3, 0), Vector2(0, -1.3), Vector2(-1.3, 0)]), "sprite": "sebas"},
+		{"do": "actor", "id": "mirabel", "at": _road[0], "sprite": "lord"}]
+	if with_guests:
+		steps.append({"do": "actor", "id": "otto", "at": _road[0] + Vector2(0, 2.2), "sprite": "otto"})
+		steps.append({"do": "actor", "id": "luka", "at": _spot([Vector2(1.2, 2.4), Vector2(-1.2, 2.4), Vector2(0, 3.5), Vector2(1.2, 3.2)]), "sprite": "luka"})
+	return steps
+
+
+# ── 7일 18:00 ─────────────────────────────────────────
+
+func arrive() -> CutsceneData:
+	var audit: AuditLogic = _t.audit
+	var res: Dictionary = audit.start()
+	var inward: Array = _road.duplicate()
+	inward.reverse()
+	inward[-1] = _road[0] + Vector2(0, 2.2)
+	if inward.size() > 2:  # 문 앞 두 칸은 이미 지났으면 뺌
+		inward = inward.filter(func(p: Vector2) -> bool: return p == inward[-1] or p.distance_to(_road[0]) > 2.4)
+	var steps: Array = [{"do": "tone", "color": EVENING}, {"do": "caption", "text": "7일 저녁 · 제국 감찰"}]
+	steps.append_array(_stand(false))
+	steps.append_array([{"do": "actor", "id": "luka", "at": inward[0] + Vector2(0.8, 0.8), "sprite": "luka"},
+		{"do": "actor", "id": "otto", "at": inward[0], "sprite": "otto"},
+		{"do": "camera", "at": inward[0]},
+		{"do": "walk", "id": "otto", "path": inward, "trail": "luka"},
+		{"do": "caption", "text": ""},
+		_say("sebas", "먼 길 오셨습니다, 감찰관님. 아가씨께서 몸이 약하셔서… 안에서 모시겠습니다."),
+		_say("otto", "제국 서기관 오토요. 길게 걸리진 않소. 장부와 마을, 그리고 하룻밤이면 되지."),
+		_say("luka", "저… 저는 적기만 해요. 신경 쓰지 마세요.")])
+	var card: String = audit.identity_card()  # C-136 신분 확인 (점수 없음)
+	var study: Dictionary = AuditLogic.STUDY[card]
+	var ask: String = "서류상 미라벨 에버른 아가씨… 확인 삼아 하나만 묻지요. " + String(study.ask)
+	if audit.studied.has(card):  # 외웠으면 저절로 바르게 답함
+		steps.append(_say("otto", ask))
+		steps.append_array(audit.answer_identity("").map(_line))
+	else:
+		steps.append({"do": "choice", "who": "otto", "text": ask, "options": (study.options as Array).map(func(o: String) -> Dictionary:
+			return {"name": "Identity_" + o, "text": o, "on": func() -> Array: return audit.answer_identity(o).map(_line)})})
+	steps.append(_say("", "오토가 장부를 넘깁니다."))
+	steps.append({"do": "panel", "build": _ledger_panel.bind(res)})
+	if GameState.run != null and GameState.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
+		steps.append(_say("otto", "대장장이는 어디 갔소? 징집 명부엔 있던데."))
+		steps.append(_say("", "세바스가 장부 한 장을 조용히 넘깁니다."))
+	steps.append(_say("otto", "좋소. 이제 마을을 봅시다. 구석까지 전부."))
+	steps.append_array(_tour(res))
+	steps.append({"do": "panel", "build": _village_panel.bind(res)})
+	steps.append({"do": "choice", "who": "sebas", "text": "감찰관님은 오늘 밤 손님방에서 묵으십니다. 아가씨, 어떻게 할까요?", "options": _night_options()})
+	return _data(steps)
+
+
+## 영지 전체를 카메라로 둘러봄: 눈에 띈 곳마다 꼬리표 → 문 앞으로
+func _tour(res: Dictionary) -> Array:
+	var center: Vector2 = _t.castle_center()
+	var steps: Array = [{"do": "leave", "id": "otto"}, {"do": "leave", "id": "luka"}, {"do": "leave", "id": "sebas"}, {"do": "leave", "id": "mirabel"},
+		{"do": "show_people"}, {"do": "caption", "text": "감찰관이 영지 전체를 둘러봅니다"}]
+	for s: Dictionary in _t.audit.village_spots(res.walk):
+		var at: Vector2 = (s.cell as Vector2) - center
+		steps.append_array([{"do": "pan", "to": at, "sec": 0.7}, {"do": "mark", "at": at, "text": s.text, "color": TerritoryHud.GOOD if s.good else TerritoryHud.BAD},
+			{"do": "wait", "sec": 0.9}, {"do": "mark"}])
+	steps.append({"do": "pan", "to": _road[0] + Vector2(0, 1), "sec": 0.7})
+	steps.append({"do": "caption", "text": ""})
+	steps.append_array(_stand(true))
+	if bool(res.get("trap", false)):  # 6일 밤 못 치운 남작의 덫 (C-137)
+		steps.append_array([_say("otto", "…이건 뭐요? 피 묻은 은잔이 든 상자로군."),
+			_say("sebas", "도적들이 버린 것이겠지요. (마을 −8 · 의심 +%d)" % _t.rules.audit_trap_suspicion, "stern")])
+	return steps
+
+
+func _night_options() -> Array:
+	var audit: AuditLogic = _t.audit
+	var list: Array = [
+		{"name": "NightDine", "text": "저녁 식사에 모신다 (사냥 안 감)", "on": func() -> Array:
+			audit.choose_night("dine")
+			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"},
+				{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false},
+				{"do": "leave", "id": "otto"}, {"do": "leave", "id": "luka"}, {"do": "leave", "id": "sebas"}, {"do": "leave", "id": "mirabel"}] + _question(0)},
+		{"name": "NightRest", "text": "사냥을 쉰다 (%d점)" % _t.rules.audit_rest_score, "on": func() -> Array:
+			return _night_end([audit.choose_night("rest")])}]
+	if RunState.hunt_on:  # C-037: 사냥을 꺼 두면 몰래 사냥 없음
+		list.append({"name": "NightSneak", "text": "몰래 사냥 나간다 (%d%% 들킴)" % roundi(_t.rules.audit_sneak_caught * 100.0), "on": func() -> Array:
+			return _night_end([audit.choose_night("sneak")])})
+	return list
+
+
+## 저녁 식사 질문 i번째 (답을 누르면 다음 질문)
+func _question(i: int) -> Array:
+	var audit: AuditLogic = _t.audit
+	var list: Array[Dictionary] = audit.questions()
+	if i >= list.size():
+		_log("오토와 저녁을 함께했습니다. (밤 %d점)" % int(audit.result.night_score))
+		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."  # C-136
+		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
+		return [_say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), _say("otto", "잘 먹었소. 결과는 내일 아침에."), {"do": "caption", "text": ""}]
+	var q: Dictionary = list[i]
+	var steps: Array = []
+	if i == 1:  # 세바스의 말실수 (C-060 2장, 글만 · 점수 변화 없음)
+		steps = [_say("sebas", "아가씨… 아니, 주인님, 와인을 더 드릴까요?"), _say("otto", "…아가씨?"), _say("sebas", "집안 호칭입니다. 오래된 집안이라서요.", "sigh")]
+	var options: Array = [{"name": "Answer", "text": String(q.answer) + ("" if q.ok else "  ✖"), "on": _question.bind(i + 1)}]
+	if i == 2 and q.ok and not audit.result.has("castle_slip"):  # C-136: 붉은달 성 — 나쁜 답을 일부러 (0점 · 의심 +10)
+		options.append({"name": "CastleSlip", "text": "「…그 이야기는 하지 마시죠.」 (일부러 · 의심 +%d)" % _t.rules.audit_castle_suspicion, "on": func() -> Array:
+			var line: String = audit.castle_slip()
+			_log(line)
+			return [_say("mirabel", "…그 이야기는 하지 마시죠.", "angry"), _say("", "오토의 펜이 잠깐 멈춥니다. (의심 +%d)" % _t.rules.audit_castle_suspicion)] + _question(i + 1)})
+	steps.append({"do": "choice", "who": "otto", "text": "(질문 %d/%d) %s" % [i + 1, list.size(), String(q.q)], "options": options})
+	return steps
+
+
+## 밤 고르기 결과 → 오토가 손님방으로 (문 안으로) → 끝
+func _night_end(lines: Array) -> Array:
+	var steps: Array = [{"do": "tone", "color": NIGHT}]
+	for l: String in lines:
+		_log(l)
+		steps.append(_line(l))
+	steps.append_array([_say("otto", "잘 묵겠소. 결과는 내일 아침에."), {"do": "caption", "text": ""},
+		{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false},
+		{"do": "leave", "id": "otto"}, {"do": "leave", "id": "luka"}, {"do": "wait", "sec": 0.4}])
+	return steps
+
+
+# ── 8일 아침 ──────────────────────────────────────────
+
+func farewell() -> CutsceneData:
+	var res: Dictionary = _t.audit.result
+	var steps: Array = [{"do": "tone", "color": Color(0, 0, 0, 0)}, {"do": "caption", "text": "8일 아침 · 감찰 결과"}]
+	steps.append_array(_stand(true))
+	steps.append({"do": "camera", "at": _road[0] + Vector2(0, 1)})
+	steps.append(_say("otto", "하룻밤 잘 묵었소. 장부는 다 적었습니다."))
+	steps.append({"do": "panel", "build": _grade_panel.bind(res)})
+	steps.append({"do": "caption", "text": ""})
+	if String(res.grade) != "C":
+		steps.append(_say("otto", "평범하군요. 아주 평범해요. …그게 더 수상하지만." if String(res.grade) == "S" else "평범하군요. 정식 영지로 올리겠습니다."))
+		steps.append(_say("otto", "이름이 뭡니까?"))
+		steps.append({"do": "panel", "build": _name_panel})
+		return _data(steps)
+	steps.append(_say("", "오토가 장부에 뭔가를 길게 적습니다. 영지 등록은 보류입니다."))
+	steps.append({"do": "choice", "who": "sebas", "portrait": "stern", "text": "(작게) 감찰관님을 아침 식사에 모실까요?", "options": [
+		{"name": "BreakfastYes", "text": "예 (피 +%d · 의심 +%d · %d일 동안 면접 −%d)" % [_t.rules.dine_blood, _t.rules.dine_suspicion, _t.rules.gate_dine_days, _t.rules.gate_dine_penalty], "on": func() -> Array:
+			var line: String = _t.audit.breakfast(true)
+			_log(line)
+			return [{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "follow": false}, {"do": "leave", "id": "otto"}, {"do": "wait", "sec": 0.8},
+				_say("", "감찰관은 그 뒤로 보이지 않습니다."), _say("sebas", "국경 길은 험하지요. 아주 험합니다.", "smile")] + _go_away("luka")},
+		{"name": "BreakfastNo", "text": "아니오 (의심 +%d · 등록 보류)" % _t.rules.refuse_suspicion, "on": func() -> Array:
+			var line: String = _t.audit.breakfast(false)
+			_log(line)
+			return [_line(line)] + _go_away("otto", "luka")}]})
+	return _data(steps)
+
+
+## 온 길로 걸어 나감 → 세바스 끝 한마디
+func _go_away(who: String, trail: String = "") -> Array:
+	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
+	var steps: Array = []
+	if not out.is_empty():
+		steps.append({"do": "walk", "id": who, "path": out, "trail": trail, "follow": false})
+	steps.append({"do": "leave", "id": who})
+	if trail != "":
+		steps.append({"do": "leave", "id": trail})
+	steps.append(_line(String(_t.secret.table.after_line)))
+	return steps
+
+
+# ── 가운데 창 ─────────────────────────────────────────
+
+func _label(box: Container, text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	box.add_child(l)
+	return l
+
+
+## 왼쪽 글 · 오른쪽 숫자 한 줄
+func _row(box: Container, left: String, right: String, color: Color, size: int = 15) -> void:
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_label(row, left, size, color).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(row, right, size, color)
+
+
+func _next(box: Container, done: Callable, text: String = "다음") -> void:
+	var b := Button.new()
+	b.name = "PanelNext"
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 38)
+	MoonTheme.style_button(b, 8.0)
+	b.pressed.connect(func() -> void: done.call(null))
+	box.add_child(HSeparator.new())
+	box.add_child(b)
+
+
+func _ledger_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void:
+	_row(box, "장부", "%d / 40" % int(res.ledger_score), GOLD, 20)
+	box.add_child(HSeparator.new())
+	for row: Dictionary in _t.audit.ledger():
+		_row(box, "%s %s%s" % ["✔" if row.ok else "✖", row.text, "  (취향 ×%d)" % int(row.mult) if int(row.mult) > 1 else ""], String(row.value), TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
+	_next(box, done)
+
+
+func _village_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void:
+	var step: int = _t.rules.audit_walk_step
+	var clean: int = 2 if _t.audit.taste == "clean" else 1
+	_row(box, "마을", "%d / 40" % int(res.walk_score), GOLD, 20)
+	box.add_child(HSeparator.new())
+	_row(box, "기본", str(_t.rules.audit_walk_base), MoonTheme.INK2)
+	for side: String in ["plus", "minus"]:
+		for key: String in res.walk[side]:
+			var seen: int = int(res.get("seen", {}).get(side, {}).get(key, 0))
+			_row(box, key + (" %d" % seen if seen > 0 else ""), ("+%d" if side == "plus" else "−%d") % (step * int(res.walk[side][key]) * (clean if side == "plus" else 1)),
+				TerritoryHud.GOOD if side == "plus" else TerritoryHud.BAD)
+	_next(box, done)
+
+
+func _grade_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void:
+	_row(box, "감찰 결과 · %s등급" % String(res.grade), "%d점" % int(res.total), GOLD, 22)
+	box.add_child(HSeparator.new())
+	for r: Array in [["장부", res.ledger_score, 40], ["마을", res.walk_score, 40], ["밤", res.night_score, 20]]:
+		_row(box, r[0], "%d / %d" % [int(r[1]), int(r[2])], MoonTheme.INK)
+	var gold: int = int(_t.rules.audit_grade_gold.get(res.grade, 0))
+	if gold > 0:
+		_row(box, "받은 금화", "+%d" % gold, GOLD)
+	if String(res.grade) == "S":
+		_row(box, "제국 인장", "장터 −10%", GOLD)
+	_next(box, done)
+
+
+## 영지 이름 짓기 (S · A · B)
+func _name_panel(box: VBoxContainer, done: Callable) -> void:
+	var ideas: PackedStringArray = _t.secret.table.name_ideas
+	_label(box, "영지 이름을 정하세요", 18, GOLD)
+	var edit := LineEdit.new()
+	edit.name = "EstateName"
+	edit.max_length = 16
+	edit.text = ideas[0] if not ideas.is_empty() else ""
+	box.add_child(edit)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for idea in ideas:
+		var b := Button.new()
+		b.text = idea
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		MoonTheme.style_button(b, 6.0)
+		b.pressed.connect(func() -> void: edit.text = idea)
+		row.add_child(b)
+	var ok := Button.new()
+	ok.name = "EstateNameOk"
+	ok.text = "이 이름으로"
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.custom_minimum_size = Vector2(0, 38)
+	MoonTheme.style_button(ok, 8.0)
+	ok.pressed.connect(func() -> void:
+		var text: String = edit.text.strip_edges()
+		_t.secret.set_estate_name(text if text != "" else (ideas[0] if not ideas.is_empty() else "이름 없는 영지"))
+		var line: String = "제국 장부에 「%s」 영지가 올랐습니다." % _t.secret.estate_name
+		_log(line)
+		done.call([_say("", line)] + _go_away("otto", "luka")))
+	box.add_child(ok)
+
+
+func _log(line: String) -> void:
+	if line != "":
+		_scene._log(line)

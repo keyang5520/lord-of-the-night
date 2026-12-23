@@ -4,7 +4,7 @@ class_name DialogBox
 ## 웹으로 치면 캔버스에 그리는 공용 함수 모음 (노드가 아님): 그리는 쪽 Control의 _draw()에서 부름.
 
 const BAR_H: float = 56.0
-const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람"}
+const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람", "otto": "감찰관 오토", "luka": "서기 루카"}
 ## 대화창 (도트 초상, 달밤의 성채 색): 아래 넓은 상자 · 초상이 상자 위로 섬 · 이름표는 초상 아래
 const BOX_H: float = 132.0
 const BOX_MARGIN: float = 56.0  # 상자 왼 · 오른 여백
@@ -31,6 +31,7 @@ static func draw_caption(canvas: CanvasItem, view: Vector2, text: String) -> voi
 		return
 	var font: Font = ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	canvas.draw_string_outline(font, Vector2((view.x - w) / 2.0, BAR_H + 34.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0, 0, 0, 0.8))
 	canvas.draw_string(font, Vector2((view.x - w) / 2.0, BAR_H + 34.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.9, 1.0))
 
 

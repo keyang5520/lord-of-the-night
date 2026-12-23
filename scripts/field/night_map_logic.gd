@@ -81,7 +81,7 @@ var rules: FieldRules
 var day: int = 1
 ## 튜토리얼 밤 번호 (C-064, RunState.tutorial_step): 0이면 날로 찾음
 var tutorial_step: int = 0
-## 밤이 시작한 시각 (0시부터 분): 보통 18:00 (성문으로 나간 시각). 06:00이 새벽
+## 밤이 시작한 시각 (0시부터 분): 보통 18:00 (갈림길로 나간 시각). 06:00이 새벽
 var start_clock: int = 18 * 60
 ## 밤 시작부터 흐른 분 · 새벽(06:00)까지의 길이
 var minutes: int = 0
@@ -215,7 +215,7 @@ var lord_hp_cost_pct: int = 0
 ## 06:00 이후 햇빛 피해 횟수 (런이 영주 HP에 적용)
 var sun_hits: int = 0
 var returned: bool = false
-## 다음 날 의심 · 새벽 보고 한 줄 · 포로 · 동료 충성 변화 (귀환 때 런이 처리)
+## 다음 날 의심 · 새벽 소식 한 줄 · 포로 · 동료 충성 변화 (귀환 때 런이 처리)
 var suspicion: int = 0
 ## 망령의 종 (C-112 ⑥): 다음 날 의심 −
 var suspicion_cut: int = 0
@@ -225,7 +225,7 @@ var quest_humans: int = 0
 var quest_church: int = 0
 var quest_rescued: int = 0
 var notes: Array[String] = []
-## 이 밤 나그네의 피를 마셨나 (C-132: 마르타가 있으면 새벽 보고에 한 줄)
+## 이 밤 나그네의 피를 마셨나 (C-132: 마르타가 있으면 새벽 소식에 한 줄)
 var drank_traveler: bool = false
 var captives: Array[String] = []
 var loyalty_change: int = 0
@@ -543,7 +543,7 @@ func _open_base(site_id: String) -> void:
 	if site_role(site_id) != "base" or flags.has("base_open:" + site_id):
 		return
 	flags["base_open:" + site_id] = true
-	message.emit("%s의 포탈이 열렸다! 다음 밤부터 성문에서 고를 수 있고, 여기서 밤을 끝낼 수 있다." % String(map.site(site_id).name))
+	message.emit("%s의 포탈이 열렸다! 다음 밤부터 갈림길에서 고를 수 있고, 여기서 밤을 끝낼 수 있다." % String(map.site(site_id).name))
 	var realm: String = site_realm(site_id)
 	if realm != "" and _band_key_base(realm) == site_id:  # 띠 2 열쇠 (C-163)
 		_note_familiar(realm, 2)
@@ -1188,7 +1188,7 @@ func role_note(site_id: String) -> String:
 	match String(s.get("role", "")):
 		"base":
 			if base_open(site_id):
-				return "포탈 거점 (열림) — 성문에서 여기로 출전 · 여기서 밤을 끝낼 수 있음"
+				return "포탈 거점 (열림) — 갈림길에서 여기로 출전 · 여기서 밤을 끝낼 수 있음"
 			return "포탈 거점 (닫힘) — 걸어서 닿아 마을 일 (%s)을 풀면 열림" % base_task_text(site_id)
 		"elite":
 			return "경계 강적 — 쓰러뜨렸다" if flags.has("slain:" + site_id) else "경계 강적의 자리"
@@ -4115,7 +4115,7 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 						_note_familiar(site_realm(at), 1)
 					if site_realm(at) == "east" and site_role(at) == "elite":  # 검문소 대장 (C-138)
 						checkpoint_slain = true
-					if String(map.strong[at].unit) == "ash_fang":  # 은빛 인장 (C-120): 늑대인간 부족 떡밥 — 새벽 보고에 한 줄
+					if String(map.strong[at].unit) == "ash_fang":  # 은빛 인장 (C-120): 늑대인간 부족 떡밥 — 새벽 소식에 한 줄
 						notes.append("세바스: 잿빛 송곳니의 목에 은빛 인장이 걸려 있었습니다. 짐승이 스스로 찰 물건은 아닙니다. 숲 깊은 곳에 주인이 있습니다.")
 						message.emit("송곳니의 목에서 은빛 인장을 떼어 냈다.")
 					_add_rage(rules.rage_gate_kill if site_role(at) == "gate" else rules.rage_elite_kill, "%s 처치" % String(map.strong[at].name), site_realm(at))
@@ -4169,7 +4169,7 @@ func resolve_battle(result: BattleLogic.Result, extra_minutes: int = 0) -> void:
 					_blueprint("bat_nest")
 				if pin.kind == "boss" and site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
 					_clear_gate(site_realm(at))
-					if site_realm(at) == ACT1_FINALE_REALM:  # 금니의 장부 (C-133 메인퀘스트 4단계 끝): 글 장면 + 새벽 보고 맨 위 일기
+					if site_realm(at) == ACT1_FINALE_REALM:  # 금니의 장부 (C-133 메인퀘스트 4단계 끝): 글 장면 + 새벽 소식 맨 위 일기
 						story_pending = VARG_LEDGER
 						notes.insert(0, "미라벨의 일기: 「길을 안내한 사냥꾼이 있었다. 등불 하나. 그 등불이 남작이 되어 있었다.」")
 						reveal_hidden("vampire_keep", "세바스: 「장부 끝장에 옛 지도가 끼워져 있었습니다. 남과 서 사이 — 붉은 문장이 그려진 자리입니다.」")  # C-176

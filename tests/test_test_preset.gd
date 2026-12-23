@@ -61,8 +61,8 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(t.wages.paid_people().size() == 2 and int(t.wages.dues().wages) == 8 and int(t.wages.dues().sups) == 6 and int(t.wages.dues().upkeep) == 6,
 		"유급 영지민 2 (−8) · 감독관 ★2 · ★1 (−6) · 제련소 · 여관 2채 유지비 (−6) (C-186: %s)" % [t.wages.dues()])
 	# 지하 연구실 (C-154)
-	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 8 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
-		"지하실 열림 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154)")
+	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 9 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
+		"지하실 열림 · 농사 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154, %s · 힘줄 %d · 껍질 %d)" % [t.research.done.keys(), t.amount_of("beast_sinew"), t.amount_of("ore_husk")])
 	# ③ 영주
 	_check(int(run.levels.get("lord", 0)) == 6 and run.next_skill_pick().is_empty() and run.lord_known().size() >= 6, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.lord_known().size())
 	var weapon: Dictionary = run.equipped_gear("lord", "weapon")

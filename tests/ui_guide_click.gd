@@ -178,7 +178,7 @@ func _run() -> void:
 		await process_frame
 	_check(t.guide_on and guide.step.get("id", "") == "h_builder" and t.roads.is_empty() and gs.guide_busy() and paused and not scene._report_box.visible,
 		"예 → 면접 없이 바로 영지, 세바스 대화창 ① 토빈을 건축소에 · 길 깔기 단계 없음 (게임 멈춤, C-076 · C-150)")
-	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 성문은 비어 있고 토빈은 아직 칸 밖 (C-076)")
+	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 갈림길은 비어 있고 토빈은 아직 칸 밖 (C-076)")
 	var who: Label = root.find_child("SebasName", true, false)
 	var name0: String = who.text if who != null else ""
 	for i in 6:  # 첫 말 끝까지 → 다음 말 (「[토빈] 맡겨만 주십쇼!」)
@@ -240,7 +240,7 @@ func _run() -> void:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
-			"h_gate":  # C-076 ④: 성문 고리 → 누르면 면접
+			"h_gate":  # C-076 ④: 갈림길 고리 → 누르면 면접
 				var view := Rect2(Vector2.ZERO, Vector2(1152, 648))
 				if view.has_point(guide.target.get_center()):
 					await _click(guide.target.get_center())
@@ -299,9 +299,9 @@ func _run() -> void:
 
 	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
 	_check(guide.is_done("h_owner") and not t.book.sent_to(int(guide._canteen().uid)).is_empty() and scene._events.any(func(l: String) -> bool: return l.contains("해 질 녘까지 넘깁니다")),
-		"7단계 끝: 식당 요리사 칸에 미리 한 명 (C-153) → 「성문을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
+		"7단계 끝: 식당 요리사 칸에 미리 한 명 (C-153) → 「갈림길을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
 	_check(seen == ["h_builder", "h_place", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
-		"토빈을 건축소에 → 움막 (놓으면 넘어감, C-153) → 창고 → 벌목장 놓기 → 성문 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
+		"토빈을 건축소에 → 움막 (놓으면 넘어감, C-153) → 창고 → 벌목장 놓기 → 갈림길 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
 	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)
 	for k in 60:  # 움막 · 식당이 다 지어질 때까지 시간을 흘림 (C-153: 서장은 완공을 안 기다림)
 		if t.has_owner(guide._canteen()) and t.is_home(guide._first_of("hovel")):
@@ -325,8 +325,8 @@ func _run() -> void:
 	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()
 	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene._events.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
 		"움막 완공 → 토빈이 새 움막에 들어감 (②-끝)")
-	_check(t.residents == 4 and not t.gate.first_interview_pending(), "성문 면접으로 떠돌이 3명 → 영지민 4명")
-	_check(gate_clicked or gate_off_screen, "④ 성문 고리 → 성문을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "성문이 화면 밖: 칸 클릭으로"))
+	_check(t.residents == 4 and not t.gate.first_interview_pending(), "갈림길 면접으로 떠돌이 3명 → 영지민 4명")
+	_check(gate_clicked or gate_off_screen, "④ 갈림길 고리 → 갈림길을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "갈림길이 화면 밖: 칸 클릭으로"))
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
 	print("[처음 하는 일]")

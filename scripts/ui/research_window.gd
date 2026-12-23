@@ -16,8 +16,6 @@ const LANES: Array[Array] = [
 	["home", "주거", "house", 2],
 	["blood", "피 · 지하실", "blood", 3],
 ]
-## 먹거리 갈래 맨 앞 「농사」 (연구 아님, 처음부터 끝남): 그리는 자리 · 선이 이어지는 칸
-const FARMING_FROM: Array[String] = ["millstone", "forage"]
 const LABEL_W: float = 132.0
 const GATE_W: float = 92.0
 const NODE_H: float = 48.0
@@ -40,7 +38,6 @@ var _node_parts: Dictionary = {}
 ## 갈래 이름 칸의 「n / m칸」 · 갈래 위쪽 y · 높이
 var _lane_counts: Dictionary = {}
 var _lane_y: Dictionary = {}
-var _farming: PanelContainer
 var _gate_note: Label
 var _node_w: float = 118.0
 var _pitch: float = 130.0
@@ -213,15 +210,6 @@ func _layout_tree(width: float) -> void:
 		c.add_theme_color_override("font_color", MoonTheme.INK3)
 		names.add_child(c)
 		_lane_counts[lane[0]] = c
-	# 먹거리 맨 앞 「농사」 (연구 아님)
-	_farming = PanelContainer.new()
-	_farming.name = "Node_farming"
-	_farming.position = _node_pos("food", 0, 1)
-	_farming.size = Vector2(_node_w, NODE_H)
-	_farming.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.DONE_BG, MoonTheme.DONE, 2, 4.0))
-	_farming.tooltip_text = "농장은 처음부터 지을 수 있어요"
-	_tree.add_child(_farming)
-	_fill_node(_farming, PixelArt.td_building("farm"), "", "농사", "처음부터", MoonTheme.DONE)
 	# 연구 칸
 	for id: String in ResearchLogic.order():
 		var d: ResearchData = ResearchLogic.data(id)
@@ -362,9 +350,6 @@ func rebuild() -> void:
 			if ResearchLogic.data(id).lane == lane[0]:
 				n_all += 1
 				n_done += 1 if r.done.has(id) else 0
-		if lane[0] == "food":  # 농사 (처음부터)
-			n_all += 1
-			n_done += 1
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
 	_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
 	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
@@ -615,9 +600,6 @@ func _draw_tree() -> void:
 		var to: Control = node_buttons[id]
 		for p in d.parents:
 			_elbow(node_buttons[String(p)], to, _t.research.done.has(String(p)))
-	for id: String in FARMING_FROM:
-		if node_buttons.has(id):
-			_elbow(_farming, node_buttons[id], true)
 
 
 func _elbow(from: Control, to: Control, lit: bool) -> void:

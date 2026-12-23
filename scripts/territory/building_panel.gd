@@ -35,6 +35,8 @@ func fill(b: Dictionary) -> void:
 		side.add_child(made)
 	if TerritoryLogic.can_supervise(data) or data.slot_kind() != "":  # 감독 칸은 동료가 없어도 늘 보임 (2026-12-13)
 		side.add_child(_people(b, data))
+	if _t.is_home(b):  # 집도 일터처럼 사람이 단계 위 (C-204)
+		side.add_child(_home_people(b, data))
 	if data.max_level > 1:
 		side.add_child(_stages(b, data))
 	if b.days_left == 0 and b.id == "carpenter":  # 공사 줄 (C-153)
@@ -46,8 +48,6 @@ func fill(b: Dictionary) -> void:
 	if b.days_left == 0 and b.id != "canteen":  # 창고 보관 상한 · 멈춘 이유 (식당 음식 보관은 먹거리 탭)
 		scene._storage_section(b)
 	scene._building_extras(b)
-	if _t.is_home(b):
-		scene._house_section(b)
 	_foot(b, data)
 
 
@@ -136,8 +136,11 @@ func fill_castle() -> void:
 	up.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.DOING, 2, 6))
 	up.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.BUTTON_ON.lightened(0.08), MoonTheme.SILVER, 2, 6))
 	up.pressed.connect(func() -> void:
+		var from: int = _t.stage
 		scene._log(_t.stage_up())
-		scene._refresh())
+		scene._refresh()
+		if _t.stage > from:
+			scene.play_stage_up(from))
 	foot.add_child(up)
 
 
@@ -601,6 +604,128 @@ func _locked_card(level: int) -> Control:
 	col.add_child(lock)
 	col.add_child(_text("%d레벨" % level, 11, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER))
 	card.tooltip_text = "%d레벨이 되면 칸이 늘어요" % level
+	return card
+
+
+# ── 사는 사람 (집, C-204) ─────────────────────────────
+
+## 집 창 (residents.md 8장): 일터 창과 같은 모양 — 「사는 사람 n / m [−][+]」 + 얼굴 카드 (영지민 · 모험가 · 빈자리 · 다음 단계 🔒) + 자리 · 짝 · 유지비 한 줄씩
+func _home_people(b: Dictionary, data: BuildingData) -> Control:
+	var book: ResidentBook = _t.book
+	var living: Array[Dictionary] = book.residents_of(b.uid)
+	var guests: Array[Dictionary] = _t.hunters_in(int(b.uid))  # 모험가도 집에서 잠 (C-195)
+	var beds: int = _t.home_beds(b)
+	var col := VBoxContainer.new()
+	col.name = "HomeBox"
+	col.add_theme_constant_override("separation", 6)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	head.add_child(_text("사는 사람", 15, MoonTheme.SILVER_HI))
+	var count := _text("%d / %d명 · 잠 회복 −%d/시간" % [living.size() + guests.size(), beds, _t.home_sleep(b)], 11, MoonTheme.INK3)
+	count.name = "HomeCount"
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(count)
+	var minus := _small_button(" − ", "마지막 영지민을 내보냄 (한 사람을 고르려면 얼굴 오른쪽 클릭). " + _out_tip())
+	minus.name = "HomeMinus"
+	minus.disabled = scene._day_done or living.is_empty()
+	minus.pressed.connect(func() -> void: _move_out(living[-1], b))
+	head.add_child(minus)
+	var plus := _small_button(" + ", "옆에 영지민 목록을 열어 이 집에 들일 사람을 고름")
+	plus.name = "HomePlus"
+	plus.disabled = scene._day_done or living.size() + guests.size() >= beds
+	plus.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "home"))
+	head.add_child(plus)
+	col.add_child(head)
+	var cards := HFlowContainer.new()
+	cards.name = "HomeCards"
+	cards.add_theme_constant_override("h_separation", 6)
+	cards.add_theme_constant_override("v_separation", 6)
+	for p in living:
+		cards.add_child(_resident_card(b, p))
+	for h in guests:
+		cards.add_child(_lodger_card(h))
+	for i in maxi(beds - living.size() - guests.size(), 0):
+		cards.add_child(_empty_bed_card(b))
+	var level: int = int(b.get("level", 1))
+	if level < data.max_level:
+		for i in maxi(int(_t.home_tier(b, level + 1).beds) - beds, 0):
+			cards.add_child(_locked_card(level + 1))
+	col.add_child(cards)
+	var notes: PackedStringArray = ["자리: " + book.place_text(b.uid)]
+	if living.is_empty() and guests.is_empty():
+		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
+	elif beds == 2 or data.rooms > 1:
+		notes.append("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)")
+	if _t.wages.upkeep_of(b) > 0:
+		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), " — 오늘은 못 내서 집 기분 보너스 없음" if _t.wages.upkeep_short(b) else ""])
+	var about := _text("\n".join(notes), 12, MoonTheme.INK2)
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(about)
+	return col
+
+
+func _out_tip() -> String:
+	return "집 없이 노숙 (잠 회복 −%d/시간 · 기분 %d 「바닥에서 잠」), 내일부터는 빈 집에 알아서 들어감" % [_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
+
+
+func _move_out(p: Dictionary, b: Dictionary) -> void:
+	_t.book.set_home(p, 0)
+	scene._prompt.text = "%s: %s에서 내보냈어요." % [p.name, _t.home_name(b)]
+	scene._refresh()
+
+
+## 사는 영지민 카드: 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 내보내기. 이름 · 성별 · 기분 · 피로 막대
+func _resident_card(b: Dictionary, p: Dictionary) -> Control:
+	var gender: String = ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?")
+	var card := _card("HomeCard_%d" % int(p.id), MoonTheme.LINE, 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("Home_%d" % int(p.id), MoonTheme.DONE)
+	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
+	slot.expand_icon = true
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.tooltip_text = "%s (%s) · 기분 %d · 피로 %d\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 집에서 내보내기" % [p.name, gender, _t.book.mood(p), int(p.fatigue)]
+	var key: String = "p:%d" % p.id
+	slot.pressed.connect(func() -> void: scene._select_person(key))
+	slot.gui_input.connect(func(event: InputEvent) -> void:
+		var mb := event as InputEventMouseButton
+		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not scene._day_done:
+			_move_out(p, b))
+	col.add_child(_center(slot))
+	col.add_child(_text(String(p.name), 12, MoonTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_text("%s · 기분 %d" % [gender, _t.book.mood(p)], 10, MoonTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_fatigue_bar(int(p.fatigue)))
+	return card
+
+
+## 이 집에서 자는 모험가 카드 (내보내기 없음, 새벽에 빈 집으로 알아서 들어감)
+func _lodger_card(h: Dictionary) -> Control:
+	var id: String = String(h.id)
+	var card := _card("LodgerCard_" + id, MoonTheme.SILVER, 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("Lodger_" + id, MoonTheme.SILVER)
+	slot.icon = PixelArt.unit(id) if PixelArt.unit(id) != null else PixelArt.servant(absi(hash(id)))
+	slot.expand_icon = true
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.tooltip_text = "%s · 모험가 %s\n왼쪽 클릭: 정보" % [h.name, "★".repeat(int(h.star))]
+	slot.pressed.connect(func() -> void: scene._lord_menu.show_status(id))
+	col.add_child(_center(slot))
+	col.add_child(_text(String(h.name), 12, MoonTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_text("모험가", 10, MoonTheme.SILVER_HI, HORIZONTAL_ALIGNMENT_CENTER))
+	return card
+
+
+## 빈자리 카드: 「+」 (누르면 옆에 영지민 목록)
+func _empty_bed_card(b: Dictionary) -> Control:
+	var card := _card("EmptyBed", Color(MoonTheme.INK3, 0.5), 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("BedSlot", Color(MoonTheme.INK3, 0.6))
+	slot.text = "+"
+	slot.disabled = scene._day_done
+	slot.tooltip_text = "빈자리 — 누르면 옆에 영지민 목록 (고르면 이 집으로)"
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "home"))
+	col.add_child(_center(slot))
+	col.add_child(_text("들이기", 11, MoonTheme.INK3, HORIZONTAL_ALIGNMENT_CENTER))
 	return card
 
 

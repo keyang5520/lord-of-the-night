@@ -283,6 +283,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and _preview_to != "":  # 미리보기 취소 (C-174)
 		_preview_clear()
 		_show_pin()
+	elif event.is_action_pressed("ui_cancel"):  # 일시정지 메뉴 (C-207)
+		open_menu()
+		get_viewport().set_input_as_handled()
+
+
+func open_menu() -> void:
+	if _night == null or _leaving or _fly_to != "":
+		return
+	PauseMenu.open("night", "제 %d일차 밤 · %s" % [_night.day, _night.clock_text()], {"on_change": _refresh})
 
 
 # ── 테스트 자동 사냥 (C-177, F9 · 에디터에서만) ──────────
@@ -1519,7 +1528,7 @@ func _draw_lord(c: Control) -> void:
 		pos = _along(_fly_points, _fly_t)
 	var tex: Texture2D = PixelArt.character("lord")
 	if tex != null:
-		c.draw_texture_rect(tex, Rect2(pos + Vector2(-12, -40), Vector2(24, 36)), false)
+		c.draw_texture_rect(tex, Rect2(pos + Vector2(-13.5, -40), Vector2(27, 36)), false)
 	else:
 		c.draw_rect(Rect2(pos + Vector2(-8, -30), Vector2(16, 16)), Color(0.8, 0.12, 0.25))
 
@@ -1691,6 +1700,15 @@ func _build_ui() -> void:
 	legend.add_theme_font_size_override("font_size", 11)
 	legend.modulate = Color(1, 1, 1, 0.6)
 	log_box.add_child(legend)
+	var menu := Button.new()  # 일시정지 메뉴 (C-207, Esc와 같음): 기록 ≡ 왼쪽
+	menu.name = "PauseButton"
+	menu.text = "메뉴"
+	menu.tooltip_text = "메뉴 [Esc]: 저장 · 불러오기 · 설정 · 나가기"
+	menu.focus_mode = Control.FOCUS_NONE
+	menu.custom_minimum_size = Vector2(56, 34)
+	menu.position = Vector2(MAP_RECT.end.x - 16 - 40 - 64, MAP_RECT.end.y - 8 - 34)
+	menu.pressed.connect(open_menu)
+	add_child(menu)
 	_log_button = Button.new()
 	_log_button.name = "LogButton"
 	_log_button.text = "≡"

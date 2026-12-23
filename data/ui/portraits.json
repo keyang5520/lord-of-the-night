@@ -1,5 +1,5 @@
 {
-	"_comment": "대화창 도트 초상: 표정 id → 그림 (tools/make_pixel_faces.py → tools/make_portraits.gd가 art/source/chat/pixel에서 만듦). 세바스는 늘 왼쪽 · 미라벨은 늘 오른쪽. 세바스 표정은 sebas_ 붙은 id",
+	"_comment": "대화창 도트 초상: 표정 id → 그림 (tools/building_art/talk_people.py가 만듦). 세바스는 늘 왼쪽 · 미라벨은 늘 오른쪽. 세바스 표정은 sebas_ 붙은 id",
 	"sebas": "res://assets/portraits/sebas.png",
 	"sebas_smile": "res://assets/portraits/sebas_smile.png",
 	"sebas_stern": "res://assets/portraits/sebas_stern.png",
@@ -13,5 +13,8 @@
 	"cough": "res://assets/portraits/mirabel_cough.png",
 	"yawn": "res://assets/portraits/mirabel_yawn.png",
 	"angry": "res://assets/portraits/mirabel_angry.png",
-	"laugh": "res://assets/portraits/mirabel_laugh.png"
+	"laugh": "res://assets/portraits/mirabel_laugh.png",
+	"otto": "res://assets/portraits/otto.png",
+	"luka": "res://assets/portraits/luka.png",
+	"bram": "res://assets/portraits/bram.png"
 }

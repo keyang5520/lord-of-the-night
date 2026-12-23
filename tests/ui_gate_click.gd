@@ -1,5 +1,5 @@
 extends SceneTree
-## 처음 3일 창 (C-020): 오프닝 → ⑲ 성문 면접 → 첫 결정 / 감찰 D-n · 장부 / 의심 사건 / ⑳ 감찰. 실제 클릭 (기본 창 1152×648).
+## 처음 3일 창 (C-020): 오프닝 → ⑲ 갈림길 면접 → 첫 결정 / 감찰 D-n · 장부 / 의심 사건 / ⑳ 감찰. 실제 클릭 (기본 창 1152×648).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_gate_click.gd
 ## 주의: user://save.json을 새로 만든다 (새 게임).
 
@@ -80,22 +80,22 @@ func _run() -> void:
 	scene._set_pref("todo_open", true)
 	scene._refresh()
 	await process_frame
-	print("[오프닝 → 성문 면접]")
+	print("[오프닝 → 갈림길 면접]")
 	var talk: SebasDialog = scene._talk
 	_check(is_instance_valid(talk) and scene.SEBAS_OPENING.size() == 2 and not scene.SEBAS_OPENING.any(func(l: String) -> bool: return l.contains("감찰관")), "1일 오프닝: 세바스 대화창 한두 마디 · 감찰 얘기 없음 (C-150)")
 	talk.skip_to_end()
 	await process_frame
-	_check(not scene._todo_toggle.text.contains("감찰") and not _has_text(scene._todo_box, "예비 점검") and not _has_text(scene._todo_box, "사람이 사는 영지"), "할 일 머리에 감찰 D-n 없음 (장부 대화 전, C-150) · 점검표 · 장부 없음 (C-087)")
+	_check(not scene._todo_badge.text.contains("감찰") and not _has_text(scene._todo_box, "예비 점검") and not _has_text(scene._todo_box, "감찰 · 영지민"), "할 일 머리에 감찰 D-n 없음 (장부 대화 전, C-150) · 점검표 · 장부 없음 (C-087)")
 	_check(_find_button(talk, "안내 받기") != null and _find_button(talk, "혼자 하기") != null, "오프닝: 세바스의 안내를 받을지 (C-027)")
 	await _press(_find_button(talk, "혼자 하기"))  # 안내 없이 → 바로 영지 (C-076: 떠돌이는 첫 완공 또는 10:00)
 	await process_frame
-	_check(not box.visible and t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.residents == 1, "혼자 하기 → 면접 없이 바로 영지, 성문은 아직 비어 있음 (C-076)")
+	_check(not box.visible and t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.residents == 1, "혼자 하기 → 면접 없이 바로 영지, 갈림길은 아직 비어 있음 (C-076)")
 	t.minute = t.rules.wanderers_minute
 	scene._minute = float(t.minute)
 	for i in 3:
 		await process_frame
 	var line: Label = root.find_child("SebasText", true, false)
-	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「마침 성문에 떠돌이가 셋 와 있습니다」 (%s)" % (line.text if line != null else ""))
+	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「마침 갈림길에 떠돌이가 셋 와 있습니다」 (%s)" % (line.text if line != null else ""))
 	for i in 10:
 		if not gs.guide_busy():
 			break
@@ -104,7 +104,7 @@ func _run() -> void:
 	await process_frame
 	var go: Button = box.find_child("WandererGo", true, false)
 	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
-		"대화창을 닫으면 성문 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+		"대화창을 닫으면 갈림길 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
@@ -120,7 +120,7 @@ func _run() -> void:
 	scene._talk.skip_to_end()
 	await _click(Vector2(576, 560))
 	await process_frame
-	_check(not is_instance_valid(scene._talk) and t.audit.ledger_told and scene._todo_toggle.text.contains("감찰 D-6") and scene._mode == scene.Mode.SELECT, "장부 대화 뒤: 할 일 머리 「감찰 D-6」 · 영지로")
+	_check(not is_instance_valid(scene._talk) and t.audit.ledger_told and scene._todo_badge.text.contains("감찰 D-6") and scene._mode == scene.Mode.SELECT, "장부 대화 뒤: 할 일 머리 「감찰 D-6」 · 영지로")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 
 	print("[의심 사건]")
@@ -163,7 +163,7 @@ func _run() -> void:
 		scene._talk._finish("FestivalYes")
 	for i in 3:
 		await process_frame
-	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 성문이 열림 · 창 없음")
+	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 갈림길 횃불이 켜짐 · 창 없음")
 	t.rules.festival_chance = 0.2
 	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
 	t.life.wish = {}
@@ -180,11 +180,11 @@ func _run() -> void:
 	t.audit.envoy_choice = "polite"  # C-136: 4일 남작의 사자는 따로 확인 (이 테스트는 감찰 장부)
 	scene._refresh()
 	await process_frame
-	_check(_has_text(scene._todo_box, "제국 감찰 D-3") and _find_button(scene._todo_box, "제국 세금 납부") != null, "4일: 할 일 상자에 장부 (D-3) · 세금 납부")
+	_check(scene._todo_badge.text == "감찰 D-3" and scene.find_child("TaxButton", true, false) != null, "4일: 할 일 상자에 장부 (D-3) · 세금 납부")
 	t.gold = 999
 	scene._refresh()
 	await process_frame
-	await _press(_find_button(scene._todo_box, "제국 세금 납부"))
+	await _press(scene.find_child("TaxButton", true, false))
 	_check(t.audit.tax_paid, "[제국 세금 납부] → 냄")
 	print("[C-136 남작의 사자 · 에버른 가 공부]")
 	t.audit.envoy_choice = ""
@@ -198,7 +198,7 @@ func _run() -> void:
 		await _press(_find_button(envoy, "정중히 돌려보낸다"))
 		await process_frame
 	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene._talk) and scene._events.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
-	_check(_has_text(scene._todo_box, "에버른 가 공부 0/3"), "할 일 상자: 에버른 가 공부 0/3")
+	_check((scene.find_child("StudyTodo", true, false) as Button).find_child("Right", true, false).text == "0/3", "할 일 상자: 에버른 가 공부 0/3")
 	scene.open_study()
 	await process_frame
 	var study: SebasDialog = scene._talk
@@ -226,7 +226,7 @@ func _run() -> void:
 	scene._tabs.toggle("")
 	scene._tabs.toggle("")
 
-	print("[낮 나그네 (2026-12-09: 성문은 확률로)]")
+	print("[낮 나그네 (2026-12-09: 갈림길은 확률로)]")
 	_check(not t.gate.pending(), "4일 아침: 아무도 안 옴 (동료 날이 아니면)")
 	t.rules.gate_visit_chance = 1.0
 	t.rules.gate_visit_min = 1
@@ -239,7 +239,7 @@ func _run() -> void:
 		t.life.wish = {}
 		for i in 3:
 			await process_frame
-	_check(box.visible and _has_text(box, "성문 면접 · 1/1") and scene._events.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "한 시간이 지나 나그네 1명 → 면접 창")
+	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1") and scene._events.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "한 시간이 지나 나그네 1명 → 면접 창")
 	t.rules.gate_visit_chance = 0.0
 	await _press(_find_button(box, "받기"))
 	_check(_has_text(box, "오늘 1명을 받았습니다"), "받기 → 오늘 1명")

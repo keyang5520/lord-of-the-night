@@ -24,7 +24,7 @@ slots_owner = 2
 slots_per_level = 1
 worker = "요리사"
 purpose = "재료로 음식을 만들어 먹임"
-tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분 (목표는 이것까지)", "레벨 = 메뉴 단계 (2레벨: 스튜 · 과일 요리)")
+tooltip = PackedStringArray("음식 보관 60 / 120 / 200인분 (목표는 이것까지)", "식탁 자리 6 / 10 / 16 (차면 문 앞에서 기다림)", "레벨 = 메뉴 단계 (2레벨: 스튜 · 과일 요리)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "herb": 2,

@@ -3,13 +3,13 @@ extends Resource
 ## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
 
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
-## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 성문에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
+## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 갈림길에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
 @export var start_residents: int = 0
 ## 06:00부터 건축소 앞에 서 있는 첫 건축공 토빈 (C-063 · C-076, residents.tres special의 start 표시). 규칙 테스트는 끌 수 있음
 @export var start_builder: bool = true
 ## 1일 아침 떠돌이 (residents.tres special 중 start 표시 없는 것 앞에서부터, 늘 같은 사람 · 같은 값). 뒤집힌 카드 3장 → 모두 들어옴. 0이면 예전 1일 면접
 @export var start_wanderers: int = 3
-## C-076: [혼자 하기]일 때 1일 떠돌이가 늦어도 이 시각에 성문에 옴 (06:00부터 분, 240 = 10:00. 첫 건물 완공이 먼저면 그때). [안내 받기]는 벌목장을 놓는 순간
+## C-076: [혼자 하기]일 때 1일 떠돌이가 늦어도 이 시각에 갈림길에 옴 (06:00부터 분, 240 = 10:00. 첫 건물 완공이 먼저면 그때). [안내 받기]는 벌목장을 놓는 순간
 @export var wanderers_minute: int = 240
 ## 1일 14:00 늦게 도착한 지원자 (C-027). 2026-12-09: 떠돌이 3명만 → 끔
 @export var late_applicant: bool = false
@@ -177,7 +177,7 @@ extends Resource
 	"shop": ["상점", "잡화점", "상회"],
 	"fence": ["나무 울타리", "높은 울타리", "말뚝 방책"],
 	"watchtower": ["망루", "높은 망루", "감시탑"],
-	"castle_gate": ["성문", "철문", "대성문"],
+	"castle_gate": ["바리케이드", "쇠못 바리케이드", "철갑 바리케이드"],
 	"crossbow_tower": ["석궁 망대", "쌍석궁 망대", "대석궁 망대"],
 	"torch_pillar": ["횃불 기둥", "쇠 횃불 기둥", "봉화대"],
 	"blast_furnace": ["드워프식 용광로", "큰 용광로", "대용광로"],
@@ -273,6 +273,13 @@ extends Resource
 @export var wage_supervisor_per_star: int = 2
 @export var wage_bonus_mult: float = 1.5
 @export var wage_bonus_mood: int = 5
+## 품삯 지침 (C-205, 금고 창): 「줄인다」 배율 · 기분 (감독관은 충성) · 「웃돈」이 며칠 이어지면 저울 얼마
+@export var wage_cut_mult: float = 0.7
+@export var wage_cut_mood: int = -5
+@export var wage_bonus_days: int = 3
+@export var wage_bonus_scale: int = 1
+## 결산 창 「오늘 챙길 일」 카드 수 (C-203, 고르는 표 = dawn_alerts.json. 나머지는 「그 밖에 n가지」 툴팁)
+@export var ledger_alert_lines: int = 3
 ## 외상 (빚이 남은 동안 기분 · 그날 의심) · 피의 압박 (저울 · 기분)
 @export var wage_unpaid_mood: int = -10
 @export var wage_unpaid_suspicion: int = 2
@@ -554,7 +561,7 @@ extends Resource
 @export var hunter_rest_floor: int = 30
 @export var guard_fatigue: int = 10
 @export var lodge_fatigue: int = 20
-## 경비 자리 = 성문 1 + 다 지은 망루 · 석궁 망대 · 성문 시설 하나마다 1. (효과는 battle_rules.guard_defense)
+## 경비 자리 = 갈림길 1 + 다 지은 망루 · 석궁 망대 · 바리케이드 하나마다 1. (효과는 battle_rules.guard_defense)
 @export var guard_base_seats: int = 1
 ## 사냥막 칸 (모험가만, 레벨별) · 영지민 ★ 속도에 더 곱하는 배수
 @export var lodge_seats: PackedInt32Array = [1, 2, 2]
@@ -568,7 +575,7 @@ extends Resource
 @export var injury_days_hospital: int = 1
 @export var injury_days_clinic: int = 2
 @export var injury_days_rest: int = 4
-## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 성문 면접 모험가 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
+## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 갈림길 면접 모험가 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
 @export var gate_hunter_day: int = 2
 @export var gate_hunter_chance: float = 0.2
 @export var lost_sup_chance: float = 0.2
@@ -688,7 +695,7 @@ extends Resource
 @export var crowd_gold: int = 50
 ## 실패: 저녁 식사 예 = 피 +20 · 의심 +30 / 아니오 = 의심 +15
 @export var dine_blood: int = 20
-## C-030: 7일 18:00 감찰 (장부 40 · 길 40 · 밤 20). 장부 기준
+## C-030: 7일 18:00 감찰 (장부 40 · 마을 40 · 밤 20). 장부 기준
 @export var audit_day: int = 7
 @export var audit_minute: int = 720
 @export var audit_population: int = 40
@@ -698,9 +705,9 @@ extends Resource
 @export var audit_suspicion: int = 50
 ## C-035: 제국 세금 = 영지민 × N (「세금」 취향이면 × 2 더)
 @export var audit_tax_per_resident: int = 2
-## 감찰관이 걷는 길: 영주 집 왼쪽 위에서 잰 점들 (마을 입구 → 영주 집 → 식당 쪽 → 집 줄 → 우물 → 입구, 약 60칸) · 길 양옆 시야
-@export var audit_path: Array[Vector2i] = [Vector2i(1, 12), Vector2i(1, 4), Vector2i(-6, 4), Vector2i(-6, -5), Vector2i(8, -5), Vector2i(8, 4), Vector2i(1, 4), Vector2i(1, 12)]
-@export var audit_sight: int = 3
+## 마을 점수 (C-209, 영지 전체): 종류마다 이만큼에 한 단계 (감점은 올림 · 가점은 내림), 종류마다 최대 단계 · 기본 점수 · 한 단계 점수
+@export var audit_view_per: Dictionary = {"노숙자": 2, "쓰러진 사람": 1, "배탈 난 사람": 2, "수색 명단": 1, "무너진 폐허": 3, "교수대": 1, "화단": 2, "우물": 1, "식당에서 밥 먹는 사람들": 1, "2레벨 이상 건물": 3, "빈자리 없는 집": 4}
+@export var audit_view_max: int = 3
 @export var audit_walk_base: int = 20
 @export var audit_walk_step: int = 4
 ## 7일 밤: 저녁 식사 좋은 답 하나 +7 (최대 20) · 쉼 10 · 몰래 사냥 30% 들킴 (0점 · 의심 +20)
@@ -710,7 +717,7 @@ extends Resource
 @export var audit_identity_suspicion: int = 15
 @export var audit_castle_suspicion: int = 10
 @export var audit_envoy_bold_suspicion: int = 3
-## 남작의 사자가 오는 날 (새벽 보고 뒤)
+## 남작의 사자가 오는 날 (새벽 소식 뒤)
 @export var audit_envoy_day: int = 4
 ## 감찰 선택 (C-137, 임시): 5일 피난민 행렬 (모두 받으면 의심 +8 · 셋이면 +4 · 기분 ±3 n일) · 진단서 금화 · 6일 밤 상자를 못 치우면 의심 +
 @export var audit_refugee_day: int = 5
@@ -736,7 +743,7 @@ extends Resource
 @export var dine_suspicion: int = 30
 @export var refuse_suspicion: int = 15
 
-@export_group("성문 면접 (residents.md 9장, C-020)")
+@export_group("갈림길 면접 (residents.md 9장, C-020)")
 ## 지원자 수: 1 · 2 · 3일 4 · 6 · 8명, 4일부터 2~4명 (기분 평균 60↑이면 +1). 1일은 남 2 · 여 2
 ## C-033: 기본 1 · 2 · 3일 2 · 3 · 4 (4일부터 min~max) + 아침에 빈 어른 침대 N개당 +1 (최대) + 어제 포만 평균 ↑ +1
 @export var gate_applicants: PackedInt32Array = PackedInt32Array([2, 3, 4])
@@ -753,7 +760,7 @@ extends Resource
 @export var gate_pass_days: int = 7
 @export var gate_dine_penalty: int = 2
 @export var gate_dine_days: int = 5
-## 2026-12-09: 성문엔 매일 아침 오지 않음. 1일 아침(튜토리얼) · 동료가 올 날만 아침 면접, 그 밖엔 한 시간마다 이 확률로
+## 2026-12-09: 갈림길엔 매일 아침 오지 않음. 1일 아침(튜토리얼) · 동료가 올 날만 아침 면접, 그 밖엔 한 시간마다 이 확률로
 ## 나그네가 min~max명 (낮 · 저녁 아무 때나, 근무가 끝날 때까지). 확률을 무엇에 따라 바꿀지는 나중에
 @export var gate_visit_chance: float = 0.06
 @export var gate_visit_min: int = 1
@@ -1021,7 +1028,7 @@ extends Resource
 ## 글은 가안 (writer가 다듬음)
 @export var scale_events: Array[Dictionary] = [
 	{"id": "night_flight", "name": "야반도주", "scale_at_most": -80, "who": "leaving",
-		"text": "새벽 성문 앞, %s네 식구가 짐 보따리를 지고 서 있습니다. 「…가게 해 주십시오.」 (가안)",
+		"text": "새벽 갈림길, %s네 식구가 짐 보따리를 지고 서 있습니다. 「…가게 해 주십시오.」 (가안)",
 		"choices": [{"id": "let_go", "label": "보내 준다", "leave": true, "scale": 3, "suspicion": 5},
 			{"id": "hold", "label": "붙잡는다", "scale": -5, "mood": -10, "mood_who": "family", "mood_days": 5}]},
 	{"id": "night_letter", "name": "밤의 편지", "scale_at_most": -50, "attitude_count": {"grudge": 2}, "who": "grudge",
@@ -1068,7 +1075,7 @@ extends Resource
 	"성 창문 수를 세어 작은 수첩에 적었다. 왜 세었는지는 말하지 않았다.",
 	"수도원 종소리 이야기가 나오자 혼자 고개를 끄덕였다.",
 ])
-## 순례자 [재운다]: 그날 밤 늦게 나감 (분) · 다음 날 성문에 신앙심 지원자 +1
+## 순례자 [재운다]: 그날 밤 늦게 나감 (분) · 다음 날 갈림길에 신앙심 지원자 +1
 @export var band_pilgrim_minutes: int = 30
 ## 안부 편지 [헌금 약속]: N일 안 다음 헌금 값 × · 안 내면 의심 +
 @export var band_promise_days: int = 3
@@ -1083,7 +1090,7 @@ extends Resource
 @export var band_confess_chance: float = 0.5
 @export var band_confess_win: int = 20
 @export var band_confess_miss: int = 10
-## 탈출 행렬: [보내 준다] 영지민 이 비율 (기분 낮은 순, 가족째) · [성문을 닫는다] 그 가족들 효율 − (일)
+## 탈출 행렬: [보내 준다] 영지민 이 비율 (기분 낮은 순, 가족째) · [길을 막는다] 그 가족들 효율 − (일)
 @export var band_exodus_ratio: float = 0.2
 @export var band_exodus_eff: float = 0.3
 @export var band_exodus_days: int = 3
@@ -1094,12 +1101,12 @@ extends Resource
 ## 글은 가안 (writer가 다듬음)
 @export var band_events: Array[Dictionary] = [
 	{"id": "gift", "name": "감사 선물", "band_at_most": 0, "chance": 0.15, "who": "any",
-		"text": "%s이(가) 손수 만든 물건을 들고 성문에 왔습니다. 「영주님께 드리고 싶어서요.」 (가안)",
+		"text": "%s이(가) 손수 만든 물건을 들고 갈림길에 왔습니다. 「영주님께 드리고 싶어서요.」 (가안)",
 		"choices": [{"id": "take", "label": "받는다", "gold": 5, "mood": 2, "mood_who": "person", "mood_days": 3},
 			{"id": "give_back", "label": "돌려준다", "suspicion": -2}]},
 	{"id": "pilgrim", "name": "순례자 하룻밤", "band_at_most": 0,
 		"text": "남쪽 수도원으로 가는 순례자 일행이 하룻밤 묵기를 청합니다. (가안)",
-		"choices": [{"id": "host", "label": "재운다", "suspicion": -5, "do": "pilgrim", "note": "오늘 밤 30분 늦게 나감 · 내일 성문에 신앙심 지원자 +1"},
+		"choices": [{"id": "host", "label": "재운다", "suspicion": -5, "do": "pilgrim", "note": "오늘 밤 30분 늦게 나감 · 내일 갈림길에 신앙심 지원자 +1"},
 			{"id": "refuse", "label": "거절한다"}]},
 	{"id": "child_question", "name": "아이의 질문", "band_at_least": 1, "band_at_most": 1,
 		"text": "광장에서 아이가 영주님 소매를 잡고 묻습니다. 「영주님은 왜 그림자가 흐려요?」 (가안)",
@@ -1118,7 +1125,7 @@ extends Resource
 		"choices": [{"id": "remove", "label": "떼어 낸다", "suspicion": 3, "scale": -2},
 			{"id": "leave", "label": "그대로 둔다", "do": "cross", "note": "오늘 밤 출발 칸 옆 길 하나 막힘"}]},
 	{"id": "wolf_envoy", "name": "늑대인간 사자", "band_at_least": 4, "band_at_most": 4, "from": 690, "to": 710,
-		"text": "해 질 녘, 서쪽 부족령의 사자가 성문에 섰습니다. 「사람 흉내, 피곤하지 않나?」 (가안)",
+		"text": "해 질 녘, 서쪽 부족령의 사자가 갈림길에 섰습니다. 「사람 흉내, 피곤하지 않나?」 (가안)",
 		"choices": [{"id": "listen", "label": "이야기를 듣는다", "rage": {"west": -10}, "suspicion": 2},
 			{"id": "chase", "label": "쫓아낸다", "rage": {"west": 10}}]},
 	{"id": "moving_family", "name": "가족의 이사 상담", "band_at_least": 5, "band_at_most": 5, "who": "low_family",
@@ -1152,9 +1159,9 @@ extends Resource
 			{"id": "send", "label": "보낸다", "suspicion": 5, "leave": "person"},
 			{"id": "sebas", "label": "세바스가 따라간다", "do": "confess", "note": "50% 의심 −20 / 50% 예고된 교단의 진격이 오늘 밤으로 (예고 없으면 의심 +10)"}]},
 	{"id": "exodus", "name": "탈출 행렬", "band_at_least": 9, "band_at_most": 9, "from": 0, "to": 30,
-		"text": "새벽 성문 앞에 짐을 진 가족들이 모였습니다. 아무도 먼저 말하지 않습니다. (가안)",
+		"text": "새벽 갈림길에 짐을 진 가족들이 모였습니다. 아무도 먼저 말하지 않습니다. (가안)",
 		"choices": [{"id": "let_go", "label": "보내 준다", "suspicion": -10, "scale": 3, "do": "exodus_go", "note": "영지민 20% 떠남 (기분 낮은 순)"},
-			{"id": "close", "label": "성문을 닫는다", "scale": -10, "mood": -10, "mood_who": "all", "mood_days": 3, "do": "exodus_close", "note": "그 가족들 효율 −30% (3일)"}]},
+			{"id": "close", "label": "길을 막는다", "scale": -10, "mood": -10, "mood_who": "all", "mood_days": 3, "do": "exodus_close", "note": "그 가족들 효율 −30% (3일)"}]},
 ]
 
 @export_group("영지민 태도 (C-158, residents.md 4-1장)")
@@ -1196,6 +1203,8 @@ extends Resource
 @export var meal_line_max: int = 80
 @export var meal_line_step: int = 10
 @export var eat_minutes: int = 20
+## 짓기 · 치우기를 하다가 다른 쪽으로 자리를 옮기는 간격 (분)
+@export var work_turn_minutes: int = 30
 ## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
 @export var new_arrival_satiety: int = 50
 ## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
@@ -1225,8 +1234,14 @@ extends Resource
 @export var bath_visitors: int = 8
 @export var bath_fatigue: int = 15
 @export var bath_donation: float = 0.1
-## 선술집: 주인이 있으면 근무가 끝난 영지민 N명 (기분 낮은 순) · 기분 +N (기억 날 수, 2 = 다음 날까지)
-@export var tavern_visitors: int = 10
+## 손님 자리 (C-213): 동시에 앉는 수 (건물 레벨별). 차면 문 앞에 온 순서대로 줄을 서서 기다림. 표에 없는 건물은 자리 제한 없음
+@export var guest_seats: Dictionary = {"canteen": [6, 10, 16], "tavern": [4, 6, 8], "herb_hut": [1, 2, 3], "hospital": [2, 3, 4]}
+@export var guest_seat_names: Dictionary = {"canteen": "식탁 자리", "tavern": "술자리", "herb_hut": "진료 자리", "hospital": "병상"}
+## 한 사람이 자리에 있는 시간 (분). 식당은 eat_minutes
+@export var guest_minutes: Dictionary = {"tavern": 30, "herb_hut": 20, "hospital": 30}
+## 선술집: 하룻저녁에 자리가 도는 횟수 → 손님 수 = 자리 × N (12 / 18 / 24명)
+@export var tavern_rounds: int = 3
+## 선술집: 주인이 있으면 근무가 끝난 영지민이 들름 (기분 낮은 순) · 기분 +N (기억 날 수, 2 = 다음 날까지)
 @export var tavern_mood: int = 4
 @export var tavern_mood_days: int = 2
 ## 메뉴 (C-130, buildings.md 3-1): 건물 레벨 = 메뉴 단계, kitchen = 만드는 건물 (없으면 식당 · "bakery" 빵집).
@@ -1273,7 +1288,7 @@ extends Resource
 @export var roof_mood: int = 5
 @export var roof_mood_days: int = 3
 @export var late_applicant_minute: int = 480
-## C-068 해 질 녘 (06:00부터 분): 18:00 = 720 → 영주 식사 · 정해진 일 · 광장 축제 · 성문이 열림. 성문은 04:00 (= 1320)에 닫힘
+## C-068 해 질 녘 (06:00부터 분): 18:00 = 720 → 영주 식사 · 정해진 일 · 광장 축제 · 갈림길 횃불이 켜짐. 횃불은 04:00 (= 1320)에 꺼짐
 @export var dusk_minute: int = 720
 @export var gate_close_minute: int = 1320
 ## C-068 광장 축제: 광장이 있으면 18:00에 이 확률 · 22시에 해산 · 모인 사람 기분 「축제」 · 22:00 피로 · 영지 의심 · 공포

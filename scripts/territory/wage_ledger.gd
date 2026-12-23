@@ -5,16 +5,23 @@ extends RefCounted
 ## 웹으로 치면 가계부 스토어: gold 세터가 움직인 돈을 여기에 알리고 (note), 06:00에 하루치를 닫음 (start_day).
 
 const RATE_NAMES: Dictionary = {"light": "가볍게", "normal": "보통", "heavy": "무겁게"}
+const PAY_NAMES: Dictionary = {"cut": "줄인다 70%", "normal": "정액", "bonus": "웃돈 150%"}
+## 금고 창에 보여 줄 날 수 (오늘까지)
+const HISTORY_DAYS: int = 7
 
 ## 세율 (징세소 창): light · normal · heavy, 가볍게가 이어진 날
 var rate: String = "normal"
 var light_days: int = 0
+## 품삯 지침 (C-205): cut · normal · bonus. 한 번 정하면 이어짐. 웃돈이 이어진 날
+var pay_rule: String = "normal"
+var bonus_days: int = 0
+## 지난날들의 수지 [{day, net}] (오래된 순, 오늘 빼고 6일). net = 그날 들어온 돈 − 다음 06:00의 품삯 · 유지비 (건설 · 구입 · 밀린 품삯은 빼고)
+var history: Array[Dictionary] = []
 ## 오늘 · 어제 움직인 돈: {tax, sale, contract (상인 계약, C-187), other (들어온 돈), spent (급료 말고 쓴 돈), detail: {줄: {이유: 금화}}}
 var today: Dictionary = _empty_flow()
 var yesterday: Dictionary = _empty_flow()
-## 오늘 급료를 아직 안 냄 (결산 창이 뜰 차례) · 장부에 적을 것이 없던 날
+## 오늘 급료를 아직 안 냄 (결산 창이 뜰 차례)
 var pending: bool = false
-var quiet_day: int = -1
 ## 감독관 밀린 품삯 {동료 id: {"n": 금화, "since": 생긴 날}} (영지민은 영지민 데이터의 debt · debt_since)
 var sup_debt: Dictionary = {}
 ## 유지비가 밀려 오늘 멈춘 건물 uid
@@ -69,6 +76,7 @@ func note(delta: int) -> void:
 func reset_flow() -> void:
 	today = _empty_flow()
 	yesterday = _empty_flow()
+	history.clear()
 
 
 static func income(flow: Dictionary) -> int:
@@ -121,6 +129,11 @@ static func _is_master(p: Dictionary) -> bool:
 	return String(p.get("grade", "")) == "artisan" or _top_star(p) >= 4
 
 
+## 지침대로 실제로 줄 일당 (줄인다 = 한 사람씩 반올림). 웃돈은 여기 말고 bonus_cost로 따로
+func _due(n: int, rule: String = pay_rule) -> int:
+	return roundi(n * _terr().rules.wage_cut_mult) if rule == "cut" else n
+
+
 func paid_people() -> Array[Dictionary]:
 	return _terr().book.people.filter(func(p: Dictionary) -> bool: return bool(p.get("paid", false)))
 
@@ -150,13 +163,13 @@ func dues() -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var d: Dictionary = {"wages": 0, "sups": 0, "upkeep": 0, "debt": 0, "total": 0, "wage_list": [], "sup_list": [], "upkeep_list": [], "debt_list": []}
 	for p in paid_people():
-		d.wages += wage_of(p)
-		d.wage_list.append([String(p.name), wage_of(p)])
+		d.wages += _due(wage_of(p))
+		d.wage_list.append([String(p.name), _due(wage_of(p))])
 		if int(p.get("debt", 0)) > 0:
 			d.debt += int(p.debt)
 			d.debt_list.append([String(p.name), int(p.debt)])
 	for id in paid_sups():
-		var n: int = _sup_wage(id)
+		var n: int = _due(_sup_wage(id))
 		d.sups += n
 		d.sup_list.append(["%s ★%d" % [t.companion_name(id), int(t.companions[id].get("star", 1))], n])
 		if sup_debt.has(id):
@@ -179,10 +192,55 @@ func bonus_cost(d: Dictionary) -> int:
 	return ceili((int(d.wages) + int(d.sups)) * (_terr().rules.wage_bonus_mult - 1.0))
 
 
+## 지침이 웃돈일 때 오늘 얹어 줄 금화. 금고가 모자라면 0 (정액만)
+func extra_of(d: Dictionary, have: int) -> int:
+	var extra: int = bonus_cost(d) if pay_rule == "bonus" else 0
+	return extra if have >= int(d.total) + extra else 0
+
+
+## 이 지침이면 하루 품삯이 모두 얼마 (금고 창 칩)
+func pay_total(rule: String) -> int:
+	var n: int = 0
+	for p in paid_people():
+		n += _due(wage_of(p), rule)
+	for id in paid_sups():
+		n += _due(_sup_wage(id), rule)
+	return ceili(n * _terr().rules.wage_bonus_mult) if rule == "bonus" else n
+
+
+## 이 세율이면 하루 세금이 얼마 (징세소가 없으면 0)
+func tax_per_day(for_rate: String = rate) -> float:
+	var t: TerritoryLogic = _terr()
+	var keep: String = rate
+	rate = for_rate
+	var n: float = 0.0
+	for b in t.buildings:
+		if b.id == "tax_office" and int(b.days_left) == 0:
+			n += float(t.daily_yield(b).get("gold", 0.0)) * t.edict_production_mult()
+	rate = keep
+	return n
+
+
+## 금고 창 (C-205): 오늘 더 들어올 세금 · 내일 06:00에 나갈 돈 · 내일 아침 금고 · 오늘 수지
+func forecast() -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var hours: int = maxi(ceili((t.work_end() - t.minute) / 60.0), 0)  # 세금은 한 시간이 찰 때마다
+	var tax_left: int = roundi(tax_per_day() * hours * 60.0 / t.rules.work_end_minute)
+	var d: Dictionary = dues()
+	var extra: int = extra_of(d, t.gold + tax_left)
+	var out: int = int(d.total) + extra
+	return {"tax_left": tax_left, "dues": d, "extra": extra, "out": out, "tomorrow": t.gold + tax_left - out,
+		"net": income(today) + tax_left - (out - int(d.debt))}
+
+
 ## 06:00 (start_day): 어제 장부를 닫고 오늘 낼 것을 봄. 2일부터. 낼 것도 어제 변화도 없으면 창 없음
 func start_day() -> void:
 	var t: TerritoryLogic = _terr()
 	yesterday = today
+	if t.day >= 2:
+		history.append({"day": t.day - 1, "net": income(yesterday)})  # 품삯 · 유지비는 settle이 뺌
+		while history.size() > HISTORY_DAYS - 1:
+			history.pop_front()
 	today = _empty_flow()
 	for id: String in sup_debt.keys():  # 떠난 감독관의 빚은 사라짐
 		if not t.companions.has(id):
@@ -191,17 +249,12 @@ func start_day() -> void:
 	if t.day < 2:
 		return
 	if dues().total == 0 and income(yesterday) == 0 and int(yesterday.spent) == 0:
-		quiet_day = t.day
 		return
 	pending = true
 
 
-func quiet_today() -> bool:
-	return quiet_day == _terr().day
-
-
-## 오늘 급료를 정산함. choice: pay (다 냄) · debt (외상) · squeeze (피의 압박). 결과 문장들
-func settle(choice: String, bonus: bool = false) -> Array[String]:
+## 오늘 급료를 정산함. 품삯은 지침 (pay_rule)대로. choice: pay (다 냄) · debt (외상) · squeeze (피의 압박). 결과 문장들
+func settle(choice: String) -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	var lines: Array[String] = []
@@ -212,18 +265,33 @@ func settle(choice: String, bonus: bool = false) -> Array[String]:
 		return lines
 	pending = false
 	var before: int = t.gold
+	var extra: int = extra_of(d, t.gold) if choice == "pay" else 0
 	_pay_upkeep(lines)
+	var cost: int = before - t.gold + (0 if choice == "squeeze" else int(d.wages) + int(d.sups) + extra)
+	if not history.is_empty():
+		history[-1].net = int(history[-1].net) - cost
+	if extra <= 0:
+		bonus_days = 0
 	if choice == "squeeze":
 		_squeeze(lines)
 	else:
 		_pay_people()
-		if choice == "pay" and bonus and int(d.wages) + int(d.sups) > 0 and t.gold >= bonus_cost(d):
-			_spend(bonus_cost(d))
+		if extra > 0:
+			_spend(extra)
 			for p in paid_people():
-				t.book.add_memory_text(p, "wage_bonus", "웃돈", r.wage_bonus_mood, 3)
+				t.book.add_memory_text(p, "wage_rule", "웃돈", r.wage_bonus_mood, 3)
 			_loyalty(paid_sups(), r.wage_bonus_mood)
-			t.add_scale(1, "웃돈")
-			lines.append("웃돈을 얹어 주었습니다. (유급 영지민 기분 +%d · 저울 +1)" % r.wage_bonus_mood)
+			bonus_days += 1
+			var third: bool = bonus_days >= r.wage_bonus_days
+			if third:
+				bonus_days = 0
+				t.add_scale(r.wage_bonus_scale, "웃돈")
+			lines.append("웃돈을 얹어 주었습니다. (유급 영지민 기분 +%d%s)" % [r.wage_bonus_mood, " · 저울 %+d" % r.wage_bonus_scale if third else ""])
+		elif pay_rule == "cut" and int(d.wages) + int(d.sups) > 0:
+			for p in paid_people():
+				t.book.add_memory_text(p, "wage_rule", "품삯이 깎임", r.wage_cut_mood, 3)
+			_loyalty(paid_sups(), r.wage_cut_mood)
+			lines.append("품삯을 줄여 주었습니다. (유급 영지민 기분 %d)" % r.wage_cut_mood)
 		var left: int = total_debt()
 		if left > 0:
 			t.secret.add(r.wage_unpaid_suspicion, "밀린 품삯")
@@ -281,13 +349,13 @@ func _pay_people() -> void:
 	var t: TerritoryLogic = _terr()
 	_pay_debts()
 	for p in paid_people():
-		var short: int = _pay_some(wage_of(p))
+		var short: int = _pay_some(_due(wage_of(p)))
 		if short > 0:
 			if int(p.get("debt", 0)) <= 0:
 				p.debt_since = t.day
 			p.debt = int(p.get("debt", 0)) + short
 	for id in paid_sups():
-		var short: int = _pay_some(_sup_wage(id))
+		var short: int = _pay_some(_due(_sup_wage(id)))
 		if short > 0:
 			var owed: Dictionary = sup_debt.get(id, {"n": 0, "since": t.day})
 			owed.n = int(owed.n) + short
@@ -474,7 +542,7 @@ func answer_raise(p: Dictionary, yes: bool) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"rate": rate, "light_days": light_days, "today": today.duplicate(true), "yesterday": yesterday.duplicate(true), "pending": pending, "quiet_day": quiet_day,
+	return {"rate": rate, "light_days": light_days, "pay_rule": pay_rule, "bonus_days": bonus_days, "history": history.duplicate(true), "today": today.duplicate(true), "yesterday": yesterday.duplicate(true), "pending": pending,
 		"sup_debt": sup_debt.duplicate(true), "off_uids": off_uids.duplicate(), "off_day": off_day, "strike": strike.duplicate(true)}
 
 
@@ -483,10 +551,13 @@ func load_dict(d: Dictionary) -> void:
 	_tag = []
 	rate = String(d.get("rate", "normal"))
 	light_days = int(d.get("light_days", 0))
+	pay_rule = String(d.get("pay_rule", "normal"))
+	bonus_days = int(d.get("bonus_days", 0))
+	for h: Dictionary in d.get("history", []):
+		history.append({"day": int(h.day), "net": int(h.net)})
 	today = _load_flow(d.get("today", {}))
 	yesterday = _load_flow(d.get("yesterday", {}))
 	pending = bool(d.get("pending", false))
-	quiet_day = int(d.get("quiet_day", -1))
 	off_day = int(d.get("off_day", -1))
 	off_uids.clear()
 	for uid in d.get("off_uids", []):

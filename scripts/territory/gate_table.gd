@@ -1,6 +1,6 @@
 class_name GateTable
 extends Resource
-## 성문 면접 글 (residents.md 9장, screens.md ⑲, C-020). data/territory/gate.tres. 대사는 미확정 (writer가 다듬을 것).
+## 갈림길 면접 글 (residents.md 9장, screens.md ⑲, C-020). data/territory/gate.tres. 대사는 미확정 (writer가 다듬을 것).
 
 ## 솜씨 id → 지원자 한마디 후보
 @export var quotes: Dictionary = {}

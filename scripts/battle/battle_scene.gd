@@ -298,7 +298,10 @@ func _start_stalk(tough: bool) -> void:
 
 func _stalk_input(event: InputEvent) -> void:
 	if event.is_action("ui_cancel"):
-		_stalk_cancel_pick()
+		if _stalk_picking:
+			_stalk_cancel_pick()
+		else:
+			_open_menu()  # 일시정지 메뉴 (C-207)
 	else:
 		var keys: Array[String] = ["battle_skill_1", "battle_skill_2", "battle_skill_3", "battle_skill_4", "battle_memory"]
 		var found: bool = false
@@ -1091,6 +1094,19 @@ static func condition_text(skill: SkillData) -> String:
 	return "언제나"
 
 
+## 일시정지 메뉴 (C-207): 전투는 도중에 저장 안 함. 닫으면 바꾼 설정을 이 전투에도
+func _open_menu() -> void:
+	if _over:
+		return
+	var run: RunState = GameState.run
+	PauseMenu.open("battle", "제 %d일차 밤 · 전투 중" % run.current_day() if run != null else "테스트 전투", {
+		"save_block": "전투 중에는 저장할 수 없어요. 전투가 끝나면 저절로 저장돼요" if run != null else "테스트 전투는 저장되지 않아요",
+		"on_change": func() -> void:
+			_logic.turn_stop = GameState.battle_turn_stop
+			_sync_settings()
+			_refresh()})
+
+
 # ── 일시정지 · 속도 · [자동] ──────────────────────────
 
 func _toggle_pause() -> void:
@@ -1274,6 +1290,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action("ui_cancel") and _pending_card != null:
 		_pending_card = null
 		_set_targeting([])
+	elif event.is_action("ui_cancel"):  # 일시정지 메뉴 (C-207)
+		_open_menu()
 	else:
 		var cards: Array[SkillData] = _logic.get_cards()
 		for i in mini(cards.size(), 4):
@@ -2011,6 +2029,12 @@ func _build_ui() -> void:
 	resume.focus_mode = Control.FOCUS_NONE
 	resume.pressed.connect(_toggle_pause)
 	menu_box.add_child(resume)
+	var more := Button.new()  # C-207
+	more.name = "OpenPauseMenu"
+	more.text = "불러오기 · 도움말 · 나가기 [Esc]"
+	more.focus_mode = Control.FOCUS_NONE
+	more.pressed.connect(_open_menu)
+	menu_box.add_child(more)
 	_build_fx_settings(menu_box)
 	var log_title := Label.new()
 	log_title.text = "전투 기록"
@@ -2191,6 +2215,14 @@ func _build_fx_settings(box: VBoxContainer) -> void:
 		GameState.stalk_skip = on
 		GameState.save_settings())
 	box.add_child(stalk_skip)
+
+
+## 일시정지 메뉴에서 바꾼 값을 전투 [메뉴] 칸에도 (C-207)
+func _sync_settings() -> void:
+	var values: Dictionary = {"FxShake": GameState.fx_shake, "FxNumbers": GameState.fx_numbers, "TurnStopSetting": GameState.battle_turn_stop, "InstantSetting": GameState.instant_no_ask, "StalkSkipSetting": GameState.stalk_skip}
+	for id: String in values:
+		(_menu_panel.find_child(id, true, false) as CheckBox).set_pressed_no_signal(values[id])
+	(_menu_panel.find_child("FxVolume", true, false) as HSlider).set_value_no_signal(GameState.sfx_volume)
 
 
 func _top_button(text: String, tooltip: String, on_press: Callable) -> Button:

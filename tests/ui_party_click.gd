@@ -1,6 +1,6 @@
 extends SceneTree
 ## 밤 파티 고르기 (C-168): 사냥 길드 1레벨 (2칸) · 동료 4명 → 영주 동그라미 → 「파티」 → 빼기 · 넣기 · 꽉 찬 칸 거절 · 다친 동료 흐림 →
-## P 키 → 성문 확인 창 링크 둘 (「파티 바꾸기 ›」 · 「출발 준비 ›」) → [예] → 밤 지도 파티. 실제 클릭 · 키 (기본 창 1152×648).
+## P 키 → 갈림길 확인 창 링크 둘 (「파티 바꾸기 ›」 · 「출발 준비 ›」) → [예] → 밤 지도 파티. 실제 클릭 · 키 (기본 창 1152×648).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_party_click.gd
 
 var _failures: int = 0
@@ -80,6 +80,7 @@ func _portal_point(scene: Control) -> Vector2:
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
+	DepartureFx.skip_all = true  # 걸어 나가는 연출은 ui_land_click에서 봄 (C-210)
 	OpeningCutscene.skip_next = true
 	gs.start_new_run()
 	var run: RunState = gs.run
@@ -156,12 +157,17 @@ func _run() -> void:
 	await _frames(2)
 	_check(not scene._lord_menu.window.visible, "P 다시 → 닫힘")
 
-	print("[성문 확인 창: 링크 둘]")
+	print("[갈림길 확인 창: 링크 둘]")
 	scene._fast_to_dusk()
 	await _frames(3)
+	scene._t.gate.applicants.clear()  # 낮 나그네 면접 (확률)은 ui_gate_click에서 봄
+	for i in 3:  # 저녁에 이어서 뜨는 사건 창
+		scene._report_box.visible = false
+		await _frames(2)
+	await _click(_portal_point(scene))  # 펼친 영주 동그라미 메뉴는 첫 클릭에 접힘
 	await _click(_portal_point(scene))
 	await _frames(2)
-	_check(ConfirmBox.is_open(), "18:00 성문 → 확인 창")
+	_check(ConfirmBox.is_open(), "18:00 갈림길 → 확인 창")
 	var box: Node = ConfirmBox.current if ConfirmBox.is_open() else root
 	var party_link: Button = _find(box, "PortalParty")
 	var prep_link: Button = _find(box, "PortalChange")

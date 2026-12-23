@@ -45,7 +45,7 @@ var clerk_hint: String = ""
 var estate_name: String = ""
 ## 3일 아침 30명 칭찬을 받았나
 var crowd_paid: bool = false
-## 의심 내역 (C-057): 오늘 들어온 의심 출처 → 합. 하루 끝 새벽 보고 한 줄 「의심 42 → 47 · 성장 +3 …」
+## 의심 내역 (C-057): 오늘 들어온 의심 출처 → 합. 하루 끝 새벽 소식 한 줄 「의심 42 → 47 · 성장 +3 …」
 var ledger: Dictionary = {}
 var ledger_from: int = 0
 ## 교단의 진격 (C-057): 의심 100이 된 다음 날 밤 (-1 = 없음). 그때까지 의심 100에서 멈춤
@@ -531,7 +531,7 @@ func night_catches(spies: int, hunters: int, notes: Array[String]) -> void:
 		notes.append("현상금 사냥꾼의 품에서 금화 %d과 수배서 조각 %d장이 나왔습니다. (조각 %d/%d — 서재에서 태우기)" % [r.bounty_gold * hunters, hunters, bounty_scraps, r.bounty_scraps_burn])
 
 
-## 성 반경 안의 집에 사는 영지민 수 (노숙은 뺌 — 성문 앞에서 자도 이웃은 아님)
+## 성 반경 안의 집에 사는 영지민 수 (노숙은 뺌 — 갈림길에서 자도 이웃은 아님)
 func near_castle_count() -> int:
 	var t: TerritoryLogic = _terr()
 	var n: int = 0
@@ -557,7 +557,7 @@ func _rumors() -> PackedStringArray:
 	return table.rumors[mini(stage(), table.rumors.size() - 1)] if not table.rumors.is_empty() else PackedStringArray()
 
 
-## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 성 가까이 사는 영지민 · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 보고 의심 내역 한 줄 (C-057 · C-157)
+## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 성 가까이 사는 영지민 · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 소식 의심 내역 한 줄 (C-057 · C-157)
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -596,7 +596,7 @@ func daily(report: Array[String]) -> void:
 		report.append("영지민들 사이 소문: 「%s」" % line)
 
 
-## 새벽 보고 의심 내역: "의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 헌금 −10 · 하루 −5"
+## 새벽 소식 의심 내역: "의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 헌금 −10 · 하루 −5"
 func ledger_line() -> String:
 	var t: TerritoryLogic = _terr()
 	var parts: PackedStringArray = []

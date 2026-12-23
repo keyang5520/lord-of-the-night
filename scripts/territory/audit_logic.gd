@@ -1,6 +1,6 @@
 class_name AuditLogic
 extends RefCounted
-## 7일 제국 감찰 (day-play.md 12장, C-030). 세 겹: A 장부 (숫자) 40 · B 감찰관이 걷는 길 40 · C 7일 밤 20 → 8일 06:00 등급 S~C.
+## 7일 제국 감찰 (day-play.md 12장, C-030). 세 겹: A 장부 (숫자) 40 · B 마을을 둘러봄 (영지 전체) 40 · C 7일 밤 20 → 8일 06:00 등급 S~C.
 ## 감찰관 취향 (새 게임 때 무작위)이 장부 점수의 한 칸을 ×2 (C-087).
 
 const LEDGER: Array[String] = ["population", "housed", "fed_rest", "suspicion", "tax"]
@@ -102,28 +102,37 @@ func ledger() -> Array[Dictionary]:
 	for id: String in LEDGER:
 		var ok: bool = false
 		var value: String = ""
+		var short: Array = []  # 할 일 상자 한 줄 [이름, 값] — 모자란 것만 (C-208)
 		match id:
 			"population":
 				ok = book.population() >= r.audit_population
 				value = "영지민 %d / %d명" % [book.population(), r.audit_population]
+				short = [["영지민", "%d/%d" % [book.population(), r.audit_population]]]
 			"housed":
 				var total: int = maxi(book.population(), 1)
 				var housed: int = t.secret.housed_count()
 				ok = float(housed) / total >= r.audit_housed
 				value = "집 있는 영지민 %d%% / %d%%" % [roundi(100.0 * housed / total), roundi(r.audit_housed * 100)]
+				short = [["집", "%d/%d%%" % [roundi(100.0 * housed / total), roundi(r.audit_housed * 100)]]]
 			"fed_rest":
 				ok = book.average_satiety() >= r.audit_satiety and book.average_fatigue() <= fatigue_max
 				value = "포만 %d / %d↑ · 피로 %d / %d↓" % [book.average_satiety(), r.audit_satiety, book.average_fatigue(), fatigue_max]
+				if book.average_satiety() < r.audit_satiety:
+					short.append(["포만", "%d/%d" % [book.average_satiety(), r.audit_satiety]])
+				if book.average_fatigue() > fatigue_max:
+					short.append(["피로", "%d → %d↓" % [book.average_fatigue(), fatigue_max]])
 			"suspicion":
 				var limit: int = t.secret.audit_suspicion_limit()  # 남작의 보고서 (C-161): 감찰 전에 갔으면 −10
 				ok = t.suspicion <= limit
 				value = "%s %d / %d↓%s" % [t.secret.gauge_name(), t.suspicion, limit, " (남작의 보고서)" if limit != r.audit_suspicion else ""]
+				short = [["의심", "%d → %d↓" % [t.suspicion, limit]]]
 			"tax":
 				ok = tax_paid
 				value = "영지민 %d × %d = 금화 %d · %s" % [tax_amount() / tax_rate(), tax_rate(), tax_amount(),
 					"납부 ✔" if tax_paid else ("%d 더 내야 함" % tax_due() if tax_paid_gold > 0 else "미납")]
+				short = [["세금", ""]]
 		var mult: int = 2 if (taste == "plenty" and id == "fed_rest") or (taste == "tax" and id == "tax") else 1
-		list.append({"id": id, "text": LEDGER_TEXT[id], "ok": ok, "value": value, "mult": mult})
+		list.append({"id": id, "text": LEDGER_TEXT[id], "ok": ok, "value": value, "short": [] if ok else short, "mult": mult})
 	return list
 
 
@@ -144,72 +153,29 @@ func ledger_score(list: Array[Dictionary]) -> int:
 	return score
 
 
-# ── B 감찰관이 걷는 길 ─────────────────────────────────
+# ── B 마을을 둘러봄 (영지 전체, C-209) ─────────────────
 
-## 길 칸 (영주 집 왼쪽 위 기준 점들을 잇는 선). 회차마다 같음
-func path_cells() -> Array[Vector2i]:
+## 영지 전체에서 눈에 띄는 것의 진짜 수. {minus: {종류: n}, plus: {종류: n}}
+func village_seen() -> Dictionary:
 	var t: TerritoryLogic = _terr()
-	var base: Vector2i = t.map.castle_rect().position
-	var cells: Array[Vector2i] = []
-	var points: Array = _rules().audit_path
-	for i in points.size() - 1:
-		var a: Vector2i = base + Vector2i(points[i])
-		var b: Vector2i = base + Vector2i(points[i + 1])
-		var steps: int = maxi(absi(b.x - a.x), absi(b.y - a.y))
-		for s in steps + 1:
-			var c := Vector2i(roundi(lerpf(a.x, b.x, float(s) / maxi(steps, 1))), roundi(lerpf(a.y, b.y, float(s) / maxi(steps, 1))))
-			if cells.is_empty() or cells[-1] != c:
-				cells.append(c)
-	return cells
-
-
-## 길 양옆 sight칸 안인가
-func near_path(cell: Vector2i, path: Array[Vector2i] = []) -> bool:
-	if path.is_empty():
-		path = path_cells()
-	var sight: int = _rules().audit_sight
-	for c in path:
-		if absi(c.x - cell.x) <= sight and absi(c.y - cell.y) <= sight:
-			return true
-	return false
-
-
-## 건물이 길에서 보이나 (건물 칸 하나라도 시야 안)
-func _building_seen(b: Dictionary, path: Array[Vector2i]) -> bool:
-	var size: Vector2i = TerritoryLogic.building_data(b.id).size
-	for y in size.y:
-		for x in size.x:
-			if near_path(Vector2i(b.pos) + Vector2i(x, y), path):
-				return true
-	return false
-
-
-## 길에서 보이는 것 → 감점 · 가점 개수 (종류마다 최대 3). {minus: {종류: n}, plus: {종류: n}}
-func walk_tally() -> Dictionary:
-	var t: TerritoryLogic = _terr()
-	var path: Array[Vector2i] = path_cells()
 	var minus: Dictionary = {}
 	var plus: Dictionary = {}
 	var bump := func(d: Dictionary, key: String) -> void:
-		d[key] = mini(int(d.get(key, 0)) + 1, 3)
-	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+		d[key] = int(d.get(key, 0)) + 1
 	for p in t.book.people:
-		var at: Vector2i = t.logistics.door(int(p.home)) if int(p.home) != 0 else gate
-		if not near_path(at, path):
-			continue
 		if int(p.home) == 0:
 			bump.call(minus, "노숙자")
 		if p.get("down", false):
 			bump.call(minus, "쓰러진 사람")
 		if t.book.is_sick(p):
 			bump.call(minus, "배탈 난 사람")
-		if bool(p.get("wanted", false)) and not hidden_from_walk(p):  # 수색 명단 (C-137)
+		if bool(p.get("wanted", false)) and not hidden_from_audit(p):  # 수색 명단 (C-137)
 			bump.call(minus, "수색 명단")
 	for r: Dictionary in t.map.ruins:
-		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0 and near_path(Vector2i(int(r.x), int(r.y)), path):
+		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0:
 			bump.call(minus, "무너진 폐허")
 	for b in t.buildings:
-		if b.days_left > 0 or not _building_seen(b, path):
+		if b.days_left > 0:
 			continue
 		match String(b.id):
 			"gallows":
@@ -225,13 +191,70 @@ func walk_tally() -> Dictionary:
 			bump.call(plus, "2레벨 이상 건물")
 		if t.is_home(b) and t.book.living_in(b.uid) >= t.home_beds(b):
 			bump.call(plus, "빈자리 없는 집")
-	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): −8 = 4 × 2
-		minus["수상한 상자"] = 2
 	return {"minus": minus, "plus": plus}
 
 
-## 길 점수 (0~40): 기본 20 − 4 × 감점 + 4 × 가점 (취향 깔끔함이면 가점 ×2)
-func walk_score(tally: Dictionary) -> int:
+## 둘러볼 때 카메라가 비출 곳 (종류마다 하나, 가점 먼저 · 모두 n곳까지): [{cell, text, good}]. 점수가 붙은 종류만
+func village_spots(tally: Dictionary, most: int = 4) -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var found: Dictionary = {}
+	for b in t.buildings:
+		if b.days_left > 0:
+			continue
+		var at: Vector2 = t.center_of(b)
+		var kinds: Array[String] = []
+		match String(b.id):
+			"gallows":
+				kinds.append("교수대")
+			"flowerbed":
+				kinds.append("화단")
+			"well":
+				kinds.append("우물")
+			"canteen":
+				kinds.append("식당에서 밥 먹는 사람들")
+		if int(b.get("level", 1)) >= 2:
+			kinds.append("2레벨 이상 건물")
+		if t.is_home(b) and t.book.living_in(b.uid) >= t.home_beds(b):
+			kinds.append("빈자리 없는 집")
+		for k in kinds:
+			if not found.has(k):
+				found[k] = at
+	for r: Dictionary in t.map.ruins:
+		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0 and not found.has("무너진 폐허"):
+			found["무너진 폐허"] = Vector2(int(r.x) + 1.5, int(r.y) + 1.5)
+	var good: Array[Dictionary] = []
+	var bad: Array[Dictionary] = []
+	var step: int = _rules().audit_walk_step
+	for key: String in tally.plus:
+		if found.has(key):
+			good.append({"cell": found[key], "text": "%s  +%d" % [key, step * int(tally.plus[key]) * (2 if taste == "clean" else 1)], "good": true})
+	for key: String in tally.minus:
+		if found.has(key):
+			bad.append({"cell": found[key], "text": "%s  −%d" % [key, step * int(tally.minus[key])], "good": false})
+	var bad_n: int = mini(bad.size(), maxi(most / 2, most - good.size()))
+	return good.slice(0, most - bad_n) + bad.slice(0, bad_n)
+
+
+## 눈에 띈 수 → 감점 · 가점 단계 (종류마다 audit_view_per개에 한 단계, 최대 audit_view_max). 감점은 하나라도 있으면 1단계부터
+func village_tally(seen: Dictionary = {}) -> Dictionary:
+	if seen.is_empty():
+		seen = village_seen()
+	var r: TerritoryRules = _rules()
+	var out: Dictionary = {"minus": {}, "plus": {}}
+	for side: String in out:
+		for key: String in seen[side]:
+			var per: float = float(maxi(int(r.audit_view_per.get(key, 1)), 1))
+			var steps: float = int(seen[side][key]) / per
+			var n: int = mini(ceili(steps) if side == "minus" else floori(steps), r.audit_view_max)
+			if n > 0:
+				out[side][key] = n
+	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): −8 = 4 × 2
+		out.minus["수상한 상자"] = 2
+	return out
+
+
+## 마을 점수 (0~40): 기본 20 − 4 × 감점 단계 + 4 × 가점 단계 (취향 깔끔함이면 가점 ×2)
+func village_score(tally: Dictionary) -> int:
 	var r: TerritoryRules = _rules()
 	var score: int = r.audit_walk_base
 	for key: String in tally.minus:
@@ -243,14 +266,15 @@ func walk_score(tally: Dictionary) -> int:
 
 # ── 판정 ──────────────────────────────────────────────
 
-## 7일 18:00: 오토가 장부를 보고 길을 걸음 (A · B 판정). 밤(C)은 choose_night 뒤
+## 7일 18:00: 오토가 장부를 보고 마을을 둘러봄 (A · B 판정). 밤(C)은 choose_night 뒤
 func start() -> Dictionary:
 	var list: Array[Dictionary] = ledger()
-	var tally: Dictionary = walk_tally()
+	var seen: Dictionary = village_seen()
+	var tally: Dictionary = village_tally(seen)
 	var oks: Dictionary = {}
 	for row in list:
 		oks[row.id] = row.ok
-	result = {"day": _terr().day, "people": _terr().book.population(), "ledger": oks, "ledger_score": ledger_score(list), "walk": tally, "walk_score": walk_score(tally),
+	result = {"day": _terr().day, "people": _terr().book.population(), "ledger": oks, "ledger_score": ledger_score(list), "seen": seen, "walk": tally, "walk_score": village_score(tally),
 		"night": "", "night_score": 0, "caught": false, "total": 0, "grade": "", "done": false, "dine": ""}
 	if trap == "missed":  # 6일 밤 못 치운 남작의 덫 (C-137): 오토가 상자를 봄
 		result["trap"] = true
@@ -312,7 +336,7 @@ func finish() -> Array[String]:
 	result.grade = grade
 	var gold: int = int(r.audit_grade_gold.get(grade, 0))
 	t.gold += gold
-	lines.append("제국 감찰 결과: %s등급 (%d점 = 장부 %d · 길 %d · 밤 %d)%s" % [grade, result.total, result.ledger_score, result.walk_score, result.night_score,
+	lines.append("제국 감찰 결과: %s등급 (%d점 = 장부 %d · 마을 %d · 밤 %d)%s" % [grade, result.total, result.ledger_score, result.walk_score, result.night_score,
 		" · 금화 +%d" % gold if gold > 0 else ""])
 	match grade:
 		"S":
@@ -503,7 +527,7 @@ const REFUGEES: Array[Dictionary] = [
 var refugee_choice: String = ""
 ## 햇빛 병 진단서를 써 뒀나 (저녁 첫 질문이 저절로 좋은 답)
 var sun_note: bool = false
-## 6일 밤 「수상한 상자」: "" 없음 · "cleared" 치움 · "missed" 못 치움 (7일 걷는 길 −8 · 의심 +10)
+## 6일 밤 「수상한 상자」: "" 없음 · "cleared" 치움 · "missed" 못 치움 (7일 마을 점수 −8 · 의심 +10)
 var trap: String = ""
 
 
@@ -543,29 +567,23 @@ func take_refugees(choice: String) -> Array[String]:
 	return lines
 
 
-## 7일 감찰관 길에서 안 보이는가: 밤 근무 · 채집 칸 · 지하 창고에 숨김 (그날)
-func hidden_from_walk(p: Dictionary) -> bool:
+## 7일 감찰관 눈에 안 띄는가: 밤 근무 · 채집 칸 · 지하 창고에 숨김 (그날)
+func hidden_from_audit(p: Dictionary) -> bool:
 	return String(p.get("shift", "")) == "night" or String(p.get("job", "")) == "gather" or int(p.get("hide_day", -1)) == _terr().day
 
 
-## 감찰관 길 양옆에 보이는 수색 명단 영지민
-func wanted_on_path() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var path: Array[Vector2i] = path_cells()
-	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
+## 감찰관 눈에 띌 수색 명단 영지민 (영지 어디에 살든)
+func wanted_seen() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	for p in t.book.people:
-		if not bool(p.get("wanted", false)) or hidden_from_walk(p):
-			continue
-		var at: Vector2i = t.logistics.door(int(p.home)) if int(p.home) != 0 else gate
-		if near_path(at, path):
+	for p in _terr().book.people:
+		if bool(p.get("wanted", false)) and not hidden_from_audit(p):
 			list.append(p)
 	return list
 
 
-## [지하 창고에 숨긴다]: 오늘 (7일) 길에 보이는 수색 명단을 영주 집 지하로 (그날 길에서 안 보임). 문장
+## [지하 창고에 숨긴다]: 오늘 (7일) 눈에 띌 수색 명단을 영주 집 지하로 (그날 안 보임). 문장
 func hide_wanted() -> String:
-	var list: Array[Dictionary] = wanted_on_path()
+	var list: Array[Dictionary] = wanted_seen()
 	for p in list:
 		p["hide_day"] = _terr().day
 	return "수색 명단 %d명을 영주 집 지하 창고에 숨겼습니다. 감찰관이 떠날 때까지 나오지 않습니다." % list.size() if not list.is_empty() else ""

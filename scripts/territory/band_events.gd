@@ -12,7 +12,7 @@ var event_day: int = -1
 var last_day: Dictionary = {}
 ## 순회 수사가 오는 날 (전날 새벽 예고, -1 = 없음)
 var friar_day: int = -1
-## 순례자를 재운 날 (그 밤 늦게 나감 · 다음 날 성문 신앙심 지원자)
+## 순례자를 재운 날 (그 밤 늦게 나감 · 다음 날 갈림길 신앙심 지원자)
 var pilgrim_day: int = -1
 ## 헌금 약속: 이 날까지 다음 헌금 반값, 안 내면 그날 새벽 의심 + (-1 = 없음)
 var promise_until: int = -1
@@ -384,7 +384,7 @@ func _do(what: String, p: Dictionary) -> String:
 			var going: Array[Dictionary] = exodus_people()
 			for q in going:
 				t.book.remove(q)
-			return "%d명이 성문을 나섰습니다" % going.size()
+			return "%d명이 마을을 떠났습니다" % going.size()
 		"exodus_close":
 			for q in exodus_people():
 				q.eff_cut = r.band_exodus_eff

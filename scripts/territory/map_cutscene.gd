@@ -27,6 +27,13 @@ var _view: String = "territory"
 var _done: bool = false
 var next_button: Button
 var skip_button: Button
+## 카메라 미끄러지기 {from, to, t, sec} · 지도 위 꼬리표 {at, text, color} · 고르기 · 창이 떠 있나 (C-209)
+var _pan: Dictionary = {}
+var _camera: Vector2 = Vector2.ZERO
+var _mark: Dictionary = {}
+var _box: Control
+## 땅이 열리는 중 · 이정표가 서는 중 (C-210): {key: "t" | "cross", t, sec} → scene._land_fx
+var _land: Dictionary = {}
 
 
 func setup(p_scene: Node, p_data: CutsceneData) -> void:
@@ -64,6 +71,10 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_box):  # 고르기 · 창: 글자 입력 · 버튼에 맡기고 Esc만 막음
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+		return
 	if event.is_echo() or not event.is_pressed():
 		return
 	if event.is_action_pressed("ui_cancel"):
@@ -76,7 +87,10 @@ func _input(event: InputEvent) -> void:
 
 ## 끝 상태로 바로 (연구대 놓임 · 지하실 지도). 화면 쪽 정리는 finished를 받은 territory_scene이
 func skip() -> void:
-	if _done:
+	if _done or is_instance_valid(_box):
+		return
+	if data.end_view == "territory":
+		_skip_ahead()
 		return
 	_done = true
 	if _view != "cellar":
@@ -84,20 +98,90 @@ func skip() -> void:
 	finished.emit()
 
 
+## 다음 고르기 · 창까지 (없으면 끝까지) 단계를 한꺼번에 적용
+func _skip_ahead() -> void:
+	_say = {}
+	_shown = 0.0
+	next_button.visible = false
+	_wait_left = 0.0
+	if not _walk.is_empty():
+		_finish_walk()
+	_pan = {}
+	_end_land()
+	_busy = false
+	while not _done and not is_instance_valid(_box):
+		var next: String = String(data.steps[step + 1].do) if step + 1 < data.steps.size() else ""
+		if next in ["say", "wait"]:
+			step += 1
+			continue
+		_next()
+		if not _walk.is_empty():
+			_finish_walk()
+		if not _pan.is_empty():
+			_camera = _pan.to
+			scene._grid.focus_cell(_camera)
+			_pan = {}
+		_end_land()
+		_wait_left = 0.0
+		if not is_instance_valid(_box):
+			_busy = false
+
+
+func _end_land() -> void:
+	if not _land.is_empty():
+		scene._land_fx[_land.key] = 1.0
+		if _land.key == "t":
+			_tone.a = 0.0
+		_land = {}
+
+
+func _finish_walk() -> void:
+	var path: Array = _walk.path
+	_actor_dict(String(_walk.id)).cell = path[-1]
+	if _walk.trail != "":
+		var side: Vector2 = (path[-2] if path.size() > 1 else path[-1] + Vector2(0, 1)) as Vector2
+		_actor_dict(String(_walk.trail)).cell = side
+	_walk = {}
+
+
 func _process(delta: float) -> void:
 	if _done:
 		return
 	if not _walk.is_empty():
 		var a: Dictionary = _actor_dict(String(_walk.id))
-		var at: Vector2 = a.cell
-		var to: Vector2 = _walk.to
-		var stepped: Vector2 = at.move_toward(to, data.walk_speed * delta)
-		a.cell = stepped
-		if _view == "territory":
-			scene._grid.focus_cell(stepped)
-		if stepped.distance_to(to) < 0.01:
-			_walk = {}
+		var path: Array = _walk.path
+		var to: Vector2 = path[0]
+		a.cell = (a.cell as Vector2).move_toward(to, data.walk_speed * delta)
+		if _walk.trail != "":  # 따라오는 배우: 한 칸 남짓 뒤에서
+			var b: Dictionary = _actor_dict(String(_walk.trail))
+			var gap: float = (b.cell as Vector2).distance_to(a.cell)
+			if gap > 1.1:
+				b.cell = (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, data.walk_speed * 1.5 * delta))
+		if _view == "territory" and bool(_walk.follow):
+			_camera = a.cell
+			scene._grid.focus_cell(a.cell)
+		if (a.cell as Vector2).distance_to(to) < 0.01:
+			path.remove_at(0)
+			if path.is_empty():
+				_walk = {}
+				_busy = false
+	if not _pan.is_empty():
+		_pan.t += delta
+		var k: float = clampf(_pan.t / maxf(_pan.sec, 0.01), 0.0, 1.0)
+		_camera = (_pan.from as Vector2).lerp(_pan.to, smoothstep(0.0, 1.0, k))
+		scene._grid.focus_cell(_camera)
+		if k >= 1.0:
+			_pan = {}
 			_busy = false
+	if not _land.is_empty():
+		_land.t += delta
+		if _land.key == "t":  # 숲이 물러나는 만큼 화면 톤도 밝아짐
+			_tone.a = float(_land.tone) * (1.0 - clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0))
+		scene._land_fx[_land.key] = clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0)
+		if _land.t >= _land.sec:
+			_end_land()
+			_busy = false
+		scene._grid.queue_redraw()
 	if _wait_left > 0.0:
 		_wait_left -= delta
 		if _wait_left <= 0.0:
@@ -137,13 +221,33 @@ func _next() -> void:
 			var a: Dictionary = _actor_dict(String(s.id))
 			a.cell = _cell(s.at as Vector2)
 			a.carry = bool(s.get("carry", false))
+			a.sprite = String(s.get("sprite", ""))
+		"leave":
+			(scene._cellar.actors if _view == "cellar" else _actors).erase(String(s.id))
 		"carry":
 			_actor_dict(String(s.id)).carry = bool(s.on)
 		"camera":
 			if _view == "territory":
-				scene._grid.focus_cell(_cell(s.at as Vector2))
+				_camera = _cell(s.at as Vector2)
+				scene._grid.focus_cell(_camera)
+		"pan":
+			_pan = {"from": _camera, "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec)}
+			_busy = true
+		"mark":
+			_mark = {"at": _cell(s.at as Vector2), "text": String(s.text), "color": s.color} if s.has("at") else {}
+		"call":
+			_insert((s.on as Callable).call())
+		"choice":
+			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
+			_shown = 0.0
+			_busy = true
+			_open_choice(s.options)
+		"panel":
+			_busy = true
+			_open_panel(s.build as Callable)
 		"walk":
-			_walk = {"id": String(s.id), "to": _cell(s.to as Vector2)}
+			var points: Array = s.get("path", [s.get("to", Vector2.ZERO)])
+			_walk = {"id": String(s.id), "path": points.map(func(p: Vector2) -> Vector2: return _cell(p)), "trail": String(s.get("trail", "")), "follow": bool(s.get("follow", true))}
 			_busy = true
 		"say":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
@@ -168,6 +272,12 @@ func _next() -> void:
 				cellar.show_desk = true)
 			_wait_left = float(s.sec)
 			_busy = true
+		"zoom":
+			scene._grid.zoom_px = float(s.px)
+			scene._grid.focus_cell(_camera if _camera != Vector2.ZERO else scene._t.castle_center())
+		"land", "cross":
+			_land = {"key": "t" if String(s.do) == "land" else "cross", "t": 0.0, "sec": float(s.sec), "tone": _tone.a}
+			_busy = true
 		"wait":
 			_wait_left = float(s.sec)
 			_busy = true
@@ -179,11 +289,78 @@ func _next() -> void:
 func _advance_say() -> void:
 	if _say.is_empty():
 		return
+	if is_instance_valid(_box):  # 고르기 중: 글만 다 보임
+		_shown = String(_say.text).length()
+		return
 	if _shown < String(_say.text).length():
 		_shown = String(_say.text).length()
 		return
 	_say = {}
 	next_button.visible = false
+	_busy = false
+
+
+## 부른 함수가 돌려준 단계 (배열)를 지금 단계 바로 뒤에 끼움
+func _insert(more: Variant) -> void:
+	if more is Array:
+		var steps: Array = data.steps.duplicate()
+		for i in (more as Array).size():
+			steps.insert(step + 1 + i, more[i])
+		data.steps = steps
+
+
+## 고르기: 대사 상자 위 오른쪽에 버튼 (Esc로 못 건너뜀)
+func _open_choice(options: Array) -> void:
+	var list := VBoxContainer.new()
+	list.name = "CutsceneChoice"
+	list.add_theme_constant_override("separation", 6)
+	add_child(list)
+	_box = list
+	for o: Dictionary in options:
+		var b := Button.new()
+		b.name = String(o.get("name", "Option%d" % list.get_child_count()))
+		b.text = String(o.text)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(480, 38)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		MoonTheme.style_button(b, 8.0)
+		b.pressed.connect(func() -> void: _close_box((o.on as Callable).call() if o.has("on") else null))
+		list.add_child(b)
+	_place_box.call_deferred(true)
+
+
+## 가운데 창: build(box: VBoxContainer, done: Callable) — done.call(단계 배열 또는 null)이면 닫고 다음
+func _open_panel(build: Callable) -> void:
+	var panel := PanelContainer.new()
+	panel.name = "CutscenePanel"
+	panel.add_theme_stylebox_override("panel", MoonTheme.window(0.97, 18.0))
+	panel.custom_minimum_size = Vector2(440, 0)
+	add_child(panel)
+	_box = panel
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	panel.add_child(box)
+	build.call(box, _close_box)
+	_place_box.call_deferred(false)
+
+
+func _place_box(choice: bool) -> void:
+	if not is_instance_valid(_box):
+		return
+	_box.reset_size()
+	if choice:
+		_box.position = Vector2(size.x - DialogBox.BOX_MARGIN - _box.size.x, size.y - DialogBox.BOX_BOTTOM - DialogBox.BOX_H - 12.0 - _box.size.y)
+	else:
+		_box.position = ((size - _box.size) / 2.0).round()
+
+
+func _close_box(more: Variant = null) -> void:
+	if not is_instance_valid(_box):
+		return
+	_box.queue_free()
+	_box = null
+	_say = {}
+	_insert(more)
 	_busy = false
 
 
@@ -215,6 +392,14 @@ func _draw() -> void:
 		for id: String in _actors:
 			var a: Dictionary = _actors[id]
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
+			var tex: Texture2D = PixelArt.character(String(a.sprite)) if String(a.get("sprite", "")) != "" else null
+			if tex != null:  # 도트 그림: 발이 칸 가운데, 걷는 동안 살짝 들썩
+				var px: float = cs / 16.0
+				var ts: Vector2 = Vector2(tex.get_size()) * px
+				var hop: float = absf(sin((a.cell.x + a.cell.y) * 5.0)) * px * 1.5 if not _walk.is_empty() and id in [_walk.id, _walk.trail] else 0.0
+				draw_circle(at + Vector2(0, px), px * 5.0, Color(0, 0, 0, 0.22))
+				draw_texture_rect(tex, Rect2(at + Vector2(-ts.x / 2.0, px * 2.0 - ts.y - hop), ts), false)
+				continue
 			var coat: Color = Color(0.35, 0.08, 0.14) if id == "mirabel" else Color(0.12, 0.12, 0.16)
 			draw_rect(Rect2(at + Vector2(-cs * 0.2, -cs * 0.45), Vector2(cs * 0.4, cs * 0.5)), coat)
 			draw_circle(at + Vector2(0, -cs * 0.6), cs * 0.16, Color(0.85, 0.82, 0.78))
@@ -222,9 +407,17 @@ func _draw() -> void:
 				draw_rect(Rect2(at + Vector2(-cs * 0.5, -cs * 0.95), Vector2(cs, cs * 0.3)), Color(0.55, 0.52, 0.48))
 		if _tone.a > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, view), _tone)
+		if not _mark.is_empty():  # 감찰관 눈에 띈 것 (C-209)
+			var font: Font = ThemeDB.fallback_font
+			var w: float = font.get_string_size(String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			var p0: Vector2 = grid.cell_to_screen(_mark.at as Vector2) + Vector2(-w / 2.0 - 12.0, -cs * 2.2)
+			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), Color(MoonTheme.PARCH, 0.95))
+			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), _mark.color as Color, false, 2.0)
+			draw_string(font, p0 + Vector2(12, 22), String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, _mark.color as Color)
 	DialogBox.draw_bars(self, view)
 	DialogBox.draw_caption(self, view, _caption)
 	if _say.is_empty():
 		return
 	var box: Rect2 = DialogBox.draw_say(self, view, String(_say.who), String(_say.get("face", "")), String(_say.text), _shown)
+	next_button.visible = not is_instance_valid(_box)
 	next_button.position = box.end - Vector2(70, 40)

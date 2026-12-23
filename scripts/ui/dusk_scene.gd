@@ -1,5 +1,5 @@
 extends Control
-## 출발 준비 (screens.md ①, C-068). 영지 성문 확인 창의 「출발 준비 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 (영주 메뉴 「파티」 창과 같은 부품, C-168) · 동료 지도 능력 · 소지품 · 성채 보너스
+## 출발 준비 (screens.md ①, C-068). 영지 갈림길 확인 창의 「출발 준비 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 (영주 메뉴 「파티」 창과 같은 부품, C-168) · 동료 지도 능력 · 소지품 · 성채 보너스
 ## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 교단의 진격은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
@@ -16,7 +16,7 @@ var _box: VBoxContainer
 var _prep: Dictionary = {}
 ## 칙령 제단 상태 {"pick": 고른 카드, "from": "altar" · "drawer"} (EdictPanel, C-113)
 var _edict_state: Dictionary = {}
-## 영지 성문에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
+## 영지 갈림길에서 열었나 (아직 영지를 안 떠남: 날은 다음 밤, [닫기] 있음)
 var _from_territory: bool = false
 
 
@@ -63,7 +63,7 @@ func _close() -> void:
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run._territory_rules()
-	_label("세바스: 오늘 밤, 성문 밖에 횃불이 보입니다.%s" % (" (%s — 반격 방어전)" % _run.counter_text() if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
+	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s — 반격 방어전)" % _run.counter_text() if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
 	_label("교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
@@ -215,7 +215,7 @@ func _refresh() -> void:
 		var close := Button.new()
 		close.name = "Close"
 		close.text = "닫기"
-		close.tooltip_text = "영지로 돌아감 (시각 그대로). 성문을 다시 누르면 출발"
+		close.tooltip_text = "영지로 돌아감 (시각 그대로). 갈림길을 다시 누르면 출발"
 		close.custom_minimum_size = Vector2(160, 48)
 		close.pressed.connect(_close)
 		buttons.add_child(close)

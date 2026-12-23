@@ -15,6 +15,9 @@ const FOOD_INGREDIENTS: Array[String] = ["grain", "flour", "fish", "meat", "smok
 const ICON_PATH: String = "res://assets/icons/%s.svg"
 ## 도구 바 버튼 크기 (아이콘 20 + 글자 11)
 const TOOL_SIZE: Vector2 = Vector2(40, 46)
+## 오른쪽 위 시계 상자 · 할 일 상자의 안쪽 너비 (둘이 같아 양 끝이 맞음) · 상자 옆 여백
+const SIDE_INNER: float = 248.0
+const SIDE_MARGIN: float = 8.0
 const DAY_START: int = 360
 const DAY_END: int = 1080
 ## 도구 바: Tabler 아이콘 이름 → 도트 아이콘 (assets/pixel/icons, R-11)
@@ -74,6 +77,7 @@ var res_strip: PanelContainer
 var people_cell: VBoxContainer
 # ③ 날짜·시간
 var _day_label: Label
+var _counter_label: Label  # ⚔ 반격 예고 한 줄 (있을 때만, C-119)
 var _speed_buttons: Array[Button] = []
 ## 근무 시간 − + · 「16 h」 · 24시간 시계 (C-039)
 var _hours_less: Button
@@ -94,6 +98,8 @@ var _log_toggle: Button
 var _tool_buttons: Dictionary = {}
 var _group_buttons: Dictionary = {}
 ## 지금 떠 있는 작은 창 (묶음 목록 · 자원 펼치기 · 성 메뉴 …)과 그 열쇠
+## 시계 옆 ≡ (메뉴에서 연 작은 창의 자리)
+var _menu_anchor: Button
 var popup: PanelContainer
 var popup_key: String = ""
 var _popup_anchor: Control
@@ -174,7 +180,7 @@ func build_top(parent: Container) -> void:
 	var balance := Control.new()  # 오른쪽 시계 + 문장만큼 왼쪽을 비워 자원 바가 화면 가운데에 오게 (C-180)
 	balance.name = "ResourceBarBalance"
 	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	balance.custom_minimum_size = Vector2(294, 0)
+	balance.custom_minimum_size = Vector2(220, 0)  # 1152 창에서 자원 숫자가 길어져도 시계가 안 밀리게 조금 덜 비움
 	row.add_child(balance)
 	var bar := HBoxContainer.new()
 	bar.name = "ResourceBarRow"
@@ -185,7 +191,7 @@ func build_top(parent: Container) -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
 	# ② 묶음 칸 6개 (C-079): 피 · 금화 · 나무류 · 돌류 · 금속류 · 식량, 숫자 = 묶음 합계 | ②-1 의심 · 피로 · 포만
-	# 묶음 칸을 누르면 그 묶음만 칸 바로 아래로 세로 목록 (여러 개 동시에), 다시 누르기 · ▲ · Esc(전부)로 접힘. 피 · 금화는 툴팁만
+	# 묶음 칸을 누르면 그 묶음만 칸 바로 아래로 세로 목록 (여러 개 동시에), 다시 누르기 · ▲ · Esc(전부)로 접힘. 피는 툴팁만, 금화는 금고 창 (C-205)
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation", 0)
 	res_strip = _panel(strip)
@@ -196,23 +202,28 @@ func build_top(parent: Container) -> void:
 		_res_cell(strip, key)
 		var cell: Control = _cells[key].panel
 		cell.name = "ResGroup_" + key
-		if key in ["blood", "gold"]:
+		if key == "blood":
 			continue
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cell.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				toggle_drop(key)
+				if key == "gold":
+					scene.open_vault()
+				else:
+					toggle_drop(key)
 				cell.accept_event())
 	var sep := VSeparator.new()
 	sep.add_theme_constant_override("separation", 8)
+	CozyTheme.style_separator(sep)
 	strip.add_child(sep)
 	for key: String in ["suspicion", "fatigue", "satiety"]:
 		_state_cell(strip, key)
 	var sep2 := VSeparator.new()
 	sep2.add_theme_constant_override("separation", 8)
+	CozyTheme.style_separator(sep2)
 	strip.add_child(sep2)
 	# 영지민 칸 (2026-12-08: 영지민 탭 대신): 사람 아이콘 + 어른 수, 누르면 오른쪽에 영지민 명단 (2)
-	people_cell = _icon_cell(strip, icon("users"))
+	people_cell = _icon_cell(strip, PixelArt.icon("servants"), CozyTheme.SKY)
 	people_cell.name = "PeopleButton"
 	people_cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	people_cell.gui_input.connect(func(event: InputEvent) -> void:
@@ -222,36 +233,53 @@ func build_top(parent: Container) -> void:
 	# ③
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
-	time.custom_minimum_size = Vector2(230, 0)
+	time.custom_minimum_size = Vector2(SIDE_INNER, 0)
 	var time_panel: PanelContainer = _panel(time)
+	var time_style: StyleBox = time_panel.get_theme_stylebox("panel")
+	time_style.content_margin_left = SIDE_MARGIN
+	time_style.content_margin_right = SIDE_MARGIN
+	time_style.content_margin_top = 6
+	time_style.content_margin_bottom = 6
 	time_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(time_panel)
 	var line1 := HBoxContainer.new()
 	time.add_child(line1)
 	_day_label = Label.new()
 	_day_label.add_theme_font_size_override("font_size", 13)
+	_day_label.add_theme_color_override("font_color", CozyTheme.INK)
+	_day_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_day_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # 길어도 상자가 넓어지지 않게 (전체는 툴팁)
+	_day_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	line1.add_child(_day_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line1.add_child(spacer)
 	dawn_button = Button.new()
 	dawn_button.name = "DawnSkip"
 	dawn_button.text = "새벽까지 ▶▶"
 	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복, C-068)"
 	dawn_button.focus_mode = Control.FOCUS_NONE
+	CozyTheme.style_button(dawn_button, CozyTheme.LILAC, 3.0)
+	dawn_button.add_theme_font_size_override("font_size", 11)
 	dawn_button.visible = false
 	dawn_button.pressed.connect(func() -> void: scene.ask_skip_to_dawn())
 	line1.add_child(dawn_button)
-	var menu_small := _icon_button("menu-2", "메뉴: 설정 · 저장 · 나가기 (C-028)")
+	var menu_small := _icon_button("menu-2", "메뉴 [Esc]: 저장 · 불러오기 · 설정 · 나가기")
 	menu_small.name = "MenuButton"
-	menu_small.pressed.connect(func() -> void: toggle_popup("menu", menu_small, false, _menu_popup))
+	menu_small.pressed.connect(open_menu)
+	_menu_anchor = menu_small
 	line1.add_child(menu_small)
+	_counter_label = Label.new()
+	_counter_label.name = "CounterLine"
+	_counter_label.add_theme_font_size_override("font_size", 13)
+	_counter_label.add_theme_color_override("font_color", CozyTheme.ROSE)
+	_counter_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_counter_label.visible = false
+	time.add_child(_counter_label)
 	_build_clock(time)
 	var line3 := HBoxContainer.new()
 	line3.add_theme_constant_override("separation", 2)
 	time.add_child(line3)
 	_countdown = _flat_button("calendar-event", 11)
 	_countdown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	CozyTheme.ink_button(_countdown, true)
 	_countdown.pressed.connect(func() -> void: toggle_popup("calendar", _countdown, false, _calendar_popup))
 	line3.add_child(_countdown)
 	for id: String in OVERLAYS:
@@ -347,7 +375,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	directive.pressed.connect(func() -> void: toggle_popup("directive", directive, true, _directive_popup))
 	_tool_buttons["directive"] = directive
 	var menu := _tool_button(manage_row, "menu-2", "메뉴", "설정 · 저장 · 나가기")
-	menu.pressed.connect(func() -> void: toggle_popup("menu", menu, true, _menu_popup))
+	menu.pressed.connect(open_menu)
 	popup = PanelContainer.new()
 	popup.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	popup.visible = false
@@ -393,7 +421,7 @@ func _refresh_people() -> void:
 			hearts += book.pairs_in(b)
 	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, _t.free_adult_beds(), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
-	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 성문 앞에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
+	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 갈림길에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸. 구울은 따로
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
@@ -441,13 +469,13 @@ func _refresh_resources() -> void:
 	(blood.sub as ProgressBar).value = _t.blood
 	blood.panel.tooltip_text = "피 %d / %d" % [_t.blood, cap]  # 툴팁은 「있는 것 / 넣을 수 있는 것」만 (2026-12-08), 자세한 건 누르면
 	_cells.gold.value.text = str(_t.gold)
-	_cells.gold.panel.tooltip_text = "금화 %d" % _t.gold + _t.logistics.bound_line("gold")
+	_cells.gold.panel.tooltip_text = "금화 %d" % _t.gold + _t.logistics.bound_line("gold") + "\n누르면 금고 창"
 	var lg: Logistics = _t.logistics
 	for group: String in ["wood", "stone", "metal"]:  # 묶음 합계 (C-079), 안이 하나라도 가득이면 주황, 다 숨김이면 흐림
 		var cell: Dictionary = _cells[group]
 		var full: bool = lg.group_rows(group).any(func(res: String) -> bool: return lg.stock(res) >= lg.capacity(res))
 		cell.value.text = str(lg.group_total(group))
-		cell.value.add_theme_color_override("font_color", Color(1.0, 0.7, 0.4) if full else Color.WHITE)
+		cell.value.add_theme_color_override("font_color", CozyTheme.FULL if full else CozyTheme.INK)
 		cell.panel.modulate.a = 0.45 if lg.group_empty(group) else 1.0
 		var parts: PackedStringArray = []
 		for res: String in lg.group_rows(group):
@@ -460,7 +488,7 @@ func _refresh_resources() -> void:
 			cell.panel.tooltip_text += "\n기다리는 현장에 필요 %d" % tied
 	var edible: int = _t.edible()
 	_cells.food.value.text = str(edible)
-	_cells.food.value.add_theme_color_override("font_color", Color(1.0, 0.8, 0.3) if _t.food_short() else Color.WHITE)
+	_cells.food.value.add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
 	_cells.food.panel.tooltip_text = food_tooltip()
 	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
 	people_cell.tooltip_text = "영지민 %d명 — 누르면 명단 (2)" % _t.book.people.size()
@@ -577,8 +605,10 @@ func _delta_text(key: String) -> String:
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
 	_day_label.text = "%s · %d일 · %d단계 " % [_t.audit.place_name(), _t.day, _t.stage]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
-	if scene._run != null and scene._run.counter_text() != "":  # 반격 예고 (C-119): 「○○ 진격까지 2일」
-		_day_label.text += "⚔ %s " % scene._run.counter_text()
+	var counter: String = scene._run.counter_text() if scene._run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
+	_counter_label.text = "⚔ " + counter
+	_counter_label.visible = counter != ""
+	_day_label.tooltip_text = _day_label.text.strip_edges()
 	for i in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == scene._speed)
 	var events: Array[Dictionary] = _t.upcoming_events()
@@ -591,7 +621,7 @@ func _refresh_time() -> void:
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
 	dawn_button.visible = scene.can_skip_to_dawn()
 	dawn_button.disabled = scene._to_dawn
-	dawn_button.text = "새벽으로 넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
+	dawn_button.text = "넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
 	var mana: Button = _overlay_buttons.mana
 	mana.disabled = _t.stage < 2
 	for id: String in _overlay_buttons:
@@ -815,13 +845,7 @@ func toggle_drop(group: String) -> void:
 	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # 목록 위에서는 지도 클릭이 안 됨
 	panel.z_index = 10
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.06, 0.1, 0.94)
-	style.border_color = Color(0.85, 0.68, 0.32, 0.8)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.set_content_margin_all(4)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(7.0))
 	scene._ui_root.add_child(panel)
 	_drops[group] = panel
 	_fill_drop(group)
@@ -890,6 +914,7 @@ func _fill_drop(group: String) -> void:
 	fold.focus_mode = Control.FOCUS_NONE
 	fold.add_theme_font_size_override("font_size", 10)
 	fold.tooltip_text = "접기"
+	CozyTheme.ink_button(fold)
 	fold.pressed.connect(func() -> void: close_drop(group))
 	var open_store := Button.new()  # 맨 아래 「창고 열기」 (C-140)
 	open_store.name = "DropStorage"
@@ -897,6 +922,7 @@ func _fill_drop(group: String) -> void:
 	open_store.flat = true
 	open_store.focus_mode = Control.FOCUS_NONE
 	open_store.add_theme_font_size_override("font_size", 11)
+	CozyTheme.ink_button(open_store)
 	open_store.pressed.connect(func() -> void:
 		close_drop(group)
 		scene.open_storage())
@@ -925,7 +951,7 @@ func _drop_specs(group: String) -> Array[Dictionary]:
 	if group == "food":
 		return _food_specs()
 	for res: String in lg.group_rows(group):
-		list.append(_stock_spec(res, Color.WHITE))
+		list.append(_stock_spec(res, CozyTheme.INK))
 	if list.is_empty():
 		list.append({"name": "Empty", "text": "아직 없음"})
 	return list
@@ -946,22 +972,22 @@ func _food_specs() -> Array[Dictionary]:
 	for id: String in sums:
 		var n: int = int(sums[id])
 		list.append({"name": "Row_dish_" + id, "res": "dishes", "icon": "food", "text": "%s %d" % [kitchen.dish_name(id), n], "now": n, "cap": -1,
-			"tip": "식당 요리 %s %d인분" % [kitchen.dish_name(id), n], "color": Color.WHITE})
+			"tip": "식당 요리 %s %d인분" % [kitchen.dish_name(id), n], "color": CozyTheme.INK})
 	if _t.count_built("bakery") > 0 or kitchen.total_kind("bread") > 0:
 		var n: int = kitchen.total_kind("bread")
-		list.append({"name": "Row_bread", "res": "bread", "icon": "food", "text": "빵 %d" % n, "now": n, "cap": -1, "tip": "빵집 빵 %d인분" % n, "color": Color.WHITE})
+		list.append({"name": "Row_bread", "res": "bread", "icon": "food", "text": "빵 %d" % n, "now": n, "cap": -1, "tip": "빵집 빵 %d인분" % n, "color": CozyTheme.INK})
 	if kitchen.total_kind("") > 0:
 		var n: int = kitchen.total_kind("")
-		list.append({"name": "Row_castle_bread", "res": "", "icon": "food", "text": "세바스의 빵 %d" % n, "now": n, "cap": -1, "tip": "영주 집 세바스의 빵 %d인분" % n, "color": Color.WHITE})
+		list.append({"name": "Row_castle_bread", "res": "", "icon": "food", "text": "세바스의 빵 %d" % n, "now": n, "cap": -1, "tip": "영주 집 세바스의 빵 %d인분" % n, "color": CozyTheme.INK})
 	if lg.seen.has("fruit") or lg.stock("fruit") > 0:
-		list.append(_stock_spec("fruit", Color.WHITE))
+		list.append(_stock_spec("fruit", CozyTheme.INK))
 	if list.is_empty():
 		list.append({"name": "Empty", "text": "먹을 것 없음"})
 	var rows: Array[String] = FOOD_INGREDIENTS.filter(func(res: String) -> bool: return lg.seen.has(res) or lg.stock(res) > 0)
 	if not rows.is_empty():
 		list.append({"name": "Ingredients", "text": "── 재료 ──"})
 		for res: String in rows:
-			list.append(_stock_spec(res, DIM))
+			list.append(_stock_spec(res, CozyTheme.INK2))
 	return list
 
 
@@ -1019,7 +1045,7 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 	bar.custom_minimum_size = Vector2(5, 16)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var back := StyleBoxFlat.new()
-	back.bg_color = Color(1, 1, 1, 0.12)
+	back.bg_color = CozyTheme.LINE
 	bar.add_theme_stylebox_override("background", back)
 	bar.add_theme_stylebox_override("fill", StyleBoxFlat.new())
 	_paint_bar(bar, int(spec.now), int(spec.cap))
@@ -1032,7 +1058,7 @@ func _paint_bar(bar: ProgressBar, now: int, cap: int) -> void:
 	bar.value = mini(now, cap)
 	var tone: String = "full" if now >= cap else ("near" if now >= cap * 0.9 else "ok")
 	bar.set_meta("tone", tone)
-	(bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = {"full": BAD, "near": Color(1.0, 0.65, 0.3), "ok": Color(0.85, 0.85, 0.8)}[tone]
+	(bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = {"full": CozyTheme.BAD, "near": Color("f09a3e"), "ok": Color("7cbf6b")}[tone]
 
 
 func _drop_text(box: VBoxContainer, spec: Dictionary) -> void:
@@ -1040,7 +1066,7 @@ func _drop_text(box: VBoxContainer, spec: Dictionary) -> void:
 	label.name = spec.name
 	label.text = spec.text
 	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", DIM)
+	label.add_theme_color_override("font_color", CozyTheme.INK2)
 	box.add_child(label)
 
 
@@ -1075,7 +1101,6 @@ func _castle_popup(box: VBoxContainer) -> void:
 		close_popup()
 		scene._refresh(), ritual_block != "", ritual_block if ritual_block != "" else "피 · 금화를 쓰고 영지 단계 +1: 피 상한 +100 · 다음 건물 · 영주 식사가 늘어남")
 	ritual.name = "StageUp"
-	_popup_off(box, "저장 (지금은 해 질 녘 출발 때 자동 저장)")
 
 
 ## 영주 각성 (C-050): 피 60 → 100 → 150 차례로, 1막 최대 3번. 하는 곳은 지하실 피의 제단 (C-201) — 여기선 그리로 데려감
@@ -1111,31 +1136,18 @@ func _directive_popup(box: VBoxContainer) -> void:
 		button.set_pressed_no_signal(_t.directive == id)
 
 
-func _menu_popup(box: VBoxContainer) -> void:
-	_popup_title(box, "메뉴")
-	_popup_off(box, "저장 (해 질 녘 출발 때 자동 저장)")
-	var guide := _popup_button(box, "세바스의 안내: %s" % ("켬" if _t.guide_on else "끔"), func() -> void:
-		scene._guide.set_on(not _t.guide_on)
-		close_popup(), false, "처음 하는 일마다 세바스가 짧게 알려 줌 (C-061). 켜면 아직 안 본 것부터")
-	guide.name = "GuideToggle"
-	var anchor: Control = _popup_anchor  # ≡ 버튼
-	_popup_button(box, "사건 기록 전체", func() -> void:
-		close_popup()
-		toggle_popup.call_deferred("log", anchor, false, _log_popup))
-	var directive := _popup_button(box, "집사 지침%s" % (" — 아직 안 정함!" if _t.directive == "" and _t.feature_lock() == "" else ""), func() -> void:
-		close_popup()
-		toggle_popup.call_deferred("directive", anchor, false, _directive_popup))
-	directive.name = "DirectiveButton"
-	_popup_button(box, "서재 (영주의 일기 · 책장)%s" % (" ●" if _t.life.unread else ""), func() -> void:  # 새 쪽 알림 (C-183: 영주 집 창 버튼 대신)
-		close_popup()
-		scene._tabs.open("library"))
-	var storage := _popup_button(box, "Tab 저장소 현황: %s" % ("토글 (한 번 눌러 켜고 끔)" if bool(scene._pref("storage_toggle", false)) else "누르는 동안"), func() -> void:
-		scene._set_pref("storage_toggle", not bool(scene._pref("storage_toggle", false)))
-		scene._storage_on = false
-		close_popup(), false, "Tab: 창고마다 무엇이 얼마나 있는지 지도 위에 (C-042)")
-	storage.name = "StorageToggle"
-	_popup_button(box, "타이틀로 나가기 (저장 안 함)", func() -> void:
-		scene._quit_to_menu())
+## ≡ · Esc = 일시정지 메뉴 (C-207). 영지에만 있는 것 (사건 기록 · 집사 지침 · 서재)은 메뉴 맨 아래 작은 버튼 줄로
+func open_menu() -> void:
+	close_popup()
+	var links: Array = [
+		["사건 기록", func() -> void: toggle_popup("log", _menu_anchor, false, _log_popup), "MenuLog"],
+		["집사 지침%s" % (" !" if _t.directive == "" and _t.feature_lock() == "" else ""), func() -> void: toggle_popup("directive", _menu_anchor, false, _directive_popup), "DirectiveButton"],
+		["서재%s" % (" ●" if _t.life.unread else ""), func() -> void: scene._tabs.open("library"), "MenuLibrary"],
+	]
+	var minute: int = int(scene._minute)
+	PauseMenu.open("territory", "제 %d일차 · %02d:%02d" % [_t.day, minute / 60 % 24, minute % 60], {
+		"links": links, "on_change": scene._refresh,
+		"save_block": "하루를 닫는 중이라 잠시 뒤에 저장할 수 있어요" if scene._day_done else ""})
 
 
 ## ④ 오늘 전체 기록
@@ -1209,11 +1221,11 @@ func _refresh_states() -> void:
 		var color: Color
 		match key:
 			"suspicion":
-				color = GOOD if v < 30 else (WARN if v <= 50 else BAD)
+				color = CozyTheme.GOOD if v < 30 else (CozyTheme.WARN if v <= 50 else CozyTheme.BAD)
 			"fatigue":
-				color = GOOD if v < 30 else (WARN if v < 50 else BAD)
+				color = CozyTheme.GOOD if v < 30 else (CozyTheme.WARN if v < 50 else CozyTheme.BAD)
 			_:
-				color = GOOD if v >= 50 else (WARN if v >= 30 else BAD)
+				color = CozyTheme.GOOD if v >= 50 else (CozyTheme.WARN if v >= 30 else CozyTheme.BAD)
 		cell.value.add_theme_color_override("font_color", color)
 		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v]  # 숫자만 (2026-12-08)
 		if key == "suspicion":  # 의심 10구간 (C-161): 지금 구간 효과 + 다음 구간까지 · 눈금 다시 그림
@@ -1223,7 +1235,7 @@ func _refresh_states() -> void:
 
 ## ②-1 한 칸: 아이콘 + 숫자, 보기 전용 (툴팁 「피로 12 / 100」)
 func _state_cell(parent: Container, key: String) -> void:
-	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key))
+	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(key), {"suspicion": CozyTheme.LILAC, "fatigue": CozyTheme.SKY}.get(key, CozyTheme.MINT))
 	var ticks: Control = null
 	if key == "suspicion":
 		cell.name = "SuspicionChip"
@@ -1236,7 +1248,7 @@ func _state_cell(parent: Container, key: String) -> void:
 	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "ticks": ticks, "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
 
 
-## 의심 게이지 눈금 10칸: 지난 구간은 채움 (평온 초록 · 소문 노랑 · 감시 주황 · 수배 빨강), 지금 구간은 밝은 테
+## 의심 게이지 눈금 10칸: 지난 구간은 채움 (평온 초록 · 소문 노랑 · 감시 주황 · 수배 빨강), 지금 구간은 진한 테
 func _draw_band_ticks(c: Control) -> void:
 	if _t == null:
 		return
@@ -1244,8 +1256,8 @@ func _draw_band_ticks(c: Control) -> void:
 	var w: float = c.size.x / 10.0
 	for i in 10:
 		var rect := Rect2(i * w + 0.5, 0, w - 1.0, c.size.y)
-		var col: Color = GOOD if i < 3 else (WARN if i < 6 else (Color(1.0, 0.55, 0.25) if i < 8 else BAD))
-		c.draw_rect(rect, col if i < b or b >= 10 else Color(col, 0.18))
+		var col: Color = CozyTheme.GOOD if i < 3 else (CozyTheme.WARN if i < 6 else (CozyTheme.FULL if i < 8 else CozyTheme.BAD))
+		c.draw_rect(rect, col if i < b or b >= 10 else Color(col, 0.25))
 		if i == b:
 			c.draw_rect(rect, col, false, 1.0)
 
@@ -1264,7 +1276,7 @@ func _ruins_left() -> Array[Dictionary]:
 
 func _panel(child: Control) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := MoonTheme.float_panel(0.94)  # 달밤의 성채 (C-180)
+	var style: StyleBoxTexture = CozyTheme.window()  # 밝은 종이 상자 (C-211)
 	style.content_margin_left = 6
 	style.content_margin_right = 6
 	style.content_margin_top = 3
@@ -1290,6 +1302,8 @@ func _icon_button(icon_id: String, tip: String) -> Button:
 	button.icon = icon(icon_id)
 	button.tooltip_text = tip
 	button.custom_minimum_size = Vector2(26, 24)
+	CozyTheme.style_button(button, CozyTheme.PAPER2, 3.0)
+	CozyTheme.ink_button(button, true)
 	button.add_theme_constant_override("icon_max_width", 16)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.focus_mode = Control.FOCUS_NONE
@@ -1328,9 +1342,13 @@ func _tool_button(parent: Container, icon_id: String, text: String, tip: String)
 	return button
 
 
+## 자원 칸마다 파스텔 바탕 (C-211)
+const CELL_TINTS: Dictionary = {"blood": CozyTheme.PINK, "gold": CozyTheme.LEMON, "wood": CozyTheme.PEACH, "stone": CozyTheme.SKY, "metal": CozyTheme.LILAC, "food": CozyTheme.MINT}
+
+
 ## 자원 칸 하나 (2026-12-08): 아이콘 + 숫자만, 보기 전용 (누르는 것 없음). 툴팁은 「이름 있는 수 / 넣을 수 있는 수」
 func _res_cell(parent: Container, key: String) -> void:
-	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(String(GROUP_ICONS.get(key, key))))
+	var cell: VBoxContainer = _icon_cell(parent, PixelArt.icon(String(GROUP_ICONS.get(key, key))), CELL_TINTS.get(key, CozyTheme.PAPER2))
 	var sub: ProgressBar = null
 	if key == "blood":  # 피 상한 막대: 숫자 아래 얇게
 		sub = ProgressBar.new()
@@ -1338,18 +1356,20 @@ func _res_cell(parent: Container, key: String) -> void:
 		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sub.custom_minimum_size = Vector2(0, 3)
 		var fill := StyleBoxFlat.new()
-		fill.bg_color = Color(0.75, 0.15, 0.2)
+		fill.bg_color = Color("e0485f")
 		sub.add_theme_stylebox_override("fill", fill)
 		var back := StyleBoxFlat.new()
-		back.bg_color = Color(1, 1, 1, 0.12)
+		back.bg_color = CozyTheme.PINK.darkened(0.15)
 		sub.add_theme_stylebox_override("background", back)
 		cell.add_child(sub)
 	_cells[key] = {"value": cell.get_meta("value"), "sub": sub, "panel": cell}
 
 
 ## 아이콘 + 숫자 칸 하나 (자원 · 의심/피로/포만 공용, 툴팁만 받음). 글자 칸은 meta "value"
-func _icon_cell(parent: Container, tex: Texture2D) -> VBoxContainer:
+func _icon_cell(parent: Container, tex: Texture2D, tint: Color) -> VBoxContainer:
 	var cell := VBoxContainer.new()
+	var pill: StyleBoxTexture = CozyTheme.tile(tint, CozyTheme.edge(tint))  # 칸 바탕: 상자를 더 넣지 않고 칸이 직접 그림
+	cell.draw.connect(func() -> void: cell.draw_style_box(pill, Rect2(1, 0, cell.size.x - 2, cell.size.y)))
 	cell.add_theme_constant_override("separation", 0)
 	cell.alignment = BoxContainer.ALIGNMENT_CENTER
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP  # 툴팁
@@ -1372,6 +1392,7 @@ func _icon_cell(parent: Container, tex: Texture2D) -> VBoxContainer:
 	row.add_child(pic)
 	var value := Label.new()
 	value.add_theme_font_size_override("font_size", 13)
+	value.add_theme_color_override("font_color", CozyTheme.INK)
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(value)
@@ -1384,7 +1405,7 @@ func _icon_cell(parent: Container, tex: Texture2D) -> VBoxContainer:
 
 
 
-## 시간 칸 색 (C-039 → C-180 달밤의 성채): 짙은 자두색 바탕 + 달빛 은테, 밝은 글 · 고른 것은 밝은 보라
+## 어두운 창 · 영주 동그라미가 쓰는 시계 색 (C-180 달밤의 성채, 시계 자신은 C-211부터 CozyTheme): 짙은 자두색 바탕 + 달빛 은테, 밝은 글 · 고른 것은 밝은 보라
 const CLOCK_BG := Color(0.118, 0.09, 0.161, 0.98)
 const CLOCK_GOLD := Color(0.79, 0.83, 0.9)
 const CLOCK_CREAM := Color(0.925, 0.9, 0.96)
@@ -1439,7 +1460,7 @@ func _build_clock(parent: Container) -> void:
 	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hours_label.add_theme_font_size_override("font_size", 11)
-	_hours_label.add_theme_color_override("font_color", CLOCK_CREAM)
+	_hours_label.add_theme_color_override("font_color", CozyTheme.INK)
 	hours.add_child(_hours_label)
 	# 식사 기준 (영주 지침, C-116): 「식사 50」 [−][+] · [즉시 취침]
 	var meal := HBoxContainer.new()
@@ -1459,7 +1480,7 @@ func _build_clock(parent: Container) -> void:
 	_meal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_meal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_meal_label.add_theme_font_size_override("font_size", 11)
-	_meal_label.add_theme_color_override("font_color", CLOCK_CREAM)
+	_meal_label.add_theme_color_override("font_color", CozyTheme.INK)
 	meal.add_child(_meal_label)
 	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
 	_sleep_button.add_theme_font_size_override("font_size", 11)
@@ -1472,14 +1493,10 @@ func _build_clock(parent: Container) -> void:
 	row.add_child(_dial)
 
 
-## 둥근 모서리 · 금테 띠
+## 둥근 도트 모서리 띠
 func _clock_strip(child: Control) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = MoonTheme.PARCH2
-	style.border_color = MoonTheme.LINE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(0)
+	var style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE)
 	style.content_margin_left = 4
 	style.content_margin_right = 4
 	style.content_margin_top = 2
@@ -1497,32 +1514,21 @@ func _clock_square(text: String, node_name: String, tip: String) -> Button:
 	button.tooltip_text = tip
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(22, 20)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # 두 줄짜리 근무 칸에서도 같은 크기
 	button.add_theme_font_size_override("font_size", 14)
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var style := StyleBoxFlat.new()
-		style.bg_color = {"normal": MoonTheme.BUTTON, "hover": MoonTheme.BUTTON.lightened(0.1), "pressed": MoonTheme.BUTTON_ON, "disabled": Color(MoonTheme.BUTTON, 0.6)}[state]
-		style.border_color = Color(CLOCK_GOLD, 0.6) if state != "disabled" else MoonTheme.BUTTON_EDGE
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(0)
-		button.add_theme_stylebox_override(state, style)
-	button.add_theme_color_override("font_color", CLOCK_CREAM)
-	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.5, 0.45))
+	CozyTheme.style_button(button, CozyTheme.PEACH, 2.0)
 	return button
 
 
-## 속도 버튼: ‖ (일시정지) · > · >> · >>> 을 직접 그림. 고른 것은 금빛 + 바탕
+## 속도 버튼: ‖ (일시정지) · > · >> · >>> 을 직접 그림. 고른 것은 노란 칸 (C-211)
 class SpeedButton extends Button:
 	var kind: int = 0
 
 	func _draw() -> void:
 		var on: bool = button_pressed
 		if on:
-			var bg := StyleBoxFlat.new()
-			bg.bg_color = MoonTheme.BUTTON_ON
-			bg.border_color = MoonTheme.SILVER
-			bg.set_border_width_all(1)
-			draw_style_box(bg, Rect2(Vector2(1, 1), size - Vector2(2, 2)))
-		var color: Color = TerritoryHud.CLOCK_ON if on else (Color(1, 0.95, 0.85) if is_hovered() else TerritoryHud.CLOCK_CREAM)
+			draw_style_box(CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD), Rect2(Vector2.ZERO, size))
+		var color: Color = CozyTheme.INK if on else (CozyTheme.ROSE if is_hovered() else CozyTheme.INK2)
 		var c: Vector2 = size / 2.0
 		var h: float = minf(size.y * 0.32, 7.0)
 		if kind == 0:
@@ -1536,9 +1542,10 @@ class SpeedButton extends Button:
 			draw_polyline(PackedVector2Array([Vector2(x - 2.5, c.y - h), Vector2(x + 2.5, c.y), Vector2(x - 2.5, c.y + h)]), color, 2.0)
 
 
-## 24시간 시계 (C-039): 정오가 위 · 자정이 아래. 둘레 띠 = 근무 시간 (06:00 ~ 근무 끝, 금빛) · 잠 (푸른빛), 바늘 = 지금.
+## 24시간 시계 (C-039): 정오가 위 · 자정이 아래. 둘레 띠 = 근무 시간 (06:00 ~ 근무 끝, 주황) · 잠 (보라), 바늘 = 지금.
 ## 가운데 아래 지금 시각. 근무 끝 2시간 전부터 바늘이 붉어짐
 class DayDial extends Control:
+	const NIGHT_FACE := Color("cdbcf0")
 	var minute: float = 360.0
 	var work_end: float = 1320.0
 	var late: bool = false
@@ -1550,36 +1557,36 @@ class DayDial extends Control:
 	func _draw() -> void:
 		var c: Vector2 = size / 2.0
 		var r: float = minf(size.x, size.y) / 2.0 - 1.0
-		draw_circle(c, r, TerritoryHud.CLOCK_GOLD)
-		draw_circle(c, r - 2.0, Color(0.1, 0.06, 0.1))
+		draw_circle(c, r, CozyTheme.WOOD)
+		draw_circle(c, r - 2.0, CozyTheme.PAPER)
 		# 위 반쪽 낮빛 · 아래 반쪽 밤빛
-		draw_circle(c, r - 7.0, Color(0.16, 0.12, 0.2))
-		draw_arc(c, (r - 7.0) / 2.0, PI, TAU, 16, Color(0.3, 0.22, 0.22, 0.6), r - 7.0)
+		draw_circle(c, r - 7.0, NIGHT_FACE)
+		draw_arc(c, (r - 7.0) / 2.0, PI, TAU, 16, CozyTheme.SKY, r - 7.0)
 		# 둘레 띠: 잠 (전체) 위에 근무 (06:00 ~ 끝)
 		var band: float = r - 4.5
-		draw_arc(c, band, 0.0, TAU, 48, Color(0.28, 0.3, 0.55), 3.0)
+		draw_arc(c, band, 0.0, TAU, 48, Color("a78bd8"), 3.0)
 		var end_m: float = clampf(work_end, 360.0, 360.0 + 1440.0)
-		draw_arc(c, band, angle_of(360.0), angle_of(end_m), 48, Color(0.95, 0.68, 0.3), 3.0)
+		draw_arc(c, band, angle_of(360.0), angle_of(end_m), 48, Color("f5a04a"), 3.0)
 		# 눈금: 3시간마다 (00 · 06 · 12 · 18은 길게)
 		for k in 8:
 			var a: float = angle_of(k * 180.0)
 			var dir := Vector2(cos(a), sin(a))
 			var long: bool = k % 2 == 0
-			draw_line(c + dir * (r - 7.0 - (4.0 if long else 2.0)), c + dir * (r - 7.0), Color(0.92, 0.84, 0.68, 0.8 if long else 0.45), 1.0)
+			draw_line(c + dir * (r - 7.0 - (4.0 if long else 2.0)), c + dir * (r - 7.0), Color(CozyTheme.INK, 0.6 if long else 0.3), 1.0)
 		# 해 (정오) · 달 (자정)
-		draw_circle(c + Vector2(0, -(r - 13.0)), 2.5, Color(1.0, 0.85, 0.4))
-		draw_circle(c + Vector2(0, r - 13.0), 2.5, Color(0.8, 0.85, 1.0))
-		draw_circle(c + Vector2(1.2, r - 13.8), 2.0, Color(0.16, 0.12, 0.2))
+		draw_circle(c + Vector2(0, -(r - 13.0)), 3.5, Color("ffb52e"))
+		draw_circle(c + Vector2(0, r - 13.0), 2.5, Color("fff3b0"))
+		draw_circle(c + Vector2(1.2, r - 13.8), 2.0, NIGHT_FACE)
 		# 바늘
 		var hand: float = angle_of(fmod(minute, 1440.0))
-		var color: Color = Color(1.0, 0.45, 0.35) if late else TerritoryHud.CLOCK_ON
+		var color: Color = CozyTheme.BAD if late else CozyTheme.INK
 		draw_line(c, c + Vector2(cos(hand), sin(hand)) * (r - 6.0), color, 2.5)
-		draw_circle(c, 3.0, TerritoryHud.CLOCK_GOLD)
+		draw_circle(c, 3.0, CozyTheme.ROSE)
 		# 지금 시각
 		var font: Font = ThemeDB.fallback_font
 		var text: String = "%02d:%02d" % [int(minute) / 60 % 24, int(minute) % 60]
 		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		draw_string(font, c + Vector2(-w / 2.0, r * 0.62), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TerritoryHud.CLOCK_CREAM)
+		draw_string(font, c + Vector2(-w / 2.0, r * 0.62), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, CozyTheme.INK)
 
 
 func _row_icon(res: String) -> Texture2D:

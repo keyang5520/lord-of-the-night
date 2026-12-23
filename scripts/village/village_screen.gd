@@ -268,6 +268,6 @@ func _draw_map() -> void:
 	var lord: Vector2 = _to_screen(_lord)
 	var tex: Texture2D = PixelArt.character("lord")
 	if tex != null:
-		c.draw_texture_rect(tex, Rect2(lord + Vector2(-12, -34), Vector2(24, 36)), false)
+		c.draw_texture_rect(tex, Rect2(lord + Vector2(-13.5, -34), Vector2(27, 36)), false)
 	else:
 		c.draw_rect(Rect2(lord + Vector2(-8, -16), Vector2(16, 16)), LORD_COLOR)

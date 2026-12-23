@@ -11,29 +11,32 @@ var img: Image
 var W: int  # 실제 그림 픽셀
 var H: int
 
-const OUT := Color("3a2317")
-# 재질 팔레트: [밝음, 중간, 어두움]
-const WOOD := [Color("e0a062"), Color("bb7a42"), Color("87502b")]
-const LOG := [Color("c4854b"), Color("935a30"), Color("643b20")]
-const STONE := [Color("d6cdbb"), Color("aaa08f"), Color("776f63")]
-const DSTONE := [Color("a29eaa"), Color("78737f"), Color("514c59")]
-const PLASTER := [Color("fbf1da"), Color("ead6b0"), Color("c6aa82")]
-const RED := [Color("ee6d52"), Color("c84a3a"), Color("8c2e2c")]
-const SLATE := [Color("7eaad2"), Color("5884b2"), Color("3d5f88")]
-const THATCH := [Color("f6d777"), Color("dcae4a"), Color("a98334")]
-const GREEN := [Color("94d454"), Color("62b03c"), Color("3d8a2d")]
-const PLUM := [Color("c4688c"), Color("9e4870"), Color("6e2e52")]
-const TEAL := [Color("72cbbd"), Color("3f9e93"), Color("2b716b")]
-const PURPLE := [Color("c287d8"), Color("9259b4"), Color("613a86")]
-const DIRT := [Color("e8b97f"), Color("cf975c"), Color("a06e40")]
-const WATER := [Color("a8e8f6"), Color("5fb9e3"), Color("3d86c4")]
-const GOLD := Color("ffd25a")
-const LIT := Color("ffe48e")
-const LIT2 := Color("f7a845")
-const FIRE := [Color("fff2a0"), Color("ffae3a"), Color("e8562c")]
-const WHITE := Color("fdf6e2")
-const SMOKE := [Color(1, 1, 1, 0.6), Color(0.95, 0.95, 0.97, 0.45)]
-const GLASS := [Color("cdeffa"), Color("78aad6"), Color("4b6ea3")]
+const OUT := Color("1b1020")
+# 재질 팔레트: [밝음, 중간, 어두움] (2026-12-22 새 느낌: 진한 색 · 검은 보라 외곽선 · 큰 덩어리)
+const WOOD := [Color("c07a48"), Color("95583b"), Color("5a2c28")]
+const LOG := [Color("b0693f"), Color("7d4632"), Color("44222a")]
+const STONE := [Color("b9b2c8"), Color("8d86a0"), Color("5d5670")]
+const DSTONE := [Color("7d7692"), Color("5d5670"), Color("3a3148")]
+const PLASTER := [Color("f0d9ac"), Color("dcb989"), Color("a5795f")]
+const RED := [Color("d0404a"), Color("a82a3e"), Color("6e1830")]
+const SLATE := [Color("4390cc"), Color("2f68a6"), Color("1f3a70")]
+const THATCH := [Color("f0b84a"), Color("cb8a34"), Color("86482c")]
+const GREEN := [Color("5fbe56"), Color("2f8a4c"), Color("1c5546")]
+const PLUM := [Color("ae4884"), Color("7e2f6a"), Color("4a1a4a")]
+const TEAL := [Color("3fb8a8"), Color("25857f"), Color("1a4c5a")]
+const PURPLE := [Color("9c5cd2"), Color("6c3aa4"), Color("3f2268")]
+const DIRT := [Color("cf9a70"), Color("b57f5c"), Color("7c4e44")]
+const WATER := [Color("8fe0f0"), Color("3f9ad8"), Color("2a5fa8")]
+const GOLD := Color("ffd75e")
+const LIT := Color("ffe27a")
+const LIT2 := Color("ffb13b")
+const FIRE := [Color("fff6c8"), Color("ffb13b"), Color("f0802e")]
+const WHITE := Color("fff4dc")
+const SMOKE := [Color("e8e2f0b0"), Color("d4cce088")]
+const GLASS := [Color("fff6c8"), Color("ffe27a"), Color("ffb13b")]
+const DARK := Color("2a1626")
+## 밤에 빛나는 색 (창 · 등불 · 불): lights()가 이 색만 골라 불빛 그림을 만듦
+const GLOWS := ["fff6c8", "ffe27a", "ffb13b", "f0802e"]
 
 
 ## w, h = 예전 단위 (그림은 w*S × h*S)
@@ -178,6 +181,9 @@ func vline(x: int, y: int, h: int, c: Color) -> void:
 
 
 func box(x: int, y: int, w: int, h: int, c: Color) -> void:
+	if c == OUT and S > 1:   # 검은 테두리는 실제 1px로 (물건에 붙여서)
+		_nbox(x * S + 1, y * S + 1, w * S - 2, h * S - 2, c)
+		return
 	hline(x, y, w, c); hline(x, y + h - 1, w, c); vline(x, y, h, c); vline(x + w - 1, y, h, c)
 
 
@@ -208,28 +214,16 @@ func wall_planks(x: int, y: int, w: int, h: int, m: Array = WOOD) -> void:
 	var Y: int = y * S
 	var ww: int = w * S
 	var hh: int = h * S
-	for i in ww:
-		var k: int = i % 4
-		var col: Color = m[1]
-		if k == 0:
-			col = m[1].lerp(m[0], 0.6)
-		elif k == 3:
-			col = m[1].lerp(m[2], 0.7)
-		var seam: int = 6 + hsh((X + i) / 4, 0, 17) % maxi(hh - 6, 1)
-		for j in hh:
-			var c2: Color = col
-			if j == seam and k != 3:
-				c2 = m[2]
-			elif k == 1 and hsh(X + i, Y + j, 16) % 9 == 0:
-				c2 = m[1].lerp(m[0], 0.3)
-			n_px(X + i, Y + j, c2)
-	for kk in maxi(ww / 7, 1):
-		var s: int = hsh(X, Y + kk, 18)
-		var kx: int = X + (s % maxi(ww, 1)) / 4 * 4 + 2
-		var ky: int = Y + 4 + (s >> 6) % maxi(hh - 7, 1)
-		n_px(kx, ky, m[2]); n_px(kx, ky + 1, m[2].lerp(m[1], 0.5))
-	n_rect(X, Y + hh - 2, ww, 2, m[2])
-	n_shade_rows(X, Y, ww, 5, 0.32)
+	n_rect(X, Y, ww, hh, m[1])
+	var i: int = 0
+	while i < ww:   # 판 하나 7px: 왼쪽 밝은 선 · 오른쪽 어두운 틈 (잔무늬 없음)
+		n_rect(X + i, Y, 1, hh, m[1].lerp(m[0], 0.75))
+		if i + 6 < ww:
+			n_rect(X + i + 6, Y, 1, hh, m[2])
+		i += 7
+	n_rect(X + ww - 2, Y, 2, hh, m[2])
+	n_rect(X, Y + hh - 3, ww, 3, m[2])
+	n_shade_rows(X, Y, ww, 6, 0.4)
 
 
 ## 벽: 돌 (돌 6×4, 돌마다 위 밝게 · 아래 어둡게 · 줄눈)
@@ -239,199 +233,194 @@ func wall_stone(x: int, y: int, w: int, h: int, m: Array = STONE) -> void:
 	var ww: int = w * S
 	var hh: int = h * S
 	for j in hh:
-		var row: int = j / 4
-		var r: int = j % 4
-		var off: int = (row % 2) * 3
+		var row: int = j / 7
+		var r: int = j % 7
+		var off: int = (row % 2) * 6
 		for i in ww:
-			var sid: int = hsh((i + off) / 6, row, 19)
-			var base: Color = m[1] if sid % 4 != 0 else m[1].lerp(m[0], 0.35)
-			var col: Color = base
-			if r == 0:
-				col = m[0] if sid % 3 != 0 else base.lightened(0.12)
-			elif r == 3:
-				col = m[1].lerp(m[2], 0.75)
-			if (i + off) % 6 == 0:
+			var k: int = (i + off) % 12
+			var sid: int = hsh((i + off) / 12, row, 19 + X)
+			var col: Color = m[1]
+			if sid % 5 == 0:
+				col = m[1].lerp(m[0], 0.35)
+			elif sid % 5 == 1:
+				col = m[1].lerp(m[2], 0.25)
+			if r == 6 or k == 11:
 				col = m[2]
-			elif r == 2 and (i + off) % 6 == 5:
-				col = m[1].lerp(m[2], 0.4)
+			elif r == 0:
+				col = m[1].lerp(m[0], 0.7)
 			n_px(X + i, Y + j, col)
+	n_rect(X + ww - 2, Y, 2, hh, m[2])
 	n_rect(X, Y + hh - 2, ww, 2, m[2].darkened(0.2))
-	n_shade_rows(X, Y, ww, 5, 0.32)
+	n_shade_rows(X, Y, ww, 6, 0.4)
 
 
 ## 벽: 회반죽 + 나무 기둥 (반목조)
-func wall_timber(x: int, y: int, w: int, h: int, m: Array = PLASTER, beam: Array = WOOD) -> void:
+func wall_timber(x: int, y: int, w: int, h: int, m: Array = PLASTER, beam: Array = WOOD, foot: bool = true) -> void:
 	var X: int = x * S
 	var Y: int = y * S
 	var ww: int = w * S
 	var hh: int = h * S
-	n_rect(X, Y, ww, hh, m[0])
-	for j in hh:
-		for i in ww:
-			var s: int = hsh(X + i, Y + j, 20) % 29
-			if s == 0:
-				n_px(X + i, Y + j, m[1])
-			elif j >= hh - 5 and s < 10:
-				n_px(X + i, Y + j, m[1])
-	var bt: int = 3
-	n_rect(X, Y, ww, bt, beam[1]); n_rect(X, Y + bt - 1, ww, 1, beam[2])
-	n_rect(X, Y + hh - bt, ww, bt, beam[2])
-	n_rect(X, Y, bt, hh, beam[1]); n_rect(X + ww - bt, Y, bt, hh, beam[2])
-	var step: int = 14 if ww > 28 else ww
-	for i in range(X + step, X + ww - 4, step):
-		n_rect(i, Y, 2, hh, beam[1]); n_rect(i + 2, Y + bt, 1, hh - bt, beam[2])
-	var my: int = Y + hh / 2
-	n_rect(X, my, ww, 2, beam[1]); n_rect(X, my + 2, ww, 1, m[1])
-	n_shade_rows(X, Y + bt, ww, 4, 0.22)
+	n_rect(X, Y, ww, hh, m[0].lerp(m[1], 0.35))
+	n_rect(X, Y, ww, 7, m[2])                 # 처마 그늘
+	n_rect(X, Y + 7, ww, 2, m[1])
+	var n: int = maxi(1, int(round(ww / 15.0)))
+	for k in n + 1:
+		var px_: int = X + int(round(float(ww - 5) * k / n))
+		n_rect(px_, Y, 5, hh, beam[1].lerp(beam[2], 0.45))
+		n_rect(px_, Y + 4, 1, hh - 4, beam[1]); n_rect(px_ + 4, Y, 1, hh, beam[2].darkened(0.25))
+	var fy: int = Y + hh - (9 if foot else 4)
+	n_rect(X, fy, ww, 3, beam[2].darkened(0.25))
+	if foot:                                  # 돌 밑단
+		n_rect(X - 2, fy + 3, ww + 4, 6, DSTONE[1])
+		for i in range(0, ww + 4, 8):
+			n_rect(X - 2 + i, fy + 3, mini(7, ww + 4 - i), 2, STONE[1])
+			if i + 7 < ww + 4:
+				n_rect(X - 2 + i + 7, fy + 3, 1, 6, DSTONE[2])
+		n_rect(X - 2, fy + 8, ww + 4, 1, DSTONE[2])
 
 
-## 기와 한 칸 색 (줄 row, 줄 안 r(0~3), 가로 위치 i) — 기와 한 장 = 6 × 4
-func _shingle(m: Array, i: int, row: int, r: int, seed: int) -> Color:
-	var sx: int = i + (row % 2) * 3
-	var k: int = sx % 6
-	var sid: int = hsh(sx / 6, row, seed)
-	var b: Color = m[0]
-	if sid % 7 == 0:
-		b = m[0].lightened(0.12)
-	elif sid % 7 == 1:
-		b = m[0].lerp(m[1], 0.5)
-	var col: Color = b
-	if r == 0 and k >= 1 and k <= 3:
-		col = b.lightened(0.14)
-	if r == 3:
-		col = m[1].lerp(m[2], 0.35)
-	elif r == 2:
-		col = b.lerp(m[1], 0.45)
-	if k == 0 and r != 0:
-		col = m[1]
-	return col
+## 굵은 기와 한 장 색: 줄 row, 줄 안 r(0~6), 가로 i. 기와 한 장 = 10 × 7
+func _tile(m: Array, i: int, row: int, r: int, seed: int) -> Color:
+	var sx: int = i + (row % 2) * 5
+	var k: int = sx % 10
+	if r == 6 or k == 9:
+		return m[2]
+	var on: bool = hsh(sx / 10, row, seed) % 3 == 0
+	if r >= 4:
+		return m[0].lightened(0.18) if on else m[0]
+	return m[0] if on else m[1]
 
 
-## 옆으로 긴 박공 지붕 (앞 경사가 보임): 위 끝 y, 높이 h, 처마는 좌우로 1칸 넘침
+## 옆으로 긴 지붕: 위가 살짝 좁은 큰 기와 줄 + 마룻대 + 처마 널
 func roof_side(x: int, y: int, w: int, h: int, m: Array, ridge: bool = true) -> void:
-	var X: int = (x - 1) * S
+	var X: int = (x - 1) * S - 1
 	var Y: int = y * S
-	var ww: int = (w + 2) * S
+	var ww: int = (w + 2) * S + 2
 	var hh: int = h * S
-	var back: int = maxi(4, hh / 4)
-	n_rect(X, Y, ww, back, m[1])
-	for i in ww:
-		if (i + Y) % 5 == 0:
-			n_px(X + i, Y + back - 1, m[2])
-	n_rect(X, Y + back, ww, 2, m[0].lightened(0.3) if ridge else m[0])
-	for j in range(back + 2, hh):
-		var jj: int = j - back - 2
-		for i in ww:
-			n_px(X + i, Y + j, _shingle(m, i, jj / 4, jj % 4, x * 7 + y))
-	n_rect(X, Y + back + 2, 1, hh - back - 2, m[0].lightened(0.2))
-	n_rect(X + ww - 1, Y + back + 2, 1, hh - back - 2, m[2])
-	n_rect(X, Y + hh - 2, ww, 2, m[2])
+	var top: int = 5 if ridge else 0
+	var eave: int = 4
+	var body: int = maxi(hh - top - eave, 1)
+	var rows: int = maxi(1, int(ceil(body / 7.0)))
+	for j in body:
+		var fromb: int = (body - 1 - j) / 7        # 아래 줄부터 셈
+		var ins: int = mini(fromb * 2 + 1, 9)
+		var r: int = 6 - (body - 1 - j) % 7
+		for i in range(ins, ww - ins):
+			var c: Color = _tile(m, i, rows - fromb, r, x * 7 + y)
+			if i >= ww - ins - 5:
+				c = Color(c.r * 0.74, c.g * 0.7, c.b * 0.85)
+			n_px(X + i, Y + top + j, c)
+	if ridge:
+		var ri: int = mini((rows - 1) * 2 + 1, 9) - 1
+		n_rect(X + ri, Y, ww - ri * 2, 5, WOOD[1].lerp(WOOD[2], 0.6)); n_rect(X + ri, Y, ww - ri * 2, 2, WOOD[1])
+		n_rect(X + ri, Y + 4, ww - ri * 2, 1, WOOD[2].darkened(0.3))
+	n_rect(X, Y + hh - 4, ww, 4, WOOD[1].lerp(WOOD[2], 0.6)); n_rect(X, Y + hh - 4, ww, 1, WOOD[0])
+	n_rect(X, Y + hh - 1, ww, 1, WOOD[2].darkened(0.3))
 
 
-## 앞으로 박공이 보이는 지붕 (세모 면 + 양쪽 지붕 띠)
+## 앞으로 박공이 보이는 지붕 (세모 면 + 두꺼운 지붕 띠)
 func roof_gable(x: int, y: int, w: int, h: int, m: Array, face: Array = PLASTER) -> void:
 	var X: float = x * S
 	var Y: int = y * S
 	var ww: float = w * S
 	var hh: int = h * S
 	var cx: float = X + ww / 2.0
-	n_poly([Vector2(X - S, Y + hh), Vector2(cx, Y), Vector2(X + ww + S, Y + hh)], m[0])
-	for j in range(Y, Y + hh):
-		for i in range(int(X) - S, int(X + ww) + S):
-			if n_get(i, j) == m[0]:
-				n_px(i, j, _shingle(m, i - int(X), (j - Y) / 4, (j - Y) % 4, x * 5 + y))
-	var ins: float = 3.0 * S
-	n_poly([Vector2(X + ins, Y + hh), Vector2(cx, Y + 4 * S), Vector2(X + ww - ins, Y + hh)], face[0])
-	# 박공 면: 위 그늘 · 가로 판자 결
-	for j in range(Y + 4 * S, Y + hh):
-		for i in range(int(X + ins), int(X + ww - ins)):
-			if n_get(i, j) == face[0]:
-				if j < Y + 4 * S + 5 or (j - Y) % 5 == 0 or hsh(i, j, 21) % 23 == 0:
-					n_px(i, j, face[1])
-	n_line(int(X) - S, Y + hh - 1, int(cx) - 1, Y, m[0].lightened(0.25), 2)
-	n_line(int(X) + 1, Y + hh - 1, int(cx) - 1, Y + 2, m[2], 1)
-	n_line(int(X + ww) + S - 1, Y + hh - 1, int(cx), Y, m[2], 2)
-	n_line(int(X + ww) - 2, Y + hh - 1, int(cx), Y + 2, m[2], 1)
-	n_rect(int(X) - S, Y + hh, int(ww) + 2 * S, 2, m[2])
+	var band: float = 9.0 if ww > 34 else 6.0
+	for j in hh + 2:
+		var half: float = (ww / 2.0 + S + 1) * float(j + 1) / float(hh + 2)
+		for i in range(int(floor(cx - half)), int(ceil(cx + half))):
+			var d: float = half - absf(i + 0.5 - cx)      # 지붕 바깥선에서 안쪽으로
+			var c: Color
+			if d < band:
+				var left: bool = i + 0.5 < cx
+				var on: bool = (j / 7) % 2 == 0
+				c = (m[0] if on else m[0].lerp(m[1], 0.6)) if left else (m[1] if on else m[1].lerp(m[2], 0.45))
+				if j % 7 == 6:
+					c = m[2]
+				elif d < 2.0:
+					c = m[0].lightened(0.2) if left else m[1]
+				elif d > band - 2.0:
+					c = m[2]
+			else:
+				c = face[1] if j < hh * 0.55 else face[0].lerp(face[1], 0.35)
+				if d < band + 3.0:
+					c = face[2]
+			n_px(i, Y + j, c)
+	n_rect(int(X + band), Y + hh - 1, int(ww - band * 2), 3, WOOD[2])
 
 
-## 원뿔 지붕
+## 원뿔 지붕: 굵은 가로 띠
 func roof_cone(cx: float, y: int, w: int, h: int, m: Array) -> void:
 	var C: float = cx * S
 	var Y: int = y * S
 	var ww: float = w * S
 	var hh: int = h * S
-	n_poly([Vector2(C - ww / 2.0, Y + hh), Vector2(C, Y), Vector2(C + ww / 2.0, Y + hh)], m[0])
-	n_poly([Vector2(C, Y + hh), Vector2(C, Y), Vector2(C + ww / 2.0, Y + hh)], m[1])
-	for j in range(Y + 3, Y + hh, 4):
-		for i in range(int(C - ww / 2.0), int(C + ww / 2.0) + 1):
-			var o: Color = n_get(i, j)
-			if o == m[0] or o == m[1]:
-				n_px(i, j, o.darkened(0.18))
-	n_poly([Vector2(C - 2, Y + hh), Vector2(C, Y), Vector2(C - ww / 4.0, Y + hh)], m[0].lightened(0.12))
-	n_rect(int(C - ww / 2.0), Y + hh, int(ww) + 2, 2, m[2])
+	for j in hh:
+		var half: float = maxf(1.0, ww / 2.0 * (j + 1) / hh)
+		for i in range(int(floor(C - half)), int(ceil(C + half))):
+			var u: float = (i + 0.5 - C) / half
+			var c: Color = m[0] if u < -0.1 else m[1]
+			if u < -0.55:
+				c = m[0].lightened(0.15)
+			elif u > 0.6:
+				c = m[1].lerp(m[2], 0.5)
+			var rr: int = (hh - 1 - j) % 8
+			if rr == 0 and j > 5:
+				c = m[2]
+			elif rr <= 2 and j > 5 and u < 0.6:
+				c = c.lightened(0.1)
+			elif j > 5 and (int(i - C) + ((hh - 1 - j) / 8 % 2) * 4 + 80) % 8 == 0:
+				c = m[2].lerp(m[1], 0.4)
+			n_px(i, Y + j, c)
+	n_rect(int(C - ww / 2.0) - 1, Y + hh, int(ww) + 2, 3, WOOD[1].lerp(WOOD[2], 0.6)); n_rect(int(C - ww / 2.0) - 1, Y + hh, int(ww) + 2, 1, WOOD[0])
 
 
 ## 창: 나무 틀 + 파란 유리 + 빛 반사 + 십자 창살 + 창턱 (lit = 안에 따뜻한 불빛)
-func window(x: int, y: int, w: int = 3, h: int = 3, lit: bool = true) -> void:
-	var X: int = x * S
-	var Y: int = y * S
-	var ww: int = w * S
-	var hh: int = h * S
-	var fr: Color = WOOD[2].darkened(0.25)
-	n_rect(X - 2, Y - 2, ww + 4, hh + 4, fr)
-	n_rect(X - 1, Y - 1, ww + 2, 1, WOOD[1])
-	for j in hh:
-		for i in ww:
-			var t: float = float(j) / float(maxi(hh - 1, 1))
-			n_px(X + i, Y + j, GLASS[2].lerp(GLASS[1], clampf(t * 1.6, 0.0, 1.0)))
-	for k in mini(ww, hh):
-		if k + 1 < hh:
-			n_px(X + k, Y + hh - 2 - k, GLASS[0])
-	if lit:
-		n_rect(X + ww - 2, Y + hh - 2, 2, 2, LIT)
-	if ww >= 5:
-		n_rect(X + ww / 2, Y, 1, hh, fr)
-	if hh >= 6:
+func window(x: int, y: int, w: int = 3, h: int = 3, _lit: bool = true) -> void:
+	# 자리 가운데는 그대로, 크기는 조금 키움 (안에 따뜻한 불빛)
+	var ww: int = w * S + 2
+	var hh: int = h * S + 3
+	var X: int = x * S - 1
+	var Y: int = y * S - 2
+	n_rect(X - 1, Y - 1, ww + 2, hh + 2, DARK)
+	n_rect(X, Y, ww, hh, LIT2)
+	n_rect(X, Y, ww, maxi(2, hh * 4 / 11), LIT)
+	n_rect(X + 1, Y + 1, mini(3, ww / 2 - 1), 2, Color("fff6c8"))
+	n_rect(X, Y + hh - 3, ww, 3, FIRE[2])
+	var fr: Color = WOOD[1].lerp(WOOD[2], 0.7)
+	if ww >= 6:
+		n_rect(X + ww / 2 - 1, Y, 2, hh, fr)
+	if hh >= 8:
 		n_rect(X, Y + hh / 2, ww, 1, fr)
-	n_rect(X - 2, Y + hh + 2, ww + 4, 2, WOOD[0])   # 창턱
-	n_rect(X - 2, Y + hh + 3, ww + 4, 1, WOOD[1])
+	n_rect(X - 2, Y + hh + 1, ww + 4, 2, WOOD[2]); n_rect(X - 2, Y + hh + 1, ww + 4, 1, WOOD[1])
 
 
 ## 문: 판자 + 테 + 쇠띠 + 손잡이 + 돌 문턱. 높이는 사람 키에 맞게 예전의 1.5배 (위로 늘림)
 func door(x: int, y: int, w: int = 4, h: int = 6, m: Array = WOOD) -> void:
-	var ww: int = w * S
+	var ww: int = w * S + 2
 	var hh: int = int(h * S * 1.5)
-	var X: int = x * S
+	var X: int = x * S - 1
 	var Y: int = (y + h) * S - hh
-	var fr: Color = m[2].darkened(0.35)
-	n_rect(X - 2, Y - 2, ww + 4, hh + 2, fr)
-	n_rect(X - 1, Y - 3, ww + 2, 1, fr)
-	for i in ww:
-		var k: int = i % 3
-		var col: Color = m[1] if k != 2 else m[2]
-		if k == 0:
-			col = m[1].lerp(m[0], 0.5)
-		for j in hh:
-			n_px(X + i, Y + j, col)
-	n_rect(X, Y, ww, 2, m[2].darkened(0.2))
-	n_rect(X, Y + hh / 4, ww, 1, DSTONE[2]); n_rect(X, Y + hh * 3 / 4, ww, 1, DSTONE[2])
-	n_rect(X + ww - 3, Y + hh / 2, 2, 2, GOLD); n_px(X + ww - 3, Y + hh / 2 + 1, LIT2)
-	n_rect(X - 2, Y + hh, ww + 4, 2, STONE[1]); n_rect(X - 2, Y + hh, ww + 4, 1, STONE[0])
+	n_rect(X - 2, Y - 1, ww + 4, hh + 1, DARK)
+	n_rect(X - 1, Y - 2, ww + 2, 1, DARK)
+	n_rect(X, Y + 1, ww, hh - 1, m[1]); n_rect(X + 1, Y, ww - 2, 1, m[1])
+	n_rect(X, Y + 1, 2, hh - 1, m[0]); n_rect(X + ww - 2, Y + 1, 2, hh - 1, m[2])
+	n_rect(X + ww / 2 - 1, Y + 1, 1, hh - 1, m[2])
+	n_rect(X, Y + hh / 4 + 2, ww, 2, DSTONE[2]); n_rect(X, Y + hh * 3 / 4, ww, 2, DSTONE[2])
+	if hh >= 16:
+		n_rect(X + 2, Y + 2, ww - 4, 2, LIT2)
+	n_rect(X + ww - 4, Y + hh / 2, 2, 2, GOLD)
+	n_rect(X - 3, Y + hh, ww + 6, 3, STONE[1]); n_rect(X - 3, Y + hh + 2, ww + 6, 1, DSTONE[1])
 
 
 func chimney(x: int, y: int, h: int = 5, m: Array = STONE, smoke: bool = true) -> void:
-	var X: int = x * S
+	var X: int = x * S - 1
 	var Y: int = y * S
 	var hh: int = h * S
-	n_rect(X, Y, 3 * S, hh, m[1])
-	for j in hh:
-		for i in 3 * S:
-			if j % 3 == 2 or (i + (j / 3) % 2 * 2) % 4 == 0:
-				n_px(X + i, Y + j, m[1].lerp(m[2], 0.6))
-	n_rect(X, Y, 1, hh, m[0]); n_rect(X + 3 * S - 1, Y, 1, hh, m[2])
-	n_rect(X - S, Y, 5 * S, 2, m[2])
-	n_rect(X - S, Y - 2, 5 * S, 2, m[0])
+	n_rect(X, Y, 8, hh, m[2]); n_rect(X, Y, 3, hh, m[1]); n_rect(X + 7, Y, 1, hh, m[2].darkened(0.35))
+	for j in range(5, hh - 1, 6):
+		n_rect(X + (3 if (j / 6) % 2 == 0 else 1), Y + j, 4, 1, m[2].darkened(0.35))
+	n_rect(X - 2, Y - 3, 12, 4, m[1]); n_rect(X - 2, Y - 3, 12, 2, m[0]); n_rect(X - 2, Y + 1, 12, 1, m[2].darkened(0.35))
 	if smoke:
 		circle(x + 1.5, y - 3.5, 1.6, SMOKE[0])
 		circle(x + 3.0, y - 6.0, 2.0, SMOKE[1])
@@ -441,12 +430,9 @@ func barrel(x: int, y: int) -> void:
 	var X: int = x * S
 	var Y: int = y * S
 	n_rect(X, Y, 8, 10, WOOD[1])
-	for i in 8:
-		if i % 3 == 0:
-			n_rect(X + i, Y, 1, 10, WOOD[1].lerp(WOOD[0], 0.5))
 	n_rect(X, Y, 2, 10, WOOD[0]); n_rect(X + 6, Y, 2, 10, WOOD[2])
-	n_rect(X, Y + 2, 8, 1, DSTONE[2]); n_rect(X, Y + 7, 8, 1, DSTONE[2])
-	n_rect(X + 1, Y, 6, 1, WOOD[2])
+	n_rect(X, Y + 3, 8, 1, DSTONE[2]); n_rect(X, Y + 7, 8, 1, DSTONE[2])
+	n_rect(X + 1, Y, 6, 2, WOOD[2])
 	_nbox(X - 1, Y - 1, 10, 12, OUT)
 
 
@@ -454,12 +440,10 @@ func crate(x: int, y: int, s: int = 5) -> void:
 	var X: int = x * S
 	var Y: int = y * S
 	var ss: int = s * S
-	n_rect(X, Y, ss, ss, WOOD[1])
-	for j in range(0, ss, 3):
-		n_rect(X, Y + j, ss, 1, WOOD[1].lerp(WOOD[2], 0.4))
-	n_rect(X, Y, ss, 2, WOOD[0]); n_rect(X, Y + ss - 2, ss, 2, WOOD[2])
-	n_rect(X, Y, 2, ss, WOOD[0].lerp(WOOD[1], 0.5)); n_rect(X + ss - 2, Y, 2, ss, WOOD[2])
-	n_line(X + 1, Y + 2, X + ss - 2, Y + ss - 3, WOOD[2], 2)
+	n_rect(X, Y, ss, ss, WOOD[2])
+	n_rect(X, Y, ss, 2, WOOD[0]); n_rect(X, Y + ss - 2, ss, 2, WOOD[1])
+	n_rect(X, Y, 2, ss, WOOD[1]); n_rect(X + ss - 2, Y, 2, ss, WOOD[1])
+	n_rect(X + 2, Y + ss / 2 - 1, ss - 4, 2, WOOD[1])
 	_nbox(X - 1, Y - 1, ss + 2, ss + 2, OUT)
 
 
@@ -473,22 +457,14 @@ func yard(x: int, y: int, w: int, h: int, m: Array = DIRT) -> void:
 	var Y: int = y * S
 	var ww: int = w * S
 	var hh: int = h * S
-	n_rect(X, Y, ww, hh, m[1])
-	for j in hh:
-		for i in ww:
-			var s: int = hsh(X + i, Y + j, 22) % 37
-			if s == 0:
-				n_px(X + i, Y + j, m[0])
-			elif s == 1:
-				n_px(X + i, Y + j, m[2])
-	for k in range(0, ww * hh, 90):
-		var s: int = hsh(X + k, Y, 23)
-		var ix: int = X + 1 + s % maxi(ww - 4, 1)
-		var iy: int = Y + 1 + (s >> 5) % maxi(hh - 3, 1)
-		n_rect(ix, iy, 2, 1, STONE[0]); n_rect(ix, iy + 1, 2, 1, STONE[2])
-	n_rect(X, Y, ww, 2, m[2])
-	n_rect(X, Y + hh - 2, ww, 2, m[2])
-	n_rect(X, Y, 2, hh, m[2]); n_rect(X + ww - 2, Y, 2, hh, m[2])
+	n_rect(X + 2, Y, ww - 4, hh, m[1]); n_rect(X, Y + 2, ww, maxi(hh - 4, 1), m[1])
+	for k in maxi(1, ww * hh / 260):        # 큼직한 얼룩만 몇 개
+		var s: int = hsh(X + k * 7, Y, 23)
+		var ix: int = X + 3 + s % maxi(ww - 10, 1)
+		var iy: int = Y + 2 + (s >> 5) % maxi(hh - 6, 1)
+		n_rect(ix + 1, iy, 3, 1, m[1].lerp(m[2], 0.45)); n_rect(ix, iy + 1, 5, 1, m[1].lerp(m[2], 0.45))
+	n_rect(X + 2, Y, ww - 4, 1, m[0])
+	n_rect(X + 2, Y + hh - 2, ww - 4, 2, m[2])
 
 
 ## 깃발 (기둥 + 천)
@@ -506,8 +482,7 @@ func banner(x: int, y: int, h: int, m: Array) -> void:
 ## 매단 간판 (테두리 + 바탕색), 안에 그림은 부른 쪽이
 func sign_board(x: int, y: int, w: int, h: int, bg: Color = PLASTER[0]) -> void:
 	rect(x, y, w, h, bg)
-	n_rect(x * S, (y + h) * S - 2, w * S, 2, bg.darkened(0.15))
-	n_rect(x * S, y * S, w * S, 1, bg.lightened(0.2))
+	n_rect(x * S, (y + h) * S - 2, w * S, 2, bg.darkened(0.2))
 	_nbox(x * S - 2, y * S - 2, w * S + 4, h * S + 4, OUT)
 	_nbox(x * S - 1, y * S - 1, w * S + 2, h * S + 2, WOOD[1])
 
@@ -517,29 +492,20 @@ func bush(x: float, y: float, r: float = 3.0, m: Array = GREEN) -> void:
 	var cx: float = x * S
 	var cy: float = y * S
 	var rr: float = r * S
+	n_circle(cx, cy, rr + 1, OUT)
 	n_circle(cx, cy, rr, m[2])
-	n_circle(cx - rr * 0.15, cy - rr * 0.2, rr * 0.82, m[1])
-	n_circle(cx - rr * 0.35, cy - rr * 0.4, rr * 0.45, m[0])
-	for k in int(rr * 1.5):
-		var s: int = hsh(int(cx) + k, int(cy), 25)
-		var a: float = float(s % 628) / 100.0
-		var d: float = rr * (0.3 + float((s >> 10) % 60) / 100.0)
-		var qx: int = int(cx + cos(a) * d)
-		var qy: int = int(cy + sin(a) * d)
-		if n_get(qx, qy).a > 0:
-			n_px(qx, qy, m[0] if qy < cy else m[2])
+	n_circle(cx - rr * 0.12, cy - rr * 0.2, rr * 0.8, m[1])
+	n_circle(cx - rr * 0.35, cy - rr * 0.42, rr * 0.4, m[0])
 
 
 func flowers(x: int, y: int, w: int, colors: Array) -> void:
 	var X: int = x * S
 	var Y: int = y * S
-	n_rect(X, Y + 2, w * S, 2, GREEN[1])
-	for i in w * S:
-		if i % 2 == 0:
-			n_px(X + i, Y + 3, GREEN[2])
-	for i in range(1, w * S - 1, 3):
-		var c: Color = colors[(i / 3) % colors.size()]
-		n_px(X + i, Y, c); n_px(X + i - 1, Y + 1, c); n_px(X + i + 1, Y + 1, c); n_px(X + i, Y + 1, GOLD if c != GOLD else WHITE)
+	n_rect(X, Y + 2, w * S, 2, GREEN[1]); n_rect(X, Y + 4, w * S, 1, WOOD[2])
+	var k: int = 0
+	for i in range(0, w * S - 1, 4):
+		n_rect(X + i, Y + 1, 2, 2, colors[k % colors.size()])
+		k += 1
 
 
 func lantern(x: int, y: int, c: Color = LIT) -> void:
@@ -561,7 +527,18 @@ func glow(x: float, y: float, r: float, c: Color) -> void:
 		circle(x, y, r * (1.0 - k * 0.3), Color(c.r, c.g, c.b, 0.25 + k * 0.2))
 
 
-## 바깥 테두리: 불투명 칸 옆 투명 칸을, 옆 색을 어둡게 한 색으로 (색 있는 테두리)
+## 초승달 장식 (밤의 영애의 표시): 가운데 x, 위 y — 실제 픽셀
+func moon(X: int, Y: int) -> void:
+	for j in 12:
+		for i in 12:
+			var a: float = Vector2(i + 0.5 - 5.5, j + 0.5 - 5.5).length()
+			var b: float = Vector2(i + 0.5 - 9.0, j + 0.5 - 2.5).length()
+			if a <= 5.6 and b > 5.0:
+				n_px(X + i, Y + j, Color("fff0a8") if i < 3 and j < 7 else GOLD)
+	n_rect(X + 5, Y + 11, 3, 4, STONE[1])
+
+
+## 바깥 테두리: 검은 보라 한 색 (그림이 또렷하게)
 func outline() -> void:
 	var src: Image = img.duplicate()
 	for y in H:
@@ -571,6 +548,18 @@ func outline() -> void:
 			for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
 				var q: Vector2i = Vector2i(x, y) + d
 				if q.x >= 0 and q.y >= 0 and q.x < W and q.y < H and src.get_pixel(q.x, q.y).a > 0.9:
-					var nb: Color = src.get_pixel(q.x, q.y)
-					img.set_pixel(x, y, Color(nb.r, nb.g, nb.b, 1.0).darkened(0.62).lerp(OUT, 0.55))
+					img.set_pixel(x, y, OUT)
 					break
+
+
+## 밤 불빛 그림: 창 · 등불 · 불 색만 남김 (없으면 null)
+func lights() -> Image:
+	var out := Image.create(W, H, false, Image.FORMAT_RGBA8)
+	var n: int = 0
+	for y in H:
+		for x in W:
+			var c: Color = img.get_pixel(x, y)
+			if c.a > 0.9 and GLOWS.has(c.to_html(false)):
+				out.set_pixel(x, y, c)
+				n += 1
+	return out if n >= 4 else null

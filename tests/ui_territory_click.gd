@@ -95,6 +95,9 @@ func _key(code: Key) -> void:
 		e.pressed = pressed
 		root.push_input(e)
 		await process_frame
+	if code == KEY_ESCAPE and root.find_child("PausePanel", true, false) != null:  # 닫을 것이 없던 Esc = 일시정지 메뉴 (C-207) → 바로 돌아감
+		root.find_child("PauseResume", true, false).pressed.emit()
+		await process_frame
 
 
 func _rect(c: Control) -> Rect2:
@@ -210,14 +213,17 @@ func _run() -> void:
 	await _press(scene._todo_toggle)
 	_check(scene._todo_box.visible, "할 일 제목 누름 → 다시 펼침")
 	await _press(scene.find_child("MenuButton", true, false))
-	_check(hud.popup.visible and _find_button(hud.popup, "사건 기록 전체") != null and _find_button(hud.popup, "집사 지침") != null, "≡ 메뉴에 사건 기록 전체 · 집사 지침")
+	_check(root.find_child("PausePanel", true, false) != null and paused and root.find_child("PauseSave", true, false) != null and root.find_child("DirectiveButton", true, false) != null, "≡ → 일시정지 메뉴 (C-207)")
+	root.find_child("MenuLog", true, false).pressed.emit()
+	await process_frame
+	_check(root.find_child("PausePanel", true, false) == null and not paused and hud.popup.visible, "메뉴의 「사건 기록」 → 기록 창 · 게임 다시 흐름")
 	hud.close_popup()
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
 	var castle_px: Vector2 = grid.cell_to_screen(scene._t.castle_center())
 	var lord_px: Vector2 = grid.cell_to_screen(scene._lord_draw)
 	_check(scene._t.map.size() == Vector2i(256, 256) and grid.cell_size() == 32.0 and lord_px.distance_to(grid.size / 2.0) < 2.0 and castle_px.distance_to(grid.size / 2.0) < 200.0,
-		"처음엔 256 지도, 3배 (C-073), 성문 앞 영주가 가운데 (C-017: 칸 %d, 영주 %s)" % [grid.cell_size(), lord_px])
+		"처음엔 256 지도, 3배 (C-073), 갈림길 영주가 가운데 (C-017: 칸 %d, 영주 %s)" % [grid.cell_size(), lord_px])
 	# C-091: 영지 미니맵 · 큰 지도(M) 없음
 	var ui_count: int = scene._ui_root.get_child_count()
 	var origin_was: Vector2 = grid.origin
@@ -396,7 +402,7 @@ func _run() -> void:
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 성문 앞 가운데 2배로 (C-019 · C-073)")
+	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 갈림길 가운데 2배로 (C-019 · C-073)")
 	var cam_before: Vector2 = grid.origin
 	Input.action_press("camera_down")
 	await process_frame
@@ -436,8 +442,8 @@ func _run() -> void:
 	for res: String in Logistics.STORED:
 		scene._t.rules.cellar_storage[res] = 99999
 	scene._refresh()
-	_check(hud._cells.wood.panel.tooltip_text.begins_with("나무류 %d" % scene._t.logistics.group_total("wood")) and hud._cells.gold.panel.tooltip_text == "금화 %d" % scene._t.gold,
-		"툴팁: 묶음 합계 · 금화는 숫자만 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
+	_check(hud._cells.wood.panel.tooltip_text.begins_with("나무류 %d" % scene._t.logistics.group_total("wood")) and hud._cells.gold.panel.tooltip_text == "금화 %d\n누르면 금고 창" % scene._t.gold,
+		"툴팁: 묶음 합계 · 금화는 숫자와 금고 창 (%s · %s)" % [hud._cells.wood.panel.tooltip_text, hud._cells.gold.panel.tooltip_text])
 	_check(hud._cells.food.panel.tooltip_text.begins_with("식량 %d — 바로 먹을 수 있는 것\n" % scene._t.edible()) and hud._cells.food.panel.tooltip_text.contains("세바스의 빵") and hud._cells.food.panel.tooltip_text.contains("하루에 먹는 양"),
 		"식량 툴팁: 합계 + 어디에 있는지 + 하루에 먹는 양 (C-067) (%s)" % hud._cells.food.panel.tooltip_text.replace("\n", " / "))
 	# Tab 저장소 현황 (C-042): 누르는 동안 / ≡ 설정에서 토글
@@ -581,21 +587,30 @@ func _run() -> void:
 	var greta: Dictionary = movers[-1] if not movers.is_empty() else scene._t.book.people[1]
 	for i in 3:  # 완공 뒤 미뤄 둔 창 새로 그리기가 끝날 때까지 (C-153: 공사가 길어 완공 순간이 바로 앞)
 		await process_frame
-	var kick: Button = _find_button(scene._side, "%s 내보내기" % greta.name)
-	_check(kick != null, "오두막 창: 자동으로 들어온 %s → 「내보내기」" % greta.name)
+	for i in 12:  # 창 새로 그리기가 다 끝난 뒤 (누르는 도중 버튼이 바뀌지 않게)
+		await process_frame
+	_check(scene._side.find_child("HomeCard_%d" % int(greta.id), true, false) != null and _find_button(scene._side, "%s 내보내기" % greta.name) == null, "오두막 창: 일터처럼 얼굴 카드 (%s) · 「내보내기」 목록 없음 (C-204)" % greta.name)
+	var kick: Button = scene._side.find_child("HomeMinus", true, false) as Button
+	_check(kick != null and not kick.disabled, "「사는 사람」 줄에 [−] [+]")
 	if kick != null:
-		for i in 12:  # 창 새로 그리기가 다 끝난 뒤 (누르는 도중 버튼이 바뀌지 않게)
-			await process_frame
-		await process_frame  # 완공 뒤 창을 다시 만들 수 있음 (C-178: 걷기가 빨라져 그 프레임이 겹침) → 누르기 직전에 다시 찾음
-		kick = _find_button(scene._side, "%s 내보내기" % greta.name)
+		var last: Dictionary = scene._t.book.residents_of(int(built.uid))[-1]
 		await _press(kick)
-		_check(greta.home == 0 and greta.home_pref == -1, "내보내기 → 집 없음 · 노숙 (직접 정함)")
-	await process_frame
-	var take_in: Button = _find_button(scene._side, "%s (지금 집 없음)" % greta.name)
-	_check(take_in != null and take_in.text.contains("기분"), "「들이기」 목록에 %s + 기분 미리보기 (%s)" % [greta.name, take_in.text if take_in != null else "없음"])
+		_check(last.home == 0 and last.home_pref == -1, "[−] → 마지막 사람을 내보냄 (노숙 · 직접 정함)")
+		greta = last
+	for i in 3:
+		await process_frame
+	var take_in: Button = scene._side.find_child("HomePlus", true, false) as Button
+	_check(take_in != null and not take_in.disabled and scene._side.find_child("BedSlot", true, false) != null, "빈자리 카드 「+」 · [+] 켜짐")
 	if take_in != null:
 		await _press(take_in)
-		_check(greta.home == built.uid and greta.home_pref == greta.home, "들이기 클릭 → 그 집으로 (직접 고른 집)")
+		await process_frame
+		var pick: Button = scene._picker.find_child("Pick_%d" % int(greta.id), true, false) as Button
+		_check(scene._picker.visible and pick != null and pick.tooltip_text.contains("기분") and pick.find_child("RestTag", true, false) != null, "[+] → 옆에 영지민 목록 (노숙 중 · 기분 변화)")
+		if pick != null:
+			await _press(pick)
+			_check(greta.home == built.uid and greta.home_pref == greta.home, "고르면 그 집으로 (직접 고른 집)")
+		scene._picker.hide_list()
+		await process_frame
 	await _click(_cell(grid, Vector2(18.5, 18.5)), MOUSE_BUTTON_RIGHT)
 	await _click(_cell(grid, Vector2(28.5, 14.5)))
 	_check(scene._selected_uid == built.uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
@@ -1286,13 +1301,13 @@ func _view16(grid: Control) -> void:
 	await process_frame
 
 
-## C-014: 오늘 새벽 목욕한 혈족이 지도에서 성문 → 목욕탕으로 걸어감, 동료 창에 혈족 기분
+## C-014: 오늘 새벽 목욕한 혈족이 지도에서 갈림길 → 목욕탕으로 걸어감, 동료 창에 혈족 기분
 func _test_blood_bath(scene: Control) -> void:
 	print("[C-014 피의 목욕탕]")
 	var t: TerritoryLogic = scene._t
 	var gate: Vector2 = Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 	var spot: Vector2i = Vector2i(-1, -1)
-	for r in range(4, 30):  # 성문 근처 3×3 빈 땅
+	for r in range(4, 30):  # 갈림길 근처 3×3 빈 땅
 		for dy in range(-r, r + 1):
 			for dx in [-r, r]:
 				var p := Vector2i(gate) + Vector2i(dx, dy)
@@ -1544,7 +1559,7 @@ func _test_fell(scene: Control) -> void:
 		var move_button: Button = await open_move.call()
 		_check(move_button != null and not move_button.disabled and move_button.get_parent().find_child("DemolishButton", false, false) != null, "건물 창 「이동」 버튼 (「철거」 옆)")
 		await _press(move_button)
-		_check(scene._mode == scene.Mode.MOVE and scene._selected_uid == 0 and not ConfirmBox.is_open() and scene._prompt.text.contains("옮기기"), "「이동」 → 옮기기 도구, 건물 창 닫힘 (%s)" % scene._prompt.text)
+		_check(scene._mode == scene.Mode.MOVE and scene._selected_uid == 0 and root.find_child("ConfirmPanel", true, false) == null and scene._prompt.text.contains("옮기기"), "「이동」 → 옮기기 도구, 건물 창 닫힘 (%s)" % scene._prompt.text)
 		await _key(KEY_ESCAPE)
 		_check(scene._mode == scene.Mode.SELECT and mv.pos == mv_from, "Esc = 취소, 건물 그대로")
 		var spot := Vector2i(-1, -1)
@@ -1569,7 +1584,7 @@ func _test_fell(scene: Control) -> void:
 		if spot.x >= 0:
 			var gold_mv: int = t.gold
 			await _click(grid.global_position + grid.cell_to_screen(Vector2(spot) + Vector2(0.3, 0.3)))
-			_check(mv.pos == spot and t.gold == gold_mv and not ConfirmBox.is_open(), "빈 땅 클릭 → 바로 옮김 · 무료 · 확인 창 없음 (%s → %s)" % [mv_from, mv.pos])
+			_check(mv.pos == spot and t.gold == gold_mv and root.find_child("ConfirmPanel", true, false) == null, "빈 땅 클릭 → 바로 옮김 · 무료 · 확인 창 없음 (%s → %s)" % [mv_from, mv.pos])
 			_check(scene._mode == scene.Mode.SELECT and scene._selected_uid == int(mv.uid), "옮긴 뒤 그 건물 창이 다시 열림")
 	# 건물 철거 (C-071): 확인 창 → 아니오면 그대로 · 예면 헐림
 	scene._set_mode(scene.Mode.DEMOLISH)
@@ -1580,7 +1595,7 @@ func _test_fell(scene: Control) -> void:
 		var dq: String = (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text if ConfirmBox.is_open() else ""
 		_check(dq.contains("철거하시겠습니까") and not t.by_uid(target.uid).is_empty(), "건물 철거 → 확인 창 (%s)" % dq)
 		await _key(KEY_ESCAPE)
-		_check(not ConfirmBox.is_open() and not t.by_uid(target.uid).is_empty() and scene._mode == scene.Mode.DEMOLISH, "Esc = 아니오 → 건물 그대로 · 철거 도구는 쥔 채")
+		_check(root.find_child("ConfirmPanel", true, false) == null and not t.by_uid(target.uid).is_empty() and scene._mode == scene.Mode.DEMOLISH, "Esc = 아니오 → 건물 그대로 · 철거 도구는 쥔 채")
 		scene._ask_demolish(target)
 		await process_frame
 		await _key(KEY_ENTER)
@@ -1958,6 +1973,7 @@ func _test_seat_picker(scene: Control) -> void:
 		var move_row: Button = picker.find_child("Sup_" + sup_id, true, false)
 		var labels: Array = move_row.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 		_check(labels.has("%s 감독 중 → 옮김" % TerritoryLogic.building_data(shop.id).display_name), "목록: 「○○ 감독 중 → 옮김」 (%s)" % [labels])
+		scene._opening_wait = 60.0  # 서장 완료 줄이 안내 줄을 덮지 않게 (0.5초마다 봄)
 		await _click(_rect(move_row).get_center())
 		await process_frame
 		_check(String(other.assigned) == sup_id and String(shop.assigned) == "", "옮기면 원래 건물 감독 칸이 빔")
@@ -2250,7 +2266,7 @@ func _test_meal_sleep(scene: Control) -> void:
 	await _click(_rect(hud._sleep_button).get_center())
 	await process_frame
 	_check(ConfirmBox.is_open() and String(ConfirmBox.current.find_child("ConfirmYes", true, false).text) != "", "[즉시 취침] → 확인 창")
-	if not ConfirmBox.is_open():
+	if root.find_child("ConfirmPanel", true, false) == null:
 		return
 	await _press(ConfirmBox.current.find_child("ConfirmYes", true, false))
 	await process_frame
@@ -2335,7 +2351,7 @@ func _test_shop(scene: Control) -> void:
 	scene._minute = keep_minute
 
 
-## C-099: 성문 면접 「모험가 지원자」 카드 → [모험가로 받기] (빈 침대가 있을 때만) → 모험가 목록
+## C-099: 갈림길 면접 「모험가 지원자」 카드 → [모험가로 받기] (빈 침대가 있을 때만) → 모험가 목록
 func _test_hunter_gate(scene: Control) -> void:
 	print("[모험가 지원자 C-099]")
 	var t: TerritoryLogic = scene._t
@@ -2364,7 +2380,7 @@ func _test_hunter_gate(scene: Control) -> void:
 	if run.hunter_list.is_empty():
 		run.add_hunter(1, "warrior")
 	if run.hunter_waiting.is_empty():
-		run.hunter_waiting.append({"star": 2, "job": "archer", "name": "새동료", "named": "", "why": "성문 면접"})
+		run.hunter_waiting.append({"star": 2, "job": "archer", "name": "새동료", "named": "", "why": "갈림길 면접"})
 	var new_name: String = String(run.hunter_waiting[0].name)
 	var out_id: String = String(run.hunter_list[0].id)
 	var count: int = run.hunter_list.size()
@@ -2412,7 +2428,7 @@ func _test_dark_cart(scene: Control) -> void:
 	screen.refresh()
 	var gold: int = t.gold
 	await _press(screen.find_child("ShopAction", true, false))
-	_check(t.gold < gold and not ConfirmBox.is_open(), "장비는 바로 삼")
+	_check(t.gold < gold and root.find_child("ConfirmPanel", true, false) == null, "장비는 바로 삼")
 	screen.close()
 	layer.queue_free()
 	await process_frame

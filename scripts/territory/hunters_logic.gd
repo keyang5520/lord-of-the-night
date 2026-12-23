@@ -8,13 +8,13 @@ const SPARED: Array[String] = ["well"]
 
 
 ## 웨이브 3개 [{enemies: Array[String], level}]. C-119: 늘 가장 센 판 (심판관 최대 · 레벨 hunters_level)
-## prep: {barrier: 1웨이브 −1명, gate: 성문 레벨 = 1 · 2 · 3웨이브까지 −1명씩 (C-191), informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
+## prep: {barrier: 1웨이브 −1명, gate: 갈림길 레벨 = 1 · 2 · 3웨이브까지 −1명씩 (C-191), informant: 1웨이브 +1명, donation: 2웨이브 사제 없음}
 static func waves(r: TerritoryRules, _stage: int, _count: int, prep: Dictionary) -> Array[Dictionary]:
 	var level: int = r.hunters_level  # C-119: 핵심부 레벨 +2 — 거의 못 이김
 	var w1: Array[String] = ["vigilante", "vigilante", "vigilante"]
 	if bool(prep.get("barrier", false)):
 		w1.pop_back()
-	if bool(prep.get("gate", false)) and w1.size() > 1:  # 성문 (C-057): 1웨이브 적 −1
+	if bool(prep.get("gate", false)) and w1.size() > 1:  # 바리케이드 (C-057): 1웨이브 적 −1
 		w1.pop_back()
 	if bool(prep.get("informant", false)):  # 공포의 길 밀고자 (C-057): 1웨이브 적 +1
 		w1.append("vigilante")
@@ -36,7 +36,7 @@ static func waves(r: TerritoryRules, _stage: int, _count: int, prep: Dictionary)
 
 
 ## 결과 (막은 웨이브 0~3, crusade.md 결과 표). 건물 · 영지민 · 의심 · 보상을 영지에 바로 적용.
-## {lines: 새벽 보고 문장, lord_hp_penalty: 다음 밤 영주 최대 HP −%, blood}
+## {lines: 새벽 소식 문장, lord_hp_penalty: 다음 밤 영주 최대 HP −%, blood}
 static func apply_result(t: TerritoryLogic, held: int, prep: Dictionary) -> Dictionary:
 	var r: TerritoryRules = t.rules
 	held = clampi(held, 0, 3)

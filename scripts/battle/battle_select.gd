@@ -1,11 +1,14 @@
 extends Control
-## 시작 메뉴: 새 게임(1단계 런: 밤마다 전투 → 귀환 카드 보상) / 이어하기 / 테스트 전투 선택.
+## 개발자 테스트 목록 (타이틀 「개발자 테스트 영지」, C-212): 테스트 영지 · 전투만 런 · 테스트 전투. 타이틀 화면 위에 덮이고 Esc · [뒤로]로 닫힘.
 ## 테스트 전투는 battle.md 12장 + 밤별 고정 구성 (party_cards로 카드 고정).
+
+signal closed
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 
 
 func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()
 	background.color = Color(0.07, 0.06, 0.1)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -21,36 +24,30 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 10)
 	margin.add_child(root)
 
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	root.add_child(top)
+	var back := Button.new()
+	back.name = "TestBack"
+	back.text = "‹ 타이틀로"
+	back.custom_minimum_size = Vector2(120, 44)
+	back.pressed.connect(func() -> void: closed.emit())
+	top.add_child(back)
 	var title := Label.new()
-	title.text = "Lord of the Night — 1단계 프로토타입"
-	title.add_theme_font_size_override("font_size", 26)
-	root.add_child(title)
-
-	var run_row := HBoxContainer.new()
-	run_row.add_theme_constant_override("separation", 12)
-	root.add_child(run_row)
-	var new_game := Button.new()
-	new_game.text = "새 게임 ▶ 1~8일 밤 (검은 숲)"
-	new_game.tooltip_text = "밤마다 검은 숲을 돌아다니며 싸우고, 성으로 귀환하면 스킬 카드를 1장 골라 배운다 (보스 밤은 2장)"
-	new_game.custom_minimum_size = Vector2(220, 56)
-	new_game.pressed.connect(_new_game)
-	run_row.add_child(new_game)
+	title.text = "개발자 테스트 목록"
+	title.add_theme_font_size_override("font_size", 24)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
 	var quick := Button.new()
 	quick.text = "전투만 런 (고정 전투 10개)"
 	quick.tooltip_text = "필드 없이 밤별 전투만 차례로 (빠른 확인용)"
-	quick.custom_minimum_size = Vector2(220, 56)
+	quick.custom_minimum_size = Vector2(220, 44)
 	quick.pressed.connect(_battle_only_run)
-	run_row.add_child(quick)
-	if GameState.has_save():
-		var resume := Button.new()
-		resume.text = "이어하기 (밤 출발 저장)"
-		resume.custom_minimum_size = Vector2(220, 56)
-		resume.pressed.connect(_continue)
-		run_row.add_child(resume)
-	new_game.grab_focus()
+	top.add_child(quick)
+	back.grab_focus()
 
 	var hint := Label.new()
-	hint.text = "테스트 전투 — 밤별 고정 파티·카드로 바로 시작 (저장·보상 없음)"
+	hint.text = "테스트 영지는 지금 저장을 덮어씀 · 테스트 전투는 밤별 고정 파티 · 카드로 바로 시작 (저장 · 보상 없음)"
 	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 	root.add_child(hint)
 
@@ -121,26 +118,15 @@ func _start_test_preset(path: String) -> void:
 	get_tree().change_scene_to_file(GameState.run_scene())
 
 
-func _new_game() -> void:
-	if GameState.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨)
-		ConfirmBox.ask("새 게임을 시작하시겠습니까?", ["지금 저장은 지워집니다"], _start_new_game)
-		return
-	_start_new_game()
-
-
-func _start_new_game() -> void:
-	GameState.start_new_run()
-	get_tree().change_scene_to_file(GameState.run_scene())
-
-
 func _battle_only_run() -> void:
 	GameState.start_new_run(GameState.RUN_PLAN)
 	get_tree().change_scene_to_file(GameState.run_scene())
 
 
-func _continue() -> void:
-	if GameState.load_run():
-		get_tree().change_scene_to_file(GameState.run_scene())
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not ConfirmBox.is_open():
+		get_viewport().set_input_as_handled()
+		closed.emit()
 
 
 func _start(encounter: EncounterData) -> void:

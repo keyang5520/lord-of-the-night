@@ -688,7 +688,7 @@ func _build_ui() -> void:
 func _show_recruit_pick(note: String) -> void:
 	var pick: Dictionary = _run.quests.recruits[0]
 	var picks: Array = pick.get("picks", [])
-	_clear("%s\n\n찾아온 사람들 — 「%s」 소문을 듣고 ★4가 성문에 섰다. 한 명을 고르세요. (고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note, String(pick.title)])
+	_clear("%s\n\n찾아온 사람들 — 「%s」 소문을 듣고 ★4가 갈림길에 섰다. 한 명을 고르세요. (고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note, String(pick.title)])
 	for qid in picks:
 		var qd: QuestData = QuestBoard.data(String(qid))
 		if qd == null:

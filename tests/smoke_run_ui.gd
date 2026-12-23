@@ -32,7 +32,7 @@ func _run() -> void:
 		print("%d일 취침 → 보고 버튼: %s" % [game_state.run.territory_day(), (current_scene._report_box.get_child(-1) as Button).text])
 		current_scene._sleep_quiet()
 		await _frames(10)
-		print("  → ", current_scene.name, " %d일 새벽 보고 %s · 영지민 피로 평균 %d" % [game_state.run.territory_day(), current_scene._report_box.visible, game_state.run.territory.book.average_fatigue()])
+		print("  → ", current_scene.name, " %d일 새벽 소식 %s · 영지민 피로 평균 %d" % [game_state.run.territory_day(), current_scene._report_box.visible, game_state.run.territory.book.average_fatigue()])
 	current_scene._report_box.visible = false
 	current_scene._minute = current_scene.bed_minute()
 	current_scene.show_day_report = true  # 보고 창을 띄워 두고 버튼을 직접 누름
@@ -86,12 +86,12 @@ func _run() -> void:
 	await _frames(10)
 	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
 
-	# 칙령은 건너뛰고 새벽 영지로 (새벽 보고) → 주거지 짓기 → 낮 시작 → 하루 닫기 → 나가지 않고 새벽 (쉰 밤, C-068)
+	# 칙령은 건너뛰고 새벽 영지로 (새벽 소식) → 주거지 짓기 → 낮 시작 → 하루 닫기 → 나가지 않고 새벽 (쉰 밤, C-068)
 	game_state.run.skip_edict()
 	change_scene_to_file(game_state.TERRITORY_SCENE)
 	await _frames(10)
 	var t: TerritoryLogic = game_state.run.territory
-	print("새벽 보고: ", current_scene._report_box.visible)
+	print("새벽 소식: ", current_scene._report_box.visible)
 	print("영지 화면: ", current_scene.name, " 주민 ", t.residents, " 금화 ", t.gold, " 나무 ", t.wood, " 돌 ", t.stone)
 	var built: bool = false
 	for y in 20:
@@ -105,7 +105,7 @@ func _run() -> void:
 	print("집사 보고 창: ", current_scene._report_box.visible)
 	current_scene._rest_at_home()
 	await _frames(10)
-	print("쉬기 → ", current_scene.name, " 새벽 보고 ", current_scene._report_box.visible, " (", game_state.run.territory_day(), "일), 이어하기 화면 ", game_state.run_scene().get_file())
+	print("쉬기 → ", current_scene.name, " 새벽 소식 ", current_scene._report_box.visible, " (", game_state.run.territory_day(), "일), 이어하기 화면 ", game_state.run_scene().get_file())
 
 	game_state.start_new_run(game_state.RUN_PLAN)
 	change_scene_to_file(game_state.run_scene())

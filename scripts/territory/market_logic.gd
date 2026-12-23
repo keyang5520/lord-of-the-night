@@ -284,6 +284,14 @@ func todo_text() -> String:
 	return "상인 계약: %s %d / %d · %s" % [_name(contract.item), mini(_terr().shop.have_of(contract.item), int(contract.qty)), int(contract.qty), "%d일 남음" % days if days > 0 else "오늘 22:00까지"]
 
 
+## 할 일 상자 한 줄 [왼쪽 글, 오른쪽 값] (C-208)
+func todo_parts() -> Array:
+	if offered():
+		return ["상인의 계약 제안", "보기 ›"]
+	var days: int = contract_days_left()
+	return ["상인 계약 · %s" % _name(contract.item), "%d/%d · %s" % [mini(_terr().shop.have_of(contract.item), int(contract.qty)), int(contract.qty), "%d일" % days if days > 0 else "오늘"]]
+
+
 func accept() -> String:
 	if not offered() or not _terr().shop.is_open():
 		return ""

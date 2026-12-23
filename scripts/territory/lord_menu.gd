@@ -418,7 +418,7 @@ func _fill_companions() -> void:
 		var empty: Label = _label("아직 동료가 없습니다" if none else "아직 %s 없습니다" % ("감독관이" if _comp_tab == "sup" else "동료가"), 14, Color(1, 1, 1, 0.8))
 		empty.name = "CompanionsEmpty"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if _comp_tab == "sup" 			else "동료: 길드가 있으면 성문 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
+		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if _comp_tab == "sup" 			else "동료: 길드가 있으면 갈림길 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
 		how.name = "CompanionsHow"
 		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:

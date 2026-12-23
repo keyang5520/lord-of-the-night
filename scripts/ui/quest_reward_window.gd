@@ -124,7 +124,7 @@ func _take(info: Dictionary) -> void:
 func _show_recruits(note: String) -> void:
 	var pick: Dictionary = _run.quests.recruits[0]
 	var picks: Array = pick.get("picks", [])
-	_clear("%s찾아온 사람들 — 「%s」 소문을 듣고 ★4가 성문에 섰다. 한 명을 고르세요.\n(고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note + "\n" if note != "" else "", String(pick.title)])
+	_clear("%s찾아온 사람들 — 「%s」 소문을 듣고 ★4가 갈림길에 섰다. 한 명을 고르세요.\n(고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note + "\n" if note != "" else "", String(pick.title)])
 	if picks.is_empty():
 		_run.quests.recruits.pop_front()
 		next(note)

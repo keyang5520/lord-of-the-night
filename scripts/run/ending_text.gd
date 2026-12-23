@@ -35,7 +35,7 @@ static func lines_for(over: String, day: int) -> PackedStringArray:
 		])
 	if over.begins_with("conquered"):
 		return PackedStringArray([
-			"%s 성문을 넘었다. 방어선은 한 밤을 버티지 못했다." % BattleTypes.josa(String(fin.get("army", "이웃 군대")), "이", "가"),
+			"%s 갈림길을 넘었다. 방어선은 한 밤을 버티지 못했다." % BattleTypes.josa(String(fin.get("army", "이웃 군대")), "이", "가"),
 			"영주 집 지붕에 %s 걸렸다. 영지민들은 새 주인에게 고개를 숙였다." % BattleTypes.josa(String(fin.get("flag", fin.get("symbol", "남의 깃발"))), "이", "가"),
 			"세바스: \"마차는 준비해 뒀습니다. …이번에도, 성은 못 챙겼습니다.\"",
 			"영지는 지도에서 지워졌다. (%d일)" % day,

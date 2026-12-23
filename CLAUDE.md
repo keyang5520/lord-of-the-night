@@ -17,7 +17,7 @@
 | `docs/systems/battle.md` | 전투 규칙 (실시간 · 박자 · 무게 · 영주 카드 · 예고 바, C-051) |
 | `docs/systems/field.md` | 밤 시간(행동 단위) · 새벽 · 귀환 · 피로도 · 밤 저장 |
 | `docs/systems/day-cycle.md` | 하루 순환 (낮 1초 = 1.5분 · 다음 일까지 빨리 감기), 저장, 낮 사건, 달력 |
-| `docs/systems/territory.md` | 영지 (256×256 한 장, 구역 5곳 · C-010), 자원, 건설, 인재 배치, 주민 |
+| `docs/systems/territory.md` | 영지 (폐허 96×60 한 장, 승급하면 땅이 넓어짐 · C-210), 자원, 건설, 인재 배치, 주민 |
 | `docs/systems/rewards.md` | 귀환 보상 화면 (칙령 카드 3장 중 1장, 금색, 하룻밤 1장) |
 | `docs/systems/skill-cards.md` | 레벨업 스킬: 1막 직업 6개, 동료 3·5·7레벨 방향 2개 중 1개 · 8레벨 특기, 스킬 칸, 대기 (초) · 켜지는 조건 |
 | `docs/systems/companion-roster.md` | 1막 동료 6명 (2막 3명), 직업, 영입 흐름 |
@@ -39,7 +39,7 @@
 | `docs/systems/buildings.md` | 1막 건물 (인간 마을 · 뱀파이어 건물 없음 · 피는 영주 집, C-022), 건물별 기능·대성공, 구역, 업그레이드, **집 3종 · 칸(주인·채집·식량) · 공사 1 ~ 8시간 (크기 기준)** (C-020 · C-153) |
 | `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판, **12장 처음 3일 제국 감찰** (C-020) |
 | `docs/systems/day-events.md` | 낮 사건 19 + 중대 사건 4, 집사 지침 |
-| `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 = 건물 칸 · 22시 취침 · 집 · 성문 면접 · 의심** (C-020) |
+| `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 = 건물 칸 · 22시 취침 · 집 · 갈림길 면접 · 의심** (C-020) |
 | `docs/systems/thralls.md` | 권속 — **없음** (C-022: 영지의 뱀파이어는 영주뿐, 옛 기획은 `archive/thralls-v0.1.md`) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지 (1막 뒤로): 분노, 사신, 보복 공격, 방어 전투 |
@@ -47,7 +47,7 @@
 | `docs/systems/card-list.md` | 칙령 카드 후보 40장 (30장으로 고르는 중), 시너지 고리 5개 |
 | `docs/systems/economy.md` | 밸런스: 수입·지출·레벨·난이도 곡선 (`docs/sim/`, 1막 약 12일로 다시 계산할 것) |
 | `docs/systems/screens.md` | 화면 17개와 화면별 정보, 구현 순서 |
-| `docs/story/act1-tutorial.md` | 1막 서장 21단계 (건축 → 서쪽 첫 사냥 → 브람 → 그 밤 잿빛 송곳니 → 전리품 · 길드 · 장비 · 칙령, C-139 · C-143)와 대사 *(대사는 미확정)* |
+| `docs/story/act1-tutorial.md` | 1막 서장 20단계 (건축 → 서쪽 첫 사냥 → 브람 → 그 밤 잿빛 송곳니 → 전리품 · 길드 · 장비 · 칙령, C-139 · C-143)와 대사 *(대사는 미확정)* |
 | `docs/data/*.csv` | 기획 수치표 (units, skills, enemies, buildings, cards, companions, items, equipment, research = 지하 연구 나무 C-154) |
 
 - 제목에 **미확정**이 붙은 문서는 아직 내가 검토 중. 구현하기 전에 확정됐는지 물어볼 것 (2026-12-03 기준 스토리 대사만 미확정)
@@ -154,9 +154,10 @@
 - **의심** (C-057): 단계 5 (평온 · 소문 · 감시 · 수배 · 발각), 내리기 = 하루 −5 · 핑계 3선택 · 헌금 · 마녀 재판 · 가짜 뱀파이어 사냥, 공포의 길 / 자애의 길. **의심 100**: 1~7일은 공공연한 비밀 한 번 → 60 · 「소문」, 8일부터 **다음 날 밤 교단의 진격** (영지 앞마당 3웨이브 방어 · 방어 시설 · 방어선 8칸, 적 Lv14 — **못 막으면 「들킨 영주」로 1막 끝**, 의심 70 · 90에 세바스 경고, C-119)
 - 영주 사망 = 게임 오버 → 마지막 새벽으로. 모험가는 사망 대신 부상 (병원 1일)
 - 성장: 1막 최대 8레벨. 레벨업 능력치 + **동료 3·5·7레벨 방향 · 영주 매 레벨 스킬 2개 중 1개** + 동료 2·6레벨 고유 강화 · 4레벨 칸 +1 · 8레벨 특기 (C-122). 새 동료는 영주 레벨 −2로 합류, 대련장에 두면 영주 −1까지. 귀환 보상은 **밤의 전리품 3장 중 1장** (칙령 40장 · 포고 · 다듬기, 칸 3→6 · 서랍 4→6, 태그 피 · 번영 · 그림자 · 군림 2 · 4 · 6장 보너스, C-055). 장비는 무기 1 + 장신구 1 (갑옷 없음, 장신구는 밤에서만, C-056), 강화 +3 실패 없음. 동료 3·5·7 = 방향 ① vs ②, 8 = 특기
-- 밤: **밤 지도** (걷기 · 풀숲 없음). 밤의 땅 한 장 (이웃 영지 4곳 · 줄기 · 가지 · 잔가지 381자리 · 안개 · 🌅 범위, C-117)에서 한 칸씩 이동 (한 칸 30분 · 이 밤 지나온 길로 돌아오면 15분, C-118), 출전 위치 · 밤 끝 = 성 · 열린 포탈 거점 (16곳, 마을 일을 풀어 엶), 시계는 행동할 때만, 하룻밤 전투 5~6회 (많으면 8). 영주 지도 능력: 사냥 연쇄 · 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새, 도적 야영지 · 보급 창고는 털기 위험. 첫 사냥 1일 18:00 (C-064, 성문 매일 열림). 저장: 영지 수동 + 출발 · 새벽 자동 + **밤엔 핀마다 중단 저장**
+- 영지 땅: **폐허에서 시작, 둘레는 어두운 숲** (C-210). 승급 의식마다 숲이 한 겹 물러나 땅이 넓어짐 (1,772 → 3,080 → 4,524칸) + 연출. 18:00에 마을 남쪽 흙길 끝 **갈림길** (이정표 · 횃불)을 누르면 파티가 숲으로 걸어 나감
+- 밤: **밤 지도** (걷기 · 풀숲 없음). 밤의 땅 한 장 (이웃 영지 4곳 · 줄기 · 가지 · 잔가지 381자리 · 안개 · 🌅 범위, C-117)에서 한 칸씩 이동 (한 칸 30분 · 이 밤 지나온 길로 돌아오면 15분, C-118), 출전 위치 · 밤 끝 = 성 · 열린 포탈 거점 (16곳, 마을 일을 풀어 엶), 시계는 행동할 때만, 하룻밤 전투 5~6회 (많으면 8). 영주 지도 능력: 사냥 연쇄 · 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새, 도적 야영지 · 보급 창고는 털기 위험. 첫 사냥 1일 18:00 (C-064, 갈림길 횃불 매일 켜짐). 저장: 영지 낮 언제든 직접 (일시정지 메뉴, C-207) + 출발 · 새벽 자동 + **밤엔 핀마다 중단 저장**
 - 1막: **날짜 끝 없음** (C-119, 목표 약 12일). 영지마다 강한 몹 셋이 늘 지도에 (경계 강적 5칸 · 문지기 17칸 = 흔적 3으로 열림 · 핵심부 영주 23칸) → **핵심부 결전 (연속 전투 3)을 이기면 끝**, 지면 2일 뒤 밤 반격 → 그것도 지면 게임 오버. **영지 분노** 넷 (0~100: 30 순찰대 · 60 거점 포위 · 사신 · 100 반격 방어전, 안 간 밤 −15). 이름 있는 감독관 6명 · 동료 6명 (영입 쪽지 ★4, C-123). 피로: 출정 0 · 전투 +5 · 감독 하루 +15 · 숙소 휴식 −60 (C-052)
-- **서장** (C-139 · C-143, `story/act1-tutorial.md`): 메인 퀘스트 1단계 「서장 · 잿빛 송곳니」 21단계 (★ 줄엔 지금 단계 하나). 1장 1일 낮 건축 (꼭 따르는 안내) → 2장 1일 밤 **서쪽만** (늑대 · 우두머리 · 큰 발자국 · 몰린 사냥꾼 **브람** 구출 = 첫 동료 ★2 궁수, 바로 동행 → 숨 고르기 → **잿빛 송곳니**) → 3장 2일 새벽 첫 전리품 (칙령 3장) · 2일 낮 창고 · 농장 · 길드 (브람은 그때까지 영주 집 앞) · 브람 · 장비 · 칙령 → 서장 끝. 송곳니를 잡으면 네 영지가 열림. 서장 전투 4개 (`battle.md` 12장)
+- **서장** (C-139 · C-143, `story/act1-tutorial.md`): 메인 퀘스트 1단계 「서장 · 잿빛 송곳니」 20단계 (★ 줄엔 지금 단계 하나). 1장 1일 낮 건축 (꼭 따르는 안내) → 2장 1일 밤 **서쪽만** (늑대 · 우두머리 · 큰 발자국 · 몰린 사냥꾼 **브람** 구출 = 첫 동료 ★2 궁수, 바로 동행 → 숨 고르기 → **잿빛 송곳니**) → 3장 2일 새벽 첫 전리품 (칙령 3장) · 2일 낮 창고 · 농장 · 길드 · 브람 · 장비 · 칙령 → 서장 끝. 송곳니를 잡으면 네 영지가 열림. 서장 전투 4개 (`battle.md` 12장)
 - **동료 · 감독관** (C-099 · C-121): 감독관 = 낮에 건물 감독만, 동료 = 밤 사냥만. 둘 다 금색 ★1~5 (★5 감독관은 그 건물만). ★1~3 면접 · 길 잃은 사람 · 포로 설득 · 어둠의 상인 (무작위), ★2~5 의뢰 게시판 **영입 쪽지** (C-123: 단계별 ★ · 쉬운 길 / 어려운 길 특성 · ★4 1~2명 · ★5 문지기 뒤) (`companion-roster.md`)
 
 ## 코드 규칙
@@ -179,7 +180,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_land_click.gd` (폐허 땅 · 승급 연출 · 갈림길 출정, C-210), `res://tests/ui_guide_click.gd`, `res://tests/ui_battle_click.gd` (반자동 전투), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 일시정지 메뉴 `res://tests/ui_pause_click.gd` · 감찰 연출 `res://tests/ui_audit_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## Godot MCP (`.mcp.json`, `@coding-solo/godot-mcp`, 2026-12-09)
 

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_lgdh8"]
+
+[resource]
+script = ExtResource("1_lgdh8")
+id = "farming"
+display_name = "농사"
+glyph = "농"
+col = 0.95
+lane = "food"
+parents = PackedStringArray()
+opens_building = PackedStringArray("farm")
+cost = {
+"stone": 2
+}
+hours = 2
+note = "먹거리 갈래 첫 칸 (C-204)"

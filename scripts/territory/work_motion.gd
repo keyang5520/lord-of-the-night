@@ -2,7 +2,7 @@ class_name WorkMotion
 extends RefCounted
 ## 건물에서 일하는 모습 (C-179): 영지민 그림은 그대로 두고 팔만 일하는 자세로 + 도트 도구 · 소품 · 효과.
 ## 쌓이는 그림 = 창고 양 · 생산 때 머리 위 +n · 누가 일할 때만 건물 움직임 (연기 · 불빛 · 날개 · 물레).
-## 그림 좌표는 「그림 픽셀」(영지민 16×32 그림의 왼쪽 위 = 0,0 · 발 = 8,31). 화면 배율 u = 칸 크기 / 16.
+## 그림 좌표는 「그림 픽셀」(영지민 자리 16×32의 왼쪽 위 = 0,0 · 발 = 8,31 · 그림 18×29는 그 가운데 아래). 화면 배율 u = 칸 크기 / 16.
 ## 영지 화면의 사람 층 (TerritoryScene.PeopleLayer)이 매 프레임 부름. 상태는 시간으로만 정함 (입자도 박자에서 계산).
 
 ## 건물 → 몸짓
@@ -69,18 +69,40 @@ const BUILDING_FX: Dictionary = {
 const MILL_HUB: Vector2 = Vector2(0.5, 0.387)
 const MILL_SAIL: float = 26.0
 
-const OUTL := Color("3a2317")
-const WOOD := [Color("e0a062"), Color("bb7a42"), Color("87502b")]
-const LOG := [Color("e6c08a"), Color("935a30"), Color("643b20")]
-const METAL := [Color("e8ecf2"), Color("aab0bc"), Color("686c7a")]
-const STONE := [Color("d6cdbb"), Color("aaa08f"), Color("776f63")]
-const SPARK := [Color("fff2a0"), Color("ffae3a"), Color("e8562c")]
-const DIRT := [Color("e8b97f"), Color("cf975c"), Color("a06e40")]
-const LEAF := [Color("94d454"), Color("62b03c"), Color("3d8a2d")]
-const WHITE := Color("fdf6e2")
-const RED := Color("d8403a")
+const OUTL := Color("1b1020")
+const WOOD := [Color("c07a48"), Color("95583b"), Color("5a2c28")]
+const LOG := [Color("e8b880"), Color("7d4632"), Color("44222a")]
+const METAL := [Color("eceaf4"), Color("a8a4c0"), Color("5d5670")]
+const STONE := [Color("b9b2c8"), Color("8d86a0"), Color("5d5670")]
+const SPARK := [Color("fff6c8"), Color("ffb13b"), Color("f0802e")]
+const DIRT := [Color("cf9a70"), Color("b57f5c"), Color("7c4e44")]
+const LEAF := [Color("5fbe56"), Color("2f8a4c"), Color("1c5546")]
+const WHITE := Color("fff4dc")
+const RED := Color("d0404a")
+
+## 옆을 보고 일할 때 소품 · 손이 앞으로 가는 거리 (그림 픽셀). 표에 없으면 SIDE_SHIFT
+const SIDE_SHIFT := Vector2(9, -2)
+const SIDE_SHIFTS: Dictionary = {"rod": Vector2.ZERO, "rack": Vector2.ZERO, "reach": Vector2.ZERO, "peel": Vector2.ZERO, "hold": Vector2.ZERO, "eat": Vector2(5, 0)}
+## 늘 옆을 보는 일 (소품이 옆에 있음) · 오가는 일 (걸어 다니며 스스로 방향을 바꿈) · 늘 앞을 보는 일
+const SIDE_ONLY: Array[String] = ["rod", "rack", "reach", "peel"]
+const WALK_KINDS: Array[String] = ["carry", "cart", "serve"]
+const FRONT_ONLY: Array[String] = ["raise"]
+## 한 사람이 차지하는 폭 [왼쪽, 오른쪽] (칸, 오른쪽을 볼 때). down = 앞을 볼 때, side = 그 밖
+const REACH: Dictionary = {
+	"down": [0.72, 0.72], "side": [0.62, 1.2], "carry": [1.35, 0.62], "cart": [1.95, 0.62], "serve": [0.62, 1.4],
+	"rack": [0.62, 1.4], "reach": [0.88, 0.95], "peel": [0.62, 1.0], "hold": [0.62, 0.9],
+}
 
 static var _armless: Dictionary = {}
+static var _layouts: Dictionary = {}
+## 지금 그리는 사람: 발 자리 · 배율 · 좌우 (-1 = 뒤집음) · 소품을 민 거리 · 보는 쪽 (PixelArt.Look) · 뒷모습이면 소품만 먼저 그리는 차례인가 · 그때 적어 둔 팔
+static var _foot: Vector2
+static var _u: float = 1.0
+static var _flip: float = 1.0
+static var _shift: Vector2
+static var _look: int = PixelArt.Look.DOWN
+static var _prop_pass: bool = false
+static var _kept: Array = []
 static var _pops: Array[Dictionary] = []
 ## 낚시찌 자리가 물인가 (아니면 찌 둘레에 작은 물웅덩이를 그림). draw_worker가 정함
 static var _water: bool = true
@@ -119,14 +141,70 @@ const PIER := Vector2(3.9, 3.35)
 static func spot(t: TerritoryLogic, uid: int, index: int, count: int) -> Vector2:
 	var b: Dictionary = t.by_uid(uid)
 	if index < count and String(b.get("id", "")) == "fishing_hut":  # 낚시터 (C-191): 못 위 잔교 끝
-		return Vector2(b.pos) + PIER - Vector2(1.1 * index, 0.0)
+		return Vector2(b.pos) + PIER - Vector2(1.25 * index, 0.0)
 	var door: Vector2 = Vector2(t.logistics.door(uid)) + Vector2(0.5, 0.35)
-	return door + Vector2((float(index) - float(count - 1) / 2.0) * 1.25, 0.0)
+	var plan: Dictionary = layout(String(b.get("id", "")), uid, count)
+	if index >= count:  # 감독: 줄 오른쪽 끝
+		return door + Vector2(float(plan.right) + 0.65, 0.0)
+	return door + (plan.spots[index] as Dictionary).at
 
 
-## 쌓인 더미 자리 (칸 좌표): 첫 자리 왼쪽
+## 그 건물 일꾼들이 서는 자리와 보는 쪽: {"left", "right" = 첫 줄 끝 (문 기준 칸), "spots": [{"at", "look", "flip", "box" = 차지하는 자리}]}.
+## 소품까지 안 겹치게 폭을 재서 나란히, 왼쪽 사람은 왼쪽 · 오른쪽 사람은 오른쪽을 보고 가운데는 앞을 봄. 5명부터 두 줄
+static func layout(b_id: String, uid: int, count: int) -> Dictionary:
+	var key: String = "%s:%d:%d" % [b_id, uid, count]
+	if _layouts.has(key):
+		return _layouts[key]
+	var spots: Array = []
+	spots.resize(count)
+	var plan: Dictionary = {"left": -0.6, "right": 0.6, "spots": spots}
+	var per_row: int = count if count <= 4 else ceili(count / 2.0)
+	for row in ceili(float(count) / float(maxi(per_row, 1))):
+		var line: Array = range(row * per_row, mini((row + 1) * per_row, count))
+		line.sort_custom(func(a: int, b: int) -> bool: return _rank(b_id, a) * 100 + a < _rank(b_id, b) * 100 + b)  # 나르는 사람은 더미 쪽 (왼쪽)
+		var still: Array = line.filter(func(i: int) -> bool: return not _kind_at(b_id, i) in WALK_KINDS)
+		var x: float = 0.0
+		for i: int in line:
+			var kind: String = _kind_at(b_id, i)
+			var look: int = PixelArt.Look.SIDE
+			var flip: float = 1.0
+			var n: int = still.find(i)
+			if n >= 0:
+				var turn: int = (uid + row) % 3 if still.size() == 1 else 0 if n == 0 else 2 if n == still.size() - 1 else 1 if n % 2 == 1 else 2 * (n / 2 % 2)
+				flip = -1.0 if turn == 0 else 1.0
+				if turn == 1 and not kind in SIDE_ONLY or kind in FRONT_ONLY:
+					look = PixelArt.Look.DOWN
+					flip = 1.0
+			var wide: Array = REACH["down"] if look == PixelArt.Look.DOWN else REACH.get(kind, REACH["side"])
+			var l: float = float(wide[0] if flip > 0.0 else wide[1])
+			var r: float = float(wide[1] if flip > 0.0 else wide[0])
+			spots[i] = {"at": Vector2(x + l, 2.0 * row), "look": look, "flip": flip, "l": l, "r": r}
+			x += l + r + 0.1
+		x -= 0.1
+		for i: int in line:
+			spots[i].at.x -= x / 2.0
+			spots[i]["box"] = Rect2(spots[i].at.x - spots[i].l, spots[i].at.y - 1.75, spots[i].l + spots[i].r, 1.95)
+		if row == 0:
+			plan.left = -x / 2.0
+			plan.right = x / 2.0
+	_layouts[key] = plan
+	return plan
+
+
+static func _kind_at(b_id: String, slot: int) -> String:
+	return kind_of({"act": "craft", "b": b_id}, slot)
+
+
+static func _rank(b_id: String, slot: int) -> int:
+	return {"carry": 0, "cart": 0, "serve": 2}.get(_kind_at(b_id, slot), 1)
+
+
+## 쌓인 더미 자리 (칸 좌표): 줄 왼쪽 끝
 static func pile_spot(t: TerritoryLogic, uid: int, count: int) -> Vector2:
-	return spot(t, uid, 0, maxi(count, 1)) + Vector2(-1.15, 0.0)
+	var b: Dictionary = t.by_uid(uid)
+	if String(b.get("id", "")) == "fishing_hut":
+		return spot(t, uid, 0, maxi(count, 1)) + Vector2(-1.15 - 1.25 * maxi(count - 1, 0), 0.0)
+	return Vector2(t.logistics.door(uid)) + Vector2(0.5 + float(layout(String(b.get("id", "")), uid, maxi(count, 1)).left) - 0.55, 0.35)
 
 
 # ── 그리기 도구 (그림 픽셀 단위, draw_set_transform 안에서) ─────────
@@ -163,8 +241,12 @@ static func _line(ci: CanvasItem, a: Vector2, b: Vector2, c: Color) -> void:
 
 
 ## 발 자리 → 그림 픽셀 좌표계로 (끝나면 _end)
-static func _begin(ci: CanvasItem, foot: Vector2, u: float) -> void:
-	ci.draw_set_transform(foot - Vector2(8.0, 32.0) * u, 0.0, Vector2(u, u))
+static func _begin(ci: CanvasItem, foot: Vector2, u: float, flip: float = 1.0, shift: Vector2 = Vector2.ZERO) -> void:
+	_foot = foot
+	_u = u
+	_flip = flip
+	_shift = shift
+	ci.draw_set_transform(foot + Vector2(flip * (shift.x - 8.0), shift.y - 32.0) * u, 0.0, Vector2(flip * u, u))
 
 
 static func _end(ci: CanvasItem) -> void:
@@ -184,28 +266,33 @@ static func _body(tex: Texture2D) -> Dictionary:
 	if img.is_compressed():
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
-	var info: Dictionary = {"skin": img.get_pixel(2, 22), "sleeve": img.get_pixel(13, 17), "outline": img.get_pixel(1, 17)}
-	for y in range(15, 24):
-		for x: int in [0, 1, 2, 13, 14, 15]:
+	var info: Dictionary = {"skin": img.get_pixel(2, 21), "sleeve": img.get_pixel(14, 19), "outline": img.get_pixel(1, 19)}
+	for y in range(19, 23):
+		for x: int in [0, 1, 2, 3, 14, 15, 16, 17]:
 			img.set_pixel(x, y, Color(0, 0, 0, 0))
-		img.set_pixel(3, y, info.outline)
-		img.set_pixel(12, y, info.outline)
+		img.set_pixel(4, y, info.outline)
+		img.set_pixel(13, y, info.outline)
 	info["tex"] = ImageTexture.create_from_image(img)
+	info["sheet"] = PixelArt.walk_sheet(tex)
 	_armless[tex] = info
 	return info
 
 
+## 어깨 높이 (큰 머리 · 짧은 몸 그림: 턱 바로 아래)
+const SHOULDER: float = 21.0
+
+
 ## 어깨 → 팔꿈치 (머리 위면 바깥으로 굽힘) → 손
-static func _arm(ci: CanvasItem, body: Dictionary, left: bool, hand: Vector2, dy: float) -> void:
+static func _arm(ci: CanvasItem, body: Dictionary, left: bool, hand: Vector2, dy: float, dx: float = 0.0) -> void:
 	var out: float = -1.0 if left else 1.0
-	var s := Vector2(3.0 if left else 12.0, 15.0 + dy)
+	var s := Vector2((3.0 if left else 12.0) + dx, SHOULDER + dy)
 	var e: Vector2
 	if hand.y < 10.0:  # 머리 옆 바깥으로 크게 돌아 올라감 (얼굴을 안 가리게)
-		e = Vector2(s.x + out * 3.0, 9.0 + dy)
-	elif hand.y < 17.0:
-		e = Vector2(s.x + out, hand.y + 2.0)
+		e = Vector2(s.x + out * 5.0, 9.0 + dy)
+	elif hand.y < 20.0:  # 머리 옆 (큰 머리 바깥)
+		e = Vector2(s.x + out * 5.0, 18.0 + dy)
 	else:
-		e = Vector2(s.x, hand.y - 2.0)
+		e = Vector2(s.x, maxf(hand.y - 2.0, SHOULDER + dy))
 	for seg: Array in [[s, e], [e, hand]]:
 		_line(ci, seg[0] + Vector2(out, 0), seg[1] + Vector2(out, 0), body.outline)
 		_line(ci, seg[0], seg[1], body.sleeve)
@@ -216,8 +303,8 @@ static func _arm(ci: CanvasItem, body: Dictionary, left: bool, hand: Vector2, dy
 
 # ── 영지민 한 명 ──────────────────────────────────────────
 
-## 일하는 사람 + 도구 + (건물 일이면) 소품 · 효과. foot = 화면 발 자리, u = 칸 크기 / 16
-static func draw_worker(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float, act: Dictionary, salt: int, time: float, tint: Color, water: bool = true, slot: int = 0) -> void:
+## 일하는 사람 + 도구 + (건물 일이면) 소품 · 효과. foot = 화면 발 자리, u = 칸 크기 / 16. look = 보는 쪽 (PixelArt.Look), flip = -1이면 왼쪽
+static func draw_worker(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float, act: Dictionary, salt: int, time: float, tint: Color, water: bool = true, slot: int = 0, look: int = PixelArt.Look.DOWN, flip: float = 1.0) -> void:
 	_water = water
 	var kind: String = kind_of(act, slot)
 	var body: Dictionary = _body(tex) if tex != null else {}
@@ -226,7 +313,48 @@ static func draw_worker(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float,
 	var ph: float = phase(kind, salt, time)
 	var prop: bool = at_building(act)
 	var b_id: String = String(act.get("b", ""))
-	_begin(ci, foot, u)
+	_look = look if body.sheet != null else PixelArt.Look.DOWN
+	if kind in WALK_KINDS:
+		_look = PixelArt.Look.DOWN  # 오가는 일은 _person이 걷는 쪽을 봄
+	var shift := Vector2.ZERO
+	if _look == PixelArt.Look.SIDE:
+		shift = SIDE_SHIFTS.get(kind, SIDE_SHIFT)
+	elif _look == PixelArt.Look.UP:
+		shift = Vector2(0, -8)
+	_begin(ci, foot, u, flip, shift)
+	if _look == PixelArt.Look.UP:  # 뒷모습: 소품 · 도구 먼저 (몸이 가림), 그다음 몸
+		_prop_pass = true
+		_pose(ci, body, kind, b_id, ph, prop, tint)
+		_prop_pass = false
+		if not _kept.is_empty():
+			_back_body(ci, body, _kept[0], _kept[1], tint, _kept[2])
+			_kept = []
+	else:
+		_pose(ci, body, kind, b_id, ph, prop, tint)
+	_end(ci)
+	_look = PixelArt.Look.DOWN
+
+
+## 밥 먹는 사람: 그릇을 들고 숟가락질
+static func draw_eater(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float, salt: int, time: float, tint: Color, look: int, flip: float) -> void:
+	var body: Dictionary = _body(tex) if tex != null else {}
+	if body.is_empty():
+		return
+	_look = look if body.sheet != null else PixelArt.Look.DOWN
+	_begin(ci, foot, u, flip, SIDE_SHIFTS["eat"] if _look == PixelArt.Look.SIDE else Vector2.ZERO)
+	var ph: float = phase("wipe", salt, time)
+	var up: bool = ph < 0.4
+	_person(ci, body, Vector2(6, 24), Vector2(10, 20 if up else 23), tint)
+	_rect(ci, 4, 23, 7, 4, OUTL)  # 그릇
+	_rect(ci, 5, 24, 5, 2, Color("fbf1da"))
+	_rect(ci, 5, 23, 5, 1, Color("e8b05a"))
+	_line(ci, Vector2(10, 20 if up else 23), Vector2(9, 18 if up else 22), METAL[1])
+	_steam(ci, Vector2(7, 21), fmod(time * 0.6 + salt * 0.2, 1.0), Color(1, 1, 1, 0.55))
+	_end(ci)
+	_look = PixelArt.Look.DOWN
+
+
+static func _pose(ci: CanvasItem, body: Dictionary, kind: String, b_id: String, ph: float, prop: bool, tint: Color) -> void:
 	if SWING.has(kind):
 		_swing(ci, body, kind, b_id, ph, prop, tint)
 	else:
@@ -253,14 +381,50 @@ static func draw_worker(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float,
 			"water": _k_water(ci, body, ph, b_id, tint)
 			"peel": _k_peel(ci, body, ph, b_id, tint)
 			"cart": _k_cart(ci, body, ph, b_id, tint)
-	_end(ci)
 
 
-## 몸 + 두 팔 (dy = 몸이 내려앉는 픽셀)
-static func _person(ci: CanvasItem, body: Dictionary, l: Vector2, r: Vector2, tint: Color, dy: float = 0.0, dx: float = 0.0) -> void:
-	ci.draw_texture_rect(body.tex, Rect2(dx, dy, 16, 32), false, tint)
-	_arm(ci, body, true, l + Vector2(dx, 0), dy)
-	_arm(ci, body, false, r + Vector2(dx, 0), dy)
+## 몸 + 두 팔 (dy = 몸이 내려앉는 픽셀). walk = 걷는 쪽 (-1 왼쪽 · 1 오른쪽, 0 = 서 있음), step = 걸음 칸
+static func _person(ci: CanvasItem, body: Dictionary, l: Vector2, r: Vector2, tint: Color, dy: float = 0.0, dx: float = 0.0, walk: float = 0.0, step: int = 0) -> void:
+	if _prop_pass:
+		_kept = [l, r, dy]
+		return
+	if body.sheet != null and (walk != 0.0 or _look == PixelArt.Look.SIDE):
+		_side_body(ci, body, l + Vector2(dx, 0), r + Vector2(dx, 0), tint, dy, dx, 1.0 if walk == 0.0 else walk, step)
+		return
+	var size: Vector2 = Vector2((body.tex as Texture2D).get_size())  # 18×29: 가운데 · 발을 맞춤
+	ci.draw_texture_rect(body.tex, Rect2(Vector2(8.0 - size.x / 2.0 + dx, 32.0 - size.y + dy), size), false, tint)
+	_arm(ci, body, true, l + Vector2(dx, 0), dy, dx)
+	_arm(ci, body, false, r + Vector2(dx, 0), dy, dx)
+
+
+## 옆모습: 먼 팔 → 몸 → 가까운 팔. 손 자리는 소품과 같은 좌표 (소품은 _shift만큼 앞에 있음)
+static func _side_body(ci: CanvasItem, body: Dictionary, l: Vector2, r: Vector2, tint: Color, dy: float, dx: float, face: float, step: int) -> void:
+	var cx: float = 8.0 - _shift.x + dx  # 몸 가운데
+	var top: float = 3.0 - _shift.y + dy
+	ci.draw_set_transform(_foot + Vector2(_flip * (cx + _shift.x - 8.0), _shift.y - 32.0) * _u, 0.0, Vector2(_flip * face * _u, _u))
+	var s := Vector2(0.0, top + 18.0)
+	_side_arm(ci, body, s + Vector2(1, 0), Vector2(face * (l.x - cx), l.y))
+	ci.draw_texture_rect_region(body.sheet, Rect2(Vector2(-9, top), PixelArt.WALK_CELL), Rect2(Vector2(step if step > 0 else 3, PixelArt.Look.SIDE) * PixelArt.WALK_CELL, PixelArt.WALK_CELL), tint)
+	_side_arm(ci, body, s, Vector2(face * (r.x - cx), r.y))
+	_begin(ci, _foot, _u, _flip, _shift)
+
+
+static func _side_arm(ci: CanvasItem, body: Dictionary, s: Vector2, hand: Vector2) -> void:
+	var e: Vector2 = (s + hand) / 2.0 + Vector2(0, 1 if hand.y > 12.0 else 0)
+	for seg: Array in [[s, e], [e, hand]]:
+		_line(ci, seg[0] + Vector2(0, 1), seg[1] + Vector2(0, 1), body.outline)
+	for seg: Array in [[s, e], [e, hand]]:
+		_line(ci, seg[0], seg[1], body.sleeve)
+	_rect(ci, roundf(hand.x), roundf(hand.y), 2, 2, body.skin)
+
+
+## 뒷모습: 팔은 몸 앞쪽 (화면에선 뒤)이라 먼저
+static func _back_body(ci: CanvasItem, body: Dictionary, l: Vector2, r: Vector2, tint: Color, dy: float) -> void:
+	_begin(ci, _foot, _u, _flip)
+	var lift: float = -8.0 if l.y < 14.0 else 0.0  # 든 팔은 도구와 같이 (소품 · 도구는 8픽셀 위에 있음)
+	_arm(ci, body, true, Vector2(3.0 if lift == 0.0 else l.x, l.y + lift), dy)
+	_arm(ci, body, false, Vector2(12.0 if lift == 0.0 else r.x, r.y + lift), dy)
+	ci.draw_texture_rect_region(body.sheet, Rect2(Vector2(-1, 3.0 + dy), PixelArt.WALK_CELL), PixelArt.walk_region(PixelArt.Look.UP, 3), tint)
 
 
 ## 내리치기 (도끼 · 곡괭이 · 망치 · 괭이 · 나무칼): 0~0.5 머리 위로 듦 → 0.6 내리침 (맞음) → 0.8 박힘 → 다시 듦
@@ -268,19 +432,33 @@ static func _swing(ci: CanvasItem, body: Dictionary, kind: String, b_id: String,
 	var tool: String = SWING[kind][0]
 	var hit_y: float = float(SWING[kind][1])
 	var stage: String = "up" if ph < 0.5 else "mid" if ph < 0.6 else "down" if ph < 0.82 else "mid"
-	var hands: Dictionary = {"up": 1.0, "mid": 10.0, "down": 20.0}
+	var hands: Dictionary = {"up": 1.0, "mid": 4.0, "down": 22.0}
 	var hy: float = hands[stage]
 	var dy: float = 1.0 if stage == "down" else 0.0
-	var head_y: float = {"up": -9.0 if tool != "hammer" else -5.0, "mid": 2.0, "down": hit_y}[stage]
-	if stage == "up":  # 도구 머리가 머리 뒤: 몸보다 먼저
-		_tool(ci, tool, Vector2(7.5, 1.0), Vector2(7.5, head_y), true)
-	_person(ci, body, Vector2(6, hy), Vector2(9, hy), tint, dy)
+	var head_y: float = {"up": -9.0 if tool != "hammer" else -5.0, "mid": -4.0, "down": hit_y}[stage]
+	var l := Vector2(6, hy)
+	var r := Vector2(9, hy)
+	var grip := Vector2(7.5, hy)
+	var head := Vector2(7.5, head_y)
+	if _look == PixelArt.Look.SIDE:  # 옆모습: 머리 뒤로 젖혔다가 앞으로 크게 내리침
+		grip = {"up": Vector2(5, 14), "mid": Vector2(7, 16), "down": Vector2(5, 24)}[stage]
+		head = {"up": Vector2(0, 2), "mid": Vector2(13, 7), "down": Vector2(9, hit_y)}[stage]
+		l = grip - Vector2(1, 0)
+		r = grip
+	elif _look == PixelArt.Look.UP and stage != "down":  # 뒷모습: 머리 위로
+		grip.y = 9.0 if stage == "up" else 12.0
+		head.y = grip.y - (9.0 if tool != "hammer" else 6.0)
+		l.y = grip.y
+		r.y = grip.y
+	if stage != "down":  # 도구 머리가 머리 뒤: 몸보다 먼저
+		_tool(ci, tool, grip, head, true)
+	_person(ci, body, l, r, tint, dy)
 	var hit_k: float = (ph - 0.6) / 0.22 if ph >= 0.6 and ph < 0.82 else -1.0
 	if prop:
 		_swing_prop(ci, "farm_reap" if kind == "reap" else b_id, hit_k)
-	if stage != "up":
-		_tool(ci, tool, Vector2(7.5, hy + dy), Vector2(7.5, head_y + dy), false)
-	if hit_k >= 0.0:
+	if stage == "down":
+		_tool(ci, tool, grip + Vector2(0, dy), head + Vector2(0, dy), false)
+	if hit_k >= 0.0 and prop:  # 튀는 조각은 일터에서만 (C-204: 나무 · 바위 치우기, 공사 땐 없음)
 		var col: Color = {"chop": LOG[0], "pick": STONE[1], "hammer": SPARK[0], "hoe": DIRT[1], "spar": Color("f6d777"), "reap": Color("f6d777")}[kind]
 		if b_id == "mine":
 			col = Color("c98a5a")
@@ -390,7 +568,7 @@ static func _k_rod(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint
 	var bob := Vector2(30, 42)
 	var reel: bool = ph >= 0.82
 	var bite: bool = ph >= 0.72 and not reel
-	var r_hand := Vector2(11, 14 if reel else 20)
+	var r_hand := Vector2(13, 21 if reel else 23)
 	var tip := Vector2(18, -6) if reel else Vector2(26, 7 + (1 if bite and int(ph * 100) % 2 == 0 else 0))
 	if not _water:  # 찌 자리가 물이 아니면 작은 물웅덩이
 		ci.draw_colored_polygon(_ellipse(bob + Vector2(0, 2), 11.0, 4.5), Color("3d86c4"))
@@ -399,7 +577,7 @@ static func _k_rod(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint
 	_rect(ci, -3, 26, 7, 6, OUTL)  # 바구니
 	_rect(ci, -2, 27, 5, 4, WOOD[1])
 	_rect(ci, -2, 27, 5, 1, WOOD[0])
-	_person(ci, body, Vector2(9, r_hand.y + 2), r_hand, tint)
+	_person(ci, body, Vector2(9, r_hand.y + 1), r_hand, tint)
 	_line(ci, r_hand, tip, LOG[2])
 	var end: Vector2 = bob + Vector2(0, 2 if bite else (1 if int(ph * 40) % 2 == 0 else 0))
 	if reel:
@@ -433,7 +611,7 @@ static func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
 static func _k_stir(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var a: float = ph * TAU
 	var tip := Vector2(8 + cos(a) * 3.0, 27 + sin(a) * 1.0)
-	var hand := Vector2(8 + cos(a) * 2.0, 19 + sin(a))
+	var hand := Vector2(8 + cos(a) * 2.0, 22 + sin(a))
 	_person(ci, body, hand + Vector2(-2, 0), hand + Vector2(1, 0), tint)
 	_line(ci, hand, tip, WOOD[2])
 	_rect(ci, 0, 26, 16, 10, OUTL)  # 솥
@@ -447,8 +625,8 @@ static func _k_stir(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 ## 훈제 화덕에 부채질 + 연기
 static func _k_fan(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var up: bool = ph < 0.5
-	var hand := Vector2(11, 16 if up else 21)
-	_person(ci, body, Vector2(5, 21), hand, tint)
+	var hand := Vector2(13, 21 if up else 24)
+	_person(ci, body, Vector2(5, 23), hand, tint)
 	_rect(ci, hand.x, hand.y - (4 if up else 1), 4, 3, Color("dcae4a"))
 	_rect(ci, 1, 30, 14, 6, OUTL)  # 화덕
 	_rect(ci, 2, 31, 12, 4, STONE[1])
@@ -459,7 +637,7 @@ static func _k_fan(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint
 ## 플라스크를 흔듦 + 색 거품
 static func _k_flask(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var sway: float = round(sin(ph * TAU * 2.0) * 1.5)
-	var c := Vector2(8 + sway, 13)
+	var c := Vector2(8 + sway, 23)
 	_person(ci, body, c + Vector2(-2, 1), c + Vector2(1, 1), tint)
 	_rect(ci, c.x - 2, c.y - 4, 4, 6, OUTL)
 	_rect(ci, c.x - 1, c.y - 3, 2, 4, Color("c287d8"))
@@ -487,7 +665,7 @@ static func _k_knead(ci: CanvasItem, body: Dictionary, ph: float, _b: String, ti
 ## 톱질: 톱이 좌우로 + 톱밥이 떨어짐
 static func _k_saw(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var off: float = round(sin(ph * TAU) * 3.0)
-	_person(ci, body, Vector2(6 + off, 21), Vector2(10 + off, 21), tint)
+	_person(ci, body, Vector2(6 + off, 23), Vector2(10 + off, 23), tint)
 	_rect(ci, -3, 28, 22, 6, OUTL)  # 받침 위 통나무
 	_rect(ci, -2, 29, 20, 4, LOG[1])
 	_rect(ci, -2, 29, 20, 1, LOG[0])
@@ -517,7 +695,7 @@ static func _k_grind(ci: CanvasItem, body: Dictionary, ph: float, _b: String, ti
 
 ## 절구에 약초를 빻음
 static func _k_pestle(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
-	var y: float = 20.0 if ph < 0.5 else 24.0
+	var y: float = 22.0 if ph < 0.5 else 24.0
 	_person(ci, body, Vector2(5, 26), Vector2(8, y), tint)
 	_line(ci, Vector2(8, y), Vector2(8, y + 6), WOOD[2])
 	_rect(ci, 2, 28, 12, 8, OUTL)
@@ -532,7 +710,7 @@ static func _k_pestle(ci: CanvasItem, body: Dictionary, ph: float, _b: String, t
 ## 풀무를 눌러 불을 키움 + 불티
 static func _k_pump(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var down: bool = ph > 0.5
-	var hy: float = 25.0 if down else 21.0
+	var hy: float = 25.0 if down else 23.0
 	_person(ci, body, Vector2(6, hy), Vector2(10, hy), tint, 1.0 if down else 0.0)
 	var top: float = 27.0 if down else 24.0
 	ci.draw_colored_polygon(PackedVector2Array([Vector2(1, top), Vector2(15, top), Vector2(15, 33), Vector2(1, 33)]), OUTL)
@@ -550,12 +728,20 @@ static func _k_carry(ci: CanvasItem, body: Dictionary, ph: float, b_id: String, 
 	var dx: float = -round(tri * 9.0)
 	var holding: bool = ph < 0.5
 	var bob: float = 1.0 if int(ph * 16.0) % 2 == 0 and tri > 0.05 and tri < 0.95 else 0.0
-	_person(ci, body, Vector2(5, 19), Vector2(10, 19), tint, bob, dx)
+	var face: float = -1.0 if holding else 1.0
 	if holding:
+		_person(ci, body, Vector2(4, 24), Vector2(4, 25), tint, 0.0, dx, face, _step(ph))
 		var item: Color = CARRY_ITEM.get(b_id, Color("ead6b0"))
-		_rect(ci, 4 + dx, 18 + bob, 8, 6, OUTL)
-		_rect(ci, 5 + dx, 19 + bob, 6, 4, item)
-		_rect(ci, 5 + dx, 19 + bob, 6, 1, Color(item.lightened(0.3)))
+		_rect(ci, -2 + dx, 20 + bob, 8, 6, OUTL)
+		_rect(ci, -1 + dx, 21 + bob, 6, 4, item)
+		_rect(ci, -1 + dx, 21 + bob, 6, 1, Color(item.lightened(0.3)))
+	else:
+		_person(ci, body, Vector2(9, 25), Vector2(7, 25), tint, 0.0, dx, face, _step(ph))
+
+
+## 오가는 일의 걸음 칸 (시트 1 · 2)
+static func _step(ph: float) -> int:
+	return 1 + int(ph * 12.0) % 2
 
 
 ## 식당 배식: 쟁반에 그릇을 들고 내갔다가 빈 쟁반으로 돌아옴 (김 나는 그릇)
@@ -564,13 +750,14 @@ static func _k_serve(ci: CanvasItem, body: Dictionary, ph: float, _b: String, ti
 	var dx: float = round(tri * 8.0)
 	var full: bool = ph < 0.5
 	var bob: float = 1.0 if int(ph * 16.0) % 2 == 0 and tri > 0.05 and tri < 0.95 else 0.0
-	_person(ci, body, Vector2(5, 18), Vector2(10, 18), tint, bob, dx)
-	_rect(ci, 2 + dx, 16 + bob, 12, 3, OUTL)  # 쟁반
-	_rect(ci, 3 + dx, 17 + bob, 10, 1, WOOD[0])
+	_person(ci, body, Vector2(8 + (4 if full else -4), 24), Vector2(8 + (4 if full else -4), 25), tint, 0.0, dx, 1.0 if full else -1.0, _step(ph))
+	dx += 5.0 if full else -5.0  # 쟁반은 가는 쪽 앞에
+	_rect(ci, 2 + dx, 24 + bob, 12, 3, OUTL)  # 쟁반
+	_rect(ci, 3 + dx, 25 + bob, 10, 1, WOOD[0])
 	if full:
-		_rect(ci, 5 + dx, 14 + bob, 6, 3, Color("fbf1da"))
-		_rect(ci, 6 + dx, 14 + bob, 4, 1, Color("e8b05a"))
-		_steam(ci, Vector2(8 + dx, 12 + bob), fmod(ph * 3.0, 1.0), Color(1, 1, 1, 0.7))
+		_rect(ci, 5 + dx, 22 + bob, 6, 3, Color("fbf1da"))
+		_rect(ci, 6 + dx, 22 + bob, 4, 1, Color("e8b05a"))
+		_steam(ci, Vector2(8 + dx, 20 + bob), fmod(ph * 3.0, 1.0), Color(1, 1, 1, 0.7))
 
 
 ## 식당 설거지: 물통에서 그릇을 문지름 (물방울)
@@ -590,13 +777,13 @@ static func _k_wash(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 ## 농장 물 주기: 물뿌리개를 기울이면 물줄기 (싹 줄 위)
 static func _k_water(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var pour: bool = ph > 0.3
-	var hand := Vector2(12, 20 if pour else 22)
+	var hand := Vector2(12, 22 if pour else 24)
 	_rect(ci, -2, 33, 20, 4, DIRT[2])
 	_rect(ci, -2, 33, 20, 1, DIRT[1])
 	for x in [1, 6, 11, 16]:
 		_px(ci, x, 32, LEAF[1])
 		_px(ci, x + 1, 31, LEAF[0])
-	_person(ci, body, Vector2(4, 22), hand, tint)
+	_person(ci, body, Vector2(4, 24), hand, tint)
 	_rect(ci, hand.x - 1, hand.y, 6, 5, OUTL)  # 물뿌리개
 	_rect(ci, hand.x, hand.y + 1, 4, 3, Color("5884b2"))
 	_line(ci, hand + Vector2(4, 2), hand + Vector2(7, 0 if pour else 2), Color("3d5f88"))
@@ -609,10 +796,10 @@ static func _k_water(ci: CanvasItem, body: Dictionary, ph: float, _b: String, ti
 ## 빵집 화덕: 빵 삽으로 빵을 넣었다 꺼냄 (화덕 불빛)
 static func _k_peel(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var push: float = round(sin(ph * TAU) * 3.0)
-	var hy: float = 21.0
+	var hy: float = 22.0
 	_rect(ci, 13, 18, 10, 16, OUTL)  # 화덕 (오른쪽)
 	_rect(ci, 14, 19, 8, 14, Color("c84a3a"))
-	_rect(ci, 15, 26, 6, 5, Color("3a2317"))
+	_rect(ci, 15, 26, 6, 5, Color("1b1020"))
 	_rect(ci, 16, 28, 4, 2, SPARK[1] if int(ph * 10.0) % 2 == 0 else SPARK[2])
 	_person(ci, body, Vector2(6 + push, hy), Vector2(10 + push, hy), tint)
 	_line(ci, Vector2(8 + push, hy), Vector2(16 + push, hy + 6), WOOD[2])
@@ -626,7 +813,7 @@ static func _k_cart(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 	var tri: float = 1.0 - absf(ph * 2.0 - 1.0)
 	var dx: float = -round(tri * 9.0)
 	var full: bool = ph < 0.5
-	_person(ci, body, Vector2(3, 22), Vector2(6, 22), tint, 0.0, dx)
+	_person(ci, body, Vector2(2, 24), Vector2(2, 25), tint, 0.0, dx, -1.0, _step(ph))
 	var cx: float = -10.0 + dx
 	_rect(ci, cx, 22, 12, 8, OUTL)
 	_rect(ci, cx + 1, 23, 10, 6, Color("78737f"))
@@ -640,13 +827,13 @@ static func _k_cart(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 ## 덤불에서 열매를 따 바구니에 (채집꾼)
 static func _k_reach(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var up: bool = ph < 0.5
-	var hand := Vector2(14, 9) if up else Vector2(4, 22)
+	var hand := Vector2(17, 14) if up else Vector2(4, 24)
 	_rect(ci, 12, 16, 10, 18, OUTL)  # 덤불 (오른쪽)
 	_rect(ci, 13, 17, 8, 16, LEAF[1])
 	_rect(ci, 13, 17, 8, 4, LEAF[0])
 	for p: Vector2 in [Vector2(15, 20), Vector2(18, 24), Vector2(14, 28), Vector2(19, 30)]:
 		_px(ci, p.x, p.y, RED)
-	_person(ci, body, Vector2(4, 22), hand, tint)
+	_person(ci, body, Vector2(4, 24), hand, tint)
 	if not up:
 		_px(ci, hand.x, hand.y - 1, RED)
 	_rect(ci, -5, 26, 7, 6, OUTL)  # 바구니
@@ -656,18 +843,18 @@ static func _k_reach(ci: CanvasItem, body: Dictionary, ph: float, _b: String, ti
 
 ## 사냥막: 고기를 건조대에 걺
 static func _k_rack(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
-	_rect(ci, -2, 12, 1, 24, WOOD[2])  # 건조대
-	_rect(ci, 17, 12, 1, 24, WOOD[2])
-	_rect(ci, -2, 12, 20, 1, WOOD[1])
-	for x in [1, 12]:
+	_rect(ci, 15, 12, 1, 24, WOOD[2])  # 건조대 (오른쪽: 큰 머리를 안 가리게)
+	_rect(ci, 28, 12, 1, 24, WOOD[2])
+	_rect(ci, 15, 12, 14, 1, WOOD[1])
+	for x in [21, 25]:
 		_rect(ci, x, 13, 3, 6, Color("c8504a"))
 	var k: float = minf(ph * 2.0, 1.0)
-	var hand := Vector2(11, lerpf(22.0, 13.0, k)) if ph < 0.6 else Vector2(11, 22)
-	_person(ci, body, Vector2(5, 22), hand, tint)
+	var hand := Vector2(18, lerpf(23.0, 13.0, k)) if ph < 0.6 else Vector2(12, 24)
+	_person(ci, body, Vector2(5, 24), hand, tint)
 	if ph < 0.6:
 		_rect(ci, hand.x - 1, hand.y + 1, 3, 5, Color("f19a8a"))
 	else:
-		_rect(ci, 7, 13, 3, 6, Color("f19a8a"))
+		_rect(ci, 17, 13, 3, 6, Color("f19a8a"))
 
 
 ## 징세소: 탁자에서 동전을 셈 (동전 반짝)
@@ -686,21 +873,21 @@ static func _k_desk(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 
 ## 교리당: 책을 펴 읽어 줌 (책장이 넘어감)
 static func _k_book(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
-	_person(ci, body, Vector2(5, 19), Vector2(10, 19), tint)
-	_rect(ci, 3, 17, 10, 6, OUTL)
-	_rect(ci, 4, 18, 4, 4, WHITE)
-	_rect(ci, 8, 18, 4, 4, WHITE)
-	_rect(ci, 8, 17, 1, 6, Color("8c2e2c"))
+	_person(ci, body, Vector2(5, 24), Vector2(10, 24), tint)
+	_rect(ci, 3, 22, 10, 6, OUTL)
+	_rect(ci, 4, 23, 4, 4, WHITE)
+	_rect(ci, 8, 23, 4, 4, WHITE)
+	_rect(ci, 8, 22, 1, 6, Color("8c2e2c"))
 	if ph > 0.85:
 		var k: float = (ph - 0.85) / 0.15
-		_rect(ci, 8 + (1.0 - k * 2.0) * 3.0, 17, 1, 5, Color("ead6b0"))
+		_rect(ci, 8 + (1.0 - k * 2.0) * 3.0, 22, 1, 5, Color("ead6b0"))
 
 
 ## 병원: 피 주머니를 들어 살펴봄 (방울)
 static func _k_hold(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
 	var sway: float = round(sin(ph * TAU))
-	var hand := Vector2(11 + sway, 10)
-	_person(ci, body, Vector2(5, 21), hand, tint)
+	var hand := Vector2(18 + sway, 14)
+	_person(ci, body, Vector2(5, 24), hand, tint)
 	_rect(ci, hand.x - 2, hand.y + 1, 5, 6, OUTL)
 	_rect(ci, hand.x - 1, hand.y + 2, 3, 4, Color("c8504a"))
 	_px(ci, hand.x - 1, hand.y + 2, Color("f19a8a"))
@@ -724,7 +911,7 @@ static func _k_wipe(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 
 ## 마력 발전소: 수정에 두 손을 뻗음 (빛이 고동침)
 static func _k_raise(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
-	_person(ci, body, Vector2(5, 13), Vector2(10, 13), tint)
+	_person(ci, body, Vector2(-3, 11), Vector2(18, 11), tint)
 	var glow: float = 0.5 + 0.5 * sin(ph * TAU)
 	ci.draw_circle(Vector2(8, 10), 5.0 + glow * 2.0, Color(0.75, 0.55, 1.0, 0.25 + 0.2 * glow))
 	_rect(ci, 6, 26, 4, 8, OUTL)

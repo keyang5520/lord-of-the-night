@@ -127,6 +127,8 @@ static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> Str
 	if data.talent_slot:
 		var who: String = t.companion_name(b.assigned) if b.assigned != "" else "없음"
 		parts.append("동료 %s" % who)
+	if t.guest_text(b) != "":  # 손님 자리 (C-213)
+		parts.append(t.guest_text(b))
 	if b.id == "storehouse":
 		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))
 	if t.logistics.is_craft(b):  # 가공 주문 (C-077): 「판자 3 / 10 · 나무 모자람」

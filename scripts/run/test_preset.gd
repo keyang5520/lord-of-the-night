@@ -169,14 +169,16 @@ static func _place(t: TerritoryLogic, id: String, warn: Array[String]) -> Dictio
 			t.gain(key, short)
 	var home: Rect2i = t.map.castle_rect()
 	var center: Vector2i = home.position + Vector2i(home.size.x >> 1, home.size.y >> 1)
-	for clear_trees: bool in [false, true]:
+	for pass_no in 3:  # 빈 땅 → 나무 · 돌을 치우고 → 그래도 없으면 건물끼리 붙여서 (1단계 땅은 좁음, C-210)
+		var clear_trees: bool = pass_no > 0
+		var gap: int = GAP if pass_no < 2 else 0
 		for r in range(1, SEARCH):
 			for y in range(center.y - r, center.y + r + 1):
 				for x in range(center.x - r, center.x + r + 1):
 					if maxi(absi(x - center.x), absi(y - center.y)) != r:
 						continue
 					var pos := Vector2i(x, y)
-					if not _fits(t, pos, data.size, clear_trees):
+					if not _fits(t, pos, data.size, clear_trees, gap):
 						continue
 					if clear_trees:
 						for dy in data.size.y:
@@ -198,10 +200,10 @@ static func _place(t: TerritoryLogic, id: String, warn: Array[String]) -> Dictio
 	return {}
 
 
-## 건물 칸 + 둘레 GAP칸에 다른 건물 · 성 · 포탈이 없고, 건물 칸은 빈 땅 (clear_trees면 나무 · 돌도 됨), 도로 아님
-static func _fits(t: TerritoryLogic, pos: Vector2i, size: Vector2i, clear_trees: bool) -> bool:
-	for y in range(-GAP, size.y + GAP):
-		for x in range(-GAP, size.x + GAP):
+## 건물 칸 + 둘레 gap칸에 다른 건물 · 성 · 포탈이 없고, 건물 칸은 빈 땅 (clear_trees면 나무 · 돌도 됨), 도로 아님
+static func _fits(t: TerritoryLogic, pos: Vector2i, size: Vector2i, clear_trees: bool, gap: int) -> bool:
+	for y in range(-gap, size.y + gap):
+		for x in range(-gap, size.x + gap):
 			var c: Vector2i = pos + Vector2i(x, y)
 			var inside: bool = x >= 0 and y >= 0 and x < size.x and y < size.y
 			var g: String = t.ground(c)
@@ -372,7 +374,7 @@ static func _audit(t: TerritoryLogic, d: Dictionary) -> void:
 		t.audit.meet_envoy(envoy)
 
 
-## N일 06:00 = N−1일 밤에서 돌아온 다음 날 (새벽 보고 · 컷씬 없음)
+## N일 06:00 = N−1일 밤에서 돌아온 다음 날 (새벽 소식 · 컷씬 없음)
 static func _set_day(run: RunState, t: TerritoryLogic, day: int, nights_done: int) -> void:
 	run.night_index = maxi(nights_done - 1, 0)
 	run.night_done = true
