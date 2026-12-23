@@ -20,6 +20,7 @@ func _init() -> void:
 	_run("★3 갈래 10 (전투)", _test_branches)
 	_run("사연 무대의 특별 규칙: 덫 밑 그늘 · 거미줄 · 장막이 안 통하는 불", _test_stage_flags)
 	_run("이름 부르기 (C-223): 다섯 · 헛부름 · 한 번 · 못 부르는 때 · 웨이브마다", _test_call)
+	_run("부를 만한 순간 (C-223): 다섯 · 대기 · 하나만 · 서장", _test_call_hint)
 	_run("초반 부상 완화 · 내보내기 없음 · 옛 저장의 무작위 동료", _test_misc)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -621,6 +622,50 @@ func _test_call() -> void:
 	wave.later_waves = [[_man("다음")]]
 	wave._spawn_wave()
 	_check(wave.calls_left == 1, "방어전: 다음 웨이브에 다시 참")
+
+
+## 카드가 반짝이는 때: 까닭이 있고 대기가 한참 남았을 때만 · 하나만. 알린 때에 부르면 꼭 나감
+func _test_call_hint() -> void:
+	for id: String in DarkTypes.CALL_HINT_ORDER:
+		var logic := _logic([_ally_data(id, "")], [_man("산적")])
+		var who: DarkUnit = _ally(logic)
+		var foe: DarkUnit = _foe(logic, 0)
+		who.talent_cd = 9.0
+		who.hp = who.data.max_hp
+		who.pos = Vector2(100, 250)
+		foe.pos = Vector2(420, 250)
+		foe.torch_radius = 0.0
+		foe.fleeing = false
+		_check(logic.call_hint() == null, "%s: 까닭이 없으면 안 반짝임" % id)
+		match id:
+			"trap":
+				who.hp = roundi(who.data.max_hp * 0.3)
+				foe.pos = Vector2(200, 250)
+			"pull":
+				foe.pos = FIRE
+				_check(logic.call_hint() == null, "끌어내기: 어둠에 적이 없어진 직후에는 아직")
+				logic.no_prey_for = 3.0
+			"torch_shot":
+				foe.torch_radius = 60.0
+				logic.no_prey_for = 3.0
+			"grab":
+				foe.fleeing = true
+			"aid":
+				who.hp = roundi(who.data.max_hp * 0.3)
+		_check(logic.call_hint() == who, "%s: 부를 만한 순간에 반짝임" % id)
+		who.talent_cd = 1.0
+		_check(logic.call_hint() == null, "%s: 곧 스스로 쓸 재주면 안 반짝임" % id)
+		who.talent_cd = 9.0
+		_check(logic.call_ally(who) == "" and logic.call_hint() == null, "%s: 알린 때에 부르면 나가고, 쓴 뒤에는 안 반짝임" % id)
+	var two := _logic([_ally_data("grab", ""), _ally_data("aid", "")], [_man("산적")])
+	for unit in two.stage_units:
+		if unit.is_ally():
+			unit.talent_cd = 9.0
+			unit.hp = roundi(unit.data.max_hp * 0.3)
+	_foe(two, 0).fleeing = true
+	_check(two.call_hint() == _ally(two, 1), "둘 다 부를 만하면 위급한 쪽 하나만")
+	two.kind = "prologue"
+	_check(two.call_hint() == null, "서장에는 없음")
 
 
 func _test_misc() -> void:

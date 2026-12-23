@@ -178,6 +178,11 @@ extends Resource
 @export_group("이름 부르기 (C-223): 동료 카드를 눌러 그 동료의 재주를 바로")
 ## 전투마다 (방어전은 웨이브마다) 부를 수 있는 횟수. 0 = 끔
 @export var calls_per_battle: int = 1
+## 카드가 반짝이는 때 (부를 만한 순간): 동료 HP가 이 비율 아래면 위급 · 재주 대기가 이 초보다 많이 남았을 때만 (곧 스스로 쓸 재주는 안 알림)
+@export var call_hint_hp: float = 0.4
+@export var call_hint_wait: float = 2.0
+## 브란 · 세라: 어둠 속에 낚아챌 적이 이 초 넘게 하나도 없을 때부터 (전투 첫머리와 잠깐 스치는 때는 안 알림)
+@export var call_hint_no_prey: float = 3.0
 ## 부르면 무대에 뜨는 한마디 (대사는 임시 · 미확정): 이름 있는 동료 id → 글
 @export var call_lines: Dictionary = {"h_bram": "덫은 늘 하나 더 있소.", "h_brann": "불렀나. 칼값은 하지.", "h_sera": "셌어요. 하나.", "h_kas": "빚은 목으로 갚지.", "h_elin": "살아 계시죠?"}
 

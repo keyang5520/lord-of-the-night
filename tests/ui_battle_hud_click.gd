@@ -70,6 +70,10 @@ func _run() -> void:
 	_check(logic.calls_left == 1 and scene._toast.text == "달아나는 적이 없어요", "쓸 데가 없으면 이유만 (%s)" % scene._toast.text)
 	var runner: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage())[0]
 	runner.fleeing = true
+	allies[1].talent_cd = 9.0
+	scene._advance_hint(1.0)
+	scene._refresh()
+	_check(scene._hint_ally == allies[1] and float(scene._hint_glow[allies[1]]) == 1.0 and float(scene._hint_glow[allies[0]]) == 0.0 and scene._ally_tip.text.contains("지금 부르면 좋아요: 적이 달아나고 있어요"), "달아나는 적 → 그 카드만 반짝이고 설명에 까닭")
 	scene._paused = true
 	await _mouse(_center(cards[1]))
 	_check(logic.calls_left == 1, "일시정지 중엔 못 부름")
@@ -77,6 +81,8 @@ func _run() -> void:
 	await _mouse(_center(cards[1]))
 	_check(logic.calls_left == 0 and allies[1].grab_target == runner and not scene.is_aiming(), "평소에 누름 → 그 동료의 재주가 바로")
 	_check(float(scene._called.get(allies[1], 0.0)) > 0.0, "카드가 떠오름")
+	scene._advance_hint(1.0)
+	_check(scene._hint_ally == null and float(scene._hint_glow[allies[1]]) == 0.0, "부르고 나면 반짝임이 꺼짐")
 	runner.fleeing = false
 	allies[1].grab_target = null
 	scene._refresh()

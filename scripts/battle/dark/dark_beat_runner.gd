@@ -14,7 +14,7 @@ const PULL_LEAD: float = 0.6
 const HALT_SECONDS: float = 999.0
 ## 심판관: 다음에 쓰러질 기사를 쫓음. 그 기사가 쓰러지기 이만큼 전부터 걸음이 빨라져 (배율) 제때 닿음
 const RUSH_BEFORE: float = 3.0
-const RUSH_SPEED: float = 2.2
+const RUSH_SPEED: float = 1.3
 
 var logic: DarkBattleLogic
 var rows: Array[Dictionary] = []

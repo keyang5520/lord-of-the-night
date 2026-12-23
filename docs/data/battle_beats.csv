@@ -1,5 +1,5 @@
 script,order,when,value,who,do,args,text
-opening,1,time,0,,rule,blood_free=1|ally_floor=0.25|lord_floor=0.5|pull=1|snatch=0.75,
+opening,1,time,0,,rule,blood_free=1|ally_floor=0.25|lord_floor=0.5|pull=1|snatch=0.75|snatch_power=0.45,
 opening,2,time,0,,spawn,op_soldier:470:330,
 opening,3,time,0,snatch,learn,,어둠 속의 적을 클릭하세요
 opening,4,time,2,,spawn,op_soldier:660:330|op_soldier:760:420|op_soldier:800:250,

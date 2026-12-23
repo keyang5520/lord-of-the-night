@@ -120,6 +120,8 @@ var eclipse_zones: Array[Dictionary] = []
 var snatch_cd: float = 0.0
 ## 이름 부르기 (C-223): 남은 횟수 (방어전은 웨이브마다 다시 참)
 var calls_left: int = 0
+## 어둠 속에 낚아챌 적이 하나도 없이 지난 초 (부를 만한 순간 알림에만 씀)
+var no_prey_for: float = 0.0
 ## 재사용이 끝난 뒤 낚아채지 않고 참은 초 (참았다 낚아채기)
 var snatch_wait: float = 0.0
 var lord_skills: Array[SkillData] = []
@@ -534,6 +536,7 @@ func step() -> void:
 	_spring_traps()
 	if _check_over():
 		return
+	no_prey_for = no_prey_for + dt if _no_prey() else 0.0
 	if ai_policy != DarkTypes.Policy.NONE:
 		_ai_wait -= dt
 		if _ai_wait <= 0.0001:
@@ -849,6 +852,50 @@ func call_ally(unit: DarkUnit) -> String:
 	return ""
 
 
+## 지금 부를 만한 동료 하나 (카드가 반짝임, 없으면 null). 보기만 하고 아무것도 안 바꿈
+func call_hint() -> DarkUnit:
+	if calls_left <= 0 or not calls_open():
+		return null
+	for id in DarkTypes.CALL_HINT_ORDER:
+		for unit in stage_units:
+			if unit.talent == id and call_block_reason(unit) == "" and _worth_calling(unit):
+				return unit
+	return null
+
+
+## 이 동료를 지금 부르면 전투에 도움이 되나: 재주가 한참 뒤에야 다시 차고, 바로 쓸 곳이 있을 때만
+func _worth_calling(unit: DarkUnit) -> bool:
+	if unit.talent_cd <= dark.call_hint_wait and not (unit.talent == "trap" and unit.traps_left <= 0):
+		return false
+	match unit.talent:
+		"aid":  # 위급한 동료 · 일으킬 수 있는 동료
+			return _ally_in_danger() or (unit.talent_branch == "b" and not unit.revive_used \
+					and stage_units.any(func(u: DarkUnit) -> bool: return u.is_ally() and u != unit and u.hp <= 0 and not u.escaped))
+		"grab":  # 목격자가 달아나는 중
+			return unit.grab_target == null and _grab_pick(unit) != null
+		"trap":  # 위급한 동료가 있는데 근접 적이 아직 다가오는 중 (이미 붙은 적은 묶어도 때림)
+			var foe: DarkUnit = _nearest_foe(unit)
+			if foe == null or foe.rooted > 0.0 or foe.attack_range > dark.trap_distance or not _ally_in_danger():
+				return false
+			var gap: float = unit.pos.distance_to(foe.pos)
+			return gap > foe.attack_range + dark.trap_radius and gap <= dark.trap_distance * 2.0 and _call_trap_spot(unit, foe).x >= 0.0
+		"torch_shot":  # 낚아챌 적이 없는데, 그 횃불만 끄면 어두워짐
+			var bearer: DarkUnit = _torch_pick(unit)
+			return bearer != null and no_prey_for >= dark.call_hint_no_prey and not in_dawn(bearer.pos) and lights_at(bearer.pos).size() <= 1
+		"pull":  # 낚아챌 적이 없음
+			return no_prey_for >= dark.call_hint_no_prey and unit.pulling <= 0.0 and not _pull_picks(unit, true).is_empty()
+	return false
+
+
+func _ally_in_danger() -> bool:
+	return stage_units.any(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage() and u.hp_ratio() < dark.call_hint_hp)
+
+
+## 어둠 속에 적이 하나도 없음 = 영주의 손이 갈 곳이 없음 (본모습이면 불빛 안도 되니 아님)
+func _no_prey() -> bool:
+	return true_form_left <= 0.0 and not stage_units.any(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not unit_lit(u))
+
+
 ## 재주 쓰기 (4-2 · 4-5). forced = 이름을 부름 (C-223): 대기를 안 보고, 헛일이 안 되게 조건도 느슨함. 썼으면 true
 func use_role(unit: DarkUnit, forced: bool = false) -> bool:
 	if unit == null or not unit.is_ally() or not unit.on_stage() or unit.is_held() or unit.talent == "":
@@ -950,11 +997,7 @@ func _spring_traps() -> void:
 
 ## 끌어내기: 가장 가까운 불빛 안의 적 N명을 도발 → 어둠으로 물러남. 그동안 받는 피해 −. called (이름을 부름)면 거리를 안 봄
 func _pull(unit: DarkUnit, star: int, called: bool = false) -> bool:
-	var lit_foes: Array[DarkUnit] = []
-	for other in stage_units:
-		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and not other.fleeing and other.role != DarkTypes.Role.TRACKER \
-				and other.taunt_left <= 0.0 and (called or unit.pos.distance_to(other.pos) <= dark.pull_reach) and is_lit(other.pos):
-			lit_foes.append(other)
+	var lit_foes: Array[DarkUnit] = _pull_picks(unit, called)
 	if lit_foes.is_empty():
 		return false
 	lit_foes.sort_custom(func(a: DarkUnit, b: DarkUnit) -> bool: return unit.pos.distance_squared_to(a.pos) < unit.pos.distance_squared_to(b.pos))
@@ -971,13 +1014,19 @@ func _pull(unit: DarkUnit, star: int, called: bool = false) -> bool:
 	return true
 
 
+## 끌어낼 수 있는 불빛 안의 적들
+func _pull_picks(unit: DarkUnit, called: bool) -> Array[DarkUnit]:
+	var lit_foes: Array[DarkUnit] = []
+	for other in stage_units:
+		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and not other.fleeing and other.role != DarkTypes.Role.TRACKER \
+				and other.taunt_left <= 0.0 and (called or unit.pos.distance_to(other.pos) <= dark.pull_reach) and is_lit(other.pos):
+			lit_foes.append(other)
+	return lit_foes
+
+
 ## 횃불 쏘기: 가장 가까운 든 횃불을 쏴 떨어뜨림 (N초 꺼짐)
 func _torch_shot(unit: DarkUnit) -> bool:
-	var best: DarkUnit = null
-	for other in stage_units:
-		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and other.torch_radius > 0.0 and other.torch_off <= 0.0:
-			if best == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(best.pos):
-				best = other
+	var best: DarkUnit = _torch_pick(unit)
 	if best == null:
 		if unit.talent_branch == "a":  # 젖은 화살: 든 횃불이 없으면 모닥불도 쏴서 잠깐 끔
 			for fire in fires:
@@ -997,17 +1046,32 @@ func _torch_shot(unit: DarkUnit) -> bool:
 	return true
 
 
+## 가장 가까운 든 횃불 (켜진 것)
+func _torch_pick(unit: DarkUnit) -> DarkUnit:
+	var best: DarkUnit = null
+	for other in stage_units:
+		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and other.torch_radius > 0.0 and other.torch_off <= 0.0:
+			if best == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(best.pos):
+				best = other
+	return best
+
+
 ## 붙잡기: 달아나는 적 (가장 가까운)을 쫓기 시작
 func _grab(unit: DarkUnit) -> bool:
+	var best: DarkUnit = _grab_pick(unit)
+	if best == null:
+		return false
+	unit.grab_target = best
+	return true
+
+
+func _grab_pick(unit: DarkUnit) -> DarkUnit:
 	var best: DarkUnit = null
 	for other in stage_units:
 		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and other.fleeing and not other.has_status(BattleTypes.Status.STUN):
 			if best == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(best.pos):
 				best = other
-	if best == null:
-		return false
-	unit.grab_target = best
-	return true
+	return best
 
 
 ## 응급 처치: HP 비율이 가장 낮은 동료 (기준 아래일 때) +N. called (이름을 부름)면 조금만 다쳤어도 · 쓰러진 동료를 일으킬 수 있으면 그것부터

@@ -6,7 +6,7 @@
 script = ExtResource("1_tg6ab")
 id = "opening"
 rows = Array[Dictionary]([{
-"args": PackedStringArray("blood_free=1", "ally_floor=0.25", "lord_floor=0.5", "pull=1", "snatch=0.75"),
+"args": PackedStringArray("blood_free=1", "ally_floor=0.25", "lord_floor=0.5", "pull=1", "snatch=0.75", "snatch_power=0.45"),
 "at": 0.0,
 "do": "rule",
 "text": "",

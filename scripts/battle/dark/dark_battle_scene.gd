@@ -22,6 +22,9 @@ const SKILL_LIFT: float = 5.0
 const FACE_BY_NAME: Dictionary = {"브람": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
 ## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (전투 시간 초, run_to_end와 같음)
 const CALL_LIFT_SECONDS: float = 0.3
+## 부를 만한 순간의 카드 반짝임: 한 번 깜빡이는 초 · 서서히 켜지고 꺼지는 초
+const HINT_PULSE_SECONDS: float = 1.2
+const HINT_FADE_SECONDS: float = 0.25
 ## 「어둠 속의 적을 클릭하면…」 안내를 보이는 마지막 밤 (C-223)
 const HINT_NIGHTS: int = 3
 const AI_FINISH_SECONDS: float = 900.0
@@ -67,6 +70,10 @@ var _ally_faces: Dictionary = {}
 var hover_ally: DarkUnit = null
 ## 방금 이름을 불린 동료 → 카드가 떠올라 있을 남은 초 (C-223)
 var _called: Dictionary = {}
+## 지금 부를 만한 동료 (카드가 반짝임, 없으면 null) · 동료 → 반짝임 세기 0 ~ 1 (서서히 켜지고 꺼짐) · 깜빡임 시계
+var _hint_ally: DarkUnit = null
+var _hint_glow: Dictionary = {}
+var _hint_clock: float = 0.0
 var _ally_tip: Label
 var _pause_label: Label
 var _result: PanelContainer
@@ -443,7 +450,8 @@ func _build_allies() -> void:
 		_ally_faces[unit] = _ally_face(unit)
 		var card := DarkHud.ArtButton.new(func(ci: Button) -> void:
 			DarkHud.ally(ci, unit, _ally_faces[unit], _logic.talent_cooldown(unit), can_pick(unit),
-					_logic.call_block_reason(unit) == "" and not _over, sin(PI * float(_called.get(unit, 0.0)) / CALL_LIFT_SECONDS) * 7.0))
+					_logic.call_block_reason(unit) == "" and not _over, sin(PI * float(_called.get(unit, 0.0)) / CALL_LIFT_SECONDS) * 7.0,
+					float(_hint_glow.get(unit, 0.0)) * (0.65 + 0.35 * sin(_hint_clock * TAU / HINT_PULSE_SECONDS))))
 		card.name = "Ally_" + unit.data.id
 		card.text = unit.get_display_name()
 		card.custom_minimum_size = Vector2(58, 70) * DarkHud.U
@@ -603,6 +611,7 @@ func _process(delta: float) -> void:
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
 	for unit: DarkUnit in _called:
 		_called[unit] = maxf(float(_called[unit]) - delta, 0.0)
+	_advance_hint(delta)
 	for fx in _fx:
 		fx.life = float(fx.life) - (flow if not _over else delta)
 	_fx = _alive_fx()
@@ -1092,6 +1101,14 @@ func _has_subduable() -> bool:
 			or _logic.later_waves.any(func(wave: Array) -> bool: return wave.any(func(d: UnitData) -> bool: return d.humanoid and not d.is_boss))
 
 
+## 부를 만한 동료의 카드를 서서히 반짝이게 (C-223). 다른 것을 고르는 중 · [자동] · 끝난 뒤에는 끔
+func _advance_hint(delta: float) -> void:
+	_hint_ally = null if _over or _auto or is_aiming() or is_ally_aim() else _logic.call_hint()
+	_hint_clock = fmod(_hint_clock + delta, HINT_PULSE_SECONDS)
+	for unit: DarkUnit in _ally_cards:
+		_hint_glow[unit] = move_toward(float(_hint_glow.get(unit, 0.0)), 1.0 if unit == _hint_ally else 0.0, delta / HINT_FADE_SECONDS)
+
+
 ## 동료 카드 설명: 이름 · 재주 (무엇을 하는지 · 남은 대기) · HP
 func _ally_tip_text(unit: DarkUnit) -> String:
 	var lines: PackedStringArray = ["%s  HP %d / %d" % [unit.get_display_name(), maxi(unit.hp, 0), unit.data.max_hp]]
@@ -1106,6 +1123,8 @@ func _ally_tip_text(unit: DarkUnit) -> String:
 	elif _logic.calls_open() and unit.talent != "" and unit.hp > 0:
 		var each: String = "웨이브" if _logic.defense_mode else "전투"
 		lines.append("클릭: 이름 부르기 (%s마다 한 번)" % each if _logic.calls_left > 0 else _logic.call_block_reason(unit))
+		if unit == _hint_ally:
+			lines.append("지금 부르면 좋아요: " + DarkTypes.CALL_HINT.get(unit.talent, ""))
 	return "\n".join(lines)
 
 

@@ -150,7 +150,7 @@ func _run() -> void:
 			for u in _foes(logic).slice(0, 3):
 				u.pos = logic.lord_place() + Vector2(30, 0)
 		logic.step()
-	_check(gaps.size() >= 3 and gaps.min() > 110.0, "풀릴 때도 밀려남 (가장 가까운 적 %d)" % roundi(gaps.min()))
+	_check(gaps.size() >= 3 and gaps.min() > 100.0, "풀릴 때도 밀려남 (가장 가까운 적 %d, 무대 끝에 막히면 조금 덜)" % roundi(gaps.min()))
 	_check(forms.size() == 2 and not bool(forms[1][0]) and absf(float(forms[1][1]) - 82.0) < 0.3 and logic.beats.find("op_knight1").hp <= 0, "첫 기사가 쓰러질 때 찢어짐 %s" % [forms])
 	_check(logic.true_form_block_reason() != "" and not logic.true_form_done, "다시는 못 씀 · 스킬 값은 그대로")
 
@@ -160,6 +160,18 @@ func _run() -> void:
 	logic.snatch(_foes(logic)[0])
 	logic.step()
 	_check(logic.snatch_cd <= 0.75, "강할 때 재사용 0.75초")
+	for charged: bool in [false, true]:  # 변신 전 (C-226): 병사는 2 ~ 3번, 오래 참아도 한 번에는 안 쓰러짐
+		var early: DarkBattleLogic = _make(5)
+		early.step()
+		early.beats.learning = ""
+		var man: DarkUnit = _foes(early)[0]
+		var hits: int = 0
+		while man.hp > 0 and hits < 9:
+			early.snatch_cd = 0.0
+			early.snatch_wait = early.dark.snatch_wait_seconds if charged else 0.0
+			early.snatch(man)
+			hits += 1
+		_check(hits >= 2 and hits <= 3, "변신 전: %d번에 쓰러짐%s" % [hits, " (끝까지 참았다 낚아챔)" if charged else ""])
 	while logic.beats.clock < 90.0:
 		logic.step()
 	var one: Array[DarkUnit] = _foes(logic).filter(func(u: DarkUnit) -> bool: return not u.data.is_boss)
@@ -190,6 +202,13 @@ func _run() -> void:
 	_play(logic, true, true)
 	_check(ran.is_empty() and logic.witness_escaped == 0, "불빛 안에서 낚아채도 병사가 안 달아남 (불빛 안 %d번)" % logic.lit_snatches)
 	_check(judged == ([true, true, true, true] as Array[bool]), "심판관이 기사 곁에서 벰 %s" % [judged])
+	logic = _make()
+	while logic.beats.find("op_judge") == null:
+		logic.step()
+	var judge: DarkUnit = logic.beats.find("op_judge")
+	var from: Vector2 = judge.pos
+	logic.run_for(1.0)
+	_check(judge.pos.distance_to(from) > 250.0, "심판관은 성큼성큼 걸음 (1초에 %d)" % roundi(judge.pos.distance_to(from)))
 	logic = _make()
 	logic.step()
 	var soldier: DarkUnit = _foes(logic)[0]

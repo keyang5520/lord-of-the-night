@@ -41,6 +41,13 @@ const CALL_MISS: Dictionary = {
 	"trap": "덫 놓을 어둠이 없어요", "pull": "불빛 안에 적이 없어요", "torch_shot": "끌 횃불이 없어요",
 	"grab": "달아나는 적이 없어요", "aid": "다친 사람도, 켜진 불도 없어요",
 }
+## 지금이 부를 만한 순간인 까닭 (카드가 반짝일 때 설명 상자에, C-223)
+const CALL_HINT: Dictionary = {
+	"trap": "다친 동료에게 적이 다가와요", "pull": "적이 모두 불빛 안이에요", "torch_shot": "횃불이 적을 지키고 있어요",
+	"grab": "적이 달아나고 있어요", "aid": "동료가 위험해요",
+}
+## 부를 만한 동료가 여럿이면 앞의 것 하나만 반짝임
+const CALL_HINT_ORDER: Array[String] = ["aid", "grab", "trap", "torch_shot", "pull"]
 const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
 ## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
 enum Start { FIRST, AMBUSH, ENEMY_FIRST }

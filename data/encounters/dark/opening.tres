@@ -113,7 +113,7 @@ max_hp = 900
 attack = 30
 defense = 6
 beat = 2.6
-speed = 110.0
+speed = 330.0
 attack_range = 34.0
 
 [resource]

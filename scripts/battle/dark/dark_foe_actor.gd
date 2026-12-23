@@ -9,6 +9,8 @@ const LOOPS: Array[String] = ["idle", "walk", "cast", "pray"]
 ## 끝까지 보여 줄 한 번짜리 동작
 const ONCE: Array[String] = ["strike", "flare"]
 ## 쓰러진 몸: 이만큼 뒤부터 · 이만큼에 걸쳐 · 이 정도까지 옅어짐
+## 이보다 걸음이 빠르면 걷는 그림도 그만큼 빨리 넘김 (미끄러져 보이지 않게)
+const FAST_WALK: float = 150.0
 const FADE_AFTER: float = 4.0
 const FADE_SECONDS: float = 1.5
 const FADE_TO: float = 0.35
@@ -157,7 +159,7 @@ func follow(unit: DarkUnit, logic: DarkBattleLogic, dt: float) -> void:
 		if act in ["cast", "pray"] or (act == "attack" and not _struck):
 			play("idle")
 		return
-	t += dt
+	t += dt * (clampf(unit.speed / FAST_WALK, 1.0, 2.0) if act == "walk" else 1.0)
 	if _tags.has("turn"):  # 포탑: 늘 빛의 방향
 		_yaw = unit.beam_angle
 		face = 1

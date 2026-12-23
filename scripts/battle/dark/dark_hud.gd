@@ -110,7 +110,7 @@ static func panel(ci: CanvasItem, x: float, y: float, w: float, h: float, line: 
 ## 둘레로 번지는 빛 (준비됨 · 위험)
 static func glow(ci: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
 	for i: int in range(5, 0, -1):
-		ci.draw_rect(Rect2((x - i) * U, (y - i) * U, (w + 2 * i) * U, (h + 2 * i) * U), Color(color, 0.5 - i * 0.085), false, U)
+		ci.draw_rect(Rect2((x - i) * U, (y - i) * U, (w + 2 * i) * U, (h + 2 * i) * U), Color(color, (0.5 - i * 0.085) * color.a), false, U)
 
 
 static func bar(ci: CanvasItem, x: float, y: float, w: float, h: float, ratio: float, color: Color, hi: Color) -> void:
@@ -327,15 +327,21 @@ static func medal(ci: CanvasItem, ratio: float, seconds: float, charge: float, m
 
 
 ## 동료 카드 58 × 70. pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중) · lamp = 이름을 부를 수 있음 (금색 서약등) · lift = 방금 불려 떠오른 도트
-static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pick: bool, lamp: bool = false, lift: float = 0.0) -> void:
+static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pick: bool, lamp: bool = false, lift: float = 0.0, hint: float = 0.0) -> void:
 	ci.draw_set_transform(Vector2(0, -lift * U))
 	var down: bool = unit.hp <= 0
 	var low: bool = not down and unit.hp_ratio() < 0.3
 	var tone: Array = ALLY_TINT.get(unit.talent, [Color("33304a"), Color("4a4668")])
 	var hover: bool = ci.is_hovered()
 	var line: Color = GOLD if pick else (RED if low else (OFF if down else (SILVER_HI if hover else SILVER)))
-	if pick or low or lift > 0.0:
-		glow(ci, 0, 0, 58, 70, GOLD if pick or lift > 0.0 else Color("ff3b52"))
+	if pick or lift > 0.0:
+		glow(ci, 0, 0, 58, 70, GOLD)
+	elif hint > 0.0:  # 지금 부를 만한 순간 (C-223)
+		glow(ci, 0, 0, 58, 70, Color(GOLD, hint))
+		glow(ci, 0, 0, 58, 70, Color(GOLD, hint))
+		line = line.lerp(GOLD, hint)
+	elif low:
+		glow(ci, 0, 0, 58, 70, Color("ff3b52"))
 	rect(ci, 2, 3, 58, 70, Color(0.02, 0.01, 0.04, 0.66))
 	block(ci, 0, 0, 58, 70, DARK, 3)
 	box(ci, 1, 1, 56, 68, Color("1c1826") if down else tone[0], line)
