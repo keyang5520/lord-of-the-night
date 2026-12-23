@@ -951,6 +951,10 @@ func _test_lord_menu(scene: Control) -> void:
 	var lord_r: Rect2 = _rect(menu.lord_button)
 	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 20.0 and lord_r.position.y <= 20.0 and lord_r.size.x >= 72.0,
 		"왼쪽 위 구석에 큰 영주 동그라미 (%s)" % lord_r)
+	var face_img: Image = (menu.lord_button.icon as Texture2D).get_image()
+	var corners_clear: bool = [Vector2i(0, 0), Vector2i(21, 0), Vector2i(0, 21), Vector2i(21, 21)].all(func(c: Vector2i) -> bool: return face_img.get_pixelv(c).a == 0.0)
+	var face_top: int = face_img.get_used_rect().position.y
+	_check(face_img.get_size() == Vector2i(22, 22) and corners_clear and face_top == 2, "영주 얼굴: 22×22 · 네 모서리 투명 (둥글게) · 맨 윗줄 2번째 칸 = 머리가 가운데 (C-237, 윗줄 %d)" % face_top)
 	var card_r: Rect2 = _rect(menu.card)
 	_check(card_r.position.x >= 0.0 and card_r.position.y >= 0.0 and card_r.encloses(lord_r) and card_r.encloses(_rect(menu.level_badge))
 		and not card_r.intersects(_rect(scene._hud.res_strip)) and not card_r.intersects(_rect(scene._tabs.dock_panel)), "영주 탭이 자원 바 · 아래 바와 안 겹침 (C-218, %s · 자원 바 %s)" % [card_r, _rect(scene._hud.res_strip)])
