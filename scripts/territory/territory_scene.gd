@@ -153,13 +153,15 @@ var _day_done: bool = false
 var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
-## 오른쪽 창: "" 없음 / "workshop" 강화·속성 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창
+## 오른쪽 창: "" 없음 / "workshop" 강화·속성 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249)
 ## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
 ## 영지민 관리창 (C-107): _side_view == "residents"일 때 보임. 거르기는 아래 _resident_filter
 var _manager: ResidentManager
 ## 영지민 상태창 탭 (work 일 · 집 · mood 기분 · people 사람, 2026-12-09)
 var _resident_tab: String = "work"
+## 동료 상태창 (C-249)에서 마지막에 본 탭: work · skill · story (영지민 탭과 따로)
+var _hunter_tab: String = "work"
 ## 예전 영지민 패널 (3줄 · 일 현황): 영지민 명단 맨 위에 붙였다 뗐다 함 (창을 다시 그려도 안 버림)
 var _people_box: Control
 ## Tab 저장소 오버레이 (C-042): 토글 모드에서 켜져 있나
@@ -2997,6 +2999,9 @@ func _refresh_side() -> void:
 	if _side_view.begins_with("resident:"):
 		_resident_view(int(_side_view.get_slice(":", 1)))
 		return
+	if _side_view.begins_with("hunter:"):
+		HunterSide.build(self, _side_view.substr(7))
+		return
 	if _side_view.begins_with("ghoul:"):
 		_ghoul_view(int(_side_view.get_slice(":", 1)))
 		return
@@ -3690,8 +3695,11 @@ func _select_person(key: String) -> void:
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
-	if key.begins_with("h:"):  # 이름 있는 동료 (C-230) → 큰 창 동료 탭, 그 동료를 고른 채 (C-238)
-		_open_people("hunter", key.substr(2))
+	if key.begins_with("h:"):  # 동료 (C-230) → 영지민과 같은 오른쪽 상태창 (C-249). 6 키 · 영주 메뉴는 큰 창 그대로
+		if _lord_menu.window.visible or _lord_menu.status.visible:
+			_lord_menu.close()
+		_side_view = "hunter:" + key.substr(2)
+		_refresh()
 		return
 	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 큰 창 감독관 탭 (혈족 기분, C-014)
 		_open_people("sup", key.substr(2))
@@ -3758,6 +3766,73 @@ func _bar_text(label: String, value: int) -> String:
 
 
 ## 영지민 상태창 (residents.md 2·3장, screens.md ⑮)
+## 오른쪽 상태창 머리 (영지민 · 동료가 같이 씀, C-249): 얼굴 44 · 이름 20. [머리 줄, 오른쪽 글 상자, 이름 줄]. 머리 줄은 다 채운 뒤 _side에 넣음
+func side_head(face_tex: Texture2D, title: String) -> Array:
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	var face := TextureRect.new()
+	face.texture = face_tex
+	face.custom_minimum_size = Vector2(44, 44)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head.add_child(face)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 0)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_row := HBoxContainer.new()
+	var name_label := Label.new()
+	name_label.name = "SideName"
+	name_label.text = title
+	name_label.add_theme_font_size_override("font_size", 20)
+	name_row.add_child(name_label)
+	info.add_child(name_row)
+	head.add_child(info)
+	return [head, info, name_row]
+
+
+## 상태창 막대 줄 (영지민 · 동료가 같이 씀): [이름, 값 0~100, 높을수록 좋음, 툴팁, 숫자 노드 이름, 숫자 글]
+func side_bars(stats: Array) -> void:
+	var bars := GridContainer.new()
+	bars.columns = 3
+	bars.add_theme_constant_override("h_separation", 8)
+	bars.add_theme_constant_override("v_separation", 2)
+	for stat: Array in stats:
+		var key := Label.new()
+		key.text = String(stat[0])
+		key.custom_minimum_size.x = 44
+		key.add_theme_font_size_override("font_size", 12)
+		key.add_theme_color_override("font_color", CozyTheme.INK2)
+		bars.add_child(key)
+		var bar: Control = _mini_bar(int(stat[1]), bool(stat[2]), 170.0)
+		bar.tooltip_text = String(stat[3])
+		bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		bars.add_child(bar)
+		var num := Label.new()
+		num.name = String(stat[4])
+		num.text = String(stat[5])
+		num.add_theme_font_size_override("font_size", 12)
+		bars.add_child(num)
+	_side.add_child(bars)
+
+
+## 상태창 탭 줄 (영지민 · 동료가 같이 씀): 노드 이름 prefix + key, 고르면 pick(key) + 아래 줄
+func side_tabs(prefix: String, names: Dictionary, current: String, pick: Callable) -> void:
+	var tab_row := HBoxContainer.new()
+	for key: String in names:
+		var tab := Button.new()
+		tab.name = prefix + key
+		tab.flat = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.text = String(names[key])
+		tab.add_theme_color_override("font_color", CozyTheme.WARN if current == key else CozyTheme.INK2)
+		tab.add_theme_color_override("font_hover_color", CozyTheme.WARN)
+		tab.pressed.connect(pick.bind(key))
+		tab_row.add_child(tab)
+	_side.add_child(tab_row)
+	_side.add_child(HSeparator.new())
+
+
 func _resident_view(id: int) -> void:
 	var book: ResidentBook = _t.book
 	var p: Dictionary = book.by_id(id)
@@ -3769,23 +3844,10 @@ func _resident_view(id: int) -> void:
 	var table: ResidentTable = book.table
 	var mood: int = book.mood(p)
 	# ── 위 카드 (2026-12-09): 얼굴 · 이름 · 한 줄 소개 · 지금 하는 일, 막대 5개, 영주의 손길 버튼
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	var face := TextureRect.new()
-	face.texture = PixelArt.servant(p.id, String(p.get("gender", "")))
-	face.custom_minimum_size = Vector2(44, 44)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	head.add_child(face)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 0)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var name_row := HBoxContainer.new()
-	var name_label := Label.new()
-	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
-	name_label.add_theme_font_size_override("font_size", 20)
-	name_row.add_child(name_label)
+	var parts: Array = side_head(PixelArt.servant(p.id, String(p.get("gender", ""))), "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")])
+	var head: HBoxContainer = parts[0]
+	var info: VBoxContainer = parts[1]
+	var name_row: HBoxContainer = parts[2]
 	if bool(p.get("paid", false)):  # 유급 (C-186)
 		var coin := Label.new()
 		coin.name = "PaidMark"
@@ -3810,7 +3872,6 @@ func _resident_view(id: int) -> void:
 	att_label.tooltip_text = "태도: " + book.attitude_reason(p)
 	att_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	name_row.add_child(att_label)
-	info.add_child(name_row)
 	var sub := Label.new()
 	sub.text = "%s · %s · %s" % [table.races.get(p.race, p.race), table.ages.get(p.age, p.age), table.origins.get(p.origin, p.origin)]
 	if bool(p.get("wanted", false)):  # 정화령 피난민 (C-137): 수색 명단
@@ -3830,34 +3891,16 @@ func _resident_view(id: int) -> void:
 	now.add_theme_font_size_override("font_size", 12)
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(now)
-	head.add_child(info)
 	_side.add_child(head)
 	var reasons: PackedStringArray = []
 	for r in book.mood_reasons(p):
 		reasons.append("%s %+d" % [r.text, r.value])
-	var bars := GridContainer.new()
-	bars.columns = 3
-	bars.add_theme_constant_override("h_separation", 8)
-	bars.add_theme_constant_override("v_separation", 2)
 	# 막대 4개 + 단계 이름 (C-158: 건강은 화면에서 뺌)
+	var stats: Array = []
 	for stat: Array in [["기분", mood, true, "기분 %d (기본 %d)\n%s" % [mood, _t.rules.mood_base, "\n".join(reasons)], "mood"], ["배", int(p.satiety), true, "포만감 %d / 100" % int(p.satiety), "satiety"],
 			["피로", int(p.fatigue), false, "피로도 %d / 100 (높을수록 나쁨)" % int(p.fatigue), "fatigue"], ["혈액량", int(p.blood_vol), true, "혈액량 %d / 100" % int(p.blood_vol), "blood_vol"]]:
-		var key := Label.new()
-		key.text = String(stat[0])
-		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 12)
-		key.add_theme_color_override("font_color", CozyTheme.INK2)
-		bars.add_child(key)
-		var bar: Control = _mini_bar(int(stat[1]), bool(stat[2]), 170.0)
-		bar.tooltip_text = String(stat[3])
-		bar.mouse_filter = Control.MOUSE_FILTER_STOP
-		bars.add_child(bar)
-		var num := Label.new()
-		num.name = "BarStage_" + String(stat[4])
-		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()
-		num.add_theme_font_size_override("font_size", 12)
-		bars.add_child(num)
-	_side.add_child(bars)
+		stats.append([stat[0], stat[1], stat[2], stat[3], "BarStage_" + String(stat[4]), ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()])
+	side_bars(stats)
 	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥? 같은 집에 (C-031 ①)
 	var actions := HFlowContainer.new()
 	var life: VillageLife = _t.life
@@ -3895,21 +3938,9 @@ func _resident_view(id: int) -> void:
 		actions.add_child(together)
 	_side.add_child(actions)
 	# ── 탭 3개: 일 · 집 / 기분 / 사람
-	var tab_row := HBoxContainer.new()
-	for key: String in ["work", "mood", "people"]:
-		var tab := Button.new()
-		tab.name = "ResidentTab_" + key
-		tab.flat = true
-		tab.focus_mode = Control.FOCUS_NONE
-		tab.text = {"work": "일 · 집", "mood": "기분", "people": "사람"}[key]
-		tab.add_theme_color_override("font_color", CozyTheme.WARN if _resident_tab == key else CozyTheme.INK2)
-		tab.add_theme_color_override("font_hover_color", CozyTheme.WARN)
-		tab.pressed.connect(func() -> void:
-			_resident_tab = key
-			_refresh())
-		tab_row.add_child(tab)
-	_side.add_child(tab_row)
-	_side.add_child(HSeparator.new())
+	side_tabs("ResidentTab_", {"work": "일 · 집", "mood": "기분", "people": "사람"}, _resident_tab, func(key: String) -> void:
+		_resident_tab = key
+		_refresh())
 	match _resident_tab:
 		"mood":
 			_resident_mood_tab(p, mood)
@@ -5979,6 +6010,9 @@ class PeopleLayer extends Control:
 	static func _row_salt(row: Dictionary) -> int:
 		return int(row.salt) if row.has("salt") else int(row.p.id)
 
+	## 지금 고른 사람 (「p:<id>」 · 「h:<id>」, 없으면 "")
+	var _selected_key: String = ""
+
 	## 이름 있는 동료 한 명 (C-230): 자기 걷기 시트로 걷는 쪽을 보고, 서 있으면 가끔 둘러봄. 일하는 팔 몸짓 · 머리 위 아이콘은 없음
 	func _draw_town_hunter(row: Dictionary, grid: GridView, cs: float) -> void:
 		var move: Dictionary = row.move
@@ -5988,6 +6022,10 @@ class PeopleLayer extends Control:
 		var foot: Vector2 = grid.cell_to_screen(move.at)
 		if move.moving and scene._speed > 0:
 			foot.y -= absf(sin(_time * 9.0 + salt)) * cs * 0.06
+		if String(row.key) == _selected_key:  # 고른 동료 (C-249): 영지민과 같은 표시
+			draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var tex: Texture2D = PixelArt.hunter(row.hunter)
 		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt), String(row.key))
 		_spots[row.key] = foot - Vector2(0, cs * 1.0)
@@ -6083,7 +6121,7 @@ class PeopleLayer extends Control:
 		#_draw_veil_shade(t, grid, cs)  # C-019: 장막탑 그늘 꺼 둠
 		_draw_props(t, grid, cs)
 		_spots.clear()
-		var selected: String = scene._side_view.get_slice(":", 1) if scene._side_view.begins_with("resident:") else ""
+		_selected_key = ("p:" + scene._side_view.get_slice(":", 1)) if scene._side_view.begins_with("resident:") else (("h:" + scene._side_view.substr(7)) if scene._side_view.begins_with("hunter:") else "")  # 고른 표시 (C-249: 동료도, p: · h:까지 비교)
 		if _time - _heads_at >= 0.5 or _heads_at < 0.0:
 			_heads_at = _time
 			_heads.clear()
@@ -6195,7 +6233,7 @@ class PeopleLayer extends Control:
 			if dancing and scene._speed > 0:
 				pos.y -= absf(sin(_time * 4.0 + p.id)) * cs * 0.06
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.2)  # 종족은 옅은 물빛 (C-178: 그림이 색이 많아 옅게)
-			if str(p.id) == selected:
+			if "p:%d" % int(p.id) == _selected_key:
 				draw_set_transform(pos, 0.0, Vector2(1.0, 0.5))
 				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

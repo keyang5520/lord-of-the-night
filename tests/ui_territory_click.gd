@@ -1181,14 +1181,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(menu.window.visible and not mgr2.visible, "영주 메뉴 창을 열면 큰 창은 닫힘")
 	await _key(KEY_6)
 	_check(mgr2.visible and not menu.window.visible, "큰 창을 열면 영주 메뉴 창은 닫힘")
-	# 지도의 동료 클릭 → 동료 탭, 그 동료를 고른 채
-	scene._close_selection()
-	scene._select_person("h:" + hunter_id)
-	await process_frame
-	_check(mgr2.visible and mgr2.tab == "hunter" and (mgr2.tables.hunter as CompanionTable).pick == hunter_id and mgr2._detail.find_child("Card_" + hunter_id, true, false) != null,
-		"지도의 동료 → 동료 탭 · 그 동료가 골라짐 · 상세 카드")
-	scene._close_selection()
-	await process_frame
+	await _test_hunter_side(scene, hunter_id)
 	await _press(menu.lord_button)
 	await process_frame
 	await _key(KEY_ESCAPE)
@@ -3054,3 +3047,66 @@ func _test_people_count(scene: Control) -> void:
 	run.dismiss_hunter(id)
 	scene._refresh()
 	_check(value.call() == before, "동료를 내보내면 다시 줄어듦 (%d)" % value.call())
+
+
+## C-249: 지도의 동료를 누르면 영지민과 같은 오른쪽 상태창 (큰 창 아님)
+func _test_hunter_side(scene: Control, hunter_id: String) -> void:
+	print("[동료 오른쪽 상태창 C-249]")
+	var mgr: ResidentManager = scene._manager
+	var run: RunState = scene._run
+	scene._close_selection()
+	var p: Dictionary = scene._t.book.people[0]
+	scene._select_person("p:%d" % int(p.id))
+	await process_frame
+	_check(scene._side_view == "resident:%d" % int(p.id) and scene._select_panel.visible, "영지민 → 오른쪽 상태창")
+	scene._select_person("h:" + hunter_id)
+	await process_frame
+	await process_frame
+	_check(scene._side_view == "hunter:" + hunter_id and scene._select_panel.visible and not mgr.visible and scene._side.find_child("HunterTab_work", true, false) != null
+		and scene._side.find_child("HunterTab_skill", true, false) != null and scene._side.find_child("HunterTab_story", true, false) != null and scene._side.find_child("HunterParty", true, false) != null,
+		"이어서 동료 → 같은 오른쪽 창에서 동료 내용 (탭 3 · 파티 버튼), 큰 창은 안 뜸")
+	_check(scene._people._selected_key == "h:" + hunter_id, "지도 위 고른 표시가 그 동료에 (%s)" % scene._people._selected_key)
+	var duty: OptionButton = scene._side.find_child("HunterDuty_" + hunter_id, true, false) as OptionButton
+	var target: int = -1
+	if duty != null:
+		for i in duty.item_count:
+			if i != duty.selected and not duty.is_item_disabled(i):
+				target = i
+				break
+	if target >= 0:
+		duty.item_selected.emit(target)
+		await process_frame
+		_check(run.duty_of(hunter_id) == String(RunState.DUTIES[target][0]), "「일 · 집」에서 낮 일을 바꾸면 런 값이 바뀜 (큰 창 · 파티 창과 같은 값: %s)" % run.duty_of(hunter_id))
+		run.set_duty(hunter_id, "rest")
+	else:
+		_check(duty != null, "낮 일 고르기 상자")
+	var party: Button = scene._side.find_child("HunterParty", true, false) as Button
+	if party != null and not party.disabled:
+		var was: bool = run.hunter_party_ids().has(hunter_id)
+		await _press(party)
+		await process_frame
+		_check(run.hunter_party_ids().has(hunter_id) != was, "파티 버튼 → 파티에 넣기 · 빼기")
+		run.party_toggle(hunter_id)
+	for tab: String in ["skill", "story"]:
+		var button: Button = scene._side.find_child("HunterTab_" + tab, true, false) as Button
+		if button != null:
+			await _press(button)
+			await process_frame
+	_check(scene._hunter_tab == "story" and scene._side.find_child("HunterWins", true, false) != null or scene._side.find_child("HunterNoStory", true, false) != null, "「사연」 탭 (함께 이긴 전투 또는 「아직 들려준 이야기가 없어요」)")
+	scene._select_person("p:%d" % int(p.id))
+	await process_frame
+	scene._select_person("h:" + hunter_id)
+	await process_frame
+	_check(scene._hunter_tab == "story" and scene._resident_tab != "story", "탭 기억은 영지민과 따로 (마지막 본 「사연」)")
+	scene._hunter_tab = "work"
+	var back: Button = scene._side.find_child("HunterBack", true, false) as Button
+	if back != null:
+		await _press(back)
+		await process_frame
+	_check(mgr.visible and mgr.tab == "hunter" and (mgr.tables.hunter as CompanionTable).pick == hunter_id, "「◂ 목록으로」 → 큰 창 동료 탭, 그 동료를 고른 채")
+	scene._close_selection()
+	scene._select_person("h:" + hunter_id)
+	await process_frame
+	await _key(KEY_ESCAPE)
+	await process_frame
+	_check(scene._side_view == "" and not scene._select_panel.visible, "Esc → 닫힘")
