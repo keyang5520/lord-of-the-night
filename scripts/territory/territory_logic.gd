@@ -209,6 +209,8 @@ var arrivals: Array[Dictionary] = []
 var hunter_room_free: int = 0
 ## 영지의 모험가들 (C-195, 런의 hunter_list를 그대로 가리킴 · 저장은 런이): 집 (home) · 낮 일 (doing) · 일하는 사냥막 (post)
 var hunters: Array[Dictionary] = []
+## 다친 모험가 (C-230, 런의 injury_days를 그대로 가리킴): 모험가 id → 남은 날. 영지에선 집 앞에 서 있음
+var hunter_injury: Dictionary = {}
 
 
 ## 이 사냥막의 칸 (모험가만, C-195). 사냥막이 아니거나 짓는 중이면 0

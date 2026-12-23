@@ -110,6 +110,7 @@ func _init() -> void:
 	_run("C-138 영지를 키울 이유: 우물 옆 기침 · 큰길 봉쇄 · 유품 · 방어 권유", _test_territory_reasons)
 	_run("C-140 창고 창: 버리기 (넘친 물건 창과 같은 함수)", _test_storage_drop)
 	_run("C-197: 일 없는 영지민의 산책", _test_stroll)
+	_run("C-230: 이름 있는 동료 도트 · 낮의 영지 돌아다니기", _test_town_hunters)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("C-139 서장 메인 퀘스트: 25단계 · 브람 손님방 → 숙소 · 보상 · 저장", _test_opening_quest)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
@@ -4837,6 +4838,66 @@ func _test_stroll() -> void:
 	for i in 200:
 		t.logistics.walk_tick()
 	_check(t.logistics.agents.is_empty(), "근무가 끝나면 모두 집으로")
+
+
+## C-230: 시트 칸 크기 · 동료 그림 · 쉬면 산책 (안 먹음) · 부상 · 낮 일이면 그 자리 · 영지민 1번과 안 섞임
+func _test_town_hunters() -> void:
+	_check(PixelArt.walk_cell(PixelArt.walk_sheet(PixelArt.character("residents/farmer"))) == Vector2(18, 29), "영지민 시트 칸 = 18×29")
+	_check(PixelArt.walk_cell(PixelArt.walk_sheet(PixelArt.character("lord"))) == Vector2(40, 40), "미라벨 시트 칸 = 40×40")
+	var all_art: bool = true
+	for named: String in ["h_bram", "h_brann", "h_sera", "h_kas", "h_elin"]:
+		var tex: Texture2D = PixelArt.hunter({"id": "h1", "named": named})
+		all_art = all_art and tex != null and PixelArt.walk_cell(PixelArt.walk_sheet(tex)) == Vector2(40, 40)
+	_check(all_art, "다섯 명 모두 PixelArt.hunter가 그림 (시트 칸 40×40)")
+	_check(PixelArt.hunter({"id": "h9", "named": ""}) == null, "이름 없는 모험가는 null")
+	var t := _flat()
+	_rich(t)
+	t.food = 999
+	t.residents = 3
+	var yard := _hut(t, "lumber_yard", Vector2i(8, 8))
+	var p: Dictionary = t.book.people[0]
+	for q in t.book.people:
+		q.fatigue = 0
+		t.book.unseat(q)
+	var hid: String = "h%d" % int(p.id)  # int("h1") = 1이라 영지민과 번호가 같은 동료
+	var hk: String = "h:" + hid
+	var pk: String = "p:%d" % int(p.id)
+	var h: Dictionary = {"id": hid, "name": "브람", "job": "archer", "star": 2, "named": "h_bram", "doing": "rest", "duty": "rest", "home": 0, "post": 0}
+	t.hunters = [h, {"id": "hx", "name": "누군가", "job": "archer", "star": 1, "named": "", "doing": "rest"}]
+	var lg: Logistics = t.logistics
+	var seen: Dictionary = {}
+	for i in 240:
+		lg.tick()
+		seen[lg.agents[hk].cell] = true
+	_check(lg.agents[hk].kind == "stroll" and seen.size() >= 10, "쉬는 동료는 영지를 돌아다님 (4시간에 %d칸)" % seen.size())
+	_check(not lg.agents.has("h:hx"), "이름 없는 모험가는 영지에 안 나옴")
+	_check(lg.agents.has(pk) and lg.agents[pk].who == p, "동료 %s가 있어도 영지민 %d번은 그대로" % [hid, int(p.id)])
+	p.satiety = 0
+	for i in 120:
+		lg.tick()
+		if int(p.satiety) > 0:
+			break
+	_check(int(p.satiety) > 0 and String(lg.agents[hk].task.get("type", "")) != "eat", "영지민은 먹으러 가고, 동료는 먹으러 가지 않음")
+	h.doing = "guard"
+	var from: Vector2i = lg.agents[hk].cell
+	lg._sync_agents()
+	var spot: Vector2i = lg.hunter_spot(h)
+	_check(lg.agents[hk].kind == "post" and lg.agents[hk].task.at == spot and spot.distance_to(lg.portal_door()) <= 3.0 and (lg.agents[hk].cell == from),
+		"경비로 바꾸면 서 있던 자리에서 갈림길로 걸어감")
+	for i in 300:
+		lg.tick()
+	_check(lg.agents[hk].cell == spot and lg.agents[hk].path.is_empty(), "갈림길 옆에 서 있음 (산책 안 함)")
+	h.doing = "rest"
+	lg._sync_agents()
+	_check(lg.agents[hk].kind == "stroll" and lg.agents[hk].cell == spot, "다시 쉬기 → 그 자리에서 산책 시작")
+	t.hunter_injury = {hid: 2}
+	lg._sync_agents()
+	_check(lg.agents[hk].kind == "post" and lg.hunter_spot(h) == lg.rest_door(h), "부상이면 집 앞 (집이 없으면 영주 집 앞)에 섬")
+	t.hunter_injury = {}
+	lg.end_day()
+	for i in 300:
+		lg.walk_tick()
+	_check(lg.agents.is_empty(), "근무가 끝나면 동료도 집으로")
 
 
 func _test_star_sources() -> void:

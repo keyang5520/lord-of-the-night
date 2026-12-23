@@ -565,7 +565,17 @@ func _person_tip(who: String) -> String:
 			return "" if p.is_empty() else "%s\n%s" % [p.name, _t.hunger_tip(p)]
 		"k":
 			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
+		"h":  # 이름 있는 동료 (C-230): 이름 · 낮 일
+			var h: Dictionary = _run.hunter(id) if _run != null else {}
+			return "" if h.is_empty() else "%s\n%s" % [h.name, _hunter_doing_text(id)]
 	return "구울"
+
+
+## 동료의 지금 낮 일 한 줄 (마우스를 올리면, C-230)
+func _hunter_doing_text(id: String) -> String:
+	if _run.injury_days.has(id):
+		return "다쳐서 쉬는 중"
+	return {"rest": "쉬는 중 (마을을 돌아다님)", "train": "대련 중", "guard": "갈림길 경비", "lodge": "사냥막 일"}.get(_run.duty_of(id), "쉬는 중")
 
 
 ## 이 컨트롤에 마우스를 올리면 건물 툴팁 (make: 글을 만드는 함수 → BBCode)
@@ -2944,7 +2954,8 @@ func _hunters_section() -> void:
 		var id: String = String(h.id)
 		var state: String = "부상 (%d일)" % int(_run.injury_days[id]) if _run.injury_days.has(id) else "피로 %d" % int(_run.fatigue.get(id, 0))
 		var traits: String = _run.hunter_trait_names(id)
-		_portrait_row(PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
+		var art: Texture2D = PixelArt.hunter(h)  # 이름 있는 동료는 자기 그림 (C-230), 아니면 직업이 같은 감독관 그림
+		_portrait_row(art if art != null else PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
 			int(_run.levels.get(id, 1)), state, ("  ·  " + traits) if traits != "" else "", "  · 오늘 밤 출정" if going.has(id) else ""])
 		var row: Control = CompanionCards.duty_row(_run, id, _refresh)  # 낮 일 · 집 (C-195). 밤 파티는 영주 메뉴 「파티」 창에서 (C-168)
 		_side.add_child(row)
@@ -3649,6 +3660,10 @@ func _select_person(key: String) -> void:
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
+	if key.begins_with("h:"):  # 이름 있는 동료 (C-230) → 영주 메뉴 「동료」 창
+		if not (_lord_menu.window.visible and _lord_menu.current == "companions"):  # 이미 열려 있으면 그대로 (open은 다시 누르면 닫음)
+			_lord_menu.open("companions")
+		return
 	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 동료 창 (혈족 기분, C-014)
 		_side_view = "companions"
 	else:
@@ -5916,6 +5931,23 @@ class PeopleLayer extends Control:
 		else:
 			_face(m, PixelArt.Look.DOWN)
 
+	## 그릴 사람 줄의 정렬 · 흔들림 번호: 영지민 = id, 동료 = 키로 만든 수 (C-230: 동료 id h1은 숫자가 아님)
+	static func _row_salt(row: Dictionary) -> int:
+		return int(row.salt) if row.has("salt") else int(row.p.id)
+
+	## 이름 있는 동료 한 명 (C-230): 자기 걷기 시트로 걷는 쪽을 보고, 서 있으면 가끔 둘러봄. 일하는 팔 몸짓 · 머리 위 아이콘은 없음
+	func _draw_town_hunter(row: Dictionary, grid: GridView, cs: float) -> void:
+		var move: Dictionary = row.move
+		var salt: int = int(row.salt)
+		if not move.moving:
+			_look_around(move, salt)
+		var foot: Vector2 = grid.cell_to_screen(move.at)
+		if move.moving and scene._speed > 0:
+			foot.y -= absf(sin(_time * 9.0 + salt)) * cs * 0.06
+		var tex: Texture2D = PixelArt.hunter(row.hunter)
+		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt))
+		_spots[row.key] = foot - Vector2(0, cs * 1.0)
+
 	## 걸음 칸 (시트): 서기 · 걸음 1 · 서기 · 걸음 2
 	func _walk_frame(m: Dictionary, salt: int) -> int:
 		if not m.moving or scene._speed <= 0:
@@ -6069,11 +6101,23 @@ class PeopleLayer extends Control:
 			rows.append(row)
 			if mode == "stand":
 				idle.append(row)
+		for key: String in lg.agents:  # 이름 있는 동료 (C-230): 낮에 쉬면 돌아다니고, 낮 일이 있으면 그 자리에 섬
+			if not key.begins_with("h:"):
+				continue
+			var hagent: Dictionary = lg.agents[key]
+			var hrow: Dictionary = {"key": key, "hunter": hagent.who, "agent": hagent, "at": _walk_pos(hagent), "mode": "walk" if not (hagent.path as Array).is_empty() else "stand",
+				"salt": 7919 + absi(key.hash()) % 997}
+			rows.append(hrow)
+			if hrow.mode == "stand":
+				idle.append(hrow)
 		_spread(idle, taken)
 		for row in rows:
 			row["move"] = _glide(row.key, row.at, row.mode)
-		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.move.at.y) < float(b.move.at.y) or (float(a.move.at.y) == float(b.move.at.y) and int(a.p.id) < int(b.p.id)))
+		rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.move.at.y) < float(b.move.at.y) or (float(a.move.at.y) == float(b.move.at.y) and _row_salt(a) < _row_salt(b)))
 		for row in rows:
+			if row.has("hunter"):
+				_draw_town_hunter(row, grid, cs)
+				continue
 			var p: Dictionary = row.p
 			var key: String = row.key
 			var agent: Dictionary = row.agent
@@ -6870,8 +6914,9 @@ class PeopleLayer extends Control:
 	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0) -> void:
 		var sheet: Texture2D = PixelArt.walk_sheet(tex)
 		var size := Vector2(cs, cs * 2.0) if tex == null else Vector2(tex.get_size()) * (cs / 16.0)  # 그림 크기대로 (영지민 16×32 · 구울 16×24)
+		var cell: Vector2 = PixelArt.walk_cell(sheet)  # 한 칸 크기는 시트마다 (영지민 18×29 · 동료 40×40, C-230)
 		if sheet != null:
-			size = PixelArt.WALK_CELL * (cs / 16.0)
+			size = cell * (cs / 16.0)
 		var rect := Rect2(pos - Vector2(size.x / 2.0, size.y), size)
 		var behind: bool = false
 		for s: Dictionary in scene._grid.sprites:
@@ -6886,7 +6931,7 @@ class PeopleLayer extends Control:
 			draw_set_transform(pos, 0.0, Vector2(-1.0 if facing < 0.0 else 1.0, 1.0))
 			var box := Rect2(Vector2(-size.x / 2.0, -size.y), size)
 			if sheet != null:
-				draw_texture_rect_region(sheet, box, PixelArt.walk_region(look, frame), tint)
+				draw_texture_rect_region(sheet, box, PixelArt.walk_region(look, frame, cell), tint)
 			else:
 				draw_texture_rect(tex, box, false, tint)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

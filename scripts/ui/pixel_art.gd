@@ -119,8 +119,11 @@ static func prisoner(id: int) -> Texture2D:
 	return texture("characters/prisoners", "rags%d" % (absi(id) % PRISONER_ARTS + 1))
 
 
-## 네 방향 시트 (tools/building_art/people.py): 가로 서기 · 걸음 1 · 걸음 2 · 팔 없는 몸, 세로 앞 · 옆 (오른쪽) · 뒤. 그림 이름이 같은 시트 (없으면 null)
+## 네 방향 시트 (tools/building_art/people.py · art/source/town_companions): 가로 서기 · 걸음 1 · 걸음 2 · 팔 없는 몸, 세로 앞 · 옆 (오른쪽) · 뒤. 그림 이름이 같은 시트 (없으면 null)
+## 한 칸 크기는 시트마다 (walk_cell): 영지민 18×29 · 이름 있는 동료 · 미라벨 40×40 (C-230). WALK_CELL은 영지민 몸 (일하는 몸짓 work_motion만 씀)
 const WALK_CELL := Vector2(18, 29)
+const WALK_COLS: int = 4
+const WALK_ROWS: int = 3
 enum Look { DOWN, SIDE, UP }
 static var _walks: Dictionary = {}
 
@@ -134,9 +137,14 @@ static func walk_sheet(tex: Texture2D) -> Texture2D:
 	return _walks[tex]
 
 
-## 시트에서 그 방향(Look) · 칸의 자리
-static func walk_region(look: int, frame: int) -> Rect2:
-	return Rect2(Vector2(frame, look) * WALK_CELL, WALK_CELL)
+## 시트 한 칸 크기 = 시트 크기 ÷ (4, 3) (C-230)
+static func walk_cell(sheet: Texture2D) -> Vector2:
+	return WALK_CELL if sheet == null else Vector2(sheet.get_size()) / Vector2(WALK_COLS, WALK_ROWS)
+
+
+## 시트에서 그 방향(Look) · 칸의 자리 (cell = 한 칸 크기, walk_cell)
+static func walk_region(look: int, frame: int, cell: Vector2 = WALK_CELL) -> Rect2:
+	return Rect2(Vector2(frame, look) * cell, cell)
 
 
 ## 지도 위 연출 배우 한 명 (map_cutscene · cellar_view): 발 = foot, 도트 하나 = px. a = {dir: 걷는 쪽, moving: 걷는 중}.
@@ -155,9 +163,10 @@ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float,
 	if moving:
 		look = Look.SIDE if absf(dir.x) >= absf(dir.y) else Look.UP if dir.y < 0.0 else Look.DOWN
 	var frame: int = [1, 0, 2, 0][tick] if moving else 0
-	var size: Vector2 = WALK_CELL * px
+	var cell: Vector2 = walk_cell(sheet)
+	var size: Vector2 = cell * px
 	ci.draw_set_transform(foot, 0.0, Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
-	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame))
+	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame, cell))
 	ci.draw_set_transform(Vector2.ZERO)
 
 
@@ -192,6 +201,12 @@ static func unit(id: String, is_lord: bool = false) -> Texture2D:
 	if COMPANION_FILES.has(id):
 		return texture("companions", COMPANION_FILES[id])
 	return texture("enemies", id)
+
+
+## 이름 있는 동료의 영지 도트 (C-230, companions/h_bram 등): h = 모험가 한 명 (run.hunter(id)). 모험가 id는 h1 · h2라서 이름 (named)으로 찾음. 없으면 null
+static func hunter(h: Dictionary) -> Texture2D:
+	var named: String = String(h.get("named", ""))
+	return texture("companions", named) if named != "" else null
 
 
 ## 그림을 상자 안에 비율 유지로 넣고 바닥에 붙인 자리 (서 있는 사람·짐승)

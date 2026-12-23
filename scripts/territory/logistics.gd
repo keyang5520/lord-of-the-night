@@ -30,6 +30,7 @@ var stock_of: Dictionary = {}
 ## 넘침 창에 보여 줄 「들어오려는 양」: 자원 → 수 (넘침이 풀리면 비움)
 var incoming: Dictionary = {}
 ## 지도 위에서 일하는 영지민: "p:<id>" → {key, kind ("seat"), who, home (앉은 건물 uid), cell, path, step, step_cost, task, work, wait, eff}
+## 이름 있는 동료 (C-230): "h:<모험가 id>" → kind "stroll" (쉬기) · "post" (낮 일 자리에 서 있음) · "home" (집으로). who = 모험가 한 명
 var agents: Dictionary = {}
 ## 줄 선 순서표 (C-213): 자리가 없을 때 받은 번호가 작은 사람부터 앉음
 var _ticket: int = 0
@@ -578,6 +579,8 @@ func _sync_agents() -> void:
 			want["c:" + unit_id] = [t.companions[unit_id], int(sb.uid)]
 	var walk_from: Dictionary = {}
 	for key: String in agents.keys():
+		if key.begins_with("h:"):  # 동료는 _sync_hunters (C-230)
+			continue
 		var a: Dictionary = agents[key]
 		if a.kind == "stroll":  # 산책 (C-197): 일이 생기면 그 자리에서 바로 일하러, 쉬어야 하면 집으로
 			if want.has(key):
@@ -613,6 +616,7 @@ func _sync_agents() -> void:
 		var start: Vector2i = walk_from[key] if walk_from.has(key) else (rest_door(who) if key.begins_with("p:") else door(CASTLE))  # 지금 있는 자리에서 (C-078 · C-191)
 		agents[key] = {"key": key, "kind": "seat" if key.begins_with("p:") else "super", "who": who, "home": want[key][1], "cell": start, "path": [] as Array[Vector2i],
 			"step": 0.0, "step_cost": 0.0, "task": {}, "work": 0.0, "wait": 0, "eff": _eff(key, who)}
+	_sync_hunters(evening)
 	if evening:
 		return
 	for p in t.book.people:  # 일 없는 영지민은 마을을 돌아다님 (C-197). home −1 = 맡은 건물 없음
@@ -620,6 +624,86 @@ func _sync_agents() -> void:
 		if not agents.has(key) and _strolls(p):
 			agents[key] = {"key": key, "kind": "stroll", "who": p, "home": -1, "cell": rest_door(p), "path": [] as Array[Vector2i],
 				"step": 0.0, "step_cost": 0.0, "task": {"type": "stroll"}, "work": 0.0, "wait": _stroll_rng.randi_range(0, _rules().stroll_wait[0]), "eff": 1.0, "slow": _rules().stroll_slow}
+
+
+# ── 이름 있는 동료 (C-230) ─────────────────────────────
+
+## 낮의 영지를 걷는 동료: 이름 있는 동료만 (이름 없는 모험가는 자기 그림이 없어 영지민과 헷갈림)
+func _town_hunters() -> Array[Dictionary]:
+	return _terr().hunters.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) != "")
+
+
+## 동료가 서 있을 칸. (−1, −1) = 산책 (쉬기). 부상 = 집 문 앞 (없으면 영주 집) · 대련 = 대련장 앞 · 경비 = 갈림길 옆 · 사냥막 일 = 그 사냥막 앞
+func hunter_spot(h: Dictionary) -> Vector2i:
+	var t: TerritoryLogic = _terr()
+	if t.hunter_injury.has(String(h.id)):
+		return rest_door(h)
+	match String(h.get("doing", "rest")):
+		"train":
+			for b: Dictionary in t.buildings:
+				if b.id == "training_yard" and int(b.days_left) == 0:
+					return door(int(b.uid))
+		"guard":  # 경비 서는 사람마다 이정표 옆 한 칸씩
+			var gate: Vector2i = portal_door()
+			var guards: Array[Dictionary] = _town_hunters().filter(func(o: Dictionary) -> bool: return String(o.get("doing", "")) == "guard")
+			var n: int = maxi(guards.find(h), 0)
+			for dx: int in [1, -1, 2, -2, 3, -3]:
+				var c: Vector2i = gate + Vector2i(dx, 0)
+				if walkable(c):
+					if n == 0:
+						return c
+					n -= 1
+			return gate
+		"lodge":
+			if int(h.get("post", 0)) != 0 and not t.by_uid(int(h.post)).is_empty():
+				return door(int(h.post))
+	return Vector2i(-1, -1)
+
+
+## 동료를 agents에 맞춤: 처음엔 집 문 앞에서. 낮 일이 바뀌면 서 있던 자리에서 새 자리로 (쉬기면 그 자리에서 산책). 축제 · 저녁엔 집으로
+func _sync_hunters(evening: bool) -> void:
+	var live: Dictionary = {}
+	if not evening:
+		for h: Dictionary in _town_hunters():
+			live["h:" + String(h.id)] = h
+	for key: String in agents.keys():
+		if not key.begins_with("h:"):
+			continue
+		var a: Dictionary = agents[key]
+		if not live.has(key):
+			if a.kind != "home":
+				_to_home(a)
+			continue
+		a.who = live[key]  # 불러오기 등으로 목록이 바뀌었어도 그 사람
+		_hunter_goal(a)
+	for key: String in live:
+		if agents.has(key):
+			continue
+		var h: Dictionary = live[key]
+		var a: Dictionary = {"key": key, "kind": "stroll", "who": h, "home": -1, "cell": rest_door(h), "path": [] as Array[Vector2i],
+			"step": 0.0, "step_cost": 0.0, "task": {"type": "stroll"}, "work": 0.0, "wait": _stroll_rng.randi_range(0, _rules().stroll_wait[0]), "eff": 1.0, "slow": _rules().stroll_slow}
+		agents[key] = a
+		_hunter_goal(a)
+
+
+## 동료 한 명: 쉬기면 산책, 아니면 그 자리까지 걸어가 섬
+func _hunter_goal(a: Dictionary) -> void:
+	var spot: Vector2i = hunter_spot(a.who)
+	if spot.x < 0:
+		if a.kind != "stroll":
+			a.kind = "stroll"
+			a.task = {"type": "stroll"}
+			a.slow = _rules().stroll_slow
+			a.wait = 0
+			a.path = [] as Array[Vector2i]
+		return
+	if a.kind == "post" and a.task.get("at", Vector2i(-1, -1)) == spot:
+		return
+	a.kind = "post"
+	a.erase("slow")
+	a.task = {"type": "post", "at": spot}
+	a.path = [] as Array[Vector2i]
+	_go(a, spot)
 
 
 ## 산책하는 사람인가 (C-197): 일할 수 있는데 칸이 없는 영지민. 태업 중 · 건축소 앞에서 기다리는 첫 건축공 토빈은 빼고
@@ -693,8 +777,10 @@ func tick() -> void:
 		if a.task.get("type", "") == "eat":
 			_do_eat(a)
 			continue
+		if a.kind == "post":  # 동료 (C-230): 자리에 서 있음
+			continue
 		if a.kind == "stroll":
-			if _hungry(a):  # 일 없는 사람도 걸어가서 먹음 (C-213)
+			if String(a.key).begins_with("p:") and _hungry(a):  # 일 없는 사람도 걸어가서 먹음 (C-213). 동료는 안 먹음 (C-230)
 				a.slow = 1.0
 				if _start_eat(a):
 					continue
@@ -1385,8 +1471,8 @@ func end_day() -> void:
 		var a: Dictionary = agents[key]
 		if a.kind == "home":
 			continue
-		if not key.begins_with("p:"):
-			agents.erase(key)  # 감독관는 성으로 (그리지 않음)
+		if not key.begins_with("p:") and not key.begins_with("h:"):
+			agents.erase(key)  # 감독관는 성으로 (그리지 않음). 동료는 영지민처럼 집으로 (C-230)
 			continue
 		_to_home(a)  # 퇴근 (C-078): 일하던 자리에서 집 문까지 걸어감 (집이 없으면 갈림길)
 
@@ -1394,7 +1480,7 @@ func end_day() -> void:
 ## 이 영지민이 쉬는 자리 (집 문 · 집이 없으면 갈림길 · 첫 건축공 토빈은 건축소 앞, C-076)
 func rest_door(p: Dictionary) -> Vector2i:
 	var t: TerritoryLogic = _terr()
-	if int(p.home) != 0 and not t.by_uid(int(p.home)).is_empty():
+	if int(p.get("home", 0)) != 0 and not t.by_uid(int(p.home)).is_empty():
 		return door(int(p.home))
 	if int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():
 		return door(int(p.stand))
@@ -1419,7 +1505,7 @@ func walk_home(p: Dictionary) -> void:
 
 func _to_home(a: Dictionary) -> void:
 	a.kind = "home"
-	a.home = int(a.who.home) if int(a.home) < 0 else int(a.home)
+	a.home = int(a.who.get("home", 0)) if int(a.home) < 0 else int(a.home)
 	a.erase("slow")
 	a.task = {"type": "home"}
 	a.work = 0.0

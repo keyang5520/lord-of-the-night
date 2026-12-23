@@ -1145,6 +1145,7 @@ func sync_duties() -> void:
 	if territory == null:
 		return
 	territory.hunters = hunter_list
+	territory.hunter_injury = injury_days
 	var left: Dictionary = {"train": duty_seats("train"), "guard": duty_seats("guard")}
 	var lodges: Array[int] = []
 	for b: Dictionary in territory.buildings:
@@ -2071,6 +2072,7 @@ func sync_companions_to_territory() -> void:
 	territory.companions = info
 	territory.hunter_room_free = hunter_cap()  # 길드가 차 있어도 한 명을 내보내고 받을 수 있음 (C-121) → 길드가 있기만 하면 됨
 	territory.hunters = hunter_list
+	territory.hunter_injury = injury_days
 	territory.book.assign_homes()  # 모험가도 빈 집에 (C-195)
 	sync_duties()
 

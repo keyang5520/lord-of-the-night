@@ -14,6 +14,8 @@ const ZOOM: float = 48.0
 ## 끝나기 전 이만큼 동안 화면이 까매짐 (초)
 const BLACK_SECONDS: float = 1.3
 const STAND_INS: Array[String] = ["guard", "smith", "weaver", "herbwife", "farmer"]
+## 걷는 그림 한 장 (초, C-230)
+const STEP_SECONDS: float = 0.15
 ## 화면 테스트: 연출 없이 바로 출발
 static var skip_all: bool = false
 
@@ -89,17 +91,34 @@ func _draw() -> void:
 		var tint: Color = sky.lerp(Color(1.0, 0.86, 0.68), 0.25 + 0.6 * near) * (1.0 - deep)
 		tint.a = 1.0 - deep * deep
 		var at: Vector2 = grid.cell_to_screen(cell)
-		var hop: float = absf(sin(walked * 4.0)) * px * 1.5
 		draw_circle(at + Vector2(0, px), px * 5.0, Color(0, 0, 0, 0.25 * tint.a))
-		var tex: Texture2D = PixelArt.unit(party[i])
-		if tex == null:  # 그림이 없는 동료: 영지민 그림 중 하나 (id마다 늘 같은 것)
-			tex = PixelArt.character("residents/" + STAND_INS[absi(hash(party[i])) % STAND_INS.size()])
-		if tex != null:
+		var tex: Texture2D = _art(party[i])
+		var sheet: Texture2D = PixelArt.walk_sheet(tex)
+		if sheet != null:  # 네 방향 시트 (C-230): 앞모습 줄로 발을 바꿔 디디며 걸음 (화면 아래로), 들썩임 없음
+			var cell_px: Vector2 = PixelArt.walk_cell(sheet)
+			var body: Vector2 = cell_px * px
+			var frame: int = [1, 0, 2, 0][int(maxf(walked, 0.0) / SPEED / STEP_SECONDS) % 4]
+			draw_texture_rect_region(sheet, Rect2(at + Vector2(-body.x / 2.0, px * 2.0 - body.y), body), PixelArt.walk_region(PixelArt.Look.DOWN, frame, cell_px), tint)
+		elif tex != null:
+			var hop: float = absf(sin(walked * 4.0)) * px * 1.5
 			var ts: Vector2 = Vector2(tex.get_size()) * px
 			draw_texture_rect(tex, Rect2(at + Vector2(-ts.x / 2.0, px * 2.0 - ts.y - hop), ts), false, tint)
 		else:
-			draw_circle(at - Vector2(0, cs * 0.6 + hop), cs * 0.3, tint)
+			draw_circle(at - Vector2(0, cs * 0.6), cs * 0.3, tint)
 	DialogBox.draw_bars(self, size)
 	var dark: float = 1.0 if _done else clampf((_t - (length() - BLACK_SECONDS)) / BLACK_SECONDS, 0.0, 1.0)
 	if dark > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, dark))
+
+
+## 그 사람의 그림 (C-230): 미라벨 · 이름 있는 동료는 자기 그림, 이름 없는 모험가는 영지민 그림 중 하나 (id마다 늘 같은 것)
+func _art(id: String) -> Texture2D:
+	if id == "lord":
+		return PixelArt.character("lord")
+	var run: RunState = scene._run
+	var tex: Texture2D = PixelArt.hunter(run.hunter(id)) if run != null else null
+	if tex == null:
+		tex = PixelArt.unit(id)
+	if tex == null:
+		tex = PixelArt.character("residents/" + STAND_INS[absi(hash(id)) % STAND_INS.size()])
+	return tex

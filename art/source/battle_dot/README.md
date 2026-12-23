@@ -7,7 +7,7 @@
 | `chibi/` | **낮**: 영지에서 활동하는 캐릭터 | 40×42 | 12 | 정면만 |
 | `hero_night/` | **밤**: 전투 캐릭터 | 144×116 | 35 | 오른쪽만 |
 
-> **hero_night는 전투 화면에 연결했어요** (C-225, 2026-12-23). `.aseprite`를 고친 뒤 `art/source/battle_ui/hero_export.lua`를 돌리면 게임 그림이 바뀌어요. chibi는 아직 쓰는 곳이 없어요.
+> **hero_night는 전투 화면에 연결했어요** (C-225, 2026-12-23). `.aseprite`를 고친 뒤 `art/source/battle_ui/hero_export.lua`를 돌리면 게임 그림이 바뀌어요. chibi는 게임에 연결하지 않아요: 영지의 동료 · 미라벨 도트는 chibi를 본보기로 `art/source/town_companions/`에 새로 그렸어요 (C-230, 앞 · 옆 · 뒤 걷기).
 
 ## 파일
 
@@ -93,11 +93,9 @@ python "$dir/hero_night/src/heroes.py"
 
 ## 남은 일
 
-- [ ] chibi: 옆 · 뒤 걷기 (영지를 돌아다니려면 필요), 그다음 일하는 동작
 - [ ] hero_night: 적을 같은 그림체로 (지금 적은 단순한 옛 도트라 차이가 남)
 - [ ] hero_night 미라벨: 뒷머리 끝이 살짝 천처럼 보임
 - [x] hero_night: 게임에 연결 (C-225)
-- [ ] chibi: 게임에 연결
 
 ## 지난 기록
 
