@@ -1357,7 +1357,7 @@ func todo_met(todo: Dictionary) -> bool:
 
 # ── 새벽: 설계 ────────────────────────────────────────
 
-## 철거 도구 클릭 (C-153): 나무 · 돌 칸 · 잔해를 「치울 곳」으로 표시 (건축공이 와서 치움), 이미 표시돼 있으면 취소.
+## 철거 도구 클릭 (C-153 · C-234): 나무 하나 · 돌 하나 (2×2칸) · 잔해를 「치울 곳」으로 표시 (건축공이 와서 치움), 이미 표시돼 있으면 취소.
 ## 보고 문장 (못 하면 "못 함: 이유")
 func demolish_cell(pos: Vector2i) -> String:
 	if not clear_job_at(pos).is_empty():
@@ -1366,10 +1366,32 @@ func demolish_cell(pos: Vector2i) -> String:
 	return mark_clear(pos)
 
 
-## 치울 곳 열쇠: 잔해는 "ruin:id", 칸은 "x,y"
+## 치울 곳 열쇠: 잔해는 "ruin:id", 나무 · 돌은 그 하나 (2×2칸)의 첫 칸 "x,y" (C-234), 그 밖의 칸은 "x,y"
 func clear_key(pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(pos)
-	return "ruin:" + String(r.id) if not r.is_empty() else _key(pos)
+	if not r.is_empty():
+		return "ruin:" + String(r.id)
+	var cells: Array[Vector2i] = thing_cells(pos)
+	return _key(cells[0] if not cells.is_empty() else pos)
+
+
+## 나무 · 돌 하나가 차지하는 칸 (C-234): 같은 짝수 2×2칸 안에서 같은 글자 (F · R)인 칸, 왼쪽 위부터. 나무 · 돌이 아니면 []
+func thing_cells(pos: Vector2i) -> Array[Vector2i]:
+	return _block_cells(pos, ground(pos), func(c: Vector2i) -> String: return ground(c))
+
+
+## 짝수 2×2칸 안에서 look(c)가 ch인 칸들 (ch가 F · R이 아니면 [])
+func _block_cells(pos: Vector2i, ch: String, look: Callable) -> Array[Vector2i]:
+	var list: Array[Vector2i] = []
+	if ch != "F" and ch != "R":
+		return list
+	var base := Vector2i(pos.x - posmod(pos.x, 2), pos.y - posmod(pos.y, 2))
+	for dy in 2:
+		for dx in 2:
+			var c := base + Vector2i(dx, dy)
+			if String(look.call(c)) == ch:
+				list.append(c)
+	return list
 
 
 ## 이 칸의 치울 곳 (없으면 {})
@@ -1395,7 +1417,7 @@ func mark_clear(pos: Vector2i) -> String:
 	var key: String = clear_key(pos)
 	if not clear_job(key).is_empty():
 		return "못 함: 이미 치울 곳"
-	var cell: Vector2i = Vector2i(int(r.x), int(r.y)) if kind == "ruin" else pos
+	var cell: Vector2i = Vector2i(int(r.x), int(r.y)) if kind == "ruin" else thing_cells(pos)[0]
 	clear_jobs.append({"key": key, "cell": cell, "ruin": String(r.get("id", "")), "kind": kind, "order": site_seq,
 		"min": float(rules.clear_minutes.get(kind, 30)) * edict_build_mult(), "work_min": 0.0, "blocked": false})
 	site_seq += 1
@@ -1403,8 +1425,8 @@ func mark_clear(pos: Vector2i) -> String:
 	return "치울 곳으로 표시"
 
 
-## 끌어서 표시 (C-153): 사각형 안 나무 · 돌 · 잔해를 왼쪽 위부터 차례로 표시 (건물 · 빈 땅 · 도로는 건너뜀).
-## cancel이면 사각형 안 표시를 모두 취소. 바뀐 곳 수
+## 끌어서 표시 (C-153): 사각형에 한 칸이라도 걸친 나무 · 돌 (하나 = 2×2칸, C-234) · 잔해를 왼쪽 위부터 차례로 표시 (건물 · 빈 땅 · 도로는 건너뜀).
+## cancel이면 사각형 안 표시를 모두 취소. 바뀐 곳 수 (칸 수가 아니라 개수)
 func mark_clear_box(a: Vector2i, c: Vector2i, cancel: bool = false) -> int:
 	var lo := Vector2i(mini(a.x, c.x), mini(a.y, c.y))
 	var hi := Vector2i(maxi(a.x, c.x), maxi(a.y, c.y))
@@ -1429,10 +1451,11 @@ func unmark_clear(pos: Vector2i) -> bool:
 	return true
 
 
-## 치울 곳이 차지하는 칸들 (잔해는 그 크기 전부)
+## 치울 곳이 차지하는 칸들 (잔해는 그 크기 전부, 나무 · 돌은 그 하나의 남은 칸, C-234)
 func clear_cells(job: Dictionary) -> Array[Vector2i]:
 	if String(job.kind) != "ruin":
-		return [job.cell] as Array[Vector2i]
+		var cells: Array[Vector2i] = thing_cells(job.cell)
+		return cells if not cells.is_empty() else [job.cell] as Array[Vector2i]
 	var list: Array[Vector2i] = []
 	var r: Dictionary = map.ruin(String(job.ruin))
 	if r.is_empty():
@@ -1473,7 +1496,8 @@ func add_clear_work(job: Dictionary, amount: float) -> bool:
 			clear_cell_now(job.cell)
 			for res: String in got:
 				clear_tally[res] = int(clear_tally.get(res, 0)) + int(got[res])
-			clear_pops.append({"cell": job.cell, "text": loot_text(got)})
+			var c: Vector2i = job.cell
+			clear_pops.append({"cell": Vector2i(c.x - posmod(c.x, 2), c.y - posmod(c.y, 2)), "text": loot_text(got)})  # 화면은 2×2칸 가운데 위에 띄움 (C-234)
 	if not clear_jobs.any(func(j: Dictionary) -> bool: return String(j.kind) != "ruin") and not clear_tally.is_empty():
 		events.append("치울 곳을 다 치웠습니다 (%s)" % loot_text(clear_tally))
 		clear_tally.clear()
@@ -1517,7 +1541,7 @@ func _lowest_order() -> int:
 	return lowest
 
 
-## 바로 치움 (C-059 3장 규칙, C-153부터는 건축공이 다 치운 순간에 씀): 나무 칸 · 돌 칸 · 잔해 → 빈 땅 + 보상이 바로 자원에.
+## 바로 치움 (C-059 3장 규칙, C-153부터는 건축공이 다 치운 순간에 씀): 나무 하나 · 돌 하나 (2×2칸, C-234) · 잔해 → 빈 땅 + 보상이 바로 자원에.
 ## 보고 문장 (못 하면 "못 함: 이유")
 func clear_cell_now(pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(pos)
@@ -1529,20 +1553,21 @@ func clear_cell_now(pos: Vector2i) -> String:
 	var ch: String = ground(pos)
 	if ch != "F" and ch != "R":
 		return "못 함: 나무 · 돌 · 잔해가 아님"
-	var key: String = _key(pos)
-	cleared[key] = true
+	var cells: Array[Vector2i] = thing_cells(pos)  # 나무 · 돌 하나 = 2×2칸을 한꺼번에 (C-234). 치우기 전에 받아 둠
+	for c in cells:
+		cleared[_key(c)] = true
+		logistics.refresh_cell(c)
+		mark_ground(c)
 	clears_today += 1
 	var got: Dictionary = rules.clear_yield.get(ch, {})
 	for res: String in got:
 		gain(res, int(got[res]))
-	logistics.refresh_cell(pos)
-	mark_ground(pos)
 	if first_days and day == 1 and not first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 반짝임 + 세바스 한 줄
 		first_clear_done = true
-		first_clear_cell = pos
+		first_clear_cell = cells[0]
 		first_clear_minute = minute
 		events.append("세바스: 땅이 생겼습니다. 이 자리에도 지을 수 있습니다.")
-	return "%s 칸을 치웠습니다: %s" % ["나무" if ch == "F" else "돌", loot_text(got)]
+	return "%s을 치웠습니다: %s" % ["나무를" if ch == "F" else "돌을", loot_text(got)]
 
 
 ## 영지 단계만큼 땅을 엶 (C-210): 길찾기 · 폐허 칸 · 지도 그림을 다시 만들게
@@ -3286,9 +3311,34 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t._migrate_c195()
 	if t.unlocks.opened.has("farm"):  # C-204 전 저장: 농장이 처음부터 열려 있었음 → 「농사」는 끝난 것으로
 		t.research.mark_done("farming")
+	t._merge_clear_jobs()
 	t._settling = false
 	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
 	return t
+
+
+## 옛 저장 (C-234 전): 나무 · 돌 하나에 칸마다 일이 최대 4개 → 하나로 합침 (진행은 큰 쪽 · 순서는 앞쪽). 이미 빈 땅이면 버림
+func _merge_clear_jobs() -> void:
+	var kept: Array[Dictionary] = []
+	var by_key: Dictionary = {}
+	for job in clear_jobs:
+		if String(job.kind) == "ruin":
+			kept.append(job)
+			continue
+		var cells: Array[Vector2i] = thing_cells(job.cell)
+		if cells.is_empty() or ground(cells[0]) != String(job.kind):
+			continue
+		var key: String = _key(cells[0])
+		if by_key.has(key):
+			var first: Dictionary = by_key[key]
+			first.work_min = maxf(float(first.work_min), float(job.work_min))
+			first.order = mini(int(first.order), int(job.order))
+			continue
+		job.key = key
+		job.cell = cells[0]
+		by_key[key] = job
+		kept.append(job)
+	clear_jobs = kept
 
 
 ## C-188 전 저장 옮기기: 공동 숙소 (8명 · 벽돌 숙소 10명) → 대형 여관, 정원보다 많은 사람은 빈자리로 (없으면 노숙), 이미 열렸거나 올린 집의 연구는 끝난 것으로
@@ -3531,8 +3581,8 @@ func _clear_under(rect: Rect2i) -> void:
 
 
 func _free_cell_quietly(c: Vector2i) -> void:
-	if base_ground(c) in ["F", "R"]:
-		cleared[_key(c)] = true
+	for t: Vector2i in _block_cells(c, base_ground(c), func(x: Vector2i) -> String: return base_ground(x)):  # 걸친 나무 · 돌은 통째로 (반쪽이 안 남게, C-234)
+		cleared[_key(t)] = true
 	var r: Dictionary = ruin_at(c)
 	if not r.is_empty():
 		cleared_ruins[String(r.id)] = true

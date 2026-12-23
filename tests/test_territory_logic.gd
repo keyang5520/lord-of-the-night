@@ -113,6 +113,7 @@ func _init() -> void:
 	_run("C-230: 이름 있는 동료 도트 · 낮의 영지 돌아다니기", _test_town_hunters)
 	_run("C-232: 동료 카드 초상 · 특성 하나는 가운데", _test_companion_portraits)
 	_run("C-233: 데이터는 한 번만 읽기 (도감 적 목록)", _test_kept_data)
+	_run("C-234: 나무 · 돌은 하나씩 치우기", _test_clear_one_thing)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("C-139 서장 메인 퀘스트: 25단계 · 브람 손님방 → 숙소 · 보상 · 저장", _test_opening_quest)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
@@ -332,16 +333,18 @@ func _test_start() -> void:
 ## 철거 클릭 (C-059 3장): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 · 잔해 → 보상, 바로 빈 땅
 func _test_clear() -> void:
 	var t := _flat()
-	t.map.rows[0] = "FR" + t.map.rows[0].substr(2)
+	t.map.rows[0] = "FFRR" + t.map.rows[0].substr(4)  # C-234: 나무 하나 · 돌 하나 (짝수 2×2칸)
+	t.map.rows[1] = "FFRR" + t.map.rows[1].substr(4)
 	var wood: int = t.wood
 	var stone: int = t.stone
 	_check(not t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)).begins_with("빈 땅이 아님"), "나무 칸은 못 지나가고 못 지음")
-	_check(t.clear_cell_now(Vector2i(0, 0)).contains("나무 +2") and t.wood == wood + 2 and t.ground(Vector2i(0, 0)) == "." and t.cleared.has("0,0"), "나무 칸 철거 → 바로 나무 2 · 빈 땅")
-	_check(t.clear_cell_now(Vector2i(1, 0)) != "" and t.stone == stone + 2 and t.ground(Vector2i(1, 0)) == ".", "돌 칸 철거 → 바로 돌 2")
-	_check(t.clear_cell_now(Vector2i(4, 0)).begins_with("못 함") and t.wood == wood + 2, "빈 땅은 철거할 것이 없음")
-	_check(t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)) == "" and t.clears_today == 2, "치운 자리는 걷고 지을 수 있음 (오늘 2칸)")
+	_check(t.clear_cell_now(Vector2i(1, 1)).contains("나무 +4") and t.wood == wood + 4 and t.cleared.has("0,0") and t.cleared.has("1,1")
+		and [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)].all(func(c: Vector2i) -> bool: return t.ground(c) == "."), "나무 하나 철거 → 네 칸 모두 빈 땅 · 나무 4 한 번")
+	_check(t.clear_cell_now(Vector2i(2, 0)) != "" and t.stone == stone + 4 and t.ground(Vector2i(3, 1)) == ".", "돌 하나 철거 → 돌 4")
+	_check(t.clear_cell_now(Vector2i(4, 0)).begins_with("못 함") and t.wood == wood + 4, "빈 땅은 철거할 것이 없음")
+	_check(t.logistics.walkable(Vector2i(0, 0)) and t.place_block_reason("hovel", Vector2i(0, 0)) == "" and t.clears_today == 2, "치운 자리는 걷고 지을 수 있음 (오늘 2개)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(copy.ground(Vector2i(0, 0)) == "." and copy.ground(Vector2i(1, 0)) == ".", "저장: 치운 칸")
+	_check(copy.ground(Vector2i(0, 0)) == "." and copy.ground(Vector2i(3, 1)) == ".", "저장: 치운 칸")
 	var old := TerritoryLogic.from_dict(t.map, t.rules, {"depleted": {"1,1": 5}, "node_left": {"3,3": 2}})
 	_check(old.cleared.has("1,1") and old.cleared.has("3,3"), "옛 저장의 「다시 자랄 칸」 · 캐다 만 칸은 빈 땅으로")
 	# 상한을 넘어도 철거한 몫은 다 들어오고 넘침 (C-059 1장)
@@ -350,28 +353,28 @@ func _test_clear() -> void:
 	o.map.rows[0] = "F" + o.map.rows[0].substr(1)
 	o.wood = o.logistics.capacity("wood")
 	o.clear_cell_now(Vector2i(0, 0))
-	_check(o.wood == o.logistics.capacity("wood") + 2 and o.logistics.overflowing(), "상한이면 넘침 (창에서 버릴 것을 고름)")
+	_check(o.wood == o.logistics.capacity("wood") + 4 and o.logistics.overflowing(), "상한이면 넘침 (창에서 버릴 것을 고름)")
 
 
-## C-153: 철거 도구 = 치울 곳 표시 → 건축공이 옆 칸까지 걸어가 30 · 45 · 90분 → 보상. 공사 줄 하나 (site_seq) · 길 막힘 · 저장 · 미리 앉히기 · 밤 근무
+## C-153 · C-234: 철거 도구 = 치울 곳 표시 → 건축공이 옆 칸까지 걸어가 나무 60 · 돌 90 · 잔해 90분 → 보상. 공사 줄 하나 (site_seq) · 길 막힘 · 저장 · 미리 앉히기 · 밤 근무
 func _test_clear_jobs() -> void:
 	var t := _flat()
 	t.book.set_job(t.book.people[0], "build")
 	var row0: String = t.map.rows[0]
-	t.map.rows[0] = "FFR" + row0.substr(3)
-	for y in [4, 5, 6]:  # (5,5) 나무를 나무가 둘러쌈 (옆 칸이 막힘)
+	t.map.rows[0] = "FFR" + row0.substr(3)  # 나무 하나 (0,0 · 1,0) + 돌 하나 (2,0)
+	for y in range(4, 10):  # (6,6) 나무 하나를 나무가 둘러쌈 (옆 칸이 막힘)
 		var r: String = t.map.rows[y]
-		t.map.rows[y] = r.substr(0, 4) + ("FFF" if y == 5 else ".F.") + r.substr(7)
+		t.map.rows[y] = r.substr(0, 4) + "FFFFFF" + r.substr(10)
 	t.logistics.dirty = true
-	_check(t.demolish_cell(Vector2i(0, 0)) == "치울 곳으로 표시" and t.ground(Vector2i(0, 0)) == "F" and t.clear_jobs.size() == 1, "철거 클릭 = 치울 곳 표시 (아직 나무)")
+	_check(t.demolish_cell(Vector2i(1, 0)) == "치울 곳으로 표시" and t.ground(Vector2i(0, 0)) == "F" and t.clear_jobs.size() == 1 and String(t.clear_jobs[0].key) == "0,0", "철거 클릭 = 치울 곳 표시 (나무 하나, 아직 나무)")
 	_check(t.place_block_reason("hovel", Vector2i(0, 0)) == "빈 땅이 아님 (치우는 중)", "치울 곳 위엔 못 지음 (%s)" % t.place_block_reason("hovel", Vector2i(0, 0)))
-	_check(t.demolish_cell(Vector2i(0, 0)) == "치우기 취소" and t.clear_jobs.is_empty(), "다시 클릭 = 취소 (무료)")
+	_check(t.demolish_cell(Vector2i(0, 0)) == "치우기 취소" and t.clear_jobs.is_empty(), "다른 칸을 눌러도 같은 나무 → 취소 (무료)")
 	_check(t.demolish_cell(Vector2i(3, 0)).begins_with("못 함"), "빈 땅은 표시 안 됨")
-	_check(t.mark_clear_box(Vector2i(2, 0), Vector2i(0, 0)) == 3 and t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key)) == ["0,0", "1,0", "2,0"], "끌기 = 사각형 안 3칸을 왼쪽 위부터 (%s)" % [t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key))])
-	_check(t.clear_jobs[0].min == 30.0 and t.clear_jobs[2].min == 45.0, "나무 30분 · 돌 45분 (★1 기준)")
+	_check(t.mark_clear_box(Vector2i(2, 0), Vector2i(0, 0)) == 2 and t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key)) == ["0,0", "2,0"], "끌기 = 나무 하나 · 돌 하나를 왼쪽 위부터 (%s)" % [t.clear_jobs.map(func(j: Dictionary) -> String: return String(j.key))])
+	_check(t.clear_jobs[0].min == 60.0 and t.clear_jobs[1].min == 90.0, "나무 60분 · 돌 90분 (★1 기준)")
 	t.place("hovel", Vector2i(14, 2))
 	var q: Array[Dictionary] = t.work_queue()
-	_check(q.size() == 4 and q[3].kind == "site", "공사 줄 하나: 치울 곳 3 → 움막 현장 (주문 순서)")
+	_check(q.size() == 3 and q[2].kind == "site", "공사 줄 하나: 치울 곳 2 → 움막 현장 (주문 순서)")
 	var wood: int = t.wood
 	var stone: int = t.stone
 	var started: int = -1
@@ -381,25 +384,25 @@ func _test_clear_jobs() -> void:
 		t.work_until(t.minute + 1)
 		if started < 0 and t.logistics.crew_on_clear("0,0", false) > 0:
 			started = t.minute
-	_check(t.clear_jobs.size() == 2 and t.ground(Vector2i(0, 0)) == "." and t.wood == wood + 2 and t.clears_today == 1 and t.minute - started >= 29 and t.minute - started <= 31,
-		"건축공이 옆 칸까지 걸어가 30분 → 첫 칸 빈 땅 · 나무 +2 (치운 시간 %d분)" % (t.minute - started))
-	_check(t.take_clear_pops().size() == 1, "다 치운 칸 머리 위 「+나무 2」")
+	_check(t.clear_jobs.size() == 1 and t.ground(Vector2i(0, 0)) == "." and t.ground(Vector2i(1, 0)) == "." and t.wood == wood + 4 and t.clears_today == 1 and t.minute - started >= 59 and t.minute - started <= 61,
+		"건축공이 옆 칸까지 걸어가 60분 → 나무 하나가 통째로 빈 땅 · 나무 +4 (치운 시간 %d분)" % (t.minute - started))
+	_check(t.take_clear_pops().size() == 1, "다 치운 나무 머리 위 「+나무 4」 한 번")
 	var mid: Dictionary = t.to_dict()
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(mid)))
-	_check(copy.clear_jobs.size() == 2 and copy.clear_jobs[0].cell == Vector2i(1, 0) and float(copy.clear_jobs[0].work_min) == float(t.clear_jobs[0].work_min), "저장: 치울 곳 · 진행")
+	_check(copy.clear_jobs.size() == 1 and copy.clear_jobs[0].cell == Vector2i(2, 0) and float(copy.clear_jobs[0].work_min) == float(t.clear_jobs[0].work_min), "저장: 치울 곳 · 진행")
 	t.take_events()
-	t.work_until(t.minute + 120)
-	_check(t.clear_jobs.is_empty() and t.wood == wood + 4 and t.stone == stone + 2, "줄 순서대로 다 치움 (나무 +4 · 돌 +2)")
+	t.work_until(t.minute + 200)
+	_check(t.clear_jobs.is_empty() and t.wood == wood + 4 and t.stone == stone + 4, "줄 순서대로 다 치움 (나무 +4 · 돌 +4)")
 	var ev: Array[String] = t.take_events()
 	_check(ev.filter(func(l: String) -> bool: return l.begins_with("치울 곳을 다 치웠습니다")).size() == 1, "줄이 비면 사건 기록 한 줄 (%s)" % [ev])
-	# 길 막힘: 나무에 둘러싸인 칸은 건너뜀 → 옆 칸을 치우면 다시 차례
+	# 길 막힘: 나무에 둘러싸인 나무는 건너뜀 → 옆 나무를 치우면 다시 차례
 	_deliver(t)  # 움막 현장은 끝냄
-	t.mark_clear(Vector2i(5, 5))
+	t.mark_clear(Vector2i(6, 6))
 	t.work_until(t.minute + 5)
 	_check(t.clear_jobs.size() == 1 and bool(t.clear_jobs[0].blocked), "닿을 옆 칸이 없으면 「길이 막힘」으로 건너뜀")
-	t.mark_clear(Vector2i(5, 4))
-	t.work_until(t.minute + 120)
-	_check(t.clear_jobs.is_empty() and t.ground(Vector2i(5, 5)) == ".", "옆 칸을 치우면 막힌 칸도 치움")
+	t.mark_clear(Vector2i(6, 4))
+	t.work_until(t.minute + 240)
+	_check(t.clear_jobs.is_empty() and t.ground(Vector2i(6, 6)) == "." and t.ground(Vector2i(7, 7)) == ".", "옆 나무를 치우면 막힌 나무도 치움")
 	# 공사 중 칸 미리 앉히기 (C-153 2장)
 	t.place("lumber_yard", Vector2i(14, 6))
 	var yard: Dictionary = t.buildings[-1]
@@ -410,6 +413,47 @@ func _test_clear_jobs() -> void:
 	_check(int(p.work) == int(yard.uid) and p.job == "gather", "완공되면 바로 그 칸에서 일함")
 	# 밤 근무 건축공: 밤새 480분 × ★ 어치를 줄 순서대로
 	_check(t.rules.night_build_minutes == 480 and t.night_build_budget() == 0.0, "밤 근무 건축공이 없으면 밤 공사 0")
+
+
+## C-234: 나무 · 돌 하나 (짝수 2×2칸) 단위 — 어느 칸이든 일 1개 · 사각형이 한 칸만 걸쳐도 · 옛 저장의 일 4개 → 1개 · 반만 남은 나무
+func _test_clear_one_thing() -> void:
+	var t := _flat()
+	for y in [2, 3]:
+		t.map.rows[y] = "..FF" + t.map.rows[y].substr(4)
+	var cells: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)]
+	_check(t.thing_cells(Vector2i(3, 3)) == cells and t.thing_cells(Vector2i(1, 1)).is_empty(), "thing_cells = 같은 짝수 2×2칸의 나무 칸 (왼쪽 위부터)")
+	var one: bool = true
+	for c in cells:
+		one = one and t.clear_key(c) == "2,2"
+		t.demolish_cell(c)
+		one = one and t.clear_jobs.size() == (1 if cells.find(c) % 2 == 0 else 0)
+	_check(one, "네 칸 중 어느 칸을 눌러도 일 1개 · 다른 칸을 다시 누르면 취소")
+	_check(t.mark_clear_box(Vector2i(0, 0), Vector2i(2, 2)) == 1 and t.clear_jobs.size() == 1 and t.clear_jobs[0].cell == Vector2i(2, 2), "사각형이 한 칸만 걸쳐도 나무 하나 (1개)")
+	_check(t.clear_cells(t.clear_jobs[0]) == cells, "건축공이 볼 칸 = 나무 하나의 네 칸")
+	_check(t.mark_clear_box(Vector2i(3, 3), Vector2i(5, 5), true) == 1 and t.clear_jobs.is_empty(), "끌어서 취소도 개수로")
+	# 옛 저장: 한 나무에 칸마다 일 4개 → 1개 (진행은 큰 쪽 · 순서는 앞쪽)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var jobs: Array = []
+	for i in 4:
+		jobs.append({"key": "%d,%d" % [cells[i].x, cells[i].y], "cell": [cells[i].x, cells[i].y], "ruin": "", "kind": "F", "order": 10 - i, "min": 30.0, "work_min": float(i * 5)})
+	jobs.append({"key": "9,9", "cell": [9, 9], "ruin": "", "kind": "F", "order": 1, "min": 30.0, "work_min": 0.0})  # 이미 빈 땅 → 버림
+	d["clear_jobs"] = jobs
+	var old := TerritoryLogic.from_dict(t.map, t.rules, d)
+	_check(old.clear_jobs.size() == 1 and String(old.clear_jobs[0].key) == "2,2" and old.clear_jobs[0].cell == Vector2i(2, 2) and int(old.clear_jobs[0].order) == 7 and float(old.clear_jobs[0].work_min) == 15.0,
+		"옛 저장의 일 4개 → 1개, 빈 땅 일은 버림 (%s)" % [old.clear_jobs])
+	# 반만 남은 나무 (옛 저장에서 두 칸만 치운 것): 한 번에 남은 칸을 다 치우고 보상은 하나치
+	t.cleared["2,2"] = true
+	t.cleared["3,2"] = true
+	var wood: int = t.wood
+	_check(t.thing_cells(Vector2i(3, 3)) == [Vector2i(2, 3), Vector2i(3, 3)] and t.clear_key(Vector2i(3, 3)) == "2,3", "반만 남은 나무 = 남은 두 칸이 하나")
+	t.clear_cell_now(Vector2i(3, 3))
+	_check(t.ground(Vector2i(2, 3)) == "." and t.ground(Vector2i(3, 3)) == "." and t.wood == wood + 4, "반만 남은 나무도 한 번에 · 나무 4")
+	# 자리 비우기 (시작 마을 · 테스트 영지): 걸친 나무는 통째로
+	var f := _flat()
+	for y in [2, 3]:
+		f.map.rows[y] = "..FF" + f.map.rows[y].substr(4)
+	f._free_cell_quietly(Vector2i(3, 3))
+	_check(cells.all(func(c: Vector2i) -> bool: return f.ground(c) == "."), "자리 비우기는 걸친 나무를 통째로 (반쪽이 안 남게)")
 
 
 func _test_build() -> void:

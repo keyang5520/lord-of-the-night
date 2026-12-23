@@ -290,7 +290,7 @@ func _ring(r: int) -> Array[Vector2i]:
 
 func _gather(t: TerritoryLogic, res: String, ground: String) -> void:
 	var c := Vector2i(t.castle_center())
-	var left: int = 12
+	var left: int = 6  # C-234: 한 번에 나무 · 돌 하나 (4) → 12 → 6
 	for r in range(1, 40):
 		for at: Vector2i in _ring(r):
 			if left <= 0 or t.amount_of(res) >= 30:

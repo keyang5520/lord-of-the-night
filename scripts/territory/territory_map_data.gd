@@ -2,7 +2,7 @@ class_name TerritoryMapData
 extends Resource
 ## 영지 지도 (territory.md 1장). data/territory/<지도>.tres. 글자 한 칸 = 한 칸.
 ## 게임은 256×256 한 장 (home_256.tres, tools/make_home_256.gd, C-010). 로직 테스트는 옛 20×20 본 분지(home_basin.tres)도 씀.
-## . 빈 땅   F 나무 칸   R 돌 칸 (C-059: 못 지나감 · 못 지음, 철거 클릭 → 나무 2 · 돌 2, 빈 땅)   C 성 (처음부터, 4×4)
+## . 빈 땅   F 나무 칸   R 돌 칸 (C-059: 못 지나감 · 못 지음, 짝수 2×2칸이 나무 · 돌 하나, 철거 → 나무 4 · 돌 4, 빈 땅 (C-234))   C 성 (처음부터, 4×4)
 ## H 약초밭   M 버섯 동굴 (옛 지도 그림만)
 ## Y 과일 덤불 (옛 지도 그림만, 못 지나감)
 ## P 포탈 (성 옆 2×2, 옮기기·철거 불가 → 사냥 맵, screens.md ⑱)

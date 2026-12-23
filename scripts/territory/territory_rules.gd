@@ -49,10 +49,10 @@ extends Resource
 @export var stroll_reach: int = 8
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
 @export var builder_recheck_min: int = 1
-## 치우기 보상 (C-059 3장 · C-153 다 치운 순간): 나무 칸 → 나무 2 · 돌 칸 → 돌 2 (잔해는 지도 ruins의 loot + debris)
-@export var clear_yield: Dictionary = {"F": {"wood": 2}, "R": {"stone": 2}}
-## 치우기 시간 (C-153, 건축 ★1 기준 분): 나무 칸 · 돌 칸 · 잔해 하나. ★ 배율 · 효율 · 「부지런한 망치」 적용
-@export var clear_minutes: Dictionary = {"F": 30, "R": 45, "ruin": 90}
+## 치우기 보상 (C-059 3장 · C-153 다 치운 순간 · C-234 하나마다): 나무 하나 (2×2칸) → 나무 4 · 돌 하나 → 돌 4 (잔해는 지도 ruins의 loot + debris)
+@export var clear_yield: Dictionary = {"F": {"wood": 4}, "R": {"stone": 4}}
+## 치우기 시간 (C-153 · C-234, 건축 ★1 기준 분): 나무 하나 · 돌 하나 · 잔해 하나마다. ★ 배율 · 효율 · 「부지런한 망치」 적용
+@export var clear_minutes: Dictionary = {"F": 60, "R": 90, "ruin": 90}
 ## 밤 근무 건축공 한 명이 밤새 하는 공사 (C-153, ★1 기준 분, ★ 배율을 곱함)
 @export var night_build_minutes: int = 480
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에

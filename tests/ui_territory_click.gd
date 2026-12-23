@@ -1531,6 +1531,8 @@ func _test_fell(scene: Control) -> void:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var c: Vector2i = mid + Vector2i(dx, dy)
+				if posmod(c.x, 2) != 0 or posmod(c.y, 2) != 0:  # 나무 하나 = 짝수 2×2칸 (C-234)
+					continue
 				var cells: Array[Vector2i] = [c, c + Vector2i(1, 0), c + Vector2i(0, 1), c + Vector2i(1, 1)]
 				if corner.x < 0 and cells.all(func(q: Vector2i) -> bool: return t.ground(q) == "." and t.building_at(q).is_empty()):
 					corner = c
@@ -1551,15 +1553,16 @@ func _test_fell(scene: Control) -> void:
 	await _click(at_corner)
 	_check(t.ground(corner) == "F" and not t.clear_job_at(corner).is_empty() and scene._prompt.text.contains("치울 곳"), "나무 칸 클릭 → 치울 곳 표시 (아직 나무, C-153: %s)" % scene._prompt.text)
 	_check(t.place_block_reason("hovel", corner).contains("치우는 중"), "치울 곳 위엔 못 지음 (%s)" % t.place_block_reason("hovel", corner))
-	await _click(at_corner)
-	_check(t.clear_job_at(corner).is_empty(), "다시 클릭 → 표시 취소")
+	await _click(grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5)))
+	_check(t.clear_job_at(corner).is_empty(), "같은 나무의 다른 칸을 클릭 → 표시 취소 (C-234)")
 	await _drag(at_corner, grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5)), MOUSE_BUTTON_LEFT)
-	_check(t.clear_jobs.size() == 4, "끌기 → 사각형 안 나무 4칸 표시 (%d)" % t.clear_jobs.size())
+	_check(t.clear_jobs.size() == 1, "끌기 → 사각형 안 나무 하나 표시 (%d)" % t.clear_jobs.size())
+	_check(scene._queue_name(t.work_queue().filter(func(i: Dictionary) -> bool: return i.kind == "clear")[0]) == "나무", "공사 줄 이름 「나무」 (C-234)")
 	if t.book.builders().is_empty():
 		t.book.add_builder()
-	scene._minute += 240  # 건축공이 걸어가 칸마다 30분
+	scene._minute += 240  # 건축공이 걸어가 나무 하나 60분
 	scene._run_hours()
-	_check(t.clear_jobs.is_empty() and t.ground(corner) == "." and t.ground(corner + Vector2i(1, 1)) == "." and t.wood >= wood_was + 8, "건축공이 다 치움 → 빈 땅 · 나무 +2씩 (%d → %d)" % [wood_was, t.wood])
+	_check(t.clear_jobs.is_empty() and t.ground(corner) == "." and t.ground(corner + Vector2i(1, 1)) == "." and t.wood >= wood_was + 4, "건축공이 다 치움 → 네 칸 빈 땅 · 나무 +4 (%d → %d)" % [wood_was, t.wood])
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("치울 곳을 다 치웠습니다")), "줄이 비면 사건 기록 한 줄 「치울 곳을 다 치웠습니다」")
 	# 건물 이동 (C-072): 건물 창 「이동」 → 빈 땅 클릭 = 바로 (확인 창 없음) · Esc = 그대로
 	scene._set_mode(scene.Mode.SELECT)

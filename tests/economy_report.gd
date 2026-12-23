@@ -16,7 +16,7 @@ const SHOW_DAYS: Array[int] = [1, 2, 3, 4, 6, 7, 10, 14, 18, 21, 24, 28]
 const DAYS: int = 28
 ## 나무 · 돌이 이만큼 아래면 철거 클릭 (하루 이 칸 수까지)
 const CLICK_BELOW: int = 25
-const CLICKS_PER_DAY: int = 3
+const CLICKS_PER_DAY: int = 2  # C-234: 한 번에 나무 · 돌 4라 3 → 2 (하루 얻는 양을 비슷하게)
 
 # ── 밤 수입 가정 (docs/sim/econ.py) ──
 const BLOOD_PER: Dictionary = {1: 12, 2: 22, 3: 35}
@@ -235,7 +235,7 @@ func _design(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
 	if t.directive == "" and t.day >= 4:
 		t.set_directive("strict")
-	# 돌 · 나무가 모자라면 나무 · 돌 칸 철거 클릭 (C-059 3장: 바로 나무 2 · 돌 2, 무료). 하루 CLICKS_PER_DAY칸까지
+	# 돌 · 나무가 모자라면 나무 · 돌 칸 철거 클릭 (C-059 3장: 바로 나무 4 · 돌 4, 무료, 하나 = 2×2칸 C-234). 하루 CLICKS_PER_DAY개까지
 	for kind: Array in [["stone", "R"], ["wood", "F"]]:
 		while t.amount_of(kind[0]) < CLICK_BELOW and t.clears_today < CLICKS_PER_DAY:
 			var spot: Vector2i = _find_ground(t, kind[1])

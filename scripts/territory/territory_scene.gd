@@ -3238,7 +3238,7 @@ func _queue_name(item: Dictionary) -> String:
 	if item.kind == "site":
 		var b: Dictionary = item.b
 		return TerritoryLogic.building_data(b.id).display_name + (" (Lv%d로)" % (int(b.get("level", 1)) + 1) if b.get("upgrading", false) else "")
-	return {"F": "나무 칸", "R": "돌 칸"}.get(String(item.job.kind), "잔해")
+	return {"F": "나무", "R": "돌"}.get(String(item.job.kind), "잔해")
 
 
 func _queue_state(item: Dictionary) -> String:
@@ -3272,7 +3272,7 @@ func _queue_row(rank: int, item: Dictionary) -> Control:
 	label.add_theme_font_size_override("font_size", 12)
 	label.clip_text = true
 	label.tooltip_text = label.text + "\n누르면 그 자리로"
-	var cell: Vector2 = _t.center_of(item.b) if item.kind == "site" else Vector2(item.job.cell) + Vector2(0.5, 0.5)
+	var cell: Vector2 = _t.center_of(item.b) if item.kind == "site" else _clear_center(item.job)
 	label.pressed.connect(func() -> void: _grid.focus_cell(cell))
 	row.add_child(label)
 	var up := Button.new()
@@ -3301,7 +3301,15 @@ func _queue_row(rank: int, item: Dictionary) -> Control:
 	return row
 
 
-## 이어진 치울 곳 묶음 한 줄 「3. 나무 칸 × 6 ▾」 (▲ · ✕는 묶음 전부)
+## 치울 곳의 가운데 (카메라가 가는 곳): 나무 · 돌은 짝수 2×2칸 가운데 (C-234), 잔해는 첫 칸 가운데
+func _clear_center(job: Dictionary) -> Vector2:
+	var c: Vector2i = job.cell
+	if String(job.kind) == "ruin":
+		return Vector2(c) + Vector2(0.5, 0.5)
+	return Vector2(c.x - posmod(c.x, 2), c.y - posmod(c.y, 2)) + Vector2.ONE
+
+
+## 이어진 치울 곳 묶음 한 줄 「3. 나무 × 3 ▾」 (▲ · ✕는 묶음 전부)
 func _queue_group_row(rank: int, run: Array[Dictionary]) -> Control:
 	var row := HBoxContainer.new()
 	var first: Dictionary = run[0].job
@@ -3314,7 +3322,7 @@ func _queue_group_row(rank: int, run: Array[Dictionary]) -> Control:
 	label.tooltip_text = "누르면 펼침"
 	label.pressed.connect(func() -> void:
 		_queue_open_groups[String(first.key)] = true
-		_grid.focus_cell(Vector2(first.cell) + Vector2(0.5, 0.5))
+		_grid.focus_cell(_clear_center(first))
 		_refresh())
 	row.add_child(label)
 	var up := Button.new()
@@ -5147,6 +5155,8 @@ class GridView extends Control:
 	var _drag_moved: float = 0.0
 	## 이번에 그린 솟는 그림: [{rect, key, foot(바닥 칸 Rect2), cell(눌렀을 때 고를 칸, 없으면 (-1,-1)), tex}] — 영지민 가림·솟은 그림 클릭에 씀
 	var sprites: Array[Dictionary] = []
+	## 철거 도구가 가리키는 칸 (보이는 나무 그림까지, C-234). 다른 도구면 (-1, -1)
+	var pick_hover: Vector2i = Vector2i(-1, -1)
 	var _overview: ImageTexture = null
 	var _overview_img: Image = null
 	var _overview_of: TerritoryLogic = null
@@ -5329,8 +5339,10 @@ class GridView extends Control:
 					scene._look_free = true
 					pan(motion.relative)
 			var cell: Vector2i = screen_to_cell(motion.position)
-			if cell != scene._hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음
+			var pick: Vector2i = demolish_pick(motion.position) if scene._mode == Mode.DEMOLISH else Vector2i(-1, -1)
+			if cell != scene._hover or pick != pick_hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음 (가리키는 나무가 바뀌면 다시)
 				scene._hover = cell
+				pick_hover = pick
 				if scene._mode == Mode.MOVE:
 					scene._prompt.text = scene._move_prompt(cell)
 				queue_redraw()
@@ -5356,13 +5368,14 @@ class GridView extends Control:
 		# 치울 곳 끌기 (C-153): 누른 칸 → 뗀 칸 사각형. 같은 칸이면 그냥 클릭
 		if click.button_index == MOUSE_BUTTON_LEFT and scene._mode == Mode.DEMOLISH:
 			var spot: Vector2i = screen_to_cell(click.position)
+			var aim: Vector2i = demolish_pick(click.position)  # 클릭은 보이는 나무 · 돌 그림도 고름 (C-234). 끌기 사각형은 칸 기준
 			if click.pressed:
-				scene._box_from = spot
+				scene._box_from = aim
 			elif scene._box_from.x >= 0:
 				var start: Vector2i = scene._box_from
 				scene._box_from = Vector2i(-1, -1)
-				if start == spot:
-					scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+				if start == aim or start == spot:
+					scene._on_cell_clicked(start, MOUSE_BUTTON_LEFT)
 				else:
 					scene._clear_box(start, spot)
 			queue_redraw()
@@ -5442,6 +5455,35 @@ class GridView extends Control:
 	func is_bare(cell: Vector2i) -> bool:
 		var t: TerritoryLogic = scene._t
 		return t.ground(cell) != "C" and t.building_at(cell).is_empty() and t.ruin_at(cell).is_empty() and not t.map.portal_rect().has_point(cell) and not t.map.bell_rect().has_point(cell)
+
+	## 나무 · 돌 하나의 화면 네모 (C-234): 짝수 2×2칸 (반만 남은 나무도 2×2칸). 나무 · 돌이 아니면 그 한 칸
+	func thing_rect(t: TerritoryLogic, cell: Vector2i) -> Rect2:
+		if not t.ground(cell) in ["F", "R"]:
+			return cell_rect(Vector2(cell), Vector2.ONE)
+		return cell_rect(Vector2(cell.x - posmod(cell.x, 2), cell.y - posmod(cell.y, 2)), Vector2(2, 2))
+
+	## 철거 도구가 고르는 칸 (C-234): 누른 칸에 치울 것 · 건물이 없으면 그 자리를 덮은 맨 앞 나무 · 돌 그림 (투명한 곳은 통과)
+	func demolish_pick(pos: Vector2) -> Vector2i:
+		var cell: Vector2i = screen_to_cell(pos)
+		var t: TerritoryLogic = scene._t
+		if t.ground(cell) in ["F", "R"] or not t.building_at(cell).is_empty() or not t.ruin_at(cell).is_empty():
+			return cell
+		var best: Dictionary = {}
+		for s in sprites:
+			var thing: Vector2i = s.get("thing", Vector2i(-1, -1))
+			if thing.x < 0 or not (s.rect as Rect2).has_point(pos):
+				continue
+			if s.tex != null and not PixelArt.opaque_at(s.tex, (pos - (s.rect as Rect2).position) / art_scale()):
+				continue
+			if best.is_empty() or s.key > best.key:
+				best = s
+		if best.is_empty():
+			return cell
+		var base: Vector2i = best.thing
+		for q: Vector2i in [base, base + Vector2i(1, 0), base + Vector2i(0, 1), base + Vector2i(1, 1)]:
+			if t.ground(q) in ["F", "R"]:
+				return q
+		return cell
 
 	## 이 화면 자리를 덮은 솟는 그림(건물·성·포탈·폐허)의 칸 — 맨 앞 그림, 그림의 투명한 곳은 통과. 없으면 (-1, -1)
 	func sprite_cell(pos: Vector2) -> Vector2i:
@@ -5588,13 +5630,13 @@ class GridView extends Control:
 				_draw_forest(t)
 		# 2. 솟는 것 목록 (아래 줄일수록 나중에)
 		var items: Array[Dictionary] = []
-		for y in range(maxi(view.position.y, 0), mini(view.end.y, map_size.y)) if not far else []:
-			for x in range(maxi(view.position.x, 0), mini(view.end.x, map_size.x)):
+		for y in range(maxi(view.position.y - 1, 0), mini(view.end.y, map_size.y)) if not far else []:  # 한 칸 위 · 왼쪽까지 (2×2 나무가 화면 끝에서 갑자기 사라지지 않게)
+			for x in range(maxi(view.position.x - 1, 0), mini(view.end.x, map_size.x)):
 				var ch: String = t.base_ground(Vector2i(x, y))
 				if (ch == "F" or ch == "R") and PeopleLayer._object_anchor(t, Vector2i(x, y), ch):  # C-178: 나무 · 바위 그림이 2배라 2×2 칸마다 하나
-					var shrink: float = 1.0
-					items.append({"key": MapGrid.sort_key(y + 1, x), "kind": "object", "pos": Vector2(x, y), "size": Vector2.ONE, "cell": Vector2i(-1, -1),
-						"tex": LandArt.rock_art(t.map, Vector2i(x, y)) if ch != "F" else PixelArt.td_object("tree2" if (x * 3 + y) % 4 == 0 else "tree"), "vein": ch == "I", "shrink": shrink})
+					var base := Vector2i(x - posmod(x, 2), y - posmod(y, 2))  # 그림 · 자리는 짝수 2×2칸 기준 (반만 남은 나무도 그대로, C-234)
+					items.append({"key": MapGrid.sort_key(base.y + 2, base.x), "kind": "object", "pos": Vector2(base), "size": Vector2(2, 2), "cell": Vector2i(-1, -1), "thing": base,
+						"tex": LandArt.rock_art(t.map, base) if ch != "F" else PixelArt.td_object("tree2" if (base.x * 3 + base.y) % 4 == 0 else "tree"), "vein": ch == "I", "shrink": 1.0})
 		var castle: Rect2i = t.map.castle_rect()
 		items.append({"key": MapGrid.sort_key(castle.end.y, castle.position.x), "kind": "castle", "pos": Vector2(castle.position), "size": Vector2(castle.size),
 			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building(lord_house_art(t) if scene._land_fx.is_empty() or float(scene._land_fx.t) > 0.05 else lord_house_art(t, int(scene._land_fx.from))), "fallback": Color(0.35, 0.18, 0.4)})
@@ -5640,7 +5682,7 @@ class GridView extends Control:
 		var focus_screen := cell_rect(focus.position, focus.size)
 		var tags: Array[Array] = []
 		for it in items:
-			var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex}
+			var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1))}
 			var alpha: float = 1.0
 			if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
 				alpha = SEE_THROUGH
@@ -5751,13 +5793,14 @@ class GridView extends Control:
 			if mtex != null:
 				draw_texture_rect(mtex, sprite_rect(mtex, Vector2(scene._hover), Vector2(mdata.size)), false, Color(1, 1, 1, 0.55))
 		# 5-1. 철거 (C-059): 커서 아래 나무 · 돌 칸 · 잔해를 밝게 (누르면 바로 치움)
-		if scene._mode == Mode.DEMOLISH and scene._hover.x >= 0 and t.building_at(scene._hover).is_empty():
-			var ruin: Dictionary = t.ruin_at(scene._hover)
+		var aim: Vector2i = pick_hover if pick_hover.x >= 0 else scene._hover  # 밝은 것 = 눌리는 것 (보이는 나무 그림을 가리켜도, C-234)
+		if scene._mode == Mode.DEMOLISH and aim.x >= 0 and t.building_at(aim).is_empty():
+			var ruin: Dictionary = t.ruin_at(aim)
 			if not ruin.is_empty():
 				var rr: Rect2i = t.ruin_rect(ruin)
 				draw_rect(cell_rect(Vector2(rr.position), Vector2(rr.size)), Color(1.0, 0.6, 0.4, 0.35))
-			elif t.ground(scene._hover) in ["F", "R"]:
-				draw_rect(cell_rect(Vector2(scene._hover), Vector2.ONE), Color(0.55, 1.0, 0.45, 0.45) if t.ground(scene._hover) == "F" else Color(1.0, 0.85, 0.45, 0.45))
+			elif t.ground(aim) in ["F", "R"]:
+				draw_rect(thing_rect(t, aim), Color(0.55, 1.0, 0.45, 0.45) if t.ground(aim) == "F" else Color(1.0, 0.85, 0.45, 0.45))
 		# 5-2. 도로 줄 그림자 (C-040 · C-089)
 		if scene._mode == Mode.ROAD and scene._hover.x >= 0:
 			_draw_road_preview(t)
@@ -5765,7 +5808,7 @@ class GridView extends Control:
 		for tag in tags:
 			_tag(tag[0], tag[1], tag[2])
 
-	## 솟는 것 하나의 화면 사각형: 건물류는 바닥 왼쪽 아래 기준, 나무·바위는 칸 가운데 아래
+	## 솟는 것 하나의 화면 사각형: 건물류는 바닥 왼쪽 아래 기준, 나무·바위는 2×2칸 가운데 아래
 	func _item_rect(it: Dictionary) -> Rect2:
 		var tex: Texture2D = it.tex
 		if tex == null:
@@ -5773,8 +5816,8 @@ class GridView extends Control:
 			return Rect2(foot.position - Vector2(0, zoom_px * 0.5), foot.size + Vector2(0, zoom_px * 0.5))
 		if String(it.kind) == "object":
 			var size_px: Vector2 = Vector2(tex.get_size()) * art_scale() * float(it.get("shrink", 1.0))  # 캐는 중인 칸은 작아짐 (C-025)
-			var center: Vector2 = cell_center(it.pos)
-			return Rect2(Vector2(center.x - size_px.x / 2.0, center.y + zoom_px * 0.4 - size_px.y), size_px)
+			var foot: Rect2 = cell_rect(it.pos, it.size)  # 2×2칸 가운데 아래 (C-234)
+			return Rect2(Vector2(foot.get_center().x - size_px.x / 2.0, foot.position.y + zoom_px * 1.9 - size_px.y), size_px)
 		return sprite_rect(tex, it.pos, it.size)
 
 	## 바닥 w×h칸에 서는 그림 하나 (없으면 색 상자)
@@ -6229,7 +6272,8 @@ class PeopleLayer extends Control:
 		_draw_bubbles(cs)
 		# C-027: 처음 빈 땅이 된 칸 반짝임 (게임 60분)
 		if t.first_clear_cell.x >= 0 and t.minute - t.first_clear_minute < 60:
-			var spark: Vector2 = grid.cell_to_screen(Vector2(t.first_clear_cell) + Vector2(0.5, 0.5))
+			var fc: Vector2i = t.first_clear_cell
+			var spark: Vector2 = grid.cell_to_screen(Vector2(fc.x - posmod(fc.x, 2), fc.y - posmod(fc.y, 2)) + Vector2.ONE)  # 치운 나무 · 돌의 2×2칸 가운데 (C-234)
 			var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
 			for i in 4:
 				var ang: float = i * PI / 2.0 + Time.get_ticks_msec() / 600.0
@@ -6880,7 +6924,7 @@ class PeopleLayer extends Control:
 		var font: Font = ThemeDB.fallback_font
 		for pop: Dictionary in scene._pops:  # 「+나무 2」 떠오름
 			var k: float = 1.0 - float(pop.left) / scene.POP_SECONDS
-			var at: Vector2 = grid.cell_to_screen(Vector2(pop.cell) + Vector2(0.5, 0.0)) - Vector2(0, cs * 0.3 + k * cs * 0.8)
+			var at: Vector2 = grid.cell_to_screen(Vector2(pop.cell) + Vector2(1.0, 0.0)) - Vector2(0, cs * 0.3 + k * cs * 0.8)  # 2×2칸 가운데 위 (C-234)
 			var tw: float = font.get_string_size(String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			draw_string(font, at - Vector2(tw / 2.0, 0), String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.92, 0.6, 1.0 - k * k))
 		if t.clear_jobs.is_empty():
@@ -6898,6 +6942,8 @@ class PeopleLayer extends Control:
 			var lo: Vector2i = cells[0]
 			var hi: Vector2i = cells[-1]
 			var foot: Rect2 = grid.cell_rect(Vector2(lo), Vector2(hi - lo + Vector2i.ONE))
+			if String(job.kind) != "ruin":  # 나무 · 돌 하나 = 짝수 2×2칸 네모 (반만 남은 것도, C-234)
+				foot = grid.cell_rect(Vector2(lo.x - posmod(lo.x, 2), lo.y - posmod(lo.y, 2)), Vector2(2, 2))
 			draw_rect(foot.grow(-1), Color(CLEAR_COLOR, 0.9), false, maxf(cs * 0.06, 1.5))
 			var tool: String = {"F": "axe", "R": "pick"}.get(String(job.kind), "hammer")
 			_draw_tool(tool, foot.get_center() + Vector2(0, cs * 0.1), -35.0, 1.0, cs * 0.7)
