@@ -111,6 +111,7 @@ func _init() -> void:
 	_run("C-140 창고 창: 버리기 (넘친 물건 창과 같은 함수)", _test_storage_drop)
 	_run("C-197: 일 없는 영지민의 산책", _test_stroll)
 	_run("C-230: 이름 있는 동료 도트 · 낮의 영지 돌아다니기", _test_town_hunters)
+	_run("C-232: 동료 카드 초상 · 특성 하나는 가운데", _test_companion_portraits)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("C-139 서장 메인 퀘스트: 25단계 · 브람 손님방 → 숙소 · 보상 · 저장", _test_opening_quest)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
@@ -4898,6 +4899,29 @@ func _test_town_hunters() -> void:
 	for i in 300:
 		lg.walk_tick()
 	_check(lg.agents.is_empty(), "근무가 끝나면 동료도 집으로")
+
+
+## C-232: 이름 있는 동료 다섯은 그린 초상 (336×360, 부드럽게 줄임), 나머지는 조합 얼굴 24×24 · 카드 칩이 하나면 가운데
+func _test_companion_portraits() -> void:
+	var drawn: bool = true
+	for named: String in ["h_bram", "h_brann", "h_sera", "h_kas", "h_elin"]:
+		var tex: Texture2D = PortraitArt.hunter("h1", named, "archer")
+		drawn = drawn and tex != null and Vector2i(tex.get_size()) == Vector2i(336, 360) and PortraitArt.filter_for(tex) == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_check(drawn, "다섯 명은 PortraitArt.hunter가 336×360 초상 · 부드럽게 줄임")
+	var odo: Texture2D = PortraitArt.hunter("h2", "h_odo", "warrior")
+	var mixed: Texture2D = PortraitArt.hunter("h3", "", "archer")
+	_check(Vector2i(odo.get_size()) == Vector2i(24, 24) and Vector2i(mixed.get_size()) == Vector2i(24, 24) and PortraitArt.filter_for(mixed) == CanvasItem.TEXTURE_FILTER_NEAREST,
+		"그림 없는 이름 있는 동료 · 무작위 동료는 조합 얼굴 24×24 (도트는 또렷하게)")
+	var one: Control = CardTile.create().setup({"id": "a", "star": 2, "name": "브람", "chips": [{"text": "회복 빠름", "color": Color.GRAY}], "art": PortraitArt.hunter("h1", "h_bram", "archer")})
+	var two: Control = CardTile.create().setup({"id": "b", "star": 2, "name": "누구", "chips": [{"text": "가", "color": Color.GRAY}, {"text": "나", "color": Color.GRAY}]})
+	var c1: HFlowContainer = one.find_child("Chips", true, false)
+	var c2: HFlowContainer = two.find_child("Chips", true, false)
+	_check(c1 != null and c1.alignment == FlowContainer.ALIGNMENT_CENTER and c2 != null and c2.alignment == FlowContainer.ALIGNMENT_BEGIN, "특성 칩이 하나면 가운데, 둘이면 왼쪽부터")
+	var fit: AspectRatioContainer = one.find_child("ArtFit", true, false)
+	_check(fit != null and fit.alignment_vertical == AspectRatioContainer.ALIGNMENT_END and (fit.get_child(0) as TextureRect).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+		"카드의 큰 초상은 바닥에 붙이고 부드럽게 줄임")
+	one.free()
+	two.free()
 
 
 func _test_star_sources() -> void:

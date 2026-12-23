@@ -418,6 +418,7 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 	if not worn_here and wearer != "":
 		var face := TextureRect.new()
 		face.texture = _portrait(wearer)
+		face.texture_filter = PortraitArt.filter_for(face.texture)  # 그린 초상은 부드럽게 줄임 (C-232)
 		face.custom_minimum_size = Vector2(18, 18)
 		face.size = Vector2(18, 18)
 		face.position = CELL - Vector2(22, 22)
@@ -914,6 +915,7 @@ class Stage extends Control:
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
+		texture_filter = PortraitArt.filter_for(screen._portrait(screen.unit_id))  # 큰 모습: 그린 초상 (C-232)은 부드럽게 줄임, 도트는 또렷하게
 		_time += delta
 		_beam_left = maxf(_beam_left - delta, 0.0)
 		queue_redraw()

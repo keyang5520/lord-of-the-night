@@ -101,7 +101,23 @@ func setup(d: Dictionary) -> CardTile:
 	holder.add_theme_stylebox_override("panel", holder_style)
 	holder.custom_minimum_size = Vector2(0, float(d.get("art_height", 76)))
 	var tex: Texture2D = d.get("art", null)
-	if tex != null:
+	if tex != null and tex.get_height() > holder.custom_minimum_size.y:  # 칸보다 큰 그림 (그린 초상, C-232): 부드럽게 줄이고 바닥에 붙임 (어깨에서 잘린 그림이라)
+		var fit := AspectRatioContainer.new()
+		fit.name = "ArtFit"
+		fit.ratio = float(tex.get_width()) / float(tex.get_height())
+		fit.stretch_mode = AspectRatioContainer.STRETCH_FIT
+		fit.alignment_vertical = AspectRatioContainer.ALIGNMENT_END
+		fit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var big := TextureRect.new()
+		big.name = "Art"
+		big.texture = tex
+		big.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		big.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		big.stretch_mode = TextureRect.STRETCH_SCALE
+		big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fit.add_child(big)
+		holder.add_child(fit)
+	elif tex != null:
 		var pic := TextureRect.new()
 		pic.name = "Art"
 		pic.texture = tex
@@ -144,6 +160,8 @@ func setup(d: Dictionary) -> CardTile:
 		chips.name = "Chips"
 		chips.add_theme_constant_override("h_separation", 3)
 		chips.add_theme_constant_override("v_separation", 3)
+		if chip_list.size() == 1:  # 칩이 하나면 가운데 (C-232), 둘부터는 왼쪽부터
+			chips.alignment = FlowContainer.ALIGNMENT_CENTER
 		for c: Dictionary in chip_list:
 			chips.add_child(chip(String(c.text), c.color))
 		box.add_child(chips)

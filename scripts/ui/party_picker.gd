@@ -10,6 +10,8 @@ signal status_requested(unit_id: String)
 
 const SLOT_SIZE: Vector2 = Vector2(96, 112)
 const MSG_SECONDS: float = 2.0
+## 파티 창의 미라벨 얼굴 (C-232): 대화창 초상
+const LORD_FACE: String = "res://assets/portraits/mirabel_smug.png"
 
 var run: RunState
 var rules: TerritoryRules
@@ -72,7 +74,8 @@ func build() -> void:
 	slot_row.name = "PartySlots"
 	slot_row.add_theme_constant_override("separation", 6)
 	add_child(slot_row)
-	var lord_slot: Button = _slot("PartySlot_lord", PixelArt.unit("lord"), ["미라벨", "영주", String(rows.get("lord", ""))], Color(0.35, 0.08, 0.14))
+	var lord_face: Texture2D = load(LORD_FACE) if ResourceLoader.exists(LORD_FACE) else PixelArt.unit("lord")  # 대화창 초상 (C-232): 동료 초상과 크기 · 느낌을 맞춤
+	var lord_slot: Button = _slot("PartySlot_lord", lord_face, ["미라벨", "영주", String(rows.get("lord", ""))], Color(0.35, 0.08, 0.14))
 	lord_slot.tooltip_text = "영주 (늘 함께, 뺄 수 없음). 누르면 상태창"
 	lord_slot.pressed.connect(func() -> void: status_requested.emit("lord"))
 	slot_row.add_child(lord_slot)
@@ -229,6 +232,7 @@ func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Bu
 	if face != null:
 		button.icon = face
 		button.add_theme_constant_override("icon_max_width", 44)
+		button.texture_filter = PortraitArt.filter_for(face)  # 그린 초상은 부드럽게 줄임, 도트는 또렷하게 (C-232)
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
 	if CozyTheme.day():  # 낮 영지 창: 영주 · 못 감 = 분홍, 동료 = 하늘, 빈 칸 = 크림 (C-217)

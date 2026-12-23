@@ -245,28 +245,7 @@ def luka():
     f = poly((41, 52), (43, 44), (47, 38), (48, 44), (45, 50), (42, 53)); p.part(f, ('ffffff', 'eceaf4', 'b8b2c8'), hi={(44, y) for y in range(44, 50)})
     return p.im
 
-def bram():
-    p = Pic(); dx = 1; sk = ('e8ac7c', 'b0705a', 'd98468'); G = ('8ad05c', '4a8a3c', '28543c'); BR = ('b0744c', '7a4634', '482634'); L = ('d89a60', '96603c', '5c3630')
-    # 등 뒤의 활 · 화살통
-    p.part({(x, y) for y in range(20, 60) for x in (int(51 - ((y - 40) / 20.0) ** 2 * 7),) for x in (x, x + 1)}, L, right=1)
-    for i, x in enumerate((6, 9)): p.part(box(x, 34 + i * 2, x, 50), ('fff4dc',) * 3); p.part(box(x - 1, 34 + i * 2, x + 1, 38 + i * 2), ('ff5a5e', 'd0404a', '8e2238'))
-    neck(p, sk); coat(p, G)
-    p.part(poly((13, 47), (18, 45), (41, 59), (32, 59)), L, hi=set())
-    p.part(poly((18, 43), (37, 43), (40, 47), (33, 50), (27, 48), (21, 50), (15, 47)), ('8ad05c', '5fa048', '2f6a40'), hi=box(18, 44, 24, 44))
-    p.part(ell(26, 45, 29, 48), ('ffe89a', 'ffd75e', 'c08a30'), right=1)
-    for s in (0, 1):
-        ear = ell(10, 27, 14, 33); p.part(mir(ear) if s else ear, (sk[0], sk[0], sk[1]), right=1)
-    head(p, sk, dx, 42); cheeks(p, sk, dx)
-    bd = poly((13, 28), (14, 34), (17, 38), (22, 39), (25, 36), (28, 37), (31, 36), (34, 39), (39, 38), (42, 34), (42, 28), (43, 37), (39, 42), (32, 45), (24, 45), (17, 42), (13, 37))
-    p.px({(x, y + 1) for x, y in bd} - bd, K); p.px({(x + a, y) for x, y in bd for a in (-1, 1) if y > 40 or x < 14 or x > 41} - bd, K)
-    p.part(bd, BR, line=False, right=1, hi=box(17, 39, 20, 40))
-    p.px(box(26, 40, 31, 40) | {(25, 39), (32, 39)}, K)
-    eyes(p, 'open', dx); p.px([(39, 27), (39, 28), (38, 29), (39, 31), (38, 32)], sk[1])
-    hr = poly((12, 30), (10, 20), (13, 11), (20, 6), (30, 4), (38, 7), (44, 13), (45, 22), (43, 30), (41, 24), (36, 22), (30, 24), (22, 20), (17, 24), (14, 25))
-    p.part(hr, BR, hi={(x, y) for x, y in hr if 9 <= y - abs(x - 24) // 5 <= 11 and 15 <= x <= 32 and x not in (21, 22)})
-    p.part(poly((11, 17), (28, 14), (45, 17), (45, 20), (28, 17), (11, 20)), G)   # 머리띠
-    brows(p, 'flat', dx, BR[2], 25)
-    return p.im
+# 브람 대화창 초상은 카드 초상과 같은 그림 (C-232): art/source/town_companions/draw_portraits.py의 h_bram → assets/portraits/bram.png
 
 WINE = ('d0608a', '94305c', '5e1c44')
 MUST = ('ffd98a', 'd6943a', '96582c')
@@ -345,7 +324,7 @@ def cart(face):
     return p.im
 
 ALL = {**{'mirabel_' + f: (lambda f=f: mirabel(f)) for f in ('pout', 'angry', 'laugh', 'troubled', 'flustered', 'smug', 'cough', 'yawn')},
-       **{('sebas_' + f).rstrip('_'): (lambda f=f: sebas(f)) for f in ('', 'smile', 'stern', 'surprised', 'sigh', 'worried')}, 'otto': otto, 'luka': luka, 'bram': bram,
+       **{('sebas_' + f).rstrip('_'): (lambda f=f: sebas(f)) for f in ('', 'smile', 'stern', 'surprised', 'sigh', 'worried')}, 'otto': otto, 'luka': luka,
        'merchant': lambda: merchant(''), 'merchant_happy': lambda: merchant('happy'), 'merchant_sorry': lambda: merchant('sorry'), 'cart': lambda: cart(''), 'cart_happy': lambda: cart('happy')}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

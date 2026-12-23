@@ -14,8 +14,7 @@ const NAMED: Dictionary = {
 	"blacksmith": [1, 1, 0, "beard"], "hunter": [0, 2, 1, "hood"], "tax_officer": [0, 0, 2, "hat"],
 	"cook": [1, 5, 3, "chef_hat"], "wolf_child": [2, 4, 0, "wolf_ears"], "alchemist": [0, 4, 4, "glasses"],
 	"priest": [0, 3, 6, "hood"], "guard_captain": [1, 0, 2, "helmet"], "mage": [4, 6, 4, "long"],
-	"h_brann": [1, 5, 0, "helmet"], "h_sera": [0, 3, 1, "long"], "h_odo": [2, 0, 5, "hat"],
-	"h_kas": [1, 0, 7, "hood"], "h_grey": [2, 4, 4, "wolf_ears"], "h_elin": [0, 2, 6, "hood"],
+	"h_odo": [2, 0, 5, "hat"], "h_grey": [2, 4, 4, "wolf_ears"],
 	"h_hargan": [3, 0, 3, "helmet"], "h_nia": [1, 5, 1, "hat"], "h_elo": [0, 3, 2, ""],
 	"h_rhea": [4, 0, 7, "hood"], "h_ironclaw": [3, 4, 0, "wolf_ears"], "h_cecil": [0, 6, 6, "glasses"],
 	"m_smith": [1, 6, 0, "beard"], "m_canteen": [0, 4, 6, "chef_hat"], "m_bakery": [0, 3, 6, "chef_hat"],
@@ -45,11 +44,27 @@ static func supervisor(id: String, master: String, fit: String) -> Texture2D:
 	return _mixed(id, Array(BUILDING_PROPS.get(fit, ["", "beard", "hood", "hat", "long"])))
 
 
-## 모험가 얼굴: 이름 있는 모험가 (named id) / 무작위 (id · 직업으로)
+## 그린 초상 (C-232): 이름 있는 동료 다섯 (브람 · 브란 · 세라 · 카스 · 엘린), 336×360 · 투명 배경. 줄여 보이므로 LINEAR_WITH_MIPMAPS로 (is_drawn)
+const DRAWN_PATH: String = "res://assets/portraits/companions/%s.png"
+
+
+## 모험가 얼굴: 그린 초상 (named id) / 이름 있는 모험가 조합 / 무작위 (id · 직업으로)
 static func hunter(id: String, named: String, job: String) -> Texture2D:
+	if named != "" and ResourceLoader.exists(DRAWN_PATH % named):
+		return load(DRAWN_PATH % named)
 	if NAMED.has(named):
 		return _named(named)
 	return _mixed(id, Array(JOB_PROPS.get(job, [""])))
+
+
+## 그린 초상인가 (조합 얼굴 24×24보다 큼): 줄여 보이는 곳은 NEAREST 대신 LINEAR_WITH_MIPMAPS
+static func is_drawn(tex: Texture2D) -> bool:
+	return tex != null and tex.get_height() > SIZE * 2
+
+
+## 그 그림에 맞는 필터 (그린 초상 = 부드럽게 줄임, 도트 = 또렷하게)
+static func filter_for(tex: Texture2D) -> CanvasItem.TextureFilter:
+	return CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if is_drawn(tex) else CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 static func _named(key: String) -> Texture2D:
