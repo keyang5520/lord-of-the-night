@@ -911,6 +911,7 @@ func _run() -> void:
 	await create_timer(0.6).timeout
 	_check(scene._hover.x >= 0 and not scene._tip.visible, "영주 집에 올려도 창이 안 뜸")
 	await _building_window_numbers(scene)
+	await _hovel_levels(scene)
 	# 지하 감옥: 포로 → 심문
 	scene._t.castle.add_prisoner("bandit")
 	scene._side_view = "prison"
@@ -3110,3 +3111,54 @@ func _test_hunter_side(scene: Control, hunter_id: String) -> void:
 	await _key(KEY_ESCAPE)
 	await process_frame
 	_check(scene._side_view == "" and not scene._select_panel.visible, "Esc → 닫힘")
+
+
+## C-251: 움막은 레벨마다 그림이 다름 (hovel · hovel_2 · hovel_3, 색 안 곱함), 오두막은 그림이 없어 1단계 그림 + 색. 건물 창 그림도 지금 단계, 올리는 중이면 아직 이전 단계
+func _hovel_levels(scene: Node) -> void:
+	print("[움막 단계 그림 C-251]")
+	var t: TerritoryLogic = scene._t
+	var grid = scene._grid
+	var spot := Vector2i(-1, -1)
+	var center: Vector2i = grid.screen_to_cell(grid.size / 2.0)
+	for r in range(0, 20):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if spot.x < 0 and t.place_block_reason("hovel", center + Vector2i(dx, dy)) == "":
+					spot = center + Vector2i(dx, dy)
+	t.buildings.append({"uid": t.next_uid, "id": "hovel", "pos": spot, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.next_uid += 1
+	var b: Dictionary = t.buildings[-1]
+	var art := func() -> String:
+		for e: Dictionary in grid.sprites:
+			if e.get("cell") == b.pos and e.get("tex") != null:
+				return (e.tex as Texture2D).resource_path.get_file().get_basename()
+		return ""
+	var seen: Array = []
+	for level in [1, 2, 3]:
+		b.level = level
+		grid.queue_redraw()
+		await process_frame
+		await process_frame
+		seen.append(art.call())
+	_check(seen == ["hovel", "hovel_2", "hovel_3"], "움막 1 · 2 · 3레벨 그림 = hovel · hovel_2 · hovel_3 (%s)" % [seen])
+	_check(PixelArt.has_level_art("hovel", 3) and not PixelArt.has_level_art("house", 2) and PixelArt.td_level("house", 2) == PixelArt.td_building("house"), "오두막 2레벨은 단계 그림이 없어 house 그림 그대로 (색으로 구분)")
+	var panel_art := func() -> String:
+		for r: TextureRect in scene._side.find_children("*", "TextureRect", true, false):
+			if r.texture != null and r.texture.resource_path.get_file().begins_with("hovel"):
+				return r.texture.resource_path.get_file().get_basename()
+		return ""
+	b.level = 2
+	scene._side_view = ""
+	scene._selected_uid = int(b.uid)
+	scene._refresh()
+	await process_frame
+	var lv2: String = panel_art.call()
+	b.upgrading = true  # 올리는 중: 레벨은 끝날 때 오름
+	scene._refresh()
+	await process_frame
+	var up: String = panel_art.call()
+	_check(lv2 == "hovel_2" and up == "hovel_2", "건물 창 그림도 지금 단계 (2레벨 = hovel_2, 올리는 중에도 끝날 때까지 hovel_2: %s / %s)" % [lv2, up])
+	scene._close_selection()
+	t.buildings.erase(b)
+	t.logistics.dirty = true
+	scene._refresh()

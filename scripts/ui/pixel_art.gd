@@ -79,6 +79,17 @@ static func td_building(id: String) -> Texture2D:
 	return td("buildings", id)
 
 
+## 단계 그림: <건물>_<레벨>.png가 있으면 그것, 없으면 1단계 그림 (C-251)
+static func td_level(id: String, level: int) -> Texture2D:
+	var tex: Texture2D = td("buildings", "%s_%d" % [id, level]) if level > 1 else null
+	return tex if tex != null else td_building(id)
+
+
+## 이 레벨의 모습이 그림으로 있나 (없으면 집은 색으로 구분, C-251)
+static func has_level_art(id: String, level: int) -> bool:
+	return level <= 1 or td("buildings", "%s_%d" % [id, level]) != null
+
+
 ## 솟는 것: tree · tree2 · rock · wall
 static func td_object(file: String) -> Texture2D:
 	return td("objects", file)

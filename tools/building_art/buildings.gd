@@ -248,6 +248,42 @@ func b_hovel():
 
 
 # 공동 숙소 3x3: 긴 2층 건물 + 창 두 줄 + 빨래줄
+# 판자집 (움막 2단계): 곧게 선 판자벽 + 앞박공 널지붕 + 난로 연통 + 창 하나 + 장작더미
+func b_hovel_2():
+	var p = mk(16, 32)
+	# 난로 연통 (지붕 오른쪽 뒤)
+	p.n_rect(23, 9, 4, 16, P.DSTONE[1]); p.n_rect(23, 9, 1, 16, P.STONE[1]); p.n_rect(26, 9, 1, 16, P.DSTONE[2])
+	p.n_rect(21, 7, 8, 3, P.DSTONE[2]); p.n_rect(21, 7, 8, 1, P.STONE[1])
+	p.circle(13, 2, 1.3, P.SMOKE[0])
+	p.wall_planks(2, 18, 12, 12, P.WOOD)
+	p.roof_gable(2, 6, 12, 12, P.LOG, P.WOOD)
+	p.n_rect(14, 26, 5, 5, P.DARK); p.n_rect(15, 27, 3, 3, P.LIT)  # 다락 창
+	p.door(4, 23, 3, 7, P.LOG)
+	p.window(10, 22, 2, 3)
+	# 장작더미 (창 아래)
+	p.n_rect(18, 57, 11, 5, P.WOOD[2]); p.n_rect(20, 54, 6, 4, P.WOOD[2])
+	for q in [Vector2i(19, 58), Vector2i(23, 58), Vector2i(21, 55)]:
+		p.n_rect(q.x, q.y, 4, 3, P.WOOD[0]); p.n_rect(q.x + 1, q.y + 1, 2, 1, P.THATCH[0]); p.n_rect(q.x + 3, q.y, 1, 3, P.WOOD[2])
+	return p
+
+
+# 석조 주택 (움막 3단계): 돌벽 + 높은 푸른 기와 + 지붕창 + 돌 굴뚝 + 꽃상자 + 붉은 문
+func b_hovel_3():
+	var p = mk(16, 38)
+	p.chimney(11, 5, 9, P.STONE, true)
+	p.roof_side(2, 7, 12, 14, P.SLATE)
+	p.wall_stone(2, 21, 12, 15, P.STONE)
+	# 지붕창 (가운데 앞박공)
+	p.n_rect(9, 29, 13, 12, P.SLATE[2]); p.n_rect(10, 29, 11, 12, P.STONE[1]); p.n_rect(10, 29, 2, 12, P.STONE[0])
+	p.n_poly([Vector2(15, 20), Vector2(16, 20), Vector2(25, 30), Vector2(6, 30)], P.SLATE[2])
+	p.n_line(15, 21, 7, 29, P.WHITE, 2); p.n_line(15, 21, 22, 29, P.STONE[0], 2)  # 흰 박공 널
+	p.n_rect(12, 30, 7, 9, P.DARK); p.n_rect(13, 31, 5, 7, P.LIT2); p.n_rect(13, 31, 5, 3, P.LIT); p.n_rect(15, 31, 1, 7, P.WOOD[2])
+	p.door(4, 29, 3, 7, P.RED)
+	p.window(10, 27, 2, 4)
+	p.flowers(9, 32, 4, [P.RED[0], P.GOLD])
+	return p
+
+
 func b_dormitory():
 	var p = mk(48, 60)
 	p.yard(2, 52, 44, 7, P.DIRT)

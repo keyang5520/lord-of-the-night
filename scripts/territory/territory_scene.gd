@@ -5666,7 +5666,7 @@ class GridView extends Control:
 		for b in t.buildings:
 			var bsize: Vector2i = TerritoryLogic.building_data(b.id).size
 			items.append({"key": MapGrid.sort_key(b.pos.y + bsize.y, b.pos.x), "kind": "building", "b": b, "pos": Vector2(b.pos), "size": Vector2(bsize),
-				"cell": b.pos, "tex": PixelArt.td_building("mill_body" if b.id == "mill" and b.days_left == 0 and PixelArt.td_building("mill_body") != null else b.id), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
+				"cell": b.pos, "tex": PixelArt.td_building("mill_body") if b.id == "mill" and b.days_left == 0 and PixelArt.td_building("mill_body") != null else PixelArt.td_level(b.id, int(b.get("level", 1))), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
 		items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.key < c.key)
 		# 그림 자리를 먼저 정해 두고 (가림 판정), 커서가 가리키는 칸(또는 지을 자리)을 덮는 앞 그림은 반투명
 		if not fx.is_empty():  # 승급 연출: 아직 빛이 안 닿은 땅의 나무 · 잔해는 숨김
@@ -5699,7 +5699,7 @@ class GridView extends Control:
 					var data: BuildingData = TerritoryLogic.building_data(b.id)
 					if not moving.is_empty() and b.uid == moving.uid:
 						alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
-					var tint: Color = HOME_TINTS[clampi(int(b.get("level", 1)), 1, 3) - 1] if t.rules.home_tiers.has(String(b.id)) else Color.WHITE  # 집 단계 (C-188): 벽 색만 (단계 그림은 아직 없음)
+					var tint: Color = HOME_TINTS[clampi(int(b.get("level", 1)), 1, 3) - 1] if t.rules.home_tiers.has(String(b.id)) and not PixelArt.has_level_art(String(b.id), int(b.get("level", 1))) else Color.WHITE  # 집 단계 (C-188): 단계 그림이 없을 때만 벽 색 (C-251)
 					tint.a = (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha
 					_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
 					if b.days_left == 0 and not scene._dark_homes.has(int(b.uid)):
@@ -5793,7 +5793,7 @@ class GridView extends Control:
 			var mdata: BuildingData = TerritoryLogic.building_data(moving.id)
 			var mok: bool = t.move_block_reason(int(moving.uid), scene._hover) == ""
 			draw_rect(cell_rect(Vector2(scene._hover), Vector2(mdata.size)), Color(0.3, 1.0, 0.4, 0.35) if mok else Color(1.0, 0.3, 0.3, 0.45))
-			var mtex: Texture2D = PixelArt.td_building(mdata.id)
+			var mtex: Texture2D = PixelArt.td_level(mdata.id, int(moving.get("level", 1)))  # 지금 단계 모습으로 (C-251)
 			if mtex != null:
 				draw_texture_rect(mtex, sprite_rect(mtex, Vector2(scene._hover), Vector2(mdata.size)), false, Color(1, 1, 1, 0.55))
 		# 5-1. 철거 (C-059): 커서 아래 나무 · 돌 칸 · 잔해를 밝게 (누르면 바로 치움)

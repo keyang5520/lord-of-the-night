@@ -286,7 +286,7 @@ func _top(b: Dictionary, data: BuildingData) -> Control:
 	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(50, 50)
-	pic.texture = PixelArt.td_building(String(b.id))
+	pic.texture = PixelArt.td_level(String(b.id), int(b.get("level", 1)))  # 지금 단계 모습 (C-251)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
