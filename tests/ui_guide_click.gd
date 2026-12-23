@@ -8,8 +8,8 @@ var _failures: int = 0
 
 func _initialize() -> void:
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
-	create_timer(120.0).timeout.connect(func() -> void:
-		print("FAIL 시간 초과 (120초)")
+	create_timer(200.0).timeout.connect(func() -> void:
+		print("FAIL 시간 초과 (200초)")
 		quit(2))
 	_run.call_deferred()
 
@@ -392,6 +392,7 @@ func _run() -> void:
 	_check(not gs.first("first_hungry") and t.guide_done.has("first_hungry"), "끈 동안 일어난 일은 본 것으로 (켜도 안 뜸)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(not copy.guide_on and copy.guide_done.has("h_owner") and copy.guide_done.has("first_tired"), "저장: 안내 켜짐 · 끝낸 단계 · 본 안내")
+	await _no_cutscene_during_guide(gs)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -448,3 +449,108 @@ func _dialog_text(gs: Node) -> String:
 	for node in gs.first_guide.find_children("SebasText", "Label", true, false):
 		return (node as Label).text
 	return ""
+
+
+## 0.5초마다 돌던 검사가 몇 번 돌 만큼 기다림 · 그동안 지도 위 연출이 한 번이라도 떴나
+func _wait_seen(scene: Node, seconds: float) -> bool:
+	var seen: bool = false
+	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		seen = seen or is_instance_valid(scene._map_scene)
+	return seen
+
+
+## C-231: 2일 아침 장비 · 칙령 안내 중엔 「관과 책상」이 안 나옴 → 칙령을 끼우고 영주 메뉴를 닫으면 연출 → 농사 대사. 09:00 뒤엔 저절로
+func _no_cutscene_during_guide(gs: Node) -> void:
+	print("[C-231 안내 중에는 컷신이 안 나오게]")
+	var scene: Control = await _day_two(gs)
+	var t: TerritoryLogic = scene._t
+	var run: RunState = gs.run
+	var seen: bool = false
+	for i in 12:  # 장 제목 · 장비 대사
+		seen = seen or await _wait_seen(scene, 0.3)
+		await _close_dialogs(gs)
+	var tooth: Dictionary = run.add_gear(OpeningQuest.FANG_TOOTH)
+	_check(run.equip("lord", int(tooth.uid)), "송곳니 이빨을 영주에게")
+	for i in 12:  # 장비 끝 → 칙령 대사 · 처음 안내 「칙령」
+		seen = seen or await _wait_seen(scene, 0.3)
+		await _close_dialogs(gs)
+	_check(not seen and not t.research.open, "장비 → 칙령 대사가 나오는 동안 지도 위 연출이 한 번도 안 생김")
+	scene._lord_menu.open("edicts")
+	await process_frame
+	_check(run.equip_edict(String(run.edict_set.drawer[0])), "칙령 1장 장착")
+	seen = false
+	for i in 6:
+		seen = seen or await _wait_seen(scene, 0.3)
+		await _close_dialogs(gs)
+	_check(run.opening.is_done("p_edict") and not seen and scene._lord_menu.is_open(), "칙령 창을 연 채 칙령 장착 끝 → 창을 닫기 전엔 연출 없음")
+	scene._lord_menu.close()
+	gs.first_guide.stop_ring()  # 고리 자리를 누른 셈
+	await _close_dialogs(gs)
+	gs.first_guide.stop_ring()
+	for i in 20:
+		if is_instance_valid(scene._map_scene):
+			break
+		await create_timer(0.2).timeout
+	var cut: Node = scene._map_scene
+	_check(is_instance_valid(cut) and t.research.open, "영주 메뉴를 닫으면 「관과 책상」 시작 · 지하실 열림")
+	var quiet: bool = true
+	for i in 20:
+		await process_frame
+		quiet = quiet and not gs.guide_busy() and not gs.first_guide.ringing()
+	_check(quiet and not scene._lord_menu.is_open(), "연출 중엔 대화창 · 고리 없음")
+	await _key(KEY_ESCAPE)
+	for i in 10:
+		await process_frame
+	var farm: bool = false
+	for i in 20:
+		if gs.guide_busy() and _dialog_text(gs).contains("농사"):
+			farm = true
+			break
+		await create_timer(0.2).timeout
+	_check(not is_instance_valid(scene._map_scene) and farm, "건너뛰면 「농사부터 연구하지요」 (%s)" % _dialog_text(gs).left(20))
+	await _close_dialogs(gs)
+	gs.first_guide.stop_ring()
+	print("[C-231 아무것도 안 하면 09:00 뒤에]")
+	scene = await _day_two(gs)
+	t = scene._t
+	await _close_dialogs(gs)
+	gs.first_guide.stop_ring()
+	seen = await _wait_seen(scene, 1.2)
+	_check(not seen and not t.research.open, "08:59까지는 연출 없음")
+	t.minute = t.rules.cellar_scene_latest_minute
+	for i in 30:
+		await _close_dialogs(gs)
+		gs.first_guide.stop_ring()
+		if is_instance_valid(scene._map_scene):
+			break
+		await create_timer(0.2).timeout
+	_check(is_instance_valid(scene._map_scene), "09:00 뒤 화면이 비면 연출 시작")
+
+
+## 2일 아침 · 안내 받기 · 1일 꼭 따라가기는 끝 · 서장은 p_spoils까지 · 서랍에 칙령 1장
+func _day_two(gs: Node) -> Control:
+	OpeningCutscene.skip_next = true
+	gs.start_new_run()
+	var run: RunState = gs.run
+	run.prologue = false
+	run.territory.day = 2
+	run.territory.guide_on = true
+	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
+	run.opening.done.assign(ids.slice(0, ids.find("p_spoils") + 1))
+	run.edict_set.drawer.append("stone_roads")
+	change_scene_to_file(gs.TERRITORY_SCENE)
+	for i in 10:
+		await process_frame
+	var scene: Control = current_scene
+	for s: Dictionary in scene._guide.table.steps:
+		if not scene._t.guide_done.has(String(s.id)):
+			scene._t.guide_done.append(String(s.id))
+	scene._guide._refresh()
+	if is_instance_valid(scene._talk):
+		scene._talk.get_parent().queue_free()
+		scene._talk = null
+	scene._report_box.visible = false
+	await process_frame
+	return scene

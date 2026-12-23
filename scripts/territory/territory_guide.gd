@@ -67,7 +67,7 @@ func setup(p_scene: Node) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene._leaving)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene._leaving or is_instance_valid(scene._map_scene))  # 지도 위 연출 중에도 (C-231)
 
 
 func _exit_tree() -> void:
@@ -591,7 +591,7 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 
 ## 영지에서 살피는 처음 안내 (CHECK_SECONDS마다). 창이 떠 있거나 하루가 끝났으면 쉼. 안내를 꺼 둔 동안 일어난 일도 본 것으로 (_gs().first)
 func _check_firsts() -> void:
-	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene):
+	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene):
 		return
 	if scene._leaving:  # 이미 떠나는 중 (낮에 갈림길 「예」): 「갈림길을 누르십시오」는 안 함
 		if not _t.guide_done.has("first_departure") and scene.gate_lit():

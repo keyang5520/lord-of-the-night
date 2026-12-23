@@ -223,6 +223,8 @@ extends Resource
 @export var home_manor_suspicion: float = 0.5
 ## 지하 연구실이 열리는 날 (06:00)
 @export var cellar_day: int = 2
+## 「관과 책상」 연출 (서장을 따라 할 때, C-231): 칙령 장착 (p_edict) 뒤, 아니면 이 분 (06:00부터 센 게임 분 = 09:00)부터 화면이 빌 때
+@export var cellar_scene_latest_minute: int = 180
 ## 건물을 옮겼을 때 일하던 사람이 어리둥절해하는 시간 (게임 분, 화면의 「!?」는 1.5초)
 @export var move_daze_min: int = 3
 @export var sleep_rough: int = 3

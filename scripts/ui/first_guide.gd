@@ -88,6 +88,16 @@ func ringing() -> bool:
 	return _ring != null
 
 
+## 줄에서 기다리는 안내가 있나 (C-231)
+func waiting() -> bool:
+	return not _queue.is_empty()
+
+
+## 고리만 끔 (연출을 시작할 때, C-231). 기다리던 안내는 그대로 (clear()는 줄까지 비움)
+func stop_ring() -> void:
+	_ring = null
+
+
 func _ring_alive() -> bool:
 	return is_instance_valid(_ring_scene) and _ring_scene == get_tree().current_scene
 

@@ -332,7 +332,7 @@ func _process(delta: float) -> void:
 	# 멈추는 때: 일시정지, 새벽 소식·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
-	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
+	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	_opening_wait -= delta
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
@@ -348,7 +348,7 @@ func _process(delta: float) -> void:
 	_check_wanderers()
 	_check_bell()
 	_bell.tick(delta, _grid)
-	if not RunState.named_only() and not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk):
+	if not RunState.named_only() and not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
 		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else 1.0)  # 낮 1초 = 1.5분 (C-118)
@@ -432,7 +432,7 @@ func guide_note(kind: String) -> void:
 ## C-076: 1일 떠돌이 3명이 갈림길에 옴 (벌목장 놓기 · [혼자 하기]는 첫 완공 또는 10:00). [안내 받기]는 꼭 따라가기 ④가 대화창 · 종 고리,
 ## [혼자 하기]는 세바스 한 마디 (종을 누르면 면접, C-220)
 func _check_wanderers() -> void:
-	if _t.day != 1 or _day_done or _leaving or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or _modal_up():
+	if _t.day != 1 or _day_done or _leaving or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_map_scene) or _modal_up():
 		return
 	if not _t.wanderers_ready() or not _t.gate.arrive_wanderers():
 		return
@@ -448,7 +448,7 @@ func _check_bell() -> void:
 	if n <= _bell.told:
 		_bell.told = n
 		return
-	if _day_done or _leaving or _in_cellar or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up():
+	if _day_done or _leaving or _in_cellar or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_map_scene) or _modal_up():
 		return
 	_bell.told = n
 	_bell.ring(self)
@@ -973,7 +973,7 @@ func _opening_check() -> void:
 		return
 	if _leaving:  # 갈림길로 나가는 연출 중: 장 제목 · 세바스 한 줄은 밤 지도에서
 		return
-	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy():
+	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene):
 		return
 	var done: Array[Dictionary] = op.tick()
 	for line: String in op.take_messages():
@@ -998,6 +998,8 @@ func _opening_check() -> void:
 	if bool(cur.night) and not portal_open():  # 밤 단계는 해 질 녘에
 		return
 	if _guide.hard_active():  # 1일 꼭 따라가기 (서장 1장) 동안엔 그 대사 · 고리가 대신 (장 제목도 미룸)
+		return
+	if String(cur.id) == "p_farm" and _run.cellar_scene_due():  # 농사 (지하 연구실) 대사는 「관과 책상」 뒤에 (C-231)
 		return
 	var chapter: int = op.take_chapter(false)
 	if not guide:
@@ -1047,7 +1049,7 @@ func _check_reasons() -> void:
 	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_map_scene):
 		return
 	var rs: ReasonEvents = _t.reasons
-	if not rs.relic_queue.is_empty():
+	if not rs.relic_queue.is_empty() and _calm():  # 유품 글 장면: 안내 · 메뉴를 보는 중엔 기다림 (C-231)
 		var lv: int = rs.relic_queue.pop_front()
 		_log("영주 집 %d레벨: 지하 창고에서 붉은달 성의 유품 — %s" % [lv, String(ReasonEvents.RELIC_NAMES.get(lv, ""))])
 		_play_story(load("res://data/scenes/%s.tres" % String(ReasonEvents.RELICS[lv])) as StoryScript, func() -> void: _refresh())
@@ -1537,7 +1539,7 @@ func _show_study_result(card: String, said: Array[String]) -> void:
 func _check_baron_envoy() -> void:
 	if _t.day != _t.rules.audit_envoy_day or _t.audit.envoy_choice != "" or _day_done or _leaving:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or _windows_up():
+	if not _calm():  # 안내 고리 · 영주 메뉴를 보는 중엔 기다림 (C-231)
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -1561,7 +1563,7 @@ func _check_merchant() -> void:
 		return
 	if _t.shop.state == "later" and _minute - TerritoryHud.DAY_START >= 60.0:
 		return
-	if _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or _modal_up() or is_instance_valid(_shop_screen) or _windows_up():
+	if not _calm():  # 안내 고리 · 영주 메뉴를 보는 중엔 기다림 (C-231)
 		return
 	_ask_merchant()
 
@@ -1661,17 +1663,40 @@ func _windows_up() -> bool:
 	return is_instance_valid(_vault_screen) or is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward) or is_instance_valid(_research_screen) or is_instance_valid(_map_scene) or is_instance_valid(_day_map)
 
 
+## 저절로 나오는 것 (연출 · 사자 · 상인 · 유품 글 장면)을 지금 시작해도 되나 (C-231): 창 · 연출 · 안내 (대화창 · 고리 · 기다리는 줄) · 하는 일이 하나도 없을 때만
+func _calm() -> bool:
+	if _modal_up() or _report_box.visible or _windows_up() or is_instance_valid(_shop_screen) or (_lord_menu != null and _lord_menu.is_open()):
+		return false
+	if is_instance_valid(_cutscene) or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_map_scene) or is_instance_valid(_departure):
+		return false
+	var fg: FirstGuide = GameState.first_guide
+	if GameState.guide_busy() or (fg != null and (fg.ringing() or fg.waiting())) or (_guide != null and _guide.hard_active()):
+		return false
+	return _mode == Mode.SELECT and not _in_cellar and not _leaving and not _day_done
+
+
+## 지도 위 연출을 시작할 때 (C-231): 영주 메뉴 · 안내 고리를 치움 (끝나도 남아 있지 않게). 기다리던 안내는 그대로
+func _clear_for_scene() -> void:
+	if _lord_menu != null:
+		_lord_menu.close()
+	if GameState.first_guide != null:
+		GameState.first_guide.stop_ring()
+
+
 # ── 지하실 지도 · 연구 창 (C-154, territory.md 「지하실 지도」 · screens.md) ─────
 
-## 지하실이 열릴 때 (2일 06:00, C-188): 서장을 따라 하고 있으면 지도 위 연출 「관과 책상」, 아니면 알림 한 줄만
+## 지하실이 열릴 때 (C-188 · C-231): 서장을 따라 하고 있으면 칙령 장착 (p_edict) 뒤 · 아니면 09:00부터, 화면이 빌 때 (_calm) 지도 위 연출 「관과 책상」.
+## 연출이 없는 판은 2일 06:00 알림 한 줄만
 func _cellar_check() -> void:
 	if _run == null or _day_done or not _run.cellar_due():
 		return
-	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene) or _windows_up():
-		return
 	if _run.cellar_scene_due():
+		if not _calm() or not (_run.opening.is_done("p_edict") or _t.minute >= _t.rules.cellar_scene_latest_minute):
+			return
 		_t.research.open_cellar(_t)
 		_play_coffin_desk()
+		return
+	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene) or _windows_up():
 		return
 	_t.research.open_cellar(_t)
 	_cellar_opened_line()
@@ -1686,6 +1711,7 @@ func _cellar_opened_line() -> void:
 
 ## 지도 위 연출 「관과 책상」 (data/scenes/coffin_desk.tres): 끝나면 (Esc 포함) 지하실 지도에서 그대로 조작
 func _play_coffin_desk() -> void:
+	_clear_for_scene()
 	_close_selection()
 	_tabs.toggle("")
 	var layer := CanvasLayer.new()
@@ -1716,6 +1742,7 @@ func _play_coffin_desk() -> void:
 
 ## 지도 위 연출 아무거나 (C-209 감찰관): 단계표를 재생하고 끝나면 then
 func play_map_scene(data: CutsceneData, then: Callable) -> void:
+	_clear_for_scene()
 	_hud.close_popup()
 	_set_mode(Mode.SELECT)
 	_close_selection()
