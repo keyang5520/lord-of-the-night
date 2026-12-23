@@ -1202,7 +1202,8 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.map.bell_rect().has_point(cell):  # 면접 종 (C-220)
 		_press_bell()
 		return
-	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.map.portal_rect().has_point(cell):
+	var on_sign: bool = _t.map.sign_rect().has_point(cell) and _t.building_at(cell).is_empty()  # 이정표 판자 (C-247): 건물이 있으면 건물이 먼저
+	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and (_t.map.portal_rect().has_point(cell) or on_sign):
 		if _t.map.bell_rect().size == Vector2i.ZERO and _t.dusk_day != _t.day and _t.gate.waiting() > 0:  # 종이 없는 옛 지도: 갈림길이 면접
 			_show_gate()
 			return
@@ -5614,7 +5615,7 @@ class GridView extends Control:
 			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building(lord_house_art(t) if scene._land_fx.is_empty() or float(scene._land_fx.t) > 0.05 else lord_house_art(t, int(scene._land_fx.from))), "fallback": Color(0.35, 0.18, 0.4)})
 		var portal: Rect2i = t.map.portal_rect()
 		if not t.map.crossroads.is_empty():  # 갈림길: 이정표 + 횃불 둘 (C-210). 켜진 불은 사람 층이 그림
-			for part: Array in [["signpost", Vector2(-0.8, 0.0), Vector2(2.5, 1.4)], ["torch_off", Vector2(-2.2, 0.0), Vector2(1.0, 2.0)], ["torch_off", Vector2(4.4, 0.0), Vector2(1.0, 2.0)]]:
+			for part: Array in [["signpost", Vector2(-1.8, -0.6), Vector2(2.5, 1.4)], ["torch_off", Vector2(-3.2, 0.0), Vector2(1.0, 2.0)], ["torch_off", Vector2(6.4, 0.0), Vector2(1.0, 2.0)]]:  # 이정표와 종이 가로로 같은 선 (C-247)
 				var at: Vector2 = Vector2(portal.position) + (part[1] as Vector2)
 				items.append({"key": MapGrid.sort_key(floori(at.y + part[2].y), floori(at.x)), "kind": "crossroad", "pos": at, "size": part[2],
 					"cell": portal.position, "tex": PixelArt.td_object(String(part[0])), "fallback": Color(0.5, 0.32, 0.18)})
@@ -5710,7 +5711,7 @@ class GridView extends Control:
 				"crossroad":
 					if fx.is_empty() or float(fx.cross) > 0.0:
 						_draw_item(it, Color(1, 1, 1, alpha))
-					if it.tex != null and it.size.x > 2.0 and t.map.portal_rect().has_point(scene._hover):
+					if it.tex != null and it.size.x > 2.0 and (t.map.portal_rect().has_point(scene._hover) or (t.map.sign_rect().has_point(scene._hover) and t.building_at(scene._hover).is_empty())):
 						tags.append([(it.rect as Rect2).position + Vector2(1, -12), "갈림길 → 밤 사냥", Color(1.0, 0.88, 0.6)])
 				"bell":
 					if fx.is_empty() or float(fx.cross) > 0.0:
@@ -6316,7 +6317,7 @@ class PeopleLayer extends Control:
 		var up := Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2))
 		var frame: Texture2D = PixelArt.td_object("torch_%d" % (int(_time * 8.0) % 4))
 		var flick: float = 0.9 + 0.1 * sin(_time * 9.0) * sin(_time * 5.3)
-		for x: float in [-1.7, 4.9]:
+		for x: float in [-2.7, 6.9]:  # 꺼진 횃불 그림 (-3.2 · 6.4)과 꼭 같이 옮김 (C-247)
 			var foot: Vector2 = grid.cell_to_screen(Vector2(cross.position) + Vector2(x, 2.0))
 			var flame: Vector2 = foot - Vector2(0, cs * 2.4)
 			var glow: Vector2 = Vector2(cs * 9.0, cs * 7.0) * flick

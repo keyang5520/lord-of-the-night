@@ -300,5 +300,26 @@ func _run() -> void:
 	var bell_cell: Vector2i = t.map.bell_rect().position
 	_check(t.place_block_reason("hovel", bell_cell) == TerritoryLogic.BELL_SPOT and not t.place("hovel", bell_cell), "종 자리엔 건물을 못 지음")
 	_check(not t.can_road(bell_cell) and t.map.portal_rect().intersection(t.map.bell_rect()).size == Vector2i.ZERO, "종 자리엔 도로를 못 깖 · 갈림길 칸과 안 겹침")
+	# C-247: 종은 갈림길에서 (4, −1), 이정표와 가로로 같은 선 · 단계마다 갈림길 칸과 안 겹침
+	var stages_ok: bool = not t.map.crossroads.is_empty()
+	for i in t.map.crossroads.size():
+		var cross: Rect2i = t.map.crossroads[i]
+		var bell := Rect2i(cross.position + TerritoryMapData.BELL_AT, Vector2i(2, 2))
+		stages_ok = stages_ok and TerritoryMapData.BELL_AT == Vector2i(4, -1) and cross.intersection(bell).size == Vector2i.ZERO
+	_check(stages_ok and t.map.bell_rect().position == t.map.crossroad_at(t.map.open_stage).position + Vector2i(4, -1), "종 = 갈림길에서 (4, −1), 1 · 2 · 3단계 모두 갈림길 칸과 안 겹침 (C-247, 종 %s)" % t.map.bell_rect())
+	var sign_cell: Vector2i = t.map.crossroad_at(t.map.open_stage).position + Vector2i(-1, -1)
+	_check(t.map.sign_rect().has_point(sign_cell) and not t.map.portal_rect().has_point(sign_cell) and t.building_at(sign_cell).is_empty(), "이정표 판자 칸 %s은 갈림길 칸 밖" % sign_cell)
+	ConfirmBox.close_any()
+	await process_frame
+	scene._on_cell_clicked(t.map.portal_rect().position, MOUSE_BUTTON_LEFT)
+	await process_frame
+	var by_cross: String = ConfirmBox.current.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)[0] if ConfirmBox.is_open() else ""
+	ConfirmBox.close_any()
+	await process_frame
+	scene._on_cell_clicked(sign_cell, MOUSE_BUTTON_LEFT)
+	await process_frame
+	var by_sign: String = ConfirmBox.current.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)[0] if ConfirmBox.is_open() else ""
+	ConfirmBox.close_any()
+	_check(by_cross != "" and by_sign == by_cross, "이정표 판자를 누르면 갈림길을 누른 것과 같은 창 (%s / %s)" % [by_cross.left(20), by_sign.left(20)])
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
