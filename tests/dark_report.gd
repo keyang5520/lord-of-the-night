@@ -4,6 +4,8 @@ extends SceneTree
 ##   ② 챙긴 피 0 · 5 · 10 (조심스러운 손): 승률 차이 (목표: 10이 0보다 +15%p 안팎)
 ##   ③ 1 ~ 3일 밤 자동 플레이 (밤 지도 핀을 실제로 놓고, 가까운 전투 핀부터 즉결로): 판 수 · 승률 · 쫓겨 돌아온 밤 · 피 (옛 식 대비)
 ## 목표: 한 판 60 ~ 90초 · 조심스러운 손 승률은 enemies.md 2-2 (서장 뒤 ~ 3일 밤 65 ~ 75%)
+## -- only=curve: 지도에 실제로 나오는 무리 (구역마다) · 강한 몹 7을 적정 레벨 / 레벨 ±2 / 느린 손으로 (1막 난이도 곡선, C-004 207번의 목표와 견줌)
+##    오래 걸리면 shard=0 of=4처럼 나눠 동시에 돌릴 수 있음
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/dark_report.gd
 
 ## 밤 자동 플레이에서 「돌아가자」 기준: 전투 뒤 동료 누구든 HP가 이 비율 아래
@@ -16,6 +18,12 @@ var _only: String = ""
 var _cards: String = "dh_veil|dh_whisper|dh_bless"
 ## 밤 자동 플레이의 동료 ★ (-- star=3). ★1은 옛 규칙의 능력치 ×0.8이 걸림 (hunter_star_mult) — C-203 4-1 「★ = 재주, 레벨 = 능력치」와 어긋나 단계 3에서 정리할 것
 var _star: int = 2
+## 곡선 리포트를 나눠 돌리기: of개 가운데 shard번째만
+var _shard: int = 0
+var _of: int = 1
+var _cell: int = 0
+## 「느린 손」: 영주 AI가 손을 보는 간격 (초). 서툰 사람의 어림
+const SLOW_HAND: float = 5.0
 const POLICIES: Dictionary = {DarkTypes.Policy.NONE: "손 안 씀", DarkTypes.Policy.CAREFUL: "조심스러운 손", DarkTypes.Policy.SNATCH_ONLY: "낚아채기만", DarkTypes.Policy.GREEDY: "욕심"}
 ## 전투: [이름, 무대, 적, 적 레벨, 동료 (직업 틀), 파티 레벨]
 const BATTLES: Array = [
@@ -44,12 +52,20 @@ func _init() -> void:
 				NIGHT_RUNS = int(value)
 			"only":
 				_only = value
+			"shard":
+				_shard = int(value)
+			"of":
+				_of = maxi(int(value), 1)
 			"star":
 				_star = int(value)
 			_:
 				if key in rules:
 					rules.set(key, float(value) if rules.get(key) is float else int(value))
 					print("(규칙 값 바꿔 봄: %s = %s)" % [key, value])
+	if _only == "curve":
+		_curve(rules)
+		quit(0)
+		return
 	if _only == "nights":
 		_nights()
 		quit(0)
@@ -268,6 +284,60 @@ func _finale() -> void:
 				lord_hp / NIGHT_RUNS, blood / NIGHT_RUNS, seconds / NIGHT_RUNS])
 
 
+## 1막 난이도 곡선 (-- only=curve): 이름 있는 동료로 만든 런 · 가득 찬 HP · 챙긴 피 5 · 조심스러운 손.
+## 보통 전투 = 지도 구역의 무리 목록 그대로 (파티 레벨 = 구역 적 레벨, 동료 1 · 3 · 4명), 강한 몹 = 지도의 강한 몹 자리 그대로 (잿빛 송곳니는 서장이라 뺌)
+func _curve(rules: DarkRules) -> void:
+	var map: NightMapData = load("res://data/field/maps/frontier.tres")
+	var usual: float = rules.ai_interval
+	print("⑧ 난이도 곡선 (조심스러운 손 · 챙긴 피 5 · 각 %d판). 「새벽」 = 시간이 다 돼 물러남" % RUNS)
+	print("  전투                                                  레벨 -2   적정 (새벽)   레벨 +2   느린 손   한 판")
+	for zone: Dictionary in map.zones:
+		var realm: String = String(zone.id).get_slice("_", 0)
+		var level: int = int(zone.enemy_level)
+		for group: String in String(zone.encounters).split(";"):
+			_curve_row("%s Lv%d · %s" % [zone.name, level, group], level, 1 if level <= 2 else (3 if level <= 6 else 4), {"enemies": Array(group.split("|")), "enemy_level": level,
+					"dark_kind": "night", "realm": realm, "pin_kind": {"west": "beast", "east": "bandit", "south": "ruin", "north": "patrol"}[realm]}, rules, usual)
+	for site: String in map.strong:
+		if site == "w_t5":
+			continue
+		var entry: Dictionary = map.strong[site]
+		var level: int = int(entry.level)
+		var gate: bool = String(map.site(site).get("role", "")) == "gate"
+		_curve_row("%s %s Lv%d" % ["문지기" if gate else "경계 강적", entry.name, level], level, 4 if gate else 3, {"enemies": Array(String(entry.group).split("|")), "enemy_level": level,
+				"dark_kind": "strong", "realm": {"w": "west", "e": "east", "s": "south", "n": "north"}[site.left(1)], "pin_kind": "boss",
+				"dark_mult": rules.strong_site_mult.get(site, [rules.gate_hp_mult if gate else rules.strong_hp_mult, rules.gate_atk_mult if gate else rules.strong_atk_mult])}, rules, usual)
+
+
+func _curve_row(title: String, level: int, count: int, request: Dictionary, rules: DarkRules, usual: float) -> void:
+	_cell += 1
+	if (_cell - 1) % _of != _shard:
+		return
+	var low: Dictionary = _curve_cell(level - 2, count, request) if level > 2 else {}
+	var fit: Dictionary = _curve_cell(level, count, request)
+	var high: Dictionary = _curve_cell(level + 2, count, request)
+	rules.ai_interval = SLOW_HAND
+	var slow: Dictionary = _curve_cell(level, count, request)
+	rules.ai_interval = usual
+	print("  %-50s  %5s    %4.0f%% (%3.0f%%)   %4.0f%%    %4.0f%%   %5.1f초" % [title, "-" if low.is_empty() else "%.0f%%" % low.win, fit.win, fit.dawn, high.win, slow.win, fit.time])
+
+
+func _curve_cell(level: int, count: int, request: Dictionary) -> Dictionary:
+	var out: Dictionary = {"win": 0.0, "dawn": 0.0, "time": 0.0}
+	for seed_value in range(1, RUNS + 1):
+		var run: RunState = _party_run(seed_value, level, count)
+		run.carried_blood = 5
+		run.carried_tonight = true
+		request["initiative"] = FieldLogic.Initiative.PLAYER_FIRST
+		request["stage_seed"] = seed_value
+		var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(request), seed_value * 13)
+		logic.ai_policy = DarkTypes.Policy.CAREFUL
+		logic.run_to_end()
+		out.win += 100.0 / RUNS if logic.get_result() == BattleOutcome.Result.VICTORY else 0.0
+		out.dawn += 100.0 / RUNS if logic.get_result() == BattleOutcome.Result.RETREAT else 0.0
+		out.time += logic.time / RUNS
+	return out
+
+
 ## 새 스킬 한 장씩 (C-203 3-가, -- only=skills): 기본 3개 + 그 스킬 하나를 끼고 「조심스러운 손」 (챙긴 피 5)으로 전투 10개 평균.
 ## 기본 리포트 (기본 3개만 든 런)는 그대로. AI는 DarkLordAi._extras의 단순한 손 — 사람 손보다 서툴러 「쓸모 있음」의 아래쪽 어림값
 func _skills() -> void:
@@ -310,12 +380,17 @@ func _encounter(b: Array, blood: int) -> EncounterData:
 	enc.carried_blood = blood
 	enc.rules = load("res://data/battle/rules.tres")
 	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
-	if String(b[0]).contains("경계 강적"):  # 강한 몹 배율 (단계 4)
-		enc.enemy_hp_mult = dark_rules.strong_hp_mult
-		enc.enemy_atk_mult = dark_rules.strong_atk_mult
-	elif String(b[0]).contains("문지기"):
-		enc.enemy_hp_mult = dark_rules.gate_hp_mult
-		enc.enemy_atk_mult = dark_rules.gate_atk_mult
+	enc.dark_kind = "night"  # 보통 전투의 적별 배율 (night_unit_mult)
+	if String(b[0]).contains("경계 강적") or String(b[0]).contains("문지기"):  # 강한 몹 배율 (단계 4): 자리마다 따로 정한 값이 먼저
+		var gate: bool = String(b[0]).contains("문지기")
+		var mult: Array = [dark_rules.gate_hp_mult if gate else dark_rules.strong_hp_mult, dark_rules.gate_atk_mult if gate else dark_rules.strong_atk_mult]
+		var strong: Dictionary = (load("res://data/field/maps/frontier.tres") as NightMapData).strong
+		for site: String in strong:
+			if String(b[0]).contains(String(strong[site].name)):
+				mult = dark_rules.strong_site_mult.get(site, mult)
+		enc.dark_kind = "strong"
+		enc.enemy_hp_mult = float(mult[0])
+		enc.enemy_atk_mult = float(mult[1])
 	return enc
 
 

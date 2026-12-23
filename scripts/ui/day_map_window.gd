@@ -55,6 +55,23 @@ func _process(_delta: float) -> void:
 
 
 func _build_ui() -> void:
+	theme = NightMapArt.theme()
+	var bg := ColorRect.new()
+	bg.color = NightMapArt.OUTSIDE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.show_behind_parent = true
+	add_child(bg)
+	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
+	add_child(_mask)
+	var ground_clip := Control.new()
+	ground_clip.name = "GroundClip"
+	ground_clip.size = MAP_RECT.size
+	ground_clip.clip_contents = true
+	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ground_clip)
+	_ground = NightMapArt.Ground.new(_mask.get_texture())
+	ground_clip.add_child(_ground)
 	_map_view = MapView.new()
 	_map_view.name = "MapView"
 	_map_view.scene = self
@@ -143,10 +160,10 @@ func _span() -> float:
 	return FULL_BOTTOM - FULL_TOP if _full_map else super._span()
 
 
-func _map_to_screen(p: Vector2) -> Vector2:
+func _origin() -> Vector2:
 	if not _full_map:
-		return super._map_to_screen(p)
-	return Vector2(MAP_RECT.get_center().x, (FULL_TOP + FULL_BOTTOM) / 2.0) + (p - Vector2(0.5, 0.5)) * _span()
+		return super._origin()
+	return (Vector2(MAP_RECT.get_center().x, (FULL_TOP + FULL_BOTTOM) / 2.0) - Vector2(0.5, 0.5) * _span()).round()
 
 
 func _unhandled_input(event: InputEvent) -> void:

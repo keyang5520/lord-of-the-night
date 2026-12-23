@@ -332,7 +332,8 @@ func _test_strong() -> void:
 		return
 	var enc: EncounterData = run.night_encounter(asks[0])
 	var rules: DarkRules = DarkBattleLogic.load_rules()
-	_check(enc.stage == "east_boss_01" and is_equal_approx(enc.enemy_hp_mult, rules.strong_hp_mult) and is_equal_approx(enc.enemy_atk_mult, rules.strong_atk_mult), "무대 east_boss_01 · 경계 강적 배율")
+	var site_mult: Array = rules.strong_site_mult.get("e_t5", [rules.strong_hp_mult, rules.strong_atk_mult])  # 자리마다 따로 정한 배율이 먼저
+	_check(rules.strong_site_mult.has("e_t5") and enc.stage == "east_boss_01" and is_equal_approx(enc.enemy_hp_mult, float(site_mult[0])) and is_equal_approx(enc.enemy_atk_mult, float(site_mult[1])), "무대 east_boss_01 · 그 자리의 강적 배율")
 	# 이기면 처치 기록 · 지면 물러남 (핀 그대로)
 	night.resolve_battle(BattleOutcome.Result.DEFEAT)
 	_check(night.returned and not night.routed and not night.pin_at("e_t5").is_empty() and not night.flags.has("slain:e_t5"), "지면 물러나고 그놈은 제자리에 (쫓겨 돌아옴의 전리품 벌은 없음 — 옛 규칙 그대로)")

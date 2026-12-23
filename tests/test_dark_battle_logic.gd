@@ -13,6 +13,7 @@ var _failures: int = 0
 func _init() -> void:
 	_run("빛 판정: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛 겹침 순서 (2-2)", _test_light)
 	_run("낚아채기: 피해 (방어 무시) · 재사용 3초 · 지닌 피 +1 / +2 · 상한 · 갈증 보너스 (2-3)", _test_snatch)
+	_run("참았다 낚아채기: 참은 만큼 세짐 (3초에 최대 ×2) · 쓰면 0부터 · 끄면 그대로", _test_snatch_wait)
 	_run("불빛 안 낚아채기: 드러남 → 그 빛 안의 적에게 맞음 · 영주 HP 0 = 쫓겨 돌아옴 (C-204)", _test_snatch_lit)
 	_run("드러남 (C-204): 불빛 안 낚아채기 → 그 빛 안의 적이 영주를 침 · 어둠 속은 안 맞음 · HP 0 = 쫓겨 돌아옴", _test_exposed)
 	_run("목격: 같은 빛 안의 사람 적만 · 굳음 0.7초 · 달아남 · 빠져나가면 의심 (2-6)", _test_witness)
@@ -222,6 +223,30 @@ func _test_snatch() -> void:
 	thirsty.snatch(_foe(thirsty, 0))
 	_check(_foe(thirsty, 0).hp == 1000 - 44 - 48, "지닌 피 1 이하: +20% (48)")
 	_check(thirsty.snatches == 2 and thirsty.lit_snatches == 0, "낚아챈 횟수를 셈")
+
+
+func _test_snatch_wait() -> void:
+	var logic := _logic([_dummy()], [_man("도적", 2000, 10, {"speed": 0.001})], 5)
+	var foe: DarkUnit = _foe(logic, 0)
+	foe.pos = DARK_SPOT
+	var usual: DarkRules = logic.dark
+	logic.dark = usual.duplicate()
+	logic.dark.snatch_wait_max = 1.0
+	logic.dark.snatch_wait_seconds = 3.0
+	_check(logic.snatch(foe) and foe.hp == 1960, "참지 않으면 그대로 (40)")
+	logic.run_for(3.0)
+	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0) and logic.snatch_block_reason(foe) == "", "재사용이 막 끝났을 때는 ×1")
+	logic.run_for(1.5)
+	_check(absf(logic.snatch_wait_mult() - 1.5) < 0.01, "1.5초 참으면 ×1.5 (×%.2f)" % logic.snatch_wait_mult())
+	logic.run_for(4.0)
+	_check(is_equal_approx(logic.snatch_wait_mult(), 2.0), "아무리 참아도 ×2까지")
+	logic.carried_blood = 5
+	var before: int = foe.hp
+	_check(logic.snatch(foe) and before - foe.hp == 80, "다 참은 낚아채기 피해 80")
+	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0) and logic.snatch_wait <= 0.0, "쓰면 0부터 다시")
+	logic.dark.snatch_wait_max = 0.0
+	logic.run_for(8.0)
+	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0), "최대 배율 0이면 규칙이 꺼짐")
 
 
 func _test_snatch_lit() -> void:

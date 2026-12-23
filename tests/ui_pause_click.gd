@@ -164,24 +164,22 @@ func _run() -> void:
 
 	print("[전투]")
 	gs.end_run()
-	gs.selected_encounter = gs.list_encounters()[0]
+	gs.selected_encounter = load("res://data/encounters/dark/test_east_camp.tres")
 	change_scene_to_file(gs.BATTLE_SCENE)
 	await _frames(8)
 	await _esc()
 	_check(root.find_child("PausePanel", true, false) != null and _find("PauseSave").disabled, "전투: 메뉴는 열리고 저장은 막힘")
 	await _shot("pause_battle")
 	await _press("PauseSettings")
-	await _press("SetTurnStop")
+	_check(_find("SetInstant") != null and _find("SetTurnStop") == null and _find("SetStalk") == null, "환경설정: 옛 전투 설정은 없음")
 	await _press("PauseBack")
 	await _press("PauseResume")
-	_check(current_scene._logic.turn_stop == gs.battle_turn_stop, "전투 중 바꾼 설정이 바로 먹음")
-	gs.battle_turn_stop = true
-	gs.save_settings()
+	_check(not paused and current_scene.scene_file_path == gs.BATTLE_SCENE, "돌아가기 → 전투 이어짐")
 	await _esc()
 	await _press("PauseTitle")
 	await _press("ConfirmYes")
 	await _frames(4)
-	_check(current_scene.scene_file_path.ends_with("battle_select.tscn") and not paused, "타이틀로")
+	_check(current_scene.scene_file_path.ends_with("title.tscn") and not paused, "타이틀로")
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)
 

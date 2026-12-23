@@ -45,6 +45,48 @@ func _init() -> void:
 		var d0: float = wolf.pos.distance_to(logic.lord_place())
 		logic.run_for(logic.unnoticed_seconds() + 3.0)
 		_check(wolf.pos.distance_to(logic.lord_place()) < d0 - 30.0, "알아챈 늑대가 영주 자리로 다가옴 (%.0f → %.0f)" % [d0, wolf.pos.distance_to(logic.lord_place())])
+	print("[영주 혼자인 전투: 적 종류마다 영주를 공격하나 (사용자 2026-12-23)]")
+	var idle: PackedStringArray = []
+	var kinds: int = 0
+	for file_name in DirAccess.get_files_at("res://data/enemies"):
+		var foe: UnitData = load("res://data/enemies/" + file_name.trim_suffix(".remap")) as UnitData
+		if foe == null or foe.light_role in ["coward", "tracker", "priest", "turret"]:  # 원래 안 싸우는 역할: 도망꾼 · 추적자 · 사제 · 포탑
+			continue
+		kinds += 1
+		var alone: EncounterData = (load("res://data/encounters/dark/test_east_camp.tres") as EncounterData).duplicate()
+		alone.party = alone.party.slice(0, 1)
+		var pair: Array[UnitData] = [foe, foe]
+		alone.enemies = pair
+		var fight := DarkBattleLogic.from_encounter(alone, null)
+		fight.rng.seed = 1
+		fight.run_for(8.0)
+		if fight.lord_hits == 0:
+			idle.append(foe.id)
+	_check(kinds > 30 and idle.is_empty(), "싸우는 적 %d종 모두 8초 안에 영주를 침 %s" % [kinds, idle])
+	print("[늑대 우두머리: 영주를 문다 (사용자 2026-12-23)]")
+	var bite := DarkBattleLogic.from_encounter(_encounter(_prologue_run(), 1), null)
+	bite.rng.seed = 5
+	bite.start()
+	var alpha: DarkUnit = bite.stage_units[0]
+	var lord: BattleUnit = bite.get_lord()
+	_check(bite.lord_solo() and bite.unit_lit(alpha) and bite.attackers_for(alpha).has(alpha), "영주 혼자: 불빛 안에서 낚아채인 우두머리도 때릴 적에 들어감 (미리보기 「때릴 적 1명」)")
+	bite.snatch(alpha)
+	bite.run_for(0.5)
+	_check(bite.lord_hits == 1 and lord.hp <= lord.data.max_hp - 5, "불빛 안에서 낚아채면 바로 물림 (영주 HP %d → %d)" % [lord.data.max_hp, lord.hp])
+	var wait := DarkBattleLogic.from_encounter(_encounter(_prologue_run(), 1), null)
+	wait.rng.seed = 5
+	wait.run_for(20.0)
+	_check(wait.lord_hits >= 2, "가만히 있어도 영주 자리로 와서 묾 (20초에 %d번)" % wait.lord_hits)
+	var spam_wins: int = 0
+	for seed_value in range(1, 21):
+		var spam := DarkBattleLogic.from_encounter(_encounter(_prologue_run(), 1), null)
+		spam.rng.seed = seed_value
+		while not spam.is_over() and spam.time < 120.0:
+			spam.step()
+			if spam.stage_units[0].on_stage():
+				spam.snatch(spam.stage_units[0])
+		spam_wins += 1 if spam.get_result() == BattleOutcome.Result.VICTORY else 0
+	_check(spam_wins == 20, "불빛을 가리지 않고 낚아채기만 눌러도 이김 (서장은 지는 일 없음, %d / 20판)" % spam_wins)
 	print("[몰린 사냥꾼: 브람 (손님) · HP 바닥]")
 	var enc3: EncounterData = _encounter(_prologue_run(), 2)
 	var rescue := DarkBattleLogic.from_encounter(enc3, null)

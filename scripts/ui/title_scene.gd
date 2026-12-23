@@ -17,7 +17,7 @@ var _art: TitleArt
 var _menu: VBoxContainer
 var _items: Array[Button] = []
 var _picked: Button = null
-var _dev: Control = null
+var _dev: DevTestList = null
 var _bgm: Button
 var _day_player: AudioStreamPlayer
 var _night_player: AudioStreamPlayer
@@ -238,9 +238,9 @@ func _open_page(page: String) -> void:
 	PauseMenu.open("title", "", {"page": page})
 
 
-## 테스트 영지 · 테스트 전투 목록 (battle_select.gd)을 타이틀 위에 덮음
+## 테스트 영지 · 테스트 전투 목록 (DevTestList)을 타이틀 위에 덮음
 func _open_dev() -> void:
-	_dev = (load("res://scripts/battle/battle_select.gd") as GDScript).new()
+	_dev = DevTestList.new()
 	_dev.name = "TestList"
 	_dev.closed.connect(func() -> void:
 		_dev.queue_free()

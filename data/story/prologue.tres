@@ -102,7 +102,7 @@ steps = Array[Dictionary]([{
 "reward": {},
 "reward_text": "경험치",
 "ring": "",
-"sebas": "카드를 한 번 눌러 보시죠. 피는 쓰라고 있는 겁니다.",
+"sebas": "피 냄새는 서쪽 숲에서 납니다. 첫 자리에 굶주린 늑대가 둘 있지요. 낮에는 사람을 돌보시고, 밤에는 이렇게 피를 구하시는 겁니다.",
 "title": "숲의 굶주림"
 }, {
 "chapter": 2,
@@ -110,7 +110,7 @@ steps = Array[Dictionary]([{
 "id": "p_alpha",
 "night": true,
 "reward": {},
-"reward_text": "매혹의 눈",
+"reward_text": "속삭임",
 "ring": "",
 "sebas": "무리엔 늘 우두머리가 있지요. 머리를 치면 몸은 흩어집니다.",
 "title": "무리의 우두머리"
@@ -152,7 +152,7 @@ steps = Array[Dictionary]([{
 "reward": {},
 "reward_text": "박쥐 둥지 설계도 · 잿빛 송곳니 이빨 · 은빛 인장",
 "ring": "",
-"sebas": "저것이 이 숲의 주인입니다. 무리를 부르니, 부른 놈부터 치우시지요.",
+"sebas": "저것이 이 숲의 주인입니다. 달빛 아래 선 놈은 건드리지 마시고, 구름 그림자가 덮을 때를 노리시지요.",
 "title": "잿빛 송곳니"
 }, {
 "chapter": 2,

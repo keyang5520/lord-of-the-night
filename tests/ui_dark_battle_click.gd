@@ -3,7 +3,7 @@ extends SceneTree
 ## 기본 창 1152 × 648.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_dark_battle_click.gd
 
-const SELECT_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const SELECT_SCENE: String = "res://scenes/ui/title.tscn"
 const E := BattleUnit.Team.ENEMY
 
 var _failures: int = 0
@@ -73,7 +73,7 @@ func _run() -> void:
 	await process_frame
 	var entry: Button = menu.find_child("DarkBattle_test_east_camp", true, false)
 	var easy: Button = menu.find_child("DarkBattle_test_east_camp_easy", true, false)
-	_check(entry != null and easy != null, "새 전투 2개가 메뉴에 있음 (스위치 dark_kinds = test)")
+	_check(entry != null and easy != null and menu.find_children("DarkBattle_*", "Button", true, false).size() == 2, "테스트 전투는 새 전투 2개뿐")
 	if entry == null:
 		quit(1)
 		return
@@ -85,7 +85,7 @@ func _run() -> void:
 	print("새 전투 화면")
 	var scene: Node = current_scene
 	var logic: DarkBattleLogic = scene.get("_logic") as DarkBattleLogic
-	_check(scene.name == "DarkBattle" and logic != null, "새 전투 씬이 열림 (옛 전투 씬이 아님)")
+	_check(scene.name == "DarkBattle" and logic != null, "새 전투 씬이 열림")
 	if logic == null:
 		quit(1)
 		return
@@ -107,6 +107,13 @@ func _run() -> void:
 	_check(scene.find_child("Portraits", true, false).get_child_count() == 3, "동료 초상 3")
 	_check(scene.find_child("DawnBar", true, false) != null and (scene.find_child("DawnLabel", true, false) as Label).text.contains("새벽까지"), "위: 새벽 띠 (남은 시간)")
 	_check(logic.carried_blood == 4, "지닌 피 4로 시작")
+
+	print("Esc 메뉴")
+	await _key(KEY_ESCAPE)
+	_check(PauseMenu.is_open() and paused, "Esc → 일시정지 메뉴")
+	await _key(KEY_ESCAPE)
+	await process_frame
+	_check(not PauseMenu.is_open() and not paused, "Esc 다시 → 전투로")
 
 	print("불빛 안 미리보기")
 	var foes: Array = _foes(logic)

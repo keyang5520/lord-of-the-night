@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="SkillData" format=3]
+[gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://5ufi5odl3qos"]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_4wlbm"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_wa7wx"]
+[ext_resource type="Script" uid="uid://blydckqehth57" path="res://scripts/battle/skill_effect.gd" id="1_4wlbm"]
+[ext_resource type="Script" uid="uid://dd8lim2g8vw61" path="res://scripts/battle/skill_data.gd" id="2_wa7wx"]
 
 [sub_resource type="Resource" id="Resource_1u5qb"]
 script = ExtResource("1_4wlbm")

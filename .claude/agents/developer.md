@@ -14,7 +14,7 @@ description: Godot 4.7 GDScript 개발자. 기획 문서대로 기능을 구현�
 
 ## 코드 규칙
 - 타입 명시 GDScript, 파일은 snake_case, 클래스는 `class_name` PascalCase.
-- 전투 로직(`battle_logic.gd`, `battle_rules.gd`)과 화면(`battle_scene.gd`, `slot_view.gd`)을 분리해. 로직은 화면 없이 `tests/`에서 테스트 가능해야 해.
+- 전투 로직(`scripts/battle/dark/dark_battle_logic.gd`, `dark_rules.gd`)과 화면(`dark_battle_scene.gd`)을 분리해. 로직은 화면 없이 `tests/`에서 테스트 가능해야 해.
 - 수치는 코드에 박지 말고 데이터로. 기획 수치는 `docs/data/*.csv` → `tools/csv_to_tres.gd`로 `data/*.tres` 생성.
   - 실행: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd`
 - 키 입력은 코드에 직접 쓰지 말고 InputMap 액션 이름으로 (`docs/systems/controls.md`).

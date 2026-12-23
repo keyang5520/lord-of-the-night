@@ -58,12 +58,6 @@ extends Resource
 ## 기본 true라 다른 전투 (영지 사건 · 전투 선택 메뉴)는 그대로. 교단의 진격은 전투 화면이 false로
 @export var auto_ok: bool = true
 @export var auto_lock_text: String = ""
-## 사냥 접근 (C-165): 싸움 전 그림자 차례를 할 전투 (밤 지도 보통 전투 핀만) · 들킴 바 시작 (%) · 그림자 걸음을 켜고 들어옴 (바가 안 오름) ·
-## 굴림 시드 (같은 자리 · 같은 밤이면 같은 굴림). 전투 화면이 [자동] · 설정 「사냥 접근 건너뛰기」면 건너뜀 (그림자 걸음이면 그때 선제)
-@export var stalk: bool = false
-@export var stalk_alert: float = 0.0
-@export var shadow: bool = false
-@export var stalk_seed: int = 0
 ## 새 전투 「어둠 속의 손」 (C-203): 무대 데이터 id (data/battle/stages/<id>.tres). 비면 자리 종류 · 영지로 고름 (단계 2) ·
 ## 지닌 피 시작 값 (단계 1은 전투 데이터가 줌. 단계 2부터 런이 넣고 전투가 끝나면 런이 받아 감)
 @export var stage: String = ""

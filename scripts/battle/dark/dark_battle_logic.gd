@@ -112,6 +112,8 @@ var trail_left: float = 0.0
 var eclipse_zones: Array[Dictionary] = []
 ## 낚아채기 재사용 남은 초 · 스킬 칸 (최대 4) · 스킬 id → 재사용 남은 초
 var snatch_cd: float = 0.0
+## 재사용이 끝난 뒤 낚아채지 않고 참은 초 (참았다 낚아채기)
+var snatch_wait: float = 0.0
 var lord_skills: Array[SkillData] = []
 var skill_cd: Dictionary = {}
 ## 붉은 눈 (커서 자리). 화면이 넣음
@@ -203,7 +205,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	var spot: int = 0
 	for base in encounter.enemies:
 		if not scaled.has(base):
-			scaled[base] = prologue_scale(scale_enemy_dark(base, encounter.enemy_level, logic.dark), encounter.enemy_hp_mult, encounter.enemy_atk_mult)
+			var unit_mult: Array = logic.dark.night_unit_mult.get(base.id, [1.0, 1.0]) if encounter.dark_kind == "night" else [1.0, 1.0]
+			scaled[base] = prologue_scale(scale_enemy_dark(base, encounter.enemy_level, logic.dark), encounter.enemy_hp_mult * float(unit_mult[0]), encounter.enemy_atk_mult * float(unit_mult[1]))
 		var enemy := DarkUnit.new(scaled[base], BattleUnit.Team.ENEMY)
 		enemy.role = DarkTypes.ROLE_IDS.get(base.light_role, DarkTypes.Role.FIGHTER)
 		enemy.tag = base.light_role  # 남 · 북의 특별한 적 (5-1): priest · turret · silver · shield · golem · bat · wraith · judge
@@ -483,6 +486,7 @@ func step() -> void:
 		return
 	var dt: float = dark.tick
 	time += dt
+	snatch_wait = snatch_wait + dt if snatch_cd <= 0.0001 else 0.0
 	snatch_cd = maxf(snatch_cd - dt, 0.0)
 	flare_cd = maxf(flare_cd - dt, 0.0)
 	item_cd = maxf(item_cd - dt, 0.0)
@@ -694,6 +698,8 @@ func unnoticed_seconds() -> float:
 			return dark.ambush_unnoticed
 		DarkTypes.Start.ENEMY_FIRST:
 			return 0.0
+	if _started and lord_solo():  # 영주 혼자: 숨겨 줄 동료가 없음 → 곧 알아채고 덤빔 (사용자 2026-12-23)
+		return dark.solo_unnoticed
 	return dark.unnoticed_seconds
 
 
@@ -1063,6 +1069,11 @@ func lord_hunted() -> bool:
 	return _started and _allies_left() == 0
 
 
+## 처음부터 동료 없이 온 전투인가 (서장 전투 1 · 2 · 홀로 사냥). 동료가 있다가 다 쓰러진 전투는 아님
+func lord_solo() -> bool:
+	return lord_hunted() and not _had_companions
+
+
 ## 영주가 있는 자리: 마지막으로 낚아챈 (그은) 자리, 아직 없으면 무대 왼쪽 어둠 가장자리 (임시)
 func lord_place() -> Vector2:
 	return lord_spot if _lord_placed else Vector2(dark.margin_side + 20.0, dark.stage_height / 2.0)
@@ -1075,7 +1086,7 @@ func _act_hunt_lord(unit: DarkUnit, dt: float) -> void:
 		return
 	var at: Vector2 = lord_place()
 	if unit.pos.distance_to(at) > unit.attack_range:
-		_move_to(unit, at, dt)
+		_move_to(unit, at, dt, dark.lord_rush_speed if lord_solo() else 1.0)  # 영주 혼자인 전투는 달려듦
 	elif unit.attack_cd <= 0.0001:
 		unit.attack_cd = maxf(unit.data.beat, 0.2) * dark.lord_hunt_interval_mult
 		unit.acted_at = time
@@ -1690,6 +1701,18 @@ func thirst_bonus() -> float:
 	return dark.thirst_bonus(carried_blood)
 
 
+## 참았다 낚아채기: 지금 얼마나 찼나 0 ~ 1
+func snatch_wait_ratio() -> float:
+	if dark.snatch_wait_max <= 0.0 or snatch_cd > 0.0001:
+		return 0.0
+	return clampf(snatch_wait / maxf(dark.snatch_wait_seconds, 0.1), 0.0, 1.0)
+
+
+## 참았다 낚아채기의 피해 배율 (×1 ~ ×(1 + snatch_wait_max)). 낚아채기 한 대에만 걸림 (한 획 · 남김없이에는 안 걸림)
+func snatch_wait_mult() -> float:
+	return 1.0 + dark.snatch_wait_max * snatch_wait_ratio()
+
+
 ## 낚아채기 피해 (방어 무시): 영주 공격력 × 배율 × 갈증. 달아나는 적은 +50%
 func snatch_damage(target: DarkUnit = null) -> int:
 	var lord: BattleUnit = get_lord()
@@ -1740,6 +1763,7 @@ func would_expose(target: DarkUnit) -> bool:
 
 
 ## 이 적을 지금 낚아채면 드러난 영주를 때릴 적들 (C-204): 대상과 같은 빛 안의 적 (대상 · 굳은 적 · 달아나는 적 · 추적자 · 방금 보고 굳을 목격자 빼고).
+## 처음부터 영주 혼자인 전투 (서장 전투 1 · 2)는 낚아채인 대상도 침 — 적이 하나뿐이면 드러나도 때릴 적이 없었음 (늑대 우두머리, 사용자 2026-12-23).
 ## 어둠 속이거나 새벽빛만 있는 곳이면 빈 목록
 func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	var list: Array[DarkUnit] = []
@@ -1749,7 +1773,7 @@ func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	if around.is_empty():
 		return list
 	for unit in stage_units:  # 사람 적 (곧 보고 달아날 목격자)도 침 — 드러난 영주는 누구나 친다 (사용자 2026-12-23)
-		if unit == target or unit.team != BattleUnit.Team.ENEMY or not unit.on_stage() or unit.fleeing or unit.is_held() \
+		if (unit == target and not lord_solo()) or unit.team != BattleUnit.Team.ENEMY or not unit.on_stage() or unit.fleeing or unit.is_held() \
 				or unit.role == DarkTypes.Role.TRACKER or unit.data.basic_attack == null:
 			continue
 		for light in around:
@@ -1839,7 +1863,8 @@ func snatch(target: DarkUnit) -> bool:
 	if snatch_block_reason(target) != "":
 		return false
 	snatches += 1
-	_snatch_hit(target, 1.0, false)
+	_snatch_hit(target, snatch_wait_mult(), false)
+	snatch_wait = 0.0
 	if _free_snatch:  # 선제: 첫 낚아채기는 재사용 없음
 		snatch_cd = 0.0
 	elif true_form_left > 0.0:

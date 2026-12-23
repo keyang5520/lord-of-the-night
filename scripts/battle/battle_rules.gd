@@ -194,22 +194,3 @@ extends Resource
 @export var witness_suspicion: int = 5
 ## 「영지의 기도」 (C-160, 임시): 영주 HP가 이 비율 아래로 처음 떨어질 때 보호막 (양은 RunPlan.scale_prayer_shield)
 @export var prayer_hp: float = 0.3
-@export_group("사냥 접근 (C-165, 임시)")
-## 거리 (0이면 몰래 물기 · 선제) · 다가가기 들킴 바 오름 (% 무작위) · 👁 목격자 전투면 오름 + · 숨기 − · 숨기 연속 최대
-@export var stalk_distance: int = 3
-@export var stalk_rise_min: int = 15
-@export var stalk_rise_max: int = 35
-@export var stalk_witness_rise: int = 10
-@export var stalk_hide: int = 15
-@export var stalk_hide_streak: int = 2
-## N번째 차례부터 차례가 시작될 때마다 들킴 바 + (오래 서성이면 들킴)
-@export var stalk_linger_from: int = 4
-@export var stalk_linger: int = 10
-## 들킴 바 시작: 정예가 섞인 무리 · 이 밤 그 영지에서 목격자를 놓친 적이 있으면 +
-@export var stalk_elite_start: int = 30
-@export var stalk_escaped_start: int = 20
-## 몰래 물기 흡혈: 영주 최대 HP 회복 비율 · 적이 1명뿐이면 그 적 HP 비율 + 기절 초 · 들켰을 때 목격자 도망 바가 찬 비율
-@export var stalk_bite_heal: float = 0.1
-@export var stalk_single_hp: float = 0.5
-@export var stalk_single_stun: float = 2.5
-@export var stalk_exposed_flee: float = 0.5

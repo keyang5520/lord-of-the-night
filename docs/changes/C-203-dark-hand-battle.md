@@ -143,12 +143,13 @@
 ### ⬜ 단계 6. 정리 (옛 전투 지우기)
 
 할 일
-- [ ] 스위치 삭제. 옛 코드 삭제 (10-4) · MCP `update_project_uids`
+- [x] 옛 전투 **화면** 삭제 (2026-12-23 사용자): `battle_select` · `battle.tscn` · `battle_scene` · `slot_view` · `order_strip` · `turn_panel` · `command_bar` · `stalk_view` · `stalk_logic` (사냥 접근 전부) · `battle_intro*` · 옛 설정 2개. 타이틀 = `scenes/ui/title.tscn`, 테스트 목록 = `scripts/ui/dev_test_list.gd`
+- [ ] 스위치 삭제. 남은 옛 **규칙** 코드 삭제 (`battle_logic` · `kinds_override`. 큰 테스트 둘 `test_night_map_logic` · `test_territory_logic`이 아직 기대어 있음) · MCP `update_project_uids`
 - [ ] 옛 테스트를 새 것으로 바꿈 (14장) · 리포트 전부 다시 · `economy_report.gd`로 「지도 50% = 10레벨 ± 0.5」가 되게 경험치 계수 확정
 - [ ] 피의 기억 · 도감 데이터 · 화면 · 런 값 삭제 (3-3). **영주 메뉴의 빈자리는 사용자에게 물어봄**
 - [ ] `skills.csv` 정리: 옛 영주 카드 · `tf_*` · `mem_*` · 동료 방향 스킬 줄 · `weight` · `use_row` 열 삭제. `units.csv` `levelup_skills` · 영주 `row` · `beat` · `def`. `skill-pools.md`는 동료 몫을 지우고 영주 15 · 재주 표로
 - [ ] 장신구 `option` · 영주 장비 HP 옵션 다시 쓰기 (8-4 · 8-5) · 태그 「그림자」 전투 보너스
-- [ ] InputMap: `battle_wait` · `battle_speed` · `battle_command_3` · `battle_memory` 삭제. `settings.cfg` 옛 키
+- [x] InputMap: `battle_wait` · `battle_speed` · `battle_command_3` · `battle_memory` 삭제. `settings.cfg` 옛 키 (안 읽음)
 - [ ] 기준 문서 전부 (13장) · `battle.md` 전부 다시 씀 (⚠ 줄 지움) · `game-plan.md` · `roadmap.md` · `CLAUDE.md` (첫 문단 · 핵심 규칙 요약 · 테스트 명령 · 「볼크 = 전사 동료」 같은 옛 표)
 - [ ] 초안 정리: `battle-fun.md` · `manual-battle.md`의 남은 정할 것 · `open-decisions-2026-12-21.md`의 전투 줄
 - [ ] 정리 안전장치 3개: 12장 「없어지는 말」 검색 0 (`docs/`, `archive/` · `draft/` 빼고) · `game-plan.md` · 못 고친 문서엔 ⚠
@@ -227,6 +228,7 @@
 | --- | --- |
 | 재사용 | 3.0초 |
 | 피해 | 영주 공격력 × 2.0 (방어 무시. 시안 = 40) |
+| 참았다 낚아채기 (사용자 2026-12-23) | 재사용이 끝난 뒤 안 쓰고 참으면 3초에 걸쳐 피해가 ×1에서 ×2까지 세짐. 쓰면 0부터. 낚아채기 한 대에만 걸림 (「한 획」 · 「남김없이」에는 안 걸림). 낚아채기 고리에 금색이 차오르고 배율이 보임 |
 | 대상 | 어둠 속의 적이면 누구나. 클릭 반지름 26 |
 | 지닌 피 | 맞히면 +1, 쓰러뜨리면 +2 |
 | 불빛 안의 적 | 쓸 수 있음. 대신 **지닌 피 −2** (모자라면 못 씀) + 목격 판정 (2-6장) + 추적자 반응 (2-5장) |

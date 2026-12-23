@@ -1443,10 +1443,10 @@ func _test_lord_walk(scene: Control) -> void:
 			unit.hp = 0
 	var prisoners: int = gs.run.territory.castle.prisoners.size()
 	var helped: int = 1 if gs.run.territory.battle_event.has("helper") else 0  # 도운 영지민은 50%
-	battle._show_run_result(PackedStringArray())
-	await process_frame
-	var back: Button = battle._menu.get_node_or_null("ResultOk")
-	_check(back != null and back.text == "확인" and not gs.territory_battle and gs.run.territory.battle_event.is_empty(), "이김 → 사건 끝 + 「확인」 (영지로, C-103)")
+	for i in 10:  # 화면이 끝난 것을 알아채고 결과 창을 띄울 때까지
+		await process_frame
+	var back: Button = battle.find_child("ResultOk", true, false)
+	_check(back != null and back.text == "영지로 돌아갑니다" and not gs.territory_battle and gs.run.territory.battle_event.is_empty(), "이김 → 사건 끝 + 「영지로 돌아갑니다」")
 	_check(gs.run.territory.castle.prisoners.size() == prisoners + helped, "탈옥: 포로 그대로 + 도운 영지민(%d)도 감옥 (%d → %d)" % [helped, prisoners, gs.run.territory.castle.prisoners.size()])
 	await _press(back)
 	for i in 5:

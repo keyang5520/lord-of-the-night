@@ -262,6 +262,7 @@ func _test_fang_branch() -> void:
 	marked_one.lured = 0.0
 	marked_one.speed = 0.001
 	logic.snatch_cd = 0.0
+	logic.snatch_wait = 0.0  # 참았다 낚아채기 배율은 빼고 봄
 	var before: int = marked_one.hp
 	logic.snatch(marked_one)
 	_check(before - marked_one.hp == 80, "표식이 붙은 적: 낚아채기 피해 ×2 (80)")
