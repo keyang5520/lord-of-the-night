@@ -303,24 +303,41 @@ func _top(b: Dictionary, data: BuildingData) -> Control:
 	pill.add_child(_text("● " + String(status[0]), 12, status[1]))
 	pill_row.add_child(pill)
 	col.add_child(pill_row)
-	var lines: PackedStringArray = []
 	if data.purpose != "":  # 용도 한 줄 (C-061)
-		lines.append(data.purpose)
+		col.add_child(_wrap_text(data.purpose))
 	if data.beds == 0:  # 기능 줄 (buildings.csv tooltip). 집은 1레벨 값이라 빼고 아래 「사는 사람」 · 「건물 단계」가 대신
-		for line: String in data.tooltip:
-			if line != data.purpose:
-				lines.append("• " + line)
+		var feats := VBoxContainer.new()
+		feats.name = "BuildingFeatures"
+		feats.add_theme_constant_override("separation", 1)
+		for tip in _t.tip_rows(data, int(b.get("level", 1))):  # 지금 레벨 값 (C-254)
+			if tip.size() == 1 and tip[0] == data.purpose:
+				continue
+			var line := HBoxContainer.new()  # 「•」 칸 + 글 칸: 이어지는 줄 · 넘어간 줄이 윗줄 첫 글자와 나란히
+			line.add_theme_constant_override("separation", 4)
+			var dot := _text("•", 12, CozyTheme.INK2)
+			dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			line.add_child(dot)
+			var body := _wrap_text("\n".join(tip))
+			body.custom_minimum_size = Vector2(200, 0)
+			body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(body)
+			feats.add_child(line)
+		col.add_child(feats)
 	if status.size() > 2 and String(status[2]) != "":
-		lines.append(String(status[2]))
-	var about := _text("\n".join(lines), 12, CozyTheme.INK2)
-	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size = Vector2(220, 0)
-	col.add_child(about)
+		col.add_child(_wrap_text(String(status[2])))
 	var numbers: Control = _numbers(b, data)
 	if numbers != null:
 		col.add_child(numbers)
 	row.add_child(col)
 	return row
+
+
+## 건물 창 설명 글 한 덩어리 (줄바꿈 · 낱말 단위 넘김)
+func _wrap_text(text: String) -> Label:
+	var label := _text(text, 12, CozyTheme.INK2)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(220, 0)
+	return label
 
 
 ## 「전체 효율 150%  ·  유지비 금화 4/일」 (C-243). 둘 다 없으면 null. 집 유지비는 「사는 사람」 쪽에

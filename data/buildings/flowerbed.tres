@@ -14,6 +14,6 @@ effect_text = "꾸미기 (효과 없음, C-109). 7일 감찰 때 2개마다 가�
 proto = true
 category = "decor"
 purpose = "영지를 꾸미는 꽃밭"
-tooltip = PackedStringArray("영지를 꾸미는 꽃밭", "7일 감찰 때 2개마다 가점 (C-030)", "2일부터")
+tooltip = PackedStringArray("영지를 꾸미는 꽃밭", "7일 감찰 때 2개마다 가점", "2일부터")
 night_bonuses = PackedStringArray()
 upgrade_reqs = PackedStringArray()

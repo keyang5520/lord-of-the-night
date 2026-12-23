@@ -1035,7 +1035,7 @@ func _refresh() -> void:
 	var left: float = _logic.dawn_seconds_left()
 	_dawn_label.text = "새벽까지 %d초" % ceili(left) if left >= 0.0 else "새벽빛 없음"
 	_dawn_label.add_theme_color_override("font_color", Color("ffb060") if left >= 0.0 and left < 20.0 else DarkHud.INK)
-	_notice.text = "달아난 목격자 %d · %s" % [_logic.witness_escaped, "의심 +%d" % _logic.get_suspicion() if _logic.witness_escaped > 0 else "의심 그대로"]
+	_notice.text = "달아난 목격자 %d · 의심 +%d" % [_logic.witness_escaped, _logic.get_suspicion()] if _logic.witness_escaped > 0 else "달아난 목격자 0"
 	_notice.add_theme_color_override("font_color", DarkHud.RED if _logic.witness_escaped > 0 else DarkHud.SUB)
 	_toast.visible = _toast.has_meta("until") and Time.get_ticks_msec() < int(_toast.get_meta("until"))
 	# 위쪽 단추

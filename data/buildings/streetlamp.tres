@@ -18,6 +18,6 @@ effect_text = "꾸미기 (효과 없음 · C-109)"
 proto = true
 category = "decor"
 purpose = "밤길을 밝히는 꾸미기"
-tooltip = PackedStringArray("밤길을 밝히는 등 (꾸미기)")
+tooltip = PackedStringArray("밤길을 밝히는 등")
 night_bonuses = PackedStringArray()
 upgrade_reqs = PackedStringArray()

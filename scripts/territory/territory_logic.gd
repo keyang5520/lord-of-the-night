@@ -2836,6 +2836,42 @@ func clinic_slots() -> int:
 	return n
 
 
+## 건물 기능 줄 (C-254, buildings.csv `tooltip`): `{이름}` = 이 레벨의 값, `>`로 시작하는 줄 = 앞줄에 이어지는 줄.
+## 돌려주는 것 = 점 하나마다 [첫 줄, 이어지는 줄 …]. 건물 창은 지금 레벨, 건설 카드는 1
+func tip_rows(data: BuildingData, level: int) -> Array[PackedStringArray]:
+	var rows: Array[PackedStringArray] = []
+	for line: String in data.tooltip:
+		var text: String = tip_text(line, data, level)
+		if text.begins_with(">") and not rows.is_empty():
+			var last: PackedStringArray = rows[-1]
+			last.append(text.substr(1).strip_edges())
+			rows[-1] = last
+		else:
+			rows.append(PackedStringArray([text.trim_prefix(">").strip_edges()]))
+	return rows
+
+
+## 한 줄에 다 (설계도 설명처럼 줄을 못 나누는 곳): 점마다 「 · 」, 이어지는 줄은 빈칸으로
+func tip_plain(data: BuildingData, level: int) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for row in tip_rows(data, level):
+		out.append(" ".join(row))
+	return out
+
+
+## `{checkup}` · `{build_slots}` · `{spar_seats}` · `{spar_pct}`를 이 레벨 값으로 (C-254)
+func tip_text(line: String, data: BuildingData, level: int) -> String:
+	if not line.contains("{"):
+		return line
+	var lv: int = clampi(level, 1, 3)
+	return line.format({
+		"checkup": rules.checkup_slots[mini(lv, rules.checkup_slots.size()) - 1] + research.effect("clinic_checkup_plus"),  # clinic_quota()와 같은 값
+		"build_slots": data.slots(data.slot_kind(), lv),
+		"spar_seats": rules.training_seats[mini(lv, rules.training_seats.size()) - 1],
+		"spar_pct": roundi(rules.spar_ratio[mini(lv, rules.spar_ratio.size()) - 1] * 100.0),
+	})
+
+
 ## 이 치료소가 하루에 보는 사람 수 (주인이 없거나 치료소가 아니면 0)
 func clinic_quota(b: Dictionary) -> int:
 	if b.id != "herb_hut" or not is_on(b) or book.seated(b.uid).is_empty():

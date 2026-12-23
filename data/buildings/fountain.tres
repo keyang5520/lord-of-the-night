@@ -16,6 +16,6 @@ effect_text = "효과 없음 (장식). 기분 · 공포 · 의심에 영향 없�
 proto = true
 category = "decor"
 purpose = "물이 솟는 돌 분수. 보기만 좋음"
-tooltip = PackedStringArray("물이 솟는 돌 분수", "효과 없음 (장식)")
+tooltip = PackedStringArray("물이 솟는 돌 분수", "효과 없음")
 night_bonuses = PackedStringArray()
 upgrade_reqs = PackedStringArray()

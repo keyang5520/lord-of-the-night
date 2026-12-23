@@ -4231,7 +4231,7 @@ func spoil_info(entry: String) -> Dictionary:
 		"blueprint":  # 설계도 (C-054) + 그 건물 마법 재료 (C-173)
 			var data: BuildingData = TerritoryLogic.building_data(id)
 			info.name = (data.display_name if data != null else id) + (territory.blueprint_bonus_text(id) if territory != null else "")
-			info.text = " · ".join(data.tooltip) if data != null else ""
+			info.text = (" · ".join(territory.tip_plain(data, 1)) if territory != null else " · ".join(data.tooltip)) if data != null else ""
 		"visitor":  # 찾아온 사람 (C-054): 숙련 ★3, 드물게 장인
 			if id == "sup" or id == "hunter":  # 감독 ★2 · 모험가 ★3 (C-099)
 				var star: int = int(entry.get_slice(":", 2))

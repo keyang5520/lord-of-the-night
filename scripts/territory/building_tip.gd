@@ -68,8 +68,11 @@ static func _cost_line(t: TerritoryLogic, data: BuildingData) -> String:
 
 ## 기능 2~4줄 + 유지비(빨강)
 static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingData) -> void:
-	for line in data.tooltip:
-		lines.append("• " + line)
+	var table: String = ""
+	for row in t.tip_rows(data, 1):  # 카드는 1레벨 값. 이어지는 줄은 점 없이 윗줄 글자에 맞춤 (C-254: 두 칸 표)
+		table += "[cell]• [/cell][cell expand=1]%s[/cell]" % "\n".join(row)
+	if table != "":
+		lines.append("[table=2]%s[/table]" % table)
 	var upkeep: PackedStringArray = []
 	if data.upkeep_blood > 0:
 		upkeep.append("피 %d/일" % data.upkeep_blood)

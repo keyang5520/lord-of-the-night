@@ -20,8 +20,8 @@ proto = true
 category = "food"
 slots_per_level = 1
 worker = "모험가"
-purpose = "모험가가 낮에 고기를 잡아 옴 (모험가만)"
-tooltip = PackedStringArray("모험가만 일함 (동료 창 낮 일 「사냥막 일」) · 칸 1 / 2 / 2", "고기 1 / 100분 (모험가는 ★ 속도 × 1.5) · 가죽 10%", "고기는 1일이면 상함")
+purpose = "모험가가 낮에 고기를 잡아 옴"
+tooltip = PackedStringArray("모험가만 일함 · 칸 1 / 2 / 2", ">동료 창 낮 일 「사냥막 일」", "고기 1 / 100분 · 가죽 10%", ">모험가는 ★ 속도 × 1.5", "고기는 1일이면 상함")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3

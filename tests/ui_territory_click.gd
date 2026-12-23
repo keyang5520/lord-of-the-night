@@ -912,6 +912,7 @@ func _run() -> void:
 	_check(scene._hover.x >= 0 and not scene._tip.visible, "영주 집에 올려도 창이 안 뜸")
 	await _building_window_numbers(scene)
 	await _hovel_levels(scene)
+	await _building_text_trim(scene)
 	# 지하 감옥: 포로 → 심문
 	scene._t.castle.add_prisoner("bandit")
 	scene._side_view = "prison"
@@ -2916,7 +2917,7 @@ func _building_window_numbers(scene: Node) -> void:
 		seen[String(b.id)] = [_texts_of(scene._side), scene._side.find_child("BuildingNumbers", true, false) != null]
 	var hospital: String = seen.hospital[0]
 	var first: String = TerritoryLogic.building_data("hospital").tooltip[0]
-	_check(hospital.contains("• " + first) and hospital.contains("전체 효율") and hospital.contains("유지비 금화 4/일"), "병원 창: 기능 줄 · 전체 효율 · 유지비 금화 4/일")
+	_check(hospital.contains("•\n" + first) and hospital.contains("전체 효율") and hospital.contains("유지비 금화 4/일"), "병원 창: 기능 줄 · 전체 효율 · 유지비 금화 4/일")
 	_check(not String(seen.lumber_yard[0]).contains("유지비") and String(seen.lumber_yard[0]).contains("전체 효율") and not String(seen.lumber_yard[0]).contains("칸 하나가"), "벌목장 창: 효율만 (유지비 없음 · 「칸 하나가」 줄 없음)")
 	_check(not String(seen.statue[0]).contains("전체 효율"), "조각상 창: 전체 효율 없음")
 	_check(not bool(seen.house[1]), "집 창: 숫자 줄 없음")
@@ -3161,4 +3162,77 @@ func _hovel_levels(scene: Node) -> void:
 	scene._close_selection()
 	t.buildings.erase(b)
 	t.logistics.dirty = true
+	scene._refresh()
+
+
+## C-254: 건물 창 · 건설 카드 글 다듬기. 치료소 검진 줄은 지금 레벨 값으로 한 줄, `>` 줄은 점 없이 윗줄 글 칸에, `{` 안 남음
+func _building_text_trim(scene: Node) -> void:
+	print("[건물 창 글 다듬기 C-254]")
+	var t: TerritoryLogic = scene._t
+	var corner: Vector2i = t.map.size() - Vector2i(12, 12)
+	var hut: Dictionary = {"uid": t.next_uid, "id": "herb_hut", "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
+	t.next_uid += 1
+	t.buildings.append(hut)
+	var seen: Array[String] = []
+	var one_line: Array[bool] = []
+	for level in [1, 2, 3]:
+		hut.level = level
+		scene._side_view = ""
+		scene._castle_selected = false
+		scene._selected_uid = int(hut.uid)
+		scene._refresh()
+		await process_frame
+		await process_frame
+		var text: String = _texts_of(scene._side)
+		seen.append(text)
+		var want: String = "하루 검진 %d명 · 피 1 × 피 맛 · 혈액량 −20" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
+		var hit: Array = scene._side.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == want)
+		one_line.append(not hit.is_empty() and (hit[0] as Label).get_line_count() == 1)
+	var first: String = seen[0]
+	_check(not first.contains("차면") and not first.contains("사실은") and not first.contains("의심 안 오름") and not first.contains(">") and not first.contains("(2레벨") and first.contains("영지민을 무료로 검진해 줌"),
+		"치료소 창: 「차면」 · 「사실은」 · 「의심 안 오름」 · 「>」 · 「(2레벨」 없음")
+	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 검진 3 · 5 · 7명 · 피 1 × 피 맛 · 혈액량 −20」이 한 줄 (%s)" % [one_line])
+	t.buildings.erase(hut)
+	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
+	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "watchtower", "torch_pillar", "training_yard", "herb_hut", "canteen", "hospital"]:
+		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
+		t.next_uid += 1
+		t.buildings.append(bb)
+		scene._side_view = ""
+		scene._selected_uid = int(bb.uid)
+		scene._refresh()
+		await process_frame
+		await process_frame
+		var feats: Node = scene._side.find_child("BuildingFeatures", true, false)
+		if feats != null:
+			for line: Node in feats.get_children():
+				var body: Label = line.get_child(1)
+				if body.get_line_count() != body.text.split("\n").size():
+					wrapped.append("%s: %s (%d줄)" % [id, body.text.replace("\n", " / "), body.get_line_count()])
+		t.buildings.erase(bb)
+	_check(wrapped.is_empty(), "1152×648 건물 창: 나눈 줄마다 한 줄 %s" % [wrapped])
+	# 대련장 2레벨: 「자리 3」 · 이어지는 줄은 점 없이 같은 글 칸
+	var yard_rows: Array[PackedStringArray] = t.tip_rows(TerritoryLogic.building_data("training_yard"), 2)
+	var joined: Array = yard_rows.map(func(r: PackedStringArray) -> String: return "\n".join(r))
+	_check(joined.has("자리 3") and joined.has("낮에 둔 동료\n지난밤 파티가 받은 경험의 90% · 피로 +15"), "대련장 2레벨: 「자리 3」 · 「경험의 90%%」가 앞줄에 이어짐 (%s)" % [joined])
+	_check(t.tip_plain(TerritoryLogic.building_data("carpenter"), 2)[0] == "건축 칸 3", "건축소 2레벨 「건축 칸 3」")
+	var left: Array[String] = []
+	var every: Array[BuildingData] = []
+	for file_name in DirAccess.get_files_at("res://data/buildings/"):
+		if file_name.trim_suffix(".remap").ends_with(".tres"):
+			every.append(TerritoryLogic.building_data(file_name.trim_suffix(".remap").trim_suffix(".tres")))
+	for d: BuildingData in every:
+		for lv in [1, 2, 3]:
+			for row in t.tip_rows(d, lv):
+				for line in row:
+					if line.contains("{") or line.begins_with(">"):
+						left.append("%s: %s" % [d.id, line])
+		if BuildingTip.for_build(t, d).contains("{") or BuildingTip.for_build(t, d).contains("[cell]>"):
+			left.append(d.id + " 카드")
+	_check(left.is_empty(), "모든 건물 창 · 카드 글에 「{」 · 「>」가 안 남음 %s" % [left])
+	var card: String = BuildingTip.for_build(t, TerritoryLogic.building_data("herb_hut"))
+	_check(card.contains("[table=2]") and card.contains("하루 검진 3명 · 피 1 × 피 맛 · 혈액량 −20"), "건설 카드: 두 칸 표 · 1레벨 값")
+	t.logistics.dirty = true
+	scene._close_selection()
 	scene._refresh()
