@@ -1684,11 +1684,12 @@ func move_building(uid: int, pos: Vector2i) -> bool:
 		return true
 	var size: Vector2i = building_data(b.id).size
 	var old_door: Vector2i = logistics.door(uid)
+	var stood: Array[Dictionary] = logistics.standing_at(uid)  # 옮기기 전에 그 건물 앞에 그려지던 사람 (C-244)
 	for y in size.y:
 		for x in size.x:
 			remove_road(pos + Vector2i(x, y))
 	b.pos = pos
-	logistics.building_moved(uid, old_door)
+	logistics.building_moved(uid, old_door, stood)
 	return true
 
 

@@ -5928,7 +5928,8 @@ class PeopleLayer extends Control:
 				m.off = Vector2.ZERO
 		m.mode = mode
 		m.to = at
-		m.off = (m.off as Vector2).move_toward(Vector2.ZERO, _step_t * (2.2 * maxf(scene._speed, 1.0) + (m.off as Vector2).length() * 1.2))
+		if scene._speed > 0:  # 일시정지면 그림도 그 자리에 (C-244), 시간이 흐르면 이어서
+			m.off = (m.off as Vector2).move_toward(Vector2.ZERO, _step_t * (2.2 * scene._speed + (m.off as Vector2).length() * 1.2))
 		var now: Vector2 = at + m.off
 		var d: Vector2 = now - m.at
 		m.at = now

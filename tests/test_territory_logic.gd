@@ -129,6 +129,7 @@ func _init() -> void:
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 	_run("C-067: 식량 = 음식 + 과일 (채집꾼 오두막)", _test_edible)
 	_run("C-072: 건물 이동 (무료 · 바로 · 배치 그대로)", _test_move)
+	_run("C-244: 건물을 옮겨도 사람은 있던 자리에, 시간이 흐르면 걸어감", _test_move_people_stay)
 	# C-019: 낮 영주 걷기 · 햇빛 · 장막탑 · 영지 사건 전투 · 마녀의 집 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
 	#_run("C-017: 영주 걷기 · 낮 햇빛 · 검은 장막탑", _test_lord_sun)
 	#_run("C-017: 영지 사건 전투 4종", _test_territory_battles)
@@ -7794,3 +7795,116 @@ func _test_resume_spots() -> void:
 			and copy2.territory.logistics.agents[k].kind == rt.logistics.agents[k].kind
 	_check(ok, "동료 · 감독관 자리 그대로 (%s), 채우기 전에 다시 저장해도 안 사라짐" % [keys])
 	_check(is_same(copy2.territory.logistics.agents[hk].who, copy2.territory.hunters.filter(func(h: Dictionary) -> bool: return String(h.id) == hid)[0]), "동료는 모험가 목록의 그 사전")
+
+
+## 빈 땅 찾기: from에서 dist칸 넘게 떨어진, 옮길 수 있는 자리
+func _move_spot(t: TerritoryLogic, uid: int, from: Vector2i, dist: float, near: float = 999.0) -> Vector2i:
+	var size: Vector2i = t.map.size()
+	for r in range(int(dist) + 1, 40):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c: Vector2i = from + Vector2i(dx, dy)
+				if c.x < 0 or c.y < 0 or c.x >= size.x or c.y >= size.y:
+					continue
+				var d: float = Vector2(c).distance_to(Vector2(from))
+				if d > dist and d <= near and t.move_block_reason(uid, c) == "":
+					return c
+	return Vector2i(-1, -1)
+
+
+func _test_move_people_stay() -> void:
+	var rules: TerritoryRules = (load("res://data/territory/rules.tres") as TerritoryRules).duplicate()
+	rules.start_builder = true  # 새 게임처럼 토빈이 건축소 앞에 (C-076)
+	var t := _open(TerritoryLogic.new(load("res://data/territory/home_ruins.tres"), rules))
+	var lg: Logistics = t.logistics
+	var tobin: Dictionary = {}
+	for p: Dictionary in t.book.people:
+		if int(p.get("stand", 0)) != 0 and int(p.get("home", 0)) == 0:
+			tobin = p
+	_check(not tobin.is_empty(), "새 게임: 건축소 앞에 선 토빈")
+	if tobin.is_empty():
+		return
+	var shop: Dictionary = t.by_uid(int(tobin.stand))
+	var key: String = "p:%d" % int(tobin.id)
+	var old_door: Vector2i = lg.door(int(shop.uid))
+	_check(not lg.agents.has(key) and lg.standing_at(int(shop.uid)).has(tobin), "시계가 가기 전: 토빈은 지도를 걷지 않고 건축소 앞에 그려짐")
+	var spot: Vector2i = _move_spot(t, int(shop.uid), shop.pos, 4.0, 12.0)
+	var shop_was: Vector2i = shop.pos
+	_check(spot.x >= 0 and t.move_building(int(shop.uid), spot), "건축소를 옮김 (%s → %s)" % [shop_was, spot])
+	var a: Dictionary = lg.agents.get(key, {})
+	_check(not a.is_empty() and a.cell == old_door and a.kind == "home" and not a.path.is_empty() and a.path[-1] == lg.door(int(shop.uid)),
+		"옮겨도 토빈은 옛 문 자리에 그대로 · 새 문까지 갈 길만 생김")
+	# 옮긴 직후 저장 → 불러오기 (C-242)
+	var u := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(u.logistics.agents.has(key) and u.logistics.agents[key].cell == a.cell and u.logistics.agents[key].path == a.path, "옮긴 직후 저장 → 불러오기: 자리 · 길 그대로")
+	# 걷던 사람의 길만 바뀜: 그리는 자리가 그대로
+	lg.walk_tick()
+	var before: Vector2 = lg.draw_pos(a, 0.0)
+	var spot2: Vector2i = _move_spot(t, int(shop.uid), shop.pos, 3.0, 10.0)
+	t.move_building(int(shop.uid), spot2)
+	_check(lg.agents.has(key) and lg.draw_pos(a, 0.0).is_equal_approx(before) and a.path[-1] == lg.door(int(shop.uid)), "걷는 중에 또 옮겨도 그 자리에서 방향만 바꿈 (%s → %s)" % [before, lg.draw_pos(a, 0.0)])
+	# 저녁 어리둥절 (daze)도 walk_tick이 줄임
+	a.daze = 2
+	var at: Vector2i = a.cell
+	lg.walk_tick()
+	lg.walk_tick()
+	_check(a.cell == at and int(a.daze) == 0, "어리둥절한 동안은 저녁에도 안 걸음")
+	var last: Vector2i = a.cell
+	for i in 300:
+		if not lg.agents.has(key):
+			break
+		last = lg.agents[key].cell
+		lg.walk_tick()
+	_check(not lg.agents.has(key) and (last == lg.door(int(shop.uid)) or last.distance_to(lg.door(int(shop.uid))) <= 1.5), "새 건축소 앞까지 걸어간 뒤 지도에서 빠짐 (%s)" % last)
+	# 집: 집 앞 사람은 남고, 안에서 자는 사람은 걷지 않음
+	var g := _flat()  # 막힌 데 없는 평지에서 (길이 아예 없으면 바로 새 문 앞에 서는 것이 규칙)
+	g.residents = 0
+	g.book.people.clear()
+	var hut := _hut(g, "hovel", Vector2i(4, 4))
+	var home_id: int = int(hut.uid)
+	var dweller: Dictionary = g.book.add_new(1, "migrant")[0]
+	dweller.home = home_id
+	var sleeper: Dictionary = g.book.add_new(1, "migrant")[0]
+	sleeper.home = home_id
+	sleeper.shift = "rest"
+	var outside: Array[Dictionary] = g.logistics.standing_at(home_id)
+	var door_was: Vector2i = g.logistics.door(home_id)
+	_check(g.move_building(home_id, Vector2i(10, 4)) and outside.has(dweller) and not outside.has(sleeper)
+		and g.logistics.agents.has("p:%d" % int(dweller.id)) and g.logistics.agents["p:%d" % int(dweller.id)].cell == door_was
+		and not g.logistics.agents.has("p:%d" % int(sleeper.id)), "집을 옮김: 집 앞 사람은 옛 문에 · 안에서 자는 사람은 걷지 않음")
+	# 짓는 중 현장: 건축공이 새 현장까지 걸어가는 동안 진행 없음
+	var f := _flat()
+	_rich(f)
+	f.food = 999
+	var carp := _hut(f, "carpenter", Vector2i(4, 4))
+	var builder: Dictionary = f.book.people[0]
+	for q in f.book.people:
+		q.fatigue = 0
+		f.book.unseat(q)
+	f.book.seat(builder, int(carp.uid))
+	f.place("smithy", Vector2i(10, 4))
+	var site: Dictionary = f.buildings[-1]
+	var bk: String = "p:%d" % int(builder.id)
+	for i in 200:
+		f.logistics.tick()
+		if f.logistics.agents.has(bk) and String(f.logistics.agents[bk].task.get("type", "")) == "build" and float(site.work_min) > 0.0 and f.logistics.agents[bk].path.is_empty():
+			break
+	var ba: Dictionary = f.logistics.agents.get(bk, {})
+	_check(not ba.is_empty() and float(site.work_min) > 0.0, "건축공이 현장에서 짓는 중 (%.1f분)" % float(site.work_min))
+	var sspot: Vector2i = _move_spot(f, int(site.uid), site.pos, 8.0, 16.0)
+	var progress: float = float(site.work_min)
+	_check(f.move_building(int(site.uid), sspot) and not ba.path.is_empty() and f.logistics.startled.has(int(builder.id)), "현장을 옮기면 건축공도 「!?」 → 새 현장으로 걸어감")
+	f.logistics.tick()
+	_check(is_equal_approx(float(site.work_min), progress), "걷는 동안은 진행이 안 오름")
+	var arrived: bool = false
+	for i in 200:
+		f.logistics.tick()
+		if ba.path.is_empty():
+			arrived = true
+			break
+		if not is_equal_approx(float(site.work_min), progress):
+			break
+	_check(arrived and (f.logistics._site_spots(site).has(ba.cell) or ba.cell == f.logistics.door(int(site.uid))), "새 현장 둘레에 닿음 (%s · 현장 %s)" % [ba.cell, site.pos])
+	for i in 5:
+		f.logistics.tick()
+	_check(float(site.work_min) > progress or not f.is_build_site(site), "닿은 뒤 다시 지음 (%.1f → %.1f)" % [progress, float(site.work_min)])

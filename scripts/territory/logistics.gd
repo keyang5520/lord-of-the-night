@@ -424,27 +424,93 @@ func portal_door() -> Vector2i:
 
 ## 건물을 옮긴 뒤 (C-072): 길찾기를 다시 만들고, 옛 문 앞에 있던 그 건물 사람은 새 문 앞으로 바로,
 ## 옛 문으로 걸어가던 사람 · 건축공은 새 문으로 길을 다시 찾음
-func building_moved(uid: int, old_door: Vector2i) -> void:
+## 이 건물 앞에 그려지는 사람 (C-244): 지도 위를 걷지 않고 (agents 밖) 안에서 자지도 않는데, 쉬는 자리 (rest_door와 같은 순서: 집 → 서 있는 곳)가 이 건물
+func standing_at(uid: int) -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var out: Array[Dictionary] = []
+	for p: Dictionary in t.book.people:
+		if agents.has("p:%d" % int(p.id)) or t.book.asleep_inside(p):
+			continue
+		var at: int = 0
+		if int(p.get("home", 0)) != 0 and not t.by_uid(int(p.home)).is_empty():
+			at = int(p.home)
+		elif int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():
+			at = int(p.stand)
+		if at == uid:
+			out.append(p)
+	return out
+
+
+## 건물을 옮김 (C-188 · C-244): 사람은 건물을 따라가지 않음. stood = 옮기기 전 그 건물 앞에 그려지던 사람 (standing_at)
+func building_moved(uid: int, old_door: Vector2i, stood: Array[Dictionary] = []) -> void:
 	dirty = true
 	_doors.clear()
 	var new_door: Vector2i = door(uid)
 	startled.clear()
+	var site: Dictionary = _terr().by_uid(uid)
+	for a: Dictionary in agents.values():  # 짓던 건축공: 새 현장 둘레로 걸어가 이어 지음 (걷는 동안은 진행 없음)
+		if String(a.task.get("type", "")) != "build" or int(a.task.get("uid", -1)) != uid or site.is_empty():
+			continue
+		var standing: bool = a.path.is_empty() or bool(a.task.get("around", false))
+		a.task.around = false
+		var went: bool = false
+		for spot in _site_spots(site).slice(0, 3):
+			if _go(a, spot) and (a.cell == spot or not a.path.is_empty()):
+				went = true
+				break
+		if not went and not _go(a, new_door):
+			_snap(a, new_door)
+		if standing and not a.path.is_empty():
+			a.daze = _rules().move_daze_min
+			if String(a.key).begins_with("p:"):
+				startled.append(int(a.who.id))
+	for p: Dictionary in stood:  # 건물 앞에 서 있던 사람: 옛 문에 남았다가 새 문까지 걸어감 (일시정지면 그대로)
+		var key: String = "p:%d" % int(p.id)
+		if agents.has(key):
+			continue
+		var a: Dictionary = {"key": key, "kind": "home", "who": p, "home": int(p.get("home", 0)), "cell": old_door, "path": [] as Array[Vector2i],
+			"step": 0.0, "step_cost": 0.0, "task": {"type": "home"}, "work": 0.0, "wait": 0, "eff": 1.0}
+		agents[key] = a
+		_to_home(a)  # 길이 없으면 빠짐 → 새 문 앞에 그려짐
 	if new_door == old_door:
 		return
 	for a: Dictionary in agents.values():
+		if String(a.task.get("type", "")) == "build" and int(a.task.get("uid", -1)) == uid:
+			continue
 		var mine: bool = int(a.home) == uid or int(a.task.get("uid", -1)) == uid or _guest_uid(a) == uid
 		var here: bool = a.path.is_empty() and mine and a.cell == old_door
 		if not here and (a.path.is_empty() or (a.path as Array)[-1] != old_door):
 			continue
+		if not here and _turn_to(a, new_door):
+			continue  # 옛 문으로 걷던 사람: 딛던 걸음은 마저, 그다음부터 새 문으로
 		if not _go(a, new_door):
-			a.cell = new_door  # 길이 막힘: 바로 옮김
-			a.path = [] as Array[Vector2i]
-			a.step = 0.0
-			a.step_cost = 0.0
+			_snap(a, new_door)  # 길이 막힘: 바로 옮김
 		elif here:  # 일하다 건물이 사라짐 (C-188): 「!?」 잠깐 멈췄다가 새 문으로 걸어감 (하던 일은 그대로 이어짐)
 			a.daze = _rules().move_daze_min
 			if String(a.key).begins_with("p:"):
 				startled.append(int(a.who.id))
+
+
+## 길이 아예 없음: 바로 그 칸에
+func _snap(a: Dictionary, at: Vector2i) -> void:
+	a.cell = at
+	a.path = [] as Array[Vector2i]
+	a.step = 0.0
+	a.step_cost = 0.0
+
+
+## 걷던 사람의 길만 바꿈 (C-244): 지금 딛는 칸 (path[0])은 그대로, 거기서 target까지. step · step_cost 그대로. 못 바꾸면 false
+func _turn_to(a: Dictionary, target: Vector2i) -> bool:
+	if a.path.is_empty():
+		return false
+	var next: Vector2i = a.path[0]
+	if not walkable(next) or not walkable(target):
+		return false
+	var rest: Array[Vector2i] = _astar.get_id_path(next, target)
+	if rest.is_empty() or rest[-1] != target:
+		return false
+	a.path = rest
+	return true
 
 
 ## a를 target으로 보냄. 못 가면 false
@@ -1520,6 +1586,9 @@ func walk_tick() -> void:
 	var t: TerritoryLogic = _terr()
 	for key: String in agents.keys():
 		var a: Dictionary = agents[key]
+		if int(a.get("daze", 0)) > 0:  # 건물이 옮겨져 어리둥절 (C-188 · C-244): 저녁에도 낮처럼 잠깐 멈춤
+			a.daze = int(a.daze) - 1
+			continue
 		if a.kind == "visit" and not (t.life != null and t.life.attending(a.who)):
 			if a.path.is_empty() or _move(a):
 				_do_visit(a)

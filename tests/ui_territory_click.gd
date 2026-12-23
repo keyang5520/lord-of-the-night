@@ -911,6 +911,7 @@ func _run() -> void:
 	await _test_quest_board(scene)
 	await _test_storage(scene)
 	await _test_sleep_and_move(scene)
+	await _test_move_paused(scene)
 	await _test_journal(scene)
 	await _test_hunter_gate(scene)
 	await _test_dark_cart(scene)
@@ -2920,3 +2921,56 @@ func _building_window_numbers(scene: Node) -> void:
 	scene._selected_uid = 0
 	scene._refresh()
 	await process_frame
+
+
+## C-244: 일시정지 중에 건물을 옮겨도 집 앞 사람은 그 자리에 (가까이 · 멀리), 시간이 흐르면 새 문 쪽으로
+func _test_move_paused(scene: Control) -> void:
+	print("[일시정지 중 건물 옮기기 C-244]")
+	var t: TerritoryLogic = scene._t
+	var was: Array = [t.minute, t.buildings.duplicate(), t.book.people.duplicate(), t.logistics.agents.duplicate(), scene._speed]
+	var uid: int = t.next_uid
+	var start := Vector2i(-1, -1)
+	for i in 60 * 60:
+		var c := Vector2i(20 + i % 60, 20 + i / 60)
+		if start.x < 0 and t.place_block_reason("hovel", c) == "":
+			start = c
+	t.buildings.append({"uid": uid, "id": "hovel", "pos": start, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.next_uid += 1
+	t.logistics.dirty = true
+	var p: Dictionary = t.book.add_new(1, "migrant")[0]
+	p.home = uid
+	p.shift = "day"
+	var key: String = "p:%d" % int(p.id)
+	t.logistics.agents.erase(key)
+	scene._speed = 0
+	scene._people.queue_redraw()
+	for i in 3:
+		await process_frame
+	var at_was: Variant = scene._people._moves.get(key, {}).get("at")
+	var moved: Array = []
+	for want: Array in [[2.0, 8.0], [10.0, 30.0]]:  # 9칸 안 · 9칸 밖
+		var spot := Vector2i(-1, -1)
+		for i in 80 * 80:
+			var c := start + Vector2i(i % 80 - 40, i / 80 - 40)
+			var d: float = Vector2(c).distance_to(Vector2(start))
+			if spot.x < 0 and d > want[0] and d < want[1] and t.move_block_reason(uid, c) == "":
+				spot = c
+		scene._start_move(uid)
+		scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+		await create_timer(1.0).timeout
+		moved.append([t.by_uid(uid).pos == spot, scene._people._moves.get(key, {}).get("at")])
+	_check(at_was != null and moved.all(func(m: Array) -> bool: return bool(m[0]) and m[1] != null and (m[1] as Vector2).is_equal_approx(at_was)),
+		"배속 0: 가까이 · 멀리 옮겨도 집 앞 사람 그림은 그 자리 (%s → %s)" % [at_was, moved])
+	var new_door := Vector2(t.logistics.door(uid)) + Vector2(0.5, 0.5)
+	scene._speed = 1
+	await create_timer(1.5).timeout
+	var now: Variant = scene._people._moves.get(key, {}).get("at")
+	_check(now != null and (now as Vector2).distance_to(new_door) < (at_was as Vector2).distance_to(new_door) - 0.05, "배속 1: 새 문 쪽으로 걸어감 (%s → %s, 문 %s)" % [at_was, now, new_door])
+	scene._speed = was[4]
+	t.minute = was[0]
+	t.buildings.assign(was[1])
+	t.book.people.assign(was[2])
+	t.logistics.agents = was[3]
+	t.logistics.dirty = true
+	scene._close_selection()
+	scene._refresh()
