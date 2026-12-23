@@ -336,7 +336,7 @@ var today_snaps: Array = []
 var yesterday_snaps: Array = []
 ## 오늘 낮 동안 모인 보고 문장 · 하루치를 나눠 쌓는 소수 (열쇠 → 남은 소수) · 오늘 받은 양 (열쇠 → 정수). 낮 도중 저장에도 들어감
 var _day_report: Array[String] = []
-## 화면 사건 기록에 아직 안 옮긴 문장 (바로 완공) · 방금 바로 완공된 건물 uid (화면이 그 건물 창을 엶, 0 = 없음)
+## 화면 사건 기록에 아직 안 옮긴 문장 (바로 완공) · 방금 바로 완공된 건물 uid (화면이 안내 줄 · 빈 칸 깜빡임에 씀, 0 = 없음)
 var events: Array[String] = []
 var just_completed: int = 0
 ## 방금 완공된 집에 들어간 사람 한 줄 (C-078 「움막 완공: 토빈이 들어가 삽니다」, 화면이 안내 줄에 띄움)

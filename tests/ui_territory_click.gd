@@ -586,7 +586,11 @@ func _run() -> void:
 	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059 · C-153 120분)")
 	_check(scene._events.any(func(l: String) -> bool: return l.contains("완공: 오두막")), "사건 기록에 「완공: 오두막」")
 	await process_frame
-	_check(scene._mode == 0 and scene._selected_uid == built.uid and scene._prompt.text.begins_with("오두막 완공: ") and scene._prompt.text.ends_with("들어가 삽니다"), "오두막 창이 바로 열림 + 「오두막 완공: … 들어가 삽니다」 (C-078: %s)" % scene._prompt.text)
+	_check(scene._selected_uid == 0 and not scene._select_panel.visible and scene._prompt.text.begins_with("오두막 완공: ") and scene._prompt.text.ends_with("들어가 삽니다"), "오두막 완공: 창은 저절로 안 열림 (C-246) + 「오두막 완공: … 들어가 삽니다」 (C-078: %s)" % scene._prompt.text)
+	scene._set_mode(0)
+	scene._side_view = ""
+	scene._selected_uid = int(built.uid)  # 오두막을 눌러 창을 엶
+	scene._refresh()
 	var movers: Array = scene._t.book.people.filter(func(q: Dictionary) -> bool: return int(q.home) == int(built.uid))  # 자동으로 들어온 사람 (C-063: 토빈이 있어 누가 들어올지는 집 배정 규칙대로)
 	var greta: Dictionary = movers[-1] if not movers.is_empty() else scene._t.book.people[1]
 	for i in 3:  # 완공 뒤 미뤄 둔 창 새로 그리기가 끝날 때까지 (C-153: 공사가 길어 완공 순간이 바로 앞)
@@ -667,16 +671,22 @@ func _run() -> void:
 	scene._t.place("forager_hut", _o + Vector2i(32, 20))  # 칸 깜빡임은 채집꾼 오두막으로 (사냥막은 모험가만, C-195)
 	scene._t.buildings[-1].days_left = 0
 	scene._t.buildings[-1].need = {}
-	# 완공 순간 (screens.md ⑧-1): 그 건물 창이 열리고 빈 칸 「+」가 깜빡임
+	# 완공 순간 (screens.md ⑧-1 · C-246): 창은 안 열리고 안내 줄만, 눌러서 열면 빈 칸 「+」가 깜빡임
 	var lodge_uid: int = int(scene._t.buildings[-1].uid)
+	scene._close_selection()
 	scene._t.just_completed = lodge_uid
 	scene._after_instant()
+	scene._refresh()
+	await process_frame
+	_check(scene._selected_uid == 0 and not scene._select_panel.visible and scene._flash_uid == lodge_uid and scene._prompt.text.contains("건물을 눌러 일할 사람을 앉혀 주세요"),
+		"채집꾼 오두막 완공 → 창 안 열림 · 「건물을 눌러 일할 사람을 앉혀 주세요」 (%s)" % scene._prompt.text)
+	scene._selected_uid = lodge_uid  # 눌러서 엶
 	scene._refresh()
 	await create_timer(0.2).timeout
 	var blink: Button = scene._side.find_child("SeatSlot", true, false)  # 일하는 빈 칸 (감독 칸 「+」는 늘 보여서 이름으로 찾음, C-074)
 	if blink == null:
 		blink = scene._side.find_child("OwnerSlot", true, false)
-	_check(scene._flash_uid == lodge_uid and scene._prompt.text.contains("누가 일할까요") and blink != null and blink.modulate != Color.WHITE, "채집꾼 오두막 완공 → 「누가 일할까요?」 + 빈 칸 「+」 깜빡임 (%s)" % (blink.modulate if blink != null else "칸 없음"))
+	_check(blink != null and blink.modulate != Color.WHITE, "눌러서 열면 빈 칸 「+」 깜빡임 (%s)" % (blink.modulate if blink != null else "칸 없음"))
 	var sat: Dictionary = scene._t.book.people[0]
 	var sat_job: Array = [String(sat.job_pref), int(sat.work_pref)]
 	var sat2: Dictionary = scene._t.book.people[1]
@@ -685,6 +695,7 @@ func _run() -> void:
 	scene._t.book.seat(sat2, lodge_uid)
 	scene._refresh()
 	_check(scene._flash_uid == 0, "칸이 다 차면 깜빡임 멈춤")
+	await _complete_quiet(scene, lodge_uid)
 	scene._t.book.set_job(sat, sat_job[0], sat_job[1])  # 원래 일로 (뒤 테스트용)
 	scene._t.book.set_job(sat2, sat2_job[0], sat2_job[1])
 	scene._t.by_uid(lodge_uid).id = "hunting_lodge"  # 같은 자리 · 같은 크기 → 아래 업그레이드 테스트
@@ -1791,7 +1802,7 @@ func _test_log_spot(scene: Control) -> void:
 			scene._focus_building(int(scene._t.buildings[0].uid))
 		if not hud.log_visible():
 			hud.open_log()
-		scene._prompt.text = "안내 (%s): 오두막 완공! 누가 일할까요? (빈 칸 「+」) 아가씨, 어서 골라 주시지요." % state
+		scene._prompt.text = "안내 (%s): 오두막 완공! 건물을 눌러 일할 사람을 앉혀 주세요. 아가씨, 어서 골라 주시지요." % state
 		for i in 4:
 			await process_frame
 		var log_r: Rect2 = _rect(hud.popup)
@@ -2973,4 +2984,50 @@ func _test_move_paused(scene: Control) -> void:
 	t.logistics.agents = was[3]
 	t.logistics.dirty = true
 	scene._close_selection()
+	scene._refresh()
+
+
+## C-246: 칸을 다 앉힌 채 완공 · 다른 창을 보는 중 · 도구를 쥔 중 · 업그레이드 끝 → 창이 저절로 안 열림 (lodge = 칸이 다 찬 채집꾼 오두막)
+func _complete_quiet(scene: Control, lodge: int) -> void:
+	print("[완공해도 창이 안 뜸 C-246]")
+	var t: TerritoryLogic = scene._t
+	scene._close_selection()
+	scene._flash_uid = 0
+	t.just_completed = lodge
+	scene._after_instant()
+	_check(scene._selected_uid == 0 and scene._flash_uid == 0 and scene._prompt.text.contains("앉혀 둔 사람이 일하러 갑니다"), "칸을 다 앉힌 채 완공 → 「앉혀 둔 사람이 일하러 갑니다」 · 깜빡임 없음 (%s)" % scene._prompt.text)
+	var other: int = -1
+	for b: Dictionary in t.buildings:
+		if int(b.uid) != lodge and int(b.days_left) == 0 and b.pos.x >= 0:
+			other = int(b.uid)
+			break
+	scene._selected_uid = other
+	scene._refresh()
+	var occupants: Array = t.book.people.filter(func(q: Dictionary) -> bool: return int(q.get("work", 0)) == lodge)
+	var freed: Dictionary = occupants[-1] if not occupants.is_empty() else {}
+	var freed_job: Array = [String(freed.get("job_pref", "")), int(freed.get("work_pref", 0))] if not freed.is_empty() else []
+	if not freed.is_empty():
+		t.book.unseat(freed)  # 빈 칸 하나
+	t.events.append("완공: 채집꾼 오두막")
+	t.just_completed = lodge
+	var minute_was: float = scene._minute
+	scene._minute = TerritoryHud.DAY_START + t.minute + 1.0
+	scene._run_hours()
+	_check(scene._selected_uid == other and t.just_completed == 0 and (freed.is_empty() or scene._flash_uid == lodge), "다른 건물 창을 보는 중에 완공 → 보던 창 그대로 · 빈 칸이 있으면 깜빡일 건물로만 기억 (%s)" % scene._flash_uid)
+	scene._close_selection()
+	scene._set_mode(1, "house")
+	t.events.append("완공: 채집꾼 오두막")
+	t.just_completed = lodge
+	scene._minute = TerritoryHud.DAY_START + t.minute + 1.0
+	scene._run_hours()
+	_check(scene._mode == 1 and scene._build_id == "house" and scene._selected_uid == 0, "짓기 도구를 쥔 중에 완공 → 도구 그대로")
+	scene._set_mode(0)
+	scene._minute = minute_was
+	if not freed.is_empty():
+		t.book.set_job(freed, freed_job[0], freed_job[1])
+	scene._flash_uid = 0
+	var events_before: int = t.events.size()
+	t.events.append("업그레이드 끝: 채집꾼 오두막 2레벨")  # 업그레이드는 just_completed를 넣지 않음
+	scene._after_instant()
+	_check(scene._selected_uid == 0 and not scene._select_panel.visible and t.events.size() <= events_before, "업그레이드가 끝나도 창 안 열림")
 	scene._refresh()

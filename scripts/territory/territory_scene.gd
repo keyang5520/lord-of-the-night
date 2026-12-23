@@ -36,7 +36,7 @@ var _opening_said: String = ""
 var _build_id: String = ""
 var _move_uid: int = 0  # 옮기는 건물 (C-072, Mode.MOVE)
 var _selected_uid: int = 0
-## 방금 완공된 일하는 건물 (screens.md ⑧-1): 그 건물 창의 빈 칸 「+」가 칸이 다 찰 때까지 깜빡임
+## 방금 완공된 일하는 건물 (screens.md ⑧-1): 그 건물을 눌러 창을 열면 빈 칸 「+」가 칸이 다 찰 때까지 깜빡임 (창은 저절로 안 열림, C-246)
 var _flash_uid: int = 0
 var _hover: Vector2i = Vector2i(-1, -1)
 ## 벌목 · 채석 도구 (C-021 ④): 주문할 땅 "F" 숲 · "R" 바위, 왼쪽 드래그를 시작한 칸 (안 누르는 중이면 -1)
@@ -765,10 +765,11 @@ func _run_hours() -> void:
 	var events: bool = not _t.events.is_empty()
 	if events:
 		if _mode == Mode.SELECT and not _selection_open():
-			_after_instant()  # 완공 문장 + (주거지·일하는 건물이면) 그 건물 창
-		else:
+			_after_instant()  # 완공 문장 + 안내 줄 · 빈 칸 깜빡임 (창은 안 엶, C-246)
+		else:  # 창을 보는 중 · 도구를 쥔 중: 보던 것은 그대로, 빈 칸 깜빡임만
 			for line in _t.take_events():
 				_log(line)
+			_flash_if_seats(_t.by_uid(_t.just_completed))
 			_t.just_completed = 0
 	if events or not lines.is_empty() or _t.hour != hour_before:
 		_refresh()
@@ -3018,7 +3019,6 @@ func _refresh_side() -> void:
 		return
 
 
-## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
 ## 건물 철거 확인 창 (C-071 ①): 돌려받는 것 · 일자리 · 집 · 창고 상한. [예] → 헐림 (도구는 그대로 쥔 채)
 ## 「이동」 (C-072): 건물 창을 닫고 옮기기 도구를 쥠 (확인 창 없음)
 func _start_move(uid: int) -> void:
@@ -3119,6 +3119,7 @@ func _cost_text(cost: Dictionary) -> String:
 	return " · ".join(parts)
 
 
+## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 안내 줄 (C-005 4장). 창은 저절로 안 엶 (고른 건물 · 열린 창 · 쥔 도구 그대로, C-246)
 func _after_instant() -> void:
 	for line in _t.take_events():
 		_log(line)
@@ -3129,14 +3130,20 @@ func _after_instant() -> void:
 	var b: Dictionary = _t.by_uid(uid)
 	if b.is_empty() or not (_t.is_home(b) or TerritoryLogic.building_data(b.id).slot_kind() != ""):
 		return
-	_set_mode(Mode.SELECT)
-	_open_view("")
-	_selected_uid = uid
 	if _t.is_home(b):  # 노숙하던 사람이 바로 들어감 (C-078): 「움막 완공: 토빈이 들어가 삽니다」, 빈자리가 남으면 들이기
 		_prompt.text = _t.move_in_text if _t.move_in_text != "" else "세바스: 새 집입니다. 들어올 사람이 생기면 알아서 들어갑니다."
+	elif _flash_if_seats(b):
+		_prompt.text = "%s 완공! 건물을 눌러 일할 사람을 앉혀 주세요." % TerritoryLogic.building_data(b.id).display_name
 	else:
-		_flash_uid = uid
-		_prompt.text = "%s 완공! 누가 일할까요? (빈 칸 「+」)" % TerritoryLogic.building_data(b.id).display_name
+		_prompt.text = "%s 완공! 앉혀 둔 사람이 일하러 갑니다." % TerritoryLogic.building_data(b.id).display_name
+
+
+## 빈 칸이 있는 일하는 건물이면 깜빡일 건물로 기억 (눌러서 열면 「+」가 깜빡임, C-246). 기억했으면 true
+func _flash_if_seats(b: Dictionary) -> bool:
+	if b.is_empty() or _t.is_home(b) or TerritoryLogic.building_data(b.id).slot_kind() == "" or _t.book.free_seats(b) <= 0:
+		return false
+	_flash_uid = int(b.uid)
+	return true
 
 
 func _home_name(uid: int) -> String:
