@@ -2023,9 +2023,9 @@ func cellar_due() -> bool:
 	return territory.day >= territory.rules.cellar_day
 
 
-## 지하실 「관과 책상」 연출을 보일 때인가: 서장을 따라 할 때만 (혼자 하기 · 옛 저장은 연출 없이)
+## 지하실 「관과 책상」 연출을 보일 때인가: 서장을 따라 할 때만 (옛 저장 · 컷신 없는 테스트 영지는 연출 없이)
 func cellar_scene_due() -> bool:
-	return cellar_due() and opening != null and not opening.skipped
+	return cellar_due() and opening != null and not opening.skipped and not field_flags.has(TestPreset.NO_CUTSCENES)
 
 
 ## 열림 사슬 (C-148): 런만 아는 것 (동료 수 · 송곳니 · 서장 단계)을 영지에 넘기고 조건을 다시 봄. 새로 열린 건물 id
@@ -3728,6 +3728,37 @@ func make_night_map() -> NightMapLogic:
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
 	night.place_pins()
+	return night
+
+
+## 첫 밤을 다녀왔나 (C-222): 그 전엔 낮에 지도 버튼 · M이 없음
+func day_map_open() -> bool:
+	return is_field() and territory != null and (territory.unlocks.events.has("night_return") or not opening.west_phase())
+
+
+## 낮에 보는 지도 (C-222): 오늘 밤 나갈 땅을 보기만. make_night_map과 달리 런 · 영지를 아무것도 바꾸지 않음 (주사위도 안 굴림)
+func day_map() -> NightMapLogic:
+	var rules: FieldRules = load("res://data/field/rules.tres")
+	var night := NightMapLogic.new(load(night_map_path()), rules, next_night_day())
+	night.party_ids.assign(next_party().map(func(u: UnitData) -> String: return u.id))
+	night.party_level = party_level()
+	night.party_power = party_power()
+	night.flags = field_flags.duplicate()
+	if night.home_targets().has(deploy_site):  # 출전 위치 (C-117)
+		night.home_site = deploy_site
+	night.site = night.home_site
+	night.rage = realm_rage.duplicate()
+	night.rage_floor = rage_floor()
+	night.west_only = opening.west_phase()
+	night.bram_id = opening.bram_id()
+	night.baron = baron_flag.duplicate()
+	night.no_fog = has_edict("shadow_lord")
+	if territory != null:
+		night.stage = territory.stage
+		night.wagon = territory.count_built("stable") > 0
+		night.wagon_cut = territory.level_bonus("stable")
+		night.sus.value = territory.suspicion
+	night.place_known_pins()
 	return night
 
 

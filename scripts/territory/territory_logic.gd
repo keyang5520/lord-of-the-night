@@ -1553,6 +1553,8 @@ func _open_land() -> void:
 		logistics.dirty = true
 
 
+const BELL_SPOT: String = "갈림길 종이 서는 자리예요"
+
 ## 이 칸들 중 아직 안 열린 땅이 있나
 func in_dark_forest(pos: Vector2i, size: Vector2i) -> bool:
 	for y in size.y:
@@ -1584,6 +1586,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return DARK_FOREST
 	for y in data.size.y:
 		for x in data.size.x:
+			if map.keeps_for_bell(pos + Vector2i(x, y)):
+				return BELL_SPOT
 			if ground(pos + Vector2i(x, y)) != ".":  # 나무 · 돌 · 잔해 위에는 못 지음 (철거 도구로 먼저, C-059 · C-153)
 				return "빈 땅이 아님 (치우는 중)" if not clear_job_at(pos + Vector2i(x, y)).is_empty() else "빈 땅이 아님 (나무 · 돌 · 잔해는 먼저 치우기)"
 	return ""
@@ -1631,6 +1635,8 @@ func move_block_reason(uid: int, pos: Vector2i) -> String:
 			var g: String = base_ground(c)
 			if not other.is_empty() or g in ["C", "P"]:
 				return "다른 건물과 겹쳐요"
+			if map.keeps_for_bell(c):
+				return BELL_SPOT
 			if not ruin_at(c).is_empty() or g in ["F", "R"]:
 				trees = true
 			elif g != ".":
@@ -2270,7 +2276,7 @@ func road_speed() -> float:
 
 ## 도로를 깔 수 있는 칸: 빈 땅만 (숲 · 바위 · 물 · 건물 · 폐허 · 영주 집 · 포탈 · 늪 X)
 func can_road(cell: Vector2i) -> bool:
-	return ground(cell) == "." and not map.portal_rect().has_point(cell) and not is_swamp_cell(cell)
+	return ground(cell) == "." and not map.portal_rect().has_point(cell) and not map.keeps_for_bell(cell) and not is_swamp_cell(cell)
 
 
 ## 이 칸의 도로 종류 ("dirt" · "wood" · "stone", 도로가 아니면 ""). 옛 값 true = 흙길

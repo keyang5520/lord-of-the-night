@@ -9,6 +9,9 @@ extends Control
 const TABLE_PATH: String = "res://data/territory/guide.tres"
 const GOLD: Color = Color(1.0, 0.85, 0.35)
 const SHADE: Color = Color(0, 0, 0, 0.55)
+## 말풍선 자리를 찾는 방향 (왼쪽 → 위 → 오른쪽 → 아래) · 바 · 알림과 띄우는 틈
+const DIRS: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]
+const BAR_GAP: float = 6.0
 ## 처음 안내 조건을 살피는 간격 (실제 초)
 const CHECK_SECONDS: float = 0.5
 ## 자원 바에 처음부터 있는 자원: 이것 말고 처음 얻으면 first_new_resource
@@ -51,20 +54,14 @@ func setup(p_scene: Node) -> void:
 		add_child(shade)
 		_shades.append(shade)
 	_say = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.08, 0.16, 0.95)
-	style.border_color = GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
-	_say.add_theme_stylebox_override("panel", style)
+	_say.add_theme_stylebox_override("panel", CozyTheme.window(8.0))  # 밝은 종이 (C-217)
 	_say.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_say.visible = false
 	add_child(_say)
 	_say_label = Label.new()
 	_say_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_say_label.custom_minimum_size = Vector2(260, 0)
-	_say_label.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
+	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 동안 처음 안내는 줄에서 기다림
 	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and hard_active()
@@ -156,6 +153,8 @@ func _refresh() -> void:
 	var dark: bool = target.size != Vector2.ZERO and holds_clock()
 	if step.id == "h_place":
 		dark = false  # 움막 자리 고르기: 지도 아무 데나 (C-061 ③)
+	if dark and not get_viewport_rect().has_point(target.get_center()):
+		dark = false  # 고리가 화면 밖 (갈림길 종): 지도를 움직여 찾아갈 수 있게
 	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
 		dark = false  # 가운데 창이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark and not _gs().guide_busy())
@@ -166,15 +165,23 @@ func _refresh() -> void:
 		text = String(step.text2)
 	_say_label.text = "세바스: " + text
 	_say.visible = not _gs().guide_busy()
-	_say.reset_size()
-	_say.position = _say_pos(_say.get_combined_minimum_size())
+	_place_say()
 
 
-## 말풍선 자리 (C-101): 고리 · 그 창(건물 창 · 칸 목록)을 가리지 않는 곳, 왼쪽 → 위 → 오른쪽 → 아래 순. 고리가 없으면 아래 가운데
+## 말풍선 놓기: 고리가 없으면 아래 가운데 쌓기 줄 (건설 바 · 급한 일 · 안내 줄 위, C-102)에 한 칸으로, 있으면 고리 둘레 빈 곳
+func _place_say() -> void:
+	if target.size != Vector2.ZERO:
+		scene.dock_top = null
+		_say.reset_size()
+		_say.position = _say_pos(_say.get_combined_minimum_size())
+		return
+	scene.dock_top = _say
+	scene._layout_dock_stack()
+
+
+## 고리가 있을 때 말풍선 자리 (C-101): 고리 · 그 창(건물 창 · 칸 목록)과 화면의 바 · 알림 · 상자를 가리지 않는 곳, 왼쪽 → 위 → 오른쪽 → 아래 순
 func _say_pos(box: Vector2) -> Vector2:
 	var view: Vector2 = get_viewport_rect().size
-	if target.size == Vector2.ZERO:
-		return Vector2((view.x - box.x) / 2.0, view.y - box.y - 60.0)
 	var avoid: Rect2 = ring_bounds()
 	for window: Control in [scene._picker, scene._select_panel]:
 		if window != null and window.is_visible_in_tree() and window.get_global_rect().intersects(target.grow(2.0)):
@@ -187,12 +194,69 @@ func _say_pos(box: Vector2) -> Vector2:
 	var candidates: Array[Vector2] = [Vector2(avoid.position.x - gap - box.x, cy), Vector2(cx, avoid.position.y - gap - box.y),
 		Vector2(avoid.end.x + gap, cy), Vector2(cx, avoid.end.y + gap)]
 	var screen := Rect2(Vector2(8, 8), view - Vector2(16, 16))
-	for pos in candidates:
+	var bars: Array[Rect2] = _bar_rects()
+	for i in candidates.size():  # 바 · 알림에 걸리면 그 방향으로 더 밀어 냄 (아래 바 칩의 고리 → 급한 일 알약 위까지)
+		var pos: Vector2 = _slide(Rect2(candidates[i], box), DIRS[i], bars)
+		if screen.encloses(Rect2(pos, box)):
+			return pos
+	var free: Vector2 = _nearest_free(Rect2(Vector2(cx, cy), box), avoid.grow(gap - BAR_GAP), bars, screen)
+	if free != Vector2.INF:
+		return free
+	for pos in candidates:  # 다 막혔으면 고리 · 그 창만이라도 안 가리게
 		var r := Rect2(pos, box)
 		if screen.encloses(r) and not r.intersects(avoid):
 			return pos
 	var below := Vector2(cx, target.end.y + gap)  # 자리가 없으면 예전처럼 고리 아래 (아래도 없으면 위)
 	return below if below.y + box.y <= view.y - 8.0 else Vector2(cx, target.position.y - box.y - gap)
+
+
+## 말풍선이 가리면 안 되는 것들의 화면 사각형: 아래 바 · 카드 창 · 급한 일 · 안내 줄 · 자원 바 · 시계 · 할 일 · 영주 탭 · 열린 창
+func _bar_rects() -> Array[Rect2]:
+	var tabs: TerritoryTabs = scene._tabs
+	var hud: TerritoryHud = scene._hud
+	var out: Array[Rect2] = []
+	for c: Control in [tabs.dock_panel, tabs.build_panel, tabs.road_bar, tabs.urgent, tabs.panel, scene._prompt_panel, scene._unlock_bubble,
+			hud.res_strip, hud.time_panel, hud.popup, scene._todo_panel, scene._lord_menu.card, scene._select_panel, scene._picker, scene._report_panel]:
+		if c != null and c.is_visible_in_tree():
+			out.append(c.get_global_rect())
+	return out
+
+
+## 네 방향이 다 막혔을 때 (오른쪽 창 + 아래 바 끝 칩): 바들의 모서리에 맞닿는 자리 가운데 고리에서 가장 가까운 빈 곳. 없으면 INF
+func _nearest_free(r: Rect2, ring: Rect2, bars: Array[Rect2], screen: Rect2) -> Vector2:
+	var blocks: Array[Rect2] = [ring]
+	blocks.append_array(bars)
+	var xs: Array[float] = [r.position.x]
+	var ys: Array[float] = [r.position.y]
+	for b in blocks:
+		xs.append_array([b.position.x - BAR_GAP - r.size.x, b.end.x + BAR_GAP])
+		ys.append_array([b.position.y - BAR_GAP - r.size.y, b.end.y + BAR_GAP])
+	var best: Vector2 = Vector2.INF
+	for x in xs:
+		for y in ys:
+			var spot := Rect2(Vector2(x, y), r.size)
+			if not screen.encloses(spot) or (best != Vector2.INF and r.position.distance_to(spot.position) >= r.position.distance_to(best)):
+				continue
+			if not blocks.any(func(b: Rect2) -> bool: return spot.grow(BAR_GAP - 1.0).intersects(b)):
+				best = spot.position
+	return best
+
+
+## 네모를 dir 쪽으로 밀어 어느 바와도 안 겹치는 자리 (화면 밖으로 나갈 수도 있음: 부르는 쪽이 살핌)
+func _slide(r: Rect2, dir: Vector2, bars: Array[Rect2]) -> Vector2:
+	var again: bool = true
+	while again:
+		again = false
+		for bar in bars:
+			if not r.grow(BAR_GAP - 1.0).intersects(bar):
+				continue
+			match dir:
+				Vector2.LEFT: r.position.x = bar.position.x - BAR_GAP - r.size.x
+				Vector2.UP: r.position.y = bar.position.y - BAR_GAP - r.size.y
+				Vector2.RIGHT: r.position.x = bar.end.x + BAR_GAP
+				Vector2.DOWN: r.position.y = bar.end.y + BAR_GAP
+			again = true  # 한 방향으로만 밀리니 반드시 끝남
+	return r.position
 
 
 ## 고리가 그려지는 넓이 (동그라미는 감싸는 네모, 목록은 네모 고리)
@@ -256,9 +320,8 @@ func _on_new_step(s: Dictionary) -> void:
 			scene._tabs.toggle("")
 		if scene._selection_open():
 			scene._close_selection()
-	if id == "h_gate":  # C-076 ④: 갈림길이 화면 밖일 수 있으니 카메라를 갈림길로
-		var portal: Rect2i = _t.map.portal_rect()
-		scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
+	if id == "h_gate":  # C-076 ④: 갈림길이 화면 밖일 수 있으니 카메라를 종으로 (C-220)
+		scene.focus_bell()
 	elif id == "h_lumber" and not _first_of("lumber_yard").is_empty():  # 면접 뒤: 카메라를 갈림길에서 벌목장으로 되돌림
 		scene._grid.focus_cell(_t.center_of(_first_of("lumber_yard")))
 	elif id == "h_owner" and not _canteen().is_empty():  # C-153: 공사 중 식당을 눌러 칸을 열므로 식당을 화면 가운데로 (할 일 상자에 가리지 않게)
@@ -295,6 +358,7 @@ func _hide_all() -> void:
 		shade.visible = false
 	if _say != null:
 		_say.visible = false
+		scene.dock_top = null
 	target = Rect2()
 	_hole = Rect2()
 	_in_picker = false
@@ -360,8 +424,8 @@ func _done(id: String) -> bool:
 		"h_gate":  # C-076 ④: 떠돌이 면접 창을 엶 (떠돌이가 없는 판이면 바로 넘어감)
 			var gate: GateLogic = _t.gate
 			return _decided() or find_target("WandererCards") != null or (gate.gate_day == _t.day and not gate.first_interview_pending())
-		"h_decide":
-			return _decided()
+		"h_decide":  # 떠돌이 면접이 이미 지난 판에서 안내를 켰으면 넘어감 (기다릴 사람이 없는데 말풍선 · 멈춘 시계가 남지 않게)
+			return _decided() or not _t.gate.first_interview_pending()
 		"h_builder":  # C-059: 건축소 칸에 한 명이라도 (건축공만 지음)
 			return not _t.book.builders().is_empty()
 		"h_place":
@@ -393,7 +457,9 @@ func _target_rect(id: String) -> Rect2:
 				return _node_rect("WandererBack_*") if find_target("WandererBack_*") != null else _node_rect("WandererGo")
 			var a: Rect2 = _node_rect("GateAccept")
 			var r: Rect2 = _node_rect("GateReject")
-			return a.merge(r) if a.size != Vector2.ZERO and r.size != Vector2.ZERO else a
+			if a.size == Vector2.ZERO:
+				return scene.bell_rect()  # 면접 창이 닫혀 있으면 다시 종 (C-220)
+			return a.merge(r) if r.size != Vector2.ZERO else a
 		"h_builder":  # 건축소 → (창이 열리면) 빈 칸 「+」
 			return _seat_path(_carpenter(), "SeatSlot")
 		"h_place":  # 움막 짓기 도구를 쥐고 있으면 고리 없음 (자리는 플레이어가)
@@ -404,8 +470,8 @@ func _target_rect(id: String) -> Rect2:
 					return building_rect(b)
 		"h_yard":
 			return _build_path("material", "lumber_yard") if not _has("lumber_yard") else Rect2()
-		"h_gate":  # 갈림길 (낮엔 누르면 면접)
-			return scene.portal_rect()
+		"h_gate":  # 갈림길 면접 종 (C-220)
+			return scene.bell_rect()
 		"h_lumber":
 			var yard: Dictionary = _first_of("lumber_yard")
 			if yard.is_empty():
@@ -549,7 +615,7 @@ func _check_firsts() -> void:
 			break
 	var run: RunState = _gs().run
 	if run != null and (not run.edicts.is_empty() or not run.edict_set.drawer.is_empty()):
-		_first("first_edict", "LordButton")  # 왼쪽 아래 영주 동그라미 (C-092)
+		_first("first_edict", "LordButton")  # 왼쪽 위 영주 동그라미 (C-092 · C-218)
 	if _t.companions_revealed or (_gs().run != null and not _gs().run.recruited.is_empty()):
 		_first("first_companion")
 	if _t.suspicion > 0:

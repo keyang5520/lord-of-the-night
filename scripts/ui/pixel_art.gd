@@ -111,6 +111,14 @@ static func servant(id: int, gender: String = "") -> Texture2D:
 	return texture("characters/residents", pool[absi(id * 7 + floori(id / 3.0)) % pool.size()])
 
 
+## 지하 감옥의 포로 (2026-12-23): 누더기 옷 여섯 가지 중 하나를 포로 번호로 고정 (어떤 적이었든 감옥에선 누더기)
+const PRISONER_ARTS: int = 6
+
+
+static func prisoner(id: int) -> Texture2D:
+	return texture("characters/prisoners", "rags%d" % (absi(id) % PRISONER_ARTS + 1))
+
+
 ## 네 방향 시트 (tools/building_art/people.py): 가로 서기 · 걸음 1 · 걸음 2 · 팔 없는 몸, 세로 앞 · 옆 (오른쪽) · 뒤. 그림 이름이 같은 시트 (없으면 null)
 const WALK_CELL := Vector2(18, 29)
 enum Look { DOWN, SIDE, UP }
@@ -129,6 +137,28 @@ static func walk_sheet(tex: Texture2D) -> Texture2D:
 ## 시트에서 그 방향(Look) · 칸의 자리
 static func walk_region(look: int, frame: int) -> Rect2:
 	return Rect2(Vector2(frame, look) * WALK_CELL, WALK_CELL)
+
+
+## 지도 위 연출 배우 한 명 (map_cutscene · cellar_view): 발 = foot, 도트 하나 = px. a = {dir: 걷는 쪽, moving: 걷는 중}.
+## 네 방향 시트가 있으면 걷는 쪽을 보고 발을 바꿔 디딤, 없으면 한 장 그림을 살짝 들썩
+static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float, a: Dictionary) -> void:
+	var moving: bool = bool(a.get("moving", false))
+	var dir: Vector2 = a.get("dir", Vector2.DOWN)
+	var tick: int = int(Time.get_ticks_msec() / 150.0) % 4
+	var sheet: Texture2D = walk_sheet(tex)
+	if sheet == null:
+		var ts: Vector2 = Vector2(tex.get_size()) * px
+		var hop: float = px * float(tick % 2) if moving else 0.0
+		ci.draw_texture_rect(tex, Rect2(foot - Vector2(ts.x / 2.0, ts.y + hop), ts), false)
+		return
+	var look: int = Look.DOWN
+	if moving:
+		look = Look.SIDE if absf(dir.x) >= absf(dir.y) else Look.UP if dir.y < 0.0 else Look.DOWN
+	var frame: int = [1, 0, 2, 0][tick] if moving else 0
+	var size: Vector2 = WALK_CELL * px
+	ci.draw_set_transform(foot, 0.0, Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
+	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame))
+	ci.draw_set_transform(Vector2.ZERO)
 
 
 ## 영지민 움직임 시트 (Aseprite 원본: assets/pixel/characters/src/*_anim.aseprite, 16×24 × 10칸 가로)

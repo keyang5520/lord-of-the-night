@@ -54,6 +54,16 @@ func _pick(list: Array) -> String:
 
 # ── 열기 ──────────────────────────────────────────────
 
+## 지금 갈림길에서 기다리는 사람 수 (부부 카드는 2, 아직 안 온 1일 떠돌이는 0) — 면접 종 (C-220). 새로 열지 않음
+func waiting() -> int:
+	if wanderers_waiting:
+		return 0
+	var n: int = 0
+	for a in applicants:
+		n += card_people(a)
+	return n
+
+
 ## 갈림길에 면접 볼 사람이 있음 (오늘 아침 면접을 아직 안 열었으면 열어 봄 — 아무도 없는 날이 대부분)
 func pending() -> bool:
 	open_today()
@@ -85,9 +95,8 @@ func open_today() -> Array[Dictionary]:
 	if gate_day == t.day:
 		return applicants
 	gate_day = t.day
-	applicants = applicants.filter(func(a: Dictionary) -> bool: return bool(a.get("notice", false)))  # 공고를 보고 온 사람은 기다림 (C-186)
 	accepted_today = 0
-	total_today = applicants.size()
+	total_today = applicants.size()  # 어제 종을 안 눌러 못 만난 사람은 그대로 기다림 (C-220)
 	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
 		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants

@@ -45,7 +45,7 @@ func _box() -> VBoxContainer:
 	return box
 
 
-func _label(box: Container, text: String, size: int = 13, color: Color = MoonTheme.INK) -> Label:
+func _label(box: Container, text: String, size: int = 13, color: Color = CozyTheme.INK) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -60,7 +60,7 @@ func _button(box: Container, id: String, text: String, on_press: Callable) -> Bu
 	button.name = id
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	MoonTheme.style_button(button)
+	CozyTheme.style_button(button)
 	button.pressed.connect(on_press)
 	box.add_child(button)
 	return button
@@ -83,7 +83,7 @@ func _row(box: Container, id: String, text: String, amount: int, list: Array = [
 	for item: Array in list:
 		tips.append("%s  %d" % [item[0], int(item[1])])
 	row.tooltip_text = "\n".join(tips) if not tips.is_empty() else "없음"
-	var color: Color = MoonTheme.INK3 if amount == 0 else MoonTheme.INK
+	var color: Color = CozyTheme.INK3 if amount == 0 else CozyTheme.INK
 	var left := Label.new()
 	left.text = text
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -96,7 +96,7 @@ func _row(box: Container, id: String, text: String, amount: int, list: Array = [
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(label)
 	if amount != 0:
-		right.add_theme_color_override("font_color", MoonTheme.DONE if amount > 0 else MoonTheme.BLOOD_HI)
+		right.add_theme_color_override("font_color", CozyTheme.LEAF if amount > 0 else CozyTheme.ROSE)
 	box.add_child(row)
 
 
@@ -134,7 +134,7 @@ func tick() -> void:
 ## 결산 창 모양 (넓게 · 안 비치게 · 뒤는 어둡게) ↔ 다른 보고 창 모양
 func _open_look() -> void:
 	_open = true
-	scene._report_panel.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH, MoonTheme.SILVER, 2, 2))
+	scene._report_panel.add_theme_stylebox_override("panel", CozyTheme.window(6.0))
 	scene._report_box.custom_minimum_size.x = LEDGER_WIDTH
 	if _dim == null:
 		_dim = ColorRect.new()
@@ -151,7 +151,7 @@ func _close_look() -> void:
 	_open = false
 	if _dim != null:
 		_dim.visible = false
-	scene._report_panel.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.92))
+	scene._report_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
 	scene._report_box.custom_minimum_size.x = BOX_WIDTH
 
 
@@ -197,13 +197,12 @@ func _shortcut(a: Dictionary) -> Array:
 
 ## 왼쪽: 챙길 일 카드 (앞의 몇 개만, 나머지는 툴팁 · 사건 기록)
 func _news(box: Container, short: bool, then: Callable) -> void:
-	_label(box, "오늘 챙길 일", 17, MoonTheme.INK2)
+	_label(box, "오늘 챙길 일", 17, CozyTheme.INK2)
 	var most: int = _t.rules.ledger_alert_lines
 	for a: Dictionary in alerts.slice(0, most):
 		var card := PanelContainer.new()
 		card.name = "LedgerAlert"
-		var style: StyleBoxFlat = MoonTheme.box(MoonTheme.PARCH2, MoonTheme.BLOOD_HI, 0, 10)
-		style.border_width_left = 5
+		var style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PINK.lerp(CozyTheme.PAPER, 0.4), CozyTheme.edge(CozyTheme.PINK), 10.0)
 		style.content_margin_left = 18
 		style.content_margin_right = 14
 		card.add_theme_stylebox_override("panel", style)
@@ -217,10 +216,10 @@ func _news(box: Container, short: bool, then: Callable) -> void:
 		texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_theme_constant_override("separation", 0)
 		row.add_child(texts)
-		_label(texts, a.tag, 15, MoonTheme.BLOOD_HI)
-		_label(texts, a.title, 19, MoonTheme.SILVER_HI)
+		_label(texts, a.tag, 15, CozyTheme.ROSE)
+		_label(texts, a.title, 19, CozyTheme.INK)
 		if String(a.sub) != "":
-			_label(texts, a.sub, 14, MoonTheme.INK2)
+			_label(texts, a.sub, 14, CozyTheme.INK2)
 		var cut: Array = _shortcut(a)
 		if cut.is_empty():
 			continue
@@ -238,7 +237,7 @@ func _news(box: Container, short: bool, then: Callable) -> void:
 		if bool(cut[2]) and short:
 			button.tooltip_text = "품삯을 어떻게 할지 먼저 골라 주세요 (아래 버튼)"
 	if alerts.size() > most:
-		var more: Label = _label(box, "그 밖에 %d가지 (사건 기록)" % (alerts.size() - most), 14, MoonTheme.INK2)
+		var more: Label = _label(box, "그 밖에 %d가지 (사건 기록)" % (alerts.size() - most), 14, CozyTheme.INK2)
 		more.name = "LedgerMore"
 		more.mouse_filter = Control.MOUSE_FILTER_STOP
 		more.tooltip_text = "\n".join(alerts.slice(most).map(func(a: Dictionary) -> String: return "· " + String(a.title)))
@@ -246,7 +245,7 @@ func _news(box: Container, short: bool, then: Callable) -> void:
 
 ## 왼쪽: 돈 내역 (줄에 마우스 = 누구 · 얼마)
 func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
-	_label(box, "어제", 17, MoonTheme.INK2)
+	_label(box, "어제", 17, CozyTheme.INK2)
 	_row(box, "RowTax", "징세소 세금 (%d명 · %s)" % [_t.book.people.size(), WageLedger.RATE_NAMES[_t.wages.rate]], int(y.tax), _detail(y, "tax"))
 	_row(box, "RowSale", "상점에 판 돈 (장날 포함)", int(y.sale), _detail(y, "sale"))
 	if int(y.contract) > 0:  # 납품 계약 (C-187)
@@ -254,7 +253,7 @@ func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_row(box, "RowOther", "의뢰 · 몸값 · 밤 전리품", int(y.other), _detail(y, "other"))
 	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), _detail(y, "spent"))
 	box.add_child(HSeparator.new())
-	_label(box, "오늘 나갈 돈", 17, MoonTheme.INK2)
+	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)
 	_row(box, "RowWages", "숙련공 품삯 (%d명)" % d.wage_list.size(), -int(d.wages), d.wage_list)
 	_row(box, "RowSups", "감독관 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
 	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % d.upkeep_list.size(), -int(d.upkeep), d.upkeep_list)
@@ -271,7 +270,7 @@ func _state(box: Container, id: String, title: String, value: String, note: Stri
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.tooltip_text = tip
 	box.add_child(row)
-	for part: Array in [[title, MoonTheme.INK], [value, MoonTheme.SILVER_HI], [note, color]]:
+	for part: Array in [[title, CozyTheme.INK], [value, CozyTheme.INK], [note, color]]:
 		if String(part[0]) == "":
 			continue
 		var label := Label.new()
@@ -321,7 +320,7 @@ func show_ledger(then: Callable) -> void:
 	var box: VBoxContainer = _box()
 	_open_look()
 	var head := PanelContainer.new()
-	var band: StyleBoxFlat = MoonTheme.box(MoonTheme.HEAD, MoonTheme.HEAD, 0, 12)
+	var band: StyleBoxTexture = CozyTheme.head_band(10.0)
 	band.content_margin_left = 20
 	band.content_margin_right = 20
 	head.add_theme_stylebox_override("panel", band)
@@ -329,7 +328,7 @@ func show_ledger(then: Callable) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 24)
 	head.add_child(top)
-	var title: Label = _label(top, "%d일 새벽" % _t.day, 22, MoonTheme.SILVER_HI)
+	var title: Label = _label(top, "%d일 새벽" % _t.day, 22, CozyTheme.INK)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	var words: String = SEBAS_SHORT if short else (SEBAS_RICH if income >= out else SEBAS_THIN)
 	if not short and not alerts.is_empty():
@@ -356,13 +355,13 @@ func show_ledger(then: Callable) -> void:
 	var safe_panel := PanelContainer.new()
 	safe_panel.custom_minimum_size.x = SAFE_WIDTH
 	safe_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	safe_panel.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 14))
+	safe_panel.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.edge(CozyTheme.PAPER2), 14.0))
 	body.add_child(safe_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	safe_panel.add_child(col)
-	_label(col, "금고", 17, MoonTheme.INK2)
-	var safe: Label = _label(col, "%d → %d" % [_t.gold, _t.gold - out] if not short else "%d · %d 모자람" % [_t.gold, out - _t.gold], 30, MoonTheme.BLOOD_HI if short else MoonTheme.SILVER_HI)
+	_label(col, "금고", 17, CozyTheme.INK2)
+	var safe: Label = _label(col, "%d → %d" % [_t.gold, _t.gold - out] if not short else "%d · %d 모자람" % [_t.gold, out - _t.gold], 30, CozyTheme.ROSE if short else CozyTheme.INK)
 	safe.name = "LedgerSafe"
 	_row(col, "RowIncome", "어제 번 돈", income, [], true)
 	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), _detail(y, "spent"), true)
@@ -374,21 +373,21 @@ func show_ledger(then: Callable) -> void:
 		more.size_flags_horizontal = Control.SIZE_SHRINK_END
 	col.add_child(HSeparator.new())
 	var sus: int = _change(_sus_line)
-	_state(col, "LedgerSuspicion", _t.secret.gauge_name(), str(_t.suspicion), _arrow(sus), MoonTheme.BLOOD_HI if sus > 0 else MoonTheme.DONE, _sus_line if _sus_line != "" else _t.secret.stage_name())
-	_state(col, "LedgerScale", "통치 저울", "%+d" % _t.rule_scale, _arrow(_change(_scale_line)), MoonTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
+	_state(col, "LedgerSuspicion", _t.secret.gauge_name(), str(_t.suspicion), _arrow(sus), CozyTheme.ROSE if sus > 0 else CozyTheme.LEAF, _sus_line if _sus_line != "" else _t.secret.stage_name())
+	_state(col, "LedgerScale", "통치 저울", "%+d" % _t.rule_scale, _arrow(_change(_scale_line)), CozyTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
 	var need: int = _t.food_need()
-	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, MoonTheme.BLOOD_HI if _t.food < need else MoonTheme.INK2, "오늘 먹을 양 약 %d" % need)
+	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, CozyTheme.ROSE if _t.food < need else CozyTheme.INK2, "오늘 먹을 양 약 %d" % need)
 	var foot := VBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	var under: MarginContainer = _pad(foot, 20, 0)
 	under.add_theme_constant_override("margin_bottom", 16)
 	box.add_child(under)
 	if _t.shop.market.news() != "":  # 시세가 바뀐 날 · 장날 (C-187)
-		_label(foot, _t.shop.market.news(), 15, MoonTheme.INK2).name = "LedgerMarket"
+		_label(foot, _t.shop.market.news(), 15, CozyTheme.INK2).name = "LedgerMarket"
 	var row := HBoxContainer.new()  # 품삯 지침 (왼쪽, C-205) · 하루 시작 (오른쪽)은 한 줄에
 	row.add_theme_constant_override("separation", 6)
 	foot.add_child(row)
-	var said: Label = _label(row, "품삯", 15, MoonTheme.INK2)
+	var said: Label = _label(row, "품삯", 15, CozyTheme.INK2)
 	said.autowrap_mode = TextServer.AUTOWRAP_OFF
 	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for key: String in WageLedger.PAY_NAMES:
@@ -398,9 +397,9 @@ func show_ledger(then: Callable) -> void:
 			show_ledger(then))
 		chip.tooltip_text = pay_tip(_t, key)
 		if on:
-			chip.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.SILVER, 2, 6))
+			chip.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 6.0))
 	if not short and w.pay_rule == "bonus" and extra <= 0 and w.bonus_cost(d) > 0:
-		var poor: Label = _label(row, "금고가 모자라 오늘은 정액", 13, MoonTheme.BLOOD_HI)
+		var poor: Label = _label(row, "금고가 모자라 오늘은 정액", 13, CozyTheme.ROSE)
 		poor.name = "LedgerPoor"
 		poor.autowrap_mode = TextServer.AUTOWRAP_OFF
 		poor.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -411,8 +410,7 @@ func show_ledger(then: Callable) -> void:
 		_go = _button(row, "LedgerGo", "하루 시작", func() -> void: _settle("pay", then))
 		_go.custom_minimum_size = Vector2(180, 42)
 		_go.add_theme_font_size_override("font_size", 18)
-		_go.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.HEAD.lightened(0.12), MoonTheme.BLOOD_HI, 2, 6))
-		_go.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.HEAD.lightened(0.2), MoonTheme.SILVER_HI, 2, 6))
+		CozyTheme.style_button(_go, CozyTheme.MINT)
 		return
 	var debt: Button = _button(row, "LedgerDebt", "외상", func() -> void: _settle("debt", then))
 	debt.tooltip_text = "낼 수 있는 만큼 내고 (유지비 먼저) 나머지는 빚으로. 못 받은 사람 기분 %d · 의심 +%d\n빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]
@@ -481,7 +479,7 @@ func tax_section() -> Control:
 	var r: TerritoryRules = _t.rules
 	var col := VBoxContainer.new()
 	col.name = "TaxRate"
-	_label(col, "세율", 14)
+	_label(col, "세율", 14, CozyTheme.INK)
 	var row := HFlowContainer.new()
 	col.add_child(row)
 	var keep: String = w.rate
@@ -490,11 +488,14 @@ func tax_section() -> Control:
 		var chip: Button = _button(row, "Tax_" + key, String(WageLedger.RATE_NAMES[key]), func() -> void:
 			w.rate = key
 			scene._refresh())
+		CozyTheme.style_button(chip, CozyTheme.PEACH, 5.0)
 		chip.disabled = keep == key or scene._day_done
 		chip.tooltip_text = "영지민 %d명 · 하루 약 +%d" % [_t.book.people.size(), roundi(per_day)] + String({"light": "\n%d일 이어지면 저울 +%d" % [r.tax_light_days, r.tax_light_scale],
 			"heavy": "\n매일 저울 %d · 영지민 모두 기분 %d 「세금이 무거움」" % [r.tax_heavy_scale, r.tax_heavy_mood]}.get(key, ""))
 		if keep == key:
 			chip.text = "✓ " + chip.text
+			chip.add_theme_stylebox_override("disabled", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
+			chip.add_theme_color_override("font_disabled_color", CozyTheme.INK)
 	return col
 
 
@@ -503,7 +504,7 @@ func notice_section() -> Control:
 	var r: TerritoryRules = _t.rules
 	var col := VBoxContainer.new()
 	col.name = "HireNotice"
-	_label(col, "구인 공고 (하루 한 번)" if gate.notice_limit() == 1 else "구인 공고 (오늘 %d / %d번)" % [gate.notices_today(), gate.notice_limit()], 14)
+	_label(col, "구인 공고 (하루 한 번)" if gate.notice_limit() == 1 else "구인 공고 (오늘 %d / %d번)" % [gate.notices_today(), gate.notice_limit()], 14, CozyTheme.INK)
 	var pick := OptionButton.new()
 	pick.name = "NoticeSkill"
 	pick.focus_mode = Control.FOCUS_NONE
@@ -521,9 +522,10 @@ func notice_section() -> Control:
 	var post: Button = _button(col, "NoticePost", "구인 공고 (금화 %d)" % gate.notice_cost(_notice_skill), func() -> void:
 		_said(gate.post_notice(_notice_skill))
 		scene._refresh())
+	CozyTheme.style_button(post, CozyTheme.PEACH)
 	post.disabled = why != "" or scene._day_done
 	var people: Array[int] = gate.notice_people(gate.notices_today())
 	post.tooltip_text = why if why != "" else "%d시간 안에 갈림길에 지원자 %d~%d명. %d%%는 숙련 지원자 (계약금 %d)" % [r.hire_notice_hours, people[0], people[1], roundi(gate.notice_skilled() * 100), r.skilled_signing_fee]
 	if gate.notice_at >= 0 and gate.notice_day == _t.day:
-		_label(col, "공고를 붙였습니다. 곧 갈림길에 사람이 옵니다.", 12, MoonTheme.INK2)
+		_label(col, "공고를 붙였습니다. 곧 갈림길에 사람이 옵니다.", 12, CozyTheme.INK2)
 	return col

@@ -1,6 +1,6 @@
 class_name LordLevel
 extends Control
-## 영주 레벨 패 (C-144, screens.md ② · ⑧-1): 「Lv 3」 (금색) + 얇은 경험치 막대. 영지 (영주 동그라미 오른쪽) · 밤 지도 (왼쪽 아래)에 늘.
+## 영주 레벨 패 (C-144, screens.md ② · ⑧-1): 「Lv 3」 + 경험치 막대. 밤 지도 (왼쪽 아래, 작게) · 영지 (왼쪽 위 영주 탭 안, 크게 C-218)에 늘.
 ## 웹으로 치면 작은 배지 컴포넌트 하나를 두 페이지에서 import해 쓰는 것. 마우스 = 툴팁, 누르면 pressed (영지는 상태창).
 ## 경험치가 오른 뒤 처음 보이면 막대가 0.4초 동안 차오르고, 레벨이 올랐으면 글자가 한 번 튐.
 
@@ -10,6 +10,8 @@ const GOLD: Color = Color(1.0, 0.82, 0.4)
 const BAR_SIZE: Vector2 = Vector2(90, 6)
 const FILL: Color = Color(0.75, 0.15, 0.2)  # 상태창 경험치 막대와 같은 색
 const GROW_SECONDS: float = 0.4
+## 크게 (C-218, 영지 영주 탭): 밝은 종이 위 코코아색 글자 + 「영주 미라벨」 · 「경험치 120 / 450」
+const BIG_SIZE: Vector2 = Vector2(118, 76)
 
 ## 마지막으로 그린 값 (화면이 바뀌어도 남게 static: 영지 ↔ 밤 지도 ↔ 전투는 씬이 새로 만들어짐)
 static var _shown_level: int = 0
@@ -17,10 +19,12 @@ static var _shown_exp: int = 0
 
 var level_label: Label
 var bar: ProgressBar
+## 큰 패에만: 「경험치 n / m」 (작은 패는 null)
+var exp_label: Label
 var _tween: Tween
 
 
-func _init() -> void:
+func _init(big: bool = false) -> void:
 	name = "LordLevel"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -30,19 +34,22 @@ func _init() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(box)
+	if big:
+		box.add_child(_small_text("NameText", "영주 미라벨", 13, CozyTheme.INK2))
 	level_label = Label.new()
 	level_label.name = "LevelText"
 	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	level_label.add_theme_font_size_override("font_size", 16)
-	level_label.add_theme_color_override("font_color", GOLD)
-	level_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	level_label.add_theme_constant_override("outline_size", 3)
+	level_label.add_theme_font_size_override("font_size", 22 if big else 16)
+	level_label.add_theme_color_override("font_color", CozyTheme.INK if big else GOLD)
+	if not big:
+		level_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		level_label.add_theme_constant_override("outline_size", 3)
 	box.add_child(level_label)
 	bar = ProgressBar.new()
 	bar.name = "LevelBar"
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.show_percentage = false
-	bar.custom_minimum_size = BAR_SIZE
+	bar.custom_minimum_size = Vector2(BIG_SIZE.x, 10) if big else BAR_SIZE
 	var back := StyleBoxFlat.new()
 	back.bg_color = Color(0, 0, 0, 0.6)
 	back.border_color = Color(GOLD, 0.35)
@@ -53,6 +60,22 @@ func _init() -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	box.add_child(bar)
 	custom_minimum_size = Vector2(BAR_SIZE.x, 40)
+	if big:
+		box.add_theme_constant_override("separation", 1)
+		CozyTheme.style_bar(bar, CozyTheme.ROSE)
+		exp_label = _small_text("ExpText", "", 11, CozyTheme.INK2)
+		box.add_child(exp_label)
+		custom_minimum_size = BIG_SIZE
+
+
+func _small_text(p_name: String, text: String, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.name = p_name
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	return label
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -73,6 +96,8 @@ func show_run(run: RunState) -> void:
 	var need: int = run.exp_to_next(level)
 	level_label.text = "Lv %d" % level
 	tooltip_text = "미라벨 Lv%d · 최대 레벨" % level if full else "미라벨 Lv%d · 경험치 %d / %d · 다음 레벨까지 %d" % [level, amount, need, maxi(need - amount, 0)]
+	if exp_label != null:
+		exp_label.text = "최대 레벨" if full else "경험치 %d / %d" % [amount, need]
 	var target: float = 1.0 if full else clampf(float(amount) / maxf(need, 1), 0.0, 1.0)
 	bar.max_value = 1.0
 	bar.step = 0.0

@@ -18,6 +18,8 @@ static var current: PauseMenu = null
 
 ## 지금 화면: territory · night · battle · title (타이틀: 불러오기 · 환경설정 한 장만 열고, 뒤로 = 닫힘. C-212)
 var _where: String = "territory"
+## 낮 영지에서 열었나 (밝은 종이)
+var _bright: bool = false
 ## 제목 아래 줄 「제 5일차 · 14:30」
 var _when: String = ""
 ## 메뉴 맨 아래 작은 버튼 줄 [[글, Callable, 이름], …] (영지: 사건 기록 · 집사 지침 · 서재)
@@ -74,7 +76,10 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "PausePanel"
 	panel.custom_minimum_size = Vector2(WIDTH, 0)
-	panel.add_theme_stylebox_override("panel", MoonTheme.window(0.98, 2.0))
+	_bright = _where == "territory"  # 낮 영지에서 열면 밝은 종이 (C-217)
+	if _bright:
+		panel.theme = CozyTheme.theme()
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(6.0) if _bright else MoonTheme.window(0.98, 2.0))
 	center.add_child(panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 0)
@@ -123,7 +128,7 @@ func _show(page: String) -> void:
 		_box.remove_child(child)
 		child.queue_free()
 	var head := PanelContainer.new()
-	head.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.HEAD, MoonTheme.HEAD, 0, 12))
+	head.add_theme_stylebox_override("panel", CozyTheme.head_band(12.0) if _bright else MoonTheme.box(MoonTheme.HEAD, MoonTheme.HEAD, 0, 12))
 	_box.add_child(head)
 	var titles := VBoxContainer.new()
 	head.add_child(titles)
@@ -307,8 +312,9 @@ func _box_row(body: VBoxContainer, text: String, node_name: String, on: bool, ti
 	c.tooltip_text = tip
 	c.focus_mode = Control.FOCUS_NONE
 	c.button_pressed = on
-	c.add_theme_color_override("checkbox_unchecked_color", MoonTheme.SILVER_HI)
-	c.add_theme_icon_override("unchecked", _empty_box())  # 기본 그림은 어두운 바탕에서 안 보임
+	if not _bright:
+		c.add_theme_color_override("checkbox_unchecked_color", MoonTheme.SILVER_HI)
+		c.add_theme_icon_override("unchecked", _empty_box())  # 기본 그림은 어두운 바탕에서 안 보임
 	body.add_child(c)
 	return c
 
@@ -344,7 +350,10 @@ func _button(parent: Container, text: String, node_name: String, on_press: Calla
 	b.name = node_name
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	MoonTheme.style_button(b, 8.0)
+	if _bright:
+		CozyTheme.style_button(b, CozyTheme.PAPER2, 8.0)
+	else:
+		MoonTheme.style_button(b, 8.0)
 	b.custom_minimum_size = Vector2(0, height)
 	b.add_theme_font_size_override("font_size", px)
 	b.pressed.connect(on_press)
@@ -357,7 +366,7 @@ func _text(text: String, px: int, color: Color, middle: bool = false) -> Label:
 	l.text = text
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", CozyTheme.ink(color) if _bright else color)
 	if middle:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l

@@ -4,7 +4,8 @@ extends Control
 ## 휠 확대 · 오른쪽 / 가운데 끌기 이동. 짓기 없음 · 영지민 없음. 놓인 것: 계단 (영지로) · 감옥 · 연구대 + 세바스 · 무너진 벽 (넓히면 서가 · 작업대) ·
 ## 뱀파이어 시설 3개 (피 항아리 · 피의 제단 · 소각로, 「피」 연구가 끝나면 정해진 자리에, C-201).
 ## 웹에 빗대면: 영지 지도와 같은 페이지 안에서 바꿔 끼우는 다른 「뷰 컴포넌트」 (상태는 같은 스토어 = TerritoryLogic).
-## 그림은 도형 (프로토타입). 연출 (MapCutscene)이 쓰는 배우 · 소품 칸도 여기서 그림.
+## 그림은 도트 (2026-12-23, assets/pixel/cellar/, 만드는 곳 tools/building_art/cellar.gd): 칸 하나 = 그림 32px, 그림 아래 끝 = 발자리 아래 끝.
+## 층 (아래 → 위): 이 노드 (방 · 물건 · 사람) → _dark (어둠 · 불빛 셰이더) → _glow_layer (불 · 물약처럼 빛나는 색) → _top (배지 · 외곽선 · 막대). 연출 (MapCutscene)이 쓰는 배우 · 소품 칸도 여기서 그림.
 
 ## 누른 시설: "stairs" · "jail" · "desk" · "wall" · "jar" · "altar" · "ash"
 signal object_pressed(id: String)
@@ -25,7 +26,18 @@ const BADGE_IDS: Array[String] = ["jail", "desk", "jar", "altar", "ash"]
 const SEBAS_CELL: Vector2 = Vector2(6.5, 5.6)
 ## 가운데 방과 옆방 사이 벽 줄 (x)
 const SPLIT_X: int = 10
-const TORCHES: Array[int] = [4, 8, 13]
+const TORCHES: Array[int] = [4, 8]
+## 칸 하나 = 그림 32px, 불빛 색
+const ART: float = 32.0
+const WARM := Color(1.0, 0.62, 0.28)
+const RED := Color(1.0, 0.25, 0.3)
+const BLUE := Color(0.42, 0.6, 1.0)
+const VIOLET := Color(0.62, 0.38, 1.0)
+const MINT := Color(0.35, 1.0, 0.62)
+## 꾸미기 (누를 수 없음): [그림, 칸 x (왼쪽), 발 y, 2레벨에만]
+const DECOR: Array = [["crates", 3.37, 2.0, false], ["wine", 7.88, 2.0, false], ["crates", 11.1, 8.8, true]]
+## 갇힌 사람이 서는 자리 (칸)
+const JAIL_CELLS: Array[Vector2] = [Vector2(1.9, 7.5), Vector2(2.65, 6.95), Vector2(3.35, 7.55), Vector2(2.5, 8.3), Vector2(3.1, 8.4), Vector2(1.5, 8.4), Vector2(3.45, 6.75)]
 
 var research: ResearchLogic
 var castle: CastleLogic
@@ -48,6 +60,27 @@ var props: Dictionary = {}
 var _glow: Dictionary = {}
 ## 각성 붉은 기둥 (제단 위, 남은 초, C-201)
 var _pillar_left: float = 0.0
+var _dark: Array[ColorRect] = []
+var _glow_layer: Control
+var _top: Control
+
+
+## 층은 한 번만 만듦 (setup은 저장을 불러올 때 다시 불림)
+func _init() -> void:
+	var mul: Shader = load("res://scripts/territory/cellar_light.gdshader")
+	var add := Shader.new()  # 같은 셰이더의 더하기 판 (횃불 둘레를 더 따뜻하게)
+	add.code = mul.code.replace("blend_mul", "blend_add").replace("ADD = false", "ADD = true")
+	for shader: Shader in [mul, add]:
+		var rect := ColorRect.new()
+		rect.material = ShaderMaterial.new()
+		(rect.material as ShaderMaterial).shader = shader
+		_dark.append(rect)
+	_glow_layer = _layer(_draw_glow)
+	_top = _layer(_draw_top)
+	for c: Control in [_dark[0], _dark[1], _glow_layer, _top]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(c)
 
 
 func setup(p_research: ResearchLogic, p_castle: CastleLogic) -> void:
@@ -57,15 +90,22 @@ func setup(p_research: ResearchLogic, p_castle: CastleLogic) -> void:
 	clip_contents = true
 
 
+## 자기 그리기 함수를 가진 빈 층
+func _layer(draw_it: Callable) -> Control:
+	var c := Control.new()
+	c.draw.connect(draw_it)
+	return c
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and size.x > 0 and not _fitted:
 		_fitted = true
 		center()
 
 
-## 지도 가운데가 화면 가운데에
+## 지도 가운데가 화면 가운데에 (뒷벽이 지도 위로 한 칸쯤 솟아 그만큼 아래로)
 func center() -> void:
-	origin = size / 2.0 - Vector2(W, H) * zoom_px / 2.0
+	origin = (size / 2.0 - Vector2(W, H - 1.2) * zoom_px / 2.0).round()
 	queue_redraw()
 
 
@@ -106,10 +146,10 @@ func _spot_on(id: String) -> bool:
 	return true
 
 
-## 배지 자리 (화면): 시설 위 가운데
+## 배지 자리 (화면): 시설 그림 위 가운데
 func badge_rect(id: String) -> Rect2:
 	var r: Rect2i = SPOTS[id]
-	var top: Vector2 = cell_to_screen(Vector2(r.position.x + r.size.x / 2.0, r.position.y))
+	var top := Vector2(cell_to_screen(Vector2(r.position) + Vector2(r.size) / 2.0).x, sprite_rect(id).position.y)
 	var text: String = badge_text(id)
 	var w: float = ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14.0
 	return Rect2(top + Vector2(-w / 2.0, -26), Vector2(w, 20))
@@ -147,6 +187,9 @@ func _process(delta: float) -> void:
 			_glow.erase(k)
 	_pillar_left = maxf(_pillar_left - delta, 0.0)
 	queue_redraw()  # 세바스 움직임 · 진행 막대 · 횃불 흔들림
+	_glow_layer.queue_redraw()
+	_top.queue_redraw()
+	_update_dark()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -176,12 +219,18 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## 누른 자리의 시설: 배지를 눌러도 그 시설
+## 누른 자리의 시설: 배지 · 발자리 위로 솟은 그림을 눌러도 그 시설 (앞에 있는 것부터)
 func _press_target(pos: Vector2) -> String:
 	for id: String in BADGE_IDS:
 		if _spot_on(id) and badge_rect(id).has_point(pos):
 			return id
-	return spot_at(screen_to_cell(pos))
+	var hit: String = ""
+	for id: String in PRESS_IDS:
+		var tex: Texture2D = _tex(_sprite(id))
+		var r: Rect2 = sprite_rect(id)
+		if _spot_on(id) and tex != null and r.has_point(pos) and PixelArt.opaque_at(tex, (pos - r.position) / _px()) and (hit == "" or (SPOTS[id] as Rect2i).end.y > (SPOTS[hit] as Rect2i).end.y):
+			hit = id
+	return hit if hit != "" else spot_at(screen_to_cell(pos))
 
 
 func zoom_step(dir: int, at: Vector2) -> void:
@@ -192,68 +241,257 @@ func zoom_step(dir: int, at: Vector2) -> void:
 	queue_redraw()
 
 
-# ── 그리기 (도형) ─────────────────────────────────────
+# ── 그리기 ───────────────────────────────────────────
+
+func _opened() -> bool:
+	return research != null and research.level >= 2
+
+
+## 그림 도트 하나 = 화면 몇 px
+func _px() -> float:
+	return zoom_px / ART
+
+
+static func _tex(file: String) -> Texture2D:
+	return PixelArt.texture("cellar", file)
+
+
+## 0 · 1을 번갈아 (불꽃 · 물결)
+func _beat(ms: int) -> int:
+	return int(Time.get_ticks_msec() / float(ms)) % 2
+
+
+## 시설의 지금 그림 이름 (레벨마다 다름, 움직이는 것은 두 칸)
+func _sprite(id: String) -> String:
+	match id:
+		"jail":
+			return "jail_back"
+		"wall":
+			return "rubble"
+		"jar", "altar", "ash":
+			var level: int = maxi(research.facility_level(id), 1) if research != null else 1
+			var moves: bool = id == "ash" or (id == "jar" and level == 3)
+			return "%s%d%s" % [id, level, "_b" if moves and _beat(220 if id == "ash" else 700) == 1 else ""]
+	return id
+
+
+## 시설 그림이 놓이는 화면 자리 (발자리 가운데 · 아래 끝에 맞춤)
+func sprite_rect(id: String) -> Rect2:
+	var spot: Rect2i = SPOTS[id]
+	var tex: Texture2D = _tex(_sprite(id))
+	if tex == null:
+		return Rect2(cell_to_screen(Vector2(spot.position)), Vector2(spot.size) * zoom_px)
+	return _foot_rect(tex, Vector2(spot.position.x + spot.size.x / 2.0, spot.end.y))
+
+
+## 발 자리 (칸, 아래 가운데)에 세운 그림의 화면 사각형. 도트가 어긋나지 않게 그림 px에 맞춤
+func _foot_rect(tex: Texture2D, foot: Vector2) -> Rect2:
+	var ts: Vector2 = Vector2(tex.get_size())
+	var art: Vector2 = (foot * ART - Vector2(ts.x / 2.0, ts.y)).round()
+	return Rect2(origin + art * _px(), ts * _px())
+
+
+## 그림 이름 → 그림 px 자리 (왼쪽 위)에
+func _put(file: String, x: float, y: float) -> void:
+	var tex: Texture2D = _tex(file)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(origin + Vector2(x, y) * _px(), Vector2(tex.get_size()) * _px()), false)
+
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.02, 0.04))
-	var opened: bool = research != null and research.level >= 2
-	for y in H:
-		for x in W:
-			var rect := Rect2(cell_to_screen(Vector2(x, y)), Vector2(zoom_px, zoom_px))
-			if _is_wall(x, y):
-				_wall(rect)
-			elif x > SPLIT_X and not opened:
-				draw_rect(rect, Color(0.05, 0.04, 0.06))  # 무너진 벽 너머 (아직 못 들어감)
-			else:
-				var shade: float = 0.9 + 0.1 * float((x * 7 + y * 3) % 4) / 3.0
-				draw_rect(rect, Color(0.2, 0.19, 0.22) * shade)
-				draw_rect(rect, Color(0.13, 0.12, 0.15), false, 1.0)
-	for tx: int in TORCHES:
-		if tx > SPLIT_X and not opened:
-			continue
-		var at: Vector2 = cell_to_screen(Vector2(tx + 0.5, 0.75))
-		var flick: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() / 120.0 + tx)
-		draw_circle(at, zoom_px * 0.55, Color(1.0, 0.6, 0.2, 0.08 * flick))
-		draw_circle(at, zoom_px * 0.12, Color(1.0, 0.7, 0.3) * flick)
-	_stairs()
-	_jail()
-	if not opened:
-		_rubble()
-	else:
-		_shelf()
-		_bench()
-	if _spot_on("jar"):
-		_jar(research.facility_level("jar"))
-	if _spot_on("altar"):
-		_altar(research.facility_level("altar"))
-	if _spot_on("ash"):
-		_furnace(research.facility_level("ash"))
+	_room()
 	if show_desk:
-		_desk(1.0)
-	elif props.has("lid_t"):
-		_desk(float(props.lid_t))
+		_put("rug", 4.5 * ART, 107)
+	draw_texture_rect(_tex("jail_back"), sprite_rect("jail"), false)
+	# 놓인 것 · 사람: 발이 위에 있는 것부터 (아래 것이 앞)
+	var list: Array = []  # [발 y (칸), 그리는 함수]
+	for it: Array in _objects():
+		list.append([float(it[2]), func() -> void: draw_texture_rect(it[0], it[1], false)])
 	if props.has("coffin"):
-		_coffin(props.coffin as Vector2, props.has("lid_t"))
+		var at: Vector2 = props.coffin
+		var tex: Texture2D = _tex("coffin_open" if props.has("lid_t") else "coffin")
+		list.append([at.y + 0.9, func() -> void: draw_texture_rect(tex, _foot_rect(tex, at + Vector2(0, 0.9)), false)])
+	if not show_desk and props.has("lid_t"):  # 뚜껑이 책상 자리로 올라감
+		var r: Rect2 = sprite_rect("desk")
+		r.position.y += (1.0 - float(props.lid_t)) * zoom_px * 0.8
+		list.append([5.01, func() -> void: draw_texture_rect(_tex("lid"), r, false)])
 	if show_desk and show_sebas:
-		_sebas_at_desk()
+		list.append([SEBAS_CELL.y, func() -> void: _person(PixelArt.character("sebas"), SEBAS_CELL, _sebas_bob())])
 	for id: String in actors:
 		var a: Dictionary = actors[id]
-		_actor(id, a.cell as Vector2, bool(a.get("carry", false)))
+		list.append([(a.cell as Vector2).y, func() -> void: _actor(id, a)])
+	var n: int = castle.prisoners.size() if castle != null else 0
+	for i in mini(n, JAIL_CELLS.size()):
+		var who: int = int(castle.prisoners[i].id)
+		var breath: float = float((Time.get_ticks_msec() / 900 + who) % 2)
+		list.append([JAIL_CELLS[i].y, func() -> void: _person(PixelArt.prisoner(who), JAIL_CELLS[i], breath)])
+	list.append([9.0, func() -> void: _put("jail_front", ART, 9 * ART - _tex("jail_front").get_height())])
+	list.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+	for it: Array in list:
+		(it[1] as Callable).call()
+
+
+## 바닥 · 벽 · 벽에 붙은 것
+func _room() -> void:
+	var opened: bool = _opened()
+	var last: int = W - 1 if opened else SPLIT_X  # 들어갈 수 있는 칸의 오른쪽 끝 (벽)
+	var top: Texture2D = _tex("wall_top")
+	var from: Vector2i = screen_to_cell(Vector2.ZERO) - Vector2i.ONE
+	var to: Vector2i = screen_to_cell(size) + Vector2i.ONE
+	for y in range(maxi(from.y, -4), mini(to.y, H + 3) + 1):  # 화면을 채우는 돌 (밖으로 갈수록 어두움)
+		for x in range(maxi(from.x, -4), mini(to.x, W + 3) + 1):
+			draw_texture_rect(top, Rect2(cell_to_screen(Vector2(x, y)), Vector2.ONE * zoom_px), false)
+	for y in range(1, H - 1):
+		for x in range(1, last + (0 if opened else 1)):
+			if _is_wall(x, y):
+				continue
+			var h: int = (x * 7349 + y * 9151 + x * y * 31) % 17
+			_put("floor%d" % ({3: 1, 7: 2, 12: 3, 9: 2}.get(h, 0) as int), x * ART, y * ART)
+	for x in range(1, last):
+		if x != SPLIT_X:
+			_put("wall_back", x * ART, -ART)
+	_put("wall_end", SPLIT_X * ART, 4 * ART - 40)  # 무너진 자리 위 벽 끝
+	# 벽 윗면이 바닥과 만나는 가장자리 + 벽 밑 그늘
+	var ink := Color("1b1020")
+	var rim := Color("5d5670")
+	var split: float = SPLIT_X * ART
+	_bar(30, ART, 2, 8 * ART, ink)
+	_bar(29, -20, 1, 308, rim)
+	_bar(30, 288, split - 28, 1, ink)
+	_bar(30, 289, split - 28, 1, rim)
+	_bar(split, ART, 2, 56, ink)
+	_bar(split, 6 * ART, 2, 3 * ART, ink)
+	_bar(split, 6 * ART, ART, 1, ink)
+	_bar(split, 6 * ART + 1, ART, 1, rim)
+	if opened:
+		_bar(split + 30, ART, 2, 56, ink)
+		_bar(split + 30, 6 * ART, 2, 3 * ART, ink)
+		_bar(480, ART, 2, 8 * ART, ink)
+		_bar(482, -20, 1, 308, rim)
+		_bar(split + 30, 288, 132, 1, ink)
+		_bar(split + 30, 289, 132, 1, rim)
+		_put("opened", split, 4 * ART)
+	for i in 6:
+		_bar(ART, ART + i, split - ART, 1, Color(0.08, 0.04, 0.16, 0.42 - i * 0.06))
+		if opened:
+			_bar(split + ART, ART + i, 128, 1, Color(0.08, 0.04, 0.16, 0.42 - i * 0.06))
+	_put("beam", 99, -30)
+	_put("beam", 288, -30)
+	if opened:
+		_put("beam", 352, -30)
+		_put("beam", 464, -30)
+	_put("banner", 162, -16)
+	_put("banner", 229, -16)
+	for tx: int in TORCHES:
+		_put("torch", tx * ART + 8, -8)
+
+
+## 그림 px로 색 띠
+func _bar(x: float, y: float, w: float, h: float, color: Color) -> void:
+	draw_rect(Rect2(origin + Vector2(x, y) * _px(), Vector2(w, h) * _px()), color)
+
+
+## 지금 지도에 서 있는 물건: [그림, 화면 자리, 발 y (칸), 이름] (감옥 · 사람 빼고)
+func _objects() -> Array:
+	var out: Array = []
+	for id: String in PRESS_IDS:
+		if id != "jail" and _spot_on(id):
+			var file: String = _sprite(id)
+			out.append([_tex(file), sprite_rect(id), float((SPOTS[id] as Rect2i).end.y), file])
+	if _opened():
+		for id: String in ["shelf", "bench"]:
+			out.append([_tex(id), sprite_rect(id), float((SPOTS[id] as Rect2i).end.y), id])
+	for d: Array in DECOR:
+		if d[3] and not _opened():
+			continue
+		var tex: Texture2D = _tex(d[0])
+		out.append([tex, _foot_rect(tex, Vector2(float(d[1]) + tex.get_width() / ART / 2.0, d[2])), float(d[2]), d[0]])
+	return out
+
+
+## 어둠 위에 다시 그리는 빛나는 색 (불꽃 · 물약 · 문밖 달빛)
+func _draw_glow() -> void:
+	for it: Array in _objects():
+		var lit: Texture2D = PixelArt.texture("cellar/lights", it[3])
+		if lit != null:
+			_glow_layer.draw_texture_rect(lit, it[1], false)
+	for tx: int in TORCHES:  # 불꽃
+		var lit: Texture2D = PixelArt.texture("cellar/lights", "torch")
+		if lit == null:
+			continue
+		var r := Rect2(origin + Vector2(tx * ART + 8, -8) * _px(), Vector2(lit.get_size()) * _px())
+		_glow_layer.draw_texture_rect(lit, r, false)
+	if _pillar_left > 0.0:  # 각성: 제단에서 붉은 기둥
+		var a: float = minf(_pillar_left, 0.5) * 2.0
+		var c: Vector2 = cell_to_screen(Vector2(9.0, 7.5))
+		_glow_layer.draw_rect(Rect2(c.x - zoom_px * 0.7, 0, zoom_px * 1.4, c.y), Color(0.9, 0.05, 0.1, 0.45 * a))
+		_glow_layer.draw_rect(Rect2(c.x - zoom_px * 0.25, 0, zoom_px * 0.5, c.y), Color(1.0, 0.5, 0.5, 0.6 * a))
+
+
+## 불빛 자리를 셰이더로 (그림 px)
+func _update_dark() -> void:
+	var at := PackedVector4Array()
+	var colors := PackedVector4Array()
+	var add := func(x: float, y: float, r: float, c: Color, k: float) -> void:
+		at.append(Vector4(x, y, r, k))
+		colors.append(Vector4(c.r, c.g, c.b, 1.0))
+	var tick: int = int(Time.get_ticks_msec() / 160.0)
+	for tx: int in TORCHES:
+		add.call(tx * ART + 16, 16, 120, WARM, 0.94 + 0.06 * float((tick * 7 + tx * 3) % 3))
+	add.call(64, 8, 90, BLUE, 0.8)
+	add.call(64, 34, 60, WARM, 0.5)
+	add.call(80, 208, 70, BLUE, 0.28)
+	if show_desk:
+		add.call(194, 96, 92, WARM, 0.9)
+	if _opened():
+		add.call(403, 173, 60, MINT, 0.6)
+		add.call(397, 42, 90, WARM, 0.55)
+	if research != null:
+		var altar: int = research.facility_level("altar")
+		if _spot_on("jar"):
+			add.call(192, 256, 56, RED, 0.5)
+		if _spot_on("altar"):
+			add.call(288, 234, 60 + altar * 14, VIOLET if altar == 3 else WARM, 0.75 + _pillar_left)
+		if _spot_on("ash"):
+			add.call(448, 147, 110, BLUE if research.facility_level("ash") == 3 else WARM, 0.94 + 0.06 * float(tick * 5 % 3))
+	var count: int = at.size()
+	at.resize(14)
+	colors.resize(14)
+	for rect: ColorRect in _dark:
+		var mat: ShaderMaterial = rect.material
+		mat.set_shader_parameter("origin", origin)
+		mat.set_shader_parameter("dot_px", _px())
+		mat.set_shader_parameter("light_count", count)
+		mat.set_shader_parameter("lights", at)
+		mat.set_shader_parameter("colors", colors)
+
+
+## 맨 위 층: 고른 · 가리킨 시설 외곽선, 반짝임, 배지, 연구 막대, 연출 톤
+func _draw_top() -> void:
 	for id: String in PRESS_IDS:
 		if not _spot_on(id):
 			continue
-		var r: Rect2 = Rect2(cell_to_screen(Vector2((SPOTS[id] as Rect2i).position)), Vector2((SPOTS[id] as Rect2i).size) * zoom_px)
+		var r: Rect2 = sprite_rect(id)
 		if id == selected:
-			draw_rect(r.grow(2), Color(1.0, 0.85, 0.2), false, 3.0)
+			_top.draw_rect(r.grow(2), Color(1.0, 0.85, 0.2), false, 3.0)
 		elif id == _hover:
-			draw_rect(r.grow(1), Color(1, 1, 1, 0.5), false, 2.0)
+			_top.draw_rect(r.grow(1), Color(1, 1, 1, 0.5), false, 2.0)
 		if _glow.has(id):
-			draw_rect(r.grow(3), Color(1.0, 0.8, 0.4, clampf(float(_glow[id]), 0.0, 1.0)), false, 4.0)
+			_top.draw_rect(r.grow(3), Color(1.0, 0.8, 0.4, clampf(float(_glow[id]), 0.0, 1.0)), false, 4.0)
+	if show_desk and show_sebas:
+		var at: Vector2 = cell_to_screen(SEBAS_CELL) - Vector2(0, _sebas_bob() * _px())
+		if research != null and research.current != "":
+			var bar := Rect2(at + Vector2(-zoom_px * 0.45, -zoom_px * 1.05), Vector2(zoom_px * 0.9, 6))
+			_top.draw_rect(bar, Color(0.1, 0.1, 0.1))
+			_top.draw_rect(Rect2(bar.position, Vector2(bar.size.x * research.progress(), bar.size.y)), Color(0.4, 0.85, 0.45))
+		else:
+			_text(at + Vector2(zoom_px * 0.45, -zoom_px * 0.75), "z", 14, Color(0.8, 0.8, 1.0))
 	for id: String in BADGE_IDS:
 		if _spot_on(id) and actors.is_empty():
 			_badge(id)
 	if tone.a > 0.0:
-		draw_rect(Rect2(Vector2.ZERO, size), tone)
+		_top.draw_rect(Rect2(Vector2.ZERO, size), tone)
 
 
 ## 벽 칸: 가장자리 + 가운데 방 / 옆방 사이 줄 (무너진 벽 자리는 빼고: 돌무더기 · 치우면 바닥)
@@ -263,181 +501,46 @@ func _is_wall(x: int, y: int) -> bool:
 	return x == SPLIT_X and not (SPOTS.wall as Rect2i).has_point(Vector2i(x, y))
 
 
-func _wall(rect: Rect2) -> void:
-	draw_rect(rect, Color(0.3, 0.29, 0.33))
-	draw_rect(Rect2(rect.position + Vector2(0, rect.size.y * 0.7), Vector2(rect.size.x, rect.size.y * 0.3)), Color(0.4, 0.38, 0.43))  # 앞면 (3/4 시점)
-	draw_rect(rect, Color(0.18, 0.17, 0.2), false, 1.0)
+## 세바스가 들썩인 도트 수 (연구 중이면 빠르게, 아니면 꾸벅)
+func _sebas_bob() -> float:
+	return float(_beat(260 if research != null and research.current != "" else 900))
 
 
-func _rect(id: String) -> Rect2:
-	var r: Rect2i = SPOTS[id]
-	return Rect2(cell_to_screen(Vector2(r.position)), Vector2(r.size) * zoom_px)
+## 연출 배우 (세바스 · 미라벨): 걷는 쪽을 봄. carry = 천에 싼 관을 머리 위로
+func _actor(id: String, a: Dictionary) -> void:
+	var cell: Vector2 = a.cell
+	var foot: Vector2 = cell_to_screen(cell)
+	_foot_shadow(foot)
+	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else "sebas"), foot, _px(), a)
+	if bool(a.get("carry", false)):
+		var b: Texture2D = _tex("bundle")
+		draw_texture_rect(b, _foot_rect(b, cell - Vector2(0, 0.72)), false)
 
 
-func _stairs() -> void:
-	var r: Rect2 = _rect("stairs")
-	for i in 5:
-		var h: float = r.size.y / 5.0
-		draw_rect(Rect2(r.position + Vector2(0, h * i), Vector2(r.size.x, h - 2)), Color(0.42, 0.4, 0.45).darkened(i * 0.12))
-	_text(r.get_center() + Vector2(0, 5), "계단", 12, Color(0.9, 0.88, 0.95))
-
-
-func _jail() -> void:
-	var r: Rect2 = _rect("jail")
-	draw_rect(r, Color(0.12, 0.1, 0.12))
-	var n: int = castle.prisoners.size() if castle != null else 0
-	for i in mini(n, 3):  # 갇힌 사람 (도형)
-		draw_circle(r.position + Vector2(r.size.x * (0.25 + 0.25 * i), r.size.y * 0.6), zoom_px * 0.22, Color(0.6, 0.55, 0.5))
-	var bars: int = 9
-	for i in bars + 1:
-		var x: float = r.position.x + r.size.x * i / bars
-		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0.55, 0.55, 0.6), maxf(2.0, zoom_px / 16.0))
-	draw_rect(r, Color(0.6, 0.6, 0.66), false, 3.0)
-	draw_line(r.position + r.size * Vector2(0.1, 0.15), r.position + r.size * Vector2(0.3, 0.35), Color(0.5, 0.45, 0.4), 2.0)  # 빈 사슬
-
-
-func _rubble() -> void:
-	var r: Rect2 = _rect("wall")
-	draw_rect(r, Color(0.22, 0.2, 0.2))
-	for i in 6:
-		var at: Vector2 = r.position + r.size * Vector2(0.2 + 0.6 * float(i % 2), 0.12 + 0.16 * i)
-		draw_circle(at, zoom_px * (0.18 + 0.05 * float(i % 3)), Color(0.45, 0.42, 0.4))
-	draw_line(r.position + Vector2(r.size.x * 0.1, 0), r.position + Vector2(r.size.x * 0.9, r.size.y), Color(0.12, 0.1, 0.1), 2.0)
-
-
-func _shelf() -> void:
-	var r: Rect2 = _rect("shelf")
-	draw_rect(r, Color(0.36, 0.24, 0.14))
-	for i in 10:
-		draw_rect(Rect2(r.position + Vector2(r.size.x * (0.04 + 0.095 * i), r.size.y * 0.15), Vector2(r.size.x * 0.06, r.size.y * 0.7)), Color.from_hsv(0.05 * i, 0.5, 0.55))
-
-
-func _bench() -> void:
-	var r: Rect2 = _rect("bench")
-	draw_rect(r.grow(-zoom_px * 0.15), Color(0.4, 0.28, 0.17))
-	draw_circle(r.get_center() + Vector2(-zoom_px * 0.3, -zoom_px * 0.1), zoom_px * 0.15, Color(0.4, 0.8, 0.6, 0.8))  # 플라스크
-
-
-## 피 항아리 (C-201): 1 = 항아리 하나 · 2 = 큰 항아리 둘 · 3 = 돌 저수조
-func _jar(level: int) -> void:
-	var r: Rect2 = _rect("jar")
-	var z: float = zoom_px
-	if level >= 3:
-		draw_rect(r.grow(-z * 0.1), Color(0.42, 0.4, 0.46))
-		draw_rect(r.grow(-z * 0.32), Color(0.5, 0.03, 0.08))
-		var wave: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 600.0)
-		draw_line(r.position + Vector2(z * 0.5, z * (0.7 + 0.1 * wave)), r.position + Vector2(z * 1.2, z * (0.7 + 0.1 * wave)), Color(0.85, 0.2, 0.25, 0.7), 2.0)
+## 사람 한 명: 발밑 그림자 + 그림 (up = 위로 들썩인 도트 수)
+func _person(tex: Texture2D, cell: Vector2, up: float) -> void:
+	if tex == null:
 		return
-	var spots := PackedVector2Array([Vector2(1.0, 1.1)] if level == 1 else [Vector2(0.55, 1.1), Vector2(1.45, 1.1)])
-	var k: float = 0.42 if level == 1 else 0.46
-	for s in spots:
-		var c: Vector2 = r.position + s * z
-		draw_circle(c, z * k, Color(0.45, 0.24, 0.16))
-		draw_circle(c + Vector2(-z * 0.12, -z * 0.1), z * k * 0.45, Color(0.6, 0.35, 0.24))
-		draw_rect(Rect2(c + Vector2(-z * 0.22, -z * (k + 0.16)), Vector2(z * 0.44, z * 0.2)), Color(0.36, 0.18, 0.12))
-		draw_rect(Rect2(c + Vector2(-z * 0.17, -z * (k + 0.13)), Vector2(z * 0.34, z * 0.08)), Color(0.7, 0.05, 0.1))
-
-
-## 피의 제단 (C-201): 돌 받침 + 피 그릇, 레벨만큼 촛불이 늘고 3레벨은 초승달
-func _altar(level: int) -> void:
-	var r: Rect2 = _rect("altar")
-	var z: float = zoom_px
-	var stone: Color = [Color(0.4, 0.38, 0.43), Color(0.42, 0.16, 0.18), Color(0.2, 0.16, 0.32)][level - 1]
-	draw_rect(Rect2(r.position + Vector2(z * 0.1, z * 1.2), Vector2(z * 1.8, z * 0.65)), stone.darkened(0.3))
-	draw_rect(Rect2(r.position + Vector2(z * 0.25, z * 0.7), Vector2(z * 1.5, z * 0.6)), stone)
-	var c: Vector2 = r.position + Vector2(z, z * 0.85)
-	draw_circle(c, z * 0.28, Color(0.65, 0.5, 0.22))
-	draw_circle(c, z * 0.2, Color(0.7, 0.04, 0.1))
-	for i in level * 2:
-		var x: float = z * (0.35 + 1.3 * float(i) / float(level * 2 - 1))
-		draw_rect(Rect2(r.position + Vector2(x - z * 0.04, z * 1.25), Vector2(z * 0.08, z * 0.25)), Color(0.9, 0.86, 0.75))
-		draw_circle(r.position + Vector2(x, z * 1.2), z * 0.07, Color(1.0, 0.7, 0.3))
-	if level >= 3:
-		draw_arc(r.position + Vector2(z, z * 0.35), z * 0.25, 0.3, PI - 0.3, 12, Color(0.85, 0.85, 1.0), maxf(2.0, z * 0.07))
-	if _pillar_left > 0.0:  # 각성
-		var a: float = minf(_pillar_left, 0.5) * 2.0
-		draw_rect(Rect2(c.x - z * 0.7, 0, z * 1.4, c.y), Color(0.9, 0.05, 0.1, 0.45 * a))
-		draw_rect(Rect2(c.x - z * 0.25, 0, z * 0.5, c.y), Color(1.0, 0.5, 0.5, 0.6 * a))
-
-
-## 소각로 (C-201): 벽돌 화덕 + 불, 3레벨은 재만 남는 잿빛 불
-func _furnace(level: int) -> void:
-	var r: Rect2 = _rect("ash")
-	var z: float = zoom_px
-	draw_rect(r.grow(-z * 0.12), Color(0.42, 0.24, 0.2) if level < 3 else Color(0.36, 0.36, 0.4))
-	draw_rect(Rect2(r.position + Vector2(z * 0.7, 0), Vector2(z * 0.6, z * 0.35)), Color(0.28, 0.2, 0.2))  # 굴뚝
-	draw_rect(Rect2(r.position + Vector2(z * 0.45, z * 0.8), Vector2(z * 1.1, z * 0.85)), Color(0.08, 0.05, 0.05))
-	var flick: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() / 110.0)
-	var fire: Color = Color(1.0, 0.5, 0.15) if level < 3 else Color(0.7, 0.85, 0.95)
-	for i in level + 1:
-		draw_circle(r.position + Vector2(z * (0.65 + 0.7 * float(i) / float(level)), z * 1.4), z * 0.18 * flick, fire)
-
-
-## 연구대 = 관 뚜껑 책상. t < 1이면 연출 중 (뚜껑이 다리 위로 올라가는 중)
-func _desk(t: float) -> void:
-	var r: Rect2 = _rect("desk")
-	var rise: float = (1.0 - t) * zoom_px * 0.8
-	var c: Vector2 = r.get_center() + Vector2(0, rise)
-	var w: float = r.size.x * 0.48
-	var h: float = r.size.y * 0.36
-	if t >= 1.0:
-		for leg: Vector2 in [Vector2(-0.8, 0.9), Vector2(0.8, 0.9)]:  # 다리
-			draw_line(c + Vector2(w * leg.x, h * 0.6), c + Vector2(w * leg.x, h * 1.3), Color(0.3, 0.2, 0.12), maxf(2.0, zoom_px / 10.0))
-	var lid := PackedVector2Array([c + Vector2(-w, -h * 0.4), c + Vector2(-w * 0.6, -h), c + Vector2(w * 0.6, -h), c + Vector2(w, -h * 0.4),
-		c + Vector2(w * 0.8, h), c + Vector2(-w * 0.8, h)])  # 관 뚜껑 (여섯모)
-	draw_colored_polygon(lid, Color(0.3, 0.12, 0.14))
-	lid.append(lid[0])
-	draw_polyline(lid, Color(0.6, 0.45, 0.2), 2.0)
-	if t >= 1.0:
-		draw_circle(c + Vector2(w * 0.55, -h * 0.4), zoom_px * 0.08, Color(1.0, 0.85, 0.4))  # 촛불
-		draw_rect(Rect2(c + Vector2(-w * 0.4, -h * 0.3), Vector2(w * 0.5, h * 0.6)), Color(0.85, 0.8, 0.65))  # 펼친 책
-
-
-func _coffin(cell: Vector2, open_lid: bool) -> void:
-	var c: Vector2 = cell_to_screen(cell)
-	var w: float = zoom_px * 0.9
-	var h: float = zoom_px * 0.4
-	draw_rect(Rect2(c - Vector2(w, h) / 2.0, Vector2(w, h)), Color(0.2, 0.08, 0.1) if open_lid else Color(0.3, 0.12, 0.14))
-
-
-func _sebas_at_desk() -> void:
-	var busy: bool = research != null and research.current != ""
-	var bob: float = sin(Time.get_ticks_msec() / (250.0 if busy else 900.0)) * zoom_px * (0.05 if busy else 0.02)
-	var at: Vector2 = cell_to_screen(SEBAS_CELL) + Vector2(0, bob)
-	_figure(at, Color(0.12, 0.12, 0.16), Color(0.85, 0.82, 0.78))
-	if busy:
-		var bar := Rect2(at + Vector2(-zoom_px * 0.45, -zoom_px * 1.05), Vector2(zoom_px * 0.9, 6))
-		draw_rect(bar, Color(0.1, 0.1, 0.1))
-		draw_rect(Rect2(bar.position, Vector2(bar.size.x * research.progress(), bar.size.y)), Color(0.4, 0.85, 0.45))
-	else:
-		_text(at + Vector2(zoom_px * 0.4, -zoom_px * 0.6), "z", 14, Color(0.8, 0.8, 1.0))
-
-
-## 연출 배우 (세바스 · 미라벨). carry = 천에 싼 관을 멤
-func _actor(id: String, cell: Vector2, carry: bool) -> void:
-	var at: Vector2 = cell_to_screen(cell)
-	if id == "mirabel":
-		_figure(at, Color(0.35, 0.08, 0.14), Color(0.95, 0.9, 0.92))
-	else:
-		_figure(at, Color(0.12, 0.12, 0.16), Color(0.85, 0.82, 0.78))
-	if carry:
-		draw_rect(Rect2(at + Vector2(-zoom_px * 0.5, -zoom_px * 0.95), Vector2(zoom_px, zoom_px * 0.3)), Color(0.55, 0.52, 0.48))
-
-
-## 사람 도형: 몸 (네모) + 머리 (동그라미)
-func _figure(at: Vector2, body: Color, head: Color) -> void:
-	draw_rect(Rect2(at + Vector2(-zoom_px * 0.2, -zoom_px * 0.45), Vector2(zoom_px * 0.4, zoom_px * 0.5)), body)
-	draw_circle(at + Vector2(0, -zoom_px * 0.6), zoom_px * 0.16, head)
+	_foot_shadow(cell_to_screen(cell))
+	var r: Rect2 = _foot_rect(tex, cell)
+	r.position.y -= up * _px()
+	draw_texture_rect(tex, r, false)
 
 
 func _badge(id: String) -> void:
 	var r: Rect2 = badge_rect(id)
-	draw_rect(r, Color(0.08, 0.07, 0.1, 0.9))
-	draw_rect(r, Color(0.8, 0.65, 0.35), false, 1.0)
+	_top.draw_rect(r, Color(0.08, 0.07, 0.1, 0.9))
+	_top.draw_rect(r, Color(0.8, 0.65, 0.35), false, 1.0)
 	_text(r.get_center() + Vector2(0, 5), badge_text(id), 13, Color(1.0, 0.92, 0.75))
 
 
 func _text(at: Vector2, text: String, font_size: int, color: Color) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(font, at - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	_top.draw_string(font, at - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+func _foot_shadow(foot: Vector2) -> void:
+	draw_set_transform(foot - Vector2(0, _px()), 0.0, Vector2(1.0, 0.34))
+	draw_circle(Vector2.ZERO, 10.0 * _px(), Color(0.08, 0.04, 0.16, 0.45))
+	draw_set_transform(Vector2.ZERO)

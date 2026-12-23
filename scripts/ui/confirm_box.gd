@@ -21,6 +21,8 @@ var _on_no: Callable
 var _closed: bool = false
 ## 창을 띄운 화면: 화면이 바뀌면 (밤 지도 → 영지 …) 아무것도 안 하고 닫힘
 var _scene: Node = null
+## 밝은 종이로 그릴까 (낮 영지 위에서만, C-216): 띄운 화면의 bright_windows()가 정함. 밤 · 시작 화면은 어두운 쪽
+var _bright: bool = false
 
 
 ## 목적격 조사만 (을 / 를): 한글은 받침, 숫자는 읽는 소리 (7 = 칠 → 을), 그 밖엔 를
@@ -49,6 +51,7 @@ static func ask(question: String, notes: Array = [], on_yes: Callable = Callable
 	c.name = "ConfirmBox"
 	c._on_yes = on_yes
 	c._on_no = on_no
+	c._bright = tree.current_scene != null and tree.current_scene.has_method("bright_windows") and bool(tree.current_scene.call("bright_windows"))
 	c._build(question, notes, opts)
 	c._scene = tree.current_scene
 	tree.root.add_child(c)
@@ -85,7 +88,9 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0) if _bright else style)
+	if _bright:
+		panel.theme = CozyTheme.theme()
 	panel.custom_minimum_size = Vector2(float(opts.get("width", 400)), 0)
 	center.add_child(panel)
 	box = VBoxContainer.new()
@@ -106,7 +111,7 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.add_theme_font_size_override("font_size", 13)
-		line.add_theme_color_override("font_color", Color(0.78, 0.75, 0.85))
+		line.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else Color(0.78, 0.75, 0.85))
 		box.add_child(line)
 	for extra: Control in opts.get("extra", []):
 		box.add_child(extra)
@@ -116,6 +121,8 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	box.add_child(buttons)
 	if not opts.get("no_only", false):
 		yes_button = _button(String(opts.get("yes_text", "예")), String(opts.get("yes_name", "ConfirmYes")))
+		if _bright:
+			CozyTheme.style_button(yes_button, CozyTheme.MINT)
 		yes_button.pressed.connect(func() -> void: close(true))
 		buttons.add_child(yes_button)
 	no_button = _button(String(opts.get("no_text", "아니오")), String(opts.get("no_name", "ConfirmNo")))

@@ -3,6 +3,7 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_test_preset.gd
 
 const PRESET: String = "res://data/run/test_mid_day6.json"
+const SOLO: String = "res://data/run/test_solo_day1.json"
 const PLAN: String = "res://data/run/stage1_field.tres"
 
 var _failures: int = 0
@@ -33,8 +34,28 @@ func _initialize() -> void:
 	_check(t.shop.market.on() and t.shop.market.wanted.size() == 2 and t.shop.market.offered(), "상점이 있어 시세 · 계약 제안이 바로 보임 (C-187)")
 	var report: Array[String] = run.run_day()
 	_check(report is Array and t.book.people.size() >= 20, "start_day · run_day() 한 번 (보고 %d줄, 영지민 %d)" % [report.size(), t.book.people.size()])
+	_check_solo()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 1일차 · 혼자 하기: 새 게임 그대로 + 안내 · 연출 없음, 저장해도 남음
+func _check_solo() -> void:
+	print("[테스트 영지 · 1일차 · 혼자 하기]")
+	var run := RunState.new(load(PLAN))
+	run.start()
+	var fresh: int = run.territory.buildings.size()
+	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(SOLO))
+	_check(warn.is_empty() and TestPreset.list().any(func(p: Dictionary) -> bool: return p.path == SOLO), "메뉴에 한 줄 · 경고 없음")
+	var loaded: RunState = RunState.from_dict(load(PLAN), JSON.parse_string(JSON.stringify(run.to_dict())))
+	for r: RunState in [run, loaded]:
+		var t: TerritoryLogic = r.territory
+		_check(r.territory_day() == 1 and t.minute == 0 and r.prologue and r.opening.active() and t.buildings.size() == fresh and t.book.people.size() == run.territory.book.people.size(),
+			"1일 06:00 · 새 게임 영지 그대로 · 서장 퀘스트 진행 중")
+		_check(not t.guide_on and t.audit.ledger_told and r.field_flags.has(TestPreset.NO_CUTSCENES), "안내 꺼짐 · 장부 대화 없음 · 연출 없음 표시")
+		t.day = 2
+		_check(r.cellar_due() and not r.cellar_scene_due(), "2일: 지하실은 연출 없이 열림")
+		t.day = 1
 
 
 func _check_state(run: RunState, when: String) -> void:

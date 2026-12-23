@@ -16,5 +16,10 @@
 	"laugh": "res://assets/portraits/mirabel_laugh.png",
 	"otto": "res://assets/portraits/otto.png",
 	"luka": "res://assets/portraits/luka.png",
-	"bram": "res://assets/portraits/bram.png"
+	"bram": "res://assets/portraits/bram.png",
+	"merchant": "res://assets/portraits/merchant.png",
+	"merchant_happy": "res://assets/portraits/merchant_happy.png",
+	"merchant_sorry": "res://assets/portraits/merchant_sorry.png",
+	"cart": "res://assets/portraits/cart.png",
+	"cart_happy": "res://assets/portraits/cart_happy.png"
 }

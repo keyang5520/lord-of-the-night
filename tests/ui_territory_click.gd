@@ -219,6 +219,7 @@ func _run() -> void:
 	root.find_child("MenuLog", true, false).pressed.emit()
 	await process_frame
 	_check(root.find_child("PausePanel", true, false) == null and not paused and hud.popup.visible, "메뉴의 「사건 기록」 → 기록 창 · 게임 다시 흐름")
+	await _test_log_spot(scene)
 	hud.close_popup()
 	_check(_rect(grid).size == Vector2(1152, 648), "지도가 창 전체 (C-006)")
 	_check(not scene._select_panel.visible, "아무것도 안 고르면 오른쪽 선택 창 없음")
@@ -551,7 +552,7 @@ func _run() -> void:
 	_check(not scene._in_cellar and scene._grid.visible and scene._tabs.dock_panel.visible, "[영지로] → 영지 지도 · 짓기 버튼")
 	scene._open_view("")
 	await _click(_cell(grid, Vector2(24.5, 14.5)))
-	_check(scene._prompt.text.begins_with("빈 땅") and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 + 안내 말풍선 (%s)" % scene._prompt.text)
+	_check(scene._prompt.text == "" and not scene._select_panel.visible, "빈 땅 클릭 → 선택 창 닫힘 · 안내 글 없음 (%s)" % scene._prompt.text)
 
 	# ⑥ 건물 묶음 「주거」 → 위로 목록 → 「오두막」
 	print("[건설 탭]")
@@ -777,7 +778,7 @@ func _run() -> void:
 	_check(scene._tabs.dock_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 9개가 아래 바 · 화면 안에 한 줄로 (C-180, %s)" % head_rect)
 	var food_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "food")[0][2]
 	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
-	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 「● 새로」
+	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 이름만
 	await _press(scene._tabs.chip_buttons["food"])
 	await process_frame
 	_check(not food_ids.has("smokehouse") and scene._tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 「먹거리」 칩에 안 보임 (C-177)")
@@ -798,7 +799,7 @@ func _run() -> void:
 	scene._tabs.refresh()
 	await process_frame
 	var shop_item: Button = scene._tabs.build_panel.find_child("BuildItem_shop", true, false)
-	_check(shop_item != null and not shop_item.is_queued_for_deletion() and shop_item.text.contains("● 새로"), "상인 [좋다] → 「마을」 칩에 상점 「● 새로」 (%s)" % (shop_item.text if shop_item != null else "없음"))
+	_check(shop_item != null and not shop_item.is_queued_for_deletion() and not shop_item.text.contains("새로"), "상인 [좋다] → 「마을」 칩에 상점, 이름만 (%s)" % (shop_item.text if shop_item != null else "없음"))
 	if not had_shop:  # 뒤의 상점 테스트 (_test_shop)가 처음부터 보게 되돌림
 		scene._t.unlocks.opened.erase("shop")
 		scene._t.unlocks.fresh.erase("shop")
@@ -933,7 +934,7 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-## 왼쪽 아래 「영주」 동그라미 (C-092): 펼침 · 창 · 칙령 낮에 바꿈 · 장비 · ● · Esc · 바깥 클릭 · C · 아이콘 크기
+## 왼쪽 위 「영주」 탭 (C-092 · C-218): 펼침 · 창 · 칙령 낮에 바꿈 · 장비 · ● · Esc · 바깥 클릭 · C · 아이콘 크기
 func _test_lord_menu(scene: Control) -> void:
 	print("[영주 메뉴 C-092]")
 	var menu: LordMenu = scene._lord_menu
@@ -947,8 +948,11 @@ func _test_lord_menu(scene: Control) -> void:
 		sizes.append(b.size)
 	_check(sizes.all(func(v: Vector2) -> bool: return v == sizes[0]), "아래 바 버튼 다 같은 크기 (C-180, %s)" % [sizes])
 	var lord_r: Rect2 = _rect(menu.lord_button)
-	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 12.0 and lord_r.end.y >= 648.0 - 40.0 and lord_r.end.y <= 648.0 and lord_r.size.x >= 52.0,
-		"왼쪽 아래 구석에 영주 동그라미 (%s)" % lord_r)
+	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 20.0 and lord_r.position.y <= 20.0 and lord_r.size.x >= 72.0,
+		"왼쪽 위 구석에 큰 영주 동그라미 (%s)" % lord_r)
+	var card_r: Rect2 = _rect(menu.card)
+	_check(card_r.position.x >= 0.0 and card_r.position.y >= 0.0 and card_r.encloses(lord_r) and card_r.encloses(_rect(menu.level_badge))
+		and not card_r.intersects(_rect(scene._hud.res_strip)) and not card_r.intersects(_rect(scene._tabs.dock_panel)), "영주 탭이 자원 바 · 아래 바와 안 겹침 (C-218, %s · 자원 바 %s)" % [card_r, _rect(scene._hud.res_strip)])
 	_check(not menu.is_open(), "처음엔 접혀 있음")
 	# 동료 없음 → 작은 동그라미 3개
 	var saved_recruits: Array[String] = run.recruited.duplicate()
@@ -963,9 +967,9 @@ func _test_lord_menu(scene: Control) -> void:
 	for id: String in ["inventory", "edicts", "status", "companions"]:
 		if (menu.item_buttons[id] as Button).is_visible_in_tree():
 			shown.append(id)
-	_check(menu.expanded() and shown == ["inventory", "edicts", "status", "companions"], "영주 → 위로 인벤토리 · 칙령 · 상태창 · 동료 (동료가 없어도 4개, C-115, %s)" % [shown])
-	_check(_rect(menu.item_buttons.inventory).end.y <= lord_r.position.y and _rect(menu.item_buttons.status).end.y <= _rect(menu.item_buttons.inventory).position.y,
-		"작은 동그라미는 영주 위로 아래부터 차례로")
+	_check(menu.expanded() and shown == ["inventory", "edicts", "status", "companions"], "영주 → 아래로 인벤토리 · 칙령 · 상태창 · 동료 (동료가 없어도 4개, C-115, %s)" % [shown])
+	_check(_rect(menu.item_buttons.inventory).position.y >= card_r.end.y and _rect(menu.item_buttons.status).position.y >= _rect(menu.item_buttons.inventory).end.y
+		and _rect(menu.item_buttons.book).end.y <= _rect(scene._tabs.dock_panel).position.y, "작은 동그라미는 영주 탭 아래로 위부터 차례로, 아래 바와 안 겹침")
 	await _press(menu.item_buttons.companions)
 	await process_frame
 	var none_label: Label = menu.window.find_child("CompanionsEmpty", true, false) as Label
@@ -1007,8 +1011,13 @@ func _test_lord_menu(scene: Control) -> void:
 	_check((menu._dots.edicts as Control).visible and not (menu._dots.lord as Control).visible, "새 칙령 → 칙령 ● (창이 열려 있으면 영주 ●는 숨김)")
 	await _press(menu.item_buttons.edicts)
 	await process_frame
-	var altar_title: Label = menu.window.find_child("AltarTitle", true, false)
-	_check(not (menu._dots.edicts as Control).visible and altar_title != null and altar_title.text == "칙령 제단", "칙령 창을 열면 ● 사라짐 · 「칙령 제단」 제목 (C-113)")
+	_check(not (menu._dots.edicts as Control).visible and menu._title.text == "칙령 제단" and menu.window.find_child("AltarTitle", true, false) == null, "칙령 창을 열면 ● 사라짐 · 머리 띠 제목 「칙령 제단」 (C-221)")
+	await process_frame
+	var edict_r: Rect2 = _rect(menu.window)
+	var hint_r: Rect2 = _rect(menu.window.find_child("EdictHint", true, false))
+	_check(edict_r.position.y >= 0 and edict_r.end.y <= 648 and edict_r.end.x <= 1152 and hint_r.end.y <= edict_r.end.y and menu._scroll.scroll_vertical == 0
+		and _rect(menu.window.find_child("Drawer_stone_roads", true, false)).end.y <= hint_r.position.y, "제단 · 서랍 · 설명 칸이 굴리지 않고 한눈에 (C-221, %s)" % edict_r)
+	_check(_small_text(menu.window) == "", "칙령 창 글은 13 아래로 없음 (%s)" % _small_text(menu.window))
 	var speed: float = t.road_speed()
 	if run.edicts.size() >= run.edict_slots():
 		run.edict_set.equipped.pop_back()
@@ -1133,7 +1142,7 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	var lord_r: Rect2 = _rect(menu.lord_button)
 	var lv: int = int(run.levels.get("lord", 1))
 	_check(badge != null and badge.is_visible_in_tree() and badge_r.position.x >= lord_r.end.x and absf(badge_r.get_center().y - lord_r.get_center().y) <= 2.0
-		and badge.level_label.text == "Lv %d" % lv, "영지 왼쪽 아래: 영주 동그라미 오른쪽에 레벨 패 「Lv %d」 (%s · 동그라미 %s)" % [lv, badge_r, lord_r])
+		and badge.level_label.text == "Lv %d" % lv, "영지 왼쪽 위: 영주 동그라미 오른쪽에 레벨 패 「Lv %d」 (%s · 동그라미 %s)" % [lv, badge_r, lord_r])
 	_check(badge != null and badge.tooltip_text.contains("미라벨 Lv%d · 경험치 %d / %d" % [lv, int(run.exp.get("lord", 0)), run.exp_to_next(lv)]), "레벨 패 툴팁: %s" % (badge.tooltip_text if badge != null else "?"))
 	await _click(badge_r.get_center())
 	await process_frame
@@ -1165,7 +1174,8 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	_check(screen.visible and not menu.window.visible and r.size.x > r.size.y * 1.6 and r.position.x >= 0 and r.end.x <= 1152 and r.end.y <= 648,
 		"영주 → 상태창: 가로 큰 창이 화면 안 (%s)" % r)
 	_check(screen.find_child("StatusName", true, false) != null and screen.find_child("AwakenBig", true, false) != null and screen.find_child("StatusStats", true, false) != null
-		and screen.find_child("ExpBar", true, false) != null, "오른쪽 정보: 이름 · 능력치 · 경험치 · [영주 각성]")
+		and screen.find_child("ExpBar", true, false) != null and screen.find_child("StatusDetails", true, false) != null, "오른쪽 정보: 이름 · 능력치 · 경험치 · 자세히 · [영주 각성]")
+	_check(_small_text(screen) == "", "상태창 글은 13 아래로 없음 (%s)" % _small_text(screen))
 	var shown: int = screen.circles.filter(func(c: Button) -> bool: return c.visible).size()
 	_check(shown == 5 and screen.circles[4].disabled and screen.circles[3].text == "+" and (screen.slot_buttons.weapon as Button).text == "+",
 		"무대: 스킬 동그라미 4개 + 5번째 자물쇠, 빈 칸 「+」, 빈 무기 칸 「+」")
@@ -1271,6 +1281,14 @@ func _find_exact(parent: Node, text: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+## 13보다 작은 글자 하나 (없으면 "", ★ 표시는 빼고, C-221)
+func _small_text(parent: Node) -> String:
+	for node: Node in parent.find_children("*", "Control", true, false):
+		if (node is Label or node is Button) and (node as Control).is_visible_in_tree() and String(node.get("text")).replace("★", "") != "" and (node as Control).get_theme_font_size("font_size") < 13:
+			return String(node.get("text"))
+	return ""
 
 
 func _has_text(parent: Node, part: String) -> bool:
@@ -1661,6 +1679,47 @@ func _test_fell(scene: Control) -> void:
 		_check(scene._mode == scene.Mode.SELECT, "빈 곳 오른쪽 클릭 → 도구 내려놓기")
 
 
+## C-219 사건 기록: 왼쪽 아래, 다른 창 · 안내 줄과 안 겹침 (글이 길고 많을 때 · 카드 창 · 건물 창이 열렸을 때도)
+func _test_log_spot(scene: Control) -> void:
+	print("[사건 기록 왼쪽 아래 C-219]")
+	var hud: TerritoryHud = scene._hud
+	var tabs: TerritoryTabs = scene._tabs
+	var events: Array = scene._events.duplicate()
+	var origin: Vector2 = scene._grid.origin
+	for i in 40:
+		scene._log("한스가 벌목장에서 나무 10을 벴다")
+	hud.refresh()
+	for state: String in ["그냥", "카드 창", "건물 창"]:
+		if state == "카드 창":
+			tabs.toggle("build")
+		elif state == "건물 창":
+			tabs.toggle("")
+			scene._focus_building(int(scene._t.buildings[0].uid))
+		if not hud.log_visible():
+			hud.open_log()
+		scene._prompt.text = "안내 (%s): 오두막 완공! 누가 일할까요? (빈 칸 「+」) 아가씨, 어서 골라 주시지요." % state
+		for i in 4:
+			await process_frame
+		var log_r: Rect2 = _rect(hud.popup)
+		var hit: PackedStringArray = []
+		for other: Control in [tabs.dock_panel, tabs.build_panel, tabs.urgent, scene._prompt_panel, scene._lord_menu.card, scene._select_panel, scene._todo_panel, hud.res_strip]:
+			if other.is_visible_in_tree() and log_r.intersects(_rect(other)):
+				hit.append(str(other.name))
+		_check(log_r.position.x <= 10.0 and log_r.get_center().y > 200.0 and Rect2(0, 0, 1152, 648).encloses(log_r) and hit.is_empty(),
+			"%s: 왼쪽에 · 화면 안 · 안 겹침 (%s %s)" % [state, log_r, hit])
+	scene._close_selection()
+	hud.close_popup()
+	hud.open_log()
+	scene._lord_menu.expand()
+	_check(not hud.popup.visible, "영주 메뉴를 펼치면 사건 기록은 닫힘")
+	scene._lord_menu.close()
+	scene._prompt.text = ""
+	scene._events.assign(events)
+	scene._grid.set_origin(origin)
+	hud.refresh()
+	await process_frame
+
+
 ## C-102 아이콘 줄 위 쌓기 줄: 급한 일 알약 1층 · 안내 2층 (안 겹침), 알약이 없으면 안내가 1층, 카드 창이 열리면 둘 다 그 위
 func _test_dock_stack(scene: Control) -> void:
 	print("[쌓기 줄 C-102]")
@@ -1699,8 +1758,8 @@ func _test_resident_manager(scene: Control) -> void:
 	var title: Label = manager.find_child("ManagerTitle", true, false)
 	_check(title.text == "영지민" and title.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and absf(_rect(title).get_center().x - _rect(manager).get_center().x) < 24.0,
 		"제목 「영지민」 가운데 · 숫자 없음")
-	_check(manager.find_child("MoodMapToggle", true, false) == null and not scene._hud._overlay_buttons.has("mood"), "기분 지도 버튼 없음 (관리창 · 시계 아래)")
-	_check(not scene._hud._overlay_buttons.has("lodging") and not scene._hud._overlay_buttons.has("range") and scene._hud._overlay_buttons.has("mana"), "시계 아래 「숙소 거리」 · 「범위」 버튼 없음, 마력선만 (C-108 · C-109)")
+	_check(manager.find_child("MoodMapToggle", true, false) == null, "기분 지도 버튼 없음 (관리창)")
+	_check(scene._hud._countdown.get_parent().get_child_count() == 2 and scene._hud.map_button.get_parent() == scene._hud._countdown.get_parent(), "시계 상자 아래 줄: 달력 · 지도 (M)뿐 (마력선 없음, C-222)")
 	_check(scene._tabs.build_panel.find_children("*", "CheckButton", true, false).is_empty(), "건설 창에 「범위 보기」 없음 (C-109)")
 	# 솜씨를 섞어 둠 (끝나면 되돌림): 두 종류 · 별 1~3 · 넷 중 하나는 솜씨 없음, 맨 끝 사람은 노는 사람
 	var saved: Dictionary = {}
@@ -2690,6 +2749,14 @@ func _test_journal(scene: Control) -> void:
 	(w.find_child("JournalPin", true, false) as Button).pressed.emit()
 	await process_frame
 	_check(bool(q.info("sq_v_goblin").pinned) != pinned, "[할 일 상자에 고정] / [고정 풀기]")
+	for id: String in JournalWindow.TABS:  # 읽기 편하게 (C-221): 작은 글 없음 · 창 밖으로 안 넘침
+		w.show_tab(id)
+		await process_frame
+		await process_frame
+		var panel: Control = w.find_child("JournalPanel", true, false)
+		var labels: Array[Node] = w.find_children("*", "Label", true, false)
+		_check(labels.all(func(l: Node) -> bool: return (l as Label).get_theme_font_size("font_size") >= JournalWindow.TAG), "일지 %s: 글 %d 이상" % [id, JournalWindow.TAG])
+		_check(labels.all(func(l: Node) -> bool: return (l as Label).get_global_rect().end.x <= panel.get_global_rect().end.x) and root.get_visible_rect().encloses(panel.get_global_rect()), "일지 %s: 창 안에 다 들어옴" % id)
 	await _key(KEY_ESCAPE)
 	await process_frame
 	_check(not is_instance_valid(scene._journal), "Esc → 닫힘")

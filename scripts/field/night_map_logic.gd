@@ -1340,6 +1340,21 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	_west_only_pins(events)
 
 
+## 낮에 보는 지도 (C-222): 나가기 전에 이미 정해져 있는 핀만 — 강한 몹 · 핵심부 · 흔적 · 포탈 거점 (서장이면 고정 핀). 무작위 무리는 밤마다 새로 정해지니 놓지 않음
+func place_known_pins() -> void:
+	if west_only:
+		place_pins()  # 서장은 고정 핀뿐 (무작위 핀은 _west_only_pins가 지움)
+		return
+	pins.clear()
+	var events: Array[NightEventData] = []
+	_place_strong(events)
+	_place_clues(events)
+	for at: String in pins:
+		if String(pins[at].kind) == "clue":  # 지키는 무리가 있을지는 그 밤에 정해짐
+			pins[at].battles = []
+	_place_bases(events)
+
+
 ## 핀 종류 → 비율 묶음 (C-110 · C-117): 전투 (사냥) · 강적 · 글 이벤트 · 채집 · 보물. 그 밖 (샘 · 행상 · 정찰 …) = 특별
 const FILL_KINDS: Dictionary = {"battle": ["beast", "bandit", "ruin", "church", "patrol"], "elite": ["elite"], "event": ["event", "traveler"], "gather": ["gather"], "treasure": ["treasure"]}
 

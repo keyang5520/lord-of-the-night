@@ -39,7 +39,8 @@ func _ready() -> void:
 	style.border_color = GOLD
 	style.set_border_width_all(1)
 	style.set_content_margin_all(14)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme = CozyTheme.day_theme()  # 낮 영지: 밝은 종이 (C-217)
+	_panel.add_theme_stylebox_override("panel", CozyTheme.window(14.0) if CozyTheme.day() else style)
 	add_child(_panel)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
@@ -67,7 +68,7 @@ func _clear(head: String) -> void:
 	l.text = head
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 14)
-	l.add_theme_color_override("font_color", GOLD)
+	l.add_theme_color_override("font_color", CozyTheme.day_ink(GOLD))
 	_box.add_child(l)
 
 

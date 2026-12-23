@@ -8,7 +8,7 @@ extends RefCounted
 ## 탭: id → [이름, 아이콘, 단축키 액션]. 영지민 · 먹거리 · 영주 집 탭은 없음 (2026-12-08): 영지민은 자원 바 사람 칸, 영주 집은 지도에서
 const TABS: Array[Array] = [
 	["build", "건설", "hammer", "tab_build"],
-]  # 동료는 왼쪽 아래 영주 메뉴로 (C-092)
+]  # 동료는 왼쪽 위 영주 메뉴로 (C-092)
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
@@ -79,7 +79,9 @@ func build(parent: Container) -> void:
 		button.pressed.connect(func() -> void: toggle(id))
 		bar.add_child(button)
 		tab_buttons[id] = button
-	panel = scene.overlay_panel()
+	panel = PanelContainer.new()  # 영주의 서재: 밝은 종이 (C-217)
+	panel.theme = CozyTheme.theme()
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.visible = false
 	parent.add_child(panel)
@@ -90,7 +92,7 @@ func build(parent: Container) -> void:
 	inner.add_child(head)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 15)
-	_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	_title.add_theme_color_override("font_color", CozyTheme.INK)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var close := Button.new()
@@ -147,9 +149,9 @@ const DOCK_TOOLS: Dictionary = {"road": ["route", "도로"], "demolish": ["bulld
 const CHIP_ART: Dictionary = {"house": "house", "food": "farm", "material": "lumber_yard", "village": "well", "hunt": "hunters_guild",
 	"welfare": "herb_hut", "decor": "fountain", "blueprint": "bat_nest", "monument": "lord_statue"}
 const DOCK_BUTTON: Vector2 = Vector2(62, 74)
-## 건물 창이 열렸을 때 좁힌 칸 (C-181) · 아래 바 왼쪽 끝 (영주 동그라미 오른쪽)
+## 건물 창이 열렸을 때 좁힌 칸 (C-181) · 아래 바 왼쪽 끝 (영주 탭이 왼쪽 위로 가서 화면 끝까지, C-218)
 const DOCK_BUTTON_NARROW: Vector2 = Vector2(44, 74)
-const DOCK_LEFT_MIN: float = 74.0
+const DOCK_LEFT_MIN: float = 8.0
 const CARD_SIZE: Vector2 = Vector2(92, 104)
 const DOCK_MARGIN: float = 8.0
 
@@ -365,9 +367,6 @@ func _layout_bottom() -> void:
 	var narrow: bool = false
 	var side_left: float = view.x
 	var left_min: float = DOCK_LEFT_MIN
-	var lord: Node = scene.get("_lord_menu")
-	if lord != null and lord.get("level_badge") != null and (lord.level_badge as Control).is_visible_in_tree():  # 왼쪽 아래 영주 동그라미 · 레벨 패 오른쪽부터
-		left_min = maxf(left_min, (lord.level_badge as Control).get_global_rect().end.x + 6.0)
 	if side_open:
 		side_left = view.x - DOCK_MARGIN - maxf(side.size.x, side.get_combined_minimum_size().x)
 		narrow = true
@@ -375,7 +374,7 @@ func _layout_bottom() -> void:
 		button.custom_minimum_size = DOCK_BUTTON
 	dock_panel.reset_size()
 	var dock_w: float = dock_panel.get_combined_minimum_size().x
-	if narrow and (view.x - dock_w) / 2.0 + dock_w > side_left - 6.0:  # 칸 폭을 줄여 영주 패와 건물 창 사이에 맞춤 (44 ~ 62)
+	if narrow and (view.x - dock_w) / 2.0 + dock_w > side_left - 6.0:  # 칸 폭을 줄여 화면 왼쪽 끝과 건물 창 사이에 맞춤 (44 ~ 62)
 		var count: int = _dock_buttons.size()
 		var fixed: float = dock_w - DOCK_BUTTON.x * count
 		var w: float = clampf(floorf((side_left - 6.0 - left_min - fixed) / count), DOCK_BUTTON_NARROW.x, DOCK_BUTTON.x)
@@ -463,17 +462,14 @@ static func _box(bg: Color, border: Color, width: int, radius: float, margin: fl
 static func _round_style(button: Button, s: float, big: bool) -> void:
 	var pad: float = s * (0.24 if big else 0.26)
 	var border: int = 3 if big else 2
-	var bg: Color = TerritoryHud.CLOCK_BG
-	button.add_theme_stylebox_override("normal", _box(bg, Color(TerritoryHud.CLOCK_GOLD, 0.75), border, s / 2.0, pad))
-	button.add_theme_stylebox_override("hover", _box(bg.lightened(0.12), TerritoryHud.CLOCK_GOLD, border, s / 2.0, pad))
-	button.add_theme_stylebox_override("pressed", _box(bg.lightened(0.22), TerritoryHud.CLOCK_ON, border + 1, s / 2.0, pad))
-	button.add_theme_stylebox_override("hover_pressed", _box(bg.lightened(0.28), TerritoryHud.CLOCK_ON, border + 1, s / 2.0, pad))
-	button.add_theme_stylebox_override("disabled", _box(Color(bg, 0.7), Color(TerritoryHud.CLOCK_GOLD, 0.3), border, s / 2.0, pad))
-	button.add_theme_color_override("icon_normal_color", TerritoryHud.CLOCK_CREAM)
-	button.add_theme_color_override("icon_hover_color", Color.WHITE)
-	button.add_theme_color_override("icon_pressed_color", TerritoryHud.CLOCK_ON)
-	button.add_theme_color_override("icon_hover_pressed_color", TerritoryHud.CLOCK_ON)
-	button.add_theme_color_override("icon_disabled_color", Color(TerritoryHud.CLOCK_CREAM, 0.35))
+	var bg: Color = CozyTheme.PAPER  # 밝은 종이 (C-217)
+	button.add_theme_stylebox_override("normal", _box(bg, CozyTheme.WOOD, border, s / 2.0, pad))
+	button.add_theme_stylebox_override("hover", _box(bg.lightened(0.5), CozyTheme.HONEY, border, s / 2.0, pad))
+	button.add_theme_stylebox_override("pressed", _box(CozyTheme.LEMON, CozyTheme.WOOD, border + 1, s / 2.0, pad))
+	button.add_theme_stylebox_override("hover_pressed", _box(CozyTheme.LEMON.lightened(0.3), CozyTheme.WOOD, border + 1, s / 2.0, pad))
+	button.add_theme_stylebox_override("disabled", _box(Color(bg, 0.7), CozyTheme.FADED, border, s / 2.0, pad))
+	if not big:  # 흰 선 아이콘은 코코아색으로. 큰 동그라미 (영주 얼굴)는 도트 그림이라 그대로
+		CozyTheme.ink_button(button, true)
 
 
 ## 칩 (집 · 먹거리 …): 글자만, 고른 것은 금색 글자 + 아래 금색 줄
@@ -570,10 +566,13 @@ func _build_static() -> void:
 	scene._people_box = people_box  # 영지민 명단(오른쪽 창) 맨 위에 붙임 (2026-12-08: 영지민 탭 없앰)
 
 
-## 패널 높이 = 내용 높이 (화면의 70%까지, 넘치면 패널 안에서 스크롤)
+## 패널 높이 = 내용 높이 (화면의 70%까지 · 아래 바 위까지, 넘치면 패널 안에서 스크롤)
 func _fit_scroll() -> void:
 	var limit: float = scene.get_viewport_rect().size.y * 0.7
-	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, limit)
+	limit = minf(limit, scene.get_viewport_rect().size.y - bottom_space() - _scroll.global_position.y - 14.0)  # 건설 바와 안 겹치게 (C-217)
+	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, maxf(limit, 120.0))
+	panel.reset_size()
+	scene._layout_dock_stack.call_deferred()
 
 
 ## 아래 가운데 「지금 가장 급한 일」 한 줄 (parent = UI 층)
@@ -763,9 +762,8 @@ func _fill_build(box: Container) -> void:
 			if locked_shown >= LOCKED_SHOWN:
 				continue
 			locked_shown += 1
-		var fresh: bool = _t.unlocks.fresh.has(id)
-		var button := _card(box, data.display_name + ("  ● 새로" if fresh and not locked else ""), _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
-			_t.unlocks.fresh.erase(id)  # 「새로」 점은 한 번 누르면 사라짐 (C-148)
+		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+			_t.unlocks.fresh.erase(id)  # 새로 열린 기록만 지움 (카드에는 이름만 나옴)
 			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
 			scene._start_build(id))
 		button.name = "BuildItem_" + id
@@ -971,6 +969,9 @@ func urgent_items() -> Array[Dictionary]:
 	var left: int = _t.secret.crusade_minutes_left()
 	if left >= 0:  # 교단의 진격 예고 (C-057)
 		list.append({"text": "교단 도착까지 %d시간 · 울타리 · 망루를 손보세요" % ceili(left / 60.0), "tab": "build"})
+	var callers: int = _t.gate.waiting()
+	if callers > 0:  # 면접 종 (C-220): 누르면 카메라가 종으로
+		list.append({"text": "면접 볼 사람 %d명 · 갈림길 종을 누르세요" % callers, "tab": "", "bell": true})
 	var homeless: int = book.homeless().size()
 	if homeless > 0 and _t.minute >= 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
@@ -1027,6 +1028,8 @@ func _on_urgent() -> void:
 	open(String(_urgent_item.get("tab", "")))
 	if _urgent_item.has("research"):
 		scene.enter_cellar(true)
+	elif _urgent_item.has("bell"):
+		scene.focus_bell()
 	elif _urgent_item.has("castle"):
 		scene._select_castle()
 	elif _urgent_item.has("warning"):

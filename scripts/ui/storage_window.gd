@@ -13,7 +13,6 @@ signal shop_requested
 ## [버리기] 탭을 그렸을 때 (서장 14단계 「쌓아 둘 곳」, C-139)
 signal drop_tab_shown
 
-const GOLD: Color = Color(0.79, 0.83, 0.9)  # 달빛 은색 (C-180 달밤의 성채)
 ## 표 한 줄 높이 (C-181)
 const ROW_H: float = 40.0
 ## 거르개 (C-181): [id, 글]
@@ -70,7 +69,8 @@ func _ready() -> void:
 	_panel.position = (view - box_size) / 2.0
 	_panel.size = box_size
 	_panel.custom_minimum_size = box_size
-	_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.98, 10.0))
+	_panel.theme = CozyTheme.theme()  # 밝은 종이 창 (C-216)
+	_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
 	add_child(_panel)
 	rebuild()
 
@@ -132,11 +132,11 @@ func rebuild() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note.add_theme_font_size_override("font_size", 12)
-	_note.add_theme_color_override("font_color", MoonTheme.INK2)
+	_note.add_theme_color_override("font_color", CozyTheme.INK2)
 	foot.add_child(_note)
 	if _t.shop.built():  # 상점 링크 (C-086)
 		var shop := _button("StorageShop", "상점 가기 ›", func() -> void: shop_requested.emit())
-		MoonTheme.style_button(shop, 6.0)
+		CozyTheme.style_button(shop, CozyTheme.PAPER2, 6.0)
 		shop.disabled = not _t.shop.is_open()
 		shop.tooltip_text = "상점은 06~22시" if shop.disabled else "남는 것을 팔아요"
 		foot.add_child(shop)
@@ -146,10 +146,7 @@ func rebuild() -> void:
 func _head() -> Control:
 	var band := PanelContainer.new()
 	band.name = "StorageHead"
-	var style := MoonTheme.box(MoonTheme.HEAD, MoonTheme.HEAD, 0, 6)
-	style.border_color = MoonTheme.BLOOD
-	style.border_width_bottom = 2
-	band.add_theme_stylebox_override("panel", style)
+	band.add_theme_stylebox_override("panel", CozyTheme.head_band())
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
 	band.add_child(head)
@@ -164,7 +161,7 @@ func _head() -> Control:
 	title.name = "StorageTitle"
 	title.text = "창고" if _store_count() > 0 else "영주 집 보관함"
 	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+	title.add_theme_color_override("font_color", CozyTheme.INK)
 	head.add_child(title)
 	_tabs = HBoxContainer.new()
 	_tabs.name = "StorageTabs"
@@ -173,29 +170,29 @@ func _head() -> Control:
 	for t: Array in [["keep", "보관"], ["drop", "버리기"]]:
 		var id: String = t[0]
 		var b := _button("StorageTab_" + id, String(t[1]), func() -> void: show_tab(id))
-		MoonTheme.style_button(b, 5.0)
+		CozyTheme.style_button(b, CozyTheme.PAPER2, 5.0)
 		if tab == id:
-			b.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER_HI, 2, 5.0))
-			b.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
+			b.add_theme_color_override("font_color", CozyTheme.INK)
 		_tabs.add_child(b)
 	var cap := Label.new()
 	cap.name = "StorageCap"
 	cap.text = _cap_text()
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap.add_theme_font_size_override("font_size", 12)
-	cap.add_theme_color_override("font_color", MoonTheme.INK2)
+	cap.add_theme_color_override("font_color", CozyTheme.INK2)
 	head.add_child(cap)
 	var pause := PanelContainer.new()
 	pause.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pause.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.DOING, 1, 4))
+	pause.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LILAC, CozyTheme.GRAPE, 4))
 	var pause_text := Label.new()
 	pause_text.text = "영지 시계 멈춤"
 	pause_text.add_theme_font_size_override("font_size", 11)
-	pause_text.add_theme_color_override("font_color", MoonTheme.INK)
+	pause_text.add_theme_color_override("font_color", CozyTheme.INK)
 	pause.add_child(pause_text)
 	head.add_child(pause)
 	var x := _button("StorageClose", "✕", close)
-	MoonTheme.style_button(x, 4.0)
+	CozyTheme.style_button(x, CozyTheme.PAPER2, 4.0)
 	head.add_child(x)
 	return band
 
@@ -205,7 +202,7 @@ func _summary() -> Control:
 	var lg: Logistics = _t.logistics
 	var row := HBoxContainer.new()
 	row.name = "StorageSummary"
-	row.add_theme_constant_override("separation", 0)
+	row.add_theme_constant_override("separation", 6)
 	var kinds: int = 0
 	var got: int = 0
 	var used: int = 0
@@ -215,14 +212,14 @@ func _summary() -> Control:
 		got += int(lg.today_in.get(res, 0))
 		used += int(lg.today_out.get(res, 0))
 	var soon: Array = soon_full()
-	row.add_child(_stat("SumKinds", "gather", "쌓인 자원", "%d종" % kinds, MoonTheme.INK))
-	row.add_child(_stat("SumIn", "dispatch", "오늘 들어옴", "+%d" % got, MoonTheme.DONE))
-	row.add_child(_stat("SumOut", "food", "오늘 나감 · 먹고 쓴 것", "−%d" % used if used > 0 else "0", MoonTheme.BLOOD_HI))
+	row.add_child(_stat("SumKinds", "gather", "쌓인 자원", "%d종" % kinds, CozyTheme.INK))
+	row.add_child(_stat("SumIn", "dispatch", "오늘 들어옴", "+%d" % got, CozyTheme.LEAF))
+	row.add_child(_stat("SumOut", "food", "오늘 나감 · 먹고 쓴 것", "−%d" % used if used > 0 else "0", CozyTheme.ROSE))
 	if soon.is_empty():
-		row.add_child(_stat("SumSoon", "clear", "곧 가득 참", "없음", MoonTheme.INK2))
+		row.add_child(_stat("SumSoon", "clear", "곧 가득 참", "없음", CozyTheme.INK2))
 	else:
 		row.add_child(_stat("SumSoon", String(BuildingPanel.res_icon_file(String(soon[0]))), "곧 가득 참",
-			"%s · %s" % [TerritoryLogic.resource_name(String(soon[0])), String(soon[1])], MoonTheme.BLOOD_HI, true))
+			"%s · %s" % [TerritoryLogic.resource_name(String(soon[0])), String(soon[1])], CozyTheme.ROSE, true))
 	return row
 
 
@@ -259,12 +256,12 @@ func _stat(node_name: String, icon: String, label: String, value: String, color:
 	var card := PanelContainer.new()
 	card.name = node_name
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
+	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	card.add_child(row)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", MoonTheme.box(Color(MoonTheme.HEAD, 0.6) if warn else MoonTheme.PARCH, MoonTheme.BLOOD if warn else MoonTheme.LINE, 2, 4))
+	frame.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK if warn else CozyTheme.PAPER, CozyTheme.ROSE if warn else CozyTheme.LINE, 4))
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(26, 26)
 	pic.texture = PixelArt.icon(icon)
@@ -275,7 +272,7 @@ func _stat(node_name: String, icon: String, label: String, value: String, color:
 	row.add_child(frame)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
-	col.add_child(_label(label, 11, MoonTheme.INK2))
+	col.add_child(_label(label, 11, CozyTheme.INK2))
 	var big := _label(value, 20, color)
 	big.name = node_name + "Value"
 	col.add_child(big)
@@ -293,15 +290,16 @@ func _filters() -> Control:
 		var b := _button("StorageFilter_" + id, String(f[1]), func() -> void:
 			filter = id
 			rebuild())
-		MoonTheme.style_button(b, 5.0)
+		CozyTheme.style_button(b, CozyTheme.PAPER2, 5.0)
 		if id == "full":
 			b.icon = TerritoryHud.icon("alert-triangle")
 			b.add_theme_constant_override("icon_max_width", 14)
-			b.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
-			b.add_theme_stylebox_override("normal", MoonTheme.box(Color(MoonTheme.HEAD, 0.6), MoonTheme.BLOOD, 2, 5.0))
+			CozyTheme.ink_button(b, true)
+			b.add_theme_color_override("font_color", CozyTheme.ROSE)
+			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.PINK, CozyTheme.ROSE, 5.0))
 		if filter == id:
-			b.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.SILVER_HI, 2, 5.0))
-			b.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
+			b.add_theme_color_override("font_color", CozyTheme.INK)
 		row.add_child(b)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -311,7 +309,7 @@ func _filters() -> Control:
 	find.placeholder_text = "🔍 찾기"
 	find.text = search
 	find.custom_minimum_size = Vector2(180, 0)
-	find.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 6))
+	find.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 6))
 	find.text_changed.connect(func(text: String) -> void:
 		search = text
 		_fill_table()
@@ -351,10 +349,10 @@ func _fill_table() -> void:
 	var table := PanelContainer.new()
 	table.name = "StorageTable"
 	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	table.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
+	table.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8))
 	_body.add_child(table)
 	if sections.is_empty():
-		table.add_child(_label("아직 쌓아 둔 것이 없어요." if filter == "all" and search == "" else "맞는 자원이 없어요.", 13, MoonTheme.INK2))
+		table.add_child(_label("아직 쌓아 둔 것이 없어요." if filter == "all" and search == "" else "맞는 자원이 없어요.", 13, CozyTheme.INK2))
 		return
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 14)
@@ -368,7 +366,7 @@ func _fill_table() -> void:
 	cols.add_child(left)
 	var line := VSeparator.new()
 	var stroke := StyleBoxLine.new()
-	stroke.color = MoonTheme.LINE
+	stroke.color = CozyTheme.LINE
 	stroke.thickness = 2
 	stroke.vertical = true
 	line.add_theme_stylebox_override("separator", stroke)
@@ -377,7 +375,7 @@ func _fill_table() -> void:
 	var placed: int = 0
 	for sec: Array in sections:
 		var target: VBoxContainer = left if placed < ceili(total / 2.0) or sections.size() == 1 else right
-		var label := _label(String(GROUP_LABELS[sec[0]]), 12, MoonTheme.INK2)
+		var label := _label(String(GROUP_LABELS[sec[0]]), 12, CozyTheme.INK2)
 		label.name = "Group_" + String(sec[0])
 		target.add_child(label)
 		for res: String in sec[1]:
@@ -390,7 +388,7 @@ func _table_head() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	for h: Array in [["자원", 120], ["보유 / 상한", 150], ["오늘", 46], ["7일", 70]]:
-		var l := _label(String(h[0]), 12, MoonTheme.INK2)
+		var l := _label(String(h[0]), 12, CozyTheme.INK2)
 		l.custom_minimum_size = Vector2(float(h[1]), 0)
 		if String(h[0]) == "자원":
 			l.custom_minimum_size.x += 24
@@ -411,10 +409,10 @@ func _cell(res: String, _group: String) -> Control:
 	b.focus_mode = Control.FOCUS_NONE
 	b.tooltip_text = "%s  %d / %d" % [_t.material_label(res), now, cap]
 	var on: bool = res == picked
-	b.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON if on else Color(0, 0, 0, 0), MoonTheme.SILVER if on else Color(0, 0, 0, 0), 1, 4))
-	b.add_theme_stylebox_override("hover", MoonTheme.box(Color(MoonTheme.BUTTON_ON, 0.6), Color(MoonTheme.SILVER, 0.5), 1, 4))
-	b.add_theme_stylebox_override("pressed", MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.SILVER, 1, 4))
-	b.add_theme_stylebox_override("disabled", MoonTheme.box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 1, 4))
+	b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON if on else Color(0, 0, 0, 0), CozyTheme.HONEY if on else Color(0, 0, 0, 0), 4))
+	b.add_theme_stylebox_override("hover", CozyTheme.tile(Color(CozyTheme.LILAC, 0.6), Color(CozyTheme.HONEY, 0.5), 4))
+	b.add_theme_stylebox_override("pressed", CozyTheme.tile(CozyTheme.LILAC, CozyTheme.HONEY, 4))
+	b.add_theme_stylebox_override("disabled", CozyTheme.tile(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 4))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	if now <= 0:
 		b.disabled = tab == "drop"
@@ -443,7 +441,7 @@ func _cell(res: String, _group: String) -> Control:
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(pic)
-	var name_l := _label(TerritoryLogic.resource_name(res), 14, MoonTheme.INK)
+	var name_l := _label(TerritoryLogic.resource_name(res), 14, CozyTheme.INK)
 	name_l.custom_minimum_size = Vector2(108, 0)
 	name_l.clip_text = true
 	row.add_child(name_l)
@@ -460,7 +458,7 @@ func _cell(res: String, _group: String) -> Control:
 	nums.autowrap_mode = TextServer.AUTOWRAP_OFF
 	nums.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nums.add_theme_font_size_override("normal_font_size", 13)
-	nums.text = "[color=#%s]%d[/color] [color=#%s]/ %d[/color]" % [(MoonTheme.BLOOD_HI if full else MoonTheme.INK).to_html(false), now, MoonTheme.INK2.to_html(false), cap]
+	nums.text = "[color=#%s]%d[/color] [color=#%s]/ %d[/color]" % [(CozyTheme.ROSE if full else CozyTheme.INK).to_html(false), now, CozyTheme.INK2.to_html(false), cap]
 	amount_col.add_child(nums)
 	var bar := ProgressBar.new()
 	bar.name = "Bar_" + res
@@ -469,16 +467,11 @@ func _cell(res: String, _group: String) -> Control:
 	bar.custom_minimum_size = Vector2(140, 4)
 	bar.max_value = maxi(cap, 1)
 	bar.value = mini(now, maxi(cap, 1))
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("0f0b16")
-	bar.add_theme_stylebox_override("background", back)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = MoonTheme.BLOOD if full else MoonTheme.DONE
-	bar.add_theme_stylebox_override("fill", fill)
+	CozyTheme.style_bar(bar, CozyTheme.ROSE if full else Color("7cbf6b"))
 	amount_col.add_child(bar)
 	row.add_child(amount_col)
 	var net: int = int(lg.today_in.get(res, 0)) - int(lg.today_out.get(res, 0))
-	var today := _label("%+d" % net if net != 0 else "0", 14, MoonTheme.DONE if net > 0 else (MoonTheme.BLOOD_HI if net < 0 else MoonTheme.INK2))
+	var today := _label("%+d" % net if net != 0 else "0", 14, CozyTheme.LEAF if net > 0 else (CozyTheme.ROSE if net < 0 else CozyTheme.INK2))
 	today.custom_minimum_size = Vector2(46, 0)
 	today.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(today)
@@ -498,8 +491,8 @@ func _cell(res: String, _group: String) -> Control:
 		var tag := PanelContainer.new()
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tag.add_theme_stylebox_override("panel", MoonTheme.box(Color(MoonTheme.HEAD, 0.7), MoonTheme.BLOOD, 1, 3))
-		tag.add_child(_label("버리기", 11, MoonTheme.BLOOD_HI))
+		tag.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK, CozyTheme.ROSE, 3))
+		tag.add_child(_label("버리기", 11, CozyTheme.ROSE))
 		row.add_child(tag)
 	return b
 
@@ -528,11 +521,11 @@ class Spark:
 		for i in n:
 			var x: float = i * w + 1.0
 			if i < start:
-				draw_rect(Rect2(x, size.y - 2.0, w - 3.0, 2.0), Color(MoonTheme.INK3, 0.5))
+				draw_rect(Rect2(x, size.y - 2.0, w - 3.0, 2.0), Color(CozyTheme.INK3, 0.5))
 				continue
 			var v: float = float(values[i - start])
 			var h: float = maxf(absf(v) / top * (size.y - 2.0), 2.0)
-			var color: Color = Color(MoonTheme.INK2, 0.85) if v > 0 else (Color(MoonTheme.BLOOD, 0.75) if v < 0 else Color(MoonTheme.INK3, 0.5))
+			var color: Color = Color(CozyTheme.INK2, 0.85) if v > 0 else (Color(CozyTheme.ROSE, 0.75) if v < 0 else Color(CozyTheme.INK3, 0.5))
 			if i == n - 1:
 				color = color.lightened(0.25)
 			draw_rect(Rect2(x, size.y - h, w - 3.0, h), color)
@@ -569,7 +562,8 @@ func _drop_line(root: VBoxContainer) -> void:
 	_drop_row.add_child(_button("DropHalf", "절반", func() -> void: _set_amount(maxi(now / 2, 1))))
 	_drop_row.add_child(_button("DropAll", "전부", func() -> void: _set_amount(now)))
 	var drop := _button("DropButton", "버리기", ask_drop)
-	drop.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	CozyTheme.style_button(drop, CozyTheme.PINK, 5.0)
+	drop.add_theme_color_override("font_color", CozyTheme.ROSE)
 	_drop_row.add_child(drop)
 	if _t.shop.built():  # 상점이 있으면 (C-086): 버리기 전에 팔기
 		var sell := _button("DropShop", "버리기 전에: 상점에 팔기", func() -> void: shop_requested.emit())

@@ -1,7 +1,7 @@
 class_name ShopScreen
 extends Control
-## 상점 화면 (merchant.md 5장, C-086): 영지 위에 꽉 찬 창. 왼쪽 = 선반 · 상인 · 카운터 위 물건 (◀ ▶ · 점), 오른쪽 = 물건 정보 · 값.
-## 아래 = [사기 / 팔기 (Enter)] [팔기로 / 사기로 (Tab)] [나가기 (Esc)]. 사기는 바로, 팔기는 공용 확인 창.
+## 상점 화면 (merchant.md 5장, C-086): 영지 위에 뜨는 창 (창고 창과 같은 크기). 창 전체 = 가게 그림 (진열장 · 상인 · 카운터 위 물건 · ◀ 점 ▶), 그 위 오른쪽 = 물건 정보 칸.
+## 정보 칸 아래 = [사기 / 팔기 (Enter)] [팔기 / 사기 (Tab)] [나가기 (Esc)]. 창 밖 클릭 = 닫기. 사기는 바로, 팔기는 공용 확인 창.
 ## 사고파는 계산은 ShopLogic (화면 없이 테스트). 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄)
 ## 웹으로 치면 영지 페이지 위에 뜨는 전체 화면 모달 컴포넌트.
 
@@ -11,10 +11,22 @@ signal traded
 ## 사건 기록에 남길 한 줄 (납품 계약, C-187)
 signal said(text: String)
 
-const LEFT_RATIO: float = 0.6
+## 창 최대 크기 (창고 창과 같음) · 테두리 두께 · 정보 칸 너비 · 정보 칸 글 너비 · 정보 칸이 시작하는 높이 (그림 높이의 비율, 말풍선 아래)
+const WINDOW: Vector2 = Vector2(1080, 600)
+const FRAME: float = 6.0
+const SIDE_W: float = 330.0
+const TEXT_W: float = 298.0
+const SIDE_TOP: float = 0.21
 const GOLD_COLOR: Color = Color(1.0, 0.82, 0.3)
 const GRADE_COLORS: Array[Color] = [Color.WHITE, Color(0.55, 0.95, 0.55), Color(0.5, 0.7, 1.0), Color(0.8, 0.55, 1.0)]
+## 밝은 바탕 위 등급 색 (C-216)
+const GRADE_INKS: Array[Color] = [CozyTheme.INK, CozyTheme.LEAF, Color("2f6fb3"), CozyTheme.GRAPE]
 const DOTS_MAX: int = 12
+## 그림 세로 칸 수 (이만큼이 창 높이에 꽉 차게 늘어남) · 뒷벽 그림 가로 칸 수 · 상인 그림 칸 수 · 카운터 그림에서 윗면 위로 비운 줄 (저울 · 금화 자리)
+const STAGE_ROWS: float = 117.0
+const WALL_COLS: float = 280.0
+const FACE_DOTS: Vector2 = Vector2(56, 60)
+const COUNTER_HEAD: float = 24.0
 ## 상인 말 (임시, 최종은 writer)
 const LINES: Dictionary = {
 	"hello": "어서 오십시오, 영주님. 오늘 물건 좋습니다.",
@@ -36,6 +48,8 @@ const LINES: Dictionary = {
 var tab: String = "buy"
 ## 어둠의 상인 화면 (C-099 9장)
 var dark: bool = false
+## 밝은 종이로 그릴까 (낮 영지 상점, C-216). 어둠의 상인 · 밤에 여는 수레는 어두운 쪽 그대로. 띄우기 전에 정함
+var bright: bool = false
 var index: int = 0
 var _t: TerritoryLogic
 var _shop: ShopLogic
@@ -74,38 +88,47 @@ func _ready() -> void:
 	if size == Vector2.ZERO:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if bright:
+		theme = CozyTheme.theme()
 	var dim := ColorRect.new()
-	dim.color = Color(0.06, 0.0, 0.09, 0.88) if dark else Color(0, 0, 0, 0.7)
+	dim.color = Color(0.06, 0.0, 0.09, 0.6) if dark else Color(0, 0, 0, 0.45)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			close())
 	add_child(dim)
-	var w: float = size.x
-	var h: float = size.y
-	var bottom: float = 64.0
-	# 왼쪽: 그림 (선반 · 상인 · 카운터 · 물건)
+	var box_size := Vector2(minf(WINDOW.x, size.x - 40.0), minf(WINDOW.y, size.y - 28.0))
+	var frame := Panel.new()
+	frame.name = "ShopWindow"
+	frame.position = ((size - box_size) / 2.0).round()
+	frame.size = box_size
+	frame.add_theme_stylebox_override("panel", CozyTheme.window(FRAME) if bright else MoonTheme.box(MoonTheme.PARCH, MoonTheme.SILVER, 2, FRAME))
+	add_child(frame)
+	# 창 전체: 가게 그림 (선반 · 상인 · 카운터 · 물건)
 	_stage = Control.new()
 	_stage.name = "ShopStage"
-	_stage.position = Vector2.ZERO
-	_stage.size = Vector2(w * LEFT_RATIO, h - bottom)
-	_stage.mouse_filter = Control.MOUSE_FILTER_PASS
+	_stage.position = Vector2(FRAME, FRAME)
+	_stage.size = box_size - Vector2(FRAME, FRAME) * 2.0
+	_stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stage.clip_contents = true
+	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_stage.draw.connect(_draw_stage)
 	_stage.gui_input.connect(_stage_input)
-	add_child(_stage)
-	var prev := _button("ShopPrev", "◀", func() -> void: step(-1))
-	prev.position = Vector2(16, _stage.size.y * 0.62)
-	prev.custom_minimum_size = Vector2(44, 44)
-	_stage.add_child(prev)
-	var next := _button("ShopNext", "▶", func() -> void: step(1))
-	next.position = Vector2(_stage.size.x - 60, _stage.size.y * 0.62)
-	next.custom_minimum_size = Vector2(44, 44)
-	_stage.add_child(next)
+	frame.add_child(_stage)
 	_dots = HBoxContainer.new()
 	_dots.name = "ShopDots"
 	_dots.add_theme_constant_override("separation", 6)
-	_dots.position = Vector2(_stage.size.x / 2.0 - 120, _stage.size.y - 40)
+	_dots.position = Vector2(_stage.size.x / 2.0 - 120, roundf(_stage.size.y * 0.72 + 26.0 * _dot()) - 12.0)  # 깔개와 바닥 사이
 	_dots.custom_minimum_size = Vector2(240, 24)
 	_dots.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stage.add_child(_dots)
+	for arrow: Array in [["ShopPrev", "◀", -1, -154.0], ["ShopNext", "▶", 1, 120.0]]:  # 점 줄 양옆
+		var delta: int = arrow[2]
+		var turn := _button(arrow[0], arrow[1], func() -> void: step(delta))
+		turn.position = Vector2(_stage.size.x / 2.0 + float(arrow[3]), _dots.position.y - 5.0)
+		turn.custom_minimum_size = Vector2(34, 34)
+		_stage.add_child(turn)
 	_count = Label.new()
 	_count.name = "ShopCount"
 	_count.position = _dots.position + Vector2(0, -2)
@@ -115,23 +138,34 @@ func _ready() -> void:
 	_deal = PanelContainer.new()  # 납품 계약 카드 (두 탭 모두, C-187)
 	_deal.name = "ContractCard"
 	_deal.position = Vector2(16, 10)
-	_deal.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
+	_deal.add_theme_stylebox_override("panel", CozyTheme.window(10.0) if bright else MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
 	_stage.add_child(_deal)
-	# 오른쪽: 정보
+	# 그림 위 오른쪽: 정보 칸
 	var side := PanelContainer.new()
 	side.name = "ShopSide"
-	side.position = Vector2(w * LEFT_RATIO, 0)
-	side.size = Vector2(w * (1.0 - LEFT_RATIO), h - bottom)
-	add_child(side)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	side.add_child(box)
+	side.position = Vector2(_stage.size.x - SIDE_W - 12.0, roundf(_stage.size.y * SIDE_TOP))
+	side.size = Vector2(SIDE_W, _stage.size.y - side.position.y - 12.0)
+	side.add_theme_stylebox_override("panel", CozyTheme.window(14.0) if bright else MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 14))
+	_stage.add_child(side)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 6)
+	side.add_child(outer)
+	var tabs := HBoxContainer.new()  # 이름 · 탭 한 줄
+	outer.add_child(tabs)
 	var title := Label.new()
-	title.text = "어둠의 상인 「검은 마차」" if dark else "상점" + ("  ·  장날" if _shop.festival_today() else "")
-	title.add_theme_font_size_override("font_size", 22)
-	box.add_child(title)
-	var tabs := HBoxContainer.new()
-	box.add_child(tabs)
+	title.text = "어둠의 상인 「검은 마차」" if dark else "상점" + (" · 장날" if _shop.festival_today() else "")
+	title.add_theme_font_size_override("font_size", 20)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(title)
+	var scroll := ScrollContainer.new()  # 글이 길어도 아래 단추는 늘 보임
+	scroll.name = "ShopInfo"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 5)
+	scroll.add_child(box)
 	_buy_tab = _button("ShopBuyTab", "사기", func() -> void: set_tab("buy"))
 	_buy_tab.toggle_mode = true
 	tabs.add_child(_buy_tab)
@@ -143,7 +177,7 @@ func _ready() -> void:
 	_band.bbcode_enabled = true
 	_band.fit_content = true
 	_band.scroll_active = false
-	_band.custom_minimum_size = Vector2(380, 0)
+	_band.custom_minimum_size = Vector2(TEXT_W, 0)
 	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_band.add_theme_font_size_override("normal_font_size", 13)
 	box.add_child(_band)
@@ -154,35 +188,35 @@ func _ready() -> void:
 	box.add_child(_bars)
 	_effect = _label(box, "ShopEffect", 13)
 	_desc = _label(box, "ShopDesc", 12)
-	_desc.modulate = Color(0.8, 0.8, 0.8)
+	if bright:
+		_desc.add_theme_color_override("font_color", CozyTheme.INK2)
+	else:
+		_desc.modulate = Color(0.8, 0.8, 0.8)
 	box.add_child(HSeparator.new())
 	_price = _label(box, "ShopPrice", 15)
 	_gold = _label(box, "ShopGold", 15)
 	_left = _label(box, "ShopLeft", 15)
 	_warn = _label(box, "ShopWarn", 14)
-	_warn.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
-	# 아래 버튼 줄
+	_warn.add_theme_color_override("font_color", CozyTheme.ROSE if bright else Color(1.0, 0.45, 0.4))
+	# 정보 칸 맨 아래: 단추
+	_action = _button("ShopAction", "", act)
+	_action.custom_minimum_size = Vector2(0, 40)
+	outer.add_child(_action)
 	var row := HBoxContainer.new()
 	row.name = "ShopButtons"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	row.position = Vector2(0, h - bottom + 12)
-	row.size = Vector2(w, 40)
-	add_child(row)
-	_action = _button("ShopAction", "", act)
-	_action.custom_minimum_size = Vector2(160, 40)
-	row.add_child(_action)
+	row.add_theme_constant_override("separation", 8)
+	outer.add_child(row)
 	_swap = _button("ShopSwap", "", func() -> void: set_tab("sell" if tab == "buy" else "buy"))
-	_swap.custom_minimum_size = Vector2(160, 40)
-	row.add_child(_swap)
 	var leave := _button("ShopExit", "나가기 (Esc)", close)
-	leave.custom_minimum_size = Vector2(160, 40)
-	row.add_child(leave)
+	for b: Button in [_swap, leave]:
+		b.custom_minimum_size = Vector2(0, 34)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
 	_bubble = LINES.dark_hello if dark else (LINES.festival if _shop.festival_today() else LINES.hello)
-	if dark:  # 사기만 (팔기 없음) · 보라빛
+	if dark:  # 사기만 (팔기 없음). 어두운 그림은 따로 (cart_wall · cart_counter)
+		_buy_tab.visible = false
 		_sell_tab.visible = false
 		_swap.visible = false
-		_stage.modulate = Color(0.75, 0.6, 0.9)
 	refresh()
 
 
@@ -199,7 +233,7 @@ func _label(parent: Control, node_name: String, font: int) -> Label:
 	var l := Label.new()
 	l.name = node_name
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(380, 0)
+	l.custom_minimum_size = Vector2(TEXT_W, 0)
 	l.add_theme_font_size_override("font_size", font)
 	parent.add_child(l)
 	return l
@@ -302,7 +336,7 @@ func _refresh_market() -> void:
 	var names: PackedStringArray = []
 	for w: Dictionary in m.wanted_now():
 		var one: String = "%s %s" % [TerritoryLogic.resource_name(w.id), MarketLogic.mult_text(w.mult)]
-		names.append("[color=#%s]%s[/color]" % [GOLD_COLOR.to_html(false), one] if w.fair else one)
+		names.append("[color=#%s]%s[/color]" % [_gold_ink().to_html(false), one] if w.fair else one)
 	_band.text = "상인이 찾는 것: %s  │  넘쳐 나는 것: %s %s  │  %s" % [" · ".join(names), TerritoryLogic.resource_name(m.glut.id), MarketLogic.mult_text(m.glut.mult),
 		"%d일 남음" % m.days_left() if m.days_left() > 0 else "오늘까지"]
 	for child in _deal.get_children():
@@ -316,7 +350,7 @@ func _refresh_market() -> void:
 		text = "상인의 제안: " + m.contract_text()
 	elif m.accepted():
 		text = "계약: %s  (가진 수 %d)" % [m.contract_text(), _shop.have_of(m.contract.item)]
-	_deal_label(col, "ContractText", text, 14, MoonTheme.INK)
+	_deal_label(col, "ContractText", text, 14, CozyTheme.INK if bright else MoonTheme.INK)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if m.offered():
@@ -335,7 +369,7 @@ func _refresh_market() -> void:
 		col.add_child(row)
 	else:
 		row.free()
-	_deal_label(col, "ContractStreak", "◆ 단골" if m.regular else "단골까지 %d / %d" % [m.streak, _t.rules.regular_streak], 12, GOLD_COLOR if m.regular else MoonTheme.INK2)
+	_deal_label(col, "ContractStreak", "◆ 단골" if m.regular else "단골까지 %d / %d" % [m.streak, _t.rules.regular_streak], 12, _gold_ink() if m.regular else (CozyTheme.INK2 if bright else MoonTheme.INK2))
 	_deal.reset_size()
 
 
@@ -373,6 +407,11 @@ func _deal_done(line: String, bubble: String) -> void:
 	refresh()
 
 
+## 금색 글: 밝은 바탕에서는 진한 꿀색
+func _gold_ink() -> Color:
+	return CozyTheme.WARN if bright else GOLD_COLOR
+
+
 func _flash_gold() -> void:
 	_gold.modulate = Color(1.0, 0.9, 0.2)
 	var tween := create_tween()
@@ -387,7 +426,7 @@ func refresh() -> void:
 	_buy_tab.button_pressed = tab == "buy"
 	_sell_tab.button_pressed = tab == "sell"
 	_action.text = "사기 (Enter)" if tab == "buy" else "팔기 (Enter)"
-	_swap.text = "팔기로 (Tab)" if tab == "buy" else "사기로 (Tab)"
+	_swap.text = "팔기 (Tab)" if tab == "buy" else "사기 (Tab)"
 	_gold.text = "가진 금화      금화 %d" % _t.gold
 	_refresh_market()
 	for child in _bars.get_children():
@@ -409,7 +448,8 @@ func refresh() -> void:
 		_bubble = LINES.silver
 		_bubble_lord = true
 	_name.text = (_shop.entry_name(e) if tab == "buy" else _shop.sell_name(e)) + ("  · 장날" if bool(e.get("festival", false)) else "")
-	_name.add_theme_color_override("font_color", GOLD_COLOR if bool(e.get("festival", false)) else (GRADE_COLORS[clampi(int(e.get("grade", 0)), 0, 3)] if String(e.kind) == "gear" else Color.WHITE))
+	var plain: Color = CozyTheme.INK if bright else Color.WHITE
+	_name.add_theme_color_override("font_color", _gold_ink() if bool(e.get("festival", false)) else ((GRADE_INKS if bright else GRADE_COLORS)[clampi(int(e.get("grade", 0)), 0, 3)] if String(e.kind) == "gear" else plain))
 	_effect.text = _effect_text(e)
 	_desc.text = _desc_text(e)
 	if tab == "buy":
@@ -439,7 +479,7 @@ func refresh() -> void:
 			dot.flat = true
 			dot.focus_mode = Control.FOCUS_NONE
 			dot.text = "●" if i == index else "○"
-			dot.add_theme_color_override("font_color", GOLD_COLOR if bool(list[i].get("festival", false)) else Color.WHITE)
+			dot.add_theme_color_override("font_color", _gold_ink() if bool(list[i].get("festival", false)) else (CozyTheme.INK if bright else Color.WHITE))
 			var at: int = i
 			dot.pressed.connect(func() -> void:
 				index = at
@@ -501,7 +541,7 @@ func _stat_bars(id: String) -> void:
 		bar.max_value = row[2]
 		bar.value = row[1]
 		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(240, 14)
+		bar.custom_minimum_size = Vector2(TEXT_W - 100.0, 14)
 		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(bar)
 		_bars.add_child(line)
@@ -534,59 +574,110 @@ func _stage_input(event: InputEvent) -> void:
 			step(1)
 
 
-## 도형 그림: 선반 · 양초 · 상인 · 카운터 · 카운터 위 물건 · 말풍선
+## 도트 한 칸 크기: 그림이 창 높이에 꽉 차게 (기본 창 5), 아주 넓은 창이면 가로에 맞춤. 실제 화면 픽셀로 떨어지게 반올림
+func _dot() -> float:
+	var s: Vector2 = _stage.size
+	var k: float = maxf(get_viewport().get_stretch_transform().get_scale().x, 0.01)
+	return maxf(roundf(s.y / STAGE_ROWS * k), ceilf(s.x / WALL_COLS * k)) / k
+
+
+## 도트 그림: 뒷벽 · 진열장 → 상인 → 카운터 → 카운터 위 물건 → 말풍선 (tools/building_art/shop_art.py · talk_people.py)
 func _draw_stage() -> void:
 	var s: Vector2 = _stage.size
-	var font: Font = ThemeDB.fallback_font
-	_stage.draw_rect(Rect2(Vector2.ZERO, s), Color(0.16, 0.1, 0.07))
-	for k in 3:  # 선반 세 줄 + 약병 · 양초
-		var y: float = s.y * (0.12 + 0.13 * k)
-		_stage.draw_rect(Rect2(Vector2(30, y), Vector2(s.x - 60, 8)), Color(0.36, 0.22, 0.12))
-		for j in 9:
-			var x: float = 50 + j * (s.x - 100) / 9.0
-			if (j + k) % 3 == 0:
-				_stage.draw_circle(Vector2(x, y - 8), 4, Color(1.0, 0.85, 0.3))
-			else:
-				_stage.draw_rect(Rect2(Vector2(x - 5, y - 16), Vector2(10, 16)), Color(0.3 + 0.1 * (j % 3), 0.35, 0.5, 0.9))
-	# 상인 (모자 + 동그라미 머리 + 몸)
-	var mc: Vector2 = Vector2(s.x * 0.5, s.y * 0.42)
-	_stage.draw_rect(Rect2(mc + Vector2(-40, 10), Vector2(80, 70)), Color(0.45, 0.3, 0.18))
-	_stage.draw_circle(mc, 26, Color(0.9, 0.75, 0.6))
-	_stage.draw_rect(Rect2(mc + Vector2(-34, -30), Vector2(68, 8)), Color(0.2, 0.14, 0.1))
-	_stage.draw_rect(Rect2(mc + Vector2(-20, -50), Vector2(40, 22)), Color(0.2, 0.14, 0.1))
-	# 말풍선
-	if _bubble != "":
-		var at: Vector2 = Vector2(s.x * 0.58, s.y * 0.22) if not _bubble_lord else Vector2(20, s.y * 0.86)
-		var width: float = minf(font.get_string_size(_bubble, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 20, s.x * 0.4)
-		_stage.draw_rect(Rect2(at, Vector2(width, 44)), Color(0.95, 0.92, 0.85) if not _bubble_lord else Color(0.55, 0.15, 0.25))
-		_stage.draw_multiline_string(font, at + Vector2(10, 18), _bubble, HORIZONTAL_ALIGNMENT_LEFT, width - 20, 14, 2, Color(0.15, 0.1, 0.1) if not _bubble_lord else Color.WHITE)
-	# 카운터
-	var cy: float = s.y * 0.72
-	_stage.draw_rect(Rect2(Vector2(0, cy), Vector2(s.x, 26)), Color(0.42, 0.26, 0.14))
-	_stage.draw_rect(Rect2(Vector2(0, cy), Vector2(s.x, 4)), Color(0.6, 0.4, 0.22))
-	# 카운터 위 물건 (종류별 색 네모 + 글자)
+	var mid: float = roundf(s.x * 0.5)
+	var dot: float = _dot()
+	var cy: float = roundf(s.y * 0.72)  # 카운터 윗면이 시작하는 높이
+	_stage.draw_rect(Rect2(Vector2.ZERO, s), Color("2a1c40") if dark else Color("a8743f"))
+	var wall: Texture2D = PixelArt.texture("shop", "cart_wall" if dark else "wall")
+	if wall != null:
+		var ws: Vector2 = wall.get_size() * dot
+		_stage.draw_texture_rect(wall, Rect2(Vector2(mid - ws.x * 0.5, cy - ws.y), ws), false)
+	var awning: Texture2D = PixelArt.texture("shop", "cart_awning" if dark else "awning")  # 차양은 늘 맨 위
+	if awning != null:
+		var a_size: Vector2 = awning.get_size() * dot
+		_stage.draw_texture_rect(awning, Rect2(Vector2(mid - a_size.x * 0.5, 0), a_size), false)
+	var face: Texture2D = Portraits.texture(("cart" if dark else "merchant") + _mood())
+	if face != null:
+		var fs: Vector2 = FACE_DOTS * dot
+		_stage.draw_texture_rect(face, Rect2(Vector2(mid - fs.x * 0.5, cy - fs.y), fs), false)
+	var counter: Texture2D = PixelArt.texture("shop", "cart_counter" if dark else "counter")
+	if counter != null:
+		var cs: Vector2 = counter.get_size() * dot
+		_stage.draw_texture_rect(counter, Rect2(Vector2(mid - cs.x * 0.5, cy - COUNTER_HEAD * dot), cs), false)
+	_draw_goods(Vector2(mid + _slide, cy + 8.0 * dot), dot)
+	_draw_bubble(s, mid, dot)
+
+
+## 상인 표정: 사고팔거나 계약이 되면 웃음, 돈이 모자라거나 계약이 깨지면 곤란한 얼굴 (어둠의 상인은 웃음만)
+func _mood() -> String:
+	if _bubble in [LINES.bought, LINES.sold, LINES.deal, LINES.delivered, LINES.regular, LINES.dark_bought]:
+		return "_happy"
+	if not dark and _bubble in [LINES.poor, LINES.empty, LINES.no_deal, LINES.broken]:
+		return "_sorry"
+	return ""
+
+
+## 카운터 위 물건 (foot = 물건 아래 가운데). 장날 물건은 금색 테, 다 팔리면 흐리게 + 「다 팔림」
+func _draw_goods(foot: Vector2, dot: float) -> void:
 	var e: Dictionary = current()
 	if e.is_empty():
 		return
-	var c: Vector2 = Vector2(s.x * 0.5 + _slide, cy - 34)
-	var color: Color = Color(0.6, 0.6, 0.65)
-	var mark: String = "?"
+	var tex: Texture2D = goods_icon(e)
+	var side: float = 16.0 * dot
+	var box := Rect2(foot - Vector2(side * 0.5, side), Vector2(side, side))
+	var sold_out: bool = tab == "buy" and int(e.get("left", 1)) <= 0
+	if bool(e.get("festival", false)):
+		_stage.draw_rect(box.grow(dot), Color(GOLD_COLOR, 0.3))
+		_stage.draw_rect(box.grow(dot), GOLD_COLOR, false, dot)
+	if tex != null:
+		_stage.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.45) if sold_out else Color.WHITE)
+	if sold_out:
+		var font: Font = ThemeDB.fallback_font
+		var at := Vector2(foot.x - 60.0, box.get_center().y + 8.0)
+		_stage.draw_string_outline(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 8, Color("fff4dc"))
+		_stage.draw_string(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color("b03048"))
+
+
+## 물건 그림 (16×16): 무기 = 상점 그림, 장신구 = 공통 그림, 사람 · 계약서, 나머지는 창고 창과 같은 자원 · 아이템 아이콘
+static func goods_icon(e: Dictionary) -> Texture2D:
+	var id: String = String(e.id)
 	match String(e.kind):
 		"gear":
-			color = Color(0.7, 0.72, 0.78)
-			mark = "검"
-		"bundle", "resource":
-			color = Color(0.55, 0.4, 0.25)
-			mark = TerritoryLogic.resource_name(String(e.id)).left(1)
-		"valuable":
-			color = GOLD_COLOR
-			mark = "금"
-		_:
-			color = Color(0.85, 0.25, 0.25) if String(e.id).begins_with("potion") else Color(0.5, 0.6, 0.75)
-			mark = (_shop.entry_name(e) if tab == "buy" else _shop.sell_name(e)).left(1)
-	_stage.draw_rect(Rect2(c - Vector2(30, 30), Vector2(60, 60)), color)
-	if bool(e.get("festival", false)):
-		_stage.draw_rect(Rect2(c - Vector2(34, 34), Vector2(68, 68)), GOLD_COLOR, false, 3.0)
-	_stage.draw_string(font, c + Vector2(-10, 8), mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.BLACK)
-	if tab == "buy" and int(e.get("left", 1)) <= 0:
-		_stage.draw_string(font, c + Vector2(-34, 4), "다 팔림", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1.0, 0.3, 0.3))
+			var tex: Texture2D = PixelArt.texture("shop", id)
+			return tex if tex != null else PixelArt.icon("accessory")
+		"slave", "person":
+			return PixelArt.icon("servants")
+		"contract":
+			return PixelArt.icon("orders")
+	return BuildingPanel.res_icon("food" if id == "bread" else id)
+
+
+## 말풍선: 상인은 머리 오른쪽 위 (꼬리는 상인 쪽), 미라벨 (은 조각)은 왼쪽 아래
+func _draw_bubble(s: Vector2, mid: float, dot: float) -> void:
+	if _bubble == "":
+		return
+	var font: Font = ThemeDB.fallback_font
+	var fs: int = clampi(roundi(14.0 * dot / 5.0), 14, 20)  # 큰 창에선 글자도 크게
+	var width: float = minf(font.get_string_size(_bubble, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 28.0, s.x - mid - 13.0 * dot - 12.0)
+	var text: Vector2 = font.get_multiline_string_size(_bubble, HORIZONTAL_ALIGNMENT_LEFT, width - 24.0, fs)
+	var h: float = text.y + 16.0
+	var edge: Color = Color("1b1020")
+	var fill: Color = Color("fff8e6")
+	var ink: Color = Color("553427")
+	var at := Vector2(mid + 13.0 * dot, maxf(minf(s.y * 0.72 - 60.0 * dot, s.y * SIDE_TOP + 4.0) - h - 8.0, 12.0))
+	if _bubble_lord:
+		fill = Color("8e2238")
+		ink = Color.WHITE
+		at = Vector2(20.0, s.y - h - 12.0)
+	var r := Rect2(at.round(), Vector2(width, h).round())
+	_stage.draw_rect(r.grow_individual(4, 0, 4, 0), edge)  # 도트 모서리 상자
+	_stage.draw_rect(r.grow_individual(0, 4, 0, 4), edge)
+	_stage.draw_rect(r, fill)
+	if not _bubble_lord:
+		for i in 3:  # 꼬리 (계단 모양)
+			var w: float = 20.0 - i * 6.0
+			var p := Vector2(r.position.x + 12.0, r.end.y + i * 5.0)
+			_stage.draw_rect(Rect2(p - Vector2(4, 0), Vector2(w + 8.0, 9)), edge)
+		for i in 3:
+			_stage.draw_rect(Rect2(Vector2(r.position.x + 12.0, r.end.y + i * 5.0), Vector2(20.0 - i * 6.0, 5)), fill)
+	_stage.draw_multiline_string(font, r.position + Vector2(12, 8.0 + font.get_ascent(fs)), _bubble, HORIZONTAL_ALIGNMENT_LEFT, width - 24.0, fs, -1, ink)

@@ -3,9 +3,9 @@ extends RefCounted
 ## 영지 화면의 창 셋 (C-020): ⑲ 갈림길 면접 · 의심 사건 · ⑳ 제국 감찰 + 할 일 칸 맨 위 감찰 장부 (4~7일).
 ## 규칙은 GateLogic · SecretLogic, 창은 영지 화면의 보고 창(_report_box)을 빌려 씀 (떠 있는 동안 시계가 멈춤).
 
-const SEBAS: Color = Color(0.85, 0.8, 1.0)
-const GOLD: Color = Color(1.0, 0.85, 0.5)
-const PURPLE: Color = Color(0.75, 0.55, 1.0)
+const SEBAS: Color = CozyTheme.GRAPE
+const GOLD: Color = CozyTheme.WARN
+const PURPLE: Color = CozyTheme.GRAPE
 
 var scene: Node
 var _t: TerritoryLogic
@@ -32,7 +32,7 @@ func _label(box: Container, text: String, size: int = 14, color: Color = Color.W
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", size)
 	if color != Color.WHITE:
-		label.add_theme_color_override("font_color", color)
+		label.add_theme_color_override("font_color", CozyTheme.ink(color))
 	box.add_child(label)
 	return label
 
@@ -153,13 +153,8 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	card.name = "GateCard"
 	card.custom_minimum_size = Vector2(230, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.1, 0.15)
-	style.border_color = {"suspicious": PURPLE, "companion": GOLD, "hunter": GOLD}.get(a.kind, Color(0.45, 0.42, 0.5))
-	style.set_border_width_all(2 if a.kind != "normal" else 1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12)
-	card.add_theme_stylebox_override("panel", style)
+	card.add_theme_stylebox_override("panel", CozyTheme.tile({"suspicious": CozyTheme.LILAC, "companion": CozyTheme.LEMON, "hunter": CozyTheme.LEMON}.get(a.kind, CozyTheme.PAPER2),
+		{"suspicious": PURPLE, "companion": GOLD, "hunter": GOLD}.get(a.kind, CozyTheme.edge(CozyTheme.PAPER2)), 12.0))
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 4)
 	card.add_child(inner)
@@ -197,7 +192,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
 		var strip := PanelContainer.new()
 		strip.name = "FeeStrip"
-		strip.add_theme_stylebox_override("panel", MoonTheme.box(Color(GOLD, 0.22), GOLD, 1, 4))
+		strip.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, GOLD, 4.0))
 		inner.add_child(strip)
 		_card_line(strip, "계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.rules.wage_skilled], 14, GOLD)
 	return card
@@ -242,17 +237,9 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 
 ?"
 		back.add_theme_font_size_override("font_size", 34)
-		back.add_theme_color_override("font_color", GOLD)
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.16, 0.1, 0.22)
-		style.border_color = GOLD
-		style.set_border_width_all(2)
-		style.set_corner_radius_all(8)
+		CozyTheme.ink_button(back)
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var s: StyleBoxFlat = style.duplicate()
-			if state == "hover":
-				s.bg_color = Color(0.22, 0.14, 0.3)
-			back.add_theme_stylebox_override(state, s)
+			back.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LILAC.lightened(0.4) if state == "hover" else CozyTheme.LILAC, CozyTheme.GRAPE, 8.0))
 		slot.add_child(back)
 		var a: Dictionary = list[i]
 		back.pressed.connect(func() -> void:

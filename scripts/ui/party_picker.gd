@@ -61,7 +61,7 @@ func build() -> void:
 	head.name = "PartyHead"
 	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, 1 if bram != "" else 0), " (길드 %d레벨)" % level if level > 0 else ""]
 	head.add_theme_font_size_override("font_size", 14)
-	head.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	head.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.85, 0.5)))
 	add_child(head)
 	# 칸 줄
 	var units: Array[UnitData] = [Units.of("lord")]
@@ -102,7 +102,7 @@ func build() -> void:
 	_msg = Label.new()
 	_msg.name = "PartyMsg"
 	_msg.add_theme_font_size_override("font_size", 12)
-	_msg.add_theme_color_override("font_color", Color(1.0, 0.6, 0.45))
+	_msg.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.6, 0.45)))
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
 	add_child(_msg)
@@ -165,7 +165,7 @@ func _card(id: String, in_party: bool, guild: bool) -> Control:
 	state.custom_minimum_size.x = CompanionCards.CARD_SIZE.x
 	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	state.add_theme_font_size_override("font_size", 11)
-	state.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.7))
+	state.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.7)))
 	box.add_child(state)
 	return box
 
@@ -231,9 +231,11 @@ func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Bu
 		button.add_theme_constant_override("icon_max_width", 44)
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
+	if CozyTheme.day():  # 낮 영지 창: 영주 · 못 감 = 분홍, 동료 = 하늘, 빈 칸 = 크림 (C-217)
+		style.bg_color = CozyTheme.PAPER2 if color.v < 0.15 else (CozyTheme.PINK if color.r > color.b else CozyTheme.SKY)
 	style.set_corner_radius_all(6)
 	style.set_border_width_all(1)
-	style.border_color = Color(1.0, 0.82, 0.3, 0.6)
+	style.border_color = CozyTheme.edge(style.bg_color) if CozyTheme.day() else Color(1.0, 0.82, 0.3, 0.6)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, style)
 	return button
@@ -244,6 +246,6 @@ func _note(text: String, color: Color) -> Label:
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
 	add_child(label)
 	return label

@@ -146,6 +146,25 @@ func _run() -> void:
 	await _press("TitleContinue")
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and gs.run.territory.day == 6, "이어하기 → 영지 6일")
+	print("[1일차 · 혼자 하기]")
+	await _open_title()
+	await _press("TitleDev")
+	await _press("TestPreset_test_solo_day1")
+	await _press("ConfirmYes")
+	await _frames(20)
+	var land: Node = current_scene
+	_check(land.scene_file_path == gs.TERRITORY_SCENE and gs.run.territory.day == 1, "목록에서 누름 → 1일 영지")
+	_check(not is_instance_valid(land._cutscene) and not is_instance_valid(land._talk) and not land._report_box.visible and not gs.guide_busy(), "컷신 · 대화창 없이 바로 영지")
+	await _shot("solo_day1")
+	land._minute = TerritoryHud.DAY_START + 235.0  # 09:55 (떠돌이는 10:00)
+	gs.run.territory.minute = 235
+	for i in 1500:
+		await process_frame
+		if gs.run.territory.gate.waiting() > 0 or is_instance_valid(land._cutscene) or is_instance_valid(land._talk):
+			break
+	await _frames(5)
+	_check(gs.run.territory.gate.waiting() == 3 and not is_instance_valid(land._cutscene) and not is_instance_valid(land._talk) and not gs.guide_busy(),
+		"떠돌이 도착: 대화창 없이 종만 (%d명, %d분)" % [gs.run.territory.gate.waiting(), gs.run.territory.minute])
 	gs.delete_save()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

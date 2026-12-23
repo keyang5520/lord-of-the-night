@@ -95,6 +95,8 @@ var _familiar: Dictionary = {}
 var _walls: Dictionary = {}
 var _camp_button: Button
 var _map_view: MapView
+## 보기만 (C-222 낮에 보는 지도 DayMapWindow): 갈 수 있는 이웃 표시 · 확대 글자 없이, 자리를 모두 밝게
+var _view_only: bool = false
 
 ## 위 가운데 알약: 시계 + 「성까지 n → 도착 시각」 (C-116)
 var _pill: PanelContainer
@@ -1062,11 +1064,21 @@ func _redraw() -> void:
 
 ## 지도 안 좌표 (0~1) → 화면 좌표. 지금 자리를 가운데로 (지도 밖이 보이지 않게 끝에서 멈춤), 전체 지도는 한가운데
 func _map_to_screen(p: Vector2) -> Vector2:
-	var span: float = MAP_RECT.size.y * ZOOMS[_zoom_step]
-	var at: Vector2 = _night.map.site(_night.site).get("pos", Vector2(0.5, 0.5))
+	var span: float = _span()
+	var at: Vector2 = _cam_at()
 	var half: Vector2 = MAP_RECT.size / 2.0 / span
 	var cam := Vector2(clampf(at.x, half.x, 1.0 - half.x) if half.x < 0.5 else 0.5, clampf(at.y, half.y, 1.0 - half.y) if half.y < 0.5 else 0.5)
 	return MAP_RECT.get_center() + (p - cam) * span
+
+
+## 지도 한 장의 화면 길이 (지금 확대 단계)
+func _span() -> float:
+	return MAP_RECT.size.y * ZOOMS[_zoom_step]
+
+
+## 지도 가운데에 둘 곳 (지도 안 좌표): 지금 자리
+func _cam_at() -> Vector2:
+	return _night.map.site(_night.site).get("pos", Vector2(0.5, 0.5))
 
 
 func _site_pos(site_id: String) -> Vector2:
@@ -1115,7 +1127,8 @@ func _draw_map(c: Control) -> void:
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(MAP_RECT, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
 	if _zoom_step > 0:  # 확대 단계, 왼쪽 아래 레벨 패 (C-144) 바로 위 (C-116: 지도 이름은 왼쪽 위 작은 줄 툴팁으로)
-		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 56), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
+		if not _view_only:
+			c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 56), ["", "둘레 · M", "전체 지도 · M"][_zoom_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.5))
 		if _full_map and not _familiar.is_empty():  # 범례 (C-163)
 			c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, MAP_RECT.size.y - 74), FAMILIAR_LEGEND, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.95, 0.75, 0.75))
 	var realm: String = rule_realm()
@@ -1130,7 +1143,7 @@ func _draw_map(c: Control) -> void:
 		c.draw_string(ThemeDB.fallback_font, MAP_RECT.position + Vector2(16, 80 if sus_line != "" else 66), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = []
-	if _fly_to == "" and not _night.returned:
+	if _fly_to == "" and not _night.returned and not _view_only:
 		near = _night.movable_neighbors()
 		near.append_array(_night.wagon_targets())  # 마차 두 칸도 밝게 (C-112 ③)
 	var thin: float = [1.0, 0.7, 0.45][_zoom_step]  # 확대 단계마다 길 굵기
@@ -1252,7 +1265,7 @@ static func _on_path(path: Array[String], a: String, b: String) -> bool:
 func _draw_hover_box(c: Control) -> void:
 	if _hover == "" or _fly_to != "" or _night.returned:
 		return
-	var lines: PackedStringArray = _night.hover_lines(_hover)
+	var lines: PackedStringArray = _hover_lines(_hover)
 	if lines.is_empty():
 		return
 	var font: Font = ThemeDB.fallback_font
@@ -1269,6 +1282,11 @@ func _draw_hover_box(c: Control) -> void:
 	c.draw_rect(Rect2(pos, box), Color(1.0, 0.85, 0.5, 0.5), false, 1.0)
 	for i in lines.size():
 		c.draw_string(font, pos + Vector2(8, 17 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.95) if i == 0 else Color(0.8, 0.9, 1.0, 0.9))
+
+
+## 마우스 상자에 적을 줄들
+func _hover_lines(id: String) -> PackedStringArray:
+	return _night.hover_lines(id)
 
 
 ## 규칙 한 줄을 보여 줄 영지: 마우스를 올린 자리, 아니면 지금 자리 (성이면 없음)
@@ -1303,7 +1321,7 @@ func _draw_faces(c: Control) -> void:
 	if _floor.is_empty():
 		_build_floor()
 	var center: Vector2 = _night.map.site("castle").get("pos", Vector2(0.5, 0.5))
-	var span: float = MAP_RECT.size.y * ZOOMS[_zoom_step]
+	var span: float = _span()
 	var to_screen: Callable = func(a: float, r: float) -> Vector2: return _map_to_screen(center + Vector2(cos(a), sin(a)) * r)
 	for i in _floor.size():
 		var cell: Dictionary = _floor[i]
@@ -1471,7 +1489,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 	var role: String = String(s.get("role", ""))
 	var r: float = _radius()
 	var close: bool = _zoom_step == 0
-	var lit: bool = id == _night.site or near.has(id) or _night.returned
+	var lit: bool = id == _night.site or near.has(id) or _night.returned or _view_only
 	var fade: float = 1.0 if lit else 0.5
 	var ring: Color = Color(1, 1, 1, 0.9) if id == _hover else (Color(1.0, 0.9, 0.5, 0.9) if near.has(id) else Color(1, 1, 1, 0.2))
 	if id == _selected:

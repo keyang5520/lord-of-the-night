@@ -1,20 +1,23 @@
 class_name LordMenu
 extends Control
-## 왼쪽 아래 「영주」 동그라미 (C-092, screens.md ⑧-1): 누르면 위로 작은 동그라미 (인벤토리 · 칙령 · 상태창 · 동료),
+## 왼쪽 위 「영주」 탭 (C-092 · C-218, screens.md ⑧-1): 밝은 종이 판 = 영주 동그라미 + 큰 레벨 패.
+## 동그라미를 누르면 아래로 작은 동그라미 (인벤토리 · 칙령 · 상태창 · 동료 · 파티 · 피의 도감),
 ## 작은 동그라미를 누르면 가운데 창. 웹으로 치면 화면 구석 플로팅 버튼 (FAB) + 펼쳐지는 메뉴 + 가운데 모달.
 ## 시계는 안 멈춤 (서재 창처럼). 밤에는 없음 (영지 화면에서만).
 ## 자신은 화면 전체를 덮지만 마우스는 그대로 통과 (IGNORE) — 바깥을 누르면 접히는 것만 여기서 봄.
 
-const BIG: float = 60.0
-const SMALL: float = 40.0
+const BIG: float = 76.0
+const SMALL: float = 44.0
 const MARGIN: float = 8.0
-## 작은 동그라미: [id, 아이콘, 이름] — 아래(영주 바로 위)부터 위로
+## 영주 얼굴: 도트 그림 (24×32)에서 머리 · 어깨만 오려 크게
+const FACE_REGION: Rect2 = Rect2(1, 0, 22, 22)
+## 작은 동그라미: [id, 아이콘, 이름] — 위(영주 탭 바로 아래)부터 아래로
 const ITEMS: Array[Array] = [
 	["inventory", "backpack", "인벤토리"],
 	["edicts", "scroll", "칙령"],
 	["status", "bat", "상태창"],
 	["companions", "sword", "동료"],
-	["party", "users", "파티"],  # C-168: 밤 파티 고르기 (동료 바로 위, 깃발 아이콘이 없어 users)
+	["party", "users", "파티"],  # C-168: 밤 파티 고르기 (동료 바로 아래, 깃발 아이콘이 없어 users)
 	["book", "droplet", "피의 도감"],
 ]
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
@@ -24,6 +27,8 @@ var scene: Node
 var lord_button: Button
 ## 영주 레벨 패 (이름 LordLevel, C-144): 누르면 상태창
 var level_badge: LordLevel
+## 영주 탭 판 (이름 LordCard, C-218)
+var card: PanelContainer
 var item_buttons: Dictionary = {}
 var _items_box: VBoxContainer
 var _rows: Dictionary = {}
@@ -32,6 +37,8 @@ var _bar: VBoxContainer
 ## 가운데 창 (이름 LordWindow) · 지금 연 창 id ("" = 닫힘)
 var window: PanelContainer
 var current: String = ""
+## 창 머리 줄: 칙령 창에서는 분홍 띠 (일지 · 창고와 같은 모양, C-221), 나머지 창은 바탕 없음
+var _band: PanelContainer
 var _title: Label
 var _scroll: ScrollContainer
 var _content: VBoxContainer
@@ -52,17 +59,13 @@ func _init(p_scene: Node) -> void:
 	_bar = VBoxContainer.new()
 	_bar.name = "LordBar"
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.alignment = BoxContainer.ALIGNMENT_END
 	_bar.add_theme_constant_override("separation", 6)
 	add_child(_bar)
 	_items_box = VBoxContainer.new()
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_items_box.add_theme_constant_override("separation", 6)
 	_items_box.visible = false
-	_bar.add_child(_items_box)
-	var reversed: Array[Array] = ITEMS.duplicate()
-	reversed.reverse()  # 위에서부터 그리므로 거꾸로 (동료가 맨 위)
-	for entry: Array in reversed:
+	for entry: Array in ITEMS:
 		var id: String = entry[0]
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,34 +81,40 @@ func _init(p_scene: Node) -> void:
 		item_buttons[id] = button
 		_rows[id] = row
 		_dots[id] = _dot(button, SMALL)
+	card = PanelContainer.new()  # 밝은 종이 판 (시계 · 할 일 상자와 같은 모양, C-218)
+	card.name = "LordCard"
+	card.add_theme_stylebox_override("panel", CozyTheme.window(8.0))
+	card.mouse_filter = Control.MOUSE_FILTER_STOP  # 판을 눌러도 아래 지도가 안 눌리게
+	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_bar.add_child(card)
 	var lord_row := HBoxContainer.new()  # 영주 동그라미 + 오른쪽 레벨 패 (C-144)
 	lord_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lord_row.add_theme_constant_override("separation", 8)
-	lord_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_bar.add_child(lord_row)
-	var lord_column := VBoxContainer.new()
-	lord_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lord_column.add_theme_constant_override("separation", 0)
-	lord_column.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	lord_row.add_child(lord_column)
-	level_badge = LordLevel.new()
-	level_badge.custom_minimum_size.y = BIG  # 동그라미와 세로 가운데 (아래 「영주」 글자는 빼고)
-	level_badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	card.add_child(lord_row)
+	level_badge = LordLevel.new(true)
+	level_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	level_badge.pressed.connect(func() -> void:
 		if not (status.visible and status.unit_id == "lord"):
 			open("status"))
-	lord_row.add_child(level_badge)
 	lord_button = _round("", BIG)
 	lord_button.name = "LordButton"
-	var face: Texture2D = PixelArt.unit("lord")
-	lord_button.icon = face if face != null else TerritoryHud.icon("bat")
+	lord_button.tooltip_text = "영주 메뉴 (C)"
+	var whole: Texture2D = PixelArt.unit("lord")
+	if whole != null:
+		var face := AtlasTexture.new()
+		face.atlas = whole
+		face.region = FACE_REGION
+		lord_button.icon = face
+		lord_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도트는 또렷하게
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:  # 얼굴이 동그라미를 꽉 채우게 (22칸 × 3배)
+			lord_button.get_theme_stylebox(state).set_content_margin_all((BIG - FACE_REGION.size.x * 3.0) / 2.0)
+	else:
+		lord_button.icon = TerritoryHud.icon("bat")
 	lord_button.pressed.connect(toggle)
-	lord_column.add_child(lord_button)
+	lord_row.add_child(lord_button)
+	lord_row.add_child(level_badge)
 	_dots["lord"] = _dot(lord_button, BIG)
-	var caption := _caption("영주")
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.custom_minimum_size.x = BIG
-	lord_column.add_child(caption)
+	_bar.add_child(_items_box)
 	_build_window()
 	status = StatusScreen.new(scene)
 	add_child(status)
@@ -119,7 +128,16 @@ func _ready() -> void:
 
 func _place_bar() -> void:
 	_bar.reset_size()
-	_bar.position = Vector2(MARGIN, size.y - _bar.get_combined_minimum_size().y - MARGIN)
+	_bar.position = Vector2(MARGIN, MARGIN)
+
+
+## 가운데 창 자리: 화면 가운데, 영주 탭과 겹치면 그 아래로 (화면 안에서)
+func _center_spot(box: Vector2) -> Vector2:
+	var at: Vector2 = (size - box) / 2.0
+	var tab := Rect2(_bar.position, card.size)
+	if Rect2(at, box).intersects(tab):
+		at.y = maxf(at.y, minf(tab.end.y + 6.0, size.y - box.y - MARGIN))
+	return at.round()
 
 
 # ── 펼치기 · 접기 ─────────────────────────────────────
@@ -141,11 +159,15 @@ func toggle() -> void:
 
 
 func expand() -> void:
+	if scene._tabs != null and scene._tabs.active == "library":  # 왼쪽 서재 창과 자리가 겹침 → 서재를 접음
+		scene._tabs.toggle("")
+	if scene._hud.log_visible():  # 왼쪽 아래 사건 기록과도 (C-219)
+		scene._hud.close_popup()
 	refresh()
 	_items_box.visible = true
 	lord_button.set_pressed_no_signal(true)
 	var shown: Array[Control] = []
-	for entry: Array in ITEMS:  # 아래(인벤토리)부터 차례로 튀어나옴
+	for entry: Array in ITEMS:  # 위(인벤토리)부터 차례로 튀어나옴
 		var row: Control = _rows[entry[0]]
 		if row.visible:
 			shown.append(row)
@@ -203,7 +225,7 @@ func show_status(unit_id: String) -> void:
 
 func _place_status() -> void:
 	status.reset_size()
-	status.position = ((size - status.size) / 2.0).round()
+	status.position = _center_spot(status.size)
 
 
 ## 바깥을 누르면 접힘 (지도 빈 곳 · 다른 버튼). 누름은 그대로 아래로 (먹지 않음). Esc = 접힘
@@ -240,7 +262,8 @@ func refresh() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")  # 칙령은 제단 안 「칙령 제단」 제목 (C-113)
+	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")
+	_band.add_theme_stylebox_override("panel", CozyTheme.head_band() if current == "edicts" else StyleBoxEmpty.new())
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current in ["companions", "party"] else HORIZONTAL_ALIGNMENT_LEFT  # 동료 · 파티 창은 제목 가운데 (C-112 · C-168)
 	match current:
 		"inventory":
@@ -248,7 +271,7 @@ func refresh() -> void:
 		"edicts":
 			EdictPanel.build(_content, run, _edict_state, func() -> void:
 				run.see_menu("edicts")
-				scene._refresh())
+				scene._refresh(), false)
 		"companions":
 			_fill_companions()
 		"party":
@@ -262,9 +285,11 @@ func _fit_window() -> void:
 	if not is_instance_valid(window):
 		return
 	var view: Vector2 = size
-	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, view.y * 0.7)
+	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, view.y * (0.78 if current == "edicts" else 0.7))  # 칙령 창은 한눈에 다 보이게
+	var fits: bool = _scroll.custom_minimum_size.y >= _content.get_combined_minimum_size().y
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO  # 다 들어가면 막대 자리를 안 남김
 	window.reset_size()
-	window.position = ((view - window.size) / 2.0).round()
+	window.position = _center_spot(window.size)
 
 
 # ── 창 내용 ───────────────────────────────────────────
@@ -368,6 +393,7 @@ func _fill_book() -> void:
 			if state >= 1 and data.memory_skill == "none":
 				text += " (피 없음)"
 			var cell := _label_in(flow, text, 12, color)
+			cell.autowrap_mode = TextServer.AUTOWRAP_OFF  # 줄바꿈을 켜 두면 칸이 한 글자 너비가 되어 세로로 서 보임
 			var card_path: String = "res://data/skills/%s.tres" % data.memory_skill
 			cell.tooltip_text = "기억: 「%s」" % (load(card_path) as SkillData).display_name if state >= 2 and ResourceLoader.exists(card_path) else ("기억 카드는 아직 없음" if state >= 2 else "")
 			cell.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -457,18 +483,23 @@ func _fill_companions() -> void:
 # ── 만들기 도우미 ─────────────────────────────────────
 
 func _build_window() -> void:
-	window = scene.overlay_panel(0.92)
+	window = PanelContainer.new()  # 밝은 종이 (C-217)
+	window.theme = CozyTheme.theme()
+	window.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
+	window.mouse_filter = Control.MOUSE_FILTER_STOP
 	window.name = "LordWindow"
 	window.visible = false
 	add_child(window)
 	var inner := VBoxContainer.new()
 	inner.custom_minimum_size = Vector2(420, 0)
 	window.add_child(inner)
+	_band = PanelContainer.new()
+	inner.add_child(_band)
 	var head := HBoxContainer.new()
-	inner.add_child(head)
+	_band.add_child(head)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 17)
-	_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	_title.add_theme_color_override("font_color", CozyTheme.INK)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
 	var x := Button.new()
@@ -505,7 +536,7 @@ func _round(icon_id: String, s: float) -> Button:
 func _caption(text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	label.add_theme_constant_override("outline_size", 3)
@@ -538,6 +569,6 @@ func _label_in(box: Container, text: String, font_size: int, color: Color) -> La
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", CozyTheme.ink(color))
 	box.add_child(label)
 	return label

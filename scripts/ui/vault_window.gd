@@ -40,7 +40,8 @@ func _ready() -> void:
 	_panel.custom_minimum_size = BOX
 	_panel.size = BOX
 	_panel.position = ((size - BOX) / 2.0).round()
-	_panel.add_theme_stylebox_override("panel", MoonTheme.window(0.98, 2.0))
+	_panel.theme = CozyTheme.theme()  # 밝은 종이 창 (C-216)
+	_panel.add_theme_stylebox_override("panel", CozyTheme.window(8.0))
 	add_child(_panel)
 	rebuild()
 
@@ -77,7 +78,7 @@ func rebuild() -> void:
 	body.add_child(_week(f))
 
 
-func _label(text: String, px: int, color: Color = MoonTheme.INK) -> Label:
+func _label(text: String, px: int, color: Color = CozyTheme.INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -92,14 +93,14 @@ static func signed(n: int) -> String:
 
 
 static func tone(n: int) -> Color:
-	return MoonTheme.INK3 if n == 0 else (MoonTheme.DONE if n > 0 else MoonTheme.BLOOD_HI)
+	return CozyTheme.INK3 if n == 0 else (CozyTheme.LEAF if n > 0 else CozyTheme.ROSE)
 
 
 func _card(id: String) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.name = id
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style: StyleBoxFlat = MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 12)
+	var style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 12)
 	style.content_margin_top = 6
 	style.content_margin_bottom = 6
 	p.add_theme_stylebox_override("panel", style)
@@ -108,8 +109,7 @@ func _card(id: String) -> PanelContainer:
 
 func _head() -> Control:
 	var band := PanelContainer.new()
-	var style: StyleBoxFlat = MoonTheme.box(MoonTheme.HEAD, MoonTheme.BLOOD, 0, 7)
-	style.border_width_bottom = 2
+	var style: StyleBoxTexture = CozyTheme.head_band(7.0)
 	style.content_margin_left = 16
 	style.content_margin_right = 12
 	band.add_theme_stylebox_override("panel", style)
@@ -123,7 +123,7 @@ func _head() -> Control:
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	row.add_child(pic)
-	var title: Label = _label("금고", 20, MoonTheme.SILVER_HI)
+	var title: Label = _label("금고", 20, CozyTheme.INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
 	var x := Button.new()
@@ -131,7 +131,7 @@ func _head() -> Control:
 	x.text = "✕"
 	x.custom_minimum_size = Vector2(30, 30)
 	x.focus_mode = Control.FOCUS_NONE
-	MoonTheme.style_button(x, 3.0)
+	CozyTheme.style_button(x, CozyTheme.PAPER2, 3.0)
 	x.pressed.connect(close)
 	row.add_child(x)
 	return band
@@ -144,8 +144,8 @@ func _tiles(f: Dictionary) -> Control:
 	var tomorrow: int = f.tomorrow
 	var spent: int = int(_t.wages.today.spent)
 	var tiles: Array[Array] = [
-		["VaultNow", "지금 금고", str(_t.gold), MoonTheme.SILVER_HI, ""],
-		["VaultTomorrow", "내일 아침 예상", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, MoonTheme.SILVER_HI if tomorrow >= 0 else MoonTheme.BLOOD_HI,
+		["VaultNow", "지금 금고", str(_t.gold), CozyTheme.INK, ""],
+		["VaultTomorrow", "내일 아침 예상", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, CozyTheme.INK if tomorrow >= 0 else CozyTheme.ROSE,
 			("세금 +%d 더 들어오고 " % f.tax_left if int(f.tax_left) > 0 else "") + ("%s 나감" % signed(-int(f.out)) if int(f.out) > 0 else "나갈 돈 없음")],
 		["VaultNet", "오늘 수지", signed(f.net), tone(f.net), "건설 · 구입 %s은 빼고" % signed(-spent) if spent > 0 else ""]]
 	for t: Array in tiles:
@@ -155,14 +155,14 @@ func _tiles(f: Dictionary) -> Control:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		card.add_child(col)
-		col.add_child(_label(t[1], 13, MoonTheme.INK2))
+		col.add_child(_label(t[1], 13, CozyTheme.INK2))
 		var line := HBoxContainer.new()
 		col.add_child(line)
 		var n: Label = _label(t[2], 24, t[3])
 		n.name = "Amount"
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(n)
-		var note: Label = _label(t[4], 11, MoonTheme.INK3)
+		var note: Label = _label(t[4], 11, CozyTheme.INK2)
 		note.size_flags_vertical = Control.SIZE_SHRINK_END
 		line.add_child(note)
 	(row.get_child(2) as Control).tooltip_text = "오늘 들어온 돈 + 더 들어올 세금 − 내일 품삯 · 유지비\n건설 · 연구 · 산 것과 밀린 품삯은 빼고 셈"
@@ -175,7 +175,7 @@ func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Con
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 1)
 	card.add_child(col)
-	col.add_child(_label(title, 15, MoonTheme.SILVER_HI))
+	col.add_child(_label(title, 15, CozyTheme.INK))
 	for l: Array in lines:
 		var row := HBoxContainer.new()
 		row.name = l[0]
@@ -186,10 +186,10 @@ func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Con
 		row.tooltip_text = "\n".join(tips) if not tips.is_empty() else "없음"
 		col.add_child(row)
 		var n: int = l[3]
-		var name_l: Label = _label(l[1], 14, MoonTheme.INK if n != 0 else MoonTheme.INK3)
+		var name_l: Label = _label(l[1], 14, CozyTheme.INK if n != 0 else CozyTheme.INK3)
 		name_l.custom_minimum_size.x = 90
 		row.add_child(name_l)
-		var more: Label = _label(l[2], 12, MoonTheme.INK3)
+		var more: Label = _label(l[2], 12, CozyTheme.INK2)
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.clip_text = true
 		more.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -200,7 +200,7 @@ func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Con
 	col.add_child(HSeparator.new())
 	var foot := HBoxContainer.new()
 	foot.name = id + "Sum"
-	var word: Label = _label("합계", 14, MoonTheme.INK2)
+	var word: Label = _label("합계", 14, CozyTheme.INK2)
 	word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(word)
 	var total: Label = _label(signed(sum), 17, tone(sum))
@@ -267,7 +267,7 @@ func _policies() -> Control:
 func _chips(title: String, prefix: String, items: Array[Array], now: String, locked: bool, pick: Callable) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var name_l: Label = _label(title, 15, MoonTheme.SILVER_HI)
+	var name_l: Label = _label(title, 15, CozyTheme.INK)
 	name_l.custom_minimum_size.x = 78
 	row.add_child(name_l)
 	for item: Array in items:
@@ -278,10 +278,10 @@ func _chips(title: String, prefix: String, items: Array[Array], now: String, loc
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		MoonTheme.style_button(b, 4.0)
+		CozyTheme.style_button(b, CozyTheme.PAPER2, 4.0)
 		if on:
 			for state: String in ["normal", "hover", "disabled"]:
-				b.add_theme_stylebox_override(state, MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.SILVER, 2, 4))
+				b.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 4))
 		b.disabled = locked
 		b.pressed.connect(func() -> void:
 			pick.call(key)
@@ -293,7 +293,7 @@ func _chips(title: String, prefix: String, items: Array[Array], now: String, loc
 		col.add_theme_constant_override("separation", -2)
 		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b.add_child(col)
-		for part: Array in [[("✓ " if on else "") + String(item[1]), 14, MoonTheme.SILVER_HI if on else MoonTheme.INK], [item[2], 11, MoonTheme.INK2 if on else MoonTheme.INK3]]:
+		for part: Array in [[("✓ " if on else "") + String(item[1]), 14, CozyTheme.INK if on else CozyTheme.INK], [item[2], 11, CozyTheme.INK2 if on else CozyTheme.INK3]]:
 			var l: Label = _label(part[0], part[1], part[2])
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			col.add_child(l)
@@ -318,8 +318,8 @@ func _week(f: Dictionary) -> Control:
 	col.custom_minimum_size.x = 130
 	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
-	col.add_child(_label("최근 7일 수지", 15, MoonTheme.SILVER_HI))
-	col.add_child(_label("%d일 합계" % days.size(), 12, MoonTheme.INK3))
+	col.add_child(_label("최근 7일 수지", 15, CozyTheme.INK))
+	col.add_child(_label("%d일 합계" % days.size(), 12, CozyTheme.INK2))
 	var total: Label = _label(signed(sum), 20, tone(sum))
 	total.name = "VaultWeekSum"
 	col.add_child(total)
@@ -349,7 +349,7 @@ class Bars:
 		var unit: float = room / maxf(up + down, 1.0)
 		var zero: float = 17.0 + up * unit
 		var step: float = size.x / WageLedger.HISTORY_DAYS
-		draw_line(Vector2(0, zero), Vector2(size.x, zero), MoonTheme.LINE, 1.0)
+		draw_line(Vector2(0, zero), Vector2(size.x, zero), CozyTheme.LINE, 1.0)
 		var first: int = WageLedger.HISTORY_DAYS - days.size()
 		for i in days.size():
 			var e: Dictionary = days[i]
@@ -358,13 +358,13 @@ class Bars:
 			var h: float = maxf(absf(net) * unit, 2.0)
 			var r := Rect2(cx - 20.0, zero - h if net >= 0 else zero, 40.0, h)
 			if e.has("today"):
-				var c: Color = MoonTheme.DONE if net >= 0 else MoonTheme.BLOOD_HI
+				var c: Color = CozyTheme.LEAF if net >= 0 else CozyTheme.ROSE
 				draw_rect(r, Color(c, 0.35))
 				draw_rect(r, c, false, 2.0)
 			else:
-				draw_rect(r, Color(MoonTheme.INK2, 0.85) if net >= 0 else Color(MoonTheme.BLOOD, 0.8))
-			_text(font, cx, r.position.y - 5.0, VaultWindow.signed(net), MoonTheme.INK if net >= 0 else MoonTheme.BLOOD_HI)
-			_text(font, cx, size.y - 2.0, "오늘 (예상)" if e.has("today") else "%d일" % int(e.day), MoonTheme.INK if e.has("today") else MoonTheme.INK3)
+				draw_rect(r, Color(CozyTheme.INK2, 0.85) if net >= 0 else Color(CozyTheme.ROSE, 0.8))
+			_text(font, cx, r.position.y - 5.0, VaultWindow.signed(net), CozyTheme.INK if net >= 0 else CozyTheme.ROSE)
+			_text(font, cx, size.y - 2.0, "오늘 (예상)" if e.has("today") else "%d일" % int(e.day), CozyTheme.INK if e.has("today") else CozyTheme.INK2)
 
 	func _text(font: Font, cx: float, y: float, text: String, color: Color) -> void:
 		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x

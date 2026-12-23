@@ -18,6 +18,9 @@ const TOOL_SIZE: Vector2 = Vector2(40, 46)
 ## 오른쪽 위 시계 상자 · 할 일 상자의 안쪽 너비 (둘이 같아 양 끝이 맞음) · 상자 옆 여백
 const SIDE_INNER: float = 248.0
 const SIDE_MARGIN: float = 8.0
+## 왼쪽 아래 사건 기록 창 (C-219): 화면 가장자리 여백 · 목록이 가장 낮을 때의 높이
+const LOG_MARGIN: float = 8.0
+const LOG_MIN_HEIGHT: float = 54.0
 const DAY_START: int = 360
 const DAY_END: int = 1080
 ## 도구 바: Tabler 아이콘 이름 → 도트 아이콘 (assets/pixel/icons, R-11)
@@ -51,10 +54,6 @@ const GROUPS: Array[Dictionary] = [
 	{"id": "special", "label": "특수", "icon": "sparkles"},
 	{"id": "ruin", "label": "잔해", "icon": "tool"},
 ]
-## 오버레이 1개 (③ 3줄, 마력선): id → [아이콘, 툴팁]
-const OVERLAYS: Dictionary = {
-	"mana": ["bolt", "마력선 (영지 2단계부터)"],
-}
 
 var scene: Node
 var _t: TerritoryLogic
@@ -76,6 +75,7 @@ var res_strip: PanelContainer
 ## 자원 바 끝 영지민 칸 (이름 PeopleButton)
 var people_cell: VBoxContainer
 # ③ 날짜·시간
+var time_panel: PanelContainer
 var _day_label: Label
 var _counter_label: Label  # ⚔ 반격 예고 한 줄 (있을 때만, C-119)
 var _speed_buttons: Array[Button] = []
@@ -90,7 +90,8 @@ var _meal_more: Button
 var _sleep_button: Button
 var _dial: DayDial
 var _countdown: Button
-var _overlay_buttons: Dictionary = {}
+## 「지도 (M)」 (C-222): 낮에 보는 밤의 땅 지도. 첫 밤을 다녀온 뒤부터
+var map_button: Button
 # ④ 사건 기록 (접기)
 var _log_button: Button
 var _log_toggle: Button
@@ -234,7 +235,7 @@ func build_top(parent: Container) -> void:
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
 	time.custom_minimum_size = Vector2(SIDE_INNER, 0)
-	var time_panel: PanelContainer = _panel(time)
+	time_panel = _panel(time)
 	var time_style: StyleBox = time_panel.get_theme_stylebox("panel")
 	time_style.content_margin_left = SIDE_MARGIN
 	time_style.content_margin_right = SIDE_MARGIN
@@ -282,14 +283,14 @@ func build_top(parent: Container) -> void:
 	CozyTheme.ink_button(_countdown, true)
 	_countdown.pressed.connect(func() -> void: toggle_popup("calendar", _countdown, false, _calendar_popup))
 	line3.add_child(_countdown)
-	for id: String in OVERLAYS:
-		var button := _icon_button(OVERLAYS[id][0], OVERLAYS[id][1])
-		button.toggle_mode = true
-		button.toggled.connect(func(on: bool) -> void:
-			scene._overlays[id] = on
-			scene._grid.queue_redraw())
-		line3.add_child(button)
-		_overlay_buttons[id] = button
+	map_button = _icon_button("map-2", "밤의 땅 지도 [M]: 오늘 밤 갈 곳을 미리 보기")
+	map_button.name = "MapButton"
+	map_button.text = "지도 (M)"
+	map_button.add_theme_font_size_override("font_size", 11)
+	map_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	map_button.visible = false
+	map_button.pressed.connect(func() -> void: scene.open_day_map())
+	line3.add_child(map_button)
 	# ⑤
 	crest = Button.new()
 	crest.icon = icon("building-castle")
@@ -377,6 +378,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var menu := _tool_button(manage_row, "menu-2", "메뉴", "설정 · 저장 · 나가기")
 	menu.pressed.connect(open_menu)
 	popup = PanelContainer.new()
+	popup.theme = CozyTheme.theme()  # 사건 기록 · 집사 지침 · 달력: 밝은 종이 (C-217)
+	popup.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	popup.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	popup.visible = false
 	popup.z_index = 10
@@ -622,10 +625,7 @@ func _refresh_time() -> void:
 	dawn_button.visible = scene.can_skip_to_dawn()
 	dawn_button.disabled = scene._to_dawn
 	dawn_button.text = "넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
-	var mana: Button = _overlay_buttons.mana
-	mana.disabled = _t.stage < 2
-	for id: String in _overlay_buttons:
-		(_overlay_buttons[id] as Button).set_pressed_no_signal(scene._overlays.get(id, false))
+	map_button.visible = scene._run != null and scene._run.day_map_open()
 
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
@@ -734,10 +734,15 @@ func _fill_popup() -> void:
 	popup.add_child(box)
 	(popup.get_meta("fill") as Callable).call(box)
 	popup.reset_size()
+	if log_visible():  # 다시 채워도 왼쪽 아래 자리 그대로
+		scene._layout_dock_stack()
 
 
 func _place_popup() -> void:
 	if not popup.visible or _popup_anchor == null:
+		return
+	if popup_key == "log":  # 왼쪽 아래 (C-219)
+		scene._layout_dock_stack()
 		return
 	popup.reset_size()
 	var view: Vector2 = scene.get_viewport_rect().size
@@ -753,7 +758,7 @@ func _popup_title(box: VBoxContainer, text: String) -> void:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	label.add_theme_color_override("font_color", CozyTheme.WARN)
 	box.add_child(label)
 
 
@@ -761,7 +766,7 @@ func _popup_line(box: VBoxContainer, text: String, color: Color = Color.WHITE) -
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", CozyTheme.ink(color))  # 이 줄들은 늘 크림 바탕 창 (서재 · 작은 창) 안
 	box.add_child(label)
 
 
@@ -1140,7 +1145,7 @@ func _directive_popup(box: VBoxContainer) -> void:
 func open_menu() -> void:
 	close_popup()
 	var links: Array = [
-		["사건 기록", func() -> void: toggle_popup("log", _menu_anchor, false, _log_popup), "MenuLog"],
+		["사건 기록", open_log, "MenuLog"],
 		["집사 지침%s" % (" !" if _t.directive == "" and _t.feature_lock() == "" else ""), func() -> void: toggle_popup("directive", _menu_anchor, false, _directive_popup), "DirectiveButton"],
 		["서재%s" % (" ●" if _t.life.unread else ""), func() -> void: scene._tabs.open("library"), "MenuLibrary"],
 	]
@@ -1150,11 +1155,37 @@ func open_menu() -> void:
 		"save_block": "하루를 닫는 중이라 잠시 뒤에 저장할 수 있어요" if scene._day_done else ""})
 
 
+## 사건 기록은 왼쪽 아래에 (C-219). 왼쪽을 쓰는 서재 창 · 영주 메뉴는 접음
+func open_log() -> void:
+	if scene._tabs.active == "library":
+		scene._tabs.toggle("")
+	if scene._lord_menu.is_open():
+		scene._lord_menu.close()
+	toggle_popup("log", _menu_anchor, false, _log_popup)
+
+
+func log_visible() -> bool:
+	return popup.visible and popup_key == "log"
+
+
+## 사건 기록 창을 왼쪽 아래에 놓음 (C-219): 밑변 = bottom, 위는 top 아래까지. 자리가 낮으면 목록을 줄여 스크롤
+func place_log(top: float, bottom: float) -> Rect2:
+	var scroll: ScrollContainer = popup.find_child("LogScroll", true, false)
+	var want: float = scroll.get_meta("full_height")
+	var frame: float = popup.get_combined_minimum_size().y - scroll.custom_minimum_size.y
+	scroll.custom_minimum_size.y = clampf(bottom - top - frame, minf(LOG_MIN_HEIGHT, want), want)
+	popup.size = popup.get_combined_minimum_size()
+	popup.position = Vector2(LOG_MARGIN, bottom - popup.size.y).round()
+	return Rect2(popup.position, popup.size)
+
+
 ## ④ 오늘 전체 기록
 func _log_popup(box: VBoxContainer) -> void:
 	_popup_title(box, "오늘의 기록 (%d일)" % _t.day)
 	var scroll := ScrollContainer.new()
+	scroll.name = "LogScroll"
 	scroll.custom_minimum_size = Vector2(360, mini(18 * maxi(scene._events.size(), 1), 300))
+	scroll.set_meta("full_height", scroll.custom_minimum_size.y)
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	scroll.add_child(list)

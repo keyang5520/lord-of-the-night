@@ -4,7 +4,7 @@ extends RefCounted
 ## arrive() = 7일 18:00 오토 · 루카 도착 → 신분 확인 → 장부 → 영지 전체 둘러봄 → 밤 고르기 → 저녁 식사 질문.
 ## farewell() = 8일 아침 등급 → 영지 이름 / 아침 식사 → 떠남. 점수 · 결과 계산은 AuditLogic, 여기는 단계표만 만듦.
 
-const GOLD: Color = Color(1.0, 0.85, 0.5)
+const GOLD: Color = CozyTheme.WARN
 const EVENING: Color = Color(0.9, 0.45, 0.2, 0.12)
 const NIGHT: Color = Color(0.1, 0.12, 0.35, 0.38)
 ## 걸어 들어오는 길이 (칸)
@@ -130,7 +130,7 @@ func _tour(res: Dictionary) -> Array:
 		{"do": "show_people"}, {"do": "caption", "text": "감찰관이 영지 전체를 둘러봅니다"}]
 	for s: Dictionary in _t.audit.village_spots(res.walk):
 		var at: Vector2 = (s.cell as Vector2) - center
-		steps.append_array([{"do": "pan", "to": at, "sec": 0.7}, {"do": "mark", "at": at, "text": s.text, "color": TerritoryHud.GOOD if s.good else TerritoryHud.BAD},
+		steps.append_array([{"do": "pan", "to": at, "sec": 0.7}, {"do": "mark", "at": at, "text": s.text, "color": CozyTheme.GOOD if s.good else CozyTheme.BAD},
 			{"do": "wait", "sec": 0.9}, {"do": "mark"}])
 	steps.append({"do": "pan", "to": _road[0] + Vector2(0, 1), "sec": 0.7})
 	steps.append({"do": "caption", "text": ""})
@@ -259,7 +259,7 @@ func _next(box: Container, done: Callable, text: String = "다음") -> void:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 38)
-	MoonTheme.style_button(b, 8.0)
+	CozyTheme.style_button(b, CozyTheme.PAPER2, 8.0)
 	b.pressed.connect(func() -> void: done.call(null))
 	box.add_child(HSeparator.new())
 	box.add_child(b)
@@ -269,7 +269,7 @@ func _ledger_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void:
 	_row(box, "장부", "%d / 40" % int(res.ledger_score), GOLD, 20)
 	box.add_child(HSeparator.new())
 	for row: Dictionary in _t.audit.ledger():
-		_row(box, "%s %s%s" % ["✔" if row.ok else "✖", row.text, "  (취향 ×%d)" % int(row.mult) if int(row.mult) > 1 else ""], String(row.value), TerritoryHud.GOOD if row.ok else TerritoryHud.BAD)
+		_row(box, "%s %s%s" % ["✔" if row.ok else "✖", row.text, "  (취향 ×%d)" % int(row.mult) if int(row.mult) > 1 else ""], String(row.value), CozyTheme.GOOD if row.ok else CozyTheme.BAD)
 	_next(box, done)
 
 
@@ -278,12 +278,12 @@ func _village_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void
 	var clean: int = 2 if _t.audit.taste == "clean" else 1
 	_row(box, "마을", "%d / 40" % int(res.walk_score), GOLD, 20)
 	box.add_child(HSeparator.new())
-	_row(box, "기본", str(_t.rules.audit_walk_base), MoonTheme.INK2)
+	_row(box, "기본", str(_t.rules.audit_walk_base), CozyTheme.INK2)
 	for side: String in ["plus", "minus"]:
 		for key: String in res.walk[side]:
 			var seen: int = int(res.get("seen", {}).get(side, {}).get(key, 0))
 			_row(box, key + (" %d" % seen if seen > 0 else ""), ("+%d" if side == "plus" else "−%d") % (step * int(res.walk[side][key]) * (clean if side == "plus" else 1)),
-				TerritoryHud.GOOD if side == "plus" else TerritoryHud.BAD)
+				CozyTheme.GOOD if side == "plus" else CozyTheme.BAD)
 	_next(box, done)
 
 
@@ -291,7 +291,7 @@ func _grade_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void:
 	_row(box, "감찰 결과 · %s등급" % String(res.grade), "%d점" % int(res.total), GOLD, 22)
 	box.add_child(HSeparator.new())
 	for r: Array in [["장부", res.ledger_score, 40], ["마을", res.walk_score, 40], ["밤", res.night_score, 20]]:
-		_row(box, r[0], "%d / %d" % [int(r[1]), int(r[2])], MoonTheme.INK)
+		_row(box, r[0], "%d / %d" % [int(r[1]), int(r[2])], CozyTheme.INK)
 	var gold: int = int(_t.rules.audit_grade_gold.get(res.grade, 0))
 	if gold > 0:
 		_row(box, "받은 금화", "+%d" % gold, GOLD)
@@ -317,7 +317,7 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 		b.text = idea
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		MoonTheme.style_button(b, 6.0)
+		CozyTheme.style_button(b, CozyTheme.PAPER2, 6.0)
 		b.pressed.connect(func() -> void: edit.text = idea)
 		row.add_child(b)
 	var ok := Button.new()
@@ -325,7 +325,7 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 	ok.text = "이 이름으로"
 	ok.focus_mode = Control.FOCUS_NONE
 	ok.custom_minimum_size = Vector2(0, 38)
-	MoonTheme.style_button(ok, 8.0)
+	CozyTheme.style_button(ok, CozyTheme.PAPER2, 8.0)
 	ok.pressed.connect(func() -> void:
 		var text: String = edit.text.strip_edges()
 		_t.secret.set_estate_name(text if text != "" else (ideas[0] if not ideas.is_empty() else "이름 없는 영지"))

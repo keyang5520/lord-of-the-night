@@ -6,10 +6,10 @@ extends PanelContainer
 ## (상태창 「◂ 목록으로」 · 경고 · 2 키 · 자원 바 사람 칸이 모두 그 값을 바꿈).
 
 const SIZE: Vector2 = Vector2(1100, 590)
-const GOLD: Color = Color(1.0, 0.85, 0.4)
-const IDLE_BG: Color = Color(0.55, 0.45, 0.08, 0.38)
-const PICK_BORDER: Color = Color(0.35, 0.9, 0.45)
-const HEART: Color = Color(1.0, 0.55, 0.7)
+const GOLD: Color = CozyTheme.WARN
+const IDLE_BG: Color = Color("fff6cf")  # 연한 레몬 (노는 사람이 많아도 창이 노랗게 되지 않게)
+const PICK_BORDER: Color = CozyTheme.LEAF
+const HEART: Color = CozyTheme.ROSE
 const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
@@ -59,13 +59,8 @@ func _init(p_scene: Node) -> void:
 	name = "ResidentManager"
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.04, 0.07, 0.97)
-	style.border_color = Color(1, 1, 1, 0.22)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
+	theme = CozyTheme.theme()  # 밝은 종이 (C-217)
+	add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	custom_minimum_size = SIZE
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
@@ -150,11 +145,7 @@ func _init(p_scene: Node) -> void:
 	_multi.add_theme_constant_override("separation", 8)
 	left.add_child(_multi)
 	var right_panel := PanelContainer.new()
-	var right_style := StyleBoxFlat.new()
-	right_style.bg_color = Color(1, 1, 1, 0.04)
-	right_style.set_corner_radius_all(4)
-	right_style.set_content_margin_all(8)
-	right_panel.add_theme_stylebox_override("panel", right_style)
+	right_panel.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8.0))
 	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_panel.size_flags_stretch_ratio = 3.0
 	body.add_child(right_panel)
@@ -220,7 +211,7 @@ func refresh() -> void:
 	if list.is_empty():
 		var none := Label.new()
 		none.text = "  맞는 영지민이 없어요."
-		none.add_theme_color_override("font_color", TerritoryHud.DIM)
+		none.add_theme_color_override("font_color", CozyTheme.INK2)
 		_rows.add_child(none)
 	_fill_ghouls()
 	_fill_multi()
@@ -339,11 +330,11 @@ func _fill_chips() -> void:
 	var t: TerritoryLogic = scene._t
 	var homeless: int = t.book.homeless().size()
 	var free: int = t.idle_people().size()
-	_chip("users", "인구 %d" % t.book.people.size(), "영지민 수", Color.WHITE, "")
-	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, TerritoryHud.WARN if free > 0 else TerritoryHud.DIM, "free")
-	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, TerritoryHud.BAD if homeless > 0 else TerritoryHud.DIM, "homeless")
-	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", Color.WHITE, "")
-	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], Color.WHITE, "")
+	_chip("users", "인구 %d" % t.book.people.size(), "영지민 수", CozyTheme.INK, "")
+	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, CozyTheme.WARN if free > 0 else CozyTheme.INK2, "free")
+	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, CozyTheme.BAD if homeless > 0 else CozyTheme.INK2, "homeless")
+	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", CozyTheme.INK, "")
+	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], CozyTheme.INK, "")
 	var late_why: String = scene.late_shift_block()  # 영주 지침 「늦은 근무」 (C-160): 회색 = 저울 −20 아래에서 켤 수 있어요
 	var late := Button.new()
 	late.name = "LateShift"
@@ -418,7 +409,7 @@ func _fill_head() -> void:
 			label.text = String(col[1])
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			label.add_theme_font_size_override("font_size", 12)
-			label.add_theme_color_override("font_color", TerritoryHud.DIM)
+			label.add_theme_color_override("font_color", CozyTheme.INK2)
 			_head.add_child(_cell(label, width, HEAD_H))
 			continue
 		var button := Button.new()
@@ -432,7 +423,7 @@ func _fill_head() -> void:
 		button.text = String(col[1]) + arrow
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if key in ["mood", "fatigue", "hunger"] else HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 12)
-		button.add_theme_color_override("font_color", GOLD if sort_key == key else TerritoryHud.DIM)
+		button.add_theme_color_override("font_color", GOLD if sort_key == key else CozyTheme.INK2)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
 		_no_pad(button)  # 글 시작 x를 줄 안 값(Label · 일터 상자)과 같게
@@ -535,7 +526,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	job_pick.select(at)
 	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천")  # 닫혀 있을 땐 추천 표시 없이
 	if p.job == "idle":
-		job_pick.add_theme_color_override("font_color", TerritoryHud.DIM)
+		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
 	job_pick.item_selected.connect(func(index: int) -> void:
 		book.seat(p, int(job_keys[index]))
 		scene._refresh())
@@ -548,7 +539,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	skill_label.clip_text = true
 	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
 	skill_label.add_theme_font_size_override("font_size", 12)
-	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else TerritoryHud.DIM)
+	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else CozyTheme.INK2)
 	row.add_child(_cell(skill_label, _width("skill"), ROW_H))
 	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
 	for entry: Array in [["mood", mood, true], ["fatigue", int(p.fatigue), false], ["hunger", int(p.satiety), true]]:
@@ -564,7 +555,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var homeless: bool = book.homeless().has(p)
 	home.text = "노숙" if homeless else scene._home_name(int(p.home))
 	home.add_theme_font_size_override("font_size", 12)
-	home.add_theme_color_override("font_color", TerritoryHud.BAD if homeless else Color(1, 1, 1, 0.85))
+	home.add_theme_color_override("font_color", CozyTheme.BAD if homeless else CozyTheme.INK)
 	row.add_child(_cell(home, _width("home"), ROW_H))
 	# ◎ 위치
 	var go := Button.new()
@@ -584,12 +575,12 @@ func _row(p: Dictionary, mood: int) -> Button:
 static func attitude_color(att: String) -> Color:
 	match att:
 		"grudge", "leaving":
-			return TerritoryHud.BAD
+			return CozyTheme.BAD
 		"scared", "wary":
-			return TerritoryHud.WARN
+			return CozyTheme.WARN
 		"adore", "worship":
-			return TerritoryHud.GOOD
-	return TerritoryHud.DIM
+			return CozyTheme.GOOD
+	return CozyTheme.INK2
 
 
 func _ignore_mouse(node: Node, keep: Array[Control]) -> void:
@@ -627,14 +618,13 @@ static func _width(key: String) -> float:
 	return 40.0
 
 
-## 줄 바탕: 노는 사람 노랑, 고른 사람 초록 테두리
+## 줄 바탕: 노는 사람 레몬색, 고른 사람 초록 테두리
 static func _row_style(button: Button, idle: bool, picked: bool) -> void:
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = IDLE_BG if idle else Color(1, 1, 1, 0.04)
+		style.bg_color = IDLE_BG if idle else Color(CozyTheme.PAPER2, 0.7)
 		if state == "hover" or state == "pressed":
-			style.bg_color = style.bg_color.lightened(0.12)
-			style.bg_color.a = maxf(style.bg_color.a, 0.1)
+			style.bg_color = style.bg_color.lerp(CozyTheme.PEACH, 0.5)
 		if picked:
 			style.border_color = PICK_BORDER
 			style.set_border_width_all(2)
@@ -654,9 +644,9 @@ func _state_icon(p: Dictionary) -> Control:
 		icon = scene._row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
 		tips.append(t.hunger_tip(p))
 	elif bool(p.get("down", false)) or t.resident_matches(p, "tired"):
-		icon = scene._row_icon(TerritoryHud.icon("moon"), TerritoryHud.BAD, "TiredIcon")
+		icon = scene._row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
 	elif t.resident_matches(p, "free"):
-		icon = scene._row_icon(TerritoryHud.icon("player-pause"), TerritoryHud.WARN, "RestIcon")
+		icon = scene._row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")
 	elif t.life.crush_of(int(p.id)) >= 0:
 		var heart := Label.new()
 		heart.name = "HeartIcon"
@@ -666,7 +656,7 @@ func _state_icon(p: Dictionary) -> Control:
 	else:
 		var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
 		var walking: bool = not a.is_empty() and not Array(a.get("path", [])).is_empty()
-		icon = scene._row_icon(TerritoryHud.icon("route" if walking else "hammer"), Color(1, 1, 1, 0.7), "WalkIcon" if walking else "WorkIcon")
+		icon = scene._row_icon(TerritoryHud.icon("route" if walking else "hammer"), CozyTheme.INK2, "WalkIcon" if walking else "WorkIcon")
 	if t.life.crush_of(int(p.id)) >= 0:
 		tips.append("♥? 썸 타는 중")
 	icon.tooltip_text = "\n".join(tips)
@@ -683,7 +673,7 @@ func _fill_ghouls() -> void:
 	var title := Label.new()
 	title.text = "구울 %d명 (건축 · 채집, 영지민 수에는 안 셈)" % book.ghouls.size()
 	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", TerritoryHud.DIM)
+	title.add_theme_color_override("font_color", CozyTheme.INK2)
 	_ghouls.add_child(title)
 	for g in book.ghouls:
 		var button := Button.new()
@@ -784,7 +774,7 @@ func _fill_detail(mood: int) -> void:
 	var book: ResidentBook = t.book
 	var p: Dictionary = book.by_id(pick)
 	if p.is_empty():
-		_detail_label("사람을 고르면 여기에 자세히 나와요.", 13, TerritoryHud.DIM)
+		_detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
 		return
 	var table: ResidentTable = book.table
 	var head := HBoxContainer.new()
@@ -807,7 +797,7 @@ func _fill_detail(mood: int) -> void:
 	var sub := Label.new()
 	sub.text = "%s · %s" % [table.ages.get(p.age, p.age), table.races.get(p.race, p.race)]
 	sub.add_theme_font_size_override("font_size", 12)
-	sub.add_theme_color_override("font_color", TerritoryHud.DIM)
+	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	info.add_child(sub)
 	var job := Label.new()
 	job.text = book.job_text(p)
@@ -819,11 +809,11 @@ func _fill_detail(mood: int) -> void:
 	var traits: PackedStringArray = []
 	for id: String in p.get("traits", []):
 		traits.append(table.trait_name(id))
-	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 12, Color.WHITE)
+	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 12, CozyTheme.INK)
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	_detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else TerritoryHud.DIM).name = "DetailSkills"
+	_detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
 	var bars := GridContainer.new()
 	bars.columns = 3
 	bars.add_theme_constant_override("h_separation", 6)
@@ -833,7 +823,7 @@ func _fill_detail(mood: int) -> void:
 		key.text = String(stat[0])
 		key.custom_minimum_size.x = 44
 		key.add_theme_font_size_override("font_size", 12)
-		key.add_theme_color_override("font_color", TerritoryHud.DIM)
+		key.add_theme_color_override("font_color", CozyTheme.INK2)
 		bars.add_child(key)
 		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 120.0))
 		var num := Label.new()
@@ -841,15 +831,15 @@ func _fill_detail(mood: int) -> void:
 		num.add_theme_font_size_override("font_size", 12)
 		bars.add_child(num)
 	_detail.add_child(bars)
-	_detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, Color.WHITE)
+	_detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, CozyTheme.INK)
 	var att: String = book.attitude(p, mood)  # 태도와 그 이유 한 줄 (C-158)
 	_detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
 	var reasons: Array[Dictionary] = book.mood_reasons(p)
 	for r in reasons.slice(0, 6):
-		_detail_label("· %s %+d" % [r.text, r.value], 12, TerritoryHud.GOOD if int(r.value) > 0 else (TerritoryHud.BAD if int(r.value) < 0 else TerritoryHud.DIM))
+		_detail_label("· %s %+d" % [r.text, r.value], 12, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
 	var memories: Array = p.get("memories", [])
 	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
-		_detail_label("「%s」" % String(memories[-1].get("text", "")), 12, Color(1, 1, 1, 0.75)).name = "DetailThought"
+		_detail_label("「%s」" % String(memories[-1].get("text", "")), 12, CozyTheme.INK2).name = "DetailThought"
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	var go := Button.new()

@@ -38,7 +38,7 @@ static func art(path: String) -> Texture2D:
 
 
 ## d: {id, star, size, art (Texture2D), art_text (그림이 없을 때 큰 글자), art_height, name, plus (금색 +),
-##     subs [줄], chips [{text, color}], foots [줄], bottom_left, bottom_right, glow (장착 = 붉은 빛)}
+##     name_size (이름 · 아래 줄 글자 크기, 없으면 카드 너비로 정함), subs [줄], chips [{text, color}], foots [줄], bottom_left, bottom_right, glow (장착 = 붉은 빛)}
 func setup(d: Dictionary) -> CardTile:
 	star = clampi(int(d.get("star", 1)), 0, STAR_COLORS.size() - 1)
 	var size_v: Vector2 = d.get("size", Vector2(124, 222))
@@ -49,10 +49,12 @@ func setup(d: Dictionary) -> CardTile:
 	toggle_mode = d.has("pressed")  # 고른 카드 = 금색 테두리
 	button_pressed = bool(d.get("pressed", false))
 	var glow: bool = bool(d.get("glow", false))
+	var bright: bool = CozyTheme.day()  # 낮 영지 창에서는 크림 바탕 (C-217), 밤 · 보상 화면은 그대로
 	var frame_tex: Texture2D = art(FRAME_PATH % star) if star > 0 else null
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = color.darkened(0.68 if state in ["hover", "pressed", "hover_pressed"] else 0.78)
+		var over: bool = state in ["hover", "pressed", "hover_pressed"]
+		style.bg_color = color.lerp(CozyTheme.PAPER, 0.68 if over else 0.82) if bright else color.darkened(0.68 if over else 0.78)
 		style.border_color = color.lightened(0.15) if state == "hover" else (STAR_GOLD if state in ["pressed", "hover_pressed"] else color)
 		style.set_border_width_all(0 if frame_tex != null else 3)
 		style.set_corner_radius_all(8)
@@ -94,7 +96,7 @@ func setup(d: Dictionary) -> CardTile:
 	# 그림 칸 (그림이 없으면 큰 글자 · 아이콘)
 	var holder := PanelContainer.new()
 	var holder_style := StyleBoxFlat.new()
-	holder_style.bg_color = color.darkened(0.55)
+	holder_style.bg_color = color.lerp(CozyTheme.PAPER, 0.55) if bright else color.darkened(0.55)
 	holder_style.set_corner_radius_all(6)
 	holder.add_theme_stylebox_override("panel", holder_style)
 	holder.custom_minimum_size = Vector2(0, float(d.get("art_height", 76)))
@@ -120,7 +122,7 @@ func setup(d: Dictionary) -> CardTile:
 	var name_row := HBoxContainer.new()
 	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	name_row.add_theme_constant_override("separation", 2)
-	var title := _text(String(d.get("name", "")), 11 if compact else 14, STAR_GOLD if star >= 5 else Color.WHITE, size_v.x - 12 - (12 if bool(d.get("plus", false)) else 0))
+	var title := _text(String(d.get("name", "")), int(d.get("name_size", 11 if compact else 14)), STAR_GOLD if star >= 5 else Color.WHITE, size_v.x - 12 - (12 if bool(d.get("plus", false)) else 0))
 	title.name = "Name"
 	name_row.add_child(title)
 	if bool(d.get("plus", false)):
@@ -128,7 +130,7 @@ func setup(d: Dictionary) -> CardTile:
 		plus.name = "Plus"
 		plus.text = "+"
 		plus.add_theme_font_size_override("font_size", 14)
-		plus.add_theme_color_override("font_color", STAR_GOLD)
+		plus.add_theme_color_override("font_color", CozyTheme.day_ink(STAR_GOLD))
 		name_row.add_child(plus)
 	box.add_child(name_row)
 	var subs: Array = d.get("subs", [])
@@ -158,12 +160,12 @@ func setup(d: Dictionary) -> CardTile:
 	if d.has("bottom_left") or d.has("bottom_right"):
 		var bottom := HBoxContainer.new()
 		bottom.name = "Bottom"
-		var left := _text(String(d.get("bottom_left", "")), 12, Color(0.9, 0.85, 0.8), 0)
+		var left := _text(String(d.get("bottom_left", "")), int(d.get("name_size", 12)), Color(0.9, 0.85, 0.8), 0)
 		left.name = "BottomLeft"
 		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom.add_child(left)
-		var right := _text(String(d.get("bottom_right", "")), 12, Color(1.0, 0.9, 0.6), 0)
+		var right := _text(String(d.get("bottom_right", "")), int(d.get("name_size", 12)), Color(1.0, 0.9, 0.6), 0)
 		right.name = "BottomRight"
 		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bottom.add_child(right)
@@ -176,7 +178,7 @@ func setup(d: Dictionary) -> CardTile:
 static func chip(text: String, color: Color, font_size: int = 10) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = color
+	style.bg_color = color.lightened(0.35).lerp(CozyTheme.PAPER, 0.55) if CozyTheme.day() else color
 	style.set_corner_radius_all(4)
 	style.content_margin_left = 4
 	style.content_margin_right = 4
@@ -184,6 +186,7 @@ static func chip(text: String, color: Color, font_size: int = 10) -> PanelContai
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", CozyTheme.day_ink(Color.WHITE))
 	panel.add_child(label)
 	return panel
 
@@ -196,7 +199,7 @@ func _text(text: String, font_size: int, color: Color, width: float) -> Label:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(width, 0)
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
 	return label
 
 

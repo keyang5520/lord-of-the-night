@@ -84,12 +84,13 @@ const RED := Color("d0404a")
 const SIDE_SHIFT := Vector2(9, -2)
 const SIDE_SHIFTS: Dictionary = {"rod": Vector2.ZERO, "rack": Vector2.ZERO, "reach": Vector2.ZERO, "peel": Vector2.ZERO, "hold": Vector2.ZERO, "eat": Vector2(5, 0)}
 ## 늘 옆을 보는 일 (소품이 옆에 있음) · 오가는 일 (걸어 다니며 스스로 방향을 바꿈) · 늘 앞을 보는 일
-const SIDE_ONLY: Array[String] = ["rod", "rack", "reach", "peel"]
+const SIDE_ONLY: Array[String] = ["chop", "pick", "hammer", "hoe", "spar", "reap", "rod", "rack", "reach", "peel"]
 const WALK_KINDS: Array[String] = ["carry", "cart", "serve"]
 const FRONT_ONLY: Array[String] = ["raise"]
 ## 한 사람이 차지하는 폭 [왼쪽, 오른쪽] (칸, 오른쪽을 볼 때). down = 앞을 볼 때, side = 그 밖
 const REACH: Dictionary = {
 	"down": [0.72, 0.72], "side": [0.62, 1.2], "carry": [1.35, 0.62], "cart": [1.95, 0.62], "serve": [0.62, 1.4],
+	"swing": [1.2, 1.45],
 	"rack": [0.62, 1.4], "reach": [0.88, 0.95], "peel": [0.62, 1.0], "hold": [0.62, 0.9],
 }
 
@@ -175,7 +176,8 @@ static func layout(b_id: String, uid: int, count: int) -> Dictionary:
 				if turn == 1 and not kind in SIDE_ONLY or kind in FRONT_ONLY:
 					look = PixelArt.Look.DOWN
 					flip = 1.0
-			var wide: Array = REACH["down"] if look == PixelArt.Look.DOWN else REACH.get(kind, REACH["side"])
+			var swings: bool = SWING.has(kind)  # 도구를 뒤로 젖히는 만큼 더 넓게
+			var wide: Array = REACH["down"] if look == PixelArt.Look.DOWN else REACH["swing"] if swings else REACH.get(kind, REACH["side"])
 			var l: float = float(wide[0] if flip > 0.0 else wide[1])
 			var r: float = float(wide[1] if flip > 0.0 else wide[0])
 			spots[i] = {"at": Vector2(x + l, 2.0 * row), "look": look, "flip": flip, "l": l, "r": r}
@@ -273,6 +275,7 @@ static func _body(tex: Texture2D) -> Dictionary:
 		img.set_pixel(4, y, info.outline)
 		img.set_pixel(13, y, info.outline)
 	info["tex"] = ImageTexture.create_from_image(img)
+	info["img"] = img
 	info["sheet"] = PixelArt.walk_sheet(tex)
 	_armless[tex] = info
 	return info
@@ -314,7 +317,7 @@ static func draw_worker(ci: CanvasItem, tex: Texture2D, foot: Vector2, u: float,
 	var prop: bool = at_building(act)
 	var b_id: String = String(act.get("b", ""))
 	_look = look if body.sheet != null else PixelArt.Look.DOWN
-	if kind in WALK_KINDS:
+	if kind in WALK_KINDS or SWING.has(kind):
 		_look = PixelArt.Look.DOWN  # 오가는 일은 _person이 걷는 쪽을 봄
 	var shift := Vector2.ZERO
 	if _look == PixelArt.Look.SIDE:
@@ -427,84 +430,223 @@ static func _back_body(ci: CanvasItem, body: Dictionary, l: Vector2, r: Vector2,
 	ci.draw_texture_rect_region(body.sheet, Rect2(Vector2(-1, 3.0 + dy), PixelArt.WALK_CELL), PixelArt.walk_region(PixelArt.Look.UP, 3), tint)
 
 
-## 내리치기 (도끼 · 곡괭이 · 망치 · 괭이 · 나무칼): 0~0.5 머리 위로 듦 → 0.6 내리침 (맞음) → 0.8 박힘 → 다시 듦
+## 도구 그림 (세워 든 모양, 날은 오른쪽): 외곽선은 돌린 뒤 두름. w W 자루 · m 쇠 · l 쇠 밝은 쪽 · k 쇠 어두운 쪽 · y Y 나무칼. 손은 아래에서 두세 번째 줄
+const TOOL_ART: Dictionary = {
+	"axe": [".mmm....", "wWmmmm..", "wWmmmml.", "wWmmmmml", "wWmmmmml", "wWmmmml.", "wWmmm...", "wW......", "wW......", "wW......", "wW......", "wW......", "wW......", "wW......"],
+	"pick": ["....mmmm....", "..mmmmmmmm..", ".mmm.wW.mmm.", "ll...wW...ll", "l....wW....l", ".....wW.....", ".....wW.....", ".....wW.....", ".....wW.....", ".....wW.....", ".....wW.....", ".....wW.....", ".....wW....."],
+	"hoe": ["wWmmm.", "wWmmml", "wW...l", "wW....", "wW....", "wW....", "wW....", "wW....", "wW....", "wW....", "wW....", "wW...."],
+	"sword": ["yY", "yY", "yY", "yY", "yY", "yY", "yY", "yY", "WW", "wW", "wW"],
+	"sickle": [".mmmm.", "mm..mm", "m....l", "wW...l", "wW....", "wW....", "wW...."],
+}
+## 도구 자루의 왼쪽 칸 (망치는 POSE_HAMMER)
+const TOOL_GRIP: Dictionary = {"axe": 0, "pick": 5, "hoe": 0, "sword": 0, "sickle": 0}
+## 내리치는 여섯 자세 (사용자 참고 그림): 도구는 언제나 캐릭터의 오른손. 아래 POSE_ 표는 일감이 화면 왼쪽일 때 (그림을 통째로 뒤집으므로 표에서는 일감 쪽 손), CROSS_ 표는 오른쪽일 때. (자리 = 영지민 그림 18×29의 칸).
+## o 외곽선 · b B 소매 · s 손 · t 웃옷 · c 허리띠 · v V 허리 · n 바지 · e E 신발 · h 자루 · l m M 쇠 (밝음 · 가운데 · 어두움)
+## 자세 → [[왼쪽 위 칸, 줄들], …]. 몸 (머리 · 몸통)은 그 영지민 그림, 내리칠 때만 몸통도 이 표
+const POSE_ARMS: Dictionary = {
+	"ready": [
+		[Vector2i(-1, 18), ["...obBo", ".oobbbo", "ossbBo.", "ossBo..", ".oo...."]],
+		[Vector2i(13, 18), ["oooo....", "obBbBso.", "ooobBsoo", "...oooo."]],
+	],
+	"back": [
+		[Vector2i(11, 14), ["....ossoo", "...obsso.", "..obbBo..", ".obbbo...", "obbbo....", "bbbo.....", "bbo......"]],
+		[Vector2i(0, 18), ["..obo", "ossbo", "ossoo", ".oo.."]],
+	],
+	"over": [
+		[Vector2i(10, 6), [".ooo.", "ossoo", "ossoo", ".obbo", ".obbo", ".obbo", ".obbo", ".obbo", ".obbo", ".obbo", ".obBo", ".obBo", ".obBo", ".oBo.", ".oBo."]],
+		[Vector2i(1, 18), ["..oo", ".obo", "osso", "osso", ".ooo"]],
+	],
+	"strike": [[Vector2i(3, 18), ["...ooooooooooooooo..", "..obottttobbbbBsshhh", ".obBottttobbbBBssooo", ".ossotttttooooooooo.", ".ooVnccccno.........", ".oVvvttttVo.........", ".onnnccccnno........", "onnnnoooonno........", "oooooo.ooooo........", "oeeEo..oeeEo........", "ooooo..ooooo........"]]],
+	"hit": [[Vector2i(4, 19), ["..ooooooooooooooo..", ".obottttobbbbBsshhh", "obBottttobbbBBssooo", "ossotttttooooooooo.", "oooVcccccoo........", "onVnntttnno........", ".onnnooonnno.......", ".oonno.ooooo.......", "oeeEo..oeeEo.......", "ooooo..ooooo......."]]],
+}
+## 망치 (참고 그림의 망치, 손 자리에 맞춤)
+const POSE_HAMMER: Dictionary = {
+	"ready": [Vector2i(18, 10), ["......o....", ".....olo...", "...oomllo..", "..oMMmmlo..", "..oMMmmmlo.", "..ooMMmmlo.", "..ohhMmmmlo", ".ohhhMMmmlo", ".ohooMMMMo.", "..o..oMoo..", "......o...."]],
+	"back": [Vector2i(17, 5), ["...oo.....", "..omlo....", ".oMMmlo...", "oMMmmmlo..", "oMMMmmmlo.", ".oMMMmmmlo", ".ohMMMmmmo", ".ohhMMMMo.", "ohhooMMo..", ".oo..oo..."]],
+	"over": [Vector2i(0, -6), ["......o......", ".....olo.....", "....olmMo....", "...olmmmMo...", "..olmmmMMo...", "oolmmmMMo....", "ommmmMMho....", ".ommMMhho....", "..oMMMohho...", "...ooo.ohho..", "........ohho.", ".........ohho"]],
+	"strike": [Vector2i(22, 14), ["....o..", ".ooolo.", "oMMmlo.", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo"]],
+	"hit": [Vector2i(22, 14), ["....o..", ".ooolo.", "oMMmlo.", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo"]],
+}
+## 다른 도구 (도끼 · 곡괭이 · 괭이 · 칼 · 낫)는 같은 자세의 손 자리에 같은 기울기로: [손 칸, 기울기 (도)]
+const POSE_GRIP: Dictionary = {"ready": [Vector2i(18, 19), 25.0], "back": [Vector2i(16, 14), 45.0], "over": [Vector2i(11, 7), -35.0], "strike": [Vector2i(18, 19), 90.0], "hit": [Vector2i(19, 20), 90.0]}
+## 일감이 화면 오른쪽일 때: 오른손 (화면 왼쪽 손)이 참고 그림처럼 뒤로 젖혀 머리 위로 넘겨 몸 앞을 가로질러 내리침. 왼손은 늘 비어 있음
+const CROSS_ARMS: Dictionary = {
+	"ready": [
+		[Vector2i(-3, 18), ["....oooo", ".osBbBbo", "oosBbooo", ".oooo..."]],
+		[Vector2i(12, 18), ["oBbo...", "obbboo.", ".oBbsso", "..oBsso", "....oo."]],
+	],
+	"back": [
+		[Vector2i(-2, 14), ["oosso....", ".ossbo...", "..oBbbo..", "...obbbo.", "....obbbo", ".....obbb", "......obb"]],
+		[Vector2i(13, 18), ["obo..", "obsso", "oosso", "..oo."]],
+	],
+	"over": [
+		[Vector2i(3, 6), [".oooo..", ".ossoo.", ".ossoho", "obbooho", "obboooo", "obbo...", "obbo...", "obbo...", "obbo...", "obbo...", "oBbo...", "oBbo...", "oBbo...", ".oBb...", ".oBb..."]],
+		[Vector2i(13, 18), ["oo..", "obo.", "osso", "osso", "ooo."]],
+	],
+	"strike": [[Vector2i(3, 18), ["...oobbbbooooooooo..", "...oBbbbbbbBsshhhhhh", "..obBbbbbbBBssoooooo", "..oBBoooooooooo.....", "..onttttttosso......", ".oVvvccccVosso......", ".onnnccccnnooo......", "onnnnoooonno........", "oooooo.ooooo........", "oeeEo..oeeEo........", "ooooo..ooooo........"]]],
+	"hit": [[Vector2i(4, 19), ["..oobbbbooooooooo..", "..oBbbbbbBsshhhhhhh", ".obBbbbbBBssooooooo", ".oBBooooooooo......", "onttttttosso.......", "oVvccccVosso.......", ".onnnooonnno.......", ".oonno.ooooo.......", "oeeEo..oeeEo.......", "ooooo..ooooo......."]]],
+}
+const CROSS_HAMMER: Dictionary = {
+	"ready": [Vector2i(-11, 10), ["....o......", "...olo.....", "..ollmoo...", "..olmmMMo..", ".olmmmMMo..", ".olmmMMoo..", "olmmmMhho..", "olmmMMhhho.", ".oMMMMooho.", "..ooMo..o..", "....o......"]],
+	"back": [Vector2i(-9, 5), [".....oo...", "....olmo..", "...olmMMo.", "..olmmmMMo", ".olmmmMMMo", "olmmmMMMo.", "ommmMMMho.", ".oMMMMhho.", "..oMMoohho", "...oo..oo."]],
+	"over": [Vector2i(-6, -6), ["......o......", ".....olo.....", "....olmMo....", "...olmmmMo...", "..olmmmMMo...", "oolmmmMMo....", "ommmmMMho....", ".ommMMhho....", "..oMMMohho...", "...ooo.ohho..", "........ohho.", ".........ohho"]],
+	"strike": [Vector2i(22, 14), ["....o..", ".ooolo.", "oMMmlo.", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo"]],
+	"hit": [Vector2i(22, 14), ["....o..", ".ooolo.", "oMMmlo.", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo", "oMMmmlo"]],
+}
+const CROSS_GRIP: Dictionary = {"ready": [Vector2i(-2, 19), -25.0], "back": [Vector2i(0, 14), -45.0], "over": [Vector2i(5, 7), -35.0], "strike": [Vector2i(18, 19), 90.0], "hit": [Vector2i(18, 20), 90.0]}
+## 머리가 옮겨 가는 칸 (앞으로 쏠림)
+const POSE_HEAD: Dictionary = {"strike": Vector2i(3, 0), "hit": Vector2i(2, 1)}
+## 휘두른 자국 (참고 그림 그대로, 왼쪽 위 = 칸 (13, -2)): y 노랑 · w 하양
+const POSE_TRAIL: Array[String] = ["yy..............", "...yy...........", ".....yy.........", "......yy........", "......ywy.......", "........wy......", "........ywy.....", "........ywwy....", ".........ywwy...", ".........ywwy...", "..........ywwy..", "..........ywwy..", "..........ywwwy.", "..........ywwwy.", "..........ywwwy.", "..........ywwwwy", "..........wwwwwy", "............wwwy", "..............wy", "..............wy", "..............wy", "..............wy", "..............wy"]
+## 튀는 불꽃 (참고 그림 그대로, 칸)
+const POSE_SPARKS: Array[Vector2i] = [Vector2i(22, 11), Vector2i(23, 12), Vector2i(32, 15), Vector2i(31, 16), Vector2i(19, 16), Vector2i(19, 17), Vector2i(31, 19), Vector2i(32, 19), Vector2i(31, 20), Vector2i(30, 21), Vector2i(29, 22), Vector2i(20, 21), Vector2i(21, 22)]
+const TRAIL := {"y": Color("f8d068"), "w": Color("fffdf0")}
+## 자세 그림 한 장의 크기 · 영지민 그림 (0, 0)이 놓이는 칸 · 소품까지 거리 (그림 픽셀)
+const POSE_SIZE := Vector2i(50, 40)
+const POSE_AT := Vector2i(14, 9)
+const POSE_PROP := Vector2(16, -2)
+
+static var _poses: Dictionary = {}
+
+
+## 내리치기 (도끼 · 곡괭이 · 망치 · 괭이 · 나무칼 · 낫): 참고 그림의 여섯 장면을 차례로. 늘 오른손
 static func _swing(ci: CanvasItem, body: Dictionary, kind: String, b_id: String, ph: float, prop: bool, tint: Color) -> void:
-	var tool: String = SWING[kind][0]
-	var hit_y: float = float(SWING[kind][1])
-	var stage: String = "up" if ph < 0.5 else "mid" if ph < 0.6 else "down" if ph < 0.82 else "mid"
-	var hands: Dictionary = {"up": 1.0, "mid": 4.0, "down": 22.0}
-	var hy: float = hands[stage]
-	var dy: float = 1.0 if stage == "down" else 0.0
-	var head_y: float = {"up": -9.0 if tool != "hammer" else -5.0, "mid": -4.0, "down": hit_y}[stage]
-	var l := Vector2(6, hy)
-	var r := Vector2(9, hy)
-	var grip := Vector2(7.5, hy)
-	var head := Vector2(7.5, head_y)
-	if _look == PixelArt.Look.SIDE:  # 옆모습: 머리 뒤로 젖혔다가 앞으로 크게 내리침
-		grip = {"up": Vector2(5, 14), "mid": Vector2(7, 16), "down": Vector2(5, 24)}[stage]
-		head = {"up": Vector2(0, 2), "mid": Vector2(13, 7), "down": Vector2(9, hit_y)}[stage]
-		l = grip - Vector2(1, 0)
-		r = grip
-	elif _look == PixelArt.Look.UP and stage != "down":  # 뒷모습: 머리 위로
-		grip.y = 9.0 if stage == "up" else 12.0
-		head.y = grip.y - (9.0 if tool != "hammer" else 6.0)
-		l.y = grip.y
-		r.y = grip.y
-	if stage != "down":  # 도구 머리가 머리 뒤: 몸보다 먼저
-		_tool(ci, tool, grip, head, true)
-	_person(ci, body, l, r, tint, dy)
+	var stage: String = _swing_stage(ph)
 	var hit_k: float = (ph - 0.6) / 0.22 if ph >= 0.6 and ph < 0.82 else -1.0
 	if prop:
+		_begin(ci, _foot, _u, _flip, POSE_PROP)
 		_swing_prop(ci, "farm_reap" if kind == "reap" else b_id, hit_k)
-	if stage == "down":
-		_tool(ci, tool, grip + Vector2(0, dy), head + Vector2(0, dy), false)
+	_begin(ci, _foot, _u, _flip)
+	ci.draw_texture_rect(_pose_tex(body, SWING[kind][0], stage, _flip > 0.0), Rect2(Vector2(-1, 3) - Vector2(POSE_AT), Vector2(POSE_SIZE)), false, tint)
+	if stage == "strike":
+		for y in POSE_TRAIL.size():
+			for x in POSE_TRAIL[y].length():
+				if POSE_TRAIL[y][x] != ".":
+					_rect(ci, 12 + x, 1 + y, 1, 1, TRAIL[POSE_TRAIL[y][x]])
 	if hit_k >= 0.0 and prop:  # 튀는 조각은 일터에서만 (C-204: 나무 · 바위 치우기, 공사 땐 없음)
-		var col: Color = {"chop": LOG[0], "pick": STONE[1], "hammer": SPARK[0], "hoe": DIRT[1], "spar": Color("f6d777"), "reap": Color("f6d777")}[kind]
-		if b_id == "mine":
-			col = Color("c98a5a")
-		var n: int = 8 if kind == "hammer" else 5
-		for i in n:
-			var a: float = (float(i) / float(n - 1) - 0.5) * 2.6
-			var p := Vector2(8.0 + sin(a) * 9.0 * hit_k, hit_y - 1.0 - cos(a) * 7.0 * hit_k + 9.0 * hit_k * hit_k)
-			_px(ci, p.x, p.y, col if kind != "hammer" or hit_k < 0.4 else SPARK[1])
-		if kind == "hammer" and hit_k < 0.2:  # 번쩍
-			for i in range(-2, 3):
-				_px(ci, 8 + i, hit_y - 2, SPARK[0])
-				_px(ci, 8, hit_y - 2 + i, SPARK[0])
+		if kind == "hammer":
+			for i in POSE_SPARKS.size():
+				if hit_k > 0.6 and i % 2 == 0:
+					continue
+				var p := Vector2(POSE_SPARKS[i])
+				var out: Vector2 = ((p - Vector2(25, 21)).normalized() * floorf(hit_k * 5.0)).round()
+				_rect(ci, p.x - 1 + out.x, p.y + 3 + out.y, 1, 1, TRAIL["y"] if hit_k < 0.7 else SPARK[2])
+		else:
+			_begin(ci, _foot, _u, _flip, POSE_PROP)
+			_impact(ci, kind, b_id, Vector2(8, float(SWING[kind][1])), hit_k)
 
 
-static func _tool(ci: CanvasItem, tool: String, hand: Vector2, head: Vector2, up: bool) -> void:
-	_line(ci, hand, head, WOOD[1] if tool != "sword" else Color("c4854b"))
-	var hx: float = floorf(head.x)
-	var hy: float = floorf(head.y)
-	match tool:
-		"axe":
-			if up:
-				_rect(ci, hx - 1, hy - 2, 1, 6, OUTL)
-				_rect(ci, hx, hy - 1, 4, 4, METAL[1])
-				_rect(ci, hx + 3, hy - 1, 1, 4, METAL[0])
-			else:
-				_rect(ci, hx - 2, hy - 4, 6, 6, OUTL)
-				_rect(ci, hx - 1, hy - 3, 4, 3, METAL[1])
-				_rect(ci, hx - 1, hy, 4, 1, METAL[0])
-		"pick":
-			_rect(ci, hx - 4, hy - 1, 9, 3, OUTL)
-			_rect(ci, hx - 3, hy, 7, 1, METAL[1])
-			_px(ci, hx - 4, hy + (1 if not up else -1), METAL[2])
-			_px(ci, hx + 4, hy + (1 if not up else -1), METAL[2])
-		"hammer":
-			_rect(ci, hx - 3, hy - 3, 7, 5, OUTL)
-			_rect(ci, hx - 2, hy - 2, 5, 3, METAL[2])
-			_rect(ci, hx - 2, hy - 2, 5, 1, METAL[1])
-		"hoe":
-			_rect(ci, hx - 1, hy - 1, 5, 3, OUTL)
-			_rect(ci, hx, hy, 3, 1, METAL[1])
-		"sword":
-			_rect(ci, hx - 2, hy, 5, 1, Color("643b20"))
-		"sickle":  # 앞으로 굽은 날
-			_rect(ci, hx - 1, hy - 1, 4, 1, METAL[1])
-			_px(ci, hx + 3, hy, METAL[1])
-			_px(ci, hx + 3, hy + 1, METAL[0])
+static func _swing_stage(ph: float) -> String:
+	if ph < 0.18 or ph >= 0.84:
+		return "ready"
+	if ph < 0.36:
+		return "back"
+	if ph < 0.5:
+		return "over"
+	return "strike" if ph < 0.6 else "hit"
+
+
+## 그 영지민이 그 도구로 그 자세를 한 그림 한 장 (처음 한 번 만들어 둠)
+static func _pose_tex(body: Dictionary, tool: String, stage: String, cross: bool) -> Texture2D:
+	var key: String = "%d:%s:%s:%s" % [(body.tex as Texture2D).get_instance_id(), tool, stage, cross]
+	if _poses.has(key):
+		return _poses[key]
+	var base: Image = body.img
+	var sleeve: Color = body.sleeve
+	var colors: Dictionary = {
+		"o": OUTL, "b": sleeve, "B": sleeve.darkened(0.3), "s": body.skin, "h": WOOD[1], "l": METAL[0], "m": METAL[1], "M": METAL[2],
+		"t": base.get_pixel(8, 20), "c": base.get_pixel(8, 22), "v": base.get_pixel(6, 23), "V": base.get_pixel(6, 23).darkened(0.25),
+		"n": base.get_pixel(6, 25), "e": base.get_pixel(4, 27), "E": base.get_pixel(6, 27),
+	}
+	var img: Image = Image.create_empty(POSE_SIZE.x, POSE_SIZE.y, false, Image.FORMAT_RGBA8)
+	var lunge: bool = POSE_HEAD.has(stage)
+	if not lunge:
+		img.blit_rect(base, Rect2i(0, 0, 18, 29), POSE_AT)
+	if tool == "hammer":
+		_stamp(img, (CROSS_HAMMER if cross else POSE_HAMMER)[stage], colors)
+	else:
+		var hold: Array = (CROSS_GRIP if cross else POSE_GRIP)[stage]
+		var grip: Vector2i = hold[0]
+		var deg: float = 125.0 if tool == "hoe" and lunge else float(hold[1])
+		for px: Array in _turn_tool(tool, deg, false):
+			_dot(img, grip + Vector2i(px[0], px[1]), px[2])
+		colors["h"] = Color(0, 0, 0, 0)  # 자루는 도구 그림에 있음
+	for part: Array in (CROSS_ARMS if cross else POSE_ARMS)[stage]:
+		_stamp(img, part, colors)
+	if lunge:
+		var head: Image = base.get_region(Rect2i(0, 0, 18, 19))
+		if stage == "hit":  # 맞는 순간 눈을 질끈
+			for x: int in [5, 12]:
+				if head.get_pixel(x, 13).is_equal_approx(head.get_pixel(x, 14)):
+					var dark: Color = head.get_pixel(x, 14)
+					head.set_pixel(x, 13, head.get_pixel(8, 13))
+					head.set_pixel(x + (1 if x == 5 else -1), 14, dark)
+		img.blend_rect(head, Rect2i(0, 0, 18, 19), POSE_AT + (POSE_HEAD[stage] as Vector2i))
+	_poses[key] = ImageTexture.create_from_image(img)
+	return _poses[key]
+
+
+static func _stamp(img: Image, part: Array, colors: Dictionary) -> void:
+	var rows: Array = part[1]
+	for y in rows.size():
+		for x in String(rows[y]).length():
+			if rows[y][x] != "." and (colors[rows[y][x]] as Color).a > 0.0:
+				_dot(img, (part[0] as Vector2i) + Vector2i(x, y), colors[rows[y][x]])
+
+
+static func _dot(img: Image, at: Vector2i, c: Color) -> void:
+	var p: Vector2i = at + POSE_AT
+	if Rect2i(Vector2i.ZERO, img.get_size()).has_point(p):
+		img.set_pixelv(p, c)
+
+
+## 맞는 순간: 번쩍 + 튀는 조각 + 양옆으로 퍼지는 먼지
+static func _impact(ci: CanvasItem, kind: String, b_id: String, hit: Vector2, hit_k: float) -> void:
+	var col: Color = {"chop": LOG[0], "pick": STONE[0], "hammer": SPARK[0], "hoe": DIRT[0], "spar": Color("f6d777"), "reap": Color("f6d777")}[kind]
+	if b_id == "mine":
+		col = Color("c98a5a")
+	if hit_k < 0.3 and kind != "reap":  # 번쩍: 여덟 갈래
+		var far: float = 5.0 + hit_k * 14.0
+		for i in 8:
+			var d: Vector2 = Vector2.RIGHT.rotated(TAU * float(i) / 8.0 + 0.2)
+			_line(ci, hit + d * (far - 3.0), hit + d * far, SPARK[0] if kind == "hammer" else WHITE)
+	var n: int = 10 if kind == "hammer" else 7
+	for i in n:
+		var a: float = (float(i) / float(n - 1) - 0.5) * 2.8
+		var far: float = 1.0 + 0.35 * float(i * 7 % 3)
+		var p := Vector2(hit.x + sin(a) * 11.0 * far * hit_k, hit.y - 1.0 - cos(a) * 12.0 * far * hit_k + 14.0 * hit_k * hit_k)
+		var size: float = 2.0 if hit_k < 0.5 and i % 2 == 0 else 1.0
+		_rect(ci, p.x, p.y, size, size, col if kind != "hammer" or hit_k < 0.4 else SPARK[1])
+	if kind != "hammer":
+		for x: float in [-1.0, 1.0]:
+			ci.draw_circle(Vector2(hit.x + x * (6.0 + hit_k * 6.0), 33.0 - hit_k * 3.0), 1.5 + hit_k * 1.5, Color(0.95, 0.92, 0.86, 0.6 * (1.0 - hit_k)))
+
+
+## 도구를 deg만큼 기울인 점들 [x, y, 색] (손 2×2 칸의 왼쪽 위에서). 0 = 위, 시계 방향. mirror = 날이 왼쪽
+static func _turn_tool(tool: String, deg: float, mirror: bool) -> Array:
+	var colors: Dictionary = {"w": WOOD[0], "W": WOOD[2], "m": METAL[1], "l": METAL[0], "k": METAL[2], "y": Color("e0a868"), "Y": Color("a8683c")}
+	var art: Array = TOOL_ART[tool]
+	var solid: Dictionary = {}
+	var grip := Vector2(float(TOOL_GRIP[tool]) + 1.0, art.size() - 2.0)  # 손 가운데
+	for y in range(-18, 19):
+		for x in range(-18, 19):
+			var q: Vector2 = Vector2(x - 0.5, y - 0.5).rotated(-deg_to_rad(deg))  # 손 2×2의 가운데에서
+			if mirror:
+				q.x = -q.x
+			var c := Vector2i((q + grip).floor())
+			if c.y < 0 or c.y >= art.size() or c.x < 0 or c.x >= String(art[c.y]).length():
+				continue
+			var ch: String = String(art[c.y])[c.x]
+			if ch != ".":
+				solid[Vector2i(x, y)] = colors[ch]
+	var out: Array = []
+	for at: Vector2i in solid:
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if not solid.has(at + d):
+				out.append([at.x + d.x, at.y + d.y, OUTL])
+	for at: Vector2i in solid:
+		out.append([at.x, at.y, solid[at]])
+	return out
 
 
 ## 내리치는 몸짓의 소품 (사람 앞에): hit_k = 맞은 뒤 0~1 (아니면 -1)
@@ -535,13 +677,13 @@ static func _swing_prop(ci: CanvasItem, b_id: String, hit_k: float) -> void:
 			if b_id == "mine":
 				for p: Vector2 in [Vector2(5, 31), Vector2(9, 30), Vector2(11, 33)]:
 					_rect(ci, p.x, p.y, 2, 1, Color("c98a5a"))
-		"smithy":  # 모루 + 달군 쇠 (깜빡)
-			_rect(ci, 1, 28, 14, 5, OUTL)
-			_rect(ci, 2, 29, 12, 3, METAL[2])
-			_rect(ci, 2, 29, 12, 1, METAL[1])
-			_rect(ci, 4, 32, 8, 5, OUTL)
-			_rect(ci, 5, 32, 6, 4, METAL[2])
-			_rect(ci, 5, 28, 6, 1, SPARK[1] if hit_k >= 0.0 and hit_k < 0.5 else SPARK[2])
+		"smithy":  # 모루 + 달군 쇠 (참고 그림 그대로)
+			_rect(ci, 2, 28, 13, 5, OUTL)
+			_rect(ci, 3, 29, 11, 1, METAL[1])
+			_rect(ci, 3, 30, 11, 2, METAL[2])
+			_rect(ci, 5, 32, 7, 5, OUTL)
+			_rect(ci, 6, 32, 5, 4, METAL[2])
+			_rect(ci, 6, 28, 6, 1, SPARK[1] if hit_k >= 0.0 and hit_k < 0.5 else SPARK[2])
 		"farm_reap":  # 다 자란 곡식 (맞으면 쓰러짐)
 			_rect(ci, -2, 33, 20, 4, DIRT[2])
 			for x in [0, 3, 6, 9, 12, 15]:

@@ -30,6 +30,7 @@
 | `sfx/blood_drain.wav` | 흡혈 | 자체 합성 | 자체 |
 | `sfx/level_up.wav` | 레벨업 | 자체 합성 | 자체 |
 | `sfx/night_bell.wav` | 밤 시작 (낮은 종) | 자체 합성 | 자체 |
+| `sfx/gate_bell.wav` | 갈림길 면접 종 (C-220) | 자체 합성 | 자체 |
 | `music/day_territory_loop.wav` | 낮 영지 음악 (C장조 3/4, 류트 + 피리, 14.4초 루프) | 자체 합성 | 자체 |
 | `music/night_loop.wav` | 밤 음악 (A단조, 오르간 + 하프시코드 + 종, 26.7초 루프) | 자체 합성 | 자체 |
 

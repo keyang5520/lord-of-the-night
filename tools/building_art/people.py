@@ -1,5 +1,5 @@
 """사람 · 짐승 도트 그림 (2026-12-22 새 느낌: 큰 머리 · 검은 보라 외곽선 · 진한 색).
-큰 머리 18칸 + 짧은 몸 11줄. 영지민 18×29 (팔 자리는 work_motion.gd _body와 맞춤), 영주 · 세바스 · 동료 · 사람 적 24×28, 늑대 32×24.
+큰 머리 18칸 + 짧은 몸 11줄. 영지민 · 포로 18×29 (팔 자리는 work_motion.gd _body와 맞춤), 영주 · 세바스 · 동료 · 사람 적 24×28, 늑대 32×24.
 python tools/building_art/people.py <assets/pixel 폴더> [--all]"""
 import sys, os
 from PIL import Image
@@ -313,6 +313,20 @@ PANTS = '''
 ...KFFfK..KFFfK...
 ...KKKKK..KKKKK...'''
 
+# 포로: 소매가 뜯긴 자루 옷 · 덧댄 천 · 새끼줄 허리끈 · 맨발 · 손목 쇠고랑
+RAGS = '''
+..KSLBBssBBBBbSK..
+.KSSKLBBBBBBbKSsK.
+.KSSKLBPPBBBbKSsK.
+.KFFKBBPPBsBbKFFK.
+..KKKTTTTTTTTKKK..
+...KBLBBBBsBbbK...
+...KBBKBBbBKBbK...
+...KKSSKKKKSSKK...
+....KSsK..KSsK....
+....KSsK..KSsK....
+....KKKK..KKKK....'''
+
 def c(h): return tuple(int(h[i:i+2], 16) for i in (0, 2, 4)) + (255,)
 def mul(h, k): return ''.join('%02x' % max(0, min(255, int(int(h[i:i+2], 16) * f))) for i, f in zip((0, 2, 4), k))
 def tri(h): return (mul(h, (1.32, 1.3, 1.22)), h, mul(h, (.6, .55, .7)))
@@ -374,7 +388,7 @@ def wide(head):
     return '\n'.join(rows)
 
 def person(im, head, body, ox, bottom, pl):
-    stamp(im, DRESS if body == 'dress' else PANTS, ox, bottom - 11, pl); stamp(im, wide(head), ox, bottom - 25, pl)
+    stamp(im, {'dress': DRESS, 'rags': RAGS}.get(body, PANTS), ox, bottom - 11, pl); stamp(im, wide(head), ox, bottom - 25, pl)
 
 def resident(head, body, **kw):
     im = Image.new('RGBA', (18, 29)); person(im, head, body, 0, 29, pal(**kw))
@@ -563,6 +577,19 @@ CHARACTERS = dict(lord=lord, sebas=sebas,
     ghoul=lambda: hero('bare', 'pants', hair='steel', skin='ghoul', B='5a6484', T='44222a', P='454a68', eye='d8243c'),
     luka=lambda: hero('spiky', 'pants', tool(BOOK, 9, 18, r='c07a48', R='7d4632'), hair='brown', B='25857f', T='6b3a2e', P='3a5aa8'),
     otto=lambda: hero('cap', 'pants', hair='grey', B='2f4a80', W='2f4a80', C='fff4dc', T='ffd75e', P='6b3a2e', X='2f4a80', Z='d0404a'))
+def prisoner(head, grime, dirt='8a5a4a', **kw):
+    """누더기 포로 18×29. grime = 얼굴 · 옷 얼룩 자리"""
+    im = resident(head, 'rags', T='c9a060', F='8d86a0', **kw)
+    for x, y, w, h in grime: rect(im, x, y, w, h, dirt)
+    return im
+# 지하 감옥 포로 (cellar_view.gd가 포로 번호로 하나를 고름)
+PRISONERS = {f'rags{i + 1}': f for i, f in enumerate((
+    lambda: prisoner('beard', ((5, 12, 2, 1), (12, 25, 1, 1)), hair='brown', skin='tan', B='8a7458', P='a8553c'),
+    lambda: prisoner('spiky', ((12, 13, 2, 1), (6, 23, 1, 1)), hair='blond', B='77705c', P='4f6a86'),
+    lambda: prisoner('bald', ((6, 8, 2, 1), (11, 22, 1, 1)), hair='grey', B='94805c', P='5f7a4c'),
+    lambda: prisoner('long', ((6, 14, 2, 1),), hair='black', B='85705e', P='7e4a72'),
+    lambda: prisoner('short', ((12, 14, 2, 1), (7, 8, 1, 1)), hair='red', B='6f6a62', P='a8762c'),
+    lambda: prisoner('bun', ((5, 14, 2, 1),), hair='orange', skin='dark', B='8a7458', P='3f7a78')))}
 def _spec(f):
     """위 표의 머리 · 몸 · 색을 그대로 읽음 (시트용)"""
     got = {}
@@ -574,6 +601,7 @@ def _spec(f):
     return got.get('a', ('baker', 'dress', {}))
 WALKERS = {n: _spec(f) for n, f in RESIDENTS.items()}
 WALKERS['ghoul'] = _spec(CHARACTERS['ghoul'])
+WALKERS['sebas'] = _spec(CHARACTERS['sebas'])   # 지도 위 연출에서 걸음
 COMPANIONS = dict(
     volk=lambda: hero('beard', 'pants', tool(HAMMER, 18, 13), hair='brown', skin='tan', B='a8552e', W='6b3a2e', C='6b3a2e', T='ffd75e', P='40344e'),
     lira=lambda: hero('hood', 'pants', tool(BOW, 0, 13), hair='red', B='2f8a4c', T='44222a', P='6b3a2e', X='2f8a4c'),
@@ -823,17 +851,20 @@ def sheet(head, body, **kw):
 
 if __name__ == '__main__':
     root = sys.argv[1]
-    for k, r, w in [(k, r, 16) for k, r in HEAD.items()] + [('dress', DRESS, 18), ('pants', PANTS, 18), ('baker', BAKER, 18)]:
+    for k, r, w in [(k, r, 16) for k, r in HEAD.items()] + [('dress', DRESS, 18), ('pants', PANTS, 18), ('rags', RAGS, 18), ('baker', BAKER, 18)]:
         for i, l in enumerate(r.strip('\n').split('\n')): assert len(l) == w, (k, i, len(l), l)
     # 모험 나가는 사람(영주 · 동료)과 적은 사용자가 따로 그림 (2026-12-22) → --all 을 붙일 때만 뽑음
     lord_too = '--all' in sys.argv
     town = {k: f for k, f in CHARACTERS.items() if k != 'lord' or lord_too}
-    sets = [('characters/residents', RESIDENTS), ('characters', town)] + ([('companions', COMPANIONS), ('enemies', ENEMIES)] if lord_too else [])
+    sets = [('characters/residents', RESIDENTS), ('characters/prisoners', PRISONERS), ('characters', town)] + ([('companions', COMPANIONS), ('enemies', ENEMIES)] if lord_too else [])
     for sub, d in sets:
         os.makedirs(f'{root}/{sub}', exist_ok=True)
         for n, f in d.items(): f().save(f'{root}/{sub}/{n}.png')
-    # 네 방향 시트 (영지민 10 · 구울). 앞모습 서기 칸 = 위에서 뽑은 그림 그대로
+    # 네 방향 시트 (영지민 10 · 구울 · 세바스). 앞모습 서기 칸 = 위에서 뽑은 그림 그대로
     os.makedirs(f'{root}/characters/walk', exist_ok=True)
     for n, (head, body, kw) in WALKERS.items():
         im = sheet(head, body, **kw)
+        if n == 'sebas':   # 앞모습에 나비넥타이 · 콧수염 (한 장 그림과 같게)
+            for x in range(0, 72, 18):
+                rect(im, x + 7, 19, 4, 2, 'fff4dc'); rect(im, x + 8, 19, 2, 1, 'c42c42'); rect(im, x + 7, 15, 4, 1, 'b8b2c8')
         im.save(f'{root}/characters/walk/{n}.png')

@@ -203,7 +203,7 @@ static func legend() -> HBoxContainer:
 	var head := Label.new()
 	head.text = "특성:"
 	head.add_theme_font_size_override("font_size", 11)
-	head.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	head.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1, 1, 1, 0.6)))
 	row.add_child(head)
 	for tier: String in ["best", "good", "normal", "bad"]:
 		row.add_child(CardTile.chip(String(TIER_NAMES[tier]), TIER_COLORS[tier]))

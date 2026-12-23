@@ -252,6 +252,15 @@ def sfx_all():
     write_wav("sfx/night_bell.wav", reverb(x, 0.35), 0.8)
 
 
+def sfx_gate_bell():
+    """갈림길 면접 종 (C-220): 줄을 잡고 흔드는 작은 놋쇠 종, 땡 — 땡 — 땡 (점점 여리게)."""
+    x = []
+    for k, (n, vol) in enumerate(((81, 1.0), (79, 0.75), (81, 0.5))):
+        mix_into(x, bell(note_hz(n), 1.3, vol), k * 0.42)
+        mix_into(x, noise(0.012, d=0.01, vol=0.25 * vol, lp=0.7), k * 0.42)  # 추가 부딪치는 소리
+    write_wav("sfx/gate_bell.wav", reverb(x, 0.2), 0.7)
+
+
 # ---------- 음악 ----------
 def pad(freqs, dur, vol=0.12, kind="tri"):
     """천천히 부풀었다 사라지는 화음 (오르간 · 현 패드)."""
@@ -333,5 +342,6 @@ def music_night():
 
 if __name__ == "__main__":
     sfx_all()
+    sfx_gate_bell()
     music_day()
     music_night()

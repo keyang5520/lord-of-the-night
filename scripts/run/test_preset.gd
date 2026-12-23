@@ -9,6 +9,8 @@ const DIR: String = "res://data/run/"
 const GAP: int = 1
 ## 영주 집에서 건물 자리를 찾는 가장 먼 거리 (칸)
 const SEARCH: int = 60
+## 런 표시 (field_flags, 저장에 남음): 오프닝 컷씬 · 떠돌이 도착 한 마디 · 지하실 「관과 책상」 연출을 안 보임
+const NO_CUTSCENES: String = "no_cutscenes"
 
 
 ## data/run/test_*.json 목록 (파일 이름 순). 하나 = {path, title, info: [두 줄], ...}
@@ -45,6 +47,9 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	var t: TerritoryLogic = run.territory
 	if t == null:
 		return ["영지가 없는 런"]
+	if String(p.get("start", "")) == "solo":
+		_solo_start(run, t)
+		return warn
 	_skip_opening(run, t)
 	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
@@ -81,6 +86,13 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 
 
 # ── 단계 ──────────────────────────────────────────────
+
+## 1일차 · 혼자 하기: 새 게임 상태 그대로 (서장 퀘스트 · 처음 3일 잠금도), 안내 끔 · 오프닝과 「장부에 오르기」 대화는 본 것으로
+static func _solo_start(run: RunState, t: TerritoryLogic) -> void:
+	t.guide_on = false
+	run.field_flags[NO_CUTSCENES] = true
+	t.audit.ledger_told = true
+
 
 ## 지하 연구실 (C-154): {open, level, done: [연구 id]}. 열려 있으면 연출 · 첫 말풍선은 본 것으로
 static func _research(t: TerritoryLogic, r: Dictionary, warn: Array[String]) -> void:

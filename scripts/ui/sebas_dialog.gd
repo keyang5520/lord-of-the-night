@@ -13,6 +13,8 @@ var _corner: Button
 const TYPE_SPEED: float = 40.0  # 초당 글자
 const BOX_HEIGHT: float = 150.0
 const PORTRAIT: float = 300.0  # 도트 초상 높이 (상자 위로 섬)
+## 세바스 자리 (왼쪽)에 서는 다른 사람: 이름 줄 → 초상 id
+const OTHERS: Dictionary = {"상인": "merchant"}
 
 var _lines: Array[String] = []
 var _choices: Array[Dictionary] = []
@@ -23,11 +25,13 @@ var _done: bool = false
 var _text: Label
 ## 이름 줄 (줄 앞 「[토빈] 」이 있으면 그 줄만 그 사람 이름, C-076)
 var _who: Label
-## 도트 초상: 세바스 왼쪽 · 「[미라벨] 」 줄은 미라벨 오른쪽. 이름 다음 「{smile} 」이 있으면 그 표정 (Portraits.face_of), 그 밖의 사람 줄이면 초상 없음
+## 도트 초상: 세바스 왼쪽 · 「[미라벨] 」 줄은 미라벨 오른쪽. 이름 다음 「{smile} 」이 있으면 그 표정 (Portraits.face_of), 상인은 왼쪽 (OTHERS), 그 밖의 사람 줄이면 초상 없음
 var _face: TextureRect
 var _face_r: TextureRect
 ## 글 상자 모양 (초상이 서는 쪽 안쪽 여백을 넓힘)
-var _style: StyleBoxFlat
+var _style: StyleBox
+## 낮 영지의 땅 위면 밝은 종이 (C-217), 지하실 · 밤은 어두운 쪽
+var _bright: bool = false
 var _hint: Label
 var _buttons: HBoxContainer
 
@@ -93,8 +97,14 @@ func _ready() -> void:
 	style.content_margin_right = 22
 	style.content_margin_top = 12
 	style.content_margin_bottom = 10
-	panel.add_theme_stylebox_override("panel", style)
 	_style = style
+	_bright = CozyTheme.above_ground()
+	if _bright:
+		panel.theme = CozyTheme.theme()
+		_style = CozyTheme.window(22.0)
+		_style.content_margin_top = 12
+		_style.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", _style)
 	band.add_child(panel)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,7 +113,7 @@ func _ready() -> void:
 	_who.name = "SebasName"
 	var who: Label = _who
 	who.text = "세바스"
-	who.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+	who.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else MoonTheme.BLOOD_HI)
 	who.add_theme_font_size_override("font_size", 15)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -117,7 +127,7 @@ func _ready() -> void:
 		_corner.flat = true
 		_corner.focus_mode = Control.FOCUS_NONE
 		_corner.add_theme_font_size_override("font_size", 12)
-		_corner.add_theme_color_override("font_color", Color(0.8, 0.75, 0.9, 0.8))
+		_corner.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else Color(0.8, 0.75, 0.9, 0.8))
 		_corner.pressed.connect(func() -> void: _finish("corner"))
 		head.add_child(_corner)
 	_text = Label.new()
@@ -125,7 +135,7 @@ func _ready() -> void:
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.add_theme_font_size_override("font_size", 19)
-	_text.add_theme_color_override("font_color", Color(0.95, 0.92, 1.0))
+	_text.add_theme_color_override("font_color", CozyTheme.INK if _bright else Color(0.95, 0.92, 1.0))
 	col.add_child(_text)
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,7 +150,7 @@ func _ready() -> void:
 		b.name = String(c.name)
 		b.text = String(c.text)
 		if c.get("main", false):
-			b.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+			b.add_theme_color_override("font_color", CozyTheme.WARN if _bright else Color(1.0, 0.85, 0.5))
 		var n: String = String(c.name)
 		b.pressed.connect(func() -> void: _finish(n))
 		_buttons.add_child(b)
@@ -151,7 +161,7 @@ func _ready() -> void:
 	_hint = Label.new()
 	_hint.name = "SebasNext"
 	_hint.text = "▶"
-	_hint.add_theme_color_override("font_color", MoonTheme.BLOOD)
+	_hint.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else MoonTheme.BLOOD)
 	bottom.add_child(_hint)
 	_show_line()
 
@@ -179,8 +189,8 @@ func _show_line() -> void:
 		face = line.get_slice("}", 0).substr(1)
 		line = line.substr(line.find("} ") + 2)
 	var mirabel: bool = _who.text == "미라벨"
-	_face.visible = _who.text == "세바스"
-	_face.texture = Portraits.texture(Portraits.face_of("sebas", face))
+	_face.visible = _who.text == "세바스" or OTHERS.has(_who.text)
+	_face.texture = Portraits.texture(Portraits.face_of(String(OTHERS.get(_who.text, "sebas")), face))
 	_face_r.visible = mirabel
 	_face_r.texture = Portraits.texture(Portraits.face_of("mirabel", face)) if mirabel else null
 	var portrait: bool = _face.visible or mirabel

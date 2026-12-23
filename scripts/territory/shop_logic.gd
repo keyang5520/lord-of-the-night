@@ -48,7 +48,7 @@ func visit_due() -> bool:
 ## [좋다]: 짓기 목록에서 다시 짚어 줌 (상점은 연구로 이미 열려 있음)
 func accept_visit() -> String:
 	state = "unlocked"
-	_terr().unlocks.fresh["shop"] = true  # 짓기 목록 「마을」 칩 맨 앞에 「● 새로」 (C-177)
+	_terr().unlocks.fresh["shop"] = true  # 새로 열린 건물 기록 (C-177, 카드에는 이름만 나옴)
 	return "상인이 상점 재료 절반을 대기로 했습니다. (짓기 목록 「마을」 · 첫 1채)"
 
 

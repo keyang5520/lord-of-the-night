@@ -51,12 +51,17 @@ static func draw_say(canvas: CanvasItem, view: Vector2, who: String, face: Strin
 		else:
 			text_rect = Rect2(Vector2(box.position.x + 28.0, box.position.y), Vector2(pr.position.x - 20.0 - box.position.x - 28.0, box.size.y))
 	var color: Color = MoonTheme.INK if who != "" else MoonTheme.INK2
+	if CozyTheme.above_ground():
+		color = CozyTheme.INK if who != "" else CozyTheme.INK2
 	canvas.draw_multiline_string(font, text_rect.position + Vector2(0, 40), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, text_rect.size.x, 18, -1, color)
 	return text_rect
 
 
-## 대사 상자 (자두색 바탕 · 달빛 은색 테두리 · 안쪽 가는 줄)
+## 대사 상자 (자두색 바탕 · 달빛 은색 테두리 · 안쪽 가는 줄). 낮 영지의 땅 위에서는 밝은 종이 (C-217)
 static func draw_panel(canvas: CanvasItem, box: Rect2) -> void:
+	if CozyTheme.above_ground():
+		canvas.draw_style_box(CozyTheme.window(), box)
+		return
 	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.95))
 	canvas.draw_rect(box, MoonTheme.SILVER, false, 2.0)
 	canvas.draw_rect(box.grow(-5.0), MoonTheme.LINE, false, 1.0)
@@ -83,6 +88,11 @@ static func draw_portrait(canvas: CanvasItem, view: Vector2, box: Rect2, left: b
 static func draw_name_plate(canvas: CanvasItem, center: Vector2, name: String) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var r := Rect2(center - Vector2(NAME_W, NAME_H) * 0.5, Vector2(NAME_W, NAME_H))
+	if CozyTheme.above_ground():
+		canvas.draw_style_box(CozyTheme.tile(CozyTheme.PINK, CozyTheme.WOOD), r)
+		var width: float = font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		canvas.draw_string(font, Vector2(center.x - width * 0.5, center.y + 6.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, CozyTheme.INK)
+		return
 	canvas.draw_rect(r, MoonTheme.BUTTON_ON)
 	canvas.draw_rect(r, MoonTheme.BLOOD, false, 2.0)
 	canvas.draw_rect(Rect2(Vector2(r.position.x - 6.0, center.y - 5.0), Vector2(6, 10)), MoonTheme.BLOOD)

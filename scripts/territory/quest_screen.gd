@@ -9,8 +9,8 @@ signal closed
 ## 무엇을 했을 때 (영지 화면이 기록 · 숫자를 다시 그림)
 signal acted(text: String)
 
-const PAPER: Color = Color(0.86, 0.78, 0.6)
-const INK: Color = Color(0.2, 0.13, 0.08)
+const PAPER: Color = Color("fffaf0")
+const INK: Color = CozyTheme.INK
 const NOTE_SIZE: Vector2 = Vector2(200, 300)
 ## 게시판 그림 자리 (C-113 「그림 자리」 규칙): 있으면 뒤판, 없으면 나무색 도형
 const BOARD_PATH: String = "res://assets/ui/quest/board.png"
@@ -33,12 +33,13 @@ func _ready() -> void:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.7)
+	dim.color = Color(0, 0, 0, 0.45)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var panel := PanelContainer.new()
 	panel.name = "QuestPanel"
+	panel.theme = CozyTheme.theme()  # 밝은 종이 창 (C-216)
 	var bg: Texture2D = CardTile.art(BOARD_PATH)
 	if bg != null:
 		var tex_style := StyleBoxTexture.new()
@@ -46,13 +47,7 @@ func _ready() -> void:
 		tex_style.set_content_margin_all(18)
 		panel.add_theme_stylebox_override("panel", tex_style)
 	else:
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.32, 0.2, 0.11)
-		style.border_color = Color(0.18, 0.1, 0.05)
-		style.set_border_width_all(6)
-		style.set_corner_radius_all(6)
-		style.set_content_margin_all(18)
-		panel.add_theme_stylebox_override("panel", style)
+		panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0))
 	add_child(panel)
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 10)
@@ -76,11 +71,11 @@ func refresh() -> void:
 		_body.remove_child(child)
 		child.queue_free()
 	var head := HBoxContainer.new()
-	var title := _text("의뢰 게시판", 22, Color(1.0, 0.85, 0.5))
+	var title := _text("의뢰 게시판", 22, CozyTheme.INK)
 	title.name = "QuestTitle"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	var count := _text("받은 의뢰 %d / %d" % [_board.active.size(), _board.active_slots()], 15, Color(0.95, 0.9, 0.8))
+	var count := _text("받은 의뢰 %d / %d" % [_board.active.size(), _board.active_slots()], 15, CozyTheme.INK2)
 	count.name = "QuestCount"
 	head.add_child(count)
 	var x := Button.new()
@@ -101,10 +96,10 @@ func refresh() -> void:
 	if not _board.recruit_offer.is_empty():  # 영입 쪽지 (C-123)
 		notes.add_child(_recruit_note(_board.recruit_offer))
 	if _board.offers.is_empty() and _board.recruit_offer.is_empty():
-		notes.add_child(_text("걸린 쪽지가 없어요. 내일 06:00에 새 의뢰가 붙어요.", 13, Color(1, 1, 1, 0.7)))
+		notes.add_child(_text("걸린 쪽지가 없어요. 내일 06:00에 새 의뢰가 붙어요.", 13, CozyTheme.INK2))
 	_body.add_child(notes)
 	# 받은 의뢰
-	_body.add_child(_text("받은 의뢰", 15, Color(1.0, 0.85, 0.5)))
+	_body.add_child(_text("받은 의뢰", 15, CozyTheme.INK))
 	var list := VBoxContainer.new()
 	list.name = "QuestActive"
 	list.add_theme_constant_override("separation", 4)
@@ -113,9 +108,9 @@ func refresh() -> void:
 	if not _board.recruit_active.is_empty():
 		list.add_child(_recruit_row(_board.recruit_active))
 	if _board.active.is_empty() and _board.recruit_active.is_empty():
-		list.add_child(_text("없음 — 쪽지의 [받기]를 누르세요. 기한은 없어요.", 12, Color(1, 1, 1, 0.6)))
+		list.add_child(_text("없음 — 쪽지의 [받기]를 누르세요. 기한은 없어요.", 12, CozyTheme.INK2))
 	_body.add_child(list)
-	_body.add_child(_text("매일 06:00 빈 자리에만 새 쪽지가 붙어요. 받은 의뢰는 끝내거나 포기할 때까지 그대로예요.", 11, Color(1, 1, 1, 0.55)))
+	_body.add_child(_text("매일 06:00 빈 자리에만 새 쪽지가 붙어요. 받은 의뢰는 끝내거나 포기할 때까지 그대로예요.", 11, CozyTheme.INK2))
 	await get_tree().process_frame
 	if not is_instance_valid(self):
 		return
@@ -137,14 +132,7 @@ func _note(q: Dictionary) -> PanelContainer:
 		tex_style.set_content_margin_all(10)
 		note.add_theme_stylebox_override("panel", tex_style)
 	else:
-		var style := StyleBoxFlat.new()
-		style.bg_color = PAPER if not qd.rare else Color(0.9, 0.8, 0.5)
-		style.border_color = Color(0.55, 0.45, 0.3) if not qd.rare else Color(0.85, 0.6, 0.15)
-		style.set_border_width_all(2)
-		style.set_content_margin_all(10)
-		style.shadow_color = Color(0, 0, 0, 0.4)
-		style.shadow_size = 4
-		note.add_theme_stylebox_override("panel", style)
+		note.add_theme_stylebox_override("panel", CozyTheme.tile(PAPER, CozyTheme.HONEY, 10.0) if not qd.rare else CozyTheme.tile(CozyTheme.LEMON, CozyTheme.edge(CozyTheme.LEMON), 10.0))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
 	note.add_child(box)
@@ -162,7 +150,7 @@ func _note(q: Dictionary) -> PanelContainer:
 	who_name.custom_minimum_size = Vector2(NOTE_SIZE.x - 60, 0)
 	who.add_child(who_name)
 	box.add_child(who)
-	box.add_child(_text(("★ " if qd.rare else "") + qd.title + "  " + QuestRewards.skulls(qd.grade), 15, Color(0.45, 0.1, 0.08), NOTE_SIZE.x - 20))
+	box.add_child(_text(("★ " if qd.rare else "") + qd.title + "  " + QuestRewards.skulls(qd.grade), 15, CozyTheme.ROSE, NOTE_SIZE.x - 20))
 	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), NOTE_SIZE.x - 20))
 	box.add_child(_text("할 일: " + QuestBoard.task_text(qd), 12, INK, NOTE_SIZE.x - 20))
 	box.add_child(_text("보상: %s%s" % [QuestRewards.text(qd.grade), " + " + QuestBoard.reward_text(qd) if QuestBoard.reward_text(qd) != "" else ""], 12, Color(0.25, 0.35, 0.1), NOTE_SIZE.x - 20))
@@ -197,14 +185,7 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	var note := PanelContainer.new()
 	note.name = "RecruitNote"
 	note.custom_minimum_size = Vector2(NOTE_SIZE.x + 40, NOTE_SIZE.y)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.82, 0.86, 0.72)
-	style.border_color = Color(0.85, 0.65, 0.2)
-	style.set_border_width_all(3)
-	style.set_content_margin_all(10)
-	style.shadow_color = Color(0, 0, 0, 0.4)
-	style.shadow_size = 4
-	note.add_theme_stylebox_override("panel", style)
+	note.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.MINT, CozyTheme.edge(CozyTheme.MINT), 10.0))
 	var w: float = NOTE_SIZE.x + 20
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
@@ -222,7 +203,7 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	who.add_child(_text("영입 · %s %s
 %s" % [String(q.name), "★".repeat(int(info.star)), role], 12, INK, w - 44))
 	box.add_child(who)
-	box.add_child(_text(qd.title, 15, Color(0.45, 0.1, 0.08), w))
+	box.add_child(_text(qd.title, 15, CozyTheme.ROSE, w))
 	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), w))
 	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 11, INK, w))
 	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 11, Color(0.5, 0.12, 0.08), w))
@@ -252,7 +233,7 @@ func _recruit_row(a: Dictionary) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 8)
 	var task: Dictionary = QuestBoard.parse_task(QuestBoard.recruit_task(qd, String(a.path)))
 	var state: String = "끝 — 내일 아침 합류" if bool(a.ready) else ("%d / %d" % [int(a.progress), int(task.n)] if String(task.type) == "kill" else "진행 중")
-	var label := _text("손님방: %s (%s) — %s · %s" % [String(a.name), "쉬운 길" if String(a.path) == "easy" else "어려운 길", QuestBoard.recruit_task_text(qd, String(a.path)), state], 13, Color(0.8, 0.95, 0.8))
+	var label := _text("손님방: %s (%s) — %s · %s" % [String(a.name), "쉬운 길" if String(a.path) == "easy" else "어려운 길", QuestBoard.recruit_task_text(qd, String(a.path)), state], 13, CozyTheme.LEAF)
 	label.name = "RecruitProgress"
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.custom_minimum_size = Vector2(520, 0)
@@ -283,7 +264,7 @@ func _active_row(q: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.name = "Active_%d" % uid
 	row.add_theme_constant_override("separation", 8)
-	var label := _text("%s%s — %s · %s" % ["👁 " if qd.suspicion else "", qd.title, String(q.who_name), _board.progress_text(q)], 13, Color(0.95, 0.9, 0.8))
+	var label := _text("%s%s — %s · %s" % ["👁 " if qd.suspicion else "", qd.title, String(q.who_name), _board.progress_text(q)], 13, CozyTheme.INK)
 	label.name = "Progress"
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.custom_minimum_size = Vector2(520, 0)

@@ -40,6 +40,8 @@ const SWAMP_WALK: String = "UKT"
 
 ## 지금 열린 단계 (0 = 단계 없는 지도이거나 아직 안 엶)
 var open_stage: int = 0
+## 면접 종이 서는 곳: 갈림길 왼쪽 위 칸에서 (흙길 오른쪽 풀밭, 오른쪽 횃불 바로 뒤, C-220 사용자가 고른 자리)
+const BELL_AT := Vector2i(3, -2)
 ## 원본 땅 · 폐허 (rows · ruins는 지금 열린 만큼만 보이는 것)
 var _full_rows: PackedStringArray = []
 var _full_ruins: Array[Dictionary] = []
@@ -135,6 +137,19 @@ func portal_rect() -> Rect2i:
 	if _portal.position.x == -1:
 		_portal = _rect_of("P")
 	return _portal
+
+
+## 갈림길 오른쪽 면접 종 자리 (2×2, C-220). 갈림길을 따라 옮겨 감. 갈림길이 없는 옛 지도면 크기 0
+func bell_rect() -> Rect2i:
+	return Rect2i(crossroad_at(open_stage).position + BELL_AT, Vector2i(2, 2)) if not crossroads.is_empty() else Rect2i()
+
+
+## 종이 서 있거나 승급하면 옮겨 올 칸인가 (건물 · 도로를 못 놓음, C-220)
+func keeps_for_bell(c: Vector2i) -> bool:
+	for i in range(maxi(open_stage, 1) - 1, crossroads.size()):
+		if Rect2i(crossroads[i].position + BELL_AT, Vector2i(2, 2)).has_point(c):
+			return true
+	return false
 
 
 ## 마녀의 집 자리 (지도 글자 J, 3×3, C-018). 없으면 크기 0

@@ -42,6 +42,14 @@ func _press(button: Button) -> void:
 	await process_frame
 
 
+## 면접 종 (C-220): 카메라를 종으로 옮겨 그림을 실제로 클릭
+func _press_bell(scene: Control) -> void:
+	scene.focus_bell()
+	await process_frame
+	await _click(scene.bell_rect().get_center())
+	await process_frame
+
+
 func _find_button(parent: Node, prefix: String) -> Button:
 	for child in parent.get_children():
 		if child is Button and not child.is_queued_for_deletion() and (child as Button).text.begins_with(prefix):
@@ -96,16 +104,33 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	var line: Label = root.find_child("SebasText", true, false)
-	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「마침 갈림길에 떠돌이가 셋 와 있습니다」 (%s)" % (line.text if line != null else ""))
+	_check(gs.guide_busy() and line != null and String(line.text).contains("떠돌이가 셋"), "10:00 → 세바스 「갈림길 종이 울렸습니다. 떠돌이가 셋…」 (%s)" % (line.text if line != null else ""))
 	for i in 10:
 		if not gs.guide_busy():
 			break
 		await _click(Vector2(576, 560))
 		await process_frame
 	await process_frame
+	_check(not box.visible and scene._bell.rings == 1 and scene._bell.told == 3 and scene._events.any(func(l: String) -> bool: return l.contains("종이 울립니다")), "대화창을 닫아도 면접 창은 안 뜸 · 종이 한 번 울림 (면접 3명, C-220)")
+	_check(scene._tabs.urgent_items().any(func(it: Dictionary) -> bool: return it.get("bell", false)), "「가장 급한 일」에 면접 볼 사람 3명")
+	var clock: float = scene._minute
+	for i in 5:
+		await process_frame
+	_check(scene._minute > clock and scene._bell.rings == 1, "종이 울려도 시계는 흐름 · 되풀이해 울리지 않음")
+	scene._on_cell_clicked(t.map.portal_rect().position, MOUSE_BUTTON_LEFT)
+	await process_frame
+	_check(not box.visible and ConfirmBox.is_open(), "갈림길을 누르면 면접이 아니라 밤 사냥 확인 창 (C-220)")
+	ConfirmBox.close_any()
+	await process_frame
+	await _press_bell(scene)
+	for i in 10:
+		if not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+		await process_frame
 	var go: Button = box.find_child("WandererGo", true, false)
 	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
-		"대화창을 닫으면 갈림길 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+		"종을 누르면 갈림길 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
@@ -200,12 +225,33 @@ func _run() -> void:
 		await process_frame
 	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene._talk) and scene._events.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
 	_check((scene.find_child("StudyTodo", true, false) as Button).find_child("Right", true, false).text == "0/3", "할 일 상자: 에버른 가 공부 0/3")
-	scene.open_study()
+	await _press(scene.find_child("StudyTodo", true, false))
 	await process_frame
 	var study: SebasDialog = scene._talk
+	_check(is_instance_valid(study) and not scene._castle_selected, "할 일 줄을 누르면 바로 세바스 대화창으로 공부 (영주 집 창 안 거침)")
 	study.skip_to_end()
 	await process_frame
 	await _press(_find_button(study, "은 백합과 물레방아"))
+	await process_frame
+	var told: SebasDialog = scene._talk
+	_check(is_instance_valid(told) and told._lines[0].contains("정답입니다") and told._lines[1].begins_with("[미라벨] 흥, 물레방아"), "답을 고르면 대화창에 「정답입니다」 → 미라벨 한마디")
+	told.skip_to_end()
+	await _click(Vector2(576, 300))
+	await process_frame
+	_check(not is_instance_valid(scene._talk), "한 번 더 클릭 → 닫힘")
+	t.audit.studied.clear()
+	t.audit.study_day = -1
+	scene.open_study()
+	await process_frame
+	scene._talk.skip_to_end()
+	await process_frame
+	await _press(_find_button(scene._talk, "붉은 달과 박쥐"))
+	await process_frame
+	_check(is_instance_valid(scene._talk) and scene._talk._lines[0].contains("틀렸습니다") and scene._talk._lines[1].contains("아가씨 댁 문장") and t.audit.studied.is_empty(), "틀리면 「틀렸습니다 · 내일 다시」 → 세바스 한마디")
+	scene._talk._finish("")
+	await process_frame
+	t.audit.studied.append("crest")
+	scene._refresh()
 	await process_frame
 	_check(t.audit.studied == ["crest"] and t.audit.study_block(t.day) != "" and not _has_text(scene._todo_box, "에버른 가 공부"), "공부: 문장을 맞힘 → 1/3 · 오늘은 끝 (할 일 상자에서 사라짐, C-180)")
 	_check(scene._hud._day_label.text.begins_with("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene._hud._day_label.text)
@@ -233,18 +279,26 @@ func _run() -> void:
 	t.rules.gate_visit_min = 1
 	t.rules.gate_visit_max = 1
 	scene._minute = TerritoryHud.DAY_START + (t.minute / 60 + 1) * 60 + 1
+	var rung: int = scene._bell.rings
 	for i in 3:
 		await process_frame
-	if _has_text(box, "바람"):  # 같은 시각에 뜬 바람 카드는 닫음 → 다음 프레임에 면접 창
-		box.visible = false
-		t.life.wish = {}
-		for i in 3:
-			await process_frame
-	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1") and scene._events.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "한 시간이 지나 나그네 1명 → 면접 창")
+	_check(not box.visible and scene._bell.rings == rung + 1, "나그네가 오면 창 없이 종만 울림 (C-220)")
+	await _press_bell(scene)
+	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1") and scene._events.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "종을 누름 → 면접 창 (나그네 1명)")
 	t.rules.gate_visit_chance = 0.0
 	await _press(_find_button(box, "받기"))
 	_check(_has_text(box, "오늘 1명을 받았습니다"), "받기 → 오늘 1명")
 	await _press(_find_button(box, "영지로"))
 	_check(not box.visible, "「영지로」 → 창 닫힘 (알현으로 안 넘어감)")
+	await _press_bell(scene)
+	_check(not box.visible and scene._prompt.text.contains("면접 볼 사람이 없습니다"), "아무도 없을 때 종 → 창 없이 안내 한 줄")
+	t.gate.applicants.append(t.gate._make_normal("m"))
+	var next_day: int = t.day + 1
+	t.day = next_day
+	t.gate.open_today()
+	_check(t.gate.waiting() == 1 and t.gate.total_today >= 1, "종을 안 누르고 날이 바뀌어도 그 사람은 그대로 기다림 (C-220)")
+	var bell_cell: Vector2i = t.map.bell_rect().position
+	_check(t.place_block_reason("hovel", bell_cell) == TerritoryLogic.BELL_SPOT and not t.place("hovel", bell_cell), "종 자리엔 건물을 못 지음")
+	_check(not t.can_road(bell_cell) and t.map.portal_rect().intersection(t.map.bell_rect()).size == Vector2i.ZERO, "종 자리엔 도로를 못 깖 · 갈림길 칸과 안 겹침")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

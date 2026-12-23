@@ -50,7 +50,7 @@ steps = Array[Dictionary]([{
 "title": "나무가 필요하다"
 }, {
 "chapter": 1,
-"goal": "갈림길 면접에서 1명 이상 받기",
+"goal": "갈림길 종을 눌러 1명 이상 받기",
 "id": "p_interview",
 "night": false,
 "reward": {

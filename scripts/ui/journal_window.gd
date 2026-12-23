@@ -8,9 +8,11 @@ signal closed
 ## 고정 · 포기로 할 일 상자를 다시 그려야 할 때
 signal changed
 
-const GOLD: Color = Color(1.0, 0.82, 0.3)
-const SILVER: Color = Color(0.85, 0.88, 0.95)
-const GREY: Color = Color(1, 1, 1, 0.45)
+## 글 크기 (C-221): 큰 제목 · 줄 제목 · 본문 · 꼬리표. 본문은 14 아래로 줄이지 않음
+const BIG: int = 17
+const ROW: int = 15
+const BODY: int = 14
+const TAG: int = 13
 const TABS: Array[String] = ["main", "sub", "done", "hidden"]
 const TAB_NAMES: Dictionary = {"main": "메인", "sub": "서브", "done": "끝낸 것", "hidden": "숨은 자리"}
 
@@ -19,6 +21,8 @@ static var last_tab: String = "main"
 var tab: String = "main"
 ## 서브 · 끝낸 것 탭의 갈래 칩 ("" = 전체)
 var branch: String = ""
+## 끝낸 서장 단계를 펼쳤나
+var show_past: bool = false
 ## 고른 서브 id
 var picked: String = ""
 var _run: RunState
@@ -60,18 +64,14 @@ func _ready() -> void:
 			close())
 	add_child(dim)
 	var view: Vector2 = size
-	var box_size := Vector2(minf(720.0, view.x * 0.92), minf(500.0, view.y * 0.92))
+	var box_size := Vector2(minf(800.0, view.x * 0.92), minf(570.0, view.y * 0.92))
 	_panel = PanelContainer.new()
 	_panel.name = "JournalPanel"
 	_panel.position = (view - box_size) / 2.0
 	_panel.size = box_size
 	_panel.custom_minimum_size = box_size
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.07, 0.09, 0.97)
-	style.border_color = GOLD
-	style.set_border_width_all(1)
-	style.set_content_margin_all(12)
-	_panel.add_theme_stylebox_override("panel", style)
+	_panel.theme = CozyTheme.day_theme()  # 낮 영지에서 열면 밝은 종이 (C-217), 밤 지도에서는 달밤 색
+	_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0) if CozyTheme.day() else MoonTheme.window(0.98, 12.0))
 	add_child(_panel)
 	rebuild()
 
@@ -111,47 +111,55 @@ func rebuild() -> void:
 		_panel.remove_child(child)
 		child.queue_free()
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 10)
 	_panel.add_child(root)
+	var band := PanelContainer.new()  # 창 머리 띠 (창고 · 금고와 같은 모양)
+	band.add_theme_stylebox_override("panel", CozyTheme.head_band() if CozyTheme.day() else MoonTheme.box(MoonTheme.HEAD, MoonTheme.HEAD, 0, 6.0))
+	root.add_child(band)
 	var head := HBoxContainer.new()
-	root.add_child(head)
-	var title := Label.new()
-	title.text = "일지"
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", GOLD)
+	band.add_child(head)
+	var title := _label(" 일지", 18)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(title)
 	var x := Button.new()
 	x.name = "JournalClose"
 	x.text = "✕"
-	x.flat = true
 	x.focus_mode = Control.FOCUS_NONE
+	x.custom_minimum_size = Vector2(30, 0)
+	_style_button(x)
 	x.pressed.connect(close)
 	head.add_child(x)
 	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 4)
+	_tabs.add_theme_constant_override("separation", 6)
 	root.add_child(_tabs)
 	for id: String in TABS:
 		var b := Button.new()
 		b.name = "JournalTab_" + id
-		b.text = TAB_NAMES[id] + (" (%d)" % _run.quests.active_ids().size() if id == "sub" else "")
+		b.text = TAB_NAMES[id] + (" %d" % _run.quests.active_ids().size() if id == "sub" else "")
 		b.toggle_mode = true
 		b.button_pressed = id == tab
 		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(104, 34)
+		b.add_theme_font_size_override("font_size", ROW)
+		_style_button(b)
 		b.pressed.connect(show_tab.bind(id))
 		_tabs.add_child(b)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 4)
-	scroll.add_child(_body)
+	var pad := MarginContainer.new()  # 글 끝과 스크롤 막대 사이 틈
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 6)
+	scroll.add_child(pad)
+	_body = _column(8)
+	pad.add_child(_body)
 	_note = Label.new()
 	_note.name = "JournalNote"
-	_note.add_theme_font_size_override("font_size", 12)
-	_note.add_theme_color_override("font_color", Color(1.0, 0.65, 0.45))
+	_note.add_theme_font_size_override("font_size", BODY)
+	_note.add_theme_color_override("font_color", _tone("warn"))
+	_note.visible = false  # 알릴 말이 있을 때만 자리를 차지함
 	root.add_child(_note)
 	match tab:
 		"main":
@@ -164,13 +172,112 @@ func rebuild() -> void:
 			_build_hidden()
 
 
-func _label(text: String, size: int = 13, color: Color = Color.WHITE) -> Label:
+## 고정 · 포기 결과 한 줄 (창을 다시 그린 뒤에 넣어야 지워지지 않음)
+func _say(text: String) -> void:
+	_note.text = text
+	_note.visible = text != ""
+
+
+# ── 부품 ──────────────────────────────────────────────
+
+## 글 색: 낮 영지는 크림 종이용, 밤 지도는 어두운 바탕용. ink 본문 · soft 덜 중요한 글 · good 끝남 · warn 알림 · star 지금
+func _tone(id: String) -> Color:
+	var bright: bool = CozyTheme.day()
+	match id:
+		"soft":
+			return CozyTheme.INK2 if bright else MoonTheme.INK2
+		"good":
+			return CozyTheme.LEAF if bright else MoonTheme.DONE
+		"warn":
+			return CozyTheme.BAD if bright else MoonTheme.BLOOD_HI
+		"star":
+			return CozyTheme.ROSE if bright else MoonTheme.BLOOD_HI
+		"grape":
+			return CozyTheme.GRAPE if bright else MoonTheme.DOING.lightened(0.3)
+	return CozyTheme.INK if bright else MoonTheme.INK
+
+
+func _label(text: String, size: int = BODY, tone: String = "ink") -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", _tone(tone))
 	return l
+
+
+## 줄바꿈 없이 제 너비만 차지하는 짧은 글 (표시 · 진행 수)
+func _short(text: String, size: int = BODY, tone: String = "ink") -> Label:
+	var l: Label = _label(text, size, tone)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.size_flags_horizontal = Control.SIZE_FILL
+	return l
+
+
+func _column(gap: int) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", gap)
+	return box
+
+
+## 상자 바탕. now = 지금 할 일 (노란 칸)
+func _box_style(now: bool, margin: float) -> StyleBox:
+	if CozyTheme.day():
+		return CozyTheme.tile(CozyTheme.LEMON, CozyTheme.HONEY.darkened(0.1), margin) if now else CozyTheme.tile(CozyTheme.PAPER.lightened(0.35), CozyTheme.LINE, margin)
+	return MoonTheme.box(MoonTheme.BUTTON_ON, MoonTheme.SILVER, 1, margin) if now else MoonTheme.box(MoonTheme.BUTTON, MoonTheme.LINE, 1, margin)
+
+
+## 상자를 parent에 넣고, 안에 쌓을 세로 칸을 돌려줌 (상자 이름 = node_name)
+func _card(parent: Control, now: bool = false, node_name: String = "", margin: float = 10.0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	if node_name != "":
+		panel.name = node_name
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _box_style(now, margin))
+	parent.add_child(panel)
+	var inside: VBoxContainer = _column(6)
+	panel.add_child(inside)
+	return inside
+
+
+## 한 줄: 왼쪽 표시 (폭 고정) · 가운데 글 · 오른쪽 짧은 값
+func _line(mark: String, text: String, right: String = "", size: int = BODY, tone: String = "ink", mark_tone: String = "") -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 6)
+	if mark != "":
+		var m: Label = _short(mark, size, mark_tone if mark_tone != "" else tone)
+		m.custom_minimum_size = Vector2(18, 0)
+		m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		m.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(m)
+	row.add_child(_label(text, size, tone))
+	if right != "":
+		var r: Label = _short(right, size, tone)
+		r.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(r)
+	return row
+
+
+## 묶음 이름 + 본문 (「어디서」 · 「보상」): 이름은 왼쪽 같은 폭으로 줄을 맞춤
+func _field(title: String, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var name_label: Label = _short(title, BODY, "soft")
+	name_label.custom_minimum_size = Vector2(50, 0)
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(name_label)
+	row.add_child(_label(text))
+	return row
+
+
+func _style_button(b: Button) -> void:
+	if CozyTheme.day():
+		CozyTheme.style_button(b)
+	else:
+		MoonTheme.style_button(b)
 
 
 # ── 메인 ──────────────────────────────────────────────
@@ -179,34 +286,81 @@ func _build_main() -> void:
 	var q: QuestLog = _run.quests
 	var now: int = q.stage(_nf)
 	var over: bool = now == 0
+	var hidden_stages: int = 0
 	for st in range(1, 6):
-		var done: bool = over or st < now
 		var row: Dictionary = q.stage_row(st)
 		var name: String = String(row.get("title", "")) if st > 1 else String(RunState.MAIN_QUEST[0])
-		if not done and st > now:
-			_body.add_child(_label("%d. ???" % st, 14, GREY))
+		if over or st < now:  # 끝낸 단계: 한 줄
+			var past: HBoxContainer = _line("✓", "%d. %s" % [st, name], "끝", ROW, "soft", "good")
+			past.name = "JournalMain_%d" % st
+			_body.add_child(past)
 			continue
-		var line := _label("%s %d. %s  %s" % ["✓" if done else "★", st, name, QuestRewards.skulls(int(row.get("grade", 0))) if int(row.get("grade", 0)) > 0 else ""], 14, GOLD if not done else Color(0.85, 0.75, 0.45))
-		line.name = "JournalMain_%d" % st
-		_body.add_child(line)
-		if st == 1 and not done:  # 서장: 25단계 (지금 단계 ★)
-			var cur: Dictionary = _run.opening.current(false)
-			for s: Dictionary in OpeningQuest.steps():
-				var mark: String = "✓" if _run.opening.is_done(String(s.id)) else ("★" if String(s.id) == String(cur.get("id", "")) else "·")
-				_body.add_child(_label("    %s %s" % [mark, String(s.title)], 12, Color.WHITE if mark == "★" else GREY))
+		if st > now:
+			hidden_stages += 1
 			continue
-		if st == now and st > 1:
-			_body.add_child(_label("    " + String(row.get("goal", "")), 12, Color(0.85, 0.8, 0.65)))
-			var cur_sub: Dictionary = q.current_sub(_nf)
-			for sub: Dictionary in q.subs_of(st):
-				var ok: bool = q.sub_done(String(sub.id), _nf)
-				var here: bool = String(sub.id) == String(cur_sub.get("id", ""))
-				var prog: String = q.sub_progress(String(sub.id), _nf)
-				var l := _label("    %s %s%s — %s" % ["✓" if ok else ("★" if here else "·"), String(sub.title), " " + prog if prog != "" and not ok else "", String(sub.goal)], 12, Color.WHITE if here else GREY)
-				l.name = "JournalSub_" + String(sub.id)
-				_body.add_child(l)
-			if String(row.get("unique", "")) != "":
-				_body.add_child(_label("    보상: %s + %s" % [QuestRewards.text(int(row.grade)), String(row.unique)], 12, Color(0.75, 0.9, 1.0)))
+		var card: VBoxContainer = _card(_body, false, "JournalMain_%d" % st)
+		var grade: int = int(row.get("grade", 0))
+		card.add_child(_line("★", "%d. %s" % [st, name], QuestRewards.skulls(grade) if grade > 0 else "", BIG, "ink", "star"))
+		if st == 1:
+			_build_opening(card)
+			continue
+		card.add_child(_field("목표", String(row.get("goal", ""))))
+		var cur_sub: Dictionary = q.current_sub(_nf)
+		for sub: Dictionary in q.subs_of(st):
+			var ok: bool = q.sub_done(String(sub.id), _nf)
+			var here: bool = String(sub.id) == String(cur_sub.get("id", ""))
+			var prog: String = q.sub_progress(String(sub.id), _nf) if not ok else "끝"
+			var item: VBoxContainer = _card(card, here, "JournalSub_" + String(sub.id), 8.0)
+			item.add_theme_constant_override("separation", 2)
+			item.add_child(_line("✓" if ok else ("★" if here else "·"), String(sub.title), prog, ROW, "ink" if here else "soft", "good" if ok else ("star" if here else "soft")))
+			if not ok:
+				item.add_child(_line(" ", String(sub.goal), "", BODY, "ink" if here else "soft"))
+		if String(row.get("unique", "")) != "":
+			card.add_child(_field("보상", "%s\n%s" % [QuestRewards.text(int(row.grade)), String(row.unique)]))
+	if hidden_stages > 0:
+		_body.add_child(_line("·", "다음 이야기 %d개는 아직 ???" % hidden_stages, "", BODY, "soft"))
+
+
+## 서장 (지금 단계를 맨 위에 크게 → 장마다 남은 단계). 끝낸 단계는 접어 두고 버튼으로 펼침
+func _build_opening(card: VBoxContainer) -> void:
+	var cur: Dictionary = _run.opening.current(false)
+	if not cur.is_empty():
+		var now_box: VBoxContainer = _card(card, true, "JournalNow")
+		now_box.add_theme_constant_override("separation", 2)
+		now_box.add_child(_short("지금 할 일", TAG, "soft"))
+		now_box.add_child(_label(String(cur.goal), BIG))
+		if String(cur.get("reward_text", "")) != "":
+			now_box.add_child(_label("보상  " + String(cur.reward_text), BODY, "soft"))
+	var steps: Array[Dictionary] = OpeningQuest.steps()
+	var past_total: int = steps.filter(func(s: Dictionary) -> bool: return _run.opening.is_done(String(s.id))).size()
+	if past_total > 0:
+		var fold := Button.new()
+		fold.name = "JournalPast"
+		fold.text = "끝낸 단계 접기" if show_past else "끝낸 단계 %d개 보기" % past_total
+		fold.focus_mode = Control.FOCUS_NONE
+		fold.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		fold.add_theme_font_size_override("font_size", TAG)
+		_style_button(fold)
+		fold.pressed.connect(func() -> void:
+			show_past = not show_past
+			rebuild())
+		card.add_child(fold)
+	for chapter in range(1, OpeningQuest.table().chapters.size() + 1):
+		var all: Array[Dictionary] = steps.filter(func(s: Dictionary) -> bool: return int(s.chapter) == chapter)
+		var ends: int = all.filter(func(s: Dictionary) -> bool: return _run.opening.is_done(String(s.id))).size()
+		card.add_child(HSeparator.new())
+		card.add_child(_line("", OpeningQuest.chapter_title(chapter), "%d / %d" % [ends, all.size()], ROW))
+		var grid := GridContainer.new()  # 짧은 제목들이라 두 줄로 나란히
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 16)
+		grid.add_theme_constant_override("v_separation", 4)
+		card.add_child(grid)
+		for s: Dictionary in all:
+			var ok: bool = _run.opening.is_done(String(s.id))
+			if ok and not show_past:
+				continue
+			var here: bool = String(s.id) == String(cur.get("id", ""))
+			grid.add_child(_line("✓" if ok else ("★" if here else "·"), String(s.title), "", BODY, "ink" if here else "soft", "good" if ok else ("star" if here else "soft")))
 
 
 # ── 숨은 자리 (C-176) ─────────────────────────────────
@@ -218,27 +372,32 @@ func _build_hidden() -> void:
 	var rows: Array[Dictionary] = NightMapLogic.hidden_rows(all_flags)
 	var found: int = rows.filter(func(r: Dictionary) -> bool: return String(r.state) != "unknown").size()
 	var held: Dictionary = NightMapLogic.held_counts(load(RunState.FRONTIER_MAP), all_flags)  # 확보한 길 (C-174 ④)
-	var parts: PackedStringArray = []
+	var road: VBoxContainer = _card(_body, false, "JournalHeld")
+	road.add_child(_label("확보한 길", BIG))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 6)
+	road.add_child(grid)
 	for realm: String in NightMapData.REALMS:
 		var n: Array = held.get(realm, [0, 0])
-		parts.append("%s %d / %d" % [String(NightMapData.REALMS[realm].short), int(n[0]), int(n[1])])
-	var held_line := _label("불 꺼진 땅 — " + " · ".join(parts), 12, Color(0.75, 0.85, 0.75))
-	held_line.name = "JournalHeld"
-	_body.add_child(held_line)
-	_body.add_child(_label("찾은 숨은 자리 %d / %d — 마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다" % [found, rows.size()], 12, Color(0.85, 0.8, 0.65)))
+		grid.add_child(_line("", String(NightMapData.REALMS[realm].short), "%d / %d" % [int(n[0]), int(n[1])]))
+	var card: VBoxContainer = _card(_body)
+	card.add_child(_line("", "숨은 자리", "%d / %d 찾음" % [found, rows.size()], BIG))
+	card.add_child(_label("마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다", BODY, "soft"))
 	for row: Dictionary in rows:
-		var text: String = "?  ???"
-		var color: Color = GREY
-		match String(row.state):
-			"known":
-				text = "?  %s · %d띠 · %s%s" % [row.name, int(row.band), String(NightMapData.REALMS.get(String(row.realm), {}).get("short", "")), "  — " + String(row.lock) if String(row.lock) != "" else ""]
-				color = Color(0.8, 0.65, 1.0)
-			"cleared":
-				text = "✓  %s · %d띠 · %s" % [row.name, int(row.band), String(NightMapData.REALMS.get(String(row.realm), {}).get("short", ""))]
-				color = GOLD
-		var l := _label(text, 13, color)
-		l.name = "JournalHidden_" + String(row.id)
-		_body.add_child(l)
+		var item: VBoxContainer = _column(2)
+		item.name = "JournalHidden_" + String(row.id)
+		var state: String = String(row.state)
+		if state == "unknown":
+			item.add_child(_line("?", "아직 모르는 곳", "", ROW, "soft"))
+		else:
+			var place: String = "%s · %d띠" % [String(NightMapData.REALMS.get(String(row.realm), {}).get("short", "")), int(row.band)]
+			item.add_child(_line("✓" if state == "cleared" else "?", String(row.name), place, ROW, "ink", "good" if state == "cleared" else "grape"))
+			if state == "known" and String(row.lock) != "":
+				item.add_child(_line(" ", String(row.lock), "", BODY, "soft"))
+		card.add_child(HSeparator.new())
+		card.add_child(item)
 
 
 # ── 서브 · 끝낸 것 ────────────────────────────────────
@@ -248,6 +407,7 @@ func _build_sides(ended: bool) -> void:
 	var ids: Array[String] = q.ended_ids() if ended else q.active_ids()
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 4)
+	chips.add_theme_constant_override("v_separation", 4)
 	_body.add_child(chips)
 	for id: String in [""] + QuestLog.BRANCHES:
 		var n: int = ids.filter(func(s: String) -> bool: return id == "" or String(q.info(s).get("branch", "")) == id).size()
@@ -257,7 +417,9 @@ func _build_sides(ended: bool) -> void:
 		chip.toggle_mode = true
 		chip.button_pressed = branch == id
 		chip.focus_mode = Control.FOCUS_NONE
-		chip.add_theme_font_size_override("font_size", 12)
+		chip.disabled = n == 0 and id != "" and id != branch  # 빈 갈래는 흐리게
+		chip.add_theme_font_size_override("font_size", TAG)
+		_style_button(chip)
 		chip.pressed.connect(pick_branch.bind(id))
 		chips.add_child(chip)
 	var shown: Array[String] = ids.filter(func(s: String) -> bool: return branch == "" or String(q.info(s).get("branch", "")) == branch)
@@ -266,39 +428,61 @@ func _build_sides(ended: bool) -> void:
 	if picked == "" and not shown.is_empty() and not ended:
 		picked = shown[0]
 	var split := HBoxContainer.new()
-	split.add_theme_constant_override("separation", 10)
+	split.add_theme_constant_override("separation", 12)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_child(split)
-	var list := VBoxContainer.new()
-	list.custom_minimum_size = Vector2(300, 0)
-	list.add_theme_constant_override("separation", 2)
+	var list: VBoxContainer = _column(4)
+	list.size_flags_horizontal = Control.SIZE_FILL
+	list.custom_minimum_size = Vector2(290, 0)
 	split.add_child(list)
 	if shown.is_empty():
-		list.add_child(_label("아직 없어요." if not ended else "끝낸 이야기가 없어요.", 13, GREY))
+		list.add_child(_label("아직 없어요." if not ended else "끝낸 이야기가 없어요.", BODY, "soft"))
 	for id: String in shown:
-		var i: Dictionary = q.info(id)
-		var b := Button.new()
-		b.name = "JournalSide_" + id
-		b.flat = true
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 13)
-		if ended:
-			var st: String = String(i.status)
-			b.text = "%s %s %s — %s %d일" % ["✓" if st == "done" else "·", QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title), QuestLog.END_NAMES.get(st, st), int(i.end_day)]
-			b.add_theme_color_override("font_color", GOLD if st == "done" else GREY)
-		else:
-			b.text = "%s%s %s%s" % ["📍" if bool(i.pinned) else "", QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title), "  (%s)" % String(i.progress) if String(i.progress) != "" else ""]
-			b.add_theme_color_override("font_color", SILVER if id != picked else GOLD)
-		b.pressed.connect(pick.bind(id))
-		list.add_child(b)
+		list.add_child(_side_row(q.info(id), ended))
 	if picked != "":
 		split.add_child(_detail(picked, ended))
+	elif not shown.is_empty():
+		var hint: Label = _label("왼쪽에서 하나를 누르면 자세히 볼 수 있어요.", BODY, "soft")
+		hint.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		split.add_child(hint)
 	if not ended:
 		_build_stories()
 	if not ended and not q.rumors.is_empty():
-		_body.add_child(_label("소문: " + " · ".join(q.rumors), 12, Color(0.75, 0.7, 0.9)))
+		var talk: VBoxContainer = _card(_body, false, "JournalRumors")
+		talk.add_child(_label("소문", ROW))
+		for rumor in q.rumors:
+			talk.add_child(_line("·", String(rumor)))
+
+
+## 왼쪽 목록 한 줄: 갈래 아이콘 · 이름 · 오른쪽 진행 (끝낸 것은 끝난 까닭과 날). 고른 줄 = 노란 칸
+func _side_row(i: Dictionary, ended: bool) -> Button:
+	var id: String = String(i.id)
+	var st: String = String(i.status)
+	var b := Button.new()
+	b.name = "JournalSide_" + id
+	b.focus_mode = Control.FOCUS_NONE
+	b.toggle_mode = true
+	b.button_pressed = id == picked
+	b.custom_minimum_size = Vector2(0, 34)
+	b.tooltip_text = String(i.title)
+	_style_button(b)
+	b.pressed.connect(pick.bind(id))
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_right = -8.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var title: Label = _short("%s %s" % [QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title)], ROW, "ink" if not ended or st == "done" else "soft")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(title)
+	var right: String = ("📍 " if bool(i.pinned) else "") + String(i.progress)
+	if ended:
+		right = "%s · %d일" % [QuestLog.END_NAMES.get(st, st), int(i.end_day)]
+	if right != "":
+		row.add_child(_short(right, TAG, "good" if ended and st == "done" else "soft"))
+	return b
 
 
 ## 동료 사연 (C-203 4-3): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · ★3 사연의 갈래 고르기 (한 번 정하면 못 바꿈)
@@ -308,31 +492,34 @@ func _build_stories() -> void:
 	var rows: Array[Dictionary] = _run.stories.journal()
 	if rows.is_empty():
 		return
-	var box := VBoxContainer.new()
+	var box: VBoxContainer = _column(8)
 	box.name = "Stories"
-	box.add_theme_constant_override("separation", 2)
 	_body.add_child(box)
 	for row: Dictionary in rows:
 		var id: String = String(row.id)
 		var story: StoryData = StoryQuests.find(id)
-		var title: Label = _label("%s — %s" % [String(row.title), String(row.line)], 13, GOLD)
+		var card: VBoxContainer = _card(box)
+		var title: Label = _label(String(row.title), ROW)
 		title.name = "Story_" + id
-		box.add_child(title)
-		box.add_child(_label(String(row.tale), 12, GREY))
+		card.add_child(title)
+		card.add_child(_label(String(row.line)))
+		card.add_child(_label(String(row.tale), BODY, "soft"))
 		match _run.stories.status(id):
 			StoryQuests.OPEN:
 				var prep := Button.new()
 				prep.name = "StoryPrep_" + id
 				prep.text = "준비한다: " + story.prep_text
 				prep.focus_mode = Control.FOCUS_NONE
-				prep.add_theme_font_size_override("font_size", 12)
+				prep.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				prep.add_theme_font_size_override("font_size", BODY)
+				_style_button(prep)
 				var block: String = _run.stories.prep_block(id)
 				prep.disabled = block != ""
 				prep.tooltip_text = block
 				prep.pressed.connect(func() -> void:
 					_run.stories.do_prep(id)
 					rebuild())
-				box.add_child(prep)
+				card.add_child(prep)
 			StoryQuests.WON:
 				for pick_id: String in ["a", "b"]:
 					var choice := Button.new()
@@ -341,36 +528,54 @@ func _build_stories() -> void:
 					choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
 					choice.focus_mode = Control.FOCUS_NONE
-					choice.add_theme_font_size_override("font_size", 12)
+					choice.add_theme_font_size_override("font_size", BODY)
+					_style_button(choice)
 					choice.pressed.connect(func() -> void:
 						_run.stories.choose(id, pick_id)
 						rebuild())
-					box.add_child(choice)
+					card.add_child(choice)
 
 
 func _detail(id: String, ended: bool) -> Control:
 	var q: QuestLog = _run.quests
 	var i: Dictionary = q.info(id)
-	var box := VBoxContainer.new()
-	box.name = "JournalDetail"
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 4)
-	box.add_child(_label("%s %s  %s" % [QuestLog.BRANCH_ICONS.get(String(i.branch), ""), String(i.title), QuestRewards.skulls(int(i.get("grade", 1)))], 15, GOLD))
+	var panel := PanelContainer.new()
+	panel.name = "JournalDetail"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	panel.add_theme_stylebox_override("panel", _box_style(false, 12.0))
+	var box: VBoxContainer = _column(8)
+	panel.add_child(box)
+	box.add_child(_line("", String(i.title), QuestRewards.skulls(int(i.get("grade", 1))), BIG))
 	if String(i.get("story", "")) != "":
-		box.add_child(_label(String(i.story), 12, Color(0.85, 0.8, 0.7)))
+		box.add_child(_label(String(i.story), BODY, "soft"))
+	box.add_child(HSeparator.new())
 	var steps: Array = i.get("steps", [])
 	var now: int = int(i.step)
+	var finished: bool = String(i.status) == "done"
+	var count: String = String(i.progress).get_slice(" ", String(i.progress).get_slice_count(" ") - 1)  # 「흔적 1/3」 → 「1/3」
 	for k in steps.size():
-		var mark: String = "✓" if k < now or String(i.status) == "done" else ("★" if k == now else "·")
-		var text: String = String(steps[k]) if k <= now or String(i.status) == "done" else "???"
-		box.add_child(_label("%s %s" % [mark, text], 12, Color.WHITE if mark == "★" else GREY))
+		if k > now and not finished:
+			box.add_child(_line("·", "???", "", BODY, "soft"))
+			continue
+		var past: bool = k < now or finished
+		var text: String = String(steps[k])
+		if past:
+			text = text.replace("n/3", "3/3")
+		elif count.ends_with("/3"):  # 단계 글의 n 자리에 지금 수
+			text = text.replace("n/3", count)
+		if past or ended:
+			box.add_child(_line("✓" if past else "·", text, "", BODY, "soft", "good" if past else "soft"))
+		else:
+			_card(box, true, "", 8.0).add_child(_line("★", text, "", ROW, "ink", "star"))
+	box.add_child(HSeparator.new())
 	if String(i.get("where", "")) != "":
-		box.add_child(_label("어디서: " + String(i.where), 12, Color(0.75, 0.9, 1.0)))
-	box.add_child(_label("보상: %s%s" % [QuestRewards.text(int(i.get("grade", 1))), " + " + String(i.unique) if String(i.get("unique", "")) != "" else ""], 12, Color(0.75, 0.9, 1.0)))
+		box.add_child(_field("어디서", String(i.where)))
+	box.add_child(_field("보상", QuestRewards.text(int(i.get("grade", 1))) + ("\n" + String(i.unique) if String(i.get("unique", "")) != "" else "")))
 	if String(i.get("note", "")) != "":
-		box.add_child(_label(String(i.note), 12, GREY))
+		box.add_child(_field("남은 말", String(i.note)))
 	if ended:
-		return box
+		return panel
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	var pin := Button.new()
@@ -380,9 +585,12 @@ func _detail(id: String, ended: bool) -> Control:
 	pin.disabled = full
 	pin.tooltip_text = "할 일 상자엔 %d개까지 고정할 수 있어요" % QuestLog.PIN_MAX if full else ""
 	pin.pressed.connect(func() -> void:
-		_note.text = q.pin(id, not bool(i.pinned))
+		var said: String = q.pin(id, not bool(i.pinned))
 		changed.emit()
-		rebuild())
+		rebuild()
+		_say(said))
+	pin.add_theme_font_size_override("font_size", BODY)
+	_style_button(pin)
 	row.add_child(pin)
 	if String(i.branch) in ["board", "recruit"]:
 		var give := Button.new()
@@ -391,8 +599,11 @@ func _detail(id: String, ended: bool) -> Control:
 		give.tooltip_text = "포기하면 그 쪽지는 다시 붙지 않아요" + (" · 그 사람은 떠나요" if String(i.branch) == "recruit" else "")
 		give.pressed.connect(func() -> void:
 			ConfirmBox.ask("「%s」를 포기할까요?" % String(i.title), [give.tooltip_text], func() -> void:
-				_note.text = q.give_up(id)
+				var said: String = q.give_up(id)
 				changed.emit()
-				rebuild()))
+				rebuild()
+				_say(said)))
+		give.add_theme_font_size_override("font_size", BODY)
+		_style_button(give)
 		row.add_child(give)
-	return box
+	return panel

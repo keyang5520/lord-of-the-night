@@ -240,14 +240,14 @@ func _run() -> void:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
-			"h_gate":  # C-076 ④: 갈림길 고리 → 누르면 면접
+			"h_gate":  # C-076 ④ · C-220: 종 고리 → 누르면 면접
 				var view := Rect2(Vector2.ZERO, Vector2(1152, 648))
 				if view.has_point(guide.target.get_center()):
 					await _click(guide.target.get_center())
 					gate_clicked = true
 				else:
 					gate_off_screen = true
-					scene._on_cell_clicked(t.map.portal_rect().position, MOUSE_BUTTON_LEFT)
+					scene._on_cell_clicked(t.map.bell_rect().position, MOUSE_BUTTON_LEFT)
 				await process_frame
 			"h_lumber":  # 벌목장 공사 중엔 시간을 흘리고, 다 지어지면 빈 칸 「+」
 				if scene._picker.visible and not picked_other:  # C-101: 목록이 열리면 고리 = 줄 전체 · 말풍선은 목록 밖 · 둘째 줄을 골라도 넘어감
@@ -326,8 +326,9 @@ func _run() -> void:
 	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene._events.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
 		"움막 완공 → 토빈이 새 움막에 들어감 (②-끝)")
 	_check(t.residents == 4 and not t.gate.first_interview_pending(), "갈림길 면접으로 떠돌이 3명 → 영지민 4명")
-	_check(gate_clicked or gate_off_screen, "④ 갈림길 고리 → 갈림길을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "갈림길이 화면 밖: 칸 클릭으로"))
+	_check(gate_clicked or gate_off_screen, "④ 종 고리 → 종을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "종이 화면 밖: 칸 클릭으로"))
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
+	await _check_say_spot(scene, guide)
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
 	print("[처음 하는 일]")
 	await create_timer(0.7).timeout
@@ -379,6 +380,36 @@ func _run() -> void:
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## 세바스 말풍선이 건설 바 · 카드 창 · 급한 일 · 안내 줄과 안 겹침 (고리 없음 / 아래 바 칩 고리 × 창 크기)
+func _check_say_spot(scene: Node, guide: TerritoryGuide) -> void:
+	var tabs: TerritoryTabs = scene._tabs
+	guide.set_process(false)
+	guide.step = {"id": "test"}
+	guide._say_label.text = "세바스: 받든 돌려보내든 아가씨 뜻입니다."
+	for size: Vector2i in [Vector2i(1152, 648), Vector2i(1024, 768), Vector2i(1920, 1080), Vector2i(1152, 648)]:
+		root.size = size
+		for cards in [false, true]:
+			if (tabs.active == "build") != cards:
+				tabs.open_chip("material")
+			scene._prompt.text = "안내 줄 %s %s" % [size, cards]
+			await process_frame
+			await process_frame
+			for ring in [false, true]:
+				guide.target = guide._node_rect("BuildChip_house") if ring else Rect2()
+				guide._say.visible = true
+				guide._place_say()
+				await process_frame
+				guide._place_say()
+				var say: Rect2 = guide._say.get_global_rect()
+				var hit: Array = [tabs.dock_panel, tabs.build_panel, tabs.urgent, scene._prompt_panel].filter(func(c: Control) -> bool: return c.is_visible_in_tree() and c.get_global_rect().intersects(say))
+				_check(guide._say.visible and scene._prompt_panel.visible and hit.is_empty() and root.get_visible_rect().encloses(say), "말풍선이 아래 바 · 알림과 안 겹침 (%s · 카드 창 %s · 고리 %s) %s" % [size, cards, ring, hit])
+	tabs.toggle("")
+	scene._prompt.text = ""
+	guide._hide_all()
+	guide.set_process(true)
+	await process_frame
 
 
 ## 칸 「+」 목록이 열려 있으면 고를 수 있는 마지막 줄 (없으면 null)

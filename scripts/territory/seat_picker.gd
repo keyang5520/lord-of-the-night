@@ -4,16 +4,16 @@ extends PanelContainer
 ## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채) · "home" = 집 빈자리 (C-204, 같은 방식) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
 ## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
 
-const WIDTH: float = 220.0
+const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 30.0
 ## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)
-const FATIGUE_COLORS: Array[Color] = [Color(0.45, 0.85, 0.45), Color(0.95, 0.85, 0.35), Color(1.0, 0.6, 0.25), Color(0.95, 0.3, 0.3)]
+const FATIGUE_COLORS: Array[Color] = [Color("5fae52"), Color("e0a52a"), Color("ec7f30"), Color("d23c3c")]
 const FATIGUE_TEXT: Array[String] = ["쌩쌩", "지침", "녹초", "쓰러지기 직전"]
-const DIM: Color = Color(0.6, 0.58, 0.64)
+const DIM: Color = CozyTheme.INK2
 ## 쉬는 사람 (앉은 칸 없음) 꼬리표 · 줄 바탕 (C-116)
-const REST_COLOR: Color = Color(0.45, 0.9, 0.5)
-const REST_BG: Color = Color(0.25, 0.55, 0.3, 0.28)
+const REST_COLOR: Color = CozyTheme.LEAF
+const REST_BG: Color = CozyTheme.MINT
 
 var scene: Node
 var uid: int = 0
@@ -34,20 +34,15 @@ func _init(p_scene: Node) -> void:
 	top_level = true  # 건물 창 옆 자리를 직접 정함 (컨테이너 배치 밖)
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.04, 0.07, 0.92)
-	style.border_color = Color(1, 1, 1, 0.25)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(6)
-	add_theme_stylebox_override("panel", style)
+	theme = CozyTheme.theme()  # 건물 창과 같은 밝은 종이 (C-216)
+	add_theme_stylebox_override("panel", CozyTheme.window(6.0))
 	var inner := VBoxContainer.new()
 	add_child(inner)
 	var head := HBoxContainer.new()
 	inner.add_child(head)
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # 한 줄로 (줄바꿈이면 처음 열 때 높이를 크게 잘못 잼)
 	_title.add_theme_font_size_override("font_size", 13)
 	head.add_child(_title)
 	_sort = MenuButton.new()
@@ -57,6 +52,7 @@ func _init(p_scene: Node) -> void:
 	_sort.custom_minimum_size = Vector2(24, 24)
 	_sort.flat = true
 	_sort.focus_mode = Control.FOCUS_NONE
+	CozyTheme.ink_button(_sort, true)
 	head.add_child(_sort)
 	var popup: PopupMenu = _sort.get_popup()
 	for i in ResidentBook.PICK_SORTS.size():
@@ -72,6 +68,7 @@ func _init(p_scene: Node) -> void:
 	head.add_child(close)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL  # 창 아래까지 채움
 	inner.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.name = "PickerRows"
@@ -279,19 +276,15 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(name_box)
-	name_box.add_child(_text(who, 13, Color.WHITE))
+	name_box.add_child(_text(who, 13, CozyTheme.INK))
 	if where != "":
 		name_box.add_child(_text(where, 10, DIM))
 	if resting:
 		var tag: Label = _text(rest_text, 10, REST_COLOR)
 		tag.name = "RestTag"
 		name_box.add_child(tag)
-		for state: String in ["normal", "hover", "pressed", "disabled"]:
-			var style := StyleBoxFlat.new()
-			style.bg_color = REST_BG if state != "hover" else REST_BG.lightened(0.15)
-			style.set_corner_radius_all(3)
-			button.add_theme_stylebox_override(state, style)
-	line.add_child(_text(mark, 12, Color(1.0, 0.85, 0.4)))
+		CozyTheme.style_button(button, REST_BG, 5.0)
+	line.add_child(_text(mark, 12, CozyTheme.WARN))
 	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)
 	return button
@@ -321,10 +314,16 @@ func _place() -> void:
 	var x: float = rect.end.x + GAP
 	if x + WIDTH > screen.x:
 		x = rect.position.x - GAP - WIDTH
+	var height: float = rect.size.y
+	var dock: Control = scene._tabs.dock_panel if scene._tabs != null else null
+	if dock != null and dock.is_visible_in_tree():  # 아래 건설 바 위까지만 (바와 옆으로 겹칠 때)
+		var dock_r: Rect2 = dock.get_global_rect()
+		if x < dock_r.end.x + GAP and x + WIDTH > dock_r.position.x - GAP:
+			height = minf(height, screen.y - scene._tabs.bottom_space() - rect.position.y)
 	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	_scroll.custom_minimum_size = Vector2(WIDTH - 12, maxf(rect.size.y - head_h, ROW_HEIGHT * 2))
+	_scroll.custom_minimum_size = Vector2(WIDTH - 12, maxf(height - head_h, ROW_HEIGHT * 2))
 	global_position = Vector2(x, rect.position.y)
-	size = Vector2(WIDTH, rect.size.y)
+	size = Vector2(WIDTH, height)
 
 
 ## 목록 밖을 누르면 닫힘 (건물 창 다른 칸 「+」를 누르면 그 칸으로 다시 열림)

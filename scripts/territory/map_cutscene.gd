@@ -60,7 +60,17 @@ func _ready() -> void:
 	next_button.visible = false
 	next_button.pressed.connect(_advance_say)
 	add_child(next_button)
+	if CozyTheme.day():
+		CozyTheme.style_button(skip_button)
+		CozyTheme.style_button(next_button)
+	if data.end_view != "territory" and is_instance_valid(scene._ui_root):  # 「관과 책상」: 검은 띠 사이에 자원 바 · 할 일이 끼지 않게
+		scene._ui_root.visible = false
 	_next()
+
+
+func _exit_tree() -> void:
+	if data.end_view != "territory" and is_instance_valid(scene) and is_instance_valid(scene._ui_root):
+		scene._ui_root.visible = true
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -141,7 +151,24 @@ func _finish_walk() -> void:
 	if _walk.trail != "":
 		var side: Vector2 = (path[-2] if path.size() > 1 else path[-1] + Vector2(0, 1)) as Vector2
 		_actor_dict(String(_walk.trail)).cell = side
+	_stand()
 	_walk = {}
+
+
+## 배우를 한 발 옮김: 걷는 쪽을 기억 (그림이 그쪽을 봄)
+func _step(a: Dictionary, to: Vector2) -> void:
+	var move: Vector2 = to - (a.cell as Vector2)
+	a.moving = move != Vector2.ZERO
+	if a.moving:
+		a.dir = move
+	a.cell = to
+
+
+## 걷기 끝: 앞을 보고 섬
+func _stand() -> void:
+	for id: String in [_walk.id, _walk.trail]:
+		if id != "":
+			_actor_dict(id).moving = false
 
 
 func _process(delta: float) -> void:
@@ -151,18 +178,18 @@ func _process(delta: float) -> void:
 		var a: Dictionary = _actor_dict(String(_walk.id))
 		var path: Array = _walk.path
 		var to: Vector2 = path[0]
-		a.cell = (a.cell as Vector2).move_toward(to, data.walk_speed * delta)
+		_step(a, (a.cell as Vector2).move_toward(to, data.walk_speed * delta))
 		if _walk.trail != "":  # 따라오는 배우: 한 칸 남짓 뒤에서
 			var b: Dictionary = _actor_dict(String(_walk.trail))
 			var gap: float = (b.cell as Vector2).distance_to(a.cell)
-			if gap > 1.1:
-				b.cell = (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, data.walk_speed * 1.5 * delta))
+			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, data.walk_speed * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
 		if _view == "territory" and bool(_walk.follow):
 			_camera = a.cell
 			scene._grid.focus_cell(a.cell)
 		if (a.cell as Vector2).distance_to(to) < 0.01:
 			path.remove_at(0)
 			if path.is_empty():
+				_stand()
 				_walk = {}
 				_busy = false
 	if not _pan.is_empty():
@@ -323,7 +350,10 @@ func _open_choice(options: Array) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(480, 38)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		MoonTheme.style_button(b, 8.0)
+		if CozyTheme.above_ground():  # 지하실 장면은 어두운 쪽 (C-217)
+			CozyTheme.style_button(b, CozyTheme.PAPER2, 8.0)
+		else:
+			MoonTheme.style_button(b, 8.0)
 		b.pressed.connect(func() -> void: _close_box((o.on as Callable).call() if o.has("on") else null))
 		list.add_child(b)
 	_place_box.call_deferred(true)
@@ -333,7 +363,10 @@ func _open_choice(options: Array) -> void:
 func _open_panel(build: Callable) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "CutscenePanel"
-	panel.add_theme_stylebox_override("panel", MoonTheme.window(0.97, 18.0))
+	var bright: bool = CozyTheme.above_ground()
+	if bright:
+		panel.theme = CozyTheme.theme()
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0) if bright else MoonTheme.window(0.97, 18.0))
 	panel.custom_minimum_size = Vector2(440, 0)
 	add_child(panel)
 	_box = panel
@@ -384,34 +417,38 @@ func _draw() -> void:
 	if _view == "territory":
 		var grid: Control = scene._grid
 		var cs: float = grid.cell_size()
-		if _props.has("cart"):
-			var p: Vector2 = grid.cell_to_screen(_props.cart as Vector2)
-			draw_rect(Rect2(p + Vector2(-cs * 0.8, -cs * 0.5), Vector2(cs * 1.6, cs * 0.7)), Color(0.4, 0.27, 0.15))
-			draw_circle(p + Vector2(-cs * 0.5, cs * 0.25), cs * 0.22, Color(0.2, 0.14, 0.08))
-			draw_circle(p + Vector2(cs * 0.5, cs * 0.25), cs * 0.22, Color(0.2, 0.14, 0.08))
-		for id: String in _actors:
+		var px: float = cs / 16.0  # 그림 도트 하나 (영지 건물 · 영지민과 같은 배율)
+		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
+			var tex: Texture2D = PixelArt.texture("cellar", "cart")
+			var rect: Rect2 = _cart_rect(grid, tex)
+			for wheel: Vector3 in [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
+				_shadow(rect.position + Vector2(wheel.x, wheel.y) * px, wheel.z * px)
+			draw_texture_rect(tex, rect, false)
+		var ids: Array = _actors.keys()
+		ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
+		for id: String in ids:
 			var a: Dictionary = _actors[id]
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
-			var tex: Texture2D = PixelArt.character(String(a.sprite)) if String(a.get("sprite", "")) != "" else null
-			if tex != null:  # 도트 그림: 발이 칸 가운데, 걷는 동안 살짝 들썩
-				var px: float = cs / 16.0
-				var ts: Vector2 = Vector2(tex.get_size()) * px
-				var hop: float = absf(sin((a.cell.x + a.cell.y) * 5.0)) * px * 1.5 if not _walk.is_empty() and id in [_walk.id, _walk.trail] else 0.0
-				draw_circle(at + Vector2(0, px), px * 5.0, Color(0, 0, 0, 0.22))
-				draw_texture_rect(tex, Rect2(at + Vector2(-ts.x / 2.0, px * 2.0 - ts.y - hop), ts), false)
+			var file: String = String(a.get("sprite", ""))
+			var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
+			if tex == null:
 				continue
-			var coat: Color = Color(0.35, 0.08, 0.14) if id == "mirabel" else Color(0.12, 0.12, 0.16)
-			draw_rect(Rect2(at + Vector2(-cs * 0.2, -cs * 0.45), Vector2(cs * 0.4, cs * 0.5)), coat)
-			draw_circle(at + Vector2(0, -cs * 0.6), cs * 0.16, Color(0.85, 0.82, 0.78))
-			if bool(a.carry):
-				draw_rect(Rect2(at + Vector2(-cs * 0.5, -cs * 0.95), Vector2(cs, cs * 0.3)), Color(0.55, 0.52, 0.48))
+			_shadow(at + Vector2(0, px), px * 7.0)
+			PixelArt.draw_actor(self, tex, at + Vector2(0, px * 2.0), px, a)
+			if bool(a.carry):  # 천에 싼 관을 머리 위로
+				var b: Texture2D = PixelArt.texture("cellar", "bundle")
+				var bs: Vector2 = Vector2(b.get_size()) * px
+				draw_texture_rect(b, Rect2(at + Vector2(-bs.x / 2.0, -21.0 * px - bs.y), bs), false)
 		if _tone.a > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, view), _tone)
+			if _props.has("cart"):  # 마차 등불은 새벽빛 위에
+				var lit: Texture2D = PixelArt.texture("cellar/lights", "cart")
+				draw_texture_rect(lit, _cart_rect(grid, lit), false)
 		if not _mark.is_empty():  # 감찰관 눈에 띈 것 (C-209)
 			var font: Font = ThemeDB.fallback_font
 			var w: float = font.get_string_size(String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 			var p0: Vector2 = grid.cell_to_screen(_mark.at as Vector2) + Vector2(-w / 2.0 - 12.0, -cs * 2.2)
-			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), Color(MoonTheme.PARCH, 0.95))
+			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), Color(CozyTheme.PAPER, 0.97))
 			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), _mark.color as Color, false, 2.0)
 			draw_string(font, p0 + Vector2(12, 22), String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, _mark.color as Color)
 	DialogBox.draw_bars(self, view)
@@ -421,3 +458,17 @@ func _draw() -> void:
 	var box: Rect2 = DialogBox.draw_say(self, view, String(_say.who), String(_say.get("face", "")), String(_say.text), _shown)
 	next_button.visible = not is_instance_valid(_box)
 	next_button.position = box.end - Vector2(70, 40)
+
+
+## 마차 그림이 놓일 자리: 바퀴가 그 칸 바닥, 뒷문이 그 칸 왼쪽
+func _cart_rect(grid: Control, tex: Texture2D) -> Rect2:
+	var cs: float = grid.cell_size()
+	var ts: Vector2 = Vector2(tex.get_size()) * cs / 16.0
+	return Rect2(grid.cell_to_screen(_props.cart as Vector2) + Vector2(-0.4 * cs, 0.4 * cs - ts.y), ts)
+
+
+## 발밑 · 바퀴 밑 그림자 (납작한 동그라미)
+func _shadow(at: Vector2, r: float) -> void:
+	draw_set_transform(at, 0.0, Vector2(1.0, 0.34))
+	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.28))
+	draw_set_transform(Vector2.ZERO)
