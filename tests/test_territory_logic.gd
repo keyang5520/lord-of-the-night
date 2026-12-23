@@ -6182,6 +6182,29 @@ func _test_home_tiers() -> void:
 	_check(lines.any(func(l: String) -> bool: return l.contains("집 기분 보너스가 없습니다")) and not has.call(p, "석조 주택", 7) and int(p.home) == 9101 and t.is_on(homes.hovel), "유지비를 못 내면 그날 집 기분만 없음, 쫓겨나지 않음 (%s)" % [lines])
 	t.day += 1
 	_check(has.call(p, "석조 주택", 7), "다음 날은 다시")
+	# 여관 기분 (C-257): −3 / −1 / 0 · 유지비를 못 낸 날도 − 는 그대로 · 숙련공도 「초라한 집」 없음
+	t.book.set_home(q, 9103)
+	q.paid = true
+	homes.dormitory.level = 1
+	_check(has.call(q, "여관", -3) and not t.book.place_reasons(q).any(func(x: Dictionary) -> bool: return String(x.text).contains("초라한 집")), "여관 −3 · 숙련공이어도 「초라한 집」 없음")
+	homes.dormitory.level = 2
+	_check(has.call(q, "중형 여관", -1), "중형 여관 −1")
+	homes.dormitory.level = 3
+	_check(not t.book.place_reasons(q).any(func(x: Dictionary) -> bool: return String(x.text) == "대형 여관"), "대형 여관 0 → 이유 줄 없음")
+	_check(t.level_changes(homes.dormitory, 2, 3).any(func(x: Dictionary) -> bool: return String(x.name) == "기분" and String(x.now) == "−1" and String(x.next) == "0"), "업그레이드 상자: 0은 「0」 (%s)" % [t.level_changes(homes.dormitory, 2, 3)])
+	homes.dormitory.level = 1
+	q.paid = false
+	t.gold = 0
+	t.wages.pending = true
+	lines = t.wages.settle("debt")
+	_check(t.wages.upkeep_short(homes.dormitory) and has.call(q, "여관", -3) and not lines.any(func(l: String) -> bool: return l.contains("보너스가 없습니다") and l.contains("여관")),
+		"유지비를 못 낸 날도 여관 −3은 그대로 · 「보너스 없음」 줄에 여관은 없음 (%s)" % [lines])
+	t.day += 1
+	var upgrade_words: Array = []
+	for f: String in DirAccess.get_files_at("res://data/buildings"):
+		if f.ends_with(".tres") and (load("res://data/buildings/" + f) as BuildingData).purpose.contains("올리면"):
+			upgrade_words.append(f)
+	_check(upgrade_words.is_empty(), "건물 용도 줄에 「올리면」 없음 (%s)" % [upgrade_words])
 	# 최고급: 효율 · 의심
 	homes.big_house.level = 1
 	t.book.set_home(p, 9104)

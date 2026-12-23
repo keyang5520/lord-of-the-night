@@ -631,8 +631,8 @@ func home_sleep(b: Dictionary) -> int:
 
 ## 집 종류 기분 [글, 값] 또는 [] (레벨 반영). 유지비를 못 낸 날은 없음
 func home_mood_of(b: Dictionary) -> Array:
-	var value: int = int(home_tier(b).get("mood", 0))
-	return [] if value == 0 or (wages != null and wages.upkeep_short(b)) else [home_name(b), value]
+	var value: int = int(home_tier(b).get("mood", 0))  # 유지비가 밀린 날은 + 기분만 없음, − (여관)는 그대로 (C-257)
+	return [] if value == 0 or (value > 0 and wages != null and wages.upkeep_short(b)) else [home_name(b), value]
 
 
 ## 건물 이름 (레벨 반영: 움막 → 판자집 → 석조 주택 · 창고 → 중형 창고 → 대형 창고, C-190). level을 안 주면 지금 레벨
@@ -699,7 +699,7 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 	if not tier.is_empty():  # 집 4종 (C-188)
 		add.call("beds", "사는 사람", "%d명" % int(tier.beds))
 		add.call("sleep", "잠 회복", "−%d / 시간" % int(tier.sleep))
-		add.call("mood", "기분", "%+d" % int(tier.mood))
+		add.call("mood", "기분", ("%+d" % int(tier.mood)).replace("-", "−") if int(tier.mood) != 0 else "0")
 		add.call("upkeep", "유지비", "금화 %d / 일" % int(tier.upkeep) if int(tier.upkeep) > 0 else "없음", true)
 		return rows
 	if id == "storehouse":  # 창고 (C-190)

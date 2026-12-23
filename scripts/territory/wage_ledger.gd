@@ -328,8 +328,9 @@ func _pay_upkeep(lines: Array[String]) -> void:
 			_spend(cost)
 		else:
 			off_uids.append(int(b.uid))
-			if t.is_home(b):  # 집은 안 멈춤 (C-188): 오늘 집 기분 보너스만 없음
-				homes.append(t.home_name(b))
+			if t.is_home(b):  # 집은 안 멈춤 (C-188): 오늘 + 집 기분만 없음 (− 는 그대로, C-257)
+				if int(t.home_tier(b).get("mood", 0)) > 0:
+					homes.append(t.home_name(b))
 				continue
 			b.off_day = t.day
 			names.append(TerritoryLogic.building_data(b.id).display_name)

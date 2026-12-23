@@ -1004,6 +1004,11 @@ func band_exempt(p: Dictionary, m: int) -> bool:
 	return t != null and t.rule_scale >= _rules().band_exempt_scale and attitude(p, m) in ["worship", "adore"]
 
 
+## 숙련공이 싫어하는 집 = 움막 · 판자집 (석조 주택 전, C-188 · C-257). 기분 규칙과 집 창 글이 같이 씀
+func poor_home(b: Dictionary) -> bool:
+	return String(b.get("id", "")) == "hovel" and int(b.get("level", 1)) < 3
+
+
 ## 사는 자리 때문에 생기는 기분 이유: 집 종류 · 영지 전체 효과 (영주의 동상) · 늪 냄새. 건물 둘레 반경 기분은 없음 (C-109)
 func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
@@ -1018,7 +1023,7 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
 		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):  # ♥인 둘이 같은 집 (C-256, 집 종류 · 사람 수 상관없음)
 			list.append({"text": "♥ %s 함께 삶" % BattleTypes.josa(String(by_id(int(bond.id)).name), "과", "와"), "value": r.home_together_mood})
-		if String(b.get("id", "")) == "hovel" and int(b.get("level", 1)) < 3 and bool(p.get("paid", false)):
+		if poor_home(b) and bool(p.get("paid", false)):
 			list.append({"text": "숙련공에겐 초라한 집", "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
 	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)

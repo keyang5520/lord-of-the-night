@@ -150,7 +150,7 @@ extends Resource
 @export var home_tiers: Dictionary = {
 	"hovel": [{"name": "움막", "beds": 1, "sleep": 5, "mood": 0, "upkeep": 0}, {"name": "판자집", "beds": 1, "sleep": 6, "mood": 3, "upkeep": 0}, {"name": "석조 주택", "beds": 1, "sleep": 8, "mood": 7, "upkeep": 1}],
 	"house": [{"name": "오두막", "beds": 2, "sleep": 6, "mood": 2, "upkeep": 0}, {"name": "연립 주택", "beds": 2, "sleep": 7, "mood": 5, "upkeep": 1}, {"name": "이층 저택", "beds": 2, "sleep": 9, "mood": 10, "upkeep": 2}],
-	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": 0, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": 2, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": 4, "upkeep": 3}],
+	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -3, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -1, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": 0, "upkeep": 3}],
 	"big_house": [{"name": "대저택", "beds": 4, "sleep": 9, "mood": 15, "upkeep": 4}, {"name": "귀족의 관저", "beds": 4, "sleep": 11, "mood": 22, "upkeep": 6}, {"name": "밤의 장원", "beds": 4, "sleep": 12, "mood": 30, "upkeep": 8}],
 }
 ## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)

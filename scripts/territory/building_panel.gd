@@ -385,7 +385,7 @@ func _status(b: Dictionary, data: BuildingData) -> Array:
 	if b.days_left > 0 or b.get("upgrading", false):
 		return [building, CozyTheme.GRAPE, "%s: %d분 남음 (건축 ★1 건축공 기준)" % [building, _t.build_minutes_left(b)]]
 	if data.beds > 0:  # 집 (C-188)
-		return ["유지비가 밀림", CozyTheme.ROSE, "오늘은 집 기분 보너스가 없습니다. 내일 06:00에 다시 냅니다."] if _t.wages.upkeep_short(b) else ["사는 사람 %d / %d" % [_t.book.living_in(int(b.uid)), _t.home_beds(b)], CozyTheme.LEAF]
+		return ["유지비가 밀림", CozyTheme.ROSE, ("오늘은 집 기분 보너스가 없습니다. " if int(_t.home_tier(b).get("mood", 0)) > 0 else "오늘은 유지비를 못 냄. ") + "내일 06:00에 다시 냅니다."] if _t.wages.upkeep_short(b) else ["사는 사람 %d / %d" % [_t.book.living_in(int(b.uid)), _t.home_beds(b)], CozyTheme.LEAF]
 	if _t.wages.upkeep_short(b):  # C-186
 		return ["멈춤 · 유지비가 밀림", CozyTheme.INK3, "금고가 모자라 오늘은 쉽니다. 내일 06:00에 다시 유지비를 냅니다."]
 	var kind: String = data.slot_kind()
@@ -705,7 +705,10 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 		for i in maxi(int(_t.home_tier(b, level + 1).beds) - beds, 0):
 			cards.add_child(_locked_card(level + 1))
 	col.add_child(cards)
-	var notes: PackedStringArray = ["자리: " + book.place_text(b.uid)]
+	var notes: PackedStringArray = []
+	if book.poor_home(b):  # 움막 · 판자집 (C-257): 석조 주택이 되면 없음
+		notes.append("★3~5는 싫어함 (기분 %d)" % _t.rules.home_paid_poor_mood)
+	notes.append("자리: " + book.place_text(b.uid))
 	if living.is_empty() and guests.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
 	elif _t.life != null:  # ♥인 둘이 같이 살면 쌍마다 한 줄, 아니면 줄 없음 (C-256)
@@ -715,7 +718,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 			if int(x.home) == int(b.uid) and int(y.home) == int(b.uid):
 				notes.append("♥ %s %s · 기분 %+d" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, _t.rules.home_together_mood])
 	if _t.wages.upkeep_of(b) > 0:
-		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), " — 오늘은 못 내서 집 기분 보너스 없음" if _t.wages.upkeep_short(b) else ""])
+		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), (" — 오늘은 못 내서 집 기분 보너스 없음" if int(_t.home_tier(b).get("mood", 0)) > 0 else " — 오늘은 유지비를 못 냄") if _t.wages.upkeep_short(b) else ""])
 	var about := _text("\n".join(notes), 12, CozyTheme.INK2)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(about)
