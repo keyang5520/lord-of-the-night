@@ -1036,12 +1036,33 @@ func _show_chapter(text: String, then: Callable = Callable()) -> void:
 ## 서장 단계 줄을 누름 (C-139): [안내 받기]면 그 단계의 세바스 한 줄 + 고리, [혼자 하기]면 툴팁만
 func _opening_replay() -> void:
 	var cur: Dictionary = _run.opening.current(false) if _run != null else {}
+	match String(cur.get("id", "")):  # 그 창을 바로 엶 (C-235, 안내를 꺼도). 세바스 대사는 다시 안 띄움
+		"p_equip":
+			if _can_open_lord_window():
+				var uid: int = 0
+				for g: Dictionary in _run.gear:
+					if String(g.id) == OpeningQuest.FANG_TOOTH:
+						uid = int(g.uid)
+				GameState.first_guide.stop_ring()
+				_lord_menu.open_gear("lord", "accessory", uid)
+			return
+		"p_edict":
+			if _can_open_lord_window():
+				GameState.first_guide.stop_ring()
+				if not (_lord_menu.window.visible and _lord_menu.current == "edicts"):  # open은 다시 누르면 닫음
+					_lord_menu.open("edicts")
+			return
 	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
 		return
 	if String(cur.id) == "p_depart":  # 밤으로 가는 곳: 갈림길을 화면에 보여 주고 고리
 		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
 		return
 	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+
+
+## 할 일 줄에서 영주 창을 열어도 되나 (C-235): 다른 창 · 막는 것 · 떠남 · 하루 끝 · 연출 · 대화가 없을 때
+func _can_open_lord_window() -> bool:
+	return not (_windows_up() or _ui_blocking() or _leaving or _day_done or is_instance_valid(_cutscene) or is_instance_valid(_talk))
 
 
 ## 영지를 키울 이유 사건 (C-138): 6일 우물 옆 기침 · ⚑ 3칸 방어 권유 · 영주 집 유품 글 장면
@@ -2776,7 +2797,13 @@ func _add_main_line(quests: QuestLog) -> bool:
 		var cur: Dictionary = _run.opening.current(false)
 		var parts: PackedStringArray = quests.main_line().split(" — ", true, 1)
 		var head: PackedStringArray = parts[0].split(" · ", true, 1)
-		var row: Button = todo_row(_todo_box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, String(cur.get("goal", "")))
+		var tip: String = String(cur.get("goal", ""))
+		match String(cur.get("id", "")):
+			"p_equip":
+				tip += "\n누르면 장비 칸이 열려요"
+			"p_edict":
+				tip += "\n누르면 칙령 창이 열려요"
+		var row: Button = todo_row(_todo_box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, tip)
 		var block: bool = _guide.hard_active()  # 1장 꼭 따라가기 동안엔 고리 클릭을 가리지 않게
 		if block:
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -215,12 +215,21 @@ func open(id: String) -> void:
 
 
 ## 상태창 (C-093): 영주 · 동료 (동료 목록에서 이름을 누르면)
-func show_status(unit_id: String) -> void:
+func show_status(unit_id: String, slot: String = "", pick_uid: int = 0) -> void:
 	current = "status" if unit_id == "lord" else "companions"
 	window.visible = false
-	status.show_unit(unit_id, false)  # 바로 아래 refresh()가 상태창도 그림 (C-233)
+	status.show_unit(unit_id, false, slot, pick_uid)  # 바로 아래 refresh()가 상태창도 그림 (C-233)
 	_place_status.call_deferred()
 	refresh()
+
+
+## 할 일 줄에서 바로 장비 칸으로 (C-235): 상태창 + 그 칸 격자, uid가 있으면 그 장비를 고른 채
+func open_gear(unit_id: String, slot: String, uid: int = 0) -> void:
+	if not expanded():
+		expand()
+	_edict_state.clear()
+	scene._run.see_menu("status")
+	show_status(unit_id, slot, uid)
 
 
 func _place_status() -> void:

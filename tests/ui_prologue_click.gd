@@ -170,6 +170,7 @@ func _run() -> void:
 	await _frames(3)
 	_check(day._lord_menu.status.visible and day._lord_menu.status.unit_id == bram and day.find_child("StatusBramHome", true, false) == null, "브람 상태창: 「길드를 지으면 들어갑니다」 줄 없음")
 	day._lord_menu.close()
+	await _todo_opens_gear(gs, day, op)
 	print("[서장 끝]")
 	for s: Dictionary in OpeningQuest.steps():
 		if not op.done.has(String(s.id)):
@@ -192,6 +193,63 @@ func _run() -> void:
 			DirAccess.remove_absolute(path)
 	print("결과: %s" % ("통과 (실패 0)" if _failures == 0 else "실패 (실패 %d)" % _failures))
 	quit(1 if _failures > 0 else 0)
+
+
+## C-235: 할 일 「장비 장착」 → 영주 상태창 장신구 격자 (송곳니 이빨을 고른 채) · 「칙령 장착」 → 칙령 창. 안내를 꺼도 같음
+func _todo_opens_gear(gs: Node, day: Control, op: OpeningQuest) -> void:
+	print("[할 일 「장비 장착」 · 「칙령 장착」 → 그 창 (C-235)]")
+	for st: Dictionary in OpeningQuest.steps():
+		if String(st.id) == "p_equip":
+			break
+		if not op.done.has(String(st.id)):
+			op.done.append(String(st.id))
+	var tooth: Dictionary = gs.run.add_gear(OpeningQuest.FANG_TOOTH)
+	day._refresh()
+	for i in 4:
+		await _close_sebas(gs)
+	gs.first_guide.clear()
+	var press_main := func() -> void:
+		var row: Button = day.find_child("MainQuest", true, false) as Button
+		row.pressed.emit()
+		await _frames(3)
+	var menu: Node = day._lord_menu
+	var status: Node = menu.status
+	_check(String(op.current(false).get("id", "")) == "p_equip" and (day.find_child("MainQuest", true, false) as Button).tooltip_text.contains("장비 칸이 열려요"), "단계 「장비 장착」 · 툴팁 「누르면 장비 칸이 열려요」")
+	gs.guide_set_on(false)
+	await press_main.call()
+	_check(status.visible and status.unit_id == "lord" and status.mode == "accessory" and status.picked == "gear:%d" % int(tooth.uid), "[혼자 하기]: 줄을 누르면 영주 상태창 장신구 격자 · 송곳니 이빨을 고른 채 (%s · %s)" % [status.mode, status.picked])
+	menu.close()
+	gs.guide_set_on(true)
+	await press_main.call()
+	_check(status.visible and status.mode == "accessory" and status.picked == "gear:%d" % int(tooth.uid) and not gs.first_guide.busy(), "[안내 받기]: 같은 창 · 세바스 대화창은 안 뜸")
+	day._opening_replay()
+	await _frames(2)
+	_check(status.visible and status.mode == "accessory", "상태창을 연 채 다시 눌러도 안 닫힘")
+	var act: Button = status.find_child("GridAction", true, false) as Button
+	_check(act != null and act.text == "장착" and not act.disabled, "[장착] 버튼이 바로 보임")
+	if act != null:
+		act.pressed.emit()
+	await _frames(3)
+	op.tick({})
+	day._refresh()
+	await _frames(2)
+	_check(op.is_done("p_equip"), "[장착] → 「장비 장착」 완료")
+	menu.close()
+	for i in 4:
+		await _close_sebas(gs)
+	gs.first_guide.clear()
+	_check(String(op.current(false).get("id", "")) == "p_edict", "다음 단계 「칙령 장착」 (%s)" % String(op.current(false).get("id", "")))
+	await press_main.call()
+	_check(menu.window.visible and menu.current == "edicts", "「칙령 장착」 줄 → 칙령 창")
+	day._opening_replay()
+	await _frames(2)
+	_check(menu.window.visible and menu.current == "edicts", "칙령 창을 연 채 다시 눌러도 안 닫힘")
+	menu.close()
+	gs.guide_set_on(false)
+	await press_main.call()
+	_check(menu.window.visible and menu.current == "edicts", "[혼자 하기]에서도 칙령 창")
+	menu.close()
+	gs.guide_set_on(true)
 
 
 ## 서장 전투 1: 첫 낚아채기 전까지 시간이 멈추고 고리로 가리킴 · 안 배운 버튼은 숨김

@@ -110,11 +110,12 @@ func _process(delta: float) -> void:
 # ── 열기 · 돌아가기 ────────────────────────────────────
 
 ## draw = false면 그리지 않음 (부르는 쪽이 곧 refresh, C-233: 열 때 두 번 그리던 것)
-func show_unit(id: String, draw: bool = true) -> void:
+## slot이 장비 칸 (SLOT_POS)이면 그 격자로 바로 · pick_uid > 0이면 그 장비를 고른 채 (C-235, 할 일 「장비 장착」)
+func show_unit(id: String, draw: bool = true, slot: String = "", pick_uid: int = 0) -> void:
 	run = scene._run
 	unit_id = id
-	mode = "info"
-	picked = ""
+	mode = slot if SLOT_POS.has(slot) else "info"
+	picked = "gear:%d" % pick_uid if pick_uid > 0 else ""
 	_flash.clear()
 	_flash_left = 0.0
 	_level_flash()
