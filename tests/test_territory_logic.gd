@@ -54,6 +54,7 @@ func _init() -> void:
 	_run("벌목장: 1단계 · 영지민 일손이 있어야 돌아감", _test_lumber_yard)
 	_run("건설 시간: 10초 · 붙는 사람 수 (C-020 ③-2)", _test_build_time)
 	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
+	_run("♥ 관계: 서로 좋아함 · 연인 · 부부 (C-256)", _test_bonds)
 	_run("새 건물: 텃밭 · 낚시터 · 과일 덤불 (C-020 ⑦)", _test_new_food)
 	_run("영지민 낮·밤 근무·수면", _test_shifts)
 	_run("영지민: 헌혈 정책·빼기·우선", _test_donation)
@@ -572,7 +573,8 @@ func _test_children() -> void:
 	var greta: Dictionary = t.book.people[1]
 	var cottage := _put_building(t, "house", Vector2i(0, 0))
 	t.book.assign_homes()
-	_check(hans.home == cottage.uid and greta.home == cottage.uid and t.book.pairs_in(cottage) == 1, "오두막에 한스(남) · 그레타(여) → ♥ 짝")
+	_check(hans.home == cottage.uid and greta.home == cottage.uid and t.life.bond_of(int(hans.id)).get("kind", "") == "spouse" and int(t.life.bond_of(int(greta.id)).get("id", 0)) == int(hans.id),
+		"오두막에 한스(남) · 그레타(여) 부부 (C-256)")
 	for i in 3:
 		t.advance_day()
 		t.start_day()
@@ -2628,6 +2630,100 @@ func _test_magic_materials() -> void:
 	_check(run.territory.logistics.stock("soul_ash") == before + 3 and run.territory.items.get("soul_ash", 0) == 0, "밤 전리품 영혼 재 → 영지 창고 (아이템 칸이 아니라)")
 
 
+## C-256: ♥ 관계 세 가지 (서로 좋아함 · 연인 · 부부) · 같은 집이면 연인 · 떠나면 지움 · ♥인 둘만 +3
+func _test_bonds() -> void:
+	# 부부: 떠돌이 한스 · 그레타
+	var w := _open(TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres")))
+	w.gate.arrive_wanderers()
+	w.gate.accept_wanderers()
+	var hans: Dictionary = w.book.people[0]
+	var greta: Dictionary = w.book.people[1]
+	_check(w.life.bond_of(int(hans.id)).get("kind", "") == "spouse" and w.life.bond_text(hans) == "♥ 그레타와 부부" and not w.life._single(hans),
+		"떠돌이 부부 → 「♥ 그레타와 부부」 · 고백에 안 뽑힘 (%s)" % w.life.bond_text(hans))
+	var said: Array = ChatterLogic.new(w).topics(greta).filter(func(x: Dictionary) -> bool: return x.key == "crush")
+	_check(not said.is_empty() and String(said[0].name) == "한스", "혼잣말에 진짜 상대 이름 (%s)" % [said])
+	# 부부 카드
+	var husband: Dictionary = w.gate._make_normal("m")
+	var wife: Dictionary = w.gate._make_normal("f")
+	husband.family = [wife.person]
+	w.gate.applicants.assign([husband])
+	w.gate.accept(0, GateLogic.AUTO_HOME)
+	var hb: Dictionary = w.book.people[-2]
+	_check(w.life.bond_of(int(hb.id)).get("kind", "") == "spouse" and int(w.life.bond_of(int(hb.id)).id) == int(w.book.people[-1].id) and not w.life._single(hb), "부부 카드 → 부부 · 고백에 안 뽑힘")
+	# 옛 저장: spouse가 없고 서로 family 한 명뿐 · 성별이 다르면 부부로 되살림
+	var old: Dictionary = w.to_dict()
+	for raw: Dictionary in old.book.people:
+		raw.erase("spouse")
+	var back := TerritoryLogic.from_dict(w.map, w.rules, old)
+	_check(back.life.bond_of(int(hans.id)).get("kind", "") == "spouse", "옛 저장의 부부도 되살림")
+	# 서로 좋아함 → 같은 집 → 연인
+	var t := _flat()
+	t.rules.migrate_per_day = 0
+	t.book.people.clear()
+	var mk := func(gender: String, fatigue: int) -> Dictionary:
+		var p: Dictionary = t.book.make("migrant", "human", {"gender": gender})
+		t.book.next_id += 1
+		p.fatigue = fatigue
+		t.book.people.append(p)
+		return p
+	var a: Dictionary = mk.call("m", 10)
+	var b: Dictionary = mk.call("f", 10)
+	var c: Dictionary = mk.call("m", 10)
+	var d: Dictionary = mk.call("f", 10)
+	t.life.crushes = [[int(a.id), int(b.id)]]
+	_check(t.life.bond_of(int(a.id)).get("kind", "") == "crush" and int(t.life.bond_of(int(b.id)).id) == int(a.id) and t.life.bond_text(a) == "♥ %s 서로 좋아함" % BattleTypes.josa(String(b.name), "과", "와"),
+		"고백한 둘 → 서로 좋아함 (%s)" % t.life.bond_text(a))
+	said = ChatterLogic.new(t).topics(a).filter(func(x: Dictionary) -> bool: return x.key == "crush")
+	_check(not said.is_empty() and String(said[0].name) == String(b.name), "첫 쌍의 혼잣말에도 진짜 상대 이름")
+	t.buildings.append({"uid": 9201, "id": "house", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": 9202, "id": "house", "pos": Vector2i(8, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": 9203, "id": "dormitory", "pos": Vector2i(0, 8), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.book.set_home(a, 9201)
+	_check(t.life.bond_of(int(a.id)).kind == "crush" and t.life.take_notes().is_empty(), "한 사람만 들어가면 아직 서로 좋아함")
+	t.book.set_home(b, 9201)
+	var together := func(who: Dictionary) -> int:
+		return who.memories.filter(func(m: Dictionary) -> bool: return m.key == "together").size()
+	var notes: Array[String] = t.life.take_notes()
+	_check(t.life.bond_of(int(a.id)).kind == "couple" and t.life.bond_text(b).ends_with("연인") and together.call(a) == 1 and together.call(b) == 1 and notes.size() == 1,
+		"직접 같은 집에 넣어도 연인 · 기분 +5 한 번 · 문장 한 줄 (%s)" % [notes])
+	t.book.set_home(a, 9203)
+	t.book.set_home(a, 9201)
+	_check(together.call(a) == 1 and t.life.bond_of(int(a.id)).kind == "couple", "나갔다 다시 들어와도 +5는 한 번 · 따로 살아도 연인")
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
+	_check(copy.life.bond_of(int(a.id)).get("kind", "") == "couple", "저장하고 불러와도 연인")
+	# ♥인 둘이면 여관에서도 +3
+	var plus := func(who: Dictionary) -> bool:
+		return t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return String(x.text).begins_with("♥ ") and int(x.value) == t.rules.home_together_mood)
+	t.book.set_home(a, 9203)
+	t.book.set_home(b, 9203)
+	_check(plus.call(a) and plus.call(b), "♥인 둘이면 여관에서도 둘 다 +3")
+	# 한집에 사는 남남이 고백하면 바로 연인 · 같은 방 바람 없음
+	t.book.set_home(c, 9202)
+	t.book.set_home(d, 9202)
+	_check(not plus.call(c) and t.life.bond_of(int(c.id)).is_empty(), "남남인 남녀가 같은 집: ♥ 없음 · +3 없음")
+	t.life.festival_day = t.day
+	t.life.festival_rolled_day = t.day
+	for q in [c, d]:
+		q.festival_day = t.day
+	var lines: Array[String] = t.life.confess()
+	_check(t.life.bond_of(int(c.id)).get("kind", "") == "couple" and plus.call(c) and t.life.together_queue.is_empty() and lines.size() == 2 and lines[0].ends_with("서로 좋아하게 됐습니다. ♥"),
+		"한집의 남남이 고백 → 바로 연인 · +3 (%s)" % [lines])
+	# 떠나보내면 상대의 관계가 비고 다시 고백 대상
+	t.book.dismiss(d)
+	_check(t.life.bond_of(int(c.id)).is_empty() and t.life._single(c) and c.memories.any(func(m: Dictionary) -> bool: return m.text == "짝을 떠나보냄") and not t.life.couples.any(func(x: Array) -> bool: return x.has(int(d.id))),
+		"한쪽을 떠나보내면 관계가 지워지고 다시 고백할 수 있음")
+	# 노숙하는 연인은 새 집에 같이 · 나머지는 피로 순
+	for q in t.book.people:
+		q.home = 0
+		q.home_pref = 0
+	a.fatigue = 5
+	b.fatigue = 5
+	c.fatigue = 90
+	t.buildings = t.buildings.filter(func(x: Dictionary) -> bool: return int(x.uid) != 9202 and int(x.uid) != 9203)
+	t.book.assign_homes()
+	_check(int(a.home) == 9201 and int(b.home) == 9201 and int(c.home) == 0, "노숙하는 연인이 먼저 같이 들어감 (피로 높은 혼자보다)")
+
+
 ## C-078: 집이 완공되면 노숙하던 사람이 바로 들어감 (♥? → 남녀 쌍 → 피로 순) · 자동 이사 없음 · 내보낸 날만 제외 · 걸어가기 · 퇴근 걷기
 func _test_auto_move_in() -> void:
 	var t := _flat()
@@ -2651,22 +2747,24 @@ func _test_auto_move_in() -> void:
 		t._complete_now(t.buildings[-1], "완공")
 		return t.buildings[-1]
 	var hovel: Dictionary = build.call("house", Vector2i(4, 4))
-	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.is_empty() and a.memories.any(func(m: Dictionary) -> bool: return m.key == "together"),
-		"오두막 완공 → ♥? 둘(피로와 상관없이)이 먼저 같이 들어감 · 기분 +5 「같은 집에 삶 ♥」")
+	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.is_empty() and a.memories.filter(func(m: Dictionary) -> bool: return m.key == "together").size() == 1,
+		"오두막 완공 → ♥ 둘(피로와 상관없이)이 먼저 같이 들어감 · 기분 +5 「같은 집에 삶 ♥」 한 번")
+	var settled: Array[String] = t.life.take_notes()
+	_check(t.life.bond_of(int(a.id)).get("kind", "") == "couple" and settled.size() == 1 and settled[0].contains("같이 삽니다. ♥"), "자동 입주한 쌍은 연인 · 문장 한 줄 (%s)" % [settled])
 	_check(t.move_in_text == "오두막 완공: %s 외 1명이 들어가 삽니다" % [a.name if t.book.people.find(a) < t.book.people.find(d) else d.name] or t.move_in_text.begins_with("오두막 완공: ") and t.move_in_text.ends_with("외 1명이 들어가 삽니다"),
 		"알림 한 줄 (%s)" % t.move_in_text)
 	var e: Dictionary = mk.call("m", 95)
 	var house: Dictionary = build.call("house", Vector2i(12, 4))
-	_check(int(e.home) == int(house.uid) and int(b.home) == int(house.uid) and int(c.home) == 0 and t.book.pairs_in(house) == 1,
-		"오두막 완공 → 남녀 한 쌍 (남자는 피로 높은 %s) · ♥ 짝, 혼자 남은 %s는 노숙" % [e.name, c.name])
+	_check(int(e.home) == int(house.uid) and int(c.home) == int(house.uid) and int(b.home) == 0 and t.life.bond_of(int(e.id)).is_empty(),
+		"오두막 완공 → 성별과 상관없이 피로 높은 %s · %s, %s는 노숙 · ♥ 없음 (C-256)" % [e.name, c.name, b.name])
 	_check(t.logistics.agents.has("p:%d" % int(e.id)) and t.logistics.agents["p:%d" % int(e.id)].kind == "home", "노는 사람은 갈림길에서 새 집으로 걸어감")
 	for i in 60:
 		t.logistics.tick()
 	_check(not t.logistics.agents.has("p:%d" % int(e.id)), "집 문에 닿으면 들어감 (걷기 끝)")
 	var dorm: Dictionary = build.call("dormitory", Vector2i(4, 24))
-	_check(int(c.home) == int(dorm.uid) and int(a.home) == int(hovel.uid) and int(e.home) == int(house.uid), "여관 완공: 노숙하던 사람만 · 집이 있는 사람은 안 옮김")
+	_check(int(b.home) == int(dorm.uid) and int(a.home) == int(hovel.uid) and int(e.home) == int(house.uid), "여관 완공: 노숙하던 사람만 · 집이 있는 사람은 안 옮김")
 	t.book.assign_homes()
-	_check(int(a.home) == int(hovel.uid) and int(b.home) == int(house.uid), "새벽 정리에도 안 옮김")
+	_check(int(a.home) == int(hovel.uid) and int(c.home) == int(house.uid), "새벽 정리에도 안 옮김")
 	# 내보내기: 그날만 빠짐 → 다음 날 다시 자동
 	t.book.set_home(c, 0)
 	t.book.assign_homes()
@@ -3456,7 +3554,8 @@ func _test_gate() -> void:
 		b.person.gender = "f" if p.gender == "m" else "m"
 	var choices: Array[Dictionary] = t.gate.home_choices(b)
 	_check(not choices.is_empty() and choices[0].uid == cottage.uid and choices[0].heart and t.gate.default_home(b) == cottage.uid,
-		"반대 성별이 혼자 사는 오두막은 ♥ (맨 앞 · 기본)")
+		"반대 성별이 혼자 사는 오두막이 맨 앞 · 기본")
+	_check(not String(choices[0].text).contains("♥") and String(choices[0].text).contains(" · " + String(p.name)), "면접 집 글에는 ♥ 없이 이름만 (C-256: %s)" % choices[0].text)
 	var left: int = list.size()
 	_check(t.gate.reject(0).contains("돌려보냈습니다") and list.size() == left - 1 and t.residents == 3, "돌려보내기: 사라짐")
 	t.gate.accept(0, 0)
@@ -3778,7 +3877,7 @@ func _test_life() -> void:
 	t.work_until(960)
 	_check(int(t.book.people[0].fatigue) <= maxi(fat_before + t.rules.festival_fatigue, 0) + 1 and not life.evening(), "22:00 해산: 모인 사람 피로 %d" % t.rules.festival_fatigue)
 	var report: Array[String] = t.advance_day()
-	_check(report.any(func(l: String) -> bool: return l.contains("광장 축제 · 고백 2쌍")), "영주가 없던 축제의 고백은 아침 보고에 한 줄")
+	_check(report.filter(func(l: String) -> bool: return l.begins_with("어젯밤 광장 축제: ") and l.ends_with("서로 좋아하게 됐습니다. ♥")).size() == 2, "영주가 없던 축제의 고백은 아침 보고에 쌍마다 한 줄")
 	var morning: Array[String] = t.start_day()
 	_check(not morning.any(func(l: String) -> bool: return l.contains("울음소리")), "축제 다음 날도 아이 없음 (C-062)")
 	# ④ 다음 날 07:00 첫 바람 = 「같은 방을 쓰고 싶어요」 → 같은 집 → ♥
@@ -3789,13 +3888,14 @@ func _test_life() -> void:
 	for p in t.book.people:  # C-078: 노숙하는 사람이 생기면 ♥? 둘이 먼저 같은 집에 (place_together 없이)
 		p.home = 0
 		p.home_pref = 0
-	life.crushes = [pair, life.confessed[1]]
+	life.crushes = [pair]
+	life.couples = []
 	t.book.assign_homes()
 	var lovers: Dictionary = t.book.by_id(int(pair[0]))
-	_check(int(lovers.home) != 0 and int(lovers.home) == int(t.book.by_id(int(pair[1])).home) and not life.crushes.has(pair)
-		and lovers.memories.any(func(m: Dictionary) -> bool: return m.key == "together"), "♥? 한 쌍은 빈 집에 먼저 같이 들어감 → ♥ (C-078)")
+	_check(int(lovers.home) != 0 and int(lovers.home) == int(t.book.by_id(int(pair[1])).home) and not life.crushes.has(pair) and life.couples.has(pair)
+		and lovers.memories.any(func(m: Dictionary) -> bool: return m.key == "together"), "서로 좋아하는 쌍은 빈 집에 먼저 같이 들어감 → 연인 (C-078 · C-256)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
-	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == life.crushes.size() and copy.dusk_day == t.dusk_day, "축제 · ♥? 저장")
+	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == life.crushes.size() and copy.life.couples == life.couples and copy.dusk_day == t.dusk_day, "축제 · ♥ 저장")
 	# 감찰 날 · 28일은 굴리지 않음
 	t.day = t.rules.audit_day
 	_check(not life.roll_festival(), "감찰 날은 축제 없음")
@@ -6051,9 +6151,18 @@ func _test_home_tiers() -> void:
 		return t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return x.text == text and int(x.value) == value)
 	homes.house.level = 2
 	t.book.set_home(p, 9102)
-	_check(has.call(p, "연립 주택", 5) and not has.call(p, "같이 사는 집", 3), "연립 주택 +5, 혼자면 「같이 사는 집」 없음")
+	var with_q: String = "♥ %s 함께 삶" % BattleTypes.josa(String(q.name), "과", "와")
+	var with_p: String = "♥ %s 함께 삶" % BattleTypes.josa(String(p.name), "과", "와")
+	_check(has.call(p, "연립 주택", 5) and not has.call(p, with_q, 3), "연립 주택 +5, 혼자면 ♥ 없음")
 	t.book.set_home(q, 9102)
-	_check(has.call(p, "같이 사는 집", 3) and has.call(q, "같이 사는 집", 3), "둘이 살면 +3")
+	_check(not has.call(p, with_q, 3) and not has.call(q, with_p, 3), "♥ 아닌 둘이 살면 +3 없음 (C-256)")
+	t.life.crushes = [[int(p.id), int(q.id)]]
+	_check(has.call(p, with_q, 3) and has.call(q, with_p, 3), "♥인 둘이 같은 집이면 둘 다 +3")
+	t.book.set_home(q, 9103 if t.book.home_options(q).has(9103) else 0)
+	_check(not has.call(p, with_q, 3), "한 명이 나가면 +3 없음")
+	t.book.set_home(q, 9102)
+	t.life.crushes = []
+	t.life.couples = []
 	homes.hovel.level = 2
 	t.book.set_home(p, 9101)
 	_check(not has.call(p, "숙련공에겐 초라한 집", -5), "보통 사람은 판자집도 괜찮음")

@@ -49,9 +49,9 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 	if sus_key != "":
 		out.append({"key": sus_key, "group": "suspicion"})
 	# 관계 · 사건
-	var crush: int = t.life.crush_of(int(p.id))
-	if crush >= 0 and not book.by_id(crush).is_empty():
-		out.append({"key": "crush", "group": "event", "name": String(book.by_id(crush).name)})
+	var bond: Dictionary = t.life.bond_of(int(p.id))  # 서로 좋아함 · 연인 · 부부 → 진짜 상대 이름 (C-256)
+	if not bond.is_empty():
+		out.append({"key": "crush", "group": "event", "name": String(book.by_id(int(bond.id)).name)})
 	for fid: int in p.get("family", []):
 		var other: Dictionary = book.by_id(fid)
 		if not other.is_empty():

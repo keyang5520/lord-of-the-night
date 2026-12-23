@@ -1,6 +1,6 @@
 class_name VillageLife
 extends RefCounted
-## 빈 시간 채우기 (C-034): 광장 축제 (C-068) · ♥? (썸) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
+## 빈 시간 채우기 (C-034): 광장 축제 (C-068) · ♥ (서로 좋아함 · 연인 · 부부, C-256) · 영지민 바람 · 영주의 「창가의 눈빛」 · 영주의 일기 · 서재.
 ## TerritoryLogic이 들고 있고, 낮 시계가 10분마다 tick()을 부름.
 
 const LIBRARY_PATH: String = "res://data/territory/library.tres"
@@ -26,8 +26,15 @@ var confessed: Array = []
 var confess_seen: bool = false
 ## 고백한 다음 날 「같은 방」 바람을 먼저 낼 쌍 [[남 id, 여 id], …]
 var together_queue: Array = []
-## 아직 같은 집에 안 들어간 ♥? 쌍 [[남 id, 여 id], …]
+## 서로 좋아하는 쌍 (축제에서 고백, 아직 같은 집에 안 삶) [[남 id, 여 id], …]
 var crushes: Array = []
+## 연인 (서로 좋아하던 둘이 같은 집에 살게 됨, C-256) [[남 id, 여 id], …]. 따로 살게 돼도 연인
+var couples: Array = []
+## settle()의 문장을 notes에 안 넣음 (place_together · 고백이 문장을 돌려줄 때)
+var quiet_settle: bool = false
+## 아직 사건 기록에 안 옮긴 「…에 같이 삽니다. ♥」 (10분 tick이 옮기고, 화면에서 집을 바꾸면 take_notes로 바로)
+var notes: Array[String] = []
+const BOND_WORD: Dictionary = {"spouse": "부부", "couple": "연인", "crush": "서로 좋아함"}
 ## 지금 바람 {person, kind, day} ({} = 없음) · 다음 바람이 올 수 있는 때 (날 × 10000 + 분)
 var wish: Dictionary = {}
 var next_wish: int = 0
@@ -127,15 +134,96 @@ func open_festival() -> String:
 	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · 저울 +%d)" % [n, r.festival_mood, r.festival_suspicion, r.scale_festival]
 
 
-## 짝이 없는 어른 (같은 방에 남녀 딱 둘이 아님)
+## 고백에 뽑힐 수 있나 (C-256): 부부 · 같은 집에 사는 연인은 안 뽑힘
 func _single(p: Dictionary) -> bool:
-	var t: TerritoryLogic = _terr()
-	if int(p.home) == 0:
+	var bond: Dictionary = bond_of(int(p.id))
+	if bond.is_empty() or bond.kind == "crush":
 		return true
-	for room: Array in t.book.home_rooms(t.by_uid(int(p.home))):
-		if room.any(func(o: Dictionary) -> bool: return o.id == p.id) and t.book.is_pair(room):
-			return false
-	return true
+	if bond.kind == "spouse":
+		return false
+	var other: Dictionary = _terr().book.by_id(int(bond.id))
+	return int(p.home) == 0 or int(other.home) != int(p.home)
+
+
+## 이 사람의 ♥ 관계 (C-256): {kind: "spouse" | "couple" | "crush", id: 상대} 또는 {}. 부부 > 연인 > 서로 좋아함. 상대가 영지에 없으면 {}
+func bond_of(person_id: int) -> Dictionary:
+	var book: ResidentBook = _terr().book
+	var p: Dictionary = book.by_id(person_id)
+	if p.is_empty():
+		return {}
+	var spouse: int = int(p.get("spouse", 0))
+	if spouse != 0 and not book.by_id(spouse).is_empty():
+		return {"kind": "spouse", "id": spouse}
+	for kind: String in ["couple", "crush"]:
+		for pair: Array in (couples if kind == "couple" else crushes):
+			if pair.has(person_id):
+				var other: int = int(pair[1]) if int(pair[0]) == person_id else int(pair[0])
+				if not book.by_id(other).is_empty():
+					return {"kind": kind, "id": other}
+	return {}
+
+
+## 「♥ 그레타와 서로 좋아함」 (상태창 · 관리창 · 툴팁 같이 씀). 관계가 없으면 ""
+func bond_text(p: Dictionary) -> String:
+	var bond: Dictionary = bond_of(int(p.get("id", 0)))
+	if bond.is_empty():
+		return ""
+	var other: String = String(_terr().book.by_id(int(bond.id)).name)
+	return "♥ %s %s" % [BattleTypes.josa(other, "과", "와"), BOND_WORD[bond.kind]]
+
+
+## ♥인 둘 [[a, b], …] (부부 · 연인 · 서로 좋아함, 한 번씩)
+func bond_pairs() -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	for p in _terr().book.people:
+		var bond: Dictionary = bond_of(int(p.id))
+		if bond.is_empty() or seen.has(int(p.id)):
+			continue
+		seen[int(p.id)] = true
+		seen[int(bond.id)] = true
+		out.append([int(p.id), int(bond.id)])
+	return out
+
+
+## 서로 좋아하는 둘이 같은 집에 살게 되면 연인 + 기분 +5 「같은 집에 삶 ♥」 (한 번만, C-256). 문장 ("" = 아님)
+func settle(a: Dictionary, b: Dictionary) -> String:
+	if a.is_empty() or b.is_empty() or int(a.home) == 0 or int(a.home) != int(b.home):
+		return ""
+	var i: int = crushes.find_custom(func(pair: Array) -> bool: return pair.has(int(a.id)) and pair.has(int(b.id)))
+	if i < 0:
+		return ""
+	var t: TerritoryLogic = _terr()
+	couples.append(crushes[i])
+	crushes.remove_at(i)
+	t.book.add_memory_text(a, "together", "같은 집에 삶 ♥", 5, 3)
+	t.book.add_memory_text(b, "together", "같은 집에 삶 ♥", 5, 3)
+	return "%s %s %s에 같이 삽니다. ♥" % [BattleTypes.josa(String(a.name), "과", "와"), BattleTypes.josa(String(b.name), "이", "가"), t.home_name(t.by_uid(int(a.home)))]
+
+
+## 이 사람이 집에 들어간 뒤: 서로 좋아하는 상대와 같은 집이면 settle (문장은 사건 기록에, quiet_settle이면 돌려주기만)
+func settle_person(p: Dictionary) -> String:
+	var bond: Dictionary = bond_of(int(p.get("id", 0)))
+	if bond.is_empty() or bond.kind != "crush":
+		return ""
+	var line: String = settle(p, _terr().book.by_id(int(bond.id)))
+	if line != "" and not quiet_settle:
+		notes.append(line)
+	return line
+
+
+func take_notes() -> Array[String]:
+	var list: Array[String] = notes.duplicate()
+	notes.clear()
+	return list
+
+
+## 떠난 사람의 관계를 지움 (C-256)
+func forget_person(person_id: int) -> void:
+	for list: Array in [crushes, couples, together_queue, confessed]:
+		for i in range(list.size() - 1, -1, -1):
+			if (list[i] as Array).has(person_id):
+				list.remove_at(i)
 
 
 ## 고백 쌍 수: 남녀가 각 1명 이상이면 1쌍 · 짝 없는 어른 N명마다 1쌍 더 · 최대 M쌍 (축제에 모인 사람만)
@@ -148,7 +236,7 @@ func confession_target() -> int:
 	return mini(1 + singles.size() / _rules().confession_per, _rules().confession_max)
 
 
-## 20:00 고백 시간: 쌍을 뽑아 기분 「고백」 · ♥? · 다음 날 「같은 방」 바람. 이미 ♥?인 사람은 그 상대와만 (같은 쌍이면 기분만 다시).
+## 20:00 고백 시간: 쌍을 뽑아 기분 「고백」 · ♥ · 다음 날 「같은 방」 바람. 이미 서로 좋아하는 사람은 그 상대와만 (같은 쌍이면 기분만 다시).
 ## 같은 집 · 같은 일터면 뽑힐 확률 ×2. 거절 · 실패 없음. 보고 문장
 func confess() -> Array[String]:
 	var t: TerritoryLogic = _terr()
@@ -168,7 +256,7 @@ func confess() -> Array[String]:
 				var cm: int = crush_of(int(m.id))
 				var cf: int = crush_of(int(f.id))
 				if (cm >= 0 or cf >= 0) and (cm != cf):
-					continue  # ♥?인 사람은 그 상대와만
+					continue  # 서로 좋아하는 사람은 그 상대와만
 				var w: int = r.confession_near_weight if (int(m.home) != 0 and int(m.home) == int(f.home)) or (int(m.work) != 0 and int(m.work) == int(f.work)) else 1
 				options.append([m, f, w])
 				total += w
@@ -189,11 +277,26 @@ func confess() -> Array[String]:
 		t.book.add_memory_text(b, "confess", "고백", r.confession_mood, r.confession_mood_days)
 		var pair: Array = [int(a.id), int(b.id)]
 		if crush_of(int(a.id)) < 0:
+			for i2 in range(couples.size() - 1, -1, -1):  # 따로 살던 연인이 다시 고백하면 옛 연인 기록은 지움 (C-256)
+				if (couples[i2] as Array).has(int(a.id)) or (couples[i2] as Array).has(int(b.id)):
+					couples.remove_at(i2)
 			crushes.append(pair)
 		confessed.append(pair)
-		together_queue.append(pair)
-		lines.append("광장 축제: %s와 %s가 서로 마음을 고백했습니다. ♥? (기분 +%d 「고백」)" % [a.name, b.name, r.confession_mood])
+		lines.append("광장 축제: %s 서로 좋아하게 됐습니다. ♥" % confess_names(pair))
+		quiet_settle = true
+		var moved_in: String = settle(a, b)  # 이미 같은 집이면 그 자리에서 연인 (다음 날 「같은 방」 바람 없음)
+		quiet_settle = false
+		if moved_in != "":
+			lines.append(moved_in)
+		else:
+			together_queue.append(pair)
 	return lines
+
+
+## 「한스와 그레타가」 (고백 문장 · 아침 보고)
+func confess_names(pair: Array) -> String:
+	var book: ResidentBook = _terr().book
+	return "%s %s" % [BattleTypes.josa(String(book.by_id(int(pair[0])).get("name", "?")), "과", "와"), BattleTypes.josa(String(book.by_id(int(pair[1])).get("name", "?")), "이", "가")]
 
 
 ## 22:00 해산: 모인 사람 피로 −20 · 집으로 (잠)
@@ -207,7 +310,7 @@ func _disperse() -> String:
 	return "광장 축제가 끝났습니다. 영지민 %d명이 웃으며 집으로 돌아갑니다. (피로 %d)" % [n, _rules().festival_fatigue]
 
 
-## ♥? 한 쌍을 같은 집에 (빈 두 사람짜리 집 먼저). 결과 문장 ("" = 못 함)
+## 서로 좋아하는 한 쌍을 같은 집에 (빈 두 사람짜리 집 먼저). 결과 문장 ("" = 못 함)
 func place_together(index: int, home_uid: int = 0) -> String:
 	var t: TerritoryLogic = _terr()
 	if index < 0 or index >= crushes.size():
@@ -224,12 +327,13 @@ func place_together(index: int, home_uid: int = 0) -> String:
 		return "둘이 같이 살 빈 집이 없습니다. (2인용 집을 하나 더)"
 	a.home = 0
 	b.home = 0
-	if not (t.book.set_home(a, home_uid) and t.book.set_home(b, home_uid)):
+	quiet_settle = true  # 문장은 돌려주고 화면이 기록 (사건 기록에 두 번 안 남게)
+	var ok: bool = t.book.set_home(a, home_uid) and t.book.set_home(b, home_uid)
+	quiet_settle = false
+	if not ok:
 		return "둘이 같이 살 빈 집이 없습니다."
-	crushes.remove_at(index)
-	t.book.add_memory_text(a, "together", "같은 집에 삶 ♥", 5, 3)
-	t.book.add_memory_text(b, "together", "같은 집에 삶 ♥", 5, 3)
-	return "%s와 %s가 %s에 같이 삽니다. ♥" % [a.name, b.name, t.home_name(t.by_uid(home_uid))]
+	var line: String = settle(a, b)
+	return line if line != "" else "%s %s %s에 같이 삽니다. ♥" % [BattleTypes.josa(String(a.name), "과", "와"), BattleTypes.josa(String(b.name), "이", "가"), t.home_name(t.by_uid(home_uid))]
 
 
 ## 아무도 안 사는 집 (2명 이상, 딱 두 사람짜리 먼저). 없으면 0
@@ -262,6 +366,7 @@ func crush_of(person_id: int) -> int:
 func tick(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
+	lines.append_array(take_notes())  # 같은 집에 살게 된 ♥ 둘 (C-256)
 	# 광장 축제 (C-068): 20:00 고백 · 매시 소문 한 줄 · 22:00 해산
 	if festival_today():
 		if t.minute == _confession_minute():
@@ -480,7 +585,7 @@ func page(id: String) -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {"festival_rolled_day": festival_rolled_day, "festival_day": festival_day, "festival_count": festival_count, "confessed": confessed.duplicate(true),
-		"confess_seen": confess_seen, "together_queue": together_queue.duplicate(true), "crushes": crushes.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
+		"confess_seen": confess_seen, "together_queue": together_queue.duplicate(true), "crushes": crushes.duplicate(true), "couples": couples.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
 		"diary": diary.duplicate(true), "pages": pages.duplicate(), "unread": unread}
 
 
@@ -492,6 +597,9 @@ func load_dict(d: Dictionary) -> void:
 	crushes.clear()
 	for pair in d.get("crushes", []):
 		crushes.append([int(pair[0]), int(pair[1])])
+	couples.clear()
+	for pair in d.get("couples", []):
+		couples.append([int(pair[0]), int(pair[1])])
 	confessed.clear()
 	for pair in d.get("confessed", []):
 		confessed.append([int(pair[0]), int(pair[1])])

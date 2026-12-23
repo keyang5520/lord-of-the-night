@@ -217,6 +217,10 @@ extends Resource
 }
 ## 2인용 집에 둘이 살 때 기분 · 숙련공(품삯 받는 사람)이 1인용 1 · 2단계에 살 때 기분 (3단계는 없음)
 @export var home_together_mood: int = 3
+## C-256 지도: ♥인 둘이 이 칸 안이면 둘 사이에 하트가 떠오름 (초) · 같은 쌍은 이 초에 한 번 (실제 시간)
+@export var bond_heart_near: float = 3.0
+@export var bond_heart_seconds: float = 1.5
+@export var bond_heart_every: float = 12.0
 @export var home_paid_poor_mood: int = -5
 ## 최고급 집: 2단계부터 사는 사람 효율 · 3단계에 사는 사람은 의심 셈에서 이 비율만
 @export var home_noble_eff: float = 0.1

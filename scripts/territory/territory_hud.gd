@@ -431,10 +431,12 @@ func _refresh_people() -> void:
 	(_scale_bar.get_parent() as Control).tooltip_text = scale_tip
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
-	var hearts: int = 0
-	for b in _t.buildings:
-		if _t.is_home(b):
-			hearts += book.pairs_in(b)
+	var hearts: int = 0  # 연인 · 부부가 같은 집에 사는 쌍 (C-256)
+	if _t.life != null:
+		for pair: Array in _t.life.bond_pairs():
+			var x: Dictionary = book.by_id(int(pair[0]))
+			if _t.life.bond_of(int(x.id)).kind != "crush" and int(x.home) != 0 and int(x.home) == int(book.by_id(int(pair[1])).home):
+				hearts += 1
 	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, _t.free_adult_beds(), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
 	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 갈림길에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [

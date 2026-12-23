@@ -369,6 +369,7 @@ func _run() -> void:
 	_check(rows.size() == scene._t.book.people.size() and rows.all(func(r: Button) -> bool: return r.text == "" and r.tooltip_text.contains("기분")), "사람마다 한 줄 (숫자는 툴팁)")
 	await _test_people_count(scene)
 	await _test_resident_manager(scene)
+	await _bond_ui(scene)
 	await _click(_rect(manager.find_child("HeaderChip_homeless", true, false)).get_center())
 	await process_frame
 	_check(scene._side_view == "residents" and scene._resident_filter == "homeless" and (manager.find_child("Filter_homeless", true, false) as Button).button_pressed, "노숙 칩 클릭 → 노숙인 사람만 (거르기 버튼 「노숙」 켜짐)")
@@ -1853,6 +1854,60 @@ func _test_dock_stack(scene: Control) -> void:
 
 
 ## C-107 영지민 관리창: 제목 · 표 칸 맞춤 · 솜씨순 · 노는 사람 맨 위 · ★ 추천 · 찾기 · 여러 명 · ◎ · 기분 지도 없음
+## C-256: ♥ 관계 — 관리창 이름 옆 ♥ · 칩 · 상세 줄, 상태창 분홍 줄 (누르면 상대), 지도 분홍 고리
+func _bond_ui(scene: Control) -> void:
+	print("[♥ 누가 누구를 좋아하나 C-256]")
+	var manager: ResidentManager = scene._manager
+	var t: TerritoryLogic = scene._t
+	var a: Dictionary = t.book.people[0]
+	var b: Dictionary = t.book.people[1]
+	var saved_crushes: Array = t.life.crushes.duplicate(true)
+	var saved_couples: Array = t.life.couples.duplicate(true)
+	var saved_spouse: Dictionary = {}  # 다른 부부가 있으면 잠깐 지움 (이 쌍만 보이게)
+	for q in t.book.people:
+		saved_spouse[int(q.id)] = int(q.get("spouse", 0))
+		q.spouse = 0
+	t.life.couples = []
+	t.life.crushes = [[int(a.id), int(b.id)]]
+	scene._refresh()
+	await process_frame
+	var heart: Label = manager.find_child("RowHeart_%d" % int(a.id), true, false) as Label
+	var row: Button = manager.find_child("ResidentRow_%d" % int(a.id), true, false) as Button
+	var chip: Button = manager.find_child("HeaderChip_bond", true, false) as Button
+	_check(heart != null and heart.text == "♥" and row != null and row.tooltip_text.split("\n")[1] == t.life.bond_text(a) and chip != null and chip.text.ends_with("1쌍"),
+		"관리창: 이름 옆 ♥ · 줄 툴팁 둘째 줄 「%s」 · 칩 「%s」" % [t.life.bond_text(a), chip.text if chip != null else "?"])
+	manager.set_filter("bond")
+	await process_frame
+	var shown: Array = manager._rows.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("ResidentRow_"))
+	_check(shown.size() == 2, "♥ 칩 → 그 사람들만 (%d명)" % shown.size())
+	manager.set_filter("")
+	manager.pick = int(a.id)
+	manager.refresh()
+	await process_frame
+	var detail: Button = manager.find_child("DetailBond", true, false) as Button
+	_check(detail != null and detail.text == t.life.bond_text(a), "관리창 상세에도 분홍 한 줄")
+	scene._select_person("p:%d" % int(a.id))
+	await process_frame
+	var line: Button = scene._side.find_child("BondLine", true, false) as Button
+	_check(line != null and line.text == "♥ %s 서로 좋아함" % BattleTypes.josa(String(b.name), "과", "와"), "상태창 「지금」 아래 분홍 한 줄 (%s)" % (line.text if line != null else "없음"))
+	scene._people.queue_redraw()
+	await process_frame
+	await process_frame
+	_check(scene._people._bond_other == int(b.id), "지도: 고른 사람의 상대에 분홍 고리")
+	if line != null:
+		line.pressed.emit()
+		await process_frame
+	_check(scene._side_view == "resident:%d" % int(b.id), "분홍 줄을 누르면 상대의 상태창")
+	t.life.crushes = saved_crushes
+	t.life.couples = saved_couples
+	for q in t.book.people:
+		q.spouse = int(saved_spouse.get(int(q.id), 0))
+	scene._close_selection()
+	scene._side_view = "residents"
+	scene._refresh()
+	await process_frame
+
+
 func _test_resident_manager(scene: Control) -> void:
 	print("[영지민 관리창 C-107]")
 	var manager: ResidentManager = scene._manager

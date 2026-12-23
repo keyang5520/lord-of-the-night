@@ -148,7 +148,7 @@ var reasons: ReasonEvents
 var scale_events: ScaleEvents
 ## 의심 구간 사건 (C-162): 의심 10구간마다 이웃 영지 · 영지민 사건 (의심 사건 자리를 나눠 씀)
 var band_events: BandEvents
-## 빈 시간 채우기 (C-031): 광장 축제 (C-068) · ♥? · 바람 · 눈빛 · 일기 · 서재
+## 빈 시간 채우기 (C-031): 광장 축제 (C-068) · ♥ · 바람 · 눈빛 · 일기 · 서재
 var life: VillageLife
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
@@ -4516,7 +4516,8 @@ func _close_life() -> void:
 			book.add_log(p, "바람을 말했지만 오늘은 아무 일도 없었다.")
 		life.wish = {}
 	if life.festival_today() and not life.confess_seen:  # 영주가 없던 광장 축제 (C-068): 아침 보고에 한 줄
-		_day_report.append("어젯밤 광장 축제 · 고백 %d쌍 — 「같은 방」 바람을 들어주면 짝이 됩니다." % life.confessed.size())
+		for pair: Array in life.confessed:  # 쌍마다 한 줄 (C-256)
+			_day_report.append("어젯밤 광장 축제: %s 서로 좋아하게 됐습니다. ♥" % life.confess_names(pair))
 	life.write_diary()
 	if bool(audit.result.get("done", false)):
 		life.unlock_pages("audit")

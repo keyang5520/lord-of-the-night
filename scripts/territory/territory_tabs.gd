@@ -770,21 +770,6 @@ func _fill_build(box: Container) -> void:
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
 
 
-## 영지민 명단 맨 아래: ♥? 쌍 → 같은 집에 (C-031 ①)
-func _fill_crushes(box: VBoxContainer) -> void:
-	var life: VillageLife = _t.life
-	if life.crushes.is_empty():
-		return
-	hud._popup_title(box, "♥? %d쌍" % life.crushes.size())
-	for i in life.crushes.size():
-		var a: Dictionary = _t.book.by_id(int(life.crushes[i][0]))
-		var b: Dictionary = _t.book.by_id(int(life.crushes[i][1]))
-		var index: int = i
-		hud._popup_button(box, "%s ♥? %s → 같은 집에" % [a.get("name", "?"), b.get("name", "?")], func() -> void:
-			scene._log(life.place_together(index))
-			scene._refresh())
-
-
 ## 영주의 서재 (C-031 ⑧): 일기 (최근부터) · 책장. 시계는 안 멈춤
 func _fill_library(box: VBoxContainer) -> void:
 	var life: VillageLife = _t.life

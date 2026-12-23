@@ -217,6 +217,8 @@ func _fill_home(b: Dictionary) -> void:
 		row.pressed.connect(func() -> void:
 			if t.book.set_home(p, int(b.uid)):
 				scene._prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
+				for line in t.life.take_notes():  # ♥ 둘이 같은 집이 됨 (C-256)
+					scene._log(line)
 			scene._refresh())
 
 

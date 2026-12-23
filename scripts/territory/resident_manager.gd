@@ -321,6 +321,8 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 			return t.resident_matches(p, "tired") or t.hunger_stage(p) > 0
 		"unrest":  # 태도 원망 · 떠날 마음 (C-158)
 			return t.book.attitude(p) in ["grudge", "leaving"]
+		"bond":  # ♥ 관계가 있는 사람 (C-256, 위 칩)
+			return not t.life.bond_of(int(p.id)).is_empty()
 	return p.job == filter
 
 
@@ -419,8 +421,9 @@ func _fill_chips() -> void:
 		scene.toggle_late_shift()
 		refresh())
 	_chips.add_child(late)
-	if not t.life.crushes.is_empty():
-		_chip("", "♥? %d쌍" % t.life.crushes.size(), "썸 타는 쌍 — 사람을 골라 「상태창 ▸」에서 「같은 집에」", HEART, "")
+	var bonds: int = t.life.bond_pairs().size()
+	if bonds > 0:  # 부부 · 연인 · 서로 좋아함 합친 쌍 수 (C-256)
+		_chip("", "♥ %d쌍" % bonds, "부부 · 연인 · 서로 좋아하는 쌍 (누르면 그 사람만)", HEART, "bond")
 
 
 func _chip(icon: String, text: String, tip: String, color: Color, filter: String) -> void:
@@ -515,8 +518,9 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	button.tooltip_text = "%s · %s · %s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
-		book.table.races.get(p.race, p.race), mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
+	var bond_text: String = t.life.bond_text(p)
+	button.tooltip_text = "%s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+		book.table.races.get(p.race, p.race), "\n" + bond_text if bond_text != "" else "", mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
 		", ".join(skills) if not skills.is_empty() else "없음"]
 	button.pressed.connect(func() -> void:
 		pick = id
@@ -560,6 +564,13 @@ func _row(p: Dictionary, mood: int) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
+	if bond_text != "":  # 이름 옆 ♥ (C-256)
+		var heart := Label.new()
+		heart.name = "RowHeart_%d" % id
+		heart.text = "♥"
+		heart.add_theme_font_size_override("font_size", 13)
+		heart.add_theme_color_override("font_color", HEART)
+		name_cell.add_child(heart)
 	row.add_child(_cell(name_cell, _width("name"), ROW_H))
 	# 상태: 아이콘 하나
 	var state := CenterContainer.new()
@@ -704,7 +715,7 @@ static func _row_style(button: Button, idle: bool, picked: bool) -> void:
 		button.add_theme_stylebox_override(state, style)
 
 
-## 상태 칸 아이콘 하나 (앞이 먼저): 배고픔 표정 · 지쳐 쉼(빨강) · 노는 중(⏸ 노랑) · ♥ · 걷는 중 · 일하는 중
+## 상태 칸 아이콘 하나 (앞이 먼저): 배고픔 표정 · 지쳐 쉼(빨강) · 노는 중(⏸ 노랑) · 걷는 중 · 일하는 중 (♥는 이름 옆, C-256)
 func _state_icon(p: Dictionary) -> Control:
 	var t: TerritoryLogic = scene._t
 	var tips: PackedStringArray = [t.book.activity(p)]
@@ -717,18 +728,10 @@ func _state_icon(p: Dictionary) -> Control:
 		icon = scene._row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
 	elif t.resident_matches(p, "free"):
 		icon = scene._row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")
-	elif t.life.crush_of(int(p.id)) >= 0:
-		var heart := Label.new()
-		heart.name = "HeartIcon"
-		heart.text = "♥"
-		heart.add_theme_color_override("font_color", HEART)
-		icon = heart
 	else:
 		var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
 		var walking: bool = not a.is_empty() and not Array(a.get("path", [])).is_empty()
 		icon = scene._row_icon(TerritoryHud.icon("route" if walking else "hammer"), CozyTheme.INK2, "WalkIcon" if walking else "WorkIcon")
-	if t.life.crush_of(int(p.id)) >= 0:
-		tips.append("♥? 썸 타는 중")
 	icon.tooltip_text = "\n".join(tips)
 	return icon
 
@@ -874,6 +877,16 @@ func _fill_detail(mood: int) -> void:
 	job.add_theme_font_size_override("font_size", 12)
 	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(job)
+	var bond: Button = scene.bond_button(p, "DetailBond")  # 상태창과 같은 분홍 한 줄 (C-256), 누르면 상대를 고름
+	if bond != null:
+		var other: int = int(scene._t.life.bond_of(int(p.id)).id)
+		for c in bond.pressed.get_connections():
+			bond.pressed.disconnect(c.callable)
+		bond.tooltip_text = "누르면 %s" % book.by_id(other).name
+		bond.pressed.connect(func() -> void:
+			pick = other
+			refresh())
+		info.add_child(bond)
 	head.add_child(info)
 	_detail.add_child(head)
 	var traits: PackedStringArray = []

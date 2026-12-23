@@ -35,7 +35,7 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated
 	"big_rat": "쥐가 크다", "organ": "오르간 소리", "noble_taste": "귀족의 맛", "garlic_gone": "마늘 수프가 사라짐"}
 
 ## 태도 7종 (C-158, residents.md 4-1장): id → [이름, 아이콘]. 저장하지 않고 attitude()가 매번 계산
-const ATTITUDE_TEXT: Dictionary = {"worship": ["숭배", "🩸"], "adore": ["경애", "♥"], "follow": ["따름", "·"], "wary": ["눈치", "👀"],
+const ATTITUDE_TEXT: Dictionary = {"worship": ["숭배", "🩸"], "adore": ["경애", "👍"], "follow": ["따름", "·"], "wary": ["눈치", "👀"],
 	"scared": ["겁먹음", "😨"], "grudge": ["원망", "💢"], "leaving": ["떠날 마음", "⚠"]}
 ## 머리 위 아이콘 우선순위 (C-158): 하나만 그림. 나머지는 상태창에서
 const HEAD_ICONS: Array[String] = ["leaving", "strike", "starving", "severe_anemia", "down", "grudge", "hungry", "anemia", "scared", "adore"]
@@ -87,7 +87,7 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": ["young", "middle", "old"][rng.randi_range(0, 2)], "origin": origin,
 		"gender": String(special.get("gender", "m" if rng.randf() < 0.5 else "f")), "down": false, "late_day": -1,
 		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": String(special.get("job", "build")) if _rules().auto_jobs else "", "work_pref": 0, "shift": "day", "satiety": _rules().new_arrival_satiety, "fatigue": 0, "blood_vol": 100, "health": 100,
-		"loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [],
+		"loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [], "spouse": 0,
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
 		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
 	next_id += 1
@@ -184,6 +184,16 @@ func start_population(count: int) -> void:
 		p.satiety = 70  # 시작 5명 (새로 온 사람은 new_arrival_satiety, C-024)
 		people.append(p)
 	_make_relations(people)
+	var couples: Dictionary = {}  # 같은 couple (한스 · 그레타)은 부부 (C-256)
+	for i in mini(count, specials.size()):
+		var key: String = String(specials[i].get("couple", ""))
+		if key != "":
+			couples[key] = couples.get(key, []) + [people[people.size() - count + i]]
+	for key: String in couples:
+		var pair: Array = couples[key]
+		if pair.size() == 2 and String(pair[0].gender) != String(pair[1].gender):
+			pair[0].spouse = int(pair[1].id)
+			pair[1].spouse = int(pair[0].id)
 	assign_homes()
 
 
@@ -234,6 +244,11 @@ func remove(p: Dictionary) -> void:
 	for other in people:
 		for kind in ["family", "friends", "rivals"]:
 			other[kind].erase(p.id)
+		if int(other.get("spouse", 0)) == int(p.id):
+			other.spouse = 0
+	var t: TerritoryLogic = _terr()
+	if t != null and t.life != null:  # 서로 좋아함 · 연인 · 「같은 방」 바람 줄도 지움 → 남은 사람이 다시 고백할 수 있음 (C-256)
+		t.life.forget_person(int(p.id))
 	assign_jobs()  # 빠진 사람의 칸이 비게
 
 
@@ -256,7 +271,7 @@ func _pick_weighted(weights: Dictionary) -> String:
 # ── 집·일자리 (residents.md 7장) ──────────────────────
 
 ## 집 빈자리 (residents.md 8장, C-020 · C-078): **노숙하는 영지민만** 빈자리로 (어른 정원만큼). 집이 있는 사람은 자동으로 절대 안 옮김.
-## 들어가는 순서 (C-078): ♥? 둘 (같은 집, 둘 다 기분 +5) → 남녀 한 쌍 → 피로 높은 사람. 여관은 이 순서로 앞에서부터.
+## 들어가는 순서 (C-078 · C-256): ♥인 둘 (부부 · 연인 · 서로 좋아함, 같은 집) → 피로 높은 사람. 여관은 이 순서로 앞에서부터.
 ## first_uid를 주면 그 집부터 채움 (완공 순간). 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장), 그 집이 없어지면(철거) 다시 자동.
 ## home_pref −1 = 「내보내기」 (집 없이): 내보낸 그날(out_day)만 자동에서 빠지고, 다음 날부터 다시 자동 대상.
 ## 돌려줌: 새로 들어간 사람들 [{person, uid}]
@@ -309,9 +324,6 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 				moved.append({"person": p, "uid": uid})
 				_write_log(p, "moved")
 			free[uid] = int(free[uid]) - group.size()
-			if group.size() == 2 and _crush_pair(group):
-				for p: Dictionary in group:
-					add_memory_text(p, "together", "같은 집에 삶 ♥", 5, 3)
 			if int(free[uid]) <= 0:
 				break
 		while int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
@@ -321,6 +333,9 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 			_write_log(p, "moved")
 			free[uid] = int(free[uid]) - 1
 	_house_hunters(free)
+	if t.life != null:  # 서로 좋아하는 상대와 같은 집이 됐으면 연인 (C-256)
+		for m: Dictionary in moved:
+			t.life.settle_person(m.person)
 	return moved
 
 
@@ -352,7 +367,7 @@ func living_in(uid: int) -> int:
 	return residents_of(uid).size() + _terr().hunters_in(uid).size()
 
 
-## 들어갈 묶음 (C-078 순서): ♥? 둘 → 남녀 한 쌍 (피로 높은 쪽부터) → 한 사람씩 (피로 높은 순). waiting은 피로 높은 순으로 정렬해 둠
+## 들어갈 묶음 (C-078 · C-256): ♥인 둘 (서로 좋아함 · 따로 사는 연인 · 부부) → 한 사람씩 (피로 높은 순). waiting은 피로 높은 순으로 정렬해 둠
 func _move_in_groups(waiting: Array[Dictionary]) -> Array:
 	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.fatigue) > int(b.fatigue) if int(a.fatigue) != int(b.fatigue) else int(a.id) < int(b.id))
@@ -360,36 +375,19 @@ func _move_in_groups(waiting: Array[Dictionary]) -> Array:
 	var used: Dictionary = {}
 	var t: TerritoryLogic = _terr()
 	if t.life != null:
-		for pair: Array in t.life.crushes:
-			var a: Dictionary = by_id(int(pair[0]))
-			var b: Dictionary = by_id(int(pair[1]))
-			if waiting.has(a) and waiting.has(b):
-				groups.append([a, b])
-				used[int(a.id)] = true
-				used[int(b.id)] = true
-	var men: Array = waiting.filter(func(p: Dictionary) -> bool: return not used.has(int(p.id)) and String(p.get("gender", "")) == "m")
-	var women: Array = waiting.filter(func(p: Dictionary) -> bool: return not used.has(int(p.id)) and String(p.get("gender", "")) == "f")
-	for i in mini(men.size(), women.size()):
-		groups.append([men[i], women[i]])
-		used[int(men[i].id)] = true
-		used[int(women[i].id)] = true
+		for p: Dictionary in waiting:
+			if used.has(int(p.id)):
+				continue
+			var bond: Dictionary = t.life.bond_of(int(p.id))
+			var other: Dictionary = by_id(int(bond.id)) if not bond.is_empty() else {}
+			if not other.is_empty() and waiting.has(other) and not used.has(int(other.id)):
+				groups.append([p, other])
+				used[int(p.id)] = true
+				used[int(other.id)] = true
 	for p: Dictionary in waiting:
 		if not used.has(int(p.id)):
 			groups.append([p])
 	return groups
-
-
-## ♥? 둘 (고백한 사이, village_life crushes)이면 같이 들어갔으니 목록에서 뺌. 그 둘이었나
-func _crush_pair(group: Array) -> bool:
-	var t: TerritoryLogic = _terr()
-	if t.life == null:
-		return false
-	for i in t.life.crushes.size():
-		var pair: Array = t.life.crushes[i]
-		if [int(pair[0]), int(pair[1])].has(int(group[0].id)) and [int(pair[0]), int(pair[1])].has(int(group[1].id)):
-			t.life.crushes.remove_at(i)
-			return true
-	return false
 
 
 ## 집 없는 영지민 (screens.md ⑧-1 ①): 갈림길에서 노숙 (C-020: 예전 성 아랫마을 움막 20자리는 없앰)
@@ -430,6 +428,9 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	if p.home != uid:
 		p.home = uid
 		_write_log(p, "moved")
+	var t: TerritoryLogic = _terr()
+	if uid != 0 and t != null and t.life != null:  # 어떤 방법으로든 서로 좋아하는 상대와 같은 집 → 연인 (C-256)
+		t.life.settle_person(p)
 	return true
 
 
@@ -1014,8 +1015,9 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		var kind: Array = t.home_mood_of(b)
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
-		if String(b.get("id", "")) == "house" and p.has("id") and residents_of(int(p.home)).size() == 2:
-			list.append({"text": "같이 사는 집", "value": r.home_together_mood})
+		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
+		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):  # ♥인 둘이 같은 집 (C-256, 집 종류 · 사람 수 상관없음)
+			list.append({"text": "♥ %s 함께 삶" % BattleTypes.josa(String(by_id(int(bond.id)).name), "과", "와"), "value": r.home_together_mood})
 		if String(b.get("id", "")) == "hovel" and int(b.get("level", 1)) < 3 and bool(p.get("paid", false)):
 			list.append({"text": "숙련공에겐 초라한 집", "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
@@ -1503,10 +1505,10 @@ func dismiss(p: Dictionary) -> String:
 	var owed: bool = int(p.get("debt", 0)) > 0
 	var home: Dictionary = t.by_uid(int(p.home))
 	if not home.is_empty():
-		var partner: Dictionary = {}
-		for room: Array in home_rooms(home):
-			if room.has(p) and is_pair(room):
-				partner = room[0] if room[1] == p else room[1]
+		var partner: Dictionary = {}  # 같은 집에 사는 ♥ 상대 (C-256)
+		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
+		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
+			partner = by_id(int(bond.id))
 		for other in residents_of(int(p.home)):
 			if other == p:
 				continue
@@ -1610,6 +1612,15 @@ func load_dict(d: Dictionary) -> void:
 	policy = String(d.get("policy", "normal"))
 	for raw: Dictionary in d.get("people", []):
 		people.append(normalize_person(raw))
+	for p in people:  # 옛 저장 (C-256 전): 서로 family가 상대 한 명뿐이고 성별이 다르면 부부
+		if bool(p.get("_old_spouse", false)):
+			p.erase("_old_spouse")
+			var fam: Array = p.family
+			var o: Dictionary = by_id(int(fam[0])) if fam.size() == 1 else {}
+			if not o.is_empty() and Array(o.family) == [int(p.id)] and String(o.gender) != String(p.gender):
+				p.spouse = int(o.id)
+	for p in people:
+		p.erase("_old_spouse")
 	for raw: Dictionary in d.get("children", []):  # C-062 전 저장: 아이는 바로 어른 영지민으로
 		people.append(_adult_from_child(raw))
 	for raw: Dictionary in d.get("ghouls", []):
@@ -1670,6 +1681,9 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 		for id in p.get(kind, []):
 			ids.append(int(id))
 		p[kind] = ids
+	if not p.has("spouse"):
+		p._old_spouse = true  # load_dict가 옛 부부를 되살림 (C-256)
+	p.spouse = int(p.get("spouse", 0))
 	var skills: Dictionary = {}
 	for key: String in p.get("skills", {}):
 		var to: String = "farm" if key == "hunt" else key  # 사냥 솜씨는 없어짐 (C-195) → 농사
@@ -1855,17 +1869,6 @@ func home_rooms(b: Dictionary) -> Array:
 	for i in rooms:
 		list.append(living.slice(i * per, (i + 1) * per))
 	return list
-
-
-## 방에 남 1 + 여 1, 딱 두 명만 (♥ 짝이 맞음)
-static func is_pair(room: Array) -> bool:
-	return room.size() == 2 and [String(room[0].get("gender", "")), String(room[1].get("gender", ""))].has("m") \
-		and [String(room[0].get("gender", "")), String(room[1].get("gender", ""))].has("f")
-
-
-## 짝이 맞은 방 수 (집 창 · 영지민 패널 ♥)
-func pairs_in(b: Dictionary) -> int:
-	return home_rooms(b).filter(func(room: Array) -> bool: return is_pair(room)).size()
 
 
 ## 영지민 수 (감찰 · 화면 위 인구 · 세금)

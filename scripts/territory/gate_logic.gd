@@ -354,6 +354,9 @@ func accept_wanderers() -> Array[String]:
 			for y: Dictionary in pair:
 				if x != y and not x.family.has(y.id):
 					x.family.append(y.id)
+		if pair.size() == 2 and String(pair[0].gender) != String(pair[1].gender):  # 부부 (C-256)
+			pair[0].spouse = int(pair[1].id)
+			pair[1].spouse = int(pair[0].id)
 	t.book.assign_homes()
 	return lines
 
@@ -440,9 +443,7 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 			continue
 		var heart: bool = beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
 		var text: String = "%s (%d/%d)" % [t.home_name(b), t.book.living_in(int(b.uid)), beds]
-		if heart:
-			text += " ♥ %s" % living[0].name
-		elif not living.is_empty():
+		if not living.is_empty():  # ♥는 서로 좋아하는 사이에만 (C-256): 글은 이름만
 			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
 		var sleep: int = t.home_sleep(b)
 		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep})
@@ -506,8 +507,12 @@ func accept(index: int, home_uid: int = AUTO_HOME) -> String:
 		t.book.set_home(p, home_uid)
 	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), t.book.job_text(p),
 		t.book.place_text_short(p)]
-	for member: Dictionary in a.get("family", []):  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 없음 (C-241)
+	var members: Array = a.get("family", [])
+	for member: Dictionary in members:  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 없음 (C-241)
 		var q: Dictionary = t.book.add(member)
+		if members.size() == 1 and String(q.gender) != String(p.gender):  # 부부 (C-256)
+			p.spouse = int(q.id)
+			q.spouse = int(p.id)
 		if int(p.home) != 0:
 			t.book.set_home(q, int(p.home))
 		line += " + %s (%s)" % [q.name, t.book.job_text(q)]

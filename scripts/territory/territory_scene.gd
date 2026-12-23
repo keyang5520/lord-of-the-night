@@ -3902,6 +3902,9 @@ func _resident_view(id: int) -> void:
 	now.add_theme_font_size_override("font_size", 12)
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(now)
+	var bond_line: Button = bond_button(p, "BondLine")  # ♥ 그레타와 서로 좋아함 (C-256)
+	if bond_line != null:
+		info.add_child(bond_line)
 	_side.add_child(head)
 	var reasons: PackedStringArray = []
 	for r in book.mood_reasons(p):
@@ -3912,7 +3915,7 @@ func _resident_view(id: int) -> void:
 			["피로", int(p.fatigue), false, "피로도 %d / 100 (높을수록 나쁨)" % int(p.fatigue), "fatigue"], ["혈액량", int(p.blood_vol), true, "혈액량 %d / 100" % int(p.blood_vol), "blood_vol"]]:
 		stats.append([stat[0], stat[1], stat[2], stat[3], "BarStage_" + String(stat[4]), ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()])
 	side_bars(stats)
-	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥? 같은 집에 (C-031 ①)
+	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥ 같은 집에 (C-031 ①)
 	var actions := HFlowContainer.new()
 	var life: VillageLife = _t.life
 	var gaze_why: String = life.gaze_block(p)
@@ -3942,7 +3945,7 @@ func _resident_view(id: int) -> void:
 		together.name = "TogetherButton"
 		var pair: Array = life.crushes[crush]
 		var other: Dictionary = book.by_id(int(pair[1]) if int(pair[0]) == int(p.id) else int(pair[0]))
-		together.text = "♥ %s와 같은 집에" % other.get("name", "?")
+		together.text = "♥ %s 같은 집에" % BattleTypes.josa(String(other.get("name", "?")), "과", "와")
 		together.pressed.connect(func() -> void:
 			_log(life.place_together(crush))
 			_refresh())
@@ -4018,7 +4021,9 @@ func _resident_work_tab(p: Dictionary) -> void:
 		homes.append([int(uid), "%s · 기분 %+d" % [_home_name(uid), preview.mood], "\n".join(preview.reasons) if not preview.reasons.is_empty() else "자리 효과 차이 없음", false])
 	_pick_row(grid, "집", "HomePick", homes, int(p.home), func(uid: Variant) -> void:
 		book.set_home(p, int(uid))
-		_prompt.text = "%s: %s(으)로 옮겼어요." % [p.name, _home_name(int(uid))])
+		_prompt.text = "%s: %s(으)로 옮겼어요." % [p.name, _home_name(int(uid))]
+		for line in _t.life.take_notes():  # ♥ 둘이 같은 집이 됨 (C-256)
+			_log(line))
 	_side.add_child(grid)
 	var skills: PackedStringArray = []
 	for key: String in p.skills:
@@ -4084,10 +4089,24 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 func _resident_people_tab(p: Dictionary) -> void:
 	var book: ResidentBook = _t.book
 	var any: bool = false
+	var bond: Dictionary = _t.life.bond_of(int(p.id))
+	if not bond.is_empty():  # 맨 위 ♥ 관계 (C-256): 부부 · 연인 · 서로 좋아함
+		any = true
+		var o: Dictionary = book.by_id(int(bond.id))
+		var lover := Button.new()
+		lover.name = "BondPerson"
+		lover.flat = true
+		lover.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lover.icon = PixelArt.servant(int(o.id), String(o.get("gender", "")))
+		lover.text = "♥ %s · %s" % [VillageLife.BOND_WORD[bond.kind], o.name]
+		lover.add_theme_color_override("font_color", CozyTheme.ROSE)
+		var lid: int = int(o.id)
+		lover.pressed.connect(func() -> void: _select_person("p:%d" % lid))
+		_side.add_child(lover)
 	for kind: String in ["family", "friends", "rivals"]:
 		for other_id in p[kind]:
 			var o: Dictionary = book.by_id(int(other_id))
-			if o.is_empty():
+			if o.is_empty() or (kind == "family" and int(o.id) == int(p.get("spouse", 0))):
 				continue
 			any = true
 			var button := Button.new()
@@ -4106,6 +4125,26 @@ func _resident_people_tab(p: Dictionary) -> void:
 		_side_label("아직 적힌 게 없어요.", 12)
 	for l in p.log.slice(maxi(p.log.size() - 8, 0)):
 		_side_label("· " + String(l), 12)
+
+
+## ♥ 관계 한 줄 (C-256): 분홍 납작한 버튼, 누르면 상대의 상태창. 관계가 없으면 null
+func bond_button(p: Dictionary, node_name: String) -> Button:
+	var text: String = _t.life.bond_text(p)
+	if text == "":
+		return null
+	var other: int = int(_t.life.bond_of(int(p.id)).id)
+	var b := Button.new()
+	b.name = node_name
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.text = text
+	b.tooltip_text = "누르면 %s의 상태창" % _t.book.by_id(other).name
+	b.add_theme_font_size_override("font_size", 12)
+	for key: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(key, CozyTheme.ROSE)
+	b.pressed.connect(func() -> void: _select_person("p:%d" % other))
+	return b
 
 
 ## 「이름 [고르기 ▾]」 한 줄 (웹의 <label> + <select>). items: [[키, 글, 툴팁, 막힘]]. 고르면 on_pick(키) 뒤 다시 그림
@@ -6027,6 +6066,46 @@ class PeopleLayer extends Control:
 
 	## 지금 고른 사람 (「p:<id>」 · 「h:<id>」, 없으면 "")
 	var _selected_key: String = ""
+	## 고른 사람의 ♥ 상대 id (C-256, 0 = 없음) · 이번에 그린 영지민 자리 (칸) · 쌍 → 마지막 하트 시각 · 떠 있는 하트 [{at 칸, start}]
+	var _bond_other: int = 0
+	var _person_at: Dictionary = {}
+	var _bond_last: Dictionary = {}
+	var _bond_hearts: Array[Dictionary] = []
+	## ♥인 쌍 (머리 위 아이콘과 같이 0.5초마다 다시 구함)
+	var _bond_pairs: Array = []
+
+	## 하트 도형 (festival_fx와 같은 모양)
+	func _heart(center: Vector2, r: float, color: Color) -> void:
+		if r <= 0.5 or color.a <= 0.0:
+			return
+		var pts := PackedVector2Array()
+		for i in 24:
+			var a: float = i * TAU / 24.0
+			pts.append(center + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * r / 16.0)
+		draw_colored_polygon(pts, color)
+
+	## ♥인 둘이 가까이 있으면 둘 사이 위로 하트가 떠올랐다 사라짐 (C-256). 시계가 멈춰 있으면 새로 안 띄움
+	func _draw_bond_hearts(t: TerritoryLogic, grid: GridView, cs: float) -> void:
+		var r: TerritoryRules = t.rules
+		if scene._speed > 0 and not scene._day_done:
+			for pair: Array in _bond_pairs:
+				if not (_person_at.has(int(pair[0])) and _person_at.has(int(pair[1]))):
+					continue
+				var a: Vector2 = _person_at[int(pair[0])]
+				var b: Vector2 = _person_at[int(pair[1])]
+				var key: String = "%d-%d" % [pair[0], pair[1]]
+				if a.distance_to(b) <= r.bond_heart_near and (not _bond_last.has(key) or _time - float(_bond_last[key]) >= r.bond_heart_every):
+					_bond_last[key] = _time
+					_bond_hearts.append({"at": (a + b) / 2.0, "start": _time})
+		var keep: Array[Dictionary] = []
+		for h in _bond_hearts:
+			var k: float = (_time - float(h.start)) / r.bond_heart_seconds
+			if k >= 1.0:
+				continue
+			keep.append(h)
+			var at: Vector2 = grid.cell_to_screen((h.at as Vector2) - Vector2(0, 0.6 * k)) - Vector2(0, cs * 2.0)
+			_heart(at, cs * 0.4 * 0.5, Color(CozyTheme.ROSE, 1.0 - k))
+		_bond_hearts = keep
 
 	## 이름 있는 동료 한 명 (C-230): 자기 걷기 시트로 걷는 쪽을 보고, 서 있으면 가끔 둘러봄. 일하는 팔 몸짓 · 머리 위 아이콘은 없음
 	func _draw_town_hunter(row: Dictionary, grid: GridView, cs: float) -> void:
@@ -6141,8 +6220,13 @@ class PeopleLayer extends Control:
 		_draw_props(t, grid, cs)
 		_spots.clear()
 		_selected_key = ("p:" + scene._side_view.get_slice(":", 1)) if scene._side_view.begins_with("resident:") else (("h:" + scene._side_view.substr(7)) if scene._side_view.begins_with("hunter:") else "")  # 고른 표시 (C-249: 동료도, p: · h:까지 비교)
+		_person_at.clear()
+		_bond_other = 0
+		if _selected_key.begins_with("p:"):  # 고른 사람의 ♥ 상대 (C-256)
+			_bond_other = int(t.life.bond_of(int(_selected_key.substr(2))).get("id", 0))
 		if _time - _heads_at >= 0.5 or _heads_at < 0.0:
 			_heads_at = _time
+			_bond_pairs = t.life.bond_pairs()
 			_heads.clear()
 			for p in book.people:
 				_heads[int(p.id)] = book.head_icon(p)
@@ -6252,9 +6336,10 @@ class PeopleLayer extends Control:
 			if dancing and scene._speed > 0:
 				pos.y -= absf(sin(_time * 4.0 + p.id)) * cs * 0.06
 			var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.2)  # 종족은 옅은 물빛 (C-178: 그림이 색이 많아 옅게)
-			if "p:%d" % int(p.id) == _selected_key:
+			_person_at[int(p.id)] = at
+			if "p:%d" % int(p.id) == _selected_key or int(p.id) == _bond_other:  # 고른 사람 노랑 · 그 ♥ 상대 분홍 (C-256)
 				draw_set_transform(pos, 0.0, Vector2(1.0, 0.5))
-				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3), 4.0)
+				draw_arc(Vector2.ZERO, cs * 0.6, 0, TAU, 24, Color(1.0, 0.85, 0.3) if int(p.id) != _bond_other else Color(1.0, 0.45, 0.65), 4.0)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			if WorkMotion.kind_of(act) != "":  # 일하는 모습 (C-179): 그 영지민 그림 + 팔 자세 · 도구 · 소품
 				var tex: Texture2D = PixelArt.servant(p.id, String(p.get("gender", "")))
@@ -6276,6 +6361,8 @@ class PeopleLayer extends Control:
 				_head_mark(pos, cs, head)
 			if head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만
 				pass
+			elif int(p.id) == _bond_other:  # 고른 사람의 ♥ 상대 (C-256): 머리 위 작은 분홍 ♥
+				_heart(pos + Vector2(0, -cs * 2.3), cs * 0.15, Color(1.0, 0.45, 0.65))
 			elif guest == "wait":  # 자리를 기다림 (C-213): 머리 위 작은 시계
 				var clock: Vector2 = pos + Vector2(0, -cs * 2.35)
 				draw_circle(clock, cs * 0.2, Color(0.98, 0.95, 0.86))
@@ -6297,6 +6384,7 @@ class PeopleLayer extends Control:
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 2.15), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 1.0)  # C-178: 16×32 몸 가운데
 		_draw_sleepers(t, grid, cs, sleepers)
+		_draw_bond_hearts(t, grid, cs)
 		WorkMotion.draw_pops(self, cs / 16.0, func(uid: int) -> Vector2:  # 생산 +n (C-179): 그 건물 첫 일꾼 머리 위
 			if not seats.has(uid) or t.by_uid(uid).is_empty():
 				return Vector2.INF
@@ -6746,9 +6834,9 @@ class PeopleLayer extends Control:
 			_spots["c:" + unit_id] = pos - Vector2(0, cs * 0.75)
 
 
-	## 머리 위 아이콘 (C-158, 배고픔 · 굶주림 빼고): 떠날 마음 ⚠ (깜빡) · 심한 빈혈 · 빈혈 (핏방울) · 쓰러짐 💤 · 원망 💢 · 겁먹음 (떨림) · 경애 ♥
+	## 머리 위 아이콘 (C-158, 배고픔 · 굶주림 빼고): 떠날 마음 ⚠ (깜빡) · 심한 빈혈 · 빈혈 (핏방울) · 쓰러짐 💤 · 원망 💢 · 겁먹음 (떨림) · 경애 👍 (♥는 서로 좋아하는 사이에만, C-256)
 	const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "strike": ["✊", Color(1.0, 0.8, 0.4)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
-		"down": ["💤", Color(0.8, 0.85, 1.0)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["♥", Color(1.0, 0.55, 0.7)]}
+		"down": ["💤", Color(0.8, 0.85, 1.0)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["👍", Color(0.7, 0.95, 0.6)]}
 
 	func _head_mark(foot: Vector2, cs: float, key: String) -> void:
 		var mark: Array = HEAD_MARKS.get(key, [])

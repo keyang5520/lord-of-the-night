@@ -708,9 +708,12 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var notes: PackedStringArray = ["자리: " + book.place_text(b.uid)]
 	if living.is_empty() and guests.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
-	elif beds == 2 or data.rooms > 1:
-		notes.append(("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)")
-			+ (" · 둘이 살면 기분 %+d" % _t.rules.home_together_mood if beds == 2 and data.rooms <= 1 else ""))
+	elif _t.life != null:  # ♥인 둘이 같이 살면 쌍마다 한 줄, 아니면 줄 없음 (C-256)
+		for pair: Array in _t.life.bond_pairs():
+			var x: Dictionary = book.by_id(int(pair[0]))
+			var y: Dictionary = book.by_id(int(pair[1]))
+			if int(x.home) == int(b.uid) and int(y.home) == int(b.uid):
+				notes.append("♥ %s %s · 기분 %+d" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, _t.rules.home_together_mood])
 	if _t.wages.upkeep_of(b) > 0:
 		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), " — 오늘은 못 내서 집 기분 보너스 없음" if _t.wages.upkeep_short(b) else ""])
 	var about := _text("\n".join(notes), 12, CozyTheme.INK2)
