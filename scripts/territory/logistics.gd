@@ -989,7 +989,7 @@ func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 			_clear_task(a)
 			return
 		_turn(a, _site_spots(site))
-		var fast: float = 1.0 + t.masterwork(shop)  # 떠돌이 건축가 (C-054): 건설 ×2 (후계자 ×1.5)
+		var fast: float = 1.0 + t.masterwork(shop)  # 떠돌이 건축가 (C-054): 건설 ×2 (배운 장인 ×1.5)
 		if t.book.site_helped(int(site.uid)):  # 공사 거들기 (C-160): 노는 영지민이 거들면 +20%
 			fast *= 1.0 + _rules().helper_build_bonus
 		if t.add_build_work(site, a.eff * _star(a, "build") * fast):
@@ -1121,7 +1121,7 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	elif b.id == "lumber_yard" and t.special(b, "wolf_child"):  # 루 감독: 나무 ×2 (C-059 7장)
 		times = _rules().supervise_wood
 	var amount: int = times * int(_rules().produce_amount.get(b.id, 1))
-	# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 어부 생선 · 숲의 노파 나무 ×2 (후계자는 50%로) · 드워프식 용광로 강철 ×1.5
+	# 명품 (C-054): 화덕장이 강철 · 제분 장인 밀가루 · 늑대인간 어부 생선 · 숲의 노파 나무 ×2 (배운 장인은 50%로) · 드워프식 용광로 강철 ×1.5
 	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "fishing_hut", "lumber_yard"] else 0.0
 	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
 		bonus += _rules().furnace_iron + t.level_bonus("blast_furnace")

@@ -273,7 +273,7 @@ extends Resource
 @export var tax_heavy_scale: int = -1
 @export var tax_light_days: int = 3
 @export var tax_light_scale: int = 1
-## 06:00 급료: 숙련 · 장인 (★4부터) 일당 · 감독관 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
+## 06:00 급료: 숙련공 ★3 · 달인 ★4 · 장인 ★5 일당 (★4부터 wage_master) · 감독관 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
 @export var wage_skilled: int = 4
 @export var wage_master: int = 6
 @export var wage_supervisor_per_star: int = 2
@@ -853,15 +853,19 @@ extends Resource
 ## 장인의 공방 (설계도): 영지민 경험 ×1.5
 @export var workshop_exp_mult: float = 1.5
 ## ★3 숙련이 되면 고르는 특성 후보 (2개를 보여 줌)
+## C-258: 가장 높은 솜씨 ★마다 이름 (이름 옆 글자 · 움막 · 판자집 −5). 밤에 데려오는 장인의 솜씨 ★ · 손재주 특성은 ★4까지
+@export var rank_names: Dictionary = {3: "숙련공", 4: "달인", 5: "장인"}
+@export var artisan_skill: int = 5
+@export var handy_max: int = 4
 @export var skilled_traits: PackedStringArray = PackedStringArray(["diligent", "sturdy", "handy", "chatty"])
-## 장인 (밤에서만, 한 종류 한 명): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
+## 장인 ★5 (밤에서만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
 @export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
 	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
 	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "lumber_yard", "wood"]}
 ## 장인 포로: 설득 +30%p · 마시면 피 +40 · 하루 지나면 정체 공개
 @export var artisan_persuade_bonus: float = 0.3
 @export var artisan_blood: int = 40
-## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3 (후계자는 절반)
+## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3 (영지에서 배운 장인은 절반)
 @export var masterwork_tax: float = 0.5
 @export var nun_suspicion: int = 3
 @export var crone_sapling: float = 3.0

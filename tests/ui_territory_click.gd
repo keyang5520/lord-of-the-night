@@ -370,6 +370,7 @@ func _run() -> void:
 	await _test_people_count(scene)
 	await _test_resident_manager(scene)
 	await _bond_ui(scene)
+	await _rank_ui(scene)
 	await _click(_rect(manager.find_child("HeaderChip_homeless", true, false)).get_center())
 	await process_frame
 	_check(scene._side_view == "residents" and scene._resident_filter == "homeless" and (manager.find_child("Filter_homeless", true, false) as Button).button_pressed, "노숙 칩 클릭 → 노숙인 사람만 (거르기 버튼 「노숙」 켜짐)")
@@ -1903,6 +1904,64 @@ func _bond_ui(scene: Control) -> void:
 	for q in t.book.people:
 		q.spouse = int(saved_spouse.get(int(q.id), 0))
 	scene._close_selection()
+	scene._side_view = "residents"
+	scene._refresh()
+	await process_frame
+
+
+## 이름 옆 「★3 숙련공」 (C-258): 관리창 줄 · 상세 · 상태창 · 고르는 목록 · 건물 창 카드
+func _rank_ui(scene: Control) -> void:
+	print("[★3 숙련공 · ★4 달인 · ★5 장인 C-258]")
+	var manager: ResidentManager = scene._manager
+	var t: TerritoryLogic = scene._t
+	var p: Dictionary = t.book.people[0]
+	var saved: Dictionary = p.skills.duplicate()
+	var saved_paid: bool = bool(p.get("paid", false))
+	p.skills = {"wood": 3}
+	p.paid = false
+	scene._refresh()
+	await process_frame
+	var mark: Label = manager.find_child("RowRank_%d" % int(p.id), true, false) as Label
+	var row: Button = manager.find_child("ResidentRow_%d" % int(p.id), true, false) as Button
+	_check(mark != null and mark.text == "★3 숙련공" and row != null and row.tooltip_text.contains("★3 숙련공: 아직 품삯 없음 · 움막 · 판자집을 싫어함 (기분 −5)"),
+		"관리창: 이름 옆 「★3 숙련공」 · 툴팁 (%s)" % (row.tooltip_text.split("\n")[-1] if row != null else "?"))
+	var plain: Dictionary = t.book.people[1]
+	_check(t.book.rank_label(plain) != "" or manager.find_child("RowRank_%d" % int(plain.id), true, false) == null, "★2 이하는 글자 없음")
+	manager.pick = int(p.id)
+	manager.refresh()
+	await process_frame
+	var detail: Label = manager.find_child("DetailRank", true, false) as Label
+	_check(detail != null and detail.text == "★3 숙련공", "관리창 상세: 이름 옆 「★3 숙련공」")
+	p.skills = {"wood": 4}
+	p.paid = true
+	scene._select_person("p:%d" % int(p.id))
+	await process_frame
+	var status: Label = scene._side.find_child("RankMark", true, false) as Label
+	_check(status != null and status.text == "★4 달인 · 품삯 %d" % t.wages.wage_of(p) and status.tooltip_text.begins_with("품삯 하루 금화 %d" % t.wages.wage_of(p)),
+		"상태창: 이름 옆 「%s」" % (status.text if status != null else "없음"))
+	scene._close_selection()
+	if int(p.home) != 0:  # 사는 집 창: 카드 이름 아래 한 줄
+		scene._selected_uid = int(p.home)
+		scene._refresh()
+		await process_frame
+		var card: Label = scene._side.find_child("CardRank_%d" % int(p.id), true, false) as Label
+		_check(card != null and card.text == "★4 달인", "집 창 카드: 이름 아래 「★4 달인」")
+		scene._close_selection()
+	var work: Dictionary = {}
+	for b: Dictionary in t.buildings:
+		if t.book.free_seats(b) > 0 and int(b.get("days_left", 0)) <= 0 and not String(b.id) in ["hovel", "house", "dormitory", "big_house"]:
+			work = b
+			break
+	if not work.is_empty():
+		scene._picker.open(int(work.uid), "hands")
+		await process_frame
+		var pick: Button = scene._picker.find_child("Pick_%d" % int(p.id), true, false) as Button
+		var pick_rank: Label = pick.find_child("PickRank", true, false) as Label if pick != null else null
+		_check(pick == null or (pick_rank != null and pick_rank.text == "★4 달인"), "고르는 목록: 이름 옆 「★4 달인」 (%s)" % work.id)
+		scene._picker.hide_list()
+	p.skills = saved
+	p.paid = saved_paid
+	manager.pick = 0
 	scene._side_view = "residents"
 	scene._refresh()
 	await process_frame

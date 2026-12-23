@@ -4583,7 +4583,7 @@ func _random_visitor() -> String:
 
 func _welcome_visitor(skill: String, artisan: String) -> void:
 	var p: Dictionary = territory.book.make("migrant")
-	p.skills = {skill: 4 if artisan != "" else 3}
+	p.skills = {skill: territory.rules.artisan_skill if artisan != "" else 3}  # 장인 ★5 (C-258) · 숙련 ★3
 	if artisan != "":
 		p.artisan = artisan
 		p.grade = "artisan"

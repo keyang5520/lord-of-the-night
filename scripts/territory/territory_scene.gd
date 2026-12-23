@@ -3859,15 +3859,22 @@ func _resident_view(id: int) -> void:
 	var head: HBoxContainer = parts[0]
 	var info: VBoxContainer = parts[1]
 	var name_row: HBoxContainer = parts[2]
-	if bool(p.get("paid", false)):  # 유급 (C-186)
-		var coin := Label.new()
-		coin.name = "PaidMark"
-		coin.text = "💰 %d" % _t.wages.wage_of(p)
-		coin.tooltip_text = "품삯 하루 금화 %d (06:00)%s" % [_t.wages.wage_of(p), "\n밀린 품삯 %d" % int(p.debt) if int(p.get("debt", 0)) > 0 else ""]
-		coin.mouse_filter = Control.MOUSE_FILTER_STOP
-		coin.add_theme_font_size_override("font_size", 13)
-		coin.add_theme_color_override("font_color", CozyTheme.WARN)
-		name_row.add_child(coin)
+	var rank: String = book.rank_label(p)
+	var paid: bool = bool(p.get("paid", false))
+	if rank != "" or paid:  # 이름 옆 「★3 숙련공 · 품삯 4」 (C-258, 무급이면 「★3 숙련공」만)
+		var bits: PackedStringArray = []
+		if rank != "":
+			bits.append(rank)
+		if paid:
+			bits.append("품삯 %d" % _t.wages.wage_of(p))
+		var mark := Label.new()
+		mark.name = "RankMark"
+		mark.text = " · ".join(bits)
+		mark.tooltip_text = (book.rank_tip(p) if rank != "" else "품삯 하루 금화 %d (06:00)" % _t.wages.wage_of(p)) + ("\n밀린 품삯 %d" % int(p.debt) if int(p.get("debt", 0)) > 0 else "")
+		mark.mouse_filter = Control.MOUSE_FILTER_STOP
+		mark.add_theme_font_size_override("font_size", 11)
+		mark.add_theme_color_override("font_color", CozyTheme.WARN)
+		name_row.add_child(mark)
 	var hunger: int = _t.hunger_stage(p)
 	if hunger > 0:  # 배고픔 표정 (C-015)
 		var hungry := _row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
@@ -4075,10 +4082,10 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 	for skill: String in p.get("exp", {}):
 		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
 	_side_label("%s%s%s" % [book.grade_text(p), " · " + String(p.title) if String(p.get("title", "")) != "" else "", " · 경험 " + " · ".join(exp_parts) if not exp_parts.is_empty() else ""], 13)
-	for trait_id: String in p.get("trait_offer", []):  # 숙련 특성 고르기 (C-054)
+	for trait_id: String in p.get("trait_offer", []):  # ★3 특성 고르기 (C-054)
 		var pick := Button.new()
 		pick.name = "Trait_" + trait_id
-		pick.text = "숙련 특성: %s — %s" % [book.table.trait_name(trait_id), book.table.trait_desc(trait_id)]
+		pick.text = "★3 특성: %s — %s" % [book.table.trait_name(trait_id), book.table.trait_desc(trait_id)]
 		pick.pressed.connect(func() -> void:
 			book.choose_trait(p, trait_id)
 			_refresh())
@@ -4390,7 +4397,7 @@ func _show_audience() -> void:
 		if choice == "skip":
 			button.text = "세바스에게 맡긴다 (돌려보냄, 기분 −2)"
 		else:
-			button.text = "%s  (%s)" % [data.get(choice, ""), data.get(choice + "_tip", "")]
+			button.text = "%s  (%s)" % [data.get(choice, ""), String(data.get(choice + "_tip", "")).format({"wage_skilled": _t.rules.wage_skilled, "wage_master": _t.rules.wage_master})]
 		button.pressed.connect(func() -> void:
 			_prompt.text = _t.castle.answer_petition(0, choice)
 			_show_audience()

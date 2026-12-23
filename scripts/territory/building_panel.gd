@@ -525,9 +525,10 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(line)
 	var flashing: Array[Button] = []
+	var ranked: bool = hands.any(func(q: Dictionary) -> bool: return _t.book.rank_label(q) != "")  # 카드 줄에 한 명이라도 있으면 글자 줄 (C-258)
 	for i in limit:
 		if i < hands.size():
-			cards.add_child(_hand_card(b, hands[i]))
+			cards.add_child(_hand_card(b, hands[i], ranked))
 		else:
 			var empty: Control = _empty_card(b, data)
 			cards.add_child(empty)
@@ -590,7 +591,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 
 
 ## 일꾼 카드 (청록 얼굴 테두리): 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 빼기 (C-116). 이름 · 하는 일 · 피로 막대
-func _hand_card(b: Dictionary, p: Dictionary) -> Control:
+func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	var book: ResidentBook = _t.book
 	var card := _card("HandCard_%d" % int(p.id), CozyTheme.LINE, 1)
 	var col: VBoxContainer = card.get_child(0)
@@ -609,6 +610,8 @@ func _hand_card(b: Dictionary, p: Dictionary) -> Control:
 			scene.unseat_hand(p, b))
 	col.add_child(_center(slot))
 	col.add_child(_text(String(p.name), 12, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if ranked:
+		col.add_child(_rank_line(p))
 	var doing: Array = _doing(b, p)
 	col.add_child(_text(String(doing[0]), 10, doing[1], HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_fatigue_bar(int(p.fatigue)))
@@ -694,8 +697,9 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	cards.name = "HomeCards"
 	cards.add_theme_constant_override("h_separation", 6)
 	cards.add_theme_constant_override("v_separation", 6)
+	var ranked: bool = living.any(func(q: Dictionary) -> bool: return book.rank_label(q) != "")
 	for p in living:
-		cards.add_child(_resident_card(b, p))
+		cards.add_child(_resident_card(b, p, ranked))
 	for h in guests:
 		cards.add_child(_lodger_card(h))
 	for i in maxi(beds - living.size() - guests.size(), 0):
@@ -736,7 +740,18 @@ func _move_out(p: Dictionary, b: Dictionary) -> void:
 
 
 ## 사는 영지민 카드: 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 내보내기. 이름 · 성별 · 기분 · 피로 막대
-func _resident_card(b: Dictionary, p: Dictionary) -> Control:
+## 이름 아래 「★3 숙련공」 한 줄 (C-258). 안 붙는 사람은 빈 줄 (카드 높이를 맞춤)
+func _rank_line(p: Dictionary) -> Label:
+	var rank: String = _t.book.rank_label(p)
+	var line := _text(rank if rank != "" else " ", 10, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER)
+	line.name = "CardRank_%d" % int(p.id)
+	if rank != "":
+		line.tooltip_text = _t.book.rank_tip(p)
+		line.mouse_filter = Control.MOUSE_FILTER_STOP
+	return line
+
+
+func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	var gender: String = ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?")
 	var card := _card("HomeCard_%d" % int(p.id), CozyTheme.LINE, 1)
 	var col: VBoxContainer = card.get_child(0)
@@ -753,6 +768,8 @@ func _resident_card(b: Dictionary, p: Dictionary) -> Control:
 			_move_out(p, b))
 	col.add_child(_center(slot))
 	col.add_child(_text(String(p.name), 12, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	if ranked:
+		col.add_child(_rank_line(p))
 	col.add_child(_text("%s · 기분 %d" % [gender, _t.book.mood(p)], 10, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_fatigue_bar(int(p.fatigue)))
 	return card

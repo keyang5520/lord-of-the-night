@@ -1177,6 +1177,18 @@ func _test_artisans() -> void:
 	for i in 30:
 		t.book.daily_growth(report)
 	_check(int(p.skills.smith) == 4 and int(p.exp.smith) >= 300, "★4에서 멈춤: ★5는 장인 밑에서만 (경험 %d)" % int(p.exp.smith))
+	_check(report.any(func(l: String) -> bool: return l.ends_with("★4 — 달인이 됐습니다!")) and report.any(func(l: String) -> bool: return l.contains("★3 — 숙련공이 됐습니다! 「")) and t.book.rank_label(p) == "★4 달인",
+		"하루 보고: ★3 「숙련공이 됐습니다!」 · ★4 「달인이 됐습니다!」 · 이름 옆 「★4 달인」")
+	_check(not DawnAlerts.pick(report.filter(func(l: String) -> bool: return l.contains("★3 —"))).is_empty(), "새 ★3 보고 글로도 새벽 「특성을 골라 주세요」 알림")
+	# 손재주는 ★4까지 (C-258)
+	var handy: Dictionary = t.book.people[1]
+	handy.skills = {"wood": 4}
+	handy.trait_offer = ["handy", "sturdy"]
+	_check(t.book.choose_trait(handy, "handy") and int(handy.skills.wood) == 4, "손재주: ★4면 그대로 (★5는 장인 밑에서만)")
+	handy.skills = {"wood": 3}
+	handy.trait_offer = ["handy", "sturdy"]
+	handy.traits.erase("handy")
+	_check(t.book.choose_trait(handy, "handy") and int(handy.skills.wood) == 4, "손재주: ★3 → ★4")
 	# 장인 포로: 「?」 → 다음 날 공개 → 설득 → 영지민 장인
 	t.castle.add_artisan_prisoner("forge_master")
 	var q: Dictionary = t.castle.prisoners[-1]
@@ -1187,16 +1199,18 @@ func _test_artisans() -> void:
 	t.rules.persuade_base = 1.0
 	t.castle.prisoner_action(int(q.id), "persuade")
 	var master: Dictionary = t.book.people[-1]
-	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 4 and master.race == "dwarf", "설득 → 영지민 장인 (드워프 · 대장일 ★4)")
+	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 5 and master.race == "dwarf" and t.book.rank_label(master) == "★5 장인"
+		and t.book.grade_text(master) == "장인 ★5 · 드워프 화덕장이 · 명품", "설득 → 영지민 장인 (드워프 · 대장일 ★5 · 「★5 장인」, C-258)")
 	t.book.seat(master, int(smelter.uid))
 	_check(is_equal_approx(t.masterwork(smelter), 1.0) and t.book.master_of(smelter) == master, "맞는 건물(제련소)에 앉으면 명품")
 	t.steel = 0
 	t.logistics._produce_one(smelter, "day")
 	_check(t.steel == 2, "명품 제련소: 강철 ×2 (%d)" % t.steel)
 	t.book.daily_growth(report)
-	_check(int(p.skills.smith) == 5 and p.heir == "forge_master", "장인 밑에서 ★5 → 후계자")
+	_check(int(p.skills.smith) == 5 and p.heir == "forge_master" and t.book.rank_label(p) == "★5 장인" and t.book.grade_text(p) == "장인 ★5 · 드워프 화덕장이의 제자 · 명품 절반"
+		and report.any(func(l: String) -> bool: return l.ends_with("★5 — 장인이 됐습니다! %s의 제자라 명품 효과는 절반입니다." % master.name)), "장인 밑에서 ★5 → 영지에서 배운 장인 (%s)" % t.book.grade_text(p))
 	t.book.set_job(master, "")
-	_check(is_equal_approx(t.masterwork(smelter), 0.5), "장인이 없어도 후계자가 있으면 명품 절반")
+	_check(is_equal_approx(t.masterwork(smelter), 0.5), "데려온 장인이 없어도 배운 장인이 있으면 명품 절반")
 	# 설계도
 	var silk: int = t.logistics.stock("shadow_silk")
 	_check(t.build_lock("bat_nest").contains("설계도") and t.grant_blueprint(t.rng, "bat_nest") == "bat_nest" and t.build_lock("bat_nest") == "", "설계도를 얻으면 그 건물이 열림 (영지에 하나)")
@@ -1213,7 +1227,24 @@ func _test_artisans() -> void:
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.blueprint_mats.has("bat_nest"), "재료 받은 기록 저장")
 	var cp: Dictionary = copy.book.by_id(int(p.id))
-	_check(int(cp.exp.smith) == int(p.exp.smith) and cp.heir == "forge_master" and copy.blueprints.has("bat_nest"), "경험 · 후계자 · 설계도 저장")
+	_check(int(cp.exp.smith) == int(p.exp.smith) and cp.heir == "forge_master" and copy.blueprints.has("bat_nest"), "경험 · 배운 장인 · 설계도 저장")
+	# 옛 저장: 밤에 데려온 장인 ★4 → ★5 (C-258)
+	var old: Dictionary = t.to_dict()
+	for raw: Dictionary in old.book.people:
+		if String(raw.get("artisan", "")) != "":
+			raw.skills = {"smith": 4}
+	var back := TerritoryLogic.from_dict(t.map, t.rules, old)
+	_check(int(back.book.by_id(int(master.id)).skills.smith) == 5 and back.book.rank_label(back.book.by_id(int(master.id))) == "★5 장인", "옛 저장의 장인 ★4 → ★5")
+	# 이름 옆 별이 붙은 사람 ⇔ 움막에서 −5 (모두)
+	t.buildings.append({"uid": 9301, "id": "hovel", "pos": Vector2i(30, 30), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	var same: bool = true
+	for who in t.book.people:
+		var home_was: int = int(who.home)
+		who.home = 9301
+		var poor: bool = t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집") and int(x.value) == t.rules.home_paid_poor_mood)
+		same = same and (poor == (t.book.rank_label(who) != ""))
+		who.home = home_was
+	_check(same, "이름 옆 별이 붙은 사람 ⇔ 움막에서 −5 (%d명 다)" % t.book.people.size())
 	# 밤의 전리품 (C-054): 📐 설계도 · 👤 찾아온 사람
 	var run := _field_run()
 	run.edict_offer = PackedStringArray(["blueprint:lord_hall", "visitor:farm", "visitor:wood:crone"])
@@ -1221,7 +1252,7 @@ func _test_artisans() -> void:
 	var before: int = run.territory.book.people.size()
 	_check(run.pick_spoil("blueprint:lord_hall") and run.territory.blueprints.has("lord_hall"), "설계도 전리품 → 그 건물 열림")
 	run.edict_offer = PackedStringArray(["visitor:wood:crone"])
-	_check(run.pick_spoil("visitor:wood:crone") and run.territory.book.people.size() == before + 1 and run.territory.book.people[-1].artisan == "crone", "찾아온 장인이 바로 영지민으로")
+	_check(run.pick_spoil("visitor:wood:crone") and run.territory.book.people.size() == before + 1 and run.territory.book.people[-1].artisan == "crone" and int(run.territory.book.people[-1].skills.wood) == 5, "찾아온 장인이 바로 영지민으로 (★5, C-258)")
 	var drawn: int = 0
 	for i in 40:
 		run.rng.seed = i
@@ -6165,12 +6196,19 @@ func _test_home_tiers() -> void:
 	t.life.couples = []
 	homes.hovel.level = 2
 	t.book.set_home(p, 9101)
-	_check(not has.call(p, "숙련공에겐 초라한 집", -5), "보통 사람은 판자집도 괜찮음")
-	p.paid = true
-	_check(has.call(p, "숙련공에겐 초라한 집", -5), "숙련공은 판자집에서 −5")
+	var p_skills: Dictionary = p.skills.duplicate()
+	p.skills = {"wood": 2, "cook": 1}
+	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and t.book.rank_label(p) == "", "★2는 판자집도 괜찮음 · 이름 옆 글자 없음")
+	for star: int in [3, 4, 5]:
+		p.skills = {"wood": 1, "cook": star}
+		var word: String = {3: "숙련공", 4: "달인", 5: "장인"}[star]
+		_check(has.call(p, "★%d %s에겐 초라한 집" % [star, word], -5) and t.book.rank_label(p) == "★%d %s" % [star, word] and not bool(p.get("paid", false)),
+			"★%d %s: 품삯이 없어도 판자집 −5 (C-258)" % [star, word])
+	homes.hovel.level = 1
+	_check(has.call(p, "★5 장인에겐 초라한 집", -5), "움막도 −5")
 	homes.hovel.level = 3
-	_check(not has.call(p, "숙련공에겐 초라한 집", -5) and has.call(p, "석조 주택", 7), "석조 주택이면 면제")
-	p.paid = false
+	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and has.call(p, "석조 주택", 7), "석조 주택이면 면제")
+	p.skills = p_skills
 	# 유지비
 	for x: Array in [["hovel", 1], ["house", 1], ["dormitory", 1], ["big_house", 1]]:
 		homes[x[0]].level = x[1]
@@ -6416,7 +6454,7 @@ func _test_wages() -> void:
 		"순이 가족이 밤사이 짐을 싸서 떠났습니다. (의심 70↑ · 기분 30↓)": ["떠남", "순이가 영지를 떠났습니다", ""],
 		"정비가 필요한 건물 2 (고칠 때까지 일 멈춤)": ["건물", "건물 2채가 부서졌습니다", "repair"],
 		"구출: 동료로 쓸 만했지만 길드가 없어 데려올 수 없었습니다.": ["동료", "구출: 동료로 쓸 만했지만 길드가 없어 데려올 수 없었습니다.", ""],
-		"한스: 벌목 ★3 — 숙련! 「나무꾼」. 특성 하나를 골라 주세요 (영지민 창).": ["숙련", "한스의 특성을 골라 주세요", "person"],
+		"한스: 벌목 ★3 — 숙련공이 됐습니다! 「나무꾼」. 특성 하나를 골라 주세요 (영지민 창).": ["숙련", "한스의 특성을 골라 주세요", "person"],
 	}
 	var news: Array[String] = ["여행자가 노래를 흥얼거렸습니다."]
 	news.append_array(wants.keys())

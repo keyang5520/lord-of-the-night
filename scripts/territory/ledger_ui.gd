@@ -256,7 +256,7 @@ func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), _detail(y, "spent"))
 	box.add_child(HSeparator.new())
 	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)
-	_row(box, "RowWages", "숙련공 품삯 (%d명)" % d.wage_list.size(), -int(d.wages), d.wage_list)
+	_row(box, "RowWages", "영지민 품삯 (%d명)" % d.wage_list.size(), -int(d.wages), d.wage_list)
 	_row(box, "RowSups", "감독관 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
 	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % d.upkeep_list.size(), -int(d.upkeep), d.upkeep_list)
 	if int(d.debt) > 0:

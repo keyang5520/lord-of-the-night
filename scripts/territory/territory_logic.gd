@@ -828,7 +828,7 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인의 후계자면 0.5, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인에게 배운 장인 (heir)이면 0.5, 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
@@ -2634,9 +2634,9 @@ func advance_day() -> Array[String]:
 	if not book.self_found.is_empty():  # 자발적 일손 · 공사 거들기 (C-160)
 		report.append("스스로 일을 찾은 영지민 %d명" % book.self_found.size())
 		book.self_found.clear()
-	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련 · 후계자
+	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련공 · 달인 · 배운 장인
 	book.daily_growth(report)
-	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (후계자 절반)
+	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (배운 장인 절반)
 		secret.add(-roundi(rules.nun_suspicion * masterwork_of("hospital")), "수녀")
 	if count_built("lord_hall") > 0 and day % rules.feast_every == 0:  # 영주의 연회장 (설계도): 7일마다 연회
 		var feast_more: int = roundi(level_bonus("lord_hall"))  # C-191

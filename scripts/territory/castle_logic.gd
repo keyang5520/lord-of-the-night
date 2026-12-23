@@ -230,11 +230,11 @@ func prisoner_action(id: int, action: String) -> String:
 				text += " 드워프들이 조금 누그러졌습니다. (북 영지 분노 −20)"
 		"persuade":
 			var chance: float = persuade_chance(p)
-			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★4
+			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★5 (C-258)
 				prisoners.erase(p)
 				var info: Array = r.artisans.get(p.artisan, ["장인", "", "smith"])
 				var made: Dictionary = _book().make("prisoner", "dwarf" if p.artisan == "forge_master" else ("werewolf" if p.artisan == "were_hunter" else "human"))
-				made.skills = {String(info[2]): 4}
+				made.skills = {String(info[2]): r.artisan_skill}
 				made.artisan = String(p.artisan)
 				made.grade = "artisan"
 				made.loyalty = 40

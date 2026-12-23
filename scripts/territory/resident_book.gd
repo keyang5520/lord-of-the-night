@@ -119,9 +119,9 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 		while p.skills.size() < count:
 			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if p.skills.is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
 			p.skills[skill] = 2 if race != "human" and p.skills.is_empty() else (1 if rng.randf() < 0.75 else 2)
-		if p.traits.has("handy"):
+		if p.traits.has("handy"):  # 손재주 +1은 ★4까지 (C-258: ★5는 장인 밑에서만)
 			var first: String = p.skills.keys()[0]
-			p.skills[first] = mini(p.skills[first] + 1, _rules().skill_star_max)
+			p.skills[first] = maxi(int(p.skills[first]), mini(int(p.skills[first]) + 1, _rules().handy_max))
 	# 좋아하는 음식 (C-059 6장): 식당 요리 / 빵, 반반
 	p.favorite = String(special.get("favorite", "bread" if rng.randf() < 0.5 else "canteen"))
 	match origin:
@@ -784,7 +784,7 @@ func master_of(b: Dictionary) -> Dictionary:
 	return {}
 
 
-## 하루 끝 (advance_day): 칸에서 일한 사람마다 그 일의 경험 +10 → ★ 오름 · ★3 숙련 (특성 2개 중 1개 · 직함) · ★5 후계자 (장인 밑에서만)
+## 하루 끝 (advance_day): 칸에서 일한 사람마다 그 일의 경험 +10 → ★ 오름 · ★3 숙련공 (특성 2개 중 1개 · 직함) · ★4 달인 · ★5 장인 (장인 밑에서만, C-258)
 func daily_growth(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -819,15 +819,19 @@ func daily_growth(report: Array[String]) -> void:
 				while offer.size() < 2 and not pool.is_empty():
 					offer.append(pool.pop_at(_rng().randi_range(0, pool.size() - 1)))
 				p.trait_offer = offer
-				report.append("%s: %s ★3 — 숙련! 「%s」. 특성 하나를 골라 주세요 (영지민 창)." % [p.name, label, p.title])
+				report.append("%s: %s ★3 — 숙련공이 됐습니다! 「%s」. 특성 하나를 골라 주세요 (영지민 창)." % [p.name, label, p.title])
+			elif star == 3:
+				report.append("%s: %s ★3 — 숙련공이 됐습니다!" % [p.name, label])
 			elif star == 5 and under:
 				p.heir = String(master.artisan)
-				report.append("%s: %s ★5 — %s의 후계자가 됐습니다 (스승 효과 절반)." % [p.name, label, master.name])
+				report.append("%s: %s ★5 — 장인이 됐습니다! %s의 제자라 명품 효과는 절반입니다." % [p.name, label, master.name])
+			elif star == 4:
+				report.append("%s: %s ★4 — 달인이 됐습니다!" % [p.name, label])
 			else:
 				report.append("%s: %s ★%d" % [p.name, label, star])
 
 
-## 숙련 특성 고르기 (C-054): 제안된 2개 중 하나
+## ★3 특성 고르기 (C-054): 제안된 2개 중 하나. 손재주 +1은 ★4까지 (C-258)
 func choose_trait(p: Dictionary, trait_id: String) -> bool:
 	if not (p.get("trait_offer", []) as Array).has(trait_id):
 		return false
@@ -835,19 +839,45 @@ func choose_trait(p: Dictionary, trait_id: String) -> bool:
 	p.trait_offer = []
 	if trait_id == "handy" and not p.skills.is_empty():
 		var first: String = p.skills.keys()[0]
-		p.skills[first] = mini(int(p.skills[first]) + 1, _rules().skill_star_max)
+		p.skills[first] = maxi(int(p.skills[first]), mini(int(p.skills[first]) + 1, _rules().handy_max))
 	return true
 
 
-## 장인 종류 이름 (「?」면 아직 모름)
+## 등급 줄 (상태창 「기분」 탭, C-258): 숙련공 ★3 · 달인 ★4 · 장인 ★5 · 드워프 화덕장이 · 명품 / … 의 제자 · 명품 절반
 func grade_text(p: Dictionary) -> String:
 	if String(p.get("artisan", "")) != "":
-		return "장인 · " + String(_rules().artisans.get(p.artisan, [p.artisan])[0])
+		return "장인 ★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
 	if String(p.get("heir", "")) != "":
-		return "후계자 (%s)" % String(_rules().artisans.get(p.heir, [p.heir])[0])
-	if String(p.get("grade", "")) == "skilled":
-		return "숙련"
+		return "장인 ★%d · %s의 제자 · 명품 절반" % [top_star(p), String(_rules().artisans.get(p.heir, [p.heir])[0])]
+	if rank_name(p) != "":
+		return "%s ★%d" % [rank_name(p), top_star(p)]
 	return "보통"
+
+
+## 가장 높은 솜씨 ★ (C-258: 이름 옆 별 · 움막 −5를 가르는 별)
+static func top_star(p: Dictionary) -> int:
+	var top: int = 0
+	for key: String in p.get("skills", {}):
+		top = maxi(top, int(p.skills[key]))
+	return top
+
+
+## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 ""
+func rank_name(p: Dictionary) -> String:
+	return String(_rules().rank_names.get(top_star(p), ""))
+
+
+## 이름 옆 글자: 「★3 숙련공」 (없으면 "")
+func rank_label(p: Dictionary) -> String:
+	var name: String = rank_name(p)
+	return "★%d %s" % [top_star(p), name] if name != "" else ""
+
+
+## 이름 옆 글자 툴팁: 「품삯 하루 금화 4 · 움막 · 판자집을 싫어함 (기분 −5)」
+func rank_tip(p: Dictionary) -> String:
+	var t: TerritoryLogic = _terr()
+	var wage: int = t.wages.wage_of(p) if t != null and t.wages != null else 0
+	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % ["품삯 하루 금화 %d" % wage if wage > 0 else "아직 품삯 없음", _rules().home_paid_poor_mood]).replace("-", "−")
 
 
 func seated(uid: int, phase: String = "") -> Array[Dictionary]:
@@ -1023,8 +1053,8 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
 		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):  # ♥인 둘이 같은 집 (C-256, 집 종류 · 사람 수 상관없음)
 			list.append({"text": "♥ %s 함께 삶" % BattleTypes.josa(String(by_id(int(bond.id)).name), "과", "와"), "value": r.home_together_mood})
-		if poor_home(b) and bool(p.get("paid", false)):
-			list.append({"text": "숙련공에겐 초라한 집", "value": r.home_paid_poor_mood})
+		if poor_home(b) and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
+			list.append({"text": "%s에겐 초라한 집" % rank_label(p), "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
 	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)
 		var data: BuildingData = src.data
@@ -1686,6 +1716,11 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 		for id in p.get(kind, []):
 			ids.append(int(id))
 		p[kind] = ids
+	var artisan: String = String(p.get("artisan", ""))
+	if artisan != "" and p.has("skills"):  # 옛 저장 (C-258 전): 밤에 데려온 장인은 ★4 → ★5
+		var art_skill: String = String(_rules().artisans.get(artisan, ["", "", ""])[2])
+		if art_skill != "" and p.skills.has(art_skill):
+			p.skills[art_skill] = maxi(int(p.skills[art_skill]), _rules().artisan_skill)
 	if not p.has("spouse"):
 		p._old_spouse = true  # load_dict가 옛 부부를 되살림 (C-256)
 	p.spouse = int(p.get("spouse", 0))

@@ -169,8 +169,11 @@ func _fill_hands(b: Dictionary) -> void:
 		var tip: String = "피로 %d (%s) · 이 건물 효율 %d%%" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))],
 			roundi(book.work_power(p, b) * 100)]
 		var resting: bool = int(p.get("work_pref", 0)) == 0  # 노는 사람 = 맨 위 (pick_list), 초록 「쉬는 중」 (C-116)
-		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, "★".repeat(stars) if stars > 0 else "—", int(p.fatigue),
-			tip + ("\n" + reason if reason != "" else ""), reason != "", resting)
+		var skill_name: String = String(book.table.skills.get(skill, skill)) if skill != "" else ""  # 이 건물 일 솜씨 이름 + 별 (C-258: 이름 옆 별과 헷갈리지 않게)
+		var mark: String = ("%s %s" % [skill_name, "★".repeat(stars) if stars > 0 else "—"]).strip_edges()
+		var rank: String = book.rank_label(p)
+		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, mark, int(p.fatigue),
+			tip + ("\n" + reason if reason != "" else "") + ("\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""), reason != "", resting, "쉬는 중", rank)
 		row.pressed.connect(func() -> void:
 			if book.seat_from_list(p, b):
 				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
@@ -212,8 +215,9 @@ func _fill_home(b: Dictionary) -> void:
 		var tip: String = "피로 %d (%s) · 이 집으로 오면 기분 %+d" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))], int(e.mood)]
 		if not (e.reasons as Array).is_empty():
 			tip += "\n" + ", ".join(e.reasons)
+		var rank: String = t.book.rank_label(p)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), "" if homeless else t.home_name(t.by_uid(int(p.home))), "기분 %+d" % int(e.mood), int(p.fatigue),
-			tip, false, homeless, "노숙 중")
+			tip + ("\n%s: %s" % [rank, t.book.rank_tip(p)] if rank != "" else ""), false, homeless, "노숙 중", rank)
 		row.pressed.connect(func() -> void:
 			if t.book.set_home(p, int(b.uid)):
 				scene._prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
@@ -260,7 +264,7 @@ func _fill_supervise(b: Dictionary) -> void:
 
 
 ## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
-func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중") -> Button:
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "") -> Button:
 	var t: TerritoryLogic = scene._t
 	var button := Button.new()
 	button.name = row_name
@@ -279,8 +283,17 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(name_box)
 	name_box.add_child(_text(who, 13, CozyTheme.INK))
-	if where != "":
-		name_box.add_child(_text(where, 10, DIM))
+	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258): 안 자름
+		var rank_mark: Label = _text(rank, 11, CozyTheme.WARN)
+		rank_mark.name = "PickRank"
+		name_box.add_child(rank_mark)
+	if where != "":  # 있는 곳은 모자라면 말줄임
+		var at: Label = _text(where, 10, DIM)
+		at.clip_text = true
+		at.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		at.custom_minimum_size.x = 12
+		name_box.add_child(at)
 	if resting:
 		var tag: Label = _text(rest_text, 10, REST_COLOR)
 		tag.name = "RestTag"

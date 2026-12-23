@@ -320,7 +320,7 @@ func _run() -> void:
 	_scene._report_box.visible = false
 	_scene._select_person("p:%d" % int(p.id))
 	await _frames(4)
-	_check(_find("PaidMark") != null and _find("SendAway") != null, "상태창: 💰 · [떠나보내기]")
+	_check(_find("RankMark") != null and String((_find("RankMark") as Label).text).contains("품삯") and _find("SendAway") != null, "상태창: 이름 옆 「★3 숙련공 · 품삯 n」 · [떠나보내기] (C-258)")
 	await _shot("resident")
 	people = t.book.people.size()
 	await _press("SendAway")

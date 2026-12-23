@@ -111,21 +111,19 @@ func daily_scale() -> void:
 
 # ── 급료 · 유지비 ─────────────────────────────────────
 
-## 이 영지민의 일당 (무급 0 · 숙련 2 · 장인 ★4부터 3)
+## 이 영지민의 일당 (무급 0 · 숙련공 wage_skilled · 달인 · 장인 wage_master)
 func wage_of(p: Dictionary) -> int:
 	if not bool(p.get("paid", false)):
 		return 0
-	return _terr().rules.wage_master if _is_master(p) else _terr().rules.wage_skilled
+	return _terr().rules.wage_master if _top_wage(p) else _terr().rules.wage_skilled
 
 
 static func _top_star(p: Dictionary) -> int:
-	var top: int = 0
-	for key: String in p.get("skills", {}):
-		top = maxi(top, int(p.skills[key]))
-	return top
+	return ResidentBook.top_star(p)
 
 
-static func _is_master(p: Dictionary) -> bool:
+## 높은 품삯 (wage_master): 장인 또는 ★4 이상
+static func _top_wage(p: Dictionary) -> bool:
 	return String(p.get("grade", "")) == "artisan" or _top_star(p) >= 4
 
 

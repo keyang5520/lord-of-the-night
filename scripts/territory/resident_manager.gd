@@ -15,15 +15,15 @@ const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
 	["check", "", 24.0, false],
-	["name", "이름", 108.0, true],
+	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 숙련공 + ♥ (일터 · 집에서 가져옴)
 	["state", "상태", 32.0, false],
 	["attitude", "태도", 76.0, false],
-	["work", "일터", 116.0, true],
+	["work", "일터", 88.0, true],
 	["skill", "솜씨", 82.0, true],
 	["mood", "기분", 54.0, true],
 	["fatigue", "피로", 54.0, true],
 	["hunger", "배고픔", 54.0, true],
-	["home", "집", 80.0, true],
+	["home", "집", 52.0, true],
 	["go", "", 30.0, false],
 ]
 const GAP: int = 4
@@ -519,9 +519,10 @@ func _row(p: Dictionary, mood: int) -> Button:
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
 	var bond_text: String = t.life.bond_text(p)
-	button.tooltip_text = "%s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+	var rank: String = book.rank_label(p)
+	button.tooltip_text = "%s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s%s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
 		book.table.races.get(p.race, p.race), "\n" + bond_text if bond_text != "" else "", mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
-		", ".join(skills) if not skills.is_empty() else "없음"]
+		", ".join(skills) if not skills.is_empty() else "없음", "\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""]
 	button.pressed.connect(func() -> void:
 		pick = id
 		refresh())
@@ -564,6 +565,13 @@ func _row(p: Dictionary, mood: int) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
+	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258)
+		var rank_mark := Label.new()
+		rank_mark.name = "RowRank_%d" % id
+		rank_mark.text = rank
+		rank_mark.add_theme_font_size_override("font_size", 11)
+		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
+		name_cell.add_child(rank_mark)
 	if bond_text != "":  # 이름 옆 ♥ (C-256)
 		var heart := Label.new()
 		heart.name = "RowHeart_%d" % id
@@ -866,7 +874,22 @@ func _fill_detail(mood: int) -> void:
 	name_label.name = "DetailName"
 	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
 	name_label.add_theme_font_size_override("font_size", 18)
-	info.add_child(name_label)
+	var rank: String = book.rank_label(p)
+	if rank == "":
+		info.add_child(name_label)
+	else:  # 이름 옆 「★3 숙련공」 (C-258)
+		var name_line := HBoxContainer.new()
+		name_line.add_theme_constant_override("separation", 6)
+		name_line.add_child(name_label)
+		var rank_mark := Label.new()
+		rank_mark.name = "DetailRank"
+		rank_mark.text = rank
+		rank_mark.tooltip_text = book.rank_tip(p)
+		rank_mark.mouse_filter = Control.MOUSE_FILTER_STOP
+		rank_mark.add_theme_font_size_override("font_size", 11)
+		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
+		name_line.add_child(rank_mark)
+		info.add_child(name_line)
 	var sub := Label.new()
 	sub.text = "%s · %s" % [table.ages.get(p.age, p.age), table.races.get(p.race, p.race)]
 	sub.add_theme_font_size_override("font_size", 12)
