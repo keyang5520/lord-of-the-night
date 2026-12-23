@@ -18,6 +18,8 @@ const TERRITORY_SCENE: String = "res://scenes/territory/territory.tscn"
 const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
 ## 1막 끝 화면 (C-119): 결전 승리 엔딩 · 들킨 영주 · 반격 패배
 const ENDING_SCENE: String = "res://scenes/ui/ending.tscn"
+## 귀환 보상 화면 (C-055)
+const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 const SAVE_PATH: String = "user://save.json"
 ## 밤 지도: 핀 하나를 끝낼 때마다 중단 저장 (field-play.md 8장). 귀환하거나 쓰러지면 지움
 const SUSPEND_PATH: String = "user://suspend.json"
@@ -144,9 +146,8 @@ func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 	field = null
 	night_map = null
 	field_encounter = null
-	for path in [SUSPEND_PATH, DAWN_PATH, MANUAL_PATH]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
+	for path: String in [SUSPEND_PATH, DAWN_PATH, MANUAL_PATH]:
+		_remove_save(path)
 	save_run()
 
 
@@ -166,6 +167,10 @@ func field_scene() -> String:
 
 ## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
 func run_scene() -> String:
+	if run != null and run.is_field() and run.act_over != "":  # 1막이 끝난 저장 (C-224): 엔딩 · 「1막 완료」 화면
+		return ENDING_SCENE
+	if run != null and run.reward_pending:  # 귀환 정산 도중에 끈 저장 (C-224): 보상 화면부터
+		return REWARD_SCENE
 	if run != null and run.prologue:
 		return TERRITORY_SCENE  # 0일 낮부터
 	if run != null and run.is_field() and run.night_done and run.picks_left == 0:
@@ -177,19 +182,89 @@ func run_scene() -> String:
 	return field_scene() if run != null and run.is_field() else BATTLE_SCENE
 
 
-## 저장 파일에서 이어하기. 밤 지도 중단 저장이 있으면 그 핀에서. 파일이 없거나 깨졌으면 false
+# ── 저장 파일 (C-224) ─────────────────────────────────
+# 쓰다가 꺼져도 남도록: 옆 파일 (.tmp)에 다 쓴 뒤 이름을 바꾸고, 바로 앞 저장은 .bak으로 남긴다.
+
+## 저장 하나를 안전하게 씀. 못 쓰면 false (앞 저장은 그대로)
+func _write_save(path: String, text: String) -> bool:
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		push_error("저장 실패: %s" % FileAccess.get_open_error())
+		return false
+	file.store_string(text)
+	file.flush()
+	var failed: bool = file.get_error() != OK
+	file.close()
+	if failed:
+		push_error("저장 실패: 파일을 끝까지 쓰지 못함 (%s)" % path)
+		DirAccess.remove_absolute(path + ".tmp")
+		return false
+	if not _parse_save(path).is_empty():  # 깨진 저장으로 멀쩡한 .bak을 덮지 않음
+		if FileAccess.file_exists(path + ".bak"):
+			DirAccess.remove_absolute(path + ".bak")
+		DirAccess.rename_absolute(path, path + ".bak")
+	elif FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
+		return true
+	push_error("저장 실패: 이름을 바꾸지 못함 (%s)" % path)
+	return false
+
+
+## 저장 파일을 읽음. 없거나 · 깨졌거나 · 지금 버전에서 못 여는 저장이면 {}
+func _parse_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()  # parse_string()은 깨진 파일마다 엔진 오류를 찍음
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return {}
+	var data: Dictionary = json.data
+	if int(data.get("version", 0)) != RunState.SAVE_VERSION or not ResourceLoader.exists(String(data.get("plan", RUN_PLAN))):
+		return {}
+	return data
+
+
+## 이 저장으로 실제 읽을 파일: 그 파일 → (바꿔치기 도중에 꺼졌으면) .tmp → (깨졌으면) 바로 앞 저장 .bak. 없으면 ""
+func _readable_save(path: String) -> String:
+	if not _parse_save(path).is_empty():
+		return path
+	if not _parse_save(path + ".tmp").is_empty():
+		return path + ".tmp"
+	if (FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp")) and not _parse_save(path + ".bak").is_empty():
+		return path + ".bak"
+	return ""
+
+
+func _remove_save(path: String) -> void:
+	for each: String in [path, path + ".tmp", path + ".bak"]:
+		if FileAccess.file_exists(each):
+			DirAccess.remove_absolute(each)
+
+
+## 「이어하기」가 읽을 저장: 밤 중단 저장 → 자동 저장 → (둘 다 못 열면) 마지막 새벽 · 직접 저장 중 나중 것. 없으면 ""
+func _continue_path() -> String:
+	for path: String in [SUSPEND_PATH, SAVE_PATH]:
+		if _readable_save(path) != "":
+			return path
+	var best: String = ""
+	var best_time: int = -1
+	for path: String in [DAWN_PATH, MANUAL_PATH]:
+		var real: String = _readable_save(path)
+		if real != "" and FileAccess.get_modified_time(real) > best_time:
+			best = path
+			best_time = FileAccess.get_modified_time(real)
+	return best
+
+
+## 저장 파일에서 이어하기. 밤 지도 중단 저장이 있으면 그 핀에서. 열 수 있는 저장이 없으면 false
 func load_run(path: String = "") -> bool:
 	if path == "":
-		path = SUSPEND_PATH if FileAccess.file_exists(SUSPEND_PATH) else SAVE_PATH
-	if not FileAccess.file_exists(path):
+		path = _continue_path()
+	var real: String = _readable_save(path) if path != "" else ""
+	if real == "":
 		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not parsed is Dictionary or int(parsed.get("version", 0)) != RunState.SAVE_VERSION:
-		return false
-	var plan_path: String = parsed.get("plan", RUN_PLAN)
-	if not ResourceLoader.exists(plan_path):
-		return false
-	run = RunState.from_dict(load(plan_path), parsed)
+	var parsed: Dictionary = _parse_save(real)
+	run = RunState.from_dict(load(String(parsed.get("plan", RUN_PLAN))), parsed)
 	run.rng.randomize()
 	selected_encounter = null
 	field = null
@@ -204,7 +279,7 @@ func load_run(path: String = "") -> bool:
 		night_map.witch = run.witch
 		night_map.rng.randomize()
 		field_region_chosen = true
-	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장)
+	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함
 		clear_suspend()
 	saved_mark = progress_mark()  # 불러온 그대로면 「저장 안 한 진행」 없음
 	return true
@@ -213,7 +288,8 @@ func load_run(path: String = "") -> bool:
 ## 밤에 영주가 쓰러짐 (햇빛 · 전투): 마지막 새벽으로 (없으면 마지막 저장 = 이 밤 출발). 중단 저장은 지움
 func load_last_dawn() -> bool:
 	clear_suspend()
-	return load_run(DAWN_PATH if FileAccess.file_exists(DAWN_PATH) and _saved_day(DAWN_PATH) <= _saved_day(SAVE_PATH) else SAVE_PATH)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
+	var dawn: bool = _readable_save(DAWN_PATH) != "" and _saved_day(DAWN_PATH) <= _saved_day(SAVE_PATH)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
+	return load_run(DAWN_PATH if dawn else SAVE_PATH) or load_run()
 
 
 ## 핀 하나를 끝낼 때마다 (field-play.md 8장): 런 + 지금 밤 지도
@@ -223,24 +299,18 @@ func save_suspend() -> bool:
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
 	data["night_map"] = night_map.to_dict()
-	var file := FileAccess.open(SUSPEND_PATH, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(data, "\t"))
-	return true
+	return _write_save(SUSPEND_PATH, JSON.stringify(data, "\t"))
 
 
 func clear_suspend() -> void:
-	if FileAccess.file_exists(SUSPEND_PATH):
-		DirAccess.remove_absolute(SUSPEND_PATH)
+	_remove_save(SUSPEND_PATH)
 
 
 ## 귀환한 새벽 자동 저장 (field.md 6장) + 사본 (밤에 쓰러지면 여기로)
 func save_dawn() -> void:
-	clear_suspend()
-	save_run()
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.copy_absolute(SAVE_PATH, DAWN_PATH)
+	if save_run():
+		clear_suspend()
+		_write_save(DAWN_PATH, FileAccess.get_file_as_string(SAVE_PATH))
 
 
 ## 해 질 녘 출발: 지역을 정하고 자동 저장 → 밤 (해 질 녘 준비 「출발」 · 영지 포탈 「예」 공통, screens.md ①⑱)
@@ -256,13 +326,10 @@ func depart_to_field(region_id: String) -> void:
 func save_run() -> bool:
 	if run == null:
 		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		push_error("저장 실패: %s" % FileAccess.get_open_error())
-		return false
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
-	file.store_string(JSON.stringify(data, "\t"))
+	if not _write_save(SAVE_PATH, JSON.stringify(data, "\t")):
+		return false
 	saved_mark = progress_mark()
 	saved_clock = Time.get_time_string_from_system().left(5)
 	return true
@@ -272,7 +339,7 @@ func save_run() -> bool:
 func save_manual() -> bool:
 	if not save_run():
 		return false
-	return DirAccess.copy_absolute(SAVE_PATH, MANUAL_PATH) == OK
+	return _write_save(MANUAL_PATH, FileAccess.get_file_as_string(SAVE_PATH))
 
 
 ## 「불러오기」 목록 (C-207): 직접 저장 · 마지막 새벽 · 자동 저장. 자동 저장이 위 둘과 같은 파일이면 뺌
@@ -281,13 +348,12 @@ func save_slots() -> Array[Dictionary]:
 	var seen: Array[String] = []
 	for entry: Array in [["manual", MANUAL_PATH, "직접 저장"], ["dawn", DAWN_PATH, "마지막 새벽"], ["auto", SAVE_PATH, "자동 저장"]]:
 		var path: String = entry[1]
-		if not FileAccess.file_exists(path) or seen.has(FileAccess.get_md5(path)):
+		var real: String = _readable_save(path)
+		if real == "" or seen.has(FileAccess.get_md5(real)):
 			continue
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if not parsed is Dictionary or int(parsed.get("version", 0)) != RunState.SAVE_VERSION:
-			continue
-		seen.append(FileAccess.get_md5(path))
-		var at: int = FileAccess.get_modified_time(path) + int(Time.get_time_zone_from_system().bias) * 60
+		var parsed: Dictionary = _parse_save(real)
+		seen.append(FileAccess.get_md5(real))
+		var at: int = FileAccess.get_modified_time(real) + int(Time.get_time_zone_from_system().bias) * 60
 		var d: Dictionary = Time.get_datetime_dict_from_unix_time(at)
 		list.append({"id": entry[0], "path": path, "title": entry[2],
 			"info": "%s   (%d월 %d일 %02d:%02d 저장)" % [_slot_when(parsed), d.month, d.day, d.hour, d.minute]})
@@ -296,15 +362,18 @@ func save_slots() -> Array[Dictionary]:
 
 ## 타이틀 「이어하기」 옆 글 (C-212): 「제 5일차 · 잿불 마을」 (load_run()이 읽을 저장 기준). 열 수 있는 저장이 없으면 ""
 func continue_info() -> String:
-	var night: bool = FileAccess.file_exists(SUSPEND_PATH)
-	var path: String = SUSPEND_PATH if night else SAVE_PATH
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	if not data is Dictionary or int(data.get("version", 0)) != RunState.SAVE_VERSION or not ResourceLoader.exists(String(data.get("plan", RUN_PLAN))):
+	var path: String = _continue_path()
+	if path == "":
 		return ""
+	var night: bool = path == SUSPEND_PATH
+	var data: Dictionary = _parse_save(_readable_save(path))
 	var t: Dictionary = data.get("territory", {})
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
-	var text: String = "제 %d일차%s" % [int(t.get("day", 1)), " 밤" if night else ""]
+	var out: bool = night or bool(data.get("reward_pending", false))  # 밤에 나가면 영지는 이미 다음 날이라 밤 날짜로
+	var text: String = "제 %d일차%s" % [int(data.get("night_index", 0)) + 1 if out else int(t.get("day", 1)), " 밤" if out else ""]
+	if String(data.get("act_over", "")).begins_with("won"):  # 결전을 이긴 저장 (C-224)
+		text = "1막 완료"
 	var land: String = _saved_place(t)
 	return text if land == "" else "%s · %s" % [text, land]
 
@@ -323,6 +392,10 @@ func _slot_when(data: Dictionary) -> String:
 	var t: Dictionary = data.get("territory", {})
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
+	if String(data.get("act_over", "")).begins_with("won"):  # C-224
+		return "1막 완료 · 제 %d일차" % int(t.get("day", 1))
+	if bool(data.get("reward_pending", false)):
+		return "%d일 밤 귀환" % (int(data.get("night_index", 0)) + 1)
 	if not bool(data.get("prologue", false)) and not bool(data.get("night_done", false)):
 		return "%d일 밤 출발" % (int(data.get("night_index", 0)) + 1)
 	var m: int = 360 + int(t.get("minute", 0))
@@ -330,8 +403,8 @@ func _slot_when(data: Dictionary) -> String:
 
 
 func _saved_day(path: String) -> int:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	return int((parsed.get("territory", {}) as Dictionary).get("day", 0)) if parsed is Dictionary else 0
+	var real: String = _readable_save(path)
+	return int((_parse_save(real).get("territory", {}) as Dictionary).get("day", 0)) if real != "" else 0
 
 
 ## 고른 저장을 불러옴 (C-207). 밤 중단 저장은 지움 (다음 「이어하기」가 그 밤으로 안 가게)
@@ -358,13 +431,17 @@ func unsaved_progress() -> bool:
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(SAVE_PATH) or _continue_path() != ""
 
 
 func delete_save() -> void:
 	for path: String in [SAVE_PATH, MANUAL_PATH]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
+		_remove_save(path)
+
+
+## 마지막 새벽 사본을 지움 (진 판의 엔딩: 1막 처음부터)
+func delete_dawn() -> void:
+	_remove_save(DAWN_PATH)
 
 
 func end_run() -> void:

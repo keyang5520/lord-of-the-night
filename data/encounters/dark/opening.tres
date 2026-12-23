@@ -1,0 +1,131 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="a0"]
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="a1"]
+[ext_resource type="Resource" path="res://data/battle/beats/opening.tres" id="b1"]
+
+[sub_resource type="Resource" id="op_knight1"]
+script = ExtResource("2_u")
+id = "op_knight1"
+display_name = "서약기사"
+basic_attack = ExtResource("a1")
+max_hp = 220
+attack = 4
+defense = 6
+beat = 2.5
+speed = 60.0
+attack_range = 30.0
+
+[sub_resource type="Resource" id="op_knight2"]
+script = ExtResource("2_u")
+id = "op_knight2"
+display_name = "서약기사"
+basic_attack = ExtResource("a1")
+max_hp = 180
+attack = 4
+defense = 4
+beat = 2.5
+speed = 60.0
+attack_range = 30.0
+
+[sub_resource type="Resource" id="op_knight3"]
+script = ExtResource("2_u")
+id = "op_knight3"
+display_name = "서약기사"
+basic_attack = ExtResource("a0")
+max_hp = 160
+attack = 3
+defense = 3
+beat = 2.5
+speed = 50.0
+attack_range = 220.0
+
+[sub_resource type="Resource" id="op_knight4"]
+script = ExtResource("2_u")
+id = "op_knight4"
+display_name = "서약기사"
+basic_attack = ExtResource("a0")
+max_hp = 160
+attack = 3
+defense = 3
+beat = 2.5
+speed = 50.0
+attack_range = 220.0
+
+[sub_resource type="Resource" id="op_soldier"]
+script = ExtResource("2_u")
+id = "op_soldier"
+display_name = "은서약 병사"
+humanoid = true
+faction = "church"
+basic_attack = ExtResource("a1")
+max_hp = 70
+attack = 14
+defense = 1
+beat = 3.0
+speed = 72.0
+attack_range = 30.0
+
+[sub_resource type="Resource" id="op_torch"]
+script = ExtResource("2_u")
+id = "op_torch"
+display_name = "은서약 횃불병"
+humanoid = true
+faction = "church"
+light_role = "torch"
+light_radius = 95.0
+basic_attack = ExtResource("a1")
+max_hp = 80
+attack = 12
+defense = 1
+beat = 3.0
+speed = 66.0
+attack_range = 30.0
+
+[sub_resource type="Resource" id="op_archer"]
+script = ExtResource("2_u")
+id = "op_archer"
+display_name = "은서약 석궁병"
+humanoid = true
+faction = "church"
+basic_attack = ExtResource("a0")
+max_hp = 70
+attack = 16
+defense = 0
+beat = 3.0
+speed = 55.0
+attack_range = 220.0
+
+[sub_resource type="Resource" id="op_judge"]
+script = ExtResource("2_u")
+id = "op_judge"
+display_name = "심판관"
+humanoid = true
+faction = "church"
+is_boss = true
+light_role = "judge"
+basic_attack = ExtResource("a1")
+max_hp = 900
+attack = 30
+defense = 6
+beat = 2.6
+speed = 110.0
+attack_range = 34.0
+
+[resource]
+script = ExtResource("1_s")
+title = "붉은달 성의 밤"
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), SubResource("op_knight1"), SubResource("op_knight2"), SubResource("op_knight3"), SubResource("op_knight4")])
+party_levels = PackedInt32Array(10, 1, 1, 1, 1)
+party_cards = PackedStringArray("dh_stroke|dh_snuff|dh_whisper|dh_dread", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([SubResource("op_soldier"), SubResource("op_torch"), SubResource("op_archer"), SubResource("op_judge")])
+rules = ExtResource("r1")
+beats = ExtResource("b1")
+no_enrage = true
+stage = "castle_gate_01"
+carried_blood = 10
+dark_kind = "opening"

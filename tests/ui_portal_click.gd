@@ -195,6 +195,13 @@ func _run() -> void:
 	_check(scene._minute == minute, "창이 떠 있는 동안 낮 시계 멈춤")
 	await _key(KEY_ESCAPE)
 	_check(not ConfirmBox.is_open() and not scene._day_done, "Esc → 아니오 (낮 계속)")
+	for i in 30:  # 창이 닫히면 열리는 2일 낮 연출 (지도 위 컷씬)은 넘김
+		await _frames(1)
+		if is_instance_valid(scene._map_scene):
+			(scene._map_scene as MapCutscene).skip()
+	if scene._in_cellar:  # 「관과 책상」은 지하실에서 끝남
+		scene.leave_cellar()
+		await _frames(3)
 	await _click(_portal_point(scene))
 	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
 	_check(not ConfirmBox.is_open() and not scene._day_done, "「아니오」 클릭 → 아무 일 없음")

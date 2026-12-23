@@ -48,6 +48,17 @@ static func lines_for(over: String, day: int) -> PackedStringArray:
 	])
 
 
+## 「1막 완료」 화면 글 (C-224): 끝낸 판을 이어하기로 다시 열었을 때
+static func done_text(place: String, day: int, level: int, residents: int, baron: String) -> String:
+	var fate: String = {"drank": "피를 마셨다", "jailed": "지하 감옥에 있다"}.get(baron, "")
+	return "\n".join(PackedStringArray([
+		"%s%d일 밤, 케일 남작령에 붉은 깃발을 꽂았다." % [place + " · " if place != "" else "", day],
+		"영주 레벨 %d · 영지민 %d명%s" % [level, residents, " · 케일 남작: %s" % fate if fate != "" else ""],
+		"",
+		"2막은 아직 준비 중입니다. 이 저장은 지워지지 않습니다.",
+	]))
+
+
 ## 남작 처리 고르기의 뒷글 (없는 id면 "")
 static func choice_text(id: String) -> String:
 	for c: Dictionary in BARON_CHOICES:

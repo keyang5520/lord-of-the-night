@@ -36,6 +36,11 @@ static func branch_name(talent: String, branch: String) -> String:
 	return String(BRANCH_NAMES[talent][0 if branch == "a" else 1])
 
 
+## 이름을 불렀는데 쓸 대상이 없을 때 (C-223)
+const CALL_MISS: Dictionary = {
+	"trap": "덫 놓을 어둠이 없어요", "pull": "불빛 안에 적이 없어요", "torch_shot": "끌 횃불이 없어요",
+	"grab": "달아나는 적이 없어요", "aid": "다친 사람도, 켜진 불도 없어요",
+}
 const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
 ## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
 enum Start { FIRST, AMBUSH, ENEMY_FIRST }

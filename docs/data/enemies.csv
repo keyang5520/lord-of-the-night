@@ -24,7 +24,7 @@ turret,드워프 포탑,normal,dwarf,frontier,back,200,28,12,3,fire,,,,random,fa
 gold_tooth_varg,금니 바르그,boss,bandit,frontier,front,1500,30,6,2,dark,bandit_slash|bandit_aimed_shot,,,front,true,50,60,100,금니 조각 1,동 보스 (C-053). 칼부림 = 더러운 칼질 · 화약통 굴리기 · 돈 뿌리기 · 금니 패시브는 아직,bandit,,boss,,,
 dwarf_commander,드워프 국경 사령관,boss,dwarf,frontier,front,2000,32,9,2,fire,bandit_slash|bandit_aimed_shot,silver_axe,,lord_first,true,60,80,120,철 5|잔불의 핵 1,북 보스 (C-053 새로). 스킬은 임시 (칼질 · 조준 사격 · 은 도끼),dwarf,,boss,,,
 spider,거미,normal,beast,frontier,back,100,14,1,3,fire,spider_web,,,weakest,false,3,0,9,,서 짙은 숲 · 박쥐 동굴 (C-097 새로 · 수치 임시). 거미줄 = 약화,beast,mem_spider,,,,
-bat_swarm,박쥐 떼,normal,beast,frontier,back,80,12,0,3,fire,bat_bite,,,random,false,4,0,8,,서 박쥐 동굴 · 북 갱도 (C-097 새로 · 수치 임시). 피 빠는 이빨 = 흡혈,beast,mem_bat_swarm,bat,,,
+bat_swarm,박쥐 떼,normal,beast,frontier,front,80,12,0,3,fire,bat_bite,,,random,false,4,0,8,,서 박쥐 동굴 · 북 갱도 (C-097 새로 · 수치 임시). 피 빠는 이빨 = 흡혈. 날아들어 무는 근접 · 걸음 95 (C-223),beast,mem_bat_swarm,bat,,95,
 ghoul,구울,normal,undead,frontier,front,170,18,3,3,fire,ghoul_claw,,,weakest,false,4,2,14,뼈 1,남 지하 묘소 · 납골 탑 (C-097 새로 · 수치 임시). 영지 사건의 굶주린 구울과 다른 적,church,,,,,
 wraith,망령,normal,undead,frontier,back,120,20,0,3,silver,wraith_wail,,,lord_first,false,5,2,15,,남 지하 묘소 · 수도원 폐허 (C-097 새로 · 수치 임시). 울음 = 예고 · 약화,church,none,wraith,,,
 road_patrol,순찰병,normal,empire,frontier,front,150,17,3,3,dark,patrol_spear,,,front,true,3,5,12,,동 큰길 · 검문소 (C-097 새로 · 수치 임시). 인간형 = 제압하면 포로,bandit,mem_road_patrol,torch,95,,

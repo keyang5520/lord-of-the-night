@@ -336,10 +336,10 @@ func _test_rule_branch() -> void:
 	logic.snatch_cd = 0.0
 	foe.pos = Vector2(300, 400)
 	logic.snatch(foe)
-	_check(is_equal_approx(logic.snatch_cd, 2.0), "낚아채기 재사용 2초")
+	_check(is_equal_approx(logic.snatch_cd, 1.0), "낚아채기 재사용 1초")
 	logic.run_for(6.1)
 	logic.snatch(foe)
-	_check(is_equal_approx(logic.snatch_cd, 3.0) and logic.frenzy_left <= 0.0, "6초 뒤엔 다시 3초")
+	_check(is_equal_approx(logic.snatch_cd, 1.5) and logic.frenzy_left <= 0.0, "6초 뒤엔 다시 1.5초")
 	# 서약의 잔
 	logic.carried_blood = 2
 	var archer: DarkUnit = _ally(logic, 1)
@@ -378,7 +378,7 @@ func _test_true_form() -> void:
 	logic.run_for(0.5)
 	_check(is_equal_approx(logic.lord_exposed, 0.0) and logic.get_lord().hp == lord_hp and logic.carried_blood == blood + 1, "불빛 안을 낚아채도 안 맞고 지닌 피가 참")
 	_check(_foe(logic, 1).fleeing, "그동안 본 사람 적은 목격자 (달아남)")
-	_check(logic.snatch_cd <= 1.5 and logic.snatch_cd > 0.9, "낚아채기 재사용 1.5초")
+	_check(logic.snatch_cd <= 0.3 and logic.snatch_cd > 0.1, "낚아채기 재사용 0.75초")
 	_check(is_equal_approx(logic.thirst_gauge, 0.0), "본모습 중엔 게이지가 안 참")
 	var cost: int = logic.skill_cost(_skill(logic, "dh_bless"))
 	logic.run_for(8.0)

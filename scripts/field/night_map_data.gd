@@ -44,6 +44,16 @@ const MARKED_ROLES: Array[String] = ["base", "elite", "gate", "core"]
 var _index: Dictionary = {}
 
 
+## 전투 앞 연출 (C-167) id들: 서장 핀의 intro. 밤 지도 깃발 「seen:<연출>」에 쓰임
+func intro_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for night: Variant in tutorial:
+		for pin: Dictionary in tutorial[night]:
+			if pin.has("intro"):
+				ids.append(String(pin.intro))
+	return ids
+
+
 func site(site_id: String) -> Dictionary:
 	if _index.size() != sites.size():
 		_index.clear()

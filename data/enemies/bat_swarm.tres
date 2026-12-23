@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
-[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_si5eo"]
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="1_si5eo"]
 [ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_nc4s2"]
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_73pbs"]
 [ext_resource type="Resource" path="res://data/skills/bat_bite.tres" id="4_6d372"]
@@ -17,6 +17,7 @@ basic_attack = ExtResource("1_si5eo")
 skills = Array[ExtResource("2_nc4s2")]([ExtResource("4_6d372")])
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
+speed = 95.0
 light_role = "bat"
 faction = "beast"
 region = "frontier"

@@ -164,7 +164,7 @@ func _run() -> void:
 
 	print("[전투]")
 	gs.end_run()
-	gs.selected_encounter = load("res://data/encounters/dark/test_east_camp.tres")
+	gs.selected_encounter = load("res://tests/fixtures/dark_east_camp.tres")
 	change_scene_to_file(gs.BATTLE_SCENE)
 	await _frames(8)
 	await _esc()

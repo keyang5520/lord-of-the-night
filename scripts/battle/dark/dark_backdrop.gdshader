@@ -27,6 +27,7 @@ uniform float left_dark = -1.0;
 uniform float dawn_edge = -1.0; // 새벽빛의 앞 가장자리 x (없으면 -1)
 uniform bool dawn_left = false;
 uniform bool aiming = false;
+uniform float red_night = 0.0; // 불빛 밖이 붉은 달빛에 물든 정도 (시작 전투)
 
 float bayer(vec2 p) {
 	ivec2 i = ivec2(mod(p, 4.0));
@@ -65,6 +66,8 @@ void fragment() {
 		}
 		base = mix(base * 1.1, lit * vec3(1.12, 1.12, 1.05), open);
 	}
+
+	base = mix(base, dot(base, vec3(0.42)) * vec3(1.75, 0.62, 0.72), red_night);
 
 	// 불빛: 세 단 계단 (안쪽이 더 밝음). 끝은 점선 = 여기부터 어둠
 	float w = 0.0;

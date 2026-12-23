@@ -200,11 +200,11 @@ func _test_snatch() -> void:
 	_check(not logic.is_lit(foe.pos) and logic.snatch_block_reason(foe) == "", "어둠 속의 적은 낚아챌 수 있음")
 	_check(logic.snatch(foe) and foe.hp == 160, "피해 = 영주 공격력 20 × 2.0 = 40 (방어 30 무시)")
 	_check(logic.carried_blood == 6, "맞히면 지닌 피 +1")
-	_check(is_equal_approx(logic.snatch_cd, 3.0) and not logic.snatch(foe) and foe.hp == 160, "재사용 3초 동안은 못 씀")
-	logic.run_for(2.9)
-	_check(logic.snatch_block_reason(foe) != "", "2.9초 뒤에도 아직")
+	_check(is_equal_approx(logic.snatch_cd, 1.5) and not logic.snatch(foe) and foe.hp == 160, "재사용 1.5초 동안은 못 씀")
+	logic.run_for(1.4)
+	_check(logic.snatch_block_reason(foe) != "", "1.4초 뒤에도 아직")
 	logic.run_for(0.1)
-	_check(logic.snatch(bone) and bone.hp == 160 and logic.carried_blood == 6, "3초 뒤 다시 · 피 없는 적 (망자)은 지닌 피 +0")
+	_check(logic.snatch(bone) and bone.hp == 160 and logic.carried_blood == 6, "1.5초 뒤 다시 · 피 없는 적 (망자)은 지닌 피 +0")
 	logic.run_for(3.0)
 	foe.hp = 30
 	_check(logic.snatch(foe) and not foe.is_active() and logic.carried_blood == 8, "그 타격으로 쓰러뜨리면 +2 (합쳐서)")
@@ -219,7 +219,7 @@ func _test_snatch() -> void:
 	thirsty.snatch(_foe(thirsty, 0))
 	_check(_foe(thirsty, 0).hp == 1000 - 44, "지닌 피 3 이하: 낚아채기 피해 +10% (44)")
 	thirsty.carried_blood = 1
-	thirsty.run_for(3.0)
+	thirsty.run_for(1.5)
 	thirsty.snatch(_foe(thirsty, 0))
 	_check(_foe(thirsty, 0).hp == 1000 - 44 - 48, "지닌 피 1 이하: +20% (48)")
 	_check(thirsty.snatches == 2 and thirsty.lit_snatches == 0, "낚아챈 횟수를 셈")
@@ -234,7 +234,7 @@ func _test_snatch_wait() -> void:
 	logic.dark.snatch_wait_max = 1.0
 	logic.dark.snatch_wait_seconds = 3.0
 	_check(logic.snatch(foe) and foe.hp == 1960, "참지 않으면 그대로 (40)")
-	logic.run_for(3.0)
+	logic.run_for(1.5)
 	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0) and logic.snatch_block_reason(foe) == "", "재사용이 막 끝났을 때는 ×1")
 	logic.run_for(1.5)
 	_check(absf(logic.snatch_wait_mult() - 1.5) < 0.01, "1.5초 참으면 ×1.5 (×%.2f)" % logic.snatch_wait_mult())
@@ -302,6 +302,7 @@ func _test_witness() -> void:
 	# 달아나는 중: 받는 피해 +50%
 	var hp_before: int = near.hp
 	logic.snatch_cd = 0.0
+	logic.snatch_wait = 0.0
 	near.pos = Vector2(640, 460)
 	_check(not logic.is_lit(near.pos) and logic.snatch(near) and hp_before - near.hp == 60, "어둠에 들어선 목격자는 낚아챌 수 있음 · 받는 피해 +50% (60)")
 	logic.run_for(2.0)
@@ -503,7 +504,7 @@ func _test_roles() -> void:
 	b2.hp -= 10
 	hurt.run_for(8.0)
 	_check(b2.pos.x < b2_from.x - 100.0, "대장은 맞으면 나옴")
-	var enc: EncounterData = load("res://data/encounters/dark/test_east_camp.tres")
+	var enc: EncounterData = load("res://tests/fixtures/dark_east_camp.tres")
 	var real := DarkBattleLogic.from_encounter(enc)
 	real.rng.seed = 1
 	real.start()
@@ -701,7 +702,7 @@ func _test_rewards() -> void:
 
 
 func _fight(seed_value: int, policy: DarkTypes.Policy) -> String:
-	var logic := DarkBattleLogic.from_encounter(load("res://data/encounters/dark/test_east_camp.tres"))
+	var logic := DarkBattleLogic.from_encounter(load("res://tests/fixtures/dark_east_camp.tres"))
 	logic.rng.seed = seed_value
 	logic.ai_policy = policy
 	logic.run_to_end()
@@ -728,7 +729,7 @@ func _test_seed_switch() -> void:
 	DarkBattleLogic.kinds_override = PackedStringArray()
 	_check(not DarkBattleLogic.switched("night"), "테스트가 스위치를 고정할 수 있음 (옛 전투를 보는 옛 테스트용)")
 	DarkBattleLogic.kinds_override = null
-	var enc: EncounterData = load("res://data/encounters/dark/test_east_camp.tres")
+	var enc: EncounterData = load("res://tests/fixtures/dark_east_camp.tres")
 	var logic: BattleOutcome = DarkBattleLogic.from_encounter(enc)
 	_check(logic is BattleOutcome and BattleLogic.from_encounter(load("res://data/encounters/stage1_01.tres")) is BattleOutcome, "옛 · 새 전투 둘 다 BattleOutcome (밖이 읽는 결과 틀)")
 
@@ -1067,7 +1068,7 @@ func _test_starts_roles() -> void:
 	_foe(amb, 0).pos = DARK_SPOT
 	_check(is_equal_approx(amb.unnoticed_seconds(), 12.0), "선제: 12초 동안 못 알아챔")
 	_check(amb.snatch(_foe(amb, 0)) and _foe(amb, 0).hp == 1000 - 50, "칙령 「등 뒤의 그림자」: 선제 전투 낚아채기 피해 +25% (40 → 50)")
-	_check(is_equal_approx(amb.snatch_cd, 0.0) and amb.snatch(_foe(amb, 0)) and is_equal_approx(amb.snatch_cd, 3.0), "첫 낚아채기는 재사용 없음 · 둘째부터 3초")
+	_check(is_equal_approx(amb.snatch_cd, 0.0) and amb.snatch(_foe(amb, 0)) and is_equal_approx(amb.snatch_cd, 1.5), "첫 낚아채기는 재사용 없음 · 둘째부터 1.5초")
 	var first := _logic2([_dummy()], [_still("도적")], {}, d)
 	_check(is_equal_approx(first.unnoticed_seconds(), 5.0), "먼저 공격: 5초")
 	# 기습당함

@@ -59,8 +59,8 @@ func _finish_dark(encounter: EncounterData, label: String, pause_first: bool) ->
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
-	for id: String in ["test_east_camp", "test_east_camp_easy"]:
+	for id: String in ["test_party5"]:
 		await _finish_dark(load("res://data/encounters/dark/%s.tres" % id), "새 전투 " + id, false)
-	await _finish_dark(load("res://data/encounters/dark/test_east_camp.tres"), "새 전투 test_east_camp", true)
+	await _finish_dark(load("res://tests/fixtures/dark_east_camp.tres"), "새 전투 dark_east_camp", true)
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

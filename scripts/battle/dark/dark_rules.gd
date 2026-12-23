@@ -38,7 +38,7 @@ extends Resource
 
 @export_group("영주: 지닌 피 · 낚아채기 (2-3)")
 @export var blood_max: int = 10
-@export var snatch_cooldown: float = 3.0
+@export var snatch_cooldown: float = 1.5
 ## 낚아채기 피해 = 영주 공격력 × N (방어 무시)
 @export var snatch_power: float = 2.0
 ## 참았다 낚아채기: 재사용이 끝난 뒤 안 쓰고 참으면 낚아채기 피해가 점점 세짐. 다 찼을 때 더해지는 배율 (1.0 = 최대 ×2, 0 = 없음) · 다 차는 데 걸리는 초
@@ -170,10 +170,16 @@ extends Resource
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 3초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
+@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
 ## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
 @export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
 @export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
+
+@export_group("이름 부르기 (C-223): 동료 카드를 눌러 그 동료의 재주를 바로")
+## 전투마다 (방어전은 웨이브마다) 부를 수 있는 횟수. 0 = 끔
+@export var calls_per_battle: int = 1
+## 부르면 무대에 뜨는 한마디 (대사는 임시 · 미확정): 이름 있는 동료 id → 글
+@export var call_lines: Dictionary = {"h_bram": "덫은 늘 하나 더 있소.", "h_brann": "불렀나. 칼값은 하지.", "h_sera": "셌어요. 하나.", "h_kas": "빚은 목으로 갚지.", "h_elin": "살아 계시죠?"}
 
 @export_group("영주에게 덤빔 (C-204 덧붙임, 임시 값)")
 ## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
@@ -220,7 +226,7 @@ extends Resource
 ## 붉은 밤: 초 · 동료 공격 +비율 · 그동안 낚아채기 재사용
 @export var frenzy_seconds: float = 6.0
 @export var frenzy_attack: float = 0.3
-@export var frenzy_snatch_cd: float = 2.0
+@export var frenzy_snatch_cd: float = 1.0
 ## 서약의 잔: 동료의 지금 HP에서 받는 비율 (이 비율 아래인 동료에게는 못 씀) · 지닌 피 +
 @export var oath_hp_ratio: float = 0.3
 @export var oath_blood: int = 3
@@ -229,8 +235,12 @@ extends Resource
 ## 갈증 게이지가 가득인 값 (스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피) · 본모습 초 · 그동안 낚아채기 재사용 · 끝난 뒤 스킬 지닌 피 값 +
 @export var thirst_full: float = 40.0
 @export var true_form_seconds: float = 8.0
-@export var true_form_snatch_cd: float = 1.5
+@export var true_form_snatch_cd: float = 0.75
 @export var true_form_cost_up: int = 1
+## 본모습이 될 때 · 풀릴 때 적이 밀려나는 거리 (영주에게서) · 한 번에 가장 멀리 (120을 넘으면 화면에서 순간 이동으로 보임) · 풀릴 때 밀려난 적이 굳는 초 (풀림 그림 1.4초를 안 가리게)
+@export var form_push: float = 150.0
+@export var form_push_most: float = 115.0
+@export var form_push_hold: float = 1.4
 ## 영주 레벨업마다 고르는 스킬 후보 수 · 1막 레벨 상한 (목표 10 · 고비 4 · 7 · 10)
 @export var lord_offer_size: int = 3
 @export var level_cap: int = 12

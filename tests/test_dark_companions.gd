@@ -19,6 +19,7 @@ func _init() -> void:
 	_run("사연 7의 흐름: 열림 조건 · 준비 · 무대 · 선택", _test_all_stories)
 	_run("★3 갈래 10 (전투)", _test_branches)
 	_run("사연 무대의 특별 규칙: 덫 밑 그늘 · 거미줄 · 장막이 안 통하는 불", _test_stage_flags)
+	_run("이름 부르기 (C-223): 다섯 · 헛부름 · 한 번 · 못 부르는 때 · 웨이브마다", _test_call)
 	_run("초반 부상 완화 · 내보내기 없음 · 옛 저장의 무작위 동료", _test_misc)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -564,6 +565,62 @@ func _test_stage_flags() -> void:
 	var normal := _logic([_ally_data("pull", "", {"star": 2})], [_man("도적")])
 	normal._veil()
 	_check(not normal.is_lit(FIRE) and not normal.stage_flag("no_veil"), "보통 무대에서는 그대로 꺼짐")
+
+
+## 대기가 안 찬 채 불러서 재주가 나가는지. 부르기 전 준비는 저마다 다름
+func _test_call() -> void:
+	var talents: Array[String] = ["trap", "pull", "torch_shot", "grab", "aid"]
+	for id in talents:
+		var logic := _logic([_ally_data(id, "")], [_man("산적")])
+		var who: DarkUnit = _ally(logic)
+		var foe: DarkUnit = _foe(logic, 0)
+		var heard: Array = []
+		logic.ally_called.connect(func(u: DarkUnit) -> void: heard.append(u))
+		who.talent_cd = 9.0
+		who.incense_cd = 9.0
+		foe.torch_radius = 0.0
+		foe.fleeing = false
+		who.hp = who.data.max_hp
+		who.pos = Vector2(100, 250)
+		foe.pos = Vector2(420, 250)  # 어둠 속
+		if id == "trap":  # 대상 없음: 적이 하나도 없음
+			foe.hp = 0
+			_check(logic.use_role(who, true) == false, "브람: 적이 없으면 안 나감")
+			foe.hp = foe.data.max_hp
+		else:
+			_check(logic.call_ally(who) == String(DarkTypes.CALL_MISS[id]) and logic.calls_left == 1 and heard.is_empty(), "%s: 대상이 없으면 이유만, 횟수 그대로 (%s)" % [id, DarkTypes.CALL_MISS[id]])
+		match id:
+			"trap":
+				who.traps_left = 0
+				foe.pos = Vector2(150, 250)  # 80보다 가까움
+			"pull":
+				foe.pos = FIRE  # 끌어내기 사거리 밖의 불빛 안
+			"torch_shot":
+				foe.torch_radius = 60.0
+			"grab":
+				foe.fleeing = true
+			"aid":
+				who.hp = roundi(who.data.max_hp * 0.9)  # 평소 기준 (70%)보다 덜 다침
+		var hp: int = who.hp
+		var said: String = logic.call_ally(who)
+		var fired: bool = {"trap": logic.traps.size() == 1 and who.traps_left == 0, "pull": who.pulling > 0.0 and foe.taunt_by == who, "torch_shot": foe.torch_off > 0.0, "grab": who.grab_target == foe, "aid": who.hp > hp}[id]
+		_check(said == "" and fired and logic.calls_left == 0 and heard == [who], "%s: 대기 중에도 · 느슨한 조건으로 바로 나감 %s" % [id, said])
+		_check(logic.call_ally(who).contains("이미 불렀어요"), "%s: 두 번째는 막힘" % id)
+	var two := _logic([_ally_data("aid", ""), _ally_data("grab", "")], [_man("산적")])
+	_ally(two).hp = 0
+	_check(two.call_ally(_ally(two)) == "쓰러져서 못 와요" and two.calls_left == 1, "쓰러진 동료는 못 부름")
+	_foe(two, 0).fleeing = true
+	two.freeze(_ally(two, 1), 2.0)
+	_check(two.call_ally(_ally(two, 1)) == "굳어서 못 움직여요" and two.calls_left == 1, "굳은 동료도 못 부름")
+	two.kind = "prologue"
+	_check(not two.calls_open() and two.call_ally(_ally(two, 1)) != "", "서장에는 없음")
+	var wave := _logic([_ally_data("aid", "")], [_man("산적")])
+	wave.defense_mode = true
+	wave.calls_left = 0
+	_check(wave.call_ally(_ally(wave)).contains("이번 웨이브"), "방어전: 이 웨이브에는 이미 부름")
+	wave.later_waves = [[_man("다음")]]
+	wave._spawn_wave()
+	_check(wave.calls_left == 1, "방어전: 다음 웨이브에 다시 참")
 
 
 func _test_misc() -> void:

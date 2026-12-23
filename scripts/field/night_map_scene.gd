@@ -187,6 +187,8 @@ func _ready() -> void:
 		return
 	if not fresh and not _night.pin_here().is_empty():
 		_show_pin()
+	if not fresh and not _night.is_waiting_battle():  # 불러온 중단 저장은 지워졌으니 그 자리에서 다시 (C-224)
+		GameState.save_suspend()
 	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
 	GameState.first("first_night_map", _nearest_pin_rect)
 	if _night.map_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 안내도 안 함
@@ -972,7 +974,9 @@ func _end_night() -> void:
 	GameState.field_region_chosen = false
 	var gained: Dictionary = _run.end_night_map(_night)
 	GameState.night_map = null
-	GameState.clear_suspend()
+	_run.reward_pending = _run.act_over == ""
+	if GameState.save_run():  # 보상 · 엔딩 화면에서 꺼도 이긴 밤이 남게 (C-224)
+		GameState.clear_suspend()
 	var parts: PackedStringArray = []
 	for key: String in gained:
 		if key != "exp":

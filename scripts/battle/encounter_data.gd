@@ -66,5 +66,7 @@ extends Resource
 @export var night_hour: float = -1.0
 ## 새 전투로 돌리는 전투인가: 스위치 종류 (night · prologue · strong …, "" = 옛 전투). 밤 지도 · 런이 넣음
 @export var dark_kind: String = ""
+## 전투 진행표 (C-226, data/battle/beats/<id>.tres). 있으면 enemies는 처음부터 나오지 않고 진행표의 spawn이 넣음. 비면 보통 전투
+@export var beats: DarkBeats = null
 ## 무대 왼쪽의 못 밝히는 어둠 폭 (불 꺼진 땅과 이웃한 자리 = 150, 8-1)
 @export var left_dark: float = 0.0

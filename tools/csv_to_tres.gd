@@ -169,7 +169,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages", "res://data/battle/beats"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -280,6 +280,7 @@ func _build_all() -> void:
 	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
 	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-203)
 		_make_stage(row)
+	_make_beats(_read_csv("battle_beats.csv"))  # 전투 진행표 (C-226)
 	for row in _read_csv("stories.csv"):  # 동료 사연 퀘스트 (C-203 4-3)
 		_make_story(row)
 
@@ -954,6 +955,33 @@ func _make_story(row: Dictionary) -> void:
 	if not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/stages/%s.tres" % s.stage)):
 		_error("사연 %s: 모르는 무대 '%s'" % [s.id, s.stage])
 	_save(s, "res://data/stories/%s.tres" % s.id)
+
+
+## 전투 진행표 (C-226): battle_beats.csv → data/battle/beats/<script>.tres. 시각 순서로 적음 (when은 지금 time만)
+func _make_beats(rows: Array) -> void:
+	var made: Dictionary = {}
+	for row: Dictionary in rows:
+		var beats: DarkBeats = made.get(row.script)
+		if beats == null:
+			beats = DarkBeats.new()
+			beats.id = row.script
+			made[row.script] = beats
+		var label: String = "전투 진행표 %s %s번" % [row.script, row.order]
+		if row.when != "time" or not String(row.value).is_valid_float():
+			_error("%s: when '%s' · value '%s' (time과 초만 됨)" % [label, row.when, row.value])
+		if not DarkBeats.ACTIONS.has(row["do"]):
+			_error("%s: do '%s'을 모름" % [label, row["do"]])
+		var args := PackedStringArray(_split(row.args))
+		for part in args:
+			if row["do"] == "spawn" and (part.split(":").size() < 3 or not part.get_slice(":", 1).is_valid_float() or not part.get_slice(":", 2).is_valid_float()):
+				_error("%s: spawn '%s' (적:x:y[:stand · flee])" % [label, part])
+			if row["do"] == "rule" and not DarkBeats.RULES.has(part.get_slice("=", 0)):
+				_error("%s: 모르는 규칙 '%s'" % [label, part])
+		if not beats.rows.is_empty() and float(row.value) < float(beats.rows[-1].at):
+			_error("%s: 시각이 앞줄보다 이름" % label)
+		beats.rows.append({"at": float(row.value), "do": row["do"], "who": row.who, "args": args, "text": row.text})
+	for id: String in made:
+		_save(made[id], "res://data/battle/beats/%s.tres" % id)
 
 
 ## 새 전투 무대 틀 (C-203 2-1 · 9장): stages.csv → data/battle/stages/<id>.tres.

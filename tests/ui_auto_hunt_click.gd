@@ -72,7 +72,8 @@ func _run() -> void:
 		if back:
 			await _frames(10)
 			_check(gs.test_auto or gs.night_map == null or gs.night_map.returned, "돌아와도 자동 사냥은 켜진 채 (끝났으면 귀환)")
-	if gs.test_auto and current_scene.scene_file_path == gs.NIGHT_MAP_SCENE:
+	await _until(func() -> bool: return current_scene != null, 60)  # 화면이 바뀌는 중일 수 있음
+	if gs.test_auto and current_scene != null and current_scene.scene_file_path == gs.NIGHT_MAP_SCENE:
 		await _f9()
 		_check(not gs.test_auto, "F9 다시 → 끔")
 	gs.set_test_auto(false)

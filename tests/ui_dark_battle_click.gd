@@ -71,13 +71,12 @@ func _run() -> void:
 	(menu.find_child("TitleDev", true, false) as Button).pressed.emit()  # 타이틀 → 개발자 테스트 목록 (C-212)
 	await process_frame
 	await process_frame
-	var entry: Button = menu.find_child("DarkBattle_test_east_camp", true, false)
-	var easy: Button = menu.find_child("DarkBattle_test_east_camp_easy", true, false)
-	_check(entry != null and easy != null and menu.find_children("DarkBattle_*", "Button", true, false).size() == 2, "테스트 전투는 새 전투 2개뿐")
+	var entry: Button = menu.find_child("DarkBattle_test_party5", true, false)
+	_check(entry != null and menu.find_children("DarkBattle_*", "Button", true, false).size() == 1, "테스트 전투는 5인 전투 하나뿐 (시작 전투는 타이틀 「초기 전투」로만)")
 	if entry == null:
 		quit(1)
 		return
-	_check(entry.text.contains("어둠 속의 손"), "버튼 글: %s" % entry.text)
+	_check(entry.text.contains("5인 전투"), "버튼 글: %s" % entry.text)
 	entry.pressed.emit()
 	await process_frame
 	await process_frame
@@ -104,7 +103,7 @@ func _run() -> void:
 	_check(scene.find_child("Skill1", true, false) != null and scene.find_child("Skill4", true, false) != null and (scene.find_child("Skill4", true, false) as Button).disabled, "스킬 칸 4 (넷째는 빈 칸)")
 	_check((scene.find_child("Skill1", true, false) as Button).text.contains("박쥐 장막") and (scene.find_child("Skill2", true, false) as Button).text.contains("속삭임")
 			and (scene.find_child("Skill3", true, false) as Button).text.contains("피의 가호"), "1 박쥐 장막 · 2 속삭임 · 3 피의 가호")
-	_check(scene.find_child("Portraits", true, false).get_child_count() == 3, "동료 초상 3")
+	_check(scene.find_child("Portraits", true, false).get_child_count() == 4, "동료 초상 4")
 	_check(scene.find_child("DawnBar", true, false) != null and (scene.find_child("DawnLabel", true, false) as Label).text.contains("새벽까지"), "위: 새벽 띠 (남은 시간)")
 	_check(logic.carried_blood == 4, "지닌 피 4로 시작")
 
@@ -136,7 +135,7 @@ func _run() -> void:
 	var hp: int = lit_foe.hp
 	await _click(scene.call("stage_to_screen", lit_foe.pos))
 	_check(lit_foe.hp < hp and logic.snatches == 1, "어둠 속 적을 클릭 → 피해 %d" % (hp - lit_foe.hp))
-	_check(logic.snatch_cd > 2.0 and logic.carried_blood == 3, "재사용 3초가 돎 · 지닌 피 +1 (3)")
+	_check(logic.snatch_cd > 1.0 and logic.carried_blood == 3, "재사용 1.5초가 돎 · 지닌 피 +1 (3)")
 	hp = lit_foe.hp
 	await _click(scene.call("stage_to_screen", lit_foe.pos))
 	_check(lit_foe.hp == hp and logic.snatches == 1, "재사용 중엔 다시 눌러도 안 나감")

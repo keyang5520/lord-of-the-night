@@ -384,6 +384,7 @@ static func condition_text(skill: SkillData) -> String:
 
 
 func _go_territory() -> void:
+	_run.reward_pending = false
 	GameState.save_dawn()  # 귀환한 새벽 자동 저장 (field.md 6장): 밤에 쓰러지면 여기로
 	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
@@ -642,6 +643,8 @@ static func _card_style(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 
 
 func _clear(prompt: String) -> void:
+	if _run.reward_pending:  # 고르기마다 저장 (C-224): 끄고 켜도 같은 카드 · 남은 고르기부터
+		GameState.save_run()
 	_prompt.text = prompt
 	for child in _choices.get_children():
 		child.queue_free()

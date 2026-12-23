@@ -7,7 +7,7 @@
 | `chibi/` | **낮**: 영지에서 활동하는 캐릭터 | 40×42 | 12 | 정면만 |
 | `hero_night/` | **밤**: 전투 캐릭터 | 144×116 | 35 | 오른쪽만 |
 
-> **아직 게임에 연결하지 않았어요.** 코드 · 씬에서 이 폴더를 쓰는 곳이 없어요 (2026-12-23).
+> **hero_night는 전투 화면에 연결했어요** (C-225, 2026-12-23). `.aseprite`를 고친 뒤 `art/source/battle_ui/hero_export.lua`를 돌리면 게임 그림이 바뀌어요. chibi는 아직 쓰는 곳이 없어요.
 
 ## 파일
 
@@ -69,8 +69,9 @@
 $ase = "C:\Program Files (x86)\Steam\steamapps\common\Aseprite\Aseprite.exe"
 $dir = (Get-Location).Path -replace '\\','/'
 
-# hero_night: 그림 (한 명만이면 --script 앞에 --script-param only=bran) → 미리보기
-& $ase -b --script-param "src=$dir/hero_night/src/" --script "$dir/hero_night/src/acts.lua" | Out-Host
+# hero_night: 그림 (한 명만이면 뒤에 bran) → .aseprite → 미리보기
+python "$dir/hero_night/src/heroes.py"
+& $ase -b --script-param "src=$dir/hero_night/src/" --script "$dir/hero_night/src/sheet_ase.lua" | Out-Host
 & $ase -b --script-param "src=$dir/hero_night/src/" --script "$dir/hero_night/src/show.lua" | Out-Host
 
 # chibi: 그림 + 미리보기 한 번에
@@ -79,13 +80,14 @@ $dir = (Get-Location).Path -replace '\\','/'
 
 | 고칠 것 | hero_night/src | chibi/src |
 | --- | --- | --- |
-| 몸 · 옷 · 무기 · 색 | `figures.lua` | `chibi_a.lua` · `chibi_b.lua` (글자 한 개 = 픽셀 한 개) |
-| 얼굴 · 머리 | `heads.lua` (미라벨은 `figures.lua`) | 위와 같음 |
-| 자세 · 동작 · 효과 | `acts.lua` | `chibi_anim.lua` |
-| 붓 · 명암 · 외곽선 | `brush.lua` | `chibi_lib.lua` |
-| 원본 일러스트를 도트로 줄이기 | `puppet.lua` (미라벨 얼굴만 씀) | 없음 |
-| 미리보기 | `show.lua` (배경 `battle_bg.png`) | `run.lua` |
+| 몸 · 옷 · 무기 · 색 | `preview2.png` · 부위 나누기 `heroes.py` | `chibi_a.lua` · `chibi_b.lua` (글자 한 개 = 픽셀 한 개) |
+| 얼굴 · 머리 | `preview2.png` (감은 눈은 `heroes.py`의 `EYES`) | 위와 같음 |
+| 자세 · 동작 · 효과 | `poses.json` · `heroes.py` · `fx_*.png` | `chibi_anim.lua` |
+| 붓 · 명암 · 외곽선 | `rig.py` | `chibi_lib.lua` |
+| 원본 그림에서 도트 되살리기 | `look_cut.py` | 없음 |
+| 미리보기 | GIF = `show.lua` · `preview.png` · `preview_battle.png` = `python preview_now.py` (변신 후 미라벨 · 새 적 · 게임 배경) | `run.lua` |
 
+- **hero_night 여섯 명은 2026-12-23부터 `hero_night/preview2.png` (사용자가 준 새 모습)의 도트를 그대로 써요.** 순서: `look_cut.py` (도트 되살리기 → `look_*.png`) → `heroes.py` (부위를 나눠 35장, 자세표 `poses.json`) → `sheet_ase.lua` (.aseprite) → `show.lua` · `preview_now.py`. **`acts.lua`를 돌리면 옛 모습으로 덮어써지니 돌리지 않기** (`figures` · `heads` · `puppet` · `acts.lua`는 옛 모습 그리는 법)
 - **`art/source/mirabel_reference.jpg`를 지우거나 옮기지 말 것.** hero_night 미라벨 얼굴을 이 그림에서 만들어요
 - hero_night의 좌표는 72×64 뼈대 기준이고 1.5배로 그려져요 (`brush.lua`의 `tp`)
 
@@ -94,7 +96,8 @@ $dir = (Get-Location).Path -replace '\\','/'
 - [ ] chibi: 옆 · 뒤 걷기 (영지를 돌아다니려면 필요), 그다음 일하는 동작
 - [ ] hero_night: 적을 같은 그림체로 (지금 적은 단순한 옛 도트라 차이가 남)
 - [ ] hero_night 미라벨: 뒷머리 끝이 살짝 천처럼 보임
-- [ ] 게임에 연결
+- [x] hero_night: 게임에 연결 (C-225)
+- [ ] chibi: 게임에 연결
 
 ## 지난 기록
 

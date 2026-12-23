@@ -1,12 +1,20 @@
 class_name Sfx
 extends Node
-## 전투 효과음 (C-124): assets/sfx/<이름>.wav. 플레이어 8개를 돌려 쓰고, 같은 소리는 0.05초 안에 겹치지 않게, 음높이 ±5%.
-## 헤드리스 (테스트)에선 아무것도 안 냄. 크기는 GameState.sfx_volume
+## 전투 효과음 (C-124 · C-227): assets/audio/sfx/<파일>.wav. 플레이어 8개를 돌려 쓰고, 같은 소리는 0.05초 안에 겹치지 않게, 음높이 ±5%.
+## 헤드리스 (테스트)에선 소리 없이 played에 센 수만 남김. 크기는 GameState.sfx_volume
 
-const NAMES: Array[String] = ["slash", "hit", "crit", "drain", "cast_warn", "break", "down"]
+## 이름: [파일, 음높이, 크기 (dB)]
+const SOUNDS: Dictionary = {
+	"claw": ["hit_slash", 1.15, 0.0],   # 낚아채기
+	"thud": ["hit_blunt", 0.8, -3.0],   # 낚아채기 · 한 획이 몸에 닿음
+	"stroke": ["hit_slash", 0.72, 1.0], # 한 획
+	"drain": ["blood_drain", 1.1, -7.0], # 피 얻기
+	"bell": ["night_bell", 0.72, -2.0], # 본모습: 변신 (풀릴 때는 작고 높게)
+}
 const PLAYERS: int = 8
 const SAME_GAP_MS: int = 50
 
+var played: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _streams: Dictionary = {}
 var _last: Dictionary = {}
@@ -19,29 +27,31 @@ func _ready() -> void:
 	enabled = DisplayServer.get_name() != "headless"
 	if not enabled:
 		return
-	for sfx_name: String in NAMES:
-		var path: String = "res://assets/sfx/%s.wav" % sfx_name
+	for sound: String in SOUNDS:
+		var path: String = "res://assets/audio/sfx/%s.wav" % SOUNDS[sound][0]
 		if ResourceLoader.exists(path):
-			_streams[sfx_name] = load(path)
+			_streams[sound] = load(path)
 	for i in PLAYERS:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
 
 
-func play(sfx_name: String) -> void:
-	if not enabled or not _streams.has(sfx_name):
+## pitch · louder는 그 소리의 기본값에 더하는 변화 (곱 · dB)
+func play(sound: String, pitch: float = 1.0, louder: float = 0.0) -> void:
+	played[sound] = int(played.get(sound, 0)) + 1
+	if not enabled or not _streams.has(sound):
 		return
 	var volume: float = GameState.sfx_volume
 	if volume <= 0.001:
 		return
 	var now: int = Time.get_ticks_msec()
-	if now - int(_last.get(sfx_name, -1000)) < SAME_GAP_MS:
+	if now - int(_last.get(sound, -1000)) < SAME_GAP_MS:
 		return
-	_last[sfx_name] = now
+	_last[sound] = now
 	var player: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % PLAYERS
-	player.stream = _streams[sfx_name]
-	player.volume_db = linear_to_db(volume)
-	player.pitch_scale = _rng.randf_range(0.95, 1.05)
+	player.stream = _streams[sound]
+	player.volume_db = linear_to_db(volume) + float(SOUNDS[sound][2]) + louder
+	player.pitch_scale = _rng.randf_range(0.95, 1.05) * float(SOUNDS[sound][1]) * pitch
 	player.play()

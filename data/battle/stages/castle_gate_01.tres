@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_yplu5"]
+
+[resource]
+script = ExtResource("1_yplu5")
+id = "castle_gate_01"
+display_name = "붉은달 성 성문 안"
+region = "castle"
+site = "gate"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("forge")
+light_spots = PackedVector2Array(690, 150)
+light_radii = PackedFloat32Array(135)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(300, 200, 310, 310, 230, 235, 225, 350)
+enemy_spots = PackedVector2Array(690, 170, 640, 150, 740, 150, 700, 110)
+enemy_roles = PackedStringArray("", "", "", "")

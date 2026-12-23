@@ -12,6 +12,8 @@ const LEFT: float = 48.0
 const BGM_DAY: String = "res://assets/audio/music/day_territory_loop.wav"
 const BGM_NIGHT: String = "res://assets/audio/music/night_loop.wav"
 const BGM_VOLUME: float = 0.45
+## 「초기 전투」 (C-226): 새 게임과 따로 들어가서 보는 시작 전투
+const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 
 var _art: TitleArt
 var _menu: VBoxContainer
@@ -73,6 +75,7 @@ func _make_menu() -> void:
 	var resume: Button = _item("이어하기" + (" (%s)" % info if info != "" else ""), "TitleContinue", _continue)
 	resume.disabled = info == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
+	_item("초기 전투", "TitleOpening", _opening_battle)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameState.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
@@ -119,6 +122,13 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	_menu.add_child(b)
 	_items.append(b)
 	return b
+
+
+## 시작 전투만 봄: 저장은 안 건드리고, 끝나면 시작 화면으로
+func _opening_battle() -> void:
+	GameState.end_run()
+	GameState.selected_encounter = load(OPENING_BATTLE)
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
 ## 고른 줄 바탕: 옅은 핏빛 띠 + 왼쪽 줄

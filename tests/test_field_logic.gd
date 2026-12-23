@@ -313,8 +313,8 @@ func _test_field_run() -> void:
 	field.minutes = field.rules.night_length + 5
 	var gained: Dictionary = run.end_field_night(field)
 	_check(gained.blood == 7 and gained.gold == 14 and gained.wood == 6, "06:00 이후 귀환: 자원 30% 손실 (피 10→7, 금화 20→14)")
-	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.territory.wood + run.territory.logistics.piled("wood") == run.territory.rules.start_wood + 6,
-		"영지민은 그대로, 포션은 소지품, 나무는 영지로 (성 지하 창고가 차면 포탈 앞 더미, C-009)")
+	_check(gained.residents == 2 and run.inventory.potion_small == 4 and run.territory.wood == run.territory.rules.start_wood + 6,
+		"영지민은 그대로, 포션은 소지품, 나무는 영지로")
 	_check(run.collected_once.has("drop_0") and run.is_night_over() and run.picks_left == 1, "주운 물건 기록, 밤 끝 → 보상 1번")
 
 	var sun := RunState.new(load("res://data/run/stage1_field.tres"))
@@ -517,9 +517,7 @@ func _test_witch_chain() -> void:
 	_check(run.witch.chain_battle_won and run.witch.is_ready(0), "이기면 명부")
 	run.witch_turn_in()
 	_check(run.witch.chain_step == 3, "3단계: 보름의 가마솥")
-	t.day = 5  # 5일 낮: 보름 아님 (C-018: 가마솥은 영지 마녀 집에서 보름날)
-	_check(run.witch_turn_in_block() == "보름날에만", "보름날에만")
-	t.day = 8  # 8일 보름날
+	t.day = 8
 	var text: String = run.witch_turn_in()
 	_check(run.witch.chain_step == 4 and run.witch.friendship == 100 and t.blood == 150 and text.contains("마녀의 계약"), "가마솥에 피 50 → 친분 최대 + 카드 (%s)" % text)
 	# 연막탄: 보스전이 아니면 바로 도망

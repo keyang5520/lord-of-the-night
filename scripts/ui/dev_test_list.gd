@@ -1,7 +1,7 @@
 class_name DevTestList
 extends Control
 ## 개발자 테스트 목록 (타이틀 「개발자 테스트 영지」, C-212): 테스트 영지 · 테스트 전투. 타이틀 화면 위에 덮이고 Esc · [뒤로]로 닫힘.
-## 테스트 전투 구성은 data/encounters/dark/*.tres (「어둠 속의 손」, C-203).
+## 테스트 전투 구성은 data/encounters/dark/test_*.tres (「어둠 속의 손」, C-203).
 
 signal closed
 
@@ -64,14 +64,14 @@ func _ready() -> void:
 				"%s\n동료: %s   vs   적: %s" % [encounter.lesson, _names(companions), _names(encounter.enemies)], _start.bind(encounter))
 
 
-## 테스트 전투 구성 (파일 이름 순)
+## 테스트 전투 구성 (test_*.tres, 파일 이름 순). 시작 전투 opening.tres는 타이틀 「초기 전투」로 들어가서 여기엔 없음
 func _encounters() -> Array[EncounterData]:
 	var list: Array[EncounterData] = []
 	var names: PackedStringArray = DirAccess.get_files_at(ENCOUNTER_DIR)
 	names.sort()
 	for file_name in names:
 		var path: String = ENCOUNTER_DIR + file_name.trim_suffix(".remap")  # 내보낸 게임에서는 .tres.remap
-		if path.ends_with(".tres"):
+		if file_name.begins_with("test_") and path.ends_with(".tres"):
 			var encounter: EncounterData = load(path) as EncounterData
 			if encounter != null:
 				list.append(encounter)

@@ -1335,8 +1335,8 @@ func _do_visit(a: Dictionary) -> void:
 func _do_eat(a: Dictionary) -> void:
 	var task: Dictionary = a.task
 	if task.stage != "eat":
-		if task.stage == "wait" and _terr().kitchen.store_total(int(task.src.uid)) <= 0:
-			_clear_task(a)  # 기다리는 사이 음식이 떨어짐 → 다른 먹을 곳을 다시 찾음
+		if _terr().guest_seats_of(_terr().by_uid(_guest_uid(a))) > 0 and _terr().kitchen.store_total(int(task.src.uid)) <= 0:
+			_clear_task(a)  # 가는 사이 · 기다리는 사이 음식이 떨어짐 → 다른 먹을 곳을 다시 찾음
 			return
 		if not _take_seat(a):
 			return

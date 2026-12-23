@@ -1,0 +1,266 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_tg6ab"]
+
+[resource]
+script = ExtResource("1_tg6ab")
+id = "opening"
+rows = Array[Dictionary]([{
+"args": PackedStringArray("blood_free=1", "ally_floor=0.25", "lord_floor=0.5", "pull=1", "snatch=0.75"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray("op_soldier:470:330"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "learn",
+"text": "어둠 속의 적을 클릭하세요",
+"who": "snatch"
+}, {
+"args": PackedStringArray("op_soldier:660:330", "op_soldier:760:420", "op_soldier:800:250"),
+"at": 2.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray("op_soldier:540:230", "op_soldier:540:285", "op_soldier:540:340", "op_soldier:540:395"),
+"at": 12.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 12.0,
+"do": "learn",
+"text": "1번을 누르고 적 넷을 지나게 끌어 그으세요",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray("op_torch:560:300", "op_torch:600:400", "op_soldier:640:350"),
+"at": 27.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 27.0,
+"do": "learn",
+"text": "2번을 누르고 횃불 든 적을 클릭하세요",
+"who": "dh_snuff"
+}, {
+"args": PackedStringArray("op_soldier:690:165:stand", "op_soldier:600:380"),
+"at": 42.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 42.0,
+"do": "learn",
+"text": "3번을 누르고 불빛 안의 적을 클릭하세요. 어둠으로 걸어 나와요",
+"who": "dh_whisper"
+}, {
+"args": PackedStringArray("op_soldier:690:300:flee", "op_soldier:730:250:flee", "op_soldier:760:330:flee"),
+"at": 57.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 57.0,
+"do": "learn",
+"text": "병사들이 겁먹고 달아나요. 4번을 누르면 모두 굳어요",
+"who": "dh_dread"
+}, {
+"args": PackedStringArray(),
+"at": 59.0,
+"do": "say",
+"text": "흥. 이 정도로 노크스의 문을 두드리다니.",
+"who": "미라벨"
+}, {
+"args": PackedStringArray("blood_free=0", "pull=0", "snatch=0", "lord_floor=0.3", "keep=5"),
+"at": 70.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 70.0,
+"do": "carry_lamp",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 70.0,
+"do": "shake",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 70.0,
+"do": "say",
+"text": "성문이 안에서 열렸다",
+"who": ""
+}, {
+"args": PackedStringArray("op_archer:880:200", "op_archer:880:380", "op_soldier:870:260", "op_soldier:870:320", "op_soldier:850:420"),
+"at": 70.5,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 72.0,
+"do": "learn",
+"text": "6번을 눌러 본모습을 드러내세요. 불빛도 막지 못해요",
+"who": "true_form"
+}, {
+"args": PackedStringArray("one_blow=1", "keep=8", "keep_wait=0.6"),
+"at": 72.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 73.0,
+"do": "say",
+"text": "똑똑히 보아라. 이것이 노크스다.",
+"who": "미라벨"
+}, {
+"args": PackedStringArray("op_judge:880:290"),
+"at": 75.0,
+"do": "spawn",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 82.0,
+"do": "form_off",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray("one_blow=0", "snatch_power=0.45", "keep=5", "keep_wait=1.6"),
+"at": 82.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 82.0,
+"do": "knock_out",
+"text": "",
+"who": "op_knight1"
+}, {
+"args": PackedStringArray("op_knight1"),
+"at": 82.0,
+"do": "skill_off",
+"text": "",
+"who": "dh_dread"
+}, {
+"args": PackedStringArray(),
+"at": 82.5,
+"do": "say",
+"text": "…왜 안 되지? 세바스, 왜 안 나가느냐!",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 85.5,
+"do": "say",
+"text": "서약으로 빌린 힘이다. 기사를 베면 꺼진다.",
+"who": "심판관"
+}, {
+"args": PackedStringArray(),
+"at": 93.0,
+"do": "knock_out",
+"text": "",
+"who": "op_knight2"
+}, {
+"args": PackedStringArray("op_knight2"),
+"at": 93.0,
+"do": "skill_off",
+"text": "",
+"who": "dh_whisper"
+}, {
+"args": PackedStringArray(),
+"at": 106.0,
+"do": "knock_out",
+"text": "",
+"who": "op_knight3"
+}, {
+"args": PackedStringArray("op_knight3"),
+"at": 106.0,
+"do": "skill_off",
+"text": "",
+"who": "dh_snuff"
+}, {
+"args": PackedStringArray(),
+"at": 107.0,
+"do": "say",
+"text": "내 힘이… 하나씩 사라진다.",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 120.0,
+"do": "knock_out",
+"text": "",
+"who": "op_knight4"
+}, {
+"args": PackedStringArray("op_knight4"),
+"at": 120.0,
+"do": "skill_off",
+"text": "",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray("keep=3", "lord_floor=0", "fall_to=130"),
+"at": 120.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 121.0,
+"do": "say",
+"text": "끝내자, 영애.",
+"who": "심판관"
+}, {
+"args": PackedStringArray("keep=0", "lord_floor=0.05", "fall_to=0"),
+"at": 130.0,
+"do": "rule",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 130.0,
+"do": "halt",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 130.0,
+"do": "say",
+"text": "길을 열어라. 등불이 지나간다.",
+"who": "심판관"
+}, {
+"args": PackedStringArray("150"),
+"at": 130.0,
+"do": "light_move",
+"text": "",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 140.0,
+"do": "say",
+"text": "저 불은… 왜 안 꺼지는 거야.",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 150.0,
+"do": "end",
+"text": "",
+"who": ""
+}])

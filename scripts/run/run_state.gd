@@ -141,6 +141,8 @@ var next_gear_uid: int = 1
 var last_night: Dictionary = {}
 ## 새벽 소식을 아직 안 봤나 (귀환·쉬기 뒤 영지에 처음 들어갈 때 한 번)
 var dawn_pending: bool = false
+## 밤에서 돌아와 귀환 보상 화면을 아직 안 마침 (C-224): 이때 끈 저장은 보상 화면부터 이어짐
+var reward_pending: bool = false
 ## 해 질 녘에 고른 지역 id (옛 걷는 필드만 씀. 밤 지도는 한 장, C-053)
 var region: String = ""
 ## 출전 위치 (C-117): "castle" 또는 열린 포탈 거점 자리 id (출발 준비 화면에서 고름)
@@ -4791,7 +4793,7 @@ func to_dict() -> Dictionary:
 		"stories": stories.to_dict(), "injury_eased": injury_eased.duplicate(), "hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "duty_applied": duty_applied, "party_bram_set": party_bram_set, "oath_told": oath_told, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"carried_blood": carried_blood, "carry_pick": carry_pick, "carried_tonight": carried_tonight,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "reward_pending": reward_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -4871,6 +4873,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.quiet_day = int(d.get("quiet_day", 1))
 	run.last_night = d.get("last_night", {})
 	run.dawn_pending = bool(d.get("dawn_pending", false))
+	run.reward_pending = bool(d.get("reward_pending", false))
 	run.region = String(d.get("region", ""))
 	run.deploy_site = String(d.get("deploy_site", "castle"))
 	run.lord_row = String(d.get("lord_row", "front"))
@@ -5031,7 +5034,10 @@ func migrate_portal_sites() -> void:
 ## 옛 지도 (C-117 전)의 저장인가: 지금 지도에 없는 자리의 깃발이 있으면 밤 지도 깃발 · 출전 위치 · 보복 예고를 비움. 비웠으면 true
 func drop_old_map_flags() -> bool:
 	var map: NightMapData = load(FRONTIER_MAP)
+	var intros: Array[String] = map.intro_ids()  # 「seen:<연출>」(C-167)은 자리가 아님: 브람을 구한 저장이 옛 지도로 보이지 않게 (C-224)
 	for key: String in field_flags:
+		if intros.has(key.trim_prefix("seen:")):
+			continue
 		if key.begins_with("outpost:") or ((key.begins_with("seen:") or key.begins_with("shown:")) and map.site(key.get_slice(":", 1)).is_empty()):
 			field_flags.clear()
 			deploy_site = "castle"

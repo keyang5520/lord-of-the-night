@@ -7,7 +7,7 @@
 script = ExtResource("2_x7du2")
 id = "dh_frenzy"
 display_name = "붉은 밤"
-description = "군림 · 지닌 피 5. 6초 동안 동료 공격 +30% · 낚아채기 재사용 2초"
+description = "군림 · 지닌 피 5. 6초 동안 동료 공격 +30% · 낚아채기 재사용 1초"
 owner = "lord"
 weight = 0
 cost_type = 2

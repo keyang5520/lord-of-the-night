@@ -3,6 +3,7 @@ extends Control
 ##   "won:<영지>"       결전 승리 — 케일 남작령이면 7장면 (반지 · 남작 처리 고르기 · 깃발 · 명령서 · 카시안 · 은빛 행렬 · 「나라를 지으시죠」, C-132)
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
+## 이긴 판을 끝까지 본 저장을 다시 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] (C-224)
 ## 글을 한 장씩 넘기고, 끝에 [메뉴로] (진 판은 저장을 지움 = 1막 처음부터 · 이긴 판의 저장은 그대로)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
@@ -15,19 +16,63 @@ var _text: Label
 var _next: Button
 ## 케일 남작 처리 고르기 버튼 줄 (C-132, 고르기 줄에서만 보임)
 var _choices: HBoxContainer
+## 엔딩을 끝까지 봄 (field_flags, C-224)
+const SEEN_FLAG: String = "act1_ending_seen"
+var _again: Button
 
 
 func _ready() -> void:
 	var run: RunState = GameState.run
 	var over: String = run.act_over if run != null else ""
 	_won = over.begins_with("won")
-	_lines = EndingText.lines_for(over, run.current_day() if run != null else 0)
+	_read_lines()
 	if not _won:  # 진 판: 1막 처음부터 (저장 · 중단 저장 · 새벽 저장을 지움)
 		GameState.delete_save()
-		for path: String in [GameState.SUSPEND_PATH, GameState.DAWN_PATH]:
-			if FileAccess.file_exists(path):
-				DirAccess.remove_absolute(path)
+		GameState.clear_suspend()
+		GameState.delete_dawn()
 	_build_ui(over)
+	if _won and run.field_flags.has(SEEN_FLAG):
+		_show_done()
+	else:
+		_show()
+
+
+## 넘겨 볼 글. 남작 처리를 이미 골랐으면 (보다가 끈 저장) 다시 묻지 않음
+func _read_lines() -> void:
+	var run: RunState = GameState.run
+	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0)
+	var chosen: String = _baron_choice()
+	var at: int = _lines.find(EndingText.CHOICE)
+	if at >= 0 and chosen != "":
+		_lines[at] = EndingText.choice_text(chosen)
+
+
+## 고른 남작 처리 id (아직이면 "")
+func _baron_choice() -> String:
+	if GameState.run != null:
+		for c: Dictionary in EndingText.BARON_CHOICES:
+			if GameState.run.field_flags.has("act1_baron:" + String(c.id)):
+				return String(c.id)
+	return ""
+
+
+## 「1막 완료」 화면: 이 판의 결과 한 장
+func _show_done() -> void:
+	var run: RunState = GameState.run
+	_title.text = "1막 완료"
+	_text.text = EndingText.done_text(run.territory.audit.place_name() if run.territory != null else "", run.current_day(),
+		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice())
+	_again.visible = true
+	_choices.visible = false
+	_next.visible = true
+	_next.text = "메뉴로"
+	_index = _lines.size() - 1
+
+
+func _watch_again() -> void:
+	_again.visible = false
+	_title.text = "1막 · 피의 깃발"
+	_index = 0
 	_show()
 
 
@@ -62,6 +107,15 @@ func _build_ui(over: String) -> void:
 	_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_next.custom_minimum_size = Vector2(200, 40)
 	_next.pressed.connect(_advance)
+	_again = Button.new()
+	_again.name = "EndingAgain"
+	_again.text = "엔딩 다시 보기"
+	_again.focus_mode = Control.FOCUS_NONE
+	_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_again.custom_minimum_size = Vector2(200, 40)
+	_again.visible = false
+	_again.pressed.connect(_watch_again)
+	box.add_child(_again)
 	box.add_child(_next)
 	_choices = HBoxContainer.new()
 	_choices.name = "EndingChoices"
@@ -103,6 +157,9 @@ func _choose(id: String) -> void:
 
 func _advance() -> void:
 	if _index >= _lines.size() - 1:
+		if _won and not GameState.run.field_flags.has(SEEN_FLAG):
+			GameState.run.field_flags[SEEN_FLAG] = true
+			GameState.save_run()
 		GameState.night_map = null
 		GameState.field_encounter = null
 		GameState.hunters_battle = false

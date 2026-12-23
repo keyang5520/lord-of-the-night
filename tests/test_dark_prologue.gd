@@ -7,7 +7,7 @@ const E := BattleUnit.Team.ENEMY
 var RUNS: int = 100
 var _failures: int = 0
 ## [자리, 이름, 가르치는 것]
-const BATTLES: Array = [["w_t1", "1 굶주린 늑대 2", "낚아채기 · 재사용 3초 · 피가 참"], ["w_t2", "2 늑대 우두머리", "불빛 안은 드러나 맞음 → 나올 때를 기다림"],
+const BATTLES: Array = [["w_t1", "1 굶주린 늑대 2", "낚아채기 · 재사용 1.5초 · 피가 참"], ["w_t2", "2 늑대 우두머리", "불빛 안은 드러나 맞음 → 나올 때를 기다림"],
 	["w_t4", "3 몰린 사냥꾼 (늑대 3 · + 브람)", "동료는 알아서 싸움 · 속삭임 · 박쥐 장막"], ["w_t5", "4 잿빛 송곳니 (+ 브람)", "달빛과 구름 그림자 · 덫"]]
 
 
@@ -53,7 +53,7 @@ func _init() -> void:
 		if foe == null or foe.light_role in ["coward", "tracker", "priest", "turret"]:  # 원래 안 싸우는 역할: 도망꾼 · 추적자 · 사제 · 포탑
 			continue
 		kinds += 1
-		var alone: EncounterData = (load("res://data/encounters/dark/test_east_camp.tres") as EncounterData).duplicate()
+		var alone: EncounterData = (load("res://tests/fixtures/dark_east_camp.tres") as EncounterData).duplicate()
 		alone.party = alone.party.slice(0, 1)
 		var pair: Array[UnitData] = [foe, foe]
 		alone.enemies = pair

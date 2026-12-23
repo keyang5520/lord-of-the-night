@@ -5,7 +5,7 @@ extends SceneTree
 
 const E := BattleUnit.Team.ENEMY
 const FIRE := Vector2(640, 250)
-const ENCOUNTER: String = "res://data/encounters/dark/test_east_camp.tres"
+const ENCOUNTER: String = "res://tests/fixtures/dark_east_camp.tres"
 const GAMES: int = 40
 
 var _failures: int = 0

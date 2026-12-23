@@ -326,15 +326,16 @@ static func medal(ci: CanvasItem, ratio: float, seconds: float, charge: float, m
 	text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
 
 
-## 동료 카드 58 × 70. pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중)
-static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pick: bool) -> void:
+## 동료 카드 58 × 70. pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중) · lamp = 이름을 부를 수 있음 (금색 서약등) · lift = 방금 불려 떠오른 도트
+static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pick: bool, lamp: bool = false, lift: float = 0.0) -> void:
+	ci.draw_set_transform(Vector2(0, -lift * U))
 	var down: bool = unit.hp <= 0
 	var low: bool = not down and unit.hp_ratio() < 0.3
 	var tone: Array = ALLY_TINT.get(unit.talent, [Color("33304a"), Color("4a4668")])
 	var hover: bool = ci.is_hovered()
 	var line: Color = GOLD if pick else (RED if low else (OFF if down else (SILVER_HI if hover else SILVER)))
-	if pick or low:
-		glow(ci, 0, 0, 58, 70, GOLD if pick else Color("ff3b52"))
+	if pick or low or lift > 0.0:
+		glow(ci, 0, 0, 58, 70, GOLD if pick or lift > 0.0 else Color("ff3b52"))
 	rect(ci, 2, 3, 58, 70, Color(0.02, 0.01, 0.04, 0.66))
 	block(ci, 0, 0, 58, 70, DARK, 3)
 	box(ci, 1, 1, 56, 68, Color("1c1826") if down else tone[0], line)
@@ -351,14 +352,33 @@ static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pi
 	if down:
 		text(ci, Vector2(29, 52), "부상", RED, "s", 0)
 		return
-	bar(ci, 5, 50, 48, 3, unit.hp_ratio(), Color("e0384c") if low else Color("5fbf6c"), Color("ff9098") if low else Color("b4f0b8"))
+	if lamp:
+		oath_lamp(ci, 6.0 + text_width(unit.get_display_name()), 39)
+	bar(ci, 5, 49, 48, 3, unit.hp_ratio(), Color("e0384c") if low else Color("5fbf6c"), Color("ff9098") if low else Color("b4f0b8"))
 	if unit.talent == "":
 		return
 	var ready: bool = unit.talent_cd <= 0.0
-	rect(ci, 3, 55, 52, 12, Color("1c4458") if ready else Color("1a1424"))
-	if not ready:
-		rect(ci, 3, 55, floorf(52.0 * clampf(1.0 - unit.talent_cd / maxf(wait, 0.1), 0.0, 1.0)), 12, Color("2c3a54"))
-	text(ci, Vector2(29, 55.5), talent_name(unit.talent), READY if ready else DIM, "s", 0, false)
+	rect(ci, 3, 53, 52, 14, Color("1c4458") if ready else Color("1a1424"))
+	if not ready:  # 재주 대기: 아래에서 위로 차오름
+		var h: float = floorf(14.0 * clampf(1.0 - unit.talent_cd / maxf(wait, 0.1), 0.0, 1.0))
+		rect(ci, 3, 67 - h, 52, h, Color("2c3a54"))
+		if h > 0.0:
+			rect(ci, 3, 67 - h, 52, 1, SILVER_LOW)
+	var icon: Texture2D = tex("talents/" + unit.talent)
+	if icon != null:
+		art(ci, "talents/" + unit.talent, 29.0 - icon.get_width() / 2.0, 60.0 - icon.get_height() / 2.0, Color.WHITE if ready else Color(0.55, 0.53, 0.66))
+	else:  # 그림이 아직 없으면 이름
+		text(ci, Vector2(29, 54.5), talent_name(unit.talent), READY if ready else DIM, "s", 0, false)
+
+
+## 작은 금색 서약등 (5 × 8): 이 동료의 이름을 부를 수 있음
+static func oath_lamp(ci: CanvasItem, x: float, y: float) -> void:
+	rect(ci, x - 1, y - 1, 7, 10, Color(GOLD, 0.22))
+	rect(ci, x + 1, y, 3, 1, GOLD)
+	rect(ci, x, y + 1, 5, 6, Color("b87a2a"))
+	rect(ci, x + 1, y + 2, 3, 4, GOLD)
+	rect(ci, x + 2, y + 3, 1, 2, Color("fffbe0"))
+	rect(ci, x + 1, y + 7, 3, 1, GOLD)
 
 
 static func talent_name(id: String) -> String:
