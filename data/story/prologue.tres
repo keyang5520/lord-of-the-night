@@ -23,7 +23,7 @@ steps = Array[Dictionary]([{
 "gold": 10
 },
 "reward_text": "금화 10",
-"ring": "Tab_build",
+"ring": "BuildItem_hovel",
 "sebas": "오늘 밤 저자가 잘 곳부터. 비는 좀 샙니다만, 사슬보다는 낫지요.",
 "title": "지붕 하나"
 }, {
@@ -35,7 +35,7 @@ steps = Array[Dictionary]([{
 "wood": 10
 },
 "reward_text": "나무 10",
-"ring": "Tab_build",
+"ring": "BuildItem_storehouse",
 "sebas": "벌목장을 세우면 나무가 쏟아질 텐데, 영주 집 광은 마흔이면 꽉 찹니다. 쌓아 둘 곳부터 지으시지요.",
 "title": "쌓아 둘 곳"
 }, {
@@ -45,7 +45,7 @@ steps = Array[Dictionary]([{
 "night": false,
 "reward": {},
 "reward_text": "",
-"ring": "Tab_build",
+"ring": "BuildItem_lumber_yard",
 "sebas": "나무는 저절로 생기지 않습니다. …일할 손은 곧 생길 겁니다.",
 "title": "나무가 필요하다"
 }, {
@@ -81,7 +81,7 @@ steps = Array[Dictionary]([{
 "grain": 5
 },
 "reward_text": "곡식 5",
-"ring": "Tab_build",
+"ring": "BuildItem_canteen",
 "sebas": "인간은 하루에도 몇 번씩 먹습니다. 참 손이 많이 가는 종족이지요.",
 "title": "따뜻한 한 끼"
 }, {
@@ -218,7 +218,7 @@ steps = Array[Dictionary]([{
 "wood": 10
 },
 "reward_text": "나무 10 · 돌 10",
-"ring": "Tab_build",
+"ring": "BuildItem_hunters_guild",
 "sebas": "혼자 다니는 밤은 길지요. 길드를 지으시면 밤에 같이 나갈 자리를 거기서 정합니다.",
 "title": "함께 나갈 자리"
 }])

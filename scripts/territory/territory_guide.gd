@@ -294,10 +294,7 @@ func _slide(r: Rect2, dir: Vector2, bars: Array[Rect2]) -> Vector2:
 func ring_bounds() -> Rect2:
 	if target.size == Vector2.ZERO:
 		return Rect2()
-	if _in_picker:
-		return target.grow(12.0)
-	var r: float = maxf(target.size.x, target.size.y) / 2.0 + 14.0
-	return Rect2(target.get_center() - Vector2(r, r), Vector2(r, r) * 2.0)
+	return FirstGuide.ring_extent(target, _in_picker)
 
 
 ## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
@@ -410,11 +407,7 @@ func _layout_shades(on: bool) -> void:
 func _draw() -> void:
 	if step.is_empty() or target.size == Vector2.ZERO or _gs().guide_busy():
 		return
-	if _in_picker:  # 목록의 줄 전체: 길쭉하니 네모 고리 (C-101)
-		draw_rect(target.grow(8.0 + 3.0 * sin(_pulse * 5.0)), GOLD, false, 4.0)
-		return
-	var radius: float = maxf(target.size.x, target.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0)
-	draw_arc(target.get_center(), radius, 0, TAU, 48, GOLD, 4.0)
+	FirstGuide.draw_ring(self, target, _pulse, GOLD, _in_picker)  # 목록의 줄 전체는 늘 네모 고리 (C-101)
 
 
 # ── 꼭 따라가기 조건 ──────────────────────────────────
@@ -537,6 +530,22 @@ func _build_path(chip: String, building: String) -> Rect2:
 	return _node_rect("BuildItem_" + building)
 
 
+## 건물 짓는 길에 고리 (서장 단계, C-240): 그 건물이 든 칩 → 카드 → 짓기 도구를 쥐면 없음.
+## 시작 건물이 아닌 그 건물이 이미 서 있거나 공사 중이어도 없음
+func ring_build(building: String) -> Callable:
+	var chip_id: String = ""
+	for entry: Array in TerritoryTabs.CHIPS:
+		if (entry[2] as Array).has(building):
+			chip_id = String(entry[0])
+	return func() -> Rect2:
+		if not is_instance_valid(self) or chip_id == "":
+			return Rect2()
+		for b in _t.buildings:
+			if b.id == building and not b.get("start", false):
+				return Rect2()
+		return _build_path(chip_id, building)
+
+
 ## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)
 func _node_rect(node_name: String) -> Rect2:
 	var found: Control = find_target(node_name)
@@ -628,7 +637,7 @@ func _check_firsts() -> void:
 			_first("first_craft", ring_building(int(b.uid)))
 		match _t.logistics.stop_reason(b):
 			"full":
-				_first("first_cap", "Tab_build")
+				_first("first_cap", "BuildChip_material")  # 창고가 든 「재료」 칩 (C-240)
 			"input":
 				_first("first_no_input", ring_building(int(b.uid)))
 	if is_done("h_owner") or not _t.guide_on:

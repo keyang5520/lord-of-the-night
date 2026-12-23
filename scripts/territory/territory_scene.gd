@@ -1009,7 +1009,7 @@ func _opening_check() -> void:
 	if String(cur.id) != _opening_said:
 		_opening_said = String(cur.id)
 		if int(cur.chapter) >= 2 and String(cur.sebas) != "":
-			say_step = func() -> void: GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+			say_step = func() -> void: _say_opening_ring(cur)
 	if chapter > 1:  # 1장은 꼭 따라가기 대화창이 대신 (장 제목은 2장부터). 세바스 한 줄은 큰 글이 사라진 뒤에
 		_show_chapter(OpeningQuest.chapter_title(chapter), say_step)
 	elif say_step.is_valid():
@@ -1057,7 +1057,22 @@ func _opening_replay() -> void:
 	if String(cur.id) == "p_depart":  # 밤으로 가는 곳: 갈림길을 화면에 보여 주고 고리
 		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
 		return
-	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+	_say_opening_ring(cur)
+
+
+## 서장 단계의 세바스 한 줄 + 고리 (C-240): 고리 이름이 BuildItem_<건물>이면 칩 → 카드로 옮겨 가는 고리 (칩을 눌러도 안 끝남)
+func _say_opening_ring(cur: Dictionary) -> void:
+	var ring: Variant = opening_ring(String(cur.get("ring", "")))
+	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], ring, FirstGuide.RING_SECONDS, ring is Callable)
+
+
+## 서장 고리 이름 → 고리: 「BuildItem_」 = 그 건물 짓는 길 · 빈 이름 = 없음 · 나머지 = 이름 그대로
+func opening_ring(ring_name: String) -> Variant:
+	if ring_name == "":
+		return null
+	if ring_name.begins_with("BuildItem_"):
+		return _guide.ring_build(ring_name.trim_prefix("BuildItem_"))
+	return ring_name
 
 
 ## 할 일 줄에서 영주 창을 열어도 되나 (C-235): 다른 창 · 막는 것 · 떠남 · 하루 끝 · 연출 · 대화가 없을 때
@@ -1344,7 +1359,7 @@ var show_day_report: bool = false
 
 func _go_to_bed() -> void:
 	if not _t.book.homeless().is_empty():
-		GameState.first("first_homeless", "Tab_build")  # 처음 노숙 (C-061)
+		GameState.first("first_homeless", "BuildChip_house")  # 처음 노숙 (C-061): 「집」 칩 (C-240)
 	_run_hours()
 	_log("%02d:%02d 근무가 끝나 모두 잠든다." % [int(_minute) / 60 % 24, int(_minute) % 60])
 	_start_day()

@@ -219,6 +219,7 @@
 | 218 | **동료 초상 · 파티 창 미라벨** (C-232, 사용자가 따로 말하지 않아 추천으로 넣은 것) | 대화창 브람 = 카드 초상과 같은 그림 (`assets/portraits/bram.png`) · 파티 창 미라벨 = 대화창 초상 `mirabel_smug.png` (`party_picker.gd` `LORD_FACE`, mipmaps 켬) · 「그린 초상」 기준 = 높이 48 넘는 그림 (`PortraitArt.is_drawn`) | 임시 |
 | 219 | **나무 · 돌 치우기 하나마다** (C-234, 사용자 「밸런스 맞게끔」 → 확정 파일 값) | `clear_minutes` 나무 60 · 돌 90 · `clear_yield` 나무 4 · 돌 4 (건축공 한 시간 얻는 양은 C-234 전과 같음). 옛 저장의 합친 일은 옛 시간 (`min`)을 그대로 씀. 테스트용 `economy_report` `CLICKS_PER_DAY` 3 → 2 · `play_act1` 하루 치우기 12 → 6 | 플레이 뒤 다듬기 |
 | 220 | **가려진 사람 그리기** (C-236 ✎, 추천으로 넣은 것) | 투명도 0.4 → 0.65 · 0.25초에 걸쳐 (실제 시간) · 흰 네모 없앰 · 몸 다섯 점 (발에서 잰 18 × 25 도트) 중 셋 이상 (`PeopleLayer.BODY_POINTS` · `BEHIND_ALPHA` · `FADE_SECONDS`) | 임시 |
+| 221 | **안내 고리 크기 · 모양** (C-240, 확정 파일 값) | `FirstGuide` 여백 `RING_PAD` 4 · 깜빡임 `RING_PULSE` ± 1.5 · 선 `RING_WIDTH` 3 · 길쭉함 `RING_LONG` 1.3배 넘으면 둥근 네모 · 모서리 `RING_CORNER` 10 | 임시 |
 
 - 아직 구현 안 된 것 (참고): 혈족 흡혈 충동·고유 스킬, 상점 저주 장신구 (1막 뒤로), 축제 청원, 술꾼 "가끔 일 안 함", 튜토리얼 짧은 밤
 - 정해지면: 이 파일에 답을 적고 상태를 ⬜ 요청으로 → Claude Code가 반영

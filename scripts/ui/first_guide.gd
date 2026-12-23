@@ -10,6 +10,12 @@ const TABLE_PATH: String = "res://data/territory/guide.tres"
 const GOLD: Color = Color(1.0, 0.85, 0.35)
 ## 고리가 남는 초 (C-004 임시 값)
 const RING_SECONDS: float = 15.0
+## 고리 모양 (C-240, C-004 임시 값): 대상에서 띄우는 여백 ± 깜빡임 · 선 굵기 · 이 비율보다 길쭉하면 둥근 네모 · 그 모서리
+const RING_PAD: float = 4.0
+const RING_PULSE: float = 1.5
+const RING_WIDTH: float = 3.0
+const RING_LONG: float = 1.3
+const RING_CORNER: float = 10.0
 
 ## 전역 상태 (GameState 오토로드). 오토로드가 만들 때 넣어 줌 — 이 스크립트는 GameState보다 먼저 컴파일돼 이름으로 못 부름
 var state: Node
@@ -23,6 +29,7 @@ var _ring: Variant = null
 var _ring_left: float = 0.0
 var _ring_total: float = RING_SECONDS
 var _ring_scene: Node = null  # 고리를 띄운 화면: 화면이 바뀌면 고리도 끝
+var _ring_follow: bool = false  # 켜져 있으면 고리 자리를 눌러도 안 끝남 (칩 → 카드로 옮겨 가는 고리, C-240)
 var _pulse: float = 0.0
 var _canvas: Control
 ## 막아 둔 동안 (1일 꼭 따라가기 등) 처음 안내는 띄우지 않고 줄에서 기다림
@@ -79,8 +86,9 @@ func request(id: String, ring: Variant = null, then: Callable = Callable(), stil
 ## 안내가 아닌 세바스 말 (1일 꼭 따라가기 단계): 본 것 표시 없이 대화창만
 ## 서장 단계 줄을 눌렀을 때 (C-139): 대화창 → 닫히면 고리 15초
 ## seconds: 고리가 남는 초 (밤으로 가는 갈림길처럼 꼭 찾아야 하는 곳은 길게)
-func say_ring(lines: Array[String], ring: Variant, seconds: float = RING_SECONDS) -> void:
-	_open(lines, ring, Callable(), seconds)
+## follow: 고리 자리를 눌러도 끝나지 않고 남은 시간만 처음으로 (자리 크기가 0이 되면 끝, C-240)
+func say_ring(lines: Array[String], ring: Variant, seconds: float = RING_SECONDS, follow: bool = false) -> void:
+	_open(lines, ring, Callable(), seconds, follow)
 
 
 ## 고리가 떠 있나
@@ -114,7 +122,7 @@ func _held() -> bool:
 	return hold.is_valid() and bool(hold.call())
 
 
-func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS) -> void:
+func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false) -> void:
 	if bool(state.get("test_auto")):  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
 		if then.is_valid():
 			then.call()
@@ -137,6 +145,7 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 			_queue.clear()
 		elif ring != null:
 			_ring = ring
+			_ring_follow = follow
 			_ring_left = seconds
 			_ring_total = seconds
 			_ring_scene = from
@@ -189,7 +198,10 @@ func _process(delta: float) -> void:
 ## 고리를 누르면 (그 일을 했음) 사라짐. 입력은 막지 않음
 func _input(event: InputEvent) -> void:
 	if _ring != null and event is InputEventMouseButton and event.pressed and ring_rect().grow(8.0).has_point(event.position):
-		_ring = null
+		if _ring_follow:
+			_ring_left = _ring_total
+		else:
+			_ring = null
 
 
 ## 지금 고리 자리 (화면 좌표). 노드 이름이면 지금 화면에서 보이는 그 이름의 노드
@@ -215,5 +227,34 @@ func _draw_ring() -> void:
 	var r: Rect2 = ring_rect()
 	if r.size == Vector2.ZERO:
 		return
-	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + 10.0 + 4.0 * sin(_pulse * 5.0)
-	_canvas.draw_arc(r.get_center(), radius, 0, TAU, 48, Color(GOLD, 0.6 + 0.4 * sin(_pulse * 3.0)), 4.0)
+	draw_ring(_canvas, r, _pulse, Color(GOLD, 0.6 + 0.4 * sin(_pulse * 3.0)))
+
+
+## 길쭉한 대상 (긴 변이 짧은 변의 RING_LONG배 넘음) 또는 box면 둥근 네모, 아니면 동그라미
+static func ring_is_box(r: Rect2, box: bool = false) -> bool:
+	return box or maxf(r.size.x, r.size.y) > minf(r.size.x, r.size.y) * RING_LONG
+
+
+## 고리 하나 (C-240): 처음 안내 · 꼭 따라가기가 같이 씀. 대상에서 RING_PAD ± RING_PULSE 띄움
+static func draw_ring(canvas: CanvasItem, r: Rect2, pulse: float, color: Color, box: bool = false) -> void:
+	var pad: float = RING_PAD + RING_PULSE * sin(pulse * 5.0)
+	if ring_is_box(r, box):
+		var style := StyleBoxFlat.new()
+		style.draw_center = false
+		style.border_color = color
+		style.set_border_width_all(int(RING_WIDTH))
+		style.set_corner_radius_all(int(RING_CORNER))
+		style.anti_aliasing = true
+		canvas.draw_style_box(style, r.grow(pad + RING_WIDTH / 2.0))
+		return
+	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + pad
+	canvas.draw_arc(r.get_center(), radius, 0, TAU, 48, color, RING_WIDTH, true)
+
+
+## 고리가 그려지는 가장 큰 넓이 (말풍선이 피하는 자리)
+static func ring_extent(r: Rect2, box: bool = false) -> Rect2:
+	var out: float = RING_PAD + RING_PULSE + RING_WIDTH / 2.0
+	if ring_is_box(r, box):
+		return r.grow(out)
+	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + out
+	return Rect2(r.get_center() - Vector2(radius, radius), Vector2(radius, radius) * 2.0)

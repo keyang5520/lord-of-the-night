@@ -393,6 +393,7 @@ func _run() -> void:
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(not copy.guide_on and copy.guide_done.has("h_owner") and copy.guide_done.has("first_tired"), "저장: 안내 켜짐 · 끝낸 단계 · 본 안내")
 	await _no_cutscene_during_guide(gs)
+	await _guild_ring(gs)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -530,7 +531,7 @@ func _no_cutscene_during_guide(gs: Node) -> void:
 
 
 ## 2일 아침 · 안내 받기 · 1일 꼭 따라가기는 끝 · 서장은 p_spoils까지 · 서랍에 칙령 1장
-func _day_two(gs: Node) -> Control:
+func _day_two(gs: Node, until: String = "") -> Control:
 	OpeningCutscene.skip_next = true
 	gs.start_new_run()
 	var run: RunState = gs.run
@@ -538,7 +539,7 @@ func _day_two(gs: Node) -> Control:
 	run.territory.day = 2
 	run.territory.guide_on = true
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
-	run.opening.done.assign(ids.slice(0, ids.find("p_spoils") + 1))
+	run.opening.done.assign(ids.slice(0, ids.find("p_spoils") + 1) if until == "" else ids.slice(0, ids.find(until)))
 	run.edict_set.drawer.append("stone_roads")
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	for i in 10:
@@ -554,3 +555,78 @@ func _day_two(gs: Node) -> Control:
 	scene._report_box.visible = false
 	await process_frame
 	return scene
+
+
+## C-240: 서장 「함께 나갈 자리」 고리 = 「모험」 칩 → 「길드」 카드 → 고르면 사라짐 · 고리는 대상에 딱 맞게
+func _guild_ring(gs: Node) -> void:
+	print("[C-240 길드 단계 고리]")
+	var scene: Control = await _day_two(gs, "p_guild")
+	var run: RunState = gs.run
+	for e: Dictionary in gs.first_guide.table.first:  # 2일 낮이면 건설 칩 · 카드 처음 안내는 이미 봄 (처음 안내 대화창이 뜨면 고리가 꺼짐)
+		gs.guide_mark(String(e.id))
+	for i in 40:  # 장 제목 · 서장 대사 · 줄 선 안내를 다 넘김
+		await _close_dialogs(gs)
+		if is_instance_valid(scene._map_scene):
+			await _key(KEY_ESCAPE)
+		await create_timer(0.15).timeout
+		if i > 10 and not gs.guide_busy() and not gs.first_guide.waiting() and not is_instance_valid(scene._cutscene) and not is_instance_valid(scene._map_scene):
+			break
+	gs.first_guide.hold = func() -> bool: return true  # 이 검사 동안 새 처음 안내는 줄에서 기다림
+	gs.first_guide.stop_ring()
+	if scene._tabs.active == "build":
+		scene._tabs.toggle("build")
+	await process_frame
+	_check(String(run.opening.current(false).get("id", "")) == "p_guild", "지금 서장 단계 = 함께 나갈 자리 (%s)" % run.opening.current(false).get("id", ""))
+	scene._opening_replay()
+	await process_frame
+	await _close_dialogs(gs)
+	await process_frame
+	var guide: FirstGuide = gs.first_guide
+	var chip: Button = scene._tabs.chip_buttons["hunt"]
+	_check(guide.ring_rect() == chip.get_global_rect() and guide.ring_rect().size.x < 120.0, "대사를 닫으면 고리 = 「모험」 칩 하나 (%s)" % guide.ring_rect())
+	await _click(chip.get_global_rect().get_center())
+	await process_frame
+	await process_frame
+	var card: Control = scene._guide.find_target("BuildItem_hunters_guild")
+	_check(card != null and guide.ringing() and guide.ring_rect() == card.get_global_rect(), "칩을 누르면 고리가 「길드」 카드로 옮겨 가고 아직 떠 있음")
+	if card != null:
+		await _click(card.get_global_rect().get_center())
+	await process_frame
+	_check(scene._build_id == "hunters_guild", "카드를 누름 → 짓기 도구")
+	await create_timer(1.4).timeout
+	_check(not guide.ringing(), "카드를 고르면 1초 남짓 뒤 고리가 사라짐")
+	scene._set_mode(scene.Mode.SELECT)
+	# 길드가 공사 중이면 다시 눌러도 고리 없음
+	var spot := Vector2i(-1, -1)
+	var castle: Vector2i = scene._t.map.castle_rect().position
+	for r in range(3, 30):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if spot.x < 0 and scene._t.place_block_reason("hunters_guild", castle + Vector2i(dx, dy)) == "":
+					spot = castle + Vector2i(dx, dy)
+	var building: bool = scene._t.place("hunters_guild", spot)
+	_check(building, "시험용 길드 공사 시작 (%s)" % scene._t.place_block_reason("hunters_guild", spot))
+	if building:
+		scene._opening_replay()
+		await process_frame
+		await _close_dialogs(gs)
+		await process_frame
+		_check(guide.ring_rect().size == Vector2.ZERO, "길드가 공사 중이면 서장 줄을 다시 눌러도 고리 없음")
+	# 고리 크기 · 모양
+	var bar: Control = scene._guide.find_target("ResourceBar")
+	if bar != null:
+		var r: Rect2 = bar.get_global_rect()
+		_check(FirstGuide.ring_is_box(r) and FirstGuide.ring_extent(r).is_equal_approx(r.grow(7.0)), "길쭉한 대상 (자원 바)은 둥근 네모, 사방 7까지")
+	var chip_r: Rect2 = chip.get_global_rect()
+	var ext: Rect2 = FirstGuide.ring_extent(chip_r)
+	_check(not FirstGuide.ring_is_box(chip_r) and ext.size.x <= maxf(chip_r.size.x, chip_r.size.y) + 14.01, "거의 정사각형 칩은 동그라미, 긴 변 쪽으로 사방 7까지 (%s → %s)" % [chip_r.size, ext.size])
+	# 처음 안내 고리 이름
+	_check(String(guide.entry("first_homeless").get("ring", "")) == "BuildChip_house", "「처음 노숙」 기본 고리 = 「집」 칩")
+	for name: String in ["BuildChip_house", "BuildChip_material"]:
+		guide.say_ring(["시험"] as Array[String], name)
+		await process_frame
+		await _close_dialogs(gs)
+		await process_frame
+		_check(guide.ring_rect() == scene._guide.find_target(name).get_global_rect(), "%s 고리 = 그 칩 사각형" % name)
+		guide.stop_ring()
+	guide.hold = Callable()
