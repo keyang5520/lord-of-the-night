@@ -92,6 +92,8 @@ var _dial: DayDial
 var _countdown: Button
 ## 「지도 (M)」 (C-222): 낮에 보는 밤의 땅 지도. 첫 밤을 다녀온 뒤부터
 var map_button: Button
+## 「출정 가능 ›」 (C-253): 18:00 순서 뒤 ~ 04:00, 누르면 화면이 갈림길로
+var depart_button: Button
 # ④ 사건 기록 (접기)
 var _log_button: Button
 var _log_toggle: Button
@@ -275,6 +277,17 @@ func build_top(parent: Container) -> void:
 	_counter_label.visible = false
 	time.add_child(_counter_label)
 	_build_clock(time)
+	depart_button = Button.new()
+	depart_button.name = "DepartReady"
+	depart_button.text = "출정 가능 ›"
+	depart_button.tooltip_text = "밤 사냥을 나갈 수 있습니다 (04:00까지). 누르면 화면이 갈림길로 갑니다."
+	depart_button.add_theme_font_size_override("font_size", 12)
+	CozyTheme.style_button(depart_button, CozyTheme.LEMON, 3.0)
+	depart_button.focus_mode = Control.FOCUS_NONE
+	depart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	depart_button.visible = false
+	depart_button.pressed.connect(func() -> void: scene._guide.show_gate())
+	time.add_child(depart_button)
 	var line3 := HBoxContainer.new()
 	line3.add_theme_constant_override("separation", 2)
 	time.add_child(line3)
@@ -672,6 +685,14 @@ func work_text(clock: float) -> String:
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
+	var depart: bool = scene.departure_shown() and not scene._to_dawn and not scene._leaving
+	if depart != depart_button.visible:  # 「출정 가능 ›」 (C-253): 새로 보일 때 한 번 밝게 3번 깜빡임
+		depart_button.visible = depart
+		if depart:
+			var tween: Tween = depart_button.create_tween()
+			for i in 3:
+				tween.tween_property(depart_button, "modulate", Color(1.25, 1.2, 1.0), 0.18)
+				tween.tween_property(depart_button, "modulate", Color.WHITE, 0.18)
 	# 18:00 전은 해 질 녘까지, 18:00 뒤는 새벽까지 (C-068). 사냥 없는 날은 근무가 끝나 잠드는 시각 (C-039)
 	var end: int = DAY_END
 	var end_name: String = "해 질 녘"

@@ -139,6 +139,13 @@ var _portal_box: PanelContainer
 var _portal_after_report: bool = false
 ## C-068: 새벽까지 빨리 감는 중 · 광장 축제 연출 (떠 있는 동안 시계 멈춤) · 22:00 「쉬시겠습니까?」 안내를 봤나
 var _to_dawn: bool = false
+## 나갈 시간 표시 (C-253): 18:00 순서 (식사 → 감찰 → 축제)가 도는 중 · 횃불 화르륵 시작 (_people._time 기준) · 지금 보이는지. 저장 안 함
+var _dusk_busy: bool = false
+var _gate_flare_at: float = -10.0
+var _sign_lit: bool = false
+## 갈림길 이정표 자리 (갈림길 칸 기준 · 칸 수, C-247 · C-253)
+const SIGN_POS := Vector2(-1.8, -0.6)
+const SIGN_CELLS := Vector2(2.5, 1.4)
 ## 영지를 떠나는 중 (다음 프레임에 화면이 바뀜): 그동안 시계 · 저녁 순서를 멈춤
 var _leaving: bool = false
 var _fx: FestivalFx
@@ -1360,6 +1367,9 @@ func _update_daylight(delta: float) -> void:
 	if dark != _dark_homes:  # 자러 들어감 · 일어남: 그 집 불만 끄고 켬
 		_dark_homes = dark
 		_grid.queue_redraw()
+	if departure_shown() != _sign_lit:  # 이정표 빛이 18:00에 켜지고 04:00에 꺼지는 게 바로 보이게 (C-253)
+		_sign_lit = not _sign_lit
+		_grid.queue_redraw()
 
 
 ## 이 시각 (06:00 = 360, 02:00 = 1560)의 하늘빛
@@ -1481,6 +1491,7 @@ func _evening() -> void:
 ## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 갈림길 횃불이 켜짐
 func _dusk() -> void:
 	_t.dusk_day = _t.day
+	_dusk_busy = true
 	_run.dusk_meal()
 	var meal: Dictionary = _run.last_meal
 	if not meal.is_empty() and not bool(meal.get("lord_fed", true)):
@@ -2237,6 +2248,9 @@ func _plaza_screen() -> Vector2:
 
 ## ④ 갈림길 횃불이 켜짐 (창 없음). 낮에 갈림길 「예」로 빨리 감았으면 바로 출발
 func _open_gate() -> void:
+	_dusk_busy = false
+	if not _portal_after_report:
+		_gate_flare_at = _people._time  # 횃불 화르륵 (C-253)
 	_log("해가 졌습니다. 갈림길에 횃불이 켜졌습니다.")
 	_refresh()
 	if _portal_after_report:
@@ -2248,6 +2262,11 @@ func _open_gate() -> void:
 ## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날
 func gate_lit() -> bool:
 	return RunState.hunt_on and not _run.is_quiet_day() and not _day_done and _t.dusk_day == _t.day and _t.minute < _t.rules.gate_close_minute and not _audit_stay()
+
+
+## 나갈 시간 표시를 보일까 (C-253): 횃불 · 이정표 빛 · 「출정 가능」 버튼. 18:00 순서 (식사 → 감찰 → 축제)가 다 끝난 뒤부터
+func departure_shown() -> bool:
+	return gate_lit() and not _dusk_busy
 
 
 ## [새벽까지 ▶▶]를 보일까 (18:00 ~ 06:00, 영지에 남아 있는 동안)
@@ -5646,7 +5665,7 @@ class GridView extends Control:
 			"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building(lord_house_art(t) if scene._land_fx.is_empty() or float(scene._land_fx.t) > 0.05 else lord_house_art(t, int(scene._land_fx.from))), "fallback": Color(0.35, 0.18, 0.4)})
 		var portal: Rect2i = t.map.portal_rect()
 		if not t.map.crossroads.is_empty():  # 갈림길: 이정표 + 횃불 둘 (C-210). 켜진 불은 사람 층이 그림
-			for part: Array in [["signpost", Vector2(-1.8, -0.6), Vector2(2.5, 1.4)], ["torch_off", Vector2(-3.2, 0.0), Vector2(1.0, 2.0)], ["torch_off", Vector2(6.4, 0.0), Vector2(1.0, 2.0)]]:  # 이정표와 종이 가로로 같은 선 (C-247)
+			for part: Array in [["signpost", SIGN_POS, SIGN_CELLS], ["torch_off", Vector2(-3.2, 0.0), Vector2(1.0, 2.0)], ["torch_off", Vector2(6.4, 0.0), Vector2(1.0, 2.0)]]:  # 이정표와 종이 가로로 같은 선 (C-247)
 				var at: Vector2 = Vector2(portal.position) + (part[1] as Vector2)
 				items.append({"key": MapGrid.sort_key(floori(at.y + part[2].y), floori(at.x)), "kind": "crossroad", "pos": at, "size": part[2],
 					"cell": portal.position, "tex": PixelArt.td_object(String(part[0])), "fallback": Color(0.5, 0.32, 0.18)})
@@ -5741,7 +5760,11 @@ class GridView extends Control:
 						tags.append([(it.rect as Rect2).position + Vector2(1, 1), "폐허" + mark, Color(0.9, 0.85, 0.75)])
 				"crossroad":
 					if fx.is_empty() or float(fx.cross) > 0.0:
-						_draw_item(it, Color(1, 1, 1, alpha))
+						var lit := Color(1, 1, 1, alpha)
+						if it.size == SIGN_CELLS and scene.departure_shown():  # 나갈 시간: 이정표는 밤 색을 되돌려 제 색으로 (C-253)
+							var sky: Color = modulate
+							lit = Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2), alpha)
+						_draw_item(it, lit)
 					if it.tex != null and it.size.x > 2.0 and (t.map.portal_rect().has_point(scene._hover) or (t.map.sign_rect().has_point(scene._hover) and t.building_at(scene._hover).is_empty())):
 						tags.append([(it.rect as Rect2).position + Vector2(1, -12), "갈림길 → 밤 사냥", Color(1.0, 0.88, 0.6)])
 				"bell":
@@ -6118,6 +6141,10 @@ class PeopleLayer extends Control:
 		_prune_fades()
 		_draw_ground_marks(t, grid, cs)
 		_draw_clear_marks(t, grid, cs)
+		var cross: Rect2i = t.map.portal_rect()
+		if scene.departure_shown() and not t.map.crossroads.is_empty() and scene._land_fx.is_empty():  # 나갈 시간 (C-253): 사람보다 먼저
+			_draw_sign_glow(grid, cross, cs)
+			_draw_sign_sparkles(grid, cross, cs)
 		#_draw_veil_shade(t, grid, cs)  # C-019: 장막탑 그늘 꺼 둠
 		_draw_props(t, grid, cs)
 		_spots.clear()
@@ -6325,13 +6352,8 @@ class PeopleLayer extends Control:
 		_draw_bathers(t, grid, cs, gate)
 		_draw_castle_thirst(t, grid, cs)
 		_draw_festival_lanterns(t, grid, cs)
-		# 해 질 녘: 포탈 위 작은 화살표 깜빡임 ("이제 나갈 시간", screens.md ⑱)
-		var portal: Rect2i = t.map.portal_rect()
-		if scene.gate_lit() and not t.map.crossroads.is_empty() and scene._land_fx.is_empty():
-			_draw_torches(grid, portal, cs)
-		if scene.gate_lit() and portal.size != Vector2i.ZERO and fmod(_time, 1.0) < 0.6:
-			var tip: Vector2 = grid.cell_to_screen(Vector2(portal.position) + Vector2(portal.size) / 2.0) - Vector2(0, cs * 3.2)
-			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-cs * 0.3, -cs * 0.4), tip + Vector2(cs * 0.3, -cs * 0.4)]), Color(0.8, 0.6, 1.0))
+		if scene.departure_shown() and not t.map.crossroads.is_empty() and scene._land_fx.is_empty():
+			_draw_torches(grid, cross, cs)
 		if t.gate.waiting() > 0 and not scene._day_done and scene._land_fx.is_empty():
 			scene._bell.draw_call_out(self, grid, t, cs, _time)  # 면접 종 위 「면접 n명」 (C-220)
 		_draw_swamp(t, grid, cs)  # 보라 늪 · 마녀의 집 (C-018)
@@ -6340,17 +6362,64 @@ class PeopleLayer extends Control:
 		#_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
 		#_draw_lord(t, grid, cs)  # C-019: 낮 영주 걷기 꺼 둠
 
+	## 나갈 시간 (C-253): 이정표 둘레 금빛이 천천히 숨쉼
+	func _draw_sign_glow(grid: GridView, cross: Rect2i, cs: float) -> void:
+		var sky: Color = grid.modulate
+		var up := Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2))
+		var foot: Vector2 = grid.cell_to_screen(Vector2(cross.position) + SIGN_POS + Vector2(SIGN_CELLS.x / 2.0, SIGN_CELLS.y))
+		var box := Vector2(cs * 5.6, cs * 4.8)
+		var a: float = 0.45 + 0.15 * sin(_time * TAU / 2.4)
+		draw_texture_rect(LandArt.glow(), Rect2(foot - Vector2(0, cs * 1.5) - box / 2.0, box), false, Color(up.r, up.g * 0.86, up.b * 0.48, a))
+
+	## 이정표 반짝이 (C-253): 자리 = signpost.png (40×48) 안의 도트 자리, 판자 가장자리
+	const SPARK_POINTS: Array[Vector2] = [Vector2(6, 8), Vector2(34, 20), Vector2(16, 2), Vector2(8, 30), Vector2(30, 31), Vector2(22, 14), Vector2(36, 24), Vector2(12, 24)]
+	const SPARK_SLOTS: int = 5
+	const SPARK_GAP: float = 0.3    # 다음 별까지 (초)
+	const SPARK_LIFE: float = 0.5   # 별 하나 (초)
+
+	func _draw_sign_sparkles(grid: GridView, cross: Rect2i, cs: float) -> void:
+		var tex: Texture2D = PixelArt.td_object("signpost")
+		if tex == null:
+			return
+		var sky: Color = grid.modulate
+		var up := Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2))
+		var corner: Vector2 = grid.sprite_rect(tex, Vector2(cross.position) + SIGN_POS, SIGN_CELLS).position
+		var dot: float = cs / 16.0  # 그림의 도트 하나
+		var turn: float = SPARK_GAP * SPARK_SLOTS
+		for i in SPARK_SLOTS:
+			var p: float = _time - i * SPARK_GAP
+			var n: int = floori(p / turn)
+			var age: float = p - n * turn
+			if age >= SPARK_LIFE:
+				continue
+			var arm: int = roundi(1.0 + 2.0 * sin(PI * age / SPARK_LIFE))  # 팔 길이 1 → 3 → 1 도트
+			var at: Vector2 = corner + SPARK_POINTS[posmod(n * 3 + i, SPARK_POINTS.size())] * dot
+			for q in range(-arm, arm + 1):
+				var col: Color = Color(1.0, 1.0, 0.94) if absi(q) <= 1 else Color(1.0, 0.88, 0.5)
+				draw_rect(Rect2(at + Vector2(q, 0) * dot, Vector2(dot, dot)), col * up)
+				draw_rect(Rect2(at + Vector2(0, q) * dot, Vector2(dot, dot)), col * up)
+
 	## 갈림길 횃불 (C-210): 18:00 순서가 끝나면 켜짐. 지도 전체에 입힌 밤 색을 되돌려 곱해 불빛만 밝게
 	func _draw_torches(grid: GridView, cross: Rect2i, cs: float) -> void:
 		var sky: Color = grid.modulate
 		var up := Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2))
 		var frame: Texture2D = PixelArt.td_object("torch_%d" % (int(_time * 8.0) % 4))
 		var flick: float = 0.9 + 0.1 * sin(_time * 9.0) * sin(_time * 5.3)
+		var k: float = clampf((_time - scene._gate_flare_at) / 1.2, 0.0, 1.0)  # 켜지는 순간 화르륵 1.2초 (C-253)
+		var burst: float = (1.0 - k) * (1.0 - k)
+		var dot: float = cs / 16.0
 		for x: float in [-2.7, 6.9]:  # 꺼진 횃불 그림 (-3.2 · 6.4)과 꼭 같이 옮김 (C-247)
 			var foot: Vector2 = grid.cell_to_screen(Vector2(cross.position) + Vector2(x, 2.0))
 			var flame: Vector2 = foot - Vector2(0, cs * 2.4)
-			var glow: Vector2 = Vector2(cs * 9.0, cs * 7.0) * flick
-			draw_texture_rect(LandArt.glow(), Rect2(flame - glow / 2.0, glow), false, Color(up.r, up.g * 0.62, up.b * 0.25, 0.42))
+			var glow: Vector2 = Vector2(cs * 9.0, cs * 7.0) * flick * (1.0 + 0.6 * burst)
+			draw_texture_rect(LandArt.glow(), Rect2(flame - glow / 2.0, glow), false, Color(up.r, up.g * 0.62, up.b * 0.25, 0.42 + 0.15 * burst))
+			if k < 1.0:  # 불티 6개: 위로 솟으며 옆으로 벌어지고 사라짐 (자리는 번호로)
+				for i in 6:
+					var side: float = (float(i) - 2.5) * 0.35 * (0.6 + 0.2 * float(i % 3))
+					var at: Vector2 = flame + Vector2(side * cs * k, -cs * 2.0 * k * (0.7 + 0.1 * float(i % 4)))
+					var spark := Color(1.0, 0.75, 0.35) * up
+					spark.a = 1.0 - k
+					draw_rect(Rect2(at, Vector2(dot, dot) * 2.0), spark)
 			if frame != null:
 				var ts: Vector2 = Vector2(frame.get_size()) * cs / 16.0
 				draw_texture_rect(frame, Rect2(foot - Vector2(ts.x / 2.0, ts.y), ts), false, up)

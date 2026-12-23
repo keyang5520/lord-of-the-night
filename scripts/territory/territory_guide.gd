@@ -108,15 +108,20 @@ func _leading_to_gate() -> bool:
 
 ## 카메라를 갈림길로 옮기고 (아래 바 · 건물 창에 안 가리게) 세바스 대사 → 갈림길 고리
 func lead_to_gate(lines: Array[String]) -> void:
-	if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD]:
+	show_gate()
+	_lead_gate = true
+	_gs().first_guide.say_ring(lines, func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2(), GATE_RING_SECONDS)
+
+
+## 화면을 갈림길로 (짓기 · 도로 · 옮기기 도구 끄기 → 카드 창 접기 → 고른 창 닫기, C-253 「출정 가능 ›」도 씀)
+func show_gate() -> void:
+	if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD, scene.Mode.MOVE]:
 		scene._set_mode(scene.Mode.SELECT)
 	scene._tabs.toggle("")
 	if scene._selection_open():
 		scene._close_selection()
 	var portal: Rect2i = _t.map.portal_rect()
 	scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
-	_lead_gate = true
-	_gs().first_guide.say_ring(lines, func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2(), GATE_RING_SECONDS)
 
 
 ## 1일 꼭 따라가기 중인가

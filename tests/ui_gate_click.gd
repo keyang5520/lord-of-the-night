@@ -181,14 +181,17 @@ func _run() -> void:
 	var m_fx: float = scene._minute
 	await process_frame
 	_check(scene._minute == m_fx, "연출 중 시계 멈춤")
+	_check(not scene.departure_shown(), "축제 연출 중엔 이정표 빛 · 「출정 가능 ›」 없음 (C-253)")
 	await _click(Vector2(500, 300))  # 클릭 = 건너뛰기
 	for i in 3:
 		await process_frame
 	_check(is_instance_valid(scene._talk) and scene._talk.find_child("FestivalYes", true, false) != null, "세바스 「마을 사람들이 광장에서 축제를 열고 싶어 합니다.」 [열어 준다] / [오늘은 안 된다]")
+	_check(not scene.departure_shown(), "축제 질문 중에도 아직 없음 (C-253)")
 	if is_instance_valid(scene._talk):
 		scene._talk._finish("FestivalYes")
 	for i in 3:
 		await process_frame
+	_check(scene.departure_shown(), "[열어 준다] 뒤 횃불 · 이정표 빛 (C-253)")
 	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 갈림길 횃불이 켜짐 · 창 없음")
 	t.rules.festival_chance = 0.2
 	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄

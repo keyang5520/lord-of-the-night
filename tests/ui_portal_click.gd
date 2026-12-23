@@ -114,6 +114,8 @@ func _run() -> void:
 	gs.guide_set_on(false)  # 처음 안내는 ui_guide_click에서 봄
 	gs.first_guide.clear()
 	var blood_before: int = scene._t.blood
+	await _frames(2)
+	_check(not scene._hud.depart_button.visible and not scene.departure_shown(), "18:00 전: 「출정 가능 ›」 없음 (C-253)")
 	scene._fast_to_dusk()
 	await _frames(3)
 	_check(scene._t.dusk_day == scene._t.day and not scene._day_done and not scene._report_box.visible and not ConfirmBox.is_open() and scene.gate_lit(), "18:00: 창 없이 갈림길 횃불이 켜짐 · 시계 그대로")
@@ -126,6 +128,23 @@ func _run() -> void:
 	_check(ConfirmBox.is_open() and text1.contains("사냥 맵으로 이동하시겠습니까?") and text1.contains("남은 밤 12시간"), "18:00 갈림길 → 「이동하시겠습니까?」 · 남은 밤 12시간 (%s)" % text1.strip_edges())
 	_check(text1.contains("미라벨") and not text1.contains("볼크"), "첫 밤은 영주 혼자")
 	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
+	print("[C-253 「출정 가능 ›」]")
+	var depart: Button = scene._hud.depart_button
+	_check(depart.visible and scene.departure_shown() and depart.name == "DepartReady", "18:00 뒤: 시계 상자에 「출정 가능 ›」 · 이정표 빛")
+	scene._grid.focus_cell(Vector2(scene._t.map.castle_rect().position) + Vector2(0, -30))
+	scene._set_mode(scene.Mode.BUILD, "house")
+	await _frames(2)
+	var far: bool = not Rect2(Vector2.ZERO, Vector2(root.size)).has_point(scene.portal_rect().get_center())
+	var m1: float = scene._minute
+	await _click(depart.global_position + depart.size / 2.0)
+	await _frames(3)
+	_check(far and Rect2(Vector2.ZERO, Vector2(root.size)).has_point(scene.portal_rect().get_center()), "버튼 → 화면이 갈림길로 (전엔 화면 밖: %s)" % far)
+	_check(scene._mode == scene.Mode.SELECT and not ConfirmBox.is_open() and scene._minute > m1, "짓기 도구 → 고르기 · 확인 창 없음 · 시계 흐름")
+	scene._to_dawn = true
+	await _frames(2)
+	_check(not depart.visible, "새벽까지 넘기는 중엔 버튼 숨김")
+	scene._to_dawn = false
+	await _frames(2)
 	print("[22:00 갈림길 → 남은 밤 8시간 → 밤 지도 22:00부터]")
 	scene._minute = TerritoryHud.DAY_START + 960
 	scene._run_hours()
@@ -156,6 +175,7 @@ func _run() -> void:
 	scene._run_hours()
 	await _frames(2)
 	print("[04:00 갈림길 → 오늘 밤은 늦었습니다]")
+	_check(not scene._hud.depart_button.visible and not scene.departure_shown(), "04:00 뒤: 「출정 가능 ›」 · 이정표 빛 없음 (C-253)")
 	await _click(_portal_point(scene))
 	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("오늘 밤은 늦었습니다") and _find_button(_cbox(), "예") == null, "04:00 뒤 갈림길 → 「곧 동이 틉니다…」 [닫기]만")
 	await _click(_find_button(_cbox(), "닫기").global_position + Vector2(10, 10))
