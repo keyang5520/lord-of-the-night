@@ -15,4 +15,4 @@ opens_building = PackedStringArray("mine")
 cost = {
 "ore_husk": 4
 }
-hours = 8
+hours = 12

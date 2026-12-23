@@ -18,6 +18,6 @@ cost = {
 "gold": 50,
 "steel": 2
 }
-hours = 10
+hours = 20
 lab_level = 2
 note = "대저택 → 귀족의 관저"

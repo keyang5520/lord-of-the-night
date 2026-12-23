@@ -19,5 +19,5 @@ effect = {
 cost = {
 "faded_scripture": 5
 }
-hours = 12
+hours = 16
 note = "건강검진 하루 +1명"

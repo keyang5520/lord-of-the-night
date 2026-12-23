@@ -21,6 +21,6 @@ cost = {
 "brick": 8,
 "ore_husk": 3
 }
-hours = 16
+hours = 20
 lab_level = 2
 note = "나그네 피 의심 +8 → +5"

@@ -17,5 +17,5 @@ opens_building = PackedStringArray("shop")
 cost = {
 "ledger_scrap": 4
 }
-hours = 10
+hours = 14
 note = "상점 (C-189)"

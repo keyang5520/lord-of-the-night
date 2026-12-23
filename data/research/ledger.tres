@@ -15,4 +15,4 @@ opens_building = PackedStringArray("tax_office", "quest_board")
 cost = {
 "ledger_scrap": 3
 }
-hours = 8
+hours = 10

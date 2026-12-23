@@ -5750,8 +5750,11 @@ func _test_research() -> void:
 	var hours: int = 0
 	for id: String in ResearchLogic.order():
 		hours += ResearchLogic.data(id).hours
-	_check(ResearchLogic.all().size() == 44 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 544,
-		"1막 연구 나무 44칸 (피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 544시간, 「마력」 없음 (C-170, %d시간)" % hours)
+	_check(ResearchLogic.all().size() == 44 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 702,
+		"1막 연구 나무 44칸 (피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 702시간 (C-252), 「마력」 없음 (C-170, %d시간)" % hours)
+	var lv1_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.lab_level != 1 or id == "farming" or (d.hours >= 6 and d.hours <= 20))
+	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return Array(ResearchLogic.data(id).parents).all(func(p: String) -> bool: return ResearchLogic.data(p) == null or ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
+	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-252): 농사 2시간 · 농사를 뺀 1레벨 칸 6 ~ 20시간 · 앞 칸보다 짧은 칸 없음")
 	_check(ResearchLogic.data("forage").lane == "food" and ResearchLogic.data("farming").parents.is_empty() and ResearchLogic.data("farming").opens_building[0] == "farm" and ResearchLogic.data("forage").parents.has("farming") and ResearchLogic.data("trapping").opens_building[0] == "hunting_lodge" and ResearchLogic.data("horses").parents.has("trapping"),
 		"먹거리 갈래: 농사 (농장, C-204) → 채집 → 낚시 → 덫 사냥 (사냥막) → 말 다루기 (C-180)")
 	_check(not TerritoryLogic.buildable_list(9).any(func(d: BuildingData) -> bool: return d.id == "mana_plant") and TerritoryLogic.building_data("mana_plant") != null, "마력 발전소: 짓기 목록에 없음 (데이터는 남음, 지은 건물은 그대로)")
@@ -5770,11 +5773,11 @@ func _test_research() -> void:
 	r.done.erase("kiln")
 	_check(not r.can_start(t, "woodwork"), "한 번에 하나 (지금 연구 중)")
 	var m0: int = t.minute
-	t.work_until(m0 + 359)
-	_check(r.current == "woodwork" and r.progress() > 0.99, "6시간에서 1분 모자라면 아직 (%.3f)" % r.progress())
+	t.work_until(m0 + 479)
+	_check(r.current == "woodwork" and r.progress() > 0.99, "8시간에서 1분 모자라면 아직 (%.3f)" % r.progress())
 	t.take_events()
-	t.work_until(m0 + 360)
-	_check(r.done.has("woodwork") and r.current == "" and t.take_events().has("연구 끝: 목공 — 새 건물: 제재소"), "6시간 → 연구 끝 · 사건 기록 「연구 끝: 목공 — 새 건물: 제재소」")
+	t.work_until(m0 + 480)
+	_check(r.done.has("woodwork") and r.current == "" and t.take_events().has("연구 끝: 목공 — 새 건물: 제재소"), "8시간 → 연구 끝 · 사건 기록 「연구 끝: 목공 — 새 건물: 제재소」")
 	_check(t.unlocks.check(t).has("sawmill") and r.announce == (["woodwork"] as Array[String]), "다음 검사 때 제재소가 열림 · 화면 알림 하나")
 	_check(r.available("kiln") and r.available("ledger") and r.available("millstone") and not r.available("care"), "목공 끝 → 가마 · 셈 · 맷돌 「연구 가능」 (돌봄은 아직)")
 	r.done["kiln"] = true
@@ -5801,13 +5804,13 @@ func _test_research() -> void:
 	t.items["beast_sinew"] = 0
 	t.gain("beast_sinew", 3)
 	t.work_until(1100)
-	_check(r.start(t, "millstone"), "저녁에 「맷돌」 (8시간) 시작")
+	_check(r.start(t, "millstone"), "저녁에 「맷돌」 (12시간) 시작")
 	t.advance_day()
 	t.start_day()
-	_check(r.current == "millstone" and absf(r.left_min - (480.0 - (1440 - 1100))) < 0.5, "밤새 06:00까지 340분만 (남은 %.0f분)" % r.left_min)
+	_check(r.current == "millstone" and absf(r.left_min - (720.0 - (1440 - 1100))) < 0.5, "밤새 06:00까지 340분만 (남은 %.0f분)" % r.left_min)
 	t.night_work()
 	t.start_day()
-	_check(absf(r.left_min - 140.0) < 0.5, "night_work · start_day를 또 불러도 두 번 안 셈")
+	_check(absf(r.left_min - 380.0) < 0.5, "night_work · start_day를 또 불러도 두 번 안 셈")
 	# 효과
 	var clinic: Dictionary = {"uid": 9301, "id": "herb_hut", "pos": Vector2i(-160, -160), "days_left": 0, "level": 1, "assigned": "", "ruin": ""}
 	t.buildings.append(clinic)

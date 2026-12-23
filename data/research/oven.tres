@@ -16,4 +16,4 @@ opens_building = PackedStringArray("bakery")
 cost = {
 "beast_sinew": 5
 }
-hours = 12
+hours = 16

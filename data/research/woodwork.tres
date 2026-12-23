@@ -12,4 +12,4 @@ opens_building = PackedStringArray("sawmill")
 cost = {
 "wood": 10
 }
-hours = 6
+hours = 8

@@ -15,4 +15,4 @@ opens_building = PackedStringArray("brick_kiln")
 cost = {
 "faded_scripture": 3
 }
-hours = 8
+hours = 10

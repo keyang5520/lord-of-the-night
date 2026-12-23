@@ -20,6 +20,6 @@ cost = {
 "brick": 10,
 "stone": 15
 }
-hours = 14
+hours = 18
 lab_level = 2
 note = "피 상한 +100"
