@@ -72,7 +72,7 @@ var _state_cells: Dictionary = {}
 var _cells: Dictionary = {}
 ## 자원 바 패널 (아이콘 + 숫자 한 줄)
 var res_strip: PanelContainer
-## 자원 바 끝 영지민 칸 (이름 PeopleButton)
+## 자원 바 끝 사람 칸 (이름 PeopleButton): 영지민 + 동료 수 (C-248)
 var people_cell: VBoxContainer
 # ③ 날짜·시간
 var time_panel: PanelContainer
@@ -223,7 +223,7 @@ func build_top(parent: Container) -> void:
 	sep2.add_theme_constant_override("separation", 8)
 	CozyTheme.style_separator(sep2)
 	strip.add_child(sep2)
-	# 영지민 칸 (2026-12-08: 영지민 탭 대신): 사람 아이콘 + 어른 수, 누르면 오른쪽에 영지민 명단 (2)
+	# 사람 칸 (2026-12-08: 영지민 탭 대신): 사람 아이콘 + 영지민 + 동료 수 (C-248), 누르면 오른쪽에 영지민 명단 (2)
 	people_cell = _icon_cell(strip, PixelArt.icon("servants"), CozyTheme.SKY)
 	people_cell.name = "PeopleButton"
 	people_cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -493,8 +493,10 @@ func _refresh_resources() -> void:
 	_cells.food.value.text = str(edible)
 	_cells.food.value.add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
 	_cells.food.panel.tooltip_text = food_tooltip()
-	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
-	people_cell.tooltip_text = "영지민 %d명 — 누르면 영지민 · 동료 · 감독관 창 (2 · 동료는 6)" % _t.book.people.size()
+	var folk: int = _t.book.people.size()
+	var mates: int = _t.hunters.size()  # 동료도 사람 수에 (C-248). 승급 · 세금은 영지민만
+	(people_cell.get_meta("value") as Label).text = str(folk + mates)
+	people_cell.tooltip_text = "사람 %d명 (영지민 %d · 동료 %d) — 누르면 영지민 · 동료 · 감독관 창 (2 · 동료는 6)" % [folk + mates, folk, mates]
 
 
 

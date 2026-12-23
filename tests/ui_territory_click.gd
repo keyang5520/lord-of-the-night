@@ -359,7 +359,7 @@ func _run() -> void:
 	await _click(_rect(hud.people_cell).get_center())
 	await process_frame
 	var manager: ResidentManager = scene._manager
-	_check(scene._side_view == "residents" and manager.visible and (hud.people_cell.get_meta("value") as Label).text == str(scene._t.book.people.size())
+	_check(scene._side_view == "residents" and manager.visible and (hud.people_cell.get_meta("value") as Label).text == str(scene._t.book.people.size() + scene._t.hunters.size())
 		and manager.find_child("HeaderChip_homeless", true, false) != null and manager.find_child("ResidentSort", true, false) == null and manager.find_child("SortHead_skill", true, false) != null,
 		"자원 바 사람 칸 (%s명) 클릭 → 관리창, 요약 칩 + 머리줄 정렬 (정렬 고르기 상자 없음)" % (hud.people_cell.get_meta("value") as Label).text)
 	scene._resident_filter = ""
@@ -367,6 +367,7 @@ func _run() -> void:
 	await process_frame
 	var rows: Array = manager._rows.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("ResidentRow_"))
 	_check(rows.size() == scene._t.book.people.size() and rows.all(func(r: Button) -> bool: return r.text == "" and r.tooltip_text.contains("기분")), "사람마다 한 줄 (숫자는 툴팁)")
+	await _test_people_count(scene)
 	await _test_resident_manager(scene)
 	await _click(_rect(manager.find_child("HeaderChip_homeless", true, false)).get_center())
 	await process_frame
@@ -3031,3 +3032,25 @@ func _complete_quiet(scene: Control, lodge: int) -> void:
 	scene._after_instant()
 	_check(scene._selected_uid == 0 and not scene._select_panel.visible and t.events.size() <= events_before, "업그레이드가 끝나도 창 안 열림")
 	scene._refresh()
+
+
+## C-248: 자원 바 사람 칸 = 영지민 + 동료 (툴팁에 나눠서), 승급 줄의 영지민은 그대로
+func _test_people_count(scene: Control) -> void:
+	print("[사람 칸에 동료도 C-248]")
+	var hud: TerritoryHud = scene._hud
+	var t: TerritoryLogic = scene._t
+	var run: RunState = scene._run
+	var value := func() -> int: return int((hud.people_cell.get_meta("value") as Label).text)
+	var needs := func() -> String: return str(t.stage_up_needs().filter(func(n: Dictionary) -> bool: return str(n).contains("영지민")))
+	var before: int = value.call()
+	var need_before: String = needs.call()
+	var id: String = run.add_hunter(1, "warrior")
+	scene._refresh()
+	var folk: int = t.book.people.size()
+	var mates: int = t.hunters.size()
+	_check(value.call() == before + 1 and value.call() == folk + mates and hud.people_cell.tooltip_text.begins_with("사람 %d명 (영지민 %d · 동료 %d)" % [folk + mates, folk, mates]),
+		"동료를 받으면 숫자 +1 · 툴팁에 나눠서 (%s)" % hud.people_cell.tooltip_text.get_slice(" —", 0))
+	_check(needs.call() == need_before, "승급 줄의 영지민은 그대로 (%s)" % need_before)
+	run.dismiss_hunter(id)
+	scene._refresh()
+	_check(value.call() == before, "동료를 내보내면 다시 줄어듦 (%d)" % value.call())
