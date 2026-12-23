@@ -15,8 +15,14 @@ const FRAME_MARGIN: int = 8
 var star: int = 1
 
 
+static var _scene: PackedScene = null
+
+
+## 카드 한 장 (C-233: 씬은 처음 한 번만 읽음)
 static func create() -> CardTile:
-	return (load(SCENE) as PackedScene).instantiate()
+	if _scene == null:
+		_scene = load(SCENE)
+	return _scene.instantiate()
 
 
 ## 그림 파일 (없으면 null). import 전이라도 png가 있으면 바로 읽음 → 파일만 넣으면 화면이 바뀜

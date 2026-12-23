@@ -218,7 +218,7 @@ func open(id: String) -> void:
 func show_status(unit_id: String) -> void:
 	current = "status" if unit_id == "lord" else "companions"
 	window.visible = false
-	status.show_unit(unit_id)
+	status.show_unit(unit_id, false)  # 바로 아래 refresh()가 상태창도 그림 (C-233)
 	_place_status.call_deferred()
 	refresh()
 

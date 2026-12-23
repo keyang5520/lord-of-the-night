@@ -277,10 +277,14 @@ static func switched(kind: String, p_rules: BattleRules = null) -> bool:
 	return r != null and r.dark_kinds.has(kind)
 
 
+## 전투 규칙 (C-233: 처음 한 번만 읽고 기억)
+static var _rules_kept: DarkRules = null
+
+
 static func load_rules() -> DarkRules:
-	if ResourceLoader.exists(RULES_PATH):
-		return load(RULES_PATH) as DarkRules
-	return DarkRules.new()
+	if _rules_kept == null:
+		_rules_kept = load(RULES_PATH) as DarkRules if ResourceLoader.exists(RULES_PATH) else DarkRules.new()
+	return _rules_kept
 
 
 ## 적 사본: 새 전투의 적 HP 배율 + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다

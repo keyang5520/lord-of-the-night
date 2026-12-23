@@ -112,6 +112,7 @@ func _init() -> void:
 	_run("C-197: 일 없는 영지민의 산책", _test_stroll)
 	_run("C-230: 이름 있는 동료 도트 · 낮의 영지 돌아다니기", _test_town_hunters)
 	_run("C-232: 동료 카드 초상 · 특성 하나는 가운데", _test_companion_portraits)
+	_run("C-233: 데이터는 한 번만 읽기 (도감 적 목록)", _test_kept_data)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("C-139 서장 메인 퀘스트: 25단계 · 브람 손님방 → 숙소 · 보상 · 저장", _test_opening_quest)
 	_run("C-020 ⑪: 피로 · 식사 · 주인 없음 · 출산 (하루 흐름)", _test_first_day_needs)
@@ -4922,6 +4923,19 @@ func _test_companion_portraits() -> void:
 		"카드의 큰 초상은 바닥에 붙이고 부드럽게 줄임")
 	one.free()
 	two.free()
+
+
+## C-233: 도감 쪽 적 목록은 한 번만 읽고 기억 (같은 객체) · 마신 기록은 기억하지 않음 (쪽을 채우면 바로 보너스)
+func _test_kept_data() -> void:
+	var a: Array[UnitData] = RunState.book_entries("beast")
+	var b: Array[UnitData] = RunState.book_entries("beast")
+	_check(not a.is_empty() and a.size() == b.size() and a[0] == b[0] and a == b, "book_entries를 두 번 부르면 같은 적 객체 (%d종)" % a.size())
+	_check(RunState.gear_data({"id": "bat_brooch"}) != null and RunState.gear_data({"id": "bat_brooch"}) == RunState.gear_data({"id": "bat_brooch"}), "장비 데이터도 같은 객체")
+	var run := _field_run()
+	_check(not run.book_bonuses().has("beast"), "아직 안 마신 쪽은 보너스 없음")
+	for data in RunState.book_entries("beast"):
+		run.blood_book[data.id] = 2
+	_check(run.book_bonuses().has("beast"), "쪽을 채우면 book_bonuses()에 바로 들어감")
 
 
 func _test_star_sources() -> void:

@@ -371,7 +371,13 @@ const BOOK_DWARF_DEF: int = 2
 
 
 ## 그 쪽의 적 [UnitData] (도감 순서 = enemies.csv 순서)
+## 쪽별 적 목록 (C-233: 처음 한 번만 읽고 기억. 기억하는 건 적 데이터뿐, 마신 기록은 아님): 쪽 → [UnitData]
+static var _book_cache: Dictionary = {}
+
+
 static func book_entries(page: String) -> Array[UnitData]:
+	if _book_cache.has(page):
+		return _book_cache[page]
 	var list: Array[UnitData] = []
 	var dir := DirAccess.open("res://data/enemies")
 	if dir == null:
@@ -385,6 +391,7 @@ static func book_entries(page: String) -> Array[UnitData]:
 		var data: UnitData = load("res://data/enemies/" + name)
 		if data != null and data.book == page:
 			list.append(data)
+	_book_cache[page] = list
 	return list
 
 
@@ -2144,7 +2151,17 @@ func gear_by_uid(uid: int) -> Dictionary:
 
 
 static func gear_data(g: Dictionary) -> EquipmentData:
-	return load("res://data/equipment/%s.tres" % g.id)
+	return kept("res://data/equipment/%s.tres" % g.id)
+
+
+## 데이터 파일을 처음 한 번만 읽고 기억 (C-233). 없는 파일은 null. 모두가 같은 객체를 나눠 쓰므로 고치려면 duplicate() 뒤에
+static var _kept: Dictionary = {}
+
+
+static func kept(path: String) -> Resource:
+	if not _kept.has(path):
+		_kept[path] = load(path) if ResourceLoader.exists(path) else null
+	return _kept[path]
 
 
 static func slot_key(data: EquipmentData) -> String:
@@ -4748,8 +4765,7 @@ static func all_edicts() -> Array[CardData]:
 
 
 static func load_edict(card_id: String) -> CardData:
-	var path: String = EDICT_DIR + card_id + ".tres"
-	return load(path) if ResourceLoader.exists(path) else null
+	return kept(EDICT_DIR + card_id + ".tres")
 
 
 ## 보상으로 나올 수 있는 스킬 카드: 등급이 있는 액티브 (고유 스킬·강화판·적 스킬 제외)
@@ -4768,7 +4784,7 @@ static func all_cards() -> Array[SkillData]:
 
 
 static func load_card(card_id: String) -> SkillData:
-	return load(SKILL_DIR + card_id + ".tres")
+	return kept(SKILL_DIR + card_id + ".tres")
 
 
 # ── 저장 (JSON으로 바꿀 수 있는 사전) ──────────────────

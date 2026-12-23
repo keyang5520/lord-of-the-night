@@ -109,7 +109,8 @@ func _process(delta: float) -> void:
 
 # ── 열기 · 돌아가기 ────────────────────────────────────
 
-func show_unit(id: String) -> void:
+## draw = false면 그리지 않음 (부르는 쪽이 곧 refresh, C-233: 열 때 두 번 그리던 것)
+func show_unit(id: String, draw: bool = true) -> void:
 	run = scene._run
 	unit_id = id
 	mode = "info"
@@ -118,7 +119,8 @@ func show_unit(id: String) -> void:
 	_flash_left = 0.0
 	_level_flash()
 	visible = true
-	refresh()
+	if draw:
+		refresh()
 	stage.opened()
 
 
