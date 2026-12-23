@@ -535,7 +535,8 @@ func _run() -> void:
 	await process_frame
 	_check(scene._castle_selected and scene._select_foot.find_child("StageUpButton", true, false) != null, "서재를 닫으면 영주 집 창 그대로")
 	# 영주 각성은 영주 상태창에서만 (C-183, 로직은 test_territory_logic)
-	_check(scene._castle_tip().contains("해 질 녘 식사") and scene._castle_tip().contains("피 상한"), "영주 집 툴팁: 해 질 녘 식사 · 피 상한")
+	var castle_text: String = _texts_of(scene._side)
+	_check(castle_text.contains("해 질 녘 식사") and castle_text.contains("피 상한"), "영주 집 창: 해 질 녘 식사 · 피 상한 (C-243: 툴팁 대신)")
 	scene._refresh()
 	await process_frame
 	# C-154: 지하 감옥은 지하실 지도에서 (영주 집 창 [지하실] → 감옥 클릭 → 오른쪽 감옥 창 · 외곽선)
@@ -870,7 +871,7 @@ func _run() -> void:
 	hud.close_popup()
 	await create_timer(0.1).timeout
 	_check(not scene._tip.visible, "벗어나면 툴팁이 사라짐")
-	# 지도 위 건물에 올리면 지금 상태
+	# 지도 위 건물 · 영주 집에 올려도 창이 안 뜸 (C-243)
 	var view_rect := Rect2(Vector2(260, 120), Vector2(500, 330))
 	var target: Dictionary = {}
 	var tip_at := Vector2.ZERO
@@ -887,10 +888,17 @@ func _run() -> void:
 		root.push_input(move)
 		await create_timer(0.6).timeout
 		var name: String = TerritoryLogic.building_data(target.id).display_name
-		_check(scene._tip.visible and scene._tip_label.get_parsed_text().contains(name) and scene._tip_label.get_parsed_text().contains("지금:") and scene.tip_uid == target.uid,
-			"지도 위 %s에 올리면 툴팁 (지금 상태 줄)" % name)
+		_check(not scene._tip.visible, "지도 위 %s에 올려도 창이 안 뜸" % name)
 	else:
 		_check(false, "툴팁을 시험할 건물이 화면에 없음")
+	var castle_at: Vector2 = grid.get_global_transform() * grid.cell_to_screen(scene._t.castle_center())
+	var over_castle := InputEventMouseMotion.new()
+	over_castle.position = castle_at
+	over_castle.global_position = castle_at
+	root.push_input(over_castle)
+	await create_timer(0.6).timeout
+	_check(scene._hover.x >= 0 and not scene._tip.visible, "영주 집에 올려도 창이 안 뜸")
+	await _building_window_numbers(scene)
 	# 지하 감옥: 포로 → 심문
 	scene._t.castle.add_prisoner("bandit")
 	scene._side_view = "prison"
@@ -2869,4 +2877,46 @@ func _test_journal(scene: Control) -> void:
 	_check(is_instance_valid(scene._journal) and scene._journal.tab == "sub" and scene._journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
 	if is_instance_valid(scene._journal):
 		scene._journal.close()
+	await process_frame
+
+
+func _texts_of(node: Node) -> String:
+	var parts: PackedStringArray = []
+	for c in node.find_children("*", "Label", true, false):
+		if (c as Control).is_visible_in_tree():
+			parts.append((c as Label).text)
+	return "\n".join(parts)
+
+
+## 누르는 건물 창 (C-243): 기능 줄 · 전체 효율 · 유지비. 벌목장은 유지비 없음 · 조각상은 효율 없음 · 집은 숫자 줄 없음
+func _building_window_numbers(scene: Node) -> void:
+	var t: TerritoryLogic = scene._t
+	var made: Array[Dictionary] = []
+	var corner: Vector2i = t.map.size() - Vector2i(12, 12)
+	for id: String in ["hospital", "lumber_yard", "statue", "house"]:
+		t.buildings.append({"uid": t.next_uid, "id": id, "pos": corner - Vector2i(made.size() * 0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+			"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+		t.next_uid += 1
+		made.append(t.buildings[-1])
+	var seen: Dictionary = {}
+	for b: Dictionary in made:
+		scene._side_view = ""
+		scene._castle_selected = false
+		scene._selected_uid = int(b.uid)
+		scene._refresh()
+		await process_frame
+		await process_frame
+		seen[String(b.id)] = [_texts_of(scene._side), scene._side.find_child("BuildingNumbers", true, false) != null]
+	var hospital: String = seen.hospital[0]
+	var first: String = TerritoryLogic.building_data("hospital").tooltip[0]
+	_check(hospital.contains("• " + first) and hospital.contains("전체 효율") and hospital.contains("유지비 금화 4/일"), "병원 창: 기능 줄 · 전체 효율 · 유지비 금화 4/일")
+	_check(not String(seen.lumber_yard[0]).contains("유지비") and String(seen.lumber_yard[0]).contains("전체 효율") and not String(seen.lumber_yard[0]).contains("칸 하나가"), "벌목장 창: 효율만 (유지비 없음 · 「칸 하나가」 줄 없음)")
+	_check(not String(seen.statue[0]).contains("전체 효율"), "조각상 창: 전체 효율 없음")
+	_check(not bool(seen.house[1]), "집 창: 숫자 줄 없음")
+	_check(not hospital.contains("지금 효율 +"), "레벨 몫은 「레벨 보너스 +n%」")
+	for b in made:
+		t.buildings.erase(b)
+	t.logistics.dirty = true
+	scene._selected_uid = 0
+	scene._refresh()
 	await process_frame

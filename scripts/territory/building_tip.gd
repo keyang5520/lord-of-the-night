@@ -1,6 +1,6 @@
 class_name BuildingTip
 extends RefCounted
-## 건물 툴팁 글 (C-011, screens.md ⑧-1 건물 툴팁): 짓기 목록 · 지도 위 건물 · 성 안 시설. RichTextLabel용 BBCode.
+## 건물 카드 툴팁 글 (C-011, screens.md 「건물 카드 툴팁」): 짓기 목록 · 성 안 시설. RichTextLabel용 BBCode. 지도 위 건물은 툴팁 없이 누르는 건물 창으로만 (C-243)
 ## 기능 줄은 data/buildings의 tooltip (docs/data/buildings.csv `tooltip` 열, | 로 줄 나눔)
 
 const RED: String = "#ff6b6b"
@@ -19,31 +19,6 @@ static func for_build(t: TerritoryLogic, data: BuildingData) -> String:
 		lines.append("[color=%s]%s[/color]" % [RED, lock])
 	elif data.unlock_stage > t.stage:
 		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
-	return "\n".join(lines)
-
-
-## 지도 위 건물: 이름 · 레벨 / 기능 / 유지비 / 지금 상태
-static func for_building(t: TerritoryLogic, b: Dictionary) -> String:
-	if b.is_empty():
-		return ""
-	var data: BuildingData = TerritoryLogic.building_data(b.id)
-	var name: String = t.home_name(b)
-	var lines: PackedStringArray = [_head(data, int(b.get("level", 1)), name)]
-	lines.append(LINE)
-	if data.beds > 0:  # 집 (C-188): 지금 단계 값
-		lines.append("• 어른 %d명" % t.home_beds(b))
-		lines.append("• 잠 회복 −%d/시간" % t.home_sleep(b))
-		var kind: Array = t.home_mood_of(b)
-		if not kind.is_empty():
-			lines.append("• 기분 %+d" % int(kind[1]))
-		if t.home_beds(b) == 2 and data.rooms <= 1:
-			lines.append("• 둘이 살면 기분 %+d · 남녀 한 쌍이면 ♥ 짝" % t.rules.home_together_mood)
-		if t.wages.upkeep_of(b) > 0:
-			lines.append("[color=%s]유지비: 금화 %d/일 (모자라면 그날 집 기분 보너스 없음)[/color]" % [RED, t.wages.upkeep_of(b)])
-	else:
-		_body(lines, t, data)
-	lines.append(LINE)
-	lines.append(_status(t, b, data))
 	return "\n".join(lines)
 
 
@@ -104,55 +79,6 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 		upkeep.append("혈족 1명당 피 %d/일 (지금 혈족 %d명)" % [data.upkeep_kin, t.kin_count()])
 	if not upkeep.is_empty():
 		lines.append("[color=%s]유지비: %s (모자라면 그날 꺼짐)[/color]" % [RED, " · ".join(upkeep)])
-
-
-## 지금 상태 한 줄: 공사 (건축공을 기다림) · 효율 · 칸 · 배치 동료 · 창고 상한 · 멈춘 이유 · 피 부족
-static func _status(t: TerritoryLogic, b: Dictionary, data: BuildingData) -> String:
-	if t.is_pending_site(b):  # 예비 현장 (C-081)
-		return "지금: 예비 현장 · %s · %d번째" % [t.blueprint_text(b), t.pending_rank(b)]
-	if t.waiting_carpenter(b):
-		return "지금: 공사 현장 · 건축공을 기다림"
-	if b.days_left > 0:
-		return "지금: 짓는 중 · %d초 남음" % t.build_minutes_left(b)
-	if t.wages.upkeep_short(b) and data.beds == 0:
-		return "[color=%s]지금: 유지비가 밀려 멈춤 (내일 06:00에 다시)[/color]" % RED
-	if not t.is_on(b):
-		return "[color=%s]지금: 피 부족으로 꺼짐 (내일 06:00에 다시 유지비)[/color]" % RED
-	if data.slots_owner > 0 and not t.has_owner(b):
-		return "[color=%s]지금: 주인 없음 — 멈춤 (건물 창 주인 칸 「+」)[/color]" % RED
-	var parts: PackedStringArray = ["효율 %d%%" % roundi(t.efficiency(b) * 100)]
-	var kind: String = data.slot_kind()
-	if kind != "":
-		parts.append("%s %d/%d" % [ResidentBook.JOB_TEXT[kind], t.book.seated(b.uid).size(), t.book.seats_of(b, kind)])
-	if data.talent_slot:
-		var who: String = t.companion_name(b.assigned) if b.assigned != "" else "없음"
-		parts.append("동료 %s" % who)
-	if t.guest_text(b) != "":  # 손님 자리 (C-213)
-		parts.append(t.guest_text(b))
-	if b.id == "storehouse":
-		parts.append("상한 + 나무 %d" % data.storage_cap("wood", int(b.get("level", 1))))
-	if t.logistics.is_craft(b):  # 가공 주문 (C-077): 「판자 3 / 10 · 나무 모자람」
-		parts.append(t.logistics.craft_status(b))
-	if Kitchen.is_kitchen(b) and int(b.days_left) == 0:  # 식당 · 빵집 (C-130): 「음식 22 / 목표 30 · 지금 만드는 중: …」
-		parts.append("음식 %d / 목표 %d · %s" % [t.kitchen.store_total(int(b.uid)), t.kitchen.target(b), t.kitchen.status_line(b)])
-	match t.logistics.stop_reason(b):
-		"order":
-			if int(t.logistics.craft(b).goal) > 0 and t.logistics.craft(b).mode == "count":
-				parts.append("주문 끝 — 쉼")
-		"full":
-			parts.append("[color=%s]창고 가득 — 쉼[/color]" % RED)
-		"input":
-			parts.append("[color=%s]원료 없음 — 쉼[/color]" % RED)
-	match b.id:
-		"blood_rose_garden":
-			parts.append("검은 장미 %d" % int(t.items.get("black_rose", 0)))
-		"blood_distillery":
-			parts.append("진한 피 %d" % int(t.items.get("thick_blood", 0)))
-		"masquerade_hall":
-			parts.append("연회: %s" % ("열 수 있음" if t.banquet_block_reason() == "" else t.banquet_block_reason()))
-		"blood_bath":
-			parts.append(bath_text(t))
-	return "지금: " + " · ".join(parts)
 
 
 ## 피의 목욕탕: 혈족별 "카샤: 다시 목욕까지 hh:mm" (C-014)

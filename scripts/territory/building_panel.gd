@@ -276,7 +276,7 @@ func _head(b: Dictionary, data: BuildingData) -> Control:
 	return row
 
 
-## 그림 | 상태 알약 · 용도 · 칸 하나가 만드는 양
+## 그림 | 상태 알약 · 용도 · 기능 줄 · 전체 효율 · 유지비 (C-243: 올리는 창에만 있던 것을 여기로)
 func _top(b: Dictionary, data: BuildingData) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "BuildingTop"
@@ -306,18 +306,56 @@ func _top(b: Dictionary, data: BuildingData) -> Control:
 	var lines: PackedStringArray = []
 	if data.purpose != "":  # 용도 한 줄 (C-061)
 		lines.append(data.purpose)
-	var res: String = _t.logistics.produce_res(b)
-	var base_min: int = int(_t.rules.produce_minutes.get(String(b.id), 0))
-	if res != "" and base_min > 0:
-		lines.append("칸 하나가 %s %d개 / %d분." % [TerritoryLogic.resource_name(res), int(_t.rules.produce_amount.get(String(b.id), 1)), base_min])
+	if data.beds == 0:  # 기능 줄 (buildings.csv tooltip). 집은 1레벨 값이라 빼고 아래 「사는 사람」 · 「건물 단계」가 대신
+		for line: String in data.tooltip:
+			if line != data.purpose:
+				lines.append("• " + line)
 	if status.size() > 2 and String(status[2]) != "":
 		lines.append(String(status[2]))
 	var about := _text("\n".join(lines), 12, CozyTheme.INK2)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size = Vector2(220, 0)
 	col.add_child(about)
+	var numbers: Control = _numbers(b, data)
+	if numbers != null:
+		col.add_child(numbers)
 	row.add_child(col)
 	return row
+
+
+## 「전체 효율 150%  ·  유지비 금화 4/일」 (C-243). 둘 다 없으면 null. 집 유지비는 「사는 사람」 쪽에
+func _numbers(b: Dictionary, data: BuildingData) -> Control:
+	var parts: Array[Label] = []
+	if TerritoryLogic.can_supervise(data) and int(b.days_left) == 0:
+		var pct: int = roundi(_t.efficiency(b) * 100.0)
+		var eff := _text("전체 효율 %d%%" % pct, 12, CozyTheme.LEAF if pct > 100 else (CozyTheme.INK2 if pct == 100 else CozyTheme.BAD))
+		eff.name = "BuildingEfficiency"
+		eff.tooltip_text = "감독 · 구역 · 칙령 등을 더한 값. 레벨 보너스와 일꾼 솜씨는 따로 곱해요."
+		eff.mouse_filter = Control.MOUSE_FILTER_STOP
+		parts.append(eff)
+	if data.beds == 0:
+		var upkeep: String = ""
+		var short: bool = false
+		if int(b.days_left) > 0:
+			if data.upkeep_gold > 0:  # 공사 중 · 예비 현장
+				upkeep = "다 지으면 유지비 금화 %d/일" % data.upkeep_gold
+		elif _t.wages.upkeep_of(b) > 0:
+			upkeep = "유지비 금화 %d/일" % _t.wages.upkeep_of(b)
+			short = _t.wages.upkeep_short(b)
+		if upkeep != "":
+			var cost := _text(upkeep, 12, CozyTheme.BAD if short else CozyTheme.INK2)
+			cost.name = "BuildingUpkeep"
+			parts.append(cost)
+	if parts.is_empty():
+		return null
+	var line := HBoxContainer.new()
+	line.name = "BuildingNumbers"
+	line.add_theme_constant_override("separation", 6)
+	for i in parts.size():
+		if i > 0:
+			line.add_child(_text("·", 12, CozyTheme.INK3))
+		line.add_child(parts[i])
+	return line
 
 
 ## [글, 색, 덧붙일 한 줄]: 짓는 중 · 일꾼 기다림 · 멈춤 · 쉬는 중 · 일하는 중
@@ -654,7 +692,8 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	if living.is_empty() and guests.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
 	elif beds == 2 or data.rooms > 1:
-		notes.append("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)")
+		notes.append(("♥ 짝이 맞음 (남녀 딱 두 명)" if book.pairs_in(b) > 0 else "짝 없음 (남 1 + 여 1, 딱 두 명이면 ♥)")
+			+ (" · 둘이 살면 기분 %+d" % _t.rules.home_together_mood if beds == 2 and data.rooms <= 1 else ""))
 	if _t.wages.upkeep_of(b) > 0:
 		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), " — 오늘은 못 내서 집 기분 보너스 없음" if _t.wages.upkeep_short(b) else ""])
 	var about := _text("\n".join(notes), 12, CozyTheme.INK2)
@@ -729,7 +768,7 @@ func _empty_bed_card(b: Dictionary) -> Control:
 
 # ── 건물 단계 ───────────────────────────────────────
 
-## 「건물 단계 · 지금 효율 +0%」 + 레벨 줄 (✓ · 다음 · 그다음) + 「n레벨에 드는 것」 재료 (모자란 것만 빨강)
+## 「건물 단계 · 레벨 보너스 +0%」 + 레벨 줄 (✓ · 다음 · 그다음) + 「n레벨에 드는 것」 재료 (모자란 것만 빨강)
 func _stages(b: Dictionary, data: BuildingData) -> Control:
 	var level: int = int(b.get("level", 1))
 	var col := VBoxContainer.new()
@@ -743,7 +782,7 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	elif b.id == "storehouse":
 		now = "지금 상한 나무 +%d" % data.storage_cap("wood", level)
 	elif _t.logistics.produce_res(b) != "" or b.id == "hospital":
-		now = "지금 효율 +%d%%" % roundi(_t.level_step(String(b.id)) * (level - 1) * 100.0)
+		now = "레벨 보너스 +%d%%" % roundi(_t.level_step(String(b.id)) * (level - 1) * 100.0)
 	else:  # 건물마다 다른 효과 (C-191)
 		now = _t.level_text(b.id, level)
 	var eff := _text(now, 11, CozyTheme.INK2)

@@ -179,7 +179,7 @@ func _run() -> void:
 	_check(not scene._in_cellar and scene._grid.visible, "계단 클릭 → 영지 지도")
 	scene._select_castle()
 	await _frames(2)
-	_check(_find(scene._side, "CellarButton") != null and scene._castle_tip().contains("지하: 목공"), "영주 집 창 [지하실] · 툴팁 「지하: 목공 · 남은 …」")
+	_check(_find(scene._side, "CellarButton") != null and _all_text(scene._side).contains("목공 · 남은"), "영주 집 창 [지하실] 상자 「목공 · 남은 …」 (C-243: 툴팁 대신)")
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 

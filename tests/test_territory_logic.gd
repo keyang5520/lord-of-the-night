@@ -3094,7 +3094,6 @@ func _test_blood_bath() -> void:
 	_check(not t.kin_state.has("cook"), "인간 동료는 안 씀")
 	t.minute = 600  # 16:00
 	_check(t.bath_cooldown_left("hunter") == 1440 - 600 and BuildingTip.bath_text(t).contains("다시 목욕까지 14:00"), "툴팁: %s" % BuildingTip.bath_text(t))
-	_check(BuildingTip.for_building(t, b).contains("다시 목욕까지"), "지도 툴팁 '지금:' 줄에 혈족별 쿨타임")
 	# 저장하고 불러와도 그대로
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	copy.companions = t.companions

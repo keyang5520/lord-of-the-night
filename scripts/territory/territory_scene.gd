@@ -210,7 +210,7 @@ var _prompt_last: String = ""
 var _prompt_time: float = 0.0
 var _report_panel: PanelContainer
 var _prefs: ConfigFile = ConfigFile.new()
-## 건물 툴팁 (C-011, screens.md ⑧-1): 마우스를 0.4초 올리면 뜸. 지도 위 건물 · 짓기 목록 · 성 안 시설
+## 툴팁 (C-011, screens.md ⑧-1): 마우스를 0.4초 올리면 뜸. 짓기 목록 카드 · 도로 · 인벤토리 · 지도 위 사람 (지도 위 건물 · 영주 집은 안 뜸, C-243)
 const TIP_DELAY: float = 0.4
 var _tip: PanelContainer
 var _tip_label: RichTextLabel
@@ -219,8 +219,6 @@ var _tip_wait: float = 0.0
 var _tip_shown: float = 0.0
 ## UI 쪽(짓기 목록 등)에서 올린 것: 컨트롤 · 키 · 글 만드는 함수
 var _tip_ui: Dictionary = {}
-## 툴팁이 떠 있는 지도 위 건물
-var tip_uid: int = 0
 
 ## 영주 걷기 (C-017): 로직 칸(_t.lord_cell)은 다음 칸에 닿는 순간 바뀌고, 그 사이는 그림만 미끄러짐 (필드 C-012와 같음)
 var _lord_dir: Vector2i = Vector2i.ZERO
@@ -508,24 +506,15 @@ func _first_day_moments() -> void:
 func _update_tip(delta: float) -> void:
 	var key: String = ""
 	var make: Callable
-	var uid: int = 0
 	var held: Variant = _tip_ui.get("control")  # 창이 닫혀 버튼이 사라졌을 수 있음
 	if held != null and is_instance_valid(held) and (held as Control).is_visible_in_tree():
 		key = _tip_ui.key
 		make = _tip_ui.make
-	elif _mode == Mode.SELECT and _hover.x >= 0 and get_viewport().gui_get_hovered_control() == _grid:
-		var b: Dictionary = _t.building_at(_hover)
+	elif _mode == Mode.SELECT and _hover.x >= 0 and get_viewport().gui_get_hovered_control() == _grid:  # 지도: 사람만 (건물 · 영주 집은 눌러서 여는 창으로만, C-243)
 		var who: String = "" if _day_done else _people.hit(_grid.get_local_mouse_position(), _grid.zoom_px)
 		if who != "":  # 사람 위: 배고픔 한 줄 (C-015)
 			key = "w:" + who
 			make = _person_tip.bind(who)
-		elif not b.is_empty():
-			key = "b:%d" % b.uid
-			uid = b.uid
-			make = BuildingTip.for_building.bind(_t, b)
-		elif _t.map.castle_rect().has_point(_hover):  # 영주 집 (C-088)
-			key = "castle"
-			make = _castle_tip
 		# C-019: 마녀의 집 꺼 둠
 		#elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
 		#	key = "witch"
@@ -534,9 +523,6 @@ func _update_tip(delta: float) -> void:
 		_tip_key = key
 		_tip_wait = 0.0
 		_tip.visible = false
-		if tip_uid != 0:
-			tip_uid = 0
-			_grid.queue_redraw()
 	if key == "":
 		return
 	_tip_wait += delta
@@ -548,9 +534,6 @@ func _update_tip(delta: float) -> void:
 		_tip_shown = 0.5
 		_tip.visible = true
 		_tip.reset_size()
-		if tip_uid != uid:
-			tip_uid = uid
-			_grid.queue_redraw()
 	var view: Vector2 = get_viewport_rect().size
 	var at: Vector2 = get_viewport().get_mouse_position() + Vector2(18, 18)
 	at.x = minf(at.x, view.x - _tip.size.x - 4)
@@ -3682,15 +3665,6 @@ func _workshop_view() -> void:
 ## 영주 집 창 (C-183): 다른 건물 창과 같은 모양 (BuildingPanel.fill_castle). 서재 · 보관함 · 각성 · 눈빛은 다른 곳에서만
 func _castle_view() -> void:
 	BuildingPanel.new(self).fill_castle()
-
-
-## 지도에서 영주 집에 마우스 (C-088, C-011 규칙)
-func _castle_tip() -> String:
-	var below: String = ""
-	if _t.research.current != "":  # 지하 연구 (C-154)
-		below = "\n지하: %s · 남은 %d시간" % [ResearchLogic.data(_t.research.current).display_name, _t.research.hours_left()]
-	return "영주 집\n영지민은 영주 집에서 자지 않음 (집이 없으면 노숙)\n해 질 녘 식사: 영주 피 %d (모자라면 영주 최대 HP −%d%%)\n피 상한 %d" % [
-		_t.castle.meal_cost(_run.kin.size() if _run != null else 0), _t.rules.lord_hunger_hp_pct, _t.blood_cap()] + below
 
 
 func _view_button(text: String, view: String) -> void:
