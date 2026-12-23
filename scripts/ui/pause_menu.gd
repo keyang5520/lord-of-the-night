@@ -217,20 +217,25 @@ func _ask_load(slot: Dictionary) -> void:
 			_show("main"))
 
 
-## 나가기 전 확인: 어디로 돌아오게 되는지 한 줄
+## 나가기 전 확인: 어디로 돌아오게 되는지 한 줄. 영지 · 밤 지도는 지금 모습을 저장하고 나감 (C-242)
 func _ask_leave(question: String, go: Callable) -> void:
-	var note: String = "저장하지 않은 진행은 사라집니다"
+	var note: String = "마지막 저장부터 이어집니다"
+	var day_save: bool = _where == "territory" and _gs().can_save_leaving()
 	if _gs().run == null:
 		note = "테스트 전투는 저장되지 않습니다"
 	elif _where == "night":
 		note = "지금 자리를 저장하고 나갑니다"
 	elif _where == "battle":
 		note = "이 전투는 저장되지 않습니다. 마지막 저장부터 이어집니다"
-	elif _gs().saved_clock != "":
-		note += " (마지막 저장 %s)" % _gs().saved_clock
+	elif _where == "territory":
+		note = "지금 모습 그대로 저장하고 나갑니다" if day_save else "지금은 저장할 수 없어 마지막 저장부터 이어집니다"
 	_ask(question, [note], func() -> void:
 		if _where == "night":
 			_gs().save_suspend()
+		elif day_save and not _gs().save_leaving():
+			_said = "저장하지 못했어요"
+			_show("main")
+			return
 		go.call())
 
 

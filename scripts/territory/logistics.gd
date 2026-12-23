@@ -34,6 +34,8 @@ var incoming: Dictionary = {}
 var agents: Dictionary = {}
 ## 줄 선 순서표 (C-213): 자리가 없을 때 받은 번호가 작은 사람부터 앉음
 var _ticket: int = 0
+## 저장에서 읽었지만 아직 되살리지 못한 사람 자리 (C-242): 동료 · 감독관은 런이 목록을 채운 뒤 restore_agents. 그 사이 저장해도 같이 씀
+var _saved_agents: Array = []
 ## 산책 (C-197) 주사위: 게임 결과에 안 섞이게 따로
 var _stroll_rng := RandomNumberGenerator.new()
 ## 방금 옮긴 건물에서 일하던 영지민 id (화면이 「!?」를 띄우고 비움, C-188)
@@ -1532,7 +1534,138 @@ func walking_home() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate(), "seen": seen.keys(), "today_in": today_in.duplicate(), "today_out": today_out.duplicate(), "history": history.duplicate(true)}
+	var saved_agents: Array = []  # 지도 위 사람 자리 · 가던 길 · 하던 일 (C-242). who는 빼고 key로 다시 찾음
+	for key: String in agents:
+		saved_agents.append(_agent_save(agents[key]))
+	saved_agents.append_array(_saved_agents.map(func(e: Dictionary) -> Dictionary: return e.duplicate(true)))
+	saved_agents.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return String(x.key) < String(y.key))  # 아직 못 되살린 동료가 있어도 같은 순서
+	return {"stock": stock_of.duplicate(), "incoming": incoming.duplicate(), "seen": seen.keys(), "today_in": today_in.duplicate(), "today_out": today_out.duplicate(), "history": history.duplicate(true),
+		"agents": saved_agents, "ticket": _ticket}
+
+
+# ── 사람 자리 저장 (C-242) ──────────────────────────────
+
+const _AGENT_INTS: Array[String] = ["home", "wait", "eat_wait", "daze"]
+const _AGENT_FLOATS: Array[String] = ["step", "step_cost", "work", "eff", "slow"]
+## 할 일 (task) 안에서 정수로 되돌릴 값 (JSON은 실수로 돌려줌)
+const _TASK_INTS: Array[String] = ["uid", "ticket", "mins"]
+
+
+## 사람 한 명 → JSON에 쓸 수 있는 사전 (칸 = [x, y])
+func _agent_save(a: Dictionary) -> Dictionary:
+	var e: Dictionary = {"key": String(a.key), "kind": String(a.kind), "cell": _xy(a.cell), "path": (a.path as Array).map(_xy), "task": _plain(a.task)}
+	for k: String in _AGENT_INTS + _AGENT_FLOATS:
+		if a.has(k):
+			e[k] = a[k]
+	if a.has("visits"):
+		e["visits"] = (a.visits as Array).duplicate()
+	return e
+
+
+static func _xy(c: Vector2i) -> Array:
+	return [c.x, c.y]
+
+
+static func _cell_of(v: Variant) -> Vector2i:
+	if v is Vector2i:
+		return v
+	var arr: Array = v
+	return Vector2i(int(arr[0]), int(arr[1]))
+
+
+## 사전 · 배열 안의 칸을 [x, y]로 (task.at · task.src.pos)
+static func _plain(v: Variant) -> Variant:
+	if v is Vector2i:
+		return _xy(v)
+	if v is Dictionary:
+		var out: Dictionary = {}
+		for k: Variant in v:
+			out[k] = _plain(v[k])
+		return out
+	if v is Array:
+		return (v as Array).map(_plain)
+	return v
+
+
+## 저장된 할 일 → 게임 값 (at · pos = 칸, uid · ticket · mins = 정수)
+static func _task_back(v: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k: String in v:
+		var x: Variant = v[k]
+		if k in ["at", "pos"]:
+			out[k] = _cell_of(x)
+		elif x is Dictionary:
+			out[k] = _task_back(x)
+		elif k in _TASK_INTS and (x is float or x is int):
+			out[k] = int(x)
+		else:
+			out[k] = x
+	return out
+
+
+## 저장에서 읽은 사람 자리를 되살림. prefixes = 이번에 되살릴 key 머리 ("p:" = 불러오기 끝, "c:" · "h:" = 런이 동료 목록을 채운 뒤).
+## 사람이 없음 · 맡은 건물이 없음 · 칸이 지도 밖이면 그 사람만 버림 (집 문에서 새로 나옴)
+func restore_agents(prefixes: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	var left: Array = []
+	for e: Dictionary in _saved_agents:
+		var key: String = String(e.get("key", ""))
+		if not prefixes.any(func(pre: String) -> bool: return key.begins_with(pre)):
+			left.append(e)
+			continue
+		var a: Dictionary = _agent_back(t, e)
+		if not a.is_empty():
+			agents[key] = a
+	_saved_agents = left
+
+
+## 저장된 한 명 → agents 사전. 되살릴 수 없으면 {}
+func _agent_back(t: TerritoryLogic, e: Dictionary) -> Dictionary:
+	var key: String = String(e.get("key", ""))
+	var who: Dictionary = {}
+	var id: String = key.substr(2)
+	if key.begins_with("p:"):
+		who = t.book.by_id(int(id))
+	elif key.begins_with("c:"):
+		who = t.companions.get(id, {})
+	elif key.begins_with("h:"):
+		for h: Dictionary in t.hunters:
+			if String(h.id) == id:
+				who = h
+	if who.is_empty() or not e.has("cell"):
+		return {}
+	var size: Vector2i = t.map.size()
+	var inside: Callable = func(c: Vector2i) -> bool: return c.x >= 0 and c.y >= 0 and c.x < size.x and c.y < size.y
+	var cell: Vector2i = _cell_of(e.cell)
+	var path: Array[Vector2i] = []
+	for c: Variant in e.get("path", []):
+		path.append(_cell_of(c))
+	if not inside.call(cell) or not path.all(inside):
+		return {}
+	var kind: String = String(e.get("kind", ""))
+	var home: int = int(e.get("home", 0))
+	if kind in ["seat", "super"] and home != CASTLE and t.by_uid(home).is_empty():
+		return {}  # 일하던 건물이 없어짐
+	var task: Dictionary = _task_back(e.get("task", {}))
+	if task.has("uid") and String(task.get("type", "")) in ["build", "visit"] and t.by_uid(int(task.uid)).is_empty():
+		return {}
+	var a: Dictionary = {"key": key, "kind": kind, "who": who, "home": home, "cell": cell, "path": path, "task": task}
+	for k: String in _AGENT_INTS:
+		if e.has(k):
+			a[k] = int(e[k])
+	for k: String in _AGENT_FLOATS:
+		if e.has(k):
+			a[k] = float(e[k])
+	for k: String in ["step", "step_cost", "work"]:
+		if not a.has(k):
+			a[k] = 0.0
+	if not a.has("wait"):
+		a.wait = 0
+	if not a.has("eff"):
+		a.eff = 1.0
+	if e.has("visits"):
+		a.visits = (e.visits as Array).map(func(v: Variant) -> int: return int(v))
+	return a
 
 
 ## 저장 읽기. C-059 전 저장 (보관 건물 칸 stores · 땅 더미 piles)은 자원 하나로 합침 (철 → 강철, 식량 → 곡식)
@@ -1563,6 +1696,9 @@ func load_dict(d: Dictionary) -> void:
 		today_in[res] = int(d.today_in[res])
 	for res: String in d.get("today_out", {}):
 		today_out[res] = int(d.today_out[res])
+	agents.clear()  # 사람 자리 (C-242): 영지민은 불러오기 끝에, 동료 · 감독관은 런이 목록을 채운 뒤 restore_agents. 옛 저장은 없음 → 집 문에서 나옴
+	_saved_agents = (d.get("agents", []) as Array).duplicate(true)
+	_ticket = int(d.get("ticket", 0))
 	history.clear()
 	for res: String in d.get("history", {}):  # C-181 전 저장은 빈 7일
 		history[res] = (d.history[res] as Array).map(func(v: Variant) -> int: return int(v))

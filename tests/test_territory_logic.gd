@@ -102,6 +102,7 @@ func _init() -> void:
 	_run("C-186: 금화 장부 (세율 · 급료 · 유지비 · 외상 → 태업 · 피의 압박 · 저장)", _test_wages)
 	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 품삯 요청 · 떠나보내기) · 빵 팔기", _test_hiring)
 	_run("C-241: 면접으로 받은 사람은 노는 영지민 (일 자동 배정 없음)", _test_gate_no_job)
+	_run("C-242: 이어하기 = 끝낸 자리 그대로 (사람 자리 · 하던 일 저장)", _test_resume_spots)
 	_run("C-187: 상인 시세 (3일 · 찾는 것 · 장날 · 많이 팖) · 납품 계약 · 단골 · 저장", _test_shop_prices)
 	_run("C-162: 의심 구간 사건 (1~3일 막힘 · 구간 밖 · 자리 나눔 · 선택 효과 · 밀정 · 유인 · 탈출 행렬 → 야반도주 · 저장)", _test_band_events)
 	_run("C-162: 의심 구간 사건 · 밤 (은 십자가 길 막힘 · 유인 핀 · 순례자 늦게 · 분노)", _test_band_events_night)
@@ -7639,3 +7640,158 @@ func _test_gate_no_job() -> void:
 	var went: Dictionary = t.book.volunteer_hour()
 	_check(not went.is_empty() and int(mine.work_pref) != 0, "저울 +50: 받은 사람이 스스로 빈 칸에 앉음 (%s)" % went.get("name", ""))
 	t.rules.auto_jobs = keep_auto
+
+
+## 저장 → JSON → 불러오기: 사람마다 자리 · 가던 길 · 하던 일이 같음 (C-242)
+func _same_agents(a: Logistics, b: Logistics) -> Array[String]:
+	var bad: Array[String] = []
+	for key: String in a.agents:
+		var x: Dictionary = a.agents[key]
+		var y: Dictionary = b.agents.get(key, {})
+		if (y.is_empty() or x.cell != y.cell or x.path != y.path or x.kind != y.kind or x.task != y.task or int(x.home) != int(y.home)
+				or absf(float(x.step) - float(y.step)) > 0.01 or absf(float(x.work) - float(y.work)) > 0.01):
+			bad.append(key)
+	if b.agents.size() != a.agents.size():
+		bad.append("수 %d ≠ %d" % [a.agents.size(), b.agents.size()])
+	return bad
+
+
+func _reload(t: TerritoryLogic) -> TerritoryLogic:
+	return TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+
+
+func _test_resume_spots() -> void:
+	var t := _flat()
+	_rich(t)
+	t.food = 999
+	t.rules = t.rules.duplicate(true)
+	t.rules.migrate_per_day = 0
+	t.rules.guest_seats["canteen"] = [1, 2, 3]  # 줄이 서게
+	while t.book.people.size() < 10:
+		t.book.add(t.book.make("native"))
+	var yard := _hut(t, "lumber_yard", Vector2i(8, 8))
+	var hall := _hut(t, "canteen", Vector2i(4, 28))
+	var lodge := _hut(t, "hunting_lodge", Vector2i(28, 8))
+	t.kitchen.dishes.clear()
+	t.kitchen.add_dish(int(hall.uid), "porridge", 80)
+	for p in t.book.people:
+		t.book.unseat(p)
+		p.fatigue = 0
+		p.memories = []
+		p.satiety = 80
+	for i in 3:
+		t.book.seat(t.book.people[i], int(yard.uid))
+	for i in range(3, 8):
+		t.book.people[i].satiety = 5  # 산책하다 배고파 식당으로 → 줄
+	lodge.hunt_left = 17.5
+	var kinds: Dictionary = {}
+	var stages: Dictionary = {}
+	for i in 90:
+		t.logistics.tick()
+		t.minute += 1
+		var w: int = t.logistics.guests_waiting(int(hall.uid))
+		if w > 0 and t.logistics.agents.values().any(func(a: Dictionary) -> bool: return a.kind == "seat" and float(a.work) > 0.0) \
+				and t.logistics.agents.values().any(func(a: Dictionary) -> bool: return a.kind == "stroll" and not a.path.is_empty()):
+			break
+	for a: Dictionary in t.logistics.agents.values():
+		kinds[a.kind] = true
+		stages[String(a.task.get("type", "")) + ":" + String(a.task.get("stage", ""))] = true
+	var u := _reload(t)
+	var bad: Array[String] = _same_agents(t.logistics, u.logistics)
+	_check(bad.is_empty() and u.logistics.agents.size() >= 8, "저장 → 불러오기: %d명 자리 · 길 · 하던 일 그대로 (%s · %s) %s" % [u.logistics.agents.size(), kinds.keys(), stages.keys(), bad])
+	_check(t.logistics.guests_waiting(int(hall.uid)) > 0 and u.logistics.guests_waiting(int(hall.uid)) == t.logistics.guests_waiting(int(hall.uid))
+		and u.logistics._ticket == t.logistics._ticket, "줄 선 사람 · 순서표 그대로 (%d명)" % t.logistics.guests_waiting(int(hall.uid)))
+	_check(is_equal_approx(float(u.by_uid(int(lodge.uid)).get("hunt_left", 0.0)), 17.5), "사냥막 진행 그대로")
+	var pk: String = "p:%d" % int(t.book.people[0].id)
+	_check(is_same(u.logistics.agents[pk].who, u.book.by_id(int(t.book.people[0].id))), "되살린 사람은 영지민 명단과 같은 사전 (사본 아님)")
+	u.book.by_id(int(t.book.people[0].id)).satiety = 33
+	_check(int(u.logistics.agents[pk].who.satiety) == 33, "포만감을 바꾸면 지도 위 사람도 같이 바뀜")
+	u.book.by_id(int(t.book.people[0].id)).satiety = t.book.people[0].satiety
+	# 1분 뒤: 일하던 사람은 그 자리에서 일을 이어 감 (집에서 다시 안 나옴)
+	var workers: Array = t.logistics.agents.keys().filter(func(k: String) -> bool: return t.logistics.agents[k].kind == "seat" and t.logistics.agents[k].path.is_empty())
+	t.logistics.tick()
+	u.logistics.tick()
+	var same: bool = not workers.is_empty()
+	for k: String in workers:
+		same = same and u.logistics.agents.has(k) and u.logistics.agents[k].cell == t.logistics.agents[k].cell and u.logistics.agents[k].kind == "seat" \
+			and absf(float(u.logistics.agents[k].work) - float(t.logistics.agents[k].work)) < 0.01
+	_check(same, "1분 뒤: 일하던 %d명은 그대로 자리에서 일이 이어짐" % workers.size())
+	var walkers: int = 0
+	var near: bool = true
+	for k: String in u.logistics.agents:
+		var before: Vector2i = t.logistics.agents.get(k, {}).get("cell", Vector2i(-99, -99))
+		if before.x < 0:
+			continue
+		walkers += 1
+		near = near and Vector2(u.logistics.agents[k].cell).distance_to(Vector2(before)) <= 3.0
+	_check(near and walkers > 0, "1분 뒤: 걷던 사람도 한 분치만 움직임 (집 문으로 순간이동 없음)")
+	# 옛 저장 (자리 없음) · 없는 사람 · 없는 건물
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	(d.logistics as Dictionary).erase("agents")
+	var old := TerritoryLogic.from_dict(t.map, t.rules, d)
+	old.logistics.tick()
+	_check(old.book.people.size() == t.book.people.size(), "자리 기록이 없는 옛 저장도 열림 (집 문에서 새로 나옴)")
+	d = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var list: Array = d.logistics.agents
+	list.append({"key": "p:99999", "kind": "stroll", "home": -1, "cell": [5, 5], "path": [], "task": {"type": "stroll"}})
+	list.append({"key": pk, "kind": "seat", "home": 9999, "cell": [5, 5], "path": [], "task": {}})
+	list.append({"key": "p:%d" % int(t.book.people[9].id), "kind": "stroll", "home": -1, "cell": [9999, 5], "path": [], "task": {"type": "stroll"}})
+	var broken := TerritoryLogic.from_dict(t.map, t.rules, d)
+	_check(not broken.logistics.agents.has("p:99999") and broken.logistics.agents.has(pk) and int(broken.logistics.agents[pk].home) == int(yard.uid), "없는 사람 · 없는 건물 · 지도 밖 칸은 버리고 나머지는 열림")
+	broken.logistics.tick()
+	# 저녁: 선술집에 앉아 있던 사람은 불러온 뒤에도 집으로 안 돌아섬 (_evening_day 저장)
+	var v := _flat()
+	_rich(v)
+	v.food = 999
+	while v.book.people.size() < 8:
+		v.book.add(v.book.make("native"))
+	var bar: Dictionary = _put_building(v, "tavern", Vector2i(28, 28))
+	for p in v.book.people:
+		v.book.unseat(p)
+		p.blood_vol = 100
+		p.memories = []
+	v.book.seat(v.book.people[1], int(bar.uid))
+	v.minute = v.work_end() + 1
+	v._evening_day = v.day
+	v.logistics.end_day()
+	v.logistics.start_visits(v.visit_plan())
+	var guest: String = ""
+	for i in 300:
+		v.logistics.walk_tick()
+		v.minute += 1
+		for k: String in v.logistics.agents:
+			var a: Dictionary = v.logistics.agents[k]
+			if a.kind == "visit" and String(a.task.get("stage", "")) == "eat":
+				guest = k
+		if guest != "":
+			break
+	var vu := _reload(v)
+	_check(guest != "" and vu._evening_day == v.day and vu.logistics.agents.has(guest), "저녁 저장: 퇴근 부른 날 · 선술집 손님 그대로 (%s)" % guest)
+	vu.work_until(vu.minute + 1)
+	_check(guest != "" and vu.logistics.agents.has(guest) and vu.logistics.agents[guest].kind == "visit", "1분 뒤에도 손님 (집으로 돌아서지 않음)")
+	# 런: 이름 있는 동료 · 감독관 자리 (런이 목록을 채운 뒤 되살림, 그 전에 다시 저장해도 안 사라짐)
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	var rt: TerritoryLogic = run.territory
+	_rich(rt)
+	rt.food = 999
+	var hid: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	run.recruit("blacksmith")
+	var shop := _hut(rt, "lumber_yard", Vector2i(rt.lord_at().x + 6, rt.lord_at().y + 6))
+	run.sync_companions_to_territory()
+	rt.assign("blacksmith", int(shop.uid))
+	for i in 40:
+		rt.logistics.tick()
+		rt.minute += 1
+	var hk: String = "h:" + hid
+	var keys: Array = rt.logistics.agents.keys().filter(func(k: String) -> bool: return k.begins_with("h:") or k.begins_with("c:"))
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(not copy.territory.logistics.agents.has(hk), "동료 목록을 채우기 전엔 아직 안 나옴")
+	var copy2 := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(copy.to_dict())))
+	copy2.sync_companions_to_territory()
+	var ok: bool = rt.logistics.agents.has(hk)
+	for k: String in keys:
+		ok = ok and copy2.territory.logistics.agents.has(k) and copy2.territory.logistics.agents[k].cell == rt.logistics.agents[k].cell \
+			and copy2.territory.logistics.agents[k].kind == rt.logistics.agents[k].kind
+	_check(ok, "동료 · 감독관 자리 그대로 (%s), 채우기 전에 다시 저장해도 안 사라짐" % [keys])
+	_check(is_same(copy2.territory.logistics.agents[hk].who, copy2.territory.hunters.filter(func(h: Dictionary) -> bool: return String(h.id) == hid)[0]), "동료는 모험가 목록의 그 사전")

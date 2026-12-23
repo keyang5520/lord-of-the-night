@@ -346,11 +346,40 @@ func save_run() -> bool:
 	return true
 
 
-## 메뉴 「저장하기」 (C-207): 낮이면 언제든. 이어하기가 읽는 저장 + 직접 저장 사본
+## 메뉴 「저장하기」 (C-207): 낮이면 언제든. 이어하기가 읽는 저장 + 직접 저장 사본. 영지 화면이면 카메라 · 배속도 (C-242)
 func save_manual() -> bool:
+	var scene: Node = _day_scene()
+	if scene != null:
+		run.day_view = scene.day_view_now()
 	if not save_run():
 		return false
 	return _write_save(MANUAL_PATH, FileAccess.get_file_as_string(SAVE_PATH))
+
+
+## 지금 화면이 낮 영지면 그 화면 (C-242), 아니면 null
+func _day_scene() -> Node:
+	var scene: Node = get_tree().current_scene if is_inside_tree() else null
+	return scene if scene != null and scene.has_method("day_view_now") else null
+
+
+## 나갈 때 저장할 수 있나 (C-242): 영지 화면이고 하루를 닫는 중 · 떠나는 중이 아님
+func can_save_leaving() -> bool:
+	var scene: Node = _day_scene()
+	return run != null and scene != null and not bool(scene.get("_day_done")) and not bool(scene.get("_leaving"))
+
+
+## 영지에서 타이틀 · 종료 · 창 ✕ (C-242): 지금 모습 그대로 자동 저장 (직접 저장 · 마지막 새벽은 안 덮음). 저장했으면 true
+func save_leaving() -> bool:
+	if not can_save_leaving():
+		return false
+	run.day_view = _day_scene().day_view_now()
+	return save_run()
+
+
+## 창 ✕ · Alt+F4 (C-242): 영지면 묻지 않고 저장. 밤 지도는 핀마다 저장하므로 그대로
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_leaving()
 
 
 ## 「불러오기」 목록 (C-207): 직접 저장 · 마지막 새벽 · 자동 저장. 자동 저장이 위 둘과 같은 파일이면 뺌

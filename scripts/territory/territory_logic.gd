@@ -2764,7 +2764,7 @@ func work_until(m: int) -> Array[String]:
 	return lines
 
 
-## 퇴근 (logistics.end_day)을 부른 날 (하루 한 번, 저장 안 함: 불러온 뒤 한 번 더 불러도 같음)
+## 퇴근 (logistics.end_day)을 부른 날 (하루 한 번, 저장함 C-242: 저녁에 불러온 뒤 다시 부르면 퇴근길 손님이 집으로 돌아섬)
 var _evening_day: int = -1
 
 
@@ -3032,6 +3032,8 @@ func to_dict() -> Dictionary:
 			list[-1]["craft"] = b.craft.duplicate()
 		if b.has("target"):  # 식당 · 빵집 목표량 · 끈 메뉴 (C-130)
 			list[-1]["target"] = int(b.target)
+		if float(b.get("hunt_left", 0.0)) > 0.0:  # 사냥막 진행 (C-242)
+			list[-1]["hunt_left"] = float(b.hunt_left)
 		if not (b.get("menu_off", []) as Array).is_empty():
 			list[-1]["menu_off"] = (b.menu_off as Array).duplicate()
 		if is_pending_site(b):  # 예비 현장: 아직 모자란 것 (C-081)
@@ -3040,7 +3042,7 @@ func to_dict() -> Dictionary:
 			list[-1]["build_min"] = build_minutes(b)
 	return {
 		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true, "c188": true, "c189": true, "c191": true, "c194": true, "c195": true,
-		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq,
+		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq, "evening_day": _evening_day,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
 		"map_id": map.id, "cells2": true, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "strong_kills": strong_kills, "gate_kills": gate_kills,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "wages": wages.to_dict(), "band_events": band_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "blueprint_mats": blueprint_mats.duplicate(), "masterwork_day": masterwork_day,
@@ -3077,6 +3079,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for key in ["day", "stage", "gold", "blood", "hunger_days", "next_uid", "hour", "site_seq"]:
 		t.set(key, int(d.get(key, t.get(key))))
 	t.minute = int(d.get("minute", t.hour * 60))
+	t._evening_day = int(d.get("evening_day", -1))  # 퇴근을 부른 날 (C-242): 저녁에 불러와도 퇴근길 손님이 집으로 돌아서지 않게
 	if d.has("book"):
 		t.book.load_dict(d.book)
 	else:  # 2026-12-04 이전 저장: 영지민 수만 있음 → 그 수만큼 새로 만듦
@@ -3124,6 +3127,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
 		if b.has("target"):  # 식당 · 빵집 목표량 (C-130). 없으면 (옛 저장) 기본 30 · 메뉴 다 켜짐
 			t.buildings[-1]["target"] = int(b.target)
+		if b.has("hunt_left"):  # 사냥막 진행 (C-242)
+			t.buildings[-1]["hunt_left"] = float(b.hunt_left)
 		if b.has("menu_off"):
 			t.buildings[-1]["menu_off"] = Array(b.menu_off).map(func(x: Variant) -> String: return String(x))
 		if b.has("craft") and t.rules.craft_order.has(String(b.id)):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」. 옛 빵집 주문은 버림 (C-130)
@@ -3314,6 +3319,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t._merge_clear_jobs()
 	t._settling = false
 	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
+	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 감독관은 런이 목록을 채운 뒤
 	return t
 
 

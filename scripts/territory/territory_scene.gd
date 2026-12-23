@@ -262,6 +262,10 @@ func _ready() -> void:
 	_t.day = _run.territory_day()
 	_t.gate.offers = {}  # 동료는 면접으로 안 옴 (C-099: 감독 ★4는 밤 기한 구출)
 	_run.sync_companions_to_territory()
+	_view_back = _saved_view()
+	if not _view_back.is_empty():  # 끝낸 화면 그대로 (C-242): 시계 (소수까지, 걷던 사람이 칸 사이 같은 자리에) · 배속
+		_minute = clampf(float(_view_back.get("minute", _minute)), _minute, _minute + 0.999)
+		_speed = clampi(int(_view_back.get("speed", 1)), 0, 3)
 	if not _run.prologue:
 		_t.shop.restock()  # 상점 아침 물건 (장날이면 금색 칸, C-086)
 	_t.book.assign_homes()
@@ -907,6 +911,36 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("time_speed"):
 		_set_speed({2: 3, 3: 1}.get(_speed, 2))  # F: 1배 → 2배 → 3배 → 1배 (일시정지면 2배)
 		get_viewport().set_input_as_handled()
+
+
+# ── 끝낸 화면 그대로 (C-242) ───────────────────────────
+
+## 불러올 때 쓸 저장된 화면 ({} = 처음 자리 · 1배). 저장한 날 · 분이 지금과 같을 때만 (새벽 · 밤에서 돌아온 때는 다름)
+var _view_back: Dictionary = {}
+
+
+func _saved_view() -> Dictionary:
+	var v: Dictionary = _run.day_view
+	return v if not v.is_empty() and String(v.get("mark", "")) == "%d:%d" % [_t.day, _t.minute] else {}
+
+
+## 저장할 지금 화면: 시계 · 화면 가운데 칸 · 확대 · 배속 (창 크기가 달라도 맞게 픽셀이 아니라 칸으로)
+func day_view_now() -> Dictionary:
+	var center: Vector2 = MapGrid.to_cell_f(_grid.size / 2.0 - _grid.origin, _grid.zoom_px) if _grid != null else Vector2(-1, -1)
+	return {"mark": "%d:%d" % [_t.day, _t.minute], "minute": _minute, "center": [center.x, center.y], "zoom": _grid.zoom_px if _grid != null else 0.0, "speed": _speed}
+
+
+## 처음 fit_view 다음 한 번: 저장한 카메라 자리 · 확대 (ZOOMS에 있는 확대만)
+func _restore_camera() -> void:
+	if _view_back.is_empty():
+		return
+	var zoom: float = float(_view_back.get("zoom", 0.0))
+	if GridView.ZOOMS.has(zoom):
+		_grid.zoom_px = zoom
+	var c: Array = _view_back.get("center", [])
+	if c.size() == 2 and float(c[0]) >= 0.0:
+		_look_free = true  # 영주를 따라 카메라가 돌아가지 않게
+		_grid.set_origin(_grid.size / 2.0 - MapGrid.to_screen(Vector2(float(c[0]), float(c[1])), _grid.zoom_px))
 
 
 func _set_speed(speed: int) -> void:
@@ -5120,6 +5154,7 @@ class GridView extends Control:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED and not _fitted and size.x > 0:
 			fit_view()
+			scene._restore_camera()  # 끝낸 화면 그대로 (C-242)
 
 	## 칸 좌표(소수 가능, 모서리 기준) → 지도 Control 안 화면 자리
 	func cell_to_screen(cell: Vector2) -> Vector2:

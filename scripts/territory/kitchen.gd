@@ -571,7 +571,7 @@ func to_dict() -> Dictionary:
 	var d: Dictionary = {}
 	for uid: int in dishes:
 		d[str(uid)] = (dishes[uid] as Dictionary).duplicate()
-	return {"dishes": d, "lots": lots.duplicate(true), "made_ever": made_ever.keys(), "told_raw": told_raw}
+	return {"dishes": d, "lots": lots.duplicate(true), "made_ever": made_ever.keys(), "told_raw": told_raw, "sits": _sits.duplicate(true)}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -592,3 +592,6 @@ func load_dict(d: Dictionary) -> void:
 	for id: String in d.get("made_ever", []):
 		made_ever[id] = true
 	told_raw = bool(d.get("told_raw", false))
+	_sits.clear()  # 식당에 앉은 것으로 치는 자리 (C-242)
+	for s: Dictionary in d.get("sits", []):
+		_sits.append({"uid": int(s.uid), "until": int(s.until)})

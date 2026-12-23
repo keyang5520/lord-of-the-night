@@ -141,6 +141,8 @@ var next_gear_uid: int = 1
 var last_night: Dictionary = {}
 ## 새벽 소식을 아직 안 봤나 (귀환·쉬기 뒤 영지에 처음 들어갈 때 한 번)
 var dawn_pending: bool = false
+## 낮 영지 화면 그대로 (C-242): {mark "날:분", minute (화면 시계, 소수), center [칸 x, y], zoom, speed}. 영지가 뜰 때 mark가 지금 날 · 분과 같을 때만 씀
+var day_view: Dictionary = {}
 ## 밤에서 돌아와 귀환 보상 화면을 아직 안 마침 (C-224): 이때 끈 저장은 보상 화면부터 이어짐
 var reward_pending: bool = false
 ## 해 질 녘에 고른 지역 id (옛 걷는 필드만 씀. 밤 지도는 한 장, C-053)
@@ -2082,6 +2084,7 @@ func sync_companions_to_territory() -> void:
 	territory.hunter_injury = injury_days
 	territory.book.assign_homes()  # 모험가도 빈 집에 (C-195)
 	sync_duties()
+	territory.logistics.restore_agents(["c:", "h:"] as Array[String])  # 저장한 동료 · 감독관 자리 (C-242): 목록이 찬 뒤 한 번 (두 번째부터는 남은 것이 없음)
 
 
 ## 영지가 바꾼 동료 상태(피로·충성)를 런으로 다시 가져온다 (낮 진행 뒤, 영지를 떠날 때)
@@ -4811,7 +4814,7 @@ func to_dict() -> Dictionary:
 		"stories": stories.to_dict(), "injury_eased": injury_eased.duplicate(), "hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "duty_applied": duty_applied, "party_bram_set": party_bram_set, "oath_told": oath_told, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
 		"carried_blood": carried_blood, "carry_pick": carry_pick, "carried_tonight": carried_tonight,
-		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "reward_pending": reward_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
+		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "day_view": day_view.duplicate(true), "reward_pending": reward_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "blood_book": blood_book.duplicate(), "memory_pick": memory_pick, "thirst_gauge": thirst_gauge, "memory_boss_day": memory_boss_day, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
 		"equipped": equipped.duplicate(true),
@@ -4891,6 +4894,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.quiet_day = int(d.get("quiet_day", 1))
 	run.last_night = d.get("last_night", {})
 	run.dawn_pending = bool(d.get("dawn_pending", false))
+	run.day_view = (d.get("day_view", {}) as Dictionary).duplicate(true)
 	run.reward_pending = bool(d.get("reward_pending", false))
 	run.region = String(d.get("region", ""))
 	run.deploy_site = String(d.get("deploy_site", "castle"))

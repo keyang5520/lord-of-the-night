@@ -97,6 +97,12 @@ func _run() -> void:
 	_check(scene._minute == shown, "메뉴가 떠 있는 동안 시계 멈춤")
 	_check(_find("PauseWhen").text.begins_with("제 6일차 · 09:"), "머리: %s" % _find("PauseWhen").text)
 	await _shot("pause_main")
+	await _press("PauseResume")  # 카메라를 옮기고 확대한 채 저장 (C-242): 불러오면 가운데 칸 · 확대 · 배속이 같음
+	scene._grid.zoom_px = 48.0
+	scene._grid.focus_cell(Vector2(scene._t.lord_at()) + Vector2(7.5, -4.25))
+	scene._speed = 0
+	var view: Dictionary = scene.day_view_now()
+	await _esc()
 	await _press("PauseSave")
 	_check(FileAccess.file_exists(gs.MANUAL_PATH) and _find("PauseNote").text.begins_with("저장했어요"), "낮 저장 → 「%s」" % _find("PauseNote").text)
 	await _shot("pause_saved")
@@ -140,10 +146,46 @@ func _run() -> void:
 	_check(diff.is_empty(), "저장한 그대로 돌아옴 (다른 곳 %d: %s)" % [diff.size(), str(diff.slice(0, 12))])
 	scene = current_scene
 	_check(int(scene._minute) == int(shown) or absf(scene._minute - shown) < 3.0, "시계도 그 시각 (%d → %d)" % [shown, scene._minute])
+	var back: Dictionary = scene.day_view_now()
+	_check(is_equal_approx(float(back.zoom), 48.0) and absf(float(back.center[0]) - float(view.center[0])) < 0.05 and absf(float(back.center[1]) - float(view.center[1])) < 0.05
+		and int(back.speed) == 0 and is_equal_approx(scene._minute, float(view.minute)), "카메라 · 확대 · 배속 · 시계 소수까지 그대로 (%s → %s)" % [view, back])
 	_check(not gs.run.dawn_pending and not gs.run.territory.wages.pending, "낮에 불러오면 새벽 창이 다시 안 뜸")
 	var gold: int = gs.run.territory.gold
 	await _frames(30)
 	_check(gs.run.territory.gold == gold or absi(gs.run.territory.gold - gold) < 30, "아침 정산이 두 번 안 됨 (금화 %d → %d)" % [gold, gs.run.territory.gold])
+
+	print("[나갈 때 저장 (C-242)]")
+	var manual_md5: String = FileAccess.get_md5(gs.MANUAL_PATH)
+	scene._speed = 1
+	while scene._minute < 360 + 330:
+		scene._minute += 10
+		scene._run_hours()
+	scene._report_box.visible = false
+	await _frames(3)
+	var spots: Dictionary = {}
+	for k: String in gs.run.territory.logistics.agents:
+		spots[k] = [gs.run.territory.logistics.agents[k].cell, gs.run.territory.logistics.agents[k].kind]
+	var mark: String = gs.progress_mark()
+	await _esc()
+	await _press("PauseTitle")
+	var notes: String = ""
+	for l in root.find_child("ConfirmPanel", true, false).find_children("*", "Label", true, false):
+		notes += (l as Label).text + " / "
+	_check(notes.contains("지금 모습 그대로 저장하고 나갑니다"), "확인 창: %s" % notes)
+	await _press("ConfirmYes")
+	await _frames(4)
+	_check(current_scene.scene_file_path.ends_with("title.tscn"), "타이틀로 나감")
+	_check(FileAccess.get_md5(gs.MANUAL_PATH) == manual_md5, "「직접 저장」 파일은 안 바뀜")
+	await _press("TitleContinue")
+	await _frames(6)
+	scene = current_scene
+	var moved: Array = []
+	for k: String in spots:
+		var a: Dictionary = gs.run.territory.logistics.agents.get(k, {})
+		if a.is_empty() or a.cell != spots[k][0] or a.kind != spots[k][1]:
+			moved.append(k)
+	_check(scene.scene_file_path == gs.TERRITORY_SCENE and gs.progress_mark() == mark and not spots.is_empty() and moved.is_empty(),
+		"[이어하기] → 같은 날 · 분 (%s → %s) · %d명 자리 그대로 %s" % [mark, gs.progress_mark(), spots.size(), moved])
 
 	print("[밤 지도]")
 	gs.run.leave_territory()
