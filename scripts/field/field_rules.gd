@@ -158,6 +158,9 @@ extends Resource
 ## 되찾기 무리 레벨 + · 치우면 금화
 @export var reclaim_level_bonus: int = 1
 @export var reclaim_gold: int = 30
+## 확보한 사냥터 반복 사냥 (C-203 8-1, 사용자 확정 2026-12-22): 경험치 × · 피 · 금화 × (아이템 드롭은 그대로)
+@export var repeat_hunt_exp: float = 0.5
+@export var repeat_hunt_loot: float = 0.7
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10
@@ -353,6 +356,11 @@ extends Resource
 @export var camp_heal_pct: int = 25
 @export var camp_minutes: int = 60
 @export var bat_scout_uses: int = 2
+## 지도 능력 스위치 (C-205): false = 영주 지도 능력 5 · 모험가 지도 능력을 꺼 둠 (버튼 · 단축키 · 출발 준비 능력 줄이 안 보이고 규칙이 안 걸림). true면 예전 그대로
+@export var map_abilities_on: bool = false
+## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
+@export var map_ability_cards: PackedStringArray = PackedStringArray(["blood_hound", "bat_swarm", "shadow_back", "night_march"])
+@export var map_ability_buildings: PackedStringArray = PackedStringArray(["bat_nest"])
 @export var shadow_uses: int = 2
 @export var blood_return_uses: int = 1
 @export var scent_uses: int = 1

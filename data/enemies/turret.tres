@@ -16,6 +16,7 @@ beat = 3.0
 basic_attack = ExtResource("1_n3oab")
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
+light_role = "turret"
 faction = "dwarf"
 region = "frontier"
 book = "dwarf"

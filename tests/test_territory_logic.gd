@@ -7,6 +7,8 @@ var _rules_keep: TerritoryRules  # 캐시가 풀리면 load가 새로 읽어 sta
 
 
 func _init() -> void:
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일의 성장 검사 (방향 고르기 · 옛 영주 카드 · 상한 8)는 옛 규칙 기준. 새 규칙은 test_dark_lord_skills (C-203 단계 3)
+	NightMapLogic.abilities_override = true  # 박쥐 둥지 등 지도 능력에 걸린 검사는 스위치를 켠 채 (C-205. 꺼진 것은 test_night_map_logic)
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
 	_rules_keep = load("res://data/territory/rules.tres")
 	_rules_keep.start_builder = false  # 첫 건축공 (C-063)은 _test_start_builder에서만 (옛 테스트는 영지민 0명에서 시작)

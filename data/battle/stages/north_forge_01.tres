@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_y66xs"]
+
+[resource]
+script = ExtResource("1_y66xs")
+id = "north_forge_01"
+display_name = "쇠뿔 고개 대장간 마당"
+region = "north"
+site = "forge"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("forge")
+light_spots = PackedVector2Array(660, 250)
+light_radii = PackedFloat32Array(150)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(700, 250, 600, 190, 610, 310, 690, 170, 700, 340, 640, 250)
+enemy_roles = PackedStringArray("keeper", "", "", "", "", "")

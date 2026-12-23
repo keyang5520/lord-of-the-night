@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_s057m"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_x7du2"]
+
+[resource]
+script = ExtResource("2_x7du2")
+id = "dh_frenzy"
+display_name = "붉은 밤"
+description = "군림 · 지닌 피 5. 6초 동안 동료 공격 +30% · 낚아채기 재사용 2초"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 5
+cooldown_sec = 25.0
+target = 4
+reach = 2
+element = 0

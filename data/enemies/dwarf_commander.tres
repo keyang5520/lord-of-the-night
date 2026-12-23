@@ -22,6 +22,7 @@ skills = Array[ExtResource("2_0t7c4")]([ExtResource("5_wnpjd"), ExtResource("6_r
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
 passives = Array[ExtResource("2_0t7c4")]([ExtResource("3_v7jcp")])
+light_role = "boss"
 ai = 4
 tier = 2
 faction = "dwarf"

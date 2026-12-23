@@ -222,7 +222,7 @@ func _build_hidden() -> void:
 	for realm: String in NightMapData.REALMS:
 		var n: Array = held.get(realm, [0, 0])
 		parts.append("%s %d / %d" % [String(NightMapData.REALMS[realm].short), int(n[0]), int(n[1])])
-	var held_line := _label("확보한 길 — " + " · ".join(parts), 12, Color(0.75, 0.85, 0.75))
+	var held_line := _label("불 꺼진 땅 — " + " · ".join(parts), 12, Color(0.75, 0.85, 0.75))
 	held_line.name = "JournalHeld"
 	_body.add_child(held_line)
 	_body.add_child(_label("찾은 숨은 자리 %d / %d — 마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다" % [found, rows.size()], 12, Color(0.85, 0.8, 0.65)))
@@ -295,8 +295,57 @@ func _build_sides(ended: bool) -> void:
 		list.add_child(b)
 	if picked != "":
 		split.add_child(_detail(picked, ended))
+	if not ended:
+		_build_stories()
 	if not ended and not q.rumors.is_empty():
 		_body.add_child(_label("소문: " + " · ".join(q.rumors), 12, Color(0.75, 0.7, 0.9)))
+
+
+## 동료 사연 (C-203 4-3): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · ★3 사연의 갈래 고르기 (한 번 정하면 못 바꿈)
+func _build_stories() -> void:
+	if not _run.dark_growth():
+		return
+	var rows: Array[Dictionary] = _run.stories.journal()
+	if rows.is_empty():
+		return
+	var box := VBoxContainer.new()
+	box.name = "Stories"
+	box.add_theme_constant_override("separation", 2)
+	_body.add_child(box)
+	for row: Dictionary in rows:
+		var id: String = String(row.id)
+		var story: StoryData = StoryQuests.find(id)
+		var title: Label = _label("%s — %s" % [String(row.title), String(row.line)], 13, GOLD)
+		title.name = "Story_" + id
+		box.add_child(title)
+		box.add_child(_label(String(row.tale), 12, GREY))
+		match _run.stories.status(id):
+			StoryQuests.OPEN:
+				var prep := Button.new()
+				prep.name = "StoryPrep_" + id
+				prep.text = "준비한다: " + story.prep_text
+				prep.focus_mode = Control.FOCUS_NONE
+				prep.add_theme_font_size_override("font_size", 12)
+				var block: String = _run.stories.prep_block(id)
+				prep.disabled = block != ""
+				prep.tooltip_text = block
+				prep.pressed.connect(func() -> void:
+					_run.stories.do_prep(id)
+					rebuild())
+				box.add_child(prep)
+			StoryQuests.WON:
+				for pick_id: String in ["a", "b"]:
+					var choice := Button.new()
+					choice.name = "StoryPick_%s_%s" % [id, pick_id]
+					choice.text = "%s — %s" % [story.a_name if pick_id == "a" else story.b_name, story.a_text if pick_id == "a" else story.b_text]
+					choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
+					choice.focus_mode = Control.FOCUS_NONE
+					choice.add_theme_font_size_override("font_size", 12)
+					choice.pressed.connect(func() -> void:
+						_run.stories.choose(id, pick_id)
+						rebuild())
+					box.add_child(choice)
 
 
 func _detail(id: String, ended: bool) -> Control:

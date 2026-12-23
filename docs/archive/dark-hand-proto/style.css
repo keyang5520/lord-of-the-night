@@ -1,0 +1,67 @@
+:root {
+  /* 어두운 숲 한 장: 위에 게이지 셋, 가운데 무대, 아래 스킬 넷. 밤 테마만 씀 */
+  --night: #120f18;
+  --panel: #1f1929;
+  --line: #3a3147;
+  --ink: #ece5d8;
+  --dim: #a79db3;
+  --fang: #c22a3a;
+  --moon: #8fb3d9;
+  --gold: #d9ad55;
+  --font-display: "Gowun Batang", "Noto Serif KR", serif;
+  --font-body: "IBM Plex Sans KR", "Noto Sans KR", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--night); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+main { max-width: 940px; margin: 0 auto; padding: 22px 16px 36px; display: flex; flex-direction: column; gap: 12px; }
+h1 { font-family: var(--font-display); font-size: 32px; margin: 0; }
+.lede { margin: 4px 0 0; color: var(--dim); max-width: 62ch; }
+
+.hud { display: grid; grid-template-columns: 1.3fr 1fr 1.3fr; gap: 10px; }
+.meter { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.meter span { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.meter b { font-family: var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.track { flex: 1; height: 8px; background: #0c0a10; border-radius: 4px; overflow: hidden; min-width: 30px; }
+.track i { display: block; height: 100%; width: 100%; background: var(--moon); }
+.warn .track i { background: var(--fang); width: 0; }
+.pips { display: flex; gap: 3px; flex-wrap: wrap; }
+.pips i { width: 11px; height: 15px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #0c0a10; border: 1px solid var(--line); }
+.pips i.on { background: var(--fang); border-color: var(--fang); }
+
+.field { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0b0910; }
+canvas { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: manipulation; }
+.cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(11, 9, 16, 0.72); padding: 16px; }
+.cover[hidden] { display: none; }
+.box { background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; padding: 18px 20px; max-width: 480px; }
+.box h2 { font-family: var(--font-display); font-size: 24px; margin: 0 0 8px; }
+.box p { margin: 0 0 10px; color: var(--dim); }
+.box ol { margin: 0 0 12px; padding-left: 20px; }
+.box dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; margin: 0 0 12px; }
+.box dt { font-size: 12px; color: var(--dim); }
+.box dd { margin: 0; font-family: var(--font-display); font-size: 18px; }
+button { font: inherit; color: var(--ink); }
+.box button { background: var(--fang); border: 0; border-radius: 6px; padding: 8px 18px; cursor: pointer; font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.hint { margin: 0; min-height: 24px; font-family: var(--font-display); font-size: 16px; }
+.hint.bad { color: #ff9aa5; }
+.hint.good { color: #b9e3bd; }
+
+.skills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.skill { position: relative; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-height: 108px; }
+.skill .top { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+.skill .name { font-family: var(--font-display); font-weight: 700; font-size: 17px; }
+.skill .text { font-size: 12.5px; color: var(--dim); }
+.skill.sel { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(217, 173, 85, 0.3); }
+.skill.wait { opacity: 0.55; }
+.skill .cool { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); width: 0; }
+footer p { color: var(--dim); font-size: 13px; margin: 0; max-width: 72ch; }
+footer b { color: var(--ink); }
+@media (max-width: 640px) {
+  .hud { grid-template-columns: 1fr; }
+  .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .box dl { grid-template-columns: repeat(2, 1fr); }
+  h1 { font-size: 26px; }
+}

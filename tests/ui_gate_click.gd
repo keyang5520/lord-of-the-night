@@ -75,6 +75,7 @@ func _run() -> void:
 	var box: VBoxContainer = scene._report_box
 	var t: TerritoryLogic = scene._t
 	t.rules.suspicious_chance = 0.0
+	gs.run.field_flags["first_meal_told"] = true  # 서장 첫 식사 안내는 시계 따라 떠서 다른 창을 가림 → 이 테스트에선 안 봄
 	t.research.open_cellar(t)  # 2일 「관과 책상」 연출 (C-188)은 여기서 안 봄
 	t.rules.gate_visit_chance = 0.0  # 낮 나그네는 맨 끝에서 봄
 	scene._set_pref("todo_open", true)

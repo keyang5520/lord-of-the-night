@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_4hecn"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_05rsm"]
+
+[resource]
+script = ExtResource("2_05rsm")
+id = "dh_oath"
+display_name = "서약의 잔"
+description = "군림 · 지닌 피 0. 동료 한 명 (안 고르면 HP가 가장 많은 동료)의 지금 HP 30%를 받아 지닌 피 +3. HP 30% 아래인 동료에게는 못 씀 (이름 임시)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cooldown_sec = 20.0
+target = 2
+reach = 1
+element = 0

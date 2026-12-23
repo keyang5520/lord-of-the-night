@@ -5,6 +5,9 @@ extends Control
 signal closed
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
+## 새 전투 「어둠 속의 손」 (C-203): 스위치 dark_kinds에 "test"가 있을 때만 메뉴에 나옴. 전투 구성은 data/encounters/dark/
+const DARK_BATTLE_SCENE: String = "res://scenes/battle/dark_battle.tscn"
+const DARK_ENCOUNTER_DIR: String = "res://data/encounters/dark/"
 
 
 func _ready() -> void:
@@ -62,11 +65,29 @@ func _ready() -> void:
 
 	for preset: Dictionary in TestPreset.list():  # 테스트 영지 (C-145): 맨 위, 파일마다 한 줄
 		_make_preset_entry(root, preset)
+	if DarkBattleLogic.switched("test"):  # 새 전투 (C-203 단계 1): 옛 테스트 전투 위에
+		for encounter in _dark_encounters():
+			var button: Button = _make_entry(root, encounter, true)
+			button.name = "DarkBattle_" + encounter.resource_path.get_file().get_basename()
 	for encounter in GameState.list_encounters():
 		_make_entry(root, encounter)
 
 
-func _make_entry(parent: Container, encounter: EncounterData) -> Button:
+## 새 전투 테스트 구성 (data/encounters/dark/*.tres, 파일 이름 순)
+func _dark_encounters() -> Array[EncounterData]:
+	var list: Array[EncounterData] = []
+	var names: PackedStringArray = DirAccess.get_files_at(DARK_ENCOUNTER_DIR)
+	names.sort()
+	for file_name in names:
+		var path: String = DARK_ENCOUNTER_DIR + file_name.trim_suffix(".remap")  # 내보낸 게임에서는 .tres.remap
+		if path.ends_with(".tres"):
+			var encounter: EncounterData = load(path) as EncounterData
+			if encounter != null:
+				list.append(encounter)
+	return list
+
+
+func _make_entry(parent: Container, encounter: EncounterData, dark: bool = false) -> Button:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	parent.add_child(row)
@@ -75,11 +96,13 @@ func _make_entry(parent: Container, encounter: EncounterData) -> Button:
 	button.text = encounter.title
 	button.custom_minimum_size = Vector2(220, 64)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.pressed.connect(_start.bind(encounter))
+	button.pressed.connect(_start.bind(encounter, dark))
 	row.add_child(button)
 
 	var info := Label.new()
 	info.text = "배울 것: %s\n아군: %s   vs   적: %s" % [encounter.lesson, _names(encounter.party), _names(encounter.enemies)]
+	if dark:  # 새 전투: 영주는 무대에 없으니 동료만
+		info.text = "%s\n동료: %s   vs   적: %s" % [encounter.lesson, _names(_companions(encounter)), _names(encounter.enemies)]
 	info.add_theme_font_size_override("font_size", 14)
 	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(info)
@@ -129,10 +152,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		closed.emit()
 
 
-func _start(encounter: EncounterData) -> void:
+func _start(encounter: EncounterData, dark: bool = false) -> void:
 	GameState.end_run()
 	GameState.selected_encounter = encounter
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	get_tree().change_scene_to_file(DARK_BATTLE_SCENE if dark else BATTLE_SCENE)
+
+
+func _companions(encounter: EncounterData) -> Array[UnitData]:
+	var list: Array[UnitData] = []
+	for unit in encounter.party:
+		if not unit.is_lord:
+			list.append(unit)
+	return list
 
 
 func _names(list: Array[UnitData]) -> String:

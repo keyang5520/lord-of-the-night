@@ -617,7 +617,7 @@ func _sync_chips() -> void:
 			continue
 		for b: String in entry[2]:
 			var data: BuildingData = TerritoryLogic.building_data(b)
-			if data == null or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
+			if data == null or TerritoryLogic.build_hidden(b) or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
 				continue
 			if not _t.unlocks.is_open(b) and not _t.unlocks.is_next(data, _t):
 				continue  # 카드 줄에 안 보이는 건물은 세지 않음
@@ -751,7 +751,7 @@ func _fill_build(box: Container) -> void:
 	var locked_shown: int = 0
 	for id: String in ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
-		if data == null:
+		if data == null or TerritoryLogic.build_hidden(id):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
 			continue
 		var lock: String = _t.build_lock(id)
 		var locked: bool = data.unlock_stage > _t.stage or lock != ""

@@ -14,4 +14,6 @@ defense = 2
 gear_options = PackedStringArray()
 basic_attack = ExtResource("1_h73mq")
 levelup_skills = PackedStringArray()
+speed = 60.0
+attack_range = 30.0
 reward_items = PackedStringArray()

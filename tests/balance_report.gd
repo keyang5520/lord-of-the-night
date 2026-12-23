@@ -44,7 +44,7 @@ func _report(encounter: EncounterData) -> void:
 		seconds += logic.time
 		shortest = minf(shortest, logic.time)
 		longest = maxf(longest, logic.time)
-		if logic.get_result() == BattleLogic.Result.VICTORY:
+		if logic.get_result() == BattleOutcome.Result.VICTORY:
 			wins += 1
 		var stats: Array = _party_stats(logic)
 		party_hp += stats[0]
@@ -77,7 +77,7 @@ func _report_nights() -> void:
 				_fight(logic)
 				total_time += logic.time
 				last = logic
-				if logic.get_result() != BattleLogic.Result.VICTORY:
+				if logic.get_result() != BattleOutcome.Result.VICTORY:
 					alive = false
 					break
 				for unit in logic.units:

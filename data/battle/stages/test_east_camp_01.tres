@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_qv61l"]
+
+[resource]
+script = ExtResource("1_qv61l")
+id = "test_east_camp_01"
+display_name = "도적 야영지 (테스트 판)"
+region = "test"
+site = "camp"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire")
+light_spots = PackedVector2Array(640, 250)
+light_radii = PackedFloat32Array(150)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(300, 215, 305, 300, 220, 255)
+enemy_spots = PackedVector2Array(560, 190, 565, 320, 600, 255, 690, 200, 700, 280)
+enemy_roles = PackedStringArray("", "", "", "", "boss")
+tracker_entry = Vector2(880, 120)
+tracker_spot = Vector2(735, 170)

@@ -1,0 +1,428 @@
+class_name DarkRules
+extends Resource
+## 새 전투 「어둠 속의 손」 규칙 값 (C-203 2장). data/battle/dark_rules.tres에서 조정한다.
+## 전부 임시 값 (docs/changes/C-004). 거리는 무대 단위 (900 × 500), 시간은 초.
+## 피해 공식 · 적 레벨 · 상태 값은 옛 BattleRules에서 옮겨 온 것 (단계 6에서 BattleRules를 지움).
+
+@export_group("무대와 시간 (2-1)")
+@export var stage_width: float = 900.0
+@export var stage_height: float = 500.0
+## 계산 간격: 이 간격으로만 진행해서 같은 씨앗이면 같은 결과
+@export var tick: float = 0.1
+## 스킬 대상을 고르는 동안 시간이 흐르는 비율 (화면)
+@export var aim_time_scale: float = 0.3
+## 걸어 다닐 수 있는 안쪽 여백: 좌우 · 위 · 아래
+@export var margin_side: float = 16.0
+@export var margin_top: float = 40.0
+@export var margin_bottom: float = 16.0
+## 시작 자리 흔들림 (± 절반)
+@export var spawn_jitter: float = 30.0
+## 첫 공격까지의 흔들림: 전투 시작 때 공격 대기 = 무작위 (0 ~ 1) × 공격 간격 × N (옛 전투의 start_jitter와 같은 뜻. 0이면 모두 바로 침)
+@export var attack_start_jitter: float = 1.0
+## 서로 밀어내는 거리 (두 사람 사이가 이보다 가까우면 밀려남)
+@export var body_gap: float = 24.0
+
+@export_group("빛과 어둠 (2-2)")
+@export var campfire_radius: float = 150.0
+@export var torch_radius: float = 95.0
+## 꽂힌 횃불 (추적자가 던짐): 반지름 · 남는 초 · 떨어지는 데 걸리는 초 · 던지기 재사용
+@export var flare_radius: float = 75.0
+@export var flare_seconds: float = 10.0
+@export var flare_delay: float = 0.7
+@export var flare_cooldown: float = 4.0
+## 연기 · 밤안개 (어둠 구역, 빛을 이김): 반지름 · 초
+@export var smoke_radius: float = 90.0
+@export var smoke_seconds: float = 8.0
+## 불지기가 꺼진 모닥불을 다시 지피는 데 걸리는 초 (불지기가 없으면 다시 안 켜짐)
+@export var keeper_relight_seconds: float = 8.0
+
+@export_group("영주: 지닌 피 · 낚아채기 (2-3)")
+@export var blood_max: int = 10
+@export var snatch_cooldown: float = 3.0
+## 낚아채기 피해 = 영주 공격력 × N (방어 무시)
+@export var snatch_power: float = 2.0
+## 클릭 반지름 (화면이 이 안의 가장 가까운 적을 고름)
+@export var snatch_click_radius: float = 26.0
+## 어둠 속에서 맞히면 + · 그 타격으로 쓰러뜨리면 (합쳐서) +
+@export var snatch_gain: int = 1
+@export var snatch_kill_gain: int = 2
+## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-204): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
+@export var lord_exposed_sec: float = 3.0
+## 드러난 영주가 받는 피해 배율 (적 피해 배율 뒤에 곱함) · 드러난 동안 칠 수 있는 근접 적이 그 자리로 달려드는 걸음 배율
+@export var lord_hit_mult: float = 3.0
+@export var lord_rush_speed: float = 1.5
+## 「욕심」 AI: 영주 HP가 이 비율 아래면 불빛 안 낚아채기를 멈춤
+@export var ai_greedy_hp_ratio: float = 0.3
+## 갈증 보너스: 지닌 피가 이하이면 낚아채기 피해 +. 더 낮은 단계가 우선
+@export var thirst_blood_1: int = 3
+@export var thirst_bonus_1: float = 0.1
+@export var thirst_blood_2: int = 1
+@export var thirst_bonus_2: float = 0.2
+## 스킬을 안 낀 채 들어왔을 때의 시작 스킬 (3-1 「시작 2」)
+@export var start_skills: PackedStringArray = PackedStringArray(["dh_veil", "dh_bless"])
+
+@export_group("영주 스킬 효과 (3-1. 지닌 피 값 · 재사용은 skills.csv)")
+## 박쥐 장막: 든 횃불이 꺼져 있는 초 (모닥불은 불지기 규칙)
+@export var veil_seconds: float = 6.0
+## 속삭임: 걸어 나오는 초 · 걸음 배율
+@export var whisper_seconds: float = 4.0
+@export var whisper_speed_mult: float = 1.2
+## 피의 가호: 동료 전원 HP + · 초 · 그동안 공격 간격 −비율
+@export var bless_heal: int = 60
+@export var bless_seconds: float = 5.0
+@export var bless_interval_cut: float = 0.3
+
+@export_group("동료 ★3 갈래 10 (4-2, 전부 임시 값)")
+## 브람 가 「길들인 이빨」: 발 묶임 초 · 어둠 쪽으로 끌어오는 거리 / 나 「터지는 덫」: 던지는 거리 · 피해 (공격력 ×) · 주변 기절 수 · 반지름 · 초
+@export var trap_tame_root: float = 6.0
+@export var trap_tame_pull: float = 40.0
+@export var trap_throw: float = 220.0
+@export var trap_blast_power: float = 2.0
+@export var trap_blast_count: int = 2
+@export var trap_blast_radius: float = 70.0
+@export var trap_blast_stun: float = 1.0
+## 브란 가 「등을 맡긴다」: 어둠에 들어서는 순간 굳는 초 / 나 「칼값」: 불빛 안 공격 +
+@export var pull_back_freeze: float = 1.0
+@export var pull_price_attack: float = 0.3
+## 세라 가 「젖은 화살」: 모닥불이 꺼져 있는 초 / 나 「정확한 셈」: 취약 초 · %
+@export var wet_arrow_seconds: float = 4.0
+@export var count_vulnerable_seconds: float = 10.0
+@export var count_vulnerable_pct: int = 30
+## 카스 가 「남의 목」: 어둠 쪽으로 끌고 오는 거리 / 나 「빚 독촉」: 피해 (공격력 ×) · 사람 적이면 금화 +
+@export var grab_drag: float = 90.0
+@export var grab_debt_power: float = 2.0
+@export var grab_debt_gold: int = 5
+## 엘린 가 「잠드는 향」: 연기 안의 적 걸음 · 공격 간격 − / 나 「살아 계시죠」: 일으킬 때 HP 비율
+@export var incense_slow: float = 0.3
+@export var aid_revive_ratio: float = 0.3
+
+@export_group("남 · 북의 빛과 적 · 강한 몹 (단계 4, 전부 임시 값)")
+## 성광 반지름 (사제 light_radius가 비었을 때) · 맞으면 기도가 끊기는 초
+@export var holy_radius: float = 120.0
+@export var pray_break_seconds: float = 4.0
+## 탐조등: 길이 · 각 (도) · 한 바퀴 초
+@export var search_length: float = 380.0
+@export var search_angle: float = 30.0
+@export var search_turn: float = 12.0
+## 심판관 성광탄: 대기 · 반지름 · 초
+@export var judge_cooldown: float = 12.0
+@export var judge_radius: float = 120.0
+@export var judge_seconds: float = 6.0
+## 은 수도사를 낚아채면 잃는 지닌 피 · 방패 (안 싸우는 중) · 석상의 낚아채기 피해 × · 방패가 「싸우는 중」으로 치는 초 · 박쥐가 불빛 안에서 공격 ×
+@export var silver_burn: int = 1
+@export var shield_snatch_mult: float = 0.6
+@export var shield_engage_seconds: float = 3.0
+@export var golem_snatch_mult: float = 0.5
+@export var bat_lit_attack: float = 0.5
+## 강한 몹의 큰 기술 (2-5): 대기 초 · 예고 초 (강한 몹 / 역할만 대장) · 피해 (공격력 ×) · 닿는 여유 거리
+@export var boss_cast_every: float = 10.0
+@export var boss_cast_seconds: float = 2.5
+@export var boss_cast_seconds_small: float = 2.0
+@export var boss_cast_power: float = 2.5
+@export var boss_cast_reach: float = 30.0
+## 강한 몹 전투의 적 배율 (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함): 경계 강적 (5칸) · 문지기 (17칸) · 핵심부 결전
+@export var strong_hp_mult: float = 0.3
+@export var strong_atk_mult: float = 0.6
+@export var gate_hp_mult: float = 0.25
+@export var gate_atk_mult: float = 0.5
+@export var finale_hp_mult: float = 0.5
+@export var finale_atk_mult: float = 0.6
+## 핵심부 결전 (연속 3)의 무대 틀 (판마다 어둠이 좁아짐)
+@export var finale_stages: PackedStringArray = PackedStringArray(["finale_1", "finale_2", "finale_3"])
+
+@export_group("성 앞 방어 · 낮 전투 (단계 5, 전부 임시 값)")
+## 웨이브 사이 숨 고르기 초 · 문에 닿으면 못 막는 적 수 · 문에 닿는 거리 · 이 거리 안에 동료가 있으면 문 대신 그 동료와 싸움
+@export var wave_rest: float = 5.0
+@export var door_limit: int = 3
+@export var door_reach: float = 26.0
+@export var defense_aggro: float = 170.0
+## 나무 울타리: 행렬이 멈추는 초 (+ 레벨마다) · 울타리 자리 (무대 폭의 비율) / 망루: 시설 하나가 웨이브마다 떨구는 횃불 수 /
+## 빗물통 (옛 횃불 기둥): 꽂힌 횃불 · 성광탄을 일찍 끄는 초 (하나마다, barrel_max개까지) / 함정 준비: 웨이브마다 깔리는 덫 수 / 예비 칸이 들어오는 초
+@export var fence_hold: float = 6.0
+@export var fence_hold_lv: float = 1.0
+@export var fence_x: float = 0.6
+@export var tower_torch_shots: int = 2
+@export var barrel_cut: float = 4.0
+@export var barrel_max: int = 2
+@export var defense_traps: int = 2
+@export var reserve_delay: float = 2.0
+## 성 앞 방어의 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함)
+@export var crusade_hp_mult: float = 1.0
+@export var crusade_atk_mult: float = 1.0
+## 낮 사건 전투: 그 자리에서 챙기는 지닌 피 (창고에서, 있는 만큼)
+@export var day_carry: int = 5
+
+@export_group("서장 전투 4 (6-1, 전부 임시 값)")
+## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
+@export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}
+@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.4], "w_t2": [0.3, 0.4], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
+## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
+@export var prologue_carry: int = 3
+@export var prologue_bram_bite: float = 0.3
+## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
+@export var prologue_lines: Dictionary = {"tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 3초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 (2)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 (1)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
+## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
+@export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
+@export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
+
+@export_group("영주에게 덤빔 (C-204 덧붙임, 임시 값)")
+## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
+@export var lord_hunt_hit_mult: float = 1.0
+@export var lord_hunt_interval_mult: float = 1.0
+
+@export_group("영주 스킬 15 (3-1, 전부 임시 값. 지닌 피 값 · 재사용은 skills.csv)")
+## 달 가리기: 반지름 · 초 (밤안개는 연기 값 smoke_radius · smoke_seconds)
+@export var eclipse_radius: float = 120.0
+@export var eclipse_seconds: float = 6.0
+## 불씨 삼키기: 든 횃불이 꺼져 있는 초 · 지닌 피 + · 찍은 자리에서 횃불까지 닿는 거리
+@export var snuff_seconds: float = 8.0
+@export var snuff_blood: int = 1
+@export var snuff_reach: float = 46.0
+## 꼭두각시: 조종 초 · 정예가 걸릴 확률 · 같은 적 내성 초
+@export var puppet_seconds: float = 5.0
+@export var puppet_elite_chance: float = 0.5
+@export var puppet_resist: float = 15.0
+## 그림자 올가미: 어둠이 이 거리 안에 있어야 · 어둠 쪽으로 당기는 거리
+@export var tether_reach: float = 140.0
+@export var tether_pull: float = 120.0
+## 한 획: 최대 길이 · 선에서 벨 수 있는 거리 · 낚아채기 피해 × · 긋는 동안 시간 비율 (화면) · 2명 이상 벨 때 한 명마다 지닌 피 +
+@export var stroke_length: float = 340.0
+@export var stroke_width: float = 20.0
+@export var stroke_power: float = 1.5
+@export var stroke_time_scale: float = 0.15
+@export var stroke_multi_blood: int = 1
+## 피의 표식: 적 수 · 초 · 한 획 · 낚아채기 피해 × · 어둠에 들어서는 순간 굳는 초
+@export var mark_count: int = 3
+@export var mark_seconds: float = 10.0
+@export var mark_mult: float = 2.0
+@export var mark_freeze: float = 0.5
+## 붉은 자국: 지속 초 · 남는 어둠의 폭 · 어둠이 남는 초
+@export var trail_seconds: float = 8.0
+@export var trail_width: float = 60.0
+@export var trail_life: float = 4.0
+## 남김없이: 낚아채기 피해 × · 얻는 피 ×
+@export var fang_power: float = 2.5
+@export var fang_gain_mult: int = 2
+## 돌아보지 마: 달아나는 적이 굳는 초 (그동안 어둠 속으로 침)
+@export var dread_seconds: float = 3.0
+## 붉은 밤: 초 · 동료 공격 +비율 · 그동안 낚아채기 재사용
+@export var frenzy_seconds: float = 6.0
+@export var frenzy_attack: float = 0.3
+@export var frenzy_snatch_cd: float = 2.0
+## 서약의 잔: 동료의 지금 HP에서 받는 비율 (이 비율 아래인 동료에게는 못 씀) · 지닌 피 +
+@export var oath_hp_ratio: float = 0.3
+@export var oath_blood: int = 3
+
+@export_group("갈증 게이지 · 본모습 (2-3) · 성장 (8-7)")
+## 갈증 게이지가 가득인 값 (스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피) · 본모습 초 · 그동안 낚아채기 재사용 · 끝난 뒤 스킬 지닌 피 값 +
+@export var thirst_full: float = 40.0
+@export var true_form_seconds: float = 8.0
+@export var true_form_snatch_cd: float = 1.5
+@export var true_form_cost_up: int = 1
+## 영주 레벨업마다 고르는 스킬 후보 수 · 1막 레벨 상한 (목표 10 · 고비 4 · 7 · 10)
+@export var lord_offer_size: int = 3
+@export var level_cap: int = 12
+## 영주가 이 레벨이면 스킬 재사용 − (8-7: 12레벨 −10%)
+@export var lord_cd_level: int = 12
+@export var lord_cd_cut: float = 0.1
+## 영주가 배울 수 있는 스킬 15 (3-1 표 순서). 시작 = start_skills · 서장 = prologue_skill · 나머지는 레벨업 3개 중 1개
+@export var lord_skill_ids: PackedStringArray = PackedStringArray(["dh_veil", "dh_mist", "dh_eclipse", "dh_snuff", "dh_whisper", "dh_puppet", "dh_tether", "dh_stroke", "dh_mark", "dh_trail", "dh_fang", "dh_bless", "dh_dread", "dh_frenzy", "dh_oath"])
+## 옛 영주 카드 → 새 스킬 (저장 옮기기 · 옛 전투로 남은 종류에 넘길 때 거꾸로도 씀, 3-1)
+@export var old_card_map: Dictionary = {"drain_slash": "dh_fang", "fang_bite": "dh_fang", "blood_armor": "dh_bless", "charm_eye": "dh_whisper", "blood_stab": "dh_dread", "blood_surge": "dh_stroke", "blood_chain": "dh_tether", "blood_storm": "dh_veil", "blood_mist": "dh_mist", "blood_frenzy": "dh_frenzy"}
+
+@export_group("동료 · 적의 걸음과 사거리 (2-4. 유닛 데이터의 speed · range가 0일 때)")
+@export var ally_speed_melee: float = 60.0
+@export var ally_speed_ranged: float = 50.0
+@export var enemy_speed_melee: float = 80.0
+@export var enemy_speed_ranged: float = 60.0
+@export var range_melee: float = 30.0
+@export var range_ranged: float = 220.0
+
+@export_group("적 역할 (2-5)")
+## 시작 (먼저 공격, 2-8): 적이 이 초 동안 동료를 못 알아챔 (맞으면 그 적은 바로 알아챔)
+@export var unnoticed_seconds: float = 5.0
+## 빛잡이: 따라다니는 싸움꾼 뒤 거리
+@export var torch_follow_distance: float = 40.0
+## 불지기: 제 빛의 가장자리에서 이만큼 안쪽까지만 움직임
+@export var keeper_margin: float = 40.0
+## 대장: 싸울 부하가 이 수 이하로 남거나 · 동료가 이 거리 안에 오거나 · 맞으면 나옴
+@export var boss_minions_left: int = 1
+@export var boss_engage_distance: float = 150.0
+## 추적자: 들어오는 시각 · 걸음
+@export var tracker_enter_time: float = 8.0
+@export var tracker_speed: float = 70.0
+
+@export_group("목격자 (2-6)")
+## 굳음 초 → 걸음 배율로 달아남 · 달아나는 중 받는 피해 × · 빠져나가면 의심 + (한 전투 최대)
+@export var witness_freeze: float = 0.7
+@export var flee_speed_mult: float = 0.8
+@export var flee_damage_mult: float = 1.5
+@export var witness_suspicion: int = 5
+@export var witness_suspicion_max: int = 15
+## 짐승은 목격 대신 울음: 불빛 안에서 낚아챈 자리의 이 거리 안에 짐승이 있으면 짐승 무리 공격 +% · 초
+@export var howl_radius: float = 120.0
+@export var howl_attack: int = 15
+@export var howl_seconds: float = 6.0
+
+@export_group("피해와 상태 (2-7, 옛 BattleRules에서)")
+@export var min_damage_ratio: float = 0.2
+@export var damage_variance: float = 0.35
+@export var crit_chance: float = 0.12
+@export var crit_multiplier: float = 1.5
+@export var weakness_multiplier: float = 1.5
+## 적 배율 (9장: 새 전투에서 다시 맞춤. HP ×1.2 · 피해 ×1.0에서 시작)
+@export var enemy_hp_mult: float = 5.0
+@export var enemy_damage_mult: float = 0.45
+@export var enemy_hp_per_level: float = 0.15
+@export var enemy_atk_per_level: float = 0.10
+@export var enemy_exp_per_level: float = 0.1
+## 출혈: N초마다 최대 HP의 비율 (방어력 무시) · 약화: 공격력 ×
+@export var bleed_hp_ratio: float = 0.03
+@export var bleed_interval: float = 3.0
+@export var weaken_attack_multiplier: float = 0.75
+
+@export_group("끝 · 새벽빛 (2-9 · 2-10)")
+## 전투 N초부터 초당 M으로 번짐. 밤 시계 04:00 뒤 · 05:00 뒤면 더 일찍 (단계 2에서 밤 시계를 받음)
+@export var dawn_from: float = 45.0
+@export var dawn_speed: float = 12.0
+@export var dawn_from_4: float = 30.0
+@export var dawn_from_5: float = 15.0
+
+
+## 새벽빛이 번지기 시작하는 전투 시각. night_hour = 밤 시계 (자정 뒤 시각, 4.5 = 04:30. 모르면 음수)
+func dawn_from_at(night_hour: float) -> float:
+	if night_hour >= 5.0 and night_hour < 12.0:
+		return dawn_from_5
+	if night_hour >= 4.0 and night_hour < 12.0:
+		return dawn_from_4
+	return dawn_from
+
+## 빛에 밀려남 (철수): 밤 시간 +분
+@export var retreat_minutes: int = 60
+## 뒤탈 없는 사냥 (빠져나간 적 0 · 쓰러진 동료 0으로 승리): 그 전투 피 보상 +비율
+@export var clean_blood_bonus: float = 0.15
+
+@export_group("영주 AI 「조심스러운 손」 (2-11)")
+## AI가 손을 쓸지 보는 간격 (초)
+@export var ai_interval: float = 0.3
+## 동료 HP 합이 이 비율 아래면 피의 가호 · 서 있는 동료 한 명이 이 비율 아래로 떨어져도 (한 명이 쓰러지기 직전)
+@export var ai_bless_hp_ratio: float = 0.4
+@export var ai_bless_one_ratio: float = 0.5
+## 「지닌 피가 넉넉하면」: 박쥐 장막 · 속삭임을 쓰고도 이만큼은 남을 때만
+@export var ai_spare_blood: int = 3
+
+@export_group("동료 재주 (4-2). 값 둘은 ★1 · ★2")
+## 누가 어떤 재주를 쓰나: 이름 있는 동료 (hunters.csv id) 먼저, 없으면 직업. 단계 3에서 hunters.csv `role` 열로 옮김
+@export var role_by_named: Dictionary = {"h_bram": "trap", "h_brann": "pull", "h_sera": "torch_shot", "h_kas": "grab", "h_elin": "aid"}
+@export var role_by_job: Dictionary = {"warrior": "pull", "archer": "trap", "assassin": "grab", "healer": "aid"}
+## 재주 대기는 전투 시작 때 이 비율만큼 남은 채 (특성 「질풍」이면 0)
+@export var talent_start_ratio: float = 0.5
+## 덫 놓기 (브람): 전투에 놓는 수 · 발 묶임 초 · 대기 · 자기 앞 거리 · 밟는 반지름
+@export var trap_count: PackedInt32Array = PackedInt32Array([2, 3])
+@export var trap_root: PackedFloat32Array = PackedFloat32Array([3.0, 4.0])
+@export var trap_cooldown: float = 10.0
+@export var trap_distance: float = 80.0
+@export var trap_radius: float = 18.0
+## 끌어내기 (브란): 도발하는 불빛 안의 적 수 · 초 · 그동안 받는 피해 −비율 · 대기 · 닿는 거리
+@export var pull_count: PackedInt32Array = PackedInt32Array([2, 3])
+@export var pull_seconds: float = 6.0
+@export var pull_cut: PackedFloat32Array = PackedFloat32Array([0.3, 0.4])
+@export var pull_cooldown: float = 14.0
+@export var pull_reach: float = 320.0
+## 횃불 쏘기 (세라): 든 횃불이 꺼져 있는 초 · 날아오는 추적자의 횃불을 떨굴 확률 · 대기
+@export var torch_shot_seconds: float = 8.0
+@export var torch_shot_flare_chance: float = 0.5
+@export var torch_shot_cooldown: float = 9.0
+## 붙잡기 (카스): 달아나는 적에게 붙는 걸음 배율 · 기절 초 · 어둠 속 공격 +비율 · 대기
+@export var grab_speed: float = 2.0
+@export var grab_stun: float = 1.5
+@export var grab_dark_attack: float = 0.3
+@export var grab_cooldown: float = 8.0
+## 응급 처치 · 향 피우기 (엘린): 회복량 · 대기 · 동료 HP가 이 비율 아래일 때 씀 · 향 대기 (반지름 · 초는 연기 값)
+@export var aid_heal: int = 50
+@export var aid_cooldown: float = 8.0
+@export var aid_hp_ratio: float = 0.7
+@export var incense_cooldown: float = 18.0
+## 되받아침 패시브 (전사 · 버서커 · 수인): 맞으면 바로 기본 공격 1번, 그 뒤 N초는 다시 안 함
+@export var counter_jobs: PackedStringArray = PackedStringArray(["warrior", "berserker", "beast"])
+@export var counter_cooldown: float = 4.0
+## 태도 「기다려라」: 불빛 가장자리에서 이만큼 떨어져 멈춤
+@export var hold_margin: float = 12.0
+
+@export_group("동료 특성 (4-1 끝 줄, 옛 값 그대로)")
+## 겁쟁이: HP 이 비율 아래면 어둠으로 물러남 · 피의 맹세: 지닌 피 이하이면 공격 + · 흡혈: 준 피해 % 회복 · 급소: 치명타 +
+@export var trait_coward_hp: float = 0.3
+@export var trait_oath_blood: int = 3
+@export var trait_oath_atk: float = 0.3
+@export var trait_vampiric_pct: int = 10
+@export var trait_vital_crit: float = 0.1
+
+@export_group("시작 셋 (2-8)")
+## 선제 (그림자 걸음 · 기습): 못 알아채는 초 (+ 첫 낚아채기 재사용 없음)
+@export var ambush_unnoticed: float = 12.0
+## 기습당함: 적이 동료를 둘러싸는 반지름
+@export var surround_radius: float = 90.0
+## 불 꺼진 땅과 이웃한 자리: 무대 왼쪽 이만큼은 못 밝히는 어둠
+@export var left_dark: float = 150.0
+
+@export_group("아이템 (2-12)")
+@export var item_cooldown: float = 5.0
+## 피 주머니: 지닌 피 + · 성수: 지닌 피 − · 화염병: 반지름 · 불길 (빛) 초
+@export var pouch_blood: int = 3
+@export var holy_blood_cost: int = 1
+@export var flask_radius: float = 110.0
+@export var flask_fire_seconds: float = 4.0
+## 독병: 출혈처럼 N초 동안 (피해는 아이템 값 × 3초마다)
+@export var poison_seconds: float = 12.0
+
+@export_group("적 역할 (단계 2: 도망꾼 · 화약 · 정예 울음 · 달빛)")
+## 도망꾼이 빠져나가면: 이 적이면 그 전투 금화 보상 없음 / 이 적이면 의심 + · 그 영지 분노 +
+@export var gold_runners: PackedStringArray = PackedStringArray(["bandit_accountant"])
+@export var spy_runners: PackedStringArray = PackedStringArray(["baron_spy"])
+@export var spy_suspicion: int = 5
+@export var spy_rage: int = 5
+## 화약: 터지는 반지름 · 섬광 초 (빛 + 영주 눈부심) · 그 뒤 연기 초 · 던지는 간격
+@export var powder_radius: float = 110.0
+@export var powder_flash: float = 2.0
+@export var powder_smoke: float = 8.0
+@export var powder_cooldown: float = 10.0
+## 정예 짐승 (늑대 우두머리 · 인장 늑대)이 섞인 무리의 울음: 공격 +% · 초
+@export var howl_elite_attack: int = 25
+@export var howl_elite_seconds: float = 8.0
+## 달빛의 구름 그림자: 폭 · 흘러가는 걸음 (초당)
+@export var cloud_width: float = 220.0
+@export var cloud_speed: float = 25.0
+
+@export_group("밤과 닿는 곳 (2-9 · 8-1 · 8-3 · 8-5)")
+## 쫓겨 돌아옴 (영주 HP 0): 그 밤 전리품이 남는 비율 · 의심 +
+@export var rout_loot_ratio: float = 0.5
+@export var rout_suspicion: int = 5
+## 「영지의 기도」: 그 밤 지닌 피 + (공짜, 상한 안에서) · 「핏빛 계약」: 챙길 수 있는 피 · 교단 0웨이브 벌칙: 다음 밤 챙길 수 있는 피
+@export var prayer_blood: int = 2
+@export var pact_carry: int = 8
+@export var penalty_carry: int = 7
+## 영주 스킬 재사용은 전투 시작 때 이 비율만큼 남은 채 (0 = 찬 채 시작). 칙령 「밤의 행군」 · 밤 보너스 cards_ready면 선제 전투에서 늘 찬 채
+@export var skill_start_ratio: float = 0.0
+## 서장을 끝낸 영주가 아는 스킬 (3-1 「서장 전투 2를 이기면 1」. 단계 3에서 배우는 흐름을 넣기 전까지)
+@export var prologue_skill: String = "dh_whisper"
+## 위험도 해골 무대 보정: 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
+@export var skull_fixed_light: float = 1.15
+@export var skull_tracker: float = 1.1
+
+
+## ★별 값 (★1 → 첫 값, ★2↑ → 둘째 값)
+static func by_star_i(values: PackedInt32Array, star: int) -> int:
+	return values[clampi(star, 1, values.size()) - 1] if not values.is_empty() else 0
+
+
+static func by_star_f(values: PackedFloat32Array, star: int) -> float:
+	return values[clampi(star, 1, values.size()) - 1] if not values.is_empty() else 0.0
+
+
+## 갈증 보너스 (낚아채기 피해 +비율)
+func thirst_bonus(blood: int) -> float:
+	if blood <= thirst_blood_2:
+		return thirst_bonus_2
+	if blood <= thirst_blood_1:
+		return thirst_bonus_1
+	return 0.0

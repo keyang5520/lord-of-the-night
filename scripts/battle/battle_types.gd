@@ -10,7 +10,8 @@ enum Row { ANY, FRONT, BACK }
 enum Target { ENEMY_ONE, ENEMY_ALL, ALLY_ONE, SELF, ALLY_ALL }
 ## HP_PCT: 최대 HP의 % 소모 (bloodlines.md 피의 권능). 전투용 피 게이지는 없다.
 ## 시간은 박자 · 재사용 · 대기 셋뿐 (SkillData.weight · cooldown_sec, C-051 실시간)
-enum Cost { NONE, HP_PCT }
+## CARRIED_BLOOD: 지닌 피 칸 (새 전투 「어둠 속의 손」 영주 스킬, C-203)
+enum Cost { NONE, HP_PCT, CARRIED_BLOOD }
 ## 효과 부품 (effects.md 3장). 값은 SkillEffect.value / seconds / chance
 ## DRAIN: 준 피해의 N%만큼 HP 회복, DAMAGE_CUT: N초 동안 받는 피해 -N%, KILL_HEAL: 쓰러뜨린 적마다 최대 HP N% 추가 회복
 ## EVADE: 다음 공격 1번 무효 (최대 10초), REGEN: 3초마다 최대 HP N% 회복

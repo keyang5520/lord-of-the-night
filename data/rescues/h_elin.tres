@@ -8,6 +8,7 @@ id = "h_elin"
 kind = "hunter"
 display_name = "엘린"
 job = "healer"
+note_stage = 2
 site = "s_t6"
 need = "bed"
 guard = "ghoul|wraith|ghoul"

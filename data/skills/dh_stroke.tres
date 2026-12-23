@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_hxhwd"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_tbckp"]
+
+[resource]
+script = ExtResource("2_tbckp")
+id = "dh_stroke"
+display_name = "한 획"
+description = "송곳니 · 지닌 피 2. 끌어서 선을 그음 (길이 340까지, 긋는 동안 시간 15%). 선에서 20 안의 어둠 속 적 모두에게 낚아채기 피해 ×1.5. 2명 이상 베면 한 명마다 지닌 피 +1. 선이 불빛을 지나면 그 빛 안의 사람 적이 봄"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 2
+cooldown_sec = 12.0
+target = 1
+reach = 1
+element = 0

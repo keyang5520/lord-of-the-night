@@ -24,4 +24,6 @@ beat = 1.6
 basic_attack = ExtResource("1_nvffk")
 skills = Array[ExtResource("2_nrv42")]([ExtResource("4_3ibtq")])
 levelup_skills = PackedStringArray("claw_flurry", "pounce", "throat_bite", "growl", "pack_frenzy", "wolf_howl")
+speed = 80.0
+attack_range = 30.0
 reward_items = PackedStringArray()

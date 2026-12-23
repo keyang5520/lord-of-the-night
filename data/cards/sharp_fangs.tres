@@ -9,4 +9,4 @@ display_name = "날카로운 송곳니"
 when = 1
 tags = PackedStringArray("blood")
 value = 10.0
-effect_text = "영주 흡혈 +10%"
+effect_text = "낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더"

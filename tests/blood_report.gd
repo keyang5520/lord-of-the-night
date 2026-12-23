@@ -50,5 +50,5 @@ static func night_staged(ev: NightEventData, stage: int) -> int:
 static func _group_blood(group: String, stage: int, br: BattleRules) -> int:
 	var total: int = 0
 	for id in group.split("|", false):
-		total += BattleLogic.stage_blood(load("res://data/enemies/%s.tres" % id), stage, br)
+		total += BattleOutcome.stage_blood(load("res://data/enemies/%s.tres" % id), stage, br)
 	return total

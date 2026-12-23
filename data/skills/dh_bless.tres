@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_q6g11"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_qenp0"]
+
+[resource]
+script = ExtResource("2_qenp0")
+id = "dh_bless"
+display_name = "피의 가호"
+description = "군림 · 지닌 피 3. 동료 전원 HP +60, 5초 동안 공격 간격 −30%"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 3
+cooldown_sec = 9.0
+target = 4
+reach = 2
+element = 0

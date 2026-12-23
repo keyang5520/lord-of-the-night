@@ -20,6 +20,7 @@ basic_attack = ExtResource("1_xbpbr")
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 passives = Array[ExtResource("2_dim4b")]([ExtResource("3_mx6t1")])
+light_role = "judge"
 ai = 4
 tier = 1
 faction = "hunter"

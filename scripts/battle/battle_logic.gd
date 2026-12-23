@@ -1,5 +1,5 @@
 class_name BattleLogic
-extends RefCounted
+extends BattleOutcome
 ## 실시간 전투 규칙 (docs/systems/battle.md, C-051). 자리 고정 · 행동력 없음.
 ## 화면을 전혀 모르기 때문에 테스트에서 그대로 돌릴 수 있다.
 ##
@@ -43,8 +43,6 @@ signal appointed(unit: BattleUnit, skill_id: String)
 ## 영주 차례가 왔다 (C-164, turn_stop일 때만): 화면이 차례 패널을 띄움
 signal lord_turn
 
-enum Result { ONGOING, VICTORY, DEFEAT }
-
 ## 지금 영주 카드로 쓰는 중인가 (C-124 hit 신호의 is_card)
 var _card_in_use: bool = false
 
@@ -54,17 +52,14 @@ var memory_swap: SkillData = null
 var memory_used: bool = false
 ## 보스 기억을 얻어도 되나 (밤마다 한 번, 런이 정함) · 이 전투에서 얻은 기억 (적 종류 id) · 영주가 적마다 빨아들인 HP
 var memory_boss_ok: bool = true
-var memories_gained: Array[String] = []
 ## 목격자 (C-127): 이 전투의 👁 수 · 본색을 들켰나 · 빠져나간 목격자 수 (밤 지도가 의심 +)
 var witness_count: int = 0
 var exposed: bool = false
-var witness_escaped: int = 0
 var _lord_drank: Dictionary = {}
 ## 👁를 이미 붙였나 (사냥 접근 C-165가 전투 전에 붙임) · 사냥 접근에서 들킴: 목격자 도망 바가 이 비율만큼 찬 채 시작
 var _witnesses_placed: bool = false
 var flee_head_start: float = 0.0
-## 갈증 게이지 (C-128): 밤 동안 이어짐 (EncounterData.thirst → 끝나면 런이 받아 감) · 본모습 남은 초 · 본모습이 끝났나 (그 전투 HP 비용 ×)
-var thirst_gauge: float = 0.0
+## 본모습 (C-128) 남은 초 · 본모습이 끝났나 (그 전투 HP 비용 ×). 갈증 게이지 thirst_gauge는 BattleOutcome에
 var true_form_left: float = 0.0
 var true_form_done: bool = false
 var _true_form_cards: Array[SkillData] = []
@@ -73,34 +68,22 @@ var _auto_target: BattleUnit = null
 ## 기억을 얻는 흡혈량: 그 적 최대 HP의 이 비율 이상 (C-126 · C-004)
 const MEMORY_DRAIN_RATIO: float = 0.35
 
-var rules: BattleRules
-var units: Array[BattleUnit] = []
-## 전투가 시작되고 흐른 시간 (초)
-var time: float = 0.0
+## rules · units · time · items · extra_minutes · 보상 배율 · stats는 BattleOutcome에 (C-203 10-2)
 var _started: bool = false
 
 ## true면 기습당함: 적이 먼저 움직임. ambush면 선제: 아군 먼저 · 적은 처음 4초 행동 없음
 var enemy_first: bool = false
 var ambush: bool = false
 
-## 순서 유지용 목록 + 남은 개수. 아이템끼리 재사용 item_cd초
-var items: Array[ItemData] = []
-var item_counts: Dictionary = {}
+## 아이템끼리 재사용 item_cd초
 var item_cd: float = 0.0
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-
-## 장기전으로 더 쓴 밤 시간 (분). 밤 지도에서 밤 시간에서 뺀다
-var extra_minutes: int = 0
 
 ## 영지 건물의 밤 보너스 (day-play.md 3장 기둥 ①) · 칙령 (C-047)
 var bonuses: PackedStringArray = []
 ## 칙령 효과 (C-055): 칙령 id → 수치, "tag_blood" → 태그 단계 (EncounterData.edicts)
 var edicts: Dictionary = {}
-## 불사의 관 (칙령)이 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
-var coffin_used: bool = false
-## 「영지의 기도」 (C-160, 통치 저울 +50↑ → edicts.land_prayer = 보호막 %)가 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
-var prayer_used: bool = false
 ## 칙령 「피의 순환」: 영주가 카드로 쓴 HP 중 다음 기본 공격에 더할 피해
 var cycle_pending: float = 0.0
 ## 은 해독약 (C-016): 이 전투 동안 교회 세력에게 받는 피해 −N%
@@ -108,9 +91,6 @@ var silver_guard_pct: int = 0
 
 ## 이 전투의 적 레벨 (부르기로 나온 적도 같은 레벨)
 var enemy_level: int = 1
-## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
-var gold_mult: float = 1.0
-var blood_mult: float = 1.0
 ## 뒷줄 노림 (C-098, EncounterData)
 var back_bite_chance: float = 0.0
 var back_bite_enemies: PackedStringArray = []
@@ -119,8 +99,6 @@ var no_enrage: bool = false
 ## 서장 전투 (C-146): 적 HP · 공격력 배율 (부른 적에게도)
 var enemy_hp_mult: float = 1.0
 var enemy_atk_mult: float = 1.0
-## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
-var blood_stage: int = 0
 ## 영주 각성 3번째 (C-050): 갈증 구간 +N (50% → 60% · 30% → 40%)
 var thirst_shift: float = 0.0
 var _scaled_enemies: Dictionary = {}
@@ -148,8 +126,6 @@ var _resume_order: Array[BattleUnit] = []
 var _resume_i: int = 0
 ## 카드가 차례 밖이라 못 눌릴 때 이유 (화면은 글 없이 어둡게만)
 const NOT_YOUR_TURN: String = "차례 아님"
-## 「이긴 이유」 (battle.md): "이름|종류" → 수치. 종류 cover · block · heal · kill
-var stats: Dictionary = {}
 
 ## 교단의 진격 (C-051 10장): 다음 웨이브들. 각 웨이브 = {"enemies": Array[UnitData], "slots": PackedInt32Array}
 var waves: Array[Dictionary] = []
@@ -206,6 +182,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null) -> Ba
 	logic.enemy_level = encounter.enemy_level
 	logic.gold_mult = encounter.gold_mult
 	logic.blood_mult = encounter.blood_mult
+	logic.exp_mult = encounter.exp_mult
 	logic.back_bite_chance = encounter.back_bite_chance
 	logic.back_bite_enemies = encounter.back_bite_enemies
 	logic.no_enrage = encounter.no_enrage
@@ -247,58 +224,6 @@ func _lord_step_forward() -> void:
 			message.emit("앞줄이 무너졌다 — %s 앞으로 나선다! (근접 카드 풀림)" % BattleTypes.josa(lord.get_display_name(), "이", "가"))
 			changed.emit()
 			return
-
-
-## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
-## 서장 전투 (C-146): 레벨 성장 뒤 HP · 공격력 배율. 1이면 그대로
-static func prologue_scale(data: UnitData, hp_mult: float, atk_mult: float) -> UnitData:
-	if is_equal_approx(hp_mult, 1.0) and is_equal_approx(atk_mult, 1.0):
-		return data
-	var weak: UnitData = data.duplicate()
-	weak.max_hp = maxi(roundi(data.max_hp * hp_mult), 1)
-	weak.attack = maxi(roundi(data.attack * atk_mult), 1)
-	return weak
-
-
-static func scale_enemy(base: UnitData, level: int, rules: BattleRules) -> UnitData:
-	var lv: int = maxi(level, 1)
-	if lv <= 1 and is_equal_approx(rules.enemy_hp_mult, 1.0):
-		return base
-	var copy: UnitData = base.duplicate()
-	copy.level = lv
-	copy.max_hp = roundi(base.max_hp * rules.enemy_hp_mult * (1.0 + rules.enemy_hp_per_level * (lv - 1)))
-	copy.attack = roundi(base.attack * (1.0 + rules.enemy_atk_per_level * (lv - 1)))
-	copy.reward_exp = roundi(base.reward_exp * (1.0 + rules.enemy_exp_per_level * (lv - 1)))  # C-144
-	return copy
-
-
-## 전투에 나가는 파티원 i: 그 밤의 레벨 + 장착한 스킬 카드
-static func party_member(encounter: EncounterData, i: int) -> UnitData:
-	var level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
-	var data: UnitData = encounter.party[i].at_level(level)
-	if i < encounter.party_cards.size():
-		var list: Array[SkillData] = data.skills.duplicate()
-		for card_id in encounter.party_cards[i].split("|", false):
-			var card: SkillData = load("res://data/skills/%s.tres" % card_id.strip_edges())
-			if card == null:
-				push_error("%s: 없는 스킬 카드 '%s'" % [encounter.title, card_id])
-				continue
-			list.append(card.upgraded_for(level))
-		data.skills = list
-	return data
-
-
-## 같은 데이터의 유닛이 둘 이상이면 이름 뒤에 A, B, C…
-static func _name_duplicates(list: Array[BattleUnit]) -> void:
-	var counts: Dictionary = {}
-	for unit in list:
-		counts[unit.data] = counts.get(unit.data, 0) + 1
-	var seen: Dictionary = {}
-	for unit in list:
-		if counts[unit.data] > 1:
-			var index: int = seen.get(unit.data, 0)
-			unit.name_suffix = " " + char(65 + index)
-			seen[unit.data] = index + 1
 
 
 func _init(p_units: Array[BattleUnit], p_rules: BattleRules = null) -> void:
@@ -438,20 +363,6 @@ func step() -> void:
 	if auto_lord:
 		_lord_auto_tick()
 	_check_wave_clear()
-
-
-## 테스트 · 밸런스용: 초만큼 진행 (끝나면 멈춤)
-func run_for(seconds: float) -> void:
-	var steps: int = roundi(seconds / rules.tick)
-	for i in steps:
-		if is_over():
-			return
-		step()
-
-
-## 테스트 · 밸런스용: 끝날 때까지 (안전 상한 초)
-func run_to_end(max_seconds: float = 900.0) -> void:
-	run_for(max_seconds)
 
 
 ## 같은 시각에 움직이는 순서: 아군 자리 순 → 적 자리 순 (같은 시드면 같은 결과)
@@ -969,103 +880,9 @@ func get_result() -> Result:
 	return Result.ONGOING
 
 
-func is_over() -> bool:
-	return get_result() != Result.ONGOING
-
-
-func get_lord() -> BattleUnit:
-	for unit in units:
-		if unit.data.is_lord:
-			return unit
-	return null
-
-
-# ── 전투 후 정산 ──────────────────────────────────────
-
-## 부상으로 쓰러진 동료 (전투 후 영지 병원으로)
-func get_injured_companions() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0)
-
-
-func get_subdued_enemies() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.subdued)
-
-
-func get_defeated_enemies() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active() and not u.escaped)
-
-
-## 전리품을 주는 적: 쓰러뜨린 적 (제압한 적은 포로가 되므로 피·금화·재료 없음, dungeon.md 1장)
-func get_looted_enemies() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active() and not u.escaped and not u.subdued)
-
-
-## 스스로 도망친 적 (전리품 없음)
-func get_escaped_enemies() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.escaped)
-
-
-func get_reward_blood() -> int:
-	var total: int = 0
-	for unit in get_looted_enemies():
-		total += blood_of(unit.data)
-	if blood_mult != 1.0:  # 남 지하 층 (C-097)
-		total = roundi(total * blood_mult)
-	return total
-
-
-## 쓰러뜨린 적의 보상을 합친다 (제압한 적은 포로라 없음). "가죽 1" + "가죽 1" → "가죽 2"
-func get_reward_items() -> PackedStringArray:
-	var totals: Dictionary = {}
-	for unit in get_looted_enemies():
-		for entry in unit.data.reward_items:
-			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
-			var item_name: String = parts[0]
-			var count: int = int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1
-			totals[item_name] = totals.get(item_name, 0) + count
-	var list: PackedStringArray = []
-	for item_name: String in totals:
-		list.append("%s %d" % [item_name, totals[item_name]])
-	return list
-
-
-## 쓰러뜨린 적의 금화 (승리했을 때만, 제압한 적 제외)
-func get_reward_gold() -> int:
-	if get_result() != Result.VICTORY:
-		return 0
-	var total: int = 0
-	for unit in get_looted_enemies():
-		total += unit.data.reward_gold
-	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "loot_gold_10")):  # 도적의 장갑 (C-056)
-		total = roundi(total * 1.1)
-	if units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and _opt(u, "book_bandit")):  # 피의 도감 도적 쪽 완성 (C-126)
-		total = roundi(total * 1.2)
-	if gold_mult != 1.0:  # 동 큰길 (C-097)
-		total = roundi(total * gold_mult)
-	return total
-
-
-## 참가자 한 명이 받는 경험치 (승리했을 때만). 광폭화 시간(70초) 이후 승리면 -20%. 쓰러진 동료는 exp_for()에서 절반
-func get_reward_exp() -> int:
-	if get_result() != Result.VICTORY:
-		return 0
-	var total: int = 0
-	for unit in get_defeated_enemies():
-		total += unit.data.reward_exp
-	if time + 0.0001 >= rules.enrage_from:
-		total = floori(total * rules.exp_long_fight_ratio)
-	return total
-
-
-## 이 아군이 받는 경험치
-func exp_for(unit: BattleUnit) -> int:
-	var amount: int = get_reward_exp()
-	return floori(amount * rules.exp_downed_ratio) if unit.hp <= 0 else amount
-
-
-## 영주 집으로 가는 피 (전리품). 승리했을 때만
-func get_blood_to_storage() -> int:
-	return get_reward_blood() if get_result() == Result.VICTORY else 0
+## 경험치: 광폭화 시간(70초) 이후 승리면 -20% (BattleOutcome.get_reward_exp가 씀)
+func _exp_ratio() -> float:
+	return rules.exp_long_fight_ratio if time + 0.0001 >= rules.enrage_from else 1.0
 
 
 # ── 조회 ──────────────────────────────────────────────
@@ -2136,12 +1953,6 @@ func lord_auto_choice() -> SkillData:
 
 # ── 내부: 전투 시작 효과 ──────────────────────────────
 
-## 칙령 「불사의 관」 (C-055): 밤에 한 번, 영주가 쓰러지면 HP N%로 일어남 (그 밤엔 RunState가 다시 안 넘김)
-## 장신구 효과가 있나 (C-056, UnitData.gear_options)
-func _opt(unit: BattleUnit, id: String) -> bool:
-	return unit != null and unit.data.gear_options.has(id)
-
-
 ## 해골 반지: 한 번은 HP 1로 버팀 (C-056)
 func _skull_ring(unit: BattleUnit) -> void:
 	if unit.hp > 0 or bool(unit.get_meta("survived", false)) or not (_opt(unit, "survive_once") or _opt(unit, "h_undying")):
@@ -2223,14 +2034,12 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if attacker.data.is_lord and _card_in_use and attacker.armor_charge > 0.0:  # 피의 갑옷이 모은 위력 (C-125)
 		raw *= 1.0 + attacker.armor_charge / 100.0
 		notes.append("모은 피 +%d%%" % roundi(attacker.armor_charge))
-	raw *= rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
+	var roll: float = rng.randf_range(1.0 - rules.damage_variance, 1.0 + rules.damage_variance)
 	var weak: bool = element != BattleTypes.Element.NONE and victim.data.weaknesses.has(element)
 	if weak:
-		raw *= rules.weakness_multiplier
 		notes.append("약점 %s" % BattleTypes.element_name(element))
 	var crit: bool = rng.randf() < rules.crit_chance + (rules.trait_vital_crit if _opt(attacker, "h_vital") else 0.0)  # 급소 (C-121)
 	if crit:
-		raw *= rules.crit_multiplier
 		notes.append("치명타")
 	# ② 방어력을 그대로 뺀다 (한 대마다). ③ 그래도 기본 피해의 20%는 들어간다
 	var armor: float = defense_of(victim)
@@ -2238,7 +2047,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	if pierce != null and armor > 0:
 		armor *= 1.0 - pierce.value / 100.0
 		notes.append("방어 %d%% 무시" % pierce.value)
-	raw = maxf(raw - armor, raw * rules.min_damage_ratio)
+	# 계산은 새 전투와 같이 쓰는 공용 함수 (C-203 2-7): × 무작위 × 약점 × 치명타 − 방어력, 최소 비율
+	raw = hit_damage(raw, roll, rules.weakness_multiplier if weak else 1.0, rules.crit_multiplier if crit else 1.0, armor, rules.min_damage_ratio)
 	if attacker.data.is_lord and skill.is_basic_attack and cycle_pending > 0.0:  # 칙령 「피의 순환」
 		raw += cycle_pending
 		notes.append("피의 순환 +%d" % roundi(cycle_pending))
@@ -2782,22 +2592,7 @@ static func _num_josa(n: int) -> String:
 	return "%d%s" % [n, "를" if with_reul else "을"]
 
 
-## 화면 · 로그용 초: 2.5 → "2.5", 4.0 → "4"
-static func _sec(seconds: float) -> String:
-	return str(roundi(seconds)) if is_equal_approx(seconds, roundf(seconds)) else "%.1f" % seconds
-
-
-## 전투 시간 0:32
-func time_text() -> String:
-	var total: int = floori(time)
-	return "%d:%02d" % [total / 60, total % 60]
-
-
 # ── 도우미 ────────────────────────────────────────────
-
-func _team_active(team: BattleUnit.Team) -> bool:
-	return units.any(func(u: BattleUnit) -> bool: return u.team == team and u.is_active())
-
 
 ## HP가 가장 적은 유닛 (같으면 앞줄, 그다음 자리 순)
 func _weakest(list: Array[BattleUnit]) -> BattleUnit:
@@ -2831,52 +2626,3 @@ func _pick(list: Array[BattleUnit]) -> BattleUnit:
 func _active_where(condition: Callable) -> Array[BattleUnit]:
 	var active: Array[BattleUnit] = _filter(units, func(u: BattleUnit) -> bool: return u.is_active())
 	return _filter(active, condition)
-
-
-## Array.filter()는 타입 없는 배열을 돌려줘서, typed 배열로 받으려면 이걸 쓴다
-static func _filter(list: Array[BattleUnit], condition: Callable) -> Array[BattleUnit]:
-	var result: Array[BattleUnit] = []
-	for unit in list:
-		if condition.call(unit):
-			result.append(unit)
-	return result
-
-
-## 적 하나의 피 보상 (C-050): 단계가 정해져 있으면 분류 × 단계, 보스는 단계별, 정예는 × N
-func blood_of(data: UnitData) -> int:
-	return stage_blood(data, blood_stage, rules)
-
-
-## 단계 표로 본 적 하나의 피 (화면 없는 곳에서도: 밤 지도 피 냄새). stage 0이면 데이터 값
-static func stage_blood(data: UnitData, stage: int, p_rules: BattleRules) -> int:
-	if stage <= 0 or p_rules == null:
-		return data.reward_blood
-	var i: int = clampi(stage - 1, 0, 2)
-	if data.tier == BattleTypes.Tier.BOSS:
-		return p_rules.blood_boss[mini(i, p_rules.blood_boss.size() - 1)]
-	var kind: String = blood_kind(data.faction)
-	if kind == "":
-		return 0
-	var values: Array = p_rules.blood_by_kind.get(kind, [0])
-	var value: int = int(values[mini(i, values.size() - 1)])
-	return value * (p_rules.blood_elite_mult if data.tier == BattleTypes.Tier.ELITE else 1)
-
-
-## 전투력 (C-051 10장, 위험도 해골용 · 화면엔 안 보임): HP × 공격 ÷ 박자 × (1 + 스킬 0.1개씩).
-## 적은 적 HP 배율 · 적 피해 배율 · 적 레벨을 넣어서. 임시 식 (C-004)
-static func unit_power(data: UnitData, is_enemy: bool, p_rules: BattleRules, level: int = 1) -> float:
-	var d: UnitData = scale_enemy(data, level, p_rules) if is_enemy else data
-	var attack: float = d.attack * (p_rules.enemy_damage_mult if is_enemy else 1.0)
-	return d.max_hp * attack / maxf(d.beat, 0.5) * (1.0 + 0.1 * d.skills.size())
-
-
-## 적 faction → 피 분류: beast · human · church ("" = 피 없음)
-static func blood_kind(faction: String) -> String:
-	match faction:
-		"beast":
-			return "beast"
-		"church":
-			return "church"
-		"bandit", "empire", "hunter", "human", "dwarf":
-			return "human"
-	return ""

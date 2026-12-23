@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_p2ye5"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_usf05"]
+
+[resource]
+script = ExtResource("2_usf05")
+id = "dh_fang"
+display_name = "남김없이"
+description = "송곳니 · 지닌 피 1. 낚아채기 대신: 피해 ×2.5 · 얻는 피 ×2. 이걸로 쓰러뜨리면 한 획 재사용이 바로 참. 불빛 안이면 무대의 사람 적이 모두 봄"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 1
+cooldown_sec = 10.0
+reach = 1
+element = 0

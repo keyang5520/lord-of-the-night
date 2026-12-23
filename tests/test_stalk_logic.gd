@@ -9,6 +9,8 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	NightMapLogic.abilities_override = true  # 그림자 걸음 등 옛 지도 능력 검사는 스위치를 켠 채 (C-205)
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 사냥 접근은 옛 전투의 것 (새 전투로 넘긴 밤 지도 전투에는 안 뜸: tests/test_dark_night.gd, C-203 단계 2)
 	_run("다가가기: 3번이면 거리 0 · 오름이 범위 안 (1,000번) · 목격자면 +10", _test_approach)
 	_run("숨기: −15 · 연속 2번까지 (3번째 false) · 다른 행동 뒤 다시", _test_hide)
 	_run("돌 던지기: 한 번 · 그 뒤 오름 절반", _test_stone)

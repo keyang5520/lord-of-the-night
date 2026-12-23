@@ -11,6 +11,10 @@ extends Resource
 ## 모험가 직업 (warrior · archer …), 감독은 ""
 @export var job: String = ""
 @export var star: int = 4
+## 이름 있는 모험가 (C-203 4-1): 막 (1 = 1막에 영입되는 다섯 · 2 · 3 = 뒤 막 · 0 = 예비) · 합류 ★ (승급 단계의 시작) · 영입 쪽지가 걸리는 영지 단계
+@export var act: int = 1
+@export var join_star: int = 2
+@export var note_stage: int = 0
 ## 밤 지도 자리 id (frontier.tres) — 그 사람의 영지 (어려운 길 전투는 그 영지 ★4 자리에서)
 @export var site: String = ""
 ## 조건 "built:건물 · level:건물:n · gold:n · mood:n · checkups:n · wins:자리:n · visits:자리:n · bed" (; 로 여럿)

@@ -92,6 +92,7 @@ const REACHES: Dictionary = {"melee": BattleTypes.Reach.MELEE, "ranged": BattleT
 const COSTS: Dictionary = {
 	"none": BattleTypes.Cost.NONE,
 	"hp_pct": BattleTypes.Cost.HP_PCT,
+	"carried_blood": BattleTypes.Cost.CARRIED_BLOOD,  # 지닌 피 (C-203 새 전투 영주 스킬)
 }
 const ELEMENTS: Dictionary = {
 	"none": BattleTypes.Element.NONE,
@@ -168,7 +169,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/quests", "res://data/story", "res://data/research"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -277,6 +278,10 @@ func _build_all() -> void:
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
+	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-203)
+		_make_stage(row)
+	for row in _read_csv("stories.csv"):  # 동료 사연 퀘스트 (C-203 4-3)
+		_make_story(row)
 
 
 func _write_all(stale: Array[String]) -> void:
@@ -422,6 +427,8 @@ func _make_skill(row: Dictionary) -> void:
 			effects.append(e)
 	skill.effects = effects
 	skill.description = _describe(skill, row.note)
+	if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD:  # 새 전투 영주 스킬 (C-203): 효과 부품이 아직 없어 설명은 note 그대로
+		skill.description = row.note
 	_save(skill, "res://data/skills/%s.tres" % skill.id)
 	_skills[skill.id] = skill
 
@@ -440,6 +447,10 @@ func _make_item(row: Dictionary) -> void:
 	item.effect = row.effect
 	item.value = int(row.value)
 	item.price = int(row.price)
+	item.dark_effect = String(row.get("dark_effect", ""))  # 새 전투 효과 (C-203 2-12)
+	item.dark_value = int(row.dark_value) if String(row.get("dark_value", "")) != "" else 0
+	if item.dark_effect != "" and not DarkBattleLogic.ITEM_TARGETS.has(item.dark_effect):
+		_error("아이템 %s: dark_effect 값 '%s'을 모름" % [row.id, item.dark_effect])
 	item.proto = row.proto == "true"
 	item.self_only = row.target == "self"
 	# 영주 전용 여부는 items.csv에 열이 없어 note로 판단한다
@@ -641,6 +652,10 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 	r.need = row[prefix + "need"]
 	r.guard = row[prefix + "guard"]
 	r.quote = row[prefix + "quote"]
+	if kind == "hunter":  # C-203 4-1: 막 (1막 다섯만 영입됨, 0 = 예비) · 합류 ★ · 쪽지가 걸리는 영지 단계
+		r.act = int(row.get("act", "1"))
+		r.join_star = int(row.get("join_star", "2"))
+		r.note_stage = int(row.get("note_stage", "0"))
 	if kind == "hunter" and not job in HUNTER_JOBS:
 		_error("모험가 %s: 모르는 직업 '%s'" % [id, job])
 	for part in r.need.split(";", false):
@@ -837,6 +852,14 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 	unit.defense = int(row.def)
 	unit.beat = float(row.beat)
 	unit.basic_attack = _skills["basic_melee"] if row.row == "front" else _skills["basic_ranged"]
+	# 새 전투 (C-203 9장): 걸음 · 사거리 · 빛 역할. 비면 0 / "" = DarkRules 기본값
+	unit.speed = float(row.get("speed", "")) if row.get("speed", "") != "" else 0.0
+	unit.attack_range = float(row.get("range", "")) if row.get("range", "") != "" else 0.0
+	if is_enemy:
+		unit.light_role = String(row.get("light_role", ""))
+		if not DarkTypes.ROLE_IDS.has(unit.light_role):
+			_error("적 %s: light_role 값 '%s'을 모름" % [row.id, unit.light_role])
+		unit.light_radius = float(row.get("light_radius", "")) if row.get("light_radius", "") != "" else 0.0
 
 	unit.skills = _skill_list(row.id, _split(row.skills), false)
 	unit.passives = _skill_list(row.id, _split(row.get("passive", "")), true)
@@ -888,6 +911,114 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 			else:
 				_error("%s: companions.csv에 없는 동료 (직업을 모름)" % row.id)
 		_save(unit, "res://data/units/%s.tres" % unit.id)
+
+
+## 동료 사연 퀘스트 (C-203 4-3): stories.csv → data/stories/<id>.tres
+const STORY_PREPS: Array[String] = ["pay", "show", "level", "spar"]
+const STORY_EFFECTS: Array[String] = ["gold", "rage", "suspicion", "scale", "happy", "flag"]
+
+
+func _make_story(row: Dictionary) -> void:
+	var s := StoryData.new()
+	s.id = row.id
+	s.hunter = row.hunter
+	s.to_star = int(row.to_star)
+	s.title = row.title
+	s.wins = int(row.wins)
+	s.wins_star2 = int(row.wins_star2)
+	s.min_level = int(row.min_level)
+	s.band = int(row.band)
+	s.realm = row.realm
+	s.prep = row.prep
+	s.prep_text = row.prep_text
+	s.stage = row.stage
+	s.enemies = PackedStringArray(_split(row.enemies))
+	s.a_name = row.a_name
+	s.a_text = row.a_text
+	s.a_effect = row.a_effect
+	s.b_name = row.b_name
+	s.b_text = row.b_text
+	s.b_effect = row.b_effect
+	s.open_line = row.open_line
+	s.tale = row.tale
+	for option in s.prep.split("|", false):
+		if not option.get_slice(":", 0) in STORY_PREPS:
+			_error("사연 %s: 모르는 낮 준비 '%s'" % [s.id, option])
+	for text: String in [s.a_effect, s.b_effect]:
+		for part in text.split(";", false):
+			if not part.get_slice(":", 0) in STORY_EFFECTS:
+				_error("사연 %s: 모르는 값 '%s'" % [s.id, part])
+	for enemy in s.enemies:
+		if not FileAccess.file_exists("res://data/enemies/%s.tres" % enemy) and not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/%s.tres" % enemy)):
+			_error("사연 %s: 모르는 적 '%s'" % [s.id, enemy])
+	if not _pending.any(func(e: Dictionary) -> bool: return String(e.path).ends_with("/stages/%s.tres" % s.stage)):
+		_error("사연 %s: 모르는 무대 '%s'" % [s.id, s.stage])
+	_save(s, "res://data/stories/%s.tres" % s.id)
+
+
+## 새 전투 무대 틀 (C-203 2-1 · 9장): stages.csv → data/battle/stages/<id>.tres.
+## lights "종류:x:y:반지름|…" · ally_spots · enemy_spots "x:y|x:y:역할" (역할을 적으면 그 자리의 적은 데이터의 light_role 대신 그 역할) · tracker_entry · tracker_spot "x:y" · shades "x:y:반지름|…"
+func _make_stage(row: Dictionary) -> void:
+	var stage := DarkStageData.new()
+	stage.id = row.id
+	stage.display_name = row.name
+	stage.region = row.region
+	stage.site = row.site
+	stage.dawn_side = row.dawn_side if row.dawn_side != "" else "right"
+	if not stage.dawn_side in ["left", "right"]:
+		_error("무대 %s: dawn_side 값 '%s'을 모름 (left · right)" % [row.id, stage.dawn_side])
+	stage.pin_kinds = PackedStringArray(_split(row.get("pin_kinds", "")))
+	for part in _split(row.lights):
+		var f: PackedStringArray = part.split(":")
+		if f[0] == "moon":  # 달빛: 무대 전체
+			stage.moon = true
+			continue
+		if f[0] == "cloud" and f.size() == 2 and f[1].is_valid_float():  # 구름 그림자: 가운데 x
+			stage.cloud_spots.append(float(f[1]))
+			continue
+		if f.size() != 4 or not DarkTypes.LIGHT_IDS.has(f[0]):
+			_error("무대 %s: lights '%s' (종류:x:y:반지름)" % [row.id, part])
+			continue
+		stage.light_kinds.append(f[0])
+		stage.light_spots.append(Vector2(float(f[1]), float(f[2])))
+		stage.light_radii.append(float(f[3]))
+	for part in _split(row.ally_spots):
+		stage.ally_spots.append(_stage_point(row.id, "ally_spots", part))
+	for part in _split(row.enemy_spots):
+		var f: PackedStringArray = part.split(":")
+		var role: String = f[2] if f.size() >= 3 else ""
+		if not DarkTypes.ROLE_IDS.has(role):
+			_error("무대 %s: enemy_spots '%s'의 역할을 모름" % [row.id, part])
+		stage.enemy_spots.append(_stage_point(row.id, "enemy_spots", part))
+		stage.enemy_roles.append(role)
+	stage.tracker_entry = _stage_point(row.id, "tracker_entry", row.tracker_entry) if row.tracker_entry != "" else Vector2(-1, -1)
+	stage.tracker_spot = _stage_point(row.id, "tracker_spot", row.tracker_spot) if row.tracker_spot != "" else Vector2(-1, -1)
+	for part in _split(row.shades):
+		var f: PackedStringArray = part.split(":")
+		if f.size() != 3:
+			_error("무대 %s: shades '%s' (x:y:반지름)" % [row.id, part])
+			continue
+		stage.shade_spots.append(Vector2(float(f[0]), float(f[1])))
+		stage.shade_radii.append(float(f[2]))
+	stage.flags = PackedStringArray(_split(row.get("flags", "")))
+	for part in _split(row.get("webs", "")):
+		var w: PackedStringArray = part.split(":")
+		if w.size() != 3:
+			_error("무대 %s: webs '%s' (x:y:반지름)" % [row.id, part])
+			continue
+		stage.web_spots.append(Vector2(float(w[0]), float(w[1])))
+		stage.web_radii.append(float(w[2]))
+	if stage.ally_spots.is_empty() or stage.enemy_spots.is_empty():
+		_error("무대 %s: ally_spots · enemy_spots가 비었음" % row.id)
+	_save(stage, "res://data/battle/stages/%s.tres" % stage.id)
+
+
+func _stage_point(stage_id: String, column: String, text: String) -> Vector2:
+	var f: PackedStringArray = text.split(":")
+	if f.size() < 2 or not f[0].is_valid_float() or not f[1].is_valid_float():
+		_error("무대 %s: %s '%s' (x:y)" % [stage_id, column, text])
+		return Vector2.ZERO
+	return Vector2(float(f[0]), float(f[1]))
 
 
 ## 스킬 id 목록 → 리소스. want_passive면 패시브만, 아니면 액티브만 받는다

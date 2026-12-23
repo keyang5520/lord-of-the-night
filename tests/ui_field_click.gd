@@ -45,6 +45,7 @@ func _button(parent: Node, node_name: String) -> Button:
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
+	NightMapLogic.abilities_override = true  # 능력 버튼 · 사냥 연쇄 검사는 스위치를 켠 채 (C-205). 꺼진 화면은 맨 끝에서 봄
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.opening.skip()  # 서장 (C-139)은 ui_prologue_click에서 — 여기선 보통 밤 (전리품 포함)
@@ -74,6 +75,20 @@ func _run() -> void:
 	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
 	var abilities: Control = scene.find_child("Abilities", true, false)
 	_check(abilities != null and abilities.is_visible_in_tree() and abilities.global_position.y > 590.0 and _button(scene, "Scent") != null and _button(scene, "Home").global_position.y > 590.0, "아래 가운데 능력 묶음 (C-118대로 4개) + [귀환]")
+	NightMapLogic.abilities_override = null  # 기본값 (C-205): 지도 능력을 꺼 둠 → 버튼 묶음이 안 보이고 단축키도 안 먹음
+	scene._refresh()
+	await _frames(2)
+	var blood_before: int = scene._night.blood_left()
+	var key := InputEventAction.new()
+	key.action = "ability_2"
+	key.pressed = true
+	Input.parse_input_event(key)
+	await _frames(2)
+	_check(not abilities.is_visible_in_tree() and _button(scene, "Home").is_visible_in_tree() and scene._night.blood_left() == blood_before, "지도 능력을 꺼 둠 (기본값): 능력 버튼 묶음이 안 보임 · [귀환]은 그대로 · 단축키 2가 안 먹음")
+	NightMapLogic.abilities_override = true
+	scene._refresh()
+	await _frames(2)
+	_check(abilities.is_visible_in_tree(), "스위치를 켜면 다시 보임")
 	var log_button: Button = _button(scene, "LogButton")
 	var log_panel: Control = scene.find_child("LogPanel", true, false)
 	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
@@ -126,9 +141,9 @@ func _run() -> void:
 	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.8).timeout
 	await _frames(5)
-	_check(current_scene.scene_file_path == gs.BATTLE_SCENE and gs.field_encounter != null, "도착 → 확인 창 없이 전투 화면 (%s)" % current_scene.scene_file_path)
+	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.field_encounter != null and gs.field_encounter.dark_kind == "prologue", "도착 → 확인 창 없이 전투 화면 (1일 밤 = 서장 종류 → 새 전투, C-203 3-다) (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
-	gs.run.record_battle(BattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
+	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	gs.field_encounter = null
 	change_scene_to_file(gs.field_scene())
@@ -230,7 +245,7 @@ func _instant_part(gs: Node) -> void:
 	var night: NightMapLogic = gs.night_map
 	night.flags["slain:w_t5"] = true  # 서 경계 강적 처치 → 서 1 ~ 7칸 익숙
 	night.party_power = 99999.0
-	night.pins = {"w_t1": {"kind": "beast", "site": "w_t1", "battles": ["wolf|wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}
+	night.pins = {"w_t1": {"kind": "beast", "site": "w_t1", "battles": ["wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}}  # 영주 혼자라 늑대 하나 (혼자인 영주에게도 적이 덤빔, C-204 덧붙임 — 둘이면 짐)
 	scene._refresh()
 	_check(scene._familiar.has("w_t1") and not scene._familiar.has("e_t1"), "익숙해진 땅만 밝은 길 (서 1칸 O · 동 1칸 X)")
 	var clock: int = night.minutes

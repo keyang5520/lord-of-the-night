@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_0f2vo"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_j8k3b"]
+
+[resource]
+script = ExtResource("2_j8k3b")
+id = "dh_mist"
+display_name = "밤안개"
+description = "장막 · 지닌 피 3. 찍은 자리 반지름 90이 8초 동안 어둠"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 3
+cooldown_sec = 12.0
+target = 3
+reach = 1
+element = 0

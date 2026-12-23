@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_pr1xb"]
+
+[resource]
+script = ExtResource("1_pr1xb")
+id = "story_kas"
+display_name = "동쪽 큰길 (사연 · 장부의 이름)"
+region = "story"
+site = "story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire")
+light_spots = PackedVector2Array(680, 250)
+light_radii = PackedFloat32Array(190)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(560, 200, 600, 300, 660, 250, 740, 200, 800, 260)
+enemy_roles = PackedStringArray("", "", "", "", "")

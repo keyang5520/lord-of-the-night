@@ -90,7 +90,7 @@ func _defend() -> void:
 	GameState.hunters_battle = true
 	GameState.field_region_chosen = false
 	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	get_tree().change_scene_to_file("res://scenes/battle/dark_battle.tscn" if GameState.field_encounter.dark_kind != "" else GameState.BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 6-3)
 
 
 
@@ -156,7 +156,7 @@ func _refresh() -> void:
 			row.add_child(label)
 			_box.add_child(row)
 		if not unit.is_lord:
-			if MAP_ABILITIES.has(unit.id):
+			if MAP_ABILITIES.has(unit.id) and NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 줄이 안 보임
 				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 12, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
 		_trinket_button(unit.id)
@@ -183,6 +183,8 @@ func _refresh() -> void:
 	if not bonuses.is_empty():
 		_label("성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))), 14, Color(1.0, 0.85, 0.5))
 
+	if _run.uses_carry():  # 지닌 피 챙기기 (C-203 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
+		_carry_row()
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
@@ -223,6 +225,51 @@ func _refresh() -> void:
 
 
 ## 영주 스킬 장착 (skill-cards.md 5장): 아는 스킬 중 4개 (각성 ② +1). 누르면 켜고 끔
+## 지닌 피 고르기 줄: [−] n / 상한 [+] · 창고 피. 기본값 = 지난 밤에 고른 수 (창고가 모자라면 있는 만큼)
+func _carry_row() -> void:
+	var cap: int = _run.carry_cap()
+	var max_blood: int = DarkBattleLogic.load_rules().blood_max
+	var pick: int = mini(_run.carry_pick, cap)
+	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 남은 것은 창고로 (쫓겨 돌아오면 잃음)", 14, Color(1.0, 0.75, 0.75))
+	var row := HBoxContainer.new()
+	row.name = "CarryRow"
+	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)):
+		(func() -> void: GameState.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
+	row.add_theme_constant_override("separation", 8)
+	var less := Button.new()
+	less.name = "CarryLess"
+	less.text = "−"
+	less.custom_minimum_size = Vector2(40, 32)
+	less.focus_mode = Control.FOCUS_NONE
+	less.disabled = pick <= 0
+	less.pressed.connect(func() -> void:
+		_run.set_carry_pick(pick - 1)
+		_refresh())
+	row.add_child(less)
+	var count := Label.new()
+	count.name = "CarryCount"
+	count.text = "%d / %d" % [pick, max_blood]
+	count.custom_minimum_size = Vector2(70, 0)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.add_theme_font_size_override("font_size", 18)
+	row.add_child(count)
+	var more := Button.new()
+	more.name = "CarryMore"
+	more.text = "+"
+	more.custom_minimum_size = Vector2(40, 32)
+	more.focus_mode = Control.FOCUS_NONE
+	more.disabled = pick >= cap
+	more.pressed.connect(func() -> void:
+		_run.set_carry_pick(pick + 1)
+		_refresh())
+	row.add_child(more)
+	var stored := Label.new()
+	stored.text = "창고 피 %d (식사 뒤 남은 것에서 빠짐)" % (_run.territory.blood if _run.territory != null else _run.blood)
+	stored.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	row.add_child(stored)
+	_box.add_child(row)
+
+
 func _lord_skills_panel() -> void:
 	var known: Array[SkillData] = _run.lord_known()
 	var equipped: Array[String] = _run.lord_equipped()
@@ -273,7 +320,7 @@ func _lord_skills_panel() -> void:
 		button.toggle_mode = true
 		button.button_pressed = on
 		button.focus_mode = Control.FOCUS_NONE
-		button.text = ("● " if on else "○ ") + skill.display_name + (" · HP %d%%" % skill.cost if skill.cost_type == BattleTypes.Cost.HP_PCT else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
+		button.text = ("● " if on else "○ ") + skill.display_name + (" · " + skill.cost_label() if skill.cost_label() != "" else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
 		button.tooltip_text = skill.description
 		button.disabled = not on and equipped.size() >= _run.lord_equip_slots()
 		button.custom_minimum_size = Vector2(150, 32)

@@ -250,8 +250,12 @@ func prisoner_action(id: int, action: String) -> String:
 					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
 					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
 				elif roll < r.persuade_sup_chance + r.persuade_hunter_chance:
-					t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
-					text += " 칼을 다룰 줄 알아 동료로 쓸 수 있겠습니다 (내일 아침)."
+					if RunState.named_only():  # 밤 동료는 이름 있는 다섯뿐 (C-203 4-6): 동료 몫은 감독관으로
+						t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
+						text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
+					else:
+						t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
+						text += " 칼을 다룰 줄 알아 동료로 쓸 수 있겠습니다 (내일 아침)."
 			else:
 				p.escape_mult = 2.0
 				text = "%s는 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [p.name, roundi(chance * 100)]

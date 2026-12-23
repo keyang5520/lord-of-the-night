@@ -440,6 +440,13 @@ static func building_data(id: String) -> BuildingData:
 
 
 ## 지금 단계에서 지을 수 있는 건물 (1단계 8종)
+## 지도 능력을 꺼 둔 동안 (C-205) 짓기 목록 · 설계도 뽑기에서 빠지는 건물인가 (박쥐 둥지. 데이터 · 이미 지은 것은 그대로)
+static func build_hidden(id: String) -> bool:
+	if NightMapLogic.abilities_on():
+		return false
+	return (load("res://data/field/rules.tres") as FieldRules).map_ability_buildings.has(id)
+
+
 static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	if _all_cache.is_empty():
 		for file_name in DirAccess.get_files_at(BUILDING_DIR):
@@ -448,6 +455,8 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 				_all_cache.append(building_data(path.get_file().trim_suffix(".tres")))
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
+		if build_hidden(data.id):
+			continue
 		if data.id in ["veil_tower", "school", "mana_plant"]:  # C-019: 검은 장막탑 꺼 둠 · C-099: 교리당은 1막에서 뺌 (대련장이 대신) · C-170: 마력 발전소도 1막 숨김 (지은 건물은 남음)
 			continue
 		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
@@ -799,14 +808,14 @@ func artisan_kinds() -> Array[String]:
 ## 설계도 하나 주기 (C-053 · C-054): want가 있고 아직 없으면 그것, 아니면 아직 없는 설계도 건물 중 무작위. 다 있으면 ""
 func grant_blueprint(roll: RandomNumberGenerator, want: String = "") -> String:
 	last_blueprint_bonus = ""
-	if want != "" and not blueprints.has(want) and building_data(want) != null:
+	if want != "" and not blueprints.has(want) and building_data(want) != null and not build_hidden(want):
 		blueprints.append(want)
 		_give_blueprint_mats(want)
 		return want
 	var options: Array[String] = []
 	for file_name in DirAccess.get_files_at("res://data/buildings/"):
 		var id: String = file_name.trim_suffix(".remap").trim_suffix(".tres")
-		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id) and id != "portal":  # 포탈은 2단계 승급 때 (C-112)
+		if file_name.trim_suffix(".remap").ends_with(".tres") and not blueprints.has(id) and id != "portal" and not build_hidden(id):  # 포탈은 2단계 승급 때 (C-112)
 			var data: BuildingData = building_data(id)
 			if data != null and data.blueprint:
 				options.append(id)

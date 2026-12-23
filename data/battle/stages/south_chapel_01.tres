@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_8qdjx"]
+
+[resource]
+script = ExtResource("1_8qdjx")
+id = "south_chapel_01"
+display_name = "수도원 예배당 뜰"
+region = "south"
+site = "chapel"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(640, 170, 680, 330)
+light_radii = PackedFloat32Array(110, 110)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(600, 160, 660, 200, 640, 320, 700, 340, 700, 250, 620, 250)
+enemy_roles = PackedStringArray("", "", "", "", "", "")
+tracker_entry = Vector2(880, 120)
+tracker_spot = Vector2(760, 120)

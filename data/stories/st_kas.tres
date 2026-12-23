@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_wvdyx"]
+
+[resource]
+script = ExtResource("1_wvdyx")
+id = "st_kas"
+hunter = "h_kas"
+to_star = 3
+title = "장부의 이름"
+wins = 8
+wins_star2 = 5
+min_level = 6
+band = 2
+realm = "east"
+prep = "show:gold:100"
+prep_text = "금화 100을 보여 준다 (안 씀 · 미끼)"
+stage = "story_kas"
+enemies = PackedStringArray("road_patrol", "road_patrol", "road_patrol", "crossbowman", "bandit_accountant")
+a_name = "문서를 태운다"
+a_text = "빚 문서를 태운다 → 남의 목 (붙잡은 적을 어둠 속으로 끌고 옴). 카스: 「…그럼 이제 뭘로 갚지.」"
+b_name = "영주가 빚을 산다"
+b_text = "영주가 빚을 산다 → 빚 독촉 (붙잡은 적에게 큰 피해 · 사람 적이면 금화 +5). 금화 −100"
+b_effect = "gold:-100;flag:kas_debt"
+open_line = "세바스: 카스의 빚 문서를 쥔 수금원이 큰길을 지난답니다."
+tale = "「빚은 목으로 갚지. 남의 목으로.」 그 빚 문서를 쥔 수금원이 큰길을 지난다."

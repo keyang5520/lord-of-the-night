@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_nkwg1"]
+
+[resource]
+script = ExtResource("1_nkwg1")
+id = "story_bram_1"
+display_name = "옛 사냥터 (사연 · 빈 개집)"
+region = "story"
+site = "story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+moon = true
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray("trap_shade")
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(620, 160, 640, 330, 700, 220, 720, 300, 780, 180, 790, 340)
+enemy_roles = PackedStringArray("", "", "", "", "", "")

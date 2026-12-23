@@ -351,11 +351,11 @@ func _skill_body(skill: SkillData) -> String:
 
 func _skill_parts(skill: SkillData) -> String:
 	var parts: PackedStringArray = []
-	if skill.cost_type == BattleTypes.Cost.HP_PCT:
-		parts.append("HP %d%%" % skill.cost)
+	if skill.cost_label() != "":
+		parts.append(skill.cost_label())
 	if skill.cooldown_sec > 0.0:
-		parts.append(("재사용 %s초" if skill.owner == "lord" else "대기 %s초") % BattleLogic._sec(skill.cooldown_sec))
-	if skill.owner == "lord":
+		parts.append(("재사용 %s초" if skill.owner == "lord" else "대기 %s초") % BattleOutcome._sec(skill.cooldown_sec))
+	if skill.owner == "lord" and skill.cost_type != BattleTypes.Cost.CARRIED_BLOOD:
 		parts.append("무게 %d" % skill.weight)
 	if skill.owner != "lord":
 		parts.append(BATTLE_SCRIPT.condition_text(skill))

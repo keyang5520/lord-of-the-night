@@ -8,6 +8,7 @@ id = "h_kas"
 kind = "hunter"
 display_name = "카스"
 job = "assassin"
+note_stage = 2
 site = "e_t10"
 need = "bed"
 guard = "road_patrol|crossbowman|road_patrol"

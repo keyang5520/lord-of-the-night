@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_0jyuv"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_s6e5h"]
+
+[resource]
+script = ExtResource("2_s6e5h")
+id = "dh_whisper"
+display_name = "속삭임"
+description = "유혹 · 지닌 피 3. 적 1명이 4초 동안 가까운 어둠으로 걸어 나옴. 대장 · 추적자는 안 넘어감"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 3
+cooldown_sec = 10.0
+reach = 1
+element = 0

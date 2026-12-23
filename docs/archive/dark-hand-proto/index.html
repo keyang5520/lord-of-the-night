@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>어둠 속의 손 전투 시안</title>
+<meta name="claude:search" content="뱀파이어 영주 게임의 실시간 저녁 전투 시안. 동료 셋이 도적 야영지와 알아서 싸우는 동안, 어둠 속의 영주가 되어 불빛 밖으로 나온 적을 낚아채고 박쥐 떼로 횃불을 끈다. 어두운 숲 무대와 모닥불 불빛을 도형으로 그린, 팀파이트 매니저처럼 구경하며 스킬만 쓰는 자동 전투 프로토타입.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>어둠 속의 손</h1>
+    <p class="lede">동료들은 알아서 싸워요. 당신은 무대에 없는 영주예요. 불빛 밖으로 나온 적을 어둠에서 낚아채세요.</p>
+  </header>
+
+  <section class="hud" aria-label="상태">
+    <div class="meter"><span>새벽까지</span><div class="track"><i id="dawn"></i></div><b id="dawnN">75초</b></div>
+    <div class="meter"><span>피</span><div class="pips" id="blood"></div></div>
+    <div class="meter warn"><span>달아난 목격자</span><b id="esc">0명</b><span id="sus">의심 그대로</span></div>
+  </section>
+
+  <div class="field">
+    <canvas id="cv" width="900" height="500" aria-label="전투 무대"></canvas>
+    <div class="cover" id="cover">
+      <div class="box" id="box"></div>
+    </div>
+  </div>
+
+  <p class="hint" id="hint" role="status"></p>
+
+  <section class="skills" id="skills" aria-label="영주 스킬"></section>
+
+  <footer>
+    <p><b>불빛</b> 안의 적을 낚아채면 피 2를 잃고, 같은 불빛 안에서 본 적은 달아나요. 달아나는 적을 놓치면 의심 +5예요. <b>사냥꾼</b>은 영주가 방금 낚아챈 자리에 횃불을 던져 꽂아요. 그 자리는 10초 동안 불빛이 돼요 (박쥐 떼로 끌 수 있어요). 숫자는 전부 시안용 임시 값이에요.</p>
+  </footer>
+</main>
+<script src="logic.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

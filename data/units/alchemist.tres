@@ -23,4 +23,6 @@ def_per_level = 0.3333333333333333
 basic_attack = ExtResource("1_koyri")
 skills = Array[ExtResource("2_id3r0")]([ExtResource("4_6mfts")])
 levelup_skills = PackedStringArray("first_aid", "regen_potion", "healing_mist", "poison_flask", "fire_flask", "poison_mist")
+speed = 50.0
+attack_range = 220.0
 reward_items = PackedStringArray()

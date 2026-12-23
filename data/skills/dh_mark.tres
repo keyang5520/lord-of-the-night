@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_puklm"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_twipm"]
+
+[resource]
+script = ExtResource("2_twipm")
+id = "dh_mark"
+display_name = "피의 표식"
+description = "송곳니 · 지닌 피 1. 찍은 적과 가까운 적 둘까지 10초 표식: 한 획 · 낚아채기 피해 ×2, 어둠에 들어서는 순간 0.5초 굳음 (이름 임시)"
+owner = "lord"
+weight = 0
+cost_type = 2
+cost = 1
+cooldown_sec = 8.0
+reach = 1
+element = 0

@@ -3,6 +3,11 @@ extends Resource
 ## 전투 규칙 수치 (docs/systems/battle.md, C-051 실시간). data/battle/rules.tres에서 조정한다.
 ## 시간 값은 전부 초 (1배속). 임시 값은 C-004.
 
+@export_group("전투 교체 (C-203)")
+## 새 전투 「어둠 속의 손」으로 넘긴 전투 종류 (10-3 임시 스위치): test · night · prologue · strong · finale · crusade · counter · day_event.
+## 들어 있으면 새 전투, 아니면 옛 전투. 단계 6에서 스위치째 지움
+@export var dark_kinds: PackedStringArray = []
+
 @export_group("시간 (C-051 1장)")
 ## 계산 간격: 이 간격으로만 진행해서 같은 시드면 같은 결과
 @export var tick: float = 0.1

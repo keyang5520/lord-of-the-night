@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="StoryData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/story_data.gd" id="1_dkta0"]
+
+[resource]
+script = ExtResource("1_dkta0")
+id = "st_elin"
+hunter = "h_elin"
+to_star = 3
+title = "살아 계시죠"
+wins = 8
+wins_star2 = 5
+min_level = 6
+band = 2
+realm = "south"
+prep = "pay:herb:6"
+prep_text = "병원에서 약초 6을 챙긴다"
+stage = "story_elin"
+enemies = PackedStringArray("ghoul", "ghoul", "ghoul", "ghoul", "ghoul", "priest")
+a_name = "재운다"
+a_text = "환자들을 재운다 → 잠드는 향 (연기 안의 적이 느려짐). 영지민 기분 +3 「밤길이 조용해졌다」"
+a_effect = "happy:3"
+b_name = "데려와 돌본다"
+b_text = "지하 감옥 병상으로 데려와 돌본다 → 살아 계시죠 (전투에 한 번 쓰러진 동료를 일으킴). 영지 피 하루 −1 · 지하 연구 +10%"
+b_effect = "flag:elin_ward"
+open_line = "세바스: 엘린이 수도원 병동에 두고 온 환자들 얘기를 합니다."
+tale = "망자의 땅에서도 환자를 찾던 치료사. 수도원 병동에 두고 온 환자들이 구울이 됐다."

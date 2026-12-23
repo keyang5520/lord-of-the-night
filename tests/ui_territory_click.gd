@@ -105,6 +105,8 @@ func _rect(c: Control) -> Rect2:
 
 
 func _run() -> void:
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 규칙의 영지 화면 (옛 영주 카드 · ★4 · 5 모험가 · 내보내기 창)을 봄. 새 규칙은 test_dark_lord_skills · test_dark_companions (C-203 단계 3)
+	NightMapLogic.abilities_override = true
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	var plan: RunPlan = load(gs.FIELD_PLAN)

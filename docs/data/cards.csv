@@ -1,9 +1,9 @@
 id,name,when,rarity,tags,special,value,value2,effect,note
-sharp_fangs,날카로운 송곳니,night,common,blood,,10,,영주 흡혈 +10%,
+sharp_fangs,날카로운 송곳니,night,common,blood,,10,,낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더,
 blood_hound,피 냄새 맡는 개,night,common,blood,,10,,피 냄새 비용 0. 드러난 핀 전투 피 +10%,
 tithe_box,헌금함,day,common,blood,,20,,헌혈 피 +20%,
 hungry_night,굶주린 밤,night,common,blood,,20,,그날 밤 첫 전투 영주 공격력 +20%,
-blood_cycle,피의 순환,night,uncommon,blood,,50,,영주 카드로 쓴 HP의 50%를 다음 기본 공격 피해에 더함,
+blood_cycle,피의 순환,night,uncommon,blood,,10,,스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +10%,
 hunt_journal,사냥 일지,night,uncommon,blood,growth,2,20,정예 · 현상수배 · 보스를 잡을 때마다 영주 공격력 +2% 영구 (최대 20%),
 blood_feast,피의 연회,both,uncommon,blood,,8,3,영지 피 50↑면 파티 공격력 +8%. 영지민 기분 +3,
 lord_of_thirst,갈증의 군주,night,rare,blood,,3,,영지 피 50마다 영주 공격력 +3%,
@@ -23,7 +23,7 @@ night_atlas,밤의 지도책,night,common,shadow,growth,1,20,새 자리를 밝�
 sebas_wit,세바스의 입담,day,common,shadow,,2,,의심 사건 핑계 선택지 효과 2배,
 outside_dawn,관 밖의 새벽,night,common,shadow,cost,120,3,밤 +2시간. 대가: 매일 의심 +3,
 late_return,새벽 지각생,night,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
-shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,기습 전투 영주 공격력 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
+shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,선제 전투 낚아채기 피해 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
 bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 정찰 +1번,
 quiet_hand,조용한 손,night,uncommon,shadow,,40,,드워프의 분노 오름 −40%,C-053 분노 전엔 효과 없음
 night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
@@ -31,11 +31,11 @@ accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지�
 shadow_lord,그림자 군주,night,unique,shadow,,60,,밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임),
 iron_curfew,철의 통금,day,common,dominion,,10,50,통치 저울 −10. 떠나는 영지민 −50%,
 bonfire_festival,광장 축제,day,common,dominion,,3,,광장 축제 기분 +3 더,
-cold_gaze,차가운 눈빛,night,common,dominion,,5,,전투 시작 때 영주를 노리는 적 1명 약화 5초,
+cold_gaze,차가운 눈빛,night,common,dominion,,5,,전투 시작 때 가장 강한 적 1명 약화 5초,
 blood_oath,피의 서약,both,common,dominion,cost,15,,동료 공격력 +15%. 대가: 동료 감독 불가,감독은 C-052부터
 dread_aura,공포의 기운,night,uncommon,dominion,,5,,전투 시작 때 적 전원 약화 5초,
 oath_of_loyalty,충성의 맹세,both,uncommon,dominion,,50,5,감독 보너스 +50%. 감독한 동료 밤 공격력 +5%,C-052 감독 전엔 효과 없음
 plant_banner,깃발 꽂기,night,uncommon,dominion,growth,4,20,장악한 초소마다 파티 공격력 +4% (최대 20%),C-053 초소 전엔 효과 없음
 legion_of_dread,공포의 군단,night,rare,dominion,,12,,통치 저울 −50↓ (공포의 길 이하)면 파티 공격력 +12%,
-benevolent_lord,자애로운 영주,both,rare,dominion,,10,20,통치 저울 +50↑ (자애의 길 이상)면 받는 피해 −10%. 헌혈 피 +20%,
+benevolent_lord,자애로운 영주,both,rare,dominion,,10,20,통치 저울 +50↑ (자애의 길 이상)면 동료가 받는 피해 −10%. 헌혈 피 +20%,
 mirror_edict,거울 칙령,both,unique,dominion,copy,0,,바로 왼쪽 칸 칙령을 복사 (태그도),

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_efb3c"]
+
+[resource]
+script = ExtResource("1_efb3c")
+id = "story_sera"
+display_name = "달 밝은 능선 (사연 · 열 대의 셈)"
+region = "story"
+site = "story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+moon = true
+cloud_spots = PackedFloat32Array(190, 430)
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(640, 190, 650, 320, 700, 255, 760, 230)
+enemy_roles = PackedStringArray("", "", "", "")
+tracker_entry = Vector2(880, 120)
+tracker_spot = Vector2(790, 160)

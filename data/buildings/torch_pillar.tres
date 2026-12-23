@@ -5,15 +5,15 @@
 [resource]
 script = ExtResource("1_y0knm")
 id = "torch_pillar"
-display_name = "횃불 기둥"
+display_name = "빗물통"
 cost_wood = 3
 cost_stone = 1
 build_seconds = 60
-effect_text = "교단의 진격: 우리 편 공격 +5 / 7 / 9% (2개까지). 방어선 안 (C-057)"
+effect_text = "성 앞 방어: 가까이 꽂힌 횃불 · 성광탄을 4초 일찍 끔 (2개까지 · C-203 6-3). 방어선 안 (C-057)"
 proto = true
 category = "defense"
-purpose = "교단의 진격 때 우리 편 공격을 올림"
-tooltip = PackedStringArray("교단의 진격: 우리 편 공격 +5% (2개까지)", "방어선(영주 집 8칸) 안에서만")
+purpose = "성 앞 방어 때 꽂힌 횃불 · 성광탄을 일찍 끔"
+tooltip = PackedStringArray("성 앞 방어: 꽂힌 횃불 · 성광탄을 4초 일찍 끔 (2개까지)", "방어선(영주 집 8칸) 안에서만")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

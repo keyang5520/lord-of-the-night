@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_an2wa"]
+
+[resource]
+script = ExtResource("1_an2wa")
+id = "east_camp_02"
+display_name = "쌍둥이 모닥불"
+region = "east"
+site = "camp"
+pin_kinds = PackedStringArray("bandit", "depot", "siege", "wanted")
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(610, 160, 680, 350)
+light_radii = PackedFloat32Array(115, 115)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(290, 210, 300, 300, 215, 255, 235, 175)
+enemy_spots = PackedVector2Array(570, 150, 640, 360, 650, 150, 720, 340, 690, 180, 610, 330)
+enemy_roles = PackedStringArray("", "", "", "", "", "")
+tracker_entry = Vector2(880, 250)
+tracker_spot = Vector2(800, 255)

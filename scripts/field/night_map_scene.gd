@@ -9,6 +9,7 @@ extends Control
 ## 왼쪽 위 작은 줄 · 할 일 줄 (★ · ✦ · ⚠, C-141) · 「✦ n」 · 핀 창 · 한 줄 알림 · 야영 · 시체 꾸미기는 있을 때만. 핀은 아이콘만 + 마우스 상자, 고른 길만 금색
 
 const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
+const DARK_BATTLE_SCENE: String = "res://scenes/battle/dark_battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
 const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
 
@@ -122,6 +123,7 @@ var _toast_tween: Tween
 var _bar: HBoxContainer
 var _extra: HBoxContainer
 var _scout_button: Button
+var _abilities: HBoxContainer
 var _shadow_button: Button
 var _blood_return_button: Button
 var _scent_button: Button
@@ -178,7 +180,8 @@ func _ready() -> void:
 		_show_pin()
 	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
 	GameState.first("first_night_map", _nearest_pin_rect)
-	GameState.first("first_map_ability", "Abilities")
+	if _night.map_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 안내도 안 함
+		GameState.first("first_map_ability", "Abilities")
 	if _night.flags.has("clue:west_tutorial:1"):  # 첫 흔적 뒤 (C-120): 강한 몹 아이콘 설명
 		GameState.first("first_strong", func() -> Rect2: return _site_rect("w_t5"))
 	if not _night.west_only:  # 서장이 끝난 첫 밤 (C-139): 네 영지 마커가 다 보임 → 주인 넷 · 포탈 거점 · 문지기 · 핵심부
@@ -264,6 +267,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _night == null or _leaving or _fly_to != "" or is_instance_valid(_journal):
 		return
+	if not _night.map_on() and (event.is_action_pressed("ability_1") or event.is_action_pressed("ability_2") or event.is_action_pressed("ability_3")):
+		return  # 지도 능력을 꺼 둠 (C-205): 단축키도 안 먹음
 	if event.is_action_pressed("ability_1"):
 		_night.use_shadow()
 		_after_action()
@@ -856,16 +861,22 @@ func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
 	GameState.field_encounter = encounter
 	await get_tree().create_timer(0.4).timeout
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	get_tree().change_scene_to_file(DARK_BATTLE_SCENE if encounter.dark_kind != "" else BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 10-3)
 
 
 ## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
 func _run_instant(encounter: EncounterData) -> void:
-	var logic: BattleLogic = _run.instant_battle(encounter, GameState.battle_command)
-	var victory: bool = logic.get_result() == BattleLogic.Result.VICTORY
+	var logic: BattleOutcome = _run.instant_battle(encounter, GameState.battle_command)
+	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
 	var lines: PackedStringArray = []
+	if logic is DarkBattleLogic:  # 새 전투 (C-203 2-9 · C-204): 지든 밀려나든 게임 오버가 아님 — 늘 정산
+		_dark_instant_lines(logic as DarkBattleLogic, encounter, lines)
+		_show_instant_result(logic, encounter, victory, lines)
+		return
 	if victory:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
+		if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-203 8-1)
+			lines.append(encounter.repeat_note)
 		if logic.extra_minutes > 0:
 			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
 		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
@@ -882,8 +893,14 @@ func _run_instant(encounter: EncounterData) -> void:
 	_show_instant_result(logic, encounter, victory, lines)
 
 
+## 새 전투 즉결 정산: 전투 화면이 끝날 때와 같음 (DarkBattleScene.settle_lines)
+func _dark_instant_lines(logic: DarkBattleLogic, encounter: EncounterData, lines: PackedStringArray) -> void:
+	lines.append_array(DarkBattleScene.settle_lines(logic, encounter, _run, _night))
+	GameState.save_suspend()
+
+
 ## 즉결 결과 창 (전투 결과 화면과 같은 틀: 작은 금색 무리 · 큰 「즉결 — 전투 승리」 · 전리품 칸 · 줄 · [확인])
-func _show_instant_result(logic: BattleLogic, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
+func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
 	_clear_pin_box()
 	_pin_panel.visible = true
 	_instant_open = true
@@ -896,11 +913,13 @@ func _show_instant_result(logic: BattleLogic, encounter: EncounterData, victory:
 	var big := Label.new()
 	big.name = "InstantTitle"
 	big.text = "즉결 — 전투 승리" if victory else "즉결 — 패배 · 게임 오버"
+	if logic is DarkBattleLogic:
+		big.text = "즉결 — 전투 승리" if victory else "즉결 — %s" % (logic as DarkBattleLogic).result_title()
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	big.add_theme_font_size_override("font_size", 22)
 	big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6) if victory else Color(1.0, 0.4, 0.4))
 	_pin_box.add_child(big)
-	if victory:
+	if victory or logic.get_result() == BattleOutcome.Result.RETREAT:
 		var entries: Array[Dictionary] = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
 		for entry: String in logic.get_reward_items():
 			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
@@ -914,7 +933,7 @@ func _show_instant_result(logic: BattleLogic, encounter: EncounterData, victory:
 	body.text = "\n".join(lines)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_pin_box.add_child(body)
-	if not victory:  # 보통 밤 전투 패배와 같음: 마지막 새벽
+	if not victory and not (logic is DarkBattleLogic):  # 보통 밤 전투 패배와 같음: 마지막 새벽 (새 전투는 게임 오버가 없음)
 		_leaving = true
 		var again := Button.new()
 		again.name = "InstantDawn"
@@ -983,6 +1002,8 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.pin_options()
 	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
 		GameState.first("first_raid_more")
+	if options.any(func(o: Dictionary) -> bool: return bool(o.get("repeat", false))):  # 확보한 사냥터에 처음 들어섬 (C-203 8-1)
+		GameState.first("first_held_hunt")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
 	_pin_panel.visible = true
@@ -1001,6 +1022,14 @@ func _show_pin() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_act.bind(String(option.id)))
 		_pin_box.add_child(button)
+		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (C-203 8-1: 반복 사냥은 보상이 줄어듦)
+			var note := Label.new()
+			note.name = "PinNote_" + String(option.id).replace(":", "_")
+			note.text = String(option.note)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note.add_theme_font_size_override("font_size", 11)
+			note.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+			_pin_box.add_child(note)
 
 
 ## 범례 (C-053): 핀 5묶음 아이콘 · 🌅 · 주황 점선
@@ -1632,6 +1661,8 @@ func _build_ui() -> void:
 	add_child(_bar)
 	var abilities := HBoxContainer.new()
 	abilities.name = "Abilities"
+	abilities.visible = _night == null or _night.map_on()  # 지도 능력을 꺼 둠 (C-205): 버튼 묶음이 안 보임
+	_abilities = abilities
 	abilities.add_theme_constant_override("separation", 4)
 	_bar.add_child(abilities)
 	_shadow_button = _small_button(abilities, "Shadow", func() -> void:
@@ -1872,7 +1903,8 @@ func _refresh() -> void:
 	_blood_return_button.disabled = _night.blood_return_left <= 0 or _night.blood_left() < _night.rules.blood_return_blood
 	_scent_button.text = "3 피 냄새 피%d (%d)" % [_night.rules.scent_blood, _night.scent_left]
 	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
-	_camp_button.visible = _night.in_party(NightMapLogic.OSRIC)
+	_abilities.visible = _night.map_on()
+	_camp_button.visible = _night.has_map_skill(NightMapLogic.OSRIC)
 	_camp_button.disabled = not _night.can_camp()
 	_home_button.text = "귀환 %s" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done

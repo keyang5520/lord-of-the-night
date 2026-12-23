@@ -26,6 +26,9 @@ extends Resource
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)
 @export var gold_mult: float = 1.0
 @export var blood_mult: float = 1.0
+## 확보한 사냥터 반복 사냥 (C-203 8-1): 경험치 배율 · 결과 창 보상 옆 한 줄 ("" = 없음)
+@export var exp_mult: float = 1.0
+@export var repeat_note: String = ""
 ## 뒷줄 노림 (C-098 1~3일 늑대): 이 적들은 대상을 고를 때 이 확률로 뒷줄 (앞줄을 뛰어넘음)
 @export var back_bite_chance: float = 0.0
 @export var back_bite_enemies: PackedStringArray = []
@@ -61,3 +64,13 @@ extends Resource
 @export var stalk_alert: float = 0.0
 @export var shadow: bool = false
 @export var stalk_seed: int = 0
+## 새 전투 「어둠 속의 손」 (C-203): 무대 데이터 id (data/battle/stages/<id>.tres). 비면 자리 종류 · 영지로 고름 (단계 2) ·
+## 지닌 피 시작 값 (단계 1은 전투 데이터가 줌. 단계 2부터 런이 넣고 전투가 끝나면 런이 받아 감)
+@export var stage: String = ""
+@export var carried_blood: int = 0
+## 새 전투: 전투가 시작되는 밤 시계 (자정 뒤 시각, 4.5 = 04:30). 04시 · 05시 뒤면 새벽빛이 일찍 번짐 (2-10). 모르면 -1 (단계 2에서 밤 지도가 넣음)
+@export var night_hour: float = -1.0
+## 새 전투로 돌리는 전투인가: 스위치 종류 (night · prologue · strong …, "" = 옛 전투). 밤 지도 · 런이 넣음
+@export var dark_kind: String = ""
+## 무대 왼쪽의 못 밝히는 어둠 폭 (불 꺼진 땅과 이웃한 자리 = 150, 8-1)
+@export var left_dark: float = 0.0
