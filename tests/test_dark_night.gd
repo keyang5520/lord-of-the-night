@@ -7,7 +7,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆 · 사냥 접근 없음", _test_request)
+	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆", _test_request)
 	_run("지닌 피 챙기기: 출정 때 창고에서 · 밤 동안 이어짐 · 귀환하면 돌아옴 · 저장", _test_carry)
 	_run("즉결 · 정산: 영주 AI 「조심스러운 손」 · 같은 씨앗 = 같은 결과 · 영주 HP · 재주", _test_instant)
 	_run("쫓겨 돌아옴 · 빛에 밀려남 (2-9 · C-204)", _test_rout_retreat)
@@ -81,7 +81,7 @@ func _test_request() -> void:
 	_check(asks.size() == 1 and String(asks[0].get("dark_kind", "")) == "night", "밤 지도 보통 전투 → 새 전투 (dark_kind night)")
 	if asks.is_empty():
 		return
-	_check(not bool(asks[0].get("stalk", false)) and int(asks[0].initiative) == FieldLogic.Initiative.AMBUSH, "사냥 접근은 안 뜸 · 그림자 걸음 = 선제")
+	_check(int(asks[0].initiative) == FieldLogic.Initiative.AMBUSH, "그림자 걸음 = 선제")
 	var enc: EncounterData = run.night_encounter(asks[0])
 	var stage: DarkStageData = DarkStageData.find(enc.stage)
 	_check(enc.dark_kind == "night" and stage != null and stage.region == "west" and stage.moon and enc.ambush, "서쪽 자리 → 달빛 무대 (%s) · 선제" % enc.stage)

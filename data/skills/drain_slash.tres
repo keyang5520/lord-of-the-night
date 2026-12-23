@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="SkillData" format=3]
+[gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://cx0k7ll10xcvy"]
 
-[ext_resource type="Script" path="res://scripts/battle/skill_effect.gd" id="1_5rkgl"]
-[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_2wx3b"]
-[ext_resource type="Resource" path="res://data/skills/drain_slash_lv4.tres" id="3_dqgfi"]
+[ext_resource type="Script" uid="uid://blydckqehth57" path="res://scripts/battle/skill_effect.gd" id="1_5rkgl"]
+[ext_resource type="Script" uid="uid://dd8lim2g8vw61" path="res://scripts/battle/skill_data.gd" id="2_2wx3b"]
+[ext_resource type="Resource" uid="uid://dpq5s4feyjo6a" path="res://data/skills/drain_slash_lv4.tres" id="3_dqgfi"]
 
 [sub_resource type="Resource" id="Resource_motta"]
 script = ExtResource("1_5rkgl")

@@ -16,7 +16,7 @@ var _failures: int = 0
 func _init() -> void:
 	NightMapLogic.abilities_override = true  # 옛 지도 능력 검사는 스위치를 켠 채 그대로 (C-205: 기본은 꺼 둠 → _test_abilities_off)
 	_run("지도 능력을 꺼 둠 (C-205, 기본값): 안 보이고 안 걸림 · 켜면 예전 그대로", _test_abilities_off)
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 사냥 접근 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-203 단계 2)
+	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-203 단계 2)
 	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 16", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
@@ -65,7 +65,7 @@ func _init() -> void:
 	_run("C-141: 메인 하위 단계 · 서브 퀘스트 · 일지 · 퀘스트 보상", _test_quests)
 	_run("C-163 익숙해진 땅: 띠 · 열쇠 · [자동] 잠금", _test_familiar_land)
 	_run("C-163 즉결: 조건 · [싸운다] / [즉결] · 같은 시드 자동 전투와 같음", _test_instant)
-	_run("C-160 저울 밤 전투 기본 효과: 실시간 · 영주 차례 멈춤 · 즉결 · 사냥 접근 모두 같은 전투 시작", _test_scale_battle_paths)
+	_run("C-160 저울 밤 전투 기본 효과: 실시간 · 영주 차례 멈춤 · 즉결 모두 같은 전투 시작", _test_scale_battle_paths)
 	_run("C-161: 의심 10구간 → 밤 지도 (끄나풀 · 현상금 사냥꾼 · 수도원 +1레벨 · 종 · 늑대 거래)", _test_suspicion_bands)
 	_run("C-169: 재료 길잡이 (방향 글자 · 핀 창 마법 재료)", _test_material_hints)
 	_run("C-172: 출처 없는 재료 4개 (잔불의 핵 · 화약 · 금니 조각 · 강화석)", _test_missing_drops)
@@ -1274,7 +1274,7 @@ func _test_abilities() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.pins["w_t1"] = _pin("beast", "w_t1", ["wolf"])
 	night.move_to("w_t1")
-	_check(bool(requests[0].get("stalk", false)) and bool(requests[0].get("shadow", false)) and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸: 사냥 접근에서 들킴 바가 안 오름 (C-165, 한 번 쓰면 꺼짐)")
+	_check(int(requests[0].initiative) == FieldLogic.Initiative.AMBUSH and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸은 선제로 시작 (한 번 쓰면 꺼짐)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(not night.site_visible("w_t3") and not night.site_visible("w_tw2_1"), "피 냄새 전: 두 칸 너머는 안 보임 (서 · 짙은 숲은 한 칸)")
 	var before: int = night.minutes
@@ -2778,7 +2778,7 @@ func _test_suspicion_bands() -> void:
 
 
 ## C-160: 저울 −50↓ 「공포의 기운」 · +50↑ 「영지의 기도」가 밤 지도 전투 준비 (night_encounter → from_encounter)로 들어감.
-## 실시간 · 영주 차례 멈춤 (C-164) · 즉결 (C-163) · 사냥 접근 (C-165, 접근이 끝난 뒤 start)이 모두 이 길
+## 실시간 · 영주 차례 멈춤 (C-164) · 즉결 (C-163)이 모두 이 길
 func _test_scale_battle_paths() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5

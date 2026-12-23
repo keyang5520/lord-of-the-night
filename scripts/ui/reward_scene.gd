@@ -3,9 +3,7 @@ extends Control
 ## 칸이 차면 서랍으로, 서랍도 차면 하나를 불태운다 (피 +10). 같은 칙령을 또 고르면 「+」. 다시 뽑기 피 20 · 건너뛰기 금화 20.
 ## 규칙과 상태는 RunState가 들고, 여기서는 보여주기와 입력만 한다.
 
-const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
-const BATTLE_SCRIPT: GDScript = preload("res://scripts/battle/battle_scene.gd")
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
 const GRADE_NAMES: Dictionary = {
 	BattleTypes.Grade.COMMON: "일반",
@@ -358,8 +356,31 @@ func _skill_parts(skill: SkillData) -> String:
 	if skill.owner == "lord" and skill.cost_type != BattleTypes.Cost.CARRIED_BLOOD:
 		parts.append("무게 %d" % skill.weight)
 	if skill.owner != "lord":
-		parts.append(BATTLE_SCRIPT.condition_text(skill))
+		parts.append(condition_text(skill))
 	return " · ".join(parts)
+
+
+## 동료 스킬이 켜지는 조건을 읽을 수 있는 말로
+static func condition_text(skill: SkillData) -> String:
+	match skill.ai_condition:
+		BattleTypes.AiCondition.ALLY_HP_BELOW:
+			return "아군 HP %s%% 이하" % skill.ai_value
+		BattleTypes.AiCondition.LORD_HP_BELOW:
+			return "영주 HP %s%% 이하" % skill.ai_value
+		BattleTypes.AiCondition.ENEMY_COUNT_FROM:
+			return "적 %s명 이상" % skill.ai_value
+		BattleTypes.AiCondition.ENEMY_HP_BELOW:
+			return "HP %s%% 이하인 적" % skill.ai_value
+		BattleTypes.AiCondition.TARGET_HAS:
+			var status: int = BattleTypes.STATUS_IDS.get(skill.ai_value, -1)
+			return "%s 걸린 적" % BattleTypes.STATUS_NAMES.get(status, skill.ai_value)
+		BattleTypes.AiCondition.ENEMY_CASTING:
+			return "예고 바를 띄운 적"
+		BattleTypes.AiCondition.LORD_TARGETED:
+			return "예고 바가 영주를 노릴 때"
+		BattleTypes.AiCondition.ENEMY_FLEEING:
+			return "도망치는 적"
+	return "언제나"
 
 
 func _go_territory() -> void:

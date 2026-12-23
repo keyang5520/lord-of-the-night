@@ -21,6 +21,8 @@ var _dialog: SebasDialog
 ## 지금 고리: 화면 사각형을 주는 Callable 또는 노드 이름 · 남은 초
 var _ring: Variant = null
 var _ring_left: float = 0.0
+var _ring_total: float = RING_SECONDS
+var _ring_scene: Node = null  # 고리를 띄운 화면: 화면이 바뀌면 고리도 끝
 var _pulse: float = 0.0
 var _canvas: Control
 ## 막아 둔 동안 (1일 꼭 따라가기 등) 처음 안내는 띄우지 않고 줄에서 기다림
@@ -70,14 +72,24 @@ func request(id: String, ring: Variant = null, then: Callable = Callable(), stil
 		state.guide_mark(id)
 		_open(lines, ring, then)
 		return true
-	_queue.append({"id": id, "lines": lines, "ring": ring, "then": then, "still": still})
+	_queue.append({"id": id, "lines": lines, "ring": ring, "then": then, "still": still, "scene": get_tree().current_scene})
 	return true
 
 
 ## 안내가 아닌 세바스 말 (1일 꼭 따라가기 단계): 본 것 표시 없이 대화창만
 ## 서장 단계 줄을 눌렀을 때 (C-139): 대화창 → 닫히면 고리 15초
-func say_ring(lines: Array[String], ring: Variant) -> void:
-	_open(lines, ring, Callable())
+## seconds: 고리가 남는 초 (밤으로 가는 갈림길처럼 꼭 찾아야 하는 곳은 길게)
+func say_ring(lines: Array[String], ring: Variant, seconds: float = RING_SECONDS) -> void:
+	_open(lines, ring, Callable(), seconds)
+
+
+## 고리가 떠 있나
+func ringing() -> bool:
+	return _ring != null
+
+
+func _ring_alive() -> bool:
+	return is_instance_valid(_ring_scene) and _ring_scene == get_tree().current_scene
 
 
 func say(lines: Array[String], then: Callable = Callable()) -> void:
@@ -92,7 +104,7 @@ func _held() -> bool:
 	return hold.is_valid() and bool(hold.call())
 
 
-func _open(lines: Array[String], ring: Variant, then: Callable) -> void:
+func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS) -> void:
 	if bool(state.get("test_auto")):  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
 		if then.is_valid():
 			then.call()
@@ -104,6 +116,7 @@ func _open(lines: Array[String], ring: Variant, then: Callable) -> void:
 	_dialog.corner_text = "안내 그만 보기"
 	_dialog.setup(lines)
 	var dialog: SebasDialog = _dialog
+	var from: Node = get_tree().current_scene
 	dialog.chosen.connect(func(choice: String) -> void:
 		dialog.queue_free()
 		if _dialog == dialog:
@@ -114,7 +127,9 @@ func _open(lines: Array[String], ring: Variant, then: Callable) -> void:
 			_queue.clear()
 		elif ring != null:
 			_ring = ring
-			_ring_left = RING_SECONDS
+			_ring_left = seconds
+			_ring_total = seconds
+			_ring_scene = from
 		if then.is_valid():
 			then.call()
 		_next())
@@ -127,6 +142,8 @@ func _next() -> void:
 	while not _queue.is_empty() and not busy() and not _held():
 		var q: Dictionary = _queue.pop_front()
 		if not state.guide_wants(String(q.id)):
+			continue
+		if q.ring is Callable and q.scene != get_tree().current_scene:  # 가리킬 화면이 이미 바뀜: 지금 띄우면 늦음 (다음 기회에)
 			continue
 		var still: Callable = q.still
 		if still.is_valid() and not bool(still.call()):
@@ -150,9 +167,11 @@ func _process(delta: float) -> void:
 	_pulse += delta
 	if not _queue.is_empty() and not busy():
 		_next()
+	if _ring is Callable and not _ring_alive():  # 고리를 준 화면이 닫힘 (밤 지도 → 전투)
+		_ring = null
 	if _ring != null:
 		_ring_left -= delta
-		if _ring_left <= 0.0 or ring_rect().size == Vector2.ZERO and _ring_left < RING_SECONDS - 1.0:
+		if _ring_left <= 0.0 or ring_rect().size == Vector2.ZERO and _ring_left < _ring_total - 1.0:
 			_ring = null
 	_canvas.queue_redraw()
 
@@ -168,6 +187,8 @@ func ring_rect() -> Rect2:
 	if _ring == null:
 		return Rect2()
 	if _ring is Callable:
+		if not _ring_alive():
+			return Rect2()
 		var r: Variant = (_ring as Callable).call()
 		return r if r is Rect2 else Rect2()
 	var root: Node = get_tree().current_scene

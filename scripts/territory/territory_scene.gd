@@ -5,7 +5,7 @@ extends Control
 ## 지도는 네모 칸 3/4 시점 (C-008): 바닥은 정사각형, 건물·나무는 앞면이 위로 솟고 아래 줄일수록 앞.
 ## 칸 클릭 = 건물 선택 / 짓기 / 개간.
 
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 ## 접힌 창 기억 (할 일 · 사건 기록 · 일자리 목록). 이 컴퓨터에만
 const PREFS_PATH: String = "user://territory_ui.cfg"
 
@@ -891,6 +891,8 @@ func _opening_check() -> void:
 	var op: OpeningQuest = _run.opening if _run != null else null
 	if op == null or (not op.active() and op.end_shown) or op.skipped:
 		return
+	if _leaving:  # 갈림길로 나가는 연출 중: 장 제목 · 세바스 한 줄은 밤 지도에서
+		return
 	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy():
 		return
 	var done: Array[Dictionary] = op.tick()
@@ -921,16 +923,19 @@ func _opening_check() -> void:
 	if not guide:
 		_opening_said = String(cur.id)
 		return
-	if chapter > 1:  # 1장은 꼭 따라가기 대화창이 대신 (장 제목은 2장부터)
-		_show_chapter(OpeningQuest.chapter_title(chapter))
+	var say_step: Callable = Callable()
 	if String(cur.id) != _opening_said:
 		_opening_said = String(cur.id)
 		if int(cur.chapter) >= 2 and String(cur.sebas) != "":
-			GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+			say_step = func() -> void: GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
+	if chapter > 1:  # 1장은 꼭 따라가기 대화창이 대신 (장 제목은 2장부터). 세바스 한 줄은 큰 글이 사라진 뒤에
+		_show_chapter(OpeningQuest.chapter_title(chapter), say_step)
+	elif say_step.is_valid():
+		say_step.call()
 
 
 ## 장 제목 큰 글 (C-139): 1.5초 · 누르면 넘김, 떠 있는 동안 시계 멈춤 (_cutscene)
-func _show_chapter(text: String) -> void:
+func _show_chapter(text: String, then: Callable = Callable()) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 25
 	add_child(layer)
@@ -940,7 +945,9 @@ func _show_chapter(text: String) -> void:
 	banner.finished.connect(func() -> void:
 		layer.queue_free()
 		if _cutscene == banner:
-			_cutscene = null)
+			_cutscene = null
+		if then.is_valid() and not _leaving:
+			then.call())
 	layer.add_child(banner)
 
 
@@ -948,6 +955,9 @@ func _show_chapter(text: String) -> void:
 func _opening_replay() -> void:
 	var cur: Dictionary = _run.opening.current(false) if _run != null else {}
 	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
+		return
+	if String(cur.id) == "p_depart":  # 밤으로 가는 곳: 갈림길을 화면에 보여 주고 고리
+		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
 		return
 	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], String(cur.ring) if String(cur.ring) != "" else null)
 
@@ -2158,6 +2168,8 @@ func portal_open() -> bool:
 ## 갈림길 (포탈)의 화면 사각형
 func portal_rect() -> Rect2:
 	var r: Rect2i = _t.map.portal_rect()
+	if not _t.map.crossroads.is_empty():
+		r = r.merge(Rect2i(r.position + Vector2i(-1, -1), Vector2i(3, 2)))  # 이정표 그림은 갈림길 칸보다 왼쪽 · 위로 나와 있음 (C-210)
 	var a: Vector2 = _grid.global_position + _grid.cell_to_screen(Vector2(r.position))
 	var b: Vector2 = _grid.global_position + _grid.cell_to_screen(Vector2(r.end))
 	return Rect2(a, Vector2.ZERO).expand(b)
@@ -4832,7 +4844,7 @@ func _start_territory_battle(party_ids: Array) -> void:
 	_portal_box.visible = false
 	GameState.field_encounter = _run.make_territory_encounter(party_ids)
 	GameState.territory_battle = true
-	get_tree().change_scene_to_file("res://scenes/battle/dark_battle.tscn" if GameState.field_encounter.dark_kind != "" else GameState.BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 6-4)
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
 ## 화면 가장자리 노랑 (햇빛 받는 중)

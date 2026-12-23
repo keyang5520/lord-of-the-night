@@ -5,13 +5,13 @@ extends CanvasLayer
 ## 웹으로 치면 전역 모달 + 그 안의 탭 (page). 저장 · 불러오기 규칙은 GameState.
 
 const WIDTH: float = 420.0
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 ## 도움말 표: [하는 일, 키]
 const HELP: Dictionary = {
 	"어디서나": [["메뉴 열기 · 창 닫기", "Esc"], ["일지 창", "J"]],
 	"영지 (낮)": [["일시정지 · 배속", "Space · F"], ["건설 창", "1"], ["영지민 창", "2"], ["할 일 접기 · 펼치기", "4"], ["영주 메뉴 · 파티 창", "C · P"], ["창고 창 · 창고 현황", "I · Tab"], ["지도 움직이기", "WASD · 오른쪽 드래그"], ["확대 · 축소 · 처음 자리", "휠 · Home"]],
 	"밤 지도": [["그림자 걸음 · 박쥐 정찰 · 피 냄새", "1 · 2 · 3"], ["귀환", "R"], ["지도 크기", "M"]],
-	"전투": [["영주 카드 · 피의 기억 · 본모습", "1~4 · 5 · 6"], ["공격 · 기다리기", "Space · W"], ["아이템 · 자동", "Q · A"], ["표적 · 전체 명령", "T · F1~F3"], ["전투 속도", "Tab"]],
+	"전투": [["낚아채기", "적 왼쪽 클릭 · Enter"], ["영주 스킬 · 본모습", "1~4 · 6"], ["표적", "적 오른쪽 클릭 · T"], ["태도: 들어가라 · 기다려라", "F1 · F2"], ["아이템 · 자동", "Q · A"], ["일시정지", "Space"]],
 }
 
 static var current: PauseMenu = null
@@ -268,9 +268,7 @@ func _settings(body: VBoxContainer) -> void:
 	_check(body, "피해 숫자", "SetNumbers", "fx_numbers")
 	body.add_child(HSeparator.new())
 	body.add_child(_text("전투", 13, MoonTheme.INK2))
-	_check(body, "영주 차례에 멈춤", "SetTurnStop", "battle_turn_stop", "끄면 전투가 멈추지 않고 실시간으로 흐릅니다")
 	_check(body, "약한 전투는 묻지 않고 즉결", "SetInstant", "instant_no_ask", "익숙해진 땅의 보통 무리는 바로 결과가 나옵니다")
-	_check(body, "사냥 접근 건너뛰기", "SetStalk", "stalk_skip", "싸움 전 다가가기 · 숨기 차례 없이 바로 싸웁니다")
 	var run: RunState = _gs().run
 	if run == null or run.territory == null or _where == "title":
 		return

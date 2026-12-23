@@ -74,7 +74,7 @@ func _run() -> void:
 	var pill_mid: float = pill.global_position.x + pill.size.x / 2.0 if pill != null else -1.0
 	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
 	var abilities: Control = scene.find_child("Abilities", true, false)
-	_check(abilities != null and abilities.is_visible_in_tree() and abilities.global_position.y > 590.0 and _button(scene, "Scent") != null and _button(scene, "Home").global_position.y > 590.0, "아래 가운데 능력 묶음 (C-118대로 4개) + [귀환]")
+	_check(abilities != null and abilities.is_visible_in_tree() and abilities.global_position.y > 590.0 and _button(scene, "Scent") != null and _button(scene, "Home").global_position.y > 560.0, "아래 능력 묶음 (C-118대로 4개) + 둥근 [귀환] (C-214: 오른쪽 아래)")
 	NightMapLogic.abilities_override = null  # 기본값 (C-205): 지도 능력을 꺼 둠 → 버튼 묶음이 안 보이고 단축키도 안 먹음
 	scene._refresh()
 	await _frames(2)
@@ -98,7 +98,7 @@ func _run() -> void:
 	_check(badge != null and badge.is_visible_in_tree() and badge_r.position.x < 40.0 and badge_r.end.y <= 648.0 and badge_r.end.y > 600.0
 		and badge.level_label.text == "Lv %d" % int(gs.run.levels.get("lord", 1)) and badge.tooltip_text.begins_with("미라벨 Lv"), "왼쪽 아래 구석에 영주 레벨 패 (C-144, %s · %s)" % [badge_r, badge.tooltip_text if badge != null else "?"])
 	var info_label: Label = scene.find_child("NightInfo", true, false) as Label
-	_check(info_label != null and info_label.text.begins_with("1일 밤") and info_label.tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
+	_check(info_label != null and info_label.text.begins_with("1일 밤") and scene._blood_label.text == str(night.blood_left()) and info_label.tooltip_text.contains("오늘 얻은 것"), "왼쪽 위 작은 줄 (자세한 건 툴팁)")
 	log_button.button_pressed = true
 	await _frames(2)
 	_check(log_panel.visible, "≡ → 기록 창 펼침")

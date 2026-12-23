@@ -5,7 +5,6 @@ extends Node
 ## 저장: 밤 출발 시 자동 저장 (day-cycle.md) → user://save.json. 웹의 localStorage 같은 곳으로,
 ## Windows에서는 %APPDATA%/Godot/app_userdata/<프로젝트 이름>/ 아래에 생긴다.
 
-const ENCOUNTER_DIR: String = "res://data/encounters/"
 ## 새 게임 = 필드 런. 전투만 런(고정 전투 10개)은 빠른 확인용
 const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
 const RUN_PLAN: String = "res://data/run/stage1_run.tres"
@@ -13,7 +12,7 @@ const RUN_PLAN: String = "res://data/run/stage1_run.tres"
 const FIELD_SCENE: String = "res://scenes/field/field.tscn"
 const NIGHT_MAP_SCENE: String = "res://scenes/field/night_map.tscn"
 const FIELD_RULES: String = "res://data/field/rules.tres"
-const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
+const BATTLE_SCENE: String = "res://scenes/battle/dark_battle.tscn"
 const TERRITORY_SCENE: String = "res://scenes/territory/territory.tscn"
 ## 해 질 녘 준비 (screens.md ①): 지역·파티 확인 → 출발(자동 저장) 또는 쉬기
 const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
@@ -45,22 +44,14 @@ var hunters_battle: bool = false
 var field_region_chosen: bool = false
 ## 출발 준비 화면을 영지 갈림길에서 열었나 (C-068: [닫기]로 영지에 돌아감 · 하루는 [출발] 때 닫음)
 var prep_from_territory: bool = false
-## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작). 속도 1 · 2 · 4배
+## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작).
 var battle_auto: bool = false
-var battle_speed: int = 1
-## 켜 둔 전체 명령 (C-156, Stance 값 · 없음 -1): 다음 전투에도 이어짐. 저장 안 함 (게임을 끄면 없음)
-var battle_command: int = -1
-## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 + 3배 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
+## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
 var test_auto: bool = false
-var _test_speed_before: int = 1
 ## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
 const SETTINGS_PATH: String = "user://settings.cfg"
-## 영주 차례에 멈춤 (C-164): 켜면 영주 박자마다 전투가 멈추고 카드 · 공격 · 기다리기를 고름 (기본 켬). 끄면 실시간. settings.cfg에 저장
-var battle_turn_stop: bool = true
 ## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
 var instant_no_ask: bool = false
-## 사냥 접근 건너뛰기 (C-165): 켜면 싸움 전 그림자 차례 없이 바로 전투 (기본 끔). settings.cfg에 저장
-var stalk_skip: bool = false
 var fx_shake: bool = true
 var fx_numbers: bool = true
 var sfx_volume: float = 0.8
@@ -78,15 +69,13 @@ func _ready() -> void:
 	load_settings()
 
 
-## 전투 설정 불러오기 · 저장 (C-124 연출 · C-164 영주 차례에 멈춤)
+## 전투 설정 불러오기 · 저장 (C-124 연출)
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
-	battle_turn_stop = bool(cfg.get_value("battle", "turn_stop", battle_turn_stop))
 	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
-	stalk_skip = bool(cfg.get_value("battle", "stalk_skip", stalk_skip))
 	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	bgm_on = bool(cfg.get_value("audio", "bgm", bgm_on))
@@ -96,9 +85,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS_PATH)
 	cfg.set_value("battle", "shake", fx_shake)
-	cfg.set_value("battle", "turn_stop", battle_turn_stop)
 	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
-	cfg.set_value("battle", "stalk_skip", stalk_skip)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "bgm", bgm_on)
@@ -130,16 +117,11 @@ func guide_wants(id: String) -> bool:
 	return guide_is_on() and not guide_seen(id) and not test_auto
 
 
-## 테스트 자동 켬 / 끔 (C-177): 켜면 전투 속도 3배, 끄면 켜기 전 속도로. 내보낸 게임에선 안 켜짐
+## 테스트 자동 켬 / 끔 (C-177): 내보낸 게임에선 안 켜짐
 func set_test_auto(on: bool) -> void:
 	if on == test_auto or (on and not OS.is_debug_build()):
 		return
 	test_auto = on
-	if on:
-		_test_speed_before = battle_speed
-		battle_speed = 3
-	else:
-		battle_speed = _test_speed_before
 
 
 ## 처음 하는 일 안내 하나: 켰고 처음이면 세바스 대화창 (게임 멈춤) → 닫히면 then → 고리 15초.
@@ -391,28 +373,3 @@ func end_run() -> void:
 	night_map = null
 	field_encounter = null
 
-
-# ── 테스트 전투 ───────────────────────────────────────
-
-## 1단계 테스트 전투 목록 (파일 이름 순: stage1_01, stage1_02 …)
-func list_encounters() -> Array[EncounterData]:
-	var list: Array[EncounterData] = []
-	var names: PackedStringArray = DirAccess.get_files_at(ENCOUNTER_DIR)
-	names.sort()
-	for file_name in names:
-		# 내보낸 게임에서는 .tres가 .tres.remap으로 바뀌어 있다
-		var path: String = ENCOUNTER_DIR + file_name.trim_suffix(".remap")
-		if path.ends_with(".tres"):
-			var encounter: EncounterData = load(path) as EncounterData
-			if encounter != null:
-				list.append(encounter)
-	return list
-
-
-## 목록에서 다음 전투. 마지막이면 null
-func next_encounter(current: EncounterData) -> EncounterData:
-	var list: Array[EncounterData] = list_encounters()
-	var index: int = list.find(current)
-	if index == -1 or index + 1 >= list.size():
-		return null
-	return list[index + 1]

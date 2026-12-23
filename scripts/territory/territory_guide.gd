@@ -11,6 +11,8 @@ const GOLD: Color = Color(1.0, 0.85, 0.35)
 const SHADE: Color = Color(0, 0, 0, 0.55)
 ## 처음 안내 조건을 살피는 간격 (실제 초)
 const CHECK_SECONDS: float = 0.5
+## 1장이 끝난 뒤 갈림길 고리가 남는 초 (임시 값, C-004): 그동안 다른 처음 안내는 기다림
+const GATE_RING_SECONDS: float = 60.0
 ## 자원 바에 처음부터 있는 자원: 이것 말고 처음 얻으면 first_new_resource
 const START_RESOURCES: Array[String] = ["blood", "gold", "wood", "stone", "food"]
 ## 처음 다 지으면 안내가 뜨는 건물 → 안내 id
@@ -35,6 +37,7 @@ var _last_id: String = ""
 var _check_wait: float = 0.0
 ## 해낸 단계의 대사 (done_say): 다음 단계 대사 앞에 붙여 한 대화창으로 (대화창이 겹치면 앞의 것이 닫히니)
 var _pending_say: Array[String] = []
+var _lead_gate: bool = false
 
 
 func setup(p_scene: Node) -> void:
@@ -66,8 +69,8 @@ func setup(p_scene: Node) -> void:
 	_say_label.custom_minimum_size = Vector2(260, 0)
 	_say_label.add_theme_color_override("font_color", Color(0.9, 0.85, 1.0))
 	_say.add_child(_say_label)
-	# 꼭 따라가기 동안 처음 안내는 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and hard_active()
+	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene._leaving)
 
 
 func _exit_tree() -> void:
@@ -83,6 +86,15 @@ func set_on(on: bool) -> void:
 	_refresh()
 
 
+## 갈림길 고리가 떠 있는데 다른 곳을 누름 = 낮을 더 쓰기로 함: 기다리던 처음 안내를 다시 보여 줌
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or not _lead_gate or _gs().guide_busy():
+		return
+	if not scene.portal_rect().grow(8.0).has_point(click.position):
+		_lead_gate = false
+
+
 ## 화면이 알려 주는 일 (일 · 집 고르기 버튼을 눌렀음)
 func note(kind: String) -> void:
 	_notes[kind] = true
@@ -90,6 +102,24 @@ func note(kind: String) -> void:
 
 func is_done(id: String) -> bool:
 	return _t.guide_done.has(id)
+
+
+## 1장이 끝나고 갈림길 고리로 밤을 가리키는 중인가 (다른 처음 안내가 이 고리를 덮지 않게)
+func _leading_to_gate() -> bool:
+	return _lead_gate and (_gs().first_guide.busy() or _gs().first_guide.ringing())
+
+
+## 카메라를 갈림길로 옮기고 (아래 바 · 건물 창에 안 가리게) 세바스 대사 → 갈림길 고리
+func lead_to_gate(lines: Array[String]) -> void:
+	if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD]:
+		scene._set_mode(scene.Mode.SELECT)
+	scene._tabs.toggle("")
+	if scene._selection_open():
+		scene._close_selection()
+	var portal: Rect2i = _t.map.portal_rect()
+	scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
+	_lead_gate = true
+	_gs().first_guide.say_ring(lines, func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2(), GATE_RING_SECONDS)
 
 
 ## 1일 꼭 따라가기 중인가
@@ -143,8 +173,9 @@ func _refresh() -> void:
 		break
 	if step.is_empty():
 		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사 (C-150: 아가씨 식사 · 고리 = 갈림길 15초)
-			_gs().first_guide.say_ring(_pending_say.duplicate(), func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
+			var lines: Array[String] = _pending_say.duplicate()
 			_pending_say.clear()
+			lead_to_gate(lines)
 		_hide_all()
 		return
 	if String(step.id) != _last_id:
@@ -495,6 +526,10 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 ## 영지에서 살피는 처음 안내 (CHECK_SECONDS마다). 창이 떠 있거나 하루가 끝났으면 쉼. 안내를 꺼 둔 동안 일어난 일도 본 것으로 (_gs().first)
 func _check_firsts() -> void:
 	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene):
+		return
+	if scene._leaving:  # 이미 떠나는 중 (낮에 갈림길 「예」): 「갈림길을 누르십시오」는 안 함
+		if not _t.guide_done.has("first_departure") and scene.gate_lit():
+			_gs().guide_mark("first_departure")
 		return
 	if scene.portal_open():  # 해 질 녘 갈림길 횃불이 켜짐 (보고 창을 닫은 뒤)
 		_first("first_departure", func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())

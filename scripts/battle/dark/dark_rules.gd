@@ -41,6 +41,9 @@ extends Resource
 @export var snatch_cooldown: float = 3.0
 ## 낚아채기 피해 = 영주 공격력 × N (방어 무시)
 @export var snatch_power: float = 2.0
+## 참았다 낚아채기: 재사용이 끝난 뒤 안 쓰고 참으면 낚아채기 피해가 점점 세짐. 다 찼을 때 더해지는 배율 (1.0 = 최대 ×2, 0 = 없음) · 다 차는 데 걸리는 초
+@export var snatch_wait_max: float = 0.0
+@export var snatch_wait_seconds: float = 3.0
 ## 클릭 반지름 (화면이 이 안의 가장 가까운 적을 고름)
 @export var snatch_click_radius: float = 26.0
 ## 어둠 속에서 맞히면 + · 그 타격으로 쓰러뜨리면 (합쳐서) +
@@ -125,6 +128,10 @@ extends Resource
 @export var strong_atk_mult: float = 0.6
 @export var gate_hp_mult: float = 0.25
 @export var gate_atk_mult: float = 0.5
+## 자리마다 따로 정한 배율 [HP, 공격력] (밤 지도 자리 id → 배율). 없는 자리는 위의 strong_* · gate_* 값
+@export var strong_site_mult: Dictionary = {}
+## 밤의 보통 전투 (스위치 종류 night)에서만 곱하는 적별 배율 [HP, 공격력] (적 id → 배율). 강한 몹 · 결전 · 방어전 · 서장에는 안 걸림
+@export var night_unit_mult: Dictionary = {}
 @export var finale_hp_mult: float = 0.5
 @export var finale_atk_mult: float = 0.6
 ## 핵심부 결전 (연속 3)의 무대 틀 (판마다 어둠이 좁아짐)
@@ -149,18 +156,21 @@ extends Resource
 ## 성 앞 방어의 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함)
 @export var crusade_hp_mult: float = 1.0
 @export var crusade_atk_mult: float = 1.0
+## 반격 방어전 (C-119)만의 적 배율 [HP, 공격력]. 교단의 진격은 위의 crusade_* 값
+@export var counter_hp_mult: float = 1.0
+@export var counter_atk_mult: float = 1.0
 ## 낮 사건 전투: 그 자리에서 챙기는 지닌 피 (창고에서, 있는 만큼)
 @export var day_carry: int = 5
 
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
 @export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}
-@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.4], "w_t2": [0.3, 0.4], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
+@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
 ## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 3초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 (2)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 (1)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
+@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 3초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
 ## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
 @export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
 @export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
@@ -169,6 +179,8 @@ extends Resource
 ## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
 @export var lord_hunt_hit_mult: float = 1.0
 @export var lord_hunt_interval_mult: float = 1.0
+## 처음부터 영주 혼자인 전투 (먼저 공격): 적이 이 초 뒤 영주를 알아채고 달려듦 (동료가 있으면 unnoticed_seconds · 선제 · 기습은 그대로)
+@export var solo_unnoticed: float = 1.5
 
 @export_group("영주 스킬 15 (3-1, 전부 임시 값. 지닌 피 값 · 재사용은 skills.csv)")
 ## 달 가리기: 반지름 · 초 (밤안개는 연기 값 smoke_radius · smoke_seconds)

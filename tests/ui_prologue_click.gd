@@ -194,6 +194,27 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
+## 서장 전투 1: 첫 낚아채기 전까지 시간이 멈추고 고리로 가리킴 · 안 배운 버튼은 숨김
+func _first_fight(gs: Node) -> void:
+	print("[서장 전투 1: 누를 곳]")
+	var saved: EncounterData = gs.field_encounter
+	gs.field_encounter = gs.run.night_encounter({"enemies": ["wolf", "wolf"], "enemy_level": 1, "initiative": FieldLogic.Initiative.PLAYER_FIRST,
+		"dark_kind": "prologue", "dark_stage": "pro_wolves", "dark_mult": [0.3, 0.6], "lesson": 1})
+	change_scene_to_file("res://scenes/battle/dark_battle.tscn")
+	await create_timer(0.8).timeout
+	await _close_sebas(gs)
+	await create_timer(0.5).timeout
+	var battle: Node = current_scene
+	var logic: DarkBattleLogic = battle.get("_logic")
+	var mark: DarkUnit = battle.call("first_target")
+	_check(logic.time == 0.0 and mark != null, "첫 낚아채기 전: 시간 멈춤 · 금색 고리 (%.1f초)" % logic.time)
+	_check(not battle.find_child("Skills", true, false).visible and not battle.find_child("Items", true, false).visible and not battle.find_child("SubdueButton", true, false).visible, "안 배운 버튼은 숨김 (스킬 · 아이템 · 제압)")
+	battle.call("_click_stage", mark.pos)
+	await create_timer(0.5).timeout
+	_check(logic.snatches == 1 and logic.time > 0.0 and battle.call("first_target") == null, "고리의 늑대를 누르면 낚아채고 시간이 흐름")
+	gs.field_encounter = saved
+
+
 ## 새 전투 화면으로 「몰린 사냥꾼」을 끝까지 (C-203 6-1): 전투 앞 글 → 안내 문장 → 「낚아채기만」으로 이김 → 결과 창의 서약 글 → 밤 지도 → 브람 동행
 func _dark_scene_part(gs: Node) -> void:
 	print("[새 전투 화면: 몰린 사냥꾼]")
@@ -203,9 +224,15 @@ func _dark_scene_part(gs: Node) -> void:
 	gs.night_map = null
 	change_scene_to_file(gs.field_scene())
 	await _frames(10)
-	await _close_sebas(gs)
-	await _close_sebas(gs)
+	for z in 40:  # 장 제목 (1.5초) → 세바스 → 처음 안내
+		await create_timer(0.1).timeout
+		var night_say: String = await _close_sebas(gs)
+		_check(not night_say.contains("카드"), "밤 지도 안내에 옛 전투 말 (카드)이 없음 (%s)" % night_say.left(20)) if night_say != "" else null
 	var night: NightMapLogic = gs.night_map
+	await _first_fight(gs)
+	change_scene_to_file(gs.field_scene())
+	await _frames(10)
+	await _close_sebas(gs)
 	_check(gs.run.carried_blood == DarkBattleLogic.load_rules().prologue_carry, "서장 밤: 지닌 피 3을 챙긴 채")
 	night.flags["opening:p_wolves"] = true
 	night.flags["clue:west_tutorial:1"] = true
@@ -227,6 +254,11 @@ func _dark_scene_part(gs: Node) -> void:
 	battle.set("_intro_left", 0.01)
 	await _frames(3)
 	_check(line != null and line.text.contains("동료는 알아서"), "몇 초 뒤 안내 문장으로 바뀜")
+	var whisper: int = -1
+	for i in logic.lord_skills.size():
+		if logic.lord_skills[i].id == "dh_whisper":
+			whisper = i + 1
+	_check(not line.text.contains("{") and (whisper < 0 or line.text.contains("속삭임 (%d번)" % whisper)), "안내의 스킬 번호 = 화면 칸 번호 (%s)" % line.text.left(40))
 	await _close_sebas(gs)
 	logic.ai_policy = DarkTypes.Policy.SNATCH_ONLY
 	logic.run_to_end(600.0)

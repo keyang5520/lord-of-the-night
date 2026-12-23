@@ -5,7 +5,7 @@ extends Control
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
 ## 글을 한 장씩 넘기고, 끝에 [메뉴로] (진 판은 저장을 지움 = 1막 처음부터 · 이긴 판의 저장은 그대로)
 
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
 var _lines: PackedStringArray = []
 var _index: int = 0

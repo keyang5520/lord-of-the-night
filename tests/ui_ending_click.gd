@@ -48,7 +48,7 @@ func _run() -> void:
 	_check(gs.has_save(), "이긴 판의 저장은 그대로")
 	next.pressed.emit()
 	await _frames(10)
-	_check(current_scene.scene_file_path == "res://scenes/battle/battle_select.tscn", "[메뉴로] → 메뉴")
+	_check(current_scene.scene_file_path == "res://scenes/ui/title.tscn", "[메뉴로] → 메뉴")
 	print("[케일 남작령 결전 승리 엔딩 (C-132)]")
 	gs.start_new_run()
 	gs.run.prologue = false
@@ -94,7 +94,7 @@ func _run() -> void:
 	_check(next.text.contains("1막 처음부터"), "마지막 장: [메뉴로 (1막 처음부터)]")
 	next.pressed.emit()
 	await _frames(10)
-	_check(current_scene.scene_file_path == "res://scenes/battle/battle_select.tscn" and gs.run == null, "메뉴로 · 런 없음")
+	_check(current_scene.scene_file_path == "res://scenes/ui/title.tscn" and gs.run == null, "메뉴로 · 런 없음")
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

@@ -205,8 +205,6 @@ var blood_return_left: int = 1
 var scent_left: int = 1
 var shadow_ready: bool = false
 var scent_used: bool = false
-## 사냥 접근 (C-165): 이 밤 목격자를 놓친 영지 (realm → true) → 그 영지 접근 들킴 바 시작 +
-var witness_lost: Dictionary = {}
 ## 사냥 연쇄 (C-118): 지금 연쇄 수 (0~chain_max) · 방금 전투를 이겼나 (바로 다음 이동이 옆 칸 전투 핀이면 이어짐)
 var chain: int = 0
 var chain_hot: bool = false
@@ -3939,7 +3937,7 @@ func use_scout() -> String:
 	return _say("박쥐들이 흩어졌다 돌아왔다. 두 칸 안의 자리 %d곳이 드러나고 핀 %d개의 속이 보인다. (+%d분 · 영지 피 −%d)" % [found, seen, rules.bat_scout_minutes, rules.bat_scout_blood])
 
 
-## 그림자 걸음 (C-118): 켜 두면 다음 전투 핀 칸에서 고름 — 건너뛰고 지나감 (move_to plan "sneak", 핀은 남음) 또는 기습 (사냥 접근 C-165에서 들킴 바가 안 오름, 접근이 없으면 바로 선제).
+## 그림자 걸음 (C-118): 켜 두면 다음 전투 핀 칸에서 고름 — 건너뛰고 지나감 (move_to plan "sneak", 핀은 남음) 또는 기습 (바로 선제).
 ## 켤 때 영지 피. 다시 누르면 취소 (피 · 횟수 돌려받음)
 func use_shadow() -> String:
 	if returned or is_waiting_battle() or not map_on():
@@ -4043,7 +4041,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		initiative = FieldLogic.Initiative.ENEMY_FIRST
 	if pin.kind == "caravan" and bool(pin.get("ahead", false)) and index == 0:  # 상단을 앞질러 기다림: 기습 (C-053)
 		initiative = FieldLogic.Initiative.AMBUSH
-	var shadow: bool = shadow_ready  # 그림자 걸음 (C-118): 사냥 접근이 있으면 들킴 바가 안 오름 (C-165), 없으면 (· 즉결) 바로 선제
+	var shadow: bool = shadow_ready  # 그림자 걸음 (C-118): 바로 선제
 	shadow_ready = false
 	var sus_added: Dictionary = sus.add_extras(site_realm(site), enemies) if pin.kind != "core" and not west_only else {}  # 끄나풀 · 현상금 사냥꾼 (C-161)
 	var lessons: Array = pin.get("lessons", [])
@@ -4082,7 +4080,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		elif kind_switch == "strong":  # 경계 강적 (5칸) · 문지기 (17칸): 새 전투용 적 배율
 			var sr: DarkRules = DarkBattleLogic.load_rules()
 			var gate: bool = String(map.site(site).get("role", "")) == "gate"
-			_battle.dark_mult = [sr.gate_hp_mult if gate else sr.strong_hp_mult, sr.gate_atk_mult if gate else sr.strong_atk_mult]
+			_battle.dark_mult = sr.strong_site_mult.get(site, [sr.gate_hp_mult if gate else sr.strong_hp_mult, sr.gate_atk_mult if gate else sr.strong_atk_mult])
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock
@@ -4091,17 +4089,9 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 			_battle.instant = true
 		else:
 			message.emit("즉결할 수 없는 싸움이 됐다. 직접 싸운다.")
-	var stalk: bool = stalk_ok(pin, int(_battle.lesson)) and not bool(_battle.get("instant", false))  # 사냥 접근 (C-165): 즉결은 건너뜀
-	if String(_battle.get("dark_kind", "")) != "":  # 새 전투에는 사냥 접근이 없음 (전투 자체가 접근, C-203 2-8). 그림자 걸음 = 선제
-		stalk = false
-	if shadow and not stalk:
+	if shadow:
 		initiative = FieldLogic.Initiative.AMBUSH
 		_battle.initiative = initiative
-	if stalk:
-		_battle.stalk = true
-		_battle.shadow = shadow
-		_battle.stalk_alert = stalk_start_alert(enemies, site)
-		_battle.stalk_seed = hash("stalk|%s|%d|%d|%d" % [site, day, minutes, index])
 	if not sus_added.is_empty():
 		_battle.sus = sus_added
 		message.emit("남작의 끄나풀이 섞여 있다!" if not sus_added.has("bounty") else "현상금 사냥꾼이 섞여 있다! 은 단검이 번뜩인다.")
@@ -4117,11 +4107,8 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		_battle.enemy_atk_mult = float(tmult[1])
 	if bool(here.get("dwarf", false)):  # 북 드워프 칸 (C-097): 싸울 때마다 경보 +1
 		_sound_alarm()
-	if stalk:
-		message.emit("숨을 죽이고 무리에 다가간다…" if not shadow else "그림자에 녹아 무리에 다가간다…")
-	else:
-		message.emit({FieldLogic.Initiative.AMBUSH: "그림자 속에서 덮쳤다!", FieldLogic.Initiative.PLAYER_FIRST: "먼저 공격했다!",
-			FieldLogic.Initiative.ENEMY_FIRST: "적이 덮쳐 왔다!"}[initiative])
+	message.emit({FieldLogic.Initiative.AMBUSH: "그림자 속에서 덮쳤다!", FieldLogic.Initiative.PLAYER_FIRST: "먼저 공격했다!",
+		FieldLogic.Initiative.ENEMY_FIRST: "적이 덮쳐 왔다!"}[initiative])
 	changed.emit()
 	battle_requested.emit(_battle)
 
@@ -4156,27 +4143,6 @@ func next_to_held(at: String) -> bool:
 		if flags.has("held:" + other):
 			return true
 	return false
-
-
-## 사냥 접근 (C-165)이 나오는 전투: 보통 전투 핀 (정예가 섞인 무리 · 털기 2번째부터도). 강한 몹 · 결전 · 현상수배 · 빈 칸 작은 기습 ·
-## 손님 (서장 브람) · 서장 · 안내 전투 · 상단을 앞질러 기다림 (이미 기습)은 안 나옴. [자동] · 즉결 · 설정은 전투 화면 · 위에서 건너뜀
-func stalk_ok(pin: Dictionary, lesson: int = 0) -> bool:
-	if pin.is_empty() or west_only or in_tutorial() or lesson != 0:
-		return false
-	if not String(pin.get("kind", "")) in BATTLE_KINDS or String(pin.kind) in ["boss", "core", "wanted", "ambush"] or pin.has("guest") or bool(pin.get("event_battle", false)):
-		return false  # 글 이벤트 · 종족 마을 · 거점 마을 일에서 벌어진 전투 (매복 등)도 접근 없음
-	return not (pin.kind == "caravan" and bool(pin.get("ahead", false)) and int(pin.get("index", 0)) == 0)
-
-
-## 사냥 접근 들킴 바 시작 (%): 정예가 섞인 무리 + · 이 밤 그 영지에서 목격자를 놓쳤으면 +
-func stalk_start_alert(enemies: Array[String], at: String) -> float:
-	var r: BattleRules = load("res://data/battle/rules.tres")
-	var start: float = 0.0
-	if enemies.any(func(id: String) -> bool: return _tier(id) == BattleTypes.Tier.ELITE):
-		start += r.stalk_elite_start
-	if witness_lost.has(site_realm(at)):
-		start += r.stalk_escaped_start
-	return start
 
 
 ## 전투가 끝난 뒤: 이기면 다음 전투로 (남았으면) 또는 핀 끝 (field-play.md 5장). 도망은 없음 (C-051).
@@ -4365,8 +4331,6 @@ func _rout() -> void:
 
 ## 전투 전리품을 이 밤의 전리품에 (이겼을 때 · 새 전투는 빛에 밀려났을 때도 그때까지 쓰러뜨린 몫). reward_items는 "가죽 1" 같은 이름 문자열
 func add_battle_loot(logic: BattleOutcome) -> void:
-	if logic.witness_escaped > 0:  # 사냥 접근 (C-165): 이 밤 그 영지 다음 접근은 들킴 바가 높게 시작
-		witness_lost[site_realm(site)] = true
 	var dark_logic: DarkBattleLogic = logic as DarkBattleLogic
 	if logic.get_result() != BattleOutcome.Result.VICTORY and not (dark_logic != null and logic.get_result() == BattleOutcome.Result.RETREAT):
 		return
@@ -4798,7 +4762,7 @@ func to_dict() -> Dictionary:
 	return {"map": map.resource_path, "day": day, "rage": rage.duplicate(), "rage_gains": rage_gains.duplicate(), "realms_visited": realms_visited.duplicate(), "finale_result": finale_result, "finale_realm": finale_realm, "start_clock": start_clock,
 		"minutes": minutes, "routed": routed, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(),
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "scout_left": scout_left, "shadow_left": shadow_left, "blood_return_left": blood_return_left, "scent_left": scent_left,
-		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "witness_lost": witness_lost.duplicate(), "sun_hits": sun_hits,
+		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
@@ -4914,7 +4878,6 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		night.chain_hot = false
 	night.walked = d.get("walked", {})
 	night.scent_used = bool(d.get("scent_used", false))
-	night.witness_lost = d.get("witness_lost", {}).duplicate()
 	night.sun_hits = int(d.get("sun_hits", 0))
 	night.wins = int(d.get("wins", 0))
 	night.move_mult = float(d.get("move_mult", 1.0))

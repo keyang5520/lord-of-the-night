@@ -3,7 +3,7 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_title_click.gd   (-- --shot=폴더)
 ## 주의: user://save.json을 새로 만든다.
 
-const TITLE: String = "res://scenes/battle/battle_select.tscn"
+const TITLE: String = "res://scenes/ui/title.tscn"
 
 var _failures: int = 0
 var _shot_dir: String = ""

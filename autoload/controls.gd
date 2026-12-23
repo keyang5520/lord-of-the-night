@@ -43,26 +43,21 @@ const DEFAULTS: Dictionary = {
 	"shop_tab": [KEY_TAB],  # 상점 화면: 사기 ↔ 팔기 (C-086, 상점이 열려 있으면 storage_overlay보다 먼저)
 	"open_storage": [KEY_I],  # 창고 창 (C-140, 영지 화면만)
 	"open_journal": [KEY_J],  # 일지 창 (C-141, 영지 · 밤 지도)
-	# 전투 (controls.md 2장, C-051 실시간 · C-164 영주 차례): 카드 1~4 · 피의 기억 5 · 본모습 6 · 아이템 Q · [자동] A · 일시정지 Space · 속도 Tab.
-	# 영주 차례 중: 공격 Space/Enter · 기다리기 W
-	# 동료 지휘 (C-156): 표적 T (= 적 오른쪽 클릭) · 전체 명령 F1 ~ F3 · 지명 = 동료 왼쪽 클릭, 성향 = 동료 오른쪽 클릭, 제압 = 손 아이콘 클릭
+	# 전투 (controls.md 2장, C-203 「어둠 속의 손」): 낚아채기 = 적 왼쪽 클릭 · Enter · 스킬 1~4 · 본모습 6 · 아이템 Q · [자동] A · 일시정지 Space
+	# 표적 T (= 적 오른쪽 클릭) · 태도 F1 · F2
 	"battle_skill_1": [KEY_1],
 	"battle_skill_2": [KEY_2],
 	"battle_skill_3": [KEY_3],
 	"battle_skill_4": [KEY_4],
-	"battle_memory": [KEY_5],  # 피의 기억 칸 (C-126)
 	"battle_true_form": [KEY_6],  # 본모습 (C-128): 갈증 게이지가 가득일 때
 	"battle_item": [KEY_Q],
 	"battle_auto": [KEY_A],
 	"battle_pause": [KEY_SPACE],
-	"battle_attack": [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER],  # 영주 차례 (C-164): 기본 공격 (차례 사이엔 Space = 일시정지)
-	"battle_wait": [KEY_W],  # 영주 차례 (C-164): 기다리기
-	"battle_speed": [KEY_TAB],
-	"battle_target": [KEY_T],  # 표적 고르기 (C-156): 다시 누르면 다음 적
-	"battle_command_1": [KEY_F1],  # 몰아쳐라
-	"battle_command_2": [KEY_F2],  # 지켜라
-	"battle_command_3": [KEY_F3],  # 끊어라
-	# 테스트 전용 (C-177): 에디터에서 돌릴 때만 (OS.is_debug_build). 전투 = 잠금 무시 [자동] + 3배 · 밤 지도 = 자동 사냥. 도움말 표에 안 넣음
+	"battle_attack": [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER],  # 낚아채기 (Space는 일시정지가 먼저)
+	"battle_target": [KEY_T],  # 표적: 커서 아래의 적
+	"battle_command_1": [KEY_F1],  # 태도: 들어가라
+	"battle_command_2": [KEY_F2],  # 태도: 기다려라
+	# 테스트 전용 (C-177): 에디터에서 돌릴 때만 (OS.is_debug_build). 전투 = 잠금 무시 [자동] · 밤 지도 = 자동 사냥. 도움말 표에 안 넣음
 	"debug_auto_hunt": [KEY_F9],
 }
 

@@ -1,5 +1,5 @@
 extends SceneTree
-## 테스트 전용 자동 사냥 키 F9 (C-177): 밤 지도에서 F9 → 혼자 전투 핀으로 가서 [자동] + 3배로 싸우고 결과 창을 넘겨 밤 지도로 돌아옴.
+## 테스트 전용 자동 사냥 키 F9 (C-177): 밤 지도에서 F9 → 혼자 전투 핀으로 가서 [자동]으로 싸우고 결과 창을 넘겨 밤 지도로 돌아옴.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_auto_hunt_click.gd
 
 var _fails: int = 0
@@ -46,7 +46,6 @@ func _until(cond: Callable, n: int) -> bool:
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 테스트는 옛 전투 화면의 🧪 [자동]을 봄. 새 전투 화면도 F9 자동 사냥을 받지만 (dark_battle_scene.gd) 화면 테스트는 아직 없음 (C-203 단계 2)
 	Engine.time_scale = 6.0  # 이동 연출 · 전투 시계를 빨리
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
@@ -59,15 +58,15 @@ func _run() -> void:
 	print("[테스트 자동 사냥 F9 · C-177]")
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and not gs.test_auto, "밤 지도 · 자동 사냥 꺼짐")
 	await _f9()
-	_check(gs.test_auto and gs.battle_speed == 3, "F9 → 자동 사냥 켬 · 전투 속도 3배")
+	_check(gs.test_auto, "F9 → 자동 사냥 켬")
 	var line: Label = current_scene.find_child("TestAutoLine", true, false)
 	_check(line != null and line.visible, "화면 위 한 줄 「🧪 자동 사냥 중」")
-	var reached: bool = await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == "res://scenes/battle/battle.tscn", 1500)
+	var reached: bool = await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn", 1500)
 	_check(reached, "혼자 전투 핀으로 가서 전투 화면")
 	if reached:
 		await _frames(5)
 		var battle: Node = current_scene
-		_check(battle._logic.auto_lord and battle._auto_button.text.begins_with("🧪"), "전투: [자동] 켜짐 (🧪)")
+		_check(battle._auto, "전투: [자동] 켜짐")
 		var back: bool = await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, 6000)
 		_check(back, "결과 창을 혼자 넘기고 밤 지도로 돌아옴")
 		if back:

@@ -1506,10 +1506,6 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.no_enrage = bool(request.get("no_enrage", false)) or String(request.get("dark_stage", "")) != ""  # 사연 전투는 새벽빛 없음
 	encounter.auto_ok = bool(request.get("auto_ok", true))  # 익숙해진 땅 (C-163)
 	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
-	encounter.stalk = bool(request.get("stalk", false))  # 사냥 접근 (C-165)
-	encounter.stalk_alert = float(request.get("stalk_alert", 0.0))
-	encounter.shadow = bool(request.get("shadow", false))
-	encounter.stalk_seed = int(request.get("stalk_seed", 0))
 	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
 	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
@@ -2978,8 +2974,8 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 		encounter.dark_kind = kind
 		encounter.stage = "crusade_yard"
 		encounter.no_enrage = true
-		encounter.enemy_hp_mult = dark_rules.crusade_hp_mult
-		encounter.enemy_atk_mult = dark_rules.crusade_atk_mult
+		encounter.enemy_hp_mult = dark_rules.counter_hp_mult if kind == "counter" else dark_rules.crusade_hp_mult
+		encounter.enemy_atk_mult = dark_rules.counter_atk_mult if kind == "counter" else dark_rules.crusade_atk_mult
 		encounter.carried_blood = carried_blood
 		var full: Array[UnitData] = []  # 웨이브의 적은 옛 다섯 칸에 안 묶임
 		for enemy_id in enemies:

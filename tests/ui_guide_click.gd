@@ -329,6 +329,21 @@ func _run() -> void:
 	_check(gate_clicked or gate_off_screen, "④ 갈림길 고리 → 갈림길을 누르면 면접 (%s)" % ("화면 클릭" if gate_clicked else "갈림길이 화면 밖: 칸 클릭으로"))
 	_check(not guide.holds_clock(), "꼭 따라가기가 끝나면 시계가 흐름")
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
+	await create_timer(0.7).timeout
+	for k in 6:  # 마지막 단계 대사를 닫음 (한 마디씩)
+		if not gs.guide_busy():
+			break
+		await _click(Vector2(576, 560))
+	_check(not scene._selection_open(), "1장 끝 → 건물 창을 닫음 (갈림길이 안 가리게)")
+	var gate_at: Vector2 = scene.portal_rect().get_center()
+	_check(gs.first_guide.ring_rect() == scene.portal_rect() and Rect2(60, 60, 760, 440).has_point(gate_at), "1장 끝 → 갈림길이 화면 안 (아래 바 위) · 고리 = 갈림길 (%s)" % gate_at)
+	await create_timer(0.7).timeout
+	_check(not gs.guide_busy() and gs.first_guide.ringing(), "갈림길 고리가 떠 있는 동안 다른 처음 안내가 덮지 않음")
+	await _click(scene.portal_rect().position + Vector2(40, 16))  # 이정표 그림 위
+	await process_frame
+	_check(ConfirmBox.is_open(), "고리 자리를 누르면 갈림길 확인 창")
+	ConfirmBox.close_any()
+	guide._lead_gate = false  # 여기선 낮을 더 씀
 	print("[처음 하는 일]")
 	await create_timer(0.7).timeout
 	await _close_dialogs(gs)

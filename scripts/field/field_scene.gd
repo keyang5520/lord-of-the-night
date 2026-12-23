@@ -6,9 +6,8 @@ extends Node2D
 ## 조작 (controls.md 1장, 액션 이름은 autoload/controls.gd): WASD·방향키 이동, E 조사(보스 앞이면 전투),
 ## 1 어둠 걸음 · 2 박쥐 변신 · 3 피 냄새, M 지도. 마우스만으로도 전부: 클릭 이동·조사, 오른쪽 아래 능력 버튼
 
-const BATTLE_SCENE: String = "res://scenes/battle/battle.tscn"
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
 ## 마름모 반 너비·반 높이 (화면 픽셀): 도트 타일 32×16 (반 너비 16)의 2배
 const ART_SCALE: float = 2.0
@@ -344,7 +343,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 	_leaving = true
 	GameState.field_encounter = _run.make_field_encounter(request.enemies, request.enemy_level, request.initiative)
 	await get_tree().create_timer(0.6).timeout
-	get_tree().change_scene_to_file(BATTLE_SCENE)
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
 func _check_sun() -> void:

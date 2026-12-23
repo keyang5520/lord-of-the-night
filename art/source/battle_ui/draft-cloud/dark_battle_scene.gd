@@ -1,0 +1,1289 @@
+class_name DarkBattleScene
+extends Control
+## 새 전투 「어둠 속의 손」 화면 (C-203 2-13). 규칙은 DarkBattleLogic에 맡기고, 여기서는 시간 흘리기 · 칸 놓기 · 입력만 한다.
+## 무대 그림은 DarkStageView, 칸 하나하나의 그림은 DarkHud (C-215).
+## 웹으로 치면: 로직 = 스토어, 이 씬 = requestAnimationFrame 루프 + 캔버스 (DarkStageView._draw) + 그 위에 뜬 HUD.
+## 노드는 전부 코드로 만든다. 자리는 시안 (art/source/battle_ui/) 그대로: 768 × 432 도트 = 창 1152 × 648의 1.5배.
+## 동료 카드: 올리면 무대에 고리 + 재주 설명. 물약 · 서약의 잔을 고르는 중이면 누른 동료에게 씀 (같은 버튼을 또 누르면 알아서).
+## 조작 (InputMap 액션, controls.md): 적 왼쪽 클릭 · battle_attack (Enter) = 낚아채기 · battle_skill_1~4 = 스킬 · battle_pause = 일시정지 · ui_cancel · 오른쪽 클릭 = 조준 취소. 조준 중이 아니면 ui_cancel = 일시정지 메뉴.
+## 게임의 모든 전투가 이 화면. 테스트 전투면 끝나고 타이틀로.
+
+const SELECT_SCENE: String = "res://scenes/ui/title.tscn"
+const SKILL_ACTIONS: Array[String] = ["battle_skill_1", "battle_skill_2", "battle_skill_3", "battle_skill_4"]
+
+const RED := Color("ff6b7a")
+const EYE := Color("ff3b52")
+const GOLD := Color("ffd76b")
+const TEXT_DIM := Color("a79db3")
+## 아래 스킬 칸 네 개의 x · 공통 y (도트) · 조준 중이면 칸이 올라오는 높이
+const SKILL_X: Array[float] = [247.0, 299.0, 418.0, 470.0]
+const SKILL_Y: float = 366.0
+const SKILL_LIFT: float = 5.0
+const FACE_BY_NAME: Dictionary = {"브람": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
+## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (전투 시간 초, run_to_end와 같음)
+const AI_FINISH_SECONDS: float = 900.0
+
+var encounter: EncounterData
+var _logic: DarkBattleLogic
+var _paused: bool = false
+var _over: bool = false
+## 조준 중인 스킬 (대상을 찍어야 하는 스킬을 누른 뒤). null이면 낚아채기
+var _aim: SkillData = null
+## 모아 둔 시간 (dark.tick마다 step 한 번)
+var _accum: float = 0.0
+## 마우스가 무대 위에 있나 · 무대 좌표
+var _mouse_on: bool = false
+var _mouse_stage: Vector2 = Vector2(-99, -99)
+## 떠오르는 글 · 연출: {kind, pos, text, color, life, total}
+var _fx: Array[Dictionary] = []
+
+var _stage_view: DarkStageView
+var _dawn_bar: DarkHud.Art
+var _dawn_label: Label
+var _notice: Label
+var _hint: Label
+## 못 쓰는 이유를 잠깐 띄우는 줄 (아래 칸들 위)
+var _toast: Label
+## 안내 줄의 바탕: 조준 중 (금색 띠) · 평소 (없음). 매 프레임 다시 그릴 그림 칸들
+var _aim_box: StyleBoxFlat
+var _plain_box := StyleBoxEmpty.new()
+var _painted: Array[Control] = []
+## 붙는 자리 6곳 (왼쪽 위 tl · 가운데 위 tc · 오른쪽 위 tr · 아래 bl bc br): 창 비율이 달라도 그 귀퉁이에 붙음
+var _corners: Dictionary = {}
+var _foe_line: DarkHud.Art
+var _witness: DarkHud.Art
+var _orders: HBoxContainer
+var _lord_panel: DarkHud.Art
+var _blood_box: HBoxContainer
+var _blood_label: Label
+var _snatch_ring: DarkHud.Art
+var _skill_buttons: Array[Button] = []
+## 동료 → 카드 버튼 · 얼굴 그림. 지금 커서가 올라간 카드의 동료 (없으면 null) · 그 설명 상자
+var _ally_cards: Dictionary = {}
+var _ally_faces: Dictionary = {}
+var hover_ally: DarkUnit = null
+var _ally_tip: Label
+var _pause_label: Label
+var _result: PanelContainer
+## 영주 HP 바 (C-204) · 맞았을 때 화면 가장자리 붉은 번쩍 남은 초
+var _lord_bar: DarkHud.Art
+var _lord_label: Label
+var _hurt_flash: float = 0.0
+var _hurt_rect: ColorRect
+## 조준 중인 아이템 (적 · 자리를 찍어야 하는 것) · [자동] (영주 AI 「조심스러운 손」이 대신 손을 씀. 익숙해진 땅에서만)
+var _aim_item: ItemData = null
+var _auto: bool = false
+var _auto_button: Button
+## AI 자동전투로 한 번에 계산하는 중 (연출 · 세바스 한 마디를 안 띄움)
+var _quick: bool = false
+var _hold_button: Button
+var _subdue_button: Button
+var _item_box: Control
+## 한 획 (끌어 긋기): 끄는 중인가 · 시작 자리. 갈증 게이지 · 본모습 버튼 (6번 키)
+var _line_on: bool = false
+## 서장 안내 문장 (무대 위 한 줄) · 「몰린 사냥꾼」 전투 앞 글이 떠 있는 남은 초
+const INTRO_SECONDS: float = 5.0
+var _lesson_label: Label
+var _lesson_text: String = ""
+## 서장 전투 번호 (1 ~ 4, 0 = 서장 아님): 아직 안 배운 버튼은 숨김
+var _lesson_no: int = 0
+## 서장 전투 1: 처음 낚아챌 때까지 시간이 멈춰 있음 (무엇을 누를지 고리로 가리킴)
+var _first_wait: bool = false
+var _skills_box: Control
+var _intro_left: float = 0.0
+var _line_from: Vector2 = Vector2.ZERO
+var _form_button: Button
+
+
+func _ready() -> void:
+	var run: RunState = GameState.run
+	if GameState.selected_encounter != null:
+		encounter = GameState.selected_encounter
+	elif run != null and GameState.field_encounter != null:
+		encounter = GameState.field_encounter
+	if encounter == null:  # 씬만 따로 열었을 때 (F6): 첫 테스트 전투
+		encounter = load("res://data/encounters/dark/test_east_camp.tres")
+	if run != null and GameState.hunters_battle and encounter == GameState.field_encounter:  # 성 앞 방어 (교단의 진격 · 반격, 6-3)
+		_logic = run.dark_defense(encounter)
+		_logic.wave_cleared.connect(func(_index: int) -> void:
+			GameState.run.hunters_battle_done(BattleOutcome.Result.VICTORY)  # 웨이브를 넘길 때마다 저장 (중단하면 그 웨이브 처음부터)
+			GameState.save_run())
+	else:
+		_logic = run.dark_battle(encounter) if run != null and encounter == GameState.field_encounter else DarkBattleLogic.from_encounter(encounter, run)
+	_logic.rng.randomize()
+	_auto = _in_night() and ((encounter.auto_ok and GameState.battle_auto) or GameState.test_auto)  # [자동] (2-11): 「익숙해진 땅」 잠금 규칙 그대로. 테스트 자동 사냥 (F9, C-177)은 잠금 무시
+	_build_ui()
+	_connect_fx()
+	_logic.start()
+	_refresh()
+	if _in_night() and _logic.stage_units.any(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and _logic.can_subdue(u)):
+		GameState.first("first_subdue", "SubdueButton")  # 제압할 수 있는 사람 적이 처음 나옴
+
+
+# ── 화면 만들기 ───────────────────────────────────────
+
+func _build_ui() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := ColorRect.new()
+	background.color = Color(0.05, 0.04, 0.08)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	_stage_view = DarkStageView.new()  # 무대: 화면 전체
+	_stage_view.name = "Stage"
+	_stage_view.scene = self
+	_stage_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage_view.mouse_default_cursor_shape = Control.CURSOR_CROSS
+	_stage_view.gui_input.connect(_on_stage_input)
+	_stage_view.mouse_exited.connect(func() -> void: _mouse_on = false)
+	add_child(_stage_view)
+
+	for spot: Array in [["tl", 0.0, 0.0], ["tc", 0.5, 0.0], ["tr", 1.0, 0.0], ["bl", 0.0, 1.0], ["bc", 0.5, 1.0], ["br", 1.0, 1.0]]:
+		var corner := Control.new()
+		corner.anchor_left = spot[1]
+		corner.anchor_right = spot[1]
+		corner.anchor_top = spot[2]
+		corner.anchor_bottom = spot[2]
+		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(corner)
+		_corners[spot[0]] = corner
+	_build_top()
+	_build_lord()
+	_build_items()
+	_build_skills()
+	_build_allies()
+
+	_hint = _line_label("HintLabel", DarkHud.INK)
+	_aim_box = _line_box(GOLD)
+	_center(_hint, "tc", 46.0)
+	_toast = _line_label("ToastLabel", RED)
+	_toast.add_theme_stylebox_override("normal", _line_box(RED))
+	_toast.visible = false
+	_center(_toast, "bc", 322.0)
+	for node: Node in find_children("*", "Control", true, false):
+		if node is DarkHud.Art or node is DarkHud.ArtButton:
+			_painted.append(node)
+
+	_hurt_rect = ColorRect.new()
+	_hurt_rect.name = "HurtFlash"
+	_hurt_rect.color = Color(0.8, 0.05, 0.1, 0.0)
+	_hurt_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hurt_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hurt_rect)
+	_pause_label = Label.new()
+	_pause_label.name = "PauseLabel"
+	_pause_label.text = "일시정지 — Space로 계속 (멈춘 동안은 볼 수만 있어요)"
+	_pause_label.add_theme_font_override("font", DarkHud.font("t"))
+	_pause_label.add_theme_font_size_override("font_size", DarkHud.font_size("t"))
+	_pause_label.add_theme_color_override("font_color", GOLD)
+	_pause_label.add_theme_stylebox_override("normal", _line_box(GOLD))
+	_pause_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_pause_label.position.y = 150
+	_pause_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_pause_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pause_label.visible = false
+	add_child(_pause_label)
+	# 서장 안내 문장 (C-203 6-1): 무대 위 한 줄. 「몰린 사냥꾼」이면 전투 앞 글을 먼저 몇 초 보여 줌
+	var lesson_text: String = _lesson_line(_logic.lesson)
+	if lesson_text != "" or encounter.intro == "bram_rescue":
+		_lesson_label = Label.new()
+		_lesson_label.name = "LessonLine"
+		_lesson_label.add_theme_font_override("font", DarkHud.font("t"))
+		_lesson_label.add_theme_font_size_override("font_size", DarkHud.font_size("t"))
+		_lesson_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+		_lesson_label.add_theme_stylebox_override("normal", _line_box(Color(DarkHud.SILVER, 0.8)))
+		_lesson_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lesson_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_lesson_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_lesson_label.position.y = 58
+		_lesson_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lesson_text = lesson_text
+		_intro_left = INTRO_SECONDS if encounter.intro == "bram_rescue" else 0.0
+		_lesson_label.text = "\n".join(_logic.dark.prologue_bram_before) if _intro_left > 0.0 else lesson_text
+		add_child(_lesson_label)
+	_setup_lesson()
+
+
+## 도트 자리 (768 × 432 그림에서의 왼쪽 위 · 크기)에 놓음. corner = 붙는 귀퉁이
+func _place(node: Control, corner: String, x: float, y: float, w: float, h: float) -> void:
+	node.position = Vector2(x - {"l": 0.0, "c": 384.0, "r": 768.0}[corner[1]], y - (432.0 if corner[0] == "b" else 0.0)) * DarkHud.U
+	node.size = Vector2(w, h) * DarkHud.U
+	(_corners[corner] as Control).add_child(node)
+
+
+## 가운데 정렬로 떠 있는 한 줄 (글 길이만큼 양옆으로 늘어남)
+func _center(label: Label, corner: String, y: float) -> void:
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.position = Vector2(0, y - (432.0 if corner[0] == "b" else 0.0)) * DarkHud.U
+	(_corners[corner] as Control).add_child(label)
+
+
+func _line_label(node_name: String, color: Color) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.add_theme_font_override("font", DarkHud.font("s"))
+	label.add_theme_font_size_override("font_size", DarkHud.font_size("s"))
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", DarkHud.DARK)
+	label.add_theme_constant_override("outline_size", 4)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _line_box(line: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(DarkHud.PANEL, 0.94)
+	style.border_color = line
+	style.set_border_width_all(2)
+	style.anti_aliasing = false
+	style.set_content_margin_all(7)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	return style
+
+
+## 위: 어디 · 누구 / 새벽까지 / 목격자 · 조작 단추
+func _build_top() -> void:
+	_foe_line = DarkHud.Art.new(func(ci: Control) -> void:
+		var left: int = _logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.hp > 0 and not u.escaped).size()
+		var w: float = ci.size.x / DarkHud.U
+		DarkHud.panel(ci, 0, 0, w, 34)
+		DarkHud.art(ci, DarkHud.GLYPH + "medal_battle.png", 5, 4)
+		DarkHud.text(ci, Vector2(35, 5), encounter.title, DarkHud.INK)
+		DarkHud.text(ci, Vector2(35, 19), "%s · 적 %d" % [_logic.stage.display_name, left], DarkHud.SUB))
+	_foe_line.name = "PlacePanel"
+	var place_w: float = clampf(maxf(DarkHud.text_width(encounter.title), DarkHud.text_width(_logic.stage.display_name + " · 적 00")) + 44.0, 120.0, 250.0)
+	_place(_foe_line, "tl", 8, 6, place_w, 34)
+
+	_dawn_bar = DarkHud.Art.new(func(ci: Control) -> void:
+		DarkHud.dawn(ci, _logic.dawn_seconds_left(), _logic.dawn_from + _logic.dark.stage_width / _logic.dark.dawn_speed))
+	_dawn_bar.name = "DawnBar"
+	_dawn_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dawn_bar.tooltip_text = "새벽빛이 무대를 다 덮으면 빛에 밀려나요 (철수 · 밤 시간 +%d분)" % _logic.dark.retreat_minutes
+	_place(_dawn_bar, "tc", 268, 5, 232, 30)
+	_dawn_label = _line_label("DawnLabel", DarkHud.INK)
+	_center(_dawn_label, "tc", 7.0)
+
+	_witness = DarkHud.Art.new(func(ci: Control) -> void:
+		var seen: bool = _logic.witness_escaped > 0
+		DarkHud.panel(ci, 0, 0, 178, 20, DarkHud.RED if seen else DarkHud.SILVER)
+		DarkHud.art(ci, "ui/eye_" + ("on" if seen else "off"), 6, 5))
+	_witness.name = "WitnessPanel"
+	_place(_witness, "tr", 582, 6, 178, 20)
+	_notice = _line_label("NoticeLabel", DarkHud.INK)
+	_notice.position = Vector2(24, 3) * DarkHud.U
+	_notice.size = Vector2(150, 14) * DarkHud.U
+	_witness.add_child(_notice)
+
+	_orders = HBoxContainer.new()  # 지시 줄: [자동] · 태도 · 제압 · 일시정지
+	_orders.name = "Orders"
+	_orders.alignment = BoxContainer.ALIGNMENT_END
+	_orders.add_theme_constant_override("separation", 3)
+	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_orders, "tr", 440, 29, 320, 16)
+	_auto_button = _order_button("AutoButton", _toggle_auto, func() -> Array:
+		var locked: bool = _in_night() and not encounter.auto_ok
+		return ["자동 잠김" if locked else "자동", "" if locked else "A", _auto, locked])
+	_hold_button = _order_button("HoldButton", func() -> void: _set_hold(not _logic.hold), func() -> Array:
+		return ["기다려라" if _logic.hold else "들어가라", "F1" if _logic.hold else "F2", _logic.hold, not _logic.hold_open])
+	_subdue_button = _order_button("SubdueButton", func() -> void: _logic.set_subdue(not _logic.subdue_mode), func() -> Array:
+		return ["제압 켬" if _logic.subdue_mode else "제압", "", _logic.subdue_mode, false])
+	var pause_button: Button = _order_button("PauseButton", _toggle_pause, func() -> Array: return ["||", "Space", _paused, false])
+	pause_button.text = "일시정지 [Space]"
+	if OS.is_debug_build():  # AI 자동전투 (개발용 임시): 에디터 실행에서만 보임. 오른쪽 위 끝
+		var ai_button: Button = _order_button("AiFinishButton", _ai_finish, func() -> Array: return ["AI 자동전투", "", false, false])
+		ai_button.text = "AI 자동전투"
+		ai_button.tooltip_text = "개발용: 이 전투를 바로 끝까지 계산해 결과로 (영주의 손은 [자동] 「조심스러운 손」 — 스킬을 보통 사람만큼 씀)"
+
+
+## 왼쪽 아래: 영주 (초상 · HP · 지닌 피 · 갈증)
+func _build_lord() -> void:
+	_lord_panel = DarkHud.Art.new(func(ci: Control) -> void:
+		var hot: bool = _logic.lord_exposed > 0.0
+		var line: Color = DarkHud.RED if hot else DarkHud.SILVER
+		DarkHud.panel(ci, 0, 8, 196, 62, line)
+		var lord: BattleUnit = _logic.get_lord()
+		var hurt: bool = hot or (lord != null and lord.hp_ratio() < 0.35)
+		ci.draw_set_transform(Vector2(4, 0) * DarkHud.U)
+		DarkHud.lord_face(ci, "angry" if hurt else "smug", line, _logic.true_form_left > 0.0 or _logic.true_form_block_reason() == "")
+		ci.draw_set_transform(Vector2.ZERO)
+		DarkHud.text(ci, Vector2(64, 13), "드러남!" if hot else "미라벨", DarkHud.RED if hot else DarkHud.INK)
+		if lord != null:
+			DarkHud.bar(ci, 65, 26, 124, 6, lord.hp_ratio(), Color("d0344a"), Color("ff8c98")))
+	_lord_panel.name = "LordPanel"
+	_lord_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_place(_lord_panel, "bl", 6, 356, 196, 70)
+	_lord_label = _line_label("LordHpLabel", DarkHud.SUB)
+	_lord_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lord_label.position = Vector2(110, 13) * DarkHud.U
+	_lord_label.size = Vector2(79, 12) * DarkHud.U
+	_lord_panel.add_child(_lord_label)
+	_lord_bar = DarkHud.Art.new()  # HP 바 자리 (그림은 판이 그림, 여기는 설명만)
+	_lord_bar.name = "LordHpBar"
+	_lord_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_lord_bar.position = Vector2(64, 12) * DarkHud.U
+	_lord_bar.size = Vector2(126, 21) * DarkHud.U
+	_lord_bar.tooltip_text = "영주 HP: 불빛 안에서 낚아채면 잠깐 드러나 그 빛 안의 적에게 맞아요. 0이 되면 쫓겨 돌아와요 (게임 오버 아님)"
+	_lord_panel.add_child(_lord_bar)
+	_blood_box = HBoxContainer.new()
+	_blood_box.name = "BloodVials"
+	_blood_box.add_theme_constant_override("separation", 0)
+	_blood_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	_blood_box.tooltip_text = "지닌 피: 어둠 속에서 낚아채면 차고 (+%d, 쓰러뜨리면 +%d), 스킬에 써요" % [_logic.dark.snatch_gain, _logic.dark.snatch_kill_gain]
+	_blood_box.position = Vector2(65, 36) * DarkHud.U
+	_lord_panel.add_child(_blood_box)
+	for i in _logic.dark.blood_max:
+		var vial := DarkHud.Art.new(func(ci: Control) -> void:
+			var have: int = _logic.carried_blood
+			var spend: int = _logic.skill_cost(_aim) if _aim != null else 0  # 조준 중인 스킬에 들어갈 피는 금색
+			DarkHud.art(ci, "ui/drop_%s" % ("off" if i >= have else ("use" if i >= have - spend else "on")), 1, 0))
+		vial.custom_minimum_size = Vector2(minf(10.0, 104.0 / _logic.dark.blood_max), 11) * DarkHud.U
+		_blood_box.add_child(vial)
+	_blood_label = _line_label("BloodLabel", Color("ff98a0"))
+	_blood_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_blood_label.position = Vector2(160, 35) * DarkHud.U
+	_blood_label.size = Vector2(29, 12) * DarkHud.U
+	_lord_panel.add_child(_blood_label)
+	_form_button = DarkHud.ArtButton.new(func(ci: Button) -> void:
+		DarkHud.thirst(ci, _logic.thirst_ratio(), _logic.true_form_block_reason() == "", _logic.true_form_left))
+	_form_button.name = "TrueFormButton"
+	_form_button.pressed.connect(_use_true_form)
+	_form_button.position = Vector2(63, 51) * DarkHud.U
+	_form_button.size = Vector2(128, 14) * DarkHud.U
+	_lord_panel.add_child(_form_button)
+
+
+## 아이템 칸: 두 개까지는 영주 판 옆, 더 많으면 위로 쌓음
+func _build_items() -> void:
+	_item_box = Control.new()
+	_item_box.name = "Items"
+	_item_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_item_box, "bc", 211, 367, 0, 0)
+	for i in _logic.items.size():
+		var item: ItemData = _logic.items[i]
+		var button := DarkHud.ArtButton.new()
+		button.paint = func(ci: Button) -> void:
+			DarkHud.item(ci, item, int(_logic.item_counts.get(item, 0)), _logic.item_block_reason(item) != "", _aim_item == item, _logic.item_cd if int(_logic.item_counts.get(item, 0)) > 0 else 0.0, i == 0)
+		button.name = "Item_" + item.id
+		button.set_meta("item", item)
+		button.pressed.connect(_press_item.bind(item))
+		button.position = Vector2(0, (i - maxi(_logic.items.size() - 2, 0)) * 30) * DarkHud.U
+		button.size = Vector2(28, 27) * DarkHud.U
+		_item_box.add_child(button)
+
+
+## 가운데 아래: 스킬 1 2 · 낚아채기 · 스킬 3 4
+func _build_skills() -> void:
+	_snatch_ring = DarkHud.Art.new(func(ci: Control) -> void:
+		DarkHud.medal(ci, 1.0 - clampf(_logic.snatch_cd / _logic.dark.snatch_cooldown, 0.0, 1.0), _logic.snatch_cd, _logic.snatch_wait_ratio(), _logic.snatch_wait_mult()))
+	_snatch_ring.name = "SnatchRing"
+	_snatch_ring.mouse_filter = Control.MOUSE_FILTER_STOP
+	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적만 그냥 낚아챌 수 있어요%s" % [BattleOutcome._sec(_logic.dark.snatch_cooldown),
+			"\n참았다 쓰면 %s초에 걸쳐 최대 ×%s까지 세져요 (금색 고리)" % [BattleOutcome._sec(_logic.dark.snatch_wait_seconds), String.num(1.0 + _logic.dark.snatch_wait_max, 1)] if _logic.dark.snatch_wait_max > 0.0 else ""]
+	_place(_snatch_ring, "bc", 344.5, 354.5, 79, 77)
+	_skills_box = Control.new()
+	_skills_box.name = "Skills"
+	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_skills_box, "bc", 0, SKILL_Y, 0, 0)
+	for i in 4:
+		var button := DarkHud.ArtButton.new(_paint_skill.bind(i))
+		button.name = "Skill%d" % (i + 1)
+		button.position = Vector2(SKILL_X[i], 0) * DarkHud.U
+		button.size = Vector2(51, 60) * DarkHud.U
+		if i < _logic.lord_skills.size():
+			button.pressed.connect(_press_skill.bind(i))
+		else:
+			button.text = "%d\n(빈 칸)" % (i + 1)
+			button.disabled = true
+		_skills_box.add_child(button)
+		_skill_buttons.append(button)
+
+
+func _paint_skill(ci: Button, i: int) -> void:
+	if i >= _logic.lord_skills.size():
+		DarkHud.empty_slot(ci, i + 1)
+		return
+	var skill: SkillData = _logic.lord_skills[i]
+	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "number": i + 1, "cost": _logic.skill_cost(skill), "blood": _logic.carried_blood,
+			"cd": float(_logic.skill_cd.get(skill.id, 0.0)), "total": _logic.skill_cooldown(skill), "block": _logic.skill_block_reason(skill), "aiming": _aim == skill})
+
+
+## 오른쪽 아래: 동료 카드
+func _build_allies() -> void:
+	var cards := HBoxContainer.new()
+	cards.name = "Portraits"
+	cards.alignment = BoxContainer.ALIGNMENT_END
+	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var allies: Array[DarkUnit] = _logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
+	var step: float = minf(59.0, 236.0 / maxi(allies.size(), 1))  # 다섯 명부터는 조금씩 겹침
+	cards.add_theme_constant_override("separation", roundi((step - 58.0) * DarkHud.U))
+	var w: float = maxf(allies.size() - 1, 0.0) * step + 58.0
+	_place(cards, "br", 761.0 - w, 358, w, 70)
+	for unit in allies:
+		_ally_faces[unit] = _ally_face(unit)
+		var card := DarkHud.ArtButton.new(func(ci: Button) -> void:
+			DarkHud.ally(ci, unit, _ally_faces[unit], _logic.talent_cooldown(unit), can_pick(unit)))
+		card.name = "Ally_" + unit.data.id
+		card.text = unit.get_display_name()
+		card.custom_minimum_size = Vector2(58, 70) * DarkHud.U
+		card.pressed.connect(_press_ally.bind(unit))
+		card.mouse_entered.connect(func() -> void: hover_ally = unit)
+		card.mouse_exited.connect(func() -> void:
+			if hover_ally == unit:
+				hover_ally = null)
+		cards.add_child(card)
+		_ally_cards[unit] = card
+	_ally_tip = _line_label("AllyTip", DarkHud.INK)
+	_ally_tip.add_theme_stylebox_override("normal", _line_box(DarkHud.SILVER))
+	_ally_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_ally_tip.visible = false
+	_place(_ally_tip, "br", 760, 344, 0, 0)
+
+
+## 동료 얼굴: 이름 있는 동료의 일러스트. 없으면 조합 얼굴 (PortraitArt)
+func _ally_face(unit: DarkUnit) -> Texture2D:
+	var named: String = ""
+	var job: String = ""
+	if GameState.run != null:
+		var h: Dictionary = GameState.run.hunter(unit.data.id)
+		named = String(h.get("named", ""))
+		job = String(h.get("job", ""))
+	if named == "":  # 테스트 전투 · 런 밖: 이름 있는 다섯의 이름이면 그 얼굴
+		named = String(FACE_BY_NAME.get(unit.get_display_name(), ""))
+	var face: Texture2D = DarkHud.tex("ally/" + named) if named != "" else null
+	return face if face != null else PortraitArt.hunter(unit.data.id, named, job)
+
+
+## 안내 문장. {스킬 id}는 지금 그 스킬이 있는 칸 번호로 바꿈 (장착 순서가 바뀌어도 맞게)
+func _lesson_line(id: String) -> String:
+	var text: String = String(_logic.dark.prologue_lines.get(id, ""))
+	for i in _logic.lord_skills.size():
+		text = text.replace("{%s}" % _logic.lord_skills[i].id, str(i + 1))
+	var unset := RegEx.create_from_string(" ?\\(\\{\\w+\\}번\\)")  # 칸에 없는 스킬은 번호를 뺌
+	return unset.sub(text, "", true)
+
+
+## 서장 전투 (6-1): 배우는 순서대로 버튼이 하나씩 보임 — 1 낚아채기 · 2 아이템 · 3 스킬 (+ 동료 태도) · 4 갈증
+func _setup_lesson() -> void:
+	if not _logic.lesson.begins_with("tutorial_") or _logic.kind != "prologue":
+		return
+	_lesson_no = int(_logic.lesson.trim_prefix("tutorial_"))
+	_auto_button.visible = not _in_night() or encounter.auto_ok
+	_subdue_button.visible = false  # 서장엔 사람 적이 없음
+	_item_box.visible = _lesson_no >= 2
+	_skills_box.visible = _lesson_no >= 3
+	_hold_button.visible = _lesson_no >= 3
+	_form_button.visible = _lesson_no >= 4
+	for c: Control in [_dawn_label, _dawn_bar, _witness]:  # 새벽빛 · 목격자가 없는 전투 (자리는 그대로)
+		c.modulate.a = 0.0
+	if _lesson_no == 1 and _in_night() and not _auto:
+		_first_wait = true
+		_lesson_label.text = _lesson_line("tutorial_1_wait")
+		_logic.snatched.connect(func(_target: DarkUnit, _lit: bool, _killed: bool) -> void:
+			if _first_wait:
+				_first_wait = false
+				_lesson_label.text = _lesson_text)
+
+
+## 처음 누를 적 (서장 전투 1의 고리): 영주 자리에서 가장 가까운 어둠 속의 적. 없으면 null
+func first_target() -> DarkUnit:
+	if not _first_wait or _over:
+		return null
+	var best: DarkUnit = null
+	for u: DarkUnit in _logic.stage_units:
+		if u.team == BattleUnit.Team.ENEMY and u.on_stage() and _logic.snatch_block_reason(u) == "" and not _logic.unit_lit(u):
+			if best == null or u.pos.distance_to(lord_mark()) < best.pos.distance_to(lord_mark()):
+				best = u
+	return best
+
+
+func _connect_fx() -> void:
+	_logic.hit.connect(func(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary) -> void:
+		if bool(info.get("lord", false)):  # 영주가 맞음 (C-204): 눈 자리에 숫자 + 화면 가장자리 붉은 번쩍
+			_float(lord_mark() + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
+			_fx.append({"kind": "bite", "pos": lord_mark(), "life": 0.35, "total": 0.35})
+			_hurt_flash = 0.45
+			return
+		var unit: DarkUnit = victim as DarkUnit
+		if unit == null:
+			return
+		var color: Color = Color("ffb3a8") if unit.is_ally() else Color("ffe1a8")
+		_float(unit.pos + Vector2(0, -18), "-%d%s" % [amount, "!" if bool(info.get("crit", false)) else ""], color, 0.7)
+		if attacker == null and bool(info.get("snatch", false)):
+			_fx.append({"kind": "claw", "pos": unit.pos, "life": 0.35, "total": 0.35})
+		elif attacker is DarkUnit and (attacker as DarkUnit).ranged:
+			_fx.append({"kind": "shot", "pos": (attacker as DarkUnit).pos, "to": unit.pos, "life": 0.15, "total": 0.15,
+					"color": Color("a9c8ea") if (attacker as DarkUnit).is_ally() else Color("e7b58a")}))
+	_logic.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
+		var u: DarkUnit = unit as DarkUnit
+		if u != null:
+			_float(u.pos + Vector2(0, -34), "쓰러짐" if not u.is_ally() else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1))
+	_logic.snatched.connect(func(target: DarkUnit, lit: bool, _killed: bool) -> void:
+		if lit:
+			_float(target.pos + Vector2(0, -50), "드러났다!", RED, 1.2, "m"))
+	_logic.witnessed.connect(func(list: Array) -> void:
+		if _in_night() and not _quick:  # 처음 본 목격자: 세바스 한 마디 (그동안 전투는 멈춤)
+			GameState.first("first_witness")
+		for u: DarkUnit in list:
+			_float(u.pos + Vector2(0, -36), "봤다!", GOLD, 1.2))
+	_logic.escaped.connect(func(unit: DarkUnit) -> void:
+		var p := Vector2(clampf(unit.pos.x, 70, _logic.dark.stage_width - 70), clampf(unit.pos.y, 50, _logic.dark.stage_height - 20))
+		_float(p, "달아났다 · 의심 +%d" % _logic.dark.witness_suspicion, RED, 1.6))
+	_logic.tracker_arrived.connect(func(unit: DarkUnit) -> void:
+		if _in_night() and not _quick:
+			GameState.first("first_hunter")
+		_float(unit.pos + Vector2(-110, 20), "횃불 든 추적자가 왔다", GOLD, 2.2))
+	_logic.skill_used.connect(func(id: String) -> void:
+		if id == "dh_veil":
+			for fire in _logic.fires:
+				_fx.append({"kind": "bats", "pos": fire.pos, "life": 0.9, "total": 0.9})
+		elif id == "dh_bless":
+			for u in _logic.stage_units:
+				if u.is_ally() and u.on_stage():
+					_float(u.pos + Vector2(0, -34), "+%d" % _logic.dark.bless_heal, Color("9be0a0"), 1.0))
+
+
+func _float(p: Vector2, text: String, color: Color, life: float, size_kind: String = "s") -> void:
+	_fx.append({"kind": "text", "pos": p, "text": text, "color": color, "life": life, "total": life, "size": size_kind})
+
+
+# ── 시간 ──────────────────────────────────────────────
+
+## 지금 시간이 흐르는 비율: 일시정지 0 · 스킬 조준 중 30% · 보통 1
+func time_scale() -> float:
+	if _paused or _over:
+		return 0.0
+	if _first_wait and not _auto:  # 서장 전투 1: 첫 낚아채기를 기다림
+		return 0.0
+	if GameState.first_guide != null and GameState.first_guide.busy():  # 세바스 한 마디가 떠 있는 동안은 멈춤
+		return 0.0
+	if _aim != null and _line_on:  # 한 획을 긋는 동안: 시간 15%
+		return _logic.dark.stroke_time_scale
+	return _logic.dark.aim_time_scale if _aim != null else 1.0
+
+
+func _process(delta: float) -> void:
+	if _intro_left > 0.0 and _lesson_label != null:
+		_intro_left -= delta
+		if _intro_left <= 0.0:
+			_lesson_label.text = _lesson_text
+	var flow: float = delta * time_scale()
+	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
+	for fx in _fx:
+		fx.life = float(fx.life) - (flow if not _over else delta)
+	_fx = _alive_fx()
+	if not _over:
+		_accum += flow
+		var guard: int = 0
+		_logic.ai_policy = DarkTypes.Policy.CAREFUL if _auto else DarkTypes.Policy.NONE
+		while _accum >= _logic.dark.tick and guard < 5:
+			_accum -= _logic.dark.tick
+			guard += 1
+			_logic.step()
+			if _logic.is_over():
+				break
+		if guard >= 5:
+			_accum = 0.0  # 프레임이 밀렸을 때 한꺼번에 몰아 돌리지 않음
+		if _logic.is_over():
+			_finish()
+	_refresh()
+
+
+func _alive_fx() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for fx in _fx:
+		if float(fx.life) > 0.0:
+			out.append(fx)
+	return out
+
+
+# ── 입력 ──────────────────────────────────────────────
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.echo:
+		return
+	if _over:
+		if event.is_action_pressed("ui_accept"):
+			var ok: Button = _result.find_child("ResultOk", true, false) if _result != null else null
+			if ok != null:
+				get_viewport().set_input_as_handled()
+				ok.pressed.emit()
+		return
+	if event.is_action_pressed("battle_pause"):  # Space. battle_attack에도 Space가 있어 먼저 봄 (새 전투에선 Space = 일시정지)
+		get_viewport().set_input_as_handled()
+		_toggle_pause()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _aim != null or _aim_item != null:
+			_cancel_aim()
+		else:
+			_open_menu()
+		return
+	if _paused:  # 멈춘 동안은 볼 수만 있음 (예약 없음)
+		return
+	for i in SKILL_ACTIONS.size():
+		if event.is_action_pressed(SKILL_ACTIONS[i]):
+			get_viewport().set_input_as_handled()
+			_press_skill(i)
+			return
+	if event.is_action_pressed("battle_true_form"):  # 본모습 (6): 갈증 게이지가 가득일 때
+		get_viewport().set_input_as_handled()
+		_use_true_form()
+		return
+	if event.is_action_pressed("battle_auto"):
+		get_viewport().set_input_as_handled()
+		_toggle_auto()
+		return
+	if event.is_action_pressed("battle_command_1"):  # 태도: 들어가라
+		get_viewport().set_input_as_handled()
+		_set_hold(false)
+		return
+	if event.is_action_pressed("battle_command_2"):  # 태도: 기다려라
+		get_viewport().set_input_as_handled()
+		_set_hold(true)
+		return
+	if event.is_action_pressed("battle_target"):  # 표적: 커서 아래의 적
+		get_viewport().set_input_as_handled()
+		_logic.set_focus(enemy_at(_mouse_stage))
+		return
+	if event.is_action_pressed("battle_item"):  # 아이템: 쓸 수 있는 첫 아이템
+		get_viewport().set_input_as_handled()
+		for item in _logic.items:
+			if _logic.item_block_reason(item) == "":
+				_press_item(item)
+				break
+		return
+	if event.is_action_pressed("battle_attack"):  # Enter: 커서 아래의 적을 낚아챔
+		get_viewport().set_input_as_handled()
+		_click_stage(_mouse_stage)
+
+
+func _on_stage_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse_on = true
+		_mouse_stage = _stage_view.to_stage(event.position)
+		if not _over:
+			_logic.set_eye(_mouse_stage)
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _line_on:  # 한 획: 놓으면 그음
+		_mouse_stage = _stage_view.to_stage(event.position)
+		_line_on = false
+		if _aim != null and not _over and not _paused:
+			if _line_from.distance_to(_mouse_stage) >= 10.0 and _logic.use_skill(_aim, null, _line_from, _mouse_stage):
+				_aim = null
+			else:
+				_say("한 획: 끌어서 선을 그으세요")
+		_stage_view.accept_event()
+	elif event is InputEventMouseButton and event.pressed:
+		_mouse_on = true
+		_mouse_stage = _stage_view.to_stage(event.position)
+		if event.button_index == MOUSE_BUTTON_LEFT and _aim != null and _logic.skill_target_kind(_aim) == "line" and not _over and not _paused:
+			_line_on = true  # 한 획: 누른 자리에서 끌기 시작
+			_line_from = _mouse_stage
+			_stage_view.accept_event()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_click_stage(_mouse_stage)
+			_stage_view.accept_event()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and (_aim != null or _aim_item != null):
+			_cancel_aim()
+			_stage_view.accept_event()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and not _over and not _paused:  # 표적: 적 오른쪽 클릭 (다시 누르면 끔)
+			_logic.set_focus(enemy_at(_mouse_stage))
+			_stage_view.accept_event()
+
+
+## 무대를 찍음: 조준 중이면 그 스킬을 찍은 적에게, 아니면 낚아채기
+func _click_stage(p: Vector2) -> void:
+	if _over or _paused:
+		return
+	_logic.set_eye(p)
+	var target: DarkUnit = enemy_at(p)
+	if is_ally_aim():  # 물약 · 서약의 잔: 무대 위의 동료를 눌러도 됨
+		var ally: DarkUnit = ally_at(p)
+		if ally != null:
+			_press_ally(ally)
+		return
+	if _aim_item != null:  # 아이템 조준: 적 또는 자리
+		var ok: bool = _logic.use_item(_aim_item, target, p) if _logic.item_target_kind(_aim_item) == "spot" else (target != null and _logic.use_item(_aim_item, target))
+		if ok:
+			_aim_item = null
+		return
+	if _aim != null:
+		match _logic.skill_target_kind(_aim):
+			"spot":  # 자리를 찍는 스킬 (밤안개 · 달 가리기)
+				if _logic.use_skill(_aim, null, p):
+					_aim = null
+			"light":  # 든 횃불 (적) · 꽂힌 횃불 (자리)
+				if _logic.use_skill(_aim, target, p):
+					_aim = null
+				else:
+					_say(_logic.skill_block_reason(_aim, target, p))
+			_:
+				if target != null and _logic.use_skill(_aim, target):
+					_aim = null
+				elif target != null:
+					_say(_logic.skill_block_reason(_aim, target))
+		return
+	if target == null:
+		return
+	if not _logic.snatch(target):
+		_say(_logic.snatch_block_reason(target))
+
+
+## 스킬 칸 (1 ~ 4): 대상이 없는 스킬은 바로, 대상을 찍는 스킬은 조준 (그동안 시간 30%)
+func _press_skill(i: int) -> void:
+	if not _skills_box.visible:  # 서장 전투 1 · 2: 아직 안 배움
+		return
+	if _over or _paused or i >= _logic.lord_skills.size():
+		return
+	var skill: SkillData = _logic.lord_skills[i]
+	if _aim == skill:
+		if is_ally_aim():  # 서약의 잔: 한 번 더 누르면 알아서 (HP가 가장 많은 동료)
+			_logic.use_skill(skill)
+		_cancel_aim()
+		return
+	var block: String = _logic.skill_block_reason(skill)
+	if block != "":
+		_say("%s: %s" % [skill.display_name, block])
+		return
+	_aim_item = null
+	if _logic.needs_target(skill) or (_logic.skill_target_kind(skill) == "ally" and _logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage()).size() > 1):
+		_aim = skill
+	else:
+		_aim = null
+		_logic.use_skill(skill)
+
+
+## 조준 중인가 · 그중 동료를 고르는 중인가 (물약 · 서약의 잔)
+func is_aiming() -> bool:
+	return _aim != null or _aim_item != null
+
+
+func is_ally_aim() -> bool:
+	return (_aim_item != null and _logic.item_target_kind(_aim_item) == "ally") or (_aim != null and _logic.skill_target_kind(_aim) == "ally")
+
+
+## 지금 이 동료를 고를 수 있는가 (금색 테). 되살림 향은 쓰러진 동료만
+func can_pick(unit: DarkUnit) -> bool:
+	if _over or not unit.is_ally() or not is_ally_aim():
+		return false
+	if _aim_item != null:
+		return _item_fits(unit, _aim_item)
+	return _logic.skill_block_reason(_aim, unit) == ""
+
+
+func _item_fits(unit: DarkUnit, item: ItemData) -> bool:
+	return unit.is_ally() and (unit.hp <= 0 and not unit.subdued if DarkBattleLogic.item_effect(item) == "revive" else unit.on_stage())
+
+
+## 동료 카드 (또는 무대 위의 동료)를 누름: 고르는 중이면 그 동료에게 씀. 평소에는 아무 일도 없음 (동료는 스스로 싸움)
+func _press_ally(unit: DarkUnit) -> void:
+	if _over or _paused or not is_ally_aim():
+		return
+	if _aim_item != null:
+		if _logic.use_item(_aim_item, unit):
+			_aim_item = null
+		else:
+			_say("%s: %s에게는 못 써요" % [_aim_item.display_name, unit.get_display_name()])
+	elif _logic.use_skill(_aim, unit):
+		_aim = null
+	else:
+		_say(_logic.skill_block_reason(_aim, unit))
+
+
+func _cancel_aim() -> void:
+	_aim = null
+	_line_on = false
+	_aim_item = null
+
+
+## 밤 지도에서 들어온 전투인가 (런의 전투). 아니면 테스트 전투 메뉴
+func _in_night() -> bool:
+	return GameState.run != null and GameState.night_map != null and encounter == GameState.field_encounter
+
+
+## 위쪽 조작 단추. look() → [이름, 키, 켜짐, 흐림]
+func _order_button(node_name: String, on_press: Callable, look: Callable) -> Button:
+	var button := DarkHud.ArtButton.new(func(ci: Button) -> void: DarkHud.order.callv([ci] + look.call()))
+	button.name = node_name
+	button.set_meta("look", look)
+	button.custom_minimum_size = Vector2(16, 16) * DarkHud.U
+	button.pressed.connect(on_press)
+	_orders.add_child(button)
+	return button
+
+
+## [자동] (A): 영주 AI 「조심스러운 손」이 대신 손을 씀. 익숙해진 땅이 아니면 잠김 (테스트 전투는 늘 됨)
+func _toggle_auto() -> void:
+	if _over:
+		return
+	if _in_night() and not encounter.auto_ok:
+		_say(encounter.auto_lock_text if encounter.auto_lock_text != "" else "아직 익숙하지 않은 땅 — [자동]을 못 씀")
+		return
+	_auto = not _auto
+	if _in_night():
+		GameState.battle_auto = _auto
+
+
+## AI 자동전투 (개발용 임시, 에디터에서만): 이 전투를 그 자리에서 끝까지 계산해 바로 결과 창.
+## 영주의 손은 [자동] · 즉결과 같은 「조심스러운 손」 (DarkLordAi). [자동] 잠금 · 일시정지와 상관없이 끝냄. GameState.battle_auto는 안 건드림
+func _ai_finish() -> void:
+	if _over:
+		return
+	_cancel_aim()
+	_paused = false
+	_pause_label.visible = false
+	_intro_left = 0.0
+	_first_wait = false
+	if _lesson_label != null:
+		_lesson_label.text = _lesson_text
+	_quick = true
+	_logic.ai_policy = DarkTypes.Policy.CAREFUL
+	_logic.run_to_end(AI_FINISH_SECONDS)
+	_quick = false
+	_fx.clear()  # 한 번에 계산한 전투의 숫자 · 글자가 몰려 뜨지 않게
+	_hurt_flash = 0.0
+	_accum = 0.0
+	if _logic.is_over():
+		_finish()
+	else:
+		_say("AI 자동전투: %d초 안에 안 끝났어요 — 이어서 직접 싸우세요" % roundi(AI_FINISH_SECONDS))
+	_refresh()
+
+
+func _use_true_form() -> void:
+	if _over or _paused:
+		return
+	if not _logic.use_true_form():
+		_say("본모습: " + _logic.true_form_block_reason())
+
+
+## 태도 (F1 들어가라 · F2 기다려라). 「기다려라」는 사냥 길드 2레벨부터
+func _set_hold(on: bool) -> void:
+	if not _logic.set_hold(on):
+		_say("「기다려라」는 사냥 길드 2레벨부터")
+
+
+## 아이템 버튼 (· Q): 대상이 없으면 바로, 적 · 자리 · 동료는 고르기. 동료는 고를 사람이 하나면 바로, 고르는 중에 또 누르면 알아서 (가장 다친 동료)
+func _press_item(item: ItemData) -> void:
+	if _over or _paused:
+		return
+	var block: String = _logic.item_block_reason(item)
+	if block != "":
+		_say("%s: %s" % [item.display_name, block])
+		return
+	if _logic.item_target_kind(item) in ["enemy", "spot"]:
+		_aim = null
+		_aim_item = null if _aim_item == item else item
+	elif _aim_item != item and _logic.item_target_kind(item) == "ally" and not item.self_only and not item.lord_only and _logic.stage_units.filter(_item_fits.bind(item)).size() > 1:
+		_aim = null
+		_aim_item = item
+	else:
+		_aim_item = null
+		if not _logic.use_item(item):
+			_say("%s: 쓸 대상이 없어요" % item.display_name)
+
+
+## 전투가 끝난 뒤 런 · 밤 지도에 남김 (전투 화면 · 즉결이 같이 씀): 결과가 무엇이든 정산 (새 전투는 져도 게임 오버가 아님) → 결과 창 줄
+static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: RunState, night: NightMapLogic) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	if logic.get_reward_exp() > 0:
+		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
+	if encounter.repeat_note != "" and logic.get_result() != BattleOutcome.Result.DEFEAT:
+		lines.append(encounter.repeat_note)
+	if logic.is_clean():
+		lines.append("뒤탈 없는 사냥 — 피 +%d%%" % roundi(logic.dark.clean_blood_bonus * 100))
+	var subdued: Array = logic.get_subdued_enemies().map(func(u: BattleUnit) -> String: return u.get_display_name())
+	if not subdued.is_empty():
+		lines.append("제압: %s (포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(PackedStringArray(subdued)))
+	if logic.get_suspicion() > 0:
+		lines.append("본 사람이 달아났다 — 내일 의심 +%d" % logic.get_suspicion())
+	var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
+	if not injured.is_empty():
+		lines.append("부상: %s (영지 병원으로)" % ", ".join(PackedStringArray(injured)))
+	lines.append_array(run.battle_done_lines(logic, encounter))
+	var lord: BattleUnit = logic.get_lord()
+	if lord != null:
+		lines.append("영주 HP %d/%d · 지닌 피 %d" % [lord.hp, lord.data.max_hp, logic.carried_blood])
+	match logic.get_result():
+		BattleOutcome.Result.RETREAT:
+			lines.append("새벽빛에 밀려 물러났다 (밤 시간 +%d분). 그 무리는 제자리에 있다." % (night.rules.minutes_battle + logic.extra_minutes))
+		BattleOutcome.Result.DEFEAT:
+			lines.append("쫓겨 성으로 돌아간다 — 이 밤 전리품 절반 · 내일 의심 +%d · 지닌 피를 잃음 (게임 오버 아님)" % logic.dark.rout_suspicion)
+	RunState.settle_night_battle(logic, night)
+	return lines
+
+
+## 일시정지 메뉴 (C-207): 전투는 도중에 저장 안 함
+func _open_menu() -> void:
+	var run: RunState = GameState.run
+	PauseMenu.open("battle", "제 %d일차 · 전투 중" % run.current_day() if run != null else "테스트 전투", {
+		"save_block": "전투 중에는 저장할 수 없어요. 전투가 끝나면 저절로 저장돼요" if run != null else "테스트 전투는 저장되지 않아요"})
+
+
+func _toggle_pause() -> void:
+	if _over:
+		return
+	_paused = not _paused
+	_pause_label.visible = _paused
+
+
+## 잠깐 띄우는 알림 (못 쓰는 이유)
+func _say(text: String) -> void:
+	if text == "":
+		return
+	_toast.text = text
+	_toast.set_meta("until", Time.get_ticks_msec() + 1800)
+
+
+## 이 무대 자리의 적 (클릭 반지름 안에서 가장 가까운). 없으면 null
+func enemy_at(p: Vector2) -> DarkUnit:
+	var best: DarkUnit = null
+	var best_d: float = _logic.dark.snatch_click_radius
+	for unit in _logic.stage_units:
+		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
+			var d: float = unit.pos.distance_to(p)
+			if d < best_d:
+				best_d = d
+				best = unit
+	return best
+
+
+## 이 무대 자리의 동료 (고르는 중일 때만 씀: 쓰러진 동료도). 없으면 null
+func ally_at(p: Vector2) -> DarkUnit:
+	var best: DarkUnit = null
+	for unit in _logic.stage_units:
+		if can_pick(unit) and unit.pos.distance_to(p) < _logic.dark.snatch_click_radius and (best == null or unit.pos.distance_to(p) < best.pos.distance_to(p)):
+			best = unit
+	return best
+
+
+## 영주 표시를 그릴 자리 (보이기만): 낚아챈 자리 = 그 적의 자리라 겹쳐 가려지므로, 적과 겹치면 왼쪽으로 비켜 그림
+func lord_mark() -> Vector2:
+	var at: Vector2 = _logic.lord_place()
+	for unit in _logic.stage_units:
+		if unit.on_stage() and unit.pos.distance_to(at) < 24.0:
+			return Vector2(maxf(minf(at.x, unit.pos.x) - 34.0, 16.0), at.y)
+	return at
+
+
+## 무대 좌표 → 화면 (전체) 좌표. 클릭 테스트가 씀
+func stage_to_screen(p: Vector2) -> Vector2:
+	return _stage_view.global_position + _stage_view.to_view(p)
+
+
+# ── 보여주기 ──────────────────────────────────────────
+
+func _refresh() -> void:
+	var left: float = _logic.dawn_seconds_left()
+	_dawn_label.text = "새벽까지 %d초" % ceili(left) if left >= 0.0 else "새벽빛 없음"
+	_dawn_label.add_theme_color_override("font_color", Color("ffb060") if left >= 0.0 and left < 20.0 else DarkHud.INK)
+	_notice.text = "달아난 목격자 %d · %s" % [_logic.witness_escaped, "의심 +%d" % _logic.get_suspicion() if _logic.witness_escaped > 0 else "의심 그대로"]
+	_notice.add_theme_color_override("font_color", DarkHud.RED if _logic.witness_escaped > 0 else DarkHud.SUB)
+	_toast.visible = _toast.has_meta("until") and Time.get_ticks_msec() < int(_toast.get_meta("until"))
+	# 위쪽 단추
+	_auto_button.text = "[자동] 켜짐 (A)" if _auto else ("[자동] 잠김" if _in_night() and not encounter.auto_ok else "[자동] 꺼짐 (A)")
+	_auto_button.tooltip_text = "켜면 영주의 손을 「조심스러운 손」이 대신 써요 (불빛 안은 안 건드림)" + ("\n" + encounter.auto_lock_text if _in_night() and not encounter.auto_ok else "")
+	_hold_button.text = "태도: 기다려라 (F1 들어가라)" if _logic.hold else "태도: 들어가라 (F2 기다려라)"
+	_hold_button.tooltip_text = "동료의 태도 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if _logic.hold_open else "\n(「기다려라」는 사냥 길드 2레벨부터)")
+	_subdue_button.text = "제압: 켬" if _logic.subdue_mode else "제압: 끔"
+	_subdue_button.tooltip_text = "켠 채 사람 적을 낚아채 쓰러뜨리면 포로로 (지닌 피 · 전리품 없음)"
+	for button: Button in _orders.get_children():
+		var look: Array = (button.get_meta("look") as Callable).call()
+		button.custom_minimum_size.x = DarkHud.order_width(look[0], look[1]) * DarkHud.U
+	# 영주
+	_form_button.text = "본모습 %.1f초" % _logic.true_form_left if _logic.true_form_left > 0.0 else "갈증 %d%% [6]" % floori(_logic.thirst_ratio() * 100)
+	_form_button.tooltip_text = "갈증 게이지 (밤 동안 이어짐): 스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피만큼 참. 가득이면 6번 키로 %s초 본모습 — 불빛을 무시하고 낚아챔 (안 드러남 · 재사용 %s초). 본 사람 적은 그대로 목격자, 끝나면 이 전투 동안 스킬 지닌 피 값 +%d" % [BattleOutcome._sec(_logic.dark.true_form_seconds), BattleOutcome._sec(_logic.dark.true_form_snatch_cd), _logic.dark.true_form_cost_up]
+	if _logic.thirst_bonus() > 0.0:
+		_form_button.tooltip_text += "\n지금 갈증 보너스 +%d%%" % roundi(_logic.thirst_bonus() * 100)
+	_blood_label.text = str(_logic.carried_blood)
+	var lord: BattleUnit = _logic.get_lord()
+	if lord != null:
+		_lord_label.text = "%d / %d" % [lord.hp, lord.data.max_hp]
+		_lord_label.add_theme_color_override("font_color", DarkHud.RED if _logic.lord_exposed > 0.0 or lord.hp_ratio() < 0.35 else DarkHud.SUB)
+	_hurt_rect.color.a = clampf(_hurt_flash, 0.0, 0.45) * 0.6
+	for button: Button in _item_box.get_children():
+		var item: ItemData = button.get_meta("item")
+		var block: String = _logic.item_block_reason(item)
+		button.text = "%s ×%d%s" % [item.display_name, int(_logic.item_counts.get(item, 0)), " (조준)" if _aim_item == item else ""]
+		button.tooltip_text = item.display_name + "\n" + item.description + ("\n(%s)" % block if block != "" else "")
+	# 스킬 칸
+	for i in _logic.lord_skills.size():
+		var skill: SkillData = _logic.lord_skills[i]
+		var button: Button = _skill_buttons[i]
+		var cd: float = float(_logic.skill_cd.get(skill.id, 0.0))
+		var block: String = _logic.skill_block_reason(skill)
+		var state: String = "조준 중 (Esc 취소)" if _aim == skill else ("%.1f초" % cd if cd > 0.0 else "피 %d · %s초" % [_logic.skill_cost(skill), BattleOutcome._sec(skill.cooldown_sec)])
+		button.text = "%d  %s\n%s" % [i + 1, skill.display_name, state]
+		button.tooltip_text = "%s (피 %d · 재사용 %s초)\n%s%s" % [skill.display_name, _logic.skill_cost(skill), BattleOutcome._sec(skill.cooldown_sec), skill.description, "\n(%s)" % block if block != "" and not _over else ""]
+		button.position.y = -SKILL_LIFT * DarkHud.U if _aim == skill else 0.0
+	# 동료 카드에 올렸을 때의 설명
+	_ally_tip.visible = hover_ally != null and not _over
+	if _ally_tip.visible:
+		_ally_tip.text = _ally_tip_text(hover_ally)
+		_ally_tip.reset_size()
+		_ally_tip.position = Vector2(-8, -88) * DarkHud.U - _ally_tip.size  # 카드 바로 위, 오른쪽 끝 맞춤
+	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키면 그 적 위 말풍선이 대신함 (글은 그대로 갖고 있음)
+	_hint.text = _hint_text()
+	_hint.visible = _hint.text != "" and (is_aiming() or enemy_at(_mouse_stage) == null or not _mouse_on)
+	_hint.position.y = (72.0 if _lesson_label != null and _lesson_label.visible else 46.0) * DarkHud.U
+	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else _plain_box)
+	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else Color(DarkHud.SUB, 0.75))
+	_stage_view.refresh()
+	for node: Control in _painted:
+		node.queue_redraw()
+
+
+## 동료 카드 설명: 이름 · 재주 (무엇을 하는지 · 남은 대기) · HP
+func _ally_tip_text(unit: DarkUnit) -> String:
+	var lines: PackedStringArray = ["%s  HP %d / %d" % [unit.get_display_name(), maxi(unit.hp, 0), unit.data.max_hp]]
+	if unit.talent != "":
+		lines.append("%s ★%d — %s" % [DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent), unit.talent_star, DarkHud.TALENT_HELP.get(unit.talent, "")])
+	if unit.hp <= 0:
+		lines.append("쓰러졌어요. 전투가 끝나면 병원으로 가요")
+	elif unit.talent != "":
+		lines.append("재주는 스스로 써요 · " + ("지금 쓸 수 있음" if unit.talent_cd <= 0.0 else "%d초 뒤" % ceili(unit.talent_cd)))
+	if is_ally_aim():
+		lines.append("클릭: %s에게 %s" % [unit.get_display_name(), (_aim_item.display_name if _aim_item != null else _aim.display_name)] if can_pick(unit) else "이 동료에게는 지금 못 써요")
+	return "\n".join(lines)
+
+
+## 커서 아래 미리보기 (2-13): 어둠 속 = 낚아챌 수 있음 · 불빛 안 = 「지닌 피 −2 · 볼 사람 n명」
+func _hint_text() -> String:
+	if _over:
+		return ""
+	var target: DarkUnit = enemy_at(_mouse_stage) if _mouse_on else null
+	if is_ally_aim():
+		return "%s: 쓸 동료를 클릭하세요 (한 번 더 누르면 %s · Esc 취소)" % [_aim_item.display_name if _aim_item != null else _aim.display_name,
+				"가장 다친 동료" if _aim_item != null else "HP가 가장 많은 동료"]
+	if _aim_item != null:
+		return "%s: %s 클릭하세요 (Esc 취소)" % [_aim_item.display_name, "자리를" if _logic.item_target_kind(_aim_item) == "spot" else "적을"]
+	if _aim != null:
+		if target != null and _logic.skill_block_reason(_aim, target) != "":
+			return "%s: %s" % [_aim.display_name, _logic.skill_block_reason(_aim, target)]
+		match _logic.skill_target_kind(_aim):
+			"line":
+				if _line_on:
+					var view: Dictionary = _logic.stroke_preview(_line_from, _mouse_stage)
+					return "한 획: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [(view.hits as Array).size(), (view.seen as Array).size()]
+				return "%s: 끌어서 선을 그으세요 (길이 %d까지 · 어둠 속 적만 벰 · Esc 취소)" % [_aim.display_name, roundi(_logic.dark.stroke_length)]
+			"spot":
+				return "%s: 자리를 클릭하세요 (Esc 취소)" % _aim.display_name
+			"light":
+				return "%s: 횃불을 든 적이나 꽂힌 횃불을 클릭하세요 (Esc 취소)" % _aim.display_name
+		return "%s: 대상이 될 적을 클릭하세요 (조준 중엔 시간이 %d%%로 흘러요 · Esc 취소)" % [_aim.display_name, roundi(_logic.dark.aim_time_scale * 100)]
+	if target == null and _lesson_no > 0:  # 서장: 안내 문장 한 줄만 (같은 말을 두 번 안 함)
+		return ""
+	if target == null:
+		return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
+	return "%s: %s" % [target.get_display_name(), snatch_preview(target)]
+
+
+## 이 적을 낚아채면: 어둠 속인지 · 불빛 안이면 값과 볼 사람 수
+func snatch_preview(target: DarkUnit) -> String:
+	if not _logic.unit_lit(target):
+		return "어둠 속 — 낚아챌 수 있어요 (피해 %d)" % roundi(_logic.snatch_damage(target) * _logic.snatch_wait_mult())
+	var seen: int = _logic.witnesses_for(target).size()
+	var hitters: int = _logic.attackers_for(target).size()
+	return "불빛 안 — 드러남 · 때릴 적 %d명 · 볼 사람 %d명" % [hitters, seen]
+
+
+
+# ── 끝 ────────────────────────────────────────────────
+
+func _finish() -> void:
+	if _over:
+		return
+	_over = true
+	_aim = null
+	_paused = false
+	_pause_label.visible = false
+	_show_result()
+
+
+func _show_result() -> void:
+	_result = PanelContainer.new()
+	_result.name = "ResultPanel"
+	_result.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_result.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_result.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := StyleBoxFlat.new()  # 뒤의 무대 글씨가 비치지 않게 불투명하게
+	style.bg_color = Color(0.09, 0.07, 0.12, 0.98)
+	style.border_color = Color(GOLD, 0.6)
+	style.set_border_width_all(1)
+	_result.add_theme_stylebox_override("panel", style)
+	add_child(_result)
+	var margin := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 18)
+	_result.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	box.custom_minimum_size = Vector2(360, 0)
+	margin.add_child(box)
+	var big := Label.new()
+	big.name = "ResultTitle"
+	big.text = _logic.result_title()
+	big.add_theme_font_size_override("font_size", 26)
+	big.add_theme_color_override("font_color", GOLD if _logic.get_result() == BattleOutcome.Result.VICTORY else RED)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(big)
+	if GameState.hunters_battle and GameState.run != null:  # 성 앞 방어: 결과 → 새벽 (못 막으면 1막 끝 / 게임 오버 규칙은 런이)
+		_defense_result(box)
+		return
+	if GameState.territory_battle and GameState.run != null:  # 낮 사건 전투: 영지로 돌아감
+		_day_result(box)
+		return
+	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-204)
+		var settled: PackedStringArray = settle_lines(_logic, encounter, GameState.run, GameState.night_map)
+		GameState.save_suspend()
+		GameState.field_encounter = null
+		var loot_line := Label.new()
+		loot_line.name = "ResultLoot"
+		loot_line.text = "전리품: 피 %d · 금화 %d%s" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), " · " + ", ".join(_logic.get_reward_items()) if not _logic.get_reward_items().is_empty() and _logic.get_result() != BattleOutcome.Result.DEFEAT else ""]
+		box.add_child(loot_line)
+		var body := Label.new()
+		body.name = "ResultLines"
+		body.text = "\n".join(settled)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.custom_minimum_size = Vector2(380, 0)
+		body.add_theme_font_size_override("font_size", 13)
+		box.add_child(body)
+		if encounter.intro == "bram_rescue" and _logic.get_result() == BattleOutcome.Result.VICTORY:  # 브람 = 첫 목격자 → 밤의 서약 (6-1, 대사 임시)
+			var oath := Label.new()
+			oath.name = "OathLines"
+			oath.text = "\n".join(_logic.dark.prologue_bram_after)
+			oath.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			oath.custom_minimum_size = Vector2(380, 0)
+			oath.add_theme_font_size_override("font_size", 13)
+			oath.add_theme_color_override("font_color", GOLD)
+			box.add_child(oath)
+		var back := Button.new()
+		back.name = "ResultOk"
+		back.text = "성으로 쫓겨 돌아간다" if _logic.is_routed() else "밤 지도로 돌아갑니다"
+		back.custom_minimum_size = Vector2(200, 40)
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		back.pressed.connect(func() -> void: get_tree().change_scene_to_file(GameState.field_scene()))
+		box.add_child(back)
+		back.grab_focus()
+		if GameState.test_auto:  # 테스트 자동 사냥 (C-177): 결과 창을 혼자 넘김. 쫓겨 돌아오면 끔
+			if _logic.is_routed():
+				GameState.set_test_auto(false)
+			get_tree().create_timer(0.8).timeout.connect(func() -> void:
+				if is_inside_tree() and GameState.test_auto:
+					back.pressed.emit())
+		return
+	var rows: Array = [
+		["걸린 시간", _logic.time_text()],
+		["달아난 목격자", "%d명" % _logic.witness_escaped],
+		["의심", "+%d" % _logic.get_suspicion() if _logic.get_suspicion() > 0 else "그대로"],
+		["쓰러뜨린 적", "%d명" % _logic.get_defeated_enemies().size()],
+		["다친 동료", "%d명" % _logic.get_injured_companions().size()],
+		["남은 지닌 피", "%d" % _logic.carried_blood],
+		["영주 HP", "%d / %d" % [_logic.get_lord().hp, _logic.get_lord().data.max_hp] if _logic.get_lord() != null else "-"],
+		["전리품", "피 %d · 금화 %d · 경험치 %d%s" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), _logic.get_reward_exp(), " (뒤탈 없는 사냥: 피 +%d%%)" % roundi(_logic.dark.clean_blood_bonus * 100) if _logic.is_clean() else ""]],
+	]
+	if _logic.extra_minutes > 0:
+		rows.append(["밤 시간", "+%d분 (철수)" % _logic.extra_minutes])
+	for row: Array in rows:
+		var line := HBoxContainer.new()
+		box.add_child(line)
+		var key := Label.new()
+		key.text = String(row[0])
+		key.add_theme_color_override("font_color", TEXT_DIM)
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(key)
+		var value := Label.new()
+		value.text = String(row[1])
+		line.add_child(value)
+	var tip := Label.new()
+	tip.text = _result_tip()
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size = Vector2(360, 0)
+	tip.add_theme_font_size_override("font_size", 13)
+	tip.add_theme_color_override("font_color", TEXT_DIM)
+	box.add_child(tip)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
+	var again := Button.new()
+	again.name = "ResultRetry"
+	again.text = "다시 사냥"
+	again.custom_minimum_size = Vector2(120, 40)
+	again.pressed.connect(func() -> void: get_tree().reload_current_scene())
+	buttons.add_child(again)
+	var ok := Button.new()
+	ok.name = "ResultOk"
+	ok.text = "확인 (메뉴로)"
+	ok.custom_minimum_size = Vector2(120, 40)
+	ok.pressed.connect(func() -> void: get_tree().change_scene_to_file(SELECT_SCENE))
+	buttons.add_child(ok)
+	ok.grab_focus()
+
+
+func _result_body(box: VBoxContainer, lines: PackedStringArray, button_text: String, go: Callable) -> void:
+	var body := Label.new()
+	body.name = "ResultLines"
+	body.text = "\n".join(lines)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(420, 0)
+	body.add_theme_font_size_override("font_size", 13)
+	box.add_child(body)
+	var back := Button.new()
+	back.name = "ResultOk"
+	back.text = button_text
+	back.custom_minimum_size = Vector2(200, 40)
+	back.pressed.connect(go)
+	box.add_child(back)
+	back.grab_focus()
+
+
+## 성 앞 방어 결과 (6-3): 막은 웨이브 수대로 런이 결과를 적용 → 새벽 저장 → 새벽 (또는 1막 끝)
+func _defense_result(box: VBoxContainer) -> void:
+	var run: RunState = GameState.run
+	var lines: PackedStringArray = []
+	if _logic.get_result() == BattleOutcome.Result.VICTORY:
+		run.record_battle(_logic, encounter)
+		while int(run.hunters.wave) < (run.hunters.waves as Array).size():
+			run.hunters_battle_done(BattleOutcome.Result.VICTORY)
+		lines.append("세 웨이브를 모두 막았다.")
+	else:
+		lines.append("심판관들이 영주 집 문을 부쉈다." if _logic.door_broken else "영주가 쓰러졌다. 세바스가 영주를 관으로 옮겼다.")
+		lines.append("막은 웨이브 %d / %d" % [int(run.hunters.get("held", 0)), (run.hunters.waves as Array).size()])
+	run.carried_blood = _logic.carried_blood
+	GameState.field_encounter = null
+	GameState.hunters_battle = false
+	lines.append_array(run.finish_hunters())
+	GameState.save_dawn()
+	if run.act_over != "":
+		_result_body(box, lines, "…", func() -> void: get_tree().change_scene_to_file(GameState.ENDING_SCENE))
+	else:
+		_result_body(box, lines, "새벽으로", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+
+
+## 낮 사건 전투 결과 (6-4): 이기면 사건 해결, 영주가 쓰러지면 나쁜 결과. 어느 쪽이든 영지로
+func _day_result(box: VBoxContainer) -> void:
+	var run: RunState = GameState.run
+	var lines: PackedStringArray = run.battle_done_lines(_logic, encounter)
+	GameState.territory_battle = false
+	GameState.field_encounter = null
+	lines.append_array(run.finish_day_battle(_logic))
+	_result_body(box, lines, "영지로 돌아갑니다", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
+
+
+func _result_tip() -> String:
+	match _logic.get_result():
+		BattleOutcome.Result.VICTORY:
+			if _logic.is_clean():
+				return "아무도 못 봤고 동료도 무사해요. 야영지의 불이 꺼졌어요."
+			if _logic.witness_escaped > 0:
+				return "이겼지만 본 사람이 살아서 돌아갔어요. 달아나는 길은 어둠이라 낚아챌 수 있어요."
+			return "이겼지만 동료가 다쳤어요. 피의 가호를 아끼지 마세요."
+		BattleOutcome.Result.DEFEAT:
+			return "영주가 너무 많이 맞았어요. 불빛 안의 적은 박쥐 장막 · 속삭임으로 어둠에 둔 뒤 낚아채고, 동료가 쓰러지기 전에 피의 가호를 쓰세요."
+		BattleOutcome.Result.RETREAT:
+			return "새벽빛이 무대를 다 덮었어요. 그때까지 쓰러뜨린 적의 몫만 챙겨 물러나요."
+	return ""

@@ -3,7 +3,7 @@ extends Control
 ## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 교단의 진격은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
-const MENU_SCENE: String = "res://scenes/battle/battle_select.tscn"
+const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 ## 동료 지도 능력 (C-053, 출전 고르는 화면의 동료 카드에만): 파티에 있으면 늘 켜짐
 const MAP_ABILITIES: Dictionary = {"hunter": "멀리 보기 — 핀의 적 구성이 보임", "blacksmith": "길 뚫기 — 바위로 막힌 길을 엶",
 	"cook": "자물쇠 — 보물 금고까지 (2배)", "tax_officer": "뇌물 — 금화 30으로 경비 통과 (호송대 · 상단 · 창고)",
@@ -90,7 +90,7 @@ func _defend() -> void:
 	GameState.hunters_battle = true
 	GameState.field_region_chosen = false
 	GameState.save_run()
-	get_tree().change_scene_to_file("res://scenes/battle/dark_battle.tscn" if GameState.field_encounter.dark_kind != "" else GameState.BATTLE_SCENE)  # 새 전투로 넘긴 종류 (C-203 6-3)
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
 
