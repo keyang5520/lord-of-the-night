@@ -729,18 +729,8 @@ func _run() -> void:
 	scene._day_done = false
 	scene._selected_uid = 0
 	scene._refresh()
-	scene._open_view("companions")  # C-088: 영주 집 창엔 장비 창 버튼 없음 (동료 탭 · ≡)
-	await process_frame
-	_check(scene._side_view == "companions" and scene._select_panel.visible, "동료 · 장비 창")
-	await process_frame
-	var lord_gear: Button = _find_button(scene._side, "미라벨 장비")
-	await _press(lord_gear)
-	await process_frame
-	var wear: Button = _find_button(scene._side, "  ▸ 철 칼 끼기")
-	if wear == null:  # 대장간 대성공이면 「명품 철 칼」
-		wear = _find_button(scene._side, "  ▸ 명품 철 칼 끼기")
-	await _press(wear)
-	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "「영주 장비」 → 「철 칼 끼기」 클릭 → 장착")
+	gs.run.equip("lord", int(gs.run.gear[0].uid))  # 장비 끼기는 상태창 장비 칸에서 (C-238: 옛 오른쪽 장비 창 없음, 클릭은 _test_status_screen)
+	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "만든 철 칼 → 영주가 낌")
 
 	# 폐허 (day-play.md 9-1, C-038): 무너진 주거지 클릭 → 잔해 뒤지기만 (수리 없음), 성 클릭 → 지하 창고 뒤지기
 	scene._side_view = ""
@@ -977,12 +967,22 @@ func _test_lord_menu(scene: Control) -> void:
 		and _rect(menu.item_buttons.book).end.y <= _rect(scene._tabs.dock_panel).position.y, "작은 동그라미는 영주 탭 아래로 위부터 차례로, 아래 바와 안 겹침")
 	await _press(menu.item_buttons.companions)
 	await process_frame
-	var none_label: Label = menu.window.find_child("CompanionsEmpty", true, false) as Label
-	var none_sup: Button = menu.window.find_child("CompTab_sup", true, false) as Button
-	var none_hunter: Button = menu.window.find_child("CompTab_hunter", true, false) as Button
-	_check(menu.window.visible and menu.current == "companions" and none_label != null and none_label.text == "아직 동료가 없습니다" and menu.window.find_child("CompanionsHow", true, false) != null
-		and none_sup != null and none_sup.text == "감독관 0" and none_hunter != null and none_hunter.text == "동료 0", "동료가 없어도 동료 창이 열림: 「동료 0」 · 「감독관 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115)")
-	_check(scene._prompt.text == "", "동료 창을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
+	var mgr: ResidentManager = scene._manager
+	var none_label: Label = mgr.find_child("CompanionsEmpty", true, false) as Label
+	var none_sup: Button = mgr.find_child("PeopleTab_sup", true, false) as Button
+	var none_hunter: Button = mgr.find_child("PeopleTab_hunter", true, false) as Button
+	_check(mgr.visible and mgr.tab == "hunter" and not menu.window.visible and not menu.expanded() and none_label != null and none_label.text == "아직 동료가 없습니다" and mgr.find_child("CompanionsHow", true, false) != null
+		and none_sup != null and none_sup.text == "감독관 0" and none_hunter != null and none_hunter.text == "동료 0" and none_hunter.button_pressed,
+		"영주 메뉴 「동료」 → 메뉴는 접히고 큰 창 동료 탭: 「동료 0」 · 「감독관 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115 · C-238)")
+	await _press(none_sup)
+	await process_frame
+	none_label = mgr.find_child("CompanionsEmpty", true, false) as Label
+	_check(none_label != null and none_label.text == "아직 감독관이 없습니다" and mgr.tab == "sup", "감독관 0 → 「아직 감독관이 없습니다」")
+	_check(scene._prompt.text == "", "동료 탭을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
+	await _key(KEY_ESCAPE)
+	_check(not mgr.visible, "Esc → 큰 창 닫힘")
+	await _press(menu.lord_button)
+	await process_frame
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 접힘")
 	run.recruited.assign(saved_recruits)
@@ -1074,55 +1074,102 @@ func _test_lord_menu(scene: Control) -> void:
 	art_card = menu.window.find_child("Edict_stone_roads", true, false)
 	_check(art_card != null and art_card.find_child("Art", true, false) == null and art_card.find_child("ArtText", true, false) != null, "그림을 빼면 다시 태그 아이콘")
 	await _test_status_screen(scene, spare)
-	# 동료 창 = 감독 / 모험가 탭 + 별 등급 카드 (C-112)
+	# 사람 큰 창의 동료 · 감독관 탭 (C-238): 표 + 상세 (별 등급 카드)
 	run.add_hunter(5, "archer")
 	run.add_supervisor(2)
 	scene._refresh()
 	await _press(menu.item_buttons.companions)
 	await process_frame
+	var mgr2: ResidentManager = scene._manager
 	var mate: String = run.recruited[0]
-	var sup_tab: Button = menu.window.find_child("CompTab_sup", true, false)
-	var mate_card: Button = menu.window.find_child("Card_" + mate, true, false)
-	_check(sup_tab.text.begins_with("감독관 ") and (menu.window.find_child("CompTab_hunter", true, false) as Button).text.begins_with("동료 "), "탭 이름: 「동료 n」 · 「감독관 n」 (C-121)")
-	_check(menu._title.text == "동료" and sup_tab != null and sup_tab.button_pressed and mate_card != null and menu.window.find_child("CompanionsGear", true, false) == null,
-		"동료 창: 「감독관」 탭 · 카드 (「동료 · 장비 창」은 상태창으로)")
 	var hunter_id: String = String(run.hunter_list[-1].id)
-	_check(menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독 탭엔 모험가 카드 없음")
+	var sup_tab: Button = mgr2.find_child("PeopleTab_sup", true, false)
+	var hunter_tab: Button = mgr2.find_child("PeopleTab_hunter", true, false)
+	_check(sup_tab.text.begins_with("감독관 ") and hunter_tab.text.begins_with("동료 ") and (mgr2.find_child("PeopleTab_residents", true, false) as Button).text.begins_with("영지민 "),
+		"탭 셋: 「영지민 n」 · 「동료 n」 · 「감독관 n」")
+	_check(mgr2.visible and hunter_tab.button_pressed and not sup_tab.button_pressed and mgr2.find_child("CompanionRow_" + hunter_id, true, false) != null
+		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "감독관이 있어도 영주 메뉴 「동료」 → 동료 탭 (감독관 줄 없음)")
+	var hunter_card: Button = mgr2._detail.find_child("Card_" + hunter_id, true, false)
+	_check(hunter_card != null and (hunter_card.find_child("Name", true, false) as Label).text.contains("전설 ")
+		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
+		and (hunter_card.find_child("Foot1", true, false) as Label).text.contains("적 구성")
+		and mgr2._detail.find_child("HunterDuty_" + hunter_id, true, false) != null and mgr2._detail.find_child("DetailParty", true, false) != null,
+		"동료 상세: ★5 「전설」 카드 · 고유 스킬 · 지도 능력 · 낮 일 · [파티] 버튼")
+	var hunters_sorted: Array[String] = (mgr2.tables.hunter as CompanionTable).visible_ids()
+	_check(hunters_sorted.size() == run.hunter_list.size() and int(run.hunter(hunters_sorted[0]).star) >= int(run.hunter(hunters_sorted[-1]).star), "동료 표: ★ 높은 순")
+	# 파티 넣기 · 빼기 = 파티 창과 같은 값
+	var was_in: bool = run.party_pick.has(hunter_id)
+	var party_button: Button = mgr2._detail.find_child("DetailParty", true, false)
+	if not party_button.disabled:
+		await _press(party_button)
+		await process_frame
+		_check(run.party_pick.has(hunter_id) != was_in and ((mgr2.find_child("RowName_" + hunter_id, true, false) as Label).text.ends_with(" ⚔") == run.hunter_party_ids().has(hunter_id)),
+			"[파티에 넣기/빼기] → 파티 값이 바뀌고 이름 옆 ⚔도 같이")
+		if run.party_pick.has(hunter_id) != was_in:
+			run.party_toggle(hunter_id)
+	else:
+		_check(party_button.tooltip_text != "", "[파티] 버튼이 막히면 까닭이 보임 (%s)" % party_button.tooltip_text)
+	# 감독관 탭: 카드 · 상태창
+	await _press(sup_tab)
+	await process_frame
+	var mate_card: Button = mgr2._detail.find_child("Card_" + mate, true, false)
+	_check(mgr2.tab == "sup" and mgr2.find_child("CompanionRow_" + mate, true, false) != null and mgr2.find_child("CompanionRow_" + hunter_id, true, false) == null and mate_card != null,
+		"감독관 탭: 감독관 줄만 · 상세에 감독관 카드")
 	var face: TextureRect = mate_card.find_child("Art", true, false)
 	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
 		and mate_card.find_child("Foot0", true, false) != null and not (mate_card.find_child("Sub0", true, false) as Label).text.contains("피로"),
-		"감독 카드: ★ · 얼굴 · 역할 · 효과, 피로 없음")
+		"감독 카드: ★ · 얼굴 · 역할 · 효과, 카드엔 피로 없음")
 	var sup_ids: Array[String] = CompanionCards.supervisor_ids(run, t)
 	_check(t.sup_star(sup_ids[0]) >= t.sup_star(sup_ids[-1]), "정렬: ★ 높은 순")
-	await _press(menu.window.find_child("CompTab_hunter", true, false))
+	await _press(mgr2._detail.find_child("DetailStatus", true, false))
 	await process_frame
-	var hunter_card: Button = menu.window.find_child("Card_" + hunter_id, true, false)
-	_check(hunter_card != null and menu.window.find_child("Card_" + mate, true, false) == null
-		and (hunter_card.find_child("Name", true, false) as Label).text.begins_with("전설 ")
-		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
-		and (hunter_card.find_child("Foot1", true, false) as Label).text.contains("적 구성"),
-		"모험가 탭: 모험가 카드만 · ★5 「전설」 · 고유 스킬 · 지도 능력")
-	await _press(hunter_card)
+	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not mgr2.visible
+		and menu.status.find_child("BackToPeople", true, false) != null,
+		"감독관 [상태창 ▸] → 큰 창은 닫히고 같은 모양 상태창 (각성 버튼 없음 · 「◂ 목록으로」)")
+	await _press(menu.status.find_child("BackToPeople", true, false))
 	await process_frame
-	_check(menu.status.visible and menu.status.unit_id == hunter_id and not menu.window.visible, "모험가 카드 → 상태창")
-	await _key(KEY_ESCAPE)
-	menu.open("companions")
+	_check(mgr2.visible and mgr2.tab == "sup" and (mgr2.tables.sup as CompanionTable).pick == mate and not menu.status.visible, "「◂ 목록으로」 → 감독관 탭 · 같은 사람")
+	# 동료 상태창 → 목록으로
+	await _press(hunter_tab)
 	await process_frame
-	await _press(menu.window.find_child("CompTab_sup", true, false))
+	(mgr2.tables.hunter as CompanionTable).pick = hunter_id
+	mgr2.refresh()
 	await process_frame
-	await _press(menu.window.find_child("Card_" + mate, true, false))
+	var hunter_status: Button = mgr2._detail.find_child("DetailStatus", true, false)
+	if hunter_status != null:
+		await _press(hunter_status)
+		await process_frame
+		_check(menu.status.visible and menu.status.unit_id == hunter_id and not mgr2.visible, "동료 [상태창 ▸] → 상태창")
+		await _press(menu.status.find_child("BackToPeople", true, false))
+		await process_frame
+		_check(mgr2.visible and mgr2.tab == "hunter" and (mgr2.tables.hunter as CompanionTable).pick == hunter_id, "「◂ 목록으로」 → 동료 탭 · 같은 동료")
+	# 6 키 · 2 키: 열기 · 바꾸기 · 닫기
+	scene._close_selection()
 	await process_frame
-	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not menu.window.visible
-		and menu.status.find_child("CompanionsGear", true, false) != null,
-		"감독 카드 → 같은 모양 상태창 (각성 버튼 없음 · 「동료 · 장비 창」 버튼)")
-	await _key(KEY_ESCAPE)
-	await _press(menu.item_buttons.companions)
-	await process_frame
-	# 바깥 (지도 빈 곳) 누르면 접힘
-	await _click(Vector2(1000, 470))  # 가운데 창 · 오른쪽 위 할 일 상자 밖
-	_check(not menu.is_open(), "지도 빈 곳 누르기 → 접힘")
+	await _key(KEY_2)
+	_check(mgr2.visible and mgr2.tab == "residents", "2 → 영지민 탭")
 	await _key(KEY_6)
-	_check(menu.window.visible and menu.current == "companions", "6 → 영주 메뉴의 동료 창 바로")
+	_check(mgr2.visible and mgr2.tab == "hunter" and mgr2.find_child("CompanionRow_" + hunter_id, true, false) != null and _rect(mgr2).has_point(_rect(mgr2.find_child("CompanionRow_" + hunter_id, true, false)).get_center()),
+		"영지민 탭이 열린 채 6 → 동료 탭으로 바뀌고 동료 줄이 보임 (가려지지 않음)")
+	await _key(KEY_6)
+	_check(not mgr2.visible, "동료 탭에서 6 → 닫힘")
+	await _key(KEY_6)
+	_check(mgr2.visible and mgr2.tab == "hunter", "6 → 감독관이 있어도 동료 탭 바로")
+	menu.open("inventory")  # 큰 창이 영주 동그라미 위를 덮으니 C 키 · 동그라미 대신 바로
+	await process_frame
+	_check(menu.window.visible and not mgr2.visible, "영주 메뉴 창을 열면 큰 창은 닫힘")
+	await _key(KEY_6)
+	_check(mgr2.visible and not menu.window.visible, "큰 창을 열면 영주 메뉴 창은 닫힘")
+	# 지도의 동료 클릭 → 동료 탭, 그 동료를 고른 채
+	scene._close_selection()
+	scene._select_person("h:" + hunter_id)
+	await process_frame
+	_check(mgr2.visible and mgr2.tab == "hunter" and (mgr2.tables.hunter as CompanionTable).pick == hunter_id and mgr2._detail.find_child("Card_" + hunter_id, true, false) != null,
+		"지도의 동료 → 동료 탭 · 그 동료가 골라짐 · 상세 카드")
+	scene._close_selection()
+	await process_frame
+	await _press(menu.lord_button)
+	await process_frame
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 창 · 동그라미 접힘")
 
@@ -1364,10 +1411,11 @@ func _test_blood_bath(scene: Control) -> void:
 	await process_frame
 	await process_frame
 	_check(scene._people._spots.has("k:" + kin_id), "목욕하러 가는 혈족이 지도에 보임")
-	scene._side_view = "companions"
-	scene._refresh()
+	scene._select_person("k:" + kin_id)
 	await process_frame
-	_check(_find_label(scene._side, "혈족 기분") != null, "동료 창에 혈족 기분 줄")
+	var kin_mgr: ResidentManager = scene._manager
+	_check(kin_mgr.visible and kin_mgr.tab == "sup" and _find_label(kin_mgr._detail, "혈족 기분") != null, "지도의 혈족 → 감독관 탭 · 상세에 혈족 기분 줄")
+	scene._close_selection()
 
 
 func _find_label(parent: Node, part: String) -> Label:
@@ -1792,9 +1840,10 @@ func _test_resident_manager(scene: Control) -> void:
 	print("[영지민 관리창 C-107]")
 	var manager: ResidentManager = scene._manager
 	var book: ResidentBook = scene._t.book
-	var title: Label = manager.find_child("ManagerTitle", true, false)
-	_check(title.text == "영지민" and title.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and absf(_rect(title).get_center().x - _rect(manager).get_center().x) < 24.0,
-		"제목 「영지민」 가운데 · 숫자 없음")
+	var tabs: Control = manager.find_child("PeopleTabs", true, false)
+	var res_tab: Button = manager.find_child("PeopleTab_residents", true, false)
+	_check(res_tab != null and res_tab.button_pressed and res_tab.text == "영지민 %d" % book.people.size() and absf(_rect(tabs).get_center().x - _rect(manager).get_center().x) < 24.0,
+		"제목 자리 가운데에 탭 셋, 「영지민 n」이 눌린 채 (C-238)")
 	_check(manager.find_child("MoodMapToggle", true, false) == null, "기분 지도 버튼 없음 (관리창)")
 	_check(scene._hud._countdown.get_parent().get_child_count() == 2 and scene._hud.map_button.get_parent() == scene._hud._countdown.get_parent(), "시계 상자 아래 줄: 달력 · 지도 (M)뿐 (마력선 없음, C-222)")
 	_check(scene._tabs.build_panel.find_children("*", "CheckButton", true, false).is_empty(), "건설 창에 「범위 보기」 없음 (C-109)")

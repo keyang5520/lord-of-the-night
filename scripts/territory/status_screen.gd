@@ -261,17 +261,17 @@ func _fill_info() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_right.add_child(spacer)
-	if not is_lord():  # 「동료 · 장비 창」은 동료 상태창에 (C-112, 동료 창은 카드만)
-		var gear_view := Button.new()
-		gear_view.name = "CompanionsGear"
-		gear_view.text = "동료 · 장비 창"
-		gear_view.focus_mode = Control.FOCUS_NONE
-		gear_view.custom_minimum_size = Vector2(0, 40)
-		gear_view.add_theme_font_size_override("font_size", ROW)
-		gear_view.pressed.connect(func() -> void:
-			scene._lord_menu.close()
-			scene._open_view("companions"))
-		_right.add_child(gear_view)
+	if not is_lord():  # 「◂ 목록으로」: 사람 큰 창의 같은 탭 · 같은 사람으로 (C-238)
+		var back := Button.new()
+		back.name = "BackToPeople"
+		back.text = "◂ 목록으로"
+		back.focus_mode = Control.FOCUS_NONE
+		back.custom_minimum_size = Vector2(0, 40)
+		back.add_theme_font_size_override("font_size", ROW)
+		var who: String = unit_id
+		back.pressed.connect(func() -> void:
+			scene._open_people("hunter" if not scene._run.hunter(who).is_empty() else "sup", who))
+		_right.add_child(back)
 	if is_lord():
 		var awaken := Button.new()
 		awaken.name = "AwakenBig"

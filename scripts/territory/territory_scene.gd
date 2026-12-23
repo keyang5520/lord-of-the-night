@@ -153,7 +153,7 @@ var _day_done: bool = false
 var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
-## 오른쪽 창: "" 동료 목록 / "gear:<유닛 id>" 장비 / "workshop" 강화·속성 / "residents" 영지민 관리창 (가운데 큰 창, C-107) / "resident:<id>" 영지민 상태창
+## 오른쪽 창: "" 없음 / "workshop" 강화·속성 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창
 ## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
 ## 영지민 관리창 (C-107): _side_view == "residents"일 때 보임. 거르기는 아래 _resident_filter
@@ -849,8 +849,8 @@ func _input(event: InputEvent) -> void:
 		_grid.queue_redraw()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("tab_people") and not _report_box.visible:  # 2: 영지민 명단 (자원 바 사람 칸과 같음)
-		_open_view("" if _side_view == "residents" else "residents")
+	if event.is_action_pressed("tab_people") and not _report_box.visible:  # 2: 사람 큰 창 영지민 탭 (자원 바 사람 칸과 같음, 같은 탭이면 닫음)
+		_toggle_people("residents")
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("open_storage") and not _report_box.visible and not _guide.hard_active():  # I: 창고 창 (C-140)
@@ -869,15 +869,15 @@ func _input(event: InputEvent) -> void:
 		_lord_menu.toggle()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("tab_companions") and not _report_box.visible:  # 6: 영주 메뉴의 동료 창 (C-092, 예전 동료 탭)
-		_lord_menu.open("companions")
+	if event.is_action_pressed("tab_companions") and not _report_box.visible:  # 6: 사람 큰 창 동료 탭 (C-238, 같은 탭이면 닫음)
+		_toggle_people("hunter")
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("tab_party") and not _report_box.visible:  # P: 영주 메뉴의 파티 창 (C-168, 같은 키 = 닫기)
 		_lord_menu.open("party")
 		get_viewport().set_input_as_handled()
 		return
-	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 명단, 6은 영주 메뉴 동료)
+	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 탭, 6은 동료 탭)
 		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not _report_box.visible:
 			_tabs.toggle(String(TerritoryTabs.TABS[i][0]))
 			get_viewport().set_input_as_handled()
@@ -1119,7 +1119,33 @@ func _open_view(view: String) -> void:
 func _open_residents(filter: String) -> void:
 	_resident_filter = {"hungry": "worn", "tired": "worn"}.get(filter, filter if filter in ["homeless", "anemia", "free"] else "")
 	_manager.open_with({"job": "work", "fatigue": "fatigue", "satiety": "hunger"}.get(filter, "name"))
-	_open_view("residents")
+	_open_people("residents")
+
+
+## 사람 큰 창 (C-238): 여는 길 하나. tab "residents" 영지민 · "hunter" 동료 · "sup" 감독관, id가 있으면 그 사람을 고른 채.
+## 열리면 영주 메뉴 창 · 상태창은 닫힘 (창이 겹치지 않게)
+func _open_people(tab: String, id: String = "") -> void:
+	if _lord_menu.window.visible or _lord_menu.status.visible:
+		_lord_menu.close()
+	_manager.open_tab(tab, id)
+	if _side_view != "residents":
+		_open_view("residents")
+	else:
+		_refresh()
+
+
+## 6 · 2 키: 닫혀 있으면 그 탭으로 엶 · 다른 탭이면 바꿈 · 그 탭이면 닫음
+func _toggle_people(tab: String) -> void:
+	if _side_view == "residents" and _manager.tab == tab:
+		_close_selection()
+	else:
+		_open_people(tab)
+
+
+## 큰 창 상세의 [상태창 ▸]: 큰 창을 닫고 상태창 (「◂ 목록으로」가 같은 탭 · 같은 사람으로 돌아옴)
+func show_people_status(unit_id: String) -> void:
+	_close_selection()
+	_lord_menu.show_status(unit_id)
 
 
 func _select_ruin(ruin_id: String) -> void:
@@ -2709,8 +2735,11 @@ func _on_warning(w: Dictionary) -> void:
 			_open_residents(String(target.filter))
 		"resident":
 			_open_view("resident:%d" % int(target.id))
-		"view":  # 갈증 혈족 → 동료 창 (C-015)
-			_open_view(String(target.view))
+		"view":  # 갈증 혈족 → 큰 창 감독관 탭 (C-015 · C-238)
+			if String(target.view) == "companions":
+				_open_people("sup")
+			else:
+				_open_view(String(target.view))
 
 
 ## 이 건물로 카메라를 옮기고 선택 창을 엶 (일자리 목록·경고)
@@ -2926,9 +2955,6 @@ func _refresh_side() -> void:
 			continue
 		_side.remove_child(child)  # 새 줄이 같은 이름(ResidentRow_n)을 쓰게 바로 뺌
 		child.queue_free()
-	if _side_view.begins_with("gear:"):
-		_gear_view(_side_view.get_slice(":", 1))
-		return
 	if _side_view == "workshop":
 		_workshop_view()
 		return
@@ -2958,61 +2984,6 @@ func _refresh_side() -> void:
 	if not b.is_empty():
 		BuildingPanel.new(self).fill(b)  # 건물 정보 창 (C-181): 그림 · 상태 · 생산 막대 · 얼굴 카드 · 단계 줄 · 아래 고정 버튼
 		return
-	if _side_view != "companions":
-		return
-	_side_label("동료 · 장비", 20)
-	_view_button("영지민 목록 (%d명)" % _t.residents, "residents")
-	_side_label("장비", 16)
-	var gear_row := HFlowContainer.new()
-	for unit_id: String in _run.roster():
-		var button := Button.new()
-		button.text = "%s 장비" % _run.roster()[unit_id].display_name
-		button.pressed.connect(func() -> void:
-			_side_view = "gear:" + unit_id
-			_refresh())
-		gear_row.add_child(button)
-	_side.add_child(gear_row)
-	_side_label("감독 (낮에 건물 감독만, C-099)", 20)
-	for unit_id: String in _t.companions:
-		var info: Dictionary = _t.companions[unit_id]
-		var unit_name: String = _t.companion_name(unit_id)  # 무작위 감독 (s1 …)은 유닛 데이터가 없음 (C-099)
-		var place: Dictionary = _t.assigned_building(unit_id)
-		var where: String = "👁 감독: " + TerritoryLogic.building_data(place.id).display_name if not place.is_empty() else "💤 휴식"
-		var effect5: String = _t.sup_effect_text(unit_id)
-		_portrait_row(PixelArt.unit(unit_id), "%s %s Lv%d · 피로 %d%s\n   %s" % [("명인 " if _t.sup_star(unit_id) >= 5 else "") + unit_name + (" (" + effect5 + ")" if effect5 != "" else ""), "★".repeat(_t.sup_star(unit_id)), info.level, info.fatigue, ("  ·  " + _t.sup_trait_names(unit_id)) if _t.sup_trait_names(unit_id) != "" else "", where])  # 감독 ★ · 특성 (C-099)
-		var hunger: int = _t.companion_hunger_stage(unit_id)
-		if info.get("kin", false) or hunger > 0:  # 배고픔 표정 (C-015): 혈족은 늘, 인간 동료는 배고플 때만
-			_portrait_row(HungerFace.face(hunger, info.get("kin", false)), "   " + (_t.kin_thirst_tip(unit_id) if info.get("kin", false)
-				else "%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger]))
-		if info.get("kin", false):  # 혈족 기분 (C-014, 영지민 상태창과 같은 모양 · 지금은 표시만)
-			var mood: int = _t.kin_mood(unit_id)
-			var reasons: PackedStringArray = []
-			for r in _t.kin_mood_reasons(unit_id):
-				reasons.append("  %s %+d" % [r.text, r.value])
-			_side_label("   %s혈족 기분 %d (기본 %d)\n%s" % [_mood_face(mood), mood, _t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "  특별한 일 없음"], 12)
-	_hunters_section()
-	_side_label("재료: " + (", ".join(_t.items.keys().map(func(k: String) -> String: return "%s %d" % [_item_name(k), _t.items[k]])) if not _t.items.is_empty() else "없음"), 12)
-	var bonuses: Array[String] = _t.night_bonuses()
-	_side_label("밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)"), 12)
-
-
-## 동료 (C-099 · C-121): 둘 수 있는 수 · 밤 칸 (길드) · 사람마다 ★ · 직업 · 레벨 · 피로 / 부상 · 낮 일 · 집 (C-195) (밤 파티는 영주 메뉴 「파티」, C-168)
-func _hunters_section() -> void:
-	var r: TerritoryRules = _t.rules
-	_side_label("동료 %d / %d · 밤에 데려갈 수 %d (길드)" % [_run.hunter_list.size(), _run.hunter_cap(), _run.hunter_slots()], 20)
-	if _run.hunter_list.is_empty():
-		_side_label("아직 동료가 없어요. 갈림길 면접의 「모험가 지원자」를 받으면 밤에 데려갈 수 있어요 (길드가 있어야 함).", 12)
-		return
-	var going: Array[String] = _run.hunter_party_ids()
-	for h: Dictionary in _run.hunter_list:
-		var id: String = String(h.id)
-		var state: String = "부상 (%d일)" % int(_run.injury_days[id]) if _run.injury_days.has(id) else "피로 %d" % int(_run.fatigue.get(id, 0))
-		var traits: String = _run.hunter_trait_names(id)
-		var art: Texture2D = PixelArt.hunter(h)  # 이름 있는 동료는 자기 그림 (C-230), 아니면 직업이 같은 감독관 그림
-		_portrait_row(art if art != null else PixelArt.unit(String(r.hunter_jobs.get(h.job, "blacksmith"))), "%s %s %s Lv%d · %s%s%s" % [h.name, "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job),
-			int(_run.levels.get(id, 1)), state, ("  ·  " + traits) if traits != "" else "", "  · 오늘 밤 출정" if going.has(id) else ""])
-		var row: Control = CompanionCards.duty_row(_run, id, _refresh)  # 낮 일 · 집 (C-195). 밤 파티는 영주 메뉴 「파티」 창에서 (C-168)
-		_side.add_child(row)
 
 
 ## 바로 완공 뒤: 완공 문장을 사건 기록에, 주거지·일하는 건물이면 그 건물 창을 엶 (C-005 4장)
@@ -3621,40 +3592,6 @@ func _smithy_section() -> void:
 	_side.add_child(workshop)
 
 
-## 한 캐릭터의 장비: 칸마다 낀 것 + 낄 수 있는 것
-func _gear_view(unit_id: String) -> void:
-	var unit: UnitData = _run.roster()[unit_id]
-	_side_label("%s의 장비" % unit.display_name, 20)
-	for key in RunState.SLOT_KEYS:
-		if key == "armor":
-			continue  # 갑옷 없음 (C-056)
-		var current: Dictionary = _run.equipped_gear(unit_id, key)
-		_side_label("%s: %s" % [{"weapon": "무기", "armor": "갑옷", "accessory": "장신구"}[key], _run.gear_name(current) if not current.is_empty() else "없음"], 14)
-		if not current.is_empty():
-			var off := Button.new()
-			off.text = "  벗기"
-			off.pressed.connect(func() -> void:
-				_run.unequip(unit_id, key)
-				_refresh())
-			_side.add_child(off)
-		for g in _run.gear:
-			if RunState.slot_key(RunState.gear_data(g)) != key or g == current:
-				continue
-			var reason: String = _run.equip_block_reason(unit_id, g)
-			if reason == "무기군이 다름":
-				continue
-			var button := Button.new()
-			button.text = "  ▸ %s 끼기%s" % [_run.gear_name(g), " (%s)" % reason if reason != "" else ""]
-			button.disabled = reason != ""
-			button.pressed.connect(func() -> void:
-				_run.equip(unit_id, g.uid)
-				_refresh())
-			_side.add_child(button)
-	if _run.gear.is_empty():
-		_side_label("가진 장비가 없어요. 대장간을 지어 만들어 보세요.", 12)
-	_back_button()
-
-
 ## 강화·속성 (equipment.md 5장)
 func _workshop_view() -> void:
 	_side_label("장비 강화 · 속성", 20)
@@ -3722,14 +3659,13 @@ func _select_person(key: String) -> void:
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
-	if key.begins_with("h:"):  # 이름 있는 동료 (C-230) → 영주 메뉴 「동료」 창
-		if not (_lord_menu.window.visible and _lord_menu.current == "companions"):  # 이미 열려 있으면 그대로 (open은 다시 누르면 닫음)
-			_lord_menu.open("companions")
+	if key.begins_with("h:"):  # 이름 있는 동료 (C-230) → 큰 창 동료 탭, 그 동료를 고른 채 (C-238)
+		_open_people("hunter", key.substr(2))
 		return
-	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 동료 창 (혈족 기분, C-014)
-		_side_view = "companions"
-	else:
-		_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
+	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 큰 창 감독관 탭 (혈족 기분, C-014)
+		_open_people("sup", key.substr(2))
+		return
+	_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
 	_refresh()
 
 
@@ -3783,10 +3719,6 @@ func _mini_bar(value: int, high_good: bool, width: float = RES_BAR_W) -> Control
 	fill.anchor_right = clampf(value / 100.0, 0.04, 1.0)
 	back.add_child(fill)
 	return back
-
-
-func _mood_face(mood: int) -> String:
-	return "(^^) " if mood >= 60 else ("(-_-) " if mood > 30 else "(T_T) ")
 
 
 func _bar_text(label: String, value: int) -> String:
@@ -4367,24 +4299,6 @@ func _back_button() -> void:
 func _item_name(item_id: String) -> String:
 	return TerritoryLogic.resource_name(item_id)  # 아이템 · 식량 · 마법 재료 (C-112)
 
-
-## 그림(도트 초상, 32×48로 키움) + 글자 한 줄 (동료 창, R-11)
-func _portrait_row(tex: Texture2D, text: String) -> void:
-	var row := HBoxContainer.new()
-	if tex != null:
-		var pic := TextureRect.new()
-		pic.texture = tex
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(32, 48)
-		row.add_child(pic)
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(260, 0)
-	label.add_theme_font_size_override("font_size", 13)
-	row.add_child(label)
-	_side.add_child(row)
 
 ## 선택 창 버튼 하나: 누르면 할 일을 하고 새로 그림 (밤이 끝났으면 잠김)
 func _action_button(text: String, disabled: bool, on_press: Callable) -> Button:

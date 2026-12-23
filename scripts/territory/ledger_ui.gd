@@ -191,7 +191,9 @@ func _shortcut(a: Dictionary) -> Array:
 			return ["감옥 보기" if view == "prison" else "서약하기", "", true, func() -> void: scene._open_view(view)]
 		"companions", "party":
 			var page: String = String(a.go)
-			return ["동료 보기" if page == "companions" else "파티 보기", "", true, func() -> void: scene._lord_menu.open(page)]
+			if page == "companions":  # 큰 창 동료 탭 (C-238)
+				return ["동료 보기", "", true, func() -> void: scene._open_people("hunter")]
+			return ["파티 보기", "", true, func() -> void: scene._lord_menu.open(page)]
 	return []
 
 

@@ -368,8 +368,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var manage_row: HBoxContainer = _tool_group(tools, "관리")
 	var residents := _tool_button(manage_row, "users", "영지민", "영지민 목록 (정렬·거르기)")
 	residents.pressed.connect(func() -> void: scene._open_residents(""))
-	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 장비")
-	companions.pressed.connect(func() -> void: scene._open_view("companions"))
+	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 감독관 목록 (6)")
+	companions.pressed.connect(func() -> void: scene._open_people("hunter"))
 	var dispatch := _tool_button(manage_row, "route", "파견", "낮 파견 (아직 없음 — 연결 단계)")
 	dispatch.disabled = true
 	var directive := _tool_button(manage_row, "clipboard-list", "지침", "집사 지침: 낮 사건을 세바스가 이 경향대로 처리")
@@ -494,7 +494,7 @@ func _refresh_resources() -> void:
 	_cells.food.value.add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
 	_cells.food.panel.tooltip_text = food_tooltip()
 	(people_cell.get_meta("value") as Label).text = str(_t.book.people.size())
-	people_cell.tooltip_text = "영지민 %d명 — 누르면 명단 (2)" % _t.book.people.size()
+	people_cell.tooltip_text = "영지민 %d명 — 누르면 영지민 · 동료 · 감독관 창 (2 · 동료는 6)" % _t.book.people.size()
 
 
 

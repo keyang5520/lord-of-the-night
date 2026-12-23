@@ -1,9 +1,10 @@
 class_name ResidentManager
 extends PanelContainer
-## 영지민 관리창 (C-107, screens.md ⑮): 화면 가운데 큰 창. 위 = 제목 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
+## 사람 큰 창 (C-107 영지민 관리창 + C-238 동료 · 감독관 탭, screens.md ⑮): 화면 가운데 큰 창. 위 = 탭 셋 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
 ## 왼쪽 70% = 표 (모든 줄 같은 칸 폭, 머리줄을 눌러 정렬), 오른쪽 30% = 고른 사람 상세.
-## 웹으로 치면 관리자 페이지의 「데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정함
-## (상태창 「◂ 목록으로」 · 경고 · 2 키 · 자원 바 사람 칸이 모두 그 값을 바꿈).
+## 웹으로 치면 관리자 페이지의 「탭 + 데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정하고,
+## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene._open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 영주 메뉴 「동료」 · 경고).
+## 동료 · 감독관 탭 내용은 CompanionTable (탭마다 이름 찾기 · 고른 사람 · 정렬 · 거르기를 따로 기억).
 
 const SIZE: Vector2 = Vector2(1100, 590)
 const GOLD: Color = CozyTheme.WARN
@@ -34,7 +35,13 @@ const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mo
 ## 거르기 버튼 줄: [key, 글]. "anemia"(빈혈)는 경고에서 왔을 때만 한 칸 더
 const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"], ["unrest", "원망·떠날 마음"]]
 
+## 탭: [id, 글]
+const TABS: Array = [["residents", "영지민"], ["hunter", "동료"], ["sup", "감독관"]]
+
 var scene: Node
+## 보이는 탭 · 동료 · 감독관 탭 내용 {"hunter": CompanionTable, "sup": CompanionTable}
+var tab: String = "residents"
+var tables: Dictionary = {}
 ## 정렬 칸 · 반대로 · 이름 찾기 · 상세에 보이는 사람 · 체크한 사람 {id: true}
 var sort_key: String = "name"
 var sort_rev: bool = false
@@ -42,7 +49,7 @@ var search: String = ""
 var pick: int = 0
 var checked: Dictionary = {}
 
-var _title: Label
+var _tabs: HBoxContainer
 var _chips: HBoxContainer
 var _search_box: LineEdit
 var _filter_row: HBoxContainer
@@ -65,18 +72,38 @@ func _init(p_scene: Node) -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
 	add_child(outer)
-	# 제목 줄: 가운데 「영지민」 (숫자 없음) + 오른쪽 ✕
+	tables = {"hunter": CompanionTable.new(self, "hunter"), "sup": CompanionTable.new(self, "sup")}
+	# 제목 줄: 가운데 탭 셋 「영지민 n」 · 「동료 n」 · 「감독관 n」 (C-238) + 오른쪽 ✕
 	var title_row := HBoxContainer.new()
 	var left_pad := Control.new()
 	left_pad.custom_minimum_size.x = 32
 	title_row.add_child(left_pad)
-	_title = Label.new()
-	_title.name = "ManagerTitle"
-	_title.text = "영지민"
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title.add_theme_font_size_override("font_size", 20)
-	title_row.add_child(_title)
+	_tabs = HBoxContainer.new()
+	_tabs.name = "PeopleTabs"
+	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.add_theme_constant_override("separation", 6)
+	for entry: Array in TABS:
+		var tab_button := Button.new()
+		tab_button.name = "PeopleTab_" + String(entry[0])
+		tab_button.toggle_mode = true
+		tab_button.focus_mode = Control.FOCUS_NONE
+		tab_button.custom_minimum_size = Vector2(120, 32)
+		tab_button.add_theme_font_size_override("font_size", 17)
+		tab_button.pressed.connect(set_tab.bind(String(entry[0])))
+		var dot := Label.new()  # 새 동료 ● (영주 메뉴 「동료」와 같음)
+		dot.name = "NewDot"
+		dot.text = "●"
+		dot.visible = false
+		dot.add_theme_color_override("font_color", CozyTheme.ROSE)
+		dot.add_theme_font_size_override("font_size", 12)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		dot.offset_left = -14
+		dot.offset_top = -2
+		tab_button.add_child(dot)
+		_tabs.add_child(tab_button)
+	title_row.add_child(_tabs)
 	var close := Button.new()
 	close.name = "ManagerClose"
 	close.text = "✕"
@@ -100,7 +127,10 @@ func _init(p_scene: Node) -> void:
 	_search_box.clear_button_enabled = true
 	_search_box.custom_minimum_size.x = 200
 	_search_box.text_changed.connect(func(text: String) -> void:
-		search = text.strip_edges()
+		if tab == "residents":
+			search = text.strip_edges()
+		else:
+			(tables[tab] as CompanionTable).search = text.strip_edges()
 		refresh())
 	top.add_child(_search_box)
 	outer.add_child(top)
@@ -187,7 +217,47 @@ func open_with(sort: String) -> void:
 	checked.clear()
 
 
+## 탭을 바꿈 (id가 있으면 그 사람을 고른 채, 거르기 · 이름 찾기는 풂). scene._open_people이 부름
+func open_tab(id: String, person: String = "") -> void:
+	tab = id if tables.has(id) or id == "residents" else "residents"
+	if person != "" and tables.has(tab):
+		var table: CompanionTable = tables[tab]
+		table.pick = person
+		table.filter = ""
+		table.search = ""
+	_search_box.text = search if tab == "residents" else (tables[tab] as CompanionTable).search
+
+
+## 탭 단추를 누름: 창은 그대로, 표와 상세만 바뀜
+func set_tab(id: String) -> void:
+	open_tab(id)
+	refresh()
+
+
+func _fill_tabs() -> void:
+	var run: RunState = scene._run
+	var counts: Dictionary = {"residents": scene._t.book.people.size(), "hunter": run.hunter_list.size(),
+		"sup": CompanionCards.supervisor_ids(run, scene._t).size()}
+	var news: bool = run.menu_news().has("companions")
+	for entry: Array in TABS:
+		var id: String = entry[0]
+		var button: Button = _tabs.get_node("PeopleTab_" + id)
+		button.text = "%s %d" % [entry[1], int(counts[id])]
+		button.set_pressed_no_signal(tab == id)
+		(button.get_node("NewDot") as Control).visible = id == "hunter" and news
+
+
 func refresh() -> void:
+	if tab == "hunter" and scene._run.menu_news().has("companions"):  # 동료 탭을 보면 새 동료 ● 가 사라짐
+		scene._run.see_menu("companions")
+		scene._lord_menu.refresh()
+	_fill_tabs()
+	if tab != "residents":
+		for box: Node in [_chips, _filter_row, _head, _rows, _ghouls, _multi, _detail]:
+			_clear(box)
+		_multi.visible = false
+		(tables[tab] as CompanionTable).fill()
+		return
 	var t: TerritoryLogic = scene._t
 	var book: ResidentBook = t.book
 	var list: Array[Dictionary] = _visible_people()
