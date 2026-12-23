@@ -6042,7 +6042,7 @@ class PeopleLayer extends Control:
 		if move.moving and scene._speed > 0:
 			foot.y -= absf(sin(_time * 9.0 + salt)) * cs * 0.06
 		var tex: Texture2D = PixelArt.hunter(row.hunter)
-		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt))
+		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt), String(row.key))
 		_spots[row.key] = foot - Vector2(0, cs * 1.0)
 
 	## 걸음 칸 (시트): 서기 · 걸음 1 · 서기 · 걸음 2
@@ -6130,6 +6130,7 @@ class PeopleLayer extends Control:
 		var book: ResidentBook = t.book
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
+		_prune_fades()
 		_draw_ground_marks(t, grid, cs)
 		_draw_clear_marks(t, grid, cs)
 		#_draw_veil_shade(t, grid, cs)  # C-019: 장막탑 그늘 꺼 둠
@@ -6259,7 +6260,7 @@ class PeopleLayer extends Control:
 				WorkMotion.draw_eater(self, PixelArt.servant(p.id, String(p.get("gender", ""))), foot, cs / 16.0, p.id, _work_time, color, move.look, move.flip)
 			else:
 				_work_tool(act, p.id, pos, cs, true)
-				_person(PixelArt.servant(p.id, String(p.get("gender", ""))), pos, cs, color, at, move.flip, move.look, _walk_frame(move, int(p.id)))
+				_person(PixelArt.servant(p.id, String(p.get("gender", ""))), pos, cs, color, at, move.flip, move.look, _walk_frame(move, int(p.id)), "p:%d" % p.id)
 				_work_tool(act, p.id, pos, cs)
 			_load(agent, pos, cs)
 			var head: String = String(_heads.get(int(p.id), ""))
@@ -6317,7 +6318,7 @@ class PeopleLayer extends Control:
 				_face_target(gmove, gact)
 			var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, g.id * 7, cs) + _work_dip(gact, g.id * 7, cs, grid.cell_to_screen(at))
 			_work_tool(gact, g.id * 7, pos, cs, true)
-			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at, gmove.flip, gmove.look, _walk_frame(gmove, int(g.id)))
+			_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at, gmove.flip, gmove.look, _walk_frame(gmove, int(g.id)), key)
 			_work_tool(gact, g.id * 7, pos, cs)
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
@@ -7011,20 +7012,62 @@ class PeopleLayer extends Control:
 
 	## 서 있는 사람 그림 하나 (발 = pos, 16×32 그림을 지도 배율대로, C-178 · 구울은 옛 그림 그대로). 그림이 없으면 동그라미.
 	## 앞(아래 줄) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-008 2장)
-	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0) -> void:
+	## 몸 다섯 점 (C-236, 발 자리에서 잰 도트: 폭 18 · 키 25): 머리 · 가슴 · 허리 · 양 어깨. 시트 칸 크기와 상관없음 (동료 칸 40×40은 위 · 옆이 빔)
+	const BODY_POINTS: Array[Vector2] = [Vector2(0, -22), Vector2(0, -16), Vector2(0, -10), Vector2(-6, -17), Vector2(6, -17)]
+	const BODY_DOTS := Vector2(18, 25)
+	const BEHIND_ALPHA: float = 0.65
+	const FADE_SECONDS: float = 0.25
+	## 사람 열쇠 → {a 지금 투명도, ms 마지막으로 본 때}. 실제 시간으로 옮겨 감 (일시정지 중에도)
+	var _fades: Dictionary = {}
+
+	## 앞줄 그림에 몸이 가려졌나 (C-236): 몸 다섯 점 중 셋 이상이 앞줄 그림의 칠해진 도트에 덮임 (여러 그림이 나눠 가려도 합쳐 셈). 그림이 없으면 (색 상자) 네모로
+	static func body_covered(sprites: Array[Dictionary], at: Vector2, foot: Vector2, cs: float, art: float) -> bool:
+		var k: float = cs / 16.0
+		var body := Rect2(foot - Vector2(BODY_DOTS.x / 2.0, BODY_DOTS.y) * k, BODY_DOTS * k)
+		var front: Array[Dictionary] = []
+		for s: Dictionary in sprites:
+			if GridView.is_behind(at, s) and (s.rect as Rect2).intersects(body):
+				front.append(s)
+		if front.is_empty():
+			return false
+		var hits: int = 0
+		for d: Vector2 in BODY_POINTS:
+			var pt: Vector2 = foot + d * k
+			for s: Dictionary in front:
+				var r: Rect2 = s.rect
+				if r.has_point(pt) and (s.get("tex") == null or PixelArt.opaque_at(s.tex, (pt - r.position) / art)):
+					hits += 1
+					break
+		return hits >= 3
+
+	## 가려짐 투명도를 목표 값으로 스르르 (C-236). 열쇠가 없으면 바로
+	func _fade_alpha(fade_key: String, target: float) -> float:
+		if fade_key == "":
+			return target
+		var now: int = Time.get_ticks_msec()
+		var f: Dictionary = _fades.get(fade_key, {"a": target, "ms": now})
+		var dt: float = clampf(float(now - int(f.ms)) / 1000.0, 0.0, FADE_SECONDS)
+		f.a = move_toward(float(f.a), target, dt * (1.0 - BEHIND_ALPHA) / FADE_SECONDS)
+		f.ms = now
+		_fades[fade_key] = f
+		return float(f.a)
+
+	## 한동안 안 그린 사람의 투명도 기억은 지움
+	func _prune_fades() -> void:
+		var now: int = Time.get_ticks_msec()
+		for key: String in _fades.keys():
+			if now - int(_fades[key].ms) > 1000:
+				_fades.erase(key)
+
+	func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0, fade_key: String = "") -> void:
 		var sheet: Texture2D = PixelArt.walk_sheet(tex)
 		var size := Vector2(cs, cs * 2.0) if tex == null else Vector2(tex.get_size()) * (cs / 16.0)  # 그림 크기대로 (영지민 16×32 · 구울 16×24)
 		var cell: Vector2 = PixelArt.walk_cell(sheet)  # 한 칸 크기는 시트마다 (영지민 18×29 · 동료 40×40, C-230)
 		if sheet != null:
 			size = cell * (cs / 16.0)
 		var rect := Rect2(pos - Vector2(size.x / 2.0, size.y), size)
-		var behind: bool = false
-		for s: Dictionary in scene._grid.sprites:
-			if GridView.is_behind(at, s) and (s.rect as Rect2).has_point(rect.get_center()):
-				behind = true
-				break
-		if behind:
-			tint.a *= 0.4
+		var behind: bool = body_covered(scene._grid.sprites, at, pos, cs, scene._grid.art_scale())
+		tint.a *= _fade_alpha(fade_key, BEHIND_ALPHA if behind else 1.0)  # 몸이 정말 가려질 때만 살짝 흐리게, 스르르 (C-236)
 		if tex == null:
 			draw_circle(rect.get_center(), cs * 0.25, tint)
 		elif sheet != null or facing < 0.0:  # 네 방향 시트 · 왼쪽을 볼 땐 좌우를 뒤집어 그림
@@ -7037,5 +7080,3 @@ class PeopleLayer extends Control:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			draw_texture_rect(tex, rect, false, tint)
-		if behind:
-			draw_rect(rect.grow(-cs * 0.15), Color(1, 1, 1, 0.55), false, 1.0)
