@@ -10,6 +10,7 @@ func _init() -> void:
 	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆", _test_request)
 	_run("지닌 피 챙기기: 출정 때 창고에서 · 밤 동안 이어짐 · 귀환하면 돌아옴 · 저장", _test_carry)
 	_run("즉결 · 정산: 영주 AI 「조심스러운 손」 · 같은 씨앗 = 같은 결과 · 영주 HP · 재주", _test_instant)
+	_run("동료 카드: 재주 · 갈래 · 함께 이긴 전투를 한 줄씩 · 카드 글은 띄어쓰기에서만 줄이 바뀜 (C-245)", _test_card_lines)
 	_run("쫓겨 돌아옴 · 빛에 밀려남 (2-9 · C-204)", _test_rout_retreat)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -339,3 +340,26 @@ func _test_rout_retreat() -> void:
 	_check(night2.routed and night2.returned, "강제 귀환")
 	run2.end_night_map(night2)
 	_check(int(run2.hp.get("lord", 0)) == 1, "돌아온 영주 HP는 1")
+
+
+func _test_card_lines() -> void:
+	DarkBattleLogic.kinds_override = PackedStringArray(["night"])
+	var run: RunState = _new_run()
+	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	run.stories.wins["h_bram"] = 1
+	var rules: TerritoryRules = load("res://data/territory/rules.tres")
+	var effect: Array = CompanionCards.info_hunter(run, rules, bram).effect
+	_check(effect.has("함께 이긴 전투 1") and effect.any(func(l: String) -> bool: return l.begins_with("재주: ") and not l.contains("함께")) and not effect.any(func(l: String) -> bool: return l.begins_with("갈래: ")),
+		"브람: 「재주: …」 · 「함께 이긴 전투 1」이 따로 한 줄 · 갈래가 없으면 그 줄 없음 (%s)" % [effect])
+	run.hunter(bram).branch = "a"
+	effect = CompanionCards.info_hunter(run, rules, bram).effect
+	_check(effect.has("갈래: 길들인 이빨") and effect.has("함께 이긴 전투 1"), "갈래를 고르면 「갈래: 길들인 이빨」 한 줄 (%s)" % [effect])
+	var nameless: String = run.add_hunter(1, "warrior")
+	_check(not CompanionCards.info_hunter(run, rules, nameless).effect.any(func(l: String) -> bool: return l.begins_with("함께 이긴 전투")), "이름 없는 동료는 「함께 이긴 전투」 없음")
+	DarkBattleLogic.kinds_override = null
+	var font: Font = ThemeDB.fallback_font
+	var wrapped: String = CardTile.wrap_words("재주: 덫 놓기 (★2) · 함께 이긴 전투 1", font, 11, 90.0)
+	var words_ok: bool = wrapped.replace("\n", " ") == "재주: 덫 놓기 (★2) · 함께 이긴 전투 1"
+	_check(wrapped.contains("\n") and words_ok and Array(wrapped.split("\n")).all(func(l: String) -> bool: return font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= 90.0 or not l.contains(" ")),
+		"wrap_words: 띄어쓰기 자리에서만 줄이 바뀌고 줄마다 폭 안 (%s)" % wrapped.replace("\n", " / "))
+	_check(CardTile.wrap_words("짧은 글", font, 11, 200.0) == "짧은 글" and CardTile.wrap_words("가\n나", font, 11, 200.0) == "가\n나", "짧으면 그대로 · 있던 줄바꿈 그대로")

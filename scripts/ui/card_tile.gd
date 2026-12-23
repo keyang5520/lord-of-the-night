@@ -195,7 +195,22 @@ func setup(d: Dictionary) -> CardTile:
 		bottom.add_child(right)
 		box.add_child(bottom)
 	_ignore_mouse(box)
+	var fit: Callable = _fit_body.bind(box, holder, size_v.y - box.position.y - 2.0, holder.custom_minimum_size.y)  # 카드 아래 테두리 안까지
+	box.minimum_size_changed.connect(fit)  # 글 높이는 배치가 끝나야 정해짐 → 바뀔 때마다 다시 맞춤
+	fit.call_deferred()
 	return self
+
+
+## 글이 길어 카드 밖으로 넘치면 그림 칸을 넘친 만큼 줄임 (C-245: 재주 · 갈래 · 함께 이긴 전투가 한 줄씩이라 긴 카드), 글이 줄면 다시 원래 높이까지.
+## 카드 크기는 그대로 (같은 줄 카드끼리 높이 같음)
+func _fit_body(box: Control, holder: Control, avail: float, art_h: float) -> void:
+	if not is_instance_valid(box) or not is_instance_valid(holder):
+		return
+	var over: float = box.get_combined_minimum_size().y - avail
+	var want: float = clampf(holder.custom_minimum_size.y - over, 40.0, art_h)
+	if not is_equal_approx(want, holder.custom_minimum_size.y):
+		holder.custom_minimum_size.y = want
+	box.size = Vector2(box.size.x, maxf(avail, box.get_combined_minimum_size().y))
 
 
 ## 작은 색 칩 (특성 · 태그)
@@ -219,12 +234,31 @@ func _text(text: String, font_size: int, color: Color, width: float) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if width > 0:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(width, 0)
 	label.add_theme_font_size_override("font_size", font_size)
+	if width > 0:
+		label.text = wrap_words(text, label.get_theme_font("font"), font_size, width)  # 띄어쓰기에서만 줄을 바꿈 (C-245)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 낱말 하나가 폭보다 길 때만 그 안에서 끊김
+		label.custom_minimum_size = Vector2(width, 0)
 	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
 	return label
+
+
+## 폭을 넘기 전 띄어쓰기 자리에 줄바꿈 (C-245): 한글이 낱말 가운데서 끊기지 않게. 있던 줄바꿈은 그대로
+static func wrap_words(text: String, font: Font, font_size: int, width: float) -> String:
+	if font == null or width <= 0.0:
+		return text
+	var out: PackedStringArray = []
+	for para: String in text.split("\n"):
+		var line: String = ""
+		for word: String in para.split(" ", false):
+			var tried: String = word if line == "" else line + " " + word
+			if line != "" and font.get_string_size(tried, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > width:
+				out.append(line)
+				line = word
+			else:
+				line = tried
+		out.append(line)
+	return "\n".join(out)
 
 
 static func _ignore_mouse(node: Node) -> void:
