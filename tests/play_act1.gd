@@ -236,7 +236,7 @@ func _manage(t: TerritoryLogic) -> void:
 			break
 		var a: Dictionary = t.gate.open_today()[0]
 		if int(a.get("fee", 0)) <= t.gold and (t.day <= 3 or t.residents < t.housing() + 2):
-			t.gate.accept(0, t.gate.recommended_job(a), t.gate.default_home(a))
+			t.gate.accept(0, t.gate.default_home(a))
 		else:
 			t.gate.reject(0)
 	t.gate.take_joined()

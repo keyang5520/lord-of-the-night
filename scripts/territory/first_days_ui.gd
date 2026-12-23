@@ -97,13 +97,13 @@ func show_gate(then: Callable) -> void:
 	buttons.add_theme_constant_override("separation", 16)
 	box.add_child(buttons)
 	if a.kind == "companion":
-		_button(buttons, "함께한다 ▶", func() -> void: _accept(then, "", 0))
+		_button(buttons, "함께한다 ▶", func() -> void: _accept(then, 0))
 		_button(buttons, "돌려보내기 (이틀 뒤 다시 옴)", func() -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		return
 	if a.kind == "hunter":  # 모험가 지원자 (C-099): 길드가 있어야 받음
-		var take: Button = _button(buttons, ("동료로 받기" if scene._run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, "", 0))
+		var take: Button = _button(buttons, ("동료로 받기" if scene._run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, 0))
 		take.name = "GateHunterAccept"
 		take.disabled = not gate.hunter_room_free()
 		var away: Button = _button(buttons, "돌려보내기", func() -> void:
@@ -112,7 +112,7 @@ func show_gate(then: Callable) -> void:
 		away.name = "GateReject"
 		return
 	if int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 유급으로
-		var hire: Button = _button(buttons, "계약 (금화 %d)" % int(a.fee), func() -> void: _accept(then, gate.recommended_job(a), GateLogic.AUTO_HOME))
+		var hire: Button = _button(buttons, "계약 (금화 %d)" % int(a.fee), func() -> void: _accept(then, GateLogic.AUTO_HOME))
 		hire.name = "GateHire"
 		hire.custom_minimum_size = Vector2(120, 34)
 		hire.disabled = _t.gold < int(a.fee)
@@ -123,9 +123,9 @@ func show_gate(then: Callable) -> void:
 			show_gate(then))
 		pass_by.name = "GateReject"
 		return
-	# 일 · 집은 고르지 않음: 추천 일 · 추천 집 (잠 회복이 좋은 빈 침대, 없으면 노숙). 바꾸려면 영지민 상태창에서
+	# 일 · 집은 고르지 않음: 노는 영지민으로 (일은 영주가 정함, C-241) · 집은 잠 회복이 좋은 빈 침대, 없으면 노숙
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
-		_accept(then, gate.recommended_job(a), GateLogic.AUTO_HOME))
+		_accept(then, GateLogic.AUTO_HOME))
 	yes.custom_minimum_size = Vector2(120, 34)
 	yes.name = "GateAccept"
 	var no: Button = _button(buttons, "돌려보내기", func() -> void:
@@ -133,14 +133,14 @@ func show_gate(then: Callable) -> void:
 		show_gate(then))
 	no.custom_minimum_size = Vector2(120, 34)
 	no.name = "GateReject"
-	var all: Button = _button(buttons, "추천대로 모두 받기", func() -> void:
-		_said("%d명을 추천대로 받았습니다." % gate.accept_all())
+	var all: Button = _button(buttons, "모두 받기", func() -> void:
+		_said("%d명을 받았습니다." % gate.accept_all())
 		for unit_id: String in _t.gate.take_joined():
 			scene._run.recruit(unit_id)
 		scene._refresh()
 		show_gate(then))
 	all.name = "GateAcceptAll"
-	all.tooltip_text = "남은 보통 · 부부 카드를 추천 일 · 추천 집(잠 회복이 좋은 빈 침대, 없으면 노숙)으로. 수상한 지원자는 따로 물어봄 (C-031)"
+	all.tooltip_text = "남은 보통 · 부부 카드를 모두 받음. 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어감. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
 	_button(buttons, "나머지 돌려보내기", func() -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")
@@ -282,17 +282,12 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 	return label
 
 
-func _accept(then: Callable, job: String, home: int) -> void:
-	_said(_t.gate.accept(0, job, home))
+func _accept(then: Callable, home: int) -> void:
+	_said(_t.gate.accept(0, home))
 	for h: Dictionary in _t.gate.take_hunters():  # 모험가 지원자 (C-099)
 		scene._run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "갈림길 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
 	for unit_id: String in _t.gate.take_joined():
-		scene._run.recruit(unit_id)
-		if unit_id == "cook":  # 마르타: 주인 없는 식당이 있으면 바로 주인 (★)
-			for b in _t.buildings:
-				if b.id == "canteen" and b.days_left == 0 and not _t.has_owner(b) and _t.assign(unit_id, b.uid):
-					_said("마르타가 식당을 맡았습니다.")
-					break
+		scene._run.recruit(unit_id)  # 합류만 (식당 · 건물에는 영주가 앉힘, C-241)
 	scene._refresh()
 	show_gate(then)
 

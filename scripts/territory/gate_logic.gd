@@ -1,14 +1,11 @@
 class_name GateLogic
 extends RefCounted
-## 갈림길 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기(일 · 집을 고름) / 돌려보내기.
+## 갈림길 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기 (노는 영지민으로, 집은 빈 침대가 있으면 저절로, C-241) / 돌려보내기.
 ## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
 ## 지원자: {kind: normal · suspicious · companion, person: 영지민 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
 ##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion}
 
 const TABLE_PATH: String = "res://data/territory/gate.tres"
-## 솜씨 → 추천 일 (주인은 주인 없는 건물이 있을 때만, 없으면 식량)
-const JOB_FOR_SKILL: Dictionary = {"wood": "gather", "stone": "gather", "farm": "food", "cook": "cook", "smith": "build", "int": "tax"}
-
 ## 오늘 남은 지원자 (앞에서부터 한 명씩)
 var applicants: Array[Dictionary] = []
 ## 면접을 연 날 (-1 = 아직). 그날 다시 열면 남은 지원자 그대로
@@ -348,7 +345,7 @@ func accept_wanderers() -> Array[String]:
 		for partner: Dictionary in couples.get(String(a.get("couple", "")), []):  # 부부는 먼저 들어간 짝의 집에 자리가 있으면 그 집
 			if int(partner.home) != 0 and home_choices(a).any(func(c: Dictionary) -> bool: return int(c.uid) == int(partner.home)):
 				home = int(partner.home)
-		lines.append(accept(i, "", home))  # 그 밖엔 기본 집: 빈 침대가 있으면 바로 그 집, 없으면 노숙 (자동 대상)
+		lines.append(accept(i, home))  # 그 밖엔 기본 집: 빈 침대가 있으면 바로 그 집, 없으면 노숙 (자동 대상)
 		if String(a.get("couple", "")) != "":
 			couples[a.couple] = couples.get(a.couple, []) + [p]
 	for key: String in couples:
@@ -427,41 +424,6 @@ static func top_skill(p: Dictionary) -> String:
 	return best
 
 
-## 추천 일 (솜씨에 맞는 것): 나무 · 돌 → 채집, 농사 · 사냥 → 식량, 요리 → 주인 (주인 없는 건물이 있을 때) , 대장 → 건축공. 빈 칸이 없으면 노는 영지민 (C-052)
-func recommended_job(a: Dictionary) -> String:
-	if a.kind == "companion":
-		return ""
-	var job: String = JOB_FOR_SKILL.get(top_skill(a.person), "build")
-	if job in ResidentBook.OWNER_JOBS and seat_for(job) == 0:
-		job = "food"
-	return job
-
-
-## 이 일에 앉을 빈 칸이 있는 건물 uid (주인은 주인 없는 건물 먼저). 없으면 0 (노는 영지민, C-052)
-func seat_for(kind: String) -> int:
-	if not ResidentBook.JOBS.has(kind):
-		return 0
-	var t: TerritoryLogic = _terr()
-	var best: int = 0
-	for b in t.buildings:
-		var data: BuildingData = TerritoryLogic.building_data(b.id)
-		if b.days_left != 0 or data.slot_kind() != kind or t.book.free_seats(b) <= 0:
-			continue
-		if kind in ResidentBook.OWNER_JOBS and not t.has_owner(b):
-			return b.uid
-		if best == 0:
-			best = b.uid
-	return best
-
-
-## 그 일을 고르면 앉을 곳 한 줄: "식당 (빈 칸 1)" · "칸 없음 — 지도에서 캠"
-func seat_text(kind: String) -> String:
-	var uid: int = seat_for(kind)
-	if uid != 0:
-		return _terr().home_name(_terr().by_uid(uid))
-	return "빈 칸 없음 — 노는 영지민" if kind != "" else ""  # C-052: 일 = 건물 칸
-
-
 ## 들어갈 수 있는 집: [{uid, text, heart, sleep}] (잠 회복이 좋은 집 먼저, C-068). ♥ = 두 사람짜리 집에 반대 성별 영지민이 혼자 삶 (짝, C-062 · 글자만)
 func home_choices(a: Dictionary) -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
@@ -513,8 +475,8 @@ func add_late() -> void:
 const AUTO_HOME: int = -1
 
 
-## index번째 지원자를 받음: 일 (JOBS 중 하나 또는 "") · 집 uid (AUTO_HOME = 기본 집, 0 = 플레이어가 고른 「집 없이」). 결과 문장
-func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
+## index번째 지원자를 받음: 집 uid (AUTO_HOME = 기본 집, 0 = 플레이어가 고른 「집 없이」). 일은 주지 않음 = 노는 영지민 (C-241, 일은 영주가 정함). 결과 문장
+func accept(index: int, home_uid: int = AUTO_HOME) -> String:
 	var t: TerritoryLogic = _terr()
 	if index < 0 or index >= applicants.size():
 		return ""
@@ -542,15 +504,12 @@ func accept(index: int, job: String, home_uid: int = AUTO_HOME) -> String:
 	var p: Dictionary = t.book.add(a.person)
 	if home_uid != 0 or had_room:  # 빈자리가 있는데 플레이어가 「집 없이」를 골랐을 때만 그날 자동에서 빠짐 (C-078)
 		t.book.set_home(p, home_uid)
-	t.book.set_job(p, job, seat_for(job))
 	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), t.book.job_text(p),
 		t.book.place_text_short(p)]
-	for member: Dictionary in a.get("family", []):  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 솜씨대로
+	for member: Dictionary in a.get("family", []):  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 없음 (C-241)
 		var q: Dictionary = t.book.add(member)
 		if int(p.home) != 0:
 			t.book.set_home(q, int(p.home))
-		var their: String = recommended_job({"kind": "normal", "person": q})
-		t.book.set_job(q, their, seat_for(their))
 		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
 	if fee > 0:
 		line += " 계약금 금화 %d · 품삯 하루 %d" % [fee, t.wages.wage_of(p)]
@@ -577,7 +536,7 @@ func reject(index: int) -> String:
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
 
 
-## C-031 ④ 「추천대로 모두 받기」: 남은 보통 · 부부 카드를 추천 일 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
+## C-031 ④ 「모두 받기」 (C-241): 남은 보통 · 부부 카드를 노는 영지민 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
 func accept_all() -> int:
 	var n: int = 0
 	var i: int = 0
@@ -587,7 +546,7 @@ func accept_all() -> int:
 			i += 1
 			continue
 		n += card_people(a)
-		accept(i, recommended_job(a), AUTO_HOME)
+		accept(i, AUTO_HOME)
 	return n
 
 

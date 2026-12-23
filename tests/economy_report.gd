@@ -209,7 +209,7 @@ func _interviews(t: TerritoryLogic) -> void:
 		if int(a.get("fee", 0)) > t.gold:  # 계약금이 모자람 (C-186)
 			t.gate.reject(0)
 		elif a.kind == "companion" or t.first_days and t.day <= 3 or t.residents < t.housing() + 2:
-			t.gate.accept(0, t.gate.recommended_job(a), t.gate.default_home(a))
+			t.gate.accept(0, t.gate.default_home(a))
 		else:
 			t.gate.reject(0)
 	t.gate.take_joined()
@@ -378,7 +378,7 @@ func _first_three(seed_value: int, careful: bool) -> Dictionary:
 			if careful and a.kind == "suspicious" or int(a.get("fee", 0)) > t.gold:
 				t.gate.reject(0)
 			else:
-				t.gate.accept(0, t.gate.recommended_job(a), t.gate.default_home(a))
+				t.gate.accept(0, t.gate.default_home(a))
 		t.gate.take_joined()
 		_first_design(t, careful)
 		if d == 3:

@@ -101,6 +101,7 @@ func _init() -> void:
 	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
 	_run("C-186: 금화 장부 (세율 · 급료 · 유지비 · 외상 → 태업 · 피의 압박 · 저장)", _test_wages)
 	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 품삯 요청 · 떠나보내기) · 빵 팔기", _test_hiring)
+	_run("C-241: 면접으로 받은 사람은 노는 영지민 (일 자동 배정 없음)", _test_gate_no_job)
 	_run("C-187: 상인 시세 (3일 · 찾는 것 · 장날 · 많이 팖) · 납품 계약 · 단골 · 저장", _test_shop_prices)
 	_run("C-162: 의심 구간 사건 (1~3일 막힘 · 구간 밖 · 자리 나눔 · 선택 효과 · 밀정 · 유인 · 탈출 행렬 → 야반도주 · 저장)", _test_band_events)
 	_run("C-162: 의심 구간 사건 · 밤 (은 십자가 길 막힘 · 유인 핀 · 순례자 늦게 · 분노)", _test_band_events_night)
@@ -278,10 +279,10 @@ func _test_wanderers_home() -> void:
 	t.gate.applicants.append(t.gate._make_normal("m"))
 	t.gate.applicants.append(t.gate._make_normal("f"))
 	var expect: int = t.gate.default_home(t.gate.applicants[0])
-	t.gate.accept(0, "")
+	t.gate.accept(0)
 	var a: Dictionary = t.book.people[-1]
 	_check(expect != 0 and int(a.home) == expect, "한 명씩 받기 기본값 → default_home 빈 침대 (%d)" % int(a.home))
-	t.gate.accept(0, "", 0)
+	t.gate.accept(0, 0)
 	var b: Dictionary = t.book.people[-1]
 	t.book.assign_homes()
 	_check(int(b.home) == 0 and int(b.home_pref) == -1, "직접 「집 없이」 → 빈자리가 있어도 그날은 노숙")
@@ -1753,7 +1754,7 @@ func _test_residents() -> void:
 	_check(is_equal_approx(start.book.star_speed({"skills": {"cook": 1}}, "cook"), 1.0) and is_equal_approx(start.book.star_speed({"skills": {"cook": 2}}, "cook"), 1.5) and is_equal_approx(start.book.star_speed({"skills": {"cook": 5}}, "cook"), 3.0) and is_equal_approx(start.book.star_speed({"skills": {"wood": 3}}, "cook"), 1.0),
 		"솜씨 ★ 속도: ★1 ×1 · ★2 ×1.5 · ★5 ×3, 안 맞는 솜씨 ×1")
 	_check(TerritoryLogic.building_data("canteen").slots("cook") == 2 and TerritoryLogic.building_data("canteen").slots("owner") == 0 and TerritoryLogic.building_data("tax_office").slot_kind() == "tax" and TerritoryLogic.building_data("smithy").slot_kind() == "owner", "식당 요리 칸 2 · 징세소 = 세금 · 대장간은 주인 (2026-12-09)")
-	_check(ResidentBook.SKILL_FOR.get("tax_office") == "int" and start.gate.recommended_job({"kind": "normal", "person": {"skills": {"int": 2}}}) in ["tax", "food"], "징세소 솜씨 = 지능, 지능 지원자는 세금 추천 (징세소가 없으면 식량)")
+	_check(ResidentBook.SKILL_FOR.get("tax_office") == "int", "징세소 솜씨 = 지능")
 	_check(book_names_ok(start.book), "이름은 성별에 맞게 (남자 목록 / 여자 목록)")
 	var rules: TerritoryRules = _rules2()
 	rules.start_residents = 14  # 아래는 영지민이 많을 때를 봄
@@ -3437,15 +3438,18 @@ func _test_gate() -> void:
 	var lumber := _put_building(t, "lumber_yard", Vector2i(0, 0))
 	var a: Dictionary = list[0]
 	a.person.skills = {"wood": 2}
-	_check(t.gate.recommended_job(a) == "gather" and t.gate.seat_for("gather") == lumber.uid, "벌목 솜씨 → 채집 추천, 빈 벌목장 칸에 앉음")
 	_check(t.gate.home_choices(a).is_empty() and t.gate.default_home(a) == 0, "빈 집이 없으면 노숙")
 	var hut := _put_building(t, "hovel", Vector2i(0, 8))
 	_put_building(t, "hovel", Vector2i(4, 8))
 	_check(t.book.residents_of(hut.uid).size() == 1 and t.book.homeless().is_empty(), "움막 (1명) 두 채에 한스 · 그레타가 먼저 들어감")
 	var cottage := _put_building(t, "house", Vector2i(8, 0))
 	var p: Dictionary = a.person
-	_check(t.gate.accept(0, "gather", cottage.uid).contains("받았습니다") and t.residents == 3 and p.home == cottage.uid and p.job_pref == "gather"
-		and int(p.work_pref) == lumber.uid, "받기: 영지민 +1 · 고른 집 · 고른 일(빈 칸)")
+	var lumber_free: int = t.book.free_seats(lumber)
+	_check(t.gate.accept(0, cottage.uid).contains("받았습니다") and t.residents == 3 and p.home == cottage.uid
+		and int(p.work_pref) == 0 and t.book.free_seats(lumber) == lumber_free and p.job == "idle",
+		"받기: 영지민 +1 · 고른 집 · 벌목 ★2여도 일 없음 = 노는 영지민, 벌목장 빈 칸 그대로 (C-241)")
+	_check(t.book.seat(p, lumber.uid) and p.job == "gather" and int(p.work_pref) == lumber.uid, "받은 사람을 벌목장 칸에 앉히면 바로 일함")
+	t.book.seat(p, 0)
 	var b: Dictionary = list[0]
 	if b.person.gender == p.gender:
 		b.person.gender = "f" if p.gender == "m" else "m"
@@ -3454,7 +3458,7 @@ func _test_gate() -> void:
 		"반대 성별이 혼자 사는 오두막은 ♥ (맨 앞 · 기본)")
 	var left: int = list.size()
 	_check(t.gate.reject(0).contains("돌려보냈습니다") and list.size() == left - 1 and t.residents == 3, "돌려보내기: 사라짐")
-	t.gate.accept(0, "", 0)
+	t.gate.accept(0, 0)
 	_check(t.book.people[-1].home == 0 and int(t.book.people[-1].home_pref) == -1, "빈자리가 있어도 「집 없이」 → 노숙 (그대로)")
 	t.gate.reject_rest()
 	_check(not t.gate.pending() and t.gate.accepted_today == 2, "다 끝남: 오늘 2명")
@@ -3471,7 +3475,7 @@ func _test_gate() -> void:
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.gate.applicants.size() == 1 and copy.gate.gate_day == 2 and copy.gate.offered == ["blacksmith"]
 		and copy.gate.applicants.all(func(x: Dictionary) -> bool: return x.person.is_empty() or typeof(x.person.id) == TYPE_INT), "저장 → 불러오기: 남은 지원자 그대로")
-	_check(t.gate.accept(volk, "", 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
+	_check(t.gate.accept(volk, 0).contains("동료로 합류") and t.gate.take_joined() == ["blacksmith"] and t.gate.take_joined().is_empty(), "볼크를 받음 → 런에 넘길 동료")
 	t.first_days = true
 	# 볼크를 돌려보내면 4일 면접에 다시 옴
 	var g := _flat()
@@ -3505,7 +3509,7 @@ func _test_gate() -> void:
 		"한 시간마다 확률로 나그네 2명 + 수상한 지원자 (신앙심 깊음 · 솜씨 ★2) — %s" % came)
 	_check(t.gate.visit_hour() == "", "면접이 밀려 있으면 더 안 옴")
 	t.suspicion = 0
-	t.gate.accept(sus, "build", 0)
+	t.gate.accept(sus, 0)
 	_check(t.suspicion == 5, "수상한 지원자를 받음 → 의심 +5")
 	t.gate.applicants.clear()
 	t.rules.gate_visit_chance = 0.0
@@ -4999,7 +5003,7 @@ func _test_star_sources() -> void:
 	run.sync_companions_to_territory()
 	_check(t.gate.hunter_room_free(), "길드를 지으면 받을 수 있음")
 	var job: String = String(list[i].job)
-	t.gate.accept(i, "", 0)
+	t.gate.accept(i, 0)
 	for h: Dictionary in t.gate.take_hunters():
 		run.add_hunter(int(h.star), String(h.job), String(h.name))
 	_check(run.hunter_list.size() == 1 and run.hunter_list[0].job == job, "받으면 동료 (%s)" % job)
@@ -6489,10 +6493,10 @@ func _test_hiring() -> void:
 	gate.applicants.assign([gate._make_skilled("smith")])
 	var a: Dictionary = gate.applicants[0]
 	_check(int(a.fee) == 30 and int(a.person.skills.smith) == 3 and a.person.traits.size() == 1, "숙련 지원자: 계약금 30 · ★3 솜씨 하나 · 특성 하나")
-	_check(gate.accept(0, "", GateLogic.AUTO_HOME) == "" and gate.applicants.size() == 1, "금화가 모자라면 계약 안 됨")
+	_check(gate.accept(0, GateLogic.AUTO_HOME) == "" and gate.applicants.size() == 1, "금화가 모자라면 계약 안 됨")
 	t.gold = 100
 	t.wages.reset_flow()
-	gate.accept(0, "", GateLogic.AUTO_HOME)
+	gate.accept(0, GateLogic.AUTO_HOME)
 	var hired: Dictionary = t.book.people[-1]
 	_check(t.gold == 70 and bool(hired.paid) and t.wages.wage_of(hired) == 4 and int(t.wages.today.detail.spent["계약금"]) == 30, "계약: 금화 −30 · 유급 (하루 4) · 장부에 계약금")
 	gate.opening = true
@@ -7585,3 +7589,53 @@ func _test_band_events_night() -> void:
 	var sus0: int = run.territory.suspicion
 	run.territory.band_events.night_lure(night.sus.lure_won, notes)
 	_check(run.territory.suspicion == sus0 - 15 and run.territory.secret.bounty_scraps == 1, "밤 끝: 유인 승리 정산 (의심 −15 · 조각 +1)")
+
+
+func _test_gate_no_job() -> void:
+	var t := _wage_town(200, 0)
+	var keep_auto: bool = t.rules.auto_jobs
+	t.rules.auto_jobs = false  # 게임 규칙 (지원자는 일 없이 만들어짐)
+	var gate: GateLogic = t.gate
+	var yard := _put_building(t, "lumber_yard", Vector2i(0, 0))
+	for p: Dictionary in t.book.people:
+		if int(p.work_pref) == int(yard.uid):
+			t.book.seat(p, 0)
+	var free: int = t.book.free_seats(yard)
+	# 숙련 지원자 [계약]
+	gate.applicants.assign([gate._make_skilled("wood")])
+	gate.accept(0, GateLogic.AUTO_HOME)
+	var hired: Dictionary = t.book.people[-1]
+	_check(bool(hired.paid) and hired.job_pref == "" and int(hired.work_pref) == 0 and hired.job == "idle" and t.book.free_seats(yard) == free,
+		"[계약] 숙련 지원자: 유급이지만 일 없음 = 노는 영지민 · 벌목장 칸 그대로")
+	# 부부 카드: 둘 다 노는 영지민, 같은 집
+	var husband: Dictionary = gate._make_normal("m")
+	var wife: Dictionary = gate._make_normal("f")
+	husband.person.skills = {"wood": 2}
+	wife.person.skills = {"cook": 2}
+	husband.family = [wife.person]
+	_put_building(t, "house", Vector2i(8, 0))
+	gate.applicants.assign([husband])
+	gate.accept(0, GateLogic.AUTO_HOME)
+	var h: Dictionary = t.book.people[-2]
+	var w: Dictionary = t.book.people[-1]
+	_check(h.job_pref == "" and w.job_pref == "" and h.job == "idle" and w.job == "idle" and int(h.home) == int(w.home),
+		"부부 카드: 둘 다 노는 영지민 · 같은 집")
+	# 「모두 받기」
+	var x: Dictionary = gate._make_normal("m")
+	var y: Dictionary = gate._make_normal("f")
+	x.person.skills = {"wood": 3}
+	gate.applicants.assign([x, y])
+	var before: int = t.book.people.size()
+	_check(gate.accept_all() == 2 and t.book.people.size() == before + 2
+		and t.book.people.slice(before).all(func(p: Dictionary) -> bool: return p.job_pref == "" and int(p.work_pref) == 0 and p.job == "idle") and t.book.free_seats(yard) == free,
+		"「모두 받기」: 두 명 다 노는 영지민")
+	# 저울 +50이면 받은 사람도 스스로 빈 칸에 앉을 수 있음
+	var mine: Dictionary = t.book.people[before]
+	_check(int(mine.get("self_off_day", -1)) != t.day, "면접으로 받은 사람은 「영주가 뺀 사람」이 아님")
+	t.rule_scale = t.rules.volunteer_scale
+	for p: Dictionary in t.book.people:
+		if p != mine and t.idle_people().has(p):
+			p.self_off_day = t.day  # 다른 노는 사람은 빼 두고 봄
+	var went: Dictionary = t.book.volunteer_hour()
+	_check(not went.is_empty() and int(mine.work_pref) != 0, "저울 +50: 받은 사람이 스스로 빈 칸에 앉음 (%s)" % went.get("name", ""))
+	t.rules.auto_jobs = keep_auto

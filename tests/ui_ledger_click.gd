@@ -305,6 +305,7 @@ func _run() -> void:
 	var people: int = t.book.people.size()
 	await _press("GateHire")
 	_check(t.gold == gold - 30 and t.book.people.size() == people + 1 and bool(t.book.people[-1].paid), "계약 → 금화 −30 · 유급 영지민")
+	_check(t.book.people[-1].job == "idle" and int(t.book.people[-1].work_pref) == 0, "계약한 사람도 노는 영지민 (일은 영주가 정함, C-241)")
 	_scene._report_box.visible = false
 	print("[품삯 요청 · 떠나보내기]")
 	var p: Dictionary = t.book.people[5]
