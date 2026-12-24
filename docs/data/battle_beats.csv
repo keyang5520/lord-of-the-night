@@ -55,17 +55,19 @@ rescue_brann,10,after,0,미라벨,talk,,나는 내 사람을 미끼로 쓰지 �
 rescue_brann,11,after,0,브란,talk,,…언제부터 내가 당신 사람이지?
 rescue_brann,12,after,0,미라벨,talk,,지금부터.
 rescue_brann,13,after,0,브란,talk,,사람이 버린 걸 사람 아닌 게 주웠군.
-rescue_brann,14,after,0,dh_stroke,oath,,끌어서 선을 긋습니다. 선에 닿은 어둠 속의 적을 한꺼번에 벱니다
-rescue_brann,15,after,0,,rule,ally_floor=0.3|snatch_power=1.6,
-rescue_brann,16,after,0,,spawn,spider:600:160:hp0.27|spider:650:220:hp0.27|spider:660:290:hp0.27|spider:610:350:hp0.27,
-rescue_brann,17,after,0.5,,hint,,브란이 거미를 거미줄 밖으로 끌어내요
-rescue_brann,18,after,0.5,브란,pull_all,370:250,
-rescue_brann,19,out,4,dh_stroke,learn,,{칸}번을 누르고 거미 넷을 지나게 끌어 그으세요
-rescue_brann,20,after,0.2,,rule,snatch_power=1,
-rescue_brann,21,after,0,,hint,,
-rescue_brann,22,after,2,,spawn,spider:660:190|spider:680:310,
-rescue_brann,23,clear,0.8,,rule,ally_floor=0,
-rescue_brann,24,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로."
-rescue_brann,25,after,0,미라벨,talk,,누구 말인데.
-rescue_brann,26,after,0,브란,talk,,몰라. 비싼 말이었지.
-rescue_brann,27,after,0,,end,,
+rescue_brann,14,after,0,dh_whisper,oath,,적 하나가 홀려 4초 동안 가까운 어둠으로 걸어 나옵니다
+rescue_brann,15,after,0,,rule,ally_floor=0.3,
+rescue_brann,16,after,0,,spawn,spider:650:240:hp0.8:nest:name=어미 거미,
+rescue_brann,17,after,0.6,브란,talk,,저 큰 놈은 안 내려와. 하루 종일 욕을 했는데도.
+rescue_brann,18,after,0,미라벨,talk,,욕을 하니까 안 오지. 부르면 와.
+rescue_brann,19,after,0,dh_whisper,learn,,{칸}번을 누르고 거미줄 속 어미 거미를 누르세요
+rescue_brann,20,after,0,,hint,,거미줄 밖으로 걸어 나와요. 나오면 낚아채세요
+rescue_brann,21,clear,0.6,,rule,snatch_power=1.6,
+rescue_brann,22,after,0,,spawn,spider:600:160:hp0.27|spider:650:220:hp0.27|spider:660:290:hp0.27|spider:610:350:hp0.27,
+rescue_brann,23,after,0.3,,hint,,브란이 새끼들을 끌어내요. 줄지어 나오면 한 획으로 베세요
+rescue_brann,24,after,0.3,브란,pull_all,370:250,
+rescue_brann,25,clear,0.8,,rule,ally_floor=0|snatch_power=1,
+rescue_brann,26,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로."
+rescue_brann,27,after,0,미라벨,talk,,누구 말인데.
+rescue_brann,28,after,0,브란,talk,,몰라. 비싼 말이었지.
+rescue_brann,29,after,0,,end,,

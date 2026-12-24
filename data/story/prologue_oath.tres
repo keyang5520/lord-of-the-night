@@ -104,7 +104,7 @@ steps = Array[Dictionary]([{
 "id": "p_rescue",
 "night": true,
 "reward": {},
-"reward_text": "브람의 서약 · 속삭임",
+"reward_text": "브람의 서약 · 한 획",
 "ring": "",
 "sebas": "인간 하나가 늑대에게 몰렸군요. 구하시면 빚이 생기고, 빚진 인간은 쓸모가 있습니다.",
 "title": "몰린 사냥꾼"
@@ -114,9 +114,9 @@ steps = Array[Dictionary]([{
 "id": "p_howl",
 "night": true,
 "reward": {},
-"reward_text": "속삭임",
+"reward_text": "한 획",
 "ring": "",
-"sebas": "서약이 돌아왔군요, 아가씨. …그런데 불가에 아직 눈이 셋 남았습니다.",
+"sebas": "서약이 돌아왔군요, 아가씨. …그런데 불빛 바깥에 눈이 셋, 나란히 남았습니다.",
 "title": "큰 울음소리"
 }, {
 "chapter": 2,

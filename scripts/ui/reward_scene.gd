@@ -18,19 +18,10 @@ const GRADE_COLORS: Dictionary = {
 	BattleTypes.Grade.RARE: Color(1.0, 0.8, 0.3),
 	BattleTypes.Grade.UNIQUE: Color(1.0, 0.5, 0.25),
 }
-const GOLD_BORDER: Color = Color(1.0, 0.8, 0.3)
-## 종류 띠 (C-115): 아이콘 · 이름 · 색
-const KIND_BANDS: Dictionary = {
-	"edict": ["📜", "칙령", Color(0.55, 0.35, 0.8)],
-	"decree": ["📢", "포고", Color(0.75, 0.25, 0.25)],
-	"refine": ["🔨", "칙령 다듬기", Color(0.4, 0.5, 0.6)],
-	"blueprint": ["📐", "설계도", Color(0.55, 0.4, 0.25)],
-	"trinket": ["💍", "장신구", Color(0.2, 0.6, 0.6)],
-	"visitor": ["👤", "찾아온 사람", Color(0.3, 0.6, 0.3)],
-	"skill": ["⭐", "레벨업 스킬", Color(0.35, 0.6, 0.85)],
-}
-const CARD_SIZE: Vector2 = Vector2(196, 262)
-const FLIP_SECONDS: float = 0.16
+## 카드가 저절로 뒤집히는 시간: 처음 기다림 · 장마다 · 접히고 펴지는 시간 (C-267, 모두 뒤집기 버튼은 없앰)
+const FLIP_WAIT: float = 0.3
+const FLIP_GAP: float = 0.16
+const FLIP_SECONDS: float = 0.14
 
 var _run: RunState
 
@@ -42,9 +33,13 @@ var _head: Label
 ## 그날 밤 전리품 그림 칸 줄 (C-094)
 var _loot_row: VBoxContainer
 var _party_box: HBoxContainer
+## 카드를 고르는 동안 숨기는 두 띠 (얻은 것 · 파티)
+var _loot_band: Control
+var _party_band: Control
+var _picking: bool = false
 var _prompt: Label
 var _choices: VBoxContainer
-## 카드 아래 버튼 줄 (모두 뒤집기 · 다시 뽑기 · 건너뛰기)
+## 카드 아래 버튼 줄 (다시 뽑기 · 건너뛰기)
 var _actions: HBoxContainer
 
 
@@ -72,7 +67,9 @@ func _show_offer(note: String = "") -> void:
 	var head: String = ("%s 쓰러뜨렸다 — 한 번 더 고른다. " % BattleTypes.josa(String(_run.gatekeeper_tonight), "을", "를") if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
 	if not _run.quest_spoil_now.is_empty():  # 퀘스트 전리품 (C-141): 💀4는 금색 1장 보장
 		head = "퀘스트 보상 — %s %s. " % [String(_run.quest_spoil_now.title), QuestRewards.skulls(int(_run.quest_spoil_now.grade))]
-	var more: String = "앞으로 %d번 고릅니다." % _run.picks_left if _run.picks_left > 1 else ""
+	var more: String = "앞으로 %d번 고릅니다. " % _run.picks_left if _run.picks_left > 1 else ""
+	if offer.any(func(info: Dictionary) -> bool: return String(info.kind) == "edict"):
+		more += "칙령 칸 %d/%d · 서랍 %d/%d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()]
 	_clear("%s%s%s" % [note, head, more], "%s 한 장을 고르세요" % ("퀘스트 전리품" if not _run.quest_spoil_now.is_empty() else "밤의 전리품"))
 	if offer.is_empty():
 		_prompt.text = "더 고를 것이 없다."
@@ -92,28 +89,37 @@ func _show_offer(note: String = "") -> void:
 	_side_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
 
 
-## 전리품 카드 앞면 (C-115): {kind, grade, title, body}
+## 전리품 카드 앞면 (C-115 · C-267): 이름 → 효과 (body, 문장마다 한 줄) → 덧붙는 말 (foot, 작게)
 func spoil_face(info: Dictionary) -> Dictionary:
 	var kind: String = String(info.kind)
 	var title: String = String(info.name)
 	var body: String = String(info.text)
+	var foot: PackedStringArray = []
 	match kind:
 		"edict":
 			var card: CardData = info.card
 			if card != null:
-				title = card.display_name + (" → 「+」" if info.plus else "")
-				var special: String = "  · " + CardData.SPECIAL_NAMES[card.special] if card.special != CardData.Special.NONE else ""
-				body = "%s %s%s\n\n%s" % [card.when_icon(), card.tag_text(), special, card.effect_text]
-				var mark: String = _run.edict_scale_mark(card.id) if _run != null else ""
-				if mark != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160): 구석에 작은 ☠ / ♥
-					title = "%s %s" % [mark, title]
+				title = card.display_name
+				body = card.effect_text.replace(". ", "\n")
+				if info.plus:
+					foot.append("이미 가진 칙령: 고르면 「+」로 강해짐")
+				foot.append("%s 효과 · %s" % [["낮", "밤", "낮과 밤"][card.when], " · ".join(Array(card.tags).map(func(tag: String) -> String: return String(CardData.TAG_NAMES.get(tag, tag))))])
+				if _run != null and _run.edict_scale_mark(card.id) != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160)
+					foot.append("%s 통치 저울과 어울림" % _run.edict_scale_mark(card.id))
 		"decree":
-			body += "\n\n(한 번 쓰는 즉시 효과 · 서랍 차지)"
+			foot.append("한 번 쓰면 사라짐 · 서랍에 보관")
 		"blueprint":
-			body = "그 건물을 지을 수 있음 (영지에 하나)\n\n" + body
+			var bonus: String = _run.territory.blueprint_bonus_text(String(info.id)).trim_prefix(" + ") if _run != null and _run.territory != null else ""
+			title = title.trim_suffix(" + " + bonus) if bonus != "" else title
+			var tips: Array = Array(body.split(" · ", false)).filter(func(t: String) -> bool: return not t in ["효과 없음", "영지에 하나"] and not t.begins_with("설계도가 있어야"))
+			body = "\n".join(tips.slice(0, 3))
+			foot.append("이 건물을 하나 지을 수 있게 됨")
+			if bonus != "":
+				foot.append("재료 %s 같이 받음" % BattleTypes.josa(bonus, "을", "를"))
 		"trinket":
-			title += " → 「+」" if info.plus else ""
-	return {"kind": kind, "grade": spoil_grade(info), "title": title, "body": body}
+			body = body.get_slice(" · 같은 것을", 0).replace(" · ", "\n")
+			foot.append("이미 가진 장신구: 고르면 「+」 (최대 HP +5%)" if info.plus else "영주나 동료가 낌")
+	return {"kind": kind, "grade": spoil_grade(info), "title": title, "body": body, "foot": "\n".join(foot), "icon": SpoilCard.icon_of(info)}
 
 
 ## 전리품 한 장의 등급 (C-115). 칙령 · 장신구는 자기 등급, 나머지는 표시용
@@ -277,21 +283,20 @@ func _show_skill_pick(note: String) -> bool:
 	var unit_id: String = pick.unit_id
 	var who: String = _run.roster()[unit_id].display_name
 	var room: String = "장착 %d칸" % _run.lord_equip_slots() if unit_id == "lord" else "칸 %d/%d" % [_run.cards_of(unit_id).size(), _run.card_slots(unit_id)]
-	_title.text = "레벨업 — %s Lv%d" % [who, int(pick.level)]  # 전리품 다음 순서를 분명히 (C-115)
+	_title.text = "레벨업 · %s Lv%d" % [who, int(pick.level)]  # 전리품 다음 순서를 분명히 (C-115)
 	_clear(("%s\n%s" % [note, room]).strip_edges(), "%s Lv%d, 배울 것 하나를 고르세요" % [who, int(pick.level)])
 	GameState.first("first_levelup")  # 처음 레벨업 스킬 고르기 (C-061)
-	var band: String = "레벨업 스킬 · %s Lv%d" % [who, int(pick.level)]
 	var cards: Array[Dictionary] = []
 	for skill_id: String in pick.ids:
 		if not skill_id.begins_with("perk:") and not skill_id.begins_with("refine_"):
 			var skill: SkillData = RunState.load_card(skill_id)
 			var path: String = String(_run.pick_text(unit_id, skill_id).path)
-			cards.append({"kind": "skill", "band": band, "grade": skill.grade, "name": "Skill_" + skill_id, "tooltip": skill.description,
-				"title": ("[%s] " % path if path != "" else "") + skill.display_name, "body": _skill_body(skill), "on_pick": _choose_skill.bind(skill)})
+			cards.append({"kind": "skill", "grade": skill.grade, "name": "Skill_" + skill_id, "tooltip": skill.description,
+				"title": skill.display_name, "body": _skill_text(skill), "foot": "\n".join(PackedStringArray([path, _skill_parts(skill)]).slice(0 if path != "" else 1)), "icon": _skill_icon(skill), "on_pick": _choose_skill.bind(skill)})
 			continue
 		var info: Dictionary = _run.pick_text(unit_id, skill_id)  # 특기 · 카드 다듬기 (C-056)
-		cards.append({"kind": "skill", "band": band, "grade": BattleTypes.Grade.NONE, "name": "Skill_" + skill_id.replace(":", "_"), "tooltip": "",
-			"title": String(info.name), "body": String(info.text), "on_pick": func() -> void:
+		cards.append({"kind": "skill", "grade": BattleTypes.Grade.NONE, "name": "Skill_" + skill_id.replace(":", "_"), "tooltip": "",
+			"title": String(info.name), "body": String(info.text), "icon": PixelArt.icon("special"), "on_pick": func() -> void:
 				_run.choose_skill(skill_id)
 				_after_pick("%s: %s (%s)" % [who, info.name, info.text])})
 	_card_row(cards)
@@ -344,12 +349,17 @@ func _take_skill_notes(text: String) -> String:
 	return text
 
 
-## 레벨업 스킬 카드 앞면 글: 비용 · 대기 · 무게 · 조건 줄 + 설명
-func _skill_body(skill: SkillData) -> String:
-	var parts: String = _skill_parts(skill)
-	return (parts + "\n\n" if parts != "" else "") + skill.description
+## 레벨업 스킬 카드의 효과 글: 앞의 「갈래 · 지닌 피 n.」은 아래 작은 줄과 겹치니 빼고, 문장마다 한 줄
+func _skill_text(skill: SkillData) -> String:
+	return OathScene.skill_line(skill).replace(" (이름 임시)", "").replace(" — ", ", ").replace(". ", "\n")
 
 
+static func _skill_icon(skill: SkillData) -> Texture2D:
+	var art: Texture2D = DarkHud.tex("skills/" + skill.id)
+	return art if art != null else PixelArt.icon("special")
+
+
+## 비용 · 대기 · 무게 · 조건 한 줄
 func _skill_parts(skill: SkillData) -> String:
 	var parts: PackedStringArray = []
 	if skill.cost_label() != "":
@@ -434,7 +444,8 @@ func _refresh_loot() -> void:
 		if before.has(key):
 			entry["before"] = int(before[key])
 		entries.append(entry)
-	_loot_row.get_parent().get_parent().visible = not entries.is_empty() or _run.night_wins > 0
+	_loot_band.set_meta("empty", entries.is_empty() and _run.night_wins <= 0)
+	_show_bands()
 	var head := MoonTheme.head_label("오늘 밤 얻은 것" + (" · 이긴 전투 %d" % _run.night_wins if _run.night_wins > 0 else ""), 13)
 	_loot_row.add_child(head)
 	if _run.last_night.get("dawn_loss", false):
@@ -514,163 +525,65 @@ static func edict_lines(run: RunState) -> PackedStringArray:
 	return lines
 
 
-# ── 카드 (C-115): 뒷면으로 깔림 → 누르면 접혔다 펴지며 뒤집힘 (떠돌이 카드와 같은 연출) ──
+# ── 카드 (C-115 · C-267): 뒷면으로 깔렸다가 왼쪽부터 저절로 뒤집힘. 모양은 SpoilCard ──
 
-## cards: {name, kind, band (없으면 종류 이름), grade, title, body, tooltip, on_pick}. 다 뒤집어야 앞면을 눌러 고름
+## cards: SpoilCard의 face + on_pick. 다 뒤집힌 뒤에 눌러 고름
 func _card_row(cards: Array[Dictionary]) -> void:
 	if cards.is_empty():
 		return
+	_picking = true
+	_show_bands()
 	var row := HBoxContainer.new()
 	row.name = "SpoilCards"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 20)
 	_choices.add_child(row)
 	var left: Array[int] = [cards.size()]
-	var flips: Array[Callable] = []
-	var flip_all := Button.new()
-	flip_all.name = "FlipAll"
-	flip_all.text = "모두 뒤집기"
-	flip_all.custom_minimum_size = Vector2(160, 34)
-	MoonTheme.style_button(flip_all)
 	for i in cards.size():
-		var face: Dictionary = cards[i]
 		var slot := Control.new()  # 자리 크기는 고정, 안의 카드만 접혔다 펴짐
-		slot.custom_minimum_size = CARD_SIZE
+		slot.custom_minimum_size = SpoilCard.SIZE
 		row.add_child(slot)
-		var back: Button = _card_back(i)
+		var back: Button = SpoilCard.back(i)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(back)
-		var flip: Callable = func() -> void:
-			if not is_instance_valid(back) or back.mouse_filter == Control.MOUSE_FILTER_IGNORE:
-				return
-			back.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 두 번 안 눌림 (뒤집는 중)
-			var tween: Tween = back.create_tween()
-			tween.tween_property(back, "scale:x", 0.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-			tween.tween_callback(func() -> void:
-				var front: Button = _card_front(face, left)
-				front.scale.x = 0.0
-				slot.add_child(front)
-				back.queue_free()
-				var open: Tween = front.create_tween()
-				open.tween_property(front, "scale:x", 1.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-				if int(face.grade) >= BattleTypes.Grade.RARE:  # 희귀↑만 금빛 번쩍
-					front.modulate = Color(1.8, 1.5, 0.8)
-					open.tween_property(front, "modulate", Color.WHITE, 0.45)
-				left[0] -= 1
-				if left[0] == 0:
-					flip_all.visible = false)
-		back.pressed.connect(flip)
-		flips.append(flip)
-	flip_all.pressed.connect(func() -> void:
-		for f: Callable in flips:
-			f.call())
-	_actions.add_child(flip_all)
+		var tween: Tween = back.create_tween()
+		tween.tween_interval(FLIP_WAIT + FLIP_GAP * i)
+		tween.tween_property(back, "scale:x", 0.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tween.tween_callback(_open_card.bind(slot, back, cards[i], left))
 
 
-## 뒷면: 모두 같음 (뒤집을 때 놀람)
-func _card_back(i: int) -> Button:
-	var back := Button.new()
-	back.name = "CardBack_%d" % i
-	back.focus_mode = Control.FOCUS_NONE
-	back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	back.size = CARD_SIZE
-	back.pivot_offset = CARD_SIZE / 2.0
-	back.text = "☾\n\n?"
-	back.tooltip_text = "눌러서 뒤집기"
-	back.add_theme_font_size_override("font_size", 34)
-	back.add_theme_color_override("font_color", GOLD_BORDER)
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		back.add_theme_stylebox_override(state, _card_style(Color(0.22, 0.14, 0.3) if state == "hover" else Color(0.16, 0.1, 0.22), GOLD_BORDER, 2))
-	return back
-
-
-## 앞면: 종류 띠 → 등급 배지 → 이름 → 효과 글. 희귀↑ 금색 테두리, 유니크는 테두리가 반짝임
-func _card_front(face: Dictionary, left: Array[int]) -> Button:
+## 접힌 뒷면 자리에 앞면을 펴 보임. 희귀↑만 금빛 번쩍
+func _open_card(slot: Control, back: Button, face: Dictionary, left: Array[int]) -> void:
 	var grade: int = int(face.get("grade", BattleTypes.Grade.NONE))
-	var color: Color = GRADE_COLORS.get(grade, Color(0.5, 0.5, 0.55))
-	var front := Button.new()
-	front.name = String(face.name)
-	front.tooltip_text = String(face.get("tooltip", ""))
-	front.focus_mode = Control.FOCUS_NONE
-	front.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	front.size = CARD_SIZE
-	front.pivot_offset = CARD_SIZE / 2.0
-	var border: Color = GOLD_BORDER if grade >= BattleTypes.Grade.RARE else color.darkened(0.3)
-	var width: int = 3 if grade >= BattleTypes.Grade.RARE else 2
-	var normal: StyleBoxFlat = _card_style(Color(0.1, 0.09, 0.13), border, width)
-	var hover: StyleBoxFlat = _card_style(Color(0.15, 0.13, 0.19), border, width)
-	front.add_theme_stylebox_override("normal", normal)
-	front.add_theme_stylebox_override("hover", hover)
-	front.add_theme_stylebox_override("pressed", normal)
-	if grade >= BattleTypes.Grade.UNIQUE:  # 붉은 금 반짝임: 테두리가 붉은 금 ↔ 밝은 금
-		var set_border: Callable = func(c: Color) -> void:
-			normal.border_color = c
-			hover.border_color = c
-		var shine: Tween = front.create_tween().set_loops()
-		shine.tween_method(set_border, GRADE_COLORS[BattleTypes.Grade.UNIQUE], Color(1.0, 0.95, 0.6), 0.6)
-		shine.tween_method(set_border, Color(1.0, 0.95, 0.6), GRADE_COLORS[BattleTypes.Grade.UNIQUE], 0.6)
+	var front: Button = SpoilCard.front(face, String(GRADE_NAMES.get(grade, "")), GRADE_COLORS.get(grade, MoonTheme.INK2))
+	front.scale.x = 0.0
+	slot.add_child(front)
+	back.queue_free()
+	left[0] -= 1
 	front.pressed.connect(func() -> void:
-		if left[0] > 0:
-			_prompt.text = "남은 카드를 모두 뒤집어야 고를 수 있다."
-			_prompt.visible = true
-			return
-		(face.on_pick as Callable).call())
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 8)
-	front.add_child(margin)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 6)
-	margin.add_child(box)
-
-	var kind_info: Array = KIND_BANDS.get(String(face.kind), ["•", String(face.kind), Color(0.4, 0.4, 0.4)])
-	var band := PanelContainer.new()
-	band.name = "KindBand"
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var band_style := StyleBoxFlat.new()
-	band_style.bg_color = kind_info[2]
-	band_style.set_corner_radius_all(4)
-	band_style.content_margin_left = 6
-	band.add_theme_stylebox_override("panel", band_style)
-	box.add_child(band)
-	_card_label(band, "%s %s" % [kind_info[0], String(face.get("band", kind_info[1]))], 13, Color.WHITE)
-	if grade != BattleTypes.Grade.NONE:
-		_card_label(box, "◆ " + String(GRADE_NAMES.get(grade, "?")), 13, color).name = "GradeBadge"
-	_card_label(box, String(face.title), 17, Color.WHITE)
-	var body: Label = _card_label(box, String(face.body), 14, Color(1, 1, 1, 0.88))
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	body.clip_text = true
-	return front
+		if left[0] <= 0:
+			(face.on_pick as Callable).call())
+	front.mouse_entered.connect(func() -> void: front.create_tween().tween_property(front, "position:y", -8.0, 0.08))
+	front.mouse_exited.connect(func() -> void: front.create_tween().tween_property(front, "position:y", 0.0, 0.08))
+	var open: Tween = front.create_tween()
+	open.tween_property(front, "scale:x", 1.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if grade >= BattleTypes.Grade.RARE:
+		front.modulate = Color(1.8, 1.5, 0.8)
+		open.tween_property(front, "modulate", Color.WHITE, 0.45)
 
 
-func _card_label(parent: Control, text: String, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = CARD_SIZE.x - 20
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-
-static func _card_style(bg: Color, border: Color, width: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = bg
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.set_corner_radius_all(8)
-	return box
+## 카드를 고르는 동안에는 카드만 보이게 위아래 띠를 숨김 (C-267). 다 고르면 다시 보임
+func _show_bands() -> void:
+	_loot_band.visible = not _picking and not bool(_loot_band.get_meta("empty", true))
+	_party_band.visible = not _picking
 
 
 ## head: 지금 할 일 한 줄 (크게). prompt: 그 아래 작은 글 (방금 얻은 것 · 조건)
 func _clear(prompt: String, head: String = "") -> void:
 	if _run.reward_pending:  # 고르기마다 저장 (C-224): 끄고 켜도 같은 카드 · 남은 고르기부터
 		GameState.save_run()
+	_picking = false
+	_show_bands()
 	_head.text = head
 	_head.visible = head != ""
 	_prompt.text = prompt.strip_edges()
@@ -730,6 +643,7 @@ func _build_ui() -> void:
 	top.add_child(_have)
 
 	var loot: HBoxContainer = _band(root, MoonTheme.PARCH2)
+	_loot_band = loot.get_parent()
 	_loot_row = VBoxContainer.new()  # ⑤ 귀환 정산 1: 그날 밤 전리품 그림 칸 (C-094)
 	_loot_row.name = "NightLoot"
 	_loot_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -744,12 +658,12 @@ func _build_ui() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_theme_constant_override("separation", 8)
+	center.add_theme_constant_override("separation", 14)
 	scroll.add_child(center)
 	_head = Label.new()
 	_head.name = "RewardHead"
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_head.add_theme_font_size_override("font_size", 22)
+	_head.add_theme_font_size_override("font_size", 26)
 	_head.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
 	center.add_child(_head)
 	_prompt = Label.new()
@@ -769,6 +683,7 @@ func _build_ui() -> void:
 	center.add_child(_actions)
 
 	_party_box = _band(root, MoonTheme.PARCH2)
+	_party_band = _party_box.get_parent()
 	_party_box.add_theme_constant_override("separation", 22)
 
 

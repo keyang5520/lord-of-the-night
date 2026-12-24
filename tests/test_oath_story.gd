@@ -2,7 +2,7 @@ extends SceneTree
 ## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 둘 · 25단계 표 · 기존 새 게임은 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
 
-const FIVE: Dictionary = {"h_bram": "dh_whisper", "h_brann": "dh_stroke", "h_kas": "dh_dread", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
+const FIVE: Dictionary = {"h_bram": "dh_stroke", "h_brann": "dh_whisper", "h_kas": "dh_dread", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
 var _failures: int = 0
 
 
@@ -54,10 +54,15 @@ func _rules() -> void:
 		_join(one, named)
 		_check(_known(one).size() == 3 and _known(one).has(FIVE[named]) and one.oath_scenes == ([named] as Array[String]), "%s 합류 → %s 하나 · 장면 하나" % [named, FIVE[named]])
 	_join(run, "h_bram")
-	_check(run.lord_equipped() == (["dh_veil", "dh_bless", "dh_whisper"] as Array[String]), "빈 칸에 저절로 낌 (3번 칸) %s" % [run.lord_equipped()])
+	_check(run.lord_equipped() == (["dh_veil", "dh_bless", "dh_stroke"] as Array[String]), "빈 칸에 저절로 낌 (3번 칸) %s" % [run.lord_equipped()])
 	_check(run.grant_oath("h_bram") == "" and run.grant_oath("h_odo") == "" and run.grant_oath("") == "", "같은 사람 두 번 · 1막 다섯이 아닌 사람 · 이름 없는 동료는 없음")
 	var back: RunState = _reload(run)
 	_check(back.oath_story and OpeningQuest.oath and _known(back) == _known(run) and back.oath_done == run.oath_done and back.grant_oath("h_bram") == "", "저장하고 불러와도 그대로 · 두 번 안 줌")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()).replace("dh_stroke", "dh_whisper"))
+	var moved: RunState = RunState.from_dict(run.plan, old)
+	_check(_known(moved) == _known(run) and moved.lord_equipped() == run.lord_equipped(), "브람에게 속삭임을 받은 옛 저장 → 한 획 %s" % [_known(moved)])
+	_join(moved, "h_brann")
+	_check(_known(moved).has("dh_whisper") and _known(moved).has("dh_stroke"), "그다음 브란 → 속삭임")
 	print("[10레벨 + 다섯 명 = 12개]")
 	for seed_value in 12:
 		var full: RunState = _new_run(seed_value + 1)
@@ -116,12 +121,12 @@ func _night() -> void:
 		_win(night, run)
 	night.move_to("w_t3")
 	night.act("search")
-	_check(_known(run).size() == 2, "우두머리를 이겨도 속삭임을 안 줌")
+	_check(_known(run).size() == 2, "우두머리를 이겨도 새 스킬을 안 줌")
 	_go(night, "w_t4")
 	var first: Dictionary = asks[-1]
 	_check(int(first.lesson) == 3 and String(first.guest) == "h_bram" and String(first.get("intro", "")) == "bram_rescue", "서 4칸 첫 싸움: 안내 3 · 손님 브람 · 앞 글")
 	_win(night, run)
-	_check(run.opening.is_done("p_rescue") and _known(run).has("dh_whisper") and run.oath_scenes.size() == 1 and night.oath_fight_left(), "이기면 브람 합류 · 속삭임 · 장면 차례 · 둘째 싸움이 남음")
+	_check(run.opening.is_done("p_rescue") and _known(run).has("dh_stroke") and not _known(run).has("dh_whisper") and run.oath_scenes.size() == 1 and night.oath_fight_left(), "이기면 브람 합류 · 한 획 · 장면 차례 · 둘째 싸움이 남음")
 	_check(not run.opening.is_done("p_howl") and not night.breath_ready() and String(night.pin_here().get("kind", "")) != "breath", "아직 울음소리 전 · 숨 고르기 자리 없음")
 	# 두 싸움 사이에 저장 · 불러오기
 	var run2: RunState = _reload(run)
@@ -138,7 +143,7 @@ func _night() -> void:
 	_check(night3.move_block_reason("w_t5") != "", "그 밤에도 굴은 잠김")
 	night.act("fight")
 	var second: Dictionary = asks[-1]
-	_check(int(second.lesson) == 5 and String(second.guest) == "" and (second.enemies as Array).size() == 3 and String(second.dark_stage) == "pro_bram", "둘째 싸움: 안내 5 · 늑대 셋 · 같은 무대")
+	_check(int(second.lesson) == 5 and String(second.guest) == "" and (second.enemies as Array).size() == 3 and String(second.dark_stage) == "pro_stroke", "둘째 싸움: 안내 5 · 늑대 셋 · 한 줄로 선 무대")
 	for policy: Array in [["낚아채기만", DarkTypes.Policy.SNATCH_ONLY], ["조심스러운 손", DarkTypes.Policy.CAREFUL]]:
 		var wins: int = 0
 		var seconds: float = 0.0

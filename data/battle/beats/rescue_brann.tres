@@ -100,15 +100,57 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "oath",
-"text": "끌어서 선을 긋습니다. 선에 닿은 어둠 속의 적을 한꺼번에 벱니다",
+"text": "적 하나가 홀려 4초 동안 가까운 어둠으로 걸어 나옵니다",
 "when": "after",
-"who": "dh_stroke"
+"who": "dh_whisper"
 }, {
-"args": PackedStringArray("ally_floor=0.3", "snatch_power=1.6"),
+"args": PackedStringArray("ally_floor=0.3"),
 "at": 0.0,
 "do": "rule",
 "text": "",
 "when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:650:240:hp0.8:nest:name=어미 거미"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "talk",
+"text": "저 큰 놈은 안 내려와. 하루 종일 욕을 했는데도.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "욕을 하니까 안 오지. 부르면 와.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "learn",
+"text": "{칸}번을 누르고 거미줄 속 어미 거미를 누르세요",
+"when": "after",
+"who": "dh_whisper"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "거미줄 밖으로 걸어 나와요. 나오면 낚아채세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("snatch_power=1.6"),
+"at": 0.6,
+"do": "rule",
+"text": "",
+"when": "clear",
 "who": ""
 }, {
 "args": PackedStringArray("spider:600:160:hp0.27", "spider:650:220:hp0.27", "spider:660:290:hp0.27", "spider:610:350:hp0.27"),
@@ -119,48 +161,20 @@ rows = Array[Dictionary]([{
 "who": ""
 }, {
 "args": PackedStringArray(),
-"at": 0.5,
+"at": 0.3,
 "do": "hint",
-"text": "브란이 거미를 거미줄 밖으로 끌어내요",
+"text": "브란이 새끼들을 끌어내요. 줄지어 나오면 한 획으로 베세요",
 "when": "after",
 "who": ""
 }, {
 "args": PackedStringArray("370:250"),
-"at": 0.5,
+"at": 0.3,
 "do": "pull_all",
 "text": "",
 "when": "after",
 "who": "브란"
 }, {
-"args": PackedStringArray(),
-"at": 4.0,
-"do": "learn",
-"text": "{칸}번을 누르고 거미 넷을 지나게 끌어 그으세요",
-"when": "out",
-"who": "dh_stroke"
-}, {
-"args": PackedStringArray("snatch_power=1"),
-"at": 0.2,
-"do": "rule",
-"text": "",
-"when": "after",
-"who": ""
-}, {
-"args": PackedStringArray(),
-"at": 0.0,
-"do": "hint",
-"text": "",
-"when": "after",
-"who": ""
-}, {
-"args": PackedStringArray("spider:660:190", "spider:680:310"),
-"at": 2.0,
-"do": "spawn",
-"text": "",
-"when": "after",
-"who": ""
-}, {
-"args": PackedStringArray("ally_floor=0"),
+"args": PackedStringArray("ally_floor=0", "snatch_power=1"),
 "at": 0.8,
 "do": "rule",
 "text": "",

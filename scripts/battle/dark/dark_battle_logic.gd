@@ -2695,6 +2695,30 @@ func stroke_preview(from: Vector2, to: Vector2) -> Dictionary:
 	return {"hits": hits, "seen": seen, "end": end}
 
 
+## 한 획으로 가장 많이 베는 선 (적 둘씩 지나는 선 가운데): [시작, 끝]. 벨 적이 없으면 빈 것
+func best_stroke() -> PackedVector2Array:
+	var foes: Array[DarkUnit] = stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage())
+	var best := PackedVector2Array()
+	var most: int = 0
+	var longest: float = 0.0  # 같은 수를 베면 긴 선 (끝의 적까지 다 지나는 쪽)
+	for a in foes:
+		for b in foes:
+			if a == b and foes.size() > 1:
+				continue
+			var way: Vector2 = (b.pos - a.pos).normalized() if a != b else Vector2.RIGHT
+			if way == Vector2.ZERO:
+				continue
+			var spare: float = clampf((dark.stroke_length - a.pos.distance_to(b.pos)) / 2.0, 0.0, 50.0)
+			var from: Vector2 = _clamp_stage(a.pos - way * spare)
+			var to: Vector2 = _clamp_stage(b.pos + way * spare)
+			var count: int = (stroke_preview(from, to).hits as Array).size()
+			if count > most or (count == most and count > 0 and from.distance_to(to) > longest + 1.0):
+				most = count
+				longest = from.distance_to(to)
+				best = PackedVector2Array([from, to])
+	return best
+
+
 ## 한 획: 선에서 가까운 어둠 속 적 모두에게 낚아채기 피해 × 배율. 2명 이상 베면 한 명마다 지닌 피 +. 선이 불빛을 지나면 그 빛 안의 사람 적이 봄
 func _stroke(from: Vector2, to: Vector2, k: float) -> void:
 	var view: Dictionary = stroke_preview(from, to)

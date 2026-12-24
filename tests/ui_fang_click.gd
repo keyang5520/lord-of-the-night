@@ -82,8 +82,6 @@ func _run() -> void:
 	await _wait(1.0)
 	await _snap("7_reward")
 	_check(_find("SpoilCards") != null, "첫 전리품 칙령 3장")
-	if _find("FlipAll") != null:
-		_find("FlipAll").pressed.emit()
 	await _wait(1.2)
 	await _snap("8_cards")
 	gs.end_run()

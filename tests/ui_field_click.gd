@@ -186,22 +186,12 @@ func _run() -> void:
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
 		"귀환 → 보상 화면, 중단 저장 지움 (%s · 밤 지도 %s · 중단 저장 %s)" % [current_scene.scene_file_path, gs.night_map != null, FileAccess.file_exists(gs.SUSPEND_PATH)])
-	# 전리품 카드 (C-115): 뒷면 3장 → 앞면 하나만 뒤집으면 아직 못 고름 → 「모두 뒤집기」
-	var backs: Array[Node] = current_scene.find_children("CardBack_*", "Button", true, false)
-	_check(backs.size() == 3 and current_scene.find_children("Spoil_*", "Button", true, false).is_empty(), "전리품 카드 3장이 뒷면 (%d)" % backs.size())
-	(backs[0] as Button).pressed.emit()
-	await create_timer(0.5).timeout
-	var first_front: Array[Node] = current_scene.find_children("Spoil_*", "Button", true, false)
-	_check(first_front.size() == 1 and first_front[0].find_child("KindBand", true, false) != null, "한 장 뒤집힘 → 앞면에 종류 띠")
-	if first_front.size() == 1:
-		(first_front[0] as Button).pressed.emit()
-		await _frames(2)
-		_check(not ConfirmBox.is_open(), "다 뒤집기 전엔 못 고름")
-	var flip_all: Button = current_scene.find_child("FlipAll", true, false)
-	if flip_all != null:
-		flip_all.pressed.emit()
-	await create_timer(0.6).timeout
-	_check(current_scene.find_children("Spoil_*", "Button", true, false).size() == 3, "모두 뒤집기 → 앞면 3장")
+	# 전리품 카드 (C-115 · C-267): 뒷면으로 깔렸다가 저절로 뒤집힘 (누를 것 없음)
+	await create_timer(1.2).timeout
+	var fronts: Array[Node] = current_scene.find_children("Spoil_*", "Button", true, false)
+	_check(fronts.size() == 3 and current_scene.find_children("CardBack_*", "Button", true, false).is_empty(), "전리품 카드 3장이 저절로 앞면 (%d)" % fronts.size())
+	_check(fronts.all(func(b: Node) -> bool: return b.find_child("KindBand", true, false) != null and (b.find_child("CardArt", true, false) as TextureRect).texture != null and (b.find_child("CardBody", true, false) as RichTextLabel).get_parsed_text() != ""), "앞면마다 종류 · 그림 · 효과")
+	_check(not current_scene._loot_band.visible and not current_scene._party_band.visible, "고르는 동안에는 카드만 보임")
 	# 전리품 카드 → 확인 창 (C-071 ④): 아니오면 다시 고름 · 예면 가져감
 	var spoil: Button = null
 	for b: Node in current_scene.find_children("Spoil_*", "Button", true, false):

@@ -1,7 +1,7 @@
 class_name DarkRescue
 extends Control
 ## 동료 구출 전투 (C-259)의 화면: 전투 화면 (DarkBattleScene) 위에 한 겹.
-## 규칙은 DarkRescueRunner, 여기서는 멈춘 동안의 대사 · 서약 (등 + 되찾은 스킬) · 한 획 안내선 · 매달린 고치만.
+## 규칙은 DarkRescueRunner, 여기서는 멈춘 동안의 대사 · 서약 (등 + 되찾은 스킬) · 부를 적 가리키기 · 매달린 고치만.
 ## 웹으로 치면 게임 캔버스 위의 대화 모달. 클릭 · Space · Enter = 다음, Esc · 「건너뛰기」 = 이어지는 대사를 한꺼번에 넘김.
 ## 고치는 임시 도형 (그림은 C-261 몫)
 
@@ -9,6 +9,8 @@ const TYPE_SPEED: float = 34.0  # 초당 글자
 const SAY_SECONDS: float = 3.0
 ## 고치가 찢어져 떨어지는 초
 const DROP_SECONDS: float = 0.5
+## 이름을 따로 단 적의 그림 크기
+const BIG: float = 1.5
 const LORD: String = "미라벨"
 const SILK := Color("d9d6e6")
 const SILK_LOW := Color("8f8aa6")
@@ -90,6 +92,11 @@ func _on_beat(id: String, row: Dictionary) -> void:
 				_open_oath(String(row.who), String(row.text))
 		"learn":
 			scene._cancel_aim()
+		"spawn":  # 이름을 따로 단 적 (어미 거미)은 크게
+			for unit in scene._logic.stage_units:
+				var who: DarkActor = scene._stage_view.actor(unit) if String(row.args[0]).contains("name=%s" % unit.data.display_name) else null
+				if who != null:
+					who.size = BIG
 
 
 ## 아직 매달린 동료의 카드는 숨김
@@ -247,50 +254,35 @@ func _face(who: String) -> Texture2D:
 	return DarkHud.tex("ally/" + id) if id != "" else null
 
 
-## 배우는 스킬: 칸에 금색 테 + 무대에 그을 선
+## 배우는 스킬: 칸에 금색 테 + 부를 적에 금색 고리와 걸어 나올 길
 func _draw_lesson() -> void:
 	var slot: int = _slot_of(runner.learning)
 	if slot >= 0 and slot < scene._skill_buttons.size():
 		draw_set_transform(scene._skill_buttons[slot].global_position - global_position)
 		DarkHud.glow(self, 0, 0, 51, 60, DarkHud.GOLD)
 		draw_set_transform(Vector2.ZERO)
-	if scene._line_on:
-		return
-	var line: PackedVector2Array = best_line()
-	if line.is_empty():
+	var target: DarkUnit = lure_target()
+	if target == null:
 		return
 	var view: DarkStageView = scene._stage_view
 	var origin: Vector2 = view.global_position - global_position
-	var from: Vector2 = origin + view.to_view(line[0])
-	var to: Vector2 = origin + view.to_view(line[1])
-	draw_dashed_line(from, to, Color(DarkHud.GOLD, 0.75), 3.0, 14.0)
-	draw_circle(from, 7.0, Color(DarkHud.GOLD, 0.9))
-	var tip: Vector2 = (to - from).normalized()
+	var from: Vector2 = origin + view.to_view(view.seat(target)) - Vector2(0.0, 18.0)
+	var out: Vector2 = target.pos
+	while scene._logic.in_web(out):
+		out.x -= 10.0
+	var to: Vector2 = Vector2((origin + view.to_view(out - Vector2(60.0, 0.0))).x, from.y)
+	draw_arc(from, 38.0 + sin(_t * 5.0) * 3.0, 0.0, TAU, 40, DarkHud.GOLD, 3.0)
+	draw_dashed_line(from - Vector2(44.0, 0.0), to, Color(DarkHud.GOLD, 0.75), 3.0, 14.0)
 	for side: float in [-2.6, 2.6]:
-		draw_line(to, to + tip.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
-	draw_circle(from.lerp(to, fmod(_t * 0.8, 1.0)), 5.0, Color.WHITE)
+		draw_line(to, to + Vector2.LEFT.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
 
 
-## 한 획으로 가장 많이 베는 선 (적 둘씩 지나는 선 가운데): [시작, 끝]. 적이 없으면 빈 것
-func best_line() -> PackedVector2Array:
-	var logic: DarkBattleLogic = scene._logic
-	var foes: Array[DarkUnit] = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage())
-	var best := PackedVector2Array()
-	var most: int = 0
-	for a in foes:
-		for b in foes:
-			if a == b and foes.size() > 1:
-				continue
-			var way: Vector2 = (b.pos - a.pos).normalized() if a != b else Vector2.RIGHT
-			if way == Vector2.ZERO:
-				continue
-			var spare: float = maxf(logic.dark.stroke_length - a.pos.distance_to(b.pos), 0.0)
-			var from: Vector2 = logic._clamp_stage(a.pos - way * minf(spare / 2.0, 70.0))
-			var to: Vector2 = logic._clamp_stage(b.pos + way * minf(spare / 2.0, 70.0))
-			var count: int = (logic.stroke_preview(from, to).hits as Array).size()
-			if count > most:
-				most = count
-				best = PackedVector2Array([from, to])
+## 속삭임으로 부를 적: 거미줄 안에서 영주 쪽에 가장 가까운 적. 없으면 null
+func lure_target() -> DarkUnit:
+	var best: DarkUnit = null
+	for unit in scene._logic.stage_units:
+		if not unit.is_ally() and unit.on_stage() and unit.can_be_lured() and scene._logic.in_web(unit.pos) and (best == null or unit.pos.x < best.pos.x):
+			best = unit
 	return best
 
 

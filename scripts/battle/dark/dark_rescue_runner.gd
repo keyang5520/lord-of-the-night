@@ -8,6 +8,8 @@ extends DarkBeatRunner
 const OUT_LIMIT: float = 8.0
 ## 끌어내는 동안: 적이 그 동료만 쫓는 초
 const PULL_SECONDS: float = 9.0
+## 거미줄에 버티는 적 (nest)도 이만큼 지나면 스스로 내려옴 (지닌 피가 없어도 안 막히게)
+const NEST_LIMIT: float = 15.0
 
 ## 멈춰 있는 줄 ({} = 안 멈춤): talk · oath · learn
 var held: Dictionary = {}
@@ -20,6 +22,8 @@ var freed: PackedStringArray = []
 var _puller: DarkUnit = null
 var _pull_spot: Vector2 = Vector2.ZERO
 var _refund: int = 0
+## 거미줄 안에서 버티는 적 → 버틴 초. 속삭임에 홀리면 풀림
+var _nest: Dictionary = {}
 
 
 func _init(p_logic: DarkBattleLogic, beats: DarkBeats, enemies: Array[UnitData]) -> void:
@@ -68,6 +72,7 @@ func step(dt: float) -> void:
 	since += dt
 	quiet = quiet + dt if logic._foes_left() == 0 else 0.0
 	_lead_out(dt)
+	_hold_nest(dt)
 	_run_due()
 
 
@@ -160,6 +165,15 @@ func _lead_out(dt: float) -> void:
 	logic._move_to(_puller, _pull_spot, dt)
 
 
+## 거미줄에 버티는 적: 홀리거나 끌려 나오거나 오래 지날 때까지 안 움직임
+func _hold_nest(dt: float) -> void:
+	for unit: DarkUnit in _nest.keys():
+		_nest[unit] = float(_nest[unit]) + dt
+		if unit.lured > 0.0 or unit.taunt_left > 0.0 or not logic.in_web(unit.pos) or float(_nest[unit]) >= NEST_LIMIT:
+			unit.speed = unit.data.speed
+			_nest.erase(unit)
+
+
 func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 	var unit: DarkUnit = super(id, at, flags)
 	if unit == null:
@@ -170,6 +184,13 @@ func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 			small.max_hp = maxi(roundi(small.max_hp * float(flag.trim_prefix("hp"))), 1)
 			unit.data = small
 			unit.hp = small.max_hp
+		elif flag.begins_with("name="):
+			var named: UnitData = unit.data.duplicate()
+			named.display_name = flag.trim_prefix("name=")
+			unit.data = named
+		elif flag == "nest":
+			unit.speed = 0.0
+			_nest[unit] = 0.0
 	return unit
 
 

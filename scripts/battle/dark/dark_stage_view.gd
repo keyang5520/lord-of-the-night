@@ -479,6 +479,7 @@ func _draw() -> void:
 		for seen in logic.witnesses_for(hover):
 			_ring(to_view(seat(seen)), 14.0, GOLD)
 			_sprite("eye_on", unit_top(seen) - Vector2(0, 8.0 * d), 7, 5)
+	_draw_guide_line(d)
 	_draw_stroke(logic, aim, d)
 	_draw_fx(d)
 	if hover != null and not scene.is_aiming() and hover != first_mark:
@@ -755,6 +756,23 @@ func _find_pointed(hover: DarkUnit) -> DarkUnit:
 			if absf(at.x - scene._mouse_stage.x) < 24.0 and absf(at.y - scene._mouse_stage.y) < 44.0 and (best == null or seat(unit).y > seat(best).y):
 				best = unit
 	return best
+
+
+## 처음 배우는 「한 획」: 그을 자리를 금색 화살표로 (C-267). 긋는 동안에는 숨김
+func _draw_guide_line(d: float) -> void:
+	var line: PackedVector2Array = scene.guide_line() if not scene._line_on else PackedVector2Array()
+	if line.is_empty():
+		return
+	var from: Vector2 = to_view(line[0])
+	var to: Vector2 = to_view(line[1])
+	draw_line(from, to, Color(DarkHud.DARK, 0.8), 5.0 * d)
+	draw_line(from, to, GOLD, 2.0 * d)
+	draw_circle(from, 4.5 * d, DarkHud.DARK)
+	draw_circle(from, 3.5 * d, GOLD)
+	var way: Vector2 = (to - from).normalized()
+	for side: float in [-2.6, 2.6]:
+		draw_line(to, to + way.rotated(side) * 11.0 * d, GOLD, 2.5 * d)
+	draw_circle(from.lerp(to, fmod(Time.get_ticks_msec() / 1300.0, 1.0)), 2.5 * d, Color.WHITE)  # 끄는 방향
 
 
 ## 한 획 미리보기 (벨 적 붉은 테 · 볼 적 금색 테)

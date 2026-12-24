@@ -1,5 +1,5 @@
 extends SceneTree
-## 동료 구출 「거미줄에 걸린 칼」 (C-259, 브란): 순서 (대사 → 거미 셋 → 풀려남 → 약속 → 끌어내기 → 한 획 → 거미 둘 → 끝) · 스킬은 한 번만 · 지는 길 · 다른 전투는 그대로.
+## 동료 구출 「거미줄에 걸린 칼」 (C-259, 브란): 순서 (대사 → 거미 셋 → 풀려남 → 약속 → 속삭임으로 어미 거미 → 끌어내기로 새끼 넷 → 끝) · 스킬은 한 번만 · 지는 길 · 다른 전투는 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_rescue_brann.gd
 
 const BATTLE: String = "res://data/encounters/dark/rescue_brann.tres"
@@ -9,7 +9,7 @@ var _failures: int = 0
 
 func _init() -> void:
 	_order()
-	_first_stroke()
+	_no_whisper()
 	_many()
 	_lose()
 	_same_skill()
@@ -70,19 +70,31 @@ func _order() -> void:
 	_check(bran.on_stage() and run.held.get("do", "") == "talk", "고치에서 풀려나 말함")
 	while run.held.get("do", "") == "talk":
 		run.go_on()
-	_check(run.held.get("do", "") == "oath" and logic.lord_skills.size() == 5 and logic.lord_skills[4].id == "dh_stroke", "약속 뒤에 한 획이 다섯째 칸으로")
+	_check(run.held.get("do", "") == "oath" and logic.lord_skills.size() == 5 and logic.lord_skills[4].id == "dh_whisper", "약속 뒤에 속삭임이 다섯째 칸으로")
 	run.go_on()
-	_check(_foes(logic).size() == 4 and _foes(logic).all(func(u: DarkUnit) -> bool: return logic.in_web(u.pos)), "거미 넷이 거미줄 안에")
+	_check(_foes(logic).size() == 1 and _foes(logic)[0].get_display_name() == "어미 거미", "어미 거미가 거미줄 안에")
+	var mother: DarkUnit = _foes(logic)[0]
+	while run.learning == "":
+		if run.held.is_empty():
+			logic.step()
+		else:
+			run.go_on()
+	_check(run.learning == "dh_whisper" and logic.in_web(mother.pos), "버티는 어미 앞에서 속삭임을 배움")
+	_check(logic.skill_block_reason(logic.lord_skills[0]) != "" and logic.snatch_block_reason(mother) != "", "배우는 동안은 속삭임만")
+	logic.carried_blood = 5
+	_check(logic.use_skill(logic.lord_skills[4], mother) and run.held.is_empty(), "속삭임을 씀")
+	_check(logic.carried_blood == 5, "처음 한 번은 피가 안 듦")
 	var guard: int = 0
-	while run.held.is_empty() and guard < 200:
+	while logic.in_web(mother.pos) and guard < 60:
 		logic.step()
 		guard += 1
-	_check(run.learning == "dh_stroke" and guard < 100, "끌어낸 뒤 한 획을 배움 (%.1f초)" % (guard * 0.1))
-	_check(_foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.in_web(u.pos)).size() >= 3, "그때 셋 이상이 거미줄 밖")
-	_check(logic.skill_block_reason(logic.lord_skills[0]) != "" and logic.snatch_block_reason(_foes(logic)[0]) != "", "배우는 동안은 한 획만")
-	_check(logic.skill_block_reason(logic.lord_skills[4]) == "", "한 획은 바로 쓸 수 있음")
-	run.learning = ""
-	run.go_on()
+	_check(mother.on_stage() and mother.lured > 0.0 and logic.snatch_block_reason(mother) == "", "홀린 채 거미줄 밖으로, 손이 닿음 (%.1f초)" % (guard * 0.1))
+	_kill_all(logic)
+	guard = 0
+	while guard < 100 and not (_foes(logic).size() == 4 and _foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.in_web(u.pos)).size() >= 3):
+		logic.step()
+		guard += 1
+	_check(guard < 100, "브란이 새끼 셋 넘게 끌어냄 (%.1f초)" % (guard * 0.1))
 	_kill_all(logic)
 	guard = 0
 	while not logic.is_over() and guard < 600:
@@ -93,40 +105,31 @@ func _order() -> void:
 	_check(log.count("oath") == 1 and log.count("free") == 1 and log.count("learn") == 1 and log.find("free") < log.find("oath") and log.find("oath") < log.find("learn"), "풀려남 → 약속 → 배우기, 한 번씩")
 
 
-## 처음 한 획: 거저 쓰고 (피가 0이어도 됨) 안내대로 그으면 끌려 나온 거미가 쓰러짐
-func _first_stroke() -> void:
-	print("[첫 한 획]")
-	for blood: int in [0, 8]:
-		var logic: DarkBattleLogic = _battle(blood + 1)
-		var run: DarkRescueRunner = logic.beats
-		var guard: int = 0
-		while run.learning == "" and guard < 3000:
-			if run.held.is_empty():
-				logic.step()
-				if run.freed.is_empty():
-					_kill_all(logic)
-			elif run.held["do"] != "learn":
-				run.go_on()
-			if run.freed.size() > 0 and run.learning == "":
-				logic.carried_blood = blood
-			guard += 1
-		logic.carried_blood = blood if blood > 0 else logic.carried_blood
-		var before: int = _foes(logic).size()
-		var spots: Array = _foes(logic).map(func(u: DarkUnit) -> Vector2: return u.pos)
-		var best: int = 0
-		var line: Array = []
-		for a: Vector2 in spots:
-			for b: Vector2 in spots:
-				if a != b:
-					var way: Vector2 = (b - a).normalized()
-					var hits: int = (logic.stroke_preview(a - way * 60.0, b + way * 60.0).hits as Array).size()
-					if hits > best:
-						best = hits
-						line = [a - way * 60.0, b + way * 60.0]
-		var stroke: SkillData = logic.lord_skills[4]
-		_check(best >= 2 and logic.use_skill(stroke, null, line[0], line[1]), "피 %d: 한 획을 그음 (선 하나에 %d)" % [blood, best])
-		_check(_foes(logic).size() == before - best, "닿은 거미는 한 번에 쓰러짐 (%d → %d)" % [before, _foes(logic).size()])
-		_check(logic.carried_blood >= blood and run.held.is_empty(), "처음 한 번은 피가 안 듦 (%d → %d)" % [blood, logic.carried_blood])
+## 배우기를 지나쳤거나 피가 없어도 안 막힘: 어미는 버티다 스스로 내려옴
+func _no_whisper() -> void:
+	print("[안 부르면]")
+	var logic: DarkBattleLogic = _battle()
+	var run: DarkRescueRunner = logic.beats
+	var guard: int = 0
+	while run.learning == "" and guard < 3000:
+		if run.held.is_empty():
+			logic.step()
+			if run.freed.is_empty():
+				_kill_all(logic)
+		else:
+			run.go_on()
+		guard += 1
+	var mother: DarkUnit = _foes(logic)[0]
+	run.learning = ""
+	run.go_on()
+	for i in 100:
+		logic.step()
+	_check(logic.in_web(mother.pos), "10초 동안은 버팀")
+	guard = 0
+	while mother.on_stage() and guard < 600:
+		logic.step()
+		guard += 1
+	_check(not mother.on_stage(), "동료들이 끝내 잡아 이야기가 이어짐 (%.0f초)" % (10.0 + guard * 0.1))
 
 
 ## 화면 없이 「조심스러운 손」으로 끝까지: 늘 끝나고, 이기면 약속 · 스킬이 꼭 한 번
@@ -144,7 +147,7 @@ func _many() -> void:
 		if logic.get_result() == BattleOutcome.Result.VICTORY:
 			wins += 1
 			times.append(logic.time)
-			if logic.lord_skills.filter(func(k: SkillData) -> bool: return k.id == "dh_stroke").size() != 1:
+			if logic.lord_skills.filter(func(k: SkillData) -> bool: return k.id == "dh_whisper").size() != 1:
 				odd += 1
 	times.sort()
 	print("       이김 %d / 12 · 걸린 초 %s" % [wins, str(times.map(func(t: float) -> int: return roundi(t)))])
@@ -164,11 +167,11 @@ func _lose() -> void:
 	_check(logic.get_result() == BattleOutcome.Result.DEFEAT and logic.is_routed(), "쫓겨 돌아옴")
 
 
-## 한 획을 이미 끼고 있으면 다섯째 칸이 안 생김
+## 속삭임을 이미 끼고 있으면 다섯째 칸이 안 생김
 func _same_skill() -> void:
 	print("[이미 있는 스킬]")
 	var base: EncounterData = load(BATTLE).duplicate()
-	base.party_cards = PackedStringArray(["dh_stroke|dh_whisper", "", ""])
+	base.party_cards = PackedStringArray(["dh_whisper|dh_stroke", "", ""])
 	var logic: DarkBattleLogic = DarkBattleLogic.from_encounter(base)
 	var run: DarkRescueRunner = logic.beats
 	var guard: int = 0
@@ -180,7 +183,7 @@ func _same_skill() -> void:
 		else:
 			run.go_on()
 		guard += 1
-	_check(logic.lord_skills.size() == 2 and run.learning == "dh_stroke", "스킬 둘 그대로, 배우기는 함")
+	_check(logic.lord_skills.size() == 2 and run.learning == "dh_whisper", "스킬 둘 그대로, 배우기는 함")
 
 
 ## 끌어내기 재주: 빛 없는 숲에서도 거미줄 안의 적을 끌어냄

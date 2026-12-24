@@ -2635,6 +2635,16 @@ func grant_oath(named: String) -> String:
 	return data.oath_skill
 
 
+## 브람의 서약이 속삭임이던 저장 (C-267 전): 한 획으로 바꿈. 속삭임은 다음 동료 브란이 돌려주니, 둘 다 만난 뒤면 그대로
+func _swap_bram_oath() -> void:
+	var known: Array = cards.get("lord", [])
+	if not oath_story or not oath_done.has("h_bram") or oath_done.has("h_brann") or known.has("dh_stroke") or not known.has("dh_whisper"):
+		return
+	known[known.find("dh_whisper")] = "dh_stroke"
+	if lord_loadout.has("dh_whisper"):
+		lord_loadout[lord_loadout.find("dh_whisper")] = "dh_stroke"
+
+
 ## 서약으로만 돌려받는 스킬 id들 (레벨업 고르기에서 늘 빠짐, C-228)
 static func oath_skill_ids() -> Array[String]:
 	if _oath_ids.is_empty():
@@ -5247,6 +5257,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.count_strong_kills()
 	if run.territory != null:
 		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
+	run._swap_bram_oath()
 	return run
 
 

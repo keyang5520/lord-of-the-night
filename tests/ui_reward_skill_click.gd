@@ -66,11 +66,7 @@ func _pick_one(gs: Node, label: String) -> String:
 		return ""
 	var unit_id: String = pick.unit_id
 	var full: bool = gs.run.slots_full(unit_id)
-	var flip_all: Control = _find(current_scene, "FlipAll")  # 카드는 뒷면으로 깔림 → 모두 뒤집기
-	_check(flip_all != null, "%s: [모두 뒤집기]가 보임" % label)
-	if flip_all != null:
-		await _click(_center(flip_all))
-		await create_timer(1.0).timeout
+	await create_timer(1.4).timeout  # 카드가 저절로 뒤집힐 때까지 (C-267)
 	var card: Control = _find(current_scene, "Skill_")
 	_check(card != null, "%s: 스킬 카드가 보임" % label)
 	if card == null:

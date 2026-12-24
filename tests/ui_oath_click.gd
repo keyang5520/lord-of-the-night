@@ -1,6 +1,6 @@
 extends SceneTree
-## 새 이야기 · 1일 밤 화면 (C-228): 시작 화면 → 밤 지도 → 늑대 · 우두머리 · 발자국 · 브람 → 서약 장면 → 속삭임을 써 보는 싸움 → 큰 울음소리 → 귀환 → 시험판 끝.
-## 스킬 칸이 하나씩 느는지 · 첫 속삭임까지 멈추는지 · 저장 파일을 안 건드리는지. 기본 창 1152 × 648.
+## 새 이야기 · 1일 밤 화면 (C-228): 시작 화면 → 밤 지도 → 늑대 · 우두머리 · 발자국 · 브람 → 서약 장면 → 한 획을 써 보는 싸움 → 큰 울음소리 → 귀환 → 시험판 끝.
+## 스킬 칸이 하나씩 느는지 · 첫 한 획까지 멈추는지 · 저장 파일을 안 건드리는지. 기본 창 1152 × 648.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_oath_click.gd  (화면 찍기: -- shot=폴더)
 
 const TITLE: String = "res://scenes/ui/title.tscn"
@@ -33,6 +33,29 @@ func _frames(n: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
+
+
+## 무대 위에서 끌기 (누름 → 움직임 → 뗌)
+func _drag(battle: Node, from: Vector2, to: Vector2, shot: String = "") -> void:
+	var view: Control = battle._stage_view
+	for i in 3:
+		var at: Vector2 = view.global_position + view.to_view(from if i == 0 else to)
+		var move := InputEventMouseMotion.new()
+		move.position = at
+		move.global_position = at
+		root.push_input(move)
+		await process_frame
+		if i == 1:
+			if shot != "":
+				await _snap(shot)
+			continue
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = i == 0
+		e.position = at
+		e.global_position = at
+		root.push_input(e)
+		await process_frame
 
 
 func _click(pos: Vector2) -> void:
@@ -174,23 +197,25 @@ func _run() -> void:
 	await _snap("8_sebas")
 	_check(gs.first_guide.busy() and String(gs.first_guide._dialog._lines[0]).contains("서약이 돌아왔군요"), "장면 뒤 세바스 한 마디")
 	await _hush(gs)
-	print("[속삭임을 써 보는 싸움]")
+	print("[한 획을 써 보는 싸움]")
 	_check(await _until(gs.BATTLE_SCENE), "저절로 둘째 싸움")
 	var battle: Node = current_scene
-	_check(_shown_slots(battle) == [0, 1, 2] and battle.waiting_skill() and battle.time_scale() == 0.0, "스킬 세 칸 · 첫 속삭임까지 멈춤")
-	_check(battle._logic.carried_blood >= 3, "피는 값만큼 채워 줌 (%d)" % battle._logic.carried_blood)
-	var wolf: DarkUnit = battle.first_target()
-	_check(wolf != null and battle._logic.unit_lit(wolf), "불 곁의 늑대에 고리")
+	_check(_shown_slots(battle) == [0, 1, 2] and battle.waiting_skill() and battle.time_scale() == 0.0, "스킬 세 칸 · 첫 한 획까지 멈춤")
+	_check(battle._logic.carried_blood >= 2, "피는 값만큼 채워 줌 (%d)" % battle._logic.carried_blood)
+	var line: PackedVector2Array = battle.guide_line()
+	_check(line.size() == 2 and (battle._logic.stroke_preview(line[0], line[1]).hits as Array).size() == 3, "금색 선이 어둠 속 늑대 셋을 지남")
 	await _wait(0.5)
-	await _snap("9_whisper_wait")
-	await _click(battle._stage_view.global_position + battle._stage_view.to_view(battle._stage_view.seat(wolf)))
-	_check(battle.waiting_skill() and wolf.hp == wolf.data.max_hp, "그냥 누르면 낚아채지 않고 안내만")
+	await _snap("9_stroke_wait")
 	await _click(battle._skill_buttons[2].get_global_rect().get_center())
-	_check(battle._aim != null and battle._aim.id == "dh_whisper", "3번 칸 → 조준")
-	await _click(battle._stage_view.global_position + battle._stage_view.to_view(battle._stage_view.seat(wolf)))
-	_check(not battle.waiting_skill() and wolf.lured > 0.0 and battle.time_scale() > 0.0, "늑대가 꾀여 나오고 시간이 흐름")
-	await _wait(1.2)
-	await _snap("10_whisper")
+	_check(battle._aim != null and battle._aim.id == "dh_stroke", "3번 칸 → 조준")
+	await _drag(battle, line[0], line[0] + Vector2(-80, 0))
+	_check(battle.waiting_skill() and battle._aim != null, "엉뚱한 데 그으면 안 쓰고 다시")
+	await _drag(battle, line[0], line[1], "10_stroke")
+	_check(not battle.waiting_skill() and battle.time_scale() > 0.0, "금색 선대로 그으면 시간이 흐름")
+	var hurt: int = battle._logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.hp < u.data.max_hp).size()
+	_check(hurt == 3, "늑대 셋이 한 번에 베임 (%d)" % hurt)
+	await _wait(0.4)
+	await _snap("11_stroke_after")
 	await _finish(gs)
 	print("[큰 울음소리 · 귀환]")
 	var howl: OathScene = _find("HowlScene")

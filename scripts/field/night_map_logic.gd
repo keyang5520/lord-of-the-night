@@ -159,7 +159,7 @@ var trap_cleared: bool = false
 var checkpoint_slain: bool = false
 ## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 브람이 파티에 있어야
 var west_only: bool = false
-## 새 이야기 (C-228): 서 4칸이 싸움 둘 (구출 → 서약 → 속삭임) · 송곳니 굴은 2일 낮 준비 (식당 · 창고) 뒤에 열림
+## 새 이야기 (C-228): 서 4칸이 싸움 둘 (구출 → 서약 → 한 획) · 송곳니 굴은 2일 낮 준비 (식당 · 창고) 뒤에 열림
 var oath_story: bool = false
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 ## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
@@ -2317,7 +2317,7 @@ func _place_rage_patrols(events: Array[NightEventData]) -> void:
 		pins[spot] = pin
 
 
-## 서장 1밤의 고정 핀 목록. 새 이야기 (C-228)면 서 4칸은 싸움 둘: 구출 (안내 3) → 서약 장면 → 속삭임을 써 보는 짧은 싸움 (안내 5).
+## 서장 1밤의 고정 핀 목록. 새 이야기 (C-228)면 서 4칸은 싸움 둘: 구출 (안내 3) → 서약 장면 → 「한 획」을 써 보는 짧은 싸움 (안내 5).
 ## 첫 싸움만 이기고 밤이 끝났으면 다음 밤엔 둘째 싸움만
 func _first_night_entries() -> Array:
 	var list: Array = map.tutorial.get(1, [])
@@ -4181,6 +4181,8 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 			var pro: DarkRules = DarkBattleLogic.load_rules()
 			_battle.dark_stage = String(pro.prologue_stages.get(site, ""))
 			_battle.dark_mult = pro.prologue_mult.get(site, [])
+			if oath_story:  # 서약 뒤 싸움은 무대가 따로 (C-267)
+				_battle.dark_stage = String(pro.oath_stages.get(int(_battle.lesson), _battle.dark_stage))
 		elif kind_switch == "finale":  # 핵심부 결전 (5-3): 연속 3판의 무대 (판마다 어둠이 좁아짐)
 			var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
 			if not fin.is_empty():

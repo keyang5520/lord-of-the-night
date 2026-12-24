@@ -620,6 +620,13 @@ func waiting_skill() -> bool:
 	return _skill_wait != "" and not _auto and not _over
 
 
+## 처음 「한 획」을 배울 때 무대에 보이는 금색 선 [시작, 끝]. 기다리는 중이 아니면 빈 것
+func guide_line() -> PackedVector2Array:
+	if not waiting_skill() or _logic.skill_target_kind(_skill_of(_skill_wait)) != "line":
+		return PackedVector2Array()
+	return _logic.best_stroke()
+
+
 ## 처음 누를 적 (서장 전투 1의 고리): 영주 자리에서 가장 가까운 어둠 속의 적. 없으면 null
 func first_target() -> DarkUnit:
 	if waiting_skill() and _logic.skill_target_kind(_skill_of(_skill_wait)) != "enemy":  # 대상을 안 찍는 스킬: 칸만 빛남
@@ -842,7 +849,9 @@ func _on_stage_input(event: InputEvent) -> void:
 		_mouse_stage = _stage_view.to_stage(event.position)
 		_line_on = false
 		if _aim != null and not _over and not _paused:
-			if _line_from.distance_to(_mouse_stage) >= 10.0 and _logic.use_skill(_aim, null, _line_from, _mouse_stage):
+			if not guide_line().is_empty() and (_logic.stroke_preview(_line_from, _mouse_stage).hits as Array).size() < 2:
+				_say("금색 선을 따라 그어 보세요")  # 처음 배울 때는 헛긋지 않게 (C-267)
+			elif _line_from.distance_to(_mouse_stage) >= 10.0 and _logic.use_skill(_aim, null, _line_from, _mouse_stage):
 				_aim = null
 			else:
 				_say("한 획: 끌어서 선을 그으세요")

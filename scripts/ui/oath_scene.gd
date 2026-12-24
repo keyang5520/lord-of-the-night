@@ -18,6 +18,8 @@ const LAMP_HI := Color("ffd9c0")
 const LAMPS: int = 5
 ## 서약 뒤 동료가 덧붙이는 한 줄 (브람만: 첫 목격자, C-166)
 const AFTER: Dictionary = {"h_bram": "…오늘 밤 본 건, 밤에 묻겠소."}
+## 스킬 설명이 길어 한 줄로 안 들어가는 것만 짧게
+const SKILL_LINES: Dictionary = {"dh_stroke": "끌어서 선을 그으면, 선에 닿은 어둠 속 적을 한 번에 벤다."}
 ## 전투 도트가 있는 동료 (hunters.csv id → hero 그림 이름)
 const ACTORS: Dictionary = {"h_bram": "bram", "h_brann": "bran", "h_kas": "kas", "h_sera": "sera", "h_elin": "elin"}
 const HOWL: Array[Dictionary] = [
@@ -52,7 +54,10 @@ static func oath(named: String, count: int) -> OathScene:
 		if AFTER.has(named):
 			scene.pages.append({"kind": "talk", "who": data.display_name, "text": String(AFTER[named])})
 	scene.pages.append({"kind": "lamp"})
-	scene.pages.append({"kind": "skill", "id": data.oath_skill})
+	var gift: Dictionary = {"kind": "skill", "id": data.oath_skill}
+	if SKILL_LINES.has(data.oath_skill):
+		gift["line"] = SKILL_LINES[data.oath_skill]
+	scene.pages.append(gift)
 	return scene
 
 
