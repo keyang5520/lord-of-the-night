@@ -244,7 +244,7 @@ func _manage(t: TerritoryLogic) -> void:
 			t.gate.reject(0)
 	t.gate.take_joined()
 	for b: Dictionary in t.buildings:
-		if t.logistics.is_craft(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
+		if t.logistics.is_craft(b) and not t.logistics.is_keep(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
 			t.logistics.set_craft_loop(b, true)
 	_gather(t, "stone", "R")
 	_gather(t, "wood", "F")

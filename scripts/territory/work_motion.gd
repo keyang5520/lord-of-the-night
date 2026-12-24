@@ -546,6 +546,11 @@ static func _swing_stage(ph: float) -> String:
 	return "strike" if ph < 0.6 else "hit"
 
 
+## 다른 파일 (SparMotion, C-294)이 자세 그림 한 장을 받는 곳
+static func pose_picture(body: Dictionary, tool: String, stage: String, cross: bool) -> Texture2D:
+	return _pose_tex(body, tool, stage, cross)
+
+
 ## 그 영지민이 그 도구로 그 자세를 한 그림 한 장 (처음 한 번 만들어 둠)
 static func _pose_tex(body: Dictionary, tool: String, stage: String, cross: bool) -> Texture2D:
 	var key: String = "%d:%s:%s:%s" % [(body.tex as Texture2D).get_instance_id(), tool, stage, cross]
@@ -558,6 +563,11 @@ static func _pose_tex(body: Dictionary, tool: String, stage: String, cross: bool
 		"t": base.get_pixel(8, 20), "c": base.get_pixel(8, 22), "v": base.get_pixel(6, 23), "V": base.get_pixel(6, 23).darkened(0.25),
 		"n": base.get_pixel(6, 25), "e": base.get_pixel(4, 27), "E": base.get_pixel(6, 27),
 	}
+	for part: String in ["t", "c", "v", "n", "e", "E"]:  # 색을 따로 준 몸 (이름 있는 동료, C-294)
+		if body.has(part):
+			colors[part] = body[part]
+	if body.has("v"):
+		colors["V"] = (body.v as Color).darkened(0.25)
 	var img: Image = Image.create_empty(POSE_SIZE.x, POSE_SIZE.y, false, Image.FORMAT_RGBA8)
 	var lunge: bool = POSE_HEAD.has(stage)
 	if not lunge:

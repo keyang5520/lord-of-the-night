@@ -1476,6 +1476,8 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 			raw *= 1.0 - victim.pull_cut
 		if edicts.has("benevolent_lord"):  # 칙령 「자애로운 영주」: 동료가 받는 피해 −
 			raw *= 1.0 - float(edicts.benevolent_lord) / 100.0
+		if edicts.has("blood_oath_cost") and not victim.data.is_lord:  # 칙령 「피의 서약」의 대가 (C-297)
+			raw *= 1.0 + float(edicts.blood_oath_cost) / 100.0
 		if silver_guard_pct > 0 and attacker.data.faction == "church":  # 은 해독약
 			raw *= 1.0 - silver_guard_pct / 100.0
 	var amount: int = maxi(roundi(raw), 1)

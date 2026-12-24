@@ -7,6 +7,7 @@ script = ExtResource("1_vsgk1")
 id = "shadow_back"
 display_name = "등 뒤의 그림자"
 when = 1
+side = 0
 grade = 2
 tags = PackedStringArray("shadow")
 value = 25.0

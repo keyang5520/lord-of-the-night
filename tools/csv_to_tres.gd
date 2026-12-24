@@ -185,6 +185,7 @@ const ITEM_KINDS: Dictionary = {
 }
 const ITEM_PLACES: Array[String] = ["battle", "field", "territory", "smithy", "shop"]
 const CARD_WHEN: Dictionary = {"day": CardData.When.DAY, "night": CardData.When.NIGHT, "both": CardData.When.BOTH}
+const CARD_SIDES: Dictionary = {"battle": CardData.Slot.BATTLE, "home": CardData.Slot.HOME, "either": CardData.Slot.EITHER}
 const CARD_SPECIALS: Dictionary = {"": CardData.Special.NONE, "growth": CardData.Special.GROWTH, "cost": CardData.Special.COST, "copy": CardData.Special.COPY}
 ## 칙령 카드 태그 4종 (cards.md 5장: 피 · 번영 · 그림자 · 군림)
 const CARD_TAGS: Array[String] = ["blood", "prosperity", "shadow", "dominion"]
@@ -667,7 +668,7 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 		r.night_title = String(row.get("night_title", ""))
 		r.night_hint = String(row.get("night_hint", ""))
 		r.oath_answer = String(row.get("oath_answer", ""))
-		r.late_line = String(row.get("late_line", ""))
+		r.wait_line = String(row.get("wait_line", ""))
 		r.dawn_lines = String(row.get("dawn_lines", ""))
 		r.trait_id = String(row.get("trait", ""))
 	if kind == "hunter" and not job in HUNTER_JOBS:
@@ -712,6 +713,7 @@ func _make_card(row: Dictionary) -> void:
 	card.id = row.id
 	card.display_name = row.name
 	card.when = _lookup(CARD_WHEN, row.when, "when", row.id)
+	card.side = _lookup(CARD_SIDES, row.side, "side", row.id)
 	card.grade = _lookup(RARITIES, row.rarity, "rarity", row.id)
 	card.special = _lookup(CARD_SPECIALS, row.special, "special", row.id)
 	var tags := PackedStringArray(_split(row.tags))

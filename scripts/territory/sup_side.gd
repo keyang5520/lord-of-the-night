@@ -13,7 +13,7 @@ static func build(scene: Node, id: String) -> void:
 		return
 	var info: Dictionary = CompanionCards.info_supervisor(t, id)
 	var place: Dictionary = t.assigned_building(id)
-	var parts: Array = scene.side_head(PixelArt.overseer_face(id), String(info.name))
+	var parts: Array = scene.side_head(PixelArt.overseer_face(id, t.companions[id]), String(info.name))
 	var box: VBoxContainer = parts[1]
 	var stars := Label.new()
 	stars.name = "SupStars"

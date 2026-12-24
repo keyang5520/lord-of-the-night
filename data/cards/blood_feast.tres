@@ -10,4 +10,4 @@ grade = 2
 tags = PackedStringArray("blood")
 value = 8.0
 value2 = 3.0
-effect_text = "영지 피 50↑면 파티 공격력 +8%. 영지민 기분 +3"
+effect_text = "전투 칸: 영지 피 50↑면 파티 공격력 +8%. 영지 칸: 영지 피 50↑면 영지민 기분 +3"

@@ -1,7 +1,8 @@
 class_name ShopScreen
 extends Control
 ## 상점 화면 (merchant.md 5장, C-086): 영지 위에 뜨는 창 (창고 창과 같은 크기). 창 전체 = 가게 그림 (진열장 · 상인 · 카운터 위 물건 · ◀ 점 ▶), 그 위 오른쪽 = 물건 정보 칸.
-## 정보 칸 아래 = [사기 / 팔기 (Enter)] [팔기 / 사기 (Tab)] [나가기 (Esc)]. 창 밖 클릭 = 닫기. 사기는 바로, 팔기는 공용 확인 창.
+## 정보 칸 위 = 이름, 그 아래 탭 셋 [의뢰] [사기] [팔기] (Tab, C-298). 맨 아래 한 줄 = [그 탭의 일 (Enter)] [나가기 (Esc)]. 창 밖 클릭 = 닫기. 사기는 바로, 팔기 · 의뢰 포기는 공용 확인 창.
+## 의뢰 = 상인의 납품 계약 (MarketLogic, C-187). 의뢰 게시판 건물과는 다름
 ## 사고파는 계산은 ShopLogic (화면 없이 테스트). 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄)
 ## 웹으로 치면 영지 페이지 위에 뜨는 전체 화면 모달 컴포넌트.
 
@@ -22,6 +23,8 @@ const GRADE_COLORS: Array[Color] = [Color.WHITE, Color(0.55, 0.95, 0.55), Color(
 ## 밝은 바탕 위 등급 색 (C-216)
 const GRADE_INKS: Array[Color] = [CozyTheme.INK, CozyTheme.LEAF, Color("2f6fb3"), CozyTheme.GRAPE]
 const DOTS_MAX: int = 12
+## 탭 순서 (Tab 키도 이 순서, C-298)
+const TABS: Array[String] = ["deal", "buy", "sell"]
 ## 그림 세로 칸 수 (이만큼이 창 높이에 꽉 차게 늘어남) · 뒷벽 그림 가로 칸 수 · 상인 그림 칸 수 · 카운터 그림에서 윗면 위로 비운 줄 (저울 · 금화 자리)
 const STAGE_ROWS: float = 117.0
 const WALL_COLS: float = 280.0
@@ -35,6 +38,10 @@ const LINES: Dictionary = {
 	"sold": "흠, 쓸 만하군요. 받아 두겠습니다.",
 	"poor": "외상은 안 받습니다, 영주님.",
 	"empty": "팔 물건이 없으시군요.",
+	"deal_offer": "급히 구하는 물건이 하나 있습니다, 영주님.",
+	"deal_wait": "기한은 마지막 날 밤 열 시까지입니다.",
+	"deal_ready": "오, 벌써 다 모으셨습니까?",
+	"deal_none": "지금은 부탁드릴 것이 없군요.",
 	"deal": "계약 성립입니다. 기한만 지켜 주십시오.",
 	"no_deal": "아쉽군요. 다음 기회에 하지요.",
 	"delivered": "수량도 날짜도 딱 맞는군요. 약속한 금화입니다.",
@@ -54,6 +61,8 @@ var index: int = 0
 var _t: TerritoryLogic
 var _shop: ShopLogic
 var _stage: Control
+var _tabs: HBoxContainer
+var _deal_tab: Button
 var _buy_tab: Button
 var _sell_tab: Button
 var _name: Label
@@ -65,9 +74,17 @@ var _gold: Label
 var _left: Label
 var _warn: Label
 var _band: RichTextLabel
-var _deal: PanelContainer
+## [의뢰] 탭 (C-298): 글 · 가진 수 막대 / 단골 줄 / [거절] · [포기]. 가진 금화 · 붉은 줄은 다른 탭과 같이 씀
+var _deal: VBoxContainer
+var _deal_title: Label
+var _deal_text: Label
+var _deal_have: HBoxContainer
+var _streak: Label
+var _decline: Button
+var _abandon: Button
+## 물건 탭에서만 보이는 것 (이름 · 막대 · 값 · 점 줄 · ◀ ▶ …)
+var _goods_only: Array[Control] = []
 var _action: Button
-var _swap: Button
 var _dots: HBoxContainer
 var _count: Label
 var _bubble: String = ""
@@ -129,17 +146,13 @@ func _ready() -> void:
 		turn.position = Vector2(_stage.size.x / 2.0 + float(arrow[3]), _dots.position.y - 5.0)
 		turn.custom_minimum_size = Vector2(34, 34)
 		_stage.add_child(turn)
+		_goods_only.append(turn)
 	_count = Label.new()
 	_count.name = "ShopCount"
 	_count.position = _dots.position + Vector2(0, -2)
 	_count.custom_minimum_size = Vector2(240, 0)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stage.add_child(_count)
-	_deal = PanelContainer.new()  # 납품 계약 카드 (두 탭 모두, C-187)
-	_deal.name = "ContractCard"
-	_deal.position = Vector2(16, 10)
-	_deal.add_theme_stylebox_override("panel", CozyTheme.window(10.0) if bright else MoonTheme.box(MoonTheme.PARCH2, MoonTheme.LINE, 1, 8))
-	_stage.add_child(_deal)
 	# 그림 위 오른쪽: 정보 칸
 	var side := PanelContainer.new()
 	side.name = "ShopSide"
@@ -150,13 +163,17 @@ func _ready() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
 	side.add_child(outer)
-	var tabs := HBoxContainer.new()  # 이름 · 탭 한 줄
-	outer.add_child(tabs)
 	var title := Label.new()
 	title.text = "어둠의 상인 「검은 마차」" if dark else "상점" + (" · 장날" if _shop.festival_today() else "")
 	title.add_theme_font_size_override("font_size", 20)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.add_child(title)
+	outer.add_child(title)
+	_tabs = HBoxContainer.new()  # 이름 아래 탭 셋, 같은 너비 (C-298)
+	_tabs.name = "ShopTabs"
+	_tabs.add_theme_constant_override("separation", 6)
+	outer.add_child(_tabs)
+	_deal_tab = _tab_button("ShopDealTab", "의뢰", "deal")
+	_buy_tab = _tab_button("ShopBuyTab", "사기", "buy")
+	_sell_tab = _tab_button("ShopSellTab", "팔기", "sell")
 	var scroll := ScrollContainer.new()  # 글이 길어도 아래 단추는 늘 보임
 	scroll.name = "ShopInfo"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -166,12 +183,6 @@ func _ready() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 5)
 	scroll.add_child(box)
-	_buy_tab = _button("ShopBuyTab", "사기", func() -> void: set_tab("buy"))
-	_buy_tab.toggle_mode = true
-	tabs.add_child(_buy_tab)
-	_sell_tab = _button("ShopSellTab", "팔기", func() -> void: set_tab("sell"))
-	_sell_tab.toggle_mode = true
-	tabs.add_child(_sell_tab)
 	_band = RichTextLabel.new()  # 시세 띠 (팔기 탭, C-187)
 	_band.name = "MarketBand"
 	_band.bbcode_enabled = true
@@ -182,6 +193,25 @@ func _ready() -> void:
 	_band.add_theme_font_size_override("normal_font_size", 13)
 	box.add_child(_band)
 	box.add_child(HSeparator.new())
+	_deal = VBoxContainer.new()
+	_deal.name = "ShopDealBox"
+	_deal.add_theme_constant_override("separation", 6)
+	box.add_child(_deal)
+	_deal_title = _label(_deal, "ContractTitle", 18)
+	_deal_text = _label(_deal, "ContractText", 15)
+	_deal_have = HBoxContainer.new()
+	_deal_have.name = "ContractHave"
+	_deal.add_child(_deal_have)
+	var have := Label.new()
+	have.name = "Count"
+	have.custom_minimum_size = Vector2(130, 0)
+	_deal_have.add_child(have)
+	var gauge := ProgressBar.new()
+	gauge.name = "Bar"
+	gauge.show_percentage = false
+	gauge.custom_minimum_size = Vector2(TEXT_W - 140.0, 14)
+	gauge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_deal_have.add_child(gauge)
 	_name = _label(box, "ShopName", 18)
 	_bars = VBoxContainer.new()
 	_bars.name = "ShopBars"
@@ -192,32 +222,50 @@ func _ready() -> void:
 		_desc.add_theme_color_override("font_color", CozyTheme.INK2)
 	else:
 		_desc.modulate = Color(0.8, 0.8, 0.8)
-	box.add_child(HSeparator.new())
+	var line := HSeparator.new()
+	box.add_child(line)
 	_price = _label(box, "ShopPrice", 15)
 	_gold = _label(box, "ShopGold", 15)
 	_left = _label(box, "ShopLeft", 15)
+	_streak = _label(box, "ContractStreak", 13)
 	_warn = _label(box, "ShopWarn", 14)
 	_warn.add_theme_color_override("font_color", CozyTheme.ROSE if bright else Color(1.0, 0.45, 0.4))
-	# 정보 칸 맨 아래: 단추
-	_action = _button("ShopAction", "", act)
-	_action.custom_minimum_size = Vector2(0, 40)
-	outer.add_child(_action)
+	_decline = _button("ContractDecline", "거절", func() -> void:
+		_shop.market.decline()
+		_deal_done("", LINES.no_deal))
+	_abandon = _button("ContractAbandon", "포기", func() -> void:
+		ConfirmBox.ask("상인과의 계약을 포기하시겠습니까?", ["이어서 지킨 계약 수가 0이 됩니다" + (" · 단골이 풀립니다" if _shop.market.regular else "")], func() -> void: _deal_done(_shop.market.abandon(), LINES.broken)))
+	for b: Button in [_decline, _abandon]:
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.custom_minimum_size = Vector2(80, 0)
+		box.add_child(b)
+	_goods_only.append_array([_name, _bars, _effect, _desc, line, _price, _left, _dots, _count] as Array[Control])
+	# 정보 칸 맨 아래: 단추 한 줄
 	var row := HBoxContainer.new()
 	row.name = "ShopButtons"
 	row.add_theme_constant_override("separation", 8)
 	outer.add_child(row)
-	_swap = _button("ShopSwap", "", func() -> void: set_tab("sell" if tab == "buy" else "buy"))
+	_action = _button("ShopAction", "", act)
+	_action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var leave := _button("ShopExit", "나가기 (Esc)", close)
-	for b: Button in [_swap, leave]:
-		b.custom_minimum_size = Vector2(0, 34)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b: Button in [_action, leave]:
+		b.custom_minimum_size = Vector2(0, 40)
 		row.add_child(b)
-	_bubble = LINES.dark_hello if dark else (LINES.festival if _shop.festival_today() else LINES.hello)
+	_bubble = _greeting()
 	if dark:  # 사기만 (팔기 없음). 어두운 그림은 따로 (cart_wall · cart_counter)
+		_tabs.visible = false
 		_buy_tab.visible = false
 		_sell_tab.visible = false
-		_swap.visible = false
 	refresh()
+
+
+func _tab_button(node_name: String, text: String, which: String) -> Button:
+	var b := _button(node_name, text, func() -> void: set_tab(which))
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(0, 34)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.add_child(b)
+	return b
 
 
 func _button(node_name: String, text: String, on_press: Callable) -> Button:
@@ -239,7 +287,10 @@ func _label(parent: Control, node_name: String, font: int) -> Label:
 	return l
 
 
+## 이 탭의 물건 ([의뢰] 탭은 물건이 없음)
 func entries() -> Array[Dictionary]:
+	if tab == "deal":
+		return []
 	return _shop.buy_entries() if tab == "buy" else _shop.sell_entries()
 
 
@@ -269,13 +320,35 @@ func set_tab(which: String) -> void:
 	tab = which
 	index = 0
 	_bubble_lord = false
-	if tab == "sell" and entries().filter(func(e: Dictionary) -> bool: return bool(e.enabled)).is_empty():
-		_bubble = LINES.empty
+	_bubble = _greeting()
 	refresh()
 
 
-## 사기 (바로) · 팔기 (확인 창)
+## 탭을 열 때 상인 말: 의뢰는 그때 형편대로, 사기 · 팔기는 인사 (장날이면 장날 인사)
+func _greeting() -> String:
+	if dark:
+		return LINES.dark_hello
+	if tab == "deal":
+		var m: MarketLogic = _shop.market
+		if m.on() and m.offered():
+			return LINES.deal_offer
+		if m.on() and m.accepted():
+			return LINES.deal_ready if m.deliver_block() == "" else LINES.deal_wait
+		return LINES.deal_none
+	if tab == "sell" and not entries().any(func(e: Dictionary) -> bool: return bool(e.enabled)):
+		return LINES.empty
+	return LINES.festival if _shop.festival_today() else LINES.hello
+
+
+## Enter 단추: 의뢰 받기 · 넘기기 / 사기 (바로) / 팔기 (확인 창)
 func act() -> void:
+	if tab == "deal":
+		var m: MarketLogic = _shop.market
+		if m.on() and m.offered():
+			_accept_deal()
+		elif m.on() and m.deliver_block() == "":
+			_deliver_deal()
+		return
 	var e: Dictionary = current()
 	if e.is_empty():
 		return
@@ -325,12 +398,12 @@ func close() -> void:
 	queue_free()
 
 
-# ── 시세 띠 · 납품 계약 카드 (C-187) ──────────────────
+# ── 시세 띠 · [의뢰] 탭 (C-187 · C-298) ──────────────────
 
 func _refresh_market() -> void:
 	var m: MarketLogic = _shop.market
 	_band.visible = tab == "sell" and m.on()
-	_deal.visible = m.on()
+	_deal_tab.text = "의뢰 •" if m.on() and (m.offered() or m.deliver_block() == "") else "의뢰"  # 제안이 왔거나 지금 넘길 수 있음
 	if not m.on():
 		return
 	var names: PackedStringArray = []
@@ -339,47 +412,39 @@ func _refresh_market() -> void:
 		names.append("[color=#%s]%s[/color]" % [_gold_ink().to_html(false), one] if w.fair else one)
 	_band.text = "상인이 찾는 것: %s  │  넘쳐 나는 것: %s %s  │  %s" % [" · ".join(names), TerritoryLogic.resource_name(m.glut.id), MarketLogic.mult_text(m.glut.mult),
 		"%d일 남음" % m.days_left() if m.days_left() > 0 else "오늘까지"]
-	for child in _deal.get_children():
-		_deal.remove_child(child)
-		child.queue_free()
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 4)
-	_deal.add_child(col)
-	var text: String = "이번 계약은 없습니다. 상인이 %d일 뒤 새로 제안합니다." % (m.days_left() + 1)
-	if m.offered():
-		text = "상인의 제안: " + m.contract_text()
-	elif m.accepted():
-		text = "계약: %s  (가진 수 %d)" % [m.contract_text(), _shop.have_of(m.contract.item)]
-	_deal_label(col, "ContractText", text, 14, CozyTheme.INK if bright else MoonTheme.INK)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	if m.offered():
-		row.add_child(_button("ContractAccept", "받기", _accept_deal))
-		row.add_child(_button("ContractDecline", "거절", func() -> void:
-			m.decline()
-			_deal_done("", LINES.no_deal)))
-	elif m.accepted():
-		var give := _button("ContractDeliver", "넘기기 (%s %d)" % [TerritoryLogic.resource_name(m.contract.item), int(m.contract.qty)], _deliver_deal)
-		give.disabled = m.deliver_block() != ""
-		give.tooltip_text = m.deliver_block()
-		row.add_child(give)
-		row.add_child(_button("ContractAbandon", "포기", func() -> void:
-			ConfirmBox.ask("상인과의 계약을 포기하시겠습니까?", ["이어서 지킨 계약 수가 0이 됩니다" + (" · 단골이 풀립니다" if m.regular else "")], func() -> void: _deal_done(m.abandon(), LINES.broken))))
-	if row.get_child_count() > 0:
-		col.add_child(row)
+
+
+## [의뢰] 탭 (C-298): 제안 · 받은 의뢰 · 없을 때 까닭. 다른 탭이면 감춤
+func _refresh_deal() -> void:
+	var m: MarketLogic = _shop.market
+	var here: bool = tab == "deal"
+	var live: bool = m.on() and not m.contract.is_empty()
+	_deal.visible = here
+	_deal_have.visible = live
+	_streak.visible = here and m.on()
+	_decline.visible = here and m.on() and m.offered()
+	_abandon.visible = here and m.on() and m.accepted()
+	if not here:
+		return
+	_deal_title.text = "받은 의뢰" if live and m.accepted() else "상인의 의뢰"
+	if live:
+		_deal_text.text = m.contract_text()
+		var have: int = _shop.have_of(m.contract.item)
+		(_deal_have.get_node("Count") as Label).text = "가진 수  %d / %d" % [have, int(m.contract.qty)]
+		var gauge: ProgressBar = _deal_have.get_node("Bar")
+		gauge.max_value = int(m.contract.qty)
+		gauge.value = mini(have, int(m.contract.qty))
+	elif not m.on():
+		_deal_text.text = "상인이 내일 아침부터 의뢰를 가져옵니다."
+	elif m.makeable().is_empty():
+		_deal_text.text = "상인은 만든 물건만 맡깁니다. 제재소 · 벽돌 가마 · 제련소 · 방앗간 · 빵집 가운데 하나를 지으면 다음 제안부터 옵니다."
 	else:
-		row.free()
-	_deal_label(col, "ContractStreak", "◆ 단골" if m.regular else "단골까지 %d / %d" % [m.streak, _t.rules.regular_streak], 12, _gold_ink() if m.regular else (CozyTheme.INK2 if bright else MoonTheme.INK2))
-	_deal.reset_size()
-
-
-func _deal_label(col: Container, id: String, text: String, font: int, color: Color) -> void:
-	var l := Label.new()
-	l.name = id
-	l.text = text
-	l.add_theme_font_size_override("font_size", font)
-	l.add_theme_color_override("font_color", color)
-	col.add_child(l)
+		_deal_text.text = "이번 의뢰는 없습니다. 상인이 %d일 뒤 새로 제안합니다." % (m.days_left() + 1)
+	_streak.text = "◆ 단골" if m.regular else "단골까지 %d / %d" % [m.streak, _t.rules.regular_streak]
+	_streak.add_theme_color_override("font_color", _gold_ink() if m.regular else (CozyTheme.INK2 if bright else MoonTheme.INK2))
+	_warn.text = m.deliver_block() if m.on() and m.accepted() else ""
+	_action.text = "받기 (Enter)" if live and m.offered() else "넘기기 (Enter)"
+	_action.disabled = not live or (m.accepted() and m.deliver_block() != "")
 
 
 func _accept_deal() -> void:
@@ -423,10 +488,10 @@ func refresh() -> void:
 		return
 	var list: Array[Dictionary] = entries()
 	var e: Dictionary = current()
+	_deal_tab.button_pressed = tab == "deal"
 	_buy_tab.button_pressed = tab == "buy"
 	_sell_tab.button_pressed = tab == "sell"
 	_action.text = "사기 (Enter)" if tab == "buy" else "팔기 (Enter)"
-	_swap.text = "팔기 (Tab)" if tab == "buy" else "사기 (Tab)"
 	_gold.text = "가진 금화      금화 %d" % _t.gold
 	_refresh_market()
 	for child in _bars.get_children():
@@ -434,6 +499,12 @@ func refresh() -> void:
 	for child in _dots.get_children():
 		child.queue_free()
 	_warn.text = ""
+	for node: Control in _goods_only:
+		node.visible = tab != "deal"
+	_refresh_deal()
+	if tab == "deal":
+		_stage.queue_redraw()
+		return
 	if e.is_empty():
 		_name.text = "팔 물건이 없습니다" if tab == "sell" else "오늘 물건이 없습니다"
 		_effect.text = ""
@@ -553,7 +624,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		close()
 	elif event.is_action_pressed("shop_tab") and not dark:
-		set_tab("sell" if tab == "buy" else "buy")
+		set_tab(TABS[(TABS.find(tab) + 1) % TABS.size()])
 	elif event.is_action_pressed("ui_left"):
 		step(-1)
 	elif event.is_action_pressed("ui_right"):
@@ -620,6 +691,8 @@ func _mood() -> String:
 ## 카운터 위 물건 (foot = 물건 아래 가운데). 장날 물건은 금색 테, 다 팔리면 흐리게 + 「다 팔림」
 func _draw_goods(foot: Vector2, dot: float) -> void:
 	var e: Dictionary = current()
+	if tab == "deal" and _shop.market.on() and not _shop.market.contract.is_empty():  # 의뢰 물건
+		e = {"kind": "resource", "id": String(_shop.market.contract.item)}
 	if e.is_empty():
 		return
 	var tex: Texture2D = goods_icon(e)

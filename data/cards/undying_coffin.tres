@@ -7,6 +7,7 @@ script = ExtResource("1_rn6af")
 id = "undying_coffin"
 display_name = "불사의 관"
 when = 1
+side = 0
 grade = 4
 tags = PackedStringArray("blood")
 value = 30.0

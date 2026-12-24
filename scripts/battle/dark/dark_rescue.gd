@@ -229,7 +229,7 @@ func result_tip() -> String:
 	if scene._logic.get_result() == BattleOutcome.Result.VICTORY:
 		return "%s 새벽까지 함께합니다. 더 싸워도, 힘들면 바로 성으로 돌아가도 됩니다." % BattleTypes.josa(who, "이", "가")
 	if scene._in_night():
-		return "%s 아직 버티고 있어요. 내일 밤 다시 가거나, 기다리면 스스로 찾아와요." % BattleTypes.josa(who, "은", "는")
+		return "%s 아직 버티고 있어요. 구할 때까지 그 자리에 있으니 내일 밤 다시 가세요." % BattleTypes.josa(who, "은", "는")
 	return "%s 구하지 못했어요. 「다시 사냥」으로 처음부터 해 볼 수 있어요." % BattleTypes.josa(who, "을", "를")
 
 

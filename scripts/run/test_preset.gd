@@ -50,7 +50,9 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	if String(p.get("start", "")) == "solo":
 		_solo_start(run, t)
 		return warn
+	run.oath_story = bool(p.get("oath_story", false))  # 새 이야기: 서장 단계 표 · 동료 특성 · 밤 핀이 이 값을 봐서 맨 먼저 (C-289)
 	_skip_opening(run, t)
+	t.stage = maxi(int(p.get("stage", 1)), 1)  # 승급한 영지 (넓은 땅에 짓게 건물보다 먼저)
 	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
 	run.levels["lord"] = int(p.lord.get("level", 1))  # 동료 · 감독관 합류 레벨 (영주 −2)이 이 값을 봄
@@ -62,6 +64,8 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_add_hunters(run, p.get("hunters", []), int(p.get("hunter_fatigue", 0)))
 	for named: String in p.get("exclusive_cores", []):  # 전용 아이템 핵심 재료 (C-264): 새 이야기가 아니어도 바로 만들어 볼 수 있게
 		run.exclusives[named] = "core"
+	for named: String in p.get("exclusives_made", []):  # 이미 만들어 찬 전용 아이템 (C-289)
+		run.exclusives[named] = "made"
 	_settle_picks(run, warn)
 	_add_supervisors(run, t, p.get("supervisors", []), warn)
 	_gear(run, p.lord, warn)
@@ -72,6 +76,8 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_research(t, p.get("research", {}), warn)
 	t.suspicion = int(p.get("suspicion", 0))
 	_set_day(run, t, int(p.get("day", 1)), int(p.get("nights_done", 0)))
+	if run.oath_story:
+		_oath_story(run, t, p.get("story", {}), warn)
 	_resources(t, p.get("resources", {}), warn)
 	_canteen(t, p.get("canteen", {}), warn)
 	_ledger(t, p.get("ledger", {}))
@@ -201,7 +207,7 @@ static func _place(t: TerritoryLogic, id: String, warn: Array[String]) -> Dictio
 									t.demolish_cell(pos + Vector2i(dx, dy))
 					var reason: String = t.place_block_reason(id, pos)
 					if reason != "":
-						if reason.begins_with("빈 땅"):
+						if reason.begins_with("빈 땅") or reason == TerritoryLogic.BELL_SPOT:  # 다음 자리를 찾음
 							continue
 						warn.append("%s: %s" % [data.display_name, reason])
 						return {}
@@ -269,7 +275,7 @@ static func _ledger(t: TerritoryLogic, d: Dictionary) -> void:
 ## 모험가 (C-099): ★ · 직업 · 이름 · 레벨 · 피로
 static func _add_hunters(run: RunState, entries: Array, fatigue: int) -> void:
 	for h: Dictionary in entries:
-		var id: String = run.add_hunter(int(h.get("star", 1)), String(h.get("job", "")), String(h.get("name", "")), String(h.get("named", "")))
+		var id: String = run.add_hunter(int(h.get("star", 1)), String(h.get("job", "")), String(h.get("name", "")), String(h.get("named", "")), h.get("traits", []))
 		run.levels[id] = int(h.get("level", run.join_level()))
 		run.exp[id] = 0
 		run.fatigue[id] = fatigue
@@ -338,13 +344,8 @@ static func _book(run: RunState, lord: Dictionary, warn: Array[String]) -> void:
 
 ## 칙령: 장착 칸 · 서랍 (영지와 같은 EdictSet)
 static func _edicts(run: RunState, d: Dictionary, warn: Array[String]) -> void:
-	for card_id: String in d.get("equipped", []):
-		if EdictSet.load_card(card_id) == null:
-			warn.append("없는 칙령 %s" % card_id)
-			continue
-		run.edict_set.drawer.append(card_id)
-		if not run.equip_edict(card_id):
-			warn.append("칙령 장착 못 함: %s" % card_id)
+	for card_id: String in run.edict_set.wear(d.get("equipped", []), run.edict_slots_of(CardData.Slot.BATTLE), run.edict_slots_of(CardData.Slot.HOME)):  # 제 쪽 칸에 (C-297)
+		warn.append(("없는 칙령 %s" if EdictSet.load_card(card_id) == null else "칙령 장착 못 함: %s") % card_id)
 	for card_id: String in d.get("drawer", []):
 		run.edict_set.drawer.append(card_id)
 
@@ -435,3 +436,59 @@ static func _canteen(t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> v
 			t.kitchen.set_target(b, int(d.get("target", t.rules.dish_target_default)))
 			return
 	warn.append("식당이 없음")
+
+
+## 새 이야기의 며칠 뒤 (C-289): 구출 · 7일 감찰 · 8일 선발대를 겪은 것으로. 이미 본 장면 · 알림은 비움.
+## {estate_name, rescued: {named: 날}, wins: {named: 이긴 수}, taste, refugees, trap, audit_night, vanguard, cough}
+static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> void:
+	run.field_flags[NO_CUTSCENES] = true
+	run.oath_told = true
+	run.party_bram_set = true
+	run.oath_scenes.clear()  # 동료를 넣을 때 쌓인 서약 장면 · 띠 (구출한 밤에 이미 봄)
+	run.oath_swap = ""
+	run.party_notes.clear()
+	for named: String in d.get("rescued", {}):
+		if not run.oath_done.has(named):
+			warn.append("구한 사람인데 동료가 아님: %s" % named)
+		run.rescue_done.append(named)
+		run.rescue_days[named] = int(d.rescued[named])
+	for named: String in d.get("wins", {}):
+		run.stories.wins[named] = int(d.wins[named])
+	for h: Dictionary in run.hunter_list:  # 특기 안내는 본 것으로
+		run.field_flags["talent_told:" + String(h.id)] = true
+	if t.stage >= 2:
+		t.reasons.on_stage(2)  # 승급 유품: 받은 것으로 (장면은 비움)
+		t.reasons.relic_queue.clear()
+		t.open_cellar_wall()
+		if not t.blueprints.has("portal"):
+			t.blueprints.append("portal")
+	t.reasons.cough = String(d.get("cough", ""))
+	t.audit.ledger_told = true
+	t.audit.taste = String(d.get("taste", ""))
+	t.audit.refugee_choice = String(d.get("refugees", ""))
+	t.audit.trap = String(d.get("trap", ""))
+	var night: String = String(d.get("audit_night", ""))
+	if night != "":  # 7일 감찰: 이 영지로 실제 점수를 냄 (보상 금화는 뒤에서 프리셋 자원으로 맞춤)
+		var keep: Array[int] = [t.day, t.suspicion]
+		t.day = t.rules.audit_day
+		t.audit.start()
+		t.audit.choose_night(night)
+		t.audit.finish()
+		t.day = keep[0]
+		t.suspicion = keep[1]
+		t.secret.set_estate_name(String(d.get("estate_name", "")))
+	var vanguard: String = String(d.get("vanguard", ""))
+	if vanguard != "":  # 8일 남작 선발대
+		var rules: BaronRules = BaronPlan.rules()
+		run.field_flags["vanguard"] = vanguard
+		t.reasons.vanguard = vanguard
+		t.reasons.baron_seen = true
+		t.reasons.defense_advice = "done"
+		run.counter = {}
+		var field: FieldRules = load("res://data/field/rules.tres")
+		run.baron_flag = {"k": field.baron_start_k, "base": field.baron_start_k, "day": field.baron_appear_day}  # 큰길에 선 깃발 (본대는 아직 기다림)
+		if vanguard == "held":  # 물러난 길목이 거점으로
+			run.field_flags["base_open:" + rules.vanguard_base] = true
+	var quiet: Array[String] = []  # 퀘스트 단계만 맞춤 (알림 줄은 버림)
+	for i in 2:  # 첫 번째 = 지난 단계를 끝낸 것으로, 두 번째 = 「새 목표」 줄까지
+		run.quests.update(quiet)

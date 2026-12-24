@@ -7,6 +7,7 @@ script = ExtResource("1_4q8x7")
 id = "legion_of_dread"
 display_name = "공포의 군단"
 when = 1
+side = 0
 grade = 3
 tags = PackedStringArray("dominion")
 value = 12.0

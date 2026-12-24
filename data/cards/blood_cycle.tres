@@ -7,6 +7,7 @@ script = ExtResource("1_dd0ku")
 id = "blood_cycle"
 display_name = "피의 순환"
 when = 1
+side = 0
 grade = 2
 tags = PackedStringArray("blood")
 value = 10.0

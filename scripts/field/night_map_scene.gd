@@ -2441,7 +2441,7 @@ func _play_oath() -> void:
 		return
 	var scene: OathScene = null
 	if not _run.oath_scenes.is_empty():
-		scene = OathScene.oath(_run.oath_scenes[0], _run.oath_done.size(), _run.rescue_late.has(_run.oath_scenes[0]))
+		scene = OathScene.oath(_run.oath_scenes[0], _run.oath_done.size())
 	else:
 		scene = OathScene.howl()
 	if GameState.test_auto:  # 테스트 자동 사냥 (C-177): 장면 없이

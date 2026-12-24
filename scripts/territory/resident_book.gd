@@ -437,12 +437,17 @@ func set_home(p: Dictionary, uid: int) -> bool:
 ## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, reasons: ["우물 +5 없어짐", "꽃밭 +5"]} — 자리 효과만 비교
 func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	var before_home: int = p.home
+	return _preview_move(p, func() -> void: p.home = uid, func() -> void: p.home = before_home)
+
+
+## 옮겨 보고(move) 되돌리며(back) 이 사람의 기분 변화와 까닭을 잼
+func _preview_move(p: Dictionary, move: Callable, back: Callable) -> Dictionary:
 	var before: Array[Dictionary] = place_reasons(p)
 	var mood_before: int = mood(p)
-	p.home = uid
+	move.call()
 	var after: Array[Dictionary] = place_reasons(p)
 	var result: Dictionary = {"mood": mood(p) - mood_before, "reasons": []}
-	p.home = before_home
+	back.call()
 	var texts_after: Array = after.map(func(r: Dictionary) -> String: return r.text)
 	var texts_before: Array = before.map(func(r: Dictionary) -> String: return r.text)
 	for r in before:
@@ -451,6 +456,51 @@ func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	for r in after:
 		if not texts_before.has(r.text):
 			result.reasons.append("%s %+d" % [r.text, r.value])
+	return result
+
+
+## 모험가인가 (id가 글자). 영지민 id는 숫자
+static func is_hunter(who: Dictionary) -> bool:
+	return who.get("id") is String
+
+
+## 사는 사람 바꾸기 (C-287, 집 창 얼굴 왼쪽 클릭): old_who (영지민 · 모험가) 자리에 new_p.
+## 집이 있던 사람이면 둘이 집을 맞바꾸고, 노숙이었으면 살던 사람은 다른 빈자리로 (없으면 노숙). 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false.
+## old_who의 집을 먼저 비우는 순서를 지킬 것: 서로 좋아하는 둘을 맞바꿀 때 잠깐 같은 집이 되어 연인이 되지 않게 (C-256)
+func swap_home(old_who: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
+	var uid: int = int(b.uid)
+	if not _terr().is_home(b) or int(old_who.get("home", 0)) != uid or int(new_p.home) == uid:
+		return false
+	var from: int = int(new_p.home)
+	old_who.home = 0
+	if not set_home(new_p, uid):
+		old_who.home = uid
+		return false
+	if from != 0:
+		if is_hunter(old_who):
+			if hunter_home_options(old_who).has(from):
+				old_who.home = from
+				return true
+		elif set_home(old_who, from):
+			return true
+	if not is_hunter(old_who):  # 「내보내기」 (set_home 0)가 아님: 오늘도 빈자리가 있으면 들어감
+		old_who.home_pref = 0
+	assign_homes()
+	return true
+
+
+## 바꾸기 미리 보기 (C-287): 둘 다 옮긴 상태로 재고 되돌림. {mood, reasons: 새 사람, old_mood: 살던 사람 (모험가 · 갈 집이 안 정해졌으면 0)}
+func swap_home_preview(old_who: Dictionary, new_p: Dictionary, uid: int) -> Dictionary:
+	var from: int = int(new_p.home)
+	var old_home: int = int(old_who.home)
+	var move := func() -> void:
+		old_who.home = from
+		new_p.home = uid
+	var back := func() -> void:
+		old_who.home = old_home
+		new_p.home = from
+	var result: Dictionary = _preview_move(new_p, move, back)
+	result["old_mood"] = int(_preview_move(old_who, move, back).mood) if from != 0 and not is_hunter(old_who) else 0
 	return result
 
 
@@ -805,11 +855,20 @@ func master_of(b: Dictionary) -> Dictionary:
 	return {}
 
 
+## 솜씨 하나라도 ★3 이상인 영지민 수 (칙령 「길드 헌장」, C-297)
+func skilled_count() -> int:
+	return people.filter(func(p: Dictionary) -> bool: return p.skills.values().any(func(star: Variant) -> bool: return int(star) >= 3)).size()
+
+
 ## 하루 끝 (advance_day): 칸에서 일한 사람마다 그 일의 경험 +10 → ★ 오름 · ★3 숙련공 (특성 2개 중 1개 · 직함) · ★4 달인 · ★5 장인 (장인 밑에서만, C-258)
 func daily_growth(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var mult: float = r.workshop_exp_mult + t.level_bonus("artisan_workshop") if t.count_built("artisan_workshop") > 0 else 1.0
+	if t.has_edict("apprenticeship"):  # 칙령 「도제 제도」 × 번영 태그 4장 (C-297)
+		mult *= t.edict_value("apprenticeship")
+	if t.edict_tag_level("prosperity") >= 4:
+		mult *= r.edict_prosperity4_exp
 	for p in people:
 		var b: Dictionary = t.by_uid(int(p.get("work", 0)))
 		if b.is_empty() or int(b.days_left) > 0:
@@ -881,6 +940,19 @@ static func top_star(p: Dictionary) -> int:
 	for key: String in p.get("skills", {}):
 		top = maxi(top, int(p.skills[key]))
 	return top
+
+
+## 솜씨 하나와 별 「건축 ★2」 · 없으면 「건축 —」 (C-300). skill이 비면 가장 높은 솜씨 (같으면 먼저 적힌 것), 솜씨가 하나도 없으면 ""
+func skill_mark(p: Dictionary, skill: String = "") -> String:
+	var skills: Dictionary = p.get("skills", {})
+	if skill == "":
+		for key: String in skills:
+			if int(skills[key]) > int(skills.get(skill, 0)):
+				skill = key
+		if skill == "":
+			return ""
+	var stars: int = int(skills.get(skill, 0))
+	return "%s %s" % [table.skills.get(skill, skill), "★%d" % stars if stars > 0 else "—"]
 
 
 ## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 ""

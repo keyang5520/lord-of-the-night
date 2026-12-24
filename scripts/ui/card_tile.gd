@@ -13,6 +13,8 @@ const FRAME_PATH: String = "res://assets/ui/card/frame_%d.png"
 const FRAME_MARGIN: int = 8
 
 var star: int = 1
+## 어두운 도트 바탕 (skin, C-295): 낮 영지에서도 밝은 글자 그대로
+var _dark: bool = false
 
 
 static var _scene: PackedScene = null
@@ -44,7 +46,8 @@ static func art(path: String) -> Texture2D:
 
 
 ## d: {id, star, size, art (Texture2D), art_text (그림이 없을 때 큰 글자), art_height, name, plus (금색 +),
-##     name_size (이름 · 아래 줄 글자 크기, 없으면 카드 너비로 정함), subs [줄], chips [{text, color}], foots [줄], bottom_left, bottom_right, glow (장착 = 붉은 빛)}
+##     name_size (이름 · 아래 줄 글자 크기, 없으면 카드 너비로 정함), subs [줄], chips [{text, color}], foots [줄], bottom_left, bottom_right, glow (장착 = 붉은 빛),
+##     skin · skin_on (카드 전체 바탕 그림, 보통 · 고름. 있으면 테두리 · 바탕 색 대신, C-295)}
 func setup(d: Dictionary) -> CardTile:
 	star = clampi(int(d.get("star", 1)), 0, STAR_COLORS.size() - 1)
 	var size_v: Vector2 = d.get("size", Vector2(124, 222))
@@ -55,11 +58,19 @@ func setup(d: Dictionary) -> CardTile:
 	toggle_mode = d.has("pressed")  # 고른 카드 = 금색 테두리
 	button_pressed = bool(d.get("pressed", false))
 	var glow: bool = bool(d.get("glow", false))
-	var bright: bool = CozyTheme.day()  # 낮 영지 창에서는 크림 바탕 (C-217), 밤 · 보상 화면은 그대로
-	var frame_tex: Texture2D = art(FRAME_PATH % star) if star > 0 else null
+	var skin: Texture2D = d.get("skin", null)
+	_dark = skin != null
+	var bright: bool = CozyTheme.day() and not _dark  # 낮 영지 창에서는 크림 바탕 (C-217), 밤 · 보상 화면은 그대로
+	var frame_tex: Texture2D = art(FRAME_PATH % star) if star > 0 and not _dark else null
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var style := StyleBoxFlat.new()
 		var over: bool = state in ["hover", "pressed", "hover_pressed"]
+		if _dark:
+			var pic_style := StyleBoxTexture.new()
+			pic_style.texture = d.get("skin_on", skin) if state in ["pressed", "hover_pressed"] else skin
+			pic_style.modulate_color = Color(1.25, 1.25, 1.25) if state == "hover" else Color.WHITE
+			add_theme_stylebox_override(state, pic_style)
+			continue
+		var style := StyleBoxFlat.new()
 		style.bg_color = color.lerp(CozyTheme.PAPER, 0.68 if over else 0.82) if bright else color.darkened(0.68 if over else 0.78)
 		style.border_color = color.lightened(0.15) if state == "hover" else (STAR_GOLD if state in ["pressed", "hover_pressed"] else color)
 		style.set_border_width_all(0 if frame_tex != null else 3)
@@ -82,8 +93,8 @@ func setup(d: Dictionary) -> CardTile:
 	var compact: bool = size_v.x < 110
 	var box := VBoxContainer.new()
 	box.name = "Body"
-	box.position = Vector2(5, 10 if star > 0 else 6)
-	box.size = size_v - Vector2(10, 14)
+	box.position = Vector2(5, 10 if star > 0 or _dark else 6)
+	box.size = size_v - Vector2(10, 19 if _dark else 14)
 	box.add_theme_constant_override("separation", 2 if compact else 3)
 	add_child(box)
 	if star > 0:  # ★ (카드 위 가장자리에 걸침)
@@ -104,7 +115,7 @@ func setup(d: Dictionary) -> CardTile:
 	var holder_style := StyleBoxFlat.new()
 	holder_style.bg_color = color.lerp(CozyTheme.PAPER, 0.55) if bright else color.darkened(0.55)
 	holder_style.set_corner_radius_all(6)
-	holder.add_theme_stylebox_override("panel", holder_style)
+	holder.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if _dark else holder_style)
 	holder.custom_minimum_size = Vector2(0, float(d.get("art_height", 76)))
 	var tex: Texture2D = d.get("art", null)
 	if tex != null and tex.get_height() > holder.custom_minimum_size.y:  # 칸보다 큰 그림 (그린 초상, C-232): 부드럽게 줄이고 바닥에 붙임 (어깨에서 잘린 그림이라)
@@ -152,7 +163,7 @@ func setup(d: Dictionary) -> CardTile:
 		plus.name = "Plus"
 		plus.text = "+"
 		plus.add_theme_font_size_override("font_size", 14)
-		plus.add_theme_color_override("font_color", CozyTheme.day_ink(STAR_GOLD))
+		plus.add_theme_color_override("font_color", STAR_GOLD if _dark else CozyTheme.day_ink(STAR_GOLD))
 		name_row.add_child(plus)
 	box.add_child(name_row)
 	var subs: Array = d.get("subs", [])
@@ -195,7 +206,7 @@ func setup(d: Dictionary) -> CardTile:
 		bottom.add_child(right)
 		box.add_child(bottom)
 	_ignore_mouse(box)
-	var fit: Callable = _fit_body.bind(box, holder, size_v.y - box.position.y - 2.0, holder.custom_minimum_size.y)  # 카드 아래 테두리 안까지
+	var fit: Callable = _fit_body.bind(box, holder, size_v.y - box.position.y - (9.0 if _dark else 2.0), holder.custom_minimum_size.y)  # 카드 아래 테두리 안까지
 	box.minimum_size_changed.connect(fit)  # 글 높이는 배치가 끝나야 정해짐 → 바뀔 때마다 다시 맞춤
 	fit.call_deferred()
 	return self
@@ -239,7 +250,7 @@ func _text(text: String, font_size: int, color: Color, width: float) -> Label:
 		label.text = wrap_words(text, label.get_theme_font("font"), font_size, width)  # 띄어쓰기에서만 줄을 바꿈 (C-245)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # 낱말 하나가 폭보다 길 때만 그 안에서 끊김
 		label.custom_minimum_size = Vector2(width, 0)
-	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
+	label.add_theme_color_override("font_color", color if _dark else CozyTheme.day_ink(color))
 	return label
 
 

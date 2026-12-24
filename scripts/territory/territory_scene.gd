@@ -592,9 +592,16 @@ func tip_on(control: Control, key: String, make: Callable) -> void:
 			_tip_ui = {})
 
 
-## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있으면 안 움직임
+## 글자 칸에 치는 중인가 (이름 짓기 · 이름 찾기 · 만들 수 …, C-291): 단축키 · 카메라 키를 안 받음.
+## 초점만 보면 안 됨: Enter로 끝낸 칸은 초점이 남아 있어도 글자를 안 받음 → 그때는 키가 다시 지도로
+func _typing() -> bool:
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	return (focus is LineEdit and (focus as LineEdit).is_editing()) or focus is TextEdit
+
+
+## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 지도 연출 중 (C-291)이면 안 움직임
 func _camera_keys(delta: float) -> void:
-	if _report_box.visible or _modal_up():
+	if _report_box.visible or _modal_up() or _typing() or is_instance_valid(_map_scene):
 		return
 	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
@@ -814,7 +821,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if is_instance_valid(_shop_screen) or _windows_up():  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
 		return
-	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
+	if _typing() and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
 		return
 	if ConfirmBox.is_open():  # 공용 확인 창 (C-071)이 Enter · Esc를 먼저 받음
 		return
@@ -822,6 +829,9 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") and not _game_over and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel") and not GameState.guide_busy() and _first_ui.close_gate():  # 면접 창 (C-296): 닫고 나중에
+		get_viewport().set_input_as_handled()
 		return
 	# C-019: 마녀의 집 · 영지 사건 전투 꺼 둠 (E 조사)
 	#if event.is_action_pressed("interact") and not _ui_blocking() and _t.near_witch(_t.lord_at()):  # E: 마녀의 집 앞 (C-018)
@@ -1226,6 +1236,8 @@ func _check_reasons() -> void:
 	if rs.defense_advice == "due":
 		rs.defense_advice = "done"
 		_log("세바스: 방어 준비를 권합니다. 남작군 깃발이 성 가까이 왔습니다.")
+		if not _t.defense_ready():  # 지을 시설이 없으면 기록 한 줄만 (C-305)
+			return
 		_prompt.text = "세바스: 방어 준비를 권합니다. (방어 시설)"
 		open_build_chip("village")  # 방어 시설은 마을 칩 끝 (C-180)
 		return
@@ -1791,7 +1803,7 @@ func _ask_merchant() -> void:
 	layer.add_child(_talk)
 
 
-## 상점 화면 (C-086 5장). 문 닫은 시간엔 한 줄만. tab "sell"이면 팔기 탭으로 (넘친 물건 창에서)
+## 상점 화면 (C-086 5장). 문 닫은 시간엔 한 줄만. tab "sell"이면 팔기 탭으로 (넘친 물건 창에서), "deal"이면 의뢰 탭으로 (할 일 상자에서, C-298)
 func open_shop(tab: String = "buy") -> void:
 	if is_instance_valid(_shop_screen):
 		return
@@ -2825,33 +2837,10 @@ func _dawn_lines() -> Array[String]:
 
 ## 새벽 순서: 결산 창 (C-186) → 알현. 갈림길에 온 사람은 창이 다 닫힌 뒤 종이 알림 (C-220)
 func _after_dawn() -> void:
-	if _play_late_oath():
-		return
 	_ledger_ui.show_ledger(func() -> void:
 		_run.dawn_pending = false
 		_t.gate.open_today()
 		_show_audience())
-
-
-## 밤에 못 구한 동료가 새벽에 찾아옴 (C-259): 결산 창 전에 서약 장면부터, 한 사람씩. 틀었으면 true
-func _play_late_oath() -> bool:
-	if _run.oath_scenes.is_empty() or GameState.test_auto:
-		return false
-	var named: String = _run.oath_scenes[0]
-	if not _run.rescue_late.has(named):
-		return false
-	var layer := CanvasLayer.new()
-	layer.layer = 45
-	add_child(layer)
-	var scene: OathScene = OathScene.oath(named, _run.oath_done.size() - _run.oath_scenes.size() + 1, true)
-	_cutscene = scene  # 떠 있는 동안 영지 시계 · 안내가 멈춤
-	scene.finished.connect(func() -> void:
-		_run.oath_scenes.pop_front()
-		_cutscene = null
-		layer.queue_free()
-		_after_dawn())
-	layer.add_child(scene)
-	return true
 
 
 func _loot_label(key: String, amount: int) -> String:
@@ -3073,7 +3062,7 @@ func _refresh_todos() -> void:
 		_add_quest_lines(_todo_box)
 	if not _day_done and _t.shop.market.todo_text() != "":  # 상인의 납품 계약 (C-187): 누르면 상점
 		var deal: Array = _t.shop.market.todo_parts()
-		todo_row(_todo_box, "ContractTodo", deal[0], deal[1], CozyTheme.LEAF, open_shop, _t.shop.market.todo_text(), CozyTheme.LEAF if _t.shop.market.offered() else CozyTheme.INK)
+		todo_row(_todo_box, "ContractTodo", deal[0], deal[1], CozyTheme.LEAF, open_shop.bind("deal"), _t.shop.market.todo_text(), CozyTheme.LEAF if _t.shop.market.offered() else CozyTheme.INK)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""
 	if hint != "":  # 0일 세바스 안내 (act1-tutorial.md)
 		_todo_note("TodoHint", hint)
@@ -3423,6 +3412,13 @@ func unseat_hand(p: Dictionary, b: Dictionary) -> void:
 	_refresh()
 
 
+## 집에서 내보냄 (집 창 얼굴 오른쪽 클릭 · [−] · 바꾸기 목록 [내보내기])
+func move_out(p: Dictionary, b: Dictionary) -> void:
+	_t.book.set_home(p, 0)
+	_prompt.text = "%s: %s에서 내보냈어요." % [p.name, _t.home_name(b)]
+	_refresh()
+
+
 ## 잔해 패널 (C-059 · C-153): 치울 곳으로 표시 → 건축공이 와서 치움 → 보상 + 재료, 폐허는 빈 땅
 func _ruin_view(ruin_id: String) -> void:
 	var r: Dictionary = _t.map.ruin(ruin_id)
@@ -3622,10 +3618,13 @@ func queue_rank(key: String) -> int:
 ## 대장간 패널: 제작 주문 (equipment.md 6장)
 ## 창고: 늘려 주는 상한 · 생산 건물: 멈춘 이유 (C-059)
 ## 가공 주문 (C-077): 「나무 2 → 판자 1 · 30분」 · 「만들 수 [−] n [+] [∞ 계속]」 · 진행 막대. 0개면 「만들 수」 줄이 깜빡.
+## 제재소 · 벽돌 가마 (C-303)는 「채울 수」: 자원마다 숫자 하나를 같이 쓰고, 막대 = 지금 영지에 있는 양 / 채울 수.
 ## − / + 는 1씩, Shift + 누르기 = 5씩 (rules.craft_step_big). 숫자 칸을 눌러 직접 입력 (0 ~ 99, Enter로 적용)
 func _craft_section(b: Dictionary) -> void:
 	var lg: Logistics = _t.logistics
-	var c: Dictionary = lg.craft(b)
+	var keep: bool = lg.is_keep(b)
+	var made: String = lg.produce_res(b)
+	var c: Dictionary = {"mode": "loop" if lg.keep_of(made) < 0 else "count", "goal": maxi(lg.keep_of(made), 0), "done": lg.stock(made)} if keep else lg.craft(b)
 	c.told = true  # 건물 창을 열면 「다 만들었습니다」 알림은 봄
 	var need: Dictionary = _t.rules.produce_input.get(b.id, {})
 	var ins: PackedStringArray = []
@@ -3638,7 +3637,7 @@ func _craft_section(b: Dictionary) -> void:
 	row.name = "CraftRow"
 	row.add_theme_constant_override("separation", 4)
 	var title := Label.new()
-	title.text = "만들 수"
+	title.text = "채울 수" if keep else "만들 수"
 	title.add_theme_font_size_override("font_size", 13)
 	row.add_child(title)
 	var big: int = _t.rules.craft_step_big
@@ -3670,7 +3669,7 @@ func _craft_section(b: Dictionary) -> void:
 	inf.text = "∞ 계속"
 	inf.toggle_mode = true
 	inf.button_pressed = loop
-	inf.tooltip_text = "원료가 있는 한 계속 만듦. 다시 누르면 「n개 만들기」(마지막 수)로"
+	inf.tooltip_text = ("창고가 찰 때까지 계속 만듦. 다시 누르면 %d개까지" % int(_t.rules.keep_default[made])) if keep else "원료가 있는 한 계속 만듦. 다시 누르면 「n개 만들기」(마지막 수)로"
 	inf.focus_mode = Control.FOCUS_NONE
 	row.add_child(inf)
 	_side.add_child(row)
@@ -3682,7 +3681,7 @@ func _craft_section(b: Dictionary) -> void:
 				button.set_meta("shift", (event as InputEventMouseButton).shift_pressed))
 		button.pressed.connect(func() -> void:
 			var step: int = big if button.get_meta("shift", false) else 1
-			lg.set_craft_goal(b, int(lg.craft(b).goal) + dir * step)
+			lg.set_craft_goal(b, (lg.keep_of(made) if keep else int(lg.craft(b).goal)) + dir * step)
 			_refresh())
 	amount.text_submitted.connect(func(text: String) -> void:  # 칸을 떠날 때는 적용 안 함 (창을 다시 그릴 때 빠지는 칸이 _refresh를 또 부르지 않게)
 		if text.strip_edges().is_valid_int():
@@ -3697,7 +3696,7 @@ func _craft_section(b: Dictionary) -> void:
 		bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.max_value = int(c.goal)
-		bar.value = int(c.done)
+		bar.value = mini(int(c.done), int(c.goal))
 		_side.add_child(bar)
 	_side_label(lg.craft_status(b), 12)
 	if not loop and int(c.goal) == 0:  # 0개: 「만들 수」 줄이 깜빡
@@ -3814,6 +3813,11 @@ func _storage_section(b: Dictionary) -> void:
 				parts.append("%s +%d" % [TerritoryLogic.resource_name(res), data.storage_cap(res, int(b.get("level", 1)))])
 		_side_label("영지 상한 " + " · ".join(parts) + " (같은 묶음도 같이)", 13)
 	match lg.stop_reason(b):
+		"order" when lg.is_keep(b):  # C-303
+			var goal: int = lg.keep_of(lg.produce_res(b))
+			_side_label("%d개를 다 채워 쉬는 중 (쓰면 바로 다시)" % goal if goal > 0 else "채울 수가 0이라 쉬는 중", 13)
+		"held":
+			_side_label("공사에 쓸 %s 남겨 두고 쉬는 중" % BattleTypes.josa(TerritoryLogic.resource_name(lg.held_raw(b)), "을", "를"), 13)
 		"order":
 			_side_label("주문 끝 — 일꾼은 자리에 앉아 쉬는 중 (만들 수를 올리면 바로)" if int(lg.craft(b).goal) > 0 else "만들 수가 0개라 쉬는 중", 13)
 		"full":
@@ -5929,7 +5933,7 @@ class GridView extends Control:
 		var focus_screen := cell_rect(focus.position, focus.size)
 		var tags: Array[Array] = []
 		for it in items:
-			var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1))}
+			var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1)), "open": String(it.kind) == "building" and String(it.b.id) == "training_yard"}
 			var alpha: float = 1.0
 			if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
 				alpha = SEE_THROUGH
@@ -6092,7 +6096,7 @@ class GridView extends Control:
 			var out_res: String = lg.produce_res(b)
 			if out_res != "":
 				var stop: String = lg.stop_reason(b)
-				var text: String = {"full": "창고 가득", "input": "원료 없음", "order": "주문 끝"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
+				var text: String = {"full": "창고 가득", "input": "원료 없음", "held": "공사 몫 남김", "order": "다 채움" if lg.is_keep(b) and lg.keep_of(out_res) > 0 else "주문 끝"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
 				lines.append([out_res, text, Color(1.0, 0.65, 0.3) if stop != "" else Color.WHITE])
 			if lines.is_empty():
 				continue
@@ -6308,6 +6312,13 @@ class PeopleLayer extends Control:
 		if String(row.key) == _selected_key:  # 고른 동료 (C-249): 영지민과 같은 표시
 			_pick_ring(foot, cs)
 		var tex: Texture2D = PixelArt.hunter(row.hunter)
+		if row.has("spar") and not move.moving and SparMotion.COLORS.has(String(row.hunter.get("named", ""))):  # 대련 (C-294)
+			_face(move, PixelArt.Look.SIDE, row.spar.flip)
+			SparMotion.draw(self, tex, String(row.hunter.named), foot, cs / 16.0, row.spar, _work_time)
+			_behind[String(row.key)] = false
+			_spots[row.key] = foot - Vector2(0, cs * 1.0)
+			_mark_body(String(row.key), foot, cs)
+			return
 		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt), String(row.key))
 		_spots[row.key] = foot - Vector2(0, cs * 1.0)
 		_mark_body(String(row.key), foot, cs)
@@ -6494,7 +6505,9 @@ class PeopleLayer extends Control:
 			rows.append(row)
 			if mode == "stand":
 				idle.append(row)
-		for key: String in lg.agents:  # 이름 있는 동료 (C-230): 낮에 쉬면 돌아다니고, 낮 일이 있으면 그 자리에 섬
+		var ring_keys: Array[String] = lg.sparring()
+		var ring_yard: Dictionary = lg.spar_yard()
+		for key: String in lg.agents:  # 이름 있는 동료 (C-230): 낮에 쉬면 돌아다니고, 낮 일이 있으면 그 자리 둘레를 오감 (C-290)
 			if not key.begins_with("h:"):
 				continue
 			var hagent: Dictionary = lg.agents[key]
@@ -6502,6 +6515,11 @@ class PeopleLayer extends Control:
 				continue
 			var hrow: Dictionary = {"key": key, "hunter": hagent.who, "agent": hagent, "at": _walk_pos(hagent), "mode": "walk" if not (hagent.path as Array).is_empty() else "stand",
 				"salt": 7919 + absi(key.hash()) % 997}
+			var turn: int = ring_keys.find(key)
+			if turn >= 0:  # 대련장 안에서 대련 (C-294)
+				hrow["spar"] = SparMotion.place(turn, ring_keys.size(), t.minute)
+				hrow.at = Vector2(ring_yard.pos) + (hrow.spar.at as Vector2)
+				hrow.mode = "seat"
 			rows.append(hrow)
 			if hrow.mode == "stand":
 				idle.append(hrow)
@@ -6614,7 +6632,7 @@ class PeopleLayer extends Control:
 			_load(agent, pos, cs)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 			_mark_body(key, pos, cs)
-		# 감독하는 동료 (C-052 · C-074): 그 건물로 걸어가 앞에 서 있음, 머리 위 👁 (🔨는 일하는 사람 몫)
+		# 감독하는 동료 (C-052 · C-074): 그 건물로 걸어가 앞에 서 있음. 머리 위 표시 없음 (제복 · 자기 도트로 알아봄)
 		for key: String in lg.agents:
 			if not key.begins_with("c:"):
 				continue
@@ -6622,20 +6640,22 @@ class PeopleLayer extends Control:
 			var unit_id: String = key.substr(2)
 			var at: Vector2 = _walk_pos(agent)
 			var cact: Dictionary = lg.action(agent)
+			var cmode: String = "walk"
 			if WorkMotion.at_building(cact) and seats.has(int(cact.uid)):  # 감독 (C-179): 일꾼 줄 오른쪽 끝에 섬
 				var n: int = (seats[int(cact.uid)] as Array).size()
 				at = WorkMotion.spot(t, int(cact.uid), n, n)
+				cmode = "seat"  # 순시 (C-290)를 오갈 때 그 자리까지 미끄러지게
 			var seed_n: int = unit_id.hash() % 97
-			var move: Dictionary = _glide(key, at, "walk")
+			var move: Dictionary = _glide(key, at, cmode)
 			if not move.moving:
 				_look_around(move, seed_n)
+			at = move.at
 			var pos: Vector2 = grid.cell_to_screen(at)
 			if move.moving and scene._speed > 0:
 				pos.y -= absf(sin(_time * 9.0 + seed_n)) * cs * 0.06
 			if key == _selected_key:
 				_pick_ring(pos, cs)
-			_person(PixelArt.overseer(unit_id), pos, cs, Color.WHITE, at, move.flip, move.look, _walk_frame(move, seed_n), key)
-			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * OVERSEER_MARK_Y), "👁", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.9, 0.5))
+			_person(PixelArt.overseer(unit_id, t.companions.get(unit_id, {})), pos, cs, Color.WHITE, at, move.flip, move.look, _walk_frame(move, seed_n), key)
 			_spots[key] = pos - Vector2(0, cs * 0.75)
 			_mark_body(key, pos, cs)
 		_draw_resting_companions(t, grid, cs)
@@ -7024,16 +7044,16 @@ class PeopleLayer extends Control:
 			_mark_body("k:" + String(e.id), grid.cell_to_screen(e.at), cs)
 
 
-	const OVERSEER_MARK_Y: float = 1.95  # 감독관 머리 위 👁 · 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
+	const OVERSEER_MARK_Y: float = 1.95  # 쉬는 감독관 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
 
-	## 쉬는 동료 (C-052): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
+	## 근무가 끝난 뒤 쉬는 감독관 (C-052 · 낮에는 돌아다님 C-290): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
 	func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var lodges: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest" and int(b.days_left) == 0)
 		var house: Rect2 = Rect2(t.map.castle_rect()) if lodges.is_empty() else Rect2(Vector2(lodges[0].pos), Vector2(TerritoryLogic.building_data("barracks_rest").size))
 		var front := Vector2(house.get_center().x, house.end.y)  # 건물 앞 가운데 (logistics.door()는 옆 칸을 줄 때가 있어 안 씀)
 		var i: int = 0
 		for unit_id: String in t.companions:
-			if not t.assigned_building(unit_id).is_empty():
+			if not t.assigned_building(unit_id).is_empty() or t.logistics.agents.has("c:" + unit_id):  # 낮에는 돌아다님 (C-290)
 				continue
 			# 건물 앞에 넷씩 나란히, 문 앞은 비움 (C-274: 몸 폭 18도트 = 1.1칸이라 1.5칸 넘게 벌림)
 			var at: Vector2 = front + Vector2(0, 0.9) + Vector2([-1.5, 1.5, -3.0, 3.0][i % 4] + 0.4 * (i / 4 % 2), 1.6 * (i / 4))
@@ -7041,7 +7061,7 @@ class PeopleLayer extends Control:
 			var pos: Vector2 = grid.cell_to_screen(at)
 			if "c:" + unit_id == _selected_key:
 				_pick_ring(pos, cs)
-			_person(PixelArt.overseer(unit_id), pos, cs, Color(1, 1, 1, 0.85), at, 1.0, PixelArt.Look.DOWN, 0, "c:" + unit_id)
+			_person(PixelArt.overseer(unit_id, t.companions.get(unit_id, {})), pos, cs, Color(1, 1, 1, 0.85), at, 1.0, PixelArt.Look.DOWN, 0, "c:" + unit_id)
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * OVERSEER_MARK_Y), "💤", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.85, 1.0))
 			_spots["c:" + unit_id] = pos - Vector2(0, cs * 0.75)
 			_mark_body("c:" + unit_id, pos, cs)
@@ -7276,7 +7296,7 @@ class PeopleLayer extends Control:
 			if t.guest_seats_of(b) > 0 and lg.guests_waiting(int(b.uid)) > 0:  # 자리가 참 (C-213)
 				text = "만석 · %d명 기다림" % lg.guests_waiting(int(b.uid))
 			elif not t.book.seated(b.uid, "day").is_empty() or not t.book.seated(b.uid, "night").is_empty():
-				text = {"full": "창고 가득", "input": "원료 없음"}.get(lg.stop_reason(b), "")
+				text = {"full": "창고 가득", "input": "원료 없음", "held": "공사 몫 남김"}.get(lg.stop_reason(b), "")
 			if text == "":
 				continue
 			var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -7364,6 +7384,8 @@ class PeopleLayer extends Control:
 		var body := Rect2(foot - Vector2(BODY_DOTS.x / 2.0, BODY_DOTS.y) * k, BODY_DOTS * k)
 		var front: Array[Dictionary] = []
 		for s: Dictionary in sprites:
+			if s.get("open", false):  # 바닥만 있는 마당 (대련장, C-294): 안에 선 사람을 안 가림
+				continue
 			if GridView.is_behind(at, s) and (s.rect as Rect2).intersects(body):
 				front.append(s)
 		if front.is_empty():

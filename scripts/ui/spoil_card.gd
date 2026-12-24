@@ -87,6 +87,8 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 	box.add_child(top)
 	var kind_label: Label = _label(top, String(face.get("band", kind[0])), 13, tint)
 	kind_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for mark: String in face.get("marks", []):  # 칙령을 끼우는 쪽: 칼 = 전투 · 집 = 영지 (C-297)
+		top.add_child(EdictPanel._mark(mark))
 	if grade_name != "":
 		_label(top, grade_name, 13, grade_color).name = "GradeBadge"
 
@@ -114,10 +116,11 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 	body.scroll_active = false
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_font_size_override("normal_font_size", BODY_SIZE)
+	var body_size: int = int(face.get("body_size", BODY_SIZE))
+	body.add_theme_font_size_override("normal_font_size", body_size)
 	body.autowrap_mode = TextServer.AUTOWRAP_OFF
 	body.add_theme_color_override("default_color", MoonTheme.INK)
-	body.text = "[center]%s[/center]" % mark_numbers(wrap_words(String(face.body), body.get_theme_font("normal_font")))
+	body.text = "[center]%s[/center]" % mark_numbers(wrap_words(String(face.body), body.get_theme_font("normal_font"), body_size))
 	box.add_child(body)
 	if String(face.get("foot", "")) != "":
 		var foot: Label = _wrap(box, String(face.foot), 12, MoonTheme.INK3)
@@ -126,13 +129,13 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 
 
 ## 낱말 가운데서 안 잘리게 띄어쓰기에서만 줄을 바꿈 (엔진은 한글을 글자마다 끊음)
-static func wrap_words(text: String, font: Font) -> String:
+static func wrap_words(text: String, font: Font, font_size: int = BODY_SIZE) -> String:
 	var lines: PackedStringArray = []
 	for part: String in text.split("\n", false):
 		var line: String = ""
 		for word: String in part.split(" ", false):
 			var next: String = word if line == "" else line + " " + word
-			if line != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, BODY_SIZE).x > SIZE.x - 32.0:
+			if line != "" and font.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > SIZE.x - 32.0:
 				lines.append(line)
 				next = word
 			line = next

@@ -47,6 +47,13 @@ extends Resource
 @export var stroll_wait: PackedInt32Array = [4, 18]
 @export var stroll_slow: float = 2.0
 @export var stroll_reach: int = 8
+## 낮 일이 있는 동료 · 다친 동료의 움직임 (C-290): 한 곳에 서 있는 시간 (분, 최소 · 최대) · 둘레 거리 (칸, 경비는 순찰 갈 건물 문 앞에서) · 다친 사람 걷는 시간 배수
+@export var beat_wait: Dictionary = {"guard": [5, 12], "lodge": [5, 12], "hurt": [10, 25]}
+@export var beat_reach: Dictionary = {"guard": 2, "lodge": 7, "hurt": 3}
+@export var beat_hurt_slow: float = 3.0
+## 감독관의 순시 (C-290): 제자리에 서 있는 시간 (분, 최소 · 최대) · 건물 둘레 한 곳을 보는 시간 (분)
+@export var inspect_wait: PackedInt32Array = [15, 30]
+@export var inspect_look: int = 4
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
 @export var builder_recheck_min: int = 1
 ## 치우기 보상 (C-059 3장 · C-153 다 치운 순간 · C-234 하나마다): 나무 하나 (2×2칸) → 나무 4 · 돌 하나 → 돌 4 (잔해는 지도 ruins의 loot + debris)
@@ -55,6 +62,9 @@ extends Resource
 @export var clear_minutes: Dictionary = {"F": 60, "R": 90, "ruin": 90}
 ## 밤 근무 건축공 한 명이 밤새 하는 공사 (C-153, ★1 기준 분, ★ 배율을 곱함)
 @export var night_build_minutes: int = 480
+## 낮 건축공의 밤 공사 (C-302): 잠드는 시각 뒤로 이만큼 더 (분), 늦어도 late_build_end (06:00부터 분, 1200 = 02:00)까지
+@export var late_build_minutes: int = 240
+@export var late_build_end: int = 1200
 ## 생산 건물 (C-059 5장): 칸에 앉은 영지민 한 명이 작업 1번 (분, 효율 100%) → 결과 1개가 바로 자원에
 @export var produce_minutes: Dictionary = {"lumber_yard": 45, "quarry": 50, "sawmill": 30, "brick_kiln": 40, "mine": 60, "smelter": 60,
 	"farm": 40, "mill": 30, "fishing_hut": 90, "hunting_lodge": 100, "smokehouse": 40, "forager_hut": 60,
@@ -67,8 +77,15 @@ extends Resource
 ## 가공: 작업 1번에 드는 원료 (원료는 자원에서 바로, 없으면 쉼). 빵집은 생산 건물이 아님 → 레시피 (C-130)
 @export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1},
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
+## 게임에서 숨긴 건물 (C-305): 짓기 목록 · 건설 창 · 명인 계약서에 안 나옴 (데이터 · 그림 · 전투 코드는 남음). 되살리려면 여기서 id를 뺌.
+## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막) · 나무 울타리 · 빗물통
+@export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "fence", "torch_pillar"]
+## 저장을 불러올 때 거두고 재료를 전부 돌려주는 건물 (C-305). 되살릴 때 여기서도 뺌
+@export var removed_buildings: PackedStringArray = ["mana_plant", "fence", "torch_pillar"]
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
+## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
+@export var keep_default: Dictionary = {"plank": 30, "brick": 30}
 ## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
 @export var craft_max: int = 99
 @export var craft_step_big: int = 5
@@ -781,6 +798,9 @@ extends Resource
 @export var gate_visit_chance: float = 0.06
 @export var gate_visit_min: int = 1
 @export var gate_visit_max: int = 2
+## 지원자는 온 때부터 이 시간까지만 기다림 (벌 없이 떠남, 1일 떠돌이는 안 떠남) · 떠나기 몇 시간 전부터 알릴지 (C-296)
+@export var gate_wait_hours: int = 24
+@export var gate_wait_warn_hours: int = 3
 ## 돌려보낸 동료(특별 지원자)는 이만큼 뒤 면접에 다시 옴 (볼크 2일 → 4일)
 @export var gate_companion_retry_days: int = 2
 ## 수상한 지원자: 이 날부터 하루 이 확률로 한 명
@@ -795,6 +815,11 @@ extends Resource
 @export var edict_prosperity2_pct: float = 0.1
 @export var edict_shadow6_suspicion: int = 5
 @export var edict_feast_blood: int = 50
+## C-297 (임시): 번영 4장 일 경험 ×1.5 · 군림 2장 저울 단계의 이로운 효과 ×1.5 · 군림 4장 감독 보너스 ×1.5 · 배운 장인의 명품은 0.95까지
+@export var edict_prosperity4_exp: float = 1.5
+@export var edict_dominion2_scale: float = 1.5
+@export var edict_dominion4_sup: float = 1.5
+@export var heir_max: float = 0.95
 @export var open_secret_reset: int = 60
 ## 이 값 이상이면 아침 예고 한 줄 · 진 뒤 N일 동안은 안 옴 (99에서 멈춤)
 @export var hunters_warn: int = 80

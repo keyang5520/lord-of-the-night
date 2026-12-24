@@ -7,6 +7,7 @@ script = ExtResource("1_tprxq")
 id = "shadow_lord"
 display_name = "그림자 군주"
 when = 1
+side = 0
 grade = 4
 tags = PackedStringArray("shadow")
 value = 60.0

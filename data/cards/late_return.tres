@@ -7,6 +7,7 @@ script = ExtResource("1_3jxem")
 id = "late_return"
 display_name = "새벽 지각생"
 when = 1
+side = 0
 tags = PackedStringArray("shadow")
 value = 30.0
 effect_text = "06시 뒤 30분 동안 햇빛 피해 없음"

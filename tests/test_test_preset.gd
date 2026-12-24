@@ -3,6 +3,7 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_test_preset.gd
 
 const PRESET: String = "res://data/run/test_mid_day6.json"
+const DAY9: String = "res://data/run/test_mid_day9.json"
 const SOLO: String = "res://data/run/test_solo_day1.json"
 const PLAN: String = "res://data/run/stage1_field.tres"
 
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	var report: Array[String] = run.run_day()
 	_check(report is Array and t.book.people.size() >= 20, "start_day · run_day() 한 번 (보고 %d줄, 영지민 %d)" % [report.size(), t.book.people.size()])
 	_check_solo()
+	_check_day9()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -56,6 +58,29 @@ func _check_solo() -> void:
 		t.day = 2
 		_check(r.cellar_due() and not r.cellar_scene_due(), "2일: 지하실은 연출 없이 열림")
 		t.day = 1
+
+
+## 9일 아침 (C-289): 새 이야기 · 감찰 · 선발대 끝 · 이름 있는 동료 넷이 다 파티에 · 그날 밤 엘린
+func _check_day9() -> void:
+	print("[테스트 영지 · 9일 아침 (C-289)]")
+	var run := RunState.new(load(PLAN))
+	run.rng.seed = 7
+	run.start()
+	run.territory.rng.seed = 7
+	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(DAY9))
+	_check(warn.is_empty(), "프리셋 값이 다 들어감 (경고 %s)" % [warn])
+	var loaded: RunState = RunState.from_dict(load(PLAN), JSON.parse_string(JSON.stringify(run.to_dict())))
+	for r: RunState in [run, loaded]:
+		var t: TerritoryLogic = r.territory
+		print("  — ", "적용 뒤" if r == run else "저장 · 읽기 뒤")
+		_check(r.territory_day() == 9 and t.minute == 0 and r.oath_story and not r.opening.active() and t.stage == 2, "9일 06:00 · 새 이야기 · 서장 끝 · 영지 2단계")
+		_check(r.hunter_list.map(func(h: Dictionary) -> String: return String(h.named)) == ["h_bram", "h_brann", "h_kas", "h_sera"], "동료 = 브람 · 브란 · 카스 · 세라 (이름 없는 동료 없음)")
+		_check(r.guild_level() == 3 and r.hunter_slots() == 4 and r.tonight_party().size() == 5, "길드 Lv3 → 넷이 다 파티에 (영주까지 5명)")
+		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
+		_check(r.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
+		_check(r.oath_scenes.is_empty() and r.party_notes.is_empty() and t.reasons.relic_queue.is_empty() and r.next_skill_pick().is_empty(), "밀린 서약 장면 · 알림 · 유품 · 고르기 없음")
+		_check(r.quests.main_stage == 3, "메인 퀘스트 = 3단계 「남작군을 막아라」")
+		_check(t.gold == 220 and t.blood == 60 and t.suspicion == 25 and t.book.people.size() == 32 and t.book.homeless().is_empty(), "금화 220 · 피 60 · 의심 25 · 영지민 32 · 노숙 0")
 
 
 func _check_state(run: RunState, when: String) -> void:
@@ -90,7 +115,7 @@ func _check_state(run: RunState, when: String) -> void:
 	var trinket: Dictionary = run.equipped_gear("lord", "accessory")
 	_check(not weapon.is_empty() and int(weapon.plus) == 1 and String(trinket.get("id", "")) == "ashen_fang_tooth", "무기 +1 · 장신구 송곳니 이빨")
 	_check(run.book_page_done("beast"), "피의 도감 짐승 쪽 완성 (기억 카드는 C-004: 송곳니는 기억 카드가 없음)")
-	_check(run.edicts.size() == 2 and run.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
+	_check(run.edict_set.battle == ["sharp_fangs"] and run.edict_set.home == ["stone_roads"] and run.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
 	# ④ 자원
 	var over: Array[String] = []
 	for key: String in Logistics.STORED:

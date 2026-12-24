@@ -80,16 +80,21 @@ func show_gate(then: Callable) -> void:
 		return
 	var box: VBoxContainer = _box()
 	if list.is_empty():
-		_label(box, "갈림길 면접 · %d일" % _t.day, 20)
+		_gate_head(box, "갈림길 면접 · %d일" % _t.day, "닫기 (Esc)", then)
 		_label(box, "오늘 %d명을 받았습니다." % gate.accepted_today if gate.total_today > 0 else "오늘은 갈림길에 아무도 오지 않았습니다.")
 		_button(box, "영지로 ▶", func() -> void: then.call())
 		return
 	var a: Dictionary = list[0]
-	_label(box, "갈림길 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var wait: String = gate.wait_text(a)
+	_gate_head(box, "갈림길 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], "닫고 나중에 정하기 (Esc)." + (" %s." % wait if wait != "" else ""), then)
 	# 세로 카드: 이름 (♂/♀ · 나이) → 얼굴 → 솜씨 (한 줄에 하나 ★) → 특성 (2026-12-08)
 	var holder := CenterContainer.new()
 	box.add_child(holder)
 	holder.add_child(_gate_card(a))
+	if wait != "":  # 언제까지 기다리나 (C-296), 알림 때가 되면 붉은 글
+		var until: Label = _label(box, wait, 13, CozyTheme.BAD if gate.leaving(a) else CozyTheme.INK2)
+		until.name = "GateWait"
+		until.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if String(a.get("quote", "")) != "":  # 카드 아래 한마디 한 줄
 		_label(box, "「%s」" % a.quote, 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := HBoxContainer.new()
@@ -145,6 +150,39 @@ func show_gate(then: Callable) -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")
 		show_gate(then))
+
+
+## 면접 창 머리 줄 (C-296): 가운데 제목 + 오른쪽 [✕]. 닫으면 아무도 정하지 않고 그대로 기다림
+func _gate_head(box: Container, title: String, tip: String, then: Callable) -> void:
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var gap := Control.new()  # 제목이 ✕ 때문에 왼쪽으로 밀리지 않게
+	gap.custom_minimum_size = Vector2(32, 0)
+	head.add_child(gap)
+	var label: Label = _label(head, title, 20)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var x: Button = _button(head, "✕", func() -> void:
+		then.call()
+		var left: int = _t.gate.waiting()
+		if left > 0:
+			scene._prompt.text = "면접 볼 사람이 %d명 기다립니다. 종을 누르면 이어서 봅니다." % left)
+	x.name = "GateClose"
+	x.flat = true
+	x.custom_minimum_size = Vector2(32, 0)
+	x.tooltip_text = tip
+
+
+## Esc로 면접 창 닫기 (C-296). 보고 창은 결산 · 사건 · 감찰도 같이 쓰므로 [✕]가 있을 때만. 닫았으면 true
+func close_gate() -> bool:
+	if not scene._report_box.visible:
+		return false
+	for x: Node in scene._report_box.find_children("GateClose*", "Button", true, false):
+		var parent: Node = x.get_parent()
+		if not x.is_queued_for_deletion() and not parent.is_queued_for_deletion():
+			(x as Button).pressed.emit()
+			return true
+	return false
 
 
 ## 면접 카드 한 장 (세로: 이름 · 얼굴 · 솜씨 · 특성). 떠돌이 3장도 같은 카드

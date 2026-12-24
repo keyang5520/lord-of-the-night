@@ -10,4 +10,4 @@ grade = 4
 tags = PackedStringArray("prosperity")
 value = 2.0
 value2 = 1.0
-effect_text = "금화 100마다 생산 +2% · 파티 공격력 +1% (10번까지)"
+effect_text = "전투 칸: 금화 100마다 파티 공격력 +1% (10번까지). 영지 칸: 금화 100마다 생산 +2% (10번까지)"

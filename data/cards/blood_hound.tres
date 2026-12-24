@@ -7,6 +7,7 @@ script = ExtResource("1_uaf2e")
 id = "blood_hound"
 display_name = "피 냄새 맡는 개"
 when = 1
+side = 0
 tags = PackedStringArray("blood")
 value = 10.0
 effect_text = "피 냄새 비용 0. 드러난 핀 전투 피 +10%"

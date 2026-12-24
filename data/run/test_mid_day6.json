@@ -2,7 +2,7 @@
 	"_comment": "C-145 테스트 영지 (개발용, 숫자는 전부 임시 값). TestPreset이 읽어 게임 함수로 런을 채움. data/run/test_*.json마다 시작 메뉴에 한 줄",
 	"title": "🏰 테스트 영지 · 6일 아침",
 	"info": [
-		"중반 영지: 서장 끝 · 영주 Lv6 · 영지민 28 · 건물 33채 · 동료 3 (브람 Lv5 외 2)",
+		"중반 영지: 서장 끝 · 영주 Lv6 · 영지민 28 · 건물 33채 · 동료 3 (브람 · 브란 · 카스)",
 		"내일 7일 감찰 · 6일 밤 남작의 덫 · 지금 저장을 덮어씀"
 	],
 	"day": 6,
@@ -16,8 +16,8 @@
 	},
 	"hunters": [
 		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
-		{"star": 1, "job": "warrior", "level": 4},
-		{"star": 2, "job": "healer", "level": 4}
+		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4},
+		{"star": 1, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4}
 	],
 	"hunter_fatigue": 20,
 	"supervisors": [
@@ -27,10 +27,10 @@
 	"residents": {"total": 28, "wanderers": 3, "satiety": 60, "fatigue": 30, "blood_vol": 100},
 	"suspicion": 20,
 	"buildings": [
+		{"id": "training_yard", "count": 1},
 		{"id": "carpenter", "count": 1, "level": 2},
 		{"id": "fishing_hut", "count": 1},
 		{"id": "hunters_guild", "count": 1, "level": 2},
-		{"id": "training_yard", "count": 1},
 		{"id": "canteen", "count": 1},
 		{"id": "storehouse", "count": 1, "level": 2},
 		{"id": "dormitory", "count": 2},

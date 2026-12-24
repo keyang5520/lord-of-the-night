@@ -1240,19 +1240,50 @@ func b_hunters_quarters():
 
 
 # 대련장 3x2: 모래 마당 + 허수아비 셋 + 무기 걸이 + 울타리
+## 대련장 8x6 (C-294): 가운데 아래는 비운 모래 마당 (동료들이 대련), 위쪽에 허수아비 둘 · 무기 걸이, 앞 울타리 가운데는 드나드는 틈
 func b_training_yard():
-	var p = mk(48, 40)
-	p.yard(1, 10, 46, 29, P.THATCH)
-	for i in range(1, 47, 4):
-		p.vline(i, 7, 5, P.WOOD[1]); p.vline(i, 35, 5, P.WOOD[1])
-	p.hline(1, 8, 46, P.WOOD[0]); p.hline(1, 36, 46, P.WOOD[0])
-	for d in [8, 20, 32]:
-		p.vline(d + 2, 16, 16, P.WOOD[2]); p.hline(d - 1, 20, 7, P.WOOD[2])
-		p.rect(d, 19, 5, 7, P.THATCH[1]); p.hline(d, 22, 5, P.THATCH[2]); p.circle(d + 2.5, 16, 2.4, P.PLASTER[1])
-		p.px(d + 2, 22, P.RED[1])
+	var p = mk(64, 56)
+	p.yard(1, 9, 62, 46, P.DIRT)
+	# 많이 밟아 밝아진 자리 + 흰 가루로 그은 둥근 선
+	for y in range(52, 100):
+		for x in range(8, 120):
+			var k: float = pow((x - 63.5) / 55.0, 2) + pow((y - 78.0) / 19.0, 2)
+			if k < 1.0 and k > 0.9 and P.hsh(x / 3, y / 3, 5) % 9 > 0:
+				p.n_px(x, y, P.WHITE)
+			elif k <= 0.9:
+				p.n_px(x, y, P.DIRT[0].lerp(P.DIRT[1], 0.35) if P.hsh(x / 4, y / 2, 9) % 11 == 0 else P.DIRT[0])
+	# 뒤 울타리
+	for i in range(1, 63, 5):
+		p.vline(i, 6, 7, P.WOOD[1]); p.n_px(i * 2, 12, P.WOOD[0])
+	p.hline(1, 8, 62, P.WOOD[0]); p.hline(1, 11, 62, P.WOOD[1])
+	# 허수아비 둘 (자리는 SparMotion.DUMMY_AT과 맞춤: 가운데 것을 침)
+	for d in [10, 34]:
+		var X: int = d * 2
+		p.n_rect(X - 7, 56, 15, 2, P.DIRT[2])                                   # 그림자
+		p.n_rect(X - 1, 46, 3, 11, P.WOOD[2]); p.n_rect(X - 1, 46, 1, 10, P.WOOD[1])      # 기둥
+		p.n_rect(X - 11, 34, 23, 5, P.OUT); p.n_rect(X - 10, 35, 21, 3, P.WOOD[1])         # 팔 막대
+		p.n_rect(X - 11, 33, 3, 7, P.THATCH[0]); p.n_rect(X + 9, 33, 3, 7, P.THATCH[0])     # 지푸라기 손
+		p.n_rect(X - 7, 31, 15, 17, P.OUT); p.n_rect(X - 6, 32, 13, 15, P.THATCH[0])       # 몸 (짚단)
+		p.n_rect(X + 3, 32, 4, 15, P.THATCH[1])
+		for r in [35, 43]:
+			p.n_rect(X - 6, r, 13, 1, P.THATCH[2])
+		p.n_rect(X - 3, 37, 7, 5, P.WHITE); p.n_rect(X - 2, 38, 5, 3, P.RED[0]); p.n_rect(X, 39, 1, 1, P.WHITE)  # 과녁
+		p.n_rect(X - 5, 19, 11, 13, P.OUT); p.n_rect(X - 6, 21, 13, 9, P.OUT)              # 머리 (자루)
+		p.n_rect(X - 4, 20, 9, 11, P.PLASTER[0]); p.n_rect(X - 5, 22, 11, 7, P.PLASTER[0]); p.n_rect(X + 3, 22, 3, 7, P.PLASTER[1])
+		p.n_rect(X - 3, 24, 2, 2, P.OUT); p.n_rect(X + 2, 24, 2, 2, P.OUT); p.n_rect(X - 2, 28, 5, 1, P.OUT)
 	# 무기 걸이
-	p.vline(41, 14, 14, P.WOOD[2]); p.vline(46, 14, 14, P.WOOD[2]); p.hline(41, 16, 6, P.WOOD[2])
-	p.vline(43, 12, 15, P.STONE[0]); p.px(43, 11, P.WHITE); p.vline(45, 13, 14, P.WOOD[0]); p.rect(44, 12, 3, 2, P.STONE[0])
+	p.n_rect(94, 56, 28, 2, P.DIRT[2])
+	p.n_rect(94, 28, 3, 29, P.WOOD[2]); p.n_rect(119, 28, 3, 29, P.WOOD[2]); p.n_rect(94, 28, 1, 28, P.WOOD[0]); p.n_rect(119, 28, 1, 28, P.WOOD[0])
+	p.n_rect(94, 34, 28, 3, P.WOOD[1]); p.n_rect(94, 48, 28, 3, P.WOOD[1])
+	for i in 3:                                                                      # 나무칼 셋
+		var sx: int = 99 + i * 5
+		p.n_rect(sx - 1, 25, 4, 27, P.OUT); p.n_rect(sx, 26, 2, 19, P.WOOD[0]); p.n_rect(sx, 26, 1, 19, P.PLASTER[1]); p.n_rect(sx - 1, 45, 4, 2, P.WOOD[2]); p.n_rect(sx, 47, 2, 4, P.WOOD[1])
+	p.n_circle(115, 42, 5.0, P.OUT); p.n_circle(115, 42, 4.0, P.SLATE[1]); p.n_circle(115, 42, 1.5, P.GOLD)  # 둥근 방패
+	# 앞 울타리 (가운데 틈)
+	for i in [1, 6, 11, 16, 21, 25, 38, 42, 47, 52, 57, 62]:
+		p.vline(i - (1 if i == 62 else 0), 49, 6, P.WOOD[1]); p.n_px(i * 2, 98, P.WOOD[0])
+	for x in [1, 38]:
+		p.hline(x, 51, 25, P.WOOD[0]); p.hline(x, 53, 25, P.WOOD[2])
 	return p
 
 

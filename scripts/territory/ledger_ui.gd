@@ -111,6 +111,10 @@ static func _detail(flow: Dictionary, line: String) -> Array:
 ## 어젯밤 문장에서 챙길 일만 고름 (나머지는 사건 기록에만)
 func set_news(lines: Array[String]) -> void:
 	alerts = DawnAlerts.pick(lines)
+	if not _t.defense_ready():  # 손볼 시설이 없으면 함정 말로 (C-305)
+		for a: Dictionary in alerts:
+			if String(a.go) == "defense" and String(a.sub).begins_with("방어 시설"):
+				a.sub = "함정 재료를 챙길 것"
 	_detail_open = false
 	_sus_line = ""
 	_scale_line = ""
@@ -169,6 +173,8 @@ func _shortcut(a: Dictionary) -> Array:
 				run.set_deploy(site)
 				_said("오늘 밤 출전 위치: %s" % String((load(RunState.FRONTIER_MAP) as NightMapData).site(run.deploy_site).get("name", "성")))]
 		"defense":
+			if not _t.defense_ready():
+				return []
 			return ["방어 준비", "방어 시설 짓기 목록으로", true, func() -> void: scene.open_build_chip("village")]
 		"home":
 			return ["집 짓기", "집 짓기 목록으로", true, func() -> void: scene.open_build_chip("house")]

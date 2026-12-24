@@ -6,6 +6,7 @@
 script = ExtResource("1_t1yrs")
 id = "blood_pact"
 display_name = "핏빛 계약"
+side = 0
 grade = 3
 tags = PackedStringArray("blood")
 special = 2

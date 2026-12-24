@@ -273,7 +273,7 @@ func _design(t: TerritoryLogic) -> void:
 func _staff(t: TerritoryLogic) -> void:
 	var book: ResidentBook = t.book
 	for b in t.buildings:  # 가공 건물 (C-077): 설계 규칙은 「∞ 계속」 (새로 지으면 0개라 안 돌아감)
-		if t.logistics.is_craft(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
+		if t.logistics.is_craft(b) and not t.logistics.is_keep(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
 			t.logistics.set_craft_loop(b, true)
 	while book.builders().size() < maxi(t.under_construction(), 1) and book.add_builder():
 		pass

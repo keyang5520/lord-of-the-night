@@ -81,7 +81,7 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 	stock.append(_entry("item", String(odd.id), 1, int(odd.price), 1, false))
 	if contract_open and rng.randf() < r.dark_contract_chance:  # 명인 계약서 (C-099 6장 · C-123): 문지기를 잡은 뒤 (런이 contract_open을 정함), 아직 없는 ★5 하나
 		var owned: Array = _terr().companions.values().map(func(i: Dictionary) -> String: return String(i.get("master", "")))
-		var left: Array = RunState.rescues().filter(func(m: RescueData) -> bool: return m.source == "contract" and m.star == 5 and not owned.has(m.id))
+		var left: Array = RunState.rescues().filter(func(m: RescueData) -> bool: return m.source == "contract" and m.star == 5 and not owned.has(m.id) and not TerritoryLogic.build_hidden(m.fit))  # 숨긴 건물의 명인은 안 뽑힘 (C-305)
 		if not left.is_empty():
 			var m: RescueData = left[rng.randi_range(0, left.size() - 1)]
 			var c: Dictionary = _entry("contract", m.id, 1, r.dark_contract_gold, 1, false)

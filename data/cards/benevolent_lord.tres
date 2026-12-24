@@ -10,4 +10,4 @@ grade = 3
 tags = PackedStringArray("dominion")
 value = 10.0
 value2 = 20.0
-effect_text = "통치 저울 +50↑ (자애의 길 이상)면 동료가 받는 피해 −10%. 헌혈 피 +20%"
+effect_text = "전투 칸: 통치 저울 +50↑면 동료가 받는 피해 −10%. 영지 칸: 헌혈 피 +20%"

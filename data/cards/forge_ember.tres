@@ -9,4 +9,4 @@ display_name = "대장간 불씨"
 tags = PackedStringArray("prosperity")
 value = 30.0
 value2 = 1.0
-effect_text = "대장간 효율 +30%. 파티 공격력 +1"
+effect_text = "전투 칸: 파티 공격력 +1. 영지 칸: 대장간 효율 +30%"

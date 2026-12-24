@@ -9,4 +9,4 @@ display_name = "거울 칙령"
 grade = 4
 tags = PackedStringArray("dominion")
 special = 3
-effect_text = "바로 왼쪽 칸 칙령을 복사 (태그도)"
+effect_text = "전투 칸: 바로 왼쪽 전투 칸을 복사 (태그도). 영지 칸: 바로 왼쪽 영지 칸을 복사 (태그도)"

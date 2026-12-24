@@ -7,6 +7,7 @@ script = ExtResource("1_mi5u7")
 id = "sebas_wit"
 display_name = "세바스의 입담"
 when = 0
+side = 1
 tags = PackedStringArray("shadow")
 value = 2.0
 effect_text = "의심 사건 핑계 선택지 효과 2배"

@@ -71,6 +71,141 @@ func _has_text(parent: Node, part: String) -> bool:
 	return false
 
 
+func _esc() -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_ESCAPE
+		e.physical_keycode = KEY_ESCAPE
+		e.pressed = pressed
+		root.push_input(e)
+		await process_frame
+
+
+## C-296: 면접 창을 닫고 다른 창을 보다가 다시 열기 · 24시간 뒤 떠남 · 알림
+func _close_and_wait(scene: Control) -> void:
+	print("[면접 창 닫기 · 24시간 (C-296)]")
+	var t: TerritoryLogic = scene._t
+	var box: VBoxContainer = scene._report_box
+	scene._speed = 0
+	t.day_started = true
+	t.minute = 240  # 10:00
+	t.hour = 4
+	scene._minute = float(TerritoryHud.DAY_START + 240)
+	t.gate.applicants.clear()
+	t.gate.total_today = 0
+	t.rules.gate_visit_chance = 1.0
+	t.rules.gate_visit_min = 2
+	t.rules.gate_visit_max = 2
+	t.gate.visit_hour()
+	t.rules.gate_visit_chance = 0.0
+	var due: int = t.day * 1440 + 240 + 1440
+	_check(t.gate.applicants.size() == 2 and t.gate.applicants.all(func(a: Dictionary) -> bool: return int(a.until) == due), "나그네 둘: 떠나는 때 = 온 때 + 24시간")
+	for i in 3:
+		await process_frame
+	var rings: int = scene._bell.rings
+	var name1: String = t.gate.applicants[0].person.name
+	var name2: String = t.gate.applicants[1].person.name
+	var people: int = t.residents
+	await _press_bell(scene)
+	var x: Button = box.find_child("GateClose", true, false)
+	_check(x != null and _has_text(box, "내일 10:00까지 기다립니다") and x.tooltip_text.contains("내일 10:00까지"), "카드 아래 · [✕] 툴팁에 언제까지 기다리나")
+	await _press(x)
+	_check(not box.visible and t.gate.applicants.size() == 2 and t.residents == people and scene._bell.rings == rings and scene._prompt.text.contains("2명 기다립니다"), "[✕] → 닫힘 · 아무도 안 정함 · 종은 다시 안 울림 (%s)" % scene._prompt.text)
+	scene._speed = 1
+	var before: float = scene._minute
+	for i in 5:
+		await process_frame
+	_check(scene._minute > before, "닫은 동안 시계는 흐름")
+	scene._speed = 0
+	scene._toggle_people("residents")
+	await process_frame
+	scene._toggle_people("residents")
+	await process_frame
+	await _press_bell(scene)
+	_check(box.visible and _has_text(box, name1) and _has_text(box, "면접 · 1/2"), "다른 창을 보고 와서 종 → 같은 사람 (%s)" % name1)
+	await _press(box.find_child("GateAccept", true, false))
+	_check(_has_text(box, name2) and _has_text(box, "면접 · 2/2"), "받기 → 다음 사람 2/2")
+	await _esc()
+	_check(not box.visible and t.gate.applicants.size() == 1 and t.residents == people + 1 and not paused and root.find_child("PauseMenu", true, false) == null, "한 명 받고 Esc → 한 명만 남음 · 일시정지 메뉴는 안 열림")
+	# 저장 · 불러오기
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.gate.to_dict()))
+	t.gate.load_dict(saved)
+	_check(int(t.gate.applicants[0].until) == due and typeof(t.gate.applicants[0].until) == TYPE_INT and t.gate.applicants[0].person.name == name2, "저장 · 불러오기: 같은 사람 · 떠나는 때 그대로")
+	saved.applicants[0].erase("until")
+	t.gate.load_dict(saved)
+	_check(int(t.gate.applicants[0].until) == t.gate.clock() + 1440, "옛 저장: 불러온 때부터 24시간")
+	t.gate.applicants[0].until = due
+	scene._bell.told = 0  # 불러온 화면은 새 종
+	for i in 3:
+		await process_frame
+	_check(scene._bell.rings == rings + 1, "이어 하면 종이 한 번 울림")
+	# 다음 날: 나중에 온 사람은 남음
+	t.day += 1
+	t.minute = 0
+	t.hour = 0
+	t.gate.open_today()
+	t.gate.add_late()
+	var late: String = t.gate.applicants[1].person.name
+	_check(t.gate.leaving_soon().is_empty(), "06:00: 아직 알림 없음 (4시간 전)")
+	t.minute = 60
+	scene._refresh()
+	for i in 3:
+		await process_frame
+	rings = scene._bell.rings
+	var soon: Dictionary = t.gate.leaving_soon()
+	_check(int(soon.get("people", 0)) == 1 and int(soon.until) == due and scene._tabs.urgent_items().any(func(it: Dictionary) -> bool: return String(it.text) == "면접 볼 사람 2명 · 1명이 10:00에 떠납니다"), "3시간 전: 급한 일 줄에 1명이 10:00에 떠남")
+	await _press_bell(scene)
+	var waits: Array[Node] = box.find_children("GateWait*", "Label", true, false)  # 지워지는 중인 앞 라벨이 있으면 이름 뒤에 숫자가 붙음
+	var wait: Label = waits[-1] if not waits.is_empty() else null
+	_check(wait != null and wait.text == "오늘 10:00까지 기다립니다" and wait.get_theme_color("font_color") == CozyTheme.ink(CozyTheme.BAD), "알림 때는 붉은 글 「오늘 10:00까지」")
+	await _esc()
+	_check(scene._bell.rings == rings, "알림 때 종은 안 울림")
+	var sus: int = t.suspicion
+	t.minute = 230
+	_check(t.gate.leave_tick().is_empty() and t.gate.applicants.size() == 2, "23시간 50분: 아직 있음")
+	t.minute = 239
+	t.hour = 3
+	scene._minute = float(TerritoryHud.DAY_START + 240)
+	scene._run_hours()
+	await process_frame
+	_check(t.gate.applicants.size() == 1 and t.gate.applicants[0].person.name == late and scene._events.any(func(l: String) -> bool: return l.contains(BattleTypes.josa(name2, "이", "가") + " 기다리다 떠났습니다.")) and t.suspicion == sus, "24시간: 먼저 온 사람만 떠남 · 사건 기록 한 줄 · 의심 그대로")
+	_check(scene._bell.told == 1, "떠나면 종이 센 수도 줄어 다음 사람은 다시 울림")
+	await _press_bell(scene)
+	_check(_has_text(box, late) and _has_text(box, "면접 · 1/1"), "남은 사람 카드 번호 1/1")
+	await _press(box.find_child("GateClose", true, false))
+	# 저녁에 온 사람은 다음 날 15:00부터 알림 · 부부 카드 · 떠돌이
+	t.gate.applicants.clear()
+	t.gate.applicants.append(t.gate._make_normal("m"))
+	t.gate.applicants[0].family = [t.gate._make_normal("f").person]
+	t.minute = 840  # 20:00
+	t.gate.leave_tick()
+	var pair: Dictionary = t.gate.applicants[0]
+	var both: String = BattleTypes.josa(String(pair.person.name), "과", "와") + " " + BattleTypes.josa(String(pair.family[0].name), "이", "가") + " 기다리다 떠났습니다."
+	t.day += 1
+	t.minute = 539
+	var early: bool = t.gate.leaving(pair)
+	t.minute = 540
+	_check(not early and t.gate.leaving(pair) and int(t.gate.leaving_soon().people) == 2, "20:00에 온 사람은 다음 날 15:00부터 알림")
+	t.minute = 840
+	t.gate.applicants.append(t.gate._make_wanderer(t.book.wanderer_specials()[0]))
+	_check(t.gate.leave_tick() == ([both] as Array[String]), "부부 카드는 한 줄 (%s)" % both)
+	t.day += 5
+	_check(t.gate.leave_tick().is_empty() and t.gate.applicants.size() == 1, "1일 떠돌이는 안 떠남")
+	t.gate.applicants.clear()
+	# 영주가 없는 저녁에 떠난 사람도 다음 새벽 사건 기록에
+	t.gate.applicants.append(t.gate._make_normal("m"))
+	t.gate.applicants[0].until = t.day * 1440 + 900
+	var gone: String = BattleTypes.josa(String(t.gate.applicants[0].person.name), "이", "가") + " 기다리다 떠났습니다."
+	t.minute = 840
+	t.hour = 14
+	t.advance_day()
+	_check(t.gate.applicants.is_empty() and t.start_day().has(gone), "밤 사냥 중에 떠난 사람 → 새벽 사건 기록")
+	scene._minute = float(TerritoryHud.DAY_START)
+	t.gate.applicants.clear()
+	scene._refresh()
+	await process_frame
+
+
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
@@ -131,6 +266,8 @@ func _run() -> void:
 	var go: Button = box.find_child("WandererGo", true, false)
 	_check(box.visible and t.residents == 1 and _has_text(box, "떠돌이 셋") and box.find_children("WandererBack_*", "Button", true, false).size() == 3 and go != null and go.disabled,
 		"종을 누르면 갈림길 면접: 영지민은 토빈 1명 · 뒤집힌 카드 3장 · 「함께 영지로」는 아직 잠김 (받기 · 돌려보내기 · 모두 받기 없음)")
+	await _esc()
+	_check(box.visible and box.find_child("GateClose", true, false) == null, "떠돌이 창엔 [✕]가 없고 Esc로도 안 닫힘 (C-296)")
 	var minute: float = scene._minute
 	await process_frame
 	_check(scene._minute == minute, "면접 창이 떠 있는 동안 시계 멈춤")
@@ -162,6 +299,8 @@ func _run() -> void:
 		await process_frame
 	_check(box.visible and _has_text(box, "창백한 얼굴"), "시각이 되면 낮 사건 창 (창문의 그림자)")
 	_check(_find_button(box, "둘러댄다") != null and _find_button(box, "입을 막는다") != null, "세바스 핑계 3선택: 둘러댄다 · 못 본 척 · 입을 막는다 (C-057)")
+	await _esc()
+	_check(box.visible and box.find_child("GateClose", true, false) == null, "의심 사건 창도 Esc로 안 닫힘 (C-296)")
 	await _press(_find_button(box, "못 본 척한다"))
 	_check(t.suspicion == roundi(int(t.rules.secret_event_base.window) * 0.9) and not box.visible, "못 본 척한다 → 원래 값 의심 +%d (통치 저울 보통 −10%%, C-157), 창 닫힘" % int(t.rules.secret_event_base.window))
 
@@ -299,7 +438,8 @@ func _run() -> void:
 	var next_day: int = t.day + 1
 	t.day = next_day
 	t.gate.open_today()
-	_check(t.gate.waiting() == 1 and t.gate.total_today >= 1, "종을 안 누르고 날이 바뀌어도 그 사람은 그대로 기다림 (C-220)")
+	_check(t.gate.waiting() == 1 and t.gate.total_today >= 1, "종을 안 누르고 날이 바뀌어도 아직 기다림 (C-220 · C-296: 온 때부터 24시간)")
+	await _close_and_wait(scene)
 	var bell_cell: Vector2i = t.map.bell_rect().position
 	_check(t.place_block_reason("hovel", bell_cell) == TerritoryLogic.BELL_SPOT and not t.place("hovel", bell_cell), "종 자리엔 건물을 못 지음")
 	_check(not t.can_road(bell_cell) and t.map.portal_rect().intersection(t.map.bell_rect()).size == Vector2i.ZERO, "종 자리엔 도로를 못 깖 · 갈림길 칸과 안 겹침")

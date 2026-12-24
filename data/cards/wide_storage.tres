@@ -7,6 +7,7 @@ script = ExtResource("1_xjm81")
 id = "wide_storage"
 display_name = "넓은 창고"
 when = 0
+side = 1
 tags = PackedStringArray("prosperity")
 value = 50.0
 effect_text = "창고 칸 +50%"

@@ -49,6 +49,7 @@ func _init() -> void:
 	_run("런: 밤 진행·카드 습득·저장", _test_run_state)
 	_run("런: 1~8일 밤 자동 진행", _test_full_run)
 	_run("칙령 카드 (C-047)", _test_edicts)
+	_run("칙령 전투 칸 · 영지 칸 (C-297)", _test_edict_sides)
 	_run("레벨업 스킬 (C-047)", _test_levelup_skills)
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
@@ -1124,7 +1125,7 @@ func _test_full_run() -> void:
 				var entry: String = offer[0].entry
 				var target: String = ""
 				if run.spoil_needs_target(entry):
-					target = run.refine_targets()[0] if offer[0].kind == "refine" else (run.edicts[0] if offer[0].kind == "edict" else run.edict_set.drawer[0])
+					target = run.refine_targets()[0] if offer[0].kind == "refine" else run.burn_targets(offer[0])[0]
 				if run.pick_spoil(entry, target):
 					picks += 1
 				else:
@@ -1132,6 +1133,56 @@ func _test_full_run() -> void:
 			run.finish_return()
 	_check(run.is_finished() and nights == 7, "7밤 모두 진행 (패배 후 재시도 %d번, 피 %d)" % [lost, run.blood])
 	_check(picks == 8 and run.edicts.size() <= run.edict_slots() and run.edict_set.drawer.size() <= run.drawer_slots(), "전리품 8번 (보스 밤 2번) 모두 고름, 칸 · 서랍을 넘지 않음 (실제 %d번, 장착 %d · 서랍 %d)" % [picks, run.edicts.size(), run.edict_set.drawer.size()])
+
+
+## 칙령 전투 칸 · 영지 칸 (C-297): 칸 수 · 쪽 · 「둘 다」 · 거울 · 옛 저장
+func _test_edict_sides() -> void:
+	var B := CardData.Slot.BATTLE
+	var H := CardData.Slot.HOME
+	var all: Array[CardData] = RunState.all_edicts()
+	var count: Callable = func(side: CardData.Slot) -> int: return all.filter(func(c: CardData) -> bool: return c.side == side).size()
+	_check(count.call(B) == 20 and count.call(H) == 15 and count.call(CardData.Slot.EITHER) == 5, "전투 20 · 영지 15 · 둘 다 5장")
+	var run := _new_run()
+	var got: Array = []
+	for total: int in [3, 4, 5, 6]:
+		run.plan = run.plan.duplicate()
+		run.plan.edict_slots_base = total
+		got.append([run.edict_slots_of(B), run.edict_slots_of(H)])
+	_check(got == [[2, 1], [2, 2], [3, 2], [3, 3]], "총 3 ~ 6칸 → 전투 · 영지 (%s)" % [got])
+	run.plan.edict_slots_base = 3
+	# 얻기: 제 쪽 빈 칸 → 서랍. 「둘 다」는 전투 먼저
+	for id: String in ["golden_ledger", "stone_roads", "mirror_edict", "busy_hands", "forge_ember"]:
+		run.edict_offer = PackedStringArray(["edict:" + id])
+		run.picks_left = 1
+		run.pick_spoil("edict:" + id)
+	_check(run.edict_set.battle == ["golden_ledger", "mirror_edict"] and run.edict_set.home == ["stone_roads"] and run.edict_set.drawer == ["busy_hands", "forge_ember"],
+		"제 쪽 빈 칸 → 없으면 서랍 (전투 %s · 영지 %s · 서랍 %s)" % [run.edict_set.battle, run.edict_set.home, run.edict_set.drawer])
+	_check(run.edict_count_text() == "전투 2/2 · 영지 1/1 · 서랍 2/4", "칸 수 한 줄 (%s)" % run.edict_count_text())
+	_check(not run.equip_edict("busy_hands", "golden_ledger") and not run.equip_edict("busy_hands", "", B) and run.equip_edict("busy_hands", "stone_roads"), "같은 쪽 칙령과만 바뀜")
+	# 거울은 그 쪽의 왼쪽만 · 「둘 다」는 놓은 쪽만
+	_check(run.edict_set.copies("golden_ledger", B) == 2 and run.edict_set.copies("golden_ledger", H) == 0 and is_equal_approx(run.edict_set.value2_all("golden_ledger", B), 2.0), "전투 칸의 거울 → 황금 장부 공격력 두 번")
+	run.edict_set.battle.assign(["sharp_fangs"])
+	run.edict_set.home.assign(["busy_hands", "mirror_edict"])
+	_check(run.edict_set.copies("busy_hands") == 2 and run.edict_set.copies("sharp_fangs") == 1 and run.edict_tag_level("prosperity") == 2, "영지 칸의 거울은 영지 칸의 왼쪽을 복사")
+	run.edict_set.battle.assign(["sharp_fangs"])
+	run.edict_set.home.assign(["mirror_edict"])
+	_check(run.edict_set.effective() == ["sharp_fangs"], "그 쪽 맨 왼쪽 거울은 쉼 (다른 쪽을 복사하지 않음)")
+	# 옛 저장: 한 묶음 6장 → 제 쪽 칸 → 서랍 → 넘치면 「+」 없는 낮은 등급부터 불태움
+	run.edict_set.wear([])
+	run.edict_set.drawer.assign(["decree:festival", "tithe_box", "cold_gaze"])
+	run.edict_set.plus.assign(["tithe_box"])
+	run.edict_set.growth = {"hunt_journal": 4}
+	run.blood = 0
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	saved.edict_set.erase("battle")
+	saved.edict_set.erase("home")
+	saved.edict_set["equipped"] = ["hunt_journal", "sharp_fangs", "lord_of_thirst", "undying_coffin", "mirror_edict", "sebas_wit"]
+	var old := RunState.from_dict(run.plan, saved)
+	_check(old.edict_set.battle == ["hunt_journal", "sharp_fangs"] and old.edict_set.home == ["mirror_edict"], "옛 저장 → 순서대로 제 쪽 칸 (전투 %s · 영지 %s)" % [old.edict_set.battle, old.edict_set.home])
+	_check(old.edict_set.drawer == ["decree:festival", "tithe_box", "lord_of_thirst", "undying_coffin"] and old.blood == 20 and is_equal_approx(old.edict_value("hunt_journal"), 8.0),
+		"넘친 것은 서랍 → 서랍도 넘치면 낮은 등급 2장 불태움, 피 +20 · 「+」와 성장은 그대로 (%s, 피 %d)" % [old.edict_set.drawer, old.blood])
+	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(old.to_dict())))
+	_check(again.edict_set.battle == old.edict_set.battle and again.edict_set.home == old.edict_set.home and again.edict_set.drawer == old.edict_set.drawer and again.blood == old.blood, "새 저장은 그대로 왕복")
 
 
 ## 칙령 · 밤의 전리품 (cards.md · rewards.md, C-055): 40장 · 태그 4 · 전리품 3장 · 서랍 · 불태우기 · 「+」 · 성장 · 거울 · 포고 · 저장
@@ -1144,7 +1195,7 @@ func _test_edicts() -> void:
 		per_tag[card.tags[0]] = int(per_tag.get(card.tags[0], 0)) + 1
 	_check(per_tag == {"blood": 10, "prosperity": 10, "shadow": 10, "dominion": 10}, "태그 4 × 10장 (%s)" % str(per_tag))
 	var specials: Array = all.filter(func(c: CardData) -> bool: return c.special != CardData.Special.NONE)
-	_check(specials.size() == 9, "특별한 카드 9장: 성장 4 · 대가 4 · 복사 1 (실제 %d)" % specials.size())
+	_check(specials.size() == 8, "특별한 카드 8장: 성장 3 · 대가 4 · 복사 1 (실제 %d)" % specials.size())
 	# 전리품 3장: 최소 1장은 칙령, 다시 열어도 같음
 	run.picks_left = 1
 	run.night_wins = 2
@@ -1163,7 +1214,7 @@ func _test_edicts() -> void:
 	# 칸 → 서랍 → 불태우기
 	run.edict_offer = PackedStringArray(["edict:sharp_fangs"])
 	_check(run.pick_spoil("edict:sharp_fangs") and run.edicts == ["sharp_fangs"] and run.picks_left == 0, "칙령 1장 → 장착 칸으로")
-	run.edicts.assign(["lord_of_thirst", "iron_curfew", "dread_aura"])
+	run.edict_set.wear(["lord_of_thirst", "iron_curfew", "dread_aura"])
 	run.picks_left = 1
 	run.edict_offer = PackedStringArray(["edict:bat_swarm"])
 	_check(run.pick_spoil("edict:bat_swarm") and run.edict_set.drawer == ["bat_swarm"], "칸이 차면 서랍으로")
@@ -1172,7 +1223,9 @@ func _test_edicts() -> void:
 	run.picks_left = 1
 	_check(run.spoil_needs_target("edict:cold_gaze") and not run.pick_spoil("edict:cold_gaze"), "칸 · 서랍이 다 차면 불태울 것을 골라야 함")
 	run.blood = 0
-	_check(run.pick_spoil("edict:cold_gaze", "iron_curfew") and run.edicts == ["lord_of_thirst", "cold_gaze", "dread_aura"] and run.blood == 10, "불태우기: 그 자리에 새 칙령, 피 +10")
+	_check(run.burn_targets(run.spoil_info("edict:cold_gaze")) == ["lord_of_thirst", "dread_aura", "bat_swarm", "sebas_wit", "decree:festival", "tithe_box"] and not run.pick_spoil("edict:cold_gaze", "iron_curfew") and run.edict_set.home == ["iron_curfew"],
+		"불태울 것 = 같은 쪽 칸 + 서랍, 영지 칸 칙령은 없음 (C-297)")
+	_check(run.pick_spoil("edict:cold_gaze", "lord_of_thirst") and run.edicts == ["cold_gaze", "dread_aura", "iron_curfew"] and run.blood == 10, "불태우기: 그 자리에 새 칙령, 피 +10")
 	# 같은 카드 또 → 「+」 (효과 ×1.5)
 	run.edict_offer = PackedStringArray(["edict:cold_gaze"])
 	run.picks_left = 1
@@ -1189,29 +1242,30 @@ func _test_edicts() -> void:
 	_check(run.pick_spoil("decree:night_march") and run.drawer_decrees() == ["night_march"], "포고는 서랍으로")
 	_check(run.use_decree("night_march") != "" and run.decree_night_minutes == 120 and run.drawer_decrees().is_empty(), "야간 행군령: 오늘 밤 +2시간, 서랍에서 사라짐")
 	# 장착 ↔ 서랍
-	_check(run.equip_edict("bat_swarm", "lord_of_thirst") and run.edicts[0] == "bat_swarm" and run.edict_set.drawer == ["lord_of_thirst"], "서랍 칙령과 장착 칙령 자리 바꾸기")
+	_check(not run.equip_edict("bat_swarm", "iron_curfew") and run.equip_edict("bat_swarm", "cold_gaze") and run.edicts[0] == "bat_swarm" and run.edict_set.drawer == ["cold_gaze"], "서랍 칙령과 장착 칙령 자리 바꾸기")
 	_check(run.unequip_edict("dread_aura") and run.edicts.size() == 2 and run.edict_set.drawer.has("dread_aura"), "장착 칙령을 서랍으로")
 	# 태그 2 · 4 · 6
-	run.edicts.assign(["sharp_fangs", "lord_of_thirst", "dread_aura"])
+	run.edict_set.wear(["sharp_fangs", "lord_of_thirst", "dread_aura"])
 	_check(run.edict_tag_level("blood") == 2 and run.edict_tag_level("dominion") == 0, "피 2장 → 2장 보너스")
-	run.edicts.assign(["sharp_fangs", "lord_of_thirst", "undying_coffin", "dread_aura"])
+	run.edict_set.wear(["sharp_fangs", "lord_of_thirst", "undying_coffin", "dread_aura"])
 	_check(run.edict_tag_level("blood") == 2, "피 3장은 아직 2장 보너스")
-	run.edicts.assign(["sharp_fangs", "lord_of_thirst", "undying_coffin", "hungry_night", "blood_cycle", "tithe_box"])
+	run.edict_set.wear(["sharp_fangs", "lord_of_thirst", "undying_coffin", "hungry_night", "blood_cycle", "tithe_box"])
 	_check(run.edict_tag_level("blood") == 6, "피 6장 → 칭호 「피의 군주」")
 	# 거울 칙령: 바로 왼쪽 칸 복사 (태그도)
 	run.edict_set.plus.clear()
-	run.edicts.assign(["sharp_fangs", "mirror_edict", "dread_aura"])
-	_check(is_equal_approx(run.edict_value("sharp_fangs"), 20.0) and run.edict_tag_level("blood") == 2, "거울 칙령: 송곳니 두 번 (흡혈 +20%) · 피 태그 2장")
+	run.edict_set.wear(["sharp_fangs", "mirror_edict", "dread_aura"])
+	_check(run.edict_set.battle.size() == 3 and is_equal_approx(run.edict_value("sharp_fangs"), 20.0) and run.edict_tag_level("blood") == 2, "거울 칙령: 송곳니 두 번 (흡혈 +20%) · 피 태그 2장")
 	_check(run.move_edict("mirror_edict", 1) and is_equal_approx(run.edict_value("dread_aura"), 10.0) and is_equal_approx(run.edict_value("sharp_fangs"), 10.0), "자리를 옮기면 다른 칙령을 복사")
-	run.edicts.assign(["mirror_edict", "sharp_fangs"])
+	run.edict_set.wear(["mirror_edict", "sharp_fangs"])
 	_check(run.edict_set.effective() == ["sharp_fangs"], "맨 왼쪽 거울은 쉼")
 	# 제단 칸 (C-113): 칙령끼리 자리 바꿈 · 빈 칸이면 맨 뒤로
-	run.edicts.assign(["sharp_fangs", "dread_aura", "mirror_edict"])
-	_check(run.place_edict("mirror_edict", 0) and run.edicts == ["mirror_edict", "dread_aura", "sharp_fangs"], "제단: 다른 칙령 칸에 놓으면 자리 바꿈")
-	_check(run.edict_slots() <= 3 or (run.place_edict("mirror_edict", run.edict_slots() - 1) and run.edicts[-1] == "mirror_edict"), "제단: 빈 칸에 놓으면 맨 뒤 칸")
-	_check(not run.place_edict("dread_aura", 6), "제단: 안 열린 칸엔 못 놓음")
+	run.edict_set.wear(["sharp_fangs", "dread_aura", "mirror_edict"])
+	_check(run.place_edict("mirror_edict", CardData.Slot.BATTLE, 0) and run.edicts == ["mirror_edict", "dread_aura", "sharp_fangs"], "제단: 다른 칙령 칸에 놓으면 자리 바꿈")
+	_check(run.place_edict("mirror_edict", CardData.Slot.HOME, 0) and run.edict_set.battle == ["dread_aura", "sharp_fangs"] and run.edict_set.home == ["mirror_edict"], "「둘 다」 칙령은 다른 쪽 빈 칸으로 (C-297)")
+	_check(not run.place_edict("dread_aura", CardData.Slot.HOME, 0) and not run.place_edict("mirror_edict", CardData.Slot.BATTLE, 0), "전투 칙령은 영지 칸에 못 놓고, 영지 칸의 거울과 자리도 못 바꿈 (C-297)")
+	_check(not run.place_edict("dread_aura", CardData.Slot.BATTLE, 2), "제단: 안 열린 칸엔 못 놓음")
 	# 성장: 사냥 일지 정예 · 보스마다 +2% (최대 20%)
-	run.edicts.assign(["hunt_journal"])
+	run.edict_set.wear(["hunt_journal"])
 	run.edict_set.grow("hunt_journal", 3)
 	_check(is_equal_approx(run.edict_value("hunt_journal"), 6.0), "사냥 일지 3번 → +6%")
 	run.edict_set.grow("hunt_journal", 50)
@@ -1222,7 +1276,7 @@ func _test_edicts() -> void:
 	# 금색 보장: 7승 밤은 희귀 이상 1장 (C-129)
 	var all_gold: bool = true
 	for i in 30:
-		run.edicts.clear()
+		run.edict_set.wear([])
 		run.edict_offer.clear()
 		run.night_wins = 7
 		run.rng.seed = 100 + i
@@ -1233,7 +1287,7 @@ func _test_edicts() -> void:
 	for flag in ["bounty_tonight"]:
 		var gold_ok: bool = true
 		for i in 20:
-			run.edicts.clear()
+			run.edict_set.wear([])
 			run.edict_offer.clear()
 			run.night_wins = 1
 			run.set(flag, true)
@@ -1248,7 +1302,7 @@ func _test_edicts() -> void:
 	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
 	_check(edict_share > 0.48 and edict_share < 0.63 and float(kinds.get("decree", 0)) / 2000.0 > 0.15 and kinds.has("trinket") and kinds.has("blueprint") and kinds.has("visitor"), "전리품 종류: 칙령 약 55%% (다듬기 대상이 없으면) · 포고 약 20%% · 장신구 · 설계도 · 찾아온 사람 모두 나옴 (%s)" % [kinds])
 	# C-115: 표 값 = 등급 확률 (4승 밤 60 · 28 · 10 · 2%) — 카드 장수와 상관없음
-	run.edicts.clear()
+	run.edict_set.wear([])
 	run.night_wins = 4
 	var grades: Dictionary = {}
 	for i in 3000:
@@ -1264,13 +1318,13 @@ func _test_edicts() -> void:
 	run.night_wins = 1
 	_check(run._picks_for_night(true) == 2, "보스를 잡은 밤 → 2번")
 	# 저장 왕복
-	run.edicts.assign(["bat_swarm", "sebas_wit", "mirror_edict"])
+	run.edict_set.wear(["bat_swarm", "sebas_wit", "mirror_edict"], 1)  # 전투 1칸: 거울은 영지 칸
 	run.edict_set.drawer.assign(["decree:amnesty", "tithe_box"])
 	run.edict_set.plus.assign(["bat_swarm"])
 	run.edict_offer = PackedStringArray(["edict:dread_aura", "decree:levy", "refine"])
 	var loaded := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(loaded.edicts == run.edicts and loaded.edict_set.drawer == run.edict_set.drawer and loaded.edict_set.is_plus("bat_swarm") and loaded.edict_set.drawer_bought == 2
-		and loaded.edict_offer == run.edict_offer and loaded.edict_tag_level("shadow") == 2 and is_equal_approx(loaded.edict_value("sebas_wit"), 4.0), "칙령 · 서랍 · 「+」 저장 → 불러오기")
+		and loaded.edict_offer == run.edict_offer and loaded.edict_set.home == ["sebas_wit", "mirror_edict"] and loaded.edict_tag_level("shadow") == 2 and is_equal_approx(loaded.edict_value("sebas_wit"), 4.0), "칙령 · 서랍 · 「+」 저장 → 불러오기")
 
 
 ## 레벨업 스킬 (skill-cards.md 4 · 5 · 6장, C-047 · C-122): 동료 3 · 5 · 7레벨 방향 2개 중 1개 · 8레벨 특기, 영주 매 레벨, 장착 4, 4레벨 칸 +1
@@ -2080,9 +2134,9 @@ func _test_scale_battle() -> void:
 	_check(not run.edict_battle_values().has("dread_aura") and not run.edict_battle_values().has("land_prayer"), "저울 0: 기본 효과 없음")
 	t.rule_scale = -60
 	_check(is_equal_approx(float(run.edict_battle_values().get("dread_aura", 0.0)), 3.0), "저울 −60: 칙령 없이 공포의 기운 3초")
-	run.edicts.assign(["dread_aura"])
+	run.edict_set.wear(["dread_aura"])
 	_check(is_equal_approx(float(run.edict_battle_values().get("dread_aura", 0.0)), run.edict_value("dread_aura") + 3.0) and is_equal_approx(run.edict_value("dread_aura"), 5.0), "칙령이 있으면 5 → 8초")
-	run.edicts.assign([])
+	run.edict_set.wear([])
 	t.rule_scale = 60
 	_check(int(run.edict_battle_values().get("land_prayer", 0)) == 10, "저울 +60: 영지의 기도 (보호막 10%)")
 	run.prayer_spent = true

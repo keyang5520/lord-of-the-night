@@ -87,8 +87,7 @@ func _button(text: String, tip: String, on_press: Callable, button_name: String 
 
 func _show_spoils(note: String) -> void:
 	var q: Dictionary = _run.quest_spoil_now
-	_clear("%s퀘스트 보상 — %s %s\n퀘스트 전리품 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d)" % [note + "\n" if note != "" else "", String(q.title), QuestRewards.skulls(int(q.grade)),
-		_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()])
+	_clear("%s퀘스트 보상 — %s %s\n퀘스트 전리품 1장을 고르세요. (칙령 칸 %s)" % [note + "\n" if note != "" else "", String(q.title), QuestRewards.skulls(int(q.grade)), _run.edict_count_text()])
 	for info: Dictionary in _run.make_spoils_offer():
 		var label: String = "%s%s — %s" % [String(info.name), " +" if bool(info.plus) else "", String(info.text)]
 		_button(label, String(info.text), func() -> void:
@@ -109,9 +108,7 @@ func _take(info: Dictionary) -> void:
 	if String(info.kind) == "refine":
 		targets.append_array(_run.refine_targets())
 	else:
-		if String(info.kind) == "edict":
-			targets.append_array(_run.edicts)
-		targets.append_array(_run.edict_set.drawer)
+		targets.append_array(_run.burn_targets(info))
 	for target: String in targets:
 		var card: CardData = _run.load_edict(target.get_slice(":", 1) if target.contains(":") else target)
 		_button("「%s」%s" % [card.display_name if card != null else target, " 다듬기" if String(info.kind) == "refine" else " 불태우기"], "", func() -> void:

@@ -298,6 +298,10 @@ var fear_applied: Dictionary = {}
 var slept_day: int = 0
 ## 어젯밤 영지민을 재운 시각 (06:00부터 분: 22:00 = 960, 02:00 = 1200). 밤잠 회복 시간 (C-020)
 var bed_minute: int = 960
+## 이 밤에 더 짓는 낮 건축공마다 할 수 있는 공사 (★1 기준 분, C-302). 하루를 닫을 때 정하고 night_work가 씀. 저장함
+var late_crew: Array[float] = []
+## 하루를 닫을 때 있던 현장 uid (C-302): 새벽에 「밤사이 완공」을 말하려고. 저장함
+var night_sites: Array[int] = []
 ## 근무 시간 (C-039): 06:00부터 몇 시간 일하나 (2~20, 기본 16 = 22:00). 끝나면 자동으로 잠. 저장 · 다음 날로 이어짐
 var work_hours: int = 16
 ## 즉시 취침 (C-116): 이 날은 이 시각 (06:00부터 분)에 근무가 끝남. 다음 날은 원래 근무 시간대로
@@ -439,14 +443,17 @@ static func building_data(id: String) -> BuildingData:
 	return data
 
 
-## 지금 단계에서 지을 수 있는 건물 (1단계 8종)
-## 지도 능력을 꺼 둔 동안 (C-205) 짓기 목록 · 설계도 뽑기에서 빠지는 건물인가 (박쥐 둥지. 데이터 · 이미 지은 것은 그대로)
+## 짓기 목록 · 건설 창 · 설계도 뽑기에서 빠지는 건물인가: 게임에서 숨긴 건물 (C-305, rules.hidden_buildings) ·
+## 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지. 데이터는 그대로
 static func build_hidden(id: String) -> bool:
+	if (load("res://data/territory/rules.tres") as TerritoryRules).hidden_buildings.has(id):
+		return true
 	if NightMapLogic.abilities_on():
 		return false
 	return (load("res://data/field/rules.tres") as FieldRules).map_ability_buildings.has(id)
 
 
+## 지금 단계에서 지을 수 있는 건물
 static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	if _all_cache.is_empty():
 		for file_name in DirAccess.get_files_at(BUILDING_DIR):
@@ -456,8 +463,6 @@ static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	var list: Array[BuildingData] = []
 	for data in _all_cache:
 		if build_hidden(data.id):
-			continue
-		if data.id in ["veil_tower", "school", "mana_plant"]:  # C-019: 검은 장막탑 꺼 둠 · C-099: 교리당은 1막에서 뺌 (대련장이 대신) · C-170: 마력 발전소도 1막 숨김 (지은 건물은 남음)
 			continue
 		if data.unlock_stage <= p_stage and not data.ruin_only and not data.castle_part:
 			list.append(data)
@@ -827,16 +832,17 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인에게 배운 장인 (heir)이면 0.5, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1 (「장인의 긍지」 1.5), 그 장인에게 배운 장인 (heir)이면 0.5, 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
+	var pride: float = 1.0 + edict_value("artisan_pride") / 100.0  # 칙령 「장인의 긍지」 (C-297)
 	if not book.master_of(b).is_empty():
-		return 1.0
+		return pride
 	for q in book.seated(int(b.uid)):
 		var kind: String = String(q.get("heir", ""))
 		if kind != "" and String(rules.artisans.get(kind, ["", ""])[1]) == String(b.id):
-			return 0.5
+			return minf(0.5 * pride, rules.heir_max)  # 1이 되면 진짜 장인만 여는 것 (드워프강)이 열림
 	return 0.0
 
 
@@ -912,6 +918,18 @@ func _give_blueprint_mats(id: String) -> void:
 
 ## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
 const DEFENSE_IDS: Dictionary = {"fence": "fence", "watchtower": "tower", "castle_gate": "gate", "crossbow_tower": "crossbow", "torch_pillar": "torch"}
+
+
+## 손볼 방어 시설이 있나 (C-305): 숨기지 않은 시설이 서 있거나 지금 지을 수 있음. 아니면 안내 글에서 방어 시설 말을 뺌
+func defense_ready() -> bool:
+	for id: String in DEFENSE_IDS:
+		if build_hidden(id):
+			continue
+		if building_data(id).unlock_stage <= stage and build_lock(id) == "":
+			return true
+		if buildings.any(func(b: Dictionary) -> bool: return b.id == id):
+			return true
+	return false
 
 
 func in_defense_line(b: Dictionary) -> bool:
@@ -1509,7 +1527,9 @@ func unmark_clear(pos: Vector2i) -> bool:
 func clear_cells(job: Dictionary) -> Array[Vector2i]:
 	if String(job.kind) != "ruin":
 		var cells: Array[Vector2i] = thing_cells(job.cell)
-		return cells if not cells.is_empty() else [job.cell] as Array[Vector2i]
+		if cells.is_empty():  # 한 줄 if-else로 쓰면 형이 풀려 (Array) 그릴 때 에러가 남
+			cells.append(job.cell)
+		return cells
 	var list: Array[Vector2i] = []
 	var r: Dictionary = map.ruin(String(job.ruin))
 	if r.is_empty():
@@ -1764,6 +1784,51 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 			if amount > 0:
 				back[key] = int(back.get(key, 0)) + amount
 	return back
+
+
+## 거두는 건물 (C-305)에 든 재료 전부. 다 지은 것 = 짓는 비용 + 올린 레벨마다 · 업그레이드 중 = 거기에 이번에 낸 것 · 짓는 중 = 낸 것 · 예비 현장 = 없음.
+## 부서져 정비 중인 것은 (저장에 표시가 없어 레벨 · 정비 비용으로 앎) 다 지은 것 + 정비에 낸 것
+func full_refund(b: Dictionary) -> Dictionary:
+	var data: BuildingData = building_data(b.id)
+	var level: int = int(b.get("level", 1))
+	var parts: Array[Dictionary] = []
+	var working: bool = int(b.days_left) > 0
+	if working or bool(b.get("upgrading", false)):
+		parts.append(bound(b))
+	if not working or level > 1 or (b.get("cost", {}) as Dictionary) == HuntersLogic.repair_cost(self, data):
+		parts.append(data.cost())
+		for lv in range(1, level):
+			parts.append(upgrade_cost({"id": b.id, "level": lv}))
+	var back: Dictionary = {}
+	for part in parts:
+		for key: String in part:
+			if int(part[key]) > 0:
+				back[key] = int(back.get(key, 0)) + int(part[key])
+	return back
+
+
+## 불러온 저장에서 숨긴 건물을 거둠 (C-305): 재료를 back에 더하고, 앉아 있던 영지민은 일 없음 · 감독관은 쉬기 (감독은 건물에만 적혀 있음)
+func _take_away_removed(back: Dictionary) -> void:
+	var counts: Dictionary = {}
+	for b in buildings.duplicate():
+		if not rules.removed_buildings.has(String(b.id)):
+			continue
+		var got_back: Dictionary = full_refund(b)
+		for key: String in got_back:
+			back[key] = int(back.get(key, 0)) + int(got_back[key])
+		counts[b.id] = int(counts.get(b.id, 0)) + 1
+		buildings.erase(b)
+		for p in book.people:
+			if int(p.get("work", 0)) == int(b.uid):
+				p.work = 0
+				p.job = "idle"
+			if int(p.get("work_pref", 0)) == int(b.uid):
+				p.work_pref = 0
+				p.job_pref = ""
+	if counts.is_empty():
+		return
+	var names: Array = counts.keys().map(func(id: String) -> String: return "%s %d채" % [building_data(id).display_name, int(counts[id])])
+	events.append("%s를 거두고 재료를 돌려받았습니다." % " · ".join(names))
 
 
 func demolish(uid: int) -> bool:
@@ -2264,7 +2329,7 @@ func _efficiency_raw(b: Dictionary) -> float:
 	if late_shift:
 		base += rules.late_shift_eff  # 「늦은 근무」 생산 +15% (C-160)
 	if b.id == "smithy":
-		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
+		base += edict_set.value("forge_ember", CardData.Slot.HOME) / 100.0  # 칙령 「대장간 불씨」 (영지 칸, C-297)
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
 	base += _two_buildings_bonus(b)  # 맞닿은 건물의 「두 건물」 감독 (C-099)
@@ -2287,6 +2352,9 @@ func sup_bonus(unit_id: String, b: Dictionary) -> float:
 	if sup_traits(unit_id).has("legend_hand"):
 		bonus *= 2.0
 	var tired_mult: float = rules.fatigue_supervise_mult[mini(rules.fatigue_stage(int(info.get("fatigue", 0))), 2)]  # 감독 ×1 · 0.7 · 0.4 (C-052)
+	bonus *= 1.0 + edict_value("oath_of_loyalty") / 100.0  # 칙령 「충성의 맹세」 × 군림 태그 4장 (C-297)
+	if edict_tag_level("dominion") >= 4:
+		bonus *= rules.edict_dominion4_sup
 	return bonus * tired_mult  # 피로는 감독이 더해 준 몫에만 (주민만으로도 100%는 돌아감)
 
 
@@ -2588,18 +2656,20 @@ func edict_blood(amount: int) -> int:
 	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 헌혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 둘째 수치가 헌혈)
+## 헌혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 영지 칸일 때, 둘째 수치가 헌혈)
 func edict_donation_mult() -> float:
-	return 1.0 + (edict_value("tithe_box") + edict_value("accomplice_village") + edict_set.value2("benevolent_lord")) / 100.0
+	return 1.0 + (edict_value("tithe_box") + edict_value("accomplice_village") + edict_set.value2_all("benevolent_lord", CardData.Slot.HOME)) / 100.0
 
 
-## 생산 배율 (피 빼고): 번영 태그 2장 +10% · 밤샘 공방 +15% · 황금 장부 금화 100마다 +2% (10번까지)
+## 생산 배율 (피 빼고): 번영 태그 2장 +10% · 밤샘 공방 +15% · 길드 헌장 ★3 영지민마다 +1% · 황금 장부 (영지 칸) 금화 100마다 +2% (10번까지)
 func edict_production_mult() -> float:
 	var pct: float = edict_value("night_workshop")
 	if edict_tag_level("prosperity") >= 2:
 		pct += rules.edict_prosperity2_pct * 100.0
-	if has_edict("golden_ledger"):
-		pct += edict_value("golden_ledger") * mini(floori(gold / 100.0), 10)
+	if has_edict("guild_charter"):  # 그때 그때 셈 (C-297)
+		pct += minf(edict_value("guild_charter") * book.skilled_count(), edict_set.value2("guild_charter"))
+	if edict_set.has("golden_ledger", CardData.Slot.HOME):
+		pct += edict_set.value("golden_ledger", CardData.Slot.HOME) * mini(floori(gold / 100.0), 10)
 	return 1.0 + pct / 100.0
 
 
@@ -2610,9 +2680,9 @@ func _edicts_new_day(report: Array[String]) -> void:
 		add_scale(-roundi(edict_value("iron_curfew")), "철의 통금")
 	elif not has_edict("iron_curfew"):
 		curfew_scaled = false
-	if has_edict("blood_feast") and blood >= rules.edict_feast_blood:
+	if edict_set.has("blood_feast", CardData.Slot.HOME) and blood >= rules.edict_feast_blood:
 		for p: Dictionary in book.people:
-			book.add_memory_text(p, "edict_feast", "피의 연회", roundi(edict_set.value2("blood_feast")), 1)
+			book.add_memory_text(p, "edict_feast", "피의 연회", roundi(edict_set.value2_all("blood_feast", CardData.Slot.HOME)), 1)
 	if has_edict("night_workshop"):
 		for p: Dictionary in book.people:
 			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)
@@ -2631,15 +2701,20 @@ func _edicts_new_day(report: Array[String]) -> void:
 
 func advance_day() -> Array[String]:
 	dusk_day = day  # 해 질 녘 순서를 안 치렀으면 (영주 없음 · 테스트) 그냥 지나감
-	work_until(maxi(minute, sleep_minute()))  # 남은 근무 · 광장 축제 (22:00 해산)까지 빨리 감기 (C-068)
+	night_sites.clear()
+	for site: Dictionary in build_queue():
+		night_sites.append(int(site.uid))
+	var rest: Array[String] = work_until(maxi(minute, sleep_minute()))  # 남은 근무 · 광장 축제 (22:00 해산)까지 빨리 감기 (C-068)
 	_close_roof_wish()
 	yesterday_satiety = book.average_satiety()
 	_close_life()
 	bed_minute = sleep_minute()
+	late_crew = _late_crew()
 	_close_work_day()
 	var report: Array[String] = _day_report.duplicate()
 	report.append_array(castle.take_lines())  # 낮 도중 새벽 창(알현·감옥·장터)에서 생긴 문장
 	_day_report.clear()
+	castle.lines.append_array(rest.filter(func(l: String) -> bool: return l.ends_with(GateLogic.LEFT_TEXT)))  # 영주가 없는 저녁에 떠난 지원자 (C-296): 새벽 사건 기록에
 	# 3. 음식 (C-024): 배고프면 알아서 먹음 (낮 시계가 이미) → 끼니를 거른 사람이 있었나 · 혈액량 · 건강. 포로는 남은 가장 싼 음식 1인분씩, 동료는 하루 2인분
 	var fed: bool = kitchen.missed == 0
 	hunger_days = 0 if fed else hunger_days + 1
@@ -2835,6 +2910,7 @@ func work_until(m: int) -> Array[String]:
 					lines.append(stopped)
 					_day_report.append(stopped)
 		if minute % 10 == 0:
+			lines.append_array(gate.leave_tick())  # 다 기다린 지원자가 떠남 (C-296)
 			var hired: String = gate.notice_tick()  # 구인 공고를 보고 온 사람 (C-186)
 			if hired != "":
 				lines.append(hired)
@@ -3087,6 +3163,7 @@ func start_day() -> Array[String]:
 	_got.clear()
 	# 새벽에 있었던 일 (알현·감옥·장날·서약 결과)
 	lines.append_array(castle.take_lines())
+	lines.append_array(gate.leave_tick())  # 근무가 끝난 뒤 다 기다린 지원자 (C-296)
 	secret.morning(lines)  # 3일 아침 30명 칭찬 · 오늘 의심 사건 (C-020 ⑧ ⑩)
 	scale_events.morning(lines)  # 오늘 저울 사건 (C-159): 감싸 주기는 위 의심 사건을 없앰
 	_pay_upkeep(lines)
@@ -3162,10 +3239,10 @@ func to_dict() -> Dictionary:
 		if b.days_left > 0 or b.get("upgrading", false):
 			list[-1]["build_min"] = build_minutes(b)
 	return {
-		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true, "c188": true, "c189": true, "c191": true, "c194": true, "c195": true,
+		"day": day, "stage": stage, "gold": gold, "food": food, "blood": blood, "c059": true, "c188": true, "c189": true, "c191": true, "c194": true, "c195": true, "c294": true,
 		"logistics": logistics.to_dict(), "minute": minute, "site_seq": site_seq, "evening_day": _evening_day,
 		"book": book.to_dict(), "castle": castle.to_dict(), "shop": shop.to_dict(), "dark_merchant": dark_merchant.to_dict(), "arrivals": arrivals.duplicate(true), "secret": secret.to_dict(), "gate": gate.to_dict(), "items": items.duplicate(),
-		"map_id": map.id, "cells2": true, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "strong_kills": strong_kills, "gate_kills": gate_kills,
+		"map_id": map.id, "cells2": true, "buildings": list, "cleared": cleared.keys(), "roads": roads.keys(), "road_kinds": _road_kinds_saved(), "fear_applied": fear_applied.keys(), "rule_scale": rule_scale, "scale_ledger": scale_ledger.duplicate(), "scale_from": scale_from, "light_streak": light_streak, "curfew_scaled": curfew_scaled, "slept_day": slept_day, "bed_minute": bed_minute, "late_crew": late_crew.duplicate(), "night_sites": night_sites.duplicate(), "work_hours": work_hours, "sleep_now": [sleep_now_day, sleep_now_minute], "meal_line": meal_line, "late_shift": late_shift, "holiday_day": holiday_day, "strong_kills": strong_kills, "gate_kills": gate_kills,
 		"kitchen": kitchen.to_dict(), "suspicion": suspicion, "first_days": first_days, "companions_revealed": companions_revealed, "pick_sort": pick_sort, "guide": {"on": guide_on, "done": guide_done.duplicate()}, "lord_hunger_days": lord_hunger_days, "yesterday_satiety": yesterday_satiety, "dusk_day": dusk_day, "checkups": {"today": checkups_today, "total": checkups_total}, "hunger_event": hunger_event.duplicate(), "audit": audit.to_dict(), "reasons": reasons.to_dict(), "scale_events": scale_events.to_dict(), "wages": wages.to_dict(), "band_events": band_events.to_dict(), "life": life.to_dict(), "first_day": {"roof": roof_wish, "late": late_done, "clear": first_clear_done, "speed": speed_hint_done}, "bush_ripe_day": bush_ripe_day.duplicate(), "blueprints": blueprints.duplicate(), "blueprint_mats": blueprint_mats.duplicate(), "masterwork_day": masterwork_day,
 		"hunger_days": hunger_days, "next_uid": next_uid, "unlocks": unlocks.to_dict(), "research": research.to_dict(),
 		"orders": orders.duplicate(true),
@@ -3252,7 +3329,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			t.buildings[-1]["hunt_left"] = float(b.hunt_left)
 		if b.has("menu_off"):
 			t.buildings[-1]["menu_off"] = Array(b.menu_off).map(func(x: Variant) -> String: return String(x))
-		if b.has("craft") and t.rules.craft_order.has(String(b.id)):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」. 옛 빵집 주문은 버림 (C-130)
+		if b.has("craft") and t.rules.craft_order.has(String(b.id)) and not t.rules.keep_default.has(String(t.rules.produce_res.get(b.id, ""))):  # 가공 주문 (C-077). 없으면 (옛 저장) 「∞ 계속」. 채우는 건물의 옛 주문은 버림 (C-303). 옛 빵집 주문은 버림 (C-130)
 			t.buildings[-1]["craft"] = {"mode": "loop" if String(b.craft.get("mode", "loop")) == "loop" else "count", "goal": int(b.craft.get("goal", 0)),
 				"done": int(b.craft.get("done", 0)), "told": bool(b.craft.get("told", true))}
 		if b.has("need"):  # 예비 현장 (C-081)
@@ -3262,6 +3339,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 					need[res] = int(b.need[res])
 			if not need.is_empty():
 				t.buildings[-1]["need"] = need
+	t._take_away_removed(leftovers)  # 나무 울타리 · 빗물통 · 마력 발전소 (C-305)
 	for p: Dictionary in t.book.people:  # 예전 저장 ("worker" · "hand") → 일 4종 (C-020)
 		t.book.upgrade_old_job(p)
 	for key in d.get("cleared", []):
@@ -3292,6 +3370,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t.logistics._put("wood", int(d.material))
 	t.logistics._put("steel", int(t.items.get("iron_ore", 0)))
 	t.items.erase("iron_ore")
+	t.gold += int(leftovers.get("gold", 0))  # 금화는 창고 밖 (C-305 발전소)
+	leftovers.erase("gold")
 	for res: String in leftovers:
 		t.logistics._put(res, int(leftovers[res]))
 	for order: Dictionary in d.get("orders", []):
@@ -3319,6 +3399,11 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	t.strong_kills = int(d.get("strong_kills", 0))
 	t.gate_kills = int(d.get("gate_kills", 0))
 	t.bed_minute = int(d.get("bed_minute", t.work_end()))
+	for v: Variant in d.get("late_crew", []):
+		t.late_crew.append(float(v))
+	for v: Variant in d.get("night_sites", []):
+		if not t.by_uid(int(v)).is_empty():
+			t.night_sites.append(int(v))
 	t.kitchen.load_dict(d.get("kitchen", {}))
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
@@ -3435,6 +3520,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t._migrate_c194()
 	if not d.has("c195"):
 		t._migrate_c195()
+	if not d.has("c294"):
+		t._migrate_c294()
 	if t.unlocks.opened.has("farm"):  # C-204 전 저장: 농장이 처음부터 열려 있었음 → 「농사」는 끝난 것으로
 		t.research.mark_done("farming")
 	t._merge_clear_jobs()
@@ -3500,6 +3587,25 @@ func _migrate_c189() -> void:
 		research.done.erase("trade")
 		unlocks.opened.erase("shop")
 	blueprints.erase("shop")
+
+
+## C-294 전 저장: 대련장이 6×4 → 8×6. 옆 건물 · 땅 밖과 겹치면 가까운 빈자리로, 자리가 없으면 헐고 재료를 돌려줌
+func _migrate_c294() -> void:
+	for b: Dictionary in buildings.filter(func(x: Dictionary) -> bool: return x.id == "training_yard"):
+		var size: Vector2i = building_data(b.id).size
+		var was: Vector2i = b.pos
+		buildings.erase(b)
+		var spot: Vector2i = _nearest_open(was, size)
+		buildings.append(b)
+		if spot.x < 0:  # 땅이 모자람: 철거한 것과 같게 재료를 돌려줌
+			demolish(int(b.uid))
+			events.append("세바스: 넓어진 대련장을 둘 자리가 없어 걷어 냈습니다. 재료는 창고에 두었습니다.")
+			continue
+		b.pos = spot
+		_clear_under(Rect2i(spot, size))
+		if spot != was:
+			events.append("세바스: 대련장을 넓히느라 옆자리로 옮겼습니다.")
+	logistics.dirty = true
 
 
 ## C-195 전 저장 옮기기 (사냥꾼 숙소 → 오두막은 건물을 읽을 때 바로): 사냥막에 앉아 있던 영지민은 노는 영지민으로 (솜씨 「사냥」 → 「농사」는 ResidentBook)
@@ -3910,8 +4016,11 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			if int(_got.get(key + r, 0)) > 0 and not (r == res and parts.size() > 0):
 				parts.append("%s +%d" % [resource_name(r), int(_got[key + r])])
 		var stop: String = logistics.stop_reason(b)
+		var rest: String = " (주문 끝 · 만들 수를 정하면 다시)"
+		if logistics.is_keep(b):  # C-303
+			rest = " (다 채워 쉼)" if logistics.keep_of(res) > 0 else " (채울 수가 0이라 쉼)"
 		report.append("%s%s: %s%s" % [tag, name, ", ".join(parts) if not parts.is_empty() else "%s +0" % resource_name(res),
-			{"full": " (창고가 가득 차 쉼)", "input": " (원료가 없어 쉼)", "order": " (주문 끝 · 만들 수를 정하면 다시)"}.get(stop, "")])
+			{"full": " (창고가 가득 차 쉼)", "input": " (원료가 없어 쉼)", "held": " (공사에 쓸 원료를 남겨 둠)", "order": rest}.get(stop, "")])
 		if crit and phase == "day":
 			_produce_crit(b, report)
 		return
@@ -4016,6 +4125,10 @@ func night_work() -> Array[String]:
 	for b in buildings:
 		if b.days_left == 0 and not book.seated(b.uid, "night").is_empty():
 			_produce(b, efficiency(b) * scale, "night", false, lines)
+	for site: Dictionary in build_queue():
+		if not night_sites.has(int(site.uid)):
+			night_sites.append(int(site.uid))
+	_late_build()  # 낮 건축공 (C-302)
 	var budget: float = night_build_budget()  # 밤 근무 건축공 (C-153): 밤새 480분 × ★ 어치를 공사 줄 순서대로 (현장 · 치울 곳)
 	var cleared_n: int = 0
 	for item: Dictionary in work_queue():
@@ -4027,8 +4140,7 @@ func night_work() -> Array[String]:
 				continue
 			var use: float = minf(budget, build_minutes(b) - float(b.get("work_min", 0.0)))
 			budget -= use
-			if add_build_work(b, use):
-				lines.append("밤 근무: %s 공사를 마쳤습니다" % building_data(b.id).display_name)
+			add_build_work(b, use)  # 완공은 아래 「밤사이 완공」 한 줄 (C-302)
 		else:
 			var job: Dictionary = item.job
 			var use_c: float = minf(budget, float(job.min) - float(job.work_min))
@@ -4037,6 +4149,7 @@ func night_work() -> Array[String]:
 				cleared_n += 1
 	if cleared_n > 0:
 		lines.append("밤 근무: 치울 곳 %d곳을 치웠습니다" % cleared_n)
+	lines.append_array(_night_site_lines())
 	for p in book.people:
 		if book.works_in(p, "night"):
 			book.write_log(p, "night_shift")
@@ -4056,6 +4169,70 @@ func night_build_budget() -> float:
 		total += float(rules.night_build_minutes) * book.star_speed(p, "build")
 	total += float(rules.night_build_minutes) * book.ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()
 	return total
+
+
+## 이 밤에 더 짓는 낮 건축공 (C-302): 건축소 칸에 앉은 낮 근무 영지민이 잠드는 시각 뒤로 late_build_minutes (늦어도 late_build_end까지).
+## [사람마다 공사 분 (★ · 효율 · 달인 반영)]. 즉시 취침한 날 · 모두 쉬는 날은 없음. 연속 근무는 밤 근무 몫에 이미 들어감
+func _late_crew() -> Array[float]:
+	var out: Array[float] = []
+	var minutes: int = mini(rules.late_build_minutes, rules.late_build_end - sleep_minute())
+	if minutes <= 0 or sleep_now_day == day or holiday_day == day:
+		return out
+	for p: Dictionary in book.builders("day"):
+		if String(p.get("shift", "day")) == "day":
+			out.append(minutes * maxf(book.efficiency(p), 0.1) * book.star_speed(p, "build") * (1.0 + masterwork(by_uid(int(p.work)))))
+	return out
+
+
+## 낮 건축공의 밤 공사 (C-302): 남은 몫이 가장 큰 사람부터 공사 줄 맨 앞 일을 하나씩 (현장 하나에 한 명, 끝내면 다음 일). 피로는 안 늘어남
+func _late_build() -> void:
+	var taken: Array = []
+	while not late_crew.is_empty():
+		late_crew.sort()
+		var left: float = late_crew.pop_back()
+		var item: Dictionary = {}
+		for it: Dictionary in work_queue():
+			var thing: Dictionary = it.b if it.kind == "site" else it.job
+			var key: String = str(thing.uid) if it.kind == "site" else String(thing.key)
+			if taken.has(key) or (it.kind == "site" and is_pending_site(thing)) or (it.kind == "clear" and bool(thing.get("blocked", false))):
+				continue
+			taken.append(key)
+			item = it
+			break
+		if item.is_empty():
+			break
+		var use: float = 0.0
+		if item.kind == "site":
+			use = minf(left, build_minutes(item.b) - float(item.b.get("work_min", 0.0)))
+			add_build_work(item.b, use)
+		else:
+			use = minf(left, float(item.job.min) - float(item.job.work_min))
+			add_clear_work(item.job, use)
+		if left - use > 0.01:
+			late_crew.append(left - use)
+	late_crew.clear()
+
+
+## 새벽 소식 (C-302): 하루를 닫을 때 있던 현장 가운데 다 된 것 · 아직 짓는 것. 따로 뜨던 「완공: …」 줄은 이 한 줄로 갈음
+func _night_site_lines() -> Array[String]:
+	var count: Dictionary = {}  # 이름 → 몇 채 (같은 건물은 묶음)
+	var left: PackedStringArray = []
+	for uid: int in night_sites:
+		var b: Dictionary = by_uid(uid)
+		if b.is_empty():
+			continue
+		if not is_build_site(b):
+			count[home_name(b)] = int(count.get(home_name(b), 0)) + 1
+			events.erase("완공: %s" % building_data(b.id).display_name)
+		elif float(b.get("work_min", 0.0)) > 0.0:
+			left.append("%s %d%%" % [building_data(b.id).display_name, floori(build_progress(b) * 100.0)])
+	night_sites.clear()
+	var lines: Array[String] = []
+	if not count.is_empty():
+		lines.append("밤사이 완공: %s" % " · ".join(count.keys().map(func(n: String) -> String: return n if int(count[n]) == 1 else "%s %d채" % [n, int(count[n])])))
+	if not left.is_empty():
+		lines.append("아직 짓는 중: %s" % " · ".join(left))
+	return lines
 
 
 ## 0일 세바스 안내 (act1-tutorial.md 0일 낮): 아직 안 한 첫 단계의 대사. 0일이 아니면 ""
@@ -4166,7 +4343,7 @@ func warnings() -> Array[Dictionary]:
 	return list.slice(0, 5)
 
 
-## 가공 주문을 다 채운 건물 알림 (C-077, notice): 「제재소: 판자 10개를 다 만들었습니다」, 누르면 그 건물로, 건물 창을 열면 사라짐
+## 가공 주문을 다 채운 건물 알림 (C-077, notice): 「제련소: 강철 10개를 다 만들었습니다」, 누르면 그 건물로, 건물 창을 열면 사라짐
 func craft_notices() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for b in buildings:
@@ -4758,6 +4935,11 @@ func _battle_tick(lines: Array[String]) -> void:
 
 
 func _clock(m: int) -> String:
+	return clock_text(m)
+
+
+## 06:00부터 센 분 → 「14:30」
+static func clock_text(m: int) -> String:
 	return "%02d:%02d" % [(360 + m) / 60 % 24, (360 + m) % 60]
 
 

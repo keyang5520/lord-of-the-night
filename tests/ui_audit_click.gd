@@ -66,6 +66,17 @@ func _until(cut: MapCutscene, name: String) -> Button:
 	return null
 
 
+## 진짜 키처럼 (글자 칸 + Input 눌림 상태 둘 다). C-291
+func _hold_key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.unicode = String.chr(code).to_lower().unicode_at(0) if down else 0
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
 ## 떠 있는 사건 창에 답함 (무작위 낮 사건: 숨기기만 하면 다음 프레임에 또 뜸)
 func _answer_box(scene: Node) -> void:
 	var box: Container = scene._report_box
@@ -216,6 +227,13 @@ func _run() -> void:
 	else:
 		b = await _until(cut, "EstateNameOk")
 		await _snap("audit_10_name")
+		var edit: LineEdit = cut.find_child("EstateName", true, false)
+		_check(edit.has_focus() and edit.is_editing() and edit.text != "" and edit.get_selected_text() == edit.text, "이름 창: 커서가 있고 추천 이름이 통째로 골라짐 (%s)" % edit.text)
+		var origin: Vector2 = scene._grid.origin
+		_hold_key(KEY_A, true)
+		await _frames(10)
+		_check(Input.is_action_pressed("camera_left") and edit.text == "a" and scene._grid.origin == origin, "A를 누르고 있어도 글자만 적히고 지도는 그대로 (「%s」)" % edit.text)
+		_hold_key(KEY_A, false)
 	await _press(b)
 	var s7: int = Time.get_ticks_msec()
 	while not _late(s7, 25.0):

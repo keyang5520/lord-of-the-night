@@ -284,7 +284,7 @@ func _finish(q: Dictionary) -> String:
 func _give_card(card_id: String) -> String:
 	var edicts: EdictSet = t.edict_set
 	var card: CardData = load("res://data/cards/%s.tres" % card_id) if ResourceLoader.exists("res://data/cards/%s.tres" % card_id) else null
-	if edicts != null and card != null and not edicts.drawer.has(card_id) and not edicts.equipped.has(card_id) and edicts.drawer.size() < DRAWER_BASE + edicts.drawer_bought:
+	if edicts != null and card != null and not edicts.owns(card_id) and edicts.drawer.size() < DRAWER_BASE + edicts.drawer_bought:
 		edicts.drawer.append(card_id)
 		return "칙령 「%s」 (서랍)" % card.display_name
 	t.gain("gold", 50)

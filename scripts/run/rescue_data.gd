@@ -27,13 +27,13 @@ extends Resource
 @export var oath_skill: String = ""
 @export var oath_promise: String = ""
 ## 밤 구출 (C-259, 새 이야기만): 처음 나오는 밤 (0 = 구출 없음) · 밤 지도 자리 · 전투 이름 (핀) · 세바스의 알림 한 줄 · 약속에 대한 대답 ·
-## 못 구해 스스로 찾아왔을 때 첫마디 · 고정 특성 (TerritoryRules.hunter_traits). 전투는 data/encounters/dark/rescue_<이름>.tres
+## 아직 못 구한 날 새벽에 세바스가 하는 말 (C-292) · 고정 특성 (TerritoryRules.hunter_traits). 전투는 data/encounters/dark/rescue_<이름>.tres
 @export var night_day: int = 0
 @export var night_site: String = ""
 @export var night_title: String = ""
 @export var night_hint: String = ""
 @export var oath_answer: String = ""
-@export var late_line: String = ""
+@export var wait_line: String = ""
 ## 전투로 구한 다음 새벽의 대화 ("이름: 대사|이름: 대사", 비면 없음)
 @export var dawn_lines: String = ""
 @export var trait_id: String = ""

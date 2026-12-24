@@ -1611,8 +1611,8 @@ func _place_rescues(events: Array[NightEventData]) -> void:
 ## 동료 구출 자리 (C-259, 새 이야기): 정해진 칸에, 그 칸의 다른 핀은 이 밤만 비켜 줌. 안개 속이라도 처음부터 보임.
 ## list = RunState._rescue_pin_info(): [{named, name, site, title, hint, level, mult, enemies}]
 func place_oath_rescues(list: Array[Dictionary]) -> void:
-	oath_rescues = list
-	for info: Dictionary in list:
+	oath_rescues = list.filter(func(info: Dictionary) -> bool: return not String(info.site) in [baron_site(), siege_site])  # 깃발 · 포위 전투가 선 자리면 이 밤은 안 놓음 (C-292)
+	for info: Dictionary in oath_rescues:
 		var at: String = String(info.site)
 		var pin: Dictionary = _make_pin("rescue", at, [])
 		pin.battles = [String(info.enemies)]
@@ -2112,10 +2112,14 @@ func _add_rage(amount: int, why: String, realm: String = "north") -> void:
 
 ## 남작군 ⚑가 선 자리 (C-134): 동 줄기 k칸 ("" = 없음)
 func baron_site() -> String:
-	var k: int = int(baron.get("k", 0))
-	if k <= 0 or bool(baron.get("gone", false)):
+	return flag_site(map, baron)
+
+
+static func flag_site(on: NightMapData, flag: Dictionary) -> String:
+	var k: int = int(flag.get("k", 0))
+	if k <= 0 or bool(flag.get("gone", false)):
 		return ""
-	for s in map.sites:
+	for s in on.sites:
 		if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k:
 			return String(s.id)
 	return ""

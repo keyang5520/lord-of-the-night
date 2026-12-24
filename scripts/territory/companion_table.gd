@@ -371,6 +371,8 @@ func _sup_face(id: String) -> Texture2D:
 	var info: Dictionary = _t().companions.get(id, {})
 	if PixelArt.COMPANION_FILES.has(id):  # 이름 있는 감독관은 지도와 같은 도트 (C-274, 루 · 오스릭은 유닛 데이터가 없음)
 		return PixelArt.overseer_face(id)
+	if PixelArt.is_foreman(id, info):  # 이름 없는 ★1~3도 지도와 같은 도트
+		return PixelArt.overseer_face(id, info)
 	var fits: Array[String] = CompanionCards._fit_buildings(_t(), id)
 	return PortraitArt.supervisor(id, String(info.get("master", "")), fits[0] if not fits.is_empty() else "")
 
@@ -565,8 +567,8 @@ func party_block(id: String) -> String:
 func _sup_detail(id: String) -> void:
 	var t: TerritoryLogic = _t()
 	var info: Dictionary = CompanionCards.info_supervisor(t, id)
-	_card(info, PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var c: Dictionary = t.companions.get(id, {})
+	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = t.assigned_building(id)
 	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 12, CozyTheme.INK).name = "DetailPlace"
 	var hunger: int = t.companion_hunger_stage(id)

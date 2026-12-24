@@ -146,6 +146,14 @@ func _run() -> void:
 		yes.pressed.emit()
 	await _frames(5)
 	_check(is_instance_valid(scene._departure) and current_scene == scene, "[예] → 바로 넘어가지 않고 걸어 나감")
+	var fx: DepartureFx = scene._departure
+	if fx != null:  # C-288: 고른 사람 그대로 · 이름 없는 동료는 직업이 같은 감독관 그림
+		_check(Array(fx.party) == who and fx._art(goer).resource_path.get_file() == "h_bram.png" and fx._art(stayer).resource_path.get_file() == "h_brann.png", "걸어 나가는 사람 = 고른 파티, 저마다 자기 그림")
+		for job: String in ["warrior", "healer"]:
+			var plain: String = gs.run.add_hunter(1, job, "누군가")
+			var art: String = fx._art(plain).resource_path
+			_check(art != "" and not art.contains("residents/"), "이름 없는 %s → 감독관 그림 (%s)" % [job, art.get_file()])
+			gs.run.dismiss_hunter(plain)
 	scene._people.queue_redraw()
 	await _frames(2)
 	bodies = scene._people._bodies

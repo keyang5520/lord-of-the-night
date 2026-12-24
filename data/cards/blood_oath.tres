@@ -6,7 +6,9 @@
 script = ExtResource("1_gmffx")
 id = "blood_oath"
 display_name = "피의 서약"
+side = 0
 tags = PackedStringArray("dominion")
 special = 2
 value = 15.0
-effect_text = "동료 공격력 +15%. 대가: 동료 감독 불가"
+value2 = 10.0
+effect_text = "동료 공격력 +15%. 대가: 동료가 받는 피해 +10%"

@@ -125,7 +125,7 @@ func add(amount: int, source: String = "기타") -> void:
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		crusade_day = t.day + 1
-		_say("세바스: 아가씨, 교단이 움직였습니다. **내일 밤** 도착합니다. (교단의 진격 — 방어 시설을 손보시죠)")
+		_say("세바스: 아가씨, 교단이 움직였습니다. **내일 밤** 도착합니다. (교단의 진격%s)" % (" — 방어 시설을 손보시죠" if t.defense_ready() else ""))  # C-305
 	elif not open_secret and t.day < t.rules.hunters_from_day:
 		_become_open()
 	else:
@@ -163,9 +163,16 @@ func scale_data(value: int = 999) -> Dictionary:
 	return found
 
 
-## 지금 단계의 효과 값 (없으면 fallback)
+## 군림 태그 2장 (C-297)이 키우는 저울 효과 → 이로운 쪽 부호 (생산 · 의심 덜 오름 · 헌혈 · 세금 · 핑계)
+const SCALE_BOOST: Dictionary = {"eff": 1.0, "sus_gain": -1.0, "donation": 1.0, "tax": 1.0, "excuse": 1.0}
+
+
+## 지금 단계의 효과 값 (없으면 fallback). 군림 2장이면 이로운 값만 ×1.5
 func scale_effect(key: String, fallback: Variant = null) -> Variant:
-	return scale_data().get(key, fallback)
+	var value: Variant = scale_data().get(key, fallback)
+	if SCALE_BOOST.has(key) and value != null and float(value) * float(SCALE_BOOST[key]) > 0.0 and _terr().edict_tag_level("dominion") >= 2:
+		return float(value) * _terr().rules.edict_dominion2_scale
+	return value
 
 
 func scale_name() -> String:
@@ -775,7 +782,7 @@ func morning(lines: Array[String]) -> void:
 		hunters_tonight = true
 		lines.append("세바스: 오늘 밤입니다. 교단이 국경을 넘었습니다. (교단의 진격 — 18:00에 [성을 지킨다])")
 	elif crusade_pending():
-		lines.append("세바스: 교단 도착까지 하루. 울타리 · 망루를 손보시죠.")
+		lines.append("세바스: 교단 도착까지 하루. %s" % ("방어 시설을 손보시죠." if t.defense_ready() else "함정에 쓸 판자와 강철을 챙겨 두시죠."))  # C-305
 	# 수배 단계 경고 (80↑): 하루 한 번
 	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight and not crusade_pending():
 		hunters_warned_day = t.day
@@ -801,7 +808,9 @@ func morning(lines: Array[String]) -> void:
 	if id == "":
 		return
 	var person: int = 0
-	var calm: Callable = func(q: Dictionary) -> bool: return not t.book.attitude(q) in ["worship", "adore"]  # 태도 숭배 · 경애는 의심 사건에 안 낌 (C-158)
+	var village: float = t.edict_set.value2("accomplice_village")  # 칙령 「공범의 마을」: 기분 70↑도 안 낌 (C-297)
+	var calm: Callable = func(q: Dictionary) -> bool:  # 태도 숭배 · 경애는 의심 사건에 안 낌 (C-158)
+		return not t.book.attitude(q) in ["worship", "adore"] and (village <= 0.0 or t.book.mood(q) < village)
 	match id:
 		"wine":
 			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job in ResidentBook.OWNER_JOBS)

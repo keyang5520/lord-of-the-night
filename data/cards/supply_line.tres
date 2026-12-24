@@ -6,7 +6,8 @@
 script = ExtResource("1_8ve4b")
 id = "supply_line"
 display_name = "보급선"
+side = 1
 grade = 2
 tags = PackedStringArray("prosperity")
 value = 30.0
-effect_text = "밤 전리품 자원 +30%. 귀환 짐이 바로 창고로"
+effect_text = "밤 전리품 자원 +30%"

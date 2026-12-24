@@ -92,6 +92,14 @@ func _click_person(key: String, want: String, label: String) -> void:
 			_check(false, label + ": 지도에 없음")
 			return
 		var pos: Vector2 = _clear_point(key, foot)
+		for i in 240:  # 동료 · 감독관은 걸어 다님 (C-290): 앞사람에게 다 가렸으면 비켜날 때까지 기다림
+			if s._grid.person_pick(pos - s._grid.global_position) == key:
+				break
+			s._speed = 1
+			await _look_at(key)
+			s._speed = 0
+			await _look_at(key)
+			pos = _clear_point(key, foot)
 		var who: String = s._grid.person_pick(pos - s._grid.global_position)
 		await _click(pos)
 		_check(who == key and s._side_view == want and s._selected_uid == 0 and s._select_panel.visible, "%s %s → 상태창 (%s · 눌린 사람 %s)" % [label, "발" if foot else "몸", s._side_view, who])

@@ -566,7 +566,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	var unit_id: String = String(b.assigned)
 	var info: Dictionary = _t.companions.get(unit_id, {})
 	var fit: bool = data.fit_job == unit_id
-	slot.icon = PixelArt.overseer_face(unit_id)  # 이름 없는 감독관 (s1 …)은 영지민 그림
+	slot.icon = PixelArt.overseer_face(unit_id, info)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
@@ -685,7 +685,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var minus := _small_button(" − ", "마지막 영지민을 내보냄 (한 사람을 고르려면 얼굴 오른쪽 클릭). " + _out_tip())
 	minus.name = "HomeMinus"
 	minus.disabled = scene._day_done or living.is_empty()
-	minus.pressed.connect(func() -> void: _move_out(living[-1], b))
+	minus.pressed.connect(func() -> void: scene.move_out(living[-1], b))
 	head.add_child(minus)
 	var plus := _small_button(" + ", "옆에 영지민 목록을 열어 이 집에 들일 사람을 고름")
 	plus.name = "HomePlus"
@@ -701,7 +701,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	for p in living:
 		cards.add_child(_resident_card(b, p, ranked))
 	for h in guests:
-		cards.add_child(_lodger_card(h))
+		cards.add_child(_lodger_card(b, h))
 	for i in maxi(beds - living.size() - guests.size(), 0):
 		cards.add_child(_empty_bed_card(b))
 	var level: int = int(b.get("level", 1))
@@ -733,13 +733,6 @@ func _out_tip() -> String:
 	return "집 없이 노숙 (잠 회복 −%d/시간 · 기분 %d 「바닥에서 잠」), 내일부터는 빈 집에 알아서 들어감" % [_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 
 
-func _move_out(p: Dictionary, b: Dictionary) -> void:
-	_t.book.set_home(p, 0)
-	scene._prompt.text = "%s: %s에서 내보냈어요." % [p.name, _t.home_name(b)]
-	scene._refresh()
-
-
-## 사는 영지민 카드: 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 내보내기. 이름 · 성별 · 기분 · 피로 막대
 ## 이름 아래 「★3 숙련공」 한 줄 (C-258). 안 붙는 사람은 빈 줄 (카드 높이를 맞춤)
 func _rank_line(p: Dictionary) -> Label:
 	var rank: String = _t.book.rank_label(p)
@@ -751,6 +744,7 @@ func _rank_line(p: Dictionary) -> Label:
 	return line
 
 
+## 사는 영지민 카드: 얼굴 = 왼쪽 클릭 다른 사람으로 바꾸기 (옆 목록, C-287) · 오른쪽 클릭 내보내기. 이름 · 성별 · 기분 · 피로 막대
 func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	var gender: String = ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?")
 	var card := _card("HomeCard_%d" % int(p.id), CozyTheme.LINE, 1)
@@ -759,13 +753,13 @@ func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Contr
 	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s (%s) · 기분 %d · 피로 %d\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 집에서 내보내기" % [p.name, gender, _t.book.mood(p), int(p.fatigue)]
-	var key: String = "p:%d" % p.id
-	slot.pressed.connect(func() -> void: scene._select_person(key))
+	slot.tooltip_text = "%s (%s) · 기분 %d · 피로 %d\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 집에서 내보내기" % [p.name, gender, _t.book.mood(p), int(p.fatigue)]
+	slot.disabled = scene._day_done
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "home", int(p.id)))
 	slot.gui_input.connect(func(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not scene._day_done:
-			_move_out(p, b))
+			scene.move_out(p, b))
 	col.add_child(_center(slot))
 	col.add_child(_text(String(p.name), 12, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if ranked:
@@ -775,8 +769,8 @@ func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Contr
 	return card
 
 
-## 이 집에서 자는 모험가 카드 (내보내기 없음, 새벽에 빈 집으로 알아서 들어감)
-func _lodger_card(h: Dictionary) -> Control:
+## 이 집에서 자는 모험가 카드 (왼쪽 클릭 = 영지민으로 바꾸기, C-287. 내보내기 없음, 새벽에 빈 집으로 알아서 들어감)
+func _lodger_card(b: Dictionary, h: Dictionary) -> Control:
 	var id: String = String(h.id)
 	var card := _card("LodgerCard_" + id, CozyTheme.HONEY, 1)
 	var col: VBoxContainer = card.get_child(0)
@@ -784,8 +778,9 @@ func _lodger_card(h: Dictionary) -> Control:
 	slot.icon = PixelArt.unit(id) if PixelArt.unit(id) != null else PixelArt.servant(absi(hash(id)))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s · 모험가 %s\n왼쪽 클릭: 정보" % [h.name, "★".repeat(int(h.star))]
-	slot.pressed.connect(func() -> void: scene._lord_menu.show_status(id))
+	slot.tooltip_text = "%s · 모험가 %s\n왼쪽 클릭: 다른 사람으로 바꾸기" % [h.name, "★".repeat(int(h.star))]
+	slot.disabled = scene._day_done
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "home", 0, id))
 	col.add_child(_center(slot))
 	col.add_child(_text(String(h.name), 12, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_text("모험가", 10, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))

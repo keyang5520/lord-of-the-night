@@ -7,6 +7,7 @@ script = ExtResource("1_v2ef3")
 id = "tithe_box"
 display_name = "헌금함"
 when = 0
+side = 1
 tags = PackedStringArray("blood")
 value = 20.0
 effect_text = "헌혈 피 +20%"

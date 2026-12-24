@@ -624,7 +624,7 @@ func _draw_stage() -> void:
 		_draw_person(PixelArt.servant(int(p.id), String(p.get("gender", ""))), String(p.name), OWNER_X, origin, dot)
 	var overseer: String = String(b.get("assigned", ""))
 	if overseer != "":
-		_draw_person(PixelArt.overseer(overseer), "%s · 감독" % _overseer_name(overseer), OVERSEER_X, origin, dot)
+		_draw_person(PixelArt.overseer(overseer, _t.companions.get(overseer, {})), "%s · 감독" % _overseer_name(overseer), OVERSEER_X, origin, dot)
 	var e: Dictionary = current()
 	if not e.is_empty() and _icon(e) != null:
 		_stage.draw_texture_rect(_icon(e), Rect2(origin + ITEM_AT * dot, Vector2(16, 16) * dot), false)

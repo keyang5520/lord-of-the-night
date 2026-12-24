@@ -7,6 +7,7 @@ script = ExtResource("1_5jd54")
 id = "bat_swarm"
 display_name = "박쥐 떼"
 when = 1
+side = 0
 grade = 2
 tags = PackedStringArray("shadow")
 value = 1.0

@@ -111,7 +111,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.01, 0.03, dark))
 
 
-## 그 사람의 그림 (C-230): 미라벨 · 이름 있는 동료는 자기 그림, 이름 없는 모험가는 영지민 그림 중 하나 (id마다 늘 같은 것)
+## 그 사람의 그림 (C-230): 미라벨 · 이름 있는 동료는 자기 그림, 이름 없는 동료 (옛 저장)는 직업이 같은 감독관 그림 (C-288). 그것도 없으면 영지민 그림 중 하나
 func _art(id: String) -> Texture2D:
 	if id == "lord":
 		return PixelArt.character("lord")
@@ -119,6 +119,8 @@ func _art(id: String) -> Texture2D:
 	var tex: Texture2D = PixelArt.hunter(run.hunter(id)) if run != null else null
 	if tex == null:
 		tex = PixelArt.unit(id)
+	if tex == null:  # 이름 없는 동료 (옛 저장, C-288)
+		tex = PixelArt.unit(Units.template_of(id))
 	if tex == null:
 		tex = PixelArt.character("residents/" + STAND_INS[absi(hash(id)) % STAND_INS.size()])
 	return tex

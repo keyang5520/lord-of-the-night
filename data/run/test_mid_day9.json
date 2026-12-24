@@ -1,0 +1,96 @@
+{
+	"_comment": "새 이야기 (서약) 9일 아침 테스트 영지 (개발용, C-289). TestPreset이 읽어 게임 함수로 런을 채움. 숫자는 C-004 임시",
+	"title": "🏰 테스트 영지 · 9일 아침",
+	"info": [
+		"감찰 · 선발대를 넘긴 9일 06:00. 영주 Lv5 · 브람 · 브란 · 카스 · 세라 · 영지민 32명",
+		"오늘 밤 남쪽 묘지에서 엘린을 구함 · 지금 저장을 덮어씀"
+	],
+	"day": 9,
+	"nights_done": 8,
+	"oath_story": true,
+	"stage": 2,
+	"lord": {
+		"level": 5,
+		"weapon": {"id": "iron_blade", "plus": 2},
+		"accessory": "ashen_fang_tooth",
+		"book_pages": ["beast"],
+		"memory": ""
+	},
+	"hunters": [
+		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5, "traits": ["h_nimble"]},
+		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4, "traits": ["h_sturdy"]},
+		{"star": 2, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4, "traits": ["h_vampiric"]},
+		{"star": 2, "job": "archer", "name": "세라", "named": "h_sera", "level": 4, "traits": ["h_vital"]}
+	],
+	"exclusives_made": ["h_bram", "h_brann", "h_kas"],
+	"exclusive_cores": ["h_sera"],
+	"hunter_fatigue": 0,
+	"story": {
+		"estate_name": "잿불령",
+		"rescued": {"h_brann": 3, "h_kas": 4, "h_sera": 5},
+		"wins": {"h_bram": 10, "h_brann": 7, "h_kas": 5, "h_sera": 4},
+		"cough": "had",
+		"taste": "clean",
+		"refugees": "all",
+		"trap": "cleared",
+		"audit_night": "dine",
+		"vanguard": "held"
+	},
+	"supervisors": [
+		{"star": 2, "building": "lumber_yard"},
+		{"star": 1, "building": "farm"}
+	],
+	"residents": {"total": 32, "wanderers": 3, "satiety": 60, "fatigue": 30, "blood_vol": 100},
+	"suspicion": 25,
+	"buildings": [
+		{"id": "carpenter", "count": 1, "level": 2},
+		{"id": "hunters_guild", "count": 1, "level": 3},
+		{"id": "training_yard", "count": 1},
+		{"id": "smithy", "count": 1},
+		{"id": "canteen", "count": 1},
+		{"id": "storehouse", "count": 1, "level": 2},
+		{"id": "dormitory", "count": 2},
+		{"id": "house", "count": 11},
+		{"id": "hovel", "count": 2},
+		{"id": "lumber_yard", "count": 2},
+		{"id": "quarry", "count": 1},
+		{"id": "sawmill", "count": 1},
+		{"id": "brick_kiln", "count": 1},
+		{"id": "mine", "count": 1},
+		{"id": "farm", "count": 3},
+		{"id": "mill", "count": 1},
+		{"id": "fishing_hut", "count": 1},
+		{"id": "hunting_lodge", "count": 1},
+		{"id": "well", "count": 1},
+		{"id": "flowerbed", "count": 2},
+		{"id": "herb_hut", "count": 1},
+		{"id": "quest_board", "count": 1},
+		{"id": "tax_office", "count": 1},
+		{"id": "shop", "count": 1},
+		{"id": "watchtower", "count": 1}
+	],
+	"ledger": {"paid": 3, "yesterday": {"tax": 32, "sale": 20, "other": 40, "spent": 36}},
+	"site": {"id": "house", "progress": 0.5},
+	"ruins_cleared": 6,
+	"canteen": {"dish": "porridge", "servings": 70, "target": 60},
+	"resources": {
+		"gold": 220, "blood": 60, "wood": 70, "stone": 50, "plank": 20, "brick": 15,
+		"steel": 0, "ore": 8, "grain": 45, "flour": 5, "fish": 10, "meat": 10,
+		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
+	},
+	"research": {"open": true, "level": 2, "done": ["farming", "woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid", "forage", "fishing", "trapping", "millstone", "mine_shaft", "bellows", "blood_jar", "oven", "sparring"]},
+	"edicts": {"equipped": ["sharp_fangs", "stone_roads", "hunt_journal"], "drawer": ["busy_hands", "wide_storage"]},
+	"night": {
+		"reveal": [
+			{"realm": "west", "trunk_to": 6, "branches": true},
+			{"realm": "east", "trunk_to": 7, "branches": true},
+			{"realm": "south", "trunk_to": 2, "branches": false},
+			{"realm": "north", "trunk_to": 1, "branches": false}
+		],
+		"flags": ["slain:w_t5", "arrived:west", "clue:west:1", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3",
+			"opening:day2_ready", "opening:p_howl", "opening:p_pack", "opening:p_rest", "opening:p_wolves", "seen:bram_rescue", "first_meal_told",
+			"told:gallows", "told:kas_ledger", "told:sun_seal", "told:two_carts"],
+		"rage": {"west": 25, "east": 20, "south": 5, "north": 0}
+	},
+	"audit": {"studied": ["crest", "mother", "river"], "study_day": 6, "envoy": "polite"}
+}

@@ -7,6 +7,7 @@ script = ExtResource("1_desmv")
 id = "hunt_journal"
 display_name = "사냥 일지"
 when = 1
+side = 0
 grade = 2
 tags = PackedStringArray("blood")
 special = 1

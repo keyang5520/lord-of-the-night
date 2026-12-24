@@ -78,6 +78,10 @@ extends Resource
 @export var edict_blood_step: int = 50
 @export var edict_gold_step: int = 100
 @export var edict_gold_max: int = 10
+## 태그 보너스 (C-297, C-004 임시): 군림 6장 열린 포탈 거점마다 파티 공격력 +2% (최대 20%) · 그림자 6장 밤에 오르는 분노 ×0.5
+@export var edict_dominion6_pct: float = 2.0
+@export var edict_dominion6_max: float = 20.0
+@export var edict_shadow6_rage: float = 0.5
 ## 밤의 전리품 종류별 확률 (C-059): 칙령 50 · 장신구 5 · 포고 20 · 설계도 10 · 칙령 다듬기 10 · 찾아온 사람 5.
 ## 아직 없는 종류(spoils_ready에 없는 것)의 몫은 칙령으로
 @export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}

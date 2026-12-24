@@ -522,6 +522,7 @@ func _no_cutscene_during_guide(gs: Node) -> void:
 	_check(not seen and not t.research.open, "08:59까지는 연출 없음")
 	t.minute = t.rules.cellar_scene_latest_minute
 	for i in 30:
+		scene._report_box.visible = false  # 무작위 낮 사건 창이 먼저 뜨면 연출은 (맞게) 기다림 → 닫음
 		await _close_dialogs(gs)
 		gs.first_guide.stop_ring()
 		if is_instance_valid(scene._map_scene):

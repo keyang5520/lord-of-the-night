@@ -2019,6 +2019,8 @@ func _hit(attacker: BattleUnit, skill: SkillData, target: BattleUnit, is_counter
 	# ④ 피해 감소는 뺄셈 다음에 곱으로
 	if victim.team == BattleUnit.Team.PLAYER and edicts.has("benevolent_lord"):  # 칙령 「자애로운 영주」 (기분 조건은 RunState가)
 		raw *= 1.0 - float(edicts.benevolent_lord) / 100.0
+	if victim.team == BattleUnit.Team.PLAYER and not victim.data.is_lord and edicts.has("blood_oath_cost"):  # 칙령 「피의 서약」의 대가 (C-297)
+		raw *= 1.0 + float(edicts.blood_oath_cost) / 100.0
 	if victim.crouching:
 		raw *= rules.crouch_multiplier
 		notes.append("웅크림")

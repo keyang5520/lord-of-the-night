@@ -38,9 +38,10 @@ var _bar: VBoxContainer
 ## 가운데 창 (이름 LordWindow) · 지금 연 창 id ("" = 닫힘)
 var window: PanelContainer
 var current: String = ""
-## 창 머리 줄: 칙령 창에서는 분홍 띠 (일지 · 창고와 같은 모양, C-221), 나머지 창은 바탕 없음
+## 창 머리 줄: 칙령 창에서는 핏빛 띠 (C-295), 나머지 창은 바탕 없음
 var _band: PanelContainer
 var _title: Label
+var _close_button: Button
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
@@ -306,7 +307,15 @@ func refresh() -> void:
 		_content.remove_child(child)
 		child.queue_free()
 	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")
-	_band.add_theme_stylebox_override("panel", CozyTheme.head_band() if current == "edicts" else StyleBoxEmpty.new())
+	var altar: bool = current == "edicts"  # 칙령 창만 낮에도 어두운 제단 (C-295)
+	window.add_theme_stylebox_override("panel", EdictPanel.window_style() if altar else CozyTheme.window(10.0))
+	_band.add_theme_stylebox_override("panel", EdictPanel.band_style() if altar else StyleBoxEmpty.new())
+	_title.add_theme_color_override("font_color", MoonTheme.INK if altar else CozyTheme.INK)
+	for look: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		if altar:
+			_close_button.add_theme_color_override(look, MoonTheme.INK)
+		else:
+			_close_button.remove_theme_color_override(look)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current in ["companions", "party"] else HORIZONTAL_ALIGNMENT_LEFT  # 동료 · 파티 창은 제목 가운데 (C-112 · C-168)
 	match current:
 		"inventory":
@@ -543,6 +552,7 @@ func _build_window() -> void:
 	head.add_child(_title)
 	var x := Button.new()
 	x.name = "LordWindowClose"
+	_close_button = x
 	x.text = "✕"
 	x.flat = true
 	x.focus_mode = Control.FOCUS_NONE

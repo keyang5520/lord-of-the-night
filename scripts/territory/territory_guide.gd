@@ -615,7 +615,7 @@ func _target_rect(id: String) -> Rect2:
 func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
 	if b.is_empty():
 		return Rect2()
-	if scene._picker.visible and scene._picker.uid == int(b.uid) and scene._picker.swap_id == 0:  # 바꾸기 목록 (C-282)은 빈 칸이 안 채워짐
+	if scene._picker.visible and scene._picker.uid == int(b.uid) and not scene._picker.is_swap():  # 바꾸기 목록 (C-282)은 빈 칸이 안 채워짐
 		_in_picker = true
 		return pick_rows_rect()
 	if scene._selected_uid == int(b.uid):
@@ -692,7 +692,7 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 	return func() -> Rect2:
 		if not is_instance_valid(self):
 			return Rect2()
-		if scene._picker.visible and scene._picker.uid == uid and scene._picker.swap_id == 0:
+		if scene._picker.visible and scene._picker.uid == uid and not scene._picker.is_swap():
 			return pick_rows_rect()
 		if scene._selected_uid == uid and find_target(slot_name) != null:
 			return _node_rect(slot_name)
@@ -736,8 +736,8 @@ func _check_firsts() -> void:
 			_first("first_slot", ring_seat(int(b.uid), "OwnerSlot" if data.slots_owner > 0 else "SeatSlot"))
 		if FIRST_BUILT.has(b.id):
 			_first(String(FIRST_BUILT[b.id]), ring_building(int(b.uid)))
-		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함
-			_first("first_craft", ring_building(int(b.uid)))
+		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함. 제재소 · 벽돌 가마는 저절로 채움 (C-303)
+			_first("first_keep" if _t.logistics.is_keep(b) else "first_craft", ring_building(int(b.uid)))
 		match _t.logistics.stop_reason(b):
 			"full":
 				_first("first_cap", "BuildChip_material")  # 창고가 든 「재료」 칩 (C-240)

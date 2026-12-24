@@ -221,27 +221,44 @@ func _lose() -> void:
 
 
 func _late() -> void:
-	print("[이틀 뒤 새벽]")
+	print("[못 구하면 안 옴 · 핀이 남음 (C-292)]")
 	for named: String in DAY:
 		var joined: Array = DAY.keys().slice(0, DAY.keys().find(named))
 		var run: RunState = _run_at(int(DAY[named]), joined)
-		var first: NightMapLogic = _night(run)
-		_check(_next_dawn(run, first).all(func(n: String) -> bool: return not n.contains("성문을 두드렸")), "%s: 첫 밤을 놓친 새벽엔 아직" % named)
-		run.rest_night()  # 둘째 밤은 쉼
-		var notes: Array = run.last_night.notes
-		var h: Dictionary = run.hunter_list[-1]
-		_check(String(h.named) == named and notes.any(func(n: String) -> bool: return n.contains(RunState.rescue_data(named).late_line)), "%s: 이틀 뒤 새벽에 찾아옴" % named)
-		_check(run.exclusives.get(named, "") == "core" and run.lord_known().any(func(s: SkillData) -> bool: return s.id == SKILL[named]) and run.oath_scenes == ([named] as Array[String]) and run.rescue_late.has(named), "%s: 스킬 · 재료 · 서약 장면 차례" % named)
-		var id: String = String(h.id)
-		run.night_done = false
-		run.finish_return()
-		var tired: Array = []
-		for i in 2:
-			run._hunter_daytime([] as Array[String])
-			run.injured.clear()
-			run._carry_injuries()
-			tired.append(not run.can_go_out(id))
-		_check(tired == [true, false], "%s: 그 밤은 쉬고 다음 밤부터 %s" % [named, tired])
+		var data: RescueData = RunState.rescue_data(named)
+		var size: int = run.hunter_list.size()
+		var stay: bool = true
+		var said: bool = true
+		_next_dawn(run, _night(run))
+		for i in 3:  # 이틀을 훌쩍 넘김
+			run.rest_night()
+			said = said and run.last_night.notes.any(func(n: String) -> bool: return n.contains(data.wait_line)) and not run.last_night.notes.any(func(n: String) -> bool: return n.contains(data.night_hint))
+			run.night_done = false
+			run.night_index += 1
+			stay = stay and run.oath_rescues(run.current_day()).any(func(d: RescueData) -> bool: return d.id == named)
+		_check(run.hunter_list.size() == size and run.oath_scenes.is_empty() and not run.exclusives.has(named), "%s: 아무도 스스로 안 옴 · 스킬 · 재료도 없음" % named)
+		_check(stay and said and data.wait_line != "", "%s: 핀이 남고 새벽마다 「%s」" % [named, data.wait_line])
+		var night: NightMapLogic = _night(run)
+		_check(String(night.pin_at(String(SITE[named])).get("oath_rescue", "")) == named, "%s: %d일 밤에도 같은 자리" % [named, run.current_day()])
+		run.win_oath_rescue(named)
+		_check(run.hunter_list.size() == size + 1 and run.exclusives.get(named, "") == "core" and run.lord_known().any(func(k: SkillData) -> bool: return k.id == SKILL[named]), "%s: 늦게 구해도 합류 · 스킬 · 재료" % named)
+	# 남작군 깃발이 카스 자리 (동 4칸)에
+	var flag: RunState = _run_at(9, ["h_brann", "h_sera", "h_elin"])
+	flag.baron_flag = {"k": 4, "base": 8, "day": 8}
+	var night4: NightMapLogic = _night(flag)
+	_check(night4.baron_site() == "e_t4" and String(night4.pin_at("e_t4").get("kind", "")) == "baron" and not _here(night4).has("h_kas") and not flag.rescue_days.has("h_kas"), "깃발이 동 4칸이면 깃발 전투가 남고 카스 핀은 안 섬")
+	var notes: Array = []
+	flag._rescue_rumors(9, notes)
+	_check(notes.size() == 1 and String(notes[0]).contains("깃발부터 치워야 카스에게"), "그 새벽 소식 = 까닭")
+	flag.baron_flag["k"] = 3
+	_check(_here(_night(flag)) == ["h_kas"], "깃발이 옮겨 가면 다시 나옴")
+	# 옛 저장: 이미 찾아온 사람의 안 본 장면만 지움
+	var old: Dictionary = JSON.parse_string(JSON.stringify(_run_at(6, ["h_brann"]).to_dict()))
+	old["rescue_late"] = ["h_brann"]
+	old["oath_scenes"] = ["h_brann"]
+	old["rescue_days"] = {"h_kas": 3}
+	var back: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), old)
+	_check(back.oath_scenes.is_empty() and back.hunter_list.size() == 2 and _here(_night(back)).has("h_kas"), "옛 저장: 찾아온 브란은 그대로 · 이틀 지난 카스 핀이 다시")
 
 
 func _overlap() -> void:

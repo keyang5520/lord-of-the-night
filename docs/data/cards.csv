@@ -1,41 +1,41 @@
-id,name,when,rarity,tags,special,value,value2,effect,note
-sharp_fangs,날카로운 송곳니,night,common,blood,,10,,낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더,
-blood_hound,피 냄새 맡는 개,night,common,blood,,10,,피 냄새 비용 0. 드러난 핀 전투 피 +10%,
-tithe_box,헌금함,day,common,blood,,20,,헌혈 피 +20%,
-hungry_night,굶주린 밤,night,common,blood,,20,,그날 밤 첫 전투 영주 공격력 +20%,
-blood_cycle,피의 순환,night,uncommon,blood,,10,,스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +10%,
-hunt_journal,사냥 일지,night,uncommon,blood,growth,2,20,정예 · 현상수배 · 보스를 잡을 때마다 영주 공격력 +2% 영구 (최대 20%),
-blood_feast,피의 연회,both,uncommon,blood,,8,3,영지 피 50↑면 파티 공격력 +8%. 영지민 기분 +3,
-lord_of_thirst,갈증의 군주,night,rare,blood,,3,,영지 피 50마다 영주 공격력 +3%,
-blood_pact,핏빛 계약,both,rare,blood,cost,30,20,영주 카드 재사용 −30%. 대가: 영주 최대 HP −20%,
-undying_coffin,불사의 관,night,unique,blood,,30,,밤에 한 번 영주가 쓰러지면 HP 30%로 일어남,
-busy_hands,부지런한 망치,day,common,prosperity,,20,,건설 시간 −20%,
-wide_storage,넓은 창고,day,common,prosperity,,50,,창고 칸 +50%,
-stone_roads,돌길 장려,day,common,prosperity,,25,,도로 이동 ×1.5 → ×1.75,C-052 도로 전엔 효과 없음
-forge_ember,대장간 불씨,both,common,prosperity,,30,1,대장간 효율 +30%. 파티 공격력 +1,
-artisan_pride,장인의 긍지,day,uncommon,prosperity,,50,,명품 효과 +50%,C-054 명품 전엔 효과 없음
-guild_charter,길드 헌장,day,uncommon,prosperity,growth,1,25,숙련 이상 영지민 1명마다 생산 +1% (최대 25%),C-054 숙련 전엔 효과 없음
-supply_line,보급선,both,uncommon,prosperity,,30,,밤 전리품 자원 +30%. 귀환 짐이 바로 창고로,
-apprenticeship,도제 제도,day,rare,prosperity,,2,,영지민 일 경험 ×2. 숙련이 될 때 특성 3개 중 1개,C-054 경험 전엔 효과 없음
-night_workshop,밤샘 공방,day,rare,prosperity,cost,15,6,생산 +15% (근무 +2시간). 대가: 영지민 피로 하루 +6,
-golden_ledger,황금 장부,both,unique,prosperity,,2,1,금화 100마다 생산 +2% · 파티 공격력 +1% (10번까지),
-night_atlas,밤의 지도책,night,common,shadow,growth,1,20,새 자리를 밝힐 때마다 핀 사이 이동 −1% 영구 (최대 20%),
-sebas_wit,세바스의 입담,day,common,shadow,,2,,의심 사건 핑계 선택지 효과 2배,
-outside_dawn,관 밖의 새벽,night,common,shadow,cost,120,3,밤 +2시간. 대가: 매일 의심 +3,
-late_return,새벽 지각생,night,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
-shadow_back,등 뒤의 그림자,night,uncommon,shadow,,25,3,선제 전투 낚아채기 피해 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
-bat_swarm,박쥐 떼,night,uncommon,shadow,,1,,박쥐 정찰 +1번,
-quiet_hand,조용한 손,night,uncommon,shadow,,40,,드워프의 분노 오름 −40%,C-053 분노 전엔 효과 없음
-night_march,밤의 행군,night,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
-accomplice_village,공범의 마을,day,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,
-shadow_lord,그림자 군주,night,unique,shadow,,60,,밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임),
-iron_curfew,철의 통금,day,common,dominion,,10,50,통치 저울 −10. 떠나는 영지민 −50%,
-bonfire_festival,광장 축제,day,common,dominion,,3,,광장 축제 기분 +3 더,
-cold_gaze,차가운 눈빛,night,common,dominion,,5,,전투 시작 때 가장 강한 적 1명 약화 5초,
-blood_oath,피의 서약,both,common,dominion,cost,15,,동료 공격력 +15%. 대가: 동료 감독 불가,감독은 C-052부터
-dread_aura,공포의 기운,night,uncommon,dominion,,5,,전투 시작 때 적 전원 약화 5초,
-oath_of_loyalty,충성의 맹세,both,uncommon,dominion,,50,5,감독 보너스 +50%. 감독한 동료 밤 공격력 +5%,C-052 감독 전엔 효과 없음
-plant_banner,깃발 꽂기,night,uncommon,dominion,growth,4,20,장악한 초소마다 파티 공격력 +4% (최대 20%),C-053 초소 전엔 효과 없음
-legion_of_dread,공포의 군단,night,rare,dominion,,12,,통치 저울 −50↓ (공포의 길 이하)면 파티 공격력 +12%,
-benevolent_lord,자애로운 영주,both,rare,dominion,,10,20,통치 저울 +50↑ (자애의 길 이상)면 동료가 받는 피해 −10%. 헌혈 피 +20%,
-mirror_edict,거울 칙령,both,unique,dominion,copy,0,,바로 왼쪽 칸 칙령을 복사 (태그도),
+id,name,when,side,rarity,tags,special,value,value2,effect,note
+sharp_fangs,날카로운 송곳니,night,battle,common,blood,,10,,낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더,
+blood_hound,피 냄새 맡는 개,night,battle,common,blood,,10,,피 냄새 비용 0. 드러난 핀 전투 피 +10%,
+tithe_box,헌금함,day,home,common,blood,,20,,헌혈 피 +20%,
+hungry_night,굶주린 밤,night,battle,common,blood,,20,,그날 밤 첫 전투 영주 공격력 +20%,
+blood_cycle,피의 순환,night,battle,uncommon,blood,,10,,스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +10%,
+hunt_journal,사냥 일지,night,battle,uncommon,blood,growth,2,20,정예 · 현상수배 · 보스를 잡을 때마다 영주 공격력 +2% 영구 (최대 20%),
+blood_feast,피의 연회,both,either,uncommon,blood,,8,3,전투 칸: 영지 피 50↑면 파티 공격력 +8%. 영지 칸: 영지 피 50↑면 영지민 기분 +3,
+lord_of_thirst,갈증의 군주,night,battle,rare,blood,,3,,영지 피 50마다 영주 공격력 +3%,
+blood_pact,핏빛 계약,both,battle,rare,blood,cost,30,20,영주 카드 재사용 −30%. 대가: 영주 최대 HP −20%,
+undying_coffin,불사의 관,night,battle,unique,blood,,30,,밤에 한 번 영주가 쓰러지면 HP 30%로 일어남,
+busy_hands,부지런한 망치,day,home,common,prosperity,,20,,건설 시간 −20%,
+wide_storage,넓은 창고,day,home,common,prosperity,,50,,창고 칸 +50%,
+stone_roads,돌길 장려,day,home,common,prosperity,,25,,도로 이동 ×1.5 → ×1.75,C-052 도로 전엔 효과 없음
+forge_ember,대장간 불씨,both,either,common,prosperity,,30,1,전투 칸: 파티 공격력 +1. 영지 칸: 대장간 효율 +30%,
+artisan_pride,장인의 긍지,day,home,uncommon,prosperity,,50,,장인이 앉은 건물의 명품 효과 +50% (배운 장인도),배운 장인은 0.95까지 (C-297)
+guild_charter,길드 헌장,day,home,uncommon,prosperity,,1,25,★3 이상 영지민 1명마다 생산 +1% (최대 25%),그때 그때 셈 (C-297)
+supply_line,보급선,both,home,uncommon,prosperity,,30,,밤 전리품 자원 +30%,
+apprenticeship,도제 제도,day,home,rare,prosperity,,2,,영지민 일 경험 ×2,
+night_workshop,밤샘 공방,day,home,rare,prosperity,cost,15,6,생산 +15% (근무 +2시간). 대가: 영지민 피로 하루 +6,
+golden_ledger,황금 장부,both,either,unique,prosperity,,2,1,전투 칸: 금화 100마다 파티 공격력 +1% (10번까지). 영지 칸: 금화 100마다 생산 +2% (10번까지),
+night_atlas,밤의 지도책,night,battle,common,shadow,growth,1,20,새 자리를 밝힐 때마다 핀 사이 이동 −1% 영구 (최대 20%),
+sebas_wit,세바스의 입담,day,home,common,shadow,,2,,의심 사건 핑계 선택지 효과 2배,
+outside_dawn,관 밖의 새벽,night,battle,common,shadow,cost,120,3,밤 +2시간. 대가: 매일 의심 +3,
+late_return,새벽 지각생,night,battle,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
+shadow_back,등 뒤의 그림자,night,battle,uncommon,shadow,,25,3,선제 전투 낚아채기 피해 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
+bat_swarm,박쥐 떼,night,battle,uncommon,shadow,,1,,박쥐 정찰 +1번,
+quiet_hand,조용한 손,night,home,uncommon,shadow,,40,,밤에 오르는 영지 분노 −40%,내리는 값은 그대로 (C-297)
+night_march,밤의 행군,night,battle,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
+accomplice_village,공범의 마을,day,home,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%,
+shadow_lord,그림자 군주,night,battle,unique,shadow,,60,,밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임),
+iron_curfew,철의 통금,day,home,common,dominion,,10,50,통치 저울 −10. 떠나는 영지민 −50%,
+bonfire_festival,광장 축제,day,home,common,dominion,,3,,광장 축제 기분 +3 더,
+cold_gaze,차가운 눈빛,night,battle,common,dominion,,5,,전투 시작 때 가장 강한 적 1명 약화 5초,
+blood_oath,피의 서약,both,battle,common,dominion,cost,15,10,동료 공격력 +15%. 대가: 동료가 받는 피해 +10%,
+dread_aura,공포의 기운,night,battle,uncommon,dominion,,5,,전투 시작 때 적 전원 약화 5초,
+oath_of_loyalty,충성의 맹세,both,home,uncommon,dominion,,50,,감독관이 더해 주는 효율 +50%,
+plant_banner,깃발 꽂기,night,battle,uncommon,dominion,growth,4,20,끼우고 있는 동안 포탈 거점을 새로 열 때마다 파티 공격력 +4% 영구 (최대 20%),
+legion_of_dread,공포의 군단,night,battle,rare,dominion,,12,,통치 저울 −50↓ (공포의 길 이하)면 파티 공격력 +12%,
+benevolent_lord,자애로운 영주,both,either,rare,dominion,,10,20,전투 칸: 통치 저울 +50↑면 동료가 받는 피해 −10%. 영지 칸: 헌혈 피 +20%,
+mirror_edict,거울 칙령,both,either,unique,dominion,copy,0,,전투 칸: 바로 왼쪽 전투 칸을 복사 (태그도). 영지 칸: 바로 왼쪽 영지 칸을 복사 (태그도),

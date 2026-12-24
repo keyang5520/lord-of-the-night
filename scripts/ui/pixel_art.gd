@@ -222,11 +222,40 @@ static func unit(id: String, is_lord: bool = false) -> Texture2D:
 	return texture("enemies", id)
 
 
-## 감독관의 영지 도트 (C-274): 이름 있는 여섯은 자기 그림 (companions/, 40×40 + 걷기 시트), 이름 없는 감독관 · 명인은 영지민 그림 하나를 id로 고정
-static func overseer(id: String) -> Texture2D:
+## 감독관의 영지 도트 (C-274): 이름 있는 여섯은 자기 그림 (companions/, 40×40 + 걷기 시트), 이름 없는 ★1~3은 제복 그림 (foreman_*, info = territory.companions[id]), 명인 ★5는 영지민 그림 하나를 id로 고정
+static func overseer(id: String, info: Dictionary = {}) -> Texture2D:
 	if COMPANION_FILES.has(id):
 		return texture("companions", COMPANION_FILES[id])
+	if is_foreman(id, info):
+		var tex: Texture2D = texture("companions", "foreman_%s_%d" % [foreman_look(id, String(info.get("name", ""))), int(info.star)])
+		if tex != null:
+			return tex
 	return servant(absi(hash(id)))
+
+
+## 이름 없는 감독관 ★1~3 (art/source/town_foremen): 남색 외투 · 어깨띠 (★ 색) · 받침판. 얼굴은 남 m1~m4 · 여 f1~f4
+const FOREMAN_MAX_STAR: int = 3
+const FOREMAN_FACES: int = 4
+## 영입 쪽지로 오는 네 사람은 이름에 맞는 얼굴
+const FOREMAN_NAMED: Dictionary = {"쫓겨난 방앗간 일꾼": "m3", "약초꾼 노파": "f3", "술꾼 목수": "m4", "은퇴한 조련사": "m2"}
+const RESIDENT_NAMES: String = "res://data/territory/residents.tres"
+
+
+static func is_foreman(id: String, info: Dictionary) -> bool:
+	return not COMPANION_FILES.has(id) and String(info.get("master", "")) == "" and int(info.get("star", 0)) in range(1, FOREMAN_MAX_STAR + 1)
+
+
+## 얼굴 이름. 성별은 저장하지 않으므로 이름 목록에서 찾음. 이름 순서로 나눠서 늘 같은 얼굴 (목록에 없는 이름은 id로)
+static func foreman_look(id: String, named: String) -> String:
+	if FOREMAN_NAMED.has(named):
+		return FOREMAN_NAMED[named]
+	var table: ResidentTable = load(RESIDENT_NAMES)
+	for pair: Array in [["m", table.names], ["f", table.names_f]]:
+		var at: int = (pair[1] as PackedStringArray).find(named)
+		if at >= 0:
+			return "%s%d" % [pair[0], at % FOREMAN_FACES + 1]
+	var n: int = absi(hash(id)) % (FOREMAN_FACES * 2)
+	return "%s%d" % ["m" if n < FOREMAN_FACES else "f", n % FOREMAN_FACES + 1]
 
 
 ## 작은 얼굴 칸에 넣을 그림 (C-274): 40×40은 손에 든 연장 자리만큼 비어 있어 몸이 작아 보임 → 몸만 잘라 줌
@@ -234,16 +263,27 @@ const OVERSEER_FACE := Rect2(8, 4, 24, 36)
 static var _faces: Dictionary = {}
 
 
-static func overseer_face(id: String) -> Texture2D:
-	var tex: Texture2D = overseer(id)
+static func overseer_face(id: String, info: Dictionary = {}) -> Texture2D:
+	var tex: Texture2D = overseer(id, info)
 	if tex == null or tex.get_width() < 40:
 		return tex
-	if not _faces.has(id):
+	if not _faces.has(tex):
 		var crop := AtlasTexture.new()
 		crop.atlas = tex
 		crop.region = OVERSEER_FACE
-		_faces[id] = crop
-	return _faces[id]
+		_faces[tex] = crop
+	return _faces[tex]
+
+
+## 카드의 큰 얼굴 칸 (정사각)에 넣을 머리 · 가슴 (이름 없는 ★1~3)
+const FOREMAN_BUST := Rect2(8, 7, 24, 24)
+
+
+static func foreman_bust(id: String, info: Dictionary) -> Texture2D:
+	var crop := AtlasTexture.new()
+	crop.atlas = overseer(id, info)
+	crop.region = FOREMAN_BUST
+	return crop
 
 
 ## 이름 있는 동료의 영지 도트 (C-230, companions/h_bram 등): h = 모험가 한 명 (run.hunter(id)). 모험가 id는 h1 · h2라서 이름 (named)으로 찾음. 없으면 null

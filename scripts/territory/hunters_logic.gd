@@ -142,14 +142,20 @@ static func _cost_sum(b: Dictionary) -> int:
 	return total
 
 
-## 반파 · 시설 부서짐 (C-057): 정비 공사 = 원래 재료의 30% (그동안 일 멈춤). 레벨은 그대로
-static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> String:
-	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
+## 정비 공사에 드는 것 = 원래 재료의 30% (금화 · 피 빼고, 저마다 1 이상)
+static func repair_cost(t: TerritoryLogic, data: BuildingData) -> Dictionary:
 	var need: Dictionary = {}
 	var cost: Dictionary = data.cost()
 	for key: String in cost:
 		if not Logistics.IMMEDIATE.has(key) and int(cost[key]) > 0:
 			need[key] = maxi(ceili(int(cost[key]) * t.rules.hunters_repair_ratio), 1)
+	return need
+
+
+## 반파 · 시설 부서짐 (C-057): 정비 공사 = 원래 재료의 30% (그동안 일 멈춤). 레벨은 그대로
+static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> String:
+	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
+	var need: Dictionary = repair_cost(t, data)
 	b.days_left = 1
 	b.upgrading = false
 	b.build_min = float(data.build_seconds)

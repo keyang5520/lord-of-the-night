@@ -309,6 +309,10 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 	edit.max_length = 16
 	edit.text = ideas[0] if not ideas.is_empty() else ""
 	box.add_child(edit)
+	(func() -> void:  # 뜨자마자 칠 수 있게: 커서 + 추천 이름을 통째로 고름 (C-291)
+		if is_instance_valid(edit) and edit.is_inside_tree():
+			edit.grab_focus()
+			edit.select_all()).call_deferred()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
@@ -318,7 +322,9 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		CozyTheme.style_button(b, CozyTheme.PAPER2, 6.0)
-		b.pressed.connect(func() -> void: edit.text = idea)
+		b.pressed.connect(func() -> void:
+			edit.cancel_ime()  # 조합하던 글자가 추천 이름 뒤에 안 붙게
+			edit.text = idea)
 		row.add_child(b)
 	var ok := Button.new()
 	ok.name = "EstateNameOk"
@@ -327,6 +333,7 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 	ok.custom_minimum_size = Vector2(0, 38)
 	CozyTheme.style_button(ok, CozyTheme.PAPER2, 8.0)
 	ok.pressed.connect(func() -> void:
+		edit.apply_ime()  # 조합하던 마지막 글자까지 (C-291)
 		var text: String = edit.text.strip_edges()
 		_t.secret.set_estate_name(text if text != "" else (ideas[0] if not ideas.is_empty() else "이름 없는 영지"))
 		var line: String = "제국 장부에 「%s」 영지가 올랐습니다." % _t.secret.estate_name

@@ -51,7 +51,9 @@ func draw_call_out(ci: CanvasItem, grid: Control, t: TerritoryLogic, cs: float, 
 	var r: Rect2i = t.map.bell_rect()
 	if r.size == Vector2i.ZERO:
 		return
-	var text: String = "면접 %d명" % t.gate.waiting()
+	var soon: bool = not t.gate.leaving_soon().is_empty()  # 곧 떠날 사람이 있으면 붉은 말풍선 (C-296)
+	var text: String = "면접 %d명%s" % [t.gate.waiting(), " · 곧 떠남" if soon else ""]
+	var paper: Color = CozyTheme.BAD if soon else Color("ffe08a")
 	var font: Font = ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0
 	var foot: Vector2 = grid.cell_to_screen(Vector2(r.position.x + r.size.x / 2.0, r.end.y))
@@ -60,6 +62,6 @@ func draw_call_out(ci: CanvasItem, grid: Control, t: TerritoryLogic, cs: float, 
 	var ink := Color("4a2c22")
 	ci.draw_rect(box.grow(1.0), ink)
 	ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-6, -7), tip + Vector2(6, -7), tip + Vector2(0, 0)]), ink)
-	ci.draw_rect(box, Color("ffe08a"))
-	ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, -7), tip + Vector2(4, -7), tip + Vector2(0, -2)]), Color("ffe08a"))
-	ci.draw_string(font, box.position + Vector2(6, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+	ci.draw_rect(box, paper)
+	ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-4, -7), tip + Vector2(4, -7), tip + Vector2(0, -2)]), paper)
+	ci.draw_string(font, box.position + Vector2(6, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if soon else ink)

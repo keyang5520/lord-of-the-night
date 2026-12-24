@@ -279,6 +279,42 @@ func _run() -> void:
 	_check(not over_x or cards_scroll.scroll_horizontal > 0, "휠 아래 → 옆으로 넘김 (%s 칩 카드 %d장, %d)" % [most, most_n, cards_scroll.scroll_horizontal])
 	_check(scene._grid.zoom_px == zoom_before, "카드 창 위 휠은 지도 확대/축소로 안 샘")
 	_check(flow.get_child(0).size.y >= TerritoryTabs.CARD_SIZE.y and flow.get_child(0).size.y <= cards_scroll.size.y, "카드가 창 높이 안에 다 보임 (세로로 잘리지 않음)")
+	# C-304: 열린 카드 왼쪽 · 잠긴 카드 오른쪽, 무리 안은 CHIPS 순서
+	var locks: BuildUnlocks = scene._t.unlocks
+	var opened_before: Dictionary = locks.opened.duplicate()
+	var shown := func() -> Array:
+		return flow.get_children().map(func(c: Node) -> String: return String(c.name).trim_prefix("BuildItem_"))
+	var is_locked := func(id: String) -> bool:
+		return TerritoryLogic.building_data(id).unlock_stage > scene._t.stage or scene._t.build_lock(id) != ""
+	var tidy := func(order: Array) -> bool:
+		var ids: Array = shown.call()
+		var want: Array = order.filter(func(id: String) -> bool: return ids.has(id) and not is_locked.call(id)) + order.filter(func(id: String) -> bool: return ids.has(id) and is_locked.call(id))
+		return ids == want
+	var bad: Array = []
+	for entry: Array in TerritoryTabs.CHIPS:
+		tabs.chip = entry[0]
+		tabs.refresh()
+		if not tidy.call(entry[2]):
+			bad.append("%s %s" % [entry[0], shown.call()])
+	_check(bad.is_empty(), "칩 9개: 열린 카드가 모두 왼쪽 · 무리 안은 정한 순서 (%s)" % [bad])
+	for id: String in ["canteen", "farm", "mill"]:
+		locks.opened[id] = true
+	locks.opened.erase("forager_hut")
+	var study_before: String = scene._t.research.current
+	scene._t.research.current = "forage"  # 연구 중이면 「다음 고리」라 회색 칸으로 보임
+	tabs.chip = "food"
+	tabs.refresh()
+	var food: Array = shown.call()
+	_check(food.has("forager_hut") and food.find("mill") < food.find("forager_hut") and food.slice(0, 2) == ["canteen", "farm"], "채집꾼 오두막이 잠기면 방앗간 뒤로 (%s)" % [food])
+	locks.opened["forager_hut"] = true
+	tabs.refresh()
+	food = shown.call()
+	_check(food.find("farm") < food.find("forager_hut") and food.find("forager_hut") < food.find("mill"), "다시 열리면 농장과 방앗간 사이로 (%s)" % [food])
+	locks.opened = opened_before
+	scene._t.research.current = study_before
+	tabs.chip = most
+	tabs.refresh()
+	await process_frame
 	await _press(tabs.chip_buttons.house)
 	_check(cards_scroll.scroll_horizontal == 0, "칩을 바꾸면 맨 왼쪽부터")
 	await _press(tabs.chip_buttons.welfare)
@@ -622,6 +658,7 @@ func _run() -> void:
 			_check(greta.home == built.uid and greta.home_pref == greta.home, "고르면 그 집으로 (직접 고른 집)")
 		scene._picker.hide_list()
 		await process_frame
+	await _test_home_swap(scene, built, greta)
 	await _click(_cell(grid, Vector2(18.5, 18.5)), MOUSE_BUTTON_RIGHT)
 	await _click(_cell(grid, Vector2(28.5, 14.5)))
 	_check(scene._selected_uid == built.uid, "오른쪽 클릭으로 짓기 끝 → 지은 건물 클릭 → 선택")
@@ -776,6 +813,27 @@ func _run() -> void:
 	# C-104: 「마을」 다음 「모험」 칩 → 길드 · 대련장. 사냥막은 먹거리 그대로
 	var chip_ids: Array = TerritoryTabs.CHIPS.map(func(e: Array) -> String: return String(e[0]))
 	_check(chip_ids.find("hunt") == chip_ids.find("village") + 1, "「모험」 칩은 「마을」 다음 (%s)" % [chip_ids])
+	var was: int = scene._t.stage  # C-305: 숨긴 건물은 카드가 없음 · 2단계 망루는 있음
+	scene._t.stage = 2
+	scene._tabs.active = "build"
+	scene._tabs.chip = "village"
+	scene._tabs.refresh()
+	var village_box: Node = scene._tabs.build_panel.find_child("BuildCards", true, false)
+	_check(["fence", "torch_pillar", "mana_plant", "school"].all(func(id: String) -> bool: return village_box.find_child("BuildItem_" + id, false, false) == null) and village_box.find_child("BuildItem_watchtower", false, false) != null, "「마을」 칩: 울타리 · 빗물통 · 발전소 · 교리당 없음 · 망루 있음")
+	var told: Array[String] = ["세바스: 교단 도착까지 하루. 방어 시설을 손보시죠."]
+	var crusade_was: int = scene._t.secret.crusade_day
+	scene._t.secret.crusade_day = scene._t.day + 1
+	var seen_texts: Array = []
+	for st: int in [2, 1]:
+		scene._t.stage = st
+		scene._ledger_ui.set_news(told)
+		var a: Dictionary = scene._ledger_ui.alerts[0]
+		seen_texts.append([a.sub, scene._ledger_ui._shortcut(a).is_empty(), scene._tabs.urgent_items().any(func(i: Dictionary) -> bool: return String(i.text).contains("방어 시설을 손보세요"))])
+	_check(seen_texts == [["방어 시설을 손볼 것", false, true], ["함정 재료를 챙길 것", true, false]], "결산 카드 · 급한 일: 2단계는 방어 시설, 1단계는 함정 · 버튼 없음 (%s)" % [seen_texts])
+	scene._t.secret.crusade_day = crusade_was
+	scene._ledger_ui.set_news([] as Array[String])
+	scene._t.stage = was
+	scene._tabs.toggle("")
 	if scene._tabs.active != "build":
 		scene._tabs.toggle("build")
 	await process_frame
@@ -1054,13 +1112,14 @@ func _test_lord_menu(scene: Control) -> void:
 	var edict_r: Rect2 = _rect(menu.window)
 	var hint_r: Rect2 = _rect(menu.window.find_child("EdictHint", true, false))
 	_check(edict_r.position.y >= 0 and edict_r.end.y <= 648 and edict_r.end.x <= 1152 and hint_r.end.y <= edict_r.end.y and menu._scroll.scroll_vertical == 0
-		and _rect(menu.window.find_child("Drawer_stone_roads", true, false)).end.y <= hint_r.position.y, "제단 · 서랍 · 설명 칸이 굴리지 않고 한눈에 (C-221, %s)" % edict_r)
+		and _rect(menu.window.find_child("Drawer_stone_roads", true, false)).end.y <= hint_r.position.y, "제단 · 서랍 · 설명 칸이 굴리지 않고 한눈에 (C-221 · C-295, %s)" % edict_r)
 	_check(_small_text(menu.window) == "", "칙령 창 글은 13 아래로 없음 (%s)" % _small_text(menu.window))
 	var speed: float = t.road_speed()
-	if run.edicts.size() >= run.edict_slots():
-		run.edict_set.equipped.pop_back()
-		scene._refresh()
-		await process_frame
+	if run.edict_set.home.size() >= run.edict_slots_of(CardData.Slot.HOME):  # 돌길 장려가 들어갈 영지 칸 (C-297)
+		run.edict_set.home.pop_back()
+	run.edict_set.battle.assign(["sharp_fangs"])
+	scene._refresh()
+	await process_frame
 	var altar: Control = menu.window.find_child("EdictSlots", true, false)
 	var drawer_button: Button = menu.window.find_child("Drawer_stone_roads", true, false)
 	_check(drawer_button != null and altar != null, "칙령 창 = 해 질 녘과 같은 제단 (칸 · 서랍)")
@@ -1076,18 +1135,26 @@ func _test_lord_menu(scene: Control) -> void:
 	var info: Control = menu.window.find_child("EdictInfo", true, false)
 	_check(info != null and not run.edicts.has("stone_roads"), "서랍 카드 → 설명 칸 (아직 장착 안 됨)")
 	altar = menu.window.find_child("EdictSlots", true, false)
-	await _press(altar.find_child("Slot_%d" % run.edicts.size(), false, false))
+	_check((altar.find_child("Slot_%d" % (3 + run.edict_set.home.size()), false, false) as Button).text == "+" and altar.find_child("Slot_0", false, false) == null and altar.find_child("Slot_1", false, false) == null,
+		"영지 칙령을 고르면 아래 줄만 「+」 (C-297)")
+	await _press(altar.find_child("Edict_sharp_fangs", true, false))
+	await process_frame
+	_check(not run.edicts.has("stone_roads") and String(menu._edict_state.get("from", "")) == "altar", "전투 칸 카드를 누르면 바뀌지 않고 그 카드를 고름 (C-297)")
+	await _press(menu.window.find_child("Drawer_stone_roads", true, false))
+	await process_frame
+	altar = menu.window.find_child("EdictSlots", true, false)
+	await _press(altar.find_child("Slot_%d" % (3 + run.edict_set.home.size()), false, false))
 	await process_frame
 	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "빈 칸 누르기 → 장착, 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
-	if run.edicts.size() >= 2:
-		var first: String = run.edicts[0]
-		var second: String = run.edicts[1]
-		await _press(menu.window.find_child("Edict_" + first, true, false))
-		await process_frame
-		_check(menu.window.find_child("EdictUnequip", true, false) != null, "제단 카드 → 설명 칸 + 「장착 해제」")
-		await _press(menu.window.find_child("Edict_" + second, true, false))
-		await process_frame
-		_check(run.edicts[0] == second and run.edicts[1] == first, "제단 카드끼리 누르기 → 자리 바꿈")
+	run.edict_set.battle.assign(["sharp_fangs", "dread_aura"])
+	scene._refresh()
+	await process_frame
+	await _press(menu.window.find_child("Edict_sharp_fangs", true, false))
+	await process_frame
+	_check(menu.window.find_child("EdictUnequip", true, false) != null, "제단 카드 → 설명 칸 + 「장착 해제」")
+	await _press(menu.window.find_child("Edict_dread_aura", true, false))
+	await process_frame
+	_check(run.edict_set.battle == ["dread_aura", "sharp_fangs"], "제단 카드끼리 누르기 → 자리 바꿈")
 	# 그림 자리: assets/ui/edicts/<id>.png를 넣으면 코드 수정 없이 그 그림
 	var art_path: String = "res://assets/ui/edicts/stone_roads.png"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui/edicts"))
@@ -1105,7 +1172,7 @@ func _test_lord_menu(scene: Control) -> void:
 	scene._refresh()
 	await process_frame
 	art_card = menu.window.find_child("Edict_stone_roads", true, false)
-	_check(art_card != null and art_card.find_child("Art", true, false) == null and art_card.find_child("ArtText", true, false) != null, "그림을 빼면 다시 태그 아이콘")
+	_check(art_card != null and (art_card.find_child("Art", true, false) as TextureRect).texture == EdictPanel.pixel("sigil_prosperity"), "그림을 빼면 다시 태그 문양 (C-295)")
 	await _test_status_screen(scene, spare)
 	# 사람 큰 창의 동료 · 감독관 탭 (C-238): 표 + 상세 (별 등급 카드)
 	run.add_hunter(5, "archer")
@@ -2147,6 +2214,29 @@ func _test_resident_manager(scene: Control) -> void:
 	search.text = ""
 	search.text_changed.emit("")
 	await process_frame
+	# C-291: 치는 동안 지도는 그대로, Enter로 끝내면 (초점이 남아도) 다시 움직임
+	var grid: Control = scene._grid
+	search.grab_focus()
+	var origin: Vector2 = grid.origin
+	_hold_key(KEY_A, true)
+	for i in 10:
+		await process_frame
+	_check(Input.is_action_pressed("camera_left") and search.text == "a" and grid.origin == origin, "이름 찾기에 A를 치는 동안 지도 그대로 (「%s」)" % search.text)
+	_hold_key(KEY_A, false)
+	_hold_key(KEY_ENTER, true)
+	_hold_key(KEY_ENTER, false)
+	await process_frame
+	_check(not scene._typing(), "Enter를 치면 글자 치기가 끝남")
+	search.release_focus()
+	_hold_key(KEY_A, true)
+	for i in 10:
+		await process_frame
+	_hold_key(KEY_A, false)
+	_check(grid.origin != origin, "칸에서 나오면 A로 지도가 다시 움직임")
+	grid.set_origin(origin)
+	search.text = ""
+	search.text_changed.emit("")
+	await process_frame
 	# 여러 명 고르기 → 「n명 고름 · 일터 한꺼번에 · 쉬게 하기」
 	for p: Dictionary in [book.people[0], book.people[1]]:
 		(manager.find_child("RowCheck_%d" % int(p.id), true, false) as CheckBox).button_pressed = true
@@ -2171,11 +2261,161 @@ func _test_resident_manager(scene: Control) -> void:
 	await process_frame
 
 
+## 진짜 키처럼 (글자 칸 + Input 눌림 상태 둘 다). C-291
+func _hold_key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.unicode = String.chr(code).to_lower().unicode_at(0) if down else 0
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+## C-287: 집 창 얼굴 왼쪽 클릭 → 바꾸기 목록. 끝나면 집 · 모험가를 처음대로
+func _test_home_swap(scene: Control, house: Dictionary, greta: Dictionary) -> void:
+	print("[C-287 사는 사람 바꾸기]")
+	var t: TerritoryLogic = scene._t
+	var picker: SeatPicker = scene._picker
+	var before: Array = t.book.people.map(func(p: Dictionary) -> Array: return [p, p.home, p.home_pref, int(p.get("out_day", -1))])
+	var far: Dictionary = {"uid": 9903, "id": "hovel", "pos": Vector2i(-120, -120), "days_left": 0, "level": 1, "assigned": "", "upgrading": false}
+	t.buildings.append(far)
+	var other: Dictionary = t.book.people.filter(func(p: Dictionary) -> bool: return p.id != greta.id)[0]
+	for p: Dictionary in t.book.people:
+		p.home = 0
+		p.home_pref = -1
+		p.out_day = t.day
+	other.home = 9903
+	other.home_pref = 9903
+	greta.home = int(house.uid)
+	greta.home_pref = int(house.uid)
+	var hid: String = scene._run.add_hunter(2, "warrior", "가렛")
+	scene._run.sync_companions_to_territory()
+	var h: Dictionary = scene._run.hunter(hid)
+	h.home = int(house.uid)
+	var face := func(node_name: String) -> void:
+		await _click(_rect(scene._side.find_child(node_name, true, false)).get_center())
+		await process_frame
+		await process_frame
+	scene._refresh()
+	await process_frame
+	await process_frame
+	_check(t.book.living_in(int(house.uid)) == t.home_beds(house), "꽉 찬 집")
+	await face.call("Home_%d" % int(greta.id))
+	_check(picker.visible and picker.is_swap() and scene._selected_uid == int(house.uid) and scene._side_view == "" and picker._title.text == "누구를 들일까요? (%s 대신)" % greta.name, "얼굴 왼쪽 클릭 → 집 창 그대로 · 「%s」" % picker._title.text)
+	var out: Button = picker.find_child("PickerMoveOut", true, false)
+	var now: Label = picker._current.get_child(0)
+	_check(out != null and picker.get_global_rect().encloses(_rect(out)) and now.get_theme_font("font").get_string_size(now.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= now.size.x + 1.0
+		and picker._title.get_theme_font("font").get_string_size(picker._title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x <= picker._title.size.x + 1.0, "제목 · 「지금」 줄 이름이 안 잘림 · [내보내기]가 창 안")
+	_check_current(picker, t.book.skill_mark(greta), "집: 가장 높은 솜씨", not t.life.bond_of(int(greta.id)).is_empty())
+	var row: Button = picker.find_child("Pick_%d" % int(other.id), true, false)
+	_check(row != null and row.tooltip_text.get_slice("\n", row.tooltip_text.get_slice_count("\n") - 1).contains("움막으로 · 기분"), "툴팁 마지막 줄: 밀려나는 사람 (%s)" % (row.tooltip_text.replace("\n", " / ") if row != null else ""))
+	await _click(_rect(row).get_center())
+	await process_frame
+	_check(int(other.home) == int(house.uid) and int(greta.home) == 9903 and not picker.visible and scene._prompt.text.contains("%s 대신" % greta.name) and scene._prompt.text.contains("움막으로"), "줄 클릭 → 맞바뀌고 닫힘 (%s)" % scene._prompt.text)
+	await face.call("Home_%d" % int(other.id))
+	await _click(_rect(picker.find_child("PickerMoveOut", true, false)).get_center())
+	await process_frame
+	_check(int(other.home) == 0 and int(other.home_pref) == -1 and not picker.visible and scene._selected_uid == int(house.uid), "[내보내기] → 노숙 · 집 창 그대로")
+	await face.call("Lodger_" + hid)
+	_check(picker.visible and picker.swap_hunter == hid and picker._title.text.contains("가렛 대신") and picker.find_child("PickerMoveOut", true, false) == null and picker.find_child("PickerStatus", true, false) != null, "모험가 얼굴 → 같은 목록 · [상태창]만")
+	_check_current(picker, "★2", "모험가 별")
+	await _click(_rect(picker.find_child("Pick_%d" % int(greta.id), true, false)).get_center())
+	await process_frame
+	_check(int(greta.home) == int(house.uid) and int(h.home) == 9903 and not picker.visible, "모험가와도 맞바뀜")
+	await face.call("Home_%d" % int(greta.id))
+	await _click(_rect(picker.find_child("PickerStatus", true, false)).get_center())
+	await process_frame
+	_check(scene._side_view == "resident:%d" % int(greta.id) and not picker.visible, "[상태창] → 그 사람 상태창")
+	await _test_home_hearts(scene, house, greta, other)
+	t.buildings.erase(far)
+	scene._run.dismiss_hunter(hid)
+	for row_before: Array in before:
+		row_before[0].home = row_before[1]
+		row_before[0].home_pref = row_before[2]
+		row_before[0].out_day = row_before[3]
+	scene._side_view = ""
+	scene._selected_uid = int(house.uid)
+	scene._refresh()
+	await process_frame
+
+
 ## 건물 창의 그 사람 얼굴을 왼쪽 클릭 (C-282)
 func _open_swap(scene: Control, p: Dictionary) -> void:
 	await _click(_rect(scene._side.find_child("Hand_%d" % int(p.id), true, false)).get_center())
 	await process_frame
 	await process_frame
+
+
+## 집 목록의 ♥ (C-301): greta는 이 집, other는 노숙, 다른 집 = 9903. 끝나면 관계 · 솜씨를 처음대로
+func _test_home_hearts(scene: Control, house: Dictionary, greta: Dictionary, other: Dictionary) -> void:
+	print("[C-301 집 목록의 ♥]")
+	var t: TerritoryLogic = scene._t
+	var picker: SeatPicker = scene._picker
+	var saved: Array = [t.life.crushes, t.life.couples, other.skills]
+	var spouses: Dictionary = {}
+	for p: Dictionary in t.book.people:
+		spouses[int(p.id)] = int(p.get("spouse", 0))
+		p.spouse = 0
+	t.life.crushes = []
+	t.life.couples = []
+	other.skills = {"wood": 3}
+	other.home = 0
+	greta.home = int(house.uid)
+	var third: Dictionary = t.book.people.filter(func(p: Dictionary) -> bool: return p.id != greta.id and p.id != other.id)[0]
+	var frames := func() -> void:
+		await process_frame
+		await process_frame
+		await process_frame
+	var heart := func(p: Dictionary) -> String:
+		var label: Label = picker.find_child("Pick_%d" % int(p.id), true, false).find_child("PickHeart", true, false)
+		return label.text if label != null else ""
+	scene._side_view = ""
+	scene._selected_uid = int(house.uid)
+	scene._refresh()
+	await frames.call()
+	picker.open(int(house.uid), "home")
+	await frames.call()
+	_check(picker.visible and heart.call(other) == "", "관계가 없으면 하트 없음")
+	t.life.crushes = [[int(greta.id), int(other.id)]]
+	scene._refresh()  # 열어 둔 사이 관계가 바뀜
+	await frames.call()
+	var row: Button = picker.find_child("Pick_%d" % int(other.id), true, false)
+	_check(heart.call(other) == "♥ %s" % greta.name and heart.call(third) == "", "빈자리 「+」: 상대가 이 집에 살면 「%s」 · 남은 사람은 없음" % heart.call(other))
+	_check(row.tooltip_text.begins_with("%s · 이 집에 삶\n같이 살면 연인이 되고 둘 다 기분 +5 (3일)\n피로" % t.life.bond_text(other)), "툴팁 맨 앞 (%s)" % row.tooltip_text.replace("\n", " / "))
+	var line: Control = row.get_child(0)
+	_check(row.find_child("PickRank", true, false) != null and picker.size.x <= SeatPicker.HOME_WIDTH + 1.0 and Rect2(0, 0, 1152, 648).encloses(picker.get_global_rect())
+		and _rect(row).grow(1).encloses(_rect(line)) and picker._scroll.get_global_rect().grow(1).encloses(Rect2(_rect(row).position, Vector2(_rect(row).size.x, 1))) and line.get_combined_minimum_size().x <= row.size.x, "등급 + 하트 줄이 목록 안 (줄 %s, 필요 %s)" % [row.size.x, line.get_combined_minimum_size().x])
+	await _click(_rect(scene._side.find_child("Home_%d" % int(greta.id), true, false)).get_center())
+	await frames.call()
+	var now: Label = picker.find_child("CurrentHeart", true, false)
+	_check(picker.is_swap() and heart.call(other) == "♥", "바꾸기: 밀려날 사람이 상대면 「♥」만")
+	_check(now.visible and now.text == "♥" and now.tooltip_text.begins_with("%s · 노숙 중\n피로" % t.life.bond_text(greta)), "「지금」 줄 ♥ (%s)" % now.tooltip_text.replace("\n", " / "))
+	_check_current(picker, t.book.skill_mark(greta), "하트가 있어도 별", true)
+	greta.home = 9903
+	scene._refresh()
+	await frames.call()
+	picker.open(int(house.uid), "home")
+	await frames.call()
+	row = picker.find_child("Pick_%d" % int(other.id), true, false)
+	_check(heart.call(other) == "♥" and heart.call(greta) == "♥" and row.tooltip_text.begins_with("%s · 움막에 삶\n피로" % t.life.bond_text(other)), "다른 집: 「♥」만 · 툴팁 (%s)" % row.tooltip_text.get_slice("\n", 0))
+	picker.hide_list()
+	greta.home = int(house.uid)
+	t.life.crushes = saved[0]
+	t.life.couples = saved[1]
+	other.skills = saved[2]
+	for p: Dictionary in t.book.people:
+		p.spouse = spouses[int(p.id)]
+
+
+## 「지금」 줄 (C-300): 별 글자 · 이름이 안 잘림 · 창 안 · 버튼과 안 겹침 · 툴팁
+func _check_current(picker: SeatPicker, mark: String, what: String, bond: bool = false) -> void:
+	var star: Label = picker.find_child("CurrentStar", true, false)
+	var who: Label = picker.find_child("CurrentName", true, false)
+	_check(star != null and mark != "" and star.visible and star.text == "· " + mark, "%s 「%s %s」" % [what, who.text, star.text])
+	var need: float = who.get_theme_font("font").get_string_size(who.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	_check(need <= who.size.x + 1.0 and _rect(who).end.x <= _rect(star).position.x and _rect(star).end.x <= _rect(picker.find_child("PickerStatus", true, false)).position.x and picker.get_global_rect().encloses(_rect(picker._current)), "이름이 다 보이고 버튼과 안 겹침 (%s, 창 %s)" % [_rect(picker._current), picker.get_global_rect()])
+	_check(star.tooltip_text.begins_with("♥ " if bond else "피로 ") and star.mouse_filter == Control.MOUSE_FILTER_STOP and who.tooltip_text == star.tooltip_text, "툴팁 (%s)" % star.tooltip_text.replace("\n", " / "))
 
 
 func _test_seat_picker(scene: Control) -> void:
@@ -2251,6 +2491,35 @@ func _test_seat_picker(scene: Control) -> void:
 	_check(picker.visible and picker.swap_id == int(next_p.id) and scene._selected_uid == int(shop.uid) and scene._side_view == "" and picker._title.text.contains("%s 대신" % next_p.name), "칸 왼쪽 클릭 → 건물 창 그대로 · 「%s」" % picker._title.text)
 	_check(picker.get_global_rect().encloses(_rect(picker.find_child("PickerUnseat", true, false))) and picker.find_child("PickerRows", true, false).find_child("PickerUnseat", true, false) == null, "「지금」 줄은 목록 밖 위쪽 · 창 안에 들어감")
 	_check(picker._title.get_theme_font("font").get_string_size(picker._title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x <= picker._title.size.x + 1.0, "제목이 안 잘림")
+	# C-300: 별 · 솜씨가 없으면 「—」 · 목록을 열어 둔 사이 별이 오르면 다시 그림 · 긴 이름은 이름만 말줄임
+	var skill: String = ResidentBook.SKILL_FOR[shop.id]
+	var keep: Array = [next_p.skills.duplicate(), next_p.name]
+	_check_current(picker, book.skill_mark(next_p, skill), "이 건물 솜씨")
+	next_p.skills.erase(skill)
+	for step: Array in [[0, "—"], [2, "★2"], [3, "★3"]]:
+		if int(step[0]) > 0:
+			next_p.skills[skill] = step[0]
+		if int(step[0]) == 3:
+			next_p.name = "그레타"
+			picker._drawn = ""
+		scene._refresh()
+		await process_frame
+		await process_frame
+		_check_current(picker, "%s %s" % [book.table.skills[skill], step[1]], "솜씨 %d" % step[0])
+	_check((picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("이 건물 효율") and (picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("★3 숙련공: "), "툴팁: 효율 · ★3 등급 줄")
+	next_p.name = "아주아주긴이름을가진사람"
+	picker._drawn = ""
+	scene._refresh()
+	await process_frame
+	await process_frame
+	var long_star: Label = picker.find_child("CurrentStar", true, false)
+	_check(long_star.size.x >= long_star.get_minimum_size().x and picker.get_global_rect().encloses(_rect(picker.find_child("PickerUnseat", true, false))) and picker.size.x <= SeatPicker.SWAP_WIDTH + 1.0, "긴 이름: 이름만 줄고 창 너비 그대로 (%s)" % picker.size.x)
+	next_p.skills = keep[0]
+	next_p.name = keep[1]
+	picker._drawn = ""
+	scene._refresh()
+	await process_frame
+	await process_frame
 	var hole: Button = scene._side.find_child("SeatSlot", true, false)
 	_check(hole != null and (scene._guide.ring_seat(int(shop.uid), "SeatSlot").call() as Rect2).has_point(_rect(hole).get_center()), "바꾸기 목록이 떠 있어도 안내 고리는 빈 칸 「+」")
 	await _click(_rect(picker.find_child("Pick_%d" % int(out_p.id), true, false)).get_center())
@@ -2446,7 +2715,7 @@ func _test_craft_ui(scene: Control) -> void:
 	var t: TerritoryLogic = scene._t
 	var lg: Logistics = t.logistics
 	scene._set_mode(scene.Mode.SELECT)
-	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": t.map.castle_rect().position + Vector2i(-12, 12), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+	t.buildings.append({"uid": t.next_uid, "id": "smelter", "pos": t.map.castle_rect().position + Vector2i(-12, 12), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	var saw: Dictionary = t.buildings[-1]
 	lg.new_craft(saw)
@@ -2457,7 +2726,7 @@ func _test_craft_ui(scene: Control) -> void:
 	await process_frame
 	var plus: Button = scene._side.find_child("CraftPlus", true, false)
 	var amount: LineEdit = scene._side.find_child("CraftAmount", true, false)
-	_check(plus != null and amount != null and amount.text == "0" and lg.craft_badge(saw) == "0", "새 제재소 창: 「만들 수 0」 · 지도 머리 0")
+	_check(plus != null and amount != null and amount.text == "0" and lg.craft_badge(saw) == "0", "새 제련소 창: 「만들 수 0」 · 지도 머리 0")
 	if plus == null:
 		return
 	await _press(plus)
@@ -2495,7 +2764,7 @@ func _test_craft_ui(scene: Control) -> void:
 	# 알림은 아래 「지금 가장 급한 일」 줄 (✓, 더 급한 일이 있으면 「+n」 뒤에). 그 줄을 이 알림으로 맞추고 클릭
 	var tabs: RefCounted = scene._tabs
 	var items: Array = tabs.urgent_items().filter(func(it: Dictionary) -> bool: return it.get("notice", false))
-	_check(items.size() == 1 and String(items[0].text) == "제재소: 판자 12개를 다 만들었습니다" and lg.craft_badge(saw) == "✓", "다 만들면 알림 「제재소: 판자 12개를 다 만들었습니다」 · 머리 ✓")
+	_check(items.size() == 1 and String(items[0].text) == "제련소: 강철 12개를 다 만들었습니다" and lg.craft_badge(saw) == "✓", "다 만들면 알림 「제련소: 강철 12개를 다 만들었습니다」 · 머리 ✓")
 	if items.size() == 1:
 		tabs._urgent_item = items[0]
 		tabs.urgent.text = "✓ " + String(items[0].text)
@@ -2504,8 +2773,62 @@ func _test_craft_ui(scene: Control) -> void:
 		await _click(tabs.urgent.get_global_rect().get_center())
 		await process_frame
 		_check(scene._selected_uid == int(saw.uid) and bool(lg.craft(saw).told) and tabs.urgent_items().filter(func(it: Dictionary) -> bool: return it.get("notice", false)).is_empty(),
-			"알림 줄을 누르면 제재소 창 → 알림 사라짐")
+			"알림 줄을 누르면 제련소 창 → 알림 사라짐")
 	t.buildings.erase(saw)
+	lg.dirty = true
+	scene._selected_uid = 0
+	scene._refresh()
+	await _test_keep_ui(scene)
+
+
+## C-303: 제재소 창 「채울 수 30」 · 두 채가 숫자 하나 · 막대 = 지금 양 · 한 줄 까닭 · 창이 안 깨짐
+func _test_keep_ui(scene: Control) -> void:
+	print("[C-303 판자 · 벽돌 채우기]")
+	var t: TerritoryLogic = scene._t
+	var lg: Logistics = t.logistics
+	var kept: Dictionary = lg.keep_goal.duplicate()
+	var stock: Array = [t.wood, t.plank]
+	var saws: Array[Dictionary] = []
+	for x: int in [-12, -6]:
+		t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": t.map.castle_rect().position + Vector2i(x, 12), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
+		t.next_uid += 1
+		saws.append(t.buildings[-1])
+		lg.new_craft(saws[-1])
+	lg.dirty = true
+	lg.keep_goal.clear()
+	t.plank = 12
+	t.wood = 20
+	var show := func(b: Dictionary) -> void:
+		scene._selected_uid = int(b.uid)
+		scene._side_view = ""
+		scene._refresh()
+		await process_frame
+		await process_frame
+	var texts := func() -> Array:
+		return scene._side.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	await show.call(saws[0])
+	var amount: LineEdit = scene._side.find_child("CraftAmount", true, false)
+	var bar: ProgressBar = scene._side.find_child("CraftBar", true, false)
+	_check(amount != null and amount.text == "30" and texts.call().has("채울 수") and not texts.call().has("만들 수") and bar.max_value == 30 and bar.value == 12, "새 제재소: 「채울 수 30」 · 막대 12 / 30")
+	_check(texts.call().any(func(x: String) -> bool: return x.begins_with("판자 12 / 30 · ")) and lg.craft_badge(saws[0]) == "12/30", "한 줄 · 머리 12/30 (%s)" % lg.craft_status(saws[0]))
+	await _press(scene._side.find_child("CraftPlus", true, false))
+	await show.call(saws[1])
+	_check((scene._side.find_child("CraftAmount", true, false) as LineEdit).text == "31", "한 곳에서 31로 바꾸면 다른 제재소도 31")
+	await _press(scene._side.find_child("CraftLoop", true, false))
+	_check((scene._side.find_child("CraftAmount", true, false) as LineEdit).text == "∞" and lg.craft_badge(saws[0]) == "∞", "「∞ 계속」 → ∞")
+	await _press(scene._side.find_child("CraftLoop", true, false))
+	_check((scene._side.find_child("CraftAmount", true, false) as LineEdit).text == "30", "다시 누르면 30")
+	t.plank = 30  # 다 참 · 0이어도 창이 그려짐 (주문 칸이 없는 건물)
+	await show.call(saws[1])
+	_check(texts.call().has("30개를 다 채워 쉬는 중 (쓰면 바로 다시)") and lg.craft_badge(saws[1]) == "✓", "다 차면 까닭 · 머리 ✓")
+	lg.set_craft_goal(saws[1], 0)
+	await show.call(saws[1])
+	_check(texts.call().has("채울 수가 0이라 쉬는 중") and texts.call().has("채울 수 0 — 정해야 일합니다"), "0이면 까닭")
+	for b: Dictionary in saws:
+		t.buildings.erase(b)
+	lg.keep_goal = kept
+	t.wood = stock[0]
+	t.plank = stock[1]
 	lg.dirty = true
 	scene._selected_uid = 0
 	scene._refresh()
@@ -2668,7 +2991,7 @@ func _test_shop(scene: Control) -> void:
 	await process_frame
 	await process_frame
 	var screen: ShopScreen = scene._shop_screen
-	_check(is_instance_valid(screen), "상점 화면이 열림")
+	_check(is_instance_valid(screen) and screen.tab == "buy", "상점 화면이 [사기] 탭으로 열림")
 	if not is_instance_valid(screen):
 		scene._minute = keep_minute
 		return
@@ -2684,17 +3007,9 @@ func _test_shop(scene: Control) -> void:
 	var gold: int = t.gold
 	await _press(screen.find_child("ShopAction", true, false))
 	_check(t.gold == gold - t.shop.price_of(screen.current()) and int(screen.current().left) == 2, "회복약 사기 → 금화 줄고 남은 수 2 / 3")
-	var tab := InputEventKey.new()
-	tab.keycode = KEY_TAB
-	tab.physical_keycode = KEY_TAB
-	tab.pressed = true
-	Input.parse_input_event(tab)
-	await process_frame
-	tab = tab.duplicate()
-	tab.pressed = false
-	Input.parse_input_event(tab)
-	await process_frame
-	_check(screen.tab == "sell", "Tab → 팔기 탭")
+	for next: String in ["sell", "deal", "buy", "sell"]:
+		await _tap_tab()
+		_check(screen.tab == next, "Tab → %s 탭 (C-298)" % next)
 	t.wood = maxi(t.wood, 30)
 	var wood: int = t.wood
 	screen.index = screen.entries().find(screen.entries().filter(func(e: Dictionary) -> bool: return e.kind == "resource" and e.id == "wood")[0])
@@ -2765,6 +3080,16 @@ func _test_hunter_gate(scene: Control) -> void:
 		"고른 동료를 내보내고 (영지를 떠남 · 영지민 그대로, C-166) 새 동료를 받음")
 
 
+func _tap_tab() -> void:
+	for down: bool in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_TAB
+		key.physical_keycode = KEY_TAB
+		key.pressed = down
+		Input.parse_input_event(key)
+		await process_frame
+
+
 ## C-099: 어둠의 상인 화면 = 상점 화면 (사기만 · 어두운 색) · 노예는 확인 창
 func _test_dark_cart(scene: Control) -> void:
 	print("[어둠의 상인 C-099]")
@@ -2781,6 +3106,8 @@ func _test_dark_cart(scene: Control) -> void:
 	await process_frame
 	var sell: Button = screen.find_child("ShopSellTab", true, false)
 	_check(screen.dark and sell != null and not sell.visible and _has_text(screen, "검은 마차"), "어둠의 상인: 팔기 탭 없음 · 제목")
+	await _tap_tab()
+	_check(screen.tab == "buy" and not screen.find_child("ShopTabs", true, false).visible, "탭 줄 없음 · Tab을 눌러도 사기 그대로")
 	screen.index = screen.entries().find_custom(func(e: Dictionary) -> bool: return e.kind == "slave")
 	screen.refresh()
 	var people: int = t.book.people.size()

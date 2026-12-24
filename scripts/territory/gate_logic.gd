@@ -3,8 +3,10 @@ extends RefCounted
 ## 갈림길 면접 (residents.md 9장, screens.md ⑲, C-020): 매일 06:00 새벽 정산 다음 지원자가 한 명씩 → 받기 (노는 영지민으로, 집은 빈 침대가 있으면 저절로, C-241) / 돌려보내기.
 ## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
 ## 지원자: {kind: normal · suspicious · companion, person: 영지민 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
-##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion}
+##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion, until: 떠나는 때 (clock()과 같은 분, 0 = 안 떠남, C-296)}
 
+## 기다리다 떠난 사람의 사건 기록 끝말 (C-296)
+const LEFT_TEXT: String = " 기다리다 떠났습니다."
 const TABLE_PATH: String = "res://data/territory/gate.tres"
 ## 오늘 남은 지원자 (앞에서부터 한 명씩)
 var applicants: Array[Dictionary] = []
@@ -93,7 +95,7 @@ func open_today() -> Array[Dictionary]:
 		return applicants
 	gate_day = t.day
 	accepted_today = 0
-	total_today = applicants.size()  # 어제 종을 안 눌러 못 만난 사람은 그대로 기다림 (C-220)
+	total_today = applicants.size()  # 어제 못 정한 사람은 떠날 때까지 기다림 (C-220 · C-296)
 	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
 		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants
@@ -127,6 +129,7 @@ func open_today() -> Array[Dictionary]:
 			offered.append(unit_id)
 			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
 	total_today = applicants.size()
+	_stamp()
 	return applicants
 
 
@@ -168,6 +171,7 @@ func visit_hour() -> String:
 	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
 		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
 	total_today += applicants.size()
+	_stamp()
 	return "갈림길에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
 
 
@@ -318,6 +322,7 @@ func notice_tick() -> String:
 		a.notice = true
 		applicants.append(a)
 	total_today += n
+	_stamp()
 	return "구인 공고를 보고 %d명이 갈림길에 왔습니다." % n
 
 
@@ -457,6 +462,73 @@ func default_home(a: Dictionary) -> int:
 	return int(list[0].uid) if not list.is_empty() else 0
 
 
+# ── 기다리다 떠나기 (C-296) ───────────────────────────
+
+## 지금 때: 날 × 1440 + 06:00부터 센 분
+func clock() -> int:
+	var t: TerritoryLogic = _terr()
+	return t.day * 1440 + t.minute
+
+
+## 떠나는 때가 없는 지원자에게 넣음 (이미 있으면 그대로). 1일 떠돌이는 0 = 안 떠남
+func _stamp() -> void:
+	for a in applicants:
+		if not a.has("until"):
+			a.until = 0 if a.kind == "wanderer" else clock() + _terr().rules.gate_wait_hours * 60
+
+
+## 10분마다 · 새벽: 다 기다린 사람이 떠남 (벌 없음). 카드마다 문장
+func leave_tick() -> Array[String]:
+	_stamp()
+	var lines: Array[String] = []
+	var i: int = 0
+	while i < applicants.size():
+		var a: Dictionary = applicants[i]
+		if int(a.until) <= 0 or int(a.until) > clock():
+			i += 1
+			continue
+		if a.kind in ["companion", "hidden"]:
+			reject(i)  # 옛 동료 카드는 이틀 뒤 다시 옴
+		else:
+			applicants.remove_at(i)
+		total_today = maxi(total_today - 1, 0)
+		var who: String = String(a.title) if a.kind == "companion" else String(a.person.name)
+		for member: Dictionary in a.get("family", []):
+			who = BattleTypes.josa(who, "과 ", "와 ") + String(member.name)
+		lines.append(BattleTypes.josa(who, "이", "가") + LEFT_TEXT)
+	return lines
+
+
+## 곧 떠난다고 알릴 때가 됐나: 떠나기 3시간 전, 18:00 뒤에 떠날 사람은 그날 15:00부터 (사냥 나가기 전에 보이게)
+func leaving(a: Dictionary) -> bool:
+	var until: int = int(a.get("until", 0))
+	if until <= 0:
+		return false
+	var dusk: int = until - until % 1440 + _terr().rules.dusk_minute
+	return clock() >= mini(until, dusk) - _terr().rules.gate_wait_warn_hours * 60
+
+
+## 곧 떠날 사람: {people: 가장 먼저 떠나는 때에 떠날 사람 수, until: 그때}. 없으면 {}
+func leaving_soon() -> Dictionary:
+	var soon: Dictionary = {}
+	for a in applicants:
+		if not leaving(a):
+			continue
+		if soon.is_empty() or int(a.until) < int(soon.until):
+			soon = {"people": 0, "until": int(a.until)}
+		if int(a.until) == int(soon.until):
+			soon.people += card_people(a)
+	return soon
+
+
+## 「내일 10:00까지 기다립니다」 ("" = 안 떠나는 사람). 06:00부터 세는 시계라 자정 = 1080분
+func wait_text(a: Dictionary) -> String:
+	var until: int = int(a.get("until", 0))
+	if until <= 0:
+		return ""
+	return "%s %s까지 기다립니다" % ["오늘" if until < _terr().day * 1440 + 1080 else "내일", TerritoryLogic.clock_text(until % 1440)]
+
+
 # ── 받기 · 돌려보내기 ─────────────────────────────────
 
 ## C-027: 1일 14:00 늦게 도착한 지원자 한 명. 성별은 지금 어른이 더 많은 쪽의 반대 (짝 맞출 기회), 솜씨는 채집 (나무)
@@ -470,6 +542,7 @@ func add_late() -> void:
 	a.quote = "늦어서 죄송합니다. 길을 잘못 들어서… 나무라면 벨 줄 압니다."
 	applicants.append(a)
 	total_today += 1
+	_stamp()
 
 
 ## accept()의 집: 기본 집 (default_home — 잠 회복이 좋은 빈 침대 먼저, 없으면 노숙 · 자동 대상)
@@ -584,6 +657,8 @@ func load_dict(d: Dictionary) -> void:
 		a.suspicion = int(a.get("suspicion", 0))
 		a.fee = int(a.get("fee", 0))
 		a.notice = bool(a.get("notice", false))
+		if a.has("until"):  # C-296 전 저장이면 없음 → 아래 _stamp가 불러온 때부터 셈
+			a.until = int(a.until)
 		for key in ["kind", "unit", "sus_id", "title", "quote", "whisper", "tip"]:
 			a[key] = String(a.get(key, ""))
 		applicants.append(a)
@@ -602,3 +677,4 @@ func load_dict(d: Dictionary) -> void:
 		joined.append(String(id))
 	for key: String in d.get("retry", {}):
 		retry[key] = int(d.retry[key])
+	_stamp()

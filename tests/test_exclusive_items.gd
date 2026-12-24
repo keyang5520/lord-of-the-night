@@ -114,7 +114,7 @@ func _steps() -> void:
 	_check(run.territory.unlocks.is_open("smithy"), "3일 낮에 대장간이 열림 (연구 없이)")
 	_smithy(run)
 	run.opening.tick()
-	run.edicts.assign(["busy_hands"])
+	run.edict_set.wear(["busy_hands"])
 	run.opening.tick()
 	_check(run.opening.is_done("p_smithy") and String(run.opening.current(false).id) == "p_necklace", "대장간을 놓으면 다음은 목걸이")
 	_check(run.territory.research.done.has("bellows"), "대장간을 놓으면 연구 「풀무」도 끝난 것으로 (C-267)")

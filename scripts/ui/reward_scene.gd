@@ -69,7 +69,7 @@ func _show_offer(note: String = "") -> void:
 		head = "퀘스트 보상 — %s %s. " % [String(_run.quest_spoil_now.title), QuestRewards.skulls(int(_run.quest_spoil_now.grade))]
 	var more: String = "앞으로 %d번 고릅니다. " % _run.picks_left if _run.picks_left > 1 else ""
 	if offer.any(func(info: Dictionary) -> bool: return String(info.kind) == "edict"):
-		more += "칙령 칸 %d/%d · 서랍 %d/%d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()]
+		more += "칙령 칸 " + _run.edict_count_text()
 	_clear("%s%s%s" % [note, head, more], "%s 한 장을 고르세요" % ("퀘스트 전리품" if not _run.quest_spoil_now.is_empty() else "밤의 전리품"))
 	if offer.is_empty():
 		_prompt.text = "더 고를 것이 없다."
@@ -89,6 +89,10 @@ func _show_offer(note: String = "") -> void:
 	_side_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
 
 
+## 「둘 다」 칙령은 쪽마다 한 문장이라 글이 길어 조금 작게 (C-297)
+const BOTH_SIDES_SIZE: int = 14
+
+
 ## 전리품 카드 앞면 (C-115 · C-267): 이름 → 효과 (body, 문장마다 한 줄) → 덧붙는 말 (foot, 작게)
 func spoil_face(info: Dictionary) -> Dictionary:
 	var kind: String = String(info.kind)
@@ -103,7 +107,8 @@ func spoil_face(info: Dictionary) -> Dictionary:
 				body = card.effect_text.replace(". ", "\n")
 				if info.plus:
 					foot.append("이미 가진 칙령: 고르면 「+」로 강해짐")
-				foot.append("%s 효과 · %s" % [["낮", "밤", "낮과 밤"][card.when], " · ".join(Array(card.tags).map(func(tag: String) -> String: return String(CardData.TAG_NAMES.get(tag, tag))))])
+				if not info.plus or card.side != CardData.Slot.EITHER:  # 두 줄짜리 효과 + 「이미 가진」 줄이면 자리가 모자람 (칼 · 집 그림은 위에)
+					foot.append("%s 칸 · %s" % [CardData.SIDE_NAMES[card.side], " · ".join(Array(card.tags).map(func(tag: String) -> String: return String(CardData.TAG_NAMES.get(tag, tag))))])
 				if _run != null and _run.edict_scale_mark(card.id) != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160)
 					foot.append("%s 통치 저울과 어울림" % _run.edict_scale_mark(card.id))
 		"decree":
@@ -119,7 +124,9 @@ func spoil_face(info: Dictionary) -> Dictionary:
 		"trinket":
 			body = body.get_slice(" · 같은 것을", 0).replace(" · ", "\n")
 			foot.append("이미 가진 장신구: 고르면 「+」 (최대 HP +5%)" if info.plus else "영주나 동료가 낌")
-	return {"kind": kind, "grade": spoil_grade(info), "title": title, "body": body, "foot": "\n".join(foot), "icon": SpoilCard.icon_of(info)}
+	return {"kind": kind, "grade": spoil_grade(info), "title": title, "body": body, "foot": "\n".join(foot), "icon": SpoilCard.icon_of(info),
+		"body_size": BOTH_SIDES_SIZE if info.get("card") != null and (info.card as CardData).side == CardData.Slot.EITHER else SpoilCard.BODY_SIZE,
+		"marks": EdictPanel.SIDE_MARKS[(info.card as CardData).side] if info.get("card") != null else []}
 
 
 ## 전리품 한 장의 등급 (C-115). 칙령 · 장신구는 자기 등급, 나머지는 표시용
@@ -151,8 +158,8 @@ func _pick(info: Dictionary) -> void:
 	var notes: Array[String] = []
 	if _run.spoil_needs_target(entry):
 		notes.append("다듬을 칙령을 다음에 고릅니다" if info.kind == "refine" else "칙령 칸과 서랍이 꽉 차 하나를 불태우거나 버려야 합니다")
-	elif info.kind == "edict" and not info.plus and _run.edicts.size() >= _run.edict_slots():
-		notes.append("칙령 칸이 차서 서랍으로 갑니다")
+	elif info.kind == "edict" and not info.plus and _run.edict_room(String(info.id)) == CardData.Slot.EITHER:
+		notes.append("%s 칸이 차서 서랍으로 갑니다" % CardData.SIDE_NAMES[(info.card as CardData).side])
 	ConfirmBox.ask("「%s」%s 가져가시겠습니까?" % [String(info.name), ConfirmBox.obj(String(info.name))], notes, _pick_now.bind(info))
 
 
@@ -170,7 +177,7 @@ func _picked_text(info: Dictionary, target: String) -> String:
 		"edict":
 			if info.plus:
 				return "%s 「+」로 강해졌다." % BattleTypes.josa("「%s」" % info.name, "이", "가")
-			return "칙령을 얻었다: 「%s」%s" % [info.name, "" if _run.edicts.has(String(info.id)) else " (서랍으로)"]
+			return "칙령을 얻었다: 「%s」 (%s)" % [info.name, ["전투 칸", "영지 칸", "서랍으로"][_run.edict_set.side_of(String(info.id))]]
 		"decree":
 			return "포고 %s 서랍에 넣었다. (해 질 녘에 쓸 수 있음)" % BattleTypes.josa("「%s」" % info.name, "을", "를")
 		"refine":
@@ -187,11 +194,7 @@ func _ask_target(info: Dictionary) -> void:
 			_add_choice("「%s」 다듬기" % _entry_name(card_id), _entry_tip(card_id), _pick_target.bind(info, card_id)).name = "Refine_" + card_id
 	else:
 		_clear("%s 받으려면 하나를 불태워야 한다. (피 +%d)" % [BattleTypes.josa("「%s」" % info.name, "을", "를"), _run.plan.edict_burn_blood], "칙령 칸과 서랍이 가득 찼습니다")
-		var burnable: Array[String] = []
-		if info.kind == "edict":
-			burnable.append_array(_run.edicts)
-		burnable.append_array(_run.edict_set.drawer)
-		for old: String in burnable:
+		for old: String in _run.burn_targets(info):  # 같은 쪽 칸 + 서랍 (C-297)
 			_add_choice("「%s」 불태우기 (피 +%d)" % [_entry_name(old), _run.plan.edict_burn_blood], _entry_tip(old), _pick_target.bind(info, old)).name = "Burn_" + old.replace(":", "_")
 		_add_choice("새로 받은 「%s」 버리기" % info.name, "지금 그대로 둔다", _discard.bind(info))
 	_add_choice("◂ 다시 보기", "", _show_offer)
@@ -480,7 +483,7 @@ func _edict_summary() -> VBoxContainer:
 	var names: PackedStringArray = []
 	for card_id: String in _run.edicts:
 		names.append(_entry_name(card_id))
-	for row: Array in [["칙령 %d/%d칸 · 서랍 %d/%d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()], MoonTheme.INK2],
+	for row: Array in [["칙령 " + _run.edict_count_text(), MoonTheme.INK2],
 			[", ".join(names) if not names.is_empty() else "아직 끼운 칙령이 없습니다", MoonTheme.INK3 if names.is_empty() else MoonTheme.INK]]:
 		var label := Label.new()
 		label.text = String(row[0])
@@ -493,20 +496,23 @@ func _edict_summary() -> VBoxContainer:
 
 ## 칙령 칸 · 서랍 · 태그 줄 (해 질 녘 화면도 씀)
 static func edict_lines(run: RunState) -> PackedStringArray:
-	var lines: PackedStringArray = ["칙령 %d/%d칸" % [run.edicts.size(), run.edict_slots()]]
-	for i in run.edicts.size():
-		var card_id: String = run.edicts[i]
-		var card: CardData = RunState.load_edict(card_id)
-		if card == null:
-			continue
-		var copy: String = ""
-		if card_id == EdictSet.MIRROR:
-			var left: CardData = RunState.load_edict(run.edicts[i - 1]) if i > 0 else null
-			copy = " → 「%s」 복사" % left.display_name if left != null and left.id != EdictSet.MIRROR else " (왼쪽 칸이 없어 쉼)"
-		var growth: String = ""
-		if card.special == CardData.Special.GROWTH:
-			growth = " [쌓임 %s / %s]" % [str(snappedf(run.edict_value(card_id), 0.1)), str(card.value2 * (run.plan.edict_plus_mult if run.edict_set.is_plus(card_id) else 1.0))]
-		lines.append("%d. %s%s %s %s%s%s\n    %s" % [i + 1, card.display_name, " +" if run.edict_set.is_plus(card_id) else "", card.when_icon(), card.tag_text(), copy, growth, card.effect_text])
+	var lines: PackedStringArray = []
+	for side: CardData.Slot in EdictSet.SIDES:  # 전투 칸 · 영지 칸 (C-297)
+		var row: Array[String] = run.edict_set.cells(side)
+		lines.append("%s 칸 %d/%d" % [CardData.SIDE_NAMES[side], row.size(), run.edict_slots_of(side)])
+		for i in row.size():
+			var card_id: String = row[i]
+			var card: CardData = RunState.load_edict(card_id)
+			if card == null:
+				continue
+			var copy: String = ""
+			if card_id == EdictSet.MIRROR:
+				var left: CardData = RunState.load_edict(row[i - 1]) if i > 0 else null
+				copy = " → 「%s」 복사" % left.display_name if left != null and left.id != EdictSet.MIRROR else " (왼쪽 칸이 없어 쉼)"
+			var growth: String = ""
+			if card.special == CardData.Special.GROWTH:
+				growth = " [쌓임 %s / %s]" % [str(snappedf(run.edict_value(card_id), 0.1)), str(card.value2 * (run.plan.edict_plus_mult if run.edict_set.is_plus(card_id) else 1.0))]
+			lines.append("%d. %s%s %s%s%s\n    %s" % [i + 1, card.display_name, " +" if run.edict_set.is_plus(card_id) else "", card.tag_text(), copy, growth, card.effect_text])
 	lines.append("서랍 %d/%d" % [run.edict_set.drawer.size(), run.drawer_slots()])
 	for entry: String in run.edict_set.drawer:
 		if EdictSet.is_decree(entry):

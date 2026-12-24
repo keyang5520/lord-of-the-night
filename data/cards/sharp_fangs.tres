@@ -7,6 +7,7 @@ script = ExtResource("1_x7kh3")
 id = "sharp_fangs"
 display_name = "날카로운 송곳니"
 when = 1
+side = 0
 tags = PackedStringArray("blood")
 value = 10.0
 effect_text = "낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더"

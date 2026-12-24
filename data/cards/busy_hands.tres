@@ -7,6 +7,7 @@ script = ExtResource("1_cxtcm")
 id = "busy_hands"
 display_name = "부지런한 망치"
 when = 0
+side = 1
 tags = PackedStringArray("prosperity")
 value = 20.0
 effect_text = "건설 시간 −20%"

@@ -741,33 +741,35 @@ func _badge(id: String) -> String:
 	return ""
 
 
-## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만)
+## 건설: 고른 칩의 건물 목록 (한 줄 쓸모 · 비용, 잠긴 건 칩마다 1~2개만). 열린 것 먼저, 잠긴 것은 오른쪽 · 무리 안은 CHIPS 순서 (C-304)
 func _fill_build(box: Container) -> void:
 	var ids: Array = []
 	for entry: Array in CHIPS:
 		if entry[0] == chip:
 			ids = entry[2]
-	var locked_shown: int = 0
+	var open_ids: Array[String] = []
+	var locked_ids: Array[String] = []
 	for id: String in ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
 		if data == null or TerritoryLogic.build_hidden(id):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
 			continue
-		var lock: String = _t.build_lock(id)
-		var locked: bool = data.unlock_stage > _t.stage or lock != ""
 		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		if data.blueprint and chip != "blueprint" and not _t.blueprints.has(id):
 			continue  # 설계도 칩 밖 설계도 건물 (상점): 설계도가 들어오기 전엔 회색 칸도 없음 (C-177)
-		if locked:
-			if locked_shown >= LOCKED_SHOWN:
-				continue
-			locked_shown += 1
+		if data.unlock_stage <= _t.stage and _t.build_lock(id) == "":
+			open_ids.append(id)
+		elif locked_ids.size() < LOCKED_SHOWN:
+			locked_ids.append(id)
+	for id: String in open_ids + locked_ids:
+		var data: BuildingData = TerritoryLogic.building_data(id)
+		var locked: bool = locked_ids.has(id)
 		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
 			_t.unlocks.fresh.erase(id)  # 새로 열린 기록만 지움 (카드에는 이름만 나옴)
 			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
 			scene._start_build(id))
 		button.name = "BuildItem_" + id
-		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # ë¹ì© Â· ì¸ëª¨ Â· ì ê¸´ ì´ì ë í´íì
+		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 비용 · 쓸모 · 잠긴 이유는 툴팁에
 
 
 ## 영주의 서재 (C-031 ⑧): 일기 (최근부터) · 책장. 시계는 안 멈춤
@@ -953,10 +955,12 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": "음식이 모자랍니다 (음식 %d인분%s)" % [_t.food, " · 굶주림 %d명" % starving if starving > 0 else ""], "tab": "canteen"})
 	var left: int = _t.secret.crusade_minutes_left()
 	if left >= 0:  # 교단의 진격 예고 (C-057)
-		list.append({"text": "교단 도착까지 %d시간 · 울타리 · 망루를 손보세요" % ceili(left / 60.0), "tab": "build"})
+		list.append({"text": "교단 도착까지 %d시간%s" % [ceili(left / 60.0), " · 방어 시설을 손보세요" if _t.defense_ready() else ""], "tab": "build" if _t.defense_ready() else ""})
 	var callers: int = _t.gate.waiting()
 	if callers > 0:  # 면접 종 (C-220): 누르면 카메라가 종으로
-		list.append({"text": "면접 볼 사람 %d명 · 갈림길 종을 누르세요" % callers, "tab": "", "bell": true})
+		var soon: Dictionary = _t.gate.leaving_soon()  # 곧 떠날 사람 (C-296)
+		var what: String = "갈림길 종을 누르세요" if soon.is_empty() else "%d명이 %s에 떠납니다" % [int(soon.people), TerritoryLogic.clock_text(int(soon.until) % 1440)]
+		list.append({"text": "면접 볼 사람 %d명 · %s" % [callers, what], "tab": "", "bell": true})
 	var homeless: int = book.homeless().size()
 	if homeless > 0 and _t.minute >= 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})

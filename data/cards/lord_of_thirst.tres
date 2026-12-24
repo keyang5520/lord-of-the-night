@@ -7,6 +7,7 @@ script = ExtResource("1_miijx")
 id = "lord_of_thirst"
 display_name = "갈증의 군주"
 when = 1
+side = 0
 grade = 3
 tags = PackedStringArray("blood")
 value = 3.0

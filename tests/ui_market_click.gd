@@ -105,6 +105,33 @@ func _text(id: String) -> String:
 	return String(node.get("text")) if node != null else "(없음)"
 
 
+func _action() -> Button:
+	return _find("ShopAction") as Button
+
+
+func _have() -> String:
+	return (_find("ContractHave").get_node("Count") as Label).text
+
+
+## 맨 아래 단추 줄이 창 안에 있고 스크롤 칸이 남아 있음
+func _check_buttons(what: String) -> void:
+	var window: Rect2 = _find("ShopWindow").get_global_rect()
+	_check(window.encloses(_find("ShopButtons").get_global_rect()) and _find("ShopInfo").size.y > 100.0, "%s: 아래 단추 줄이 창 안" % what)
+
+
+## [의뢰] 탭에서 할 일이 없을 때 Enter: 금화 · 자원 · 의뢰 그대로
+func _enter_does_nothing(t: TerritoryLogic, what: String) -> void:
+	var before: Array = [t.gold, t.wood, t.plank, t.brick, t.shop.market.contract.duplicate()]
+	for pressed: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_ENTER
+		e.physical_keycode = KEY_ENTER
+		e.pressed = pressed
+		root.push_input(e)
+		await _frames(2)
+	_check(before == [t.gold, t.wood, t.plank, t.brick, t.shop.market.contract] and not ConfirmBox.is_open() and _action().disabled, "%s: Enter를 눌러도 아무 일 없음" % what)
+
+
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
@@ -143,9 +170,25 @@ func _run() -> void:
 	if not is_instance_valid(screen):
 		quit(1)
 		return
-	_check(_text("ContractText") == "상인의 제안: 사흘 안에 판자 30 → 금화 120" and not _find("MarketBand").visible, "사기 탭: 계약 카드 보임 · 시세 띠 없음 (%s)" % _text("ContractText"))
+	_check(screen.tab == "deal" and _text("ContractTitle") == "상인의 의뢰" and _text("ContractText") == "사흘 안에 판자 30 → 금화 120", "[의뢰] 탭으로 열림 (%s)" % _text("ContractText"))
+	_check(not _find("MarketBand").visible and not _find("ShopPrev").visible and not _find("ShopNext").visible and not _find("ShopName").visible, "[의뢰] 탭: 시세 띠 · ◀ ▶ · 물건 줄 없음")
+	_check(_have() == "가진 수  20 / 30" and _text("ShopDealTab") == "의뢰 •" and _text("ShopAction") == "받기 (Enter)" and screen._bubble == ShopScreen.LINES.deal_offer, "제안: 가진 수 · 탭 점 · [받기] · 상인 말")
+	var widths: Array = ["ShopDealTab", "ShopBuyTab", "ShopSellTab"].map(func(id: String) -> float: return _find(id).size.x)
+	_check(absf(widths.max() - widths.min()) <= 1.0 and widths.min() > 90.0, "탭 셋이 같은 너비 (%s)" % [widths])
+	_check_buttons("의뢰")
+	await _shot("market_deal")
+	await _press("ShopBuyTab")
+	_check(screen.tab == "buy" and not _find("ShopDealBox").is_visible_in_tree() and _find("ShopPrev").visible and _find("ShopName").visible, "[사기] 탭: 의뢰 안 보임 · 물건 줄 다시 보임")
+	_check(_text("ShopDealTab") == "의뢰 •", "다른 탭에서도 점")
+	screen.index = maxi(screen.entries().find_custom(func(e: Dictionary) -> bool: return e.kind == "gear"), 0)
+	t.gold = 0
+	screen.refresh()
+	await _frames(3)
+	_check_buttons("무기")
 	await _shot("market_buy")
+	t.gold = 300
 	await _press("ShopSellTab")
+	_check(not _find("ShopDealBox").is_visible_in_tree(), "[팔기] 탭: 의뢰 안 보임")
 	var band: RichTextLabel = _find("MarketBand") as RichTextLabel
 	_check(band.visible and band.get_parsed_text() == "상인이 찾는 것: 벽돌 ×1.8 · 철광석 ×1.5 · 강철 ×1.5  │  넘쳐 나는 것: 나무 ×0.6  │  2일 남음", "팔기 탭 띠: %s" % band.get_parsed_text())
 	var goods: Array = screen.entries().filter(func(e: Dictionary) -> bool: return e.kind == "resource")
@@ -166,18 +209,43 @@ func _run() -> void:
 	ConfirmBox.close_any()
 	await _frames(3)
 	print("[계약: 받기 → 넘기기]")
-	await _press("ContractAccept")
-	_check(m.accepted() and (_find("ContractDeliver") as Button).disabled and _find("ContractAbandon") != null, "받음 · 판자 20 / 30이라 [넘기기] 흐림 · [포기] 보임")
+	await _press("ShopDealTab")
+	_check(_find("ContractDecline").visible and not _find("ContractAbandon").visible, "제안: [거절]만")
+	await _press("ShopAction")
+	_check(screen.tab == "deal" and m.accepted() and _text("ContractTitle") == "받은 의뢰" and _action().disabled and _text("ShopAction") == "넘기기 (Enter)" and _find("ContractAbandon").visible and not _find("ContractDecline").visible, "받음 · 판자 20 / 30이라 [넘기기] 흐림 · [포기]만")
+	_check(_text("ShopWarn") == "판자 10개가 모자랍니다" and _text("ShopDealTab") == "의뢰", "붉은 줄 · 모자라면 점 없음 (%s)" % _text("ShopWarn"))
+	await _enter_does_nothing(t, "모자란 의뢰")
 	_check(_todo("ContractTodo") == "상인 계약 · 판자|20/30 · 2일", "할 일: %s" % _todo("ContractTodo"))
 	await _shot("market_accepted")
 	t.plank = 35
 	screen.refresh()
 	await _frames(2)
+	_check(_text("ShopDealTab") == "의뢰 •" and _text("ShopWarn") == "" and not _action().disabled, "다 모으면 점 · [넘기기] 켜짐")
+	await _press("ShopBuyTab")
+	await _press("ShopDealTab")
+	_check(screen._bubble == ShopScreen.LINES.deal_ready, "다 모은 채 탭을 열면 상인 말")
 	m.streak = 2
 	var gold: int = t.gold
-	await _press("ContractDeliver")
+	await _press("ShopAction")
 	_check(t.gold == gold + 120 and t.plank == 5 and m.regular and _text("ContractStreak") == "◆ 단골" and _find("ContractTodo") == null, "넘기기: 금화 +120 · 판자 −30 · 세 번째라 단골 · 할 일 줄 사라짐")
+	_check(screen.tab == "deal" and _text("ShopDealTab") == "의뢰" and _text("ContractText") == "이번 의뢰는 없습니다. 상인이 3일 뒤 새로 제안합니다.", "넘긴 뒤: 의뢰 탭 그대로 · 점 없음 (%s)" % _text("ContractText"))
+	await _enter_does_nothing(t, "빈 의뢰")
 	await _shot("market_regular")
+	print("[의뢰가 없는 까닭]")
+	var kept: Array = t.buildings.duplicate()
+	t.buildings.assign(kept.filter(func(b: Dictionary) -> bool: return not MarketLogic.MAKERS.values().has(b.id)))
+	screen.refresh()
+	_check(_text("ContractText").begins_with("상인은 만든 물건만 맡깁니다."), "만드는 건물이 없음: %s" % _text("ContractText"))
+	await _enter_does_nothing(t, "만드는 건물 없음")
+	_check_buttons("만드는 건물 없음")
+	t.buildings.assign(kept)
+	var start: int = m.start_day
+	m.start_day = -1
+	screen.refresh()
+	_check(_text("ContractText") == "상인이 내일 아침부터 의뢰를 가져옵니다." and not _find("ContractStreak").visible, "시세가 아직 없음")
+	await _enter_does_nothing(t, "시세 없음")
+	m.start_day = start
+	screen.refresh()
 	print("[포기 · 거절]")
 	m.contract = {"item": "plank", "qty": 30, "reward": 145, "deadline_day": 8, "state": "accepted"}
 	screen.refresh()

@@ -7,6 +7,7 @@ script = ExtResource("1_5q6v2")
 id = "cold_gaze"
 display_name = "차가운 눈빛"
 when = 1
+side = 0
 tags = PackedStringArray("dominion")
 value = 5.0
 effect_text = "전투 시작 때 가장 강한 적 1명 약화 5초"
