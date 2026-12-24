@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_0u3jn"]
+
+[resource]
+script = ExtResource("1_0u3jn")
+id = "steel_forge"
+display_name = "강철 단조"
+glyph = "단"
+row = 6
+col = 0.26
+lane_row = 1
+step = 6
+parents = PackedStringArray("smelting")
+opens_building = PackedStringArray()
+opens_upgrade = "steel_weapons"
+cost = {
+"gold": 30,
+"ore_husk": 4
+}
+hours = 22
+lab_level = 2
+note = "강철 무기 3종 (C-280)"

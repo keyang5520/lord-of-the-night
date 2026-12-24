@@ -729,13 +729,19 @@ func _run() -> void:
 	scene._t.stone += 100
 	scene._t.buildings.append({"uid": scene._t.next_uid, "id": "smithy", "pos": _o + Vector2i(20, 26), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	scene._t.next_uid += 1
+	scene._t.gain("ore", 2)  # 철 칼 재료 (C-280)
+	scene._t.book.seat_best(scene._t.smithy())  # 주인이 있어야 만듦 (C-281)
 	scene._refresh()
 	await _click(_cell(grid, Vector2(21.4, 27.4)))
 	await process_frame
-	var craft: Button = _find_button(scene._side, "철 칼")
-	_check(craft != null and not craft.disabled, "대장간 클릭 → 「철 칼」 제작 버튼")
-	await _press(craft)
+	await _press(_find_button(scene._side, "제작하기"))  # 대장간 창 (C-278)
+	await process_frame
+	var craft: Button = scene.find_child("SmithyAction", true, false) as Button
+	_check(craft != null and not craft.disabled and scene._smithy_screen.current().id == "iron_blade", "대장간 클릭 → [제작하기] → 창에서 「철 칼」")
+	await _click(craft.get_global_rect().get_center())
 	_check(scene._t.orders.size() == 1, "철 칼 주문")
+	scene._smithy_screen.close()
+	await process_frame
 	scene.show_day_report = true  # 창 없이 바로 넘어가면 장면이 바뀜 → 창을 띄워 두고 봄
 	scene._start_day()
 	await process_frame

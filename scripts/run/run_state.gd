@@ -2488,8 +2488,9 @@ func exclusive_block_reason(data: ExclusiveData) -> String:
 		return "%s 필요: %s" % [data.core, data.core_from]
 	if not _has_named(data.owner):
 		return "%s 아직 합류하지 않음" % BattleTypes.josa(data.owner_name, "이", "가")
-	if territory == null or territory.smithy().is_empty():
-		return "대장간이 필요"
+	var no_smith: String = territory.smithy_block() if territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	if no_smith != "":
+		return no_smith
 	for key: String in data.cost:
 		if territory.available(key) < int(data.cost[key]):
 			return "%s 부족 (%d 필요)" % [TerritoryLogic.resource_name(key), int(data.cost[key])]
@@ -2520,12 +2521,15 @@ func enhance_gold(g: Dictionary) -> int:
 
 func enhance_block_reason(g: Dictionary) -> String:
 	var rules: TerritoryRules = _territory_rules()
-	if territory == null or territory.smithy().is_empty():
-		return "대장간이 필요"
+	var no_smith: String = territory.smithy_block() if territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	if no_smith != "":
+		return no_smith
 	if gear_data(g).slot == EquipmentData.Slot.ACCESSORY:
 		return "장신구는 강화 없음"
 	if g.plus >= rules.enhance_max:
 		return "최대 +%d" % rules.enhance_max
+	if not territory.research.upgrade_open("smithy_enhance"):  # 연구 「담금질」 (C-280)
+		return territory.research.need_text("smithy_enhance")
 	if territory.items.get("temper_stone", 0) < 1:
 		return "강화석 부족"
 	if territory.gold < enhance_gold(g):
@@ -2549,26 +2553,29 @@ func enhance(uid: int) -> String:
 				and gear_data(g).slot == EquipmentData.Slot.WEAPON:  # 볼크 감독 걸작: 무기 강화 하루 1번 +1 더 (C-052)
 			g.plus += 1
 			territory.masterwork_day = territory.day
-			return "강화 성공 + 볼크의 걸작! %s (확률 %d%%)" % [gear_name(g), roundi(chance * 100)]
-		return "강화 성공! %s (확률 %d%%)" % [gear_name(g), roundi(chance * 100)]
+			return "강화 성공 + 볼크의 걸작! %s" % gear_name(g)
+		return "강화 성공! %s" % gear_name(g)
 	g.fails += 1
 	return "강화 실패… (확률 %d%%, 다음엔 +%d%%p)" % [roundi(chance * 100), roundi(g.fails * _territory_rules().enhance_fail_bonus * 100)]
 
 
 func element_block_reason(g: Dictionary, element: String) -> String:
 	var rules: TerritoryRules = _territory_rules()
-	if territory == null or territory.smithy().is_empty():
-		return "대장간이 필요"
+	var no_smith: String = territory.smithy_block() if territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	if no_smith != "":
+		return no_smith
 	if gear_data(g).slot != EquipmentData.Slot.WEAPON:
 		return "무기만"
 	if g.plus < rules.element_min_plus:
 		return "+%d부터" % rules.element_min_plus
+	if not territory.research.upgrade_open("weapon_element"):  # 연구 「속성 새김」 (C-280)
+		return territory.research.need_text("weapon_element")
 	var cost: String = rules.element_costs[element]
 	var item: String = cost.get_slice(":", 0)
 	var amount: int = int(cost.get_slice(":", 1))
 	var have: int = territory.blood if item == "blood" else territory.items.get(item, 0)
 	if have < amount:
-		return "%s %d 필요" % ["피" if item == "blood" else item, amount]
+		return "%s %d 필요" % [TerritoryLogic.resource_name(item), amount]
 	return ""
 
 
@@ -5400,6 +5407,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		var rules: TerritoryRules = load("res://data/territory/rules.tres")
 		run.territory = TerritoryLogic.from_dict(map, rules, saved) if not saved.is_empty() else TerritoryLogic.new(map, rules)
 		run.territory.rng.randomize()
+		if not saved.is_empty() and not bool(Dictionary(saved.get("research", {})).get("smithy_research", false)):  # 대장간 연구 (C-280) 전의 저장: 하던 것은 끝난 연구로 (한 번)
+			run.territory.research.from_before_smithy(run.territory, run.gear)
 		run._wire_board()
 	run._link_edicts()
 	for key: String in d.get("exp", {}):

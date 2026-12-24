@@ -122,6 +122,9 @@ func _run() -> void:
 	_check(not is_instance_valid(scene._map_scene) and scene._land_fx.is_empty(), "건너뛰기 → 바로 넓어진 땅")
 
 	print("[18:00 갈림길 → 걸어 나감 → 밤 지도]")
+	var goer: String = gs.run.add_hunter(2, "archer", "브람", "h_bram")  # 이름 있는 동료 둘, 한 명만 파티 (C-279)
+	var stayer: String = gs.run.add_hunter(1, "warrior", "브란", "h_brann")
+	gs.run.sync_companions_to_territory()
 	scene._fast_to_dusk()
 	await _frames(3)
 	gs.first_guide.clear()
@@ -129,6 +132,13 @@ func _run() -> void:
 	await _close_story(scene)
 	scene._report_box.visible = false
 	_check(scene.gate_lit(), "횃불이 켜짐")
+	gs.run.party_pick.assign([goer])
+	var who: Array = gs.run.next_party().map(func(u: UnitData) -> String: return u.id)
+	_check(who.has(goer) and not who.has(stayer), "(준비) 한 명만 파티 %s" % [who])
+	scene._refresh()
+	await _frames(5)
+	var bodies: Dictionary = scene._people._bodies
+	_check(bodies.has("h:" + goer) and bodies.has("h:" + stayer), "출정 전: 영지에 동료 둘 다 보임")
 	await _click(_cross_point(scene))
 	_check(ConfirmBox.is_open(), "갈림길 → 확인 창")
 	var yes: Button = ConfirmBox.current.find_child("PortalYes", true, false) if ConfirmBox.is_open() else null
@@ -136,6 +146,11 @@ func _run() -> void:
 		yes.pressed.emit()
 	await _frames(5)
 	_check(is_instance_valid(scene._departure) and current_scene == scene, "[예] → 바로 넘어가지 않고 걸어 나감")
+	scene._people.queue_redraw()
+	await _frames(2)
+	bodies = scene._people._bodies
+	_check(not bodies.has("h:" + goer) and bodies.has("h:" + stayer), "연출 중: 나가는 동료는 영지 쪽 그림이 없음 · 남는 동료는 그대로 (C-279)")
+	_check(scene._t.logistics.agents.has("h:" + goer), "영지 기록 (agents)은 그대로")
 	var minute: float = scene._minute
 	await _frames(5)
 	_check(scene._minute == minute, "걷는 동안 시계가 멈춤")

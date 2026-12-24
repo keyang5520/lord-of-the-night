@@ -261,8 +261,8 @@ static func _ledger(t: TerritoryLogic, d: Dictionary) -> void:
 		p.grade = "skilled"
 		p.paid = true
 		left -= 1
-	for b: Dictionary in t.buildings:  # 징세소 서기 한 명은 앉혀 둠 (내일 장부에 세금 줄이 보이게)
-		if String(b.id) == "tax_office":
+	for b: Dictionary in t.buildings:  # 징세소 서기 (내일 장부에 세금 줄이 보이게) · 대장장이 (바로 만들어 볼 수 있게, C-281) 한 명씩은 앉혀 둠
+		if String(b.id) in ["tax_office", "smithy"]:
 			t.book.seat_best(b)
 
 

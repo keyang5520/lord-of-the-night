@@ -84,6 +84,8 @@ var _vault_screen: VaultWindow
 var _cellar: CellarView
 var _in_cellar: bool = false
 var _research_screen: ResearchWindow
+## 대장간 창 (C-278)
+var _smithy_screen: SmithyScreen
 var _wall_box: PanelContainer
 var _cellar_exit: Button
 ## 지도 위 연출 「관과 책상」 (C-154)
@@ -148,6 +150,8 @@ const SIGN_POS := Vector2(-1.8, -0.6)
 const SIGN_CELLS := Vector2(2.5, 1.4)
 ## 영지를 떠나는 중 (다음 프레임에 화면이 바뀜): 그동안 시계 · 저녁 순서를 멈춤
 var _leaving: bool = false
+## 출정 연출로 걸어 나가는 파티 id (C-279): 영지 쪽 그림을 안 그림. 연출 뒤 장면이 바뀌므로 비우지 않음
+var _leaving_ids: PackedStringArray = []
 var _fx: FestivalFx
 ## 새벽까지 넘길 때 배속 (게임 분 / 실제 초 · 배속 1 기준)
 const DAWN_SKIP_SPEED: float = 120.0
@@ -160,7 +164,7 @@ var _day_done: bool = false
 var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
-## 오른쪽 창: "" 없음 / "workshop" 강화·속성 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249) / "sup:<id>" 감독관 상태창 (C-276)
+## 오른쪽 창: "" 없음 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249) / "sup:<id>" 감독관 상태창 (C-276)
 ## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
 ## 영지민 관리창 (C-107): _side_view == "residents"일 때 보임. 거르기는 아래 _resident_filter
@@ -177,7 +181,7 @@ var _storage_on: bool = false
 
 ## 저장소 현황 오버레이를 그리나: 기본은 Tab을 누르는 동안, ≡ 설정 「토글」이면 한 번 눌러 켜고 끔
 func storage_overlay_on() -> bool:
-	if is_instance_valid(_shop_screen):  # 상점 화면에선 Tab = 사기 ↔ 팔기 (C-086)
+	if is_instance_valid(_shop_screen) or is_instance_valid(_smithy_screen):  # 상점 · 대장간 창에선 Tab = 탭 넘기기 (C-086 · C-278)
 		return false
 	return _storage_on if bool(_pref("storage_toggle", false)) else Input.is_action_pressed("storage_overlay")
 
@@ -1093,13 +1097,15 @@ func _opening_replay() -> void:
 				GameState.first_guide.stop_ring()
 				_lord_menu.open_gear("lord", "accessory", uid)
 			return
-		"p_necklace":  # 다 지은 대장간 창으로 (C-264)
+		"p_necklace":  # 다 지은 대장간의 [동료 전용] 탭을 바로 (C-264 · C-278)
 			if not _t.smithy().is_empty():
 				GameState.first_guide.stop_ring()
-				_focus_building(int(_t.smithy().uid))
-				await get_tree().process_frame
-				await get_tree().process_frame
-				_scroll_to_exclusives()
+				if _t.smithy_block() == "":
+					open_smithy("exclusive")
+				else:  # 주인부터 앉힘 (C-281)
+					_seat_smith()
+					if GameState.guide_is_on():
+						GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], _guide.ring_seat(int(_t.smithy().uid), "OwnerSlot"))
 			return
 		"p_edict":
 			if _can_open_lord_window():
@@ -1831,9 +1837,9 @@ func open_vault() -> void:
 	layer.add_child(_vault_screen)
 
 
-## 영지 위 가운데 창이 열려 있나 (금고 · 의뢰 게시판 · 창고 · 일지 · 퀘스트 보상 · 낮 지도): 시계 멈춤 · 키는 그 창이
+## 영지 위 가운데 창이 열려 있나 (금고 · 의뢰 게시판 · 창고 · 대장간 · 일지 · 퀘스트 보상 · 낮 지도): 시계 멈춤 · 키는 그 창이
 func _windows_up() -> bool:
-	return is_instance_valid(_vault_screen) or is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward) or is_instance_valid(_research_screen) or is_instance_valid(_map_scene) or is_instance_valid(_day_map)
+	return is_instance_valid(_vault_screen) or is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward) or is_instance_valid(_research_screen) or is_instance_valid(_smithy_screen) or is_instance_valid(_map_scene) or is_instance_valid(_day_map)
 
 
 ## 저절로 나오는 것 (연출 · 사자 · 상인 · 유품 글 장면)을 지금 시작해도 되나 (C-231): 창 · 연출 · 안내 (대화창 · 고리 · 기다리는 줄) · 하는 일이 하나도 없을 때만
@@ -2087,6 +2093,42 @@ func open_research() -> void:
 		_research_screen = null
 		_refresh())
 	layer.add_child(_research_screen)
+
+
+## 대장간 창 (C-278): 가운데 큰 창 (시계 멈춤). 여는 곳 = 대장간 건물 창 [제작하기] · 할 일 「송곳니 목걸이」 (전용 탭)
+func open_smithy(tab: String = "gear") -> void:
+	if _windows_up() or _t.smithy().is_empty():
+		return
+	_hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_smithy_screen = SmithyScreen.new()
+	_smithy_screen.setup(_t, _run, tab, order_end(), _day_done)
+	_smithy_screen.changed.connect(_refresh)
+	_smithy_screen.closed.connect(func() -> void:
+		layer.queue_free()
+		_smithy_screen = null
+		_refresh())
+	_smithy_screen.made_exclusive.connect(func(data: ExclusiveData) -> void:  # 창을 닫고 그 동료의 상태창으로 (C-264)
+		_smithy_screen.close()
+		_log("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
+		_refresh()
+		_show_exclusive(data))
+	_smithy_screen.seat_wanted.connect(func() -> void:
+		_smithy_screen.close()
+		_seat_smith())
+	layer.add_child(_smithy_screen)
+
+
+## 대장간 건물 창을 열고 빈 주인 칸 「+」를 깜빡임 (C-281)
+func _seat_smith() -> void:
+	var b: Dictionary = _t.smithy()
+	if b.is_empty():
+		return
+	_flash_if_seats(b)
+	_focus_building(int(b.uid))
+	_select_scroll.scroll_vertical = 0  # [제작하기]까지 굴려 둔 창이어도 맨 위의 「+」가 보이게
 
 
 ## 무너진 벽 작은 창 (C-202): 영지 2단계로 승급하면 저절로 치워진다는 한 줄만 (값 · 버튼 없음)
@@ -2700,6 +2742,7 @@ func _play_departure(then: Callable) -> void:
 	var ids: PackedStringArray = []
 	for unit in _run.next_party():
 		ids.append(unit.id)
+	_leaving_ids = ids
 	var layer := CanvasLayer.new()
 	layer.layer = 24
 	add_child(layer)
@@ -3153,9 +3196,6 @@ func _refresh_side() -> void:
 			continue
 		_side.remove_child(child)  # 새 줄이 같은 이름(ResidentRow_n)을 쓰게 바로 뺌
 		child.queue_free()
-	if _side_view == "workshop":
-		_workshop_view()
-		return
 	if _side_view == "residents":  # 가운데 관리창 (C-107)이 보여 줌: 오른쪽 창은 비움
 		return
 	if _side_view.begins_with("resident:"):
@@ -3759,72 +3799,17 @@ func _storage_section(b: Dictionary) -> void:
 			_side_label("원료가 없어 쉬는 중", 13)
 
 
+## 대장간 건물 창 (C-278): 만들기 · 강화는 모두 대장간 창에서. 여기는 여는 단추와 만드는 중 한 줄만
 func _smithy_section() -> void:
-	_exclusive_section()
-	var grade: int = _t.craft_grade()
-	_side_label("제작 — 오늘 주문 %d/%d · 만들어질 등급: %s%s" % [_t.orders.size(), _t.max_orders(),
-		["", "일반", "고급", "희귀", "유니크"][grade], "" if grade > BattleTypes.Grade.COMMON else " (볼크를 배치하면 고급)"], 14)
-	var done_at: String = "오늘 밤 완성" if _run != null and _run.manual_bedtime() else "새벽에 완성"
-	for order in _t.orders:
-		_side_label("  · 주문: %s (%s)" % ["도구" if String(order.id) == "tool" else (load("res://data/equipment/%s.tres" % order.id) as EquipmentData).display_name, done_at], 12)
-	for data in _t.craft_recipes():
-		var cost: Dictionary = _t.craft_cost(data)
-		var parts: PackedStringArray = [TerritoryLogic.cost_text(cost)]
-		var stat: String = "공격 +%d" % data.attack if data.slot == EquipmentData.Slot.WEAPON else "HP +%d · 방어 +%d" % [data.hp, data.defense]
-		var reason: String = _t.craft_block_reason(data)
-		var button := Button.new()
-		button.text = "%s (%s) — %s%s" % [data.display_name, stat, ", ".join(parts), " (%s)" % reason if reason != "" else ""]
-		button.disabled = reason != "" or _day_done
-		button.pressed.connect(func() -> void:
-			_t.order_craft(data)
-			_refresh())
-		_side.add_child(button)
-	var tool_reason: String = _t.tool_block_reason()
-	var tool_button := Button.new()
-	tool_button.name = "ToolOrder"
-	tool_button.text = "도구 (채집 +%d%%, 지금 %d개) — %s%s" % [roundi(_t.rules.tool_gather_bonus * 100), int(_t.items.get("tool", 0)), TerritoryLogic.cost_text(_t.tool_cost()), " (%s)" % tool_reason if tool_reason != "" else ""]
-	tool_button.disabled = tool_reason != "" or _day_done
-	tool_button.pressed.connect(func() -> void:
-		_t.order_tool()
-		_refresh())
-	_side.add_child(tool_button)
-	var workshop := Button.new()
-	workshop.text = "장비 강화 · 속성 부여 ▸"
-	workshop.pressed.connect(func() -> void:
-		_side_view = "workshop"
-		_refresh())
-	_side.add_child(workshop)
-
-
-## 동료 전용 아이템 (C-264): 재료를 얻은 뒤 한 번 만들면 그 동료에게 바로 끼워짐
-func _exclusive_section() -> void:
-	var list: Array[ExclusiveData] = _run.exclusive_list() if _run != null else ([] as Array[ExclusiveData])
-	if list.is_empty():
-		return
-	_side_label("동료 전용 아이템 (한 번 만들면 바로 끼워짐)", 14)
-	_side.get_child(-1).name = "ExclusiveTitle"
-	for data in list:
-		var made: bool = _run.exclusive_made(data.owner)
-		var reason: String = _run.exclusive_block_reason(data)
-		var button := Button.new()
-		button.name = "Craft_" + data.id
-		button.icon = _double_icon(data.icon())
-		button.expand_icon = false
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size = Vector2(300, 0)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s · %s — %s" % [data.owner_name, data.display_name, "끼고 있음" if made else "%s 1, %s%s" % [data.core, TerritoryLogic.cost_text(data.cost), " (%s)" % reason if reason != "" else ""]]
-		button.tooltip_text = data.effect
-		button.disabled = reason != "" or _day_done
-		button.pressed.connect(func() -> void:
-			if _run.craft_exclusive(data):
-				_log("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
-				_refresh()
-				_show_exclusive(data)
-				return
-			_refresh())
-		_side.add_child(button)
-		_side_label("  " + data.effect, 12)
+	var open := Button.new()
+	open.name = "SmithyOpen"
+	open.text = "제작하기"
+	open.custom_minimum_size = Vector2(0, 40)
+	CozyTheme.style_button(open, CozyTheme.MINT)
+	open.pressed.connect(open_smithy)
+	_side.add_child(open)
+	if not _t.orders.is_empty():
+		_side_label("만드는 중: %s (%s)" % [SmithyScreen.order_names(_t), "오늘 밤 완성" if _run != null and _run.manual_bedtime() else "새벽에 완성"], 13)
 
 
 ## 방금 만든 전용 아이템이 끼워진 것을 보여 줌 (C-264): 주인의 상태창을 「전용」 칸으로 열고 그 칸에 빛줄기
@@ -3834,61 +3819,6 @@ func _show_exclusive(data: ExclusiveData) -> void:
 			_lord_menu.open_gear(String(h.id), "armor")
 			_lord_menu.status.stage.beam("armor")
 			return
-
-
-## 16px 그림을 정확히 2배로 (단추 안에서 글자보다 작아 보이지 않게)
-func _double_icon(source: Texture2D) -> Texture2D:
-	if source == null:
-		return null
-	var image: Image = source.get_image()
-	image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
-	return ImageTexture.create_from_image(image)
-
-
-## 대장간 창을 전용 아이템 줄까지 내림
-func _scroll_to_exclusives() -> void:
-	var line: Control = _side.get_node_or_null("ExclusiveTitle")
-	var box: Node = _side
-	while box != null and not box is ScrollContainer:
-		box = box.get_parent()
-	if line != null and box != null:
-		(box as ScrollContainer).scroll_vertical = int(line.position.y)
-
-
-## 강화·속성 (equipment.md 5장)
-func _workshop_view() -> void:
-	_side_label("장비 강화 · 속성", 20)
-	_side_label("강화석 %d · 금화 %d · 피 %d" % [_t.items.get("temper_stone", 0), _t.gold, _t.blood], 13)
-	if _last_result != "":
-		_side_label(_last_result, 13)
-	for g in _run.gear:
-		var data: EquipmentData = RunState.gear_data(g)
-		if data.slot == EquipmentData.Slot.ACCESSORY:
-			continue
-		_side_label(_run.gear_name(g), 14)
-		var reason: String = _run.enhance_block_reason(g)
-		var up := Button.new()
-		up.text = "  강화 +%d → +%d (확률 %d%%, 강화석 1 · 금화 %d)%s" % [g.plus, g.plus + 1, roundi(_run.enhance_chance(g) * 100),
-			_run.enhance_gold(g), " (%s)" % reason if reason != "" else ""]
-		up.disabled = reason != ""
-		up.pressed.connect(func() -> void:
-			_last_result = _run.enhance(g.uid)
-			_refresh())
-		_side.add_child(up)
-		if data.slot == EquipmentData.Slot.WEAPON:
-			var row := HFlowContainer.new()
-			for element in ["fire", "silver", "dark"]:
-				var why: String = _run.element_block_reason(g, element)
-				var button := Button.new()
-				button.text = "%s%s" % [BattleTypes.element_name(BattleTypes.ELEMENT_IDS[element]), "" if why == "" else " (%s)" % why]
-				button.disabled = why != ""
-				button.pressed.connect(func() -> void:
-					_run.add_element(g.uid, element)
-					_last_result = "%s에 %s 속성" % [_run.gear_name(g), BattleTypes.element_name(BattleTypes.ELEMENT_IDS[element])]
-					_refresh())
-				row.add_child(button)
-			_side.add_child(row)
-	_back_button()
 
 
 # ── 성 · 영지민 · 감옥 · 서약 (residents.md · dungeon.md · thralls.md) ──
@@ -4611,15 +4541,6 @@ func _show_audience() -> void:
 			_refresh())
 		_report_box.add_child(button)
 	_report_box.visible = true
-
-
-func _back_button() -> void:
-	var back := Button.new()
-	back.text = "◂ 돌아가기"
-	back.pressed.connect(func() -> void:
-		_side_view = ""
-		_refresh())
-	_side.add_child(back)
 
 
 func _item_name(item_id: String) -> String:
@@ -6554,6 +6475,8 @@ class PeopleLayer extends Control:
 			if not key.begins_with("h:"):
 				continue
 			var hagent: Dictionary = lg.agents[key]
+			if scene._leaving_ids.has(String(hagent.who.id)):  # 출정 연출 (C-279): 걸어 나가는 그림은 DepartureFx가 그림
+				continue
 			var hrow: Dictionary = {"key": key, "hunter": hagent.who, "agent": hagent, "at": _walk_pos(hagent), "mode": "walk" if not (hagent.path as Array).is_empty() else "stand",
 				"salt": 7919 + absi(key.hash()) % 997}
 			rows.append(hrow)

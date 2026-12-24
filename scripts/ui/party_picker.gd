@@ -115,7 +115,7 @@ func build() -> void:
 	if run.hunter_list.is_empty():
 		var none: Label = _note("아직 동료가 없습니다", Color(1, 1, 1, 0.8))
 		none.name = "PartyEmpty"
-		_note("동료: 길드가 있으면 갈림길 면접에 지원자로", Color(1, 1, 1, 0.6))
+		_note("동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", Color(1, 1, 1, 0.6))
 	else:
 		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
 		var grid := GridContainer.new()

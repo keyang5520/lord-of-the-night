@@ -182,7 +182,7 @@ func _empty(rows: VBoxContainer) -> void:
 	rows.add_child(none)
 	var how := Label.new()
 	how.name = "CompanionsHow"
-	how.text = "동료: 길드가 있으면 갈림길 면접에 지원자로" if kind == "hunter" else "감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득"
+	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득"
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.add_theme_font_size_override("font_size", 13)
 	how.add_theme_color_override("font_color", CozyTheme.INK2)

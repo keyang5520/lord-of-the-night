@@ -254,13 +254,13 @@ steps = Array[Dictionary]([{
 "title": "이빨을 벼릴 곳"
 }, {
 "chapter": 5,
-"goal": "대장간에서 브람의 송곳니 목걸이 만들기",
+"goal": "대장간에 한 명 앉히고 브람의 송곳니 목걸이 만들기",
 "id": "p_necklace",
 "night": false,
 "reward": {},
 "reward_text": "브람 전용 아이템",
 "ring": "",
-"sebas": "대장간이 다 되면 눌러 보시지요. 만들면 사냥꾼이 바로 목에 겁니다.",
+"sebas": "대장간에 사람부터 하나 앉히시지요. 망치는 혼자 움직이지 않습니다. 만들면 사냥꾼이 바로 목에 겁니다.",
 "title": "송곳니 목걸이"
 }, {
 "chapter": 5,

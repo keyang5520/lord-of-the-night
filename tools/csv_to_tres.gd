@@ -1291,7 +1291,7 @@ func _make_research(rows: Array) -> void:
 			if not building_ids.has(b):
 				_error("연구 %s: 건물 '%s'가 없음" % [row.id, b])
 		r.opens_upgrade = row.opens_upgrade
-		if not r.opens_upgrade in ["", "steel_upgrades", "clinic_lv2"]:
+		if not r.opens_upgrade in ["", "steel_upgrades", "clinic_lv2", "smithy_enhance", "steel_weapons", "weapon_element"]:
 			_error("연구 %s: 모르는 업그레이드 '%s'" % [row.id, r.opens_upgrade])
 		for entry in String(row.effect).split("|", false):
 			r.effect[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))

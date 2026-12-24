@@ -1,7 +1,7 @@
 id,name,slot,group,tier,grade,atk,hp,def,option,source,cost_gold,cost_materials,note
-iron_blade,철 칼,weapon,melee,1,common,3,0,0,,smithy,40,steel:2,1단계는 볼크의 고철로 대체 가능
-iron_bow,철 활,weapon,ranged,1,common,3,0,0,,smithy,40,steel:1|hide:1,
-iron_focus,철 마법 도구,weapon,magic,1,common,3,0,0,,smithy,40,steel:2,버퍼는 장부 모양
+iron_blade,철 칼,weapon,melee,1,common,3,0,0,,smithy,40,ore:2,1단계는 볼크의 고철로 대체 가능
+iron_bow,철 활,weapon,ranged,1,common,3,0,0,,smithy,40,ore:1|hide:1,
+iron_focus,철 마법 도구,weapon,magic,1,common,3,0,0,,smithy,40,ore:2,버퍼는 장부 모양
 steel_blade,강철 칼,weapon,melee,2,common,6,0,0,,smithy,90,steel:4,
 steel_bow,강철 활,weapon,ranged,2,common,6,0,0,,smithy,90,steel:3|hide:2,
 steel_focus,강철 마법 도구,weapon,magic,2,common,6,0,0,,smithy,90,steel:3,

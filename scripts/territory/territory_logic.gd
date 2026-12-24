@@ -744,7 +744,6 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops))
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 모험가", "%d명" % at.call(rules.guild_slots))
-			add.call("hold", "둘 수 있는 모험가", "%d명" % at.call(rules.guild_hold))
 		"hunting_lodge":
 			add.call("lodge", "모험가 칸", "%d" % at.call(rules.lodge_seats))
 			add.call("make", "생산", "×%s" % String.num(1.0 + level_step(id) * up, 2))
@@ -2017,19 +2016,27 @@ func smithy() -> Dictionary:
 	return {}
 
 
+## 대장간에서 지금 아무것도 못 만드는 까닭 ("" = 됨, C-281): 다 지은 대장간 + 주인 칸에 앉은 영지민. 만들기 · 강화 · 속성 · 전용 아이템이 모두 씀
+func smithy_block() -> String:
+	var b: Dictionary = smithy()
+	if b.is_empty():
+		return "대장간이 필요"
+	return "" if has_owner(b) else "대장간에 일할 사람이 없습니다"
+
+
 func smithy_efficiency() -> float:
 	var b: Dictionary = smithy()
 	return efficiency(b) if not b.is_empty() else 0.0
 
 
 ## 지금 만들 수 있는 장비 (대장간 제작, 재질 단계 ≤ 영지 단계)
-## 무기 재질 (C-056): 1 철 · 2 강철 = 제련소가 있어야 · 3 드워프강 = 화덕장이 명품 또는 드워프식 용광로
+## 무기 재질 (C-056): 1 철 · 2 강철 = 제련소 + 연구 「강철 단조」 (C-280) · 3 드워프강 = 화덕장이 명품 또는 드워프식 용광로
 func material_open(tier: int) -> bool:
 	match tier:
 		1:
 			return true
 		2:
-			return count_built("smelter") > 0
+			return count_built("smelter") > 0 and research.upgrade_open("steel_weapons")
 		3:
 			return masterwork_of("smelter") >= 1.0 or count_built("blast_furnace") > 0
 	return false
@@ -2058,13 +2065,32 @@ func craft_lantern() -> bool:
 	return true
 
 
+## 재질이 안 열린 까닭 ("" = 열림, C-280). 강철은 연구가 먼저
+func craft_lock_reason(data: EquipmentData) -> String:
+	if material_open(data.tier):
+		return ""
+	if data.tier == 2:
+		return research.need_text("steel_weapons") if not research.upgrade_open("steel_weapons") else "제련소가 필요"
+	return "아직 벼릴 수 없는 재질"
+
+
+## 지금 만들 수 있는 무기
 func craft_recipes() -> Array[EquipmentData]:
+	return _smithy_weapons(func(data: EquipmentData) -> bool: return material_open(data.tier))
+
+
+## 대장간 창 목록: 만들 수 있는 무기 + 잠긴 강철 (다음 목표가 보이게, C-280). 드워프강은 열렸을 때만
+func craft_list() -> Array[EquipmentData]:
+	return _smithy_weapons(func(data: EquipmentData) -> bool: return data.tier == 2 or material_open(data.tier))
+
+
+func _smithy_weapons(shown: Callable) -> Array[EquipmentData]:
 	var list: Array[EquipmentData] = []
 	for file_name in DirAccess.get_files_at("res://data/equipment/"):
 		var path: String = "res://data/equipment/" + file_name.trim_suffix(".remap")
 		if path.ends_with(".tres"):
 			var data: EquipmentData = load(path)
-			if data.source == "smithy" and data.slot == EquipmentData.Slot.WEAPON and material_open(data.tier):  # 무기만 (갑옷 없음, C-056)
+			if data.source == "smithy" and data.slot == EquipmentData.Slot.WEAPON and shown.call(data):  # 무기만 (갑옷 없음, C-056)
 				list.append(data)
 	list.sort_custom(func(a: EquipmentData, b: EquipmentData) -> bool: return a.tier < b.tier or (a.tier == b.tier and a.id < b.id))
 	return list
@@ -2092,8 +2118,10 @@ func max_orders() -> int:
 
 
 func craft_block_reason(data: EquipmentData) -> String:
-	if smithy().is_empty():
-		return "대장간이 필요"
+	if smithy_block() != "":
+		return smithy_block()
+	if craft_lock_reason(data) != "":  # 연구 · 제련소 까닭이 주문 수 · 재료보다 먼저 (C-280)
+		return craft_lock_reason(data)
 	if orders.size() >= max_orders():
 		return "오늘 주문은 %d개까지" % max_orders()
 	var cost: Dictionary = craft_cost(data)
@@ -2127,8 +2155,8 @@ func tool_cost() -> Dictionary:
 
 
 func tool_block_reason() -> String:
-	if smithy().is_empty():
-		return "대장간이 필요"
+	if smithy_block() != "":
+		return smithy_block()
 	if orders.size() >= max_orders():
 		return "오늘 주문은 %d개까지" % max_orders()
 	for key: String in rules.tool_cost:

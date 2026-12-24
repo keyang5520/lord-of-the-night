@@ -1,7 +1,7 @@
 class_name DarkMerchantLogic
 extends ShopLogic
 ## 어둠의 상인 「검은 마차」 (C-099 9장): 8일부터 밤에 성을 나설 때 가끔 성 칸에 핀. 상점 화면을 다시 씀 (사기만, 어두운 색).
-## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (★2 감독 · 모험가, 15일부터 ★3) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
+## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (감독관 ★2, 15일부터 ★3 · C-277) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
 ## (+ 15일부터 10% 명인 계약서, C-099 ⑧). 사람 · 노예를 사면 의심 +3. 웹으로 치면 같은 상점 컴포넌트에 다른 데이터 소스.
 
 ## 마지막으로 들른 밤 (그 뒤 2밤은 안 옴) · 칸을 채운 밤
@@ -59,7 +59,7 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 		e.confirm = true
 		stock.append(e)
 	var star: int = 3 if day >= r.dark_star3_day and rng.randf() < 0.5 else 2  # 사람 1
-	var who: String = "sup" if rng.randf() < 0.5 else "hunter"
+	var who: String = "sup" if rng.randf() < 0.5 or RunState.named_only() else "hunter"  # 모험가는 밤에 구해서만 (C-277). 주사위는 그대로 굴림
 	var person: Dictionary = _entry("person", who, 1, r.dark_person_gold[star - 2], 1, false)
 	person.star = star
 	person.blood = r.dark_person_blood[star - 2]
@@ -204,7 +204,10 @@ func load_dict(d: Dictionary) -> void:
 	cart_day = int(d.get("cart_day", -1))
 	stock.clear()
 	for e: Dictionary in d.get("stock", []):
-		var entry: Dictionary = _entry(String(e.kind), String(e.id), int(e.amount), int(e.price), int(e.count), false, int(e.get("grade", 0)))
+		var id: String = String(e.id)
+		if String(e.kind) == "person" and id == "hunter" and RunState.named_only():  # 옛 저장에 진열된 모험가 칸은 감독관으로 (C-277)
+			id = "sup"
+		var entry: Dictionary = _entry(String(e.kind), id, int(e.amount), int(e.price), int(e.count), false, int(e.get("grade", 0)))
 		entry.left = int(e.get("left", e.count))
 		for key: String in ["person", "star", "blood", "confirm"]:
 			if e.has(key):

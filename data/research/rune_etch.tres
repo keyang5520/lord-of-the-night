@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_w2136"]
+
+[resource]
+script = ExtResource("1_w2136")
+id = "rune_etch"
+display_name = "속성 새김"
+glyph = "새"
+row = 7
+col = 0.26
+lane_row = 1
+step = 7
+parents = PackedStringArray("steel_forge")
+opens_building = PackedStringArray()
+opens_upgrade = "weapon_element"
+cost = {
+"gold": 40,
+"rune_stone": 2,
+"soul_ash": 1
+}
+hours = 22
+lab_level = 2
+note = "+3 무기에 화염 · 은 · 어둠 (C-280)"

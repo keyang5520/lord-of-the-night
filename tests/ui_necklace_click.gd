@@ -47,17 +47,34 @@ func _run() -> void:
 	await _close_dialogs(gs)
 	for entry: Dictionary in (load("res://data/territory/guide.tres") as Resource).get("first"):  # 처음 안내는 다 본 것으로
 		gs.guide_mark(String(entry.id))
-	scene._focus_building(9901)
 	scene._refresh()
 	await _frames_n(4)
-	await _close_dialogs(gs)  # 처음 건물 창을 연 안내
-	scene._scroll_to_exclusives()
-	await _frames_n(4)
-	var craft: Button = scene.find_child("Craft_ex_bram", true, false) as Button
-	_check(craft != null and not craft.disabled, "대장간에 목걸이 제작 단추 (%s)" % [craft.text if craft != null else "없음"])
+	if t.book.people.is_empty():
+		t.book.add_new(1, "migrant")
+	# 주인이 없으면 할 일 줄 → 건물 창 + 주인 칸 고리 (C-281)
+	await _click_goal(scene)
+	_check(not is_instance_valid(scene._smithy_screen) and scene._selected_uid == 9901, "주인이 없으면 할 일 줄 → 대장간 건물 창")
+	_check(gs.guide_busy(), "세바스가 먼저 앉히라고 말함")
+	await _close_dialogs(gs)
+	await _frames_n(3)
+	var slot: Control = scene.find_child("OwnerSlot", true, false)
+	var ring: Rect2 = scene._guide.ring_seat(9901, "OwnerSlot").call()
+	_check(slot != null and gs.first_guide.ringing() and ring.has_point(slot.get_global_rect().get_center()), "고리 = 빈 주인 칸")
+	await _snap("3_seat")
+	t.book.seat(t.book.people[0], 9901)
+	gs.first_guide.stop_ring()
+	scene._close_selection()
+	scene._refresh()
+	await _frames_n(3)
+	await _click_goal(scene)
+	var tab: Button = scene.find_child("SmithyTab_exclusive", true, false) as Button
+	_check(tab != null and tab.is_visible_in_tree() and tab.button_pressed, "앉힌 뒤 할 일 줄 → 대장간 창 [동료 전용] 탭 (C-278)")
+	var craft: Button = scene.find_child("SmithyAction", true, false) as Button
+	_check(craft != null and not craft.disabled and scene.find_child("SmithyRow_ex_bram", true, false) != null, "송곳니 목걸이를 만들 수 있음 (%s)" % [craft.text if craft != null else "없음"])
 	if craft != null:
 		await _click(craft.get_global_rect().get_center())
 	await create_timer(0.3).timeout
+	_check(not is_instance_valid(scene._smithy_screen), "만들면 대장간 창은 닫힘")
 	await _snap("3_necklace")
 	var status: StatusScreen = scene._lord_menu.status
 	var own: Button = status.slot_buttons["armor"]
@@ -74,3 +91,12 @@ func _run() -> void:
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)
+
+
+## 할 일 상자의 서장 줄을 누름
+func _click_goal(scene: Control) -> void:
+	var row: Button = scene.find_child("MainQuest", true, false) as Button
+	_check(row != null, "할 일 줄 「송곳니 목걸이」")
+	if row != null:
+		await _click(row.get_global_rect().get_center())
+	await _frames_n(4)

@@ -40,6 +40,10 @@ func _join(run: RunState, named: String) -> String:
 
 func _smithy(run: RunState) -> void:
 	run.territory.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
+	var book: ResidentBook = run.territory.book
+	if book.people.is_empty():
+		book.add_new(1, "migrant")
+	book.seat(book.people[0], 9901)  # 주인이 있어야 만듦 (C-281)
 
 
 func _reload(run: RunState) -> RunState:
@@ -62,6 +66,10 @@ func _items() -> void:
 	run.territory.logistics.remove("wood", run.territory.available("wood"))
 	_check(run.exclusive_block_reason(bram).contains("부족"), "흔한 재료 부족: 「%s」" % run.exclusive_block_reason(bram))
 	run.territory.gain("wood", 12)
+	var smith: Dictionary = run.territory.book.seated(9901)[0]
+	run.territory.book.unseat(smith)
+	_check(run.exclusive_block_reason(bram) == "대장간에 일할 사람이 없습니다" and not run.craft_exclusive(bram), "주인을 빼면 전용 아이템도 막힘 (C-281)")
+	run.territory.book.seat(smith, 9901)
 	var wood: int = run.territory.available("wood")
 	_check(run.exclusive_of(id) == null and run.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "만들면 나무 10만 빠짐")
 	_check(run.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "브람에게 바로 끼워짐 (영주는 아님)")

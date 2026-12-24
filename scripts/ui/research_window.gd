@@ -603,6 +603,10 @@ func _draw_tree() -> void:
 
 
 func _elbow(from: Control, to: Control, lit: bool) -> void:
+	if to.position.x <= from.position.x:  # 바로 아래 칸 (풀무 → 담금질, C-280): 곧은 세로줄
+		var top: Vector2 = from.position + Vector2(from.size.x / 2.0, from.size.y)
+		_tree.draw_line(top, Vector2(top.x, to.position.y), MoonTheme.DONE if lit else MoonTheme.LINE.lightened(0.15), 2.0)
+		return
 	var a: Vector2 = from.position + Vector2(from.size.x, from.size.y / 2.0)
 	var b: Vector2 = to.position + Vector2(0, to.size.y / 2.0)
 	var mx: float = b.x - 10.0

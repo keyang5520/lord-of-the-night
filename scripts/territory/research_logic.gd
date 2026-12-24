@@ -35,6 +35,13 @@ const FACILITIES: Dictionary = {
 	"ash": ["ash_furnace", "ash_furnace_2", "ash_furnace_3"],
 }
 
+## 대장간 연구 (C-280): 여는 것 → 연구 끝 · 「연다」 줄 글. 건물이 아니라 대장간에서 할 수 있는 일을 엶
+const SMITHY_OPENS: Dictionary = {
+	"smithy_enhance": "장비 강화 +1 ~ +3",
+	"steel_weapons": "강철 무기 (칼 · 활 · 마법 도구)",
+	"weapon_element": "+3 무기에 속성 (화염 · 은 · 어둠)",
+}
+
 static var _all: Dictionary = {}
 static var _order: Array[String] = []
 
@@ -146,6 +153,8 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 ## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 검진 요령」만)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
+	if SMITHY_OPENS.has(r.opens_upgrade):
+		return "연구 끝: %s — 대장간: %s" % [r.display_name, SMITHY_OPENS[r.opens_upgrade]]
 	var names: Array[String] = []
 	for b in r.opens_building:
 		names.append(TerritoryLogic.building_data(b).display_name)
@@ -204,6 +213,21 @@ static func upgrade_research(key: String) -> String:
 	return ""
 
 
+## 그 업그레이드가 아직이면 까닭 「연구 「담금질」 필요」, 열렸으면 "" (대장간, C-280)
+func need_text(key: String) -> String:
+	return "" if upgrade_open(key) else "연구 「%s」 필요" % upgrade_research(key)
+
+
+## 옛 저장 (C-280 전): 이미 하던 것은 빼앗지 않음. 강화한 장비 → 담금질 · 다 지은 제련소 → 강철 단조 · 속성 붙은 무기 → 속성 새김 (앞 칸은 안 건드림)
+func from_before_smithy(t: TerritoryLogic, gear: Array[Dictionary]) -> void:
+	if gear.any(func(g: Dictionary) -> bool: return int(g.plus) > 0):
+		done["temper"] = true
+	if t.count_built("smelter") > 0:
+		done["steel_forge"] = true
+	if gear.any(func(g: Dictionary) -> bool: return String(g.element) != ""):
+		done["rune_etch"] = true
+
+
 ## 지하실을 엶 (2일 06:00 · 옛 저장)
 func open_cellar(t: TerritoryLogic) -> void:
 	if open:
@@ -223,6 +247,8 @@ static func opens_text(id: String) -> String:
 			parts.append("강철 업그레이드")
 		"clinic_lv2":
 			parts.append("치료소 2레벨 → 병원 · 목욕탕")
+		"smithy_enhance", "steel_weapons", "weapon_element":
+			parts.append(SMITHY_OPENS[r.opens_upgrade])
 	if r.note != "" and r.opens_building.is_empty() and r.opens_upgrade == "":
 		parts.append(r.note)
 	return " · ".join(parts)
@@ -264,7 +290,8 @@ func _mark_with_parents(id: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"open": open, "level": level, "done": done.keys(), "current": current, "left_min": left_min, "clock": clock, "visited": visited}
+	return {"open": open, "level": level, "done": done.keys(), "current": current, "left_min": left_min, "clock": clock, "visited": visited,
+		"smithy_research": true}  # C-280 뒤의 저장 (없으면 RunState.from_dict가 from_before_smithy)
 
 
 func load_dict(d: Dictionary) -> void:

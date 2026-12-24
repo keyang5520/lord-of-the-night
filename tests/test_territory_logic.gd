@@ -66,6 +66,7 @@ func _init() -> void:
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 모험가 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("영입 쪽지 (C-123): 단계 · 손님방 · 쉬운 길 / 어려운 길 특성 · ★4 자리 전투 · 아침 합류 · ★4 1~2명", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
+	_run("모험가는 밤에 구해서만 (C-277): 어둠의 상인 · 게시판은 감독관만", _test_no_hunter_sources)
 	_run("★5 (C-099 6 · 7장 · C-123): 그 건물만 · ★5 효과 · 명인 계약서 (문지기 뒤) · 전설 모험가", _test_star5)
 	_run("의뢰 게시판 (C-114): 쪽지 · 받기 · 넘기기 · 자동 완료 · 포기 · 지킬 조건 · 기한 없음", _test_quest_board)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
@@ -1599,14 +1600,28 @@ func _test_gear_smithy() -> void:
 	_check(t.craft_block_reason(blade) == "대장간이 필요", "대장간이 없으면 제작 불가")
 	t.gold += 200
 	t.steel = 4
+	t.ore = 4
 	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(24, 14), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 3, "철광석 아이템 없음 (자원 강철), 1단계 제작 목록: 철 무기 3 (갑옷 없음, C-056)")
+	# 주인이 있어야 (C-281): 만들기 · 도구 · 강화 · 속성이 같은 까닭, 볼크 (감독)는 주인을 대신 못 함
+	const NO_SMITH: String = "대장간에 일할 사람이 없습니다"
+	var forge: Dictionary = t.smithy()
+	var sample: Dictionary = {"uid": 0, "id": "iron_blade", "grade": 1, "plus": 3, "element": "", "label": "", "fails": 0}
+	var blocks: Callable = func() -> Array: return [t.craft_block_reason(blade), t.tool_block_reason(), run.enhance_block_reason(sample), run.element_block_reason(sample, "dark")]
+	_check(blocks.call().all(func(why: String) -> bool: return why == NO_SMITH) and not t.order_craft(blade) and not t.order_tool() and t.orders.is_empty() and t.steel == 4, "주인이 없으면 만들기 · 도구 · 강화 · 속성 모두 막힘 %s" % [blocks.call()])
+	run.sync_companions_to_territory()
+	t.assign("blacksmith", forge.uid)
+	_check(String(forge.assigned) == "blacksmith" and t.smithy_block() == NO_SMITH, "볼크만 있어도 막힘")
+	t.unassign("blacksmith")
+	var smith: Dictionary = t.book.people[0]
+	t.book.seat(smith, forge.uid)
+	_check(t.smithy_block() == "" and t.craft_block_reason(blade) == "", "주인을 앉히면 됨")
 	var was: int = t.minute
 	_check(t.order_progress() == -1.0, "주문이 없으면 제작 진행 없음 (C-273)")
 	t.minute = 120
-	_check(t.order_craft(blade) and t.steel == 2 and t.gold == t.rules.start_gold + 200 - 40,
-		"철 칼 주문: 금화 40 · 강철 2를 바로 냄 (C-059)")
+	_check(t.order_craft(blade) and t.steel == 4 and t.ore == 2 and t.gold == t.rules.start_gold + 200 - 40,
+		"철 칼 주문: 금화 40 · 철광석 2를 바로 냄 (강철은 그대로, C-280)")
 	var steps: Array[float] = []
 	for m: int in [120, 780, 1440]:
 		t.minute = m
@@ -1618,13 +1633,18 @@ func _test_gear_smithy() -> void:
 	_check(int(TerritoryLogic.from_dict(t.map, t.rules, saved).orders[0].at) == 0, "옛 저장 (시각 없음) = 06:00에 주문한 것으로")
 	t.minute = was
 	_check(t.craft_block_reason(load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
+	t.book.unseat(smith)
+	t.minute = 780
+	_check(t.smithy_block() == NO_SMITH and t.order_progress() == 0.5, "주문한 뒤 주인을 빼도 진행은 계속 (C-281)")
+	t.minute = was
 	t.rules = t.rules.duplicate()
 	t.rules.critical_per_efficiency = 0.0
 	run.run_day()
-	_check(run.gear.size() == 1 and run.gear[0].id == "iron_blade" and run.gear[0].grade == BattleTypes.Grade.COMMON, "낮이 지나면 일반 철 칼 완성")
+	_check(run.gear.size() == 1 and run.gear[0].id == "iron_blade" and run.gear[0].grade == BattleTypes.Grade.COMMON, "낮이 지나면 일반 철 칼 완성 (주인을 뺐어도)")
 	_check(t.orders.is_empty() and t.order_progress() == -1.0, "완성되면 주문 · 진행이 비워짐")
 	t.steel = 4
 	t.plank = 4
+	t.book.seat(smith, forge.uid)
 	_check(t.order_tool() and t.orders[-1].id == "tool", "도구 주문: 강철 2 · 판자 1 (C-052)")
 	run.run_day()
 	_check(int(t.items.get("tool", 0)) == 1 and run.gear.size() == 1, "낮이 지나면 도구 1개 (장비 목록엔 안 들어감)")
@@ -1641,6 +1661,8 @@ func _test_gear_smithy() -> void:
 	_check(t.craft_grade() == BattleTypes.Grade.RARE, "볼크 8레벨: 희귀 제작")
 
 	var g: Dictionary = run.gear[0]
+	_check(run.enhance_block_reason(g) == "연구 「담금질」 필요" and run.enhance(g.uid) == "연구 「담금질」 필요" and g.plus == 0, "담금질 전엔 강화 막힘 (강화석보다 먼저, C-280)")
+	t.research.done["temper"] = true
 	_check(run.enhance_block_reason(g) == "강화석 부족", "강화석이 있어야 강화")
 	t.items["temper_stone"] = 10
 	t.companions.blacksmith.fatigue = 0
@@ -1655,11 +1677,46 @@ func _test_gear_smithy() -> void:
 	run.enhance(g.uid)
 	_check(g.plus == 3 and is_equal_approx(run.enhance_chance(g), 0.0), "+1 → +3 실패 없음 (C-056)")
 	_check(run.enhance_block_reason(g) == "최대 +3", "최대 +3")
+	_check(run.element_block_reason(g, "dark") == "연구 「속성 새김」 필요" and run.element_block_reason({"uid": 0, "id": "iron_blade", "plus": 2}, "dark") == "+3부터", "+3이어도 속성 새김 전엔 막힘 (「+3부터」가 먼저)")
+	t.research.done["rune_etch"] = true
 	_check(run.element_block_reason(g, "dark") == "피 30 필요", "어둠 속성: 피 30 필요 (피 %d)" % t.blood)
 	t.blood = 50
 	_check(run.element_block_reason(g, "dark") == "" and run.add_element(g.uid, "dark") and g.element == "dark", "+3 이상: 어둠 속성 (피 30)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.gear[0].plus == 3 and copy.gear[0].element == "dark", "저장 → 불러오기: 장비")
+	# 강철 무기 (C-280): 제련소 + 연구 「강철 단조」
+	var steel_blade: EquipmentData = load("res://data/equipment/steel_blade.tres")
+	t.orders.clear()
+	t.gold = 200
+	t.steel = 8
+	_check(t.craft_block_reason(steel_blade) == "연구 「강철 단조」 필요" and t.craft_list().size() == 6 and t.craft_recipes().size() == 3, "강철 단조 전: 목록엔 보이고 (6) 막힘")
+	var smelter: Dictionary = {"uid": t.next_uid, "id": "smelter", "pos": Vector2i(-150, -150), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
+	t.next_uid += 1
+	t.buildings.append(smelter)
+	_check(t.craft_block_reason(steel_blade) == "연구 「강철 단조」 필요" and not t.order_craft(steel_blade), "제련소만 있으면 아직 막힘")
+	t.buildings.erase(smelter)
+	t.research.done["steel_forge"] = true
+	_check(t.craft_block_reason(steel_blade) == "제련소가 필요", "연구만 끝나면 「제련소가 필요」")
+	t.buildings.append(smelter)
+	_check(t.craft_block_reason(steel_blade) == "" and t.craft_recipes().size() == 6 and t.order_craft(steel_blade), "둘 다 되면 강철 칼 주문")
+	# 옛 저장 (C-280 전): 하던 것은 끝난 연구로, 새 저장은 그대로
+	const NEW_THREE: Array[String] = ["temper", "steel_forge", "rune_etch"]
+	var reload: Callable = func(old_save: bool) -> Array:
+		var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+		if old_save:
+			d.territory.research.erase("smithy_research")
+		var loaded: ResearchLogic = RunState.from_dict(run.plan, d).territory.research
+		return NEW_THREE.filter(func(id: String) -> bool: return loaded.done.has(id))
+	for id: String in NEW_THREE:
+		t.research.done.erase(id)
+	_check(reload.call(false).is_empty() and reload.call(true) == NEW_THREE, "옛 저장만 세 연구가 끝난 것으로 · 새 저장은 공짜로 안 끝남")
+	g.element = ""
+	t.buildings.erase(smelter)
+	_check(reload.call(true) == ["temper"], "옛 저장: 강화한 장비만 → 담금질만")
+	g.plus = 0
+	_check(reload.call(true).is_empty(), "옛 저장: 해 둔 것이 없으면 없음")
+	t.buildings.append(smelter)
+	_check(reload.call(true) == ["steel_forge"], "옛 저장: 다 지은 제련소 → 강철 단조만")
 
 
 func _test_ruins() -> void:
@@ -5351,6 +5408,64 @@ func _test_rescues() -> void:
 	_check(copy.territory.quest_board.named_joined == 2 and copy.territory.quest_board.recruit_gone.has("rc_h_sera") and copy.rescue_done.has("h_sera") and copy.territory.quest_board.stage_of.is_valid(), "저장: 영입 기록 · 불러오면 단계 연결 (%s · %s · %s · %s)" % [copy.territory.quest_board.named_joined, copy.territory.quest_board.recruit_gone, copy.rescue_done, copy.territory.quest_board.stage_of.is_valid()])
 
 
+## C-277: 모험가는 밤에 구해서만. 어둠의 상인의 사람 칸 · 게시판 영입 쪽지는 감독관만 (새 전투 스위치가 켜진 런)
+func _test_no_hunter_sources() -> void:
+	var was: Variant = DarkBattleLogic.kinds_override
+	DarkBattleLogic.kinds_override = null
+	_check(RunState.named_only(), "새 전투 스위치가 켜져 있음")
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var dm: DarkMerchantLogic = t.dark_merchant
+	var ids: Dictionary = {}
+	for i in 60:
+		t.rng.seed = i + 1
+		dm.fill(9 + i % 12, t.rng)
+		for e: Dictionary in dm.buy_entries():
+			if e.kind == "person":
+				ids[String(e.id)] = int(ids.get(String(e.id), 0)) + 1
+	_check(ids.size() == 1 and int(ids.get("sup", 0)) == 60, "사람 칸은 늘 감독관 (%s)" % [ids])
+	t.gold = 500
+	t.blood = 50
+	t.hunter_room_free = 0
+	var person: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
+	_check(dm.buy_block(person) == "" and dm.entry_name(person).begins_with("감독관감"), "길드가 없어도 살 수 있음 (%s)" % dm.entry_name(person))
+	dm.buy(person)
+	var sups: int = run.sup_list.size()
+	var hunters: int = run.hunter_list.size()
+	var report: Array[String] = []
+	run._take_arrivals(report)
+	_check(run.sup_list.size() == sups + 1 and run.hunter_list.size() == hunters and int(run.sup_list[-1].star) == int(person.star), "산 다음 새벽에 감독관이 옴 (%s)" % [report])
+	# 저장에 진열된 모험가 칸
+	var d: Dictionary = dm.to_dict()
+	for e: Dictionary in d.stock:
+		if e.kind == "person":
+			e.id = "hunter"
+			e.star = 3
+			e.price = 150
+			e.left = 1
+	dm.load_dict(JSON.parse_string(JSON.stringify(d)))
+	var old: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
+	_check(dm.entry_name(old) == "감독관감 ★★★" and dm.price_of(old) == 150 and int(old.left) == 1, "옛 저장의 모험가 칸 → 감독관감, 값 · ★ · 남은 수 그대로 (%s)" % dm.entry_name(old))
+	# 게시판 (새 이야기): 단계 0 ~ 3 모두 감독관만
+	run.oath_story = true
+	_hut(t, "quest_board", Vector2i(0, 16))
+	_hut(t, "hunters_guild", Vector2i(8, 16))
+	t.day = 12
+	var board: QuestBoard = t.quest_board
+	for stage in 4:
+		board.stage_of = func() -> int: return stage
+		var kinds: Dictionary = {}
+		for i in 40:
+			t.rng.seed = i + 1
+			board.recruit_offer = {}
+			board.fill_recruit(t.rng)
+			if not board.recruit_offer.is_empty():
+				var kind: String = String(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.id))).kind)
+				kinds[kind] = int(kinds.get(kind, 0)) + 1
+		_check(kinds.keys() == ["sup"], "게시판 단계 %d: 영입 쪽지는 감독관만 (%s)" % [stage, kinds])
+	DarkBattleLogic.kinds_override = was
+
+
 func _test_dark_merchant() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
@@ -5377,8 +5492,8 @@ func _test_dark_merchant() -> void:
 		"노예: 영지민 (솜씨 ★★ 하나) · 의심 +3")
 	var person: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
 	t.hunter_room_free = 0
-	if String(person.id) == "hunter":
-		_check(dm.buy_block(person).contains("길드"), "모험가감은 길드가 있어야")
+	if String(person.id) == "hunter":  # 옛 전투 스위치일 때만
+		_check(dm.buy_block(person).contains("길드"), "모험가 칸은 길드가 있어야")
 		t.hunter_room_free = 1
 	dm.buy(person)
 	_check(t.arrivals.size() == 1 and int(t.arrivals[0].star) == 2 and t.blood == 40 and t.gold == 500 - int(slave.price) - 80, "사람 ★2: 금화 80 · 피 10 → 새벽에 성으로")
@@ -5914,14 +6029,16 @@ func _test_research() -> void:
 	var hours: int = 0
 	for id: String in ResearchLogic.order():
 		hours += ResearchLogic.data(id).hours
-	_check(ResearchLogic.all().size() == 44 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 702,
-		"1막 연구 나무 44칸 (피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 702시간 (C-252), 「마력」 없음 (C-170, %d시간)" % hours)
+	_check(ResearchLogic.all().size() == 47 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 762,
+		"1막 연구 나무 47칸 (대장간 3칸 C-280 · 피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 762시간 (C-252), 「마력」 없음 (C-170, %d시간)" % hours)
 	var lv1_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.lab_level != 1 or id == "farming" or (d.hours >= 6 and d.hours <= 20))
 	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return Array(ResearchLogic.data(id).parents).all(func(p: String) -> bool: return ResearchLogic.data(p) == null or ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
 	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-252): 농사 2시간 · 농사를 뺀 1레벨 칸 6 ~ 20시간 · 앞 칸보다 짧은 칸 없음")
 	_check(ResearchLogic.data("forage").lane == "food" and ResearchLogic.data("farming").parents.is_empty() and ResearchLogic.data("farming").opens_building[0] == "farm" and ResearchLogic.data("forage").parents.has("farming") and ResearchLogic.data("trapping").opens_building[0] == "hunting_lodge" and ResearchLogic.data("horses").parents.has("trapping"),
 		"먹거리 갈래: 농사 (농장, C-204) → 채집 → 낚시 → 덫 사냥 (사냥막) → 말 다루기 (C-180)")
 	_check(not TerritoryLogic.buildable_list(9).any(func(d: BuildingData) -> bool: return d.id == "mana_plant") and TerritoryLogic.building_data("mana_plant") != null, "마력 발전소: 짓기 목록에 없음 (데이터는 남음, 지은 건물은 그대로)")
+	_check(ResearchLogic.opens_text("temper") == "장비 강화 +1 ~ +3" and ResearchLogic.finish_line("temper") == "연구 끝: 담금질 — 대장간: 장비 강화 +1 ~ +3" and Array(ResearchLogic.data("steel_forge").parents) == ["smelting"] and Array(ResearchLogic.data("rune_etch").parents) == ["steel_forge"],
+		"대장간 연구 셋: 여는 것 · 끝 알림 · 앞 칸 (C-280)")
 	var old_r := ResearchLogic.new()
 	old_r.load_dict({"open": true, "level": 2, "done": ["mana_cut", "alchemy", "mana"], "current": "mana", "left_min": 100.0})
 	_check(old_r.current == "" and not ResearchLogic.order().any(func(id: String) -> bool: return old_r.available(id) and ResearchLogic.data(id).parents.has("mana_cut") and ResearchLogic.data(id).parents.has("alchemy")), "옛 저장: 하던 「마력」은 멈춤 · 마석 깎기 · 연금술 다음 고리 없음")
@@ -5955,7 +6072,7 @@ func _test_research() -> void:
 	for line: Array in t.stage_opens():
 		opens[line[0]] = line[1]
 	_check(["광장", "영주의 동상", "포탈", "망루", "영주의 연회장 (설계도 필요)"].all(func(n: String) -> bool: return String(opens["새 건물"]).contains(n)) and not String(opens["새 건물"]).contains("교리당"), "2단계에 열리는 것: 건물 (%s)" % opens["새 건물"])
-	_check(String(opens["지하 연구"]).contains("13칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 13칸 · 식사 (%s)" % opens["지하 연구"])
+	_check(String(opens["지하 연구"]).contains("15칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 15칸 · 식사 (%s)" % opens["지하 연구"])
 	t.stage = 2
 	_check(t.stage_opens().is_empty(), "2단계부터는 목록 없음 (3단계 몫은 안 정함)")
 	var old_wall := ResearchLogic.new()
