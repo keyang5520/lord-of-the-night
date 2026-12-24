@@ -434,7 +434,7 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	return true
 
 
-## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, reasons: ["성 이웃 −3 없어짐", "식당 +5"]} — 자리 효과만 비교
+## 이 집으로 옮기면 (C-005 4장): {mood: 기분 변화, reasons: ["우물 +5 없어짐", "꽃밭 +5"]} — 자리 효과만 비교
 func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	var before_home: int = p.home
 	var before: Array[Dictionary] = place_reasons(p)
@@ -454,7 +454,7 @@ func home_mood_preview(p: Dictionary, uid: int) -> Dictionary:
 	return result
 
 
-## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "성 이웃 (기분 −3, 공포 +5) · 식당 근처 (+5)". 효과 없으면 "특별한 것 없음"
+## 이 집 자리의 효과 한 줄 (주거지 창 맨 위): "우물 근처 (+5) · 꽃밭 근처 (+5)". 효과 없으면 "특별한 것 없음"
 func place_text(uid: int) -> String:
 	var dummy: Dictionary = {"home": uid, "traits": [], "race": "human"}
 	var parts: PackedStringArray = []
@@ -725,6 +725,27 @@ func seat_from_list(p: Dictionary, b: Dictionary) -> bool:
 	if pick_block_reason(p) != "" or free_seats(b) <= 0:
 		return false
 	return seat(p, int(b.uid))
+
+
+## 앉은 사람 바꾸기 (C-282, 칸 얼굴 왼쪽 클릭): old_p 자리에 new_p. 다른 건물에서 일하던 사람이면 그쪽 칸이 빔. 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false
+func swap_seat(old_p: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
+	var uid: int = int(b.uid)
+	if int(old_p.get("work_pref", 0)) != uid or int(new_p.get("work_pref", 0)) == uid:
+		return false
+	if bool(new_p.get("down", false)) or pick_block_reason(new_p) != "":
+		return false
+	var job: String = String(old_p.get("job_pref", ""))
+	var off_day: int = int(old_p.get("self_off_day", -1))
+	unseat(old_p)  # 꽉 찬 칸은 set_job이 거절하므로 먼저 비움
+	if seat(new_p, uid):
+		return true
+	old_p.job_pref = job
+	old_p.work_pref = uid
+	old_p.self_off_day = off_day
+	assign_jobs()
+	return false
+
+
 ## 이 사람을 일터 칸에서 뺌 → 노는 영지민 (건물 창 칸 오른쪽 클릭 · 상태창 「일터에서 빼기」, C-116)
 func unseat(p: Dictionary) -> void:
 	set_job(p, "", 0)
@@ -1306,11 +1327,6 @@ func home_center(p: Dictionary) -> Vector2:
 	var t: TerritoryLogic = _terr()
 	var b: Dictionary = t.by_uid(p.home) if p.home != 0 else {}
 	return t.center_of(b) if not b.is_empty() else t.castle_center()
-
-
-## 성 반경 6칸 안에 사는가 (성 안에 살면 당연히)
-func near_castle(p: Dictionary) -> bool:
-	return p.home == 0 or home_center(p).distance_to(_terr().castle_center()) <= _rules().castle_radius
 
 
 ## 일터 (앉은 칸 건물, 없으면 집)

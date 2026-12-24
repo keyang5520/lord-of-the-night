@@ -236,12 +236,25 @@ steps = Array[Dictionary]([{
 "id": "p_edict",
 "night": false,
 "reward": {
-"gold": 20
+"gold": 20,
+"wood": 20
 },
-"reward_text": "금화 20",
+"reward_text": "금화 20 · 나무 20",
 "ring": "LordButton",
 "sebas": "칙령은 영지의 법입니다. 낮 칙령은 바로, 밤 칙령은 다음 밤부터 듣습니다.",
 "title": "칙령 장착"
+}, {
+"chapter": 5,
+"goal": "농장을 놓고 한 명 앉히기 (공사 중에도)",
+"id": "p_field",
+"night": false,
+"reward": {
+"grain": 5
+},
+"reward_text": "곡식 5",
+"ring": "BuildItem_farm",
+"sebas": "씨 뿌리는 법은 알아 두었으니, 이제 뿌릴 땅과 손이 필요합니다.",
+"title": "뿌릴 땅"
 }, {
 "chapter": 5,
 "goal": "대장간 놓기",

@@ -20,7 +20,7 @@ const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으�
 ## 낮에 밤 단계가 다음일 때 줄 글 (C-150)
 const WAIT_DUSK: String = "해 질 녘을 기다림 — 갈림길을 누르면 넘김"
 
-## 새 이야기 (C-228)의 25단계 표를 쓰나: RunState.oath_story가 맞춤
+## 새 이야기 (C-228)의 26단계 표를 쓰나: RunState.oath_story가 맞춤
 const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
 static var oath: bool = false
 static var _table: OpeningTable = null
@@ -245,10 +245,12 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return run.hunter_slots() > 0
 
 		"p_farm":
-			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장 짓기는 안 시킴)
+			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)
 				return t.research.current == "farming" or t.research.done.has("farming")
 			var farm: Dictionary = _built("farm")
 			return not farm.is_empty() and (not t.book.sent_to(int(farm.uid)).is_empty() or t.has_owner(farm))
+		"p_field":  # 3일 낮 (C-285): 농장을 놓고 한 명 (공사 중에 미리 앉혀도)
+			return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "farm" and not t.book.sent_to(int(b.uid)).is_empty())
 		"p_fang":
 			return _has_flag("slain:" + FANG_SITE, ctx)
 		"p_spoils":
@@ -325,6 +327,8 @@ func load_dict(d: Dictionary) -> void:
 			done.append(String(id))
 	if oath and done.has("p_spoils") and not done.has("p_farm"):  # 「농사」가 2일 낮에 들어오기 전 저장 (C-267): 이미 지나간 날은 끝난 것으로
 		done.append("p_farm")
+	if oath and done.has("p_smithy") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게)
+		done.append("p_field")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()
 	chapter_shown = int(d.get("chapter_shown", 0))
 	bram = String(d.get("bram", ""))

@@ -615,7 +615,7 @@ func _target_rect(id: String) -> Rect2:
 func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
 	if b.is_empty():
 		return Rect2()
-	if scene._picker.visible and scene._picker.uid == int(b.uid):
+	if scene._picker.visible and scene._picker.uid == int(b.uid) and scene._picker.swap_id == 0:  # 바꾸기 목록 (C-282)은 빈 칸이 안 채워짐
 		_in_picker = true
 		return pick_rows_rect()
 	if scene._selected_uid == int(b.uid):
@@ -692,7 +692,7 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 	return func() -> Rect2:
 		if not is_instance_valid(self):
 			return Rect2()
-		if scene._picker.visible and scene._picker.uid == uid:
+		if scene._picker.visible and scene._picker.uid == uid and scene._picker.swap_id == 0:
 			return pick_rows_rect()
 		if scene._selected_uid == uid and find_target(slot_name) != null:
 			return _node_rect(slot_name)

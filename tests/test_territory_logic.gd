@@ -1013,7 +1013,6 @@ func _test_ranges() -> void:
 	var p: Dictionary = t.book.people[0]
 	_check(p.home == house.uid, "주거지가 생기면 성에서 주거지로 이사")
 	_check(not t.book.mood_reasons(p).any(func(r: Dictionary) -> bool: return String(r.text).contains("식당")), "식당 옆 집도 기분 이유에 식당 줄 없음 (C-109)")
-	_check(not t.book.near_castle(p), "성에서 먼 집: 뱀파이어 이웃 아님")
 	var g := _flat()
 	g.food = 999
 	_built(g, "house", Vector2i(0, 0))
@@ -3740,27 +3739,27 @@ func _test_suspicion() -> void:
 	var t := _flat()
 	t.first_days = true
 	t.day = 1
-	var near := _put_building(t, "dormitory", Vector2i(26, 14))  # 성(8~11) 바로 옆
+	_put_building(t, "dormitory", Vector2i(26, 14))  # 성(8~11) 바로 옆: 의심과 상관없음 (C-283)
 	t.book.assign_homes()
-	_check(t.secret.near_castle_count() == 2, "성 반경 6칸 안 집에 사는 영지민 2명")
+	_check(t.book.people.any(func(p: Dictionary) -> bool: return int(p.home) != 0) and t.secret.possible_events().has("noise"), "성 옆집에 삶 · 「이상한 소리」 사건은 영지민만 있으면")
 	t.suspicion = 20
 	var report: Array[String] = []
 	t.secret.daily(report)
-	_check(t.suspicion == 17 and report.any(func(l: String) -> bool: return l.begins_with("의심 20 → 17") and l.contains("성 이웃 +2") and l.contains("하루 -5")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
-		"하루 끝: 성 이웃 +2 · 하루 −5 = 17, 새벽 내역 한 줄 「의심 20 → 17」 · 소문 한 줄 (C-057)")
+	_check(t.suspicion == 15 and report.any(func(l: String) -> bool: return l.begins_with("의심 20 → 15") and not l.contains("성 이웃") and l.contains("하루 -5")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
+		"하루 끝: 성 옆집이어도 하루 −5만 = 15 (C-283), 새벽 내역 한 줄 「의심 20 → 15」 · 소문 한 줄 (C-057)")
 	var rumor0: Array = Array(t.secret.table.rumors[0])
 	_check(t.book.people.any(func(p: Dictionary) -> bool: return p.log.any(func(l: String) -> bool: return rumor0.any(func(r: String) -> bool: return l.contains(r)))), "의심 0~29 소문이 일지에")
 	for p in t.book.people:
 		t.book.set_home(p, 0)
 	report.clear()
 	t.secret.daily(report)
-	_check(t.suspicion == 12, "노숙은 성 이웃으로 안 셈 → −5만")
+	_check(t.suspicion == 10, "노숙도 −5만")
 	var well := _put_building(t, "well", Vector2i(0, 0))
 	t.secret.on_built(well, report)
 	t.secret.on_built(_put_building(t, "well", Vector2i(4, 0)), report)
-	_check(t.suspicion == 7 and t.secret.well_done, "우물 처음 −5 (두 번째는 없음)")
+	_check(t.suspicion == 5 and t.secret.well_done, "우물 처음 −5 (두 번째는 없음)")
 	t.secret.on_built(_put_building(t, "gallows", Vector2i(8, 0)), report)
-	_check(t.suspicion == 12, "교수대 +5")
+	_check(t.suspicion == 10, "교수대 +5")
 	# 사건: 2일은 창문의 그림자
 	t.day = 2
 	var lines: Array[String] = []
@@ -4618,6 +4617,15 @@ func _test_pick_list() -> void:
 	d.fatigue = 85
 	_check(book.pick_block_reason(d) != "" and not book.seat_from_list(d, yard) and int(d.get("work_pref", 0)) == 0, "피로 85: 못 고름 (%s)" % book.pick_block_reason(d))
 	_check(book.seat_from_list(b, yard) and book.free_seats(yard) == 0 and not book.seat_from_list(a, yard), "칸이 다 차면 더 못 앉힘")
+	# 앉은 사람 바꾸기 (C-282)
+	var full: int = book.sent_to(yard.uid).size()
+	_check(book.swap_seat(b, a, yard) and int(a.work_pref) == yard.uid and int(b.work_pref) == 0 and book.job_text(b) != "" and book.sent_to(yard.uid).size() == full and int(b.get("self_off_day", -1)) == t.day, "꽉 찬 칸에서 바꾸기: 새 사람이 앉고 옛 사람은 노는 영지민 · 앉은 수 그대로")
+	_check(book.seat(b, mill.uid) and book.swap_seat(a, b, yard) and int(b.work_pref) == yard.uid and book.sent_to(mill.uid).is_empty() and book.sent_to(yard.uid).size() == full, "다른 건물 사람을 고르면 그쪽 칸이 빔")
+	_check(not book.swap_seat(b, d, yard) and int(b.work_pref) == yard.uid and int(d.get("work_pref", 0)) == 0, "피로로 못 고르는 사람이면 둘 다 그대로")
+	_check(not book.swap_seat(b, c, yard) and not book.swap_seat(a, d, yard) and book.sent_to(yard.uid).size() == full, "이미 이 칸에 있는 사람 · 이 칸에 없는 사람은 못 바꿈")
+	a.down = true
+	_check(not book.swap_seat(b, a, yard) and int(b.work_pref) == yard.uid, "쓰러진 사람으로는 못 바꿈")
+	a.down = false
 	# 감독 목록: 맞는 건물(루 = 벌목장) 먼저 → 피로 낮은 순
 	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
 	t.companions["wolf_child"] = {"fatigue": 40, "loyalty": 50}

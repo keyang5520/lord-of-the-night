@@ -1,10 +1,11 @@
 class_name SeatPicker
 extends PanelContainer
 ## 칸 「+」 목록 (C-065): 건물 창 옆에 붙어 뜨는 영지민 · 동료 목록. 줄을 누르면 그 칸에 앉음.
-## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채) · "home" = 집 빈자리 (C-204, 같은 방식) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
+## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채, swap_id가 있으면 그 사람과 바꾸고 닫힘 C-282) · "home" = 집 빈자리 (C-204, 같은 방식) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
 ## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
 
 const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
+const SWAP_WIDTH: float = 276.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 30.0
 ## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)
@@ -18,6 +19,10 @@ const REST_BG: Color = CozyTheme.MINT
 var scene: Node
 var uid: int = 0
 var kind: String = ""
+## 바꿀 사람 id (0 = 빈 칸 앉히기, C-282)
+var swap_id: int = 0
+## 「지금: 한스」 줄 (바꾸기일 때만). PickerRows 밖: 안내 고리가 PickerRows의 줄을 고를 수 있는 사람으로 셈
+var _current: HBoxContainer
 var _rows: VBoxContainer
 var _title: Label
 var _sort: MenuButton
@@ -66,6 +71,10 @@ func _init(p_scene: Node) -> void:
 	close.tooltip_text = "닫기 (Esc)"
 	close.pressed.connect(func() -> void: hide_list())
 	head.add_child(close)
+	_current = HBoxContainer.new()
+	_current.name = "CurrentRow"
+	_current.visible = false
+	inner.add_child(_current)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL  # 창 아래까지 채움
@@ -81,9 +90,10 @@ func is_open() -> bool:
 	return visible and uid != 0
 
 
-func open(p_uid: int, p_kind: String) -> void:
+func open(p_uid: int, p_kind: String, p_swap_id: int = 0) -> void:
 	uid = p_uid
 	kind = p_kind
+	swap_id = p_swap_id
 	visible = true
 	_drawn = ""
 	rebuild()
@@ -92,6 +102,7 @@ func open(p_uid: int, p_kind: String) -> void:
 func hide_list() -> void:
 	uid = 0
 	kind = ""
+	swap_id = 0
 	visible = false
 
 
@@ -121,6 +132,7 @@ func rebuild() -> void:
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	_current.visible = false
 	if kind == "supervise":
 		_fill_supervise(b)
 	elif kind == "home":
@@ -140,7 +152,7 @@ func _signature(b: Dictionary) -> String:
 		for e in _home_list(b):
 			homes.append([int(e.person.id), int(e.person.home), int(e.person.fatigue), int(e.mood)])
 		return str(homes)
-	var parts: Array = [uid, kind, t.pick_sort, t.book.free_seats(b)]
+	var parts: Array = [uid, kind, t.pick_sort, t.book.free_seats(b), swap_id, int(t.book.by_id(swap_id).get("fatigue", -1)) if swap_id != 0 else -1]
 	for p in t.book.pick_list(b, t.pick_sort):
 		parts.append([int(p.id), int(p.get("work_pref", 0)), int(p.fatigue), t.book.pick_block_reason(p), roundi(t.book.work_power(p, b) * 100)])
 	return str(parts)
@@ -149,11 +161,19 @@ func _signature(b: Dictionary) -> String:
 func _fill_hands(b: Dictionary) -> void:
 	var t: TerritoryLogic = scene._t
 	var book: ResidentBook = t.book
-	var free: int = book.free_seats(b)
-	if free <= 0:  # 칸이 다 차면 닫힘
-		hide_list()
-		return
-	_title.text = "누구를 앉힐까요? (빈 칸 %d)" % free
+	var old_p: Dictionary = book.by_id(swap_id) if swap_id != 0 else {}
+	if swap_id != 0:  # 바꾸기 (C-282): 꽉 찬 칸에서도 열림
+		if old_p.is_empty() or int(old_p.get("work_pref", 0)) != int(b.uid):
+			hide_list()
+			return
+		_title.text = "누구를 앉힐까요? (%s 대신)" % old_p.name
+		_fill_current(old_p, b)
+	else:
+		var free: int = book.free_seats(b)
+		if free <= 0:  # 칸이 다 차면 닫힘
+			hide_list()
+			return
+		_title.text = "누구를 앉힐까요? (빈 칸 %d)" % free
 	var skill: String = String(ResidentBook.SKILL_FOR.get(b.id, ""))
 	var list: Array[Dictionary] = book.pick_list(b, t.pick_sort)
 	if list.is_empty():
@@ -175,9 +195,45 @@ func _fill_hands(b: Dictionary) -> void:
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, mark, int(p.fatigue),
 			tip + ("\n" + reason if reason != "" else "") + ("\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""), reason != "", resting, "쉬는 중", rank)
 		row.pressed.connect(func() -> void:
-			if book.seat_from_list(p, b):
+			if not old_p.is_empty():
+				if book.swap_seat(old_p, p, b):
+					scene._prompt.text = "%s: %s 대신 %s에 앉았어요." % [p.name, old_p.name, TerritoryLogic.building_data(b.id).display_name]
+					hide_list()
+			elif book.seat_from_list(p, b):
 				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
 			scene._refresh())
+
+
+## 바꾸기 목록 맨 위 (C-282): 「지금: 한스 ●」 [상태창] [빼기]
+func _fill_current(p: Dictionary, b: Dictionary) -> void:
+	for child in _current.get_children():
+		_current.remove_child(child)
+		child.queue_free()
+	var who: Label = _text("지금: %s" % p.name, 12, CozyTheme.INK)
+	who.clip_text = true
+	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_current.add_child(who)
+	_current.add_child(_text("●", 12, FATIGUE_COLORS[scene._t.rules.fatigue_stage(int(p.fatigue))]))
+	var status := _current_button("PickerStatus", "상태창")
+	status.pressed.connect(func() -> void:
+		hide_list()
+		scene._select_person("p:%d" % int(p.id)))
+	var out := _current_button("PickerUnseat", "빼기")
+	out.pressed.connect(func() -> void:
+		hide_list()
+		scene.unseat_hand(p, b))
+	_current.visible = true
+
+
+func _current_button(node_name: String, text: String) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 11)
+	_current.add_child(button)
+	return button
 
 
 ## 이 집에 들일 수 있는 영지민 (C-204): 노숙하는 사람 먼저, 그다음 기분이 많이 오르는 순. [{person, mood, reasons}]
@@ -323,22 +379,23 @@ func _empty(text: String) -> void:
 func _place() -> void:
 	if not visible:
 		return
+	var width: float = SWAP_WIDTH if swap_id != 0 else WIDTH
 	var panel: Control = scene._select_panel
 	var rect: Rect2 = panel.get_global_rect()
 	var screen: Vector2 = get_viewport_rect().size
 	var x: float = rect.end.x + GAP
-	if x + WIDTH > screen.x:
-		x = rect.position.x - GAP - WIDTH
+	if x + width > screen.x:
+		x = rect.position.x - GAP - width
 	var height: float = rect.size.y
 	var dock: Control = scene._tabs.dock_panel if scene._tabs != null else null
 	if dock != null and dock.is_visible_in_tree():  # 아래 건설 바 위까지만 (바와 옆으로 겹칠 때)
 		var dock_r: Rect2 = dock.get_global_rect()
-		if x < dock_r.end.x + GAP and x + WIDTH > dock_r.position.x - GAP:
+		if x < dock_r.end.x + GAP and x + width > dock_r.position.x - GAP:
 			height = minf(height, screen.y - scene._tabs.bottom_space() - rect.position.y)
 	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	_scroll.custom_minimum_size = Vector2(WIDTH - 12, maxf(height - head_h, ROW_HEIGHT * 2))
+	_scroll.custom_minimum_size = Vector2(width - 12, maxf(height - head_h, ROW_HEIGHT * 2))
 	global_position = Vector2(x, rect.position.y)
-	size = Vector2(WIDTH, height)
+	size = Vector2(width, height)
 
 
 ## 목록 밖을 누르면 닫힘 (건물 창 다른 칸 「+」를 누르면 그 칸으로 다시 열림)

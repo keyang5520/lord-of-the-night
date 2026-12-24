@@ -1133,6 +1133,9 @@ func _say_opening_ring(cur: Dictionary) -> void:
 	if String(cur.id) == "p_farm" and _run.oath_story:  # 연구대 → 「농사」 → [연구하기]로 옮겨 가는 고리 (C-267)
 		GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], farm_ring(), EDICT_RING_SECONDS, true)
 		return
+	if String(cur.id) == "p_field":  # 농장 카드 → 놓은 농장의 빈 칸으로 옮겨 가는 고리 (C-285)
+		GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], field_ring(), EDICT_RING_SECONDS, true)
+		return
 	var ring: Variant = opening_ring(String(cur.get("ring", "")))
 	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], ring, FirstGuide.RING_SECONDS, ring is Callable)
 
@@ -1142,9 +1145,9 @@ const EDICT_RING_SECONDS: float = 90.0
 const EDICT_LINES: Array[String] = ["어젯밤 고르신 칙령은 서랍에 있습니다. 영주 메뉴의 「칙령」에서 서랍의 카드를 누르고, 제단의 빈 칸을 누르시면 됩니다."]
 
 
-## 칙령 (· 농사 연구) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
+## 칙령 (· 농사 연구 · 농장) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
 func edict_guiding() -> bool:
-	return _run != null and GameState.first_guide.ringing() and String(_run.opening.current(false).get("id", "")) in ["p_edict", "p_farm"]
+	return _run != null and GameState.first_guide.ringing() and String(_run.opening.current(false).get("id", "")) in ["p_edict", "p_farm", "p_field"]
 
 
 ## 칙령을 끼울 때까지 다음에 누를 곳을 따라가는 고리. 끼웠으면 없음
@@ -1171,6 +1174,26 @@ func farm_ring() -> Callable:
 			return Rect2(_cellar.global_position + desk.position, desk.size)
 		var go: Rect2 = _guide._node_rect("CellarButton")
 		return go if go.size != Vector2.ZERO else _guide._world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3))
+
+
+## 농장을 놓고 한 명 앉힐 때까지 다음에 누를 곳: 「먹거리」 칩 → 농장 카드 → 농장 → 빈 칸 「+」 → 목록 (C-285)
+func field_ring() -> Callable:
+	var build: Callable = _guide.ring_build("farm")
+	return func() -> Rect2:
+		if not is_instance_valid(self) or _run == null or _run.opening.is_done("p_field"):
+			return Rect2()
+		var farms: Array = _t.buildings.filter(func(b: Dictionary) -> bool: return String(b.id) == "farm")
+		if farms.any(func(b: Dictionary) -> bool: return not _t.book.sent_to(int(b.uid)).is_empty()):
+			return Rect2()
+		if not farms.is_empty():
+			return _guide.ring_seat(int(farms[0].uid), "SeatSlot").call()
+		if _mode == Mode.BUILD and _build_id == "farm":
+			return FIELD_AIMING
+		return build.call()
+
+
+## 농장을 놓을 자리를 고르는 동안: 고리를 화면 밖에 두어 안 보이게만 (크기가 0이면 고리가 끝나 버림)
+const FIELD_AIMING: Rect2 = Rect2(-9999, -9999, 1, 1)
 
 
 ## 서장 고리 이름 → 고리: 「BuildItem_」 = 그 건물 짓는 길 · 빈 이름 = 없음 · 나머지 = 이름 그대로
@@ -5387,7 +5410,7 @@ class GridView extends Control:
 			draw_string_outline(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color.BLACK)
 			draw_string(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
-	## 지금 하는 연구 (C-204): 진행 막대 왼쪽 끝의 동그란 그림 (여는 건물, 없으면 연구 창과 같은 글자)
+	## 지금 하는 연구 (C-204): 진행 막대 왼쪽 끝의 동그란 그림 (연구 창의 칸과 같은 그림, C-286)
 	func _draw_research_badge(d: ResearchData, at: Vector2) -> void:
 		if d == null:
 			return
@@ -5395,7 +5418,7 @@ class GridView extends Control:
 		var c: Vector2 = at - Vector2(r + 3.0, 0)
 		draw_circle(c, r, Color(0.08, 0.07, 0.11, 0.95))
 		draw_arc(c, r, 0, TAU, 32, Color(0.4, 0.85, 0.45), 2.0, true)
-		var tex: Texture2D = PixelArt.td_building(String(d.opens_building[0])) if not d.opens_building.is_empty() else null
+		var tex: Texture2D = PixelArt.research_art(d)
 		if tex != null:
 			var size: Vector2 = tex.get_size()
 			size *= r * 1.35 / maxf(size.x, size.y)

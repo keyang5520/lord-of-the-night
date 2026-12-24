@@ -531,21 +531,6 @@ func night_catches(spies: int, hunters: int, notes: Array[String]) -> void:
 		notes.append("현상금 사냥꾼의 품에서 금화 %d과 수배서 조각 %d장이 나왔습니다. (조각 %d/%d — 서재에서 태우기)" % [r.bounty_gold * hunters, hunters, bounty_scraps, r.bounty_scraps_burn])
 
 
-## 성 반경 안의 집에 사는 영지민 수 (노숙은 뺌 — 갈림길에서 자도 이웃은 아님)
-func near_castle_count() -> int:
-	var t: TerritoryLogic = _terr()
-	var n: int = 0
-	for p in t.book.people:
-		if is_near_castle(p):
-			n += 1
-	return n
-
-
-func is_near_castle(p: Dictionary) -> bool:
-	var t: TerritoryLogic = _terr()
-	return int(p.home) != 0 and t.book.home_center(p).distance_to(t.castle_center()) <= t.rules.castle_radius
-
-
 ## 지금 의심 단계의 소문 한 줄 (광장 축제 대화, C-068). 없으면 ""
 func rumor_line() -> String:
 	var lines: PackedStringArray = _rumors()
@@ -557,18 +542,14 @@ func _rumors() -> PackedStringArray:
 	return table.rumors[mini(stage(), table.rumors.size() - 1)] if not table.rumors.is_empty() else PackedStringArray()
 
 
-## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 성 가까이 사는 영지민 · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 소식 의심 내역 한 줄 (C-057 · C-157)
+## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 소식 의심 내역 한 줄 (C-057 · C-157)
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	var heads: float = 0.0  # 밤의 장원 사람은 절반 (C-188)
-	var near: float = 0.0
 	for p in t.book.people:
 		heads += t.book.suspicion_share(p)
-		if is_near_castle(p):
-			near += t.book.suspicion_share(p)
 	add(floori(heads / r.suspicion_growth_per), "성장")
-	add(floori(near * r.suspicion_near_castle), "성 이웃")
 	var inform: float = float(scale_effect("inform", 0.0))
 	if inform > 0.0:  # 밀고: 태도 「원망」 영지민마다 5% (얼어붙은 마을 ×2) → 의심 +10, 그 사람 떠남 (C-158)
 		for p in t.book.people.duplicate():
@@ -758,7 +739,7 @@ func on_built(b: Dictionary, report: Array[String]) -> void:
 func possible_events() -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[String] = ["window"]
-	if near_castle_count() > 0:
+	if not t.book.people.is_empty():
 		list.append("noise")
 	if t.day >= 3:
 		list.append("wine")

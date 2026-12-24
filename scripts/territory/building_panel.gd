@@ -590,7 +590,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	return card
 
 
-## 일꾼 카드 (청록 얼굴 테두리): 얼굴 = 왼쪽 클릭 상태창 · 오른쪽 클릭 빼기 (C-116). 이름 · 하는 일 · 피로 막대
+## 일꾼 카드 (청록 얼굴 테두리): 얼굴 = 왼쪽 클릭 다른 사람으로 바꾸기 (옆 목록, C-282) · 오른쪽 클릭 빼기 (C-116). 이름 · 하는 일 · 피로 막대
 func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	var book: ResidentBook = _t.book
 	var card := _card("HandCard_%d" % int(p.id), CozyTheme.LINE, 1)
@@ -599,11 +599,11 @@ func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
+	slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
 	if b.days_left > 0:  # 공사 중 칸에 미리 앉음 (C-153): 얼굴 흐리게
 		slot.modulate = Color(1, 1, 1, 0.5)
-	var key: String = "p:%d" % p.id
-	slot.pressed.connect(func() -> void: scene._select_person(key))
+	slot.disabled = scene._day_done
+	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "hands", int(p.id)))
 	slot.gui_input.connect(func(event: InputEvent) -> void:  # 오른쪽 클릭 = 바로 뺌, 확인 없음 (C-116)
 		var mb := event as InputEventMouseButton
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not scene._day_done:

@@ -15,6 +15,7 @@ func _init() -> void:
 	_lose()
 	_late()
 	_overlap()
+	_early_exp()
 	if not OS.get_cmdline_user_args().has("quick"):  # -- quick = 무거운 40판을 빼고
 		_battles()
 	_old_game()
@@ -292,3 +293,27 @@ func _old_game() -> void:
 	run.rest_night()
 	_check(run.hunter_list.size() == 1, "이틀이 지나도 저절로 안 옴")
 	_check(run.held_hunters() == 1, "길드 자리는 전처럼 셈")
+
+
+## 3 ~ 7일 밤 경험치 2배 (C-284) · 손님이 레벨이 올라도 레벨업 줄이 안 깨짐
+func _early_exp() -> void:
+	print("[3 ~ 7일 경험치]")
+	var ask: Dictionary = {"enemies": ["wolf"], "enemy_level": 1, "initiative": 0}
+	for row: Array in [[1, 1.0], [2, 1.0], [3, 2.0], [7, 2.0], [8, 1.0]]:
+		_check(is_equal_approx(_run_at(int(row[0])).night_encounter(ask).exp_mult, float(row[1])), "%d일 밤 ×%s" % row)
+	_check(is_equal_approx(_run_at(5, [], false).night_encounter(ask).exp_mult, 1.0), "옛 이야기는 그대로")
+	var again: Dictionary = ask.duplicate()
+	again["exp_mult"] = 0.5
+	_check(is_equal_approx(_run_at(5).night_encounter(again).exp_mult, 1.0), "다시 사냥 ×0.5 × 2")
+	var run: RunState = _run_at(5, ["h_brann", "h_kas"])
+	var asks: Array = []
+	_fight(_night(run, asks), String(SITE["h_sera"]))
+	var encounter: EncounterData = run.night_encounter(asks[0])
+	_check(is_equal_approx(encounter.exp_mult, 2.0), "구출 전투도 2배")
+	var logic: DarkBattleLogic = run.dark_battle(encounter, 3)
+	logic.ai_policy = DarkTypes.Policy.CAREFUL
+	logic.run_to_end(600.0)
+	for id: String in ["lord", RunState.RESCUE_GUEST_ID]:
+		run.exp[id] = 9999
+	var lines: PackedStringArray = run.battle_done_lines(logic, encounter)
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and run.last_level_ups.has(RunState.RESCUE_GUEST_ID) and not lines.is_empty(), "손님이 레벨이 올라도 레벨업 줄이 나옴 %s" % [lines])

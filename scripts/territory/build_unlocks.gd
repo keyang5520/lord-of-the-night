@@ -26,9 +26,9 @@ const SEBAS: Dictionary = {
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장은 연구 「농사」로 (C-204)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장은 연구 「농사」로 (C-204), 새 이야기 3일엔 연구가 덜 끝났어도 (C-285)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
-	"p_guild": ["hunters_guild"], "p_smithy": ["smithy"]}
+	"p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물
 const OLD_STAGE2: Array[String] = ["smelter", "mana_grinder", "mill", "bakery", "mana_plant", "alchemy_lab", "hospital", "bathhouse", "big_house", "plaza", "lord_statue"]
 const OLD_EARLY: Array[String] = ["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge", "well", "lumber_yard", "quarry", "mine",

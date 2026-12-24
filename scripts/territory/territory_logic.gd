@@ -2658,7 +2658,7 @@ func advance_day() -> Array[String]:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
 			report.append("굶주림을 못 견딘 %s 떠났습니다." % BattleTypes.josa(", ".join(names), "이", "가"))
-	# 5. 의심: 성장 · 성 이웃 · 밀고 · 하루 감소 · 소문 → 내역 한 줄 (C-057). 근무가 일찍 끝나 못 연 재판은 지금
+	# 5. 의심: 성장 · 밀고 · 하루 감소 · 소문 → 내역 한 줄 (C-057). 근무가 일찍 끝나 못 연 재판은 지금
 	report.append_array(secret.run_trial(true))
 	secret.daily(report)
 	_scale_daily(report)  # 통치 저울 (C-157): 하루 오르내림 · 0 쪽으로 2 → 한 줄

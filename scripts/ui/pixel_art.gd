@@ -79,6 +79,14 @@ static func td_building(id: String) -> Texture2D:
 	return td("buildings", id)
 
 
+## 연구 칸 그림 (C-286): research/<연구 id>.png → 없으면 여는 건물 그림 → 둘 다 없으면 null (화면이 첫 글자로)
+static func research_art(d: ResearchData) -> Texture2D:
+	var tex: Texture2D = texture("research", d.id)
+	if tex == null and not d.opens_building.is_empty():
+		tex = td_building(String(d.opens_building[0]))
+	return tex
+
+
 ## 단계 그림: <건물>_<레벨>.png가 있으면 그것, 없으면 1단계 그림 (C-251)
 static func td_level(id: String, level: int) -> Texture2D:
 	var tex: Texture2D = td("buildings", "%s_%d" % [id, level]) if level > 1 else null

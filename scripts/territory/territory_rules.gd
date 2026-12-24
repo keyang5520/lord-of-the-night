@@ -123,8 +123,6 @@ extends Resource
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
-## 영주 집 둘레 (칸): 의심만 (C-022: 기분 · 공포는 없앰). 다른 건물 반경 효과는 없음 (C-109)
-@export var castle_radius: float = 12.0  # C-178: 칸 2배
 ## 기분·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 부지런함 ±10% (얼어붙은 마을 −10%는 통치 저울, C-157)
 @export var mood_high: int = 80
 @export var mood_low: int = 30
@@ -838,8 +836,7 @@ extends Resource
 @export var hunters_repair_minutes: float = 240.0
 
 @export_group("의심 (residents.md 10장, C-020)")
-## 하루 끝: 성 반경(castle_radius) 안 집에 사는 영지민 1명당 +1, 자연 감소 −5. 우물을 처음 지으면 −5
-@export var suspicion_near_castle: int = 1
+## 하루 끝 자연 감소 −5. 우물을 처음 지으면 −5
 @export var suspicion_decay: int = 5
 @export var suspicion_well: int = 5
 ## 영주의 동상 (C-044): 처음 지으면 의심 −10 (한 번만)

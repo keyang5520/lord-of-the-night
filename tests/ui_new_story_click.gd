@@ -1,6 +1,6 @@
 extends "res://tests/ui_guide_click.gd"
 ## 새 이야기의 낮 화면 테스트 (C-267): 1일 벌목장 → 종 → 떠돌이 셋 → 일꾼 → 벌목장 완공까지 지켜봄 → 나무 모으기 → 움막 완공 → 갈림길,
-## 2일 짐마차 → 식당 → 요리사 → 장부 → 창고 → 갈림길, 3일 칙령 끼우기 고리.
+## 2일 짐마차 → 식당 → 요리사 → 장부 → 창고 → 갈림길, 3일 칙령 끼우기 고리 → 농장 고리.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_new_story_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
@@ -234,6 +234,8 @@ func _run() -> void:
 	gs.run.opening_spoils = true
 	var entry: String = String(gs.run.make_spoils_offer()[0].entry)
 	gs.run.pick_spoil(entry)
+	t.unlocks.opened.erase("farm")  # 연구 「농사」가 덜 끝난 것으로: 농장 단계가 열어 줘야 함 (C-285)
+	t.research.done.erase("farming")
 	_check(gs.run.edicts.is_empty() and gs.run.edict_set.drawer.size() == 1, "첫 칙령은 서랍에 (%s)" % [gs.run.edict_set.drawer])
 	gs.first_guide.clear()
 	gs.run.opening.chapter_shown = 5
@@ -259,6 +261,47 @@ func _run() -> void:
 	_check(gs.run.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
 	await create_timer(0.8).timeout
 	_check(gs.run.opening.is_done("p_edict") and not gs.first_guide.ringing(), "끼우면 단계 끝 · 고리 사라짐")
+	print("[3일 낮: 뿌릴 땅]")
+	_check(gs.run.opening.current(false).id == "p_field", "다음 할 일 = 농장")
+	scene._lord_menu.close()
+	said = ""
+	for i in 600:
+		await process_frame
+		if gs.guide_busy():
+			said = " ".join(gs.first_guide._dialog._lines)
+			await _close_dialogs(gs)
+			if said.contains("뿌릴 땅"):
+				break
+	_check(said.contains("뿌릴 땅") and gs.first_guide.ringing() and t.unlocks.opened.has("farm"), "세바스 · 고리 · 연구가 덜 끝났어도 농장이 열림 (%s)" % said.left(50))
+	path.clear()
+	for i in 10:
+		await create_timer(0.4).timeout
+		if gs.run.opening.is_done("p_field"):
+			break
+		if scene._mode == scene.Mode.BUILD:
+			await create_timer(1.2).timeout  # 자리를 고르는 동안 고리가 안 끝나야 함
+			_check(gs.first_guide.ringing() and not Rect2(0, 0, 1152, 648).intersects(gs.first_guide.ring_rect()), "자리를 고르는 동안 고리는 안 보이지만 안 끝남")
+			t.wood = maxi(t.wood, 20)
+			var spot := Vector2i(999, 999)  # 성에서 가장 가까운 빈 땅에 놓고 화면을 그리로
+			for y in range(-40, 40):
+				for x in range(-40, 40):
+					var c := Vector2i(t.castle_center()) + Vector2i(x, y)
+					if (Vector2(c) - t.castle_center()).length() < (Vector2(spot) - t.castle_center()).length() and t.place_block_reason("farm", c) == "":
+						spot = c
+			scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+			scene._set_mode(scene.Mode.SELECT)
+			scene._grid.focus_cell(Vector2(spot) + Vector2(3, 3))
+			path.append("place")
+			continue
+		var at: Rect2 = gs.first_guide.ring_rect()
+		path.append(str(at.get_center().round()))
+		await _snap("3_field_%d" % i)
+		if scene._picker.visible:  # 목록 전체에 고리: 고를 수 있는 첫 줄
+			var rows: Array = scene._picker.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled and at.encloses(b.get_global_rect()))
+			await _click((rows[0] as Button).get_global_rect().get_center() if not rows.is_empty() else at.get_center())
+		else:
+			await _click(at.get_center())
+	_check(gs.run.opening.is_done("p_field"), "고리만 따라 농장을 놓고 한 명 앉힘 (%s)" % [path])
 	Engine.time_scale = 1.0
 	gs.end_run()
 	print("실패 %d" % _failures)

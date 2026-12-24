@@ -13,6 +13,11 @@ extends Resource
 ## 일찍 잔 다음 밤 영주 최대 HP +%
 @export var sleep_hp_pct: int = 10
 
+@export_group("3 ~ 7일 경험치 (C-284)")
+## 새 이야기에서 이 날들 [처음, 끝] 밤의 지도 전투 경험치 × early_exp_mult (8일 선발대 전에 3레벨이 넘게)
+@export var early_exp_days: Array[int] = [3, 7]
+@export var early_exp_mult: float = 2.0
+
 @export_group("검문소 대장 (4일부터)")
 ## 경계 종 장치가 붙은 만큼 낮춘 배율 [HP, 공격력]
 @export var captain_site: String = "e_t5"

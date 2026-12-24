@@ -1583,6 +1583,10 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
 	encounter.exp_mult = float(request.get("exp_mult", 1.0))  # 반복 사냥 (C-203 8-1)
+	if oath_story:  # 3 ~ 7일 밤 경험치 2배 (C-284)
+		var baron: BaronRules = BaronPlan.rules()
+		if current_day() >= baron.early_exp_days[0] and current_day() <= baron.early_exp_days[1]:
+			encounter.exp_mult *= baron.early_exp_mult
 	encounter.repeat_note = String(request.get("repeat_note", ""))
 	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-203 10-3)
 	if encounter.dark_kind != "":
@@ -1713,8 +1717,11 @@ func instant_battle(encounter: EncounterData, command: int = -1, seed: int = -1)
 func battle_done_lines(logic: BattleOutcome, encounter: EncounterData) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	record_battle(logic, encounter)
+	var units: Dictionary = roster()
 	for unit_id: String in last_level_ups:
-		lines.append("레벨 업! %s Lv%d%s" % [roster()[unit_id].display_name, last_level_ups[unit_id], "" if keeps_hp() else " (HP 회복)"])
+		if not units.has(unit_id):  # 구출 전투의 손님 (guest_rescue)은 아직 명단에 없음 (C-284)
+			continue
+		lines.append("레벨 업! %s Lv%d%s" % [units[unit_id].display_name, last_level_ups[unit_id], "" if keeps_hp() else " (HP 회복)"])
 	return lines
 
 

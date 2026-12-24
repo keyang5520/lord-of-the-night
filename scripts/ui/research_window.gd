@@ -225,8 +225,7 @@ func _layout_tree(width: float) -> void:
 			rebuild())
 		_tree.add_child(b)
 		node_buttons[id] = b
-		var tex: Texture2D = PixelArt.td_building(String(d.opens_building[0])) if not d.opens_building.is_empty() else null
-		_node_parts[id] = _fill_node(b, tex, d.glyph, d.display_name, "", MoonTheme.INK2)
+		_node_parts[id] = _fill_node(b, PixelArt.research_art(d), d.glyph, d.display_name, "", MoonTheme.INK2)
 
 
 func _lane_h(rows: int) -> float:
@@ -462,9 +461,10 @@ func _rebuild_detail() -> void:
 	pic.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.BUTTON, MoonTheme.BLOOD_HI, 2, 4.0))
 	pic.custom_minimum_size = Vector2(56, 56)
 	_detail.add_child(pic)
-	if not d.opens_building.is_empty() and PixelArt.td_building(String(d.opens_building[0])) != null:
+	var art: Texture2D = PixelArt.research_art(d)
+	if art != null:
 		var tr := TextureRect.new()
-		tr.texture = PixelArt.td_building(String(d.opens_building[0]))
+		tr.texture = art
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

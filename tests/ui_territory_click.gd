@@ -2171,6 +2171,13 @@ func _test_resident_manager(scene: Control) -> void:
 	await process_frame
 
 
+## 건물 창의 그 사람 얼굴을 왼쪽 클릭 (C-282)
+func _open_swap(scene: Control, p: Dictionary) -> void:
+	await _click(_rect(scene._side.find_child("Hand_%d" % int(p.id), true, false)).get_center())
+	await process_frame
+	await process_frame
+
+
 func _test_seat_picker(scene: Control) -> void:
 	print("[C-065 칸 「+」 → 옆에 영지민 목록]")
 	var t: TerritoryLogic = scene._t
@@ -2229,22 +2236,41 @@ func _test_seat_picker(scene: Control) -> void:
 		await _click(_rect(row).get_center())
 		await process_frame
 	_check(not picker.visible and book.free_seats(shop) == 0, "칸이 다 차면 목록이 닫힘")
-	# C-116: 칸 오른쪽 클릭 = 바로 뺌 · 왼쪽 클릭 = 상태창 「일터에서 빼기」
+	# C-116: 칸 오른쪽 클릭 = 바로 뺌 (왼쪽 클릭 = 바꾸기, C-282)
 	var seated: Array[Dictionary] = book.sent_to(shop.uid)
 	var out_p: Dictionary = seated[0]
 	var hand: Button = scene._side.find_child("Hand_%d" % int(out_p.id), true, false)
-	_check(hand != null and hand.tooltip_text.contains("오른쪽 클릭: 이 건물에서 빼기"), "칸 툴팁 「왼쪽 클릭: 정보 · 오른쪽 클릭: 이 건물에서 빼기」")
+	_check(hand != null and hand.tooltip_text.contains("왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기"), "칸 툴팁 「왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기」")
 	if hand != null:
 		await _click(_rect(hand).get_center(), MOUSE_BUTTON_RIGHT)
 		await process_frame
 	_check(int(out_p.get("work_pref", 0)) == 0 and book.free_seats(shop) == 1, "칸 오른쪽 클릭 → 그 사람이 빠짐 (확인 없음)")
 	var next_p: Dictionary = book.sent_to(shop.uid)[0]
-	hand = scene._side.find_child("Hand_%d" % int(next_p.id), true, false)
-	if hand != null:
-		await _click(_rect(hand).get_center())
-		await process_frame
+	# C-282: 칸 왼쪽 클릭 = 건물 창은 그대로, 옆에 바꾸기 목록 (빈 칸이 남아 있어도 그 사람과 바뀜)
+	await _open_swap(scene, next_p)
+	_check(picker.visible and picker.swap_id == int(next_p.id) and scene._selected_uid == int(shop.uid) and scene._side_view == "" and picker._title.text.contains("%s 대신" % next_p.name), "칸 왼쪽 클릭 → 건물 창 그대로 · 「%s」" % picker._title.text)
+	_check(picker.get_global_rect().encloses(_rect(picker.find_child("PickerUnseat", true, false))) and picker.find_child("PickerRows", true, false).find_child("PickerUnseat", true, false) == null, "「지금」 줄은 목록 밖 위쪽 · 창 안에 들어감")
+	_check(picker._title.get_theme_font("font").get_string_size(picker._title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x <= picker._title.size.x + 1.0, "제목이 안 잘림")
+	var hole: Button = scene._side.find_child("SeatSlot", true, false)
+	_check(hole != null and (scene._guide.ring_seat(int(shop.uid), "SeatSlot").call() as Rect2).has_point(_rect(hole).get_center()), "바꾸기 목록이 떠 있어도 안내 고리는 빈 칸 「+」")
+	await _click(_rect(picker.find_child("Pick_%d" % int(out_p.id), true, false)).get_center())
+	await process_frame
+	_check(int(out_p.work_pref) == int(shop.uid) and int(next_p.work_pref) == 0 and book.free_seats(shop) == 1 and not picker.visible, "고르면 바뀌고 목록이 닫힘 (빈 칸 수 그대로)")
+	_check(scene._prompt.text.contains("%s 대신" % next_p.name), "안내 줄 (%s)" % scene._prompt.text)
+	await _open_swap(scene, out_p)
+	await _click(_rect(picker.find_child("PickerUnseat", true, false)).get_center())
+	await process_frame
+	_check(int(out_p.work_pref) == 0 and not picker.visible and scene._selected_uid == int(shop.uid), "[빼기] → 칸이 빔 · 건물 창 그대로")
+	book.seat(out_p, int(shop.uid))
+	book.seat(next_p, int(shop.uid))
+	scene._refresh()
+	await process_frame
+	await _open_swap(scene, next_p)
+	_check(book.free_seats(shop) == 0 and picker.visible, "꽉 찬 건물에서도 목록이 열림")
+	await _click(_rect(picker.find_child("PickerStatus", true, false)).get_center())
+	await process_frame
 	var unseat: Button = scene._side.find_child("UnseatButton", true, false)
-	_check(scene._side_view == "resident:%d" % int(next_p.id) and unseat != null, "칸 왼쪽 클릭 → 상태창 + 「일터에서 빼기」")
+	_check(scene._side_view == "resident:%d" % int(next_p.id) and unseat != null and not picker.visible, "[상태창] → 그 사람 상태창 + 「일터에서 빼기」")
 	if unseat != null:
 		await _press(unseat)
 		await process_frame

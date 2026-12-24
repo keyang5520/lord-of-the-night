@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 둘 · 25단계 표 · 기존 새 게임은 그대로.
+## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 둘 · 26단계 표 · 기존 새 게임은 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
 
 const FIVE: Dictionary = {"h_bram": "dh_stroke", "h_brann": "dh_whisper", "h_kas": "dh_dread", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
@@ -120,7 +120,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 25 and OpeningQuest.table().chapters.size() == 5, "25단계 · 5장")
+	_check(OpeningQuest.steps().size() == 26 and OpeningQuest.table().chapters.size() == 5, "26단계 · 5장")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))

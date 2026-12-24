@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_rwyjj")
 rows = Array[Dictionary]([{
-"goal": "25단계 「칙령 장착」",
+"goal": "서장의 마지막 단계 「길드 완공」",
 "grade": 0,
 "id": "m1",
 "recruit_pick": [],
