@@ -87,7 +87,7 @@
 
 - 레벨 하나에 승률이 크게 바뀌어요 (볼크가 쓰러지는 순간이 갈림길). 사람 플레이테스트로 다시 맞출 것 (`C-004`).
 
-- 다시 재기: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/balance_report.gd`
+- 다시 재기: `Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tests/balance_report.gd`
 
 ## 3. 적 목록
 

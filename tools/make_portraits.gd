@@ -2,7 +2,7 @@ extends SceneTree
 ## 대화창 초상 만들기 (C-155, 도트 초상): art/source/chat/pixel/*.png (864 × 1152, 흰 바탕, 먼저 python tools/make_pixel_faces.py) → assets/portraits/*.png
 ## 가장자리에서 이어진 흰 바탕만 투명으로 (안쪽 흰 장갑 · 셔츠는 그대로) · 허리 위로 자름 · 절반 크기.
 ## 표정 id → 파일 표는 data/ui/portraits.json. 그림을 바꾸면 이 도구를 다시 돌릴 것.
-## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/make_portraits.gd
+## 실행: Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tools/make_portraits.gd
 
 const SRC: String = "res://art/source/chat/"
 const OUT: String = "res://assets/portraits/"

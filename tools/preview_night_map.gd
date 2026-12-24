@@ -1,6 +1,6 @@
 extends SceneTree
 ## 개발용: 새 게임을 만들고 조용한 날을 빨리 넘겨 3일 밤 지도 화면을 바로 띄운다 (창을 닫을 때까지 그대로).
-## 실행: Godot_v4.7.2-stable_win64.exe --path . --script res://tools/preview_night_map.gd
+## 실행: Godot_v4.7.1-stable_win64.exe --path . --script res://tools/preview_night_map.gd
 
 
 func _initialize() -> void:

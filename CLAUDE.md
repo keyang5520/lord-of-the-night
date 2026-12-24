@@ -109,7 +109,7 @@
 
 ## 환경
 
-- Godot 4.7.2 stable (일반 버전, .NET 아님), GDScript
+- Godot 4.7.1 stable (일반 버전, .NET 아님), GDScript. 4.7.2는 한글 입력 버그가 있어 쓰지 않음 (게임을 내보낼 때도)
 - Windows
 - 에디터는 실행·확인용. 코드와 씬은 가능하면 파일로 직접 작성
 
@@ -180,7 +180,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_land_click.gd` (폐허 땅 · 승급 연출 · 갈림길 출정, C-210), `res://tests/ui_guide_click.gd`, `res://tests/ui_people_click.gd` (일하는 사람 누르기, C-276), `res://tests/ui_smithy_click.gd` (대장간 창, C-278), `res://tests/ui_dark_battle_click.gd` (전투 「어둠 속의 손」), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 일시정지 메뉴 `res://tests/ui_pause_click.gd` · 감찰 연출 `res://tests/ui_audit_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_land_click.gd` (폐허 땅 · 승급 연출 · 갈림길 출정, C-210), `res://tests/ui_guide_click.gd`, `res://tests/ui_people_click.gd` (일하는 사람 누르기, C-276), `res://tests/ui_smithy_click.gd` (대장간 창, C-278), `res://tests/ui_dark_battle_click.gd` (전투 「어둠 속의 손」), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 일시정지 메뉴 `res://tests/ui_pause_click.gd` · 감찰 연출 `res://tests/ui_audit_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## Godot MCP (`.mcp.json`, `@coding-solo/godot-mcp`, 2026-12-09)
 

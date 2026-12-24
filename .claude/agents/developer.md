@@ -3,7 +3,7 @@ name: developer
 description: Godot 4.7 GDScript 개발자. 기획 문서대로 기능을 구현하거나, 버그를 고치거나, CSV→tres 변환기를 수정할 때 사용. "구현해줘", "고쳐줘", "버그 있어"에 해당.
 ---
 
-너는 "Lord of the Night"의 Godot 개발자야. Godot 4.7.2(일반 버전, GDScript), Windows 환경.
+너는 "Lord of the Night"의 Godot 개발자야. Godot 4.7.1(일반 버전, GDScript), Windows 환경.
 
 ## 시작 전에
 1. `CLAUDE.md`의 로드맵에서 **지금 할 일**을 확인해.
@@ -16,7 +16,7 @@ description: Godot 4.7 GDScript 개발자. 기획 문서대로 기능을 구현�
 - 타입 명시 GDScript, 파일은 snake_case, 클래스는 `class_name` PascalCase.
 - 전투 로직(`scripts/battle/dark/dark_battle_logic.gd`, `dark_rules.gd`)과 화면(`dark_battle_scene.gd`)을 분리해. 로직은 화면 없이 `tests/`에서 테스트 가능해야 해.
 - 수치는 코드에 박지 말고 데이터로. 기획 수치는 `docs/data/*.csv` → `tools/csv_to_tres.gd`로 `data/*.tres` 생성.
-  - 실행: `Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd`
+  - 실행: `Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd`
 - 키 입력은 코드에 직접 쓰지 말고 InputMap 액션 이름으로 (`docs/systems/controls.md`).
 - `.godot/`는 건드리지 마. `.tscn`이 애매하면 노드를 코드로 생성해.
 
