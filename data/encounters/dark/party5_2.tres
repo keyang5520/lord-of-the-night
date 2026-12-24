@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/elin.tres" id="m_elin"]
+[ext_resource type="Resource" path="res://data/enemies/wolf_alpha.tres" id="e_wolf_alpha"]
+[ext_resource type="Resource" path="res://data/enemies/wolf.tres" id="e_wolf"]
+[ext_resource type="Resource" path="res://data/enemies/sigil_wolf.tres" id="e_sigil_wolf"]
+[ext_resource type="Resource" path="res://data/enemies/spider.tres" id="e_spider"]
+[ext_resource type="Resource" path="res://data/enemies/bat_swarm.tres" id="e_bat_swarm"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i_pouch"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+
+[resource]
+script = ExtResource("1_s")
+title = "5인 전투 2단계 · 울음숲의 무리"
+lesson = "늑대 · 거미 · 박쥐 떼. 달빛이라 끌 불이 없음, 구름 그림자만 어둠"
+enemy_level = 2
+enemy_hp_mult = 1.44
+enemy_atk_mult = 1.44
+lord_stands = true
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_elin")])
+party_levels = PackedInt32Array(5, 5, 5, 5, 5)
+party_cards = PackedStringArray("dh_veil|dh_whisper|dh_bless", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_wolf_alpha"), ExtResource("e_wolf"), ExtResource("e_sigil_wolf"), ExtResource("e_spider"), ExtResource("e_bat_swarm"), ExtResource("e_wolf")])
+items = Array[ExtResource("3_i")]([ExtResource("i_pouch")])
+item_counts = PackedInt32Array(2)
+rules = ExtResource("r1")
+stage = "west_wood_01"
+carried_blood = 4

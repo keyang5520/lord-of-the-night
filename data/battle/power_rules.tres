@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BattlePower" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_power.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+lord_weight = 2.726
+hurt_exp = 0.2151
+count_exp = 0.1721
+party_defense = 0.004981
+party_order = 0.6726
+talent_weight = {"aid": 1.95, "grab": 0.48, "pull": 0.81, "torch_shot": 0.6, "trap": 1.92}
+foe_defense = 0.03167
+foe_order = 1.13
+foe_scale = 1.516
+foe_weight = {"axe_prior": 1.12, "bandit": 0.95, "bandit_archer": 1.09, "bandit_raider": 1.03, "bat_swarm": 0.9, "bone_abbot": 1.31, "checkpoint_captain": 1.02, "dwarf_commander": 1.07, "dwarf_gunner": 0.8, "dwarf_shield": 1.03, "ghoul": 1.03, "gold_tooth_varg": 1.22, "mine_golem": 0.92, "moon_wolf": 1.25, "ore_beast": 0.93, "powder_bandit": 0.86, "priest": 0.61, "road_patrol": 1.08, "ruin_golem": 1.14, "ruin_skeleton": 0.94, "sigil_wolf": 0.89, "silver_monk": 0.99, "spider": 0.92, "turret": 0.96, "were_scout": 0.95, "wolf": 0.91, "wraith": 1.51}
+lone_weight = {"bandit": -0.12, "bandit_archer": -0.12, "bandit_raider": -0.14, "bat_swarm": -0.06, "bone_abbot": -0.26, "checkpoint_captain": -0.31, "dwarf_commander": 0.1, "dwarf_gunner": -0.07, "dwarf_shield": 0.07, "gold_tooth_varg": -0.09, "mine_golem": -0.09, "moon_wolf": 0.12, "ore_beast": -0.12, "powder_bandit": 0.17, "priest": 0.41, "road_patrol": 0.41, "ruin_skeleton": -0.09, "silver_monk": -0.16, "spider": 0.09, "wraith": 0.28}
+win_steep = 12.95
+skull_chances = PackedFloat32Array(0.95, 0.8, 0.6, 0.4)

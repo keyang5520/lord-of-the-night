@@ -163,6 +163,7 @@ func _test_light() -> void:
 	logic.run_for(0.8)
 	_check(logic.is_lit(Vector2(300, 100)) and logic.is_lit(Vector2(300, 170)) and not logic.is_lit(Vector2(300, 180)), "꽂힌 횃불 반지름 75")
 	logic.run_for(10.0)
+	torch.pos = Vector2(100, 480)  # 횃불을 든 채 다가온 빛잡이 (C-263)는 치워 둠
 	_check(not logic.is_lit(Vector2(300, 100)), "꽂힌 횃불은 10초 뒤 꺼짐")
 	logic.add_dark_zone(FIRE + Vector2(100, 0))
 	_check(not logic.is_lit(FIRE + Vector2(100, 0)) and logic.is_lit(FIRE + Vector2(-100, 0)), "연기 · 밤안개 > 빛: 모닥불 안이라도 어둠 구역 안은 어둠")
@@ -480,9 +481,15 @@ func _test_roles() -> void:
 		if logic.stage_units[i].team == E and logic.stage_units[i].pos != spots[i]:
 			still = false
 	_check(still, "먼저 공격: 적은 처음 5초 동안 동료를 못 알아챔 (제 불 곁)")
+	var heard := _logic([_data("전사", 5000, 5, {"speed": 0.001})], [_man("맞는 놈"), _man("옆 놈"), _man("먼 놈")])
+	_foe(heard, 0).pos = Vector2(500, 250)
+	_foe(heard, 1).pos = Vector2(560, 250)
+	_foe(heard, 2).pos = Vector2(800, 250)
+	heard.attack_with(_ally(heard, 0), _ally(heard, 0).data.basic_attack, _foe(heard, 0))
+	_check(_foe(heard, 0).noticed and _foe(heard, 1).noticed and not _foe(heard, 2).noticed, "제 편이 동료에게 맞으면 옆 (120 안)의 적도 바로 알아챔 (C-263)")
 	logic.run_for(6.0)
 	_check(not logic.is_lit(a.pos) or a.pos.x < 480.0, "싸움꾼은 가까운 동료를 쫓아 어둠까지 나옴 (x %.0f)" % a.pos.x)
-	_check(keeper.pos.distance_to(FIRE) < 150.0 - 40.0 + 1.0, "불지기는 제 빛 안에서만 움직임 (불에서 %.0f)" % keeper.pos.distance_to(FIRE))
+	_check(keeper.pos.distance_to(FIRE) > 150.0 - 40.0 and logic._keeper_leaves(keeper, logic._nearest_foe(keeper)), "근접 불지기는 불가에서 바라만 보지 않고 나옴 (C-263, 불에서 %.0f)" % keeper.pos.distance_to(FIRE))
 	_check(boss.pos.distance_to(spots[5]) < 30.0, "대장: 부하가 남아 있으면 불 곁")
 	logic.run_for(4.0)
 	var leader: DarkUnit = a if torch.pos.distance_to(a.pos) < torch.pos.distance_to(_foe(logic, 1).pos) else _foe(logic, 1)
@@ -491,7 +498,7 @@ func _test_roles() -> void:
 	a.hp = 0
 	_foe(logic, 1).hp = 0
 	logic.run_for(8.0)
-	_check(torch.pos.distance_to(FIRE) <= 45.0, "싸움꾼이 없으면 빛잡이는 불 곁으로 (불에서 %.0f)" % torch.pos.distance_to(FIRE))
+	_check(torch.pos.distance_to(logic._nearest_foe(torch).pos) <= torch.attack_range + 5.0 and torch.acted_at > logic.time - 5.0, "싸움꾼이 없으면 빛잡이도 횃불을 든 채 덤빔 (C-263)")
 	_check(boss.pos.distance_to(spots[5]) < 30.0, "대장: 부하 (빛잡이 · 불지기)가 둘 남으면 아직 불 곁")
 	torch.hp = 0
 	logic.run_for(6.0)
@@ -861,6 +868,12 @@ func _test_talents() -> void:
 	trap.run_for(0.1)
 	var held_at: Vector2 = foe.pos
 	_check(trap.traps.is_empty() and foe.rooted > 2.8, "밟으면 발 묶임 3초")
+	_check(foe.hp <= foe.data.max_hp - 15 and foe.has_status(BattleTypes.Status.STUN), "… + 피해 (공격력 10 × 1.5) · 1.5초 기절 (C-263, HP %d / %d)" % [foe.hp, foe.data.max_hp])
+	var close := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
+	_ally(close, 0).pos = Vector2(200, 250)
+	_foe(close, 0).pos = Vector2(250, 250)
+	close.run_for(0.2)
+	_check(_foe(close, 0).rooted > 0.0, "적이 벌써 가까워도 그 앞에 놓음 (C-263)")
 	bram.pos = Vector2(100, 480)
 	trap.run_for(2.0)
 	_check(foe.pos.distance_to(held_at) < 13.0, "발 묶인 동안 못 움직임 (%.1f)" % foe.pos.distance_to(held_at))
@@ -1045,6 +1058,22 @@ func _test_items_subdue() -> void:
 	logic.run_for(5.0)
 	_ally(logic, 0).hp = 0
 	_check(logic.item_block_reason(incense) != "", "전투에 한 번")
+	# 회복약을 영주에게 (C-263)
+	logic.item_cd = 0.0
+	_ally(logic, 0).hp = 300
+	_ally(logic, 1).hp = 200
+	_check(not logic.use_item_on_lord(potion) and int(logic.item_counts[potion]) == 1, "영주 HP가 가득이면 회복약을 안 씀")
+	logic.get_lord().hp = 20
+	_check(not logic.item_fits_lord(incense) and logic.use_item_on_lord(potion) and logic.get_lord().hp == 60 and int(logic.item_counts[potion]) == 0, "회복약을 영주에게 +40 (되살림 향은 안 됨)")
+	logic.add_item(potion, 2)
+	logic.item_cd = 0.0
+	_ally(logic, 1).hp = 150
+	_check(logic.use_item(potion) and logic.get_lord().hp == 100 and _ally(logic, 1).hp == 150, "대상을 안 고르면 영주까지 쳐서 가장 다친 사람")
+	logic.item_cd = 0.0
+	var solo := _logic2([], [_still("도적")], {}, d)
+	solo.add_item(potion, 1)
+	solo.get_lord().hp = 30
+	_check(solo.use_item(potion) and solo.get_lord().hp == 70, "영주 혼자인 전투에서도 회복약을 씀")
 	logic.get_lord().hp = 50
 	_check(logic.use_item(pouch) and logic.get_lord().hp == 95, "피 주머니: 영주 HP 30% 회복 (C-204, 그대로)")
 	# 제압

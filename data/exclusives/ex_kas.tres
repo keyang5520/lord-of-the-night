@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ExclusiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/exclusive_data.gd" id="1_fudkj"]
+
+[resource]
+script = ExtResource("1_fudkj")
+id = "ex_kas"
+owner = "h_kas"
+owner_name = "카스"
+display_name = "끊어진 밧줄"
+core = "교수대 밧줄"
+core_from = "4일 밤 교수대에서 카스를 구할 때"
+cost = {
+"wood": 10
+}
+value = 1.0
+effect = "붙잡은 적을 영주가 낚아채면 낚아채기를 바로 다시 씀"
+sebas = "자기 목에 걸렸던 밧줄을 들고 다니겠답니다. 취향이지요."

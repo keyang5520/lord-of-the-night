@@ -209,7 +209,7 @@ func due() -> Dictionary:
 		return {}
 	var text: String = String(e.text)
 	if text.contains("%s"):
-		text = text % String(p.get("name", ""))
+		text = BattleTypes.fill_name(text, String(p.get("name", "")))
 	e.text = text
 	return e
 
@@ -326,7 +326,7 @@ func answer(choice_id: String) -> String:
 		"person":
 			if not p.is_empty():
 				t.book.remove(p)
-				extra.append("%s이(가) 영지를 떠났습니다" % p.name)
+				extra.append("%s 영지를 떠났습니다" % BattleTypes.josa(String(p.name), "이", "가"))
 		"family":
 			if not family.is_empty():
 				for q in family:
@@ -485,13 +485,13 @@ func accuse(person_id: int) -> String:
 		t.secret.add(-r.band_spy_right, "밀정")
 		rage["south"] = int(rage.get("south", 0)) - r.band_spy_rage
 		t.book.remove(p)
-		var line: String = "수도원 밀정은 %s였습니다. 묵주와 수첩을 두고 밤길로 떠났습니다. (의심 %+d · 수도원령 분노 −%d) — 가안" % [p.name, t.suspicion - before, r.band_spy_rage]
+		var line: String = "수도원 밀정은 %s. 묵주와 수첩을 두고 밤길로 떠났습니다. (의심 %+d · 수도원령 분노 −%d) — 가안" % [BattleTypes.josa(String(p.name), "이었습니다", "였습니다"), t.suspicion - before, r.band_spy_rage]
 		t._day_report.append(line)
 		return line
 	spy.guessed = t.day
 	t.book.add_memory_text(p, "band_spy_wrong", "밀정으로 몰림", -r.band_spy_wrong_mood, r.band_spy_wrong_days)
 	t.add_scale(-r.band_spy_wrong_scale, "밀정 지목")
-	var wrong: String = "%s은(는) 밀정이 아니었습니다. 억울한 눈으로 영주 집을 봅니다. (그 사람 기분 −%d · 저울 −%d) — 가안" % [p.name, r.band_spy_wrong_mood, r.band_spy_wrong_scale]
+	var wrong: String = "%s 밀정이 아니었습니다. 억울한 눈으로 영주 집을 봅니다. (그 사람 기분 −%d · 저울 −%d) — 가안" % [BattleTypes.josa(String(p.name), "은", "는"), r.band_spy_wrong_mood, r.band_spy_wrong_scale]
 	t._day_report.append(wrong)
 	return wrong
 

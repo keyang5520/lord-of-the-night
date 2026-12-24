@@ -43,6 +43,11 @@ func _init(p_logic: DarkBattleLogic, beats: DarkBeats, enemies: Array[UnitData])
 	rows = beats.rows
 	for data in enemies:
 		roster[data.id] = data
+	_listen()
+
+
+## 로직의 신호를 들음 (구출 전투는 DarkRescueRunner가 제 것으로 바꿈, C-259)
+func _listen() -> void:
 	logic.skill_used.connect(func(id: String) -> void:
 		if learning == id:
 			learning = ""

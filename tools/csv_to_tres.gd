@@ -169,7 +169,7 @@ const TIERS: Dictionary = {"normal": BattleTypes.Tier.NORMAL, "elite": BattleTyp
 
 ## 변환기가 관리하는 폴더. 여기 있는 .tres 중 CSV에 없는 건 지운다
 const OUTPUT_DIRS: Array[String] = ["res://data/skills", "res://data/units", "res://data/enemies", "res://data/items",
-	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages", "res://data/battle/beats"]
+	"res://data/buildings", "res://data/cards", "res://data/equipment", "res://data/exclusives", "res://data/night_events", "res://data/rescues", "res://data/stories", "res://data/quests", "res://data/story", "res://data/research", "res://data/battle/stages", "res://data/battle/beats"]
 ## 카드·장비 등급 (스킬 카드와 같은 이름, skill-cards.md 2장)
 const RARITIES: Dictionary = {
 	"common": BattleTypes.Grade.COMMON,
@@ -266,13 +266,16 @@ func _build_all() -> void:
 		_make_card(row)
 	for row in _read_csv("equipment.csv"):
 		_make_equipment(row)
+	for row in _read_csv("exclusives.csv"):  # 동료 전용 아이템 (C-264)
+		_make_exclusive(row)
 	for row in _read_csv("masters.csv"):  # ★5 감독 (C-099 6장)
 		_make_master(row)
 	for row in _read_csv("hunters.csv"):  # 이름 있는 모험가 ★4 (C-099 5장)
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
-	_make_opening(_read_csv("prologue.csv"))  # 서장 퀘스트 (C-139)
+	_make_opening(_read_csv("prologue.csv"), "res://data/story/prologue.tres", PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"]))  # 서장 퀘스트 (C-139 · C-143: 3장)
+	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 사냥꾼", "숲의 주인", "돌아온 아침"]))  # 새 이야기 24단계 (C-228: 5장)
 	_make_main_quest(_read_csv("main_quest.csv"))  # 메인 퀘스트 하위 단계 (C-141)
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
 	for row in _read_csv("night_events.csv"):
@@ -657,6 +660,8 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 		r.act = int(row.get("act", "1"))
 		r.join_star = int(row.get("join_star", "2"))
 		r.note_stage = int(row.get("note_stage", "0"))
+		r.oath_skill = String(row.get("oath_skill", ""))  # 밤의 서약 (C-228): 합류하면 영주가 돌려받는 스킬
+		r.oath_promise = String(row.get("oath_promise", ""))
 	if kind == "hunter" and not job in HUNTER_JOBS:
 		_error("모험가 %s: 모르는 직업 '%s'" % [id, job])
 	for part in r.need.split(";", false):
@@ -741,6 +746,29 @@ func _make_equipment(row: Dictionary) -> void:
 		materials[parts[0]] = int(parts[1])
 	equip.cost_materials = materials
 	_save(equip, "res://data/equipment/%s.tres" % equip.id)
+
+
+## 동료 전용 아이템 (C-264)
+func _make_exclusive(row: Dictionary) -> void:
+	var data := ExclusiveData.new()
+	data.id = row.id
+	data.owner = row.owner
+	data.owner_name = row.owner_name
+	data.display_name = row.name
+	data.core = row.core
+	data.core_from = row.core_from
+	for entry in _split(row.cost):
+		var parts: PackedStringArray = entry.split(":")
+		if parts.size() != 2 or not parts[1].is_valid_int() or not RESOURCE_KEYS.has(parts[0]):
+			_error("전용 아이템 %s: 재료는 '자원 id:개수' 형식 ('%s')" % [row.id, entry])
+			continue
+		data.cost[parts[0]] = int(parts[1])
+	if not String(row.value).is_valid_float():
+		_error("전용 아이템 %s: value는 숫자 ('%s')" % [row.id, row.value])
+	data.value = float(row.value)
+	data.effect = row.effect
+	data.sebas = row.sebas
+	_save(data, "res://data/exclusives/%s.tres" % data.id)
 
 
 ## 동료 AI 조건 값 검사 (effects.md 4장): % · 명 수는 숫자, target_has는 상태 id
@@ -967,8 +995,8 @@ func _make_beats(rows: Array) -> void:
 			beats.id = row.script
 			made[row.script] = beats
 		var label: String = "전투 진행표 %s %s번" % [row.script, row.order]
-		if row.when != "time" or not String(row.value).is_valid_float():
-			_error("%s: when '%s' · value '%s' (time과 초만 됨)" % [label, row.when, row.value])
+		if not DarkBeats.WHENS.has(row.when) or not String(row.value).is_valid_float():
+			_error("%s: when '%s' · value '%s' (%s와 수만 됨)" % [label, row.when, row.value, " · ".join(DarkBeats.WHENS)])
 		if not DarkBeats.ACTIONS.has(row["do"]):
 			_error("%s: do '%s'을 모름" % [label, row["do"]])
 		var args := PackedStringArray(_split(row.args))
@@ -977,9 +1005,11 @@ func _make_beats(rows: Array) -> void:
 				_error("%s: spawn '%s' (적:x:y[:stand · flee])" % [label, part])
 			if row["do"] == "rule" and not DarkBeats.RULES.has(part.get_slice("=", 0)):
 				_error("%s: 모르는 규칙 '%s'" % [label, part])
-		if not beats.rows.is_empty() and float(row.value) < float(beats.rows[-1].at):
+		if row.when == "time" and not beats.rows.is_empty() and float(row.value) < float(beats.rows[-1].at):
 			_error("%s: 시각이 앞줄보다 이름" % label)
 		beats.rows.append({"at": float(row.value), "do": row["do"], "who": row.who, "args": args, "text": row.text})
+		if row.when != "time":  # 구출 전투 (C-259): 앞줄이 끝난 뒤부터
+			beats.rows[-1]["when"] = row.when
 	for id: String in made:
 		_save(made[id], "res://data/battle/beats/%s.tres" % id)
 
@@ -1329,8 +1359,8 @@ func _quest_pairs(id: String, text: String) -> Dictionary:
 	return d
 
 
-## 서장 퀘스트 단계표 (C-139): prologue.csv → data/story/prologue.tres. reward = "wood:5;gold:10" (xp_bram = 브람 경험치)
-func _make_opening(rows: Array[Dictionary]) -> void:
+## 서장 퀘스트 단계표 (C-139 · C-228): prologue.csv · prologue_oath.csv → data/story/*.tres. reward = "wood:5;gold:10" (xp_bram = 브람 경험치)
+func _make_opening(rows: Array[Dictionary], path: String, chapters: PackedStringArray) -> void:
 	var table := OpeningTable.new()
 	var seen: Dictionary = {}
 	for row in rows:
@@ -1348,8 +1378,8 @@ func _make_opening(rows: Array[Dictionary]) -> void:
 			_error("서장 %s: when '%s'" % [row.id, row.when])
 		table.steps.append({"id": row.id, "chapter": int(row.chapter), "night": String(row.when) == "night", "title": row.title, "goal": row.goal,
 			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring})
-	table.chapters = PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"])  # C-143: 3장
-	_save(table, "res://data/story/prologue.tres")
+	table.chapters = chapters
+	_save(table, path)
 
 
 ## 메인 퀘스트 (C-141): main_quest.csv → data/story/main_quest.tres

@@ -170,9 +170,30 @@ func refresh() -> void:
 	stage.queue_redraw()
 
 
+## 전용 칸 (C-264): 새 이야기에서는 늘 비어 있던 방어구 칸이 동료 전용 아이템 칸 (영주는 없음)
+func _own_slot(key: String) -> bool:
+	return key == "armor" and run != null and run.exclusive_open()
+
+
 func _refresh_stage() -> void:
 	for key: String in slot_buttons:
 		var button: Button = slot_buttons[key]
+		var caption: Label = stage.get_node("SlotCaption_" + key)
+		var own: bool = _own_slot(key)
+		button.visible = not own or not is_lord()
+		caption.visible = button.visible
+		caption.text = "전용" if own else SLOT_NAMES[key]
+		button.icon = null
+		if own:
+			var item: ExclusiveData = run.exclusive_of(unit_id)
+			button.text = "+" if item == null else item.display_name
+			button.icon = item.icon() if item != null else null
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			button.add_theme_font_size_override("font_size", 24 if item == null else TAG)
+			_cell_style(button, CozyTheme.LILAC if item != null else EMPTY_BG, RED if mode == key else Color(GOLD, 0.6), 3 if mode == key else 2)
+			button.tooltip_text = item.effect if item != null else ""
+			continue
 		var now: Dictionary = run.equipped_gear(unit_id, key)
 		button.text = "+" if now.is_empty() else run.gear_name(now)
 		button.add_theme_font_size_override("font_size", 24 if now.is_empty() else TAG)
@@ -381,7 +402,43 @@ func _details() -> Array[Array]:
 
 # ── 오른쪽: 장비 격자 ─────────────────────────────────
 
+## 전용 칸을 누름 (C-264): 이 동료의 전용 아이템 하나 (효과 · 만들었는지 · 재료를 얻는 곳). 바꿔 끼울 것은 없음
+func _fill_own() -> void:
+	_grid_head("전용 아이템")
+	_stats_block(false)
+	var data: ExclusiveData = ExclusiveData.of_owner(String(run.hunter(unit_id).get("named", "")))
+	if data == null:
+		_label("이 동료는 전용 아이템이 없어요", BODY, Color.WHITE)
+		return
+	var box: VBoxContainer = _card(data.display_name)
+	box.get_parent().name = "OwnItem"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	var art := TextureRect.new()
+	art.texture = data.icon()
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.custom_minimum_size = Vector2(64, 64)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.modulate = Color.WHITE if run.exclusive_made(data.owner) else Color(0.35, 0.35, 0.4)
+	row.add_child(art)
+	var words := VBoxContainer.new()
+	words.custom_minimum_size = Vector2(BOX_W - 94.0, 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	_label_in(words, data.effect, BODY, Color.WHITE)
+	var state: String = "끼고 있음 · 효과는 저절로 나요"
+	if not run.exclusive_made(data.owner):
+		state = "대장간에서 만들 수 있어요 (%s 1, %s)" % [data.core, TerritoryLogic.cost_text(data.cost)] if run.exclusives.has(data.owner) \
+				else "아직 없음 · 핵심 재료 「%s」: %s" % [data.core, data.core_from]
+	_label_in(words, state, TAG, Color(1, 1, 1, 0.7))
+
+
 func _fill_gear_grid(key: String) -> void:
+	if _own_slot(key):
+		_fill_own()
+		return
 	var list: Array[Dictionary] = []
 	for g: Dictionary in run.gear:
 		if RunState.slot_key(RunState.gear_data(g)) != key:
@@ -680,6 +737,7 @@ func _build_stage() -> void:
 		button.pressed.connect(func() -> void: _open_mode(key))
 		stage.add_child(button)
 		var caption := Label.new()
+		caption.name = "SlotCaption_" + key
 		caption.text = SLOT_NAMES[key]
 		caption.add_theme_font_size_override("font_size", TAG)
 		caption.add_theme_color_override("font_color", CozyTheme.INK)

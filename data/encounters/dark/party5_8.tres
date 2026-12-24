@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/elin.tres" id="m_elin"]
+[ext_resource type="Resource" path="res://data/enemies/baron.tres" id="e_baron"]
+[ext_resource type="Resource" path="res://data/enemies/hunter_knight.tres" id="e_hunter_knight"]
+[ext_resource type="Resource" path="res://data/enemies/dwarf_shield.tres" id="e_dwarf_shield"]
+[ext_resource type="Resource" path="res://data/enemies/crossbowman.tres" id="e_crossbowman"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i_pouch"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+
+[resource]
+script = ExtResource("1_s")
+title = "5인 전투 8단계 · 남작의 방"
+lesson = "결전: 베르톨트 케일 + 교단 심판관 · 드워프 방패병 · 석궁병. 불 셋"
+enemy_level = 8
+enemy_hp_mult = 0.475
+enemy_atk_mult = 0.475
+lord_stands = true
+enemy_unit_mult = {"baron": [0.25, 0.9], "dwarf_shield": [0.6, 1.0]}
+no_enrage = true
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_elin")])
+party_levels = PackedInt32Array(5, 5, 5, 5, 5)
+party_cards = PackedStringArray("dh_veil|dh_whisper|dh_bless", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_baron"), ExtResource("e_hunter_knight"), ExtResource("e_dwarf_shield"), ExtResource("e_crossbowman"), ExtResource("e_crossbowman")])
+items = Array[ExtResource("3_i")]([ExtResource("i_pouch")])
+item_counts = PackedInt32Array(2)
+rules = ExtResource("r1")
+stage = "finale_3"
+carried_blood = 4

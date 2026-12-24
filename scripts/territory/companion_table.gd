@@ -381,6 +381,8 @@ func hunter_state(id: String) -> Array:
 		return ["부상 %d일" % int(run.injury_days[id]), CozyTheme.BAD]
 	if not run.can_go_out(id):
 		return ["지침", CozyTheme.WARN]
+	if run.wound_start_pct(id) < 100:  # 다친 채 돌아옴 (C-263): 쉬게 하면 덜함
+		return ["다침 HP %d%%" % run.wound_start_pct(id), CozyTheme.WARN]
 	var duty: String = String(run.hunter(id).get("duty", "rest"))
 	for entry: Array in RunState.DUTIES:
 		if entry[0] == duty:

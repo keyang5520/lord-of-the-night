@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ExclusiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/exclusive_data.gd" id="1_iflqv"]
+
+[resource]
+script = ExtResource("1_iflqv")
+id = "ex_brann"
+owner = "h_brann"
+owner_name = "브란"
+display_name = "찌그러진 가슴받이"
+core = "질긴 거미줄"
+core_from = "3일 밤 거미 숲에서 브란을 구할 때"
+cost = {
+"stone": 10
+}
+value = 0.12
+effect = "끌어낸 적을 영주가 낚아채면 브란의 HP를 12% 회복"
+sebas = "찌그러진 채로 두라는군요. 맞은 자국이 자랑이랍니다."

@@ -41,6 +41,8 @@ var _check_wait: float = 0.0
 ## 해낸 단계의 대사 (done_say): 다음 단계 대사 앞에 붙여 한 대화창으로 (대화창이 겹치면 앞의 것이 닫히니)
 var _pending_say: Array[String] = []
 var _lead_gate: bool = false
+## 짓기 도구를 쥔 동안의 말풍선 (어느 단계든, C-267)
+const HOLDING_TEXT: String = "빈 땅에 놓으시죠. 그만두시려면 오른쪽 클릭이나 Esc입니다."
 
 
 func setup(p_scene: Node) -> void:
@@ -67,7 +69,7 @@ func setup(p_scene: Node) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene._leaving or is_instance_valid(scene._map_scene))  # 지도 위 연출 중에도 (C-231)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene.edict_guiding() or scene._leaving or is_instance_valid(scene._map_scene))  # 지도 위 연출 중에도 (C-231)
 
 
 func _exit_tree() -> void:
@@ -126,7 +128,7 @@ func show_gate() -> void:
 
 ## 1일 꼭 따라가기 중인가
 func hard_active() -> bool:
-	return _t.guide_on and not step.is_empty()
+	return _t.guide_on and not step.is_empty() and not bool(step.get("free", false))  # free = 지켜보기만 하는 단계 (2일 식당, C-267): 아무것도 안 막음
 
 
 ## 꼭 따라가기 중이라 시계를 멈추나 (공사 · 벌목장 짓기 · 나무 모으기 기다림은 시계가 흐름)
@@ -134,8 +136,10 @@ func holds_clock() -> bool:
 	if not hard_active():
 		return false
 	match String(step.id):
-		"h_site", "h_place", "h_gate":  # C-076 ④: 떠돌이가 와도 공사는 계속 (시계 흐름)
+		"h_site", "h_place", "h_gate", "h_yard_up", "h_wood", "h_hut_up":  # C-076 ④: 떠돌이가 와도 공사는 계속 (시계 흐름)
 			return false
+		"h_storage":  # 새 이야기 (C-267): 나무가 모이는 동안엔 시계가 흐름
+			return not _oath() or _t.can_pay(_t.build_cost("storehouse"))
 		"h_canteen":
 			return not _has("canteen") and _t.can_pay(_t.build_cost("canteen"))
 	return true
@@ -161,13 +165,15 @@ func _refresh() -> void:
 	if _t == null or not _t.guide_on or scene._day_done:
 		_hide_all()
 		return
-	for s: Dictionary in table.steps:
+	for s: Dictionary in _steps():
 		var id: String = s.id
 		if is_done(id):
 			continue
+		if _not_yet(s):
+			break
 		if _done(id):
 			_t.guide_done.append(id)
-			if id == "h_owner":
+			if id == "h_owner" and not _oath():
 				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 갈림길을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
 			_pending_say.append_array(_on_step_done(s))
 			continue
@@ -177,6 +183,8 @@ func _refresh() -> void:
 		if not _pending_say.is_empty():  # 마지막 단계를 해낸 대사 (C-150: 아가씨 식사 · 고리 = 갈림길 15초)
 			var lines: Array[String] = _pending_say.duplicate()
 			_pending_say.clear()
+			if _oath():  # 지켜보느라 빨리 돌린 시계를 되돌림
+				scene._set_speed(1)
 			lead_to_gate(lines)
 		_hide_all()
 		return
@@ -197,9 +205,15 @@ func _refresh() -> void:
 	var text: String = String(step.text)
 	if _in_picker and String(step.get("text_pick", "")) != "":
 		text = String(step.text_pick)  # 칸 「+」 목록이 열린 뒤 (C-101)
+	elif scene._mode == scene.Mode.BUILD:
+		text = HOLDING_TEXT
+	elif not _empty_post(String(step.id)).is_empty():
+		text = "건축소가 비었습니다. 빈 칸 「+」에 한 사람 앉히셔야 공사가 이어집니다." if String(step.id) in ["h_yard_up", "h_hut_up"] else "벌목장이 비었습니다. 빈 칸 「+」에 한 사람 앉히셔야 나무가 모입니다."
+	elif String(step.get("text3", "")) != "" and find_target("WandererCards") != null and find_target("WandererBack_*") == null and find_target("WandererFlipping_*") == null:
+		text = String(step.text3)  # 떠돌이 카드를 다 뒤집음 (C-267): 이제 「함께 영지로」
 	elif _second_look(String(step.id)) and String(step.get("text2", "")) != "":
 		text = String(step.text2)
-	_say_label.text = "세바스: " + text
+	_say_label.text = "세바스: " + _fill(text)
 	_say.visible = not _gs().guide_busy()
 	_place_say()
 
@@ -311,13 +325,72 @@ func _second_look(id: String) -> bool:
 			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
 		"h_canteen":
 			return not _t.can_pay(_t.build_cost("canteen"))
+		"h_storage":
+			return not _t.can_pay(_t.build_cost("storehouse"))
 	return false
+
+
+## 새 이야기 (C-228)의 표를 쓰나 (1일 벌목장 → 나무 → 움막, 2일 식당 → 창고)
+func _oath() -> bool:
+	var run: RunState = _gs().run
+	return run != null and run.oath_story
+
+
+func _steps() -> Array[Dictionary]:
+	return table.oath_steps if _oath() else table.steps
+
+
+## 아직 열리지 않은 단계인가 (새 이야기 2일 단계, C-267): 앞 서장 단계 · 장 제목 · 장부 대화 · 새벽 결산을 먼저
+func _not_yet(s: Dictionary) -> bool:
+	var after: String = String(s.get("after", ""))
+	if after == "" or is_done(String(s.id)):
+		return false
+	var op: OpeningQuest = _gs().run.opening
+	if not op.is_done(after) or scene._report_box.visible or is_instance_valid(scene._cutscene) or is_instance_valid(scene._talk) or scene._in_cellar:
+		return true
+	var cur: Dictionary = op.current(false)
+	return (op.active() and not cur.is_empty() and not bool(cur.night) and int(cur.chapter) > op.chapter_shown) or (op.is_done("p_canteen") and not _t.audit.ledger_told)
+
+
+## 이 서장 단계를 꼭 따라가기가 대신 안내하나 (새 이야기 2일 식당 · 창고): 세바스 한 줄 · 고리를 두 번 안 띄움
+func covers(opening_id: String) -> bool:
+	return _oath() and _t.guide_on and opening_id in ["p_canteen", "p_storage"]
+
+
+## 말풍선 글의 {done} 공사 % · {wood} 가진 나무 · {need} 지을 건물의 나무
+func _fill(text: String) -> String:
+	if not text.contains("{"):
+		return text
+	var id: String = String({"h_yard_up": "lumber_yard", "h_wood": "hovel", "h_hut_up": "hovel", "h_canteen": "canteen", "h_canteen_up": "canteen", "h_storage": "storehouse"}.get(String(step.id), ""))
+	var site: Dictionary = _first_new(id)
+	return text.format({"done": roundi(_t.build_progress(site) * 100.0) if not site.is_empty() else 0, "wood": _t.logistics.stock("wood"), "need": int(_t.build_cost(id).get("wood", 0))})
+
+
+## 지켜보는 단계인데 그 일을 할 사람이 없는 건물 (건축공을 벌목장으로 옮긴 때 등, C-267). 없으면 {}
+func _empty_post(id: String) -> Dictionary:
+	match id:
+		"h_yard_up", "h_hut_up":
+			return _carpenter() if _t.book.builders().is_empty() else {}
+		"h_wood", "h_canteen", "h_storage":
+			if id != "h_wood" and (not _oath() or _t.can_pay(_t.build_cost("canteen" if id == "h_canteen" else "storehouse"))):
+				return {}
+			var yard: Dictionary = _first_new("lumber_yard")
+			return yard if not yard.is_empty() and _t.book.sent_to(int(yard.uid)).is_empty() else {}
+	return {}
+
+
+## 시작 마을 것이 아닌, 새로 지은 그 건물
+func _first_new(id: String) -> Dictionary:
+	for b in _t.buildings:
+		if b.id == id and not b.get("start", false):
+			return b
+	return {}
 
 
 ## 서장 1장 움막 완공 (C-153: 「지붕 하나」는 놓으면 넘어가고, 완공 대사는 따로): 사건 기록 + 토빈 머리 위 말풍선, 시계 안 멈춤
 const HOVEL_LINE: String = "제 집이요? 지하 말고 진짜 집이요?!"
 func _hovel_line() -> void:
-	if not is_done("h_site") or _t.guide_done.has("tobin_home"):
+	if not (is_done("h_site") or is_done("h_hut")) or _t.guide_done.has("tobin_home"):
 		return
 	var hut: Dictionary = {}
 	for b in _t.buildings:
@@ -344,12 +417,12 @@ func _hovel_line() -> void:
 ## 꼭 따라가기 새 단계: 지난 단계에 연 창을 닫고, 세바스 대화창 (say) → 그 단계가 대신하는 처음 안내는 본 것으로
 func _on_new_step(s: Dictionary) -> void:
 	var id: String = String(s.id)
-	for first_id: String in {"h_decide": ["first_interview"], "h_gate": ["first_wanderers"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_yard": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
+	for first_id: String in {"h_decide": ["first_interview"], "h_gate": ["first_wanderers"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_yard": ["first_build"], "h_hut": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
 		_gs().guide_mark(first_id)
 	if id not in ["h_decide", "h_place"]:
 		if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD]:  # 지난 단계의 짓기 · 도로 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
 			scene._set_mode(scene.Mode.SELECT)
-		if id not in ["h_storage", "h_yard", "h_canteen"] and scene._tabs.active == "build":
+		if id not in ["h_storage", "h_yard", "h_canteen", "h_hut"] and scene._tabs.active == "build":
 			scene._tabs.toggle("")
 		if scene._selection_open():
 			scene._close_selection()
@@ -359,6 +432,11 @@ func _on_new_step(s: Dictionary) -> void:
 		scene._grid.focus_cell(_t.center_of(_first_of("lumber_yard")))
 	elif id == "h_owner" and not _canteen().is_empty():  # C-153: 공사 중 식당을 눌러 칸을 열므로 식당을 화면 가운데로 (할 일 상자에 가리지 않게)
 		scene._grid.focus_cell(_t.center_of(_canteen()))
+	var watch: Dictionary = _first_new(String({"h_yard_up": "lumber_yard", "h_wood": "lumber_yard", "h_hut_up": "hovel", "h_canteen_up": "canteen"}.get(id, "")))
+	if not watch.is_empty():  # 짓고 일하는 모습을 화면 가운데서 지켜봄 (C-267)
+		scene._grid.focus_cell(_t.center_of(watch))
+	if _oath():
+		scene._set_speed(int(s.get("speed", 1)))
 	var lines: Array[String] = _pending_say.duplicate()
 	_pending_say.clear()
 	lines.append_array(_lines(s.get("say", [])))
@@ -468,6 +546,16 @@ func _done(id: String) -> bool:
 			return not yard.is_empty() and not _t.book.sent_to(yard.uid).is_empty()
 		"h_canteen":
 			return _has("canteen")
+		"h_yard_up":
+			return int(_first_new("lumber_yard").get("days_left", 1)) == 0
+		"h_wood":
+			return _t.can_pay(_t.build_cost("hovel")) or not _first_new("hovel").is_empty()
+		"h_hut":
+			return not _first_new("hovel").is_empty()
+		"h_hut_up":
+			return int(_first_new("hovel").get("days_left", 1)) == 0
+		"h_canteen_up":
+			return int(_first_new("canteen").get("days_left", 0)) == 0
 		"h_owner":  # 요리사 칸에 한 명 (공사 중에 미리 앉혀도, C-153)
 			return not _canteen().is_empty() and not _t.book.sent_to(int(_canteen().uid)).is_empty()
 	return false
@@ -479,8 +567,14 @@ func _done(id: String) -> bool:
 func _target_rect(id: String) -> Rect2:
 	match id:
 		"h_storage":  # 건설 → 재료 → 창고
-			if not _has("storehouse"):
+			if not _empty_post(id).is_empty():
+				return _seat_path(_empty_post(id), "SeatSlot")
+			if not _has("storehouse") and (not _oath() or _t.can_pay(_t.build_cost("storehouse"))):
 				return _build_path("material", "storehouse")
+		"h_yard_up", "h_hut_up", "h_wood":  # 지켜보는 중: 일손이 비었을 때만 그 칸에 고리
+			return _seat_path(_empty_post(id), "SeatSlot")
+		"h_hut":
+			return _build_path("house", "hovel")
 		"h_decide":
 			if find_target("WandererCards") != null:  # 1일 떠돌이 3명: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」
 				return _node_rect("WandererBack_*") if find_target("WandererBack_*") != null else _node_rect("WandererGo")
@@ -507,6 +601,8 @@ func _target_rect(id: String) -> Rect2:
 				return Rect2()
 			return _seat_path(yard, "SeatSlot")  # 공사 중이어도 미리 앉힘 (C-153)
 		"h_canteen":
+			if not _empty_post(id).is_empty():
+				return _seat_path(_empty_post(id), "SeatSlot")
 			return _build_path("food", "canteen") if _t.can_pay(_t.build_cost("canteen")) else Rect2()
 		"h_owner":
 			return _seat_path(_canteen(), "OwnerSlot")
@@ -645,7 +741,7 @@ func _check_firsts() -> void:
 				_first("first_cap", "BuildChip_material")  # 창고가 든 「재료」 칩 (C-240)
 			"input":
 				_first("first_no_input", ring_building(int(b.uid)))
-	if is_done("h_owner") or not _t.guide_on:
+	if is_done("h_owner") or (is_done("h_hut_up") and _oath()) or not _t.guide_on:
 		if _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle"):
 			_first("first_idle", "PeopleButton")
 	for res: String in _t.logistics.stock_of:

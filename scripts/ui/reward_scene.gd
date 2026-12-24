@@ -35,11 +35,17 @@ const FLIP_SECONDS: float = 0.16
 var _run: RunState
 
 var _title: Label
+## 창고의 피 · 금화 (오른쪽 위)
+var _have: HBoxContainer
+## 지금 할 일 큰 글 (「전리품 한 장을 고르세요」)
+var _head: Label
 ## 그날 밤 전리품 그림 칸 줄 (C-094)
 var _loot_row: VBoxContainer
-var _party_box: VBoxContainer
+var _party_box: HBoxContainer
 var _prompt: Label
 var _choices: VBoxContainer
+## 카드 아래 버튼 줄 (모두 뒤집기 · 다시 뽑기 · 건너뛰기)
+var _actions: HBoxContainer
 
 
 func _ready() -> void:
@@ -53,7 +59,7 @@ func _ready() -> void:
 	_refresh_loot()
 	_refresh_party()
 	if _run.picks_left <= 0:
-		_after_pick("이긴 전투가 없어 칙령을 내릴 거리가 없다.")
+		_after_pick("이긴 전투가 없어 칙령을 내릴 거리가 없다." if not _run.oath_story else "오늘 밤은 여기까지입니다. 칙령을 내릴 만한 전리품은 아직 없습니다.")
 		return
 	GameState.first("first_spoils")  # 처음 전리품 (C-061)
 	_show_offer()
@@ -63,13 +69,14 @@ func _ready() -> void:
 
 func _show_offer(note: String = "") -> void:
 	var offer: Array[Dictionary] = _run.make_spoils_offer()
-	var head: String = ("%s를 쓰러뜨렸다 — 한 번 더 고른다. " % _run.gatekeeper_tonight if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
+	var head: String = ("%s 쓰러뜨렸다 — 한 번 더 고른다. " % BattleTypes.josa(String(_run.gatekeeper_tonight), "을", "를") if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
 	if not _run.quest_spoil_now.is_empty():  # 퀘스트 전리품 (C-141): 💀4는 금색 1장 보장
 		head = "퀘스트 보상 — %s %s. " % [String(_run.quest_spoil_now.title), QuestRewards.skulls(int(_run.quest_spoil_now.grade))]
-	_clear("%s%s%s 1장을 고르세요. (칙령 칸 %d/%d · 서랍 %d/%d · 남은 고르기 %d)" % [note, head, "퀘스트 전리품" if not _run.quest_spoil_now.is_empty() else "밤의 전리품", _run.edicts.size(), _run.edict_slots(),
-		_run.edict_set.drawer.size(), _run.drawer_slots(), _run.picks_left])
+	var more: String = "앞으로 %d번 고릅니다." % _run.picks_left if _run.picks_left > 1 else ""
+	_clear("%s%s%s" % [note, head, more], "%s 한 장을 고르세요" % ("퀘스트 전리품" if not _run.quest_spoil_now.is_empty() else "밤의 전리품"))
 	if offer.is_empty():
 		_prompt.text = "더 고를 것이 없다."
+		_prompt.visible = true
 	var cards: Array[Dictionary] = []
 	for info: Dictionary in offer:
 		var face: Dictionary = spoil_face(info)
@@ -79,10 +86,10 @@ func _show_offer(note: String = "") -> void:
 		cards.append(face)
 	_card_row(cards)
 	var have: int = _run.territory.blood if _run.territory != null else _run.blood
-	var reroll: Button = _add_choice("다시 뽑기 (피 %d)" % _run.plan.edict_reroll_blood, "3장을 새로 뽑는다 (가진 피 %d)" % have, _reroll)
+	var reroll: Button = _side_choice("다시 뽑기 (피 %d)" % _run.plan.edict_reroll_blood, "3장을 새로 뽑는다 (가진 피 %d)" % have, _reroll)
 	reroll.name = "Reroll"
 	reroll.disabled = have < _run.plan.edict_reroll_blood
-	_add_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
+	_side_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
 
 
 ## 전리품 카드 앞면 (C-115): {kind, grade, title, body}
@@ -156,10 +163,10 @@ func _picked_text(info: Dictionary, target: String) -> String:
 	match String(info.kind):
 		"edict":
 			if info.plus:
-				return "「%s」가 「+」로 강해졌다." % info.name
+				return "%s 「+」로 강해졌다." % BattleTypes.josa("「%s」" % info.name, "이", "가")
 			return "칙령을 얻었다: 「%s」%s" % [info.name, "" if _run.edicts.has(String(info.id)) else " (서랍으로)"]
 		"decree":
-			return "포고 「%s」를 서랍에 넣었다. (해 질 녘에 쓸 수 있음)" % info.name
+			return "포고 %s 서랍에 넣었다. (해 질 녘에 쓸 수 있음)" % BattleTypes.josa("「%s」" % info.name, "을", "를")
 		"refine":
 			return "칙령 다듬기: 「%s」 → 「+」" % _entry_name(target)
 	return ""
@@ -169,11 +176,11 @@ func _picked_text(info: Dictionary, target: String) -> String:
 func _ask_target(info: Dictionary) -> void:
 	var entry: String = info.entry
 	if info.kind == "refine":
-		_clear("「+」로 다듬을 칙령을 고르세요. (효과 ×%s)" % str(_run.plan.edict_plus_mult))
+		_clear("고른 칙령의 효과가 %s배가 됩니다." % str(_run.plan.edict_plus_mult), "다듬을 칙령을 고르세요")
 		for card_id: String in _run.refine_targets():
 			_add_choice("「%s」 다듬기" % _entry_name(card_id), _entry_tip(card_id), _pick_target.bind(info, card_id)).name = "Refine_" + card_id
 	else:
-		_clear("칙령 칸과 서랍이 가득 찼다. 「%s」를 받으려면 하나를 불태워야 한다. (피 +%d)" % [info.name, _run.plan.edict_burn_blood])
+		_clear("%s 받으려면 하나를 불태워야 한다. (피 +%d)" % [BattleTypes.josa("「%s」" % info.name, "을", "를"), _run.plan.edict_burn_blood], "칙령 칸과 서랍이 가득 찼습니다")
 		var burnable: Array[String] = []
 		if info.kind == "edict":
 			burnable.append_array(_run.edicts)
@@ -191,12 +198,12 @@ func _pick_target(info: Dictionary, target: String) -> void:
 		_show_offer("고르지 못했다. ")
 		return
 	_refresh_title()
-	_after_pick(("「%s」를 불태움 (피 +%d). " % [burn_name, _run.plan.edict_burn_blood] if burned else "") + _picked_text(info, target))
+	_after_pick(("%s 불태움 (피 +%d). " % [BattleTypes.josa("「%s」" % burn_name, "을", "를"), _run.plan.edict_burn_blood] if burned else "") + _picked_text(info, target))
 
 
 func _discard(info: Dictionary) -> void:
 	_run.discard_edict()
-	_after_pick("「%s」는 받지 않았다." % info.name)
+	_after_pick("%s 받지 않았다." % BattleTypes.josa("「%s」" % info.name, "은", "는"))
 
 
 ## 칙령 id · "decree:id" → 이름
@@ -243,10 +250,8 @@ func _after_pick(text: String) -> void:
 	text = _take_skill_notes(text)
 	if _run.territory != null and _run.has_next_night():
 		# 필드 모드: 새벽 영지 설계 → 낮 → 해 질 녘 출발은 영지 화면에서
-		_clear(text + "
-
-성으로 돌아왔다. 새벽이 밝아 온다.")
-		_add_choice("새벽: 영지로 ▶", "건설·동료 배치 → 낮 시작", _go_territory)
+		_clear(text, "새벽이 밝아 옵니다")
+		_main_choice("새벽: 영지로 ▶", "건설·동료 배치 → 낮 시작", _go_territory)
 		return
 	_run.finish_return()
 	if _run.is_finished():
@@ -257,7 +262,7 @@ func _after_pick(text: String) -> void:
 	GameState.save_run()
 	_clear(text + "\n\n낮이 지나고 다시 해가 진다. (자동 저장됨)")
 	var where: String = "검은 숲" if _run.is_field() else _run.current_encounter().title
-	_add_choice("%d일 밤 출발 ▶" % _run.current_day(), where, _go_battle)
+	_main_choice("%d일 밤 출발 ▶" % _run.current_day(), where, _go_battle)
 	_add_choice("메뉴로", "", _go_menu)
 
 
@@ -273,9 +278,7 @@ func _show_skill_pick(note: String) -> bool:
 	var who: String = _run.roster()[unit_id].display_name
 	var room: String = "장착 %d칸" % _run.lord_equip_slots() if unit_id == "lord" else "칸 %d/%d" % [_run.cards_of(unit_id).size(), _run.card_slots(unit_id)]
 	_title.text = "레벨업 — %s Lv%d" % [who, int(pick.level)]  # 전리품 다음 순서를 분명히 (C-115)
-	_clear("%s
-
-레벨업! %s Lv%d — 스킬 %d개 중 1개를 배운다. (%s)" % [note, who, int(pick.level), pick.ids.size(), room])
+	_clear(("%s\n%s" % [note, room]).strip_edges(), "%s Lv%d, 배울 것 하나를 고르세요" % [who, int(pick.level)])
 	GameState.first("first_levelup")  # 처음 레벨업 스킬 고르기 (C-061)
 	var band: String = "레벨업 스킬 · %s Lv%d" % [who, int(pick.level)]
 	var cards: Array[Dictionary] = []
@@ -293,7 +296,7 @@ func _show_skill_pick(note: String) -> bool:
 				_after_pick("%s: %s (%s)" % [who, info.name, info.text])})
 	_card_row(cards)
 	if unit_id != "lord" and _run.pending_picks(unit_id) >= 2:  # 늦게 합류한 동료의 지나간 고르기 (C-122): 한 번에 넘기기
-		var story: Button = _add_choice("사연대로 정하기", "%s의 남은 고르기 %d개를 어울리는 방향으로 모두 자동으로 정합니다" % [who, _run.pending_picks(unit_id)], func() -> void:
+		var story: Button = _side_choice("사연대로 정하기", "%s의 남은 고르기 %d개를 어울리는 방향으로 모두 자동으로 정합니다" % [who, _run.pending_picks(unit_id)], func() -> void:
 			var said: PackedStringArray = _run.auto_pick_by_story(unit_id)
 			_after_pick("%s: 사연대로 정했다 (%s)" % [who, " · ".join(said)]))
 		story.name = "StoryPick"
@@ -314,7 +317,7 @@ func _choose_skill_now(skill: SkillData) -> void:
 	var unit_id: String = _run.skill_offer.unit_id
 	var who: String = _run.roster()[unit_id].display_name
 	if _run.slots_full(unit_id):
-		_clear("%s의 스킬 칸이 가득 찼다. 「%s」를 배우려면 하나를 잊어야 한다." % [who, skill.display_name])
+		_clear("%s 배우려면 하나를 잊어야 한다." % BattleTypes.josa("「%s」" % skill.display_name, "을", "를"), "%s의 스킬 칸이 가득 찼습니다" % who)
 		for old_id: String in _run.cards_of(unit_id):
 			var old: SkillData = RunState.load_card(old_id)
 			_add_choice("「%s」 잊기" % old.display_name, old.description, func() -> void:
@@ -322,7 +325,7 @@ func _choose_skill_now(skill: SkillData) -> void:
 				_after_pick("%s: 「%s」 잊음 → 「%s」 배움" % [who, old.display_name, skill.display_name]))
 		_add_choice("새 스킬 「%s」 버리기" % skill.display_name, "지금 스킬 그대로", func() -> void:
 			_run.discard_skill_pick()
-			_after_pick("%s: 「%s」는 배우지 않았다." % [who, skill.display_name]))
+			_after_pick("%s: %s 배우지 않았다." % [who, BattleTypes.josa("「%s」" % skill.display_name, "은", "는")]))
 		_add_choice("◂ 다시 보기", "", func() -> void: _show_skill_pick(""))
 		return
 	_run.choose_skill(skill.id)
@@ -384,6 +387,9 @@ static func condition_text(skill: SkillData) -> String:
 
 
 func _go_territory() -> void:
+	if GameState.trial:  # 새 이야기 시험판 (C-228): 2일 낮은 아직 없음
+		add_child(TrialEnd.new())
+		return
 	_run.reward_pending = false
 	GameState.save_dawn()  # 귀환한 새벽 자동 저장 (field.md 6장): 밤에 쓰러지면 여기로
 	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
@@ -407,7 +413,11 @@ func _finish_run() -> void:
 func _refresh_title() -> void:
 	var blood: int = _run.territory.blood if _run.territory != null else _run.blood
 	var gold: int = _run.territory.gold if _run.territory != null else _run.gold
-	_title.text = "%d일 밤 귀환 — 이긴 전투 %d · 피 %d · 금화 %d" % [_run.current_day(), _run.night_wins, blood, gold]
+	_title.text = "%d일 밤 귀환" % _run.current_day()
+	for child in _have.get_children():
+		child.queue_free()
+	_have.add_child(NightReport.amount("blood", blood, "창고의 피"))
+	_have.add_child(NightReport.amount("gold", gold, "가진 금화"))
 
 
 ## 그날 밤 전리품 합계 = 그림 칸 줄 (C-094). 새벽 손실이 있으면 손실 전 수에서 빨갛게 줄어듦
@@ -424,37 +434,50 @@ func _refresh_loot() -> void:
 		if before.has(key):
 			entry["before"] = int(before[key])
 		entries.append(entry)
-	if entries.is_empty():
-		return
-	var head := Label.new()
-	head.text = "오늘 밤 얻은 것" + ("  — 해가 뜬 뒤라 짐의 일부를 잃었다" if _run.last_night.get("dawn_loss", false) else "")
-	head.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_loot_row.get_parent().get_parent().visible = not entries.is_empty() or _run.night_wins > 0
+	var head := MoonTheme.head_label("오늘 밤 얻은 것" + (" · 이긴 전투 %d" % _run.night_wins if _run.night_wins > 0 else ""), 13)
 	_loot_row.add_child(head)
-	_loot_row.add_child(LootGrid.build(entries))
+	if _run.last_night.get("dawn_loss", false):
+		var loss := Label.new()
+		loss.text = "해가 뜬 뒤라 짐의 일부를 잃었습니다"
+		loss.add_theme_font_size_override("font_size", 13)
+		loss.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+		_loot_row.add_child(loss)
+	if not entries.is_empty():
+		_loot_row.add_child(LootGrid.build(entries))
 
 
 func _refresh_party() -> void:
 	for child in _party_box.get_children():
 		child.queue_free()
-	for line_text: String in edict_lines(_run):
-		var line := Label.new()
-		line.text = line_text
-		line.add_theme_font_size_override("font_size", 13)
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_party_box.add_child(line)
-	var party := Label.new()
-	var lines: PackedStringArray = []
 	var team: Dictionary = _run.roster()
 	for unit_id: String in team:
-		var lv: int = _run.levels.get(unit_id, 1)
-		var names: PackedStringArray = []
-		for skill in _run.battle_skills(team[unit_id]):
-			names.append(skill.display_name)
-		lines.append("%s Lv%d (경험치 %d/%d)
-	%s" % [team[unit_id].display_name, lv, _run.exp.get(unit_id, 0), _run.exp_to_next(lv), ", ".join(names)])
-	party.text = "\n파티\n" + "\n".join(lines)
-	party.add_theme_font_size_override("font_size", 14)
-	_party_box.add_child(party)
+		_party_box.add_child(NightReport.member(_run, unit_id, team[unit_id]))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_party_box.add_child(gap)
+	_party_box.add_child(_edict_summary())
+
+
+## 오른쪽 아래: 끼운 칙령 이름과 서랍 수. 자세한 글은 마우스를 올리면
+func _edict_summary() -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "EdictSummary"
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.tooltip_text = "\n".join(edict_lines(_run))
+	var names: PackedStringArray = []
+	for card_id: String in _run.edicts:
+		names.append(_entry_name(card_id))
+	for row: Array in [["칙령 %d/%d칸 · 서랍 %d/%d" % [_run.edicts.size(), _run.edict_slots(), _run.edict_set.drawer.size(), _run.drawer_slots()], MoonTheme.INK2],
+			[", ".join(names) if not names.is_empty() else "아직 끼운 칙령이 없습니다", MoonTheme.INK3 if names.is_empty() else MoonTheme.INK]]:
+		var label := Label.new()
+		label.text = String(row[0])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_color_override("font_color", row[1])
+		box.add_child(label)
+	return box
 
 
 ## 칙령 칸 · 서랍 · 태그 줄 (해 질 녘 화면도 씀)
@@ -499,15 +522,16 @@ func _card_row(cards: Array[Dictionary]) -> void:
 		return
 	var row := HBoxContainer.new()
 	row.name = "SpoilCards"
-	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
 	_choices.add_child(row)
 	var left: Array[int] = [cards.size()]
 	var flips: Array[Callable] = []
 	var flip_all := Button.new()
 	flip_all.name = "FlipAll"
 	flip_all.text = "모두 뒤집기"
-	flip_all.custom_minimum_size = Vector2(160, 32)
-	flip_all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	flip_all.custom_minimum_size = Vector2(160, 34)
+	MoonTheme.style_button(flip_all)
 	for i in cards.size():
 		var face: Dictionary = cards[i]
 		var slot := Control.new()  # 자리 크기는 고정, 안의 카드만 접혔다 펴짐
@@ -539,7 +563,7 @@ func _card_row(cards: Array[Dictionary]) -> void:
 	flip_all.pressed.connect(func() -> void:
 		for f: Callable in flips:
 			f.call())
-	_choices.add_child(flip_all)
+	_actions.add_child(flip_all)
 
 
 ## 뒷면: 모두 같음 (뒤집을 때 놀람)
@@ -587,6 +611,7 @@ func _card_front(face: Dictionary, left: Array[int]) -> Button:
 	front.pressed.connect(func() -> void:
 		if left[0] > 0:
 			_prompt.text = "남은 카드를 모두 뒤집어야 고를 수 있다."
+			_prompt.visible = true
 			return
 		(face.on_pick as Callable).call())
 
@@ -615,7 +640,7 @@ func _card_front(face: Dictionary, left: Array[int]) -> Button:
 	if grade != BattleTypes.Grade.NONE:
 		_card_label(box, "◆ " + String(GRADE_NAMES.get(grade, "?")), 13, color).name = "GradeBadge"
 	_card_label(box, String(face.title), 17, Color.WHITE)
-	var body: Label = _card_label(box, String(face.body), 12, Color(1, 1, 1, 0.82))
+	var body: Label = _card_label(box, String(face.body), 14, Color(1, 1, 1, 0.88))
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	body.clip_text = true
@@ -642,11 +667,15 @@ static func _card_style(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 	return box
 
 
-func _clear(prompt: String) -> void:
+## head: 지금 할 일 한 줄 (크게). prompt: 그 아래 작은 글 (방금 얻은 것 · 조건)
+func _clear(prompt: String, head: String = "") -> void:
 	if _run.reward_pending:  # 고르기마다 저장 (C-224): 끄고 켜도 같은 카드 · 남은 고르기부터
 		GameState.save_run()
-	_prompt.text = prompt
-	for child in _choices.get_children():
+	_head.text = head
+	_head.visible = head != ""
+	_prompt.text = prompt.strip_edges()
+	_prompt.visible = _prompt.text != ""
+	for child in _choices.get_children() + _actions.get_children():
 		child.queue_free()
 
 
@@ -654,8 +683,26 @@ func _add_choice(text: String, tooltip: String, on_press: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.tooltip_text = tooltip
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(560, 44)
+	button.custom_minimum_size = Vector2(420, 40)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	MoonTheme.style_button(button)
+	button.pressed.connect(on_press)
+	_choices.add_child(button)
+	return button
+
+
+## 카드 아래 가로로 늘어서는 작은 버튼 (다시 뽑기 · 건너뛰기)
+func _side_choice(text: String, tooltip: String, on_press: Callable) -> Button:
+	var button: Button = _add_choice(text, tooltip, on_press)
+	button.custom_minimum_size = Vector2(160, 34)
+	button.reparent(_actions, false)
+	return button
+
+
+## 다음으로 가는 큰 버튼 하나
+func _main_choice(text: String, tooltip: String, on_press: Callable) -> Button:
+	var button: Button = NightReport.main_button(text)
+	button.tooltip_text = tooltip
 	button.pressed.connect(on_press)
 	_choices.add_child(button)
 	return button
@@ -663,48 +710,81 @@ func _add_choice(text: String, tooltip: String, on_press: Callable) -> Button:
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color(0.07, 0.06, 0.1)
+	background.color = MoonTheme.PARCH2.darkened(0.35)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
-	add_child(margin)
+	var root := VBoxContainer.new()  # 위: 날짜 · 창고 / 얻은 것 / 가운데: 지금 할 일 하나 / 아래: 파티 · 칙령 (C-267)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 0)
+	add_child(root)
 
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 12)
-	margin.add_child(root)
-
+	var top: HBoxContainer = _band(root, MoonTheme.HEAD.darkened(0.25))
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 26)
-	root.add_child(_title)
+	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_title)
+	_have = HBoxContainer.new()
+	_have.add_theme_constant_override("separation", 20)
+	top.add_child(_have)
+
+	var loot: HBoxContainer = _band(root, MoonTheme.PARCH2)
 	_loot_row = VBoxContainer.new()  # ⑤ 귀환 정산 1: 그날 밤 전리품 그림 칸 (C-094)
 	_loot_row.name = "NightLoot"
-	root.add_child(_loot_row)
+	_loot_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loot_row.add_theme_constant_override("separation", 5)
+	loot.add_child(_loot_row)
 
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 32)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(body)
-
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_theme_constant_override("separation", 8)
-	body.add_child(left)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(scroll)
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_theme_constant_override("separation", 8)
+	scroll.add_child(center)
+	_head = Label.new()
+	_head.name = "RewardHead"
+	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_head.add_theme_font_size_override("font_size", 22)
+	_head.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+	center.add_child(_head)
 	_prompt = Label.new()
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_prompt.custom_minimum_size = Vector2(520, 0)
-	left.add_child(_prompt)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.custom_minimum_size = Vector2(640, 0)
+	_prompt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_prompt.add_theme_font_size_override("font_size", 14)
+	_prompt.add_theme_color_override("font_color", MoonTheme.INK2)
+	center.add_child(_prompt)
 	_choices = VBoxContainer.new()
 	_choices.add_theme_constant_override("separation", 6)
-	left.add_child(_choices)
+	center.add_child(_choices)
+	_actions = HBoxContainer.new()
+	_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	_actions.add_theme_constant_override("separation", 10)
+	center.add_child(_actions)
 
-	_party_box = VBoxContainer.new()
-	_party_box.custom_minimum_size = Vector2(380, 0)
-	_party_box.add_theme_constant_override("separation", 6)
-	body.add_child(_party_box)
+	_party_box = _band(root, MoonTheme.PARCH2)
+	_party_box.add_theme_constant_override("separation", 22)
+
+
+## 화면 폭을 다 쓰는 띠 하나 (안쪽 줄을 돌려줌)
+func _band(root: VBoxContainer, color: Color) -> HBoxContainer:
+	var band := PanelContainer.new()
+	var style: StyleBoxFlat = MoonTheme.box(color, MoonTheme.LINE, 0, 8.0)
+	style.content_margin_left = 28
+	style.content_margin_right = 28
+	style.border_width_bottom = 1
+	style.border_width_top = 1
+	band.add_theme_stylebox_override("panel", style)
+	root.add_child(band)
+	var row := HBoxContainer.new()
+	band.add_child(row)
+	return row
 
 
 # ── 「찾아온 사람들」 (C-141 6-4): 메인 2 · 3 · 4단계 보상 ─────────
@@ -712,7 +792,7 @@ func _build_ui() -> void:
 func _show_recruit_pick(note: String) -> void:
 	var pick: Dictionary = _run.quests.recruits[0]
 	var picks: Array = pick.get("picks", [])
-	_clear("%s\n\n찾아온 사람들 — 「%s」 소문을 듣고 ★4가 갈림길에 섰다. 한 명을 고르세요. (고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요)" % [note, String(pick.title)])
+	_clear("%s\n「%s」 소문을 듣고 ★4가 갈림길에 섰다. 고르지 않은 사람은 나중에 영입 쪽지로 나올 수 있어요." % [note, String(pick.title)], "찾아온 사람들, 한 명을 고르세요")
 	for qid in picks:
 		var qd: QuestData = QuestBoard.data(String(qid))
 		if qd == null:

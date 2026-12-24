@@ -23,6 +23,9 @@ extends Resource
 @export var guard: String = ""
 ## 합류할 때 한마디
 @export var quote: String = ""
+## 밤의 서약 (C-228): 합류하면 영주가 돌려받는 스킬 id ("" = 없음) · 서약 장면에서 미라벨이 먼저 하는 약속 ("" = 대사 없이 스킬만)
+@export var oath_skill: String = ""
+@export var oath_promise: String = ""
 ## ★5 감독 (masters.csv): 그 건물만 감독 · 어디서 오나 (pin 밤 핀 · contract 어둠의 상인 명인 계약서) · ★5 효과
 @export var fit: String = ""
 @export var source: String = "pin"

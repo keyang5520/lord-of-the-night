@@ -132,6 +132,11 @@ extends Resource
 @export var strong_site_mult: Dictionary = {}
 ## 밤의 보통 전투 (스위치 종류 night)에서만 곱하는 적별 배율 [HP, 공격력] (적 id → 배율). 강한 몹 · 결전 · 방어전 · 서장에는 안 걸림
 @export var night_unit_mult: Dictionary = {}
+## 초반 자리의 적 세기 (C-266): 성에서 몇 칸 (near_k) → [가장 약하게, 가장 세게, 맞서는 동료 수]. 무리의 전투력 (BattlePower)이 이 사이에 들게 HP · 공격력을 같이 곱함.
+## 1 ~ 4칸 = 2일 밤 영주 2레벨 + 브람 1레벨 (전투력 약 101), 5 ~ 7칸 = 3 ~ 5일 밤 동료 2 ~ 3명 (182 ~ 230)에게 해골 1 ~ 2
+@export var early_power: Dictionary = {}
+## early_power가 걸리는 핀 종류 (남작군 · 포위 · 되찾기 · 현상수배처럼 나중에 오는 무리는 뺌)
+@export var early_kinds: PackedStringArray = PackedStringArray(["beast", "church", "patrol", "bandit", "ruin", "elite", "clue", "convoy", "caravan", "wolfpack", "twig_small", "twig_good", "twig_great"])
 @export var finale_hp_mult: float = 0.5
 @export var finale_atk_mult: float = 0.6
 ## 핵심부 결전 (연속 3)의 무대 틀 (판마다 어둠이 좁아짐)
@@ -164,13 +169,26 @@ extends Resource
 
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
-@export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t4": "pro_bram", "w_t5": "pro_fang"}
-@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
+@export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t3": "pro_wolves", "w_t4": "pro_bram", "w_t5": "pro_fang"}
+@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t3": [0.4, 0.5], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
 ## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지나갈 때 그 아래의 적을 낚아채세요."}
+@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
+## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
+@export var oath_lines: Dictionary = {"tutorial_2": "불이 꺼졌을 때가 기회예요. 다시 타오르면 박쥐 장막 ({dh_veil}번)으로 또 덮고 낚아채세요.", "tutorial_2_wait": "불 곁의 놈은 손을 대면 이쪽이 드러나요. 아직 몸에 남아 있던 힘, 박쥐 장막 ({dh_veil}번)을 눌러 불을 덮으세요.", "tutorial_3_wait": "사냥꾼이 물려 있어요. 남아 있던 힘이 하나 더 있네요. 피의 가호 ({dh_bless}번)를 눌러 지켜 주세요.", "tutorial_3": "사냥꾼은 알아서 싸워요. 다칠 때마다 피의 가호 ({dh_bless}번), 불은 박쥐 장막 ({dh_veil}번)이에요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 본모습 (6번)을 누르세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 이제 스킬 셋을 원하는 대로 써 보세요.", "tutorial_5_wait": "서약이 돌려준 힘이에요. 속삭임 ({dh_whisper}번)을 누르고 금색 고리의 늑대를 클릭하세요.", "tutorial_5": "불 곁의 늑대가 어둠으로 걸어 나와요. 지금 낚아채세요!"}
+## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
+@export var prologue_skills_shown: Dictionary = {3: ["dh_veil", "dh_whisper"]}
+## 새 이야기 (C-228): 서장 전투마다 보이는 스킬 칸 (그 밖의 전투 버튼 — 아이템 · 태도 — 은 2일 밤부터)
+@export var oath_skills_shown: Dictionary = {1: [], 2: ["dh_veil"], 3: ["dh_veil", "dh_bless"], 5: ["dh_veil", "dh_bless", "dh_whisper"],
+	6: ["dh_veil", "dh_bless", "dh_whisper"], 4: ["dh_veil", "dh_bless", "dh_whisper"]}
+## 새 이야기: 그 전투에서 처음 만나는 스킬. 써 볼 때까지 멈추고, 피는 값만큼 채워 줌 (C-267)
+@export var oath_new_skill: Dictionary = {2: "dh_veil", 3: "dh_bless", 5: "dh_whisper"}
+## 새 이야기: 첫 본모습을 안 쓰고 버티면 구름이 돌아올 때까지의 초 (임시 값, C-004)
+@export var bare_moon_seconds: float = 12.0
+## 새 이야기: 잿빛 송곳니를 이긴 뒤의 글 (임시 · 미확정)
+@export var oath_fang_after: PackedStringArray = PackedStringArray(["브람: 「…그게, 진짜 모습이오?」", "미라벨: 「무서우면 도망가도 된다.」", "브람: 「혼자 두지 않겠다고 한 건 아가씨요.」"])
 ## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
 @export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
 @export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
@@ -192,6 +210,12 @@ extends Resource
 @export var lord_hunt_interval_mult: float = 1.0
 ## 처음부터 영주 혼자인 전투 (먼저 공격): 적이 이 초 뒤 영주를 알아채고 달려듦 (동료가 있으면 unnoticed_seconds · 선제 · 기습은 그대로)
 @export var solo_unnoticed: float = 1.5
+## 영주가 무대를 걸어 다니는 전투 (5인 테스트 전투): 낚아챈 자리에 서 있는 초 · 돌아가는 걸음 · 동료들 가운데에서 뒤로 떨어진 거리
+@export var lord_stay_sec: float = 1.0
+@export var lord_walk_speed: float = 130.0
+@export var lord_home_gap: float = 85.0
+## 동료와 싸우던 적이 칠 차례에, 손이 닿으면 영주를 고를 확률
+@export var lord_pick_chance: float = 0.35
 
 @export_group("영주 스킬 15 (3-1, 전부 임시 값. 지닌 피 값 · 재사용은 skills.csv)")
 ## 달 가리기: 반지름 · 초 (밤안개는 연기 값 smoke_radius · smoke_seconds)
@@ -248,6 +272,8 @@ extends Resource
 @export var form_push_hold: float = 1.4
 ## 영주 레벨업마다 고르는 스킬 후보 수 · 1막 레벨 상한 (목표 10 · 고비 4 · 7 · 10)
 @export var lord_offer_size: int = 3
+## 새 이야기 (C-228): 영주가 스킬을 고르는 레벨. 다른 레벨은 HP와 공격력만 오름 (12 = 시작 2 + 서약 5 + 고르기 5)
+@export var lord_pick_levels: PackedInt32Array = PackedInt32Array([2, 4, 6, 8, 10])
 @export var level_cap: int = 12
 ## 영주가 이 레벨이면 스킬 재사용 − (8-7: 12레벨 −10%)
 @export var lord_cd_level: int = 12
@@ -272,6 +298,11 @@ extends Resource
 @export var torch_follow_distance: float = 40.0
 ## 불지기: 제 빛의 가장자리에서 이만큼 안쪽까지만 움직임
 @export var keeper_margin: float = 40.0
+## 적이 멀뚱히 서 있지 않게 (C-263): 근접 불지기가 불을 두고 나오는 동료 거리 · 불지기가 닿지 않는 상대를 바라보는 초 · 빛잡이가 횃불을 든 채 덤비는 거리 · 옆의 적이 맞으면 같이 알아채는 거리
+@export var keeper_engage: float = 150.0
+@export var keeper_patience: float = 3.0
+@export var torch_engage: float = 90.0
+@export var alert_radius: float = 120.0
 ## 대장: 싸울 부하가 이 수 이하로 남거나 · 동료가 이 거리 안에 오거나 · 맞으면 나옴
 @export var boss_minions_left: int = 1
 @export var boss_engage_distance: float = 150.0
@@ -349,7 +380,10 @@ func dawn_from_at(night_hour: float) -> float:
 @export var trap_root: PackedFloat32Array = PackedFloat32Array([3.0, 4.0])
 @export var trap_cooldown: float = 10.0
 @export var trap_distance: float = 80.0
-@export var trap_radius: float = 18.0
+@export var trap_radius: float = 34.0
+## 덫을 밟은 적 (C-263): 놓은 동료 공격력 × 이 값의 피해 (방어 무시) · 기절 초
+@export var trap_power: float = 1.5
+@export var trap_stun: float = 1.5
 ## 끌어내기 (브란): 도발하는 불빛 안의 적 수 · 초 · 그동안 받는 피해 −비율 · 대기 · 닿는 거리
 @export var pull_count: PackedInt32Array = PackedInt32Array([2, 3])
 @export var pull_seconds: float = 6.0
@@ -432,8 +466,7 @@ func dawn_from_at(night_hour: float) -> float:
 @export var skill_start_ratio: float = 0.0
 ## 서장을 끝낸 영주가 아는 스킬 (3-1 「서장 전투 2를 이기면 1」. 단계 3에서 배우는 흐름을 넣기 전까지)
 @export var prologue_skill: String = "dh_whisper"
-## 위험도 해골 무대 보정: 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
-@export var skull_fixed_light: float = 1.15
+## 전투력 (C-265): 추적자 한 명마다 적 전투력 ×
 @export var skull_tracker: float = 1.1
 
 

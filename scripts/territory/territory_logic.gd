@@ -1620,7 +1620,7 @@ func clear_cell_now(pos: Vector2i) -> String:
 	if first_days and day == 1 and not first_clear_done:  # C-027: 처음 빈 땅이 된 칸 — 세바스 한 줄
 		first_clear_done = true
 		events.append("세바스: 땅이 생겼습니다. 이 자리에도 지을 수 있습니다.")
-	return "%s을 치웠습니다: %s" % ["나무를" if ch == "F" else "돌을", loot_text(got)]
+	return "%s 치웠습니다: %s" % ["나무를" if ch == "F" else "돌을", loot_text(got)]
 
 
 ## 영지 단계만큼 땅을 엶 (C-210): 길찾기 · 폐허 칸 · 지도 그림을 다시 만들게
@@ -2621,7 +2621,7 @@ func advance_day() -> Array[String]:
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
 		if not names.is_empty():
-			report.append("굶주림을 못 견딘 %s가 떠났습니다." % ", ".join(names))
+			report.append("굶주림을 못 견딘 %s 떠났습니다." % BattleTypes.josa(", ".join(names), "이", "가"))
 	# 5. 의심: 성장 · 성 이웃 · 밀고 · 하루 감소 · 소문 → 내역 한 줄 (C-057). 근무가 일찍 끝나 못 연 재판은 지금
 	report.append_array(secret.run_trial(true))
 	secret.daily(report)
@@ -3039,16 +3039,11 @@ func start_day() -> Array[String]:
 		lines.append("세바스: 아가씨, 눈이 붉습니다. (목마른 영주: 창가의 눈빛 의심 ×2)")
 	life.start_day()
 	if day == rules.audit_day + 1:  # 8일 06:00: 감찰관 오토가 떠나며 등급 발표 (C-030)
-		var graded: Array[String] = audit.finish()
-		lines.append_array(graded)
-		_day_report.append_array(graded)
+		lines.append_array(audit.finish())
 	var reasons_lines: Array[String] = []  # 기침 · 큰길 봉쇄 (C-138)
 	reasons.start_day(day, reasons_lines)
 	lines.append_array(reasons_lines)
-	_day_report.append_array(reasons_lines)
-	var spoiled: Array[String] = kitchen.spoil_check()  # 식재창고 밖의 생선 · 고기 · 과일 (C-024)
-	lines.append_array(spoiled)
-	_day_report.append_array(spoiled)
+	lines.append_array(kitchen.spoil_check())  # 식재창고 밖의 생선 · 고기 · 과일 (C-024)
 	# 지난밤 근무·수면이 아직이면 먼저 (런이 새벽에 이미 했으면 건너뜀)
 	if day > 0:
 		lines.append_array(night_work())
@@ -3872,7 +3867,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 				return
 		elif book.seated(b.uid, phase).is_empty():
 			if phase == "day" and book.seated(b.uid, "night").is_empty():
-				report.append("%s: 칸에 앉은 영지민이 없어 멈춰 있습니다. (%s을 눌러 빈 칸 「+」)" % [name, name])
+				report.append("%s: 칸에 앉은 영지민이 없어 멈춰 있습니다. (%s 눌러 빈 칸 「+」)" % [name, BattleTypes.josa(name, "을", "를")])
 			return
 		var parts: Array[String] = []
 		for r: String in [res, "hide"]:
@@ -4304,7 +4299,7 @@ func _chapel_mass(report: Array[String]) -> void:
 	var names: Array[String] = book.chapel_mass(rules.chapel_converts)
 	add_scale(rules.chapel_scale, "밤의 미사")
 	if not names.is_empty():
-		report.append("핏빛 예배당 밤의 미사: %s가 뱀파이어 숭배자가 되었습니다." % ", ".join(names))
+		report.append("핏빛 예배당 밤의 미사: %s 뱀파이어 숭배자가 되었습니다." % BattleTypes.josa(", ".join(names), "이", "가"))
 	for unit_id: String in rules.chapel_loyalty:
 		if companions.has(unit_id) and not companions[unit_id].get("kin", false):
 			var info: Dictionary = companions[unit_id]
@@ -4437,7 +4432,7 @@ func _hunger_check(lines: Array[String]) -> void:
 	var near: Array[Dictionary] = book.people.duplicate()
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return book.home_center(a).distance_to(castle_center()) < book.home_center(b).distance_to(castle_center()))
 	hunger_event = {"day": day, "person": int(near[0].id), "choice": ""}
-	lines.append("세바스: 아가씨…? 창가에서 %s를 너무 오래 보고 계십니다." % near[0].name)
+	lines.append("세바스: 아가씨…? 창가에서 %s 너무 오래 보고 계십니다." % BattleTypes.josa(String(near[0].name), "을", "를"))
 
 
 func hunger_pending() -> bool:
@@ -4465,7 +4460,7 @@ func answer_hunger(choice: String) -> String:
 		for q: Dictionary in hurt:
 			book.add_memory_text(q, "lord_bit", "영주님이…", rules.hunger_bite_mood, rules.hunger_bite_days)
 		book.add_log(p, "영주님 방에 불려 갔다. 돌아와서 한참을 아무 말도 하지 않았다.")
-	return "%s가 영주 집에 불려 갔다가, 창백한 얼굴로 돌아왔습니다. (피 +%d · 의심 +%d)" % [p.get("name", "누군가"), rules.hunger_bite_blood, rules.hunger_bite_suspicion]
+	return "%s 영주 집에 불려 갔다가, 창백한 얼굴로 돌아왔습니다. (피 +%d · 의심 +%d)" % [BattleTypes.josa(String(p.get("name", "누군가")), "이", "가"), rules.hunger_bite_blood, rules.hunger_bite_suspicion]
 
 
 ## 해 질 녘 식사 결과 → 연속 굶은 날 · 그 밤 영주 최대 HP −% (런이 부름)

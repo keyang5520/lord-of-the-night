@@ -8,6 +8,12 @@ extends Control
 signal chosen(name: String)
 
 var corner_text: String = ""
+## 뒤 화면을 어둡게 누르지 않음 (지도 훑어보기처럼 뒤를 보여 주며 말할 때, C-267)
+var see_through: bool = false:
+	set(value):
+		see_through = value
+		if has_node("Dim"):
+			get_node("Dim").visible = not value
 var _corner: Button
 
 const TYPE_SPEED: float = 40.0  # 초당 글자
@@ -47,6 +53,8 @@ func _ready() -> void:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.visible = not see_through
 	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE

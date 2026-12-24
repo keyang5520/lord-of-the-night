@@ -107,6 +107,15 @@ func _run() -> void:
 	await _mouse(_center(potion))
 	_check(allies[0].hp > 20 and not scene.is_aiming(), "한 번 더 누름 → 가장 다친 동료에게 (HP %d)" % allies[0].hp)
 
+	logic.item_cd = 0.0
+	for item: ItemData in logic.items:
+		logic.item_counts[item] = 2
+	logic.get_lord().hp = 10
+	await _mouse(_center(potion))
+	_check(scene.can_pick_lord() and scene._hint_text().contains("영주나 동료를"), "영주도 고를 수 있음 (C-263, %s)" % scene._hint_text())
+	await _mouse(_center(scene.find_child("LordHpBar", true, false)))
+	_check(logic.get_lord().hp > 10 and not scene.is_aiming(), "영주 HP 판을 누름 → 영주에게 (HP %d)" % logic.get_lord().hp)
+
 	print("[되살림 향]")
 	logic.item_cd = 0.0
 	allies[0].hp = 0

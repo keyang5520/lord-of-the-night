@@ -44,7 +44,7 @@ const ALLY_TINT: Dictionary = {
 	"aid": [Color("40385e"), Color("5c5284")], "grab": [Color("3c2650"), Color("58386e")],
 }
 const TALENT_HELP: Dictionary = {
-	"trap": "적 앞 어둠에 덫을 놓아 발을 묶어요", "pull": "불빛 안의 적을 도발해 어둠으로 끌고 나와요",
+	"trap": "적 앞 어둠에 덫을 놓아요. 밟으면 다치고 기절한 뒤 발이 묶여요", "pull": "불빛 안의 적을 도발해 어둠으로 끌고 나와요",
 	"torch_shot": "적이 든 횃불을 쏴서 떨어뜨려요", "grab": "달아나는 적에게 달려가 붙잡아요",
 	"aid": "가장 다친 동료의 HP를 채우고, 향 연기로 어둠을 만들어요",
 }

@@ -757,7 +757,7 @@ func give_up_recruit() -> String:
 	var person: String = String(recruit_active.name)
 	recruit_gone.append(String(recruit_active.id))
 	recruit_active = {}
-	return "%s이(가) 손님방을 비우고 떠났다." % person
+	return "%s 손님방을 비우고 떠났다." % BattleTypes.josa(person, "이", "가")
 
 
 ## 합류 끝 (RunState가 데려온 뒤): 손님방을 비우고 ★4 · ★5 셈

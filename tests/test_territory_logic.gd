@@ -901,6 +901,11 @@ func _test_kitchen() -> void:
 	s.day += 1
 	var lines: Array[String] = s.kitchen.spoil_check()
 	_check(s.logistics.stock("fish") == 0 and not lines.is_empty() and lines[0].contains("상했습니다"), "생선 5는 하루 지나면 상함 (%s)" % [lines])
+	s.logistics.add("fish", 5)  # 새벽 보고엔 한 번만 (start_day의 문장은 끝에서 한꺼번에 보고로)
+	s.kitchen.spoil_check()
+	s.day += 1
+	s.start_day()
+	_check(s._day_report.filter(func(l: String) -> bool: return l.contains("상했습니다")).size() == 1, "상한 음식 줄은 새벽 보고에 한 번만")
 	# 저장 · 불러오기
 	c.kitchen.dishes[int(hall.uid)] = {"roast": 3}
 	hall.cooking = {"dish": "porridge", "left": 12.0}
@@ -6463,6 +6468,16 @@ func _test_wages() -> void:
 	_check(picked.map(func(a: Dictionary) -> String: return a.line) == wants.keys(), "챙길 일: 급한 것부터 · 보통 소식은 빠짐 (%d)" % picked.size())
 	for a in picked:
 		_check([a.tag, a.title, a.go] == wants.get(a.line), "챙길 일 카드: [%s] %s → %s" % [a.tag, a.title, a.go])
+	for pair: Array in [  # 받침이 있든 없든 · 옛 저장의 「이(가)」도 같은 카드
+			["토빈이 밤사이 짐을 싸서 떠났습니다. (의심 70↑ · 기분 30↓)", "토빈이 영지를 떠났습니다"], ["젤마가 밤사이 짐을 싸서 떠났습니다. (의심 70↑ · 기분 30↓)", "젤마가 영지를 떠났습니다"],
+			["로이가 영지를 떠났습니다. (기분 9가 3일째)", "로이가 영지를 떠났습니다"], ["토빈이(가) 밤사이 짐을 싸서 떠났습니다.", "토빈이 영지를 떠났습니다"],
+			["⚠ 토빈이 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 10가 2일째)", "토빈이 떠나려 합니다"], ["토빈이 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (밀고)", "토빈이 교회에 일러바치고 떠났습니다"],
+			["포로 토빈이 탈옥했습니다!", "포로 토빈이 탈옥했습니다"], ["포로 젤마가 굶어 죽었습니다.", "포로 젤마가 굶어 죽었습니다"]]:
+		var one: Array[String] = [String(pair[0])]
+		var card: Array[Dictionary] = DawnAlerts.pick(one)
+		_check(card.size() == 1 and card[0].title == pair[1], "챙길 일: %s → %s" % [pair[0], card])
+	_check(BattleTypes.josa("「은빛 반지」", "을", "를") == "「은빛 반지」를" and BattleTypes.josa("「검은 돌」", "을", "를") == "「검은 돌」을" and BattleTypes.josa("나무 20", "을", "를") == "나무 20을" and BattleTypes.josa("돌 4", "을", "를") == "돌 4를", "조사: 괄호 · 숫자")
+	_check(BattleTypes.fill_name("%s와 다퉜다.", "토빈") == "토빈과 다퉜다." and BattleTypes.fill_name("%s랑 같은 방", "토빈") == "토빈이랑 같은 방" and BattleTypes.fill_name("%s네 식구", "젤마") == "젤마네 식구", "조사: 글 틀에 이름 넣기")
 	t = _wage_town(100)
 	t.day = 1
 	t.wages.start_day()

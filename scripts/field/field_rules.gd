@@ -31,8 +31,6 @@ extends Resource
 @export var tutorial_night: int = 1
 ## 약한 적 즉시 처치 (걷는 필드, 꺼 둠): 적 레벨이 파티 평균보다 N 이상 낮으면
 @export var instant_kill_level_gap: int = 5
-## 위험도 해골 (C-051 10장): 적 전투력 ÷ 파티 전투력이 이 값 이하면 해골 0 (아주 쉬움) · 1 · 2, 그 위 3. 임시 (C-004)
-@export var danger_ratios: PackedFloat32Array = PackedFloat32Array([0.3, 0.6, 1.0])
 
 @export_group("영주 능력 (field-play.md 5장)")
 ## (꺼 둔 걷는 필드) 기척 숨기기: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%

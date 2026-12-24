@@ -188,6 +188,8 @@ func _state_text(id: String) -> String:
 		var hunger: int = run.territory.companion_hunger_stage(id)  # 배고픔 (C-015)
 		if hunger > 0:
 			text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
+	if run.wound_start_pct(id) < 100:  # 다친 채 돌아옴 (C-263)
+		text += " · 다침 (HP %d%%로 시작)" % run.wound_start_pct(id)
 	return text
 
 

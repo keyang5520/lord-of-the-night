@@ -81,6 +81,32 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
+	print("셋팅 화면: 단계 · 스킬 · 동료 · 스위치")
+	var setup: Control = menu.find_child("TestSetup", true, false)
+	_check(setup != null, "5인 전투를 누르면 셋팅 화면")
+	if setup == null:
+		quit(1)
+		return
+	var inside: bool = true
+	for node: Node in setup.find_children("*", "BaseButton", true, false):
+		var r: Rect2 = (node as Control).get_global_rect()
+		inside = inside and r.position.x >= 0.0 and r.position.y >= 0.0 and r.end.x <= 1152.5 and r.end.y <= 648.5
+	_check(inside, "버튼이 모두 기본 창 안")
+	_check(setup.find_children("Stage_*", "Button", true, false).size() == 8 and setup.find_children("Pick_*", "Button", true, false).size() == 15, "단계 8 · 스킬 15")
+	var center := func(id: String) -> Vector2: return (setup.find_child(id, true, false) as Control).get_global_rect().get_center()
+	await _click(center.call("Pick_dh_stroke"))
+	_check(DarkTestPlan.skills.size() == 4 and DarkTestPlan.skills[3] == "dh_stroke", "한 획을 누르면 넷째 칸에")
+	await _click(center.call("Pick_dh_mist"))
+	_check(DarkTestPlan.skills.size() == 4, "칸이 다 차면 안 들어감")
+	await _click(center.call("Pick_dh_stroke"))
+	_check(DarkTestPlan.skills.size() == 3, "다시 누르면 빠짐")
+	await _click(center.call("Branch_bram"))
+	_check(DarkTestPlan.branches.bram == "a", "갈래 버튼: 없음 → 가")
+	DarkTestPlan.branches.clear()
+	await _click(center.call("SetupStart"))
+	await process_frame
+	await process_frame
+
 	print("새 전투 화면")
 	var scene: Node = current_scene
 	var logic: DarkBattleLogic = scene.get("_logic") as DarkBattleLogic
@@ -106,6 +132,8 @@ func _run() -> void:
 	_check(scene.find_child("Portraits", true, false).get_child_count() == 4, "동료 초상 4")
 	_check(scene.find_child("DawnBar", true, false) != null and (scene.find_child("DawnLabel", true, false) as Label).text.contains("새벽까지"), "위: 새벽 띠 (남은 시간)")
 	_check(logic.carried_blood == 4, "지닌 피 4로 시작")
+
+	_check(logic.lord_walks and stage.call("_lord_visible", logic), "영주가 처음부터 무대에 보임")
 
 	print("Esc 메뉴")
 	await _key(KEY_ESCAPE)
@@ -247,6 +275,8 @@ func _run() -> void:
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	_check(title != null and title.text == logic.result_title(), "결과 창 제목 「%s」" % (title.text if title != null else "없음"))
 	_check(bool(scene.get("_over")) and is_equal_approx(float(scene.call("time_scale")), 0.0), "화면도 끝난 상태")
+	_check((scene.find_child("ResultNext", true, false) != null) == (logic.get_result() == BattleOutcome.Result.VICTORY), "이겼을 때만 「다음 단계」")
+	_check(scene.find_child("ResultSetup", true, false) != null, "결과 창에서도 스킬 셋팅")
 	var ok: Button = scene.find_child("ResultOk", true, false)
 	_check(ok != null and scene.find_child("ResultRetry", true, false) != null, "확인 · 다시 사냥 버튼")
 	if ok != null:

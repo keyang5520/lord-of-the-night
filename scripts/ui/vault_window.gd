@@ -147,7 +147,7 @@ func _tiles(f: Dictionary) -> Control:
 		["VaultNow", "지금 금고", str(_t.gold), CozyTheme.INK, ""],
 		["VaultTomorrow", "내일 아침 예상", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, CozyTheme.INK if tomorrow >= 0 else CozyTheme.ROSE,
 			("세금 +%d 더 들어오고 " % f.tax_left if int(f.tax_left) > 0 else "") + ("%s 나감" % signed(-int(f.out)) if int(f.out) > 0 else "나갈 돈 없음")],
-		["VaultNet", "오늘 수지", signed(f.net), tone(f.net), "건설 · 구입 %s은 빼고" % signed(-spent) if spent > 0 else ""]]
+		["VaultNet", "오늘 수지", signed(f.net), tone(f.net), "건설 · 구입 %s 빼고" % BattleTypes.josa(String(signed(-spent)), "은", "는") if spent > 0 else ""]]
 	for t: Array in tiles:
 		var card: PanelContainer = _card(t[0])
 		row.add_child(card)

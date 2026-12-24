@@ -2246,7 +2246,7 @@ func _puppet(unit: BattleUnit) -> void:
 		message.emit("%s: 꼭두각시가 됐지만 쏠 상대가 없다" % unit.get_display_name())
 		cast_interrupted.emit(unit, skill.id)
 		return
-	message.emit("꼭두각시! %s 「%s」를 제 편에 쏜다" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), skill.display_name])
+	message.emit("꼭두각시! %s %s 제 편에 쏜다" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), BattleTypes.josa("「%s」" % skill.display_name, "을", "를")])
 	puppet_fired.emit(unit, skill.id)
 	cast_fired.emit(unit, skill.id)
 	_perform(unit, skill, target)

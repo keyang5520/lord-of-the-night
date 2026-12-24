@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ExclusiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/exclusive_data.gd" id="1_fw4b4"]
+
+[resource]
+script = ExtResource("1_fw4b4")
+id = "ex_elin"
+owner = "h_elin"
+owner_name = "엘린"
+display_name = "약초 주머니"
+core = "묘지 약초"
+core_from = "9일 밤 묘지에서 엘린을 구할 때"
+cost = {
+"stone": 10
+}
+value = 0.04
+effect = "연기 속의 적을 영주가 낚아채면 동료 모두 HP를 4% 회복"
+sebas = "묘지에서 자란 약초랍니다. 효험은 묻지 않는 편이 좋겠습니다."

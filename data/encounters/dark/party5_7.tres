@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/elin.tres" id="m_elin"]
+[ext_resource type="Resource" path="res://data/enemies/axe_prior.tres" id="e_axe_prior"]
+[ext_resource type="Resource" path="res://data/enemies/silver_monk.tres" id="e_silver_monk"]
+[ext_resource type="Resource" path="res://data/enemies/priest.tres" id="e_priest"]
+[ext_resource type="Resource" path="res://data/enemies/crossbowman.tres" id="e_crossbowman"]
+[ext_resource type="Resource" path="res://data/enemies/bounty_hunter.tres" id="e_bounty_hunter"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i_pouch"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+
+[resource]
+script = ExtResource("1_s")
+title = "5인 전투 7단계 · 은도끼 수도사단"
+lesson = "강한 몹: 수도사단장 + 은도끼 · 사제 · 석궁. 8초에 현상금 사냥꾼"
+enemy_level = 7
+enemy_hp_mult = 0.8
+enemy_atk_mult = 0.8
+lord_stands = true
+enemy_unit_mult = {"axe_prior": [0.45, 1.0]}
+no_enrage = true
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_elin")])
+party_levels = PackedInt32Array(5, 5, 5, 5, 5)
+party_cards = PackedStringArray("dh_veil|dh_whisper|dh_bless", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_axe_prior"), ExtResource("e_silver_monk"), ExtResource("e_silver_monk"), ExtResource("e_priest"), ExtResource("e_crossbowman"), ExtResource("e_bounty_hunter")])
+items = Array[ExtResource("3_i")]([ExtResource("i_pouch")])
+item_counts = PackedInt32Array(2)
+rules = ExtResource("r1")
+stage = "east_boss_01"
+carried_blood = 4

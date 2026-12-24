@@ -262,12 +262,12 @@ func act(bid: String, option: String) -> String:
 		night._add_loot("gold", -_price(int(j.price)))
 		night._add_loot(String(j.res), 1)
 		j.sold = true
-		text = "고블린이 %s을 던져 준다. 「반품 없어!」" % _name(String(j.res))
+		text = "고블린이 %s 던져 준다. 「반품 없어!」" % BattleTypes.josa(String(_name(String(j.res))), "을", "를")
 	elif option.begins_with("fence:"):
 		var res: String = option.trim_prefix("fence:")
 		night._add_loot(res, -1)
 		night._add_loot("gold", fence_price(res))
-		text = "장물아비가 %s을 품에 넣는다. (금화 +%d)" % [_name(res), fence_price(res)]
+		text = "장물아비가 %s 품에 넣는다. (금화 +%d)" % [BattleTypes.josa(String(_name(res)), "을", "를"), fence_price(res)]
 	elif option == "gamble":
 		night._spend(r.gamble_minutes)
 		if night.rng.randf() < 0.5:

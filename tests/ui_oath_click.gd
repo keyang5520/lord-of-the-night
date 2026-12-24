@@ -1,0 +1,222 @@
+extends SceneTree
+## 새 이야기 · 1일 밤 화면 (C-228): 시작 화면 → 밤 지도 → 늑대 · 우두머리 · 발자국 · 브람 → 서약 장면 → 속삭임을 써 보는 싸움 → 큰 울음소리 → 귀환 → 시험판 끝.
+## 스킬 칸이 하나씩 느는지 · 첫 속삭임까지 멈추는지 · 저장 파일을 안 건드리는지. 기본 창 1152 × 648.
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_oath_click.gd  (화면 찍기: -- shot=폴더)
+
+const TITLE: String = "res://scenes/ui/title.tscn"
+const E := BattleUnit.Team.ENEMY
+
+var _failures: int = 0
+var _shot: String = ""
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("shot="):
+			_shot = arg.trim_prefix("shot=")
+	create_timer(100.0).timeout.connect(func() -> void:
+		print("FAIL 시간 초과")
+		quit(2))
+	_run.call_deferred()
+
+
+func _check(cond: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _click(pos: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = pos
+	move.global_position = pos
+	root.push_input(move)
+	await process_frame
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = pos
+		e.global_position = pos
+		root.push_input(e)
+		await process_frame
+
+
+func _find(node_name: String) -> Node:
+	return root.find_child(node_name, true, false)
+
+
+func _snap(file: String) -> void:
+	if _shot == "":
+		return
+	await _frames(4)
+	root.get_texture().get_image().save_png(_shot.path_join(file + ".png"))
+
+
+## 세바스 대화창을 다 닫음
+func _hush(gs: Node) -> void:
+	for i in 20:
+		await _frames(2)
+		while current_scene != null and current_scene.get("_tour_on") == true and not gs.first_guide.busy():  # 지도 훑어보기 (C-267)
+			await process_frame
+		if not gs.first_guide.busy():
+			await _frames(2)
+			if not gs.first_guide.busy():
+				return
+		gs.first_guide._dialog.skip_to_end()
+		gs.first_guide._dialog.chosen.emit("")
+
+
+func _until(path: String, seconds: float = 20.0) -> bool:
+	var end: int = Time.get_ticks_msec() + int(seconds * 1000)
+	while Time.get_ticks_msec() < end:
+		if current_scene != null and current_scene.scene_file_path == path:
+			await _frames(4)
+			return true
+		await process_frame
+	return false
+
+
+func _shown_slots(battle: Node) -> Array:
+	return range(battle._skill_buttons.size()).filter(func(i: int) -> bool: return battle._skill_buttons[i].is_visible_in_tree())
+
+
+## 그 자리로 가서 싸움이 걸리면 전투 화면까지
+func _to_fight(gs: Node, at: String) -> bool:
+	await _hush(gs)
+	gs.night_map.move_to(at)
+	if not gs.night_map.is_waiting_battle():
+		gs.night_map.act("fight")
+	return await _until(gs.BATTLE_SCENE)
+
+
+func _finish(gs: Node) -> void:
+	current_scene._ai_finish()
+	await _frames(20)
+	var ok: Button = null
+	for i in 200:
+		ok = _find("ResultOk")
+		if ok != null:
+			break
+		await process_frame
+	ok.pressed.emit()
+	await _until(gs.field_scene())
+
+
+func _run() -> void:
+	root.size = Vector2i(1152, 648)
+	var gs: Node = root.get_node("GameState")
+	gs.start_new_run()  # 사용자의 「새 게임」 저장이 있는 상태
+	gs.save_dawn()
+	gs.end_run()
+	var before: Array = [gs.SAVE_PATH, gs.DAWN_PATH].map(func(p: String) -> String: return FileAccess.get_md5(p))
+	print("[시작 화면 → 1일 밤]")
+	change_scene_to_file(TITLE)
+	await _frames(8)
+	await _snap("1_title")
+	var button: Button = _find("TitleOath")
+	_check(button != null, "시작 화면에 따로 버튼")
+	await _click(button.get_global_rect().get_center())
+	_check(await _until(gs.field_scene()) and gs.trial and gs.run.oath_story, "밤 지도로 바로 · 새 이야기 규칙")
+	await _wait(1.8)
+	await _hush(gs)
+	await _snap("2_map")
+	print("[싸움마다 새것 하나]")
+	_check(await _to_fight(gs, "w_t1") and _shown_slots(current_scene) == [] and not current_scene._item_box.visible, "늑대 둘: 스킬 칸 없음")
+	await _finish(gs)
+	_check(await _to_fight(gs, "w_t2") and _shown_slots(current_scene) == [0] and not current_scene._item_box.visible, "우두머리: 박쥐 장막 한 칸")
+	_check(current_scene.waiting_skill() and current_scene._lesson_label.text.contains("박쥐 장막"), "첫 박쥐 장막까지 멈춤: 남아 있던 힘 (%s)" % current_scene._lesson_label.text)
+	await _snap("3_alpha")
+	current_scene._press_skill(0)
+	await _frames(3)
+	_check(not current_scene.waiting_skill() and current_scene.time_scale() > 0.0, "쓰면 시간이 흐름")
+	await _finish(gs)
+	await _hush(gs)
+	gs.night_map.move_to("w_t3")
+	gs.night_map.act("search")
+	current_scene._after_action()
+	_check(await _to_fight(gs, "w_t4") and _shown_slots(current_scene) == [0, 1] and not current_scene._hold_button.visible, "브람 구출: 피의 가호까지 두 칸 · 태도 버튼 없음")
+	await _wait(5.5)
+	_check(current_scene.waiting_skill() and current_scene._lesson_label.text.contains("피의 가호"), "첫 피의 가호까지 멈춤 (%s)" % current_scene._lesson_label.text)
+	await _snap("4_bram")
+	current_scene._press_skill(1)
+	await _frames(3)
+	_check(not current_scene.waiting_skill(), "쓰면 시간이 흐름")
+	await _finish(gs)
+	print("[서약 장면]")
+	var oath: OathScene = _find("OathScene")
+	_check(oath != null and String(oath.pages[0].who) == "미라벨" and oath.pages.size() == 5, "돌아오면 서약 장면 (약속 · 대답 · 한 줄 · 등 · 스킬)")
+	await _wait(1.6)
+	await _snap("5_oath")
+	_check(not gs.first_guide.busy(), "장면 동안 세바스는 기다림")
+	for i in 3:
+		oath.advance()
+		oath.advance()
+		await _frames(2)
+	_check(String(oath.page().kind) == "lamp", "세 대사 뒤 지하의 등")
+	await _wait(1.4)
+	await _snap("6_lamp")
+	oath.advance()
+	await _wait(0.6)
+	_check(String(oath.page().kind) == "skill", "돌려받은 스킬")
+	await _snap("7_skill")
+	await _click(Vector2(500, 300))
+	await _frames(6)
+	await _snap("8_sebas")
+	_check(gs.first_guide.busy() and String(gs.first_guide._dialog._lines[0]).contains("서약이 돌아왔군요"), "장면 뒤 세바스 한 마디")
+	await _hush(gs)
+	print("[속삭임을 써 보는 싸움]")
+	_check(await _until(gs.BATTLE_SCENE), "저절로 둘째 싸움")
+	var battle: Node = current_scene
+	_check(_shown_slots(battle) == [0, 1, 2] and battle.waiting_skill() and battle.time_scale() == 0.0, "스킬 세 칸 · 첫 속삭임까지 멈춤")
+	_check(battle._logic.carried_blood >= 3, "피는 값만큼 채워 줌 (%d)" % battle._logic.carried_blood)
+	var wolf: DarkUnit = battle.first_target()
+	_check(wolf != null and battle._logic.unit_lit(wolf), "불 곁의 늑대에 고리")
+	await _wait(0.5)
+	await _snap("9_whisper_wait")
+	await _click(battle._stage_view.global_position + battle._stage_view.to_view(battle._stage_view.seat(wolf)))
+	_check(battle.waiting_skill() and wolf.hp == wolf.data.max_hp, "그냥 누르면 낚아채지 않고 안내만")
+	await _click(battle._skill_buttons[2].get_global_rect().get_center())
+	_check(battle._aim != null and battle._aim.id == "dh_whisper", "3번 칸 → 조준")
+	await _click(battle._stage_view.global_position + battle._stage_view.to_view(battle._stage_view.seat(wolf)))
+	_check(not battle.waiting_skill() and wolf.lured > 0.0 and battle.time_scale() > 0.0, "늑대가 꾀여 나오고 시간이 흐름")
+	await _wait(1.2)
+	await _snap("10_whisper")
+	await _finish(gs)
+	print("[큰 울음소리 · 귀환]")
+	var howl: OathScene = _find("HowlScene")
+	_check(howl != null, "울음소리 장면")
+	await _wait(0.9)
+	await _snap("11_howl")
+	await _wait(1.8)
+	howl.advance()
+	await _snap("12_howl_talk")
+	howl.close()
+	await _frames(4)
+	_check(gs.run.opening.is_done("p_howl") and gs.night_map.flags.has("seen:p_howl"), "본 것으로")
+	await _hush(gs)
+	gs.night_map.go_home()
+	current_scene._after_action()
+	_check(await _until(gs.REWARD_SCENE), "귀환 정산")
+	await _frames(10)
+	await _snap("13_reward")
+	current_scene._go_territory()
+	await _frames(4)
+	_check(_find("TrialEnd") != null, "시험판 끝 화면 (영지로 안 감)")
+	await _snap("14_end")
+	var after: Array = [gs.SAVE_PATH, gs.DAWN_PATH].map(func(p: String) -> String: return FileAccess.get_md5(p))
+	_check(before == after and not FileAccess.file_exists(gs.SUSPEND_PATH), "사용자의 저장 파일은 그대로 · 중단 저장도 안 남음")
+	(_find("TrialTitle") as Button).pressed.emit()
+	_check(await _until(TITLE) and gs.run == null and not gs.trial, "시작 화면으로")
+	print("")
+	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
+	quit(1 if _failures > 0 else 0)

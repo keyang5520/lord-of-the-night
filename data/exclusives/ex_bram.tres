@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ExclusiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/exclusive_data.gd" id="1_7n02b"]
+
+[resource]
+script = ExtResource("1_7n02b")
+id = "ex_bram"
+owner = "h_bram"
+owner_name = "브람"
+display_name = "송곳니 목걸이"
+core = "송곳니의 이빨"
+core_from = "2일 밤 잿빛 송곳니"
+cost = {
+"wood": 10
+}
+value = 0.5
+effect = "덫에 걸린 적을 영주가 낚아채면 피해 +50%"
+sebas = "사냥꾼에게 어울리는 물건이군요. 놈의 이빨로 놈들을 잡게 되었으니."

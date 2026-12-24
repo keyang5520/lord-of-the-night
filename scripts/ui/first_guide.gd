@@ -114,6 +114,13 @@ func say(lines: Array[String], then: Callable = Callable()) -> void:
 	_open(lines, null, then)
 
 
+## 뒤 화면을 어둡게 누르지 않고 말함 (밤 지도가 자리를 보여 주며 말할 때, C-267)
+func say_over(line: String, then: Callable = Callable()) -> void:
+	_open([line] as Array[String], null, then)
+	if busy():
+		_dialog.see_through = true
+
+
 func _queued(id: String) -> bool:
 	return _queue.any(func(q: Dictionary) -> bool: return q.id == id)
 

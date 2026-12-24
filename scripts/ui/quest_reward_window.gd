@@ -102,7 +102,7 @@ func _take(info: Dictionary) -> void:
 	var entry: String = String(info.entry)
 	if not _run.spoil_needs_target(entry):
 		_run.pick_spoil(entry)
-		next("「%s」를 얻었다." % String(info.name))
+		next("%s 얻었다." % BattleTypes.josa("「%s」" % String(info.name), "을", "를"))
 		return
 	_clear("「%s」 — %s" % [String(info.name), "「+」로 다듬을 칙령을 고르세요." if String(info.kind) == "refine" else "칙령 칸과 서랍이 가득 찼어요. 하나를 불태우세요 (피 +%d)." % _run.plan.edict_burn_blood])
 	var targets: Array[String] = []
@@ -116,10 +116,10 @@ func _take(info: Dictionary) -> void:
 		var card: CardData = _run.load_edict(target.get_slice(":", 1) if target.contains(":") else target)
 		_button("「%s」%s" % [card.display_name if card != null else target, " 다듬기" if String(info.kind) == "refine" else " 불태우기"], "", func() -> void:
 			_run.pick_spoil(entry, target)
-			next("「%s」를 얻었다." % String(info.name)))
+			next("%s 얻었다." % BattleTypes.josa("「%s」" % String(info.name), "을", "를")))
 	_button("받지 않기", "", func() -> void:
 		_run.discard_edict()
-		next("「%s」는 받지 않았다." % String(info.name)))
+		next("%s 받지 않았다." % BattleTypes.josa("「%s」" % String(info.name), "은", "는")))
 
 
 func _show_recruits(note: String) -> void:

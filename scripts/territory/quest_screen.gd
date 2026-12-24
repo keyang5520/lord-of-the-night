@@ -217,7 +217,7 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	for path: String in ["easy", "hard"]:
 		var take := _button("RecruitAccept_" + path, "쉬운 길로 받기" if path == "easy" else "어려운 길로 받기", func() -> void:
 			if _board.accept_recruit(path):
-				acted.emit("%s이(가) 손님방에 머문다 (%s)" % [String(q.name), "쉬운 길" if path == "easy" else "어려운 길"])
+				acted.emit("%s 손님방에 머문다 (%s)" % [BattleTypes.josa(String(q.name), "이", "가"), "쉬운 길" if path == "easy" else "어려운 길"])
 			refresh())
 		take.disabled = why != ""
 		take.tooltip_text = why

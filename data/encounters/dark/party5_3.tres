@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/elin.tres" id="m_elin"]
+[ext_resource type="Resource" path="res://data/enemies/road_patrol.tres" id="e_road_patrol"]
+[ext_resource type="Resource" path="res://data/enemies/crossbowman.tres" id="e_crossbowman"]
+[ext_resource type="Resource" path="res://data/enemies/powder_bandit.tres" id="e_powder_bandit"]
+[ext_resource type="Resource" path="res://data/enemies/bandit_raider.tres" id="e_bandit_raider"]
+[ext_resource type="Resource" path="res://data/enemies/bounty_hunter.tres" id="e_bounty_hunter"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i_pouch"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+
+[resource]
+script = ExtResource("1_s")
+title = "5인 전투 3단계 · 큰길 검문소"
+lesson = "등불 든 순찰병 · 석궁병 · 화약 도적. 8초에 현상금 사냥꾼"
+enemy_level = 3
+enemy_hp_mult = 0.925
+enemy_atk_mult = 0.925
+lord_stands = true
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_elin")])
+party_levels = PackedInt32Array(5, 5, 5, 5, 5)
+party_cards = PackedStringArray("dh_veil|dh_whisper|dh_bless", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_road_patrol"), ExtResource("e_road_patrol"), ExtResource("e_crossbowman"), ExtResource("e_powder_bandit"), ExtResource("e_bandit_raider"), ExtResource("e_bandit_raider"), ExtResource("e_bounty_hunter")])
+items = Array[ExtResource("3_i")]([ExtResource("i_pouch")])
+item_counts = PackedInt32Array(2)
+rules = ExtResource("r1")
+stage = "east_road_01"
+carried_blood = 4

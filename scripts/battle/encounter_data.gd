@@ -36,6 +36,10 @@ extends Resource
 @export var enemy_hp_mult: float = 1.0
 @export var enemy_atk_mult: float = 1.0
 @export var no_enrage: bool = false
+## 영주가 어둠에 숨지 않고 무대에 서 있는 전투 (5인 테스트 전투): 늘 보이고, 가까운 적이 언제든 침
+@export var lord_stands: bool = false
+## 이 전투에서만 곱하는 적별 배율 [HP, 공격력] (적 id → 배율). 밤 전투는 DarkRules.night_unit_mult를 씀
+@export var enemy_unit_mult: Dictionary = {}
 @export var party: Array[UnitData] = []
 @export var party_slots: PackedInt32Array = []
 ## 파티원 레벨 (같은 순서, 비우면 1). 밤에 맞춘 추정 레벨

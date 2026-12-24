@@ -207,14 +207,6 @@ static func stage_blood(data: UnitData, stage: int, p_rules: BattleRules) -> int
 	return value * (p_rules.blood_elite_mult if data.tier == BattleTypes.Tier.ELITE else 1)
 
 
-## 전투력 (C-051 10장, 위험도 해골용 · 화면엔 안 보임): HP × 공격 ÷ 박자 × (1 + 스킬 0.1개씩).
-## 적은 적 HP 배율 · 적 피해 배율 · 적 레벨을 넣어서. 임시 식 (C-004)
-static func unit_power(data: UnitData, is_enemy: bool, p_rules: BattleRules, level: int = 1) -> float:
-	var d: UnitData = scale_enemy(data, level, p_rules) if is_enemy else data
-	var attack: float = d.attack * (p_rules.enemy_damage_mult if is_enemy else 1.0)
-	return d.max_hp * attack / maxf(d.beat, 0.5) * (1.0 + 0.1 * d.skills.size())
-
-
 ## 적 faction → 피 분류: beast · human · church ("" = 피 없음)
 static func blood_kind(faction: String) -> String:
 	match faction:

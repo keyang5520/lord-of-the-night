@@ -138,7 +138,7 @@ func add_prisoner(enemy_id: String) -> String:
 		"enemy": enemy_id, "health": 100, "interrogations": 0, "acted_day": -1, "escape_mult": 1.0}
 	next_id += 1
 	prisoners.append(p)
-	return "%s를 지하 감옥에 가뒀습니다." % p.name
+	return "%s 지하 감옥에 가뒀습니다." % BattleTypes.josa(String(p.name), "을", "를")
 
 
 ## 장인 포로 (C-054): 밤에서 데려옴. 정체는 「?」 → 설득하거나 하루 지나면 공개. 감옥이 꽉 차도 들어옴 (장인은 귀함)
@@ -157,7 +157,7 @@ func reveal_artisans() -> Array[String]:
 	for p in prisoners:
 		if String(p.get("artisan", "")) != "" and String(p.name).ends_with("「?」") and _terr().day >= int(p.get("reveal_day", 0)):
 			p.name = String(_rules().artisans.get(p.artisan, ["장인"])[0])
-			lines_out.append("지하 감옥의 낯선 손님은 %s였습니다. 설득하면 %s에서 「명품」을 만듭니다." % [p.name, TerritoryLogic.building_data(String(_rules().artisans[p.artisan][1])).display_name])
+			lines_out.append("지하 감옥의 낯선 손님은 %s. 설득하면 %s에서 「명품」을 만듭니다." % [BattleTypes.josa(String(p.name), "이었습니다", "였습니다"), TerritoryLogic.building_data(String(_rules().artisans[p.artisan][1])).display_name])
 	return lines_out
 
 
@@ -207,7 +207,7 @@ func prisoner_action(id: int, action: String) -> String:
 			p.interrogations += 1
 			intel += r.interrogation_intel if has_part("interrogation_room") else 1
 			t.add_scale(-r.scale_interrogate, "심문")  # 감옥 심문 저울 −2 (C-157)
-			text = "%s가 숲의 비밀 하나를 불었습니다. 다음 밤 지도에 표시됩니다. 피를 조금 덜 뽑아 주겠다고 했지요. 약속은 지켰습니다. 조금." % p.name
+			text = "%s 숲의 비밀 하나를 불었습니다. 다음 밤 지도에 표시됩니다. 피를 조금 덜 뽑아 주겠다고 했지요. 약속은 지켰습니다. 조금." % BattleTypes.josa(String(p.name), "이", "가")
 		"donate":
 			var donated: int = r.prisoner_donate_blood_by_stage[clampi(t.stage - 1, 0, r.prisoner_donate_blood_by_stage.size() - 1)]
 			t.gain("blood", donated)
@@ -224,7 +224,7 @@ func prisoner_action(id: int, action: String) -> String:
 			if ["priest", "silver_monk"].has(p.enemy):
 				church_ransomed += 1
 			prisoners.erase(p)
-			text = "%s를 몸값 금화 %d에 돌려보냈습니다." % [p.name, gold]
+			text = "%s 몸값 금화 %d에 돌려보냈습니다." % [BattleTypes.josa(String(p.name), "을", "를"), gold]
 			if String(p.enemy).begins_with("dwarf"):
 				dwarf_returned += 1
 				text += " 드워프들이 조금 누그러졌습니다. (북 영지 분노 −20)"
@@ -239,12 +239,12 @@ func prisoner_action(id: int, action: String) -> String:
 				made.grade = "artisan"
 				made.loyalty = 40
 				var artisan_person: Dictionary = _book().add(made)
-				text = "%s를 설득했습니다. 이제 영지민 %s · %s입니다. %s에 앉히면 「명품」. (확률 %d%%)" % [String(info[0]), artisan_person.name, String(info[0]), TerritoryLogic.building_data(String(info[1])).display_name, roundi(chance * 100)]
+				text = "%s 설득했습니다. 이제 영지민 %s · %s입니다. %s에 앉히면 「명품」. (확률 %d%%)" % [BattleTypes.josa(String(info[0]), "을", "를"), artisan_person.name, String(info[0]), TerritoryLogic.building_data(String(info[1])).display_name, roundi(chance * 100)]
 			elif t.rng.randf() < chance:
 				prisoners.erase(p)
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
-				text = "%s가 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [p.name, person.name, roundi(chance * 100)]
+				text = "%s 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "이", "가"), person.name, roundi(chance * 100)]
 				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 모험가 ★2감 (C-099 3장): 다음 아침 성에
 				if roll < r.persuade_sup_chance:
 					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
@@ -258,15 +258,15 @@ func prisoner_action(id: int, action: String) -> String:
 						text += " 칼을 다룰 줄 알아 동료로 쓸 수 있겠습니다 (내일 아침)."
 			else:
 				p.escape_mult = 2.0
-				text = "%s는 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [p.name, roundi(chance * 100)]
+				text = "%s 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "은", "는"), roundi(chance * 100)]
 		"keep":
-			text = "%s는 그냥 둡니다. 다음 서약의 밤 구울 후보입니다." % p.name
+			text = "%s 그냥 둡니다. 다음 서약의 밤 구울 후보입니다." % BattleTypes.josa(String(p.name), "은", "는")
 		"sell":
 			var price: int = int(r.prisoner_sale.get(p.enemy, 20))
 			t.wages.tag("sale", "포로")
 			t.gold += price
 			prisoners.erase(p)
-			text = "떠돌이 상인이 %s를 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [p.name, price]
+			text = "떠돌이 상인이 %s 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [BattleTypes.josa(String(p.name), "을", "를"), price]
 		"memory":  # 피의 기억 (C-126): 포로가 사라지고 그 종류 기억을 얻음
 			memory_drunk.append(String(p.enemy))
 			prisoners.erase(p)
@@ -299,14 +299,14 @@ func daily(fed: bool, report: Array[String]) -> void:
 			if p.health <= 0:
 				prisoners.erase(p)
 				t.add_scale(-r.scale_prisoner_died, "포로 죽음")
-				report.append("포로 %s가 굶어 죽었습니다. 영지민들이 수군댑니다. (저울 −%d)" % [p.name, r.scale_prisoner_died])
+				report.append("포로 %s 굶어 죽었습니다. 영지민들이 수군댑니다. (저울 −%d)" % [BattleTypes.josa(String(p.name), "이", "가"), r.scale_prisoner_died])
 				continue
 		var chance: float = (r.escape_chance_guarded if guarded else r.escape_chance) * p.escape_mult
 		p.escape_mult = 1.0
 		if t.rng.randf() < chance:
 			prisoners.erase(p)
 			rival_tension += 5
-			report.append("포로 %s가 탈옥했습니다! 어딘가에 우리 이야기를 하겠지요. (라이벌 긴장도 +5)" % p.name)
+			report.append("포로 %s 탈옥했습니다! 어딘가에 우리 이야기를 하겠지요. (라이벌 긴장도 +5)" % BattleTypes.josa(String(p.name), "이", "가"))
 
 
 # ── 알현 (audience.md) ────────────────────────────────
@@ -398,17 +398,17 @@ func answer_petition(index: int, choice: String) -> String:
 		return _note(t.wages.answer_raise(p, choice == "a"))
 	if choice == "skip":
 		book.add_memory(p, "dismissed")
-		return _note("세바스가 %s를 돌려보냈습니다. (기분 −2)" % p.name)
+		return _note("세바스가 %s 돌려보냈습니다. (기분 −2)" % BattleTypes.josa(String(p.name), "을", "를"))
 	var a: bool = choice == "a"
 	var text: String = ""
 	match String(entry.petition):
 		"terrified":
 			if a:
 				book.add_memory(p, "petition_yes", 3)
-				text = "떨던 %s를 돌려보냈습니다. 문을 나서자마자 주저앉았다고 합니다." % p.name
+				text = "떨던 %s 돌려보냈습니다. 문을 나서자마자 주저앉았다고 합니다." % BattleTypes.josa(String(p.name), "을", "를")
 			else:
 				_scare(5)
-				text = "%s를 한참 바라보셨습니다. 그는 그날 밤 잠을 못 잤습니다." % p.name
+				text = "%s 한참 바라보셨습니다. 그는 그날 밤 잠을 못 잤습니다." % BattleTypes.josa(String(p.name), "을", "를")
 		"family_donated":
 			if a:
 				for fid: int in p.family:
@@ -422,12 +422,12 @@ func answer_petition(index: int, choice: String) -> String:
 				_scare(5)
 				t.gain("blood", 2)
 				_reject(p)
-				text = "\"둘 다 뽑지.\" %s는 고개를 숙였습니다. (피 +2)" % p.name
+				text = "\"둘 다 뽑지.\" %s 고개를 숙였습니다. (피 +2)" % BattleTypes.josa(String(p.name), "은", "는")
 		"anemic":
 			if a:
 				p.rest_until = t.day + 3
 				_accept(p)
-				text = "%s는 사흘 동안 헌혈을 쉽니다." % p.name
+				text = "%s 사흘 동안 헌혈을 쉽니다." % BattleTypes.josa(String(p.name), "은", "는")
 			else:
 				t.food = maxi(t.food - 1, 0)
 				_scare(3)
@@ -437,7 +437,7 @@ func answer_petition(index: int, choice: String) -> String:
 			if a:
 				book.move_home(p)
 				_accept(p)
-				text = "%s를 다른 집으로 옮겼습니다. 코피가 줄겠지요." % p.name
+				text = "%s 다른 집으로 옮겼습니다. 코피가 줄겠지요." % BattleTypes.josa(String(p.name), "을", "를")
 			else:
 				_scare(4)
 				_reject(p)
@@ -449,7 +449,7 @@ func answer_petition(index: int, choice: String) -> String:
 				var person: Dictionary = book.add(book.make("prisoner"))
 				person.name = String(freed.name).get_slice(" ", 1)
 				_accept(p)
-				text = "감옥의 %s를 풀어 영지민으로 삼았습니다." % freed.name
+				text = "감옥의 %s 풀어 영지민으로 삼았습니다." % BattleTypes.josa(String(freed.name), "을", "를")
 			else:
 				_scare(5)
 				_reject(p)
@@ -457,7 +457,7 @@ func answer_petition(index: int, choice: String) -> String:
 		"rare_blood":
 			if a:
 				_scare(10)
-				text = "\"네 피가 맛있어서다.\" %s는 그 말을 듣고 한동안 말이 없었습니다." % p.name
+				text = "\"네 피가 맛있어서다.\" %s 그 말을 듣고 한동안 말이 없었습니다." % BattleTypes.josa(String(p.name), "은", "는")
 			else:
 				t.gold -= mini(10, t.gold)
 				book.add_memory(p, "petition_yes", 5)
@@ -469,7 +469,7 @@ func answer_petition(index: int, choice: String) -> String:
 			else:
 				_scare(3)
 				_reject(p)
-				text = "마늘은 금지입니다. %s는 몰래 한 쪽을 베개 밑에 넣었다는 소문입니다." % p.name
+				text = "마늘은 금지입니다. %s 몰래 한 쪽을 베개 밑에 넣었다는 소문입니다." % BattleTypes.josa(String(p.name), "은", "는")
 		"migrant":
 			if a:
 				var room: int = 2  # 집이 없어도 옴 → 노숙 (C-020)
@@ -484,7 +484,7 @@ func answer_petition(index: int, choice: String) -> String:
 		"woodcutter":
 			if a:
 				book.add_memory(p, "petition_yes", 5)
-				text = "벌목장 도끼를 하루 쉬게 했습니다. %s가 나무에게 무언가 속삭였다고 합니다." % p.name
+				text = "벌목장 도끼를 하루 쉬게 했습니다. %s 나무에게 무언가 속삭였다고 합니다." % BattleTypes.josa(String(p.name), "이", "가")
 			else:
 				_reject(p)
 				text = "\"내년은 네 걱정이 아니다.\" 맞는 말이었습니다."
@@ -523,10 +523,10 @@ func summon(resident_id: int, praise: bool) -> String:
 		_book().add_memory(p, "praised")
 		_book().write_log(p, "praised")
 		t.add_scale(_rules().scale_praise, "칭찬")
-		return _note("%s를 불러 칭찬하셨습니다. (기분 +5 · 저울 +%d)" % [p.name, _rules().scale_praise])
+		return _note("%s 불러 칭찬하셨습니다. (기분 +5 · 저울 +%d)" % [BattleTypes.josa(String(p.name), "을", "를"), _rules().scale_praise])
 	t.add_scale(-_rules().scale_warn, "경고")
 	_book().write_log(p, "warned")
-	return _note("%s를 불러 경고하셨습니다. (저울 −%d)" % [p.name, _rules().scale_warn])
+	return _note("%s 불러 경고하셨습니다. (저울 −%d)" % [BattleTypes.josa(String(p.name), "을", "를"), _rules().scale_warn])
 
 
 # ── 장날 (merchant.md) ────────────────────────────────
@@ -671,7 +671,7 @@ func make_ghoul(kind: String, id: int) -> String:
 			return "포로가 없음"
 		prisoners.erase(p)
 		name = String(p.name).get_slice(" ", 1)
-		former = "예전엔 %s였다" % String(p.name).get_slice(" ", 0)
+		former = "예전엔 %s" % BattleTypes.josa(String(p.name).get_slice(" ", 0), "이었다", "였다")
 	else:
 		var p: Dictionary = book.by_id(id)
 		if p.is_empty():

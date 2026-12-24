@@ -60,6 +60,8 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_open_site(t, p.get("site", {}), warn)
 	_add_people(t, p.get("residents", {}))
 	_add_hunters(run, p.get("hunters", []), int(p.get("hunter_fatigue", 0)))
+	for named: String in p.get("exclusive_cores", []):  # 전용 아이템 핵심 재료 (C-264): 새 이야기가 아니어도 바로 만들어 볼 수 있게
+		run.exclusives[named] = "core"
 	_settle_picks(run, warn)
 	_add_supervisors(run, t, p.get("supervisors", []), warn)
 	_gear(run, p.lord, warn)

@@ -1,0 +1,247 @@
+extends SceneTree
+## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 둘 · 25단계 표 · 기존 새 게임은 그대로.
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
+
+const FIVE: Dictionary = {"h_bram": "dh_whisper", "h_brann": "dh_stroke", "h_kas": "dh_dread", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
+var _failures: int = 0
+
+
+func _init() -> void:
+	_rules()
+	_night()
+	_second_night()
+	_old_game()
+	print("")
+	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(cond: bool, label: String) -> void:
+	if cond:
+		print("  ok   ", label)
+	else:
+		_failures += 1
+		print("  FAIL ", label)
+
+
+func _new_run(seed_value: int = 3) -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = seed_value
+	run.start()
+	OathTrial.to_first_night(run)
+	return run
+
+
+func _known(run: RunState) -> Array:
+	return run.lord_known().map(func(s: SkillData) -> String: return s.id)
+
+
+func _join(run: RunState, named: String) -> void:
+	var data: RescueData = RunState.rescue_data(named)
+	run.add_hunter(data.join_star, data.job, data.display_name, named)
+
+
+func _reload(run: RunState) -> RunState:
+	return RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+
+
+func _rules() -> void:
+	print("[서약 규칙]")
+	var run: RunState = _new_run()
+	_check(_known(run) == ["dh_veil", "dh_bless"], "처음엔 시작 스킬 둘 %s" % [_known(run)])
+	for named: String in FIVE:
+		var one: RunState = _new_run()
+		_join(one, named)
+		_check(_known(one).size() == 3 and _known(one).has(FIVE[named]) and one.oath_scenes == ([named] as Array[String]), "%s 합류 → %s 하나 · 장면 하나" % [named, FIVE[named]])
+	_join(run, "h_bram")
+	_check(run.lord_equipped() == (["dh_veil", "dh_bless", "dh_whisper"] as Array[String]), "빈 칸에 저절로 낌 (3번 칸) %s" % [run.lord_equipped()])
+	_check(run.grant_oath("h_bram") == "" and run.grant_oath("h_odo") == "" and run.grant_oath("") == "", "같은 사람 두 번 · 1막 다섯이 아닌 사람 · 이름 없는 동료는 없음")
+	var back: RunState = _reload(run)
+	_check(back.oath_story and OpeningQuest.oath and _known(back) == _known(run) and back.oath_done == run.oath_done and back.grant_oath("h_bram") == "", "저장하고 불러와도 그대로 · 두 번 안 줌")
+	print("[10레벨 + 다섯 명 = 12개]")
+	for seed_value in 12:
+		var full: RunState = _new_run(seed_value + 1)
+		var order: Array = FIVE.keys()
+		full._shuffle(order)
+		var picks: Array[int] = []
+		var bad: int = 0
+		for lv in range(1, 13):
+			full.levels["lord"] = lv
+			for i in 9:
+				var offer: Dictionary = full.next_skill_pick()
+				if offer.is_empty():
+					break
+				bad += offer.ids.filter(func(id: String) -> bool: return FIVE.values().has(id) or String(id).contains(":")).size()
+				picks.append(int(offer.level))
+				full.choose_skill(String(offer.ids[0]))
+			if lv % 2 == 1 and not order.is_empty():
+				_join(full, order.pop_back())
+		var ids: Array = _known(full)
+		var unique: Dictionary = {}
+		for id: String in ids:
+			unique[id] = true
+		if seed_value == 0 or ids.size() != 12 or unique.size() != 12 or bad > 0 or picks != ([2, 4, 6, 8, 10] as Array[int]):
+			_check(ids.size() == 12 and unique.size() == 12 and bad == 0 and picks == ([2, 4, 6, 8, 10] as Array[int]), "씨앗 %d: 스킬 %d개 (겹침 없음) · 고른 레벨 %s · 서약 스킬이 후보에 %d번" % [seed_value + 1, ids.size(), picks, bad])
+
+
+func _win(night: NightMapLogic, run: RunState) -> void:
+	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	run.opening.tick({"night": night})
+
+
+func _night_of(run: RunState, asks: Array) -> NightMapLogic:
+	run.depart()
+	var night: NightMapLogic = run.make_night_map()
+	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	run.opening.tick({"night": night})
+	return night
+
+
+## 그 자리로 가서 싸움이 걸릴 때까지
+func _go(night: NightMapLogic, at: String) -> void:
+	night.move_to(at)
+	if not night.is_waiting_battle() and night.pin_options().any(func(o: Dictionary) -> bool: return o.id == "fight"):
+		night.act("fight")
+
+
+func _night() -> void:
+	print("[1일 밤]")
+	var run: RunState = _new_run()
+	_check(OpeningQuest.steps().size() == 25 and OpeningQuest.table().chapters.size() == 5, "25단계 · 5장")
+	var asks: Array = []
+	var night: NightMapLogic = _night_of(run, asks)
+	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))
+	for at: String in ["w_t1", "w_t2"]:
+		_go(night, at)
+		_win(night, run)
+	night.move_to("w_t3")
+	night.act("search")
+	_check(_known(run).size() == 2, "우두머리를 이겨도 속삭임을 안 줌")
+	_go(night, "w_t4")
+	var first: Dictionary = asks[-1]
+	_check(int(first.lesson) == 3 and String(first.guest) == "h_bram" and String(first.get("intro", "")) == "bram_rescue", "서 4칸 첫 싸움: 안내 3 · 손님 브람 · 앞 글")
+	_win(night, run)
+	_check(run.opening.is_done("p_rescue") and _known(run).has("dh_whisper") and run.oath_scenes.size() == 1 and night.oath_fight_left(), "이기면 브람 합류 · 속삭임 · 장면 차례 · 둘째 싸움이 남음")
+	_check(not run.opening.is_done("p_howl") and not night.breath_ready() and String(night.pin_here().get("kind", "")) != "breath", "아직 울음소리 전 · 숨 고르기 자리 없음")
+	# 두 싸움 사이에 저장 · 불러오기
+	var run2: RunState = _reload(run)
+	var night2: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
+	run2.opening.tick({"night": night2})
+	_check(night2.oath_fight_left() and _known(run2) == _known(run) and run2.hunter_list.size() == 1 and run2.oath_scenes.size() == 1, "사이에 저장 · 불러오기: 둘째 싸움이 남음 · 서약 한 번 · 브람 한 명")
+	# 둘째 싸움을 못 하고 새벽
+	run2.field_flags = night2.flags.duplicate()
+	run2.oath_scenes.clear()
+	var asks3: Array = []
+	var night3: NightMapLogic = _night_of(run2, asks3)
+	var pin3: Dictionary = night3.pin_at("w_t4")
+	_check((pin3.battles as Array).size() == 1 and pin3.lessons == [5] and not pin3.has("guest") and not pin3.has("tclue"), "못 끝낸 밤 뒤: 다음 밤엔 둘째 싸움만 (구출은 다시 안 함)")
+	_check(night3.move_block_reason("w_t5") != "", "그 밤에도 굴은 잠김")
+	night.act("fight")
+	var second: Dictionary = asks[-1]
+	_check(int(second.lesson) == 5 and String(second.guest) == "" and (second.enemies as Array).size() == 3 and String(second.dark_stage) == "pro_bram", "둘째 싸움: 안내 5 · 늑대 셋 · 같은 무대")
+	for policy: Array in [["낚아채기만", DarkTypes.Policy.SNATCH_ONLY], ["조심스러운 손", DarkTypes.Policy.CAREFUL]]:
+		var wins: int = 0
+		var seconds: float = 0.0
+		for seed_value in range(1, 21):
+			var logic := DarkBattleLogic.from_encounter(run.night_encounter(second), null)
+			logic.rng.seed = seed_value
+			logic.ai_policy = policy[1]
+			logic.run_to_end(600.0)
+			wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
+			seconds += logic.time
+		_check(wins == 20, "둘째 싸움 %s: %d / 20판 · 한 판 %.1f초" % [policy[0], wins, seconds / 20.0])
+	_win(night, run)
+	_check(run.opening.is_done("p_howl") and String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
+	_check(night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE and night.strong_lock_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "송곳니 굴: 「%s」" % night.move_block_reason("w_t5"))
+	run.opening.tick({"returned": true})
+	_check(run.opening.is_done("p_return1") and not run.opening.is_done("p_depart2") and String(run.opening.current(false).id) == "p_canteen", "귀환 → 다음은 2일 낮 식당 (4장 단계는 아직)")
+	night.flags[NightMapLogic.READY_FLAG] = true
+	_check(night.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE and night.breath_ready(), "2일 낮 준비를 끝냈으면 굴이 열리고 숨 고르기도 됨")
+
+
+## 요청한 싸움을 여러 판: [이긴 판, 한 판 평균 초, 본모습이 나온 판]. form = 첫 본모습 장면을 켬 (화면의 [자동]처럼 바로 누름)
+func _many(run: RunState, ask: Dictionary, policy: DarkTypes.Policy, form: bool = false, press: bool = true) -> Array:
+	var wins: int = 0
+	var seconds: float = 0.0
+	var shown: int = 0
+	var clouds_ok: int = 0
+	for seed_value in range(1, 21):
+		var logic := DarkBattleLogic.from_encounter(run.night_encounter(ask), null)
+		logic.rng.seed = seed_value
+		logic.ai_policy = policy
+		if form:
+			for u: DarkUnit in logic.stage_units:
+				if u.data.id == "ash_fang":
+					logic.bare_at_half = u
+			var seen: Array = [0, 0]
+			logic.moon_bared.connect(func() -> void:
+				seen[0] += 1
+				if press:
+					logic.use_true_form())
+			logic.clouds_back.connect(func() -> void: seen[1] += 1)
+			logic.run_to_end(600.0)
+			shown += 1 if seen[0] == 1 else 0
+			clouds_ok += 1 if seen[1] == 1 or logic.true_form_left > 0.0 or logic.bare_left > 0.0 or logic.is_over() else 0
+		else:
+			logic.run_to_end(600.0)
+		wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
+		seconds += logic.time
+	return [wins, seconds / 20.0, shown, clouds_ok]
+
+
+## 2일 밤 (C-267): 길목의 늑대 넷 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환
+func _second_night() -> void:
+	print("[2일 밤]")
+	var run: RunState = _new_run()
+	_join(run, "h_bram")
+	run.opening.bram = "joined"
+	run.oath_scenes.clear()
+	for s: Dictionary in OpeningQuest.steps():
+		if int(s.chapter) <= 3 and not run.opening.done.has(String(s.id)):
+			run.opening.done.append(String(s.id))
+	for flag: String in ["opening:p_wolves", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3", "opening:p_howl", NightMapLogic.READY_FLAG]:
+		run.field_flags[flag] = true
+	var asks: Array = []
+	var night: NightMapLogic = _night_of(run, asks)
+	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack", "출발 → 길목의 무리 (%s)" % run.opening.current(true).id)
+	_check(night.pin_at("w_t1").is_empty() and night.pin_at("w_t2").is_empty() and String(night.pin_at("w_t3").get("title", "")) == "길목의 무리", "끝낸 자리는 비고 서 3칸에 늑대 넷")
+	_check(night.prologue_locked("w_t4"), "길목을 이겨야 서 4칸으로")
+	night.move_to("w_t1")
+	night.move_to("w_t2")
+	_go(night, "w_t3")
+	_check(not asks.is_empty() and int(asks[-1].lesson) == 6 and (asks[-1].enemies as Array).size() == 4, "길목: 안내 6 · 늑대 넷")
+	for policy: Array in [["낚아채기만", DarkTypes.Policy.SNATCH_ONLY], ["조심스러운 손", DarkTypes.Policy.CAREFUL]]:
+		var r: Array = _many(run, asks[-1], policy[1])
+		_check(r[0] == 20, "길목 %s: %d / 20판 · 한 판 %.1f초" % [policy[0], r[0], r[1]])
+	_win(night, run)
+	_check(run.opening.is_done("p_pack") and not night.prologue_locked("w_t4"), "이기면 서 4칸이 열림 (%s)" % run.opening.current(true).id)
+	night.move_to("w_t4")
+	_check(night.breath_ready(), "서 4칸 숨 고르기")
+	night.act("breath")
+	run.opening.tick({"night": night})
+	_go(night, "w_t5")
+	_check(int(asks[-1].lesson) == 4 and String(asks[-1].dark_stage) == "pro_fang", "잿빛 송곳니: 안내 4")
+	for policy: Array in [["낚아채기만 · 본모습 안 누름", DarkTypes.Policy.SNATCH_ONLY, false], ["조심스러운 손 · 본모습", DarkTypes.Policy.CAREFUL, true]]:
+		var r: Array = _many(run, asks[-1], policy[1], true, policy[2])
+		_check(r[0] == 20 and r[2] == 20 and r[3] == 20, "송곳니 %s: %d / 20판 · 한 판 %.1f초 · 구름이 걷힌 판 %d" % [policy[0], r[0], r[1], r[2]])
+	var blood: int = int(night.loot.get("blood", 0))
+	_win(night, run)
+	_check(run.opening.is_done("p_fang") and int(night.loot.get("blood", 0)) >= blood + NightMapLogic.FANG_BLOOD, "이기면 피 %d 더 (%d → %d)" % [NightMapLogic.FANG_BLOOD, blood, int(night.loot.get("blood", 0))])
+	run.opening.tick({"returned": true, "night": night})
+	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)
+
+
+func _old_game() -> void:
+	print("[기존 새 게임은 그대로]")
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 3
+	run.start()
+	_check(not run.oath_story and not OpeningQuest.oath and OpeningQuest.steps().size() == 20, "단계표 20 · 새 규칙 꺼짐")
+	run.add_hunter(2, "archer", "브람", "h_bram")
+	_check(_known(run).size() == 2 and run.oath_scenes.is_empty(), "합류해도 서약 스킬 없음 (옛 규칙)")
+	run.levels["lord"] = 3
+	_check(int(run.next_skill_pick().get("level", 0)) == 2, "레벨마다 고르기 그대로")
+	var asks: Array = []
+	run.leave_territory()
+	var night: NightMapLogic = _night_of(run, asks)
+	_check((night.pin_at("w_t4").battles as Array).size() == 1 and not night.pin_at("w_t4").has("oath_next"), "서 4칸 싸움 하나")

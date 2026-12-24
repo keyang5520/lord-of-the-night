@@ -159,6 +159,8 @@ var trap_cleared: bool = false
 var checkpoint_slain: bool = false
 ## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 브람이 파티에 있어야
 var west_only: bool = false
+## 새 이야기 (C-228): 서 4칸이 싸움 둘 (구출 → 서약 → 속삭임) · 송곳니 굴은 2일 낮 준비 (식당 · 창고) 뒤에 열림
+var oath_story: bool = false
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 ## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
 const PROLOGUE_TRUNK: int = 5
@@ -184,7 +186,7 @@ var loot: Dictionary = {}
 var flags: Dictionary = {}
 var party_ids: Array[String] = []
 var party_level: float = 1.0
-## 파티 전투력 (RunState.party_power, 위험도 해골용). 0이면 party_ids · party_level로 어림
+## 파티 전투력 (RunState.party_power, 위험도 해골용. 전투가 끝날 때마다 다시 셈). 0이면 party_ids · party_level로 어림
 var party_power: float = 0.0
 ## 이 밤 핀에 숨어 있는 사람: 자리 id → 구출 id (C-099 ★4 기한 구출, 이기면 합류)
 var recruit_points: Dictionary = {}
@@ -572,6 +574,8 @@ func move_block_reason(to: String) -> String:
 		return PROLOGUE_SIDE_LINE
 	if prologue_locked(to):  # 서장 (C-146): 앞 칸 일부터
 		return PROLOGUE_LOCK_LINE
+	if fang_too_early() and to == FANG_SITE:  # 새 이야기 (C-228)
+		return TOO_EARLY_LINE
 	if west_only and to == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):  # 서장: 송곳니 굴은 브람과 함께
 		return "브람 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	if not site_visible(to):
@@ -758,18 +762,21 @@ func _clear_gate(realm: String) -> void:
 	_note_familiar(realm, 3)
 
 
-# ── 익숙해진 땅 (C-163): 영지 × 띠마다 [자동] · [즉결] ──────────
+# ── 익숙해진 땅 (C-163): 영지 × 띠마다 [자동] ──────────
 
 ## 띠 이름 (1 들머리 · 2 바깥 · 3 깊은 곳 · 4 내성)
 const BAND_NAMES: Array[String] = ["성", "들머리", "바깥", "깊은 곳", "내성"]
 ## 늘 수동인 전투 (강한 몹 · 결전 · 서장 전투 · 교단의 진격)의 [자동] 툴팁
 const AUTO_LOCK_HARD: String = "이 싸움은 직접 하셔야 합니다"
-const INSTANT_LABEL: String = "즉결 (전투 화면 없이 [자동]으로 끝까지)"
+const INSTANT_LABEL: String = "싸우지 않고 이기기"
+## 위험도 해골 위 단계 (C-266): 승률 어림이 가장 낮은 기준 (40%) 아래
+const DANGER_LEVEL: int = 4
+const DANGER_TEXT: String = "위험"
 ## 익숙해진 띠를 연 순간 (화면이 받아 세바스 first_familiar를 띄우고 비움, 저장 안 함)
 var familiar_pending: String = ""
 ## 설정 「약한 전투는 묻지 않고 즉결」 (화면이 GameState.instant_no_ask로 넣음, 저장 안 함)
 var instant_no_ask: bool = false
-const INSTANT_ASK_LINE: String = "눈앞의 무리부터 — 싸우거나 즉결하세요"
+const INSTANT_ASK_LINE: String = "눈앞의 무리부터 — 직접 싸울지, 싸우지 않고 이길지 고르세요"
 ## 영지 → 띠 2의 열쇠 거점 (그 띠 마지막 거점)
 var _band_base: Dictionary = {}
 ## 영지 → 띠 1의 열쇠 (경계 강적 자리들)
@@ -875,12 +882,12 @@ func auto_lock_text(pin: Dictionary, lesson: int = 0) -> String:
 
 ## 열쇠를 넘음 → 알림 한 줄 + 화면이 세바스 first_familiar (처음 한 번)
 func _note_familiar(realm: String, band: int) -> void:
-	var text: String = "%s %s — 익숙해진 땅. [자동] · [즉결]을 쓸 수 있습니다." % [String(NightMapData.REALMS.get(realm, {}).get("short", realm)), BAND_NAMES[band]]
+	var text: String = "%s %s — 익숙해진 땅. [자동]을 쓸 수 있습니다." % [String(NightMapData.REALMS.get(realm, {}).get("short", realm)), BAND_NAMES[band]]
 	familiar_pending = text
 	message.emit(text)
 
 
-## 즉결할 수 있나 (C-163): 익숙해진 땅 · 해골 0 · 보통 무리 (정예 없음 · 목격자 0 · 손님 · 안내 전투 · 연출 · 글 아님). 털기 정예 굴림은 누른 뒤
+## 싸우지 않고 이길 수 있나 (즉결 C-163 · C-266): 해골 0이면 어느 땅이든 (강한 몹 · 결전 · 서장 · 손님 · 안내 전투 · 연출 · 글은 아님). 털기 정예 굴림은 누른 뒤
 func can_instant(pin: Dictionary) -> bool:
 	if pin.is_empty() or not is_battle_pin(pin) or String(pin.get("kind", "")) in ["boss", "core"] or west_only or in_tutorial():
 		return false
@@ -890,18 +897,17 @@ func can_instant(pin: Dictionary) -> bool:
 	var lessons: Array = pin.get("lessons", [])
 	if index < lessons.size() and int(lessons[index]) != 0:
 		return false
-	var at: String = _pin_site(pin)
-	if not familiar(at) or danger(pin) != 0:
-		return false
-	var enemies: Array[String] = pin_enemies(pin)
-	if enemies.any(func(id: String) -> bool: return _tier(id) != BattleTypes.Tier.NORMAL):
-		return false
-	if witness_count(at, pin) == 0:
-		return true
-	return not enemies.any(func(id: String) -> bool:  # 목격자는 사람 적에게만 붙음 (BattleLogic._place_witnesses)
-		var path: String = "res://data/enemies/%s.tres" % id
-		var data: UnitData = load(path) as UnitData if ResourceLoader.exists(path) else null
-		return data != null and data.humanoid and not data.is_boss)
+	return danger(pin) == 0
+
+
+## 싸우기 전에 묻는 무리인가 (C-266): 위험 단계. 서장 · 안내 전투는 꼭 지나야 하니 안 물음
+func warns(pin: Dictionary) -> bool:
+	return not west_only and not in_tutorial() and danger(pin) >= DANGER_LEVEL
+
+
+## 해골 글: "" · ☠ · ☠☠ · ☠☠☠ · 위험
+static func danger_text(level: int) -> String:
+	return "☠☠☠ " + DANGER_TEXT if level >= DANGER_LEVEL else "☠".repeat(level)
 
 
 ## 도착한 무리 앞에서 [싸운다] / [즉결]을 고르는 중 (도망 없음: 그동안 못 떠남)
@@ -1009,54 +1015,78 @@ func pin_enemies(pin: Dictionary) -> Array[String]:
 	return list
 
 
-## 위험도 해골 0~3 (C-051 10장): 적 전투력 ÷ 파티 전투력. 0.3↓ 0 (아주 쉬움) · 0.6↓ 1 · 1.0↓ 2 · 그 위 3, 보스는 늘 3.
-## 숫자는 화면에 안 보임. 해골 0도 늘 전투 화면 (C-085)
+## 위험도 0~4 (C-266): 적 전투력 ÷ 파티 전투력 → 승률 어림 (BattlePower). 95% 이상 0 · 80% 이상 1 · 60% 이상 2 · 40% 이상 3 · 그 아래 4 = 위험.
+## 강한 몹도 같은 셈 (적어도 1), 핵심부 결전 (연속 3판)은 적어도 3
 func danger(pin: Dictionary) -> int:
 	if not is_battle_pin(pin):
 		return 0
-	if pin.kind == "boss":
-		return 3
-	var ratio: float = power_ratio(pin)
-	var skulls: int = 3
-	for i in rules.danger_ratios.size():
-		if ratio <= rules.danger_ratios[i] + 0.0001:
-			skulls = i
-			break
+	var skulls: int = BattlePower.rules().skulls(power_ratio(pin))
 	if has_map_skill(LU) and pin.kind in ["beast", "wolfpack"] and skulls > 1:  # 루 늑대 길: 늑대 위험 −1 (C-053)
 		skulls -= 1
-	return skulls
+	return maxi(skulls, int({"boss": 1, "core": 3}.get(String(pin.kind), 0)))
 
 
-## 이 핀의 지금 차례 무리 전투력 ÷ 파티 전투력
+## 이 핀의 지금 차례 무리 전투력 ÷ 파티 전투력 (1.0 = 이길 확률 절반)
 func power_ratio(pin: Dictionary) -> float:
-	var battle_rules: BattleRules = load("res://data/battle/rules.tres")
-	var enemy: float = 0.0
-	for id in pin_enemies(pin):
-		var data: UnitData = load("res://data/enemies/%s.tres" % id)
-		if data != null:
-			enemy += BattleOutcome.unit_power(data, true, battle_rules, pin_level(pin))
-	if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 무대 보정 (C-203 8-1): 못 끄는 빛이 있는 무대 × · 추적자 한 명마다 ×
-		var dark_rules: DarkRules = DarkBattleLogic.load_rules()
-		var at: String = _pin_site(pin)
-		var stage_data: DarkStageData = DarkStageData.find(DarkStageData.pick(site_realm(at), String(pin.get("kind", "")), hash("stage|%s" % at)))
-		if stage_data != null and stage_data.moon:
-			enemy *= dark_rules.skull_fixed_light
-		for id in pin_enemies(pin):
-			var foe: UnitData = load("res://data/enemies/%s.tres" % id)
-			if foe != null and foe.light_role == "tracker":
-				enemy *= dark_rules.skull_tracker
-	return enemy / maxf(_party_power(), 1.0)
+	return foe_power(pin) / maxf(_party_power(), 1.0)
+
+
+## 이 핀의 지금 차례 무리 전투력: 그 전투에 실제로 걸리는 적 배율까지 (C-265)
+func foe_power(pin: Dictionary) -> float:
+	var kind: String = dark_kind(pin)
+	var power: float = BattlePower.rules().foes(pin_enemies(pin), pin_level(pin), foe_mult(pin), kind == "night", party_ids.filter(func(id: String) -> bool: return id != "lord").size())
+	for id in pin_enemies(pin):  # 추적자 한 명마다 × (C-203 8-1)
+		var foe: UnitData = load("res://data/enemies/%s.tres" % id)
+		if foe != null and foe.light_role == "tracker":
+			power *= DarkBattleLogic.load_rules().skull_tracker
+	return power
+
+
+## 그 전투의 적 배율 [HP, 공격력]: 서장 자리 · 결전 · 강한 몹 자리 · 초반 자리 (C-266). 그 밖의 보통 전투는 [1, 1] (전투를 여는 쪽과 해골이 같이 씀)
+func foe_mult(pin: Dictionary) -> Array:
+	var r: DarkRules = DarkBattleLogic.load_rules()
+	var at: String = _pin_site(pin)
+	match dark_kind(pin):
+		"prologue":
+			return r.prologue_mult.get(at, pin.get("tmult", [1.0, 1.0]) if west_only else [1.0, 1.0])
+		"finale":
+			return [r.finale_hp_mult, r.finale_atk_mult]
+		"strong":
+			var gate: bool = String(map.site(at).get("role", "")) == "gate"
+			return r.strong_site_mult.get(at, [r.gate_hp_mult if gate else r.strong_hp_mult, r.gate_atk_mult if gate else r.strong_atk_mult])
+	return _early_mult(pin, r)
+
+
+## 초반 자리 배율 (C-266, DarkRules.early_power): 무리 전투력이 그 칸의 범위에 들게. 내 파티와 상관없이 자리마다 고정 → 강해지면 해골이 줆.
+## 더 털기로 오른 레벨 · 의심 레벨은 이 위에 그대로 더해짐
+func _early_mult(pin: Dictionary, r: DarkRules) -> Array:
+	var span: Array = r.early_power.get(int(map.site(_pin_site(pin)).get("near_k", 0)), [])
+	if span.size() < 3 or not r.early_kinds.has(String(pin.get("kind", ""))):
+		return [1.0, 1.0]
+	var plain: float = BattlePower.rules().foes(pin_enemies(pin), int(pin.get("level", 1)), [1.0, 1.0], true, int(span[2]))
+	if plain <= 0.0:
+		return [1.0, 1.0]
+	var m: float = clampf(plain, float(span[0]), float(span[1])) / plain
+	return [m, m]
+
+
+## [개발용] 전투력 한 줄 (에디터 실행에서만 밤 지도 마우스 상자에): 전투 핀이 아니면 ""
+func power_line(pin: Dictionary) -> String:
+	if not is_battle_pin(pin):
+		return ""
+	var ratio: float = power_ratio(pin)
+	return "[개발용] 전투력 파티 %d · 적 %d (×%.2f) · 승률 어림 %d%%" % [roundi(_party_power()), roundi(foe_power(pin)), ratio, roundi(BattlePower.rules().win_chance(ratio) * 100.0)]
 
 
 func _party_power() -> float:
 	if party_power > 0.0:
 		return party_power
-	var total: float = 0.0
+	var members: Array[UnitData] = []
 	for id in party_ids:
 		var data: UnitData = Units.of(id)
 		if data != null:
-			total += BattleOutcome.unit_power(data.at_level(roundi(party_level)), false, BattleRules.new())
-	return total
+			members.append(data.at_level(roundi(party_level)))
+	return BattlePower.rules().party(members)
 
 
 ## 피 냄새로 본 이 핀의 피 양 (남은 전투 적의 피 합). 전투 핀이 아니면 0
@@ -1085,7 +1115,7 @@ func hover_lines(site_id: String) -> PackedStringArray:
 	if not pin.is_empty():
 		head += " · " + String(pin.get("title", KIND_NAMES.get(pin.kind, pin.kind)))
 		if is_battle_pin(pin) and danger(pin) > 0:
-			head += " " + "☠".repeat(danger(pin))
+			head += " " + danger_text(danger(pin))
 	elif bool(Dictionary(pins.get(site_id, {})).get("done", false)):
 		head += " · 끝낸 곳"
 	lines.append(head)
@@ -1153,7 +1183,7 @@ func pin_tooltip(site_id: String) -> String:
 	var s: Dictionary = map.site(site_id)
 	var lines: PackedStringArray = [String(s.get("name", site_id))]
 	if not pin.is_empty():
-		lines.append(String(pin.get("title", KIND_NAMES.get(pin.kind, pin.kind))) + ("  " + "☠".repeat(danger(pin)) if is_battle_pin(pin) and danger(pin) > 0 else ""))
+		lines.append(String(pin.get("title", KIND_NAMES.get(pin.kind, pin.kind))) + ("  " + danger_text(danger(pin)) if is_battle_pin(pin) and danger(pin) > 0 else ""))
 		var lock: String = strong_lock_reason(site_id) if String(pin.kind) in ["boss", "core"] else ""
 		if lock != "":
 			lines.append("잠김 — " + lock)
@@ -1162,7 +1192,7 @@ func pin_tooltip(site_id: String) -> String:
 		elif String(pin.kind) == "boss":
 			lines.append("열림 — 아무 밤에나 도전 (도착하면 바로 전투)")
 		elif is_battle_pin(pin):
-			lines.append("도착하면 바로 전투" + (" (아주 약한 무리)" if danger(pin) == 0 else ""))
+			lines.append("차지한 땅 — 그냥 지나가도 됨 (다시 사냥하면 보상 적음)" if is_repeat_hunt(pin) else ("싸우지 않고 이길 수 있는 약한 무리" if can_instant(pin) else "도착하면 바로 전투"))
 		lines.append("보상: " + _reward_hint(pin))
 		if not pin_magic(site_id).is_empty():
 			lines.append(magic_line(site_id))
@@ -1296,7 +1326,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 				pin.event = String(entry.event)
 			if String(entry.kind) == "clue" and not entry.has("battles"):  # 튜토리얼 흔적은 지키는 적 없이 살피기만
 				pin.battles = []
-			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label", "tmult", "intro"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139) · 서장 적 배율 (C-146) · 전투 앞 연출 (C-167)
+			for key: String in ["tclue", "safe_loot", "ostep", "guest", "story", "fight_label", "tmult", "intro", "oath_next"]:  # 송곳니 흔적 번호 · 서장 단계 · 구할 사냥꾼 · 글 (C-120 · C-139) · 서장 적 배율 (C-146) · 전투 앞 연출 (C-167)
 				if entry.has(key):
 					pin[key] = entry[key]
 			pin.tutorial = true  # 서장 고정 핀 (C-146)
@@ -1321,7 +1351,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	if trap_night and not trap_cleared:  # 남작의 덫 (C-137)
 		_place_trap_box(events)
 	var flag_at: String = baron_site()
-	if flag_at != "" and flag_at != siege_site:  # 남작군 ⚑ (C-134): 밀어내기 전투
+	if flag_at != "" and flag_at != siege_site and String(pins.get(flag_at, {}).get("kind", "")) != "boss":  # 남작군 ⚑ (C-134): 밀어내기 전투 (강한 몹 핀은 안 덮음)
 		pins[flag_at] = _make_pin("baron", flag_at, events)
 	_place_specials(events)
 	_place_frontier(events)
@@ -2095,6 +2125,8 @@ func strong_lock_reason(site_id: String) -> String:
 	var realm: String = site_realm(site_id)
 	match site_role(site_id):
 		"elite":  # 서쪽 잿빛 송곳니 (C-120): 튜토리얼 밤 동안은 흔적 셋을 따라가야 굴이 열림 (튜토리얼이 끝나면 늘 열림)
+			if realm == "west" and fang_too_early() and tutorial_clue_count() >= TUTORIAL_CLUES.size():
+				return TOO_EARLY_LINE
 			if realm == "west" and (in_tutorial() or west_only) and tutorial_clue_count() < TUTORIAL_CLUES.size():
 				return "흔적 %d/%d — 잿빛 털 · 큰 발자국 · 사냥꾼의 증언을 따라가면 굴이 열림" % [tutorial_clue_count(), TUTORIAL_CLUES.size()]
 		"gate":
@@ -2130,15 +2162,34 @@ const TUTORIAL_CLUES: Array[String] = [
 ]
 
 
+## 새 이야기의 흔적 ③ (C-228): 서약은 바로 뒤의 장면에서 하므로 증언만
+const OATH_CLUE: String = "브람: 「개가 셋 있었소. 저 너머 굴에 사는 놈이 물어 갔지.」"
+
+
 ## 서장 숨 고르기 (C-143): 구출 자리 (서 4칸)에서 한 번, +10분 · 영주 · 브람 HP 가득 (기획 50% → 균형 때 100%, C-004)
 const BREATH_SITE: String = "w_t4"
 const BREATH_MINUTES: int = 10
 const BREATH_PCT: int = 100
 
 
+## 새 이야기 (C-228): 2일 낮 준비 (식당 · 창고) 전에는 송곳니 굴에 못 감. 숨 고르기 자리도 그때부터
+const READY_FLAG: String = "opening:day2_ready"
+const TOO_EARLY_LINE: String = "브람: 오늘은 안 되오. 내일 든든히 먹고 갑시다."
+
+
+func fang_too_early() -> bool:
+	return oath_story and west_only and not flags.has(READY_FLAG)
+
+
+## 서약 뒤의 짧은 싸움 (C-228): 서 4칸의 둘째 싸움이 남아 있나
+func oath_fight_left() -> bool:
+	var pin: Dictionary = pins.get(BREATH_SITE, {})
+	return oath_story and not returned and site == BREATH_SITE and not is_waiting_battle() and pin.has("oath_next") and int(pin.index) == (pin.battles as Array).size() - 1
+
+
 ## 숨 고르기를 할 수 있나: 서장 서쪽 밤 · 구출 자리 · 브람 동행 · 송곳니 전 · 이 밤 아직 안 함 · 그 자리 전투가 남아 있지 않음
 func breath_ready() -> bool:
-	if not west_only or breath_used or returned or site != BREATH_SITE or is_waiting_battle():
+	if not west_only or fang_too_early() or breath_used or returned or site != BREATH_SITE or is_waiting_battle():
 		return false
 	if bram_id == "" or not party_ids.has(bram_id) or flags.has("slain:" + FANG_SITE):
 		return false
@@ -2169,8 +2220,10 @@ func _take_tutorial_clue(pin: Dictionary) -> String:
 	var i: int = clampi(int(pin.get("tclue", 1)), 1, TUTORIAL_CLUES.size())
 	flags["clue:west_tutorial:%d" % i] = true
 	var n: int = tutorial_clue_count()
-	var text: String = "%s (흔적 %d/%d)" % [TUTORIAL_CLUES[i - 1], n, TUTORIAL_CLUES.size()]
-	if n >= TUTORIAL_CLUES.size():
+	var text: String = "%s (흔적 %d/%d)" % [TUTORIAL_CLUES[i - 1] if not (oath_story and i == 3) else OATH_CLUE, n, TUTORIAL_CLUES.size()]
+	if n >= TUTORIAL_CLUES.size() and fang_too_early():
+		text += " — 굴을 찾았다. 서 5칸, 잿빛 송곳니의 집이다."
+	elif n >= TUTORIAL_CLUES.size():
 		text += " — 굴이 열렸다! 서 5칸의 잿빛 송곳니가 기다린다."
 	elif i == 1:
 		text += " — 지도 서쪽의 회색 ♛이 그놈의 굴이다."
@@ -2264,11 +2317,46 @@ func _place_rage_patrols(events: Array[NightEventData]) -> void:
 		pins[spot] = pin
 
 
+## 서장 1밤의 고정 핀 목록. 새 이야기 (C-228)면 서 4칸은 싸움 둘: 구출 (안내 3) → 서약 장면 → 속삭임을 써 보는 짧은 싸움 (안내 5).
+## 첫 싸움만 이기고 밤이 끝났으면 다음 밤엔 둘째 싸움만
+func _first_night_entries() -> Array:
+	var list: Array = map.tutorial.get(1, [])
+	if not oath_story:
+		return list
+	if flags.has(READY_FLAG):  # 2일 밤 (C-228 단계 4 · C-267): 굴로 가는 길목에 늑대 넷
+		list = list + [{"site": "w_t3", "kind": "beast", "battles": [PACK_FOES], "level": 1, "lessons": [6], "ostep": PACK_STEP, "title": "길목의 무리"}]
+	return list.map(func(entry: Dictionary) -> Dictionary:
+		if String(entry.site) != BREATH_SITE:
+			return entry
+		var pin: Dictionary = entry.duplicate(true)
+		pin.oath_next = true
+		if flags.has("clue:west_tutorial:3"):
+			for key: String in ["tclue", "guest", "intro"]:
+				pin.erase(key)
+			pin.battles = [OATH_FOES]
+			pin.lessons = [5]
+			pin.title = OATH_FIGHT_TITLE
+		else:
+			(pin.battles as Array).append(OATH_FOES)
+			(pin.lessons as Array).append(5)
+		return pin)
+
+
+## 서약 뒤에 더 오는 늑대 · 그때 핀 이름
+const OATH_FOES: String = "wolf|wolf|wolf"
+const OATH_FIGHT_TITLE: String = "불가에 남은 늑대"
+## 2일 밤 길목 (서 3칸)의 늑대 · 그 서장 단계
+const PACK_FOES: String = "wolf|wolf|wolf|wolf"
+const PACK_STEP: String = "p_pack"
+## 새 이야기에서 잿빛 송곳니가 주는 피
+const FANG_BLOOD: int = 6
+
+
 ## 이 밤의 고정 핀 (C-139 서장): 1밤 고정 핀 중 아직 안 끝낸 것이 있으면 그것부터 다시 (시간이 모자란 밤 · 쉰 밤 뒤), 없으면 그 튜토리얼 밤 것
 func _tutorial_entries(tut: int) -> Array:
 	if map.tutorial.has(tut) or west_only:
 		var missing: Array = []
-		for entry: Dictionary in map.tutorial.get(1, []):
+		for entry: Dictionary in _first_night_entries():
 			if not _tutorial_entry_done(entry):
 				missing.append(entry)
 		if not missing.is_empty() or tut == 1:  # 끝낸 칸엔 고정 핀을 다시 놓지 않음 (C-146)
@@ -2278,6 +2366,10 @@ func _tutorial_entries(tut: int) -> Array:
 
 ## 서장 고정 핀을 끝냈나 (C-146): 흔적 (tclue) 또는 서장 단계 (ostep) 깃발. 흔적이 없는 핀 (서 1칸 늑대)은 흔적을 하나라도 얻었으면 끝낸 것 (옛 저장, OpeningQuest p_wolves와 같게)
 func _tutorial_entry_done(entry: Dictionary) -> bool:
+	if String(entry.get("ostep", "")) == PACK_STEP:  # 새 이야기 2일 밤 길목 (C-267)
+		return flags.has("opening:" + PACK_STEP)
+	if entry.has("oath_next"):  # 새 이야기 서 4칸 (C-228): 둘째 싸움까지
+		return flags.has("opening:p_howl")
 	if entry.has("tclue"):
 		return flags.has("clue:west_tutorial:%d" % int(entry.tclue))
 	if entry.has("ostep") and flags.has("opening:" + String(entry.ostep)):
@@ -2301,10 +2393,10 @@ func prologue_locked(site_id: String) -> bool:
 	if not west_only or site_realm(site_id) != "west" or site_kind(site_id) != "trunk":
 		return false
 	var k: int = int(map.site(site_id).get("trunk_k", 0))
-	for entry: Dictionary in map.tutorial.get(1, []):
+	for entry: Dictionary in _first_night_entries():
 		var at: String = String(entry.site)
-		if site_kind(at) == "trunk" and int(map.site(at).get("trunk_k", 0)) == k - 1:
-			return not _tutorial_entry_done(entry)
+		if site_kind(at) == "trunk" and int(map.site(at).get("trunk_k", 0)) == k - 1 and not _tutorial_entry_done(entry):
+			return true
 	return false
 
 
@@ -2312,7 +2404,7 @@ func prologue_locked(site_id: String) -> bool:
 func _west_only_pins(events: Array[NightEventData]) -> void:
 	if not west_only:
 		return
-	if flags.has("clue:west_tutorial:3") and not flags.has("slain:" + FANG_SITE) and not (pins.get(BREATH_SITE, {}) as Dictionary).has("guest"):
+	if flags.has("clue:west_tutorial:3") and not fang_too_early() and not flags.has("slain:" + FANG_SITE) and not (pins.get(BREATH_SITE, {}) as Dictionary).has("guest"):
 		pins[BREATH_SITE] = _breath_pin(events)
 	for at: String in pins.keys():
 		if site_kind(at) == "castle":
@@ -2871,7 +2963,7 @@ func _arrive_pin(plan: String = "") -> void:
 				act("instant")
 			else:
 				pin.instant_ask = true
-				message.emit("약한 무리다. 직접 싸우거나 즉결로 넘길 수 있다.")
+				message.emit("약한 무리다. 직접 싸우거나, 싸우지 않고 이길 수 있다.")
 		else:
 			act("fight")
 	elif pin.kind == "treasure" or TWIG_KINDS.has(String(pin.kind)):
@@ -2940,6 +3032,8 @@ func _auto_block(id: String) -> String:
 		return PROLOGUE_SIDE_LINE
 	if prologue_locked(id):
 		return PROLOGUE_LOCK_LINE
+	if fang_too_early() and id == FANG_SITE:
+		return TOO_EARLY_LINE
 	if west_only and id == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):
 		return "브람 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	return ""
@@ -3074,7 +3168,7 @@ func held(site_id: String) -> bool:
 ## 확보한 사냥터에 다시 채운 사냥 핀인가 (C-203 8-1, 사용자 2026-12-22): 도착해도 저절로 안 싸움 — 한 칸씩 가든 자동 이동이든 지나가고,
 ## 그 칸에서 [사냥한다]를 눌러야 전투. 보상은 줄어듦 (rules.repeat_hunt_exp · repeat_hunt_loot). 되찾으러 온 무리 (reclaim)는 여기 안 들어감
 func is_repeat_hunt(pin: Dictionary) -> bool:
-	if pin.is_empty() or not pin.has("kind"):
+	if pin.is_empty() or not pin.has("kind") or bool(pin.get("fresh_hold", false)):  # 오늘 밤 막 차지한 자리의 「더 털기」는 제값 (C-263)
 		return false
 	var hunt: String = held_hunt(_pin_site(pin))
 	return hunt != "" and String(pin.kind) == hunt
@@ -3486,8 +3580,8 @@ func pin_title() -> String:
 	if pin.kind == "base":
 		return "%s\n%s" % [String(map.site(site).name), role_note(site)]
 	if is_battle_pin(pin):
-		var head: String = "%s  %s" % [String(pin.get("wanted_name", "")) if pin.kind == "wanted" else String(pin.get("title", KIND_NAMES[pin.kind])), "☠".repeat(danger(pin))]
-		if familiar(site) and auto_lock_text(pin) == "":  # 익숙해진 땅 (C-163): [자동] · [즉결]
+		var head: String = "%s  %s" % [String(pin.get("wanted_name", "")) if pin.kind == "wanted" else String(pin.get("title", KIND_NAMES[pin.kind])), danger_text(danger(pin))]
+		if familiar(site) and auto_lock_text(pin) == "":  # 익숙해진 땅 (C-163): [자동]
 			head += "  · 익숙한 땅"
 		if pin.has("story") and int(pin.get("index", 0)) == 0:  # 서장 글 (C-139 몰린 사냥꾼)
 			head += "\n" + String(pin.story)
@@ -3619,7 +3713,7 @@ func act(option: String) -> String:
 	elif option == "enter_village":
 		flags["entered:" + village_id(site)] = true  # 🏘 마을 서브 (C-141)
 		village_opened.emit(site)
-		text = "%s로 들어갔다." % String(map.site(site).name)
+		text = "%s 들어갔다." % BattleTypes.josa(String(map.site(site).name), "으로", "로")
 	elif option == "cart":  # 어둠의 상인 (C-099): 처음 들를 때만 +30분, 화면이 상점을 엶
 		if not cart_visited:
 			_spend(rules.dark_visit_minutes)
@@ -4064,7 +4158,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	_battle = {"enemies": enemies, "enemy_level": pin_level(pin), "initiative": initiative, "site": site,
 		"lesson": int(lessons[index]) if index < lessons.size() else 0,
 		"witnesses": witness_count(site, pin),  # 목격자 (C-127)
-		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest"), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
+		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest") or pin.has("oath_next"), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"gold_mult": (rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
 		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
@@ -4091,11 +4185,9 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 			var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
 			if not fin.is_empty():
 				_battle.dark_stage = fin[clampi(index, 0, fin.size() - 1)]
-			_battle.dark_mult = [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]
-		elif kind_switch == "strong":  # 경계 강적 (5칸) · 문지기 (17칸): 새 전투용 적 배율
-			var sr: DarkRules = DarkBattleLogic.load_rules()
-			var gate: bool = String(map.site(site).get("role", "")) == "gate"
-			_battle.dark_mult = sr.strong_site_mult.get(site, [sr.gate_hp_mult if gate else sr.strong_hp_mult, sr.gate_atk_mult if gate else sr.strong_atk_mult])
+			_battle.dark_mult = foe_mult(pin)
+		else:  # 경계 강적 (5칸) · 문지기 (17칸) · 초반 자리 (C-266): 해골과 같은 배율
+			_battle.dark_mult = foe_mult(pin)
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock
@@ -4103,7 +4195,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		if can_instant(pin):
 			_battle.instant = true
 		else:
-			message.emit("즉결할 수 없는 싸움이 됐다. 직접 싸운다.")
+			message.emit("만만치 않은 놈이 섞였다. 직접 싸운다.")
 	if shadow:
 		initiative = FieldLogic.Initiative.AMBUSH
 		_battle.initiative = initiative
@@ -4182,6 +4274,10 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				site = _castle()
 				returned = true
 				message.emit("늑대 떼에 밀려 물러났다. 사냥꾼은 나무에 등을 붙이고 아직 버틴다. 다음 밤 다시 갈 수 있다.")
+			elif pin.has("oath_next"):  # 서약 뒤의 짧은 싸움 (C-228): 다음 밤 그 싸움부터
+				site = _castle()
+				returned = true
+				message.emit("브람과 함께 물러났다. 다음 밤 다시 갈 수 있다.")
 			if String(pin.get("kind", "")) == "boss":  # 강한 몹에게 짐 (C-119 · C-120): 게임 오버가 아님 — 물러나고 핀은 그대로 (다음 밤 다시)
 				site = _castle()
 				returned = true
@@ -4200,7 +4296,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 						loot.erase(key)
 				pin.gained = {}
 				message.emit("욕심이 과했다. 이 자리에서 얻은 것을 모두 잃었다.")
-			if was_dark and not pin.has("guest") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-203 2-9 · C-204)
+			if was_dark and not pin.has("guest") and not pin.has("oath_next") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-203 2-9 · C-204)
 				_rout()
 		BattleOutcome.Result.VICTORY:
 			_spend(rules.minutes_battle + extra_minutes)
@@ -4222,8 +4318,17 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				flags["opening:" + String(pin.ostep)] = true
 			if pin.has("tclue") and int(pin.index) == 1 and not flags.has("clue:west_tutorial:%d" % int(pin.tclue)):  # 튜토리얼 송곳니 흔적 (C-120): 첫 전투를 이기면
 				message.emit(_take_tutorial_clue(pin))
-			if pin.has("guest") and west_only and at == BREATH_SITE:  # 서장 구출을 이김 (C-143): 그 자리는 숨 고르기 자리로 (끝난 구출 핀은 버림)
+			if pin.has("oath_next"):  # 새 이야기 (C-228): 구출 → 서약 장면 → 둘째 싸움 → 울음소리
+				if int(pin.index) >= (pin.battles as Array).size():
+					flags["opening:p_howl"] = true
+				else:
+					pin.erase("guest")
+					pin.title = OATH_FIGHT_TITLE
+			elif pin.has("guest") and west_only and at == BREATH_SITE:  # 서장 구출을 이김 (C-143): 그 자리는 숨 고르기 자리로 (끝난 구출 핀은 버림)
 				pins[at] = _breath_pin(load_events())
+			if LOOT_MORE_KINDS.has(String(pin.kind)) and int(pin.index) == 1 and not pin.get("event_battle", false) and not is_repeat_hunt(pin):  # 첫 전투를 이기면 차지 (C-263): 「더 털기」는 덤이라 안 하고 떠나도 다음 밤에 또 안 막음
+				pin.fresh_hold = true
+				_hold(at, String(pin.kind))
 			if LOOT_MORE_KINDS.has(String(pin.kind)) and int(pin.index) == 2 and not pin.get("event_battle", false):  # 첫 털기를 이김: 금고 · 창고 안쪽
 				_loot_inner(pin)
 			if pin.kind == "church" and not pin.get("event_battle", false):
@@ -4304,7 +4409,11 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				if pin.kind == "ruin" and String(map.site(at).get("zone", "")) == "south_entry" and rng.randf() < rules.blueprint_chance:
 					_blueprint("donor_fountain")
 				if pin.kind == "boss" and site_realm(at) == "west" and site_role(at) == "elite":
-					_blueprint("bat_nest")
+					if oath_story:  # 새 이야기 (C-228 단계 4): 설계도 대신 피 6 · 은빛 인장 이야기
+						_add_loot("blood", FANG_BLOOD)
+						message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」 (피 +%d)" % FANG_BLOOD)
+					else:
+						_blueprint("bat_nest")
 				if pin.kind == "boss" and site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
 					_clear_gate(site_realm(at))
 					if site_realm(at) == ACT1_FINALE_REALM:  # 금니의 장부 (C-133 메인퀘스트 4단계 끝): 글 장면 + 새벽 소식 맨 위 일기
@@ -4313,8 +4422,12 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 						reveal_hidden("vampire_keep", "세바스: 「장부 끝장에 옛 지도가 끼워져 있었습니다. 남과 서 사이 — 붉은 문장이 그려진 자리입니다.」")  # C-176
 				if pin.kind == "boss":
 					if map.strong.has(at) and String(map.strong[at].unit) == "ash_fang":  # 잿빛 송곳니 (C-139 서장 21): 정해진 장신구
-						specials.append({"type": "trinket", "id": "ashen_fang_tooth"})
-						message.emit("송곳니의 이빨을 뽑았다. (장신구: 잿빛 송곳니의 이빨)")
+						if oath_story:  # 새 이야기 (C-264): 브람 전용 아이템의 핵심 재료 (장신구 대신)
+							specials.append({"type": "exclusive", "id": "h_bram"})
+							message.emit("송곳니의 이빨을 뽑았다. (브람 전용 아이템 재료)")
+						else:
+							specials.append({"type": "trinket", "id": "ashen_fang_tooth"})
+							message.emit("송곳니의 이빨을 뽑았다. (장신구: 잿빛 송곳니의 이빨)")
 					else:
 						specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
 				if pin.has("trinket"):  # 정해진 장신구 (C-098 늑대 우두머리 → 늑대 이빨 목걸이)
@@ -4748,7 +4861,7 @@ func _small_trace() -> String:
 				if not site_visible(other) and not pin_at(other).is_empty():
 					flags["shown:" + other] = true
 					var pin: Dictionary = pin_at(other)
-					return "흔적을 찾았다. %s 쪽에 %s %s이(가) 있다." % [String(map.site(other).name), GROUP_ICONS.get(PIN_GROUPS.get(pin.kind, "mystery"), "?"), KIND_NAMES.get(pin.kind, pin.kind)]
+					return "흔적을 찾았다. %s 쪽에 %s %s 있다." % [String(map.site(other).name), GROUP_ICONS.get(PIN_GROUPS.get(pin.kind, "mystery"), "?"), BattleTypes.josa(String(KIND_NAMES.get(pin.kind, pin.kind)).trim_suffix(" ⚑"), "이", "가")]
 				next.append(other)
 		frontier = next
 	return ""
@@ -4782,7 +4895,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "oath_story": oath_story, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
 
 
 ## C-175: 옛 대각선 포탈 자리 (교차 마을) → 닿는 길의 포탈 자리
@@ -4844,6 +4957,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.trap_cleared = bool(d.get("trap_cleared", false))
 	night.checkpoint_slain = bool(d.get("checkpoint_slain", false))
 	night.west_only = bool(d.get("west_only", false))
+	night.oath_story = bool(d.get("oath_story", false))
 	night.bram_id = String(d.get("bram_id", ""))
 	night.side_state = d.get("side_state", {}).duplicate(true)
 	night.artisans_owned.assign(d.get("artisans_owned", []))

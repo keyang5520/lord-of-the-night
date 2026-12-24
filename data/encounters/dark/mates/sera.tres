@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_u"]
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="a0"]
+
+[resource]
+script = ExtResource("1_u")
+id = "test_sera"
+display_name = "세라"
+job = "archer"
+talent = "torch_shot"
+basic_attack = ExtResource("a0")
+color = Color(0.3, 0.5, 0.3, 1)
+max_hp = 80
+attack = 16
+defense = 1
+star = 3
+hp_per_level = 8
+atk_per_level = 2
+def_per_level = 0.3333333333333333
+speed = 50.0
+attack_range = 220.0

@@ -343,7 +343,7 @@ func _process(delta: float) -> void:
 	# 멈추는 때: 일시정지, 새벽 소식·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
-	if _t.logistics.overflowing() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
+	if _t.logistics.overflowing() and not _storage_soon() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
 		GameState.first("first_overflow", "Discard", _show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	_opening_wait -= delta
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
@@ -1011,6 +1011,9 @@ func _opening_check() -> void:
 		_prompt.text = said
 	if not done.is_empty():
 		_refresh()
+	if _run.oath_story and op.is_done("p_canteen") and not _t.audit.ledger_told:  # 「장부에 오르기」 (감찰 신청)는 2일 식당 뒤 (C-228)
+		_show_ledger(_refresh)
+		return
 	var guide: bool = GameState.guide_is_on()
 	if not op.active():
 		op.end_shown = true
@@ -1035,12 +1038,17 @@ func _opening_check() -> void:
 	var say_step: Callable = Callable()
 	if String(cur.id) != _opening_said:
 		_opening_said = String(cur.id)
-		if int(cur.chapter) >= 2 and String(cur.sebas) != "":
+		if int(cur.chapter) >= 2 and String(cur.sebas) != "" and not _guide.covers(String(cur.id)):
 			say_step = func() -> void: _say_opening_ring(cur)
 	if chapter > 1:  # 1장은 꼭 따라가기 대화창이 대신 (장 제목은 2장부터). 세바스 한 줄은 큰 글이 사라진 뒤에
 		_show_chapter(OpeningQuest.chapter_title(chapter), say_step)
 	elif say_step.is_valid():
 		say_step.call()
+
+
+## 새 이야기 (C-228): 창고를 짓는 단계 (2일 낮)가 끝나기 전에는 넘친 물건 창을 안 띄움. 넘친 것은 기다림
+func _storage_soon() -> bool:
+	return _run != null and _run.oath_story and _run.opening != null and not _run.opening.is_done("p_storage")
 
 
 ## 장 제목 큰 글 (C-139): 1.5초 · 누르면 넘김, 떠 있는 동안 시계 멈춤 (_cutscene)
@@ -1073,11 +1081,20 @@ func _opening_replay() -> void:
 				GameState.first_guide.stop_ring()
 				_lord_menu.open_gear("lord", "accessory", uid)
 			return
+		"p_necklace":  # 다 지은 대장간 창으로 (C-264)
+			if not _t.smithy().is_empty():
+				GameState.first_guide.stop_ring()
+				_focus_building(int(_t.smithy().uid))
+				await get_tree().process_frame
+				await get_tree().process_frame
+				_scroll_to_exclusives()
+			return
 		"p_edict":
 			if _can_open_lord_window():
-				GameState.first_guide.stop_ring()
 				if not (_lord_menu.window.visible and _lord_menu.current == "edicts"):  # open은 다시 누르면 닫음
 					_lord_menu.open("edicts")
+				if GameState.guide_is_on():
+					GameState.first_guide.say_ring(EDICT_LINES, edict_ring(), EDICT_RING_SECONDS, true)
 			return
 	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
 		return
@@ -1089,8 +1106,53 @@ func _opening_replay() -> void:
 
 ## 서장 단계의 세바스 한 줄 + 고리 (C-240): 고리 이름이 BuildItem_<건물>이면 칩 → 카드로 옮겨 가는 고리 (칩을 눌러도 안 끝남)
 func _say_opening_ring(cur: Dictionary) -> void:
+	if String(cur.id) == "p_edict":  # 영주 버튼 → 칙령 → 서랍의 카드 → 빈 칸으로 옮겨 가는 고리 (C-267)
+		var lines: Array[String] = [String(cur.sebas)]
+		lines.append_array(EDICT_LINES)
+		GameState.guide_mark("first_edict")  # 같은 이야기를 두 번 안 함
+		GameState.first_guide.say_ring(lines, edict_ring(), EDICT_RING_SECONDS, true)
+		return
+	if String(cur.id) == "p_farm" and _run.oath_story:  # 연구대 → 「농사」 → [연구하기]로 옮겨 가는 고리 (C-267)
+		GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], farm_ring(), EDICT_RING_SECONDS, true)
+		return
 	var ring: Variant = opening_ring(String(cur.get("ring", "")))
 	GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], ring, FirstGuide.RING_SECONDS, ring is Callable)
+
+
+## 칙령 끼우기 안내 (C-267): 고리가 남는 초 · 세바스 한 줄
+const EDICT_RING_SECONDS: float = 90.0
+const EDICT_LINES: Array[String] = ["어젯밤 고르신 칙령은 서랍에 있습니다. 영주 메뉴의 「칙령」에서 서랍의 카드를 누르고, 제단의 빈 칸을 누르시면 됩니다."]
+
+
+## 칙령 (· 농사 연구) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
+func edict_guiding() -> bool:
+	return _run != null and GameState.first_guide.ringing() and String(_run.opening.current(false).get("id", "")) in ["p_edict", "p_farm"]
+
+
+## 칙령을 끼울 때까지 다음에 누를 곳을 따라가는 고리. 끼웠으면 없음
+func edict_ring() -> Callable:
+	return func() -> Rect2:
+		if not is_instance_valid(self) or _run == null or not _run.edicts.is_empty():
+			return Rect2()
+		if _lord_menu.window.visible and _lord_menu.current == "edicts":
+			var picked: bool = String(_lord_menu._edict_state.get("from", "")) == "drawer"
+			return _guide._node_rect("Slot_*" if picked else "Drawer_*")
+		return _guide._node_rect("LordItem_edicts" if _lord_menu.expanded() else "LordButton")
+
+
+## 「농사」 연구를 시작할 때까지 다음에 누를 곳: 영주 집 → [내려가기] → 연구대 → 「농사」 칸 → [연구하기]. 다른 연구 중이거나 시작했으면 없음 (C-267)
+func farm_ring() -> Callable:
+	return func() -> Rect2:
+		if not is_instance_valid(self) or _t.research.current != "" or _t.research.done.has("farming"):
+			return Rect2()
+		if is_instance_valid(_research_screen):
+			var press: Button = _research_screen.start_button if _research_screen.selected == "farming" else _research_screen.node_buttons.get("farming")
+			return press.get_global_rect() if is_instance_valid(press) else Rect2()
+		if _in_cellar:
+			var desk: Rect2 = _cellar.sprite_rect("desk")
+			return Rect2(_cellar.global_position + desk.position, desk.size)
+		var go: Rect2 = _guide._node_rect("CellarButton")
+		return go if go.size != Vector2.ZERO else _guide._world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3))
 
 
 ## 서장 고리 이름 → 고리: 「BuildItem_」 = 그 건물 짓는 길 · 빈 이름 = 없음 · 나머지 = 이름 그대로
@@ -1336,7 +1398,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			_prompt.text = _move_prompt(_hover)
 		Mode.BUILD:
 			var data: BuildingData = TerritoryLogic.building_data(build_id)
-			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d). 오른쪽 클릭 = 취소" % [data.display_name, data.size.x, data.size.y]
+			_prompt.text = "%s: 놓을 곳을 클릭 (%d×%d) · 취소는 오른쪽 클릭 또는 Esc" % [data.display_name, data.size.x, data.size.y]
 		Mode.ROAD:
 			_prompt.text = ""  # C-089: 도로 안내 글 없음 (카드 · 그림자로)
 		Mode.DEMOLISH:
@@ -1785,8 +1847,13 @@ func _cellar_check() -> void:
 	if _run == null or _day_done or not _run.cellar_due():
 		return
 	if _run.cellar_scene_due():
-		if not _calm() or not (_run.opening.is_done("p_edict") or _t.minute >= _t.rules.cellar_scene_latest_minute):
+		var ready: bool = _run.opening.is_done("p_edict") or _t.minute >= _t.rules.cellar_scene_latest_minute
+		if _run.oath_story:  # 새 이야기 (C-267): 2일 낮 창고를 놓은 뒤, 「농사」 연구로 이어짐
+			ready = _run.opening.is_done("p_storage")
+		if not _calm() or not ready:
 			return
+		if _run.oath_story:
+			_set_speed(1)
 		_t.research.open_cellar(_t)
 		_play_coffin_desk()
 		return
@@ -2394,7 +2461,7 @@ func _show_gate() -> void:
 
 ## 1일 첫 면접 뒤는 「장부에 오르기」 대화 (C-150) → 바로 영지 (꼭 따라가기가 이어서 안내, C-061)
 func _after_gate() -> void:
-	if _t.day == 1 and not _t.audit.ledger_told:
+	if _t.day == 1 and not _t.audit.ledger_told and not _run.oath_story:  # 새 이야기 (C-228)는 2일 식당 뒤 (_opening_check)
 		_show_ledger(_after_gate)
 		return
 	_report_box.visible = false  # 알현은 새벽 결산 뒤에 이미 봄 (C-220)
@@ -2885,6 +2952,8 @@ func _add_main_line(quests: QuestLog) -> bool:
 		match String(cur.get("id", "")):
 			"p_equip":
 				tip += "\n누르면 장비 칸이 열려요"
+			"p_necklace":
+				tip += "\n누르면 대장간이 열려요"
 			"p_edict":
 				tip += "\n누르면 칙령 창이 열려요"
 		var row: Button = todo_row(_todo_box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, tip)
@@ -3071,7 +3140,7 @@ func _ask_demolish(b: Dictionary) -> void:
 	var unfinished: bool = b.days_left > 0
 	var notes: Array[String] = []
 	var back: Dictionary = _t.demolish_refund(b)
-	notes.append("낸 비용을 전부 돌려받습니다" if unfinished else ("%s을 돌려받습니다" % _cost_text(back) if not back.is_empty() else "돌려받는 것이 없습니다"))
+	notes.append("낸 비용을 전부 돌려받습니다" if unfinished else ("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
 	var workers: int = _t.book.seated(b.uid).size()
 	if workers > 0:
 		notes.append("일하던 %d명이 일자리를 잃습니다" % workers)
@@ -3085,7 +3154,7 @@ func _ask_demolish(b: Dictionary) -> void:
 			if n > 0:
 				cut.append("%s −%d" % [TerritoryLogic.resource_name(res), n])
 		if not cut.is_empty():
-			notes.append("상한이 %s로 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % " · ".join(cut))
+			notes.append("상한이 %s 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % BattleTypes.josa(" · ".join(cut), "으로", "로"))
 	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
 	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [_t.home_name(b), level, ConfirmBox.obj(_t.home_name(b))], notes, func() -> void:
 		if _t.by_uid(b.uid).is_empty():
@@ -3614,6 +3683,7 @@ func _storage_section(b: Dictionary) -> void:
 
 
 func _smithy_section() -> void:
+	_exclusive_section()
 	var grade: int = _t.craft_grade()
 	_side_label("제작 — 오늘 주문 %d/%d · 만들어질 등급: %s%s" % [_t.orders.size(), _t.max_orders(),
 		["", "일반", "고급", "희귀", "유니크"][grade], "" if grade > BattleTypes.Grade.COMMON else " (볼크를 배치하면 고급)"], 14)
@@ -3646,6 +3716,53 @@ func _smithy_section() -> void:
 		_side_view = "workshop"
 		_refresh())
 	_side.add_child(workshop)
+
+
+## 동료 전용 아이템 (C-264): 재료를 얻은 뒤 한 번 만들면 그 동료에게 바로 끼워짐
+func _exclusive_section() -> void:
+	var list: Array[ExclusiveData] = _run.exclusive_list() if _run != null else ([] as Array[ExclusiveData])
+	if list.is_empty():
+		return
+	_side_label("동료 전용 아이템 (한 번 만들면 바로 끼워짐)", 14)
+	_side.get_child(-1).name = "ExclusiveTitle"
+	for data in list:
+		var made: bool = _run.exclusive_made(data.owner)
+		var reason: String = _run.exclusive_block_reason(data)
+		var button := Button.new()
+		button.name = "Craft_" + data.id
+		button.icon = _double_icon(data.icon())
+		button.expand_icon = false
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.custom_minimum_size = Vector2(300, 0)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text = "%s · %s — %s" % [data.owner_name, data.display_name, "끼고 있음" if made else "%s 1, %s%s" % [data.core, TerritoryLogic.cost_text(data.cost), " (%s)" % reason if reason != "" else ""]]
+		button.tooltip_text = data.effect
+		button.disabled = reason != "" or _day_done
+		button.pressed.connect(func() -> void:
+			if _run.craft_exclusive(data):
+				_log("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
+			_refresh())
+		_side.add_child(button)
+		_side_label("  " + data.effect, 12)
+
+
+## 16px 그림을 정확히 2배로 (단추 안에서 글자보다 작아 보이지 않게)
+func _double_icon(source: Texture2D) -> Texture2D:
+	if source == null:
+		return null
+	var image: Image = source.get_image()
+	image.resize(image.get_width() * 2, image.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(image)
+
+
+## 대장간 창을 전용 아이템 줄까지 내림
+func _scroll_to_exclusives() -> void:
+	var line: Control = _side.get_node_or_null("ExclusiveTitle")
+	var box: Node = _side
+	while box != null and not box is ScrollContainer:
+		box = box.get_parent()
+	if line != null and box != null:
+		(box as ScrollContainer).scroll_vertical = int(line.position.y)
 
 
 ## 강화·속성 (equipment.md 5장)
@@ -4028,7 +4145,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 		homes.append([int(uid), "%s · 기분 %+d" % [_home_name(uid), preview.mood], "\n".join(preview.reasons) if not preview.reasons.is_empty() else "자리 효과 차이 없음", false])
 	_pick_row(grid, "집", "HomePick", homes, int(p.home), func(uid: Variant) -> void:
 		book.set_home(p, int(uid))
-		_prompt.text = "%s: %s(으)로 옮겼어요." % [p.name, _home_name(int(uid))]
+		_prompt.text = "%s: %s 옮겼어요." % [p.name, BattleTypes.josa(_home_name(int(uid)), "으로", "로")]
 		for line in _t.life.take_notes():  # ♥ 둘이 같은 집이 됨 (C-256)
 			_log(line))
 	_side.add_child(grid)

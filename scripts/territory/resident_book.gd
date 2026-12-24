@@ -1497,14 +1497,14 @@ func end_of_day(report: Array[String]) -> void:
 				fought[p.id] = true
 				fought[id] = true
 				if guards > 0:
-					report.append("%s와(과) %s가 다툴 뻔했지만 경비가 말렸습니다." % [p.name, other.name])
+					report.append("%s %s 다툴 뻔했지만 경비가 말렸습니다." % [BattleTypes.josa(String(p.name), "과", "와"), BattleTypes.josa(String(other.name), "이", "가")])
 					continue
 				for who in [p, other]:
 					who.health = maxi(who.health - 5, 0)
 					add_memory(who, "fight")
 				_write_log(p, "fight", other.name)
 				_write_log(other, "fight", p.name)
-				report.append("%s와(과) %s가 다퉜습니다. 둘 다 코피. 아까운 피입니다." % [p.name, other.name])
+				report.append("%s %s 다퉜습니다. 둘 다 코피. 아까운 피입니다." % [BattleTypes.josa(String(p.name), "과", "와"), BattleTypes.josa(String(other.name), "이", "가")])
 	for p in people.duplicate():
 		for m: Dictionary in p.memories.duplicate():
 			m.days -= 1
@@ -1512,7 +1512,7 @@ func end_of_day(report: Array[String]) -> void:
 				p.memories.erase(m)
 		p.donated_today = false
 		if p.health <= 0:
-			report.append("%s가 쓰러져 일어나지 못했습니다. 세바스가 조용히 삽을 챙겼습니다." % p.name)
+			report.append("%s 쓰러져 일어나지 못했습니다. 세바스가 조용히 삽을 챙겼습니다." % BattleTypes.josa(String(p.name), "이", "가"))
 			_grieve(p, "family_died")
 			remove(p)
 			continue
@@ -1525,12 +1525,12 @@ func end_of_day(report: Array[String]) -> void:
 		if p.low_days >= leave_days:
 			if t != null and bool(t.secret.scale_effect("no_leave", false)):  # 공포의 길 · 얼어붙은 마을: 못 떠남 (C-157)
 				if p.low_days == leave_days:
-					report.append("%s는 떠나고 싶어 하지만 무서워서 못 떠납니다. 밤마다 짐을 쌌다 풉니다." % p.name)
+					report.append("%s 떠나고 싶어 하지만 무서워서 못 떠납니다. 밤마다 짐을 쌌다 풉니다." % BattleTypes.josa(String(p.name), "은", "는"))
 			else:
-				report.append("%s가 영지를 떠났습니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])
+				report.append("%s 영지를 떠났습니다. (기분 %d가 %d일째)" % [BattleTypes.josa(String(p.name), "이", "가"), mood(p), p.low_days])
 				remove(p)
 		elif attitude(p) == "leaving" and p.low_days > 0:  # 태도 「떠날 마음」 (C-158): 하루 전 예고
-			report.append("⚠ %s가 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 %d가 %d일째)" % [p.name, mood(p), p.low_days])
+			report.append("⚠ %s 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 %d가 %d일째)" % [BattleTypes.josa(String(p.name), "이", "가"), mood(p), p.low_days])
 
 
 ## 떠나보내기 (C-186, 상태창): 영지에서 내보냄. 짝 · 같은 집 사람 기분, 의심 (품삯이 밀렸으면 한 번 더). 결과 문장
@@ -1583,7 +1583,7 @@ func _write_log(p: Dictionary, key: String, arg: String = "") -> void:
 		return
 	var line: String = String(lines[_rng().randi_range(0, lines.size() - 1)])
 	if line.contains("%s"):
-		line = line % arg
+		line = BattleTypes.fill_name(line, arg)
 	p.log.append("%d일: %s" % [_terr().day, line])
 	while p.log.size() > 5:
 		p.log.pop_front()

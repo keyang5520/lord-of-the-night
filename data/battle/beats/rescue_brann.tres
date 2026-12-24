@@ -1,0 +1,197 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_tw0db"]
+
+[resource]
+script = ExtResource("1_tw0db")
+id = "rescue_brann"
+rows = Array[Dictionary]([{
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…거기 누구 있나. 내려 주면 칼값은 하지.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "먹다 남긴 것치고는 시끄럽네.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "거미줄 안에는 손이 안 닿아요. 내려올 때를 노리세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:600:200"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:690:310"),
+"at": 5.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:640:240"),
+"at": 5.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "hint",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray("500:250"),
+"at": 0.0,
+"do": "free",
+"text": "",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "용병대가 날 여기 매달아 놨지. 거미가 먹는 동안 지나가려고.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "나는 내 사람을 미끼로 쓰지 않는다.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…언제부터 내가 당신 사람이지?",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "지금부터.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "사람이 버린 걸 사람 아닌 게 주웠군.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "oath",
+"text": "끌어서 선을 긋습니다. 선에 닿은 어둠 속의 적을 한꺼번에 벱니다",
+"when": "after",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray("ally_floor=0.3", "snatch_power=1.6"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:600:160:hp0.27", "spider:650:220:hp0.27", "spider:660:290:hp0.27", "spider:610:350:hp0.27"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.5,
+"do": "hint",
+"text": "브란이 거미를 거미줄 밖으로 끌어내요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("370:250"),
+"at": 0.5,
+"do": "pull_all",
+"text": "",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 4.0,
+"do": "learn",
+"text": "{칸}번을 누르고 거미 넷을 지나게 끌어 그으세요",
+"when": "out",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray("snatch_power=1"),
+"at": 0.2,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("spider:660:190", "spider:680:310"),
+"at": 2.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ally_floor=0"),
+"at": 0.8,
+"do": "rule",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "누구 말인데.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "몰라. 비싼 말이었지.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "end",
+"text": "",
+"when": "after",
+"who": ""
+}])

@@ -1,0 +1,263 @@
+extends "res://tests/ui_guide_click.gd"
+## 새 이야기의 낮 화면 테스트 (C-267): 1일 벌목장 → 종 → 떠돌이 셋 → 일꾼 → 벌목장 완공까지 지켜봄 → 나무 모으기 → 움막 완공 → 갈림길,
+## 2일 짐마차 → 식당 → 요리사 → 장부 → 창고 → 갈림길, 3일 칙령 끼우기 고리.
+## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_new_story_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
+## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
+
+var _shot: String = ""
+
+
+func _snap(id: String) -> void:
+	if _shot == "":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [_shot, id])
+
+
+## 안내 단계를 고리대로 눌러 끝까지 (until이 끝날 때까지). 본 단계 차례를 돌려줌
+func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
+	var t: TerritoryLogic = scene._t
+	var guide: TerritoryGuide = scene._guide
+	var seen: Array[String] = []
+	for i in 4000:
+		if i % 150 == 149:
+			print("    … %d %s 모드%d %s 나무%d %d분 배속%d 창%s" % [i, guide.step.get("id", "-"), scene._mode, guide.target, t.wood, t.minute, scene._speed, scene._report_box.visible])
+		await process_frame
+		if guide.is_done(until):
+			break
+		if gs.guide_busy():
+			await _close_dialogs(gs)
+			continue
+		if is_instance_valid(scene._talk):
+			_talks.append(scene._talk.name)
+			while is_instance_valid(scene._talk):
+				await _click(Vector2(576, 560))
+				await process_frame
+			continue
+		if is_instance_valid(scene._cutscene):
+			_talks.append("chapter")
+			await _click(Vector2(576, 300))
+			continue
+		var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
+		if later == null and scene._report_box.visible and find_dawn(scene) != null:  # 새벽 결산 창
+			later = find_dawn(scene)
+		if later != null:
+			await _click(later.global_position + later.size / 2.0)
+			continue
+		if is_instance_valid(scene._map_scene):  # 「관과 책상」 (2일 창고 뒤): Esc로 건너뜀
+			if not _talks.has("coffin"):
+				_talks.append("coffin")
+				_talks.append("minute %d" % t.minute)
+			await _key(KEY_ESCAPE)
+			await _frames_n(6)
+			continue
+		if scene._in_cellar and t.research.current == "farming":  # 연구를 시켰으면 나감
+			if is_instance_valid(scene._research_screen):
+				await _snap("2_lab_done")
+				scene._research_screen.close()
+			else:
+				scene.leave_cellar()
+			await _frames_n(6)
+			continue
+		var id: String = String(guide.step.get("id", ""))
+		if id == "":
+			if gs.run.opening.current(false).id == "p_farm" and gs.first_guide.ringing():  # 고리만 따라 누름
+				await create_timer(0.4 * Engine.time_scale).timeout
+				if _farm_path.size() < 8:
+					_farm_path.append(gs.first_guide.ring_rect().get_center().round())
+					await _snap("2_farm_%d" % _farm_path.size())
+				await _click(gs.first_guide.ring_rect().get_center())
+			continue
+		if not seen.has(id):
+			seen.append(id)
+			for k in 3:
+				await process_frame
+			await _snap("%d_%s" % [t.day, id])
+			_texts[id] = guide._say_label.text
+		if scene._mode == scene.Mode.BUILD:
+			if not _texts.has("hold"):
+				await process_frame
+				_texts["hold"] = guide._say_label.text
+				await _snap("%d_hold" % t.day)
+				await _right_click_cell(scene, _free_cell(scene))  # 오른쪽 클릭 = 내려놓음
+				_check(scene._mode != scene.Mode.BUILD, "짓기 도구: 오른쪽 클릭으로 취소")
+				continue
+			await _click_cell(scene, _free_cell(scene))
+			await process_frame
+			if scene._mode == scene.Mode.BUILD:
+				await _key(KEY_ESCAPE)
+			continue
+		var last: Button = _last_pick_row(scene)
+		if last != null and id in ["h_lumber", "h_owner"]:  # 토빈은 건축소에: 새로 온 사람을
+			for p: Dictionary in t.book.people:
+				if int(p.get("work", 0)) == 0 and scene._picker.find_child("Pick_%d" % int(p.id), true, false) != null and String(p.name) != "토빈":
+					last = scene._picker.find_child("Pick_%d" % int(p.id), true, false)
+		if last != null:
+			await _click(last.get_global_rect().get_center())
+		elif id == "h_decide":
+			await _click(guide.target.get_center())
+			await create_timer(0.4).timeout
+			if guide.find_target("WandererBack_*") == null and not _texts.has("flipped"):
+				await _frames_n(3)
+				_texts["flipped"] = guide._say_label.text
+				await _snap("1_flipped")
+		elif id == "h_gate" and not Rect2(0, 0, 1152, 648).has_point(guide.target.get_center()):
+			scene._on_cell_clicked(t.map.bell_rect().position, MOUSE_BUTTON_LEFT)
+		elif guide.target.size != Vector2.ZERO:
+			await _click(guide.target.get_center())
+		elif id in ["h_yard_up", "h_wood", "h_hut_up"]:
+			_speeds[id] = scene._speed
+			if id == "h_wood" and not _texts.has("wood"):
+				_texts["wood"] = guide._say_label.text
+	return seen
+
+
+## 새벽 결산 창의 닫는 단추
+func find_dawn(scene: Control) -> Button:
+	var last: Button = null
+	for b: Button in scene._report_box.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree() and not b.disabled and not String(b.name).begins_with("Wanderer"):
+			last = b
+	return last
+
+
+var _texts: Dictionary = {}
+## 「농사」 고리를 따라 누른 자리
+var _farm_path: Array = []
+var _speeds: Dictionary = {}
+var _talks: Array = []
+
+
+func _frames_n(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _open(gs: Node) -> Control:
+	change_scene_to_file(gs.run_scene())
+	await _frames_n(10)
+	return current_scene
+
+
+func _run() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("shot="):
+			_shot = a.trim_prefix("shot=")
+	root.size = Vector2i(1152, 648)
+	var gs: Node = root.get_node("GameState")
+	OpeningCutscene.skip_next = true
+	gs.start_new_run(gs.FIELD_PLAN, true)
+	var scene: Control = await _open(gs)
+	var t: TerritoryLogic = scene._t
+	var guide: TerritoryGuide = scene._guide
+	t.rules.suspicious_chance = 0.0
+	print("[1일 낮]")
+	create_timer(115.0, true, false, true).timeout.connect(func() -> void: quit(3))
+	_check(gs.run.oath_story and t.wood == t.rules.oath_start_wood, "새 이야기 · 시작 나무 %d" % t.wood)
+	scene._talk.skip_to_end()
+	await process_frame
+	var yes: Button = _find_button(scene._talk, "안내 받기")
+	await _click(yes.global_position + yes.size / 2.0)
+	Engine.time_scale = 6.0
+	var seen: Array[String] = await _follow(gs, scene, "h_hut_up")
+	_check(seen == ["h_builder", "h_yard", "h_gate", "h_decide", "h_lumber", "h_yard_up", "h_wood", "h_hut", "h_hut_up"], "차례: 토빈 → 벌목장 → 종 → 떠돌이 → 일꾼 → 짓는 모습 → 나무 → 움막 → 짓는 모습 (%s)" % [seen])
+	_check(String(_texts.get("flipped", "")).contains("함께 영지로"), "카드를 다 뒤집으면 대사가 바뀜 (%s)" % _texts.get("flipped"))
+	_check(String(_texts.get("hold", "")).contains("Esc"), "짓기 도구를 쥐면 취소 방법 (%s)" % _texts.get("hold"))
+	_check(String(_texts.get("wood", "")).contains("/ 4"), "나무 모으는 중 몇 개인지 (%s)" % _texts.get("wood"))
+	_check(_speeds == {"h_yard_up": 3, "h_wood": 3, "h_hut_up": 3}, "지켜보는 동안 저절로 3배속 (%s)" % _speeds)
+	_check(t.buildings.any(func(b: Dictionary) -> bool: return b.id == "hovel" and int(b.days_left) == 0), "움막이 다 지어짐 (%02d:%02d)" % [t.minute / 60, t.minute % 60])
+	_check(not _talks.has("LedgerTalk") and not t.audit.ledger_told, "1일엔 장부 이야기 없음")
+	await _frames_n(3)
+	var said: String = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
+	_check(said.contains("갈림길") and scene._speed == 1, "끝나면 갈림길로 · 1배속으로 되돌림")
+	await _close_dialogs(gs)
+	_check(gs.first_guide.ringing(), "갈림길 고리")
+	await _snap("1_gate")
+	_check(gs.run.opening.current(false).id == "p_depart", "서장 1장 끝 (%s)" % gs.run.opening.current(false).id)
+	print("[2일 낮]")
+	gs.first_guide.clear()
+	scene._fast_to_dusk()
+	print("  해 질 녘 나무 %d · 빵 %d · 굶음 %d" % [t.wood, t.logistics.stock("food"), t.kitchen.missed])
+	Engine.time_scale = 1.0
+	scene._leave_by_gate(false)
+	await _frames_n(12)  # 밤 지도 (전투는 ui_oath_click이 봄): 서약까지 끝낸 것으로 하고 귀환
+	await _close_dialogs(gs)
+	for flag: String in ["opening:p_wolves", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3", "opening:p_howl", "seen:p_howl"]:
+		gs.night_map.flags[flag] = true
+	gs.run.opening.tick({"night": gs.night_map})
+	gs.run.oath_scenes.clear()
+	current_scene._after_action()
+	gs.night_map.go_home()
+	current_scene._after_action()
+	Engine.time_scale = 1.0
+	for i in 400:
+		await process_frame
+		if current_scene != null and current_scene.scene_file_path.contains("reward"):
+			break
+	await _close_dialogs(gs)
+	_check(current_scene.name == "RewardScene" or current_scene.scene_file_path.contains("reward"), "귀환 화면 (%s)" % current_scene.scene_file_path)
+	await _snap("1_reward")
+	Engine.time_scale = 6.0
+	var go: Button = _find_button(current_scene, "새벽")
+	await _click(go.get_global_rect().get_center())
+	await _frames_n(6)
+	_check(current_scene.scene_file_path.contains("territory"), "새벽 영지로")
+	_talks.clear()
+	scene = await _open(gs)
+	t = scene._t
+	guide = scene._guide
+	_check(t.day == 2 and t.minute < 60, "2일 06:00 (%d분)" % t.minute)
+	print("  %d일 아침 나무 %d" % [t.day, t.wood])
+	_check(gs.run.opening.is_done("p_return1") and not gs.run.opening.is_done("p_canteen"), "2일 아침: 할 일은 식당부터 (%s)" % gs.run.opening.current(false).id)
+	seen = await _follow(gs, scene, "h_canteen_up")
+	_check(seen == ["h_canteen", "h_owner", "h_storage", "h_canteen_up"], "식당 → 요리사 → 창고 → 식당 짓는 모습 (%s)" % [seen])
+	_check(gs.run.opening.chapter_shown == 3 and _talks.has("LedgerTalk"), "장 제목 먼저 · 식당 뒤에 장부 이야기 (%s)" % [_talks])
+	_check(_talks.has("coffin") and t.research.open and (t.research.current == "farming" or t.research.done.has("farming")) and gs.run.opening.is_done("p_farm"), "창고 뒤 「관과 책상」 → 고리만 따라 눌러 농사 연구 (%s %s)" % [_talks, _farm_path])
+	_check(gs.run.opening.current(false).id == "p_depart2" and not t.buildings.any(func(b: Dictionary) -> bool: return b.id == "farm"), "농장 짓기는 안 시킴")
+	print("  창고 놓은 때 %02d:%02d 나무 %d" % [t.minute / 60, t.minute % 60, t.wood])
+	for i in 20:
+		if gs.guide_busy():
+			break
+		await process_frame
+	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
+	_check(said.contains("갈림길"), "2일 할 일이 끝나면 갈림길로 (%s)" % said.left(40))
+	await _close_dialogs(gs)
+	await _frames_n(40)
+	_check(gs.run.field_flags.has(NightMapLogic.READY_FLAG), "송곳니 굴이 열림")
+	print("[3일 낮: 칙령 끼우기]")
+	for s: Dictionary in OpeningQuest.steps():
+		if int(s.chapter) <= 4 and not gs.run.opening.done.has(String(s.id)):
+			gs.run.opening.done.append(String(s.id))
+	gs.run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+	gs.run.opening_spoils = true
+	var entry: String = String(gs.run.make_spoils_offer()[0].entry)
+	gs.run.pick_spoil(entry)
+	_check(gs.run.edicts.is_empty() and gs.run.edict_set.drawer.size() == 1, "첫 칙령은 서랍에 (%s)" % [gs.run.edict_set.drawer])
+	gs.first_guide.clear()
+	gs.run.opening.chapter_shown = 5
+	scene._opening_said = ""
+	Engine.time_scale = 1.0
+	for i in 900:
+		await process_frame
+		if gs.guide_busy():
+			said = " ".join(gs.first_guide._dialog._lines)
+			await _close_dialogs(gs)
+			if said.contains("서랍"):
+				break
+	_check(said.contains("서랍"), "세바스: 서랍의 카드 → 빈 칸 (%s)" % said.left(60))
+	var path: Array[String] = []
+	for i in 6:
+		await create_timer(0.5).timeout
+		if not gs.run.edicts.is_empty():
+			break
+		var r: Rect2 = gs.first_guide.ring_rect()
+		path.append(str(r.get_center().round()))
+		await _snap("3_edict_%d" % i)
+		await _click(r.get_center())
+	_check(gs.run.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
+	await create_timer(0.8).timeout
+	_check(gs.run.opening.is_done("p_edict") and not gs.first_guide.ringing(), "끼우면 단계 끝 · 고리 사라짐")
+	Engine.time_scale = 1.0
+	gs.end_run()
+	print("실패 %d" % _failures)
+	quit(1 if _failures > 0 else 0)

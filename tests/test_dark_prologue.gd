@@ -22,6 +22,12 @@ func _init() -> void:
 		_check(DarkStageData.find(String(rules.prologue_stages[site])) != null and (rules.prologue_mult.get(site, []) as Array).size() == 2, "%s: 무대 %s · 배율 %s" % [site, String(rules.prologue_stages[site]), str(rules.prologue_mult.get(site, []))])
 	for id: String in ["tutorial_1", "tutorial_2", "tutorial_3", "tutorial_4"]:
 		_check(String(rules.prologue_lines.get(id, "")) != "", "안내 문장 %s" % id)
+	print("[안내 없이 보이는 스킬이 없음 (C-263)]")
+	var skill_run: RunState = _prologue_run()
+	_check(skill_run.grant_first_card() and skill_run.lord_equipped() == (["dh_veil", "dh_whisper", "dh_bless"] as Array[String]), "속삭임은 2번 칸 (%s)" % str(skill_run.lord_equipped()))
+	for id: String in rules.prologue_skills_shown[3]:
+		_check(String(rules.prologue_lines["tutorial_3"]).contains("{%s}" % id), "전투 3에 보이는 %s = 안내 문장에 있음" % id)
+	_check(String(rules.prologue_lines["tutorial_4"]).contains("{dh_bless}"), "피의 가호는 전투 4 안내에서 소개")
 	print("[서장 밤: 요청 → 전투]")
 	var run: RunState = _prologue_run()
 	_check(run.carried_blood == rules.prologue_carry and run.carried_tonight, "서장 밤은 지닌 피 %d을 챙긴 채 시작 (출발 준비 없이)" % rules.prologue_carry)

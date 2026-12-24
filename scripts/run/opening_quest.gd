@@ -13,12 +13,18 @@ const BRAM_JOB: String = "archer"
 const BRAM_STAR: int = 2
 ## 송곳니 굴 (서 5칸 경계 강적)
 const FANG_SITE: String = "w_t5"
+## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
+const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks": "w_t3", "p_rescue": "w_t4", "p_pack": "w_t3", "p_rest": "w_t4", "p_fang": "w_t5"}
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
 ## 낮에 밤 단계가 다음일 때 줄 글 (C-150)
 const WAIT_DUSK: String = "해 질 녘을 기다림 — 갈림길을 누르면 넘김"
 
+## 새 이야기 (C-228)의 25단계 표를 쓰나: RunState.oath_story가 맞춤
+const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
+static var oath: bool = false
 static var _table: OpeningTable = null
+static var _oath_table: OpeningTable = null
 
 ## 끝낸 단계 id
 var done: Array[String] = []
@@ -49,6 +55,10 @@ func _r() -> RunState:
 
 
 static func table() -> OpeningTable:
+	if oath:
+		if _oath_table == null:
+			_oath_table = load(OATH_TABLE_PATH)
+		return _oath_table
 	if _table == null:
 		_table = load(TABLE_PATH)
 	return _table
@@ -99,6 +109,8 @@ func current(night: bool) -> Dictionary:
 			continue
 		if night and not bool(s.night):
 			continue
+		if night and oath and int(s.chapter) == 4 and not done.has("p_storage"):  # 숲의 주인 (C-228): 2일 낮 준비 (식당 · 창고) 뒤의 밤에만 — 1일 밤 귀환이 다음 밤 단계까지 끝내지 않게
+			return {}
 		return s
 	return {}
 
@@ -209,7 +221,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_canteen":  # 식당을 놓고 요리사 칸에 한 명 (공사 중에 미리 앉혀도, C-153)
 			var canteen: Dictionary = _first_building("canteen")
 			return not canteen.is_empty() and not t.book.sent_to(int(canteen.uid)).is_empty()
-		"p_depart":
+		"p_depart", "p_depart2":
 			return night != null or bool(ctx.get("returned", false))
 		"p_wolves":
 			return _has_flag("opening:p_wolves", ctx) or _has_flag("clue:west_tutorial:1", ctx)  # 늑대 둘을 돌아가 우두머리부터 잡아도 넘어감
@@ -221,7 +233,11 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("clue:west_tutorial:3", ctx)
 		"p_rest":  # 숨 고르기를 했거나, 안 하고 송곳니 굴로 감 (C-143)
 			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
-		"p_return1":
+		"p_howl":  # 서약 뒤의 짧은 싸움까지 이기고 울음소리를 들음 (C-228)
+			return _has_flag("opening:p_howl", ctx)
+		"p_pack":  # 길목의 늑대 넷 (C-267). 굴부터 끝냈으면 넘어감
+			return _has_flag("opening:p_pack", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
+		"p_return1", "p_return2":
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
@@ -229,6 +245,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return run.hunter_slots() > 0
 
 		"p_farm":
+			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장 짓기는 안 시킴)
+				return t.research.current == "farming" or t.research.done.has("farming")
 			var farm: Dictionary = _built("farm")
 			return not farm.is_empty() and (not t.book.sent_to(int(farm.uid)).is_empty() or t.has_owner(farm))
 		"p_fang":
@@ -241,6 +259,10 @@ func _met(id: String, ctx: Dictionary) -> bool:
 				if String(g.get("id", "")) == FANG_TOOTH:
 					return true
 			return false
+		"p_smithy":  # 대장간을 놓으면 (C-264, 공사는 안 기다림)
+			return not _first_building("smithy").is_empty()
+		"p_necklace":
+			return run.exclusive_made(BRAM)
 		"p_edict":
 			return run.edicts.any(func(e: String) -> bool: return e != "")
 	return false
@@ -270,6 +292,10 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 			night.party_ids.append(hid)
 			night.bram_id = hid
 		messages.append("브람이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
+	if id == "p_storage" and oath:  # 2일 낮 준비 끝 (C-228): 송곳니 굴이 열림
+		run.field_flags[NightMapLogic.READY_FLAG] = true
+	if id == "p_smithy" and oath and run.territory != null:  # 대장간을 이야기가 열었으니 연구 「풀무」도 끝난 것으로 (제련의 앞 연구라 막히지 않게, C-267)
+		run.territory.research.done["bellows"] = true
 	if id == "p_fang":
 		reveal_pending = true
 
@@ -297,6 +323,8 @@ func load_dict(d: Dictionary) -> void:
 	for id in d.get("done", []):
 		if not step_of(String(id)).is_empty():  # 없어진 단계 (C-143 p_party · p_ambush)는 버림
 			done.append(String(id))
+	if oath and done.has("p_spoils") and not done.has("p_farm"):  # 「농사」가 2일 낮에 들어오기 전 저장 (C-267): 이미 지나간 날은 끝난 것으로
+		done.append("p_farm")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()
 	chapter_shown = int(d.get("chapter_shown", 0))
 	bram = String(d.get("bram", ""))

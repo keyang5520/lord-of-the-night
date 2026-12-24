@@ -129,14 +129,26 @@ static func element_name(element: int) -> String:
 	return ELEMENT_NAMES.get(element, "?")
 
 
-## 받침에 맞춰 조사를 붙인다. josa("영주", "이", "가") → "영주가"
+## 숫자를 읽은 소리의 받침 (0 = 영 · 십, 1 = 일 …). 값은 한글 받침 번호 (0 = 없음 · 8 = ㄹ)
+const DIGIT_FINALS: Dictionary = {"0": 17, "1": 8, "2": 0, "3": 16, "4": 0, "5": 0, "6": 1, "7": 8, "8": 8, "9": 0}
+
+
+## 받침에 맞춰 조사를 붙인다. josa("영주", "이", "가") → "영주가". 닫는 괄호 (」 · 』)는 건너뛰고, 숫자는 읽는 소리로 봄
 static func josa(word: String, with_batchim: String, without_batchim: String) -> String:
 	if word.is_empty():
 		return word
-	var code: int = word.unicode_at(word.length() - 1)
+	var last: String = word.rstrip("」』").right(1)
+	var code: int = last.unicode_at(0) if last != "" else 0
 	var is_hangul: bool = code >= 0xAC00 and code <= 0xD7A3
-	var final_consonant: int = (code - 0xAC00) % 28 if is_hangul else 0
+	var final_consonant: int = (code - 0xAC00) % 28 if is_hangul else int(DIGIT_FINALS.get(last, 0))
 	# "으로/로"는 ㄹ 받침(8)일 때도 "로": 출혈로, 화상으로
 	if with_batchim == "으로" and final_consonant == 8:
 		return word + without_batchim
 	return word + (with_batchim if final_consonant != 0 else without_batchim)
+
+
+## 데이터 글 틀의 "%s"에 이름을 넣고 바로 뒤 조사도 맞춤. fill_name("%s와 다퉜다", "토빈") → "토빈과 다퉜다"
+static func fill_name(text: String, word: String) -> String:
+	for pair: Array in [["이랑", "랑"], ["과", "와"], ["은", "는"], ["이", "가"], ["을", "를"]]:
+		text = text.replace("%s" + pair[1] + " ", josa(word, pair[0], pair[1]) + " ")
+	return text.replace("%s", word)

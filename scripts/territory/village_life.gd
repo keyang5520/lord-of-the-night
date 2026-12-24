@@ -412,7 +412,7 @@ func wish_text() -> String:
 		var i: int = crush_of(int(wish.person))
 		if i >= 0:
 			var other: int = int(crushes[i][1]) if int(crushes[i][0]) == int(wish.person) else int(crushes[i][0])
-			text = text % t.book.by_id(other).get("name", "그 사람")
+			text = BattleTypes.fill_name(text, String(t.book.by_id(other).get("name", "그 사람")))
 	return text
 
 
@@ -519,7 +519,7 @@ func gaze(p: Dictionary) -> String:
 	p.charm_until = _now() + gaze_minutes()
 	var sus: int = gaze_suspicion()
 	t.secret.add(sus, "창가의 눈빛")
-	return "창가에서 %s를 바라봅니다. 눈이 붉게 빛나고, %s는 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [p.name, p.name, gaze_minutes() / 60, sus, gaze_left()]
+	return "창가에서 %s 바라봅니다. 눈이 붉게 빛나고, %s 지칠 줄 모르고 일합니다. (%d시간 · 의심 +%d · 오늘 %d번 남음)" % [BattleTypes.josa(String(p.name), "을", "를"), BattleTypes.josa(String(p.name), "은", "는"), gaze_minutes() / 60, sus, gaze_left()]
 
 
 ## 눈빛 한 번이 가는 시간 (분): 4시간, 통치 저울 엄격 +1시간 (C-157)

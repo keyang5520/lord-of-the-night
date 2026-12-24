@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/elin.tres" id="m_elin"]
+[ext_resource type="Resource" path="res://data/enemies/silver_monk.tres" id="e_silver_monk"]
+[ext_resource type="Resource" path="res://data/enemies/priest.tres" id="e_priest"]
+[ext_resource type="Resource" path="res://data/enemies/ghoul.tres" id="e_ghoul"]
+[ext_resource type="Resource" path="res://data/enemies/wraith.tres" id="e_wraith"]
+[ext_resource type="Resource" path="res://data/enemies/ruin_skeleton.tres" id="e_ruin_skeleton"]
+[ext_resource type="Resource" path="res://data/enemies/empire_scout.tres" id="e_empire_scout"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/items/blood_pouch.tres" id="i_pouch"]
+[ext_resource type="Script" path="res://scripts/battle/item_data.gd" id="3_i"]
+
+[resource]
+script = ExtResource("1_s")
+title = "5인 전투 4단계 · 수도원 예배당"
+lesson = "은도끼 수도사 · 기도하는 사제 · 구울 · 어둠 속에서 안 잡히는 망령"
+enemy_level = 4
+enemy_hp_mult = 0.91
+enemy_atk_mult = 0.91
+lord_stands = true
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_elin")])
+party_levels = PackedInt32Array(5, 5, 5, 5, 5)
+party_cards = PackedStringArray("dh_veil|dh_whisper|dh_bless", "", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_silver_monk"), ExtResource("e_priest"), ExtResource("e_ghoul"), ExtResource("e_wraith"), ExtResource("e_silver_monk"), ExtResource("e_ruin_skeleton"), ExtResource("e_empire_scout")])
+items = Array[ExtResource("3_i")]([ExtResource("i_pouch")])
+item_counts = PackedInt32Array(2)
+rules = ExtResource("r1")
+stage = "south_chapel_01"
+carried_blood = 4

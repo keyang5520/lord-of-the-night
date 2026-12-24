@@ -227,6 +227,9 @@ extends Resource
 @export var home_manor_suspicion: float = 0.5
 ## 지하 연구실이 열리는 날 (06:00)
 @export var cellar_day: int = 2
+## 새 이야기: 지하실은 2일 낮 창고를 놓은 뒤 (C-267, 「농사」 연구) · 1일 시작 나무 (벌목장 5를 내고 2가 남아, 움막 4까지 조금 모아야 함, C-267)
+@export var oath_cellar_day: int = 2
+@export var oath_start_wood: int = 7
 ## 「관과 책상」 연출 (서장을 따라 할 때, C-231): 칙령 장착 (p_edict) 뒤, 아니면 이 분 (06:00부터 센 게임 분 = 09:00)부터 화면이 빌 때
 @export var cellar_scene_latest_minute: int = 180
 ## 건물을 옮겼을 때 일하던 사람이 어리둥절해하는 시간 (게임 분, 화면의 「!?」는 1.5초)
@@ -581,6 +584,14 @@ extends Resource
 @export var injury_days_hospital: int = 1
 @export var injury_days_clinic: int = 2
 @export var injury_days_rest: int = 4
+## 안 쓰러졌지만 다친 채 돌아온 동료 (C-263): HP가 이 비율 아래면 다침 · 크게 다침 → [다침, 크게] 피로 + · 다음 밤 시작 HP %. 낮에 쉬면 · 치료소 · 병원이 있으면 시작 HP %p +
+@export var wound_hp: float = 0.5
+@export var wound_deep_hp: float = 0.25
+@export var wound_fatigue: PackedInt32Array = [15, 30]
+@export var wound_start_pct: PackedInt32Array = [70, 50]
+@export var wound_heal_rest: int = 15
+@export var wound_heal_clinic: int = 15
+@export var wound_heal_hospital: int = 30
 ## ★1~3 얻는 곳 (C-099 3장, 확률 임시 C-004): 갈림길 면접 모험가 지원자 (2일 보장 · 그 뒤 면접 날마다) · 길 잃은 사람 · 포로 설득 · 찾아온 사람
 @export var gate_hunter_day: int = 2
 @export var gate_hunter_chance: float = 0.2
@@ -1111,7 +1122,7 @@ extends Resource
 ## 글은 가안 (writer가 다듬음)
 @export var band_events: Array[Dictionary] = [
 	{"id": "gift", "name": "감사 선물", "band_at_most": 0, "chance": 0.15, "who": "any",
-		"text": "%s이(가) 손수 만든 물건을 들고 갈림길에 왔습니다. 「영주님께 드리고 싶어서요.」 (가안)",
+		"text": "%s가 손수 만든 물건을 들고 갈림길에 왔습니다. 「영주님께 드리고 싶어서요.」 (가안)",
 		"choices": [{"id": "take", "label": "받는다", "gold": 5, "mood": 2, "mood_who": "person", "mood_days": 3},
 			{"id": "give_back", "label": "돌려준다", "suspicion": -2}]},
 	{"id": "pilgrim", "name": "순례자 하룻밤", "band_at_most": 0,
@@ -1155,7 +1166,7 @@ extends Resource
 		"choices": [{"id": "accept", "label": "받아들인다", "do": "wolf", "note": "서재에 늑대 거래가 열림 · 첫 거래 피 10"},
 			{"id": "later", "label": "미룬다", "note": "다음에 다시 제안"}]},
 	{"id": "informant", "name": "밀고자 회유", "band_at_least": 7, "band_at_most": 7, "who": "low_mood",
-		"text": "세바스: %s이(가) 교회에 가려 한다는 소식입니다. (가안)",
+		"text": "세바스: %s가 교회에 가려 한다는 소식입니다. (가안)",
 		"choices": [{"id": "pay", "label": "돈으로 막는다", "gold": -30},
 			{"id": "heart", "label": "마음을 산다", "mood": 20, "mood_who": "person", "mood_days": 5, "do": "off_day", "note": "그 사람 오늘 일 안 함"},
 			{"id": "ignore", "label": "그냥 둔다", "risk": {"chance": 0.5, "suspicion": 10}}]},
@@ -1164,7 +1175,7 @@ extends Resource
 		"choices": [{"id": "hide", "label": "숨긴다", "excuse": 8},
 			{"id": "lure", "label": "유인한다", "do": "lure", "note": "오늘 밤 성 가까이 「현상금 사냥꾼」 핀 → 이기면 의심 −15 · 조각 +1 / 지거나 안 가면 의심 +10"}]},
 	{"id": "last_confession", "name": "최후의 고해", "band_at_least": 9, "band_at_most": 9, "who": "pious",
-		"text": "%s이(가) 수도원에 고해하러 가겠다고 합니다. 눈을 마주치지 않습니다. (가안)",
+		"text": "%s가 수도원에 고해하러 가겠다고 합니다. 눈을 마주치지 않습니다. (가안)",
 		"choices": [{"id": "stop", "label": "막는다", "scale": -10},
 			{"id": "send", "label": "보낸다", "suspicion": 5, "leave": "person"},
 			{"id": "sebas", "label": "세바스가 따라간다", "do": "confess", "note": "50% 의심 −20 / 50% 예고된 교단의 진격이 오늘 밤으로 (예고 없으면 의심 +10)"}]},

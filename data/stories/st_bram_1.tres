@@ -6,7 +6,7 @@
 script = ExtResource("1_fb0sc")
 id = "st_bram_1"
 hunter = "h_bram"
-title = "빈 개집"
+title = "옛 사냥터"
 prep = "pay:steel:5"
 prep_text = "대장간에서 큰 덫을 벼린다 (철 5)"
 stage = "story_bram_1"

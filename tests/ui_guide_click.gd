@@ -370,7 +370,7 @@ func _run() -> void:
 	await _click(Vector2(576, 560))
 	await process_frame
 	var text2: String = _dialog_text(gs)
-	_check(text1.contains("강철") and text2.contains("금화"), "두 개가 같이 오면 하나씩 차례로 (%s / %s)" % [text1.left(12), text2.left(12)])
+	_check(text1.contains("벼리") and text2.contains("금화"), "두 개가 같이 오면 하나씩 차례로 (%s / %s)" % [text1.left(12), text2.left(12)])
 	await _close_dialogs(gs)
 	# 고리: 대화창이 닫히면 그 자리에 15초
 	gs.first("first_suspicion", "SuspicionChip")

@@ -259,13 +259,30 @@ func _instant_part(gs: Node) -> void:
 	instant.pressed.emit()
 	await _frames(3)
 	var title: Label = scene.find_child("InstantTitle", true, false)
-	_check(current_scene == scene and title != null and title.text == "즉결 — 전투 승리" and scene.find_child("Loot_blood", true, false) != null, "[즉결] → 전투 화면 없이 결과 창 (전리품 칸)")
+	_check(current_scene == scene and title != null and title.text == "싸우지 않고 승리" and scene.find_child("Loot_blood", true, false) != null, "[즉결] → 전투 화면 없이 결과 창 (전리품 칸)")
 	_check(night.minutes >= clock + 60 and night.pin_at("w_t1").is_empty() and gs.run.hp.has("lord"), "밤 시계 이동 30분 + 전투 30분 · 핀 끝 · 영주 HP가 런에 (%s)" % night.clock_text())
 	var ok: Button = _button(scene._pin_box, "InstantOk")
 	if ok != null:
 		ok.pressed.emit()
 	await _frames(3)
 	_check(not scene._instant_open and scene.find_child("InstantTitle", true, false) == null, "[확인] → 지도로")
+	# 위험한 무리 (C-266): 가기 전에 확인 창 → 그만두면 제자리, 그래도 가면 이동
+	night.pins["w_t2"] = {"kind": "beast", "site": "w_t2", "battles": ["wolf|wolf|wolf"], "level": 1, "enemy_first": [], "index": 0, "event": "", "done": false}
+	night.party_power = 1.0
+	scene._refresh()
+	await _click(scene._site_pos("w_t2"))
+	await _frames(2)
+	_check(ConfirmBox.is_open() and scene._fly_to == "", "위험한 무리: 누르면 가기 전에 확인 창")
+	if ConfirmBox.is_open():
+		ConfirmBox.current.no_button.pressed.emit()
+	await _frames(2)
+	_check(not ConfirmBox.is_open() and night.site == "w_t1" and scene._fly_to == "", "[그만둔다] → 제자리")
+	await _click(scene._site_pos("w_t2"))
+	await _frames(2)
+	if ConfirmBox.is_open():
+		ConfirmBox.current.yes_button.pressed.emit()
+	await _frames(2)
+	_check(scene._fly_to == "w_t2", "[그래도 간다] → 이동")
 
 
 ## 자동 이동 (C-174): 먼 칸 첫 클릭 = 미리보기 · 같은 칸 다시 클릭 = 자동 이동 (한 칸 0.4초) · Esc = 취소

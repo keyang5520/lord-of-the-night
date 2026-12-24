@@ -35,6 +35,26 @@ static func glyph(file: String) -> Texture2D:
 	return PixelArt.texture("night_map/icons", "glyph_" + file)
 
 
+## 핀 위 위험도 표시 (C-266): 작은 해골 · 느낌표. 글자 = 칸 색 (# 테두리 · o 채움 · w 흰색 · . 없음)
+const SKULL_ROWS: Array[String] = [".#######.", "#ooooooo#", "#ooooooo#", "#o##o##o#", "#o##o##o#", "#ooo#ooo#", ".#ooooo#.", ".#o#o#o#.", "..#####.."]
+const ALERT_ROWS: Array[String] = [".#######.", "#ooowooo#", "#ooowooo#", "#ooowooo#", "#ooowooo#", "#ooooooo#", "#ooowooo#", "#ooooooo#", ".#######."]
+## 해골 1 · 2 · 3 · 위험의 색
+const DANGER_COLORS: Array[Color] = [Color("e9e2cf"), Color("f2b04a"), Color("ff6a4d"), Color("ff3b46")]
+static var _danger_marks: Dictionary = {}
+
+
+static func danger_mark(level: int) -> Texture2D:
+	if not _danger_marks.has(level):
+		var rows: Array[String] = ALERT_ROWS if level >= NightMapLogic.DANGER_LEVEL else SKULL_ROWS
+		var image := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+		for y in rows.size():
+			for x in rows[y].length():
+				if rows[y][x] != ".":
+					image.set_pixel(x, y, {"#": INK, "w": Color.WHITE}.get(rows[y][x], DANGER_COLORS[clampi(level, 1, DANGER_COLORS.size()) - 1]))
+		_danger_marks[level] = ImageTexture.create_from_image(image)
+	return _danger_marks[level]
+
+
 static func background() -> Texture2D:
 	return PixelArt.texture("night_map", "bg")
 

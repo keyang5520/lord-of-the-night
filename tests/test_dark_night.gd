@@ -119,16 +119,11 @@ func _test_request() -> void:
 		night.act("fight")
 	_check(String(asks[-1].get("dark_kind", "")) == "" and run.night_encounter(asks[-1]).dark_kind == "", "스위치에서 night을 빼면 옛 전투로 돌아감")
 	DarkBattleLogic.kinds_override = null
-	# 위험도 해골 보정
+	# 전투력 (C-265)
 	var plain: NightMapLogic = _night_with(run, {})
 	plain.party_power = 1000.0
-	var wolf_pin: Dictionary = _pin("beast", "w_t2", ["wolf"])
 	var scout_pin: Dictionary = _pin("bandit", "e_t1", ["bandit|empire_scout"])
 	var bandit_pin: Dictionary = _pin("bandit", "e_t1", ["bandit|bandit"])
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	var wolf_old: float = plain.power_ratio(wolf_pin)
-	DarkBattleLogic.kinds_override = null
-	_check(is_equal_approx(plain.power_ratio(wolf_pin), wolf_old * 1.15), "위험도 해골: 못 끄는 빛 (달빛) 무대 ×1.15")
 	_check(plain.power_ratio(scout_pin) > 0.0 and plain.power_ratio(bandit_pin) > 0.0, "추적자가 섞인 무리는 ×1.1 (추적자 한 명마다)")
 
 

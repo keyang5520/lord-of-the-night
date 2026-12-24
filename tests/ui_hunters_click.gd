@@ -80,8 +80,9 @@ func _run() -> void:
 			logic.run_for(0.2)
 			await _frames(4)
 	var title: Label = _find(current_scene, "ResultTitle") as Label
-	var body: Label = _find(current_scene, "ResultLines") as Label
-	_check(logic.get_result() == BattleOutcome.Result.VICTORY and title != null and body != null and body.text.contains("세 웨이브"), "3웨이브 승리 → 결과 창")
+	var body: Node = _find(current_scene, "ResultLines")  # 줄마다 글 하나 (C-267, NightReport.notes)
+	var lines: String = "\n".join(body.get_children().map(func(l: Node) -> String: return (l as Label).text)) if body != null else ""
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and title != null and lines.contains("세 웨이브"), "3웨이브 승리 → 결과 창")
 	_check(not gs.hunters_battle and run.night_done and run.territory.suspicion == 40, "3웨이브 승리 → 새벽 대기 · 의심 40")
 	var ok: Button = _find(current_scene, "ResultOk") as Button
 	if ok != null:

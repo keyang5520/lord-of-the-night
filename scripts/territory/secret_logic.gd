@@ -394,7 +394,7 @@ func _band_leave(report: Array[String]) -> void:
 		for q in going:
 			t.book.remove(q)
 		gone += 1
-		report.append("%s%s 밤사이 짐을 싸서 떠났습니다. (의심 %d↑ · 기분 %d↓)" % [p.name, " 가족이" if going.size() > 1 else "이(가)", band() * 10, r.band_leave_mood])
+		report.append("%s 밤사이 짐을 싸서 떠났습니다. (의심 %d↑ · 기분 %d↓)" % [String(p.name) + " 가족이" if going.size() > 1 else BattleTypes.josa(String(p.name), "이", "가"), band() * 10, r.band_leave_mood])
 
 
 ## 새벽 (daily): 구간이 바뀐 날 한 줄 · 남작의 보고서 (70↑ 한 번) · 최후통첩 (90↑ 처음 한 번)
@@ -574,7 +574,7 @@ func daily(report: Array[String]) -> void:
 		for p in t.book.people.duplicate():
 			if t.book.attitude(p) == "grudge" and t.rng.randf() < r.informant_chance * inform * t.book.suspicion_share(p):
 				add(r.informant_value, "밀고")
-				report.append("%s이(가) 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [p.name, scale_name()])
+				report.append("%s 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [BattleTypes.josa(String(p.name), "이", "가"), scale_name()])
 				t.book.remove(p)
 	_band_leave(report)  # 의심 구간 떠남 (C-161): 밀고 다음 (공포의 길↓은 밀고만)
 	t.band_events.daily(report)  # 구간 사건 (C-162): 헌금 약속 기한 · 밀정 단서 / 기한 · 유인했는데 안 나감
@@ -707,7 +707,7 @@ func run_trial(force: bool = false) -> Array[String]:
 	t.add_scale(-r.scale_trial, "마녀 재판")
 	for q in t.book.people:
 		t.book.add_memory_text(q, "witch_trial", "마녀 재판을 봄", -r.trial_mood, r.trial_mood_days)
-	lines.append("18:00 우물 앞 마녀 재판: %s%s이(가) 마을을 떠났습니다. (의심 %+d · 저울 −%d · 모두 기분 −%d)" % [p.name, " 가족" if going.size() > 1 else "", t.suspicion - before, r.scale_trial, r.trial_mood])
+	lines.append("18:00 우물 앞 마녀 재판: %s 마을을 떠났습니다. (의심 %+d · 저울 −%d · 모두 기분 −%d)" % [String(p.name) + " 가족이" if going.size() > 1 else BattleTypes.josa(String(p.name), "이", "가"), t.suspicion - before, r.scale_trial, r.trial_mood])
 	return lines
 
 

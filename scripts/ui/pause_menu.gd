@@ -156,6 +156,8 @@ func _show(page: String) -> void:
 
 
 func _main(body: VBoxContainer) -> void:
+	if bool(_gs().trial):  # 새 이야기 시험판 (C-228)
+		_save_block = "시험판은 저장하지 않아요 (새 게임 저장은 그대로 있어요)"
 	_button(body, "게임으로 돌아가기", "PauseResume", close)
 	var save: Button = _button(body, "저장하기", "PauseSave", _save)
 	save.disabled = _save_block != ""
@@ -223,6 +225,8 @@ func _ask_leave(question: String, go: Callable) -> void:
 	var day_save: bool = _where == "territory" and _gs().can_save_leaving()
 	if _gs().run == null:
 		note = "테스트 전투는 저장되지 않습니다"
+	elif bool(_gs().trial):
+		note = "시험판은 저장되지 않아요. 새 게임 저장은 그대로 있어요"
 	elif _where == "night":
 		note = "지금 자리를 저장하고 나갑니다"
 	elif _where == "battle":
@@ -278,7 +282,7 @@ func _settings(body: VBoxContainer) -> void:
 	_check(body, "피해 숫자", "SetNumbers", "fx_numbers")
 	body.add_child(HSeparator.new())
 	body.add_child(_text("전투", 13, MoonTheme.INK2))
-	_check(body, "약한 전투는 묻지 않고 즉결", "SetInstant", "instant_no_ask", "익숙해진 땅의 보통 무리는 바로 결과가 나옵니다")
+	_check(body, "해골 없는 전투는 묻지 않고 넘기기", "SetInstant", "instant_no_ask", "해골이 없는 무리는 도착하면 바로 결과가 나옵니다")
 	var run: RunState = _gs().run
 	if run == null or run.territory == null or _where == "title":
 		return

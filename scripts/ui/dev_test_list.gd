@@ -60,6 +60,10 @@ func _ready() -> void:
 	for encounter in _encounters():
 		var companions: Array[UnitData] = []
 		companions.assign(encounter.party.filter(func(u: UnitData) -> bool: return not u.is_lord))  # 영주는 무대에 없음
+		if encounter.lord_stands:  # 5인 전투: 단계 · 스킬 · 동료를 고르는 셋팅 화면으로
+			_add_row(list, "DarkBattle_" + encounter.resource_path.get_file().get_basename(), "5인 전투 · 스킬 셋팅",
+					"단계 %d개 (점점 어려워지고 적이 바뀜) · 영주 스킬 15개 중 4칸 · 동료 다섯 중 넷\n시험용 스위치: 지닌 피 무한 · 재사용 없음 · 무적 …" % DarkTestPlan.stage_paths().size(), _open_setup)
+			continue
 		_add_row(list, "DarkBattle_" + encounter.resource_path.get_file().get_basename(), encounter.title,
 				"%s\n동료: %s   vs   적: %s" % [encounter.lesson, _names(companions), _names(encounter.enemies)], _start.bind(encounter))
 
@@ -107,6 +111,13 @@ func _test_preset(path: String) -> void:
 func _start_test_preset(path: String) -> void:
 	GameState.start_test_run(path)
 	get_tree().change_scene_to_file(GameState.run_scene())
+
+
+func _open_setup() -> void:
+	var setup := DarkTestSetup.new()
+	setup.name = "TestSetup"
+	setup.closed.connect(setup.queue_free)
+	add_child(setup)
 
 
 func _start(encounter: EncounterData) -> void:

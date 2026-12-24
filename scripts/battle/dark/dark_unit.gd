@@ -25,6 +25,8 @@ var entered: bool = true
 var post: Vector2 = Vector2.ZERO
 ## 동료를 알아챘나 (적). 맞으면 바로 알아챔
 var noticed: bool = false
+## 불지기가 닿지 않는 상대를 바라만 본 초 (C-263, 넘으면 불을 두고 나옴)
+var idle_for: float = 0.0
 
 ## 속삭임: 어둠으로 걸어 나오는 남은 초
 var lured: float = 0.0
@@ -49,6 +51,9 @@ var pull_cut: float = 0.0
 var grab_target: DarkUnit = null
 ## 발 묶임 (덫): 남은 초 동안 못 움직임 (공격은 함)
 var rooted: float = 0.0
+## 전용 아이템이 보는 표시 (C-264): 카스가 붙잡은 남은 초 · 브란이 끌어낸 적인가 (낚아채면 지워짐)
+var seized: float = 0.0
+var pulled: bool = false
 ## 도발: 이 동료를 쫓음 · 남은 초
 var taunt_by: DarkUnit = null
 var taunt_left: float = 0.0

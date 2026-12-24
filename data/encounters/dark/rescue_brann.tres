@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="a1"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/battle/beats/rescue_brann.tres" id="b1"]
+
+[sub_resource type="Resource" id="spider"]
+script = ExtResource("2_u")
+id = "spider"
+display_name = "거미"
+basic_attack = ExtResource("a1")
+faction = "beast"
+region = "frontier"
+book = "beast"
+max_hp = 100
+attack = 14
+defense = 1
+beat = 3.0
+speed = 62.0
+attack_range = 30.0
+reward_blood = 3
+reward_exp = 9
+
+[resource]
+script = ExtResource("1_s")
+title = "거미줄에 걸린 칼"
+enemy_level = 3
+enemy_hp_mult = 0.6
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran")])
+party_levels = PackedInt32Array(3, 3, 3)
+party_cards = PackedStringArray("dh_whisper|dh_veil|dh_bless|dh_fang", "", "")
+enemies = Array[ExtResource("2_u")]([SubResource("spider")])
+rules = ExtResource("r1")
+beats = ExtResource("b1")
+no_enrage = true
+stage = "rescue_brann"
+carried_blood = 6
+dark_kind = "rescue"

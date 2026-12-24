@@ -6,4 +6,6 @@ extends Resource
 ## first: 처음 하는 일 안내 {id, lines (대화창 1~3마디), ring (있으면: 기본 고리 노드 이름)}. TerritoryGuide · 밤 지도 · 전투가 GameState.first(id)로 부름
 
 @export var steps: Array[Dictionary] = []
+## 새 이야기 (C-228 · C-267)의 꼭 따라가기: 1일 벌목장 → 나무 모으기 → 움막, 2일 식당 → 창고. after = 이 서장 단계를 끝낸 뒤에 열림
+@export var oath_steps: Array[Dictionary] = []
 @export var first: Array[Dictionary] = []

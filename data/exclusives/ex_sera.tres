@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ExclusiveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/exclusive_data.gd" id="1_8hud6"]
+
+[resource]
+script = ExtResource("1_8hud6")
+id = "ex_sera"
+owner = "h_sera"
+owner_name = "세라"
+display_name = "추적자의 화살통"
+core = "추적자의 가죽끈"
+core_from = "5일 밤 추적자에게서 세라를 구할 때"
+cost = {
+"wood": 10
+}
+value = 1.0
+effect = "세라가 횃불을 쏴 떨어뜨리면 지닌 피 +1"
+sebas = "쫓던 자의 화살로 쫓는 자를 쏜다. 셈이 정확하군요."

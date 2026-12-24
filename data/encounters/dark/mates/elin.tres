@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="1_u"]
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="a0"]
+
+[resource]
+script = ExtResource("1_u")
+id = "test_elin"
+display_name = "엘린"
+job = "healer"
+talent = "aid"
+basic_attack = ExtResource("a0")
+max_hp = 85
+attack = 9
+defense = 2
+star = 4
+hp_per_level = 7
+atk_per_level = 1
+def_per_level = 0.3333333333333333
+speed = 50.0
+attack_range = 220.0

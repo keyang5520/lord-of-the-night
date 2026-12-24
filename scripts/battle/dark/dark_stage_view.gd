@@ -37,6 +37,8 @@ var _lord := DarkActor.new("mirabel")
 var _lord_spot: Vector2 = Vector2.ZERO
 var _lord_for: Vector2 = Vector2.INF
 var _lord_flash: float = 0.0
+## 걸어 다니는 영주가 멈춰 선 지 지난 초
+var _lord_still: float = 1.0
 ## 「한 획」의 끝에 잠깐 나타난 자리 (어둠 속일 때만, 할퀴는 동작이 끝나면 없음)
 var _lord_dash: Vector2 = Vector2.INF
 ## 스킬 이펙트 (C-227)
@@ -169,13 +171,37 @@ func advance(dt: float) -> void:
 			who.follow(unit, logic, dt)
 	_lord_flash = maxf(_lord_flash - dt, 0.0)
 	_lord.t += dt
+	if logic.lord_walks:
+		_walk_lord(logic, dt)
 	var lord: BattleUnit = logic.get_lord()
 	if lord != null and lord.hp <= 0:
 		_lord.play("down")
-	elif _lord.act != "idle" and _lord.done():
+	elif not _lord.act in ["idle", "walk"] and _lord.done():
 		_lord.play("idle")
 		_lord_dash = Vector2.INF
 	fx.advance(dt)
+
+
+## 걸어 다니는 영주 (5인 테스트 전투): 보이는 자리가 규칙의 자리를 부드럽게 따라감. 낚아챈 자리에 서 있는 동안은 적 옆 그대로
+func _walk_lord(logic: DarkBattleLogic, dt: float) -> void:
+	var place: Vector2 = logic.lord_place()
+	if _lord_for == Vector2.INF:
+		_lord_spot = place
+		_lord_still = 1.0
+	_lord_still += dt
+	if _lord_for != Vector2.INF and _lord_for != place:
+		_lord_still = 0.0
+	if _lord_still < 0.2 and _lord_for != Vector2.INF:  # 규칙은 0.1초마다 움직이므로 그 사이를 이어 걸음
+		var before: float = _lord_spot.x
+		_lord_spot = _lord_spot.move_toward(place, logic.dark.lord_walk_speed * 1.5 * dt)
+		if _lord.act == "idle":
+			_lord.play("walk")
+		if _lord.act == "walk":
+			_lord.look((_lord_spot.x - before) * 10.0)
+	elif _lord.act == "walk":  # 다 돌아옴: 적 쪽 (오른쪽)을 봄
+		_lord.play("idle")
+		_lord.look(2.0)
+	_lord_for = place
 
 
 ## 같은 편 그림이 겹치면 옆 · 앞뒤로 조금씩 비켜 세움 (보이는 자리만. 사거리 · 공격 · 밀어내기는 규칙의 자리 그대로).
@@ -407,6 +433,8 @@ func _draw() -> void:
 	var d: float = dot()
 	_draw_ground(logic, d)
 	fx.draw_under()
+	if scene.rescue != null:
+		scene.rescue.draw_on_stage(self)
 	var aim: SkillData = scene._aim
 	var hover: DarkUnit = scene.enemy_at(scene._mouse_stage) if scene._mouse_on and not scene._over else null
 	_pointed = _find_pointed(hover)
@@ -423,7 +451,7 @@ func _draw() -> void:
 			if unit.hp > 0 and not unit.subdued and not unit.is_ally() and actor(unit) != null:
 				_draw_foe_ring(logic, unit, aim, hover)
 	for unit in units:  # 뒤 (위)에서 앞 (아래)으로: 몸
-		if not lord_drawn and seat(unit).y > lord_y:
+		if not lord_drawn and not logic.lord_walks and seat(unit).y > lord_y:  # 걸어 다니는 영주는 맨 앞에 (난전에서 안 가려지게)
 			_draw_lord(logic)
 			lord_drawn = true
 		_draw_unit(logic, unit, d)
@@ -496,7 +524,7 @@ func _draw_ground(logic: DarkBattleLogic, d: float) -> void:
 ## 영주가 드러나 있나: 드러남 (C-204) · 적이 영주에게 덤비는 중 · 쓰러짐
 func _lord_visible(logic: DarkBattleLogic) -> bool:
 	var lord: BattleUnit = logic.get_lord()
-	return scene.opening != null or logic.lord_exposed > 0.0 or logic.lord_hunted() or (lord != null and lord.hp <= 0) \
+	return logic.lord_stands or logic.lord_exposed > 0.0 or logic.lord_hunted() or (lord != null and lord.hp <= 0) \
 			or logic.stage_units.any(func(u: DarkUnit) -> bool: return u.hunting and u.on_stage())
 
 
@@ -516,7 +544,7 @@ func draw_lord() -> void:
 		if scene.opening != null:
 			scene.opening.draw_lord_glow(self, at)
 		else:
-			_foot_ring(at, 15.0, RED, 1.5)
+			_foot_ring(at, 15.0, RED if not logic.lord_stands or logic.lord_exposed > 0.0 else HP_ALLY, 1.5)
 		_draw_actor(_lord, at, TINT_LIT if logic.is_lit(at) or logic.lord_exposed > 0.0 else TINT_DARK, _lord_flash > 0.0)
 	elif _lord.act in ["attack", "cast", "reveal", "spent"]:
 		var times: Array = DarkActor.TIMES[_lord.act]
@@ -527,7 +555,13 @@ func draw_lord() -> void:
 
 func _draw_lord_marks(d: float) -> void:
 	var foot: Vector2 = _foot(lord_at())
-	_say(foot + Vector2(0, 7.0 * d), "영주", RED)
+	var logic: DarkBattleLogic = _logic()
+	_say(foot + Vector2(0, 7.0 * d), "영주", HP_ALLY if logic.lord_stands and logic.lord_exposed <= 0.0 else RED)
+	if logic.lord_stands:  # 무대에 서 있는 영주: 붉은 눈 대신 동료처럼 HP 바
+		var top: Vector2 = foot + Vector2(-14.0, -DarkActor.TALL * HERO_DOT - 6.0) * d
+		draw_rect(Rect2(top - Vector2(d, d), Vector2(30.0, 5.0) * d), DarkHud.DARK)
+		draw_rect(Rect2(top, Vector2(28.0 * logic.get_lord().hp_ratio(), 3.0) * d), HP_ALLY)
+		return
 	_sprite("eyes", foot + Vector2(0, -(DarkActor.TALL * HERO_DOT + 6.0) * d), 13, 5)
 
 

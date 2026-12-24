@@ -14,6 +14,7 @@ const BGM_NIGHT: String = "res://assets/audio/music/night_loop.wav"
 const BGM_VOLUME: float = 0.45
 ## 「초기 전투」 (C-226): 새 게임과 따로 들어가서 보는 시작 전투
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
+const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_brann.tres"
 
 var _art: TitleArt
 var _menu: VBoxContainer
@@ -68,7 +69,7 @@ func _make_menu() -> void:
 	_menu = VBoxContainer.new()
 	_menu.name = "TitleMenu"
 	_menu.add_theme_constant_override("separation", 4)
-	_menu.position = Vector2(LEFT, 236)
+	_menu.position = Vector2(LEFT, 192)
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
 	var info: String = GameState.continue_info()
@@ -76,6 +77,8 @@ func _make_menu() -> void:
 	resume.disabled = info == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
 	_item("초기 전투", "TitleOpening", _opening_battle)
+	_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
+	_item("동료 구출 · 브란 (시험판)", "TitleRescue", _rescue_trial)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameState.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
@@ -129,6 +132,19 @@ func _opening_battle() -> void:
 	GameState.end_run()
 	GameState.selected_encounter = load(OPENING_BATTLE)
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+
+
+## 동료 구출 (C-259) 브란: 전투 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, 끝나면 시작 화면으로
+func _rescue_trial() -> void:
+	GameState.end_run()
+	GameState.selected_encounter = load(RESCUE_BATTLE)
+	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+
+
+## 새 이야기 (C-228) 1일 밤: 서약 규칙을 먼저 해 보는 시험판. 「새 게임 시작」과 그 저장은 안 건드림
+func _oath_trial() -> void:
+	GameState.start_oath_trial()
+	get_tree().change_scene_to_file(GameState.field_scene())
 
 
 ## 고른 줄 바탕: 옅은 핏빛 띠 + 왼쪽 줄
@@ -240,7 +256,7 @@ func _new_game() -> void:
 
 
 func _start_new_game() -> void:
-	GameState.start_new_run()
+	GameState.start_new_run(GameState.FIELD_PLAN, true)  # 새 이야기로 (C-267). 옛 서장으로 되돌리려면 true만 지움
 	get_tree().change_scene_to_file(GameState.run_scene())
 
 

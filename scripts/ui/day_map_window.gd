@@ -206,7 +206,7 @@ func _hover_lines(id: String) -> PackedStringArray:
 	if not pin.is_empty() and String(pin.kind) in ["boss", "core", "clue", "beast"]:
 		head += " · " + String(pin.get("title", NightMapLogic.KIND_NAMES.get(pin.kind, pin.kind)))
 		if _night.danger(pin) > 0:
-			head += " " + "☠".repeat(_night.danger(pin))
+			head += " " + NightMapLogic.danger_text(_night.danger(pin))
 	lines.append(head)
 	var role: String = _night.role_note(id)
 	if role != "":

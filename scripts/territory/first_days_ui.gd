@@ -53,7 +53,7 @@ func show_hunger() -> void:
 	var p: Dictionary = _t.book.by_id(int(_t.hunger_event.get("person", 0)))
 	var box: VBoxContainer = _box()
 	_label(box, "참지 못한 밤", 20, Color(0.9, 0.3, 0.3))
-	_label(box, "사흘째 피를 못 마셨습니다. 창밖으로 %s가 지나갑니다. 목덜미가… 아주 가깝습니다." % p.get("name", "누군가"))
+	_label(box, "사흘째 피를 못 마셨습니다. 창밖으로 %s 지나갑니다. 목덜미가… 아주 가깝습니다." % BattleTypes.josa(String(p.get("name", "누군가")), "이", "가"))
 	_label(box, "세바스(작게): 아가씨, 감찰관이 곧 옵니다.", 13, SEBAS)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -207,7 +207,9 @@ const FLIP_SECONDS: float = 0.16
 func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 	var box: VBoxContainer = _box()
 	_label(box, "갈림길 · 떠돌이 셋", 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", 14, Color(1, 1, 1, 0.7)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hint: Label = _label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", 14, Color(1, 1, 1, 0.7))
+	hint.name = "WandererHint"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.name = "WandererCards"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -258,6 +260,7 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 				open.tween_property(front, "scale:x", 1.0, FLIP_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 				left[0] -= 1
 				if left[0] == 0:
+					hint.text = "셋 다 우리 마을에서 살고 싶어 합니다. 「함께 영지로」를 누르면 이웃이 됩니다."
 					go.disabled = false))
 
 

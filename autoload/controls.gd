@@ -49,6 +49,7 @@ const DEFAULTS: Dictionary = {
 	"battle_skill_2": [KEY_2],
 	"battle_skill_3": [KEY_3],
 	"battle_skill_4": [KEY_4],
+	"battle_skill_5": [KEY_5],  # 구출 전투 (C-259)에서 되찾은 스킬이 들어오는 임시 칸
 	"battle_true_form": [KEY_6],  # 본모습 (C-128): 갈증 게이지가 가득일 때
 	"battle_item": [KEY_Q],
 	"battle_auto": [KEY_A],

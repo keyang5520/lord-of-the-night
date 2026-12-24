@@ -21,6 +21,7 @@ func _init() -> void:
 	_run("사연 무대의 특별 규칙: 덫 밑 그늘 · 거미줄 · 장막이 안 통하는 불", _test_stage_flags)
 	_run("이름 부르기 (C-223): 다섯 · 헛부름 · 한 번 · 못 부르는 때 · 웨이브마다", _test_call)
 	_run("부를 만한 순간 (C-223): 다섯 · 대기 · 하나만 · 서장", _test_call_hint)
+	_run("다친 채 돌아온 동료 (C-263): 피로 · 다음 밤 시작 HP · 쉬기 · 저장", _test_wounds)
 	_run("초반 부상 완화 · 내보내기 없음 · 옛 저장의 무작위 동료", _test_misc)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -221,7 +222,7 @@ func _test_story_flow() -> void:
 	_check(run.stories.status("st_brann_1") == "" and run.stories.wins_of("h_brann") == 3, "3번: 아직 안 열림")
 	_win(run, [brann])
 	_check(run.stories.status("st_brann_1") == StoryQuests.OPEN and not run.stories.news.is_empty(), "4번: 사연 「거미줄 값」이 열림 + 세바스 한 줄")
-	_check(run.stories.status("st_bram_1") == "", "브람은 ★2로 합류해 ★1 → ★2 사연 「빈 개집」이 안 열림")
+	_check(run.stories.status("st_bram_1") == "", "브람은 ★2로 합류해 ★1 → ★2 사연 「옛 사냥터」이 안 열림")
 	var row: Dictionary = run.stories.journal()[0]
 	_check(String(row.title).begins_with("✦ 👤 사연 · 브란") and String(row.line).begins_with("낮 준비"), "일지: %s — %s" % [String(row.title), String(row.line)])
 	_check(run.stories.night_pins().is_empty(), "낮 준비 전에는 밤 지도에 사연 자리가 없음")
@@ -471,7 +472,7 @@ func _test_branches() -> void:
 	var stunned: int = 0
 	for i in 4:
 		stunned += 1 if _foe(blast, i).has_status(BattleTypes.Status.STUN) else 0
-	_check(hp0 - _foe(blast, 0).hp == 40 and stunned == 2 and not _foe(blast, 3).has_status(BattleTypes.Status.STUN), "… 걸리면 피해 (공격력 20 × 2 = 40) + 주변 2명 1초 기절")
+	_check(hp0 - _foe(blast, 0).hp == 40 and stunned == 3 and not _foe(blast, 3).has_status(BattleTypes.Status.STUN), "… 걸리면 피해 (공격력 20 × 2 = 40) + 걸린 적과 주변 2명 기절")
 	# 브란 가: 등을 맡긴다
 	var back := _logic([_ally_data("pull", "a")], [_man("도적", 1000, {"speed": 100.0})])
 	var brann: DarkUnit = _ally(back)
@@ -549,7 +550,7 @@ func _test_branches() -> void:
 func _test_stage_flags() -> void:
 	var shade := _logic([_ally_data("trap", "", {"star": 2})], [_data("늑대", 500, 5, {"faction": "beast", "speed": 0.001})], "story_bram_1")
 	var wolf: DarkUnit = _foe(shade, 0)
-	_check(shade.stage_flag("trap_shade") and shade.is_lit(wolf.pos) and shade.unit_lit(wolf) and shade.would_expose(wolf), "「빈 개집」 무대: 달빛뿐이라 어디든 불빛 (낚아채면 드러남)")
+	_check(shade.stage_flag("trap_shade") and shade.is_lit(wolf.pos) and shade.unit_lit(wolf) and shade.would_expose(wolf), "「옛 사냥터」 무대: 달빛뿐이라 어디든 불빛 (낚아채면 드러남)")
 	wolf.rooted = 3.0
 	_check(not shade.unit_lit(wolf) and not shade.would_expose(wolf), "… 덫에 걸린 늑대 발밑만 그늘 → 안 드러나고 낚아챔")
 	var web := _logic([_ally_data("pull", "", {"star": 2})], [_data("거미", 500, 5, {"faction": "beast", "speed": 0.001})], "story_brann_1")
@@ -668,6 +669,37 @@ func _test_call_hint() -> void:
 	_check(two.call_hint() == null, "서장에는 없음")
 
 
+func _test_wounds() -> void:
+	var run: RunState = _new_run()
+	_build(run, "hunters_guild", 1)
+	var bram: String = _join(run, "h_bram")
+	var brann: String = _join(run, "h_brann")
+	var top: int = run.unit_view(bram).max_hp
+	run.hp[bram] = roundi(top * 0.4)
+	run.hp[brann] = roundi(run.unit_view(brann).max_hp * 0.6)
+	var notes: Array[String] = []
+	run._wound_dawn(notes)
+	_check(int(run.wounds.get(bram, 0)) == 70 and int(run.fatigue.get(bram, 0)) == 15 and not run.wounds.has(brann) and notes.size() == 1, "HP 50%% 아래로 돌아온 동료만 다침: 피로 +15 (%s)" % str(notes))
+	run.hp[brann] = 1
+	run._wound_dawn(notes)
+	_check(int(run.wounds.get(brann, 0)) == 50 and int(run.fatigue.get(brann, 0)) == 30, "25% 아래면 크게 다침: 피로 +30 · 시작 HP 50%")
+	run.hunter(bram).doing = "train"
+	run.hunter(brann).doing = "rest"
+	_check(run.wound_start_pct(bram) == 70 and run.wound_start_pct(brann) == 65, "낮에 쉬면 시작 HP +15%p")
+	_build(run, "hospital", 1)
+	_check(run.wound_start_pct(bram) == 100, "병원이 있으면 +30%p → 가벼운 상처는 다 나음")
+	run.territory.buildings.pop_back()
+	var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(back.wounds == run.wounds, "저장 왕복")
+	var report: Array[String] = []
+	run._hunter_daytime(report)
+	run._begin_night()
+	_check(run.wounds.is_empty() and int(run.hp.get(brann, 0)) < run.unit_view(brann).max_hp and int(run.hp.get(brann, 0)) > 0, "밤이 시작될 때까지 줄어든 HP가 남음 (%d / %d)" % [int(run.hp.get(brann, 0)), run.unit_view(brann).max_hp])
+	run._hunter_daytime(report)
+	run._begin_night()
+	_check(not run.hp.has(brann), "한 밤뿐 — 그다음 밤은 HP 가득")
+
+
 func _test_misc() -> void:
 	var run: RunState = _new_run()
 	_build(run, "hunters_guild", 1)
@@ -688,6 +720,8 @@ func _test_misc() -> void:
 	var report: Array[String] = []
 	run._hunter_daytime(report)
 	_check(not run.injured.has(bram) and int(run.hp.get(bram, 0)) == run.unit_view(bram).max_hp / 2 and report.any(func(l: String) -> bool: return l.contains("HP 절반")), "다음 날: 다시 나서되 HP 절반 (%d)" % int(run.hp.get(bram, 0)))
+	run._begin_night()
+	_check(int(run.hp.get(bram, 0)) == run.unit_view(bram).max_hp / 2, "밤을 시작해도 HP 절반이 남음 (C-263: 전에는 여기서 가득 찼음)")
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 1)
 	var bram2: String = _join(run2, "h_bram")

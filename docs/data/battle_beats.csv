@@ -42,3 +42,30 @@ opening,40,time,130,심판관,say,,길을 열어라. 등불이 지나간다.
 opening,41,time,130,,light_move,150,
 opening,42,time,140,미라벨,say,,저 불은… 왜 안 꺼지는 거야.
 opening,43,time,150,,end,,
+rescue_brann,1,after,0,브란,talk,,…거기 누구 있나. 내려 주면 칼값은 하지.
+rescue_brann,2,after,0,미라벨,talk,,먹다 남긴 것치고는 시끄럽네.
+rescue_brann,3,after,0,,hint,,거미줄 안에는 손이 안 닿아요. 내려올 때를 노리세요
+rescue_brann,4,after,0,,spawn,spider:600:200,
+rescue_brann,5,after,5,,spawn,spider:690:310,
+rescue_brann,6,after,5,,spawn,spider:640:240,
+rescue_brann,7,clear,0.6,,hint,,
+rescue_brann,8,after,0,브란,free,500:250,
+rescue_brann,9,after,0,브란,talk,,용병대가 날 여기 매달아 놨지. 거미가 먹는 동안 지나가려고.
+rescue_brann,10,after,0,미라벨,talk,,나는 내 사람을 미끼로 쓰지 않는다.
+rescue_brann,11,after,0,브란,talk,,…언제부터 내가 당신 사람이지?
+rescue_brann,12,after,0,미라벨,talk,,지금부터.
+rescue_brann,13,after,0,브란,talk,,사람이 버린 걸 사람 아닌 게 주웠군.
+rescue_brann,14,after,0,dh_stroke,oath,,끌어서 선을 긋습니다. 선에 닿은 어둠 속의 적을 한꺼번에 벱니다
+rescue_brann,15,after,0,,rule,ally_floor=0.3|snatch_power=1.6,
+rescue_brann,16,after,0,,spawn,spider:600:160:hp0.27|spider:650:220:hp0.27|spider:660:290:hp0.27|spider:610:350:hp0.27,
+rescue_brann,17,after,0.5,,hint,,브란이 거미를 거미줄 밖으로 끌어내요
+rescue_brann,18,after,0.5,브란,pull_all,370:250,
+rescue_brann,19,out,4,dh_stroke,learn,,{칸}번을 누르고 거미 넷을 지나게 끌어 그으세요
+rescue_brann,20,after,0.2,,rule,snatch_power=1,
+rescue_brann,21,after,0,,hint,,
+rescue_brann,22,after,2,,spawn,spider:660:190|spider:680:310,
+rescue_brann,23,clear,0.8,,rule,ally_floor=0,
+rescue_brann,24,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로."
+rescue_brann,25,after,0,미라벨,talk,,누구 말인데.
+rescue_brann,26,after,0,브란,talk,,몰라. 비싼 말이었지.
+rescue_brann,27,after,0,,end,,

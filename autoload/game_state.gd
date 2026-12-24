@@ -149,10 +149,36 @@ func guide_busy() -> bool:
 
 # ── 런 ────────────────────────────────────────────────
 
-func start_new_run(plan_path: String = FIELD_PLAN) -> void:
+## 새 이야기 시험판 (C-228, 시작 화면에서 따로 들어감): 켜진 동안 저장 파일을 쓰지도 지우지도 않음 (사용자의 「새 게임」 저장을 지킴).
+## 새 런 · 불러오기 · 런 끝에서 꺼짐
+var trial: bool = false
+
+
+## 새 이야기 · 1일 밤: 낮 일은 끝낸 것으로 하고 밤 지도부터. 저장 안 함
+func start_oath_trial() -> void:
+	trial = true
+	run = RunState.new(load(FIELD_PLAN))
+	run.rng.randomize()
+	run.start()
+	OathTrial.to_first_night(run)
+	selected_encounter = null
+	field = null
+	night_map = null
+	field_encounter = null
+	territory_battle = false
+	hunters_battle = false
+	field_region_chosen = true
+
+
+## story: 새 이야기 (C-228 · C-267)로 시작. 시작 화면의 「새 게임 시작」이 켬 (테스트 영지 · 테스트 스크립트는 기존 서장 그대로)
+func start_new_run(plan_path: String = FIELD_PLAN, story: bool = false) -> void:
+	trial = false
 	run = RunState.new(load(plan_path))
 	run.rng.randomize()
 	run.start()
+	if story and run.territory != null:
+		run.oath_story = true
+		run.territory.wood = run.territory.rules.oath_start_wood
 	selected_encounter = null
 	field = null
 	night_map = null
@@ -198,6 +224,8 @@ func run_scene() -> String:
 
 ## 저장 하나를 안전하게 씀. 못 쓰면 false (앞 저장은 그대로)
 func _write_save(path: String, text: String) -> bool:
+	if trial:
+		return true
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		push_error("저장 실패: %s" % FileAccess.get_open_error())
@@ -247,6 +275,8 @@ func _readable_save(path: String) -> String:
 
 
 func _remove_save(path: String) -> void:
+	if trial:
+		return
 	for each: String in [path, path + ".tmp", path + ".bak"]:
 		if FileAccess.file_exists(each):
 			DirAccess.remove_absolute(each)
@@ -274,6 +304,7 @@ func load_run(path: String = "") -> bool:
 	var real: String = _readable_save(path) if path != "" else ""
 	if real == "":
 		return false
+	trial = false
 	var parsed: Dictionary = _parse_save(real)
 	run = RunState.from_dict(load(String(parsed.get("plan", RUN_PLAN))), parsed)
 	run.rng.randomize()
@@ -298,6 +329,9 @@ func load_run(path: String = "") -> bool:
 
 ## 밤에 영주가 쓰러짐 (햇빛 · 전투): 마지막 새벽으로 (없으면 마지막 저장 = 이 밤 출발). 중단 저장은 지움
 func load_last_dawn() -> bool:
+	if trial:  # 시험판엔 저장이 없음 → 그 밤을 처음부터
+		start_oath_trial()
+		return true
 	clear_suspend()
 	var dawn: bool = _readable_save(DAWN_PATH) != "" and _saved_day(DAWN_PATH) <= _saved_day(SAVE_PATH)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
 	return load_run(DAWN_PATH if dawn else SAVE_PATH) or load_run()
@@ -485,6 +519,7 @@ func delete_dawn() -> void:
 
 
 func end_run() -> void:
+	trial = false
 	run = null
 	field = null
 	night_map = null

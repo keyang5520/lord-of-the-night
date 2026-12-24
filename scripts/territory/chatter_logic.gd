@@ -93,7 +93,7 @@ func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var options: Array = table.lines[pick.key]
 	var text: String = String(options[rng.randi_range(0, options.size() - 1)])
 	if text.contains("%s"):
-		text = text % String(pick.get("name", "그 사람"))
+		text = BattleTypes.fill_name(text, String(pick.get("name", "그 사람")))
 	return {"key": pick.key, "text": text}
 
 

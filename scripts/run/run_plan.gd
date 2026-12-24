@@ -45,7 +45,7 @@ extends Resource
 @export var lord_back_level: int = 6
 @export var first_card: String = "charm_eye"
 @export var first_card_lesson: String = "tutorial_2"
-@export var first_card_slot: int = 2
+@export var first_card_slot: int = 1
 @export var lord_exhausted_hp: int = 5
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3

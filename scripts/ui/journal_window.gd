@@ -621,7 +621,7 @@ func _detail(id: String, ended: bool) -> Control:
 		give.text = "포기"
 		give.tooltip_text = "포기하면 그 쪽지는 다시 붙지 않아요" + (" · 그 사람은 떠나요" if String(i.branch) == "recruit" else "")
 		give.pressed.connect(func() -> void:
-			ConfirmBox.ask("「%s」를 포기할까요?" % String(i.title), [give.tooltip_text], func() -> void:
+			ConfirmBox.ask("%s 포기할까요?" % BattleTypes.josa("「%s」" % String(i.title), "을", "를"), [give.tooltip_text], func() -> void:
 				var said: String = q.give_up(id)
 				changed.emit()
 				rebuild()
