@@ -1,0 +1,169 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_6emi1"]
+
+[resource]
+script = ExtResource("1_6emi1")
+id = "rescue_kas"
+rows = Array[Dictionary]([{
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "해 뜨면 매단다. 남작님 명이다.",
+"when": "after",
+"who": "순찰병"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "밧줄은 굵은 걸로 하지. 내 목에 걸린 빚이 무거워서.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "등불을 든 순찰병이 교수대를 지켜요. 불을 끄거나 어둠으로 불러내세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("road_patrol:600:190", "road_patrol:640:320", "crossbowman:700:260"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "hint",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray("715:240:rope"),
+"at": 0.0,
+"do": "free",
+"text": "",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "빚이 얼마지.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "목 하나.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "빚으로 묶지 않겠다. 떠나도 좋다.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…문 열어 주고 안 잡는 건 처음이군. 해 뜨면 죽을 뻔했어. 밤이 낫지.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "oath",
+"text": "달아나던 적이 모두 3초 동안 그 자리에 굳습니다",
+"when": "after",
+"who": "dh_dread"
+}, {
+"args": PackedStringArray("ally_floor=0.3"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("road_patrol:560:170:dark:bell:hp0.5", "road_patrol:530:250:dark:bell:hp0.5", "road_patrol:570:340:dark:bell:hp0.5"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "say",
+"text": "깼다! 종을 치러 간다!",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.9,
+"do": "learn",
+"text": "{칸}번을 누르세요. 달아나던 순찰병이 모두 굳어요",
+"when": "after",
+"who": "dh_dread"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "종에 닿기 전에 낚아채세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "role",
+"text": "",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.3,
+"do": "say",
+"text": "갈 데를 정했어. 저놈들 뒤.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray("ally_floor=0"),
+"at": 0.8,
+"do": "rule",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "빚 때문에 매달리는 게 아니야. 장부를 봤거든.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "무슨 장부.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그걸 말하면 진짜 목이 없어지지.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "end",
+"text": "",
+"when": "after",
+"who": ""
+}])

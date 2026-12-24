@@ -22,6 +22,9 @@ var relic_queue: Array[int] = []
 ## ⚑ 3칸 방어 권유를 영지 화면에서 띄울 차례 (한 번)
 var defense_advice: String = ""
 
+## 새 이야기 8일의 선발대 (C-260): "" 해당 없음 · "wait" 오늘 밤 옴 · "held" 막음 · "lost" 못 막음. 장날은 이것만 봄
+var vanguard: String = ""
+
 var _t: WeakRef
 
 
@@ -87,16 +90,21 @@ func check_clinic_built(lines: Array[String]) -> void:
 
 # ── ② 큰길 봉쇄 ──
 
+## 장날 목록: 새 이야기는 둘째 장이 10일 (C-260)
+func market_days() -> PackedInt32Array:
+	return _terr().rules.oath_market_days if OpeningQuest.oath else _terr().rules.market_days
+
+
 ## 오늘 장날이 막혔나 (⚑ 뒤 첫 장날)
 func market_blocked(day: int) -> bool:
-	return blockade == "on" and _terr().rules.market_days.has(day) and temp_market_day != day
+	return blockade == "on" and market_days().has(day) and temp_market_day != day
 
 
 ## 아침: ⚑가 나온 뒤 첫 장날이면 봉쇄 (상점이 있을 때만 장날이 있음) → 문장
 func start_day(day: int, lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	check_clinic_built(lines)
-	if blockade == "" and baron_seen and t.shop.built() and t.rules.market_days.has(day):
+	if blockade == "" and baron_seen and t.shop.built() and market_days().has(day) and vanguard != "held":
 		blockade = "on"
 		lines.append("남작이 큰길을 막았습니다. 상인이 안 옵니다.")
 		lines.append("세바스: 식량은 우리 손으로 키우셔야겠습니다. 밭 · 농장을 늘려 두시지요.")
@@ -136,7 +144,7 @@ func advise_defense() -> void:
 
 func to_dict() -> Dictionary:
 	return {"cough": cough, "baron_seen": baron_seen, "blockade": blockade, "temp_market_day": temp_market_day,
-		"relics_seen": relics_seen.duplicate(), "relic_queue": relic_queue.duplicate(), "defense_advice": defense_advice}
+		"relics_seen": relics_seen.duplicate(), "relic_queue": relic_queue.duplicate(), "defense_advice": defense_advice, "vanguard": vanguard}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -151,3 +159,4 @@ func load_dict(d: Dictionary) -> void:
 	for v in d.get("relic_queue", []):
 		relic_queue.append(int(v))
 	defense_advice = String(d.get("defense_advice", ""))
+	vanguard = String(d.get("vanguard", ""))

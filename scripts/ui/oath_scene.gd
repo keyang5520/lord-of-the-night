@@ -42,15 +42,18 @@ var _bg: Texture2D
 
 
 ## 서약 장면. count = 지금까지 맺은 서약 수 (켜진 등)
-static func oath(named: String, count: int) -> OathScene:
+## late: 못 구해 스스로 찾아온 사람 (C-259) — 찾아온 첫마디부터
+static func oath(named: String, count: int, late: bool = false) -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "OathScene"
 	var data: RescueData = RunState.rescue_data(named)
 	scene._friend = DarkActor.new(String(ACTORS.get(named, "")))
 	scene._lit = clampi(count, 1, LAMPS)
+	if late and data.late_line != "":
+		scene.pages.append({"kind": "talk", "who": data.display_name, "text": data.late_line})
 	if data.oath_promise != "":
 		scene.pages.append({"kind": "talk", "who": "미라벨", "text": data.oath_promise})
-		scene.pages.append({"kind": "talk", "who": data.display_name, "text": data.quote})
+		scene.pages.append({"kind": "talk", "who": data.display_name, "text": data.oath_answer if data.oath_answer != "" else data.quote})
 		if AFTER.has(named):
 			scene.pages.append({"kind": "talk", "who": data.display_name, "text": String(AFTER[named])})
 	scene.pages.append({"kind": "lamp"})

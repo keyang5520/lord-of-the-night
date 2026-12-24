@@ -15,8 +15,30 @@ const BARON_CHOICES: Array[Dictionary] = [
 const CHOICE_PROMPT: String = "떨고 있는 남작을 내려다본다. 이 자를 어떻게 할까."
 
 
+## 새 이야기에만 있는 장면 (C-260)
+const LAMP_TAKEN: String = "불이 꺼진 성문 등을 미라벨이 들어 올린다. 칼로 긁어 낸 자리 아래, 붉은 달이 그대로 있다. \"…찾았다. 집에 가자.\""
+const LAMP_HUNG: String = "동료들이 잿불 마을 문에 등을 단다. 이제 붉은 불빛이 켜진다. \"여긴 어떤 바람에도 안 꺼지나?\" 미라벨이 웃는다. \"꺼지면 다시 켜면 되지.\""
+const DIARY_LAST: String = "젖어 붙어 있던 어머니의 일기, 마지막 장이 떨어진다. 「오늘 밤이 마지막이라면, 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」 미라벨은 한참 동안 넘길 장이 없는 일기를 들고 서 있다."
+
+
 ## 끝 종류 (RunState.act_over: won:<영지> · exposed · conquered:<영지>)마다 넘겨 볼 글
-static func lines_for(over: String, day: int) -> PackedStringArray:
+## story = 새 이야기 (C-260): 빼앗은 등 · 등을 문에 검 · 어머니의 일기 마지막 장을 더함
+static func lines_for(over: String, day: int, story: bool = false) -> PackedStringArray:
+	var lines: PackedStringArray = _lines_for(over, day)
+	if not story or not over.begins_with("won"):
+		return lines
+	lines.insert(lines.size() - 1, DIARY_LAST)
+	lines.insert(lines.find(CHOICE) + 1, LAMP_HUNG)
+	lines.insert(0, LAMP_TAKEN)
+	return lines
+
+
+## 그 줄에 같이 보일 성문 등 (GateLampArt.look, 없으면 "")
+static func lamp_of(line: String) -> String:
+	return {LAMP_TAKEN: "out", LAMP_HUNG: "red"}.get(line, "")
+
+
+static func _lines_for(over: String, day: int) -> PackedStringArray:
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	var realm: String = over.get_slice(":", 1) if over.contains(":") else ""
 	var fin: Dictionary = map.finale.get(realm, {})

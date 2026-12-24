@@ -662,6 +662,14 @@ func _make_rescue(kind: String, id: String, display_name: String, job: String, s
 		r.note_stage = int(row.get("note_stage", "0"))
 		r.oath_skill = String(row.get("oath_skill", ""))  # 밤의 서약 (C-228): 합류하면 영주가 돌려받는 스킬
 		r.oath_promise = String(row.get("oath_promise", ""))
+		r.night_day = int(row.get("night_day", "0"))  # 밤 구출 (C-259)
+		r.night_site = String(row.get("night_site", ""))
+		r.night_title = String(row.get("night_title", ""))
+		r.night_hint = String(row.get("night_hint", ""))
+		r.oath_answer = String(row.get("oath_answer", ""))
+		r.late_line = String(row.get("late_line", ""))
+		r.dawn_lines = String(row.get("dawn_lines", ""))
+		r.trait_id = String(row.get("trait", ""))
 	if kind == "hunter" and not job in HUNTER_JOBS:
 		_error("모험가 %s: 모르는 직업 '%s'" % [id, job])
 	for part in r.need.split(";", false):
@@ -888,6 +896,9 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		unit.light_role = String(row.get("light_role", ""))
 		if not DarkTypes.ROLE_IDS.has(unit.light_role):
 			_error("적 %s: light_role 값 '%s'을 모름" % [row.id, unit.light_role])
+		unit.gimmick = String(row.get("gimmick", ""))
+		if unit.gimmick != "" and not DarkGimmick.KINDS.has(unit.gimmick):
+			_error("적 %s: gimmick 값 '%s'을 모름" % [row.id, unit.gimmick])
 		unit.light_radius = float(row.get("light_radius", "")) if row.get("light_radius", "") != "" else 0.0
 
 	unit.skills = _skill_list(row.id, _split(row.skills), false)

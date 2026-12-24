@@ -3,6 +3,8 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_stage.gd
 
 const STAGE_DIR: String = "res://data/battle/stages/"
+## 적이 일부러 어둠에서 시작하는 무대: 한 획을 바로 써 보게 셋이 한 줄로 (C-267)
+const DARK_START: PackedStringArray = ["pro_stroke"]
 const DARK_ENCOUNTER_DIR: String = "res://data/encounters/dark/"
 
 var _failures: int = 0
@@ -74,7 +76,7 @@ func _test_stages() -> void:
 		for p in stage.enemy_spots:
 			# 시작 자리 흔들림 (± 절반)을 넣어도 빛 안
 			enemies_lit = enemies_lit and _in_light(stage, p + Vector2(-rules.spawn_jitter / 2.0, 0)) and _in_light(stage, p + Vector2(0, rules.spawn_jitter / 2.0))
-		_check(stage.enemy_spots.size() >= 1 and (enemies_lit or no_light or stage.flags.has("sun")), "%s: 적 시작 자리 %d곳이 모두 빛 안" % [id, stage.enemy_spots.size()])
+		_check(stage.enemy_spots.size() >= 1 and (enemies_lit or no_light or stage.flags.has("sun") or DARK_START.has(id)), "%s: 적 시작 자리 %d곳이 모두 빛 안" % [id, stage.enemy_spots.size()])
 		var allies_dark: bool = true
 		for p in stage.ally_spots:
 			allies_dark = allies_dark and not _in_light(stage, p) and p.x < rules.stage_width / 2.0

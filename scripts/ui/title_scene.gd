@@ -14,7 +14,9 @@ const BGM_NIGHT: String = "res://assets/audio/music/night_loop.wav"
 const BGM_VOLUME: float = 0.45
 ## 「초기 전투」 (C-226): 새 게임과 따로 들어가서 보는 시작 전투
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
-const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_brann.tres"
+const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
+## 시험판 줄의 나머지 셋: 단추 이름 · 글 · 전투
+const RESCUES: Array[Array] = [["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
 
 var _art: TitleArt
 var _menu: VBoxContainer
@@ -78,7 +80,7 @@ func _make_menu() -> void:
 	_item("새 게임 시작", "TitleNew", _new_game)
 	_item("초기 전투", "TitleOpening", _opening_battle)
 	_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
-	_item("동료 구출 · 브란 (시험판)", "TitleRescue", _rescue_trial)
+	_rescue_row()
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameState.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
@@ -91,6 +93,18 @@ func _make_menu() -> void:
 		usable[i].focus_neighbor_bottom = usable[i].get_path_to(usable[(i + 1) % usable.size()])
 	_picked = usable[0]
 	_picked.grab_focus()
+
+
+## 동료 구출 시험판 네 전투를 한 줄에 (위아래 이동은 브란만, 나머지는 → 또는 마우스)
+func _rescue_row() -> void:
+	var row := HBoxContainer.new()
+	var first: Button = _item("동료 구출 (시험판) · 브란", "TitleRescue", _rescue_trial.bind("brann"))
+	_menu.add_child(row)
+	first.reparent(row)
+	for one: Array in RESCUES:
+		var b: Button = _item(one[1], one[0], _rescue_trial.bind(one[2]))
+		_items.erase(b)
+		b.reparent(row)
 
 
 func _item(text: String, node_name: String, on_press: Callable) -> Button:
@@ -134,10 +148,10 @@ func _opening_battle() -> void:
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
-## 동료 구출 (C-259) 브란: 전투 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, 끝나면 시작 화면으로
-func _rescue_trial() -> void:
+## 동료 구출 (C-259): 전투 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, 끝나면 시작 화면으로
+func _rescue_trial(who: String) -> void:
 	GameState.end_run()
-	GameState.selected_encounter = load(RESCUE_BATTLE)
+	GameState.selected_encounter = load(RESCUE_BATTLE % who)
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 

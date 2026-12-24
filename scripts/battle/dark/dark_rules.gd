@@ -135,6 +135,8 @@ extends Resource
 ## 초반 자리의 적 세기 (C-266): 성에서 몇 칸 (near_k) → [가장 약하게, 가장 세게, 맞서는 동료 수]. 무리의 전투력 (BattlePower)이 이 사이에 들게 HP · 공격력을 같이 곱함.
 ## 1 ~ 4칸 = 2일 밤 영주 2레벨 + 브람 1레벨 (전투력 약 101), 5 ~ 7칸 = 3 ~ 5일 밤 동료 2 ~ 3명 (182 ~ 230)에게 해골 1 ~ 2
 @export var early_power: Dictionary = {}
+## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
+@export var side_path_power: Array = [74.0, 78.0, 1]
 ## early_power가 걸리는 핀 종류 (남작군 · 포위 · 되찾기 · 현상수배처럼 나중에 오는 무리는 뺌)
 @export var early_kinds: PackedStringArray = PackedStringArray(["beast", "church", "patrol", "bandit", "ruin", "elite", "clue", "convoy", "caravan", "wolfpack", "twig_small", "twig_good", "twig_great"])
 @export var finale_hp_mult: float = 0.5
@@ -174,17 +176,17 @@ extends Resource
 ## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3
+## 몰린 브람이 서는 곳: 모닥불 반지름 × 이만큼 왼쪽. 새 이야기는 불빛 가장자리 밖에서 안 움직이고 쏨 — 영주에게 낚아채기밖에 없으니, 늑대가 브람을 따라 어둠으로 나와야 함
+@export var prologue_bram_corner: float = 0.5
+@export var oath_bram_corner: float = 1.25
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
 @export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
-@export var oath_lines: Dictionary = {"tutorial_2": "불이 꺼졌을 때가 기회예요. 다시 타오르면 박쥐 장막 ({dh_veil}번)으로 또 덮고 낚아채세요.", "tutorial_2_wait": "불 곁의 놈은 손을 대면 이쪽이 드러나요. 아직 몸에 남아 있던 힘, 박쥐 장막 ({dh_veil}번)을 눌러 불을 덮으세요.", "tutorial_3_wait": "사냥꾼이 물려 있어요. 남아 있던 힘이 하나 더 있네요. 피의 가호 ({dh_bless}번)를 눌러 지켜 주세요.", "tutorial_3": "사냥꾼은 알아서 싸워요. 다칠 때마다 피의 가호 ({dh_bless}번), 불은 박쥐 장막 ({dh_veil}번)이에요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 본모습 (6번)을 누르세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 이제 스킬 셋을 원하는 대로 써 보세요.", "tutorial_5_wait": "서약이 돌려준 힘이에요. 한 획 ({dh_stroke}번)을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요.", "tutorial_5": "둘 이상 베면 피도 차요. 한 획은 어둠 속의 적만 베니, 불 곁의 적은 박쥐 장막 ({dh_veil}번)으로 덮고 그으세요."}
+@export var oath_lines: Dictionary = {"tutorial_3": "사냥꾼이 물려 있어요. 늑대를 하나씩 낚아채 떼어 내세요. 불 곁의 놈은 어둠으로 나올 때가 기회예요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 본모습 (6번)을 누르세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요.", "tutorial_5_wait": "서약이 돌려준 힘이에요. 한 획 ({dh_stroke}번)을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요.", "tutorial_5": "둘 이상 베면 피도 차요. 한 획은 어둠 속의 적만 베니, 불 곁의 적은 어둠으로 나왔을 때 그으세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
 @export var prologue_skills_shown: Dictionary = {3: ["dh_veil", "dh_whisper"]}
-## 새 이야기 (C-228): 서장 전투마다 보이는 스킬 칸 (그 밖의 전투 버튼 — 아이템 · 태도 — 은 2일 밤부터)
-@export var oath_skills_shown: Dictionary = {1: [], 2: ["dh_veil"], 3: ["dh_veil", "dh_bless"], 5: ["dh_veil", "dh_bless", "dh_stroke"],
-	6: ["dh_veil", "dh_bless", "dh_stroke"], 4: ["dh_veil", "dh_bless", "dh_stroke"]}
 ## 새 이야기: 그 전투에서 처음 만나는 스킬. 써 볼 때까지 멈추고, 피는 값만큼 채워 줌 (C-267)
-@export var oath_new_skill: Dictionary = {2: "dh_veil", 3: "dh_bless", 5: "dh_stroke"}
+@export var oath_new_skill: Dictionary = {5: "dh_stroke"}
 ## 새 이야기: 안내 번호 → 자리의 무대 대신 쓰는 무대. 5 = 브람의 서약 뒤, 늑대 셋이 어둠에 한 줄로 서서 「한 획」을 써 보는 싸움 (C-267)
 @export var oath_stages: Dictionary = {5: "pro_stroke"}
 ## 새 이야기: 첫 본모습을 안 쓰고 버티면 구름이 돌아올 때까지의 초 (임시 값, C-004)

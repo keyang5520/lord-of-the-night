@@ -58,6 +58,8 @@ const GATHER_SKIP: float = 0.56
 const HAWK_SECONDS: float = 0.2
 const RED_NIGHT := Color(0.58, 0.04, 0.1, 0.13)
 
+## 엘린의 치료가 붉은빛인가 (서약한 뒤 = 새 이야기 · 구출 전투). 옛 새 게임은 금빛 그대로
+var red_light: bool = false
 var view: DarkStageView
 var clock: float = 0.0
 ## 한 번짜리: {id, t (음수면 기다리는 중), at: Callable → 화면 자리, under, rot, scale}
@@ -410,12 +412,14 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			elif info.branch == "b":  # 빚 독촉
 				shot_on("coins", target, "foot", 0.12)
 		"aid":  # 엘린
-			shot("rose_back", _at.bind(target, "foot"), 0.0, true)  # 장미창 후광은 인물 뒤
-			shot_on("rose", target, "foot")
+			shot(_elin("rose_back"), _at.bind(target, "foot"), 0.0, true)  # 장미창 후광은 인물 뒤
+			shot_on(_elin("rose"), target, "foot")
 			if target != unit:
-				_fly("ember", view._chest(unit), _at.bind(target, "chest"), 0.3, 0.0, 40.0)
+				_fly(_elin("ember"), view._chest(unit), _at.bind(target, "chest"), 0.3, 0.0, 40.0)
 		"revive":
-			shot_on("revive", target, "foot")
+			if red_light:
+				shot("revive_back_red", _at.bind(target, "foot"), 0.0, true)
+			shot_on(_elin("revive"), target, "foot")
 		"incense":
 			var side: float = -1.0 if (info.zone.pos as Vector2).x < unit.pos.x else 1.0
 			shot("censer", _at.bind(unit, "foot"), 0.0, false, 0.0, Vector2(side, 1.0))
@@ -443,6 +447,11 @@ func _hawk(unit: DarkUnit, to: Callable) -> float:
 	return total
 
 
+## 엘린의 빛: 서약한 뒤로는 붉은 그림 (C-259 5장 · C-262)
+func _elin(id: String) -> String:
+	return id + "_red" if red_light else id
+
+
 ## 원거리 기본 공격 (장면의 hit에서): 화살 · 엘린은 향로의 불티
 func arrow(by: DarkUnit, at: DarkUnit) -> void:
 	var who: DarkActor = view.actor(by)
@@ -450,7 +459,7 @@ func arrow(by: DarkUnit, at: DarkUnit) -> void:
 	if who != null and who.id == "sera":
 		id = "arrow_teal"
 	elif who != null and who.id == "elin":
-		id = "ember"
+		id = _elin("ember")
 	shot_on("pierce", at, "chest", _loose(id, view._chest(by, 30.0), _at.bind(at, "chest")))
 
 

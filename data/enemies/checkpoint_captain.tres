@@ -21,6 +21,7 @@ skills = Array[ExtResource("2_6dx32")]([ExtResource("4_lurva"), ExtResource("5_o
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 light_role = "boss"
+gimmick = "bell"
 ai = 2
 tier = 2
 faction = "empire"

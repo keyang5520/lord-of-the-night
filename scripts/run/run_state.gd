@@ -547,6 +547,10 @@ func _return_carry(routed: bool) -> int:
 	return back
 
 
+## field_flags 앞말: 이 동료의 재주 소개가 끝남 (C-269)
+const TALENT_TOLD: String = "talent_told:"
+
+
 func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> void:
 	if encounter == null:
 		encounter = current_encounter()
@@ -597,7 +601,15 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> voi
 		for unit in logic.get_subdued_enemies():
 			if CastleLogic.capturable(unit.data, territory.rules):
 				captives.append(unit.data.id)
+	if oath_story and logic is DarkBattleLogic:  # 재주 소개는 영입 뒤 첫 전투에서만 (C-269)
+		for unit in logic.units:
+			if unit.team == BattleUnit.Team.PLAYER and not hunter(unit.data.id).is_empty():
+				field_flags[TALENT_TOLD + unit.data.id] = true
 	_gain_exp(logic, encounter)
+	_guest_ratio = 1.0
+	for unit in logic.units:  # 구출 전투의 손님에게 남은 HP (C-269): 바로 뒤 합류 (win_oath_rescue) 때 이어 줌
+		if unit.data.id == RESCUE_GUEST_ID:
+			_guest_ratio = float(unit.hp) / maxf(unit.data.max_hp, 1.0)
 	if is_field():
 		var list: Array[String] = night_bonuses()
 		var battle_fatigue: int = mini(3, _territory_rules().fatigue_battle) if list.has("battle_fatigue_5") else _territory_rules().fatigue_battle
@@ -644,6 +656,7 @@ func _begin_night() -> void:
 	departed = false
 	night_items.clear()
 	injured.clear()
+	rescued_tonight.clear()
 	_carry_injuries()  # 낫지 않은 모험가 (C-099)
 	hp.clear()
 	_apply_start_hp()
@@ -920,7 +933,7 @@ func _apply_stat_bonuses(data: UnitData) -> void:
 		data.max_hp = roundi(data.max_hp * 1.1)  # 관 안치소 (C-011)
 	var rules: TerritoryRules = _territory_rules()
 	# 영주: 굶주림 −15% · 혈족 의식 −10% (이번 밤, resources.md 2-3 · thralls.md 3장)
-	if data.is_lord and lord_hp_penalty > 0:
+	if data.is_lord and lord_hp_penalty != 0:  # 0보다 작으면 푹 잔 밤 (C-260): 오히려 늘어남
 		data.max_hp = maxi(roundi(data.max_hp * (1.0 - lord_hp_penalty / 100.0)), 1)
 	# 혈족 (thralls.md 5장): 최대 HP +20%, 공격력 +15%, 기본 공격 흡혈 10%
 	if kin.has(data.id):
@@ -1000,10 +1013,17 @@ func _gain_exp(logic: BattleOutcome, encounter: EncounterData) -> void:
 			last_level_ups[id] = level
 		exp[id] = total
 		levels[id] = level
-		if last_level_ups.has(id):
+		if last_level_ups.has(id) and keeps_hp():
+			hp[id] = ceili(unit_view(id).max_hp * unit.hp / maxf(unit.data.max_hp, 1.0)) if unit.hp > 0 else int(hp.get(id, 0))
+		elif last_level_ups.has(id):
 			# 레벨업: HP 전부 회복 (다음 전투부터 새 최대치로)
 			hp.erase(id)
 			injured.erase(id)
+
+
+## 새 이야기의 2일 밤부터 (C-269): 레벨이 올라도 HP가 안 참. 남은 비율이 다음 전투로 그대로 이어짐 (1일 밤은 배우는 밤이라 가득)
+func keeps_hp() -> bool:
+	return oath_story and night_index > 0
 
 
 func _rules() -> BattleRules:
@@ -1358,6 +1378,9 @@ func hunter_party_ids() -> Array[String]:
 			break
 		if id != bram and not hunter(id).is_empty() and can_go_out(id):
 			ids.append(id)
+	for id: String in rescued_tonight:  # 이 밤에 구한 사람은 칸과 상관없이 새벽까지 함께 (C-269)
+		if not ids.has(id) and not hunter(id).is_empty() and can_go_out(id):
+			ids.append(id)
 	return ids
 
 
@@ -1579,6 +1602,7 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
 	encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
 	encounter.reserve_ids = PackedStringArray(request.get("reserves", []))
+	encounter.gimmicks = oath_story  # 강한 몹의 고유 장치 (C-260)
 	encounter.back_bite_chance = float(request.get("back_bite", 0.0))  # 1~3일 늑대 뒷줄 (C-098)
 	encounter.back_bite_enemies = String(request.get("back_bite_enemies", "")).split("|", false)
 	encounter.enemy_hp_mult = float(request.get("enemy_hp_mult", 1.0))  # 서장 적 배율 (C-146)
@@ -1589,11 +1613,41 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.no_enrage = bool(request.get("no_enrage", false)) or String(request.get("dark_stage", "")) != ""  # 사연 전투는 새벽빛 없음
 	encounter.auto_ok = bool(request.get("auto_ok", true))  # 익숙해진 땅 (C-163)
 	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
+	if String(request.get("oath_rescue", "")) != "":  # 동료 구출 (C-259)
+		_rescue_encounter(encounter, rescue_data(String(request.oath_rescue)))
 	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
+	if encounter.dark_kind != "":  # 결전의 원군 (C-119): 새 전투에서는 전투원으로 함께 섬 (C-260)
+		for id: String in encounter.reserve_ids:
+			_add_reserve_ally(encounter, id)
+	if encounter.finale and oath_story:
+		BaronPlan.fit_finale(self, encounter)
 	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
 	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		encounter.lesson = "tutorial_%d" % int(request.lesson)
 	return encounter
+
+
+## 동료 구출 전투 (C-259): 시험판 전투 (data/encounters/dark/rescue_*.tres)의 적 · 배율 · 진행표 · 무대에 오늘 밤 파티와 갇힌 동료를 넣음
+func _rescue_encounter(encounter: EncounterData, data: RescueData) -> void:
+	var plan_battle: EncounterData = load(rescue_battle_path(data.id))
+	encounter.title = plan_battle.title
+	encounter.dark_kind = "rescue"
+	encounter.stage = plan_battle.stage
+	encounter.beats = plan_battle.beats
+	encounter.enemies = plan_battle.enemies
+	encounter.enemy_level = plan_battle.enemy_level
+	encounter.enemy_hp_mult = plan_battle.enemy_hp_mult
+	encounter.enemy_atk_mult = plan_battle.enemy_atk_mult
+	encounter.no_enrage = true
+	encounter.left_dark = 0.0
+	encounter.witnesses = 0
+	encounter.ambush = false
+	encounter.enemy_first = false
+	_add_rescue_guest(encounter, data)
+
+
+static func rescue_battle_path(named: String) -> String:
+	return "res://data/encounters/dark/rescue_%s.tres" % named.trim_prefix("h_")
 
 
 ## 새 전투가 쓸 수 있는 소지품으로 다시 채움 (C-203 2-12: 연막탄 · 화염병 · 성수 …도)
@@ -1660,7 +1714,7 @@ func battle_done_lines(logic: BattleOutcome, encounter: EncounterData) -> Packed
 	var lines: PackedStringArray = []
 	record_battle(logic, encounter)
 	for unit_id: String in last_level_ups:
-		lines.append("레벨 업! %s Lv%d (HP 회복)" % [roster()[unit_id].display_name, last_level_ups[unit_id]])
+		lines.append("레벨 업! %s Lv%d%s" % [roster()[unit_id].display_name, last_level_ups[unit_id], "" if keeps_hp() else " (HP 회복)"])
 	return lines
 
 
@@ -1693,6 +1747,8 @@ func make_field_encounter(enemy_ids: Array, enemy_level: int, initiative: int, p
 			slot = back_order.pop_front()
 		elif not front_order.is_empty():
 			slot = front_order.pop_front()
+		if slot == -1 and rescued_tonight.has(unit.id):  # 다섯 자리가 찼어도 이 밤에 구한 사람은 함께 (C-269)
+			slot = slots.size()
 		if slot == -1:
 			continue
 		party.append(unit)
@@ -1802,7 +1858,14 @@ static func oath_banner(who: String) -> String:
 
 ## 새 동료를 받을 자리가 있나 (길드)
 func hunter_room() -> bool:
-	return hunter_list.size() < hunter_cap()
+	return held_hunters() < hunter_cap()
+
+
+## 길드 자리를 차지하는 동료 수. 새 이야기 (C-259)에서 서약한 1막 다섯은 안 셈 (약속하고 돌려보내지 않게)
+func held_hunters() -> int:
+	if not oath_story:
+		return hunter_list.size()
+	return hunter_list.filter(func(h: Dictionary) -> bool: return not oath_done.has(String(h.get("named", "")))).size()
 
 
 ## 길드가 차서 갈림길에서 기다리는 새 동료 (C-121): [{star, job, name, named, why}] — 한 명을 내보내거나 돌려보내야 함
@@ -1977,26 +2040,37 @@ func hunter_trait_names(id: String) -> String:
 
 ## 모험가 UnitData (직업 틀 사본 + ★ 배율 + 특성)를 Units.extra에 다시 채움
 func _refresh_hunter_units() -> void:
-	var r: TerritoryRules = _territory_rules()
 	Units.extra.clear()
 	Units.templates.clear()
 	for h: Dictionary in hunter_list:
-		var base: UnitData = load("res://data/units/%s.tres" % String(r.hunter_jobs.get(h.job, "blacksmith")))
-		var unit: UnitData = base.duplicate()
-		var mult: float = r.hunter_star_mult[clampi(int(h.star), 1, 5) - 1]
-		unit.id = String(h.id)
-		unit.display_name = String(h.name)
-		unit.star = int(h.star)
-		unit.max_hp = roundi(base.max_hp * mult * (1.0 + (r.hunter_sturdy_hp if Array(h.traits).has("h_sturdy") else 0.0)))
-		unit.attack = roundi(base.attack * mult)
-		unit.beat = base.beat + (r.hunter_nimble_beat if Array(h.traits).has("h_nimble") else 0.0) + (r.hunter_slow_beat if Array(h.traits).has("h_slow") else 0.0)
-		unit.start_loyalty = 100
-		unit.gear_options = PackedStringArray(Array(h.traits))  # 동료 특성 (C-121): 전투가 장신구 효과처럼 읽음 (h_vampiric · h_undying …)
-		var dark_rules: DarkRules = DarkBattleLogic.load_rules()  # 새 전투 재주 (C-203 4-2): 이름 있는 동료 먼저, 없으면 직업
-		unit.talent = String(dark_rules.role_by_named.get(String(h.get("named", "")), dark_rules.role_by_job.get(String(h.job), "")))
-		unit.talent_branch = String(h.get("branch", ""))  # ★3 사연에서 고른 갈래
+		var unit: UnitData = _hunter_unit(h)
 		Units.extra[unit.id] = unit
-		Units.templates[unit.id] = base.id
+		Units.templates[unit.id] = template_id(String(h.job))
+
+
+## 직업 틀 유닛 id
+func template_id(job: String) -> String:
+	return String(_territory_rules().hunter_jobs.get(job, "blacksmith"))
+
+
+## 동료 한 명 (hunter_list 한 줄)의 유닛: 직업 틀 사본 + ★ 배율 + 특성 + 재주
+func _hunter_unit(h: Dictionary) -> UnitData:
+	var r: TerritoryRules = _territory_rules()
+	var base: UnitData = load("res://data/units/%s.tres" % template_id(String(h.job)))
+	var unit: UnitData = base.duplicate()
+	var mult: float = r.hunter_star_mult[clampi(int(h.star), 1, 5) - 1]
+	unit.id = String(h.id)
+	unit.display_name = String(h.name)
+	unit.star = int(h.star)
+	unit.max_hp = roundi(base.max_hp * mult * (1.0 + (r.hunter_sturdy_hp if Array(h.traits).has("h_sturdy") else 0.0)))
+	unit.attack = roundi(base.attack * mult)
+	unit.beat = base.beat + (r.hunter_nimble_beat if Array(h.traits).has("h_nimble") else 0.0) + (r.hunter_slow_beat if Array(h.traits).has("h_slow") else 0.0)
+	unit.start_loyalty = 100
+	unit.gear_options = PackedStringArray(Array(h.traits))  # 동료 특성 (C-121): 전투가 장신구 효과처럼 읽음 (h_vampiric · h_undying …)
+	var dark_rules: DarkRules = DarkBattleLogic.load_rules()  # 새 전투 재주 (C-203 4-2): 이름 있는 동료 먼저, 없으면 직업
+	unit.talent = String(dark_rules.role_by_named.get(String(h.get("named", "")), dark_rules.role_by_job.get(String(h.job), "")))
+	unit.talent_branch = String(h.get("branch", ""))  # ★3 사연에서 고른 갈래
+	return unit
 
 
 ## 오늘 밤 파티의 유닛 id
@@ -2706,7 +2780,7 @@ func migrate_lord_cards() -> void:
 	var learned: Array = []
 	for id in cards.get("lord", []):
 		var mapped: String = new_lord_skill(String(id))
-		if mapped != "" and not learned.has(mapped) and not DarkBattleLogic.load_rules().start_skills.has(mapped):
+		if mapped != "" and not learned.has(mapped) and not lord_start_skills().has(mapped):
 			learned.append(mapped)
 	cards["lord"] = learned
 	var loadout: Array[String] = []
@@ -2752,11 +2826,16 @@ func _old_lord_cards(base: UnitData, equipped: Array[String]) -> Array[SkillData
 	return list if not list.is_empty() else base.skills.duplicate()
 
 
+## 처음부터 아는 영주 스킬. 새 이야기는 없음: 낚아채기만으로 시작하고, 첫 스킬은 브람의 서약 (한 획)
+func lord_start_skills() -> Array:
+	return [] if oath_story else Array(DarkBattleLogic.load_rules().start_skills)
+
+
 ## 영주가 아는 스킬 (기본 2 + 배운 것). 새 성장 규칙이면 영주 스킬 15 가운데 시작 2 + 배운 것 (C-203 3-1)
 func lord_known(lord: UnitData = null) -> Array[SkillData]:
 	if dark_growth():
 		var dark_list: Array[SkillData] = []
-		var ids: Array = Array(DarkBattleLogic.load_rules().start_skills)
+		var ids: Array = lord_start_skills()
 		var gift: String = DarkBattleLogic.load_rules().prologue_skill if not oath_story else ""
 		if gift != "" and opening != null and opening.skipped:  # 서장을 건너뛴 런 (옛 저장 · 중간부터 시작): 서장에서 얻는 「속삭임」을 이미 가진 것으로
 			ids.insert(mini(1, ids.size()), gift)
@@ -3072,10 +3151,22 @@ func counter_text() -> String:
 	if counter.is_empty():
 		return ""
 	var army: String = String((load(FRONTIER_MAP) as NightMapData).finale.get(String(counter.realm), {}).get("army", "이웃 군대"))
+	if vanguard_tonight() and not territory.secret.hunters_tonight:
+		return "오늘 밤 남작의 선발대가 옵니다"
 	var days: int = int(counter.day) - next_night_day()
 	if days > 0 and String(counter.realm) == "east" and baron_text() != "":  # 결전 패배 뒤 남작군 (C-134): 날 대신 칸
 		return baron_text()
 	return "오늘 밤 %s이 옵니다" % army if days <= 0 else "%s 진격까지 %d일" % [army, days]
+
+
+## 오늘 밤 걸린 것이 남작의 선발대인가 (C-260, 새 이야기 8일): 두 웨이브 · 문에 둘이 닿으면 짐 · 져도 이야기는 이어짐
+func vanguard_tonight() -> bool:
+	return counter_due() and bool(counter.get("vanguard", false))
+
+
+## 방어전의 웨이브 수 (출발 준비 화면이 씀)
+func defense_wave_count() -> int:
+	return BaronPlan.rules().vanguard_waves.size() if counter_tonight() and vanguard_tonight() else 3
 
 
 ## C-068: 18:00 영지에서 사냥꾼의 밤으로 정함 → 하루를 닫아 날이 넘어가도 출발 준비 화면에서 이 밤으로
@@ -3178,6 +3269,16 @@ func start_hunters(prep: Dictionary) -> void:
 	if counter_tonight():  # 반격 방어전 (C-119): 그 영지 군대 3웨이브 (교단의 진격 화면을 씀)
 		hunters["counter"] = String(counter.realm)
 		hunters["waves"] = _counter_waves()
+		if vanguard_tonight():
+			hunters["vanguard"] = true
+			if field_flags.has("audit7:powder"):  # 7일 밤 마차 바닥의 화약 자국 (C-260): 길목을 알고 덫을 미리 깖
+				paid["trap"] = true
+
+
+func defense_title() -> String:
+	if bool(hunters.get("vanguard", false)):
+		return "남작의 선발대"
+	return "반격 방어전" if hunters.has("counter") else "교단의 진격"
 
 
 ## 웨이브의 전투 (기본: 지금 웨이브). 전투 화면은 지금 웨이브로 시작하고 남은 웨이브를 이어 붙인다 (C-051 10장)
@@ -3186,7 +3287,7 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	var w: Dictionary = hunters.waves[index]
 	var enemies: Array = w.enemies
 	var encounter: EncounterData = make_field_encounter(enemies, int(w.level), FieldLogic.Initiative.PLAYER_FIRST)
-	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [current_day(), "반격 방어전" if hunters.has("counter") else "교단의 진격", index + 1, hunters.waves.size()]
+	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [current_day(), defense_title(), index + 1, hunters.waves.size()]
 	var kind: String = "counter" if hunters.has("counter") else "crusade"
 	if DarkBattleLogic.switched(kind):  # 성 앞 방어를 새 전투로 (C-203 6-3): 영주 집 앞마당 · 새벽빛 없음 · 방어전 적 배율
 		var dark_rules: DarkRules = DarkBattleLogic.load_rules()
@@ -3195,6 +3296,10 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 		encounter.no_enrage = true
 		encounter.enemy_hp_mult = dark_rules.counter_hp_mult if kind == "counter" else dark_rules.crusade_hp_mult
 		encounter.enemy_atk_mult = dark_rules.counter_atk_mult if kind == "counter" else dark_rules.crusade_atk_mult
+		if bool(hunters.get("vanguard", false)):
+			encounter.enemy_hp_mult = BaronPlan.rules().vanguard_mult[0]
+			encounter.enemy_atk_mult = BaronPlan.rules().vanguard_mult[1]
+		encounter.gimmicks = oath_story
 		encounter.carried_blood = carried_blood
 		var full: Array[UnitData] = []  # 웨이브의 적은 옛 다섯 칸에 안 묶임
 		for enemy_id in enemies:
@@ -3224,6 +3329,7 @@ func dark_defense(encounter: EncounterData, seed: int = -1) -> DarkBattleLogic:
 			extra.append(base_unit.at_level(levels.get(unit_id, 1)) if unit_id != "militia" else base_unit)
 	logic.setup_defense(defense, more, extra)
 	logic.wave_offset = int(hunters.wave)
+	logic.door_most = BaronPlan.rules().vanguard_door if bool(hunters.get("vanguard", false)) else 0
 	return logic
 
 
@@ -3258,6 +3364,8 @@ func finish_hunters() -> Array[String]:
 		territory.reasons.baron_seen = true
 	if territory != null and territory.audit.trap == "" and current_day() == territory.rules.audit_trap_day:  # C-137
 		_trap_dawn(false, lines)
+	_open_rescues(current_day())  # 방어전 밤도 하룻밤으로 셈 (C-259)
+	_rescue_dawn(current_day() + 1, lines)
 	hunters = {}
 	night_done = true
 	departed = true
@@ -3276,6 +3384,8 @@ func skip_hunters() -> void:
 
 ## 반격 방어전의 웨이브 (C-119): 그 영지 군대 — 결전 패배 뒤면 성벽 · 안뜰 · 영주가 직접, 분노 100이면 성벽 · 안뜰 · 성벽 (레벨 −2)
 func _counter_waves() -> Array[Dictionary]:
+	if bool(counter.get("vanguard", false)):
+		return BaronPlan.vanguard_waves(self)
 	var fin: Dictionary = (load(FRONTIER_MAP) as NightMapData).finale.get(String(counter.realm), {})
 	var battles: Array = fin.get("battles", [])
 	var boss: bool = bool(counter.get("finale", false))
@@ -3290,6 +3400,8 @@ func _counter_waves() -> Array[Dictionary]:
 
 ## 반격 방어전 결과 (C-119): 다 막으면 분노 0 · 전리품. 못 막으면 건물 · 영지민 피해 + 그 영지 포탈 닫힘 — 결전 패배 뒤의 반격이면 1막 끝 (게임 오버)
 func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
+	if bool(counter.get("vanguard", false)):
+		return _finish_vanguard(held, prep)
 	var r: FieldRules = load("res://data/field/rules.tres")
 	var map: NightMapData = load(FRONTIER_MAP)
 	var realm: String = String(counter.get("realm", hunters.get("counter", "")))
@@ -3321,6 +3433,28 @@ func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
 			realm_rage[realm] = maxi(r.rage_after_counter, rage_floor())
 		lines.append("그 영지의 포탈이 %d일 동안 닫힙니다. (분노 %d)" % [r.portal_closed_days, r.rage_after_counter])
 	counter = {}
+	return lines
+
+
+## 8일 선발대 결과 (C-260): 다 막으면 금화 · 버리고 간 야영지 (동 7칸 거점) · 10일 장날. 못 막아도 건물 피해만 (게임 오버 아님)
+func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var won: bool = held >= BaronPlan.rules().vanguard_waves.size()
+	field_flags["vanguard"] = "held" if won else "lost"
+	territory.reasons.vanguard = "held" if won else "lost"
+	counter = {}
+	if won:
+		var gold: int = (load("res://data/field/rules.tres") as FieldRules).counter_win_gold
+		territory.gold += gold
+		lines.append("남작의 선발대를 성 앞에서 돌려보냈습니다. (전리품 금화 +%d)" % gold)
+		var at: String = BaronPlan.rules().vanguard_base
+		if not field_flags.has("base_open:" + at):
+			field_flags["base_open:" + at] = true
+			lines.append("버리고 간 야영지를 차지했습니다. 이제 %s에서 밤을 시작할 수 있습니다." % String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", "큰길 역참 마을")))
+	else:
+		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
+		lines.append_array(HuntersLogic.apply_damage(territory, held + 1, prep))
+	lines.append("달아나던 병사가 소리쳤습니다. 「이틀이면 본대가 온다!」")
 	return lines
 
 
@@ -3712,6 +3846,8 @@ func _trap_dawn(cleared: bool, notes: Array[String]) -> void:
 	territory.audit.trap = "cleared" if cleared else "missed"
 	if cleared:
 		notes.append("미라벨의 일기: 「상자 바닥에 케일 성읍 상점 표식. 남작은 생각보다 급한 모양이다.」")
+		if oath_story:  # C-260
+			notes.append("미라벨: 「손님이 오기도 전에 선물부터 보냈네.」")
 
 
 ## 남작군 ⚑를 출발 칸으로 (밀어내기 · 포위 막음 · 반격 방어전). 그 새벽엔 안 움직임
@@ -3746,6 +3882,8 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		notes.append("남작군 깃발이 성 앞 2칸에 꽂혔습니다.")
 		territory.reasons.advise_defense()  # 방어 권유 (C-138)
 		return
+	if oath_story:
+		_varg_dawn(dawn_day, notes)
 	if field_flags.has("gate:east") and not bool(counter.get("finale", false)):
 		if not baron_flag.is_empty() and not bool(baron_flag.get("gone", false)):
 			baron_flag["gone"] = true
@@ -3757,13 +3895,22 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		return
 	if baron_flag.is_empty():
 		var grade: String = String(territory.audit.result.get("grade", ""))
-		var appear: int = r.baron_late_day if grade in ["S", "A"] else r.baron_appear_day
+		var appear: int = r.baron_late_day if grade in ["S", "A"] and not oath_story else r.baron_appear_day
 		if dawn_day < appear:
 			return
 		var k: int = r.baron_c_start_k if grade == "C" else r.baron_start_k
 		baron_flag = {"k": k, "base": k, "day": dawn_day}
+		if oath_story:  # 새 이야기 (C-260): 깃발은 이틀 서 있고, 오늘 밤엔 선발대가 옴
+			notes.append("세바스: 동쪽 큰길에 금빛 태양 깃발이 섰습니다. 장부로 안 되니 창을 보냈군요. 본대보다 먼저 **오늘 밤** 선발대가 성 앞까지 올 겁니다. (낮에 방어 시설을 지을 수 있음)")
+			territory.reasons.advise_defense()
+			_call_vanguard(dawn_day)
+			return
 		notes.append("세바스: 동쪽 큰길 %d칸에 금빛 태양 깃발이 섰습니다. 장부로 안 되니 창을 보냈군요. 가만히 계시면 저 깃발이 대문 앞에 꽂힙니다. (밤마다 영지를 넓히면 멈춤 · 깃발 칸에서 이기면 물러감)" % k)
 		return
+	if oath_story:
+		_call_vanguard(dawn_day)  # 다른 군대와 겹쳤으면 비는 밤에
+		if dawn_day < int(baron_flag.get("day", dawn_day)) + BaronPlan.rules().flag_wait and not pushed:
+			return
 	var refugees: int = int(baron_flag.get("refugees", 0))
 	if refugees > 0:  # 밀어낸 다음 새벽: 남작령 사람들이 갈림길 면접 없이 들어옴
 		territory.book.add_new(refugees, "migrant")
@@ -3831,11 +3978,34 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 				notes.append("세바스: 남작군 깃발이 %s에 닿았습니다. **오늘 밤** 거점이 포위됩니다. 거기서 출전하면 막을 수 있습니다." % String(s.get("name", "")))
 
 
+## 선발대를 오늘 밤에 걺 (C-260). 이미 다른 군대가 잡혀 있으면 그 밤이 지난 새벽에 다시
+func _call_vanguard(dawn_day: int) -> void:
+	if field_flags.has("vanguard") or not counter.is_empty():
+		return
+	counter = {"day": dawn_day, "realm": "east", "finale": false, "vanguard": true}
+	territory.reasons.vanguard = "wait"
+
+
+## 10일 밤이 지난 새벽 (C-260): 바르그가 큰길로 내려옴 → 동 14칸 거점이 비어 열리고, 흔적 없이도 바르그에게 갈 수 있음
+func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
+	var r: BaronRules = BaronPlan.rules()
+	if dawn_day <= r.prep_day or field_flags.has("varg_road") or field_flags.has("gate:east") or not field_flags.has("vanguard"):
+		return
+	field_flags["varg_road"] = true
+	field_flags["base_open:" + r.varg_base] = true
+	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (동쪽 %s에서 밤을 시작할 수 있습니다)" % String((load(FRONTIER_MAP) as NightMapData).site(r.varg_base).get("name", "방앗간 마을")))
+
+
 ## 해 질 녘 · 영주 집 창 한 줄 (C-134): 「남작군 — 성까지 n칸」 ("" = 없음 · 사라짐)
 func baron_text() -> String:
 	if baron_flag.is_empty() or bool(baron_flag.get("gone", false)):
 		return ""
-	return "남작군 — 성까지 %d칸" % int(baron_flag.get("k", 0))
+	return "남작군 — 성까지 %d칸%s" % [int(baron_flag.get("k", 0)), " (아직 움직이지 않음)" if baron_waiting() else ""]
+
+
+## 새 이야기 (C-260): 깃발이 선 뒤 이틀은 본대를 기다리며 서 있음
+func baron_waiting(night_day: int = -1) -> bool:
+	return oath_story and not baron_flag.is_empty() and (night_day if night_day > 0 else next_night_day()) + 1 < int(baron_flag.get("day", 0)) + BaronPlan.rules().flag_wait
 
 
 ## 의심 70 · 90 경고 (C-119): 100이면 다음 날 밤 교단의 진격 — 사실상 끝
@@ -3961,7 +4131,19 @@ func make_night_map() -> NightMapLogic:
 	var points: Dictionary = recruit_points()
 	night.recruit_points = points
 	night.place_pins()
+	night.place_oath_rescues(_rescue_pin_info(_open_rescues(night.day)))
+	night.place_prep()
 	return night
+
+
+## 밤 지도에 넘기는 구출 자리 (C-259)
+func _rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for data: RescueData in list:
+		var battle: EncounterData = load(rescue_battle_path(data.id))
+		out.append({"named": data.id, "name": data.display_name, "site": data.night_site, "title": data.night_title, "hint": data.night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
+			"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))})
+	return out
 
 
 ## 첫 밤을 다녀왔나 (C-222): 그 전엔 낮에 지도 버튼 · M이 없음
@@ -3993,6 +4175,8 @@ func day_map() -> NightMapLogic:
 		night.wagon_cut = territory.level_bonus("stable")
 		night.sus.value = territory.suspicion
 	night.place_known_pins()
+	night.place_oath_rescues(_rescue_pin_info(oath_rescues(night.day)))
+	night.place_prep()
 	return night
 
 
@@ -4116,6 +4300,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		notes.append_array(territory.quest_board.on_night(night.quest_kills, night.quest_humans, night.quest_church, night.quest_rescued, night.quest_missed_lost()))
 		_recruit_dawn(notes)  # 영입 쪽지: 끝낸 사람이 아침에 합류 (C-123)
 		_story_dawn(notes)
+	_rescue_dawn(night.day + 1, notes)
 	if bool(hunters.get("skipped", false)) and territory != null:  # 군대가 오는 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050 · C-119)
 		if hunters.has("counter"):
 			notes.append("아가씨가 사냥을 나간 사이 군대가 영주 집 앞에 왔습니다.")
@@ -4140,6 +4325,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	if night.suspicion > 0:
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
+	rescued_tonight.clear()
 	picks_left = _picks_for_night(gatekeeper_tonight != "")
 	if opening.active():  # 서장 (C-139 · C-143): 송곳니를 잡은 밤은 첫 전리품 (칙령 3장), 아니면 자원 정산만
 		var fang: bool = night.flags.has("slain:" + OpeningQuest.FANG_SITE) and not opening.done.has("p_spoils")
@@ -4196,6 +4382,8 @@ func rest_night() -> void:
 		_trap_dawn(false, notes)
 	_recruit_dawn(notes)  # 영입 쪽지 (C-123): 쉰 밤에도 아침 합류
 	_story_dawn(notes)
+	_open_rescues(current_day())
+	_rescue_dawn(current_day() + 1, notes)
 	if is_field() and territory != null:
 		quests.update(notes, true)  # 퀘스트 (C-141)
 	last_night = {"rested": true, "gained": {}, "dawn_loss": false, "joined": [] as Array[String], "night_work": _night_work(), "notes": notes}
@@ -5019,6 +5207,7 @@ func to_dict() -> Dictionary:
 		"cards": cards.duplicate(true),
 		"exclusives": exclusives.duplicate(),
 		"oath_story": oath_story, "oath_done": oath_done.duplicate(), "oath_scenes": oath_scenes.duplicate(),
+		"rescue_days": rescue_days.duplicate(), "rescue_late": rescue_late.duplicate(), "rescue_cores": rescue_cores.duplicate(), "rescue_core_day": rescue_core_day, "oath_swap": oath_swap, "rescued_tonight": rescued_tonight.duplicate(), "rescue_talks": rescue_talks.duplicate(),
 		"skill_done": skill_done.duplicate(), "skill_offer": skill_offer.duplicate(true), "path_choices": path_choices.duplicate(true), "perks": perks.duplicate(true), "lord_refines": lord_refines.duplicate(true), "lord_loadout": lord_loadout.duplicate(), "lord_bonus_hp": lord_bonus_hp,
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
@@ -5055,6 +5244,14 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.exclusives = (d.get("exclusives", {}) as Dictionary).duplicate()
 	run.oath_done.assign(d.get("oath_done", []))
 	run.oath_scenes.assign(d.get("oath_scenes", []))
+	for named: String in d.get("rescue_days", {}):  # 동료 구출 (C-259)
+		run.rescue_days[named] = int(d.rescue_days[named])
+	run.rescue_late.assign(d.get("rescue_late", []))
+	run.rescue_cores.assign(d.get("rescue_cores", []))
+	run.rescue_core_day = int(d.get("rescue_core_day", 0))
+	run.oath_swap = String(d.get("oath_swap", ""))
+	run.rescue_talks.assign(d.get("rescue_talks", []))
+	run.rescued_tonight.assign(d.get("rescued_tonight", []))
 	run.night_index = int(d.get("night_index", 0))
 	run.battle_index = int(d.get("battle_index", 0))
 	run.picks_left = int(d.get("picks_left", 0))
@@ -5139,7 +5336,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	for realm: String in rr:
 		run.realm_rage[realm] = int(rr[realm])
 	var ct: Dictionary = d.get("counter", {})
-	run.counter = {} if ct.is_empty() else {"day": int(ct.day), "realm": String(ct.realm), "finale": bool(ct.get("finale", false))}
+	run.counter = {} if ct.is_empty() else {"day": int(ct.day), "realm": String(ct.realm), "finale": bool(ct.get("finale", false)), "vanguard": bool(ct.get("vanguard", false))}
 	for e in d.get("envoys", []):
 		run.envoys.append(String(e))
 	run.act_over = String(d.get("act_over", ""))
@@ -5434,6 +5631,7 @@ func _wire_board() -> void:
 		return
 	territory.quest_board.stage_of = recruit_stage
 	territory.quest_board.room_check = recruit_room
+	territory.quest_board.night_only = func(named: String) -> bool: return oath_story and RESCUES.has(named)  # 밤에 구하는 넷은 쪽지로 안 옴 (C-259)
 	territory.quest_board.on_reward = func(grade: int, title: String, keys: Dictionary) -> String: return quests.reward(grade, title, keys)  # 난이도 기본 보상 (C-141)
 
 
@@ -5511,11 +5709,131 @@ func on_rescued(unit_id: String) -> void:
 	if unit_id.begins_with("story:"):  # 사연 전투를 이김 (C-203 4-3)
 		stories.on_won(unit_id.trim_prefix("story:"))
 		return
+	if unit_id.begins_with("oath:"):  # 동료 구출 (C-259)
+		win_oath_rescue(unit_id.trim_prefix("oath:"))
+		return
 	if unit_id.begins_with("note:"):
 		if territory != null and String(territory.quest_board.recruit_active.get("id", "")) == unit_id.trim_prefix("note:"):
 			territory.quest_board.recruit_mark_ready()
 		return
 	recruit(unit_id)
+
+
+# ── 동료 넷 구출 (C-259, 새 이야기만) ───────────────────
+
+## 구출하는 네 사람 (나오는 순서) · 처음 나온 밤부터 핀이 남는 밤 수 (그다음 새벽엔 스스로 찾아옴) · 찾아온 뒤 쉬는 날
+const RESCUES: Array[String] = ["h_brann", "h_kas", "h_sera", "h_elin"]
+const RESCUE_NIGHTS: int = 2
+const RESCUE_REST_DAYS: int = 2
+## named → 처음 나온 밤
+var rescue_days: Dictionary = {}
+## 못 구해 스스로 찾아온 사람 · 다음 새벽에 건넬 전용 재료의 주인 · 재료를 받은 마지막 밤 · 칸을 고를 차례인 스킬 ("" = 없음)
+var rescue_late: Array[String] = []
+var rescue_cores: Array[String] = []
+var rescue_core_day: int = 0
+var oath_swap: String = ""
+## 전투로 구해, 다음 새벽에 한마디 나눌 사람
+var rescue_talks: Array[String] = []
+## 이 밤에 구한 사람 (C-269): 파티 칸과 상관없이 새벽까지 함께 싸움. 다음 밤부터는 파티 칸대로
+var rescued_tonight: Array[String] = []
+var _guest_ratio: float = 1.0
+
+
+## 그날 밤 구출할 수 있는 사람들. 앞 이야기 (잿빛 송곳니)가 끝나야 나오고, 앞사람을 못 구했어도 제 날에는 나옴
+func oath_rescues(day: int) -> Array[RescueData]:
+	var out: Array[RescueData] = []
+	if not oath_story or opening.west_phase():
+		return out
+	for named: String in RESCUES:
+		var data: RescueData = rescue_data(named)
+		if data == null or data.night_day <= 0 or day < data.night_day or _has_named(named) or oath_done.has(named):
+			continue
+		if day < int(rescue_days.get(named, day)) + RESCUE_NIGHTS:
+			out.append(data)
+	return out
+
+
+## 밤이 시작됨 (나가든 쉬든 성을 지키든): 처음 나온 밤을 적어 둠
+func _open_rescues(day: int) -> Array[RescueData]:
+	var list: Array[RescueData] = oath_rescues(day)
+	for data: RescueData in list:
+		if not rescue_days.has(data.id):
+			rescue_days[data.id] = day
+	return list
+
+
+## 구출 전투를 이김: 바로 합류 · 스킬 · 전용 재료. 서약 장면은 전투 안에서 봤으니 다시 안 보임
+func win_oath_rescue(named: String) -> void:
+	if _has_named(named):
+		return
+	var told: int = party_notes.size()
+	var id: String = _join_rescued(named)
+	party_notes.assign(party_notes.slice(0, told) + party_notes.slice(told).filter(func(n: String) -> bool: return not n.begins_with("파티 칸이 찼습니다")))
+	if not night_done:
+		rescued_tonight.append(id)
+	hp[id] = clampi(ceili(unit_view(id).max_hp * _guest_ratio), 1, unit_view(id).max_hp)  # 구출 전투에서 남은 HP 그대로
+	_guest_ratio = 1.0
+	rescue_talks.append(named)
+	oath_scenes.erase(named)
+	var skill_id: String = rescue_data(named).oath_skill
+	if not lord_equipped().has(skill_id):
+		oath_swap = skill_id
+	if rescue_core_day == current_day():  # 전용 재료는 하룻밤에 하나: 둘째 것은 다음 새벽에 건넴
+		rescue_cores.append(named)
+	elif give_exclusive_core(named):
+		rescue_core_day = current_day()
+
+
+func _join_rescued(named: String) -> String:
+	var data: RescueData = rescue_data(named)
+	if not rescue_done.has(named):
+		rescue_done.append(named)
+	var id: String = add_hunter(data.join_star, data.job, data.display_name, named, [data.trait_id] if data.trait_id != "" else [])
+	sync_companions_to_territory()
+	return id
+
+
+## 되찾은 스킬을 이 칸에 (구출한 밤에는 밤 중에도 바꿀 수 있음). at < 0 = 나중에
+func place_oath_skill(at: int) -> void:
+	var skill_id: String = oath_swap
+	oath_swap = ""
+	if skill_id == "" or at < 0 or at >= lord_equip_slots() or lord_equipped().has(skill_id):
+		return
+	var list: Array[String] = lord_equipped()
+	if at < list.size():
+		list[at] = skill_id
+	else:
+		list.append(skill_id)
+	lord_loadout = list
+
+
+## 새벽 (new_day = 밝아 온 날): 밀린 전용 재료 · 끝내 못 구한 사람이 다친 채 찾아옴 · 오늘 밤 구할 사람의 소문
+func _rescue_dawn(new_day: int, notes: Array) -> void:
+	if not oath_story or opening.west_phase():
+		return
+	for named: String in rescue_talks:
+		for line: String in rescue_data(named).dawn_lines.split("|", false):
+			notes.append("%s: 「%s」" % [line.get_slice(": ", 0), line.get_slice(": ", 1)])
+	rescue_talks.clear()
+	for named: String in rescue_cores:
+		if give_exclusive_core(named):
+			notes.append("%s: 어젯밤 챙겨 온 재료를 건넸습니다. 대장간에서 전용 아이템을 만들 수 있습니다." % rescue_data(named).display_name)
+	rescue_cores.clear()
+	notes.append_array(BaronPlan.dawn_lines(self, new_day))  # 남작 이야기의 이음매 (C-260)
+	for named: String in RESCUES:
+		if not rescue_days.has(named) or _has_named(named) or oath_done.has(named) or new_day < int(rescue_days[named]) + RESCUE_NIGHTS:
+			continue
+		var data: RescueData = rescue_data(named)
+		var told: int = party_notes.size()
+		var id: String = _join_rescued(named)
+		party_notes.resize(mini(told, party_notes.size()))  # 「오늘 밤 파티에 들어갔습니다」는 쉬는 동안 틀린 말
+		injury_days[id] = RESCUE_REST_DAYS
+		injured.append(id)
+		rescue_late.append(named)
+		give_exclusive_core(named)  # 전용 재료는 그 사람이 가지고 옴
+		notes.append("새벽에 %s 다친 몸으로 성문을 두드렸습니다. 「%s」 (오늘 밤은 쉬고 내일 밤부터 함께 나갑니다)" % [BattleTypes.josa(data.display_name, "이", "가"), data.late_line])
+	for data: RescueData in oath_rescues(new_day):
+		notes.append("세바스: 「%s」%s" % [data.night_hint, " (오늘 밤까지만 기다릴 수 있습니다)" if rescue_days.has(data.id) else ""])
 
 
 ## 아침 (C-203 4-3): 사연을 끝낸 동료 승급 · 새로 생긴 사연 알림 · 길드를 지었으면 브란의 쪽지 안내
@@ -5533,7 +5851,7 @@ func _story_dawn(notes: Array[String]) -> void:
 		else:
 			still.append(w)
 	hunter_waiting = still
-	if territory != null and guild_level() > 0 and territory.quest_board.level() == 0 and not stories.flags.has("told_board") \
+	if not oath_story and territory != null and guild_level() > 0 and territory.quest_board.level() == 0 and not stories.flags.has("told_board") \
 			and not hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_brann"):
 		stories.flags["told_board"] = true
 		notes.append("세바스: 「게시판을 세우면 칼 쓰는 자를 구할 수 있습니다.」")
@@ -5969,6 +6287,8 @@ func main_quest_stage(night_flags: Dictionary = {}) -> int:
 		return 1
 	if territory != null and not bool(territory.audit.result.get("done", false)):
 		return 2
+	if has.call("varg_road"):  # 새 이야기 (C-260): 바르그가 스스로 내려왔으면 흔적을 다 안 모아도 됨
+		return 4
 	var r: FieldRules = load("res://data/field/rules.tres")
 	for i in range(1, r.clue_need + 1):
 		if not has.call("clue:%s:%d" % [realm, i]):
@@ -6034,6 +6354,8 @@ func _opening_edicts() -> PackedStringArray:
 ## 서장 몰린 사냥꾼 (C-139): 그 전투만 함께 싸우는 브람 (아직 동료가 아님). 뒷줄 빈 칸 (없으면 앞줄), 레벨 = 합류 레벨
 const GUEST_ID: String = "guest_bram"
 const WOLF_GUEST_ID: String = "guest_wolf"
+const RESCUE_GUEST_ID: String = "guest_rescue"
+const RESERVE_GUEST_ID: String = "guest_reserve"
 
 
 func add_guest_ally(encounter: EncounterData, who: String) -> void:
@@ -6065,9 +6387,46 @@ func add_guest_ally(encounter: EncounterData, who: String) -> void:
 	encounter.party_levels.append(join_level())
 
 
+## 결전의 원군 (C-119 · C-260): 이웃 영지의 병사나 늑대인간 하나가 이 전투만 우리 편으로. 이름은 못 부름 (재주 없음)
+func _add_reserve_ally(encounter: EncounterData, enemy_id: String) -> void:
+	var base: UnitData = load("res://data/enemies/%s.tres" % enemy_id) as UnitData
+	if base == null or encounter.party.any(func(u: UnitData) -> bool: return u.id == RESERVE_GUEST_ID):
+		return
+	var guest: UnitData = base.duplicate()
+	guest.id = RESERVE_GUEST_ID
+	guest.display_name = base.display_name + " (원군)"
+	if oath_story:
+		guest.max_hp = roundi(guest.max_hp * BaronPlan.rules().ally_mult[0])
+		guest.attack = roundi(guest.attack * BaronPlan.rules().ally_mult[1])
+	guest.light_role = ""
+	guest.gimmick = ""
+	guest.talent = ""
+	guest.job = ""
+	guest.start_loyalty = 100
+	Units.extra[guest.id] = guest
+	encounter.party.append(guest)
+	encounter.party_slots.append(encounter.party_slots.size())
+	encounter.party_levels.append(join_level())
+
+
+## 유닛 id → 이름 있는 동료 id ("" = 아님)
+func named_of(unit_id: String) -> String:
+	return String(hunter(unit_id).get("named", ""))
+
+
+## 구출 전투 (C-259)의 갇힌 동료: 이 전투만 손님. ★ · 특성 · 재주는 합류한 뒤와 같음. 레벨도 합류 레벨
+func _add_rescue_guest(encounter: EncounterData, data: RescueData) -> void:
+	var guest: UnitData = _hunter_unit({"id": RESCUE_GUEST_ID, "name": data.display_name, "job": data.job, "star": data.join_star, "traits": [data.trait_id], "named": data.id})
+	Units.extra[guest.id] = guest
+	Units.templates[guest.id] = template_id(data.job)
+	encounter.party.append(guest)
+	encounter.party_slots.append(encounter.party_slots.size())
+	encounter.party_levels.append(join_level())
+
+
 ## 손님 아군은 전투가 끝나면 기록에서 지움 (경험 · HP · 피로 · 부상)
 func _forget_guest() -> void:
-	for id: String in [GUEST_ID, WOLF_GUEST_ID]:
+	for id: String in [GUEST_ID, WOLF_GUEST_ID, RESCUE_GUEST_ID, RESERVE_GUEST_ID]:
 		for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
 			table.erase(id)
 		injured.erase(id)

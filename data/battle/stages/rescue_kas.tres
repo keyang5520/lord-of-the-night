@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_d4kt0"]
+
+[resource]
+script = ExtResource("1_d4kt0")
+id = "rescue_kas"
+display_name = "큰길 교수대"
+region = "rescue"
+site = "rescue"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire")
+light_spots = PackedVector2Array(630, 315)
+light_radii = PackedFloat32Array(140)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 200, 300, 215, 180)
+enemy_spots = PackedVector2Array(600, 190, 640, 320, 700, 260)
+enemy_roles = PackedStringArray("", "", "")

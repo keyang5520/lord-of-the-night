@@ -292,6 +292,8 @@ func questions() -> Array[Dictionary]:
 			ok = true
 		if list.size() == 2 and result.has("castle_slip"):  # 셋째 (붉은달 성)에 일부러 나쁜 답 (C-136)
 			ok = false
+		if list.size() == 2 and result.has("baron"):  # 새 이야기 (C-260): 셋째는 남작이 직접 물음. 답은 고르는 대로
+			ok = String(result.baron) in ["", "safe"]
 		list.append({"q": String(q.q), "answer": String(q.ok if ok else q.bad), "ok": ok})
 	return list
 
@@ -309,6 +311,9 @@ func choose_night(choice: String) -> String:
 		"rest":
 			result.night_score = r.audit_rest_score
 			return "오늘 밤 사냥은 쉽니다. 손님방은 세바스가 맡았습니다. (밤 %d점)" % result.night_score
+		"cart":  # 새 이야기 (C-260): 남작의 마차를 뒤짐. 사냥은 안 감
+			result.night_score = r.audit_rest_score
+			return "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. (밤 %d점)" % result.night_score
 		_:
 			if t.rng.randf() < r.audit_sneak_caught:
 				result.caught = true
@@ -498,6 +503,15 @@ func castle_slip() -> String:
 	_terr().secret.add(_rules().audit_castle_suspicion, "감찰 (붉은달 성)")
 	_terr()._day_report.append("미라벨의 일기: 「오늘 처음으로 연기를 망쳤다. 그 이름을 들으니.」")
 	return "미라벨: 「…그 이야기는 하지 마시죠.」 오토의 펜이 잠깐 멈춥니다. (의심 +%d)" % _rules().audit_castle_suspicion
+
+
+## 7일 식탁에서 남작의 질문에 답함 (C-260): "safe" · "odd" 모르는 척 (의심) · "bold" 되물음 (의심). 밤 점수를 다시 매김
+func answer_baron(answer: String, suspicion: int) -> void:
+	result["baron"] = answer
+	if String(result.get("night", "")) == "dine":
+		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
+	if suspicion > 0:
+		_terr().secret.add(suspicion, "남작의 질문")
 
 
 ## 4일 새벽 남작의 사자 (세바스 대화창): "polite" 정중히 돌려보냄 · "bold" 「병약한 영애」가 직접 나섬 (의심 +3 · 남작 일지). 대사 목록

@@ -63,8 +63,9 @@ func _close() -> void:
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run._territory_rules()
-	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s — 반격 방어전)" % _run.counter_text() if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
-	_label("교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. 동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
+	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.counter_text(), "" if _run.vanguard_tonight() else " — 반격 방어전"] if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
+	var vanguard: bool = _run.counter_tonight() and _run.vanguard_tonight()
+	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
@@ -167,7 +168,7 @@ func _refresh() -> void:
 		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
 		if _run.meal_night == _night_day():  # 18:00에 이미 먹음 (C-068)
-			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
+			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else " — 푹 잤습니다: 이 밤 최대 HP +%d%%" % -_run.meal_penalty if _run.meal_penalty < 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
 		else:
 			_label("영주 식사 (18:00): 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
 				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
@@ -190,7 +191,7 @@ func _refresh() -> void:
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
 		var defend := Button.new()
 		defend.name = "Defend"
-		defend.text = "성을 지킨다 ▶ (영주 집 앞 3웨이브)"
+		defend.text = "성을 지킨다 ▶ (영주 집 앞 %d웨이브)" % _run.defense_wave_count()
 		defend.custom_minimum_size = Vector2(280, 48)
 		defend.pressed.connect(_defend)
 		buttons.add_child(defend)

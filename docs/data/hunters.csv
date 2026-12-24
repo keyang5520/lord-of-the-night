@@ -1,14 +1,14 @@
-id,name,job,star,site,need,guard,quote,act,join_star,note_stage,oath_skill,oath_promise
-h_brann,브란,warrior,4,w_b1_3,bed,spider|spider|spider,내려 주면 칼값은 하지.,1,1,0,dh_whisper,
-h_sera,세라,archer,4,w_b2_3,bed,were_scout|wolf|wolf,화살 열 대면 늑대인간 하나. 셈은 정확해요.,1,2,1,dh_snuff,
-h_odo,오도,buffer,4,e_b1_3,bed,bandit_raider|bandit_archer|bandit,북은 제가 칠 테니 싸움은 나리들이.,2,2,9,,
-h_kas,카스,assassin,4,e_t10,bed,road_patrol|crossbowman|road_patrol,빚은 목으로 갚지. 남의 목으로.,1,2,2,dh_dread,
-h_grey,그레이,beast,4,w_b2_2,bed,bat_swarm|bat_swarm|ghoul,(코를 킁킁) …피 냄새. 같은 편이군.,2,2,9,,
-h_elin,엘린,healer,4,s_t6,bed,ghoul|wraith|ghoul,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?,1,2,2,dh_oath,
-h_hargan,하르간,warrior,5,n_b7_2,,dwarf_commander|dwarf_shield|dwarf_shield,감옥에서 나가게 해 주면 칼을 빌려 드리지.,2,2,9,,
-h_nia,니아,archer,5,w_b5_3,,were_scout|were_scout|wolf,달이 보는 건 저도 봐요.,3,2,9,,
-h_elo,엘로,buffer,5,n_b5_1,,ore_beast|ore_beast|bat_swarm,제 노래가 끝나기 전엔 아무도 안 쓰러져요.,0,2,9,,
-h_rhea,레아,assassin,5,e_b5_2,wins:e_b5_2:1,powder_bandit|bandit_raider|crossbowman,현상금은 반씩 나누죠. 제 목에 붙은 것도.,0,2,9,,
-h_ironclaw,쇠발톱,beast,5,w_b5_2,,were_scout|were_scout|ash_fang,(쇠 발톱으로 땅을 긁는다),0,2,9,,
-h_cecil,세실,healer,5,s_b5_2,wins:s_b5_2:1,wraith|wraith|ghoul,…몇 년이나 잤나요? 피 냄새가 나는군요.,3,2,9,,
-h_bram,브람,archer,2,w_t4,,wolf|wolf|wolf,잘 곳만 주면 활은 영주님 거요.,1,2,0,dh_stroke,다시는 혼자 숲에 두지 않겠다.
+id,name,job,star,site,need,guard,quote,act,join_star,note_stage,oath_skill,oath_promise,night_day,night_site,night_title,night_hint,oath_answer,late_line,trait,dawn_lines
+h_brann,브란,warrior,4,w_b1_3,bed,spider|spider|spider,내려 주면 칼값은 하지.,1,1,0,dh_whisper,나는 내 사람을 미끼로 쓰지 않는다.,3,w_b1_1,거미줄에 걸린 칼,서쪽 거미 숲에서 욕설이 들린답니다. 하루 종일요. 아직 살아 있다는 뜻이겠지요.,사람이 버린 걸 사람 아닌 게 주웠군.,혼자 내려왔어. 머리부터.,h_sturdy,
+h_sera,세라,archer,4,w_b2_3,bed,were_scout|wolf|wolf,화살 열 대면 늑대인간 하나. 셈은 정확해요.,1,2,1,dh_snuff,여기선 아무도 값으로 세지 않는다.,5,w_t6,횃불 세는 궁수,사냥꾼들이 사냥꾼을 쫓고 있답니다. 서쪽 오두막입니다. 셈이 안 맞았나 보군요.,사람들은 저를 마흔으로 셌어요. 안 센 건 뱀파이어뿐이네요.,열 대 다 썼어요. 셋은 빗나갔고요. 적어 두지 마세요.,h_vital,
+h_odo,오도,buffer,4,e_b1_3,bed,bandit_raider|bandit_archer|bandit,북은 제가 칠 테니 싸움은 나리들이.,2,2,9,,,,,,,,,,
+h_kas,카스,assassin,4,e_t10,bed,road_patrol|crossbowman|road_patrol,빚은 목으로 갚지. 남의 목으로.,1,2,2,dh_dread,빚으로 묶지 않겠다. 떠나도 좋다.,4,e_t4,새벽 교수대,검문소 대장은 일찍 잔답니다. 교수형은 새벽이고요. 그 사이가 비는군요.,…문 열어 주고 안 잡는 건 처음이군.,밧줄이 싸구려였어. 남작이 돈을 아꼈더군.,h_vampiric,"세바스: 떠나도 좋다고 하셨다면서요. 등은 바로 그때 켜졌습니다, 아가씨."
+h_grey,그레이,beast,4,w_b2_2,bed,bat_swarm|bat_swarm|ghoul,(코를 킁킁) …피 냄새. 같은 편이군.,2,2,9,,,,,,,,,,
+h_elin,엘린,healer,4,s_t6,bed,ghoul|wraith|ghoul,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?,1,2,2,dh_oath,데리러 가자. 이번엔 같이.,9,s_t4,맥이 없는 환자,남쪽 묘지에서 누가 환자를 보고 있답니다. 환자들은 다 묻혔다고 하고요.,기도는 사흘을 했는데 아무도 안 왔어요. 당신은 왔고요.,제가 환자예요. 신기하네요. 제법 아파요.,h_quick_heal,엘린: 기도는 계속할 거예요. 방해되면 말씀하세요.|미라벨: 해 뜨게 해 달라는 것만 빼고 해.
+h_hargan,하르간,warrior,5,n_b7_2,,dwarf_commander|dwarf_shield|dwarf_shield,감옥에서 나가게 해 주면 칼을 빌려 드리지.,2,2,9,,,,,,,,,,
+h_nia,니아,archer,5,w_b5_3,,were_scout|were_scout|wolf,달이 보는 건 저도 봐요.,3,2,9,,,,,,,,,,
+h_elo,엘로,buffer,5,n_b5_1,,ore_beast|ore_beast|bat_swarm,제 노래가 끝나기 전엔 아무도 안 쓰러져요.,0,2,9,,,,,,,,,,
+h_rhea,레아,assassin,5,e_b5_2,wins:e_b5_2:1,powder_bandit|bandit_raider|crossbowman,현상금은 반씩 나누죠. 제 목에 붙은 것도.,0,2,9,,,,,,,,,,
+h_ironclaw,쇠발톱,beast,5,w_b5_2,,were_scout|were_scout|ash_fang,(쇠 발톱으로 땅을 긁는다),0,2,9,,,,,,,,,,
+h_cecil,세실,healer,5,s_b5_2,wins:s_b5_2:1,wraith|wraith|ghoul,…몇 년이나 잤나요? 피 냄새가 나는군요.,3,2,9,,,,,,,,,,
+h_bram,브람,archer,2,w_t4,,wolf|wolf|wolf,잘 곳만 주면 활은 영주님 거요.,1,2,0,dh_stroke,다시는 혼자 숲에 두지 않겠다.,,,,,,,,

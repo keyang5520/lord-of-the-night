@@ -9,7 +9,7 @@ const BG_SIZE := Vector2(576, 324)
 const BG_AT := Vector2(54, 16)
 const K: float = 0.52
 ## 모닥불 하나 있는 야영지 그림을 쓰는 무대. 나머지는 빈 숲 (불은 코드가 그림). 서 · 남 · 북 그림은 나중에
-const CAMP_STAGES: Array[String] = ["any_camp_01", "east_camp_01", "test_east_camp_01"]
+const CAMP_STAGES: Array[String] = ["any_camp_01", "east_camp_01", "test_east_camp_01", "rescue_kas"]
 
 const RED := Color("ff5a6c")
 const EYE := Color("ff3b52")
@@ -100,7 +100,7 @@ func refresh() -> void:
 	var lights: PackedVector4Array = []
 	for light in logic.lights():
 		var at: Vector2 = _bg(light.pos)
-		var holy: bool = int(light.kind) == DarkTypes.Light.HOLY or (scene.opening != null and int(light.kind) == DarkTypes.Light.FORGE)
+		var holy: bool = int(light.kind) == DarkTypes.Light.HOLY or int(light.kind) == DarkTypes.Light.GATE or (scene.opening != null and int(light.kind) == DarkTypes.Light.FORGE)
 		lights.append(Vector4(at.x, at.y, float(light.radius) * K, 1.0 if holy else 0.0))
 	_mat.set_shader_parameter("view_size", size)
 	_mat.set_shader_parameter("origin", _origin())
@@ -435,6 +435,8 @@ func _draw() -> void:
 	fx.draw_under()
 	if scene.rescue != null:
 		scene.rescue.draw_on_stage(self)
+	if scene.gimmick_view != null:
+		scene.gimmick_view.draw_under(self)
 	var aim: SkillData = scene._aim
 	var hover: DarkUnit = scene.enemy_at(scene._mouse_stage) if scene._mouse_on and not scene._over else null
 	_pointed = _find_pointed(hover)
@@ -479,6 +481,8 @@ func _draw() -> void:
 		for seen in logic.witnesses_for(hover):
 			_ring(to_view(seat(seen)), 14.0, GOLD)
 			_sprite("eye_on", unit_top(seen) - Vector2(0, 8.0 * d), 7, 5)
+	if scene.gimmick_view != null and not scene._over:
+		scene.gimmick_view.draw_over(self)
 	_draw_guide_line(d)
 	_draw_stroke(logic, aim, d)
 	_draw_fx(d)

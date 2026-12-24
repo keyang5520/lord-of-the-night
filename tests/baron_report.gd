@@ -1,0 +1,129 @@
+extends SceneTree
+## 새 이야기의 큰 전투 승률 (C-260, 테스트가 아니라 숫자 보기용): 선발대 · 검문소 대장 · 바르그 · 준비 · 결전 세 판.
+## 영주의 손 = 「조심스러운 손」이 3초에 한 번. 결전은 세 판을 이어서 (HP · 지닌 피 이어짐). hand=99면 거의 가만히 있음.
+## 실행: Godot --headless --path . --script res://tests/baron_report.gd -- what=vanguard|captain|varg|prep|finale runs=40 levels=5,6,7 mates=3 [hand=3] [with=powder,wolf]
+
+const MATES: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
+var _a: Dictionary = {"what": "finale", "runs": "40", "levels": "6,8,10", "mates": "3", "hand": "3", "with": "", "mult": "", "grade": "B"}
+
+
+func _init() -> void:
+	for arg in OS.get_cmdline_user_args():
+		_a[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
+	DarkBattleLogic.load_rules().ai_interval = float(_a.hand)
+	var r: BaronRules = BaronPlan.rules()
+	if _a.mult != "":
+		var m: Array[float] = [float(_a.mult.get_slice(",", 0)), float(_a.mult.get_slice(",", 1))]
+		r.vanguard_mult = m
+		r.varg_mult = m
+		r.captain_mult = m
+		r.finale_mult = [m, m, m]
+		for key: String in r.preps:
+			r.preps[key].mult = m
+	if _a.has("last"):  # 결전 마지막 판만
+		r.finale_mult[2] = [float(_a.last.get_slice(",", 0)), float(_a.last.get_slice(",", 1))]
+	for lv: String in _a.levels.split(","):
+		var wins: int = 0
+		var reach: Array = [0, 0, 0]
+		for i in int(_a.runs):
+			var stage: int = call("_" + String(_a.what), i + 1, int(lv))
+			wins += 1 if stage == 3 else 0
+			for k in mini(stage, 3):
+				reach[k] += 1
+		print("%-9s Lv%-2s 동료 %s · 손 %s초 %s → 승률 %d%%%s" % [_a.what, lv, _a.mates, _a.hand, _a.with, roundi(100.0 * wins / int(_a.runs)), "  (판마다 %s)" % str(reach) if _a.what in ["finale", "vanguard"] else ""])
+	quit(0)
+
+
+func _party(seed_value: int, day: int, level: int) -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = seed_value
+	run.start()
+	run.oath_story = true
+	TestPreset._skip_opening(run, run.territory)
+	run.night_index = day - 1
+	run.territory.day = day
+	run.levels["lord"] = level
+	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
+	for named in MATES.slice(0, int(_a.mates)):
+		var data: RescueData = RunState.rescue_data(named)
+		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = maxi(level - 1, 1)
+	if _a.has("show"):
+		print("   · 스킬 %s · 맺은 서약 %s" % [run.lord_known().map(func(s: SkillData) -> String: return s.id), run.oath_done])
+	run.carried_blood = 5
+	run.carried_tonight = true
+	return run
+
+
+func _play(logic: DarkBattleLogic) -> bool:
+	logic.ai_policy = DarkTypes.Policy.CAREFUL
+	logic.run_to_end()
+	if _a.has("show"):
+		print("   · 남은 피 %d · %s %d초 · %s" % [logic.carried_blood, "승" if logic.get_result() == BattleOutcome.Result.VICTORY else "패", roundi(logic.time), "  ".join(PackedStringArray(logic.units.map(func(u: BattleUnit) -> String: return "%s%s %d/%d(공%d)" % ["" if u.team == BattleUnit.Team.PLAYER else "적 ", u.data.display_name, u.hp, u.data.max_hp, u.data.attack]))) ])
+	return logic.get_result() == BattleOutcome.Result.VICTORY
+
+
+func _vanguard(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 8, level)
+	run.night_index = 6
+	run.territory.audit.result = {"grade": _a.grade, "done": true, "day": 7}
+	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	run.start_hunters({})
+	var logic: DarkBattleLogic = run.dark_defense(run.hunters_encounter(), seed_value * 13)
+	if _play(logic):
+		return 3
+	return 1 if logic.wave_index > 0 else 0
+
+
+func _site_fight(run: RunState, night: NightMapLogic, at: String, seed_value: int) -> bool:
+	var asked: Array = []
+	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
+	night.site = at
+	night._request_pin_battle(night.pin_at(at))
+	return _play(run.dark_battle(run.night_encounter(asked[0]), seed_value * 13))
+
+
+func _captain(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 5, level)
+	return 3 if _site_fight(run, run.make_night_map(), "e_t5", seed_value) else 0
+
+
+func _varg(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 11, level)
+	run.night_index = 10
+	run.field_flags["varg_road"] = true
+	return 3 if _site_fight(run, run.make_night_map(), "e_t17", seed_value) else 0
+
+
+func _prep(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 10, level)
+	run.night_index = 9
+	BaronPlan.pick_prep(run, _a.with.replace("/", ":"))
+	return 3 if _site_fight(run, run.make_night_map(), String(BaronPlan.prep_pin(run.field_flags).site), seed_value) else 0
+
+
+func _finale(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 12, level)
+	run.night_index = 11
+	run.realm_rage = {"west": 80, "south": 80, "north": 80, "east": 80}
+	run.field_flags["gate:east"] = true
+	for id: String in _a.with.split(",", false):
+		run.field_flags["prep10:" + id.get_slice("/", 0)] = id.get_slice("/", 1) if id.contains("/") else true
+	var night: NightMapLogic = run.make_night_map()
+	var core: String = night.map.sites_by_role("core", "east")[0]
+	night.site = core
+	var asked: Array = []
+	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
+	night.act("finale")
+	for i in 3:
+		if asked.size() <= i:
+			night._request_pin_battle(night.pin_at(core))
+		var enc: EncounterData = run.night_encounter(asked[-1])
+		var logic: DarkBattleLogic = run.dark_battle(enc, seed_value * 13 + i)
+		if not _play(logic):
+			return i
+		run.record_battle(logic, enc)
+		if _a.has("show"):
+			print("   · 다음 판 HP %s (%s)" % [run.hp, enc.stage])
+		night.add_battle_loot(logic)
+		night.resolve_battle(BattleOutcome.Result.VICTORY)
+	return 3

@@ -52,6 +52,8 @@ extends Resource
 @export var light_role: String = ""
 ## 빛잡이가 든 빛의 반지름 (0이면 DarkRules.torch_radius)
 @export var light_radius: float = 0.0
+## 강한 몹의 고유 장치 (enemies.csv gimmick, C-260): bell · coins · gate_lamp · prayer · shell · moonbeam · bones · shield_wall ("" = 없음)
+@export var gimmick: String = ""
 ## 동료 재주 id (trap · pull · torch_shot · grab · aid). 런이 사냥꾼 유닛을 만들 때 넣음. 비면 직업으로 (DarkRules.role_by_job)
 @export var talent: String = ""
 ## ★3 사연에서 고른 재주의 갈래 ("a" · "b", C-203 4-2. 그 전엔 "")

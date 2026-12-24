@@ -71,3 +71,80 @@ rescue_brann,26,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어.
 rescue_brann,27,after,0,미라벨,talk,,누구 말인데.
 rescue_brann,28,after,0,브란,talk,,몰라. 비싼 말이었지.
 rescue_brann,29,after,0,,end,,
+rescue_kas,1,after,0,순찰병,talk,,해 뜨면 매단다. 남작님 명이다.
+rescue_kas,2,after,0,카스,talk,,밧줄은 굵은 걸로 하지. 내 목에 걸린 빚이 무거워서.
+rescue_kas,3,after,0,,hint,,등불을 든 순찰병이 교수대를 지켜요. 불을 끄거나 어둠으로 불러내세요
+rescue_kas,4,after,0,,spawn,road_patrol:600:190|road_patrol:640:320|crossbowman:700:260,
+rescue_kas,5,clear,0.6,,hint,,
+rescue_kas,6,after,0,카스,free,715:240:rope,
+rescue_kas,7,after,0,미라벨,talk,,빚이 얼마지.
+rescue_kas,8,after,0,카스,talk,,목 하나.
+rescue_kas,9,after,0,미라벨,talk,,빚으로 묶지 않겠다. 떠나도 좋다.
+rescue_kas,10,after,0,카스,talk,,…문 열어 주고 안 잡는 건 처음이군. 해 뜨면 죽을 뻔했어. 밤이 낫지.
+rescue_kas,11,after,0,dh_dread,oath,,달아나던 적이 모두 3초 동안 그 자리에 굳습니다
+rescue_kas,12,after,0,,rule,ally_floor=0.3,
+rescue_kas,13,after,0,,spawn,road_patrol:560:170:dark:bell:hp0.5|road_patrol:530:250:dark:bell:hp0.5|road_patrol:570:340:dark:bell:hp0.5,
+rescue_kas,14,after,0,카스,say,,깼다! 종을 치러 간다!
+rescue_kas,15,after,0.9,dh_dread,learn,,{칸}번을 누르세요. 달아나던 순찰병이 모두 굳어요
+rescue_kas,16,after,0,,hint,,종에 닿기 전에 낚아채세요
+rescue_kas,17,after,0,카스,role,,
+rescue_kas,18,after,0.3,카스,say,,갈 데를 정했어. 저놈들 뒤.
+rescue_kas,19,clear,0.8,,rule,ally_floor=0,
+rescue_kas,20,after,0,카스,talk,,빚 때문에 매달리는 게 아니야. 장부를 봤거든.
+rescue_kas,21,after,0,미라벨,talk,,무슨 장부.
+rescue_kas,22,after,0,카스,talk,,그걸 말하면 진짜 목이 없어지지.
+rescue_kas,23,after,0,,end,,
+rescue_sera,1,after,0,제국 사냥꾼,talk,,마지막 한 장을 못 채웠지. 이번엔 네가 그 한 장이다.
+rescue_sera,2,after,0,세라,talk,,못 채운 게 아니라 안 채웠어요. 셈은 정확해요.
+rescue_sera,3,after,0,,hint,,횃불 든 자경단이 오두막을 뒤져요
+rescue_sera,4,after,0,,spawn,vigilante:620:200|vigilante:650:310,
+rescue_sera,5,after,8,,spawn,empire_scout:880:120:keep,
+rescue_sera,6,after,0,,hint,,추적자는 손이 지나간 자리에 횃불을 던져요. 같은 자리를 두 번 노리지 마세요
+rescue_sera,7,flares,2,세라,free,470:330:hide,
+rescue_sera,8,after,0,세라,shoot,,
+rescue_sera,9,after,0,,hint,,
+rescue_sera,10,after,0,세라,talk,,하나.
+rescue_sera,11,after,0,미라벨,talk,,네 목엔 얼마가 걸렸지.
+rescue_sera,12,after,0,세라,talk,,금화 마흔이요. 싸죠?
+rescue_sera,13,after,0,미라벨,talk,,여기선 아무도 값으로 세지 않는다.
+rescue_sera,14,after,0,세라,talk,,…그럼 저는 뭘 세요?
+rescue_sera,15,after,0,미라벨,talk,,화살이나 세.
+rescue_sera,16,after,0,세라,talk,,사람들은 저를 마흔으로 셌어요. 안 센 건 뱀파이어뿐이네요.
+rescue_sera,17,after,0,dh_snuff,oath,,켜진 횃불 하나를 눌러 끄고 지닌 피를 1 얻습니다
+rescue_sera,18,after,0,,rule,ally_floor=0.3,
+rescue_sera,19,after,0,,spawn,vigilante:640:180|vigilante:660:330,
+rescue_sera,20,after,0.6,dh_snuff,learn,,{칸}번을 누르고 횃불 든 자경단을 누르세요
+rescue_sera,21,after,0,,hint,,횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요
+rescue_sera,22,clear,0.8,,rule,ally_floor=0,
+rescue_sera,23,after,0,세라,talk,,"추적자 품에서 나온 종이예요. 창백한 여자. 이름은 비었고, 금화 오백."
+rescue_sera,24,after,0,미라벨,talk,,…못 그렸네.
+rescue_sera,25,after,0,세라,talk,,값은 안 셀게요.
+rescue_sera,26,after,0,,end,,
+rescue_elin,1,after,0,엘린,talk,,"가만히 계세요. …맥이 없으시네요. 괜찮아요, 흔한 일이에요."
+rescue_elin,2,after,0,미라벨,talk,,그건 환자가 아니야.
+rescue_elin,3,after,0,엘린,talk,,아까까지는 환자였어요.
+rescue_elin,4,after,0,엘린,glow,gold,
+rescue_elin,5,after,0.9,엘린,talk,,…사흘째 이래요.
+rescue_elin,6,after,0,,hint,,죽은 자에게는 피가 없어요. 지닌 피를 아껴 쓰세요
+rescue_elin,7,after,0,,spawn,ghoul:600:190|ghoul:660:260|ghoul:610:330,
+rescue_elin,8,blood,3,,hint,,
+rescue_elin,9,after,0,엘린,free,430:320:grave,
+rescue_elin,10,after,0,엘린,talk,,"손이 차고, 맥도 없으시네요. …아, 그쪽이시구나."
+rescue_elin,11,after,0,미라벨,talk,,수녀면 도망가야 하는 거 아닌가.
+rescue_elin,12,after,0,엘린,talk,,기도는 사흘을 했는데 아무도 안 왔어요. 당신은 왔고요.
+rescue_elin,13,after,0,엘린,talk,,병동에 환자들이 남아 있어요. 제가 두고 왔어요.
+rescue_elin,14,after,0,미라벨,talk,,데리러 가자. 이번엔 같이.
+rescue_elin,15,after,0,엘린,talk,,그럼 이거 쓰세요. 피는 병동에서도 나눠 썼어요. 살리는 데 쓰면 약이에요.
+rescue_elin,16,after,0,dh_oath,oath,,동료 한 명의 HP를 조금 받아 지닌 피를 3 채웁니다
+rescue_elin,17,after,0,엘린,glow,red,
+rescue_elin,18,after,0.9,엘린,talk,,…색이 바뀌었네요.
+rescue_elin,19,after,0,미라벨,talk,,싫으면 끄고.
+rescue_elin,20,after,0,엘린,talk,,따뜻하면 됐어요.
+rescue_elin,21,after,0,,rule,ally_floor=0.3,
+rescue_elin,22,after,0,,spawn,ghoul:620:180:hp0.7|ghoul:660:260:hp0.7|ghoul:620:340:hp0.7|wraith:700:300:hp0.7,
+rescue_elin,23,after,0.6,dh_oath,learn,,{칸}번을 누르고 빛나는 동료를 누르세요. 그 피로 지닌 피를 채워요
+rescue_elin,24,after,0.6,엘린,role,,
+rescue_elin,25,after,0,,hint,,피를 내준 동료는 엘린이 치료해요. 망령은 불빛 안에서만 잡혀요
+rescue_elin,26,clear,0.8,,rule,ally_floor=0,
+rescue_elin,27,after,0,엘린,talk,,오도 수도원 종이에요. …칠 사람이 없는데.
+rescue_elin,28,after,0,,end,,

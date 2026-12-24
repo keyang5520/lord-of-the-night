@@ -259,6 +259,11 @@ func snatch_block() -> String:
 	return "" if learning == "" or learning == "snatch" else "지금은 금색으로 빛나는 스킬을 쓰세요"
 
 
+## 달아나는 적을 진행표가 따로 움직이나 (구출 전투의 종, C-259). false = 보통대로
+func flee(_unit: DarkUnit, _dt: float) -> bool:
+	return false
+
+
 ## 낚아채기 한 번에 쓰러지는가
 func one_blow(target: DarkUnit) -> bool:
 	return rule.one_blow > 0.0 and not target.data.is_boss

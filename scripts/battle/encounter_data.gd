@@ -74,3 +74,7 @@ extends Resource
 @export var beats: DarkBeats = null
 ## 무대 왼쪽의 못 밝히는 어둠 폭 (불 꺼진 땅과 이웃한 자리 = 150, 8-1)
 @export var left_dark: float = 0.0
+## 강한 몹의 장치를 켬 (C-260, 새 이야기에서만) · 결전 3판에 함께 못 온 동료 id (성문 밖 목소리) · 10일 밤에 사연을 들어 준 동료 id
+@export var gimmicks: bool = false
+@export var absent: PackedStringArray = []
+@export var bond: String = ""

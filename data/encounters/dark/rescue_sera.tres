@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/kas.tres" id="m_kas"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/sera.tres" id="m_sera"]
+[ext_resource type="Resource" path="res://data/enemies/vigilante.tres" id="e_vigilante"]
+[ext_resource type="Resource" path="res://data/enemies/empire_scout.tres" id="e_empire_scout"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/battle/beats/rescue_sera.tres" id="b1"]
+
+[resource]
+script = ExtResource("1_s")
+title = "횃불 세는 궁수"
+enemy_level = 5
+enemy_hp_mult = 0.6
+enemy_atk_mult = 1.0
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bran"), ExtResource("m_kas"), ExtResource("m_sera")])
+party_levels = PackedInt32Array(5, 5, 5, 5)
+party_cards = PackedStringArray("dh_stroke|dh_veil|dh_whisper|dh_dread", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_vigilante"), ExtResource("e_empire_scout")])
+rules = ExtResource("r1")
+beats = ExtResource("b1")
+no_enrage = true
+stage = "rescue_sera"
+carried_blood = 6
+dark_kind = "rescue"

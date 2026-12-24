@@ -195,7 +195,8 @@ func _fill_chips() -> void:
 	if kind == "hunter":
 		var bonuses: Array[String] = t.night_bonuses()
 		var bonus_text: String = "밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)")
-		_chip("sword", "동료 %d / %d" % [run.hunter_list.size(), run.hunter_cap()], "동료 %d명 · 둘 수 있는 수 %d (길드)\n%s" % [run.hunter_list.size(), run.hunter_cap(), bonus_text], CozyTheme.INK, Callable()).name = "HunterCountChip"
+		var room: String = "동료 %d / %d" % [run.hunter_list.size(), run.hunter_cap()] if not run.oath_story else "동료 %d" % run.hunter_list.size()  # 새 이야기: 서약한 다섯은 길드 자리를 안 차지 (C-259)
+		_chip("sword", room, ("동료 %d명 · 둘 수 있는 수 %d (길드)\n%s" % [run.hunter_list.size(), run.hunter_cap(), bonus_text]) if not run.oath_story else "동료 %d명 (서약한 동료는 길드 자리를 차지하지 않음)\n%s" % [run.hunter_list.size(), bonus_text], CozyTheme.INK, Callable()).name = "HunterCountChip"
 		var going: int = run.hunter_party_ids().size()
 		var cap: int = maxi(run.hunter_slots(), 1 if run.prologue_bram() != "" else 0)
 		var level: int = run.guild_level()

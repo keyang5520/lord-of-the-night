@@ -1,7 +1,8 @@
 class_name DarkRescueRunner
 extends DarkBeatRunner
 ## 동료 구출 전투의 진행 (C-259): 앞 절반 싸움 → 갇힌 동료가 내려옴 → 약속 → 되찾은 스킬을 바로 써 봄 → 뒤 절반 → 끝.
-## 줄마다 「앞줄이 끝난 뒤」 when을 봄: after 초 · clear 적이 없는 채로 초 · out 거미줄 밖에 나온 적 수.
+## 줄마다 「앞줄이 끝난 뒤」 when을 봄: after 초 · clear 적이 없는 채로 초 · out 거미줄 밖에 나온 적 수 ·
+## flares 추적자가 던진 횃불 수 · blood 지닌 피가 이 아래.
 ## 대사 · 서약 · 배우기에서는 held가 차고, 화면 (DarkRescue)이 시간을 멈춘 뒤 go_on()을 부름. 화면이 없으면 (AI · 즉결 · 테스트) 다음 걸음에 저절로 넘어감.
 
 ## 거미줄 밖으로 다 안 나와도 이만큼 지나면 다음으로
@@ -10,6 +11,14 @@ const OUT_LIMIT: float = 8.0
 const PULL_SECONDS: float = 9.0
 ## 거미줄에 버티는 적 (nest)도 이만큼 지나면 스스로 내려옴 (지닌 피가 없어도 안 막히게)
 const NEST_LIMIT: float = 15.0
+## 횃불이 안 날아오거나 · 피가 안 줄어도 이만큼 지나면 다음으로
+const FLARE_LIMIT: float = 22.0
+const BLOOD_LIMIT: float = 40.0
+## 약속 전에는 안 쓰러지는 적 (keep)의 HP 바닥
+const KEEP_RATIO: float = 0.4
+## 종이 걸린 자리 · 닿는 거리. 종으로 달아나는 적 (bell)이 닿으면 의심이 한 번 오름
+const BELL := Vector2(850, 250)
+const BELL_REACH: float = 14.0
 
 ## 멈춰 있는 줄 ({} = 안 멈춤): talk · oath · learn
 var held: Dictionary = {}
@@ -24,6 +33,11 @@ var _pull_spot: Vector2 = Vector2.ZERO
 var _refund: int = 0
 ## 거미줄 안에서 버티는 적 → 버틴 초. 속삭임에 홀리면 풀림
 var _nest: Dictionary = {}
+## 약속 전에는 안 쓰러지는 적 · 종으로 달아나는 적 · 추적자가 던진 횃불 수 · 종이 울렸나
+var _kept: Array[DarkUnit] = []
+var _runners: Array[DarkUnit] = []
+var _flares: int = 0
+var rung: bool = false
 
 
 func _init(p_logic: DarkBattleLogic, beats: DarkBeats, enemies: Array[UnitData]) -> void:
@@ -56,6 +70,7 @@ func _listen() -> void:
 		logic.carried_blood = mini(logic.carried_blood + _refund, logic.dark.blood_max)  # 처음 한 번은 거저
 		_refund = 0
 		go_on())
+	logic.flare_thrown.connect(func(_from: Vector2, _to: Vector2) -> void: _flares += 1)
 
 
 func begin() -> void:
@@ -96,6 +111,10 @@ func _ready_for(row: Dictionary) -> bool:
 				if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not logic.in_web(unit.pos):
 					out += 1
 			return out >= mini(int(value), logic._foes_left()) or since >= OUT_LIMIT
+		"flares":
+			return _flares >= int(value) or since >= FLARE_LIMIT
+		"blood":
+			return logic.carried_blood <= int(value) or logic._foes_left() == 0 or since >= BLOOD_LIMIT
 	return since + 0.0001 >= value
 
 
@@ -121,6 +140,7 @@ func _do(row: Dictionary) -> void:
 				unit.talent_cd = logic.talent_cooldown(unit)  # 끌어내기는 진행표가 시킴 (pull_all)
 		"oath":  # who = 스킬 id, text = 되찾은 스킬 한 줄: 다섯째 칸에 들어옴 (이미 끼고 있으면 그대로)
 			held = row
+			_kept.clear()
 			var id: String = String(row.who)
 			if not logic.lord_skills.any(func(s: SkillData) -> bool: return s.id == id):
 				logic.lord_skills.append((load("res://data/skills/%s.tres" % id) as SkillData).upgraded_for(logic.lord_level))
@@ -140,6 +160,22 @@ func _do(row: Dictionary) -> void:
 				_puller.pull_cut = DarkRules.by_star_f(logic.dark.pull_cut, _puller.talent_star)
 				if first != null:
 					logic.role_used.emit(_puller, "pull", {"target": first})
+		"shoot":  # who가 날아오는 횃불을 쏴 떨굼 (세라)
+			var archer: DarkUnit = find(String(row.who))
+			for flare in logic.flares.filter(func(f: Dictionary) -> bool: return float(f.delay) > 0.0):
+				logic.flares.erase(flare)
+				if archer != null:
+					logic.role_used.emit(archer, "flare", {"at": (flare.from as Vector2).lerp(flare.pos, 0.5)})
+		"role":  # who가 제 재주를 바로 씀. 붙잡기는 종에 가장 가까운 적부터
+			var ally: DarkUnit = find(String(row.who))
+			if ally != null and ally.on_stage():
+				logic.use_role(ally, true)
+				if ally.talent == "grab":
+					for foe in _runners:
+						if foe.on_stage() and foe.fleeing and (ally.grab_target == null or foe.pos.x > ally.grab_target.pos.x):
+							ally.grab_target = foe
+		"glow":  # 보이는 것만 (엘린의 빛): 화면이 그림
+			pass
 		"learn":
 			held = row
 			learning = String(row.who)
@@ -191,7 +227,37 @@ func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 		elif flag == "nest":
 			unit.speed = 0.0
 			_nest[unit] = 0.0
+		elif flag == "dark":  # 횃불 없이 나온 빛잡이
+			unit.role = DarkTypes.Role.FIGHTER
+			unit.torch_radius = 0.0
+		elif flag == "keep":
+			_kept.append(unit)
+		elif flag == "bell":  # 종 쪽으로 달아남. 하나하나는 목격자가 아님
+			unit.fleeing = true
+			unit.coward_run = true
+			_runners.append(unit)
+	if unit.role == DarkTypes.Role.TRACKER:
+		unit.speed = logic.dark.tracker_speed
+		unit.post = logic.stage.tracker_spot
 	return unit
+
+
+## 종으로 달아나는 적: 무대 끝이 아니라 종까지. 하나라도 닿으면 종이 울려 의심이 한 번 오름 (전투는 그대로)
+func flee(unit: DarkUnit, dt: float) -> bool:
+	if not _runners.has(unit):
+		return false
+	logic._move_to(unit, BELL, dt, logic.dark.flee_speed_mult)
+	if unit.pos.distance_to(BELL) <= BELL_REACH:
+		unit.escaped = true
+		unit.fleeing = false
+		if logic.focus_target == unit:
+			logic.focus_target = null
+		if not rung:
+			rung = true
+			logic.witness_escaped += 1
+			logic.message.emit("종이 울렸다 — 의심 +%d" % logic.dark.witness_suspicion)
+		logic.escaped.emit(unit)
+	return true
 
 
 static func _point(text: String) -> Vector2:
@@ -212,10 +278,13 @@ func one_blow(_target: DarkUnit) -> bool:
 	return false
 
 
+## 약속 전에 추적자가 쓰러져 장면이 빠지지 않게 (keep) ·
 ## 갓 풀려난 동료가 배우기 전에 쓰러져 이야기가 끊기지 않게: ally_floor 규칙이 켜진 동안만
 func hold_unit(unit: DarkUnit) -> void:
 	if unit.is_ally() and rule.ally_floor > 0.0:
 		unit.hp = maxi(unit.hp, ceili(unit.data.max_hp * rule.ally_floor))
+	elif _kept.has(unit):
+		unit.hp = maxi(unit.hp, ceili(unit.data.max_hp * KEEP_RATIO))
 
 
 func hold_lord(_lord: BattleUnit) -> void:

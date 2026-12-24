@@ -22,6 +22,7 @@ levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 passives = Array[ExtResource("2_g35uu")]([ExtResource("3_5uxn1")])
 light_role = "boss"
+gimmick = "prayer"
 ai = 4
 tier = 2
 faction = "church"

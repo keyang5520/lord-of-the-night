@@ -26,6 +26,17 @@ extends Resource
 ## 밤의 서약 (C-228): 합류하면 영주가 돌려받는 스킬 id ("" = 없음) · 서약 장면에서 미라벨이 먼저 하는 약속 ("" = 대사 없이 스킬만)
 @export var oath_skill: String = ""
 @export var oath_promise: String = ""
+## 밤 구출 (C-259, 새 이야기만): 처음 나오는 밤 (0 = 구출 없음) · 밤 지도 자리 · 전투 이름 (핀) · 세바스의 알림 한 줄 · 약속에 대한 대답 ·
+## 못 구해 스스로 찾아왔을 때 첫마디 · 고정 특성 (TerritoryRules.hunter_traits). 전투는 data/encounters/dark/rescue_<이름>.tres
+@export var night_day: int = 0
+@export var night_site: String = ""
+@export var night_title: String = ""
+@export var night_hint: String = ""
+@export var oath_answer: String = ""
+@export var late_line: String = ""
+## 전투로 구한 다음 새벽의 대화 ("이름: 대사|이름: 대사", 비면 없음)
+@export var dawn_lines: String = ""
+@export var trait_id: String = ""
 ## ★5 감독 (masters.csv): 그 건물만 감독 · 어디서 오나 (pin 밤 핀 · contract 어둠의 상인 명인 계약서) · ★5 효과
 @export var fit: String = ""
 @export var source: String = "pin"

@@ -209,7 +209,7 @@ steps = Array[Dictionary]([{
 "title": "잿빛 송곳니"
 }, {
 "chapter": 4,
-"goal": "성으로 귀환",
+"goal": "성으로 귀환 (옆길 사냥은 하고 싶을 때만)",
 "id": "p_return2",
 "night": true,
 "reward": {},

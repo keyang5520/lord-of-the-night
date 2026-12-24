@@ -1002,6 +1002,8 @@ func _opening_check() -> void:
 		return
 	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene):
 		return
+	if _lord_menu != null and _lord_menu.status.visible and _lord_menu.status.mode == "armor":  # 만든 전용 아이템을 보는 중: 다음 안내는 닫은 뒤 (C-264)
+		return
 	var done: Array[Dictionary] = op.tick()
 	for line: String in op.take_messages():
 		_log(line)
@@ -1176,6 +1178,9 @@ func _check_reasons() -> void:
 	var rs: ReasonEvents = _t.reasons
 	if not rs.relic_queue.is_empty() and _calm():  # 유품 글 장면: 안내 · 메뉴를 보는 중엔 기다림 (C-231)
 		var lv: int = rs.relic_queue.pop_front()
+		if _run.oath_story and String(ReasonEvents.RELICS[lv]) == "relic_diary_last":  # 새 이야기 (C-260): 마지막 장은 1막 끝에서 읽음
+			_log("지하 창고에서 어머니의 일기를 다시 꺼냈습니다. 마지막 장은 젖어 붙어 있습니다. 세바스: 「말리는 데 며칠 걸리겠습니다, 아가씨.」")
+			return
 		_log("영주 집 %d레벨: 지하 창고에서 붉은달 성의 유품 — %s" % [lv, String(ReasonEvents.RELIC_NAMES.get(lv, ""))])
 		_play_story(load("res://data/scenes/%s.tres" % String(ReasonEvents.RELICS[lv])) as StoryScript, func() -> void: _refresh())
 		return
@@ -1520,7 +1525,7 @@ func _start_day() -> void:
 
 ## 오늘 밤 감찰관이 영주 집에 묵나 (C-030: 저녁 식사 · 사냥을 쉼)
 func _audit_stay() -> bool:
-	return String(_t.audit.result.get("night", "")) in ["dine", "rest"] and int(_t.audit.result.get("day", -1)) == _t.day
+	return String(_t.audit.result.get("night", "")) in ["dine", "rest", "cart"] and int(_t.audit.result.get("day", -1)) == _t.day
 
 
 # ── 18:00 · 저녁 · 밤 (C-068) ─────────────────────────
@@ -1703,6 +1708,8 @@ func _check_baron_envoy() -> void:
 	_talk = SebasDialog.new()
 	var lines: Array[String] = ["{worried} 아가씨, 동쪽에서 말 탄 사람이 왔습니다. 케일 남작의 문장을 달았군요.",
 		"[사자] 케일 남작님의 말씀이오. 이 마을은 본디 케일 남작령이다. 감찰청에 무단 정착과 도망 농노를 숨긴 죄로 고발했으니, 7일에 끝장날 줄 알라. 도망 농노도 돌려보내라."]
+	if _run.oath_story:  # C-260: 등불 이야기의 첫 씨앗
+		lines.append("[사자] 남작님께서는 이웃의 등불이 밤마다 꺼져 있는 것을 걱정하십니다.")
 	_talk.setup(lines, [{"name": "EnvoyPolite", "text": "정중히 돌려보낸다", "main": true}, {"name": "EnvoyBold", "text": "「병약한 영애」가 직접 나선다 (의심 +%d)" % _t.rules.audit_envoy_bold_suspicion, "main": false}])
 	_talk.chosen.connect(func(choice: String) -> void:
 		layer.queue_free()
@@ -2315,6 +2322,8 @@ func _plaza_screen() -> Vector2:
 
 ## ④ 갈림길 횃불이 켜짐 (창 없음). 낮에 갈림길 「예」로 빨리 감았으면 바로 출발
 func _open_gate() -> void:
+	if _baron_evening():  # 새 이야기 (C-260): 마지막 저녁 · 결전 준비를 먼저, 끝나면 다시 여기로
+		return
 	_dusk_busy = false
 	if not _portal_after_report:
 		_gate_flare_at = _people._time  # 횃불 화르륵 (C-253)
@@ -2324,6 +2333,38 @@ func _open_gate() -> void:
 		_portal_after_report = false
 		_leaving = true
 		_portal_go.call_deferred()
+
+
+var _prep_asked: int = 0
+
+
+## 해 질 녘의 남작 이야기 (C-260): 바르그를 이긴 뒤 첫 저녁 = 다 함께 먹는 저녁, 10일부터 = 결전 준비 고르기. 띄웠으면 true
+func _baron_evening() -> bool:
+	if not _run.oath_story or not RunState.hunt_on or _run.is_quiet_day():
+		return false
+	if BaronPlan.supper_due(_run):
+		_run.field_flags["supper12"] = true
+		_play_story(BaronScenes.supper(_run), _open_gate)
+		return true
+	if _prep_asked == _t.day or not BaronPlan.prep_due(_run):
+		return false
+	_prep_asked = _t.day
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var panel := BaronPrepPanel.new()
+	panel.setup(BaronPlan.bond_list(_run))
+	_cutscene = panel
+	panel.done.connect(func(pick: String) -> void:
+		layer.queue_free()
+		_cutscene = null
+		if pick != "":
+			BaronPlan.pick_prep(_run, pick)
+			for line: String in BaronPlan.pick_lines(pick):
+				_log(line)
+		_open_gate())
+	layer.add_child(panel)
+	return true
 
 
 ## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날
@@ -2708,10 +2749,33 @@ func _dawn_lines() -> Array[String]:
 
 ## 새벽 순서: 결산 창 (C-186) → 알현. 갈림길에 온 사람은 창이 다 닫힌 뒤 종이 알림 (C-220)
 func _after_dawn() -> void:
+	if _play_late_oath():
+		return
 	_ledger_ui.show_ledger(func() -> void:
 		_run.dawn_pending = false
 		_t.gate.open_today()
 		_show_audience())
+
+
+## 밤에 못 구한 동료가 새벽에 찾아옴 (C-259): 결산 창 전에 서약 장면부터, 한 사람씩. 틀었으면 true
+func _play_late_oath() -> bool:
+	if _run.oath_scenes.is_empty() or GameState.test_auto:
+		return false
+	var named: String = _run.oath_scenes[0]
+	if not _run.rescue_late.has(named):
+		return false
+	var layer := CanvasLayer.new()
+	layer.layer = 45
+	add_child(layer)
+	var scene: OathScene = OathScene.oath(named, _run.oath_done.size() - _run.oath_scenes.size() + 1, true)
+	_cutscene = scene  # 떠 있는 동안 영지 시계 · 안내가 멈춤
+	scene.finished.connect(func() -> void:
+		_run.oath_scenes.pop_front()
+		_cutscene = null
+		layer.queue_free()
+		_after_dawn())
+	layer.add_child(scene)
+	return true
 
 
 func _loot_label(key: String, amount: int) -> String:
@@ -3741,9 +3805,21 @@ func _exclusive_section() -> void:
 		button.pressed.connect(func() -> void:
 			if _run.craft_exclusive(data):
 				_log("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
+				_refresh()
+				_show_exclusive(data)
+				return
 			_refresh())
 		_side.add_child(button)
 		_side_label("  " + data.effect, 12)
+
+
+## 방금 만든 전용 아이템이 끼워진 것을 보여 줌 (C-264): 주인의 상태창을 「전용」 칸으로 열고 그 칸에 빛줄기
+func _show_exclusive(data: ExclusiveData) -> void:
+	for h: Dictionary in _run.hunter_list:
+		if String(h.get("named", "")) == data.owner:
+			_lord_menu.open_gear(String(h.id), "armor")
+			_lord_menu.status.stage.beam("armor")
+			return
 
 
 ## 16px 그림을 정확히 2배로 (단추 안에서 글자보다 작아 보이지 않게)

@@ -1,7 +1,7 @@
 class_name DarkRescue
 extends Control
 ## 동료 구출 전투 (C-259)의 화면: 전투 화면 (DarkBattleScene) 위에 한 겹.
-## 규칙은 DarkRescueRunner, 여기서는 멈춘 동안의 대사 · 서약 (등 + 되찾은 스킬) · 부를 적 가리키기 · 매달린 고치만.
+## 규칙은 DarkRescueRunner, 여기서는 멈춘 동안의 대사 · 서약 (등 + 되찾은 스킬) · 부를 적 가리키기 · 기다리는 동료의 모습만.
 ## 웹으로 치면 게임 캔버스 위의 대화 모달. 클릭 · Space · Enter = 다음, Esc · 「건너뛰기」 = 이어지는 대사를 한꺼번에 넘김.
 ## 고치는 임시 도형 (그림은 C-261 몫)
 
@@ -14,6 +14,14 @@ const BIG: float = 1.5
 const LORD: String = "미라벨"
 const SILK := Color("d9d6e6")
 const SILK_LOW := Color("8f8aa6")
+const WOOD := Color("5a4436")
+const WOOD_LOW := Color("32262a")
+const STONE := Color("5d6072")
+const STONE_LOW := Color("34364a")
+const GLOW_GOLD := Color("f2cf7a")
+const GLOW_RED := Color("e04a5c")
+## 엘린의 빛이 켜졌다 꺼지는 초
+const GLOW_SECONDS: float = 1.4
 
 var scene: DarkBattleScene
 var runner: DarkRescueRunner
@@ -25,9 +33,14 @@ var _shown: float = 0.0
 var _t: float = 0.0
 var _oath: OathScene = null
 var _skip: Button
-## 갇힌 동료 이름 → 고치가 매달린 무대 자리 · 떨어지기 시작한 뒤 지난 초 (-1 = 아직 매달림)
+## 기다리는 동료 이름 → 무대 자리 · 풀려난 뒤 지난 초 (-1 = 아직) · 모습 (cocoon 고치 · rope 밧줄 · hide 오두막 뒤 · grave 무덤 곁) · 그림
 var _hung: Dictionary = {}
 var _drop: Dictionary = {}
+var _looks: Dictionary = {}
+var _figures: Dictionary = {}
+## 엘린의 빛: 켜진 뒤 지난 초 (-1 = 없음) · 색
+var _glow: float = -1.0
+var _glow_color: Color = GLOW_GOLD
 
 
 func _init(p_scene: DarkBattleScene) -> void:
@@ -40,6 +53,9 @@ func _init(p_scene: DarkBattleScene) -> void:
 		if String(row["do"]) == "free":
 			_hung[String(row.who)] = DarkRescueRunner._point(row.args[0])
 			_drop[String(row.who)] = -1.0
+			var look: String = String(row.args[0]).get_slice(":", 2)
+			_looks[String(row.who)] = look if look != "" and String(row.args[0]).count(":") > 1 else "cocoon"
+			_figures[String(row.who)] = DarkActor.new(String(OathScene.ACTORS.get(DarkBattleScene.FACE_BY_NAME.get(row.who, ""), "")))
 	runner.beat.connect(_on_beat)
 
 
@@ -92,6 +108,9 @@ func _on_beat(id: String, row: Dictionary) -> void:
 				_open_oath(String(row.who), String(row.text))
 		"learn":
 			scene._cancel_aim()
+		"glow":
+			_glow = 0.0
+			_glow_color = GLOW_RED if row.args[0] == "red" else GLOW_GOLD
 		"spawn":  # 이름을 따로 단 적 (어미 거미)은 크게
 			for unit in scene._logic.stage_units:
 				var who: DarkActor = scene._stage_view.actor(unit) if String(row.args[0]).contains("name=%s" % unit.data.display_name) else null
@@ -122,6 +141,8 @@ func _open_oath(skill_id: String, line: String) -> void:
 
 ## 이 전투 전에 맺은 서약 수. 시험판 (런 없음)은 같이 온 동료 수
 func _oaths_before() -> int:
+	if scene._in_night():
+		return GameState.run.oath_done.size()
 	var count: int = 0
 	for unit in scene._logic.stage_units:
 		if unit.is_ally() and not _hung.has(unit.get_display_name()):
@@ -175,6 +196,8 @@ func _process(delta: float) -> void:
 	for named: String in _drop:
 		if float(_drop[named]) >= 0.0:
 			_drop[named] = float(_drop[named]) + delta
+	if _glow >= 0.0:
+		_glow = _glow + delta if _glow < GLOW_SECONDS else -1.0
 	mouse_filter = Control.MOUSE_FILTER_STOP if _talking() else Control.MOUSE_FILTER_IGNORE
 	_skip.visible = _talking()
 	_skip.position = _talk_box().position + Vector2(_talk_box().size.x - _skip.size.x, -_skip.size.y - 6.0)
@@ -204,7 +227,9 @@ func _slot_of(skill_id: String) -> int:
 func result_tip() -> String:
 	var who: String = " · ".join(PackedStringArray(_hung.keys()))
 	if scene._logic.get_result() == BattleOutcome.Result.VICTORY:
-		return "%s 함께 성으로 갑니다." % BattleTypes.josa(who, "이", "가")
+		return "%s 새벽까지 함께합니다. 더 싸워도, 힘들면 바로 성으로 돌아가도 됩니다." % BattleTypes.josa(who, "이", "가")
+	if scene._in_night():
+		return "%s 아직 버티고 있어요. 내일 밤 다시 가거나, 기다리면 스스로 찾아와요." % BattleTypes.josa(who, "은", "는")
 	return "%s 구하지 못했어요. 「다시 사냥」으로 처음부터 해 볼 수 있어요." % BattleTypes.josa(who, "을", "를")
 
 
@@ -261,38 +286,139 @@ func _draw_lesson() -> void:
 		draw_set_transform(scene._skill_buttons[slot].global_position - global_position)
 		DarkHud.glow(self, 0, 0, 51, 60, DarkHud.GOLD)
 		draw_set_transform(Vector2.ZERO)
-	var target: DarkUnit = lure_target()
-	if target == null:
-		return
 	var view: DarkStageView = scene._stage_view
 	var origin: Vector2 = view.global_position - global_position
-	var from: Vector2 = origin + view.to_view(view.seat(target)) - Vector2(0.0, 18.0)
-	var out: Vector2 = target.pos
-	while scene._logic.in_web(out):
-		out.x -= 10.0
-	var to: Vector2 = Vector2((origin + view.to_view(out - Vector2(60.0, 0.0))).x, from.y)
-	draw_arc(from, 38.0 + sin(_t * 5.0) * 3.0, 0.0, TAU, 40, DarkHud.GOLD, 3.0)
-	draw_dashed_line(from - Vector2(44.0, 0.0), to, Color(DarkHud.GOLD, 0.75), 3.0, 14.0)
-	for side: float in [-2.6, 2.6]:
-		draw_line(to, to + Vector2.LEFT.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
-
-
-## 속삭임으로 부를 적: 거미줄 안에서 영주 쪽에 가장 가까운 적. 없으면 null
-func lure_target() -> DarkUnit:
-	var best: DarkUnit = null
-	for unit in scene._logic.stage_units:
-		if not unit.is_ally() and unit.on_stage() and unit.can_be_lured() and scene._logic.in_web(unit.pos) and (best == null or unit.pos.x < best.pos.x):
-			best = unit
-	return best
-
-
-## 매달린 고치 (DarkStageView가 몸보다 먼저 부름): 나뭇가지에서 내려온 실 + 꿈틀대는 고치. 풀려나면 찢어져 떨어짐
-func draw_on_stage(view: DarkStageView) -> void:
-	var d: float = view.dot()
-	for named: String in _hung:
-		var gone: float = float(_drop[named])
-		if gone >= DROP_SECONDS:
+	for target in lesson_targets():
+		var from: Vector2 = origin + view.to_view(view.seat(target)) - Vector2(0.0, 18.0)
+		draw_arc(from, 38.0 + sin(_t * 5.0) * 3.0, 0.0, TAU, 40, DarkHud.GOLD, 3.0)
+		if runner.learning != "dh_whisper":
 			continue
+		var out: Vector2 = target.pos
+		while scene._logic.in_web(out):
+			out.x -= 10.0
+		var to: Vector2 = Vector2((origin + view.to_view(out - Vector2(60.0, 0.0))).x, from.y)
+		draw_dashed_line(from - Vector2(44.0, 0.0), to, Color(DarkHud.GOLD, 0.75), 3.0, 14.0)
+		for side: float in [-2.6, 2.6]:
+			draw_line(to, to + Vector2.LEFT.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
+
+
+## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 = 횃불 든 적 · 서약의 잔 = 피를 내줄 동료
+func lesson_targets() -> Array[DarkUnit]:
+	var logic: DarkBattleLogic = scene._logic
+	var out: Array[DarkUnit] = []
+	if runner.learning == "dh_oath":
+		out.append(logic._oath_giver(null))
+	for unit in logic.stage_units:
+		if unit.is_ally() or not unit.on_stage():
+			continue
+		match runner.learning:
+			"dh_whisper":  # 영주 쪽에 가장 가까운 하나
+				if unit.can_be_lured() and logic.in_web(unit.pos):
+					if out.is_empty():
+						out.append(unit)
+					elif unit.pos.x < out[0].pos.x:
+						out[0] = unit
+			"dh_dread":
+				if unit.fleeing:
+					out.append(unit)
+			"dh_snuff":
+				if unit.torch_radius > 0.0 and unit.torch_off <= 0.0:
+					out.append(unit)
+	out.erase(null)
+	return out
+
+
+## 몸보다 먼저 그리는 것 (DarkStageView가 부름): 종 · 기다리는 동료와 그 자리의 물건. 모두 임시 도형
+func draw_on_stage(view: DarkStageView) -> void:
+	if runner.rows.any(func(row: Dictionary) -> bool: return row["do"] == "spawn" and "|".join(row.args).contains(":bell")):
+		_draw_bell(view)
+	for named: String in _hung:
+		match String(_looks[named]):
+			"cocoon":
+				_draw_cocoon(view, named)
+			"rope":
+				_draw_gallows(view, named)
+			"hide":
+				_draw_hut(view, named)
+			"grave":
+				_draw_graves(view, named)
+		if _glow >= 0.0:
+			var fade: float = sin(PI * _glow / GLOW_SECONDS)
+			for ring in 5:
+				view.draw_circle(view._foot(_hung[named]) - Vector2(0, 28.0) * view.dot(), (14.0 + ring * 13.0) * view.dot(), Color(_glow_color, 0.13 * fade))
+
+
+## 아직 안 풀려난 동료의 서 있는 모습
+func _draw_figure(view: DarkStageView, named: String, at: Vector2, tint: Color) -> void:
+	if float(_drop[named]) >= 0.0:
+		return
+	var who: DarkActor = _figures[named]
+	who.t = _t
+	who.face = -1
+	if who.tex != null:
+		view._draw_actor(who, at, tint, false)
+
+
+func _draw_bell(view: DarkStageView) -> void:
+	var d: float = view.dot()
+	var foot: Vector2 = view._foot(DarkRescueRunner.BELL)
+	var swing: float = sin(_t * 14.0) * 5.0 if runner.rung else 0.0
+	view.draw_rect(Rect2(foot + Vector2(-13, -52) * d, Vector2(4, 52) * d), WOOD)
+	view.draw_rect(Rect2(foot + Vector2(9, -52) * d, Vector2(4, 52) * d), WOOD)
+	view.draw_rect(Rect2(foot + Vector2(-16, -56) * d, Vector2(32, 5) * d), WOOD)
+	var top: Vector2 = foot + Vector2(swing * 0.3, -50.0) * d
+	view.draw_colored_polygon(PackedVector2Array([top + Vector2(-3, 0) * d, top + Vector2(3, 0) * d, top + Vector2(8.0 + swing, 17.0) * d, top + Vector2(-8.0 + swing, 17.0) * d]), Color("a8843e"))
+	view.draw_circle(top + Vector2(swing * 1.4, 18.0) * d, 2.5 * d, Color("5c4420"))
+
+
+## 교수대: 기둥 · 가로대 · 목에 걸린 밧줄. 풀려나면 밧줄이 끊어져 흔들림
+func _draw_gallows(view: DarkStageView, named: String) -> void:
+	var d: float = view.dot()
+	var foot: Vector2 = view._foot(_hung[named])
+	var free: bool = float(_drop[named]) >= 0.0
+	view.draw_rect(Rect2(foot + Vector2(22, -92) * d, Vector2(6, 92) * d), WOOD)
+	view.draw_rect(Rect2(foot + Vector2(-8, -96) * d, Vector2(40, 6) * d), WOOD)
+	view.draw_line(foot + Vector2(24, -74) * d, foot + Vector2(6, -91) * d, WOOD_LOW, 4.0 * d)
+	view.draw_rect(Rect2(foot + Vector2(-16, -3) * d, Vector2(50, 6) * d), WOOD_LOW)
+	_draw_figure(view, named, _hung[named], Color.WHITE)
+	var rope := Color("c9b08a")
+	if free:
+		view.draw_line(foot + Vector2(0, -90) * d, foot + Vector2(sin(_t * 3.0) * 5.0, -72.0) * d, rope, 2.0 * d)
+	else:
+		view.draw_line(foot + Vector2(0, -90) * d, foot + Vector2(0, -42) * d, rope, 2.0 * d)
+		view.draw_arc(foot + Vector2(0, -38) * d, 5.0 * d, 0.0, TAU, 14, rope, 2.0 * d)
+
+
+## 사냥꾼 오두막: 세라가 처마 그늘에 서 있음
+func _draw_hut(view: DarkStageView, named: String) -> void:
+	var d: float = view.dot()
+	var foot: Vector2 = view._foot(_hung[named])
+	view.draw_rect(Rect2(foot + Vector2(-34, -52) * d, Vector2(68, 50) * d), WOOD_LOW)
+	for i in 4:
+		view.draw_line(foot + Vector2(-34, -42.0 + i * 11.0) * d, foot + Vector2(34, -42.0 + i * 11.0) * d, Color(WOOD, 0.45), 1.5 * d)
+	view.draw_colored_polygon(PackedVector2Array([foot + Vector2(-42, -50) * d, foot + Vector2(0, -80) * d, foot + Vector2(42, -50) * d]), WOOD)
+	view.draw_rect(Rect2(foot + Vector2(-11, -38) * d, Vector2(22, 36) * d), Color("15101c"))
+	_draw_figure(view, named, _hung[named], Color(0.5, 0.52, 0.66))
+
+
+## 무덤 셋 곁의 엘린
+func _draw_graves(view: DarkStageView, named: String) -> void:
+	var d: float = view.dot()
+	var foot: Vector2 = view._foot(_hung[named])
+	for one: Vector2 in [Vector2(-38, -6), Vector2(34, -12), Vector2(56, 6)]:
+		var at: Vector2 = foot + one * d
+		view.draw_rect(Rect2(at + Vector2(-8, -20) * d, Vector2(16, 20) * d), STONE_LOW)
+		view.draw_circle(at + Vector2(0, -20) * d, 8.0 * d, STONE_LOW)
+		view.draw_rect(Rect2(at + Vector2(-6, -19) * d, Vector2(11, 18) * d), STONE)
+		view.draw_circle(at + Vector2(-0.5, -19) * d, 5.6 * d, STONE)
+	_draw_figure(view, named, _hung[named], Color(0.75, 0.75, 0.88))
+
+
+## 매달린 고치: 나뭇가지에서 내려온 실 + 꿈틀대는 고치. 풀려나면 찢어져 떨어짐
+func _draw_cocoon(view: DarkStageView, named: String) -> void:
+	var d: float = view.dot()
+	var gone: float = float(_drop[named])
+	if gone < DROP_SECONDS:
 		var foot: Vector2 = view._foot(_hung[named])
 		var fall: float = clampf(gone / DROP_SECONDS, 0.0, 1.0) if gone >= 0.0 else 0.0
 		var sway: float = sin(_t * 1.7) * 3.0 + (sin(_t * 23.0) * 1.5 if fmod(_t, 3.2) < 0.5 else 0.0)

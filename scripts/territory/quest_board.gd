@@ -49,6 +49,8 @@ var stage_of: Callable = Callable()
 ## 끝낸 의뢰의 난이도 기본 보상 · 런이 할 일 (C-141 6장): on_reward.call(grade, 제목, 고유 보상 {}) → 문장 ("" = 없음)
 var on_reward: Callable = Callable()
 var room_check: Callable = Callable()
+## 쪽지로 안 오고 밤 지도에서만 구하는 사람인가 (hunters.csv id → bool, C-259 새 이야기)
+var night_only: Callable = Callable()
 
 static var _all: Array[QuestData] = []
 
@@ -584,12 +586,16 @@ const BRANN_NOTE: String = "rc_h_brann"
 
 ## 브란의 쪽지를 걸 때인가: 길드가 서 있고, 아직 안 데려왔고, 손님방이 비었음
 func _brann_due() -> bool:
+	if night_only.is_valid() and night_only.call("h_brann"):
+		return false
 	if recruit_gone.has(BRANN_NOTE) or data(BRANN_NOTE) == null or not recruit_active.is_empty():
 		return false
 	return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "hunters_guild" and int(b.days_left) == 0)
 
 
 func _recruit_can_offer(q: QuestData, stars: Array) -> bool:
+	if night_only.is_valid() and night_only.call(String(recruit_info(q).get("named", ""))):
+		return false
 	if RunState.named_only() and not recruit_gone.has(q.id) and t.day >= q.day_from:
 		var who: Dictionary = recruit_info(q)
 		if String(who.get("kind", "")) == "hunter":  # 밤 동료는 이름 있는 1막 다섯뿐 (C-203 4-1): 무작위 · 뒤 막 동료 쪽지는 안 걸림. 단계는 hunters.csv note_stage

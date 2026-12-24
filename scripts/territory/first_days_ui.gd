@@ -403,17 +403,22 @@ func show_refugees() -> void:
 
 # ── ⑳ 제국 감찰 (day-play.md 12장, C-209): 지도 위 연출로 시작해 연출로 끝남 ──
 
+## 새 이야기에서는 남작이 함께 옴 (C-260)
+func _new_audit() -> AuditScene:
+	return BaronAuditScene.new(scene, _t) if GameState.run != null and GameState.run.oath_story else AuditScene.new(scene, _t)
+
+
 ## 7일 18:00: 오토 도착 → 신분 확인 → 장부 · 마을 → 밤 고르기 → (저녁 식사)
 func show_audit(then: Callable) -> void:
 	scene._report_box.visible = false
-	_audit_scene = AuditScene.new(scene, _t)
+	_audit_scene = _new_audit()
 	scene.play_map_scene(_audit_scene.arrive(), then)
 
 
 ## 8일 아침: 등급 → 이름 짓기 / 아침 식사 → 오토가 떠남
 func show_grade() -> void:
 	scene._report_box.visible = false
-	_audit_scene = AuditScene.new(scene, _t)
+	_audit_scene = _new_audit()
 	scene.play_map_scene(_audit_scene.farewell(), func() -> void: pass)
 
 

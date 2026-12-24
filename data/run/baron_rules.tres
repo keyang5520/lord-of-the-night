@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BaronRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/baron_rules.gd" id="1_b"]
+
+[resource]
+script = ExtResource("1_b")
+preps = {
+"bond": {
+"enemies": "",
+"level": 6,
+"mult": [0.6, 0.75],
+"site": ""
+},
+"powder": {
+"enemies": "dwarf_shield|powder_bandit|road_patrol",
+"level": 6,
+"mult": [0.6, 0.75],
+"site": "n_t4"
+},
+"wolf": {
+"enemies": "ghoul|bat_swarm|ghoul",
+"level": 6,
+"mult": [0.65, 0.8],
+"site": "w_t8"
+}
+}
+bond_spots = {
+"h_bram": ["w_t8", "wolf|sigil_wolf|wolf"],
+"h_brann": ["e_t3", "bandit_raider|bandit_archer|bandit_raider"],
+"h_elin": ["s_t3", "ghoul|wraith|ghoul"],
+"h_kas": ["e_t4", "road_patrol|crossbowman|road_patrol"],
+"h_sera": ["w_t6", "bandit_raider|wolf|wolf"]
+}

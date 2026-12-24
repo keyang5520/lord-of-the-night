@@ -4,7 +4,8 @@ class_name DialogBox
 ## 웹으로 치면 캔버스에 그리는 공용 함수 모음 (노드가 아님): 그리는 쪽 Control의 _draw()에서 부름.
 
 const BAR_H: float = 56.0
-const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람", "otto": "감찰관 오토", "luka": "서기 루카"}
+const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람", "otto": "감찰관 오토", "luka": "서기 루카", "baron": "케일 남작",
+	"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈"}
 ## 대화창 (도트 초상, 달밤의 성채 색): 아래 넓은 상자 · 초상이 상자 위로 섬 · 이름표는 초상 아래
 const BOX_H: float = 132.0
 const BOX_MARGIN: float = 56.0  # 상자 왼 · 오른 여백

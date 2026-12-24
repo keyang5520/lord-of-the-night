@@ -19,6 +19,7 @@ var _choices: HBoxContainer
 ## 엔딩을 끝까지 봄 (field_flags, C-224)
 const SEEN_FLAG: String = "act1_ending_seen"
 var _again: Button
+var _lamp: GateLampArt
 
 
 func _ready() -> void:
@@ -40,7 +41,7 @@ func _ready() -> void:
 ## 넘겨 볼 글. 남작 처리를 이미 골랐으면 (보다가 끈 저장) 다시 묻지 않음
 func _read_lines() -> void:
 	var run: RunState = GameState.run
-	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0)
+	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0, run != null and run.oath_story)
 	var chosen: String = _baron_choice()
 	var at: int = _lines.find(EndingText.CHOICE)
 	if at >= 0 and chosen != "":
@@ -137,10 +138,25 @@ func _show() -> void:
 	var line: String = _lines[_index] if _index < _lines.size() else ""
 	var choosing: bool = line == EndingText.CHOICE
 	_text.text = EndingText.CHOICE_PROMPT if choosing else line
+	_show_lamp(EndingText.lamp_of(line))
 	_choices.visible = choosing
 	_next.visible = not choosing
 	var last: bool = _index >= _lines.size() - 1
 	_next.text = ("메뉴로" if _won else "메뉴로 (1막 처음부터)") if last else "▶"
+
+
+## 성문 등 그림 (C-260): 제목과 글 사이
+func _show_lamp(look: String) -> void:
+	if is_instance_valid(_lamp):
+		_lamp.queue_free()
+	_lamp = null
+	_text.custom_minimum_size.y = 160.0 if look == "" else 70.0  # 그림이 있으면 글 칸을 줄여 버튼이 화면 안에 남게
+	if look == "":
+		return
+	_lamp = GateLampArt.new(look)
+	_lamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_text.get_parent().add_child(_lamp)
+	_text.get_parent().move_child(_lamp, _text.get_index())
 
 
 ## 케일 남작 처리 (C-132): 고른 것을 런에 남기고 (2막에 흔적) 그 뒷글로 바꿔 보임

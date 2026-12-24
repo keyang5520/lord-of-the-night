@@ -1,0 +1,181 @@
+class_name BaronAuditScene
+extends AuditScene
+## 새 이야기의 7일 저녁 (C-260 2장): 감찰관의 마차 뒤로 케일 남작이 꺼지지 않는 등불을 들고 옴.
+## 신분 확인 · 장부 · 마을은 AuditScene 그대로. 밤에는 식탁에서 속인다 / 남작의 마차를 뒤진다 / 일찍 잔다. 셋 다 8일로 이어짐.
+## 남긴 깃발 (field_flags): audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 남작에게 되물음
+
+const DIARY: String = "미라벨의 일기: 「저 등불을 어디서 봤지.」"
+## 마차에서 뒤질 곳: 깃발 · 버튼 · 본 것
+const CART: Array[Dictionary] = [
+	{"id": "orders", "name": "CartBag", "text": "가방을 연다", "find": "접힌 명령서 한 장. 「8일 밤, 잿불령 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
+	{"id": "powder", "name": "CartFloor", "text": "바닥을 살핀다", "find": "판자 틈에 검은 가루. 화약입니다. 큰길 쪽 진흙도 묻어 있습니다.", "gain": "세바스가 그 길목에 덫을 놓아 두겠답니다. (8일 밤 덫 2개)"},
+	{"id": "lamp", "name": "CartLamp", "text": "등불을 가까이서 본다", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "붉은달. 우리 집 문장입니다."},
+]
+
+
+func _flags() -> Dictionary:
+	return GameState.run.field_flags
+
+
+func _kas() -> bool:
+	return GameState.run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_kas")
+
+
+## 문 앞에 섬 + 남작
+func _stand(with_guests: bool) -> Array:
+	var steps: Array = super(with_guests)
+	if with_guests and not bool(_t.audit.result.get("done", false)):  # 8일 아침에는 남작의 마차가 먼저 떠나고 없음
+		steps.append({"do": "actor", "id": "baron", "at": _baron_spot(), "sprite": "baron"})
+	return steps
+
+
+func _baron_spot() -> Vector2:
+	return _spot([Vector2(-1.4, 2.6), Vector2(-1.4, 3.4), Vector2(0, 4.2), Vector2(2.4, 3.0)])
+
+
+func arrive() -> CutsceneData:
+	var d: CutsceneData = super()
+	_t.audit.result["baron"] = ""
+	var at: int = 0
+	while at < d.steps.size() and not (String(d.steps[at].do) == "say" and String(d.steps[at].who) == "luka"):
+		at += 1
+	var steps: Array = d.steps.slice(0, at + 1)
+	steps.append_array(_baron_comes())
+	steps.append_array(d.steps.slice(at + 1))
+	d.steps = steps
+	return d
+
+
+func _baron_comes() -> Array:
+	var inward: Array = _road.duplicate()
+	inward.reverse()
+	inward = inward.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 3.4)
+	inward.append(_baron_spot())
+	return [{"do": "caption", "text": "마차가 한 대 더 섭니다"},
+		{"do": "actor", "id": "baron", "at": inward[0], "sprite": "baron"},
+		{"do": "walk", "id": "baron", "path": inward, "follow": false},
+		{"do": "caption", "text": ""},
+		_say("baron", "베르톨트 케일이오. 이웃이 될지도 모르는 분인데, 얼굴은 봐야지."),
+		_say("", "바람이 붑니다. 남작이 든 등불은 흔들리지 않습니다."),
+		_say("baron", "기사단에서 받은 귀한 등입니다. 어떤 바람에도 안 꺼지지요."),
+		{"do": "panel", "build": _lamp_panel.bind("gold", "받침에 문장이 있던 자리가 긁혀 나가 있습니다.")},
+		_say("mirabel", "콜록… 참, 따뜻해 보이네요.", "cough"),
+		_say("baron", "이런 깊은 숲에서 길을 찾는 건 제 특기였지요."),
+		_say("", "미라벨은 아무 대답도 하지 않습니다.")]
+
+
+func _lamp_panel(box: VBoxContainer, done: Callable, look: String, text: String) -> void:
+	box.add_child(GateLampArt.new(look))
+	var l: Label = _label(box, text, 15, CozyTheme.INK)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_next(box, done)
+
+
+func _tour(res: Dictionary) -> Array:
+	return [{"do": "leave", "id": "baron"}] + super(res)
+
+
+# ── 밤 고르기 ─────────────────────────────────────────
+
+func _night_options() -> Array:
+	var audit: AuditLogic = _t.audit
+	var r: BaronRules = BaronPlan.rules()
+	return [
+		{"name": "NightDine", "text": "식탁에서 속인다: 질문 셋에 답합니다 (밤 점수 최대 20 · 서툰 답은 의심)", "on": func() -> Array:
+			audit.choose_night("dine")
+			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + _question(0)},
+		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 셋 중 %s 곳 (한 곳마다 %d%% 들킴 · 의심 +%d)" % ["세" if _kas() else "두", roundi(_t.rules.audit_sneak_caught * 100.0), r.cart_suspicion], "on": func() -> Array:
+			_log(audit.choose_night("cart"))
+			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
+			if _kas():
+				steps.append(_say("h_kas", "마부는 내가 재워 뒀어. 천천히 봐."))
+			return steps + _search([])},
+		{"name": "NightRest", "text": "일찍 잔다: 아무 일도 없습니다 (다음 밤 영주 최대 HP +%d%%)" % r.sleep_hp_pct, "on": func() -> Array:
+			var line: String = audit.choose_night("rest")
+			GameState.run.pending_hp_penalty -= r.sleep_hp_pct
+			_log(line)
+			return [{"do": "tone", "color": NIGHT}] + _go_in() + [_say("mirabel", "콜록… 저는 먼저 누울게요.", "cough"), _say("", "세바스가 손님방 문을 하나씩 닫습니다.")] + _part()},
+	]
+
+
+## 손님들이 집 안으로
+func _go_in() -> Array:
+	var steps: Array = [{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false}]
+	for id: String in ["otto", "luka", "baron", "sebas", "mirabel"]:
+		steps.append({"do": "leave", "id": id})
+	return steps
+
+
+## 세 갈래가 모이는 끝: 남작의 마차가 먼저 떠나고, 미라벨은 창가에서 등불을 봄
+func _part() -> Array:
+	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
+	_t._day_report.append(DIARY)
+	_log(DIARY)
+	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron"},
+		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
+		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
+		_say("mirabel", "…저 등불을 어디서 봤지."), {"do": "caption", "text": ""}]
+
+
+# ── 식탁 ──────────────────────────────────────────────
+
+## 오토의 질문 둘은 AuditScene 그대로, 셋째는 남작이 물음
+func _question(i: int) -> Array:
+	if i < 2:
+		return super(i)
+	if i > 2:
+		_log("오토와 남작과 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
+		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."
+		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
+		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka)] + _part()
+	var r: BaronRules = BaronPlan.rules()
+	var steps: Array = [_say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
+	if _kas():
+		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
+	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 붉은달 성이 불타던 밤, 영애께서는 어디 계셨습니까?", "options": [
+		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」", "on": func() -> Array:
+			_t.audit.answer_baron("safe", 0)
+			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough"), _say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
+		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」 (의심 +%d)" % r.odd_suspicion, "on": func() -> Array:
+			_t.audit.answer_baron("odd", r.odd_suspicion)
+			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다.")] + _question(3)},
+		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (의심 +%d)" % r.ask_suspicion, "on": func() -> Array:
+			_t.audit.answer_baron("bold", r.ask_suspicion)
+			_flags()["audit7:asked"] = true
+			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]})
+	return steps
+
+
+# ── 마차 ──────────────────────────────────────────────
+
+## 뒤질 곳 고르기. seen = 이미 본 곳
+func _search(seen: Array) -> Array:
+	var r: BaronRules = BaronPlan.rules()
+	var most: int = r.cart_picks_kas if _kas() else r.cart_picks
+	if seen.size() >= most:
+		return [_say("", "안채에서 문 여는 소리가 납니다. 돌아갈 때입니다.")] + _part()
+	var options: Array = []
+	for spot: Dictionary in CART:
+		if not seen.has(spot.id):
+			options.append({"name": spot.name, "text": spot.text, "on": _look_at.bind(spot, seen + [spot.id])})
+	options.append({"name": "CartLeave", "text": "그만 돌아간다", "on": _part})
+	return [{"do": "choice", "who": "", "text": "마차 안입니다. 어디를 볼까요? (%d곳 더 볼 수 있음)" % (most - seen.size()), "options": options}]
+
+
+func _look_at(spot: Dictionary, seen: Array) -> Array:
+	_flags()["audit7:" + String(spot.id)] = true
+	_log("남작의 마차: %s %s" % [spot.find, spot.gain])
+	var steps: Array = []
+	if spot.id == "lamp":
+		steps.append({"do": "panel", "build": _lamp_panel.bind("crest", String(spot.find))})
+	else:
+		steps.append(_say("", String(spot.find)))
+	steps.append(_say("", String(spot.gain)))
+	if _t.rng.randf() < _t.rules.audit_sneak_caught:
+		var worry: int = BaronPlan.rules().cart_suspicion
+		_t.audit.result.caught = true
+		_t.secret.add(worry, "남작의 마차")
+		_log("마차 옆에서 남작의 마부와 마주쳤습니다. (의심 +%d)" % worry)
+		return steps + [_say("", "마부가 등을 돌립니다. 눈이 마주쳤습니다."), _say("mirabel", "콜록… 바람을 쐬러 나왔어요.", "cough"), _say("", "마부는 아무 말 없이 안채 쪽을 봅니다. (의심 +%d)" % worry)] + _part()
+	return steps + _search(seen)

@@ -32,7 +32,7 @@ func setup(run: RunState, evening: bool) -> void:
 func _ready() -> void:
 	name = "DayMapWindow"
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	size = MAP_RECT.size
+	size = map_rect.size
 	clip_contents = true
 	_build_ui()
 	_update_visible()
@@ -45,9 +45,9 @@ func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var view: Vector2 = get_viewport_rect().size
-	var k: float = minf(view.x / MAP_RECT.size.x, view.y / MAP_RECT.size.y)
+	var k: float = minf(view.x / map_rect.size.x, view.y / map_rect.size.y)
 	scale = Vector2(k, k)
-	position = ((view - MAP_RECT.size * k) / 2.0).round()
+	position = ((view - map_rect.size * k) / 2.0).round()
 
 
 func _process(_delta: float) -> void:
@@ -66,7 +66,7 @@ func _build_ui() -> void:
 	add_child(_mask)
 	var ground_clip := Control.new()
 	ground_clip.name = "GroundClip"
-	ground_clip.size = MAP_RECT.size
+	ground_clip.size = map_rect.size
 	ground_clip.clip_contents = true
 	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ground_clip)
@@ -75,7 +75,7 @@ func _build_ui() -> void:
 	_map_view = MapView.new()
 	_map_view.name = "MapView"
 	_map_view.scene = self
-	_map_view.size = MAP_RECT.size
+	_map_view.size = map_rect.size
 	_map_view.clip_contents = true
 	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_map_view)
@@ -90,10 +90,10 @@ func _build_ui() -> void:
 	line.add_theme_color_override("font_color", MoonTheme.INK)
 	pill.add_child(line)
 	pill.reset_size()
-	pill.position = Vector2(roundf((MAP_RECT.size.x - pill.size.x) / 2.0), 8)
+	pill.position = Vector2(roundf((map_rect.size.x - pill.size.x) / 2.0), 8)
 	var x := _tool("✕", "닫기 [M · Esc]", close)
 	x.name = "DayMapClose"
-	x.position = Vector2(MAP_RECT.end.x - 12 - 36, 8)
+	x.position = Vector2(map_rect.end.x - 12 - 36, 8)
 	x.size = Vector2(36, 32)
 	add_child(x)
 	var bottom := PanelContainer.new()
@@ -116,8 +116,8 @@ func _build_ui() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 		_zoom_buttons.append(b)
-	bottom.size = Vector2(MAP_RECT.size.x - 24, 0)
-	bottom.position = Vector2(12, MAP_RECT.end.y - 8 - bottom.get_combined_minimum_size().y)
+	bottom.size = Vector2(map_rect.size.x - 24, 0)
+	bottom.position = Vector2(12, map_rect.end.y - 8 - bottom.get_combined_minimum_size().y)
 	_set_zoom(_zoom_step)
 
 
@@ -147,7 +147,7 @@ func _set_zoom(step: int) -> void:
 
 ## 지도 끝에서 멈춤 (_map_to_screen과 같은 끝: 멈춘 뒤 거꾸로 끌 때 헛돌지 않게)
 func _clamped(at: Vector2) -> Vector2:
-	var half: Vector2 = MAP_RECT.size / 2.0 / _span()
+	var half: Vector2 = map_rect.size / 2.0 / _span()
 	return Vector2(clampf(at.x, half.x, 1.0 - half.x) if half.x < 0.5 else 0.5, clampf(at.y, half.y, 1.0 - half.y) if half.y < 0.5 else 0.5)
 
 
@@ -163,7 +163,7 @@ func _span() -> float:
 func _origin() -> Vector2:
 	if not _full_map:
 		return super._origin()
-	return (Vector2(MAP_RECT.get_center().x, (FULL_TOP + FULL_BOTTOM) / 2.0) - Vector2(0.5, 0.5) * _span()).round()
+	return (Vector2(map_rect.get_center().x, (FULL_TOP + FULL_BOTTOM) / 2.0) - Vector2(0.5, 0.5) * _span()).round()
 
 
 func _unhandled_input(event: InputEvent) -> void:

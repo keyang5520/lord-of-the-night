@@ -432,6 +432,8 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 		if qd == null or board.recruit_gone.has(qid) or String(board.recruit_active.get("id", "")) == qid or waiting.has(qid):
 			return true
 		var named: String = String(QuestBoard.recruit_info(qd).get("named", ""))
+		if board.night_only.is_valid() and board.night_only.call(named):  # 밤에 직접 구하는 넷 (C-259)
+			return true
 		return named != "" and (run().recruited.has(named) or run().rescue_done.has(named) or run().hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named))
 	var later: Callable = func(qid: String) -> bool:  # 뒤 막 · 예비 동료 (C-203 4-1: 1막 동료는 다섯뿐)
 		var who: Dictionary = QuestBoard.recruit_info(QuestBoard.data(qid)) if QuestBoard.data(qid) != null else {}
@@ -704,7 +706,7 @@ func _update_home(lines: Array[String]) -> void:
 		if t.reasons.blockade in ["open", "done"]:
 			_end("sq_road", "done", lines)
 		elif t.reasons.blockade == "on":
-			for m: int in t.rules.market_days:
+			for m: int in t.reasons.market_days():
 				if m > int(sides["sq_road"].day) and m < _day():
 					_end("sq_road", "missed", lines)
 					break

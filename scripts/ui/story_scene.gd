@@ -16,6 +16,13 @@ const PEOPLE: Dictionary = {
 	"mirabel": ["미라벨", Color(0.62, 0.16, 0.28)],
 	"sebas": ["세바스", Color(0.42, 0.42, 0.48)],
 	"tobin": ["토빈", Color(0.6, 0.44, 0.26)],
+	"finch": ["핀치", Color(0.35, 0.45, 0.62)],
+	"martha": ["마르타", Color(0.66, 0.36, 0.26)],
+	"h_bram": ["브람", Color(0.45, 0.36, 0.26)],
+	"h_brann": ["브란", Color(0.5, 0.3, 0.26)],
+	"h_kas": ["카스", Color(0.3, 0.32, 0.4)],
+	"h_sera": ["세라", Color(0.3, 0.46, 0.32)],
+	"h_elin": ["엘린", Color(0.6, 0.56, 0.44)],
 }
 ## 표정 이름 → 이름표 아래 작은 글
 const FACES: Dictionary = {"fang": "송곳니", "smug": "흥", "cry": "울먹임", "weak": "기진맥진", "cough": "헛기침", "happy": "웃음"}
@@ -24,6 +31,7 @@ const BACKS: Dictionary = {
 	"village_night": [Color(0.06, 0.07, 0.14), Color(0.12, 0.11, 0.1)],
 	"cellar": [Color(0.07, 0.05, 0.04), Color(0.13, 0.1, 0.08)],
 	"bandit_camp": [Color(0.08, 0.05, 0.03), Color(0.16, 0.11, 0.07)],
+	"supper": [Color(0.2, 0.12, 0.08), Color(0.3, 0.19, 0.11)],
 	"workshop_dawn": [Color(0.55, 0.42, 0.45), Color(0.3, 0.25, 0.18)],
 }
 const TEXT_COLOR: Color = Color(0.94, 0.9, 0.82)
@@ -56,6 +64,7 @@ var _hint: Label
 var _say_style: StyleBoxFlat
 var _whisper_style: StyleBoxFlat
 var skip_button: Button
+var _lamp: GateLampArt
 
 
 func setup(p_script: StoryScript) -> void:
@@ -221,6 +230,7 @@ func _next() -> void:
 		_bg = String(page.get("bg", ""))
 		_left = String(page.get("left", ""))
 		_right = String(page.get("right", ""))
+		_show_lamp(String(page.get("lamp", "")))
 		_fade_to = 0.0
 		var page_lines: Array = page.get("lines", [])
 		if page_lines.is_empty():
@@ -231,6 +241,20 @@ func _next() -> void:
 		_fade = 1.0
 		_after_fade.call()
 		_after_fade = Callable()
+
+
+## 이 장에 성문 등 그림을 가운데 띄움 ("" = 없음, C-260)
+func _show_lamp(look: String) -> void:
+	if is_instance_valid(_lamp):
+		_lamp.queue_free()
+	_lamp = null
+	if look == "":
+		return
+	_lamp = GateLampArt.new(look)
+	add_child(_lamp)
+	move_child(_lamp, _art.get_index() + 1)
+	_lamp.size = _lamp.custom_minimum_size
+	_lamp.position = Vector2((size.x - _lamp.size.x) / 2.0, size.y * 0.16)
 
 
 func _show_blank() -> void:
@@ -311,6 +335,15 @@ func _draw_art() -> void:
 			_art.draw_circle(lamp, 10, Color(1.0, 0.8, 0.4))
 			for i in 6:
 				_art.draw_circle(Vector2(view.x * 0.62 + i * 10, view.y * 0.3 + i * 14), 4, Color(0.45, 0.45, 0.5))
+		"supper":  # 식당 (C-260): 걸린 등 셋 · 긴 식탁
+			for i in 3:
+				var hang := Vector2(view.x * (0.3 + i * 0.2), view.y * 0.14)
+				_art.draw_line(Vector2(hang.x, 0), hang, Color(0.12, 0.08, 0.05), 3)
+				_art.draw_circle(hang, 90, Color(1.0, 0.7, 0.3, 0.07))
+				_art.draw_circle(hang, 9, Color(1.0, 0.82, 0.45))
+			_art.draw_rect(Rect2(view.x * 0.16, view.y * 0.56, view.x * 0.68, view.y * 0.07), Color(0.42, 0.27, 0.15))
+			for i in 7:
+				_art.draw_circle(Vector2(view.x * (0.22 + i * 0.093), view.y * 0.58), 11, Color(0.85, 0.8, 0.7))
 		"workshop_dawn":  # 다 쓰러진 작업장 · 해
 			_art.draw_circle(Vector2(view.x * 0.15, view.y * 0.3), 34, Color(1.0, 0.75, 0.5, 0.8))
 			_art.draw_rect(Rect2(view.x * 0.55, view.y * 0.4, 220, 110), Color(0.35, 0.27, 0.2))
@@ -326,7 +359,7 @@ func _draw_person(slot: String, at: Vector2, left: bool) -> void:
 	var info: Array = PEOPLE[who]
 	var lit: bool = _speaker == "" or _speaker == who
 	var shade: float = 1.0 if lit else DIM
-	var tex: Texture2D = Portraits.texture(Portraits.face_of(who, _face(slot))) if who in ["mirabel", "sebas"] else null
+	var tex: Texture2D = Portraits.texture(Portraits.face_of(who, _face(slot))) if who in ["mirabel", "sebas"] or who.begins_with("h_") else null
 	if tex != null:  # 도트 초상: 대사 상자 위에 섬 (말하지 않는 쪽은 어둡게)
 		var view: Vector2 = _art.size
 		var box_top: float = view.y - maxf(_box.size.y, 124.0)

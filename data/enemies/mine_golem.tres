@@ -17,6 +17,7 @@ basic_attack = ExtResource("1_1h6la")
 levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
 light_role = "boss"
+gimmick = "shell"
 ai = 2
 tier = 2
 faction = "beast"

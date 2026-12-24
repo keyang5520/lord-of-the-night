@@ -5,6 +5,7 @@ extends SceneTree
 ##   seed=1     무작위 씨앗
 ##   reload=1   전투 · 보상 · 엔딩 화면이 바뀔 때마다 껐다 켜고 「이어하기」
 ##   boost=8    영주 · 동료 레벨을 「날짜 + 8」까지 올리고 HP · 금화 · 의심 · 동료 · 거점 열기를 도움 (0 = 도움 없음)
+##   story=1   새 이야기 (서약 · 남작, C-228 · C-260)로
 ##   days=30    이 날을 넘기면 멈춤
 ## 주의: user:// 의 저장 파일을 새로 만든다. 5분쯤 걸림.
 
@@ -21,6 +22,7 @@ var seed_value: int = 1
 var reload: bool = false
 var max_day: int = 30
 var boost: int = 0
+var story: bool = false
 
 var _stuck: String = ""
 var _tried: Dictionary = {}
@@ -38,6 +40,7 @@ func _initialize() -> void:
 			"reload": reload = value == 1
 			"days": max_day = value
 			"boost": boost = value
+			"story": story = value == 1
 	_run.call_deferred()
 
 
@@ -573,7 +576,10 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	DepartureFx.skip_all = true
 	OpeningCutscene.skip_next = true
-	gs.start_new_run()
+	if story:
+		gs.start_new_run(gs.FIELD_PLAN, true)
+	else:
+		gs.start_new_run()
 	gs.run.rng.seed = seed_value
 	gs.run.territory.rng.seed = seed_value
 	gs.run.territory.guide_on = false

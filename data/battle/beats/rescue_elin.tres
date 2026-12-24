@@ -1,0 +1,204 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_vrx2t"]
+
+[resource]
+script = ExtResource("1_vrx2t")
+id = "rescue_elin"
+rows = Array[Dictionary]([{
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "가만히 계세요. …맥이 없으시네요. 괜찮아요, 흔한 일이에요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그건 환자가 아니야.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "아까까지는 환자였어요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray("gold"),
+"at": 0.0,
+"do": "glow",
+"text": "",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.9,
+"do": "talk",
+"text": "…사흘째 이래요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "죽은 자에게는 피가 없어요. 지닌 피를 아껴 쓰세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ghoul:600:190", "ghoul:660:260", "ghoul:610:330"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 3.0,
+"do": "hint",
+"text": "",
+"when": "blood",
+"who": ""
+}, {
+"args": PackedStringArray("430:320:grave"),
+"at": 0.0,
+"do": "free",
+"text": "",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "손이 차고, 맥도 없으시네요. …아, 그쪽이시구나.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "수녀면 도망가야 하는 거 아닌가.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "기도는 사흘을 했는데 아무도 안 왔어요. 당신은 왔고요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "병동에 환자들이 남아 있어요. 제가 두고 왔어요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "데리러 가자. 이번엔 같이.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그럼 이거 쓰세요. 피는 병동에서도 나눠 썼어요. 살리는 데 쓰면 약이에요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "oath",
+"text": "동료 한 명의 HP를 조금 받아 지닌 피를 3 채웁니다",
+"when": "after",
+"who": "dh_oath"
+}, {
+"args": PackedStringArray("red"),
+"at": 0.0,
+"do": "glow",
+"text": "",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.9,
+"do": "talk",
+"text": "…색이 바뀌었네요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "싫으면 끄고.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "따뜻하면 됐어요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray("ally_floor=0.3"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ghoul:620:180:hp0.7", "ghoul:660:260:hp0.7", "ghoul:620:340:hp0.7", "wraith:700:300:hp0.7"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "learn",
+"text": "{칸}번을 누르고 빛나는 동료를 누르세요. 그 피로 지닌 피를 채워요",
+"when": "after",
+"who": "dh_oath"
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "role",
+"text": "",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "피를 내준 동료는 엘린이 치료해요. 망령은 불빛 안에서만 잡혀요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ally_floor=0"),
+"at": 0.8,
+"do": "rule",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "오도 수도원 종이에요. …칠 사람이 없는데.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "end",
+"text": "",
+"when": "after",
+"who": ""
+}])

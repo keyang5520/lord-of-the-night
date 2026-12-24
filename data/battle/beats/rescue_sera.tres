@@ -1,0 +1,190 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_ovw46"]
+
+[resource]
+script = ExtResource("1_ovw46")
+id = "rescue_sera"
+rows = Array[Dictionary]([{
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "마지막 한 장을 못 채웠지. 이번엔 네가 그 한 장이다.",
+"when": "after",
+"who": "제국 사냥꾼"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "못 채운 게 아니라 안 채웠어요. 셈은 정확해요.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "횃불 든 자경단이 오두막을 뒤져요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("vigilante:620:200", "vigilante:650:310"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("empire_scout:880:120:keep"),
+"at": 8.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "추적자는 손이 지나간 자리에 횃불을 던져요. 같은 자리를 두 번 노리지 마세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("470:330:hide"),
+"at": 2.0,
+"do": "free",
+"text": "",
+"when": "flares",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "shoot",
+"text": "",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "하나.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "네 목엔 얼마가 걸렸지.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "금화 마흔이요. 싸죠?",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "여기선 아무도 값으로 세지 않는다.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…그럼 저는 뭘 세요?",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "화살이나 세.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "사람들은 저를 마흔으로 셌어요. 안 센 건 뱀파이어뿐이네요.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "oath",
+"text": "켜진 횃불 하나를 눌러 끄고 지닌 피를 1 얻습니다",
+"when": "after",
+"who": "dh_snuff"
+}, {
+"args": PackedStringArray("ally_floor=0.3"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("vigilante:640:180", "vigilante:660:330"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "learn",
+"text": "{칸}번을 누르고 횃불 든 자경단을 누르세요",
+"when": "after",
+"who": "dh_snuff"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ally_floor=0"),
+"at": 0.8,
+"do": "rule",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "추적자 품에서 나온 종이예요. 창백한 여자. 이름은 비었고, 금화 오백.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…못 그렸네.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "값은 안 셀게요.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "end",
+"text": "",
+"when": "after",
+"who": ""
+}])

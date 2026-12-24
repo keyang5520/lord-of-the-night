@@ -9,7 +9,8 @@ enum Role { FIGHTER, TORCH, KEEPER, BOSS, TRACKER, COWARD, POWDER, PRIEST, TURRE
 ## 빛의 종류 (2-2). 단계 1은 모닥불 · 든 횃불 · 꽂힌 횃불 + 새벽빛
 ## FIRE 화염병 불길 (4초) · POWDER 화약 섬광 (2초) · MOON 달빛 (무대 전체, 구름 그림자 아래만 어둠) — 단계 2
 ## HOLY 성광 (사제 기도 · 심판관 성광탄) · SEARCH 탐조등 · FORGE 용광로 (못 끄는 고정 빛) — 단계 4
-enum Light { CAMPFIRE, TORCH, FLARE, DAWN, FIRE, POWDER, MOON, HOLY, SEARCH, FORGE }
+## GATE 성문 등 (결전 3판, 못 끄고 본모습도 드러남, C-260)
+enum Light { CAMPFIRE, TORCH, FLARE, DAWN, FIRE, POWDER, MOON, HOLY, SEARCH, FORGE, GATE }
 ## 영주 AI 정책 (2-11 · 14장 리포트): 손 안 씀 · 조심스러운 손 · 낚아채기만 · 욕심 (불빛 안도 낚아챔)
 enum Policy { NONE, CAREFUL, SNATCH_ONLY, GREEDY }
 

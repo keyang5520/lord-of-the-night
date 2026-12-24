@@ -2743,7 +2743,7 @@ func resident_warnings() -> Dictionary:
 ## 다음 큰 일까지 남은 날 (screens.md ⑧-1 ③): [{text, days}] 가까운 순. 장날
 func upcoming_events() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
-	for d in (rules.market_days if shop.built() else PackedInt32Array()):  # 장날은 상점이 있을 때만 (C-086)
+	for d in (reasons.market_days() if shop.built() else PackedInt32Array()):  # 장날은 상점이 있을 때만 (C-086)
 		if d >= day and not reasons.market_blocked(d):  # 큰길 봉쇄 (C-138)
 			list.append({"text": "장날", "days": d - day})
 			break

@@ -69,7 +69,15 @@ func _run() -> void:
 	_check(inside, "시계 알약 · 작은 줄 · 능력 묶음 · 귀환 · 기록 ≡이 모두 화면 안")
 	_check(scene._home.text.begins_with("성까지 0분"), "성에 있으면 「성까지 0분」 (%s)" % scene._home.text)
 	# C-116 사냥 맵 정리: 지도 = 화면 전체 · 늘 떠 있는 건 시계 알약 · 아래 능력 묶음 + [귀환] · 기록 ≡
-	_check(scene.MAP_RECT == Rect2(0, 0, 1152, 648), "지도가 화면 전체")
+	_check(scene.map_rect == Rect2(0, 0, 1152, 648), "지도가 화면 전체")
+	for wide: Vector2i in [Vector2i(1152, 720), Vector2i(1548, 648)]:  # 16:10 · 옆으로 긴 창에서도 지도와 구석 버튼이 창 끝까지 (C-268)
+		root.size = wide
+		await _frames(3)
+		var gap: Vector2 = Vector2(wide) - _button(scene, "LogButton").get_global_rect().end
+		var ground := Rect2(scene._origin(), Vector2.ONE * scene._span())
+		_check(scene.map_rect.size == Vector2(wide) and gap == Vector2(10, 10) and ground.encloses(scene.map_rect), "%d×%d 창: 지도가 꽉 차고 기록 버튼이 오른쪽 아래 구석" % [wide.x, wide.y])
+	root.size = Vector2i(1152, 648)
+	await _frames(3)
 	var pill: Control = scene.find_child("ClockPill", true, false)
 	var pill_mid: float = pill.global_position.x + pill.size.x / 2.0 if pill != null else -1.0
 	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
@@ -121,7 +129,7 @@ func _run() -> void:
 	_check(scene._full_map and near_gap > full_gap * 4.0 and near_gap >= scene.SITE_RADIUS * 2.0, "확대 3단계: 가까이에선 자리 사이가 넓고 (%.0fpx) 전체 지도는 한눈에 (%.0fpx)" % [near_gap, full_gap])
 	var all_in: bool = true
 	for s in night.map.sites:
-		all_in = all_in and scene.MAP_RECT.has_point(scene._site_pos(String(s.id)))
+		all_in = all_in and scene.map_rect.has_point(scene._site_pos(String(s.id)))
 	_check(all_in, "전체 지도: 모든 자리가 지도 칸 안")
 	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
 	scene._zoom_step = 0

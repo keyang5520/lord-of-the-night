@@ -161,7 +161,7 @@ func _run() -> void:
 	await _frames(3)
 	_check(rescue.runner.learning == "dh_whisper" and scene.time_scale() == 0.0, "배우는 동안 멈춤")
 	_check(rescue._line.text.begins_with("5번"), "안내에 칸 번호가 맞게")
-	var mother: DarkUnit = rescue.lure_target()
+	var mother: DarkUnit = rescue.lesson_targets()[0]
 	_check(mother != null and mother.get_display_name() == "어미 거미", "부를 거미를 가리킴")
 	await _frames(20)
 	await _snap("9_learn")

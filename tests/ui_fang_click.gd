@@ -36,7 +36,7 @@ func _run() -> void:
 	gs.night_map.move_to("w_t1")
 	gs.night_map.move_to("w_t2")
 	print("[길목]")
-	_check(await _to_fight(gs, "w_t3") and _shown_slots(current_scene) == [0, 1, 2] and current_scene._hold_button.visible, "늑대 넷: 스킬 셋 · 태도 버튼")
+	_check(await _to_fight(gs, "w_t3") and _shown_slots(current_scene) == range(current_scene._logic.lord_skills.size()) and current_scene._logic.lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_stroke") and not current_scene._logic.lord_skills.any(func(s: SkillData) -> bool: return s.id in ["dh_veil", "dh_bless"]) and current_scene._hold_button.visible, "늑대 넷: 낀 스킬이 모두 보임 · 시작 스킬은 없음 · 태도 버튼")
 	await _snap("2_pack")
 	await _finish(gs)
 	await _hush(gs)
@@ -73,7 +73,17 @@ func _run() -> void:
 	_check(_find("OathLines") != null, "이긴 뒤 브람과의 말")
 	_find("ResultOk").pressed.emit()
 	await _until(gs.field_scene())
+	print("[옆길]")
+	for i in 600:  # 돌아가는 길: 새로 열린 옆길을 지도에서 가리킴 (C-269)
+		if gs.guide_busy() and current_scene._tour_on and current_scene._tour_marks.size() == 3:
+			break
+		await process_frame
+	_check(current_scene._tour_on and current_scene._tour_marks.size() == 3, "송곳니를 이기면 옆길 세 자리를 가리킴")
+	await _wait(1.5)
+	await _snap("6_side")
 	await _hush(gs)
+	await _snap("6_side_map")
+	_check(current_scene._shown("w_b0_3") and not current_scene._walls.has("w_b0_1"), "옆길의 안개가 걷힘 · 돌아가도 됨")
 	print("[귀환]")
 	gs.night_map.go_home()
 	current_scene._after_action()

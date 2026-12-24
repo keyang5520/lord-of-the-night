@@ -1,0 +1,102 @@
+class_name BaronPrepPanel
+extends Control
+## 10일 해 질 녘: 결전 준비 셋 중 하나 (C-260 5장). 카드 셋을 나란히: 하는 일 · 결전에서 달라지는 것 · [이걸로].
+## 고르면 done("powder" · "wolf" · "bond:<동료>"), 미루면 done("") → 다음 날 해 질 녘에 다시 물음
+
+signal done(pick: String)
+
+var _bonds: Array[String] = []
+var _chosen: bool = false
+
+
+func setup(bonds: Array[String]) -> void:
+	_bonds = bonds
+
+
+func _ready() -> void:
+	name = "BaronPrepPanel"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = CozyTheme.theme()
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.03, 0.1, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0))
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	_text(box, "결전 준비", 22, CozyTheme.INK)
+	_text(box, "세바스: 「남작의 성으로 가기 전에, 하나는 손쓸 틈이 있습니다. 무엇부터 할까요?」", 15, CozyTheme.INK2)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+	for id: String in BaronPlan.PREPS:
+		_card(row, id)
+	var later := Button.new()
+	later.name = "PrepLater"
+	later.text = "내일 다시 생각한다 (안 해도 결전은 할 수 있습니다)"
+	later.focus_mode = Control.FOCUS_NONE
+	CozyTheme.style_button(later, CozyTheme.PAPER2, 8.0)
+	later.pressed.connect(_pick.bind(""))
+	box.add_child(later)
+
+
+func _text(box: Container, text: String, px: int, color: Color, wide: float = 0.0) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", color)
+	if wide > 0.0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = wide
+	box.add_child(l)
+	return l
+
+
+func _card(row: Container, id: String) -> void:
+	var info: Dictionary = BaronPlan.PREP_TEXT[id]
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.WOOD, 12.0))
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	_text(box, String(info.title), 18, CozyTheme.INK, 250.0)
+	_text(box, "오늘 밤: " + String(info.do), 14, CozyTheme.INK2, 250.0)
+	_text(box, "결전: " + String(info.gain), 14, CozyTheme.GOOD, 250.0).size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if id != "bond":
+		_button(box, "Prep_" + id, "이걸로", _pick.bind(id))
+		return
+	if _bonds.is_empty():
+		_button(box, "Prep_bond", "곁에 있는 동료가 없습니다", Callable()).disabled = true
+	for named: String in _bonds:
+		var b: Button = _button(box, "Prep_bond_" + named, "%s의 부탁" % String(GimmickLamp.NAMES.get(named, named)), _pick.bind("bond:" + named))
+		b.tooltip_text = "%s: 「%s」" % [String(GimmickLamp.NAMES.get(named, named)), String(BaronPlan.BOND_ASK.get(named, ""))]
+
+
+func _button(box: Container, id: String, text: String, then: Callable) -> Button:
+	var b := Button.new()
+	b.name = id
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(0, 34)
+	CozyTheme.style_button(b, CozyTheme.PAPER, 6.0)
+	if then.is_valid():
+		b.pressed.connect(then)
+	box.add_child(b)
+	return b
+
+
+func _pick(id: String) -> void:
+	if _chosen:
+		return
+	_chosen = true
+	done.emit(id)

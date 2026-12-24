@@ -1,0 +1,176 @@
+class_name BaronPlan
+extends RefCounted
+## 새 이야기의 남작 사건 (C-260, 4 ~ 12일)에서 런이 묻는 것: 선발대 · 10일 준비 · 바르그 · 결전 구성 · 12일 저녁. 값은 BaronRules.
+## 진행은 모두 RunState.field_flags에 적음 → 저장 · 밤 지도 (night.flags)가 그대로 봄.
+## audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 되물음 / vanguard "held" · "lost" / prep10_pick 고른 준비 ·
+## prep10:powder · prep10:wolf · prep10:bond 끝낸 준비 (bond = 동료 id) / varg_road 바르그가 내려옴 / supper12 마지막 저녁을 먹음
+
+const RULES_PATH: String = "res://data/run/baron_rules.tres"
+const PREPS: PackedStringArray = ["powder", "wolf", "bond"]
+
+## 10일 준비 고르기: 이름 · 하는 일 · 결전에서 · 밤 지도 핀 제목 · 이겼을 때
+const PREP_TEXT: Dictionary = {
+	"powder": {"title": "북쪽 화약을 끊는다", "do": "북쪽 고개의 화약 수레를 턴다", "gain": "두 번째 전투에서 화약병이 빠집니다", "pin": "남작의 화약 수레",
+		"won": "화약통을 눈 속에 쏟아 버렸다. 남작의 안뜰에는 이제 터질 것이 없다."},
+	"wolf": {"title": "서쪽 늑대와 거래한다", "do": "늑대 숲에서 그들의 사냥을 돕는다", "gain": "마지막 전투에 늑대인간 하나가 옵니다", "pin": "늑대들의 사냥감",
+		"won": "늑대인간이 코를 킁킁거리다 고개를 끄덕였다. 「성문이 열리면 부르시오. 그 등불 냄새는 우리도 싫소.」"},
+	"bond": {"title": "동료의 부탁을 듣는다", "do": "동료 하나와 못 끝낸 일을 하러 간다", "gain": "그 동료의 이름을 부르면 성문 등이 두 칸 줄고, 그 동료가 받는 피해가 크게 줄어듭니다", "pin": "%s의 부탁",
+		"won": "%s 말없이 곁에 섰다. 이제 그 약속은 두 사람 것이다."},
+}
+## 동료의 부탁 한마디 (3성 사연, C-259가 들어오면 그 장면이 대신함)
+const BOND_ASK: Dictionary = {
+	"h_bram": "개들 무덤에 늑대가 꼬였소. 혼자 가려 했는데… 같이 가 주시겠소.",
+	"h_brann": "나를 거미줄에 버리고 간 놈들이 큰길에 있대. 이번엔 앞에 내가 서.",
+	"h_kas": "빚 문서 몇 장이 아직 남아 있어. 태우는 데 손이 하나 더 필요하군.",
+	"h_sera": "옛 동료들이 사냥감 값을 또 매기고 있어요. 셈을 끝내고 싶어요.",
+	"h_elin": "묘지에 아직 인사를 못 한 환자들이 있어요. 같이 가 주실래요?",
+}
+## 12일 저녁 식탁의 한마디 (결전에서 미라벨이 외치는 약속 = GimmickLamp.VOWS와 짝)
+const SUPPER: Dictionary = {
+	"h_bram": "숲에서 혼자 먹던 것보다 맛이 없군요. 그런데 더 먹게 됩니다.",
+	"h_brann": "이번에도 앞은 내가 서. 미끼 말고.",
+	"h_kas": "떠나도 된다길래. 하루 더 있어 봤지.",
+	"h_sera": "여기 밥값은 정말 안 세는 거죠?",
+	"h_elin": "다녀오시면 기침부터 봐 드릴게요. 다 살아 계시죠?",
+}
+
+
+static func rules() -> BaronRules:
+	return load(RULES_PATH)
+
+
+# ── 8일 선발대 ────────────────────────────────────────
+
+## 웨이브마다 적의 수: 기본 3 · 감찰 S · A −1 · C +1 · 마차에서 명령서를 봤으면 −1 · 아무리 줄어도 둘
+static func vanguard_count(run: RunState) -> int:
+	var r: BaronRules = rules()
+	var n: int = r.vanguard_size
+	match String(run.territory.audit.result.get("grade", "")):
+		"S", "A":
+			n -= 1
+		"C":
+			n += 1
+	if run.field_flags.has("audit7:orders"):
+		n -= 1
+	return maxi(n, r.vanguard_least)
+
+
+static func vanguard_waves(run: RunState) -> Array[Dictionary]:
+	var r: BaronRules = rules()
+	var out: Array[Dictionary] = []
+	for line: String in r.vanguard_waves:
+		var enemies: Array[String] = []
+		enemies.assign(line.split("|", false).slice(0, vanguard_count(run)))
+		out.append({"enemies": enemies, "level": r.vanguard_level})
+	return out
+
+
+# ── 10일 준비 ─────────────────────────────────────────
+
+## 해 질 녘에 준비를 물을 때인가: 10일부터, 아직 안 골랐고 결전이 안 끝났을 때
+static func prep_due(run: RunState) -> bool:
+	return run.oath_story and run.next_night_day() >= rules().prep_day and not run.field_flags.has("prep10_pick") and not run.field_flags.has("act_won") and not run.opening.west_phase()
+
+
+## 부탁을 들어 줄 수 있는 동료 (서약했고 지금 곁에 있는 다섯)
+static func bond_list(run: RunState) -> Array[String]:
+	var out: Array[String] = []
+	for h: Dictionary in run.hunter_list:
+		var named: String = String(h.get("named", ""))
+		if SUPPER.has(named) and not out.has(named):
+			out.append(named)
+	return out
+
+
+static func pick_prep(run: RunState, id: String) -> void:
+	run.field_flags["prep10_pick"] = id  # powder · wolf · bond:<동료> · none
+
+
+## 고른 뒤 기록에 남길 말
+static func pick_lines(pick: String) -> Array[String]:
+	var kind: String = pick.get_slice(":", 0)
+	if not PREP_TEXT.has(kind):
+		return []
+	var out: Array[String] = ["결전 준비: %s. 밤 지도에 「%s」 표시가 생깁니다." % [PREP_TEXT[kind].title, String(prep_pin({"prep10_pick": pick}).get("title", ""))]]
+	if kind == "bond":
+		var who: String = pick.get_slice(":", 1)
+		out.append("%s: 「%s」" % [String(GimmickLamp.NAMES.get(who, "")), String(BOND_ASK.get(who, ""))])
+	return out
+
+
+# ── 새벽 소식 ─────────────────────────────────────────
+
+## 새벽마다 한 번씩만 나오는 이음매 말 (4 ~ 10일). 말한 것은 field_flags의 told:<이름>
+static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
+	var rows: Array = [
+		["gallows", new_day == 4 and not run.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
+		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작의 봉급 줄에 7년째 같은 돈이 나가. 받는 사람 칸만 긁혀 있고.」"],
+		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
+		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],
+		["powder_road", new_day == rules().prep_day and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
+	]
+	var out: Array[String] = []
+	for row: Array in rows:
+		if bool(row[1]) and not run.field_flags.has("told:" + String(row[0])):
+			run.field_flags["told:" + String(row[0])] = true
+			out.append(String(row[2]))
+	return out
+
+
+## 오늘 밤 지도에 놓을 준비 핀 ({} = 없음): 고른 준비를 아직 안 끝냈으면 끝낼 때까지 밤마다
+static func prep_pin(flags: Dictionary) -> Dictionary:
+	var pick: String = String(flags.get("prep10_pick", ""))
+	var kind: String = pick.get_slice(":", 0)
+	if not PREPS.has(kind) or flags.has("prep10:" + kind) or flags.has("act_won"):
+		return {}
+	var row: Dictionary = rules().preps.get(kind, {})
+	if row.is_empty():
+		return {}
+	var who: String = pick.get_slice(":", 1) if kind == "bond" else ""
+	var name: String = String(GimmickLamp.NAMES.get(who, ""))
+	var text: Dictionary = PREP_TEXT[kind]
+	var pin: Dictionary = row.duplicate(true)
+	if kind == "bond":
+		var spot: Array = rules().bond_spots.get(who, [])
+		if spot.size() < 2:
+			return {}
+		pin.site = spot[0]
+		pin.enemies = spot[1]
+	pin.merge({"id": kind, "who": who, "title": String(text.pin) % name if kind == "bond" else String(text.pin),
+		"won": String(text.won) % BattleTypes.josa(name, "이", "가") if kind == "bond" else String(text.won)}, true)
+	return pin
+
+
+## 준비를 끝냄 (밤 지도에서 그 핀을 이김) → 깃발
+static func prep_done(flags: Dictionary) -> void:
+	var pick: String = String(flags.get("prep10_pick", ""))
+	var kind: String = pick.get_slice(":", 0)
+	if PREPS.has(kind):
+		flags["prep10:" + kind] = pick.get_slice(":", 1) if kind == "bond" else true
+
+
+# ── 12일 결전 ─────────────────────────────────────────
+
+static func finale_battles(flags: Dictionary) -> Array:
+	var out: Array = Array(rules().finale_battles)
+	if flags.has("prep10:powder"):
+		out[1] = "|".join(PackedStringArray(Array(String(out[1]).split("|", false)).filter(func(id: String) -> bool: return id != "powder_bandit")))
+	return out
+
+
+## 이번 판 전투에 결전의 사정을 얹음: 못 온 동료 · 부탁을 들어 준 동료
+static func fit_finale(run: RunState, encounter: EncounterData) -> void:
+	encounter.bond = String(run.field_flags.get("prep10:bond", ""))
+	var here: PackedStringArray = []
+	for unit: UnitData in encounter.party:
+		here.append(run.named_of(unit.id))
+	var absent: PackedStringArray = []
+	for named: String in run.oath_done:
+		if GimmickLamp.VOWS.has(named) and not here.has(named):
+			absent.append(named)
+	encounter.absent = absent
+
+
+## 12일 저녁 (다 함께 먹는 마지막 저녁)을 보여 줄 때인가: 바르그를 이겼고 결전에 처음 나가는 날
+static func supper_due(run: RunState) -> bool:
+	return run.oath_story and run.field_flags.has("gate:east") and not run.field_flags.has("supper12") and not run.field_flags.has("act_won")

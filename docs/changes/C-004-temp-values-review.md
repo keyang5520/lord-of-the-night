@@ -233,6 +233,11 @@
 | 232 | **앞쪽 자리 세기** (C-266, 잰 값에 맞춤) | `dark_rules.tres` `early_power`: 네 영지 1 ~ 7칸 무리의 전투력 범위 (2일 밤 영주 Lv2 + 브람 Lv1 = 약 101 기준) · 5칸 강한 몹 `strong_site_mult` e_t5 · s_t5 · n_t5 낮춤. 231의 해골 기준은 승률 95 · 80 · 60 · 40%로 바뀜 (사용자 확정) | C-266 |
 | 233 | **1 · 2일 낮밤 숫자와 글** (C-267, 232번은 C-266 몫) | 새 이야기 시작 나무 7 · 움막은 나무 4가 모이면 · 귀환 보상 나무 30 · 식당 보상 곡식 5와 나무 5 · 지하실 4일 · 길목의 늑대 넷 HP 0.4와 공격 0.5 · 첫 본모습을 안 쓰면 구름이 12초 뒤 돌아옴 · 서약 뒤 싸움의 무대 `pro_stroke` (불빛 반지름 115 · 늑대 셋 자리) · 전리품 카드가 뒤집히는 시간 (0.3초 뒤 0.16초마다) · 칙령 고리 90초 · 지도 훑어보기 0.8초와 배율 5.0 · 세바스 글 전부 (`guide.tres` `oath_steps` · `first_realms`, `dark_rules` `oath_lines` · `oath_fang_after`) | C-267 |
 | 234 | **지도 해골 · 느낌표 그림** (C-266, 코드로 찍은 점 그림) | `night_map_art.gd` `SKULL_ROWS` · `ALERT_ROWS`. 나중에 Aseprite 그림으로 바꿀지 | C-266 |
+| 235 | **카스 · 세라 · 엘린 구출의 글과 숫자** (C-259) | 대사와 안내 글 전부 (`battle_beats.csv` `rescue_kas` · `rescue_sera` · `rescue_elin`, `hunters.csv` `night_title` · `night_hint` · `oath_answer` · `late_line` · `dawn_lines`) · 엘린 전투 적 레벨 8, HP 0.32, 공격 0.7 (나머지 둘은 `data/encounters/dark/`) · 달아나는 순찰병 HP 0.5 · 종에 닿으면 의심 +5 · 추적자를 기다리는 22초, 지닌 피 3 또는 40초 (`dark_rescue_runner.gd`) · 기다리는 밤 2, 쉬는 날 (`run_state.gd` `RESCUE_NIGHTS` · `RESCUE_REST_DAYS`). 자동 손으로 10판 모두 이겨 쉬울 수 있음 · 교수대, 오두막, 묘비, 종 (임시 도형) | C-259 |
+| 236 | **2일 밤 옆길** (C-269) | 자리와 적 `night_map_logic.gd` `SIDE_PATH` (늑대 셋 · 숨겨 둔 짐 · 도적 둘과 궁수) · 전투력 범위 74 ~ 78 (`dark_rules.gd` `side_path_power`) · 세바스 한 줄 `SIDE_PATH_LINE` | C-269 |
+| 237 | **동료 재주 소개** (C-269) | 영입 뒤 첫 전투의 첫 사용 때만, 2.6초 동안 시간 30% (`dark_battle_scene.gd` `TALENT_SECONDS` · `TALENT_SLOW`), 글은 `DarkHud.TALENT_HELP` | C-269 |
+| 238 | **낚아채기만으로 시작** (C-228, 시작 스킬 둘을 뺌) | 브람 구출: 브람이 불빛 밖 (모닥불 반지름 × 1.25, `oath_bram_corner`)에서 안 움직이고 쏨 · 카스 구출 적 배율 HP 0.6 → 0.35 · 공격력 1.0 → 0.6 (`rescue_kas.tres`, 박쥐 장막 없이 이기게) | 사용자 확인 대기 |
+| 239 | **남작과 결전의 글과 숫자** (C-260) | 대사 전부 (`baron_audit_scene.gd` · `baron_plan.gd` · `baron_scenes.gd` · `ending_text.gd`) · 선발대 웨이브와 문에 닿는 수 2 · 깃발이 서 있는 이틀 · 마차 뒤지기 두 곳과 의심 10 · 준비 전투 셋 · 바르그 7레벨과 결전 8레벨의 배율 (`baron_rules`) · 강한 몹 장치 여덟의 시간과 세기 (`gimmick_rules`) | C-260 |
 
 - 아직 구현 안 된 것 (참고): 혈족 흡혈 충동·고유 스킬, 상점 저주 장신구 (1막 뒤로), 축제 청원, 술꾼 "가끔 일 안 함", 튜토리얼 짧은 밤
 - 정해지면: 이 파일에 답을 적고 상태를 ⬜ 요청으로 → Claude Code가 반영

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_3w8d0"]
+
+[resource]
+script = ExtResource("1_3w8d0")
+id = "finale_lamp"
+display_name = "케일 성 영주의 방"
+region = "finale"
+site = "finale_story"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray()
+light_spots = PackedVector2Array()
+light_radii = PackedFloat32Array()
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray("all_dark")
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(200, 215, 205, 300, 125, 250, 140, 180, 140, 330)
+enemy_spots = PackedVector2Array(690, 250, 770, 150, 770, 350)
+enemy_roles = PackedStringArray("boss", "", "")
